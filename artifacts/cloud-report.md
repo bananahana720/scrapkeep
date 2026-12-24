@@ -1,10 +1,10 @@
 # Tube tests, how often red
 
 Commit under test: accca08cc2be6d291ac7defe0474e8c4c7a13ea2. No game code and no test changed.
-Godot 4.7.2 headless, --audio-driver Dummy, --fixed-fps 90, own XDG_DATA_HOME per run, at most 3 side by side on 4 cores. 6 of 8 runs finished; written 18:56 UTC.
+Godot 4.7.2 headless, --audio-driver Dummy, --fixed-fps 90, own XDG_DATA_HOME per run, at most 3 side by side on 4 cores. 7 of 8 runs finished; written 18:58 UTC.
 The caisson_hit_test header says `solo`; here it ran beside other tests, as the job allows.
 Import: the second import pass exited with SIGABRT and wrote no stamp; all 4973 .import files with outputs have them on disk. Imported once.
-Runs with a 'horde_stepper' library message: 6.
+Runs with a 'horde_stepper' library message: 7.
 Red = exit code not 0, or a SCRIPT ERROR line.
 In the tube_mouth ball lines: x is the start lane, speed the start speed, slowest the lowest speed reached (m/s), where the place of that lowest speed (not the end place; the test keeps no other).
 
@@ -99,18 +99,38 @@ LANDING mouth 2 at 120 Hz: landed true, push against travel at most 3 degrees, p
 LANDING mouth 0 at 90 Hz: landed true, push against travel at most 164 degrees, push swung 0 in the air and 0 from the landing, view turned 0
 ```
 
+## caisson_hit_test, run 3
+
+Exit code 1. 18:30:27 to 18:58:47 UTC, 1700 s. RED.
+
+```
+Verdict: caisson_hit_test: FAIL (3 of 111 checks)
+FAIL lines (3):
+[steered away it misses: S held hits none] got 1, want 0 -> FAIL
+[mouth 2, 90 Hz: after a landing that hits nothing W never pushes back or sideways] 175 degrees off the travel, swung 0 from the landing -> FAIL
+[mouth 0, 120 Hz: after a landing that hits nothing W never pushes back or sideways] 56 degrees off the travel, swung 0 from the landing -> FAIL
+SCRIPT ERROR lines (0):
+LANDING lines (10):
+LANDING mouth 0 at 60 Hz: landed true, push against travel at most 6 degrees, push swung 0 in the air and 0 from the landing, view turned 0
+LANDING mouth 1 at 60 Hz: landed true, push against travel at most 19 degrees, push swung 0 in the air and 0 from the landing, view turned 0
+LANDING mouth 2 at 60 Hz: landed true, push against travel at most 16 degrees, push swung 0 in the air and 0 from the landing, view turned 0
+LANDING mouth 0 at 90 Hz: landed true, push against travel at most 34 degrees, push swung 0 in the air and 0 from the landing, view turned 0
+LANDING mouth 1 at 90 Hz: landed true, push against travel at most 18 degrees, push swung 0 in the air and 0 from the landing, view turned 0
+LANDING mouth 2 at 90 Hz: landed true, push against travel at most 175 degrees, push swung 0 in the air and 0 from the landing, view turned 0
+LANDING mouth 0 at 120 Hz: landed true, push against travel at most 56 degrees, push swung 0 in the air and 0 from the landing, view turned 0
+LANDING mouth 1 at 120 Hz: landed true, push against travel at most 5 degrees, push swung 0 in the air and 0 from the landing, view turned 0
+LANDING mouth 2 at 120 Hz: landed true, push against travel at most 2 degrees, push swung 0 in the air and 0 from the landing, view turned 0
+LANDING mouth 0 at 90 Hz: landed true, push against travel at most 168 degrees, push swung 0 in the air and 0 from the landing, view turned 0
+```
+
 ## Still running (not counted in the table)
 
-- caisson_hit_test, run 3: 101 PASS lines, 3 FAIL or SCRIPT ERROR lines so far.
-      [steered away it misses: S held hits none] got 1, want 0 -> FAIL
-      [mouth 2, 90 Hz: after a landing that hits nothing W never pushes back or sideways] 175 degrees off the travel, swung 0 from the landing -> FAIL
-      [mouth 0, 120 Hz: after a landing that hits nothing W never pushes back or sideways] 56 degrees off the travel, swung 0 from the landing -> FAIL
-- caisson_hit_test, run 4: 65 PASS lines, 0 FAIL or SCRIPT ERROR lines so far.
+- caisson_hit_test, run 4: 73 PASS lines, 0 FAIL or SCRIPT ERROR lines so far.
 
 ## Table
 
 | check | red | runs made | planned |
 |---|---|---|---|
-| caisson_hit_test | 2 | 2 | 4 |
+| caisson_hit_test | 3 | 3 | 4 |
 | tube_mouth_test | 2 | 2 | 2 |
 | water_tube_test | 0 | 2 | 2 |
