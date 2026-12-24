@@ -1733,6 +1733,15 @@ func _add_tile(t: int) -> void:
 	_open_body = null
 
 
+# The bodies the ground is made of, for a question about everything but the ground.
+func solid_rids() -> Array[RID]:
+	var out: Array[RID] = []
+	if _tiles_root != null:
+		for body: StaticBody3D in _tiles_root.get_children():
+			out.append(body.get_rid())
+	return out
+
+
 func tile_count() -> int:
 	return _tile_shapes.size()
 
