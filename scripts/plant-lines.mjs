@@ -67,7 +67,7 @@ export function judgePlantRun(run, checks = []) {
 
 async function runPlants(names, jobs) {
   const { runGodot } = await import("./sketch-fast.mjs");
-  const { testTimeoutMs } = await import("./sketch-smoke.mjs");
+  const { failingLines, testTimeoutMs } = await import("./sketch-smoke.mjs");
   const sketchDir = path.join(REPO_ROOT, "sketches", "core-loop");
   const rows = names.flatMap((name) => {
     const test = `tests/${path.basename(name, ".gd")}.gd`;
@@ -91,7 +91,12 @@ async function runPlants(names, jobs) {
       const run = await runGodot(sketchDir, test, limit, undefined, undefined, args);
       const verdict = args.length
         ? judgePlantRun(run, checks)
-        : { caught: run.ok, reason: run.ok ? null : "red without a plant" };
+        : {
+            caught: run.ok,
+            reason: run.ok
+              ? null
+              : `red without a plant: ${run.reason} ${failingLines(run.output).join(" / ")}`,
+          };
       if (!verdict.caught) bad += 1;
       const word = args.length ? (verdict.caught ? "CAUGHT" : "NOT CAUGHT") : "PLAIN";
       console.log(
