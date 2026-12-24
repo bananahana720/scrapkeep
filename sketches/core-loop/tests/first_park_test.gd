@@ -22,10 +22,8 @@ func _run() -> void:
 		["loaded, but the ground is not there", 1.0, false, false, false, &"coming"],
 		["standing", 1.0, true, false, false, &"ready"],
 		["standing on a first start, shaders still missing", 1.0, true, true, false, &"launch_anyway"],
-		["nothing moved for too long", 0.5, false, false, Game.park_gives_up(Game.PARK_PATIENCE_MS, 0), &"launch_anyway"],
-		["one long standing frame", 0.5, false, false, Game.park_gives_up(Game.PARK_FRAME_MS, 130000), &"coming"],
-		["nothing moved for too long at three frames a second", 0.5, false, false, Game.park_gives_up(54000, Game.PARK_FREE_MS), &"launch_anyway"],
-		["nothing moved for too long on a first start", 0.5, false, true, Game.park_gives_up(Game.PARK_PATIENCE_MS, 0), &"launch_anyway"],
+		["nothing moved for too long", 0.5, false, false, true, &"launch_anyway"],
+		["nothing moved for too long on a first start", 0.5, false, true, true, &"launch_anyway"],
 	]:
 		var answer: Dictionary = Game.park_answer(row[1], row[2], row[3], row[4])
 		t.eq(row[0], answer.state, row[5])

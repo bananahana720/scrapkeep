@@ -1,6 +1,8 @@
 extends Node
 
 const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
+const Patience := preload("res://src/core/patience.gd")
+const SimClock := preload("res://src/core/sim_clock.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const SHADER := preload("res://src/presentation/launch_take.gdshader")
@@ -26,17 +28,12 @@ signal settling_changed
 # calls for a full warm pass, even when every resource was loaded from disk.
 const COLD_DRAW_US := 200000
 const QUIET_DRAWS := 4
-# A view that never settles must not keep the player out of the game for good. Only time in which `driver_busy` says no
-# counts: letting go while shaders compile turns the moving cover into one frame that stands for all of them.
-const SETTLE_MAX_S := 120.0
-# Nothing can get ready in a frame that stands still, so a long one counts as a short one.
-const LONGEST_FRAME_S := 0.1
-# With a few frames a second every frame is longer than that. There this much real time with a free driver is the end.
-const FREE_MAX_S := 180.0
 var settling := false
 var driver_busy := Callable()
-var _patience := 0.0
-var _free_s := 0.0
+# A view that never settles must not keep the player out of the game for good. Letting go
+# while shaders compile turns the moving cover into one frame that stands for all of them.
+var _patience := Patience.new()
+var _busy_ms := 0
 var _draw_started := 0
 var _draw_total := 0
 var _quiet := 0
@@ -171,8 +168,7 @@ func _begin(on_cover: Callable, wind: Callable, ready_check: Callable, cover_gat
 	if _cold:
 		_calm_down()
 	_t = 0.0
-	_patience = 0.0
-	_free_s = 0.0
+	_patience.start()
 	_layer.visible = true
 	_set_progress(0.0)
 	phase = WIND if wind_s > 0.0 else COVER
@@ -302,9 +298,10 @@ func advance(delta: float) -> void:
 	if phase == IDLE:
 		return
 	_t += delta
-	if not (driver_busy.is_valid() and bool(driver_busy.call())):
-		_patience += minf(delta, LONGEST_FRAME_S)
-		_free_s += delta
+	var busy_now := driver_busy.is_valid() and bool(driver_busy.call())
+	if busy_now:
+		_busy_ms = SimClock.display_msec()
+	_patience.pass_time(delta, busy_now)
 	var vp_size := _layer.get_viewport().get_visible_rect().size if _layer.is_inside_tree() else Vector2(16.0, 9.0)
 	_material.set_shader_parameter("aspect", vp_size.x / maxf(1.0, vp_size.y))
 	if not reduced_motion:
@@ -332,9 +329,11 @@ func advance(delta: float) -> void:
 			if settling:
 				if not drawn:
 					_quiet = 0
-				if _quiet < QUIET_DRAWS and not _gives_up():
+				if _quiet < QUIET_DRAWS and not _patience.is_over():
 					return
 			if (_t >= HOLD_MIN_S and drawn) or _t >= HOLD_MAX_S:
+				if settling:
+					print("SCRAPKEEP_COVER_LEFT ms=%d driver_busy_ms=%d gave_up=%s: %s" % [SimClock.display_msec(), _busy_ms, _patience.is_over(), _patience])
 				_stop_monitoring()
 				_next(REVEAL)
 		REVEAL:
@@ -346,12 +345,7 @@ func advance(delta: float) -> void:
 func _next(next: int) -> void:
 	phase = next
 	_t = 0.0
-	_patience = 0.0
-	_free_s = 0.0
-
-
-func _gives_up() -> bool:
-	return _patience >= SETTLE_MAX_S or _free_s >= FREE_MAX_S
+	_patience.start()
 
 
 func _cover() -> void:
