@@ -57,6 +57,12 @@ const SHOULDER := Vector3(3.9, 4.6, 0.0)
 const LAMP_WIDE := 1.25
 const BEAM := 2.2
 const LAMP_GLOW := 1.05
+# While a gate counts, that gate is the light to look at: the headlamps keep this share.
+const DIMMED := 0.1
+# Four lamps on the posts of each gate, at these heights. The posts of two gates stand three metres apart.
+const POST_LAMP_WIDE := 1.15
+const POST_X := 9.5
+const POST_LAMPS_Y: Array[float] = [5.0, 17.0]
 const EYE_GLOW := 1.5
 # A lamp lies open towards -Z. Its shape from the axis outward and along it, for a glass one metre wide to each side:
 # the housing from its back to the rim, the tube from the front of the rim in to the glass, and the glass itself, a shallow dome.
@@ -186,6 +192,13 @@ var _claws: Array[Node3D] = []
 var _gates: Array[Node3D] = []
 var _stripes: Array[MeshInstance3D] = []
 var _ticks: Array[MeshInstance3D] = []
+var _post_lamps: Array[ArrayMesh] = []
+var _post_glass := _lamp_paint("ffbd38")
+var _post_tube := _lamp_paint("ffbd38", "tube")
+var _post_dark := _lamp_paint("ffbd38")
+var _post_dark_tube := _lamp_paint("ffbd38", "tube")
+var _leaks: Array[MeshInstance3D] = []
+var _dimmed := 0.0
 var _beat := 0
 var _bulbs: Array[MeshInstance3D] = []
 var _chutes: Array[MeshInstance3D] = []
@@ -221,7 +234,7 @@ func _lamp_paint(hex: String, kind := "") -> ShaderMaterial:
 
 
 # A shape turned round Z. Outward is to the left of its line, with the axis below and -Z ahead.
-static func _turned(line: Array[Vector2]) -> ArrayMesh:
+static func _turned(line: Array[Vector2], onto: ArrayMesh = null) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in line.size() - 1:
@@ -234,7 +247,27 @@ static func _turned(line: Array[Vector2]) -> ArrayMesh:
 				var point: Vector2 = corner[0]
 				st.set_normal(Vector3(round_it.x * out.x, round_it.y * out.x, out.y))
 				st.add_vertex(Vector3(round_it.x * point.x, round_it.y * point.x, point.y - PEAK * maxf(0.0, round_it.y) * smoothstep(-0.4, -1.0, point.y)))
-	return st.commit()
+	return st.commit(onto)
+
+
+# The lamps on the two posts of the gate at `x`, drawn together. Gives back the mesh, which holds their glass.
+func _light_posts(x: float) -> ArrayMesh:
+	var lamp := _turned(TUBE, _turned(GLASS, _turned(HOUSING)))
+	lamp.surface_set_material(0, _iron)
+	var row := MultiMesh.new()
+	row.transform_format = MultiMesh.TRANSFORM_3D
+	row.mesh = lamp
+	row.instance_count = 2 * POST_LAMPS_Y.size()
+	for i in row.instance_count:
+		var at := Vector3(POST_X * (i % 2 * 2 - 1), POST_LAMPS_Y[i / 2], -0.5 - HOUSING[0].y * POST_LAMP_WIDE)
+		row.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * POST_LAMP_WIDE), at))
+	var view := MultiMeshInstance3D.new()
+	view.multimesh = row
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_frame.add_child(view)
+	view.position = Vector3(x, 0, Dam.GATE_BEHIND)
+	view.name = "PostLamps_%d" % (_post_lamps.size() + 1)
+	return lamp
 
 
 # One lamp: a housing, a tube that its glass lights from within, and the glass, which it gives back.
@@ -279,6 +312,7 @@ func build(w) -> void:
 	# Draw lit glass after transparent steam, still depth-tested against iron.
 	_lamp.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_lamp.render_priority = 10
+	_ground.name = "YardGround"
 	_ground.build(w, _lamp, _warm)
 	add_child(_glance)
 	_glance.build(w, _core, _play)
@@ -292,7 +326,7 @@ func build(w) -> void:
 	_mount(_frame, Rail, Vector3(0, 24, 19))
 	for lane in [-1, 0, 1]:
 		var x: float = lane * Count.PITCH
-		var leaf := _mount(_frame, Gate, Vector3(x, 0, 19))
+		var leaf := _mount(_frame, Gate, Vector3(x, 0, Dam.GATE_BEHIND))
 		var stripe := BoxMesh.new()
 		stripe.size = Vector3(15.0, 2.0, 0.18)
 		for k in 3:
@@ -301,8 +335,13 @@ func build(w) -> void:
 			_ticks.append(tick)
 		_gates.append(leaf)
 		_stripes.append(leaf.find_child("GateStripe", true, false))
+		_post_lamps.append(_light_posts(x))
+		var leak := GateWater.leaks(-0.95)
+		leak.name = "Leaks"
+		leaf.add_child(leak)
+		_leaks.append(leak)
 		for side in [-1, 1]:
-			_mount(_frame, Jamb, Vector3(x + side * 9.5, 0, 19))
+			_mount(_frame, Jamb, Vector3(x + side * POST_X, 0, Dam.GATE_BEHIND))
 	_mount(_hoist, Carriage, Vector3(0, 23, 0))
 	var wire := BoxMesh.new()
 	wire.size = Vector3(0.26, 0.26, 1.0)
@@ -365,6 +404,7 @@ func _headlamps() -> void:
 		_heads.add_child(stand)
 		stand.position = Vector3(SHOULDER.x * side, SHOULDER.y, 0.0)
 		_shells.append(_lamp_in(stand, LAMP_WIDE, _coat, _glass, _glass_tube))
+		_shells[-1].name = "Headlamp_%d" % _shells.size()
 
 
 # The lamps go on with the fight and swing onto the ball.
@@ -379,7 +419,9 @@ func _look_for(w, dt: float) -> void:
 	if sight.length() > 6.0 and absf(sight.normalized().y) < 0.98:
 		_heads.global_basis = _heads.global_basis.orthonormalized().slerp(Basis.looking_at(sight), 1.0 - exp(-6.0 * dt))
 	for paint: ShaderMaterial in [_glass, _glass_tube]:
-		paint.set_shader_parameter("energy", FlashGuard.emit(BEAM) * _awake)
+		paint.set_shader_parameter("energy", FlashGuard.emit(BEAM) * _awake * lerpf(1.0, DIMMED, _dimmed))
+	for paint: ShaderMaterial in [_post_glass, _post_tube]:
+		paint.set_shader_parameter("energy", FlashGuard.emit(BEAM))
 	for paint: ShaderMaterial in [_lens, _lens_tube]:
 		paint.set_shader_parameter("energy", FlashGuard.emit(EYE_GLOW))
 	_lamp.emission_energy_multiplier = FlashGuard.emit(LAMP_GLOW)
@@ -455,7 +497,8 @@ func pose(w, driver) -> void:
 	if w.fleet != null:
 		var runner: Vector3 = w.fleet.ctx.player.shown_position()
 		_frame.position.y = 34.0 * smoothstep(-26.0, -2.0, runner.z - w.home.z)
-	var counting := c.time > 0.0 and not open
+	var counting := c.counting()
+	_dimmed = move_toward(_dimmed, float(counting), get_physics_process_delta_time() * 4.0)
 	var beat := 4 - c.lamps() if counting else 0
 	# Turn before the carriage finishes travelling, then face the approach.
 	var lead := clampf((base.x - point.x) / Count.PITCH, -1.0, 1.0)
@@ -478,6 +521,11 @@ func pose(w, driver) -> void:
 	for i in 3:
 		var active: bool = c.jammed or i == c.lane + 1
 		_stripes[i].material_override = _lamp if active and counting else null
+		var lit := active and (counting or open)
+		_post_lamps[i].surface_set_material(1, _post_glass if lit else _post_dark)
+		_post_lamps[i].surface_set_material(2, _post_tube if lit else _post_dark_tube)
+		_leaks[i].visible = lit
+		_leaks[i].material_override.set_shader_parameter("press", GateWater.press(c) if counting else 1.0)
 		for k in 3:
 			_ticks[3 * i + k].visible = active and k < beat
 		_gates[i].position.y = -22.0 * GateWater.gate_open(c.time) if active and (open or counting) else 0.0

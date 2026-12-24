@@ -13,6 +13,9 @@ const TIMBER_PAID := "warden_timber"
 # Blows in quick succession get one answer.
 const SHRUG := 0.9
 const NO_GATE := 9
+# The gates stand this far behind its home, and their mark this high on them.
+const GATE_BEHIND := 19.0
+const GATE_MARK := 5.0
 # The yard before the gates, and how low a ball has to be to have rolled into it.
 const YARD_WIDE := 48.0
 const YARD_LOW := 4.0
@@ -203,7 +206,7 @@ func mount_offset(w, _time: float) -> Vector3:
 
 
 func plate_reading(_w) -> Dictionary:
-	return {"mount": "dam_face", "open": sheet_live()}
+	return {"mount": "dam_face", "open": sheet_live(), "counts": count.counting()}
 
 
 # From the first lamp that counts until the water has stopped. From behind the water the way leads back, not up the ramp.
@@ -219,17 +222,24 @@ func plate_targets(w) -> Array[Dictionary]:
 	return out
 
 
-# Where the player should be: at the foot of the water that comes next or runs now. Null once it carries them, for then
+# Where the player should go: at the gate the water comes out of next or now. Null once it carries them, for then
 # the drum itself is the mark. From between the water and the gates the way back is to where a run-up begins.
 func where_now(w):
 	if riding:
 		return null
-	return run_up(w) if _beyond else foot(w)
+	return run_up(w) if _beyond else gate(w)
 
 
 # Whether that place can be used now.
 func where_open(_w) -> bool:
 	return sheet_live() and not _beyond
+
+
+# On the leaf that opens next, low enough to stay clear of the drum before it.
+func gate(w) -> Vector3:
+	var at := Vector3(foot(w).x, 0.0, w.home.z + GATE_BEHIND)
+	at.y = w.terrain.height(at.x, at.z) + GATE_MARK
+	return at
 
 
 func run_up(w) -> Vector3:

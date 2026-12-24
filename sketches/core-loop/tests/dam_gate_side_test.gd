@@ -157,9 +157,10 @@ func _way_back() -> void:
 	d.count.time = -3.0
 	var foot: Vector3 = d.foot(w)
 	var begins := foot.z - Count.LAMP_RUN
+	var gate: Vector3 = d.gate(w)
 	_ball(Vector3(20.0, 0.0, -40.0))
 	await physics_frame
-	t.check("%d Hz: from the yard the foot of the water is marked" % hz, absf(_marked() - foot.z) < 0.1, str(_marked()))
+	t.check("%d Hz: from the yard the gate that opens next is marked" % hz, absf(_marked() - gate.z) < 0.1, str(_marked()))
 	_ball(Vector3(20.0, 0.0, -4.0))
 	await physics_frame
 	t.check("%d Hz: from between the water and the gates the place where a run-up begins" % hz, absf(_marked() - begins) < 0.1, str(_marked()))
@@ -178,4 +179,4 @@ func _way_back() -> void:
 	t.eq("%d Hz: the mark stays there on the whole way" % hz, jumps, 0)
 	_ball(Vector3(20.0, 0.0, begins - w.home.z))
 	await physics_frame
-	t.check("%d Hz: where a run-up begins the foot is marked again" % hz, absf(_marked() - foot.z) < 0.1, str(_marked()))
+	t.check("%d Hz: where a run-up begins the gate is marked again" % hz, absf(_marked() - gate.z) < 0.1, str(_marked()))

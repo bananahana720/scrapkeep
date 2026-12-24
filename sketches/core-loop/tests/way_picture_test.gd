@@ -5,9 +5,9 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const T := preload("res://tests/support/t.gd")
 const WayPicture := preload("res://src/ui/way_picture.gd")
 
-# The picture of how a Warden is broken comes only to a player who does not find out alone, never
+# The picture of how a Warden is broken comes with the first moment it speaks of, such as the lamps that count, never
 # lies over the ball, the machine or a red warning, and stops for good once two pieces are off.
-# `-- --plant-deaf` hides the broken pieces from it and must turn this red.
+# `-- --plant-deaf` hides the broken pieces from it, `-- --plant-late` lets the lamps count without a word. Both must turn this red.
 
 const RATES := [60, 90, 120]
 const SCREENS := [Vector2(1280, 720), Vector2(1600, 900), Vector2(2560, 1440)]
@@ -26,13 +26,13 @@ class Warden extends Node3D:
 		return global_position
 
 
-# The first Warden's word for "the wave is up", for a stretch of the seconds since it was made.
+# The first Warden's word for "the lamps count", for a stretch of the seconds since it was made.
 class Wave:
 	var from := INF
 	var now := 0.0
 
 	func plate_reading(_warden) -> Dictionary:
-		return {"open": now >= from}
+		return {"open": false, "counts": now >= from and not "--plant-late" in OS.get_cmdline_user_args()}
 
 
 class Flat:
@@ -109,7 +109,7 @@ func _clock(delta: float) -> void:
 	_sign.size = Vector2(root.size)
 	_begin()
 	var close := delta * 1.5
-	_t.near("the first comes after fifteen seconds", _until(true, delta), 15.0, close)
+	_t.near("the first comes at once", _until(true, delta), 0.0, close)
 	_t.near("it stands for three", _until(false, delta), 3.0, close)
 	_t.near("the next comes after twenty five", _until(true, delta), 25.0, close)
 	_step(1.0)
@@ -125,7 +125,7 @@ func _clock(delta: float) -> void:
 
 func _waves() -> void:
 	_sign.size = Vector2(root.size)
-	for row in [[0.0, 15.0, "with the wave up it comes at once"], [18.0, 18.0, "it waits for the next wave"], [INF, 21.0, "but not longer than six seconds"]]:
+	for row in [[0.0, 0.0, "with the lamps counting it comes at once"], [3.5, 3.5, "it waits for the first count"], [INF, 6.0, "but not longer than six seconds"]]:
 		_begin()
 		_warden.mount_driver = Wave.new()
 		_warden.mount_driver.from = row[0]

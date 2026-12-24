@@ -51,6 +51,11 @@ func live() -> bool:
 	return time >= COUNT and time < COUNT + duration
 
 
+# The lamps count and the water has not come yet.
+func counting() -> bool:
+	return time > 0.0 and time < COUNT
+
+
 func lit_steps() -> int:
 	return clampi(1 + floori((time - FIRST_LIGHT) * 3.0 / (COUNT - FIRST_LIGHT)), 0, 3)
 

@@ -267,10 +267,10 @@ func _way(w) -> void:
 	t.check("the fight goes on from there", game.flow.engaged())
 	d.count.time = -1.0
 	var go: Array = game.hud.edge_markers.targets().filter(func(mark): return mark.has("go"))
-	t.check("from the vent the foot of the next water is marked", go.size() == 1 and (go[0].at - d.foot(w)).slide(Vector3.UP).length() < 0.1, str(go))
+	t.check("from the vent the gate that opens next is marked", go.size() == 1 and (go[0].at - d.gate(w)).slide(Vector3.UP).length() < 0.1, str(go))
 	t.check("with a sign on the mark", go.size() == 1 and go[0].icon != "")
 	d.count.time = Count.COUNT + 0.1
-	t.check("while the water runs its foot is still the mark", w.where_now() == d.foot(w) and d.plate_targets(w).is_empty())
+	t.check("while the water runs its gate is still the mark", w.where_now() == d.gate(w) and d.plate_targets(w).is_empty())
 	d.riding = true
 	t.check("on the water the drum is", w.where_now() == null and d.plate_targets(w).size() == 1)
 	d.riding = false

@@ -26,6 +26,9 @@ var _splash: Node3D
 var _on: Material
 var _off: Material
 var _last := Vector3.INF
+# The foam of the gate that opens next on standing water: metres across to its lane, and how white it is.
+var _stream_x := 0.0
+var _stream := 0.0
 
 
 func build(w, lamp: Material, iron: Material) -> void:
@@ -48,6 +51,7 @@ func build(w, lamp: Material, iron: Material) -> void:
 	_shore = GateWater.Shore.new(YARD, bed)
 	_pool.mesh = GateWater.yard(YARD, bed)
 	_pool.material_override = GateWater.yard_material()
+	_pool.name = "YardWater"
 	_pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_pool)
 
@@ -66,6 +70,7 @@ func pose(w, driver, base: Vector3) -> void:
 	var count = driver.count
 	pour.step(count.time, GateWater.runs(count), count.phase, get_physics_process_delta_time())
 	_pool.visible = GateWater.flow(_pool.material_override, count, pour, base, YARD.end.y, driver.in_backwash())
+	_run_stream(count, base, get_physics_process_delta_time())
 	var line := Vector3(count.travel(), base.y, base.z)
 	var camera := get_viewport().get_camera_3d()
 	var lens := camera.global_position if camera != null else Vector3.INF
@@ -93,11 +98,24 @@ func pose(w, driver, base: Vector3) -> void:
 	_warn_splash(w, count, base)
 
 
+# Where water stands already, foam from the gate marks the lane that will carry. It fades before it moves to another one.
+# With all gates open there is no lane to mark.
+func _run_stream(count, base: Vector3, dt: float) -> void:
+	var wanted: bool = count.phase == 2 and not count.jammed and count.time > 0.0
+	if _stream == 0.0:
+		_stream_x = base.x
+	_stream = move_toward(_stream, 1.0 if wanted and is_equal_approx(_stream_x, base.x) else 0.0, dt * 2.5)
+	var come := GateWater.soaked_m(count, YARD.end.y - base.z) if wanted else 1e4
+	_pool.material_override.set_shader_parameter("stream", Vector4(_stream_x, Count.SPAN, come, _stream))
+
+
 # The fight is won: the lamps and marks go, and the water leaves the yard from the gates on, `u` from 0 to 1.
 func run_off(u: float) -> void:
 	for mark: Node3D in get_children():
 		mark.visible = mark == _pool and _pool.visible and u < 1.0
 	_pool.material_override.set_shader_parameter("lands", Vector3(-1e4, 0.0, 1.0))
+	_pool.material_override.set_shader_parameter("soaks_m", 0.0)
+	_pool.material_override.set_shader_parameter("stream", Vector4(0.0, 1.0, 0.0, 0.0))
 	_pool.material_override.set_shader_parameter("tail", GateWater.tail_m(u, YARD.size.y))
 
 

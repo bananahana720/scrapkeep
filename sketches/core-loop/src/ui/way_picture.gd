@@ -1,7 +1,7 @@
 extends Control
 
-# How a Warden is broken, as one picture without a word, for a player who has not found out: after a
-# while without a broken piece it stands beside the fight for a moment, and comes again now and then.
+# How a Warden is broken, as one picture without a word, for a player who has not found out: it stands beside
+# the fight for a moment when that moment comes, and comes again now and then while no piece breaks.
 # Two broken pieces say the player knows. The picture belongs to the head a Warden names for itself.
 
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -9,15 +9,15 @@ const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
 const META := "head"
+# `first_s` is how long the fight runs before it comes, `moment` the word in the Warden's own reading that it waits for.
 const PICTURES := {
-	"dam": preload("res://assets/ui/signs/ways/dam_wave.svg"),
+	"dam": {"art": preload("res://assets/ui/signs/ways/dam_wave.svg"), "first_s": 0.0, "moment": "counts"},
 }
-const FIRST_S := 15.0
 # A broken piece shows that the player is finding out alone.
 const AFTER_PIECE_S := 40.0
 const SHOWN_S := 3.0
 const AGAIN_S := 25.0
-# When it is due it waits this long for the moment it speaks of, such as the wave.
+# When it is due it waits this long for its moment, such as the lamps that count.
 const MOMENT_S := 6.0
 # Pushed away before it stood this long nobody has read it: then it comes again at once, elsewhere.
 const READ_S := 2.0
@@ -37,7 +37,7 @@ const ROUND := 20
 
 var _warden: Node3D
 var _pieces := 0
-var _wait := FIRST_S
+var _wait := 0.0
 var _age := SHOWN_S
 var _at := Rect2()
 
@@ -62,9 +62,9 @@ func step(delta: float, warden: Node3D, cam: Camera3D, ball: Rect2, taken: Calla
 	if warden != _warden:
 		_warden = warden
 		_pieces = 0
-		_wait = FIRST_S
+		_wait = _row().get("first_s", 0.0)
 		_leave()
-	if warden == null or cam == null or not PICTURES.has(_picture()):
+	if warden == null or cam == null or _row().is_empty():
 		return
 	var broken: int = warden.chunks_lost()
 	if broken != _pieces:
@@ -95,16 +95,16 @@ func step(delta: float, warden: Node3D, cam: Camera3D, ball: Rect2, taken: Calla
 			return
 
 
-func _picture() -> String:
-	return String(_warden.get_meta(META, ""))
+func _row() -> Dictionary:
+	return PICTURES.get(String(_warden.get_meta(META, "")), {}) if _warden != null else {}
 
 
-# Whether the Warden can be struck now, by its own word. One that never says so has no moment to wait for.
+# Whether what it shows can be done now, by the Warden's own word. One that never says so has no moment to wait for.
 func _its_moment() -> bool:
 	var driver = _warden.get("mount_driver")
 	if driver == null or not driver.has_method("plate_reading"):
 		return true
-	return bool(driver.plate_reading(_warden).get("open", true))
+	return bool(driver.plate_reading(_warden).get(_row().moment, true))
 
 
 func _leave() -> void:
@@ -169,4 +169,4 @@ func _draw() -> void:
 	var rise := 0.0 if UiTokens.reduced_motion else (1.0 - smoothstep(0.0, FADE_S, _age)) * RISE
 	var box := Rect2(_at.position + Vector2(0.0, rise), _at.size)
 	UiDraw.steel_plate(self, box, there)
-	draw_texture_rect(PICTURES[_picture()], box.grow(-PAD), false, Color(1.0, 1.0, 1.0, there))
+	draw_texture_rect(_row().art, box.grow(-PAD), false, Color(1.0, 1.0, 1.0, there))
