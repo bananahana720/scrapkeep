@@ -2,12 +2,13 @@
 
 Test run only: no game code and no test changed. Commit under test: `635459599399c998618bea6abc3cf839d6cb58b5`.
 
-**Progress: lines 1, 2, 3 and 5 of 7 done; line 4: set0 done, set1 running.**
+**Progress: lines 1 to 5 of 7 done; line 6: in0f and in1f done, the rest running; then line 7.**
 
 Set-up facts:
 - `node scripts/import-stamp.mjs import` exited 1 twice: "the second import was not clean (exit SIGABRT); no stamp written". The same engine pass run directly exited 134 (Aborted) after the editor layout loaded. All 4,964 imported output files that the `.import` files name exist, so the tests were run on that import.
 - The native `horde_stepper` library does not load here (needs GLIBC 2.43); no music files.
 - Each command ran with `timeout 1500` and its own `XDG_DATA_HOME` under `artifacts/local`.
+- The 120 Hz seam commands of line 6 are each split in two (`set_in down` and `up_slow up_fast`), because whole ones would not finish within 25 minutes. Same balls and checks.
 
 | line | name | arguments | must be | exit | minutes | result |
 |---|---|---|---|---|---|---|
@@ -18,7 +19,10 @@ Set-up facts:
 | 3 | in0 | `60 skip0 up_slow up_fast roll_in` | green | 0 | 6.2 | as expected |
 | 3 | in1 | `60 skip1 up_slow up_fast roll_in` | green | 0 | 6.1 | as expected |
 | 4 | set0 | `60 skip0 set_in` | green | 1 | 6.6 | not as expected |
+| 4 | set1 | `60 skip1 set_in` | green | 1 | 7.3 | not as expected |
 | 5 | ramps | `ramp` | green | 1 | 4.6 | not as expected |
+| 6 | in0f | `120 skip0 up_slow up_fast roll_in` | green | 0 | 9.2 | as expected |
+| 6 | in1f | `120 skip1 up_slow up_fast roll_in` | green | 0 | 9.1 | as expected |
 
 ## Line 1: seam0 (`60 skip0 seam set_in down up_slow up_fast`), exit 1: not as expected
 
@@ -373,6 +377,70 @@ WARNING: ACE music: missing sketches/core-loop/assets/music_ace/dig_upper/calm.d
 [skip 0 set in, lies, at 60 Hz: never pushed into the ground] 0 of 153:  -> PASS
 ```
 
+## Line 4: set1 (`60 skip1 set_in`), exit 1: not as expected
+
+```
+[the Pit stands its hoist]  -> PASS
+[skip 1 set in, lies, at 60 Hz: never pushed into the ground] 0 of 153:  -> PASS
+[skip 1 set in, lies, at 60 Hz: in the open again] 4 of 153: 41 out -4 beside, key none; 41 out +2 beside, key none; 41 out +4 beside, key none; 41 out +6 beside, key none -> FAIL
+[skip 1 set in, lies, at 60 Hz: never pinched] 4 of 153: 41 out -4 beside, key none: 3.5 s; 41 out +2 beside, key none: 3.5 s; 41 out +4 beside, key none: 3.5 s; 41 out +6 beside, key none: 3.5 s -> FAIL
+[skip 1 set in, lies, at 60 Hz: not hit by it] 0 of 153:  -> PASS
+UNDER skip 1 set in, lies, at 60 Hz: 153 balls, -0.76 m under the ground at deepest (its middle), in the open after 0.8 s at most, given 8.1 m/s at most
+[skip 1 set in, keys, at 60 Hz: never pushed into the ground] 0 of 153:  -> PASS
+[skip 1 set in, keys, at 60 Hz: in the open again] 4 of 153: 41 out -4 beside, key jump; 41 out +2 beside, key back; 41 out +4 beside, key left; 41 out +6 beside, key right -> FAIL
+[skip 1 set in, keys, at 60 Hz: never pinched] 5 of 153: 41 out -4 beside, key jump: 3.5 s; 41 out +2 beside, key back: 3.5 s; 41 out +4 beside, key left: 3.5 s; 41 out +6 beside, key right: 3.5 s; 41 out +8 beside, key jump: 1.1 s -> FAIL
+[skip 1 set in, keys, at 60 Hz: not hit by it] 0 of 153:  -> PASS
+UNDER skip 1 set in, keys, at 60 Hz: 153 balls, -0.76 m under the ground at deepest (its middle), in the open after 1.0 s at most, given 0.0 m/s at most
+[skip 1 set in, rolls, at 60 Hz: never pushed into the ground] 0 of 153:  -> PASS
+[skip 1 set in, rolls, at 60 Hz: in the open again] 5 of 153: 41 out -4 beside, key none; 41 out -2 beside, key none; 41 out +2 beside, key none; 41 out +4 beside, key none; 41 out +6 beside, key none -> FAIL
+[skip 1 set in, rolls, at 60 Hz: never pinched] 5 of 153: 41 out -4 beside, key none: 3.5 s; 41 out -2 beside, key none: 3.5 s; 41 out +2 beside, key none: 3.5 s; 41 out +4 beside, key none: 3.5 s; 41 out +6 beside, key none: 3.5 s -> FAIL
+[skip 1 set in, rolls, at 60 Hz: not hit by it] 0 of 153:  -> PASS
+UNDER skip 1 set in, rolls, at 60 Hz: 153 balls, -0.80 m under the ground at deepest (its middle), in the open after 0.8 s at most, given 2.6 m/s at most
+pit_under_test: FAIL (6 of 13 checks)
+```
+
+40 lines before the first failing check:
+
+```
+ERROR: Can't open dynamic library: sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+   at: open_dynamic_library (drivers/unix/os_unix.cpp:1066)
+ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: open_library (core/extension/gdextension.cpp:811)
+ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: load_extensions (core/extension/gdextension_manager.cpp:333)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+WARNING: instance_reset_physics_interpolation() is deprecated.
+     at: _instance_reset_physics_interpolation_bind_compat_104269 (servers/rendering/rendering_server.compat.inc:62)
+     GDScript backtrace (most recent call first):
+         [0] make_render (res://src/world/park/park_terrain.gd:407)
+         [1] build (res://src/world/terrain.gd:252)
+         [2] setup (res://src/world/world.gd:213)
+         [3] _module (res://src/game.gd:1659)
+         [4] _prepare_world (res://src/game.gd:1113)
+         [5] prepare (res://src/game.gd:545)
+         [6] _ready (res://src/game.gd:487)
+SCRAPKEEP_MENU_READY ms=28381 profile=default pilots=1/7 stages=6
+[silent] first_words left
+WARNING: ACE music: missing sketches/core-loop/assets/music_ace/title/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_named (res://src/presentation/audio.gd:2692)
+         [2] _menu_home (res://src/presentation/audio.gd:2678)
+         [3] _flush_flow (res://src/presentation/audio.gd:7108)
+         [4] _process (res://src/presentation/audio.gd:1434)
+WARNING: ACE music: missing sketches/core-loop/assets/music_ace/dig_upper/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_stage (res://src/presentation/audio.gd:2333)
+         [2] _flush_flow (res://src/presentation/audio.gd:7021)
+         [3] _process (res://src/presentation/audio.gd:1434)
+[the Pit stands its hoist]  -> PASS
+[skip 1 set in, lies, at 60 Hz: never pushed into the ground] 0 of 153:  -> PASS
+```
+
 ## Line 5: ramps (`ramp`), exit 1: not as expected
 
 ```
@@ -537,4 +605,38 @@ RAMP 0 ball set at (-9.00, -98.95, 203.00), key back: KEPT, last at (-9.0, -99.0
 RAMP 0 ball set at (9.00, -98.95, 203.00), key none: KEPT, last at (9.0, -99.0, 205.2)
 RAMP 0 ball set at (9.00, -98.95, 203.00), key ahead: KEPT, last at (9.0, -99.1, 205.4)
 RAMP 0 ball set at (9.00, -98.95, 203.00), key back: KEPT, last at (9.0, -99.0, 205.2)
+```
+
+## Line 6: in0f (`120 skip0 up_slow up_fast roll_in`), exit 0: as expected
+
+```
+[the Pit stands its hoist]  -> PASS
+[skip 0 up fast, rolled in, at 120 Hz: never pushed into the ground] 0 of 72:  -> PASS
+[skip 0 up fast, rolled in, at 120 Hz: in the open again] 0 of 72:  -> PASS
+[skip 0 up fast, rolled in, at 120 Hz: never pinched] 0 of 72:  -> PASS
+[skip 0 up fast, rolled in, at 120 Hz: not hit by it] 0 of 72:  -> PASS
+UNDER skip 0 up fast, rolled in, at 120 Hz: 72 balls, -0.98 m under the ground at deepest (its middle), in the open after 0.0 s at most, given 0.0 m/s at most
+[skip 0 up slow, rolled in, at 120 Hz: never pushed into the ground] 0 of 72:  -> PASS
+[skip 0 up slow, rolled in, at 120 Hz: in the open again] 0 of 72:  -> PASS
+[skip 0 up slow, rolled in, at 120 Hz: never pinched] 0 of 72:  -> PASS
+[skip 0 up slow, rolled in, at 120 Hz: not hit by it] 0 of 72:  -> PASS
+UNDER skip 0 up slow, rolled in, at 120 Hz: 72 balls, -0.93 m under the ground at deepest (its middle), in the open after 0.0 s at most, given 0.0 m/s at most
+pit_under_test: PASS (9 checks)
+```
+
+## Line 6: in1f (`120 skip1 up_slow up_fast roll_in`), exit 0: as expected
+
+```
+[the Pit stands its hoist]  -> PASS
+[skip 1 up fast, rolled in, at 120 Hz: never pushed into the ground] 0 of 72:  -> PASS
+[skip 1 up fast, rolled in, at 120 Hz: in the open again] 0 of 72:  -> PASS
+[skip 1 up fast, rolled in, at 120 Hz: never pinched] 0 of 72:  -> PASS
+[skip 1 up fast, rolled in, at 120 Hz: not hit by it] 0 of 72:  -> PASS
+UNDER skip 1 up fast, rolled in, at 120 Hz: 72 balls, -0.97 m under the ground at deepest (its middle), in the open after 0.0 s at most, given 0.0 m/s at most
+[skip 1 up slow, rolled in, at 120 Hz: never pushed into the ground] 0 of 72:  -> PASS
+[skip 1 up slow, rolled in, at 120 Hz: in the open again] 0 of 72:  -> PASS
+[skip 1 up slow, rolled in, at 120 Hz: never pinched] 0 of 72:  -> PASS
+[skip 1 up slow, rolled in, at 120 Hz: not hit by it] 0 of 72:  -> PASS
+UNDER skip 1 up slow, rolled in, at 120 Hz: 72 balls, -0.95 m under the ground at deepest (its middle), in the open after 0.0 s at most, given 0.0 m/s at most
+pit_under_test: PASS (9 checks)
 ```
