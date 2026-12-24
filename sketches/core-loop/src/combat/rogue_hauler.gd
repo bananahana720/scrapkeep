@@ -84,6 +84,7 @@ var _aimed := {}
 var _winds := 0.0
 var _thinks_in := 0.0
 var _held_by_ground := 0.0
+var _climbs_for := 0.0
 
 
 func _begin(next: int) -> void:
@@ -284,21 +285,44 @@ func _drive(delta: float, way: Vector3, speed: float, looks := float(HAUL.looks_
 	var most := sqrt(2.0 * float(HAUL.gather_way) * _floor_ahead())
 	_speed = move_toward(_speed, minf(want, most) if _way != Vector3.ZERO else 0.0, float(HAUL.gather_way if _speed <= most else HAUL.skid_way) * delta)
 	_rolls += delta if _speed > 1.0 else 0.0
+	if _climbs_out(delta):
+		return
 	var from := global_position
 	_move(delta, _heads * _speed)
-	_climb_out(delta, from)
+	_feel_the_ground(delta, from)
 	_roll = wrapf(_roll + _speed * delta / WHEEL_RADIUS, 0.0, TAU)
 
 
 # Its hull stands upright. On a steep slope a corner of it can get under the ground, and that holds it from below.
-func _climb_out(delta: float, from: Vector3) -> void:
+func _feel_the_ground(delta: float, from: Vector3) -> void:
 	var gone := Vector2(global_position.x - from.x, global_position.z - from.z).length()
 	var held := _speed > float(HAUL.stood) and gone < _speed * delta * float(HAUL.held_moves) and _is_under_ground()
 	_held_by_ground = _held_by_ground + delta if held else 0.0
-	if _held_by_ground < float(HAUL.held_for) or _held_by_ground > float(HAUL.held_for) + float(HAUL.lifts_for):
-		return
-	velocity.y = 0.0
-	global_position.y += float(HAUL.lifts_mps) * delta
+	if _held_by_ground >= float(HAUL.held_for):
+		_held_by_ground = 0.0
+		_climbs_for = float(HAUL.lifts_for)
+
+
+# While the ground holds it no sliding gets it out: it is lifted straight up until every corner is over the ground.
+func _climbs_out(delta: float) -> bool:
+	if _climbs_for <= 0.0:
+		return false
+	_climbs_for = _climbs_for - delta if _deepest_corner() > 0.0 else 0.0
+	velocity = Vector3.ZERO
+	global_position.y += float(HAUL.lifts_mps) * delta if _climbs_for > 0.0 else 0.0
+	return _climbs_for > 0.0
+
+
+# How far the lowest corner of its hull lies under the ground.
+func _deepest_corner() -> float:
+	var deepest := -INF
+	for part in Footprint.PARTS[kind]:
+		for x in [-0.5, 0.5]:
+			for z in [-0.5, 0.5]:
+				var corner: Vector3 = part[0] + part[1] * Vector3(x, -0.5, z)
+				var at := global_transform.orthonormalized() * (corner * site_scale - Vector3.UP * half_height)
+				deepest = maxf(deepest, terrain.height(at.x, at.z) - at.y)
+	return deepest
 
 
 func _is_under_ground() -> bool:

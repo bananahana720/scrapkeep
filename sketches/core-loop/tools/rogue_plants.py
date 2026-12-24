@@ -50,7 +50,7 @@ FAULTS = {
     "stand": [
         ("caught on the way it does not start", SKIP, "		started = true\n		_arrive()\n	_clear_telegraph", "		_arrive()\n	_clear_telegraph"),
         ("it goes for what still rolls", SKIP, "		var gap := global_position.distance_to(thing.global_position)\n		if gap < least and thing.lies() and ", "		var gap := global_position.distance_to(thing.global_position)\n		if gap < least and "),
-        ("the ground holds it from below", SKIP, "	_climb_out(delta, from)\n", ""),
+        ("the ground holds it from below", SKIP, "	_feel_the_ground(delta, from)\n", ""),
         ("off its floor it finds no way back", SKIP, "		if _may_go(spot) and ball_can_come(spot, global_position):", "		if _kept(spot).is_equal_approx(spot) and ball_can_come(spot, global_position):"),
         ("it circles where it cannot come from", SKIP, " and ball_can_come(_ball(), spot):", ":"),
         ("it tips after a ball that drives away", SKIP, "not is_left_behind() and _chased", "_chased"),
