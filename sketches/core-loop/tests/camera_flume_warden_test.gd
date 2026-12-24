@@ -6,6 +6,7 @@ extends SceneTree
 # of the housing is gone: nobody sees it hollow.
 # PLANT --plant-no-hull -> [90 Hz, 8 m/s, level, looks 0: it keeps its distance from the ball]
 # PLANT --plant-hollow -> [90 Hz, 8 m/s, level, looks 0: his inside does not show]
+# PLANT --plant-coat -> [90 Hz, 8 m/s, level, looks 0: nothing else opens his shell]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -105,7 +106,7 @@ func _round(speed: float, pitch: float, heading: float) -> void:
 	game.camera.snap(look, deg_to_rad(pitch))
 	var bell := pump.find_child("Bell", true, false) as MeshInstance3D
 	var column := pump.find_child("Column", true, false) as MeshInstance3D
-	var seen := {"pictures": 0, "inside": 0, "stray": 0, "hollow": 0, "longest": 0, "near": INF, "far": 0.0, "at": "", "out": 0}
+	var seen := {"pictures": 0, "inside": 0, "stray": 0, "hollow": 0, "longest": 0, "near": INF, "far": 0.0, "at": "", "out": 0, "coat": 0, "beside": false}
 	eye.look = func() -> void:
 		var cam: Camera3D = game.camera.cam
 		var ball: Vector3 = game.player.shown_position()
@@ -123,6 +124,13 @@ func _round(speed: float, pitch: float, heading: float) -> void:
 		seen.near = minf(seen.near, lens.distance_to(ball))
 		seen.far = maxf(seen.far, lens.distance_to(ball))
 		seen.out += int(not cam.is_position_in_frustum(ball))
+		# A coat that thins right before the lens shows what stands behind the shell, whatever the shell's own glass says.
+		# The coats of a picture are chosen by the lens of the one before.
+		seen.coat += int(seen.beside and game.combat.view_cover.covers(bell))
+		seen.beside = (lens - centre).slide(Vector3.UP).length() < View.HOUSING_NEAR
+		if T.plant_active("--plant-coat"):
+			for part: MeshInstance3D in pump.housing():
+				View.NearLens.leave_to_itself(part, false)
 	for tick in int(SECONDS * hz):
 		var now: Vector3 = game.player.shown_position()
 		var out := (now - centre).slide(Vector3.UP)
@@ -137,5 +145,6 @@ func _round(speed: float, pitch: float, heading: float) -> void:
 	t.check(label + ": he does stand behind the ball on the way", seen.inside > 0)
 	t.check(label + ": the lens goes round him wherever there is room", seen.stray == 0, "%d of %d pictures, %s" % [seen.stray, seen.pictures, seen.at])
 	t.check(label + ": his inside does not show", seen.longest / 60.0 <= BLINK_S, "%.2f s in a row" % (seen.longest / 60.0))
+	t.eq(label + ": nothing else opens his shell", seen.coat, 0)
 	t.check(label + ": it keeps its distance from the ball", seen.near >= APART.x and seen.far <= APART.y, "%.1f to %.1f m" % [seen.near, seen.far])
 	t.eq(label + ": the ball is in the picture", seen.out, 0)
