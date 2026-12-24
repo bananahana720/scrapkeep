@@ -673,7 +673,8 @@ func _runs_through(body: Node3D) -> bool:
 	return (gun_silent() or storming() or leaping_at(body)) and body.has_method("lets_through") and body.lets_through()
 
 
-# A machine that never stops a ball says so itself. It is met and struck, and the ball rolls on through it.
+# A machine that never stops a ball says so itself (gives_way), and which touches are too slow to be a blow
+# (grazes, graze). It is met and struck, and the ball rolls on through it.
 func _gives_way(body: Node3D) -> bool:
 	return body.has_method("gives_way") and body.gives_way()
 
