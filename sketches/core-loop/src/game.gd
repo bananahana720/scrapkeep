@@ -290,7 +290,7 @@ var _menu_ready := false
 var _gameplay_ready := false
 var _pending_play_action := ""
 # The window lost the focus. The one who pauses for that comes only once the park is loaded.
-var _nobody_looks := false
+var nobody_looks := false
 var _camp_wanted := false
 # Set for as long as the game runs. The card takes its own mark away once it has faded.
 var _booted_in_steps := false
@@ -952,7 +952,7 @@ func _setup_gameplay_controls() -> void:
 	var auto_pause: Node = _take_script(AUTO_PAUSE_PATH).new()
 	add_child(auto_pause)
 	auto_pause.setup(self)
-	if _nobody_looks:
+	if nobody_looks:
 		auto_pause.pause()
 	if test_mode:
 		run_menu_modules()
@@ -1375,7 +1375,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_settle_bg_loads()
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_IN:
-		_nobody_looks = what == NOTIFICATION_APPLICATION_FOCUS_OUT
+		nobody_looks = what == NOTIFICATION_APPLICATION_FOCUS_OUT
 
 
 func workshop() -> Node:
@@ -1888,7 +1888,7 @@ func _process(delta: float) -> void:
 	if _dead_c_latched and not Input.is_physical_key_pressed(KEY_C):
 		_dead_c_latched = false
 	# Whoever opens a page while the park loads takes Play back.
-	if _pending_play_action in ["start", "resume", "pilot"] and screens.page_open():
+	if _pending_play_action not in ["", "supper"] and screens.page_open():
 		_take_play_back()
 	_step_gameplay_bg_load()
 	if not _gameplay_ready:
@@ -2373,6 +2373,7 @@ func launch_straight() -> void:
 	if _started_cold:
 		owe_day()
 	_launch_known(_leave_menu.bind(def.id if def != null else ""))
+	screens.say_starting()
 
 
 func _launch_known(wind: Callable) -> void:

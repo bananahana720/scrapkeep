@@ -325,12 +325,17 @@ func _run() -> void:
 	# 5b. A Start pressed during the card: the run starts, no opening plays over it, the hold is released.
 	var start_boot = _card()
 	var held_at_start := []
+	var looked_away := []
 	start_boot.handed_off.connect(func(ready: Node):
+		looked_away.append(ready.nobody_looks)
 		ready.ctx.events.flow_changed.connect(func(state: String):
 			if state == "stage":
 				held_at_start.append(ready.presentation.title_stage.intro_hold)))
 	start_boot._play.pressed.emit()
+	root.propagate_notification(MainLoop.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	var start_game = await _wait_for_game()
+	root.propagate_notification(MainLoop.NOTIFICATION_APPLICATION_FOCUS_IN)
+	_t.check("the game knows that somebody looked away from the card", looked_away == [true])
 	var start_stage = start_game.presentation.title_stage
 	start_stage.intro_autoplay = true
 	_t.check("the early Start is in the first park with the stage held", start_game.flow.state_name() == "stage" and held_at_start == [true])

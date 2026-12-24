@@ -192,9 +192,13 @@ func _run() -> void:
 	_t.check("first start: the scene is drawn", _shot() == "cup" and not root.disable_3d and _game.camp_hub.root.visible)
 	await _until(_game.camp_morning.stands, SCENE_S)
 	# In test mode the launch is over within the key, and the first start with it, so the look is taken as the run begins.
+	# A quick player is here before the title's stage, so nothing but the scene covers the view again.
+	var title = _game.presentation.title_stage
+	_game.presentation.title_stage = null
 	var behind := [false]
 	_game.events.run_started.connect(func(_class_id: String): behind[0] = not _playing() and root.disable_3d and _game.first_draws != null)
 	_key(KEY_F)
+	_game.presentation.title_stage = title
 	_t.check("first start: the view is covered again behind it", behind[0])
 	_t.check("first start: and open in the park", _in_park() and not root.disable_3d and _game.first_draws == null)
 

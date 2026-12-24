@@ -2453,7 +2453,7 @@ func _update_enabled() -> void:
 	var live := _state in MENU_STATES and _state != "victory" and _guard <= 0.0
 	if _state == "summary" and game != null and game.summary_shut():
 		live = false
-	var waiting: bool = _state == "title" and game != null and game.has_method("play_pending") and game.play_pending()
+	var waiting: bool = _state == "title" and game != null and game.has_method("play_pending") and (game.play_pending() or game.run_is_coming())
 	var primary := _primary_title_button() if waiting else null
 	for row in [_choices, _actions]:
 		for child in row.get_children():
