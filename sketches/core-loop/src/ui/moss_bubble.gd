@@ -234,7 +234,7 @@ func _begin_exchange(stage: int, retry := false) -> void:
 		return
 	if stage != _game.run.stage or not _game.flow.in_stage() or _game.flow.engaged():
 		return
-	if _waits() or _screen_fighting() or _reading() or _call_up():
+	if _waits() or _field_fight() or _reading() or _call_up():
 		_hello_due = stage
 		_hello_retry = retry
 		return
@@ -283,6 +283,8 @@ func _on_warden_engaged(_stage: int) -> void:
 
 func _on_boss_arena_entered() -> void:
 	_attack_s = 0.0
+	# A hello that found no moment before the arena has none left, and the boss's line waits behind none.
+	_hello_due = 0
 	_talk.clear()
 	_queue_intro(_zone_of(_game.run.stage), false)
 
@@ -506,8 +508,6 @@ func _advance_exchange() -> void:
 	_exchange_index += 1
 	if _exchange_index >= _exchange.size():
 		_end_exchange()
-	elif _screen_fighting():
-		_set_aside()
 	else:
 		_show_exchange_line()
 
@@ -745,6 +745,11 @@ func in_combat() -> bool:
 func _fight() -> bool:
 	var flow = _game.flow
 	return WhyCallout.warden_fight_live(flow) or (flow.state_name() == "boss" and flow.boss_active)
+
+
+func _field_fight() -> bool:
+	var busy = _busy()
+	return busy != null and busy.field_fight()
 
 
 func _screen_fighting() -> bool:
@@ -1079,7 +1084,7 @@ func _tick_turn() -> void:
 	if _exchange_held:
 		if _rolled_off():
 			_end_exchange()
-		elif not _reading() and not _waits() and not _screen_fighting():
+		elif not _reading() and not _waits() and not _field_fight():
 			_exchange_held = false
 			_show_exchange_line()
 		return
@@ -1110,7 +1115,7 @@ func _process(delta: float) -> void:
 	_tick_call(delta)
 	_tick_talk(delta)
 	_tick_turn()
-	if _hello_due > 0 and not _waits() and not _screen_fighting():
+	if _hello_due > 0 and not _waits() and not _field_fight():
 		_begin_exchange(_hello_due, _hello_retry)
 	if not _intro_queue.is_empty() and not visible:
 		_age_intro(delta)

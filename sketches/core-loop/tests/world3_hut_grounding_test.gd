@@ -40,6 +40,12 @@ static func _read_heights() -> PackedFloat32Array:
 
 func _run() -> void:
 	var t := T.new("world3_hut_grounding_test")
+	# A part that wears its own material must still carry its name after the import. The importer eats endings such as "_wheel".
+	for spec: Dictionary in WorldThreeScenes.SCENES:
+		var model := (load(WorldThreeScenes.MODEL_DIR + String(spec["model"]) + ".glb") as PackedScene).instantiate()
+		for part: String in spec.get("node_materials", {}):
+			t.check("%s has its part %s" % [spec["id"], part], model.find_child(part, true, false) is MeshInstance3D)
+		model.free()
 	var heights := _read_heights()
 	t.check("park_crown heights loaded", heights.size() == ParkTerrain.SIDE * ParkTerrain.SIDE)
 

@@ -325,7 +325,7 @@ func _check_plate() -> void:
 	for id in hud.edge_markers.held_ids():
 		hud.edge_markers.note_incoming(id, 0.0, Vector3.INF)
 	hud.clear_toasts()
-	# A covered plate holds no card slot: a call Moss still owes would take it, and the plate would wait for its end.
+	# A crew line still due would take the slot the covered plate gives up, and the plate would wait for it.
 	var bubble = _game.get_node("Workshop").bubble
 	bubble.stand_down()
 	bubble.set_process(false)
