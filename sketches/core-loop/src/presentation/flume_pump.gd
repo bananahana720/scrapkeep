@@ -133,6 +133,7 @@ var _veils: Dictionary[MeshInstance3D, Array] = {}
 var _housing: Dictionary[MeshInstance3D, bool] = {}
 # So long the lens has been out of the housing.
 var _outside := STAYS
+var _beside := false
 var _coats: Dictionary[MeshInstance3D, Dictionary] = {}
 var _glass: Dictionary[MeshInstance3D, float] = {}
 var _horn_of: Dictionary[MeshInstance3D, int] = {}
@@ -461,6 +462,10 @@ func _look_through(camera: Camera3D, dt: float) -> void:
 	_outside = 0.0 if Driver.houses(lens - global_position) else _outside + dt
 	var inside := _outside < STAYS
 	var beside := (lens - global_position).slide(Vector3.UP).length() < HOUSING_NEAR
+	if beside != _beside:
+		_beside = beside
+		for part in _housing:
+			NearLens.leave_to_itself(part, beside)
 	var housing := GONE if inside else 0.0
 	var goes: Dictionary[MeshInstance3D, float] = {}
 	for part in _housing:
