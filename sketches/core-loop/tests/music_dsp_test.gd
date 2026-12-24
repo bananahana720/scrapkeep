@@ -153,6 +153,13 @@ func _hz_after(audio: Audio, seconds: float, state: Dictionary) -> float:
 	return float(audio.music_dsp.snapshot()["lpf_hz"])
 
 
+# The same down the path the game uses: the mix reads what happened and the filter follows.
+func _hz_in_play(audio: Audio, seconds: float) -> float:
+	audio._tend_mix(0.05)
+	audio.music_dsp.step_moments(seconds)
+	return float(audio.music_dsp.snapshot()["lpf_hz"])
+
+
 # Health can stay low for half a minute, so the closed music is a moment.
 func _test_falling_to_low_health() -> void:
 	var rig := _make_audio()
@@ -209,9 +216,8 @@ func _test_thin_armour_leaves_the_music_open() -> void:
 	_t.check("the band leaves out its lead for thin armour", audio.ace._armour_thin())
 	audio.ace.parameters["armour"] = 0.8
 	run.hp = 20.0
-	audio._tend_mix(0.05)
-	audio.music_dsp.step_moments(0.1)
-	_t.check("low health closes it whatever the armour", float(audio.music_dsp.snapshot()["lpf_hz"]) <= 900.0, str(audio.music_dsp.snapshot()))
+	var hz := _hz_in_play(audio, 0.1)
+	_t.check("low health closes it whatever the armour", hz <= 900.0, str(hz))
 	_free_audio(rig)
 
 
@@ -220,9 +226,7 @@ func _test_hurt_leaves_the_music_open() -> void:
 	var audio: Audio = rig["audio"]
 	audio.clock = 100.0
 	(rig["events"] as GameEvents).player_hit.emit(60.0, "test")
-	audio._tend_mix(0.05)
-	audio.music_dsp.step_moments(0.07)
-	var hz := float(audio.music_dsp.snapshot()["lpf_hz"])
+	var hz := _hz_in_play(audio, 0.07)
 	_t.check("being hurt a lot leaves the filter open", hz >= 20000.0, str(hz))
 	_free_audio(rig)
 
