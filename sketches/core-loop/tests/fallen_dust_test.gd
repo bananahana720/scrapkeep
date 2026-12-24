@@ -8,7 +8,7 @@ extends SceneTree
 #   ball    it moves as it does from the same place with nobody there, and never ends under the ground;
 #   dust    no breath is wider than 2.5 m, nearer to the ball than 3 m, between the ball and the eye or above half of him.
 # The dust's material is on the warm list of every park with a Warden.
-# PLANT --plant-solid -> ball: the sinking body still carries a solid box
+# PLANT --plant-solid -> ball: a solid box stands where he lay until he is taken away
 # PLANT --plant-blind -> dust: the breaths do not know where the ball is
 
 const Game := preload("res://src/game.gd")
@@ -178,8 +178,8 @@ func _fall(place: String, hz: int) -> void:
 
 
 static func _make_solid(body: Node3D, box: AABB) -> void:
-	var solid := AnimatableBody3D.new()
-	solid.sync_to_physics = false
+	var solid := StaticBody3D.new()
+	solid.top_level = true
 	var shape := CollisionShape3D.new()
 	var whole := BoxShape3D.new()
 	whole.size = box.size
