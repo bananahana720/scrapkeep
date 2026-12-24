@@ -2,8 +2,8 @@ extends RefCounted
 # The way out of one warning: where the ball is out of it soonest with the speed it has, if the player pushes that way
 # from now on. How hard the keys push is the ball's own rule, asked through `push`. Two ways are told apart by their
 # time, not by their length: a fast ball gets out ahead or to the side, and not by turning round.
-# The way changes at most once by itself, and once more when the player clearly steers to another that also gets the
-# ball out in time. Walls and drops stand still: each edge is looked at once, when a way over
+# The way changes at most once: by itself to one that is clearly quicker, or when the player clearly steers to another
+# that also gets the ball out in time. Walls and drops stand still: each edge is looked at once, when a way over
 # it is first wanted. Other warnings do not count, they come and go while the ball rolls and the arrow would with them.
 # Shapes are the descriptors of threat_grammar.gd. It only advises: nothing here moves the ball.
 
@@ -45,7 +45,6 @@ var _out := Vector3.ZERO
 # The edges looked at for walls and drops, as [which way it faces, whether one stands there].
 var _looked: Array[Array] = []
 var _changed := false
-var _followed := false
 var _quicker_since := INF
 var _steers_since := INF
 var _reckoned := -INF
@@ -89,14 +88,11 @@ func _weigh(ways: Array, held: Dictionary, seconds: float, clock: float, passed:
 			_changed = true
 			_out = best["out"]
 			return
-	if not _followed:
 		var led: Dictionary = {}
 		if hand.dot(_out) <= STEERS_OFF and hand.length() >= STEERS_TO:
 			led = free.call(others.filter(func(way: Dictionary) -> bool: return way["s"] <= seconds and way["out"].dot(hand) >= STEERS_TO))
 		_steers_since = INF if led.is_empty() else minf(_steers_since, clock)
 		if clock - _steers_since >= STEERS_S - 0.0001:
-			# The player's word is the last one.
-			_followed = true
 			_changed = true
 			_out = led["out"]
 			return

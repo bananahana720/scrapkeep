@@ -227,7 +227,9 @@ func _point_out() -> void:
 		points = _launch_path(at, aim["dir"] * float(aim["speed"]))
 	elif LandingBook.exit_open():
 		urgent = "boost"
-		_draw_arrows(way_out(ground_path(at, LandingBook.exit_yaw())))
+		# In a warning the arrow on the floor (way_out_paint.gd) stands there already.
+		if game.combat.near_miss.escape().is_empty():
+			_draw_arrows(way_out(ground_path(at, LandingBook.exit_yaw())))
 		return
 	_draw_arrows(_facing_arrows(points))
 

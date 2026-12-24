@@ -1,0 +1,109 @@
+# PLANT --plant-nearest-edge -> [one direction until the blow]
+extends SceneTree
+
+# A ball that hardly moves in the middle of a red mark, where every side is about as far. It rolls to and fro over the
+# middle line, and the way out (near_miss.gd escape) stays the one it was shown first until the blow lands. Every
+# shape a warning can have (telegraph.gd, hazard.gd), at 60, 90 and 120 Hz.
+#
+# Evidence limit: level open ground, no signs drawn. one_way_out_signs_test.gd has those.
+
+const Hazard := preload("res://src/boss/hazard.gd")
+const Telegraph := preload("res://src/combat/telegraph.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
+const NearMiss := preload("res://src/combat/near_miss.gd")
+const T := preload("res://tests/support/t.gd")
+
+const WARN := 1.6
+# The ball rolls so far to each side of the middle, once in SHAKE_S.
+const SHAKE_M := 0.25
+const SHAKE_S := 0.6
+const SAME := deg_to_rad(60.0)
+
+var _t := T.new("one_way_out_test")
+var _nearest := OS.get_cmdline_user_args().has("--plant-nearest-edge")
+var _at := Vector3.ZERO
+var _speed := Vector3.ZERO
+
+
+class _Bus:
+	signal player_hit(amount: float, source: String)
+	signal near_miss(kind: String, at: Vector3)
+
+
+class _Level:
+	func height(_x: float, _z: float) -> float:
+		return 0.0
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	for row: Array in _marks():
+		for hz in [60, 90, 120]:
+			_still(row, hz)
+	quit(_t.verdict())
+
+
+# name, maker, the middle of what it covers, the way the ball shakes.
+func _marks() -> Array:
+	var kinds := {"instant": Threat.Type.INSTANT, "shell": Threat.Type.PROJECTILE, "run": Threat.Type.LANE}
+	var level := _Level.new()
+	var rows := []
+	for kind: String in kinds:
+		var type: int = kinds[kind]
+		rows.append_array([
+			["%s ring" % kind, func() -> Node: return Telegraph.ring(root, level, type, Vector3.ZERO, 6.0), Vector3.ZERO, Vector3.RIGHT],
+			["%s lane" % kind, func() -> Node: return Telegraph.lane(root, level, type, Vector3.ZERO, Vector3.FORWARD, 24.0, 6.0), Vector3(0.0, 0.0, -12.0), Vector3.RIGHT],
+			["%s wedge" % kind, func() -> Node: return Telegraph.wedge(root, level, type, Vector3.ZERO, Vector3.FORWARD, 9.0, 45.0), Vector3(0.0, 0.0, -5.0), Vector3.RIGHT],
+			["%s disc" % kind, func() -> Node: return _hazard(func(h: Hazard) -> void: h.commit_annulus("slam", type, Vector3.ZERO, Vector2(0.0, 7.0), 4.0, WARN, 1.0)), Vector3.ZERO, Vector3.RIGHT],
+			["%s band" % kind, func() -> Node: return _hazard(func(h: Hazard) -> void: h.commit_annulus("slam", type, Vector3.ZERO, Vector2(6.0, 14.0), 4.0, WARN, 1.0)), Vector3(10.0, 0.0, 0.0), Vector3.RIGHT],
+			["%s sector" % kind, func() -> Node: return _hazard(func(h: Hazard) -> void: h.commit_sector("slam", type, Vector3.ZERO, Vector2(0.0, 12.0), -0.5, 0.5, 4.0, WARN, 1.0)), Vector3(7.0, 0.0, 0.0), Vector3.BACK],
+			["%s cut-out sector" % kind, func() -> Node: return _hazard(func(h: Hazard) -> void: h.commit_sector("slam", type, Vector3.ZERO, Vector2(5.0, 13.0), -0.6, 0.6, 4.0, WARN, 1.0)), Vector3(9.0, 0.0, 0.0), Vector3.BACK],
+			["%s street" % kind, func() -> Node: return _hazard(func(h: Hazard) -> void: h.commit_lane("stamp", type, Vector3.ZERO, Vector3.FORWARD, 3.0, 40.0, 4.0, 5.0, WARN, 1.0)), Vector3(0.0, 0.0, -20.0), Vector3.RIGHT],
+			["%s short street" % kind, func() -> Node: return _hazard(func(h: Hazard) -> void: h.commit_lane("stamp", type, Vector3.ZERO, Vector3.FORWARD, 5.0, 5.0, 5.0, 5.0, WARN, 1.0)), Vector3.ZERO, Vector3(1.0, 0.0, 1.0).normalized()],
+		])
+	rows.append(["wave", func() -> Node: return Telegraph.wave(root, level, Vector3.ZERO, 16.0, 12.0, WARN), Vector3(8.0, 0.0, 0.0), Vector3.RIGHT])
+	return rows
+
+
+func _hazard(commit: Callable) -> Hazard:
+	var mark := Hazard.new()
+	commit.call(mark)
+	root.add_child(mark)
+	return mark
+
+
+func _still(row: Array, hz: int) -> void:
+	var mark: Node = row[1].call()
+	mark.set_physics_process(false)
+	mark.set_process(false)
+	var watch := NearMiss.new()
+	watch.setup(_Bus.new(), func() -> Vector3: return _at, func() -> Vector3: return _speed)
+	root.add_child(watch)
+	watch.set_physics_process(false)
+	var shown := []
+	var missing := 0
+	var ticks := int(WARN * hz)
+	for tick in ticks:
+		var age := float(tick) / hz
+		if mark is Hazard:
+			mark.age = age
+		else:
+			mark.progress = age / WARN
+		var turn := TAU * age / SHAKE_S
+		_at = row[2] + Vector3.UP + row[3] * SHAKE_M * sin(turn)
+		_speed = row[3] * SHAKE_M * cos(turn) * TAU / SHAKE_S
+		watch.step(1.0 / hz)
+		var out: Dictionary = watch.escape()
+		var way: Vector3 = out.get("dir", Vector3.ZERO)
+		if _nearest:
+			way = NearMiss.way_out(mark.descriptor(), _at)
+		if way == Vector3.ZERO:
+			missing += 1
+		elif shown.is_empty() or shown[-1].angle_to(way) > SAME:
+			shown.append(way)
+	_t.check("%s, %d Hz: one direction until the blow" % [row[0], hz], shown.size() == 1 and missing == 0, "shown %s, %d of %d ticks without" % [shown, missing, ticks])
+	watch.free()
+	mark.free()

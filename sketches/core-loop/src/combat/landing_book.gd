@@ -362,6 +362,15 @@ static func around(point: Vector3, spin: float) -> Vector3:
 	return side * spin * 0.45
 
 
+# The ball stands in a warning, and the player is shown this way out of it: the pack leaves that side open.
+static func lead_out(way: Vector3) -> void:
+	if not _stopped or _mounted or way.is_zero_approx():
+		return
+	var yaw := atan2(way.x, way.z)
+	if _exit_yaw == INF or absf(angle_difference(_exit_yaw, yaw)) > EXIT_TURN:
+		_exit_yaw = yaw
+
+
 # On a mount the way out is where the launch goes. On the ground it is the open
 # side: furthest from bodies, with room to run, and then left where it is.
 static func choose_exit(launch: Vector3, bodies: Array, room: Callable) -> void:
