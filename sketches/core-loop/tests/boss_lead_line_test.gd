@@ -52,6 +52,10 @@ const SpeedTier := preload("res://src/movement/speed_tier.gd")
 # miniboss's charge and the gate crane's sweep, which meet a ball close by, still lead and hit it at top speed; Brindle, who has his own, draws a lane at a
 # ball riding the bank at top speed that meets it and ends inside the bowl; and the heading record keeps game
 # time under a hit stop.
+#
+# Asserted trials run always. `-- --readings` adds the counts that are only printed: what the stage did with
+# lead_plant "none", and the head-on and pace rows of the attacks that carry no check.
+#
 # PLANT --plant-far-lead -> [a ball faster than a charge is not led by it]
 # PLANT --plant-no-fast-lead -> [the miniboss's charge still leads and meets a ball at top speed]
 # PLANT --plant-aim-at-ball -> [a ball riding the bank at top speed is met by Brindle's charge]
@@ -121,6 +125,7 @@ var _drawn := {}
 # The ball's speed as a share of cruise before the commit and from it, read by _line.
 var _pre_pace := 1.0
 var _pace := 1.0
+var _readings := "--readings" in OS.get_cmdline_user_args()
 
 
 func _initialize() -> void:
@@ -358,7 +363,7 @@ func _cases(v: Dictionary, trial: Callable, line_for: Callable) -> void:
 				outside += r["outside"]
 		shares["swerve%d" % int(deg)] = float(hit) / swerves
 	PackPressure.lead_plant = "none"
-	for deg in [30.0, 45.0] if swerves == SWERVE_TRIALS else []:
+	for deg in [30.0, 45.0] if _readings and swerves == SWERVE_TRIALS else []:
 		var hit := 0
 		for s in SWERVE_SEEDS:
 			_rng.seed = s
@@ -889,10 +894,14 @@ func _scenarios(name: String, contact: float, prepare: Callable, pace_line: Call
 	# on the ground if it starts within SLAM_HEAD_ON_FROM; the 12 m and 16 m balls are printed (they roll
 	# under the leaping body).
 	var asserted: Array = SLAM_HEAD_ON_FROM if name.begins_with("the miniboss's slam") else HEAD_ON_FROM
-	for dists in ([asserted] if asserted == HEAD_ON_FROM else [asserted, HEAD_ON_FROM]):
+	var plants := ["", "none"] if _readings else [""]
+	var rows := [asserted] if name in HEAD_ON_ASSERTED or _readings else []
+	if _readings and asserted != HEAD_ON_FROM:
+		rows.append(HEAD_ON_FROM)
+	for dists in rows:
 		var head_on := {}
 		var total := 0
-		for plant in ["", "none"]:
+		for plant in plants:
 			PackPressure.lead_plant = plant
 			var n := 0
 			total = 0
@@ -908,13 +917,17 @@ func _scenarios(name: String, contact: float, prepare: Callable, pace_line: Call
 			head_on[plant] = n
 			if plant == "" and dists == asserted and name in HEAD_ON_ASSERTED:
 				_report(name + " hits a ball rolling at it", n == total, "%d of %d head-on balls hit (from %s m); missed %s" % [n, total, dists, missed])
-		print("[%s head-on from %s m, 0 and 10 degrees off, stopping against the body] %d of %d hit with the lead, %d of %d with lead_plant none (the stage)"
-			% [name, dists, head_on[""], total, head_on["none"], total])
+		if _readings:
+			print("[%s head-on from %s m, 0 and 10 degrees off, stopping against the body] %d of %d hit with the lead, %d of %d with lead_plant none (the stage)"
+				% [name, dists, head_on[""], total, head_on["none"], total])
 	for pace in PACES:
+		var checked: bool = name in PACE_ASSERTED and pace[3] == INF
+		if not checked and not _readings:
+			continue
 		_pre_pace = pace[1]
 		_pace = pace[2]
 		var counts := {}
-		for plant in ["", "none"]:
+		for plant in plants:
 			PackPressure.lead_plant = plant
 			_rng.seed = SEED
 			var n := 0
@@ -925,10 +938,11 @@ func _scenarios(name: String, contact: float, prepare: Callable, pace_line: Call
 				if hit.call(line):
 					n += 1
 			counts[plant] = n
-		if name in PACE_ASSERTED and pace[3] == INF:
+		if checked:
 			_report("%s hits a ball %s" % [name, pace[0]], counts[""] >= int(STRAIGHT_SHARE * TRIALS),
 				"%d of %d straight balls hit (at least %d%%)" % [counts[""], TRIALS, roundi(STRAIGHT_SHARE * 100)])
-		print("[%s, a ball %s] %d of %d hit with the lead, %d of %d with lead_plant none (the stage)" % [name, pace[0], counts[""], TRIALS, counts["none"], TRIALS])
+		if _readings:
+			print("[%s, a ball %s] %d of %d hit with the lead, %d of %d with lead_plant none (the stage)" % [name, pace[0], counts[""], TRIALS, counts["none"], TRIALS])
 	PackPressure.lead_plant = ""
 	_pre_pace = 1.0
 	_pace = 1.0
@@ -936,6 +950,8 @@ func _scenarios(name: String, contact: float, prepare: Callable, pace_line: Call
 
 func _enemy_scenarios() -> void:
 	for v in _enemy_variants():
+		if not _readings and not v["name"] in HEAD_ON_ASSERTED and not v["name"] in PACE_ASSERTED:
+			continue
 		var enemy = _spawn(v)
 		var tell := _enemy_tell(enemy, v)
 		var reach := _enemy_reach(enemy, v, tell)
