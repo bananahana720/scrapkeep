@@ -26,6 +26,8 @@ var above := lip_height() + 0.8
 # The most speed it went out with, and the push that turns it.
 var _owed := 0.0
 var _push := 0.0
+# What the last push gives, in metres a second. The speed this rule is told does not hold it yet.
+var _sent := 0.0
 
 
 static func lip_height() -> float:
@@ -39,7 +41,8 @@ func lead_back(flat: Vector3, height: float, velocity: Vector3, delta: float) ->
 		let_go()
 		return Vector3.ZERO
 	var out := flat / far
-	var leaving := velocity.dot(out)
+	var leaving := velocity.dot(out) - _sent
+	_sent = 0.0
 	if leaving > 0.0:
 		_owed = maxf(_owed, leaving)
 		_push = maxf(_push, leaving * leaving * 0.5 / maxf(EDGE - far, LEAST_ROOM))
@@ -49,11 +52,13 @@ func lead_back(flat: Vector3, height: float, velocity: Vector3, delta: float) ->
 	var push := clampf((_owed + leaving) / delta, 0.0, _push)
 	if push == 0.0:
 		return Vector3.ZERO
+	_sent = push * delta
 	# What it takes to go round the hall that far out comes on top.
-	var round := (velocity - out * leaving) * Vector3(1, 0, 1)
+	var round := (velocity - out * velocity.dot(out)) * Vector3(1, 0, 1)
 	return -out * (push + round.length_squared() / far)
 
 
 func let_go() -> void:
 	_owed = 0.0
 	_push = 0.0
+	_sent = 0.0
