@@ -3550,7 +3550,7 @@ func _in_fight() -> bool:
 
 # Whether a hard blow of the ball has just landed, so what is told now is its work.
 func by_hard_blow() -> bool:
-	return clock - _hard_blow_at <= MixRows.HARD_BLOW_S
+	return clock - _hard_blow_at <= MixRows.HARD_BLOW_S and _in_fight()
 
 
 # One place in every half beat for all small sounds, and none at the start of a warning.

@@ -48,8 +48,12 @@ func _run() -> void:
 	_audio.bake_now()
 	_audio.set_process(false)
 	_audio.advance_music(4096)
+	_guard = Guard.new()
+	root.add_child(_guard)
+	_game.flow.warden = _guard
+	_game.events.warden_engaged.emit(1)
+	_audio.advance_music(_audio.engine.bar_len() * 4)
 	_band = _audio.ace
-	_band.start_level(_band.clock, true)
 	if t.check("the recorded band plays the fight", _audio.ace_playing() and _band.mode == "warden", _band.mode):
 		for ninth in 9:
 			_phase(ninth, true)
