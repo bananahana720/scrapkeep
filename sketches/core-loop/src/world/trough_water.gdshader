@@ -60,6 +60,14 @@ const vec3 HEAD_SILT = vec3(0.112, 0.112, 0.066);
 const vec3 MILK = vec3(0.36, 0.33, 0.25);
 // Its patches of foam are larger than a river's.
 const float FOAM_SIZE = 0.55;
+// The breaker as the ball sees it come: deep brown-green water, and foam only where it breaks, golden with silt where it
+// is thin.
+const vec3 BREAKER = vec3(0.066, 0.064, 0.034);
+const vec3 GOLD_FOAM = vec3(0.50, 0.38, 0.25);
+// The tip of its lip, in metres along its surface from the front.
+const float TIP_M = 10.6;
+// What light is left behind a hand's breadth of silty water.
+const vec3 SHINES = vec3(0.62, 0.52, 0.22);
 
 varying float back_m;
 varying vec2 at_m;
@@ -158,6 +166,11 @@ void vertex() {
 	half_at = half_m;
 }
 
+// Smooth noise, 0 to 1. Drawn out along the current it makes strands that swell, taper and end softly.
+float strands(vec2 at) {
+	return clamp((textureLod(water_waves, at, 2.0).b - 0.5) * 2.6 + 0.5, 0.0, 1.0);
+}
+
 float head_lumps(vec2 at) {
 	return smoothstep(0.36, 0.64, textureLod(water_waves, vec2((at.x + TIME * 5.0) / 23.0, at.y / 17.0), 2.0).b * 0.6
 			+ textureLod(water_waves, vec2((at.x + TIME * 7.0) / 9.0, at.y / 7.0) + 0.3, 2.0).b * 0.4);
@@ -245,7 +258,34 @@ void fragment() {
 	w.coarse = 0.7 * roll;
 	w.airy = mix(0.55, 0.9, max(roll, face));
 	w.gloss = 1.0;
-	w.swallows = mix(mix(1.2, 2.6, smoothstep(0.0, 1.0, to_edge)), 0.8, thin);
+	// Until it reaches the ball the breaker is drawn on its own: past the ball it is the water he rides.
+	float comes = (1.0 - clear) * (1.0 - smoothstep(-2.0, 3.0, ball_back_m)) * (1.0 - smoothstep(16.0, 32.0, back_m + (drift - 0.5) * 12.0)) * (1.0 - is_wide);
+	float breaks = 0.0;
+	float off_tip = back_m + extra_m - TIP_M;
+	if (comes > 0.003) {
+		// Strands hang from the lip down its face, others trail back from it over the shoulder, each as long as it likes.
+		float hang_m = 0.35 + 3.4 * pow(strands(vec2(run.x / 170.0, at.y / 13.0)), 1.6);
+		float trail_m = 0.5 + 11.0 * pow(strands(vec2(run.x / 190.0 + 0.4, at.y / 9.0)), 2.2);
+		float curl = 1.0 - smoothstep(0.5, 1.0, abs(off_tip) / (off_tip < 0.0 ? hang_m : trail_m));
+		// Long streaks that the current draws up the face and over the lip.
+		float broad = strands(vec2(run.x / 120.0 + 0.2, at.y / 7.5));
+		float narrow = strands(vec2(run.x / 60.0 + 0.7, at.y / 3.9));
+		float drawn_out = 0.9 * smoothstep(0.64, 0.84, broad * 0.68 + narrow * 0.32);
+		// Its foot boils.
+		float boil = strands(vec2(back_m / 13.0 - TIME * 0.35, at.y / 8.0));
+		float foot = 1.0 - smoothstep(0.4, 1.5, back_m + (boil - 0.5) * 2.4);
+		float banks = 0.8 * (1.0 - smoothstep(0.05, 0.8, to_edge + (narrow - 0.5) * 1.8)) * body;
+		breaks = max(max(curl, drawn_out), max(foot, banks));
+		float lace = texture(water_foam, run / vec2(8.0, 3.2)).r;
+		breaks = smoothstep(0.28, 0.66, breaks + (lace - 0.5) * 1.5 * breaks * (1.0 - breaks));
+		w.cover = mix(w.cover, 0.0, comes);
+		w.silt = mix(w.silt, BREAKER, comes);
+		w.stirred = mix(w.stirred, 0.0, comes);
+		w.chop = mix(w.chop, 0.16, comes);
+		vec2 swells = vec2(lumps - head_lumps(rolling + vec2(0.3, 0.0)), head_lumps(rolling + vec2(0.0, 0.3)) - lumps) / 0.3;
+		up = normalize(mix(up, normalize(way_up - (way_along * swells.x + way_side * swells.y) * mix(0.45, 1.1, breaks)), comes));
+	}
+	w.swallows = mix(mix(mix(1.2, 2.6, smoothstep(0.0, 1.0, to_edge)), 0.8, thin), 2.2, comes);
 	WaterFace f = water_face(w, mat3(way_along, way_side, up), VERTEX, VIEW, SCREEN_UV, FRAGCOORD.xy, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
 	// Under the lip there is little light.
 	ALBEDO = f.albedo * mix(1.0, mix(0.42, 1.12, lumps), roll) * (1.0 - 0.4 * under * (1.0 - thin));
@@ -255,6 +295,18 @@ void fragment() {
 	ROUGHNESS = f.rough;
 	SPECULAR = f.specular;
 	BACKLIGHT = f.back;
+	if (comes > 0.003) {
+		// Under its tip the lip is thin, and what stands behind it shines through.
+		float shines = exp(-abs(off_tip + 0.5) / 1.3) * (1.0 - breaks);
+		vec3 behind = textureLod(water_scene, clamp(SCREEN_UV + f.normal.xy * 0.03, 0.001, 0.999), 0.0).rgb;
+		vec3 foam = mix(GOLD_FOAM, CREAM, smoothstep(0.35, 1.0, breaks * (0.45 + 0.55 * lumps))) * mix(0.58, 1.08, lumps);
+		ALBEDO = mix(ALBEDO, mix(f.albedo * (1.0 - 0.35 * face * (1.0 - shines)), foam, breaks), comes);
+		EMISSION = mix(EMISSION, (f.emission + behind * SHINES * shines * 0.7) * (1.0 - breaks), comes);
+		RADIANCE.a *= 1.0 - breaks * comes;
+		ROUGHNESS = mix(ROUGHNESS, mix(0.08, 0.7, breaks), comes);
+		SPECULAR = mix(SPECULAR, mix(0.7, 0.25, breaks), comes);
+		BACKLIGHT = mix(BACKLIGHT, mix(SHINES * shines * 0.5, foam * 0.25, breaks), comes);
+	}
 
 	// Over its edge the water licks up the boards in tongues, less where the front has only just arrived.
 	float streaks = texture(water_foam, run / vec2(9.0, 5.0) + 0.29).r;
@@ -265,5 +317,8 @@ void fragment() {
 	float shreds = water_white(f.web, 0.34 * smoothstep(-1.2, 0.0, torn), 0.2);
 	float tip = smoothstep(LIP_AT_M.y - 1.0, LIP_AT_M.y - 0.3, back_m) * (1.0 - smoothstep(LIP_AT_M.y + 0.2, LIP_AT_M.y + 0.9, back_m)) * (1.0 - clear);
 	float torn_off = water_white(f.web, 0.62, 0.2);
-	ALPHA = mix(shreds * 0.8, 1.0, smoothstep(-RAGGED_M, RAGGED_M, torn)) * film * side * mix(1.0, torn_off, max(loose, tip * 0.25)) * shown * water_near(VERTEX);
+	// The lip has no edge: it is torn into strands and drops.
+	float notch = 1.5 * smoothstep(0.42, 0.85, strands(vec2(TIME * 0.13, at_m.y / 5.0))) + 0.5 * smoothstep(0.45, 0.8, strands(vec2(TIME * 0.29, at_m.y / 1.9)));
+	side *= mix(1.0, smoothstep(-0.12, 0.12, abs(off_tip) - notch + 0.1), comes);
+	ALPHA = mix(shreds * 0.8, 1.0, smoothstep(-RAGGED_M, RAGGED_M, torn)) * film * side * mix(1.0, torn_off, max(loose, tip * 0.25 * (1.0 - comes))) * shown * water_near(VERTEX);
 }
