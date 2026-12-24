@@ -5,8 +5,9 @@ extends SceneTree
 # ball that never stops. Sable starts from an empty save. The others join later, so their save has one run in it.
 #   --only=sable   plays one of them
 #   --part=ride    plays only the plain ride below, --part=find only the find's card, --part=staged everything else
+#   --words=owed   with --part=find, only the ride with the first words still to come, --words=heard only the other
 #   - A find made in a fight shows its card after it. With the first words still owed it comes behind them by itself, once,
-#     for its full time, and at most 6 seconds later than for a player who has heard them.
+#     for its full time, and at most 6 seconds later than for a player who has heard them, whose card comes in the first calm.
 #   - A plain ride, with the park's own machines and nothing staged: the stick is held forward from the drop. The first
 #     words are up by second 25 in a new game and by second 40 for the others, or 5 seconds after the fight on then.
 #   - Once they are up they stay for their whole time, though a fight begins 0.3 s later, a Warden is sighted whose
@@ -33,6 +34,9 @@ const MossBubble := preload("res://src/ui/moss_bubble.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const LineMemory := preload("res://src/core/line_memory.gd")
 const LineRows := preload("res://src/core/line_rows.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
+const CodexBanner := preload("res://src/presentation/codex_banner.gd")
+const WhyCallout := preload("res://src/ui/why_callout.gd")
 const FlourishPlayer := preload("res://src/presentation/flourish_player.gd")
 const Palette := preload("res://src/core/palette.gd")
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
@@ -59,6 +63,7 @@ const FIND_FIGHT_S := 20.0
 const FIND_WATCHED_S := 18.0
 const FIND_GONE_S := 2.0
 const FIND_LATER_S := 6.0
+const FIND_FULL_S := CodexBanner.IN_TIME + CodexBanner.HOLD + CodexBanner.OUT_TIME
 const MESSAGE := "A message in the meantime"
 const LESSER := "A lesser message"
 const FIND := "find:test"
@@ -219,24 +224,34 @@ func _stands(disturbed: bool) -> Array:
 func _run() -> void:
 	var only := ""
 	var part := ""
+	var words := ""
 	for word in OS.get_cmdline_user_args():
 		if word.begins_with("--part="):
 			part = word.trim_prefix("--part=")
 		if word.begins_with("--only="):
 			only = word.trim_prefix("--only=")
+		if word.begins_with("--words="):
+			words = word.trim_prefix("--words=")
+	var pilots := {}
+	var classes := ClassDef.all()
+	for i in classes.size():
+		var who: String = classes[i].display_name
+		if who in PILOTS and (only == "" or only == who.to_lower()):
+			pilots[i] = who
+	if part == "find":
+		for index in pilots:
+			await _find_behind_the_words(index, pilots[index], words)
+		quit(_t.verdict())
+		return
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)
 	while _game.flow == null:
 		await process_frame
-	var pilots := {}
 	var open: Array = []
-	for i in _game.flow.classes.size():
-		var who: String = _game.flow.classes[i].display_name
-		if _game.pilot_unlocked(_game.flow.classes[i]):
-			open.append(who)
-		if who in PILOTS and (only == "" or only == who.to_lower()):
-			pilots[i] = who
+	for def in _game.flow.classes:
+		if _game.pilot_unlocked(def):
+			open.append(def.display_name)
 	await _end()
 	var longest := 0.0
 	for row in LineRows.ROWS:
@@ -245,13 +260,13 @@ func _run() -> void:
 	_t.check("the longest first line is gone before a warning or a Warden's name has waited too long",
 		longest < minf(DANGER_WITHIN_S, FlourishPlayer.QUEUE_WAIT), "%.2f s" % longest)
 	_t.eq("an empty save opens one pilot", open, ["Sable"])
-	if not part in ["staged", "find"]:
+	if part != "staged":
 		for index in pilots:
 			await _plain_ride(index, pilots[index])
 	if part != "ride":
 		for index in pilots:
-			await _find_behind_the_words(index, pilots[index])
-	if part in ["ride", "find"]:
+			await _find_behind_the_words(index, pilots[index], "")
+	if part == "ride":
 		quit(_t.verdict())
 		return
 	for index in pilots:
@@ -293,16 +308,24 @@ func _plain_ride(index: int, who: String) -> void:
 	await _end()
 
 
-func _find_behind_the_words(index: int, who: String) -> void:
-	var owed := await _find_after_a_fight(index, false)
-	var heard := await _find_after_a_fight(index, true)
-	var told := "words %s, card %s; for a player who has heard them, card %s" % [owed.words, owed.card, heard.card]
-	print("FIND %s: %s" % [who, told])
-	if not _t.check("%s: the find's card comes behind the first words" % who, owed.words.size() == 1 and owed.card.size() == 1 and heard.card.size() == 1
-			and owed.card[0][0] >= owed.words[0][1] - FRAME_S, told):
-		return
-	_t.check("%s: and has its full time" % who, owed.card[0][1] - owed.card[0][0] >= heard.card[0][1] - heard.card[0][0] - FRAME_S, told)
-	_t.check("%s: and is not long after them" % who, owed.card[0][0] - heard.card[0][0] <= FIND_LATER_S, told)
+func _find_behind_the_words(index: int, who: String, words: String) -> void:
+	if words != "heard":
+		var owed := await _find_after_a_fight(index, false)
+		var told := "words %s, card %s" % [owed.words, owed.card]
+		print("FIND %s, words owed: %s" % [who, told])
+		if _t.check("%s: the find's card comes behind the first words" % who, owed.words.size() == 1 and owed.card.size() == 1
+				and owed.card[0][0] >= owed.words[0][1] - FRAME_S, told):
+			_t.check("%s: and has its full time" % who, _full_time(owed.card[0]), told)
+			_t.check("%s: and is not long after them" % who, owed.card[0][0] <= WhyCallout.CALM_SECONDS + FIND_LATER_S, told)
+	if words != "owed":
+		var heard := await _find_after_a_fight(index, true)
+		print("FIND %s, words heard: card %s" % [who, heard.card])
+		_t.check("%s: for a player who has heard them the card comes in the first calm, for its full time" % who, heard.card.size() == 1
+			and heard.card[0][0] <= WhyCallout.CALM_SECONDS + 3.0 * FRAME_S and _full_time(heard.card[0]), str(heard.card))
+
+
+func _full_time(card: Array) -> bool:
+	return card[1] - card[0] >= FIND_FULL_S - 3.0 * FRAME_S
 
 
 # A part is found in the last second of a fight. When the words and its card are up, from and to, in seconds after it.
