@@ -64,7 +64,7 @@ func _run() -> void:
 	await _weak_point_first()
 	await _bomb_on_a_post()
 	var dish = _game.ctx.spawner.spawn_enemy("deflector", Vector3.UP * HIGH)
-	_t.check("the deflector's shield is no low part", dish.part_owners.is_empty() and dish.part_reach == 0.0, "")
+	_t.check("the deflector's shield is no low part", dish.part_boxes.is_empty() and dish.body_reach == 0.0, "")
 	dish.free()
 	_bolts.free()
 	_game.free()
@@ -76,21 +76,20 @@ func _stand(machine: Node3D) -> void:
 	machine.set_process(false)
 	machine.global_transform = Transform3D(Basis(Vector3.UP, 0.7).scaled(machine.scale), Vector3(0.0, HIGH, 0.0))
 	if T.plant_active("--plant-no-parts"):
-		machine.part_owners.clear()
-		machine.part_reach = 0.0
+		machine.set_parts([] as Array[AABB], [] as Array[bool], 0.0)
 	if T.plant_active("--plant-wide-parts"):
-		for id in machine.part_owners:
-			var shape = machine.shape_owner_get_shape(id, 0).duplicate()
-			if shape is BoxShape3D:
-				shape.size += Vector3.ONE * 1.2
-			else:
-				shape.radius += 0.6
-			machine.shape_owner_clear_shapes(id)
-			machine.shape_owner_add_shape(id, shape)
+		machine.set_parts(_wider(machine.part_boxes), machine.part_drums, machine.body_reach + 1.0)
 	_hash.clear()
 	_hash.insert(machine)
 	await physics_frame
 	await physics_frame
+
+
+func _wider(boxes: Array[AABB]) -> Array[AABB]:
+	var out: Array[AABB] = []
+	for box in boxes:
+		out.append(box.grow(0.6))
+	return out
 
 
 # The outermost place of the low parts to one side as seen along `look`, with the half width of what is drawn there.
@@ -113,7 +112,7 @@ func _edges(label: String, machine: Node3D) -> void:
 	var factor: float = machine.site_scale if kind in Rogue.ROWS else 1.0
 	var own: float = machine.half_height / machine.body_size
 	var size: float = machine.scale.x
-	var reach: float = machine.body_reach()
+	var reach: float = machine.body_reach
 	var tip := machine.global_position + Vector3.RIGHT * (reach + 0.05)
 	_t.check(label + ": the candidate list reaches its furthest corner", machine in _hash.query_line(tip, tip, 0.1), "%.2f m" % reach)
 	for side: String in SIDES:
@@ -129,7 +128,7 @@ func _edges(label: String, machine: Node3D) -> void:
 			var way := (frame.basis * look).normalized()
 			var ray := space.intersect_ray(PhysicsRayQueryParameters3D.create(frame * on - way * AWAY, frame * on + way * AWAY))
 			var seen: bool = not ray.is_empty() and ray["collider"] == machine
-			var on_part: bool = seen and machine.shape_find_owner(ray["shape"]) in machine.part_owners
+			var on_part: bool = seen and machine.part_boxes.any(func(box): return box.get_center().is_equal_approx(machine.shape_owner_get_transform(machine.shape_find_owner(ray["shape"])).origin))
 			var landed := PackedStringArray()
 			var good := true
 			var clean := true
@@ -168,8 +167,8 @@ func _grown_in_the_list() -> void:
 		tender.fit_site(Rogue.SITE_FULL_M * factor)
 		live.insert(tender)
 		tender.track_movement(live)
-		var tip: Vector3 = tender.global_position + Vector3.FORWARD * (tender.body_reach() + 0.05)
-		_t.check("a tender sized x%.2f in the game's own list is found by its boom" % factor, tender in live.query_line(tip, tip, 0.1), "%.2f m" % tender.body_reach())
+		var tip: Vector3 = tender.global_position + Vector3.FORWARD * (tender.body_reach + 0.05)
+		_t.check("a tender sized x%.2f in the game's own list is found by its boom" % factor, tender in live.query_line(tip, tip, 0.1), "%.2f m" % tender.body_reach)
 	tender.free()
 
 
@@ -199,15 +198,15 @@ func _weak_point_first() -> void:
 	linker.free()
 
 
-var _kept_owners: Array[int] = []
+var _kept: Array[AABB] = []
 
 
 func _bolts_without_parts(machine: Node3D, off: bool) -> void:
 	if off:
-		_kept_owners = machine.part_owners.duplicate()
-		machine.part_owners.clear()
+		_kept = machine.part_boxes
+		machine.part_boxes = [] as Array[AABB]
 	else:
-		machine.part_owners = _kept_owners.duplicate()
+		machine.part_boxes = _kept
 
 
 # A charge lying against the prop crew's post, far outside its round body, goes off on touch.

@@ -518,8 +518,11 @@ func _first_enemy(from: Vector3, to: Vector3, bolt_radius: float, candidates: Ar
 	for enemy in candidates:
 		if not is_instance_valid(enemy) or enemy.is_dead() or (not exclude.is_empty() and enemy.get_instance_id() in exclude):
 			continue
-		var centre: Vector3 = enemy.global_position
-		var weak_list: Array = enemy.weak_points()
+		var body: Node3D = enemy
+		var machine := body as EnemyBase
+		var centre := body.global_position
+		var mid_d2 := centre.distance_squared_to(mid)
+		var weak_list: Array = machine.weak_points() if machine != null else enemy.weak_points()
 		for weak in weak_list:
 			var at: Vector3 = weak["at"]
 			var w_reach: float = float(weak["radius"]) + bolt_radius
@@ -535,22 +538,21 @@ func _first_enemy(from: Vector3, to: Vector3, bolt_radius: float, candidates: Ar
 				var part_id: String = String(weak["id"])
 				if _is_better_hit(best, weak_along, perp_d2, part_id, enemy):
 					best = {"enemy": enemy, "point": near, "part": part_id, "along": weak_along, "perp_d2": perp_d2}
-		var machine := enemy as EnemyBase
-		if machine != null and machine.part_reach > 0.0:
-			var far := machine.body_reach() + PART_EDGE
+		if machine != null and machine.body_reach > 0.0:
+			var far := machine.body_reach + PART_EDGE
 			var bound := half_span + far
-			if centre.distance_squared_to(mid) <= bound * bound:
+			if mid_d2 <= bound * bound:
 				var edge := Footprint.line_hit(enemy, from, to, minf(bolt_radius, PART_EDGE))
 				if edge.is_finite():
 					var edge_along := from.distance_to(edge)
 					if _is_better_hit(best, edge_along, 0.0, "", enemy) \
 							and (weak_list.is_empty() or not _weak_ahead(enemy, weak_list, from, (to - from).normalized(), minf(left, edge_along + far * 2.0), bolt_radius)):
 						best = {"enemy": enemy, "point": edge, "part": "", "along": edge_along, "perp_d2": 0.0}
-		var rad: float = float(enemy.radius)
-		var inner: float = maxf(0.0, float(enemy.half_height) - rad)
-		var reach: float = rad + bolt_radius
+		var rad: float = machine.radius if machine != null else float(enemy.radius)
+		var inner := maxf(0.0, (machine.half_height if machine != null else float(enemy.half_height)) - rad)
+		var reach := rad + bolt_radius
 		var cap_reach := half_span + reach + inner + BOUND_SLACK
-		if centre.distance_squared_to(mid) > cap_reach * cap_reach:
+		if mid_d2 > cap_reach * cap_reach:
 			continue
 		var points := Geometry3D.get_closest_points_between_segments(from, to,
 			centre - Vector3.UP * inner, centre + Vector3.UP * inner)

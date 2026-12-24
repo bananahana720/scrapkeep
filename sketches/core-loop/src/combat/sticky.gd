@@ -4,6 +4,7 @@ const Palette := preload("res://src/core/palette.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const DamageDoor := preload("res://src/combat/damage_door.gd")
 const Footprint := preload("res://src/combat/enemy_footprint.gd")
+const EnemyBase := preload("res://src/combat/enemy.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
@@ -368,11 +369,16 @@ func _fly(charge: Dictionary, delta: float, space: PhysicsDirectSpaceState3D) ->
 
 func _touching(charge: Dictionary, enemies: Array):
 	var reach: float = charge.get("reach", CONTACT_REACH)
+	var at: Vector3 = charge["pos"]
 	for enemy in enemies:
 		if DamageDoor.dead(enemy):
 			continue
-		var hull: float = float(enemy.get("radius")) if enemy.get("radius") != null else 1.0
-		if Footprint.body_gap(enemy, charge["pos"], hull) <= reach:
+		var machine := enemy as EnemyBase
+		var away: float = enemy.global_position.distance_to(at)
+		if machine == null:
+			if away - (float(enemy.get("radius")) if enemy.get("radius") != null else 1.0) <= reach:
+				return enemy
+		elif away - machine.radius <= reach or (machine.body_reach > 0.0 and away - machine.body_reach <= reach and Footprint.gap(machine, at) <= reach):
 			return enemy
 	return null
 

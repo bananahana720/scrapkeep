@@ -70,50 +70,50 @@ static func attach(body: CharacterBody3D, kind: String, height: float, factor :=
 			else:
 				owners.append(box(body, at, part[1] * factor))
 	if body.has_method("set_parts"):
-		body.set_parts(owners, reach_of(kind, height, factor))
+		_tell_parts(body, kind, height, factor)
 	return owners
 
 
-static func reach_of(kind: String, height: float, factor := 1.0) -> float:
+# The body keeps its parts as plain boxes in its own space, so a shot asks no shape and no node for them.
+static func _tell_parts(body: Node3D, kind: String, height: float, factor: float) -> void:
+	var boxes: Array[AABB] = []
+	var drums: Array[bool] = []
 	var far := 0.0
 	for part in PARTS.get(kind, []):
-		var half: Vector3 = Vector3(part[1].x, part[1].y * 0.5, part[1].x) if part[1] is Vector2 else part[1] * 0.5
+		var round_part: bool = part[1] is Vector2
+		var half: Vector3 = (Vector3(part[1].x, part[1].y * 0.5, part[1].x) if round_part else part[1] * 0.5) * factor
 		var at: Vector3 = part[0] * factor - Vector3.UP * height
-		far = maxf(far, (at.abs() + half * factor).length())
-	return far
+		boxes.append(AABB(at - half, half * 2.0))
+		drums.append(round_part)
+		far = maxf(far, (at.abs() + half).length())
+	body.set_parts(boxes, drums, far)
 
 
 # Where a line first meets one of the body's low parts, INF when it passes them all. `margin` widens the parts, in metres.
 static func line_hit(body: Node3D, from: Vector3, to: Vector3, margin: float) -> Vector3:
-	var best := Vector3.INF
-	var best_d2 := INF
 	var world := body.global_transform
 	var inside := world.affine_inverse()
+	var start := inside * from
+	var end := inside * to
 	var edge := margin / world.basis.x.length()
-	for id in body.part_owners:
-		if body.is_shape_owner_disabled(id):
+	var best := Vector3.INF
+	var best_d2 := INF
+	var boxes: Array[AABB] = body.part_boxes
+	for i in boxes.size():
+		var wide := boxes[i].grow(edge)
+		var met = start if wide.has_point(start) else wide.intersects_segment(start, end)
+		if met == null:
 			continue
-		var at: Vector3 = body.shape_owner_get_transform(id).origin
-		var met := _meet(body.shape_owner_get_shape(id, 0), inside * from - at, inside * to - at, edge)
-		if met.is_finite():
-			var point := world * (met + at)
-			var d2 := from.distance_squared_to(point)
-			if d2 < best_d2:
-				best_d2 = d2
-				best = point
-	return best
-
-
-static func _meet(shape: Shape3D, from: Vector3, to: Vector3, edge: float) -> Vector3:
-	if shape is BoxShape3D:
-		var half: Vector3 = shape.size * 0.5 + Vector3.ONE * edge
-		if from.abs() == from.abs().min(half):
-			return from
-		var met = AABB(-half, half * 2.0).intersects_segment(from, to)
-		return met if met != null else Vector3.INF
-	var radius: float = shape.radius + edge
-	var height: float = shape.height + edge * 2.0
-	return _meet_drum(from, to, radius, height * 0.5)
+		if body.part_drums[i]:
+			var middle := wide.get_center()
+			met = _meet_drum(start - middle, end - middle, wide.size.x * 0.5, wide.size.y * 0.5) + middle
+			if not met.is_finite():
+				continue
+		var d2 := start.distance_squared_to(met)
+		if d2 < best_d2:
+			best_d2 = d2
+			best = met
+	return world * best if best_d2 < INF else Vector3.INF
 
 
 # Geometry3D.segment_intersects_cylinder loses some lines that end inside the drum, so a bolt would land a tick too deep.
@@ -151,16 +151,15 @@ static func gap(body: Node3D, point: Vector3) -> float:
 	var best := INF
 	var world := body.global_transform
 	var inside := world.affine_inverse() * point
-	for id in body.part_owners:
-		if body.is_shape_owner_disabled(id):
-			continue
-		var at: Vector3 = inside - body.shape_owner_get_transform(id).origin
-		var shape: Shape3D = body.shape_owner_get_shape(id, 0)
+	var boxes: Array[AABB] = body.part_boxes
+	for i in boxes.size():
+		var half := boxes[i].size * 0.5
+		var at := inside - boxes[i].get_center()
 		var out: float
-		if shape is BoxShape3D:
-			out = (at.abs() - shape.size * 0.5).max(Vector3.ZERO).length()
+		if body.part_drums[i]:
+			out = Vector2(maxf(0.0, Vector2(at.x, at.z).length() - half.x), maxf(0.0, absf(at.y) - half.y)).length()
 		else:
-			out = Vector2(maxf(0.0, Vector2(at.x, at.z).length() - shape.radius), maxf(0.0, absf(at.y) - shape.height * 0.5)).length()
+			out = (at.abs() - half).max(Vector3.ZERO).length()
 		best = minf(best, out)
 	return best * world.basis.x.length()
 
@@ -168,7 +167,7 @@ static func gap(body: Node3D, point: Vector3) -> float:
 # Metres from a point to the body a shot can hit: the fighting radius round the middle, or a low part if that is nearer.
 static func body_gap(body: Node3D, point: Vector3, hull: float) -> float:
 	var middle := body.global_position.distance_to(point) - hull
-	return minf(middle, gap(body, point)) if "part_reach" in body else middle
+	return minf(middle, gap(body, point)) if "part_boxes" in body else middle
 
 
 static func box(body: CharacterBody3D, at: Vector3, size: Vector3) -> int:

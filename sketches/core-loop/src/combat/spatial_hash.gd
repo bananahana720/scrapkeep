@@ -63,9 +63,9 @@ func note_reach(machine: EnemyBase) -> void:
 	if not _node_cell.has(machine.get_instance_id()):
 		return
 	var listed := machine in _wide
-	if machine.body_reach() > LINE_PAD and not listed:
+	if machine.body_reach > LINE_PAD and not listed:
 		_wide.append(machine)
-	elif machine.body_reach() <= LINE_PAD and listed:
+	elif machine.body_reach <= LINE_PAD and listed:
 		_wide.erase(machine)
 
 
@@ -332,14 +332,30 @@ func query_segment(from: Vector3, to: Vector3, half_width: float, pad := 2.5, in
 
 
 # Everything whose body, low parts included, may lie within half_width of the line. A point is a line of no length.
+# It runs once a tick for every bolt in the air, so whoever asks passes over the dead.
 func query_line(from: Vector3, to: Vector3, half_width: float) -> Array:
-	var out := query_segment(from, to, half_width, LINE_PAD)
+	var out: Array = []
+	var lo_x := minf(from.x, to.x) - half_width
+	var hi_x := maxf(from.x, to.x) + half_width
+	var lo_z := minf(from.z, to.z) - half_width
+	var hi_z := maxf(from.z, to.z) + half_width
 	for machine in _wide:
-		if not is_instance_valid(machine) or not _available(machine) or machine in out:
+		if not is_instance_valid(machine):
 			continue
-		var pad := half_width + machine.body_reach()
+		var pad := machine.body_reach
 		var at := machine.global_position
-		if at.x >= minf(from.x, to.x) - pad and at.x <= maxf(from.x, to.x) + pad \
-				and at.z >= minf(from.z, to.z) - pad and at.z <= maxf(from.z, to.z) + pad:
+		if at.x >= lo_x - pad and at.x <= hi_x + pad and at.z >= lo_z - pad and at.z <= hi_z + pad and not machine.is_queued_for_deletion():
 			out.append(machine)
+	var far := out.size()
+	lo_x -= LINE_PAD
+	hi_x += LINE_PAD
+	lo_z -= LINE_PAD
+	hi_z += LINE_PAD
+	for item in _candidates(lo_x, lo_z, hi_x, hi_z):
+		if not is_instance_valid(item):
+			continue
+		var node: Node3D = item
+		var p := node.global_position
+		if p.x >= lo_x and p.x <= hi_x and p.z >= lo_z and p.z <= hi_z and not node.is_queued_for_deletion() and (far == 0 or node not in out):
+			out.append(node)
 	return out
