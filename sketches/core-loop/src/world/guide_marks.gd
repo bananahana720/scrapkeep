@@ -327,27 +327,46 @@ func _conformed_raised_disc(space: PhysicsDirectSpaceState3D, centre: Vector2, r
 				var hit := _static_surface_y(space, wx, wz, from_y, to_y, centre_y)
 				hits[si] = bool(hit["hit"])
 				ys[si] = float(hit["y"])
+			_fill_ring_misses(ys, hits, centre_y)
 			for si in LANDING_SEGS:
-				var wy := ys[si]
-				if not hits[si]:
-					wy = _nearest_ring_hit(ys, hits, si, centre_y)
-				ring[si] = Vector3(xs[si], wy + lift_m, zs[si])
+				ring[si] = Vector3(xs[si], ys[si] + lift_m, zs[si])
 			ring[LANDING_SEGS] = Vector3(ring[0].x, ring[0].y, ring[0].z)
 		rings.append(ring)
 	return _disc_mesh_from_rings(rings)
 
 
-# Nearest point on the same ring that hit; centre_y only if the entire ring missed.
-static func _nearest_ring_hit(ys: PackedFloat32Array, hits: Array[bool], idx: int, centre_y: float) -> float:
+# Across a missing arc, blend evenly by steps along the ring from the hit at one end to the other.
+# Only one hit uses that height; zero hits fall back to centre_y.
+static func _fill_ring_misses(ys: PackedFloat32Array, hits: Array[bool], centre_y: float) -> void:
 	var n := ys.size()
-	for d in range(1, n / 2 + 1):
-		var fwd := (idx + d) % n
-		if hits[fwd]:
-			return ys[fwd]
-		var back := (idx - d + n) % n
-		if hits[back]:
-			return ys[back]
-	return centre_y
+	var hit_count := 0
+	var only_y := centre_y
+	for i in n:
+		if hits[i]:
+			hit_count += 1
+			only_y = ys[i]
+	if hit_count == n:
+		return
+	if hit_count == 0:
+		for i in n:
+			ys[i] = centre_y
+		return
+	if hit_count == 1:
+		for i in n:
+			ys[i] = only_y
+		return
+	for i in n:
+		if hits[i]:
+			continue
+		var d_back := 1
+		while not hits[(i - d_back + n) % n]:
+			d_back += 1
+		var d_fwd := 1
+		while not hits[(i + d_fwd) % n]:
+			d_fwd += 1
+		var y_back := ys[(i - d_back + n) % n]
+		var y_fwd := ys[(i + d_fwd) % n]
+		ys[i] = lerpf(y_back, y_fwd, float(d_back) / float(d_back + d_fwd))
 
 
 static func _disc_mesh_from_rings(rings: Array) -> ArrayMesh:

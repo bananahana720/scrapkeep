@@ -4,7 +4,7 @@ extends SceneTree
 # - Tilted 8 deg plate 7 m above flat ground: every ring vertex lies within 0.05 m of lift above the plate.
 # - Flat plate 7 m above flat ground: every ring vertex lies within 0.05 m of lift above the plate.
 # - RigidBody3D ball and AnimatableBody3D slab sitting on the plate (including at centre) change nothing.
-# - Rim points past a narrow plate edge fall back to the centre surface height, not target.y.
+# - Rim points past a narrow plate edge blend evenly along the ring between the hits at each end, not target.y.
 # - Ground mark (_on_deck == false) produces a byte-for-byte identical mesh to the old ground formula.
 # - Planted check: the old flat disc fails on the tilted 8 deg plate by ~0.54 m.
 
@@ -189,14 +189,14 @@ func _run() -> void:
 	_t.check("moving RigidBody3D and AnimatableBody3D at load change nothing",
 		mov_node.visible and mov_err <= TOL_M, "visible=%s max_err=%.4f m" % [str(mov_node.visible), mov_err])
 
-	# 4. Plate whose edge cuts through the circle on an 8 deg slope (target.y offset +0.6 m above plate):
-	#    missed rim rays take the nearest hit on the same ring (not target.y), keeping max outline jump <= 0.15 m.
+	# 4. Plate whose edge cuts through the circle on an 8 deg slope (target.y offset +1.2 m above plate,
+	#    clear of the disc's ~0.54 m rise): missed rim rays blend evenly by steps between the end hits.
 	var edge_at := Vector3(90.0, PLATE_Y, 0.0)
 	_make_plate(holder, Vector3(92.0, _plate_top_y(edge_at, TILT_DEG, 0.0), 0.0), Vector3(6.0, PLATE_THICK, 12.0), TILT_DEG)
 	var marks_edge := GuideMarks.new()
 	marks_edge.setup(zero_ground, 1)
 	holder.add_child(marks_edge)
-	var edge_target := Vector3(90.0, PLATE_Y + 0.6, 0.0)
+	var edge_target := Vector3(90.0, PLATE_Y + 1.2, 0.0)
 	var edge_node: MeshInstance3D = marks_edge.landing("edge", edge_target, RADIUS_M)
 	await physics_frame
 	await physics_frame
