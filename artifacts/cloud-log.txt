@@ -4531,3 +4531,54 @@ skipped 4 (passed without running every check; not a failure):
 0 tests lack a verdict line
 sketch:smoke fail: 1 sketches, 21 runs, 4 at a time, 0 solo (0s), 331s. Headless boot and sketch tests only; feel needs Andrew's play.
 receipt /home/user/scrapkeep/artifacts/local/receipts/named-de12d4599144-2026-12-24T19-38-50-344Z.json
+sketch:smoke waited 0s for the machine
+PASS sketches/core-loop import exit=0 0.0s (cached)
+FAIL sketches/core-loop res://tests/ambient_palette_test.gd exit=1 2.0s
+failing lines (504 checks passed, 2 failed):
+  >> the test exited with code 1
+  >> ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+  >> ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+  >> ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+  >> [brindle_admiral.glb paints nothing saturated in 240 to 330 degrees] 971 colours, in band: 6e5168 hue 312, 684b60 hue 317, 6a4d63 hue 314, 6d495c hue 328, 684d62 hue 313, 724d60 hue 329, 704b5f hue 328, 221c22 hue 300 -> FAIL
+  >> [warden_mind.glb paints nothing saturated in 240 to 330 degrees] 1343 colours, in band: 221c22 hue 300 -> FAIL
+[horned_lizard eye is clear of HAZARD, ARC, ANCIENT and CONSUMED] 2a211b is 84.4 from ARC (floor 25) -> PASS
+[prospector shirt is clear of HAZARD, ARC, ANCIENT and CONSUMED] c5a066 is 56.0 from ARC (floor 25) -> PASS
+[prospector shirt_shade is clear of HAZARD, ARC, ANCIENT and CONSUMED] 9a764a is 62.5 from ARC (floor 25) -> PASS
+[prospector trousers is clear of HAZARD, ARC, ANCIENT and CONSUMED] 6e5b49 is 63.8 from ARC (floor 25) -> PASS
+[prospector hat is clear of HAZARD, ARC, ANCIENT and CONSUMED] 827262 is 56.1 from ARC (floor 25) -> PASS
+[prospector hat_band is clear of HAZARD, ARC, ANCIENT and CONSUMED] 584a3d is 68.7 from ARC (floor 25) -> PASS
+[prospector pan is clear of HAZARD, ARC, ANCIENT and CONSUMED] a4a6a2 is 40.4 from ARC (floor 25) -> PASS
+[prospector pan_shade is clear of HAZARD, ARC, ANCIENT and CONSUMED] 7d807d is 49.2 from ARC (floor 25) -> PASS
+[prospector stripe is clear of HAZARD, ARC, ANCIENT and CONSUMED] 45362c is 76.4 from ARC (floor 25) -> PASS
+[prospector cream is clear of HAZARD, ARC, ANCIENT and CONSUMED] e3dbc9 is 36.3 from ARC (floor 25) -> PASS
+[prospector eye is clear of HAZARD, ARC, ANCIENT and CONSUMED] 241d19 is 86.0 from CONSUMED (floor 25) -> PASS
+[bighorn_lamb wool is clear of HAZARD, ARC, ANCIENT and CONSUMED] e3d6bd is 37.8 from ARC (floor 25) -> PASS
+[bighorn_lamb wool_shade is clear of HAZARD, ARC, ANCIENT and CONSUMED] cabaa0 is 40.9 from ARC (floor 25) -> PASS
+[bighorn_lamb face is clear of HAZARD, ARC, ANCIENT and CONSUMED] 988573 is 51.8 from ARC (floor 25) -> PASS
+[bighorn_lamb face_dark is clear of HAZARD, ARC, ANCIENT and CONSUMED] 796758 is 59.9 from ARC (floor 25) -> PASS
+[bighorn_lamb horn is clear of HAZARD, ARC, ANCIENT and CONSUMED] a99e8d is 44.0 from ARC (floor 25) -> PASS
+[bighorn_lamb horn_groove is clear of HAZARD, ARC, ANCIENT and CONSUMED] 8e8375 is 50.3 from ARC (floor 25) -> PASS
+[bighorn_lamb hoof is clear of HAZARD, ARC, ANCIENT and CONSUMED] 5e483a is 70.9 from ARC (floor 25) -> PASS
+[bighorn_lamb cream is clear of HAZARD, ARC, ANCIENT and CONSUMED] f0e7d6 is 36.9 from ARC (floor 25) -> PASS
+[bighorn_lamb eye is clear of HAZARD, ARC, ANCIENT and CONSUMED] 2a221d is 83.9 from ARC (floor 25) -> PASS
+[canyon_wren body is clear of HAZARD, ARC, ANCIENT and CONSUMED] c4946c is 59.2 from ARC (floor 25) -> PASS
+[canyon_wren body_shade is clear of HAZARD, ARC, ANCIENT and CONSUMED] a47858 is 63.1 from ARC (floor 25) -> PASS
+[canyon_wren wing is clear of HAZARD, ARC, ANCIENT and CONSUMED] 886248 is 66.8 from ARC (floor 25) -> PASS
+[canyon_wren tail is clear of HAZARD, ARC, ANCIENT and CONSUMED] 6c4e3c is 70.7 from ARC (floor 25) -> PASS
+[canyon_wren leg is clear of HAZARD, ARC, ANCIENT and CONSUMED] 795d4a is 65.3 from ARC (floor 25) -> PASS
+[canyon_wren cream is clear of HAZARD, ARC, ANCIENT and CONSUMED] ebe0cd is 37.3 from ARC (floor 25) -> PASS
+[canyon_wren eye is clear of HAZARD, ARC, ANCIENT and CONSUMED] 241d19 is 86.0 from CONSUMED (floor 25) -> PASS
+[net_weaver fur is clear of HAZARD, ARC, ANCIENT and CONSUMED] a68b70 is 52.8 from ARC (floor 25) -> PASS
+[net_weaver smock is clear of HAZARD, ARC, ANCIENT and CONSUMED] cab493 is 44.0 from ARC (floor 25) -> PASS
+[net_weaver smock_shade is clear of HAZARD, ARC, ANCIENT and CONSUMED] a49073 is 49.6 from ARC (floor 25) -> PASS
+[net_weaver sash is clear of HAZARD, ARC, ANCIENT and CONSUMED] 6e755e is 50.1 from ARC (floor 25) -> PASS
+[net_weaver sash_dark is clear of HAZARD, ARC, ANCIENT and CONSUMED] 5a604c is 57.3 from ARC (floor 25) -> PASS
+[net_weaver rings is clear of HAZARD, ARC, ANCIENT and CONSUMED] 654938 is 71.9 from ARC (floor 25) -> PASS
+[net_weaver net is clear of HAZARD, ARC, ANCIENT and CONSUMED] 9a7e5c is 56.7 from ARC (floor 25) -> PASS
+[net_weaver net_dark is clear of HAZARD, ARC, ANCIENT and CONSUMED] 755e43 is 64.1 from ARC (floor 25) -> PASS
+[net_weaver cream is clear of HAZARD, ARC, ANCIENT and CONSUMED] e2d9c7 is 36.7 from ARC (floor 25) -> PASS
+[net_weaver eye is clear of HAZARD, ARC, ANCIENT and CONSUMED] 2b211c is 84.5 from CONSUMED (floor 25) -> PASS
+reserved colours: closest record colour is 36.3 CIE76
+ambient_palette_test: FAIL (2 of 506 checks)
+
+the test exited with code 1
