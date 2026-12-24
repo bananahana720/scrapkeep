@@ -21,7 +21,7 @@ const FALL_S := 4.0
 const LANE_S := 0.4
 ## The rock breaks loose in this first part of its fall, and the dust comes up with it.
 const BREAK_S := 0.6
-const READY_S := 120.0
+const READY_S := 400.0
 const FIRST_FALLS := [["lane and rock new", false], ["dust new", true], ["nothing new", true]]
 const PIPELINES := [
 	RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH,
@@ -178,6 +178,10 @@ func _crank(look: Array) -> PitBlast:
 	game.flow.enter_stage(STAGE, Vector3.ZERO, false)
 	for i in 60:
 		await physics_frame
+	# The scenery of the park comes in piece by piece. A ball needs longer to the crank than that takes.
+	var scenery := root.find_child("TargetSetDressing", true, false)
+	while scenery != null and not scenery.is_built():
+		await process_frame
 	var blasts: PitBlast = game.world.blasts
 	eye.look_at_from_position(look[0], look[1])
 	eye.make_current()
