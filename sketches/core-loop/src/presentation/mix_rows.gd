@@ -19,8 +19,7 @@ const MASTER_CEILING_DB := -1.5
 #   kick          the player's own hard hit makes a hole in the music below `hz`: how deep, how long it holds, how
 #                 long the way back is, the least time from one to the next, and from what strength of a slam
 #                 (0 to 1) and force of a blow on a machine it counts as hard
-#   hurt_kick     the same for being hurt a lot, up into the tune: there the music is what covers the sound of a hurt.
-#                 It opens over `in_s` and closes slowly, or the music seems to drop out
+#   hurt_kick     the same for being hurt a lot, up into the tune: there the music is what covers the sound of a hurt
 #   rest          the lane of every effect that is no warning and nothing the ball strikes: its level where the tune
 #                 lies, and how much of that it gets back below and above; a warning presses it down (`warn_comp`).
 #                 Only in FIGHT_STATES, in over `in_s` and out over `out_s`; anywhere else the lane changes nothing
@@ -37,7 +36,7 @@ const FIGHT_MIXES := {
 		"moments": ["reward_offered", "milestone_won", "event_announced", "event_started", "heft_class_changed",
 			"synergy_discovered", "special_drop"],
 		"kick": {"hz": 300.0, "db": -6.0, "hold_s": 0.07, "back_s": 0.12, "gap_s": 0.2, "slam_from": 0.5, "force_from": HARD_BLOW_FORCE},
-		"hurt_kick": {"hz": 900.0, "db": -4.5, "in_s": 0.03, "hold_s": 0.08, "back_s": 0.4, "gap_s": 0.6},
+		"hurt_kick": {"hz": 900.0, "db": -6.0, "hold_s": 0.14, "back_s": 0.12, "gap_s": 0.6},
 		"rest": {"in_s": 1.0, "out_s": 2.0, "db": -7.0, "low": {"hz": 200.0, "db": 3.0}, "high": {"hz": 3000.0, "db": 4.5},
 			"warn_comp": {"threshold_db": -30.0, "ratio": 1.4, "attack_us": 1000.0, "release_ms": 150.0, "gain_db": 0.0}},
 		"warn": {"hz": 300.0, "db": -6.0},
@@ -263,7 +262,6 @@ const HARD_BLOW_S := 0.1
 #   own_pitch    it does not climb with the guard or the wear of what it hits: an octave up it is half as long and has no low end
 #   keeps_level  these of its sounds are not turned down by the room an earlier sound still holds. A warning that starts
 #                after the blow turns them down as it does everything. Being hurt never does, before the blow or after
-#   body_db      how much louder its thud is than its row says: nearly all of it lies below 900 Hz
 #   answers      what the same blow broke: the first of these that it starts is heard `answer_s` after it, the others not at all.
 #                A blow within that time has its own thud and its own answer, and the first one's still comes
 #   unbroken     "kind/sound" that sounds like an answer where nothing broke, here the ice on a cold hit: it is none
@@ -277,7 +275,7 @@ const HARD_BLOW_S := 0.1
 #                beat at least `from_s` after the blow (`on` "beat"), or on the first such half bar ("half_bar"), and on
 #                that beat when the half bar is later than `until_s`. The open beacon's chime is seen, not heard, and a
 #                new weight class is heard after `until_s`
-const HARD_BLOW := {"own_pitch": true, "keeps_level": ["ball_blow", "womp", "chunk_low"], "body_db": {"ball_blow": 1.5, "womp": 1.5},
+const HARD_BLOW := {"own_pitch": true, "keeps_level": ["ball_blow", "womp", "chunk_low"],
 	"answers": ["shatter", "kill_crack", "armor_crack", "timber_crack"], "answer_s": 0.09, "answer_db": 1.5,
 	"unbroken": ["enemy_struck/shatter"],
 	"said": ["crit_ping", "beacon_charge_changed/beacon_hum", "posture_changed/chunk_low"], "cuts": ["boss_weak_hit"],

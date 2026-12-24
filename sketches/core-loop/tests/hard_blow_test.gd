@@ -7,8 +7,6 @@ extends SceneTree
 # opened guard give way to it.
 const Game := preload("res://src/game.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
-const Rows := preload("res://src/presentation/rows.gd")
-const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -73,7 +71,6 @@ func _process(_delta: float) -> bool:
 	_t.check("the pressure makes it a fight", _audio.mix_state() in MixRows.FIGHT_STATES, _audio.mix_state())
 	_pitch()
 	_level()
-	_weight()
 	_hurt()
 	_order()
 	_last_kill()
@@ -137,23 +134,6 @@ func _level() -> void:
 	_audio.play("threat_instant", 0.0, 1.0, "SFX", "threat_whistle")
 	_t.eq("a warning that begins after the blow turns down what still sounds of it", _audio.room_offset_of("ball_blow"), held)
 	_audio.reset_room_for_tests()
-
-
-# How loud a sound of a blow of this force starts, long after the last.
-func _loud(force: float, sound: String) -> float:
-	_audio.reset_room_for_tests()
-	_hit(force)
-	if sound != "ball_blow":
-		_audio.cue_log.clear()
-		_audio.play("enemy_struck", 0.0, 1.0, "SFX", sound)
-	return _audio.cue_log.filter(func(c): return c[1] == sound and c[2] == "now")[0][5]
-
-
-func _weight() -> void:
-	var said := func(sound: String): return SfxBank.trim_db(sound) + _audio.PRIORITY_DB[Rows.priority("enemy_struck")]
-	_t.near("the thud of a hard blow is 1.5 dB heavier than its row says", _loud(HARD, "ball_blow"), said.call("ball_blow") + MixRows.blow_db(HARD) + 1.5, 0.01)
-	_t.near("and so is its deep body", _loud(HARD, "womp"), said.call("womp") + 1.5, 0.01)
-	_t.near("the low hit of a broken guard is not", _loud(HARD, "chunk_low"), said.call("chunk_low"), 0.01)
 
 
 # The headless audio driver starts no effect voices, so a real polyphonic player stands in.
