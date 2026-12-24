@@ -96,9 +96,11 @@ func _run() -> void:
 	t.check("death resets the line", w.mount_driver != prior and w.mount_driver.swing.lift == 0.0 and not w.mount_driver.swing.hooked)
 	w.mount_driver.swing.lift = 0.6
 	game.flow.enter_stage(3, Vector3.ZERO, false)
-	await _beside_the_ring()
-	t.check("the next park has its readiness ring", readiness.is_visible_in_tree())
+	await _frames(3)
 	t.eq("its beacon shows exactly when its own Warden does not hide it", game.flow.beacon.visible, not game.flow.warden.has_meta("hides_beacon"))
+	game.flow.enter_stage(4, Vector3.ZERO, false)
+	await _beside_the_ring()
+	t.check("a later park has its readiness ring", readiness.is_visible_in_tree())
 	game.flow.enter_stage(1, Vector3.ZERO, false)
 	await _frames(3)
 	t.check("no pump on the Dam", not game.flow.warden.mount_driver is Pump)

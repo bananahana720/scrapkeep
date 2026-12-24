@@ -311,7 +311,7 @@ const PACKS_KILNS := [
 const PARKS := [
 	{"map": "park_dam", "readiness_ring": false},
 	{"map": "park_flume", "name": "The Flume"},
-	{"map": "park_pit", "packs": PACKS_DIG_BASE},
+	{"map": "park_pit", "packs": PACKS_DIG_BASE, "readiness_ring": false},
 	{"map": "park_sinkhole", "packs": PACKS_DEEP_BASE},
 	{"map": "park_islands", "packs": PACKS_DRAFT_BASE},
 	{"map": "park_crown", "packs": PACKS_CROWN_BASE, "readiness_ring": false},

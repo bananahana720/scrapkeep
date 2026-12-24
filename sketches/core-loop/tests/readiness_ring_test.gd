@@ -2,8 +2,8 @@ extends SceneTree
 
 # The line on the ground where a Warden's fight begins. A ball sees it from 45 m to the line and loses it past 60 m,
 # whichever side it is on; while a ball charges the beacon from inside, the line stays however far it is. In all six
-# parks, at 60, 90 and 120 Hz, it goes when the fight starts and is back after the restart. The Dam, the Flume
-# and the Crown have none: no line before, in or after the fight.
+# parks, at 60, 90 and 120 Hz, it goes when the fight starts and is back after the restart. The Dam, the Flume,
+# the Pit and the Crown have none: no line before, in or after the fight.
 # Plants, each must turn this red: --plant-stays (the line comes back in the middle of a fight),
 # --plant-lost (it does not come back after the restart), --plant-under-mast (it hides together with the mast).
 const Game := preload("res://src/game.gd")
@@ -17,8 +17,11 @@ const RATES := {1: 60, 2: 90, 3: 120, 4: 60, 5: 90, 6: 120}
 const FADED_S := Beacon.RING_FADE_S + 0.2
 # Near enough to see the line, and on the Dam, whose fight starts 82 m from the Warden, still before the fight.
 const OUTSIDE_M := 40.0
-# The rows of the Dam and the Crown say so. In the Flume the pump owns the floor and takes the line away.
-const WITHOUT := ["park_dam", "park_flume", "park_crown"]
+# The rows of the Dam, the Pit and the Crown say so: in the first two the fight starts far outside the line. In the
+# Flume the pump owns the floor and takes the line away.
+const WITHOUT := ["park_dam", "park_flume", "park_pit", "park_crown"]
+# The Pit's Warden wakes 130 m away, before any ball could see a line.
+const AWAKE_BY_THEN := ["park_pit"]
 
 var t := T.new("readiness_ring_test")
 var g
@@ -107,7 +110,7 @@ func _fight(stage: int) -> void:
 	g.flow.enter_stage(stage, Vector3.ZERO, false)
 	await physics_frame
 	await _rest()
-	t.check("%s: before the fight the line is %s" % [what, "there" if has_line else "left out"], _drawn(g.flow.beacon) == has_line and not g.flow.engaged(),
+	t.check("%s: before the fight the line is %s" % [what, "there" if has_line else "left out"], _drawn(g.flow.beacon) == has_line and g.flow.engaged() == (what in AWAKE_BY_THEN),
 		"visible %s, engaged %s" % [_drawn(g.flow.beacon), g.flow.engaged()])
 	g.ctx.spawner.strike(g.flow.warden, "ram", 400.0)
 	await physics_frame
@@ -123,7 +126,7 @@ func _fight(stage: int) -> void:
 	if T.plant_active("--plant-lost"):
 		g.flow.beacon.retire_ring()
 	await _rest()
-	t.check("%s: after the restart it is %s" % [what, "back" if has_line else "still left out"], _drawn(g.flow.beacon) == has_line and not g.flow.engaged(),
+	t.check("%s: after the restart it is %s" % [what, "back" if has_line else "still left out"], _drawn(g.flow.beacon) == has_line and g.flow.engaged() == (what in AWAKE_BY_THEN),
 		"visible %s, engaged %s" % [_drawn(g.flow.beacon), g.flow.engaged()])
 
 
