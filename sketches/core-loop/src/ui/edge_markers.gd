@@ -169,12 +169,14 @@ var _foe_away := false
 var _to_water := false
 var _water_runs := false
 var _called_at := -INF
-var _hangs_over := false
 # What comes before the marks, as the HUD ranks it: {over, corner}, see hud.gd before_marks().
 var before_marks := Callable()
 var _over_marks: Array[Rect2] = []
-var _aside_side := 0.0
+# The side a mark went to, by its mark.
+var _aside_side := {}
 var _aside := Vector2.INF
+# Which of the places the lens has passed hang over the player, by their mark. One that goes is forgotten.
+var _over := {}
 var _beside_side := Vector2.ZERO
 var _by_warden := false
 var _left_behind := {}
@@ -690,7 +692,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 				"color": color if seen else Color(color, color.a * HIDDEN_ALPHA),
 				"tag": String(target.get("tag", "")) if seen and job else "", "seen": seen, "targets": [target]})
 		elif lit.is_empty() or at.distance_squared_to(ball_at) < lit.m:
-			lit = {"lamp": projected, "m": at.distance_squared_to(ball_at)}
+			lit = {"lamp": projected, "key": key, "m": at.distance_squared_to(ball_at)}
 	_edge_latched = next_latched
 	var room := view_rect(size)
 	var centre := size * 0.5
@@ -734,6 +736,10 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	# Making way for a sign must not push a mark onto the gauge or the tools.
 	for piece in corner_rects:
 		taken.append(piece.grow(CORNER_ROOM))
+	var over_now := {}
+	for target in away:
+		if _is_behind(cam, target.at):
+			over_now[_latch_key(target)] = _hangs_over(cam, target)
 	if fighting():
 		away.clear()
 		var head := _foe_mark(cam, screen, inner_screen)
@@ -750,7 +756,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			# In whole pixels: a lamp that hangs still is not drawn again.
 			var scaled := lamp_scale(far)
 			var hangs := Vector2(clampf(lit.lamp.x, view.position.x, view.end.x), view.position.y + LAMP_SIZE.y * scaled * 0.5)
-			var aside := _step_aside(view, hangs, lamp_box(hangs, scaled), taken)
+			var aside := _step_aside(view, hangs, lamp_box(hangs, scaled), taken, lit.key)
 			out.append({"lamp": (hangs + aside).round(), "aside": aside, "strength": snappedf(strength, 0.02), "scale": scaled})
 		away.clear()
 	elif not away.is_empty():
@@ -760,8 +766,10 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	for target in away:
 		var at: Vector3 = target["at"]
 		var dir: Vector2
-		if cam.is_position_behind(at) or _metres_behind(cam, at) > 0.0:
-			dir = _way_behind(cam, at)
+		if _is_behind(cam, at):
+			# The one that is drawn has the last word where several places share a mark.
+			over_now[_latch_key(target)] = _hangs_over(cam, target)
+			dir = _way_behind(cam, at, over_now[_latch_key(target)])
 			if dir.length() < 0.001:
 				dir = Vector2.DOWN
 		else:
@@ -780,7 +788,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			slid_now[key] = tip
 		var scaled := lamp_scale(ball.distance_to(at))
 		var body := edge_footprint(tip, dir, span, true) if target.has("head") else lamp_box(tip - dir * LAMP_POINT * scaled, scaled).expand(tip)
-		var aside := _step_aside(view, tip, body, taken)
+		var aside := _step_aside(view, tip, body, taken, key)
 		tip += aside
 		taken.append(edge_footprint(tip, dir, span, target.has("head")))
 		out.append({"at": tip, "dir": dir, "size": span,
@@ -791,6 +799,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			out.back()["head"] = target.head
 			out.back()["swell"] = target.swell
 	_slide = slid_now
+	_over = over_now
 	return out
 
 
@@ -910,12 +919,19 @@ static func _metres_behind(cam: Camera3D, at: Vector3) -> float:
 
 # The way to a place the lens has passed. Hanging right over the player it stays up; else it is behind,
 # and there it is always down, however high it stands.
-func _way_behind(cam: Camera3D, at: Vector3) -> Vector2:
+static func _way_behind(cam: Camera3D, at: Vector3, over: bool) -> Vector2:
 	var seen := cam.global_transform.affine_inverse() * at
-	var up := at.y - cam.global_position.y
-	var behind := _metres_behind(cam, at)
-	_hangs_over = up > behind * (OVER_UNTIL if _hangs_over else OVER_FROM)
-	return Vector2(seen.x, -up if _hangs_over else maxf(-seen.y, 0.0) + behind)
+	return Vector2(seen.x, cam.global_position.y - at.y if over else maxf(-seen.y, 0.0) + _metres_behind(cam, at))
+
+
+# Every mark keeps its own side between the two borders, whatever the others do.
+func _hangs_over(cam: Camera3D, target: Dictionary) -> bool:
+	var up: float = target.at.y - cam.global_position.y
+	return up > _metres_behind(cam, target.at) * (OVER_UNTIL if _over.get(_latch_key(target), false) else OVER_FROM)
+
+
+static func _is_behind(cam: Camera3D, at: Vector3) -> bool:
+	return cam.is_position_behind(at) or _metres_behind(cam, at) > 0.0
 
 
 # Whether the machine can be seen now. A big one stands behind nothing for long.
@@ -1023,11 +1039,11 @@ static func lamp_box(middle: Vector2, scaled: float) -> Rect2:
 
 # How far along the edge a mark makes way for what comes before it. The gauge, the tools or a sign on one side send
 # it to the other.
-func _step_aside(view: Rect2, tip: Vector2, body: Rect2, taken: Array[Rect2]) -> Vector2:
+func _step_aside(view: Rect2, tip: Vector2, body: Rect2, taken: Array[Rect2], key: String) -> Vector2:
 	var axis := _edge_tangent(view, tip)
-	var way := ScreenRegions.make_way(body, _over_marks, axis, _aside_side, func(there: Rect2) -> bool:
+	var way := ScreenRegions.make_way(body, _over_marks, axis, _aside_side.get(key, 0.0), func(there: Rect2) -> bool:
 		return view.grow(1.0).has_point(tip + there.position - body.position) and not taken.any(func(other: Rect2): return other.intersects(there)))
-	_aside_side = way.side
+	_aside_side = {key: way.side}
 	return axis * way.push
 
 
