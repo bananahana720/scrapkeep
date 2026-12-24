@@ -1323,7 +1323,7 @@ func _step_harpoon_buffer(delta: float) -> void:
 		_refuse_harpoon()
 
 
-# An empty throw flies out and comes home. Only once it is home it counts as empty and is heard.
+# An empty throw flies out and comes home. The throw is heard at once, the dry tick only when it is home and counts as empty.
 func step_empty_throw(delta: float) -> void:
 	if kit.empty_age < 0.0:
 		return

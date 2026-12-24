@@ -1152,13 +1152,12 @@ func _tend_mix(delta: float) -> void:
 	music_dsp.step(delta, _dsp_state())
 
 
+var _low_health := false
+
+
 func _dsp_state() -> Dictionary:
-	var hp_low := false
-	if ctx != null and ctx.run != null and ctx.run.get("max_hp") != null:
-		var max_hp := float(ctx.run.max_hp)
-		hp_low = max_hp > 0.0 and float(ctx.run.hp) < max_hp * 0.3
-	var armour_low := _hull_seen > 0.0 and ace != null and ace.parameters.has("armour") and float(ace.parameters["armour"]) < 0.3
-	var low_hull := hp_low or armour_low
+	var max_hp := float(ctx.run.max_hp) if ctx != null and ctx.run != null and ctx.run.get("max_hp") != null else 0.0
+	_low_health = max_hp > 0.0 and MixRows.low_health_after(_low_health, float(ctx.run.hp) / max_hp)
 	var tension := 0.0
 	if _launch_armed or _ult_armed:
 		tension = 1.0
@@ -1167,7 +1166,7 @@ func _dsp_state() -> Dictionary:
 	return {
 		"focus": clock < _focus_until,
 		"slowed": _slowed,
-		"low_hull": low_hull,
+		"low_hull": _low_health,
 		"closed": closed_in,
 		"build_tension": tension,
 	}
@@ -1360,7 +1359,7 @@ var _deferred_landmark_approach := -1.0
 
 
 func _process(delta: float) -> void:
-	music_dsp.step_kick(delta / maxf(Engine.time_scale, 0.05))
+	music_dsp.step_moments(delta / maxf(Engine.time_scale, 0.05))
 	clock += delta
 	if _deferred_landmark_approach >= 0.0:
 		var deferred_approach := _deferred_landmark_approach
@@ -2397,7 +2396,7 @@ func _select_ace_manifest(manifest: String) -> void:
 func music_state() -> Dictionary:
 	var zone := ""
 	if ctx != null and ctx.get("run") != null:
-		zone = MusicRows.zone_id(int(ctx.run.stage), _music_stages())
+		zone = lap_tune if _lap_rides else MusicRows.zone_id(int(ctx.run.stage), _music_stages())
 	var pack := _ace_from.get_base_dir().get_file().replace("_", "-") if ace_playing() else ""
 	return {"mode": MusicEngine.MODE_NAMES[engine.mode], "track": engine.track, "section": engine.section,
 		"lounge": engine.lounge, "zone": zone, "pack": pack}
@@ -2565,6 +2564,9 @@ func radio_release() -> void:
 			_phase_music_done = 1
 			phase_music(_boss_phase)
 		_log_cue(["radio", "score", "bar", engine.next_bar(), 1.0])
+		return
+	if _lap_rides:
+		_lap_band(engine.next_bar())
 		return
 	if _stage_now <= 0:
 		return
@@ -3024,7 +3026,7 @@ func reset_room_for_tests() -> void:
 func _room_offset(sound: String, sounding := true) -> float:
 	if SimClock.display_msec() >= _room_until_ms:
 		return 0.0
-	return MixRows.room_db(_room_for, sound, sound in DANGER_SOUNDS, sounding, _lane_of("", sound) == "hits")
+	return MixRows.room_db(_room_for, sound, sound in DANGER_SOUNDS, sounding)
 
 
 func _log_gain(kind: String, sound: String, how: String, start: int, db: float) -> void:
@@ -3703,14 +3705,38 @@ func _warn_threat(node) -> void:
 
 
 # The named warning of an attack, heard from its attacker. `tele` is its mark on the floor, when it has one: the general
-# warning of that mark then stays away, and this one is as loud as that would have been.
-func attack_warning(sound: String, attacker: Vector3, seconds: float, tele: Node = null, pitch := 1.0, db := 0.0) -> void:
+# warning of that mark then stays away, and this one is as loud as that would have been. One that `peaks_at_end` is
+# cut to its last `seconds` when the attack is nearer than the sound is long. Returns the attack, for end_attack_warning().
+func attack_warning(sound: String, attacker: Vector3, seconds: float, tele: Node = null, pitch := 1.0, db := 0.0, peaks_at_end := false) -> Dictionary:
 	var strikes: Vector3 = tele.threat_at() if tele != null and tele.has_method("threat_at") else attacker
 	const KIND := "threat_projectile"
 	var priority := int(EventKinds.THREAT_ROWS[KIND]["priority"])
 	var one := WarningQueue.attack(tele, strikes, clock, seconds)
 	one["named"] = true
-	_say_warning(KIND, sound, attacker, _warning_db(KIND, priority) + db, priority, one, false, pitch)
+	var voice := _say_warning(KIND, sound, attacker, _warning_db(KIND, priority) + db, priority, one, false, pitch)
+	if voice.is_empty():
+		return one
+	one["handle"] = voice["handle"]
+	if peaks_at_end and voice["attacks"].size() == 1:
+		var speaker := _spatial_voice(voice["handle"])
+		var too_long := speaker.stream.get_length() - seconds if speaker != null else 0.0
+		if too_long > 0.02:
+			# A seek in the frame a 3D player starts in is lost.
+			speaker.play(too_long)
+	return one
+
+
+# Takes the attack that attack_warning() returned out of its voice. The voice stops with the last attack it speaks for.
+func end_attack_warning(one: Dictionary) -> void:
+	var voice := _warnings.leave(one)
+	if not voice.is_empty():
+		_warnings.close(voice)
+	# An attack that ran out its time has left the queue already, its sound may still be playing.
+	var handle: Dictionary = one.get("handle", {})
+	if handle.is_empty() or _warnings.voices().any(func(other: Dictionary) -> bool: return other["handle"] == handle):
+		return
+	if _spatial_voice(handle) != null:
+		_stop_held_voice(handle)
 
 
 # A threat's own priority counts in full, where the table of kinds would lower it.
@@ -4112,6 +4138,7 @@ func wire_optional() -> void:
 	_listen_optional(events, "synergy_discovered", _on_synergy)
 	_listen_optional(events, "line_state_changed", _on_line_state)
 	_listen_optional(events, "grapple_released", _stop_hum, true)
+	_listen_optional(events, "hook_thrown_empty", func(): play("hook_thrown_empty", 0.0, Harmony.ratio(_pitch_rng.randf_range(-0.7, 0.7))))
 	_listen_optional(events, "verb_failed", _on_verb_failed)
 	_listen_optional(events, "cause_armed", _on_cause_armed)
 	_listen_optional(events, "cause_fired", _on_cause_fired)
@@ -4762,12 +4789,57 @@ func _on_flow_changed(state: String) -> void:
 		play("flow_changed", 0.0, 1.0, "UI")
 	if state == "title" or state == "class_select":
 		_flow_queue.append(["idle"])
+	elif state == "lap" and lap_tune != "":
+		_flow_queue.append(["lap"])
+	elif state == "summary" and _lap_rides:
+		_flow_queue.append(["lap_over"])
 	if state == "boss" and sound_ready and engine.mode != MusicEngine.PLAY:
 		engine.schedule_mode(engine.next_beat(), MusicEngine.PLAY)
 
 
 var _flow_state := ""
 var _combat := false
+var lap_tune: String = MusicRows.LAP_TUNE
+# The ride after a won run plays its own tune.
+var _lap_rides := false
+# What the ride's band reads: the whole band, whatever the last fight left of hull and armour.
+const LAP_READING := {"threat": 1.0}
+
+
+# Nothing of the run's last stage or fight answers for the ride, so none of it can take its band.
+func _begin_lap() -> void:
+	_lap_rides = true
+	# The run's end, flushed just before, may have written over the state the ride set.
+	if _flow_state == "victory":
+		_flow_state = "lap"
+	_stage_now = 0
+	_moments.clear()
+	_moment_playing = ""
+	_pressure = 0.0
+	_combat = false
+	_set_pocket(false)
+	engine.parameters_ride_started(LAP_READING if engine.parameter_source.is_valid() else {})
+	if radio_hold == "":
+		_lap_band(engine.next_bar())
+
+
+func _lap_band(at: int) -> void:
+	engine.cancel_track_changes()
+	engine.schedule_restart(at, MusicEngine.PLAY, MusicRows.stage_theme(lap_tune))
+	_ace_named(lap_tune, at)
+	if ace_playing():
+		ace.start_level(at)
+
+
+func _end_lap() -> void:
+	_lap_rides = false
+	_radio_drop("flow")
+	engine.cancel_track_changes()
+	engine.parameters_left_play()
+	var at := engine.next_bar()
+	engine.schedule_mode(at, MusicEngine.IDLE)
+	engine.menu_theme("summary", true, at)
+	_ace_named(summary_row(true), at, false, true)
 
 
 func mix_state() -> String:
@@ -6912,6 +6984,9 @@ func sample_run_parameters() -> Dictionary:
 	if ctx.run == null or ctx.player == null or ctx.flow == null or not ctx.flow.in_play():
 		_cached_run_parameters = {}
 		return {}
+	if _lap_rides:
+		_cached_run_parameters = LAP_READING.duplicate()
+		return _cached_run_parameters
 	var at: Vector3 = ctx.player.shown_position()
 	var forward: Vector3 = ctx.aim_forward()
 	var enemies: Array = []
@@ -7001,6 +7076,7 @@ func _flush_flow() -> void:
 	var kinds := burst.map(func(item: Array): return item[0])
 	if "run" in kinds or "idle" in kinds or "stage" in kinds:
 		_summary_due = -1
+		_lap_rides = false
 	for item in burst:
 		match item[0]:
 			"run":
@@ -7064,6 +7140,7 @@ func _flush_flow() -> void:
 				_last_run_won = won
 				if won:
 					_flow_state = "victory"
+					read_ace_ahead(MusicRows.take_manifest(lap_tune))
 				_streak_landed_ms = kill_streak.last_ms
 				var held := _handover_at if not won and "dead" in kinds and ace_playing() else -1
 				if held < 0:
@@ -7095,6 +7172,10 @@ func _flush_flow() -> void:
 				if sound_ready:
 					for i in DEATH_FALL.size():
 						_note_at("player_died", DEATH_FALL_VOICE, DEATH_FALL[i], at + i * grid_unit(2), SfxBank.DEATH_FALL_DB, true)
+			"lap":
+				_begin_lap()
+			"lap_over":
+				_end_lap()
 			"idle":
 				_radio_drop("flow")
 				_disarm_ultimate()
@@ -7554,9 +7635,15 @@ func _tend_deck() -> void:
 	deck_moves.tend(ace, {"style": deck_style(), "allow": allow, "posture": _warden_posture, "staggered": _warden_staggered})
 
 
+# One look of the set director for a check that steps the music itself: the bar it has booked, -1 when it rests.
+func step_set_for_tests() -> int:
+	_tend_set()
+	return _set_bar_at
+
+
 func _tend_set() -> void:
 	_tend_deck()
-	if not ace_playing() or ace.is_leaving() or not ace.mode in ["level", "warden", "piece"] or ace.section == "" or not set_director_on():
+	if not ace_playing() or ace.is_leaving() or not ace.mode in ["level", "warden", "piece"] or ace.section == "" or not set_director_on() or _lap_rides:
 		_drop_set_answer()
 		if _set_bar_at >= 0:
 			_set_bar_at = -1
