@@ -21,7 +21,6 @@ import {
   configuredXdgDataHome,
   isolatedXdgStateEnv,
   resolveGodotBinary,
-  withXdgDataHome,
 } from "./lib/godot-runtime.mjs";
 import { claimState, KEEP_SWITCH, settleState } from "./lib/run-state.mjs";
 
@@ -599,7 +598,7 @@ async function main() {
     fail(
       "export template missing: " + path.join(os.homedir(), ".local/share", EXPORT_TEMPLATE_REL),
     );
-  const templateDataHome = path.resolve(template, "../../../..");
+  const templates = path.resolve(template, "../..");
 
   const tracks = trackedManifests(stemRoot);
   if (!tracks.includes("spillway"))
@@ -697,6 +696,9 @@ async function main() {
     const smokeRun = bossSmoke(crash);
 
     await mkdir(outDir, { recursive: true });
+    const engineData = path.join(configuredXdgDataHome(xdgEnv), "godot");
+    await mkdir(engineData, { recursive: true });
+    await symlink(templates, path.join(engineData, "export_templates"));
     // quirk: The GPU-backed editor rewrites project.godot while baking shaders.
     const staging = path.join(xdgEnv.XDG_CACHE_HOME, "export-project");
     await mkdir(staging);
@@ -731,7 +733,7 @@ async function main() {
           exe,
         ],
       },
-      withXdgDataHome(templateDataHome, xdgEnv),
+      xdgEnv,
     );
     const exported = run(spec.command, spec.args, { env: spec.env });
     const exportText = exported.stdout + exported.stderr;

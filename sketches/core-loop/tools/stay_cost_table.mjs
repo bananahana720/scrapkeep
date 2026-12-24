@@ -8,6 +8,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { userDataEnv } from "../../../scripts/godot-home.mjs";
 
 const arg = (name, or) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? or;
 const jobs = Number(arg("jobs", 2)), minutes = Number(arg("minutes", 36)), passes = Number(arg("passes", 5)), only = arg("only", "");
@@ -61,7 +62,7 @@ function run({ row, seed, pass }) {
     fs.mkdirSync(home);
     const child = spawn(godot, ["--headless", "--audio-driver", "Dummy", "--fixed-fps", "90", "--path", project,
       "--script", process.env.STAY_PROBE ?? "res://tools/stay_cost_probe.gd", "--", `--stage=${PARKS[row.park].stage}`, `--part=${row.step}`, "--seeds=1", `--first=${seed}`, ...row.extra],
-      { env: { ...process.env, HOME: home }, stdio: ["ignore", "pipe", "pipe"], timeout: 8 * 60e3 });
+      { env: { ...process.env, HOME: home, ...userDataEnv(home) }, stdio: ["ignore", "pipe", "pipe"], timeout: 8 * 60e3 });
     let text = "";
     child.stdout.on("data", (d) => (text += d));
     child.stderr.on("data", (d) => (text += d));
