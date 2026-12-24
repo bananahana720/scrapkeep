@@ -10,6 +10,7 @@ const GameEvents := preload("res://src/core/game_events.gd")
 const CinderHeat := preload("res://src/world/cinder_heat.gd")
 const DustSquall := preload("res://src/world/dust_squall.gd")
 const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
+const DustRows := preload("res://src/core/dust_rows.gd")
 const RollResponse := preload("res://src/presentation/roll_response.gd")
 const RollTrack := preload("res://src/presentation/roll_track.gd")
 const RollTrail := preload("res://src/presentation/roll_trail.gd")
@@ -388,6 +389,8 @@ func _surfaces() -> void:
 		soil.baked = sample[1]
 		response.step(dt, Vector3.UP, state)
 		t.eq("world %d, baked %s" % [sample[0], sample[1]], response.kind, sample[2])
+		if sample[2] == RollResponse.CLOUD:
+			t.eq("a wake parts the cloud and never %s" % sample[1], response.imprint, sample[1] == "net")
 	t.check("sky wisps follow the cloud bank", response.gust.x > 0.0)
 	squall.begin(16.0)
 	squall.step(5.0)
@@ -411,7 +414,7 @@ func _surfaces() -> void:
 	t.eq("a hop off the lake keeps that colour", response.spray_tone(), RollResponse.LAKE_SPRAY)
 	state.grounded = true
 	response.step(dt, on_the_lake + Vector3.LEFT * 300.0, state)
-	t.eq("dry rock has the colour of rock", response.spray_tone(), RollResponse.SPRAY[RollResponse.BASALT])
+	t.eq("dry rock has the colour of rock", response.spray_tone(), DustRows.of("park_sinkhole", "basalt", Vector2.ZERO))
 	soil.title = ""
 	soil.flood = Basin.new()
 	soil.kind = "water"
