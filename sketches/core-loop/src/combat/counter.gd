@@ -371,6 +371,10 @@ func _waiting_room() -> float:
 	return PackPressure.WAIT_M
 
 
+func _round_pace() -> float:
+	return walk_speed if phase == Phase.ROAM and is_on_floor() and not stunned() and not recovering() else 0.0
+
+
 func break_attack() -> void:
 	if phase != Phase.ROAM:
 		_stagger()

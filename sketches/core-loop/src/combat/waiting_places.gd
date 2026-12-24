@@ -196,6 +196,14 @@ static func _reachable(unit: Node3D, ball: Vector3, floor_y: float, spot: Vector
 	return walked != INF and (not whole or absf(walked - there) <= STEP_M)
 
 
+# How high a unit's middle stands after it has walked from one spot to another, or INF when a wall, a ledge or
+# a drop is in the way.
+static func walked(unit: Node3D, from: Vector3, to: Vector3) -> float:
+	var tall := float(unit.half_height)
+	var feet := _floor(unit, Vector3(from.x, from.y - tall, from.z), STEP_M)
+	return INF if feet == INF else _walk(unit, Vector3(from.x, feet, from.z), to, INF) + tall
+
+
 # Walks the floor from a point on it towards `to`, `limit` metres at most. The floor's height where
 # the walk ends, or INF when it meets a wall, a ledge or a drop.
 static func _walk(unit: Node3D, from: Vector3, to: Vector3, limit: float) -> float:

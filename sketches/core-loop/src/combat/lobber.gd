@@ -205,6 +205,11 @@ func _apply_rest_look() -> void:
 		_material.albedo_color = BODY_PAINT
 
 
+# Its shot goes over a wall; only a roof over the ball stops it.
+func lobs() -> bool:
+	return true
+
+
 func muzzle_point() -> Vector3:
 	return machine.mouth() if machine != null else _pouch_point()
 

@@ -325,6 +325,10 @@ func _pace() -> float:
 	return SPEED if _age < ENTRY_GRACE_S else run_speed
 
 
+func _round_pace() -> float:
+	return _pace() if state == State.CHASE and is_on_floor() else 0.0
+
+
 func state_name() -> String:
 	return ["chase", "windup", "lunge", "recover", "call", "aside", "gather"][state]
 
