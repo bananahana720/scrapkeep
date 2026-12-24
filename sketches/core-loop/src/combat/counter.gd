@@ -251,7 +251,7 @@ func _build_tool() -> void:
 
 
 func _wants_attack(to_ball: Vector3) -> bool:
-	return to_ball.length() <= attack_range and is_on_floor()
+	return to_ball.length() <= attack_range and _on_its_feet()
 
 
 func _commit(_to_ball: Vector3) -> Node3D:
