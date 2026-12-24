@@ -79,6 +79,7 @@ const RescueSite := preload("res://src/world/rescue_site.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const PhaseMusic := preload("res://src/presentation/phase_music.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
+const SkillSounds := preload("res://src/presentation/skill_sounds.gd")
 const VoiceBank := preload("res://src/presentation/voice_bank.gd")
 const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
 const HighdraftScenery := preload("res://src/presentation/highdraft_scenery.gd")
@@ -462,6 +463,8 @@ func _reset() -> void:
 	WorldFxWord.quiet(false)
 	Synth.score_transpose = 0
 	Synth.reset_score_ctx()
+	Synth.made_on_game_thread = 0
+	SkillSounds.reset_for_tests()
 	SfxBank.reset_for_tests()
 	VoiceBank.reset_for_tests()
 	Footings.plant_ignore_lines = false
