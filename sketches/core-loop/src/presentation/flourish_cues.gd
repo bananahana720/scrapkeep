@@ -429,6 +429,7 @@ func _rest() -> void:
 
 func _on_flow_changed(state: String) -> void:
 	if state in ["title", "class_select", "summary", "dead"]:
+		_taken_left = 0.0
 		_drop_clear()
 		_after_clear = ""
 		_after_fight.clear()

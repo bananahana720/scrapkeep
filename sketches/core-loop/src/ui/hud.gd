@@ -2354,6 +2354,10 @@ func _process(delta: float) -> void:
 		_hud_last_armor_share = -1.0
 		# The fight is over, whatever its last frame showed. A win can run in slow motion, the mark goes in real time.
 		boss_spot.step(delta / maxf(Engine.time_scale, 0.01), null, null, 0.0, 0.0)
+		# The marks stop aiming at it too, so the gates a won fight offers are found like any goal.
+		edge_markers.engaged = false
+		edge_markers.foe = null
+		edge_markers.foe_open = false
 		pickup_lines.step(delta)
 		_step_lore(delta)
 		_step_ach(delta)

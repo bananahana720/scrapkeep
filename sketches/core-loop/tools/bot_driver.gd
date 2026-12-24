@@ -803,10 +803,12 @@ func _take_brindle_gate() -> void:
 	if gates == null or not gates.is_open():
 		return
 	var pending := String(game.run.extra.get("brindle_cobalt_pending", ""))
-	var offer: Dictionary = gates.offers[0]
+	var offer := {}
 	for each in gates.offers:
 		if String(each["part_id"]) == pending:
 			offer = each
+	if offer.is_empty():
+		return
 	var at: Vector3 = offer["at"]
 	var facing: Vector3 = offer["facing"]
 	var ball: Vector3 = game.player.ball_position()

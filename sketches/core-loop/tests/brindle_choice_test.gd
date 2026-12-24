@@ -112,6 +112,9 @@ func _win() -> bool:
 	Harness.put_ball(_game, Harness.ground_spot(_game.boss, 0.0, 0.0, 1.0))
 	await _frames(1)
 	var earned: bool = _game.ctx.profile.earned("brindle_routed")
+	# The fight's last frame may leave the marks aiming at it, its spot open.
+	_game.hud.edge_markers.engaged = true
+	_game.hud.edge_markers.foe_open = true
 	Harness.defeat(_game)
 	await _frames(1)
 	_signs_on = not earned and _game.ctx.profile.earned("brindle_routed")
@@ -172,8 +175,9 @@ func _take_second(hz: int) -> void:
 	var points: Array = _game.flow.choice_points()
 	var marks = _game.hud.edge_markers
 	var marked: Array = marks.targets().filter(func(target): return target.get("kind", "") == "reward_offered")
-	_t.check("%dHz: drawn edge marks know each waiting gate" % hz, points.size() == 2 and marked.size() == 2 and marks.visible
-		and marked.all(func(target): return points.has(target["at"])), "points %s, marked %s, drawn %s" % [points, marked, marks.visible])
+	_t.check("%dHz: drawn edge marks know each waiting gate and aim at no fight" % hz, points.size() == 2 and marked.size() == 2 and marks.visible
+		and marked.all(func(target): return points.has(target["at"])) and not marks.fighting() and not marks.foe_open,
+		"points %s, marked %s, drawn %s, fighting %s, spot open %s" % [points, marked, marks.visible, marks.fighting(), marks.foe_open])
 	var menu = _game.find_child("PauseMenu", true, false)
 	_t.check("%dHz: the game may be paused while the gates wait" % hz, menu != null and menu.can_open(), "pause menu %s" % [menu != null])
 	var gates = _gates()
