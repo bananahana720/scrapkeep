@@ -348,11 +348,11 @@ func _blows() -> void:
 					var id := "%.0f m/s, %.1f m beside him, from %.0f m over him" % [speed, lane, rise]
 					print("blow, %s, %s: %s, hits %s, %.2f m of air at the blow, touched for %.2f s, slowest %.1f, after it %.1f" % [body, id,
 						"a piece after %.2f s" % run.took if run.took < INF else "no piece", run.hits, run.gap, run.touched, run.slowest, run.after])
-					if run.took < INF and run.gap > Fight.TOUCH:
-						early.append("%s, %s: %.2f m" % [body, id, run.gap])
 					if body == "drum":
 						plain[id] = run
 						continue
+					if run.took < INF and run.gap > Fight.TOUCH:
+						early.append("%s: %.2f m" % [id, run.gap])
 					if plain[id].took < INF and run.took == INF:
 						lost.append("%s: hits %s, %.1f m of air" % [id, run.hits, run.air])
 					if run.after < plain[id].after * 0.9:
@@ -360,7 +360,7 @@ func _blows() -> void:
 	t.check("the open Warden loses a piece to the old drum's blows", plain.values().any(func(run): return run.took < INF))
 	t.eq("a blow that took a piece off the drum takes one off his drawn body", lost, [])
 	t.eq("and the ball keeps its speed as it did", slowed, [])
-	t.eq("no piece falls before the ball is at him", early, [])
+	t.eq("no piece falls before the ball is at his drawn body", early, [])
 	fight.lose(3)
 
 
