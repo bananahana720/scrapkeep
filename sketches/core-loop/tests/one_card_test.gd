@@ -601,6 +601,26 @@ func _check_last_line() -> void:
 	_game.world.set_physics_process(true)
 
 
+# A card taken by words that keep it comes back when they let go, though the ball was thrown meanwhile. Any other
+# card waits until the ball is down, also one that a warning took.
+func _check_lent() -> void:
+	var busy = _busy()
+	var back := {}
+	for keeps in [true, false]:
+		busy.drop_all()
+		busy.claim("stamp", busy.Rank.STAGE)
+		busy.claim("words", busy.Rank.BOSS)
+		busy.keep("words", keeps)
+		_game.events.player_hit.emit(1.0, "test")
+		var early: bool = busy.claim("stamp", busy.Rank.STAGE) and keeps
+		busy.keep("words", false)
+		busy.claim("words", busy.Rank.LINE)
+		var other: bool = busy.claim("other", busy.Rank.STAGE)
+		back[keeps] = [early, other, busy.claim("stamp", busy.Rank.STAGE)]
+	busy.drop_all()
+	_t.eq("a card lent to kept words comes back in the air, and no other does", back, {true: [false, false, true], false: [false, false, false]})
+
+
 # Thrown or just hit, nothing new comes up but danger; at speed no sign stands ahead of the ball.
 func _check_settling() -> void:
 	var busy = _busy()
@@ -808,6 +828,7 @@ func _run() -> void:
 
 	await _check_bar()
 	_check_settling()
+	_check_lent()
 	await _check_plate()
 	await _check_empty_boxes()
 	_check_open_core()

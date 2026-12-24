@@ -41,6 +41,9 @@ var _firsts := {}
 var _holder := ""
 var _rank := Rank.NOTE
 var _kept := false
+# Whose card was taken last, and whose was taken by words that then kept it: those have it back in the air too.
+var _before := ""
+var _lender := ""
 var _clock := 0.0
 var _asked := {}
 var _flow = null
@@ -199,8 +202,11 @@ func _not_now(rank: Rank) -> bool:
 
 # The holder keeps the card until it says otherwise or is done: no rank takes it, and neither does a ride.
 func keep(key: String, on: bool) -> void:
-	if key == _holder:
-		_kept = on
+	if key != _holder:
+		return
+	if on and not _kept:
+		_lender = _before
+	_kept = on
 
 
 func kept() -> bool:
@@ -211,12 +217,16 @@ func kept() -> bool:
 func claim(key: String, rank: Rank, aboard := false) -> bool:
 	if _kept:
 		return key == _holder
-	if (_falling() if aboard else held_back()) or key != _holder and (_not_now(rank) or _holder != "" and rank <= _rank):
+	if (_falling() if aboard else held_back()) or key != _holder and (_not_now(rank) and key != _lender or _holder != "" and rank <= _rank):
 		return false
 	var before := _holder
 	_waiting.erase(key)
 	_holder = key
 	_rank = rank
+	if key == _lender:
+		_lender = ""
+	if before != key:
+		_before = before
 	if before != "" and before != key:
 		lost.emit(before)
 	return true
@@ -281,6 +291,10 @@ func done(key: String) -> void:
 	_waiting.erase(key)
 	_asked.erase(key)
 	_firsts.erase(key)
+	if _lender == key:
+		_lender = ""
+	if _before == key:
+		_before = ""
 	if _holder == key:
 		_holder = ""
 		_kept = false
@@ -313,6 +327,8 @@ func drop_all() -> void:
 	_hit = 0.0
 	_holder = ""
 	_kept = false
+	_before = ""
+	_lender = ""
 
 
 var _busy_accum := 0.0

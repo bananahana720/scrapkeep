@@ -7,7 +7,7 @@ extends SceneTree
 #   walk    the park with the room
 #   rushed  that park left after a few seconds: a later one has it, before the last boss, in words that fit there
 #   door    that park rushed and the next two fought through without a pause: the way out of the last one has it
-#           soon after the Warden's fall
+#           soon after the Warden's fall, and the park's "cleared" stamp comes when it comes in the same way without it
 #   hurry   the same, by a player who is through the last gate the moment it opens: it is read before the last boss
 #           strikes
 #   --only=sable   plays one pilot, --part=door one part
@@ -29,6 +29,7 @@ const RUSHED_S := 3.0
 const LAST_STAGE := 6
 const DOOR_FIGHT_S := 20.0
 const DOOR_WITHIN_S := 6.0
+const STAMP_MOVES_S := 0.5
 const GATE_RUN_UP := 15.0
 const GATE_SPEED := 45.0
 const LIFT := 1.5
@@ -69,10 +70,16 @@ func _run() -> void:
 			for each in ["walk", "rushed", "door", "hurry"]:
 				if part in ["", each]:
 					await _walk(who, each)
+				if part in ["", each] and each == "door":
+					var with: float = _marks.get("stamp", INF)
+					await _walk(who, each, true)
+					var without: float = _marks.get("stamp", -INF)
+					_t.check("%s, door: the stamp does not wait for the words" % who, absf(with - without) <= STAMP_MOVES_S,
+						"%.2f s after the fall, %.2f without them" % [with, without])
 	quit(_t.verdict())
 
 
-func _walk(who: String, part: String) -> void:
+func _walk(who: String, part: String, silent := false) -> void:
 	_game = Game.new()
 	_game.test_mode = true
 	_game.table = Game.LAUNCH_TABLE
@@ -91,7 +98,7 @@ func _walk(who: String, part: String) -> void:
 	lines.director.picked.connect(func(id: String, moment: String):
 		if moment == "turn":
 			said.append(id))
-	if T.plant_active("--plant-no-room"):
+	if silent or T.plant_active("--plant-no-room"):
 		lines.set_physics_process(false)
 	_clock = 0.0
 	_bot = bot
@@ -143,6 +150,10 @@ func _walk(who: String, part: String) -> void:
 		await _tell_times(name, from, up_from, words_up)
 	_bot = null
 	_playing = false
+	if silent:
+		_game.free()
+		await process_frame
+		return
 	_t.eq("%s: begun once" % name, said.size(), 1)
 	_t.check("%s has the turn on the way" % name, not said.is_empty(),
 		"%.0f s played, the room at %.1f s, stage %d, %s %s" % [_clock, room_at, _game.run.stage, _game.flow.state_name(), bot.outcome])
