@@ -3,6 +3,7 @@ extends RefCounted
 const Swing := preload("res://src/combat/flume_swing.gd")
 const Booms := preload("res://src/combat/flume_booms.gd")
 const Gate := preload("res://src/combat/flume_gate.gd")
+const Wreck := preload("res://src/combat/flume_wreck.gd")
 # The models are drawn at two thirds of the size they stand in the drum.
 const SIZE := 1.5
 const REST_REACH := 9.2
@@ -61,6 +62,7 @@ class PumpPosture extends "res://src/combat/boss_posture.gd":
 		var result := super.judge(hit)
 		result.merge({"gain": 0.0, "shatter": false, "crack": false, "dealt": 0.0, "take": 1}, true)
 		if not staggered or chunks <= 0 or hit.circuit:
+			_changes_nothing(result)
 			return result
 		var shot: bool = not result.contact and hit.punch > 0 and fired_on != staggers
 		if passing or (shot and cracked):
@@ -69,7 +71,13 @@ class PumpPosture extends "res://src/combat/boss_posture.gd":
 		elif shot:
 			result.merge({"crack": true, "part": hit.point, "full": true, "glance": false,
 					"dealt": float(hit.max_hp) / 6.0}, true)
+		else:
+			_changes_nothing(result)
 		return result
+
+	# No ring, no light and no number for a blow that costs the pump nothing: it answers dull.
+	func _changes_nothing(result: Dictionary) -> void:
+		result.merge({"absorbed": true, "futile": true}, true)
 
 	func apply(result: Dictionary, frame: int) -> void:
 		if not staggered and not result.get("lift", false):
@@ -548,13 +556,15 @@ func on_chunk_lost(w, left: int) -> void:
 		var tick: SceneTreeTimer = w.get_tree().create_timer(0.12, false, true)
 		tick.timeout.connect(_exit_speed.bind(w.fleet.ctx.player), CONNECT_ONE_SHOT)
 	_cue(w, "win" if left == 0 else "chunk")
+	var wreck: Wreck = null
 	if left == 0:
 		_skirt.queue_free()
+		wreck = _wreck(w)
 	_turning = false
 	var activities = w.fleet.ctx.root.world.activities
 	activities.drop_next_span()
 	if _view != null:
-		_view.break_span(swing.phase, w.world_root, booms.live)
+		_view.break_span(swing.phase, w.world_root, booms.live, wreck)
 	if left == 0 and gate != null:
 		gate.tear()
 		if _view != null:
@@ -565,6 +575,19 @@ func on_chunk_lost(w, left: int) -> void:
 		swing.advance()
 		_offer(w, false)
 		pressure.change(activities.pump_loop(pressure.origin) if swing.phase == 3 else null)
+
+
+# The pump comes down and stays while the player rides out, solid where it lies.
+func _wreck(w) -> Wreck:
+	var pilot = w.fleet.ctx.player
+	var wreck := Wreck.new()
+	wreck.name = "FlumeWreck"
+	w.world_root.add_child(wreck)
+	wreck.global_position = pressure.origin
+	wreck.plan(pilot.shown_position() - pressure.origin, pilot.planar_velocity(), func(at: Vector3) -> float:
+		return w.terrain.height(pressure.origin.x + at.x, pressure.origin.z + at.z) - pressure.origin.y)
+	wreck.stand(pilot, w.fleet.events(), w.fleet.ctx.destructibles)
+	return wreck
 
 
 static func _exit_speed(pilot) -> void:
