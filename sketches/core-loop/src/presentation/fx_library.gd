@@ -13,8 +13,8 @@ const EROSION_ATLAS_PATH := "res://assets/textures/fx/nb3_fx_erosion_atlas.png"
 const RADIAL_MASKS_PATH := "res://assets/textures/fx/nb3_fx_radial_masks.png"
 const WIND_RIBBON_PATH := "res://assets/textures/fx/nb3_fx_wind_ribbon.png"
 
-# "lens": the streaks are up to two metres long and come off machines that stand or arrive right before the lens.
-# They thin there as all that flies loose does.
+# "lens": this light is up to two metres long and comes off machines that stand or arrive right before the lens.
+# It thins there as all that flies loose does.
 const SPECS := {
 	"roll_dust": {"pool": 1, "max": 48, "life": 0.4, "speed": [0.0, 0.0], "spin": 0.0, "spread": 0.0, "gravity": -2.0,
 		"size": 0.52, "scale": [0.55, 1.4], "colour": "SANDSTONE", "attach": "ball", "blend": "mix", "shape": "point"},
@@ -65,9 +65,9 @@ const SPECS := {
 	"arc_fizz": {"pool": 6, "max": 14, "life": 0.18, "speed": [10.0, 18.0], "spread": 180.0, "gravity": 0.0,
 		"size": Vector3(0.55, 0.55, 1.65), "colour": "ANCIENT", "attach": "world", "blend": "add", "shape": "point", "align": true, "lens": true, "glow": 1.5, "owner": "machine"},
 	"arc_crawl": {"pool": 12, "max": 10, "life": 0.25, "speed": [0.5, 1.5], "spread": 180.0, "gravity": 0.0,
-		"size": 0.72, "colour": "ANCIENT", "attach": "persist", "blend": "add", "shape": "ring", "ring_m": 1.1, "glow": 2.0, "owner": "machine"},
+		"size": 0.72, "colour": "ANCIENT", "attach": "persist", "blend": "add", "shape": "ring", "ring_m": 1.1, "lens": true, "glow": 2.0, "owner": "machine"},
 	"seam_motes": {"pool": 6, "max": 12, "life": 0.9, "speed": [1.0, 3.0], "spread": 25.0, "gravity": 2.5,
-		"size": 0.52, "colour": "ANCIENT", "attach": "world", "blend": "add", "shape": "ring", "ring_m": 0.8, "glow": 1.9, "owner": "machine"},
+		"size": 0.52, "colour": "ANCIENT", "attach": "world", "blend": "add", "shape": "ring", "ring_m": 0.8, "lens": true, "glow": 1.9, "owner": "machine"},
 	"daze_halo": {"pool": 6, "max": 6, "life": 1.2, "speed": [0.0, 0.0], "spread": 0.0, "gravity": 0.0, "local": true, "scale": [2.15, 2.35],
 		"size": 0.6, "colour": "SAND", "attach": "persist", "blend": "mix", "shape": "ring", "ring_m": 1.35, "look": "star", "warm": true, "owner": "machine"},
 	"fuse_sputter": {"pool": 4, "max": 6, "life": 0.3, "speed": [1.5, 3.5], "spread": 50.0, "gravity": -6.0,
@@ -587,18 +587,18 @@ static func _material(id: String) -> ShaderMaterial:
 	var s := spec(id)
 	if not s.get("lens", false):
 		return look_material(look(id), s["blend"])
-	# The same shader with distances of its own: the player's own sparks keep theirs.
+	# With distances of its own: the player's own light keeps its look.
 	var key: String = "lens:" + id
 	if not _shaders.has(key):
-		var thins := look_material(look(id), s["blend"]).duplicate() as ShaderMaterial
+		var thins := look_material(look(id), s["blend"], true).duplicate() as ShaderMaterial
 		var drawn: Vector2 = (look_mesh(look(id), s["size"], s["blend"]) as QuadMesh).size
 		LoosePaint.own(thins, LoosePaint.clearance(maxf(drawn.x, drawn.y) * float(s.get("scale", SCALE)[1])), true)
 		_shaders[key] = thins
 	return _shaders[key]
 
 
-static func look_material(kind: String, blend := "mix") -> ShaderMaterial:
-	var key := kind + ":" + (blend if kind == "streak" else "")
+static func look_material(kind: String, blend := "mix", lens := false) -> ShaderMaterial:
+	var key := kind + ":" + (blend if kind == "streak" else ("lens" if lens else ""))
 	if not _shaders.has(key):
 		var row: Array = _LOOKS[kind]
 		var modes: String = row[0]
@@ -609,6 +609,8 @@ static func look_material(kind: String, blend := "mix") -> ShaderMaterial:
 			body = body % (["min(COLOR.rgb, vec3(1.0))", "", " * (1.0 - smoothstep(0.0, 1.0, across)) * 0.86 * smoothstep(lens_fade.x, lens_fade.y, length(VERTEX))"] if blend == "add" else ["COLOR.rgb", ink, ""])
 		if kind == "streak" and blend == "add":
 			body = "\nuniform vec2 lens_fade = vec2(-1.0, 0.0);" + body
+		elif lens:
+			body = "\nuniform vec2 lens_fade = vec2(-1.0, 0.0);" + body.trim_suffix("}\n") + "\tALPHA *= smoothstep(lens_fade.x, lens_fade.y, length(VERTEX));\n}\n"
 		var vertex: String = {"billboard": _BILLBOARD, "streak": _STREAK_VERTEX, "chunk": _CHUNK_VERTEX}[row[1]]
 		var shader := Shader.new()
 		shader.code = (_HEAD % modes) + vertex + body

@@ -189,8 +189,8 @@ func _ways() -> Dictionary:
 	for world: int in DeathLeavings.LEAVES:
 		out["elite leaves %s" % DeathLeavings.LEAVES[world]] = _leaving.bind(world)
 	out["name tag"] = _tag
-	for id: String in ["arc_fizz", "brass_spark", "steel_spark"]:
-		out["sparks of a machine: %s" % id] = _spark.bind(id)
+	for id: String in ["arc_fizz", "brass_spark", "steel_spark", "seam_motes", "arc_crawl"]:
+		out["light of a machine: %s" % id] = _spark.bind(id)
 	for kit: Script in [preload("res://src/combat/plated_brute.gd"), preload("res://src/combat/drill_crew.gd"), preload("res://src/combat/burrower.gd"),
 			preload("res://src/combat/foreman.gd"), preload("res://src/combat/lobber.gd"), preload("res://src/combat/miniboss.gd"), preload("res://src/combat/boom_tender.gd")]:
 		out["wreck of %s" % BakeWarm.kind_of(kit)] = _wreck.bind(kit)
@@ -465,7 +465,7 @@ func _tag() -> Array:
 	return [EnemyMotion.pop_shift_tag(body, "chaser", Vector3.FORWARD)]
 
 
-# One streak at its largest, as the emitter draws it.
+# One streak or mote at its largest, as the emitter draws it.
 func _spark(id: String) -> Array:
 	var emitter := FxLibrary.build(id)
 	var one := MeshInstance3D.new()
