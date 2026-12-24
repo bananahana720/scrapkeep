@@ -155,9 +155,10 @@ func _acts() -> void:
 	planted.grade.glow = Palette.HAZARD
 	_t.check("planted: a glow set to HAZARD fails the colour law", nearest_hazard(planted) < HAZARD_MIN_DE)
 	var over: Dictionary = WorldLook.DAYLIT_ARENAS.brindle.over
-	_t.check("the bowl's gold is its own arena row over noon's sun: its smoke, ambient and sky are its own, its sun angle noon's",
+	_t.check("the bowl's light is its own arena row over noon's: its smoke, ambient, sky and low sun are its own",
 		looks.bowl.fog.color == over.fog.color and looks.bowl.ambient == over.ambient and looks.bowl.grade.horizon == over.grade.horizon
-		and looks.bowl.ambient != WorldLook.TIME_ROWS.noon.ambient and looks.bowl.sun_rotation == WorldLook.TIME_ROWS.noon.sun_rotation)
+		and looks.bowl.ambient != WorldLook.TIME_ROWS.noon.ambient and looks.bowl.sun_rotation == over.sun_rotation
+		and -over.sun_rotation.x < -WorldLook.TIME_ROWS.noon.sun_rotation.x)
 	_t.check("the dawn shade is violet-indigo: its ambient leans blue over red and green", (looks.dam.ambient as Color).b > (looks.dam.ambient as Color).r
 		and (looks.dam.ambient as Color).r >= (looks.dam.ambient as Color).g)
 	_t.check("the flume's ambient is turquoise: green and blue over red", (looks.flume.ambient as Color).g > (looks.flume.ambient as Color).r
