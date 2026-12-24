@@ -17,14 +17,14 @@ const ATTACKS := {
 	"line_cutter": {"line": "CutterRing", "boomerang": "CutterRing"},
 	"anchor_crew": {"jerk": "CableView", "tow": "CableView"},
 	"kite_drone": {"dive": "", "slipstream": "SlipstreamWake"},
-	"ballast_heavy": {"slam": "", "counter_tug": "BallastStake"},
+	"ballast_heavy": {"slam": "", "counter_tug": "Stake"},
 	"gap_net": {"single": "BattenStay", "shock_net": "BattenStay"},
 }
 # Parts of the old bodies that have another name now, or that belong to the old body alone.
 const RENAMED := {"CutterDisc": "CutterRing"}
 const OLD_BODY_ONLY := ["DeckContact"]
-# The ball's own things and the ring of its hook. They come and go beside any enemy.
-const OF_THE_BALL := ["Starboard", "Port", "Accretion", "Juice"]
+# The ball's own things, the ring of its hook and what flies off it when it is hit. They come and go beside any enemy.
+const OF_THE_BALL := ["Starboard", "Port", "Accretion", "Juice", "HeroChunks_chunk_small_", "SynergyRing"]
 const LOOK_EVERY := 5
 const START := Vector2(-45.0, -40.0)
 const AWAY := {"line_cutter": 14.0, "anchor_crew": 10.0, "kite_drone": 12.0, "ballast_heavy": 5.0, "gap_net": 9.0}
@@ -96,7 +96,8 @@ func _spawn(kind: String):
 	if kind == "ballast_heavy":
 		# The yard has no rim, and without one it lies beached and never pulls.
 		unit.beached = false
-		unit.rim = {"at": unit.global_position, "dir": Vector3.BACK}
+		# Its stake goes in on the side away from the ball, which would break it out.
+		unit.rim = {"at": unit.global_position, "dir": Vector3.FORWARD}
 	return unit
 
 
@@ -139,9 +140,13 @@ func _attack(unit, attack: String) -> Dictionary:
 	_start(unit, attack)
 	var seen := {}
 	var began := attack == "tow"
+	var over := 0
 	for tick in roundi(LONGEST_S * hz):
 		await physics_frame
-		if unit.phase == unit.Phase.LIVE or attack == "tow" and unit.towing():
+		# What it threw out may still be seen for a moment after its blow.
+		if began and unit.phase != unit.Phase.LIVE:
+			over += 1
+		if unit.phase == unit.Phase.LIVE or attack == "tow" and unit.towing() or began and over <= LOOK_EVERY:
 			began = true
 			if tick % LOOK_EVERY != 0:
 				continue
