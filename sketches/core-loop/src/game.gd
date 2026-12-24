@@ -2290,7 +2290,8 @@ func _step_morning() -> void:
 	_pending_pilot = -1
 	var go := _launch_known.bind(_leave_menu.bind(flow.classes[index].id)) if from_title else _take_off.bind(index)
 	if not up or not camp_morning.play(camp_morning.days() + 1, flow.classes[index], go, camp_morning.seen()):
-		_boot("dawn_left_out camp=%.2f" % (camp_hub.how_built() if camp_hub != null else 0.0))
+		# Asking for camp_hub would first make every part of the menu that is still missing.
+		_boot("dawn_left_out camp=%.2f" % (camp_hub.how_built() if _menu_step >= MENU_STEPS else 0.0))
 		screens.sync_play_waiting(false, 1.0)
 		owe_day()
 		go.call()
