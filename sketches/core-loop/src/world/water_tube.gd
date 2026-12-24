@@ -73,14 +73,17 @@ const TROUGH_SIDE := 4
 const PUSH := 16.0
 const PUSH_UNTIL := 0.5
 const PUSH_REACH := 1.6
-# The water also draws at a ball that stands or creeps on the shaped ground before a mouth, where a
-# wall and the slope can hold one that the player drives into them. It takes full hold below
-# MOUTH_STILL and none from MOUTH_ROLLING up, toward a point MOUTH_IN_M past the rim and no further
-# to a side than MOUTH_AIM of the mouth's half width.
+# The water also draws at a ball that stands or creeps on the shaped ground before a mouth while the
+# player pushes toward it, where a wall and the slope can hold one that is driven into them. It takes
+# full hold below MOUTH_STILL and none from MOUTH_ROLLING up, toward a point MOUTH_IN_M past the rim and
+# no further to a side than MOUTH_AIM of the mouth's half width.
 const MOUTH_STILL := 1.5
 const MOUTH_ROLLING := 4.5
 const MOUTH_IN_M := 8.0
 const MOUTH_AIM := 0.35
+# How much of the held way lies along the way in before the player counts as pushing for the mouth:
+# ahead and either diagonal do, a key to the side or back does not.
+const MOUTH_PUSH := 0.5
 # How far under and over the mouth's floor a ball still counts as standing before it.
 const MOUTH_UNDER_M := 2.0
 const MOUTH_OVER_M := 9.0
@@ -889,11 +892,11 @@ func push(ball: Vector3, velocity: Vector3, held := Vector3.ZERO) -> Vector3:
 	return way * PUSH * (1.0 - maxf(along, 0.0) / want) if along > -1.0 and along < want else Vector3.ZERO
 
 
-# The draw before the way in. It never slows a ball and never works on one that rolls or on a player
-# who holds back from the mouth.
+# The draw before the way in. It never slows a ball, never works on one that rolls, and leaves a ball
+# alone unless the player pushes for the mouth: one who waits beside it keeps the ball.
 func _mouth_pull(ball: Vector3, velocity: Vector3, held: Vector3) -> Vector3:
 	var speed := velocity.length()
-	if pull_off or course.apron_m <= 0.0 or speed >= MOUTH_ROLLING or held.dot(course.first.z) < -BRAKING:
+	if pull_off or course.apron_m <= 0.0 or speed >= MOUTH_ROLLING or held.dot(course.first.z) < MOUTH_PUSH:
 		return Vector3.ZERO
 	var from := ball - course.start
 	var before := -course.mouth_m - from.dot(course.first.z)

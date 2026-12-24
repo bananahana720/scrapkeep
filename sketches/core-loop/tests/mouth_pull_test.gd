@@ -6,6 +6,8 @@ extends "res://tests/tube_mouth_test.gd"
 # - a ball at rest against the west wall goes in with the stick ahead, ahead and right, or ahead and left
 # - so does one that runs into that wall with ahead and right held
 # - a ball that passes before the mouth or leaves it at 5, 11 or 20 m/s keeps its speed and direction
+# - a ball at rest before this mouth or a ring tube's, with no key or with a key to the side or back,
+#   moves as it does without the draw
 # Plant: without the draw, a ball held into the wall stays out.
 
 const REST_Z := [-320.0, -317.0, -314.0, -311.0, -308.0]
@@ -16,15 +18,22 @@ const INTO_WALL_X := [-20.0, -15.0, -10.0, -5.0]
 const INTO_WALL_SPEEDS := [5.0, 14.0]
 const GO_S := 12.0
 # Balls before the mouth: where from (x, z) and which way, passing across it or leaving it.
-const PASSES := [["across from the west", Vector2(-14, -303), Vector3(1, 0, 0)], ["across from the east", Vector2(14, -303), Vector3(-1, 0, 0)],
-	["across further out", Vector2(-8, -315), Vector3(1, 0, 0)], ["out of the mouth", Vector2(0, -291), Vector3(0, 0, -1)],
-	["out of the mouth aslant", Vector2(4, -292), Vector3(0.45, 0, -0.9)]]
+# A ball that crosses has the stick ahead, toward the mouth, so only its speed keeps the draw off it.
+const PASSES := [["across from the west", Vector2(-14, -303), Vector3(1, 0, 0), AHEAD], ["across from the east", Vector2(14, -303), Vector3(-1, 0, 0), AHEAD],
+	["across further out", Vector2(-8, -315), Vector3(1, 0, 0), AHEAD], ["out of the mouth", Vector2(0, -291), Vector3(0, 0, -1), Vector2.ZERO],
+	["out of the mouth aslant", Vector2(4, -292), Vector3(0.45, 0, -0.9), Vector2.ZERO]]
 const PASS_SPEEDS := [5.0, 11.0, 20.0]
 const PASS_S := 1.5
 # Both balls of a pair are compared while the one without the draw is at least this fast.
 const COMPARED := 4.5
 const SAME_MPS := 0.05
 const SAME_DEG := 0.5
+const LEFT_ALONE := [["no key", Vector2.ZERO], ["back", Vector2(0, -1)], ["left", Vector2(-1, 0)], ["right", Vector2(1, 0)]]
+# Where a waiting ball is put down: the share of the mouth's half width to the side, and of the apron's length out.
+const WAITS := [Vector2(0.0, 0.15), Vector2(0.6, 0.15), Vector2(-0.4, 0.6)]
+const WAIT_S := 5.0
+const SAME_M := 0.05
+const RING := "ring_tube_1"
 
 var tube
 
@@ -50,6 +59,9 @@ func _run() -> void:
 		await _rest(hz)
 		await _into_the_wall(hz)
 		await _passing(hz)
+		await _left_alone(hz, "corkscrew_1")
+		tube = rig.tubes.filter(func(row): return row["spec"]["id"] == RING)[0]["tube"]
+		await _left_alone(hz, RING)
 		rig.free()
 		await physics_frame
 	Engine.physics_ticks_per_second = usual
@@ -94,8 +106,8 @@ func _passing(hz: int) -> void:
 			var from := Vector3(row[1].x, 0.0, row[1].y)
 			from.y = _under(from) + Tuning.RADIUS + 0.05
 			var way: Vector3 = row[2].normalized()
-			var fresh := _placed(from, way * speed, Vector2.ZERO)
-			var old := _placed(from, way * speed, Vector2.ZERO)
+			var fresh := _placed(from, way * speed, row[3])
+			var old := _placed(from, way * speed, row[3])
 			var ticks := 0
 			var most_mps := 0.0
 			var most_deg := 0.0
@@ -117,6 +129,31 @@ func _passing(hz: int) -> void:
 				float(ticks) / hz, end.length(), fresh.ball.state.velocity.length(), most_mps, most_deg])
 			t.check("%d Hz: %s at %.0f m/s keeps speed and direction" % [hz, row[0], speed], ticks >= hz / 8 and most_mps <= SAME_MPS and most_deg <= SAME_DEG,
 				"%.3f m/s, %.2f deg over %d ticks" % [most_mps, most_deg, ticks])
+			_drop([fresh, old])
+
+
+func _left_alone(hz: int, id: String) -> void:
+	var way = tube.course
+	var ahead: Vector3 = way.first.z
+	for spot: Vector2 in WAITS:
+		var from: Vector3 = way.start - ahead * (way.mouth_m + way.apron_m * spot.y) + way.first.x * (way.mouth.x * spot.x)
+		from.y = _under(from) + Tuning.RADIUS + 0.05
+		for row: Array in LEFT_ALONE:
+			var fresh := _placed(from, Vector3.ZERO, row[1])
+			var old := _placed(from, Vector3.ZERO, row[1])
+			for ride: Dictionary in [fresh, old]:
+				ride.ball.drive_basis = Basis(Vector3.UP, atan2(-ahead.x, -ahead.z))
+			for k in int(WAIT_S * hz):
+				_drive(fresh)
+				tube.set("pull_off", true)
+				_drive(old)
+				tube.set("pull_off", false)
+				await physics_frame
+			var a: Vector3 = fresh.ball.ball_position()
+			var b: Vector3 = old.ball.ball_position()
+			print("WAIT %d Hz %s %s from %s: moved %.2f m without the draw, %.2f with, apart %.3f" % [hz, id, row[0], from.round(),
+				b.distance_to(from), a.distance_to(from), a.distance_to(b)])
+			t.check("%d Hz: %s, %s before the mouth, a waiting ball moves as without the draw (%s)" % [hz, id, row[0], spot], a.distance_to(b) <= SAME_M, "%.3f m apart" % a.distance_to(b))
 			_drop([fresh, old])
 
 
