@@ -87,7 +87,7 @@ def brace(name, look, side):
     clamp(k, look, (s * 0.990, y, RING_Z - 0.012))
     line = bent([(s * 1.005, y, RING_Z - 0.03), (s * 1.050, y, -0.410), (s * (x + 0.02), y, -0.410), (s * (x + 0.02), y, z - 0.02)], 0.09)
     k.put(body.tube("bar", line, np.linspace(0.026, 0.030, len(line)), 8), IRON, STEEL, flat=50)
-    collar(k, v3((s * (x + 0.02), y, -0.20)), (0, 0, 1), 0.029, look["trim"])
+    collar(k, v3((s * (x + 0.02), y, -0.20)), (0, 0, 1), 0.029, look["trim"], sides=10)
     return k
 
 
@@ -110,12 +110,12 @@ def pole_rack(look):
         p = Kit("%s_%d" % (name, i + 1))
         at = rack.spot(0.0, 0, up)
         p.put(body.lathe("shaft", at, rack.out, [(0.0, 0.012), (0.033, 0.012), (0.030, 0.120), (0.0, 0.120)], 10), RAW, STEEL, flat=35)
-        p.put(body.lathe("ferrule", at, rack.out, [(0.030, 0.105), (0.050, 0.110), (0.054, 0.118), (0.054, 0.138), (0.046, 0.146), (0.0, 0.146)], 14), look["trim"], BRASS, flat=35)
-        p.put(body.lathe("glass", at, rack.out, [(0.040, 0.144), (0.047, 0.165), (0.047, 0.215), (0.040, 0.236)], 12), ARC, LAMP, flat=60)
-        p.put(body.lathe("cap", at, rack.out, [(0.0, 0.232), (0.046, 0.232), (0.053, 0.240), (0.053, 0.258), (0.038, 0.272), (0.022, 0.286), (0.018, 0.330), (0.0, 0.372)], 14), look["trim"], BRASS, flat=35)
+        p.put(body.lathe("ferrule", at, rack.out, [(0.030, 0.105), (0.050, 0.110), (0.054, 0.118), (0.054, 0.138), (0.046, 0.146), (0.0, 0.146)], 10), look["trim"], BRASS, flat=35)
+        p.put(body.lathe("glass", at, rack.out, [(0.040, 0.144), (0.047, 0.165), (0.047, 0.215), (0.040, 0.236)], 10), ARC, LAMP, flat=60)
+        p.put(body.lathe("cap", at, rack.out, [(0.0, 0.232), (0.046, 0.232), (0.053, 0.240), (0.053, 0.258), (0.022, 0.286), (0.018, 0.330), (0.0, 0.372)], 10), look["trim"], BRASS, flat=35)
         for j in range(3):
             d = rack.along * math.cos(math.tau * j / 3) + rack.up * math.sin(math.tau * j / 3)
-            p.put(body.tube("cage", [at + rack.out * h + d * r for h, r in ((0.140, 0.051), (0.240, 0.051))], [0.0055] * 2, 5), look["trim"], BRASS)
+            p.put(body.tube("cage", [at + rack.out * h + d * r for h, r in ((0.140, 0.051), (0.240, 0.051))], [0.0055] * 2, 4), look["trim"], BRASS)
         out.append(p)
     return [k, *out, brace(name, look, -1)]
 
@@ -127,10 +127,10 @@ def coil(look):
     for i in range(6):
         h = 0.052 + i * 0.043
         wound += [(0.180, h), (0.203, h + 0.010), (0.203, h + 0.030), (0.180, h + 0.040)]
-    k.put(body.lathe("wound", rack.at, rack.out, wound + [(0.125, 0.322), (0.0, 0.322)], 24), WIRE, BRASS, flat=50)
+    k.put(body.lathe("wound", rack.at, rack.out, wound + [(0.125, 0.322), (0.0, 0.322)], 18), WIRE, BRASS, flat=50)
     for h in (0.0, 0.312):
-        k.put(body.lathe("cheek", rack.spot(h), rack.out, [(0.0, 0.0), (0.206, 0.0), (0.216, 0.007), (0.216, 0.033), (0.206, 0.040), (0.0, 0.040)], 24), look["coat"], PAINT, flat=35)
-    k.put(body.lathe("core", rack.spot(0.345), rack.out, [(0.0, 0.0), (0.082, 0.0), (0.082, 0.028), (0.070, 0.040), (0.030, 0.040), (0.026, 0.064), (0.0, 0.064)], 18), look["trim"], BRASS, flat=35)
+        k.put(body.lathe("cheek", rack.spot(h), rack.out, [(0.0, 0.0), (0.206, 0.0), (0.216, 0.007), (0.216, 0.033), (0.206, 0.040), (0.0, 0.040)], 18), look["coat"], PAINT, flat=35)
+    k.put(body.lathe("core", rack.spot(0.345), rack.out, [(0.0, 0.0), (0.082, 0.0), (0.082, 0.028), (0.070, 0.040), (0.030, 0.040), (0.026, 0.064), (0.0, 0.064)], 14), look["trim"], BRASS, flat=35)
     for i in range(6):
         a = math.tau * i / 6
         k.put(hexbolt(rack.spot(0.352, 0.140 * math.cos(a), 0.140 * math.sin(a)), rack.out, 0.015, 0.012), RAW, STEEL)
@@ -143,26 +143,26 @@ def fence_post(look):
     board(k, look, rack, 0.250)
     for up in (-0.185, 0.185):
         at = rack.spot(0.0, 0, up)
-        k.put(body.lathe("socket", at, rack.out, [(0.0, 0.0), (0.050, 0.0), (0.050, 0.030), (0.042, 0.040), (0.0, 0.040)], 14), IRON, STEEL, flat=35)
+        k.put(body.lathe("socket", at, rack.out, [(0.0, 0.0), (0.050, 0.0), (0.050, 0.030), (0.042, 0.040), (0.0, 0.040)], 10), IRON, STEEL, flat=35)
         k.put(body.lathe("post", at, rack.out, [(0.0, 0.03), (0.030, 0.03), (0.026, 0.300), (0.0, 0.300)], 10), WOOD, HIDE, flat=35)
-        k.put(body.lathe("glazed", at, rack.out, [(0.024, 0.285), (0.052, 0.292), (0.058, 0.304), (0.036, 0.322), (0.050, 0.332), (0.054, 0.344), (0.030, 0.364), (0.0, 0.368)], 12), CREAM, GLAZE, flat=60)
+        k.put(body.lathe("glazed", at, rack.out, [(0.024, 0.285), (0.052, 0.292), (0.058, 0.304), (0.036, 0.322), (0.050, 0.332), (0.054, 0.344), (0.030, 0.364), (0.0, 0.368)], 10), CREAM, GLAZE, flat=60)
     for h in (0.150, 0.250):
         for up in (-0.185, 0.185):
-            collar(k, rack.spot(h, 0, up), rack.out, 0.027, look["trim"], 0.026, sides=10)
-        line = [rack.spot(h - 0.020 * math.sin(math.pi * t), 0.036, -0.185 + 0.370 * t) for t in np.linspace(0, 1, 7)]
-        k.put(body.tube("wire", line, [0.009] * 7, 6), RAW, STEEL)
+            collar(k, rack.spot(h, 0, up), rack.out, 0.027, look["trim"], 0.026, sides=8)
+        line = [rack.spot(h - 0.020 * math.sin(math.pi * t), 0.036, -0.185 + 0.370 * t) for t in np.linspace(0, 1, 5)]
+        k.put(body.tube("wire", line, [0.009] * 5, 5), RAW, STEEL)
     return [k, brace("fence_post", look, 1)]
 
 
 def storm_drum(look):
     rack, name = Rack(1), "storm_drum"
     k, out = Kit(name), []
-    k.put(body.lathe("base", rack.at, rack.out, [(0.0, -0.02), (0.150, -0.02), (0.160, -0.012), (0.160, 0.018), (0.150, 0.026), (0.0, 0.026)], 22), look["coat"], PAINT, flat=35)
-    k.put(body.lathe("drum", rack.at, rack.out, [(0.0, 0.02), (0.108, 0.02), (0.108, 0.392), (0.0, 0.392)], 20), "4c4843", STEEL, flat=35)
-    k.put(body.lathe("cap", rack.spot(0.385), rack.out, [(0.0, 0.0), (0.122, 0.0), (0.130, 0.008), (0.130, 0.024), (0.105, 0.040), (0.040, 0.046), (0.032, 0.072), (0.0, 0.080)], 20), look["trim"], BRASS, flat=35)
+    k.put(body.lathe("base", rack.at, rack.out, [(0.0, -0.02), (0.150, -0.02), (0.160, -0.012), (0.160, 0.018), (0.150, 0.026), (0.0, 0.026)], 18), look["coat"], PAINT, flat=35)
+    k.put(body.lathe("drum", rack.at, rack.out, [(0.0, 0.02), (0.108, 0.02), (0.108, 0.392), (0.0, 0.392)], 16), "4c4843", STEEL, flat=35)
+    k.put(body.lathe("cap", rack.spot(0.385), rack.out, [(0.0, 0.0), (0.122, 0.0), (0.130, 0.008), (0.130, 0.024), (0.105, 0.040), (0.040, 0.046), (0.032, 0.072), (0.0, 0.080)], 16), look["trim"], BRASS, flat=35)
     for i in range(4):
         r = Kit("%s_%d" % (name, i + 1))
-        r.put(body.lathe("ring", rack.spot(0.040 + 0.086 * i), rack.out, [(0.100, 0.0), (0.176, 0.0), (0.192, 0.012), (0.196, 0.034), (0.192, 0.056), (0.176, 0.068), (0.100, 0.068)], 24), "d3a95a", BRASS, flat=35)
+        r.put(body.lathe("ring", rack.spot(0.040 + 0.086 * i), rack.out, [(0.100, 0.0), (0.176, 0.0), (0.192, 0.012), (0.196, 0.034), (0.192, 0.056), (0.176, 0.068), (0.100, 0.068)], 20), "d3a95a", BRASS, flat=35)
         r.dice = np.random.default_rng(0)
         out.append(r)
     return [k, *out, brace(name, look, 1)]
@@ -174,12 +174,12 @@ def mast(name, look):
     spot = lambda r, z: v3((r * math.sin(MAST), r * math.cos(MAST), z))
     clamp(k, look, spot(1.035, RING_Z - 0.012))
     line = body.curve(bent([spot(1.045, RING_Z - 0.03), spot(1.090, -0.400), spot(1.340, -0.330)], 0.08, 2) + [spot(r, z) for r, z in ((1.385, -0.05), (1.350, 0.30), (1.200, 0.66), (0.930, 0.99), (0.560, 1.225), (0.270, 1.265), (0.095, 1.170), (0.020, 1.135))], 2)
-    k.put(body.tube("mast", line, np.interp(np.linspace(0, 1, len(line)), (0, 0.45, 1), (0.034, 0.034, 0.024)), 8), IRON, STEEL, flat=50)
+    k.put(body.tube("mast", line, np.interp(np.linspace(0, 1, len(line)), (0, 0.45, 1), (0.034, 0.034, 0.024)), 6), IRON, STEEL, flat=50)
     ways = np.gradient(np.array(line), axis=0)
     for t in (0.30, 0.52, 0.74):
         i = int(t * len(line))
-        collar(k, line[i], ways[i], 0.032, look["trim"], 0.036, sides=12)
-    k.put(body.lathe("hub", (0, 0, 1.085), (0, 0, 1), [(0.0, 0.0), (0.050, 0.0), (0.070, 0.010), (0.076, 0.020), (0.076, 0.062), (0.066, 0.074), (0.0, 0.074)], 18), IRON, STEEL, flat=35)
+        collar(k, line[i], ways[i], 0.032, look["trim"], 0.036, sides=10)
+    k.put(body.lathe("hub", (0, 0, 1.085), (0, 0, 1), [(0.0, 0.0), (0.050, 0.0), (0.070, 0.010), (0.076, 0.020), (0.076, 0.062), (0.066, 0.074), (0.0, 0.074)], 14), IRON, STEEL, flat=35)
     return k
 
 
@@ -198,11 +198,11 @@ def trolley(look):
 def crown_rod(look):
     """A rod that calls the lightning: glazed skirts, a bright tip, a bent prong on either side."""
     k = Kit("crown_rod")
-    k.put(body.lathe("skirts", (0, 0, 1.150), (0, 0, 1), [(0.0, 0.0), (0.050, 0.0), (0.082, 0.010), (0.088, 0.022), (0.050, 0.044), (0.070, 0.054), (0.075, 0.066), (0.040, 0.088), (0.0, 0.090)], 18), CREAM, GLAZE, flat=60)
+    k.put(body.lathe("skirts", (0, 0, 1.150), (0, 0, 1), [(0.0, 0.0), (0.050, 0.0), (0.082, 0.010), (0.088, 0.022), (0.050, 0.044), (0.070, 0.054), (0.075, 0.066), (0.040, 0.088), (0.0, 0.090)], 14), CREAM, GLAZE, flat=60)
     k.put(body.lathe("rod", (0, 0, 1.225), (0, 0, 1), [(0.0, 0.0), (0.030, 0.0), (0.034, 0.010), (0.034, 0.034), (0.022, 0.044), (0.017, 0.160), (0.026, 0.168), (0.028, 0.182), (0.016, 0.196), (0.0, 0.262)], 12), look["trim"], BRASS, flat=40)
     for s in (-1, 1):
         line = body.curve([(s * 0.020, 0, 1.250), (s * 0.120, 0, 1.265), (s * 0.205, 0, 1.325), (s * 0.235, 0, 1.425)], 4)
-        k.put(body.tube("prong", line, np.linspace(0.019, 0.014, len(line)), 8), RAW, STEEL, flat=50)
+        k.put(body.tube("prong", line, np.linspace(0.019, 0.014, len(line)), 6), RAW, STEEL, flat=50)
         k.put(body.lathe("ball", (s * 0.236, 0, 1.412), (0, 0, 1), [(0.0, 0.0), (0.020, 0.005), (0.031, 0.022), (0.031, 0.036), (0.020, 0.053), (0.0, 0.058)], 12), look["trim"], BRASS, flat=60)
     return [k, mast("crown_rod", look)]
 
@@ -225,8 +225,8 @@ def yard_claws(look):
             k.put(hexbolt((s * 1.100, y, -0.560), (s, 0, 0), 0.018, 0.012), RAW, STEEL)
         line = body.curve([(s * 1.09, 0.20, -0.560), (s * 1.24, 0.215, -0.525), (s * 1.375, 0.27, -0.575), (s * 1.430, 0.36, -0.690), (s * 1.375, 0.44, -0.800), (s * 1.260, 0.48, -0.830)], 3)
         t = np.linspace(0, 1, len(line))
-        k.put(body.tube("claw", line, np.interp(t, (0, 0.30, 0.75, 1), (0.046, 0.050, 0.036, 0.004)), 10), RAW, STEEL, flat=50)
-        collar(k, v3(line[2]), v3(line[3]) - v3(line[1]), 0.048, look["trim"], 0.050)
+        k.put(body.tube("claw", line, np.interp(t, (0, 0.30, 0.75, 1), (0.046, 0.050, 0.036, 0.004)), 8), RAW, STEEL, flat=50)
+        collar(k, v3(line[2]), v3(line[3]) - v3(line[1]), 0.048, look["trim"], 0.050, sides=10)
         out += [k, flank(k.name, look, s)]
     return out
 

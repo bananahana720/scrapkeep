@@ -2,7 +2,8 @@ extends SceneTree
 
 # What a turn bolts on, on the hand-built balls in the real game: every part is drawn, its counts follow the game,
 # it hangs on the ring by a bar of its own, no arm touches it however the gun turns, and nothing on it is painted or glows
-# red or orange or wears a paint that opens toward the camera. The ring of the light shell lives its whole time, although the ball keeps hiding what it does not know.
+# red or orange or wears a paint that opens toward the camera. The dearest turns a pilot can have together stay inside
+# what was measured for that pilot. The ring of the light shell lives its whole time, although the ball keeps hiding what it does not know.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -22,6 +23,12 @@ const ARM_ROOM := 0.02
 # Below this the feet of the arms run on the ring itself, and there every bar has to pass under them.
 const FEET_TO := 0.02
 const CUES := 3
+# Draw calls and triangles of all that hangs on the ball at once.
+const MOST := {
+	"pylon_engineer": Vector2i(32, 7284),
+	"runner_gunner": Vector2i(4, 4220),
+	"remembered_cannon": Vector2i(6, 2952),
+}
 
 var _t := T.new("craft_ball_turns_test")
 var _game
@@ -66,6 +73,7 @@ func _run() -> void:
 		for side in 2:
 			await _take(CraftTurns.rows(pilot).map(func(row): return row["pair"][side]["id"]))
 			_parts("%s, side %d" % [pilot, side + 1])
+		await _dearest_turns(pilot)
 	await _poles_go()
 	await _drum_fills()
 	await _shells_load()
@@ -138,6 +146,50 @@ func _parts(who: String) -> void:
 		_t.check("%s: the %s is neither red nor orange" % [who, part], hot.is_empty(), str(hot))
 		_t.eq("%s: no arm meets the %s" % [who, part], _in_the_arms_way(rig.bays()[part]), [])
 		_bar_of(who, part, rig)
+
+
+# Everything the game counts is full; with the whole yard for poles none stand in the rack.
+func _load_on_ball(rig: TurnRig) -> Vector2i:
+	var sum := Vector2i.ZERO
+	var carried: bool = _game.combat.poles.cap() <= rig.poles().size()
+	for view: MeshInstance3D in rig.find_children("*", "MeshInstance3D", true, false):
+		if carried or not rig.poles().any(func(pole): return pole == view or pole.is_ancestor_of(view)):
+			sum += _weight(view)
+	return sum
+
+
+func _weight(view: MeshInstance3D) -> Vector2i:
+	return Vector2i(view.mesh.get_surface_count(), view.mesh.get_faces().size() / 3)
+
+
+func _fits(load_on: Vector2i, pilot: String) -> bool:
+	return load_on.x <= MOST[pilot].x and load_on.y <= MOST[pilot].y
+
+
+func _dearest_turns(pilot: String) -> void:
+	var rows: Array = CraftTurns.rows(pilot)
+	var worst := Vector2i.ZERO
+	var with := []
+	var lightest := Vector2i(1 << 30, 1 << 30)
+	for choice in 1 << rows.size():
+		var turns := range(rows.size()).map(func(i): return rows[i]["pair"][choice >> i & 1]["id"])
+		_player.tree.restore_turns(turns)
+		await process_frame
+		await process_frame
+		var rig := _rig()
+		var now := _load_on_ball(rig)
+		if now.y > worst.y:
+			worst = now
+			with = turns
+		for part: String in rig.bays():
+			var alone := Vector2i.ZERO
+			for view: MeshInstance3D in rig.bays()[part].find_children("*", "MeshInstance3D", true, false):
+				alone += _weight(view)
+			if alone.y < lightest.y:
+				lightest = alone
+	_t.check("%s: the dearest turns together stay inside what was measured" % pilot, worst.y > 0 and _fits(worst, pilot),
+		"%d draws, %d triangles with %s, at most %s" % [worst.x, worst.y, with, MOST[pilot]])
+	_t.check("%s: one more part, even the lightest, would be too much" % pilot, not _fits(worst + lightest, pilot), str(worst + lightest))
 
 
 func _bar_of(who: String, part: String, rig: TurnRig) -> void:
