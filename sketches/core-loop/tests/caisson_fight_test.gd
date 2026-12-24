@@ -10,6 +10,13 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 
+# At the open Warden through the air: speeds, how far beside his middle and how high over it the ball starts.
+const BLOW_SPEEDS := [16.0, 25.0, 35.0]
+const BLOW_LANES := [0.0, 2.5, 4.0]
+const BLOW_RISES := [0.0, 5.0]
+const BLOW_FROM := 14.0
+const BLOW_SECONDS := 2.0
+
 var t := T.new("caisson_fight_test")
 var game
 var player
@@ -75,6 +82,7 @@ func _run() -> void:
 		await _fall(false)
 		await _fall(true)
 		await _still_hit()
+		await _blows()
 		await _relay()
 		await _quiet_ride(false)
 		await _quiet_ride(true)
@@ -317,6 +325,76 @@ func _folds() -> void:
 	t.check("the torn lid is down a second after the win", tall > 6.0 and (lid.global_transform * lid.get_aabb()).size.y < 1.0)
 	rig.drain(1)
 	t.eq("and up again in a new fight", lid.scale.y, 1.0)
+
+
+# The ball comes flying as if out of the lit tube, and he steps into its way and stands open. What took a piece off the old drum must take one off his drawn
+# body, and leave the ball nine tenths of the speed it had there.
+func _blows() -> void:
+	var skeleton: Skeleton3D = warden.get_node("HeroWarden").find_child("Skeleton3D", true, false)
+	var plain := {}
+	var lost := []
+	var slowed := []
+	for body in ["drum", "drawn"]:
+		warden.wear_solid(skeleton if body == "drawn" else null)
+		for rise: float in BLOW_RISES:
+			for speed: float in BLOW_SPEEDS:
+				for lane: float in BLOW_LANES:
+					var run := await _blow(speed, lane, rise)
+					var id := "%.0f m/s, %.1f m beside him, from %.0f m over him" % [speed, lane, rise]
+					print("blow, %s, %s: %s, hits %s, %.1f m of air, touched for %.2f s, slowest %.1f, after it %.1f" % [body, id,
+						"a piece after %.2f s" % run.took if run.took < INF else "no piece", run.hits, run.air, run.touched, run.slowest, run.after])
+					if body == "drum":
+						plain[id] = run
+						continue
+					if plain[id].took < INF and run.took == INF:
+						lost.append("%s: hits %s, %.1f m of air" % [id, run.hits, run.air])
+					if run.after < plain[id].after * 0.9:
+						slowed.append("%s: %.1f, with the drum %.1f" % [id, run.after, plain[id].after])
+	t.check("the open Warden loses a piece to the old drum's blows", plain.values().any(func(run): return run.took < INF))
+	t.eq("a blow that took a piece off the drum takes one off his drawn body", lost, [])
+	t.eq("and the ball keeps its speed as it did", slowed, [])
+	fight.lose(3)
+
+
+func _blow(speed: float, lane: float, rise: float) -> Dictionary:
+	var hz := float(Engine.physics_ticks_per_second)
+	var spot: Vector3 = fight.centre + Vector3.UP * 14.0
+	var out := Vector3.BACK
+	player.source.hold.move = Vector2.ZERO
+	player.reset_to(fight.centre + Vector3(0, 2, -30), Vector3.ZERO)
+	warden.posture_model().step(99.0)
+	warden.posture_model().chunks = 4
+	fight.lose(4)
+	# He goes first: a ball put down where he still stands would be struck by his jump.
+	warden.global_position = spot
+	for i in 3:
+		await physics_frame
+	warden.global_position = spot
+	fight.flying = 0
+	warden.open_guard(BLOW_SECONDS + 1.0)
+	player.source.hold.move = Vector2(0, 1)
+	player.reset_to(spot + out * BLOW_FROM + Vector3.RIGHT * lane + Vector3.UP * rise, -out * speed)
+	game.camera.snap(-out)
+	var run := {"took": INF, "air": INF, "touched": 0.0, "slowest": INF, "after": 0.0, "hits": []}
+	var tell := func(enemy: Node3D, kind: String, _force: float) -> void:
+		if enemy == warden:
+			run.hits.append(kind)
+	player.struck.connect(tell)
+	for i in roundi(BLOW_SECONDS * hz):
+		await physics_frame
+		var at: Vector3 = player.shown_position()
+		var now: float = player.body().linear_velocity.length()
+		run.air = minf(run.air, warden.nearest_point(at).distance_to(at) - 1.0)
+		run.slowest = minf(run.slowest, now)
+		run.touched += float(player.body().touching(warden)) / hz
+		if warden.chunks_left() < 4 and run.took == INF:
+			run.took = (i + 1) / hz
+		run.after = now
+		if (at - spot).dot(out) < -BLOW_FROM:
+			break
+	player.struck.disconnect(tell)
+	player.source.hold.move = Vector2.ZERO
+	return run
 
 
 func _still_hit() -> void:

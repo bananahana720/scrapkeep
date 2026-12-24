@@ -7,7 +7,7 @@ extends SceneTree
 # the ball's speed. Then one whole fight, from the first slam to the open gate.
 # A person comes in at an angle and from the side, so those rolls are thrown as well.
 # Before all that, balls roll over the lid he waits under, and nobody is hit.
-# `-- hz=60` runs another clock. `-- lid`, `-- skip0`, `-- skip1`, `-- slants`, `-- sides`, `-- misses`, `-- ore`, `-- retry` or `-- fight` runs one part.
+# `-- hz=60` runs another clock. `-- lid`, `-- skip0`, `-- skip1`, `-- slants`, `-- sides`, `-- misses`, `-- ore`, `-- retry`, `-- blows` or `-- fight` runs one part.
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
@@ -49,6 +49,13 @@ const LID_LANES := [0.0, 0.7, -1.5]
 const RAMP_SPEEDS := [8.0, 14.0, 25.0]
 const CAGE_UP := [0.0, 0.5, 1.0]
 const RAMP_SECONDS := 14.0
+# Across the open Warden: speeds, how far beside his middle, and how high over the deck the ball comes off the ramp.
+const BLOW_SPEEDS := [9.0, 16.0, 25.0]
+const BLOW_LANES := [0.0, 2.0, 3.7]
+const FALL_LANES := [0.0, 3.0]
+const BLOW_RISES := [0.0, 3.0, 6.0]
+const BLOW_FROM := 11.0
+const BLOW_SECONDS := 2.5
 # How far off the middle of the lid a ball lies when the cage comes up under it, and how far it must then get away.
 const LID_SPOTS := [0.0, 0.75, 1.5, 2.25, 3.0, 3.75, 4.5]
 const GET_AWAY := 4.0
@@ -113,6 +120,8 @@ func _initialize() -> void:
 			await _lid()
 		if parts.is_empty() or "ramps" in parts:
 			await _ramps()
+		if parts.is_empty() or "blows" in parts:
+			await _blows()
 		if parts.is_empty() or "lifted" in parts:
 			await _lifted()
 		if parts.is_empty() or "rolls" in parts:
@@ -509,6 +518,70 @@ func _ramps() -> void:
 	t.eq("his drawn body slows no ball on a ramp", slowed, [])
 	t.eq("a ball at speed crosses the deck through him as it did through the drum", cut, [])
 	t.eq("no ball is caught between hive, ramp and cage", caught, [])
+
+
+# He stands open and level, and the ball comes across the deck or falls in from the ramp, beside his middle too. What
+# took a piece off the old drum must take one off his drawn body, and leave the ball nine tenths of the speed it had there.
+func _blows() -> void:
+	_say_dish("blows")
+	var skeleton: Skeleton3D = warden.get_node("HeroWarden").find_child("Skeleton3D", true, false)
+	var plain := {}
+	var lost := []
+	var slowed := []
+	for body in ["drum", "drawn"]:
+		warden.wear_solid(skeleton if body == "drawn" else null)
+		for rise: float in BLOW_RISES:
+			for speed: float in BLOW_SPEEDS:
+				for lane: float in (BLOW_LANES if rise == 0.0 else FALL_LANES):
+					var run := await _blow(speed, lane, rise)
+					var id := "%.0f m/s, %+.1f m beside him, from %.0f m up" % [speed, lane, rise]
+					print("blow, %s, %s: %s, hits %s, %.1f m of air, touched for %.2f s, slowest %.1f, after it %.1f" % [body, id,
+						"a piece after %.2f s" % run.took if run.took < INF else "no piece", run.hits, run.air, run.touched, run.slowest, run.after])
+					if body == "drum":
+						plain[id] = run
+						continue
+					if plain[id].took < INF and run.took == INF:
+						lost.append("%s: hits %s, %.1f m of air" % [id, run.hits, run.air])
+					if run.after < plain[id].after * 0.9:
+						slowed.append("%s: %.1f, with the drum %.1f" % [id, run.after, plain[id].after])
+	t.eq("a blow that took a piece off the drum takes one off his drawn body", lost, [])
+	t.eq("and the ball keeps its speed as it did", slowed, [])
+
+
+func _blow(speed: float, lane: float, rise: float) -> Dictionary:
+	await _fresh_from_afar()
+	_hold_cage(1.0)
+	await physics_frame
+	var rig = pit.rig
+	var out: Vector3 = rig.bearings[0]
+	var side := out.cross(Vector3.UP)
+	var from: Vector3 = rig.global_position + out * BLOW_FROM + side * lane
+	from.y = rig.surface(from.x, from.z) + 1.05 + rise
+	player.source.hold = {"move": Vector2(0, 1)}
+	player.reset_to(from, -out * speed)
+	game.camera.snap(-out)
+	warden.open_guard(BLOW_SECONDS + 1.0)
+	var run := {"took": INF, "air": INF, "touched": 0.0, "slowest": INF, "after": 0.0, "hits": []}
+	var tell := func(enemy: Node3D, kind: String, _force: float) -> void:
+		if enemy == warden:
+			run.hits.append(kind)
+	player.struck.connect(tell)
+	var hz := float(Engine.physics_ticks_per_second)
+	for i in roundi(BLOW_SECONDS * hz):
+		_hold_cage(1.0)
+		await physics_frame
+		var way: Vector3 = (player.shown_position() - warden.global_position) * Vector3(1.0, 0.0, 1.0)
+		var now: float = player.body().linear_velocity.length()
+		run.air = minf(run.air, warden.nearest_point(player.shown_position()).distance_to(player.shown_position()) - 1.0)
+		run.slowest = minf(run.slowest, now)
+		run.touched += float(player.body().touching(warden)) / hz
+		if warden.chunks_left() < 4 and run.took == INF:
+			run.took = (i + 1) / hz
+		run.after = now
+		if way.dot(out) < -BLOW_FROM:
+			break
+	player.struck.disconnect(tell)
+	return run
 
 
 # The ball lies on the lid as the cage comes up under it or beside it, then steers away from the Warden.
