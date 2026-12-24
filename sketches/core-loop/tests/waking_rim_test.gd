@@ -57,6 +57,9 @@ func _run() -> void:
 	for phase in [_floor()]:
 		if phase > 1:
 			boss.jump_to_phase(phase)
+			# The lens comes down with the floor.
+			for i in Engine.physics_ticks_per_second:
+				await physics_frame
 		if T.plant_active("--plant-old-rim"):
 			_old_rim()
 		for speed: float in SPEEDS:
@@ -102,7 +105,11 @@ func _roll(angle: float, speed: float) -> float:
 		var eye: Vector3 = game.ctx.camera.cam.global_position
 		# The lens needs a moment to follow a ball that was put somewhere else.
 		for body: MeshInstance3D in carriages if i > Engine.physics_ticks_per_second / 5 else []:
-			covered += int((body.global_transform * body.get_aabb()).grow(1.0).intersects_segment(eye, ball.shown_position()) != null)
+			if (body.global_transform * body.get_aabb()).grow(1.0).intersects_segment(eye, ball.shown_position()) != null:
+				covered += 1
+				if covered < 4:
+					print("covered: floor %d, %.0f m/s, way %.0f deg, tick %d, ball %s, lens %s, carriage %s" % [boss.phase, speed, rad_to_deg(angle), i,
+						ball.shown_position() - boss.arena_center(), eye - boss.arena_center(), body.global_position - boss.arena_center()])
 		lens_out = maxf(lens_out, ((game.ctx.camera.cam.global_position - boss.arena_center()) * Vector3(1, 0, 1)).length())
 		if ball.shown_position().y < boss.arena_center().y + deck - 2.0 or flat.length() > Waking.PAD_RADIUS + 1.0:
 			return 0.0

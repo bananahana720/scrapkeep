@@ -37,6 +37,9 @@ func _run() -> void:
 	Harness.boot(game)
 	boss = Harness.module(game, 2)
 	game.events.player_hit.connect(func(_amount: float, _source: String): hits += 1)
+	var announced: Array = []
+	var hear := func(phase: int, _name: String): announced.append(phase)
+	game.events.boss_phase_changed.connect(hear)
 	var soon := 0
 	var rows: Array = []
 	for way: Vector3 in WAYS:
@@ -46,6 +49,8 @@ func _run() -> void:
 			soon += int(row.seen >= 0.0 and row.seen <= 2.0)
 			print("ENTRY %s %2.0f m/s: in the picture after %.2f s, %.0f m away (%.0f at the nearest while it rose), first mark after %.2f s"
 				% [way, speed, row.seen, row.away, row.nearest, row.mark])
+	game.events.boss_phase_changed.disconnect(hear)
+	t.check("every way in announces the first phase, once", announced.size() == 16 and announced.all(func(phase): return phase == 1), str(announced))
 	t.check("it is in the picture within two seconds, nobody steering", soon >= 14, "%d of 16" % soon)
 	t.check("it never comes up nearer than 35 m", rows.all(func(row): return row.nearest >= 35.0))
 	t.check("the first mark is 5 to 7 s after it stands there", rows.all(func(row): return row.after >= 5.0 and row.after <= 7.0),
@@ -79,7 +84,7 @@ func _run() -> void:
 	var again := await _come_in(Vector3.RIGHT * 14.0, Vector3.RIGHT, true)
 	t.check("after a lost fight it comes in the same way", again.seen >= 0.0 and again.seen <= 2.0 and absf(again.mark - rows[5].mark) < 0.1 and again.id == "waking_bite",
 		"%.2f s, mark %.2f s against %.2f s" % [again.seen, again.mark, rows[5].mark])
-	t.check("every check was reached", t.checks == 21, "%d of 21" % t.checks)
+	t.check("every check was reached", t.checks == 22, "%d of 22" % t.checks)
 	game.free()
 	quit(t.verdict())
 

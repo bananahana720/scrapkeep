@@ -28,8 +28,11 @@ uniform vec4 glow : source_color = vec4(0.0);
 // How much light falls on the smoke: 1 under the open sky, less under a roof.
 uniform float shade = 1.0;
 
+// Whole-number arithmetic, so that two cells always agree about the corner they share. With the usual fract(sin())
+// a rounding error can part them, and the smoke shows straight cuts there.
 float hash(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+	uvec2 q = uvec2(ivec2(p)) * uvec2(1597334673u, 3812015801u);
+	return float(((q.x ^ q.y) * 1597334673u) >> 8u) / 16777216.0;
 }
 
 float noise(vec2 p) {

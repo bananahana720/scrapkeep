@@ -685,7 +685,8 @@ func _show_broken(l: Load, part_id: String) -> void:
 		for model: Array in l.data.legs:
 			if leg >= 0 and leg < model.size():
 				(model[leg] as Node3D).visible = false
-	elif part.begins_with("post"):
+	# A shoring set comes down whole, so its posts are not drawn one by one.
+	elif part.begins_with("post") and l.data.has("posts"):
 		var i := int(part.trim_prefix("post"))
 		if i < (l.data.posts as Array).size():
 			(l.data.posts[i] as Node3D).visible = false

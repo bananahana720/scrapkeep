@@ -5,12 +5,15 @@ const ParkMap := preload("res://src/world/park/park_map.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const Gorge := preload("res://src/world/map_gorge.gd")
+const CaveSides := preload("res://src/world/events/cave_sides.gd")
 # How finely the level of running water follows its bed, over how many of those steps each way it is evened out, and the
 # share of the ground that lies under the level it starts from.
 const WATER_CELL_M := 4.0
 const WATER_EVEN := 3
 const WATER_FILLS_FROM := 0.1
 const RIM_UNDER_M := 0.03
+# Ground this little under the water counts as dry, so rounding draws no sheet that only touches it.
+const WATER_THIN_M := 0.001
 
 
 class Surface:
@@ -201,7 +204,7 @@ static func _rectangle(low: Vector2, high: Vector2) -> Array:
 
 
 static func project_surface(world, geometry: Dictionary, shapes: Array, offset := Callable(), water := false, baseline: Surface = null, overlay_map: OverlayMap = null, mesh: ArrayMesh = null, deferred := false) -> Surface:
-	if overlay_map == null and world.terrain.map() is OverlayMap:
+	if not is_instance_valid(overlay_map) and world.terrain.map() is OverlayMap:
 		overlay_map = world.terrain.map()
 	var surface := Surface.new()
 	var centre := Vector2(geometry.at.x, geometry.at.z)
@@ -224,7 +227,7 @@ static func project_surface(world, geometry: Dictionary, shapes: Array, offset :
 		var marker: Surface = geometry.get("marker_surface")
 		var span: bool = geometry.get("span", false)
 		for shape: Array in shapes:
-			var polygon := shape.map(func(p): return p.rotated(-yaw) + centre)
+			var polygon := shape.map(func(p: Vector2) -> Vector2: return p.rotated(-yaw) + centre)
 			var low := Vector2.INF
 			var high := -Vector2.INF
 			for point: Vector2 in polygon:
@@ -242,12 +245,12 @@ static func project_surface(world, geometry: Dictionary, shapes: Array, offset :
 					for triangle in triangles:
 						var clipped: Array = polygon
 						for edge in 3:
-							clipped = _clip_edge(clipped, triangle[edge], triangle[(edge + 1) % 3])
+							clipped = _clip_edge(clipped, triangle[edge], triangle[posmod(edge + 1, 3)])
 						clips.append(clipped)
-					if clips[0].size() < 3 and clips[1].size() < 3:
+					if (clips[0] as Array).size() < 3 and (clips[1] as Array).size() < 3:
 						continue
 					var heights := PackedFloat64Array()
-					if baseline == null:
+					if not is_instance_valid(baseline):
 						for point in [a, b, c, d]:
 							if not corners.has(point):
 								var y: float = water_ground(world, point) if water else world.terrain.height(point.x, point.y)
@@ -267,23 +270,23 @@ static func project_surface(world, geometry: Dictionary, shapes: Array, offset :
 							var face := PackedVector3Array()
 							for point: Vector2 in [clipped[0], clipped[k], clipped[k + 1]]:
 								var y: float
-								if baseline != null:
+								if is_instance_valid(baseline):
 									if not grounds.has(point):
 										grounds[point] = baseline.height(point)
 									y = grounds[point]
 								else:
 									var f := (point - a) / ParkTerrain.STEP
-									y = heights[0] + (heights[1] - heights[0]) * f.x + (heights[2] - heights[0]) * f.y if triangle[0] == a else heights[3] + (heights[2] - heights[3]) * (1.0 - f.x) + (heights[1] - heights[3]) * (1.0 - f.y)
+									y = heights[0] + (heights[1] - heights[0]) * f.x + (heights[2] - heights[0]) * f.y if (triangle[0] as Vector2) == a else heights[3] + (heights[2] - heights[3]) * (1.0 - f.x) + (heights[1] - heights[3]) * (1.0 - f.y)
 									if not water:
 										if not grounds.has(point):
 											var ground: float = world.terrain.height(point.x, point.y)
-											if overlay_map != null:
+											if is_instance_valid(overlay_map):
 												for id in world.terrain.overlays:
 													if overlay_map.profiles.has(id):
 														ground = maxf(ground, overlay_map.profiles[id].surface.height(point))
 											grounds[point] = ground
 										y = maxf(y, grounds[point])
-								if marker != null:
+								if is_instance_valid(marker):
 									if not markers.has(point):
 										markers[point] = marker.height(point)
 									y = markers[point] if span else maxf(y, markers[point])
@@ -341,7 +344,8 @@ static func _clip_edge(polygon: Array, a: Vector2, b: Vector2) -> Array:
 
 
 # The sheet of a flood before it rises, level across: a basin has one height, and a flood that runs falls evenly along its
-# longer side. It fills from the low ground there, a few pits aside, and holds only the cells that `deep_m` more can reach.
+# longer side. It follows the low ground there and starts so low that `deep_m` more is the depth of its deepest pit. It
+# holds only the cells that this can reach.
 static func water_surface(world, geometry: Dictionary, runs: bool, deep_m: float) -> Surface:
 	var half: Vector2 = geometry.half
 	var ground := project_surface(world, geometry, [[-half, Vector2(half.x, -half.y), half, Vector2(-half.x, half.y)]], Callable(), true, null, null, null, true)
@@ -352,10 +356,14 @@ static func water_surface(world, geometry: Dictionary, runs: bool, deep_m: float
 		var local := (Vector2(p.x, p.z) - centre).rotated(geometry.yaw)
 		return (local.x if long_x else local.y) + reach
 	var levels := _levels(ground.vertices, along, reach * 2.0 if runs else 0.0)
+	var deepest := 0.0
+	for p in ground.vertices:
+		deepest = maxf(deepest, _level_at(levels, along.call(p)) - p.y)
+	for i in levels.size():
+		levels[i] -= deepest
 	var out := Surface.new()
 	out.downhill = signf(levels[0] - levels[-1])
 	var normals := PackedVector3Array()
-	var last := levels.size() - 1
 	for cell in ground.cells:
 		var faces := []
 		for k: int in ground.cells[cell]:
@@ -363,9 +371,8 @@ static func water_surface(world, geometry: Dictionary, runs: bool, deep_m: float
 			var wet := false
 			for i in 3:
 				var p := ground.vertices[k + i]
-				var at := clampf(along.call(p) / WATER_CELL_M, 0.0, last)
-				var y := lerpf(levels[floori(at)], levels[ceili(at)], at - floorf(at))
-				wet = wet or p.y < y + deep_m
+				var y := _level_at(levels, along.call(p))
+				wet = wet or p.y < y + deep_m - WATER_THIN_M
 				face.append(Vector3(p.x, y, p.z))
 			if not wet:
 				continue
@@ -376,6 +383,11 @@ static func water_surface(world, geometry: Dictionary, runs: bool, deep_m: float
 		if not faces.is_empty():
 			out.cells[cell] = faces
 	return mesh_surface(out, normals, null, true)
+
+
+static func _level_at(levels: PackedFloat32Array, along_m: float) -> float:
+	var at := clampf(along_m / WATER_CELL_M, 0.0, levels.size() - 1)
+	return lerpf(levels[floori(at)], levels[ceili(at)], at - floorf(at))
 
 
 # One height for every WATER_CELL_M along the water, or a single one for a basin. It never climbs downstream, so behind
@@ -413,7 +425,7 @@ static func water_ground(world, point: Vector2) -> float:
 	if world.terrain.has_method("floor_height"):
 		ground = world.terrain.floor_height(point.x, point.y)
 	if world.terrain.has_method("hole_floor_at"):
-		for delta in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2.ONE]:
+		for delta: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2.ONE]:
 			var probe: Vector2 = point + delta * ParkTerrain.STEP * 0.5
 			var floor_y: float = world.terrain.hole_floor_at(probe.x, probe.y)
 			if not is_nan(floor_y):
@@ -421,7 +433,7 @@ static func water_ground(world, point: Vector2) -> float:
 	return ground
 
 
-static func cave_roof(heights: PackedFloat32Array, holes: PackedByteArray, site: Dictionary, owner: Node, look: Material) -> Dictionary:
+static func cave_roof(heights: PackedFloat32Array, holes: PackedByteArray, site: Dictionary, owner: Node, look: Material, depth_m: float) -> Dictionary:
 	var surface := Surface.new()
 	var retained := {}
 	var normals := PackedVector3Array()
@@ -466,6 +478,8 @@ static func cave_roof(heights: PackedFloat32Array, holes: PackedByteArray, site:
 		roof.body.add_child(collider)
 		rim.append_array([a, b, c, b, d, c])
 	roof.body.add_child(_roof_rim(heights, rim, surface.vertices, look))
+	roof["sides"] = CaveSides.build(surface, heights, depth_m, look)
+	roof.body.add_child(roof.sides)
 	return roof
 
 
@@ -568,6 +582,12 @@ static func lower_roof(roof: Dictionary, drop: float) -> void:
 	var view := roof.body.get_child(0) as Node3D
 	if view != null:
 		view.position = Vector3.DOWN * drop
+	if roof.has("sides"):
+		CaveSides.open(roof.sides, drop > 0.0)
+		# Found as it starts down, when every batch of the park stands.
+		if drop > 0.0 and not roof.has("loose") and roof.body.is_inside_tree():
+			roof["loose"] = CaveSides.loose(roof.body.get_tree(), baseline)
+		CaveSides.sink(roof.get("loose", []), drop)
 	for collider in roof.body.get_children():
 		if collider is CollisionShape3D:
 			if collider.has_meta("home"):
@@ -693,7 +713,7 @@ static func prepare_overlay(world, owner: Node, row: Dictionary, record: Diction
 static func overlay_surface(world, kind: String, geometry: Dictionary, deferred := false) -> Surface:
 	var half: Vector2 = geometry.half
 	var shape := [_rectangle(-half, half)]
-	if kind == "collapse" or ParkSchema.EVENT_FAMILY.get(kind) == "fleet":
+	if kind == "collapse" or String(ParkSchema.EVENT_FAMILY.get(kind, "")) == "fleet":
 		return project_surface(world, geometry, shape, Callable(), false, null, null, null, deferred)
 	var radius := minf(half.x, half.y)
 	var at: Vector3 = geometry.at
@@ -706,7 +726,7 @@ static func overlay_surface(world, kind: String, geometry: Dictionary, deferred 
 			return base + maxf(0.0, Gorge.crater_profile(Vector2(x, z).length() * Gorge.CRATER_OUT / radius))
 		return base + Gorge.rubble_profile(Vector2(x, z).length() * Gorge.RUBBLE_RADIUS / radius)
 	return project_surface(world, geometry, shape,
-		func(local, base): return float(height.call(local.x, local.y)) - base,
+		func(local: Vector2, base: float) -> float: return float(height.call(local.x, local.y)) - base,
 		false, null, null, null, deferred)
 
 

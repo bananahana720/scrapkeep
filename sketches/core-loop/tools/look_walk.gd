@@ -644,6 +644,7 @@ func _burst(at: Vector2, terrain) -> String:
 	var water: Node3D = root.get_node_or_null("WaterBurst")
 	if water == null:
 		water = preload("res://src/presentation/water_burst.gd").new()
+		water.ground = terrain.height
 		root.add_child(water)
 	await _place(Vector3(at.x - 10.0, terrain.height(at.x - 10.0, at.y) + 0.95, at.y), Vector3.RIGHT, SETTLE, -0.2)
 	if not hud:
@@ -909,6 +910,10 @@ func _ride(row: PackedStringArray, terrain) -> String:
 		var now := float(Engine.get_physics_frames() - began) / Engine.physics_ticks_per_second
 		var passed := now - clock
 		clock = now
+		# A card that opens on the way holds the whole game: the ball would hang in every picture that follows.
+		if paused:
+			_go_on()
+			_hide_overlay()
 		var at: Vector3 = game.player.shown_position()
 		if goal < road.size() - 1 and Vector2(at.x, at.z).distance_to(road[goal]) < maxf(6.0, pace * 0.4):
 			goal += 1

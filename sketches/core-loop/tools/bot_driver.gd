@@ -146,10 +146,6 @@ const PREDICT := 0.35
 const FIELD_RADIUS := 20.0
 const ESCAPE_DIRECTIONS := 16
 const ESCAPE_REACH := [5.0, 9.0, 13.0, 18.0]
-const CAP_JUMP := 4.6
-const CAP_INSIDE := 3.3
-const CAP_BESIDE := 3.8
-const PULSE_HP_SHARE := 0.45
 const PUNCH_FADE := 4.0
 const KNOCK_S := 1.5
 const RING_OUT_PAST := 6.0
@@ -367,7 +363,6 @@ var _charge_read := {}
 var _charge_stepped := {}
 var _clash_tried := {}
 var _clash_latched := {}
-var _welcome_ring_at := Vector3.INF
 var _plant_state := "idle"
 var _plant_clock := 0.0
 var _plant_cool := 0.0
@@ -1413,7 +1408,6 @@ func _roam(delta: float) -> void:
 		return
 	if not _planned:
 		_plan()
-	_welcome_ring_at = Vector3.INF
 	var warden: Node3D = game.flow.warden if is_instance_valid(game.flow.warden) else null
 	if warden != null and _warden_hp_at >= 0.0:
 		_settle_warden_damage(float(warden.get("hp")))
@@ -1477,7 +1471,6 @@ func _gate_foe() -> Node3D:
 
 
 func _traverse(delta: float) -> void:
-	_welcome_ring_at = Vector3.INF
 	var lag := int(ceil(TRAVERSE_REACTION * Engine.physics_ticks_per_second))
 	var ball: Vector3 = game.player.ball_position()
 	while _leg < route.size():
@@ -1665,7 +1658,6 @@ func _hold_fire(target: Node3D, delta: float) -> void:
 
 
 func _camper(target: Node3D, delta: float) -> void:
-	_welcome_ring_at = Vector3.INF
 	if target == null or not is_instance_valid(target):
 		_goal = "beacon"
 		_act(game.flow.beacon.global_position, _nearest_enemy(), delta)
@@ -2640,7 +2632,6 @@ func _plating(target: Node3D) -> float:
 
 
 func _fight(target: Node3D, delta: float) -> void:
-	_welcome_ring_at = Vector3.INF
 	if target == null or not is_instance_valid(target):
 		_goal = "beacon"
 		_act(game.flow.beacon.global_position, _nearest_enemy(), delta)
@@ -2673,11 +2664,6 @@ func _fight(target: Node3D, delta: float) -> void:
 
 
 func _ground_fight(target: Node3D, short: bool, delta: float) -> void:
-	var caps: bool = target.has_method("cap_points") and not (target.cap_points() as Array).is_empty()
-	if caps and short and _kit("weak_points"):
-		_goal = "caps %s" % target.get("kind")
-		_cap_loop(target, delta)
-		return
 	_goal = "fight %s %s%s" % [target.get("kind"), _fight_phase, " short" if short else ""]
 	_ram_laps(target, _aim_node(target, short), delta)
 
@@ -3679,29 +3665,6 @@ func _runup_on_shelf(at: Vector3, away: Vector3, run: float) -> bool:
 	return true
 
 
-func _cap_loop(target: Node3D, delta: float) -> void:
-	var ball: Vector3 = game.player.ball_position()
-	var at: Vector3 = target.global_position
-	_welcome_ring_at = at if game.run.hp > PULSE_HP_SHARE * game.run.max_hp else Vector3.INF
-	var from_ball := Vector3(ball.x - at.x, 0.0, ball.z - at.z).normalized()
-	var line := from_ball
-	var best := -INF
-	for cap in target.cap_points():
-		var dir := Vector3(cap.x - at.x, 0.0, cap.z - at.z).normalized()
-		if dir.dot(from_ball) > best:
-			best = dir.dot(from_ball)
-			line = dir
-	var d := _flat(ball, at)
-	var steer: Vector3 = at + line * CAP_BESIDE if d > CAP_JUMP + 2.0 else at
-	_act(steer, target, delta, target)
-	var v: Vector3 = game.player.state.velocity
-	if game.player.state.grounded:
-		if d < CAP_JUMP:
-			source.press["jump_pressed"] = true
-	elif d > CAP_INSIDE and d < CAP_JUMP + 1.0 and v.y < 2.0:
-		source.hold["brake_held"] = true
-
-
 func _aim_node(target: Node3D, short: bool):
 	if short and _kit("weak_points") and target.has_method("weak_points") and not (target.weak_points() as Array).is_empty():
 		return {"at": target.weak_points()[0]["at"]}
@@ -3875,19 +3838,6 @@ func _fight_posture_boss(boss, delta: float) -> void:
 	if not boss.has_method("active") or not boss.active() or not is_instance_valid(target) or not target is Node3D:
 		_goal = "boss wait"
 		_act(game.player.ball_position() + game.player.planar_velocity(), null, delta)
-		return
-	if boss.get("weak") != null and boss.weak.active() and _kit("weak_points") \
-			and boss.has_method("hold_capped") and boss.hold_capped() and boss.hold_left() > 1.2 and is_instance_valid(boss.get("pad")):
-		var pad_c: Vector3 = boss.pad.global_position
-		var ball_p: Vector3 = game.player.ball_position()
-		var rel := Vector2(ball_p.x - pad_c.x, ball_p.z - pad_c.z)
-		var ang := (atan2(rel.y, rel.x) if rel.length() > 0.5 else 0.0) + 0.65
-		var rad := 12.0 if String(boss.name) == "WakingBoss" else 22.0
-		var ox := pad_c.x + cos(ang) * rad
-		var oz := pad_c.z + sin(ang) * rad
-		var orbit := Vector3(ox, boss.ground_height_at(Vector3(ox, 0.0, oz)) + 1.0, oz)
-		_goal = "hold orbit"
-		_act(orbit, target, delta, target)
 		return
 	if boss.has_method("job"):
 		_fight_mind(boss, target, delta)
@@ -4919,8 +4869,6 @@ func _threats() -> Array:
 		if float(ticks - int(_seen[id])) / float(Engine.physics_ticks_per_second) < _reaction():
 			continue
 		if band != null and not band.reads(id):
-			continue
-		if _welcome_ring_at != Vector3.INF and h.get("center") != null and _flat(h.center, _welcome_ring_at) < 1.0:
 			continue
 		if not _read.has(id):
 			_read[id] = true
@@ -5966,10 +5914,6 @@ func note() -> Dictionary:
 
 func set_goal(name: String) -> void:
 	_goal = name
-
-
-func clear_welcome_ring() -> void:
-	_welcome_ring_at = Vector3.INF
 
 
 func hold_cruise() -> void:

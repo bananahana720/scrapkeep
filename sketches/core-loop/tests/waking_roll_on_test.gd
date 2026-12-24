@@ -68,9 +68,8 @@ func _path(side: int, speed: float, along_bank: bool, hz: int) -> float:
 		if i % roundi(Stage.STEP * hz) == 0:
 			var at: Vector3 = game.player.shown_position() - boss.arena_center()
 			real.append(Vector2(at.x, at.z))
-	if hz == 90:
-		print("PATH %s %.3f %.3f %.3f %.3f %s" % ["bank" if along_bank else "bolt", from.x, from.z, way.x * speed, way.z * speed,
-			" ".join(Array(real).map(func(at): return "%.2f,%.2f" % [at.x, at.y]))])
+	print("PATH %d %s %.3f %.3f %.3f %.3f %s" % [hz, "bank" if along_bank else "bolt", from.x, from.z, way.x * speed, way.z * speed,
+		" ".join(Array(real).map(func(at): return "%.2f,%.2f" % [at.x, at.y]))])
 	if T.plant_active("--plant-old-rim"):
 		way *= 0.2
 	var told := Stage.roll_on(from, way * speed, SECONDS)

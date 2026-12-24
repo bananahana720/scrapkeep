@@ -146,7 +146,7 @@ func setup(player_ref, camera_ref: Camera3D) -> void:
 		if player.events.has_signal("enemy_struck"):
 			player.events.enemy_struck.connect(func(enemy: Node3D, _kind: String, force: float):
 				# No tick for a hit that changes nothing: the deflect pip below is its mark.
-				if not (enemy.has_method("hit_is_futile") and enemy.hit_is_futile({})):
+				if not (is_instance_valid(enemy) and enemy.has_method("hit_is_futile") and enemy.hit_is_futile({})):
 					trigger_hit_tick(false, clampf(0.85 + force * 0.015, 0.85, 1.3)))
 		if player.events.has_signal("enemy_killed"):
 			player.events.enemy_killed.connect(func(_kind: String, _at: Vector3, _scrap: int):
@@ -327,7 +327,7 @@ static func over_pilot(apart: float, pilot_px: float) -> float:
 
 
 func cover(centre: Vector2) -> float:
-	if camera == null or not player.has_method("shown_position"):
+	if not is_instance_valid(camera) or not player.has_method("shown_position"):
 		return 0.0
 	var at: Vector3 = player.shown_position()
 	if camera.is_position_behind(at):
@@ -337,8 +337,8 @@ func cover(centre: Vector2) -> float:
 	return over_pilot(centre.distance_to(ball), ball.distance_to(edge))
 
 
-func _on_line_state(state: String, _target: Node3D, _at: Vector3, _cause: String) -> void:
-	if state == "dry_fire":
+func _on_line_state(state: String, _target: Node3D, _at: Vector3, cause: String) -> void:
+	if state == "dry_fire" and cause != "home":
 		_shake_left = DRY_SHAKE_TIME
 		_shake_clock = 0.0
 

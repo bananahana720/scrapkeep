@@ -22,6 +22,7 @@ extends SceneTree
 # PLANT --plant-walls-in -> [north-east: the ball reaches the north face (control)], every wall 4 m nearer than its foot says
 # PLANT --plant-gap -> [every wall's crest stands at least 25 m over its foot], one opening in the east wall
 # PLANT --plant-low-wall -> [every wall's crest stands at least 25 m over its foot], one low stretch of the south wall
+# PLANT --plant-slope -> [every wall's crest stands at least 25 m over its foot], one stretch of the east wall turned into a climbable slope
 
 const Game := preload("res://src/game.gd")
 const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
@@ -38,6 +39,9 @@ const WEST_SPANS := [[-214.0, -178.0, -106.0], [-38.0, -2.0, -106.0], [-510.0, 1
 const RISE_M := 9.6
 const RISE_MIN_M := 25.0
 const FOOT_SEEK_M := 15
+# Look back from the planned wall line to clear sand heaps piled against the foot without stepping back into the river canyon.
+const FLOOR_LOOKBACK_M := 12.0
+const PLANT_SLOPE_RUN_M := 40.0
 const STEEP := 2.0
 # How far past a foot a held ball's centre may reach: it rests in the crease within its radius (0.03 to 0.52 m in the
 # first runs). On the base, with no wall, the press carries it 3.6 m past in the north-east (the base fails 8 of 28).
@@ -101,7 +105,8 @@ func _run() -> void:
 	t.check("the overhead line rewards the faster route", slung > 1.5 * rolled, "roll %.1f m/s, sling %.1f m/s" % [rolled, slung])
 	await _tailwater(false)
 	await _tailwater(true)
-	for shoulder in [[22, 436, Vector3.LEFT], [-55, 445, Vector3.RIGHT], [36, 508, Vector3.LEFT], [-54, 537, Vector3.RIGHT],
+	# Start at z=444 so the ball rolls straight past the incline_cache shelter at (6, 436).
+	for shoulder in [[22, 444, Vector3.LEFT], [-55, 445, Vector3.RIGHT], [36, 508, Vector3.LEFT], [-54, 537, Vector3.RIGHT],
 			[50, 522, Vector3.LEFT], [68, 518, Vector3.BACK], [-50, 581, Vector3.RIGHT]]:
 		var point := Vector2(shoulder[0], shoulder[1])
 		var shelf := Vector3(point.x, terrain.height(point.x, point.y) + Tuning.RADIUS + 0.1, point.y)
@@ -131,14 +136,24 @@ func _check_crests() -> void:
 				line.x = _west_foot(s)
 			if FOOT.keys().any(func(other: String) -> bool: return other != side and _beyond(other, Vector3(line.x, 0.0, line.y)) > 0.0):
 				continue
+			var base_floor: float = terrain.height(line.x, line.y)
+			var d := CELL_M
+			while d <= FLOOR_LOOKBACK_M:
+				var fp := line - out * d
+				base_floor = minf(base_floor, terrain.height(fp.x, fp.y))
+				d += CELL_M
 			var best := -INF
 			var off := 0.0
 			for step in range(-FOOT_SEEK_M, FOOT_SEEK_M + 1):
 				var foot := line + out * step
-				var floor_y: float = terrain.height(foot.x, foot.y)
+				var floor_y: float = base_floor
 				for turn in range(-45, 46, 9):
 					var crest := foot + out.rotated(deg_to_rad(turn)) * RISE_M
-					var rise: float = terrain.height(crest.x, crest.y) - floor_y
+					var crest_y: float = terrain.height(crest.x, crest.y)
+					if T.plant_active("--plant-slope") and side == "east" and s == 300:
+						var along := maxf(0.0, (crest - line).dot(out))
+						crest_y = base_floor + minf(32.0, along * 32.0 / PLANT_SLOPE_RUN_M)
+					var rise: float = crest_y - floor_y
 					if T.plant_active("--plant-gap") and side == "east" and s == 300:
 						rise = 0.0
 					if T.plant_active("--plant-low-wall") and side == "south" and s == 0:

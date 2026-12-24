@@ -33,6 +33,11 @@ const LEAP := 3.0
 # So fast and so straight a leap heads for the drum.
 const LEAP_SPEED := 6.0
 const LEAP_AIM := 0.5
+# A fast ball that comes this close to the drum without touching it sets it ringing, once per pass. A pass is over
+# this far off.
+const BRUSH := 2.5
+const BRUSH_SPEED := 10.0
+const PASS_ENDS := 6.0
 # It would throw the ball out of the yard, onto the ledge above.
 const YARD_VENT := "apron_overlook_geyser"
 
@@ -73,6 +78,8 @@ var vent := Vent.new()
 var riding := false
 var timber := false
 var _broken_timbers := 0
+# The ball is between the water and the gates, and has not come back to the yard since.
+var _beyond := false
 var _running := false
 var _struck := false
 var _entry_speed := 0.0
@@ -81,6 +88,10 @@ var _reach := 0.0
 var _shrugged := SHRUG
 var _touching := false
 var _leaping := false
+# From the drum to the ball a step ago, how near this pass has come, and whether the drum has had its answer in it.
+var _from_drum := Vector3.INF
+var _nearest := INF
+var _answered := false
 # Seconds until a hook on its way to the drum is there or at the end of its rope.
 var _hook_flies := INF
 var _returning := false
@@ -195,6 +206,11 @@ func plate_reading(_w) -> Dictionary:
 	return {"mount": "dam_face", "open": sheet_live()}
 
 
+# From the first lamp that counts until the water has stopped. From behind the water the way leads back, not up the ramp.
+func where_clears(w) -> bool:
+	return w.hp > 0.0 and count.time >= 0.0 and not _beyond
+
+
 # Only a rider on the falling water reaches the drum. The water stands still once the last piece is off.
 func plate_targets(w) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
@@ -204,14 +220,30 @@ func plate_targets(w) -> Array[Dictionary]:
 
 
 # Where the player should be: at the foot of the water that comes next or runs now. Null once it carries them, for then
-# the drum itself is the mark.
+# the drum itself is the mark. From between the water and the gates the way back is to where a run-up begins.
 func where_now(w):
-	return null if riding else foot(w)
+	if riding:
+		return null
+	return run_up(w) if _beyond else foot(w)
 
 
 # Whether that place can be used now.
 func where_open(_w) -> bool:
-	return sheet_live()
+	return sheet_live() and not _beyond
+
+
+func run_up(w) -> Vector3:
+	var at := foot(w) + Vector3.FORWARD * Count.LAMP_RUN
+	at.y = w.terrain.height(at.x, at.z)
+	return at
+
+
+# Two lines, so that the mark does not jump to and fro at one of them.
+func _watch_side(w, ball: Vector3) -> void:
+	if ball.z > crest(w).z:
+		_beyond = true
+	elif ball.z < foot(w).z - Count.LAMP_RUN * 0.5:
+		_beyond = false
 
 
 func step(w, delta: float) -> void:
@@ -220,6 +252,7 @@ func step(w, delta: float) -> void:
 	var ball: Vector3 = player.shown_position()
 	var v: Vector3 = player.body().linear_velocity
 	var pouring := sheet_live()
+	_watch_side(w, ball)
 	ctx.root.world.shut_launcher(YARD_VENT, w.hp > 0.0)
 	var before := count.lamps()
 	var asleep: bool = not ctx.flow.engaged()
@@ -232,6 +265,7 @@ func step(w, delta: float) -> void:
 		w.fleet.combat.strike(w, "ram", v.length() * player.heft(), w.family_point())
 	_answer(w, delta, ball)
 	_leap(w, ball, v)
+	_pass_by(w, ball, v)
 	_hook_flies -= delta
 	if _hook_flies <= 0.0:
 		_hook_flies = INF
@@ -245,7 +279,7 @@ func step(w, delta: float) -> void:
 	if not _running:
 		_running = true
 		w.fleet.events().grapple_fired.connect(_on_hook.bind(w))
-		w.fleet.events().verb_failed.connect(_on_refused.bind(w))
+		w.fleet.events().hook_thrown_empty.connect(_on_thrown.bind(w))
 		_log(w, "start")
 		if _trace:
 			ctx.events.player_hit.connect(_record_hit.bind(w))
@@ -303,7 +337,7 @@ func step(w, delta: float) -> void:
 				_hurt(w, "timber")
 	if rel.z < 0.0:
 		return
-	if not Count.skims(speed) and not riding:
+	if not riding and not Count.takes(v, player.held_heading()):
 		return
 	if v.z <= 0.0:
 		_leave(w)
@@ -387,6 +421,29 @@ func _leap(w, ball: Vector3, v: Vector3) -> void:
 			_just_missed(w)
 
 
+# With water or without, on the wave or in the air. It costs the machine nothing and the ball nothing.
+func _pass_by(w, ball: Vector3, v: Vector3) -> void:
+	var before := _from_drum
+	_from_drum = ball - w.family_point_at()
+	var far := _from_drum.length()
+	var touch := CORE_RADIUS + Tuning.RADIUS
+	if far > touch + PASS_ENDS or not before.is_finite():
+		_nearest = INF
+		_answered = false
+		return
+	_nearest = minf(_nearest, Geometry3D.get_closest_point_to_segment(Vector3.ZERO, before, _from_drum).length())
+	_answered = _answered or _nearest <= touch or w.hp <= 0.0 or _recoil > 0.0
+	if _answered or far < before.length() or _nearest > touch + BRUSH or v.length() < BRUSH_SPEED:
+		return
+	# A ball that only rolls past below was not meant for it.
+	if not w.fleet.ctx.flow.engaged() or (not riding and ball.y - w.terrain.height(ball.x, ball.z) < LEAP):
+		return
+	_answered = true
+	_log(w, "brush")
+	if _view != null:
+		_view.brush(ball)
+
+
 func _drum(w) -> Vector3:
 	return _view.wreck_at() if _view != null else w.family_point_at()
 
@@ -401,8 +458,8 @@ func _on_hook(at: Vector3, w) -> void:
 
 # A hook that finds nothing to hold. With the crosshair on the drum it was meant for the drum: it flies there, or as
 # far as the rope goes, and the drum answers when it arrives. Thrown from too far it falls short, and nothing answers.
-func _on_refused(verb: String, reason: String, _at: Vector3, w) -> void:
-	if not is_instance_valid(w) or w.hp <= 0.0 or verb != "harpoon" or reason != "no_aim":
+func _on_thrown(w) -> void:
+	if not is_instance_valid(w) or w.hp <= 0.0:
 		return
 	var ctx = w.fleet.ctx
 	var ball: Vector3 = ctx.player.shown_position()
@@ -495,7 +552,7 @@ func _pressure(w, delta: float, ball: Vector3, velocity: Vector3) -> void:
 	at.y = w.terrain.height(at.x, at.z)
 	vent.arm(at)
 	if _view != null:
-		_view.whistle(at)
+		_view.whistle(at, vent.remaining)
 	_log(w, "vent")
 
 

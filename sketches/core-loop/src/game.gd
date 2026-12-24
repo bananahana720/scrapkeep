@@ -82,6 +82,7 @@ const FIRST_DRAWS_PATH := "res://src/presentation/first_draws.gd"
 const BOSS_CODEX_PATH := "res://src/boss/codex_entries.gd"
 const CALLER_TILE_PATH := "res://src/ui/caller_tile.gd"
 const FLOURISH_PLAYER_PATH := "res://src/presentation/flourish_player.gd"
+const MINE_WATER_PATH := "res://src/presentation/mine_water.gd"
 const PANEL_DRAWER_PATH := "res://src/ui/panel_drawer.gd"
 const AUTO_PAUSE_PATH := "res://src/ui/auto_pause.gd"
 const QUALITY_PRESETS := ["high", "low", "target"]
@@ -99,6 +100,7 @@ const MOTION_STATIC_SPECS := [
 	[BOSS_PLATE_PATH, "reduced_motion"],
 	[WORLD_FX_PATH, "preferred"],
 	[FLOURISH_PLAYER_PATH, "reduced_motion"],
+	[MINE_WATER_PATH, "calm"],
 ]
 const PARK_BG_PATHS := [
 	CLASS_CARD_PATH,
@@ -153,6 +155,7 @@ const MENU_PATHS := [
 	"res://src/world/camp_hub.gd",
 	"res://src/ui/camp_enemy_picker.gd",
 ]
+const CAMP_ANSWERS := "res://src/presentation/camp_answers.gd"
 const RUN_MENU_STEPS := 2
 const MENU_STEPS := 4
 const MENU_MODULES_FRAMES_APART := 2
@@ -452,6 +455,11 @@ func _ready() -> void:
 	# Read before the workers read scripts: a script loaded beside another waits for it.
 	if _launch_flag("--boot-profile"):
 		_arrivals = load("res://src/dev/frame_arrivals.gd").new()
+	var timeline := AppShell.flag_value("--film-timeline=", "", true)
+	if timeline != "" and OS.has_feature("editor"):
+		var film = load("res://src/dev/film_timeline.gd").new()
+		film.play_frames = int(timeline)
+		add_child(film)
 	# With the card up, Boot drives the same setup over several frames.
 	if has_meta(&"intro_hold"):
 		cover_park(true)
@@ -468,11 +476,6 @@ func _ready() -> void:
 				first_draws = load(FIRST_DRAWS_PATH).new()
 				add_child(first_draws)
 				first_draws.ask_meshes(load(first_draws.MESHES_PATH))
-		var timeline := AppShell.flag_value("--film-timeline=", "", true)
-		if timeline != "" and OS.has_feature("editor"):
-			var film = load("res://src/dev/film_timeline.gd").new()
-			film.play_frames = int(timeline)
-			add_child(film)
 		var inbox := AppShell.flag_value("--agent-play=", "", true)
 		if inbox != "" and OS.has_feature("editor") and OS.has_feature("movie"):
 			var controls = load("res://src/dev/agent_play.gd").new()
@@ -1292,6 +1295,7 @@ func _menu_step_once() -> void:
 			add_child(hub)
 			hub.setup(self)
 			hub.camp_store = ctx.profile
+			hub.guests.append(CAMP_ANSWERS)
 		3:
 			script.watch(self)
 	_boot("menu_modules step %d: script %d ms, main-thread build %d ms" % [step, loaded - started, Time.get_ticks_msec() - loaded])
@@ -1738,8 +1742,6 @@ func camp_sandbox() -> Node:
 	var hub = camp_hub
 	if hub == null:
 		return null
-	if hub.has_method("sandbox"):
-		return hub.sandbox() as Node
 	return hub.get("sandbox") as Node
 
 
@@ -1748,10 +1750,6 @@ func sync_wave3_hooks() -> void:
 		run.sync_curses()
 	if build != null and build.has_method("sync_curses"):
 		build.sync_curses()
-	if world != null and world.has_method("sync_overtime"):
-		world.sync_overtime()
-	if _menu_step > RUN_MENU_STEPS and camp_hub != null and camp_hub.has_method("sync_sandbox"):
-		camp_hub.sync_sandbox()
 
 
 func pilot_unlocked(def) -> bool:

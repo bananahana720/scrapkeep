@@ -23,7 +23,8 @@ WIDE_M = 2.4
 TILES = {"run_a": (4.3, 256), "run_b": (4.3, 256), "start": (4.3, 256), "skid_a": (8.6, 512), "skid_b": (8.6, 512), "stop": (4.3, 256)}
 # Marks that stand alone: metres across, metres along, pixels each way.
 SINGLES = {"scratch": (2.4, 5.0, 256, 256), "dent": (4.0, 4.0, 256, 256)}
-WALL = {"knock_a": (2.2, 2.2, 256, 256), "knock_b": (2.2, 2.2, 256, 256), "knock_c": (2.2, 2.2, 256, 256), "arrow": (1.0, 2.0, 128, 256), "hello": (1.0, 1.0, 128, 128)}
+WALL = {"knock_a": (2.2, 2.2, 256, 256), "knock_b": (2.2, 2.2, 256, 256), "knock_c": (2.2, 2.2, 256, 256), "arrow": (1.0, 2.0, 128, 256), "hello": (1.0, 1.0, 128, 128),
+        "crack_a": (2.4, 2.4, 256, 256), "crack_b": (2.4, 2.4, 256, 256), "split": (4.2, 4.2, 512, 512)}
 SMALL = {"boot_print": (1.0, 1.6, 128, 192), "grease": (2.4, 2.4, 192, 192)}
 # A track once more, for a look from far away: "left" and "right" say which edge of each wheel line has the light.
 FAR = dict.fromkeys(["run_left", "run_right", "start_left", "start_right"], (4.3, 128))
@@ -251,6 +252,45 @@ def knock(tile, rng):
     return tone, strength, height, shade, 0.9 - 0.25 * dish
 
 
+def crack(tile, rng):
+    """A ball ran into stone at speed: a pale broken spot, and cracks that go out from it. "split" is stone that is close
+    to giving way: its cracks are open, branch, and run across the whole thing."""
+    far, angle = rings()
+    split = tile == "split"
+    spot_m = (0.46 if split else 0.30) * (1.0 + 0.20 * around(rng, angle, 4) + 0.10 * around(rng, angle, 11))
+    spot = 1.0 - step(0.88, 1.0, far / spot_m)
+    lumps = 0.7 * pitted(rng, 0.10) + 0.5 * pitted(rng, 0.03)
+    open_m = np.zeros_like(UU)
+
+    def run(u, v, way, long_m, half_m, forks):
+        steps = 8
+        for k in range(steps):
+            way += rng.choice([-1, 1]) * rng.uniform(0.15, 0.5)
+            nu, nv = u + np.cos(way) * long_m / steps, v + np.sin(way) * long_m / steps
+            np.maximum(open_m, line([(u, v), (nu, nv)], half_m * (1.0 - 0.85 * k / steps)), out=open_m)
+            u, v = nu, nv
+            if forks and k in (2, 4):
+                run(u, v, way + rng.choice([-1, 1]) * rng.uniform(0.6, 1.1), long_m * rng.uniform(0.3, 0.5), half_m * 0.55, False)
+
+    ways = 6 if split else 5
+    first = rng.uniform(0, 6.283)
+    for k in range(ways):
+        way = first + k * 6.283 / ways + rng.uniform(-0.35, 0.35)
+        long_m = rng.uniform(1.45, 1.9) if split else rng.uniform(0.6, 1.0)
+        run(0.0, LONG_M / 2, way, long_m, 0.046 if split else 0.021, True)
+    # Along an open crack the edge has chipped off and shows fresh stone.
+    near = np.clip(np.hypot(*np.gradient(pitted(rng, 0.05))) * 6.0, 0.0, 1.0)
+    edge = np.zeros_like(UU)
+    for du, dv in ((3, 0), (-3, 0), (0, 3), (0, -3)) if split else ((2, 0), (0, -2)):
+        edge = np.maximum(edge, np.roll(open_m, (dv, du), (0, 1)))
+    edge = edge * (1.0 - open_m) * (0.55 + 0.45 * near)
+    inside = 1.0 - step(0.46 * WIDE_M, 0.5 * WIDE_M, far)
+    strength = np.maximum.reduce([0.9 * spot, 0.95 * open_m, 0.8 * edge]) * inside
+    tone = (0.62 + 0.12 * lumps) * (1.0 - open_m) + 0.02 * open_m
+    height = (-0.07 * spot * (0.8 + 0.4 * lumps) - (0.10 if split else 0.05) * open_m) * inside
+    return tone, strength, height, 1.0 - 0.7 * open_m, 0.92 - 0.1 * lumps
+
+
 def chalk(tile, rng):
     """Drawn by hand, low down. The tile's way is the way the arrow points."""
     if tile == "arrow":
@@ -330,7 +370,7 @@ GROUNDS = {
     "dust": {**dict.fromkeys(TILES, dust), "scratch": scratch(dust), "dent": pressed, "boot_print": pressed, "grease": grease},
     "hard": {**dict.fromkeys(TILES, hard), "scratch": scratch(hard), "grease": grease},
     "far": dict.fromkeys(FAR, far),
-    "wall": {"knock_a": knock, "knock_b": knock, "knock_c": knock, "arrow": chalk, "hello": chalk},
+    "wall": {"knock_a": knock, "knock_b": knock, "knock_c": knock, "arrow": chalk, "hello": chalk, "crack_a": crack, "crack_b": crack, "split": crack},
 }
 
 

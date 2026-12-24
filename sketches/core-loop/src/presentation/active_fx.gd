@@ -1,6 +1,7 @@
 extends Node3D
 
 const Gear := preload("res://src/build/crafted_ball_gear.gd")
+const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const Field := preload("res://src/build/element_field.gd")
 const Relay := preload("res://src/presentation/active_fx_relay.gd")
 const DullHit := preload("res://src/presentation/dull_hit.gd")
@@ -117,6 +118,8 @@ var _refresh := 0.0
 var _idle_bank: Array
 var _idle_intensity := -1.0
 var _settle_at := 0.0
+# A hand-built ball shows a vane only while it kicks, so the outline stays a ball.
+var _tucked := false
 
 
 static func _vane_material() -> ShaderMaterial:
@@ -230,6 +233,7 @@ func sync_loadout() -> void:
 	var run = ctx.run
 	_bank = loadout(ctx.build.active_synergies(), run.panels, run.parts, run.relics)
 	_refresh = 0.20
+	_tucked = CraftBall.worn_in(ctx)
 
 
 func _on_active(id: String, _at: Vector3, _count: int) -> void:
@@ -381,8 +385,6 @@ func step(delta: float, center: Vector3, yaw: Basis, _speed: float) -> void:
 				vane.mesh = Gear.vane_mesh(enamel)
 				vane.set_instance_shader_parameter(&"enamel", TINTS[enamel])
 				vane.set_instance_shader_parameter(&"motif", Vector2(hinge_angle, Field.WAVE_FORMS[enamel]))
-			if not vane.visible:
-				vane.visible = true
 			var pull := wind * motion
 			var fire := kick * motion
 			var length := 0.56 - 0.06 * slot - 0.22 * pull + 1.54 * fire
@@ -393,6 +395,7 @@ func step(delta: float, center: Vector3, yaw: Basis, _speed: float) -> void:
 			var pose := Transform3D(pivot * Basis.from_scale(scale_vane), mount * hinge).scaled(mirror)
 			if vane.transform != pose:
 				vane.transform = pose
+			vane.visible = not _tucked or wind + kick > 0.0
 			var light := maxf(power, maxf(wind, kick))
 			var drive := Vector4(_clock if fire > 0.0 else 0.0, fire, light, intensity)
 			if _drives[socket] != drive:

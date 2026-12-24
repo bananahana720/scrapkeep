@@ -20,6 +20,7 @@ import {
   readerBrief,
   readerPack,
 } from "./lib.mjs";
+import { claimState, KEEP_SWITCH, settleState } from "../lib/run-state.mjs";
 
 const root = REPO_ROOT;
 const sketch = path.join(root, "sketches/core-loop");
@@ -55,6 +56,7 @@ export function parseEyeArgs(argv = process.argv.slice(2)) {
     else if (k === "no-xvfb") opts.xvfb = false;
     else if (k === "gpu") opts.gpu = opts.look = true;
     else if (k === "look") opts.look = true;
+    else if (arg === KEEP_SWITCH) continue;
     else throw new Error("unknown option " + arg);
   }
   if (!READERS[opts.persona]) {
@@ -241,6 +243,7 @@ export function main(argv = process.argv.slice(2)) {
     console.log(
       `eye: filming ${FILMS[film].says} (${opts.plant ? "CONTROL, plant " + opts.plant : "no plant"}; ${modeNote})`,
     );
+    claimState(path.join(out, "state"));
     const run = spawnSync(launch.command, launch.args, {
       encoding: "utf8",
       maxBuffer: 256 * 1024 * 1024,
@@ -251,6 +254,7 @@ export function main(argv = process.argv.slice(2)) {
     console.log(said.slice(-4).join("\n"));
     if (run.error) die(`failed to start ${launch.command}: ${run.error.message}`);
     if (run.status !== 0) die(`the game quit ${run.status}; see ${path.join(out, "game.log")}`);
+    settleState(path.join(out, "state"), { logs: [path.join(out, "game.log")] });
   }
 
   const rowsPath = path.join(filmDir, "film.ndjson");
