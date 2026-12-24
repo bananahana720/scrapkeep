@@ -24,6 +24,8 @@ const ROWS := {
 		"read": "library_owner", "worlds": "dig", "what": "dig_fx.gd's own library pools"},
 	"highdraft_pools": {"unit": "particles", "owner": "res://src/presentation/fx_library.gd",
 		"read": "library_owner", "worlds": "highdraft", "what": "highdraft_fx.gd's own library pools"},
+	"heavy_dust": {"unit": "particles", "owner": "res://src/presentation/fx_library.gd",
+		"read": "library_owner", "pools": "heavy", "worlds": "all", "what": "dust off a thing too heavy for the ball (heavy_knock.gd)"},
 	"player_layer": {"unit": "particles", "owner": "res://src/presentation/player_fx.gd",
 		"read": "player_ceiling", "worlds": "all", "what": "the player's flecks, embers, carve sparks, growth columns and boons"},
 	"kill_bursts": {"unit": "particles", "owner": "res://src/presentation/vfx.gd",
@@ -63,7 +65,7 @@ static func ceiling(id: String) -> int:
 		return int((load(row.owner) as GDScript).get_script_constant_map()[row.const])
 	match String(row.read):
 		"library_owner":
-			return FxLibrary.ceiling(String(row.worlds))
+			return FxLibrary.ceiling(String(row.get("pools", row.worlds)))
 		"player_ceiling":
 			return PlayerFx.ceiling()
 		"vfx_bursts":

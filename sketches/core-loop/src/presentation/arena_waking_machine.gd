@@ -132,6 +132,7 @@ static func warm_models() -> bool:
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
 			_prewarmed[stem] = BackgroundLoads.take(path)
 		else:
+			BackgroundLoads.drop(path)
 			_prewarmed[stem] = load(path)
 		return false
 	return true

@@ -150,6 +150,7 @@ func enter_arena(entry_velocity: Vector3) -> void:
 		_floor_bodies[k] = body
 	_sieve.line_shaft(ArenaWakingDress.WALL_RADIUS + 1.0)
 	_sieve.build_tools()
+	_sieve.help_minds(ctx.player.shown_position)
 	_sieve.lay_walk(PAD_RADIUS, BANK_RISE - 0.05)
 	_sieve.pose(floors, floors.floor_height(1))
 	warden.collision_layer = 0
@@ -380,6 +381,11 @@ func in_picture() -> bool:
 # Where the machine is, for the arrow at the edge of the picture.
 func whereabouts() -> Vector3:
 	return _sieve.face_at() if active() and not _finale.running() and is_instance_valid(_sieve) else Vector3.INF
+
+
+# What the help points at while no arrow can stand over it, for the lamp at the edge of the picture. Else INF.
+func help_at() -> Vector3:
+	return _sieve.help_lost_at() if active() and not _finale.running() and is_instance_valid(_sieve) else Vector3.INF
 
 
 # Where the loose bolts lie that jump at the end.

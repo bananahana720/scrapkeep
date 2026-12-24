@@ -29,7 +29,7 @@ const DOC := "res://design-v3/research/attack-reads/ATTACK-READS.md"
 # (hung_machine_ended, moment_seen, player_blow, blow_glanced, rail_fell), the bomb's own sound and the blow taken's.
 const THREAT_ROWS_HASH := 1982378647
 const FIELDS_HASH := 4081964357
-const ROWS_HASH := 3878315850
+const ROWS_HASH := 2546585313
 # E04 is the one enemy row whose committed lane differs from its roster row's telegraph
 # (the roster names the miniboss's leap, INSTANT).
 const ROSTER_TELEGRAPH_EXEMPT := ["E04"]

@@ -431,6 +431,13 @@ func _run() -> void:
 	await _fresh()
 	var warden := _enemy("warden", 15.0)
 	warden.set_physics_process(false)
+	# The first 0.12 s of a warning belong to it alone (MixRows.WARNING_FREE_S): no small sound starts there, the clank
+	# neither. Let the last warning pass, so a missing clank here is really missing.
+	await _sim(0.5)
+	if T.plant_active("--plant-no-clank"):
+		for link in _game.events.strike_deflected.get_connections():
+			if link["callable"].get_object() == audio:
+				_game.events.strike_deflected.disconnect(link["callable"])
 	var before: Vector3 = warden.global_position
 	var posture: float = warden.posture()
 	var vfx = _game.presentation.vfx
