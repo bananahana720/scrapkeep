@@ -1,20 +1,71 @@
+# PLANT --plant=missing -> [no expected sound is missing: ["hoist_miss"]]
+# PLANT --plant=played -> [no sound counted as not played is played: ["gap_net_charge_live"]]
+# PLANT --plant=extra -> [no sound is there that nobody expects: ["planted_sound"]]
 extends SceneTree
 
 const Synth := preload("res://src/presentation/synth.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const T := preload("res://tests/support/t.gd")
+const Twins := preload("res://src/presentation/sound_twins.gd")
+const TwinsTest := preload("res://tests/sound_twins_test.gd")
 
-# The kill-first specials' 17 rendered cues and the hype drop (INTEGRATION.md section 7,
-# items 5 and 7): each has a recipe, bakes to a non-silent mono 44.1 kHz buffer, the four
-# presence cues loop seamlessly at two bars of 129 BPM, and the drop lands where the
-# file says it does.
+# The sounds that come from files are the expected ones, by name. Each has a file and a level, and bakes to a buffer that is
+# not silent and under 4 s. The presence sounds of the kill-first specials loop seamlessly at two bars of 129 BPM, and the
+# hype drop lands where the file says it does (INTEGRATION.md section 7, items 5 and 7).
 
+# Every sound that plays from a file of its own, by name. A new one goes on this list once something in the game plays it.
+const EXPECTED := [
+	# The field tools
+	"field_sign", "field_withdraw",
+	# The kill-first specials
+	"foreman_presence", "foreman_tell", "foreman_break", "foreman_spawn", "dispatcher_presence", "dispatcher_tell",
+	"dispatcher_break", "dispatcher_spawn", "splitter_presence", "splitter_tell", "splitter_break_split",
+	"splitter_break_clean", "splitter_spawn", "linker_presence", "linker_tell", "linker_break", "linker_spawn",
+	"jolt_layer_presence", "jolt_layer_tell", "jolt_layer_jam", "jolt_layer_fizzle", "jolt_layer_break", "hype_drop",
+	# Layers a place adds to the music
+	"music_layer_crown_hoodoos", "music_layer_crown_alcove", "music_layer_crown_toppled", "music_layer_crown_ramp",
+	"music_layer_mind_quote_spillway",
+	# Machines, and what falls in the world
+	"lift_cage_arrive", "zipline_whine", "zipline_snap", "cave_in_rumble", "cave_in_debris", "prop_crew_presence",
+	"prop_crew_strain", "prop_crew_collapse", "ring_out_fall", "pigs_loose", "isle_down", "offshift_sit", "pool_low_swell",
+	"arena_lock_slam", "warden_gate_release", "lob_draw", "leave_spot",
+	# Blows, given and taken
+	"hurt", "hurt_little", "blow_slid", "blow_taken_1", "blow_taken_2", "warden_wrong_way", "armor_holds", "armor_gives",
+	"bomb_blast_1", "bomb_blast_2", "bomb_blast_3",
+	# The hoist
+	"hoist_nudge", "hoist_prop_out", "hoist_miss", "hoist_struck", "hoist_through",
+	# The double beat, and what answers it in each world
+	"deep_beat", "beat_shake_w1_1", "beat_shake_w1_2", "beat_shake_w2_1", "beat_shake_w2_2", "beat_shake_w3_1",
+	"beat_shake_w3_2", "beat_shake_w4_1", "beat_shake_w4_2",
+]
+# Made, not played: for the ballast heavy and the gap net, which warn and strike with the shared warnings. A sound that
+# something plays goes over to the list above.
+const NOT_PLAYED := ["ballast_brace_tell", "ballast_brace_slam", "gap_net_charge_tell", "gap_net_charge_live"]
+
+var _plant := ""
 var _t := T.new("special_sfx_test")
 
 
 func _initialize() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--plant="):
+			_plant = arg.trim_prefix("--plant=")
 	var ids: Array = SfxBank.FILE_SOUNDS.keys()
-	_t.eq("41 special, score and roster cues plus two field tool sounds", ids.size(), 43)
+	var listed := ids.duplicate()
+	if _plant == "missing":
+		listed.erase("hoist_miss")
+	if _plant == "extra":
+		listed.append("planted_sound")
+	var missing := (EXPECTED + NOT_PLAYED).filter(func(id): return not id in listed)
+	var extra := listed.filter(func(id): return not id in EXPECTED + NOT_PLAYED)
+	_t.check("no expected sound is missing: %s" % [missing], missing.is_empty())
+	_t.check("no sound is there that nobody expects: %s" % [extra], extra.is_empty())
+	# A sound that no row and no line of the game names is a fact of the bank alone.
+	var facts := TwinsTest.universe(Twins.RELAY)
+	if _plant == "played":
+		facts.erase("bank:gap_net_charge_live")
+	var played := NOT_PLAYED.filter(func(id): return not facts.has("bank:" + id))
+	_t.check("no sound counted as not played is played: %s" % [played], played.is_empty())
 	_t.check("signing and backing out have distinct recordings",
 		SfxBank.samples("field_sign") != SfxBank.samples("field_withdraw"))
 	for id in ids:
