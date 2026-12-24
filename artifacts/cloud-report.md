@@ -2,7 +2,7 @@
 
 Test run only: no game code and no test changed. Commit under test: `635459599399c998618bea6abc3cf839d6cb58b5`.
 
-**Progress: lines 1 to 3 of 7 done.**
+**Progress: lines 1, 2, 3 and 5 of 7 done; line 4: set0 done, set1 running.**
 
 Set-up facts:
 - `node scripts/import-stamp.mjs import` exited 1 twice: "the second import was not clean (exit SIGABRT); no stamp written". The same engine pass run directly exited 134 (Aborted) after the editor layout loaded. All 4,964 imported output files that the `.import` files name exist, so the tests were run on that import.
@@ -17,6 +17,8 @@ Set-up facts:
 | 2 | seamold1 | `60 skip1 seam set_in   (old rig from 514432ea)` | red | 1 | 5.5 | as expected |
 | 3 | in0 | `60 skip0 up_slow up_fast roll_in` | green | 0 | 6.2 | as expected |
 | 3 | in1 | `60 skip1 up_slow up_fast roll_in` | green | 0 | 6.1 | as expected |
+| 4 | set0 | `60 skip0 set_in` | green | 1 | 6.6 | not as expected |
+| 5 | ramps | `ramp` | green | 1 | 4.6 | not as expected |
 
 ## Line 1: seam0 (`60 skip0 seam set_in down up_slow up_fast`), exit 1: not as expected
 
@@ -303,4 +305,236 @@ UNDER skip 1 up fast, rolled in, at 60 Hz: 72 balls, -0.90 m under the ground at
 [skip 1 up slow, rolled in, at 60 Hz: not hit by it] 0 of 72:  -> PASS
 UNDER skip 1 up slow, rolled in, at 60 Hz: 72 balls, -0.84 m under the ground at deepest (its middle), in the open after 0.0 s at most, given 0.0 m/s at most
 pit_under_test: PASS (9 checks)
+```
+
+## Line 4: set0 (`60 skip0 set_in`), exit 1: not as expected
+
+```
+[the Pit stands its hoist]  -> PASS
+[skip 0 set in, lies, at 60 Hz: never pushed into the ground] 0 of 153:  -> PASS
+[skip 0 set in, lies, at 60 Hz: in the open again] 4 of 153: 41 out -6 beside, key none; 41 out -4 beside, key none; 41 out +4 beside, key none; 41 out +6 beside, key none -> FAIL
+[skip 0 set in, lies, at 60 Hz: never pinched] 4 of 153: 41 out -6 beside, key none: 3.5 s; 41 out -4 beside, key none: 3.5 s; 41 out +4 beside, key none: 3.5 s; 41 out +6 beside, key none: 3.5 s -> FAIL
+[skip 0 set in, lies, at 60 Hz: not hit by it] 0 of 153:  -> PASS
+UNDER skip 0 set in, lies, at 60 Hz: 153 balls, -0.84 m under the ground at deepest (its middle), in the open after 0.8 s at most, given 7.7 m/s at most
+[skip 0 set in, keys, at 60 Hz: never pushed into the ground] 0 of 153:  -> PASS
+[skip 0 set in, keys, at 60 Hz: in the open again] 4 of 153: 41 out -6 beside, key right; 41 out -4 beside, key jump; 41 out +4 beside, key left; 41 out +6 beside, key right -> FAIL
+[skip 0 set in, keys, at 60 Hz: never pinched] 4 of 153: 41 out -6 beside, key right: 3.5 s; 41 out -4 beside, key jump: 3.5 s; 41 out +4 beside, key left: 3.5 s; 41 out +6 beside, key right: 3.5 s -> FAIL
+[skip 0 set in, keys, at 60 Hz: not hit by it] 0 of 153:  -> PASS
+UNDER skip 0 set in, keys, at 60 Hz: 153 balls, -0.83 m under the ground at deepest (its middle), in the open after 0.8 s at most, given 0.0 m/s at most
+[skip 0 set in, rolls, at 60 Hz: never pushed into the ground] 0 of 153:  -> PASS
+[skip 0 set in, rolls, at 60 Hz: in the open again] 6 of 153: 41 out -6 beside, key none; 41 out -4 beside, key none; 41 out -2 beside, key none; 41 out +2 beside, key none; 41 out +4 beside, key none; 41 out +6 beside, key none -> FAIL
+[skip 0 set in, rolls, at 60 Hz: never pinched] 6 of 153: 41 out -6 beside, key none: 3.5 s; 41 out -4 beside, key none: 3.5 s; 41 out -2 beside, key none: 3.5 s; 41 out +2 beside, key none: 3.5 s; 41 out +4 beside, key none: 3.5 s; 41 out +6 beside, key none: 3.5 s -> FAIL
+[skip 0 set in, rolls, at 60 Hz: not hit by it] 0 of 153:  -> PASS
+UNDER skip 0 set in, rolls, at 60 Hz: 153 balls, -0.79 m under the ground at deepest (its middle), in the open after 0.8 s at most, given 2.7 m/s at most
+pit_under_test: FAIL (6 of 13 checks)
+```
+
+40 lines before the first failing check:
+
+```
+ERROR: Can't open dynamic library: sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+   at: open_dynamic_library (drivers/unix/os_unix.cpp:1066)
+ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: open_library (core/extension/gdextension.cpp:811)
+ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: load_extensions (core/extension/gdextension_manager.cpp:333)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+WARNING: instance_reset_physics_interpolation() is deprecated.
+     at: _instance_reset_physics_interpolation_bind_compat_104269 (servers/rendering/rendering_server.compat.inc:62)
+     GDScript backtrace (most recent call first):
+         [0] make_render (res://src/world/park/park_terrain.gd:407)
+         [1] build (res://src/world/terrain.gd:252)
+         [2] setup (res://src/world/world.gd:213)
+         [3] _module (res://src/game.gd:1659)
+         [4] _prepare_world (res://src/game.gd:1113)
+         [5] prepare (res://src/game.gd:545)
+         [6] _ready (res://src/game.gd:487)
+SCRAPKEEP_MENU_READY ms=27780 profile=default pilots=1/7 stages=6
+[silent] first_words left
+WARNING: ACE music: missing sketches/core-loop/assets/music_ace/title/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_named (res://src/presentation/audio.gd:2692)
+         [2] _menu_home (res://src/presentation/audio.gd:2678)
+         [3] _flush_flow (res://src/presentation/audio.gd:7108)
+         [4] _process (res://src/presentation/audio.gd:1434)
+WARNING: ACE music: missing sketches/core-loop/assets/music_ace/dig_upper/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_stage (res://src/presentation/audio.gd:2333)
+         [2] _flush_flow (res://src/presentation/audio.gd:7021)
+         [3] _process (res://src/presentation/audio.gd:1434)
+[the Pit stands its hoist]  -> PASS
+[silent] trace_seen screen
+[silent] pair_setup opening
+[skip 0 set in, lies, at 60 Hz: never pushed into the ground] 0 of 153:  -> PASS
+```
+
+## Line 5: ramps (`ramp`), exit 1: not as expected
+
+```
+[the Pit stands its hoist]  -> PASS
+RAMP 0 ball set at (-15.77, -98.95, 211.98), key none: out, last at (-34.5, -99.0, 209.6)
+RAMP 0 ball set at (-15.77, -98.95, 211.98), key ahead: out, last at (-28.3, -99.0, 175.1)
+RAMP 0 ball set at (-15.77, -98.95, 211.98), key back: out, last at (-28.1, -100.2, 247.0)
+RAMP 0 ball set at (15.77, -98.95, 211.98), key none: out, last at (34.5, -99.0, 209.6)
+RAMP 0 ball set at (15.77, -98.95, 211.98), key ahead: out, last at (28.2, -99.0, 175.1)
+RAMP 0 ball set at (15.77, -98.95, 211.98), key back: out, last at (24.5, -99.7, 245.8)
+RAMP 0 ball set at (0.00, -98.95, 212.00), key none: KEPT, last at (0.0, -99.0, 212.0)
+RAMP 0 ball set at (0.00, -98.95, 212.00), key ahead: KEPT, last at (0.0, -99.0, 212.0)
+RAMP 0 ball set at (0.00, -98.95, 212.00), key back: KEPT, last at (0.0, -99.0, 212.0)
+RAMP 0 ball set at (0.00, -98.95, 212.00), key none: KEPT, last at (0.0, -99.0, 212.0)
+RAMP 0 ball set at (0.00, -98.95, 212.00), key ahead: KEPT, last at (0.0, -99.0, 212.0)
+RAMP 0 ball set at (0.00, -98.95, 212.00), key back: KEPT, last at (0.0, -99.0, 212.0)
+RAMP 0 ball set at (-9.00, -98.95, 203.00), key none: KEPT, last at (-9.0, -99.0, 205.2)
+RAMP 0 ball set at (-9.00, -98.95, 203.00), key ahead: KEPT, last at (-9.0, -99.0, 205.5)
+RAMP 0 ball set at (-9.00, -98.95, 203.00), key back: KEPT, last at (-9.0, -99.0, 205.2)
+RAMP 0 ball set at (9.00, -98.95, 203.00), key none: KEPT, last at (9.0, -99.0, 205.2)
+RAMP 0 ball set at (9.00, -98.95, 203.00), key ahead: KEPT, last at (9.0, -99.1, 205.4)
+RAMP 0 ball set at (9.00, -98.95, 203.00), key back: KEPT, last at (9.0, -99.0, 205.2)
+[ramp 0 lets out a ball that was set into it, at 60 Hz] 12 of 18: 43.0 out -0.0 beside, key none; 43.0 out -0.0 beside, key ahead; 43.0 out -0.0 beside, key back; 43.0 out +0.0 beside, key none; 43.0 out +0.0 beside, key ahead; 43.0 out +0.0 beside, key back -> FAIL
+RAMP 1 ball set at (43.02, -98.95, 239.23), key none: out, last at (45.4, -99.0, 220.5)
+RAMP 1 ball set at (43.02, -98.95, 239.23), key ahead: out, last at (79.9, -99.0, 226.9)
+RAMP 1 ball set at (43.02, -98.95, 239.23), key back: out, last at (9.2, -99.4, 229.9)
+RAMP 1 ball set at (43.02, -98.95, 270.77), key none: out, last at (45.3, -99.0, 289.5)
+RAMP 1 ball set at (43.02, -98.95, 270.77), key ahead: out, last at (79.9, -99.0, 283.1)
+RAMP 1 ball set at (43.02, -98.95, 270.77), key back: out, last at (8.3, -100.1, 283.3)
+RAMP 1 ball set at (43.00, -98.95, 255.00), key none: KEPT, last at (43.0, -99.0, 255.0)
+RAMP 1 ball set at (43.00, -98.95, 255.00), key ahead: KEPT, last at (43.0, -99.0, 255.0)
+RAMP 1 ball set at (43.00, -98.95, 255.00), key back: KEPT, last at (43.0, -99.0, 255.0)
+RAMP 1 ball set at (43.00, -98.95, 255.00), key none: KEPT, last at (43.0, -99.0, 255.0)
+RAMP 1 ball set at (43.00, -98.95, 255.00), key ahead: KEPT, last at (43.0, -99.0, 255.0)
+RAMP 1 ball set at (43.00, -98.95, 255.00), key back: KEPT, last at (43.0, -99.0, 255.0)
+RAMP 1 ball set at (52.00, -98.95, 246.00), key none: KEPT, last at (49.8, -99.0, 246.0)
+RAMP 1 ball set at (52.00, -98.95, 246.00), key ahead: KEPT, last at (49.4, -99.1, 246.0)
+RAMP 1 ball set at (52.00, -98.95, 246.00), key back: KEPT, last at (49.8, -99.0, 246.0)
+RAMP 1 ball set at (52.00, -98.95, 264.00), key none: KEPT, last at (49.8, -99.0, 264.0)
+RAMP 1 ball set at (52.00, -98.95, 264.00), key ahead: KEPT, last at (49.6, -99.1, 264.0)
+RAMP 1 ball set at (52.00, -98.95, 264.00), key back: KEPT, last at (49.8, -99.0, 264.0)
+[ramp 1 lets out a ball that was set into it, at 60 Hz] 12 of 18: 43.0 out -0.0 beside, key none; 43.0 out -0.0 beside, key ahead; 43.0 out -0.0 beside, key back; 43.0 out +0.0 beside, key none; 43.0 out +0.0 beside, key ahead; 43.0 out +0.0 beside, key back -> FAIL
+RAMP 0 ball set at (-15.77, -98.95, 211.98), key none: out, last at (-34.7, -99.0, 209.5)
+RAMP 0 ball set at (-15.77, -98.95, 211.98), key ahead: out, last at (-29.0, -99.0, 175.5)
+RAMP 0 ball set at (-15.77, -98.95, 211.98), key back: out, last at (-28.9, -100.0, 246.6)
+RAMP 0 ball set at (15.77, -98.95, 211.98), key none: out, last at (34.6, -99.0, 209.6)
+RAMP 0 ball set at (15.77, -98.95, 211.98), key ahead: out, last at (29.0, -99.0, 175.5)
+RAMP 0 ball set at (15.77, -98.95, 211.98), key back: out, last at (24.7, -99.6, 245.7)
+RAMP 0 ball set at (0.00, -98.95, 212.00), key none: KEPT, last at (0.0, -99.0, 212.0)
+RAMP 0 ball set at (0.00, -98.95, 212.00), key ahead: KEPT, last at (0.0, -99.0, 212.0)
+RAMP 0 ball set at (0.00, -98.95, 212.00), key back: KEPT, last at (0.0, -99.0, 212.0)
+RAMP 0 ball set at (0.00, -98.95, 212.00), key none: KEPT, last at (0.0, -99.0, 212.0)
+RAMP 0 ball set at (0.00, -98.95, 212.00), key ahead: KEPT, last at (0.0, -99.0, 212.0)
+RAMP 0 ball set at (0.00, -98.95, 212.00), key back: KEPT, last at (0.0, -99.0, 212.0)
+RAMP 0 ball set at (-9.00, -98.95, 203.00), key none: KEPT, last at (-9.0, -99.0, 205.2)
+RAMP 0 ball set at (-9.00, -98.95, 203.00), key ahead: KEPT, last at (-9.0, -99.0, 205.4)
+RAMP 0 ball set at (-9.00, -98.95, 203.00), key back: KEPT, last at (-9.0, -99.0, 205.2)
+RAMP 0 ball set at (9.00, -98.95, 203.00), key none: KEPT, last at (9.0, -99.0, 205.2)
+RAMP 0 ball set at (9.00, -98.95, 203.00), key ahead: KEPT, last at (9.0, -99.1, 205.3)
+RAMP 0 ball set at (9.00, -98.95, 203.00), key back: KEPT, last at (9.0, -99.0, 205.2)
+[ramp 0 lets out a ball that was set into it, at 90 Hz] 12 of 18: 43.0 out -0.0 beside, key none; 43.0 out -0.0 beside, key ahead; 43.0 out -0.0 beside, key back; 43.0 out +0.0 beside, key none; 43.0 out +0.0 beside, key ahead; 43.0 out +0.0 beside, key back -> FAIL
+RAMP 1 ball set at (43.02, -98.95, 239.23), key none: out, last at (45.4, -99.0, 220.4)
+RAMP 1 ball set at (43.02, -98.95, 239.23), key ahead: out, last at (79.5, -99.0, 226.0)
+RAMP 1 ball set at (43.02, -98.95, 239.23), key back: out, last at (9.400001, -99.0, 229.3)
+RAMP 1 ball set at (43.02, -98.95, 270.77), key none: out, last at (45.4, -99.0, 289.6)
+RAMP 1 ball set at (43.02, -98.95, 270.77), key ahead: out, last at (79.5, -99.0, 284.0)
+RAMP 1 ball set at (43.02, -98.95, 270.77), key back: out, last at (8.400001, -100.0, 283.8)
+RAMP 1 ball set at (43.00, -98.95, 255.00), key none: KEPT, last at (43.0, -99.0, 255.0)
+RAMP 1 ball set at (43.00, -98.95, 255.00), key ahead: KEPT, last at (43.0, -99.0, 255.0)
+RAMP 1 ball set at (43.00, -98.95, 255.00), key back: KEPT, last at (43.0, -99.0, 255.0)
+RAMP 1 ball set at (43.00, -98.95, 255.00), key none: KEPT, last at (43.0, -99.0, 255.0)
+RAMP 1 ball set at (43.00, -98.95, 255.00), key ahead: KEPT, last at (43.0, -99.0, 255.0)
+RAMP 1 ball set at (43.00, -98.95, 255.00), key back: KEPT, last at (43.0, -99.0, 255.0)
+RAMP 1 ball set at (52.00, -98.95, 246.00), key none: KEPT, last at (49.8, -99.0, 246.0)
+RAMP 1 ball set at (52.00, -98.95, 246.00), key ahead: KEPT, last at (49.5, -99.1, 246.0)
+RAMP 1 ball set at (52.00, -98.95, 246.00), key back: KEPT, last at (49.8, -99.0, 246.0)
+RAMP 1 ball set at (52.00, -98.95, 264.00), key none: KEPT, last at (49.8, -99.0, 264.0)
+RAMP 1 ball set at (52.00, -98.95, 264.00), key ahead: KEPT, last at (49.7, -99.1, 264.0)
+RAMP 1 ball set at (52.00, -98.95, 264.00), key back: KEPT, last at (49.8, -99.0, 264.0)
+[ramp 1 lets out a ball that was set into it, at 90 Hz] 12 of 18: 43.0 out -0.0 beside, key none; 43.0 out -0.0 beside, key ahead; 43.0 out -0.0 beside, key back; 43.0 out +0.0 beside, key none; 43.0 out +0.0 beside, key ahead; 43.0 out +0.0 beside, key back -> FAIL
+RAMP 0 ball set at (-15.77, -98.95, 211.98), key none: out, last at (-34.9, -99.0, 209.5)
+RAMP 0 ball set at (-15.77, -98.95, 211.98), key ahead: out, last at (-29.4, -99.0, 175.6)
+RAMP 0 ball set at (-15.77, -98.95, 211.98), key back: out, last at (-29.3, -99.9, 246.5)
+RAMP 0 ball set at (15.77, -98.95, 211.98), key none: out, last at (34.9, -99.0, 209.6)
+RAMP 0 ball set at (15.77, -98.95, 211.98), key ahead: out, last at (29.4, -99.0, 175.7)
+RAMP 0 ball set at (15.77, -98.95, 211.98), key back: out, last at (25.2, -99.4, 245.5)
+RAMP 0 ball set at (0.00, -98.95, 212.00), key none: KEPT, last at (0.0, -99.0, 212.0)
+RAMP 0 ball set at (0.00, -98.95, 212.00), key ahead: KEPT, last at (0.0, -99.0, 212.0)
+RAMP 0 ball set at (0.00, -98.95, 212.00), key back: KEPT, last at (0.0, -99.0, 212.0)
+RAMP 0 ball set at (0.00, -98.95, 212.00), key none: KEPT, last at (0.0, -99.0, 212.0)
+RAMP 0 ball set at (0.00, -98.95, 212.00), key ahead: KEPT, last at (0.0, -99.0, 212.0)
+RAMP 0 ball set at (0.00, -98.95, 212.00), key back: KEPT, last at (0.0, -99.0, 212.0)
+RAMP 0 ball set at (-9.00, -98.95, 203.00), key none: KEPT, last at (-9.0, -99.0, 205.2)
+RAMP 0 ball set at (-9.00, -98.95, 203.00), key ahead: KEPT, last at (-9.0, -99.0, 205.3)
+RAMP 0 ball set at (-9.00, -98.95, 203.00), key back: KEPT, last at (-9.0, -99.0, 205.2)
+RAMP 0 ball set at (9.00, -98.95, 203.00), key none: KEPT, last at (9.0, -99.0, 205.2)
+RAMP 0 ball set at (9.00, -98.95, 203.00), key ahead: KEPT, last at (9.0, -99.1, 205.3)
+RAMP 0 ball set at (9.00, -98.95, 203.00), key back: KEPT, last at (9.0, -99.0, 205.2)
+[ramp 0 lets out a ball that was set into it, at 120 Hz] 12 of 18: 43.0 out -0.0 beside, key none; 43.0 out -0.0 beside, key ahead; 43.0 out -0.0 beside, key back; 43.0 out +0.0 beside, key none; 43.0 out +0.0 beside, key ahead; 43.0 out +0.0 beside, key back -> FAIL
+RAMP 1 ball set at (43.02, -98.95, 239.23), key none: out, last at (45.4, -99.0, 220.1)
+RAMP 1 ball set at (43.02, -98.95, 239.23), key ahead: out, last at (79.4, -99.0, 225.6)
+RAMP 1 ball set at (43.02, -98.95, 239.23), key back: out, last at (9.400001, -99.0, 229.3)
+RAMP 1 ball set at (43.02, -98.95, 270.77), key none: out, last at (45.4, -99.0, 289.9)
+RAMP 1 ball set at (43.02, -98.95, 270.77), key ahead: out, last at (79.3, -99.0, 284.4)
+RAMP 1 ball set at (43.02, -98.95, 270.77), key back: out, last at (8.6, -99.9, 284.3)
+RAMP 1 ball set at (43.00, -98.95, 255.00), key none: KEPT, last at (43.0, -99.0, 255.0)
+RAMP 1 ball set at (43.00, -98.95, 255.00), key ahead: KEPT, last at (43.0, -99.0, 255.0)
+RAMP 1 ball set at (43.00, -98.95, 255.00), key back: KEPT, last at (43.0, -99.0, 255.0)
+RAMP 1 ball set at (43.00, -98.95, 255.00), key none: KEPT, last at (43.0, -99.0, 255.0)
+RAMP 1 ball set at (43.00, -98.95, 255.00), key ahead: KEPT, last at (43.0, -99.0, 255.0)
+RAMP 1 ball set at (43.00, -98.95, 255.00), key back: KEPT, last at (43.0, -99.0, 255.0)
+RAMP 1 ball set at (52.00, -98.95, 246.00), key none: KEPT, last at (49.8, -99.0, 246.0)
+RAMP 1 ball set at (52.00, -98.95, 246.00), key ahead: KEPT, last at (49.6, -99.0, 246.0)
+RAMP 1 ball set at (52.00, -98.95, 246.00), key back: KEPT, last at (49.8, -99.0, 246.0)
+RAMP 1 ball set at (52.00, -98.95, 264.00), key none: KEPT, last at (49.8, -99.0, 264.0)
+RAMP 1 ball set at (52.00, -98.95, 264.00), key ahead: KEPT, last at (49.7, -99.1, 264.0)
+RAMP 1 ball set at (52.00, -98.95, 264.00), key back: KEPT, last at (49.8, -99.0, 264.0)
+[ramp 1 lets out a ball that was set into it, at 120 Hz] 12 of 18: 43.0 out -0.0 beside, key none; 43.0 out -0.0 beside, key ahead; 43.0 out -0.0 beside, key back; 43.0 out +0.0 beside, key none; 43.0 out +0.0 beside, key ahead; 43.0 out +0.0 beside, key back -> FAIL
+pit_under_test: FAIL (6 of 7 checks)
+```
+
+40 lines before the first failing check:
+
+```
+         [4] _prepare_world (res://src/game.gd:1113)
+         [5] prepare (res://src/game.gd:545)
+         [6] _ready (res://src/game.gd:487)
+SCRAPKEEP_MENU_READY ms=28484 profile=default pilots=1/7 stages=6
+[silent] first_words left
+WARNING: ACE music: missing sketches/core-loop/assets/music_ace/title/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_named (res://src/presentation/audio.gd:2692)
+         [2] _menu_home (res://src/presentation/audio.gd:2678)
+         [3] _flush_flow (res://src/presentation/audio.gd:7108)
+         [4] _process (res://src/presentation/audio.gd:1434)
+WARNING: ACE music: missing sketches/core-loop/assets/music_ace/dig_upper/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_stage (res://src/presentation/audio.gd:2333)
+         [2] _flush_flow (res://src/presentation/audio.gd:7021)
+         [3] _process (res://src/presentation/audio.gd:1434)
+[the Pit stands its hoist]  -> PASS
+RAMP 0 ball set at (-15.77, -98.95, 211.98), key none: out, last at (-34.5, -99.0, 209.6)
+RAMP 0 ball set at (-15.77, -98.95, 211.98), key ahead: out, last at (-28.3, -99.0, 175.1)
+RAMP 0 ball set at (-15.77, -98.95, 211.98), key back: out, last at (-28.1, -100.2, 247.0)
+RAMP 0 ball set at (15.77, -98.95, 211.98), key none: out, last at (34.5, -99.0, 209.6)
+RAMP 0 ball set at (15.77, -98.95, 211.98), key ahead: out, last at (28.2, -99.0, 175.1)
+RAMP 0 ball set at (15.77, -98.95, 211.98), key back: out, last at (24.5, -99.7, 245.8)
+[silent] trace_seen screen
+RAMP 0 ball set at (0.00, -98.95, 212.00), key none: KEPT, last at (0.0, -99.0, 212.0)
+RAMP 0 ball set at (0.00, -98.95, 212.00), key ahead: KEPT, last at (0.0, -99.0, 212.0)
+RAMP 0 ball set at (0.00, -98.95, 212.00), key back: KEPT, last at (0.0, -99.0, 212.0)
+RAMP 0 ball set at (0.00, -98.95, 212.00), key none: KEPT, last at (0.0, -99.0, 212.0)
+RAMP 0 ball set at (0.00, -98.95, 212.00), key ahead: KEPT, last at (0.0, -99.0, 212.0)
+RAMP 0 ball set at (0.00, -98.95, 212.00), key back: KEPT, last at (0.0, -99.0, 212.0)
+RAMP 0 ball set at (-9.00, -98.95, 203.00), key none: KEPT, last at (-9.0, -99.0, 205.2)
+RAMP 0 ball set at (-9.00, -98.95, 203.00), key ahead: KEPT, last at (-9.0, -99.0, 205.5)
+RAMP 0 ball set at (-9.00, -98.95, 203.00), key back: KEPT, last at (-9.0, -99.0, 205.2)
+RAMP 0 ball set at (9.00, -98.95, 203.00), key none: KEPT, last at (9.0, -99.0, 205.2)
+RAMP 0 ball set at (9.00, -98.95, 203.00), key ahead: KEPT, last at (9.0, -99.1, 205.4)
+RAMP 0 ball set at (9.00, -98.95, 203.00), key back: KEPT, last at (9.0, -99.0, 205.2)
 ```
