@@ -1187,8 +1187,9 @@ func _read_grammar(delta := 0.0) -> void:
 		intent.mount_pressed = true
 
 
+# Shift fires a burst pilot's move. The others throw theirs, which is the hook's button.
 func _burst_key() -> String:
-	return Bindings.label("boost")
+	return Bindings.label("boost" if _burst_pilot() else "harpoon")
 
 
 func _burst_pilot() -> bool:
