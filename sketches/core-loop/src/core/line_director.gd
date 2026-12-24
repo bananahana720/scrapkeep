@@ -203,7 +203,7 @@ func must_be_read(row: Dictionary, moment: String) -> bool:
 
 # The line just said was taken down before it could be read: it was not said, and it comes
 # again at the next quiet moment.
-func cut() -> void:
+func cut(rest := CUT_REST) -> void:
 	if _last.is_empty():
 		return
 	var row: Dictionary = _last.row
@@ -215,9 +215,17 @@ func cut() -> void:
 	_last_speaker = ""
 	if not (MOMENTS[_last.moment].get("after_fight", false) or MOMENTS[_last.moment].get("asked_for", false)):
 		_again.append({"row": row, "moment": _last.moment})
-	_rest = minf(_rest, CUT_REST)
+	_rest = minf(_rest, rest)
 	dropped.emit(_last.moment, "cut")
 	_last = {}
+
+
+# Whether a warning waits that only the line on screen, or the rest after it, keeps from going up.
+func warning_due(scene: Dictionary) -> bool:
+	return _since_hit >= HIT_QUIET and _waiting.keys().any(func(moment):
+		var rule: Dictionary = MOMENTS[moment]
+		return rule.get("danger", false) and not _spent(moment, rule, scene) \
+			and _in_turn(moment, rule, scene).any(func(row): return _fits(row, rule, _facts_of(moment, scene), scene)))
 
 
 # How many of a speaker's lines for a moment have ever been heard.
@@ -425,13 +433,15 @@ func _pick(scene: Dictionary, alone: Array) -> Dictionary:
 			var other_side := is_other_side(speaker)
 			var past: bool = rule.get("after_fight", false)
 			var room := "free_urgent" if rule.get("in_fight", false) else ("free_marks" if past else ("free_fight" if other_side else "free"))
+			if rule.get("own_calm", false):
+				room = "free_turn"
 			if _last_call(moment):
 				room = "free_last"
 			if owed and rule.get("first_call", false):
 				room = "free_first"
 			if not scene.get(room, false):
 				_waiting[moment].why = "screen"
-			elif scene.get("fighting", false) and not (rule.get("in_fight", false) or other_side or past or _last_call(moment)):
+			elif scene.get("fighting", false) and not (rule.get("in_fight", false) or other_side or past or rule.get("own_calm", false) or _last_call(moment)):
 				_waiting[moment].why = "fight"
 			else:
 				candidates.append(_ranked(row, moment, rule))

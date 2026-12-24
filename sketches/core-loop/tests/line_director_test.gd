@@ -253,7 +253,7 @@ static func _row(id: String, moment: String, speaker := "moss", extra := {}) -> 
 
 
 static func _scene(extra := {}) -> Dictionary:
-	var scene := {"free": true, "free_fight": true, "free_urgent": true, "free_first": true, "free_last": true, "machines": [], "speaking": false, "fighting": false, "aloft": false,
+	var scene := {"free": true, "free_fight": true, "free_urgent": true, "free_first": true, "free_turn": true, "free_last": true, "machines": [], "speaking": false, "fighting": false, "aloft": false,
 		"act": 1, "pilot": "sable", "pilot_runs": 1, "crew": "pump_crew", "boss": "",
 		"place": "park_dam", "facts": {}}
 	scene.merge(extra, true)
@@ -925,14 +925,37 @@ func _turn() -> void:
 		_play(director, 0.1, scene)
 		director.notice("turn", {"things": ["knocks"], "last_call": last})
 		_t.eq("the last call sits out no rest and is said at the gates" if last else "any other waits for both",
-			_play(director, 3.0, scene.merged({"free": false}, true)), ["turn"] if last else [])
-	var busy := scene.merged({"free": false, "free_fight": false, "free_marks": false, "fighting": true, "aloft": true}, true)
+			_play(director, 3.0, scene.merged({"free_turn": false}, true)), ["turn"] if last else [])
+	director = _director(rows)
+	director.notice("turn", {"things": ["knocks"]})
+	_t.eq("whoever raises it has judged the calm: the screen's fight and its breath do not count",
+		_play(director, 0.1, scene.merged({"free": false, "fighting": true}, true)), ["turn"])
+	_warning_first()
+	var busy := scene.merged({"free": false, "free_turn": false, "free_fight": false, "free_marks": false, "fighting": true, "aloft": true}, true)
 	for held in [{}, {"speaking": true}, {"free_last": false}]:
 		director = _director(rows)
 		director.enter_place()
 		director.notice("turn", {"things": ["knocks"], "last_call": true})
 		_t.eq("the last call waits for nothing but words: %s" % held, _play(director, 0.1, busy.merged(held, true)),
 			["turn"] if held.is_empty() else [])
+
+
+# A warning is due from a moment after the blow, while nobody has said it in this act, and goes up as soon as the line
+# before it has been cut without a rest.
+func _warning_first() -> void:
+	var scene := _scene({"pilot": "tally", "place": "park_sinkhole"})
+	var director := _director([_row("turn", "turn", "tally"), _row("low", "low_health"), _row("low.2", "low_health")])
+	director.notice("turn")
+	_play(director, 0.1, scene)
+	director.hit()
+	director.notice("low_health")
+	_t.check("not in the breath after the blow", not director.warning_due(scene))
+	_t.eq("it waits while the line is up", _play(director, 1.1, scene.merged({"speaking": true}, true)), [])
+	_t.check("then it is due", director.warning_due(scene))
+	director.cut(0.0)
+	_t.eq("and goes up at once", _play(director, 0.1, scene), ["low"])
+	director.notice("low_health")
+	_t.check("one an act: no second is due", not director.warning_due(scene))
 
 
 # What the player has not seen is told, one answer an evening, the earliest first, once ever.

@@ -263,6 +263,11 @@ func card_waiting() -> bool:
 	return _waiting.any(func(key): return _clock - float(_asked.get(key, -1000.0)) <= ASK_WINDOW)
 
 
+# The same, and also a part picked up whose card asks only once it is calm (reward_ceremony.gd).
+func find_waiting() -> bool:
+	return card_waiting() or _waiting.any(func(key): return key.begins_with("find:"))
+
+
 func may_show(key: String, hold := SETTLE, rank := Rank.FIND) -> bool:
 	_asked[key] = _clock
 	if key == _holder:
