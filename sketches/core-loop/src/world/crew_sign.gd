@@ -14,6 +14,7 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
+const LensRoom := preload("res://src/world/lens_room.gd")
 const SignMeshes := preload("res://src/core/sign_meshes.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Pennant := preload("res://assets/shaders/crew_pennant.gdshader")
@@ -40,6 +41,9 @@ const LAMP_ENERGY := 2.2
 # The lit paper in the boards is far wider than a bulb, so it burns lower or the shape blooms away.
 const LANTERN_ENERGY := 0.7
 const PENNANT_HANG_RAD := -1.35
+# It hangs where the lens goes by, and near by its picture would fill the screen: all of it is gone when the lens is this
+# near to the picture, and whole again from the second distance on.
+const LENS_M := Vector2(3.4, 5.0)
 const TIMBER := Color("6e4c32")
 const CLOTH := Color("4a4238")
 
@@ -56,7 +60,7 @@ var _head: Node3D
 var _hinge: Node3D
 var _plates: Node3D
 var _lamp: MeshInstance3D
-var _bulb: StandardMaterial3D
+var _bulb: ShaderMaterial
 var _glow := LAMP_COLOR
 var _flag: Node3D
 var _fall := 0.0
@@ -66,6 +70,7 @@ var _wind := Vector3.RIGHT
 var _spar: Node3D
 var _stays: Array[Node3D] = []
 var _collar: Node3D
+var _views: Array[MeshInstance3D] = []
 
 
 # `how` is the world's row: its "sign" names the build, its "wind" turns a pennant.
@@ -104,11 +109,13 @@ func _build(tint: Color) -> void:
 	_hinge.name = "Hinge"
 	_hinge.position = Vector3(0.0, _width * 0.45, 0.0) if style == "pennant" else Vector3(BOLT, BOLT, 0.0) * _width
 	_head.add_child(_hinge)
-	_bulb = StandardMaterial3D.new()
 	if style == "boards":
 		_glow = tint.lerp(LAMP_COLOR, 0.3)
-	_bulb.emission_enabled = true
-	_bulb.emission = _glow
+	var bulb := StandardMaterial3D.new()
+	bulb.emission_enabled = true
+	bulb.emission = _glow
+	# The lit paper opens with the boards before it.
+	_bulb = ClearViewProps.material(bulb)
 	match style:
 		"boards":
 			_plates = _lantern_box(tint)
@@ -123,7 +130,18 @@ func _build(tint: Color) -> void:
 	if style != "boards":
 		_cage_lamp()
 	_light(true)
+	_make_room()
 	set_process(false)
+
+
+# A stake is seen from close by, and a pennant's cloth streams off to one side: both stay as they are.
+func _make_room() -> void:
+	if _width <= FACING_M or style == "pennant":
+		return
+	var half := _width * 0.5 * (SignMeshes.BOARD_MARGIN if style == "boards" else BACKING)
+	var deep := half if style == "boards" else 0.1
+	_views.assign(_lean.find_children("*", "MeshInstance3D", true, false))
+	LensRoom.mount(_head, [{"low": -half, "high": half, "half": Vector2(half, deep)}] as Array[Dictionary], _views, LENS_M)
 
 
 func _ready() -> void:
@@ -133,7 +151,7 @@ func _ready() -> void:
 
 func _cage_lamp() -> void:
 	var lamp_size := _width * 0.13
-	var cage := _part("Cage", SignMeshes.cage(lamp_size), _iron())
+	var cage := _part("Cage", SignMeshes.cage(lamp_size), _cut_away(_iron()))
 	cage.position.y = _width * 0.5 * (BACKING if _turns() else 1.0) + lamp_size * 1.4
 	_head.add_child(cage)
 	_lamp = _part("Lamp", SignMeshes.bulb(lamp_size), _bulb)
@@ -279,6 +297,8 @@ func set_state(next: int) -> void:
 # A second, smaller plate lower on the post: the phase a running site is in.
 func flag(glyph: String, tint := Color.WHITE) -> void:
 	if _flag != null:
+		for view: MeshInstance3D in _flag.get_children():
+			_views.erase(view)
 		_flag.free()
 		_flag = null
 	if glyph == "":
@@ -286,6 +306,14 @@ func flag(glyph: String, tint := Color.WHITE) -> void:
 	_flag = _plate_pair("Flag", glyph, tint, _width * 0.5)
 	_flag.position.y = _centre * 0.45
 	_lean.add_child(_flag)
+	if _views.is_empty():
+		return
+	# It goes and comes with the sign it hangs on.
+	var gone: Variant = _post.get_instance_shader_parameter("rout_fade")
+	for view: MeshInstance3D in _flag.get_children():
+		if gone != null:
+			view.set_instance_shader_parameter("rout_fade", gone)
+		_views.append(view)
 
 
 func lamp_lit() -> bool:
@@ -333,8 +361,8 @@ func _process(delta: float) -> void:
 
 
 func _light(lit: bool) -> void:
-	_bulb.emission_energy_multiplier = FlashGuard.emit(LANTERN_ENERGY if style == "boards" else LAMP_ENERGY) if lit else 0.0
-	_bulb.albedo_color = _glow if lit else Palette.CHARCOAL
+	_bulb.set_shader_parameter("energy", FlashGuard.emit(LANTERN_ENERGY if style == "boards" else LAMP_ENERGY) if lit else 0.0)
+	_bulb.set_shader_parameter("paint", _glow if lit else Palette.CHARCOAL)
 
 
 func _plate_pair(part_name: String, glyph: String, tint: Color, width: float) -> Node3D:
