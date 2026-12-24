@@ -78,7 +78,7 @@ func _process(delta: float) -> bool:
 						_game.run.add_part("cross_split", "capture")
 						_after(0.75, "reveal-synergy")))
 				_after(12.0, "", func():
-					_ceremony.pause_armed = true
+					_ceremony.crest_armed = true
 					_game.run.add_part("ram_plow", "vault"))
 				_step = 2
 		2:

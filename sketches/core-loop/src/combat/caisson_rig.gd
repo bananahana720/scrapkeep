@@ -65,7 +65,6 @@ var deck := Deck.new()
 var flash := 0.0
 var level := 0.0
 var full := 0.0
-var _seen_through := {}
 var dark := -1.0
 var falls := []
 # The parts clear_view() last looked at, and since when nobody has asked for it.
@@ -444,24 +443,13 @@ func _lamp(at: Vector3, tall: bool, label: String) -> MeshInstance3D:
 	post.name = label + str(get_child_count())
 	add_child(post)
 	Paint.apply_paint(post)
-	_fade_at_lens(post.find_child("Base", true, false) as MeshInstance3D)
+	# The lens passes close by the posts, and a hat there would hide the ball.
+	Deck.fade_at_lens(post)
 	var glass := post.find_child("Lamp", true, false) as MeshInstance3D
 	post.global_position = at - glass.position
 	glass.material_override = _glow
 	glass.scale *= 2.8
 	return glass
-
-
-# The lens passes close by the posts, and a hat there would hide the ball.
-func _fade_at_lens(view: MeshInstance3D) -> void:
-	for i in view.mesh.get_surface_count():
-		var paint := view.get_active_material(i) as BaseMaterial3D
-		if paint == null:
-			continue
-		if not _seen_through.has(paint):
-			_seen_through[paint] = paint.duplicate()
-			Palette.fade_scenery(_seen_through[paint])
-		view.set_surface_override_material(i, _seen_through[paint])
 
 
 func drain(left: int) -> void:

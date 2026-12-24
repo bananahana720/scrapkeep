@@ -1,5 +1,6 @@
 extends "res://src/world/device.gd"
 
+const Heavy := preload("res://src/core/heavy.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Relics := preload("res://src/build/relics.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
@@ -11,6 +12,7 @@ const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
+const GuideMarks := preload("res://src/world/guide_marks.gd")
 
 
 const SalvageSignal := preload("res://src/world/salvage_signal.gd")
@@ -213,6 +215,16 @@ func _build_chest(kit: Array, chest: Vector3) -> void:
 		body.position = chest
 		_lid = ModelKit.attach(kit, "CacheLid", self)
 		_lid.position = chest + Vector3.UP * 1.35
+		var look: Dictionary = GuideMarks.WORLD_LOOKS.get(int(ctx.run.world), {}) if ctx != null and ctx.run != null else {}
+		if look.has("cache_iron"):
+			var iron := Palette.solid(look["cache_iron"])
+			iron.albedo_texture = Palette.painted_texture()
+			iron.uv1_triplanar = true
+			iron.uv1_scale = Vector3.ONE / 1.4
+			iron.roughness = 0.84
+			iron.metallic = 0.22
+			body.material_override = iron
+			_lid.material_override = iron
 		return
 	var copper := PropMeshes.weathered_material(Palette.COPPER, 0.6, 0.45, 0.0, "cache_trim")
 	box(Vector3(2.0, 1.2, 1.4), chest + Vector3.UP * 0.6, PropMeshes.weathered_material(Palette.VERDIGRIS, 0.72, 0.35, 0.0, "cache_chest"))
@@ -573,14 +585,18 @@ func _build_model(kit: Array) -> void:
 	var tall := HEIGHT + SINK
 	var mid := tall * 0.5 - SINK
 	_back = _collision_box(Vector3(HALF_W * 2.0 + 2.0, tall, 1.0), Vector3(0.0, mid, -HALF_D - 0.5))
+	var sides: Array[StaticBody3D] = [_back]
 	for s in [-1.0, 1.0]:
-		_collision_box(Vector3(1.0, tall, HALF_D * 2.0 + 2.0), Vector3(s * (HALF_W + 0.5), mid, 0.0))
+		sides.append(_collision_box(Vector3(1.0, tall, HALF_D * 2.0 + 2.0), Vector3(s * (HALF_W + 0.5), mid, 0.0)))
 	_collision_box(Vector3(HALF_W * 2.0 + 2.0, 1.0, HALF_D * 2.0 + 2.0), Vector3(0.0, HEIGHT + 0.5, 0.0))
 	_wall = _collision_box(Vector3(HALF_W * 2.0, tall, 1.0), Vector3(0.0, mid, HALF_D + 0.5))
 	var panel := ModelKit.attach(kit, "CacheWall", _wall)
 	panel.position = Vector3.ZERO
 	_shell = ModelKit.attach(kit, "CacheShell", self)
-	ModelKit.attach(kit, "CacheRoof", self)
+	var roof := ModelKit.attach(kit, "CacheRoof", self)
+	Heavy.mark(_wall, "rock", tall, [panel], true)
+	for side in sides:
+		Heavy.mark(side, "rock", tall, [_shell, roof])
 
 
 func _build_rim_glow() -> void:
