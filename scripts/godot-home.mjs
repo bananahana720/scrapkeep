@@ -19,5 +19,5 @@ export function userDataEnv(dir, platform = process.platform, env = process.env)
 }
 
 export function scratchHomeEnv(makeDir, platform = process.platform) {
-  return platform === "darwin" ? { HOME: makeDir() } : {};
+  return userDataEnv(makeDir(), platform, {});
 }
