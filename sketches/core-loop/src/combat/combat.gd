@@ -6046,7 +6046,7 @@ func warden_fell(at: Vector3) -> void:
 		if enemy is EnemyBase and enemy.kind != "warden":
 			enemy.drop_everything()
 			if is_instance_valid(enemy.machine):
-				enemy.machine.daze(at, AttackBudget.at_peace)
+				enemy.machine.daze(at, func() -> bool: return AttackBudget.at_peace())
 	for shot in get_tree().get_nodes_in_group("enemy_shot"):
 		if shot.has_method("call_off"):
 			shot.call_off()

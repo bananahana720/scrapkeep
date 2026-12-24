@@ -117,7 +117,8 @@ func _falls(label: String, attack: String, his: bool) -> void:
 	await _pass(0.3)
 	t.check(label + ": the mark is gone", not is_instance_valid(mark))
 	t.eq(label + ": its warning is quiet", _heard(), [])
-	t.check(label + ": the lamps are still in the picture, and out", is_instance_valid(lamps) and lamps.is_visible_in_tree() and lamps.machine.dark())
+	t.check(label + ": the lamps are still in the picture, and out", is_instance_valid(lamps) and lamps.is_visible_in_tree() and lamps.machine.dark(),
+		"" if not is_instance_valid(lamps) else "seen %s, dark %s, its body moves %s" % [lamps.is_visible_in_tree(), lamps.machine.dark(), lamps.machine.is_physics_processing()])
 	await _pass(0.7)
 	t.eq(label + ": a second later only a crew of the park still stands", is_instance_valid(lamps), not his)
 	await _peace(label, PEACE_S - 1.2)
