@@ -19,6 +19,7 @@ If a job cannot be done without one of them, leave that part out and say so in t
 - `git fetch --no-tags origin t3/trunk main` takes 5 to 10 minutes and a normal command is cut off after two. Run it in the background with a limit of 1800000 ms and wait for its end; start nothing else that fetches meanwhile. Start your branch from the commit your job names, else from `origin/t3/trunk`. If your job names an existing branch, continue on it.
 - The session hook installs Godot at `/opt/scrapkeep-toolchain/Godot_v4.7.2-stable_linux.x86_64` (`GODOT_BIN`). If it did not: `SCRAPKEEP_SETUP_STRICT=1 bash tools/cloud/setup.sh`.
 - Import once: `node scripts/import-stamp.mjs import`. It takes 15 to 20 minutes here: run it in the background and read code meanwhile.
+- The second pass of the import can crash here (exit 134, cause unknown). All files are there after the first pass, so you may test on, but NEVER write the "import is good" mark by hand. Put "import not clean" as the first line of your report, and quote the failing line of every test you call red: a FAIL without a failed check is only the missing library below.
 - Give every engine start its own absolute `XDG_DATA_HOME` inside `artifacts/local`.
 
 ## Tests
