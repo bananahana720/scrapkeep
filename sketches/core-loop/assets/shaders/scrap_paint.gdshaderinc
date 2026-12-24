@@ -9,7 +9,7 @@ uniform float spared = 0.55;
 uniform float flakes_gone = 0.14;
 // A painted piece is lifted out of the shade by its own colours, and the enamel of a laid one shines.
 uniform float painted_lift = 0.5;
-uniform float painted_shine = 1.0;
+uniform float painted_shine = 1.1;
 // Metres to the sharp edges round this place (scrap_edges.gd).
 varying vec4 edges;
 
