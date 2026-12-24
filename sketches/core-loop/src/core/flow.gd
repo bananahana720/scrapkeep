@@ -101,6 +101,8 @@ var _home_boss: Node = null
 var _pieces := {}
 var _world := 0
 var _exit_ride
+# Lets a ball with its card out of a park that holds it. Null where the park's row asks for none.
+var _exit_net
 # The Warden is just falling, and the ride out of its park is not laid yet.
 var _falls := false
 var _launched := false
@@ -1036,7 +1038,22 @@ func ride_out() -> Vector3:
 	return _exit_ride.way_out() if riding_exit() else Vector3.INF
 
 
+# The ball lay still past the arches: it leaves by this park's own departure.
+func _caught_by_net(delta: float) -> bool:
+	var goes: bool = _exit_net.step(delta, ctx.player)
+	if riding_exit():
+		_exit_ride.veil = _exit_net.veil
+	if not goes:
+		return false
+	var velocity: Vector3 = _exit_net.leaves_along(ctx.player, not riding_exit()) * exit_speed()
+	ctx.events.launched.emit(velocity)
+	if riding_exit():
+		_finish_stage(velocity)
+	return true
+
+
 func _clear_exit_ride() -> void:
+	_exit_net = null
 	if riding_exit():
 		_exit_ride.clear()
 		_exit_ride = null
@@ -1527,12 +1544,16 @@ func physics_step(delta: float) -> void:
 		_read_boss_ahead()
 	if state == GATES or state == LAUNCH:
 		_prewarm_next_stage_events()
+	if state == LAUNCH and not _launched and _exit_net != null and _caught_by_net(delta):
+		return
 	if riding_exit() and state in [GATES, LAUNCH]:
 		if _exit_ride.step(delta, ctx.player, ctx.build.gates.offers, state == LAUNCH):
-			var crest: Vector3 = ctx.player.state.velocity
+			var crest: Vector3 = _exit_ride.leaving(ctx.player.state.velocity, ctx.player)
 			ctx.events.launched.emit(crest)
 			_finish_stage(crest)
 			return
+		if _exit_ride.gives >= 0:
+			ctx.build.gates.take(_exit_ride.gives)
 	var ball: Vector3 = ctx.player.ball_position()
 	if state == STAGE and _stop_at.is_finite():
 		_seen_s = _seen_s + delta if _warden_before_the_eyes() else 0.0
@@ -2178,6 +2199,7 @@ func _set_state(next: int) -> void:
 	if next == GATES and ctx.stages == ParkDefs:
 		var map = ctx.terrain.map()
 		if map.has_method("exit_ride"):
+			_exit_net = map.exit_net()
 			_exit_ride = map.exit_ride(ctx.terrain.park_rows(ctx.run.stage), ctx.tuning.f("cruise"), arrival_heading_after(ctx.run.stage), Callable(ctx.terrain, "height"))
 	state = next
 	ctx.events.flow_changed.emit(NAMES[next])

@@ -36,6 +36,8 @@ const SLOW_S := 1.0
 const SLOW_GAP_S := 0.25
 # How long a lifting bar takes to rise out of the arch.
 const BAR_LIFT_S := 0.4
+# How long a gate stands on whose card was taken for a ball behind it.
+const TAKEN_S := 2.0
 # Gates placed during play stand off the ball's straight line, this far from each gate's middle, and stay where
 # they stood until one is taken.
 const COURSE_M := 8.0
@@ -170,10 +172,26 @@ func step(ball: Vector3) -> void:
 		if (_both_ways[i] or (_fixed and not _one_way)) and was > 0.0 and along <= 0.0:
 			through = true
 		if through and _armed[i] and inside_arch(rel, offer["facing"]):
-			var id: String = offer["part_id"]
-			close()
-			chosen.emit(id)
+			_choose(i)
 			return
+
+
+# Takes gate `index` for a ball that cannot come through it any more. The gate stays up for TAKEN_S and shows that it is
+# spent. Nothing before it has stood drawn for READY_S.
+func take(index: int) -> void:
+	if index < 0 or index >= offers.size() or _seen_s[index] < READY_S:
+		return
+	set_gate_state(index, "taken")
+	var gate: Node3D = _gates.pop_at(index)
+	gate.reparent(get_parent())
+	gate.create_tween().tween_callback(gate.queue_free).set_delay(TAKEN_S)
+	_choose(index)
+
+
+func _choose(index: int) -> void:
+	var id: String = offers[index]["part_id"]
+	close()
+	chosen.emit(id)
 
 
 # Whether gate `index` would take a ball that comes in through it now.
