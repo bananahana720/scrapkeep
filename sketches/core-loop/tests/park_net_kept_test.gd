@@ -1,6 +1,6 @@
 extends SceneTree
 
-# What a park keeps of the ground a ball rolled over, in all six parks. Many balls roll along the ways the park's graph
+# What a park keeps of the ground a ball rolled over, in all six parks, each with everything the game builds there. Many balls roll along the ways the park's graph
 # leads, each lying on whatever is highest there within a few metres, a body's top or the ground. After every roll the
 # place given back lies on the ground, has room, is near the ball's last place, and the ball comes back with its speed.
 # Beside it runs the rule without those two questions, so both distances can be read side by side.
@@ -19,9 +19,10 @@ const Hoist := preload("res://src/combat/pit_hoist.gd")
 const HoistRig := preload("res://src/combat/pit_hoist_rig.gd")
 const SafeGround := preload("res://src/world/safe_ground.gd")
 const T := preload("res://tests/support/t.gd")
-const Terrain := preload("res://src/world/terrain.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Warden := preload("res://src/combat/warden.gd")
+const WaterTube := preload("res://src/world/water_tube.gd")
+const WholePark := preload("res://tests/support/whole_park.gd")
 
 const PARKS := [["park_dam", "park_crown"], ["park_flume", "park_islands"], ["park_pit", "park_sinkhole"]]
 const BALLS := 200
@@ -42,6 +43,7 @@ const GATES := {"park_flume": {"drum": Vector2(230.0, 480.0), "place": Vector2(2
 var _t := T.new("park_net_kept_test")
 var _rng := RandomNumberGenerator.new()
 var _terrain
+var _stage := 0
 var _graph
 
 
@@ -72,25 +74,19 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-func _table(id: String):
-	var script := GDScript.new()
-	script.source_code = "extends RefCounted\nconst DEFS := [{\"map\": \"%s\", \"stage\": 1, \"world\": 1}]\n" % id
-	script.reload()
-	return script
-
-
 func _park(id: String) -> void:
-	_terrain = Terrain.new(_table(id))
-	var world := Node3D.new()
-	root.add_child(world)
-	world.add_child(Camera3D.new())
-	_terrain.build(world)
-	_terrain.use(1)
-	while not _terrain.is_ready(1) or not _terrain.rows_ready(1):
-		await physics_frame
-	_terrain.finish_scatter(1)
-	for i in 4:
-		await physics_frame
+	var whole := WholePark.new(self, "park_net_kept_%s" % id)
+	_stage = WholePark.stage_of(id)
+	if not _t.check("%s stands with everything the game puts there" % id, await whole.enter(_stage)):
+		whole.close()
+		return
+	_terrain = whole.terrain
+	var world: Node3D = _terrain.geometry_root(_stage)
+	var added := whole.added()
+	print("[kept] %s: solid beside the terrain %s" % [id, added])
+	for spec: Dictionary in _terrain.map().contraptions:
+		if spec["kind"] == WaterTube.KIND:
+			_t.check("%s: %s stands" % [id, spec["id"]], get_nodes_in_group(WaterTube.GROUP).any(func(tube: Node) -> bool: return tube.name == spec["id"]))
 	_graph = Activities.shared_graph("res://assets/park/%s/graph.bin" % id)
 	var good := range(_graph.SIDE * _graph.SIDE).filter(func(n: int) -> bool: return SafeGround.good(_graph, _terrain.map().play_rect, n))
 	var level := good.filter(func(n: int) -> bool: return _terrain.has_room(_at(n)))
@@ -108,7 +104,7 @@ func _park(id: String) -> void:
 		await _under_skips(id, world)
 	if GATES.has(id):
 		await _leaf(id, world)
-	world.queue_free()
+	whole.close()
 	for i in 4:
 		await physics_frame
 
@@ -189,7 +185,7 @@ func _lying(on: Vector2) -> Vector3:
 
 
 func _keeper(lies: Callable, room: Callable):
-	return SafeGround.new(_graph, _terrain.map().play_rect, _terrain.map().spawn, _terrain.entry_heading(1), _terrain.free_run, [], lies, room)
+	return SafeGround.new(_graph, _terrain.map().play_rect, _terrain.map().spawn, _terrain.entry_heading(_stage), _terrain.free_run, [], lies, room)
 
 
 # Bodies that rise after the ball rolled: over its newest place, then over all of them.
@@ -214,7 +210,7 @@ func _risen(id: String, level: Array) -> void:
 		given.append(keeper.place())
 		shut.append(keeper.place())
 	_t.check("%s: with its newest place shut the ball goes to an older one, at last to the start" % id, given.size() == SafeGround.KEPT, str(given.size()))
-	_t.check("%s: and leaves the start along the stage's own way" % id, keeper.velocity().normalized().dot(_terrain.entry_heading(1).normalized()) > 0.99)
+	_t.check("%s: and leaves the start along the stage's own way" % id, keeper.velocity().normalized().dot(_terrain.entry_heading(_stage).normalized()) > 0.99)
 
 
 # What took the room at the places that have none. The ground is not among it.

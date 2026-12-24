@@ -5,6 +5,7 @@ extends SceneTree
 # and moving. Asked in a fight round whose floor water tubes stand, in its second and its last phase, over places
 # inside two of the tubes: the park says that none has room, and the player's ball rolls over each from four sides.
 # How often the stage's start is the way out is counted.
+# `-- --rate=120` sets how many physics steps a second has.
 # PLANT --plant-open -> [has no room], the places are asked 40 m further in, on open ground
 
 const Game := preload("res://src/game.gd")
@@ -34,6 +35,9 @@ var _source := Intent.Scripted.new()
 
 
 func _initialize() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--rate="):
+			Engine.physics_ticks_per_second = int(arg.trim_prefix("--rate="))
 	_run.call_deferred()
 
 
@@ -44,6 +48,7 @@ func _physics_process(_delta: float) -> bool:
 
 
 func _run() -> void:
+	print("[net] physics at %d a second" % Engine.physics_ticks_per_second)
 	_game = Game.new()
 	_game.test_mode = true
 	_game.table = "park"
