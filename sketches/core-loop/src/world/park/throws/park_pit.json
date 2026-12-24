@@ -1,0 +1,14 @@
+{
+ "schema": "scrapkeep-throws/1",
+ "map": "park_pit",
+ "throw_rows": [
+  {"id": "floor_throws", "machines": [
+   {"id": "belt", "kind": "belt", "invites": true, "at": [133.6, 119.55], "face_deg": -145.7, "size": [35.3, 4, 1.4], "mouth": {"off": 3.65, "wide": 28}, "arc": 0.35, "next": ["buffer"]},
+   {"id": "buffer", "kind": "buffer", "at": [97.6, 118.5], "face_deg": 64.3, "size": [19, 4, 2], "arc": 0.45, "next": ["stamp", "belt"]},
+   {"id": "stamp", "kind": "stamp", "at": [122.6, 145.8], "face_deg": -107.2, "size": [12, 6, 5], "arc": 0.25, "next": ["tipple", "buffer"]},
+   {"id": "tipple", "kind": "tipple", "at": [86.7, 150.7], "face_deg": 40.1, "size": [13, 4, 2], "arc": 1.0, "next": [[50.4, 255.6], "stamp"]}
+  ],
+  "bin": {"by": "tipple", "needs": 3, "at": [58.3, 190.5], "yaw_deg": 72.2, "refill_s": 90, "scrap": 14, "cogs": 6, "pour": {"from": [69.0, 194.6], "to": [58.7, 227.7]}},
+  "deck": {"at": [64.6, 209.3], "size": [14, 12], "yaw_deg": -17.8, "rise_deg": 16}}
+ ]
+}

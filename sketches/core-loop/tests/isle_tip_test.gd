@@ -70,8 +70,8 @@ func _stays(label: String, view: MeshInstance3D) -> void:
 				continue
 			if maxf(paint[i].r, maxf(paint[i].g, paint[i].b)) < BLACK_PAINT:
 				black += 1
-			# Iron is redder than any rock of the keel.
-			if at.y < KEEL.y + 1.0 and absf(at.z) < 1.6 and paint[i].r > paint[i].b * 3.5:
+			# Iron is grey, and all rock of the keel is warmer.
+			if at.y < KEEL.y + 1.0 and absf(at.z) < 1.6 and paint[i].r < paint[i].b * 1.1:
 				feet[signf(at.x)] = true
 	t.eq("%s: nothing on the keel is painted black" % label, black, 0)
 	t.check("%s: a stay comes down to the collar on either side" % label, feet.has(1.0) and feet.has(-1.0), str(feet))
