@@ -8,6 +8,7 @@ const LOW := preload("res://assets/models/world_two/bc_run_lamp_low.glb")
 const TALL := preload("res://assets/models/world_two/bc_run_lamp_tall.glb")
 const BEAM := preload("res://assets/models/world_two/bc_warning_beam.glb")
 const Palette := preload("res://src/core/palette.gd")
+const Pool := preload("res://src/combat/caisson_pool.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -34,9 +35,10 @@ const CAGE_OUT_S := 0.4
 # names the way before any lamp does: round goes in, pointed goes high.
 const ROUND_CROWN: Array[Vector2] = [Vector2(15, 9), Vector2(13.9, 12.4), Vector2(10.6, 15.4), Vector2(5.7, 17.3), Vector2(0, 18)]
 const POINTED_CROWN: Array[Vector2] = [Vector2(15, 9), Vector2(11.25, 13.5), Vector2(7.5, 18), Vector2(3.75, 22.5), Vector2(0, 27)]
-# Metres of water over the bowl's middle. The ball rolls on the floor, and a player who looks up at
-# the Warden brings the lens down to it: deeper water would stand over the lens and tint the whole cave.
+# How far up the bowl the water reaches at the start, in metres over its middle. The water itself is only a film.
 const POOL_DEEP := 0.9
+# It stands round the plate and leaves it bare.
+const PLATE_M := 8.7
 
 # A row of dark iron bars lies in the floor from the plate to each mouth, a glass arrow on every one. A
 # blow on the plate runs along it: bar after bar jumps and its arrow lights, up to the mouth.
@@ -65,7 +67,7 @@ const FALLS_S := 2.0
 # Beaten, he lies this far to the side of the plate and towards the gates: in the picture, but not before a gate.
 const LIES_AT := Vector2(17.0, -12.0)
 
-var water: MeshInstance3D
+var water := Pool.new()
 var lamps := []
 var lantern: Node3D
 var strings := []
@@ -128,12 +130,10 @@ func build(centre: Vector3, ways: Array, terrain, bowl: Vector2) -> void:
 	deck.name = "CaissonDeck"
 	get_parent().add_child(deck)
 	deck.build(centre, bowl.x)
-	var wet := Palette.water(Color(0.06, 0.54, 0.79))
-	wet.albedo_color.a = 0.29
-	water = _disc(bowl.x - 0.5, 0.06, wet)
 	water.name = "Pool"
+	add_child(water)
 	full = minf(bowl.y - 0.4, POOL_DEEP)
-	water.position.y = full
+	water.lay(func(x: float, z: float) -> float: return maxf(terrain.height(x, z), centre.y), PLATE_M, bowl.x - 0.5 - PLATE_M, full)
 	level = full
 	for i in 7:
 		var p := centre + Vector3(0, 0, (36.0 - 5.0 * i) * bowl.x / 40.0)
@@ -537,19 +537,6 @@ func kick(index: int) -> void:
 	kicks[index] = 0.0
 
 
-func _disc(radius: float, depth: float, material: Material) -> MeshInstance3D:
-	var disc := CylinderMesh.new()
-	disc.top_radius = radius
-	disc.bottom_radius = radius
-	disc.height = depth
-	var node := MeshInstance3D.new()
-	node.mesh = disc
-	node.material_override = material
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(node)
-	return node
-
-
 # Only the glass lights up. Keep the stake in the bank between answers.
 func _lamp(at: Vector3, tall: bool, label: String) -> MeshInstance3D:
 	var post := (TALL if tall else LOW).instantiate() as Node3D
@@ -671,8 +658,7 @@ func float_on(at_y: float) -> void:
 func pose(delta: float, lit: int, age: float, alternate := -1) -> void:
 	if lantern.visible and dark < 0.0:
 		lantern.rotate_y(delta * 0.85)
-	water.position.y = move_toward(water.position.y, level, delta * 5.0)
-	water.visible = water.position.y > 0.1
+	water.stand(move_toward(water.level, level, delta * 5.0))
 	flash = maxf(0.0, flash - delta)
 	deck.light(_glow if flash > 0.0 else null)
 	if dark >= 0.0:

@@ -18,6 +18,8 @@ const HP := 12.0
 const HOVER := 0.3
 const HOVER_HIGH := 3.4
 const CLIMB := 6.0
+# Ground that rises in one step under a drone near the ball, like the edge of a tipped skip, lifts it no faster than this.
+const CLIMB_MOST := 40.0
 const SLOT_GAIN := 5.0
 const MAX_SPEED := 26.0
 const FOLLOW_GAP := 4.5
@@ -328,6 +330,8 @@ func _apply_hover(delta: float, horizontal: Vector3, ground: float) -> void:
 	var hover := HOVER_HIGH if swarm != null and swarm.flying_high() else HOVER
 	var target_y := lerpf(pos.y, ground + hover, minf(1.0, CLIMB * delta))
 	var climb := (maxf(target_y, ground + HOVER) - pos.y) / maxf(delta, 0.000001)
+	if lod_tier == LodTier.NEAR:
+		climb = minf(climb, CLIMB_MOST)
 	velocity = Vector3(horizontal.x, climb + maxf(0.0, _knock.y), horizontal.z)
 	_knock.y = 0.0
 	if lod_tier != LodTier.NEAR:

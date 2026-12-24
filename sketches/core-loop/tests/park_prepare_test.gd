@@ -83,7 +83,7 @@ func _run() -> void:
 
 	# The Warden wakes on stage 1: stage 2's build starts at that moment.
 	var around := AABB(Vector3(-900, -900, -900), Vector3.ONE * 1800)
-	var first_shape: Shape3D = terrain.park_ground(1).tiles[0].get_child(0).shape
+	var first_shape: Shape3D = terrain.park_ground(1).tile_shapes(0)[0].shape
 	var live: Array = probe.world_shapes_in(around, true)
 	t.check("Rivet can see the first park", live.any(func(item): return item[0] == first_shape))
 	events.warden_engaged.emit(1)
@@ -156,7 +156,7 @@ func _run() -> void:
 	holder.add_child(probe)
 	probe.set_physics_process(false)
 	var after: Array = probe.world_shapes_in(around, true)
-	var next_holder: CollisionShape3D = second_ground.tiles[0].get_child(0)
+	var next_holder: CollisionShape3D = second_ground.tile_shapes(0)[0]
 	var next_shape: Shape3D = next_holder.shape
 	t.check("Rivet can see the new ground", after.any(func(item): return item[0] == next_shape))
 	t.check("Rivet ignores the old ground while it unloads", not after.any(func(item): return item[0] == first_shape))

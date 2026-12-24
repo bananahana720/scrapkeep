@@ -141,6 +141,12 @@ func _gathers_and_throws() -> void:
 	t.eq("nothing was held", game.combat.fleet.holds.catches, 0)
 
 
+# How large the disc it carries is drawn: the machine body shrinks the bone of a disc it does not have.
+func _disc_size(unit) -> float:
+	var bones: Skeleton3D = unit.machine.skeleton
+	return bones.get_bone_pose_scale(bones.find_bone("MagTopDisc")).x
+
+
 # The same roll with and without a gathering magnet under it.
 func _roll(at: Vector3, seconds: float) -> Array:
 	game.player.reset_to(Vector3(at.x - 9.0, at.y + 1.05, at.z), Vector3(16.0, 0.0, 0.0))
@@ -164,8 +170,12 @@ func _taken_along() -> void:
 	for other in set_up["small"]:
 		gone.append(snappedf(other.global_position.x - at.x, 0.1))
 	t.check("the small machines fly the way it rolls", gone.all(func(d: float) -> bool: return d > 6.0) and set_up["small"][0].hp < full, "%s m on" % [gone])
-	t.check("the magnet stands open without its disc", unit.recovering() and unit.find_child("MagTopDisc", true, false).visible == false, "")
+	t.check("the magnet stands open without its disc", unit.recovering() and _disc_size(unit) < 0.01, "drawn at %.3f" % _disc_size(unit))
 	t.check("and it is a discovery", game.combat.discovered.has("heavy_roll"), "")
+	while unit.recovering():
+		await physics_frame
+	await _frames(2)
+	t.check("a new disc is on it when it shuts", _disc_size(unit) > 0.99, "drawn at %.3f" % _disc_size(unit))
 	await _clear()
 	var alone := await _roll(at, 1.2)
 	var off := 0.0

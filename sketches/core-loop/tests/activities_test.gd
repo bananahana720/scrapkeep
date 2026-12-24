@@ -185,8 +185,8 @@ func _lit() -> void:
 		_t.check("%s's ring is the row's amber" % id, _rgb(s.view.ring.material_override.albedo_color) == _rgb(color), "ring colour")
 		_t.check("%s says nothing until the ball is near" % id, not s.view.speaking, "speaking at the spawn")
 	var cap = _site("ambush_altar").cap
-	_t.check("the altar cap is brass", cap != null and _rgb(cap.material_override.albedo_color) == _rgb(Palette.BRASS),
-		"cap %s" % [cap.material_override.albedo_color if cap != null else null])
+	var brass: Variant = cap.material_override.get_shader_parameter("paint") if cap != null else null
+	_t.check("the altar cap is brass", brass is Color and _rgb(brass) == _rgb(Palette.BRASS), "cap %s" % [brass])
 	_check_site_models()
 	# Views of one row share their meshes and materials (the stage entry frame built them per view); a
 	# stage modifier's sight scale stretches only its own column.

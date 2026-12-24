@@ -5,8 +5,9 @@ extends SceneTree
 # roster and every rogue that has an attack is met alone, by a ball at rest or one that rolls round it, and stopped once
 # while it warns and once in its blow. The kinds come from the tables, so a new one is met too.
 # A nudge from a machine that walks by is no blow: it takes no health and does not knock the ball.
-# OPEN is met by nobody yet and says why. That is not covered: such a machine may still start a blow.
-# `--part=1/4` meets a quarter of the kinds.
+# The gate crane chooses its blows by itself, so it is also stopped twice while it is about to begin one: before a throw
+# and before a cast.
+# `--part=1/4` meets a quarter of the kinds, `--only=chaser` one.
 # PLANT --plant-no-peace -> [starts no blow for eight seconds]
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -19,7 +20,9 @@ const KnockWatch := preload("res://tests/support/knock_watch.gd")
 const LevelGround := preload("res://tests/support/level_ground.gd")
 const T := preload("res://tests/support/t.gd")
 
-const OPEN := {"rogue_crane": "the fisher (rogue_fisher.gd) does not ask for the peace yet, its file is being rebuilt"}
+const CRANE := "rogue_crane"
+# Two throws and the leaps between them come before its first cast.
+const CASTS_S := 70.0
 const PEACE_S := 8.0
 # How long a kind may take to show that it strikes at all, for each way the ball behaves.
 const SHOWS_S := 25.0
@@ -59,21 +62,35 @@ func _run() -> void:
 	_ball = _game.player.ball_position()
 	var kinds := (Roster.ROWS.keys() + Rogue.ROWS.keys()).filter(_strikes)
 	t.check("the tables name the kinds that strike", kinds.size() > 25, "%d" % kinds.size())
-	for kind in OPEN:
-		print("OPEN, not covered: %s. %s" % [kind, OPEN[kind]])
-		t.check("an open case is a kind that strikes: " + kind, kind in kinds)
-		kinds.erase(kind)
 	var part := _part()
 	for i in kinds.size():
-		if i % part.y == part.x:
+		if i % part.y == part.x and _asked(kinds[i]):
 			await _meets(kinds[i], "windup")
 			await _meets(kinds[i], "strike")
+	if CRANE in kinds and part.x == 0 and _asked(CRANE):
+		await _meets(CRANE, "wait before a throw", _is_aiming)
+		await _meets(CRANE, "leap before a cast", _leaps_to_cast, CASTS_S)
 	_game.free()
 	quit(t.verdict())
 
 
 func _strikes(kind: String) -> bool:
 	return kind != "warden" and Roster.built(kind) and WindupRows.ROWS.has(kind) and not WindupRows.ROWS[kind].attacks.has(EventKinds.NONE)
+
+
+func _asked(kind: String) -> bool:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--only="):
+			return arg.trim_prefix("--only=") == kind
+	return true
+
+
+func _is_aiming(crane: Node3D) -> bool:
+	return crane.act == crane.Act.AIM
+
+
+func _leaps_to_cast(crane: Node3D) -> bool:
+	return _phases.count("strike") >= 2 and crane.act == crane.Act.LEAP
 
 
 func _part() -> Vector2i:
@@ -84,7 +101,8 @@ func _part() -> Vector2i:
 	return Vector2i(0, 1)
 
 
-func _meets(kind: String, stopped_in: String) -> void:
+# `now` says when it is stopped, and without it the phase of its attack does.
+func _meets(kind: String, stopped_in: String, now := Callable(), longest := SHOWS_S) -> void:
 	var label := "%s, stopped in its %s" % [kind, stopped_in]
 	_game.run.set_max_hp(100000.0)
 	var shown := false
@@ -96,11 +114,12 @@ func _meets(kind: String, stopped_in: String) -> void:
 		_rolls = rolls
 		_set_ball()
 		await _pass(0.2)
-		_game.combat.spawn_enemy(kind, _game.ctx.terrain.drop_point(_ball.x + AT_M, _ball.z, 1.5))
-		shown = await _until(SHOWS_S, func() -> bool: return stopped_in in _phases)
+		var foe = _game.combat.spawn_enemy(kind, _game.ctx.terrain.drop_point(_ball.x + AT_M, _ball.z, 1.5))
+		shown = await _until(longest, func() -> bool:
+			return stopped_in in _phases if now.is_null() else is_instance_valid(foe) and now.call(foe))
 		if shown:
 			break
-	if not t.check(label + ": it strikes at a ball", shown, "" if shown else str(_phases)):
+	if not t.check(label + ": it strikes at a ball", shown, "" if shown else str(_phases.slice(-12))):
 		return
 	_rolls = false
 	_set_ball()

@@ -212,13 +212,23 @@ const JUICE := {
 	"off_shift_bumped": {"fx": {"slam_dust": 6}},
 	"trestle_wrecked": {"fx": {"timber_dust": 8}},
 	"trestle_cracked": {"fx": {"crack_debris": 14, "slam_dust": 18}},
-	"prop_kicked": {"fly": {"sound": "land_thud", "metal": "clank", "pitch": [1.5, 1.15], "db": -9.0, "dust": 8},
-		"shove": {"sound": "land_thud", "metal": "clank", "pitch": [0.95, 0.75], "db": -7.0, "dust": 10},
-		"bend": {"sound": "", "metal": "", "pitch": [1.0, 1.0], "db": 0.0, "dust": 4}},
+	# How it goes sets how high and how loud, what it is made of sets the sound (prop_goods.gd).
+	"prop_kicked": {"moves": {"fly": {"pitch": [1.35, 1.1], "db": -9.0, "dust": 8},
+			"tip": {"pitch": [1.1, 0.95], "db": -7.0, "dust": 10},
+			"shove": {"pitch": [0.95, 0.8], "db": -6.0, "dust": 12},
+			"knock": {"pitch": [0.75, 0.6], "db": -5.0, "dust": 14},
+			"swing": {"pitch": [1.2, 1.0], "db": -11.0, "dust": 4},
+			"still": {"pitch": [0.9, 0.75], "db": -10.0, "dust": 6}},
+		"stuffs": {"wood": {"sound": "destructible_wood", "pitch": 1.0, "db": 0.0},
+			"stone": {"sound": "destructible_rock", "pitch": 1.0, "db": 0.0},
+			"tin": {"sound": "clank", "pitch": 1.25, "db": 0.0},
+			"iron": {"sound": "clank", "pitch": 0.85, "db": 0.0},
+			"glass": {"sound": "destructible_glass", "pitch": 1.0, "db": -2.0},
+			"soft": {"sound": "land_thud", "pitch": 1.1, "db": -1.0}}},
 	"prop_heaved": {"full_speed": 24.0, "near_m": 30.0,
-		"up": {"machine": "destructible_steel", "soft": "land_thud", "other": "destructible_timber", "db": [-9.0, -4.0], "pitch": [0.95, 0.8],
+		"up": {"iron": "destructible_steel", "tin": "destructible_steel", "stone": "destructible_masonry", "soft": "land_thud", "wood": "destructible_timber", "db": [-9.0, -4.0], "pitch": [0.95, 0.8],
 			"shake": 0.12, "fx": {"slam_dust": 14}},
-		"down": {"machine": "chain_crash", "soft": "land_thud", "other": "prop_crew_collapse", "db": [-14.0, -4.0], "pitch": [1.0, 0.75],
+		"down": {"iron": "chain_crash", "tin": "chain_crash", "stone": "destructible_rock", "soft": "land_thud", "wood": "prop_crew_collapse", "db": [-14.0, -4.0], "pitch": [1.0, 0.75],
 			"shake": 0.2, "fx": {"slam_dust": 24, "crack_debris": 12}}},
 	"bumped": {"min_speed": 9.0, "full_speed": 30.0, "squash": 0.34, "kick": 0.45, "shake": 0.3, "shake_from": 0.5,
 		"db": [-10.0, 1.0], "pitch": [1.2, 0.8], "fx": {"slam_dust": 18, "crack_debris": 12}},
@@ -322,6 +332,8 @@ const WEIGHTED := {
 	"cc_ignored": {"class": "none", "allegiance": "player", "visual": ""},
 	"blink_used": {"class": "none", "allegiance": "motion", "visual": ""},
 	"vault_kicked": {"class": "none", "allegiance": "motion", "visual": ""},
+	# Nothing is struck here, a machine only stops working: its sound and no more.
+	"pack_offshift": {"class": "none", "allegiance": "reward", "visual": ""},
 }
 
 const WEIGHT_EXEMPT := {
@@ -512,7 +524,7 @@ static func force_class(weight: float) -> Dictionary:
 const THREAT_ROWS := {
 	"threat_instant": {"group": "combat", "color": Palette.HAZARD, "shape": "ring", "sound": "threat_tick", "hud": "", "objective": "", "priority": 2},
 	"threat_wave": {"group": "combat", "color": Palette.HAZARD, "shape": "wave", "sound": "threat_whoosh", "hud": "", "objective": "", "priority": 2},
-	"threat_projectile": {"group": "combat", "color": Palette.HAZARD, "shape": "cross", "sound": "threat_whistle", "hud": "", "objective": "", "priority": 2},
+	"threat_projectile": {"group": "combat", "color": Palette.HAZARD, "shape": "cross", "sound": "leave_spot", "hud": "", "objective": "", "priority": 2},
 	"threat_lane": {"group": "combat", "color": Palette.HAZARD, "shape": "bar", "sound": "threat_hum", "hud": "", "objective": "", "priority": 2},
 }
 
@@ -1070,6 +1082,8 @@ const WORLD_ROWS := {
 	"hoist_ride": {"group": "event", "color": Palette.SANDSTONE, "shape": "chevron", "sound": "boost_whoosh", "sound_next": "hoist_winch_g5", "hud": "", "objective": "", "priority": 1},
 	"hoist_struck": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "hoist_struck", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"hoist_level": {"group": "event", "color": Palette.SANDSTONE, "shape": "ring", "sound": "arena_lock_slam", "sound_next": "", "hud": "", "objective": "", "priority": 2},
+	"hoist_weak": {"group": "event", "color": Palette.SANDSTONE, "shape": "arrow", "sound": "drop_thud", "sound_next": "", "hud": "", "objective": "", "priority": 2},
+	"hoist_tap": {"group": "event", "color": Palette.SANDSTONE, "shape": "bar", "sound": "clank", "sound_next": "", "hud": "", "objective": "", "priority": 1},
 	"hoist_miss": {"group": "event", "color": Palette.SANDSTONE, "shape": "bar", "sound": "hoist_miss", "sound_next": "", "hud": "", "objective": "", "priority": 1},
 	"hoist_nudge": {"group": "event", "color": Palette.SANDSTONE, "shape": "chevron", "sound": "hoist_nudge", "sound_next": "", "hud": "", "objective": "", "priority": 1},
 	"hoist_creak": {"group": "event", "color": Palette.SANDSTONE, "shape": "wave", "sound": "guard_creak", "sound_next": "", "hud": "", "objective": "", "priority": 2},
@@ -1096,7 +1110,9 @@ const WORLD_ROWS := {
 	"bay_jukebox": {"group": "event", "color": Palette.AMBER, "shape": "wave", "sound": "ui_tick", "sound_next": "lounge_flip", "hud": "", "objective": "", "priority": 1},
 	"bay_marble_note": {"group": "event", "color": Palette.SAND, "shape": "square", "sound": "scrap_tick", "sound_next": "marble_tick_ladder", "hud": "", "objective": "", "priority": 1},
 	"bay_pins": {"group": "event", "color": Palette.SAND, "shape": "burst", "sound": "hit_thwack", "sound_next": "pins_crash", "hud": "", "objective": "", "priority": 1},
+	"sign_knocked": {"group": "event", "color": Palette.SAND, "shape": "burst", "sound": "destructible_wood", "sound_next": "", "hud": "", "objective": "", "priority": 1},
 	"wheel_knocked": {"group": "event", "color": Palette.STEEL, "shape": "burst", "sound": "destructible_scrap", "sound_next": "", "hud": "", "objective": "", "priority": 1},
+	"heavy_knocked": {"group": "event", "color": Palette.STEEL, "shape": "burst", "sound": "destructible_steel", "sound_next": "", "hud": "", "objective": "", "priority": 1},
 	"stone_marked": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "destructible_masonry", "sound_next": "", "hud": "", "objective": "", "priority": 1},
 	"camp_answer": {"group": "event", "color": Palette.SAND, "shape": "burst", "sound": "destructible_wood", "sound_next": "", "hud": "", "objective": "", "priority": 1},
 	"lap_started": {"group": "event", "color": Palette.SAND, "shape": "chevron", "sound": "ui_tick", "sound_next": "lap_start_tick", "hud": "", "objective": "", "priority": 1},
