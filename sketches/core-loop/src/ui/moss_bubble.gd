@@ -85,6 +85,8 @@ var _game
 var _exchange: Array = []
 var _exchange_index := 0
 var _exchange_held := false
+# Whether the line that was taken down last had been up long enough to be read.
+var _was_read := false
 var _zones_played := {}
 var _acts_played := {}
 var _intros_played := {}
@@ -533,6 +535,8 @@ func _end_exchange(flush := true) -> void:
 func _clear_line() -> void:
 	if _tween != null:
 		_tween.kill()
+	if visible:
+		_was_read = _clock >= _hold
 	_hold = 0.0
 	_fading = false
 	text = ""
@@ -727,7 +731,15 @@ func open_for_line(urgent: bool, in_fight := false, past_marks := false) -> bool
 		return false
 	var opening = _game.get("opening")
 	return _game.flow.in_play() and not _waits(urgent or (in_fight and not past_marks)) and not _reading() and not (opening != null and opening.live) \
-		and not visible and (urgent or _exchange.is_empty() and _no_intro_due() and _hello_due == 0 and not _card_waiting())
+		and not visible and (urgent or _exchange.is_empty() and _no_intro_due() and _hello_due == 0 \
+			and (not _card_waiting() or _first_words_due()))
+
+
+# A pilot's first words go before a find that only waits: after a fight those come one behind the other, until
+# the next fight is there.
+func _first_words_due() -> bool:
+	var lines = _game.ctx.get("lines") if _game != null and _game.get("ctx") != null else null
+	return lines != null and lines.has_method("first_words_due") and lines.first_words_due()
 
 
 # Whether a line with no later chance may start now, if it takes `needs` seconds to read. A ride does not hold it off.
@@ -994,6 +1006,11 @@ func still_up(words: String) -> bool:
 
 func greeting() -> bool:
 	return visible and mood == "exchange" and _clock < _hold
+
+
+# The hello has been up for as long as it takes to read, whether it is still there or not.
+func greeted() -> bool:
+	return mood == "exchange" and (_clock >= _hold if visible else _was_read)
 
 
 func beat(record: Dictionary) -> void:

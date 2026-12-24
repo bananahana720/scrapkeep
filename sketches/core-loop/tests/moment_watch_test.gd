@@ -8,6 +8,7 @@ const Profile := preload("res://src/core/profile.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const RunFacts := preload("res://src/core/run_facts.gd")
+const LineMemory := preload("res://src/core/line_memory.gd")
 
 # What happens in a run, turned into moments (moment_watch.gd), and what is kept from run to
 # run. The game around it is stood in for; the run state, profile and event bus are real.
@@ -19,7 +20,7 @@ const RunFacts := preload("res://src/core/run_facts.gd")
 #   --plant-no-farewell     a fallen boss is left without a last word
 #   --plant-fresh-clock    the Warden's dry spell starts over whenever the ball leaves
 #   --plant-no-hello-rest  a pilot's first words are timed from when the hello went up
-#   --plant-full-first-rest  a first run's opening sits out a full rest after the hello
+#   --plant-full-first-rest  a pilot's first words sit out a full rest after the hello, read or cut
 
 const DIR := "user://moment_watch_test"
 const HZ := [60.0, 90.0, 120.0]
@@ -102,6 +103,8 @@ class Drawer extends RefCounted:
 	var fighting := false
 	# Seconds the crew's hello stays up to be read.
 	var hello := 0.0
+	var hello_cut := false
+	var dismissed := 0
 
 	func open_for_line(_urgent: bool, _in_fight := false, _past_marks := false) -> bool:
 		return true
@@ -128,6 +131,16 @@ class Drawer extends RefCounted:
 
 	func greeting() -> bool:
 		return hello > 0.0
+
+	func greeted() -> bool:
+		return hello <= 0.0 and not hello_cut
+
+	func dismiss_exchange() -> void:
+		dismissed += 1
+
+	func cut_hello() -> void:
+		hello = 0.0
+		hello_cut = true
 
 	func in_combat() -> bool:
 		return fighting
@@ -163,8 +176,10 @@ class NoHelloRest extends Watch:
 
 
 class FullFirstRest extends Watch:
-	func _hello_rest() -> float:
-		return 0.0
+	func _on_said(mood: String) -> void:
+		super(mood)
+		if mood == "exchange":
+			director.spoke()
 
 
 class NoFarewell extends Watch:
@@ -743,24 +758,47 @@ func _opening() -> void:
 		_t.eq("the next run brings the first line unless it was up for its whole time, %.1f s" % at,
 			after_it[2].lines.slice(0, 1), next[at])
 
-	# The crew's hello is slow to be read: the pilot's first words leave their rest after it. In the
-	# player's very first run that rest is short.
-	var met := _game(_profile("hello_first"), null, "pylon_engineer", ["opening"])
-	met[2].hello = 20.0
-	met[2].said.emit("exchange")
-	_play(met, 30.0, 0.1)
-	_t.eq("a first run's opening still waits after the hello is read", met[2].lines, [])
-	_play(met, 6.0, 0.1)
-	_t.eq("and follows it soon", met[2].lines.slice(0, 1), ["open.0"])
-	var lost := _profile("hello_later")
-	lost.add_stat("deaths", 1)
-	var later := _game(lost, null, "runner_gunner", ["opening"])
-	later[2].hello = 20.0
-	later[2].said.emit("exchange")
-	_play(later, 49.0, 0.1)
-	_t.eq("in a later run a pilot's first words wait a full rest", later[2].lines, [])
-	_play(later, 30.0, 0.1)
-	_t.eq("and are then said too", later[2].lines.slice(0, 1), ["their.0"])
+	# The crew's hello is slow to be read: the pilot's first words leave a short rest after it, whoever rode
+	# before, and in a later run too while they are still owed.
+	var ridden := _profile("hello_other")
+	ridden.add_stat("deaths", 1)
+	var again := _profile("hello_later")
+	again.add_stat("deaths", 1)
+	var once := LineMemory.blank()
+	once.runs = 1
+	once.pilot_runs = {"rivet": 1}
+	again.set_memory(once)
+	for start in [["a new game", _profile("hello_first"), "pylon_engineer", "open.0"], ["another pilot", ridden, "runner_gunner", "their.0"],
+			["a later run", again, "runner_gunner", "their.0"]]:
+		var met := _game(start[1], null, start[2], ["opening"])
+		met[2].hello = 20.0
+		met[2].said.emit("exchange")
+		_play(met, 23.5, 0.1)
+		_t.eq("%s: the first words wait after the hello is read" % start[0], met[2].lines, [])
+		_play(met, 1.0, 0.1)
+		_t.eq("%s: and follow it soon" % start[0], met[2].lines.slice(0, 1), [start[3]])
+
+	# A fight takes the hello down before it can be read: it stays away, and the pilot is next.
+	var broken := _game(_profile("hello_cut"), null, "runner_gunner", ["opening"])
+	broken[2].hello = 40.0
+	broken[2].said.emit("exchange")
+	_play(broken, 20.0, 0.1)
+	broken[2].cut_hello()
+	broken[2].fighting = true
+	_play(broken, 1.0, 0.1)
+	_t.eq("a hello the fight took down is given up", broken[2].dismissed, 1)
+	broken[2].fighting = false
+	_play(broken, 1.0, 0.1)
+	_t.eq("a cut hello has its rest", broken[2].lines, [])
+	_play(broken, 1.5, 0.1)
+	_t.eq("and the pilot's first words come soon after it", broken[2].lines.slice(0, 1), ["their.0"])
+	var carded := _game(_profile("hello_aside"), null, "runner_gunner", ["opening"])
+	carded[2].hello = 20.0
+	carded[2].said.emit("exchange")
+	_play(carded, 1.0, 0.1)
+	carded[2].cut_hello()
+	_play(carded, 1.0, 0.1)
+	_t.eq("one that only gave way to a card is not", carded[2].dismissed, 0)
 
 	# Another pilot's runs from the first quiet stretch to the last without a launch.
 	var other := _game(_profile("other_opening"), null, "runner_gunner", ["opening"])

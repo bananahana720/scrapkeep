@@ -4,16 +4,23 @@ extends SceneTree
 # A pilot's first words, in a real start through the menu and the launch take, in the parks a player gets, with a
 # ball that never stops. Sable starts from an empty save. The others join later, so their save has one run in it.
 #   --only=sable   plays one of them
+#   --part=ride    plays only the plain ride below, --part=staged everything else
+#   - A plain ride, with the park's own machines and nothing staged: the stick is held forward from the drop. The first
+#     words are up by second 25 in a new game and by second 40 for the others, or 5 seconds after the fight on then.
 #   - Once they are up they stay for their whole time, though a fight begins 0.3 s later, a Warden is sighted whose
 #     crew has something to say, messages come in, of which the needed one then waits, and a warning asks for the
 #     screen on every frame.
 #   - With a fight on from the start they wait for it, and come in the calm after it. That is played round one spot with
 #     no other machine about: the way down the park ends at its edge, where the test's own machine has no ground.
+#     A find's card that has only asked for the screen comes after them.
 #   - A save whose first run ended after 5 seconds, or under the first line, hears that line in the next.
 #   - They are said once. Only when a scene that wants everybody quiet took them down do they come again.
 #
 # PLANT --plant-like-any-line -> [Sable: the line stands to the end, whatever begins]
 # PLANT --plant-no-fight -> [Sable waits while the fight is on]
+# PLANT --plant-old-rest -> [Sable: the first words of a plain ride are up in time]
+# PLANT --plant-old-rest -> [Rivet: the first words of a plain ride are up in time]
+# PLANT --plant-old-rest -> [Cannon: the first words of a plain ride are up in time]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -38,8 +45,14 @@ const LANDED_S := 3.0
 const ROUND_M := 25.0
 const AGAIN_S := 45.0
 const FRAME_S := 0.05
+const RIDE_WITHIN_S := {"Sable": 25.0}
+const RIDE_AT_LATEST_S := 40.0
+const AFTER_FIGHT_S := 5.0
+const RIDE_LOST_S := 150.0
+const STUCK_S := 1.0
 const MESSAGE := "A message in the meantime"
 const LESSER := "A lesser message"
+const FIND := "find:test"
 # No warning waits longer than this behind the words.
 const DANGER_WITHIN_S := 8.0
 
@@ -54,6 +67,8 @@ var _messages: Array[String] = []
 var _machine: Node3D
 # The spot the ball is kept round, once there is one.
 var _home := Vector3.INF
+# A find's card asks for the screen on every frame, and keeps it once it has it.
+var _find_asks := false
 
 
 func _initialize() -> void:
@@ -137,6 +152,8 @@ func _play_frame() -> void:
 	if _home.is_finite():
 		_stay_round_home()
 	_game.events.pressure_changed.emit(0.85 if _fighting else 0.0)
+	if _find_asks and _game.ctx.screen_busy.may_show(FIND):
+		_game.ctx.screen_busy.claim(FIND, ScreenBusy.Rank.FIND)
 	if _fighting and is_instance_valid(_machine):
 		_machine.global_position = ball.shown_position() + Vector3(20.0, 2.0, 0.0)
 	await process_frame
@@ -192,7 +209,10 @@ func _stands(disturbed: bool) -> Array:
 
 func _run() -> void:
 	var only := ""
+	var part := ""
 	for word in OS.get_cmdline_user_args():
+		if word.begins_with("--part="):
+			part = word.trim_prefix("--part=")
 		if word.begins_with("--only="):
 			only = word.trim_prefix("--only=")
 	_game = Game.new()
@@ -216,6 +236,12 @@ func _run() -> void:
 	_t.check("the longest first line is gone before a warning or a Warden's name has waited too long",
 		longest < minf(DANGER_WITHIN_S, FlourishPlayer.QUEUE_WAIT), "%.2f s" % longest)
 	_t.eq("an empty save opens one pilot", open, ["Sable"])
+	if part != "staged":
+		for index in pilots:
+			await _plain_ride(index, pilots[index])
+	if part == "ride":
+		quit(_t.verdict())
+		return
 	for index in pilots:
 		await _under_attack(index, pilots[index])
 		await _after_the_fight(index, pilots[index])
@@ -224,6 +250,35 @@ func _run() -> void:
 		await _lost_early(index, pilots[index], false)
 	await _lost_early(pilots.keys()[0], pilots.values()[0], true)
 	quit(_t.verdict())
+
+
+# Nothing is staged: the park's own machines, the stick held forward, and a turn only where the ball stands still.
+func _plain_ride(index: int, who: String) -> void:
+	await _start(index)
+	_game.ctx.calm = false
+	var told: Array[String] = []
+	_bubble.said.connect(func(mood: String): told.append("%.1f %s up" % [_clock, mood]))
+	var due: float = RIDE_WITHIN_S.get(who, RIDE_AT_LATEST_S)
+	var fighting := false
+	var stuck := 0.0
+	while _picked.is_empty() and _clock <= due and _clock < RIDE_LOST_S and _game.flow.in_play():
+		var speed: float = _game.player.planar_velocity().length()
+		stuck = stuck + _game.get_process_delta_time() if speed < SLOW else 0.0
+		var turning := stuck > STUCK_S and fmod(stuck, 2.0 * STUCK_S) > STUCK_S
+		_game.player.source.hold = {"move": Vector2(1.0, 0.0) if turning else Vector2(0.0, 1.0)}
+		# A full rest, begun anew for as long as the hello stands.
+		if T.plant_active("--plant-old-rest") and _bubble.greeting():
+			_game.ctx.lines.director.spoke()
+		await process_frame
+		_clock += _game.get_process_delta_time()
+		if _bubble.in_combat() != fighting:
+			fighting = not fighting
+			told.append("%.1f fight %s, %.0f m/s" % [_clock, "on" if fighting else "over", speed])
+		if fighting and _clock >= due - FRAME_S:
+			due = _clock + AFTER_FIGHT_S
+	_t.check("%s: the first words of a plain ride are up in time" % who, not _picked.is_empty(),
+		"at %.1f s, due by %.1f, %s" % [_clock, due, ", ".join(told)])
+	await _end()
 
 
 func _under_attack(index: int, who: String) -> void:
@@ -256,8 +311,11 @@ func _after_the_fight(index: int, who: String) -> void:
 	_t.check("%s: and the machine was there all the while" % who, T.plant_active("--plant-no-fight") or _machine.is_in_group("enemy"))
 	_fight(false)
 	var from := _clock
+	_find_asks = true
 	var came := await _until_opening(CALM_WITHIN_S)
-	_t.check("%s speaks in the calm after it" % who, came, "%.1f s after it" % (_clock - from))
+	_find_asks = false
+	_t.check("%s speaks in the calm after it, before a find that waits" % who, came, "%.1f s after it" % (_clock - from))
+	_game.ctx.screen_busy.done(FIND)
 	if came:
 		var up: Array = await _stands(true)
 		_t.check("%s: and that line stands to the end too" % who, up[0] >= up[1] - FRAME_S, "%.2f s of %.2f" % up)
