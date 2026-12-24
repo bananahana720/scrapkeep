@@ -5,7 +5,7 @@ const Worlds := preload("res://src/core/worlds.gd")
 
 # A piece of the boss counts until it is gone: a crack shows in it and takes nothing off its length.
 # The bar of a begun fight stays until it is won or the ball has left the place, in the picture or not;
-# a rogue's goes with the rogue.
+# a rogue's goes with the rogue. A machine that holds its plate keeps a seen one until it is gone.
 
 var _t := preload("res://tests/support/t.gd").new("ui_boss_plate_piece_test")
 
@@ -39,6 +39,14 @@ class Machine:
 
 	func posture() -> float:
 		return 0.0
+
+
+class Holder:
+	extends Machine
+	var holds := true
+
+	func holds_its_plate() -> bool:
+		return holds
 
 
 func _initialize() -> void:
@@ -92,6 +100,18 @@ func _initialize() -> void:
 	_t.check("the last blow is seen on the empty bar", plate.in_mind() and plate.health() == 0.0)
 	plate.watch(true, 0.2)
 	_t.check("then the bar goes, though the beaten machine is still in the picture", not plate.in_mind())
+	var holder := Holder.new()
+	holder.set_meta("plate_name", "Holder")
+	root.add_child(holder)
+	plate.bind(holder)
+	plate.watch(false, 0.1)
+	_t.check("one that holds its plate has none before it was seen", not plate.in_mind())
+	plate.watch(true, 0.1)
+	plate.watch(false, BossPlate.SEEN_SECONDS * 20.0)
+	_t.check("seen once, it keeps it out of the picture", plate.in_mind())
+	holder.holds = false
+	plate.watch(false, 0.1)
+	_t.check("and no longer once it lets go", not plate.in_mind())
 	plate.bind(machine, FightPhases.mini("machine", "machine"))
 	plate.watch(true, BossPlate.EMPTY_SECONDS * 2.0)
 	_t.check("a boss with phases keeps its plate between two of them", plate.in_mind())

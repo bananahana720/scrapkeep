@@ -4,7 +4,7 @@ extends SceneTree
 # The gate crane answers a ball that comes by in three ways, each once, at 60, 90 and 120 Hz: a near miss (its
 # signal `missed`, nothing lost), a graze too slow to be a blow (`grazed`, nothing lost) and a ram (counted and
 # felt). Whatever hurts it is a blow: a graze is only a touch that takes nothing off its bar, open or shut. A blow
-# is never held back: one just after a graze counts in full.
+# is never held back: one just after a graze counts in full. The fastest the ball comes counts into an open one too.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -26,6 +26,8 @@ const GRAZE_MPS := 5.0
 # Just over the ball's ram speed, and short of a good ram.
 const RAM_MPS := 8.3
 const HIT_MPS := 20.0
+# What a swing on its hook throws the ball by at.
+const FAST_MPS := 36.0
 
 var _game
 var _crane_node
@@ -65,6 +67,7 @@ func _run() -> void:
 		await _slow_ram(hz, true)
 		await _hit(hz)
 		await _graze_then_hit(hz)
+		await _fast_into_open(hz)
 	Engine.physics_ticks_per_second = usual
 	_game.free()
 	await physics_frame
@@ -154,6 +157,15 @@ func _hit(hz: int) -> void:
 	var hp: float = _crane_node.hp
 	await _ride(HIT_MPS, 1.0)
 	_answers(hz, "a ram", 0, 0, 1, hp)
+	_crane_node.free()
+
+
+func _fast_into_open(hz: int) -> void:
+	await _crane()
+	_crane_node.begin_act(_crane_node.Act.OPEN)
+	var hp: float = _crane_node.hp
+	await _ride(FAST_MPS, 0.0)
+	_answers(hz, "%.0f m/s while it is open" % FAST_MPS, 0, 0, 1, hp)
 	_crane_node.free()
 
 

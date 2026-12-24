@@ -44,6 +44,18 @@ const PASS := {"gap": 1.5, "mps": 10.0, "rest_s": 1.5, "after_ring_s": 0.5}
 const HOOK_REST := Vector3(0.0, 0.6, -6.9)
 const LEAF_REST := Vector3(0.0, -1.06, -6.9)
 const JIB_TIP := Vector3(0.0, 3.1, -6.9)
+# Under this height on its body are its feet, the base it stands on: they are beside the ball and not before the lens,
+# so they stay drawn when the rest of it goes near the lens. Nothing further out than FOOT_REACH belongs to them.
+const FOOT_TOP := -2.3
+const FOOT_REACH := 2.3
+const CUT := &"cut_at_feet"
+# Its outline as it is drawn, in its own space at full size: the corners of its feet first, its boom's tip and the leaf
+# on its hook. The boxes of its feet are off while it flies, so the sweep of its body does not see them.
+const OUTLINE: Array[Vector3] = [Vector3(-1.9, -3.6, -2.2), Vector3(1.9, -3.6, -2.2), Vector3(-1.9, -3.6, 2.2),
+	Vector3(1.9, -3.6, 2.2), Vector3(0.0, 3.1, -7.2), Vector3(0.0, -3.46, -7.07)]
+# In flight none of it comes between a trough's walls lower than this over the higher edge, asked every so far.
+const OVER_EDGE_M := 0.5
+const OUTLINE_EVERY_M := 2.0
 const TILT := 1.15
 const REEL := 0.5
 # Its hanging leaf rammed: a real hit, and it takes that long to find its balance. As long the ball rolls on past it.
@@ -261,11 +273,48 @@ func may_leap_to(to: Vector3, least := 0.0, from := 0.0) -> bool:
 # How long the flight there takes to pass clear: as asked, or on a higher arc in more beats, as far as a leap ever
 # takes. INF where the highest still meets a tight place.
 func clear_seconds(to: Vector3, seconds: float, from := 0.0) -> float:
+	var highest := float(FISH.leap_longest)
 	while meets_shut(to, seconds, from):
-		if seconds >= float(FISH.leap_longest):
+		if seconds >= highest:
 			return INF
-		seconds = minf(seconds + beat(), float(FISH.leap_longest))
-	return seconds
+		seconds = minf(seconds + beat(), highest)
+	if not hangs_into_a_trough(to, seconds):
+		return seconds
+	# Its drawn parts hang lower than its body is swept. Asking costs too much to try every arc: the highest one is left.
+	if seconds < highest and not meets_shut(to, highest, from) and not hangs_into_a_trough(to, highest):
+		return highest
+	return INF
+
+
+# Whether the flight there takes any of its drawn outline between a trough's walls and under the higher edge. One that
+# starts there may get out of it, but not go back, and none may end there.
+func hangs_into_a_trough(to: Vector3, seconds: float) -> bool:
+	var troughs := get_tree().get_nodes_in_group(SHUT_PLACES).filter(func(place): return place.has_method("under_edge"))
+	if troughs.is_empty():
+		return false
+	var turned := Basis(Vector3.UP, rotation.y).scaled(Vector3.ONE * site_scale)
+	var flat := Vector2(to.x - global_position.x, to.z - global_position.z).length()
+	var steps := maxi(1, ceili(flat / OUTLINE_EVERY_M))
+	var got_out := false
+	var inside := false
+	for k in steps + 1:
+		var at := global_position if k == 0 else (to if k == steps else _on_the_way(to, seconds, k / float(steps)))
+		inside = _outline_in(troughs, at, turned)
+		if inside and got_out:
+			return true
+		got_out = got_out or not inside
+	return inside
+
+
+# A part over the trough counts at the height of the lowest one too: the whole of it goes over, or none of it.
+func _outline_in(troughs: Array, at: Vector3, turned: Basis) -> bool:
+	var low := at.y + (turned * OUTLINE[0]).y - OVER_EDGE_M
+	for part in OUTLINE:
+		var place := at + turned * part
+		for trough in troughs:
+			if trough.under_edge(Vector3(place.x, low, place.z)) > 0.0 or trough.under_edge(place) > 0.0:
+				return true
+	return false
 
 
 # Knocked or come down where it takes no place: it leaps out again as soon as it can. A blow already marked
@@ -312,13 +361,16 @@ func _step_out() -> void:
 func way_out_of_shut() -> Vector3:
 	var ball := _ball()
 	for reaches in FISH.out_reaches:
-		var best := Vector3.INF
+		var spots: Array[Vector3] = []
 		for i in int(FISH.down_ways):
 			var spot := _on_ground(global_position + Vector3.FORWARD.rotated(Vector3.UP, TAU * i / float(FISH.down_ways)) * reach_m() * float(reaches))
-			if _gets_to(spot) and not _crosses(spot, ball) and may_leap_to(spot, 0.0, float(FISH.lands_from)) and (not best.is_finite() or spot.distance_squared_to(ball) > best.distance_squared_to(ball)):
-				best = spot
-		if best.is_finite():
-			return best
+			if _gets_to(spot) and not _crosses(spot, ball):
+				spots.append(spot)
+		# Asking about a flight costs: the furthest first, and no more than until one will do.
+		spots.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(ball) > b.distance_squared_to(ball))
+		for spot in spots:
+			if may_leap_to(spot, 0.0, float(FISH.lands_from)):
+				return spot
 	return Vector3.INF
 
 
@@ -1245,6 +1297,14 @@ func _carry() -> void:
 		_load = null
 
 
+# What hangs on its hook. The boiler keeps its shadow, as everything does that is gone near the lens.
+func _show_hung(shown: bool) -> void:
+	if _boiler != null:
+		_boiler.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shown else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	if is_instance_valid(_load):
+		_load.visible = shown
+
+
 # What it carries just now, if that is one of the others.
 func carries() -> Node3D:
 	return _load if is_instance_valid(_load) else null
@@ -1262,6 +1322,7 @@ func _drop_load(landed: bool, hit := false) -> void:
 	_load = null
 	if not is_instance_valid(body):
 		return
+	body.visible = true
 	# It comes down where the ball is. Until the two are clear of each other the ball rolls through.
 	if target.get("exceptions") != null:
 		target.exceptions.release(body)
@@ -1312,9 +1373,11 @@ func _step_leave(delta: float) -> void:
 			_clock -= beat()
 
 
-# Straight away from the ball, or as near to that as it may come down.
+# Beaten, it goes on ahead the way the ball rolls, where it is seen going. Otherwise, and from a ball that stands,
+# straight away from it. Or as near to that as it may come down.
 func _leave_spot() -> Vector3:
-	var out := -_flat_to_ball()
+	var rolls: Vector3 = target.planar_velocity()
+	var out := rolls if fight_share() <= 0.0 and rolls.length() >= ROLLING else -_flat_to_ball()
 	out = out.normalized() if out.length() > 0.5 else global_basis.z
 	for share in [1.0, 0.7]:
 		for degrees in [0.0, 30.0, -30.0, 60.0, -60.0, 90.0, -90.0, 130.0, -130.0]:
@@ -1359,9 +1422,105 @@ func _tell(moment: String) -> void:
 
 func _build_body() -> void:
 	super._build_body()
+	_stand_its_feet()
 	_build_lamp()
 	for wear in WEARS:
-		_loose.append(_box(wear.size, wear.at, _dress_painted(Palette.solid(wear.tint), 1.6)))
+		var piece := _box(wear.size, wear.at, _dress_painted(Palette.solid(wear.tint), 1.6))
+		if wear.at.y < FOOT_TOP:
+			piece.set_meta(NearLens.OWN_RULE, true)
+			piece.set_meta(NearLens.SOLID, true)
+		_loose.append(piece)
+
+
+# Its hull comes as one mesh. The feet are cut off it, to have a rule of their own near the lens.
+func _stand_its_feet() -> void:
+	if _rig == null:
+		return
+	var hull := _body.find_child(String(MODELS[kind].prefix) + "Hull", true, false) as MeshInstance3D
+	var mesh := hull.mesh as ArrayMesh
+	# Kept on the mesh it was cut from: every crane wears the same one.
+	if not mesh.has_meta(CUT):
+		mesh.set_meta(CUT, _cut_at_feet(mesh))
+	var halves: Array = mesh.get_meta(CUT)
+	var feet := hull.duplicate() as MeshInstance3D
+	feet.name = "CraneFeet"
+	feet.mesh = halves[0]
+	hull.mesh = halves[1]
+	feet.set_meta(NearLens.OWN_RULE, true)
+	feet.set_meta(NearLens.SOLID, true)
+	hull.add_sibling(feet)
+
+
+# [the solid parts that are wholly feet, all the others]
+static func _cut_at_feet(mesh: ArrayMesh) -> Array[ArrayMesh]:
+	var arrays := mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	# Corners at one place are one, so that a solid part holds together.
+	var welded := {}
+	var spot: Array[int] = []
+	for point in points:
+		spot.append(welded.get_or_add(point.snappedf(0.001), welded.size()))
+	var up: Array = range(welded.size())
+	var of := func(i: int) -> int:
+		while up[i] != i:
+			up[i] = up[up[i]]
+			i = up[i]
+		return i
+	for t in range(0, index.size(), 3):
+		for k in [1, 2]:
+			up[of.call(spot[index[t + k]])] = of.call(spot[index[t]])
+	var other := {}
+	for i in points.size():
+		if points[i].y > FOOT_TOP or absf(points[i].z) > FOOT_REACH:
+			other[of.call(spot[i])] = true
+	var feet := PackedInt32Array()
+	var rest := PackedInt32Array()
+	for t in range(0, index.size(), 3):
+		var corners := index.slice(t, t + 3)
+		if other.has(of.call(spot[index[t]])):
+			rest.append_array(corners)
+		else:
+			feet.append_array(corners)
+	return [_only(mesh, arrays, feet), _only(mesh, arrays, rest)]
+
+
+# A mesh of these triangles of `mesh`, with the corners they use and no others.
+static func _only(mesh: ArrayMesh, arrays: Array, triangles: PackedInt32Array) -> ArrayMesh:
+	var moved := {}
+	var index := PackedInt32Array()
+	for corner in triangles:
+		index.append(moved.get_or_add(corner, moved.size()))
+	var count: int = arrays[Mesh.ARRAY_VERTEX].size()
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	for slot in Mesh.ARRAY_MAX:
+		if slot == Mesh.ARRAY_INDEX or typeof(arrays[slot]) == TYPE_NIL or arrays[slot].is_empty():
+			continue
+		var from: Variant = arrays[slot]
+		var wide: int = from.size() / count
+		var to: Variant = from.slice(0, 0)
+		for corner: int in moved:
+			to.append_array(from.slice(corner * wide, (corner + 1) * wide))
+		out[slot] = to
+	out[Mesh.ARRAY_INDEX] = index
+	var part := ArrayMesh.new()
+	part.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out, [], {}, mesh.surface_get_format(0) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+	part.surface_set_material(0, mesh.surface_get_material(0))
+	return part
+
+
+# Open, it never goes wholly near the lens.
+func shows_while_open() -> bool:
+	return is_weak()
+
+
+# In the air it keeps the way it faces: its flight was asked about with its parts where they are.
+func _pose(delta: float) -> void:
+	var faced := rotation.y
+	super._pose(delta)
+	if _airborne:
+		rotation.y = faced
 
 
 # It burns from the first of the mark until what it threw is down.
@@ -1518,7 +1677,10 @@ func _draw_rope() -> void:
 	if _rope == null:
 		_rope = Rope.new()
 		add_child(_rope)
-	if not _hook_at.is_finite() or _rig == null:
+	# Gone near the lens, it takes its line and what hangs on it along: nothing is left in the air. What it has thrown
+	# flies on to be seen.
+	_show_hung(not gone_at_lens or act == Act.THROW)
+	if not _hook_at.is_finite() or _rig == null or gone_at_lens:
 		_rope.hide_rope()
 		return
 	var tip := _rig.global_transform * JIB_TIP

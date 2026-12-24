@@ -2586,6 +2586,11 @@ func hull_reach() -> float:
 	return maxf(radius, half_height) + 5.0
 
 
+# Whether some of it stays drawn near the lens just now, instead of all going (combat/near_lens.gd).
+func shows_while_open() -> bool:
+	return false
+
+
 # A large part it has laid down away from its body, such as a ramp plate. Null while it carries everything.
 func part_apart() -> Node3D:
 	return null

@@ -5,8 +5,10 @@ extends SceneTree
 # ground and in the Flume's trough: head on, from behind, from the side, off centre and through the gap between
 # its body and the box on its hook. Beside the same line with no crane the ball keeps nine tenths of its speed
 # and keeps its line, comes out the far side, and one pass is one blow, box and body counted as one machine.
+# The crane gives it nothing either: with it the ball never comes out further or faster than without it.
 # On its own it runs every case at the game's 90 steps a second, and head on and from behind at 60 and 120;
-# `-- --all` runs everything at every rate.
+# `-- --all` runs everything at every rate, `-- --speed=6` the rides at that speed alone.
+# Plant: -- --plant-push (the ball is pushed 1 m/s on as it passes the crane).
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -47,6 +49,9 @@ const RUN_UP_M := 16.0
 const PAST_M := 10.0
 # The longest a ride is watched: the slowest needs it to get past.
 const RIDE_S := 9.0
+# What two rides on the same line differ by with nothing to tell them apart.
+const SAME_M := 0.5
+const SAME_MPS := 0.5
 # Flat ground with nothing on it, 45 m before and 25 m after, 6 m to each side.
 const OPEN_AT := Vector2(210.0, 400.0)
 const TROUGH_ON_M := 60.0
@@ -90,6 +95,10 @@ func _run() -> void:
 		await physics_frame
 	_game.player.struck.connect(_on_struck)
 	var all := "--all" in OS.get_cmdline_user_args()
+	var only := 0.0
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--speed="):
+			only = float(argument.get_slice("=", 1))
 	var usual := Engine.physics_ticks_per_second
 	for hz: int in RATES:
 		Engine.physics_ticks_per_second = hz
@@ -97,6 +106,8 @@ func _run() -> void:
 			await physics_frame
 		for row: Array in RUNS:
 			var cases: Array = row[2]
+			if only > 0.0 and not is_equal_approx(row[0], only):
+				continue
 			if all:
 				cases = CASES.keys()
 			elif row[1] != hz:
@@ -104,6 +115,9 @@ func _run() -> void:
 			for place in ["open ground", "in the trough"]:
 				# What the ground alone takes on a line, which the ride with a crane on it is held against.
 				var alone := {}
+				# The first ride down the trough starts what runs in it, and is unlike every later one.
+				if place == "in the trough":
+					await _meet(hz, row[0], place, "head on", {})
 				for case: String in cases:
 					# The trough bends: a line through the gap on the flat is not one there.
 					if case == GAP and place == "in the trough":
@@ -144,16 +158,20 @@ func _meet(hz: int, speed: float, place: String, case: String, alone: Dictionary
 	var crane = await _crane(at, turn) if with_crane else null
 	_game.player.reset_to(from + Vector3.UP * 1.05, way * speed)
 	_game.camera.snap(way)
-	# A stray left over from building the Flume must not stand in for the crane, nor strike a slow ball on its way.
+	# A stray left over from building the Flume, or thrown in there since, must not stand in for the crane, nor strike a
+	# slow ball on its way. Switched off it still can, so it goes.
 	for enemy in get_nodes_in_group("enemy"):
 		if enemy != crane:
-			enemy.process_mode = Node.PROCESS_MODE_DISABLED
+			enemy.remove_from_group("enemy")
+			enemy.queue_free()
 	_struck = 0
 	_struck_mps = INF
 	var entry := 0.0
 	var least := INF
 	var out := Vector3.ZERO
 	var past := false
+	var far := -INF
+	var pushed := not "--plant-push" in OS.get_cmdline_user_args()
 	for tick in int(RIDE_S * hz):
 		# It stands without its own tick: until the first blow it is told the ball's speed afresh.
 		if crane != null and _struck == 0:
@@ -162,6 +180,10 @@ func _meet(hz: int, speed: float, place: String, case: String, alone: Dictionary
 		var ball: Vector3 = _game.player.ball_position()
 		var v: Vector3 = _game.player.planar_velocity()
 		var along := (ball - at).dot(way)
+		far = maxf(far, along)
+		if crane != null and not pushed and along > 0.0:
+			pushed = true
+			_game.player.reset_to(ball, _game.player.state.velocity + way)
 		# The box on its hook hangs ahead of it: the measure starts before the ball can reach that.
 		if entry == 0.0:
 			if along > -10.0:
@@ -174,9 +196,11 @@ func _meet(hz: int, speed: float, place: String, case: String, alone: Dictionary
 			break
 	_t.check(name + ("" if with_crane else "(without it) ") + "the ball comes out the far side", past)
 	if crane != null:
+		print("     %s%.1f m past its middle at %.1f m/s with it, %.1f m at %.1f m/s without it" % [name, far, out.length(), alone.far, alone.out.length()])
 		var off := rad_to_deg(out.angle_to(alone.out))
 		_t.check(name + "it keeps its speed (%.1f at the least, %.1f without it)" % [least, alone.least], least >= KEEPS * alone.least)
 		_t.check(name + "it keeps its line (%.0f degrees off the ride without it)" % off, past and off <= TURNS_DEG)
+		_t.check(name + "it comes out no further and no faster than without it", far <= alone.far + SAME_M and out.length() <= alone.out.length() + SAME_MPS)
 		var blows := 1 if speed >= STRIKES_MPS and case != GAP else 0
 		var good: bool = blows == 1 and speed >= SURE_GOOD_MPS
 		var counted: bool = _struck == blows and crane.good_rams <= blows and (not good or crane.good_rams == 1)
@@ -185,7 +209,7 @@ func _meet(hz: int, speed: float, place: String, case: String, alone: Dictionary
 		_t.check(name + "one pass is one blow at most, and none under ram speed (%d, %d of them good)" % [_struck, crane.good_rams], counted)
 		crane.free()
 		_crane_node = null
-	return {"least": least, "out": out}
+	return {"least": least, "out": out, "far": far}
 
 
 # Put down with the ball far off: the tick that moves it here sweeps its parts round at a great speed. Its

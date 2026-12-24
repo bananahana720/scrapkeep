@@ -1,0 +1,141 @@
+extends SceneTree
+
+const Game := preload("res://src/game.gd")
+const Intent := preload("res://src/movement/intent.gd")
+
+# No flight of the gate crane (combat/rogue_fisher.gd) takes its drawn feet, boom or leaf between the walls of the
+# Flume's trough under the higher edge. It is asked for leaps from beside the trough, to the other side of it and along
+# it, at several places down it and facing several ways. Every leap it allows is flown, and on every tick the drawn
+# mesh itself is measured, far more of it than the crane asks about. It must still allow leaps: how many, over the
+# trough and beside it, is printed.
+# Plant: clear_seconds() takes the first arc its body is clear on, without hangs_into_a_trough().
+
+# How far down from the mouth, how far out from the wall, and every how many of its corners is measured.
+const DOWN_M := [40.0, 90.0, 150.0, 260.0]
+const OUT_M := [12.0, 20.0]
+const FACING := [0.0, PI * 0.5, PI, -PI * 0.5]
+const ALONG_M := 25.0
+const EVERY := 7
+
+var failures := 0
+var game
+var course
+var drawn: Array = []
+var flown := {"over": 0, "beside": 0}
+var refused := {"over": 0, "beside": 0}
+var dipped := 0
+var worst := 0.0
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _check(ok: bool, label: String) -> void:
+	if not ok:
+		failures += 1
+	print("%s %s" % ["PASS" if ok else "FAIL", label])
+
+
+func _run() -> void:
+	game = Game.new()
+	game.test_mode = true
+	game.table = "park"
+	root.add_child(game)
+	while game.flow == null:
+		await physics_frame
+	game.ctx.rng.seed = 31
+	game.player.source = Intent.Scripted.new()
+	game.flow.press_start()
+	game.flow.choose_class(0)
+	game.flow.enter_stage(2, Vector3.ZERO, false)
+	for i in 4:
+		await physics_frame
+	course = game.world.activities.site("surge_run").course
+	while not course.ready_to_ride():
+		await physics_frame
+	game.ctx.calm = true
+	for enemy in get_nodes_in_group("enemy"):
+		enemy.remove_from_group("enemy")
+		enemy.queue_free()
+	await physics_frame
+	var rogue := _crane()
+	await physics_frame
+	for d: float in DOWN_M:
+		for side in [-1.0, 1.0]:
+			for out: float in OUT_M:
+				var from := _beside(d, side, out)
+				for facing: float in FACING:
+					_tries(rogue, "over", from, facing, _beside(d, -side, out))
+					_tries(rogue, "beside", from, facing, _beside(d + ALONG_M, side, out))
+	print("     flown %d over the trough and %d beside it; refused %d and %d" % [flown.over, flown.beside, refused.over, refused.beside])
+	_check(dipped == 0, "on no tick of any flight it allows is a drawn part between the walls under the higher edge (%d ticks, %.1f m at the most)" % [dipped, worst])
+	_check(flown.over > 0, "it still leaps over the trough (%d times)" % flown.over)
+	_check(flown.beside > 0, "and beside it (%d times)" % flown.beside)
+	print("crane_trough_legs_test: %s" % ("PASS" if failures == 0 else "FAIL"))
+	rogue.free()
+	game.free()
+	quit(0 if failures == 0 else 1)
+
+
+func _crane() -> Node3D:
+	var at: Vector3 = _beside(DOWN_M[0], 1.0, OUT_M[1])
+	game.player.reset_to(at + Vector3(0.0, 0.0, -60.0), Vector3.ZERO)
+	var rogue = game.ctx.spawner.spawn_enemy("rogue_crane", at)
+	rogue.set_physics_process(false)
+	rogue.live = func(): return true
+	rogue.meet(1)
+	rogue.take_place({"starts_past_z": 1e9})
+	for part: MeshInstance3D in [rogue.find_child("GateCraneHull", true, false), rogue.find_child("CraneFeet", true, false)]:
+		var points: PackedVector3Array = part.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var some := PackedVector3Array()
+		for i in range(0, points.size(), EVERY):
+			some.append(points[i])
+		drawn.append([part, some])
+	return rogue
+
+
+# Where it stands on the ground this far out from a wall.
+func _beside(d: float, side: float, out: float) -> Vector3:
+	var trough = course.trough
+	var down: float = trough.mouth_m + d
+	var across: Vector3 = (trough.line.tangent(down) * Vector3(1.0, 0.0, 1.0)).normalized().cross(Vector3.UP)
+	var at: Vector3 = trough.line.at(down) + across * side * (trough.half_width(down) + out)
+	at.y = game.ctx.terrain.height(at.x, at.z)
+	return at
+
+
+func _tries(rogue: Node3D, kind: String, from: Vector3, facing: float, to: Vector3) -> void:
+	rogue.global_position = from + Vector3.UP * (rogue.half_height + 0.05)
+	rogue.rotation.y = facing
+	rogue.velocity = Vector3.ZERO
+	var spot := to + Vector3.UP * rogue.half_height
+	if not rogue.may_leap_to(spot):
+		refused[kind] += 1
+		return
+	flown[kind] += 1
+	rogue.begin_act(rogue.Act.LEAP)
+	rogue.leap_to(spot, rogue.seconds_over(spot))
+	rogue.started = true
+	var clear_yet := false
+	var step := 1.0 / Engine.physics_ticks_per_second
+	for tick in 6 * Engine.physics_ticks_per_second:
+		var under := _deepest()
+		if under > 0.0 and clear_yet:
+			dipped += 1
+			worst = maxf(worst, under)
+		clear_yet = clear_yet or under <= 0.0
+		rogue.step_sim(step)
+		# Landed.
+		if not rogue.goes_to.is_finite():
+			break
+	rogue.started = false
+
+
+func _deepest() -> float:
+	var under := 0.0
+	for row: Array in drawn:
+		var at: Transform3D = row[0].global_transform
+		for point: Vector3 in row[1]:
+			under = maxf(under, course.under_edge(at * point))
+	return under

@@ -94,6 +94,11 @@ func in_the_fight() -> bool:
 	return has_arrived and not leaving and not is_dead()
 
 
+# Its name and mark stay with it from where it came down until it is gone, on its way out too (ui/boss_plate.gd).
+func holds_its_plate() -> bool:
+	return has_arrived and not is_dead()
+
+
 # It has come down where it can be fought: now it gets its plate and its mark.
 func _arrive() -> void:
 	if has_arrived:

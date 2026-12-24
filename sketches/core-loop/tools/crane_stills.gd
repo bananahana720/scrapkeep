@@ -91,7 +91,9 @@ func _boiler_stills(rogue: Node3D) -> void:
 # A ball that has stopped inside its body, as it stands for a moment before it is set beside it.
 func _inside_still(rogue: Node3D, way: Vector2) -> void:
 	var look := Vector3(way.x, 0.0, way.y).normalized()
-	var at := _ground(Vector2(rogue.global_position.x, rogue.global_position.z)) + Vector3.UP * 1.05
+	# Both on the flat ground the ball was thrown at from: after its throw it may stand on a wall or a rock.
+	var at := _at
+	rogue.global_position = at + Vector3.UP * (rogue.half_height - 1.05)
 	_game.player.exceptions.hold(rogue)
 	_hold(at, look)
 	await _tick()
@@ -101,6 +103,16 @@ func _inside_still(rogue: Node3D, way: Vector2) -> void:
 		await _tick()
 	_say("ball_inside", rogue, "the ball at the crane's middle, %.1f m from the lens" % _game.camera.cam.global_position.distance_to(at))
 	await _save("ball_inside")
+	# Looking up, as a player would, to have the crane's upper body in the picture.
+	for pitch in [0.0, 0.2, 0.4]:
+		_game.camera.snap(look, pitch)
+		for _i in Engine.physics_ticks_per_second / 2:
+			_hold(at, look)
+			await _tick()
+		var top: Vector3 = rogue.global_position + Vector3.UP * (rogue.half_height + 3.0)
+		_say("ball_inside_up%d" % roundi(pitch * 10.0), rogue, "pitch %.2f, jib pivot on screen %s" % [
+			_game.camera.pitch, _game.camera.cam.unproject_position(top).round()])
+		await _save("ball_inside_up%d" % roundi(pitch * 10.0))
 
 
 func _say(name: String, rogue: Node3D, more: String) -> void:

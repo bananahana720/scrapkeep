@@ -72,6 +72,11 @@ static var _flood_view := Callable()
 # Makes what bakes and shows the timber. Without it the trestle can be run into and is not drawn.
 static var _timber_view := Callable()
 
+# Boxes over the trough's plan, one for each stretch this long and this much wider than its line: outside them a place
+# is nowhere near it.
+const PLAN_EVERY_M := 40.0
+const PLAN_PAD_M := 30.0
+var _near: Array[Rect2] = []
 var model: TroughRide
 var trough: Trough
 
@@ -833,3 +838,21 @@ func _half_middle(i: int, half: int) -> float:
 # not, and what has come down of it is rolled on too.
 func shuts(place: Vector3, body: float) -> bool:
 	return trough.room_inside(place) > -body
+
+
+# How far a place between the walls lies under the higher edge, as the trough stands now (Trough.under_edge). Cheap
+# for a place that is nowhere near, so a whole flight can be asked about.
+func under_edge(place: Vector3) -> float:
+	if _near.is_empty():
+		var d := 0.0
+		while d < trough.total:
+			var next := minf(trough.total, d + PLAN_EVERY_M)
+			var from := trough.line.at(d)
+			var to := trough.line.at(next)
+			_near.append(Rect2(from.x, from.z, 0.0, 0.0).expand(Vector2(to.x, to.z)).grow(PLAN_PAD_M))
+			d = next
+	var flat := Vector2(place.x, place.z)
+	for box in _near:
+		if box.has_point(flat):
+			return trough.under_edge(place, model.fallen)
+	return 0.0

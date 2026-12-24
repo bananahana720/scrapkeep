@@ -28,6 +28,10 @@ const VALUE := &"near_kept"
 const STANDS := &"lens_stand"
 # A part with this mark set to true has a rule of its own near the lens, such as what the player has to hit on a Warden.
 const OWN_RULE := &"own_lens_rule"
+# A part with this mark set to true is drawn however near the lens it is. It still opens round the ball.
+const SOLID := &"lens_solid"
+# This much stays of a machine that says it lies open, however near: the player has to see what to hit.
+const OPEN_SHARE := 0.34
 # Something longer than this is a building, and its ground may be the ball's.
 const STAND_LONGEST := 14.0
 
@@ -39,6 +43,8 @@ class State:
 	var strikes := 0
 	var shown := Vector2(1.0, 0.0)
 	var given := Vector2(1.0, 0.0)
+	# Some of it stays: it lies open.
+	var open := false
 	# What it has laid down away from itself. That stays.
 	var apart: Node3D
 	# What the scene asked of each part when it was hidden, by its id.
@@ -103,6 +109,12 @@ func kept(body: Node3D) -> Vector2:
 func thins(body: Enemy) -> bool:
 	var state: State = _states.get(body.get_instance_id())
 	return state != null and state.shown != Vector2.ZERO
+
+
+# Whether the paint it wears while it thins is to take no account of how near the lens is.
+func at_any_distance(body: Enemy) -> bool:
+	var state: State = _states.get(body.get_instance_id())
+	return state != null and state.open
 
 
 # Whether this part is hidden just now, but for its shadow.
@@ -247,7 +259,9 @@ func _carry(body: Enemy, goes: bool, warns: bool, delta: float) -> void:
 		state = State.new()
 		_states[id] = state
 	state.hold = hold_s if goes else maxf(0.0, state.hold - delta)
-	state.shown.x = move_toward(state.shown.x, 0.0 if state.hold > 0.0 else 1.0, delta / FADE_S)
+	state.open = body.shows_while_open()
+	var low := OPEN_SHARE if state.open else 0.0
+	state.shown.x = move_toward(state.shown.x, low if state.hold > 0.0 else 1.0, delta / FADE_S)
 	state.edge = move_toward(state.edge, 1.0 if warns else 0.0, delta / (EDGE_IN_S if warns else EDGE_OUT_S))
 	state.shown.y = state.edge
 	_show(body, state)

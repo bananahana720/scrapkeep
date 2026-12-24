@@ -7,6 +7,8 @@ const HordeSkin := preload("res://src/combat/horde_skin.gd")
 const Weathered := preload("res://assets/shaders/craft_master_weathering.gdshader")
 const ModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const NearLens := preload("res://src/combat/near_lens.gd")
+# A lens_fade that every distance is beyond.
+const ANY_DISTANCE := Vector2(-2.0, -1.0)
 
 # Keep a small pool of the same opaque paint used for the far silhouettes.
 # Stock materials stay on the scene nodes so attack lamps and hit paints
@@ -63,6 +65,7 @@ func present(bodies: Array, eye: Vector3, ball: Vector3, radius: float, hulls: A
 		var reach: float = body.hull_reach()
 		var ahead := clampf(center.dot(toward), 0.0, distance)
 		var thin := near != null and near.thins(body)
+		var solid := thin and near.at_any_distance(body)
 		# The machine may be out of the way while what it laid down at the ball is not.
 		var apart := body.part_apart()
 		var aside := center.distance_squared_to(toward * ahead) > reach * reach
@@ -76,7 +79,8 @@ func present(bodies: Array, eye: Vector3, ball: Vector3, radius: float, hulls: A
 			if aside and not thin and not laid:
 				continue
 			# A laid down plate fades at the lens too, beside the line to the ball.
-			_consider(piece, eye, ball, toward, distance, radius, seen, ModelKit.LENS_FADE.y if laid else 0.0, thin and not laid)
+			_consider(piece, eye, ball, toward, distance, radius, seen, ModelKit.LENS_FADE.y if laid else 0.0, thin and not laid,
+				solid or piece.get_meta(NearLens.SOLID, false))
 	for part in hulls:
 		_consider(part, eye, ball, toward, distance, radius, seen)
 	clear()
@@ -84,7 +88,7 @@ func present(bodies: Array, eye: Vector3, ball: Vector3, radius: float, hulls: A
 
 
 func _consider(part: GeometryInstance3D, eye: Vector3, ball: Vector3, toward: Vector3, distance: float,
-		radius: float, seen: Dictionary[int, bool], at_lens := 0.0, always := false) -> void:
+		radius: float, seen: Dictionary[int, bool], at_lens := 0.0, always := false, solid := false) -> void:
 	if seen.has(part.get_instance_id()):
 		return
 	if part.layers == 0 or not part.is_visible_in_tree() or (part is MeshInstance3D and part.mesh == null):
@@ -92,7 +96,7 @@ func _consider(part: GeometryInstance3D, eye: Vector3, ball: Vector3, toward: Ve
 	var box := part.global_transform * part.get_aabb()
 	if not always and not (at_lens > 0.0 and box.grow(at_lens).has_point(eye)) and not _crosses(part, box, eye, ball, toward, distance, radius):
 		return
-	if _paint(part):
+	if _paint(part, ANY_DISTANCE if solid else ModelKit.LENS_FADE):
 		var id := part.get_instance_id()
 		_open.erase(id)
 		seen[id] = part.material_override != null or part is MultiMeshInstance3D
@@ -111,7 +115,7 @@ func _crosses(part: GeometryInstance3D, box: AABB, eye: Vector3, ball: Vector3, 
 	return box.grow(margin).intersects_segment(ball, eye) is Vector3
 
 
-func _paint(part: GeometryInstance3D) -> bool:
+func _paint(part: GeometryInstance3D, fade: Vector2) -> bool:
 	var instance := part.get_instance()
 	var source := part.material_override
 	if part is MultiMeshInstance3D and source == null:
@@ -120,7 +124,7 @@ func _paint(part: GeometryInstance3D) -> bool:
 			return false
 		source = mm.mesh.surface_get_material(0)
 	if source != null:
-		var coat := _coat(source)
+		var coat := _coat(source, fade)
 		if not coat.is_valid():
 			return false
 		RenderingServer.instance_geometry_set_material_override(instance, coat)
@@ -130,14 +134,14 @@ func _paint(part: GeometryInstance3D) -> bool:
 		return false
 	var painted := false
 	for i in hull.mesh.get_surface_count():
-		var coat := _coat(hull.get_active_material(i))
+		var coat := _coat(hull.get_active_material(i), fade)
 		if coat.is_valid():
 			RenderingServer.instance_set_surface_override_material(instance, i, coat)
 			painted = true
 	return painted
 
 
-func _coat(source: Material) -> RID:
+func _coat(source: Material, fade: Vector2) -> RID:
 	var weathered: bool = source is ShaderMaterial and source.shader == Weathered
 	if not weathered and not source is BaseMaterial3D:
 		return RID()
@@ -145,6 +149,7 @@ func _coat(source: Material) -> RID:
 		_paints.append(ModelKit.shared_archetype_material("foreground").duplicate())
 	var paint := _paints[_used]
 	_used += 1
+	paint.set_shader_parameter("lens_fade", fade)
 	# Lines and worn edges are the machine's own: none is added and none is lost.
 	paint.set_shader_parameter("single_pass_outline", false)
 	var after := ModelKit.opened_pass(source.next_pass)

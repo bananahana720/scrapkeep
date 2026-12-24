@@ -104,6 +104,7 @@ func active() -> bool:
 func watch(here: bool, delta: float, away_m := 0.0) -> void:
 	var was := in_mind()
 	_seen_left = SEEN_SECONDS if here else maxf(0.0, _seen_left - delta)
+	_begun = _begun or (here and _stays())
 	if not leaves.is_empty():
 		_far = not leaves.closed and away_m > (leaves.back_m if _far else leaves.leave_m)
 		_far_for = _far_for + delta if _far else 0.0
@@ -118,7 +119,13 @@ func watch(here: bool, delta: float, away_m := 0.0) -> void:
 
 # Shown, and not beaten for longer than it takes to see the bar go empty.
 func in_mind() -> bool:
-	return (_seen_left > 0.0 if leaves.is_empty() else _begun) and _empty_for < EMPTY_SECONDS
+	var shown := _seen_left > 0.0 if leaves.is_empty() else _begun
+	return (shown or (_begun and _stays())) and _empty_for < EMPTY_SECONDS
+
+
+# A machine whose plate, once seen, stays with it out of the picture too, until it is gone.
+func _stays() -> bool:
+	return is_instance_valid(_warden) and _warden.has_method("holds_its_plate") and _warden.holds_its_plate()
 
 
 # All its parts are broken. A boss with phases may stand so between two of them.
@@ -478,7 +485,7 @@ func body() -> Node3D:
 
 # What the edge of the picture points at: a rogue only while it fights.
 func foe() -> Node3D:
-	return null if rogue() and _warden.has_method("in_the_fight") and not _warden.in_the_fight() else body()
+	return null if rogue() and _warden.has_method("in_the_fight") and not _warden.in_the_fight() and not _stays() else body()
 
 
 static func phase_color() -> Color:
