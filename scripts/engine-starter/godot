@@ -1,0 +1,99 @@
+#!/bin/sh
+engine='@ENGINE@'
+# Stands in front of the Godot engine on machines where agents work. A tool's start that would use the player's real
+# Scrapkeep saves gets a save folder of its own under the checkout's artifacts/local. Without a checkout it is refused
+# with exit code 78. Everything else goes to the engine as it is. install.sh, beside this file, puts it in place.
+# Runs in dash, zsh and the bash 3.2 of macOS. It must not write to stdout, callers read the engine's.
+set -f
+
+tool='' editor='' project=. next=''
+for arg do
+  if [ "$next" = path ]; then project=$arg next=''; continue; fi
+  case $arg in
+    --version | --help | -h) exec "$engine" "$@" ;;
+    --path) next=path ;;
+    -e | --editor) editor=1 ;;
+    # switches only tools use
+    -s | --script | --headless | headless | Dummy | --check-only | --import | --export-* | --write-movie | --quit | \
+    --quit-after | --fixed-fps | --doctool | --gdscript-docs | --build-solutions | --dump-* | --self-play* | --dev | \
+    --dev-* | --agent-play* | --film-* | --ace-check | --boot-profile | --collect-materials | --hit-log* | \
+    --horde-native* | --live-early-play | --pack-pressure* | --start-drive* | --table* | --trace-loads | \
+    --tune-unruled | --yard* | --begin-stage* | --view-*)
+      [ -n "$tool" ] || tool=$arg ;;
+  esac
+done
+[ -n "$tool" ] || [ -z "${CLAUDECODE:-}${AI_AGENT:-}${CODEX_THREAD_ID:-}${CODEX_SANDBOX:-}${ANTIGRAVITY_AGENT:-}${GEMINI_CLI:-}" ] ||
+  tool="an agent's shell"
+[ -n "$tool$editor" ] || [ ! -f "$project/../../.git" ] || tool='a linked worktree'
+[ -n "$tool" ] || exec "$engine" "$@"
+
+# Another project has saves of its own.
+if [ -f "$project/project.godot" ] && ! grep -q 'app_userdata/core-loop' "$project/project.godot"; then
+  exec "$engine" "$@"
+fi
+
+# Where the engine puts its data. It ignores an XDG_DATA_HOME that is empty or not a full path, and macOS never reads it.
+mac=''
+case ${OSTYPE:-} in darwin*) mac=1 ;; linux*) ;; *) [ "$(uname -s)" != Darwin ] || mac=1 ;; esac
+if [ -n "$mac" ]; then
+  data=${HOME:-}/Library/Application\ Support
+else
+  case ${XDG_DATA_HOME:-} in /*) data=$XDG_DATA_HOME ;; *) data=${HOME:-}/.local/share ;; esac
+fi
+
+# The path without //, /./ and /../, as text.
+tidy() {
+  tidied=''
+  rest=$1/
+  while [ -n "$rest" ]; do
+    part=${rest%%/*} rest=${rest#*/}
+    case $part in
+      '' | .) ;;
+      ..) tidied=${tidied%/*} ;;
+      *) tidied=$tidied/$part ;;
+    esac
+  done
+}
+
+real=''
+tidy "$data/godot/app_userdata/core-loop"
+saves=${tidied#/System/Volumes/Data}
+top=${saves#/} below=${saves#/*/*/}
+case ${top%%/*}/$below in home/.local/share/* | Users/Library/*) real=1 ;; esac
+# For tests: one more folder to be treated as real.
+if [ -n "${SCRAPKEEP_ALSO_REAL_SAVES:-}" ]; then
+  tidy "$SCRAPKEEP_ALSO_REAL_SAVES"
+  case $saves/ in "$tidied"/*) real=1 ;; esac
+fi
+[ -n "$real" ] || exec "$engine" "$@"
+
+root=$(CDPATH='' cd -- "$project" 2>/dev/null && pwd -P) || root=''
+case $root in */sketches/*) root=${root%/sketches/*} ;; esac
+if [ -z "$root" ] || [ ! -e "$root/.git" ]; then
+  if [ -n "$mac" ]; then set_this='HOME'; else set_this='XDG_DATA_HOME'; fi
+  echo "godot: refused ($tool): this start would use the player's real saves. Set $set_this to a full path under your checkout's artifacts/local." >&2
+  exit 78
+fi
+
+homes=$root/artifacts/local/engine-home
+own=$homes/$$
+# exec keeps the process number, so a folder is in use as long as its number is. Older ones go after a day.
+rm -rf "$own"
+find "$homes" -mindepth 1 -maxdepth 1 -type d -name '[0-9]*' -mtime +0 2>/dev/null | while IFS= read -r old; do
+  kill -0 "${old##*/}" 2>/dev/null || rm -rf "$old"
+done
+if [ -n "$mac" ]; then
+  theirs=$HOME/Library/Application\ Support/Godot/export_templates
+  mine=$own/Library/Application\ Support/Godot
+else
+  theirs=${HOME:-}/.local/share/godot/export_templates
+  mine=$own/data/godot
+fi
+mkdir -p "$mine" || exit 78
+case " $* " in *" --export-"*) ln -s "$theirs" "$mine/export_templates" ;; esac
+# All of them on every system, so nothing the caller's session names is left.
+HOME=$own XDG_DATA_HOME=$own/data XDG_CONFIG_HOME=$own/config XDG_CACHE_HOME=$own/cache
+export HOME XDG_DATA_HOME XDG_CONFIG_HOME XDG_CACHE_HOME
+echo "godot: own save folder for this start ($tool): $own" >&2
+exec "$engine" "$@"
+exit 126
