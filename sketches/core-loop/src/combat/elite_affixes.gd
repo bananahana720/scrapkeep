@@ -431,6 +431,35 @@ static func _name_gap(rig: Node3D, ball: Vector3) -> float:
 	return rig.global_position.distance_to(ball) - (NAME_KEEP_M if says else 0.0)
 
 
+# Where a machine's name stands on the screen over the machine itself, empty while it says none.
+static func name_rect(rig: Node3D, cam: Camera3D) -> Rect2:
+	var badge := rig.get_node("ShapeCarrier") as Label3D
+	if not badge.is_visible_in_tree() or cam.is_position_behind(badge.global_position):
+		return Rect2()
+	var font: Font = badge.font if badge.font != null else ThemeDB.fallback_font
+	var size := (font.get_string_size(badge.text, HORIZONTAL_ALIGNMENT_LEFT, -1, badge.font_size) + Vector2.ONE * badge.outline_size) * _name_scale(badge, cam)
+	return Rect2(cam.unproject_position(badge.global_position) - size * 0.5, size)
+
+
+# How far to the right of that place it is drawn now, in screen pixels.
+static func name_shift(rig: Node3D, cam: Camera3D) -> float:
+	var badge := rig.get_node("ShapeCarrier") as Label3D
+	return badge.offset.x * _name_scale(badge, cam)
+
+
+static func shift_name(rig: Node3D, pixels: float, cam: Camera3D) -> void:
+	var badge := rig.get_node("ShapeCarrier") as Label3D
+	var offset := pixels / _name_scale(badge, cam)
+	# A new place draws the letters anew.
+	if absf(offset - badge.offset.x) > 0.25 or offset == 0.0 and badge.offset.x != 0.0:
+		badge.offset.x = offset
+
+
+# Screen pixels for each pixel of the letters: the name is as large on the screen however far its machine is.
+static func _name_scale(badge: Label3D, cam: Camera3D) -> float:
+	return badge.pixel_size * cam.get_viewport().get_visible_rect().size.y * 0.5 / tan(deg_to_rad(cam.fov) * 0.5)
+
+
 static func step_affix_rig(rig: Node3D, delta: float, warn_progress := 0.0, calm := false, flash_guarded := false, ball := Vector3.INF) -> void:
 	if rig == null or not is_instance_valid(rig):
 		return

@@ -36,6 +36,7 @@ const RING := 1.5
 const RING_PAD := 26.0
 const RING_MIN := 88.0
 const EDGE := 12.0
+const ARC_STEPS := 12
 # The bare ball's cage, in metres. Parts and armour can stand out further.
 const CAGE_M := Tuning.RADIUS * 1.32
 # At the screen's edge the picture moves along the ring by up to this much, and takes the other way round
@@ -197,6 +198,27 @@ func rect() -> Rect2:
 	return Rect2(middle - Vector2.ONE * at.disc, Vector2.ONE * at.disc * 2.0)
 
 
+# The picture with its whole arc, as one box.
+func whole_rect() -> Rect2:
+	var box := rect()
+	if not box.has_area():
+		return box
+	var at := shape()
+	for side: float in [-1.0, 1.0]:
+		var ends := _span(at, at.radius, side)
+		for i in ARC_STEPS + 1:
+			box = box.merge(Rect2(at.centre + Vector2.from_angle(lerpf(ends.x, ends.y, float(i) / ARC_STEPS)) * at.radius, Vector2.ZERO).grow(at.stroke * 0.5 + UNDER))
+	return box
+
+
+# Where the arc on one side of the picture begins and ends, in radians.
+static func _span(at: Dictionary, radius: float, side: float) -> Vector2:
+	var turn: float = at.way.angle()
+	var seat: float = at.way.angle_to(at.seat)
+	var skip: float = (at.disc + at.stroke * 0.5 + GAP) / radius
+	return Vector2(turn + seat + side * skip, turn + (seat + side * PI if at.half >= PI else side * maxf(at.half, side * seat + skip + 0.12)))
+
+
 func _draw() -> void:
 	var at := shape()
 	if at.is_empty():
@@ -204,16 +226,12 @@ func _draw() -> void:
 	var there := smoothstep(0.0, IN_S, _age) * (1.0 - smoothstep(seconds() - OUT_S, seconds(), _age))
 	var grow := 1.0 if UiTokens.reduced_motion else lerpf(FROM_SCALE, 1.0, smoothstep(0.0, IN_S, _age))
 	var radius: float = at.radius * grow
-	var turn: float = at.way.angle()
-	var seat: float = at.way.angle_to(at.seat)
 	var stroke: float = at.stroke
 	var under := UNDER * stroke / STROKE
-	var skip: float = (at.disc + stroke * 0.5 + GAP) / radius
 	for side: float in [-1.0, 1.0]:
-		var near := turn + seat + side * skip
-		var far := turn + (seat + side * PI if at.half >= PI else side * maxf(at.half, side * seat + skip + 0.12))
-		_arc(at.centre, radius, near, far, stroke + under, Color(UiTokens.INK, 0.7 * there))
-		_arc(at.centre, radius, near, far, stroke, Color(Palette.HAZARD, there))
+		var ends := _span(at, radius, side)
+		_arc(at.centre, radius, ends.x, ends.y, stroke + under, Color(UiTokens.INK, 0.7 * there))
+		_arc(at.centre, radius, ends.x, ends.y, stroke, Color(Palette.HAZARD, there))
 	var middle: Vector2 = at.centre + at.seat * radius
 	draw_circle(middle, at.disc + (stroke + under) * 0.5, Color(UiTokens.INK, 0.7 * there), true, -1.0, true)
 	draw_circle(middle, at.disc, Color(UiTokens.STEEL_FILL, there), true, -1.0, true)

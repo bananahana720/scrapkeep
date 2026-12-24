@@ -16,6 +16,7 @@ const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const Interactables := preload("res://src/world/interactables.gd")
+const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const BossSpot := preload("res://src/ui/boss_spot.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -85,6 +86,8 @@ const CORNER_ROOM := 12.0
 const GLIDE_RAD_S := PI / 0.25
 const GLIDE_LANDS := 0.35
 const CREW_GAIN_M := 4.0
+# How fast a mark steps aside, in pixels a second.
+const ASIDE_PXS := 1200.0
 # In a fight the lamp is out: the way to go is the machine. While that is out of the picture, its
 # own head stands at the edge. While a fight names a place, that place has the one sign there instead: a wave
 # where the fight sends the player to its water, else the lamp.
@@ -97,12 +100,19 @@ const HEAD_DISC := 29.0
 const HEAD_PX := 42.0
 const NUMBER_FONT := UiTokens.HEADING
 const HEAD_POINT := 14.0
+# While the machine stands open its head has a ring and two arrowheads, as the "hit this now" mark on it does.
+const OPEN_POINT := 26.0
+const OPEN_ARROWS := 11.0
 const HEAD_LIFT_M := 2.0
 # How far from the middle of the part to strike the head's point stays, in metres, and in pixels at least.
 const BESIDE_M := 5.5
 const BESIDE_PX := 40.0
 # Air it asks for on a new side, and does not need on the side it is on.
 const BESIDE_ROOM := 24.0
+# A crew machine in sight and this near leads to itself. Else its number leads to it, through rock too, and stays
+# until the machine has been in plain view for LEAD_STAY_S. The goal's lamp stays as long where it stood in for it.
+const PLAIN_M := Vector2(40.0, 48.0)
+const LEAD_STAY_S := 0.5
 # Metres above the lens for each metre behind it over the ground: from here on a thing out of the picture
 # hangs over the player and its mark stands at the top, and below here it is behind them.
 const OVER_FROM := 3.0
@@ -118,8 +128,12 @@ var objective_icon := ""
 var engaged := false
 # The boss or Warden being fought, null outside a fight.
 var foe: Node3D
+# Its bar stands at the top of the screen.
+var foe_barred := false
 # The open boss carries the "hit this now" mark itself.
 var foe_open := false
+# Whether the machine stands open now, in the picture or not.
+var foe_stands_open := false
 # While a picture explains the machine, its head stands beside it even in plain sight.
 var point_out := false
 var yard_locked := false
@@ -164,9 +178,23 @@ var _edge_latched := {}
 var _breath_bucket := -1
 var _hung := 1.0
 var _foe_away := false
+var _clock_s := 0.0
+var _plain := false
+var _plain_of := 0
+var _hidden_s := -INF
+var _no_badge_s := -INF
+var _lamp_leads := false
 var _water_runs := false
 var _called_at := -INF
-var _hangs_over := false
+var _foe_covered := false
+# What comes before the marks, as the HUD ranks it: {over, corner}, see hud.gd before_marks().
+var before_marks := Callable()
+var _over_marks: Array[Rect2] = []
+# The side a mark went to, by its mark.
+var _aside_side := {}
+var _aside := Vector2.INF
+# Which of the places the lens has passed hang over the player, by their mark. One that goes is forgotten.
+var _over := {}
 var _beside_side := Vector2.ZERO
 var _by_warden := false
 var _left_behind := {}
@@ -642,6 +670,12 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	var groups: Array[Dictionary] = []
 	var next_latched := {}
 	var ball_at: Vector3 = game.player.shown_position()
+	if before_marks.is_valid():
+		var first: Dictionary = before_marks.call()
+		_over_marks.assign(first.over)
+		corner_rects.assign(first.corner)
+	else:
+		_over_marks.assign([ScreenRegions.ball_box(cam, ball_at)])
 	var lit := {}
 	var all := targets()
 	if fighting():
@@ -676,7 +710,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 				"color": color if seen else Color(color, color.a * HIDDEN_ALPHA),
 				"tag": String(target.get("tag", "")) if seen and job else "", "seen": seen, "targets": [target]})
 		elif lit.is_empty() or at.distance_squared_to(ball_at) < lit.m:
-			lit = {"lamp": projected, "m": at.distance_squared_to(ball_at)}
+			lit = {"lamp": projected, "key": key, "m": at.distance_squared_to(ball_at)}
 	_edge_latched = next_latched
 	var room := view_rect(size)
 	var centre := size * 0.5
@@ -720,19 +754,37 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	# Making way for a sign must not push a mark onto the gauge or the tools.
 	for piece in corner_rects:
 		taken.append(piece.grow(CORNER_ROOM))
+	var over_now := {}
+	for target in away:
+		if _is_behind(cam, target.at):
+			over_now[_latch_key(target)] = _hangs_over(cam, target)
 	if fighting():
 		# `all` holds what the fight wants now: no place while it names none, or while the machine lies open.
 		var sent := all.any(func(target): return target.has("go"))
 		away = away.filter(func(target): return target.has("go") and next_latched.has(_latch_key(target)))
 		var water = foe.where_open() if sent and is_instance_valid(foe) and foe.has_method("where_open") else null
 		_sign_water(away, water)
+		var badge := not sent and _wants_badge(cam, ball_at)
 		if sent:
 			_foe_away = false
+			_foe_covered = false
 		else:
-			var head := _foe_mark(cam, screen, inner_screen)
+			var head := _foe_mark(cam, screen, inner_screen, point_out or badge)
 			if not head.is_empty():
 				away.append(head)
-		if away.is_empty() and point_out and is_instance_valid(foe) and (not sent or (water != null and in_picture(foe, size, false))):
+				taken.append(ScreenRegions.ball_box(cam, ball_at))
+			_foe_covered = not badge and is_instance_valid(foe) and away.is_empty() and not foe_open and _behind_ball(cam, ball_at)
+			if badge:
+				var beside := _head_beside(cam, view, taken, ball_at, true) if head.is_empty() and foe_barred else {}
+				if head.is_empty() and beside.is_empty():
+					_no_badge_s = _clock_s
+				if _clock_s - _no_badge_s < LEAD_STAY_S:
+					return _lamp_instead(size)
+				# One direction: what else is marked waits.
+				out.clear()
+				if not beside.is_empty():
+					out.append(beside)
+		if _foe_covered or away.is_empty() and point_out and not badge and is_instance_valid(foe) and (not sent or (water != null and in_picture(foe, size, false))):
 			var beside := _head_beside(cam, view, taken, ball_at)
 			if not beside.is_empty():
 				out.append(beside)
@@ -742,8 +794,9 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		if strength > 0.0:
 			# In whole pixels: a lamp that hangs still is not drawn again.
 			var scaled := lamp_scale(far)
-			out.append({"lamp": Vector2(clampf(lit.lamp.x, view.position.x, view.end.x), view.position.y + LAMP_SIZE.y * scaled * 0.5).round(),
-				"strength": snappedf(strength, 0.02), "scale": scaled})
+			var hangs := Vector2(clampf(lit.lamp.x, view.position.x, view.end.x), view.position.y + LAMP_SIZE.y * scaled * 0.5)
+			var aside := _step_aside(view, hangs, lamp_box(hangs, scaled), taken, lit.key)
+			out.append({"lamp": (hangs + aside).round(), "aside": aside, "strength": snappedf(strength, 0.02), "scale": scaled})
 		away.clear()
 	elif not away.is_empty():
 		away = [_one_lead(away, ball_at)]
@@ -752,8 +805,10 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	for target in away:
 		var at: Vector3 = target["at"]
 		var dir: Vector2
-		if cam.is_position_behind(at) or _metres_behind(cam, at) > 0.0:
-			dir = _way_behind(cam, at)
+		if _is_behind(cam, at):
+			# The one that is drawn has the last word where several places share a mark.
+			over_now[_latch_key(target)] = _hangs_over(cam, target)
+			dir = _way_behind(cam, at, over_now[_latch_key(target)])
 			if dir.length() < 0.001:
 				dir = Vector2.DOWN
 		else:
@@ -766,24 +821,56 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			span = maxf(span, MARK_MIN)
 		var round_corner := tip != _on_edge(view, centre, dir)
 		var key := _latch_key(target)
-		var offset := 0.0 if round_corner else arrow_slide(view, tip, dir, span, taken, held_slide(view, _slide.get(key, Vector2.INF), tip), target.has("head"))
+		var point := _point_of(target.get("open", false))
+		var offset := 0.0 if round_corner else arrow_slide(view, tip, dir, span, taken, held_slide(view, _slide.get(key, Vector2.INF), tip), target.has("head"), point)
 		tip += _edge_tangent(view, tip) * offset
 		if offset != 0.0:
 			slid_now[key] = tip
-		taken.append(edge_footprint(tip, dir, span, target.has("head")))
+		var scaled := lamp_scale(ball.distance_to(at))
+		var body := edge_footprint(tip, dir, span, true, point) if target.has("head") else lamp_box(tip - dir * LAMP_POINT * scaled, scaled).expand(tip)
+		var aside := _step_aside(view, tip, body, taken, key)
+		tip += aside
+		taken.append(edge_footprint(tip, dir, span, target.has("head"), point))
 		out.append({"at": tip, "dir": dir, "size": span,
-			"color": marker_color(target), "icon": target["icon"], "scale": lamp_scale(ball.distance_to(at))})
+			"color": marker_color(target), "icon": target["icon"], "scale": scaled, "aside": aside})
 		if target.has("job_step"):
 			out.back()["job_step"] = target.job_step
 		if target.has("head"):
 			out.back()["head"] = target.head
 			out.back()["swell"] = target.swell
+			out.back()["open"] = target.get("open", false)
 	_slide = slid_now
+	_over = over_now
 	return out
 
 
 func fighting() -> bool:
-	return engaged or is_instance_valid(foe)
+	return (engaged or is_instance_valid(foe)) and not _lamp_leads
+
+
+# Whether the way to a fighting crew machine has to be shown: something hides it, or it is far off.
+func _wants_badge(cam: Camera3D, ball: Vector3) -> bool:
+	if foe_open or not is_instance_valid(foe) or not _is_crew(foe):
+		_plain_of = 0
+		return false
+	var at := _face_of(foe)
+	var near := at.distance_to(ball) < (PLAIN_M.y if _plain and _plain_of == foe.get_instance_id() else PLAIN_M.x)
+	var plain := near and in_sight(cam, at)
+	if not plain:
+		_plain = false
+		_hidden_s = _clock_s
+	elif _plain_of != foe.get_instance_id() or _clock_s - _hidden_s >= LEAD_STAY_S:
+		_plain = true
+	_plain_of = foe.get_instance_id()
+	return not _plain
+
+
+# What the edge shows where no machine fights: the way to the goal.
+func _lamp_instead(size: Vector2) -> Array[Dictionary]:
+	_lamp_leads = true
+	var out := markers(size)
+	_lamp_leads = false
+	return out
 
 
 # The one thing a fight wants struck or hooked now, as long as it is in the picture, or the place it sends to.
@@ -799,18 +886,26 @@ func _one_aim(all: Array[Dictionary], cam: Camera3D, screen: Rect2, ball: Vector
 	return seen
 
 
+static func _radius_px(cam: Camera3D, at: Vector3, metres: float) -> float:
+	return cam.unproject_position(at).distance_to(cam.unproject_position(at + cam.global_basis.x * metres))
+
+
 func _off_ball(at: Vector2, reach: float, cam: Camera3D, ball: Vector3) -> Vector2:
 	if cam.is_position_behind(ball):
 		return at
 	var middle := cam.unproject_position(ball)
-	var room := middle.distance_to(cam.unproject_position(ball + cam.global_basis.x * Tuning.RADIUS)) + reach
+	var room := _radius_px(cam, ball, Tuning.RADIUS) + reach
 	return at if at.distance_to(middle) >= room else BossSpot.clear_of(at, middle, room)
 
 
 # Which head a machine carries. A rogue goes by the number painted on it.
 static func head_of(body: Node) -> String:
+	return String(body.row.crew) if _is_crew(body) else FoeShapes.head_of(body)
+
+
+static func _is_crew(body: Node) -> bool:
 	var row = body.get("row")
-	return String(row.crew) if row is Dictionary and row.has("crew") else FoeShapes.head_of(body)
+	return row is Dictionary and row.has("crew")
 
 
 # Where a machine shows itself. A boss that moves about says so, and INF while it wants no mark.
@@ -828,15 +923,16 @@ func _head_aim() -> Vector3:
 
 # The machine's head, once the machine has left the picture and until it is well back in it. While the head is to
 # stand beside it that one takes over at the border, so that the one at the edge never lies on what comes in there.
-func _foe_mark(cam: Camera3D, screen: Rect2, inner: Rect2) -> Dictionary:
+func _foe_mark(cam: Camera3D, screen: Rect2, inner: Rect2, beside: bool) -> Dictionary:
 	var at := _head_aim() if is_instance_valid(foe) else Vector3.INF
 	if not at.is_finite():
 		_foe_away = false
 		return {}
-	var back := screen if point_out else inner
-	var out := screen.grow(EDGE_HIDE_INSET) if point_out else screen
+	var back := screen if beside else inner
+	var out := screen.grow(EDGE_HIDE_INSET) if beside else screen
 	_foe_away = cam.is_position_behind(at) or not (back if _foe_away else out).has_point(cam.unproject_position(at))
-	return {"at": at, "kind": "warden_engaged", "icon": "", "head": head_of(foe), "swell": 1.0} if _foe_away else {}
+	return {"at": at, "kind": "warden_engaged", "icon": "", "head": head_of(foe),
+		"open": foe_stands_open, "swell": 1.0} if _foe_away else {}
 
 
 # Gives the place in `away` the wave for its sign when the fight sends the player to water. `water` is whether that
@@ -853,6 +949,20 @@ func _sign_water(away: Array[Dictionary], water) -> void:
 			place["swell"] = _swell(now - _called_at)
 
 
+# Whether the ball hides the part to strike. It has to be well behind the ball for that, and then quite clear of it.
+func _behind_ball(cam: Camera3D, ball: Vector3) -> bool:
+	var at := _head_aim()
+	if not at.is_finite() or cam.is_position_behind(at) or cam.is_position_behind(ball) \
+			or cam.global_position.distance_to(at) < cam.global_position.distance_to(ball):
+		return false
+	var part := _radius_px(cam, at, BossSpot.RADIUS_M)
+	return cam.unproject_position(at).distance_to(cam.unproject_position(ball)) < _radius_px(cam, ball, Tuning.RADIUS) + (part if _foe_covered else -part * 0.5)
+
+
+static func _point_of(open: bool) -> float:
+	return OPEN_POINT if open else HEAD_POINT
+
+
 static func _swell(since: float) -> float:
 	if UiTokens.reduced_motion or since < 0.0 or since > CALL_S:
 		return 1.0
@@ -861,7 +971,9 @@ static func _swell(since: float) -> float:
 
 # The machine's head next to it in the picture, pointing at the part that has to be struck and never on it: on the
 # first side with room, then on that side for as long as it has any. Nowhere any room: no head.
-func _head_beside(cam: Camera3D, view: Rect2, taken: Array[Rect2], ball: Vector3) -> Dictionary:
+# `pin`: it leads to a machine that is hard to see, so it stands over it and points down: beside it, it would say
+# "turn". A machine behind the ball has it just outside the ball.
+func _head_beside(cam: Camera3D, view: Rect2, taken: Array[Rect2], ball: Vector3, pin := false) -> Dictionary:
 	var at := _head_aim()
 	var held: Vector2 = _beside_side
 	_beside_side = Vector2.ZERO
@@ -869,23 +981,31 @@ func _head_beside(cam: Camera3D, view: Rect2, taken: Array[Rect2], ball: Vector3
 		return {}
 	var middle := cam.unproject_position(at)
 	var off := maxf(middle.distance_to(cam.unproject_position(at + cam.global_basis.x * BESIDE_M)), BESIDE_PX)
+	if _foe_covered:
+		# The whole of it outside the ball, on any side.
+		off = maxf(off, middle.distance_to(cam.unproject_position(ball)) + _radius_px(cam, ball, Tuning.RADIUS) + BESIDE_ROOM)
+	var point := _point_of(foe_stands_open)
 	var room := view.grow(-HEAD_DISC)
 	var clear: Array[Rect2] = taken.duplicate()
 	clear.append_array(keep_clear)
 	var sides: Array[Vector2] = [Vector2.DOWN, Vector2.RIGHT, Vector2.LEFT, Vector2.UP]
+	if pin:
+		sides.push_front(sides.pop_back())
 	if held != Vector2.ZERO:
 		sides.erase(held)
 		sides.push_front(held)
 	for side in sides:
 		# Slid into the picture, so that a machine at its upper edge has the head below the words there.
-		var disc := (middle + side * (off + HEAD_POINT + HEAD_DISC)).clamp(room.position, room.end).round()
+		var disc := (middle + side * (off + point + HEAD_DISC)).clamp(room.position, room.end).round()
 		var gap := 0.0 if side == held else BESIDE_ROOM
-		if disc.distance_to(middle) < off + HEAD_DISC or _off_ball(disc, HEAD_DISC + gap, cam, ball) != disc \
+		if pin:
+			disc = _off_ball(disc, HEAD_DISC + BESIDE_ROOM + 1.0, cam, ball).round()
+		if not room.has_point(disc) or disc.distance_to(middle) < off + HEAD_DISC or _off_ball(disc, HEAD_DISC + gap, cam, ball) != disc \
 				or clear.any(func(other: Rect2): return other.grow(gap).intersects(Rect2(disc, Vector2.ZERO).grow(HEAD_DISC))):
 			continue
 		_beside_side = side
 		var dir := disc.direction_to(middle)
-		return {"at": disc + dir * (HEAD_DISC + HEAD_POINT), "dir": dir, "size": MAX_SIZE, "color": Palette.LEDGER_CREAM, "icon": "", "scale": 1.0, "head": head_of(foe)}
+		return {"at": disc + dir * (HEAD_DISC + point), "dir": dir, "size": MAX_SIZE, "color": Palette.LEDGER_CREAM, "icon": "", "scale": 1.0, "head": head_of(foe), "open": foe_stands_open}
 	return {}
 
 
@@ -896,12 +1016,19 @@ static func _metres_behind(cam: Camera3D, at: Vector3) -> float:
 
 # The way to a place the lens has passed. Hanging right over the player it stays up; else it is behind,
 # and there it is always down, however high it stands.
-func _way_behind(cam: Camera3D, at: Vector3) -> Vector2:
+static func _way_behind(cam: Camera3D, at: Vector3, over: bool) -> Vector2:
 	var seen := cam.global_transform.affine_inverse() * at
-	var up := at.y - cam.global_position.y
-	var behind := _metres_behind(cam, at)
-	_hangs_over = up > behind * (OVER_UNTIL if _hangs_over else OVER_FROM)
-	return Vector2(seen.x, -up if _hangs_over else maxf(-seen.y, 0.0) + behind)
+	return Vector2(seen.x, cam.global_position.y - at.y if over else maxf(-seen.y, 0.0) + _metres_behind(cam, at))
+
+
+# Every mark keeps its own side between the two borders, whatever the others do.
+func _hangs_over(cam: Camera3D, target: Dictionary) -> bool:
+	var up: float = target.at.y - cam.global_position.y
+	return up > _metres_behind(cam, target.at) * (OVER_UNTIL if _over.get(_latch_key(target), false) else OVER_FROM)
+
+
+static func _is_behind(cam: Camera3D, at: Vector3) -> bool:
+	return cam.is_position_behind(at) or _metres_behind(cam, at) > 0.0
 
 
 # Whether the machine can be seen now. A big one stands behind nothing for long.
@@ -962,17 +1089,17 @@ static func held_slide(view: Rect2, spot: Vector2, tip: Vector2) -> float:
 	return way.dot(tangent) if spot.is_finite() and absf(way.dot(tangent.orthogonal())) < 0.5 else 0.0
 
 
-static func arrow_slide(view: Rect2, tip: Vector2, dir: Vector2, span: float, signs: Array[Rect2], held: float, head := false) -> float:
+static func arrow_slide(view: Rect2, tip: Vector2, dir: Vector2, span: float, signs: Array[Rect2], held: float, head := false, point := HEAD_POINT) -> float:
 	if signs.is_empty():
 		return 0.0
 	var tangent := _edge_tangent(view, tip)
 	var low := (view.position - tip).dot(tangent)
 	var high := (view.end - tip).dot(tangent)
-	var foot := edge_footprint(tip, dir, span, head)
+	var foot := edge_footprint(tip, dir, span, head, point)
 	if held == 0.0:
 		if _edge_skip(foot, signs, tangent) == 0.0:
 			return 0.0
-	elif held >= low and held <= high and absf(held) <= ARROW_SLIDE_MAX and _edge_skip(edge_footprint(tip + tangent * held, dir, span, head), signs, tangent) == 0.0:
+	elif held >= low and held <= high and absf(held) <= ARROW_SLIDE_MAX and _edge_skip(edge_footprint(tip + tangent * held, dir, span, head, point), signs, tangent) == 0.0:
 		return 0.0 if _edge_skip(foot.grow(ARROW_HOLD), signs, tangent) == 0.0 else held
 	var first := -1.0 if held < 0.0 else 1.0
 	for gap in [ARROW_HOLD, 0.0]:
@@ -983,7 +1110,7 @@ static func arrow_slide(view: Rect2, tip: Vector2, dir: Vector2, span: float, si
 				var offset := step * way
 				if offset < low or offset > high:
 					break
-				var box := edge_footprint(tip + tangent * offset, dir, span, head).grow(gap)
+				var box := edge_footprint(tip + tangent * offset, dir, span, head, point).grow(gap)
 				var jump := _edge_skip(box, signs, tangent * way)
 				if jump == 0.0:
 					best = offset
@@ -1003,9 +1130,32 @@ static func _edge_skip(box: Rect2, signs: Array[Rect2], along: Vector2) -> float
 	return jump
 
 
-static func edge_footprint(tip: Vector2, dir: Vector2, span: float, head := false) -> Rect2:
+static func lamp_box(middle: Vector2, scaled: float) -> Rect2:
+	return Rect2(middle - LAMP_SIZE * scaled * 0.5, LAMP_SIZE * scaled)
+
+
+# How far along the edge a mark makes way for what comes before it. The gauge, the tools or a sign on one side send
+# it to the other.
+func _step_aside(view: Rect2, tip: Vector2, body: Rect2, taken: Array[Rect2], key: String) -> Vector2:
+	var axis := _edge_tangent(view, tip)
+	var way := ScreenRegions.make_way(body, _over_marks, axis, _aside_side.get(key, 0.0), func(there: Rect2) -> bool:
+		return view.grow(1.0).has_point(tip + there.position - body.position) and not taken.any(func(other: Rect2): return other.intersects(there)))
+	_aside_side[key] = way.side
+	return axis * way.push
+
+
+# Where a mark at the edge or the hanging lamp is drawn.
+static func mark_body(mark: Dictionary) -> Rect2:
+	if mark.has("lamp"):
+		return lamp_box(mark.lamp, mark.scale)
+	if mark.has("head"):
+		return edge_footprint(mark.at, mark.dir, mark.size, true, _point_of(mark.get("open", false)))
+	return lamp_box(mark.at - mark.dir * LAMP_POINT * mark.scale, mark.scale).expand(mark.at)
+
+
+static func edge_footprint(tip: Vector2, dir: Vector2, span: float, head := false, point := HEAD_POINT) -> Rect2:
 	if head:
-		return Rect2(tip - dir * (HEAD_DISC + HEAD_POINT), Vector2.ZERO).grow(HEAD_DISC).expand(tip)
+		return Rect2(tip - dir * (HEAD_DISC + point), Vector2.ZERO).grow(HEAD_DISC).expand(tip)
 	var icon := tip - dir * span * ICON_BACK
 	var fin := Vector2(-dir.y, dir.x) * span * 0.8
 	var root := tip - dir * span
@@ -1145,6 +1295,12 @@ static func marker_color(target: Dictionary) -> Color:
 # where it belongs from the start.
 func glided(marks: Array[Dictionary], size: Vector2, delta: float) -> Array[Dictionary]:
 	var way := Vector2.ZERO
+	var stands := marks.filter(func(mark): return mark.has("aside"))
+	if stands.is_empty():
+		_aside = Vector2.INF
+	for mark in stands:
+		_aside = _aside.move_toward(mark.aside, ASIDE_PXS * delta) if _aside.is_finite() else mark.aside
+		mark["lamp" if mark.has("lamp") else "at"] += _aside - mark.aside
 	for mark in marks:
 		if not mark.has("at") or mark.has("head"):
 			continue
@@ -1234,6 +1390,7 @@ func _process(delta: float) -> void:
 	if game == null:
 		return
 	step_incoming(delta)
+	_clock_s += delta
 	_step_mast(delta)
 	var combat = game.get("combat")
 	var sh = combat.get("spatial_hash") if combat != null else null
@@ -1253,15 +1410,38 @@ func _process(delta: float) -> void:
 			breathing = true
 			break
 	var breath_bucket := int(SimClock.display_msec() / 80) if breathing else -1
+	names_make_way(now)
 	if (breathing and breath_bucket != _breath_bucket) or now != _shown:
 		_breath_bucket = breath_bucket
 		_shown = now
 		queue_redraw()
 
 
+# The names over machines come last: they make way for everything the marks do, and for the marks.
+func names_make_way(marks: Array[Dictionary]) -> void:
+	var first := _over_marks + corner_rects
+	for mark in marks:
+		if mark.has("lamp") or mark.has("at"):
+			first.append(mark_body(mark))
+	var screen := get_viewport_rect()
+	for rig in get_tree().get_nodes_in_group(EliteAffixes.RIGS):
+		var cam := _projection_camera()
+		var words := EliteAffixes.name_rect(rig, cam)
+		var way := ScreenRegions.make_way(words, first, Vector2.RIGHT, signf(EliteAffixes.name_shift(rig, cam)), screen.encloses)
+		EliteAffixes.shift_name(rig, way.push, cam)
+
+
 # The marks of the last drawn frame.
 func shown() -> Array:
 	return _shown
+
+
+# How far down the picture the hanging lamp reaches, 0 while none hangs there.
+func lamp_foot() -> float:
+	for marker in _shown:
+		if marker.has("lamp"):
+			return mark_body(marker).end.y
+	return 0.0
 
 
 func _draw() -> void:
@@ -1280,7 +1460,7 @@ func _draw() -> void:
 		var dir: Vector2 = marker["dir"]
 		var side := Vector2(-dir.y, dir.x)
 		if marker.has("head"):
-			_draw_head(marker.head, at, dir, side, marker.get("swell", 1.0))
+			_draw_head(marker.head, at, dir, side, marker.get("swell", 1.0), marker.get("open", false))
 			continue
 		var body: Vector2 = at - dir * LAMP_POINT * marker.scale
 		var point := PackedVector2Array([at, at - dir * 20.0 + side * 11.0, at - dir * 20.0 - side * 11.0])
@@ -1305,12 +1485,21 @@ func _draw_lamp(at: Vector2, scaled: float, strength: float) -> void:
 
 
 # Cream on steel, one plate cut to a point: a place is amber, a blow is red, a machine is neither.
-func _draw_head(head: String, at: Vector2, dir: Vector2, side: Vector2, swell: float) -> void:
+func _draw_head(head: String, at: Vector2, dir: Vector2, side: Vector2, swell: float, open: bool) -> void:
 	var disc := HEAD_DISC * swell
-	var middle := at - dir * (disc + HEAD_POINT * swell)
-	var point := PackedVector2Array([at, middle + dir * disc * 0.5 + side * disc * 0.8, middle + dir * disc * 0.5 - side * disc * 0.8])
-	draw_colored_polygon(point, Palette.LEDGER_CREAM)
+	var middle := at - dir * (disc + _point_of(open) * swell)
+	if open:
+		for i in 2:
+			var tip := at - dir * OPEN_ARROWS * i
+			var arrow := PackedVector2Array([tip - dir * 9.0 + side * 15.0, tip, tip - dir * 9.0 - side * 15.0])
+			draw_polyline(arrow, UiDraw.OUTLINE, 9.0, true)
+			draw_polyline(arrow, Palette.LEDGER_CREAM, 5.0, true)
+	else:
+		var point := PackedVector2Array([at, middle + dir * disc * 0.5 + side * disc * 0.8, middle + dir * disc * 0.5 - side * disc * 0.8])
+		draw_colored_polygon(point, Palette.LEDGER_CREAM)
 	draw_circle(middle, disc, UiTokens.STEEL_FILL, true, -1.0, true)
+	if open:
+		draw_arc(middle, disc - 3.0, 0.0, TAU, 48, Palette.LEDGER_CREAM, 5.0, true)
 	var across := HEAD_PX * swell
 	if head == WAVE:
 		draw_texture_rect(WAVE_SIGN, Rect2(middle - Vector2.ONE * across * 0.5, Vector2.ONE * across), false)

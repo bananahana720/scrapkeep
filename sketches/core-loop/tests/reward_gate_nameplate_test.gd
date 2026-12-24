@@ -20,6 +20,7 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 const LaunchTake := preload("res://src/presentation/launch_take.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
@@ -708,13 +709,16 @@ func _game_part() -> void:
 	for _i in 3:
 		await process_frame
 
+	game.flow._set_state(game.flow.GATES)
+	await _under_the_lamp(game, middle, stood)
+
 	# Names hide when the game is not in play: the run ends under the standing gates, or a menu pauses the game.
 	var showing := _named(gates).size()
 	game.flow._set_state(game.flow.DEAD)
 	for _i in 3:
 		await process_frame
 	_t.check("G. the ball dies under standing gates: no name shows and no rect is kept", showing > 0 and _named(gates).is_empty() and gates.keep_clear_rects().is_empty(), "%d named before, %d after, %d rects" % [showing, _named(gates).size(), gates.keep_clear_rects().size()])
-	game.flow._set_state(game.flow.STAGE)
+	game.flow._set_state(game.flow.GATES)
 	for _i in 3:
 		await process_frame
 	_t.check("G. and the names are back when play resumes", _named(gates).size() == showing, "%d named" % _named(gates).size())
@@ -741,7 +745,6 @@ func _game_part() -> void:
 	# G. The hand-over, as the game emits it. Flow and world both hear reward_chosen; whichever is first, the
 	# take's stamp is the part's name.
 	game.launch_take.force_live = true
-	game.flow._set_state(game.flow.GATES)
 	game.events.reward_chosen.emit("impact_driver")
 	var natural_word: String = game.launch_take._word.text
 	_t.check("G. reward_chosen through the game's events: the take is running with the part's name", game.launch_take.busy() and natural_word == "Impact Driver" and not game.launch_take._wordless,
@@ -819,3 +822,39 @@ func _game_part() -> void:
 		"scrapless %s busy %s wordless %s" % [game.build.scrapless(), game.launch_take.busy(), game.launch_take._wordless])
 	game.free()
 	await process_frame
+
+
+# From far off the goal's lamp hangs over the open gates. However high they stand, no gate's name lies under it.
+func _under_the_lamp(game, middle: Vector3, stood: Vector3) -> void:
+	var gates = game.ctx.build.gates
+	var way := (middle - stood).slide(Vector3.UP).normalized()
+	var far: Vector3 = middle - way * 75.0
+	ClearScreen.hold_ball(game, false)
+	game.player.reset_to(game.ctx.terrain.drop_point(far.x, far.z, 1.6))
+	ClearScreen.hold_ball(game)
+	var together := 0
+	var on := 0
+	var held := 0
+	for lift: float in [0.0, 24.0, 46.0, 52.0, 58.0, 64.0]:
+		gates.position.y += lift
+		for turn: float in [-0.3, 0.0, 0.3]:
+			for i in 40:
+				game.camera.snap(way.rotated(Vector3.UP, turn), -0.3)
+				await process_frame
+			var lamps: Array = game.hud.edge_markers.shown().filter(func(mark): return mark.has("lamp"))
+			var names: Array[Rect2] = gates.keep_clear_rects()
+			if lamps.is_empty() or names.is_empty():
+				continue
+			var lamp := EdgeMarkers.mark_body(lamps[0])
+			together += 1
+			on += int(names.any(func(rect): return rect.intersects(lamp)))
+			held += int(names.any(func(rect): return absf(rect.position.y - gates.names_below) < 1.0))
+		gates.position.y -= lift
+	_t.check("H. premise: the lamp and the names are up together, and some names have to stay lower", together > 0 and held > 0, "%d views, %d with a name held under the lamp" % [together, held])
+	_t.eq("H. no gate's name lies under the lamp", on, 0)
+	ClearScreen.hold_ball(game, false)
+	game.player.reset_to(stood)
+	ClearScreen.hold_ball(game)
+	for i in 60:
+		game.camera.snap(way)
+		await process_frame

@@ -79,6 +79,10 @@ const SHOOT_FROM := 25.0
 const SHOOT_TO := 70.0
 const SHOOT_CONE := 0.9
 const LOOK_PERIOD := 0.25
+# The mount also grips a bank the ball rolls on, and there nothing in the picture says what the key is for. It is
+# offered at a wall: how much the face may look up for the key to come, and to stay.
+const WALL_UP := 0.5
+const WALL_UP_STAYS := 0.6
 const READ_AS := {"interact": "mount", "go": "boost", "bite": "hook"}
 const ULTIMATE_WORD := "ULTIMATE"
 const MAX_PROMPTS := 1
@@ -143,6 +147,7 @@ var _pull_lost := 0.0
 var _pull_seen := false
 var _pull_near := false
 var _pull_turn := 0.0
+var _at_wall := false
 var _look_left := 0.0
 
 
@@ -405,6 +410,8 @@ func step(delta: float, view: Dictionary) -> void:
 	_boost_rest = maxf(0.0, _boost_rest - delta)
 	_hump = view.get("hump", Vector3.INF)
 	_face = view.get("face", Vector3.INF)
+	if view.has("face") and not _face.is_finite() and _forced["interact"] <= 0.0:
+		ready["interact"] = false
 	if not _hump.is_finite() or (_boost_rest > 0.0 and _forced["boost"] <= 0.0) or view.get("learning_drive", false) or view["line"] != "":
 		ready["boost"] = false
 	# Keep the first steer legible. A deliberate attempt, a mount or a live
@@ -519,7 +526,7 @@ func vault_anchor() -> Vector3:
 	return Vector3.INF
 
 
-# A key on the thing it works on needs no picture either: the thing says the rest.
+# A key on the thing it works on needs no picture either: the thing says the rest. A wall does not say it.
 func on_thing(verb: String) -> bool:
 	if _lessons.has(verb):
 		return _lessons[verb].at.is_finite()
@@ -613,6 +620,13 @@ func _looked_at(warden: Node3D) -> bool:
 	var to: Vector3 = warden.global_position - kit.look_from
 	var beside: float = kit.look.angle_to(to) - atan(warden.radius / maxf(to.length(), 0.1))
 	return beside < deg_to_rad(PULL_LOOK_OUT if _pull_near else PULL_LOOK_IN)
+
+
+# The place on a wall that a mount would grip now. INF: no wall, or only a bank.
+func _wall() -> Vector3:
+	var face: Dictionary = game.player.mount_face()
+	_at_wall = not face.is_empty() and absf(face.normal.y) < (WALL_UP_STAYS if _at_wall else WALL_UP)
+	return face.point if _at_wall else Vector3.INF
 
 
 func _hump_ahead() -> Vector3:
@@ -1003,7 +1017,9 @@ func _physics_process(delta: float) -> void:
 	view["hump"] = _hump_ahead()
 	view["pull"] = _read_pull(delta)
 	if view["ready"]["interact"]:
-		view["face"] = game.player.mount_spot()
+		view["face"] = _wall()
+	else:
+		_at_wall = false
 	var lunch = game.ctx.get("lunch")
 	if lunch != null:
 		view["lunch"] = lunch.lunch_ready()
@@ -1038,7 +1054,7 @@ func _placements() -> Array:
 			at += PULL_OFFSET if verb == PULL else THING_OFFSET
 		var alone := on_thing(verb)
 		out.append({"verb": verb, "at": at, "anchor_x": anchor_x, "word": prompt["word"] if verb in WORDED else "",
-			"glyph": _glyph(verb), "hold": _holds(verb), "turn": _pull_turn if verb == PULL and _pull_done <= 0.0 else 0.0, "icon": "" if alone or PICTURES.has(verb) else (_lessons[verb].icon if _lessons.has(verb) else icon_of(verb, _line))})
+			"glyph": _glyph(verb), "hold": _holds(verb), "turn": _pull_turn if verb == PULL and _pull_done <= 0.0 else 0.0, "icon": "" if alone and verb != "interact" or PICTURES.has(verb) else (_lessons[verb].icon if _lessons.has(verb) else icon_of(verb, _line))})
 	if not out.is_empty():
 		_clear_sight(cam, ball, out)
 	return out.filter(func(item: Dictionary): return not item.get("off", false))

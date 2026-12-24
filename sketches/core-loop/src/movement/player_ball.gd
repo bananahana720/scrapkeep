@@ -1598,9 +1598,12 @@ func face_in_reach() -> bool:
 
 # The place on the wall that a mount would grip now. INF: none.
 func mount_spot() -> Vector3:
-	if not is_inside_tree():
-		return Vector3.INF
-	return Augments.mount_face(kit, get_world_3d().direct_space_state, ball_position()).get("point", Vector3.INF)
+	return mount_face().get("point", Vector3.INF)
+
+
+# That place with the way the wall faces there. Empty: none.
+func mount_face() -> Dictionary:
+	return Augments.mount_face(kit, get_world_3d().direct_space_state, ball_position()) if is_inside_tree() else {}
 
 
 func _read_mass() -> void:

@@ -148,6 +148,7 @@ const TAKE_MARKS := {"b-side": {"id": TAKE_ICON, "tint": Palette.SLATE, "word": 
 	"legend": {"id": TAKE_ICON, "tint": Palette.BRASS, "word": ""}}
 const ACHIEVEMENT_MARK := {"shape": "star", "tint": Palette.AMBER, "word": ""}
 const LORE_TOTAL := 3.0
+const NAMES_PXS := 600.0
 const LORE_TOP := 66.0
 const CORNER_GAP := float(UiTokens.GAP_S)
 const PROMPT_HOLD_S := 0.25
@@ -656,6 +657,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	boss_spot = BossSpot.new()
 	boss_spot.find_words = func() -> Array[Rect2]: return game.build.gates.keep_clear_rects()
 	edge_markers.find_words = boss_spot.find_words
+	edge_markers.before_marks = before_marks
 	boss_spot.place = _place_boss_spot
 	add_child(boss_spot)
 	danger_mark = DangerMark.new()
@@ -1307,6 +1309,11 @@ func boss_bar_up() -> bool:
 	return boss_plate != null and not boss_plate.rogue() and boss_plate.active() and boss_plate.in_mind()
 
 
+# A crew machine's bar stands on the screen.
+func _crew_bar_up() -> bool:
+	return boss_plate != null and boss_plate.rogue() and boss_plate.active() and boss_plate.in_mind()
+
+
 func _on_rogue_changed() -> void:
 	if boss_plate == null or boss_plate.rogue():
 		_seat_boss_plate()
@@ -1908,6 +1915,13 @@ func _ball_readouts() -> Array[Rect2]:
 	return out
 
 
+# What the marks at the edge make way for: over all the ball, then what hit it with its red arc, then the keys to press, the message and
+# the cards, then the gauge, the tools and the count while it is there. The marks come next, and the names over machines last (edge_markers.gd).
+func before_marks() -> Dictionary:
+	return {"over": [ball_rect(), hurt_mark.whole_rect()] + _key_rects() + _plate_rects(),
+		"corner": [_rect_of(_health), _rect_of(ability_bar)] + ([_rect_of(_cogs)] if _cogs.modulate.a > 0.0 else [])}
+
+
 func keep_clear_rects() -> Array[Rect2]:
 	var out: Array[Rect2] = [reticle.rect(), ball_rect()]
 	out.append_array(edge_markers.drawn_rects())
@@ -1954,12 +1968,33 @@ func open_core_rect() -> Rect2:
 	return Rect2(size.x / 3.0, 0.0, size.x / 3.0, size.y) if open else Rect2()
 
 
-# The job line and every card the HUD has up.
-func card_rects() -> Array[Rect2]:
-	var out: Array[Rect2] = [objective_rect()]
+# The gates' names stay under the hanging lamp, wherever it hangs, and go up and down at a pace the eye can follow.
+func _hang_names(delta: float) -> void:
+	var foot: float = edge_markers.lamp_foot()
+	game.build.gates.names_below = move_toward(game.build.gates.names_below, foot + UiTokens.GAP_S if foot > 0.0 else 0.0, NAMES_PXS * delta)
+
+
+# The keys the player is shown now, wherever each of them stands.
+func _key_rects() -> Array[Rect2]:
+	var out: Array[Rect2] = key_glyphs.last_rects()
+	out.append_array(first_steps.last_rects())
+	out.append_array(prompt_rects.values())
+	return out
+
+
+# The message at the top and the cards with a place of their own: they stay where they are.
+func _plate_rects() -> Array[Rect2]:
+	var out: Array[Rect2] = []
 	for control in [_toast_plate, _ach_panel, _lore_panel, _corner_chip, launch_card]:
 		if control != null and control.is_visible_in_tree():
 			out.append(control.get_global_rect())
+	return out
+
+
+# The job line and every card the HUD has up.
+func card_rects() -> Array[Rect2]:
+	var out: Array[Rect2] = [objective_rect()]
+	out.append_array(_plate_rects())
 	if pickup_lines.showing():
 		out.append(pickup_lines.rect())
 	if part_name.visible:
@@ -2052,7 +2087,8 @@ func objective_reading() -> Dictionary:
 	var icon := Objectives.glyph(id)
 	var color := row_color(id)
 	# In a fight the lamp and the mark on the machine say it. Words come only for one who is stuck.
-	var shown: bool = KeyGlyphs.fight_live(flow) and not _stuck.saying
+	# Beside the bar of a crew machine "Find the Warden" would name that machine.
+	var hushed: bool = KeyGlyphs.fight_live(flow) and not _stuck.saying or id == "find_warden" and _crew_bar_up()
 	if id == "find_activity":
 		words = Objectives.activity_words(String(site.id), activities.called(String(site.id)))
 		# What is written nowhere in the world: a stake, a count, a surge's state.
@@ -2069,7 +2105,7 @@ func objective_reading() -> Dictionary:
 			words = String(boss_row["obj_open"]) if boss_open else String(boss_row["obj_closed"])
 			icon = "cat_damage" if boss_open else "obj_warden"
 			color = EventKinds.state_color("open") if boss_open else Palette.ANCIENT
-	return {"id": id, "icon": icon, "words": "" if shown else words, "color": color,
+	return {"id": id, "icon": icon, "words": "" if hushed else words, "color": color,
 		"progress": gate.yard_fraction() if id == "break_yard_crew" \
 			else game.beacon.fraction() if id in RING_ROWS else -1.0,
 		"distance": int(distance) if id == "find_warden" and distance < INF else -1,
@@ -2397,10 +2433,11 @@ func _process(delta: float) -> void:
 		edge_markers.objective_icon = goal["icon"]
 		edge_markers.engaged = _engaged
 		edge_markers.foe = boss_plate.foe() if boss_plate != null else null
+		edge_markers.foe_barred = _crew_bar_up()
 		edge_markers.foe_open = boss_spot.open()
+		edge_markers.foe_stands_open = boss_plate != null and boss_plate.open_left() > 0.0
 		edge_markers.yard_locked = reading["id"] == "break_yard_crew"
 		edge_markers.keep_clear = _ball_readouts()
-		edge_markers.corner_rects.assign([_rect_of(_health), _rect_of(ability_bar)])
 		var signs: Array[Rect2] = []
 		for panel in corner_rects():
 			signs.append(panel.rect)
@@ -2415,6 +2452,7 @@ func _process(delta: float) -> void:
 		if crew != null:
 			signs.append_array(crew.bubble.card_rects())
 		edge_markers.sign_rects = signs
+		_hang_names(mid_delta)
 		var tbl = game.ctx.stages
 		var world: int = tbl.world_of(run.stage)
 		var world_stages: int = tbl.last_of(world) - tbl.first_of(world) + 1

@@ -18,6 +18,11 @@ const MAX_PROMPTS := 3
 const PROMPT_WIDTH := 360.0
 const PROMPT_GAP := 28.0
 const PROMPT_GROUP := "world_prompt"
+# What makes way for something keeps this much air beside it. It goes back once there is WAY_OUT between them the
+# other way, and changes sides only for a way shorter by WAY_SWITCH.
+const WAY_AIR := 6.0
+const WAY_OUT := 40.0
+const WAY_SWITCH := 60.0
 
 
 static func rect(region: String, size: Vector2) -> Rect2:
@@ -50,3 +55,31 @@ static func ball_box(cam: Camera3D, at: Vector3) -> Rect2:
 	var centre := cam.unproject_position(at)
 	var half := centre.distance_to(cam.unproject_position(at + cam.global_basis.x * Tuning.RADIUS))
 	return Rect2(centre - Vector2(half, half), Vector2(half, half) * 2.0)
+
+
+# How far `body` goes along `axis` (right or down) to lie on none of `first`: {side, push}, both 0 while it lies on none.
+# To the nearer side, and on the side `held` for as long as the other is not much nearer. `free` says of a place
+# whether anything else is in the way there; with neither side free it goes the shorter way.
+static func make_way(body: Rect2, first: Array[Rect2], axis: Vector2, held: float, free: Callable) -> Dictionary:
+	var air := axis * WAY_AIR + (Vector2.ONE - axis) * (WAY_OUT if held != 0.0 else 0.0)
+	var rooms: Array[Rect2] = []
+	for box in first:
+		if box.has_area():
+			rooms.append(box.grow_individual(air.x, air.y, air.x, air.y))
+	if not rooms.any(func(room: Rect2): return room.intersects(body)):
+		return {"side": 0.0, "push": 0.0}
+	var push := {}
+	for side: float in [1.0, -1.0]:
+		var way := 0.0
+		# Past one of them it can lie on the next.
+		for i in rooms.size():
+			for room in rooms:
+				if room.intersects(Rect2(body.position + axis * way, body.size)):
+					way = (room.end - body.position).dot(axis) + 0.5 if side > 0.0 else (room.position - body.end).dot(axis) - 0.5
+		push[side] = way
+	var side := 1.0 if push[1.0] < -push[-1.0] else -1.0
+	if held != 0.0 and absf(push[held]) - absf(push[side]) < WAY_SWITCH:
+		side = held
+	if not free.call(Rect2(body.position + axis * push[side], body.size)) and free.call(Rect2(body.position + axis * push[-side], body.size)):
+		side = -side
+	return {"side": side, "push": push[side]}

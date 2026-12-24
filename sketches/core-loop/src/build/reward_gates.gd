@@ -69,6 +69,8 @@ var active_row: Callable
 
 var _terrain
 var _ball := Vector3.INF
+# How far down the screen something hangs that the names stay below. The HUD says it.
+var names_below := 0.0
 var _name_rects: Array[Rect2] = []
 var _name_frame := -1
 var _shown := {}
@@ -1005,7 +1007,7 @@ func _place_names() -> void:
 		entries.append(fit.merged({"index": i, "col": col, "dist": Vector2(from.x - point.x, from.z - point.z).length() if i == BESIDE else from.distance_to(_gates[i].global_position), "over": i == BESIDE, "low": cam.unproject_position(beside["low"]) if i == BESIDE else col,
 			"was_shown": _shown.get(i, false), "was_detail": _detail.get(i, false), "was_rows": _rows.get(i, 1), "was_above": _above.get(i, false)}))
 		live.append(prompt)
-	var out := fit_names(entries, name_space(view.size), ScreenRegions.ball_box(cam, _ball))
+	var out := fit_names(entries, name_space(view.size, names_below), ScreenRegions.ball_box(cam, _ball))
 	for k in live.size():
 		var prompt: Label = live[k]
 		var i: int = entries[k]["index"]
@@ -1026,9 +1028,9 @@ func _place_names() -> void:
 		_name_rects.append(got["rect"])
 
 
-# Where names may stand: between the HUD's top and bottom bands, off the sides.
-static func name_space(view: Vector2) -> Rect2:
-	var band_end := ScreenRegions.rect("top", view).end.y
+# Where names may stand: between the HUD's top and bottom bands, off the sides, and under what hangs down to `below`.
+static func name_space(view: Vector2, below := 0.0) -> Rect2:
+	var band_end := maxf(ScreenRegions.rect("top", view).end.y, below)
 	return Rect2(NAME_SIDE, band_end, view.x - 2.0 * NAME_SIDE, ScreenRegions.rect("bottom", view).position.y - band_end)
 
 
