@@ -6,7 +6,7 @@ extends SceneTree
 # A player who holds the keys is off it within OUT_SECONDS.
 # After `--`: `60`, `90` or `120` for the tick rate, `skip0` or `skip1`, `5` to `70` for the speed, `wait` for
 # the balls that lie beside the skip, `left` or `right` of it, `solid` for the look inside the iron,
-# `room` for balls put where there was room under the plate once.
+# `door` for the ball in the corner a slowly rising skip closes, `room` for balls put where there was room under the plate once.
 # A rate, a skip or a side that is not named runs in full. With nothing named it is the short form, UNNAMED.
 
 const T := preload("res://tests/support/t.gd")
@@ -17,7 +17,7 @@ const Rig := preload("res://src/combat/pit_hoist_rig.gd")
 const Hoist := preload("res://src/combat/pit_hoist.gd")
 
 const RATES := [60, 90, 120]
-const UNNAMED := ["90", "solid", "room", "70"]
+const UNNAMED := ["90", "solid", "room", "door", "70"]
 const SPEEDS := [5, 12, 20, 30, 45, 70]
 # At these speeds, out of a tube or a boost, it comes from the shaft and square to the lane, along the floor and from above.
 const FAST := 45
@@ -50,6 +50,14 @@ const MOVES := {"sinking": 0.6, "rising": 0.6, "sinking home": 1.7}
 
 # Under the plate, by the end wall of the ramp and by the banks: once a room with no way out.
 const ROOMS := [[38.9, 12.5], [38.9, -12.5], [38.0, 0.0], [35.0, 0.0], [35.0, 9.0], [35.0, -9.0]]
+
+# How a ball once got in there: beside the lowered bank it rolls into the corner at the ramp's end wall, held there by
+# the stick, while the skip comes up as slowly as the cage sinks. Metres out and beside, and its speed out, up, beside.
+const CORNER := [[33.3, 12.8, 4.8, 2.3, 5.3], [35.05, 13.7, 19.9, 0.0, 0.0]]
+# How far down the skip still is then, as a share.
+const LOWERED := [0.725, 0.6, 0.45]
+const WEDGED := 0.5
+const WEDGED_SECONDS := 1.0
 
 var t := T.new("pit_trap_test")
 var game
@@ -97,6 +105,8 @@ func _initialize() -> void:
 					await _solid(skip, hz)
 				if "room" in parts:
 					await _rooms(skip, hz)
+				if "door" in parts:
+					await _door(skip, hz)
 				if "wait" in parts:
 					await _lies(skip, hz)
 				for speed: int in SPEEDS:
@@ -308,6 +318,50 @@ func _let_out(skip: int, place: String) -> String:
 	if deepest > IN_GROUND:
 		return "%.1f m in the ground" % deepest
 	return "" if free > 0 else "still under it at %s" % (player.shown_position() - pit.rig.global_position).snappedf(0.1)
+
+
+func _door(skip: int, hz: int) -> void:
+	var out: Vector3 = pit.rig.bearings[skip]
+	var side: Vector3 = out.cross(Vector3.UP)
+	var bad := []
+	var tried := 0
+	var held_most := 0.0
+	var fast := 0.0
+	for corner: Array in CORNER:
+		for hand: float in HANDS.values():
+			for lowered: float in LOWERED:
+				for into: Vector3 in [out, (out - side * hand).normalized()]:
+					tried += 1
+					await _settle(skip, lowered)
+					var at: Vector3 = pit.rig.global_position + out * float(corner[0]) + side * float(corner[1]) * hand
+					at.y = game.ctx.terrain.height(at.x, at.z) + REST
+					player.source.hold = {"move": Vector2(0, 1)}
+					player.reset_to(at, out * float(corner[2]) + Vector3.UP * float(corner[3]) + side * float(corner[4]) * hand)
+					game.camera.snap(into)
+					var slow := 0.0
+					var held := 0.0
+					var under := 0.0
+					var hidden := 0.0
+					var deepest := -INF
+					fastest = 0.0
+					for i in roundi(OUT_SECONDS * hz):
+						_place(skip, maxf(0.0, lowered - float(i) / hz * Hoist.SINK / Hoist.LEVEL))
+						await physics_frame
+						var ball: Vector3 = player.shown_position()
+						var speed: float = player.body().linear_velocity.length()
+						fastest = maxf(fastest, speed)
+						slow = slow + 1.0 / hz if speed < WEDGED else 0.0
+						held = maxf(held, slow)
+						under = under + 1.0 / hz if _over(skip, ball, 0.0) and _under(ball) > INSIDE else 0.0
+						hidden = maxf(hidden, under)
+						deepest = maxf(deepest, _in_ground(ball))
+					held_most = maxf(held_most, held)
+					fast = maxf(fast, fastest)
+					if held > WEDGED_SECONDS or hidden > INSIDE_SECONDS or deepest > IN_GROUND:
+						bad.append("%.1f out %+.1f beside, skip %.2f down: held %.1f s, under it %.1f s, %.1f m in the ground, last at %s" % [corner[0], corner[1] * hand, lowered,
+							held, hidden, deepest, (player.shown_position() - pit.rig.global_position).snappedf(0.1)])
+	_tell("skip %d: it does not close over a ball in its corner, at %d Hz" % [skip, hz], bad, tried)
+	print("DOOR skip %d %d Hz: held %.2f s at most, greatest speed %.1f m/s" % [skip, hz, held_most, fast])
 
 
 func _iron(ask: PhysicsShapeQueryParameters3D) -> bool:
