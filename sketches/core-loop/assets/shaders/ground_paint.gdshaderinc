@@ -35,8 +35,8 @@ uniform float bar_alpha = 0.67;
 uniform float gap_alpha = 0.056;
 // The danger rim: metres wide near the eye, and never under this many pixels far off.
 uniform float danger_rim_m = 0.1;
-uniform float danger_rim_px = 2.0;
-uniform float danger_rim_alpha = 0.9;
+uniform float danger_rim_px = 1.6;
+uniform float danger_rim_alpha = 1.0;
 
 float paint_bars(int kind, vec2 spot, float along, float across, float share, float px) {
 	float diag = (spot.x * 0.90 - spot.y * 0.44) / bar_pitch;
