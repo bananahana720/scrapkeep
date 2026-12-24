@@ -6,19 +6,92 @@ Commit under test: 8214b3b0 (origin/t3/tube-skirt).
 The native library horde_stepper did not load here (needs GLIBC_2.43); the script path ran.
 tube_skirt_test prints at most 12 HELD lines per tube; the count in its UNDER line is the total.
 
+PASS lines longer than 300 characters are cut in the middle; FAIL lines are whole.
+
 | run | exit | result |
 | --- | --- | --- |
+| ring_tube_3 | 1 | not as expected |
 | ring_tube_1 | 0 | as expected |
 | ring_tube_2 | 1 | not as expected |
 | water_tube | 1 | not as expected |
-| ring_tube_3 | - | not finished |
+| tube_find | 0 | as expected |
 | tube_lens | - | not finished |
-| tube_find | - | not finished |
 | tube_mouth | - | not finished |
 | caisson_ride | - | not finished |
 | park_sinkhole_hole_walls | - | not finished |
 | red_ring_tube_3 | - | not finished |
 | red_ring_tube_1 | - | not finished |
+
+## ring_tube_3
+
+1. must be green. Exit 1, 1 FAIL lines, 0 SCRIPT ERROR lines: not as expected.
+
+```
+ROOM ring_tube_3: 0 places under a bank or low pipe where a ball fits []
+[ring_tube_3: no room for a ball under its bank or low pipe] 0, [] -> PASS
+ROADS 1499 places tried, 0 shut by the fill []
+[no road runs into the fill] [] -> PASS
+[ring_tube_3: nothing solid in the bore] [] -> PASS
+UNDER ring_tube_3: 510 balls, 258 with no room, 8 still under
+HELD ring_tube_3 s -5 side -1 at 0 m/s, hands, ends (-34.9, -98.6, 301.5)
+HELD ring_tube_3 s -5 side -1 at 0 m/s, keys, ends (-32.8, -97.7, 302.3)
+HELD ring_tube_3 s -5 side +1 at 0 m/s, hands, ends (-47.9, -98.7, 313.5)
+HELD ring_tube_3 s -5 side +1 at 0 m/s, keys, ends (-46.7, -97.7, 315.4)
+HELD ring_tube_3 s -3 side -1 at 0 m/s, hands, ends (-34.9, -98.6, 301.5)
+HELD ring_tube_3 s -3 side -1 at 0 m/s, keys, ends (-32.8, -97.7, 302.3)
+HELD ring_tube_3 s -3 side +1 at 0 m/s, hands, ends (-47.9, -98.7, 313.5)
+HELD ring_tube_3 s -3 side +1 at 0 m/s, keys, ends (-46.1, -97.7, 314.9)
+[ring_tube_3: balls were tried] 510 -> PASS
+[ring_tube_3: no ball stays under the tube] 8 of 510, ["s -5 side -1 at 0 m/s, hands, ends (-34.9, -98.6, 301.5)", "s -5 side -1 at 0 m/s, keys, ends (-32.8, -97.7, 302.3)", "s -5 side +1 at 0 m/s, hands, ends (-47.9, -98.7, 313.5)", "s -5 side +1 at 0 m/s, keys, ends (-46.7, -97.7, 315.4)"] -> FAIL
+ROLLED (-45.0, 318.0): 1 balls reached it, 0 caught
+[no ball that rolls to (-45.0, 318.0) is caught] (1, 0) -> PASS
+PLACE (-45.0, 318.0): no room for a ball there, rock or bore fills it
+ROLLED (-43.0, 318.0): 1 balls reached it, 0 caught
+[no ball that rolls to (-43.0, 318.0) is caught] (1, 0) -> PASS
+PLACE (-43.0, 318.0): no room for a ball there, rock or bore fills it
+ROLLED (-43.0, 320.0): 3 balls reached it, 0 caught
+[no ball that rolls to (-43.0, 320.0) is caught] (3, 0) -> PASS
+[the place (-43.0, 320.0) is not a closed room a ball fits in] (-43.0, -96.8, 320.0) -> PASS
+PLACE (-43.0, 320.0): 8 of 8 pushed balls got away, set 2.2 m over the ground
+[the place (-43.0, 320.0) lets a ball out] 8 of 8 -> PASS
+ROLLED (-41.0, 320.0): 4 balls reached it, 0 caught
+[no ball that rolls to (-41.0, 320.0) is caught] (4, 0) -> PASS
+PLACE (-41.0, 320.0): no room for a ball there, rock or bore fills it
+ROLLED (-46.0, 304.0): 0 balls reached it, 0 caught
+[no ball that rolls to (-46.0, 304.0) is caught] (0, 0) -> PASS
+PLACE (-46.0, 304.0): no room for a ball there, rock or bore fills it
+ROLLED (-37.0, 328.0): 5 balls reached it, 0 caught
+[no ball that rolls to (-37.0, 328.0) is caught] (5, 0) -> PASS
+[the place (-37.0, 328.0) is not a closed room a ball fits in] (-37.0, -96.7, 328.0) -> PASS
+PLACE (-37.0, 328.0): 8 of 8 pushed balls got away, set 2.3 m over the ground
+[the place (-37.0, 328.0) lets a ball out] 8 of 8 -> PASS
+ROLLED (-44.9, 367.4): 16 balls reached it, 0 caught
+[no ball that rolls to (-44.9, 367.4) is caught] (16, 0) -> PASS
+[the place (-44.9, 367.4) is not a closed room a ball fits in] (-44.9, -98.9, 367.4) -> PASS
+PLACE (-44.9, 367.4): 8 of 8 pushed balls got away, set 0.1 m over the ground
+[the place (-44.9, 367.4) lets a ball out] 8 of 8 -> PASS
+ROLLED (-36.61, 366.39): 12 balls reached it, 0 caught
+[no ball that rolls to (-36.61, 366.39) is caught] (12, 0) -> PASS
+[the place (-36.61, 366.39) is not a closed room a ball fits in] (-36.6, -99.0, 366.4) -> PASS
+PLACE (-36.61, 366.39): 8 of 8 pushed balls got away, set 0.1 m over the ground
+[the place (-36.61, 366.39) lets a ball out] 8 of 8 -> PASS
+ROLLED (-39.0, 344.0): 12 balls reached it, 0 caught
+[no ball that rolls to (-39.0, 344.0) is caught] (12, 0) -> PASS
+[the place (-39.0, 344.0) is not a closed room a ball fits in] (-39.0, -99.1, 344.0) -> PASS
+PLACE (-39.0, 344.0): 8 of 8 pushed balls got away, set 0.1 m over the ground
+[the place (-39.0, 344.0) lets a ball out] 8 of 8 -> PASS
+ROLLED (-39.0, 346.0): 11 balls reached it, 0 caught
+[no ball that rolls to (-39.0, 346.0) is caught] (11, 0) -> PASS
+[the place (-39.0, 346.0) is not a closed room a ball fits in] (-39.0, -99.1, 346.0) -> PASS
+PLACE (-39.0, 346.0): 8 of 8 pushed balls got away, set 0.0 m over the ground
+[the place (-39.0, 346.0) lets a ball out] 8 of 8 -> PASS
+ROLLED (-39.0, 348.0): 11 balls reached it, 0 caught
+[no ball that rolls to (-39.0, 348.0) is caught] (11, 0) -> PASS
+[the place (-39.0, 348.0) is not a closed room a ball fits in] (-39.0, -99.1, 348.0) -> PASS
+PLACE (-39.0, 348.0): 8 of 8 pushed balls got away, set 0.1 m over the ground
+[the place (-39.0, 348.0) lets a ball out] 8 of 8 -> PASS
+tube_skirt_test: FAIL (1 of 30 checks)
+```
 
 ## ring_tube_1
 
@@ -105,4 +178,24 @@ tube_skirt_test: FAIL (1 of 5 checks)
 [plant: still water leaves a resting ball inside] ["in 5.0 s 0 m/s", "in 5.0 s 0 m/s"] -> PASS
 [plant: slow water never reaches the ceiling] ["in 8.0 s 13 m/s", "in 8.0 s 9 m/s", "in 8.0 s 14 m/s"] -> PASS
 water_tube_test: FAIL (2 of 38 checks)
+```
+
+## tube_find
+
+2. must be green. Exit 0, 0 FAIL lines, 0 SCRIPT ERROR lines: as expected.
+
+```
+[a ball that only rolls through never sees it] ["seen 0.000 s (0.00 drawn, 1.86 bare), taken 0, slowest 23", "seen 0.000 s (0.00 drawn, 1.90 bare), taken 0, slowest 22", "seen 0.000 s (0.00 drawn, 1.2 ... -> PASS
+[and never takes it] ["seen 0.000 s (0.00 drawn, 1.86 bare), taken 0, slowest 23", "seen 0.000 s (0.00 drawn, 1.90 bare), taken 0, slowest 22", "seen 0.000 s (0.00 drawn, 1.23 bare), taken 0, slowest  ... -> PASS
+[plant: with no rims it would be in the picture] ["seen 0.000 s (0.00 drawn, 1.86 bare), taken 0, slowest 23", "seen 0.000 s (0.00 drawn, 1.90 bare), taken 0, slowest 22", "seen 0.000 s (0.00 drawn, 1 ... -> PASS
+[plant: drawn for a lens in the tray it would be in the picture] ["seen 0.000 s (0.00 drawn, 1.86 bare), taken 0, slowest 23", "seen 0.000 s (0.00 drawn, 1.90 bare), taken 0, slowest 22", "seen 0.000  ... -> PASS
+[half the balls that only hold two keys reach it] ["seen 0.867 s (0.87 drawn, 1.34 bare), taken 0, slowest 29", "seen 1.478 s (1.48 drawn, 1.50 bare), taken 0, slowest 28", "seen 1.111 s (1.11 drawn,  ... -> PASS
+[they see it first] ["seen 0.867 s (0.87 drawn, 1.34 bare), taken 0, slowest 29", "seen 1.478 s (1.48 drawn, 1.50 bare), taken 0, slowest 28", "seen 1.111 s (1.11 drawn, 1.54 bare), taken 0, slowest 2 ... -> PASS
+[and take it once] ["seen 0.867 s (0.87 drawn, 1.34 bare), taken 0, slowest 29", "seen 1.478 s (1.48 drawn, 1.50 bare), taken 0, slowest 28", "seen 1.111 s (1.11 drawn, 1.54 bare), taken 0, slowest 26 ... -> PASS
+[and rolls on] ["seen 0.867 s (0.87 drawn, 1.34 bare), taken 0, slowest 29", "seen 1.478 s (1.48 drawn, 1.50 bare), taken 0, slowest 28", "seen 1.111 s (1.11 drawn, 1.54 bare), taken 0, slowest 26", " ... -> PASS
+[plant: with no help in steering nobody gets there] ["seen 0.000 s (0.00 drawn, 1.47 bare), taken 0, slowest 31", "seen 0.000 s (0.00 drawn, 1.49 bare), taken 0, slowest 26", "seen 0.000 s (0.00 drawn, 1.21 bare), taken 0, slowest 33"] -> PASS
+[not drawn for a lens inside the tray, drawn again outside]  -> PASS
+[nothing is left where it was]  -> PASS
+[it is back for the next visit, and is a rare part]  -> PASS
+tube_find_test: PASS (12 checks)
 ```
