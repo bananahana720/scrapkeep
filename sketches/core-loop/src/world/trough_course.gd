@@ -258,16 +258,16 @@ static func _timber_pieces(of: Trough, timber: RefCounted, bents: Array, hoops: 
 			continue
 		var pieces := [[], [], []]
 		for k: int in bents[i].size():
-			var share: float = (k + 0.5) / bents[i].size()
+			var share := (k + 0.5) / (bents[i] as Array).size()
 			pieces[_piece_at(share)].append({"frame": bents[i][k].frame, "tall": bents[i][k].tall, "walls": bents[i][k].walls, "wet": bents[i][k].get("wet", Vector2.ZERO)})
 		for hoop: Dictionary in hoops[i]:
 			pieces[_piece_at(hoop.share)].append({"frame": hoop.frame, "walls": hoop.walls, "band": true})
 		for walk: Dictionary in walks[i]:
 			pieces[_piece_at(walk.share)].append(walk.duplicate())
 		for part in 3:
-			var origin: Transform3D = Transform3D.IDENTITY if part == 1 else frames[i * 2 + part / 2].frame
+			var origin: Transform3D = Transform3D.IDENTITY if part == 1 else frames[i * 2 + (part >> 1)].frame
 			for bent: Dictionary in pieces[part]:
-				bent.frame = origin.affine_inverse() * bent.frame
+				bent.frame = origin.affine_inverse() * (bent.frame as Transform3D)
 			out.append(timber.bake(pieces[part]))
 	return out
 
@@ -278,19 +278,19 @@ static func _piece_at(share: float) -> int:
 
 static func _bake(of: Trough, frames: Array, bents: Array, hoops: Array, walks: Array, timber: RefCounted, edge_drop: float, out: Dictionary) -> void:
 	out["bents"] = bents
-	out["timber"] = _timber_pieces(of, timber, bents, hoops, walks, frames) if timber != null else []
+	out["timber"] = _timber_pieces(of, timber, bents, hoops, walks, frames) if is_instance_valid(timber) else []
 	out["footings"] = bents.map(func(row: Array) -> ArrayMesh:
 		var feet := []
 		for bent: Dictionary in row:
-			if bent.tall >= LEG_TOP_M:
+			if float(bent.tall) >= LEG_TOP_M:
 				feet.append_array([[bent.feet[0], bent.side, bent.under[0]], [bent.feet[1], bent.side, bent.under[1]]])
-		return null if feet.is_empty() else timber.feet.bake(feet)) if timber != null else []
+		return null if feet.is_empty() else timber.feet.bake(feet)) if is_instance_valid(timber) else []
 	out["mouth"] = _shape_and_mesh(of.piece(of.mouth_m, of.spans[0].x))
 	var in_bridge := range(of.spans.size()).map(func(i: int) -> bool: return _in_bridge(of, i))
 	out["spans"] = range(of.spans.size()).map(func(i: int) -> ConcavePolygonShape3D:
 		return null if in_bridge[i] else _shape(of.piece(of.spans[i].x, of.spans[i].y).faces))
 	out["halves"] = range(frames.size()).map(func(k: int) -> Array:
-		return [] if in_bridge[k / 2] else _shape_and_mesh(of.piece(frames[k].from, frames[k].to, frames[k].frame)))
+		return [] if in_bridge[k >> 1] else _shape_and_mesh(of.piece(frames[k].from, frames[k].to, frames[k].frame)))
 	out["middles"] = range(of.spans.size()).map(func(i: int) -> Array:
 		if in_bridge[i]:
 			return []

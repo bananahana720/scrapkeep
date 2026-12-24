@@ -1572,7 +1572,7 @@ static func _render_park(row: Dictionary, cell: int, length: int, progress: floa
 	else:
 		var n: int = length
 		var midi: int = row.notes[cell] + live_key
-		match row.voice:
+		match String(row.voice):
 			"lead": buf = Synth.lead(midi, n)
 			"brass": buf = Synth.brass(midi, n)
 			"talk": buf = Synth.talk(midi, n)

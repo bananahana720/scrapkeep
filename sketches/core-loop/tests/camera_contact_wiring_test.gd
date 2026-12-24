@@ -1,4 +1,4 @@
-# smoke: fixed-fps=90
+# smoke: fixed-fps=90 (one physics tick a frame: a slow frame must not let the ball roll off before the camera settles)
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
