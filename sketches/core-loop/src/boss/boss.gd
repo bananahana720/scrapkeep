@@ -45,6 +45,7 @@ const CHASE_NAME := "chase"
 const RESCUE_DEPTH := 10.0
 const RESCUE_CLEAR := 14.0
 const LOAD_CLEAR := 5.0
+const SCOOTER_CLEAR := 5.0
 const PLATE_SHORT := Color("9fb0bf")
 static var _pickup_materials := {}
 static var _pickup_mesh: Mesh
@@ -2438,9 +2439,11 @@ func rescue_velocity(landing: Vector3, rolling: Vector3) -> Vector3:
 
 
 # Whether a ball may come down at this point of the bowl now: clear of him, of every mark, his lane and the pour among them,
-# and of a load that hangs or falls.
+# of his scooter, and of a load that hangs or falls.
 func may_set_down(at: Vector3) -> bool:
 	if is_instance_valid(ship) and (at - ship.global_position).slide(Vector3.UP).length() <= RESCUE_CLEAR:
+		return false
+	if is_instance_valid(scooter) and (at - scooter.global_position).slide(Vector3.UP).length() < SCOOTER_CLEAR:
 		return false
 	if works.loads.any(func(load) -> bool: return load.visible and (at - load.global_position).slide(Vector3.UP).length() < LOAD_CLEAR):
 		return false

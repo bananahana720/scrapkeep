@@ -90,7 +90,7 @@ func _waking() -> void:
 	for i in 3 * Engine.physics_ticks_per_second:
 		_game.player.reset_to(Vector3(mid.x, boss.floor_y() + 13.0, mid.z) + Vector3.LEFT * 20.0)
 		await physics_frame
-	for turn: float in [0.05, 0.15, 0.3, 0.45]:
+	for turn: float in [0.05, 0.2, 0.4, 0.6, 0.8]:
 		var out: Vector3 = boss.floors.ramp_line.rotated(Vector3.UP, turn)
 		await _back("the second boss, at the foot of its climb, %.2f round" % turn, Vector3.INF,
 			Vector3(mid.x, boss.floor_y() - 3.0, mid.z) + out * 52.0, out)
