@@ -99,12 +99,16 @@ func _breaks(kind: String) -> void:
 	EnemyMotion.scatter(enemy, kind, Vector3.RIGHT, Callable(game.ctx.terrain, "height"))
 	var out := _flying("LooseParts")
 	t.check("%s breaks into its own pieces" % kind, out.size() >= 3 and out.size() <= EnemyMotion.MACHINE_PIECES and out.all(func(mesh: Mesh) -> bool: return mesh in file), "%d pieces" % out.size())
-	t.check("%s: the three biggest are among them" % kind, file.slice(0, 3).all(func(mesh: Mesh) -> bool: return mesh in out))
-	t.check("%s: nothing of the old kit" % kind, _flying("DeathScatter").is_empty())
+	var want_top: Array = file.slice(0, 2 if wheels and out.size() == EnemyMotion.LOW_MACHINE_PIECES else 3)
+	var runs := false
 	if wheels:
-		var runs := false
 		for node in _holders("LooseParts"):
 			runs = runs or node.get_children().any(func(piece: Node) -> bool: return piece.has_meta("rim"))
+	var top_ok: bool = want_top.all(func(mesh: Mesh) -> bool: return mesh in out) and (not wheels or out.size() != EnemyMotion.LOW_MACHINE_PIECES or runs)
+	t.check("%s: two biggest and a wheel (or three biggest)" % kind, top_ok,
+		"%d pieces, wheels=%s, wheel_runs=%s" % [out.size(), wheels, runs])
+	t.check("%s: nothing of the old kit" % kind, _flying("DeathScatter").is_empty())
+	if wheels:
 		t.check("%s: a wheel runs on" % kind, runs)
 	enemy.queue_free()
 	await _all_gone()

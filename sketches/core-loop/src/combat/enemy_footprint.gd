@@ -32,10 +32,12 @@ const PARTS := {
 		[Vector3(-0.8, 1.55, 0), Vector3(0.6, 0.44, 0.28)],
 		[Vector3(1.73, 1.42, 0.41), Vector3(1.81, 0.48, 0.52)],
 	],
-	# Hull + hub plus one slim box inside the cone (~60% length, corners inside auger).
+	# Hull + hub plus three tapering boxes inside the auger cone so the full drill bit is solid at ball height.
 	"drill_crew": [
 		[Vector3(0, 1.00, 0.31), Vector3(2.32, 2.00, 3.34)],
 		[Vector3(0, 1.02, 2.44), Vector3(0.42, 0.42, 0.92)],
+		[Vector3(0, 1.02, 3.40), Vector3(0.24, 0.24, 1.00)],
+		[Vector3(0, 1.02, 4.08), Vector3(0.14, 0.14, 0.35)],
 	],
 	# Hull + skids; overhead crib sits above rolling height and posts stay inside.
 	"prop_crew": [[Vector3(0, 0.83, 0.01), Vector3(2.46, 1.66, 2.18)]],
