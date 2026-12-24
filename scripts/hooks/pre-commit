@@ -1,10 +1,11 @@
 #!/bin/sh
-# An address that names this computer stays out of the public history, as do scripts and shaders that
+# An address that names this computer, a private word and a home path stay out of the public history, as do scripts and shaders that
 # cannot load, a new picture or model with no row in the asset list, and the removal of a name that is
 # still asked for. Takes under a second, and nothing when none is staged.
 set -eu
 repo_root="$(git rev-parse --show-toplevel)"
 node "$repo_root/scripts/commit-identity.mjs"
+node "$repo_root/scripts/private-commit.mjs" --staged
 if [ -e "$(git rev-parse --git-path MERGE_HEAD)" ]; then
   node "$repo_root/scripts/merge-replayed.mjs" || true
   node "$repo_root/scripts/merge-undone-rows.mjs" || true

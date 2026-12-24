@@ -90,14 +90,14 @@ static func lend(stage_root: Node3D, arena: Node3D, map: String, environment: En
 	return land
 
 
+# The arena's own land goes with the arena, and so does land whose stage is gone or has new land by now.
 func give_back(stage_root: Node3D) -> void:
 	show_towers(false)
-	if stage_root == null or top_level:
-		return
-	if stage_root.has_node(NAME):
+	if top_level or stage_root == null or stage_root.has_node(NAME):
 		queue_free()
 	else:
-		reparent(stage_root)
+		# The whole game may be on its way out, and then the land has no place in the world to keep.
+		reparent(stage_root, false)
 		transform = Transform3D.IDENTITY
 
 
@@ -190,9 +190,9 @@ static func _unpack(files: Dictionary, into: Dictionary) -> void:
 		var tiles: Array[Image] = []
 		for picture: Image in files[key]:
 			var across := 2 if key in ["own_maps", "sea_maps"] else 1
-			var side := picture.get_width() / across
+			var side := floori(float(picture.get_width()) / across)
 			for i in across * across:
-				var tile := picture.get_region(Rect2i(i % across * side, i / across * side, side, side))
+				var tile := picture.get_region(Rect2i(posmod(i, across) * side, floori(float(i) / across) * side, side, side))
 				tile.convert(Image.FORMAT_L8)
 				tile.generate_mipmaps()
 				tiles.append(tile)
@@ -204,10 +204,10 @@ static func _unpack(files: Dictionary, into: Dictionary) -> void:
 # A picture of 16 by 16 layers of height becomes a block of distances to the stone.
 static func _solid(picture: Image) -> ImageTexture3D:
 	const ACROSS := 16
-	var side := picture.get_width() / ACROSS
+	var side := picture.get_width() >> 4
 	var layers: Array[Image] = []
 	for i in ACROSS * ACROSS:
-		var layer := picture.get_region(Rect2i(i % ACROSS * side, i / ACROSS * side, side, side))
+		var layer := picture.get_region(Rect2i((i & 15) * side, (i >> 4) * side, side, side))
 		layer.convert(Image.FORMAT_L8)
 		layers.append(layer)
 	var block := ImageTexture3D.new()

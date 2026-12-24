@@ -18,6 +18,20 @@ const FRAME_PATH := "res://assets/models/lantern_beacon_frame.glb"
 const LENS_PATH := "res://assets/models/lantern_beacon_lens.glb"
 const LANTERN_BULB_RADIUS := 0.6
 const DIG_DRAIN_BUDGET_USEC := 8000
+# The line on the ground where a Warden's fight begins: as wide in every park, seen only by a ball that comes near it.
+# Its width on the ground close by. From further away the shader widens it, so that it never gets too thin to see.
+const RING_SHADER := preload("res://assets/shaders/ring_line.gdshader")
+const RING_WIDTH_M := 0.3
+const RING_MOST_M := 1.5
+const RING_LEAST_PX := 3.0
+const RING_SOFT_M := 0.06
+const RING_STEP_M := 1.5
+const RING_LIFT_M := 0.09
+const RING_SHOW_M := 45.0
+const RING_HIDE_M := 60.0
+const RING_FADE_S := 0.5
+const RING_COLOUR := Palette.LEDGER
+const RING_EDGE_COLOUR := Color("2b231b")
 
 static var _packed_models: Dictionary = {}
 static var _slot_materials: Dictionary = {}
@@ -25,9 +39,6 @@ static var _shared_mast_cyl: CylinderMesh
 static var _shared_mast_mat: StandardMaterial3D
 static var _shared_lantern_bulb: ArrayMesh
 static var _shared_mast_bulb: ArrayMesh
-static var _shared_torus: ArrayMesh
-static var _ring_points := PackedVector2Array()
-static var _ring_samples := PackedInt32Array()
 static var _roster_dig = null
 
 
@@ -38,9 +49,6 @@ static func reset_for_tests() -> void:
 	_shared_mast_mat = null
 	_shared_lantern_bulb = null
 	_shared_mast_bulb = null
-	_shared_torus = null
-	_ring_points.clear()
-	_ring_samples.clear()
 	_roster_dig = null
 	PropMeshes.reset_for_tests()
 
@@ -59,10 +67,14 @@ var start_high_m := INF
 var sealed := true
 var authored := true
 
-var _ring_material: StandardMaterial3D
+var _ring_material: ShaderMaterial
 var _core_material: StandardMaterial3D
 var _ring: MeshInstance3D
 var _ring_retired := false
+var _ring_left_out := false
+var _ring_near := false
+var _ring_charged := false
+var _ring_shown := 0.0
 var _core: MeshInstance3D
 var _collar: MeshInstance3D
 var _mast_proxy: MeshInstance3D
@@ -134,16 +146,23 @@ func setup() -> void:
 
 	_paint_state(tint)
 
-	_ring_material = Palette.unshaded(Color(tint, 0.55))
-	_ring_material.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
-	_ring_material.distance_fade_min_distance = 3.0
-	_ring_material.distance_fade_max_distance = 7.0
+	_ring_material = ShaderMaterial.new()
+	_ring_material.shader = RING_SHADER
+	_ring_material.set_shader_parameter("colour", RING_COLOUR)
+	_ring_material.set_shader_parameter("edge_colour", RING_EDGE_COLOUR)
+	_ring_material.set_shader_parameter("mesh_m", RING_WIDTH_M)
+	_ring_material.set_shader_parameter("most_m", RING_MOST_M)
+	_ring_material.set_shader_parameter("least_px", RING_LEAST_PX)
 	_ring = MeshInstance3D.new()
 	_ring.name = "ReadinessRing"
-	_ring.mesh = _torus_mesh()
+	_ring.visible = false
 	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ring.material_override = _ring_material
-	add_child(_ring)
+	# A plain node passes on neither place nor hiding: where the mast is out of sight, the line is still drawn.
+	var ground := Node.new()
+	ground.name = "Ground"
+	add_child(ground)
+	ground.add_child(_ring)
 
 
 static func _mast_mesh() -> CylinderMesh:
@@ -223,42 +242,6 @@ static func _fresnel_cage_mesh() -> ArrayMesh:
 		PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.24, 4.65, 0.26), 0.04, 0.6, xf)
 	st.generate_tangents()
 	return st.commit()
-
-
-static func _torus_mesh() -> ArrayMesh:
-	if _shared_torus == null:
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var segs := 32
-		var r_in := 0.988
-		var r_out := 1.0
-		# Give each dash enough samples to follow a slope between its ends.
-		var dash := BoxMesh.new()
-		dash.size = Vector3(r_out - r_in, 0.036, TAU / segs * 0.972 * 0.94)
-		dash.subdivide_depth = 7
-		for i in segs:
-			var a0 := TAU * float(i) / float(segs)
-			var a1 := TAU * float(i + 1) / float(segs)
-			var am := (a0 + a1) * 0.5
-			var xf := Transform3D(Basis(Vector3.UP, -am), Vector3(cos(am) * (r_in + r_out) * 0.5, 0.0, sin(am) * (r_in + r_out) * 0.5))
-			st.append_from(dash, 0, xf)
-		st.deindex()
-		for k in 12:
-			var a := TAU * float(k) / 12.0
-			var xf := Transform3D(Basis(Vector3.UP, -a), Vector3(cos(a) * 0.975, 0.008, sin(a) * 0.975))
-			PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.042, 0.022, 0.012), 0.004, 1.0, xf)
-		st.generate_tangents()
-		st.index()
-		_shared_torus = st.commit()
-		# Bevels split the same upright edge across many faces. Sample each foot once.
-		var samples := {}
-		for v in _shared_torus.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
-			var foot := Vector2(v.x, v.z)
-			if not samples.has(foot):
-				samples[foot] = _ring_points.size()
-				_ring_points.append(foot)
-			_ring_samples.append(samples[foot])
-	return _shared_torus
 
 
 static func _collar_mesh() -> ArrayMesh:
@@ -365,21 +348,56 @@ func _paint_state(tint: Color) -> void:
 		view.set_instance_shader_parameter("state_tint", tint)
 
 
-func _ground_ring(terrain) -> ArrayMesh:
-	# Drape a private copy of the unshaded rim. The mast can be deep in a pit.
-	var arrays := _torus_mesh().surface_get_arrays(0)
-	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var footprint := Transform2D(0.0, Vector2.ONE * radius, 0.0, Vector2(global_position.x, global_position.z))
-	var heights: PackedFloat64Array = terrain.heights(footprint * _ring_points)
-	for i in vertices.size():
-		vertices[i].y += heights[_ring_samples[i]] - global_position.y
+# A flat band that follows the ground, its outer edge on the ring. Both edges run out to nothing and the paint is
+# worn thinner in places. The mast can be deep in a pit, so the heights are the ground's own.
+func _ring_line(terrain) -> ArrayMesh:
+	var half := RING_WIDTH_M * 0.5
+	var middle := radius - half
+	var sides := [-1.0, -1.0 + RING_SOFT_M / half, 1.0 - RING_SOFT_M / half, 1.0]
+	# The last two are only measured: how the ground goes on where the shader widens the line.
+	var across := sides.map(func(side: float): return middle + side * half) + [middle - RING_MOST_M * 0.5, middle + RING_MOST_M * 0.5]
+	var steps := maxi(24, ceili(TAU * radius / RING_STEP_M))
+	var feet := PackedVector2Array()
+	var colours := PackedColorArray()
+	var indices := PackedInt32Array()
+	for i in steps:
+		var way := Vector2.from_angle(TAU * i / steps)
+		var paint := 0.8 + 0.2 * sin(i * 0.9) * sin(i * 0.37 + 1.0)
+		for k in across.size():
+			feet.append(way * across[k])
+		for k in 4:
+			colours.append(Color(paint, paint, paint))
+		for k in 3:
+			var a := i * 4 + k
+			var b := (i + 1) % steps * 4 + k
+			indices.append_array([a, a + 1, b, b, a + 1, b + 1])
+	var heights := PackedFloat64Array()
+	if terrain != null:
+		heights = terrain.heights(Transform2D(0.0, Vector2(global_position.x, global_position.z)) * feet)
+	else:
+		heights.resize(feet.size())
+		heights.fill(global_position.y)
+	var vertices := PackedVector3Array()
+	var places := PackedVector2Array()
+	for i in steps:
+		var first := i * across.size()
+		for k in 4:
+			vertices.append(Vector3(feet[first + k].x, heights[first + k] - global_position.y, feet[first + k].y))
+			var edge := 0 if k < 2 else 3
+			places.append(Vector2(sides[k], (heights[first + (4 if k < 2 else 5)] - heights[first + edge]) / (RING_MOST_M * 0.5 - half)))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_COLOR] = colours
+	arrays[Mesh.ARRAY_TEX_UV] = places
+	arrays[Mesh.ARRAY_INDEX] = indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.custom_aabb = mesh.get_aabb().grow(RING_MOST_M)
 	return mesh
 
 
-func place(at: Vector3, seconds: float, ring_radius: float, terrain = null) -> void:
+func place(at: Vector3, seconds: float, ring_radius: float, terrain = null, with_ring := true) -> void:
 	show()
 	global_position = at
 	duration = seconds
@@ -395,9 +413,13 @@ func place(at: Vector3, seconds: float, ring_radius: float, terrain = null) -> v
 	for frame in _frame_views:
 		frame.visible = not plate
 	_ring_retired = false
-	_ring.scale = Vector3(radius, 1.0, radius)
-	_ring.position = Vector3.UP * 0.09
-	_ring.mesh = _ground_ring(terrain) if terrain != null else _torus_mesh()
+	_ring_left_out = not with_ring
+	_ring_near = false
+	_ring_charged = false
+	_ring_shown = 0.0
+	_ring.global_position = at + Vector3.UP * RING_LIFT_M
+	_ring.mesh = _ring_line(terrain) if with_ring else null
+	_paint_ring()
 	begin_dig_drain()
 	_refresh()
 
@@ -419,6 +441,27 @@ func low_enough(ball: Vector3, ground_y: float) -> bool:
 	return ball.y - maxf(ground_y, global_position.y) <= start_high_m
 
 
+# How far the ball is from the ring's line, inside or outside, seen from above.
+func _ring_gap(ball: Vector3) -> float:
+	return absf(Vector2(ball.x - global_position.x, ball.z - global_position.z).length() - radius)
+
+
+func _ring_wanted() -> bool:
+	return phase != READY and not _ring_retired and not _ring_left_out and (_ring_near or _ring_charged)
+
+
+func _physics_process(delta: float) -> void:
+	var shown := move_toward(_ring_shown, float(_ring_wanted()), delta / RING_FADE_S)
+	if shown != _ring_shown:
+		_ring_shown = shown
+		_paint_ring()
+
+
+func _paint_ring() -> void:
+	_ring.visible = _ring_shown > 0.0
+	_ring_material.set_shader_parameter("shown", (0.6 + fraction() * 0.35) * _ring_shown)
+
+
 func fraction() -> float:
 	return clampf(progress / maxf(0.01, duration), 0.0, 1.0)
 
@@ -431,6 +474,8 @@ func advance(delta: float, ball: Vector3, is_sealed := false, low := true) -> bo
 	sealed = is_sealed
 	if was_sealed != sealed:
 		_refresh()
+	_ring_near = _ring_gap(ball) <= (RING_HIDE_M if _ring_near else RING_SHOW_M)
+	_ring_charged = not is_sealed and in_ring(ball)
 	if not in_ring(ball) or (is_sealed and not low):
 		return false
 	phase = CHARGING
@@ -440,16 +485,19 @@ func advance(delta: float, ball: Vector3, is_sealed := false, low := true) -> bo
 	_refresh()
 	if progress >= duration:
 		phase = READY
-		_ring.visible = false
 		return true
 	return false
 
 
-# A machine with its own floor warnings takes over once the rider arrives.
-# Keep the lantern and the capture volume working until the exit opens.
+# The line itself, for whoever needs to know whether it is drawn.
+func ring_line() -> MeshInstance3D:
+	return _ring
+
+
+# The fight has begun, so the line has said all it had to say. The next place() brings it back.
+# The lantern and the capture volume go on until the exit opens.
 func retire_ring() -> void:
 	_ring_retired = true
-	_ring.hide()
 
 
 func show_progress(value: float) -> void:
@@ -466,7 +514,6 @@ func open() -> void:
 func _refresh() -> void:
 	if _core_material == null:
 		return
-	_ring.visible = phase != READY and not _ring_retired
 	var f := fraction()
 	var tint := tint_color()
 	var tint_changed := tint != _last_tint
@@ -478,9 +525,8 @@ func _refresh() -> void:
 		_core_material.albedo_color = tint
 		_core_material.emission = tint
 		_paint_state(tint)
-		_ring_material.albedo_color = Color(tint, 0.35 + f * 0.6)
 	if f_changed:
 		_last_f = f
 		_core_material.emission_energy_multiplier = FlashGuard.spike(0.5, 0.5 + f * 6.0)
 		_core.scale = Vector3.ONE * (1.0 + f * 0.6)
-		_ring_material.albedo_color.a = 0.35 + f * 0.6
+		_paint_ring()

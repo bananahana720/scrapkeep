@@ -4,6 +4,7 @@ extends Node
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Granite := preload("res://assets/shaders/keel_road.gdshader")
+const LandingWave := preload("res://src/world/park/landing_wave.gd")
 
 const TETHER := "tether"
 const TETHER_LENGTH := 13.0
@@ -64,6 +65,7 @@ var _stamp: Decal
 var _dust: CPUParticles3D
 # Dust and stones of the blow.
 var _litter := []
+var _wave: LandingWave
 var _clear_view := false
 var _down := false
 var _start := -1.0
@@ -102,6 +104,16 @@ const HEAP_REACH := Vector2(4.0, 13.0)
 const RISE_S := Vector2(0.2, 0.65)
 const RISE_FROM_M := 6.0
 const RESEAT_S := 0.28
+# How hard the camera shakes when it goes in. The camera leaves it out for a pilot who wants little motion.
+const LAND_SHAKE := 1.0
+# Slabs that broke where it struck and lean against it, all round but for the side of the road. For each: which one, how
+# many times its size, how far round from the side away from the road, and how steep it stands.
+const SLABS := ["res://assets/models/rubble/w3_slab_a_lod1.glb", "res://assets/models/rubble/w3_slab_b_lod1.glb",
+		"res://assets/models/rubble/w3_slab_c_lod1.glb", "res://assets/models/rubble/w3_slab_d_lod1.glb"]
+const LEANING := [[1, 3.3, -84.0, 42.0], [3, 3.6, -42.0, 55.0], [2, 3.0, 2.0, 46.0], [0, 4.2, 44.0, 58.0],
+		[1, 3.1, 86.0, 40.0]]
+const LEAN_AT_M := 9.5
+const LEAN_BURIED_M := 0.8
 const STONE_DUST := Color(0.5, 0.485, 0.455)
 
 
@@ -323,8 +335,14 @@ static func find_hand(tree: SceneTree, pivot: Vector3) -> Node3D:
 	return best
 
 
-func tie_point(top: Vector3) -> Vector3:
-	return landmark.global_transform * ((top - rest.origin).slide(Vector3.UP) * 0.68 + Vector3.DOWN * 23.0)
+# Where a point of the mountain is now that was here while it hung upright.
+func carried(at: Vector3) -> Vector3:
+	return landmark.get_global_transform_interpolated() * (rest.affine_inverse() * at)
+
+
+# The same in this tick, for what is reckoned and not drawn.
+func stands(at: Vector3) -> Vector3:
+	return landmark.global_transform * (rest.affine_inverse() * at)
 
 
 # It hangs from its Warden again, throws its shade, and the ball passes through its tip.
@@ -374,7 +392,7 @@ func shed_dust() -> void:
 	_dust.emitting = true
 
 
-static func _keel_dust() -> CPUParticles3D:
+static func _dust_look() -> StandardMaterial3D:
 	var puff := GradientTexture2D.new()
 	puff.fill = GradientTexture2D.FILL_RADIAL
 	puff.fill_from = Vector2(0.5, 0.5)
@@ -396,8 +414,12 @@ static func _keel_dust() -> CPUParticles3D:
 	look.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
 	look.distance_fade_min_distance = 10.0
 	look.distance_fade_max_distance = 24.0
+	return look
+
+
+static func _keel_dust() -> CPUParticles3D:
 	var card := QuadMesh.new()
-	card.material = look
+	card.material = _dust_look()
 	var dust := CPUParticles3D.new()
 	dust.name = "KeelDust"
 	dust.mesh = card
@@ -455,6 +477,7 @@ func _land(delta: float) -> void:
 		var ball: Vector3 = _pilot.shown_position()
 		var ahead := (_place() - ball).slide(Vector3.UP).normalized()
 		_shade_from = ball - ahead * 190.0
+		_lay_wave()
 	var t := minf(1.0, (_release - _start) / LIFT_TIME)
 	if is_instance_valid(_shade):
 		# Its shade comes first, from behind the ball and over it, and waits where the tip will stand.
@@ -493,10 +516,22 @@ func _strike() -> void:
 	stones.global_position = foot + Vector3.UP
 	stones.emitting = true
 	_litter.append(stones)
+	if is_instance_valid(_wave):
+		_wave.roll(_pilot)
+	if _pilot.has_signal("shockwave"):
+		_pilot.shockwave.emit(foot, LAND_SHAKE)
 	if tip != null:
 		tip.global_transform = landmark.global_transform
 	if _pilot.events != null:
 		_pilot.events.world_fact.emit(LANDED_FACT, foot)
+
+
+# Made ready while the mountain still comes down, so that the blow itself has nothing to build.
+func _lay_wave() -> void:
+	_wave = LandingWave.new()
+	landmark.add_child(_wave)
+	_litter.append(_wave)
+	_wave.lay(_foot(), rest.origin + Vector3.BACK * GATES_AT, _ground, STONE_DUST, _chip())
 
 
 # Never puts a new surface under or into a rolling ball: as long as one is in the way, the ground stays as it is.
@@ -642,7 +677,45 @@ static func build_road(crest: Vector3, foot: Vector3, ground, beyond := 60.0) ->
 	var shape := CollisionShape3D.new()
 	shape.shape = road.mesh.create_trimesh_shape()
 	body.add_child(shape)
+	_lean_slabs(body, road, crest, foot, ground)
 	return body
+
+
+# They come up with the road and are as solid as they look. The outer edge of each lies in the ground, so that a ball
+# rolls up on it and never under it.
+static func _lean_slabs(body: StaticBody3D, road: Node3D, crest: Vector3, foot: Vector3, ground) -> void:
+	var from_road := Vector3(signf(foot.x - crest.x), 0.0, 0.0)
+	for row: Array in LEANING:
+		var scene: Node = load(SLABS[row[0]]).instantiate()
+		var mesh: Mesh = scene.find_children("*", "MeshInstance3D", true, false)[0].mesh
+		scene.free()
+		var out := from_road.rotated(Vector3.UP, deg_to_rad(row[2]))
+		var steep := deg_to_rad(row[3])
+		var box := mesh.get_aabb()
+		var down := (out * cos(steep) + Vector3.DOWN * sin(steep)).normalized()
+		var face := out * sin(steep) + Vector3.UP * cos(steep)
+		var turned := Basis(face.cross(down), face, down)
+		var edge: Vector3 = foot + out * (LEAN_AT_M + box.size.z * 0.5 * row[1] * cos(steep))
+		var heap := 1.0 - smoothstep(HEAP_REACH.x, HEAP_REACH.y, Vector2(edge.x - foot.x, edge.z - foot.z).length())
+		edge.y = ground.height(edge.x, edge.z) + HEAP_M * heap - LEAN_BURIED_M
+		var place := Transform3D(turned.scaled(Vector3.ONE * row[1]), Vector3.ZERO)
+		var middle := box.get_center()
+		place.origin = edge - place.basis * Vector3(middle.x, middle.y, box.end.z)
+		var slab := MeshInstance3D.new()
+		slab.name = "Slab"
+		slab.mesh = mesh
+		slab.material_override = _granite()
+		road.add_child(slab, true)
+		slab.transform = place
+		var solid := CollisionShape3D.new()
+		var hull := ConcavePolygonShape3D.new()
+		var faces := mesh.get_faces()
+		for k in faces.size():
+			faces[k] = place * faces[k]
+		hull.set_faces(faces)
+		solid.shape = hull
+		solid.name = "SlabSolid"
+		body.add_child(solid, true)
 
 
 # The mountain's own rock, freshly broken.
@@ -679,7 +752,7 @@ func _blow(at: Vector3, spread: Vector3, speed: float) -> void:
 	dust.emitting = true
 
 
-static func _stones() -> CPUParticles3D:
+static func _chip() -> Mesh:
 	# One angular chip, every face for itself.
 	var chip := SurfaceTool.new()
 	chip.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -696,9 +769,13 @@ static func _stones() -> CPUParticles3D:
 	var dark := _granite()
 	dark.set_shader_parameter("pale", 0.5)
 	stone.surface_set_material(0, dark)
+	return stone
+
+
+static func _stones() -> CPUParticles3D:
 	var stones := CPUParticles3D.new()
 	stones.name = "BlowStones"
-	stones.mesh = stone
+	stones.mesh = _chip()
 	stones.one_shot = true
 	stones.emitting = false
 	stones.explosiveness = 1.0
