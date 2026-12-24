@@ -28,11 +28,12 @@ const KITS := {
 	# Not a piece: it stands as a false post until the ball comes near, then walks as the enemy it names.
 	"lamp_post_walker": {"model": "sink_lamp_post_false", "size": Vector3(0.9, 4.2, 0.9), "walks": "lamp_swarm",
 		"lamp": Vector3(1.28, 3.72, 0.83)},
-	"crust_wall": {"model": "sink_crust_wall", "remains": "sink_crust_wall_ring", "size": Vector3(10.0, 8.0, 1.0),
-		"hp": 60.0, "tier": 3, "family": "masonry", "dust": "rock", "scrap": 4, "parts": "sink_crust_wall_plates",
-		"part_names": ["Plate_1", "Plate_2", "Plate_3", "Plate_4", "Plate_5", "Plate_6", "Plate_7"]},
+	"crust_wall": {"model": "crust_wall", "remains": "crust_wall_ring", "size": Vector3(10.0, 8.0, 1.0),
+		"hp": 60.0, "tier": 3, "family": "masonry", "dust": "rock", "scrap": 4, "parts": "crust_wall_plates",
+		"part_names": ["Plate_1", "Plate_2", "Plate_3", "Plate_4", "Plate_5", "Plate_6", "Plate_7", "Plate_8", "Plate_9", "Plate_10", "Plate_11",
+			"Plate_12", "Plate_13", "Plate_14", "Plate_15", "Plate_16", "Plate_17", "Plate_18", "Plate_19", "Plate_20", "Plate_21", "Plate_22"]},
 	# The solid rock round an alcove: it does not break.
-	"rock_jamb": {"model": "sink_crust_wall", "remains": "sink_crust_wall", "size": Vector3(10.0, 8.0, 1.0),
+	"rock_jamb": {"model": "crust_jamb", "remains": "crust_jamb", "size": Vector3(10.0, 8.0, 1.0),
 		"hp": 1.0e12, "tier": 4, "family": "masonry", "dust": "rock", "scrap": 0},
 	"crew_cache": {"model": "", "remains": "", "size": Vector3(1.6, 1.3, 1.6), "hp": 30.0, "tier": 1, "family": "scrap",
 		"dust": "iron", "scrap": 18},
@@ -164,8 +165,9 @@ static func _filled(row: Dictionary, height: Callable, draw: bool, standing: Dic
 			var part := parts.find_child(part_name, true, false) as Node3D
 			if part != null:
 				part.visible = false
-			specs.append({"node": part_name, "fwd": 0.7 + 0.06 * i, "lift": 2.0 + 0.5 * (i % 3), "side": -1.8 + 0.6 * i,
-				"spin": Vector3(2.0 + i * 0.3, 1.0, 1.6 - i * 0.4), "roll": false})
+			var k := i % 7
+			specs.append({"node": part_name, "fwd": 0.7 + 0.06 * k, "lift": 2.0 + 0.5 * (k % 3), "side": -1.8 + 0.6 * k,
+				"spin": Vector3(2.0 + k * 0.3, 1.0, 1.6 - k * 0.4), "roll": false})
 			i += 1
 		out["fly_parts"] = specs
 	if kit.has("lamp"):
@@ -210,7 +212,7 @@ static func dress_wall(parent: Node3D, body: Node3D, kit_id: String, size: Vecto
 			tween.tween_property(part, "position:z", part.position.z + reach.z, 0.8)
 			tween.tween_property(part, "position:y", part.position.y + 2.0 + i % 3, 0.3).set_ease(Tween.EASE_OUT)
 			tween.tween_property(part, "position:y", 0.3, 0.5).set_delay(0.3).set_ease(Tween.EASE_IN)
-			tween.tween_property(part, "rotation", part.rotation + Vector3(2.0 + i * 0.3, 1.0, 1.6 - i * 0.4), 0.8)
+			tween.tween_property(part, "rotation", part.rotation + Vector3(2.0 + i % 7 * 0.3, 1.0, 1.6 - i % 7 * 0.4), 0.8)
 			i += 1
 
 

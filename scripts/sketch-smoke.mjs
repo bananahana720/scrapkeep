@@ -1125,12 +1125,11 @@ export function spawnCollect(command, args, { env = process.env, timeoutMs = TIM
 
 async function runImport(job) {
   const started = Date.now();
+  const scratch = mkdtempSync(path.join(os.tmpdir(), "sketch-smoke-"));
   const result = await spawnCollect(binary, job.args, {
-    env: {
-      ...process.env,
-      ...scratchHomeEnv(() => mkdtempSync(path.join(os.tmpdir(), "sketch-smoke-"))),
-    },
+    env: { ...process.env, ...scratchHomeEnv(() => scratch) },
   });
+  rmSync(scratch, { recursive: true, force: true });
   return {
     ...report(
       job,

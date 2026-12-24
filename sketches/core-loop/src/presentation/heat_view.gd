@@ -245,7 +245,9 @@ func _show_share(r: Dictionary, view: Node3D) -> void:
 		"bottle":
 			var belts := view.get_child(0).get_children()
 			for i in belts.size():
-				belts[i].material_override = _hot_iron if r.share * belts.size() > i else _iron
+				var iron := _hot_iron if r.share * belts.size() > i else _iron
+				if belts[i].material_override != iron:
+					belts[i].material_override = iron
 		"melt":
 			if view.get_child_count() > 0:
 				view.get_child(-1).emitting = r.get("ajar", 0.0) > 0.0
@@ -310,6 +312,7 @@ func _bottle(r: Dictionary) -> Node3D:
 		belt.mesh = ring
 		belt.position.y = (up - 0.5) * r.size.y
 		belt.material_override = _iron
+		belt.visible = i >= FIRST_BELT
 		holder.get_child(0).add_child(belt)
 	return holder
 
@@ -526,8 +529,10 @@ func _process(delta: float) -> void:
 				view.get_child(0).visible = not r.open
 				# Whoever is inside sees out.
 				var inside := HeatWorks.within(r, at)
-				for wall: MeshInstance3D in view.get_children():
-					wall.material_override = _brick_inside if inside else _brick
-				for belt: MeshInstance3D in view.get_child(0).get_children():
-					belt.visible = not inside and belt.get_index() >= FIRST_BELT
+				var brick := _brick_inside if inside else _brick
+				if view.get_child(0).material_override != brick:
+					for wall: MeshInstance3D in view.get_children():
+						wall.material_override = brick
+					for belt: MeshInstance3D in view.get_child(0).get_children():
+						belt.visible = not inside and belt.get_index() >= FIRST_BELT
 		_show_share(r, view)
