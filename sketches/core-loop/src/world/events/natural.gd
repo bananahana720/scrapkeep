@@ -144,6 +144,8 @@ func setup(world_ref) -> void:
 			add_child(field)
 			field.setup(world, row.effect.needles, row.effect.get("jars", []), row.effect.get("rests_on", []))
 			field.raise_posts(_original_map.park.get("landmark", {}).get("warden", {}))
+			if world.ctx.flow.warden_met():
+				field.carry.hurry_rescue()
 		_adopt_row(row, planned[row.id])
 	_plan_marks(planned)
 	hits_enemies = HazardHits.applies_to(world.ctx.get("run"))
