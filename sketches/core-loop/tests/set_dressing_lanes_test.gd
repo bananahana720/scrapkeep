@@ -15,13 +15,15 @@ const SetDressing := preload("res://src/presentation/set_dressing.gd")
 const FLAGS := {"props": true, "dust": false, "streaks": false}
 
 
-static func _ground(x: float, z: float, lift: float) -> Vector3:
+## `base` lifts the ground over the open sky of a park that has one: nothing is laid below that.
+static func _ground(x: float, z: float, lift: float, base: float) -> Vector3:
 	var ridge := 9.0 / (1.0 + pow((fposmod(x, 60.0) - 30.0) / 2.0, 2.0))
-	return Vector3(x, ridge + lift, z)
+	return Vector3(x, base + ridge + lift, z)
 
 
 static func _plan_into(out: Dictionary, rows: Dictionary, keep: Array, wid: int) -> void:
-	out.merge(SetDressing.plan(rows, keep, _ground, 20261224, FLAGS, [], wid))
+	var base := maxf(0.0, float(rows["sky_below"]) + 1.0)
+	out.merge(SetDressing.plan(rows, keep, _ground.bind(base), 20261224, FLAGS, [], wid))
 
 
 func _initialize() -> void:
