@@ -1,10 +1,10 @@
 # Tube tests, how often red
 
 Commit under test: accca08cc2be6d291ac7defe0474e8c4c7a13ea2. No game code and no test changed.
-Godot 4.7.2 headless, --audio-driver Dummy, --fixed-fps 90, own XDG_DATA_HOME per run, at most 3 side by side on 4 cores. 7 of 8 runs finished; written 18:58 UTC.
+Godot 4.7.2 headless, --audio-driver Dummy, --fixed-fps 90, own XDG_DATA_HOME per run, at most 3 side by side on 4 cores. 8 of 8 runs ended; written 19:24 UTC.
 The caisson_hit_test header says `solo`; here it ran beside other tests, as the job allows.
 Import: the second import pass exited with SIGABRT and wrote no stamp; all 4973 .import files with outputs have them on disk. Imported once.
-Runs with a 'horde_stepper' library message: 7.
+Runs with a 'horde_stepper' library message: 8.
 Red = exit code not 0, or a SCRIPT ERROR line.
 In the tube_mouth ball lines: x is the start lane, speed the start speed, slowest the lowest speed reached (m/s), where the place of that lowest speed (not the end place; the test keeps no other).
 
@@ -123,14 +123,51 @@ LANDING mouth 2 at 120 Hz: landed true, push against travel at most 2 degrees, p
 LANDING mouth 0 at 90 Hz: landed true, push against travel at most 168 degrees, push swung 0 in the air and 0 from the landing, view turned 0
 ```
 
-## Still running (not counted in the table)
+## caisson_hit_test, run 4
 
-- caisson_hit_test, run 4: 73 PASS lines, 0 FAIL or SCRIPT ERROR lines so far.
+Exit code 124 (30 minute limit). 18:54:49 to 19:24:49 UTC, 1800 s. RED.
+
+```
+Verdict: (no verdict line)
+FAIL lines (2):
+[mouth 2, 90 Hz: after a landing that hits nothing W never pushes back or sideways] 92 degrees off the travel, swung 0 from the landing -> FAIL
+[mouth 1, 120 Hz: after a landing that hits nothing W never pushes back or sideways] 85 degrees off the travel, swung 0 from the landing -> FAIL
+SCRIPT ERROR lines (0):
+LANDING lines (10):
+LANDING mouth 0 at 60 Hz: landed true, push against travel at most 1 degrees, push swung 0 in the air and 0 from the landing, view turned 0
+LANDING mouth 1 at 60 Hz: landed true, push against travel at most 21 degrees, push swung 0 in the air and 0 from the landing, view turned 0
+LANDING mouth 2 at 60 Hz: landed true, push against travel at most 21 degrees, push swung 0 in the air and 0 from the landing, view turned 0
+LANDING mouth 0 at 90 Hz: landed true, push against travel at most 3 degrees, push swung 0 in the air and 0 from the landing, view turned 0
+LANDING mouth 1 at 90 Hz: landed true, push against travel at most 5 degrees, push swung 0 in the air and 0 from the landing, view turned 0
+LANDING mouth 2 at 90 Hz: landed true, push against travel at most 92 degrees, push swung 0 in the air and 0 from the landing, view turned 0
+LANDING mouth 0 at 120 Hz: landed true, push against travel at most 4 degrees, push swung 0 in the air and 0 from the landing, view turned 0
+LANDING mouth 1 at 120 Hz: landed true, push against travel at most 85 degrees, push swung 0 in the air and 0 from the landing, view turned 0
+LANDING mouth 2 at 120 Hz: landed true, push against travel at most 0 degrees, push swung 0 in the air and 0 from the landing, view turned 0
+LANDING mouth 0 at 90 Hz: landed true, push against travel at most 171 degrees, push swung 0 in the air and 0 from the landing, view turned 0
+Last 15 lines of output:
+LANDING mouth 0 at 120 Hz: landed true, push against travel at most 4 degrees, push swung 0 in the air and 0 from the landing, view turned 0
+[mouth 0, 120 Hz: after a landing that hits nothing W never pushes back or sideways] 4 degrees off the travel, swung 0 from the landing -> PASS
+LANDING mouth 1 at 120 Hz: landed true, push against travel at most 85 degrees, push swung 0 in the air and 0 from the landing, view turned 0
+[mouth 1, 120 Hz: after a landing that hits nothing W never pushes back or sideways] 85 degrees off the travel, swung 0 from the landing -> FAIL
+LANDING mouth 2 at 120 Hz: landed true, push against travel at most 0 degrees, push swung 0 in the air and 0 from the landing, view turned 0
+[mouth 2, 120 Hz: after a landing that hits nothing W never pushes back or sideways] 0 degrees off the travel, swung 0 from the landing -> PASS
+LANDING mouth 0 at 90 Hz: landed true, push against travel at most 171 degrees, push swung 0 in the air and 0 from the landing, view turned 0
+[plant: today's keys push against the travel] 171 degrees -> PASS
+HIT mouth 0, W held, 14 m/s in at 90 Hz: out after 7.1 s at 37.5 m/s, closest 6.6 m, hit
+[silent] near_miss air
+HIT mouth 0, W held, 20 m/s in at 90 Hz: out after 6.1 s at 42.5 m/s, closest 6.5 m, hit
+[silent] near_miss air
+HIT mouth 0, W held, 28 m/s in at 90 Hz: out after 6.1 s at 40.3 m/s, closest 6.8 m, hit
+[silent] warden_dry fight
+[silent] near_miss screen
+```
 
 ## Table
 
 | check | red | runs made | planned |
 |---|---|---|---|
-| caisson_hit_test | 3 | 3 | 4 |
+| caisson_hit_test | 4 | 4 | 4 |
 | tube_mouth_test | 2 | 2 | 2 |
 | water_tube_test | 0 | 2 | 2 |
+
+caisson_hit_test run 4 was stopped at the 30 minute limit (exit 124, no verdict line). It is counted red for the 2 FAIL lines it had printed by then; 75 of the 81 HIT rides the other runs print were done.
