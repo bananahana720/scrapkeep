@@ -7,6 +7,7 @@ extends SceneTree
 # PLANT --plant-touchy -> [a ball that rolls by has not hit it]
 # PLANT --plant-kept -> [each wheel has a hoop for each rope it leads to]
 # PLANT --plant-open -> [only a wheel that runs shows its middle]
+# PLANT --plant-shut -> [every part of the big wheels opens before the camera]
 # PLANT --plant-bright -> [a wheel that takes nobody is dark]
 # PLANT --plant-dumb -> [the rope that is to be cut lights up]
 # PLANT --plant-aside -> [the hoops hang on the park's own rings]
@@ -16,6 +17,7 @@ const Winch := preload("res://src/combat/island_winch.gd")
 const Moorings := preload("res://src/combat/island_moorings.gd")
 const Islands := preload("res://src/combat/warden_islands.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
+const Scenery := preload("res://src/presentation/highdraft_scenery.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const Player := preload("res://src/movement/player_ball.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -52,6 +54,7 @@ func _go() -> void:
 	Engine.physics_ticks_per_second = rate
 	_calls()
 	_wheels()
+	_wheel_houses()
 	quit(t.verdict())
 
 
@@ -87,6 +90,30 @@ func _drum(hz: int) -> void:
 	ball.free()
 	events.free()
 	winch.free()
+
+
+# The big wheel stands 10 m beside each cable's end, and a ball rolls through it.
+func _wheel_houses() -> void:
+	var stood := Node3D.new()
+	root.add_child(stood)
+	var scenery := Scenery.build_park(stood, ParkMap.new("res://src/world/park/park_islands.json"), null,
+			func(x: float, z: float, lift: float) -> Vector3: return Vector3(x, 46.0 + lift, z))
+	var looked := 0
+	var shut: Array[String] = []
+	var near := 0
+	for view: MultiMeshInstance3D in scenery.find_child("HdBullwheels", true, false).get_children():
+		for at: Transform3D in view.get_meta("placements"):
+			near += int(at.origin.distance_to(Islands.WHEELS[0].mouth) < 25.0)
+		for s in view.multimesh.mesh.get_surface_count():
+			var look: Material = view.material_override if view.material_override != null else view.multimesh.mesh.surface_get_material(s)
+			looked += 1
+			if T.plant_active("--plant-shut") and s == 0:
+				look = StandardMaterial3D.new()
+			if not (look is ShaderMaterial and look.shader.resource_path.get_file() == "clear_view_prop.gdshader"):
+				shut.append("%s %d" % [view.name, s])
+	t.check("a big wheel stands by the first starting ring", near > 0)
+	t.check("every part of the big wheels opens before the camera", looked >= 5 and shut.is_empty(), "%d looked at, shut: %s" % [looked, shut])
+	stood.free()
 
 
 func _middle_of(ropes: Node, mouth: Vector3) -> MeshInstance3D:
