@@ -31,7 +31,7 @@ const SCENES := [
 		"yaw_deg": 0.0,
 		"slope_span_z": 24.0,
 		"node_materials": {
-			"Hit_wheel": "iron",
+			"Hit_spool": "iron",
 			"Hit_strands": "hemp",
 		},
 	},

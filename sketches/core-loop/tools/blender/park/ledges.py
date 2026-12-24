@@ -875,9 +875,9 @@ def viga_pivot(base, col, d1, d2, stone=None):
 def _build_harvester_wheels(seed):
     """Build the three rotating sailwheels centered on their own axle origins."""
     specs = [
-        ("harvester_wheel_0", (-6.15, 14.6, 29.0), 5.3, 0.22, 2),   # upwind big wheel with 1 repaired blade
-        ("harvester_wheel_1", (-5.90, 17.8, 18.25), 4.4, 0.72, -1), # crest wheel
-        ("harvester_wheel_2", (-6.15, 13.6, 7.45), 4.2, 1.18, -1),  # downwind wheel
+        ("harvester_sails_0", (-6.15, 14.6, 29.0), 5.3, 0.22, 2),   # upwind big wheel with 1 repaired blade
+        ("harvester_sails_1", (-5.90, 17.8, 18.25), 4.4, 0.72, -1), # crest wheel
+        ("harvester_sails_2", (-6.15, 13.6, 7.45), 4.2, 1.18, -1),  # downwind wheel
     ]
     out = []
     for idx, (wname, center, radius, phase, patch_idx) in enumerate(specs):

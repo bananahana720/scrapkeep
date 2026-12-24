@@ -3,10 +3,11 @@ extends Node3D
 # Gently turns the wind harvester's three linen sailwheels around the Crown crosswind axis.
 # Each period is well above 4 seconds so distant blades never flicker against the sun.
 const WIND_AXIS := Vector3(0.12, 0.0, -1.0)
+# The names never end in "wheel": the engine's importer takes that ending for a car's wheel and renames the part.
 const WHEEL_PERIODS := {
-	"harvester_wheel_0": 8.8,
-	"harvester_wheel_1": 6.7,
-	"harvester_wheel_2": 10.4,
+	"harvester_sails_0": 8.8,
+	"harvester_sails_1": 6.7,
+	"harvester_sails_2": 10.4,
 }
 
 var _wheels: Array[Dictionary] = []

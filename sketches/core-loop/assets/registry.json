@@ -61808,14 +61808,14 @@
    "loader": "src/presentation/world3_scenes.gd",
    "provenance": {
     "recipe": "tools/blender/world_three/scene_rope_walk.py",
-    "note": "24 m open ropewalk shed with 7 m hemp-drying poles, Hit_wheel, and Hit_strands nodes."
+    "note": "24 m open ropewalk shed with 7 m hemp-drying poles, Hit_spool, and Hit_strands nodes."
    },
    "exception": {
     "tris": 16000,
     "verts": 48000,
     "draws": 5
    },
-   "exception_why": "Base (ash_spar, ash_beam, canvas) + Hit_wheel (iron) + Hit_strands (blond hemp) = 5 draws to preserve vertical/horizontal grain direction (L36)."
+   "exception_why": "Base (ash_spar, ash_beam, canvas) + Hit_spool (iron) + Hit_strands (blond hemp) = 5 draws to preserve vertical/horizontal grain direction (L36)."
   },
   {
    "id": "w3_rope_walk_lod1",
@@ -61832,7 +61832,7 @@
     "verts": 48000,
     "draws": 5
    },
-   "exception_why": "Base (ash_spar, ash_beam, canvas) + Hit_wheel (iron) + Hit_strands (blond hemp) = 5 draws to preserve vertical/horizontal grain direction (L36)."
+   "exception_why": "Base (ash_spar, ash_beam, canvas) + Hit_spool (iron) + Hit_strands (blond hemp) = 5 draws to preserve vertical/horizontal grain direction (L36)."
   },
   {
    "id": "w3_rope_walk_lod2",
@@ -61849,7 +61849,7 @@
     "verts": 48000,
     "draws": 5
    },
-   "exception_why": "Base (ash_spar, ash_beam, canvas) + Hit_wheel (iron) + Hit_strands (blond hemp) = 5 draws to preserve vertical/horizontal grain direction (L36)."
+   "exception_why": "Base (ash_spar, ash_beam, canvas) + Hit_spool (iron) + Hit_strands (blond hemp) = 5 draws to preserve vertical/horizontal grain direction (L36)."
   },
   {
    "id": "bc_floor_bulged",
