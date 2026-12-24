@@ -62,12 +62,19 @@ static func ball_box(cam: Camera3D, at: Vector3) -> Rect2:
 # whether anything else is in the way there; with neither side free it goes the shorter way.
 static func make_way(body: Rect2, first: Array[Rect2], axis: Vector2, held: float, free: Callable) -> Dictionary:
 	var air := axis * WAY_AIR + (Vector2.ONE - axis) * (WAY_OUT if held != 0.0 else 0.0)
+	# Nearly always nothing is in the way, so that is asked first.
+	var near := body.grow_individual(air.x, air.y, air.x, air.y)
+	var meets := false
+	for box in first:
+		if box.has_area() and box.intersects(near):
+			meets = true
+			break
+	if not meets:
+		return {"side": 0.0, "push": 0.0}
 	var rooms: Array[Rect2] = []
 	for box in first:
 		if box.has_area():
 			rooms.append(box.grow_individual(air.x, air.y, air.x, air.y))
-	if not rooms.any(func(room: Rect2): return room.intersects(body)):
-		return {"side": 0.0, "push": 0.0}
 	var push := {}
 	for side: float in [1.0, -1.0]:
 		var way := 0.0
