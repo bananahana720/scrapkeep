@@ -555,11 +555,11 @@ static func _override_shader(material: Object, banks: ShaderInclude, keep_enable
 	// Steep rock is drawn by cliff_skin.gd, see CliffShape.Ground.mask().
 	vec2 on_mask = (v_vertex.xz + 801.0) / 1602.0;
 	if (textureLod(cliff_mask, on_mask, 0.0).r * 255.0 > 220.0) { discard; }
-	vec3 face = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+	vec3 laid_face = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 	// A lining lies here, see CliffSkin.linings(). It opens round the ball, and then this ground shows.
 	if (textureLod(lining_cover, on_mask, 0.0).r > 0.9
-			&& (IN_SHADOW_PASS || !chase_opens_ridden(VERTEX, dot(face, VERTEX) > 0.0 ? -face : face, VIEW_MATRIX))) { discard; }
-	float lies = abs(dot(face, VIEW_MATRIX[1].xyz));
+			&& (IN_SHADOW_PASS || !chase_opens_ridden(VERTEX, dot(laid_face, VERTEX) > 0.0 ? -laid_face : laid_face, VIEW_MATRIX))) { discard; }
+	float lies = abs(dot(laid_face, VIEW_MATRIX[1].xyz));
 	if (!IN_SHADOW_PASS && horde_sight_ball.w > 0.0) {
 		vec3 ray_to_bank = v_vertex - CAMERA_POSITION_WORLD;
 		vec3 ray_to_ball = horde_sight_ball.xyz - CAMERA_POSITION_WORLD;
