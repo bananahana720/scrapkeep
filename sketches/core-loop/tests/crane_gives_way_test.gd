@@ -2,32 +2,54 @@
 extends SceneTree
 
 # The gate crane's body never stops the ball. The running game and the real ball meet a standing crane on open
-# ground and in the Flume's trough, head on at its front and at its side: the ball keeps four fifths of its speed
-# and its line, comes out the far side, and a ram still counts once. On its own each speed runs at one rate
-# (15 m/s at 60, 22 at 90, 30 at 120, a graze at 90); `-- --all` runs every speed at every rate.
+# ground and in the Flume's trough: head on, from behind, from the side, off centre and through the gap between
+# its body and the box on its hook. Beside the same line with no crane the ball keeps nine tenths of its speed
+# and keeps its line, comes out the far side, and one pass is one blow, box and body counted as one machine.
+# On its own it runs every case at the game's 90 steps a second, and head on and from behind at 60 and 120;
+# `-- --all` runs everything at every rate.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 const SEED := 31
-# Speed, and the rate it runs at on its own. The first is under a good ram.
-const RUNS := [[6.0, 90], [15.0, 60], [22.0, 90], [30.0, 120]]
-const RATES := [60, 90, 120]
+# Each case: which way the crane's front is turned from the ball, how far beside its middle the ball runs, and
+# how far toward its front. In the last the ball goes between the body and the box, and touches neither.
+const CASES := {
+	"head on": [0.0, 0.0, 0.0],
+	"from behind": [PI, 0.0, 0.0],
+	"from the side": [PI * 0.5, 0.0, 0.0],
+	"off centre": [0.0, 1.8, 0.0],
+	"through the gap": [PI * 0.5, 0.0, 4.55],
+}
+const GAP := "through the gap"
+const BOTH_ENDS := ["head on", "from behind"]
+# Speed, the rate, and the cases it runs on its own.
+const RUNS := [
+	[6.0, 90, ["head on", "from the side"]],
+	[15.0, 90, ["head on", "from behind", "from the side", "off centre", GAP]],
+	[22.0, 90, ["head on", "from behind", "from the side", "off centre", GAP]],
+	[30.0, 90, ["head on", "from behind", "from the side", "off centre", GAP]],
+	[22.0, 60, BOTH_ENDS],
+	[30.0, 120, BOTH_ENDS],
+]
+const RATES := [90, 60, 120]
 const GOOD_MPS := 14.0
-const KEEPS := 0.8
+const KEEPS := 0.9
+# A ball under this strikes nothing; one this fast has lost too little by the touch to be under a good ram.
+const STRIKES_MPS := 10.0
+const SURE_GOOD_MPS := 18.0
 const TURNS_DEG := 10.0
 const RUN_UP_M := 16.0
 const PAST_M := 6.0
 const AFTER_S := 0.5
-const OPEN_AT := Vector2(230.0, 480.0)
+# Flat ground with nothing on it, 45 m before and 25 m after, 6 m to each side.
+const OPEN_AT := Vector2(210.0, 400.0)
 const TROUGH_ON_M := 60.0
 const PARK_M := 40.0
-# The crane's front is turned to the ball, or its side is.
-const FACINGS := {"front": 0.0, "side": PI * 0.5}
-
 var _game
 var _course
+var _crane_node
 var _struck := 0
 var _t := preload("res://tests/support/t.gd").new("crane_gives_way_test")
 
@@ -56,6 +78,7 @@ func _run() -> void:
 	while not _course.ready_to_ride():
 		await physics_frame
 	_game.ctx.calm = true
+	_game.player.struck.connect(_on_struck)
 	var all := "--all" in OS.get_cmdline_user_args()
 	var usual := Engine.physics_ticks_per_second
 	for hz: int in RATES:
@@ -63,12 +86,20 @@ func _run() -> void:
 		for i in 3:
 			await physics_frame
 		for row: Array in RUNS:
-			if not all and row[1] != hz:
+			var cases: Array = row[2]
+			if all:
+				cases = CASES.keys()
+			elif row[1] != hz:
 				continue
 			for place in ["open ground", "in the trough"]:
-				await _meet(hz, row[0], place, "")
-				for facing: String in FACINGS:
-					await _meet(hz, row[0], place, facing)
+				# What the ground alone takes on a line, which the ride with a crane on it is held against.
+				var alone := {}
+				for case: String in cases:
+					# Off the middle, the line depends on which way the crane is turned.
+					var key := [CASES[case][1], CASES[case][2], CASES[case][0] if CASES[case][2] != 0.0 else 0.0]
+					if not alone.has(key):
+						alone[key] = await _meet(hz, row[0], place, case, {})
+					await _meet(hz, row[0], place, case, alone[key])
 	Engine.physics_ticks_per_second = usual
 	_game.free()
 	await physics_frame
@@ -85,27 +116,30 @@ func _lane(place: String) -> Array:
 	return [_course.trough.line.at(d), way.normalized()]
 
 
-# One ride past. Without a facing there is no crane: what the ground alone takes.
-func _meet(hz: int, speed: float, place: String, facing: String) -> void:
+# One ride past. With nothing to be held against there is no crane.
+func _meet(hz: int, speed: float, place: String, case: String, alone: Dictionary) -> Dictionary:
 	var lane := _lane(place)
 	var at: Vector3 = lane[0]
 	var way: Vector3 = lane[1]
-	var name := "%d Hz, %.0f m/s, %s, %s: " % [hz, speed, place, facing if facing != "" else "no crane"]
+	var with_crane := not alone.is_empty()
+	var name := "%d Hz, %.0f m/s, %s, %s: " % [hz, speed, place, case]
 	var from := at - way * RUN_UP_M
 	if place == "in the trough":
 		from = _course.trough.line.at(_course.trough.mouth_m + TROUGH_ON_M - RUN_UP_M)
-	var crane = await _crane(at, way, facing) if facing != "" else null
+	var turn: float = atan2(way.x, way.z) + float(CASES[case][0])
+	from += way.cross(Vector3.UP).normalized() * float(CASES[case][1]) + Basis(Vector3.UP, turn) * Vector3.FORWARD * float(CASES[case][2])
+	var crane = await _crane(at, turn) if with_crane else null
 	_game.player.reset_to(from + Vector3.UP * 1.05, way * speed)
 	_game.camera.snap(way)
 	_struck = 0
-	var heading := way
 	var entry := 0.0
 	var least := INF
-	var turned := 0.0
+	var out := Vector3.ZERO
 	var after := 0.0
 	var past := false
 	for tick in int(4.0 * hz):
-		if crane != null:
+		# It stands without its own tick: until the first blow it is told the ball's speed afresh.
+		if crane != null and _struck == 0:
 			crane.judge_afresh()
 		await physics_frame
 		var ball: Vector3 = _game.player.ball_position()
@@ -115,40 +149,42 @@ func _meet(hz: int, speed: float, place: String, facing: String) -> void:
 		if entry == 0.0:
 			if along > -10.0:
 				entry = v.length()
-				heading = v.normalized()
 			continue
-		if along <= PAST_M or after < AFTER_S:
-			least = minf(least, v.length())
-			turned = maxf(turned, rad_to_deg(heading.angle_to(v.normalized())))
+		least = minf(least, v.length())
 		if along > PAST_M:
+			if not past:
+				out = v
 			past = true
 			after += 1.0 / hz
 			if after >= AFTER_S:
 				break
-	var kept := least / maxf(entry, 0.01)
-	_t.check(name + "the ball comes out the far side", past)
-	_t.check(name + "it keeps its speed (%.1f of %.1f m/s)" % [least, entry], kept >= KEEPS)
-	_t.check(name + "it keeps its line (%.0f degrees off)" % turned, turned <= TURNS_DEG)
+	_t.check(name + ("" if with_crane else "(without it) ") + "the ball comes out the far side", past)
 	if crane != null:
-		var rams := 1 if speed >= GOOD_MPS else 0
-		_t.check(name + "a ram counts as before, once (%d good, %d strikes)" % [crane.good_rams, _struck], crane.good_rams == rams and _struck <= 1 and (speed < GOOD_MPS or _struck == 1))
+		var off := rad_to_deg(out.angle_to(alone.out))
+		_t.check(name + "it keeps its speed (%.1f at the least, %.1f without it)" % [least, alone.least], least >= KEEPS * alone.least)
+		_t.check(name + "it keeps its line (%.0f degrees off the ride without it)" % off, past and off <= TURNS_DEG)
+		var blows := 1 if speed >= STRIKES_MPS and case != GAP else 0
+		var good: bool = blows == 1 and speed >= SURE_GOOD_MPS
+		_t.check(name + "%d blow in the pass (%d, %d of them good)" % [blows, _struck, crane.good_rams], _struck == blows and crane.good_rams <= blows and (not good or crane.good_rams == 1))
 		crane.free()
+		_crane_node = null
+	return {"least": least, "out": out}
 
 
-# Put down with the ball far off: the tick that moves it here sweeps its parts round at a great speed.
-func _crane(at: Vector3, way: Vector3, facing: String) -> Node3D:
-	_game.player.reset_to(_game.ctx.terrain.drop_point(OPEN_AT.x, OPEN_AT.y + PARK_M, 1.05), Vector3.ZERO)
+# Put down with the ball far off: the tick that moves it here sweeps its parts round at a great speed. Its
+# front is its -Z.
+func _crane(at: Vector3, turn: float) -> Node3D:
+	_game.player.reset_to(_game.ctx.terrain.drop_point(OPEN_AT.x, OPEN_AT.y - PARK_M, 1.05), Vector3.ZERO)
 	var rogue = _game.ctx.spawner.spawn_enemy("rogue_crane", at + Vector3.UP * 4.0)
 	rogue.set_physics_process(false)
 	rogue.meet(1)
 	rogue.global_position = at + Vector3.UP * (rogue.half_height + 0.05)
-	# Its front is its -Z: turned against the way the ball comes, or across it.
-	rogue.rotation.y = atan2(way.x, way.z) + float(FACINGS[facing])
-	_game.player.struck.connect(_on_struck.bind(rogue))
+	rogue.rotation.y = turn
+	_crane_node = rogue
 	for i in 2:
 		await physics_frame
 	return rogue
 
 
-func _on_struck(enemy: Node3D, _kind: String, _force: float, rogue: Node3D) -> void:
-	_struck += int(enemy == rogue)
+func _on_struck(enemy: Node3D, _kind: String, _force: float) -> void:
+	_struck += int(enemy == _crane_node)

@@ -4,7 +4,7 @@ extends SceneTree
 # The gate crane answers a ball that comes by in three ways, each once, at 60, 90 and 120 Hz: a near miss (its
 # signal `missed`, nothing lost), a graze too slow to be a blow (`grazed`, nothing lost) and a ram (counted and
 # felt). Whatever hurts it is a blow: a graze is only a touch that takes nothing off its bar, open or shut. A blow
-# is never held back: one 0.3 s after a graze counts in full.
+# is never held back: one just after a graze counts in full.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -12,11 +12,13 @@ const Tuning := preload("res://src/movement/tuning.gd")
 
 const SEED := 31
 const RATES := [60, 90, 120]
-const OPEN_AT := Vector2(230.0, 480.0)
+# Flat ground with nothing on it, 45 m before and 25 m after, 6 m to each side.
+const OPEN_AT := Vector2(210.0, 400.0)
 const RUN_UP_M := 12.0
 # Short enough that the second pass comes inside the quiet time after the first.
 const AGAIN_RUN_UP_M := 5.0
 const PARK_M := 40.0
+const RAM_RUN_UP_M := 7.0
 const PAST_M := 9.0
 const MISS_GAP_M := 0.8
 const MISS_MPS := 15.0
@@ -142,7 +144,7 @@ func _slow_ram(hz: int, open: bool) -> void:
 	if open:
 		_crane_node.begin_act(_crane_node.Act.OPEN)
 	var hp: float = _crane_node.hp
-	await _ride(RAM_MPS, 1.0, -1, 7.0)
+	await _ride(RAM_MPS, 1.0, -1, RAM_RUN_UP_M)
 	_answers(hz, "%.1f m/s while it is %s" % [RAM_MPS, "open" if open else "shut"], 0, 0, 0, hp, true)
 	_crane_node.free()
 
@@ -158,8 +160,16 @@ func _hit(hz: int) -> void:
 func _graze_then_hit(hz: int) -> void:
 	await _crane()
 	var hp: float = _crane_node.hp
-	var reach: float = _crane_node.radius + Tuning.RADIUS
-	await _ride(GRAZE_MPS, 1.0, int((RUN_UP_M - reach) / GRAZE_MPS * hz) + int(0.3 * hz))
-	await _ride(HIT_MPS, 1.0)
-	_answers(hz, "a graze, then a ram 0.3 s later", 0, 1, 1, hp)
+	# Until the graze is answered, and 0.3 s on; then a short run-up, well inside the quiet time.
+	var from := _at() + Vector3(1.0, 1.05, -RAM_RUN_UP_M)
+	_game.player.reset_to(from, Vector3.BACK * GRAZE_MPS)
+	_game.camera.snap(Vector3.BACK)
+	var left := 4 * hz
+	while _grazed == 0 and left > 0:
+		await _tick()
+		left -= 1
+	for i in int(0.3 * hz):
+		await _tick()
+	await _ride(HIT_MPS, 1.0, -1, RAM_RUN_UP_M)
+	_answers(hz, "a graze, then a ram just after", 0, 1, 1, hp)
 	_crane_node.free()

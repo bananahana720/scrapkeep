@@ -2242,6 +2242,13 @@ func roll_through(body: PhysicsBody3D, way := Vector3.ZERO, while_stopped := fal
 		set_velocity_now(before)
 
 
+# On through a machine that gives way, rolling at the speed it came in with: the touch has spoilt the spin,
+# and the ground would take a quarter of the speed to give it back.
+func _pass_through(body: PhysicsBody3D) -> void:
+	roll_through(body, Vector3.ZERO, true)
+	match_roll()
+
+
 func contact_speed_for(enemy: Node3D, kind: String) -> float:
 	if resolving_contact(enemy, kind):
 		return _approach_speed
@@ -2278,13 +2285,16 @@ func _drives_contact(enemy: Node3D, before: Vector3, normal: Vector3) -> bool:
 func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 	if _crushing.has(enemy.get_instance_id()):
 		return
-	# Too slow to strike a machine that gives way: it scrapes past, and nothing else of a blow happens.
+	# Too slow to strike a machine that gives way, or struck already on this pass: it scrapes by, and nothing
+	# else of a blow happens.
 	if _gives_way(enemy) and not leaping_at(enemy):
 		var into := pre_contact_velocity()
 		var flat := Vector2(into.x, into.z).length()
-		if not _stomping(into, normal) and not _at_ram_speed(flat):
-			roll_through(enemy, Vector3.ZERO, true)
-			enemy.graze(flat)
+		var struck_already: bool = exceptions.passing(enemy)
+		if not _stomping(into, normal) and (struck_already or not _at_ram_speed(flat)):
+			_pass_through(enemy)
+			if not struck_already:
+				enemy.graze(flat)
 			return
 	if leaping_at(enemy) and not _runs_through(enemy):
 		_leap_lands(enemy)
@@ -2329,7 +2339,9 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 		redline.spend(RAM, ball_position(), _landing_force(RAM, planar))
 	# A stomp already leaves upward with its speed.
 	if _gives_way(enemy) and not _stomping(before, normal):
-		roll_through(enemy, Vector3.ZERO, true)
+		_pass_through(enemy)
+		if _at_ram_speed(planar):
+			exceptions.struck_through(enemy)
 	if landing:
 		_finish_landing(enemy, closing)
 	smash_landing = null

@@ -4,7 +4,7 @@ extends SceneTree
 # The gate crane gives way to a rolling ball and to nothing else that a ball does to it. At 60, 90 and 120 Hz,
 # the running game and the real ball: a hook smash from 15 m bounces off it as it does off any heavy machine; a
 # line hooked from inside it lands at once; a stomp from above still leaves upward; a sprint goes through and
-# counts; a second ram straight after the first counts too.
+# counts; a second ram straight after the first counts too; a ball that stops inside it is set clear of it.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -12,7 +12,8 @@ const Tuning := preload("res://src/movement/tuning.gd")
 
 const SEED := 31
 const RATES := [60, 90, 120]
-const OPEN_AT := Vector2(230.0, 480.0)
+# Flat ground with nothing on it, 45 m before and 25 m after, 6 m to each side.
+const OPEN_AT := Vector2(210.0, 400.0)
 const FROM_M := 15.0
 const PARK_M := 40.0
 const LANDS_S := 0.3
@@ -56,6 +57,7 @@ func _run() -> void:
 		await _stomp(hz)
 		await _sprint(hz)
 		await _twice(hz)
+		await _stopped_inside(hz)
 	Engine.physics_ticks_per_second = usual
 	_game.free()
 	await physics_frame
@@ -87,6 +89,7 @@ func _done() -> void:
 	_game.player.reset_to(_at() + Vector3(0.0, 1.05, -PARK_M), Vector3.ZERO)
 	await physics_frame
 	_crane_node.free()
+	_crane_node = null
 
 
 func _tick() -> void:
@@ -151,6 +154,24 @@ func _smash_from_inside(hz: int) -> void:
 	await _done()
 
 
+func _stopped_inside(hz: int) -> void:
+	await _crane()
+	_place(8.0, 5.0)
+	var ticks := 0
+	while ticks < hz * 4 and not (_along() > -1.0 and _game.player.exceptions.releasing(_crane_node)):
+		await _tick()
+		ticks += 1
+	_game.player.set_velocity_now(Vector3.ZERO)
+	var off := Vector2.ZERO
+	for i in int(2.5 * hz):
+		await _tick()
+		var from: Vector3 = _game.player.ball_position() - _crane_node.global_position
+		off = Vector2(from.x, from.z)
+	var clear: float = _crane_node.radius + Tuning.RADIUS
+	_t.check("%d Hz, a ball that stops inside it is set clear of it, and near (%.1f m from its middle)" % [hz, off.length()], off.length() >= clear and off.length() <= clear + 2.0 and not _game.player.exceptions.releasing(_crane_node))
+	await _done()
+
+
 func _stomp(hz: int) -> void:
 	await _crane()
 	var hp: float = _crane_node.hp
@@ -167,18 +188,26 @@ func _stomp(hz: int) -> void:
 
 
 func _sprint(hz: int) -> void:
+	var alone := await _sprint_past(hz)
 	await _crane()
 	var hp: float = _crane_node.hp
+	var speed := await _sprint_past(hz)
+	_t.check("%d Hz, a sprint goes through and counts (%.1f m past, %.1f m/s of %.1f without it, %.0f of %.0f left)" % [hz, _along(), speed, alone, _crane_node.hp, hp], _along() >= 9.0 and speed >= 0.8 * alone and _crane_node.hp < hp)
+	_game.player.kit.sprint_left = 0.0
+	await _done()
+
+
+# A sprint over the same ground: its speed 9 m past the middle.
+func _sprint_past(hz: int) -> float:
 	_place(12.0, 20.0)
 	_game.player.kit.sprint_left = 99.0
 	var ticks := 0
-	while _along() < 9.0 and ticks < hz * 2:
-		await _tick()
+	while _game.player.ball_position().z - OPEN_AT.y < 9.0 and ticks < hz * 2:
+		if _crane_node != null:
+			_crane_node.judge_afresh()
+		await physics_frame
 		ticks += 1
-	var speed: float = _game.player.planar_velocity().length()
-	_t.check("%d Hz, a sprint goes through and counts (%.1f m past, %.1f m/s, %.0f of %.0f left)" % [hz, _along(), speed, _crane_node.hp, hp], _along() >= 9.0 and speed >= 16.0 and _crane_node.hp < hp)
-	_game.player.kit.sprint_left = 0.0
-	await _done()
+	return _game.player.planar_velocity().length()
 
 
 func _twice(hz: int) -> void:

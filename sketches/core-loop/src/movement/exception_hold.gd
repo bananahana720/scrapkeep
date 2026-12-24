@@ -15,6 +15,8 @@ var _held := {}
 var _pending := {}
 # Of those, the ones a rolling ball is never set beside.
 var _patient := {}
+# Of the machines that give way, those struck on the way through and not yet left behind: id -> {"body", "reach"}.
+var _passing := {}
 var _query: PhysicsShapeQueryParameters3D
 
 
@@ -58,8 +60,30 @@ func releasing(body) -> bool:
 	return is_instance_valid(body) and _pending.has(body.get_instance_id())
 
 
+# One pass, one blow: a body struck on the way through stays struck until the ball has left all of it behind,
+# whatever hangs off it.
+func struck_through(body: PhysicsBody3D) -> void:
+	var reach := 0.0
+	for node in _shapes(body):
+		var off: Vector3 = node.global_transform.origin - body.global_position
+		reach = maxf(reach, Vector2(off.x, off.z).length() + _half_width(node.shape))
+	_passing[body.get_instance_id()] = {"body": body, "reach": reach + _radius + MARGIN}
+
+
+func passing(body) -> bool:
+	return is_instance_valid(body) and _passing.has(body.get_instance_id())
+
+
 func step(delta: float) -> void:
 	_purge()
+	for id in _passing.keys():
+		var body = _passing[id]["body"]
+		if not is_instance_valid(body) or not body.is_inside_tree():
+			_passing.erase(id)
+			continue
+		var off: Vector3 = _ball.global_position - body.global_position
+		if Vector2(off.x, off.z).length() > _passing[id]["reach"]:
+			_passing.erase(id)
 	for id in _pending.keys():
 		var body = _held[id]["body"]
 		var rolling := _patient.has(id) and _ball.linear_velocity.length() >= STOPPED_MPS
@@ -67,7 +91,7 @@ func step(delta: float) -> void:
 		if clear_of(body):
 			_end(id)
 		elif _pending[id] >= FALLBACK:
-			_set_beside(body)
+			_set_beside(body, _patient.has(id))
 			_end(id)
 
 
@@ -140,18 +164,25 @@ func _overlaps(body: PhysicsBody3D, node: Dictionary) -> bool:
 	return false
 
 
-func _set_beside(body: PhysicsBody3D) -> void:
+func _half_width(shape: Shape3D) -> float:
+	if shape is CylinderShape3D or shape is CapsuleShape3D or shape is SphereShape3D:
+		return shape.radius
+	var box: AABB = shape.get_debug_mesh().get_aabb()
+	return Vector2(box.size.x, box.size.z).length() * 0.5
+
+
+# Beside a machine that gives way is beside its own middle: what hangs out from it is left out.
+func _set_beside(body: PhysicsBody3D, own_middle := false) -> void:
 	var at := _ball.global_position
 	var reach := 0.0
 	var centre: Vector3 = body.global_position
 	for node in _shapes(body):
-		var shape = node.shape
-		if shape is CylinderShape3D or shape is CapsuleShape3D or shape is SphereShape3D:
-			reach = maxf(reach, shape.radius)
-		else:
-			var box: AABB = shape.get_debug_mesh().get_aabb()
-			reach = maxf(reach, Vector2(box.size.x, box.size.z).length() * 0.5)
-		centre = node.global_transform.origin
+		var off: Vector3 = node.global_transform.origin - body.global_position
+		if own_middle and Vector2(off.x, off.z).length() > _half_width(node.shape):
+			continue
+		reach = maxf(reach, _half_width(node.shape))
+		if not own_middle:
+			centre = node.global_transform.origin
 	var out := Vector3(at.x - centre.x, 0.0, at.z - centre.z)
 	if out.length() < 0.05:
 		var v := _ball.linear_velocity
