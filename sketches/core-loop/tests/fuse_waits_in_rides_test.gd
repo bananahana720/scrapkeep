@@ -31,6 +31,7 @@ var _burnt := []
 
 class Flow extends Node:
 	var wet := false
+	var sealed := false
 
 	func ride_carrying() -> bool:
 		return wet

@@ -144,7 +144,7 @@ func setup(ctx_ref, row: Dictionary, threaded: bool) -> void:
 
 
 func _exit_tree() -> void:
-	_tell_the_screen(false)
+	_tell_who_carries(false)
 	if _ctx != null and is_instance_valid(_ctx.camera) and _ctx.camera.channel == _keep_lens:
 		_ctx.camera.channel = Callable()
 	if _task != -1:
