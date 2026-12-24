@@ -113,7 +113,7 @@ func step(delta: float, enemies: Array) -> void:
 			_erupt(k, enemies)
 		return
 	_rest -= delta
-	if _rest > 0.0 or not _stirring() or not _fighting(ball, enemies):
+	if _rest > 0.0 or not _due() or not _stirring() or not _fighting(ball, enemies):
 		return
 	var at := PackPressure.predict(_ctx.player, WARN)
 	_ring = Telegraph.ring(_ctx.root, _terrain, Threat.Type.INSTANT, at, RADIUS)
@@ -121,6 +121,11 @@ func step(delta: float, enemies: Array) -> void:
 	_ring_age = 0.0
 	boils += 1
 	rumbled.emit(at, WARN)
+
+
+# A park's first boil waits for its time on the stage clock; until then no ring and no rumble.
+func _due() -> bool:
+	return _ctx.run.stage_time >= ChallengeDials.by_stage_or("hazard.boil_from_s_by_stage", int(_ctx.run.stage), 0.0)
 
 
 func _stirring() -> bool:

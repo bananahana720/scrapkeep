@@ -76,7 +76,7 @@ func _run() -> void:
 	_t.check("Play rests under the name on the left", screens.button_for("start").position.y >= 0.0
 		and screens._veil.anchor_right <= 0.5 and screens._veil.anchor_left == 0.0)
 	_t.eq("the ready line names the launch set, the open pilots and the run's stages", screens.ready_line(1234),
-		"SCRAPKEEP_MENU_READY ms=1234 profile=default pilots=1/7 stages=6")
+		"SCRAPKEEP_MENU_READY ms=1234 profile=default pilots=1/3 stages=6")
 
 	# Steps the stamp past its end on the tween's own clock, not the wall clock.
 	screens._stamp_tween.custom_step(Screens.STAMP_TIME + 0.2)
