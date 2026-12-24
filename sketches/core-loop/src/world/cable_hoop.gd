@@ -1,6 +1,7 @@
 extends RefCounted
 
-# When a cable takes the ball: only if the ball wants it. It goes through the hoop from behind, about the way the cable runs.
+# When a cable takes the ball: only if the ball wants it. It goes through the hoop from behind, about the way the cable runs. That
+# way is asked on the level: a ball that drops off a ledge and falls through the hoop goes through it all the same.
 # Or it stands in the hoop and is steered along the cable, or was set down there on that way. A ball that rolls past, across or against the cable is left alone.
 # The hoop stands upright at the cable's start and faces along its level direction. Hooks are not asked here.
 
@@ -19,8 +20,7 @@ static func goes_through(was: Vector3, now: Vector3, from: Vector3, to: Vector3,
 	var way := _level(from, to)
 	var behind := (was - from).dot(way)
 	var beyond := (now - from).dot(way)
-	var step := now - was
-	if behind >= 0.0 or beyond < 0.0 or step.length() > MOVED_M or step.normalized().dot(way) < ALONG:
+	if behind >= 0.0 or beyond < 0.0 or was.distance_to(now) > MOVED_M or _level(was, now).dot(way) < ALONG:
 		return false
 	return was.lerp(now, behind / (behind - beyond)).distance_to(from) <= radius
 
@@ -32,7 +32,7 @@ static func starts_in(was: Vector3, ball: Vector3, velocity: Vector3, held: Vect
 		return false
 	if velocity.length() < STANDS_MPS:
 		return steers_along(held, from, to)
-	return was.distance_to(ball) > MOVED_M and velocity.normalized().dot(_level(from, to)) >= ALONG
+	return was.distance_to(ball) > MOVED_M and _level(Vector3.ZERO, velocity).dot(_level(from, to)) >= ALONG
 
 
 static func steers_along(held: Vector3, from: Vector3, to: Vector3) -> bool:

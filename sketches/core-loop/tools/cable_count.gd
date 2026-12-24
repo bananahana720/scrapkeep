@@ -9,6 +9,8 @@ extends SceneTree
 #   aside   on the cable: Space, the stick aside, back, for a moment, wobbling, and forward with the camera turned. Told with the
 #           place where the ball rests ten seconds later, and whether the park goes on from there;
 #   chain   from one hoop to the next: rides the first cable to its end and steers for the hoop that is nearest from there.
+# The last thing in a wants or chain row is how the ball first came past the hoop's plane, null if it never did: metres to the side of
+# the hoop's middle and above it, and degrees off the cable's way, on the level and with the fall in it.
 # The same file runs on a commit from before the change, so that the two counts can be laid side by side.
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -40,6 +42,7 @@ var _stage := 1
 var _only := ""
 var _parts := ["around", "wants", "aside", "chain"]
 var _graph
+var _past = null
 
 
 func _initialize() -> void:
@@ -104,7 +107,7 @@ func _around(id: String, c: Dictionary) -> void:
 					print("AROUND ", JSON.stringify([id, 360.0 * part / SIDES, past, speed, "no ground"]))
 					continue
 				await _put(start, _flat(mark - start) * speed)
-				var took := await _taken(mark, 3.0 * START_M / speed)
+				var took := await _taken(c, mark, 3.0 * START_M / speed)
 				print("AROUND ", JSON.stringify([id, 360.0 * part / SIDES, past, speed, "taken" if took else "free", _row(start)]))
 
 
@@ -121,11 +124,11 @@ func _wants(id: String, c: Dictionary) -> void:
 					start = mark - way * LINE_M
 					on = "air"
 				await _put(start, way * speed)
-				var took := await _taken(mark, 3.0 * LINE_M / speed)
+				var took := await _taken(c, mark, 3.0 * LINE_M / speed)
 				var arrived = null
 				if took and turn == 0.0 and aside == 0.0:
 					arrived = await _rides_out(c)
-				print("WANTS ", JSON.stringify([id, rad_to_deg(turn), aside, speed, on, "taken" if took else "free", arrived]))
+				print("WANTS ", JSON.stringify([id, rad_to_deg(turn), aside, speed, on, "taken" if took else "free", arrived, _past]))
 
 
 func _aside(id: String, c: Dictionary) -> void:
@@ -193,17 +196,18 @@ func _chain(id: String, c: Dictionary) -> void:
 			var arrived = null
 			if boarded:
 				took = _g.world.ride != null
+				_past = null
 				for i in int(CHAIN_S * _hz):
 					if took:
 						break
 					# On to the hoop, a little beside its middle, and through it once it is near.
 					var mark: Vector3 = next["from"] + _way(next).cross(Vector3.UP) * float(next["spec"]["radius"]) * lean * 0.08
 					_steer_at(mark if Vector2(mark.x - _ball().x, mark.z - _ball().z).length() > 6.0 else mark + _way(next) * 20.0)
-					await physics_frame
+					await _tick(next)
 					took = _g.world.ride != null
 				if took:
 					arrived = await _rides_out(next)
-			print("CHAIN ", JSON.stringify([id, next["spec"]["id"], speed, lean, boarded, took, arrived]))
+			print("CHAIN ", JSON.stringify([id, next["spec"]["id"], speed, lean, boarded, took, arrived, _past]))
 
 
 # Puts the ball right behind the hoop on its way through.
@@ -218,17 +222,32 @@ func _board(c: Dictionary, speed := 20.0) -> bool:
 	return false
 
 
-func _taken(mark: Vector3, seconds: float) -> bool:
+func _taken(c: Dictionary, mark: Vector3, seconds: float) -> bool:
+	_past = null
 	var way := _flat(mark - _ball())
 	for i in int(seconds * _hz):
 		if Vector2(mark.x - _ball().x, mark.z - _ball().z).length() > 4.0 and _flat(mark - _ball()).dot(way) > 0.0:
 			way = _flat(mark - _ball())
 		_g.camera.snap(way)
 		_g.player.source.hold = {"move": Vector2(0.0, 1.0)}
-		await physics_frame
+		await _tick(c)
 		if _g.world.ride != null:
 			return true
 	return false
+
+
+# One tick, and how the ball came past the hoop's plane in it.
+func _tick(c: Dictionary) -> void:
+	var was := _ball()
+	await physics_frame
+	var now := _ball()
+	var way := _way(c)
+	var behind: float = (was - c["from"]).dot(way)
+	var beyond: float = (now - c["from"]).dot(way)
+	if _past == null and behind < 0.0 and beyond >= 0.0:
+		var off: Vector3 = was.lerp(now, behind / (behind - beyond)) - c["from"]
+		_past = [snappedf(off.dot(way.cross(Vector3.UP)), 0.1), snappedf(off.y, 0.1),
+			roundi(rad_to_deg(_flat(now - was).angle_to(way))), roundi(rad_to_deg((now - was).angle_to(way)))]
 
 
 func _rides_out(c: Dictionary) -> bool:

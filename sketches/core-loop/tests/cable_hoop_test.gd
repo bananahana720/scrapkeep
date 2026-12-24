@@ -3,6 +3,7 @@ extends SceneTree
 # When a cable takes a ball that has no hook on it, and when it lets the rider go (src/world/cable_hoop.gd, contraptions.gd,
 # ride_rail.gd). At 60, 90 and 120 Hz, slow to fast:
 #   - a ball that goes through the hoop about the way the cable runs is taken, also beside the middle and at 45 degrees;
+#   - so is one that falls through it, however steeply, as long as its way on the level is the cable's;
 #   - one that comes from the side, from the front, or passes beside the hoop is left alone;
 #   - one that stands in the hoop is taken once it is steered along the cable, one that is set down in it at speed only if it
 #     goes along the cable; and one that comes through again right after a ride is taken again;
@@ -20,6 +21,8 @@ const FROM := Vector3(0.0, 3.0, 0.0)
 const TO := Vector3(80.0, 9.0, 0.0)
 const RADIUS := 5.0
 const RUN_UP_M := 12.0
+# So much faster down than along: 72 degrees steep.
+const FALLS := 3.0
 
 var _t
 var _c
@@ -61,6 +64,9 @@ func _run() -> void:
 				_t.check("across the hoop at %.0f degrees, %s" % [turn, at], not _rolls(turn, 0.0, speed), "left alone")
 			for aside: float in [-1.2, 1.2]:
 				_t.check("beside the hoop, %.1f of the rim aside, %s" % [aside, at], not _rolls(0.0, aside, speed), "left alone")
+			for row: Array in [[0.0, 0.0, true], [45.0, 0.0, true], [90.0, 0.0, false], [180.0, 0.0, false], [0.0, 1.2, false], [0.0, -1.2, false]]:
+				var took := _rolls(row[0], 0.0, speed, speed * FALLS, row[1])
+				_t.check("falling, at %.0f degrees, %.1f of the rim above the middle, %s" % [row[0], row[1], at], took == row[2], "taken" if took else "left alone")
 		_stands(hz)
 		_starts_at_speed(hz)
 		_hands_on(hz)
@@ -84,13 +90,15 @@ func _rest() -> void:
 
 
 # A ball that is steered straight at a point of the hoop, `turn` degrees off the cable's way, and on past it.
-func _rolls(turn: float, aside: float, speed: float) -> bool:
+func _rolls(turn: float, aside: float, speed: float, fall := 0.0, above := 0.0) -> bool:
 	_rest()
 	var way := Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(turn))
-	var ball := FROM + Vector3(0.0, 0.0, RADIUS * aside) - way * RUN_UP_M
-	for i in ceili(2.0 * RUN_UP_M / (speed * _tick)):
-		ball += way * speed * _tick
-		if _step(ball, way * speed, false, way) != null:
+	var velocity := way * speed + Vector3.DOWN * fall
+	var seconds := RUN_UP_M / speed
+	var ball := FROM + Vector3(0.0, RADIUS * above, RADIUS * aside) - velocity * seconds
+	for i in ceili(2.0 * seconds / _tick):
+		ball += velocity * _tick
+		if _step(ball, velocity, false, way) != null:
 			return true
 	return false
 
