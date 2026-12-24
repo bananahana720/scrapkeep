@@ -5,9 +5,11 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const T := preload("res://tests/support/t.gd")
 const WayPicture := preload("res://src/ui/way_picture.gd")
 
-# The picture of how a Warden is broken comes with the first moment it speaks of, such as the lamps that count, never
-# lies over the ball, the machine or a red warning, and stops for good once two pieces are off.
-# `-- --plant-deaf` hides the broken pieces from it, `-- --plant-late` lets the lamps count without a word. Both must turn this red.
+# The picture of how a Warden is broken comes once in a fight, with the moment it speaks of, such as the lamps that count.
+# It never lies over the ball, the machine, its gate or a red warning, not beside anything else to read, and goes when the
+# player does what it shows or has broken a piece.
+# Plants, each must turn this red: --plant-deaf (it hears of no broken piece), --plant-late (the lamps count without a word),
+# --plant-blind (nobody says that the ball is on its way), --plant-chatty (nobody says that something else is up).
 
 const RATES := [60, 90, 120]
 const SCREENS := [Vector2(1280, 720), Vector2(1600, 900), Vector2(2560, 1440)]
@@ -26,13 +28,15 @@ class Warden extends Node3D:
 		return global_position
 
 
-# The first Warden's word for "the lamps count", for a stretch of the seconds since it was made.
+# What the first Warden says of its fight.
 class Wave:
 	var from := INF
 	var now := 0.0
+	var coming := false
 
 	func plate_reading(_warden) -> Dictionary:
-		return {"open": false, "counts": now >= from and not "--plant-late" in OS.get_cmdline_user_args()}
+		var args := OS.get_cmdline_user_args()
+		return {"counts": now >= from and not "--plant-late" in args, "coming": coming and not "--plant-blind" in args, "gate": Vector3(9.0, 8.0, -70.0)}
 
 
 class Flat:
@@ -45,6 +49,7 @@ var _cam: Camera3D
 var _sign: WayPicture
 var _warden: Warden
 var _taken: Array[Rect2] = []
+var _busy := false
 
 
 func _initialize() -> void:
@@ -69,7 +74,7 @@ func _run() -> void:
 
 
 func _begin(head := "dam") -> void:
-	_sign.step(0.0, null, _cam, Rect2(), _others)
+	_sign.step(0.0, null, _cam, Rect2(), _others, false)
 	if _warden != null:
 		_warden.free()
 	_warden = Warden.new()
@@ -78,6 +83,9 @@ func _begin(head := "dam") -> void:
 	root.add_child(_warden)
 	_warden.global_position = Vector3(0.0, 14.0, -45.0)
 	_taken.clear()
+	_busy = false
+	_warden.mount_driver = Wave.new()
+	_warden.mount_driver.from = 0.0
 
 
 func _ball() -> Rect2:
@@ -89,9 +97,9 @@ func _others() -> Array[Rect2]:
 
 
 func _step(delta: float) -> void:
-	if _warden.mount_driver != null:
+	if _warden != null and _warden.mount_driver != null:
 		_warden.mount_driver.now += delta
-	_sign.step(delta, _warden, _cam, _ball(), _others)
+	_sign.step(delta, _warden, _cam, _ball(), _others, _busy and not "--plant-chatty" in OS.get_cmdline_user_args())
 
 
 # Seconds until it is there, or gone, or -1 when that does not happen in time.
@@ -107,29 +115,42 @@ func _until(there: bool, delta: float, most := 90.0) -> float:
 
 func _clock(delta: float) -> void:
 	_sign.size = Vector2(root.size)
-	_begin()
 	var close := delta * 1.5
-	_t.near("the first comes at once", _until(true, delta), 0.0, close)
-	_t.near("it stands for three", _until(false, delta), 3.0, close)
-	_t.near("the next comes after twenty five", _until(true, delta), 25.0, close)
-	_step(1.0)
+	_begin()
+	_warden.mount_driver.from = 3.5
+	_t.near("it comes with the first count", _until(true, delta), 3.5, close)
+	var stood := _until(false, delta)
+	_t.near("it stands for three seconds", stood, WayPicture.SHOWN_S, close)
+	_t.check("and never longer than four", stood <= 4.0)
+	_t.eq("it comes once in a fight", _until(true, delta, 120.0), -1.0)
+	_begin()
+	_t.near("the next fight has it again", _until(true, delta), 0.0, close)
 	_warden.broken = 1
 	_step(delta)
 	_t.check("a broken piece takes it away", not _sign.shown())
-	_t.near("and then it leaves forty seconds to find out alone", _until(true, delta) + delta, 40.0, close)
-	_until(false, delta)
-	_warden.broken = 2
-	_step(delta)
-	_t.eq("after the second piece it never comes again", _until(true, delta, 300.0), -1.0)
+	_t.eq("for the rest of the fight", _until(true, delta, 120.0), -1.0)
 
 
 func _waves() -> void:
 	_sign.size = Vector2(root.size)
-	for row in [[0.0, 0.0, "with the lamps counting it comes at once"], [3.5, 3.5, "it waits for the first count"], [INF, 6.0, "but not longer than six seconds"]]:
-		_begin()
-		_warden.mount_driver = Wave.new()
-		_warden.mount_driver.from = row[0]
-		_t.near(row[2], _until(true, 0.05), row[1], 0.11)
+	_begin()
+	_warden.mount_driver.coming = true
+	_t.eq("it does not come to a ball that rolls at the gate", _until(true, 0.05, 10.0), -1.0)
+	_warden.mount_driver.coming = false
+	_until(true, 0.05)
+	_warden.mount_driver.coming = true
+	_step(0.05)
+	_t.check("and goes when the ball sets off", not _sign.shown())
+	_warden.mount_driver.coming = false
+	_t.eq("for the rest of the fight", _until(true, 0.05, 60.0), -1.0)
+	_begin()
+	_busy = true
+	_t.eq("while something else is up to be read it waits", _until(true, 0.05, 20.0), -1.0)
+	_busy = false
+	_t.near("then it comes", _until(true, 0.05), 0.0, 0.11)
+	_busy = true
+	_step(0.05)
+	_t.check("and makes way for the next card", not _sign.shown())
 
 
 func _places() -> void:
@@ -144,6 +165,8 @@ func _places() -> void:
 	_until(true, 0.05)
 	var first := _sign.rect()
 	_t.check("clear of the ball", not first.intersects(_ball()), str(first))
+	var gate := _cam.unproject_position(_warden.mount_driver.plate_reading(_warden).gate)
+	_t.check("and of the gate", not first.has_point(gate), "%s gate %s" % [first, gate])
 	_t.check("and of the machine", not first.has_point(_cam.unproject_position(_warden.global_position)), str(first))
 
 	_begin()
@@ -174,14 +197,13 @@ func _places() -> void:
 	_t.check("what comes under it sends it away", not _sign.shown())
 	_t.check("nobody has read it, so it comes again at once", _until(true, 0.05, 1.0) >= 0.0)
 	_t.check("in another place", not _sign.rect().intersects(_taken[0]), str(_sign.rect()))
-	_t.near("and stands its whole time", _until(false, 0.05), WayPicture.SHOWN_S, 0.11)
-	_until(true, 0.05)
 	for i in ceili(WayPicture.READ_S / 0.05):
 		_step(0.05)
 	_taken.clear()
 	_taken.append(_sign.rect())
 	_step(0.05)
-	_t.near("read and then pushed away, it takes its usual rest", _until(true, 0.05), WayPicture.AGAIN_S, 0.11)
+	_taken.clear()
+	_t.eq("read and then pushed away, it does not come back", _until(true, 0.05), -1.0)
 
 
 func _ground(at: Vector2) -> Vector3:
@@ -195,6 +217,6 @@ func _nothing_to_say() -> void:
 	_t.eq("a Warden without a picture shows none", _until(true, 0.1), -1.0)
 	_begin()
 	_until(true, 0.05)
-	_sign.step(0.05, null, _cam, _ball(), _others)
+	_sign.step(0.05, null, _cam, _ball(), _others, false)
 	_t.check("the end of the fight takes it away", not _sign.shown())
 	_warden.free()

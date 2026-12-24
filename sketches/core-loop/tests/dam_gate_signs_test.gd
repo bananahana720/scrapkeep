@@ -88,6 +88,12 @@ func _card() -> void:
 	if T.plant_active("--plant-no-count-word"):
 		came = Count.COUNT + 1.0
 	t.check("%d Hz: the picture of the ride comes while the first lamps count" % hz, came > 0.0 and came < Count.COUNT, "%.2f s" % came)
+	var foot: Vector3 = d.foot(w)
+	game.player.reset_to(game.ctx.terrain.drop_point(foot.x, foot.z - 24.0, 1.05), Vector3.BACK * 16.0)
+	for i in 6:
+		await physics_frame
+		await process_frame
+	t.check("%d Hz: it goes when the ball rolls at the gate" % hz, not game.hud.way_picture.shown())
 
 
 func _energy(paint: ShaderMaterial) -> float:

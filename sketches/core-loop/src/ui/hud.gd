@@ -1925,15 +1925,22 @@ func keep_clear_rects() -> Array[Rect2]:
 func _step_way_picture(delta: float) -> void:
 	way_picture.size = _screen_size()
 	var warden = game.flow.warden if _engaged and is_instance_valid(game.flow.warden) else null
-	way_picture.step(delta, warden, game.camera.cam, ball_rect(), _beside_the_fight)
+	way_picture.step(delta, warden, game.camera.cam, ball_rect(), _beside_the_fight, _something_to_read())
 	# The sign of its drum has to be there with it, or the picture says nothing about this machine.
 	edge_markers.point_out = way_picture.shown()
+
+
+# A card, a line of the crew or the sign of a key. The job line stands there the whole fight and does not count.
+func _something_to_read() -> bool:
+	return key_sign_up() or not card_rects().filter(func(rect: Rect2) -> bool: return rect != objective_rect()).is_empty()
 
 
 func _beside_the_fight() -> Array[Rect2]:
 	var out: Array[Rect2] = card_rects()
 	out.append_array(edge_markers.drawn_rects())
 	out.append_array(_ball_readouts())
+	out.append(_rect_of(_health))
+	out.append(_rect_of(ability_bar))
 	if boss_plate != null and boss_plate.is_visible_in_tree():
 		out.append(boss_plate.get_global_rect())
 	return out

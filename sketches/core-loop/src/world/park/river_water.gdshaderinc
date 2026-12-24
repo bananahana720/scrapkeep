@@ -155,7 +155,7 @@ void fragment() {
 		shore += (textureLod(water_foam, at_m / vec2(17.0, 13.0) + 0.44, 4.0).r - 0.5) * 3.0 + (textureLod(water_foam, at_m / 4.3, 2.0).g - 0.5) * 0.6;
 		thin = max(thin, 1.0 - smoothstep(0.0, SHELF_M, shore));
 	}
-	float soaked = shelves * step(back, 0.0) * step(0.0, soaks_m - at_m.x);
+	float soaked = shelves * step(0.001, soaks_m) * step(back, 0.0) * step(0.0, soaks_m - at_m.x);
 	float dries = mix(mix(1.0, damp, step(left, 0.0)), 1.0, soaked);
 	float wet = shelves * max(max(step(left, 0.0) * damp, step(shore, 0.0)), soaked);
 	back = mix(back, soaks_m - at_m.x, soaked);

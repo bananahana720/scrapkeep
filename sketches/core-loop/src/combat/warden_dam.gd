@@ -83,6 +83,8 @@ var timber := false
 var _broken_timbers := 0
 # The ball is between the water and the gates, and has not come back to the yard since.
 var _beyond := false
+# It rolls at the gate, or is on its water.
+var _coming := false
 var _running := false
 var _struck := false
 var _entry_speed := 0.0
@@ -205,8 +207,8 @@ func mount_offset(w, _time: float) -> Vector3:
 	return point - w.home - (w.family_point_at() - w.global_position)
 
 
-func plate_reading(_w) -> Dictionary:
-	return {"mount": "dam_face", "open": sheet_live(), "counts": count.counting()}
+func plate_reading(w) -> Dictionary:
+	return {"mount": "dam_face", "open": sheet_live(), "counts": count.counting(), "coming": _coming, "gate": gate(w)}
 
 
 # From the first lamp that counts until the water has stopped. From behind the water the way leads back, not up the ramp.
@@ -248,6 +250,11 @@ func run_up(w) -> Vector3:
 	return at
 
 
+# Whether a ball is on its way to the water of the gate, counted from the foot of it.
+static func heads_in(from_foot: Vector3, v: Vector3) -> bool:
+	return v.z > Count.SKIM * 0.8 and absf(from_foot.x) < 12.0 and from_foot.z > -30.0 and from_foot.z < Count.RUN
+
+
 # Two lines, so that the mark does not jump to and fro at one of them.
 func _watch_side(w, ball: Vector3) -> void:
 	if ball.z > crest(w).z:
@@ -263,6 +270,7 @@ func step(w, delta: float) -> void:
 	var v: Vector3 = player.body().linear_velocity
 	var pouring := sheet_live()
 	_watch_side(w, ball)
+	_coming = riding or heads_in(ball - foot(w), v)
 	ctx.root.world.shut_launcher(YARD_VENT, w.hp > 0.0)
 	var before := count.lamps()
 	var asleep: bool = not ctx.flow.engaged()

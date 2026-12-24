@@ -1,28 +1,21 @@
 extends Control
 
-# How a Warden is broken, as one picture without a word, for a player who has not found out: it stands beside
-# the fight for a moment when that moment comes, and comes again now and then while no piece breaks.
-# Two broken pieces say the player knows. The picture belongs to the head a Warden names for itself.
+# How a Warden is broken, as one picture without a word, for a player who has not found out: once in a fight it stands
+# beside it for a moment, when what it shows is about to begin. It goes as soon as the player does it, and stays away
+# while anything else wants to be read. The picture belongs to the head a Warden names for itself.
 
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
 const META := "head"
-# `first_s` is how long the fight runs before it comes, `moment` the word in the Warden's own reading that it waits for.
+# `moment` is the word in the Warden's own reading for the time it may come, `done` the one for a player who does it.
 const PICTURES := {
-	"dam": {"art": preload("res://assets/ui/signs/ways/dam_wave.svg"), "first_s": 0.0, "moment": "counts"},
+	"dam": {"art": preload("res://assets/ui/signs/ways/dam_wave.svg"), "moment": "counts", "done": "coming"},
 }
-# A broken piece shows that the player is finding out alone.
-const AFTER_PIECE_S := 40.0
 const SHOWN_S := 3.0
-const AGAIN_S := 25.0
-# When it is due it waits this long for its moment, such as the lamps that count.
-const MOMENT_S := 6.0
-# Pushed away before it stood this long nobody has read it: then it comes again at once, elsewhere.
-const READ_S := 2.0
-const RETRY_S := 0.4
-const KNOWN_AT := 2
+# Pushed away sooner than this nobody has seen it, and it may come once more.
+const READ_S := 1.0
 const FADE_S := 0.2
 const RISE := 14.0
 const PICTURE := Vector2(264.0, 132.0)
@@ -33,11 +26,11 @@ const PLACES: Array[Vector2] = [Vector2(0.77, 0.4), Vector2(0.23, 0.4), Vector2(
 const ROOM := 48.0
 const ROOM_KEPT := 8.0
 const MACHINE_M := 7.0
+const GATE_M := 11.0
 const ROUND := 20
 
 var _warden: Node3D
-var _pieces := 0
-var _wait := 0.0
+var _told := false
 var _age := SHOWN_S
 var _at := Rect2()
 
@@ -56,39 +49,36 @@ func rect() -> Rect2:
 	return _at if shown() else Rect2()
 
 
-# Once a frame while the game is played. `warden` is the one being fought, or null; `taken` lists what
-# else stands on the screen, and is asked only while the picture is there or due.
-func step(delta: float, warden: Node3D, cam: Camera3D, ball: Rect2, taken: Callable) -> void:
+# Once a frame while the game is played. `warden` is the one being fought, or null; `taken` lists what else stands on the
+# screen, and is asked only while the picture is there or due. `busy` says that something else is up to be read.
+func step(delta: float, warden: Node3D, cam: Camera3D, ball: Rect2, taken: Callable, busy: bool) -> void:
 	if warden != _warden:
 		_warden = warden
-		_pieces = 0
-		_wait = _row().get("first_s", 0.0)
+		_told = false
 		_leave()
 	if warden == null or cam == null or _row().is_empty():
 		return
-	var broken: int = warden.chunks_lost()
-	if broken != _pieces:
-		_pieces = broken
-		_wait = AFTER_PIECE_S
-		_leave()
-	if _pieces >= KNOWN_AT:
+	var word := _word()
+	if warden.chunks_lost() > 0 or bool(word.get(_row().done, false)):
+		_told = _told or shown() or warden.chunks_lost() > 0
+		if shown():
+			_leave()
 		return
 	if shown():
 		_age += delta
 		if not shown():
-			_wait = AGAIN_S
-		elif not _free(_at.grow(ROOM_KEPT), cam, ball, taken.call()):
-			_wait = AGAIN_S if _age >= READ_S else RETRY_S
+			_told = true
+		elif busy or not _free(_at.grow(ROOM_KEPT), cam, ball, taken.call(), word):
+			_told = _age >= READ_S
 			_leave()
 		queue_redraw()
 		return
-	_wait -= delta
-	if _wait > 0.0 or (_wait > -MOMENT_S and not _its_moment()):
+	if _told or busy or not bool(word.get(_row().moment, false)):
 		return
 	var others: Array[Rect2] = taken.call()
 	for place in PLACES:
 		var box := Rect2(place * size - PICTURE * 0.5, PICTURE).grow(PAD)
-		if _free(box.grow(ROOM), cam, ball, others):
+		if _free(box.grow(ROOM), cam, ball, others, word):
 			_at = box
 			_age = 0.0
 			queue_redraw()
@@ -99,12 +89,10 @@ func _row() -> Dictionary:
 	return PICTURES.get(String(_warden.get_meta(META, "")), {}) if _warden != null else {}
 
 
-# Whether what it shows can be done now, by the Warden's own word. One that never says so has no moment to wait for.
-func _its_moment() -> bool:
+# What the Warden says about its fight now.
+func _word() -> Dictionary:
 	var driver = _warden.get("mount_driver")
-	if driver == null or not driver.has_method("plate_reading"):
-		return true
-	return bool(driver.plate_reading(_warden).get(_row().moment, true))
+	return driver.plate_reading(_warden) if driver != null and driver.has_method("plate_reading") else {}
 
 
 func _leave() -> void:
@@ -112,8 +100,13 @@ func _leave() -> void:
 	queue_redraw()
 
 
-func _free(box: Rect2, cam: Camera3D, ball: Rect2, taken: Array[Rect2]) -> bool:
-	if box.intersects(ball) or box.intersects(_machine(cam)) or taken.any(func(thing: Rect2) -> bool: return thing.has_area() and box.intersects(thing)):
+func _free(box: Rect2, cam: Camera3D, ball: Rect2, taken: Array[Rect2], word: Dictionary) -> bool:
+	if box.intersects(ball) or box.intersects(_round(cam, _warden.family_point_at(), MACHINE_M)):
+		return false
+	# What the picture shows has to stay in sight beside it.
+	if word.has("gate") and box.intersects(_round(cam, word.gate, GATE_M)):
+		return false
+	if taken.any(func(thing: Rect2) -> bool: return thing.has_area() and box.intersects(thing)):
 		return false
 	for node in get_tree().get_nodes_in_group(Threat.GROUP):
 		if node.has_method("descriptor") and _covers(box, _outline(node.descriptor()), cam):
@@ -121,12 +114,11 @@ func _free(box: Rect2, cam: Camera3D, ball: Rect2, taken: Array[Rect2]) -> bool:
 	return true
 
 
-func _machine(cam: Camera3D) -> Rect2:
-	var at: Vector3 = _warden.family_point_at()
+func _round(cam: Camera3D, at: Vector3, metres: float) -> Rect2:
 	if cam.is_position_behind(at):
 		return Rect2()
 	var middle := cam.unproject_position(at)
-	var reach := middle.distance_to(cam.unproject_position(at + cam.global_basis.x * MACHINE_M))
+	var reach := middle.distance_to(cam.unproject_position(at + cam.global_basis.x * metres))
 	return Rect2(middle, Vector2.ZERO).grow(reach)
 
 

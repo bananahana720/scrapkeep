@@ -153,7 +153,7 @@ func pose(w, driver, dt: float) -> void:
 
 # Whether the ball is on the water or on its way to it. Nobody has to be shown what they are doing.
 func _rider(driver, from_foot: Vector3, v: Vector3) -> bool:
-	return driver.riding or (v.z > Count.SKIM * 0.8 and absf(from_foot.x) < 12.0 and from_foot.z > -30.0 and from_foot.z < Count.RUN)
+	return driver.riding or Dam.heads_in(from_foot, v)
 
 
 func _seen(w) -> bool:
