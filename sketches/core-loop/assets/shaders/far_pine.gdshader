@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, fog_disabled, shadows_disabled;
 
 // Cliff pines on the far pillars. The wind has bent them all one way for ages, and a little more in each gust.
+#include "res://assets/shaders/bank_within.gdshaderinc"
 #include "res://assets/shaders/world_surface.gdshaderinc"
 #include "res://assets/shaders/far_pillar.gdshaderinc"
 
@@ -39,4 +40,5 @@ void fragment() {
 	float wrap = clamp((dot(n, sun_way) + 0.45 * needles) / (1.0 + 0.45 * needles), 0.0, 1.0);
 	vec3 light = sun_colour * sun_energy * wrap * lit + 0.8 * open_light(n);
 	ALBEDO = seen_from_afar(base * light, place, CAMERA_POSITION_WORLD, TIME);
+	ALBEDO = behind_bank(ALBEDO, VERTEX, INV_VIEW_MATRIX);
 }
