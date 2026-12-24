@@ -196,6 +196,7 @@ func show_zone(d: Dictionary, ground := Callable()) -> void:
 		# The flicker's speed, and how deep it goes.
 		front = FlashGuard.rate(LAMP_HZ)
 		front_half = 0.0 if MotionPrefs.reduced_motion else 1.0
+	set_instance_shader_parameter("own_ground", d.has("own"))
 	if d.has("outline_only") or hollow:
 		share = 0.0
 	# A zone that stays dangerous stays full and its bars creep.
@@ -206,6 +207,9 @@ func show_zone(d: Dictionary, ground := Callable()) -> void:
 		tone = Palette.HAZARD
 	elif Threat.stance(tone) == Threat.STANCE_NEUTRAL:
 		tone = Palette.SAND
+	# One family for all the ball's own strikes, never near the red and orange of danger.
+	if d.has("own"):
+		tone = Palette.LEDGER_CREAM
 	set_instance_shader_parameter("band", Vector4(_span.x, _span.y, front, EDGE_M))
 	set_instance_shader_parameter("tone", tone)
 	set_instance_shader_parameter("fill", Vector4(share, kind, front_half, strength))
