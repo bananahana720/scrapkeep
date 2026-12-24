@@ -216,6 +216,7 @@ var _atk := {}
 var _bait_clock := 0.0
 var _player_bait_at := -INF
 var _player_bait_cause := ""
+var _hand_at := -INF
 var affix_attacks := 0
 var _elite_attack := {}
 var _elite_warn: Node3D
@@ -1084,6 +1085,17 @@ func player_bait_age() -> float:
 	return _bait_clock - _player_bait_at if _player_bait_at >= 0.0 else INF
 
 
+# The ball, the line, a shot the player fired or something they set off has just touched this machine.
+func note_hand() -> void:
+	_flush_soa_clocks()
+	_hand_at = _bait_clock
+
+
+func had_hand(window := PLAYER_BAIT_WINDOW) -> bool:
+	_flush_soa_clocks()
+	return _bait_clock - _hand_at <= window
+
+
 func clear_player_bait() -> void:
 	_player_bait_at = -INF
 	_player_bait_cause = ""
@@ -1510,6 +1522,7 @@ func reset_for_pool() -> void:
 	_bait_clock = 0.0
 	_player_bait_at = -INF
 	_player_bait_cause = ""
+	_hand_at = -INF
 	_react_row = {}
 	_react_pose = Quaternion.IDENTITY
 	_line_lean = 0.0
