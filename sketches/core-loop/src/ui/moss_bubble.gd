@@ -433,6 +433,11 @@ func _close_up() -> bool:
 func _flush_intro() -> void:
 	if _intro_queue.is_empty() or get_tree().paused:
 		return
+	# A boss's line belongs to its fight: crew talk that waits out that fight gives way to it.
+	if not _yields(_intro_queue[0]) and (_exchange_held or _hello_due > 0) and _screen_fighting():
+		_exchange.clear()
+		_exchange_held = false
+		_hello_due = 0
 	if not _exchange.is_empty() or _hello_due > 0 or _waits() or _intro_held():
 		return
 	# The name card goes first, also one that still waits its own turn.
@@ -506,8 +511,6 @@ func _advance_exchange() -> void:
 	_exchange_index += 1
 	if _exchange_index >= _exchange.size():
 		_end_exchange()
-	elif _screen_fighting():
-		_set_aside()
 	else:
 		_show_exchange_line()
 
