@@ -156,7 +156,7 @@ func _one_tool_answers() -> void:
 		reading.step(1.0, true)
 		_tell(reading, [_entry("weapon"), _entry("line"), _entry("smash")])
 		reading.ask("smash")
-		check(reading.tools[2].fit == 1.0, "a tool the world asks for is there at once")
+		check(reading.tools[2].fit == 1.0 and reading.tools[2].warm == 1.0, "a tool the world asks for is there at once, and burning")
 		for i in hz / 4:
 			reading.step(1.0 / hz, false)
 		var out := reading.tools.filter(func(t: Reading.Tool) -> bool: return t.called > 0.9)

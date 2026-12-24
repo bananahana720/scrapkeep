@@ -16,7 +16,7 @@ const EDGE := 12.0
 const STAY_S := 2.6
 # Metres from the middle of the ball: the tool stands beside the shell, never before the pilot.
 const TUBE_M := Vector2(0.60, 1.14)
-const TUBE_AT := Vector3(1.60, -0.42, 0.35)
+const TUBE_AT := Vector3(1.60, -0.74, 0.35)
 # The lamps climb the ring's left side, one for every fifth of the hull.
 const LAMPS := 5
 const LAMP_OUT := 1.24

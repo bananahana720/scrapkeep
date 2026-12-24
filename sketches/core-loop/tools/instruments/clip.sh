@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
-# The same two silent clips of one ride under each display look, as mp4: `ride` (10 s: rolling, a tool spent, two
-# blows, little left) and `slam` (5 s: in the air over the plate that only a slam breaks; no key is pressed).
+# The same two silent clips of one ride under each display look, as mp4: `ride` (10 s: rolling, three
+# blows, little left, then a tool used up) and `slam` (4 s: up over the lid that only a slam breaks; no key is
+# pressed, and the last picture stands still in the air).
 #   clip.sh OUT_DIR SIZE [look ...]      Looks: today dash ball both. Run it through cpuq --kind drawn.
 # The raw film is deleted at once.
 set -euo pipefail
 root=$(git rev-parse --show-toplevel)
 out=$(realpath -m "$1"); size=$2; shift 2
 want=("$@"); [ $# -gt 0 ] || want=(today dash ball both)
-ride=(60 "press active" 4 "release active" 80 "damage 38" 70 "press active" 4 "release active" 90 "damage 40" 80 "damage 16" 212)
-slam=(300)
+ride=(60 "press active" 4 "release active" 66 "damage 38" 90 "damage 40" 90 "damage 62" 130 "press active" 4 "release active" 40 "press active" 4 "release active" 112)
+slam=(60 "vel 0 13 -5" 54)
+hold_s=2
 frames() { local n=0 s; for s in "$@"; do [[ $s =~ ^[0-9]+$ ]] && n=$((n + s)); done; echo "$n"; }
 say() { local s; for s in "$@"; do if [[ $s =~ ^[0-9]+$ ]]; then echo "wait $s"; else echo "$s"; fi; done; }
-gap=(  "release all" "god on" heal "warp 122 190" 60 "vel 0 15 -9" )
+gap=(  "release all" "god on" heal "warp 122 176" 60 )
 mkdir -p "$out"; cd "$root"
 export XDG_DATA_HOME=$out/xdg
 for look in "${want[@]}"; do
@@ -23,8 +25,8 @@ for look in "${want[@]}"; do
   [ -f "$out/$look.avi" ] || { echo "clip: no film of $look" >&2; exit 1; }
   long=$(ffprobe -v error -select_streams v -show_entries stream=nb_frames -of csv=p=0 "$out/$look.avi" | tr -dc 0-9)
   tail_s=$(frames "${slam[@]}"); gap_s=$(frames "${gap[@]}"); ride_s=$(frames "${ride[@]}")
-  cut() { ffmpeg -v error -y -i "$out/$look.avi" -vf "trim=start_frame=$1:end_frame=$(($1 + $2)),setpts=PTS-STARTPTS" -an -c:v libx264 -crf 19 -pix_fmt yuv420p "$out/$3-$look.mp4"; }
-  cut $((long - tail_s)) "$tail_s" slam
+  cut() { ffmpeg -v error -y -i "$out/$look.avi" -vf "trim=start_frame=$1:end_frame=$(($1 + $2)),setpts=PTS-STARTPTS${4:+,tpad=stop_mode=clone:stop_duration=$4}" -an -c:v libx264 -crf 19 -pix_fmt yuv420p "$out/$3-$look.mp4"; }
+  cut $((long - tail_s)) "$tail_s" slam "$hold_s"
   cut $((long - tail_s - gap_s - ride_s)) "$ride_s" ride
   rm -f "$out/$look.avi"
   echo "$look: $long frames"

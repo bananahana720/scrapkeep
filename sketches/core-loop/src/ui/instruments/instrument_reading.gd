@@ -185,11 +185,12 @@ func set_tools(list: Array, usable: Callable, sections: Callable) -> void:
 	tools = order
 
 
-# The tool the world waits for stands there at once; it is an answer, not a prize.
+# The tool the world waits for stands there at once, and burning; it is an answer, not a prize.
 func ask(slot: String) -> void:
 	asked = slot
 	if slot != "" and _by_slot.has(slot):
 		_by_slot[slot].fit = 1.0
+		_by_slot[slot].warm = 1.0
 
 
 func refit() -> String:
