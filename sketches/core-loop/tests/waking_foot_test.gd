@@ -62,7 +62,7 @@ func _run() -> void:
 
 
 func _judge() -> void:
-	for hz: int in [90, 60, 120]:
+	for hz: int in [90] if T.plant_active("--plant-no-foot") else [90, 60, 120]:
 		Engine.physics_ticks_per_second = hz
 		for speed: float in SPEEDS:
 			for angle: float in [0.5, 1.0, 1.45]:

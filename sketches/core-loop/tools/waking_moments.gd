@@ -300,16 +300,25 @@ func _rim() -> void:
 
 
 # The closed foot of the climb at the height of the ball: from inside, from outside and from the front. Each once more with
-# only the back of its walls drawn, which is what a wall wound the wrong way would show.
+# its walls wound the other way.
 func _foot() -> void:
 	_again(4)
 	await _ticks(120)
 	var f := boss.floors
 	f.next_attack = INF
 	var walls: MeshInstance3D = root.find_children("FootWalls", "MeshInstance3D", true, false)[0]
-	var turned: StandardMaterial3D = walls.material_override.duplicate()
-	turned.cull_mode = BaseMaterial3D.CULL_FRONT
-	var plain := walls.material_override
+	var plain := walls.mesh
+	var sides := []
+	sides.resize(Mesh.ARRAY_MAX)
+	sides[Mesh.ARRAY_VERTEX] = PackedVector3Array()
+	sides[Mesh.ARRAY_NORMAL] = PackedVector3Array()
+	var faces := plain.get_faces()
+	for i in range(0, faces.size(), 3):
+		var normal := Plane(faces[i], faces[i + 2], faces[i + 1]).normal
+		sides[Mesh.ARRAY_VERTEX].append_array([faces[i], faces[i + 2], faces[i + 1]])
+		sides[Mesh.ARRAY_NORMAL].append_array([normal, normal, normal])
+	var turned := ArrayMesh.new()
+	turned.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, sides)
 	for view: Array in [["inside", 0.95, 6.0], ["outside", 0.95, 30.0], ["front", -0.3, Floors.ENTRY]]:
 		var at: Vector3 = f.ramp_line.rotated(Vector3.UP, view[1]) * view[2]
 		var to: Vector3 = f.ramp_line.rotated(Vector3.UP, 0.8) * Floors.ENTRY - at
@@ -317,11 +326,10 @@ func _foot() -> void:
 		game.player.reset_to(_on_deck(at), Vector3.ZERO)
 		game.ctx.camera.snap(to.normalized())
 		await _ticks(30)
-		walls.material_override = plain
 		await _shoot("foot-%s" % view[0])
-		walls.material_override = turned
-		await _shoot("foot-%s-backs-only" % view[0])
-		walls.material_override = plain
+		walls.mesh = turned
+		await _shoot("foot-%s-other-way" % view[0])
+		walls.mesh = plain
 
 
 # The painted rings from the ball's own camera: whole and cracked, still and while it rolls past.
