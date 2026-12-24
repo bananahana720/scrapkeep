@@ -1,3 +1,4 @@
+# smoke: fixed-fps=60
 extends SceneTree
 
 const Game := preload("res://src/game.gd")

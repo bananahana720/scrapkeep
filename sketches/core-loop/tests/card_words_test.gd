@@ -1,3 +1,4 @@
+# smoke: fixed-fps=60
 extends SceneTree
 
 # PF-29 and PF-22. A card says what its part really does, in words a first-timer knows.
