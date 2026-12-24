@@ -2,7 +2,8 @@
 extends SceneTree
 
 # The ground of a park is made of tiles, and nothing is to be felt where two of them meet: a ball at 30 m/s rolls over
-# the line as it does over the ground beside it. Planted fault: `-- --tiles-apart` gives every tile its own body.
+# the line as it does over the ground beside it. The planted fault gives every tile its own body.
+# PLANT --tiles-apart -> [60 Hz: the ball never hops on a line]
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
