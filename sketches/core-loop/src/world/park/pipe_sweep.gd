@@ -9,9 +9,10 @@ extends RefCounted
 
 const STEP_M := 1.0
 const ARC := 6
-## The two triangles of a plate meet at no more than this. On a floor that twists or turns downhill a plate is not flat,
-## and a fold across the travel throws a fast ball: 7 degrees at 50 m/s is a kick of 6 m/s.
-const FOLD_DEG := 1.0
+## A plate is cut into strips until the slope along the travel jumps by about this much from one face to the next. On a
+## floor that twists or turns downhill a plate is not flat, and its fold throws a fast ball: 7 degrees at 50 m/s is a
+## kick of 6 m/s.
+const JUMP_DEG := 1.0
 ## The wall never leans past this. The ball keeps its travel on faces up to about 63 degrees and takes a
 ## full impact on anything steeper, so a 60 degree bank turns it without costing speed.
 const BANK := PI / 3.0
@@ -89,43 +90,76 @@ static func surface(path: Array[Frame]) -> Array:
 	var lines: Array[PackedVector3Array] = []
 	for f in path:
 		lines.append(section(f))
-	var cuts := _cuts(lines)
+	var strips: Array[PackedInt32Array] = []
+	for i in path.size() - 1:
+		strips.append(_strips(lines[i], lines[i + 1]))
 	for i in path.size() - 1:
 		var near := lines[i]
 		var far := lines[i + 1]
+		var before := strips[maxi(i - 1, 0)]
+		var after := strips[mini(i + 1, strips.size() - 1)]
 		var run := path[i].run
-		for k in cuts.size():
-			var a := near[k]
-			var b := far[k]
-			for j in range(1, cuts[k] + 1):
-				var last := j == cuts[k]
-				var c := far[k + 1] if last else far[k].lerp(far[k + 1], float(j) / cuts[k])
-				var d := near[k + 1] if last else near[k].lerp(near[k + 1], float(j) / cuts[k])
-				out.append([a, b, c, run])
-				out.append([a, c, d, run])
-				a = d
-				b = c
-	return out.filter(func(t): return (t[1] - t[0]).cross(t[2] - t[0]).length_squared() > 0.000001)
-
-
-## How many strips each piece of the section is cut into, so that no plate folds by more than FOLD_DEG. A fold is as
-## steep as its strip is wide; shorter steps along the path would not flatten it. One count along the whole path, so
-## that neighbouring plates share their corners.
-static func _cuts(lines: Array[PackedVector3Array]) -> PackedInt32Array:
-	var out := PackedInt32Array()
-	for k in lines[0].size() - 1:
-		var most := 0.0
-		for i in lines.size() - 1:
-			most = maxf(most, fold(lines[i][k], lines[i + 1][k], lines[i + 1][k + 1], lines[i][k + 1]))
-		out.append(1 if most <= deg_to_rad(FOLD_DEG) else ceili(2.0 * tan(most * 0.5) / deg_to_rad(FOLD_DEG)))
+		for k in near.size() - 1:
+			var here := strips[i][k]
+			var starts := maxi(here, before[k])
+			var ends := maxi(here, after[k])
+			if starts == 1 and ends == 1:
+				_face(out, near[k], far[k], far[k + 1], run)
+				_face(out, near[k], far[k + 1], near[k + 1], run)
+			else:
+				_plate(out, _divide(near[k], near[k + 1], starts), _divide(far[k], far[k + 1], ends), run)
 	return out
 
 
-## The angle between the triangles a-b-c and a-c-d. A sliver folds nothing.
-static func fold(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> float:
-	var one := (c - a).cross(b - a)
-	var two := (d - a).cross(c - a)
-	return one.angle_to(two) if one.length_squared() > 0.000001 and two.length_squared() > 0.000001 else 0.0
+## How many strips each plate between two outlines needs. A jump is as big as its strip is wide; shorter steps along the
+## path would not make it smaller.
+static func _strips(near: PackedVector3Array, far: PackedVector3Array) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for k in near.size() - 1:
+		out.append(maxi(1, ceili(_twist(near[k], far[k], far[k + 1], near[k + 1]) / deg_to_rad(JUMP_DEG))))
+	return out
+
+
+## How much steeper one long edge of the plate a-b-c-d runs than the other, a-b against d-c. A flat plate has none.
+static func _twist(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> float:
+	var left := b - a
+	var right := c - d
+	if left.is_equal_approx(right):
+		return 0.0
+	var out := (c - a).cross(b - d)
+	var short := minf(left.length(), right.length())
+	if out.length_squared() < 0.000001 or short < 0.05:
+		return 0.0
+	return absf((right - left).dot(out.normalized())) / short
+
+
+static func _divide(from: Vector3, to: Vector3, count: int) -> PackedVector3Array:
+	var out := PackedVector3Array([from])
+	for j in range(1, count):
+		out.append(from.lerp(to, float(j) / count))
+	out.append(to)
+	return out
+
+
+## A sliver is no face.
+static func _face(out: Array, a: Vector3, b: Vector3, c: Vector3, run: float) -> void:
+	if (b - a).cross(c - a).length_squared() > 0.000001:
+		out.append([a, b, c, run])
+
+
+## The faces between two divided edges. Neighbouring plates share every corner, so a ball meets no loose edge.
+static func _plate(out: Array, near: PackedVector3Array, far: PackedVector3Array, run: float) -> void:
+	var n := near.size() - 1
+	var m := far.size() - 1
+	var p := 0
+	var q := 0
+	while p < n or q < m:
+		if q < m and (q + 1) * n <= (p + 1) * m:
+			_face(out, near[p], far[q], far[q + 1], run)
+			q += 1
+		else:
+			_face(out, near[p], far[q], near[p + 1], run)
+			p += 1
 
 
 ## Across the channel, left lip to right lip: a straight 60 degree lip `wall` metres long on a rounded

@@ -266,7 +266,7 @@ func _build_channel(row: Dictionary, paths: Dictionary) -> void:
 	_build_rail(body, PipeSweep.rail(row, path))
 	if row.has("lid"):
 		# While the lid holds, the ball rolls on the uncut surface: the seam round a hole throws it.
-		var under := _shape(_closed(whole, row, paths))
+		var under := _shape(_corners(_closed(whole, row, paths)))
 		body.add_child(under)
 		var holed := body.get_child(0) as CollisionShape3D
 		holed.disabled = true
@@ -417,10 +417,19 @@ func _build_post(row: Dictionary) -> void:
 	knob.position = at
 
 
-static func _shape(tris: Array) -> CollisionShape3D:
-	var faces := PackedVector3Array()
+static func _corners(tris: Array) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	out.resize(tris.size() * 3)
+	var i := 0
 	for t: Array in tris:
-		faces.append_array([t[0], t[1], t[2]])
+		out[i] = t[0]
+		out[i + 1] = t[1]
+		out[i + 2] = t[2]
+		i += 3
+	return out
+
+
+static func _shape(faces: PackedVector3Array) -> CollisionShape3D:
 	var shape := CollisionShape3D.new()
 	var concave := ConcavePolygonShape3D.new()
 	concave.backface_collision = true
@@ -430,22 +439,27 @@ static func _shape(tris: Array) -> CollisionShape3D:
 
 
 func _solid(id: String, tris: Array, tint: String) -> StaticBody3D:
-	var faces := PackedVector3Array()
+	var faces := _corners(tris)
 	var normals := PackedVector3Array()
+	normals.resize(faces.size())
 	var colours := PackedColorArray()
+	colours.resize(faces.size())
 	var base: Color = TINTS[tint]
+	var dark := base.darkened(0.3)
+	var i := 0
 	for t: Array in tris:
-		var a: Vector3 = t[0]
-		var normal: Vector3 = (t[2] - a).cross(t[1] - a).normalized()
-		var colour := base if int(float(t[3]) / BAND_M) % 2 == 0 else base.darkened(0.3)
-		faces.append_array([a, t[1], t[2]])
-		normals.append_array([normal, normal, normal])
-		colours.append_array([colour, colour, colour])
+		var a := faces[i]
+		var normal := (faces[i + 2] - a).cross(faces[i + 1] - a).normalized()
+		var colour := base if int(float(t[3]) / BAND_M) % 2 == 0 else dark
+		for k in range(i, i + 3):
+			normals[k] = normal
+			colours[k] = colour
+		i += 3
 	var body := StaticBody3D.new()
 	body.name = id
 	body.collision_layer = Augments.WORLD_MASK
 	body.collision_mask = 0
-	body.add_child(_shape(tris))
+	body.add_child(_shape(faces))
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = faces

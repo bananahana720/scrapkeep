@@ -9,8 +9,9 @@ const T := preload("res://tests/support/t.gd")
 # every speed a ball that is lined up with the kicker gets onto it and keeps its speed round the bend. pipe_works_test
 # reads one drive in the bend; a hit that comes later is seen only here.
 
-## Level speed behind the bend. The slowest start measured has 46.
+## Level speed behind the bend, for the slowest start and so for the middle one.
 const PAST_MPS := 43.0
+const PAST_MIDDLE_MPS := 43.0
 ## A ball that left by the road is this high over the west wall. The roof way leaves 7 m lower.
 const ROAD_Y := 34.0
 const LEVEL := {
@@ -45,12 +46,17 @@ func _run() -> void:
 	var fell: float = await _across()
 	ramp["rail"] = rail
 	_t.check("planted: without the rail it drops into the yard", fell < ON_RAMP_Y, "y %.0f" % fell)
+	var past: Array[float] = []
 	for lane in Lines.OFFSETS:
 		for speed in Lines.SPEEDS:
 			var d: Dictionary = await _drive(lane, speed)
 			var named := "high %+d v%d" % [lane, speed]
 			_t.check("%s gets onto the road and leaves by it" % named, d.exit_y >= ROAD_Y, "y %.0f" % d.exit_y)
-			_t.check("%s keeps its speed behind the bend" % named, d.past_mps >= PAST_MPS, "%.0f m/s" % d.past_mps)
+			past.append(d.past_mps)
+	past.sort()
+	_t.check("the slowest start keeps its speed behind the bend", past[0] >= PAST_MPS, "%.1f m/s" % past[0])
+	var middle := (past[past.size() / 2 - 1] + past[past.size() / 2]) * 0.5
+	_t.check("the middle start keeps its speed behind the bend", middle >= PAST_MIDDLE_MPS, "%.1f m/s" % middle)
 	for row: Dictionary in _rows:
 		row.merge(LEVEL.get(row["id"], {}), true)
 	var slow: Dictionary = await _drive(LEVEL_LANE, LEVEL_SPEED)

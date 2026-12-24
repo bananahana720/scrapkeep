@@ -498,6 +498,29 @@ static func _side(path: Array, p: Vector3) -> float:
 	return (p - best.at).dot(best.right)
 
 
+## The faces that a ball is seen to ride on, three corners each, in one list for every plate's length along the channel:
+## where that length starts -> its faces.
+func ridden_faces(row: Dictionary) -> Dictionary:
+	var path := PipeSweep.frames(row)
+	var lanes := PipeSweep.lanes(path, row.get("sheet", false))
+	var poured: bool = row.has("skirt_to") and float(row.get("flow_mps", 0.0)) == 0.0
+	var nowhere := func(_p: Vector3) -> bool: return false
+	var no_ground := func(_x: float, _z: float) -> float: return -INF
+	var out := {}
+	for first in range(0, path.size() - 1, COURSE):
+		var last := mini(first + COURSE, path.size() - 1)
+		var skin := Iron.new(_dice)
+		if poured:
+			_deck(skin, path, first, last)
+		else:
+			_course(skin, Iron.new(_dice), path, lanes, floori(float(first) / COURSE), first, last, nowhere, no_ground)
+		var faces: Array[PackedVector3Array] = []
+		for k in range(0, skin.index.size(), 3):
+			faces.append(PackedVector3Array([skin.at[skin.index[k]], skin.at[skin.index[k + 1]], skin.at[skin.index[k + 2]]]))
+		out[path[first].run] = faces
+	return out
+
+
 ## From the middle to the lip, along the plate.
 static func _reach(f: PipeSweep.Frame, side: float) -> float:
 	return PipeSweep.flat(f, side) + PipeSweep.foot(f, side) * (PipeSweep.BANK + 1.0)
@@ -524,7 +547,8 @@ static func _spot(f: PipeSweep.Frame, s: float) -> Spot:
 ## One course of plates, and the thick edge that carries their lips.
 func _course(skin: Iron, iron: Iron, path: Array[PipeSweep.Frame], lanes: Array[Vector4], c: int, first: int,
 		last: int, open: Callable, ground: Callable) -> void:
-	var mid := path[(first + last) >> 1]
+	# The end with the higher wall sets the seams, so the plates bend where a wall starts to grow.
+	var mid := path[first] if path[first].wall > path[last].wall else path[last]
 	var cuts := _strakes(mid, c)
 	for k in cuts.size() - 1:
 		var wide := _across(mid, cuts[k + 1]) - _across(mid, cuts[k])
@@ -567,8 +591,9 @@ func _course(skin: Iron, iron: Iron, path: Array[PipeSweep.Frame], lanes: Array[
 ## Where the seams between plates lie across a course, as shares of the way from the middle to a lip. Flat ground is
 ## cut in even strakes, shifted by half on every other course; a wall is cut where its curve starts and ends.
 static func _strakes(f: PipeSweep.Frame, c: int) -> PackedFloat32Array:
-	var left := -PipeSweep.flat(f, -1.0)
-	var right := PipeSweep.flat(f, 1.0)
+	# A wall too low for a strake of its own belongs to the last one on the flat.
+	var left := -PipeSweep.flat(f, -1.0) if PipeSweep.foot(f, -1.0) > 0.3 else -_reach(f, -1.0)
+	var right := PipeSweep.flat(f, 1.0) if PipeSweep.foot(f, 1.0) > 0.3 else _reach(f, 1.0)
 	var out := PackedFloat32Array([left])
 	var count := maxi(1, roundi((right - left) / STRAKE_M))
 	var gap := (right - left) / count
