@@ -212,6 +212,9 @@ func bar_fraction() -> float:
 	if not active():
 		return 0.0
 	if rogue():
+		# One that can be beaten for now shows that round alone.
+		if _warden.has_method("fight_share"):
+			return _warden.fight_share()
 		return clampf(float(_warden.hp) / maxf(float(_warden.max_hp), 1.0), 0.0, 1.0)
 	if _warden.staggered():
 		return clampf(_warden.stagger_left() / BossPosture.STAGGER_SECONDS, 0.0, 1.0)

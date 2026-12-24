@@ -322,7 +322,7 @@ func wound() -> String:
 func take_damage(amount: float) -> float:
 	if leaving or _dead:
 		return 0.0
-	var floor_hp := max_hp * LEAVE_AT if meeting == 1 else 0.0
+	var floor_hp := _floor_hp()
 	var removed := minf(amount, hp - floor_hp)
 	hp -= removed
 	soa_dirty = true
@@ -333,6 +333,17 @@ func take_damage(amount: float) -> float:
 	elif hp <= floor_hp + 0.01:
 		break_off()
 	return removed
+
+
+# The health it keeps through this meeting: the first one ends there.
+func _floor_hp() -> float:
+	return max_hp * LEAVE_AT if meeting == 1 else 0.0
+
+
+# What is left of what counts in this meeting: 1 at its start, 0 when the ball has won it (ui/boss_plate.gd).
+func fight_share() -> float:
+	var floor_hp := _floor_hp()
+	return 0.0 if hp <= floor_hp + 0.01 else clampf((hp - floor_hp) / maxf(max_hp - floor_hp, 1.0), 0.0, 1.0)
 
 
 # It has had enough, or something bigger begins: it leaves.
