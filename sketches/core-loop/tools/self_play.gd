@@ -350,6 +350,10 @@ func _press_menus(state: String) -> void:
 		return
 	if _key != KEY_NONE or _now() - _pressed_at < KEY_GAP_S:
 		return
+	# Whoever watches the scene before a run keeps their hands still: any key ends it.
+	if game.morning_playing():
+		_menu_at = _now()
+		return
 	var reading: bool = _eyes and (state == "dead" or state == "summary" or (state == "class_select" and game.screens.prologue_showing()))
 	if reading and _now() - maxf(_pressed_at, _menu_at) < EYES_READ_S * (1.0 if state == "class_select" else 2.0):
 		return
