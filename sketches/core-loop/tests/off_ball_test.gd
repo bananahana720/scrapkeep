@@ -235,9 +235,10 @@ func _key_hint(hz: int) -> void:
 	var foe := Node3D.new()
 	root.add_child(foe)
 	foe.global_position = Vector3(0.0, 0.0, 40.0)
-	for behind: String in ["one place", "two places", "a machine"]:
+	for behind: String in ["one place", "two places", "a machine", "an open machine"]:
 		_markers.gate_points.assign([Vector3(0.0, -2.0, 60.0)] + ([Vector3(3.0, -2.0, 66.0)] if behind == "two places" else []))
-		_markers.foe = foe if behind == "a machine" else null
+		_markers.foe = foe if behind.ends_with("machine") else null
+		_markers.foe_stands_open = behind == "an open machine"
 		_put(Vector2(800.0, 250.0))
 		up[0] = Rect2()
 		for i in hz:
@@ -266,6 +267,7 @@ func _key_hint(hz: int) -> void:
 			_t.eq("%s: and stands still there" % label, moved_late, 0)
 			_t.check("%s: it slides there and back, once each" % label, turns == 2 and last.is_equal_approx(home), "%d ways, %s, home %s" % [turns, last, home])
 	_markers.foe = null
+	_markers.foe_stands_open = false
 	foe.free()
 	_markers.gate_points.assign(goals)
 	_markers.before_marks = Callable()

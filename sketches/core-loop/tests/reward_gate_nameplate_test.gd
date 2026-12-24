@@ -698,7 +698,6 @@ func _game_part() -> void:
 	for _i in 60:
 		await process_frame
 	_t.check("G. a new line waits while the gates' names are in view", not gates.keep_clear_rects().is_empty() and not bubble.visible, "%d names, bubble '%s'" % [gates.keep_clear_rects().size(), bubble.text if bubble.visible else ""])
-	await _under_the_lamp(game, middle, stood)
 	gates.hide()
 	var waited := 0
 	while not bubble.visible and waited < LINE_WAITS:
@@ -716,10 +715,11 @@ func _game_part() -> void:
 	for _i in 3:
 		await process_frame
 	_t.check("G. the ball dies under standing gates: no name shows and no rect is kept", showing > 0 and _named(gates).is_empty() and gates.keep_clear_rects().is_empty(), "%d named before, %d after, %d rects" % [showing, _named(gates).size(), gates.keep_clear_rects().size()])
-	game.flow._set_state(game.flow.STAGE)
+	game.flow._set_state(game.flow.GATES)
 	for _i in 3:
 		await process_frame
 	_t.check("G. and the names are back when play resumes", _named(gates).size() == showing, "%d named" % _named(gates).size())
+	await _under_the_lamp(game, middle, stood)
 	game.get_tree().paused = true
 	for _i in 3:
 		await process_frame
@@ -823,7 +823,7 @@ func _game_part() -> void:
 	await process_frame
 
 
-# From far off the goal's lamp hangs over the gates. However high they stand, no gate's name lies under it.
+# From far off the goal's lamp hangs over the open gates. However high they stand, no gate's name lies under it.
 func _under_the_lamp(game, middle: Vector3, stood: Vector3) -> void:
 	var gates = game.ctx.build.gates
 	var way := (middle - stood).slide(Vector3.UP).normalized()
@@ -831,7 +831,6 @@ func _under_the_lamp(game, middle: Vector3, stood: Vector3) -> void:
 	ClearScreen.hold_ball(game, false)
 	game.player.reset_to(game.ctx.terrain.drop_point(far.x, far.z, 1.6))
 	ClearScreen.hold_ball(game)
-	game.flow._set_state(game.flow.GATES)
 	var together := 0
 	var on := 0
 	var held := 0
@@ -852,7 +851,6 @@ func _under_the_lamp(game, middle: Vector3, stood: Vector3) -> void:
 		gates.position.y -= lift
 	_t.check("H. premise: the lamp and the names are up together, and some names have to stay lower", together > 0 and held > 0, "%d views, %d with a name held under the lamp" % [together, held])
 	_t.eq("H. no gate's name lies under the lamp", on, 0)
-	game.flow._set_state(game.flow.STAGE)
 	ClearScreen.hold_ball(game, false)
 	game.player.reset_to(stood)
 	ClearScreen.hold_ball(game)
