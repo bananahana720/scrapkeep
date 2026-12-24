@@ -5,7 +5,7 @@ extends SceneTree
 # - before the first smash nothing is written; a danger warning and the keys for a ball that lies still do not count
 # - before it one voice speaks at most, and no second one begins within 6 s of the arrival, smash or not
 # - after it the park's name comes first, then the goal, then the foreman's note, one at a time
-# - the goal does not come in a fight, and it never stands on the screen together with the crew's hello
+# - the goal does not come in a fight, unless that goes on for 40 s after the smash; then the line comes once. And it never stands on the screen together with the crew's hello
 # - who smashes nothing reads the goal after 25 s
 # - the first goal is read to its end, whatever the ball rolls past; a bigger card takes it down at once
 # - two orders never start within 6 s, at 60, 90 and 120 pictures a second
@@ -23,6 +23,7 @@ const T := preload("res://tests/support/t.gd")
 
 const RATES: Array[int] = [60, 90, 120]
 const GOAL_S := 25.0
+const FIGHT_GOAL_S := 40.0
 const GAP_S := 6.0
 const SAY_S := 4.5
 const SEEN_ALPHA := 0.05
@@ -50,7 +51,7 @@ func _rows() -> void:
 	var missing := []
 	for def: Dictionary in ParkDefs.ALL:
 		var row: Dictionary = LockRows.row(def.map).get("quiet_start", {})
-		if row.get("goal_s", 0.0) != GOAL_S or row.get("order_gap_s", 0.0) != GAP_S or row.get("voice_gap_s", 0.0) != GAP_S:
+		if row.get("goal_s", 0.0) != GOAL_S or row.get("fight_goal_s", 0.0) != FIGHT_GOAL_S or row.get("order_gap_s", 0.0) != GAP_S or row.get("voice_gap_s", 0.0) != GAP_S:
 			missing.append(def.map)
 	_t.eq("all eight parks have the rule in their row", [ParkDefs.ALL.size(), missing], [8, []])
 
@@ -76,8 +77,8 @@ func _quiet_places() -> void:
 
 
 # One stay with a screen that shows a card for two seconds and a goal for SAY_S. The goal changes every second from
-# `restless` on. Gives back when each thing began.
-func _stay(words, hz: int, smash_at: float, seconds: float, restless := INF, again := false) -> Dictionary:
+# `restless` on, and a `fight` never stops. Gives back when each thing began.
+func _stay(words, hz: int, smash_at: float, seconds: float, restless := INF, again := false, fight := false) -> Dictionary:
 	var out := {"name": [], "goal": [], "note": [], "orders": [], "still_to": 0.0, "shown_s": 0.0}
 	words.begin(LockRows.QUIET_START, again)
 	var busy_to := 0.0
@@ -105,7 +106,7 @@ func _stay(words, hz: int, smash_at: float, seconds: float, restless := INF, aga
 				busy_to = at + 2.0
 		if words.keeps(want, 0, at < reading_to):
 			want = line
-		var free: bool = not words.goal_left() or line != "" or words.goal_due() and at >= busy_to
+		var free: bool = not words.goal_left() or line != "" or words.goal_due() and at >= busy_to and (not fight or words.goal_overdue())
 		var show: String = want if words.order(want if free else "", 0) and free else ""
 		if show != "" and show != line:
 			out["orders"].append(at)
@@ -157,6 +158,8 @@ func _clock(hz: int) -> void:
 	_t.check("%d Hz: goals that change every second start 6 s apart, the note among them" % hz, restless["orders"].size() >= 7 and restless["note"].size() == 1 and _closest(restless["orders"]) >= GAP_S - tick, "%.3f s, %s" % [_closest(restless["orders"]), restless["orders"]])
 	var passing := _stay(FirstWords.new(), hz, 1.0, 14.0, 4.0)
 	_t.check("%d Hz: a goal that would change while the first is read lets it be read" % hz, passing["shown_s"] >= SAY_S - tick, str(passing))
+	var fought := _stay(FirstWords.new(), hz, 5.0, 70.0, INF, false, true)
+	_t.check("%d Hz: in a fight that never stops the goal comes 40 s after the smash" % hz, fought["goal"].size() == 1 and absf(fought["goal"][0] - 5.0 - FIGHT_GOAL_S) < tick, str(fought))
 	var again := _stay(FirstWords.new(), hz, INF, 20.0, INF, true)
 	_t.check("%d Hz: a stage tried again has the goal at once and no second name or note" % hz, again["goal"][0] < 0.1 and again["name"].is_empty() and again["note"].is_empty(), str(again))
 
@@ -176,6 +179,8 @@ func _planted() -> void:
 	_t.check("planted, a goal that never comes by itself is found out", never["goal"].is_empty())
 	var cut := _stay(_bent("return reading and _goal_left", "return false and _goal_left"), 90, 1.0, 14.0, 4.0)
 	_t.check("planted, a first goal cut off by the next one is found out", cut["shown_s"] < SAY_S - 0.1, "%.2f s" % cut["shown_s"])
+	var held := _stay(_bent("return goal_due() and _smashed", "return false and _smashed"), 90, 5.0, 70.0, INF, false, true)
+	_t.check("planted, a fight that holds the goal back for ever is found out", held["goal"].is_empty())
 	var early := _stay(_bent("return _name_left and _smashed", "return _name_left"), 90, 4.0, 40.0)
 	_t.check("planted, a name before the smash is found out", early["name"][0] < 3.9)
 
@@ -203,6 +208,7 @@ func _run() -> void:
 	_line = _game.hud.find_children("*", "Control", true, false).filter(func(n): return n is ObjectiveView)[0]
 	await _no_smash()
 	await _smash_and_fight()
+	await _fight_without_end()
 	await _try_again()
 	quit(_t.verdict())
 
@@ -323,9 +329,21 @@ func _smash_and_fight() -> void:
 	_t.check("the goal and the note, 6 s apart", orders.size() >= 2 and _closest(orders) >= GAP_S - 0.1, str(starts))
 
 
+func _fight_without_end() -> void:
+	_game.flow.enter_stage(2, Vector3.ZERO, false)
+	var seen: Dictionary = await _watch("endless fight", 52.0, func(clock: float):
+		if clock > 1.0 and clock < 1.02:
+			_game.events.fight_phase_changed.emit(FIGHT, 2, 3)
+			_smash())
+	var goals: Array = seen["starts"].slice(1)
+	_t.check("in a fight that never stops the goal comes once, 40 s after the smash, and nothing after it", goals.size() == 1 and seen["first"].has("goal") and absf(goals[0][0] - 1.0 - FIGHT_GOAL_S) < 1.5 and seen["most"] == 1, str(seen["starts"]))
+
+
 func _try_again() -> void:
 	var busy = _game.ctx.screen_busy
+	var held: bool = busy.claim(_game.hud.GOAL_KEY, busy.Rank.LINE)
 	_game.flow.enter_stage(2, Vector3.ZERO, false)
+	_t.eq("a goal still up when a park is entered leaves its place and its words", [held, busy.holds(_game.hud.GOAL_KEY), _line.words], [true, false, ""])
 	var quiet: bool = busy.only_speech
 	_game.flow.enter_stage(2, Vector3.ZERO, true)
 	_t.eq("a park entered is quiet from its first moment, and one tried again is not", [quiet, busy.only_speech], [true, false])

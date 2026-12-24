@@ -3,7 +3,8 @@ extends RefCounted
 # When a park may write something on the screen. Its row in world/lock_rows.gd (`quiet_start`) gives the times; a
 # place without one is not ruled by this.
 # Before the first smash nothing is written, and one voice speaks. After it comes the park's name, then the goal, then the
-# foreman's note, each once the one before is gone. Who smashes nothing gets the goal after `goal_s` all the same.
+# foreman's note, each once the one before is gone. A fight holds the goal back until `fight_goal_s` after the smash at
+# most. Who smashes nothing gets the goal after `goal_s` all the same.
 # Orders, which are the goal line and the note, start at least `order_gap_s` apart for the whole stay in the park.
 # The card slot itself belongs to screen_busy.gd. This only says what is due.
 
@@ -13,6 +14,7 @@ var _row := {}
 var _clock := 0.0
 var _since_order := INF
 var _smashed := false
+var _since_smash := 0.0
 var _name_left := false
 var _goal_left := false
 var _note_left := false
@@ -28,6 +30,7 @@ func begin(row: Dictionary, again: bool) -> void:
 	_order = []
 	_spoken = false
 	_smashed = again or row.is_empty()
+	_since_smash = 0.0
 	_name_left = not _smashed
 	_goal_left = not row.is_empty()
 	_note_left = not _smashed
@@ -36,6 +39,8 @@ func begin(row: Dictionary, again: bool) -> void:
 func step(delta: float) -> void:
 	_clock += delta
 	_since_order += delta
+	if _smashed:
+		_since_smash += delta
 
 
 func ruled() -> bool:
@@ -80,6 +85,11 @@ func goal_left() -> bool:
 
 func goal_due() -> bool:
 	return _goal_left and not name_due() and (_smashed or _late())
+
+
+# The goal has waited long enough for a fight to end.
+func goal_overdue() -> bool:
+	return goal_due() and _smashed and _since_smash >= float(_row.get("fight_goal_s", INF)) - EPS
 
 
 func goal_given() -> void:

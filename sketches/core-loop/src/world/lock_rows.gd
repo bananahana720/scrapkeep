@@ -12,8 +12,9 @@ const FREIGHT := {"needs": ["enemy_camp", "hauler_bounty"], "memo": "Outpost + h
 const STORM := {"needs": ["hold_the_relay", "hauler_bounty"], "memo": "Relay + hauler. Double cogs."}
 
 # When a park may write on the screen (src/ui/first_words.gd): the goal comes `goal_s` after the arrival at the latest,
-# two orders start at least `order_gap_s` apart, and no second voice begins within `voice_gap_s` of the arrival.
-const QUIET_START := {"goal_s": 25.0, "order_gap_s": 6.0, "voice_gap_s": 6.0}
+# and `fight_goal_s` after the first smash in a fight that never stops. Two orders start at least `order_gap_s` apart,
+# and no second voice begins within `voice_gap_s` of the arrival.
+const QUIET_START := {"goal_s": 25.0, "fight_goal_s": 40.0, "order_gap_s": 6.0, "voice_gap_s": 6.0}
 
 const ROWS := {
 	"park_dam": {

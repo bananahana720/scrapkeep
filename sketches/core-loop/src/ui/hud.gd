@@ -1653,7 +1653,11 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	first_words.begin(_quiet_start(stage), retry)
 	_goal_up = false
 	_goal_wanted = false
+	# The same goal as in the stay before is said again.
+	if first_words.ruled():
+		_objective.set_objective("", "", Palette.SAND)
 	if _busy != null:
+		_busy.done(GOAL_KEY)
 		_busy.only_speech = first_words.still()
 	if retry:
 		return
@@ -1759,13 +1763,17 @@ func voice_free() -> bool:
 # The park's name, its first goal or the foreman's note is due and wants the screen. The crew's greeting has no end of its own for a ball
 # that lies still, so once read it makes room for them.
 func words_wait() -> bool:
-	var goal_waits: bool = _goal_wanted and not _goal_up and first_words.goal_due() and not _busy.fighting()
+	var goal_waits: bool = _goal_wanted and not _goal_up and first_words.goal_due() and not _fight_holds_goal()
 	return _first_words_rule() and (goal_waits or first_words.name_due() or first_words.note_due() and not _busy.fighting())
+
+
+func _fight_holds_goal() -> bool:
+	return _busy.fighting() and not first_words.goal_overdue()
 
 
 func _goal_may_come() -> bool:
 	return _busy.holds(GOAL_KEY) or first_words.goal_due() and not launch_card.visible and _busy.showing() == "" \
-		and not _busy.fighting() and _busy.open_to(GOAL_KEY, ScreenBusy.Rank.LINE)
+		and not _fight_holds_goal() and _busy.open_to(GOAL_KEY, ScreenBusy.Rank.LINE)
 
 
 # The foreman's note for a stage, by itself.
