@@ -14,6 +14,7 @@ const Palette := preload("res://src/core/palette.gd")
 const Indicator := preload("res://src/movement/indicator.gd")
 const TerrainFaces := preload("res://src/combat/terrain_faces.gd")
 const FaceSearch := preload("res://src/combat/face_search.gd")
+const Winch := preload("res://src/combat/island_winch.gd")
 const SectorCarver := preload("res://src/combat/sector_carver.gd")
 const CutterBlade := preload("res://src/combat/cutter_blade.gd")
 const DamageDoor := preload("res://src/combat/damage_door.gd")
@@ -1466,6 +1467,9 @@ func _search_new_bodies() -> void:
 	var lists: Array[PackedVector3Array] = []
 	for row: Array in found:
 		lists.append(row[1] as PackedVector3Array)
+	# Every winch has the same pieces, two of them seconds of search each, and a cut can come right
+	# after one is built: they are searched once, behind what the park holds.
+	lists.append_array(Winch.pieces())
 	ahead.search(lists)
 
 
