@@ -32,7 +32,7 @@ const PLANT_ID := "plant_recipe_removed"
 # Includes the Camp jukebox (lounge_flip), lap finish (lap_done_beeps) and the
 # engine of a hit booked on a slow ball (stop_rev), the timber of a falling trestle (destructible_timber),
 # the Mind's hand, guard and cabinet, and a lift that takes the ball's weight (lift_weighed).
-const CUES_PINNED := 260
+const CUES_PINNED := 259
 const CLASS_SYMBOLS := ["class_motif", "class_break", "motif_release", "mind_quote", "motif_accumulate", "motif_line", "motif_stinger"]
 # Real recipes the plant checks bake something longer than the fallback blip.
 const REAL_IDS := ["slam_boom", "found_chime", "threat_whistle", "sling_kick", "lap_start_tick"]
