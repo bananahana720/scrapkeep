@@ -244,9 +244,10 @@ func gate(w) -> Vector3:
 	return at
 
 
-# A hook thrown at the gates or the slope behind them takes the ball out of the fight: no sign asks for it there.
+# A hook thrown at the gates or the slope behind them takes the ball out of the fight: no sign asks for it there. One
+# that bites behind the drum was thrown at the drum, and that opens a gate.
 func hook_leads_away(w, at: Vector3) -> bool:
-	return w.hp > 0.0 and at.z > crest(w).z + 8.0 and at.z < w.home.z + 60.0
+	return w.hp > 0.0 and at.z > crest(w).z + 8.0 and at.z < w.home.z + 60.0 and not _through_drum(w, at)
 
 
 func run_up(w) -> Vector3:
@@ -474,9 +475,13 @@ func _drum(w) -> Vector3:
 func _on_hook(at: Vector3, w) -> void:
 	if not is_instance_valid(w) or w.hp <= 0.0:
 		return
-	var drum := _drum(w)
-	if Geometry3D.get_closest_point_to_segment(drum, w.fleet.ctx.player.shown_position(), at).distance_to(drum) <= CORE_RADIUS + HOOK_MISS:
+	if _through_drum(w, at):
 		_just_missed(w)
+
+
+func _through_drum(w, at: Vector3) -> bool:
+	var drum := _drum(w)
+	return Geometry3D.get_closest_point_to_segment(drum, w.fleet.ctx.player.shown_position(), at).distance_to(drum) <= CORE_RADIUS + HOOK_MISS
 
 
 # A hook that finds nothing to hold. With the crosshair on the drum it was meant for the drum: it flies there, or as

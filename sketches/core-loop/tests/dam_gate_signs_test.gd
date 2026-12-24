@@ -4,9 +4,10 @@ extends SceneTree
 # While the lamps count, the gate that opens next is the mark of the whole yard: its own lamps, the river pressed through
 # its gaps, a wet lane before it and the way's sign on it. The drum before it goes dim, and the picture of the ride comes
 # with the very first count. The slope behind the gates has its lamps out and no sign asks for a hook there until the
-# Warden has fallen.
+# Warden has fallen, the yard was left or the run is lost. A hook thrown at the drum keeps its sign, whatever stands behind.
 # Plants, each must turn this red: --plant-dark-gate, --plant-no-leak, --plant-dry-lane, --plant-bright-drum, --plant-mark-at-foot,
-# --plant-no-count-word, --plant-lit-ramp, --plant-hook-sign.
+# --plant-no-count-word, --plant-lit-ramp, --plant-hook-sign, --plant-no-throw-sign,
+# --plant-stays-dark.
 const Game := preload("res://src/game.gd")
 const Count := preload("res://src/combat/dam_count.gd")
 const GateWater := preload("res://src/presentation/gate_water.gd")
@@ -51,6 +52,7 @@ func _run() -> void:
 		await _one_count(2, -1)
 		await _all_gates()
 		await _ramp()
+		await _left()
 	game.free()
 	quit(t.verdict())
 
@@ -209,17 +211,59 @@ func _signs_hook(at: Vector3) -> bool:
 	return T.plant_active("--plant-hook-sign") or not w.hook_leads_away(w.home + at)
 
 
+func _ramp_goes_dark() -> void:
+	for i in hz:
+		await physics_frame
+	t.near("%d Hz: in the fight they are out" % hz, _ramp_lit(), 0.0, 0.01)
+
+
+func _burns_again(when: String) -> void:
+	var lit := 0.0 if T.plant_active("--plant-stays-dark") else _ramp_lit()
+	t.near("%d Hz: %s they burn again" % [hz, when], lit, 1.0, 0.01)
+
+
+# The sign on a pier right behind the drum, seen from the ball.
+func _signs_throw() -> bool:
+	var ball: Vector3 = game.player.shown_position()
+	var drum: Vector3 = view.wreck_at()
+	var pier: Vector3 = ball + (drum - ball) * ((w.home.z + 15.0 - ball.z) / (drum.z - ball.z))
+	return not T.plant_active("--plant-no-throw-sign") and not w.hook_leads_away(pier)
+
+
 func _ramp() -> void:
 	if get_nodes_in_group(Winch.RAMP_LAMPS).is_empty():
 		t.check("%d Hz: the slope behind the gates has lamps" % hz, false)
 		return
-	for i in hz:
-		await physics_frame
-	t.near("%d Hz: in the fight they are out" % hz, _ramp_lit(), 0.0, 0.01)
-	t.check("%d Hz: and no sign asks for a hook there" % hz, not _signs_hook(Vector3(0.0, 12.0, 24.0)))
+	_to_yard()
+	await _ramp_goes_dark()
+	var beside := Vector3(-20.0 if view.wreck_at().x > w.home.x + 5.0 else 20.0, 12.0, 24.0)
+	t.check("%d Hz: and no sign asks for a hook beside the drum" % hz, not _signs_hook(beside))
+	t.check("%d Hz: a hook thrown at the drum keeps its sign" % hz, _signs_throw())
 	t.check("%d Hz: in the yard it still may" % hz, _signs_hook(Vector3(10.0, 8.0, -60.0)))
 	w.hp = 0.0
 	view.release(w.world_root, game.player, game.events)
 	await physics_frame
-	t.near("%d Hz: once the Warden falls they burn again" % hz, _ramp_lit(), 1.0, 0.01)
-	t.check("%d Hz: and the hook has its sign back" % hz, _signs_hook(Vector3(0.0, 12.0, 24.0)))
+	_burns_again("once the Warden falls")
+	t.check("%d Hz: and the hook has its sign back" % hz, _signs_hook(beside))
+
+
+# The Warden still lives, and the player is gone: into the park anew, or dead and into a new run.
+func _left() -> void:
+	await _fight()
+	await _ramp_goes_dark()
+	game.flow.enter_stage(1, Vector3.ZERO, false)
+	await physics_frame
+	await physics_frame
+	_burns_again("once the yard is left")
+	await _fight()
+	await _ramp_goes_dark()
+	game.run.damage(9999999.0, "warden")
+	for i in 3:
+		await physics_frame
+	t.eq("%d Hz: the run is lost" % hz, game.flow.state_name(), "summary")
+	game.flow.new_run()
+	await physics_frame
+	await physics_frame
+	_burns_again("in the next run")
+	game.run.set_max_hp(99999.0)
+	game.run.heal(99999.0)
