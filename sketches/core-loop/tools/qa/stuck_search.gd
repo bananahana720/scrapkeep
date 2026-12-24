@@ -752,6 +752,7 @@ func _replay() -> int:
 
 func _merge(files: PackedStringArray, out_path: String) -> int:
 	var finds := []
+	var known := {}
 	var tally := {}
 	var reach := {}
 	var rides := 0
@@ -764,7 +765,12 @@ func _merge(files: PackedStringArray, out_path: String) -> int:
 		starts = int(d["starts"])
 		rides += int(d["next"]) - int(d["from"])
 		of = maxi(of, int(d["of"]) * int(String(d["shard"]).get_slice("/", 1)))
-		finds.append_array(d["finds"])
+		for f in d["finds"]:
+			# A search that was carried on rides some starts a second time.
+			var key := "%d %d %d %s %.0f" % [f["start_id"], f["dir"], f["speed"], f["kind"], f["t"]]
+			if not known.has(key):
+				known[key] = true
+				finds.append(f)
 		for k in d["tally"]:
 			tally[k] = int(tally.get(k, 0)) + int(d["tally"][k])
 		for k in d["reach"]:
