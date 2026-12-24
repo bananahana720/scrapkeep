@@ -1,3 +1,4 @@
+# smoke: fixed-fps=60 (every wait is counted in frames; a busy machine would stretch them)
 extends SceneTree
 
 # What a turn bolts on, on the hand-built balls in the real game: every part is drawn, its counts follow the game,

@@ -1,3 +1,4 @@
+# smoke: fixed-fps=60 (a peak lasts a few frames; a busy machine would step over it)
 extends SceneTree
 
 # No pilot's head tips over backwards, whatever adds up in the cockpit: the gun's kick, the racing tuck, a cable torn off,
