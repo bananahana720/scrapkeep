@@ -5,6 +5,7 @@ extends RefCounted
 # arc starts with. It only ever adds force. After that sail and hook are free, and so is steering while the ball still
 # comes down on its deck: only a ball that would steer past it is led back. If the arc needed less speed than the ball
 # brought, the rest is given back along its way in the first second on the deck.
+# A ball that fell so far out that no arc reaches a deck is carried in along the net first.
 # A place ahead of the ball always goes before one behind it. With nothing ahead the ball swings round and comes back in.
 # For a ball with little speed of its own, a deck that comes before the one it last rolled on goes after all others. Last of
 # all goes the landmark's deck, for every ball that last rolled on another one: a fall should not start the park's last
@@ -90,6 +91,16 @@ const ROLL_SPEED := 50.0
 const ROLL_ACCEL := 250.0
 const SIDES := 12
 const SIDE_LOOKS_M: Array[float] = [4.0, 12.0, 24.0, 40.0]
+# A ball too far out for any throw is first carried in along the net, toward the nearest deck, until an arc can reach it.
+const REACH_M := ALONG_MOST * 6.0
+const CARRY_S := 2.0
+const CARRY_LEAST := 60.0
+const CARRY_MOST := 220.0
+const CARRY_ACCEL := 500.0
+# It is slower at first, and the air holds it back.
+const CARRY_RAMP := 1.15
+# It is let go this far inside the reach of a throw, so that the arc has some choice of places and needs less speed.
+const CARRY_SPARE_M := 60.0
 # With a wall on every side the ball lies in a shaft. There the net brings it to rest beside one wall and throws it across,
 # in a steep arc to a near place.
 const SHAFT_ALONG := 13.0
@@ -167,6 +178,8 @@ var _across := Vector3.ZERO
 # Whether any place was near enough for an arc, blocked or not, and the way to the nearest one.
 var _reaches := false
 var _to_nearest := Vector2.ZERO
+# From here to the nearest place that a fall may lead to.
+var _to_deck := Vector2.INF
 var _thrown := false
 var _rolls := 0
 var _roll_left := 0.0
@@ -390,6 +403,7 @@ func _rank(ball: Vector3, velocity: Vector3, facing: Vector3) -> void:
 	var spared := _landings.landmark_deck if from_deck >= 0 and not (from_landmark or _fight_on or _may_go_over()) else -1
 	var keeps_order := slow or from_landmark and _fight_on
 	var nearest := INF
+	_to_deck = Vector2.INF
 	_reaches = false
 	for i in _places.size():
 		var place := _places[i]
@@ -398,7 +412,9 @@ func _rank(ball: Vector3, velocity: Vector3, facing: Vector3) -> void:
 		if far < nearest:
 			nearest = far
 			_to_nearest = to / maxf(far, 1.0)
-		if far < ALONG_LEAST or far > ALONG_MOST * 6.0:
+		if _landings.deck[i] != spared and (not _to_deck.is_finite() or far < _to_deck.length()):
+			_to_deck = to
+		if far < ALONG_LEAST or far > REACH_M:
 			continue
 		var times := _times(place.y - from, far)
 		if times.x > times.y:
@@ -500,13 +516,18 @@ func _makes_room() -> bool:
 # Looks for a place. Where a wall stands in every way, the net first stops the ball and rolls it out from under the wall.
 func _hang(delta: float, ball: Vector3, velocity: Vector3, facing: Vector3) -> Vector3:
 	_hung += delta
+	if _rolls == 0 and _roll_left <= 0.0 and _ranked.is_empty() and _to_deck.is_finite() and _to_deck.length() > REACH_M:
+		_carry()
 	if _roll_left > 0.0:
 		_roll_left -= delta
 		if _in_shaft:
 			_roll_way = Vector3(_rest.x - ball.x, 0.0, _rest.z - ball.z) * SHAFT_PULL
 			_roll_way = _roll_way.limit_length(ROLL_SPEED)
 		if _roll_left > 0.0:
-			return Vector3.UP * _gravity + (_roll_way - velocity).limit_length(ROLL_ACCEL * delta) / delta + _held_in(ball, velocity)
+			return Vector3.UP * _gravity + (_roll_way - velocity).limit_length((ROLL_ACCEL if _rolls > 0 else CARRY_ACCEL) * delta) / delta + _held_in(ball, velocity)
+		if _rolls == 0:
+			# The carry is no part of the time that the flight may take.
+			_hung = 0.0
 		_rank(ball, velocity, facing)
 	if _look(ball, velocity):
 		return _throw(delta, ball, velocity)
@@ -521,6 +542,13 @@ func _hang(delta: float, ball: Vector3, velocity: Vector3, facing: Vector3) -> V
 		_roll_way = _open_side(ball)
 		_roll_left = SHAFT_ROLL_S if _in_shaft else ROLL_S
 	return Vector3.UP * (_gravity - velocity.y / delta) + _held_in(ball, velocity)
+
+
+# No place is near enough for an arc.
+func _carry() -> void:
+	var over := _to_deck.length() - REACH_M + CARRY_SPARE_M
+	_roll_way = Vector3(_to_deck.x, 0.0, _to_deck.y).normalized() * clampf(over * CARRY_RAMP / CARRY_S, CARRY_LEAST, CARRY_MOST)
+	_roll_left = CARRY_S
 
 
 # The middle of the widest open side, as fast as there is room.
