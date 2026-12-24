@@ -39,13 +39,13 @@ const PART_REACH := 1.9
 # Every part hangs equally big, whatever its size on the ball. Part and tag must read 1.5 s before a hit at 25 m/s.
 const PART_M := 4.4
 const TAG_Y := -2.0
-const TAG := Vector2(4.2, 3.0)
+const TAG := Vector2(4.2, 2.7)
 const HOLE_ROW_M := 0.6
 const HOLE_R := 0.16
 const HOLE_STEP := 0.52
 const SIGN_M := 1.35
 const SIGN_Z := 0.16
-const SYMBOL_M := 2.3
+const SYMBOL_M := 2.05
 const SYMBOLS := "res://assets/icons/%s.svg"
 const HOLES := 5
 # The signs on a tag, one unit high: the way out for the part that makes room, and health going a step down.

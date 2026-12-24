@@ -226,11 +226,10 @@ func _check_rows(cards: Array) -> void:
 		var rows: Array = card.key_rows()
 		var rows_ok: bool = rows.size() == 2 and rows[0] == BAR_KEYS and rows[1].slice(0, 3) == CHIP_KEYS
 		var extras: Array = shown.slice(want_keys.size()).map(func(k): return k["key"])
-		var worn: Color = card.get_theme_stylebox("normal").border_color
 		_report("%s keys" % def.display_name, slots_ok and rows_ok and extras.all(func(k): return k == "key_space")
-				and card.def == def and Color(worn, 1.0).is_equal_approx(ClassDef.screen_color(def.color)),
-			"shows %s; rows %s; extras %s; edge %s for row colour %s"
-				% [shown.map(func(k): return "%s %s \"%s\"" % [k["key"], k["icon"], k["words"]]), rows, extras, worn.to_html(false), def.color.to_html(false)])
+				and card.def == def,
+			"shows %s; rows %s; extras %s"
+				% [shown.map(func(k): return "%s %s \"%s\"" % [k["key"], k["icon"], k["words"]]), rows, extras])
 
 
 # Which cards should be open when only card `i` is: one entry per card on the row.

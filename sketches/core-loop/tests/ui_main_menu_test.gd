@@ -4,6 +4,8 @@ const Game := preload("res://src/game.gd")
 const Screens := preload("res://src/ui/screens.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Wordmark := preload("res://src/ui/wordmark.gd")
+const Makers := preload("res://src/ui/makers.gd")
+const TitleSign := preload("res://src/ui/title_sign.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The main menu (decisions.tsv 2026-10-16 alpha-scope): a fresh title reads SCRAPKEEP and offers
@@ -68,11 +70,11 @@ func _run() -> void:
 	_t.check("Quit is on Esc", quit != null and quit.key == "key_esc" and quit.text == "Quit")
 	_t.eq("the title reads SCRAPKEEP", screens._title.text, Screens.TITLE)
 	# W1-47: the name is drawn art laid inside the label, which keeps the word for screen readers.
-	_t.check("the title shows the drawn wordmark", screens._wordmark.visible and screens._wordmark.texture != null
-		and screens._wordmark.get_parent() == screens._title)
+	var post: TitleSign = screens.find_child("TitleSign", true, false)
+	_t.check("the title shows its name once, on its own plate", post.name_box().has_area() and Makers.picture("name") != null and not screens._wordmark.visible, str(post.name_box()))
 	_t.eq("the label draws no glyphs of its own", screens._title.get_theme_color("font_color"), Color.TRANSPARENT)
-	_t.check("the wordmark stays inside the label", screens._title.get_global_rect().encloses(screens._wordmark.get_global_rect()),
-		"%s in %s" % [screens._wordmark.get_global_rect(), screens._title.get_global_rect()])
+	_t.check("the name plate stands on the screen, over Play", root.get_visible_rect().encloses(post.name_box())
+		and post.name_box().end.y <= screens.button_for("start").get_global_rect().position.y, str(post.name_box()))
 	_t.check("Play rests under the name on the left", screens.button_for("start").position.y >= 0.0
 		and screens._veil.anchor_right <= 0.5 and screens._veil.anchor_left == 0.0)
 	_t.eq("the ready line names the launch set, the open pilots and the run's stages", screens.ready_line(1234),
@@ -92,8 +94,7 @@ func _run() -> void:
 	screens._process(0.2)
 	var start: Button = screens.button_for("start")
 	var logo := screens.find_child("Wordmark", true, false) as TextureRect
-	var fitted_width := minf(logo.size.x, logo.size.y * logo.texture.get_size().aspect())
-	_t.check("the name leads the invitation", fitted_width >= start.size.x * 1.9, "%s over %s" % [fitted_width, start.size.x])
+	_t.check("the name leads the invitation", post.name_box().size.x >= TitleSign.PLAY_W * 1.15, "%s over %s" % [post.name_box().size.x, TitleSign.PLAY_W])
 	_t.check("only keyed Play is available before navigation", start.visible and start.key == "key_space" and not screens.button_for("camp").visible)
 	_t.check("Play waits for the name", start.modulate.a == 0.0)
 	var more := screens.find_child("MoreChoices", true, false) as Button
@@ -103,7 +104,7 @@ func _run() -> void:
 	_t.check("the iris admits keyed Play without a second stamp", not logo.visible and start.modulate.a == 1.0 and start.key == "key_space")
 	screens.unseal_title(1.0)
 	var yard := screens.find_child("SpillwayHaul", true, false) as Control
-	_t.check("the cable yard runs behind the compact title", yard.visible)
+	_t.check("the opened title still shows one name, the plate", post.name_box().has_area() and not logo.visible)
 	_t.check("the live stamp takes over above both choices", logo.visible and more.modulate.a == 1.0 and start.scale.is_equal_approx(Vector2.ONE))
 	game.flow.show_title()
 	start = screens.button_for("start")

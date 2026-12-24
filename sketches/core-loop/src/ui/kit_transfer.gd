@@ -62,7 +62,7 @@ func launch(card: Control, emblem: Dictionary, destination: Rect2, ball := Vecto
 	_family = emblem.get("family", {})
 	_print.texture = _mark
 	_print.visible = Makers.cards != "" and not _family.is_empty() and _part == null
-	if card.has_method("picture_rect") and Makers.cards != "":
+	if card.has_method("picture_rect") and Makers.cards != "" and not _family.is_empty():
 		_socket = from * card.picture_rect()
 	show()
 	advance(0.0)

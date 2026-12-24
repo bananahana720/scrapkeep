@@ -112,24 +112,22 @@ func _deal() -> void:
 		var seal := pick.prize()
 		var dt: float = 1.0 / hz
 		var frames := 0
-		var alone := 0
-		var spreading := 0
+		var away := 0
+		var coming := 0
+		var last := -INF
 		var live := true
 		while seal.opening() and frames < hz:
 			frames += 1
 			pick._process(dt)
-			if seal.elapsed >= KitArrival.LIFT and seal.elapsed < KitArrival.SPLIT and cards[0].modulate.a == 0.0 and cards[1].modulate.a == 0.0:
-				alone += 1
-			if cards[0].modulate.a > 0.0 and cards[0].scale.x < 0.9:
-				var left: Control = cards[0]
-				var right: Control = cards[1]
-				if (left.position + left.pivot_offset).is_equal_approx(right.position + right.pivot_offset):
-					spreading += 1
+			var line: float = cards[0].hang.y
+			away += int(line < -cards[0].size.y)
+			coming += int(line > last and line < 0.0)
+			last = line
 			live = live and not cards[0].disabled and not cards[1].disabled and pick.focused_index() == 0
-		_t.check("at %d Hz a single prize holds then deals two live cards from the seam" % hz, live and alone * dt >= 0.12
-			and spreading > 2 and absf(frames * dt - KitArrival.SETTLE) <= dt + 0.0001
-			and cards.all(func(card): return card.scale == Vector2.ONE and card.rotation == 0.0 and card.modulate.a == 1.0),
-			"%d ticks, %d held, %d spreading" % [frames, alone, spreading])
+		_t.check("at %d Hz the line starts above the screen and lets two live posters down to rest" % hz, live and away > 0
+			and coming * dt >= 0.12 and absf(frames * dt - KitArrival.SETTLE) <= dt + 0.0001
+			and cards.all(func(card): return card.hang == Vector3.ZERO and card.scale == Vector2.ONE and card.rotation == 0.0 and card.modulate.a == 1.0),
+			"%d ticks, %d above, %d coming down" % [frames, away, coming])
 	UiTokens.reduced_motion = true
 	pick.open(pilot, 1, pair, [], Palette.ARC)
 	_t.check("still mode shows the seal and both choices at full size immediately", not pick.prize().opening()

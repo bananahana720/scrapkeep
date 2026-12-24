@@ -150,6 +150,11 @@ static func on_ball(name_rect: Rect2, ball: Rect2, was: bool) -> bool:
 	return ball.has_area() and name_rect.intersects(ball.grow(BACK_BALL_PX if was else OFF_BALL_PX))
 
 
+# Whether the plate says a name now. After a buy only its stamped price tag still hangs there.
+func speaks() -> bool:
+	return plate.visible and plate.self_modulate.a > 0.0
+
+
 func rect_kept() -> Rect2:
 	return Rect2(plate.position, plate.size)
 

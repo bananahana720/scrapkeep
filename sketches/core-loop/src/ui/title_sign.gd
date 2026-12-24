@@ -34,6 +34,9 @@ const PLATES := [
 ]
 const POST_PLAY_H := 66.0
 const POST_ROW_GAP := 11
+# On a low screen the plates stand closer, so a saved run's eight still end above its edge.
+const LOW_SCREEN := 800.0
+const LOW_ROW_GAP := 4
 const ARROW := Vector2(560.0, 136.0)
 const ARROW_S := 0.16
 const LAMPS := 42
@@ -52,8 +55,6 @@ func _init() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 
 
-
-
 # Where the column of buttons goes on this screen.
 static func fit(column: VBoxContainer, title: Control) -> void:
 	title.custom_minimum_size = Vector2(WIDTH, NAME_H)
@@ -62,6 +63,10 @@ static func fit(column: VBoxContainer, title: Control) -> void:
 	column.size = Vector2(WIDTH, 0.0)
 	column.alignment = BoxContainer.ALIGNMENT_BEGIN
 	column.add_theme_constant_override("separation", int(FRAME) + 14)
+
+
+static func row_gap(screen_h: float) -> int:
+	return LOW_ROW_GAP if screen_h < LOW_SCREEN else POST_ROW_GAP
 
 
 # The lamps along the arrow's edge, from its middle in parts of its size.
@@ -150,7 +155,17 @@ func _draw_board(body: Rect2) -> void:
 
 func _draw_post(body: Rect2) -> void:
 	_pipe(Rect2(body.position.x + 40.0, 8.0, 30.0, size.y))
-	Makers.draw(self, "name", Rect2(body.position.x, body.position.y - 100.0, WIDTH, WIDTH * 122.0 / 760.0))
+	Makers.draw(self, "name", _name_on(body))
+
+
+static func _name_on(body: Rect2) -> Rect2:
+	return Rect2(body.position.x, body.position.y - 100.0, WIDTH, WIDTH * 122.0 / 760.0)
+
+
+# The game's name on its own plate over the choices, empty while the post is not up.
+func name_box() -> Rect2:
+	var body := _bounds()
+	return get_global_transform() * _name_on(body) if is_visible_in_tree() and body.has_area() else Rect2()
 
 
 func _pipe(rect: Rect2) -> void:
@@ -222,13 +237,14 @@ class Row extends Control:
 	# at the last one while nothing is.
 	func _move_arrow(lit: bool, delta: float) -> bool:
 		var post := host.get_parent()
-		if lit or (primary and not is_instance_valid(post.get_meta(&"arrow_row", null))):
-			var last = post.get_meta(&"arrow_row", null)
-			if last != self and is_instance_valid(last):
-				last.let_go()
+		var at = post.get_meta(&"arrow_row") if post.has_meta(&"arrow_row") else null
+		if lit or (primary and not is_instance_valid(at)):
+			if at != self and is_instance_valid(at):
+				at.let_go()
 				post.set_meta(&"arrow_moves", not UiTokens.reduced_motion)
 			post.set_meta(&"arrow_row", self)
-		var here: bool = post.get_meta(&"arrow_row", null) == self
+			at = self
+		var here: bool = at == self
 		# On its way it passes behind the plates it leaves, so no word is ever covered.
 		z_index = int(here != bool(post.get_meta(&"arrow_moves", false)))
 		host.z_index = z_index
@@ -268,6 +284,10 @@ class Row extends Control:
 		if _lift > 0.0:
 			Makers.draw_focus(self, Rect2(Vector2.ZERO, size).grow(-2.0), 6.0, _lift)
 
+	# How bright a plate stands that is not chosen.
+	static func plate_tone(light := 0.86) -> Color:
+		return Color(light * 1.04, light * 0.90, light * 0.74)
+
 	func _plate() -> void:
 		var light := lerpf(0.86, 1.08, _lift)
 		var mine: Dictionary = PLATES[host.get_index() % PLATES.size()]
@@ -278,7 +298,7 @@ class Row extends Control:
 		var nail := Vector2(body.size.x - 17.0 if primary else 17.0, size.y * 0.5)
 		var turn: float = 0.0 if UiTokens.reduced_motion else deg_to_rad(mine.tilt) * (1.0 - _lift) + _swing()
 		draw_set_transform_matrix(Transform2D(turn, nail) * Transform2D(0.0, -nail))
-		var tone := Color(light * 1.04, light * 0.90, light * 0.74)
+		var tone := plate_tone(light)
 		Makers.draw(self, mine.piece, body, tone)
 		Makers.draw(self, "nail", Rect2(nail - Vector2(6.0, 6.0), Vector2(12.0, 12.0)), tone)
 		var font := Makers.poster_face()

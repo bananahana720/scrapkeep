@@ -2356,7 +2356,7 @@ func _clamp_content() -> void:
 func _fit_actions() -> void:
 	var title := _state == "title"
 	_actions.custom_minimum_size.x = (TitleSign.WIDTH if _sign != null else Wordmark.BUTTON.x) if title else minf(_screen().x, NARROW_W) - 2.0 * SIDE
-	_actions.add_theme_constant_override("v_separation", (TitleSign.POST_ROW_GAP if _sign != null and Makers.title == "post" else 6) if title else ACTION_GAP)
+	_actions.add_theme_constant_override("v_separation", (TitleSign.row_gap(_screen().y) if _sign != null and Makers.title == "post" else 6) if title else ACTION_GAP)
 
 
 func _screen() -> Vector2:
@@ -2440,7 +2440,7 @@ func _step_title(delta: float) -> void:
 func unseal_title(progress: float) -> void:
 	if _state != "title" or not _title_more.visible:
 		return
-	_wordmark.visible = progress >= 1.0
+	_wordmark.visible = progress >= 1.0 and _sign == null
 	_invite(smoothstep(0.51, 0.95, progress))
 
 
@@ -2467,7 +2467,7 @@ func _open_title_choices(focus_camp := true) -> void:
 
 func _set_compact_title(compact: bool) -> void:
 	_title_more.visible = compact
-	_wordmark.visible = _title.text == TITLE and _wordmark.texture != null
+	_wordmark.visible = _title.text == TITLE and _wordmark.texture != null and _sign == null
 	_invite(0.0 if compact else 1.0)
 	for button in _actions.get_children():
 		button.visible = not compact or button.has_meta("primary")

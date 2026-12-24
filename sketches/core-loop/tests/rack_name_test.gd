@@ -260,7 +260,7 @@ func _watch() -> void:
 	if _since == roundi(0.4 * Engine.physics_ticks_per_second):
 		_ride[_phase] = Vector2(at.y - ball.y, _piece.scale.x)
 	_way.append([at.distance_to(ball), seen.y < cam.unproject_position(ball).y, not cam.is_position_behind(at) and get_root().get_visible_rect().has_point(seen),
-		not _game.hud.part_name.rect().has_point(seen), int(_game.hud.part_name.speaks()) + int(_game.hud.rack_name.plate.visible)])
+		not _game.hud.part_name.rect().has_point(seen), int(_game.hud.part_name.speaks()) + int(_game.hud.rack_name.speaks())])
 
 
 func _judge_way(what: String) -> void:
