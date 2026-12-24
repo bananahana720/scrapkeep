@@ -92,7 +92,7 @@ static func push_score_ctx(step: int, transpose: int) -> Variant:
 static func pop_score_ctx(prev: Variant) -> void:
 	var tid := OS.get_thread_caller_id()
 	_lock.lock()
-	if prev == null:
+	if typeof(prev) == TYPE_NIL:
 		_score_ctx.erase(tid)
 	else:
 		_score_ctx[tid] = prev
@@ -347,7 +347,7 @@ static func crash() -> PackedFloat32Array:
 static func note(instrument: String, midi: int) -> PackedFloat32Array:
 	var key := "%s:%d" % [instrument, midi]
 	var hit: Variant = _cached(key)
-	if hit != null:
+	if typeof(hit) != TYPE_NIL:
 		return hit
 	var buf: PackedFloat32Array
 	match instrument:
@@ -398,7 +398,7 @@ static func note(instrument: String, midi: int) -> PackedFloat32Array:
 static func chord(voicing: Array) -> PackedFloat32Array:
 	var key := "chord:%s" % str(voicing)
 	var hit: Variant = _cached(key)
-	if hit != null:
+	if typeof(hit) != TYPE_NIL:
 		return hit
 	var buf := buffer(Harmony.BAR)
 	for midi in voicing:
@@ -417,7 +417,7 @@ const _LUT_SCALE := float(_LUT_SIZE) / TAU
 
 static func _pad_wave() -> PackedFloat64Array:
 	var hit: Variant = _cached("pad_wave", _chord_tables)
-	if hit != null:
+	if typeof(hit) != TYPE_NIL:
 		return hit
 	var lut := PackedFloat32Array()
 	lut.resize(_LUT_SIZE)
@@ -434,7 +434,7 @@ static func _pad_wave() -> PackedFloat64Array:
 
 static func _pad_swell_table() -> PackedFloat32Array:
 	var hit: Variant = _cached("_pad_swell")
-	if hit != null:
+	if typeof(hit) != TYPE_NIL:
 		return hit
 	var swell := PackedFloat32Array()
 	swell.resize(HOLD)
@@ -445,9 +445,14 @@ static func _pad_swell_table() -> PackedFloat32Array:
 	return swell
 
 
+# What `a % b` gives, below 0 too. Threads bake here, and two of them can meet in a first `int % int`.
+static func _remainder(a: int, b: int) -> int:
+	return signi(a) * posmod(absi(a), b)
+
+
 static func _pad_voice(midi: int, wave: PackedFloat64Array, swell_arr: PackedFloat32Array) -> PackedFloat64Array:
 	var hit: Variant = _cached(midi, _pad_voices)
-	if hit != null:
+	if typeof(hit) != TYPE_NIL:
 		return hit
 	var n := HOLD
 	var voice := PackedFloat64Array()
@@ -455,8 +460,8 @@ static func _pad_voice(midi: int, wave: PackedFloat64Array, swell_arr: PackedFlo
 	var f := Harmony.hz(midi - 12)
 	var inc1 := f * 0.9974 * INV_RATE * float(_LUT_SIZE)
 	var inc2 := f * 1.0026 * INV_RATE * float(_LUT_SIZE)
-	var p1 := float(midi % 7) * 0.41 * _LUT_SCALE
-	var p2 := float(midi % 5) * 0.67 * _LUT_SCALE
+	var p1 := float(_remainder(midi, 7)) * 0.41 * _LUT_SCALE
+	var p2 := float(_remainder(midi, 5)) * 0.67 * _LUT_SCALE
 	for i in n:
 		p1 += inc1
 		p2 += inc2
@@ -467,7 +472,7 @@ static func _pad_voice(midi: int, wave: PackedFloat64Array, swell_arr: PackedFlo
 static func pad_chord(voicing: Array) -> PackedFloat32Array:
 	var key := "pad:%s" % str(voicing)
 	var hit: Variant = _cached(key)
-	if hit != null:
+	if typeof(hit) != TYPE_NIL:
 		return hit
 	var wave := _pad_wave()
 	var swell_arr := _pad_swell_table()
@@ -744,7 +749,7 @@ static func fbass(midi: int, n: int) -> PackedFloat32Array:
 static func organ_chord(voicing: Array) -> PackedFloat32Array:
 	var key := "organ:%s" % str(voicing)
 	var hit: Variant = _cached(key)
-	if hit != null:
+	if typeof(hit) != TYPE_NIL:
 		return hit
 	var n := HOLD
 	var buf := buffer(n)
@@ -754,7 +759,7 @@ static func organ_chord(voicing: Array) -> PackedFloat32Array:
 		for bar in bars:
 			var inc: float = TAU * f * bar[0] * INV_RATE
 			var amp: float = bar[1] * 0.18
-			var phase := float((midi * 13) % 17) * 0.19
+			var phase := float(_remainder(midi * 13, 17)) * 0.19
 			for i in n:
 				phase += inc
 				buf[i] += sin(phase) * amp
@@ -774,7 +779,7 @@ static func organ_chord(voicing: Array) -> PackedFloat32Array:
 static func _stab_g(bright: bool) -> PackedFloat64Array:
 	var key := "stab_g_B" if bright else "stab_g_D"
 	var hit: Variant = _cached(key, _chord_tables)
-	if hit != null:
+	if typeof(hit) != TYPE_NIL:
 		return hit
 	var n := seconds(0.6)
 	var g_arr := PackedFloat64Array()
@@ -789,7 +794,7 @@ static func _stab_g(bright: bool) -> PackedFloat64Array:
 
 static func _stab_env() -> PackedFloat64Array:
 	var hit: Variant = _cached("stab_env", _chord_tables)
-	if hit != null:
+	if typeof(hit) != TYPE_NIL:
 		return hit
 	var n := seconds(0.6)
 	var env_arr := PackedFloat64Array()
@@ -803,7 +808,7 @@ static func _stab_env() -> PackedFloat64Array:
 static func _stab_voice(midi: int, bright: bool, g_arr: PackedFloat64Array, env_arr: PackedFloat64Array) -> PackedFloat64Array:
 	var key := midi * 2 + (1 if bright else 0)
 	var hit: Variant = _cached(key, _stab_voices)
-	if hit != null:
+	if typeof(hit) != TYPE_NIL:
 		return hit
 	var n := g_arr.size()
 	var voice := PackedFloat64Array()
@@ -812,8 +817,8 @@ static func _stab_voice(midi: int, bright: bool, g_arr: PackedFloat64Array, env_
 	var inc1 := f * 1.0042 * INV_RATE
 	var inc2 := f * 0.9958 * INV_RATE
 	var inc_sub := TAU * f * 0.5 * INV_RATE
-	var p1 := float(midi % 5) * 0.19
-	var p2 := float(midi % 7) * 0.31
+	var p1 := float(_remainder(midi, 5)) * 0.19
+	var p2 := float(_remainder(midi, 7)) * 0.31
 	var psub := 0.0
 	var low := 0.0
 	var band := 0.0
@@ -832,7 +837,7 @@ static func _stab_voice(midi: int, bright: bool, g_arr: PackedFloat64Array, env_
 static func stab_chord(voicing: Array, bright: bool) -> PackedFloat32Array:
 	var key := "stab%s:%s" % ["B" if bright else "D", str(voicing)]
 	var hit: Variant = _cached(key)
-	if hit != null:
+	if typeof(hit) != TYPE_NIL:
 		return hit
 	var g_arr := _stab_g(bright)
 	var env_arr := _stab_env()
@@ -970,7 +975,7 @@ static func wob(midi: int, period: int, vowel := "wub") -> PackedFloat32Array:
 	var n := maxi(256, int(ceil(period / 128.0)) * 128)
 	var key := "wob:%d:%d:%s" % [midi, n, vowel]
 	var hit: Variant = _cached(key)
-	if hit != null:
+	if typeof(hit) != TYPE_NIL:
 		return hit
 	var buf := buffer(n)
 	var f := Harmony.hz(midi)
@@ -1043,7 +1048,7 @@ static func choir(midi: int, vowel: String, n: int) -> PackedFloat32Array:
 static func drum(instrument: String) -> PackedFloat32Array:
 	var key := "drum:" + instrument
 	var hit: Variant = _cached(key)
-	if hit != null:
+	if typeof(hit) != TYPE_NIL:
 		return hit
 	var buf: PackedFloat32Array
 	match instrument:
