@@ -71,11 +71,18 @@ func _clock_rules() -> void:
 		clock.stage_seconds = limit + 0.5
 		clock.warden_broken()
 		_t.check("stage %d refuses over its %.0f s limit" % [stage_idx, limit], not clock.quick_break(), str(clock.fight_seconds()))
-	var beyond := RunClock.QUICK_BREAK_SECONDS.size() + 1
-	clock.enter_stage(beyond)
+	var last: float = RunClock.QUICK_BREAK_SECONDS[-1]
+	for beyond in [7, 8]:
+		for over in [-0.5, 0.5]:
+			clock.enter_stage(beyond)
+			clock.warden_engaged()
+			clock.stage_seconds = last + over
+			clock.warden_broken()
+			_t.check("stage %d has the last limit that is named, %.1f s from it" % [beyond, over], clock.quick_break() == (over < 0.0), str(clock.fight_seconds()))
+	clock.enter_stage(0)
 	clock.warden_engaged()
 	clock.warden_broken()
-	_t.check("a stage with no limit never pays", not clock.quick_break(), "stage %d has no quick-break limit" % beyond)
+	_t.check("no stage never pays", not clock.quick_break())
 	clock.enter_stage(1)
 	clock.warden_broken()
 	_t.check("a break with no engagement is not quick", not clock.quick_break(), str(clock.fight_seconds()))

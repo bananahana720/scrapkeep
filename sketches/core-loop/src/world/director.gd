@@ -1635,6 +1635,18 @@ func _over_sky(spot: Vector2) -> bool:
 	return _park_map != null and terrain != null and float(terrain.height(spot.x, spot.y)) < _park_map.sky_below()
 
 
+# A place round the beacon, as near as the row says and on any side but the free one: a ball that stays to fill it
+# comes past, wherever it is now.
+func _yard_spot(ball: Vector2) -> Vector2:
+	var far: Vector2 = beacon_crowd["start_m"]
+	_forward_homes = []
+	for _i in TRIES * 4:
+		var spot: Vector2 = _park_map.beacon + Vector2.RIGHT.rotated(_rng.randf_range(-PI, PI)) * _rng.randf_range(far.x, far.y)
+		if spot.distance_to(ball) >= MIN_GAP + PACK_SPREAD and _park_safe(spot):
+			return spot
+	return Vector2.INF
+
+
 func _park_safe(spot: Vector2) -> bool:
 	if not _clear_of_crews(spot) or in_breather(spot) or _over_sky(spot) or on_free_side(spot):
 		return false
@@ -1758,6 +1770,10 @@ static func _heading(velocity: Vector2, forward: Vector2) -> Vector2:
 
 func spawn_spot(ball: Vector2, velocity: Vector2, forward: Vector2) -> Vector2:
 	var heading := _heading(velocity, forward)
+	if charging and beacon_crowd.has("start_m"):
+		var by_beacon := _yard_spot(ball)
+		if by_beacon != Vector2.INF:
+			return by_beacon
 	if _park_map != null:
 		_forward_homes = _window_homes(ball, heading)
 		if not _forward_homes.is_empty():

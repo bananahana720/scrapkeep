@@ -547,7 +547,4 @@ func _world_of(stage: int) -> int:
 
 
 func _world_name(world: int) -> String:
-	for row in Worlds.ROWS:
-		if int(row["id"]) == world:
-			return String(row["name"])
-	return "the works"
+	return String(Worlds.row(world).get("name", "the works"))

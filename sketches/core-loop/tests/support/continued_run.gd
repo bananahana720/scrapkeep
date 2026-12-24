@@ -13,11 +13,16 @@ const Util := preload("res://tools/alpha_gate/probe_util.gd")
 # These may differ by what passes between two reads, or by design.
 const MOVING := ["entry_position", "entry_velocity", "camera_yaw", "run_time", "hp", "wear_accum"]
 
+# A game stands there, before anything is asked of it.
+signal booted(game)
+
 var tree: SceneTree
 var path := ""
+var table := Game.LAUNCH_TABLE
 var game
 # A test game sweeps its folder when it goes. A player's profile is still there when the game is started again.
 var _profile := PackedByteArray()
+var _forgotten := []
 
 
 func _init(scene_tree: SceneTree, folder: String) -> void:
@@ -33,12 +38,13 @@ func boot():
 	game = Game.new()
 	game.test_mode = true
 	game.run_store_path = path
-	game.table = Game.LAUNCH_TABLE
+	game.table = table
 	if not _profile.is_empty():
 		var dir := "user://test-%d" % OS.get_process_id()
 		DirAccess.make_dir_recursive_absolute(dir)
 		put_file(dir.path_join(PROFILE), _profile)
 	tree.root.add_child(game)
+	booted.emit(game)
 	game.player.source = Intent.Scripted.new()
 	return game
 
@@ -115,6 +121,17 @@ func close() -> void:
 	_profile = FileAccess.get_file_as_bytes(game.storage_dir.path_join(PROFILE))
 	game.free()
 	game = null
+	if not _forgotten.is_empty():
+		var doc: Dictionary = JSON.parse_string(_profile.get_string_from_utf8())
+		for id in _forgotten:
+			doc.achievements.erase(id)
+		_profile = JSON.stringify(doc).to_utf8_buffer()
+		_forgotten = []
+
+
+# The profile as it stood before this was earned. Asked for before the game is closed.
+func forget(achievement: String) -> void:
+	_forgotten.append(achievement)
 
 
 # Everything the run holds, as the file would hold it.

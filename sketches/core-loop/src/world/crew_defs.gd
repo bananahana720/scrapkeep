@@ -160,7 +160,7 @@ const KEEP_OUT := {
 		# in the foot of a bottle nobody could get out of their way.
 		{"id": "first bottle", "at": Vector2(-62.0, 26.0), "radius_m": 13.0, "packs": true, "y": [5.0, 24.0]},
 		{"id": "second bottle", "at": Vector2(58.0, 40.0), "radius_m": 13.0, "packs": true, "y": [5.0, 24.0]},
-		{"id": "third bottle", "at": Vector2(0.0, -27.0), "radius_m": 13.0, "packs": true, "y": [6.5, 26.0]},
+		{"id": "third bottle", "at": Vector2(30.0, -62.0), "radius_m": 13.0, "packs": true, "y": [8.5, 28.0]},
 		{"id": "round glass in the middle", "at": Vector2.ZERO, "radius_m": 21.5},
 		# Three gates or four stand in a row there, and each shows its price to a ball that comes near. "line_m": no line is nearer.
 		{"id": "outer gate", "at": Vector2(-30.0, 508.0), "radius_m": 11.0, "fires": true, "line_m": 30.0},

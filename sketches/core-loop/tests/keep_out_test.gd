@@ -21,7 +21,9 @@ const MIDDLE := Vector3(10, 0, 0)
 const STAGE := 7
 const FOOT := Vector3(58, 0, 40)
 const SECONDS := 6
-const ALONE_S := 20.0
+const ALONE_S := 30.0
+# Nobody begins an attack before the player has had them in view (enemy.gd _step_arrival), so the one who hides looks round.
+const LOOK_ROUND_S := 10.0
 const IN_AND_AT_THEM_S := 20.0
 const WALL_M := 11.0
 const DOOR_HALF := PI / 10.0
@@ -255,7 +257,7 @@ func _kilns() -> void:
 	# The machines of the place itself, with nobody sent for the test. Slingers within 28 m scatter low and hit the wall.
 	var hits: Array[String] = []
 	game.events.player_blow.connect(func(blow: Dictionary) -> void: hits.append(blow.source))
-	await _stand(game, foot + Vector3.UP * (70.0 if T.plant_active("--plant-safe") else 0.0), [], ALONE_S)
+	await _stand(game, foot + Vector3.UP * (70.0 if T.plant_active("--plant-safe") else 0.0), [], ALONE_S, TAU / LOOK_ROUND_S)
 	t.check("machines outside reach whoever stays in there", not hits.is_empty(), str(hits))
 	game.free()
 
@@ -273,14 +275,14 @@ func _in_at_the_door(game: Game, foot: Vector3, keeper: KeepOut) -> void:
 	game.events.near_miss.connect(count)
 	var before := INF
 	while not keeper.open("second bottle"):
-		before = minf(before, await _stand(game, foot, pack, 0.5))
+		before = minf(before, await _stand(game, foot, pack, 0.5, TAU / LOOK_ROUND_S))
 	struck[0] = 0
 	_most_in = 0
 	_least_free = INF
 	var after := INF
 	var waited := 0.0
 	while waited < IN_AND_AT_THEM_S and struck[0] == 0:
-		after = minf(after, await _stand(game, foot, pack, 0.5))
+		after = minf(after, await _stand(game, foot, pack, 0.5, TAU / LOOK_ROUND_S))
 		waited += 0.5
 	t.check("they wait outside until it opens", before > WALL_M + 0.5, "%.1f m" % before)
 	t.check("behind the wall they come round and in at the door, and strike", after < WALL_M and struck[0] > 0, "%.1f m, %.1f s" % [after, waited])
@@ -295,12 +297,13 @@ func _in_at_the_door(game: Game, foot: Vector3, keeper: KeepOut) -> void:
 
 
 # Holds the ball there, unhurt, and gives how near one of them came to it.
-func _stand(game: Game, foot: Vector3, pack: Array[Node3D], seconds: float) -> float:
+func _stand(game: Game, foot: Vector3, pack: Array[Node3D], seconds: float, turn := 0.0) -> float:
 	var nearest := INF
 	for i in roundi(seconds * Engine.physics_ticks_per_second):
 		if game.player.ball_position().distance_to(foot) > 1.5:
 			game.player.reset_to(foot, Vector3.ZERO)
 		game.run.hp = game.run.max_hp
+		game.camera.yaw += turn / Engine.physics_ticks_per_second
 		if i % Engine.physics_ticks_per_second == 0:
 			game.run.advance(1.0)
 		await physics_frame

@@ -916,11 +916,11 @@ func _cancel_counter(cancel := true) -> void:
 
 static func counter_damage(at_stage := 0) -> float:
 	const KEY := "warden.counter_damage_by_stage"
-	if at_stage < 1 or at_stage > COUNTER_DAMAGE.size():
+	if at_stage < 1:
 		return 0.0
 	# ChallengeDials returns constant defaults and builds fresh arrays for explicit overrides, including zero.
 	if ChallengeDials.value(KEY).is_read_only():
-		return COUNTER_DAMAGE[at_stage - 1]
+		return COUNTER_DAMAGE[mini(at_stage, COUNTER_DAMAGE.size()) - 1]
 	return ChallengeDials.by_stage_or(KEY, at_stage, 0.0)
 
 

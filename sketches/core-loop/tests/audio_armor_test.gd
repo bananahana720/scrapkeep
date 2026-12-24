@@ -107,12 +107,12 @@ func _bank() -> void:
 
 
 func _shed_and_hurt() -> void:
-	# Armour takes its half: 100 scrap, a 5 HP hit takes 25 of it and 2.5 HP of hull.
+	# Armour takes its half: 100 scrap, a 5 HP hit takes 25 of it and 2.5 HP of hull, which is a little.
 	var rig := _rig(true)
 	var run: RunState = rig["run"]
 	run.grant_start_mass(100.0)
 	var soft := _played(rig["audio"], func(): run.damage(5.0, "t"))
-	var hurts := soft.filter(func(c): return c[1] == "hurt")
+	var hurts := soft.filter(func(c): return c[1] == "hurt_little")
 	var sheds := soft.filter(func(c): return String(c[1]).begins_with("armor_shed"))
 	_check("armoured hit sheds plates and hurts", sheds.size() == 1 and hurts.size() == 1 and is_equal_approx(run.hp, run.max_hp - 2.5),
 		"a 5 HP hit on 100 scrap played %s, hull at %.1f" % [soft, run.hp])
@@ -131,7 +131,7 @@ func _shed_and_hurt() -> void:
 	run.armor_mode = true
 	run.mass = 0.0
 	var second := _played(rig["audio"], func(): run.damage(2.0, "t"))
-	_check("second run hurt", second == [["player_hit", "hurt"]] and run.metrics["hull_damage"] < old_total,
+	_check("second run hurt", second == [["player_hit", "hurt_little"]] and run.metrics["hull_damage"] < old_total,
 		"after a run that took %.0f hull damage, a 2 HP bare hit in the next run played %s" % [old_total, second])
 	# A new run started through the bus, as flow does: its first hull hit equal to the
 	# previous run's total must still sound.
@@ -141,7 +141,7 @@ func _shed_and_hurt() -> void:
 	run.mass = 0.0
 	rig["events"].run_started.emit("sable")
 	var equal := _played(rig["audio"], func(): run.damage(before_total, "t"))
-	_check("new run, equal hit, hurt", equal == [["player_hit", "hurt"]],
+	_check("new run, equal hit, hurt", equal == [["player_hit", "hurt_little"]],
 		"after run_started, a %.0f HP bare hit equal to the last run's hull total played %s" % [before_total, equal])
 	# Size follows the scrap removed: a bigger clatter is a bigger sound, lower and louder.
 	var sizes := []
@@ -216,10 +216,9 @@ func _deflect() -> void:
 		"deflect is %.2f s at trim %.0f dB, its own sound id" % [seconds, SfxBank.trim_db("armor_deflect")])
 
 
-# Flag off, a scripted hit sequence plays the base game's cues: one hurt per hit, nothing
-# armour, and no chime because no cluster ever exists. Each cue matches the base by name,
-# pitch and volume: hurt at the bank trim plus the row's priority level plus the hit's
-# own size, at pitch 1, computed here from the bank and the row and not from audio.gd.
+# Flag off, a scripted hit sequence plays one hurt per hit, nothing armour, and no chime because no
+# cluster ever exists. Which one is by what the hit costs (MixRows.HURT). Each cue is checked by name,
+# pitch and volume, computed here from the bank and the rows and not from audio.gd.
 func _flag_off() -> void:
 	var rig := _rig(false)
 	var run: RunState = rig["run"]
@@ -229,10 +228,12 @@ func _flag_off() -> void:
 	for amount in amounts:
 		var cues := _played_full(rig["audio"], func(): run.damage(amount, "t"))
 		signature.append(cues)
-		var db: float = snappedf(SfxBank.trim_db("hurt") + Audio.PRIORITY_DB[Rows.priority("player_hit")] + clampf(amount / 10.0, 0.0, 1.0) * 4.0 - 4.0, 0.0001)
-		expected.append([["player_hit", "hurt", 1.0, db]])
-	_check("flag off is the base", signature == expected and rig["field"].recovery_count() == 0,
-		"4 scripted hits played [kind, sound, pitch, dB] %s against base %s" % [signature, expected])
+		var little: bool = amount < 4.5
+		var sound := "hurt_little" if little else "hurt"
+		var db: float = snappedf(SfxBank.trim_db(sound) + Audio.PRIORITY_DB[1 if little else Rows.priority("player_hit")], 0.0001)
+		expected.append([["player_hit", sound, 1.0, db]])
+	_check("flag off is one hurt per hit", signature == expected and rig["field"].recovery_count() == 0,
+		"4 scripted hits played [kind, sound, pitch, dB] %s against %s" % [signature, expected])
 	print("off_signature: %s" % [signature])
 
 

@@ -453,6 +453,11 @@ func _ready() -> void:
 	# Read before the workers read scripts: a script loaded beside another waits for it.
 	if _launch_flag("--boot-profile"):
 		_arrivals = load("res://src/dev/frame_arrivals.gd").new()
+	var timeline := AppShell.flag_value("--film-timeline=", "", true)
+	if timeline != "" and OS.has_feature("editor"):
+		var film = load("res://src/dev/film_timeline.gd").new()
+		film.play_frames = int(timeline)
+		add_child(film)
 	# With the card up, Boot drives the same setup over several frames.
 	if has_meta(&"intro_hold"):
 		cover_park(true)
@@ -469,11 +474,6 @@ func _ready() -> void:
 				first_draws = load(FIRST_DRAWS_PATH).new()
 				add_child(first_draws)
 				first_draws.ask_meshes(load(first_draws.MESHES_PATH))
-		var timeline := AppShell.flag_value("--film-timeline=", "", true)
-		if timeline != "" and OS.has_feature("editor"):
-			var film = load("res://src/dev/film_timeline.gd").new()
-			film.play_frames = int(timeline)
-			add_child(film)
 		var inbox := AppShell.flag_value("--agent-play=", "", true)
 		if inbox != "" and OS.has_feature("editor") and OS.has_feature("movie"):
 			var controls = load("res://src/dev/agent_play.gd").new()
