@@ -16,6 +16,7 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 const HZ := 90
 # Where the ball lies to the mouth: a little beside the line of sight, or it covers it.
 const ASIDE := 0.24
+const LOAD_ASIDE := 0.5
 const NEAR := 20.0
 const FAR := 34.0
 
@@ -166,7 +167,8 @@ func _clump() -> void:
 	var at: Vector3 = clump.global_position + out * 12.0
 	at.y = _boss.arena.ground(at) + 1.05
 	_game.player.reset_to(at, out.cross(Vector3.UP) * 3.0)
-	_game.camera.snap(-out, 0.05)
+	_hook = clump
+	physics_frame.connect(_watch_load)
 	await _wait(0.5)
 	_game.player.source.hold = {"harpoon_held": true}
 	_game.player.grapple_to(clump.global_position, Vector3.ZERO, clump)
@@ -175,6 +177,13 @@ func _clump() -> void:
 		await physics_frame
 	_say("it tears off")
 	await _wait(3.0)
+
+
+# The lens on the load, turned so far aside that the ball does not cover it.
+func _watch_load() -> void:
+	if is_instance_valid(_hook) and is_instance_valid(_boss.ship):
+		var way: Vector3 = _hook.global_position - _game.player.ball_position()
+		_game.camera.snap(way.slide(Vector3.UP).normalized().rotated(Vector3.UP, LOAD_ASIDE), 0.0)
 
 
 func _charge() -> void:
