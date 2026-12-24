@@ -2,6 +2,7 @@
 # PLANT --plant=start -> [its end is the hit]
 # PLANT --plant=cancel -> [broken off]
 # PLANT --plant=grow -> [it starts low]
+# PLANT --plant=short -> [heard to its end]
 # PLANT --plant=rank -> [first to land is in front]
 extends SceneTree
 
@@ -105,6 +106,7 @@ func _starts() -> int:
 func _lands(hz: int, flight: float) -> void:
 	await _clean()
 	var name := "%d Hz, %.2f s" % [hz, flight]
+	var asked := Time.get_ticks_usec()
 	var shell := _shell(Vector3(20.0, 0.0, 0.0), flight)
 	await _frames(2)
 	var queued: Array = _audio.warning_voices().filter(func(voice): return voice["sound"] == SOUND)
@@ -122,18 +124,25 @@ func _lands(hz: int, flight: float) -> void:
 	var last: float = early
 	var fell := false
 	var off := 0.0
+	var ended := -1.0
 	for i in int(3.0 * hz):
 		if landed[0] >= 0.0:
 			break
 		fell = fell or float(voice["db"]) < last - 0.01
 		last = voice["db"]
-		# On a slow machine the sound is over before the game's hit, and its voice is gone.
+		if _plant == "short" and _audio.clock - float(voice["started"]) > left * 0.3:
+			_audio.end_attack_warning({"handle": voice["handle"]})
 		if voice in _audio.warning_voices():
 			off = maxf(off, absf(last - MixRows.countdown_db(SOUND, _audio.clock - float(voice["started"]), left)))
+		elif ended < 0.0 and _audio.clock < float(voice["lands"]) - 3.0 / hz:
+			ended = (Time.get_ticks_usec() - asked) / 1000000.0
 		await physics_frame
 	_t.near("%s: it lands when the warning says" % name, landed[0], float(voice["lands"]), 2.5 / hz + 0.02)
-	_t.check("%s: it starts low and grows until the hit" % name, early < -8.0 and last > early + 4.0 and off < 1.5 and (not fell or _plant == "grow"),
-		"%.1f to %.1f dB, at most %.1f dB off its curve" % [early, last, off])
+	# The recording runs in real time, the game in fixed frames: on a slow machine it is over before the game's hit.
+	_t.check("%s: it is heard to its end" % name, ended < 0.0 or ended > left - 0.1, "gone after %.2f s of %.2f s" % [ended, left])
+	var full := MixRows.countdown_db(SOUND, left, left)
+	_t.check("%s: it starts low and grows until the hit" % name, early < -8.0 and full > early + 4.0 and last > early and off < 1.5 and (not fell or _plant == "grow"),
+		"%.1f to %.1f dB when last read, %.1f dB at the hit, at most %.1f dB off its curve" % [early, last, full, off])
 
 
 func _batted(hz: int) -> void:
