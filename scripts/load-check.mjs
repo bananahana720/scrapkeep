@@ -47,6 +47,7 @@ const BASE_BUDGET_S = 10;
 const STARTUP_S = 9;
 const ALONE_BUDGET_S = 45;
 const ALONE_AT_ONCE = 3;
+const MEMORY_FOR_MORE = 12 * 2 ** 30;
 const LARGE_PUSH = 100;
 // quirk: the slowest rate a busy computer may read at before a load that must finish is taken for hung,
 // quirk: and how long a few scripts that must be read may take.
@@ -270,6 +271,11 @@ export function readLoaded(out) {
 // quirk: a busy computer is slower by about its load for each thread; more than four times is not waited for.
 export const slowdown = (load, threads) => Math.min(SLOWEST, Math.max(1, load / threads));
 
+// quirk: one start takes up to 1.5 GB, and the desktop ends programs when memory runs out. Only Linux says how much a
+// quirk: new program could have; macOS counts just the unused pages.
+export const roomForMore = (free, platform = process.platform) =>
+  platform !== "linux" || free >= MEMORY_FOR_MORE;
+
 // quirk: when the whole Godot is stopped. With scripts that must be read it only catches a hang.
 export function hangGuard(seconds, needed, slower) {
   const reading = needed ? Math.max(seconds, HUNG_S * slower, needed / SLOWEST_PER_S) : seconds;
@@ -382,6 +388,7 @@ export async function loadCheck(
     budget,
     load = os.loadavg()[0],
     threads = os.availableParallelism(),
+    room = () => roomForMore(os.freemem()),
   },
 ) {
   const slower = slowdown(load, threads);
@@ -430,9 +437,9 @@ export async function loadCheck(
     const until = performance.now() + limit * 1000;
     const waiting = [...alone.entries()];
     const found = [];
-    const startNext = async () => {
-      for (let next = waiting.shift(); next; next = waiting.shift()) {
-        const [at, rel] = next;
+    const startNext = async (_, lane) => {
+      while (waiting.length && (lane === 0 || room())) {
+        const [at, rel] = waiting.shift();
         if (performance.now() > until && !changed.includes(rel)) continue;
         found[at] = await run("project", {
           job: `alone-${at}`,
