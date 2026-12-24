@@ -12,6 +12,7 @@ const Augments := preload("res://src/movement/augments.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const Palette := preload("res://src/core/palette.gd")
 const BossRules := preload("res://src/boss/boss_rules.gd")
+const SafeReturn := preload("res://src/boss/safe_return.gd")
 
 enum { IDLE, FIGHT, DEFEATED }
 const PAD_RADIUS := 36.0
@@ -134,8 +135,8 @@ func hold_ball_in() -> void:
 		return
 	var ball: Vector3 = ctx.player.ball_position()
 	if Vector2(ball.x - pad.global_position.x, ball.z - pad.global_position.z).length() > bound_r():
-		var vel: Vector3 = ctx.player.state.velocity
-		ctx.player.reset_to(rescue_point(ball), Vector3(vel.x, 0.0, vel.z))
+		var at := rescue_point(ball)
+		ctx.player.reset_to(at, rescue_velocity(at, ctx.player.state.velocity))
 
 
 # How far out a ball may go before it is set back in the arena.
@@ -495,7 +496,25 @@ func rescue_point(near = null) -> Vector3:
 	var center := pad.global_position
 	var flat := Vector2(from.x - center.x, from.z - center.z)
 	flat = flat.normalized() * ENTRY_R if flat.length() > 0.01 else Vector2(0.0, ENTRY_R)
-	return Vector3(center.x + flat.x, _top() + ENTRY_LIFT, center.z + flat.y)
+	return safe_place(Vector3(center.x + flat.x, _top() + ENTRY_LIFT, center.z + flat.y))
+
+
+# The free place nearest to `wish`. A boss with a place of its own for a ball that comes back asks here with that one.
+func safe_place(wish: Vector3) -> Vector3:
+	return SafeReturn.place(pad.get_world_3d().direct_space_state, wish, pad.global_position, may_set_down,
+		warden.global_position if is_instance_valid(warden) else pad.global_position)
+
+
+func rescue_velocity(landing: Vector3, rolling: Vector3) -> Vector3:
+	if not is_instance_valid(pad):
+		return rolling.slide(Vector3.UP)
+	return SafeReturn.way(pad.get_world_3d().direct_space_state, landing, rolling, pad.global_position)
+
+
+# Whether a ball may come down at this point of the floor now. A boss adds what the physics cannot show: parts that are on
+# their way, or not solid yet.
+func may_set_down(at: Vector3) -> bool:
+	return not active_hazards().any(func(mark) -> bool: return mark.contains(at))
 
 
 func live_plating() -> float:

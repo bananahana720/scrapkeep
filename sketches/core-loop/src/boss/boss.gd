@@ -5,6 +5,7 @@ const HotFloor := preload("res://src/combat/hot_floor.gd")
 const OpeningBeat := preload("res://src/boss/opening_beat.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const Arena := preload("res://src/boss/arena.gd")
+const SafeReturn := preload("res://src/boss/safe_return.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const Target := preload("res://src/boss/boss_target.gd")
 const BankFlood := preload("res://src/boss/bank_flood.gd")
@@ -43,6 +44,7 @@ const CHASE_PHASE := 4
 const CHASE_NAME := "chase"
 const RESCUE_DEPTH := 10.0
 const RESCUE_CLEAR := 14.0
+const LOAD_CLEAR := 5.0
 const PLATE_SHORT := Color("9fb0bf")
 static var _pickup_materials := {}
 static var _pickup_mesh: Mesh
@@ -2421,23 +2423,35 @@ func rescue_point(near = null) -> Vector3:
 	var from: Vector3 = near if near is Vector3 else ctx.player.shown_position()
 	if not is_instance_valid(arena):
 		return from
-	var angle: float = arena.angle_of(from)
-	for k in 12:
-		var turn := 0.35 * ceilf(k / 2.0) * (1.0 if k % 2 == 0 else -1.0)
-		var at: Vector3 = arena.point_at(angle + turn, Arena.RESCUE_R, 2.0)
-		if not is_instance_valid(ship) or Vector2(at.x - ship.global_position.x, at.z - ship.global_position.z).length() > RESCUE_CLEAR:
-			return at
-	return arena.point_at(angle, Arena.RESCUE_R, 2.0)
+	return SafeReturn.place(arena.get_world_3d().direct_space_state, arena.point_at(arena.angle_of(from), Arena.RESCUE_R, 2.0),
+		arena.global_position, may_set_down, ship.global_position if is_instance_valid(ship) else arena.global_position)
+
+
+# On along the bowl's round, the way it was going.
+func rescue_velocity(landing: Vector3, rolling: Vector3) -> Vector3:
+	var level := rolling.slide(Vector3.UP)
+	if not is_instance_valid(arena):
+		return level
+	var along := Arena.tangent(arena.angle_of(landing))
+	return SafeReturn.way(arena.get_world_3d().direct_space_state, landing, along * level.length() * (-1.0 if level.dot(along) < 0.0 else 1.0),
+		arena.global_position)
+
+
+# Whether a ball may come down at this point of the bowl now: clear of him, of every mark, his lane and the pour among them,
+# and of a load that hangs or falls.
+func may_set_down(at: Vector3) -> bool:
+	if is_instance_valid(ship) and (at - ship.global_position).slide(Vector3.UP).length() <= RESCUE_CLEAR:
+		return false
+	if works.loads.any(func(load) -> bool: return load.visible and (at - load.global_position).slide(Vector3.UP).length() < LOAD_CLEAR):
+		return false
+	return not active_hazards().any(func(mark) -> bool: return mark.contains(at))
 
 
 func _rescue(ball: Vector3) -> void:
 	if arena.contains(ball):
 		return
-	var v: Vector3 = ctx.player.state.velocity
-	var speed := Vector2(v.x, v.z).length()
-	var turning := signf(v.dot(Arena.tangent(arena.angle_of(ball))))
 	var at := rescue_point(ball)
-	ctx.player.reset_to(at, Arena.tangent(arena.angle_of(at)) * speed * (turning if turning != 0.0 else 1.0))
+	ctx.player.reset_to(at, rescue_velocity(at, ctx.player.state.velocity))
 
 
 func target_live(target) -> bool:

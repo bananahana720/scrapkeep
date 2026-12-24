@@ -38,6 +38,9 @@ const TOWER_UP := 9.0
 # How high on the tower a ball lands its blow: one that rolls at it, and at most one that comes over the gloves.
 const STRIKE_UP := Vector2(1.6, 7.0)
 const AXLE_CLEAR := 6.0
+# A ball that is set back comes down no nearer to the middle than this, and this far beside the clock's hand.
+const COMES_BACK_R := 22.0
+const HAND_ASIDE := 6.0
 const LAST_PHASE := 4
 const CONTACTS := Rules.CONTACT_KINDS
 const SLOW_SHARE := 0.5
@@ -183,6 +186,15 @@ func _boss_id() -> String:
 
 func bound_r() -> float:
 	return MindRoom.rim_r() + 8.0
+
+
+# The ramps and the weights inside COMES_BACK_R turn solid later, and the hand only once the ball is off it.
+func may_set_down(at: Vector3) -> bool:
+	if (at - _hub()).slide(Vector3.UP).length() < COMES_BACK_R:
+		return false
+	if hand.pose in [ClockHand.Pose.FALLING, ClockHand.Pose.DOWN] and hand.over(at, HAND_ASIDE):
+		return false
+	return super(at)
 
 
 # It stands on its axle while the clock runs, and walks round it once the clock is off.
