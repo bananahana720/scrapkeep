@@ -49,6 +49,7 @@ const BAIL_OFF := HALF_WIDTH + 0.7
 # High enough to stand well clear of the crest, so the skip is seen from the foot of its ramp.
 const BAIL_UP := 13.0
 const BAIL_THICK := 0.55
+const LAMP_OFF := BAIL_OFF + BAIL_THICK + 1.7
 # A ball that went through the gantry without touching the skip has this long to come down on it. After that the pass
 # was worth nothing. Between posts, a little beside them or over the bar: all of it is a try.
 const PASS_WAIT := 0.12
@@ -385,14 +386,16 @@ func _dress_skip(skip: PhysicsBody3D, out: Vector3) -> void:
 	gantry.add_child(bar)
 
 
-# The lamp stands on the middle of the bar and the arrow hangs under it, over the head of a ball on the skip.
+# The lamp stands out beside one end of the bar, clear of a ball that skims over it. The arrow hangs under the bar's
+# middle, over the head of a ball on the skip.
 func _build_answer() -> void:
+	_answer.name = "Answer"
 	add_child(_answer)
 	var lamps: Array[Transform3D] = []
 	var arrows: Array[Transform3D] = []
 	for out in bearings:
 		var side := out.cross(Vector3.UP)
-		lamps.append(Transform3D(Basis(side, Vector3.UP.cross(side), Vector3.UP), bail_top(out, 0.0) + Vector3.UP * 2.1))
+		lamps.append(Transform3D(Basis(side, Vector3.UP.cross(side), Vector3.UP), bail_top(out, 0.0) + side * LAMP_OFF))
 		arrows.append(Transform3D(Basis(Vector3.UP.cross(out), Vector3.UP, out), bail_top(out, 0.0) + Vector3.DOWN * 2.6))
 	_answer.build(_gantries, lamps, arrows, _track_point, Vector3.UP * (dished(Answer.RING_OUT) + 0.1), _look.dark_iron())
 
@@ -660,6 +663,11 @@ func refuse(ball: Vector3, hook: bool) -> void:
 	_answer.refuse(global_position + way * HOOK_OUT + Vector3.UP * HOOK_UP if hook else Vector3.INF)
 
 
+# What the answers show makes way for a lens at `eye` that looks at `ball`.
+func keep_clear(eye: Vector3, ball: Vector3) -> void:
+	_answer.keep_clear(eye, ball)
+
+
 func hook_shown() -> bool:
 	return _answer.hook_shown()
 
@@ -837,6 +845,9 @@ func _jolt(delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	_answer.step(delta)
+	var lens := get_viewport().get_camera_3d()
+	if lens != null and _last_ball.is_finite():
+		keep_clear(lens.global_position, _last_ball)
 	_jolt(delta)
 	for piece: Dictionary in _pieces.duplicate():
 		piece["left"] -= delta
