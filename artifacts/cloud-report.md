@@ -1,6 +1,31 @@
-# Ball tests 1: two rounds done, two tests being run alone (20:59 UTC)
+# Ball tests 1: final
 
-## First round
+No game file changed. Checkout = bc543c3b (measuring scripts commit), compared with accca08. 56 tests: **47 green, 9 red**. No timeout left.
+
+## New on the checkout (lines only it has)
+
+- **fight_places** (same test file; identical in 2 runs): `[60 Hz, 0 m/s: waiting chasers keep apart] 2.9 m ... (least 2.3, middle 4.7) -> FAIL`. accca08 passed it at 3.7 m.
+- **harpoon_rebound_cut** (test file differs; 2 runs): `SCRIPT ERROR: Invalid access to property or key 'global_position' on a base object of type 'previously freed'` at test line 143. The test still prints PASS.
+- **world_momentum**: the same check fails on both, but the checkout also lists `boss/waking.gd:_hurt`, `combat/magnet_pile.gd:_carry_scrap`, `world/contraptions.gd:step`, `world/pit_props.gd:_push_clear`, `world/throw_line.gd:_physics_process` as not driven. Its test file is 129 lines shorter (331 checks, not 664).
+- **bot_fairness** (same test file; one full run each): `[drain leaves F2 within 50%] planted 2.179, unplanted 5.789 -> FAIL`. `fast_tax leaves F1` fails on both (0.694 here, 0.718 there). accca08 instead fails `unplanted F2 is measured`.
+
+## Red on both, no new failing check
+
+- enemy_body_cues, enemy_mag_trapper_windup, tom_deep_assets_wired: same lines.
+- alpha_posture_bands, run alone: `every alpha fight broke its Warden` fails on both, different times.
+- pack_telegraph_record: 5 failures here, 8 there, none only here.
+
+**Unsteady:** presentation_hitstop (reads wall time) failed on both in round 1 and passed here in round 2.
+
+## Limits
+
+- The native crowd library did not load (needs GLIBC 2.43), so the slower script path ran.
+- Godot aborts (exit 134) when re-importing either tree; my checkout's import ended that way, without a stamp.
+- accca08's first 3 imports ran out of memory. I stopped 3 test processes left over from timeouts. A hook refused copying the import cache between trees; the import script then succeeded.
+- Round-one "same failing lines, 0" under a timeout means no verdict. Round two's control fight_places (exit 137) was killed, also no verdict.
+- No pictures or sound checked.
+
+## result.txt: Round 1, limit 600 s
 ```
 mine GREEN attack_hold exit 0, script errors 0, 21 s: attack_hold_test: PASS (17 checks)
 mine TIMEOUT alpha_posture_bands exit 124, script errors 0, 600 s: 
@@ -109,7 +134,8 @@ same failing lines, 0
 == taking_turns: < only mine, > only control
 same failing lines, 0
 ```
-## Second round (limit 2400 s)
+
+## result.txt: Round 2, limit 2400 s
 ```
 mine RED alpha_posture_bands exit 1, script errors 0, 902 s: alpha_posture_bands_test: FAIL (12 of 13 checks)
 mine GREEN attack_budget exit 0, script errors 0, 1801 s: attack_budget_test: PASS (25 checks)
@@ -139,4 +165,18 @@ same failing lines, 0
 < SCRIPT ERROR: Invalid access to property or key 'global_position' on a base object of type 'previously freed'.
 == fight_places: < only mine, > only control
 < [60 Hz, 0 m/s: waiting chasers keep apart] 2.9 m at all but the worst tick in twenty (least 2.3, middle 4.7) -> FAIL
+```
+
+## result.txt: Alone, limit 3600 s
+```
+mine RED alpha_posture_bands exit 1, script errors 0, 468 s: alpha_posture_bands_test: FAIL (1 of 13 checks)
+control RED alpha_posture_bands exit 1, script errors 0, 470 s: alpha_posture_bands_test: FAIL (1 of 13 checks)
+== alpha_posture_bands: < only mine, > only control
+< [every alpha fight broke its Warden] spillway [45.77, 62.07], reach [34.23, 51.4], reach completionist [-1.0, 20.47] -> FAIL
+> [every alpha fight broke its Warden] spillway [42.97, 46.73], reach [33.73, 71.21], reach completionist [31.8, -1.0] -> FAIL
+```
+
+## result.txt: Alone, limit 3600 s
+```
+mine GREEN attack_body_push exit 0, script errors 0, 598 s: attack_body_push_test: PASS (139 checks)
 ```
