@@ -8,6 +8,7 @@ extends "res://src/combat/rogue.gd"
 
 const Ground := preload("res://src/combat/rival_ground.gd")
 const Scrap := preload("res://src/combat/rival_scrap.gd")
+const NearLens := preload("res://src/combat/near_lens.gd")
 
 const LEAVE_AT := 0.5
 const SLIDE_TOP_MPS := 25.0
@@ -228,7 +229,7 @@ func _tear_off(way: Vector3) -> void:
 	if best == null:
 		return
 	_loose.erase(best)
-	Scrap.throw_off(world_root, terrain, best.mesh, best.material_override, best.global_transform, way)
+	NearLens.stand(Scrap.throw_off(world_root, terrain, best.mesh, best.material_override, best.global_transform, way))
 	best.queue_free()
 
 

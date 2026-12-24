@@ -9,7 +9,6 @@ extends "res://src/combat/rival.gd"
 const Rope := preload("res://src/combat/rival_rope.gd")
 const View := preload("res://src/combat/rival_view.gd")
 const Aim := preload("res://src/combat/rival_aim.gd")
-const NearLens := preload("res://src/combat/near_lens.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const WornPaint := preload("res://src/core/worn_paint.gd")
 const Leaf := preload("res://src/combat/rival_leaf.gd")
