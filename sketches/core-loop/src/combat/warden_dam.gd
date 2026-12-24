@@ -244,6 +244,11 @@ func gate(w) -> Vector3:
 	return at
 
 
+# A hook thrown at the gates or the slope behind them takes the ball out of the fight: no sign asks for it there.
+func hook_leads_away(w, at: Vector3) -> bool:
+	return w.hp > 0.0 and at.z > crest(w).z + 8.0 and at.z < w.home.z + 60.0
+
+
 func run_up(w) -> Vector3:
 	var at := foot(w) + Vector3.FORWARD * Count.LAMP_RUN
 	at.y = w.terrain.height(at.x, at.z)

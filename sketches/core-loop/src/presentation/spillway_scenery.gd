@@ -206,7 +206,7 @@ const RELIEF := {
 		{"path": "res://assets/models/park/spillway_apron_banks.glb", "range_m": 225.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_slot_banks.glb", "range_m": 263.0, "shadow": false, "bank": true},
 		{"path": "res://assets/models/park/spillway_outfall.glb", "range_m": 450.0, "shadow": true, "bank_surface": "Cutbank"},
-		{"path": "res://assets/models/park/spillway_sluice_mouth.glb", "range_m": 450.0, "shadow": false},
+		{"path": "res://assets/models/park/spillway_sluice_mouth.glb", "range_m": 450.0, "shadow": false, "lamps": "sluice_mouth_lamps"},
 		{"path": "res://assets/models/park/spillway_shingle.glb", "range_m": 242.0, "shadow": true, "bank": true},
 		{"path": "res://assets/models/park/spillway_hanging_gardens.glb", "range_m": 187.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_seep.glb", "range_m": 222.0, "shadow": false},
@@ -1479,6 +1479,8 @@ static func _place_relief(scenery: Node3D, packed: PackedScene, relief: Dictiona
 		if not relief.shadow:
 			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		GraphicsPreset.register_scenery(part)
+		if relief.has("lamps"):
+			part.add_to_group(relief.lamps)
 		for i in part.mesh.get_surface_count():
 			var slot := part.mesh.surface_get_material(i).resource_name
 			part.set_surface_override_material(i, RELIEF_SURFACES[slot])

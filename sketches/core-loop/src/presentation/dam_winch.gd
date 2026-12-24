@@ -199,6 +199,9 @@ var _post_dark := _lamp_paint("ffbd38")
 var _post_dark_tube := _lamp_paint("ffbd38", "tube")
 var _leaks: Array[MeshInstance3D] = []
 var _dimmed := 0.0
+# The lamps of the slope behind the middle gate. They call for a ride that leads nowhere while the Warden lives.
+const RAMP_LAMPS := "sluice_mouth_lamps"
+var _ramp_lit := 1.0
 var _beat := 0
 var _bulbs: Array[MeshInstance3D] = []
 var _chutes: Array[MeshInstance3D] = []
@@ -427,6 +430,17 @@ func _look_for(w, dt: float) -> void:
 	_lamp.emission_energy_multiplier = FlashGuard.emit(LAMP_GLOW)
 
 
+func _light_ramp(lit: float) -> void:
+	if lit != _ramp_lit:
+		_ramp_lit = lit
+		get_tree().call_group(RAMP_LAMPS, "set_instance_shader_parameter", "lit", lit)
+
+
+# The fight is over, won or left: the slope has its lamps back.
+func _exit_tree() -> void:
+	_light_ramp(1.0)
+
+
 func _flume(width: float) -> MeshInstance3D:
 	return _part(self, GateWater.sheet(Count.RISE - 1.0, width), Vector3.ZERO, GateWater.sheet_material())
 
@@ -472,6 +486,7 @@ func pose(w, driver) -> void:
 		_core.position = _core.position.lerp(Vector3(_aim * Count.PITCH, 9.0, 15.5), sway)
 	_shake(c, get_physics_process_delta_time())
 	_look_for(w, get_physics_process_delta_time())
+	_light_ramp(move_toward(_ramp_lit, 0.0 if _awake > 0.0 else 1.0, get_physics_process_delta_time() * 2.0))
 	_hoist.position = Vector3(point.x, 0, 11)
 	_bar.position = Vector3(c.travel(), 27, -13)
 	_ground.pose(w, driver, base)

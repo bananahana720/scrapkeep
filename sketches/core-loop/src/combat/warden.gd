@@ -289,6 +289,11 @@ func where_now():
 	return mount_driver.where_now(self) if mount_driver != null and mount_driver.has_method("where_now") else null
 
 
+# Whether a hook thrown there only takes the ball out of the fight.
+func hook_leads_away(at: Vector3) -> bool:
+	return mount_driver != null and mount_driver.has_method("hook_leads_away") and mount_driver.hook_leads_away(self, at)
+
+
 # Whether the water at that place runs now. Null: the way there is not water.
 func where_open():
 	return mount_driver.where_open(self) if mount_driver != null and mount_driver.has_method("where_open") else null

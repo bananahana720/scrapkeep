@@ -7,6 +7,9 @@ render_mode diffuse_burley, specular_schlick_ggx;
 
 #include "res://assets/shaders/world_concrete.gdshaderinc"
 
+// 1 with the lamps on its frame burning, 0 with them out and the paint in the dull light of the yard.
+instance uniform float lit : hint_range(0.0, 1.0) = 1.0;
+
 const float SLOPE = 1.562;
 const float JOINT_M = 4.0;
 const vec3 LAMP = vec3(1.0, 0.83, 0.60);
@@ -58,11 +61,11 @@ void fragment() {
 		float top = exp(-max(lamps.y, 0.0) / 9.0);
 		glow = albedo * LAMP * (0.9 * side * smoothstep(614.5, 618.0, world.z) + 1.5 * top);
 	} else if (kind == 3) {
-		albedo = LAMP;
+		albedo = mix(vec3(0.10, 0.105, 0.10), LAMP, lit);
 		glow = LAMP * 3.2;
 	} else {
 		vec3 paint = vec3(0.055, 0.075, 0.078);
-		if (kind == 2) { paint = vec3(0.52, 0.16, 0.035); }
+		if (kind == 2) { paint = vec3(0.52, 0.16, 0.035) * mix(0.4, 1.0, lit); }
 		if (kind == 4) { paint = vec3(0.21, 0.085, 0.035); }
 		if (kind == 5) { paint = vec3(0.55, 0.50, 0.43); }
 		if (kind == 6) { paint = vec3(0.018, 0.022, 0.026); }
@@ -77,5 +80,5 @@ void fragment() {
 	ROUGHNESS = rough;
 	METALLIC = metal;
 	SPECULAR = 0.4;
-	EMISSION = glow;
+	EMISSION = glow * lit;
 }

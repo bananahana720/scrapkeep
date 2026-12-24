@@ -361,6 +361,8 @@ func step(delta: float, view: Dictionary) -> void:
 		ready["interact"] = false
 		if profile.uses("ultimate") == 0:
 			ready["ultimate"] = false
+	if view.get("hook_leads_away", false):
+		ready["harpoon"] = false
 	_boost_rest = maxf(0.0, _boost_rest - delta)
 	_hump = view.get("hump", Vector3.INF)
 	_face = view.get("face", Vector3.INF)
@@ -853,6 +855,8 @@ func _physics_process(delta: float) -> void:
 		_phys_accum = 0.0
 	var view := view_of(game.player)
 	view["fight"] = fight_live(game.flow)
+	var foe = game.flow.get("warden")
+	view["hook_leads_away"] = view["fight"] and is_instance_valid(foe) and foe.has_method("hook_leads_away") and foe.hook_leads_away(view["points"]["harpoon"])
 	var busy = game.ctx.get("screen_busy")
 	view["hushed"] = game.hud.boss_bar_up() or busy != null and busy.showing() != ""
 	var prey := _far_machine(delta)
