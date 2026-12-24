@@ -27,15 +27,15 @@ const HAUL := {
 	"slow_ball": 5.0, "slow_for": 1.0, "rolls_again": 8.0, "show_round": 14.0, "show_mps": 17.0,
 	# Round a ball that stands: it tips no sooner than this, and looks no longer for a good side to come from.
 	"first_look": 0.5, "lines_up": 0.8, "lined_up": 0.4, "comes_from": 30.0, "goes_past": 16.0, "by_the_ball": 25.0, "thinks_every": 0.15,
-	# With no way at the ball for so long, it goes and gets a piece it has lying about, and lies open there.
-	"fetches_after": 1.5,
+	# With no way to the ball for so long, it goes to a piece it has lying about, and lies open there while it loads.
+	"fetches_after": 3.0,
 	# A piece this near to it, and this far from the ball, it takes along before it comes in, if that takes no longer.
 	"handy": 14.0, "off_the_ball": 6.0, "handy_for": 1.5, "scoops": 5.0,
 	# So far back over the edge of its floor it goes for a ball that hardly rolls there.
 	"strays": 20.0, "edge_near": 1.5, "sees_edge": 24.0,
 	"lane_clear": 9.0, "hop_near": 1.9, "hop_apart": 0.5,
-	# Held by the ground for so long, it is lifted out of it this fast, and for so long at most.
-	"held_for": 0.3, "held_moves": 0.1, "held_deep": 0.3, "lifts_mps": 4.0, "lifts_for": 1.2,
+	# Not that far on in so long, and its hull that deep in the ground: it is lifted out of it this fast, and for so long at most.
+	"held_for": 0.3, "held_moves": 0.3, "held_deep": 0.3, "lifts_mps": 4.0, "lifts_for": 1.2,
 	"leave_mps": 24.0, "leave_seconds": 5.0, "gone_metres": 120.0,
 }
 
@@ -87,6 +87,8 @@ var _winds := 0.0
 var _thinks_in := 0.0
 var _held_by_ground := 0.0
 var _climbs_for := 0.0
+var _was_at := Vector3.INF
+var _fetches := false
 
 
 func _begin(next: int) -> void:
@@ -289,18 +291,19 @@ func _drive(delta: float, way: Vector3, speed: float, looks := float(HAUL.looks_
 	_rolls += delta if _speed > 1.0 else 0.0
 	if _climbs_out(delta):
 		return
-	var from := global_position
 	_move(delta, _heads * _speed)
-	_feel_the_ground(delta, from)
+	_feel_the_ground(delta)
 	_roll = wrapf(_roll + _speed * delta / WHEEL_RADIUS, 0.0, TAU)
 
 
 # Its hull stands upright. On a steep slope a corner of it can get under the ground, and that holds it from below.
-func _feel_the_ground(delta: float, from: Vector3) -> void:
-	var gone := Vector2(global_position.x - from.x, global_position.z - from.z).length()
-	var held := _speed > float(HAUL.stood) and gone < _speed * delta * float(HAUL.held_moves) and _deepest_corner() > float(HAUL.held_deep)
-	_held_by_ground = _held_by_ground + delta if held else 0.0
-	if _held_by_ground >= float(HAUL.held_for):
+# It shakes to and fro there, so what counts is how far it has got since.
+func _feel_the_ground(delta: float) -> void:
+	_held_by_ground += delta
+	if _speed <= float(HAUL.stood) or global_position.distance_to(_was_at) > float(HAUL.held_moves):
+		_was_at = global_position
+		_held_by_ground = 0.0
+	elif _held_by_ground >= float(HAUL.held_for) and _deepest_corner() > float(HAUL.held_deep):
 		_held_by_ground = 0.0
 		_climbs_for = float(HAUL.lifts_for)
 
@@ -312,6 +315,10 @@ func _climbs_out(delta: float) -> bool:
 	_climbs_for = _climbs_for - delta if _deepest_corner() > 0.0 else 0.0
 	velocity = Vector3.ZERO
 	global_position.y += float(HAUL.lifts_mps) * delta if _climbs_for > 0.0 else 0.0
+	return _climbs_for > 0.0
+
+
+func is_lifted() -> bool:
 	return _climbs_for > 0.0
 
 
@@ -469,6 +476,7 @@ func _begin_show() -> void:
 	var turn := _bearing().signed_angle_to(_good_side(), Vector3.UP)
 	_round = 1.0 if turn < 0.0 else -1.0
 	# With nothing to tip it does not go round first: it comes in from where it stands, if that is a way.
+	_fetches = false
 	_halts = carries() <= 1 and _handy() == null and _has_a_way_in()
 	_begin(Act.SHOW)
 
@@ -533,6 +541,10 @@ func _step_show(delta: float) -> void:
 		_skid(delta)
 	elif not in_reach:
 		_wait_at_the_edge(delta)
+	elif _fetches and _nearest_lying() != null:
+		_goes_to(_nearest_lying(), delta)
+		if act != Act.SHOW:
+			return
 	elif not _takes_along(delta):
 		_circle(delta)
 	# A ball that is only knocked about has not rolled off yet.
@@ -555,7 +567,7 @@ func _step_show(delta: float) -> void:
 		return
 	var lined_up := absf(_bearing().signed_angle_to(_good_side(), Vector3.UP)) <= float(HAUL.lined_up)
 	_halts = (lined_up or _clock >= float(HAUL.lines_up)) and (_handy() == null or _clock >= float(HAUL.handy_for)) and _has_a_way_in()
-	_halts = _halts or (in_reach and _clock >= float(HAUL.fetches_after) and _nearest_lying() != null and _lane_is_clear() and not _way_through().is_finite())
+	_fetches = in_reach and _clock >= float(HAUL.fetches_after) and not _way_through().is_finite() and _nearest_lying() != null
 
 
 func _has_a_way_in() -> bool:
@@ -568,6 +580,13 @@ func _handy() -> Node3D:
 		if thing.lies() and _flat_to(thing).length() <= float(HAUL.handy) and thing.global_position.distance_to(_ball()) >= float(HAUL.off_the_ball) and carries() < int(HAUL.holds) and _on_floor(thing.global_position) and ball_can_come(thing.global_position, global_position):
 			return thing
 	return null
+
+
+func _goes_to(thing: Node3D, delta: float) -> void:
+	_drive(delta, _flat_to(thing).normalized(), float(HAUL.show_mps))
+	if _flat_to(thing).length() <= float(HAUL.there):
+		_wants = thing
+		_begin(Act.LOAD)
 
 
 func _takes_along(delta: float) -> bool:
@@ -596,10 +615,10 @@ func _wait_at_the_edge(delta: float) -> void:
 func _come_in() -> void:
 	_halts = false
 	_goal = _way_through() if _lane_is_clear() else Vector3.INF
-	_wants = _lying_by_the_ball() if _goal.is_finite() else _nearest_lying()
-	if not _goal.is_finite() and (_wants == null or not _on_floor(_ball()) or not _lane_is_clear()):
+	if not _goal.is_finite():
 		return
 	attacks += 1
+	_wants = _lying_by_the_ball()
 	begin_act(Act.SEES)
 
 
