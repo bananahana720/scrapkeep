@@ -105,6 +105,8 @@ var _warden_phase := 0
 var view
 var launch
 var pipe_works: Node3D
+# Those of a park nobody is in yet, asleep and unseen until it opens.
+var _pipes_ahead: Node3D
 var last_miniboss_at := Vector3.INF
 var rogue_plan := {}
 var rogue: Node3D:
@@ -989,12 +991,50 @@ func rebuild_destructibles() -> void:
 func _host_pipe_works(map) -> void:
 	_release_pipe_works()
 	var rows: Array = map.park.get("pipe_rows", []) if "park" in map else []
+	var ahead := _take_pipes_ahead(rows)
 	if rows.is_empty():
 		return
-	pipe_works = PipeWorks.new()
+	pipe_works = ahead if ahead != null else PipeWorks.new()
 	pipe_works.name = "PipeWorks"
-	ctx.root.add_child(pipe_works)
-	pipe_works.build(rows, ctx.player, ctx.run, Callable(terrain, "height"))
+	if ahead != null:
+		ahead.visible = true
+		ahead.process_mode = Node.PROCESS_MODE_INHERIT
+	else:
+		ctx.root.add_child(pipe_works)
+		pipe_works.begin(rows, ctx.player, ctx.run, Callable(terrain, "height"))
+	pipe_works.finish(Callable(terrain, "height"))
+
+
+## Begins the pipe works of a park nobody is in yet. raise_a_pipe_row() makes one row more and says whether there was one.
+func raise_pipes_ahead(rows: Array, ground: Callable) -> void:
+	if rows.is_empty() or not ground.is_valid() or _pipes_ahead != null and _pipes_ahead.plan()[0] == rows:
+		return
+	_drop_pipes_ahead()
+	_pipes_ahead = PipeWorks.new()
+	_pipes_ahead.name = "PipeWorksAhead"
+	_pipes_ahead.visible = false
+	_pipes_ahead.process_mode = Node.PROCESS_MODE_DISABLED
+	ctx.root.add_child(_pipes_ahead)
+	_pipes_ahead.begin(rows, ctx.player, ctx.run, ground)
+
+
+func raise_a_pipe_row() -> bool:
+	return _pipes_ahead != null and _pipes_ahead.build_a_row()
+
+
+func _take_pipes_ahead(rows: Array) -> Node3D:
+	var ahead := _pipes_ahead
+	if ahead == null or ahead.plan()[0] != rows or ahead.rider() != ctx.player or ahead.payer() != ctx.run:
+		_drop_pipes_ahead()
+		return null
+	_pipes_ahead = null
+	return ahead
+
+
+func _drop_pipes_ahead() -> void:
+	if is_instance_valid(_pipes_ahead):
+		_pipes_ahead.queue_free()
+	_pipes_ahead = null
 
 
 func _release_pipe_works() -> void:

@@ -1,11 +1,15 @@
 extends SceneTree
 
-# The plates of the first park's pipe works are made while the scene in Camp plays (presentation.raise_pipe_works):
+# The first park's pipe works and their plates are made while the scene in Camp plays (world.raise_pipes_ahead,
+# presentation.raise_pipe_works):
 #   - the ground the threads read is the ground of the park once it runs;
 #   - a park dressed with them looks like one dressed without, and is dressed once;
 #   - another pilot takes them just the same, and a second scene makes no second set;
 #   - whoever goes back to Camp and then starts leaves nothing behind;
-#   - a park with other rows does not get them, and a game that ends frees them.
+#   - a park with other rows does not get them, and a game that ends frees them;
+#   - the walls a ball meets are the same ones in the same places, and nobody meets them before the park opens.
+#
+# PLANT --plant-awake -> [asleep and unseen until the park opens]
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
@@ -37,6 +41,16 @@ func _read(look: Node) -> Dictionary:
 		# A part without a name of its own gets another one in every game.
 		var key := "%s %s" % ["" if part.begins_with("@") else part, view.mesh.get_aabb()]
 		out[key] = out.get(key, 0) + points
+	return out
+
+
+# Every wall of the pipe works: what it is and where it stands.
+func _walls(works: Node) -> Array:
+	var out := []
+	for wall: CollisionShape3D in works.find_children("*", "CollisionShape3D", true, false):
+		var points := (wall.shape as ConcavePolygonShape3D).get_faces().size() if wall.shape is ConcavePolygonShape3D else 0
+		out.append("%s %d %s %s" % [wall.shape.get_class(), points, wall.global_transform, wall.disabled])
+	out.sort()
 	return out
 
 
@@ -78,6 +92,8 @@ func _run() -> void:
 	await _start(0)
 	var plain := _read(_look())
 	_t.check("the first park has pipe works to dress", plain.size() > 20, "%d" % plain.size())
+	var walls := _walls(_game.world.pipe_works)
+	_t.check("and walls to roll on", walls.size() > 20, "%d" % walls.size())
 	var far := 0.0
 	var rows: Array = terrain.map().park.pipe_rows
 	for row: Dictionary in rows:
@@ -95,7 +111,21 @@ func _run() -> void:
 	var made = _game.presentation.raised_pipe_works
 	_dark()
 	_t.check("a second dark makes no second set", _game.presentation.raised_pipe_works == made)
+	var early: Node3D = _game.get_node("PipeWorksAhead")
+	var half := 0
+	while half < 5 and _game.world.raise_a_pipe_row():
+		half += 1
+	if T.plant_active("--plant-awake"):
+		early.process_mode = Node.PROCESS_MODE_INHERIT
+	await physics_frame
+	await physics_frame
+	var asleep := early.find_children("*", "CollisionObject3D", true, false)
+	_t.check("asleep and unseen until the park opens", half == 5 and not asleep.is_empty() and not early.is_visible_in_tree()
+			and asleep.all(func(body): return not body.can_process()), "%d rows, %d bodies" % [half, asleep.size()])
 	await _start(2)
+	_t.check("the park opens with those very pipe works", _game.world.pipe_works == early and early.can_process() and early.is_visible_in_tree())
+	_t.check("the rest of them was made then, and every wall stands where it always did", _walls(early) == walls,
+			"%d and %d walls" % [_walls(early).size(), walls.size()])
 	_t.check("another pilot takes them", _game.presentation.raised_pipe_works == null and _look().get_child_count() > 0)
 	_t.check("each part is one of them", made.parts.all(func(part): return part.get_parent() == _look()))
 	var ahead := _read(_look())

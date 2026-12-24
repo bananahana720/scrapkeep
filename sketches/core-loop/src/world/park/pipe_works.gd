@@ -117,6 +117,8 @@ var _player: Node3D
 var _run: Object
 var _ground: Callable
 var _rows: Array = []
+var _to_build: Array[Dictionary] = []
+var _paths := {}
 
 
 static func validate_row(row: Dictionary) -> String:
@@ -142,55 +144,76 @@ static func validate_row(row: Dictionary) -> String:
 
 ## `ground` answers the terrain height at (x, z); `run` takes the scrap a shattered kicker pays.
 func build(rows: Array, player: Node3D, run: Object, ground: Callable) -> void:
+	begin(rows, player, run, ground)
+	finish(ground)
+
+
+## The same a row at a time, for a park nobody is in yet: begin() once, build_a_row() while it says so, finish() when it opens.
+func begin(rows: Array, player: Node3D, run: Object, ground: Callable) -> void:
 	_player = player
 	_run = run
 	_ground = ground
-	var paths := {}
+	_rows = rows
 	for row: Dictionary in rows:
 		var why := validate_row(row)
 		if why != "":
 			push_warning("pipe_works: %s refused: %s" % [row.get("id", "?"), why])
-		elif row["kind"] == "channel":
-			paths[row["id"]] = PipeSweep.frames(row)
-	for row: Dictionary in rows:
-		if validate_row(row) != "":
 			continue
-		match row["kind"]:
-			"channel":
-				_build_channel(row, paths)
-			"kicker":
-				_build_kicker(row)
-			"pipe":
-				_build_pipe(row)
-			"board":
-				var holder := Node3D.new()
-				holder.name = String(row["id"])
-				add_child(holder)
-				holder.position = Vector3(row["at"][0], row["at"][1], row["at"][2])
-				holder.rotation.y = deg_to_rad(float(row.get("yaw_deg", 0.0)))
-				_box(holder, Vector3.ZERO, Vector3(row["size"][0], row["size"][1], row["size"][2]),
-					String(row.get("tint", "plain")), true)
-			"post":
-				_build_post(row)
-			"prop", "runner":
-				var spot := Node3D.new()
-				spot.name = String(row["id"])
-				add_child(spot)
-				spot.position = Vector3(row["at"][0], row["at"][1], row["at"][2])
-				spot.rotation.y = deg_to_rad(float(row.get("yaw_deg", 0.0)))
-				if row.has("solid"):
-					var size := Vector3(row["solid"][0], row["solid"][1], row["solid"][2])
-					_box(spot, Vector3.UP * size.y * 0.5, size, "plain", true)
-			"crane":
-				var crane := GantryCrane.new()
-				crane.name = String(row["id"])
-				add_child(crane)
-				crane.setup(row, player, _box)
-				_cranes[String(row["id"])] = crane
+		if row["kind"] == "channel":
+			_paths[row["id"]] = PipeSweep.frames(row)
+		_to_build.append(row)
+
+
+func build_a_row() -> bool:
+	if _to_build.is_empty():
+		return false
+	_build_row(_to_build.pop_front())
+	return true
+
+
+## `ground` is the park's own from here on.
+func finish(ground: Callable) -> void:
+	while build_a_row():
+		pass
+	_ground = ground
 	ClearViewProps.mark(self)
-	_rows = rows
 	add_to_group(GROUP)
-	built.emit(rows, ground)
+	built.emit(_rows, ground)
+
+
+func _build_row(row: Dictionary) -> void:
+	match row["kind"]:
+		"channel":
+			_build_channel(row, _paths)
+		"kicker":
+			_build_kicker(row)
+		"pipe":
+			_build_pipe(row)
+		"board":
+			var holder := Node3D.new()
+			holder.name = String(row["id"])
+			add_child(holder)
+			holder.position = Vector3(row["at"][0], row["at"][1], row["at"][2])
+			holder.rotation.y = deg_to_rad(float(row.get("yaw_deg", 0.0)))
+			_box(holder, Vector3.ZERO, Vector3(row["size"][0], row["size"][1], row["size"][2]),
+				String(row.get("tint", "plain")), true)
+		"post":
+			_build_post(row)
+		"prop", "runner":
+			var spot := Node3D.new()
+			spot.name = String(row["id"])
+			add_child(spot)
+			spot.position = Vector3(row["at"][0], row["at"][1], row["at"][2])
+			spot.rotation.y = deg_to_rad(float(row.get("yaw_deg", 0.0)))
+			if row.has("solid"):
+				var size := Vector3(row["solid"][0], row["solid"][1], row["solid"][2])
+				_box(spot, Vector3.UP * size.y * 0.5, size, "plain", true)
+		"crane":
+			var crane := GantryCrane.new()
+			crane.name = String(row["id"])
+			add_child(crane)
+			crane.setup(row, _player, _box)
+			_cranes[String(row["id"])] = crane
 
 
 ## What it was built from, as `built` gives it.
@@ -217,6 +240,11 @@ func open_lid(id: String) -> void:
 ## The ball it was built for.
 func rider() -> Node3D:
 	return _player
+
+
+## Who gets the scrap a shattered kicker pays.
+func payer() -> Object:
+	return _run
 
 
 ## The channel a ball at `ball` rolls in, or nothing.
