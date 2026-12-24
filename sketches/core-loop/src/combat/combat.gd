@@ -152,8 +152,9 @@ const RANGE_MID_M := 16.0
 const RANGE_NEAR_SQ := RANGE_NEAR_M * RANGE_NEAR_M
 const RANGE_MID_SQ := RANGE_MID_M * RANGE_MID_M
 
-# A laid lane stands for seconds over the ground: its edge says where, so the fill stays faint.
-const LAID_TINT := 0.3
+# A laid strip that stands shorter than this wears no ticks: they would only flash by as beads.
+const TICKED_LIFE_S := 1.0
+const CANNON_BRACKET_M := 3.0
 
 var ctx
 var fleet
@@ -551,6 +552,7 @@ func setup(ctx_ref) -> void:
 		"cannon_lane_charge": {"on_body": _cannon_line_body, "on_world": _cannon_line_world, "geometry": _cannon_line_geometry},
 	}
 	ctx.player.line_load_of = line_load
+	ctx.player.indicator.ground_at = _mark_ground
 	ultimate = KestKit.new()
 	add_child(ultimate)
 	ultimate.setup(ctx, self)
@@ -2675,9 +2677,12 @@ func _weapon_hit() -> float:
 
 func _lay_strip(item: String, from: Vector3, to: Vector3, width: float, damage: float, life: float, knock: float) -> Dictionary:
 	_verb_serial += 1
+	var shape: Dictionary = ctx.player.my_strike({"kind": "line", "from": from, "to": to, "width": width})
+	if life < TICKED_LIFE_S:
+		shape.erase("ticks")
 	var strip := {"item": item, "layer": "verb_strip_%d" % _verb_serial, "damage": damage, "knock": knock,
 		"until": _clock + life, "struck": {}, "hits": 0, "source": "item_proc", "bits": 0,
-		"shape": ctx.player.yours({"kind": "line", "from": from, "to": to, "width": width, "tint": LAID_TINT})}
+		"shape": shape}
 	ctx.player.indicator.set_shape(strip["layer"], strip["shape"])
 	_strips.append(strip)
 	_strike_strip(strip)
@@ -3848,12 +3853,14 @@ func _ground_under(at: Vector3) -> Vector3:
 
 var _floor_ray: PhysicsRayQueryParameters3D = null
 var _cannon_ground_cache: Dictionary = {}
+var _mark_ground_cache: Dictionary = {}
 var _cannon_ground_stage := -1
 var _cannon_ground_arena := false
 
 
 func _clear_cannon_ground_cache() -> void:
 	_cannon_ground_cache.clear()
+	_mark_ground_cache.clear()
 
 
 func _floor_at(at: Vector3) -> Vector3:
@@ -3999,7 +4006,7 @@ func _sync_cannon_ground_cache() -> void:
 	if st != _cannon_ground_stage or arena != _cannon_ground_arena:
 		_cannon_ground_stage = st
 		_cannon_ground_arena = arena
-		_cannon_ground_cache.clear()
+		_clear_cannon_ground_cache()
 
 
 func _cannon_ground(p: Vector3) -> float:
@@ -4013,6 +4020,17 @@ func _cannon_ground(p: Vector3) -> float:
 		_cannon_ground_cache.clear()
 	_cannon_ground_cache[key] = y
 	return y
+
+
+# The same floor for the drawn marks, remembered apart: what is drawn may never move what a shot reads.
+func _mark_ground(p: Vector3) -> float:
+	_sync_cannon_ground_cache()
+	var key := Vector3i(roundi(p.x * 2.0), roundi(p.y * 0.5), roundi(p.z * 2.0))
+	if not _mark_ground_cache.has(key):
+		if _mark_ground_cache.size() >= 4096:
+			_mark_ground_cache.clear()
+		_mark_ground_cache[key] = _cannon_floor_y(p + Vector3.UP)
+	return _mark_ground_cache[key]
 
 
 func _cannon_ground_many(points: PackedVector2Array, ref_y: float) -> PackedFloat64Array:
@@ -4287,8 +4305,10 @@ func _step_cannon_paint() -> void:
 	var lane_shape := {"kind": "line", "from": from, "to": to, "full_to": to, "width": half * 2.0,
 		"color": color, "ticks": "lane", "fill": 1.0 if stage == WeaponDriver.SHOT_RAIL else 0.5}
 	var offset := side * (half + bracket_gap)
-	var left_bracket := {"kind": "line", "from": from + offset, "to": to + offset, "width": 0.24, "color": color, "fill": 1.0}
-	var right_bracket := {"kind": "line", "from": from - offset, "to": to - offset, "width": 0.24, "color": color, "fill": 1.0}
+	# The brackets close in where the shot lands, away from the ball.
+	var bracket_from := to - heading * CANNON_BRACKET_M
+	var left_bracket := {"kind": "line", "from": bracket_from + offset, "to": to + offset, "width": 0.24, "color": color, "fill": 1.0}
+	var right_bracket := {"kind": "line", "from": bracket_from - offset, "to": to - offset, "width": 0.24, "color": color, "fill": 1.0}
 	ctx.player.indicator.set_shape("cannon_paint", lane_shape)
 	ctx.player.indicator.set_shape("cannon_bracket_l", left_bracket)
 	ctx.player.indicator.set_shape("cannon_bracket_r", right_bracket)
@@ -6306,7 +6326,9 @@ func _on_threat_rose(tier: int) -> void:
 	director.request_arrivals(reserves[tier - 1], 1, Vector2(ball.x, ball.z), Vector2(heading.x, heading.z))
 
 
-func _on_stage_entered(_stage: int, _retry: bool) -> void:
+func _on_stage_entered(stage: int, _retry: bool) -> void:
+	if ctx.stages != null:
+		ctx.player.indicator.lie_on(String(ctx.stages.of(stage).get("map", "")))
 	_reinforcement_tier = 0
 	_start_attempt()
 	churn.reset()
