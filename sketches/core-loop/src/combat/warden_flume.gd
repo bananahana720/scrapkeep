@@ -48,6 +48,7 @@ const SKIRT_RINGS: Array[Vector2] = [Vector2(8.0, -1.0), Vector2(8.0, 3.0), Vect
 const THUD_SPEED := 6.0
 const Pressure := preload("res://src/combat/flume_pressure.gd")
 const Augments := preload("res://src/movement/augments.gd")
+const NearLens := preload("res://src/combat/near_lens.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 
@@ -167,6 +168,8 @@ func _stand(w) -> void:
 	_skirt = StaticBody3D.new()
 	_skirt.name = "PumpSkirt"
 	_skirt.top_level = true
+	# To the lens the pump is a machine with rules of its own, and no building.
+	_skirt.set_meta(NearLens.OWN_RULE, true)
 	_skirt.collision_layer = Augments.WORLD_MASK
 	_skirt.collision_mask = 0
 	_skirt.physics_material_override = PhysicsMaterial.new()
@@ -194,6 +197,16 @@ static func houses(at: Vector3) -> bool:
 		if at.y >= low.y and at.y <= high.y:
 			return out < remap(at.y, low.y, high.y, low.x, high.x)
 	return false
+
+
+# How far a place, measured from the middle of the pump on the floor, is outside the skin of the drawn housing. Below 0: in it.
+static func off_housing(at: Vector3) -> float:
+	var out := Vector2(Vector2(at.x, at.z).length(), at.y)
+	var off := out.y - HOUSING_RINGS[-1].y
+	for i in HOUSING_RINGS.size() - 1:
+		var along := (HOUSING_RINGS[i + 1] - HOUSING_RINGS[i]).normalized()
+		off = maxf(off, (out - HOUSING_RINGS[i]).dot(Vector2(along.y, -along.x)))
+	return off
 
 
 func bind_pump(view) -> void:

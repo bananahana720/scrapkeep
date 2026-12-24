@@ -4,6 +4,7 @@ extends RefCounted
 # player would see its dark inside or a bare wall and not the ball. So such a building is not drawn, as rock is not
 # drawn from behind. Its shadow stays. The lens, the aim and what is solid stay as they are.
 
+const NearLens := preload("res://src/combat/near_lens.gd")
 const WORLD_BIT := 1
 # Smaller than this it is a thing the lens looks past, larger than this no single building.
 const LEAST := Vector3(3.0, 2.5, 3.0)
@@ -138,7 +139,8 @@ func _hides(space: PhysicsDirectSpaceState3D, found: Dictionary, eye: Vector3, b
 # The building a solid piece belongs to: the highest node over it that is still one building in size. Kept, so each
 # piece is looked at once.
 func _building_of(body: Object) -> Dictionary:
-	if not body is StaticBody3D:
+	# A machine that opens at the lens by its own rule is no building.
+	if not body is StaticBody3D or body.get_meta(NearLens.OWN_RULE, false):
 		return {}
 	var id := body.get_instance_id()
 	if not _known.has(id):
