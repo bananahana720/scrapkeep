@@ -13,6 +13,8 @@ const CUT: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 1), Vector2i(1, 0), Ve
 # The solid wall of a trough that is ridden has this many facets for each drawn one. On the drawn ones alone a fast ball
 # that climbs a bend lost over 1 m/s at an edge.
 const SOLID_CUT := 3
+# Beside the flat floor the curve sets in within a few degrees, so the two drawn facets there get this many times more.
+const FLOOR_CUT := 2
 # The bridge that breaks keeps the drawn facets. Over this far on both sides of it the finer ones straighten into them, or
 # there would be a lip of 5 cm across the ball's way.
 const SEAM_M := 12.0
@@ -350,6 +352,16 @@ func inner_side() -> int:
 	return 0 if lean(spans[break_span - 1].x) > 0.0 else 1
 
 
+# Where the points of a ring lie, counted in drawn facets from the left rim. With `cut` each facet is that many.
+static func _steps(cut: int) -> PackedFloat32Array:
+	var out := PackedFloat32Array([0.0])
+	for k in PROFILE:
+		var parts := cut * (FLOOR_CUT if cut > 1 and (k == PROFILE / 2 - 1 or k == PROFILE / 2) else 1)
+		for i in range(1, parts + 1):
+			out.append(k + float(i) / parts)
+	return out
+
+
 # With `cut` each facet is that many, on the same curve.
 func ring(d: float, cut := 1) -> PackedVector3Array:
 	var arc := arcs(d)
@@ -357,18 +369,19 @@ func ring(d: float, cut := 1) -> PackedVector3Array:
 	var at := line.at(d)
 	var side := line.side(d)
 	var out := PackedVector3Array()
-	for k in PROFILE * cut + 1:
-		var a := _angle(d, float(k) / cut, arc)
+	var steps := _steps(cut)
+	for k in steps:
+		var a := _angle(d, k, arc)
 		out.append(at + side * (radius * sin(a) + floor_half * clampf(a / 0.12, -1.0, 1.0)) + Vector3.UP * radius * (1.0 - cos(a)))
 	if d < mouth_m + APRON_M and not _apron.is_empty():
 		var sunk := 1.0 - smoothstep(mouth_m, mouth_m + APRON_M, d)
 		for k in out.size():
-			out[k].y += lerpf(_apron[k / cut], _apron[mini(k / cut + 1, PROFILE)], float(k % cut) / cut) * sunk
+			out[k].y += lerpf(_apron[int(steps[k])], _apron[mini(int(steps[k]) + 1, PROFILE)], fposmod(steps[k], 1.0)) * sunk
 	var straight := _beside_bridge(d) if cut > 1 else 0.0
 	if straight > 0.0:
 		var drawn := ring(d)
 		for k in out.size():
-			out[k] = out[k].lerp(drawn[k / cut].lerp(drawn[mini(k / cut + 1, PROFILE)], float(k % cut) / cut), straight)
+			out[k] = out[k].lerp(drawn[int(steps[k])].lerp(drawn[mini(int(steps[k]) + 1, PROFILE)], fposmod(steps[k], 1.0)), straight)
 	return out
 
 
@@ -483,7 +496,7 @@ func solid(from: float, to: float, origin := Transform3D.IDENTITY) -> PackedVect
 	var last := inverse * ring(from, SOLID_CUT)
 	for i in range(1, count + 1):
 		var next := inverse * ring(lerpf(from, to, float(i) / count), SOLID_CUT)
-		for k in PROFILE * SOLID_CUT:
+		for k in last.size() - 1:
 			# Past a rim the points of a ring lie on each other.
 			if not (last[k].is_equal_approx(last[k + 1]) and next[k].is_equal_approx(next[k + 1])):
 				out.append_array([last[k], next[k + 1], next[k], last[k], last[k + 1], next[k + 1]])
