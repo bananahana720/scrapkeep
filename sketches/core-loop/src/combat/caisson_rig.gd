@@ -64,8 +64,8 @@ const ASIDE := 0.08
 const PARTS_NEAR := Vector2(14.0, 26.0)
 # From the last blow until he lies still and his lamps are out. So long no card may cover him.
 const FALLS_S := 2.0
-# Beaten, he lies this far to the side of the plate and towards the gates: in the picture, but not before a gate.
-const LIES_AT := Vector2(17.0, -12.0)
+# Beaten, he lies this far to the side of the plate and towards the gates: in the picture, but not before a gate or its name.
+const LIES_AT := Vector2(23.0, -6.0)
 
 var water := Pool.new()
 var lamps := []
@@ -565,9 +565,14 @@ func drain(left: int) -> void:
 	# A rig drained to an earlier phase is a fight again: nothing of the ending runs on.
 	dark = 0.0 if left == 0 else -1.0
 	if left == 0:
-		for fall in falls:
-			fall.holder.queue_free()
-		falls.clear()
+		call_off()
+
+
+# What was still to fall or to spout does not come, and its mark is gone.
+func call_off() -> void:
+	for fall in falls:
+		fall.holder.queue_free()
+	falls.clear()
 
 
 # The last break: every light that was on goes out, one after another, tube by tube and then

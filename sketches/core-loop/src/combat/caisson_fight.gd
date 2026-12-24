@@ -3,6 +3,7 @@ extends RefCounted
 const Enemy := preload("res://src/combat/enemy.gd")
 const Rig := preload("res://src/combat/caisson_rig.gd")
 const Cage := preload("res://src/combat/caisson_cage.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const HordeCover := preload("res://src/combat/horde_cover.gd")
 const Objectives := preload("res://src/core/objectives.gd")
 
@@ -59,6 +60,8 @@ const FREE_S := 0.4
 # How near to a tube's wall the ball's way may pass, and how far inside its own mouth the way may end.
 const WALL_M := 2.5
 const OWN_MOUTH_M := 6.0
+# While he is open the machines of his bowl start nothing: asked again every tick, this long at a time.
+const QUIET_S := 0.2
 # So long after a blow that broke him the ball may still lean on him without being told no.
 const AFTER_BREAK_S := 0.6
 
@@ -87,6 +90,8 @@ var _mark_at := Vector3.INF
 var _mark_for := -1
 var _look_in := 0.0
 var _free_for := 0.0
+# False leaves the marks where they lie, for the proof that they lay in the way.
+var clears_open := true
 var _warden
 var _since_break := INF
 var _age := 0.0
@@ -348,6 +353,7 @@ func step(warden, delta: float) -> void:
 	_last = ball
 	if riding < 0 and flying < 0:
 		_floor(warden, ball, speed, delta)
+	_clear_way(warden)
 	_lamped = _lamped or lit >= 0
 	_point_out(ball, warden.target.planar_velocity())
 	_look_ahead(ball, delta)
@@ -358,6 +364,19 @@ func step(warden, delta: float) -> void:
 	rig.beckon(wants_knock())
 	if not warden.staggered():
 		warden.show_guard(0.75 if riding >= 0 else (0.45 if lit >= 0 else 0.0))
+
+
+# The way to the open Warden is free: what was about to fall or to spout there is called off, and no machine of his bowl
+# strikes or begins to. It holds from just before the ball leaves the lit tube, so nobody is hit for being early.
+func _clear_way(warden) -> void:
+	if not clears_open or not (warden.staggered() or (riding >= 0 and way_out)):
+		return
+	rig.call_off()
+	AttackBudget.hold_new(QUIET_S)
+	for foe in rig.get_tree().get_nodes_in_group("enemy"):
+		if foe != warden and foe is Enemy and not foe.is_dead() and foe.is_telegraphing() \
+				and ((foe.global_position - centre) * Vector3(1, 0, 1)).length() <= bowl.x + BANK_BEYOND:
+			foe.break_attack()
 
 
 # The first choice is the mouth the ball is heading for. From then on the mark moves only for a ball that is clearly at the
@@ -425,7 +444,7 @@ func _floor(warden, ball: Vector3, speed: float, delta: float) -> void:
 	if distance > 60.0:
 		return
 	_next_mark -= delta
-	if _next_mark <= 0.0 and distance < 47.0 and (_left < 4 or lit >= 0):
+	if _next_mark <= 0.0 and distance < 47.0 and (_left < 4 or lit >= 0) and not (clears_open and warden.staggered()):
 		_mark(warden, ball)
 	if _left > 1 and speed < 7.0:
 		_nest += delta

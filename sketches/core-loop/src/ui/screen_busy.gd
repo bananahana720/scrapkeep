@@ -192,7 +192,7 @@ func _carried() -> bool:
 func held_back() -> bool:
 	if riding():
 		return true
-	return is_inside_tree() and get_tree().get_nodes_in_group(ScreenCards.FALLING).any(func(node): return node.falling())
+	return is_inside_tree() and ScreenCards.falls(get_tree())
 
 
 func _hush() -> void:
