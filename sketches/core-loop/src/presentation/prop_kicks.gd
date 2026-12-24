@@ -99,7 +99,8 @@ func index(instances: Array, eligible: Callable, views: Array) -> void:
 	clear()
 	var by_key := {}
 	for inst: Dictionary in instances:
-		if not eligible.call(inst):
+		var fits: bool = eligible.call(inst)
+		if not fits:
 			continue
 		var id := _props.size()
 		_props.append({"inst": inst, "slots": [], "base": place_of(inst), "mode": mode_of(inst), "kind": String(inst["kind"]),
@@ -107,19 +108,21 @@ func index(instances: Array, eligible: Callable, views: Array) -> void:
 			"height": float(inst["height"]), "reach": clampf(float(inst["height"]) * 0.4, 0.35, 1.0)})
 		by_key[key_of(inst["pos"])] = id
 	for view in views:
-		if not view is MultiMeshInstance3D or not view.has_meta("dress_members") or view.multimesh == null:
+		var dressed: bool = view is MultiMeshInstance3D and view.has_meta("dress_members") and is_instance_valid(view.multimesh)
+		if not dressed:
 			continue
 		var members: Array = view.get_meta("dress_members")
 		for i in members.size():
 			var id = by_key.get(key_of(members[i]["pos"]))
-			if id != null:
-				if _props[id]["slots"].is_empty() and view.multimesh.mesh != null:
+			if typeof(id) != TYPE_NIL:
+				if _props[id]["slots"].is_empty() and view.multimesh.mesh:
 					_props[id]["box"] = view.multimesh.mesh.get_aabb()
 				_props[id]["slots"].append([view.multimesh, i])
 	for id in _props.size():
 		if _props[id]["slots"].is_empty():
 			continue
-		if _props[id]["mode"] == "tip" and not _can_tip(_props[id]):
+		var mode: String = _props[id]["mode"]
+		if mode == "tip" and not _can_tip(_props[id]):
 			_props[id]["mode"] = "shove"
 		var at: Vector3 = _props[id]["base"].origin
 		var cell := _cell(at.x, at.z)

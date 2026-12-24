@@ -15,6 +15,8 @@ const BossDouble := preload("res://tests/doubles/spine_boss_double.gd")
 
 const APPROACH := 16.0
 const APPROACH_SPEED := 20.0
+# A gate takes nothing until it has stood drawn for its READY_S, so the ball rolls at it again after this many ticks.
+const GATE_RETRY := 120
 const DROP := 14.0
 const WARDEN_EYE := 3.0
 const FLOOR_FLAT := 0.35
@@ -121,6 +123,10 @@ func _step() -> void:
 				_double.strike(flow.warden, "ram", RAM)
 			else:
 				_phase = "to_gates"
+		"approach":
+			_wait += 1
+			if _wait >= GATE_RETRY and _game.build.gates.is_open():
+				_approach(_game.build.gates.offers[0])
 		"summary":
 			_finish()
 
@@ -156,7 +162,12 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 func _on_offered(offers: Array) -> void:
 	if _phase != "break" and _phase != "to_gates":
 		return
-	var offer: Dictionary = offers[0]
+	_approach(offers[0])
+	if _game.run.stage == 3:
+		_game.events.run_ended.connect(func(_won: bool): _phase = "summary")
+
+
+func _approach(offer: Dictionary) -> void:
 	var facing: Vector3 = offer["facing"]
 	var start: Vector3 = offer["at"] - facing * APPROACH
 	var at: Vector3 = _game.ctx.terrain.drop_point(start.x, start.z, 1.05)
@@ -165,8 +176,7 @@ func _on_offered(offers: Array) -> void:
 	_game.camera.snap(facing)
 	_source.hold = {"move": Vector2(0.0, 1.0)}
 	_phase = "approach"
-	if _game.run.stage == 3:
-		_game.events.run_ended.connect(func(_won: bool): _phase = "summary")
+	_wait = 0
 
 
 func _finish() -> bool:
