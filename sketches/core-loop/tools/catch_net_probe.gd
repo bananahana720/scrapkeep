@@ -157,7 +157,9 @@ func _run() -> void:
 	if ways or toward or grid:
 		_make_plan()
 		count = plan.size()
-		print("PLAN %d %d" % [goal_deck, count])
+		# The landmark's deck, how many balls, the middle arch and the way out through it.
+		var arch: Vector2 = terrain.map().landing_places().gate
+		print("PLAN ", JSON.stringify([goal_deck, count, arch.x, arch.y, arch.x - terrain.map().landmark.x, arch.y - terrain.map().landmark.z]))
 	var trials := []
 	for i in mini(only.size() if only else count, POOL):
 		var player := PlayerBall.new()

@@ -5,7 +5,8 @@ extends SceneTree
 #   - a ball that last rolled on any other deck is not thrown onto the landmark's, slow or fast, along the park's road or
 #     toward the landmark, in both parks with a net and at 60, 90 and 120 Hz;
 #   - a ball that last rolled on the landmark's deck comes back to it: a slow one on whatever side it left, a fast one that
-#     flew out past the arches. A fast one that flies back toward the park keeps its own way, but while the landmark's fight runs it comes back too;
+#     left it beyond the line of arches. Any other fast one keeps its own way, but while the landmark's fight runs it
+#     comes back too;
 #   - on the third fall in a row between decks it knows, a ball may go over.
 # tools/catch_net_probe.gd flies the real ball off the real decks. tests/catch_net_test.gd holds how falls are counted.
 # Planted fault: `-- --plant-no-spared-deck` flies them with a net that treats the landmark's deck like any other; it must fail.
@@ -20,8 +21,6 @@ const WALL_S := 170.0
 const CHILDREN := 4
 const LEAST_THROWN := 40
 const SLOW := 14.0
-# Out past the arches is within so many degrees of straight on.
-const PAST_ARCHES_DEG := 50.0
 
 var _t := T.new("net_back_into_park_test")
 
@@ -60,26 +59,26 @@ func _judge(what: String, result: Dictionary) -> void:
 	_t.check("%s: the net threw balls of all kinds" % what, thrown[0].size() >= LEAST_THROWN and thrown[1].size() >= LEAST_THROWN, "%d and %d" % [thrown[0].size(), thrown[1].size()])
 	_none("%s: from another deck none lands on the landmark's" % what, thrown[0].filter(func(f: Array) -> bool: return f[21] == goal))
 	var slow: Array = thrown[1].filter(func(f: Array) -> bool: return f[4] <= SLOW)
-	var past: Array = thrown[1].filter(func(f: Array) -> bool: return f[4] > SLOW and absf(f[5]) < PAST_ARCHES_DEG)
+	var past: Array = thrown[1].filter(func(f: Array) -> bool: return f[4] > SLOW and Vector2(f[2] - thrown[4][2], f[3] - thrown[4][3]).dot(Vector2(thrown[4][4], thrown[4][5])) > 0.0)
 	_t.check("%s: balls left the landmark's deck both ways" % what, slow.size() > 0 and past.size() > 0, "%d slow, %d past the arches" % [slow.size(), past.size()])
 	_none("%s: a slow ball off the landmark's deck comes back to it" % what, slow.filter(func(f: Array) -> bool: return f[21] != goal))
 	_none("%s: so does a fast one out past the arches" % what, past.filter(func(f: Array) -> bool: return f[21] != goal))
 
 
-# The falls off other decks, those off the landmark's, that deck's number, and whether every planned ball stands on a deck.
+# The falls off other decks, those off the landmark's, that deck's number, whether every planned ball stands on a deck, and
+# the probe's PLAN line.
 func _thrown(result: Dictionary) -> Array:
 	var falls := []
-	var goal := -1
-	var planned := -1
+	var plan := [-1, -1, 0.0, 0.0, 0.0, 0.0]
 	for line in String(result["log"]).split("\n"):
 		if line.begins_with("PLAN "):
-			goal = int(line.get_slice(" ", 1))
-			planned = int(line.get_slice(" ", 2))
+			plan = JSON.parse_string(line.trim_prefix("PLAN "))
 		elif line.begins_with("DROP "):
 			falls.append(JSON.parse_string(line.trim_prefix("DROP ")))
-	var whole: bool = goal >= 0 and falls.size() == planned and falls.all(func(f: Array) -> bool: return f[7] == "deck")
+	var goal := int(plan[0])
+	var whole: bool = goal >= 0 and falls.size() == int(plan[1]) and falls.all(func(f: Array) -> bool: return f[7] == "deck")
 	var thrown := falls.filter(func(f: Array) -> bool: return f.size() > 21 and f[8] > 0)
-	return [thrown.filter(func(f: Array) -> bool: return f[20] != goal), thrown.filter(func(f: Array) -> bool: return f[20] == goal), goal, whole]
+	return [thrown.filter(func(f: Array) -> bool: return f[20] != goal), thrown.filter(func(f: Array) -> bool: return f[20] == goal), goal, whole, plan]
 
 
 func _none(what: String, bad: Array) -> void:
