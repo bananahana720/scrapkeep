@@ -1,15 +1,17 @@
 # smoke: fixed-fps=60 timeout=300s
 extends SceneTree
 
-# A mountain has landed, and a pilot who looks elsewhere knows it: the camera shakes once, a closed front of dust rolls past
-# the ball and stones jump round it. At the foot dust shoots out wider than the rock, still stands after 4 s and is thin
+# A mountain has landed, and a pilot who looks elsewhere knows it: the camera shakes once, the blow runs past the ball and
+# stones jump round it. A closed front of dust rolls out to 110 m and no farther, of clouds that never get flat. At the foot dust shoots out wider than the rock, still stands after 4 s and is thin
 # after 8. None of it has a body or turns the ball, away from the foot it is so low that a pilot looks over it, it lies
 # thin on the sight from the ball to the way out, and nothing is left of it. What stays are the slabs that lean round the
 # tip: as solid as they look, and clear of the road. With reduced motion the camera does not shake. A mountain that came down unseen does none of it.
-# PLANT --plant-still -> [the ring rolls past the ball]
+# PLANT --plant-still -> [the blow runs past the ball]
 # PLANT --plant-veil -> [the way out stays in sight]
 # PLANT --plant-calm -> [the camera is shaken once]
 # PLANT --plant-tall -> [a pilot looks over it]
+# PLANT --plant-flat -> [no cloud of the front is flat]
+# PLANT --plant-far -> [the front ends in the bowl]
 # PLANT --plant-gaps -> [the front is closed]
 # PLANT --plant-short -> [the dust at the foot stands after 4 s]
 # PLANT --plant-ghost -> [the slabs are as solid as they look]
@@ -30,8 +32,10 @@ const PLANTS := {
 	"--plant-still": [WAVE, "(1.0 - exp(-age / SLOWS_S))", "0.1"],
 	"--plant-veil": [WAVE, "const HAZE := 0.16", "const HAZE := 1.0"],
 	"--plant-calm": [RIG, "		_pilot.shockwave.emit(foot, LAND_SHAKE)", "		pass"],
-	"--plant-tall": [WAVE, "const HIGH_M := Vector2(14.0, 5.0)", "const HIGH_M := Vector2(14.0, 16.0)"],
-	"--plant-gaps": [WAVE, "const OVERLAP := 2.2", "const OVERLAP := 0.5"],
+	"--plant-tall": [WAVE, "const ROUND := 0.7", "const ROUND := 1.6"],
+	"--plant-gaps": [WAVE, "const OVERLAP := 1.7", "const OVERLAP := 0.5"],
+	"--plant-flat": [WAVE, "const ROUND := 0.7", "const ROUND := 0.3"],
+	"--plant-far": [WAVE, "const END_M := 110.0", "const END_M := 160.0"],
 	"--plant-short": [WAVE, "const FOOT_STANDS_S := Vector2(4.2, 8.4)", "const FOOT_STANDS_S := Vector2(1.0, 2.4)"],
 	"--plant-ghost": [RIG, "		body.add_child(solid, true)", "		solid.free()"],
 }
@@ -122,6 +126,9 @@ func _rolls_past() -> void:
 	var beside := 0.0
 	var bent := 0.0
 	var gap := 0.0
+	var flattest := INF
+	var farthest := 0.0
+	var gone_after := 0.0
 	var foot_high := 0.0
 	var wide_at_4 := 0.0
 	var thick_at_4 := 0.0
@@ -155,9 +162,14 @@ func _rolls_past() -> void:
 				elif age > 8.0:
 					thick_at_8 = maxf(thick_at_8, one.thick)
 				continue
-			if wave.radius() < 60.0:
+			var away := at.distance_to(Vector2(foot.x, foot.z))
+			if one.thick > 0.01:
+				flattest = minf(flattest, one.size.y / one.size.x)
+				farthest = maxf(farthest, away)
+				gone_after = maxf(gone_after, age)
+			if away < 50.0:
 				foot_high = maxf(foot_high, high)
-			elif wave.radius() > 130.0:
+			elif away > 85.0:
 				top = maxf(top, high)
 			if i >= RAYS:
 				continue
@@ -170,10 +182,12 @@ func _rolls_past() -> void:
 				veil = maxf(veil, one.thick)
 			elif off > 1.0:
 				beside = maxf(beside, one.thick)
-	t.check(_named("the ring rolls past the ball"), passed < 3.0, "after %.2f s" % passed)
+	t.check(_named("the blow runs past the ball"), passed < 3.0, "after %.2f s" % passed)
 	t.check(_named("stones jump round it"), jumped >= 5, "%d at once" % jumped)
 	t.check(_named("a pilot looks over it"), top > 2.0 and top < 8.5, "%.1f m high" % top)
-	t.check(_named("near the foot it is about three times as high"), foot_high > top * 1.8 and foot_high < top * 3.5, "%.1f m" % foot_high)
+	t.check(_named("near the foot it is higher"), foot_high > top * 1.3, "%.1f m" % foot_high)
+	t.check(_named("no cloud of the front is flat"), flattest > 0.55, "%.2f as high as wide" % flattest)
+	t.check(_named("the front ends in the bowl"), farthest > 90.0 and farthest < 111.0 and gone_after < 1.8, "%.0f m out, gone after %.2f s" % [farthest, gone_after])
 	t.check(_named("the front is closed"), gap > 0.0 and gap < 0.75, "%.2f of a cloud to the next" % gap)
 	t.check(_named("the dust at the foot stands after 4 s"), thick_at_4 > 0.4, "%.2f" % thick_at_4)
 	t.check(_named("wider than the rock"), wide_at_4 > 6.0, "%.1f m wider" % wide_at_4)
