@@ -738,6 +738,8 @@ func resume_run() -> bool:
 	_taken_part = ""
 	ctx.events.run_started.emit(chosen.id)
 	ctx.run.from_entrance_doc(doc)
+	if _world_module() != null:
+		_world_module().owe_picks(doc.get("owed_picks"))
 	if doc.has("codex_run") and ctx.get("codex") != null:
 		ctx.codex.resume_marks(doc.codex_run)
 	if store is RunStore:
@@ -751,6 +753,7 @@ func resume_run() -> bool:
 	if ctx.build != null and ctx.build.has_method("sync_relics"):
 		ctx.build.sync_relics()
 	_take_up_tool()
+	_take_up_charge(doc)
 	_apply_tree_picks()
 	var p: Array = doc["entry_velocity"]
 	if ctx.run.cleared:
@@ -844,6 +847,7 @@ func _take_up(held: Dictionary) -> void:
 	if ctx.build != null and ctx.build.has_method("sync_relics"):
 		ctx.build.sync_relics()
 	_take_up_tool()
+	_take_up_charge(held.now.run)
 	_apply_tree_picks()
 	if ctx.build != null:
 		ctx.build.recompute(true)
@@ -860,7 +864,15 @@ func _entrance_doc(launch_velocity = null) -> Dictionary:
 	var tree = _tree()
 	var doc: Dictionary = ctx.run.to_entrance_doc(tree) if launch_velocity == null else ctx.run.to_cleared_doc(tree, launch_velocity)
 	_add_run_marks(doc)
+	# Inside a park the park's own list has them (world.gd PICKS).
+	if _world_module() != null:
+		doc["owed_picks"] = _world_module().owed_picks()
 	return doc
+
+
+func _world_module():
+	var world = ctx.root.get("world") if ctx.root != null else null
+	return world if world != null and world.has_method("owe_picks") else null
 
 
 func _add_run_marks(doc: Dictionary) -> void:
@@ -870,6 +882,8 @@ func _add_run_marks(doc: Dictionary) -> void:
 		doc["lamps"] = ctx.lamps.kept()
 	if _active_rack() != null:
 		doc[HELD_TOOL] = _active_rack().now()
+	if _charge() != null:
+		doc["ultimate_charge"] = _charge().value
 
 
 # The rack holds it from here on; the run's own page must not go on saying what was held once.
@@ -877,6 +891,17 @@ func _take_up_tool() -> void:
 	if _active_rack() != null:
 		_active_rack().take_up(ctx.run.extra.get(HELD_TOOL))
 	ctx.run.extra.erase(HELD_TOOL)
+
+
+func _take_up_charge(doc: Dictionary) -> void:
+	if _charge() != null:
+		_charge().take_up(float(doc.get("ultimate_charge", 0.0)))
+
+
+# The meter of the pilot's big move, null where nothing has fitted one.
+func _charge():
+	var abilities = ctx.player.get("abilities") if ctx.player != null else null
+	return abilities.meter if abilities != null else null
 
 
 func _active_rack():
@@ -903,6 +928,9 @@ func _apply_tree_picks() -> void:
 	tree.restore_turns(ctx.run.craft_turns)
 	tree.replaying = true
 	for id in saved:
+		# Continuing inside a park comes here twice, from the entrance and from the park's own page.
+		if id in tree.picks:
+			continue
 		var picked_ok: bool = tree.pick(id)
 		if not picked_ok and ctx.tuning.world_one() and not tree.world_one and tree.picks.size() < int(upgrade_tree.call("depth_cap", 1)):
 			tree.world_one = true
