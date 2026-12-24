@@ -29,7 +29,7 @@ func hold(body: PhysicsBody3D) -> void:
 		_held[id] = {"body": body, "rid": body.get_rid()}
 
 
-func release(body) -> void:
+func release(body, may_set_beside := true) -> void:
 	_purge()
 	if not is_instance_valid(body):
 		return
@@ -39,7 +39,7 @@ func release(body) -> void:
 	if clear_of(body):
 		_end(id)
 	elif not _pending.has(id):
-		_pending[id] = 0.0
+		_pending[id] = 0.0 if may_set_beside else -INF
 
 
 func holding(body) -> bool:

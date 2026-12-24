@@ -673,6 +673,11 @@ func _runs_through(body: Node3D) -> bool:
 	return (gun_silent() or storming() or leaping_at(body)) and body.has_method("lets_through") and body.lets_through()
 
 
+# A machine that never stops a ball says so itself. It is met and struck, and the ball rolls on through it.
+func _gives_way(body: Node3D) -> bool:
+	return body.has_method("gives_way") and body.gives_way()
+
+
 # The body the hook's mark is on; null on bare ground or nothing.
 func hook_marks() -> Node3D:
 	var body = kit.aim.get("body")
@@ -1732,7 +1737,7 @@ func should_bowl_swarm(body: Node3D, speed: float) -> bool:
 
 
 func _can_bowl(body: Node3D) -> bool:
-	if not is_instance_valid(body) or not body.is_in_group("enemy"):
+	if not is_instance_valid(body) or not body.is_in_group("enemy") or _gives_way(body):
 		return false
 	if _runs_through(body):
 		return true
@@ -1756,7 +1761,7 @@ func _step_crush_timers(delta: float) -> void:
 
 
 func _try_crush(body: Node3D) -> void:
-	if _frozen or not body.is_in_group("enemy"):
+	if _frozen or not body.is_in_group("enemy") or _gives_way(body):
 		return
 	var id := body.get_instance_id()
 	if _crushing.has(id):
@@ -2214,11 +2219,12 @@ func touches(other: Node3D) -> bool:
 
 
 # A body that gives way costs the ball nothing: it rolls on through at the speed it came in with. A `way`
-# bends the line it leaves on, and that speed stays.
-func roll_through(body: PhysicsBody3D, way := Vector3.ZERO) -> void:
+# bends the line it leaves on, and that speed stays. A ball still inside after a while is set beside the
+# body, unless `may_set_beside` is off: then it passes through for as long as it takes.
+func roll_through(body: PhysicsBody3D, way := Vector3.ZERO, may_set_beside := true) -> void:
 	var before := pre_contact_velocity()
 	exceptions.hold(body)
-	exceptions.release(body)
+	exceptions.release(body, may_set_beside)
 	if way != Vector3.ZERO:
 		before = way.normalized() * before.length()
 	if way != Vector3.ZERO or before.slide(Vector3.UP).length() > planar_velocity().length() + 0.5:
@@ -2254,7 +2260,7 @@ func _rebounding(enemy: Node3D, before: Vector3, normal: Vector3) -> bool:
 
 # A normal collision keeps Jolt's velocity. Only these contacts choose their own exit.
 func _drives_contact(enemy: Node3D, before: Vector3, normal: Vector3) -> bool:
-	return _stomping(before, normal) or _rebounding(enemy, before, normal) \
+	return _stomping(before, normal) or _rebounding(enemy, before, normal) or _gives_way(enemy) \
 		or should_bowl_swarm(enemy, Vector2(before.x, before.z).length())
 
 
@@ -2302,6 +2308,9 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 		_strike_body(enemy, RAM, planar, -before.dot(normal))
 		_bowl_if_killed(enemy, away, shove)
 		redline.spend(RAM, ball_position(), _landing_force(RAM, planar))
+	# A stomp already leaves upward with its speed.
+	if _gives_way(enemy) and not _stomping(before, normal):
+		roll_through(enemy, Vector3.ZERO, false)
 	if landing:
 		_finish_landing(enemy, closing)
 	smash_landing = null
@@ -2350,7 +2359,7 @@ func _finish_landing(enemy: Node3D, closing: float) -> void:
 
 func _rebounds_off(enemy: Node3D) -> bool:
 	var weight = enemy.get("weight")
-	if _runs_through(enemy):
+	if _runs_through(enemy) or _gives_way(enemy):
 		return false
 	if kit.sprinting and tree.knob("sprint_no_rebound"):
 		return false

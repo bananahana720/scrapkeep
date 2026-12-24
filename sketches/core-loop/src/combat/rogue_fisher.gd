@@ -140,6 +140,11 @@ func in_flight() -> bool:
 	return _airborne
 
 
+# Its body never stops the ball: the ball rolls on through, and only the blow counts.
+func gives_way() -> bool:
+	return true
+
+
 func _physics_process(delta: float) -> void:
 	_update_flash(delta)
 	_pose(delta)
