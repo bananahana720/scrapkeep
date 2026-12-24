@@ -1,0 +1,469 @@
+# smoke: solo timeout=900s fixed-fps=60
+extends SceneTree
+
+# No ball is ever caught in a fight, and no fight goes quiet around a ball.
+#   landing   Every place where the game itself sets the ball down is free, has ground under it, and a ball rolls 10 m
+#             away from it by pushing alone.
+#   pockets   The solid ground of every phase is searched for spots with a low ceiling, a narrow gap or no way back up.
+#             Loose balls are rolled into each at three speeds from eight sides; where one stays, the player's own ball
+#             is put there and tries every stick direction, boost and jump.
+#   silence   A standing ball, in the open, at the edge, beside and on top of things, is attacked within QUIET_S.
+# Without arguments the three boss halls are asked for their landings. `-- --long` runs all rows and all three parts.
+# `-- --rows=dam,mind` and `-- --parts=landing,silence` pick, `--phases=4` one phase.
+# Plants, each must turn its part red: --plant-block, --plant-pocket, --plant-silence.
+#
+# Evidence limit: headless Jolt, no other crews in the park, one class. Each search sees moving machines where they
+# stand at that moment. What answers a ball is a mark, a named attack or a hit, not how it looks.
+
+const Game := preload("res://src/game.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const Harness := preload("res://tests/doubles/module_harness.gd")
+const Ground := preload("res://tests/support/fight_ground.gd")
+const SafeGround := preload("res://src/world/safe_ground.gd")
+const BackPlaces := preload("res://src/world/back_places.gd")
+const Activities := preload("res://src/world/activities.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
+const T := preload("res://tests/support/t.gd")
+
+# world: a boss hall at the end of that world. stage: the Warden fight of that park, whose ground is the circle of
+# `radius` round `at`. `tells` are numbers of the fight's own that rise when it answers the ball and lays no mark.
+const ROWS := [
+	{"id": "mind", "world": 3, "phases": 4, "radius": 46.0, "above": 14.0, "below": 6.0, "tells": []},
+	{"id": "brindle", "world": 1, "phases": 4, "radius": 60.0, "above": 14.0, "below": 6.0, "tells": []},
+	{"id": "waking", "world": 2, "phases": 4, "radius": 36.0, "above": 14.0, "below": 4.0, "tells": []},
+	{"id": "dam", "stage": 1, "at": Vector2(0, 548), "radius": 42.0, "above": 30.0, "below": 20.0,
+		"tells": ["vent.remaining"]},
+	{"id": "flume", "stage": 2, "at": Vector2(230, 480), "radius": 46.0, "above": 30.0, "below": 20.0,
+		"tells": ["pressure.warning", "pressure.spray"]},
+	{"id": "pit", "stage": 3, "at": Vector2(0, 255), "radius": 60.0, "above": 20.0, "below": 20.0, "tells": []},
+	{"id": "sinkhole", "stage": 4, "at": Vector2(0, 388), "radius": 46.0, "above": 20.0, "below": 20.0, "tells": []},
+	{"id": "islands", "stage": 5, "at": Vector2(0, 530), "radius": 80.0, "above": 24.0, "below": 24.0, "tells": []},
+	{"id": "crown", "stage": 6, "at": Vector2(0, 470), "radius": 58.0, "above": 24.0, "below": 24.0, "tells": []},
+]
+const PARTS := ["landing", "pockets", "silence"]
+const SHORT_PARTS := ["landing"]
+const DIRECTIONS := 36
+const FELL_AT := 1.6
+const QUIET_S := 10.0
+const SETTLE_S := 6.0
+const SPEEDS := [5.0, 15.0, 30.0]
+const RUN_UP := 8.0
+const HELD_M := 3.0
+const PARK_LANDINGS := 160
+
+var t := T.new("no_pockets_test")
+var game
+var player
+var source := Intent.Scripted.new()
+var ground: Ground
+var heard := ""
+var findings: Array[String] = []
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _physics_process(_delta: float) -> bool:
+	# The ball outlives whatever it stands in. It is asked where it can be, not how long it lives.
+	if game != null and game.run != null and game.run.hp > 0.0:
+		game.run.hp = game.run.max_hp
+	return false
+
+
+func _run() -> void:
+	if t.refused:
+		return
+	var args := OS.get_cmdline_user_args()
+	var long := "--long" in args
+	var ids := _list(args, "--rows=", ROWS.map(func(row): return row["id"]) if long else ["mind", "brindle", "waking"])
+	var parts := _list(args, "--parts=", PARTS if long else SHORT_PARTS)
+	var only := _list(args, "--phases=", [])
+	game = Game.new()
+	game.test_mode = true
+	game.table = "park"
+	root.add_child(game)
+	while game.flow == null:
+		await physics_frame
+	game.ctx.calm = true
+	game.flow.force_warden = true
+	player = game.player
+	player.source = source
+	game.events.boss_attack_telegraphed.connect(func(id: String, _s: float): _hear("attack " + id))
+	game.events.attack_cued.connect(func(_fight: String, id: String, _s: float): _hear("cue " + id))
+	game.events.player_hit.connect(func(_amount: float, by: String): _hear("hit by " + by))
+	node_added.connect(_on_node)
+	game.flow.press_start()
+	game.flow.choose_class(0)
+	for row in ROWS:
+		if row["id"] in ids:
+			await _row(row, parts, only)
+	print("FINDINGS %d" % findings.size())
+	for line in findings:
+		print("FINDING " + line)
+	game.free()
+	quit(t.verdict())
+
+
+static func _list(args: PackedStringArray, flag: String, otherwise: Array) -> Array:
+	for arg in args:
+		if arg.begins_with(flag):
+			return Array(arg.trim_prefix(flag).split(","))
+	return otherwise
+
+
+func _hear(what: String) -> void:
+	if heard.is_empty():
+		heard = what
+
+
+func _on_node(node: Node) -> void:
+	_ask_mark.call_deferred(node)
+
+
+func _ask_mark(node) -> void:
+	if is_instance_valid(node) and node.is_in_group(Threat.GROUP):
+		_hear("mark " + String(node.name))
+
+
+func _seconds(s: float) -> void:
+	for tick in roundi(s * Engine.physics_ticks_per_second):
+		await physics_frame
+
+
+# --- the fights ---
+
+
+func _row(row: Dictionary, parts: Array, only: Array) -> void:
+	var boss := row.has("world")
+	var stage: int = game.ctx.stages.last_of(row["world"]) if boss else row["stage"]
+	game.flow.enter_stage(stage, Vector3.ZERO, false)
+	for tick in 4000:
+		await physics_frame
+		if tick > 40 and game.ctx.terrain.is_ready(stage):
+			break
+	var arrival: Vector3 = game.run.snapshot_value("entry_position")
+	if boss:
+		game.flow.enter_boss(Vector3.ZERO)
+		arrival = player.ball_position()
+	else:
+		game.flow.open_warden_fight()
+	var phases: int = row["phases"] if boss else game.flow.warden.chunk_count()
+	for phase in range(1, phases + 1):
+		var wanted: bool = only.is_empty() or str(phase) in only
+		if phase > 1:
+			await _next_phase(row, phase)
+			# Parts of the new phase are still coming down: a place can be free now and taken a second later.
+			if wanted and "landing" in parts:
+				await _look(row, phase, ["landing"], arrival, "just begun")
+			await _seconds(SETTLE_S)
+		if not wanted:
+			continue
+		if boss:
+			t.eq("%s stands in phase %d" % [row["id"], phase], int(_fight(row).phase), phase)
+		else:
+			t.eq("%s has lost %d pieces" % [row["id"], phase - 1], phases - game.flow.warden.chunks_left(), phase - 1)
+		await _look(row, phase, parts, arrival)
+
+
+func _fight(row: Dictionary) -> Node:
+	return Harness.module(game, row["world"]) if row.has("world") else game.flow.warden
+
+
+func _next_phase(row: Dictionary, phase: int) -> void:
+	if row.has("world"):
+		_fight(row).jump_to_phase(phase)
+	else:
+		var w = game.flow.warden
+		if not w.receive_strike():
+			w.open_guard(4.0)
+			w.apply_posture_hit({"shatter": true, "take": 1, "dealt": w.max_hp / w.chunk_count()})
+			w.close_guard()
+		player.reset_to(_floor_middle(row) + Vector3(14.0, 2.0, 0.0))
+	await _seconds(0.3)
+
+
+func _floor_middle(row: Dictionary) -> Vector3:
+	if not row.has("world"):
+		return game.ctx.terrain.drop_point(row["at"].x, row["at"].y, 0.0)
+	var module = _fight(row)
+	if row["id"] == "brindle":
+		return module.arena.global_position
+	var at: Vector3 = module.arena_center() if module.has_method("arena_center") else module.pad.global_position
+	at.y = module.floor_y() + module.RESCUE_DEPTH
+	return at
+
+
+func _look(row: Dictionary, phase: int, parts: Array, arrival: Vector3, when := "") -> void:
+	var middle := _floor_middle(row)
+	ground = Ground.new(self, middle, row["radius"])
+	ground.ignore([player.body().get_rid()] as Array[RID])
+	var where := "%s phase %d %s" % [row["id"], phase, when]
+	if "landing" in parts:
+		await _landings(row, where, phase, arrival, middle)
+	if "pockets" in parts:
+		await _pockets(row, where, middle)
+	if "silence" in parts:
+		await _silence(row, where, middle)
+
+
+func _find(kind: String, where: String, at: Vector3, more: String) -> void:
+	findings.append("%s | %s | (%.2f, %.2f, %.2f) | %s" % [kind, where, at.x, at.y, at.z, more])
+
+
+# --- where the game puts the ball ---
+
+
+func _landings(row: Dictionary, where: String, phase: int, arrival: Vector3, middle: Vector3) -> void:
+	var places: Array = _returns(row, middle)
+	if phase == 1:
+		places.append({"at": arrival, "by": "arrival and retry"})
+	if T.plant_active("--plant-block") and not places.is_empty():
+		_block(places[0]["at"])
+	var bad := 0
+	var out := await ground.can_leave(places.map(func(p): return p["at"]))
+	for i in places.size():
+		var at: Vector3 = places[i]["at"]
+		var free := ground.fits(at)
+		var stands := ground.under(at).is_finite()
+		if free and stands and out[i]["ways"] >= 1:
+			continue
+		bad += 1
+		_find("landing", where, at, "%s: free %s %s, ground under it %s, %d of %d ways lead 10 m off, best %.1f m, a ball came to rest at %s"
+			% [places[i]["by"], free, "" if free else ground.names_at(at), stands, out[i]["ways"], Ground.WAYS, out[i]["best"], out[i]["rest"]])
+	var fewest: int = out.reduce(func(least, one): return mini(least, one["ways"]), Ground.WAYS)
+	t.check("%s: the game sets the ball down where it can roll off" % where, bad == 0 and not places.is_empty(),
+		"%d places, %d bad, fewest open ways %d" % [places.size(), bad, fewest])
+
+
+# Every return from outside: a boss is asked for a ball that fell past its rim, a park for every place its net may keep.
+func _returns(row: Dictionary, middle: Vector3) -> Array:
+	var out := []
+	if row.has("world"):
+		var module = _fight(row)
+		for k in DIRECTIONS:
+			var way := Vector3.FORWARD.rotated(Vector3.UP, k * TAU / DIRECTIONS)
+			out.append({"at": module.rescue_point(middle + way * row["radius"] * FELL_AT), "by": "return, fell out at %d deg" % (k * 360 / DIRECTIONS)})
+		out.append({"at": module.rescue_point(middle + Vector3.DOWN * 12.0), "by": "return, fell through the middle"})
+		return out
+	var map = game.ctx.terrain.map()
+	var name := String(map.park["map"])
+	var graph = Activities.shared_graph("res://assets/park/%s/graph.bin" % name)
+	var kept := []
+	for node in graph.disc_nodes(row["at"], row["radius"]):
+		if SafeGround.good(graph, map.play_rect, node):
+			kept.append(Vector2(graph.px[node], graph.pz[node]))
+	for named in BackPlaces.of(name):
+		if named["at"].distance_to(row["at"]) < row["radius"]:
+			kept.append(named["at"])
+	var every := maxi(1, ceili(float(kept.size()) / PARK_LANDINGS))
+	for i in range(0, kept.size(), every):
+		out.append({"at": game.ctx.terrain.drop_point(kept[i].x, kept[i].y), "by": "the park's net"})
+	if map.has_method("net_deck_height"):
+		for k in DIRECTIONS:
+			var at: Vector3 = middle + Vector3.FORWARD.rotated(Vector3.UP, k * TAU / DIRECTIONS) * row["radius"] * 0.5
+			out.append({"at": Vector3(at.x, map.net_deck_height() + Ground.R, at.z), "by": "the net's deck"})
+	return out
+
+
+# --- where a ball stays ---
+
+
+func _pockets(row: Dictionary, where: String, middle: Vector3) -> void:
+	if T.plant_active("--plant-pocket"):
+		_plant_pocket(middle)
+		await _seconds(0.1)
+	ground.scan(middle.y + row["above"], middle.y - row["below"])
+	var found := ground.suspects(middle + Vector3(14.0, 1.0, 0.0))
+	var counts := {}
+	for row_found in found:
+		counts[row_found["why"]] = counts.get(row_found["why"], 0) + 1
+	print("[scan] %s: %d spots, suspects %s" % [where, ground.spots.size(), counts])
+	for row_found in found:
+		print("SUSPECT %s | %s | %s | %d spots | %s" % [where, row_found["why"], row_found["at"], row_found["in"], ground.names_at(row_found["at"])])
+	var held: Array = await _roll_in(found)
+	var caught := 0
+	for one in held:
+		var tries: Dictionary = await _player_leaves(one["rest"])
+		if tries["out"]:
+			print("[left] %s: the player got out of %s by %s" % [where, one["rest"], tries["by"]])
+			continue
+		caught += 1
+		_find("pocket", where, one["rest"], "%s, rolled in from %s at %.0f m/s, between %s; the farthest try moved it %.1f m"
+			% [one["why"], one["from"], one["speed"], ground.names_at(one["rest"]), tries["best"]])
+	t.check("%s: no ball stays caught" % where, caught == 0 and not ground.spots.is_empty(),
+		"%d suspects, %d held a loose ball, %d held the player" % [found.size(), held.size(), caught])
+
+
+# Loose balls into each suspect from eight sides at each speed. Gives one row for each place where one stayed.
+func _roll_in(found: Array[Dictionary]) -> Array:
+	var starts := []
+	for one in found:
+		if one["why"] == "shut":
+			continue
+		var at: Vector3 = one["at"]
+		if one["rim"].is_finite():
+			for speed: float in SPEEDS:
+				starts.append({"from": one["rim"], "to": at, "speed": speed, "why": one["why"]})
+		for k in Ground.WAYS:
+			var way := Vector3.RIGHT.rotated(Vector3.UP, k * TAU / Ground.WAYS)
+			var near := ground.nearest(at - way * RUN_UP)
+			if near < 0 or ground.spots[near].distance_to(at) > RUN_UP * 1.6:
+				continue
+			for speed: float in SPEEDS:
+				starts.append({"from": ground.spots[near], "to": at, "speed": speed, "why": one["why"]})
+	var rests := []
+	var rate := Engine.physics_ticks_per_second
+	for from in range(0, starts.size(), 600):
+		var some := starts.slice(from, from + 600)
+		var balls := []
+		for start in some:
+			var way: Vector3 = (start["to"] - start["from"]) * Vector3(1, 0, 1)
+			balls.append(ground.loose_ball(start["from"], way.normalized() * start["speed"]))
+		for tick in 2 * rate:
+			for i in balls.size():
+				var way: Vector3 = (some[i]["to"] - some[i]["from"]) * Vector3(1, 0, 1)
+				if balls[i].linear_velocity.length() < Ground.PUSH_TOP and tick < rate:
+					balls[i].apply_central_force(way.normalized() * Ground.PUSH * balls[i].mass)
+			await physics_frame
+		for i in balls.size():
+			var at: Vector3 = balls[i].global_position
+			if balls[i].linear_velocity.length() < 1.0 and at.distance_to(some[i]["to"]) < RUN_UP:
+				var known := rests.any(func(r): return r["rest"].distance_to(at) < 1.0)
+				if not known:
+					rests.append(some[i].merged({"rest": at}))
+			balls[i].free()
+	var ways := await ground.can_leave(rests.map(func(r): return r["rest"]), 2.0)
+	var held := []
+	for i in rests.size():
+		if ways[i]["ways"] == 0:
+			held.append(rests[i])
+	return held
+
+
+# The player's own ball with the player's own keys: every stick direction, then boost, then jump with each.
+func _player_leaves(at: Vector3) -> Dictionary:
+	var best := 0.0
+	for keys in [[], ["shift_pressed"], ["jump_pressed"], ["jump_pressed", "shift_pressed"]]:
+		for k in Ground.WAYS:
+			player.reset_to(at)
+			await _seconds(0.2)
+			source.hold = {"move": Vector2.UP.rotated(k * TAU / Ground.WAYS)}
+			for key in keys:
+				source.press[key] = true
+				source.hold[key.replace("pressed", "held")] = true
+			for tick in roundi(1.6 * Engine.physics_ticks_per_second):
+				await physics_frame
+				best = maxf(best, player.ball_position().distance_to(at))
+				if best > HELD_M * 2.0:
+					break
+			source.hold = {}
+			if best > HELD_M * 2.0:
+				return {"out": true, "best": best, "by": "stick %d %s" % [k, keys]}
+	return {"out": false, "best": best, "by": ""}
+
+
+# --- where nothing answers ---
+
+
+func _silence(row: Dictionary, where: String, middle: Vector3) -> void:
+	if T.plant_active("--plant-silence"):
+		_fight(row).process_mode = Node.PROCESS_MODE_DISABLED
+	if ground.spots.is_empty():
+		ground.scan(middle.y + row["above"], middle.y - row["below"])
+	var quiet := 0
+	var longest := 0.0
+	var places := _stands(row, middle)
+	for place in places:
+		var waited: float = await _until_heard(row, place["at"], QUIET_S)
+		print("[stand] %s %s %s: %.1f s, %s" % [where, place["what"], place["at"], waited, heard])
+		longest = maxf(longest, waited)
+		if waited >= QUIET_S:
+			quiet += 1
+			_find("silence", where, place["at"], "standing %s: nothing for %.0f s" % [place["what"], QUIET_S])
+	t.check("%s: a standing ball is answered within %.0f s" % [where, QUIET_S], quiet == 0 and not places.is_empty(),
+		"%d places, %d quiet, longest %.1f s" % [places.size(), quiet, longest])
+
+
+# The middle ground, the edge, the highest spots and the most covered ones.
+func _stands(row: Dictionary, middle: Vector3) -> Array:
+	var out := []
+	for share: Array in [["in the open", 0.35, 3], ["half way out", 0.65, 4], ["at the edge", 0.92, 4]]:
+		for k in share[2]:
+			var way := Vector3.FORWARD.rotated(Vector3.UP, (k + 0.5) * TAU / share[2])
+			var i := ground.nearest(middle + way * row["radius"] * share[1])
+			if i >= 0:
+				out.append({"what": share[0], "at": ground.spots[i]})
+	var high: Array = ground.spots.duplicate()
+	high.sort_custom(func(a, b): return a.y > b.y)
+	var tops := []
+	for at in high:
+		if tops.size() < 2 and tops.all(func(other): return other.distance_to(at) > 12.0):
+			tops.append(at)
+			out.append({"what": "on top", "at": at})
+	var covered := []
+	for at in ground.spots:
+		if covered.size() < 3 and at.distance_to(middle) < row["radius"] * 0.9 and _is_covered(at) \
+				and covered.all(func(other): return other.distance_to(at) > 12.0):
+			covered.append(at)
+			out.append({"what": "under something", "at": at})
+	return out
+
+
+func _is_covered(at: Vector3) -> bool:
+	return ground.under(at + Vector3.UP * 7.0, 5.5).is_finite()
+
+
+func _until_heard(row: Dictionary, at: Vector3, limit: float) -> float:
+	source.hold = {}
+	player.reset_to(at + Vector3.UP * 0.1)
+	await _seconds(0.5)
+	heard = ""
+	var before := _tells(row)
+	var rate := Engine.physics_ticks_per_second
+	for tick in roundi(limit * rate):
+		await physics_frame
+		var now := _tells(row)
+		for i in now.size():
+			if now[i] > before[i] + 0.001:
+				_hear(row["tells"][i])
+		before = now
+		if heard != "":
+			return float(tick) / rate
+	return limit
+
+
+func _tells(row: Dictionary) -> Array:
+	return row["tells"].map(func(path: String) -> float:
+		var from = game.flow.warden.mount_driver
+		for step in path.split("."):
+			from = from.get(step)
+		return float(from))
+
+
+# --- plants ---
+
+
+func _solid(size: Vector3, at: Vector3, tilt := 0.0) -> void:
+	var body := StaticBody3D.new()
+	body.name = "Planted"
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = size
+	body.add_child(shape)
+	root.add_child(body)
+	body.global_position = at
+	body.rotation.x = tilt
+
+
+func _block(at: Vector3) -> void:
+	_solid(Vector3(3, 6, 3), at)
+
+
+# A pen with stairs up its outer side and a drop of 4 m inside: a ball gets in and no hop leads out.
+func _plant_pocket(middle: Vector3) -> void:
+	var at := middle + Vector3(-14.0, 0.0, 0.0)
+	for side in [Vector3.RIGHT, Vector3.LEFT]:
+		_solid(Vector3(3.0, 8.0, 10.0), at + side * 3.5)
+		_solid(Vector3(4.0, 8.0, 3.0), at + side.rotated(Vector3.UP, PI * 0.5) * 3.5)
+	_solid(Vector3(3.0, 4.0, 10.0), at + Vector3.LEFT * 6.5)

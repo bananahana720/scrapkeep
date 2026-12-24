@@ -1,0 +1,277 @@
+extends RefCounted
+# The solid ground of a fight as a ball meets it, asked of the physics world that stands right now.
+#
+# scan() lays a grid over the ground and notes every spot where a ball can lie, on every storey. suspects() reads that
+# list for spots a ball may not leave: a low ceiling, two bodies close together, a floor no hop leads out of.
+# can_leave() then rolls loose balls of the player's size and grip and says from which places they get away.
+
+const Tuning := preload("res://src/movement/tuning.gd")
+
+const R := Tuning.RADIUS
+# World and enemy bodies, as the player's own ball meets them (rigid_ball.gd).
+const MASK := 1 | 4
+# A trimesh floor is never quite smooth, so the asked ball is a little smaller than the real one.
+const SLACK := 0.05
+const STEP := 0.75
+# What a plain hop climbs between two neighbouring spots.
+const HOP := 3.1
+const STEEPEST := 0.5
+const STOREYS := 6
+const PUSH := Tuning.STICK_ACCEL
+const PUSH_TOP := 14.0
+const GRAVITY := 26.0
+const JUMP := 13.0
+const WAYS := 8
+# A place is left when the ball gets this far from it.
+const AWAY := 10.0
+
+var tree: SceneTree
+var space: PhysicsDirectSpaceState3D
+var centre := Vector3.ZERO
+var radius := 0.0
+var spots: Array[Vector3] = []
+var _cells := {}
+var _query := PhysicsShapeQueryParameters3D.new()
+var _ball := SphereShape3D.new()
+var _ray := PhysicsRayQueryParameters3D.new()
+
+
+func _init(tree_ref: SceneTree, centre_ref: Vector3, radius_ref: float) -> void:
+	tree = tree_ref
+	centre = centre_ref
+	radius = radius_ref
+	space = tree.root.get_world_3d().direct_space_state
+	_query.shape = _ball
+	_query.collision_mask = MASK
+	_ray.collision_mask = MASK
+
+
+func ignore(bodies: Array[RID]) -> void:
+	_query.exclude = bodies
+	_ray.exclude = bodies
+
+
+func fits(at: Vector3, r := R - SLACK) -> bool:
+	_ball.radius = r
+	_query.transform = Transform3D(Basis.IDENTITY, at)
+	return space.intersect_shape(_query, 1).is_empty()
+
+
+func names_at(at: Vector3, r := R + 0.15) -> Array:
+	_ball.radius = r
+	_query.transform = Transform3D(Basis.IDENTITY, at)
+	return space.intersect_shape(_query, 4).map(func(hit): return String(hit["collider"].name))
+
+
+# Where the ground is under a point, or INF when there is none within `depth`.
+func under(at: Vector3, depth := 40.0) -> Vector3:
+	_ray.from = at
+	_ray.to = at + Vector3.DOWN * depth
+	var hit := space.intersect_ray(_ray)
+	return hit["position"] if not hit.is_empty() else Vector3.INF
+
+
+func scan(from_y: float, to_y: float) -> void:
+	spots.clear()
+	_cells.clear()
+	var n := ceili(radius / STEP)
+	for ix in range(-n, n + 1):
+		for iz in range(-n, n + 1):
+			if Vector2(ix, iz).length() * STEP > radius:
+				continue
+			_column(Vector2i(ix, iz), from_y, to_y)
+
+
+func _column(cell: Vector2i, from_y: float, to_y: float) -> void:
+	var x := centre.x + cell.x * STEP
+	var z := centre.z + cell.y * STEP
+	var y := from_y
+	var here := []
+	for storey in STOREYS:
+		_ray.from = Vector3(x, y, z)
+		_ray.to = Vector3(x, to_y, z)
+		var hit := space.intersect_ray(_ray)
+		if hit.is_empty():
+			break
+		var floor_at: Vector3 = hit["position"]
+		var up: float = (hit["normal"] as Vector3).y
+		y = floor_at.y - 0.05
+		if up < STEEPEST:
+			continue
+		for lift in [0.0, 0.12, 0.25]:
+			var at := Vector3(x, floor_at.y + R / up + lift, z)
+			if fits(at):
+				if here.is_empty() or absf(spots[here[-1]].y - at.y) > 0.3:
+					here.append(spots.size())
+					spots.append(at)
+				break
+	if not here.is_empty():
+		_cells[cell] = here
+
+
+# {"at", "why", "in", "rim"} for each spot worth a real roll, neighbours of one kind within `apart` metres taken together.
+# "shut" is ground no roll or hop leads into or out of. Of a "hole" the rim is the nearest open spot above it.
+func suspects(start: Vector3, apart := 3.0) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var home := nearest(start)
+	var reached := _walk(home, false)
+	var leads_back := _walk(home, true)
+	for i in spots.size():
+		var why := ""
+		if not leads_back.has(i):
+			why = "hole" if reached.has(i) else "shut"
+		if why.is_empty() and reached.has(i):
+			if not fits(spots[i] + Vector3.UP * 0.35):
+				why = "low"
+			elif _pinched(spots[i] + Vector3.UP * 0.2):
+				why = "narrow"
+		if why.is_empty():
+			continue
+		var known := false
+		for row in out:
+			if row["why"] == why and row["at"].distance_to(spots[i]) < apart:
+				row["in"] += 1
+				known = true
+				break
+		if not known:
+			out.append({"at": spots[i], "why": why, "in": 1, "rim": Vector3.INF})
+	for row in out:
+		if row["why"] == "hole":
+			row["rim"] = _rim(row["at"], leads_back)
+	return out
+
+
+func _rim(at: Vector3, open: Dictionary) -> Vector3:
+	var best := Vector3.INF
+	var least := INF
+	for i: int in open:
+		var off := spots[i] - at
+		var away := Vector2(off.x, off.z).length()
+		if off.y > 0.5 and away < least:
+			least = away
+			best = spots[i]
+	return best
+
+
+func _pinched(at: Vector3) -> bool:
+	for k in 4:
+		var aside := Vector3.RIGHT.rotated(Vector3.UP, k * PI / 4.0) * 0.3
+		if not fits(at + aside, R) and not fits(at - aside, R):
+			return true
+	return false
+
+
+func nearest(at: Vector3) -> int:
+	var best := -1
+	var far := INF
+	for i in spots.size():
+		var d := spots[i].distance_squared_to(at)
+		if d < far:
+			far = d
+			best = i
+	return best
+
+
+# Every spot a ball gets to from `from`, or with `back` every spot from which it gets there.
+func _walk(from: int, back: bool) -> Dictionary:
+	var seen := {}
+	if from < 0:
+		return seen
+	var cell_of := {}
+	for cell in _cells:
+		for i in _cells[cell]:
+			cell_of[i] = cell
+	seen[from] = true
+	var open := [from]
+	while not open.is_empty():
+		var a: int = open.pop_back()
+		for dx in [-1, 0, 1]:
+			for dz in [-1, 0, 1]:
+				if dx == 0 and dz == 0:
+					continue
+				for b in _cells.get(cell_of[a] + Vector2i(dx, dz), []):
+					if seen.has(b) or not (_passes(b, a) if back else _passes(a, b)):
+						continue
+					seen[b] = true
+					open.append(b)
+	return seen
+
+
+func _passes(a: int, b: int) -> bool:
+	var pa := spots[a]
+	var pb := spots[b]
+	if pb.y - pa.y > HOP:
+		return false
+	var y := maxf(pa.y, pb.y) + 0.05
+	if absf(pa.y - pb.y) < 0.4:
+		return true
+	return fits(Vector3(pa.x, y, pa.z), R - 0.1) and fits(Vector3(pb.x, y, pb.z), R - 0.1)
+
+
+# Loose balls at every place, one for each of eight ways. Each falls onto its ground, is then pushed as hard as the stick
+# pushes, and hops once a second. Gives for each place {"ways": how many got away, "best": the farthest, "rest": where one ended}.
+func can_leave(places: Array, seconds := 3.0) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for from in range(0, places.size(), 80):
+		out.append_array(await _leave(places.slice(from, from + 80), seconds))
+	return out
+
+
+func _leave(places: Array, seconds: float) -> Array[Dictionary]:
+	var balls: Array[RigidBody3D] = []
+	for at: Vector3 in places:
+		for k in WAYS:
+			balls.append(loose_ball(at))
+	var rate := Engine.physics_ticks_per_second
+	for tick in rate:
+		await tree.physics_frame
+	var from := balls.map(func(ball): return ball.global_position)
+	var best := PackedFloat32Array()
+	best.resize(balls.size())
+	for tick in int(seconds * rate):
+		for i in balls.size():
+			var way := Vector3.RIGHT.rotated(Vector3.UP, (i % WAYS) * TAU / WAYS)
+			var ball := balls[i]
+			if ball.linear_velocity.dot(way) < PUSH_TOP:
+				ball.apply_central_force(way * PUSH * ball.mass)
+			if tick % rate == rate - 1:
+				ball.apply_central_impulse(Vector3.UP * JUMP * ball.mass)
+			var off: Vector3 = ball.global_position - from[i]
+			best[i] = maxf(best[i], Vector2(off.x, off.z).length())
+		await tree.physics_frame
+	var out: Array[Dictionary] = []
+	for p in places.size():
+		var row := {"ways": 0, "best": 0.0, "rest": from[p * WAYS]}
+		for k in WAYS:
+			var far := best[p * WAYS + k]
+			row["ways"] += int(far >= AWAY)
+			row["best"] = maxf(row["best"], far)
+		out.append(row)
+	for ball in balls:
+		ball.free()
+	return out
+
+
+func loose_ball(at: Vector3, velocity := Vector3.ZERO) -> RigidBody3D:
+	var ball := RigidBody3D.new()
+	ball.mass = 6.0
+	ball.collision_layer = 0
+	ball.collision_mask = MASK
+	ball.continuous_cd = true
+	ball.can_sleep = false
+	ball.linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
+	ball.angular_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
+	ball.angular_damp = 0.25
+	ball.gravity_scale = GRAVITY / float(ProjectSettings.get_setting("physics/3d/default_gravity"))
+	var stuff := PhysicsMaterial.new()
+	stuff.friction = 0.9
+	stuff.bounce = 0.25
+	ball.physics_material_override = stuff
+	var shape := CollisionShape3D.new()
+	shape.shape = SphereShape3D.new()
+	shape.shape.radius = R
+	ball.add_child(shape)
+	tree.root.add_child(ball)
+	ball.global_position = at
+	ball.linear_velocity = velocity
+	return ball
