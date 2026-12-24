@@ -309,6 +309,8 @@ func _run() -> void:
 	_check("WY2-6 telegraph", held_in_fight and held_before_3s and _banner.showing() and _banner.last_style == "card",
 		"raised in a fight it was held (%s), still held 2.83 s after the telegraph ended (%s), on screen after 3.17 s (%s)" % [held_in_fight, held_before_3s, _banner.showing()])
 	_banner.dismiss(true)
+	# Each case below is about the quiet after danger, not about the rest between two small gifts (gift_cards_test).
+	_game.ctx.screen_busy.drop_all()
 	_card_step()
 	events.player_hit.emit(1.0, "test")
 	_banner.show_discovery("Held two", "build", "line", "New synergy", "wy2_b")
@@ -321,6 +323,7 @@ func _run() -> void:
 	_check("WY2-6 damage", held_after_hit and held_before and _banner.showing(),
 		"raised just after damage it was held (%s), held at 2.83 s (%s), on screen at 3.17 s (%s)" % [held_after_hit, held_before, _banner.showing()])
 	_banner.dismiss(true)
+	_game.ctx.screen_busy.drop_all()
 	for i in 200:
 		_card_step()
 	_banner.show_discovery("Calm one", "build", "line", "New synergy", "wy2_c")

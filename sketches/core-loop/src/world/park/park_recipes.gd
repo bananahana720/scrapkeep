@@ -795,6 +795,8 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 				view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if baked and fits_seat(row) and DRAPED.has(String(row.get("recipe", ""))) and ground.is_valid():
 		drape(node, row, at_origin, ground)
+	if row.recipe == "viga_pivot":
+		load("res://src/world/park/harvester_rig.gd").attach(node)
 	RecipeProps.dress_rock(node)
 	if body.get_shape_owners().is_empty():
 		body.collision_layer = 0
@@ -1039,6 +1041,11 @@ static func _views(scene: Node, node: Node3D, body: StaticBody3D, at_origin: Tra
 				view.set_surface_override_material(i, RecipeProps.slot_material(slot, String(source.name)))
 			elif slot == "world_rock" or slot == "world_rock_loose":
 				pass
+			elif slot == "harvester_matte" and original is BaseMaterial3D:
+				original.vertex_color_use_as_albedo = true
+				original.roughness = 0.92
+				original.metallic = 0.0
+				view.set_surface_override_material(i, RecipeProps.scenery_finish(original))
 			elif original is BaseMaterial3D:
 				# Imported trim (including the luminous nest) keeps its vertex
 				# paint. Share one faded copy across instances of each surface.
