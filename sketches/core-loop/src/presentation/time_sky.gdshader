@@ -13,6 +13,8 @@ uniform float highlight = 65504.0;
 uniform vec3 glow : source_color = vec3(0.0);
 uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);
 uniform float energy = 1.0;
+// 1 in a look that brings its own sky. The far land's scan then takes these values too (far_land.gd).
+uniform float own_sky = 0.0;
 // Lifts the low sky on the side away from the sun (full from 80 degrees off its bearing, fading out by 53; full at the horizon, half at
 // about 24 degrees up, none by 53), in the drawn
 // background only: the radiance pass skips it, so the ambient and reflections the ground takes from the sky do not rise with it.

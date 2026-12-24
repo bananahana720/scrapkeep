@@ -532,7 +532,8 @@ static func grade(look: Dictionary) -> Dictionary:
 	return {"shader_parameter/top_tint": spec.top, "shader_parameter/horizon_tint": spec.horizon,
 		"shader_parameter/recolor": spec.recolor, "shader_parameter/highlight": spec.highlight,
 		"shader_parameter/glow": spec.glow, "shader_parameter/sun_dir": toward_sun,
-		"shader_parameter/energy": spec.energy, "shader_parameter/away_lift": spec.get("away_lift", 0.0)}
+		"shader_parameter/energy": spec.energy, "shader_parameter/away_lift": spec.get("away_lift", 0.0),
+		"shader_parameter/own_sky": 1.0 if LOOK_ROWS.get(look.get("look_id", ""), {}).has("grade") else 0.0}
 
 
 static func sky_rows(look: Dictionary) -> Array:

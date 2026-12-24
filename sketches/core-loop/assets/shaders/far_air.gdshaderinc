@@ -5,6 +5,13 @@
 uniform sampler2D sky_light : filter_linear, repeat_enable;
 uniform float sky_turn = 0.0;
 uniform float sky_level = 1.0;
+// A look with a sky of its own, as a night shift has, grades the scan the way time_sky.gdshader grades its picture.
+uniform float own_sky = 0.0;
+uniform vec3 own_top : source_color = vec3(1.0);
+uniform vec3 own_horizon : source_color = vec3(1.0);
+uniform float own_recolor = 0.0;
+uniform float own_highlight = 65504.0;
+uniform float own_energy = 1.0;
 uniform vec3 air_tint : source_color = vec3(1.0);
 uniform float air_density = 0.000040;
 uniform vec3 air_colours = vec3(0.62, 1.0, 1.85);
@@ -23,6 +30,16 @@ const float SKY_LOW = -2.0;
 vec2 sky_uv(vec3 toward) {
 	float up = degrees(asin(clamp(toward.y, -1.0, 1.0)));
 	return vec2(sky_turn - atan(toward.x, toward.z) / TAU, clamp((SKY_TOP - up) / (SKY_TOP - SKY_LOW), 0.004, 0.996));
+}
+
+vec3 own_look(vec3 c, float up) {
+	if (own_sky <= 0.0) {
+		return c;
+	}
+	vec3 capped = min(c, vec3(own_highlight));
+	vec3 grey = vec3(dot(capped, vec3(0.2126, 0.7152, 0.0722)));
+	vec3 tint = mix(own_horizon, own_top, smoothstep(-0.05, 0.6, up));
+	return mix(c, mix(capped, grey, own_recolor) * tint * own_energy, own_sky);
 }
 
 // How much of the red, green and blue light gets through.
@@ -48,7 +65,7 @@ vec3 air_light(vec3 toward) {
 		sum += w;
 	}
 	c /= sum;
-	return c / max(1.0 - 0.35 * max(c.r, max(c.g, c.b)), 0.2) * sky_level * air_tint;
+	return own_look(c / max(1.0 - 0.35 * max(c.r, max(c.g, c.b)), 0.2), 0.0) * sky_level * air_tint;
 }
 
 // Lays the park's fog over a colour. Close by it thickens like the engine's fog, so land and
