@@ -32,8 +32,9 @@ Fit. For each (variant, shipped size) whose gap with today's 8 m box is over LIM
          height: the first count whose gap is at or under LIMIT_M, else the count with the smallest gap.
   upper  when size > SPLIT_M, one box over h SPLIT_M .. size; or, when the post is waisted (a band of at most UPPER_BAND_M
          whose footprint is under UPPER_NECK_SHARE of that box's), that span cut into equal bands of at most UPPER_BAND_M.
-The posts of FINE_BAND_M stand on slopes and widen towards the foot. A ball beside one meets it at any height, so both cuts
-take bands of at most that many metres up to MET_M (tests/post_face_test.gd measures the result with a ball's sphere).
+The posts of FINE_BAND_M stand on slopes and widen towards the foot. A ball beside one meets it at any height, so each band
+that begins below MET_M is cut again into bands of at most that many metres (tests/post_face_test.gd measures the result with
+a ball's sphere). The bands above keep their cuts, which the hook meets (tests/anchor_graze_test.gd).
 The posts of QUARTERED have a corner stone on each side of a hollow, and one solid would span it. Each of their boxes that
 begins below MET_M is cut in four along x = 0 and z = 0; "part" holds the signs of x and z, and the loader builds the hull of that quarter alone.
 Each box is the bounds of the mesh's clipped surface in its own heights, so by construction no drawn surface is outside
@@ -255,8 +256,9 @@ def upper(tris, size, up, fine=None):
     def cut(lo, hi, band):
         n = int(math.ceil((hi - lo) / band - 1e-9))
         return [lo + (hi - lo) * k / n for k in range(1, n + 1)]
-    met = min(size, MET_M) if fine else SPLIT_M
-    cuts = [SPLIT_M] + cut(SPLIT_M, met, fine or UPPER_BAND_M) + cut(met, size, UPPER_BAND_M)
+    cuts = [SPLIT_M]
+    for hi in cut(SPLIT_M, size, UPPER_BAND_M):
+        cuts += cut(cuts[-1], hi, fine) if fine and cuts[-1] < MET_M else [hi]
     n = len(cuts) - 1
     if n < 2:
         return [up]
