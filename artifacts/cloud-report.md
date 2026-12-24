@@ -2,7 +2,7 @@
 
 Test run only: no game code and no test changed. Commit under test: `635459599399c998618bea6abc3cf839d6cb58b5`.
 
-**Progress: line 1 of 7 done.**
+**Progress: lines 1 and 2 of 7 done.**
 
 Set-up facts:
 - `node scripts/import-stamp.mjs import` exited 1 twice: "the second import was not clean (exit SIGABRT); no stamp written". The same engine pass run directly exited 134 (Aborted) after the editor layout loaded. All 4,964 imported output files that the `.import` files name exist, so the tests were run on that import.
@@ -13,6 +13,8 @@ Set-up facts:
 |---|---|---|---|---|---|---|
 | 1 | seam0 | `60 skip0 seam set_in down up_slow up_fast` | green | 1 | 24.6 | not as expected |
 | 1 | seam1 | `60 skip1 seam set_in down up_slow up_fast` | green | 1 | 24.4 | not as expected |
+| 2 | seamold0 | `60 skip0 seam set_in   (old rig from 514432ea)` | red | 1 | 6.2 | as expected |
+| 2 | seamold1 | `60 skip1 seam set_in   (old rig from 514432ea)` | red | 1 | 5.5 | as expected |
 
 ## Line 1: seam0 (`60 skip0 seam set_in down up_slow up_fast`), exit 1: not as expected
 
@@ -155,5 +157,114 @@ UNDER skip 1 up slow, lies at the crest, at 60 Hz: 187 balls, -0.89 m under the 
 [silent] pair_setup opening
 [silent] flight_long screen
 [silent] pair_setup opening
+[skip 1 set in, lies at the crest, at 60 Hz: never pushed into the ground] 0 of 187:  -> PASS
+```
+
+## Line 2: seamold0 (`60 skip0 seam set_in   (old rig from 514432ea)`), exit 1: as expected
+
+```
+[the Pit stands its hoist]  -> PASS
+[skip 0 set in, lies at the crest, at 60 Hz: never pushed into the ground] 0 of 187:  -> PASS
+[skip 0 set in, lies at the crest, at 60 Hz: in the open again] 98 of 187: 40 out -12 beside, key none; 40 out -10 beside, key none; 40 out -8 beside, key none; 40 out -6 beside, key none; 40 out -4 beside, key none; 40 out -2 beside, key none -> FAIL
+[skip 0 set in, lies at the crest, at 60 Hz: never pinched] 107 of 187: 38 out -8 beside, key none: 1.1 s; 38 out +8 beside, key none: 1.0 s; 39 out -8 beside, key none: 1.1 s; 39 out +8 beside, key none: 1.0 s; 40 out -12 beside, key none: 3.5 s; 40 out -10 beside, key none: 3.5 s -> FAIL
+[skip 0 set in, lies at the crest, at 60 Hz: not hit by it] 0 of 187:  -> PASS
+UNDER skip 0 set in, lies at the crest, at 60 Hz: 187 balls, -0.71 m under the ground at deepest (its middle), in the open after 1.6 s at most, given 8.9 m/s at most
+pit_under_test: FAIL (2 of 5 checks)
+```
+
+40 lines before the first failing check:
+
+```
+ERROR: Can't open dynamic library: sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+   at: open_dynamic_library (drivers/unix/os_unix.cpp:1066)
+ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: open_library (core/extension/gdextension.cpp:811)
+ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: load_extensions (core/extension/gdextension_manager.cpp:333)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+WARNING: instance_reset_physics_interpolation() is deprecated.
+     at: _instance_reset_physics_interpolation_bind_compat_104269 (servers/rendering/rendering_server.compat.inc:62)
+     GDScript backtrace (most recent call first):
+         [0] make_render (res://src/world/park/park_terrain.gd:407)
+         [1] build (res://src/world/terrain.gd:252)
+         [2] setup (res://src/world/world.gd:213)
+         [3] _module (res://src/game.gd:1659)
+         [4] _prepare_world (res://src/game.gd:1113)
+         [5] prepare (res://src/game.gd:545)
+         [6] _ready (res://src/game.gd:487)
+SCRAPKEEP_MENU_READY ms=33676 profile=default pilots=1/7 stages=6
+[silent] first_words left
+WARNING: ACE music: missing sketches/core-loop/assets/music_ace/title/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_named (res://src/presentation/audio.gd:2692)
+         [2] _menu_home (res://src/presentation/audio.gd:2678)
+         [3] _flush_flow (res://src/presentation/audio.gd:7108)
+         [4] _process (res://src/presentation/audio.gd:1434)
+WARNING: ACE music: missing sketches/core-loop/assets/music_ace/dig_upper/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_stage (res://src/presentation/audio.gd:2333)
+         [2] _flush_flow (res://src/presentation/audio.gd:7021)
+         [3] _process (res://src/presentation/audio.gd:1434)
+[the Pit stands its hoist]  -> PASS
+[silent] trace_seen air
+[skip 0 set in, lies at the crest, at 60 Hz: never pushed into the ground] 0 of 187:  -> PASS
+```
+
+## Line 2: seamold1 (`60 skip1 seam set_in   (old rig from 514432ea)`), exit 1: as expected
+
+```
+[the Pit stands its hoist]  -> PASS
+[skip 1 set in, lies at the crest, at 60 Hz: never pushed into the ground] 0 of 187:  -> PASS
+[skip 1 set in, lies at the crest, at 60 Hz: in the open again] 92 of 187: 40 out -8 beside, key none; 40 out -6 beside, key none; 40 out +4 beside, key none; 40 out +6 beside, key none; 40 out +8 beside, key none; 41 out -12 beside, key none -> FAIL
+[skip 1 set in, lies at the crest, at 60 Hz: never pinched] 101 of 187: 38 out -8 beside, key none: 1.0 s; 38 out +8 beside, key none: 1.0 s; 39 out -8 beside, key none: 1.0 s; 39 out +8 beside, key none: 1.0 s; 40 out -8 beside, key none: 3.5 s; 40 out -6 beside, key none: 3.5 s -> FAIL
+[skip 1 set in, lies at the crest, at 60 Hz: not hit by it] 0 of 187:  -> PASS
+UNDER skip 1 set in, lies at the crest, at 60 Hz: 187 balls, -0.88 m under the ground at deepest (its middle), in the open after 1.6 s at most, given 8.1 m/s at most
+pit_under_test: FAIL (2 of 5 checks)
+```
+
+40 lines before the first failing check:
+
+```
+ERROR: Can't open dynamic library: sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+   at: open_dynamic_library (drivers/unix/os_unix.cpp:1066)
+ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: open_library (core/extension/gdextension.cpp:811)
+ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: load_extensions (core/extension/gdextension_manager.cpp:333)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+WARNING: instance_reset_physics_interpolation() is deprecated.
+     at: _instance_reset_physics_interpolation_bind_compat_104269 (servers/rendering/rendering_server.compat.inc:62)
+     GDScript backtrace (most recent call first):
+         [0] make_render (res://src/world/park/park_terrain.gd:407)
+         [1] build (res://src/world/terrain.gd:252)
+         [2] setup (res://src/world/world.gd:213)
+         [3] _module (res://src/game.gd:1659)
+         [4] _prepare_world (res://src/game.gd:1113)
+         [5] prepare (res://src/game.gd:545)
+         [6] _ready (res://src/game.gd:487)
+SCRAPKEEP_MENU_READY ms=34794 profile=default pilots=1/7 stages=6
+[silent] first_words left
+WARNING: ACE music: missing sketches/core-loop/assets/music_ace/title/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_named (res://src/presentation/audio.gd:2692)
+         [2] _menu_home (res://src/presentation/audio.gd:2678)
+         [3] _flush_flow (res://src/presentation/audio.gd:7108)
+         [4] _process (res://src/presentation/audio.gd:1434)
+WARNING: ACE music: missing sketches/core-loop/assets/music_ace/dig_upper/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_stage (res://src/presentation/audio.gd:2333)
+         [2] _flush_flow (res://src/presentation/audio.gd:7021)
+         [3] _process (res://src/presentation/audio.gd:1434)
+[the Pit stands its hoist]  -> PASS
 [skip 1 set in, lies at the crest, at 60 Hz: never pushed into the ground] 0 of 187:  -> PASS
 ```
