@@ -1,0 +1,163 @@
+extends SceneTree
+
+# The plates of the first park's pipe works are made while the scene in Camp plays (presentation.raise_pipe_works):
+#   - the ground the threads read is the ground of the park once it runs;
+#   - a park dressed with them looks like one dressed without, and is dressed once;
+#   - another pilot takes them just the same, and a second scene makes no second set;
+#   - whoever goes back to Camp and then starts leaves nothing behind;
+#   - a park with other rows does not get them, and a game that ends frees them;
+#   - the old turbine gives under a blow either way.
+# PLANT --plant-unhung -> [the old turbine gives under a blow]
+
+const T := preload("res://tests/support/t.gd")
+const Game := preload("res://src/game.gd")
+const Heavy := preload("res://src/core/heavy.gd")
+const PipeLook := preload("res://src/presentation/pipe_look.gd")
+
+var _t := T.new("first_park_ahead_test")
+var _game
+
+
+func _initialize() -> void:
+	if T.plant_active("--plant-unhung"):
+		var code := PipeLook as GDScript
+		assert(code.source_code.contains("			Heavy.draw("))
+		code.source_code = code.source_code.replace("			Heavy.draw(", "			str(")
+		code.reload()
+	_run.call_deferred()
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+# Every part with how many points its plates have and where they lie.
+func _read(look: Node) -> Dictionary:
+	var out := {}
+	for view: MeshInstance3D in look.find_children("*", "MeshInstance3D", true, false):
+		if view.mesh == null:
+			continue
+		var points := 0
+		for k in view.mesh.get_surface_count():
+			points += view.mesh.surface_get_array_len(k) if view.mesh is ArrayMesh else 0
+		var part := String(look.get_path_to(view)).get_slice("/", 0)
+		# A part without a name of its own gets another one in every game.
+		var key := "%s %s" % ["" if part.begins_with("@") else part, view.mesh.get_aabb()]
+		out[key] = out.get(key, 0) + points
+	return out
+
+
+func _look() -> Node:
+	return _game.world.pipe_works.get_node("PipeLook")
+
+
+# Dark in Camp with the given pilot, as the scene does it, and whether anything waits afterwards.
+func _dark() -> bool:
+	_game.camp_morning.darkened.emit()
+	return _game.presentation.raised_pipe_works != null
+
+
+# Runs into the face of the first park's old turbine: its iron moves within a tenth of a second and comes back.
+func _turbine(told: String) -> void:
+	var row: Dictionary = _game.ctx.terrain.map().park.pipe_rows.filter(
+		func(one: Dictionary) -> bool: return one["kind"] == "runner" and one.has("solid"))[0]
+	var body := _game.world.pipe_works.get_node(String(row["id"])).get_child(-1) as Node3D
+	var iron := _look().get_node(String(row["id"]) + "/Iron") as Node3D
+	_t.check("%s: its heavy body knows its iron" % told, iron.get_child_count() > 0 and (Heavy.of(body)["drawn"] as Array).has(iron))
+	var home := iron.global_transform
+	var out := body.global_basis.z.normalized()
+	await physics_frame
+	_game.ctx.events.bumped.emit(body.global_position + out * float(row["solid"][2]) * 0.5, out, 20.0)
+	var most := 0.0
+	for i in 9:
+		await physics_frame
+		most = maxf(most, iron.global_position.distance_to(home.origin))
+	_t.check("%s: the old turbine gives under a blow" % told, most > 0.05 and most < 0.3, "%.3f m" % most)
+	for i in 360:
+		await physics_frame
+	_t.check("%s: and stands where it stood" % told, iron.global_transform.is_equal_approx(home))
+
+
+func _start(pilot: int) -> void:
+	if _game.flow.state_name() != "title":
+		_game.flow.show_title()
+		await _frames(2)
+	_game.flow.press_start()
+	await _frames(1)
+	_game.flow.choose_class(pilot)
+	await _frames(3)
+
+
+func _run() -> void:
+	_game = Game.new()
+	_game.test_mode = true
+	_game.table = "park"
+	root.add_child(_game)
+	while _game.flow == null or not _game.gameplay_ready():
+		await process_frame
+	await _frames(2)
+	_game.menu_modules()
+	for def in _game.flow.classes:
+		_game.ctx.profile.unlock_pilot(def.id)
+	var terrain = _game.ctx.terrain
+	var still: Callable = terrain.still_height(1)
+	_t.check("the first park's ground can be read ahead", still.is_valid())
+
+	await _start(0)
+	var plain := _read(_look())
+	_t.check("the first park has pipe works to dress", plain.size() > 20, "%d" % plain.size())
+	var far := 0.0
+	var rows: Array = terrain.map().park.pipe_rows
+	for row: Dictionary in rows:
+		var at: Array = row.get("at", row.get("from", []))
+		if at.is_empty():
+			continue
+		for k in 49:
+			var x := float(at[0]) + (k % 7 - 3) * 7.0
+			var z := float(at[2]) + (k / 7 - 3) * 7.0
+			far = maxf(far, absf(float(still.call(x, z)) - terrain.height(x, z)))
+	_t.check("what the threads read is what the ball rolls on", far < 0.001, "%.4f m" % far)
+	_t.check("nothing waits after a start without them", _game.presentation.raised_pipe_works == null)
+
+	await _turbine("dressed at once")
+
+	_t.check("the dark makes them", _dark())
+	var made = _game.presentation.raised_pipe_works
+	_dark()
+	_t.check("a second dark makes no second set", _game.presentation.raised_pipe_works == made)
+	await _start(2)
+	_t.check("another pilot takes them", _game.presentation.raised_pipe_works == null and _look().get_child_count() > 0)
+	_t.check("each part is one of them", made.parts.all(func(part): return part.get_parent() == _look()))
+	var ahead := _read(_look())
+	_t.check("the park looks the same", ahead == plain, "%d and %d parts" % [ahead.size(), plain.size()])
+	_t.eq("and is dressed once", _game.world.pipe_works.find_children("PipeLook*", "", false, false).size(), 1)
+	await _turbine("with plates made ahead")
+
+	_dark()
+	_game.flow.show_title()
+	await _frames(2)
+	_game.screens.toggle_camp()
+	await _frames(3)
+	_t.check("in Camp none of them is in the picture", made != _game.presentation.raised_pipe_works \
+			and _game.presentation.raised_pipe_works.parts.all(func(part): return not part.is_inside_tree()))
+	_game.screens.toggle_camp()
+	made = _game.presentation.raised_pipe_works
+	await _start(1)
+	_t.check("and the start after Camp takes them", _game.presentation.raised_pipe_works == null and _read(_look()) == plain)
+	_t.check("with nothing left over", made.parts.all(func(part): return part.get_parent() == _look()))
+
+	_game.presentation.raise_pipe_works(rows.slice(0, 3), still)
+	var other: Array = _game.presentation.raised_pipe_works.parts.duplicate()
+	_game.world.rebuild_pipe_works()
+	_t.check("a park with other rows does not take them", _read(_look()) == plain)
+	await _start(0)
+	_t.check("and they are gone once it stands", _game.presentation.raised_pipe_works == null)
+	_t.check("freed", other.size() == 3 and other.all(func(part): return not is_instance_valid(part)), "%d" % other.size())
+
+	_dark()
+	var last: Array = _game.presentation.raised_pipe_works.parts.duplicate()
+	_game.queue_free()
+	await _frames(3)
+	_t.check("a game that ends frees them", last.all(func(part): return not is_instance_valid(part)))
+	quit(_t.verdict())

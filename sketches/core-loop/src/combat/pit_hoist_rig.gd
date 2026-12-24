@@ -261,7 +261,7 @@ func _build_lane(deg: float) -> void:
 	_place(ramp)
 	var skip := AnimatableBody3D.new()
 	skip.name = "Skip%d" % int(deg)
-	_plate(skip, out, LIP, CREST, _look.cream())
+	_plate(skip, out, LIP, CREST, _look.cream(), _look.skip_iron())
 	_dress_skip(skip, out)
 	ClearViewProps.mark(skip, _open_paints)
 	_place(skip)
@@ -332,8 +332,8 @@ func _ore_places(out: Vector3) -> Array[Transform3D]:
 	return places
 
 
-# This is the thing to hit: a cream floor with chevrons that say which way it throws you, hung from a tall cream
-# bail that shows over the crest and drops with every blow.
+# This is the thing to hit: a cream floor with chevrons that say which way it throws you, in an iron skip. It hangs
+# from a tall bail whose cream bar shows over the crest and drops with every blow.
 func _dress_skip(skip: PhysicsBody3D, out: Vector3) -> void:
 	for k in 4:
 		skip.add_child(Look.view(Look.skin(_stripe(out, LIP + 1.6 + k * 3.0, 0.8, 0.45)), _look.dark_iron()))
@@ -349,7 +349,7 @@ func _dress_skip(skip: PhysicsBody3D, out: Vector3) -> void:
 		solid.shape = post
 		solid.position = at
 		skip.add_child(solid)
-		skip.add_child(Look.view(Look.drum(BAIL_THICK, post.height, 10), _look.cream(), at))
+		skip.add_child(Look.view(Look.drum(BAIL_THICK, post.height, 10), _look.iron(), at))
 	var bar := Look.view(Look.box(Vector3(BAIL_OFF * 2.0 + BAIL_THICK * 2.0, 1.1, 1.1)), _look.cream())
 	bar.transform = Transform3D(Basis(side, Vector3.UP, side.cross(Vector3.UP)), bail_top(out, 0.0))
 	skip.add_child(bar)
@@ -662,7 +662,7 @@ func _physics_process(delta: float) -> void:
 			piece["node"].global_rotate(piece["spin"].normalized(), piece["spin"].length() * delta)
 
 
-func _plate(body: PhysicsBody3D, out: Vector3, from: float, to: float, mat: Material) -> void:
+func _plate(body: PhysicsBody3D, out: Vector3, from: float, to: float, mat: Material, sides: Material = null) -> void:
 	var rows: Array = []
 	for k in STEPS + 1:
 		var r := lerpf(from, to, float(k) / STEPS)
@@ -671,15 +671,29 @@ func _plate(body: PhysicsBody3D, out: Vector3, from: float, to: float, mat: Mate
 		offs.push_front(-half - _fall(out, r, -1.0) * BANK)
 		offs.push_back(half + _fall(out, r, 1.0) * BANK)
 		rows.append(offs.map(func(off: float) -> Vector3: return _lane_point(out, r, off)))
-	var faces := PackedVector3Array()
+	var lane := PackedVector3Array()
+	var banks := PackedVector3Array()
+	var ends := PackedVector3Array()
+	var last: int = rows[0].size() - 2
 	for k in STEPS:
-		for j in rows[k].size() - 1:
-			faces.append_array([rows[k][j], rows[k + 1][j], rows[k][j + 1], rows[k + 1][j], rows[k + 1][j + 1], rows[k][j + 1]])
+		for j in last + 1:
+			var quad := [rows[k][j], rows[k + 1][j], rows[k][j + 1], rows[k + 1][j], rows[k + 1][j + 1], rows[k][j + 1]]
+			if j == 0 or j == last:
+				banks.append_array(quad)
+			else:
+				lane.append_array(quad)
 	for k in [0, STEPS]:
-		for j in rows[k].size() - 1:
-			_curtain(faces, rows[k][j], rows[k][j + 1], -out if k == 0 else out)
-	body.add_child(_collider(faces))
-	body.add_child(Look.view(Look.skin(faces), mat))
+		for j in last + 1:
+			_curtain(ends, rows[k][j], rows[k][j + 1], -out if k == 0 else out)
+	body.add_child(_collider(lane + banks + ends))
+	if sides == null:
+		body.add_child(Look.view(Look.skin(lane + banks + ends), mat))
+		return
+	body.add_child(Look.view(Look.skin(lane), mat))
+	body.add_child(Look.view(Look.skip_end(ends, out.cross(Vector3.UP)), sides))
+	for pair: Array in [[1, 0], [last, last + 1]]:
+		var side := pair.map(func(j: int) -> Array: return rows.map(func(row: Array) -> Vector3: return row[j]))
+		body.add_child(Look.view(Look.skip_side(side[0], side[1]), sides))
 
 
 # How far down the side of the iron has to reach from the lane's edge to go BURIED into the ground there. It is

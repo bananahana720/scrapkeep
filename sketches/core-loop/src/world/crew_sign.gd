@@ -73,6 +73,7 @@ var _wind := Vector3.RIGHT
 var _spar: Node3D
 var _stays: Array[Node3D] = []
 var _collar: Node3D
+var _stirred: Array[ShaderMaterial] = []
 
 
 # `how` is the world's row: its "sign" names the build, its "wind" turns a pennant.
@@ -135,6 +136,8 @@ func _build(tint: Color) -> void:
 
 
 func _ready() -> void:
+	add_to_group(MotionPrefs.FOLLOWERS)
+	comfort_changed()
 	if style == "pennant":
 		global_rotation = Vector3(0.0, atan2(-_wind.z, _wind.x), 0.0)
 
@@ -227,8 +230,21 @@ func _stirring(tint: Color, along: float, length: float) -> ShaderMaterial:
 	mat.set_shader_parameter("paint", tint)
 	mat.set_shader_parameter("along_m", along)
 	mat.set_shader_parameter("length_m", length)
-	mat.set_shader_parameter("stir", 0.33 if MotionPrefs.reduced_motion else 1.0)
+	_stirred.append(mat)
+	_stir(mat)
 	return mat
+
+
+func _stir(mat: ShaderMaterial) -> void:
+	mat.set_shader_parameter("stir", 0.33 if MotionPrefs.reduced_motion else 1.0)
+
+
+func comfort_changed() -> void:
+	for mat in _stirred:
+		_stir(mat)
+	# A running site's lamp is lit anew every frame.
+	if state != RUNNING:
+		_light(state != DONE)
 
 
 # The spar at the head of the hoist, and two stays to the ground upwind of the cloth.
