@@ -527,10 +527,12 @@ func _glass() -> void:
 	driver.clock += 1.0
 	view.pose(w, driver)
 	t.check("the skirt right before the lens is almost gone", view.glass(bell) > 0.9, "%.2f" % view.glass(bell))
-	# On the edge of the skirt the picture stays calm: the ball in and out of sight ten times a second changes nothing.
+	# On the edge of the skirt the picture stays calm: the ball in and out of sight ten times a second changes nothing. The
+	# lens stands where the housing opens by its own glass, and it stays there: the game looks through it in between too.
+	game.camera.process_mode = Node.PROCESS_MODE_DISABLED
 	game.player.reset_to(_at(2.0, 12.0))
 	await _frames(2)
-	game.camera.cam.global_position = _at(2.0, 25.0) + Vector3.UP * 3.0
+	game.camera.cam.global_position = _at(2.0, 13.5) + Vector3.UP * 3.0
 	for i in 2:
 		driver.clock += 1.0
 		view.pose(w, driver)
@@ -538,11 +540,11 @@ func _glass() -> void:
 	var turns := 0
 	var was := view.glass(bell)
 	var rising := true
+	var most := 0.0
 	for look in 40:
 		game.player.reset_to(_at(2.0, -12.0 if look % 2 == 0 else 12.0))
 		await _frames(2)
-		# The game's own camera follows the ball. Only the ball moves here.
-		game.camera.cam.global_position = _at(2.0, 25.0) + Vector3.UP * 3.0
+		game.camera.cam.global_position = _at(2.0, 13.5) + Vector3.UP * 3.0
 		driver.clock += 1.0 if T.plant_active("--plant=nervous-glass") else 0.05
 		view.pose(w, driver)
 		var now := view.glass(bell)
@@ -550,7 +552,10 @@ func _glass() -> void:
 			turns += 1
 			rising = not rising
 		was = now
+		most = maxf(most, now)
+	t.check("the skirt does turn to glass on the way", most > 0.5, "%.2f" % most)
 	t.eq("glass does not flicker", turns, 0)
+	game.camera.process_mode = Node.PROCESS_MODE_INHERIT
 
 
 # Near the lens each part follows one rule: what turns to glass by itself is never hidden as well, and right before the
