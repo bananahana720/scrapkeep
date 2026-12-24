@@ -114,6 +114,9 @@ class Drawer extends RefCounted:
 	func in_combat() -> bool:
 		return fighting
 
+	func stand_down() -> void:
+		up = 0.0
+
 
 class HurtLandings extends Watch:
 	func _on_player_hit(_amount: float, _source: String) -> void:
