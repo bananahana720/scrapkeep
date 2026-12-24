@@ -73,11 +73,12 @@ const THROWN_S := 1.0
 # Health at the start of a roll: no pack takes it all, and a tenth of it, which the ball's own heat costs, is no scripted kill.
 const HEALTH := 9000.0
 
-# Planted faults for the test: nobody sees the ball turn, a mark that has appeared goes on aiming at the ball, or a
-# lunge takes no notice of a ball that has sped up.
+# Planted faults for the test: nobody sees the ball turn, a mark that has appeared goes on aiming at the ball, a
+# lunge takes no notice of a ball that has sped up, or it lets every fast ball off.
 var blind_to_turns := false
 var marks_follow := false
 var blind_to_speed := false
+var lets_fast_off := false
 # One of the crew instead of a leader, which is bigger and draws a bigger mark.
 var crew := false
 # Which stage's rules the machines and the hits follow.
@@ -185,10 +186,10 @@ func roll(kind: String, path: String, pace: float, answer := "") -> Array:
 			speed = player.planar_velocity().length()
 		if blind_to_turns:
 			PackPressure.reset_for_tests()
-		if blind_to_speed:
+		if blind_to_speed or lets_fast_off:
 			for unit in units:
 				if is_instance_valid(unit.body) and unit.body.get("read_pace") != null:
-					unit.body.read_pace = INF
+					unit.body.read_pace = INF if blind_to_speed else 0.0
 		if marks_follow:
 			_slide_marks(units, heading * speed)
 		_track.append(player.ball_position())

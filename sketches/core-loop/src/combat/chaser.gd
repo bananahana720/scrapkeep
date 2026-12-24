@@ -43,8 +43,10 @@ const REST := 0.8
 const DAMAGE := 9.0
 const SHOVE := 6.0
 # A lunge is timed for the pace the ball had when the mark appeared. One that has gained this much since, as with a
-# boost, is through before the blow, and whatever it runs into it rams.
+# boost, is through before the blow. The chaser pulls up this far off it, so that everybody sees it was too late, and
+# runs on behind the ball. One that boosts into it rams it.
 const QUICKER := 6.0
+const LATE_CLEAR := 1.0
 const INTERRUPT := 10.0
 const HP := 60.0
 const SCRAP := 3
@@ -483,10 +485,10 @@ func _physics_process(delta: float) -> void:
 			if _vaulting:
 				_step_vault(step_dt, tele)
 			else:
+				_quickened = _quickened or _ball_pace() >= read_pace + QUICKER
 				_move(step_dt, tele.dir * _pace_short_of_ball(step_dt, tele.dir, LUNGE_LENGTH / LUNGE_TIME))
 				var along: float = (global_position - tele.center).dot(tele.dir)
 				tele.run_body(along, hit_reach())
-				_quickened = _quickened or _ball_pace() >= read_pace + QUICKER
 				_check_hit(tele)
 				if _clock >= LUNGE_TIME or along >= tele.length or (_halts and _landed):
 					_end_attack(State.RECOVER)
@@ -870,7 +872,7 @@ func _pace_short_of_ball(step_dt: float, way: Vector3, pace: float) -> float:
 	var to := _real_ball() - global_position
 	if player != null and player.has_method("planar_velocity"):
 		to += player.planar_velocity() * step_dt
-	var reach := radius + Tuning.RADIUS + LUNGE_CLEAR
+	var reach := radius + Tuning.RADIUS + (LATE_CLEAR if _quickened else LUNGE_CLEAR)
 	if absf(to.y) >= reach:
 		return pace
 	to.y = 0.0

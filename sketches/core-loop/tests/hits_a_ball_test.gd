@@ -14,6 +14,7 @@ extends SceneTree
 # PLANT --plant-blind-to-turns -> [chaser: round a circle]
 # PLANT --plant-marks-follow -> [chaser: a ball that turns away is safe]
 # PLANT --plant-blind-to-speed -> [chaser: a ball that boosts is safe]
+# PLANT --plant-lets-fast-off -> [chaser: as fast as a boosted ball, but all the time, is no way out]
 
 const Game := preload("res://src/game.gd")
 const Yard := preload("res://src/dev/yard.gd")
@@ -29,6 +30,8 @@ const LOBBER := Vector2(0.0, 15.0)
 const ANSWERED := 15.0
 const HAND_ROLLS := 2
 const ANSWER_ROLLS := 2
+# What a boost makes of 14 m/s by the time the blow falls.
+const BOOSTED := 21.0
 
 var _t := T.new("hits_a_ball_test")
 var _begun := 0
@@ -53,6 +56,7 @@ func _run(game) -> void:
 	rig.blind_to_turns = T.plant_active("--plant-blind-to-turns")
 	rig.marks_follow = T.plant_active("--plant-marks-follow")
 	rig.blind_to_speed = T.plant_active("--plant-blind-to-speed")
+	rig.lets_fast_off = T.plant_active("--plant-lets-fast-off")
 	var ended := 0
 	for kind in Rig.KINDS:
 		if not _asked("--only=", kind):
@@ -82,6 +86,12 @@ func _steady(rig, kind: String) -> void:
 			_t.check("%s: %s at %d Hz, rolling on is no way out" % [kind, "round a circle" if path == "turn" else "straight past", hz],
 				sum.fell >= 2 and _met(sum) >= STEADY, _told(sum))
 	Engine.physics_ticks_per_second = before
+	if kind == "chaser":
+		var blows := []
+		for i in ANSWER_ROLLS:
+			blows.append_array(await rig.roll(kind, "past", BOOSTED))
+		var sum := Rig.count(blows)
+		_t.check("chaser: as fast as a boosted ball, but all the time, is no way out", sum.fell >= 3 and _met(sum) >= STEADY, _told(sum))
 
 
 func _hand(rig, kind: String) -> void:
