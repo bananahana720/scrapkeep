@@ -3863,3 +3863,1426 @@ skipped 6 (passed without running every check; not a failure):
 0 tests lack a verdict line
 sketch:smoke fail: 1 sketches, 21 runs, 4 at a time, 0 solo (0s), 324s. Headless boot and sketch tests only; feel needs Andrew's play.
 receipt /home/user/scrapkeep/artifacts/local/receipts/named-b70b0f10e49a-2026-12-24T19-49-50-603Z.json
+sketch:smoke waited 0s for the machine
+PASS sketches/core-loop import exit=0 0.0s (cached)
+FAIL sketches/core-loop res://tests/combat_bughunt_test.gd exit=0 40.4s
+failing lines (11 checks passed, 0 failed):
+  >> the test printed an error line
+  >> ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+  >> ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+  >> ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+   at: open_dynamic_library (drivers/unix/os_unix.cpp:1066)
+ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: open_library (core/extension/gdextension.cpp:811)
+ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: load_extensions (core/extension/gdextension_manager.cpp:333)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+SCRAPKEEP_MENU_READY ms=37423 profile=default pilots=1/7 stages=6
+SKIP control Fin.L
+SKIP control Fin.R
+[F001 chain] 3 charges in reach: 3 detonations at offsets [0.0, 1.0, 2.0] -> PASS
+[F002 echo] a special echo pending at the retry fired 0 time(s) into the new attempt -> PASS
+[F002 marks, cloud, sentry, pulse] after the clear: marks {  }, cloud {  }, sentry {  }, pulse 0.0 -> PASS
+[F010 pins] pins after a new attempt: 0 -> PASS
+[F004 braced ram] a braced ram in the stagger meets plating 48.0 (plating_for says 48.0) -> PASS
+[F004 open lens] a hit on the open lens meets plating 0.0 -> PASS
+[F004 unbraced control] an unbraced stomp meets plating 30.0 -> PASS
+[F005 control] hp 32.4 above dealt 27.0, nothing exposed: no crush -> PASS
+[F005 exposed] plate-exposed: strike deals 37.8 against hp 32.4, would_crush true -> PASS
+[F005 primed] primed under a primer coil: strike deals 40.5 against hp 33.8, would_crush true, prime kept true -> PASS
+[F009 log] run 2's discovery_log: ["chain"] -> PASS
+combat_bughunt_test: PASS
+
+the test printed an error line
+FAIL sketches/core-loop res://tests/park_recipes_test.gd exit=0 6.1s
+failing lines (174 checks passed, 0 failed):
+  >> the test printed an error line
+  >> ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+  >> ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+  >> ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+[(e) the ball rests on greybox half_pipe's top] got 3.9793496131897, want 4.0 within 0.1 -> PASS
+[(e) a roll over greybox flow_line publishes ride_chute] ["ride_chute"] -> PASS
+[(e) the ball rests on greybox flow_line's top] got 3.97934913635254, want 4.0 within 0.1 -> PASS
+[(e) a roll over greybox grind_line publishes ride_grapple_line] ["ride_grapple_line"] -> PASS
+[(e) the ball rests on greybox grind_line's top] got 3.97934913635254, want 4.0 within 0.1 -> PASS
+[(e) a roll over greybox rail publishes ride_grapple_line] ["ride_grapple_line"] -> PASS
+[(e) the ball rests on greybox rail's top] got 3.97934913635254, want 4.0 within 0.1 -> PASS
+[(e) a roll over greybox bowl publishes ride_bowl] ["ride_bowl"] -> PASS
+[(e) the ball rests on greybox bowl's top] got 3.97934913635254, want 4.0 within 0.1 -> PASS
+[(e) a roll over greybox terrace publishes ride_bowl] ["ride_bowl"] -> PASS
+[(e) the ball rests on greybox terrace's top] got 3.97934913635254, want 4.0 within 0.1 -> PASS
+[(e) a roll over greybox tunnel publishes ride_chute] ["ride_chute"] -> PASS
+[(e) the ball rests on greybox tunnel's top] got 3.97934913635254, want 4.0 within 0.1 -> PASS
+[(e) a roll over greybox drop publishes ride_drop] ["ride_drop"] -> PASS
+[(e) the ball stays on greybox drop] y 1.80 -> PASS
+[(e) a roll over greybox flooded_cavern publishes ride_drop] ["ride_drop"] -> PASS
+[(e) the ball rests on greybox flooded_cavern's top] got 3.97934913635254, want 4.0 within 0.1 -> PASS
+[(e) a roll over greybox elevated_line publishes ride_ledge] ["ride_ledge"] -> PASS
+[(e) the ball rests on greybox elevated_line's top] got 3.97934913635254, want 4.0 within 0.1 -> PASS
+[(e) a roll over greybox ledge publishes ride_ledge] ["ride_ledge"] -> PASS
+[(e) the ball rests on greybox ledge's top] got 3.97934913635254, want 4.0 within 0.1 -> PASS
+[(e) a roll over greybox crater_bowl publishes ride_bowl] ["ride_bowl"] -> PASS
+[(e) the ball rests on greybox crater_bowl's top] got 3.97934913635254, want 4.0 within 0.1 -> PASS
+[(e) a roll over greybox sky_island publishes ride_hop] ["ride_hop"] -> PASS
+[(e) the ball rests on greybox sky_island's top] got 3.97934913635254, want 4.0 within 0.1 -> PASS
+[(e) greybox kicker (fact 'kicker_launch') publishes nothing] [] -> PASS
+[(e) the ball stays on greybox kicker] y 2.56 -> PASS
+[(e) a roll over greybox bank publishes ride_bowl] ["ride_bowl"] -> PASS
+[(e) the ball rests on greybox bank's top] got 3.97934913635254, want 4.0 within 0.1 -> PASS
+[(e) greybox anchor_field (fact '') publishes nothing] [] -> PASS
+[(e) the ball rests on greybox anchor_field's top] got 3.97934913635254, want 4.0 within 0.1 -> PASS
+[(e) greybox ground (fact '') publishes nothing] [] -> PASS
+[(e) the ball rests on greybox ground's top] got 3.97934913635254, want 4.0 within 0.1 -> PASS
+[(e) the roll publishes ride_bowl] ["ride_bowl", "ride_hop", "ride_ledge", "ride_drop", "ride_chute", "ride_grapple_line"] -> PASS
+[(e) the roll publishes ride_drop] ["ride_bowl", "ride_hop", "ride_ledge", "ride_drop", "ride_chute", "ride_grapple_line"] -> PASS
+[(e) the roll publishes ride_ledge] ["ride_bowl", "ride_hop", "ride_ledge", "ride_drop", "ride_chute", "ride_grapple_line"] -> PASS
+[(e) the roll publishes ride_hop] ["ride_bowl", "ride_hop", "ride_ledge", "ride_drop", "ride_chute", "ride_grapple_line"] -> PASS
+[(e) a row with no fact and a ball beside the footprint publish nothing] [] -> PASS
+park_recipes_test: PASS (174 checks)
+
+the test printed an error line
+FAIL sketches/core-loop res://tests/movement_bughunt_test.gd exit=0 4.1s
+failing lines (11 checks passed, 0 failed):
+  >> the test printed an error line
+  >> ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+  >> ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+  >> ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+   at: open_dynamic_library (drivers/unix/os_unix.cpp:1066)
+ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: open_library (core/extension/gdextension.cpp:811)
+ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: load_extensions (core/extension/gdextension_manager.cpp:333)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[6 marks collapse in place] one mark at (50, 0, 50), half collapsed, drawn around (50.00, 50.00) -> PASS
+[6 every mark shrinks about itself] marks at x 50 and 60, half collapsed, drawn from x 49.63 to 60.37 -> PASS
+[1 sprint kick along the roll] rolling +Z at 10 m/s, kick 8.0: sprint_started dir (0.00, 0.00, 1.00), velocity z 17.82 -> PASS
+[2 grounded rigid ball keeps its over-cruise speed] 30 ticks grounded from 30 m/s: lost 0.726 with the term, 0.726 without; extra 0.000, air term would be about 0.280 -> PASS
+[2 flying rigid ball pays the over-speed drag] 30 ticks in the air from 30 m/s: lost 0.286 with the term, 0.000 without; extra 0.286, predicted about 0.280 -> PASS
+[3 harpoon cancels slam plant_time] verb_ready true, after the press hooked true, failures [] -> PASS
+[3 harpoon refused while mounted] verb_ready false, after the press hooked false, failures [["harpoon", "busy"]] -> PASS
+[5 hook ray skips enemies behind the ball] { "state": 0, "point": (0.0, 0.0, 0.0), "normal": (0.0, 0.0, 0.0) } -> PASS
+[Assisted shots clear the same three enemies and find the wall] { "state": 2, "point": (1.563577, 4.436423, 131.0), "normal": (0.0, 0.0, 1.0) } -> PASS
+[The first ring picks the closer post even when the far post comes first] [{ "state": 2, "point": (-1.412335, 46.0, 142.2), "normal": (0.0, 0.0, 1.0) }, { "state": 0, "point": (0.0, 0.0, 0.0), "normal": (0.0, 0.0, 0.0) }] -> PASS
+[7 bow-crush smash sets smash_landing] strikes 1, smash_landing during the strike @CharacterBody3D@12:<CharacterBody3D#95764350510> (crushed @CharacterBody3D@12:<CharacterBody3D#95764350510>), after <null> -> PASS
+movement_bughunt_test: PASS
+
+the test printed an error line
+FAIL sketches/core-loop res://tests/authored_nemesis_packs_test.gd exit=1 4.5s
+failing lines (244 checks passed, 55 failed):
+  >> the test exited with code 1
+  >> ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+  >> ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+  >> ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+  >> [alpha: stage 3 (world 2): pylon_engineer has a pressing and a sparing pack] ["dig_shallow:false", "dig_bore:false", "dig_lamps:false", "dig_linked:false", "dig_shift:false", "dig_jaws:false", "dig_rig:false", "dig_dispatch:false"] -> FAIL
+  >> [alpha: stage 3 (world 2): tarn has a pressing and a sparing pack] ["dig_shallow:false", "dig_bore:false", "dig_lamps:false", "dig_linked:false", "dig_shift:false", "dig_jaws:false", "dig_rig:false", "dig_dispatch:false"] -> FAIL
+  >> [alpha: stage 3 (world 2): tally has a pressing and a sparing pack] ["dig_shallow:false", "dig_bore:false", "dig_lamps:false", "dig_linked:false", "dig_shift:false", "dig_jaws:false", "dig_rig:false", "dig_dispatch:false"] -> FAIL
+  >> [alpha: stage 3 (world 2): line_splicer has a pressing and a sparing pack] ["dig_shallow:false", "dig_bore:false", "dig_lamps:false", "dig_linked:false", "dig_shift:false", "dig_jaws:false", "dig_rig:false", "dig_dispatch:false"] -> FAIL
+  >> [alpha: stage 4 (world 2): pylon_engineer has a pressing and a sparing pack] ["deep_bore:false", "deep_lamps:false", "deep_crew:false", "deep_linked:false", "deep_shift:false", "deep_jaws:false", "deep_guard:false", "deep_haul:false"] -> FAIL
+  >> [alpha: stage 4 (world 2): tarn has a pressing and a sparing pack] ["deep_bore:false", "deep_lamps:false", "deep_crew:false", "deep_linked:false", "deep_shift:false", "deep_jaws:false", "deep_guard:false", "deep_haul:false"] -> FAIL
+  >> [alpha: stage 4 (world 2): tally has a pressing and a sparing pack] ["deep_bore:false", "deep_lamps:false", "deep_crew:false", "deep_linked:false", "deep_shift:false", "deep_jaws:false", "deep_guard:false", "deep_haul:false"] -> FAIL
+  >> [alpha: stage 4 (world 2): line_splicer has a pressing and a sparing pack] ["deep_bore:false", "deep_lamps:false", "deep_crew:false", "deep_linked:false", "deep_shift:false", "deep_jaws:false", "deep_guard:false", "deep_haul:false"] -> FAIL
+  >> [alpha: stage 5 (world 3): pylon_engineer has a pressing and a sparing pack] ["draft_cut:false", "draft_anchor:false", "draft_kites:false", "draft_linked:false", "draft_plate:false", "draft_dispatch:false", "plate_press_draft:false"] -> FAIL
+  >> [alpha: stage 5 (world 3): runner_gunner has a pressing and a sparing pack] ["draft_cut:false", "draft_anchor:false", "draft_kites:false", "draft_linked:false", "draft_plate:false", "draft_dispatch:false", "plate_press_draft:false"] -> FAIL
+  >> [alpha: stage 5 (world 3): tarn has a pressing and a sparing pack] ["draft_cut:true", "draft_anchor:true", "draft_kites:true", "draft_linked:true", "draft_plate:true", "draft_dispatch:true", "plate_press_draft:true"] -> FAIL
+  >> [alpha: stage 5 (world 3): line_splicer has a pressing and a sparing pack] ["draft_cut:true", "draft_anchor:true", "draft_kites:true", "draft_linked:true", "draft_plate:true", "draft_dispatch:true", "plate_press_draft:true"] -> FAIL
+  >> [alpha: stage 6 (world 3): pylon_engineer has a pressing and a sparing pack] ["crown_cut:false", "crown_anchor:false", "crown_kites:false", "crown_linked:false", "crown_guard:false", "crown_trap:false", "plate_press_crown:false"] -> FAIL
+  >> [alpha: stage 6 (world 3): runner_gunner has a pressing and a sparing pack] ["crown_cut:false", "crown_anchor:false", "crown_kites:false", "crown_linked:false", "crown_guard:false", "crown_trap:false", "plate_press_crown:false"] -> FAIL
+  >> [alpha: stage 6 (world 3): tarn has a pressing and a sparing pack] ["crown_cut:true", "crown_anchor:true", "crown_kites:true", "crown_linked:true", "crown_guard:true", "crown_trap:true", "plate_press_crown:true"] -> FAIL
+  >> [alpha: stage 6 (world 3): line_splicer has a pressing and a sparing pack] ["crown_cut:true", "crown_anchor:true", "crown_kites:true", "crown_linked:true", "crown_guard:true", "crown_trap:true", "plate_press_crown:true"] -> FAIL
+  >> [alpha: stage 3 has a Linker or Splitter pack]  -> FAIL
+  >> [alpha: stage 4 has a Linker or Splitter pack]  -> FAIL
+  >> [alpha: stage 5 has a Linker or Splitter pack]  -> FAIL
+  >> [alpha: stage 6 has a Linker or Splitter pack]  -> FAIL
+  >> [alpha: the Splitter is in packs of stages 3 and 4 (0)]  -> FAIL
+  >> [alpha: stage 5 plate_press kinds] got ["anchor_crew", "line_cutter", "line_cutter"], want ["plated_brute", "swatter"] -> FAIL
+  >> [alpha: stage 5 plate_press presses pylon_engineer]  -> FAIL
+  >> [alpha: stage 5 plate_press spares tarn]  -> FAIL
+  >> [alpha: stage 6 plate_press kinds] got ["ballast_heavy", "line_cutter", "line_cutter"], want ["plated_brute", "swatter"] -> FAIL
+  >> [alpha: stage 6 plate_press presses pylon_engineer]  -> FAIL
+  >> [alpha: stage 6 plate_press presses tally]  -> FAIL
+  >> [alpha: stage 6 plate_press spares tarn]  -> FAIL
+  >> [alpha: the shipped stage 5 table passes that check]  -> FAIL
+  >> [park: stage 3 (world 2): pylon_engineer has a pressing and a sparing pack] ["dig_shallow:false", "dig_bore:false", "dig_lamps:false", "dig_split:false", "dig_linked:false", "dig_shift:false", "dig_guard:false", "dig_dispatch:false"] -> FAIL
+  >> [park: stage 3 (world 2): tarn has a pressing and a sparing pack] ["dig_shallow:false", "dig_bore:false", "dig_lamps:false", "dig_split:false", "dig_linked:false", "dig_shift:false", "dig_guard:false", "dig_dispatch:false"] -> FAIL
+  >> [park: stage 3 (world 2): tally has a pressing and a sparing pack] ["dig_shallow:false", "dig_bore:false", "dig_lamps:false", "dig_split:false", "dig_linked:false", "dig_shift:false", "dig_guard:false", "dig_dispatch:false"] -> FAIL
+  >> [park: stage 3 (world 2): line_splicer has a pressing and a sparing pack] ["dig_shallow:false", "dig_bore:false", "dig_lamps:false", "dig_split:false", "dig_linked:false", "dig_shift:false", "dig_guard:false", "dig_dispatch:false"] -> FAIL
+  >> [park: stage 4 (world 2): pylon_engineer has a pressing and a sparing pack] ["deep_bore:false", "deep_lamps:false", "deep_linked:false", "deep_crew:false", "deep_shift:false", "deep_jaws:false", "deep_guard:false", "deep_haul:false"] -> FAIL
+  >> [park: stage 4 (world 2): tarn has a pressing and a sparing pack] ["deep_bore:false", "deep_lamps:false", "deep_linked:false", "deep_crew:false", "deep_shift:false", "deep_jaws:false", "deep_guard:false", "deep_haul:false"] -> FAIL
+  >> [park: stage 4 (world 2): tally has a pressing and a sparing pack] ["deep_bore:false", "deep_lamps:false", "deep_linked:false", "deep_crew:false", "deep_shift:false", "deep_jaws:false", "deep_guard:false", "deep_haul:false"] -> FAIL
+  >> [park: stage 4 (world 2): line_splicer has a pressing and a sparing pack] ["deep_bore:false", "deep_lamps:false", "deep_linked:false", "deep_crew:false", "deep_shift:false", "deep_jaws:false", "deep_guard:false", "deep_haul:false"] -> FAIL
+  >> [park: stage 5 (world 3): pylon_engineer has a pressing and a sparing pack] ["draft_cut:false", "draft_anchor:false", "draft_kites:false", "draft_linked:false", "draft_guard:false", "draft_dispatch:false", "draft_shift:false"] -> FAIL
+  >> [park: stage 5 (world 3): runner_gunner has a pressing and a sparing pack] ["draft_cut:false", "draft_anchor:false", "draft_kites:false", "draft_linked:false", "draft_guard:false", "draft_dispatch:false", "draft_shift:false"] -> FAIL
+  >> [park: stage 5 (world 3): tarn has a pressing and a sparing pack] ["draft_cut:true", "draft_anchor:true", "draft_kites:true", "draft_linked:true", "draft_guard:true", "draft_dispatch:true", "draft_shift:true"] -> FAIL
+  >> [park: stage 5 (world 3): line_splicer has a pressing and a sparing pack] ["draft_cut:true", "draft_anchor:true", "draft_kites:true", "draft_linked:true", "draft_guard:true", "draft_dispatch:true", "draft_shift:true"] -> FAIL
+  >> [park: stage 6 (world 3): pylon_engineer has a pressing and a sparing pack] ["crown_cut:false", "crown_anchor:false", "crown_kites:false", "crown_linked:false", "crown_guard:false", "crown_shift:false", "crown_sweep:false", "crown_wall:false"] -> FAIL
+  >> [park: stage 6 (world 3): runner_gunner has a pressing and a sparing pack] ["crown_cut:false", "crown_anchor:false", "crown_kites:false", "crown_linked:false", "crown_guard:false", "crown_shift:false", "crown_sweep:false", "crown_wall:false"] -> FAIL
+  >> [park: stage 6 (world 3): line_splicer has a pressing and a sparing pack] ["crown_cut:true", "crown_anchor:true", "crown_kites:true", "crown_linked:true", "crown_guard:true", "crown_shift:true", "crown_sweep:true", "crown_wall:true"] -> FAIL
+  >> [park: stage 3 has a Linker or Splitter pack]  -> FAIL
+  >> [park: stage 4 has a Linker or Splitter pack]  -> FAIL
+  >> [park: stage 5 has a Linker or Splitter pack]  -> FAIL
+  >> [park: stage 6 has a Linker or Splitter pack]  -> FAIL
+  >> [park: the Splitter is in packs of stages 3 and 4 (0)]  -> FAIL
+  >> [park: stage 5 presses pylon_engineer via biome-aligned deflector pack]  -> FAIL
+  >> [park: stage 6 presses pylon_engineer via biome-aligned deflector pack]  -> FAIL
+  >> [stage 3: park restores linker pack]  -> FAIL
+  >> [stage 4: park restores linker pack]  -> FAIL
+  >> [stage 5: park restores linker pack]  -> FAIL
+  >> [stage 6: park restores linker pack]  -> FAIL
+[park: stage 5 pack id draft_shift is unique]  -> PASS
+[park: stage 6 elite fits the lowest crowd cap] ["ballast_heavy", "kite_drone", "kite_drone"] crowd=16 -> PASS
+[park: stage 6 pack crown_cut is priced, fits the crowd and attacker caps, and costs no more than the elite] crown_cut kinds=["line_cutter", "kite_drone", "gap_net"] price=8.0 crowd=16 attackers=10 elite=18.0 -> PASS
+[park: stage 6 pack id crown_cut is unique]  -> PASS
+[park: stage 6 pack crown_anchor is priced, fits the crowd and attacker caps, and costs no more than the elite] crown_anchor kinds=["anchor_crew", "ballast_heavy", "line_cutter"] price=12.0 crowd=16 attackers=10 elite=18.0 -> PASS
+[park: stage 6 pack id crown_anchor is unique]  -> PASS
+[park: stage 6 pack crown_kites is priced, fits the crowd and attacker caps, and costs no more than the elite] crown_kites kinds=["kite_drone", "kite_drone", "gap_net", "ballast_heavy"] price=12.0 crowd=16 attackers=10 elite=18.0 -> PASS
+[park: stage 6 pack id crown_kites is unique]  -> PASS
+[park: stage 6 pack crown_linked is priced, fits the crowd and attacker caps, and costs no more than the elite] crown_linked kinds=["ballast_heavy", "line_cutter", "line_cutter", "kite_drone"] price=13.0 crowd=16 attackers=10 elite=18.0 -> PASS
+[park: stage 6 pack id crown_linked is unique]  -> PASS
+[park: stage 6 pack crown_guard is priced, fits the crowd and attacker caps, and costs no more than the elite] crown_guard kinds=["anchor_crew", "kite_drone", "kite_drone"] price=8.0 crowd=16 attackers=10 elite=18.0 -> PASS
+[park: stage 6 pack id crown_guard is unique]  -> PASS
+[park: stage 6 pack crown_shift is priced, fits the crowd and attacker caps, and costs no more than the elite] crown_shift kinds=["gap_net", "anchor_crew", "ballast_heavy"] price=12.0 crowd=16 attackers=10 elite=18.0 -> PASS
+[park: stage 6 pack id crown_shift is unique]  -> PASS
+[park: stage 6 pack crown_sweep is priced, fits the crowd and attacker caps, and costs no more than the elite] crown_sweep kinds=["anchor_crew", "kite_drone", "line_cutter"] price=9.0 crowd=16 attackers=10 elite=18.0 -> PASS
+[park: stage 6 pack id crown_sweep is unique]  -> PASS
+[park: stage 6 pack crown_wall is priced, fits the crowd and attacker caps, and costs no more than the elite] crown_wall kinds=["ballast_heavy", "gap_net", "kite_drone"] price=10.0 crowd=16 attackers=10 elite=18.0 -> PASS
+[park: stage 6 pack id crown_wall is unique]  -> PASS
+[park: control: a table with no plating pack fails for Sable]  -> PASS
+[park: control: a table where every pack presses fails for Sable]  -> PASS
+[park: control: the same two tables pass once one pack is swapped]  -> PASS
+[park: control: stage 3 with its plating packs struck fails for Sable]  -> PASS
+[park: control: a five-chaser pack exceeds the stage cap and prices infinite]  -> PASS
+[park: stage 5 presses pylon_engineer via biome-aligned deflector pack]  -> FAIL
+[park: stage 6 presses pylon_engineer via biome-aligned deflector pack]  -> FAIL
+[stage 1: park and alpha pack ids and kinds match]  -> PASS
+[stage 2: park and alpha pack ids and kinds match]  -> PASS
+[stage 3: park restores linker pack]  -> FAIL
+[stage 3: park prunes W1 mob bloat from W2/W3 packs]  -> PASS
+[stage 4: park restores linker pack]  -> FAIL
+[stage 4: park prunes W1 mob bloat from W2/W3 packs]  -> PASS
+[stage 5: park restores linker pack]  -> FAIL
+[stage 5: park prunes W1 mob bloat from W2/W3 packs]  -> PASS
+[stage 6: park restores linker pack]  -> FAIL
+[stage 6: park prunes W1 mob bloat from W2/W3 packs]  -> PASS
+[stage 5: park wires anchor_crew into W3 packs]  -> PASS
+[stage 6: park wires anchor_crew into W3 packs]  -> PASS
+[control: a park table missing a pack differs from alpha]  -> PASS
+authored_nemesis_packs_test: FAIL (55 of 299 checks)
+
+the test exited with code 1
+FAIL sketches/core-loop res://tests/set_piece_lines_test.gd exit=0 3.7s
+failing lines (21 checks passed, 0 failed):
+  >> the test printed an error line
+  >> ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+  >> ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+  >> ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+   at: open_dynamic_library (drivers/unix/os_unix.cpp:1066)
+ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: open_library (core/extension/gdextension.cpp:811)
+ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: load_extensions (core/extension/gdextension_manager.cpp:333)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[1 SET_PIECE_LINES follows ROWS]  -> PASS
+[2 Sable has a marked block inside SET_PIECE_LINES]  -> PASS
+[3 Sable has no marked block in ROWS]  -> PASS
+[2 Rivet has a marked block inside SET_PIECE_LINES]  -> PASS
+[3 Rivet has no marked block in ROWS]  -> PASS
+[2 Kest has a marked block inside SET_PIECE_LINES]  -> PASS
+[3 Kest has no marked block in ROWS]  -> PASS
+[2 Tarn has a marked block inside SET_PIECE_LINES]  -> PASS
+[3 Tarn has no marked block in ROWS]  -> PASS
+[2 Tally has a marked block inside SET_PIECE_LINES]  -> PASS
+[3 Tally has no marked block in ROWS]  -> PASS
+[2 Cannon has a marked block inside SET_PIECE_LINES]  -> PASS
+[3 Cannon has no marked block in ROWS]  -> PASS
+[4 a swap to a seeded ultimate reads its line]  -> PASS
+[5 an ult_ knob reads its line]  -> PASS
+[6 a node with neither reads empty]  -> PASS
+[7 the shipped table reads empty for an unseeded node]  -> PASS
+[8 the reader takes no flag; the node's own effect shows on or off]  -> PASS
+[9 a pilot's own knob line wins over the shared one]  -> PASS
+[10 shipped ult_volley lines: Tarn rakes, the others read the shared line]  -> PASS
+[11 a Tarn card shows Tarn's own line]  -> PASS
+set_piece_lines_test: PASS (21 checks)
+
+the test printed an error line
+FAIL sketches/core-loop res://tests/active_offers_test.gd exit=0 39.0s
+failing lines (33 checks passed, 0 failed):
+  >> the test printed an error line
+  >> ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+  >> ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+  >> ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+[06 a draw with nothing in the pool spends no rng]  -> PASS
+[31 the shipping pool holds only authored actives, each rare or relic with a maker, never a stand-in] ["scrap_rocket", "silo_battery", "cutting_torch", "lift_pulse", "quake_knock", "glass_lance", "slag_mortar", "magnet_sling"] -> PASS
+[08 off: build offers no active and spends no rng]  -> PASS
+[09 on: the run opens racked with the starter empty] racked 'scrap_rocket' charges 0 -> PASS
+[10 a rare-or-relic gate draws from every un-held active, stand-ins included] ["active:cutting_torch", "active:glass_lance", "active:lift_pulse", "active:magnet_sling", "active:quake_knock", "active:silo_battery", "active:slag_mortar", "active:test_lance", "active:test_torch"] vs ["active:cutting_torch", "active:glass_lance", "active:lift_pulse", "active:magnet_sling", "active:quake_knock", "active:silo_battery", "active:slag_mortar", "active:test_lance", "active:test_torch"] -> PASS
+[11 the racked starter is never drawn] ["active:test_lance", "active:slag_mortar", "active:silo_battery", "active:glass_lance", "active:quake_knock", "active:test_torch", "active:cutting_torch", "active:magnet_sling", "active:lift_pulse"] -> PASS
+[12 a gate with no bonus core (common) offers no active]  -> PASS
+[13 the gate stands one arch per offer]  -> PASS
+[14 the active arch reads as the active, its rarity and its maker] { "part_id": "active:test_torch", "active": "test_torch", "maker": "redjaw_workshops", "name": "Test Torch", "headline": "Test Torch: Rack homing scrap rockets", "verb": "Rack homing scrap rockets", "punch": 0.0, "text": "Four rockets steer onto machines", "rarity": "relic", "hotwired": false, "tier": 3, "synergy": "", "mark": "* active, Redjaw Workshops *", "family": "active", "icon": "cat_damage", "trigger_icon": "", "element_icon": "", "at": (-56.20577, 15.0, -31.40897), "facing": (-0.5, 0.0, -0.866025), "width": 8.0, "refill_s": 9.0 } -> PASS
+[15 the arch's prompt carries the maker tag]  -> PASS
+[the same arch gives its actual refill time] Four rockets steer onto machines
+9s refill   Redjaw Workshops -> PASS
+[16 rolling through racks the active full] test_torch 3 -> PASS
+[17 an active is never a part]  -> PASS
+[18 the flow still hears the choice]  -> PASS
+[19 the old active drops where the ball stands, keeping its charges] [["scrap_rocket", 1, (-45.0, 16.50889, 6.0)]] -> PASS
+[20 sitting on the drop does not swap back]  -> PASS
+[21 rolling back over it swaps again with no free refill] scrap_rocket 1 -> PASS
+[22 and the torch now lies there with its own charges]  -> PASS
+[23 Moss shelves an active in his last slot; the shelf stays three] [{ "part_id": "par_chip", "sold": false, "odds": [{ "rarity": "rare", "weight": 10.0, "share": 1.0 }] }, { "part_id": "rivet_plating", "sold": false, "odds": [{ "rarity": "common", "weight": 87.0, "share": 0.89690721649485 }, { "rarity": "rare", "weight": 10.0, "share": 0.10309278350515 }] }, { "part_id": "active:cutting_torch", "sold": false, "odds": [{ "rarity": "common", "weight": 87.0, "share": 0.89690721649485 }, { "rarity": "rare", "weight": 10.0, "share": 0.10309278350515 }] }] -> PASS
+[24 the shelf record names the active, its rare rung, maker and price] { "index": 2, "part_id": "active:cutting_torch", "name": "Cutting Torch", "price": 780, "sold": false, "rarity": "rare", "text": "A guide line, then a beam that burns through plating", "icon": "cat_damage", "trigger_icon": "", "element_icon": "", "affordable": false, "active": "cutting_torch", "maker": "redjaw", "headline": "Cutting Torch: Sweep a plate-cutting torch. * active, Redjaw *", "odds": [{ "rarity": "common", "weight": 87.0, "share": 0.89690721649485 }, { "rarity": "rare", "weight": 10.0, "share": 0.10309278350515 }], "odds_text": "FIELD KIT 90% / FLEET GRADE 10%" } -> PASS
+[25 buying it racks it full and drops the old one] { "ok": true, "reason": "ok", "part_id": "active:cutting_torch", "price": 780, "cogs": 50, "scrap": 0 } -> PASS
+[26 still no part gained]  -> PASS
+[26b a bought active sold straight back nets nothing] sell cutting_torch: not_held, not_held; net -780 cogs -> PASS
+[silent] first_words arrived
+[silent] opening arrived
+[27 a new stage leaves the drops behind]  -> PASS
+[29 a dropped active is never offered again while it lies there]  -> PASS
+[30 a retry rewinds the rack to how the stage began]  -> PASS
+[28 a new run empties the rack and the drops]  -> PASS
+active_offers_test: PASS (33 checks)
+WARNING: ACE music: missing /home/user/scrapkeep/sketches/core-loop/assets/music_ace/cable_reach/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_stage (res://src/presentation/audio.gd:2333)
+         [2] _flush_flow (res://src/presentation/audio.gd:7044)
+         [3] park_transport (res://src/presentation/audio.gd:4498)
+         [4] _physics_process (res://src/world/world.gd:1401)
+
+the test printed an error line
+FAIL sketches/core-loop res://tests/line_skill_hook_test.gd exit=0 38.7s
+failing lines (23 checks passed, 0 failed):
+  >> the test printed an error line
+  >> ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+  >> ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+  >> ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+SKIP control Fin.R
+WARNING: ACE music: missing /home/user/scrapkeep/sketches/core-loop/assets/music_ace/title/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_named (res://src/presentation/audio.gd:2692)
+         [2] _menu_home (res://src/presentation/audio.gd:2678)
+         [3] _flush_flow (res://src/presentation/audio.gd:7108)
+         [4] _process (res://src/presentation/audio.gd:1434)
+WARNING: ACE music: missing /home/user/scrapkeep/sketches/core-loop/assets/music_ace/spillway/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_stage (res://src/presentation/audio.gd:2333)
+         [2] _flush_flow (res://src/presentation/audio.gd:7021)
+         [3] _process (res://src/presentation/audio.gd:1434)
+[setup: Rivet's slot 3 is Line Drive]  -> PASS
+[01 on a body line the cast fires now]  -> PASS
+[02 the on-line flavour adds no chain link]  -> PASS
+[the cable pulse cannot hit before its travel time]  -> PASS
+[03 the flavour strikes the latched enemy once]  -> PASS
+[04 the cast spends slot 3 on an 8 s cooldown] ready false, cooldown 8.00 -> PASS
+[05 with no line the cast loads]  -> PASS
+[06 the load spends slot 3 at the cast]  -> PASS
+[07 the loaded bite fires the flavour on the body]  -> PASS
+[08 a loaded bite adds exactly one chain link]  -> PASS
+[the cable pulse cannot hit before its travel time]  -> PASS
+[09 the flavour from a loaded bite strikes once]  -> PASS
+[10 a pick while a load waits is refused (loaded)]  -> PASS
+[11 the load holds at 3.99 s and expires at 4.01 s]  -> PASS
+[12 a dry fire keeps the load] kept true, fired 1 -> PASS
+[13 a loaded world bite fires on the world] fired [["line_drive", 0, "world"]] -> PASS
+[13 the world haul has a committed ride]  -> PASS
+[13 a loaded world bite delivers the specified haul speed toward the anchor] fired [["line_drive", 0, "world"]], speed toward anchor 24.00 -> PASS
+[13 the world haul stops at the minimum rope distance]  -> PASS
+[14 the flavour reads the chain multiplier] chain x1.90, flavour x1.90 -> PASS
+[15 a plain bite fires no flavour]  -> PASS
+[16 death drops the load]  -> PASS
+line_skill_hook_test: PASS (23 checks)
+
+the test printed an error line
+FAIL sketches/core-loop res://tests/presentation_audio_test.gd exit=0 39.6s
+failing lines (16 checks passed, 0 failed):
+  >> the test printed an error line
+  >> ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+  >> ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+  >> ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+   at: open_dynamic_library (drivers/unix/os_unix.cpp:1066)
+ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: open_library (core/extension/gdextension.cpp:811)
+ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: load_extensions (core/extension/gdextension_manager.cpp:333)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+SCRAPKEEP_MENU_READY ms=33480 profile=default pilots=1/7 stages=6
+[run phrase] run start is one stinger on beat 0; stage 1's hit folds into it -> PASS
+[actions now] a jump sounds at once; the air jump sings a fifth higher (pitch 1.50) -> PASS
+[combo climbs] four quick pickups climb the pentatonic ladder: [1.0, 1.19, 1.33, 1.5] -> PASS
+[voice limit] ten shots in one frame play 1; the rest are gated so fire never turns to mush -> PASS
+[calm weather is no alarm] an announcement with no lead plays no klaxon and no start cue: [] -> PASS
+[klaxon on beat] the klaxon waits for the next beat (sample 15384, play head 2205) -> PASS
+[director pressure stays a cue] the director fact is recorded without replacing the live threat feed -> PASS
+[pressure sampled on transport] the enemy at one tenth of threat range supplies 0.9000, expected 0.9000 -> PASS
+[pressure waits for phrase] no pending threat is applied through the sample before the phrase -> PASS
+[pressure reaches band on phrase] live threat 0.9000 commits at sample 492288 -> PASS
+[silent] first_words arrived
+[silent] opening arrived
+[clear phrase] the clear jingle, then stage 2's hits exactly two bars later, when the cadence resolves -> PASS
+[boss triggers] a miniboss spawn darkens the level on the next bar; warden_engaged starts the Warden's metric modulation on a bar with its cue -> PASS
+[class up and down] a class gained climbs, a class lost to the crane falls: ["class_up", "class_down"] -> PASS
+[death] the death cue plays at once (1), the fall is booked on the grid (3 notes) and the band drops to the keys on the next beat -> PASS
+[band clock] the band ran 573619 samples on the Dummy driver (live output false) -> PASS
+[generator push] 2048 stereo frames pushed into a 8191-frame generator -> PASS
+presentation_audio_test: PASS
+
+the test printed an error line
+FAIL sketches/core-loop res://tests/build_synergy_test.gd exit=0 36.5s
+failing lines (12 checks passed, 0 failed):
+  >> the test printed an error line
+  >> ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+  >> ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+  >> ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: open_library (core/extension/gdextension.cpp:811)
+ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: load_extensions (core/extension/gdextension_manager.cpp:333)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+SCRAPKEEP_MENU_READY ms=33462 profile=default pilots=1/7 stages=3
+SKIP control Fin.L
+SKIP control Fin.R
+WARNING: ACE music: missing /home/user/scrapkeep/sketches/core-loop/assets/music_ace/title/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_named (res://src/presentation/audio.gd:2692)
+         [2] _menu_home (res://src/presentation/audio.gd:2678)
+         [3] _flush_flow (res://src/presentation/audio.gd:7108)
+         [4] _process (res://src/presentation/audio.gd:1434)
+WARNING: ACE music: missing /home/user/scrapkeep/sketches/core-loop/assets/music_ace/spillway/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_stage (res://src/presentation/audio.gd:2333)
+         [2] _flush_flow (res://src/presentation/audio.gd:7021)
+         [3] _process (res://src/presentation/audio.gd:1434)
+[trick table] 16 tricks over 7 makers; problems [] -> PASS
+[has_callout] 11 callouts walked, each two parts of the trick's maker that wake it and three words; problems [] -> PASS
+[alpha parts] 71 parts by verb { "fire": 31, "haul": 3, "roll": 16, "jump": 5, "harpoon": 5, "boost": 5, "special": 6 }, 6 with a pitch ["grip_tread", "live_line", "vent_baffle", "spring_shims", "drop_weight", "winch_pawl"]; problems [] -> PASS
+[codex trick cards] 16 trick cards and 3 callback cards, each with category, name, hint and text; e.g. 'Two different Redjaw Workshops parts'; problems [] -> PASS
+[each trick wakes on two pieces of its maker] every trick is off with one piece or two copies of it, awake with two distinct pieces, and a pair-only trick with nothing but its own two; wrong [] -> PASS
+[lens names the trick a first piece starts] holding the lens and nothing of Redjaw, Pin Setter reads '* starts Shrapnel Bloom *' -> PASS
+[offer marks] with nothing held, Pin Setter reads ''; holding Cross Split it reads '* completes Shrapnel Bloom *' -> PASS
+[storm lattice] Cross Split + Pin Setter (Redjaw): tricks ["shrapnel_bloom", "storm_lattice", "slag_vent"], transformer storm_lattice true, patterns { "cross_split": 1, "chain_arc": 1 }; its ring appeared on the ball -> PASS
+[silent] first_words arrived
+[silent] opening arrived
+[discovery once per run] first activation discovered ["storm_lattice"]; after a retry dropped it (true) and it came back, discovered is still ["storm_lattice"] -> PASS
+[thermal shock] slam elements [] with Spiral Wave alone, ["frost", "arc"] with Echo Locator too (Waking); shatter x2.0; live ["storm_front", "thermal_shock", "linked_spiral"] -> PASS
+[each new evolution wakes its own trick] 3 verb evolutions over makers ["redjaw", "spillway_works", "waking"]; wrong []; planted Redjaw + Spillway pair wakes [] -> PASS
+[cross-system synergies table clean] 6 cross-system rows, 6 declarations, problems=[] -> PASS
+build_synergy_test: PASS
+
+the test printed an error line
+FAIL sketches/core-loop res://tests/build_compaction_test.gd exit=1 36.5s
+failing lines (7 checks passed, 1 failed):
+  >> the test exited with code 1
+  >> ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+  >> ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+  >> ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+  >> [Hoberman shell grows, collider stays fixed] heft class 3: shell scale 1.00 -> 1.00; collider radius 1.00 m -> FAIL
+ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+   at: open_dynamic_library (drivers/unix/os_unix.cpp:1066)
+ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: open_library (core/extension/gdextension.cpp:811)
+ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: load_extensions (core/extension/gdextension_manager.cpp:333)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+SCRAPKEEP_MENU_READY ms=33814 profile=default pilots=1/7 stages=6
+WARNING: ACE music: missing /home/user/scrapkeep/sketches/core-loop/assets/music_ace/title/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_named (res://src/presentation/audio.gd:2692)
+         [2] _menu_home (res://src/presentation/audio.gd:2678)
+         [3] _flush_flow (res://src/presentation/audio.gd:7108)
+         [4] _process (res://src/presentation/audio.gd:1434)
+WARNING: ACE music: missing /home/user/scrapkeep/sketches/core-loop/assets/music_ace/spillway/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_stage (res://src/presentation/audio.gd:2333)
+         [2] _flush_flow (res://src/presentation/audio.gd:7021)
+         [3] _process (res://src/presentation/audio.gd:1434)
+[purchase compacts] add_scrap(120) then a 40-scrap purchase (a part adds no heft under armour): chunks 24 -> 24, heft 1.267 -> 1.267, mass 120 -> 120, wallet 80 -> PASS
+[the crane carries the visible shell pieces away] 4 drawn of 4 in flight -> PASS
+[the shell keeps only the pieces still attached] 20 drawn of 20 attached -> PASS
+[theft drops chunks] lose_scrap(30) took 30 mass: chunks 24 -> 20, 4 flung toward the crane -> PASS
+[silent] first_words arrived
+[silent] opening arrived
+[shell redraw is idempotent] chunks, pieces, class [20, 1, 1], [20, 1, 1] after two recomputes; [0, 0, 1] after a retry to the stage start, [0, 0, 1] after another -> PASS
+[Hoberman shell grows, collider stays fixed] heft class 3: shell scale 1.00 -> 1.00; collider radius 1.00 m -> FAIL
+[warden scrap lines out] a Warden worth 12 scrap (48 at the stage's pay) dropped 48 pieces reaching 21.0 m along the heading -> PASS
+[warden gears line out] the same Warden laid 48 one-cog gears (want 48) reaching 19.8 m -> PASS
+build_compaction_test: FAIL (1)
+
+the test exited with code 1
+FAIL sketches/core-loop res://tests/activities_route_incentives_test.gd exit=0 36.4s
+failing lines (30 checks passed, 0 failed):
+  >> the test printed an error line
+  >> ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+  >> ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+  >> ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+         [4] _process (res://src/presentation/audio.gd:1434)
+WARNING: ACE music: missing /home/user/scrapkeep/sketches/core-loop/assets/music_ace/spillway/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_stage (res://src/presentation/audio.gd:2333)
+         [2] _flush_flow (res://src/presentation/audio.gd:7021)
+         [3] _process (res://src/presentation/audio.gd:1434)
+[enemy_camp scrap fixed]  -> PASS
+[enemy_camp preview]  -> PASS
+[enemy_camp one pickup]  -> PASS
+[enemy_camp displayed cogs paid]  -> PASS
+[starter]  -> PASS
+[hold_the_relay scrap fixed]  -> PASS
+[hold_the_relay preview]  -> PASS
+[hold_the_relay one pickup]  -> PASS
+[hold_the_relay displayed cogs paid]  -> PASS
+[targets a held maker] tracer_round -> PASS
+[hauler_bounty scrap fixed]  -> PASS
+[hauler_bounty preview]  -> PASS
+[hauler_bounty one pickup]  -> PASS
+[hauler_bounty displayed cogs paid]  -> PASS
+[impact weapon] rime_rounds -> PASS
+[surge_run scrap fixed]  -> PASS
+[surge_run preview]  -> PASS
+[surge_run one pickup]  -> PASS
+[surge_run displayed cogs paid]  -> PASS
+[movement or heat] tracer_round -> PASS
+[ambush_altar scrap fixed]  -> PASS
+[ambush_altar preview]  -> PASS
+[ambush_altar one pickup]  -> PASS
+[ambush_altar displayed cogs paid]  -> PASS
+[rare or better]  -> PASS
+[one curse for collecting]  -> PASS
+[camp pays more than bounty]  -> PASS
+[surge lead bonus]  -> PASS
+[surge lead bonus]  -> PASS
+[increment at each bell]  -> PASS
+activities_route_incentives_test: PASS (30 checks)
+
+the test printed an error line
+FAIL sketches/core-loop res://tests/challenge_dials_stage_test.gd exit=0 36.1s
+failing lines (47 checks passed, 0 failed):
+  >> the test printed an error line
+  >> ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+  >> ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+  >> ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+[a refused list leaves the default]  -> PASS
+[a non-numeric entry is refused]  -> PASS
+[an empty list is refused]  -> PASS
+[a bad command-line list is refused]  -> PASS
+[a scalar for a list dial is refused (by_stage and by_phase)]  -> PASS
+[and leaves the default]  -> PASS
+SCRAPKEEP_MENU_READY ms=33010 profile=default pilots=1/7 stages=6
+WARNING: ACE music: missing /home/user/scrapkeep/sketches/core-loop/assets/music_ace/spillway/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_stage (res://src/presentation/audio.gd:2333)
+         [2] _flush_flow (res://src/presentation/audio.gd:7021)
+         [3] <anonymous lambda> (res://src/presentation/audio.gd:4175)
+         [4] enter_boss (res://src/core/flow.gd:1190)
+         [5] enter (res://tools/support/boss_harness.gd:20)
+         [6] _run (res://tests/challenge_dials_stage_test.gd:108)
+[default stage 1 chaser hit] got 10.0, want 10.0 within 0.0001 -> PASS
+[default stage 2 chaser hit] got 12.0, want 12.0 within 0.0001 -> PASS
+[stage 1 chaser hit with its damage_by_stage [3,1,..]] got 30.0, want 30.0 within 0.0001 -> PASS
+[stage 3 chaser hit with its damage_by_stage [3,1,..]] got 13.0, want 13.0 within 0.0001 -> PASS
+[default stage 1 pulse hit] got 20.0, want 20.0 within 0.001 -> PASS
+[default stage 1 pulse cycle] got 6.0, want 6.0 within 0.001 -> PASS
+[default stage 1 pulse telegraph is the whole PULSE_TELEGRAPH] got 2.0, want 2.0 within 0.0 -> PASS
+[default stage 1 pulse charged that long on the Warden] got 2.01111111111111, want 2.0 within 0.01121111111111 -> PASS
+[default stage 2 pulse hit] got 20.0, want 20.0 within 0.001 -> PASS
+[default stage 2 pulse cycle] got 5.1, want 5.1 within 0.001 -> PASS
+[default stage 2 pulse telegraph is the whole PULSE_TELEGRAPH] got 2.0, want 2.0 within 0.0 -> PASS
+[default stage 2 pulse charged that long on the Warden] got 2.01111111111111, want 2.0 within 0.01121111111111 -> PASS
+[default stage 3 pulse hit] got 20.0, want 20.0 within 0.001 -> PASS
+[default stage 3 pulse cycle] got 4.68, want 4.68 within 0.001 -> PASS
+[default stage 3 pulse telegraph is the whole PULSE_TELEGRAPH] got 2.0, want 2.0 within 0.0 -> PASS
+[default stage 3 pulse charged that long on the Warden] got 2.01111111111111, want 2.0 within 0.01121111111111 -> PASS
+[planted: at identity the dam's cycle is the base cycle] got 6.0, want 6.0 within 0.001 -> PASS
+[stage 1 pulse with warden.pulse_damage_by_stage [2,1,..]] got 40.0, want 40.0 within 0.0001 -> PASS
+[stage 3 pulse with warden.pulse_damage_by_stage [2,1,..]] got 20.0, want 20.0 within 0.0001 -> PASS
+[stage 1 pulse cycle is unmoved] got 6.0, want 6.0 within 0.0001 -> PASS
+[stage 3 pulse cycle is halved] got 3.0, want 3.0 within 0.0001 -> PASS
+challenge_dials_stage_test: PASS (47 checks)
+
+the test printed an error line
+FAIL sketches/core-loop res://tests/holds_hook_out_live_test.gd exit=0 38.7s
+failing lines (4 checks passed, 0 failed):
+  >> the test printed an error line
+  >> ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+  >> ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+  >> ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+   at: open_dynamic_library (drivers/unix/os_unix.cpp:1066)
+ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: open_library (core/extension/gdextension.cpp:811)
+ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: load_extensions (core/extension/gdextension_manager.cpp:333)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+SCRAPKEEP_MENU_READY ms=34572 profile=default pilots=1/7 stages=6
+WARNING: ACE music: missing /home/user/scrapkeep/sketches/core-loop/assets/music_ace/title/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_named (res://src/presentation/audio.gd:2692)
+         [2] _menu_home (res://src/presentation/audio.gd:2678)
+         [3] _flush_flow (res://src/presentation/audio.gd:7108)
+         [4] _process (res://src/presentation/audio.gd:1434)
+WARNING: ACE music: missing /home/user/scrapkeep/sketches/core-loop/assets/music_ace/spillway/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_stage (res://src/presentation/audio.gd:2333)
+         [2] _flush_flow (res://src/presentation/audio.gd:7021)
+         [3] _process (res://src/presentation/audio.gd:1434)
+[gyro_jammer: world bite hooks out]  -> PASS
+[catch_trap: world bite hooks out]  -> PASS
+[bola_thrower: world bite hooks out]  -> PASS
+[enemy bite keeps the hold]  -> PASS
+holds_hook_out_live_test: PASS (4 checks)
+
+the test printed an error line
+FAIL sketches/core-loop res://tests/boot_preload_defer_test.gd exit=0 38.8s
+failing lines (26 checks passed, 0 failed):
+  >> the test printed an error line
+  >> ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+  >> ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+  >> ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+         [6] _ready (res://src/game.gd:485)
+         [7] _run (res://tests/boot_preload_defer_test.gd:35)
+SCRAPKEEP_MENU_READY ms=31795 profile=default pilots=1/7 stages=6
+[SpillwayScenery hooks for initial World 1] ["res://src/world/world.gd", "res://src/world/interact.gd", "res://src/presentation/spillway_scenery.gd", "res://src/presentation/ground_traces.gd"] -> PASS
+[DigScenery stays off World 1 boot] ["res://src/world/world.gd", "res://src/world/interact.gd", "res://src/presentation/spillway_scenery.gd", "res://src/presentation/ground_traces.gd"] -> PASS
+[HighdraftScenery stays off World 1 boot] ["spillway_scenery"] -> PASS
+[CampHub stays off run boot path]  -> PASS
+[Workshop loads for run path]  -> PASS
+[BakeWarm stays off title path]  -> PASS
+WARNING: ACE music: missing /home/user/scrapkeep/sketches/core-loop/assets/music_ace/title/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_named (res://src/presentation/audio.gd:2692)
+         [2] _menu_home (res://src/presentation/audio.gd:2678)
+         [3] _flush_flow (res://src/presentation/audio.gd:7108)
+         [4] _process (res://src/presentation/audio.gd:1434)
+WARNING: ACE music: missing /home/user/scrapkeep/sketches/core-loop/assets/music_ace/spillway/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_stage (res://src/presentation/audio.gd:2333)
+         [2] _flush_flow (res://src/presentation/audio.gd:7021)
+         [3] _process (res://src/presentation/audio.gd:1434)
+[CampHub stays unloaded during a stage-1 run]  -> PASS
+[DigScenery hooks lazily on World 2 entry] ["res://src/world/world.gd", "res://src/world/interact.gd", "res://src/presentation/spillway_scenery.gd", "res://src/presentation/ground_traces.gd", "res://src/presentation/dig_scenery.gd"] -> PASS
+[HighdraftScenery still stays off on World 2] ["spillway_scenery", "dig_scenery"] -> PASS
+[repeated World 2 entry does not duplicate handlers]  -> PASS
+[DigScenery adds a stage_built handler] 4 -> 5 -> PASS
+[HighdraftScenery hooks lazily on World 3 entry] ["spillway_scenery", "dig_scenery", "highdraft_scenery"] -> PASS
+[HighdraftScenery joins the stage-entry scenery] 2 -> 3 -> PASS
+[repeated World 3 entry does not duplicate scenery]  -> PASS
+[repeated World 3 entry does not duplicate handlers]  -> PASS
+[CampHub loads on demand when accessed]  -> PASS
+[set_motion_statics(true) calms water flow] got 0.35, want 0.35 within 0.01 -> PASS
+[set_motion_statics(false) restores water flow] got 1.0, want 1.0 within 0.01 -> PASS
+[freed game releases context]  -> PASS
+[freed game releases terrain]  -> PASS
+boot_preload_defer_test: PASS (26 checks)
+
+the test printed an error line
+FAIL sketches/core-loop res://tests/line_director_test.gd exit=0 7.1s
+failing lines (231 checks passed, 0 failed):
+  >> the test printed an error line
+  >> ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+  >> ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+  >> ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+[a pilot says nothing before their first line]  -> PASS
+[which comes at its own moment]  -> PASS
+[and then they are free]  -> PASS
+[from the second run it comes about one run in three] 31 of 90 -> PASS
+[fact holds: bell_rung]  -> PASS
+[fact holds: freed]  -> PASS
+[fact holds: freed=rivet]  -> PASS
+[fact holds: kindness>=2]  -> PASS
+[fact holds: kindness=2]  -> PASS
+[fact holds: rival_1=spared]  -> PASS
+[fact holds: freed>=1]  -> PASS
+[fact does not hold: lunch_eaten]  -> PASS
+[fact does not hold: freed=kest]  -> PASS
+[fact does not hold: kindness>=3]  -> PASS
+[fact does not hold: rival_1=finished]  -> PASS
+[fact does not hold: lamp_taken=true]  -> PASS
+[there are lines]  -> PASS
+[every shipped row is whole and fits]  -> PASS
+[every thing a line points at stands where it says]  -> PASS
+[every fact a line asks for is one somebody sets]  -> PASS
+[park_pit has its hoist]  -> PASS
+[park_pit has its lamp]  -> PASS
+[park_sinkhole has its lamp]  -> PASS
+[park_dam has its lift]  -> PASS
+[park_flume has its lift]  -> PASS
+[park_pit has its lift]  -> PASS
+[park_sinkhole has its lift]  -> PASS
+[park_dam has its pump]  -> PASS
+[park_sinkhole has its pump]  -> PASS
+[park_flume has its pylon]  -> PASS
+[park_dam has its railing]  -> PASS
+[park_pit has its railing]  -> PASS
+[park_dam has its roof]  -> PASS
+[park_pit has its roof]  -> PASS
+[park_sinkhole has its roof]  -> PASS
+[park_dam has its winch]  -> PASS
+[park_islands has its winch]  -> PASS
+[park_crown has its winch]  -> PASS
+line_director_test: PASS (231 checks)
+
+the test printed an error line
+FAIL sketches/core-loop res://tests/combat_crush_veto_test.gd exit=0 36.6s
+failing lines (2 checks passed, 0 failed):
+  >> the test printed an error line
+  >> ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+  >> ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+  >> ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+   at: open_dynamic_library (drivers/unix/os_unix.cpp:1066)
+ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: open_library (core/extension/gdextension.cpp:811)
+ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: load_extensions (core/extension/gdextension_manager.cpp:333)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+SCRAPKEEP_MENU_READY ms=33944 profile=default pilots=1/7 stages=6
+SKIP control Fin.L
+SKIP control Fin.R
+[control] an unplated crushable enemy at hp 240: a ram of punch 274.0 crushes -> PASS
+[veto] crushable() false at plating 0, hp 240, dealt 274.0: would_crush false -> PASS
+combat_crush_veto_test: PASS
+
+the test printed an error line
+FAIL sketches/core-loop res://tests/arena_vx8_test.gd exit=0 37.0s
+failing lines (17 checks passed, 0 failed):
+  >> the test printed an error line
+  >> ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+  >> ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+  >> ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+   at: open_dynamic_library (drivers/unix/os_unix.cpp:1066)
+ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: open_library (core/extension/gdextension.cpp:811)
+ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: load_extensions (core/extension/gdextension_manager.cpp:333)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+SCRAPKEEP_MENU_READY ms=33153 profile=default pilots=1/7 stages=6
+WARNING: ACE music: missing /home/user/scrapkeep/sketches/core-loop/assets/music_ace/spillway/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_stage (res://src/presentation/audio.gd:2333)
+         [2] _flush_flow (res://src/presentation/audio.gd:7021)
+         [3] <anonymous lambda> (res://src/presentation/audio.gd:4175)
+         [4] enter_boss (res://src/core/flow.gd:1190)
+         [5] enter (res://tools/support/boss_harness.gd:20)
+         [6] _run (res://tests/arena_vx8_test.gd:24)
+[Brindle bowl enters]  -> PASS
+[all four ramps and kickers use the copper family without hazard checker]  -> PASS
+[bowl ramp is not hazard striped] Ramp -> PASS
+[bowl ramp is not hazard striped] @MeshInstance3D@1342 -> PASS
+[bowl ramp is not hazard striped] Kicker -> PASS
+[bowl ramp is not hazard striped] @MeshInstance3D@1345 -> PASS
+[the bowl has eight rig parts, masts and booms]  -> PASS
+[the masts and booms are the crane kit, not a cylinder and a box]  -> PASS
+[each rim vent has its nozzle model] 4 nozzles -> PASS
+[rig steel stays visible with the ball cutaway] CraneMast -> PASS
+[rig steel stays visible with the ball cutaway] CraneBoom -> PASS
+[rig steel stays visible with the ball cutaway] @MeshInstance3D@1330 -> PASS
+[rig steel stays visible with the ball cutaway] @MeshInstance3D@1331 -> PASS
+[rig steel stays visible with the ball cutaway] @MeshInstance3D@1334 -> PASS
+[rig steel stays visible with the ball cutaway] @MeshInstance3D@1335 -> PASS
+[rig steel stays visible with the ball cutaway] @MeshInstance3D@1338 -> PASS
+[rig steel stays visible with the ball cutaway] @MeshInstance3D@1339 -> PASS
+arena_vx8_test: PASS (17 checks)
+
+the test printed an error line
+FAIL sketches/core-loop res://tests/bot_brindle_rings_test.gd exit=0 35.5s
+failing lines (30 checks passed, 0 failed):
+  >> the test printed an error line
+  >> ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+  >> ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+  >> ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_named (res://src/presentation/audio.gd:2692)
+         [2] _menu_home (res://src/presentation/audio.gd:2678)
+         [3] _flush_flow (res://src/presentation/audio.gd:7108)
+         [4] _process (res://src/presentation/audio.gd:1434)
+WARNING: ACE music: missing /home/user/scrapkeep/sketches/core-loop/assets/music_ace/spillway/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_stage (res://src/presentation/audio.gd:2333)
+         [2] _flush_flow (res://src/presentation/audio.gd:7021)
+         [3] park_transport (res://src/presentation/audio.gd:4498)
+         [4] _physics_process (res://src/world/world.gd:1401)
+[silent] first_words arrived
+[silent] opening arrived
+WARNING: ACE music: missing /home/user/scrapkeep/sketches/core-loop/assets/music_ace/brindle/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_named (res://src/presentation/audio.gd:2692)
+         [2] _begin_boss (res://src/presentation/audio.gd:5336)
+         [3] <anonymous lambda> (res://src/presentation/audio.gd:4157)
+         [4] _publish (res://src/boss/boss.gd:2778)
+         [5] enter_arena (res://src/boss/boss.gd:293)
+         [6] enter_boss (res://src/core/flow.gd:1193)
+         [7] _physics_process (res://tests/bot_brindle_rings_test.gd:266)
+WARNING: ACE music: missing /home/user/scrapkeep/sketches/core-loop/assets/music_ace/cable_reach/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_stage (res://src/presentation/audio.gd:2333)
+         [2] _flush_flow (res://src/presentation/audio.gd:7051)
+         [3] _process (res://src/presentation/audio.gd:1434)
+[the throw reads as punch past the clash punch] punch_now peaked at 222.0 -> PASS
+[the bot does not take the knockback as its punch] punch reading peaked at 33.5, clash punch 150 -> PASS
+[the staged lane clashes with a real clash punch] control -> PASS
+[no clash on the knockback's reading] punch reading 32.1 -> PASS
+bot_brindle_rings_test: PASS (30 checks)
+
+the test printed an error line
+FAIL sketches/core-loop res://tests/world_one_ktree_test.gd exit=0 36.1s
+failing lines (28 checks passed, 0 failed):
+  >> the test printed an error line
+  >> ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+  >> ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+  >> ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+   at: open_dynamic_library (drivers/unix/os_unix.cpp:1066)
+ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: open_library (core/extension/gdextension.cpp:811)
+ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: load_extensions (core/extension/gdextension_manager.cpp:333)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+SCRAPKEEP_MENU_READY ms=33465 profile=default pilots=1/7 stages=6
+[offers match tree (flag on, after start)] cards ["k_cluster", "k_keg"], tree ["k_cluster", "k_keg"], want ["k_cluster", "k_keg"] -> PASS
+[codex lines (flag on, after start)] [["k_cluster", "Throws scatter three small charges sharing snap."], ["k_keg", "One wide slow keg breaks tough props."]] -> PASS
+[offers match tree (flag on, after k_cluster)] cards ["k_tripwire", "k_trapper"], tree ["k_tripwire", "k_trapper"], want ["k_tripwire", "k_trapper"] -> PASS
+[codex lines (flag on, after k_cluster)] [["k_tripwire", "Charges spring when machines approach."], ["k_trapper", "Charges wait longer. Five can wait at once."]] -> PASS
+[offers match tree (flag on, after k_keg)] cards ["k_smoke_trail", "k_ghost"], tree ["k_smoke_trail", "k_ghost"], want ["k_smoke_trail", "k_ghost"] -> PASS
+[codex lines (flag on, after k_keg)] [["k_smoke_trail", "Glide cloaked. Steer sharper while you glide."], ["k_ghost", "Cloaked, machines spot you only up close."]] -> PASS
+[all six Kest cards seen] 6 cards -> PASS
+[no row, own effect (flag on, Rivet)] every Rivet card reads its row or node effect -> PASS
+[flag off, base effects exactly] 42 cards -> PASS
+[node effect constants unchanged] Kest.NODES effects equal the base strings -> PASS
+[k_cluster scatters 3 charges] live 3, count 3, floor 0.60 -> PASS
+[k_keg holds 1 live charge and breaks props] live 1, max_live 1, breaks_props true, floor 1.40 -> PASS
+[K1 moved under Cluster: fuse] fuse 2.50, base 1.20 -> PASS
+[K1 moved under Cluster: five live volleys (15 sub-charges)] 15 live after throws, base cap 3 -> PASS
+[K2 moved under Keg: cloak sight] sight 0.30, base 0.60 -> PASS
+[K3 combat passes the knob as reach] charge reach 2.00, knob 2.00, base 0.60 -> PASS
+[K3 springs within 2 m, not at 2.1 m] gap 1.9 m fired true, gap 2.1 m fired false -> PASS
+[K3 control: without it 1.9 m does not spring] Cluster+Trapper only, gap 1.9 m fired false -> PASS
+[K5 glide keeps the cloak] K5 gliding cloaked true, Ghost path gliding cloaked false -> PASS
+[base K4 slam scatters five (flag off)] 5 charges, base 3 -> PASS
+[base K6 throw keeps the cloak (flag off)] K6 kept true, K5 path broke true -> PASS
+[identity cluster tripwire] path ["k_cluster", "k_tripwire"], 3 live, fires at 1.9 m true -> PASS
+[identity cluster trapper] path ["k_cluster", "k_trapper"], 15 live -> PASS
+[identity keg smoke trail] path ["k_keg", "k_smoke_trail"], glide cloaked true, breaks_props true -> PASS
+[identity keg ghost] path ["k_keg", "k_ghost"], sight 0.30, breaks_props true -> PASS
+[Smoke Trail and Ghost exclusive (taken Smoke Trail)] second pick accepted false, path ["k_keg", "k_smoke_trail"], sight 0.60 -> PASS
+[Smoke Trail and Ghost exclusive (taken Ghost)] second pick accepted false, glide_cloak false -> PASS
+[Cluster never offers Smoke Trail or Ghost] offered ["k_tripwire", "k_trapper"] -> PASS
+world_one_ktree_test: PASS
+
+the test printed an error line
+FAIL sketches/core-loop res://tests/lantern_beacon_clearance_test.gd exit=0 35.2s
+failing lines (19 checks passed, 0 failed):
+  >> the test printed an error line
+  >> ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+  >> ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+  >> ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+LANTERN_CLEARANCE reactor 1.870 sphere 1.3
+[reactor weak point clears the lantern] 1.870 m from (0.0, 6.8, 0.0), sphere 1.3 m -> PASS
+LANTERN_CLEARANCE swarm 1.879 sphere 1.3
+[swarm weak point clears the lantern] 1.879 m from (0.0, 6.7, 0.0), sphere 1.3 m -> PASS
+LANTERN_CLEARANCE mind 1.400 sphere 1.3
+[mind weak point clears the lantern] 1.400 m from (0.0, 9.2, 0.0), sphere 1.3 m -> PASS
+LANTERN_CLEARANCE mind_choir0 1.541 sphere 1.3
+[mind_choir0 weak point clears the lantern] 1.541 m from (1.6, 9.2, 0.0), sphere 1.3 m -> PASS
+LANTERN_CLEARANCE mind_choir1 1.541 sphere 1.3
+[mind_choir1 weak point clears the lantern] 1.541 m from (-0.8, 9.2, -1.385641), sphere 1.3 m -> PASS
+LANTERN_CLEARANCE mind_choir2 1.541 sphere 1.3
+[mind_choir2 weak point clears the lantern] 1.541 m from (-0.8, 9.2, 1.385641), sphere 1.3 m -> PASS
+SCRAPKEEP_MENU_READY ms=32108 profile=default pilots=1/7 stages=6
+WARNING: ACE music: missing /home/user/scrapkeep/sketches/core-loop/assets/music_ace/title/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_named (res://src/presentation/audio.gd:2692)
+         [2] _menu_home (res://src/presentation/audio.gd:2678)
+         [3] _flush_flow (res://src/presentation/audio.gd:7108)
+         [4] _process (res://src/presentation/audio.gd:1434)
+WARNING: ACE music: missing /home/user/scrapkeep/sketches/core-loop/assets/music_ace/spillway/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_stage (res://src/presentation/audio.gd:2333)
+         [2] _flush_flow (res://src/presentation/audio.gd:7021)
+         [3] park_transport (res://src/presentation/audio.gd:4498)
+         [4] _physics_process (res://src/world/world.gd:1401)
+[a Warden spawned for the mast check]  -> PASS
+[the game's beacon is the lantern]  -> PASS
+[an unauthored beacon builds the mast and no lantern]  -> PASS
+[the mast branch ran for this Warden]  -> PASS
+[mast split into two segments]  -> PASS
+[mast braced by six rails]  -> PASS
+[the split mast keeps the weak point clear] 1.440 m, sphere 1.3 m -> PASS
+[the original mast is hidden]  -> PASS
+[the mast restores]  -> PASS
+lantern_beacon_clearance_test: PASS (19 checks)
+
+the test printed an error line
+slowest 10:
+  40.4s sketches/core-loop res://tests/combat_bughunt_test.gd
+  39.6s sketches/core-loop res://tests/presentation_audio_test.gd
+  39.0s sketches/core-loop res://tests/active_offers_test.gd
+  38.8s sketches/core-loop res://tests/boot_preload_defer_test.gd
+  38.7s sketches/core-loop res://tests/holds_hook_out_live_test.gd
+  38.7s sketches/core-loop res://tests/line_skill_hook_test.gd
+  37.0s sketches/core-loop res://tests/arena_vx8_test.gd
+  36.6s sketches/core-loop res://tests/combat_crush_veto_test.gd
+  36.5s sketches/core-loop res://tests/build_compaction_test.gd
+  36.5s sketches/core-loop res://tests/build_synergy_test.gd
+skipped 4 (passed without running every check; not a failure):
+  sketches/core-loop res://tests/combat_bughunt_test.gd
+    SKIP control Fin.L
+    SKIP control Fin.R
+  sketches/core-loop res://tests/line_skill_hook_test.gd
+    SKIP control Fin.L
+    SKIP control Fin.R
+  sketches/core-loop res://tests/combat_crush_veto_test.gd
+    SKIP control Fin.L
+    SKIP control Fin.R
+  sketches/core-loop res://tests/build_synergy_test.gd
+    SKIP control Fin.L
+    SKIP control Fin.R
+0 tests lack a verdict line
+sketch:smoke fail: 1 sketches, 21 runs, 4 at a time, 0 solo (0s), 255s. Headless boot and sketch tests only; feel needs Andrew's play.
+receipt /home/user/scrapkeep/artifacts/local/receipts/named-de078dd483ed-2026-12-24T19-55-24-279Z.json
+PASS sketches/core-loop import exit=0 0.0s (cached)
+FAIL sketches/core-loop res://tests/kit_art_test.gd exit=0 0.8s
+failing lines (55 checks passed, 0 failed):
+  >> the test printed an error line
+  >> ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+  >> ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+  >> ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+[The pilot can see the changed slot]  -> PASS
+[The kit button matches the equipped ability for alt_tarn_rend_drag] ab_tarn_smash -> PASS
+[Cycle into alt_tarn_claw_rake]  -> PASS
+[The pilot can see the changed slot]  -> PASS
+[The kit button matches the equipped ability for alt_tarn_claw_rake] ab_tarn_weapon -> PASS
+[Tarn returns to stock]  -> PASS
+[Tally starts with the stock kit mark]  -> PASS
+[Cycle into alt_tally_stamp_ink]  -> PASS
+[The pilot can see the changed slot]  -> PASS
+[The kit button matches the equipped ability for alt_tally_stamp_ink] ab_tally_smash -> PASS
+[Cycle into alt_tally_link_double]  -> PASS
+[The pilot can see the changed slot]  -> PASS
+[The kit button matches the equipped ability for alt_tally_link_double] ab_tally_line -> PASS
+[Tally returns to stock]  -> PASS
+[Cannon starts with the stock kit mark]  -> PASS
+[Cycle into alt_cannon_lane_walk]  -> PASS
+[The pilot can see the changed slot]  -> PASS
+[The kit button matches the equipped ability for alt_cannon_lane_walk] ab_cannon_weapon -> PASS
+[Cycle into alt_cannon_rush_wake]  -> PASS
+[The pilot can see the changed slot]  -> PASS
+[The kit button matches the equipped ability for alt_cannon_rush_wake] ab_cannon_smash -> PASS
+[Cannon returns to stock]  -> PASS
+[Patch starts with the stock kit mark]  -> PASS
+[Cycle into alt_patch_return_wire]  -> PASS
+[The pilot can see the changed slot]  -> PASS
+[The kit button matches the equipped ability for alt_patch_return_wire] ab_patch_line -> PASS
+[Patch returns to stock]  -> PASS
+[Every alternate kit can be inspected]  -> PASS
+[Patch matches the pilot in the cockpit]  -> PASS
+[Patch has a painted weapon mark in the hangar and on shift] ab_patch_weapon -> PASS
+[Patch has a painted special mark in the hangar and on shift] ab_patch_special -> PASS
+[Patch has a painted line mark in the hangar and on shift] ab_patch_line -> PASS
+[Patch has a painted ultimate mark in the hangar and on shift] ab_patch_ult -> PASS
+[Patch has a painted movement mark in the hangar and on shift] ab_patch_move -> PASS
+[Patch has a painted smash mark in the hangar and on shift] ab_patch_smash -> PASS
+[All six abilities accounted for]  -> PASS
+[Return Wire still belongs to Patch]  -> PASS
+[Refitting restores Sable's line]  -> PASS
+kit_art_test: PASS (55 checks)
+
+the test printed an error line
+FAIL sketches/core-loop res://tests/choice_art_test.gd exit=0 4.3s
+failing lines (18 checks passed, 0 failed):
+  >> the test printed an error line
+  >> ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+  >> ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+  >> ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+   at: open_dynamic_library (drivers/unix/os_unix.cpp:1066)
+ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: open_library (core/extension/gdextension.cpp:811)
+ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: load_extensions (core/extension/gdextension_manager.cpp:333)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[every pair has different art and marks, with two readable strips per choice] 210 pairs [] -> PASS
+[a duplicate socket silhouette is rejected]  -> PASS
+[a different source, a ceremony and a reset each clear the starter mark] { "find": { "source": "shop" } } -> PASS
+[a different source, a ceremony and a reset each clear the starter mark] { "find": { "source": "start_pick" }, "ceremony": true } -> PASS
+[a different source, a ceremony and a reset each clear the starter mark] {  } -> PASS
+[equipment stays left of the ball at (1280.0, 720.0)] [P: (18.0, 226.8), S: (360.0, 112.0)] -> PASS
+[equipment stays left of the ball at (1600.0, 900.0)] [P: (18.0, 135.0), S: (360.0, 112.0)] -> PASS
+[equipment stays left of the ball at (1920.0, 1080.0)] [P: (18.0, 162.0), S: (360.0, 112.0)] -> PASS
+[all starter parts have their own picture and mark with a readable effect] [] -> PASS
+[range has a quantity and a benefit]  -> PASS
+[Hot Rivets keeps its second stat]  -> PASS
+[the split pattern counts shots]  -> PASS
+[the split pattern also shows its cost] -40% damage -> PASS
+[take s_static_flutter]  -> PASS
+[take s_face_runner]  -> PASS
+[the earlier mark stays equipped during the second flight]  -> PASS
+[the second choice lands in its own socket]  -> PASS
+[a fresh run clears both marks]  -> PASS
+choice_art_test: PASS (18 checks)
+
+the test printed an error line
+FAIL sketches/core-loop res://tests/warden_swarm_asset_test.gd exit=0 6.2s
+failing lines (103 checks passed, 0 failed):
+  >> the test printed an error line
+  >> ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+  >> ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+  >> ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+[queen at the kit point offset] (0.0, 6.699999, 0.0), want (0.0, 6.7, 0.0) -> PASS
+[queen core lit at the point] 66 lit vertices within 1.0 m -> PASS
+[body one skeleton] 1 -> PASS
+[shuttered cells] 19, want 19 -> PASS
+[chunk_shed has a position track on Ring5]  -> PASS
+[chunk_shed drops Ring5] 4.15 m down, want at least 2.0 -> PASS
+[chunk_shed has a position track on Ring4]  -> PASS
+[chunk_shed drops Ring4] 4.15 m down, want at least 2.0 -> PASS
+[chunk_shed has a position track on Ring3]  -> PASS
+[chunk_shed drops Ring3] 4.15 m down, want at least 2.0 -> PASS
+[chunk_shed has a position track on Ring2]  -> PASS
+[chunk_shed drops Ring2] 4.15 m down, want at least 2.0 -> PASS
+[grip cell 0]  -> PASS
+[grip cell 1]  -> PASS
+[grip cell 2]  -> PASS
+[suspension point]  -> PASS
+[suspension on top] (0.0, 9.425097, 0.0), top 9.43 -> PASS
+[suspension above the queen] 9.43 > 6.70 -> PASS
+[registry parses]  -> PASS
+[budgets parse]  -> PASS
+[body registry row] res://assets/models/warden_swarm.glb -> PASS
+[body registry class] warden_base, want warden_base -> PASS
+[body provenance recipe] { "recipe": "tools/blender/warden_swarm.py", "build_spec": "sketches/core-loop/design-v3/wardens/swarm.md sections 1.1, 5 and 8 (KF6)" } -> PASS
+[body no budget exception] ["id", "path", "class", "ships", "loader", "provenance"] -> PASS
+[body class has a budget] warden_base -> PASS
+[body tris] 9028 <= 20000 -> PASS
+[body verts] 15293 <= 38400 -> PASS
+[body draws] 3 <= 32 -> PASS
+KF6_BUDGET body: 9028 triangles, 15293 vertices, 3 draws
+[kit registry row] res://assets/models/warden_swarm_kit_drones.glb -> PASS
+[kit registry class] warden_kit, want warden_kit -> PASS
+[kit provenance recipe] { "recipe": "tools/blender/warden_swarm.py", "build_spec": "sketches/core-loop/design-v3/wardens/swarm.md sections 1.1, 5 and 8 (KF6)" } -> PASS
+[kit no budget exception] ["id", "path", "class", "ships", "loader", "provenance"] -> PASS
+[kit class has a budget] warden_kit -> PASS
+[kit tris] 608 <= 6000 -> PASS
+[kit verts] 1000 <= 11200 -> PASS
+[kit draws] 2 <= 18 -> PASS
+KF6_BUDGET kit: 608 triangles, 1000 vertices, 2 draws
+warden_swarm_asset_test: PASS (0 failures)
+
+the test printed an error line
+FAIL sketches/core-loop res://tests/outfit_art_test.gd exit=0 11.8s
+failing lines (26 checks passed, 0 failed):
+  >> the test printed an error line
+  >> ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+  >> ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+  >> ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+   at: open_dynamic_library (drivers/unix/os_unix.cpp:1066)
+ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: open_library (core/extension/gdextension.cpp:811)
+ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: load_extensions (core/extension/gdextension_manager.cpp:333)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[outfit_rivet_hood mounts on bones]  -> PASS
+[outfit_rivet_hood within the detail cap] 332 triangles, 1 surfaces -> PASS
+[outfit_rivet_hood carries no light or override]  -> PASS
+[outfit_rivet_hood stays inside the glass dome]  -> PASS
+[the hood brings its AnimationPlayer]  -> PASS
+[the hood has ult_windup and ult_recover]  -> PASS
+[ult_windup snaps in 0.12 s and holds to the pilot's clip end] got 0.33333334326744, want 0.33333333333333 within 0.002 -> PASS
+[every hood track resolves after the mount]  -> PASS
+[ult_windup brings the hood down about 70 degrees] rest 70.0, down -0.0 degrees -> PASS
+[ult_recover lifts it back] got 1.22173070907593, want 1.22173047065735 within 0.01 -> PASS
+[outfit_tally_eyeshade mounts on bones]  -> PASS
+[outfit_tally_eyeshade within the detail cap] 520 triangles, 3 surfaces -> PASS
+[outfit_tally_eyeshade carries no light or override]  -> PASS
+[outfit_tally_eyeshade stays inside the glass dome]  -> PASS
+[outfit_tarn_steady_cap mounts on bones]  -> PASS
+[outfit_tarn_steady_cap within the detail cap] 956 triangles, 1 surfaces -> PASS
+[outfit_tarn_steady_cap carries no light or override]  -> PASS
+[outfit_tarn_steady_cap stays inside the glass dome]  -> PASS
+[companion_skin_till_bell mounts on bones]  -> PASS
+[companion_skin_till_bell within the detail cap] 312 triangles, 1 surfaces -> PASS
+[companion_skin_till_bell carries no light or override]  -> PASS
+[Tarn's battered Cap and the Steady Cap both exist]  -> PASS
+[Replace_Cap hides the battered Cap]  -> PASS
+[the Steady Cap covers the battered one] old [P: (-0.163, 0.363036, -0.216), S: (0.326, 0.078964, 0.362)], new [P: (-0.176, 0.353, -0.223782), S: (0.352, 0.1466, 0.384782)] -> PASS
+[the Steady Cap stands taller] 0.147 vs 0.079 m -> PASS
+[removing it shows the battered Cap again]  -> PASS
+outfit_art_test: PASS (26 checks)
+
+the test printed an error line
+FAIL sketches/core-loop res://tests/cosmetic_trail_allocation_test.gd exit=0 10.0s
+failing lines (7 checks passed, 0 failed):
+  >> the test printed an error line
+  >> ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+  >> ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+  >> ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+   at: open_dynamic_library (drivers/unix/os_unix.cpp:1066)
+ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: open_library (core/extension/gdextension.cpp:811)
+ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: load_extensions (core/extension/gdextension_manager.cpp:333)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[90 rendered frames use one threat buffer]  -> PASS
+[live trail retains its card pool]  -> PASS
+[moving enemy hides nearby trail cards]  -> PASS
+[leaving enemy group restores trail visibility]  -> PASS
+[freed enemies leave no threat positions]  -> PASS
+[spawn event registers threats immediately]  -> PASS
+[boss target setup registers without a spawn event]  -> PASS
+cosmetic_trail_allocation_test: PASS (7 checks)
+
+the test printed an error line
+FAIL sketches/core-loop res://tests/dress_mnd_assets_test.gd exit=0 0.3s
+failing lines (271 checks passed, 0 failed):
+  >> the test printed an error line
+  >> ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+  >> ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+  >> ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+[MND] boss_mind_kit.glb choir_change duration -> PASS
+[MND] boss_mind_kit.glb choir_change visual rigid tracks without root motion -> PASS
+[MND] required clip choir_change_1_2 -> PASS
+[MND] boss_mind_kit.glb choir_change_1_2 duration -> PASS
+[MND] boss_mind_kit.glb choir_change_1_2 visual rigid tracks without root motion -> PASS
+[MND] required clip choir_change_2_0 -> PASS
+[MND] boss_mind_kit.glb choir_change_2_0 duration -> PASS
+[MND] boss_mind_kit.glb choir_change_2_0 visual rigid tracks without root motion -> PASS
+[MND] required clip stagger_open -> PASS
+[MND] boss_mind_kit.glb stagger_open duration -> PASS
+[MND] boss_mind_kit.glb stagger_open visual rigid tracks without root motion -> PASS
+[MND] required clip hand_send -> PASS
+[MND] boss_mind_kit.glb hand_send duration -> PASS
+[MND] boss_mind_kit.glb hand_send visual rigid tracks without root motion -> PASS
+[MND] required clip final_quiet -> PASS
+[MND] boss_mind_kit.glb final_quiet duration -> PASS
+[MND] boss_mind_kit.glb final_quiet visual rigid tracks without root motion -> PASS
+[MND] rest lens matches selected choir seat -> PASS
+[MND] choir seat 0 matches family_point_at -> PASS
+[MND] choir seat 1 matches family_point_at -> PASS
+[MND] choir seat 2 matches family_point_at -> PASS
+[MND] socket EmitterSocketL in ground metres -> PASS
+[MND] socket EmitterSocketR in ground metres -> PASS
+[MND] socket BraceSocket in ground metres -> PASS
+[MND] socket RushSocket in ground metres -> PASS
+[MND] socket PulseSocket in ground metres -> PASS
+[MND] rush compresses collar while pulse stays independent -> PASS
+[MND] filtered imported pulse channels are immutable rest only -> PASS
+MND_OVERLAP pulse=(0.0, 0.45, 0.0) rush=(0.0, -0.42, 0.0) held=(0.0, -0.42, 0.0)
+[MND] pulse rises while held family cue survives -> PASS
+[MND] choir_change ends on actual choir seat -> PASS
+[MND] choir_change_1_2 ends on actual choir seat -> PASS
+[MND] choir_change_2_0 ends on actual choir seat -> PASS
+[MND] split example uses seeded angle range -> PASS
+[MND] plate begins folded -> PASS
+[MND] plate ends unfurled -> PASS
+[MND] stagger opens six radial shutters -> PASS
+MND_CHECKS 271 failures=0
+dress_mnd_assets_test: PASS
+
+the test printed an error line
+FAIL sketches/core-loop res://tests/pilot_vault_test.gd exit=0 13.7s
+failing lines (555 checks passed, 0 failed):
+  >> the test printed an error line
+  >> ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+  >> ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+  >> ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+  >> ERROR: Parameter "material" is null. (x4)
+[line_splicer at 90 Hz shares a reaction over one shoulder]  -> PASS
+[line_splicer at 90 Hz keeps the raised hand beside the face]  -> PASS
+[line_splicer at 90 Hz settles back in the seat]  -> PASS
+[line_splicer at 90 Hz keeps the hit expression through takeoff]  -> PASS
+[line_splicer at 90 Hz rocks back and drops low even when boosting at full speed]  -> PASS
+[line_splicer at 90 Hz keeps driving through unrelated events]  -> PASS
+[line_splicer at 90 Hz reaches out to balance while holding the yoke with one hand]  -> PASS
+[line_splicer at 90 Hz lets go of the rail on a jump]  -> PASS
+[line_splicer at 90 Hz recovers both grips after carving]  -> PASS
+[line_splicer at 90 Hz reacts to a dash]  -> PASS
+[line_splicer at 90 Hz a rail mount cannot replace a hit expression]  -> PASS
+[line_splicer at 120 Hz looks before dropping the inside shoulder]  -> PASS
+[line_splicer at 120 Hz tucks at speed without changing travel]  -> PASS
+[line_splicer at 120 Hz keeps a hand on the yoke for the pickup]  -> PASS
+[line_splicer at 120 Hz pushes off with one hand for rocket_jumped]  -> PASS
+[line_splicer at 120 Hz pushes off with one hand for shield_vaulted]  -> PASS
+[line_splicer at 120 Hz pushes off with one hand for vault_kicked]  -> PASS
+[line_splicer at 120 Hz keeps the wall kick when a jump arrives in the same tick]  -> PASS
+[line_splicer at 120 Hz opens both arms aloft]  -> PASS
+[line_splicer at 120 Hz catches the impact and blinks]  -> PASS
+[line_splicer at 120 Hz shares a reaction over one shoulder]  -> PASS
+[line_splicer at 120 Hz keeps the raised hand beside the face]  -> PASS
+[line_splicer at 120 Hz settles back in the seat]  -> PASS
+[line_splicer at 120 Hz keeps the hit expression through takeoff]  -> PASS
+[line_splicer at 120 Hz rocks back and drops low even when boosting at full speed]  -> PASS
+[line_splicer at 120 Hz keeps driving through unrelated events]  -> PASS
+[line_splicer at 120 Hz reaches out to balance while holding the yoke with one hand]  -> PASS
+[line_splicer at 120 Hz lets go of the rail on a jump]  -> PASS
+[line_splicer at 120 Hz recovers both grips after carving]  -> PASS
+[line_splicer at 120 Hz reacts to a dash]  -> PASS
+[line_splicer at 120 Hz a rail mount cannot replace a hit expression]  -> PASS
+[line_splicer acknowledges a camera on the left]  -> PASS
+[line_splicer rests immediately with reduced motion]  -> PASS
+[line_splicer after restoring motion acknowledges a camera on the left]  -> PASS
+[line_splicer after restoring motion rests immediately with reduced motion]  -> PASS
+[line_splicer leaves no travel listeners]  -> PASS
+[each pilot has a distinct airborne silhouette]  -> PASS
+[each pilot has a distinct landing expression]  -> PASS
+pilot_vault_test: PASS (555 checks)
+
+the test printed an error line
+FAIL sketches/core-loop res://tests/rarity_ladder_test.gd exit=0 5.3s
+failing lines (6 checks passed, 0 failed):
+  >> the test printed an error line
+  >> ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+  >> ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+  >> ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+   at: open_dynamic_library (drivers/unix/os_unix.cpp:1066)
+ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: open_library (core/extension/gdextension.cpp:811)
+ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: load_extensions (core/extension/gdextension_manager.cpp:333)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[table] common, rare, relic, evolved with colour, weight, stamp, rung 0..3; problems [] -> PASS
+[authored rows] 109 rows, every rarity one of four, none plain above common; bad [] -> PASS
+[scalar-only exclusion] a plain relic row settles to common, a punching one stays relic -> PASS
+[generated rows] 200 seeded recipes (seed 4242), every rarity one of four, none plain above common; bad [] -> PASS
+[aliases] uncommon to common, rare_plus to relic, old ids accepted by roll; bad [] -> PASS
+[hot-wired stripe] 3 offers; the hot-wired one wears a stripe, the others none; bad [] -> PASS
+rarity_ladder_test: PASS
+
+the test printed an error line
+FAIL sketches/core-loop res://tests/warden_mind_asset_test.gd exit=0 0.5s
+failing lines (83 checks passed, 0 failed):
+  >> the test printed an error line
+  >> ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+  >> ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+  >> ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+bone Finger0_0 -> PASS
+bone Finger0_1 -> PASS
+bone Finger0_2 -> PASS
+bone Finger1_0 -> PASS
+bone Finger1_1 -> PASS
+bone Finger1_2 -> PASS
+bone Finger2_0 -> PASS
+bone Finger2_1 -> PASS
+bone Finger2_2 -> PASS
+bone Finger3_0 -> PASS
+bone Finger3_1 -> PASS
+bone Finger3_2 -> PASS
+socket WeakPoint present -> PASS
+socket Hardpoint0 present -> PASS
+socket Hardpoint1 present -> PASS
+socket Hardpoint2 present -> PASS
+skinning the rest pose reproduces the mesh (worst 0.0000 m) -> PASS
+held chunk_lost: positive control, the lost finger's last segment moved 4.56 m -> PASS
+held chunk_lost end, hang: fingers |x| 3.671, y 2.064..4.155 inside |x| <= 3.8, -1.0..4.2 -> PASS
+held chunk_lost end, perch: fingers |x| 3.671, y 1.645..3.736 inside |x| <= 3.8, -1.0..4.2 -> PASS
+held chunk_lost_ring: positive control, the lost finger's last segment moved 5.46 m -> PASS
+held chunk_lost_ring end, hang: fingers |x| 3.671, y 2.064..4.155 inside |x| <= 3.8, -1.0..4.2 -> PASS
+held chunk_lost_ring end, perch: fingers |x| 3.671, y 1.645..3.736 inside |x| <= 3.8, -1.0..4.2 -> PASS
+held chunk_lost_middle: positive control, the lost finger's last segment moved 5.97 m -> PASS
+held chunk_lost_middle end, hang: fingers |x| 3.671, y 2.064..4.155 inside |x| <= 3.8, -1.0..4.2 -> PASS
+held chunk_lost_middle end, perch: fingers |x| 3.671, y 1.645..3.736 inside |x| <= 3.8, -1.0..4.2 -> PASS
+held chunk_lost_index: positive control, the lost finger's last segment moved 5.48 m -> PASS
+held chunk_lost_index end, hang: fingers |x| 3.671, y 2.064..4.155 inside |x| <= 3.8, -1.0..4.2 -> PASS
+held chunk_lost_index end, perch: fingers |x| 3.671, y 1.645..3.736 inside |x| <= 3.8, -1.0..4.2 -> PASS
+held perch, perch: fingers |x| 3.671, y -0.535..3.736 inside |x| <= 3.8, -1.0..4.2 -> PASS
+held perch: the lens 6.000 m above the grip (wants 6.0) -> PASS
+held perch: the lens sits (0.0, 6.086, 0.0) from the Warden's centre (wants 0, 6.086, 0) -> PASS
+seam material ancient_light_seam0 is its own surface -> PASS
+seam material ancient_light_seam1 is its own surface -> PASS
+seam material ancient_light_seam2 is its own surface -> PASS
+seam material ancient_light_seam3 is its own surface -> PASS
+seam material ancient_light_thumb is its own surface -> PASS
+no light node in the GLB -> PASS
+warden_mind_asset_test: PASS
+
+the test printed an error line
+FAIL sketches/core-loop res://tests/exp08_w2_contrast_test.gd exit=0 15.9s
+failing lines (7 checks passed, 0 failed):
+  >> the test printed an error line
+  >> ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+  >> ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+  >> ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+   at: open_dynamic_library (drivers/unix/os_unix.cpp:1066)
+ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: open_library (core/extension/gdextension.cpp:811)
+ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: load_extensions (core/extension/gdextension_manager.cpp:333)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[WorldLook promoted W2 hdri_graded defaults cleanly on stage_look(3, 2)]  -> PASS
+[Variant A uses deep-pit dome + rim fog]  -> PASS
+[Variant B uses toned-down HDRI + grade]  -> PASS
+[all six W2 district grades apply on W2 park stage look] 6 of 6 -> PASS
+[no W2 district colour sits within 25 CIE76 of HAZARD]  -> PASS
+[W2 districts provide distinct mood separation] max_de=22.9 -> PASS
+[headless W2 BakeWarm kits and rigs populated]  -> PASS
+exp08_w2_contrast_test: PASS (7 checks)
+
+the test printed an error line
+FAIL sketches/core-loop res://tests/run_facts_test.gd exit=0 5.3s
+failing lines (30 checks passed, 0 failed):
+  >> the test printed an error line
+  >> ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+  >> ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+  >> ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+   at: open_dynamic_library (drivers/unix/os_unix.cpp:1066)
+ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: open_library (core/extension/gdextension.cpp:811)
+ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: load_extensions (core/extension/gdextension_manager.cpp:333)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[nothing has happened in a fresh run]  -> PASS
+[a run with facts loads]  -> PASS
+[after a save: water_on] { "freed": ["kest"], "kindness": 2.0, "rival_1": "spared", "water_on": true } -> PASS
+[after a save: rival_1=spared] { "freed": ["kest"], "kindness": 2.0, "rival_1": "spared", "water_on": true } -> PASS
+[after a save: freed] { "freed": ["kest"], "kindness": 2.0, "rival_1": "spared", "water_on": true } -> PASS
+[after a save: freed=kest] { "freed": ["kest"], "kindness": 2.0, "rival_1": "spared", "water_on": true } -> PASS
+[after a save: freed>=1] { "freed": ["kest"], "kindness": 2.0, "rival_1": "spared", "water_on": true } -> PASS
+[after a save: kindness=2] { "freed": ["kest"], "kindness": 2.0, "rival_1": "spared", "water_on": true } -> PASS
+[after a save: kindness>=2] { "freed": ["kest"], "kindness": 2.0, "rival_1": "spared", "water_on": true } -> PASS
+[never happened: hoist_on]  -> PASS
+[never happened: rival_1=finished]  -> PASS
+[never happened: freed=rivet]  -> PASS
+[never happened: freed>=2]  -> PASS
+[never happened: kindness>=3]  -> PASS
+[one of two answers: brindle_hooked]  -> PASS
+[one of two answers: brindle_hooked=true]  -> PASS
+[one of two answers: brindle_hooked=1]  -> PASS
+[one of two answers: bell_rung=0]  -> PASS
+[one of two answers: bell_rung=false]  -> PASS
+[and not the other: brindle_hooked=0]  -> PASS
+[and not the other: brindle_hooked=false]  -> PASS
+[and not the other: bell_rung]  -> PASS
+[and not the other: bell_rung=true]  -> PASS
+[and not the other: hoist_on=true]  -> PASS
+[and not the other: hoist_on=1]  -> PASS
+[and not the other: hoist_on=0]  -> PASS
+[and not the other: hoist_on=false]  -> PASS
+[and where]  -> PASS
+[a run saved before there were facts loads]  -> PASS
+[with none]  -> PASS
+run_facts_test: PASS (30 checks)
+
+the test printed an error line
+FAIL sketches/core-loop res://tests/exp_morph_outline_test.gd exit=0 1.6s
+failing lines (47 checks passed, 0 failed):
+  >> the test printed an error line
+  >> ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+  >> ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+  >> ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+[InkOutline.apply unskinned preserves all blend shape names]  -> PASS
+[MeshInstance3D accepts blend shape weights on welded mesh]  -> PASS
+[blend shape weight 0 retained on welded MeshInstance3D] got 1.0, want 1.0 within 0.0001 -> PASS
+[blend shape weight 4 retained on welded MeshInstance3D] got 0.5, want 0.5 within 0.0001 -> PASS
+[pilot outline pass attached]  -> PASS
+[InkOutline.hull returns non-null for skinned morphed mesh]  -> PASS
+[InkOutline.hull skinned preserves >= 5 blend shapes and exact count] got 6, want 6 -> PASS
+[InkOutline.hull skinned preserves blend_shape_mode]  -> PASS
+[InkOutline.hull skinned preserves all blend shape names]  -> PASS
+[skinned morphed hull keeps bone weights]  -> PASS
+[skinned welded morphed outline outward_ratio >= 0.995] 1.0000 (144/144) -> PASS
+[skinned welded welded seam vertices move together with matching outline normals]  -> PASS
+[BakeLook.tangent_safe rebuilds morphed mesh with bad tangents]  -> PASS
+[BakeLook.tangent_safe relative preserves >= 5 blend shapes and exact count] got 6, want 6 -> PASS
+[BakeLook.tangent_safe relative preserves blend_shape_mode]  -> PASS
+[BakeLook.tangent_safe relative preserves all blend shape names]  -> PASS
+[BakeLook.tangent_safe produces orthogonal unit tangents on morphed mesh]  -> PASS
+[BakeLook.tangent_safe preserves surface_get_blend_shape_arrays count]  -> PASS
+[BakeLook.tangent_safe populates missing tangents on morphed mesh]  -> PASS
+[BakeLook.tangent_safe missing tangents preserves >= 5 blend shapes and exact count] got 6, want 6 -> PASS
+[BakeLook.tangent_safe missing tangents preserves blend_shape_mode]  -> PASS
+[BakeLook.tangent_safe missing tangents preserves all blend shape names]  -> PASS
+[BakeLook.tangent_safe rebuilds BLEND_SHAPE_MODE_NORMALIZED morphed mesh]  -> PASS
+[BakeLook.tangent_safe normalized preserves >= 5 blend shapes and exact count] got 6, want 6 -> PASS
+[BakeLook.tangent_safe normalized preserves blend_shape_mode]  -> PASS
+[BakeLook.tangent_safe normalized preserves all blend shape names]  -> PASS
+[normalized blend shape tangents are repaired orthogonal to blend normals]  -> PASS
+[BakeLook.dress dresses morphed mesh surface]  -> PASS
+[InkOutline.apply lines dressed morphed mesh]  -> PASS
+[BakeLook.dress + InkOutline.apply preserves >= 5 blend shapes and exact count] got 6, want 6 -> PASS
+[BakeLook.dress + InkOutline.apply preserves blend_shape_mode]  -> PASS
+[BakeLook.dress + InkOutline.apply preserves all blend shape names]  -> PASS
+[dressed+lined morphed hull keeps bake_tangents_ok and CUSTOM0]  -> PASS
+[dressed+lined skinned morphed outline outward_ratio >= 0.995] 1.0000 (144/144) -> PASS
+[dressed+lined skinned welded seam vertices move together with matching outline normals]  -> PASS
+[seam-perturbed morphed mesh welds non-null]  -> PASS
+[seam-drift welded morphed outline outward_ratio >= 0.995] 1.0000 (144/144) -> PASS
+[seam-drift welded welded seam vertices move together with matching outline normals]  -> PASS
+exp_morph_outline_test: PASS (47 checks)
+
+the test printed an error line
+slowest 10:
+  15.9s sketches/core-loop res://tests/exp08_w2_contrast_test.gd
+  13.7s sketches/core-loop res://tests/pilot_vault_test.gd
+  11.8s sketches/core-loop res://tests/outfit_art_test.gd
+  10.0s sketches/core-loop res://tests/cosmetic_trail_allocation_test.gd
+  6.2s sketches/core-loop res://tests/warden_swarm_asset_test.gd
+  5.3s sketches/core-loop res://tests/run_facts_test.gd
+  5.3s sketches/core-loop res://tests/rarity_ladder_test.gd
+  4.3s sketches/core-loop res://tests/choice_art_test.gd
+  1.6s sketches/core-loop res://tests/exp_morph_outline_test.gd
+  0.8s sketches/core-loop res://tests/kit_art_test.gd
+skipped 0 (passed without running every check; not a failure):
+0 tests lack a verdict line
+sketch:smoke fail: 1 sketches, 13 runs, 4 at a time, 0 solo (0s), 41s. Headless boot and sketch tests only; feel needs Andrew's play.
+receipt /home/user/scrapkeep/artifacts/local/receipts/named-de078dd483ed-2026-12-24T19-59-42-898Z.json
