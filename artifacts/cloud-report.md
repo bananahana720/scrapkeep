@@ -1,6 +1,6 @@
 # Tube tests, commit 46f2228f3a7ed7a4e27b3e546d25f1b4849ebfb9
 
-Each run: `--headless --audio-driver Dummy --fixed-fps 90`, own XDG_DATA_HOME, at most three side by side, limit 30 minutes. One import. No code or test changed.
+Each run: `--headless --audio-driver Dummy --fixed-fps 90`, own XDG_DATA_HOME, at most three side by side, limit 30 minutes. No code or test changed.
 
 Import: `node scripts/import-stamp.mjs import` ended with "the second import was not clean (exit SIGABRT); no stamp written". One more direct `--editor --import`, run to read the output, also aborted (exit 134), after the file scan, at editor layout loading. All 4964 files named by the .import files exist. The tests were run on that import.
 
