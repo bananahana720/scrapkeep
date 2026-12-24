@@ -324,6 +324,8 @@ const WEIGHTED := {
 	"cc_ignored": {"class": "none", "allegiance": "player", "visual": ""},
 	"blink_used": {"class": "none", "allegiance": "motion", "visual": ""},
 	"vault_kicked": {"class": "none", "allegiance": "motion", "visual": ""},
+	# Nothing is struck here, a machine only stops working: its sound and no more.
+	"pack_offshift": {"class": "none", "allegiance": "reward", "visual": ""},
 }
 
 const WEIGHT_EXEMPT := {
@@ -390,7 +392,6 @@ const WEIGHT_EXEMPT := {
 	"mounted": "Ball motion preserves momentum; its existing camera and cue profile owns it.",
 	"near_miss": "Ball motion preserves momentum; its existing camera and cue profile owns it.",
 	"moment_seen": "Something worth a remark; the line director answers it with words, never with a stop.",
-	"pack_offshift": "A beaten machine sits down and goes off shift; the strike that felled it is enemy_struck.",
 	"pack_arrived": "Threat, windup and floor cues keep their committed geometry and sound; impact must not restyle them.",
 	"hunt_closed": "Reward and economy ladders own the cue; rewards never stop time.",
 	"part_gained": "Reward and economy ladders own the cue; rewards never stop time.",
