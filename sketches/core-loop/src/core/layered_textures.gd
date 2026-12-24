@@ -7,13 +7,14 @@ extends RefCounted
 # texture nobody uses any more stays HOLD_MS longer, and HOLD_FRAMES drawn frames, since a frozen game
 # passes nothing on. A load that wants a kept texture again gets it back instead of making a second one.
 # So the name says everything a texture is made of (content_name, or a file's checksum), and nobody writes
-# into a layered texture once it is made.
+# into a layered texture once it is made. Terrain3D frees its own arrays, see park_terrain.gd renew_map.
 
 const HOLD_MS := 30_000
 const HOLD_FRAMES := 60
 # How much may wait to be let go. Above it the oldest goes early, which `let_go_early` counts.
 const MOST_WAITING_BYTES := 256 * 1024 * 1024
-# Imported ones reach materials without passing any script, so the keeper looks for them itself.
+# Most imported ones reach materials without passing any script, so the keeper looks for them itself, every frame.
+# A script that may drop one before the next frame hands it over with keep(path, texture).
 const IMPORTED: Array[String] = [
 	"res://assets/textures/surfaces/foundry_ah.webp",
 	"res://assets/textures/surfaces/foundry_nr.webp",
@@ -56,7 +57,7 @@ static var _lock := Mutex.new()
 # Main thread, once per run or before the first texture: looks after what is kept, frame by frame.
 static func watch() -> void:
 	var tree := Engine.get_main_loop() as SceneTree
-	if tree == null or tree.process_frame.is_connected(_step):
+	if not is_instance_valid(tree) or tree.process_frame.is_connected(_step):
 		return
 	tree.process_frame.connect(_step)
 
@@ -92,7 +93,7 @@ static func keep(name: String, texture: TextureLayered) -> void:
 	fresh.bytes = bytes_of(texture)
 	_lock.lock()
 	# Two loads may have made the same one at once. The first keeps the name, the other waits beside it.
-	if _kept.has(name) and _kept[name].texture != texture:
+	if _kept.has(name) and _kept[name].texture.get_instance_id() != texture.get_instance_id():
 		name = "%s#%d" % [name, texture.get_instance_id()]
 	if not _kept.has(name):
 		_kept[name] = fresh

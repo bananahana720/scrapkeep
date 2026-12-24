@@ -154,6 +154,8 @@ func load_park(id: String, rows: Array, tracks: Array = []) -> void:
 		return
 	_ah = load(STACK % [_row.stack, "ah"])
 	_nr = load(STACK % [_row.stack, "nr"])
+	LayeredTextures.keep(STACK % [_row.stack, "ah"], _ah)
+	LayeredTextures.keep(STACK % [_row.stack, "nr"], _nr)
 	_bedding = _bed_texture()
 	_deposits = _read_deposits(id) if _row.get("deposits", true) else null
 	if _row.has("column_m"):
@@ -247,7 +249,7 @@ static func _read_deposits(id: String) -> Texture2D:
 # A park that was never dug has no such map.
 func _read_works(path: String) -> void:
 	_works = works_map(path)
-	if _works != null:
+	if is_instance_valid(_works):
 		_works_rect = _works.get_meta("rect")
 
 
@@ -255,10 +257,9 @@ func _read_works(path: String) -> void:
 static func works_map(path: String) -> TextureLayered:
 	if not FileAccess.file_exists(path):
 		return null
-	LayeredTextures.watch()
 	var kept_as := "works:" + FileAccess.get_sha256(path)
 	var kept := LayeredTextures.again(kept_as)
-	if kept != null:
+	if is_instance_valid(kept):
 		return kept
 	var bytes := WORKS_SIDE * WORKS_SIDE * 4
 	var file := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
@@ -312,6 +313,7 @@ func activate() -> void:
 		reset()
 		return
 	_active = self
+	LayeredTextures.watch()
 	RenderingServer.global_shader_parameter_set(&"world_ah", _ah)
 	RenderingServer.global_shader_parameter_set(&"world_nr", _nr)
 	RenderingServer.global_shader_parameter_set(&"world_deposits", _deposits)

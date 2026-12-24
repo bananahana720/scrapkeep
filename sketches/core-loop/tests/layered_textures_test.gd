@@ -70,6 +70,12 @@ func _initialize() -> void:
 	LayeredTextures.step(1, 1)
 	t.check("an imported one is found without being handed over", ResourceLoader.has_cached(path) and LayeredTextures.waiting_bytes() > 0)
 	_reset()
+	var surface := WorldSurface.new()
+	surface.load_park("park_dam", [])
+	surface = null
+	LayeredTextures.step(0, 0)
+	t.check("a park given up before the next frame leaves its scans here", LayeredTextures.waiting_bytes() > 0)
+	_reset()
 	t.eq("the list names every imported layered texture", _imported(), LayeredTextures.IMPORTED)
 
 	_reset()
@@ -123,7 +129,8 @@ func _writers() -> Array[String]:
 		for sub in DirAccess.get_directories_at(folder):
 			folders.append(folder.path_join(sub))
 		for file in DirAccess.get_files_at(folder):
-			if file.ends_with(".gd") and FileAccess.get_file_as_string(folder.path_join(file)).contains(".update_layer("):
+			var text := FileAccess.get_file_as_string(folder.path_join(file)) if file.ends_with(".gd") else ""
+			if [".update_layer(", "texture_2d_update(", "texture_replace("].any(func(call: String) -> bool: return text.contains(call)):
 				found.append(folder.path_join(file))
 	return found
 
