@@ -5982,10 +5982,13 @@ func blow_reward_at() -> int:
 	var row: Dictionary = MixRows.HARD_BLOW["reward"]
 	var blow := _heard_sample(engine.clock) - roundi((clock - _hard_blow_at) * Harmony.RATE)
 	var least := maxi(engine.clock, blow + ceili(float(row["from_s"]) * Harmony.RATE))
+	var beat := engine.next_beat(least)
+	if row["on"] == "beat":
+		return beat
 	var bar := engine.next_bar(least)
 	var half := (engine.next_bar(bar + 1) - bar) / 2
 	var at := bar - half if bar - half >= least else bar
-	return at if at <= blow + roundi(float(row["until_s"]) * Harmony.RATE) else engine.next_beat(least)
+	return at if at <= blow + roundi(float(row["until_s"]) * Harmony.RATE) else beat
 
 
 # The next beat of the music at least lead_s away: in how many seconds it is heard, and its place

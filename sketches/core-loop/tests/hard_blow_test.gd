@@ -257,18 +257,16 @@ func _notes() -> void:
 	_t.eq("a hard blow that breaks it takes their place", _notes_in(_heard() + _after(1.0)), 0)
 
 
-# The reward of the last blow falls on a half bar of the music, and on a beat where the tempo is too slow for that.
+# The reward of the last blow falls on the first beat of the music after its time.
 func _reward_place() -> void:
-	var row: Dictionary = MixRows.HARD_BLOW["reward"]
+	var from_s := 0.8
 	var engine = _audio.engine
 	var was: int = engine.step_len
-	for bpm: float in [172.0, 150.0, 129.0, 118.0]:
+	for bpm: float in [172.0, 150.0, 129.0, 100.0]:
 		engine.step_len = roundi(Harmony.RATE * 60.0 / bpm / Harmony.STEPS_PER_BEAT)
-		var half: int = engine.bar_len() / 2
 		var least := INF
 		var most := 0.0
 		var off := 0
-		var early := 0
 		for i in 24:
 			engine.render(engine.bar_len() / 12 + 611)
 			_hit(HARD)
@@ -276,15 +274,9 @@ func _reward_place() -> void:
 			var after := float(at - engine.clock) / Harmony.RATE
 			least = minf(least, after)
 			most = maxf(most, after)
-			var from_bar := posmod(engine.next_bar() - at, half)
-			if from_bar != 0:
-				early += 1
-				off += int(from_bar % engine.beat_len() != 0)
-				var bar: int = engine.next_bar(at)
-				var next_half := bar - half if bar - half >= at else bar
-				off += int(float(next_half - engine.clock) / Harmony.RATE <= float(row["until_s"]))
-		_t.check("%.0f bpm: the reward comes in its time" % bpm, least >= float(row["from_s"]) and most <= float(row["until_s"]), "%.2f to %.2f s, %d of 24 on a beat between" % [least, most, early])
-		_t.eq("%.0f bpm: on a half bar, or on a beat when none fits" % bpm, off, 0)
+			off += int(posmod(engine.next_beat() - at, engine.beat_len()) != 0)
+		_t.check("%.0f bpm: the reward comes on the first beat after its time" % bpm, least >= from_s and most <= from_s + 60.0 / bpm + 0.01, "%.2f to %.2f s" % [least, most])
+		_t.eq("%.0f bpm: and on no other place" % bpm, off, 0)
 	engine.step_len = was
 
 

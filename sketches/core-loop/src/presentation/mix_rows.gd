@@ -270,15 +270,16 @@ const HARD_BLOW_S := 0.1
 #   gun_s        the player's own gun is silent this long
 #   chord_s      the notes of an opened guard wait for the next beat, or this long without one, and a blow that breaks
 #                the guard before then takes their place
-#   reward       when it ends the Warden's fight, the unsealed beacon is its only reward sound. It comes on the first half
-#                bar at least `from_s` after the blow, or on the first beat when that half bar is later than `until_s`. The
-#                open beacon's chime is seen, not heard, and a new weight class is heard after `until_s`
+#   reward       when it ends the Warden's fight, the unsealed beacon is its only reward sound. It comes on the first
+#                beat at least `from_s` after the blow (`on` "beat"), or on the first such half bar ("half_bar"), and on
+#                that beat when the half bar is later than `until_s`. The open beacon's chime is seen, not heard, and a
+#                new weight class is heard after `until_s`
 const HARD_BLOW := {"own_pitch": true, "keeps_level": ["ball_blow", "womp", "chunk_low"],
 	"answers": ["shatter", "kill_crack", "armor_crack", "timber_crack"], "answer_s": 0.09, "answer_db": 1.5,
 	"unbroken": ["enemy_struck/shatter"],
 	"said": ["crit_ping", "beacon_charge_changed/beacon_hum", "posture_changed/chunk_low"], "cuts": ["boss_weak_hit"],
 	"hush": {"db": -10.0, "hold_s": 0.18, "back_s": 0.12}, "gun_s": 0.5, "chord_s": 0.15,
-	"reward": {"from_s": 0.8, "until_s": 1.6}}
+	"reward": {"on": "beat", "from_s": 0.8, "until_s": 1.6}}
 # The ball's own blow in a fight: soft to nearly hard, and the step up to a hard one.
 const BLOW_DB := {"soft": -5.0, "firm": -2.5, "hard": 1.0}
 
