@@ -938,9 +938,22 @@ func _opening() -> void:
 		waited += 0.5
 	_t.eq("it comes first, whole and in order", said, ["o.1", "o.2", "o.3"])
 	_t.check("with its silences", waited >= Director.REST_MIN * 2.0, "%.1f s" % waited)
+	var second := _scene({"facts": {"runs": 1}})
 	var later := _director(rows, 7, {}, 2)
 	later.notice("opening")
-	_t.eq("a save with a run behind it never hears it", _play(later, 0.1, _scene({"facts": {"runs": 1}})), [])
+	_t.eq("a run that ended before it was heard still owes it", _play(later, 0.1, second), ["o.1"])
+	var more: Array = []
+	for i in 400:
+		later.notice("opening")
+		more.append_array(_play(later, 0.5, second, 0.5))
+	_t.eq("and goes on with it", more, ["o.2", "o.3"])
+	var heard := _director(rows, 7, {"o.1": 1}, 2)
+	heard.notice("opening")
+	_t.eq("once it was heard, a later run has none of it", _play(heard, 0.1, second), [])
+	var up := _director(rows)
+	up.notice("opening")
+	_play(up, 0.1, fresh)
+	_t.eq("a line nobody has read yet is not kept as heard", up.heard_but_last(), {})
 
 
 func _first_call() -> void:
