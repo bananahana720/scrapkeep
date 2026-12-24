@@ -10,13 +10,13 @@ A safety hook ASKS a person before some commands. Nobody is here to answer, so o
 - `git push` without naming the branch. Always `git push -u origin claude/YOUR-BRANCH`. Never `main`.
 - Starting Godot without its own `XDG_DATA_HOME="$PWD/artifacts/local/..."` in front of the same command.
 - Writing files outside this repository, except in your scratchpad under /tmp.
-- `npm install`, changing `package-lock.json`, dependencies in `package.json`, the engine set-up or the physics settings in `project.godot`; `gh repo`, `gh api`.
+- `npm install`, changing `package-lock.json`, dependencies in `package.json`, the engine set-up or the physics settings in `project.godot`; any `gh` command.
 
 If a job cannot be done without one of them, leave that part out and say so in the report. Before the first commit run `npm run -s sketch:lint` and `npm run -s check:node-arch`, so the push hook does not turn you back.
 
 ## Set up
 
-- Fetch origin (can take minutes). Start your branch from the commit your job names, else from `origin/t3/trunk`. If your job names an existing branch, continue on it.
+- `git fetch --no-tags origin t3/trunk main` takes 5 to 10 minutes and a normal command is cut off after two. Run it in the background with a limit of 1800000 ms and wait for its end; start nothing else that fetches meanwhile. Start your branch from the commit your job names, else from `origin/t3/trunk`. If your job names an existing branch, continue on it.
 - The session hook installs Godot at `/opt/scrapkeep-toolchain/Godot_v4.7.2-stable_linux.x86_64` (`GODOT_BIN`). If it did not: `SCRAPKEEP_SETUP_STRICT=1 bash tools/cloud/setup.sh`.
 - Import once: `node scripts/import-stamp.mjs import`. It takes 15 to 20 minutes here: run it in the background and read code meanwhile.
 - Give every engine start its own absolute `XDG_DATA_HOME` inside `artifacts/local`.
