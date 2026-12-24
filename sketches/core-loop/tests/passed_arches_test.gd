@@ -13,6 +13,7 @@ extends SceneTree
 # leaves with the park all the same. The net lets a ball fall to just over the ground under the sky, a little deeper or less
 # deep with each fall, and a ball that touches that ground has its card too.
 # Alone it rides a few balls at 90 Hz. All of them: --all --rate=60|90|120 [--park=islands|crown] [--only=past|deep|behind]
+# One share of them, so that several machines can divide them: --share=1/4 to --share=4/4. ROWS says how many it rode.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -58,6 +59,9 @@ var offers: Array = []
 var cards: Array = []
 var throws := 0
 var words := {}
+var share: Array = [1, 1]
+var rows := 0
+var rode := 0
 var card_mps := 0.0
 var card_y := 0.0
 var card_at := Vector3.INF
@@ -89,6 +93,8 @@ func _run() -> void:
 			parks = [arg.trim_prefix("--park=")]
 		elif arg.begins_with("--only="):
 			only = arg.trim_prefix("--only=")
+		elif arg.begins_with("--share="):
+			share = Array(arg.trim_prefix("--share=").split("/")).map(func(part: String) -> int: return int(part))
 	Engine.physics_ticks_per_second = hz
 	game = Game.new()
 	game.test_mode = true
@@ -119,33 +125,56 @@ func _run() -> void:
 			for aside: float in [GAP_M, BESIDE_M]:
 				for mps: float in [8.0, 12.0, 21.0, 28.0] if all else [21.0]:
 					for stick: String in ["forward", "left", "right", "nothing"] if all else ["forward"]:
-						await _ride(park, aside, mps, stick)
-			await _keeps_the_drop(park)
-			await _thrown_back(park, false)
-			await _thrown_back(park, true)
-			await _falls_as_they_rise(park)
+						if _mine():
+							await _ride(park, aside, mps, stick)
+			if _mine():
+				await _keeps_the_drop(park)
+			if _mine():
+				await _thrown_back(park, false)
+			if _mine():
+				await _thrown_back(park, true)
+			if _mine():
+				await _falls_as_they_rise(park)
 			if game.player.kit.open_sky:
-				await _sails(park)
-			await _before_the_win(park)
+				if _mine():
+					await _sails(park)
+			if _mine():
+				await _before_the_win(park)
 			for aside: float in [0.0, GAP_M, BESIDE_M] if all else [GAP_M]:
 				for mps: float in [45.0, 60.0] if all else [45.0]:
 					for stick: String in ["onward", "forward"]:
-						await _flies(park, aside, mps, stick)
-			await _wedged(park)
+						if _mine():
+							await _flies(park, aside, mps, stick)
+			if _mine():
+				await _wedged(park)
 		if only in ["", "past", "deep"]:
-			await _falls_deep(park, 12 if all else 6)
+			if _mine():
+				await _falls_deep(park, 12 if all else 6)
 		if only in ["", "behind"]:
 			var grid: Array = PARKS[park].behind
 			for along: float in grid[0] if all else [grid[0][2]]:
 				for aside: float in grid[1] if all else [GAP_M]:
 					for lay: bool in [false, true]:
 						for stick: String in ["nothing", "forward", "left", "right", "back"] if all else ["forward"]:
-							await _stands(park, along, aside, stick, lay)
-			await _no_ground(park)
+							if _mine():
+								await _stands(park, along, aside, stick, lay)
+			if _mine():
+				await _no_ground(park)
 		print("COUNT %s %d Hz %s" % [park, hz, words])
+		print("ROWS %s %d Hz share %d/%d: %d of %d" % [park, hz, share[0], share[1], rode, rows])
 		words = {}
+		rows = 0
+		rode = 0
 	game.free()
 	quit(t.verdict())
+
+
+# Whether the next row belongs to this run's share.
+func _mine() -> bool:
+	rows += 1
+	var mine: bool = rows % share[1] == share[0] % share[1]
+	rode += int(mine)
+	return mine
 
 
 func _way(offer: Dictionary) -> Vector3:
@@ -177,6 +206,11 @@ func _on_deck(at: Vector3, way: Vector3, line_y: float) -> Vector3:
 		if deck:
 			return spot
 	return at
+
+
+# Whether the ball rolls on the deck. One that falls can touch the ground deep under the net before its fall is stopped.
+func _rolls(line_y: float) -> bool:
+	return game.player.state.grounded and game.player.ball_position().y > line_y - DECK_BELOW_M
 
 
 # Steered as a player does who looks for the way out: to a spot before the nearest arch, then through it. The seconds that
@@ -254,7 +288,7 @@ func _ride(park: String, aside: float, mps: float, stick: String) -> void:
 			break
 		if not cards.is_empty():
 			continue
-		if player.state.grounded:
+		if _rolls(shown[0].at.y):
 			rolled = player.ball_position()
 			left_s = now
 		still_s = still_s + 1.0 / hz if player.state.velocity.length() < STILL_MPS else 0.0
@@ -302,7 +336,7 @@ func _flies(park: String, aside: float, mps: float, stick: String) -> void:
 		player.source.hold = _stick(way) if stick == "onward" else {"move": Vector2(0.0, 1.0)}
 		await physics_frame
 		ticks += 1
-		landed = landed or throws == 0 and player.state.grounded
+		landed = landed or throws == 0 and _rolls(offers[0].at.y)
 		sailed = sailed or player.kit.gliding or player.kit.hooked
 	player.source.hold = {}
 	var word := "out" if not cards.is_empty() else "THROWN AGAIN AND AGAIN" if throws > THROWS_MOST else "NEVER OUT"
@@ -523,7 +557,7 @@ func _stands(park: String, along: float, aside: float, stick: String, lay: bool)
 		if game.run.stage != PARKS[park].stage or game.flow.state == game.flow.BOSS:
 			word = "out"
 		elif cards.is_empty():
-			if player.state.grounded and throws == 0:
+			if _rolls(offers[0].at.y) and throws == 0:
 				past = (player.ball_position() - offers[0].at).dot(way)
 			still_s = still_s + 1.0 / hz if player.state.velocity.length() < STILL_MPS else 0.0
 			if throws > 0:
