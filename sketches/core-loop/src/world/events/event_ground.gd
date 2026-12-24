@@ -204,7 +204,7 @@ static func _rectangle(low: Vector2, high: Vector2) -> Array:
 
 
 static func project_surface(world, geometry: Dictionary, shapes: Array, offset := Callable(), water := false, baseline: Surface = null, overlay_map: OverlayMap = null, mesh: ArrayMesh = null, deferred := false) -> Surface:
-	if overlay_map == null and world.terrain.map() is OverlayMap:
+	if not is_instance_valid(overlay_map) and world.terrain.map() is OverlayMap:
 		overlay_map = world.terrain.map()
 	var surface := Surface.new()
 	var centre := Vector2(geometry.at.x, geometry.at.z)
@@ -227,7 +227,7 @@ static func project_surface(world, geometry: Dictionary, shapes: Array, offset :
 		var marker: Surface = geometry.get("marker_surface")
 		var span: bool = geometry.get("span", false)
 		for shape: Array in shapes:
-			var polygon := shape.map(func(p): return p.rotated(-yaw) + centre)
+			var polygon := shape.map(func(p: Vector2) -> Vector2: return p.rotated(-yaw) + centre)
 			var low := Vector2.INF
 			var high := -Vector2.INF
 			for point: Vector2 in polygon:
@@ -245,12 +245,12 @@ static func project_surface(world, geometry: Dictionary, shapes: Array, offset :
 					for triangle in triangles:
 						var clipped: Array = polygon
 						for edge in 3:
-							clipped = _clip_edge(clipped, triangle[edge], triangle[(edge + 1) % 3])
+							clipped = _clip_edge(clipped, triangle[edge], triangle[posmod(edge + 1, 3)])
 						clips.append(clipped)
-					if clips[0].size() < 3 and clips[1].size() < 3:
+					if (clips[0] as Array).size() < 3 and (clips[1] as Array).size() < 3:
 						continue
 					var heights := PackedFloat64Array()
-					if baseline == null:
+					if not is_instance_valid(baseline):
 						for point in [a, b, c, d]:
 							if not corners.has(point):
 								var y: float = water_ground(world, point) if water else world.terrain.height(point.x, point.y)
@@ -270,23 +270,23 @@ static func project_surface(world, geometry: Dictionary, shapes: Array, offset :
 							var face := PackedVector3Array()
 							for point: Vector2 in [clipped[0], clipped[k], clipped[k + 1]]:
 								var y: float
-								if baseline != null:
+								if is_instance_valid(baseline):
 									if not grounds.has(point):
 										grounds[point] = baseline.height(point)
 									y = grounds[point]
 								else:
 									var f := (point - a) / ParkTerrain.STEP
-									y = heights[0] + (heights[1] - heights[0]) * f.x + (heights[2] - heights[0]) * f.y if triangle[0] == a else heights[3] + (heights[2] - heights[3]) * (1.0 - f.x) + (heights[1] - heights[3]) * (1.0 - f.y)
+									y = heights[0] + (heights[1] - heights[0]) * f.x + (heights[2] - heights[0]) * f.y if (triangle[0] as Vector2) == a else heights[3] + (heights[2] - heights[3]) * (1.0 - f.x) + (heights[1] - heights[3]) * (1.0 - f.y)
 									if not water:
 										if not grounds.has(point):
 											var ground: float = world.terrain.height(point.x, point.y)
-											if overlay_map != null:
+											if is_instance_valid(overlay_map):
 												for id in world.terrain.overlays:
 													if overlay_map.profiles.has(id):
 														ground = maxf(ground, overlay_map.profiles[id].surface.height(point))
 											grounds[point] = ground
 										y = maxf(y, grounds[point])
-								if marker != null:
+								if is_instance_valid(marker):
 									if not markers.has(point):
 										markers[point] = marker.height(point)
 									y = markers[point] if span else maxf(y, markers[point])
@@ -425,7 +425,7 @@ static func water_ground(world, point: Vector2) -> float:
 	if world.terrain.has_method("floor_height"):
 		ground = world.terrain.floor_height(point.x, point.y)
 	if world.terrain.has_method("hole_floor_at"):
-		for delta in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2.ONE]:
+		for delta: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2.ONE]:
 			var probe: Vector2 = point + delta * ParkTerrain.STEP * 0.5
 			var floor_y: float = world.terrain.hole_floor_at(probe.x, probe.y)
 			if not is_nan(floor_y):
@@ -713,7 +713,7 @@ static func prepare_overlay(world, owner: Node, row: Dictionary, record: Diction
 static func overlay_surface(world, kind: String, geometry: Dictionary, deferred := false) -> Surface:
 	var half: Vector2 = geometry.half
 	var shape := [_rectangle(-half, half)]
-	if kind == "collapse" or ParkSchema.EVENT_FAMILY.get(kind) == "fleet":
+	if kind == "collapse" or String(ParkSchema.EVENT_FAMILY.get(kind, "")) == "fleet":
 		return project_surface(world, geometry, shape, Callable(), false, null, null, null, deferred)
 	var radius := minf(half.x, half.y)
 	var at: Vector3 = geometry.at
@@ -726,7 +726,7 @@ static func overlay_surface(world, kind: String, geometry: Dictionary, deferred 
 			return base + maxf(0.0, Gorge.crater_profile(Vector2(x, z).length() * Gorge.CRATER_OUT / radius))
 		return base + Gorge.rubble_profile(Vector2(x, z).length() * Gorge.RUBBLE_RADIUS / radius)
 	return project_surface(world, geometry, shape,
-		func(local, base): return float(height.call(local.x, local.y)) - base,
+		func(local: Vector2, base: float) -> float: return float(height.call(local.x, local.y)) - base,
 		false, null, null, null, deferred)
 
 

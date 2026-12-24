@@ -1193,7 +1193,7 @@ static func clear_zones(park: Dictionary) -> Array:
 		ends[row["id"]] = [_v2(row["at"]) - half, _v2(row["at"]) + half]
 		if is_anchor_field(row):
 			fields[row.id] = _zone(row)
-		elif row["element"] != "ground" and row["element"] != "anchor_field" and not spans_park(row, park) and not is_deck(row):
+		elif not String(row["element"]) in ["ground", "anchor_field"] and not spans_park(row, park) and not is_deck(row):
 			out.append(_zone(row))
 	for row: Dictionary in park.get("activity_rows", []):
 		places[row["id"]] = [_v2(row["at"])]
@@ -1215,7 +1215,7 @@ static func clear_zones(park: Dictionary) -> Array:
 		var chain: Array = pair[0]
 		var at: Dictionary = pair[1]
 		for k in range(1, chain.size()):
-			if not at.has(chain[k - 1]) or not at.has(chain[k]) or chain[k - 1] == chain[k]:
+			if not at.has(chain[k - 1]) or not at.has(chain[k]) or String(chain[k - 1]) == String(chain[k]):
 				continue
 			var best := INF
 			var leg := []
@@ -1231,13 +1231,13 @@ static func clear_zones(park: Dictionary) -> Array:
 
 # A canvas deck over open sky is the ground there, not a feature to keep clear.
 static func is_deck(row: Dictionary) -> bool:
-	return row["element"] == "sky_island" and String(row.get("stamp", "")) == "canopy"
+	return String(row["element"]) == "sky_island" and String(row.get("stamp", "")) == "canopy"
 
 
 static func spans_park(row: Dictionary, park: Dictionary) -> bool:
 	var recipe := String(row.get("recipe", ""))
 	var band := row.has("edge_kit") or recipe == "" or recipe == SCATTER_DRESSED or recipe.begins_with(GREYBOX) or recipe.begins_with("mesa_shelf_edge")
-	if not park.has("play_rect") or not band or String(row.get("stamp", "")) == "" or row.get("y") != null:
+	if not park.has("play_rect") or not band or String(row.get("stamp", "")) == "" or typeof(row.get("y")) != TYPE_NIL:
 		return false
 	var rect: Array = park["play_rect"]
 	var yaw := deg_to_rad(float(row.get("yaw_deg", 0.0)))
@@ -1295,7 +1295,7 @@ static func anchor_posts(row: Dictionary, zones: Array = [], pitch := ANCHOR_PIT
 	var radius := Vector2(half_l, half_w).length() + ANCHOR_POST_M + ANCHOR_STAND_JITTER_M
 	for id in fields:
 		var field: Dictionary = fields[id]
-		if id != row.get("id") and at.distance_to(field.at) <= radius + field.size.length() * 0.5:
+		if String(id) != String(row.get("id", "")) and at.distance_to(field.at) <= radius + (field.size as Vector2).length() * 0.5:
 			neighbours.append(field)
 	var open := OPEN_STANDS.has(row.get("landform", ""))
 	var rng := RandomNumberGenerator.new()
@@ -1304,7 +1304,7 @@ static func anchor_posts(row: Dictionary, zones: Array = [], pitch := ANCHOR_PIT
 	var order: Array[Vector2i] = []
 	for j in rows + 1:
 		var lz := -rows * pitch * 0.5 + j * pitch
-		var lx := -cols * pitch * 0.5 + (pitch * 0.5 if j % 2 == 1 else 0.0)
+		var lx := -cols * pitch * 0.5 + (pitch * 0.5 if (j & 1) == 1 else 0.0)
 		var c := 0
 		while lx <= half_w + 0.001:
 			var p := at + across * lx + along * lz
@@ -1318,7 +1318,7 @@ static func anchor_posts(row: Dictionary, zones: Array = [], pitch := ANCHOR_PIT
 		var p: Vector2 = spot[0]
 		var turn := rng.randf() * TAU
 		var reach := sqrt(rng.randf()) * ANCHOR_STAND_JITTER_M * clampf(float(spot[2]) / pitch, 0.0, 1.0)
-		if not spot[1]:
+		if not bool(spot[1]):
 			continue
 		var moved := p + Vector2(cos(turn), sin(turn)) * reach
 		var shared := open and in_clear(neighbours, p, ANCHOR_POST_M + ANCHOR_STAND_JITTER_M)
@@ -1388,7 +1388,7 @@ static func field_posts(rows: Array, zones: Array) -> Dictionary:
 				var cell := Vector2i(floori(p.x / ANCHOR_POST_M), floori(p.y / ANCHOR_POST_M))
 				mine[cell] = (mine.get(cell, []) as Array) + [p]
 		for cell: Vector2i in mine:
-			kept[cell] = (kept.get(cell, []) as Array) + mine[cell]
+			kept[cell] = (kept.get(cell, []) as Array) + (mine[cell] as Array)
 		out[i] = posts
 	var by_row := {}
 	for i: int in all:
@@ -1397,10 +1397,10 @@ static func field_posts(rows: Array, zones: Array) -> Dictionary:
 
 
 static func _stand_neighbours(spots: Dictionary, key: Vector2i) -> bool:
-	var shift := 0 if key.x % 2 == 1 else -1
+	var shift := 0 if (key.x & 1) == 1 else -1
 	for n: Vector2i in [Vector2i(key.x, key.y - 1), Vector2i(key.x, key.y + 1), Vector2i(key.x - 1, key.y + shift),
 			Vector2i(key.x - 1, key.y + shift + 1), Vector2i(key.x + 1, key.y + shift), Vector2i(key.x + 1, key.y + shift + 1)]:
-		if spots.has(n) and not spots[n][1]:
+		if spots.has(n) and not bool(spots[n][1]):
 			return false
 	return true
 
@@ -2085,7 +2085,7 @@ static func stands_in(row: Dictionary) -> bool:
 
 static func _wash_variant_path(row: Dictionary, recipe: String) -> String:
 	var at: Array = row.get("at", [0.0, 0.0])
-	var idx := absi(roundi(float(at[0]) * 7.0 + float(at[1]) * 13.0)) % 4
+	var idx := posmod(absi(roundi(float(at[0]) * 7.0 + float(at[1]) * 13.0)), 4)
 	if idx == 0:
 		return ""
 	var candidate := GLB_DIR + "%s_v%d.glb" % [recipe, idx]

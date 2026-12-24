@@ -101,14 +101,21 @@ static func _on_stage_built(stage: int, ctx) -> void:
 		var map = ctx.terrain.map_for(stage)
 		if not ParkSites.is_park(map) or int(row.get("world", 0)) != 2 or root.visible or root.get_node_or_null("DigScenery") != null:
 			return
-		var builder := new()
-		var scenery: Node3D = builder._begin_park(root, map, ctx.terrain.ground_callable(stage), stage)
-		var step := ParkBuild.new()
-		step.name = "ParkBuild"
-		step.builder = builder
-		step.flow = ctx.flow
-		scenery.add_child(step)
+		build_ahead(root, map, ctx.terrain.ground_callable(stage), stage, ctx.flow)
 		return
+
+
+## Starts a park's pass under `stage_root` a step a frame, for a stage built ahead. `flow` holds the steps back
+## while a fight goes on; the cave roof is planned behind them all the same.
+static func build_ahead(stage_root: Node3D, map, ground: Callable, stage: int, flow) -> Node3D:
+	var builder := new()
+	var scenery: Node3D = builder._begin_park(stage_root, map, ground, stage)
+	var step := ParkBuild.new()
+	step.name = "ParkBuild"
+	step.builder = builder
+	step.flow = flow
+	scenery.add_child(step)
+	return scenery
 
 
 class ParkBuild extends Node:
@@ -236,7 +243,9 @@ func _begin_park(stage_root: Node3D, map, ground: Callable, stage: int) -> Node3
 				.map(func(row: Dictionary) -> Dictionary:
 					var at := Vector2(row["at"][0], row["at"][1])
 					return {"at": at, "foot": _sites.height(at), "high": float(row.get("top_m", PitProps.ROOF_H))})
-		_vault = CaveVault.new(cave, map.park["park_rows"], _sites.height, slabs)
+		# A Callable keeps no hold on its object, and this builder can be freed while the roof is still planned.
+		var sites := _sites
+		_vault = CaveVault.new(cave, map.park["park_rows"], func(at: Vector2) -> float: return sites.height(at), slabs)
 		_vault.start()
 		_fx.vault = _vault
 	return _scenery

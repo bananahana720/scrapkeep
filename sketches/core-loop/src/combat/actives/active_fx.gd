@@ -2,12 +2,36 @@ extends RefCounted
 
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Palette := preload("res://src/core/palette.gd")
+const Reach := preload("res://src/combat/reach.gd")
+const Telegraph := preload("res://src/combat/telegraph.gd")
+
+# The tone of the ball's own rings, as the ground light draws them.
+const OWN_TONE := Palette.LEDGER_CREAM
+const OWN_RING_M := 0.2
+const OWN_RING_SEGMENTS := 48
 
 const GLOW_SLOTS := ["glow", "ancient_light", "glass", "lens", "lamp", "flame"]
 
 
 static func peak(color: Color) -> Color:
 	return Color(color, FlashGuard.info(color.a))
+
+
+# The mark of the ball's own strike: a thin flat band whose outer edge is `radius`, open inside.
+static func thin_ring_mesh(radius: float, color: Color) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var inner := radius - OWN_RING_M
+	for i in OWN_RING_SEGMENTS:
+		var a0 := TAU * float(i) / OWN_RING_SEGMENTS
+		var a1 := TAU * float(i + 1) / OWN_RING_SEGMENTS
+		var d0 := Vector3(cos(a0), 0.0, sin(a0))
+		var d1 := Vector3(cos(a1), 0.0, sin(a1))
+		for point: Vector3 in [d0 * inner, d1 * radius, d1 * inner, d0 * inner, d0 * radius, d1 * radius]:
+			st.set_color(color)
+			st.set_normal(Vector3.UP)
+			st.add_vertex(point)
+	return st.commit()
 
 
 static func _is_glow_slot(mat: Material, surface_name: String) -> bool:
@@ -117,7 +141,13 @@ static func target_spot(ctx, combat, lock_reach: float, ahead: float) -> Vector3
 	var near: Array = combat.nearest_enemies(ball, lock_reach, 1)
 	if not near.is_empty() and is_instance_valid(near[0]):
 		return (near[0] as Node3D).global_position
-	return ball + flat_aim(ctx) * ahead
+	return free_spot(combat, ball, ball + flat_aim(ctx) * ahead)
+
+
+# Where a strike aimed at `at` with nothing to lock onto lands: at the foot of a wall in the way,
+# since from on top of it the blow would not reach the ground the ball is on.
+static func free_spot(combat, ball: Vector3, at: Vector3) -> Vector3:
+	return Reach.foot(ball, at, func(point: Vector3) -> float: return Telegraph.ground_under(combat.ground, point))
 
 
 static func enemy_hull(enemy: Node3D, fallback := 0.6) -> float:
