@@ -540,7 +540,7 @@ func pose(w, driver) -> void:
 		_post_lamps[i].surface_set_material(1, _post_glass if lit else _post_dark)
 		_post_lamps[i].surface_set_material(2, _post_tube if lit else _post_dark_tube)
 		_leaks[i].visible = lit
-		_leaks[i].material_override.set_shader_parameter("press", GateWater.press(c) if counting else 1.0)
+		_leaks[i].material_override.set_shader_parameter("flow", GateWater.press(c) if counting else 1.0)
 		for k in 3:
 			_ticks[3 * i + k].visible = active and k < beat
 		_gates[i].position.y = -22.0 * GateWater.gate_open(c.time) if active and (open or counting) else 0.0

@@ -121,7 +121,7 @@ func _pressed() -> Dictionary:
 	var leaks: Array = view.find_children("Leaks*", "MeshInstance3D", true, false)
 	for i in leaks.size():
 		if leaks[i].visible:
-			out[i] = float(leaks[i].material_override.get_shader_parameter("press"))
+			out[i] = float(leaks[i].material_override.get_shader_parameter("flow"))
 	return out
 
 

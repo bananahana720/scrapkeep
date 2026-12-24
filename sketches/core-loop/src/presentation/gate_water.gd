@@ -5,7 +5,7 @@ extends RefCounted
 # the moment the sheet carries a ball. Where that moment hurts, the front is brown until it no longer does.
 
 const RIVER := preload("res://src/world/park/river_shade.gdshader")
-const LEAK := preload("res://src/world/park/gate_leak.gdshader")
+const LEAK := preload("res://src/world/trough_fall.gdshader")
 const Count := preload("res://src/combat/dam_count.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -65,6 +65,10 @@ const LEAKS := [
 ]
 const LEAK_FALLS_S := 1.6
 const LEAK_ROWS := 10
+const LEAK_MPS := 6.0
+const LEAK_FALLS := 9.0
+# The press as trough_fall.gdshader takes it: a height at the gap.
+const LEAK_BANK_M := 4.0
 
 
 static func sheet_material() -> ShaderMaterial:
@@ -115,10 +119,12 @@ static func leaks(front_z: float) -> MeshInstance3D:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for jet: Array in LEAKS:
 		var spot := func(row: int, side: float) -> void:
-			st.set_uv(Vector2(LEAK_FALLS_S * row / LEAK_ROWS, side * jet[1]))
-			st.set_uv2(Vector2(jet[2], jet[1]))
-			st.set_normal(Vector3.FORWARD)
-			st.add_vertex(Vector3(jet[0].x + side * jet[1], jet[0].y, front_z))
+			var s := LEAK_FALLS_S * row / LEAK_ROWS
+			var fallen := LEAK_FALLS * s * s
+			st.set_uv(Vector2(side, fallen))
+			st.set_uv2(Vector2(jet[2] * LEAK_BANK_M, 0.0))
+			st.set_normal(Vector3(0.0, LEAK_MPS, -2.0 * LEAK_FALLS * s - 1.0).normalized())
+			st.add_vertex(Vector3(jet[0].x + side * jet[1] * (1.0 + 0.35 * s), jet[0].y - fallen, front_z - LEAK_MPS * s))
 		for row in LEAK_ROWS:
 			for corner: Array in [[row, -1.0], [row, 1.0], [row + 1, 1.0], [row + 1, 1.0], [row + 1, -1.0], [row, -1.0]]:
 				spot.call(corner[0], corner[1])
@@ -126,11 +132,12 @@ static func leaks(front_z: float) -> MeshInstance3D:
 	out.mesh = st.commit()
 	var water := ShaderMaterial.new()
 	water.shader = LEAK
-	water.set_shader_parameter("motion", 0.0 if MotionPrefs.reduced_motion or FlashGuard.on else 1.0)
+	water.set_shader_parameter("stirred", 0.0)
+	water.set_shader_parameter("bank_m", LEAK_BANK_M)
+	water.set_shader_parameter("half_m", 2.0)
+	water.set_shader_parameter("fade_m", 14.0)
 	out.material_override = water
 	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# The shader throws it out in front of the leaf.
-	out.custom_aabb = AABB(Vector3(-12.0, -23.0, front_z - 18.0), Vector3(24.0, 40.0, 18.0))
 	return out
 
 
