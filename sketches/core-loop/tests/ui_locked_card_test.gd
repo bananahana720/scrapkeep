@@ -5,18 +5,18 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const ClassCard := preload("res://src/ui/class_card.gd")
+const Traces := preload("res://src/ui/traces.gd")
 const Achievements := preload("res://src/core/achievements.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 const Profile := preload("res://src/core/profile.gd")
 const WordBudget := preload("res://src/ui/word_budget.gd")
-const Palette := preload("res://src/core/palette.gd")
 const Push := preload("res://tests/workshop/push.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The class cards for a locked pilot and the paint a card wears (P3). On the real class
 # select, with Rivet swapped for a locked copy of its row (as profile_unlock_gate_test does):
-#   - the locked card stays clickable (not disabled), wears the slate plate, greys its
-#     preview, shows a lock, and shows its hint only when open; a click starts nothing and
+#   - the locked card stays clickable (not disabled), is an empty slot: no pilot in it, the
+#     name rubbed pale, one trace of its owner, and shows its hint only when open; a click starts nothing and
 #     shakes it; the calm screen still reads in 80 words or fewer;
 #   - unlocking the pilot clears the look on the next visit to the screen;
 #   - a card's paint cycle (swatch click or P on the open card) offers only the paints this
@@ -59,6 +59,10 @@ func _text_of(label: String) -> String:
 	return " | ".join(WordBudget.count(_game.screens)["items"].map(func(i): return i["text"]))
 
 
+func _shows_pilot(card) -> bool:
+	return card.preview_visible() or card.preview.is_visible_in_tree()
+
+
 func _run() -> void:
 	while _game.flow == null:
 		await process_frame
@@ -82,12 +86,16 @@ func _run() -> void:
 	var card = cards[1]
 	_t.check("P3-1 the locked card is flagged", cards.size() == 7 and card.locked and range(cards.size()).all(func(j): return j == 1 or not cards[j].locked), "locked %s" % [cards.map(func(c): return c.locked)])
 	_t.check("P3-1 the locked card is not disabled", not card.disabled, "disabled %s" % card.disabled)
-	var slate: Color = card.get_theme_stylebox("normal").border_color
-	var other: Color = cards[0].get_theme_stylebox("normal").border_color
-	_t.check("P3-1 the locked card wears a slate plate, the others their class colour",
-		is_equal_approx(slate.r, Palette.SLATE.r) and is_equal_approx(slate.g, Palette.SLATE.g) and not is_equal_approx(other.r, Palette.SLATE.r), "slate %s other %s" % [slate, other])
-	_t.check("P3-1 the locked preview is greyed", card.preview.material != null and cards[0].preview.material == null, "material")
-	_t.check("P3-1 the lock replaces the role glyph", card._lock.visible and not card._glyph.visible and not cards[0]._lock.visible, "lock")
+	var pale: Color = card.name_label().get_theme_color("font_color")
+	var printed: Color = cards[0].name_label().get_theme_color("font_color")
+	_t.check("P3-1 the name in the empty slot is rubbed pale, the others are printed", pale.a < 0.5 and printed.a > 0.9 and pale.get_luminance() > printed.get_luminance() + 0.3, "pale %s printed %s" % [pale, printed])
+	_t.check("P3-1 nobody is seen in the empty slot", not _shows_pilot(card) and _shows_pilot(cards[0]), "locked %s, first %s" % [_shows_pilot(card), _shows_pilot(cards[0])])
+	_t.check("P3-1 the slot holds a trace of its owner, a card with a pilot none", card.trace() != "" and range(cards.size()).all(func(j): return j == 1 or cards[j].trace() == ""), "traces %s" % [cards.map(func(c): return c.trace())])
+	var traces := {}
+	for def in ClassDef.all():
+		traces[Traces.of(def.id)] = def.id
+	_t.eq("P3-1 every pilot leaves a trace of their own", traces.size(), ClassDef.all().size())
+	_t.check("P3-1 no lock and no role mark on the empty slot", not card._lock.is_visible_in_tree() and not card._glyph.is_visible_in_tree(), "lock %s, mark %s" % [card._lock.visible, card._glyph.visible])
 	_t.eq("the locked card stops at the clue", card._hint.text, "Open the first cage. Somebody is working in there.")
 	card.set_locked(true, HINT)
 	await _settle(0.5)
@@ -125,7 +133,7 @@ func _run() -> void:
 	_enter_select()
 	await _settle(0.5)
 	cards = _game.screens.class_cards()
-	_t.check("P3-1 the unlocked pilot's card loses the locked look", not cards[1].locked and cards[1].preview.material == null and not cards[1]._lock.visible and cards[1]._glyph.visible, "locked %s" % cards[1].locked)
+	_t.check("P3-1 the unlocked pilot's card loses the locked look", not cards[1].locked and _shows_pilot(cards[1]) and cards[1].trace() == "" and cards[1].name_label().get_theme_color("font_color").a > 0.9 and cards[1]._glyph.visible, "locked %s" % cards[1].locked)
 	# A card's paint.
 	var profile = _game.ctx.profile
 	var sable = cards[0]

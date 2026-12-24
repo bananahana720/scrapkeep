@@ -18,6 +18,7 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const MetaOptions := preload("res://src/core/meta_options.gd")
 const PageShell := preload("res://src/ui/page_shell.gd")
 const Makers := preload("res://src/ui/makers.gd")
+const Traces := preload("res://src/ui/traces.gd")
 
 
 const KEY_H := 28.0
@@ -314,10 +315,17 @@ func _dress_made() -> void:
 	add_child(_top)
 
 
+# What the pilot of an empty slot left in it, "" on a card somebody is on.
+func trace() -> String:
+	return Traces.of(def.id) if _made and locked and def != null else ""
+
+
 func _draw_stock() -> void:
 	var body := Rect2(Vector2.ZERO, size)
 	if locked:
 		Makers.draw(self, "well", body, Color(1.15, 1.15, 1.15) if is_open() else Color.WHITE)
+		if trace() != "":
+			Traces.draw(self, Vector2(size.x * 0.5, PREVIEW_TOP + _preview_h * 0.5), minf(size.x * 0.27, _preview_h * 0.32), trace())
 	else:
 		Makers.draw(self, "note", body, STOCK)
 		draw_rect(Rect2(_window.position, Vector2(_window.size.x, _preview_h)).grow(5.0), Color("f2ead8"))

@@ -10,16 +10,20 @@ const UiFonts := preload("res://src/ui/ui_fonts.gd")
 
 const WHERE_CELLS := 21
 const STATE_CELLS := 8
-const PICTURE := 84.0
+const PICTURE := 72.0
 const EDGE := 14.0
 const FLAP_H := 54.0
 const LETTER := 38
+const FOOT := 72.0
+const SLIP_W := 330.0
+const SHUT_FOOT := 32.0
 
 var host: Button
 var open := true
 var _where := Flaps.new(WHERE_CELLS)
 var _state := Flaps.new(STATE_CELLS)
 var _detail := ""
+var _pays := ""
 var _picture: Texture2D
 var _lit := false
 
@@ -43,10 +47,13 @@ static func on(button: Button) -> Control:
 	return row
 
 
-func announce(where: String, state: String, detail: String, picture: Texture2D, is_open: bool) -> void:
+# `pays` goes on a slip under the state; a line that is not open yet has none and stands lower.
+func announce(where: String, state: String, detail: String, pays: String, picture: Texture2D, is_open: bool) -> void:
 	_where.put(where.to_upper())
 	_state.put(state.to_upper())
 	_detail = detail
+	_pays = pays if is_open else ""
+	host.custom_minimum_size.y = EDGE + FLAP_H + (FOOT if is_open else SHUT_FOOT)
 	_picture = picture
 	open = is_open
 	queue_redraw()
@@ -76,9 +83,14 @@ func _draw() -> void:
 	_state.draw(self, Rect2(left + cell * WHERE_CELLS + EDGE, EDGE, cell * STATE_CELLS, FLAP_H), LETTER, light,
 		Makers.LAMP if open else Makers.FLAP_INK)
 	var font := UiFonts.bold()
+	var slip := Rect2(left + cell * WHERE_CELLS + EDGE - SLIP_W + cell * STATE_CELLS, EDGE + FLAP_H + 8.0, SLIP_W, FOOT - 18.0)
+	if _pays != "":
+		Makers.draw(self, "note", slip, Color(light, light, light))
+		draw_string(font, slip.position + Vector2(14.0, 19.0), "PAYS", HORIZONTAL_ALIGNMENT_LEFT, -1, Makers.CAPTION, Makers.PRINT_SOFT)
+		draw_string(font, slip.position + Vector2(14.0, 40.0), _pays, HORIZONTAL_ALIGNMENT_LEFT, SLIP_W - 28.0, 21, Makers.PRINT)
 	var y := EDGE + FLAP_H + 24.0
 	for line in _detail.split("\n"):
-		draw_string(font, Vector2(left + 2.0, y), line, HORIZONTAL_ALIGNMENT_LEFT, size.x - left - EDGE, Makers.CAPTION, Color(Makers.FLAP_INK, 1.0 if open else 0.72))
+		draw_string(font, Vector2(left + 2.0, y), line, HORIZONTAL_ALIGNMENT_LEFT, (slip.position.x if _pays != "" else size.x) - left - EDGE, Makers.CAPTION, Color(Makers.FLAP_INK, 1.0 if open else 0.72))
 		y += 23.0
 	if _lit:
 		Makers.draw_focus(self, body.grow(-3.0), 7.0)

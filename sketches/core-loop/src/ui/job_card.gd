@@ -2,12 +2,13 @@ extends RefCounted
 
 # One reward as a poster the workshop printed: black, and one spot ink that tells the part's family, always with
 # the family's own shape. It hangs from two clips on a line ("poster"), or lies in a stores tray ("tray").
-# What it is, what it does with the number large, which key takes it.
+# What it is, a cut of what it does to a park, one plain line for the same, a small one for the rest, and the key.
 
 const Makers := preload("res://src/ui/makers.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
+const Deeds := preload("res://src/ui/deeds.gd")
 
 const MARGIN := 28.0
 const TILT := 0.016
@@ -15,8 +16,10 @@ const CLIP := Vector2(44.0, 46.0)
 # Where the clips sit from the poster's sides.
 const CLIP_IN := 74.0
 const FALL := 620.0
+const CUT := Color("efe2c4")
 
-# A job is {"id", "name", "family", "rows": [[number, words] | [words] | [press, number, words]], "key", "mark", "sign"}
+# A job is {"id", "name", "family", "says": [plain line, small line or ""], "rows": [[number, words] | [words] | [press, number, words]], "key", "mark", "sign"}.
+# A poster prints "says"; a tray shows "rows".
 
 
 # Hung by its top edge. `hang` is what the line does: how far up it still is, and how it swings.
@@ -49,15 +52,17 @@ static func draw(canvas: Control, size: Vector2, job: Dictionary, base: Transfor
 		var y := name_box.end.y + 1.0
 		var mid := size.x * 0.5
 		for way: float in [-1.0, 1.0]:
-			canvas.draw_line(Vector2(mid + way * 20.0, y), Vector2(mid + way * (size.x * 0.5 - MARGIN), y), family.ink, 4.0)
-		canvas.draw_colored_polygon(shape(family.shape, Vector2(mid, y), 10.0), family.ink)
+			canvas.draw_line(Vector2(mid + way * 24.0, y), Vector2(mid + way * (size.x * 0.5 - MARGIN), y), family.ink, 4.0)
+		canvas.draw_colored_polygon(shape(family.shape, Vector2(mid, y), 13.0), family.ink)
 	var name_px := Makers.fit(words, job.name, name_box.size.x, plan.name_px)
 	var at := Vector2(name_box.position.x, Makers.baseline(words, name_px, name_box.get_center().y))
 	if tray:
 		Makers.paint_words(canvas, words, at, job.name, name_px, ink, HORIZONTAL_ALIGNMENT_CENTER, name_box.size.x)
 	else:
 		Makers.print_words(canvas, words, at, job.name, name_px, ink, HORIZONTAL_ALIGNMENT_CENTER, name_box.size.x)
-	var rows: Array = job.rows
+	var rows: Array = job.rows if tray else []
+	if not tray:
+		_says(canvas, plan.effect, job.says, ink)
 	for i in rows.size():
 		if i == 0:
 			_effect(canvas, plan.effect, rows[0], tray, ink, family.ink, tone)
@@ -97,8 +102,8 @@ static func layout(size: Vector2, job: Dictionary) -> Dictionary:
 	var small := size.y < 440.0
 	var room := size.x - MARGIN * 2.0
 	var foot := size.y - (30.0 if small else 38.0)
-	var lines_h := 62.0 if small else 92.0
-	var effect_top: float = foot - 26.0 - lines_h - maxf(0.0, job.rows.size() - 1) * 36.0
+	var lines_h := 62.0 if small else 110.0
+	var effect_top: float = foot - 26.0 - lines_h - (maxf(0.0, job.rows.size() - 1) * 36.0 if Makers.cards == "tray" else 0.0)
 	var name_box := Rect2(MARGIN + 8.0, 20.0, room - 16.0, 46.0 if small else 56.0)
 	var picture := Rect2(MARGIN, name_box.end.y + 14.0, room, effect_top - name_box.end.y - 18.0)
 	if Makers.cards == "tray":
@@ -106,6 +111,17 @@ static func layout(size: Vector2, job: Dictionary) -> Dictionary:
 		name_box.position.y = picture.end.y + 8.0
 	return {"name": name_box, "name_px": 32 if small else Makers.NAME, "picture": picture, "foot": foot,
 		"effect": Rect2(MARGIN, effect_top, room, lines_h)}
+
+
+static func _says(canvas: CanvasItem, box: Rect2, says: Array, ink: Color) -> void:
+	var text := UiFonts.bold()
+	var small: String = says[1]
+	var foot := 30.0 if small != "" else 0.0
+	var plain := Makers.set_lines(text, says[0], box.size.x - 8.0, 30)
+	_block(canvas, text, plain, Vector2(box.position.x, box.position.y + (box.size.y - foot) * 0.5), box.size.x, HORIZONTAL_ALIGNMENT_CENTER, ink)
+	if small != "":
+		var px := Makers.fit(text, small, box.size.x - 8.0, Makers.CAPTION + 1)
+		canvas.draw_string(text, Vector2(box.position.x, Makers.baseline(text, px, box.end.y - 14.0)), small, HORIZONTAL_ALIGNMENT_CENTER, box.size.x, px, Makers.PRINT_SOFT)
 
 
 # The number stands as large as wood type goes, its words right behind it.
@@ -179,8 +195,8 @@ static func shape(kind: String, at: Vector2, r: float) -> PackedVector2Array:
 	return out
 
 
-# The printed picture: the family's shape in its ink, and on it the real part, or a woodcut of its mark while the
-# part has no picture. A node of its own because ink takes a shader.
+# The printed picture: what the part does, cut in wood and printed in the family's ink. A part without a cut shows its
+# mark on the family's shape. A node of its own because ink takes a shader.
 static func print_picture(host: Control, size: Vector2, job: Dictionary) -> Control:
 	var box: Rect2 = layout(size, job).picture
 	var family: Dictionary = Makers.family(job.get("family", ""))
@@ -188,7 +204,22 @@ static func print_picture(host: Control, size: Vector2, job: Dictionary) -> Cont
 	out.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	out.size = box.size
 	out.set_meta(&"at", box.position)
-	if Makers.cards != "tray":
+	host.add_child(out)
+	var tray := Makers.cards == "tray"
+	if not tray and Deeds.has(job.id):
+		var scene := Control.new()
+		scene.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		scene.material = Makers.ink(0.16)
+		scene.draw.connect(func():
+			var s := minf(box.size.x / Deeds.FIELD.x, box.size.y / Deeds.FIELD.y)
+			var block := Rect2((box.size - Deeds.FIELD * s) * 0.5, Deeds.FIELD * s)
+			scene.draw_rect(block, family.ink)
+			Deeds.draw(scene, block, job.id, CUT, family.ink))
+		scene.clip_contents = true
+		scene.size = box.size
+		out.add_child(scene)
+		return out
+	if not tray:
 		var ground := Control.new()
 		ground.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		ground.material = Makers.ink(0.24)
@@ -209,7 +240,6 @@ static func print_picture(host: Control, size: Vector2, job: Dictionary) -> Cont
 		var cut := _sheet(job.mark, Rect2((box.size - Vector2.ONE * side) * 0.5, Vector2.ONE * side), Color.WHITE)
 		cut.material = Makers.woodcut(Makers.FLAP_INK)
 		out.add_child(cut)
-	host.add_child(out)
 	return out
 
 
