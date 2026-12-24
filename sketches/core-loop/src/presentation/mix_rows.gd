@@ -5,8 +5,100 @@ const BUS_DB := {"Music": -1.0, "SFX": -9.0, "UI": -8.0, "Ambient": -7.0}
 # Godot's compressor reads twice the overshoot: from a ratio of about 1.9 on, a louder sound comes out quieter.
 const SFX_COMP := {"threshold_db": -6.0, "ratio": 1.3, "attack_us": 3000.0, "release_ms": 120.0, "gain_db": 0.0}
 const SFX_CEILING_DB := -2.0
-const MASTER_COMP := {"threshold_db": -14.0, "ratio": 2.5, "attack_us": 8000.0, "release_ms": 200.0, "gain_db": 0.0}
+const MASTER_COMP := {"threshold_db": -8.0, "ratio": 1.5, "attack_us": 8000.0, "release_ms": 200.0, "gain_db": 0.0}
 const MASTER_CEILING_DB := -1.5
+
+# How the effects and the music share a fight; tuning `fight_mix` picks the row, "old" is the mix before it.
+#   event_duck    a sound of priority 2 or more pulls the whole music to this level for so many seconds
+#   danger_bass   a warning pulls the synth band's bass to this level (the recorded tracks have no such bus)
+#   world_duck    lightning or a crack of the crust lands: level, seconds
+#   fender_duck   a fender drum is struck: level, seconds
+#   fight_moments, moments   the only events whose fanfare pulls the music down; without the keys, all of them do.
+#                 The first are the fight's own turns, its end and the way out of it, and pull at any time; the
+#                 second have nothing to do with a fight and pull only outside FIGHT_STATES
+#   kick          the player's own hard hit makes a hole in the music below `hz`: how deep, how long it holds, how
+#                 long the way back is, the least time from one to the next, and from what strength of a slam
+#                 (0 to 1) and force of a blow on a machine it counts as hard. Being hurt a lot makes one too, at most every
+#                 `hurt_gap_s`
+#   rest          the lane of every effect that is no warning and nothing the ball strikes: its level where the tune
+#                 lies, and how much of that it gets back below and above; a warning presses it down (`warn_comp`).
+#                 Only in FIGHT_STATES, in over `in_s` and out over `out_s`; anywhere else the lane changes nothing
+#   warn, shots   with it, warnings and what a shot hits leave the lows to the bass and the ball's own hits: how much
+#                 below which `hz`. Without a row for shots their hits are in the lane of the ball's
+const FIGHT_MIXES := {
+	"old": {
+		"master_comp": {"threshold_db": -14.0, "ratio": 2.5, "attack_us": 8000.0, "release_ms": 200.0, "gain_db": 0.0},
+		"event_duck": [0.55, 0.35], "danger_bass": 0.3, "world_duck": [0.48, 0.55], "fender_duck": [0.45, 0.15]},
+	"room": {
+		"master_comp": MASTER_COMP,
+		"fight_moments": ["run_started", "world_entered", "stage_entered", "stage_cleared", "run_ended", "beacon_unsealed",
+			"ultimate_peak", "ultimate_landed", "boss_arena_entered", "boss_phase_changed", "boss_defeated"],
+		"moments": ["reward_offered", "milestone_won", "event_announced", "event_started", "heft_class_changed",
+			"synergy_discovered", "special_drop"],
+		"kick": {"hz": 300.0, "db": -6.0, "hold_s": 0.07, "back_s": 0.12, "gap_s": 0.2, "slam_from": 0.5, "force_from": HARD_BLOW_FORCE, "hurt_gap_s": 5.0},
+		"rest": {"in_s": 1.0, "out_s": 2.0, "db": -7.0, "low": {"hz": 200.0, "db": 3.0}, "high": {"hz": 3000.0, "db": 4.5},
+			"warn_comp": {"threshold_db": -30.0, "ratio": 1.4, "attack_us": 1000.0, "release_ms": 150.0, "gain_db": 0.0}},
+		"warn": {"hz": 300.0, "db": -6.0},
+		"shots": {"hz": 300.0, "db": -9.0}},
+}
+
+# Lanes of the effects mix, each a bus into "SFX" at 0 dB, so a mix can treat them apart. A warning
+# (audio.gd says which sound is one) is in "warn", a sound listed here or beginning with a prefix here
+# in "hits" (what the ball strikes, lands on, hooks and breaks) or, when a shot is its cause, in "shots",
+# and every other effect in REST_BUS. In a fight FIGHT_MIXES thins out the last and takes the lows from
+# warnings and shots.
+const REST_BUS := "SfxRest"
+const LANES := {
+	"warn": {"bus": "SfxWarn"},
+	"shots": {"bus": "SfxShots"},
+	"hits": {"bus": "SfxHits", "prefixes": ["destructible_"], "sounds": [
+		"hit_thwack", "ball_blow", "crit_ping", "kill_pop", "kill_crack", "timber_crack", "shatter", "boss_weak_hit", "pin_double_thwack",
+		"rebound_spring_snap", "shell_spring", "bat_return_clang", "zap_hum", "slag_sizzle",
+		"slam_boom", "core_slam", "smash_crack", "womp", "land_thud", "hop", "ride_ledge_scuff",
+		"armor_crack", "armor_deflect", "armor_holds", "armor_gives", "breach_crack", "cracked_wall_crumble",
+		"chunk_low", "kest_snare_crack",
+		"grown_crack", "grown_sub", "grown_tail", "grown_rattle", "line_bite", "line_hum",
+		"hurt", "hurt_little", "blow_slid", "blow_taken_1", "blow_taken_2"]},
+}
+
+
+# The kinds of strike that are the ball's own work: its body, and what it bats, swings or throws. Any other is a shot's.
+const BALL_STRIKES := ["stomp", "ram", "slam", "pin", "shell", "flail", "debris"]
+
+
+static func lane_of(sound: String, warning: bool, shot := false) -> String:
+	var row: Dictionary = LANES["hits"]
+	# Being hurt is protected as a warning is, but its weight belongs with the hits.
+	if warning and not sound in row["sounds"]:
+		return "warn"
+	if sound in row["sounds"] or row["prefixes"].any(func(prefix): return sound.begins_with(prefix)):
+		return "shots" if shot else "hits"
+	return ""
+
+
+# The bus a lane's player sends to, "SFX" where the audio director has made none.
+static func lane_bus(lane: String) -> String:
+	var bus: String = LANES.get(lane, {}).get("bus", REST_BUS)
+	return bus if AudioServer.get_bus_index(bus) >= 0 else "SFX"
+
+
+# A bus's own effect by its class, not its place: a recorder puts its tap in front.
+static func effect_of(bus_name: String, effect_class: String) -> AudioEffect:
+	var bus := AudioServer.get_bus_index(bus_name)
+	if bus < 0:
+		return null
+	for i in AudioServer.get_bus_effect_count(bus):
+		var effect := AudioServer.get_bus_effect(bus, i)
+		if effect.get_class() == effect_class:
+			return effect
+	return null
+
+
+# How many dB of its lows the warnings' lane takes at this moment, 0 outside a fight.
+static func lows_taken_from_warnings() -> float:
+	var shelf := effect_of(lane_bus("warn"), "AudioEffectLowShelfFilter") as AudioEffectFilter
+	return -linear_to_db(shelf.gain) * 2.0 if shelf != null else 0.0
+
 
 const STATES := {
 	"menu": {"Music": -6.0, "Ambient": -14.0},
@@ -22,6 +114,7 @@ const STATES := {
 	"victory": {"Music": 0.0, "Ambient": -6.0},
 	"run_over": {"Music": -7.0, "Ambient": -16.0},
 }
+const FIGHT_STATES := ["combat", "miniboss", "boss_1", "boss_2", "boss_3", "boss_4"]
 const COMBAT_ON := 0.4
 const COMBAT_OFF := 0.25
 
@@ -42,8 +135,11 @@ const DROP_ROOM_BARS := 2
 const DROP_ROOM_LEAD_S := 0.1
 
 const MAKE_ROOM := {
-	"hurt": {"db": -10.0, "hold_s": 0.35, "spare": ["blow_taken_1", "blow_taken_2"]},
+	"hurt": {"db": -18.0, "own_db": -10.0, "hold_s": 0.35, "spare": ["blow_taken_1", "blow_taken_2"]},
+	"hurt_little": {"db": -8.0, "hold_s": 0.2, "late": true, "only": ["hit_tick", "shot_click", "reclaim_tick", "scrap_tick", "cog_tick",
+		"cable_click", "near_air", "land_tap", "boost_air", "clank", "synergy_hit", "panel_ratchet", "panel_note"]},
 	"near_whoosh": {"db": -8.0, "hold_s": 0.3, "only": ["threat_tear"]},
+	"near_air": {"db": -8.0, "hold_s": 0.3, "only": ["threat_tear"]},
 	"core_slam": {"db": -4.0, "hold_s": 0.15, "only": ["armor_holds", "armor_gives"], "late": true},
 	"reactor_tick": {"db": -8.0, "hold_s": 0.35, "only": ["bomb_blast_1", "bomb_blast_2", "bomb_blast_3"]},
 	"threat_window": {"db": -6.0, "hold_s": 0.38},
@@ -72,28 +168,104 @@ const MAKE_ROOM := {
 }
 
 
-# `only` names who steps back, `spare` who does not. One that starts during the hold keeps its level, unless the row says `late`.
-static func room_db(room_for: String, sound: String, warning: bool, sounding := true) -> float:
+# `only` names who steps back, `spare` who does not; the ball's own hits (`own`) step back by `own_db` where a row has one. One that starts during the hold keeps its level, unless the row says `late`.
+static func room_db(room_for: String, sound: String, warning: bool, sounding := true, own := false) -> float:
 	if sound == room_for or not MAKE_ROOM.has(room_for):
 		return 0.0
 	if MAKE_ROOM[room_for].has("only"):
 		return float(MAKE_ROOM[room_for]["db"]) if (sounding or MAKE_ROOM[room_for].get("late", false)) and sound in MAKE_ROOM[room_for]["only"] else 0.0
 	if warning or sound in MAKE_ROOM[room_for].get("spare", []):
 		return 0.0
-	return float(MAKE_ROOM[room_for]["db"])
+	var row: Dictionary = MAKE_ROOM[room_for]
+	return float(row.get("own_db", row["db"]) if own else row["db"])
 
 const CROWD_SOUNDS := ["weapon_zap", "hit_thwack", "clank", "scrap_tick", "cog_tick", "kill_pop", "crit_ping", "shatter",
 	"dash_whoosh", "near_whoosh", "bomb_blast_1", "bomb_blast_2", "bomb_blast_3", "rarity_tick", "panel_note", "shell_spring", "land_thud", "hop",
 	"pin_double_thwack", "rebound_spring_snap", "kest_snare_crack", "cracked_wall_crumble",
-	"synergy_hit", "breach_crack"]
-const CROWD_FREE := 6
+	"synergy_hit", "breach_crack",
+	"hit_tick", "reclaim_tick", "shot_click", "cable_click", "near_air", "land_tap", "boost_air", "ball_blow", "kill_crack", "timber_crack"]
+# What gives way to what: a warning to nothing, a blow of the ball to warnings, everything else to both.
+const RANK_WARNING := 2
+const RANK_BLOW := 1
+const RANK_SMALL := 0
+const CROWD_FREE := [3, 4, 0]
 const CROWD_DB_PER_DOUBLING := 3.0
+const CROWD_DB_PER_ABOVE := 1.5
 const CROWD_FLOOR_DB := -9.0
+
+# The effects of a fight are one part of the band: one sound for one thing, and small ones thin.
+# The lane sets how loud a small sound is (LANES), a row says what plays and how often. A row is a sound, or "kind/sound" for that sound from one event kind only. Outside a fight none applies.
+#   silent  the picture or another sound already says it
+#   as      the thinner sound that stands in for it
+#   hard    only with a blow of the ball of at least HARD_BLOW_FORCE
+#   share   it shares one place in every half beat with all others that share, and leaves the start of a warning free
+const FIGHT_PARTS := {
+	"armor_reclaim": {"as": "reclaim_tick", "share": true},
+	"scrap_tick": {"share": true},
+	"cog_tick": {"share": true},
+	"panel_ratchet": {"share": true},
+	"panel_note": {"share": true},
+	"weapon_zap": {"as": "shot_click", "share": true},
+	"clank": {"share": true},
+	"synergy_hit": {"share": true},
+	"shot_pierce/breach_crack": {"as": "hit_tick", "share": true},
+	"hit_tick": {"share": true},
+	"ride_cable_clink": {"as": "cable_click"},
+	"near_whoosh": {"as": "near_air"},
+	"land_thud": {"as": "land_tap"},
+	"boost_whoosh": {"as": "boost_air"},
+	"smash_whistle": {"as": "smash_breath"},
+	"lock_tick": {"silent": true},
+	"zap_hum": {"silent": true},
+	"ride_bowl_carve": {"silent": true},
+	"fleet_motif": {"silent": true},
+	"kill_pop": {"as": "kill_crack"},
+	"destructible_timber": {"as": "timber_crack"},
+	"enemy_struck/hit_thwack": {"as": "ball_blow"},
+	"enemy_struck/womp": {"hard": true},
+	"enemy_struck/grown_crack": {"silent": true},
+	"enemy_struck/grown_tail": {"silent": true},
+	"enemy_struck/grown_rattle": {"silent": true},
+}
+# Being hurt has three steps, nothing, a little and a lot, and DamageRule.hurt picks one for the picture and the sound.
+# Several little ones within `again_s` get quieter, and the first after `pause_s` without one is full again.
+const HURT := {"again_s": 10.0, "again_db": -3.0, "least_db": -9.0, "pause_s": 3.0}
+const LIGHT_HIT := "hit_tick"
+# The blow that opens a hole in the music's lows is the blow that fills it, so both read this one number. A ram in
+# passing is 8 to 39, a hook into a smash 53 to 172 (60 blows of six bot runs): one blow in five is hard.
+const HARD_BLOW_FORCE := 45.0
+# The body of a blow plays with the frame's other hits, a moment after the blow is told.
+const HARD_BLOW_S := 0.1
+# The ball's own blow in a fight: soft to nearly hard, and the step up to a hard one.
+const BLOW_DB := {"soft": -5.0, "firm": -2.5, "hard": 1.0}
+
+# Several attacks at once (warning_queue.gd). `full` voices are heard in full, the rest `back_db` lower. Warnings of one
+# kind that start within `together_s` are one voice when they come from one side of the ball (`same_side_deg` apart at most). A name speaks for a mark this near to it (`same_place_m`). What comes first
+# is the time left, plus the way to the landing from the ball's line `ahead_s` ahead at `closing_mps`.
+const WARNINGS := {"full": 2, "back_db": -9.0, "step_db_s": 90.0, "together_s": 0.15, "same_side_deg": 60.0, "same_place_m": 3.0,
+	"ahead_s": 2.0, "closing_mps": 15.0, "keeps_place_s": 0.2}
+const WARNING_FREE_S := 0.12
+
+
+static func fight_part(kind: String, sound: String) -> Dictionary:
+	return FIGHT_PARTS.get("%s/%s" % [kind, sound], FIGHT_PARTS.get(sound, {}))
+
+
+static func blow_db(force: float) -> float:
+	if force >= HARD_BLOW_FORCE:
+		return BLOW_DB["hard"]
+	return lerpf(BLOW_DB["soft"], BLOW_DB["firm"], maxf(force, 0.0) / HARD_BLOW_FORCE)
+
+
+static func rank_of(sound: String, warning: bool) -> int:
+	if warning:
+		return RANK_WARNING
+	return RANK_BLOW if lane_of(sound, false) == "hits" else RANK_SMALL
 
 const VOICE_DEFAULT := 3
 const VOICE_LIMIT := {"weapon_zap": 2, "scrap_tick": 3, "cog_tick": 3, "hit_thwack": 3, "kill_pop": 3, "enemy_arrive": 2, "beacon_hum": 1, "sluice_siren_two_tone": 1, "steam_whistle_rise": 1, "ride_cable_clink": 2, "ride_rolling_metal": 1,
 	"synergy_hit": 1, "breach_crack": 2, "bomb_blast_1": 1, "bomb_blast_2": 1, "bomb_blast_3": 1, "shell_spring": 1, "rebound_spring_snap": 1, "boss_weak_hit": 2,
-	"hop": 2, "land_thud": 2, "hurt": 2, "babble": 1, "rarity_tick": 2, "panel_note": 3, "clank": 2, "grapple_clink": 2,
+	"hop": 2, "land_thud": 2, "hurt": 2, "hurt_little": 2, "blow_slid": 1, "babble": 1, "rarity_tick": 2, "panel_note": 3, "clank": 2, "grapple_clink": 2,
 	"swarm_buzz": 2, "kill_chain_tier": 1, "achievement_chime": 1, "rescue_fanfare": 1,
 	"menu_move": 2, "menu_confirm": 1, "menu_back": 1, "verb_fail": 1, "gauge_dry_click": 1, "marble_tick_ladder": 3,
 	"drop_thud": 1, "fender_skin": 2, "drop_whiff": 1, "guard_creak": 1, "beacon_open_chime": 1, "callout_warden_chime": 1,
@@ -102,14 +274,16 @@ const VOICE_LIMIT := {"weapon_zap": 2, "scrap_tick": 3, "cog_tick": 3, "hit_thwa
 	"motif_accumulate_tally": 1, "motif_accumulate_cannon": 1, "motif_accumulate_patch": 1,
 	"bat_return_clang": 2,
 	"kindness_chime": 1, "quick_sync_horn": 1, "shift_over_sigh": 1,
+	"ball_blow": 3, "kill_crack": 3, "timber_crack": 2, "hit_tick": 1, "reclaim_tick": 1, "shot_click": 1, "cable_click": 1, "near_air": 1, "land_tap": 1, "boost_air": 1, "smash_breath": 1,
 	"rail_rise": 1, "rail_sink": 1}
 const MIN_GAP_MS := {"weapon_zap": 120, "scrap_tick": 115, "cog_tick": 135, "enemy_arrive": 200, "hit_thwack": 75, "land_thud": 80, "kill_pop": 45,
 	"synergy_hit": 380, "breach_crack": 160, "shell_spring": 220, "rebound_spring_snap": 220, "boss_weak_hit": 140,
-	"hurt": 90, "armor_deflect": 150, "hop": 40, "womp": 45, "warden_wrong_way": 150, "armor_holds": 150, "armor_gives": 150, "mind_sable": 600, "mind_rivet": 600, "mind_kest": 600, "mind_tarn": 600, "mind_tally": 600, "mind_cannon": 600, "mind_patch": 600,
+	"hurt": 90, "hurt_little": 90, "blow_slid": 150, "armor_deflect": 150, "hop": 40, "womp": 45, "warden_wrong_way": 150, "armor_holds": 150, "armor_gives": 150, "mind_sable": 600, "mind_rivet": 600, "mind_kest": 600, "mind_tarn": 600, "mind_tally": 600, "mind_cannon": 600, "mind_patch": 600,
 	"grapple_clink": 60, "ride_cable_clink": 60, "ride_rolling_metal": 250, "ride_hop_lift": 60, "ride_ledge_scuff": 60, "line_bite": 60, "slam_boom": 60, "core_slam": 60,
 	"grown_sub": 60, "grown_crack": 60, "grown_tail": 120, "grown_rattle": 120,
 	"achievement_chime": 400, "rescue_fanfare": 400, "clank": 140, "bat_return_clang": 70, "rarity_tick": 45,
 	"menu_move": 45, "menu_confirm": 90, "menu_back": 90, "verb_fail": 150, "gauge_dry_click": 120, "marble_tick_ladder": 60,
+	"ball_blow": 75, "kill_crack": 45, "timber_crack": 60, "hit_tick": 75, "reclaim_tick": 60, "shot_click": 120, "cable_click": 110, "near_air": 120, "land_tap": 80,
 	"rail_rise": 250, "rail_sink": 250,
 	"drop_thud": 120, "fender_skin": 60, "drop_whiff": 200, "guard_creak": 700, "beacon_open_chime": 400, "callout_warden_chime": 300,
 	"flood_drop": 60, "fleet_anvil_brass_drop": 60, "lightning_strike": 60, "rockfall_boom": 60, "crater_crump_sub_boom": 60,
@@ -142,10 +316,14 @@ static func state_db(state: String, bus: String) -> float:
 	return float(STATES.get(state, {}).get(bus, 0.0))
 
 
-static func crowd_db(live: int, priority: int) -> float:
-	if priority >= 2 or live <= CROWD_FREE:
+# `above` counts the sounding voices of a higher rank, `beside` those of the same rank.
+static func crowd_db(rank: int, above: int, beside: int) -> float:
+	if rank >= RANK_WARNING:
 		return 0.0
-	return maxf(CROWD_FLOOR_DB, -CROWD_DB_PER_DOUBLING * log(float(live) / CROWD_FREE) / log(2.0))
+	var db := -CROWD_DB_PER_ABOVE * above
+	if beside > CROWD_FREE[rank]:
+		db -= CROWD_DB_PER_DOUBLING * log(float(beside) / CROWD_FREE[rank]) / log(2.0)
+	return maxf(CROWD_FLOOR_DB, db)
 
 
 static func glide(now: float, want: float, delta: float, fast := false) -> float:

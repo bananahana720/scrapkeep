@@ -207,7 +207,7 @@ static func chunk_transforms(row: Dictionary, map, ground: Callable, aabb: AABB,
 
 
 const CLUMPS := {
-	"park_dam": {"seed": 1871, "frequency": 1.0 / 70.0, "keep": 0.36, "gain": 1.6},
+	"park_dam": {"seed": 1871, "frequency": 1.0 / 70.0, "keep": 0.36, "gain": 0.5},
 }
 
 

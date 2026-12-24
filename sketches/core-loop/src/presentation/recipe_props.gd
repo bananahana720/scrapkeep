@@ -51,6 +51,8 @@ static func slot_material(slot_name: String, mesh_name := "") -> Material:
 			var mat := ShaderMaterial.new()
 			mat.shader = load("res://assets/park/basalt_rides.gdshader")
 			return mat)
+	if slot_name == "enamel" and mesh_name.begins_with("landmark_sinkhole"):
+		return load("res://assets/materials/dig_mechanical/wet_planks.tres") as Material
 	var source := load(String(MaterialSlots.row(slot_name)["path"])) as Material
 	if source is BaseMaterial3D and not mesh_name.is_empty():
 		for prefix in STONE_FINISHES:

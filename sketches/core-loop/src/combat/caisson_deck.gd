@@ -41,7 +41,7 @@ static func reset_for_tests() -> void:
 static func fade_at_lens(root: Node3D) -> void:
 	for view: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		for i in view.mesh.get_surface_count():
-			var base := view.mesh.surface_get_material(i) as StandardMaterial3D
+			var base := view.get_active_material(i) as StandardMaterial3D
 			if base == null:
 				continue
 			if not _faded.has(base):

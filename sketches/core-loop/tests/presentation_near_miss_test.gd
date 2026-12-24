@@ -3,7 +3,10 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
+const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const NearMiss := preload("res://src/combat/near_miss.gd")
+const Reach := preload("res://src/combat/reach.gd")
+const Lit := preload("res://tests/support/lit.gd")
 
 # The dodge read (v3 W11), on real committed telegraphs in the real game, with a watch
 # whose ball is a scripted point so each case is exact. near_miss fires when the ball
@@ -15,8 +18,10 @@ const NearMiss := preload("res://src/combat/near_miss.gd")
 # over the ball.
 
 class RaisedFloor:
+	var ledge := 12.0
+
 	func height(x: float, _z: float) -> float:
-		return 12.0 if x > 2.0 else 0.0
+		return ledge if x > 2.0 else 0.0
 
 
 var _game
@@ -204,6 +209,9 @@ func _process(_delta: float) -> bool:
 	var mark: Rect2 = hud.danger_mark.rect()
 	_check("the HUD marks the ball inside a warning", hud.danger_mark.visible and is_equal_approx(hud.danger_mark.run, 0.5) and mark.has_area(),
 		"in play %s, ball in the ring %s, visible %s, run %.2f, mark %s" % [_game.flow.in_play(), over.contains(ball), hud.danger_mark.visible, hud.danger_mark.run, mark])
+	# A name stands only while it holds the one card, and a run begins with the stage's own card up.
+	_game.ctx.screen_busy.drop_all()
+	_game.ctx.screen_busy.claim(hud.PART_KEY, ScreenBusy.Rank.VICTORY)
 	hud.part_name.show_part("rivet_plating")
 	hud._process(0.0)
 	_check("a part's name stands on the mark", hud.part_name.rect().size.x > 0.0 and hud.part_name.rect().end.y <= mark.position.y,
@@ -216,7 +224,7 @@ func _process(_delta: float) -> bool:
 		and fitted.end.x <= cam.get_viewport().get_visible_rect().size.x and not fitted.intersects(mark), "name %s, cage right %.1f" % [fitted, right])
 	hud.part_name.show_part("boost_coil")
 	hud._process(0.0)
-	_check("a later part returns to the cage", hud.part_name.rect().position.x < right,
+	_check("a later part returns to the cage", hud.part_name.rect().has_area() and hud.part_name.rect().position.x < right,
 		"name %s, cage right %.1f" % [hud.part_name.rect(), right])
 	over.free()
 	_game.combat.near_miss.step(1.0 / 60.0)
@@ -270,16 +278,38 @@ func _replaced_warnings() -> void:
 			if is_instance_valid(old):
 				old.free()
 			_tick(dt)
-	var high := _ring(floor_data, Vector3.ZERO)
-	high.set_progress(0.25)
-	_at(high, 2.9)
-	_tick()
-	var covered: bool = high.contains(_point) and is_equal_approx(_watch.standing_in(), 0.25)
-	_point.y += 5.0
-	_tick()
-	_check("raised ground uses the same warning footprint as the hit",
-		covered and not high.contains(_point) and _watch.standing_in() < 0.0, "inside on the upper ledge, then above the warning")
-	high.free()
+	_ledges()
+
+
+# A blow on the floor climbs Reach.CLIMB_M (src/combat/reach.gd). A ledge within that is marked and hit, one
+# above it is neither. The hit, the watch, the light and the paint are asked one by one.
+func _ledges() -> void:
+	for row: Array in [["a low ledge", Reach.CLIMB_M - 0.5, true], ["a high ledge", 12.0, false]]:
+		var floor_data := RaisedFloor.new()
+		floor_data.ledge = row[1]
+		var ground := func(p: Vector3) -> float: return floor_data.height(p.x, p.z)
+		var ring := _ring(floor_data, Vector3.ZERO)
+		ring.set_progress(0.25)
+		_at(ring, 2.9)
+		_tick()
+		var on_ledge := Vector3(_point.x, row[1], _point.z)
+		var within: bool = row[2]
+		var word := "reached" if within else "left alone"
+		_check("%s is %s by the hit" % [row[0], word], ring.contains(_point) == within, "%.1f m up" % row[1])
+		_check("%s is %s by the dodge watch" % [row[0], word], is_equal_approx(_watch.standing_in(), 0.25 if within else -1.0),
+			"standing in %.2f" % _watch.standing_in())
+		var light: GeometryInstance3D = ring.light()
+		_check("%s is %s by the light" % [row[0], word],
+			light != null and Lit.covers(light, on_ledge) and Lit.takes(light, ground, on_ledge) == within, "light %s" % light)
+		var paint: float = ring.painter().ground.call(on_ledge)
+		_check("%s is %s by the paint" % [row[0], word], is_equal_approx(paint, row[1]) == within, "paint lies %.2f m up" % paint)
+		if within:
+			_point.y += 5.0
+			_tick()
+			_check("a ball over the band on a low ledge is out", not ring.contains(_point) and _watch.standing_in() < 0.0,
+				"standing in %.2f" % _watch.standing_in())
+		ring.free()
+		_tick()
 
 
 func _ring(terrain, at: Vector3) -> Node3D:

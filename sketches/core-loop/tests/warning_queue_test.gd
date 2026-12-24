@@ -1,0 +1,313 @@
+extends SceneTree
+
+# Rule: an attack is heard as one warning. Of several at once the two that reach the ball first are heard in full and the
+# others 9 dB lower, never silent, until their turn comes. Warnings of one kind that start together on one side are one
+# voice, from the nearest attacker, and it lasts until the last of its attacks has struck.
+const Game := preload("res://src/game.gd")
+const Hazard := preload("res://src/boss/hazard.gd")
+const MixRows := preload("res://src/presentation/mix_rows.gd")
+const Queue := preload("res://src/presentation/warning_queue.gd")
+const T := preload("res://tests/support/t.gd")
+const Telegraph := preload("res://src/combat/telegraph.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
+
+const BACK := -9.0
+
+
+class Mark extends Node3D:
+	signal went_live
+	var kind := "threat_instant"
+	var at := Vector3.ZERO
+	var left := 1.0
+	var warn_seconds := 1.0
+	var struck := false
+
+	func _init(what: String, where: Vector3, seconds: float) -> void:
+		kind = what
+		at = where
+		left = seconds
+		add_to_group("threat")
+
+	func threat_kind() -> String:
+		return kind
+
+	func threat_at() -> Vector3:
+		return at
+
+	func seconds_until_hit(heard_s: float) -> float:
+		return maxf(0.0, left - heard_s)
+
+	func warn_fraction() -> float:
+		return 1.0 if struck else 0.0
+
+
+var _t := T.new("warning_queue_test")
+var _game
+var _audio
+var _ball := Vector3.ZERO
+var _done := false
+
+
+func _initialize() -> void:
+	_game = Game.new()
+	_game.test_mode = true
+	root.add_child(_game)
+
+
+func _process(_delta: float) -> bool:
+	if _done or _game.flow == null or _game.presentation == null:
+		return false
+	_done = true
+	_numbers()
+	_marks()
+	_audio = _game.presentation.audio
+	_audio.bake_now()
+	_audio.allow_spatial_without_live_output = true
+	var cam := Camera3D.new()
+	root.add_child(cam)
+	cam.make_current()
+	_ball = _game.player.shown_position()
+	_named_once()
+	_named_lane()
+	_together()
+	_hum_for_many()
+	_turns()
+	_never_silent()
+	_game.free()
+	quit(_t.verdict())
+	return true
+
+
+func _all_sound(_voice: Dictionary) -> bool:
+	return true
+
+
+func _numbers() -> void:
+	var queue := Queue.new()
+	var late := queue.open("a", Vector3.ZERO, Queue.attack(null, Vector3.ZERO, 0.0, 1.5), 0.0)
+	var soon := queue.open("b", Vector3.ZERO, Queue.attack(null, Vector3.ZERO, 0.0, 0.5), 0.0)
+	var far := queue.open("c", Vector3.ZERO, Queue.attack(null, Vector3(60.0, 0.0, 0.0), 0.0, 0.5), 0.0)
+	queue.order(0.0, Vector3.ZERO, Vector3.ZERO, _all_sound)
+	_t.eq("the two that reach the ball first are in front", [late["back"], soon["back"], far["back"]], [false, false, true])
+	queue.order(0.0, Vector3.ZERO, Vector3(30.0, 0.0, 0.0), _all_sound)
+	_t.eq("a landing on the ball's way counts as near", [late["back"], soon["back"], far["back"]], [true, false, false])
+	queue.order(0.6, Vector3.ZERO, Vector3.ZERO, _all_sound)
+	_t.eq("what has struck gives its place away", [queue.voices().size(), late["back"]], [1, false])
+
+	queue.clear()
+	var first := queue.open("a", Vector3.ZERO, Queue.attack(null, Vector3.ZERO, 0.0, 1.0), 0.0)
+	var second := queue.open("b", Vector3.ZERO, Queue.attack(null, Vector3.ZERO, 0.0, 1.0), 0.0)
+	queue.order(0.0, Vector3.ZERO, Vector3.ZERO, _all_sound)
+	var hardly := queue.open("c", Vector3.ZERO, Queue.attack(null, Vector3.ZERO, 0.0, 0.9), 0.0)
+	queue.open("under", Vector3.ZERO, Queue.attack(null, Vector3.ZERO, 0.0, 0.1), 0.0, true)
+	hardly["back"] = true
+	queue.order(0.0, Vector3.ZERO, Vector3.ZERO, _all_sound)
+	_t.eq("one that is hardly sooner does not push another back, nor does a held sound under a name",
+		[first["back"], second["back"], hardly["back"]], [false, false, true])
+
+
+# The game's own marks answer how long and how far.
+func _marks() -> void:
+	var ground = _game.ctx.terrain
+	var ring: Node3D = Telegraph.ring(_game, ground, Threat.Type.INSTANT, Vector3.ZERO, 5.0)
+	_t.near("a mark without a time counts as one second", ring.seconds_until_hit(0.0), 1.0, 0.01)
+	ring.set_progress(0.5)
+	_t.near("then its pace says how long it still has", ring.seconds_until_hit(0.4), 0.4, 0.01)
+	ring.warn_seconds = 1.6
+	_t.near("one with a time tells it", ring.seconds_until_hit(0.0), 0.8, 0.01)
+	_t.near("a ring reaches as far as its edge", ring.threat_reach(), 5.0)
+	var lane: Node3D = Telegraph.lane(_game, ground, Threat.Type.LANE, Vector3.ZERO, Vector3.FORWARD, 11.0, 3.0)
+	_t.near("a lane reaches as far as it is long", lane.threat_reach(), 11.0)
+	var sweep: Node3D = Hazard.new()
+	sweep.ground = func(_p: Vector3) -> float: return 0.0
+	sweep.commit_sector("crane_test", Threat.Type.WAVE, Vector3.ZERO, Vector2(3.0, 20.0), 0.0, 1.2, 5.0, 1.4, 1.2)
+	_t.near("the boss's marks answer the same", sweep.threat_reach(), 20.0)
+	_t.near("the boss's marks tell their time", sweep.seconds_until_hit(0.0), sweep.warn_seconds)
+	ring.free()
+	lane.free()
+	sweep.free()
+
+
+func _fresh() -> void:
+	_audio.clock += 20.0
+	_audio.clear_sound_gap()
+	for slot in _audio.spatial_slots():
+		slot["player"].stop()
+		slot["playing"] = false
+	_audio.lane_hums.clear()
+	_audio.cue_log.clear()
+	_audio.advance_warnings(0.0)
+
+
+func _mark(kind: String, off: Vector3, seconds: float) -> Mark:
+	var mark := Mark.new(kind, _ball + off, seconds)
+	root.add_child(mark)
+	return mark
+
+
+func _starts() -> Array:
+	return _audio.cue_log.filter(func(c): return c[2] == "now").map(func(c): return c[1])
+
+
+func _slot(sound: String) -> Dictionary:
+	var found: Array = _audio.spatial_slots().filter(func(s): return s["playing"] and s["player"].playing and s["sound"] == sound)
+	return found[0] if not found.is_empty() else {}
+
+
+func _named_once() -> void:
+	_fresh()
+	var plain := _mark("threat_instant", Vector3(6.0, 0.0, 0.0), 1.0)
+	_audio.warn_threat_now(plain)
+	_t.eq("an attack without a name has the general warning", _starts(), ["threat_tick"])
+	var general_db: float = _slot("threat_tick")["base_db"] - _audio.SfxBank.trim_db("threat_tick")
+	plain.free()
+
+	_fresh()
+	var mark := _mark("threat_instant", Vector3(6.0, 0.0, 0.0), 1.0)
+	_audio.attack_warning("warn_flap", _ball + Vector3(9.0, 0.0, 0.0), 1.0, mark)
+	_audio.warn_threat_now(mark)
+	_t.eq("a named attack is heard as its name alone", _starts(), ["warn_flap"])
+	_t.near("and as loud as the general warning would be", _slot("warn_flap")["base_db"] - _audio.SfxBank.trim_db("warn_flap"), general_db, 0.01)
+	_t.near("from its attacker", _slot("warn_flap")["player"].global_position.x, _ball.x + 9.0, 0.01)
+	var other := _mark("threat_instant", Vector3(-9.0, 0.0, 0.0), 1.0)
+	_audio.warn_threat_now(other)
+	_t.eq("another attack at that moment still has its own", _starts(), ["warn_flap", "threat_tick"])
+	mark.free()
+	other.free()
+
+	_fresh()
+	mark = _mark("threat_instant", Vector3(6.0, 0.0, 0.0), 1.0)
+	other = _mark("threat_wave", Vector3(6.0, 0.0, 0.0), 1.0)
+	_audio.warn_threat_now(mark)
+	_audio.warn_threat_now(other)
+	_t.eq("two attacks on one place are both heard", _starts(), ["threat_tick", "threat_whoosh"])
+	mark.free()
+	other.free()
+
+	_fresh()
+	mark = _mark("threat_instant", Vector3(6.0, 0.0, 0.0), 1.0)
+	_audio.attack_warning("sluice_valve_warning", mark.at + Vector3(1.0, 0.0, 0.0), 1.0)
+	_audio.warn_threat_now(mark)
+	_t.eq("a name that knows no mark speaks for the one at its place", _starts(), ["sluice_valve_warning"])
+	mark.free()
+
+	_fresh()
+	mark = _mark("threat_instant", Vector3(6.0, 0.0, 0.0), 1.0)
+	_audio.sound_ready = false
+	_audio.attack_warning("warn_flap", mark.at, 1.0, mark)
+	_audio.sound_ready = true
+	_audio.warn_threat_now(mark)
+	_t.eq("a name that could not sound leaves the general warning in place", _starts(), ["threat_tick"])
+	mark.free()
+
+
+func _named_lane() -> void:
+	_fresh()
+	var lane := _mark("threat_lane", Vector3(6.0, 0.0, 0.0), 1.0)
+	_audio.attack_warning("warn_reel", lane.at, 1.0, lane)
+	_audio.warn_threat_now(lane)
+	_t.eq("a named lane keeps its hum, which ends with the blow", _starts(), ["warn_reel", "threat_hum"])
+	var hum := _slot("threat_hum")
+	_audio.advance_warnings(1.0)
+	_t.near("but only under the name", hum["base_db"] - _slot("warn_reel")["base_db"] - _audio.SfxBank.trim_db("threat_hum") + _audio.SfxBank.trim_db("warn_reel"), BACK, 0.01)
+	lane.went_live.emit()
+	_t.check("the hum is let go when it strikes", _slot("threat_hum").is_empty())
+	var before: float = hum["player"].volume_db
+	_audio.advance_warnings(0.02)
+	_t.check("it falls away from that moment", hum["player"].playing and hum["player"].volume_db < before - 10.0)
+	_audio.advance_warnings(0.05)
+	_t.check("and is gone within a tenth of a second", not hum["player"].playing)
+	lane.free()
+
+
+func _together() -> void:
+	_fresh()
+	var far := _mark("threat_instant", Vector3(30.0, 0.0, 0.0), 1.0)
+	var near := _mark("threat_instant", Vector3(8.0, 0.0, 8.0), 1.0)
+	var later := _mark("threat_instant", Vector3(12.0, 0.0, 0.0), 1.0)
+	_audio.warn_threat_now(far)
+	_audio.clock += 0.1
+	_audio.warn_threat_now(near)
+	_t.eq("two of a kind within 0.15 s are one", _starts(), ["threat_tick"])
+	_t.near("heard from the nearer", _slot("threat_tick")["player"].global_position.x, near.at.x, 0.01)
+	_audio.clock += 0.1
+	_audio.warn_threat_now(later)
+	_t.eq("one that comes later speaks for itself", _starts(), ["threat_tick", "threat_tick"])
+	for mark in [far, near, later]:
+		mark.free()
+
+	_fresh()
+	var right := _mark("threat_instant", Vector3(8.0, 0.0, 0.0), 1.0)
+	var left := _mark("threat_instant", Vector3(-8.0, 0.0, 3.0), 1.0)
+	_audio.warn_threat_now(right)
+	_audio.warn_threat_now(left)
+	var heard: Array = _audio.spatial_slots().filter(func(s): return s["playing"] and s["sound"] == "threat_tick")
+	_t.eq("two of a kind from two sides both speak, each from its place", heard.map(func(s): return roundi(s["player"].global_position.x - _ball.x)), [8, -8])
+	_t.near("the second 9 dB lower", heard[1]["base_db"] - heard[0]["base_db"], BACK, 0.01)
+	_audio.advance_warnings(1.0)
+	_t.near("and it stays there while the first is heard", heard[1]["base_db"] - heard[0]["base_db"], BACK, 0.01)
+	right.struck = true
+	_audio.clock += 0.2
+	_audio.advance_warnings(1.0)
+	_t.near("then it comes forward", heard[1]["base_db"] - heard[0]["base_db"], 0.0, 0.01)
+	right.free()
+	left.free()
+
+
+func _hum_for_many() -> void:
+	_fresh()
+	var lanes := [_mark("threat_lane", Vector3(8.0, 0.0, 0.0), 1.0), _mark("threat_lane", Vector3(9.0, 0.0, 6.0), 1.0)]
+	for lane in lanes:
+		_audio.warn_threat_now(lane)
+	_t.eq("two lanes at once are one hum", _starts(), ["threat_hum"])
+	lanes[0].went_live.emit()
+	_t.check("it goes on for the lane that has not struck", not _slot("threat_hum").is_empty())
+	lanes[1].went_live.emit()
+	_t.check("and ends with the last", _slot("threat_hum").is_empty())
+	for lane in lanes:
+		lane.free()
+
+
+func _turns() -> void:
+	_fresh()
+	var marks := []
+	for i in 4:
+		marks.append(_mark("threat_lane", Vector3(8.0, 0.0, 0.0), 1.0 + 0.5 * i))
+		_audio.warn_threat_now(marks[i])
+		_audio.clock += 0.2
+	var level := func(i: int) -> float:
+		return float(_audio.spatial_slots()[int(_audio.lane_hums[marks[i].get_instance_id()]["slot"])]["base_db"])
+	_audio.advance_warnings(1.0)
+	var full: float = level.call(0)
+	_t.eq("of four the first two are in full, the others 9 dB lower", range(4).map(func(i): return roundi(level.call(i) - full)), [0, 0, -9, -9])
+	marks[0].struck = true
+	_audio.advance_warnings(0.02)
+	var rising: float = level.call(2) - full
+	_t.check("the next one comes forward without a jump", rising > BACK and rising < 0.0, "%.1f dB" % rising)
+	_audio.advance_warnings(1.0)
+	_t.eq("when one has struck the next is in full", range(1, 4).map(func(i): return roundi(level.call(i) - full)), [0, 0, -9])
+	for mark in marks:
+		mark.free()
+
+
+# No attack goes without a sounding voice, however many there are.
+func _never_silent() -> void:
+	for kind in ["threat_instant", "threat_wave", "threat_projectile", "threat_lane"]:
+		_fresh()
+		var marks := []
+		for i in 6:
+			marks.append(_mark(kind, Vector3(8.0 * (i + 1), 0.0, 0.0), 1.0))
+			var before: int = _starts().size()
+			var joined: int = _audio.cue_log.filter(func(c): return c[2] == "joined").size()
+			_audio.warn_threat_now(marks[i])
+			_audio.clock += 0.05
+			var said: int = _starts().size() - before + _audio.cue_log.filter(func(c): return c[2] == "joined").size() - joined
+			_t.eq("%s %d of 6 starts a voice or joins one that sounds" % [kind, i + 1], said, 1)
+		var row: Dictionary = _audio.EventKinds.THREAT_ROWS[kind]
+		_audio.advance_warnings(1.0)
+		for slot in _audio.spatial_slots():
+			if slot["playing"] and slot["sound"] == row["sound"]:
+				var level: float = slot["base_db"] - _audio.SfxBank.trim_db(row["sound"])
+				_t.check("%s is never more than its distance and one step down" % kind, level >= 6.0 + BACK - 4.0 - 0.01, "%.1f dB" % level)
+		for mark in marks:
+			mark.free()

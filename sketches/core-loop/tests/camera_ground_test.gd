@@ -5,7 +5,8 @@ extends SceneTree
 # up, first on made-up ground with a slope or a wall behind the ball, then in every park: where a run starts, at
 # the landmark's foot, before its dock, below two sheer walls and at places players reported.
 # PLANT --plant-whole-ball -> [flat ground: the lens stays over the ground]
-# PLANT --plant-high-ground -> [half the ball stays in sight up to 20 degrees up]
+# PLANT --plant-high-ground -> [most of the ball stays in sight up to 20 degrees up]
+# PLANT --plant-over-drop -> [over the edge and down: most of the ball stays in sight up to 20 degrees up]
 # PLANT --plant-no-ease -> [flat ground: the picture never steps]
 # PLANT --plant-low-lens -> [before a sheer wall the ball leaves the crosshair free]
 # PLANT --plant-no-ground -> [45 degrees, the ball rolls to the wall: the lens stays over the ground]
@@ -225,6 +226,7 @@ func _park(row: Dictionary) -> void:
 		walk.rig.free()
 	if REPORTED.has(row.map):
 		_in_sight(row.map, REPORTED[row.map], height)
+		_over_the_edge(row.map, REPORTED[row.map], height)
 	_over_ground(row.map, all)
 	ground.free()
 
@@ -246,7 +248,48 @@ func _in_sight(label: String, drops: Array, height: Callable) -> void:
 				if out.least < least:
 					least = out.least
 					note = "z %.0f, %.0f degrees up, %d m/s" % [at.y, degrees, speed]
-	t.check("%s: half the ball stays in sight up to 20 degrees up" % label, least >= 0.5, "%.0f%% at %s" % [least * 100.0, note])
+	t.check("%s: most of the ball stays in sight up to 20 degrees up" % label, least >= 0.75, "%.0f%% at %s" % [least * 100.0, note])
+
+
+# A ball that rolls over the edge of a drop leaves the ground there and lands farther down.
+func _over_the_edge(label: String, drops: Array, height: Callable) -> void:
+	var least := 1.0
+	var note := ""
+	for at: Vector2 in drops:
+		for degrees: float in [10.0, 17.0, 20.0]:
+			for speed: float in [8.0, 12.0, 16.0, 24.0]:
+				var walk := _walk(height)
+				walk.leaves = true
+				walk.roll_s = 3.0
+				walk.stays_over = T.plant_active("--plant-over-drop")
+				var out := Walk.tally()
+				var ball := walk.rest_on(Vector3(at.x, float(height.call(at.x, at.y)) + 1.0, at.y))
+				walk.pass_by(ball, Vector3.RIGHT, PI * 0.5, deg_to_rad(degrees), RATES[absi(int(at.y + degrees + speed)) % 3], speed, out)
+				walk.rig.free()
+				print("EDGE %s z=%d up=%d speed=%d least=%.0f%% under half=%d of %d jump=%.2f %s" % [label, at.y, degrees, speed, out.least * 100.0, out.lost, out.frames, out.jump_m, out.worst])
+				if out.least < least:
+					least = out.least
+					note = "z %.0f, %.0f degrees up, %d m/s" % [at.y, degrees, speed]
+	# The view goes up and down again while the ball lies or rolls along under the edge.
+	var pace := 0.0
+	var lift := 0.0
+	var steps := ""
+	for at: Vector2 in drops:
+		for down: float in [0.0, 6.0, 12.0]:
+			for speed: float in [0.0, 14.0]:
+				var walk := _walk(height)
+				var z := at.y + down
+				var ball := walk.rest_on(Vector3(at.x, float(height.call(at.x, z)) + 1.0, z))
+				var out := walk.rise(ball, Vector3.BACK, PI, RATES[absi(int(z + speed)) % 3], speed)
+				walk.rig.free()
+				print("RISE %s z=%d speed=%d pace=%.1f lift=%.2f low=%.2f %s" % [label, z, speed, out.pace, out.height_rate, out.low, out.fast])
+				if out.pace > pace:
+					pace = out.pace
+					steps = "z %.0f, %d m/s, %s" % [z, speed, out.fast]
+				lift = maxf(lift, out.height_rate)
+	t.check("%s, under the edge: the picture never steps" % label, pace <= PACE, "%.1f m/s at %s" % [pace, steps])
+	t.check("%s, under the edge: the lens rises evenly" % label, lift <= SLOPE_LIFT_M, "%.2f m a degree" % lift)
+	t.check("%s, over the edge and down: most of the ball stays in sight up to 20 degrees up" % label, least >= 0.75, "%.0f%% at %s" % [least * 100.0, note])
 
 
 func _places(row: Dictionary, ground: ParkTerrain) -> Array[Vector2]:

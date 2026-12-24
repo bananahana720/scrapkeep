@@ -100,7 +100,7 @@ func step(warden, delta: float) -> void:
 	_show_height(warden)
 	var target = warden.target
 	var away := Vector2(target.ball_position().x - rig.global_position.x, target.ball_position().z - rig.global_position.z).length()
-	_called = _called or (away <= CALL_REACH and not _rogue_holds(warden))
+	_called = _called or (away <= CALL_REACH and _arrived(warden) and not _rogue_holds(warden))
 	# While a rogue has its fight the Warden is not announced either: one name on the screen at a time.
 	warden.unannounced = not _called
 	# The fight is on from the moment the job is first said, so no other job arrives in the middle of it.
@@ -224,6 +224,10 @@ func _on_slammed(at: Vector3, _strength: float, _flatness: float, warden) -> voi
 # One after the other: the hoist does not call into a fight that a rogue has on this floor.
 func _rogue_holds(warden) -> bool:
 	return warden.fleet != null and warden.fleet.ctx.root.world.rogue_holds_warden()
+
+
+func _arrived(warden) -> bool:
+	return warden.fleet == null or warden.fleet.ctx.flow == null or warden.fleet.ctx.flow.ball_is_low()
 
 
 # A crew that was waiting for the Warden to wake stands down.
