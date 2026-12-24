@@ -38,6 +38,9 @@ const END_STEP_V_M := 0.25
 # The spar piece: from its middle out to its rope, and half its length.
 const SPAR_OUT_M := 1.33
 const SPAR_HALF_M := 10.0
+# The piece brings a strip of canvas for its rope to be sewn to. It reaches down no further than this. A landing sheet is
+# that cloth itself, and the strip would lie on it as a grey band.
+const SPAR_STRIP_M := 0.4
 # The cloths below hang clear of the spar on ropes. Their top hem lies this far out from the foot and this far down.
 const HANG_OUT_M := 2.7
 const HANG_UNDER_M := 0.8
@@ -580,11 +583,16 @@ static func _place(root: Node3D, piece: String, at: Array[Transform3D]) -> void:
 		while above is Node3D and above != source:
 			seat = (above as Node3D).transform * seat
 			above = above.get_parent()
-		var mesh := part.mesh.duplicate() as Mesh
+		var mesh := part.mesh.duplicate() as ArrayMesh
+		var canvas := -1
 		for s in mesh.get_surface_count():
+			if mesh.surface_get_material(s).resource_name == "canvas":
+				canvas = s
 			var finish := CampSurfaces.resolve(WORLD, mesh.surface_get_material(s).resource_name)
 			if finish != null:
 				mesh.surface_set_material(s, finish)
+		if piece == "hd_canvas_edge" and canvas >= 0:
+			_drop_strip(mesh, canvas)
 		var many := MultiMesh.new()
 		many.transform_format = MultiMesh.TRANSFORM_3D
 		many.mesh = mesh
@@ -600,6 +608,32 @@ static func _place(root: Node3D, piece: String, at: Array[Transform3D]) -> void:
 		root.add_child(view)
 		GraphicsPreset.register_scenery(view)
 	source.free()
+
+
+# Takes the strip out of a spar piece and leaves the cloth that hangs below its rope.
+static func _drop_strip(mesh: ArrayMesh, surface: int) -> void:
+	var rows := mesh.surface_get_arrays(surface)
+	var material := mesh.surface_get_material(surface)
+	var strip := strip_of(rows)
+	var kept := PackedInt32Array()
+	for i in range(0, (rows[Mesh.ARRAY_INDEX] as PackedInt32Array).size(), 3):
+		if not strip.has(i):
+			kept.append_array((rows[Mesh.ARRAY_INDEX] as PackedInt32Array).slice(i, i + 3))
+	rows[Mesh.ARRAY_INDEX] = kept
+	mesh.surface_remove(surface)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, rows)
+	mesh.surface_set_material(mesh.get_surface_count() - 1, material)
+
+
+# Where the triangles of the strip start in the index of a spar piece's canvas.
+static func strip_of(rows: Array) -> Dictionary:
+	var at: PackedVector3Array = rows[Mesh.ARRAY_VERTEX]
+	var order: PackedInt32Array = rows[Mesh.ARRAY_INDEX]
+	var out := {}
+	for i in range(0, order.size(), 3):
+		if minf(at[order[i]].y, minf(at[order[i + 1]].y, at[order[i + 2]].y)) > -SPAR_STRIP_M:
+			out[i] = true
+	return out
 
 
 static func _rope(a: Vector3, b: Vector3) -> Transform3D:

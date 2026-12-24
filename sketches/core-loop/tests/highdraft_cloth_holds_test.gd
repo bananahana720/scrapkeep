@@ -6,6 +6,7 @@ extends SceneTree
 # edge stays up, and one that rolls out slowly stays on the cloth until it is past the spar, at 60, 90 and 120 Hz.
 # Planted: a sheet that runs on 2 m past the foot of its curve, where the ground is cut away, and a spar further out are
 # caught in each of these ways.
+# The sheet runs unbroken up to its rope: the spar piece leaves out the strip of canvas it brings, which would cover it.
 
 const T := preload("res://tests/support/t.gd")
 const Cloth := preload("res://src/presentation/highdraft_cloth.gd")
@@ -89,6 +90,7 @@ func _park(map: String) -> void:
 		t.check("%s: ground under all of the cloth at its foot" % sheet.name, not points.is_empty() and bare.is_empty(),
 			"%d of %d places bare, %s" % [bare.size(), points.size(), bare.slice(0, 3)])
 	_spars(cloth)
+	_strips(cloth)
 	for sheet: MeshInstance3D in sheets:
 		for share: float in ACROSS:
 			await _set_down(sheet, share)
@@ -146,6 +148,29 @@ func _spars(cloth: Node3D) -> void:
 			caught += int(not _held(seat * Vector3(0.0, 0.0, SPAR_Z[-1] + SPAR_PLANT_M)))
 	t.check("ground under every spar out to its rope", not seats.is_empty() and bare.is_empty(), "%d places bare on %d spars, %s" % [bare.size(), seats.size(), bare.slice(0, 3)])
 	t.check("planted: spars %.0f m further out hang over nothing" % SPAR_PLANT_M, feet > 0 and caught == feet, "%d of %d" % [caught, feet])
+
+
+func _strips(cloth: Node3D) -> void:
+	var left := 0
+	var hanging := 0
+	var planted := 0
+	for view: MultiMeshInstance3D in cloth.find_children("hd_canvas_edge_*", "MultiMeshInstance3D", true, false):
+		for rows: Array in _canvas(view.multimesh.mesh):
+			left += Cloth.strip_of(rows).size()
+			hanging += (rows[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+	var source: Node = (load(Cloth.KIT + "hd_canvas_edge.glb") as PackedScene).instantiate()
+	for part: MeshInstance3D in source.find_children("*", "MeshInstance3D", true, false):
+		for rows: Array in _canvas(part.mesh):
+			planted += Cloth.strip_of(rows).size()
+	source.free()
+	t.check("no strip of the spar piece on the sheet, its hanging cloth stays", left == 0 and hanging > 0, "%d and %d triangles" % [left, hanging])
+	t.check("planted: the piece as it comes has that strip", planted > 0, "%d triangles" % planted)
+
+
+# The surfaces of canvas: they are the ones that reach down the furthest.
+func _canvas(mesh: Mesh) -> Array:
+	return range(mesh.get_surface_count()).map(func(s: int) -> Array: return mesh.surface_get_arrays(s)).filter(func(rows: Array) -> bool:
+		return Array(rows[Mesh.ARRAY_VERTEX]).any(func(p: Vector3) -> bool: return p.y < -1.0))
 
 
 # One line of the sheet from its foot inward, `share` of the way across.
