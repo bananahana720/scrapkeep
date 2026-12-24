@@ -50,8 +50,8 @@ const vec2 THROWN_M = vec2(1.8, 3.5);
 // Waves that stand where they are while the water runs through them, and ridges drawn out along it.
 const float STANDING_M = 11.0;
 const float STANDING_HIGH_M = 0.13;
-// The front may be ragged by this much to either side of where it hurts.
-const float RAGGED_M = 0.25;
+// The sheet is ragged by this much to either side of where it hurts, and its foam by half as much again: 0.27 m together.
+const float RAGGED_M = 0.18;
 // Thin water runs this far up the boards over its edge.
 const float CLIMBS_M = 0.9;
 
