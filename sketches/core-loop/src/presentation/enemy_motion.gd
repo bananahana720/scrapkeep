@@ -738,8 +738,10 @@ static func fling_parts(rows: Array, parent: Node, direction: Vector3, land := C
 		var box := _hold(piece, view, world, rolls)
 		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var lane: float = FLING_SIDE[i % FLING_SIDE.size()]
+		# A heavy piece takes none of the ball's speed: it drops behind instead of going down the road with it.
+		var carried := speed * 0.45 if float(held[i].weight) <= 1.0 else 0.0
 		var flight := {"node": piece, "turn": piece.basis, "aabb": box, "landed": false, "bounced": false, "dust": false,
-			"velocity": (way * (4.0 + speed * 0.45) + side * lane + Vector3.UP * float(FLING_UP[i % FLING_UP.size()])) * light * motion_scale,
+			"velocity": (way * (4.0 + carried) + side * lane + Vector3.UP * float(FLING_UP[i % FLING_UP.size()])) * light * motion_scale,
 			"spin": (way.cross(Vector3.UP) * -9.0 + Vector3.UP * lane * 0.4) * light * motion_scale}
 		if rolls:
 			var grown := world.basis.get_scale().x
