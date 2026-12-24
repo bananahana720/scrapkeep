@@ -1,3 +1,37 @@
+# Ball tests 2: report
+
+Checkout `bc543c3b` against comparison `accca08c`. 56 tests: 45 green, 10 red, 1 timeout. Nothing was repaired; no game or test file changed.
+
+## Lines only this checkout has
+
+- `harpoon_break` (not on comparison): 9 checks, "smash landed true ..., broken false" for drill_crew, foreman and linker, each at 22.5, 26.0 and 30.0 m/s. Not rerun.
+- `enemy_body_push` (not on comparison): `Solid contact ... (chaser) 180.00 m/s, step 418 travel (0.0, 2.0, 0.0) m`, then `Assertion failed` at `rigid_ball.gd:192`. The test stops with no result line. Same error when run alone.
+- `side_step`: timed out at 600 s; comparison passed (130 checks, 421 s). No failing line. See below.
+- `landing_shockwave`: script error, previously freed object passed to `_kinds` (test line 166). Passed alone with no error, so intermittent.
+- `archetype_synergies_elevation`: tick 16.000 ms against a 16.0 ms budget. Passed 56/56 alone, so load.
+- `attack_facts_enemy`: no new failing check. `[timeline]` fails on both with a different md5 (here 9e3a0e43, comparison 5e63b7bc). Comparison fails 6, this checkout 3.
+- `cable_crew`, `enemy_lamp_swarm_asset`: same failing lines on both.
+- `enemy_clips`: nothing extra here; comparison has one more failure.
+- `trace_readonly`: same on both once directory names are made equal (the raw diff below is paths only).
+
+## Limits
+
+The native `horde_stepper` library does not load here (needs GLIBC 2.43), so crowds ran on the slower script path on both sides. No pictures, frame times or sound.
+
+## Reruns, one at a time
+
+```
+rerun alone mine archetype_synergies_elevation exit 0, script errors 0, 36 s: archetype_synergies_elevation_test: PASS (56 checks)
+rerun alone mine landing_shockwave exit 0, script errors 0, 39 s: landing_shockwave_test: PASS
+rerun alone mine enemy_body_push exit 1, script errors 1, 43 s: 
+ERROR: Solid contact /root/@Node3D@2/@CharacterBody3D@1414 (chaser) shape 0 at (0.024222, 4.379826, -39.84246), 180.00 m/s, step 418 travel (0.0, 2.0, 0.0) m turn 0.00 deg
+SCRIPT ERROR: Assertion failed.
+Thu Dec 24 19:00:42 UTC 2026
+```
+
+## result.txt
+
+```
 mine GREEN aicraft_harmony exit 0, script errors 0, 6 s: aicraft_harmony_test: PASS (57 checks)
 mine RED archetype_synergies_elevation exit 1, script errors 0, 69 s: archetype_synergies_elevation_test: FAIL (1 of 56 checks)
 mine RED attack_facts_enemy exit 1, script errors 593, 88 s: attack_facts_enemy_test: FAIL (3)
@@ -137,3 +171,4 @@ same failing lines, 4
 > [tarn tracing leaves the full result byte-identical] plain 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a, trace 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a; evidence /home/user/scrapkeep/artifacts/local/measure-out/hom
 == side_step: < only mine, > only control
 same failing lines, 0
+```
