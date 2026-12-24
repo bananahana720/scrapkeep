@@ -72,6 +72,10 @@ func _run() -> void:
 	for i in 90:
 		_hold()
 		await physics_frame
+	# While he follows the ball he is beside it before the picture is taken. By the last lamp he waits in one place.
+	if stage == 4:
+		warden.mount_driver.caisson.lose(1)
+		await _ticks(90)
 	for throw: Array in THROWS:
 		await _shoot(throw[0], throw[1])
 	await _shoot("under", 0.0)
@@ -160,13 +164,13 @@ func _lens_inside() -> void:
 	await _player_view("inside", middle - _from_ball, Vector3(-_from_ball.x, 0.0, -_from_ball.z).normalized())
 
 
-# The last hit with the ball beside him, and what the player sees while he falls.
+# The last hit with the ball on the floor below him, and what the player sees while he comes down on it.
 func _after_win() -> void:
-	var out := Vector3.RIGHT
-	game.player.reset_to(warden.global_position + out * 5.0)
-	game.camera.snap(-out)
+	var at: Vector3 = warden.global_position + Vector3.RIGHT
+	at.y = game.ctx.terrain.height(at.x, at.z) + Tuning.RADIUS + 0.05
+	game.player.reset_to(at)
+	game.camera.snap(Vector3.LEFT)
 	await _ticks(2)
-	game.player.body().freeze = true
 	for i in 30:
 		if not is_instance_valid(warden) or warden.is_dead():
 			break
@@ -174,8 +178,8 @@ func _after_win() -> void:
 		warden.fleet.combat.strike(warden, "ram", 60.0)
 		await _ticks(27)
 	print("  WIN: he is gone %s" % (not is_instance_valid(warden)))
-	for k in 3:
-		await _ticks(36)
+	for k in 6:
+		await _ticks(45)
 		await RenderingServer.frame_post_draw
 		_save("win_%d" % k)
 
@@ -185,6 +189,7 @@ func _show_whole() -> void:
 	var fight = game.ctx.spawner
 	fight.set_process(false)
 	fight.view_cover.clear()
+	fight.near_lens.clear()
 	for part: GeometryInstance3D in warden.find_children("*", "GeometryInstance3D", true, false):
 		if part.has_meta("clear_layers"):
 			part.layers = part.get_meta("clear_layers")
