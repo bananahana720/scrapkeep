@@ -47,7 +47,7 @@ if (goal === "flume") args.push("--ride");
 if (goal === "brindle") args.push("--boss", "--before-boss=45");
 if (args.includes("--help")) {
   console.log(
-    "node scripts/live-loading.mjs [--exe=.../core-loop.x86_64] [--cold-30 | --warm-from=DIR] [--stage=6 --boss [--before-boss=SECONDS]] [--ride] [--early-play] [--why] [--film] [--plant-live-stall | --plant-menu-stall]",
+    "node scripts/live-loading.mjs [--exe=.../core-loop.x86_64] [--cold-30 | --warm-from=DIR] [--stage=6 --boss [--before-boss=SECONDS]] [--ride] [--early-play] [--dawn=on|off] [--why] [--film] [--plant-live-stall | --plant-menu-stall]",
   );
   console.log(
     "--why names what the game's threads and the driver did in every standstill over 0.3 s.",
@@ -164,6 +164,7 @@ const spec = hardenGamescopeLaunch(
       ...(cold30 || goal ? ["--cold-30"] : []),
       ...(ride ? ["--live-ride"] : []),
       ...(earlyPlay ? ["--live-early-play"] : []),
+      ...args.filter((a) => a.startsWith("--dawn=")),
       ...(boss ? ["--live-boss"] : []),
       ...(beforeBoss ? ["--live-before-boss=" + beforeBoss] : []),
       ...(args.includes("--collect-materials") ? ["--collect-materials"] : []),
