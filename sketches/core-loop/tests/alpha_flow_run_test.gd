@@ -183,21 +183,23 @@ func _approach(offer: Dictionary) -> void:
 	_source.hold = {"move": Vector2(0.0, 1.0)}
 
 
-# The first of the win's gates, rolled through from a short run-up once they stand open.
-func _take_choice_gate() -> bool:
+# The first of the win's gates, rolled through from a short run-up once it has armed.
+func _take_choice_gate(label: String) -> bool:
 	var boss = _game.ctx.boss
 	await _until(func():
 		var waiting = boss.arena.get_node_or_null("BrindleCobaltGates")
-		return waiting != null and waiting.is_open())
+		return waiting != null and waiting.armed(0))
 	var gates = boss.arena.get_node_or_null("BrindleCobaltGates")
-	if gates == null or not gates.is_open():
+	if not _t.check("%s: the first of the win's gates arms" % label, gates != null and gates.armed(0),
+			"gates %s" % ("open" if gates != null and gates.is_open() else "not open")):
 		return false
 	var offer: Dictionary = gates.offers[0]
 	var start: Vector3 = offer["at"] - offer["facing"] * CHOICE_RUN_UP_M
 	start.y = boss.arena.ground(start) + 1.0
 	Harness.put_ball(_game, start, offer["facing"] * CHOICE_RUN_UP_MS)
 	await _until(func(): return boss.brindle_cobalt_picked != "")
-	return boss.brindle_cobalt_picked == offer["part_id"]
+	return _t.check("%s: rolled through, the first gate gives its part" % label, boss.brindle_cobalt_picked == offer["part_id"],
+		"took '%s' of %s" % [boss.brindle_cobalt_picked, offer["part_id"]])
 
 
 func _beat_boss(w: int) -> bool:
@@ -221,7 +223,7 @@ func _beat_boss(w: int) -> bool:
 	await _until(func(): return flow.state_name() != "boss")
 	if not _t.eq("world %d victory" % w, flow.state_name(), "victory"):
 		return false
-	if flow.choice_open() and not _t.check("world %d: a gate of the win's choice is rolled through" % w, await _take_choice_gate(), flow.state_name()):
+	if flow.choice_open() and not await _take_choice_gate("world %d" % w):
 		return false
 	var run_last: bool = game.ctx.stages.is_run_last(game.run.stage)
 	var want := "summary" if run_last else "stage"
