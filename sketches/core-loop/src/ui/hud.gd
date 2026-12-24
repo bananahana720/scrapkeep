@@ -34,6 +34,7 @@ const MetTools := preload("res://src/ui/met_tools.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
 const PartName := preload("res://src/ui/part_name.gd")
+const FieldTools := preload("res://src/core/field_tools.gd")
 const RackName := preload("res://src/ui/rack_name.gd")
 const RackWords := preload("res://src/ui/rack_words.gd")
 const RadioDial := preload("res://src/ui/radio_dial.gd")
@@ -1531,7 +1532,9 @@ func _step_cards() -> void:
 		return
 	# The first driving lesson has the screen: crew lines, finds and messages wait for it.
 	if first_steps != null and first_steps.drive_leads():
-		first_steps.hold_back(not _busy.claim(TEACH_KEY, ScreenBusy.Rank.TEACH))
+		var mine: bool = _busy.claim(TEACH_KEY, ScreenBusy.Rank.TEACH)
+		# The stage's title shares the drop with the driving keys.
+		first_steps.hold_back(not mine and _busy.showing() != LAUNCH_KEY)
 	else:
 		if first_steps != null:
 			first_steps.hold_back(false)
@@ -1574,7 +1577,9 @@ func _drop_waiting_names() -> void:
 
 
 # A fitted tool's name asks for the card like any other and waits its turn. One taken down early asks again.
+# A retry takes back a tool fitted since the stage began, and its name with it.
 func _name_next_tool() -> void:
+	_tools_unsaid.assign(_tools_unsaid.filter(func(id: String) -> bool: return FieldTools.fitted(game.run, id)))
 	if _tools_unsaid.is_empty() or kit_confirming() or not game.flow.in_play():
 		_busy.done(PART_KEY)
 	elif _busy.may_show(PART_KEY, ScreenBusy.SETTLE, ScreenBusy.Rank.EVENT):
@@ -1585,7 +1590,8 @@ func _name_next_tool() -> void:
 func _on_card_lost(key: String) -> void:
 	match key:
 		TEACH_KEY:
-			first_steps.hold_back(true)
+			if _busy.showing() != LAUNCH_KEY:
+				first_steps.take_down()
 		TOAST_KEY:
 			_toast_row.visible = false
 		LAUNCH_KEY:
@@ -2642,7 +2648,8 @@ func _physics_process(delta: float) -> void:
 		if slow_phys or _hud_done_words == "":
 			_hud_done_words = String(objective_reading()["words"])
 		_done.step(delta, _hud_done_words)
-	if part_name.bought or not kit_confirming():
+	# A name the screen hides keeps its time: one still to be read is not used up unseen.
+	if part_name.bought or (part_name.visible and not kit_confirming()):
 		part_name.step(delta)
 	if (_hud_phys_tick % 3) == 0:
 		_step_fight_hint()

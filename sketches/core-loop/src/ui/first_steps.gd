@@ -85,6 +85,7 @@ func setup(game_ref, profile_ref) -> void:
 
 
 func new_run() -> void:
+	_refused = false
 	_steered = 0.0
 	_lead_left = 0.0 if retired("roll") else DRIVE_LEAD
 	_drive_done = false
@@ -135,11 +136,17 @@ func _slam_spots() -> Array:
 	return machine.plate_targets(game.flow.warden).filter(func(target): return target["what"] == "skip").map(func(target): return target["at"])
 
 
-# The HUD's answer from the card slot (hud.gd _step_cards). The leading lesson goes the moment the slot does.
+# The HUD's answer from the card slot (hud.gd _step_cards).
 func hold_back(refused: bool) -> void:
 	_refused = refused
 	if refused:
-		shown = shown.filter(func(lesson): return lesson["id"] != "roll")
+		take_down()
+
+
+# The leading lesson goes the moment the slot does. Whether it may come back is the HUD's next answer: a slot
+# taken and let go in between costs it no time.
+func take_down() -> void:
+	shown = shown.filter(func(lesson): return lesson["id"] != "roll")
 
 
 func step(delta: float, stage_card := false) -> void:

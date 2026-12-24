@@ -122,7 +122,7 @@ func _boss_line() -> void:
 	await _settle(0.5)
 	_t.check("planted control: the hello is waiting", not _bubble.visible, _bubble.text)
 	_game.events.boss_arena_entered.emit()
-	var said := await _within(6.0, func(): return _bubble.visible and _bubble.text != "")
+	var said := await _within(6.0, func(): return _bubble.visible and _bubble.text != "" and not _bubble.greeting())
 	_t.check("the boss's own line does not wait behind the hello", said >= 0.0, "after %.2f s: %s" % [said, _bubble.text])
 
 

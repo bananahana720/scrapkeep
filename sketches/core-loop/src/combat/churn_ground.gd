@@ -5,6 +5,7 @@ const Palette := preload("res://src/core/palette.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const Projectile := preload("res://src/combat/projectile.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
 
 const CELL := 3.0
 const WINDOW := 14.0
@@ -77,7 +78,7 @@ func step(delta: float) -> void:
 	var v: Vector3 = player.planar_velocity()
 	var fast: float = _ctx.tuning.f("cruise") * SpeedTier.MULTIPLES[SpeedTier.FAST]
 	if grounded and level > 0 and v.length() < fast:
-		player.add_external_accel(-v * DRAG * level * k)
+		player.add_external_accel(DamageRule.never_brake(-v * DRAG * level * k, v))
 		drag_s += delta
 	_settle_clock += delta
 	if _settle_clock >= 1.0:
