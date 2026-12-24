@@ -176,7 +176,9 @@ func _run() -> void:
 		target in _struck and kind.rings.size() == Silo.RINGS, "struck %d rings %d" % [_struck.size(), kind.rings.size()])
 	var held: Array = kind.rings.map(func(e): return e["ring"])
 	_struck.clear()
+	var paid: int = _rack.charges
 	_game.events.stage_content_cleared.emit("test")
+	_t.eq("22b and hands back the charge that never fired", _rack.charges, paid + 1)
 	await _sim(1.2)
 	_t.check("23 a stage clear mid wind-up drops the rings and strikes nothing",
 		kind.rings.is_empty() and _struck.is_empty() and held.all(func(r): return not is_instance_valid(r) or r.is_queued_for_deletion()))
