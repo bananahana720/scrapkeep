@@ -8,8 +8,8 @@ extends SceneTree
 #       each other. The park stands still meanwhile. Rides come in a mixed order, so a part of them covers all ground.
 #   --map=park_dam --at=x,y,z --dir=0..7 --speed=14
 #       One ride with the real player ball in the running park. dir 0 is east (+x), 2 south (+z), 4 west, 6 north.
-#   --merge=a.json,b.json --out=groups.json
-#       Puts the finds of all parts into groups of 6 m.
+#   --merge=a.json,b.json --out=groups.json [--starts=starts.tsv]
+#       Puts the finds of all parts into groups of 6 m. With the starts it also names those that no ride left.
 #   --map=park_dam --replay=groups.json --out=real.json [--shard=0/4] [--top=60]
 #       Repeats each group with the real player ball and keeps the ride that shows it.
 #   --map=park_dam --same=24
@@ -52,6 +52,7 @@ const BELOW_M := 1.5
 const OUT_M := 30.0
 const GROUP_M := 6.0
 const LAYERS := 12
+const BASIN_M := 25.0
 const JUMP_M := 8.0
 const WORLD := 1
 const WAYS := ["east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"]
@@ -736,7 +737,20 @@ func _merge(files: PackedStringArray, out_path: String) -> int:
 	for i in mini(groups.size(), int(_set.get("top", "40"))):
 		var g: Dictionary = groups[i]
 		print("%3d %-5s %7.1f  %-26s rides %d (%d from afar), way %s m, %s, %s" % [i + 1, g["id"], g["score"], str(g["at"]), g["count"], g["came"], g["line_m"], g["kinds"], g["who"]])
+	if _set.has("starts"):
+		_basins(reach, String(_set["starts"]))
 	return 0
+
+
+# Starts from which no ride at all got far: hollows too wide for the 5 m rule.
+func _basins(reach: Dictionary, starts_path: String) -> void:
+	var found := 0
+	for line in FileAccess.get_file_as_string(starts_path).split("\n", false).slice(1):
+		var cell := line.split("\t")
+		if reach.has(cell[0]) and float(reach[cell[0]]) < BASIN_M:
+			found += 1
+			print("no ride got %.0f m away: start %s at %s, %s, %s on %s, furthest %.1f m" % [BASIN_M, cell[0], cell[1], cell[3], cell[2], cell[7], reach[cell[0]]])
+	print("stuck_search: %d starts of %d that no ride left" % [found, reach.size()])
 
 
 # The find with the most others within 6 m becomes a group with them, then the next one.
