@@ -428,6 +428,19 @@ const SUN_FLOOR := "res://assets/shaders/sun_floor.gdshaderinc"
 # The line of Terrain3D's own vertex() after which the floor stands where it is drawn.
 const FLOOR_PLACED := "VERTEX = (VIEW_MATRIX * vec4(v_vertex, 1.0)).xyz;"
 const SUN_FLOOR_LINE := "\n\tif (IN_SHADOW_PASS) VERTEX.z -= sun_floor_drop(PROJECTION_MATRIX, INV_VIEW_MATRIX);"
+# Terrain3D halves its cells another way than the solid ground, so on a steep bank it stands out of the stone laid on it.
+# There the drawn ground goes back along the line of sight, by a share of its distance: it keeps its place on the screen
+# and the stone lies before it. A share does it because a flat look is long as well. At a sharp lip it stands out by half
+# a metre, so it goes back farther there, but only where the stone lies on every side: the last points hold the open ground.
+const LINING_LINE := """
+	if (!IN_SHADOW_PASS) {
+		vec2 stone_at = (v_vertex.xz + 801.0) / 1602.0;
+		vec2 stone_step = vec2(1.0 / 1602.0, 0.0);
+		float stone_here = textureLod(lining_cover, stone_at, 0.0).r;
+		float stone_round = min(min(textureLod(lining_cover, stone_at + stone_step.xy, 0.0).r, textureLod(lining_cover, stone_at - stone_step.xy, 0.0).r),
+				min(textureLod(lining_cover, stone_at + stone_step.yx, 0.0).r, textureLod(lining_cover, stone_at - stone_step.yx, 0.0).r));
+		VERTEX *= 1.0 + 0.12 * step(0.9, stone_here) + 0.23 * step(0.9, min(stone_here, stone_round));
+	}"""
 const FAR_WALLS := '#include "res://assets/park/far_walls.gdshaderinc"'
 # The names are those of the ground's own shader, which the paint is written for. Its color_map holds the wear of the
 # wheels: a loose piece is unworn.
@@ -526,6 +539,7 @@ static func dress_floor(render: Node3D, id: String) -> void:
 		material.shader_override_enabled = false
 	material.set_shader_param("noise_texture", EROSION_TILE if banks != null else patch_noise())
 	material.set_shader_param("cliff_mask", CliffSkin.mask(id) if banks != null and CliffSkin.has_bake(id) else null)
+	material.set_shader_param("lining_cover", CliffSkin.linings(id) if banks != null else null)
 
 
 static func _override_shader(material: Object, banks: ShaderInclude, keep_enabled: bool) -> Shader:
@@ -548,12 +562,16 @@ static func _override_shader(material: Object, banks: ShaderInclude, keep_enable
 	# A concave bank can rise between a legal lens position and the pod,
 	# especially when looking up from below. Cut only rays through the
 	# sphere, only before the closest approach. Keep its floor and shadow.
-	code = code.insert(code.find("void vertex()"), "global uniform vec4 horde_sight_ball;\nglobal uniform float chase_pass;\n#include \"res://assets/shaders/rib_window.gdshaderinc\"\nuniform sampler2D cliff_mask : filter_linear_mipmap, repeat_disable, hint_default_black;\n")
+	code = code.insert(code.find("void vertex()"), "#include \"res://assets/shaders/chase_clearance.gdshaderinc\"\nglobal uniform float chase_pass;\n#include \"res://assets/shaders/rib_window.gdshaderinc\"\nuniform sampler2D cliff_mask : filter_linear_mipmap, repeat_disable, hint_default_black;\nuniform sampler2D lining_cover : filter_linear, repeat_disable, hint_default_black;\n")
 	var fragment := code.find("{", code.find("void fragment()"))
 	code = code.insert(fragment + 1, """
 	// Steep rock is drawn by cliff_skin.gd, see CliffShape.Ground.mask().
 	vec2 on_mask = (v_vertex.xz + 801.0) / 1602.0;
 	if (textureLod(cliff_mask, on_mask, 0.0).r * 255.0 > 220.0) { discard; }
+	// A lining lies here, see CliffSkin.linings(). It opens only before the ball, and there this ground stays whole under it.
+	if (textureLod(lining_cover, on_mask, 0.0).r > 0.9 && (IN_SHADOW_PASS || !chase_may_open(VERTEX, VIEW_MATRIX))) { discard; }
+	// Light and shadow fall on the ground where it is, not where LINING_LINE draws it: there it is in the shadow of the stone.
+	if (textureLod(lining_cover, on_mask, 0.0).r > 0.0) { LIGHT_VERTEX = (VIEW_MATRIX * vec4(v_vertex, 1.0)).xyz; }
 	float lies = abs(dot(normalize(cross(dFdx(VERTEX), dFdy(VERTEX))), VIEW_MATRIX[1].xyz));
 	if (!IN_SHADOW_PASS && horde_sight_ball.w > 0.0) {
 		vec3 ray_to_bank = v_vertex - CAMERA_POSITION_WORLD;
@@ -580,7 +598,7 @@ static func _override_shader(material: Object, banks: ShaderInclude, keep_enable
 	code = code.insert(code.find("void vertex()"), '#include "%s"\n' % SUN_FLOOR)
 	var placed := code.find(FLOOR_PLACED)
 	assert(placed >= 0, "Terrain3D no longer places its floor with that line")
-	code = code.insert(placed + FLOOR_PLACED.length(), SUN_FLOOR_LINE)
+	code = code.insert(placed + FLOOR_PLACED.length(), SUN_FLOOR_LINE + LINING_LINE)
 	shader.code = code.insert(code.rfind("}"), banks.code)
 	shader.set_meta(&"generated", _generated_shader_code)
 	shader.set_meta(&"banks", banks)
