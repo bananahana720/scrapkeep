@@ -136,6 +136,8 @@ func _rebound_through(kind: String, cuts: bool) -> void:
 # A stomp on a third body sets the velocity outright, so a line held on another body lets go.
 func _stomp_through() -> void:
 	_pilot("sable")
+	# The haul before this one flings the ball to where the next machine comes down.
+	_place(_point(0, 14, 1.4))
 	var a := _spawn("chaser", _point(0, -30, 1.5))
 	var b := _spawn("chaser", _point(6, -4, 1.5))
 	await _sim(0.4)
