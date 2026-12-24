@@ -214,7 +214,7 @@ func _way(offer: Dictionary) -> Vector3:
 func _one_way(offer: Dictionary) -> bool:
 	for slot: Dictionary in game.ctx.terrain.map().gate_slots:
 		if Vector2(offer.at.x, offer.at.z).distance_to(slot.at) < 1.0:
-			return slot.one_way
+			return slot.get("one_way", false)
 	return false
 
 
