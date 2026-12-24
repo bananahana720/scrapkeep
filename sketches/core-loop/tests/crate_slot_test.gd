@@ -41,6 +41,8 @@ class YesGate extends Node:
 		pass
 	func held_back() -> bool:
 		return false
+	func riding() -> bool:
+		return false
 	func settling() -> bool:
 		return false
 	func settled(hold := ScreenBusy.SETTLE) -> bool:
@@ -49,6 +51,10 @@ class YesGate extends Node:
 		pass
 	func may_show(_key: String, _hold := ScreenBusy.SETTLE, _rank := ScreenBusy.Rank.FIND) -> bool:
 		return true
+	func may_show_gift(_key: String, _earned := false) -> bool:
+		return true
+	func gift_unread(_key: String) -> bool:
+		return false
 	func done(_key: String) -> void:
 		pass
 	func showing() -> String:
@@ -118,6 +124,8 @@ func _wait_until(cond: Callable, seconds: float) -> bool:
 
 # The screen is clear: no message or reward card, no holder or line, the ball on the ground and calm.
 func _quiet_screen() -> bool:
+	# The rest after a gift's card has its own test (gift_cards_test).
+	_busy().step(ScreenBusy.GIFT_REST_S)
 	var calm_for := 0
 	var until := _now() + 30.0
 	while _now() < until:
