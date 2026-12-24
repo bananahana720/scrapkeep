@@ -317,7 +317,7 @@ const WEIGHTED := {
 	"blink_used": {"class": "none", "allegiance": "motion", "visual": ""},
 	"vault_kicked": {"class": "none", "allegiance": "motion", "visual": ""},
 	# Nothing is struck here, a machine only stops working: its sound and no more.
-	"pack_offshift": {"class": "none", "allegiance": "player", "visual": ""},
+	"pack_offshift": {"class": "none", "allegiance": "reward", "visual": ""},
 }
 
 const WEIGHT_EXEMPT := {
