@@ -36,6 +36,7 @@ var _clear_for := 0.0
 # Fights known by name alone. An enemy of this kind that is in the world is followed itself
 # (`_fighters`, instance id to kind): two of a kind each count, and one that goes without dying
 # takes its fight along.
+var _leaving := {}
 var _fights := {}
 var _fighters := {}
 var _quiet_for := INF
@@ -316,6 +317,18 @@ func waiting() -> Array[String]:
 
 func showing() -> String:
 	return _holder
+
+
+# A card that gave the slot up but is still fading out of the picture: a new one is not drawn over it.
+func leaving(key: String, on: bool) -> void:
+	if on:
+		_leaving[key] = true
+	else:
+		_leaving.erase(key)
+
+
+func clearing(key: String) -> bool:
+	return _leaving.keys().any(func(other): return other != key)
 
 
 func drop_all() -> void:

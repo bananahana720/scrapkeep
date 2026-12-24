@@ -523,7 +523,14 @@ func _end_exchange(flush := true) -> void:
 		_flush_intro()
 
 
+func _mark_leaving(on: bool) -> void:
+	var busy = _busy()
+	if busy != null:
+		busy.leaving(SLOT, on)
+
+
 func _clear_line() -> void:
+	_mark_leaving(false)
 	if _tween != null:
 		_tween.kill()
 	_hold = 0.0
@@ -996,13 +1003,15 @@ func hush(spoken := false) -> void:
 	if _fading:
 		return
 	_fading = true
+	_mark_leaving(true)
 	if _tween != null:
 		_tween.kill()
 	_tween = create_tween()
 	_tween.tween_property(self, "modulate:a", 0.0, FADE).set_ease(Tween.EASE_IN)
 	_tween.tween_callback(func():
 		_fading = false
-		visible = false)
+		visible = false
+		_mark_leaving(false))
 
 
 func _say(line: String, fact: String, mood_now: String, level: float, grumbles: bool, hand: String, who := "", voice_s := 0.0) -> void:
@@ -1029,6 +1038,7 @@ func _say(line: String, fact: String, mood_now: String, level: float, grumbles: 
 	pivot_offset = Vector2(0.0, _body.y * 0.5)
 	_hold = HOLD_BASE + HOLD_PER_WORD * line.split(" ", false).size()
 	_fading = false
+	_mark_leaving(false)
 	visible = true
 	if _tween != null:
 		_tween.kill()
