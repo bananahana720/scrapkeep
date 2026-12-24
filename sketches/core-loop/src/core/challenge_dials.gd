@@ -4,6 +4,8 @@ extends RefCounted
 const AppShell := preload("res://src/core/app_shell.gd")
 
 const TELL_FLOOR := 0.6
+# A whole list has a value for each of these stages. A stage behind them is as hard as the last one.
+const LISTED := 6
 const WARN_GAP := 0.2
 
 const ONES4 := [1.0, 1.0, 1.0, 1.0]
@@ -271,12 +273,13 @@ static func by_phase(key: String, phase: int) -> float:
 
 
 static func by_stage(key: String, stage: int) -> float:
-	var a: Array = value(key)
-	return float(a[stage - 1]) if stage >= 1 and stage <= a.size() else 1.0
+	return by_stage_or(key, stage, 1.0)
 
 
 static func by_stage_or(key: String, stage: int, outside: float) -> float:
 	var a: Array = value(key)
+	if stage > LISTED and a.size() == LISTED:
+		return float(a[LISTED - 1])
 	return float(a[stage - 1]) if stage >= 1 and stage <= a.size() else outside
 
 
