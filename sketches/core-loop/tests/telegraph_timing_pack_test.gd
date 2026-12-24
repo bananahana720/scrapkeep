@@ -1,4 +1,4 @@
-# smoke: solo timeout=360s fixed-fps=90 (50 solo spawns of each pack kind, about 1,100 attacks; 260 s wall measured 2026-10-11 on a loaded machine)
+# smoke: solo timeout=360s fixed-fps=90 (50 solo spawns of each pack kind in the first half of the roster; telegraph_timing_pack_rest_test has the others)
 extends SceneTree
 
 # SQ1 pack-kind telegraph timing (W13-INTEGRATION-3.md SQ1; the lab measure of
@@ -41,6 +41,7 @@ const RECORD_PATH := "res://src/combat/telegraph_record.gd"
 const LEGIBILITY_PATH := "res://design-v3/LEGIBILITY.md"
 
 const SPAWNS := 50
+const HALF := 15
 const SPEED := 8
 const BASE_TICKS := 90
 const OFFSET := Vector3(12.0, 0.0, 0.0)
@@ -364,6 +365,11 @@ func _legibility_rows() -> Dictionary:
 	return rows
 
 
+# The kinds this file spawns. The roster in one test does not fit its time limit on a slow runner.
+func _measured_here(kinds: Array) -> Array:
+	return kinds.slice(0, HALF)
+
+
 # --- Run --------------------------------------------------------------------------------
 
 func _run() -> void:
@@ -387,7 +393,7 @@ func _run() -> void:
 	var report := {}
 	var outside: Array = []
 	print("kind | attack | spawns | lead min/max s | record pre-shoot | overlap min | marker | band | radius | early hits")
-	for kind in kinds:
+	for kind in _measured_here(kinds):
 		var id: String = _record.id_of(kind)
 		var rec: Dictionary = _record.ROWS.get(id, {})
 		# A player-started attack never comes from a solo spawn; its own test drives it
@@ -457,18 +463,19 @@ func _run() -> void:
 		var want_radius := float(rec.get("radius", -1.0))
 		_test.check(kind + " radius matches the record", radii.size() == 1 and absf(radius - want_radius) <= 0.011,
 			"measured %s, record %.2f" % [radii.keys(), want_radius])
-	_test.check("zero kinds outside", outside.is_empty() and not kinds.is_empty(),
-		"%d kinds measured, outside: %s" % [kinds.size(), outside])
+	_test.check("zero kinds outside", outside.is_empty() and not report.is_empty(),
+		"%d of %d kinds measured here, outside: %s" % [report.size(), kinds.size(), outside])
 	if FileAccess.file_exists(LEGIBILITY_PATH):
 		var legibility := _legibility_rows()
 		var mismatched: Array = []
 		for id in report:
 			if not legibility.has(id) or legibility[id] != report[id]:
 				mismatched.append("%s report %s legibility %s" % [id, report[id], legibility.get(id, "missing")])
+		var known: Array = kinds.map(func(kind): return _record.id_of(kind))
 		for id in legibility:
-			if not report.has(id):
+			if not known.has(id):
 				mismatched.append("%s in LEGIBILITY only" % id)
-		_test.check("LEGIBILITY section 2 equals the report", mismatched.is_empty() and legibility.size() == report.size(),
+		_test.check("LEGIBILITY section 2 equals the report", mismatched.is_empty() and legibility.size() == kinds.size(),
 			"%d LEGIBILITY rows, %d report rows; mismatched %s" % [legibility.size(), report.size(), mismatched])
 	Engine.time_scale = 1.0
 	Engine.physics_ticks_per_second = BASE_TICKS

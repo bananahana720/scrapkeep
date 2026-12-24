@@ -21,7 +21,8 @@ const SpeedTier := preload("res://src/movement/speed_tier.gd")
 #
 # Each attack runs on its real code with a scripted ball at cruise: Brindle's charge and his hook turn's
 # cued charge, a rogue's sweep and drop in phases 1 and 2, and the miniboss's slam and charge in
-# phases 1 and 2 and its cued charge. Tells are read from the enemy at the commit. Each trial picks a
+# phases 1 and 2 and its cued charge. boss_lead_line_brindle_test runs Brindle's.
+# Tells are read from the enemy at the commit. Each trial picks a
 # landing point inside the attack's reach and runs a ball through it. Cases:
 #   straight: the ball holds its line for PRE_ROLL before the commit and through the attack. With a tell
 #     of LEAD_TELL_FULL or more at least STRAIGHT_SHARE are hit, and the plant lead_plant = "none" must
@@ -58,8 +59,6 @@ const SpeedTier := preload("res://src/movement/speed_tier.gd")
 #
 # PLANT --plant-far-lead -> [a ball faster than a charge is not led by it]
 # PLANT --plant-no-fast-lead -> [the miniboss's charge still leads and meets a ball at top speed]
-# PLANT --plant-aim-at-ball -> [a ball riding the bank at top speed is met by Brindle's charge]
-# PLANT --plant-long-lane -> [a lane at a ball at top speed ends inside the bowl]
 #
 # Evidence limit: geometry only. It cannot show whether a hit feels fair, how a player or the bots fare,
 # or what the camera shows. The band read on the pushed head does that (MG-11 in BACKLOG.md).
@@ -145,11 +144,13 @@ func _run() -> void:
 	_game.ctx.calm = true
 	await _hit_stop_check()
 	_fast_ball_check()
-	if not OS.get_cmdline_user_args().has("--only=brindle"):
-		await _stage_cases()
-	await _brindle()
+	await _stage_cases()
+	_finish("boss_lead_line_test")
+
+
+func _finish(test: String) -> void:
 	PackPressure.lead_plant = ""
-	print("boss_lead_line_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
+	print("%s: %s" % [test, "PASS" if _failures == 0 else "FAIL (%d)" % _failures])
 	quit(0 if _failures == 0 else 1)
 
 

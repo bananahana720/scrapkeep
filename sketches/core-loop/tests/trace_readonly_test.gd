@@ -1,4 +1,4 @@
-# smoke: solo timeout=360s (seven capped park lines, traced and untraced)
+# smoke: solo timeout=360s (four capped park lines, traced and untraced; trace_readonly_rest_test has three more)
 extends SceneTree
 
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
@@ -8,7 +8,7 @@ const Counter := preload("res://src/combat/counter.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const T := preload("res://tests/support/t.gd")
 const TICKS := 900
-const PILOTS := ["sable", "rivet", "kest", "tarn", "tally", "cannon", "floor"]
+const PILOTS := ["sable", "rivet", "kest", "tarn"]
 
 
 func _initialize() -> void:
@@ -22,11 +22,14 @@ func _run() -> void:
 	var base := OS.get_user_data_dir().path_join("trace-readonly-%d" % OS.get_process_id())
 	DirAccess.make_dir_recursive_absolute(base)
 	_check_actor_wiring(t, base)
-	if t.failures > 0:
-		quit(t.verdict())
-		return
+	if t.failures == 0:
+		_check_lines(t, base, PILOTS)
+	quit(t.verdict())
+
+
+func _check_lines(t: T, base: String, pilots: Array) -> void:
 	var jobs := []
-	for pilot in PILOTS:
+	for pilot in pilots:
 		for mode in ["plain", "trace"]:
 			var args := ["--table=park", "--stage=0", "--pilot=" + ("rivet" if pilot == "floor" else pilot),
 				"--seeds=7", "--ticks=%d" % TICKS, "--child", "--out=" + base.path_join(pilot + "-" + mode)]
@@ -38,8 +41,8 @@ func _run() -> void:
 	# Four children at a time keep this fixture check within its shared CPU allocation. Each is the measured
 	# run itself (--child): without it every job starts a second engine and waits for it.
 	var results := ChildRuns.run(jobs, 85.0, 4)
-	for i in PILOTS.size():
-		var pilot: String = PILOTS[i]
+	for i in pilots.size():
+		var pilot: String = pilots[i]
 		var rows := []
 		for j in 2:
 			var mode := "plain" if j == 0 else "trace"
@@ -55,7 +58,6 @@ func _run() -> void:
 			rows.append(row)
 		t.check("%s tracing leaves the full result byte-identical" % pilot, not rows[0].is_empty() and JSON.stringify(rows[0]) == JSON.stringify(rows[1]),
 			"plain %s, trace %s; evidence %s" % [JSON.stringify(rows[0]).sha256_text(), JSON.stringify(rows[1]).sha256_text(), base])
-	quit(t.verdict())
 
 
 class ProbeTuning extends RefCounted:
