@@ -35,7 +35,7 @@ def axle(p, x, z, radius, depth, color, y=0):
 def stamp(p):
     p.beam(METAL, (0, .315, .437), (0, -.690, .937), .26, .28, BRASS)
     axle(p, 0, .436, .204, .66, RUST)
-    for i, (w, h, col) in enumerate(((1.41, .414, CORAL), (1.53, .088, SOOT), (1.49, .094, CHIP))):
+    for i, (w, h, col) in enumerate(((1.41, .414, BLUE), (1.53, .088, SOOT), (1.49, .094, CHIP))):
         z = (.991, .741, .651)[i]
         cut = min(.095, h * .36)
         panel(p, [(-w/2, z-h/2), (w/2, z-h/2), (w/2, z+h/2-cut),

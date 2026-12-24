@@ -2,6 +2,7 @@
 extends SceneTree
 
 # PLANT --plant-blow-up-walls -> [probe up a wall outside tele.contains]
+# PLANT --plant-red-crest -> [stamp: neither its crest nor its ring wears the red of a warning]
 
 const T := preload("res://tests/support/t.gd")
 const Affixes := preload("res://src/combat/elite_affixes.gd")
@@ -16,6 +17,8 @@ const Telegraph := preload("res://src/combat/telegraph.gd")
 const Brute := preload("res://src/combat/plated_brute.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const Lit := preload("res://tests/support/lit.gd")
+const Palette := preload("res://src/core/palette.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
 const SPAWNS := 50
 const TICK := 1.0 / 90.0
 const EDGE_STEP := 0.05
@@ -47,6 +50,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_records()
+	_no_red_at_rest()
 	_schedules()
 	await _boot()
 	_stats()
@@ -95,6 +99,21 @@ func _records() -> void:
 		tags.append(row.mechanic_tag)
 		behaviours.append(row.behaviour)
 		print("AFFIX %s %s" % [id, JSON.stringify(row)])
+
+# Red says that something can hurt right now, and an elite wears its crest and its ring all the time.
+func _no_red_at_rest() -> void:
+	for id: String in Affixes.ROWS:
+		var body := Node3D.new()
+		root.add_child(body)
+		var rig := Affixes.attach_affix_rig(body, id)
+		var crest := (rig.get_node("AffixCrown") as MeshInstance3D).material_override as StandardMaterial3D
+		var ring := (rig.get_node("AffixAura") as MeshInstance3D).material_override as StandardMaterial3D
+		if id == "stamp" and T.plant_active("--plant-red-crest"):
+			crest.emission = Palette.HAZARD
+		var worn := [Affixes.cue_color(id), crest.emission, Color(ring.albedo_color, 1.0), ring.emission]
+		t.check("%s: neither its crest nor its ring wears the red of a warning" % id,
+			worn.all(func(tone: Color) -> bool: return not tone.is_equal_approx(Palette.HAZARD) and Threat.stance(tone) != Threat.STANCE_HOSTILE), str(worn))
+		body.free()
 
 func _schedules() -> void:
 	for mode in ["interval", "credit"]:

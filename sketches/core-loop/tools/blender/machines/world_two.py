@@ -268,9 +268,10 @@ def burrower():
         ["Part_TeethR", "BurrowTeethR", 0.5],
     ]
     m.rolling, m.tools = [], ["Part_Screw"]
-    # On the collar, which stays where it is while the screw turns, and in front of it, across from the lamp.
-    m.crest("BurrowMarker", (-0.55, 1.78, 0.50), [[(-0.77, 1.04, 0.40), (-0.75, 1.64, 0.44)], [(-0.33, 1.20, 0.40), (-0.35, 1.64, 0.44)],
-        [(-0.77, 1.15, 0.12), (-0.75, 1.97, 0.44)], [(-0.33, 1.34, 0.12), (-0.35, 1.97, 0.44)]])
+    # On the collar, which stays where it is while the screw turns, and so far out in front of it, across from the
+    # lamp, that neither the screw nor the head comes through it in any pose or on the way from one to another.
+    m.crest("BurrowMarker", (-0.80, 2.30, 0.50), [[(-0.87, 0.96, 0.40), (-1.00, 2.16, 0.44)], [(-0.45, 1.20, 0.40), (-0.60, 2.16, 0.44)],
+        [(-0.87, 1.07, 0.12), (-1.00, 2.49, 0.44)], [(-0.45, 1.34, 0.12), (-0.60, 2.49, 0.44)]])
     m.pose("rest")
     m.pose("notice", BurrowHull=((0, 0, 0.20), (0, 0, 32)))
     m.pose("windup",
@@ -350,10 +351,10 @@ def lamp_swarm():
     m.rolling, m.tools = [], ["Part_Lamp0", "Part_Lamp1", "Part_Lamp2"]
     m.crest("LampStand", (0, -0.30, 3.86), [[(0, -0.08, 3.50), (0, -0.20, 3.80)], [(0, -0.12, 3.12), (0, -0.40, 3.45), (0, -0.46, 3.80)]])
     m.pose("rest")
-    m.pose("notice", LampStand=((0, 0, 0.08), (0, 0, 24)))
+    m.pose("notice", LampStand=((0, 0, 0), (0, 0, 24)))
     # Windup: all three arms swing straight UP high overhead like raised flare lanterns (zero air gap!)
     m.pose("windup",
-           LampStand=((0, 0, 0.12), (0, 0, 90)),
+           LampStand=((0, 0, 0), (0, 0, 90)),
            LampArm0=((0, 0, 0), (0, -48, 0)),
            LampArm1=((0, 0, 0), (42, 26, 0)),
            LampArm2=((0, 0, 0), (-42, 26, 0)),
@@ -375,7 +376,7 @@ def lamp_swarm():
            LampArm0=((0, 0, 0), (0, 32, 0)),
            LampArm1=((0, 0, 0), (-28, -16, 0)),
            LampArm2=((0, 0, 0), (28, -16, 0)))
-    m.pose("work", LampStand=((0, 0, 0.04), (0, 0, 60)))
+    m.pose("work", LampStand=((0, 0, 0), (0, 0, 60)))
     m.pose("off", LampStand=((0, 0, -0.08), (-12, 14, 0)))
     m.pose("crouch", LampStand=((0, 0, -0.18), (0, 0, 0)))
     m.pose("stumble", LampStand=((0, -0.10, 0.04), (16, 18, 0)))

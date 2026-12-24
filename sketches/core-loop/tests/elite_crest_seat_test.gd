@@ -3,6 +3,7 @@ extends SceneTree
 # The crest of an elite stands on its machine: every built kind names a place for it, the iron that carries it goes
 # into the machine there, and the crest goes along when that part moves.
 # --plant-no-seat takes the place away from one kind. --plant-in-the-air leaves every crest on the body's middle axis.
+# --plant-in-the-screw puts the burrower's crest so near that its screw turns through it.
 
 const Game := preload("res://src/game.gd")
 const Yard := preload("res://src/dev/yard.gd")
@@ -20,10 +21,15 @@ const FOOT := Vector2(0.27, 0.30)
 const SAME_SPOT := 0.15
 const TOUCH := 0.05
 const AT := Vector2(-45.0, -26.0)
+# Its crest stands on the collar, and the screw and the head turn and tilt beside it.
+const SCREW := "burrower"
+const SCREW_BONE := "BurrowMarker"
+const NEAR_SCREW := [SCREW_BONE, -0.55, 0.34, -1.78]
 
 var t := T.new("elite_crest_seat_test")
 var no_seat := T.plant_active("--plant-no-seat")
 var in_the_air := T.plant_active("--plant-in-the-air")
+var in_the_screw := T.plant_active("--plant-in-the-screw")
 var game
 
 
@@ -58,9 +64,13 @@ func _boot() -> void:
 func _run() -> void:
 	if no_seat:
 		MachineBody.stock("anchor_crew").table.erase("crest")
+	if in_the_screw:
+		MachineBody.stock(SCREW).table.crest = NEAR_SCREW
 	await _boot()
 	for kind: String in MachineBody.BUILT:
 		await _stands(kind)
+	for affix: String in Elite.biome_ids(2):
+		await _clear_of_the_screw(affix)
 	game.free()
 	quit(t.verdict())
 
@@ -70,10 +80,15 @@ func _stands(kind: String) -> void:
 		enemy.queue_free()
 	await _frames(3)
 	var unit = game.combat.spawn_enemy(kind, game.ctx.terrain.drop_point(AT.x, AT.y, 1.25))
+	var machine = unit.machine
+	# Up to its first steps a machine has no enemy to follow and only stands there.
+	for i in 30:
+		if machine.enemy != null:
+			break
+		await physics_frame
 	unit.set_physics_process(false)
 	await _frames(2)
 	unit.apply_elite_cue(AFFIX, 1)
-	var machine = unit.machine
 	var seat: Node3D = machine.crest_seat()
 	if not t.check("%s says where its crest stands" % kind, seat != null):
 		return
@@ -85,6 +100,8 @@ func _stands(kind: String) -> void:
 	await _frames(2)
 	t.check("%s: the foot of the crest is on its place" % kind, crown.global_position.distance_to(seat.global_position) < 0.01,
 		"%.2f m off" % crown.global_position.distance_to(seat.global_position))
+	# Its owner stands still here, so nobody else wakes the body when it is far from the ball.
+	machine.set_physics_process(true)
 	var ahead: Vector3 = machine.global_basis * Vector3.FORWARD
 	t.check("%s: at rest the crest points where the machine points" % kind, crown.global_basis.z.normalized().dot(ahead.normalized()) > 0.95)
 	for i in 60:
@@ -112,6 +129,66 @@ func _stands(kind: String) -> void:
 	unit.apply_elite_cue("")
 	await _frames(2)
 	t.check("%s: nothing of it is left when the crest is gone" % kind, machine.skeleton.find_child("OnCrest*", false, false) == null)
+
+
+# In every pose of the machine, to either side: no edge of a moving part goes through a face of the crest, nor the other way.
+func _clear_of_the_screw(affix: String) -> void:
+	for enemy in get_nodes_in_group("enemy"):
+		enemy.queue_free()
+	await _frames(3)
+	var unit = game.combat.spawn_enemy(SCREW, game.ctx.terrain.drop_point(AT.x, AT.y, 1.25))
+	unit.set_physics_process(false)
+	await _frames(2)
+	unit.apply_elite_cue(affix, 1)
+	unit.step_affix_rig(0.0)
+	var machine = unit.machine
+	machine.set_physics_process(false)
+	var bones: Skeleton3D = machine.skeleton
+	var foot := bones.find_bone(SCREW_BONE)
+	var on_foot: Transform3D = (bones.global_transform * bones.get_bone_global_pose(foot)).affine_inverse() * (machine.crest_seat().get_node("CrestHold") as Node3D).global_transform
+	var crown := unit.elite_cue().get_node("AffixCrown") as MeshInstance3D
+	var crest_faces := crown.mesh.get_faces()
+	var crest := TriangleMesh.new()
+	crest.create_from_faces(crest_faces)
+	var crest_edges := _edges(crest_faces)
+	var parts := {}
+	for bone in bones.get_bone_count():
+		var body := _faces_of(machine.skin, bone)
+		var faces := body.get_faces()
+		if bone != foot and not faces.is_empty():
+			parts[bone] = [body, _edges(faces), bones.get_bone_global_rest(bone)]
+	var row: Dictionary = MachineBody.stock(SCREW)
+	var through := []
+	for pose: String in row.poses:
+		for i in bones.get_bone_count():
+			bones.set_bone_pose_position(i, row.origins[i] + row.into[i] * row.poses[pose][0][i])
+			bones.set_bone_pose_rotation(i, row.into[i] * row.poses[pose][1][i] * row.own[i])
+		for bone: int in parts:
+			# From the crest's own space to the part as it was built.
+			var over: Transform3D = parts[bone][2] * bones.get_bone_global_pose(bone).affine_inverse() * bones.get_bone_global_pose(foot) * on_foot
+			if _cuts(crest_edges, over, parts[bone][0]) or _cuts(parts[bone][1], over.affine_inverse(), crest):
+				through.append("%s in %s" % [bones.get_bone_name(bone), pose])
+	t.check("%s with %s: nothing goes through the crest in any of its %d poses" % [SCREW, affix, row.poses.size()],
+		parts.size() >= 4 and row.poses.size() >= 30 and through.is_empty(), ", ".join(through))
+
+
+func _edges(faces: PackedVector3Array) -> PackedVector3Array:
+	var seen := {}
+	var out := PackedVector3Array()
+	for i in faces.size():
+		var a := faces[i]
+		var b := faces[i - 2 if i % 3 == 2 else i + 1]
+		if not seen.has([a, b]) and not seen.has([b, a]):
+			seen[[a, b]] = true
+			out.append_array([a, b])
+	return out
+
+
+func _cuts(edges: PackedVector3Array, over: Transform3D, body: TriangleMesh) -> bool:
+	for i in range(0, edges.size(), 2):
+		if not body.intersect_segment(over * edges[i], over * edges[i + 1]).is_empty():
+			return true
+	return false
 
 
 # In the pose it was built in: the irons under the foot plate cut the faces of the part that carries them.
