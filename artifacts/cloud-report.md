@@ -6,7 +6,7 @@ Checkout `bc543c3b` against comparison `accca08c`. 56 tests: 45 green, 10 red, 1
 
 - `harpoon_break` (not on comparison): 9 checks, "smash landed true ..., broken false" for drill_crew, foreman and linker, each at 22.5, 26.0 and 30.0 m/s. Not rerun.
 - `enemy_body_push` (not on comparison): `Solid contact ... (chaser) 180.00 m/s, step 418 travel (0.0, 2.0, 0.0) m`, then `Assertion failed` at `rigid_ball.gd:192`. The test stops with no result line. Same error when run alone.
-- `side_step`: timed out at 600 s; comparison passed (130 checks, 421 s). No failing line. See below.
+- `side_step`: timed out at 600 s in the list; passed alone, 175 checks, 0 script errors, but took 601 s against its own 600 s limit. Comparison has 130 checks, 421 s. No failing line.
 - `landing_shockwave`: script error, previously freed object passed to `_kinds` (test line 166). Passed alone with no error, so intermittent.
 - `archetype_synergies_elevation`: tick 16.000 ms against a 16.0 ms budget. Passed 56/56 alone, so load.
 - `attack_facts_enemy`: no new failing check. `[timeline]` fails on both with a different md5 (here 9e3a0e43, comparison 5e63b7bc). Comparison fails 6, this checkout 3.
@@ -27,6 +27,8 @@ rerun alone mine enemy_body_push exit 1, script errors 1, 43 s:
 ERROR: Solid contact /root/@Node3D@2/@CharacterBody3D@1414 (chaser) shape 0 at (0.024222, 4.379826, -39.84246), 180.00 m/s, step 418 travel (0.0, 2.0, 0.0) m turn 0.00 deg
 SCRIPT ERROR: Assertion failed.
 Thu Dec 24 19:00:42 UTC 2026
+rerun alone mine side_step exit 0, script errors 0, 601 s: side_step_test: PASS (175 checks)
+Thu Dec 24 19:10:43 UTC 2026
 ```
 
 ## result.txt
