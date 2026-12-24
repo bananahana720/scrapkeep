@@ -276,7 +276,7 @@ static func _pack_cell(faces: Array, planes: Array) -> Dictionary:
 
 static func _bounds_distance(bounds: AABB, plane: Dictionary) -> Vector2:
 	var normal: Vector3 = plane["normal"]
-	var centre: float = (bounds.get_center() - plane["at"]).dot(normal)
+	var centre: float = (bounds.get_center() - (plane["at"] as Vector3)).dot(normal)
 	var extent := bounds.size * 0.5
 	var radius := absf(normal.x) * extent.x + absf(normal.y) * extent.y + absf(normal.z) * extent.z
 	return Vector2(centre - radius, centre + radius)
@@ -308,16 +308,16 @@ static func _clip_cell(cell: Dictionary, plane: Dictionary) -> Dictionary:
 	if high <= 0.0001:
 		if plane.get("solid", false):
 			var constrained := cell.duplicate()
-			constrained["planes"] = cell["planes"] + [plane]
+			constrained["planes"] = (cell["planes"] as Array) + [plane]
 			return constrained
 		return cell
-	return _pack_cell(_clip_faces(cell["faces"], plane["at"], plane["normal"]), cell["planes"] + [plane])
+	return _pack_cell(_clip_faces(cell["faces"], plane["at"], plane["normal"]), (cell["planes"] as Array) + [plane])
 
 
 static func subtract_shadow(cell: Dictionary, shadow: Array, hull_boundary := false) -> Array:
 	var planes: Array = shadow if hull_boundary else [shadow.back()] + shadow.slice(0, shadow.size() - 1)
 	for plane: Dictionary in planes:
-		if (not hull_boundary or not plane.get("solid", false)) and (_bounds_distance(cell["bounds"], plane).x >= -0.0001 or _all_outside(cell["vertices"], plane)):
+		if (not hull_boundary or not bool(plane.get("solid", false))) and (_bounds_distance(cell["bounds"], plane).x >= -0.0001 or _all_outside(cell["vertices"], plane)):
 			return [cell]
 	var lit: Array = []
 	var remaining := cell
@@ -331,7 +331,7 @@ static func subtract_shadow(cell: Dictionary, shadow: Array, hull_boundary := fa
 				return [cell]
 			if side.x < -0.0001 and side.y <= 0.0001:
 				continue
-		var outside := _clip_cell(remaining, {"at": plane["at"], "normal": -plane["normal"], "terrain": true, "solid": solid})
+		var outside := _clip_cell(remaining, {"at": plane["at"], "normal": -(plane["normal"] as Vector3), "terrain": true, "solid": solid})
 		if not (outside["faces"] as Array).is_empty():
 			lit.append(outside)
 		if not hull_boundary and _rest_inside(remaining, plane, planes, index + 1):
@@ -398,10 +398,10 @@ static func _rest_inside(cell: Dictionary, plane: Dictionary, later: Array, star
 
 static func face_shadow(origin: Vector3, face: Array) -> Array:
 	var centre := Vector3.ZERO
-	for v in face:
+	for v: Vector3 in face:
 		centre += v
 	centre /= face.size()
-	var normal: Vector3 = ((face[1] as Vector3) - face[0]).cross((face[2] as Vector3) - face[0]).normalized()
+	var normal: Vector3 = ((face[1] as Vector3) - (face[0] as Vector3)).cross((face[2] as Vector3) - (face[0] as Vector3)).normalized()
 	var facing := normal.dot(origin - (face[0] as Vector3))
 	if absf(facing) <= 0.0001:
 		return []
@@ -410,7 +410,7 @@ static func face_shadow(origin: Vector3, face: Array) -> Array:
 	var contact := {"at": face[0], "normal": normal, "terrain": true, "solid": true}
 	var planes: Array = []
 	for i in face.size():
-		normal = ((face[i] as Vector3) - origin).cross((face[(i + 1) % face.size()] as Vector3) - origin).normalized()
+		normal = ((face[i] as Vector3) - origin).cross((face[posmod(i + 1, face.size())] as Vector3) - origin).normalized()
 		if normal.dot(centre - origin) > 0.0:
 			normal = -normal
 		planes.append({"at": origin, "normal": normal, "terrain": true})
@@ -422,19 +422,19 @@ static func convex_faces(points: PackedVector3Array) -> Array:
 	_convex_lock.lock()
 	var faces = _convex_cache.get(points)
 	var key_lock: Mutex = null
-	if faces == null:
+	if typeof(faces) == TYPE_NIL:
 		key_lock = _convex_searching.get(points)
-		if key_lock == null:
+		if not is_instance_valid(key_lock):
 			key_lock = Mutex.new()
 			_convex_searching[points] = key_lock
 	_convex_lock.unlock()
-	if faces != null:
+	if typeof(faces) != TYPE_NIL:
 		return faces
 	key_lock.lock()
 	_convex_lock.lock()
 	faces = _convex_cache.get(points)
 	_convex_lock.unlock()
-	if faces == null:
+	if typeof(faces) == TYPE_NIL:
 		faces = convex_faces_uncached(points)
 		_convex_lock.lock()
 		_convex_cache[points] = faces
@@ -791,14 +791,14 @@ static func _clearance(face: Array, shadow: Array) -> float:
 	var count := face.size()
 	var det := INF
 	for i in count:
-		var before: Vector3 = shadow[(i + count - 1) % count]["normal"]
+		var before: Vector3 = shadow[posmod(i + count - 1, count)]["normal"]
 		var after: Vector3 = shadow[i]["normal"]
 		det = minf(det, absf(contact.dot(before.cross(after))))
 	return CLEAR_MARGIN + 3.0 * SLACK / det if det >= MIN_DET else INF
 
 
 static func _plane_clears(at: Vector3, normal: Vector3, origin: Vector3, face: Array, clearance: float) -> bool:
-	for v in face:
+	for v: Vector3 in face:
 		if (v - at).dot(normal) < clearance or (v - origin).dot(normal) < 0.0:
 			return false
 	return true

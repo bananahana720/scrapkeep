@@ -123,7 +123,7 @@ func _exit_tree() -> void:
 static func read_stones(path: String) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var file := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
-	if file == null:
+	if not is_instance_valid(file):
 		return out
 	for c in file.get_32():
 		file.get_16()
