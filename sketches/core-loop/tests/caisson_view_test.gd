@@ -8,6 +8,7 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const HordeCover := preload("res://src/combat/horde_cover.gd")
 const SINKHOLE := 4
 const OTHER := 4
 
@@ -50,10 +51,6 @@ func _run() -> void:
 	_warden = _game.flow.warden
 	var rig: Node3D = _warden.mount_driver.caisson.rig
 	var figure: Node3D = _warden.get_node("HeroWarden")
-	# The fight has begun and knows his parts.
-	for i in 20:
-		_game.player.reset_to(_middle(figure) + Vector3(0.0, 0.0, -4.0), Vector3.ZERO)
-		await process_frame
 	# Three more parts in his middle, for what somebody else does to a part.
 	var middle := _middle(figure)
 	for i in 3:
@@ -109,6 +106,9 @@ func _run() -> void:
 # The ball is held behind him, so that he stands in its view.
 func _hide(case: String) -> void:
 	for i in 240:
+		# The fight lists all parts anew twice a second. These are none that open round the ball by themselves.
+		for part in _more:
+			part.remove_from_group(HordeCover.HULL_GROUP)
 		_game.player.reset_to(_middle(_warden.get_node("HeroWarden")) + Vector3(0.0, 0.0, -4.0), Vector3.ZERO)
 		_game.ctx.camera.snap(Vector3.FORWARD, 0.0)
 		await process_frame
