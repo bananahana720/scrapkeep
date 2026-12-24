@@ -18,7 +18,10 @@ const SPEEDS := [8.0, 14.0, 22.0]
 const FLOOR := Vector3(0.0, 90.0, 0.0)
 const AHEAD := 6.9
 
-const KEPT := 0.85
+# Of the speed a ball has there that met nothing: the ground alone slows it a little.
+const KEPT := 0.97
+# A ram of 14 m/s leaves with at least 11.
+const LEAVES := 11.0 / 14.0
 # Half its foot: what stands on it is as wide. A hand of the ball may reach over its edge.
 const FOOT_HALF := 1.9
 const TOUCHES := 0.15
@@ -59,16 +62,17 @@ func _run() -> void:
 		var swung := {}
 		var costs := {}
 		for speed in SPEEDS:
+			var free := await _rolls_free(speed)
 			for open in [false, true]:
 				for row in ROWS:
 					var got := await _roll(speed, open, row[1], row[2])
 					var name := "%d Hz, %s, %s, %.0f m/s" % [hz, row[0], "open" if open else "shut", speed]
-					var said := "slowest %.1f, after it %.1f, %.1f of that ahead, %d rams, %.1f %% of its health, swung %.0f degrees" % [got.slowest, got.after, got.along, got.rams, got.cost * 100.0, rad_to_deg(got.swung)]
+					var said := "%.1f with nothing there, met it at %.1f, slowest %.1f, after it %.1f, %.1f of that ahead, %d rams, %.1f %% of its health, swung %.0f degrees" % [free, got.met, got.slowest, got.after, got.along, got.rams, got.cost * 100.0, rad_to_deg(got.swung)]
 					if row[2]:
 						print("     %s: %s" % [name, said])
 						continue
-					t.check(name + ": the ball rolls on the way it went", got.slowest >= speed * KEPT and got.along >= speed * KEPT, said)
-					t.check(name + ": and it is hit once, if that was a ram", got.rams == (1 if speed >= player.tuning.tier_cruise() * 0.55 else 0) and got.hurt == 0, said)
+					t.check(name + ": the ball rolls on the way it went", minf(got.slowest, got.along) >= maxf(free * KEPT, speed * LEAVES), said)
+					t.check(name + ": and it is hit once, if that was a ram", got.rams == (1 if got.met >= player.tuning.tier_cruise() * 0.55 else 0) and got.hurt == 0, said)
 					t.check(name + ": and it rolls past beside the machine, not through it", got.gap >= -TOUCHES, "%.2f m between them, it moved %.1f m" % [got.gap, got.moved])
 					costs["%s %.0f %s" % [row[0], speed, open]] = got.cost
 					swung[row[0] + str(open)] = swung.get(row[0] + str(open), []) + [got.swung]
@@ -101,9 +105,21 @@ func _over(at: Vector3, high: float) -> Vector3:
 	return Vector3(at.x, FLOOR.y + high, at.z)
 
 
+func _ticks(speed: float) -> int:
+	var hz := Engine.physics_ticks_per_second
+	return int(1.4 * 9.0 / speed * hz) + hz / 4
+
+
+# The same roll with no machine there: what the ground leaves of its speed.
+func _rolls_free(speed: float) -> float:
+	player.reset_to(_over(FLOOR + Vector3(0.0, 0.0, AHEAD + 7.0), 1.05), Vector3.FORWARD * speed)
+	for i in _ticks(speed):
+		await physics_frame
+	return player.planar_velocity().length()
+
+
 # One roll at it. The machine looks along +z and stands still; into its body the ball comes from the side.
 func _roll(speed: float, open: bool, beside: float, body: bool) -> Dictionary:
-	var hz := Engine.physics_ticks_per_second
 	var way := Vector3.RIGHT if body else Vector3.FORWARD
 	var from := FLOOR + (Vector3(-9.0, 0.0, beside) if body else Vector3(beside, 0.0, AHEAD + 7.0))
 	player.reset_to(_over(FLOOR + Vector3(-50.0, 0.0, 0.0), 1.05))
@@ -128,22 +144,24 @@ func _roll(speed: float, open: bool, beside: float, body: bool) -> Dictionary:
 		await physics_frame
 	player.reset_to(_over(from, 1.05), way * speed)
 	var had: float = rogue.hp
-	var before := speed
+	var met := 0.0
 	var slowest := INF
 	var after := Vector3.ZERO
 	var swung := 0.0
 	var gap := INF
 	var stood: Vector3 = rogue.global_position
-	for i in int(1.4 * 9.0 / speed * hz) + hz / 4:
+	for i in _ticks(speed):
 		await physics_frame
 		var v: Vector3 = player.planar_velocity()
+		if met == 0.0 and rogue.hanging_leaf().out > 0.0:
+			met = v.length()
 		slowest = minf(slowest, v.length())
 		after = v
 		swung = maxf(swung, rogue.hanging_leaf().out)
 		var at: Vector3 = rogue.global_transform.orthonormalized().affine_inverse() * player.ball_position()
 		var half: float = FOOT_HALF * rogue.site_scale
 		gap = minf(gap, Vector2(maxf(0.0, absf(at.x) - half), maxf(0.0, absf(at.z) - half)).length() - 1.0)
-	var out := {"before": before, "slowest": slowest, "after": after.length(), "along": after.dot(way), "cost": (had - rogue.hp) / rogue.max_hp, "hp": rogue.max_hp,
+	var out := {"met": met, "slowest": slowest, "after": after.length(), "along": after.dot(way), "cost": (had - rogue.hp) / rogue.max_hp, "hp": rogue.max_hp,
 		"rams": rams.size(), "hurt": hurt.size(), "swung": swung, "gap": gap, "moved": rogue.global_position.distance_to(stood)}
 	player.struck.disconnect(struck)
 	rogue.free()
