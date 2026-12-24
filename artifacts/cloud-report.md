@@ -5,7 +5,7 @@ import not clean: the second import pass crashed (SIGABRT), no stamp written, 49
 Start commit accca08cc2be6d291ac7defe0474e8c4c7a13ea2. No game file changed, nothing repaired.
 The native horde_stepper library did not load (needs GLIBC_2.43), so crowd tests ran the slower script path.
 
-So far: 10 green, 7 red, 12 not run yet.
+So far: 21 green, 8 red, 0 not run yet.
 
 | group | test | result | exit | seconds |
 |---|---|---|---|---|
@@ -26,18 +26,18 @@ So far: 10 green, 7 red, 12 not run yet.
 | 2 | impact_families_test | RED | 1 | 47 |
 | 2 | impact_roster_test | green | 0 | 6 |
 | 2 | horde_correctness_regression_test | green | 0 | 52 |
-| 3 | bake_warm_test | not run yet | | |
-| 3 | first_warm_test | not run yet | | |
-| 3 | first_draws_test | not run yet | | |
-| 3 | spawn_warm_test | not run yet | | |
-| 3 | look_after_warm_test | not run yet | | |
-| 3 | ink_outline_test | not run yet | | |
-| 3 | near_lens_test | not run yet | | |
-| 3 | paint_keep_test | not run yet | | |
-| 3 | spine_event_kinds_test | not run yet | | |
-| 3 | test_batch_reset_test | not run yet | | |
-| 3 | line_director_test | not run yet | | |
-| 3 | world_director_test | not run yet | | |
+| 3 | bake_warm_test | green | 0 | 22 |
+| 3 | first_warm_test | green | 0 | 20 |
+| 3 | first_draws_test | green | 0 | 24 |
+| 3 | spawn_warm_test | green | 0 | 18 |
+| 3 | look_after_warm_test | green | 0 | 22 |
+| 3 | ink_outline_test | RED | 0 | 22 |
+| 3 | near_lens_test | green | 0 | 47 |
+| 3 | paint_keep_test | green | 0 | 82 |
+| 3 | spine_event_kinds_test | green | 0 | 0 |
+| 3 | test_batch_reset_test | green | 0 | 29 |
+| 3 | line_director_test | green | 0 | 9 |
+| 3 | world_director_test | green | 0 | 4 |
 
 ## Failing lines
 
@@ -107,5 +107,11 @@ enemy_clips_test: FAIL (2 of 380 checks)
 [the Warden sheds its own collar on a posture break]  -> FAIL
 [the falling roof keeps its warning while the crew sheds its tools]  -> FAIL
 impact_families_test: FAIL (2 of 47 checks)
+```
+
+### ink_outline_test
+
+```
+SCRIPT ERROR: Invalid call. Nonexistent 'bool' constructor.
 ```
 
