@@ -30,6 +30,9 @@ const LAMP_OUT_S := 0.4
 # names the way before any lamp does: round goes in, pointed goes high.
 const ROUND_CROWN: Array[Vector2] = [Vector2(15, 9), Vector2(13.9, 12.4), Vector2(10.6, 15.4), Vector2(5.7, 17.3), Vector2(0, 18)]
 const POINTED_CROWN: Array[Vector2] = [Vector2(15, 9), Vector2(11.25, 13.5), Vector2(7.5, 18), Vector2(3.75, 22.5), Vector2(0, 27)]
+# Metres of water over the bowl's middle. The ball rolls on the floor, and a player who looks up at
+# the Warden brings the lens down to it: deeper water would stand over the lens and tint the whole cave.
+const POOL_DEEP := 0.9
 
 # A row of dark iron bars lies in the floor from the plate to each mouth, a glass arrow on every one. A
 # blow on the plate runs along it: bar after bar jumps and its arrow lights, up to the mouth.
@@ -60,6 +63,7 @@ var deck := Deck.new()
 var flash := 0.0
 var level := 0.0
 var full := 0.0
+var _seen_through := {}
 var dark := -1.0
 var falls := []
 var _box := BoxMesh.new()
@@ -92,7 +96,7 @@ func build(centre: Vector3, ways: Array, terrain, bowl: Vector2) -> void:
 	wet.albedo_color.a = 0.29
 	water = _disc(bowl.x - 0.5, 0.06, wet)
 	water.name = "Pool"
-	full = bowl.y - 0.4
+	full = minf(bowl.y - 0.4, POOL_DEEP)
 	water.position.y = full
 	level = full
 	for i in 7:
@@ -435,11 +439,24 @@ func _lamp(at: Vector3, tall: bool, label: String) -> MeshInstance3D:
 	post.name = label + str(get_child_count())
 	add_child(post)
 	Paint.apply_paint(post)
+	_fade_at_lens(post.find_child("Base", true, false) as MeshInstance3D)
 	var glass := post.find_child("Lamp", true, false) as MeshInstance3D
 	post.global_position = at - glass.position
 	glass.material_override = _glow
 	glass.scale *= 2.8
 	return glass
+
+
+# The lens passes close by the posts, and a hat there would hide the ball.
+func _fade_at_lens(view: MeshInstance3D) -> void:
+	for i in view.mesh.get_surface_count():
+		var paint := view.get_active_material(i) as BaseMaterial3D
+		if paint == null:
+			continue
+		if not _seen_through.has(paint):
+			_seen_through[paint] = paint.duplicate()
+			Palette.fade_scenery(_seen_through[paint])
+		view.set_surface_override_material(i, _seen_through[paint])
 
 
 func drain(left: int) -> void:
