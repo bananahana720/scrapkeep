@@ -174,6 +174,9 @@ func _hint(hz: int) -> void:
 		# He opens the fight once the player's own view has met him, so it rests on him like the test's lens.
 		_look(true)
 		_game.ctx.camera.cam.global_transform = _eye.global_transform
+		if i == 2 * hz:
+			# His card is on the screen for two seconds. No frame passes here, so it is put away by hand.
+			_game.presentation.flourish.stop_all()
 		_step(hz)
 		var warning: bool = _boss.active_hazards().any(func(h): return not h.is_live())
 		warned += 1.0 / hz if warning else 0.0
