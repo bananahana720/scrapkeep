@@ -64,6 +64,8 @@ const FLIGHT_MOST_S := 7.0
 # So long after it left the ground the ball should be back on it, the throw itself included: after a deep fall the flight gets
 # shorter, if it can.
 const BACK_S := 9.6
+# After so long in the air there is no time left to roll away from a deck for a flatter arc.
+const ROOM_UNTIL_S := 3.2
 const SLOPE_M := 4.0
 const SOLVE_ROUNDS := 8
 const SOLVE_GAIN := 1.25
@@ -175,6 +177,8 @@ var _others_near := false
 # A place that can be reached, but where the ball would come down slowly.
 var _second_best := Vector3.INF
 var _second_lands := 0.0
+# A place that only a flight beyond that time reaches: it goes after every other deck but the landmark's.
+var _late := Vector3.INF
 # The deck the ball rolls away from to make room, if it does.
 var _too_close := Vector3.INF
 var _hung := 0.0
@@ -454,6 +458,7 @@ func _rank(ball: Vector3, velocity: Vector3, facing: Vector3) -> void:
 	passed.sort()
 	last.sort()
 	_second_best = Vector3.INF
+	_late = Vector3.INF
 	_ranked = _spread(ahead)
 	_ahead = _ranked.size()
 	_hidden_ahead = _ahead > 0
@@ -506,6 +511,8 @@ func _look(ball: Vector3, velocity: Vector3) -> bool:
 				return false
 			if _second_best.is_finite() and _try(ball, velocity, _second_best, 0.0):
 				return true
+			if _late.is_finite() and _try(ball, velocity, _late, 0.0, true):
+				return true
 			if _others_near and _rolls == 0:
 				_ranked.clear()
 				return false
@@ -518,12 +525,14 @@ func _look(ball: Vector3, velocity: Vector3) -> bool:
 	_ahead -= TRIES_A_TICK
 	_onward_left -= TRIES_A_TICK
 	_spared_left -= TRIES_A_TICK
-	return _ranked.is_empty() and not _makes_room() and _second_best.is_finite() and _try(ball, velocity, _second_best, 0.0)
+	if not _ranked.is_empty() or _makes_room():
+		return false
+	return _second_best.is_finite() and _try(ball, velocity, _second_best, 0.0) or _late.is_finite() and _try(ball, velocity, _late, 0.0, true)
 
 
 # Only a slow arc was found. Once in each catch the ball stops looking and rolls away from that deck.
 func _makes_room() -> bool:
-	if not _second_best.is_finite() or _second_lands >= LANDS_SLOW or _in_shaft or _rolls == ROLLS or _too_close.is_finite():
+	if not _second_best.is_finite() or _second_lands >= LANDS_SLOW or _in_shaft or _rolls == ROLLS or _too_close.is_finite() or _aloft > ROOM_UNTIL_S:
 		return false
 	_too_close = _second_best
 	_ranked.clear()
@@ -632,7 +641,7 @@ func _throw(delta: float, ball: Vector3, velocity: Vector3) -> Vector3:
 	return _drive(delta, ball, velocity)
 
 
-func _try(ball: Vector3, velocity: Vector3, place: Vector3, least: float) -> bool:
+func _try(ball: Vector3, velocity: Vector3, place: Vector3, least: float, late := false) -> bool:
 	var from := ball.y + _up * THROW_LONG_S * 0.5
 	var far := Vector2(place.x - ball.x, place.z - ball.z).length()
 	var times := _times(place.y - from, far)
@@ -649,6 +658,9 @@ func _try(ball: Vector3, velocity: Vector3, place: Vector3, least: float) -> boo
 		_left = clampf(first.distance_to(velocity) / THROW_ACCEL, THROW_SHORT_S, THROW_LONG_S)
 		_aim = _solve(ball, velocity, first, SOLVE_ROUNDS)
 		if _clear(ball, velocity):
+			if seconds > times.y and not late:
+				_late = place if not _late.is_finite() else _late
+				continue
 			if _lands_along() >= least and (least == 0.0 or not _step_ahead()):
 				return true
 			if not _second_best.is_finite():

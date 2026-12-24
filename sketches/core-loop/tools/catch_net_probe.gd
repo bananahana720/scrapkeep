@@ -281,7 +281,7 @@ func _sample(player: PlayerBall) -> Dictionary:
 		# The net has seen it roll here.
 		net.step(1.0 / hz, off + Vector3.UP * Tuning.RADIUS, way * speed, way)
 	next += 1
-	return {"off": off, "player": player, "net": net, "way": way, "ticks": 0, "throws": 0, "rolled": 0, "still": 0, "through": [], "turns": turns,
+	return {"off": off, "player": player, "net": net, "way": way, "ticks": 0, "left": 0, "throws": 0, "rolled": 0, "still": 0, "through": [], "turns": turns,
 		"start": [hz, next, start.x, start.z, speed, rad_to_deg(angle), fall],
 		"held": rad_to_deg(way.signed_angle_to(held, Vector3.UP)) if held != Vector3.ZERO else null}
 
@@ -456,10 +456,10 @@ func _done(trial: Dictionary) -> bool:
 		result = "timeout"
 	if result != "":
 		# Hz, sample, start x/z, planar speed, heading degrees, fall speed, outcome,
-		# throws, seconds, final planar speed, final x/y/z, net state, final velocity x/z,
+		# throws, seconds since it last stood on a deck, final planar speed, final x/y/z, net state, final velocity x/z,
 		# degrees from the first way to the held stick (null without one), whether the deck leads on, planar speed a
 		# second after the ball came down. The speed at the touch itself can be read before or after the impact.
-		var line: Array = trial.start + [result, trial.throws, float(trial.ticks) / hz,
+		var line: Array = trial.start + [result, trial.throws, float(trial.ticks - trial.left) / hz,
 			player.state.planar_speed(), p.x, p.y, p.z, net.state, v.x, v.z, trial.held, _leads_on(p)]
 		if result != "deck":
 			print("DROP ", JSON.stringify(line + [player.state.planar_speed()]))
@@ -489,6 +489,8 @@ func _done(trial: Dictionary) -> bool:
 	if sides:
 		_watch_drawn(trial, p)
 	trial.still = trial.still + 1 if sides and v.length() < STILL_MPS else 0
+	if trial.throws == 0 and player.state.on_floor() and terrain.height(p.x, p.z) > terrain.map().sky_below():
+		trial.left = trial.ticks
 	trial.rolled = trial.rolled + 1 if player.state.on_floor() and terrain.height(p.x, p.z) > terrain.map().sky_below() else 0
 	if trial.turns != null and trial.ticks % (hz * TURNS_S) == 0:
 		player.drive_basis = Basis(Vector3.UP, trial.turns.randf_range(0.0, TAU))

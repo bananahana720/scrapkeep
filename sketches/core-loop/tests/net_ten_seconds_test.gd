@@ -4,7 +4,7 @@ extends SceneTree
 # The net never keeps a ball long: from any fall it is back on a deck after at most two throws and 10 seconds.
 #   - from everywhere under both parks, out to 60 m beyond their edges, slow and fast, at 60, 90 and 120 Hz. There the clock
 #     starts where the ball falls through the net's height;
-#   - off the edges of the Islands' decks, with a jump or without and with any steering. There it starts at the edge.
+#   - off the edges of the Islands' decks, with a jump or without and with any steering. There it starts where the ball last stood on a deck.
 # tests/crown_falls_test.gd asks the same of the Crown's edges.
 
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
