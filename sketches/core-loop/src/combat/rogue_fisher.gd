@@ -16,7 +16,7 @@ const Leaf := preload("res://src/combat/rival_leaf.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 
 const FISH := {
-	"leap_beats": 4.0, "beside": 15.0, "level": 5.0, "tries": 8, "looks": 3, "gave_up_beats": 1.5, "ahead": 12.0, "ahead_s": 1.2, "ahead_max": 34.0, "leap_max": 62.0, "leap_long": 78.0, "leap_speed": 37.0, "clears": 3.0, "comes_in_low": 0.6, "leap_longest": 3.6,
+	"leap_beats": 4.0, "beside": 15.0, "level": 5.0, "too_high": 8.0, "down": [15.0, 25.0, 38.0], "down_ways": 12, "tries": 8, "looks": 3, "gave_up_beats": 1.5, "ahead": 12.0, "ahead_s": 1.2, "ahead_max": 34.0, "leap_max": 62.0, "leap_long": 78.0, "leap_speed": 37.0, "clears": 3.0, "comes_in_low": 0.6, "leap_longest": 3.6,
 	"view_metres": [18.0, 26.0, 36.0], "view_degrees": [35.0, 48.0, 24.0], "stays_off": 32.0, "shortest": 8.0,
 	"cast_beats": 3.0, "fly_beats": 1.0, "cast_radius": 5.5, "stuck_beats": 7.0, "swerve": 8.0, "grab": 6.0, "rope_height": 5.0, "snag": 5.0, "low_half": 0.45,
 	"rope": 12.0, "tow_seconds": 3.5, "tow_longest": 7.0, "close": 4.0, "sling_beats": 3.0, "sling_ahead": 1.0, "reel": 2.0, "reel_max": 40.0, "skid": 5.0, "slack_speed": 3.0, "slack_seconds": 1.4,
@@ -135,10 +135,15 @@ var _lamp: MeshInstance3D
 var _lamp_lit := 0.0
 var _tilt := 0.0
 var _tilt_way := Vector3.FORWARD
+# Up on a rock: the places down it has still to ask about, and whether it found none.
+var _down: Array[Vector3] = []
+var _no_way_down := false
 
 
 func _begin(next: int) -> void:
 	act = next as Act
+	_down.clear()
+	_no_way_down = false
 	if next in [Act.CAST, Act.LIFT, Act.OPEN, Act.SLUMP]:
 		_went = false
 	_enter(int(READS[next]))
@@ -319,11 +324,25 @@ func _step_leap(delta: float) -> void:
 		_look_in -= delta
 		if (is_on_floor() or _clock > beat()) and _look_in <= 0.0:
 			_is_ahead = false
-			var spot := landing_spot()
-			if not spot.is_finite():
-				spot = stand_ahead()
-				_is_ahead = spot.is_finite()
-				_flight_s = 0.0 if _is_ahead else _flight_s
+			var spot := Vector3.INF
+			if _down.is_empty():
+				spot = landing_spot()
+				if not spot.is_finite():
+					spot = stand_ahead()
+					_is_ahead = spot.is_finite()
+					_flight_s = 0.0 if _is_ahead else _flight_s
+				if not spot.is_finite() and is_perched():
+					_down = ways_down()
+			if not _down.is_empty():
+				# One place a step: asking whether a ball rolls there costs too much to ask them all at once.
+				var want: Vector3 = _down.pop_front()
+				if ball_can_come(want, _ball()):
+					spot = want
+					_flight_s = 0.0
+					_down.clear()
+				elif not _down.is_empty():
+					_whirl()
+					return
 			if not spot.is_finite() and is_left_behind() and not _can_catch_up():
 				_slump()
 				return
@@ -336,6 +355,11 @@ func _step_leap(delta: float) -> void:
 			elif _looked >= int(FISH.looks):
 				# Nowhere to go that the player would see: it lets the hook hang, then throws from where it stands.
 				_looked = 0
+				if is_perched():
+					# No way down: it hangs there, and looks again after a while.
+					_slump()
+					_no_way_down = true
+					return
 				_gave_up = float(FISH.gave_up_beats) * beat()
 				# It has just looked: no second search before the throw.
 				_went = true
@@ -352,6 +376,9 @@ func _step_leap(delta: float) -> void:
 		return
 	if not started:
 		_begin(Act.STAND)
+	elif is_perched():
+		# Up there no ball gets to it: it winds nothing up and is off again.
+		_begin(Act.LEAP)
 	elif not ball_in_reach():
 		# A ball that keeps rolling away gets the next throw from behind, ahead of where it rolls.
 		if can_throw_after():
@@ -446,6 +473,11 @@ func _step_aim(delta: float) -> void:
 	if is_left_behind():
 		_slump()
 		return
+	if is_perched():
+		_hook_at = Vector3.INF
+		_gave_up = 0.0
+		_begin(Act.LEAP)
+		return
 	if _gave_up > 0.0:
 		_gave_up -= delta
 		_hook_at = Vector3.INF
@@ -491,7 +523,10 @@ func _slump() -> void:
 func _step_slump(delta: float) -> void:
 	_move(delta, Vector3.ZERO)
 	_tilt_way = -_flat_to_ball().normalized()
-	if not is_left_behind():
+	if _no_way_down:
+		if _clock >= _beat_of(FISH.slump_beats):
+			_begin(Act.LEAP)
+	elif not is_left_behind():
 		_begin(Act.AIM if ball_in_reach() and not _unseen() else Act.LEAP)
 	elif _clock >= _beat_of(FISH.slump_beats) and (_can_catch_up() or stand_ahead().is_finite()):
 		_begin(Act.LEAP)
@@ -533,7 +568,7 @@ func _spot_in(seconds: float, reach: float) -> Vector3:
 	var tried := 0
 	for want in _places_around(ball, cam):
 		var spot := _within(want, reach)
-		if seconds_over(spot, seconds) > seconds + 0.01 or shut_out(spot):
+		if seconds_over(spot, seconds) > seconds + 0.01 or shut_out(spot) or _is_too_high(spot, ball):
 			continue
 		if not View.shows(cam, from, ball, spot) or not View.unhidden(cam, from, spot + Vector3.UP * half_height):
 			continue
@@ -553,6 +588,31 @@ func _spot_in(seconds: float, reach: float) -> Vector3:
 		if faults == 0.0:
 			break
 	return best
+
+
+# On a rock high over the ball, where no ball rolls to it.
+func is_perched() -> bool:
+	return _is_too_high(global_position, _ball()) and not ball_can_come(global_position, _ball())
+
+
+func _is_too_high(spot: Vector3, ball: Vector3) -> bool:
+	return spot.y - half_height - ball.y > float(FISH.too_high)
+
+
+# Places round the ball to come down on from up there, seen or not: whatever is better than a rock.
+# The nearer ring first, and on each the nearest to it first. Which of them a ball rolls to is not asked here.
+func ways_down() -> Array[Vector3]:
+	var ball := _ball()
+	var ways: Array[Vector3] = []
+	for metres in FISH.down:
+		var ring: Array[Vector3] = []
+		for i in int(FISH.down_ways):
+			var spot := _on_ground(ball + Vector3.FORWARD.rotated(Vector3.UP, TAU * i / float(FISH.down_ways)) * float(metres))
+			if not _is_too_high(spot, ball) and _gets_to(spot) and not shut_out(spot):
+				ring.append(spot)
+		ring.sort_custom(func(a, b): return global_position.distance_squared_to(a) < global_position.distance_squared_to(b))
+		ways.append_array(ring)
+	return ways
 
 
 # The places it would like, best first.
