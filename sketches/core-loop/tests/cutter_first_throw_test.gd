@@ -82,7 +82,9 @@ func _roll_on(speed := SPEED) -> void:
 	game.player.set_velocity_now((way - out * clampf(off * 0.3, -0.6, 0.6)).normalized() * speed)
 
 
+# Late in a stage every cutter counts as grown, and all the cases together take that long.
 func _spawn(at: Vector3):
+	game.world.director.stage_time = 0.0
 	for enemy in get_nodes_in_group("enemy"):
 		enemy.queue_free()
 	return game.combat.spawn_enemy("line_cutter", at)
