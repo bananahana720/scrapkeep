@@ -1342,6 +1342,7 @@ static func _build_recess(site: Node3D, sz: Vector3, sink: float, back_pos: Vect
 			var post := _make_instance(post_path)
 			if post != null:
 				post.name = "RecessTimberPost"
+				_dress_rock(post)
 				post.position = Vector3(side * (room_w * 0.45), -sink, -0.35)
 				recess.add_child(post)
 
