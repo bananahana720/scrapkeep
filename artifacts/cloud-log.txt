@@ -586,3 +586,56 @@ WARNING: ACE music: missing /home/user/scrapkeep/sketches/core-loop/assets/music
          [3] park_transport (res://src/presentation/audio.gd:4498)
          [4] _physics_process (res://src/world/world.gd:1401)
 
+FAIL sketches/core-loop res://tests/bot_fairness_test.gd exit=1 1416.0s
+failing lines:
+  >> the test exited with code 1
+  >> ERROR: Parameter "material" is null.
+  >> [unplanted F2 is measured (hull lost at cruise and slow) and on the passing side] stop_tax 1.662, slow 149.2 hull / 442.35 s, fast 30.0 hull / 147.81 s -> FAIL
+  >> [fast_tax leaves F1 within 0.15] planted 0.718, unplanted 1.0 -> FAIL
+last 40 lines:
+[scrap seed 40301 record carries fairness] 1 rows in /home/user/scrapkeep/artifacts/local/suite/bot_fairness_test/godot/app_userdata/core-loop/bot-fairness-19361/scrap-40301/bots.ndjson -> PASS
+[scrap seed 40302 child ran] exit 0, timeout false -> PASS
+[scrap seed 40302 record carries fairness] 1 rows in /home/user/scrapkeep/artifacts/local/suite/bot_fairness_test/godot/app_userdata/core-loop/bot-fairness-19361/scrap-40302/bots.ndjson -> PASS
+[scrap seed 40303 child ran] exit 0, timeout false -> PASS
+[scrap seed 40303 record carries fairness] 1 rows in /home/user/scrapkeep/artifacts/local/suite/bot_fairness_test/godot/app_userdata/core-loop/bot-fairness-19361/scrap-40303/bots.ndjson -> PASS
+[scrap seed 40304 child ran] exit 0, timeout false -> PASS
+[scrap seed 40304 record carries fairness] 1 rows in /home/user/scrapkeep/artifacts/local/suite/bot_fairness_test/godot/app_userdata/core-loop/bot-fairness-19361/scrap-40304/bots.ndjson -> PASS
+plain (pooled 4 seeds): {"fast_hull":30.0,"fast_s":147.81,"fast_scrap":0.0,"first_hit":{"s1":{"contact":true,"first_hit_s":12.65,"hit":true,"opened_by_hit":false},"s2":{"contact":false,"first_hit_s":null,"hit":false,"opened_by_hit":false}},"hit_sources":{"chaser":8.6,"hooker":5.0,"lobber":5.0,"mag_trapper":5.0,"plated_brute":25.0,"warden":105.6,"warden_counter":25.0},"hull":{"contact":0.0,"telegraphed":179.2,"unknown":0.0,"untelegraphed":0.0},"hull_lost":179.2,"pooled_share":1.0,"pooled_stop_tax":1.662,"scrap":{"contact":0.0,"telegraphed":0.0,"unknown":0.0,"untelegraphed":0.0},"scrap_sources":{},"seeds":4,"slow_hull":149.2,"slow_s":442.35,"slow_scrap":0.0,"stop_tax":1.662,"telegraph_share":1.0}
+drain (pooled 4 seeds): {"fast_hull":55.2,"fast_s":147.81,"fast_scrap":0.0,"first_hit":{"s1":{"contact":true,"first_hit_s":12.65,"hit":true,"opened_by_hit":false},"s2":{"contact":false,"first_hit_s":null,"hit":false,"opened_by_hit":false}},"hit_sources":{"chaser":8.6,"drain_plant":116.0,"hooker":5.0,"lobber":5.0,"mag_trapper":5.0,"plated_brute":25.0,"warden":103.4,"warden_counter":25.0},"hull":{"contact":0.0,"telegraphed":177.0,"unknown":0.0,"untelegraphed":116.0},"hull_lost":293.0,"pooled_share":0.604,"pooled_stop_tax":1.439,"scrap":{"contact":0.0,"telegraphed":0.0,"unknown":0.0,"untelegraphed":0.0},"scrap_sources":{},"seeds":4,"slow_hull":237.8,"slow_s":442.35,"slow_scrap":0.0,"stop_tax":1.439,"telegraph_share":0.604}
+fast_tax (pooled 4 seeds): {"fast_hull":96.2,"fast_s":147.81,"fast_scrap":0.0,"first_hit":{"s1":{"contact":true,"first_hit_s":12.65,"hit":true,"opened_by_hit":false},"s2":{"contact":false,"first_hit_s":null,"hit":false,"opened_by_hit":false}},"hit_sources":{"chaser":8.6,"fast_tax_plant":69.9,"hooker":5.0,"lobber":5.0,"mag_trapper":5.0,"plated_brute":25.0,"warden":104.0,"warden_counter":25.0},"hull":{"contact":0.0,"telegraphed":177.6,"unknown":0.0,"untelegraphed":69.9},"hull_lost":247.5,"pooled_share":0.718,"pooled_stop_tax":0.526,"scrap":{"contact":0.0,"telegraphed":0.0,"unknown":0.0,"untelegraphed":0.0},"scrap_sources":{},"seeds":4,"slow_hull":151.4,"slow_s":442.35,"slow_scrap":0.0,"stop_tax":0.526,"telegraph_share":0.718}
+ringless (pooled 4 seeds): {"fast_hull":36.1,"fast_s":147.81,"fast_scrap":0.0,"first_hit":{"s1":{"contact":true,"first_hit_s":0.0,"hit":true,"opened_by_hit":false},"s2":{"contact":false,"first_hit_s":null,"hit":false,"opened_by_hit":false}},"hit_sources":{"chaser":8.6,"hooker":5.0,"lobber":5.0,"mag_trapper":5.0,"plated_brute":25.0,"ringless_plant":6.1,"warden":105.6,"warden_counter":25.0},"hull":{"contact":0.0,"telegraphed":179.2,"unknown":0.0,"untelegraphed":6.1},"hull_lost":185.3,"pooled_share":0.967,"pooled_stop_tax":1.381,"scrap":{"contact":0.0,"telegraphed":0.0,"unknown":0.0,"untelegraphed":0.0},"scrap_sources":{},"seeds":4,"slow_hull":149.2,"slow_s":442.35,"slow_scrap":0.0,"stop_tax":1.381,"telegraph_share":0.967}
+scrap (pooled 4 seeds): {"fast_hull":15.0,"fast_s":144.52,"fast_scrap":75.0,"first_hit":{"s1":{"contact":true,"first_hit_s":12.65,"hit":true,"opened_by_hit":false},"s2":{"contact":false,"first_hit_s":null,"hit":false,"opened_by_hit":false}},"hit_sources":{"chaser":8.6,"lobber":5.0,"plated_brute":30.0,"warden":140.6,"warden_counter":25.0},"hull":{"contact":0.0,"telegraphed":209.2,"unknown":0.0,"untelegraphed":0.0},"hull_lost":209.2,"pooled_share":0.453,"pooled_stop_tax":1.436,"scrap":{"contact":0.0,"telegraphed":0.0,"unknown":0.0,"untelegraphed":253.0},"scrap_sources":{"scrap_plant":253.0},"seeds":4,"slow_hull":194.2,"slow_s":416.12,"slow_scrap":178.0,"stop_tax":4.496,"telegraph_share":1.0}
+unplanted bucket shares of 179.2 hull: {"contact":0.0,"telegraphed":1.0,"unknown":0.0,"untelegraphed":0.0}
+[unplanted lost hull to measure] hull { "telegraphed": 179.2, "untelegraphed": 0.0, "contact": 0.0, "unknown": 0.0 } -> PASS
+[unplanted unknown hull is within the share the mark needs] unknown 0.0 -> PASS
+[unplanted F1 is measured and on the passing side] share 1.0 -> PASS
+[unplanted F2 is measured (hull lost at cruise and slow) and on the passing side] stop_tax 1.662, slow 149.2 hull / 442.35 s, fast 30.0 hull / 147.81 s -> FAIL
+[unplanted F3 is measured and on the passing side] first_hit { "s1": { "contact": true, "first_hit_s": 12.65, "opened_by_hit": false, "hit": true }, "s2": { "contact": false, "first_hit_s": <null>, "opened_by_hit": false, "hit": false } } -> PASS
+[plain baseline measured a stop tax]  -> PASS
+[F1 drops below the line with the drain planted] share 0.604 -> PASS
+[F1 planted reads below unplanted] planted 0.604, unplanted 1.0 -> PASS
+[drain leaves F2 within 50%] planted 1.439, unplanted 1.662 -> PASS
+[drain leaves F3 within 0.5 s] planted 12.65, unplanted 12.65 -> PASS
+[F2 falls below the line with the fast-ball tax] stop_tax 0.526 -> PASS
+[F2 planted reads below unplanted] planted 0.526, unplanted 1.662 -> PASS
+[fast_tax leaves F1 within 0.15] planted 0.718, unplanted 1.0 -> FAIL
+[fast_tax leaves F3 within 0.5 s] planted 12.65, unplanted 12.65 -> PASS
+[F3 drops below the line with the ringless spawn] first_hit { "s1": { "contact": true, "first_hit_s": 0.0, "opened_by_hit": false, "hit": true }, "s2": { "contact": false, "first_hit_s": <null>, "opened_by_hit": false, "hit": false } } -> PASS
+[F3 planted reads below unplanted] planted 0.0, unplanted 12.65 -> PASS
+[ringless leaves F1 within 0.15] planted 0.967, unplanted 1.0 -> PASS
+[ringless leaves F2 within 50%] planted 1.381, unplanted 1.662 -> PASS
+[F1's pooled share drops below the line with the scrap theft planted] pooled 0.453 -> PASS
+[F1's pooled share reads below unplanted] planted 0.453, unplanted 1.0 -> PASS
+[the planted theft is in the scrap record] scrap_sources { "scrap_plant": 253.0 } -> PASS
+[slow and fast scrap sum to the scrap stolen] slow 178.0 + fast 75.0, stolen 253.0 -> PASS
+[slow and fast hull sum to hull_lost] slow 194.2 + fast 15.0, lost 209.2 -> PASS
+[scrap leaves F1 within 0.15] planted 1.0, unplanted 1.0 -> PASS
+[scrap leaves F3 within 0.5 s] planted 12.65, unplanted 12.65 -> PASS
+bot_fairness_test: FAIL (2 of 102 checks)
+
+PASS sketches/core-loop res://tests/bot_park_stage3_break_test.gd exit=0 767.6s
+PASS sketches/core-loop res://tests/dam_rhythm_test.gd exit=0 163.6s
+PASS sketches/core-loop res://tests/w45_exploration_test.gd exit=0 52.4s
+PASS sketches/core-loop res://tests/ending_pictures_test.gd exit=0 64.3s
+PASS sketches/core-loop res://tests/ending_copy_test.gd exit=0 53.1s
+=== end of batch 2 ===
