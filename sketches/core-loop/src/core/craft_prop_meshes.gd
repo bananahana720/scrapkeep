@@ -172,8 +172,8 @@ static func _bevel_box(st: SurfaceTool, center: Vector3, size: Vector3, bevel :=
 	if b <= 0.0001:
 		return
 
-	for sy in [-1.0, 1.0]:
-		for sz in [-1.0, 1.0]:
+	for sy: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
 			var n: Vector3 = (xf.basis * Vector3(0.0, sy, sz)).normalized()
 			_add_quad(st,
 				xf * (center + Vector3(-xi, sy * h.y, sz * zi)),
@@ -181,8 +181,8 @@ static func _bevel_box(st: SurfaceTool, center: Vector3, size: Vector3, bevel :=
 				xf * (center + Vector3(xi, sy * yi, sz * h.z)),
 				xf * (center + Vector3(-xi, sy * yi, sz * h.z)),
 				n, uv_scale)
-	for sx in [-1.0, 1.0]:
-		for sy in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
+		for sy: float in [-1.0, 1.0]:
 			var n: Vector3 = (xf.basis * Vector3(sx, sy, 0.0)).normalized()
 			_add_quad(st,
 				xf * (center + Vector3(sx * xi, sy * h.y, -zi)),
@@ -190,8 +190,8 @@ static func _bevel_box(st: SurfaceTool, center: Vector3, size: Vector3, bevel :=
 				xf * (center + Vector3(sx * h.x, sy * yi, zi)),
 				xf * (center + Vector3(sx * h.x, sy * yi, -zi)),
 				n, uv_scale)
-	for sx in [-1.0, 1.0]:
-		for sz in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
 			var n: Vector3 = (xf.basis * Vector3(sx, 0.0, sz)).normalized()
 			_add_quad(st,
 				xf * (center + Vector3(sx * h.x, -yi, sz * zi)),
@@ -199,9 +199,9 @@ static func _bevel_box(st: SurfaceTool, center: Vector3, size: Vector3, bevel :=
 				xf * (center + Vector3(sx * xi, yi, sz * h.z)),
 				xf * (center + Vector3(sx * xi, -yi, sz * h.z)),
 				n, uv_scale)
-	for sx in [-1.0, 1.0]:
-		for sy in [-1.0, 1.0]:
-			for sz in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
+		for sy: float in [-1.0, 1.0]:
+			for sz: float in [-1.0, 1.0]:
 				var n: Vector3 = (xf.basis * Vector3(sx, sy, sz)).normalized()
 				_add_tri(st,
 					xf * (center + Vector3(sx * h.x, sy * yi, sz * zi)),

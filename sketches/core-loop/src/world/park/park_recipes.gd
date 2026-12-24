@@ -236,7 +236,7 @@ static func ride_frame(row: Dictionary) -> Dictionary:
 
 static func paths(recipe: String, budget: String) -> Dictionary:
 	var out := {"base": GLB_DIR + recipe + ".glb", "shells": []}
-	for shell in [recipe + "_detail1", recipe + "_detail2"]:
+	for shell: String in [recipe + "_detail1", recipe + "_detail2"]:
 		if not SHELLS_LEFT_OUT.has(shell):
 			out["shells"].append(GLB_DIR + shell + ".glb")
 	if budget == "hero_landmark":
@@ -345,7 +345,10 @@ static func surface_lifts(rows: Array) -> Dictionary:
 	var rank := func(i: int) -> float:
 		var liner := 0.0 if String(rows[i].get("element", "")) == "grind_line" else 1.0e9
 		return liner - float(rows[i]["size"][0]) * float(rows[i]["size"][2])
-	order.sort_custom(func(a: int, b: int) -> bool: return rank.call(a) < rank.call(b) or (rank.call(a) == rank.call(b) and a < b))
+	order.sort_custom(func(a: int, b: int) -> bool:
+		var of_a: float = rank.call(a)
+		var of_b: float = rank.call(b)
+		return of_a < of_b or (of_a == of_b and a < b))
 	for i in order:
 		var row: Dictionary = rows[i]
 		var mine := _footprint(row, SURFACE_MARGIN_M)
@@ -2210,7 +2213,7 @@ class Placer extends Node3D:
 		if wanted.is_empty():
 			return
 		for slot: Dictionary in Slots.SLOTS.values():
-			if slot.kind != "resource" or not ResourceLoader.exists(slot.path):
+			if String(slot.kind) != "resource" or not ResourceLoader.exists(slot.path):
 				continue
 			# The dummy renderer owns mesh RIDs on the main thread. Split multi-texture
 			# materials there too, so a single load cannot decode a whole atlas in one tick.

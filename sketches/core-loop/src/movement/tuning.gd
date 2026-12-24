@@ -217,10 +217,10 @@ func apply_args(args: PackedStringArray, when := "") -> Dictionary:
 		if not FLAGS.has(flag):
 			continue
 		var row: Array = FLAGS[flag]
-		if when != "" and row[2] != when:
+		if when != "" and String(row[2]) != when:
 			continue
 		var value := arg.substr(arg.find("=") + 1)
-		if row[1] == "option":
+		if String(row[1]) == "option":
 			if set_option(row[0], value):
 				_launch[row[0]] = _values[row[0]]
 				applied[flag] = value
@@ -283,7 +283,7 @@ func wear_on() -> bool:
 
 
 func f(key: String) -> float:
-	return _values[key] * _mods.get(key, 1.0)
+	return float(_values[key]) * float(_mods.get(key, 1.0))
 
 
 func base(key: String) -> float:

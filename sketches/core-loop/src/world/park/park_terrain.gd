@@ -888,7 +888,7 @@ static func _load_state(state: BuildState) -> void:
 	if state.cancel.is_stopped():
 		return
 	if is_instance_valid(state.surface):
-		var park: Dictionary = state.map.park if is_instance_valid(state.map) and "park" in state.map else {}
+		var park: Dictionary = state.map.park if is_instance_valid(state.map) and typeof(state.map.get("park")) == TYPE_DICTIONARY else {}
 		var tracks: Array = park.get("trace_rows", []).filter(func(row: Dictionary) -> bool: return String(row["kind"]) == "track").map(func(row: Dictionary) -> Array: return row["points"])
 		state.surface.load_park(state.map_id, park.get("park_rows", []), tracks)
 	var dir := bake_dir(state.map_id)
@@ -983,7 +983,7 @@ static func _load_tints_state(state: BuildState, path: String) -> void:
 	state.tints = feather(image, state.cancel if OS.get_thread_caller_id() != OS.get_main_thread_id() else null)
 	if state.cancel.is_stopped():
 		return
-	if is_instance_valid(state.map) and "park" in state.map:
+	if is_instance_valid(state.map) and typeof(state.map.get("park")) == TYPE_DICTIONARY:
 		var patch: Dictionary = FLOOR_PATCHES.get(state.map_id, {})
 		var ground_cfg: Dictionary = patch.get("ground", {})
 		var wear := paint_wear(state.tints, (state.map.park.get("wear_rows", []) as Array) + (patch.get("aprons", []) as Array), state.cancel, bool(ground_cfg.get("cloth_load", false)))
