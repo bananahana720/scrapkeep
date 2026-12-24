@@ -24,27 +24,74 @@ const RINGS := [0.0, 0.5, 0.78, 1.0]
 const SPOKES := 20
 const FACE_UP := 6.0
 const HAMMER_UP := 2.2
-# How the bank turns a ball back and how it slows, fitted to a ball rolling here with nobody at the controls.
+# The way of the middle of a ball in the rim: a wide bend, then a tight one, until it falls off the lip.
+# They follow from the cut of the rim, one ball further in.
+const Rim := preload("res://src/boss/waking_rim.gd")
+const WIDE := Rim.BANK_BEND - 1.0
+const TIGHT := Rim.BANK_CURL - 1.0
+const WIDE_WAY := WIDE * Rim.BANK_TURN
+const WHOLE_WAY := WIDE_WAY + TIGHT * (Rim.BANK_LIP - Rim.BANK_TURN)
+# Fitted to a ball rolling here with nobody at the controls: how hard the bank pulls it back, how it slows,
+# what the tight bend costs it for each metre, and what it keeps when it lands.
 const PULL := 14.0
 const DRAG := 0.1
+const RUB := 0.1
+const LANDS := 0.6
+const TICK := 0.02
 
 
-# How a ball left alone rolls on: straight over the deck, slower and slower, and back down the bank.
+# How a ball left alone rolls on: straight over the deck, slower and slower, up the bank and back, and
+# round under the lip if it is fast.
 static func roll_on(ball: Vector3, travel: Vector3, seconds: float) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	var at := Vector2(ball.x, ball.z)
 	var way := Vector2(travel.x, travel.z)
-	var dt := 0.1
-	for i in roundi(seconds / dt) + 1:
-		if i % roundi(STEP / dt) == 0:
+	var every := roundi(STEP / TICK)
+	# In the bank: how far along its cut, how fast there, and the angle and turn round the hall.
+	var banked := false
+	var along := 0.0
+	var climb := 0.0
+	var angle := 0.0
+	var turn := 0.0
+	for i in roundi(seconds / TICK) + 1:
+		if i % every == 0:
 			out.append(at)
-		var far := at.length()
-		if far > 30.0:
-			var s := minf((far - 30.0) / 6.0, 0.8)
-			way -= at / far * PULL * s / sqrt(1.0 - s * s) * dt
-		way *= 1.0 - DRAG * dt
-		at = (at + way * dt).limit_length(35.6)
+		if not banked:
+			way *= 1.0 - DRAG * TICK
+			at += way * TICK
+			var far := at.length()
+			if far <= Rim.BANK_IN or way.dot(at) < 0.0 and far < Rim.BANK_IN + 0.3:
+				continue
+			var steep := asin(minf((far - Rim.BANK_IN) / WIDE, sin(Rim.BANK_TURN)))
+			banked = true
+			along = steep * WIDE
+			climb = way.dot(at) / far / cos(steep)
+			angle = at.angle()
+			turn = at.cross(way) / far / far
+			continue
+		var here := _bank(along)
+		climb += (here.x * turn * turn * cos(here.y) - PULL * sin(here.y)) * TICK
+		var kept := 1.0 - (DRAG + (RUB * absf(climb) if along > WIDE_WAY else 0.0)) * TICK
+		climb *= kept
+		along += climb * TICK
+		var next := _bank(clampf(along, 0.0, WHOLE_WAY))
+		turn *= kept * here.x * here.x / next.x / next.x
+		angle += turn * TICK
+		at = Vector2.from_angle(angle) * next.x
+		if along > 0.0 and along < WHOLE_WAY:
+			continue
+		banked = false
+		way = (Vector2.from_angle(angle) * climb * cos(next.y) + Vector2.from_angle(angle + PI * 0.5) * turn * next.x) * (LANDS if along > 0.0 else 1.0)
+		at = Vector2.from_angle(angle) * (Rim.BANK_IN - 0.01)
 	return out
+
+
+# How far out the ball is that far along the cut of the rim, and how steep it is there.
+static func _bank(along: float) -> Vector2:
+	if along <= WIDE_WAY:
+		return Vector2(Rim.BANK_IN + WIDE * sin(along / WIDE), along / WIDE)
+	var steep := Rim.BANK_TURN + (along - WIDE_WAY) / TIGHT
+	return Vector2(Rim.BANK_IN + (WIDE - TIGHT) * sin(Rim.BANK_TURN) + TIGHT * sin(steep), steep)
 
 
 # Where a point stands in the picture: -1..1 across and up, INF behind the eye.

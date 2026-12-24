@@ -147,6 +147,7 @@ func _waking(mod) -> void:
 			gone = mod.blow() == null
 			break
 	_t.check("the first bite fills its mark, strikes when it is full and clears the floor", wound and full and gone)
+	f.leaves[posmod(leaf + 3, f.LEAVES)] = f.TORN
 	f.leaves[leaf] = f.CRACK
 	f.hump = f.target(leaf)
 	await physics_frame

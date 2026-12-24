@@ -9,6 +9,7 @@ const ArenaWakingDress := preload("res://src/presentation/arena_waking_dress.gd"
 const Hazard := preload("res://src/boss/hazard.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const AttackRupture := preload("res://src/boss/attack_rupture.gd")
+const Rim := preload("res://src/boss/waking_rim.gd")
 
 const BOSS_ID := "waking"
 const FLOOR_NAMES := ["Sweep", "Sort", "Throw out"]
@@ -29,16 +30,14 @@ const BREATH := 1.8
 const LOST_AT := 0.96
 const FOUND_AT := 0.79
 const KNOCK_PLACE := "waking_bolts"
-const BANK_IN := 30.0
-# The rim is one curve, all of it in the picture: it rises gently, bends over like a wave and sends a fast
-# ball back in with its speed. First a wide bend this far, then a tight one until it points inwards. It is
-# low, because every metre a ball climbs costs it speed. Above the lip a slope leads up to the wall.
-const BANK_BEND := 5.0
-const BANK_TURN := deg_to_rad(40.0)
-const BANK_CURL := 2.2
-const BANK_LIP := deg_to_rad(165.0)
-const BANK_STEPS := Vector2i(8, 16)
-# The highest point of that slope above the deck, at the edge of the floor.
+const BANK_IN := Rim.BANK_IN
+# The cut of the rim is in waking_rim.gd.
+const BANK_BEND := Rim.BANK_BEND
+const BANK_TURN := Rim.BANK_TURN
+const BANK_CURL := Rim.BANK_CURL
+const BANK_LIP := Rim.BANK_LIP
+const BANK_STEPS := Rim.BANK_STEPS
+# The highest point of the slope above its lip, at the edge of the floor.
 const BANK_RISE := 7.0
 const BANK_SEGMENTS := 48
 const BANK_COLOR := Color(0.56, 0.50, 0.40)

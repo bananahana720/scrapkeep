@@ -50,7 +50,7 @@ func _run() -> void:
 	carriages = root.find_children("CarriageBody", "MeshInstance3D", true, false)
 	if T.plant_active("--plant-low-rail"):
 		for body: Node3D in carriages:
-			body.position.y -= 7.2
+			body.position.y -= 8.2
 	var rows := {}
 	for speed: float in SPEEDS:
 		rows[speed] = []
@@ -100,7 +100,8 @@ func _roll(angle: float, speed: float) -> float:
 		var flat: Vector3 = (ball.shown_position() - boss.arena_center()) * Vector3(1, 0, 1)
 		ball_out = maxf(ball_out, flat.length())
 		var eye: Vector3 = game.ctx.camera.cam.global_position
-		for body: MeshInstance3D in carriages:
+		# The lens needs a moment to follow a ball that was put somewhere else.
+		for body: MeshInstance3D in carriages if i > Engine.physics_ticks_per_second / 5 else []:
 			covered += int((body.global_transform * body.get_aabb()).grow(1.0).intersects_segment(eye, ball.shown_position()) != null)
 		lens_out = maxf(lens_out, ((game.ctx.camera.cam.global_position - boss.arena_center()) * Vector3(1, 0, 1)).length())
 		if ball.shown_position().y < boss.arena_center().y + deck - 2.0 or flat.length() > Waking.PAD_RADIUS + 1.0:

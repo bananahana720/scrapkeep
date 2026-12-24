@@ -3,7 +3,7 @@ extends Node3D
 # The sorter rides a circular overhead gantry. Its work head leads the arm
 # on the way back and travels down the inside of the last turn to lay track.
 # How high above the deck the middle of a carriage runs.
-const RAIL_UP := 13.3
+const RAIL_UP := 14.3
 const Floors := preload("res://src/boss/waking_floors.gd")
 const Finale := preload("res://src/boss/waking_finale.gd")
 const Stage := preload("res://src/boss/waking_stage.gd")
