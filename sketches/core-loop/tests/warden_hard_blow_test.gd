@@ -20,6 +20,9 @@ class Guard extends Node3D:
 	func chunks_left() -> int:
 		return chunks
 
+	func glances() -> int:
+		return 0
+
 
 var t := T.new("warden_hard_blow_test")
 var _game
