@@ -101,6 +101,19 @@ func charge_allowed(_warden) -> bool:
 	return not machine_runs()
 
 
+# The Pit's fight waits until the ball goes to the Warden on purpose, and until then he is not announced either.
+func in_sight_of(warden, _ball: Vector3) -> bool:
+	return pit.awake() if pit != null else not (warden.mounting == HEADFRAME and PitFight.fits(warden))
+
+
+func in_plain_view(_warden) -> bool:
+	return pit == null or pit.awake()
+
+
+func woken_by(kind: String) -> bool:
+	return pit == null or pit.woken_by(kind)
+
+
 func plate_reading(warden) -> Dictionary:
 	if caisson != null:
 		return {"mount": warden.mounting, "job": caisson.job()}

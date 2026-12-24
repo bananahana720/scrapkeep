@@ -114,6 +114,8 @@ const SLAM_REACH := (CREST + FOOT) * 0.5
 const SLAM_HIGH := 5.0
 # A fast ball lands past the lip of the skip it flew over. The slam's own shock still strikes the plate from there.
 const SLAM_PAST := Augments.SLAM_RADIUS
+# A ball this far over the iron, measured to its middle, is still on its way up a ramp.
+const CLIMB_HIGH := 2.5
 const PROP_RADIUS := 0.8
 const PROP_GAP := 1.2
 const PROP_REACH := PROP_GAP + PROP_RADIUS + TOUCH
@@ -838,6 +840,18 @@ func touches(i: int, ball: Vector3) -> bool:
 		return false
 	var above: float = local.y - dish_depth - lane_height(r, off) + drop_at(i, r)
 	return above * normal_at(r, out).y <= TOUCH and above > -2.0
+# Whether the ball is on its way up a ramp: on the upper half of one, and going in more than across.
+func climbs(ball: Vector3, velocity: Vector3) -> bool:
+	var local := ball - global_position
+	for out in bearings:
+		var side := out.cross(Vector3.UP)
+		var r := local.dot(out)
+		var off := local.dot(side)
+		if r < CREST or r > SLAM_REACH or absf(off) > half_width(r):
+			continue
+		if local.y - dish_depth - lane_height(r, off) <= CLIMB_HIGH and -velocity.dot(out) > absf(velocity.dot(side)):
+			return true
+	return false
 
 
 func meets_prop(ball: Vector3, delta: float) -> bool:
