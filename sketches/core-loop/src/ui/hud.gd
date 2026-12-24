@@ -1306,6 +1306,11 @@ func boss_bar_up() -> bool:
 	return boss_plate != null and not boss_plate.rogue() and boss_plate.active() and boss_plate.in_mind()
 
 
+# A crew machine's bar stands on the screen.
+func _crew_bar_up() -> bool:
+	return boss_plate != null and boss_plate.rogue() and boss_plate.active() and boss_plate.in_mind()
+
+
 func _on_rogue_changed() -> void:
 	if boss_plate == null or boss_plate.rogue():
 		_seat_boss_plate()
@@ -2049,7 +2054,8 @@ func objective_reading() -> Dictionary:
 	var icon := Objectives.glyph(id)
 	var color := row_color(id)
 	# In a fight the lamp and the mark on the machine say it. Words come only for one who is stuck.
-	var shown: bool = KeyGlyphs.fight_live(flow) and not _stuck.saying
+	# Beside the bar of a crew machine "Find the Warden" would name that machine.
+	var hushed: bool = KeyGlyphs.fight_live(flow) and not _stuck.saying or id == "find_warden" and _crew_bar_up()
 	if id == "find_activity":
 		words = Objectives.activity_words(String(site.id), activities.called(String(site.id)))
 		# What is written nowhere in the world: a stake, a count, a surge's state.
@@ -2066,7 +2072,7 @@ func objective_reading() -> Dictionary:
 			words = String(boss_row["obj_open"]) if boss_open else String(boss_row["obj_closed"])
 			icon = "cat_damage" if boss_open else "obj_warden"
 			color = EventKinds.state_color("open") if boss_open else Palette.ANCIENT
-	return {"id": id, "icon": icon, "words": "" if shown else words, "color": color,
+	return {"id": id, "icon": icon, "words": "" if hushed else words, "color": color,
 		"progress": gate.yard_fraction() if id == "break_yard_crew" \
 			else game.beacon.fraction() if id in RING_ROWS else -1.0,
 		"distance": int(distance) if id == "find_warden" and distance < INF else -1,
@@ -2394,6 +2400,7 @@ func _process(delta: float) -> void:
 		edge_markers.objective_icon = goal["icon"]
 		edge_markers.engaged = _engaged
 		edge_markers.foe = boss_plate.foe() if boss_plate != null else null
+		edge_markers.foe_barred = _crew_bar_up()
 		edge_markers.foe_open = boss_spot.open()
 		edge_markers.yard_locked = reading["id"] == "break_yard_crew"
 		edge_markers.keep_clear = _ball_readouts()
