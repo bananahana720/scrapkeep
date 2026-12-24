@@ -15,8 +15,8 @@ const T := preload("res://tests/support/t.gd")
 const SPEED := 15.0
 const BLOCK_R := 3.0
 const ROLLS_M := 8.0
-const BACK_TICKS := 90
-const ROLL_TICKS := 120
+const BACK_S := 1.0
+const ROLL_S := 1.4
 
 var _t := T.new("safe_return_callers_test")
 var _game
@@ -87,7 +87,7 @@ func _waking() -> void:
 	await _back("the second boss, through the floor", place, place + Vector3.DOWN * 25.0, Vector3.RIGHT)
 	_drop_block()
 	boss.jump_to_phase(4)
-	for i in 270:
+	for i in 3 * Engine.physics_ticks_per_second:
 		_game.player.reset_to(Vector3(mid.x, boss.floor_y() + 13.0, mid.z) + Vector3.LEFT * 20.0)
 		await physics_frame
 	for turn: float in [0.05, 0.15, 0.3, 0.45]:
@@ -105,14 +105,14 @@ func _mind() -> void:
 	var out := Vector3.RIGHT.rotated(Vector3.UP, 0.5)
 	var place: Vector3 = mid + out * 26.0 + Vector3.UP * 3.0
 	await _lay_block(place)
-	await _back("the third boss, over the rim", place, mid + out * 60.0 + Vector3.UP * 6.0, out)
+	await _back("the third boss, over the rim", place, mid + out * 58.0 + Vector3.UP * 6.0, out)
 	await _back("the third boss, through the floor", place, mid + out * 26.0 + Vector3.DOWN * 25.0, out)
 	_drop_block()
 	# The hand falls where the ball would come down. It is not solid before the ball is off it.
 	boss.hand.heading = out
 	boss.hand.pose = ClockHand.Pose.FALLING
-	_game.player.reset_to(mid + out * 60.0 + Vector3.UP * 6.0, Vector3.ZERO)
-	var at := await _returned(mid + out * 60.0)
+	_game.player.reset_to(mid + out * 58.0 + Vector3.UP * 6.0, Vector3.ZERO)
+	var at := await _returned(mid + out * 58.0)
 	_t.check("the third boss, with the hand on its way down there: beside it", at.is_finite() and not boss.hand.over(at, 2.0), str(at - mid))
 	boss.exit_arena()
 
@@ -133,7 +133,7 @@ func _great() -> void:
 		_drop_block()
 
 
-# Throws the ball to `from`, outwards, and follows it until ROLL_TICKS after the game has set it back.
+# Throws the ball to `from`, outwards, and follows it until ROLL_S after the game has set it back.
 func _back(label: String, taken: Vector3, from: Vector3, out: Vector3) -> void:
 	_game.player.reset_to(from, out * SPEED)
 	var at := await _returned(from)
@@ -145,7 +145,7 @@ func _back(label: String, taken: Vector3, from: Vector3, out: Vector3) -> void:
 		_t.check("%s: beside the block" % label, gap >= 1.0, "%.2f m between them" % gap)
 	_t.check("%s: as fast as before" % label, absf(speed - SPEED) < 1.5, "%.2f m/s" % speed)
 	var far := 0.0
-	for i in ROLL_TICKS:
+	for i in roundi(ROLL_S * Engine.physics_ticks_per_second):
 		await physics_frame
 		var now: Vector3 = _game.player.ball_position()
 		far = maxf(far, Vector2(now.x - at.x, now.z - at.z).length())
@@ -155,7 +155,7 @@ func _back(label: String, taken: Vector3, from: Vector3, out: Vector3) -> void:
 # Where the ball is right after it was set back, or INF.
 func _returned(from: Vector3) -> Vector3:
 	var before := from
-	for i in BACK_TICKS:
+	for i in roundi(BACK_S * Engine.physics_ticks_per_second):
 		await physics_frame
 		var now: Vector3 = _game.player.ball_position()
 		if now.distance_to(before) > 5.0 and i > 0 or now.distance_to(from) > 8.0:
