@@ -302,6 +302,9 @@ static func _ask_slow(unit: Node, tree: SceneTree, lead: float, aimed := true) -
 	if aimed and not unit.is_in_group(ATTACKING) and blind(unit):
 		withdraw(unit)
 		return false
+	# Whoever let its landing go by, whatever held it up, comes back in only where a place is free.
+	if LandingBook.passed(unit) and LandingBook.pending() >= _slow_cap(unit):
+		return false
 	if not LandingBook.due(unit, lead) or not _its_turn(unit) or not LandingBook.keeps_gap(unit as Node3D, lead):
 		return false
 	if aimed and not unit.is_in_group(ATTACKING) and not has_view(unit):

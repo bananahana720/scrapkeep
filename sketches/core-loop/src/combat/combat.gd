@@ -1974,10 +1974,11 @@ func would_crush(enemy: Node3D, kind: String, force: float) -> bool:
 
 
 # A straight ram from high speed breaks a light, ordinary machine at any health. A strong one has to
-# be worn down, and a roster row keeps its machine standing with "outlasts_fast_ram".
+# be worn down, but a harpoon smash breaks it too. A roster row keeps its machine standing with
+# "outlasts_fast_ram".
 func breaks_outright(enemy: Node3D) -> bool:
 	if ctx == null or ctx.player == null or not ctx.player.has_method("fast_straight_ram") \
-			or not Grip.light(enemy) or _is_strong(enemy):
+			or not Grip.light(enemy) or (_is_strong(enemy) and ctx.player.get("smash_landing") != enemy):
 		return false
 	return not bool(Roster.ROWS[String(enemy.get("kind"))].get("outlasts_fast_ram", false)) \
 			and ctx.player.fast_straight_ram(enemy)

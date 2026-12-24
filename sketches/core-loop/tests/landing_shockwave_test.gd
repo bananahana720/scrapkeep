@@ -155,12 +155,15 @@ func _slam_on_chaser() -> void:
 	var chaser := _still("chaser", at)
 	var beside := _still("chaser", at + BESIDE)
 	_strikes.clear()
+	# The ball rolls on after its slam, and a ram at speed would break the one that has to tell what struck it.
+	Roster.ROWS["chaser"]["outlasts_fast_ram"] = true
 	_source.hold = {}
 	_player.reset_to(at + Vector3(0.0, 6.0, 0.0), Vector3(0.0, -8.0, 0.0))
 	await _sim(0.05)
 	_source.hold = {"brake_held": true}
 	await _sim(1.2)
 	_source.hold = {}
+	Roster.ROWS["chaser"].erase("outlasts_fast_ram")
 	_report("landed chaser takes the slam", "slam" in _kinds(chaser),
 		"a chaser the held-brake slam landed on took %s" % [_kinds(chaser)])
 	_report("bystander takes the slam", "slam" in _kinds(beside),
