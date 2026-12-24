@@ -6,9 +6,10 @@ extends SceneTree
 # exit line does nothing.
 # Alone it rides one ball per arch and start at 90 Hz. All of them: --all --rate=60|90|120 [--park=dam|flume] [--only=NAME]
 # --only=grid stands a ball with its card in hand on every spot behind and between the arches, --part=I/N rides a share.
-# --only=net: the spots that hold a ball, and the balls the net has to leave alone.
+# --only=net: the spots that hold a ball, and the balls the net has to leave alone. --only=wall: under the Dam's wall alone.
 # Planted: --plant-no-net and --plant-no-round, without the net and without the water that goes round: both must turn a spot red.
 # Planted: --plant-by-speed, still by the ball's speed: the shaken ball turns red.
+# Planted: --plant-nailed, a ball nailed under the wall with the net off: every ride hangs.
 # Planted: --plant-dry, no bar ever lifts and the water never takes a ball. --plant-twice, the gate gives its part twice.
 
 const Game := preload("res://src/game.gd")
@@ -45,8 +46,14 @@ const SPOTS := {
 	"dam": [[13.0, 17.0, 0.0], [9.0, 18.0, -3.3]],
 	"flume": [[9.0, 8.6, 0.0], [9.0, 10.4, 0.0]],
 }
-# From letting go to the way out, and how long the net has to leave a ball alone.
-const NET_S := 12.0
+# Under the raised end of the Dam's return wall, rolling back into the park: the water shoves these round for a while.
+const UNDER_WALL := [[13.0, 16.0, -3.0], [13.0, 15.6, -3.0], [13.0, 16.4, -3.0], [13.4, 16.0, -3.0], [12.6, 16.0, -3.0]]
+# From letting go to the next park, as in way_out_test: the ride over the Dam alone takes about ten seconds of it.
+const LEAVES_S := 20.0
+# A ball that has its card is never slower than SLOW_MPS for longer than this in one piece, even if it gets out later.
+const SLOW_MPS := 3.0
+const HANGS_S := 5.0
+# How long the net has to leave a ball alone.
 const SPARED_S := 8.0
 const ROLL_MPS := 0.7
 
@@ -84,7 +91,7 @@ func _run() -> void:
 		elif arg.begins_with("--part="):
 			part = Array(arg.trim_prefix("--part=").split("/")).map(func(n: String) -> int: return int(n))
 	Engine.physics_ticks_per_second = hz
-	if T.plant_active("--plant-no-net"):
+	if T.plant_active("--plant-no-net") or T.plant_active("--plant-nailed"):
 		_plant("res://src/world/park/exit_net.gd", "const STILL_S := 4.0", "const STILL_S := 1.0e9")
 	if T.plant_active("--plant-by-speed"):
 		_plant("res://src/world/park/exit_net.gd", "	if at.distance_to(_spot) > SPOT_M:", "	if player.state.velocity.length() >= 1.0:")
@@ -143,6 +150,9 @@ func _run() -> void:
 				for stick: String in ["letgo", "pull", "forward"]:
 					await _from_a_spot(park, spot, stick)
 			await _net_spares(park)
+		if only in ["net", "wall"] and park == "dam":
+			for spot: Array in UNDER_WALL:
+				await _from_a_spot(park, spot, "letgo")
 		if only == "grid" and park == "dam":
 			var n := 0
 			for past: float in GRID_PAST:
@@ -410,7 +420,8 @@ func _with_a_card(stage: int, start: Array, label: String, card := true) -> bool
 	return t.check(label + (" has its card" if card else " has no card yet"), game.flow.state == (game.flow.LAUNCH if card else game.flow.GATES), game.flow.state_name())
 
 
-# "pull" steers back for PULLS_S first. From letting go it has NET_S to be out of the park.
+# "pull" steers back for PULLS_S first. From letting go it has LEAVES_S to be out of the park and
+# never lies about for more than HANGS_S.
 func _from_a_spot(park: String, spot: Array, stick: String) -> void:
 	var player = game.player
 	var stage: int = PARKS[park].stage
@@ -426,14 +437,26 @@ func _from_a_spot(park: String, spot: Array, stick: String) -> void:
 		t.check(label + " is not taken while it steers back", game.run.stage == stage and game.flow.state == game.flow.LAUNCH, game.flow.state_name())
 	var ticks := 0
 	var held := {}
-	while game.run.stage == stage and game.flow.state == game.flow.LAUNCH and ticks < NET_S * hz:
+	var slow := 0
+	var slowest := 0
+	var slow_at := Vector3.ZERO
+	var nailed: Vector3 = player.shown_position()
+	while game.run.stage == stage and game.flow.state == game.flow.LAUNCH and ticks < LEAVES_S * hz:
 		player.source.hold = _stick(way) if stick == "forward" else {}
+		if T.plant_active("--plant-nailed"):
+			player.reset_to(nailed)
 		await physics_frame
 		ticks += 1
+		slow = slow + 1 if player.state.velocity.length() < SLOW_MPS else 0
+		if slow > slowest:
+			slowest = slow
+			slow_at = player.shown_position()
 		if player.state.velocity.length() < 1.0:
 			for body in player.active_body().get_colliding_bodies():
 				held[String(body.name)] = player.shown_position().snappedf(0.1)
 	player.source.hold = {}
+	print("EXIT %s: out after %.1f s, below %.0f m/s for %.1f s in one piece, last at %.1v" % [label, float(ticks) / hz, SLOW_MPS, float(slowest) / hz, slow_at])
+	t.check(label + " never hangs", slowest <= HANGS_S * hz, "%.1f s below %.0f m/s, last at %.1v" % [float(slowest) / hz, SLOW_MPS, slow_at])
 	t.check(label + " leaves the park", game.run.stage != stage or game.flow.state == game.flow.BOSS,
 		"after %.1f s at %.1v, lay against %s" % [float(ticks) / hz, player.shown_position(), held])
 
