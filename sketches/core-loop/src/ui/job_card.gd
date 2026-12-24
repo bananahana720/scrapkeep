@@ -16,6 +16,8 @@ const CLIP := Vector2(44.0, 46.0)
 # Where the clips sit from the poster's sides.
 const CLIP_IN := 74.0
 const FALL := 620.0
+# A poster lower than this sets its name and lines smaller.
+const SMALL_H := 440.0
 const CUT := Color("efe2c4")
 
 # A job is {"id", "name", "family", "says": [plain line, small line or ""], "rows": [[number, words] | [words] | [press, number, words]], "key", "mark", "sign"}.
@@ -49,11 +51,12 @@ static func draw(canvas: Control, size: Vector2, job: Dictionary, base: Transfor
 		Makers.draw(canvas, "well", plan.picture, tone)
 	else:
 		# The spot ink runs once along the foot of the name, broken by the family's shape.
-		var y := name_box.end.y + 1.0
+		var small := size.y < SMALL_H
+		var y := name_box.end.y + (6.0 if small else 1.0)
 		var mid := size.x * 0.5
 		for way: float in [-1.0, 1.0]:
 			canvas.draw_line(Vector2(mid + way * 24.0, y), Vector2(mid + way * (size.x * 0.5 - MARGIN), y), family.ink, 4.0)
-		canvas.draw_colored_polygon(shape(family.shape, Vector2(mid, y), 13.0), family.ink)
+		canvas.draw_colored_polygon(shape(family.shape, Vector2(mid, y), 8.0 if small else 13.0), family.ink)
 	var name_px := Makers.fit(words, job.name, name_box.size.x, plan.name_px)
 	var at := Vector2(name_box.position.x, Makers.baseline(words, name_px, name_box.get_center().y))
 	if tray:
@@ -99,7 +102,7 @@ static func draw_scraps(canvas: Control, size: Vector2, base: Transform2D) -> vo
 
 
 static func layout(size: Vector2, job: Dictionary) -> Dictionary:
-	var small := size.y < 440.0
+	var small := size.y < SMALL_H
 	var room := size.x - MARGIN * 2.0
 	var foot := size.y - (30.0 if small else 38.0)
 	var lines_h := 62.0 if small else 110.0
