@@ -33,6 +33,7 @@ class Hanger extends Node2D:
 	var _glass := ToolFace.Layer.new(_draw_glass)
 	var _print := ToolFace.Layer.new(_draw_print)
 	var _sig := []
+	var _aside: Reading.Tool
 
 	func _init() -> void:
 		_back.material = Kit.lit()
@@ -42,8 +43,13 @@ class Hanger extends Node2D:
 		for layer: Node in [_back, _eye, _fire, _glass, _print]:
 			add_child(layer)
 
-	func follow(of: Reading.Tool) -> void:
+	func follow(of: Reading.Tool, answers: bool) -> void:
 		tool = of
+		if not answers:
+			if _aside == null:
+				_aside = Reading.Tool.new()
+			of.stood_back(_aside)
+			tool = _aside
 		var sig := ToolFace.mark(tool)
 		if sig != _sig:
 			_sig = sig
@@ -94,6 +100,8 @@ class Hanger extends Node2D:
 
 
 var gauge := GaugeFace.new(RIM)
+# Off where another instrument gives the answer when the world asks for a tool.
+var answers := true
 var _board := Control.new()
 var _pipe := ToolFace.Layer.new(_draw_pipe)
 var _hangers := {}
@@ -140,8 +148,8 @@ func show_reading(reading: Reading, delta: float) -> void:
 		var wide: float = STEP[ToolFace.kind(tool)]
 		hanger.position = Vector2(x + wide * 0.5, size.y - PIPE_UP + MOUTH) + ToolFace.jolt(tool)
 		hanger.rotation = reading.sway.at + reading.rattle.at * (0.05 + 0.012 * (int(x) % 5))
-		hanger.z_index = 1 if tool.called > 0.05 else 0
-		hanger.follow(tool)
+		hanger.z_index = 1 if answers and tool.called > 0.05 else 0
+		hanger.follow(tool, answers)
 		x += wide
 	for slot: String in _hangers.keys():
 		if not seen.has(slot):

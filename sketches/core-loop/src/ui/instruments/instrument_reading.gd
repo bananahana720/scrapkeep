@@ -57,6 +57,14 @@ class Tool extends RefCounted:
 	var wake := 1.0
 	var _was := []
 
+	# Writes into `out` this tool as it stands where another instrument gives the answer: one of those that step back.
+	func stood_back(out: Tool) -> void:
+		for field: StringName in [&"slot", &"entry", &"state", &"fill", &"sections", &"glow", &"fit", &"picked", &"no", &"pulse", &"picture", &"plate", &"warm", &"wake"]:
+			out.set(field, get(field))
+		out.called = 0.0
+		out.back = maxf(back, called)
+		out.key = key if called < 0.02 else 0.0
+
 
 var share := 1.0
 var cap := 1.0

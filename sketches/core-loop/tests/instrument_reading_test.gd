@@ -162,6 +162,10 @@ func _one_tool_answers() -> void:
 		var out := reading.tools.filter(func(t: Reading.Tool) -> bool: return t.called > 0.9)
 		check(out.size() == 1 and out[0].slot == "smash", "one tool answers at %d Hz" % hz)
 		check(reading.tools[0].back > 0.9 and reading.tools[1].back > 0.9 and reading.tools[2].back < 0.01, "all others step back at %d Hz" % hz)
+		var aside := Reading.Tool.new()
+		reading.tools[2].key = 1.0
+		reading.tools[2].stood_back(aside)
+		check(aside.slot == "smash" and aside.called == 0.0 and aside.back > 0.9 and aside.key == 0.0, "beside the ball the dash does not answer too at %d Hz" % hz)
 		reading.ask("")
 		for i in hz / 2:
 			reading.step(1.0 / hz, false)

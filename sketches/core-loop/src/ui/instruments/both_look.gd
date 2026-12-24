@@ -14,6 +14,7 @@ var _ball := BallLook.new()
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ball.corner = false
+	_dash.answers = false
 	for look: Control in [_dash, _ball]:
 		add_child(look)
 		look.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
