@@ -42,6 +42,8 @@ const KEYS_TURN_LEVEL := 0.35
 const POINT_GAIN_M := 24.0
 # How far ahead of a rolling ball the first choice looks.
 const POINT_AHEAD_M := 40.0
+# Slower than this towards a mouth, a ball only rolls back down the bank.
+const ON_ITS_WAY := 8.0
 # So long after a blow that broke him the ball may still lean on him without being told no.
 const AFTER_BREAK_S := 0.6
 
@@ -298,7 +300,7 @@ func _point_out(ball: Vector3, travel: Vector3) -> void:
 	elif riding < 0 and flying < 0:
 		var other := alternate if pointed == lit else lit
 		var left_behind := ball.distance_to(mouth(other)) + point_gain < ball.distance_to(mouth(pointed))
-		if left_behind and travel.dot(mouth(pointed) - ball) <= 0.0:
+		if left_behind and travel.dot((mouth(pointed) - ball).normalized()) < ON_ITS_WAY:
 			pointed = other
 
 
@@ -596,8 +598,11 @@ func lose(left: int) -> void:
 	_left = left
 	pointed = -1
 	_since_break = 0.0 if left < 4 else INF
-	if left == 0 and is_instance_valid(cage):
-		cage.fall_away()
+	if is_instance_valid(cage):
+		if left == 0:
+			cage.fall_away()
+		else:
+			cage.stand()
 	if left == 1:
 		_clear_bank()
 	# The guards he called are part of his fight: they and their marks go with him.

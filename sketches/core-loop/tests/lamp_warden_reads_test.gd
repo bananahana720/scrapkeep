@@ -71,13 +71,17 @@ func _run() -> void:
 			_fight.rig.hangs_curtains = false
 		_game.events.strike_deflected.connect(func(enemy: Node3D, _kind: String, _punch: float, _plating: float) -> void:
 			_refused += int(enemy == _warden))
+		await _pass(0.1)
+		var sides: Array = _fight.cage.find_children("CageSide*", "MeshInstance3D", true, false)
+		t.check("his cage is there before the first blow", sides.size() == 6
+			and sides.all(func(side: MeshInstance3D) -> bool: return side.global_transform.is_finite() and side.is_visible_in_tree()))
 		for hz in [60, 90, 120]:
 			Engine.physics_ticks_per_second = hz
 			await _shut_and_open(hz)
 			for left in [3, 2]:
 				await _one_mark(hz, left)
 		_lid()
-		_anew()
+		await _anew()
 		await _lies(120)
 	Engine.physics_ticks_per_second = rate
 	StageLocks.active = locks
@@ -228,6 +232,12 @@ func _lies(hz: int) -> void:
 # A fight begun anew holds nothing back either, however far the last fall had come.
 func _anew() -> void:
 	var rig = _fight.rig
+	_fight.lose(0)
+	await _pass(0.6)
+	t.check("with the last blow his cage is gone", not _fight.cage.visible)
+	_fight.lose(4)
+	await _pass(0.1)
+	t.check("a fight begun anew has it again", _fight.cage.is_visible_in_tree() and _fight.cage.scale == Vector3.ONE)
 	rig.drain(0)
 	t.check("a fall begins with the last piece", rig.falling())
 	rig.drain(4)

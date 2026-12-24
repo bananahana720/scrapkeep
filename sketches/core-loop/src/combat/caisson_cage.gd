@@ -33,7 +33,8 @@ var _warden: Node3D
 var _petals: Array[Node3D] = []
 var _iron: StandardMaterial3D
 var _open := 0.0
-var _rung := INF
+# Seconds since it last rang. It stays a number: the shake is worked out from it.
+var _rung := RINGS_AGAIN_S
 var _gone := -1.0
 
 
@@ -82,13 +83,19 @@ func fall_away() -> void:
 	_gone = 0.0
 
 
+# A fight begun anew has it round him again.
+func stand() -> void:
+	_gone = -1.0
+	scale = Vector3.ONE
+	visible = true
+
+
 func _process(delta: float) -> void:
 	if _gone < 0.0:
 		return
 	_gone += delta
 	scale = Vector3.ONE * maxf(0.01, 1.0 - _gone / GONE_S)
-	if _gone >= GONE_S:
-		queue_free()
+	visible = _gone < GONE_S
 
 
 func _on_deflected(enemy: Node3D, _kind: String, _punch: float, _plating: float) -> void:

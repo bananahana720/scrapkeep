@@ -3636,12 +3636,16 @@ func _hold_body(id: int) -> void:
 			for i in rec.lost.size():
 				if i != falling and rec.lost[i].bone >= 0:
 					skel.set_bone_pose_scale(rec.lost[i].bone, Vector3.ZERO)
-			var lamps: Array = rec.get("lamps", [])
-			for i in lamps.size():
-				if rec.lain * lamps.size() >= HIVE_LAMPS_OUT_S * i:
-					skel.set_bone_pose_scale(lamps[i], Vector3.ZERO)
+			_seams_out(rec)
 		"mind":
 			_hold_mind(rec, current, falling)
+
+
+func _seams_out(rec: Dictionary) -> void:
+	var lamps: Array = rec.get("lamps", [])
+	for i in lamps.size():
+		if rec.lain * lamps.size() >= HIVE_LAMPS_OUT_S * i:
+			rec.skeleton.set_bone_pose_scale(lamps[i], Vector3.ZERO)
 
 
 func _hold_mind(rec: Dictionary, current: String, falling: int) -> void:
@@ -4488,6 +4492,8 @@ func _tip_hive(rec: Dictionary) -> void:
 		if player.is_playing() and rec.lain >= HIVE_BURST_UNTIL_S:
 			player.pause()
 	var out := clampf(rec.lain / HIVE_LAMPS_OUT_S, 0.0, 1.0)
+	# His clip has stopped by the time the last ones go out, so nothing else would do it.
+	_seams_out(rec)
 	rec.materials.ancient_enamel.emission_energy_multiplier = FlashGuard.emit(rec.heat * (1.0 - out))
 	for i in rec.pods.size():
 		if out * rec.pods.size() >= i + 1 and is_instance_valid(rec.pods[i]) and rec.pods[i].material_override.emission_enabled:
