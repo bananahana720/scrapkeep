@@ -137,6 +137,14 @@ const BURST_FAR_M := 2.8
 const BURST_FAN := PI * 0.85
 # How far from the middle of the machine a piece may start.
 const BURST_APART_M := 0.35
+# So that they can be counted where they lie: what has burst is drawn this much smaller than what is laid,
+# keeps this far from the middle of every other piece and of a beaten machine, and may go this much farther for it.
+const LYING_SIZE := 0.7
+const BURST_ROOM_M := 0.6
+const BURST_WIDEN_M := 1.0
+const WRECK_CLEAR_M := 1.0
+const BURST_TRIES := 24
+const WRECKS_KEPT := 8
 const GROUND_LOOKS_PER_STEP := 12
 const WORLD_MASK := 1
 const WORN_STEEL := Color("80838a")
@@ -149,6 +157,8 @@ const PULLED := -1.0
 # A ram's pieces and gears are caught as ever but fly home, and can be taken, only this long after they burst.
 const HOLD_S := 0.25
 var ground_looks_per_step := GROUND_LOOKS_PER_STEP
+var burst_room := BURST_ROOM_M
+var _wrecks: Array[Vector2] = []
 var _fall_clock := 1.0
 var _fall_ends := 0.0
 var _looks: Array[PickupItem] = []
@@ -198,6 +208,7 @@ class PickupItem:
 	var fall_from := Vector3.ZERO
 	var born := 0.0
 	var lies := false
+	var size := 1.0
 	var place_height := 0.0
 	var held_until := 0.0
 	var was_held := false
@@ -560,10 +571,15 @@ func lay_again(left: Array) -> void:
 				if Panels.ROWS.has(row[4]):
 					drop_panel(at + Vector3.DOWN * 1.2, row[4], bool(row[5]))
 			"cogs":
-				_add_cog(at, int(row[4])).lies = true
+				var gear := _add_cog(at, int(row[4]))
+				gear.lies = true
+				_shrink(gear)
+				_mark_mm_dirty(gear, Upload.PLACE)
 			"scrap":
 				var piece := _add(at)
 				piece.lies = true
+				_shrink(piece)
+				_mark_mm_dirty(piece, Upload.PLACE)
 				if int(row[4]) > 1:
 					_units[piece] = int(row[4]) - 1
 	_finish_drop()
@@ -960,7 +976,8 @@ func _sync_multimeshes_now() -> void:
 		if item.upload == Upload.PLACE:
 			mm.reset_instance_physics_interpolation(item.mm_slot)
 			# The shader moves the piece along its own axes, and a falling piece only ever has a yaw.
-			var from := item.fall_from.rotated(Vector3.UP, -item.rotation.y)
+			# The shader's offsets grow and shrink with the piece.
+			var from := item.fall_from.rotated(Vector3.UP, -item.rotation.y) / item.size
 			mm.set_instance_custom_data(item.mm_slot, Color(from.x, from.y, from.z, item.born))
 		item.upload = Upload.CURRENT
 	_dirty_items.clear()
@@ -1011,6 +1028,7 @@ func clear() -> void:
 		_recycle(item)
 	_items.clear()
 	_grid_cells.clear()
+	_wrecks.clear()
 	_moving_items.clear()
 	for bucket in _piece_buckets:
 		(bucket as Array).clear()
@@ -1260,9 +1278,10 @@ func cog_value() -> int:
 func drop_cogs(at: Vector3, amount: int, bursting := false) -> void:
 	begin_batch()
 	var way := _burst_way(at)
+	var taken := _taken_round(at)
 	if horde_active and amount > 0:
 		var one := _add_cog(at + Vector3.UP * FALL_FROM, amount)
-		_burst(one, at, _burst_spot(at, way, 0), 97)
+		_burst(one, at, _burst_spot(at, way, 0, taken), 97)
 		if bursting:
 			_hold(one)
 	else:
@@ -1271,7 +1290,7 @@ func drop_cogs(at: Vector3, amount: int, bursting := false) -> void:
 			var angle := TAU * i / float(amount)
 			var cog := _add_cog(at + Vector3(cos(angle) * COG_RING, FALL_FROM, sin(angle) * COG_RING), 1)
 			# Cogs take their places between the pieces'.
-			_burst(cog, at, _burst_spot(at, way, i + 97), i + 97)
+			_burst(cog, at, _burst_spot(at, way, i + 97, taken), i + 97)
 			if bursting:
 				_hold(cog)
 	_finish_drop()
@@ -1337,13 +1356,14 @@ func drop(at: Vector3, amount: int, rng: RandomNumberGenerator, bursting := fals
 	begin_batch()
 	var pieces := mini(amount, HORDE_SCRAP_BURST) if horde_active else amount
 	var way := _burst_way(at)
+	var taken := _taken_round(at)
 	# Roll every unit, so crowd size cannot change the next spill or reward. The place rolled
 	# only seeds a piece's shape and turn; `_burst` says where it goes.
 	for i in amount:
 		var offset := Vector3(rng.randf_range(-2.0, 2.0), 1.2, rng.randf_range(-2.0, 2.0))
 		if i < pieces:
 			var piece := _add(at + offset)
-			_burst(piece, at, _burst_spot(at, way, i), i)
+			_burst(piece, at, _burst_spot(at, way, i, taken), i)
 			if bursting:
 				_hold(piece)
 			if i + pieces < amount:
@@ -1411,7 +1431,8 @@ func loose() -> Array[Dictionary]:
 			var at := pi.global_position
 			if _in_flight(pi):
 				at += _flight(pi)
-			out.append({"at": at, "rest": pi.global_position, "under": -pi.mesh.get_aabb().position.y,
+			out.append({"at": at, "rest": pi.global_position, "under": -pi.mesh.get_aabb().position.y * pi.scale.y,
+				"wide": maxf(pi.mesh.get_aabb().size.x, pi.mesh.get_aabb().size.z) * pi.scale.x,
 				"caught": pi.is_caught, "shines": pi.born == PULLED})
 	return out
 
@@ -1426,12 +1447,55 @@ func _burst_way(at: Vector3) -> Vector3:
 	return way.normalized() if way.length_squared() > 0.000001 else Vector3.ZERO
 
 
-# Where piece number `n` of a burst goes: a fan about the blow, or all round when there is none.
-func _burst_spot(at: Vector3, way: Vector3, n: int) -> Vector3:
-	var turn := fposmod(n * 0.618034 + 0.5, 1.0) - 0.5
-	var far := lerpf(BURST_NEAR_M, BURST_FAR_M, fposmod(n * 0.754878 + 0.25, 1.0))
+# What already lies within reach of a burst at `at`, and the machines beaten there, which it adds to.
+func _taken_round(at: Vector3) -> PackedVector2Array:
+	var middle := Vector2(at.x, at.z)
+	if _wrecks.is_empty() or _wrecks.back() != middle:
+		_wrecks.append(middle)
+		if _wrecks.size() > WRECKS_KEPT:
+			_wrecks.pop_front()
+	var out := PackedVector2Array()
+	var reach := BURST_FAR_M + BURST_WIDEN_M + BURST_ROOM_M
+	for item in _items:
+		if item is PickupItem:
+			var spot := Vector2(item.position.x, item.position.z)
+			if spot.distance_squared_to(middle) < reach * reach:
+				out.append(spot)
+	return out
+
+
+# Where piece number `n` of a burst goes: a fan about the blow, or all round when there is none. The first place of
+# its own row of places that is clear of what is `taken`, else the clearest of them; the place is then taken.
+func _burst_spot(at: Vector3, way: Vector3, n: int, taken: PackedVector2Array) -> Vector3:
 	var ahead := way if way != Vector3.ZERO else Vector3.FORWARD
-	return at + ahead.rotated(Vector3.UP, turn * (BURST_FAN if way != Vector3.ZERO else TAU)) * far
+	var best := at
+	var best_room := -INF
+	for k in BURST_TRIES:
+		var m := n + k * 101
+		var turn := fposmod(m * 0.618034 + 0.5, 1.0) - 0.5
+		var farthest := BURST_FAR_M + (BURST_WIDEN_M if k >= BURST_TRIES / 2 else 0.0)
+		var far := lerpf(BURST_NEAR_M, farthest, fposmod(m * 0.754878 + 0.25, 1.0))
+		var spot := at + ahead.rotated(Vector3.UP, turn * (BURST_FAN if way != Vector3.ZERO else TAU)) * far
+		var room := _room_at(Vector2(spot.x, spot.z), taken, best_room)
+		if room > best_room:
+			best = spot
+			best_room = room
+		if room >= burst_room:
+			break
+	taken.append(Vector2(best.x, best.z))
+	return best
+
+
+# How far `spot` is from the nearest thing there, or anything not above `enough` as soon as that is known.
+func _room_at(spot: Vector2, taken: PackedVector2Array, enough: float) -> float:
+	var room := INF
+	for other in taken:
+		room = minf(room, spot.distance_to(other))
+		if room <= enough:
+			return room
+	for wreck in _wrecks:
+		room = minf(room, spot.distance_to(wreck) - (WRECK_CLEAR_M - burst_room))
+	return room
 
 
 # Where piece number `n` of a burst starts, off the middle of the machine, each its own way, so that they can be
@@ -1454,10 +1518,16 @@ func _burst(item: PickupItem, at: Vector3, spot: Vector3, n := -1) -> void:
 	item.fall_from = start - item.position
 	item.born = FALL_PENDING
 	item.lies = true
+	_shrink(item)
 	item.place_height = item.position.y
 	item.rotation = Vector3(0.0, item.phase, 0.0)
 	_looks.append(item)
 	_mark_mm_dirty(item, Upload.PLACE)
+
+
+func _shrink(item: PickupItem) -> void:
+	item.size = LYING_SIZE
+	item.scale = Vector3.ONE * LYING_SIZE
 
 
 # One look at the ground for each piece, a few pieces a step.
@@ -1492,7 +1562,7 @@ func _rest_height(item: PickupItem) -> float:
 	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, WORLD_MASK))
 	if hit.is_empty():
 		return height
-	return (hit["position"] as Vector3).y - global_position.y - item.mesh.get_aabb().position.y + FALL_SKIN_M
+	return (hit["position"] as Vector3).y - global_position.y - item.mesh.get_aabb().position.y * item.size + FALL_SKIN_M
 
 
 func _in_flight(item: PickupItem) -> bool:
@@ -1507,10 +1577,10 @@ func _flight(item: PickupItem) -> Vector3:
 	var up: float
 	if u < FALL_PART:
 		var v := u / FALL_PART
-		up = from.y * (1.0 - v * v) + FALL_RISE_M * 4.0 * v * (1.0 - v)
+		up = from.y * (1.0 - v * v) + FALL_RISE_M * item.size * 4.0 * v * (1.0 - v)
 	else:
 		var w := (u - FALL_PART) / (1.0 - FALL_PART)
-		up = FALL_HOP_M * 4.0 * w * (1.0 - w)
+		up = FALL_HOP_M * item.size * 4.0 * w * (1.0 - w)
 	return Vector3(from.x * left, up, from.z * left)
 
 
@@ -1725,7 +1795,7 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 					item.global_position += move
 				else:
 					item.position += move
-				item.scale = Vector3.ONE * clampf(distance / reach, 0.45, 1.0)
+				item.scale = Vector3.ONE * clampf(distance / reach, 0.45, 1.0) * (pi.size if pi != null else 1.0)
 				if pi != null:
 					_mark_mm_dirty(pi)
 				changed = true
@@ -1993,6 +2063,7 @@ func _add(at: Vector3, mesh: Mesh = null, material: Material = null, explicit_ki
 	item.fall_from = Vector3.ZERO
 	item.born = 0.0
 	item.lies = false
+	item.size = 1.0
 	item.held_until = 0.0
 	item.was_held = false
 	item.mm_slot = -1

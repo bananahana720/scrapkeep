@@ -3,11 +3,15 @@ extends SceneTree
 # What a beaten machine drops bursts away from the ball, falls and lies on the ground within half
 # a second, the same at every physics rate, and every unit is still there to pick up.
 # A ram's pieces and gears wait a quarter of a second before they fly to the ball, and none is lost by it.
-# Planted faults: `-- plant_never_lands` takes the ground looks away, `-- plant_no_wait` the wait.
+# What lies can be counted: it lies apart, off the machines beaten by then, and smaller than what is laid.
+# Planted faults: `-- plant_never_lands` takes the ground looks away, `-- plant_no_wait` the wait,
+# `-- plant_heap` the room the pieces leave each other.
 const Field := preload("res://src/build/scrap_field.gd")
 const T := preload("res://tests/support/t.gd")
 const SCRAP := 8
 const COGS := 4
+# A chaser's three scrap at the parks' four to one.
+const CHASER_DROP := 12
 const SLOPE := 0.3
 const SLOPE_X := 60.0
 const PIT := Vector3(200.0, 1.0, 0.0)
@@ -56,6 +60,8 @@ func _field() -> Field:
 	field.setup()
 	if "plant_never_lands" in OS.get_cmdline_user_args():
 		field.ground_looks_per_step = 0
+	if "plant_heap" in OS.get_cmdline_user_args():
+		field.burst_room = 0.0
 	return field
 
 
@@ -132,6 +138,7 @@ func _run() -> void:
 			_rammed(speed, hz)
 		_round_ends(hz)
 	_told_apart()
+	_counted()
 	_laid_shine()
 	_continued()
 	_ride()
@@ -159,6 +166,42 @@ func _told_apart() -> void:
 	field.free()
 
 
+# Two machines beaten beside each other, each with what a chaser drops in the parks.
+func _counted() -> void:
+	var field := _field()
+	var ball := Vector3(-20.0, 1.0, 0.0)
+	field.step(ball, 0.0, 0.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var machines := [Vector3(0.0, 1.0, -1.2), Vector3(0.0, 1.0, 1.2)]
+	for at in machines:
+		field.drop(at, CHASER_DROP, rng)
+		field.drop_cogs(at, CHASER_DROP)
+	_run_for(field, ball, 0.6, 90)
+	var pieces := field.loose()
+	t.eq("every one of two machines' pieces lies there", pieces.size(), CHASER_DROP * 4)
+	var deepest := 0.0
+	var nearest := INF
+	for i in pieces.size():
+		# The pieces come in the order dropped. A machine still standing cannot be kept clear of.
+		for machine in machines.slice(0, 1 + i / (CHASER_DROP * 2)):
+			nearest = minf(nearest, _level(pieces[i].rest, machine))
+		for j in i:
+			var wide := maxf(pieces[i].wide, pieces[j].wide)
+			deepest = maxf(deepest, (wide - _level(pieces[i].rest, pieces[j].rest)) / wide)
+	t.check("none lies inside another by more than a third", deepest <= 1.0 / 3.0, "the deepest by %.2f of its width" % deepest)
+	t.check("none lies on its own machine or one beaten before it", nearest >= Field.WRECK_CLEAR_M - 0.001, "the nearest %.2f m from a middle" % nearest)
+	field.free()
+
+
+func _level(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+func _widest(pieces: Array) -> float:
+	return pieces.map(func(piece): return piece.wide).max()
+
+
 # Lines and trails are laid for the player to follow, so they keep the shine.
 func _laid_shine() -> void:
 	var field := _field()
@@ -183,6 +226,7 @@ func _continued() -> void:
 	t.check("a game closed at once saves no piece in the air", left.all(func(row): return row[2] < 0.5),
 		"highest %.2f m" % left.map(func(row): return row[2]).max())
 	_run_for(before, ball, 0.6, 90)
+	var wide := _widest(before.loose())
 	left = before.lying()
 	var spots := _spots(before)
 	spots.sort()
@@ -193,6 +237,7 @@ func _continued() -> void:
 	var again := _spots(field)
 	again.sort()
 	t.check("every piece lies where it lay", again == spots)
+	t.check("and is as small as it lay", is_equal_approx(_widest(field.loose()), wide), "%.2f m, was %.2f m" % [_widest(field.loose()), wide])
 	var near := Vector3(-12.0, 1.0, 0.0)
 	_run_for(field, near, 0.1, 90)
 	var held := field.loose().map(func(piece): return piece.at)
@@ -311,12 +356,14 @@ func _pulled_in_flight() -> void:
 	var field := _field()
 	var ball := Vector3(-3.0, 1.0, 0.0)
 	_smash(field, Vector3(0.0, 1.0, 0.0), ball)
+	var wide := _widest(field.loose())
 	var tick := Engine.physics_ticks_per_second
 	var first := _run_for(field, ball, 1.0 / tick, tick)
 	var caught := field.loose().filter(func(piece): return piece.caught).size()
 	t.check("what jumps to the ball is marked to shine",
 		field.loose().all(func(piece): return piece.shines == piece.caught))
 	t.check("a piece still flying is already pulled", caught + first[0] + first[1] == SCRAP + COGS, "%d caught" % caught)
+	t.check("and does not grow as it is pulled", field.loose().all(func(piece): return piece.wide <= wide + 0.001))
 	var rest := _run_for(field, ball, 1.0, 90)
 	t.eq("and all of them arrive", [first[0] + rest[0], first[1] + rest[1]], [SCRAP, COGS])
 	field.free()

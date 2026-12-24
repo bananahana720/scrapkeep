@@ -17,7 +17,7 @@ const REPEATED := [
 	"uniform float worn_pale = 1.7;",
 	"uniform float clean_dark = 0.28;",
 	"clean = worn * (1.0 - smoothstep(0.8, 1.0, u));",
-	"vec3 base_col = ALBEDO * body_tone * cool_tint * mix(0.40, 1.04, hemi);",
+	"vec3 base_col = ALBEDO * mix(body_tone, 1.0, worn) * cool_tint * mix(0.40, 1.04, hemi);",
 	"base_col = mix(base_col, clean_color.rgb * mix(clean_dark, 1.0, pale) * mix(0.75, 1.0, hemi), clean);",
 ]
 
@@ -62,7 +62,7 @@ func _paint(mat: ShaderMaterial, paint: Color, u: float) -> Color:
 	var boost: Variant = mat.get_shader_parameter("metal_boost")
 	var cool := Color.WHITE.lerp(Color(0.84, 0.90, 0.96), 0.32 if boost == null else float(boost))
 	var worn: Color = (mat.get_shader_parameter("worn_color") as Color).srgb_to_linear()
-	var tone := float(mat.get_shader_parameter("body_tone")) * 1.04 * lerpf(0.6, 1.7, pale)
+	var tone := 1.04 * lerpf(0.6, 1.7, pale)
 	var lying := Color(worn.r * cool.r, worn.g * cool.g, worn.b * cool.b) * tone
 	var flying: Color = (mat.get_shader_parameter("clean_color") as Color).srgb_to_linear() * lerpf(0.28, 1.0, pale)
 	var out := lying.lerp(flying, 1.0 - smoothstep(0.8, 1.0, u))
@@ -79,7 +79,7 @@ func _lightness(c: Color) -> float:
 	return 116.0 * pow(_light(c), 1.0 / 3.0) - 16.0
 
 
-# Flying, a piece is clean metal; lying, it is as worn as before.
+# Flying, a piece is clean metal; lying, the same metal a little duller, never near black.
 func _flying_metal() -> void:
 	var code: String = (load(SHADER) as Shader).code
 	t.check("the paint below is the shader's", REPEATED.all(func(line): return code.contains(line)),
@@ -112,8 +112,13 @@ func _flying_metal() -> void:
 		var lies := _paint(mat, bright, 1.0)
 		var flies := _paint(mat, bright, 0.2)
 		var said := "lightness %.0f flying, %.0f lying" % [_lightness(flies), _lightness(lies)]
-		if gear:
-			t.check("a flying gear gives back twice the light of a lying one", _light(flies) >= 2.0 * _light(lies), said)
+		if t.plant_active("plant_black"):
+			var worn: Color = mat.get_shader_parameter("worn_color")
+			mat.set_shader_parameter("worn_color", worn.darkened(0.55))
+			lies = _paint(mat, bright, 1.0)
+		t.check("lying %s reads as metal, a little duller than flying" % name,
+			_lightness(lies) >= 50.0 and _light(lies) >= 0.5 * _light(flies) and _light(lies) < _light(flies),
+			"lightness %.0f flying, %.0f lying" % [_lightness(flies), _lightness(lies)])
 		t.check("flying %s is light metal" % name, _lightness(flies) >= 64.0 and _lightness(flies) <= 72.0 and _light(flies) > _light(lies), said)
 		var joint := _lightness(_paint(mat, dark, 0.2))
 		t.check("flying %s keeps dark joints that are not black" % name, joint >= 20.0 and joint <= 45.0, "lightness %.0f" % joint)
