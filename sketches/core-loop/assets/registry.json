@@ -49200,6 +49200,10 @@
     "recipe": "tools/blender/park/ledges.py",
     "notes": "design-v3/PARK.md section 4 (Elevated lines and ledges); build log with sha256: artifacts/local/alpha/push/w13/park-recipes/ledges/build_log.json (local evidence)"
    },
+   "exception": {
+    "draws": 5
+   },
+   "exception_why": "The wind harvester: frame + stone crib + three sailwheels that turn at their own pace = 5 draws. One stands in the whole game.",
    "bounds": {
     "min": [
      -12,
@@ -59642,9 +59646,9 @@
    "exception": {
     "tris": 2000,
     "verts": 4600,
-    "draws": 5
+    "draws": 4
    },
-   "exception_why": "Canvas wings, ash_beam spars, cast_bronze wire, scorch tip, and tarred_rope tail (5 draws)."
+   "exception_why": "Canvas wings, ash_beam spars, cast_bronze wire, and tarred_rope tail (4 draws)."
   },
   {
    "id": "crown_storm_kite_broken",
@@ -59663,9 +59667,9 @@
    "exception": {
     "tris": 2000,
     "verts": 4600,
-    "draws": 4
+    "draws": 3
    },
-   "exception_why": "Folded canvas wings, ash_beam spars, cast_bronze wire, and scorch tip (4 draws)."
+   "exception_why": "Folded canvas wings, ash_beam spars, and cast_bronze wire (3 draws)."
   },
   {
    "id": "enemy_anchor_crew",
