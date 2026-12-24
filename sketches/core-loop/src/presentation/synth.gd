@@ -445,6 +445,11 @@ static func _pad_swell_table() -> PackedFloat32Array:
 	return swell
 
 
+# What `a % b` gives, below 0 too. Threads bake here, and two of them can meet in a first `int % int`.
+static func _remainder(a: int, b: int) -> int:
+	return signi(a) * posmod(absi(a), b)
+
+
 static func _pad_voice(midi: int, wave: PackedFloat64Array, swell_arr: PackedFloat32Array) -> PackedFloat64Array:
 	var hit: Variant = _cached(midi, _pad_voices)
 	if typeof(hit) != TYPE_NIL:
@@ -455,8 +460,8 @@ static func _pad_voice(midi: int, wave: PackedFloat64Array, swell_arr: PackedFlo
 	var f := Harmony.hz(midi - 12)
 	var inc1 := f * 0.9974 * INV_RATE * float(_LUT_SIZE)
 	var inc2 := f * 1.0026 * INV_RATE * float(_LUT_SIZE)
-	var p1 := float(posmod(midi, 7)) * 0.41 * _LUT_SCALE
-	var p2 := float(posmod(midi, 5)) * 0.67 * _LUT_SCALE
+	var p1 := float(_remainder(midi, 7)) * 0.41 * _LUT_SCALE
+	var p2 := float(_remainder(midi, 5)) * 0.67 * _LUT_SCALE
 	for i in n:
 		p1 += inc1
 		p2 += inc2
@@ -754,7 +759,7 @@ static func organ_chord(voicing: Array) -> PackedFloat32Array:
 		for bar in bars:
 			var inc: float = TAU * f * bar[0] * INV_RATE
 			var amp: float = bar[1] * 0.18
-			var phase := float(posmod(midi * 13, 17)) * 0.19
+			var phase := float(_remainder(midi * 13, 17)) * 0.19
 			for i in n:
 				phase += inc
 				buf[i] += sin(phase) * amp
@@ -812,8 +817,8 @@ static func _stab_voice(midi: int, bright: bool, g_arr: PackedFloat64Array, env_
 	var inc1 := f * 1.0042 * INV_RATE
 	var inc2 := f * 0.9958 * INV_RATE
 	var inc_sub := TAU * f * 0.5 * INV_RATE
-	var p1 := float(posmod(midi, 5)) * 0.19
-	var p2 := float(posmod(midi, 7)) * 0.31
+	var p1 := float(_remainder(midi, 5)) * 0.19
+	var p2 := float(_remainder(midi, 7)) * 0.31
 	var psub := 0.0
 	var low := 0.0
 	var band := 0.0
