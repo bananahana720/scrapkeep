@@ -118,7 +118,7 @@ func _init(seed_value: int, def: Dictionary, map, cruise: float, height: Callabl
 	var mix: Dictionary = def.get("event_mix", {})
 	if mix.is_empty():
 		return
-	if mix.has("flood") and not map.basin.is_empty():
+	if mix.has("flood") and not bool(map.basin.is_empty()):
 		var w: float = maxf(0.1, mix["flood"])
 		flood = FloodCycle.new()
 		flood.first_dry = rng.randf_range(FLOOD_FIRST.x, FLOOD_FIRST.y) / w
@@ -137,7 +137,7 @@ func _build_terrain(mix: Dictionary, map, cruise: float, height: Callable) -> vo
 	if typeof(map.get("terrain_sites")) == TYPE_NIL:
 		return
 	for id in ["cave_in", "impact"]:
-		if not mix.has(id) or not map.terrain_sites.has(id):
+		if not mix.has(id) or not bool(map.terrain_sites.has(id)):
 			continue
 		var site: Dictionary = map.terrain_sites[id]
 		var first: Vector2 = site.get("first", Vector2(30.0, 60.0))
@@ -155,7 +155,7 @@ func terrain_event(id: String):
 func _build_offers(mix: Dictionary, threat: float, map, cruise: float, height: Callable) -> void:
 	var weighted := []
 	for id in PARTICIPATORY:
-		if not map.sites.has(id):
+		if not bool(map.sites.has(id)):
 			continue
 		var weight := -1.0
 		if mix.has(id):

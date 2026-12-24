@@ -1110,7 +1110,7 @@ static func check_one(inst: Dictionary, c: Context) -> Array:
 	if tall:
 		for row: Dictionary in c.scatter_rows:
 			if ParkMap.footprint_contains(row, p, r):
-				fail.call("scatter_row", "tall or hero inside scatter-dressed row %s" % row.get("id", "?"))
+				fail.call("scatter_row", "tall or hero inside scatter-dressed row %s" % str(row.get("id", "?")))
 				break
 	if not c.rect.grow(-r).has_point(p):
 		fail.call("play_rect", "outside the play rect")

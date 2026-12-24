@@ -193,18 +193,17 @@ static func slot_target(slot: int) -> Color:
 
 
 static func slot_tint(slot: int, map_id := "") -> Color:
-	match slot:
-		SLOT_CONCRETE:
-			return MULT_CONCRETE
-		SLOT_TAILINGS:
-			return MULT_TAILINGS
-		SLOT_BASALT:
-			if not map_id.is_empty():
-				var ground: Dictionary = ParkDefs.FLOOR_PATCHES.get(map_id, {}).get("ground", {})
-				if ground.has("basalt"):
-					var b: Color = ground["basalt"]
-					return Color(b.r, b.g, b.b, float(COLOR_ALPHA_BYTE) / 255.0)
-			return MULT_BASALT
+	if slot == SLOT_CONCRETE:
+		return MULT_CONCRETE
+	if slot == SLOT_TAILINGS:
+		return MULT_TAILINGS
+	if slot == SLOT_BASALT:
+		if not map_id.is_empty():
+			var ground: Dictionary = ParkDefs.FLOOR_PATCHES.get(map_id, {}).get("ground", {})
+			if ground.has("basalt"):
+				var b: Color = ground["basalt"]
+				return Color(b.r, b.g, b.b, float(COLOR_ALPHA_BYTE) / 255.0)
+		return MULT_BASALT
 	return Color(1.0, 1.0, 1.0, float(COLOR_ALPHA_BYTE) / 255.0)
 
 

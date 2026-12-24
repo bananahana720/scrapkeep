@@ -230,7 +230,7 @@ func apply_args(args: PackedStringArray, when := "") -> Dictionary:
 			set_value(row[0], float(value))
 			_launch[row[0]] = _values[row[0]]
 			applied[flag] = value
-	if applied.get("profile") in ["sitting", "sitting-earned"]:
+	if String(applied.get("profile", "")) in ["sitting", "sitting-earned"]:
 		for flag in SITTING_SET:
 			if not applied.has(flag) and set_option(FLAGS[flag][0], SITTING_SET[flag]):
 				_launch[FLAGS[flag][0]] = _values[FLAGS[flag][0]]
