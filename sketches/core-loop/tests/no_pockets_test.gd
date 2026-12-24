@@ -53,6 +53,8 @@ const HELD_M := 3.0
 const PARK_LANDINGS := 160
 # A ball set this far into a slope is pushed out of it by the first step. Deeper counts as inside.
 const GRAZE_M := 0.25
+# A search that finds this share of its columns empty has looked past the floor and proves nothing.
+const EMPTY_AT_MOST := 0.5
 
 var t := T.new("no_pockets_test")
 var game
@@ -156,10 +158,11 @@ func _row(row: Dictionary, parts: Array, only: Array) -> void:
 		var wanted: bool = only.is_empty() or str(phase) in only
 		if phase > 1:
 			await _next_phase(row, phase)
-			# Parts of the new phase are still coming down: a place can be free now and taken a second later.
-			if wanted and "landing" in parts:
-				await _look(row, phase, ["landing"], arrival, "just begun")
-			await _seconds(SETTLE_S)
+		# Parts of the new phase are still coming down: a place can be free now and taken a second later.
+		if wanted and "landing" in parts and (boss or phase > 1):
+			await _look(row, phase, ["landing"], arrival, "just begun")
+		# A floor built in this frame answers no ray until physics has stepped.
+		await _seconds(SETTLE_S)
 		if not wanted:
 			continue
 		if boss:
@@ -340,6 +343,9 @@ func _pockets(row: Dictionary, where: String, middle: Vector3) -> void:
 	print("[scan] %s: %d spots, suspects %s, no spot under %s" % [where, ground.spots.size(), counts, ground.bare])
 	for row_found in found:
 		print("SUSPECT %s | %s | %s | %d spots | %s" % [where, row_found["why"], row_found["at"], row_found["in"], ground.names_at(row_found["at"])])
+	var columns := ground.columns()
+	t.check("%s: the search saw the floor" % where, ground.bare.get("nothing", 0) < columns * EMPTY_AT_MOST,
+		"%d of %d columns hold nothing at all" % [ground.bare.get("nothing", 0), columns])
 	var held: Array = await _roll_in(found)
 	var caught := 0
 	for one in held:

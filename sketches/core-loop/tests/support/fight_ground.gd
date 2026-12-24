@@ -85,6 +85,13 @@ func scan(from_y: float, to_y: float) -> void:
 			_column(Vector2i(ix, iz), from_y, to_y)
 
 
+func columns() -> int:
+	var empty := 0
+	for top in bare:
+		empty += bare[top]
+	return empty + _cells.size()
+
+
 func _column(cell: Vector2i, from_y: float, to_y: float) -> void:
 	var x := centre.x + cell.x * STEP
 	var z := centre.z + cell.y * STEP
