@@ -3,8 +3,8 @@ extends SceneTree
 # Rule: the mix is rows (mix_rows.gd) and the audio director reads them. The buses and the
 # master chain exist with a ceiling under -1 dB, each game state resolves to its snapshot, the
 # levels glide (down fast, up slow), a telegraph pulls the music and the ambience down and is
-# never quieted by the crowd rule, a sound steps back for each more important one and per doubling of its own rank, and the
-# hurt cue makes room: every other effect but a warning steps down while it sounds.
+# never quieted by the crowd rule, a sound steps back for each more important one and per doubling of its own rank, and a
+# telegraph makes room: every other effect but a warning steps down while it sounds.
 const Game := preload("res://src/game.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -86,7 +86,7 @@ func _buses() -> void:
 	var sfx := AudioServer.get_bus_index("SFX")
 	for lane in MixRows.LANES:
 		var bus := AudioServer.get_bus_index(MixRows.LANES[lane]["bus"])
-		_check("lane %s passes into SFX untouched outside a fight" % lane, bus > sfx and AudioServer.get_bus_send(bus) == &"SFX"
+		_check("lane %s passes on untouched outside a fight" % lane, bus > sfx and AudioServer.get_bus_send(bus) == StringName(MixRows.LANES[lane].get("send", "SFX"))
 			and AudioServer.get_bus_volume_db(bus) == 0.0 and range(AudioServer.get_bus_effect_count(bus)).all(func(i):
 				var shelf := AudioServer.get_bus_effect(bus, i) as AudioEffectLowShelfFilter
 				return shelf != null and shelf.gain == 1.0))
@@ -200,18 +200,17 @@ func _glide_and_focus() -> void:
 
 func _make_room() -> void:
 	var audio = _game.presentation.audio
-	var row: Dictionary = MixRows.MAKE_ROOM["hurt"]
-	_check("hurt makes room", float(row["db"]) <= -6.0 and float(row["hold_s"]) >= 0.25, str(row))
-	_check("hurt is a warning, so nothing it makes room for can be one", "hurt" in audio.DANGER_SOUNDS)
+	var row: Dictionary = MixRows.MAKE_ROOM["boss_telegraph"]
+	_check("a telegraph makes room", float(row["db"]) <= -6.0 and float(row["hold_s"]) >= 0.25, str(row))
 	audio.sound_ready = true
 	audio._last_start.clear()
 	audio.cue_log.clear()
-	audio.play("player_hit")
+	audio.play("boss_attack_telegraphed", 0.0, 1.0, "SFX", "boss_telegraph", 3)
 	var rooms: Array = audio.cue_log.filter(func(c): return c[2] == "room")
-	_check("a hit logs its room", rooms.size() == 1 and rooms[0][1] == "hurt" and is_equal_approx(float(rooms[0][4]), float(row["hold_s"])) and is_equal_approx(float(rooms[0][5]), float(row["db"])), str(audio.cue_log))
-	_check("the vent's boom steps under the hit", is_equal_approx(audio._room_offset("reactor_erupt"), float(row["db"])))
-	_check("a warning keeps its level", audio._room_offset("threat_hum") == 0.0 and audio._room_offset("boss_telegraph") == 0.0)
-	_check("the hit keeps its own level", audio._room_offset("hurt") == 0.0)
+	_check("it logs its room", rooms.size() == 1 and rooms[0][1] == "boss_telegraph" and is_equal_approx(float(rooms[0][4]), float(row["hold_s"])) and is_equal_approx(float(rooms[0][5]), float(row["db"])), str(audio.cue_log))
+	_check("the vent's boom steps under it", is_equal_approx(audio._room_offset("reactor_erupt"), float(row["db"])))
+	_check("a warning keeps its level", audio._room_offset("threat_hum") == 0.0 and audio._room_offset("hurt") == 0.0)
+	_check("it keeps its own level", audio._room_offset("boss_telegraph") == 0.0)
 	audio.clock += 10.0
 	_check("the hold runs on the wall clock, not the audio clock slow motion scales", audio._room_offset("reactor_erupt") != 0.0)
 	audio._room_until_ms = 0
@@ -305,7 +304,7 @@ func _fight_mix() -> void:
 	audio.tend_fight_room("roam", float(row["out_s"]) * 0.5)
 	_check("they come forward slower than they step back", is_equal_approx(lane.call()[0], float(row["db"]) * 0.5) and row["out_s"] > row["in_s"], str(lane.call()))
 	audio.tend_fight_room("miniboss", 10.0)
-	_check("small effects step out of the tune, and further for a warning", on.call() and AudioServer.get_bus_send(rest) == &"SFX"
+	_check("small effects step out of the tune, and further for a warning", on.call() and AudioServer.get_bus_send(rest) == StringName(MixRows.OTHERS_BUS)
 		and AudioServer.get_bus_volume_db(rest) <= -6.0 and pressed.sidechain == &"SfxWarn")
 	_check("what is no warning and no blow plays there", MixRows.lane_bus(MixRows.lane_of("scrap_tick", false)) == MixRows.REST_BUS
 		and MixRows.lane_bus(MixRows.lane_of("core_slam", false)) == "SfxHits" and MixRows.lane_bus(MixRows.lane_of("threat_tick", true)) == "SfxWarn")
@@ -497,12 +496,12 @@ func _whoosh_room() -> void:
 	_check("the recorder passes the duck row through", not ducks.is_empty() and AceBounce._cue_rows(ducks, 0)[0][3] == "duck" and AceBounce._cue_rows(ducks, 0)[0].size() == 6, str(AceBounce._cue_rows(ducks, 0)))
 	_check("other warnings and rewards keep their level", audio._room_offset("threat_hum") == 0.0 and audio._room_offset("hurt") == 0.0 and audio._room_offset("crit_ping") == 0.0 and audio._room_offset("chain_step") == 0.0)
 	_check("the whoosh keeps its own level", audio._room_offset("near_whoosh") == 0.0)
-	# Whoosh, then a hit inside the hold: the ducked tear is back at its level at once.
+	# Whoosh, then a telegraph inside the hold: the ducked tear is back at its level at once.
 	audio._last_start.clear()
-	audio.play("player_hit")
-	_check("a hit's room gives the ducked tear back", not audio._roomed.has(old_tear) and audio._room_for == "hurt", str(audio._roomed))
+	audio.play("boss_attack_telegraphed", 0.0, 1.0, "SFX", "boss_telegraph", 3)
+	_check("a telegraph's room gives the ducked tear back", not audio._roomed.has(old_tear) and audio._room_for == "boss_telegraph", str(audio._roomed))
 	var restores: Array = audio.cue_log.filter(func(c): return c[2] == "restore")
-	_check("the hit logs the restore of the ducked tear", restores.size() == 1 and restores[0][1] == "threat_tear" and float(restores[0][5]) == 0.0, str(restores))
+	_check("the telegraph logs the restore of the ducked tear", restores.size() == 1 and restores[0][1] == "threat_tear" and float(restores[0][5]) == 0.0, str(restores))
 	audio._room_until_ms = 0
 	audio._tend_room()
 	_blasts(audio)
@@ -551,7 +550,7 @@ func _blasts(audio) -> void:
 	audio.reset_room_for_tests()
 
 
-# A hard blow the ball takes is dull and close, and the hit's own crack does not turn it down.
+# A hard blow the ball takes is dull and close.
 func _blow_taken(audio) -> void:
 	audio.reset_room_for_tests()
 	audio.cue_log.clear()
@@ -561,9 +560,6 @@ func _blow_taken(audio) -> void:
 			"attack": "", "marked": i < 2, "shove": Vector3.ZERO, "frame": Engine.get_physics_frames()})
 	var takes: Array = audio.cue_log.filter(func(c): return c[0] == "player_blow" and c[2] == "now").map(func(c): return c[1])
 	_check("a marked blow sounds, never twice the same, and another one does not", takes == audio.BLOWS_TAKEN, str(takes))
-	audio.play("player_hit")
-	_check("the hit turns an ordinary sound down but not its own blow", audio.room_offset_of("hit_thwack") < 0.0
-		and audio.BLOWS_TAKEN.all(func(id): return audio.room_offset_of(id) == 0.0))
 	audio.reset_room_for_tests()
 
 

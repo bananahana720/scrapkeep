@@ -9,7 +9,7 @@ const CoverProbe := preload("res://src/dev/cover_probe.gd")
 const TRACKS := {
 	"master_out": ["Master", false], "master_in": ["Master", true],
 	"music": ["Music", false], "stinger": ["StingerMusic", false],
-	"sfx": ["SFX", false], "sfx_in": ["SFX", true], "warn": ["SfxWarn", false], "rest_in": ["SfxRest", true], "rest": ["SfxRest", false], "hits": ["SfxHits", false], "shots": ["SfxShots", false],
+	"sfx": ["SFX", false], "sfx_in": ["SFX", true], "warn": ["SfxWarn", false], "rest_in": ["SfxRest", true], "rest": ["SfxRest", false], "hits": ["SfxHits", false], "shots": ["SfxShots", false], "others": ["SfxOthers", false],
 	"ui": ["UI", false], "ambient": ["Ambient", false],
 }
 const FADERS := ["Master", "Music", "SFX", "UI", "Ambient"]

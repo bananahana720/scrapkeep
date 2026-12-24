@@ -19,7 +19,6 @@ const MASTER_CEILING_DB := -1.5
 #   kick          the player's own hard hit makes a hole in the music below `hz`: how deep, how long it holds, how
 #                 long the way back is, the least time from one to the next, and from what strength of a slam
 #                 (0 to 1) and force of a blow on a machine it counts as hard
-#   hurt_kick     the same for being hurt a lot, up into the tune: there the music is what covers the sound of a hurt
 #   rest          the lane of every effect that is no warning and nothing the ball strikes: its level where the tune
 #                 lies, and how much of that it gets back below and above; a warning presses it down (`warn_comp`).
 #                 Only in FIGHT_STATES, in over `in_s` and out over `out_s`; anywhere else the lane changes nothing
@@ -36,12 +35,19 @@ const FIGHT_MIXES := {
 		"moments": ["reward_offered", "milestone_won", "event_announced", "event_started", "heft_class_changed",
 			"synergy_discovered", "special_drop"],
 		"kick": {"hz": 300.0, "db": -6.0, "hold_s": 0.07, "back_s": 0.12, "gap_s": 0.2, "slam_from": 0.5, "force_from": HARD_BLOW_FORCE},
-		"hurt_kick": {"hz": 900.0, "db": -6.0, "hold_s": 0.14, "back_s": 0.12, "gap_s": 0.6},
 		"rest": {"in_s": 1.0, "out_s": 2.0, "db": -7.0, "low": {"hz": 200.0, "db": 3.0}, "high": {"hz": 3000.0, "db": 4.5},
 			"warn_comp": {"threshold_db": -30.0, "ratio": 1.4, "attack_us": 1000.0, "release_ms": 150.0, "gain_db": 0.0}},
 		"warn": {"hz": 300.0, "db": -6.0},
 		"shots": {"hz": 300.0, "db": -9.0}},
 }
+
+# What being hurt does to the whole mix (hurt_dull.gd), the short form of what low health does to the music: muffled means
+# that you are hurt. Warnings, the hurt itself and the ball's own blows are left as they are.
+#   hz, db        music, ambience and every other effect go through a low-pass this far down, and step back by this much
+#   bad_db        after being hurt a lot the other effects step back by this much more
+#   hold_s, back_s   how long it stays, and the way back
+#   gap_s         they go dull at most this often; being hurt a lot only waits for the last time that was a lot too
+const HURT_DULL := {"hz": 500.0, "db": -4.0, "bad_db": -10.0, "hold_s": 0.35, "back_s": 0.25, "gap_s": 1.5}
 
 # What low health sounds like.
 #   from, until   low below this share of full health, and no longer low from that share on
@@ -63,9 +69,11 @@ static func low_health_after(was: bool, share: float) -> bool:
 # and every other effect in REST_BUS. In a fight FIGHT_MIXES thins out the last and takes the lows from
 # warnings and shots.
 const REST_BUS := "SfxRest"
+# Shots and the rest pass through one bus of their own, so that a hurt can treat them together.
+const OTHERS_BUS := "SfxOthers"
 const LANES := {
 	"warn": {"bus": "SfxWarn"},
-	"shots": {"bus": "SfxShots"},
+	"shots": {"bus": "SfxShots", "send": OTHERS_BUS},
 	"hits": {"bus": "SfxHits", "prefixes": ["destructible_"], "sounds": [
 		"hit_thwack", "ball_blow", "crit_ping", "kill_pop", "kill_crack", "timber_crack", "shatter", "boss_weak_hit", "pin_double_thwack",
 		"rebound_spring_snap", "shell_spring", "bat_return_clang", "zap_hum", "slag_sizzle",
@@ -150,9 +158,6 @@ const DROP_ROOM_BARS := 2
 const DROP_ROOM_LEAD_S := 0.1
 
 const MAKE_ROOM := {
-	"hurt": {"db": -10.0, "hold_s": 0.35, "spare": ["blow_taken_1", "blow_taken_2"]},
-	"hurt_little": {"db": -8.0, "hold_s": 0.2, "late": true, "only": ["hit_tick", "shot_click", "reclaim_tick", "scrap_tick", "cog_tick",
-		"cable_click", "near_air", "land_tap", "boost_air", "clank", "synergy_hit", "panel_ratchet", "panel_note"]},
 	"near_whoosh": {"db": -8.0, "hold_s": 0.3, "only": ["threat_tear"]},
 	"near_air": {"db": -8.0, "hold_s": 0.3, "only": ["threat_tear"]},
 	"core_slam": {"db": -4.0, "hold_s": 0.15, "only": ["armor_holds", "armor_gives"], "late": true},
@@ -181,13 +186,13 @@ const MAKE_ROOM := {
 }
 
 
-# `only` names who steps back, `spare` who does not. One that starts during the hold keeps its level, unless the row says `late`.
+# `only` names who steps back. One that starts during the hold keeps its level, unless the row says `late`.
 static func room_db(room_for: String, sound: String, warning: bool, sounding := true) -> float:
 	if sound == room_for or not MAKE_ROOM.has(room_for):
 		return 0.0
 	if MAKE_ROOM[room_for].has("only"):
 		return float(MAKE_ROOM[room_for]["db"]) if (sounding or MAKE_ROOM[room_for].get("late", false)) and sound in MAKE_ROOM[room_for]["only"] else 0.0
-	if warning or sound in MAKE_ROOM[room_for].get("spare", []):
+	if warning:
 		return 0.0
 	return float(MAKE_ROOM[room_for]["db"])
 
@@ -306,6 +311,10 @@ const MIN_GAP_MS := {"weapon_zap": 120, "scrap_tick": 115, "cog_tick": 135, "ene
 const MENU_FLOWS := ["title", "class_select"]
 const OVER_FLOWS := ["summary", "dead", "victory"]
 const FIGHT_TRACKS := ["miniboss", "warden"]
+
+
+static func in_play(flow: String) -> bool:
+	return flow != "" and not flow in MENU_FLOWS and not flow in OVER_FLOWS
 
 
 static func resolve(flow: String, camp_open: bool, track: String, boss_phase: int, shop: bool, combat: bool, won := false) -> String:

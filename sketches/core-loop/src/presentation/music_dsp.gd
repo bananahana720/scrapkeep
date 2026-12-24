@@ -105,15 +105,11 @@ func reset() -> void:
 	_apply()
 
 
-# Opens a hole in the music's lows for a hit (mix_rows.gd FIGHT_MIXES, `kick` and `hurt_kick`). It opens at once, with the
-# hit's first sample; step_moments() closes it. A hit within gap_s of the last one gets none, so a flurry never holds it
-# open, and none cuts a hole short that is still open. Only a wider one takes the place of a narrower.
+# Opens a hole in the music's lows for a hit (mix_rows.gd FIGHT_MIXES, `kick`). It opens at once, with the hit's
+# first sample; step_moments() closes it. A hit within gap_s of the last one gets none, so a flurry never holds it open.
 func kick(row: Dictionary) -> bool:
-	if _kick == null:
+	if _kick == null or _kick_age < float(row["gap_s"]):
 		return false
-	if not is_inf(_kick_age) and float(row["hz"]) <= float(_kick_row["hz"]):
-		if _kick_age < maxf(float(row["gap_s"]), float(_kick_row["hold_s"]) + float(_kick_row["back_s"])):
-			return false
 	_kick_row = row
 	_kick_age = 0.0
 	_kick.cutoff_hz = float(row["hz"])
@@ -174,6 +170,11 @@ func _tend_low_health(low: bool, dt: float) -> void:
 	elif not low:
 		_dip_age = INF
 	_was_low = low
+
+
+## Whether falling to low health now would close the music.
+func closes_when_low() -> bool:
+	return not _was_low and _low_age >= float(MixRows.LOW_HEALTH["gap_s"])
 
 
 func step(delta: float, state: Dictionary) -> void:
@@ -247,7 +248,6 @@ func snapshot() -> Dictionary:
 		"lpf_enabled": _music_idx >= 0 and _lpf_idx >= 0 and AudioServer.is_bus_effect_enabled(_music_idx, _lpf_idx),
 		"hpf_hz": _hpf.cutoff_hz if _hpf != null else HPF_REST_HZ,
 		"hpf_enabled": _music_idx >= 0 and _hpf_idx >= 0 and AudioServer.is_bus_effect_enabled(_music_idx, _hpf_idx),
-		"kick_hz": _kick.cutoff_hz if _kick != null else 0.0,
 		"kick_db": linear_to_db(_kick.gain) * 2.0 if _kick != null else 0.0,
 		"stinger_bus": STINGER_BUS,
 		"stinger_send": AudioServer.get_bus_send(_stinger_idx) if _stinger_idx >= 0 else "",

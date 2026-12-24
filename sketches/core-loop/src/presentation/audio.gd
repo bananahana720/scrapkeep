@@ -43,6 +43,7 @@ const MusicArbiter := preload("res://src/presentation/music_arbiter.gd")
 const MelodyLease := preload("res://src/presentation/melody_lease.gd")
 const SfxBudget := preload("res://src/presentation/sfx_budget.gd")
 const MusicDsp := preload("res://src/presentation/music_dsp.gd")
+const HurtDull := preload("res://src/presentation/hurt_dull.gd")
 const CHIRP_COOLDOWN := 0.75
 const CHIRP_LOG_CAP := 256
 const LOG_CAP := 2048
@@ -284,6 +285,7 @@ var _voices := {}
 var _sfx_budget := SfxBudget.new()
 var _melody_lease := MelodyLease.new()
 var music_dsp := MusicDsp.new()
+var hurt_dull := HurtDull.new()
 # How far a tube shuts the ball in, 0 to 1 (tube_sound.gd).
 var closed_in := 0.0
 var _boss_arena_track := ""
@@ -702,6 +704,7 @@ func _notification(what: int) -> void:
 			WorkerThreadPool.wait_for_task_completion(task)
 		_ace_ahead.clear()
 		music_dsp.reset()
+		hurt_dull.stop()
 
 
 func bake_opening_now() -> void:
@@ -889,6 +892,7 @@ func _exit_tree() -> void:
 	_lanes.clear()
 	_sfx_budget.clear()
 	music_dsp.reset()
+	hurt_dull.stop()
 	_voice_db.clear()
 	_roomed.clear()
 	_ui = null
@@ -987,6 +991,12 @@ func _make_buses() -> void:
 		if bus == "SFX":
 			AudioServer.add_bus_effect(index, _compressor(MixRows.SFX_COMP))
 			AudioServer.add_bus_effect(index, _limiter(MixRows.SFX_CEILING_DB))
+	# Before its lanes: a bus can only send to an earlier one.
+	if AudioServer.get_bus_index(MixRows.OTHERS_BUS) < 0:
+		AudioServer.add_bus()
+		var others := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(others, MixRows.OTHERS_BUS)
+		AudioServer.set_bus_send(others, "SFX")
 	for lane in MixRows.LANES:
 		var lane_name: String = MixRows.LANES[lane]["bus"]
 		if AudioServer.get_bus_index(lane_name) >= 0:
@@ -994,14 +1004,14 @@ func _make_buses() -> void:
 		AudioServer.add_bus()
 		var index := AudioServer.bus_count - 1
 		AudioServer.set_bus_name(index, lane_name)
-		AudioServer.set_bus_send(index, "SFX")
+		AudioServer.set_bus_send(index, MixRows.LANES[lane].get("send", "SFX"))
 		if lane in LOWS_GIVEN_UP:
 			AudioServer.add_bus_effect(index, AudioEffectLowShelfFilter.new())
 	if AudioServer.get_bus_index(MixRows.REST_BUS) < 0:
 		AudioServer.add_bus()
 		var rest := AudioServer.bus_count - 1
 		AudioServer.set_bus_name(rest, MixRows.REST_BUS)
-		AudioServer.set_bus_send(rest, "SFX")
+		AudioServer.set_bus_send(rest, MixRows.OTHERS_BUS)
 		for effect in [AudioEffectLowShelfFilter.new(), AudioEffectHighShelfFilter.new(), AudioEffectCompressor.new()]:
 			AudioServer.add_bus_effect(rest, effect)
 	var master := AudioServer.get_bus_index("Master")
@@ -1009,6 +1019,7 @@ func _make_buses() -> void:
 		AudioServer.add_bus_effect(master, _compressor(MixRows.MASTER_COMP))
 		AudioServer.add_bus_effect(master, _limiter(MixRows.MASTER_CEILING_DB))
 	music_dsp.setup()
+	hurt_dull.setup()
 	var music_bus := AudioServer.get_bus_index("Music")
 	if music_bus >= 0 and not _bus_has_limiter(music_bus):
 		AudioServer.add_bus_effect(music_bus, _limiter(MUSIC_LIMITER_CEILING_DB))
@@ -1151,12 +1162,23 @@ func _tend_mix(delta: float) -> void:
 	music_dsp.step(delta, _dsp_state())
 
 
+func tend_hurt(real_delta: float) -> void:
+	if MixRows.in_play(_flow_state) and not (is_inside_tree() and get_tree().paused):
+		hurt_dull.step(real_delta)
+	else:
+		hurt_dull.stop()
+
+
 var _low_health := false
 
 
-func _dsp_state() -> Dictionary:
+func _low_health_now() -> bool:
 	var max_hp := float(ctx.run.max_hp) if ctx != null and ctx.run != null and ctx.run.get("max_hp") != null else 0.0
-	_low_health = max_hp > 0.0 and MixRows.low_health_after(_low_health, float(ctx.run.hp) / max_hp)
+	return max_hp > 0.0 and MixRows.low_health_after(_low_health, float(ctx.run.hp) / max_hp)
+
+
+func _dsp_state() -> Dictionary:
+	_low_health = _low_health_now()
 	var tension := 0.0
 	if _launch_armed or _ult_armed:
 		tension = 1.0
@@ -1358,7 +1380,9 @@ var _deferred_landmark_approach := -1.0
 
 
 func _process(delta: float) -> void:
-	music_dsp.step_moments(delta / maxf(Engine.time_scale, 0.05))
+	var real_delta := delta / maxf(Engine.time_scale, 0.05)
+	music_dsp.step_moments(real_delta)
+	tend_hurt(real_delta)
 	clock += delta
 	if _deferred_landmark_approach >= 0.0:
 		var deferred_approach := _deferred_landmark_approach
@@ -5054,7 +5078,6 @@ var _blow_from := Vector3.INF
 # What the last blow cost, negative once it was heard. The same number the picture uses.
 var _blow_cost := -1.0
 var _little_hurts: Array[float] = []
-var _hurt_kick_at := -100.0
 
 
 # A marked blow is felt in the shell under whatever the hit sounds like: dull and close, never the crack of our own.
@@ -5116,9 +5139,10 @@ func _on_player_hit(amount: float, _source: String) -> void:
 			if not shed:
 				_side_play("armor_deflect", 0.0, 1.0, "SFX", "armor_deflect")
 			return
-	if DamageRule.hurt(cost, _ordinary_hit(), ctx.run.took_last_health()) == DamageRule.Hurt.LOT:
+	var bad := DamageRule.hurt(cost, _ordinary_hit(), ctx.run.took_last_health()) == DamageRule.Hurt.LOT
+	hurt_dull.start(bad, _low_health_now() and music_dsp.closes_when_low())
+	if bad:
 		_side_play("player_hit")
-		_kick_for_hurt()
 	else:
 		_side_play("player_hit", _little_hurt_db(), 1.0, "SFX", "hurt_little", 1)
 
@@ -5126,15 +5150,6 @@ func _on_player_hit(amount: float, _source: String) -> void:
 func _ordinary_hit() -> float:
 	var run = ctx.get("run")
 	return DamageRule.ordinary(LandingBook.hit_share(int(run.stage) if run != null else 1))
-
-
-# Being hurt a lot makes a wider hole in the music than a blow of the player's own, but blows in a row must not hold it open.
-func _kick_for_hurt() -> void:
-	var row: Dictionary = fight_mix().get("hurt_kick", {})
-	if row.is_empty() or clock - _hurt_kick_at < float(row["gap_s"]):
-		return
-	_hurt_kick_at = clock
-	music_dsp.kick(row)
 
 
 func _little_hurt_db() -> float:
@@ -6043,6 +6058,7 @@ func _on_died() -> void:
 	_cadence_prev.clear()
 	_sync_rail_ids()
 	_stop_hum()
+	hurt_dull.stop()
 	play("player_died")
 	_flow_queue.append(["dead"])
 
