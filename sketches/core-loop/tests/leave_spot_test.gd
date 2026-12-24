@@ -79,6 +79,9 @@ func _clean() -> void:
 		for node in get_nodes_in_group(group):
 			if is_instance_valid(node):
 				node.free()
+	# With fixed frames the game runs ahead of the sound: what has landed may still be playing.
+	for voice in _voices():
+		_audio.end_attack_warning({"handle": {"slot": _audio.spatial_slots().find(voice), "seq": voice["seq"], "sound": SOUND}})
 	await _frames(12)
 	_audio.clear_sound_gap()
 	_audio.cue_log.clear()
@@ -118,15 +121,19 @@ func _lands(hz: int, flight: float) -> void:
 	shell.exploded.connect(func(_at, _radius, _hit) -> void: landed[0] = _audio.clock)
 	var last: float = early
 	var fell := false
+	var off := 0.0
 	for i in int(3.0 * hz):
 		if landed[0] >= 0.0:
 			break
 		fell = fell or float(voice["db"]) < last - 0.01
 		last = voice["db"]
+		# On a slow machine the sound is over before the game's hit, and its voice is gone.
+		if voice in _audio.warning_voices():
+			off = maxf(off, absf(last - MixRows.countdown_db(SOUND, _audio.clock - float(voice["started"]), left)))
 		await physics_frame
 	_t.near("%s: it lands when the warning says" % name, landed[0], float(voice["lands"]), 2.5 / hz + 0.02)
-	_t.check("%s: it starts low and grows until the hit" % name, early < -8.0 and last > -1.5 and (not fell or _plant == "grow"),
-		"%.1f to %.1f dB" % [early, last])
+	_t.check("%s: it starts low and grows until the hit" % name, early < -8.0 and last > early + 4.0 and off < 1.5 and (not fell or _plant == "grow"),
+		"%.1f to %.1f dB, at most %.1f dB off its curve" % [early, last, off])
 
 
 func _batted(hz: int) -> void:
@@ -164,8 +171,8 @@ func _broken(hz: int) -> void:
 func _several() -> void:
 	await _clean()
 	var rings := []
-	# In the order they start; the third lands first, the fifth last.
-	for seconds in [1.9, 1.6, 1.0, 1.8, 2.1]:
+	# In the order they start; the third lands first, the fifth last, and no two together.
+	for seconds in [1.9, 1.4, 0.9, 2.3, 2.8]:
 		var ring: Node3D = Telegraph.ring(_game, _game.ctx.terrain, Threat.Type.PROJECTILE, _ball, 3.0)
 		ring.warn_seconds = seconds
 		rings.append(ring)
