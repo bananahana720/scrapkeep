@@ -17,6 +17,7 @@ const Secrets := preload("res://src/core/secrets.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Yard := preload("res://src/world/camp_yard.gd")
 const LaunchTake := preload("res://src/presentation/launch_take.gd")
+const Stir := preload("res://src/presentation/camp_stir.gd")
 
 # Over the menus and under the launch.
 const LAYER := 118
@@ -150,6 +151,9 @@ var _waits := Callable()
 var _held_s := 0.0
 var _enough := false
 var _line: LaunchTake.Preparation
+# What goes on meanwhile. Null until the ball has to wait, and for whoever wants less motion.
+var _stir: Stir
+var _live
 var _last_ms := 0
 var _cup_rest := Transform3D.IDENTITY
 var _tin_rest: Array[Transform3D] = []
@@ -201,6 +205,11 @@ func covers() -> bool:
 # Which picture stands: cup, clock or ball, none while it is dark.
 func shot() -> String:
 	return _shot if playing() else ""
+
+
+# What goes on in Camp just now while the ball waits, "" in the rests between and while nobody waits.
+func stirs() -> String:
+	return _stir.act() if _stir != null else ""
 
 
 # Who sits in the ball.
@@ -300,6 +309,10 @@ func leave() -> void:
 	_hid.clear()
 	_tins.clear()
 	_shell = {}
+	_live = null
+	if _stir != null:
+		_stir.leave()
+		_stir = null
 	for key in LENT:
 		_lamp.set(key, _lamp_was[key])
 	_ball.queue_free()
@@ -344,7 +357,10 @@ func step(delta: float) -> void:
 		shown.emit()
 	var motion: bool = not MotionPrefs.reduced_motion
 	_hub.lamps.flicker(_clock_s, motion)
-	_hub.stove.step(delta, _clock_s, 0.0 if _shot == "ball" and _t >= (SHORT_BALL_S if _short else BALL_S) - DOOR_S + _held_s else INF, motion)
+	var door_swings := _shot == "ball" and _t >= (SHORT_BALL_S if _short else BALL_S) - DOOR_S + _held_s
+	_hub.stove.step(delta, _clock_s, 0.0 if door_swings else INF if _stir == null else _stir.far_from_stove(), motion)
+	if _stir != null:
+		_stir.step(delta)
 	match _shot:
 		"cup": _step_cup(motion)
 		"clock": _step_clock()
@@ -376,6 +392,8 @@ func _hold(delta: float) -> bool:
 		_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_layer.add_child(_line)
 		_line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		if not MotionPrefs.reduced_motion:
+			_stir = Stir.new(_hub, _live, _shell.get("animator"), _day)
 	_line.done = int(100.0 * _game.first_park().share)
 	_line.angle += delta * TAU * float(not MotionPrefs.reduced_motion)
 	_line.queue_redraw()
@@ -548,6 +566,7 @@ func _stand_ball() -> void:
 		_shell.pilot.process_mode = Node.PROCESS_MODE_ALWAYS
 		var live: SkeletonModifier3D = PilotLiveliness.attach(_shell.pilot, String(_pilot.id))
 		if live != null:
+			_live = live
 			HeroAssets.bind_cockpit(live, _shell.pod)
 			live.set("reduced_motion_override", 1 if MotionPrefs.reduced_motion else 0)
 	for k in TINS.size():
@@ -695,6 +714,8 @@ func _step_ball(delta: float, motion: bool) -> void:
 	var here: Vector3 = at - _hub.root.global_position
 	at.y = _hub.root.global_position.y + _hub.land.height(here.x, here.z) + BALL_R
 	_ball.global_position = at - Vector3.UP * (DIP_M * dip if motion else 0.0)
+	if _stir != null:
+		_ball.global_basis = rest.basis * Basis(Vector3.BACK, _stir.rock)
 	if not _shell.is_empty():
 		_shell.core.basis = Basis(Vector3.RIGHT, -gone / BALL_R) * Basis.from_scale(_shell.core.basis.get_scale())
 	_rise(rest, at - rest.origin, motion)
@@ -710,6 +731,8 @@ func _rise(rest: Transform3D, gone: Vector3, motion: bool) -> void:
 	var near: Dictionary = SHOTS.ball
 	var follow := gone * share * FOLLOWS
 	var eye: Vector3 = (near.eye as Vector3).lerp(CHASE.eye, share)
+	if _stir != null:
+		eye = _stir.drift(eye)
 	var to: Vector3 = (near.to as Vector3).lerp(CHASE.to, share)
 	_lens.global_position = rest * eye + follow
 	_lens.look_at(rest * to + follow)

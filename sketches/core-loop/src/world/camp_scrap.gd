@@ -19,6 +19,10 @@ const LIES := [
 	["derrick", 29.5, -13.0, 128.0, 1.0, 1], ["shells", 35.5, -4.5, 24.0, 1.0, 1], ["heap", 24.0, -20.5, 250.0, 0.85, 11], ["shells", -57.0, -27.0, 118.0, 0.9, 2],
 ]
 
+# The crane in its own metres: how high its mast is, and where the boom ends that turns on it.
+const MAST_TOP := 12.6
+const BOOM_TIP := Vector3(0.0, 11.4, 10.6)
+
 
 # One piece of work for each thing that lies about.
 static func pieces(root: Node3D, ground) -> Array[Callable]:
@@ -50,7 +54,13 @@ static func _lay(row: Array, holder: Node3D, ground) -> void:
 		"derrick": _derrick(kit, foot)
 		"shells": _shells(kit, foot)
 	var at := Transform3D(Basis(Vector3.UP, deg_to_rad(row[3])), Vector3(row[1], ground.height(row[1], row[2]), row[2]))
-	kit.finish(holder, "%s%d" % [String(row[0]).capitalize(), row[5]], at, true, row[4])
+	var lies := kit.finish(holder, "%s%d" % [String(row[0]).capitalize(), row[5]], at, true, row[4])
+	if row[0] == "derrick":
+		var boom := Kit.new()
+		_boom(boom)
+		var load_kit := Kit.new()
+		_load(load_kit)
+		load_kit.finish(boom.finish(lies, "Boom", Transform3D.IDENTITY, true, row[4]), "Load", Transform3D(Basis.IDENTITY, BOOM_TIP * float(row[4])), true, row[4])
 
 
 # A cone of plates, bars and tubes that slid down on each other, the long ones sticking out.
@@ -254,10 +264,9 @@ static func _lattice(kit: Kit, from: Vector3, to: Vector3, wide: float, tip: flo
 			kit.angle(corner.call(bay + 1, k), corner.call(bay + 1, turn), 0.06, "iron", way)
 
 
-# The yard's own crane: a mast on two stiff legs, its boom out over the heap, an old turbine still on the hook.
+# The yard's own crane: a mast on two stiff legs. Its boom turns on the mast, and the load hangs from the boom's tip.
 static func _derrick(kit: Kit, foot: Callable) -> void:
-	const TOP := 12.6
-	const TIP := Vector3(0.0, 11.4, 10.6)
+	const TOP := MAST_TOP
 	var mast := Vector3(0.0, 1.0, 0.0)
 	kit.box(Vector3(2.9, 1.5, 2.9), Transform3D(Basis(Vector3.UP, 0.05), Vector3(0.0, 0.25, 0.0)), "concrete", true)
 	kit.rod(Vector3(0.0, 1.0, 0.0), Vector3(0.0, 1.24, 0.0), 0.95, "iron", 20)
@@ -268,6 +277,17 @@ static func _derrick(kit: Kit, foot: Callable) -> void:
 		stand.y = foot.call(stand.x, stand.z)
 		kit.box(Vector3(1.5, 1.2, 1.5), Transform3D(Basis(Vector3.UP, side * 0.7), stand + Vector3.UP * 0.2), "concrete", true)
 		_lattice(kit, stand + Vector3.UP * 0.6, Vector3(0.0, TOP - 0.2, 0.0), 0.5, 0.36, 9, Vector3(side, 0.0, 0.85))
+	# The hoist at the foot: a drum of rope between two cheeks, its engine beside it.
+	for x: float in [-0.75, 0.75]:
+		kit.rod(Vector3(x - 0.06, 1.75, -1.0), Vector3(x + 0.06, 1.75, -1.0), 0.62, "iron", 18)
+	kit.rod(Vector3(-0.7, 1.75, -1.0), Vector3(0.7, 1.75, -1.0), 0.36, "worn", 18)
+	kit.box(Vector3(0.9, 0.9, 1.1), Transform3D(Basis.IDENTITY, Vector3(1.4, 1.35, -0.6)), "plate")
+
+
+# Out over the heap, held by its stays.
+static func _boom(kit: Kit) -> void:
+	const TOP := MAST_TOP
+	const TIP := BOOM_TIP
 	var heel := Vector3(0.0, 1.7, 0.75)
 	_lattice(kit, heel, heel.lerp(TIP, 0.86), 0.6, 0.86, 10, Vector3.RIGHT)
 	_lattice(kit, heel.lerp(TIP, 0.86), TIP, 0.86, 0.3, 2, Vector3.RIGHT)
@@ -276,15 +296,13 @@ static func _derrick(kit: Kit, foot: Callable) -> void:
 	for z: float in [-0.12, 0.12]:
 		kit.rod(TIP + Vector3(z - 0.05, 0.0, 0.0), TIP + Vector3(z + 0.05, 0.0, 0.0), 0.36, "iron", 16)
 	kit.rod(TIP, heel + Vector3(0.0, 0.3, 0.0), 0.02, "iron", 5)
-	# The hoist at the foot: a drum of rope between two cheeks, its engine beside it.
-	for x: float in [-0.75, 0.75]:
-		kit.rod(Vector3(x - 0.06, 1.75, -1.0), Vector3(x + 0.06, 1.75, -1.0), 0.62, "iron", 18)
-	kit.rod(Vector3(-0.7, 1.75, -1.0), Vector3(0.7, 1.75, -1.0), 0.36, "worn", 18)
-	kit.box(Vector3(0.9, 0.9, 1.1), Transform3D(Basis.IDENTITY, Vector3(1.4, 1.35, -0.6)), "plate")
-	# On the hook, a little askew: the runner of a turbine.
-	var hook := Vector3(0.0, 6.6, TIP.z)
+
+
+# Counted from the boom's tip, a little askew on the hook: the runner of a turbine.
+static func _load(kit: Kit) -> void:
+	var hook := Vector3(0.0, 6.6 - BOOM_TIP.y, 0.0)
 	for x: float in [-0.1, 0.1]:
-		kit.rod(TIP + Vector3(x, 0.0, 0.0), hook + Vector3(x, 0.5, 0.0), 0.02, "iron", 5)
+		kit.rod(Vector3(x, 0.0, 0.0), hook + Vector3(x, 0.5, 0.0), 0.02, "iron", 5)
 	kit.box(Vector3(0.36, 0.7, 0.24), Transform3D(Basis.IDENTITY, hook + Vector3.UP * 0.3), "iron")
 	var hung := Transform3D(Basis(Vector3(1.0, 0.0, 0.4).normalized(), 0.16), hook - Vector3.UP * 2.0)
 	for k in 3:

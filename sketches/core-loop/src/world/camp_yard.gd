@@ -188,6 +188,11 @@ static func _leaf() -> ArrayMesh:
 	return st.commit()
 
 
+# The old crane's boom, which turns on its mast. "Load" hangs from its tip.
+func boom() -> Node3D:
+	return root.get_node_or_null("Scrap/Derrick1/Boom")
+
+
 # The named point of a place, in Camp's own metres.
 func point(id: String, label: String) -> Vector3:
 	var holder: Node3D = places[id]

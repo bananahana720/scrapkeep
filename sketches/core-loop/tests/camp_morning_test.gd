@@ -10,6 +10,7 @@ extends SceneTree
 #   - with reduced motion the cup stands still;
 #   - while the title's picture stands it gets ready behind it, and the dark between the two is short;
 #   - while the park is not there the ball waits by the fire, also after a key, and the run begins once it is;
+#   - meanwhile Camp lives: one thing after another, none twice in a row, and all of it hangs as before afterwards;
 #   - five pictures a second make it no longer than its limit;
 #   - afterwards everything it moved is back, the player's lens sees again and the mouse is free.
 
@@ -89,6 +90,36 @@ func _key(echo := false) -> InputEventKey:
 	key.pressed = true
 	key.echo = echo
 	return key
+
+
+# What happens in Camp in the next `seconds` while the ball waits. The lens is watched once its rise is over.
+func _watch(seconds: float, step_s: float) -> Dictionary:
+	var out := {"acts": [], "boom": 0.0, "load": 0.0, "door": 0.0, "lean": 0.0, "way": 0.0, "fastest": 0.0}
+	var boom: Node3D = _hub.yard.boom()
+	var lens: Camera3D = _hub.root.get_node("MorningLens")
+	var ball: Node3D = _hub.root.get_node("MorningBall")
+	var was := Vector3.INF
+	var last := ""
+	for i in int(seconds / step_s):
+		_day.step(step_s)
+		var act: String = _day.stirs()
+		if act != "" and act != last:
+			out.acts.append(act)
+		last = act
+		out.boom = maxf(out.boom, absf(boom.rotation.y))
+		out.load = maxf(out.load, absf((boom.get_node("Load") as Node3D).rotation.z))
+		out.door = maxf(out.door, _hub.stove.ajar())
+		out.lean = maxf(out.lean, ball.global_basis.y.angle_to(Vector3.UP))
+		if i * step_s > 12.0:
+			if was.is_finite():
+				out.way += was.distance_to(lens.position)
+				out.fastest = maxf(out.fastest, was.distance_to(lens.position) / step_s)
+			was = lens.position
+	return out
+
+
+func _once_each(acts: Array) -> bool:
+	return acts.all(func(act): return acts.count(act) == 1)
 
 
 func _run() -> void:
@@ -269,8 +300,7 @@ func _run() -> void:
 			_day.step(step_s)
 		if pressed:
 			_day.skip()
-		for i in int(40.0 / step_s):
-			_day.step(step_s)
+		var life := _watch(45.0, step_s)
 		var ball: Node3D = _hub.root.get_node("MorningBall")
 		var stood := ball.global_position
 		_t.check("while the park is not there the ball waits in Camp (%s)" % way, _calls == 0 and _day.shot() == "ball" and _day.playing())
@@ -278,6 +308,13 @@ func _run() -> void:
 		for i in 30:
 			_day.step(step_s)
 		_t.check("and does not move (%s)" % way, stood.is_equal_approx(ball.global_position))
+		_t.check("meanwhile each thing in Camp stirs once before any does again (%s)" % way, life.acts.size() >= 4
+				and _once_each(life.acts.slice(0, 4)) and not range(1, life.acts.size()).any(func(k): return life.acts[k] == life.acts[k - 1]), str(life.acts))
+		_t.check("the crane turns over its heap and its load swings (%s)" % way, life.boom > 0.15 and life.boom < 0.6 and life.load > 0.01 and life.load < 0.3,
+				"%.2f and %.3f rad" % [life.boom, life.load])
+		_t.check("the stove's door swings, and the ball leans under its pilot (%s)" % way, life.door > _hub.stove.HANGS + 0.2 and life.lean > 0.01 and life.lean < 0.06,
+				"%.2f and %.3f rad" % [life.door, life.lean])
+		_t.check("the lens goes round slowly (%s)" % way, life.way > 1.5 and life.fastest < 0.8, "%.1f m, at most %.2f m/s" % [life.way, life.fastest])
 		ready[0] = true
 		var s := 0.0
 		while _calls == 0 and s < 5.0:
@@ -287,6 +324,24 @@ func _run() -> void:
 		_t.check("%s (%s)" % ["at once" if pressed else "with the ball rolling off", way], pressed or ball.global_position.distance_to(stood) > 1.0)
 		_day.leave()
 		await process_frame
+
+	var boom: Node3D = _hub.yard.boom()
+	_t.check("the crane hangs as it did, and no lamp is dim", boom.basis.is_equal_approx(Basis.IDENTITY) and boom.get_node("Load").basis.is_equal_approx(Basis.IDENTITY)
+			and _hub.lamps.dip == 0.0)
+	MotionPrefs.reduced_motion = true
+	_calls = 0
+	_day.play(3, _game.flow.classes[0], func(): _calls += 1, false, func() -> bool: return true)
+	_day.set_process(false)
+	while not _day.stands():
+		_day.step(step_s)
+	_day.skip()
+	for i in int(3.0 / step_s):
+		_day.step(step_s)
+	var still := _watch(30.0, step_s)
+	_t.check("with reduced motion the ball waits in a picture that stands still", _day.playing() and still.acts.is_empty() and still.way < 0.01 and still.boom == 0.0, str(still))
+	_day.leave()
+	MotionPrefs.reduced_motion = false
+	await process_frame
 
 	var there := [false]
 	_calls = 0
