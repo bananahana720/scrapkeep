@@ -9,7 +9,7 @@ static func merge(faces: Array) -> Array:
 	var keys: Array = []
 	var merged: Array = []
 	for face in faces:
-		var normal: Vector3 = ((face[1] as Vector3) - face[0]).cross((face[2] as Vector3) - face[0])
+		var normal: Vector3 = ((face[1] as Vector3) - (face[0] as Vector3)).cross((face[2] as Vector3) - (face[0] as Vector3))
 		if normal.length_squared() < 1e-12:
 			merged.append(face)
 			continue
@@ -163,7 +163,7 @@ static func _shoelace(points: PackedVector2Array) -> float:
 	var sum := 0.0
 	for i in points.size():
 		var a := points[i]
-		var b := points[(i + 1) % points.size()]
+		var b := points[posmod(i + 1, points.size())]
 		sum += float(a.x) * float(b.y) - float(b.x) * float(a.y)
 	return sum * 0.5
 
@@ -186,7 +186,7 @@ static func _merge_plane(faces: Array, normal: Vector3) -> Array:
 	for p in polys.size():
 		_index(edges, polys[p], p)
 	for p in polys.size():
-		if not alive[p]:
+		if not bool(alive[p]):
 			continue
 		var grew := true
 		while grew:
@@ -194,9 +194,9 @@ static func _merge_plane(faces: Array, normal: Vector3) -> Array:
 			var poly: Array = polys[p]
 			for k in poly.size():
 				var a: Vector3 = poly[k]
-				var b: Vector3 = poly[(k + 1) % poly.size()]
+				var b: Vector3 = poly[posmod(k + 1, poly.size())]
 				var q: int = edges.get(b, {}).get(a, -1)
-				if q < 0 or q == p or not alive[q]:
+				if q < 0 or q == p or not bool(alive[q]):
 					continue
 				var joined := _splice(poly, k, polys[q], normal)
 				if joined.is_empty():
@@ -220,14 +220,14 @@ static func _index(edges: Dictionary, poly: Array, p: int) -> void:
 		var a: Vector3 = poly[k]
 		if not edges.has(a):
 			edges[a] = {}
-		edges[a][poly[(k + 1) % poly.size()]] = p
+		edges[a][poly[posmod(k + 1, poly.size())]] = p
 
 
 static func _unindex(edges: Dictionary, poly: Array, p: int) -> void:
 	for k in poly.size():
 		var from: Dictionary = edges.get(poly[k], {})
-		var b: Vector3 = poly[(k + 1) % poly.size()]
-		if from.get(b, -1) == p:
+		var b: Vector3 = poly[posmod(k + 1, poly.size())]
+		if int(from.get(b, -1)) == p:
 			from.erase(b)
 
 
@@ -235,18 +235,18 @@ static func _splice(poly: Array, k: int, other: Array, normal: Vector3) -> Array
 	var pn := poly.size()
 	var on := other.size()
 	var a: Vector3 = poly[k]
-	var b: Vector3 = poly[(k + 1) % pn]
+	var b: Vector3 = poly[posmod(k + 1, pn)]
 	var j := -1
 	for i in on:
-		if other[i] == b and other[(i + 1) % on] == a:
+		if (other[i] as Vector3) == b and (other[posmod(i + 1, on)] as Vector3) == a:
 			j = i
 			break
 	if j < 0:
 		return []
-	var b_prev: Vector3 = other[(j + on - 1) % on]
-	var b_next: Vector3 = poly[(k + 2) % pn]
-	var a_prev: Vector3 = poly[(k + pn - 1) % pn]
-	var a_next: Vector3 = other[(j + 2) % on]
+	var b_prev: Vector3 = other[posmod(j + on - 1, on)]
+	var b_next: Vector3 = poly[posmod(k + 2, pn)]
+	var a_prev: Vector3 = poly[posmod(k + pn - 1, pn)]
+	var a_next: Vector3 = other[posmod(j + 2, on)]
 	var line_b := b_next - b_prev
 	var drop_b := line_b.length_squared() > 0.0 and (b - b_prev).cross(line_b).length() <= LINE_TOLERANCE * line_b.length() and (b - b_prev).dot(b_next - b) > 0.0
 	if not drop_b and (b - b_prev).cross(b_next - b).dot(normal) <= 0.0:
@@ -263,9 +263,9 @@ static func _splice(poly: Array, k: int, other: Array, normal: Vector3) -> Array
 			continue
 		if i == pn - 1 and drop_a:
 			continue
-		joined.append(poly[(k + 1 + i) % pn])
+		joined.append(poly[posmod(k + 1 + i, pn)])
 	for i in range(1, on - 1):
-		joined.append(other[(j + 1 + i) % on])
+		joined.append(other[posmod(j + 1 + i, on)])
 	return joined
 
 const BUCKET := 16.0
@@ -388,7 +388,7 @@ static func _world(local_faces, transform: Transform3D):
 		local_faces = (local_faces as Callable).call()
 	if local_faces is PackedVector3Array:
 		return transform * (local_faces as PackedVector3Array)
-	return (local_faces as Array).map(func(face): return (face as Array).map(func(v): return transform * v))
+	return (local_faces as Array).map(func(face): return (face as Array).map(func(v: Vector3) -> Vector3: return transform * v))
 
 
 static func _index_faces(faces: Array) -> Array:
