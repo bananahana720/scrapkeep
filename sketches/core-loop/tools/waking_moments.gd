@@ -323,7 +323,8 @@ func _foot() -> void:
 		var at: Vector3 = f.ramp_line.rotated(Vector3.UP, view[1]) * view[2]
 		var to: Vector3 = f.ramp_line.rotated(Vector3.UP, 0.8) * Floors.ENTRY - at
 		hands.hold = {}
-		game.player.reset_to(_on_deck(at), Vector3.ZERO)
+		# On the ground of the pit: the deck above it is gone by now.
+		game.player.reset_to(boss.arena_center() + at + Vector3.UP * 1.02, Vector3.ZERO)
 		game.ctx.camera.snap(to.normalized())
 		await _ticks(30)
 		await _shoot("foot-%s" % view[0])
