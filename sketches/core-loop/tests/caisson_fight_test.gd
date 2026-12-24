@@ -11,11 +11,14 @@ const Intent := preload("res://src/movement/intent.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 
 # At the open Warden through the air: speeds, how far beside his middle and how high over it the ball starts.
-const BLOW_SPEEDS := [16.0, 25.0, 35.0]
+const BLOW_SPEEDS := [16.0, 25.0, 35.0, 45.0]
 const BLOW_LANES := [0.0, 2.5, 4.0]
 const BLOW_RISES := [0.0, 5.0]
 const BLOW_FROM := 14.0
 const BLOW_SECONDS := 2.0
+# Past the open Warden: metres of air at the nearest point, and whether that is a blow.
+const PASSES := [[-0.5, true], [0.3, true], [0.8, true], [1.4, true], [1.7, false], [3.0, false]]
+const PASS_SPEED := 45.0
 
 var t := T.new("caisson_fight_test")
 var game
@@ -83,6 +86,7 @@ func _run() -> void:
 		await _fall(true)
 		await _still_hit()
 		await _blows()
+		_passes()
 		await _relay()
 		await _quiet_ride(false)
 		await _quiet_ride(true)
@@ -334,6 +338,7 @@ func _blows() -> void:
 	var plain := {}
 	var lost := []
 	var slowed := []
+	var early := []
 	for body in ["drum", "drawn"]:
 		warden.wear_solid(skeleton if body == "drawn" else null)
 		for rise: float in BLOW_RISES:
@@ -341,8 +346,10 @@ func _blows() -> void:
 				for lane: float in BLOW_LANES:
 					var run := await _blow(speed, lane, rise)
 					var id := "%.0f m/s, %.1f m beside him, from %.0f m over him" % [speed, lane, rise]
-					print("blow, %s, %s: %s, hits %s, %.1f m of air, touched for %.2f s, slowest %.1f, after it %.1f" % [body, id,
-						"a piece after %.2f s" % run.took if run.took < INF else "no piece", run.hits, run.air, run.touched, run.slowest, run.after])
+					print("blow, %s, %s: %s, hits %s, %.2f m of air at the blow, touched for %.2f s, slowest %.1f, after it %.1f" % [body, id,
+						"a piece after %.2f s" % run.took if run.took < INF else "no piece", run.hits, run.gap, run.touched, run.slowest, run.after])
+					if run.took < INF and run.gap > Fight.TOUCH:
+						early.append("%s, %s: %.2f m" % [body, id, run.gap])
 					if body == "drum":
 						plain[id] = run
 						continue
@@ -353,6 +360,7 @@ func _blows() -> void:
 	t.check("the open Warden loses a piece to the old drum's blows", plain.values().any(func(run): return run.took < INF))
 	t.eq("a blow that took a piece off the drum takes one off his drawn body", lost, [])
 	t.eq("and the ball keeps its speed as it did", slowed, [])
+	t.eq("no piece falls before the ball is at him", early, [])
 	fight.lose(3)
 
 
@@ -375,7 +383,7 @@ func _blow(speed: float, lane: float, rise: float) -> Dictionary:
 	player.source.hold.move = Vector2(0, 1)
 	player.reset_to(spot + out * BLOW_FROM + Vector3.RIGHT * lane + Vector3.UP * rise, -out * speed)
 	game.camera.snap(-out)
-	var run := {"took": INF, "air": INF, "touched": 0.0, "slowest": INF, "after": 0.0, "hits": []}
+	var run := {"took": INF, "gap": INF, "air": INF, "touched": 0.0, "slowest": INF, "after": 0.0, "hits": []}
 	var tell := func(enemy: Node3D, kind: String, _force: float) -> void:
 		if enemy == warden:
 			run.hits.append(kind)
@@ -384,17 +392,50 @@ func _blow(speed: float, lane: float, rise: float) -> Dictionary:
 		await physics_frame
 		var at: Vector3 = player.shown_position()
 		var now: float = player.body().linear_velocity.length()
-		run.air = minf(run.air, warden.nearest_point(at).distance_to(at) - 1.0)
+		var air: float = warden.nearest_point(at).distance_to(at) - 1.0
+		run.air = minf(run.air, air)
 		run.slowest = minf(run.slowest, now)
 		run.touched += float(player.body().touching(warden)) / hz
 		if warden.chunks_left() < 4 and run.took == INF:
 			run.took = (i + 1) / hz
+			run.gap = air
 		run.after = now
 		if (at - spot).dot(out) < -BLOW_FROM:
 			break
 	player.struck.disconnect(tell)
 	player.source.hold.move = Vector2.ZERO
 	return run
+
+
+# A fast ball goes by him in a straight line and is seen once a tick. It counts by the least air on its way, wherever the
+# ticks fall, and never before it is as near as it will come or at him.
+func _passes() -> void:
+	warden.wear_solid(warden.get_node("HeroWarden").find_child("Skeleton3D", true, false))
+	var he: Vector3 = warden.global_position
+	var skin := he
+	for h in 16:
+		var spot: Vector3 = warden.nearest_point(he + Vector3(20.0, h * 0.5, 0.0))
+		if spot.x > skin.x:
+			skin = spot
+	var wrong := []
+	for hz: float in [60.0, 90.0, 120.0]:
+		for row in PASSES:
+			for part in 4:
+				fight.lose(4)
+				var stride := PASS_SPEED / hz
+				var from: Vector3 = skin + Vector3.RIGHT * (1.0 + row[0]) + Vector3.BACK * (12.0 + stride * part / 4.0)
+				var counted := INF
+				for i in ceili(24.0 / stride):
+					var at := from + Vector3.FORWARD * stride * i
+					if fight.touched(warden, at + Vector3.BACK * stride, at, he, 1.0 / hz):
+						counted = (at - skin).z
+						break
+				# At him the blow may come on the way in. A brush counts right after its nearest point.
+				var late: bool = row[0] > Fight.TOUCH and counted < INF and (counted > 0.0 or counted < -3.0 * stride)
+				if (counted < INF) != row[1] or late:
+					wrong.append("%d Hz, %.1f m of air, part %d: %s" % [hz, row[0], part, "counted %.2f m before him" % counted if counted < INF else "no blow"])
+	t.eq("a ball at 45 m/s counts by the least air on its way", wrong, [])
+	fight.lose(3)
 
 
 func _still_hit() -> void:
