@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const SettingsStore := preload("res://src/ui/settings_store.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const BlowRing := preload("res://src/core/blow_ring.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Reduce flashes (Andrew, design question 7, 17 Oct 2026): a saved toggle on the settings
@@ -78,6 +79,8 @@ func _sites() -> void:
 	var pop_off: float = vfx.glyph("sticky_detonated", ball, 1.0, 4.0, 0.5, Vector3.ZERO, "flash").get("alpha", 0.0)
 	var ring_off: float = vfx.glyph("slammed", ball, 1.0, 4.0, 0.5, Vector3.UP, "ring").get("alpha", 0.0)
 	_game.set_reduce_flashes(true)
+	# A second ring at the same place and moment would be dropped as the same blow's.
+	BlowRing.reset_for_tests()
 	var pop_on: float = vfx.glyph("sticky_detonated", ball, 1.0, 4.0, 0.5, Vector3.ZERO, "flash").get("alpha", 0.0)
 	var ring_on: float = vfx.glyph("slammed", ball, 1.0, 4.0, 0.5, Vector3.UP, "ring").get("alpha", 0.0)
 	_t.check("RF-5 a pop glyph keeps the decorative share", pop_off > 0.0 and absf(pop_on - pop_off * FlashGuard.ALPHA_SHARE) < 0.001, "%f -> %f" % [pop_off, pop_on])

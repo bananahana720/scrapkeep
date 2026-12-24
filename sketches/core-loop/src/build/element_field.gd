@@ -1700,8 +1700,11 @@ func flash_ring(at: Vector3, radius: float, color: Color, element := "") -> void
 
 
 func _drop_puff(puff: Dictionary) -> void:
-	var index := _puffs.find(puff)
-	if index < 0:
+	# By identity: two rings of one size compare equal.
+	var index := 0
+	while index < _puffs.size() and not is_same(_puffs[index], puff):
+		index += 1
+	if index == _puffs.size():
 		return
 	_puffs.remove_at(index)
 	var node: MeshInstance3D = puff.node

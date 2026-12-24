@@ -313,7 +313,8 @@ func _check_element_field() -> void:
 	root.add_child(field)
 	field.setup(null)
 	for i in 100:
-		field.flash_ring(Vector3(float(i), 0.0, 0.0), 2.5, ElementField.FROST)
+		# Apart: rings at one place are one blow's, and only one of those is drawn.
+		field.flash_ring(Vector3(4.0 * i, 0.0, 0.0), 2.5, ElementField.FROST)
 	var puffs_after_rings: Array = field.get("_puffs")
 	var r1: MeshInstance3D = puffs_after_rings[-2]["node"]
 	var r2: MeshInstance3D = puffs_after_rings[-1]["node"]
