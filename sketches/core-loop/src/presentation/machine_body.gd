@@ -10,8 +10,10 @@ const DIR := "res://assets/models/machines/"
 const BUILT := ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "burrower", "lamp_swarm", "prop_crew", "pit_jaw"]
 # Kinds that jump quickly into their warning pose and hold there trembling until the snap.
 const FAST_RISE := {"pit_jaw": 0.26}
-const JAW_V_EXTRA_LIFT := 0.24
+const JAW_V_EXTRA_LIFT := 0.22
 const JAW_V_TREMOR_DEG := 3.5
+# Ground-shaking machines carry less settled sand so dark cast iron and pale worn steel stay legible.
+const DUST_LESS := {"pit_jaw": 0.15}
 const REST := "rest"
 # Seconds to reach each pose from the one before it. The blow is fast, everything else has weight.
 const REACH := {"rest": 0.75, "notice": 0.22, "windup": 0.10, "strike": 0.06, "spent": 0.22, "work": 0.4, "off": 0.9,
@@ -82,6 +84,7 @@ const TILT_RATE := 16.0
 
 static var enabled := true
 static var _stock := {}
+static var _dusted := {}
 
 var kind := ""
 var enemy: Node3D
@@ -138,6 +141,7 @@ var _struck_at := Vector3.ZERO
 
 static func reset_for_tests() -> void:
 	_stock.clear()
+	_dusted.clear()
 	enabled = true
 
 
@@ -166,7 +170,7 @@ static func stand(kind_name: String, parent: Node3D, feet: float, yaw := 0.0) ->
 	body.skeleton = scene.find_child("Skeleton3D", true, false)
 	body.skin = scene.find_child("Machine*", true, false) as MeshInstance3D
 	body.add_child(scene)
-	_dress(body.skin)
+	_dress(body.skin, kind_name)
 	body.number = absi(hash(body.get_instance_id())) % 90 + 10
 	body.skin.set_instance_shader_parameter("inst_number", body.number)
 	body._head_bone = body.skeleton.find_bone(HEAD)
@@ -178,10 +182,17 @@ static func stand(kind_name: String, parent: Node3D, feet: float, yaw := 0.0) ->
 	return body
 
 
-static func _dress(part: MeshInstance3D) -> void:
+static func _dress(part: MeshInstance3D, kind_name := "") -> void:
+	var paint: ShaderMaterial = WornPaint.material()
+	if DUST_LESS.has(kind_name):
+		if not _dusted.has(kind_name):
+			var own := paint.duplicate() as ShaderMaterial
+			own.set_shader_parameter("dust_amount", float(DUST_LESS[kind_name]))
+			_dusted[kind_name] = own
+		paint = _dusted[kind_name]
 	for i in part.mesh.get_surface_count():
 		var slot := part.mesh.surface_get_material(i)
-		part.set_surface_override_material(i, WornPaint.glass() if slot != null and slot.resource_name == "lamp_glass" else WornPaint.material())
+		part.set_surface_override_material(i, WornPaint.glass() if slot != null and slot.resource_name == "lamp_glass" else paint)
 
 
 # What every machine of a kind shares.
@@ -699,7 +710,7 @@ func take_off(part_name: String) -> Node3D:
 	loose.name = part_name
 	loose.mesh = row.mesh
 	loose.transform = row.at
-	_dress(loose)
+	_dress(loose, kind)
 	loose.set_instance_shader_parameter("inst_chip", _chip)
 	loose.set_instance_shader_parameter("inst_number", number)
 	loose.set_instance_shader_parameter("inst_lamp", -1.0)
