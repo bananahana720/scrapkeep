@@ -1395,7 +1395,8 @@ func _process(delta: float) -> void:
 		engine.warm_stinger(String(_warm_grid_pending.pop_back()), engine.clock)
 	var step_dt := delta
 	var accum_cap := (0.110 if (live_output and phys_ticks >= 2) else 0.045) if ran_phys_poll else 0.014
-	if _horde_on_cached and not _launch_armed and _cannon_queue.is_empty() and _ace_ahead.is_empty():
+	# A read ends when a worker gets to it, so on the tick clock it must not move the beat the music is pumped on.
+	if _horde_on_cached and not _launch_armed and _cannon_queue.is_empty() and (SimClock.ticks or _ace_ahead.is_empty()):
 		_au_horde_accum += delta
 		if paused == _au_last_paused and _flow_queue.is_empty() and _au_horde_accum < accum_cap:
 			if not _notes.is_empty():

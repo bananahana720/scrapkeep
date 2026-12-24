@@ -275,7 +275,7 @@
     "sketches/core-loop/tests/ace_arena_release_test.gd": 9,
     "sketches/core-loop/tests/ace_fight_floor_test.gd": 5,
     "sketches/core-loop/tests/ace_lead_floor_test.gd": 6,
-    "sketches/core-loop/tests/ace_read_ahead_test.gd": 18,
+    "sketches/core-loop/tests/ace_read_ahead_test.gd": 13,
     "sketches/core-loop/tests/ace_restart_state_test.gd": 4,
     "sketches/core-loop/tests/ace_tracks_test.gd": 13,
     "sketches/core-loop/tests/achievement_fragment_test.gd": 3,
