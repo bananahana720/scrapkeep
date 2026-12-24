@@ -103,10 +103,10 @@ const BESIDE_M := 5.5
 const BESIDE_PX := 40.0
 # Air it asks for on a new side, and does not need on the side it is on.
 const BESIDE_ROOM := 24.0
-# Metres above the lens for each metre behind it: from here on a machine out of the picture is over
-# the player and its head stands at the top, and below here it is behind them.
-const OVER_FROM := 1.2
-const OVER_UNTIL := 0.8
+# Metres above the lens for each metre behind it over the ground: from here on a thing out of the picture
+# hangs over the player and its mark stands at the top, and below here it is behind them.
+const OVER_FROM := 3.0
+const OVER_UNTIL := 2.0
 # The place a fight sends the player to is marked this high over the ground.
 const WHERE_LIFT_M := 3.0
 const GOALS := ["warden_engaged", "beacon_charge_changed", "pack_arrived", "reward_offered", "boss_arena_entered", "event_announced"]
@@ -166,7 +166,7 @@ var _hung := 1.0
 var _foe_away := false
 var _water_runs := false
 var _called_at := -INF
-var _foe_over := false
+var _hangs_over := false
 var _beside_side := Vector2.ZERO
 var _by_warden := false
 var _left_behind := {}
@@ -752,12 +752,8 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	for target in away:
 		var at: Vector3 = target["at"]
 		var dir: Vector2
-		if cam.is_position_behind(at):
-			var local := cam.global_transform.affine_inverse() * at
-			dir = Vector2(local.x, -local.y)
-			# Straight behind, a hair to either side must not throw the mark across the picture.
-			if target.has("head"):
-				dir = _way_behind(cam, at, dir)
+		if cam.is_position_behind(at) or _metres_behind(cam, at) > 0.0:
+			dir = _way_behind(cam, at)
 			if dir.length() < 0.001:
 				dir = Vector2.DOWN
 		else:
@@ -769,10 +765,12 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		if target.has("job_step"):
 			span = maxf(span, MARK_MIN)
 		var round_corner := tip != _on_edge(view, centre, dir)
-		var offset := 0.0 if round_corner else arrow_slide(view, tip, dir, span, taken, float(_slide.get(at, 0.0)))
-		slid_now[at] = offset
+		var key := _latch_key(target)
+		var offset := 0.0 if round_corner else arrow_slide(view, tip, dir, span, taken, held_slide(view, _slide.get(key, Vector2.INF), tip), target.has("head"))
 		tip += _edge_tangent(view, tip) * offset
-		taken.append(edge_footprint(tip, dir, span))
+		if offset != 0.0:
+			slid_now[key] = tip
+		taken.append(edge_footprint(tip, dir, span, target.has("head")))
 		out.append({"at": tip, "dir": dir, "size": span,
 			"color": marker_color(target), "icon": target["icon"], "scale": lamp_scale(ball.distance_to(at))})
 		if target.has("job_step"):
@@ -891,14 +889,19 @@ func _head_beside(cam: Camera3D, view: Rect2, taken: Array[Rect2], ball: Vector3
 	return {}
 
 
-# The way to a machine the lens has passed. Hanging over the player it stays up, whatever way the lens
-# is tilted; else it is behind, and there it is always down.
-func _way_behind(cam: Camera3D, at: Vector3, seen: Vector2) -> Vector2:
-	var off := at - cam.global_position
-	var back := cam.global_basis.z.slide(Vector3.UP).normalized()
-	var behind := maxf(0.0, off.dot(back))
-	_foe_over = off.y > behind * (OVER_UNTIL if _foe_over else OVER_FROM)
-	return Vector2(seen.x, -off.y if _foe_over else maxf(seen.y, 0.0) + cam.global_basis.z.dot(off) * 0.5)
+# How far behind the lens a place is over the ground, whatever way the lens is tilted.
+static func _metres_behind(cam: Camera3D, at: Vector3) -> float:
+	return maxf(0.0, (at - cam.global_position).dot(cam.global_basis.z.slide(Vector3.UP).normalized()))
+
+
+# The way to a place the lens has passed. Hanging right over the player it stays up; else it is behind,
+# and there it is always down, however high it stands.
+func _way_behind(cam: Camera3D, at: Vector3) -> Vector2:
+	var seen := cam.global_transform.affine_inverse() * at
+	var up := at.y - cam.global_position.y
+	var behind := _metres_behind(cam, at)
+	_hangs_over = up > behind * (OVER_UNTIL if _hangs_over else OVER_FROM)
+	return Vector2(seen.x, -up if _hangs_over else maxf(-seen.y, 0.0) + behind)
 
 
 # Whether the machine can be seen now. A big one stands behind nothing for long.
@@ -952,17 +955,24 @@ static func _edge_tangent(view: Rect2, tip: Vector2) -> Vector2:
 	return Vector2.DOWN if on_side else Vector2.RIGHT
 
 
-static func arrow_slide(view: Rect2, tip: Vector2, dir: Vector2, span: float, signs: Array[Rect2], held: float) -> float:
+# A mark that has made way for a sign stands where it is while its own place moves on: how far that is from `tip` now.
+static func held_slide(view: Rect2, spot: Vector2, tip: Vector2) -> float:
+	var tangent := _edge_tangent(view, tip)
+	var way := spot - tip
+	return way.dot(tangent) if spot.is_finite() and absf(way.dot(tangent.orthogonal())) < 0.5 else 0.0
+
+
+static func arrow_slide(view: Rect2, tip: Vector2, dir: Vector2, span: float, signs: Array[Rect2], held: float, head := false) -> float:
 	if signs.is_empty():
 		return 0.0
 	var tangent := _edge_tangent(view, tip)
 	var low := (view.position - tip).dot(tangent)
 	var high := (view.end - tip).dot(tangent)
-	var foot := edge_footprint(tip, dir, span)
+	var foot := edge_footprint(tip, dir, span, head)
 	if held == 0.0:
 		if _edge_skip(foot, signs, tangent) == 0.0:
 			return 0.0
-	elif held >= low and held <= high and _edge_skip(edge_footprint(tip + tangent * held, dir, span), signs, tangent) == 0.0:
+	elif held >= low and held <= high and absf(held) <= ARROW_SLIDE_MAX and _edge_skip(edge_footprint(tip + tangent * held, dir, span, head), signs, tangent) == 0.0:
 		return 0.0 if _edge_skip(foot.grow(ARROW_HOLD), signs, tangent) == 0.0 else held
 	var first := -1.0 if held < 0.0 else 1.0
 	for gap in [ARROW_HOLD, 0.0]:
@@ -973,7 +983,7 @@ static func arrow_slide(view: Rect2, tip: Vector2, dir: Vector2, span: float, si
 				var offset := step * way
 				if offset < low or offset > high:
 					break
-				var box := edge_footprint(tip + tangent * offset, dir, span).grow(gap)
+				var box := edge_footprint(tip + tangent * offset, dir, span, head).grow(gap)
 				var jump := _edge_skip(box, signs, tangent * way)
 				if jump == 0.0:
 					best = offset
@@ -993,7 +1003,9 @@ static func _edge_skip(box: Rect2, signs: Array[Rect2], along: Vector2) -> float
 	return jump
 
 
-static func edge_footprint(tip: Vector2, dir: Vector2, span: float) -> Rect2:
+static func edge_footprint(tip: Vector2, dir: Vector2, span: float, head := false) -> Rect2:
+	if head:
+		return Rect2(tip - dir * (HEAD_DISC + HEAD_POINT), Vector2.ZERO).grow(HEAD_DISC).expand(tip)
 	var icon := tip - dir * span * ICON_BACK
 	var fin := Vector2(-dir.y, dir.x) * span * 0.8
 	var root := tip - dir * span
