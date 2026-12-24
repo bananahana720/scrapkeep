@@ -18,6 +18,7 @@ const T := preload("res://tests/support/t.gd")
 # PLANT --plant-full-bank -> [one leading third leaves the opposite bank dry]
 # PLANT --plant-red-pour -> [the warning gives way to cooling iron and one dimmable light]
 # PLANT --plant-trap -> [90 Hz 28 m/s steer clears the pour]
+# PLANT --plant-glow-stays -> [the red in the cracks goes out once the pour burns nobody]
 # PLANT --plant-slow-front -> [no point burns before the slag is drawn there]
 var _t := T.new("brindle_flood_test")
 var _bowl := Arena.new()
@@ -42,6 +43,7 @@ func _run() -> void:
 	for hz: int in [60, 90, 120]:
 		for speed: float in [14.0, -28.0]:
 			_hidden_burn(hz, speed)
+		_ember(hz)
 	var original := Engine.physics_ticks_per_second
 	for hz: int in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
@@ -108,9 +110,50 @@ func _shape() -> void:
 	var burns := h.contains(inside)
 	h.step(0.31)
 	_t.check("dimming iron stops burning before it disappears", burns and iron.visible and not h.contains(inside))
-	h.step(0.70)
+	h.step(0.70 + Flood.LIES_S)
 	_t.check("the warning gives way to cooling iron and one dimmable light",
 		shown and is_equal_approx(closing, 0.5) and not iron.visible and not h.painter().visible and not lamp.visible)
+	h.free()
+
+
+# Glow means hot, and hot means it burns. While the pour burns it glows. From the first safe moment nothing of it is
+# molten, the red in its cracks only falls, and it is out while the iron still lies there. Then the iron goes piece by piece.
+func _ember(hz: int) -> void:
+	var h := _pour(0.0, 14.0)
+	var iron := h.get_node("MoltenIron") as MeshInstance3D
+	var mat := iron.material_override as ShaderMaterial
+	var inside := _bowl.point_at((h.a_from + h.a_to) * 0.5, MID, 1.0)
+	var number := func(key: String) -> float: return mat.get_shader_parameter(key)
+	while not h.is_live() or not h.contains(inside):
+		h.step(1.0 / hz)
+	var burning_dark := 0
+	while h.contains(inside):
+		burning_dark += int(number.call("open_heat") <= 0.0 or number.call("ember") < 1.0 or number.call("crumbled") > 0.0)
+		h.step(1.0 / hz)
+	var safe := 0
+	var molten := 0
+	var rising := 0
+	var red := 0
+	var black := 0
+	var before := 1.0
+	var crumbled := 0.0
+	while iron.visible:
+		if T.plant_active("--plant-glow-stays"):
+			mat.set_shader_parameter("ember", 1.0)
+		var ember: float = number.call("ember")
+		molten += int(number.call("open_heat") > 0.0)
+		rising += int(safe > 0 and ember > 0.0 and ember >= before)
+		red += int(ember > 0.0)
+		black += int(ember <= 0.0 and iron.visible)
+		before = ember
+		crumbled = number.call("crumbled")
+		safe += 1
+		h.step(1.0 / hz)
+	var note := "%d Hz: red for %.2f s after the last burn, then black for %.2f s" % [hz, float(red) / hz, float(black) / hz]
+	_t.check("the pour glows as long as it burns", burning_dark == 0, "%d Hz: %d dark steps" % [hz, burning_dark])
+	_t.check("the red in the cracks goes out once the pour burns nobody",
+		molten == 0 and rising == 0 and float(red) / hz <= Flood.CRUST_S + 0.02 and float(black) / hz > 0.4, note)
+	_t.check("the set iron crumbles away and does not vanish at once", crumbled > 0.9, "%d Hz: %.2f gone at the last step" % [hz, crumbled])
 	h.free()
 
 

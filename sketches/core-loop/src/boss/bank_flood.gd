@@ -7,6 +7,9 @@ const Pour := preload("res://assets/park/foundry_pour.gdshader")
 # The crust stays on the bank this long after the last burn, and sets this fast.
 const CRUST_S := 0.7
 const SET_S := 0.35
+# Black and safe, it lies there this long after its time is up, and crumbles away at the end of it.
+const LIES_S := 0.5
+const CRUMBLE_S := 0.35
 # Where the slag shows. The shader cuts its sheet by these and the burn keeps inside them: the upper
 # edge is ragged, biting this far below the rim at its least and most; the lit front runs down the
 # bank this fast and wanders this many metres ahead of or behind itself.
@@ -90,8 +93,14 @@ func widen(at: Vector3, radius: float) -> void:
 
 # The drawn edge and front as they stand now: the shader's numbers and the burn's limits.
 func _look() -> Dictionary:
+	# Iron that has set runs no further.
 	return {"rim": r_out, "jag_top": JAG_TOP, "front_mps": FRONT_MPS, "front_jag": FRONT_JAG,
-		"seconds": age - warn_seconds}
+		"seconds": minf(age, _safe_from()) - warn_seconds}
+
+
+# From this age on it burns nobody.
+func _safe_from() -> float:
+	return warn_seconds + live_seconds - CRUST_S
 
 
 # Ground the sheet surely covers: below the deepest jag, between its cut ends, and, once it burns,
@@ -112,33 +121,40 @@ func _shows(point: Vector3) -> bool:
 func contains(point: Vector3) -> bool:
 	if Vector2(point.x - centre.x - _dry.x, point.z - centre.z - _dry.y).length() < _dry.z:
 		return false
-	return age < warn_seconds + live_seconds - CRUST_S and super(point) and _shows(point)
+	return age < _safe_from() and super(point) and _shows(point)
 
 
 # How hot the metal looks, 1 to 0. It holds its colour to the last burn and is black with the first
 # safe moment, so what the player sees is the rule.
 func heat() -> float:
-	return smoothstep(0.0, SET_S, warn_seconds + live_seconds - CRUST_S - age) if is_live() else 0.0
+	return smoothstep(0.0, SET_S, _safe_from() - age) if is_live() else 0.0
+
+
+# The red left in its cracks, 1 to 0. Glow means harm: it fades from the first safe moment on, and is out before the iron goes.
+func ember() -> float:
+	return 1.0 - clampf((age - _safe_from()) / CRUST_S, 0.0, 1.0)
 
 
 func step(delta: float) -> void:
 	super(delta)
 	if _iron.mesh == null and not aiming():
 		_cast()
-	_iron.visible = is_live()
+	var left := warn_seconds + live_seconds + LIES_S - age
+	_iron.visible = state != WARN and left > 0.0
 	if _glow.visible and not is_live():
 		_cool()
-	if is_live():
-		_glow.show()
-		var elapsed := age - warn_seconds
-		var aperture := heat()
+	var aperture := heat()
+	if _iron.visible:
 		var look := _look()
 		for key: String in look:
 			_material.set_shader_parameter(key, look[key])
 		_material.set_shader_parameter("open_heat", aperture)
-		_material.set_shader_parameter("ember", clampf((warn_seconds + live_seconds - age) / CRUST_S, 0.0, 1.0))
+		_material.set_shader_parameter("ember", ember())
+		_material.set_shader_parameter("crumbled", 1.0 - clampf(left / CRUMBLE_S, 0.0, 1.0))
 		_material.set_shader_parameter("brightness", FlashGuard.spike(0.36, 1.0))
-		_glow.light_energy = FlashGuard.spike(0.35, 1.85) * aperture * smoothstep(0.0, 0.35, elapsed)
+	if is_live():
+		_glow.show()
+		_glow.light_energy = FlashGuard.spike(0.35, 1.85) * aperture * smoothstep(0.0, 0.35, age - warn_seconds)
 
 
 # One local bounce under the nearest part of the pour, even from the dry side.

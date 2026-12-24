@@ -16,6 +16,8 @@ uniform float seconds;
 uniform float open_heat;
 // What is left of the fire in the cracks once the crust has set, 1 to 0. It burns nobody.
 uniform float ember;
+// How much of the set iron has crumbled away, plate by plate, 0 to 1.
+uniform float crumbled;
 uniform float brightness;
 // Dry ground: centre in the bowl, then radius.
 uniform vec3 dry;
@@ -134,6 +136,7 @@ void fragment() {
 	// Set iron has no fire to draw its shape, so it shows folds, grain and deep cracks of its own, not flat plates.
 	float set = 1.0 - smoothstep(0.0, 0.3, open_heat);
 	float grain = fbm3(vec2(arc_m, flow_v) * 3.4);
+	if (crumbled > 0.0 && smoothstep(0.1, 0.9, mix(grain, p_big.y, 0.4)) <= crumbled) { discard; }
 	float split = p_big.x + (grain - 0.5) * 0.12;
 	float groove = 1.0 - smoothstep(0.03, 0.17, split);
 	float cold = (0.022 + 0.05 * rope_sharp + 0.02 * p_big.y) * (0.45 + 1.1 * grain) * (1.0 - 0.85 * groove);
