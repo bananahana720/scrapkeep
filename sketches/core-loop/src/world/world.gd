@@ -6,6 +6,7 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 const DeathLeavings := preload("res://src/world/death_leavings.gd")
 const OffShift := preload("res://src/combat/off_shift.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
 const Flood := preload("res://src/world/flood.gd")
@@ -32,6 +33,7 @@ const SurveyPosts := preload("res://src/world/survey_posts.gd")
 const GoalMast := preload("res://src/world/goal_mast.gd")
 const BowlApproach := preload("res://src/world/bowl_approach.gd")
 const BeatWatch := preload("res://src/world/beat_watch.gd")
+const BlastRows := preload("res://src/world/blast_rows.gd")
 const TickWatch := preload("res://src/world/tick_watch.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const RescueSites := preload("res://src/world/rescue_site.gd")
@@ -48,6 +50,7 @@ const CrownWorks := preload("res://src/world/crown_works.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const FlumeChute := preload("res://src/world/flume_chute.gd")
 const DominoRun := preload("res://src/world/domino_run.gd")
+const ThrowLine := preload("res://src/world/throw_line.gd")
 const FenderRows := preload("res://src/world/fender_rows.gd")
 const FenderRun := preload("res://src/world/fender_run.gd")
 const SceneSet := preload("res://src/world/scene_set.gd")
@@ -69,6 +72,7 @@ const KitDressing := preload("res://src/world/kit_dressing.gd")
 const StayPlace := preload("res://src/world/stay_place.gd")
 const WardenRelease := preload("res://src/world/warden_release.gd")
 const PigRun := preload("res://src/world/pig_run.gd")
+const PartGuard := preload("res://src/world/part_guard.gd")
 const HungLine := preload("res://src/world/hung_line.gd")
 const WorkCrew := preload("res://src/world/work_crew.gd")
 const CanalRake := preload("res://src/world/canal_rake.gd")
@@ -140,6 +144,7 @@ var swap_log: Array[Dictionary] = []
 var breach
 var neutral_works: Node3D
 var domino_runs: Array[DominoRun] = []
+var throw_lines: Array[ThrowLine] = []
 var fender_run: FenderRun
 var _set_pieces: Array[Node3D] = []
 var blasts: PitBlast
@@ -626,6 +631,9 @@ func _settle_landmark() -> void:
 	for rig in rows.landmark.get_children() if is_instance_valid(rows.landmark) else []:
 		if rig.has_method("bring_to"):
 			rig.bring_to(rig.LANDED, terrain, ctx.player)
+	var field = strike_field()
+	if field != null:
+		field.stand_won(rows)
 
 
 # Arena entry tears down the stage before the boss can read the meters.
@@ -773,7 +781,7 @@ func _host_park_works(map) -> void:
 	_release_park_works()
 	if not "park" in map:
 		return
-	for kind in [Stoplogs, CanalRake, PigRun, HungLine, WorkCrew, SurgeTank, KitDressing, StayPlace, WardenRelease]:
+	for kind in [Stoplogs, CanalRake, PigRun, HungLine, WorkCrew, SurgeTank, KitDressing, StayPlace, WardenRelease, PartGuard]:
 		for row in kind.rows_in(map.park):
 			_ensure_destructibles(map)
 			var work: Node3D = kind.new()
@@ -942,6 +950,14 @@ func _untrack_home_enemy(enemy: Node3D) -> void:
 	_untrack_home_enemy_id(enemy.get_instance_id())
 
 
+# Takes a machine out of play without a kill. Its home may send another.
+func dismiss(enemy: Node3D) -> void:
+	_untrack_home_enemy(enemy)
+	enemy.remove_from_group("enemy")
+	enemy.remove_from_group("enemy_shot")
+	enemy.queue_free()
+
+
 func _untrack_home_enemy_id(eid: int) -> void:
 	if not _home_enemy_map.has(eid):
 		return
@@ -1031,6 +1047,12 @@ func _host_set_pieces(stage: int, map) -> void:
 			presentation.dress_world_rock(run)
 		domino_runs.append(run)
 		_set_pieces.append(run)
+	for row in ThrowLine.rows_of(String(park.get("map", ""))):
+		var line := ThrowLine.new()
+		ctx.root.add_child(line)
+		line.setup(ctx, row, ground, ctx.tuning.f("gravity"))
+		throw_lines.append(line)
+		_set_pieces.append(line)
 	var fenders := FenderRows.of(String(park.get("map", "")))
 	if not fenders.is_empty():
 		fender_run = FenderRun.new()
@@ -1054,13 +1076,14 @@ func _release_set_pieces() -> void:
 			piece.queue_free()
 	_set_pieces.clear()
 	domino_runs.clear()
+	throw_lines.clear()
 	fender_run = null
 
 
 # The faces a player can blast. One that is down stays down until the stage is left for good.
 func _host_blasts(map) -> void:
 	_release_blasts()
-	var rows: Array = map.park.get("blast_rows", []) if "park" in map else []
+	var rows: Array = BlastRows.of(String(map.park.get("map", ""))) if "park" in map else []
 	if rows.is_empty():
 		return
 	blasts = PitBlast.new()
@@ -1069,6 +1092,7 @@ func _host_blasts(map) -> void:
 	blasts.build(rows, {
 		"height": Callable(terrain, "height"),
 		"lid": Callable(terrain, "set_lid"),
+		"terrain": terrain,
 		"player": ctx.player,
 		"events": ctx.events,
 		"seed": _stage_seed,
@@ -1077,6 +1101,9 @@ func _host_blasts(map) -> void:
 			if not ctx.calm:
 				ctx.run.damage(amount, source),
 	}, _blasted)
+	var presentation = ctx.root.get("presentation")
+	if ParkTerrain.draw_regions and presentation != null:
+		presentation.dress_world_rock(blasts)
 
 
 func _release_blasts() -> void:
@@ -1383,6 +1410,8 @@ func _physics_process(delta: float) -> void:
 	if contraptions.has(ctx.flow.stage()) and contraptions[ctx.flow.stage()].live:
 		var steering: bool = player.intent.move.length() > 0.1 or player.intent.jump_pressed
 		_on_cinder = false
+		if player.state.grounded:
+			contraptions[ctx.flow.stage()].rest_air()
 		for fact in contraptions[ctx.flow.stage()].step(delta, ball, velocity, player.kit, ride != null or launch.flying(), steering, player.held_heading()):
 			_contraption_fact(fact)
 		_step_cinder(delta, ball)
@@ -1436,6 +1465,8 @@ func _step_net(delta: float, ball: Vector3, velocity: Vector3) -> void:
 		if fact == CatchNet.THROW and not ctx.player.kit.gliding:
 			ctx.player.refresh_air()
 		elif fact == CatchNet.CATCH:
+			if contraptions.has(ctx.flow.stage()):
+				contraptions[ctx.flow.stage()].rest_air()
 			# The net has just explained itself, so its page is filled in without a card.
 			for page in codex_world.note("net", {"at": ball}):
 				ctx.codex.mark_known(page["id"])
@@ -1739,20 +1770,23 @@ func director_held(dismiss_left := false) -> int:
 	var held := 0
 	var large := 0
 	var total := 0
+	director.yard_packs.clear()
+	director.close_packs.clear()
+	var limited: bool = director.limits_at(ball)
+	director.strike_near = false
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		if not enemy is Node3D:
 			continue
 		var spot := Vector2(enemy.global_position.x, enemy.global_position.z)
 		if dismiss_left and enemy.has_meta("pack_seq") and not enemy.has_meta("elite_pack") and not enemy.has_meta("yard_crew") \
 				and Director.leaves(spot, ball) and not (enemy.has_method("is_dead") and enemy.is_dead()):
-			_untrack_home_enemy(enemy)
-			enemy.remove_from_group("enemy")
-			enemy.remove_from_group("enemy_shot")
-			enemy.queue_free()
+			dismiss(enemy)
 			continue
 		if activities.keeps(enemy):
 			continue
 		total += 1
+		if limited:
+			_tell_yard(enemy, spot, ball)
 		var kind = enemy.get("kind")
 		if Director.holds(String(kind) if kind != null else "", spot, ball):
 			held += 1
@@ -1760,6 +1794,21 @@ func director_held(dismiss_left := false) -> int:
 				large += 1
 	director.large_near = large
 	return Director.held_count(held, total, director.total_cap())
+
+
+func _tell_yard(enemy: Node3D, spot: Vector2, ball: Vector2) -> void:
+	if enemy.has_method("is_dead") and enemy.is_dead():
+		return
+	var seq := int(enemy.get_meta("pack_seq", -1))
+	if seq >= 0 and not director.yard_packs.has(seq) and director.counts_at(String(enemy.get("kind")), spot, ball):
+		director.yard_packs.append(seq)
+	if spot.distance_to(ball) > Director.STRIKE_M:
+		return
+	if seq >= 0 and not director.close_packs.has(seq):
+		director.close_packs.append(seq)
+	# A dive or a shell at a rolling ball takes no turn, but it winds up like the rest.
+	if enemy.is_in_group(AttackBudget.ATTACKING) or (enemy.has_method("winding_up") and enemy.winding_up()):
+		director.strike_near = true
 
 
 # A double shift adds a second hull beside each post except the perched
@@ -1796,7 +1845,8 @@ func leader_fell(leader: Node3D, kind: String, away: Vector3, threat: float) -> 
 func _step_director(delta: float) -> void:
 	if crown_works != null and crown_works.quiet():
 		return
-	director.spike = ctx.flow.state_name() == "beacon" or events.spike()
+	director.charging = ctx.flow.state_name() == "beacon"
+	director.spike = director.charging or events.spike()
 	director.heft_class = ctx.run.heft_class()
 	_build_clock += delta
 	if _build_clock >= BUILD_REFRESH and ctx.spawner != null and ctx.spawner.has_method("build_read"):
@@ -1851,6 +1901,7 @@ func _step_director(delta: float) -> void:
 			enemy.set_meta("pack_seq", int(spawn.get("pack", -1)))
 			if spawn.has("tag"):
 				enemy.set_meta("called_by", spawn["tag"])
+				director.note_landed(spawn["tag"])
 			if spawn.has("home"):
 				var hid := String(spawn["home"])
 				track_home_enemy(enemy, hid)
@@ -1911,6 +1962,8 @@ func _contraption_fact(fact: Dictionary) -> void:
 			ride = fact["ride"]
 			ctx.player.set_velocity_now(ride.velocity_at(0.0))
 		"fact":
+			if fact.has("loud") and ctx.root.get("presentation") != null:
+				ctx.root.presentation.audio.rising_air(fact["loud"])
 			ctx.events.world_fact.emit(fact["fact"], fact["at"])
 		"codex":
 			_mark(fact["id"], fact["at"])

@@ -24,7 +24,8 @@ const KIND_TYPES := {
 
 # The shader cuts each family from the same pooled cards. The rim, the
 # report and the path of the fragments all come from the same strike.
-enum Form { STEEL, SPARK, ICE, SLAG, SLAM, BREAK }
+# SPLINTER and RUBBLE are what wood and rock break into. No machine is made of them, so no strike has them.
+enum Form { STEEL, SPARK, ICE, SLAG, SLAM, BREAK, SPLINTER, RUBBLE }
 const FINISH := {
 	"kinetic": {"form": Form.STEEL, "color": Palette.COPPER, "sound": "", "peel": 1.0, "lift": 1.0},
 	"arc": {"form": Form.SPARK, "color": Palette.ARC, "sound": "zap_hum", "peel": 1.18, "lift": 0.92},
@@ -56,6 +57,9 @@ static func is_crit(result: Dictionary, body_plating: float) -> bool:
 static func contact_point(enemy: Node3D, origin: Vector3, source_radius := Tuning.RADIUS) -> Vector3:
 	if not enemy.is_inside_tree():
 		return origin
+	var drawn: Vector3 = enemy.struck_point(origin) if enemy.has_method("struck_point") else Vector3.INF
+	if drawn.is_finite():
+		return drawn
 	# The enemy origin is the middle of its capsule. Find the nearest point
 	# on the spine, then the seam between the two surfaces, even in overlap.
 	var centre := enemy.global_position

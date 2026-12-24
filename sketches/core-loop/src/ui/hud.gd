@@ -1,5 +1,6 @@
 extends CanvasLayer
 
+const ScrapbookStore := preload("res://src/core/scrapbook_store.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
@@ -46,6 +47,7 @@ const BossSpot := preload("res://src/ui/boss_spot.gd")
 const ChainCounter := preload("res://src/ui/chain_counter.gd")
 const NixieRail := preload("res://src/ui/nixie_rail.gd")
 const Consumables := preload("res://src/build/consumables.gd")
+const Hunts := preload("res://src/build/hunts.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const WorkOrders := preload("res://src/core/work_orders.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
@@ -216,6 +218,8 @@ var stop_warning
 var first_steps
 var edge_markers
 var part_name
+# Field tools fitted whose name has not yet stood its whole time at the ball, in the order they were fitted.
+var _tools_unsaid: Array[String] = []
 var rack_name: RackName
 var danger_mark
 var hurt_mark
@@ -542,6 +546,10 @@ func setup(game_ref, menu_profile = null) -> void:
 	_heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	instruments.add_child(_heading)
 	_objective = ObjectiveView.new()
+	# Its place beside a boss's plate is found when it is shown.
+	_objective.visibility_changed.connect(func() -> void:
+		if _plate != null and _objective.visible:
+			layout(_screen_size()))
 	_heading.add_child(_objective)
 	launch_card = LaunchCard.new()
 	_heading.add_child(launch_card)
@@ -643,7 +651,11 @@ func setup(game_ref, menu_profile = null) -> void:
 			_seat_part_name())
 	part_name = PartName.new()
 	add_child(part_name)
+	part_name.said.connect(func(id: String): _tools_unsaid.erase(id))
 	boss_spot = BossSpot.new()
+	boss_spot.find_words = func() -> Array[Rect2]: return game.build.gates.keep_clear_rects()
+	edge_markers.find_words = boss_spot.find_words
+	boss_spot.place = _place_boss_spot
 	add_child(boss_spot)
 	danger_mark = DangerMark.new()
 	add_child(danger_mark)
@@ -653,7 +665,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	hurt_mark.in_sight = edge_markers.in_sight
 	way_picture = WayPicture.new()
 	add_child(way_picture)
-	_play_pieces.assign([_heading, _toasts, ability_bar, _health, _cogs, reticle, edge_markers, why_callout, damage_numbers, pickup_lines])
+	_play_pieces.assign([_heading, _toasts, ability_bar, _health, _cogs, reticle, edge_markers, boss_spot, why_callout, damage_numbers, pickup_lines])
 	_strike_ring = StrikeRing.new()
 	add_child(_strike_ring)
 	_quiet_pieces.assign([_heading, _toasts, why_callout, damage_numbers, part_name])
@@ -688,13 +700,14 @@ func setup(game_ref, menu_profile = null) -> void:
 	_connect_toasts(game.events)
 	game.events.part_gained.connect(func(part_id: String, source: String):
 		if not source in EventKinds.CHOSEN_SOURCES:
-			_name_part(part_id)
+			if Hunts.pair_of(part_id) == "":
+				_name_part(part_id)
 		elif source == StartPicks.SOURCE and launch_card.showing() and launch_card.title == game.ctx.stages.of(game.run.stage).name:
 			launch_card.stamp_part(EquipmentMarks.for_id(part_id)))
 	game.events.field_tool.connect(func(id: String, phase: String, _at: Vector3):
 		if phase == "fit":
-			if not part_name.visible:
-				part_name.show_part(id)
+			if not id in _tools_unsaid:
+				_tools_unsaid.append(id)
 			part_name.beside_tool = true)
 	game.events.warden_engaged.connect(func(_stage: int): _begin_engagement(true))
 	game.events.boss_arena_entered.connect(_seat_boss_plate)
@@ -731,8 +744,10 @@ func setup(game_ref, menu_profile = null) -> void:
 		_begin_engagement(false)
 		_armor_peak = ARMOR_PEAK_FLOOR
 		_hud_last_armor_share = -1.0
+		_tools_unsaid.clear()
 		part_name.clear()
 		_health.clear())
+	game.run.mended.connect(_on_mended)
 	game.events.quiet_scene.connect(_clear_for_scene)
 	_hud_setup = true
 	layout(_screen_size())
@@ -833,9 +848,12 @@ func _show_lore() -> void:
 	_step_lore(0.0)
 
 
-# Unlock notes are never read while rolling: they wait for the end of the run, the title or Camp.
+# Unlock notes are never read while rolling: they wait for the title or Camp. Where a run has just ended the notes'
+# key opens that run's page, so no note offers it there.
 func _notes_time() -> bool:
 	var flow = game.flow
+	if flow != null and game.notes_blocked():
+		return false
 	return flow == null or not (flow.in_play() or flow.state_name() == "victory") \
 		and not (game.screens != null and game.screens.ending_open())
 
@@ -863,9 +881,12 @@ func _moss_speaking() -> bool:
 	return shop != null and shop.bubble.greeting()
 
 
-# A new place is still showing its name, or the first driving lesson has not had its time yet.
+# A new place is still showing its name, still owes the stamp for the one before it, or the first driving
+# lesson has not had its time yet. The stamp goes first: a talk has no end for a ball that does not move.
 func arriving() -> bool:
-	return (launch_card != null and launch_card.visible) or (first_steps != null and first_steps.drive_leads())
+	var presentation = game.get("presentation")
+	return (launch_card != null and launch_card.visible) or (first_steps != null and first_steps.drive_leads()) \
+		or (presentation != null and presentation.clear_pending())
 
 
 func _hold_crew() -> bool:
@@ -999,7 +1020,8 @@ func _drop_tune_cards() -> void:
 # The boxes a card of the HUD's is drawn in, by name, whether or not it is up this frame.
 func card_nodes() -> Dictionary:
 	return {"message": _toast_plate, "unlock note": _ach_panel, "note pill": _lore_panel, "radio chip": _corner_chip,
-		"job line": _heading, "key prompts": key_glyphs}
+		"job line": _heading, "key prompts": key_glyphs,
+		"health": _health, "count": _cogs, "tools": ability_bar, "friend": _companion}
 
 
 func corner_rects() -> Array[Dictionary]:
@@ -1263,6 +1285,7 @@ func _seat_boss_plate() -> void:
 			and (posture or not body.has_method("in_the_fight") or body.in_the_fight()):
 		if boss_plate == null:
 			boss_plate = BossPlate.new()
+		boss_plate.leaves = game.flow.bar_rule() if posture else {}
 		boss_plate.bind(body, _arena_phases() if posture and not _engaged and not claimed else null)
 		mount_plate(boss_plate)
 	elif boss_plate != null:
@@ -1512,7 +1535,16 @@ func _step_cards() -> void:
 	elif part_name.visible and not _busy.holds(PART_KEY):
 		part_name.clear()
 	elif not part_name.visible:
+		_name_next_tool()
+
+
+# A fitted tool's name asks for the card like any other and waits its turn. One taken down early asks again.
+func _name_next_tool() -> void:
+	if _tools_unsaid.is_empty() or kit_confirming() or not game.flow.in_play():
 		_busy.done(PART_KEY)
+	elif _busy.may_show(PART_KEY, ScreenBusy.SETTLE, ScreenBusy.Rank.EVENT):
+		part_name.show_part(_tools_unsaid[0])
+		part_name.beside_tool = true
 
 
 func _on_card_lost(key: String) -> void:
@@ -1617,7 +1649,8 @@ func _step_curse() -> void:
 func _card_for_stage(stage: int) -> void:
 	var modifier := StageModifier.for_stage(game.run, game.ctx.terrain, stage)
 	launch_card.show_stage(game.ctx.stages, stage, EventKinds.color("stage_entered"),
-		StageModifier.card_line(game.run, game.ctx.terrain, stage, game.ctx.profile))
+		StageModifier.card_line(game.run, game.ctx.terrain, stage, game.ctx.profile,
+			ScrapbookStore.new(game.storage_dir).summaries()))
 	if not modifier.is_empty() and game.player != null:
 		StageModifier.announce(game.player.shown_position())
 
@@ -1634,6 +1667,11 @@ func _label(font_size: int) -> Label:
 
 func _screen_size() -> Vector2:
 	return get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1600.0, 900.0)
+
+
+func _on_mended(at: Vector3) -> void:
+	var from = _project_to_screen(at) if at.is_finite() else null
+	_health.gift(Vector2.INF if from == null else (from as Vector2).clamp(Vector2.ZERO, _screen_size()))
 
 
 func _project_to_screen(at: Vector3) -> Variant:
@@ -1663,7 +1701,7 @@ func layout(size: Vector2) -> void:
 			_heading.position.y = _plate.position.y + plate_size.y + PLATE_GAP
 			# Beside the plate, not under it: the raised weak point is seen below the phase marks.
 			var beside: float = _plate.position.x - _heading.size.x - PLATE_GAP * 2.0
-			if _plate == boss_plate and _objective.visible and edge_markers.objective_id in OPEN_ROWS and beside >= MARGIN:
+			if _plate == boss_plate and _objective.visible and beside >= MARGIN:
 				_heading.position = Vector2(beside, _plate.position.y + (BossPlate.SIZE.y - _heading.size.y) * 0.5)
 	if part_name != null:
 		part_name.position = Vector2.ZERO
@@ -1943,15 +1981,18 @@ func plate_in_the_way(plates: Array, waiting: bool) -> bool:
 	return plates.any(func(plate): return play.any(func(thing): return thing.has_area() and plate.grow(room).intersects(thing)))
 
 
+func _place_boss_spot(delta: float) -> void:
+	if game == null or game.flow == null or not game.flow.in_play():
+		return
+	if boss_plate != null:
+		boss_spot.step(delta, boss_plate.body(), game.camera.cam, boss_plate.guard(), boss_plate.open_left(), ball_rect(), game.player.shown_position())
+	else:
+		boss_spot.step(delta, null, null, 0.0, 0.0)
+
+
 # Where the ball is drawn, in screen pixels; empty when it is behind the camera.
 func ball_rect() -> Rect2:
-	var cam: Camera3D = game.camera.cam
-	var at: Vector3 = game.player.shown_position()
-	if cam == null or cam.is_position_behind(at):
-		return Rect2()
-	var centre := cam.unproject_position(at)
-	var half := centre.distance_to(cam.unproject_position(at + cam.global_basis.x * Tuning.RADIUS))
-	return Rect2(centre - Vector2(half, half), Vector2(half, half) * 2.0)
+	return ScreenRegions.ball_box(game.camera.cam, game.player.shown_position())
 
 
 func objective_rect() -> Rect2:
@@ -2053,10 +2094,11 @@ func place_prompts(size: Vector2, playing: bool) -> void:
 	var cam: Camera3D = game.camera.cam
 	var ball: Vector3 = game.player.shown_position()
 	var near: Array = []
+	var fight := boss_bar_up()
 	for prompt in get_tree().get_nodes_in_group(ScreenRegions.PROMPT_GROUP):
 		if prompt.owner_placed or (_engaged and prompt is WorldPrompt and prompt.route_preview):
 			continue
-		if not playing or prompt.is_empty():
+		if not playing or prompt.is_empty() or fight and prompt is WorldPrompt and prompt.sells():
 			continue
 		var at: Vector3 = prompt.anchor_point()
 		if at == Vector3.INF or cam.is_position_behind(at):
@@ -2105,9 +2147,8 @@ func place_prompts(size: Vector2, playing: bool) -> void:
 			continue
 		var screen_at := cam.unproject_position(entry[2])
 		var blocked := taken
-		# A stake's price sign is read on the way in, so it steps beside the ball and out from
-		# under a card.
-		if prompt is WorldPrompt and prompt.route_preview:
+		# A price is read on the way in, so it steps beside the ball and out from under a card.
+		if prompt is WorldPrompt and prompt.sells():
 			blocked = taken.duplicate()
 			blocked.append_array(ScreenCards.rects(get_tree()))
 			if ball_box.has_area():
@@ -2292,10 +2333,6 @@ func _process(delta: float) -> void:
 	way_picture.visible = playing
 	if playing:
 		_health.follow(game.camera.cam, game.player.shown_position(), Tuning.RADIUS)
-		if boss_plate != null:
-			boss_spot.step(delta, boss_plate.body(), game.camera.cam, boss_plate.guard(), boss_plate.open_left(), ball_rect(), game.player.shown_position())
-		else:
-			boss_spot.step(delta, null, null, 0.0, 0.0)
 		_step_way_picture(delta)
 	if hud_mid or not playing:
 		danger_mark.show_run(game.combat.near_miss.standing_in() if playing else -1.0)
@@ -2335,7 +2372,9 @@ func _process(delta: float) -> void:
 		chain_counter.step(mid_delta, game.player.chain.combo)
 		var machine: Node3D = boss_plate.body() if boss_plate != null else null
 		if machine != null:
-			boss_plate.watch(edge_markers.in_picture(machine, size, boss_plate.rogue()), mid_delta)
+			var home = machine.get("home")
+			boss_plate.watch(edge_markers.in_picture(machine, size, boss_plate.rogue()), mid_delta,
+				game.player.shown_position().distance_to(home if home is Vector3 else machine.global_position))
 	var run = game.run
 	if hud_slow:
 		# Read at rest. A rolling ball has no use for a row of tubes.
@@ -2369,6 +2408,9 @@ func _process(delta: float) -> void:
 			signs.append_array(flourish.keep_clear_rects())
 		if way_picture.shown():
 			signs.append(way_picture.rect())
+		var crew = game.get_node_or_null("Workshop")
+		if crew != null:
+			signs.append_array(crew.bubble.card_rects())
 		edge_markers.sign_rects = signs
 		var tbl = game.ctx.stages
 		var world: int = tbl.world_of(run.stage)

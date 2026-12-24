@@ -1,0 +1,56 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { maskGdStringsAndComments } from "./sketch-lint.mjs";
+import { definedMethods, methodFindings } from "./sketch-lint-methods.mjs";
+
+const file = (rel, text) => ({ rel, path: `sketches/x/${rel}`, text });
+const tables = { engine: new Set(["get_faces"]), onPurpose: {}, waiting: [] };
+const findings = (files, options = {}) =>
+  methodFindings(files, definedMethods(files), maskGdStringsAndComments, {
+    ...tables,
+    ...options,
+  });
+
+test("a has_method name with no func anywhere is named where it is asked", () => {
+  const files = [
+    file(
+      "src/a.gd",
+      'func go(o):\n\t# o.has_method("in_a_comment")\n\tif o.has_method(&"nobody"):\n\t\to.nobody()\n',
+    ),
+  ];
+  assert.deepEqual(
+    findings(files).map((item) => [item.file, item.line]),
+    [["sketches/x/src/a.gd", 3]],
+  );
+  assert.match(findings(files)[0].message, /no func "nobody"/);
+});
+
+test("a func in any script, static or in an inner class, or an engine method, answers", () => {
+  const files = [
+    file(
+      "src/a.gd",
+      'func go(o):\n\tif o.has_method("open") and o.has_method( "shut") and o.has_method("get_faces"):\n\t\tpass\n',
+    ),
+    file("tests/b.gd", "static func open():\n\tpass\nclass C:\n\t@abstract func shut()\n"),
+  ];
+  assert.deepEqual(findings(files), []);
+});
+
+test("a waiting row covers only as many asks as it lists, and goes when they do", () => {
+  const ask = '\tif o.has_method("late"):\n\t\tpass\n';
+  const waiting = [["src/a.gd", "late", 1, "somebody"]];
+  assert.deepEqual(findings([file("src/a.gd", ask)], { waiting }), []);
+  assert.equal(findings([file("src/a.gd", ask + ask)], { waiting }).length, 2);
+  assert.match(findings([file("src/a.gd", "")], { waiting })[0].message, /take the row out/);
+});
+
+test("a row asked on purpose is stale once the name is defined or nobody asks", () => {
+  const onPurpose = { gone: "a test asserts that it is gone" };
+  const ask = 'func t(o):\n\tassert(not o.has_method("gone"))\n';
+  assert.deepEqual(findings([file("tests/a.gd", ask)], { onPurpose }), []);
+  assert.match(findings([file("tests/a.gd", "")], { onPurpose })[0].message, /nothing asks/);
+  assert.match(
+    findings([file("tests/a.gd", `${ask}func gone():\n\tpass\n`)], { onPurpose })[0].message,
+    /is defined now/,
+  );
+});

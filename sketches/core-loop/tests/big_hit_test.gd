@@ -151,7 +151,7 @@ func _check_no_fight_sets_its_own_cost() -> void:
 			own.append("%s: sets big_scale" % file)
 	_t.check("there are big hits to read", calls >= 8, "%d calls" % calls)
 	_t.check("no fight passes its own scale", own.is_empty(), "; ".join(own))
-	var payers: Array = sources.keys().filter(func(file: String) -> bool: return file != "core/run_state.gd" and String(sources[file]).contains("mend_piece()"))
+	var payers: Array = sources.keys().filter(func(file: String) -> bool: return file != "core/run_state.gd" and String(sources[file]).contains(".mend_piece("))
 	_t.eq("pieces are paid for in one place", payers, ["core/flow.gd"])
 
 
@@ -575,6 +575,16 @@ func _check_mending() -> void:
 		run.advance(1.0, true, case[0])
 		_t.near("a second of mending, big fight %s" % case[0], run.hp - 50.0, case[1] * run.max_hp / 100.0, 0.001)
 	run.hp = 50.0
-	run.mend_piece()
+	var told: Array[Vector3] = []
+	var hear := func(at: Vector3) -> void: told.append(at)
+	run.mended.connect(hear)
+	run.mend_piece(Vector3(1.0, 2.0, 3.0))
 	_t.near("a piece knocked off gives back 15% of full health", run.hp, 65.0, 0.001)
+	run.since_damage = 99.0
+	run.advance(1.0, true, false)
+	run.soften(5.0)
+	run.hp = run.max_hp
+	run.mend_piece()
+	_t.eq("it says where it came from; mending by itself, a softened blow and a whole ball say nothing", told, [Vector3(1.0, 2.0, 3.0)] as Array[Vector3])
+	run.mended.disconnect(hear)
 	_t.check("no Warden and no boss is not a big fight", not _game.flow.big_fight_on())

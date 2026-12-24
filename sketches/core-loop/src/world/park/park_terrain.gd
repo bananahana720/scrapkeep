@@ -65,6 +65,10 @@ const MESH_LODS := 7
 const MESH_SIZE := 48
 const MAP_TYPES := [2, 0, 1]
 const MAP_GAP_FRAMES := 10
+# Nobody rolls behind a held picture, so an upload may follow the last one sooner.
+const HELD_MAP_GAP_FRAMES := 2
+# And one frame may put several pieces in place.
+const HELD_ATTACH_USEC := 14000
 static var build_tasks := maxi(1, OS.get_processor_count() / 2)
 
 
@@ -73,6 +77,7 @@ static func reset_for_tests() -> void:
 	build_tasks = maxi(1, OS.get_processor_count() / 2)
 	_generated_shader_code = ""
 	_override_shaders.clear()
+	_loose_materials.clear()
 	_warm_textures.clear()
 	_shared_shader_binds = 0
 const SHAPE_TASKS := 2
@@ -81,6 +86,8 @@ enum Phase { IDLE, LOADING, BUILDING, ATTACHING, READY }
 
 var map_id := ""
 var baked := false
+# The heights for the shaders.
+var heights_picture: Texture2D
 var heights := PackedFloat32Array()
 var berm_rows: Dictionary = PylonBite.BERM_ROWS
 var bite_masked := 0
@@ -168,6 +175,8 @@ var _group := -1
 var _next_region := 0
 var _next_map := 0
 var _map_wait := 0
+var _map_gap := MAP_GAP_FRAMES
+var _held := false
 var _next_tile := 0
 var _tiles_root: Node3D
 var _holders: Array = []
@@ -208,6 +217,36 @@ static func bite_multiplier(slot_mult: Color, n_y: float, w: float) -> Color:
 			clampf(lerpf(slot_mult.g, tint.g / d.g, w), 0.0, 1.0),
 			clampf(lerpf(slot_mult.b, tint.b / d.b, w), 0.0, 1.0),
 			float(COLOR_ALPHA_BYTE) / 255.0)
+
+
+static func _banks_of(row: Dictionary) -> ShaderInclude:
+	return row.get("banks", SLICKROCK if bool(row.get("slickrock", false)) else null)
+
+
+# A park with a stone of its own brings its functions in a second include, named on the first line.
+static func _paint_of(banks: ShaderInclude) -> String:
+	return WORLD_PAINT if not banks.code.begins_with("// Paint: ") else banks.code.get_slice("\n", 0).trim_prefix("// Paint: ")
+
+
+## The ground of a park for a piece of it that is a mesh of its own. It is painted by the place in the world, by the
+## same lines as the ground round it, so no seam shows. Paint that reads the height map of the drawn ground can not
+## do without that ground: such a park gets the plain slot material.
+static func loose_ground_material(id: String) -> ShaderMaterial:
+	var banks := _banks_of(FLOOR_PATCHES.get(id, {}))
+	if banks == null:
+		return Palette.ground_material()
+	# It only paints what the coarse far ground bridges.
+	var paint := banks.code.replace(FAR_WALLS, "")
+	if paint.contains("_height_maps"):
+		return Palette.ground_material()
+	if not _loose_materials.has(banks):
+		var mat := ShaderMaterial.new()
+		mat.shader = Shader.new()
+		mat.shader.code = LOOSE_GROUND % [_paint_of(banks), paint]
+		# As dress_floor gives it to the ground round it.
+		mat.set_shader_parameter("noise_texture", EROSION_TILE)
+		_loose_materials[banks] = mat
+	return _loose_materials[banks]
 
 
 static func overlay_material(finish: String) -> ShaderMaterial:
@@ -389,9 +428,33 @@ const SUN_FLOOR := "res://assets/shaders/sun_floor.gdshaderinc"
 # The line of Terrain3D's own vertex() after which the floor stands where it is drawn.
 const FLOOR_PLACED := "VERTEX = (VIEW_MATRIX * vec4(v_vertex, 1.0)).xyz;"
 const SUN_FLOOR_LINE := "\n\tif (IN_SHADOW_PASS) VERTEX.z -= sun_floor_drop(PROJECTION_MATRIX, INV_VIEW_MATRIX);"
+const FAR_WALLS := '#include "res://assets/park/far_walls.gdshaderinc"'
+# The names are those of the ground's own shader, which the paint is written for. Its color_map holds the wear of the
+# wheels: a loose piece is unworn.
+const LOOSE_GROUND := """shader_type spatial;
+#include "%s"
+#include "res://assets/shaders/sun_floor.gdshaderinc"
+varying vec3 v_vertex;
+varying vec3 w_normal;
+uniform sampler2D noise_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+
+void vertex() {
+	v_vertex = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	w_normal = MODEL_NORMAL_MATRIX * NORMAL;
+	if (IN_SHADOW_PASS) {
+		VERTEX -= inverse(mat3(MODEL_MATRIX)) * INV_VIEW_MATRIX[2].xyz * sun_floor_drop(PROJECTION_MATRIX, INV_VIEW_MATRIX);
+	}
+}
+
+void fragment() {
+	vec4 color_map = vec4(1.0);
+%s
+}
+"""
 static var _patch_noise: Texture2D
 static var _generated_shader_code := ""
 static var _override_shaders: Dictionary = {}
+static var _loose_materials: Dictionary = {}
 static var _warm_textures: Dictionary = {}
 static var _shared_shader_binds := 0
 
@@ -447,8 +510,7 @@ static func dress_floor(render: Node3D, id: String) -> void:
 	material.set_shader_param("noise1_scale", float(row.get("scour_scale", 0.04)))
 	material.set_shader_param("noise2_scale", float(row.get("stain_scale", 0.076)))
 	material.set_shader_param("macro_variation_slope", 0.25 if not row.is_empty() else 0.0)
-	var slickrock := bool(row.get("slickrock", false))
-	var banks: ShaderInclude = row.get("banks", SLICKROCK if slickrock else null)
+	var banks := _banks_of(row)
 	if banks != null:
 		var shader := _override_shader(material, banks, true)
 		if material.shader_override != shader:
@@ -486,13 +548,13 @@ static func _override_shader(material: Object, banks: ShaderInclude, keep_enable
 	# A concave bank can rise between a legal lens position and the pod,
 	# especially when looking up from below. Cut only rays through the
 	# sphere, only before the closest approach. Keep its floor and shadow.
-	code = code.insert(code.find("void vertex()"), "global uniform vec4 horde_sight_ball;\nuniform sampler2D cliff_mask : filter_linear_mipmap, repeat_disable, hint_default_black;\n")
+	code = code.insert(code.find("void vertex()"), "global uniform vec4 horde_sight_ball;\nglobal uniform float chase_pass;\n#include \"res://assets/shaders/rib_window.gdshaderinc\"\nuniform sampler2D cliff_mask : filter_linear_mipmap, repeat_disable, hint_default_black;\n")
 	var fragment := code.find("{", code.find("void fragment()"))
 	code = code.insert(fragment + 1, """
 	// Steep rock is drawn by cliff_skin.gd, see CliffShape.Ground.mask().
 	vec2 on_mask = (v_vertex.xz + 801.0) / 1602.0;
 	if (textureLod(cliff_mask, on_mask, 0.0).r * 255.0 > 220.0) { discard; }
-
+	float lies = abs(dot(normalize(cross(dFdx(VERTEX), dFdy(VERTEX))), VIEW_MATRIX[1].xyz));
 	if (!IN_SHADOW_PASS && horde_sight_ball.w > 0.0) {
 		vec3 ray_to_bank = v_vertex - CAMERA_POSITION_WORLD;
 		vec3 ray_to_ball = horde_sight_ball.xyz - CAMERA_POSITION_WORLD;
@@ -501,6 +563,10 @@ static func _override_shader(material: Object, banks: ShaderInclude, keep_enable
 			vec3 area = cross(ray_to_bank, ray_to_ball);
 			if (dot(area, area) < bank_dist_sq * horde_sight_ball.w * horde_sight_ball.w) { discard; }
 		}
+		// A lens on its way through the ground: what lies before the ball is gone before the lens gets there.
+		float bank_share = dot(ray_to_bank, ray_to_ball) / max(dot(ray_to_ball, ray_to_ball), 0.01);
+		if (chase_pass * (1.0 - smoothstep(0.75, 0.9, bank_share)) > fract(52.982 * fract(dot(FRAGCOORD.xy, vec2(0.06711, 0.00584))))) { discard; }
+		if (lies < 0.7 && rib_open(VERTEX, VIEW_MATRIX, PROJECTION_MATRIX, SCREEN_UV, FRAGCOORD.xy)) { discard; }
 	}
 """)
 	# A park whose wall a model draws names on the first line the include that draws its floor back behind it.
@@ -510,9 +576,7 @@ static func _override_shader(material: Object, banks: ShaderInclude, keep_enable
 		assert(at_line >= 0, "the floor shader no longer places its points as it did")
 		code = code.insert(at_line, "v_vertex = behind_walls(v_vertex);\n\t")
 		code = code.insert(code.find("void vertex()"), '#include "%s"\n' % behind)
-	# A park with a stone of its own brings its functions in a second include, named on the first line.
-	var paint := WORLD_PAINT if not banks.code.begins_with("// Paint: ") else banks.code.get_slice("\n", 0).trim_prefix("// Paint: ")
-	code = code.insert(code.find("void vertex()"), '#include "%s"\n' % paint)
+	code = code.insert(code.find("void vertex()"), '#include "%s"\n' % _paint_of(banks))
 	code = code.insert(code.find("void vertex()"), '#include "%s"\n' % SUN_FLOOR)
 	var placed := code.find(FLOOR_PLACED)
 	assert(placed >= 0, "Terrain3D no longer places its floor with that line")
@@ -544,8 +608,7 @@ static func prewarm_render(render: Node3D, id: String) -> void:
 static func _prime_override(material: Object, row: Dictionary) -> void:
 	if material == null or material.shader_override_enabled:
 		return
-	var slickrock := bool(row.get("slickrock", false))
-	var banks: ShaderInclude = row.get("banks", SLICKROCK if slickrock else null)
+	var banks := _banks_of(row)
 	if banks != null:
 		var shader := _override_shader(material, banks, false)
 		if material.shader_override != shader:
@@ -593,7 +656,7 @@ func start(id: String, map: RefCounted, threaded: bool, render: Node3D = null) -
 		hang_rock(id, threaded)
 		var stones := Rubble.new()
 		add_child(stones)
-		stones.start(id, threaded)
+		stones.start(id, threaded, map != null and "park" in map and Rubble.has_stands(map.park))
 	_regions.resize(REGION_COUNT)
 	_collision_tiles.resize(COLLISION_PIECES)
 	_build = _make_build_state()
@@ -631,8 +694,9 @@ func _adopt_load(state: BuildState) -> void:
 		terrain3d.visibility_changed.connect(_show_surface)
 		_show_surface()
 	heights = state.heights
+	heights_picture = ImageTexture.create_from_image(Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_RF, heights.to_byte_array()))
 	if _skin != null:
-		_skin.set_solid(heights)
+		_skin.set_solid(heights_picture)
 	holes = state.holes
 	under = state.under
 	bite_masked = state.bite_masked
@@ -661,6 +725,18 @@ func _start_build(tasks: int) -> void:
 	phase = Phase.BUILDING
 	var workers := mini(2, tasks) if tasks > 0 else tasks
 	_group = WorkerThreadPool.add_group_task(_build_piece_state.bind(_build), PIECES, workers, tasks < 0, "park_terrain build %s" % map_id)
+
+
+# The game stands still behind a picture: this ground goes on building, and faster than beside a rolling ball.
+func build_while_held() -> void:
+	if phase == Phase.READY:
+		return
+	_map_gap = HELD_MAP_GAP_FRAMES
+	_held = true
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	built.connect(func():
+		_held = false
+		process_mode = Node.PROCESS_MODE_INHERIT, CONNECT_ONE_SHOT)
 
 
 func hang_rock(map_id: String, threaded: bool) -> CliffSkin:
@@ -787,7 +863,10 @@ func _pump(block := false) -> void:
 				_adopt_build(_build)
 				phase = Phase.ATTACHING
 		Phase.ATTACHING:
+			var until := Time.get_ticks_usec() + HELD_ATTACH_USEC
 			_attach_step(-1 if block else Time.get_ticks_usec() + ATTACH_BUDGET_USEC)
+			while _held and not block and phase == Phase.ATTACHING and not _shapes_on_their_way() and Time.get_ticks_usec() < until:
+				_attach_step(Time.get_ticks_usec() + ATTACH_BUDGET_USEC)
 
 
 static func hole_floor(hole_bytes: PackedByteArray, floors: PackedFloat32Array, x: float, z: float) -> float:
@@ -1497,7 +1576,7 @@ func _attach_step(deadline: int) -> void:
 	if _next_region < _regions.size():
 		return
 	if _next_map < MAP_TYPES.size():
-		if deadline >= 0 and _map_wait < MAP_GAP_FRAMES:
+		if deadline >= 0 and _map_wait < _map_gap:
 			_map_wait += 1
 			_shapes_ahead(deadline)
 			return
@@ -1530,6 +1609,10 @@ func _attach_step(deadline: int) -> void:
 
 static func tile_fits(added: int, now: int, deadline: int, last_usec: int) -> bool:
 	return added < TILES_PER_FRAME and now <= deadline and (added == 0 or now + last_usec <= deadline)
+
+
+func _shapes_on_their_way() -> bool:
+	return _shape_group != -1 and not WorkerThreadPool.is_group_task_completed(_shape_group)
 
 
 func _shapes_ahead(deadline: int) -> bool:

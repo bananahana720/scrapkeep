@@ -70,6 +70,8 @@ class FakePlayer:
 
 
 class FakeFlow:
+	var warden: Node3D = null
+
 	func state_name() -> String:
 		return "boss"
 

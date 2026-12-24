@@ -35,6 +35,8 @@ const HARPOON_PATH := "res://src/movement/harpoon.gd"
 const GRIP_PATH := "res://src/movement/grip.gd"
 const AUGMENTS_PATH := "res://src/movement/augments.gd"
 const HUD_PATH := "res://src/ui/hud.gd"
+const NEXT_MORNING_PATH := "res://src/ui/next_morning.gd"
+const KeyGate := preload("res://src/ui/key_gate.gd")
 const Screens := preload("res://src/ui/screens.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const FIELD_NOTES_PATH := "res://src/ui/field_notes.gd"
@@ -151,6 +153,7 @@ const MENU_PATHS := [
 	"res://src/world/camp_hub.gd",
 	"res://src/ui/camp_enemy_picker.gd",
 ]
+const CAMP_ANSWERS := "res://src/presentation/camp_answers.gd"
 const RUN_MENU_STEPS := 2
 const MENU_STEPS := 4
 const MENU_MODULES_FRAMES_APART := 2
@@ -225,6 +228,8 @@ var first_draws
 var _park_asked := false
 var _arrivals: RefCounted
 var opening
+var next_morning
+var key_gate: KeyGate
 var _hands_on := false
 var _first_control_said := false
 var camp_hub:
@@ -349,7 +354,16 @@ func _gameplay_stage_label() -> String:
 
 
 func request_play(action := "start") -> void:
-	if _gameplay_ready or (action == "start" and screens != null and screens.roster_ready()):
+	# A supper still owed comes first: the title serves it as soon as the yard is ready, and nothing starts
+	# under it once it is up.
+	if flow.supper_waits() or (screens != null and screens.ending_open()):
+		# Asked while the park still loads, it shows the wait a Play does; the supper follows by itself.
+		if not _gameplay_ready:
+			_pending_play_action = "supper"
+			if screens != null:
+				screens.sync_play_waiting(true, gameplay_load_progress(), _gameplay_stage_label())
+		return
+	if _gameplay_ready or (action == "pilot" and screens != null and screens.roster_ready()):
 		_run_play_action(action)
 		return
 	_pending_play_action = action
@@ -364,7 +378,7 @@ func _step_roster() -> void:
 		return
 	if flow.state_name() == "title" and not screens.roster_ready():
 		screens.prepare_card()
-	if _pending_play_action == "start" and screens.roster_ready():
+	if _pending_play_action == "pilot" and screens.roster_ready():
 		_pending_play_action = ""
 		screens.sync_play_waiting(false, 1.0)
 		flow.press_start()
@@ -404,6 +418,10 @@ func _run_play_action(action: String) -> void:
 	# A play pressed while the park loads runs before the first physics tick.
 	_listen_for_progress()
 	match action:
+		"supper":
+			# Nothing starts: the title serves the supper, and its button comes back.
+			if screens != null:
+				screens.sync_play_waiting(false, 1.0)
 		"resume":
 			if flow != null:
 				# A cleared entrance can resume directly in the arena without stage_entered.
@@ -415,9 +433,12 @@ func _run_play_action(action: String) -> void:
 		"logbook":
 			if screens != null:
 				screens.toggle_logbook()
-		_:
+		"pilot":
 			if flow != null:
 				flow.press_start()
+		_:
+			if flow != null and flow.state_name() == "title":
+				launch_straight()
 
 
 func use_staged_boot() -> bool:
@@ -432,6 +453,11 @@ func _ready() -> void:
 	# Read before the workers read scripts: a script loaded beside another waits for it.
 	if _launch_flag("--boot-profile"):
 		_arrivals = load("res://src/dev/frame_arrivals.gd").new()
+	var timeline := AppShell.flag_value("--film-timeline=", "", true)
+	if timeline != "" and OS.has_feature("editor"):
+		var film = load("res://src/dev/film_timeline.gd").new()
+		film.play_frames = int(timeline)
+		add_child(film)
 	# With the card up, Boot drives the same setup over several frames.
 	if has_meta(&"intro_hold"):
 		cover_park(true)
@@ -448,11 +474,6 @@ func _ready() -> void:
 				first_draws = load(FIRST_DRAWS_PATH).new()
 				add_child(first_draws)
 				first_draws.ask_meshes(load(first_draws.MESHES_PATH))
-		var timeline := AppShell.flag_value("--film-timeline=", "", true)
-		if timeline != "" and OS.has_feature("editor"):
-			var film = load("res://src/dev/film_timeline.gd").new()
-			film.play_frames = int(timeline)
-			add_child(film)
 		var inbox := AppShell.flag_value("--agent-play=", "", true)
 		if inbox != "" and OS.has_feature("editor") and OS.has_feature("movie"):
 			var controls = load("res://src/dev/agent_play.gd").new()
@@ -891,6 +912,7 @@ func _setup_gameplay_controls() -> void:
 		launch_take.first_start = _first_start
 	launch_take.finished.connect(_on_take_finished)
 	launch_take.settling_changed.connect(_on_settling_changed)
+	_add_next_morning(_take_script(NEXT_MORNING_PATH))
 	notes = _take_script(FIELD_NOTES_PATH).new()
 	notes.name = "FieldNotes"
 	add_child(notes)
@@ -1161,6 +1183,7 @@ func _prepare_controls() -> void:
 	add_child(launch_take)
 	launch_take.finished.connect(_on_take_finished)
 	launch_take.settling_changed.connect(_on_settling_changed)
+	_add_next_morning(load(NEXT_MORNING_PATH))
 	notes = (load(FIELD_NOTES_PATH) as Script).new()
 	notes.name = "FieldNotes"
 	add_child(notes)
@@ -1270,6 +1293,7 @@ func _menu_step_once() -> void:
 			add_child(hub)
 			hub.setup(self)
 			hub.camp_store = ctx.profile
+			hub.guests.append(CAMP_ANSWERS)
 		3:
 			script.watch(self)
 	_boot("menu_modules step %d: script %d ms, main-thread build %d ms" % [step, loaded - started, Time.get_ticks_msec() - loaded])
@@ -1716,8 +1740,6 @@ func camp_sandbox() -> Node:
 	var hub = camp_hub
 	if hub == null:
 		return null
-	if hub.has_method("sandbox"):
-		return hub.sandbox() as Node
 	return hub.get("sandbox") as Node
 
 
@@ -1726,10 +1748,6 @@ func sync_wave3_hooks() -> void:
 		run.sync_curses()
 	if build != null and build.has_method("sync_curses"):
 		build.sync_curses()
-	if world != null and world.has_method("sync_overtime"):
-		world.sync_overtime()
-	if _menu_step > RUN_MENU_STEPS and camp_hub != null and camp_hub.has_method("sync_sandbox"):
-		camp_hub.sync_sandbox()
 
 
 func pilot_unlocked(def) -> bool:
@@ -2033,8 +2051,10 @@ func notes_held() -> bool:
 	return _notes_held
 
 
-# The trophy takes the next key, so the notes never open on top of it.
+# The trophy takes the next key, so the notes never open on top of it. After a run their key is the page's.
 func notes_blocked() -> bool:
+	if flow.state_name() == "summary" or (next_morning != null and next_morning.busy()) or (key_gate != null and key_gate.holding()):
+		return true
 	var ceremony = presentation.get("ceremony") if is_instance_valid(presentation) else null
 	return _shop_pausing() or (is_instance_valid(ceremony) and ceremony.active())
 
@@ -2045,7 +2065,8 @@ func _shop_pausing() -> bool:
 
 
 func pause_wanted() -> bool:
-	return _pause_toggled or _notes_held or _shop_pausing() or (launch_take != null and launch_take.settling)
+	return _pause_toggled or _notes_held or _shop_pausing() or (launch_take != null and launch_take.settling) \
+			or (next_morning != null and next_morning.holding())
 
 
 # Anything that changes the state while the loading screen has time stopped frees the mouse,
@@ -2142,13 +2163,16 @@ func pick_pilot(index: int) -> void:
 	launch_take.play(func():
 		if flow.state_name() == "class_select":
 			_begin_opening()
-		flow.choose_class(index), func():
-		launch_take.carry_cockpit(screens.release_cockpit())
-		screens.fade_for_launch()
-		_launch_whoosh()
-		var title_stage = presentation.get("title_stage") if presentation != null else null
-		if title_stage != null and index >= 0 and index < flow.classes.size():
-			title_stage.launch_push(float(launch_take.get("WIND_S")) + float(launch_take.get("COVER_S")), flow.classes[index].id), _dam_drawn, _first_ground_ready)
+		flow.choose_class(index), _leave_menu.bind(flow.classes[index].id if index >= 0 and index < flow.classes.size() else ""), _dam_drawn, _first_ground_ready)
+
+
+func _leave_menu(pilot: String) -> void:
+	launch_take.carry_cockpit(screens.release_cockpit())
+	screens.fade_for_launch()
+	_launch_whoosh()
+	var title_stage = presentation.get("title_stage") if presentation != null else null
+	if title_stage != null and pilot != "":
+		title_stage.launch_push(float(launch_take.get("WIND_S")) + float(launch_take.get("COVER_S")), pilot)
 
 
 func gate_pilot() -> Resource:
@@ -2185,10 +2209,21 @@ func launch_from_gate(thrown: bool) -> void:
 				screens.stop_walk_for_launch()
 				_run_play_action("resume"), wind, _dam_drawn)
 		return
+	_launch_known(wind)
+
+
+# From the title into the first park, with the pilot and the kit of last time.
+func launch_straight() -> void:
 	var def := gate_pilot()
-	if def == null or screens.prologue_due():
+	_launch_known(_leave_menu.bind(def.id if def != null else ""))
+
+
+func _launch_known(wind: Callable) -> void:
+	var def := gate_pilot()
+	if def == null:
 		flow.press_start()
 		return
+	cover_park(false)
 	launch_take.live = _take_live()
 	launch_take.destination(ctx.stages.of(1))
 	launch_take.play(func():
@@ -2196,7 +2231,7 @@ func launch_from_gate(thrown: bool) -> void:
 			return
 		screens.stop_walk_for_launch()
 		_begin_opening()
-		flow.launch_from_title(def), wind, _dam_drawn, _first_ground_ready)
+		flow.launch_from_title(def, true), wind, _dam_drawn, _first_ground_ready)
 
 
 func _fire_gate() -> void:
@@ -2319,6 +2354,26 @@ func _say_first_control() -> void:
 		else:
 			push_warning("Cannot remember first start: " + error_string(FileAccess.get_open_error()))
 	print("SCRAPKEEP_FIRST_CONTROL ms=%d" % Time.get_ticks_msec())
+
+
+func first_park_drawn() -> bool:
+	return _dam_drawn()
+
+
+func _add_next_morning(script: Script) -> void:
+	next_morning = script.new()
+	next_morning.enabled = not test_mode and not AppShell.headless()
+	add_child(next_morning)
+	next_morning.setup(self)
+	key_gate = KeyGate.new()
+	add_child(key_gate)
+
+
+# What a press on the last page of a run leads to.
+func _next_screen_stands() -> bool:
+	if flow.state_name() == "title":
+		return screens.camp_open()
+	return first_park_drawn() and not (launch_take != null and launch_take.busy())
 
 
 func _begin_opening() -> void:
@@ -2566,7 +2621,7 @@ func pad_screen_key(event: InputEvent) -> int:
 			return KEY_SPACE if state == "summary" and flow.supper_due else KEY_N
 	elif event.button_index == JOY_BUTTON_B:
 		if state == "summary":
-			return KEY_SPACE
+			return KEY_C
 		if state == "dead":
 			return KEY_N
 	elif event.button_index == JOY_BUTTON_Y and state == "dead":
@@ -2693,7 +2748,7 @@ static func _launch_flag(flag: String) -> bool:
 
 
 func screen_key(key: int) -> bool:
-	if launch_take != null and launch_take.busy():
+	if (launch_take != null and launch_take.busy()) or (key_gate != null and key_gate.holding()):
 		return true
 	match flow.state_name():
 		"title":
@@ -2709,7 +2764,11 @@ func screen_key(key: int) -> bool:
 			if flow.continue_ready and (accept or key == KEY_C):
 				request_play("resume")
 				return true
-			if accept or (key == KEY_N and flow.continue_ready):
+			# A new run gives up a saved one, so it goes by the pilot page, which has a way back.
+			if key == KEY_P or (key == KEY_N and flow.continue_ready):
+				request_play("pilot")
+				return true
+			if accept:
 				request_play("start")
 				return true
 			if key == KEY_H:
@@ -2757,15 +2816,21 @@ func screen_key(key: int) -> bool:
 				if key in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER] and screens.accepts_yet():
 					flow.go_to_supper()
 				return true
-			if key == KEY_K or key == KEY_ESCAPE:
-				screens.open_camp_from_summary()
-				return true
+			# These press the button that has the focus, and nothing else.
 			if key in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
-				flow.press_start()
-				return true
-			if key == KEY_N:
-				flow.new_run()
-				return true
+				return get_viewport().gui_get_focus_owner() == null
+			match key:
+				# The page does not show Esc, but a press must not come to nothing.
+				KEY_K, KEY_ESCAPE:
+					screens.open_camp_from_summary()
+				KEY_C:
+					flow.press_start()
+				KEY_N:
+					flow.new_run()
+				_:
+					return not (dev or key in screens.FOCUS_KEYS)
+			key_gate.hold_until(_next_screen_stands)
+			return true
 	return false
 
 

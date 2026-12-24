@@ -386,7 +386,9 @@ func _fight(row: Dictionary, hz: int) -> void:
 	var solids := _solids(stump)
 	t.check("(premise) the post in the way out is solid", solids > 0 and stump.global_position.is_equal_approx(foot), "%d at %s" % [solids, stump.global_position])
 	await _approach(roller.at, hand, relay, arena, hz, stump)
-	var road := relay.find_children("*", "StaticBody3D", true, false).filter(func(piece): return piece.collision_layer == 1)
+	var solid := relay.find_children("*", "StaticBody3D", true, false).filter(func(piece): return piece.collision_layer == 1)
+	var road := solid.filter(func(piece): return piece.basis.y.z > 0.5)
+	t.eq("both legs of the broken spire stop a ball again", solid.size() - road.size(), 2)
 	var open := road.size() == 2 and stump.basis.y.z > 0.99
 	t.check("both halves of the spire lean away from the lane", rows.part("left").basis.y.x < -0.15 and rows.part("right").basis.y.x > 0.15)
 	for half: StaticBody3D in road:

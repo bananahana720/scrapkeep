@@ -28,7 +28,7 @@ if [ "$clear" -ne 1 ]; then
 	echo "BLOCKED: GPU busy for 45 minutes" | tee -a "$out/guard.log"
 	exit 3
 fi
-CLAUDE_WS=10 claude-open "$godot" --path "$project" --script res://tools/alpha_capture.gd -- --out="$out" --seed="$seed" --policy="$policy" --seconds="$seconds"
+CLAUDE_WS=10 claude-open env XDG_DATA_HOME="$(realpath "$out")/state" "$godot" --path "$project" --script res://tools/alpha_capture.gd -- --out="$out" --seed="$seed" --policy="$policy" --seconds="$seconds"
 limit=$(( seconds + 240 ))
 waited=0
 while [ ! -f "$out/capture.json" ]; do

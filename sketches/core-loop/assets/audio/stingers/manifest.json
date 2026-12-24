@@ -73,12 +73,6 @@
     "lufs": -16.0,
     "samples": 82048
    },
-   "sting_bowl_handoff": {
-    "dbtp": -4.28,
-    "kind": "designed",
-    "lufs": -16.0,
-    "samples": 88200
-   },
    "sting_cold_open": {
     "dbtp": -2.62,
     "kind": "designed",
@@ -283,12 +277,6 @@
     "lufs": -16.0,
     "samples": 82048
    },
-   "sting_bowl_handoff": {
-    "dbtp": -5.27,
-    "kind": "designed",
-    "lufs": -16.0,
-    "samples": 88200
-   },
    "sting_cold_open": {
     "dbtp": -2.72,
     "kind": "designed",
@@ -411,6 +399,12 @@
     "lufs": -16.0,
     "samples": 57330
    },
+   "drop_cargo_crash": {
+    "dbtp": -1.16,
+    "kind": "designed",
+    "lufs": -16.0,
+    "samples": 92610
+   },
    "drop_collapse": {
     "bar": 4,
     "beat": 1,
@@ -420,6 +414,12 @@
     "kind": "drop",
     "lufs": -16.0,
     "samples": 41024
+   },
+   "drop_fin_topple": {
+    "dbtp": -2.09,
+    "kind": "designed",
+    "lufs": -16.0,
+    "samples": 119070
    },
    "drop_fleet_anvil": {
     "dbtp": -2.23,
@@ -436,6 +436,18 @@
     "kind": "drop",
     "lufs": -16.0,
     "samples": 20512
+   },
+   "riser_cargo_winch": {
+    "dbtp": -3.61,
+    "kind": "designed",
+    "lufs": -16.0,
+    "samples": 82026
+   },
+   "riser_fin_groan": {
+    "dbtp": -2.39,
+    "kind": "designed",
+    "lufs": -16.0,
+    "samples": 82026
    },
    "riser_fleet": {
     "bar": 16,
@@ -463,12 +475,6 @@
     "kind": "riser",
     "lufs": -16.0,
     "samples": 82048
-   },
-   "sting_bowl_handoff": {
-    "dbtp": -4.76,
-    "kind": "designed",
-    "lufs": -16.0,
-    "samples": 88200
    },
    "sting_cold_open": {
     "dbtp": -2.09,
@@ -526,6 +532,24 @@
     "lufs": -16.0,
     "samples": 20512
    },
+   "drop_needle_slam": {
+    "dbtp": -1.62,
+    "kind": "designed",
+    "lufs": -16.0,
+    "samples": 123479
+   },
+   "drop_steam_blast": {
+    "dbtp": -1.37,
+    "kind": "designed",
+    "lufs": -16.0,
+    "samples": 123479
+   },
+   "drop_timber_collapse": {
+    "dbtp": -1.39,
+    "kind": "designed",
+    "lufs": -16.0,
+    "samples": 110250
+   },
    "riser_fleet": {
     "bar": 16,
     "beat": 1,
@@ -552,6 +576,24 @@
     "kind": "riser",
     "lufs": -16.0,
     "samples": 82048
+   },
+   "riser_needle_clatter": {
+    "dbtp": -1.0,
+    "kind": "designed",
+    "lufs": -16.0,
+    "samples": 82026
+   },
+   "riser_steam_build": {
+    "dbtp": -2.17,
+    "kind": "designed",
+    "lufs": -16.0,
+    "samples": 82026
+   },
+   "riser_timber_strain": {
+    "dbtp": -2.65,
+    "kind": "designed",
+    "lufs": -16.0,
+    "samples": 82026
    }
   },
   "pack": "highdraft_crown",

@@ -2,6 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const FieldNotes := preload("res://src/ui/field_notes.gd")
@@ -58,6 +59,7 @@ func _process(_delta: float) -> bool:
 			_game.player.source = Intent.Scripted.new()
 			_game.flow.press_start()
 			_game.flow.choose_class(0)
+			ClearScreen.hold_ball(_game)
 			_hud = _game.get_node("Hud")
 			_phase = "static"
 			_wait = 0
@@ -230,7 +232,9 @@ func _check_prompts() -> void:
 	var gates: Node3D = _game.ctx.build.gates
 	# A reward gate's name is its own prompt, placed by its gate (reward_gates.gd): the HUD places none of them.
 	var gate_prompts: Array = _hud.prompt_rects.keys().filter(func(p): return gates.is_ancestor_of(p))
+	# The dear piece beside the gates is named the same way.
 	var names: Array = gates.find_children("Name", "Label", true, false)
+	var named: int = gates.offers.size() + (0 if gates.beside.is_empty() else 1)
 	var high: Array = _hud.prompt_rects.keys().filter(func(p): return p.get_parent() == _high)
 	var inside := rects.all(func(r): return band.grow(0.5).encloses(r))
 	var apart := true
@@ -241,7 +245,7 @@ func _check_prompts() -> void:
 	_report("prompts in place", gates.is_open() and rects.size() == ScreenRegions.MAX_PROMPTS and inside and apart and clear_of_bands,
 		"gates open %s; %d prompts placed (cap %d) at %s in the prompts band %s: %s, apart %s, clear of the top, toast and bottom bands %s"
 			% [gates.is_open(), rects.size(), ScreenRegions.MAX_PROMPTS, rects, band, inside, apart, clear_of_bands])
-	_report("each gate wears its own name prompt, placed by the gate", gate_prompts.is_empty() and names.size() == gates.offers.size() and names.all(func(p): return p.owner_placed),
-		"%d gate prompts placed by the HUD, %d name prompts for %d offers" % [gate_prompts.size(), names.size(), gates.offers.size()])
+	_report("each gate wears its own name prompt, placed by the gate", gate_prompts.is_empty() and names.size() == named and names.all(func(p): return p.owner_placed),
+		"%d gate prompts placed by the HUD, %d name prompts for %d things named" % [gate_prompts.size(), names.size(), named])
 	_report("the high prompt keeps the short range", high.all(func(p): return not p.near and is_equal_approx(p.detail_range, WorldPrompt.DETAIL_RANGE)),
 		"near %s" % [high.map(func(p): return p.near)])

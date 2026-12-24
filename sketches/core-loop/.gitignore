@@ -18,9 +18,8 @@ assets/music_ace/.gdignore
 !assets/textures/camp/*.png.import
 !assets/textures/camp/story/*.png.import
 !assets/models/camp/*_face.png.import
-!assets/models/camp/story/*_enamel.png.import
-!assets/models/camp/story/*_palette.png.import
-!assets/models/camp/story/*_palette_orm.png.import
+!assets/models/camp/story/*.png.import
+!assets/models/park/props/crown/*.png.import
 !assets/models/camp/people/stove_things_*.jpg.import
 !assets/models/rubble/*_albedo.jpg.import
 !assets/textures/rubble/*.jpg.import
@@ -39,10 +38,9 @@ assets/music_ace/.gdignore
 !assets/ui/signs/heads/*.import
 !assets/ui/signs/foes/*.import
 !assets/ui/signs/foes/small/*.import
+!assets/ui/signs/ways/*.import
 # The title's view of Camp: light close to the original, and distances that must never be compressed.
 !assets/ui/title/*.import
-# Signs drawn small and large need their smaller steps (mipmaps).
-!assets/ui/signs/ways/*.import
 # Local evidence (tools write here; the repo-root artifacts/local/ rule does not reach this folder).
 artifacts/local/
 .mcp/

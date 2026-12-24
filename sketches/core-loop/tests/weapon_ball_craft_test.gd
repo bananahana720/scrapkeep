@@ -195,6 +195,8 @@ func _check_accretion_no_primitives() -> void:
 	_t.check("accretion chunks and parts stay clear of equatorial WeaponRing and overhead arch plane",
 		ring_clips.is_empty() and arch_clips.is_empty() and max_part_r <= 1.48,
 		"ring_clips=%s arch_clips=%s max_r=%.3f" % [ring_clips, arch_clips, max_part_r])
+	var tip := max_part_r * acc.scale.x
+	_t.check("reach() holds the furthest part, with little to spare", acc.reach() >= tip and acc.reach() <= tip + 0.35, "%.3f m, furthest point %.3f m" % [acc.reach(), tip])
 	acc.free()
 
 

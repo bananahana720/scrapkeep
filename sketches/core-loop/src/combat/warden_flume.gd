@@ -173,6 +173,10 @@ func bind_pump(view) -> void:
 	_view = view
 
 
+func figure() -> Array:
+	return _view.figure() if is_instance_valid(_view) else []
+
+
 func line_fuse() -> Swing:
 	return swing
 

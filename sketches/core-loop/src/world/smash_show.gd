@@ -9,6 +9,7 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const LidNet := preload("res://src/world/lid_net.gd")
 const FiredClay := preload("res://src/world/fired_clay.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
+const WarpCurtain := preload("res://src/world/warp_curtain.gd")
 const DYE := preload("res://assets/materials/highdraft/dye_run.gdshader")
 const SAILCLOTH := preload("res://assets/materials/highdraft/sailcloth.gdshader")
 const WEAVE := preload("res://assets/textures/pbr/nb3_w3_sailcloth_canopy_albedo.png")
@@ -26,6 +27,7 @@ const LOOKS := {
 	# Where the cloths hang on their rope. The middle stays open, so a ball that lets go of the tram sees the next deck.
 	"cloth_line": {"cloths": [-2, -1, 1, 2]},
 	"stone_basket": {"model": "isle_stone_basket", "broken": "isle_stone_basket_empty"},
+	"curtain_post": {"curtain": true},
 	"deck_kite": {"model": "isle_deck_kite", "broken": "isle_deck_kite_broken"},
 	"cage_rope": {"model": "isle_cage_rope", "part": "Taut", "left": "Cut"},
 	"wheel_cover": {"model": WHEEL, "part": "Part_%d", "blows": "Part_%d"},
@@ -103,7 +105,9 @@ var _running: Array[Callable] = []
 var _yarn := {}
 var _lids := {}
 var _veils := {}
+var _curtains := {}
 var _spinning: Array[Node3D] = []
+var _wheel_paints := {}
 var _thread_box: BoxMesh
 var _warp_box: BoxMesh
 var _cloth_mats: Array[ShaderMaterial] = []
@@ -139,6 +143,25 @@ func step(delta: float) -> void:
 			_running.remove_at(i)
 
 
+# Loose threads part round the ball and swing after it. The first spot is the post on the curtain's left.
+func hang_curtain(group_id: String, spots: Array[Vector3]) -> void:
+	var curtain := WarpCurtain.new()
+	curtain.name = "Curtain_" + group_id
+	add_child(curtain)
+	var across := spots[1] - spots[0]
+	curtain.setup((spots[0] + spots[1]) * 0.5, atan2(-across.z, across.x), false)
+	_curtains[group_id] = curtain
+
+
+func sway(delta: float, ball: Vector3, going: Vector3) -> void:
+	if _curtains.is_empty():
+		return
+	var eye := get_viewport().get_camera_3d()
+	for curtain: WarpCurtain in _curtains.values():
+		if ball.distance_to(curtain.global_position) < SEEN_M:
+			curtain.step(delta, ball, going, eye.global_position if eye != null else ball)
+
+
 # The whole and the broken picture of one piece, hung at the middle of its box.
 func dress(kind: String, half_height: float, id: String, index: int, world_at: Vector3 = Vector3.INF) -> Dictionary:
 	var look: Dictionary = LOOKS[kind]
@@ -147,6 +170,9 @@ func dress(kind: String, half_height: float, id: String, index: int, world_at: V
 		var torn := _cloth_line(index, world_at)
 		_models[id] = {"kind": kind, "rest": torn}
 		return {"visual": line, "remains": torn}
+	if look.has("curtain"):
+		_models[id] = {"kind": kind, "rest": Node3D.new()}
+		return {"visual": Node3D.new(), "remains": _models[id]["rest"]}
 	if look.has("boxes"):
 		var fallen := _boxes(BOX_M, look["boxes"], half_height)
 		_models[id] = {"kind": kind, "rest": fallen}
@@ -178,11 +204,14 @@ func loose(kind: String, half_height: float) -> Node3D:
 	return _model(String(LOOKS[kind]["model"]), half_height)
 
 
-func broke(id: String, group_id: String, index: int, ball: Vector3, going: Vector3) -> void:
+# "swept": the ball takes the foot of a frame along, so the top comes down behind the ball and the way ahead stays open.
+func broke(id: String, group_id: String, index: int, ball: Vector3, going: Vector3, swept := false) -> void:
 	var look: Dictionary = LOOKS[_models[id]["kind"]]
 	var rest: Node3D = _models[id]["rest"]
 	if look.has("cloths"):
 		_tear(rest, ball, going)
+	elif look.has("curtain"):
+		(_curtains[group_id] as WarpCurtain).break_post(-1 if index == 0 else 1, going)
 	elif look.has("boxes"):
 		_run(_scatter.bind(rest, going, index), BOXES_FALL_S)
 	elif look.has("lies"):
@@ -190,7 +219,7 @@ func broke(id: String, group_id: String, index: int, ball: Vector3, going: Vecto
 		side = side if side != 0.0 else 1.0
 		var low: Node3D = rest.get_child(0)
 		var foot := rest.to_global(low.position)
-		_run(_topple.bind(low, side), TOPPLE_S)
+		_run(_topple.bind(low, side, -side if swept else side), TOPPLE_S)
 		_snap(Transform3D(rest.global_basis.scaled_local(Vector3.ONE * FRAME_SCALE), foot), clampf((ball.y - foot.y) / FRAME_SCALE, 1.5, 7.0), side)
 	elif look.has("blows"):
 		_blow_off(rest.find_child(_named(look["blows"], index), true, false), going, 0.0, index)
@@ -205,7 +234,8 @@ static func _boxes(size: Vector3, count: int, half_height: float) -> Node3D:
 	for i in count:
 		var view := MeshInstance3D.new()
 		view.mesh = box
-		view.material_override = FiredClay.surface(CLAY * (0.8 + 0.3 * fposmod(sin(i * 12.9) * 437.5, 1.0)), true)
+		# They fall and fly between the lens and the ball. What is in the way opens up.
+		view.material_override = ClearViewProps.material(FiredClay.surface(CLAY * (0.8 + 0.3 * fposmod(sin(i * 12.9) * 437.5, 1.0)), true))
 		view.position = Vector3(0.0, (i + 0.5) * size.y * 1.05 - half_height, 0.0)
 		view.visibility_range_end = SEEN_M
 		out.add_child(view)
@@ -304,6 +334,9 @@ func _model(file: String, half_height: float) -> Node3D:
 	for part: GeometryInstance3D in low.find_children("*", "GeometryInstance3D", true, false):
 		part.visibility_range_end = SEEN_M
 		part.visibility_range_end_margin = 20.0
+	if file == WHEEL:
+		# A cable runs close past it, and the chase camera with it.
+		ClearViewProps.mark(low, _wheel_paints)
 	return pivot
 
 
@@ -319,9 +352,9 @@ func _dye(pool: MeshInstance3D) -> void:
 	pool.material_override = wet
 
 
-func _topple(t: float, low: Node3D, side: float) -> void:
+func _topple(t: float, low: Node3D, side: float, over: float) -> void:
 	var fall := t * t * (1.0 + 0.09 * sin(t * PI) * t)
-	low.rotation.x = side * TOPPLE_RAD * minf(fall, 1.0)
+	low.rotation.x = over * TOPPLE_RAD * minf(fall, 1.0)
 	low.position.z = side * TOPPLE_SLIDE_M * t
 	low.position.y = -float(low.get_meta("half")) - TOPPLE_SINK_M * t
 
@@ -696,8 +729,6 @@ func plank(deck: Node3D) -> void:
 				pile.position = Vector3(0.0, -deep - 1.0, z)
 				under.add_child(pile)
 		deck.add_child(under)
-		# It comes down over a ball that drives on. Whatever of it is before the ball opens up.
-		ClearViewProps.mark(deck)
 		return
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D

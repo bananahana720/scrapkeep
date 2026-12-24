@@ -1,0 +1,189 @@
+diff --git a/modules/gdscript/gdscript.cpp b/modules/gdscript/gdscript.cpp
+index f9f9567..4531033 100644
+--- a/modules/gdscript/gdscript.cpp
++++ b/modules/gdscript/gdscript.cpp
+@@ -810,7 +810,22 @@ Error GDScript::reload(bool p_keep_state) {
+ 
+ 	valid = false;
+ 	GDScriptParser parser;
+-	Error err;
++	GDScriptParser *tree = &parser;
++	Error err = OK;
++	Ref<GDScriptParserRef> shared;
++	if (GDScriptCache::keep_level() > 1 && binary_tokens.is_empty() && !path.is_empty()) {
++		MutexLock lock(GDScriptCache::singleton->mutex);
++		shared = GDScriptCache::get_parser(path, GDScriptParserRef::PARSED, err);
++		if (shared.is_valid() && (err != OK || shared->solving || shared->get_source_hash() != source.hash() || shared->raise_status(GDScriptParserRef::FULLY_SOLVED) != OK)) {
++			shared.unref();
++		}
++		err = OK;
++	}
++	if (shared.is_valid()) {
++		GDScriptCache::reload_shared.increment();
++		tree = shared->get_parser();
++	} else {
++	GDScriptCache::reload_parses.increment();
+ 	if (!binary_tokens.is_empty()) {
+ 		err = parser.parse_binary(binary_tokens, path);
+ 	} else {
+@@ -842,11 +857,12 @@ Error GDScript::reload(bool p_keep_state) {
+ 		reloading = false;
+ 		return ERR_PARSE_ERROR;
+ 	}
++	}
+ 
+-	can_run = ScriptServer::is_scripting_enabled() || parser.is_tool();
++	can_run = ScriptServer::is_scripting_enabled() || tree->is_tool();
+ 
+ 	GDScriptCompiler compiler;
+-	err = compiler.compile(&parser, this, p_keep_state);
++	err = compiler.compile(tree, this, p_keep_state);
+ 
+ 	if (err) {
+ 		// TODO: Provide the script function as the first argument.
+@@ -866,11 +882,13 @@ Error GDScript::reload(bool p_keep_state) {
+ #ifdef TOOLS_ENABLED
+ 	// Done after compilation because it needs the GDScript object's inner class GDScript objects,
+ 	// which are made by calling make_scripts() within compiler.compile() above.
+-	GDScriptDocGen::generate_docs(this, parser.get_tree());
++	if (GDScriptCache::keep_level() == 0) {
++		GDScriptDocGen::generate_docs(this, tree->get_tree());
++	}
+ #endif
+ 
+ #ifdef DEBUG_ENABLED
+-	for (const GDScriptWarning &warning : parser.get_warnings()) {
++	for (const GDScriptWarning &warning : tree->get_warnings()) {
+ 		if (EngineDebugger::is_active()) {
+ 			Vector<ScriptLanguage::StackInfo> si;
+ 			// TODO: Provide the script function as the first argument.
+diff --git a/modules/gdscript/gdscript_cache.cpp b/modules/gdscript/gdscript_cache.cpp
+index efa4ff3..20eb23e 100644
+--- a/modules/gdscript/gdscript_cache.cpp
++++ b/modules/gdscript/gdscript_cache.cpp
+@@ -36,6 +36,7 @@
+ #include "gdscript_parser.h"
+ 
+ #include "core/io/file_access.h"
++#include "core/os/os.h"
+ #include "core/io/resource_loader.h"
+ #include "core/templates/vector.h"
+ 
+@@ -65,6 +66,15 @@ GDScriptAnalyzer *GDScriptParserRef::get_analyzer() {
+ 	return analyzer;
+ }
+ 
++SafeNumeric<uint32_t> GDScriptCache::cached_parses;
++SafeNumeric<uint32_t> GDScriptCache::reload_parses;
++SafeNumeric<uint32_t> GDScriptCache::reload_shared;
++
++int GDScriptCache::keep_level() {
++	static const int level = OS::get_singleton()->get_environment("SCRAPKEEP_KEEP_PARSERS").to_int();
++	return level;
++}
++
+ Error GDScriptParserRef::raise_status(Status p_new_status) {
+ 	ERR_FAIL_COND_V(clearing, ERR_BUG);
+ 	ERR_FAIL_COND_V(parser == nullptr && status != EMPTY, ERR_BUG);
+@@ -73,6 +83,8 @@ Error GDScriptParserRef::raise_status(Status p_new_status) {
+ 		return OK;
+ 	}
+ 
++	const bool was_solving = solving;
++	solving = true;
+ 	while (result == OK && p_new_status > status) {
+ 		switch (status) {
+ 			case EMPTY: {
+@@ -80,6 +92,7 @@ Error GDScriptParserRef::raise_status(Status p_new_status) {
+ 				// It's ok if its the first thing done here.
+ 				get_parser()->clear();
+ 				status = PARSED;
++				GDScriptCache::cached_parses.increment();
+ 				String remapped_path = ResourceLoader::path_remap(path);
+ 				if (remapped_path.has_extension("gdc")) {
+ 					Vector<uint8_t> tokens = GDScriptCache::get_binary_tokens(remapped_path);
+@@ -104,11 +117,13 @@ Error GDScriptParserRef::raise_status(Status p_new_status) {
+ 				result = get_analyzer()->resolve_body();
+ 			} break;
+ 			case FULLY_SOLVED: {
++				solving = was_solving;
+ 				return result;
+ 			}
+ 		}
+ 	}
+ 
++	solving = was_solving;
+ 	return result;
+ }
+ 
+@@ -236,6 +251,9 @@ Ref<GDScriptParserRef> GDScriptCache::get_parser(const String &p_path, GDScriptP
+ 		ref.instantiate();
+ 		ref->path = p_path;
+ 		singleton->parser_map[p_path] = ref.ptr();
++		if (keep_level() > 0) {
++			singleton->kept_parsers[p_path] = ref;
++		}
+ 	}
+ 	r_error = ref->raise_status(p_status);
+ 
+@@ -249,6 +267,11 @@ bool GDScriptCache::has_parser(const String &p_path) {
+ 
+ void GDScriptCache::remove_parser(const String &p_path) {
+ 	MutexLock lock(singleton->mutex);
++	Ref<GDScriptParserRef> kept;
++	if (singleton->kept_parsers.has(p_path)) {
++		kept = singleton->kept_parsers[p_path];
++		singleton->kept_parsers.erase(p_path);
++	}
+ 
+ 	if (singleton->parser_map.has(p_path)) {
+ 		GDScriptParserRef *parser_ref = singleton->parser_map[p_path];
+@@ -467,6 +490,9 @@ void GDScriptCache::clear() {
+ 		return;
+ 	}
+ 	singleton->cleared = true;
++	if (OS::get_singleton()->has_environment("SCRAPKEEP_PARSE_STATS")) {
++		print_line(vformat("PARSES keep=%d cached=%d reload_own=%d reload_shared=%d files=%d", keep_level(), cached_parses.get(), reload_parses.get(), reload_shared.get(), singleton->full_gdscript_cache.size()));
++	}
+ 
+ 	singleton->parser_inverse_dependencies.clear();
+ 
+@@ -495,6 +521,7 @@ void GDScriptCache::clear() {
+ 	}
+ 
+ 	parser_map_refs.clear();
++	singleton->kept_parsers.clear();
+ 	singleton->shallow_gdscript_cache.clear();
+ 	singleton->full_gdscript_cache.clear();
+ 	singleton->static_gdscript_cache.clear();
+diff --git a/modules/gdscript/gdscript_cache.h b/modules/gdscript/gdscript_cache.h
+index 7a96442..2ee1e22 100644
+--- a/modules/gdscript/gdscript_cache.h
++++ b/modules/gdscript/gdscript_cache.h
+@@ -61,6 +61,7 @@ private:
+ 	uint32_t source_hash = 0;
+ 	bool clearing = false;
+ 	bool abandoned = false;
++	bool solving = false;
+ 
+ 	friend class GDScriptCache;
+ 	friend class GDScript;
+@@ -86,6 +87,8 @@ class GDScriptCache {
+ 	// String key is full path.
+ 	HashMap<String, GDScriptParserRef *> parser_map;
+ 	HashMap<String, Vector<ObjectID>> abandoned_parser_map;
++	// Scrapkeep test engine: SCRAPKEEP_KEEP_PARSERS=1 keeps every parse tree, =2 also compiles from it.
++	HashMap<String, Ref<GDScriptParserRef>> kept_parsers;
+ 	HashMap<String, Ref<GDScript>> shallow_gdscript_cache;
+ 	HashMap<String, Ref<GDScript>> full_gdscript_cache;
+ 	HashMap<String, Ref<GDScript>> static_gdscript_cache;
+@@ -128,6 +131,9 @@ public:
+ 	static void add_static_script(Ref<GDScript> p_script);
+ 	static void remove_static_script(const String &p_fqcn);
+ 
++	static int keep_level();
++	static SafeNumeric<uint32_t> cached_parses, reload_parses, reload_shared;
++
+ 	static void clear();
+ 
+ 	GDScriptCache();

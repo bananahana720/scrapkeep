@@ -7,6 +7,7 @@ extends Node3D
 const Palette := preload("res://src/core/palette.gd")
 const SignMeshes := preload("res://src/core/sign_meshes.gd")
 const Parts := preload("res://src/build/parts.gd")
+const Hunts := preload("res://src/build/hunts.gd")
 const Items := preload("res://src/build/items.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
@@ -75,6 +76,7 @@ const SWING_G := 22.0
 const SWING_DAMP := 0.9
 const SWING_KICK := 0.4
 const SWING_MAX := 1.35
+const STILL := 0.05
 const SIDE_KICK := 9.0
 # The spring gives every real hit a little more than the roll loses, bought or not, along the ball's own way.
 const SPRING_PUSH := 1.0
@@ -327,6 +329,8 @@ static func _can_hang(hook: Variant) -> bool:
 	if not hook is Dictionary or not hook.get("row") is Dictionary:
 		return false
 	var row: Dictionary = hook["row"]
+	if row.has("instead_of") and not _can_hang({"row": row["instead_of"]}):
+		return false
 	return row.get("kind") is String and row.get("id") is String and row.has("tier") and row.get("fits") is String \
 		and (row["kind"] == REPAIR or row["id"] == "cogs" or Parts.has(row["id"]))
 
@@ -419,6 +423,8 @@ func gift_view() -> Node3D:
 
 
 func _gifts() -> Array:
+	for missing: String in Parts.withheld() + Parts.promised():
+		ctx.run.keep_out_of_start_pick(missing)
 	return ctx.run.start_pick_options().map(func(id: String) -> Dictionary:
 		return {"kind": GIFT, "id": id, "tier": 1, "fits": ""})
 
@@ -429,7 +435,44 @@ func hang_dear(at: Vector3, facing: Vector3, part_id: String, stage: int) -> Rac
 
 # Two parts and one repair, at a place somebody else has chosen.
 func hang_shop(at: Vector3, facing: Vector3, stage: int) -> Rack:
-	return _raise(at, facing, _stock(stage), PART, stage)
+	var rack := _raise(at, facing, _stock(stage), PART, stage)
+	_follow_hunts(rack)
+	return rack
+
+
+# Once its guard is behind, the missing half of a hunted pair takes the first part hook that still sells. When the
+# pair closes, the part it stood in for comes back.
+func _follow_hunts(rack: Rack) -> void:
+	var due := Parts.promised()
+	var selling := rack.hooks.filter(func(hook: Hook) -> bool:
+		return hook.part != null and not hook.spent and not hook.row.get("last", false))
+	for hook: Hook in selling:
+		if hook.row.has("instead_of") and hook.row["id"] not in due and _hangs_still(hook):
+			_redress(hook, hook.row["instead_of"])
+	for id: String in due:
+		var free := selling.filter(func(hook: Hook) -> bool: return not hook.row.has("instead_of"))
+		if free.is_empty() or _sells(id):
+			continue
+		if _hangs_still(free[0]):
+			_redress(free[0], _ware(id).merged({"instead_of": free[0].row}))
+
+
+func _sells(id: String) -> bool:
+	return racks.any(func(rack: Rack) -> bool: return rack.kind == PART and rack.hooks.any(func(hook: Hook) -> bool:
+		return hook.row["id"] == id and hook.part != null and not hook.spent))
+
+
+# A piece that is being hit or still swings is never exchanged.
+func _hangs_still(hook: Hook) -> bool:
+	return not hook.touching and hook.nag <= 0.0 and hook.tilt.length() < STILL and hook.spin.length() < STILL
+
+
+func _redress(hook: Hook, row: Dictionary) -> void:
+	hook.part.queue_free()
+	hook.tag.queue_free()
+	_dress(hook, row)
+	hook.signs_for = 0
+	hook.lit = -1
 
 
 func step(ball: Vector3, velocity: Vector3, delta: float) -> void:
@@ -451,6 +494,7 @@ func step(ball: Vector3, velocity: Vector3, delta: float) -> void:
 			continue
 		if rack.kind == PART and rack.global_position.distance_to(ball) > CHANGE_M:
 			_change_last(rack)
+			_follow_hunts(rack)
 		_sync(rack)
 		for hook in rack.hooks:
 			_swing(hook, delta)
@@ -491,16 +535,12 @@ func _raise_spot(at: Vector2, spot: Dictionary) -> void:
 
 func _change_last(rack: Rack) -> void:
 	var hook: Hook = rack.hooks[-1]
-	if hook.spent or hook.part == null or not hook.row.get("last", false):
+	if hook.spent or hook.part == null or not hook.row.get("last", false) or not _hangs_still(hook):
 		return
 	var row := _last_row(rack)
 	if row["kind"] == hook.row["kind"]:
 		return
-	hook.part.queue_free()
-	hook.tag.queue_free()
-	_dress(hook, row)
-	hook.signs_for = 0
-	hook.lit = -1
+	_redress(hook, row)
 
 
 # The gift is gone from this selling rack: its hooks are wound up, and the paid ones come down in their place.
@@ -543,10 +583,10 @@ func _stock(stage: int) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([ctx.flow.run_key(), stage, "hook_rack"])
 	var rarities := Parts.source_rarities("fabricator", stage)
-	# A park with a second selling rack never shows the same piece twice.
-	var elsewhere := _on_sale_beside(null)
+	# A park with a second selling rack never shows the same piece twice, and no half of a hunted pair hangs by chance.
+	var kept_out := _on_sale_beside(null) + Hunts.parts()
 	var pool: Array = Parts.offer_pool(run.class_id(), rarities).filter(func(id: String) -> bool:
-		return id not in run.parts and id not in elsewhere and not Parts.stacked_out(id, run.parts))
+		return id not in run.parts and id not in kept_out and not Parts.stacked_out(id, run.parts))
 	pool.sort()
 	var poor := pool.filter(func(id: String) -> bool: return _poorer(id, _in_its_place(id)))
 	pool = pool.filter(func(id: String) -> bool: return id not in poor)
@@ -563,7 +603,7 @@ func _stock(stage: int) -> Array:
 			ids.append(left[rng.randi_range(0, left.size() - 1)])
 	var twins := []
 	while ids.size() < 2:
-		var next := Parts.roll_for_stage(rng, rarities, run.class_id(), run.parts, 1, stage, ids + poor + twins + elsewhere)
+		var next := Parts.roll_for_stage(rng, rarities, run.class_id(), run.parts, 1, stage, ids + poor + twins + kept_out)
 		if next.is_empty():
 			ids.append_array(twins.slice(0, 2 - ids.size()))
 			break
@@ -582,7 +622,10 @@ func _on_sale_beside(own: Rack) -> Array:
 	var ids := []
 	for rack in racks:
 		if rack != own and rack.kind == PART:
-			ids.append_array(rack.hooks.map(func(hook: Hook) -> String: return hook.row["id"]))
+			for hook in rack.hooks:
+				ids.append(hook.row["id"])
+				if hook.row.has("instead_of"):
+					ids.append(hook.row["instead_of"]["id"])
 	return ids
 
 
@@ -611,7 +654,7 @@ func _ware(id: String) -> Dictionary:
 func _last_row(own: Rack) -> Dictionary:
 	if ctx.run.hp >= ctx.run.max_hp - 0.01:
 		var beside := _on_sale_beside(own)
-		var cells: Array = ctx.build.shop.charge_offers().filter(func(offer: Dictionary) -> bool: return offer["can"])
+		var cells: Array = ctx.build.shop.charge_offers().filter(func(offer: Dictionary) -> bool: return offer["can"] and offer["part_id"] not in Hunts.parts())
 		var other := cells.filter(func(offer: Dictionary) -> bool: return offer["part_id"] not in beside)
 		if not cells.is_empty():
 			return _ware((cells if other.is_empty() else other)[0]["part_id"]).merged({"last": true})
@@ -954,7 +997,7 @@ func _touch(rack: Rack, hook: Hook, from: Vector3, ball: Vector3, velocity: Vect
 		return
 	ctx.player.shove(way.normalized() * SPRING_PUSH)
 	if hook.row["kind"] == GIFT:
-		if not ctx.run.take_start_pick(rack.hooks.find(hook)):
+		if not ctx.run.take_hung_gift(hook.row["id"]):
 			return
 		ctx.flow.show_start_card()
 	elif not ctx.run.spend_cogs(rack.price(hook.row)):

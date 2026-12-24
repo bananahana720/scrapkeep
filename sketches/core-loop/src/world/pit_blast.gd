@@ -7,13 +7,23 @@ extends Node3D
 ## through the slope, which then carries the ball. Nothing here writes the ball's velocity. Every pose is
 ## a function of the time since the siren was last wound up, so a blast is the same at any physics rate.
 
-const Palette := preload("res://src/core/palette.gd")
 const Augments := preload("res://src/movement/augments.gd")
+const BlastDust := preload("res://src/world/blast_dust.gd")
+const BlastFlight := preload("res://src/world/blast_flight.gd")
 const BlastLamps := preload("res://src/world/blast_lamps.gd")
+const BlastRock := preload("res://src/world/blast_rock.gd")
+const BlastSiren := preload("res://src/world/blast_siren.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
+const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
+const Telegraph := preload("res://src/combat/telegraph.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
 
 const BALL_R := 1.0
 const PLATE_M := 2.0
+## How the top comes down: how many strips, how long one falls, how much later the one behind it goes.
+const STRIPS := 5
+const FALL_S := 1.5
+const STRIP_GAP_S := 0.25
 const WALL_M := 3.0
 const SHOTS := 6
 const SHOT_GAP_S := 0.25
@@ -28,7 +38,12 @@ const RUN_WAVE_M := 5.0
 const RUN_HARM := 12.0
 const RUN_PUSH := 55.0
 const CRUSH_HARM := 240.0
-const CRANK_SIZE := Vector3(1.4, 1.8, 1.4)
+## The red lane on the ground in front stands this long before the first shot, so 2.5 s before the rock moves.
+const MARK_S := 1.5
+## The red stays this near the floor, off the face and the boulders that fall through it.
+const MARK_UP_M := 0.6
+## The picture runs on this long after the first shot: the dust thins out and the boulders sink in.
+const PICTURE_S := 6.0
 const CRANK_MID := Vector3(0.0, 1.0, 0.0)
 ## How near the ball's middle has to pass to turn the crank, and how far off it has to go before it can again.
 const CRANK_REACH_M := 1.9
@@ -44,26 +59,12 @@ const LAMP_ROWS := 3
 const LAMP_GAP_M := 6.0
 const LAMP_BACK_M := Vector2(1.0, 0.75)
 const LAMP_UP_M := Vector2(1.2, 1.2)
-const STONES := 260
-const HOLE_GAP_M := 5.0
 
 enum Phase { WHOLE, SIREN, FIRING, SLIDING, DOWN }
 
 ## What the sound and picture hang on: "crank", "siren", "wound" (the siren starts over), "shot" (once
 ## per row), "slide", "rest".
 signal moment(blast_id: String, what: String, at: Vector3)
-
-## How the top comes down: how many strips, how long one falls, how much later the one behind it goes.
-static var strips := 5
-static var fall_s := 1.5
-static var strip_gap_s := 0.25
-
-
-static func reset_for_tests() -> void:
-	strips = 5
-	fall_s = 1.5
-	strip_gap_s = 0.25
-
 
 class Strip extends RefCounted:
 	var body: AnimatableBody3D
@@ -94,6 +95,7 @@ class Face extends RefCounted:
 	var basis := Basis.IDENTITY
 	var size := Vector3.ZERO
 	var siren_s := 9.0
+	var ground := ""
 	var phase := Phase.WHOLE
 	var lidded := false
 	var t := 0.0
@@ -105,17 +107,19 @@ class Face extends RefCounted:
 	var lamp_rows: Array[Node3D] = []
 	var strips: Array[Strip] = []
 	var walls: Array[StaticBody3D] = []
-	var skins: Array[Node3D] = []
-	var holes: Array[MultiMeshInstance3D] = []
-	var stones: MultiMeshInstance3D
-	var stone_from := PackedVector3Array()
-	var stone_to := PackedVector3Array()
-	var stone_turn := PackedVector3Array()
-	var stone_size := PackedFloat32Array()
+	var rock: BlastRock
+	var dust: BlastDust
+	var siren: BlastSiren
+	var mark: Telegraph
+	var flight := BlastFlight.new()
+	var picture_s := 0.0
 	var struck := {}
 	var ball_struck := false
 	## The ball was on top while the rock moved, so the rock in front is its own ride and not a danger.
 	var ball_rides := false
+
+	func place() -> Transform3D:
+		return Transform3D(basis, origin)
 
 	func world(local: Vector3) -> Vector3:
 		return origin + basis * local
@@ -137,7 +141,8 @@ var _done := {}
 var _ball_was := Vector3.INF
 
 
-## ctx: height, lid, player and, when present, events (the hook turns the crank), hurt, seed and draw.
+## ctx: height, lid, player and, when present, terrain (the ground the danger lane is laid on), events (the
+## hook turns the crank), hurt, seed and draw.
 ## `done` keeps the ids of the faces already down in this stage and is written to.
 func build(blast_rows: Array, ctx: Dictionary, done: Dictionary) -> void:
 	teardown()
@@ -170,10 +175,10 @@ func step(delta: float) -> void:
 		_touch_crank(f, ball)
 	_ball_was = ball
 	for f in _faces:
-		if f.phase == Phase.WHOLE or f.phase == Phase.DOWN:
-			continue
-		f.t += delta
-		_advance(f, delta)
+		if f.phase != Phase.WHOLE and f.phase != Phase.DOWN:
+			f.t += delta
+			_advance(f, delta)
+		_picture(f, delta, ball)
 
 
 ## Turns the crank. False when this face is already going or gone.
@@ -259,6 +264,18 @@ func world_of(id: String, local: Vector3) -> Vector3:
 	return _face(id).world(local)
 
 
+## Where the loose stones come to rest. Empty when nothing is drawn.
+func stones_of(id: String) -> PackedVector3Array:
+	var f := _face(id)
+	return f.rock.ends() if f.rock != null else PackedVector3Array()
+
+
+## How long after the first shot the last dust is gone. 0 when nothing is drawn.
+func dust_ends_s(id: String) -> float:
+	var f := _face(id)
+	return f.dust.ends_at() if f.dust != null else 0.0
+
+
 func _face(id: String) -> Face:
 	for f in _faces:
 		if f.id == id:
@@ -273,6 +290,7 @@ func _make(row: Dictionary) -> Face:
 	f.id = String(row.id)
 	f.size = Vector3(row.size[0], row.size[1], row.size[2])
 	f.siren_s = float(row.siren_s)
+	f.ground = row.ground
 	f.basis = Basis(Vector3.UP, deg_to_rad(float(row.yaw_deg)))
 	var back := Vector3(row.at[0], 0.0, row.at[1])
 	f.origin = back + Vector3.UP * _height(back - f.basis.z * 3.0)
@@ -285,20 +303,19 @@ func _make(row: Dictionary) -> Face:
 	f.post = post + Vector3.UP * _height(post)
 	_place_lamps(f)
 	if bool(_ctx.get("draw", true)):
-		_draw_block(f)
-		_draw_post(f)
+		_draw(f)
 	if not _done.has(f.id):
 		_make_bite(f)
 	return f
 
 
 func _make_strips(f: Face) -> void:
-	var deep := f.size.x / strips
-	for k in strips:
+	var deep := f.size.x / STRIPS
+	for k in STRIPS:
 		var strip := Strip.new()
 		strip.z = k * deep
 		strip.deep = deep
-		strip.wait_s = (strips - 1 - k) * strip_gap_s
+		strip.wait_s = (STRIPS - 1 - k) * STRIP_GAP_S
 		var from := _ground_down(f, strip.z)
 		strip.tilt = atan2(_ground_down(f, strip.z + deep) - from, deep)
 		strip.drop = from + SINK_M
@@ -355,11 +372,11 @@ func _make_bite(f: Face) -> void:
 
 # How far the baked slope lies under the block's top.
 func _ground_down(f: Face, z: float) -> float:
-	return f.origin.y - _bare_height(f, f.world(Vector3(0.0, 0.0, clampf(z, 0.0, f.size.x))))
+	return f.origin.y - _bare_height(f.world(Vector3(0.0, 0.0, clampf(z, 0.0, f.size.x))), f)
 
 
 static func _slide_s() -> float:
-	return maxf(RUN_S, (strips - 1) * strip_gap_s + fall_s)
+	return maxf(RUN_S, (STRIPS - 1) * STRIP_GAP_S + FALL_S)
 
 
 func _wall(f: Face, centre: Vector3, size: Vector3) -> void:
@@ -401,6 +418,8 @@ func _on_hook(body: Node3D, _at: Vector3) -> void:
 	for f in _faces:
 		if f.bite != null and body == f.bite:
 			_hit_crank(f)
+			if f.siren != null:
+				f.siren.haul()
 
 
 func _hit_crank(f: Face) -> void:
@@ -413,9 +432,12 @@ func _hit_crank(f: Face) -> void:
 func _advance(f: Face, delta: float) -> void:
 	if f.phase == Phase.SIREN and f.t >= f.siren_s:
 		f.phase = Phase.FIRING
+	_mark_ground(f, delta)
+	if is_inside_tree() and f.phase != Phase.SLIDING:
+		f.flight.step(get_tree(), f.place(), f.size, RUN_M, f.t + f.wound * f.siren_s)
 	while f.shots < SHOTS and f.fired_s() >= f.shots * SHOT_GAP_S:
-		if f.shots < f.holes.size():
-			f.holes[f.shots].visible = false
+		if f.rock != null:
+			f.rock.shot(f.shots)
 		moment.emit(f.id, "shot", f.world(Vector3(0.0, -f.size.y * (1.0 - (f.shots + 0.5) / SHOTS), f.size.x)))
 		f.shots += 1
 	if f.phase == Phase.FIRING and f.fired_s() >= SLIDE_AT_S:
@@ -423,14 +445,11 @@ func _advance(f: Face, delta: float) -> void:
 		_lid(f, false)
 		for wall in f.walls:
 			wall.collision_layer = 0
-		if f.stones != null:
-			f.stones.visible = true
 		moment.emit(f.id, "slide", f.world(Vector3(0.0, 0.0, f.size.x)))
 	if f.phase != Phase.SLIDING:
 		return
 	_pose_strips(f)
 	_run_out(f, delta)
-	_pose_stones(f)
 	if f.fired_s() >= SLIDE_AT_S + _slide_s():
 		_finish(f)
 		moment.emit(f.id, "rest", f.world(Vector3(0.0, -f.size.y, f.size.x)))
@@ -439,7 +458,7 @@ func _advance(f: Face, delta: float) -> void:
 func _pose_strips(f: Face) -> void:
 	var p := f.local(_ball())
 	for strip in f.strips:
-		var share := clampf((f.fired_s() - SLIDE_AT_S - strip.wait_s) / fall_s, 0.0, 1.0)
+		var share := clampf((f.fired_s() - SLIDE_AT_S - strip.wait_s) / FALL_S, 0.0, 1.0)
 		strip.u = share * share
 		var a := strip.tilt * strip.u
 		strip.body.transform = Transform3D(f.basis * Basis(Vector3.RIGHT, a), f.world(Vector3(0.0, -strip.drop * strip.u, strip.z)))
@@ -448,9 +467,24 @@ func _pose_strips(f: Face) -> void:
 		strip.body.collision_layer = 0 if under or share >= 1.0 else 1
 	if absf(p.x) < f.size.z * 0.5 and p.z > 0.0 and p.z < f.size.x and p.y > -f.down(p.z):
 		f.ball_rides = true
-	for skin in f.skins:
-		var z: float = skin.get_meta("z")
-		skin.position = f.world(Vector3(skin.get_meta("x"), -f.down(z), z))
+
+
+# A red lane as long and as wide as the loose rock will run. It stands until the rock has stopped.
+func _mark_ground(f: Face, delta: float) -> void:
+	if f.mark == null and f.fired_s() >= -MARK_S and _ctx.get("terrain") != null:
+		var foot := f.world(Vector3(0.0, 0.0, f.size.x + 0.3))
+		f.mark = Telegraph.secondary_lane(self, _ctx.terrain, Threat.Type.INSTANT, foot, f.basis.z, RUN_M, f.size.z, MARK_S + SLIDE_AT_S)
+		# The rock's own dust is the blow.
+		f.mark.lands_on_live = false
+		f.mark.keep_low(MARK_UP_M)
+	elif f.mark != null:
+		f.mark.step(delta)
+
+
+func _clear_mark(f: Face) -> void:
+	if f.mark != null:
+		f.mark.queue_free()
+		f.mark = null
 
 
 # The front of loose rock runs out over the bench. Whoever it catches is hurt once and pushed along with it.
@@ -490,18 +524,12 @@ func _finish(f: Face) -> void:
 	_done[f.id] = true
 	f.t = f.siren_s + SLIDE_AT_S + _slide_s()
 	_lid(f, false)
+	_clear_mark(f)
 	for strip in f.strips:
 		strip.body.collision_layer = 0
 		strip.body.visible = false
 	for wall in f.walls:
 		wall.collision_layer = 0
-	for skin in f.skins:
-		skin.visible = false
-	for row in f.holes:
-		row.visible = false
-	if f.stones != null:
-		f.stones.visible = true
-		_pose_stones(f)
 
 
 # --- helpers ---
@@ -524,126 +552,49 @@ func _lid(f: Face, on: bool) -> void:
 		lid.call("blast_" + f.id, Rect2(a.x, a.z, 0.0, 0.0).expand(Vector2(b.x, b.z)), f.origin.y if on else -INF)
 
 
-# --- grey picture ---
+# --- picture ---
 
-static func _paint(colour: Color) -> StandardMaterial3D:
-	var paint := Palette.solid(colour)
-	paint.roughness = 0.95
-	# The strips fall and turn, their grain goes with them.
-	paint.uv1_world_triplanar = false
-	paint.uv2_world_triplanar = false
-	return paint
-
-
-func _box(size: Vector3, colour: Color, parent: Node3D, at: Vector3) -> MeshInstance3D:
-	var node := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	node.mesh = mesh
-	node.material_override = _paint(colour)
-	parent.add_child(node)
-	node.position = at
-	return node
-
-
-func _draw_block(f: Face) -> void:
-	var rock := Color(0.52, 0.42, 0.36)
+func _draw(f: Face) -> void:
+	var key := hash([int(_ctx.get("seed", 0)), f.id])
+	var cuts := {"shots": SHOTS, "shot_gap_s": SHOT_GAP_S, "slide_at_s": SLIDE_AT_S, "run_m": RUN_M, "run_s": RUN_S}
+	var tops: Array[Node3D] = []
+	var waits := PackedFloat32Array()
 	for strip in f.strips:
-		_box(Vector3(f.size.z, PLATE_M, strip.deep), rock.lightened(0.08), strip.body, Vector3(0.0, -PLATE_M * 0.5 + 0.03, strip.deep * 0.5))
-	# The sides sink with the top in slices, so no gap opens above the slope.
-	var slices := strips * 2
-	var deep := f.size.x / slices
-	for k in slices:
-		var z := (k + 0.5) * deep
-		for side in [-1.0, 1.0]:
-			_skin(f, Vector3(WALL_M, f.size.y, deep), side * (f.size.z - WALL_M) * 0.5, z, rock)
-	_skin(f, Vector3(f.size.z, f.size.y, WALL_M), 0.0, f.size.x - WALL_M * 0.5, rock.darkened(0.1))
-	for shot in SHOTS:
-		var y := -f.size.y * (1.0 - (shot + 0.5) / SHOTS)
-		var many := int(f.size.z / HOLE_GAP_M) - 1
-		var multi := MultiMesh.new()
-		multi.transform_format = MultiMesh.TRANSFORM_3D
-		var hole := BoxMesh.new()
-		hole.size = Vector3(0.55, 0.55, 0.3)
-		multi.mesh = hole
-		multi.instance_count = many
-		for i in many:
-			var x := (i - (many - 1) * 0.5) * HOLE_GAP_M
-			multi.set_instance_transform(i, Transform3D(f.basis, f.world(Vector3(x, y, f.size.x))))
-		var node := MultiMeshInstance3D.new()
-		node.multimesh = multi
-		node.material_override = _paint(Color(0.08, 0.07, 0.07))
-		add_child(node)
-		f.holes.append(node)
-	_plan_stones(f)
+		tops.append(strip.body)
+		waits.append(strip.wait_s)
+	f.rock = BlastRock.new()
+	f.rock.build(self, f.place(), f.size, tops, cuts, _bare_height.bind(f), ParkTerrain.overlay_material(f.ground), key)
+	f.dust = BlastDust.new()
+	f.dust.build(self, f.place(), f.size, waits, cuts, key + 1)
+	f.siren = BlastSiren.new()
+	add_child(f.siren)
+	f.siren.transform = Transform3D(f.basis, f.post)
+	f.siren.build()
+	if _done.has(f.id):
+		f.picture_s = PICTURE_S
+		f.rock.rest()
 
 
-func _skin(f: Face, size: Vector3, x: float, z: float, colour: Color) -> void:
-	var holder := Node3D.new()
-	add_child(holder)
-	holder.transform = Transform3D(f.basis, f.world(Vector3(x, 0.0, z)))
-	holder.set_meta("x", x)
-	holder.set_meta("z", z)
-	_box(size, colour, holder, Vector3(0.0, -size.y * 0.5, 0.0))
-	f.skins.append(holder)
-
-
-func _draw_post(f: Face) -> void:
-	var post := Node3D.new()
-	add_child(post)
-	post.transform = Transform3D(f.basis, f.post)
-	_box(CRANK_SIZE, Color(0.62, 0.5, 0.3), post, Vector3(0.0, CRANK_SIZE.y * 0.5, 0.0))
-	_box(Vector3(0.25, 7.0, 0.25), Color(0.35, 0.27, 0.2), post, Vector3(1.6, 3.5, 0.0))
-	_box(Vector3(1.8, 1.1, 0.06), Color(0.75, 0.12, 0.1), post, Vector3(2.5, 6.3, 0.0))
-	_box(Vector3(1.2, 0.8, 0.8), Color(0.45, 0.34, 0.24), post, Vector3(3.2, 0.4, 0.0))
-
-
-# Where each stone leaves the face and where it ends, from the run's seed: same seed, same fall.
-func _plan_stones(f: Face) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([int(_ctx.get("seed", 0)), f.id])
-	var multi := MultiMesh.new()
-	multi.transform_format = MultiMesh.TRANSFORM_3D
-	var stone := BoxMesh.new()
-	multi.mesh = stone
-	multi.instance_count = STONES
-	for i in STONES:
-		var x := (rng.randf() - 0.5) * (f.size.z - 4.0)
-		var up := rng.randf()
-		f.stone_from.append(Vector3(x, -f.size.y * up, f.size.x - rng.randf() * 4.0))
-		var to := f.world(Vector3(x * 1.05, 0.0, f.size.x * 0.35 + (1.0 - up * 0.7) * rng.randf() * (f.size.x * 0.65 + RUN_M)))
-		to.y = _bare_height(f, to) + 0.15
-		f.stone_to.append(to)
-		f.stone_turn.append(Vector3(rng.randf(), rng.randf(), rng.randf()) * TAU)
-		f.stone_size.append(lerpf(0.4, 1.5, rng.randf() * rng.randf()))
-	f.stones = MultiMeshInstance3D.new()
-	f.stones.multimesh = multi
-	f.stones.material_override = _paint(Color(0.5, 0.4, 0.35))
-	f.stones.visible = false
-	add_child(f.stones)
-	_pose_stones(f)
+# The picture has a clock of its own, because the dust hangs on after the rock has come to rest.
+func _picture(f: Face, delta: float, ball: Vector3) -> void:
+	if f.rock == null:
+		return
+	var seen := f.siren.global_transform.affine_inverse() * ball
+	f.siren.step(delta, seen, f.basis.inverse() * _ctx.player.state.velocity, f.phase == Phase.SIREN)
+	if f.shots == 0 or f.picture_s >= PICTURE_S:
+		return
+	f.picture_s = f.picture_s + delta if f.phase == Phase.DOWN else f.fired_s()
+	f.dust.pose(f.picture_s)
+	if f.picture_s >= PICTURE_S:
+		f.rock.rest()
+	else:
+		f.rock.pose(f.picture_s)
 
 
 # The ground without the block's lid on it.
-func _bare_height(f: Face, at: Vector3) -> float:
+func _bare_height(at: Vector3, f: Face) -> float:
 	var lidded := f.lidded
 	_lid(f, false)
 	var y := _height(at)
 	_lid(f, lidded)
 	return y
-
-
-func _pose_stones(f: Face) -> void:
-	if f.stones == null:
-		return
-	var t := f.fired_s() - SLIDE_AT_S
-	for i in STONES:
-		var u := clampf(t / (RUN_S * (0.7 + 0.3 * f.stone_size[i])), 0.0, 1.0)
-		var way := u * (2.0 - u)
-		var from := f.world(f.stone_from[i])
-		var to := f.stone_to[i]
-		var at := from.lerp(to, way)
-		at.y = maxf(lerpf(from.y, to.y, u * u), to.y)
-		var turn := f.stone_turn[i] * (1.0 + way)
-		f.stones.multimesh.set_instance_transform(i,
-			Transform3D(Basis.from_euler(turn).scaled(Vector3.ONE * f.stone_size[i]), at))

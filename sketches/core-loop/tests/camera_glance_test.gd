@@ -8,16 +8,13 @@ const Rows := preload("res://src/presentation/flourish_rows.gd")
 const Cues := preload("res://src/presentation/flourish_cues.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Ruling bv: Brindle's entrance is on screen. The bowl entry aims the camera down the track and
-# the Requisition lands across the bowl, off to one side, so his card and HONK played with the
-# ship out of frame. The camera now glances at it (chase_camera.glance_at) and the player's look
-# always wins. G1-G10 on a stand-in rig, stepped with a fixed delta: the glance lands on its
-# subject, eases there, gives way to a mouse move or a stick push, shrugs off a bumped mouse,
-# and is refused under reduced motion, cut by a snap and ended by a freed subject; a subject
-# already in the picture starts none and one out at its edge does. R1: the
-# arrival and both phase rows carry the beat in both forms. B1-B2 through the real flow: a bot's
-# run never glances (its stream is the one the bands were measured on), and a hand on the
-# controls gets the ship inside the middle of the view by the time the glance ends.
+# chase_camera.glance_at, and who may use it. G1-G10 on a stand-in rig, stepped with a fixed delta:
+# the glance lands on its subject, eases there, gives way to a mouse move or a stick push, shrugs
+# off a bumped mouse, and is refused under reduced motion, cut by a snap and ended by a freed
+# subject; a subject already in the picture starts none and one out at its edge does.
+# The lens steers the ball, and the ball rolls through every beat of a fight, Brindle's arrival
+# included. So R1: no row of the game turns it. B1-B2 through the real flow: an arrival leaves it
+# where it points, for a bot and for a player.
 
 const DT := 1.0 / 60.0
 const LAND_RAD := 0.035
@@ -157,14 +154,12 @@ func _rig_checks() -> void:
 
 
 func _row_checks() -> void:
-	var missing := []
-	for id in ["brindle_arrival", "brindle_phase_2", "brindle_phase_3"]:
+	var turning := []
+	for id in Rows.ROWS:
 		for short in [false, true]:
-			if not Cues.world_beats(id, short).any(func(b): return b.get("kind") == "glance" and b.get("anchor") == "ship"):
-				missing.append("%s %s" % [id, "short" if short else "full"])
-	_t.check("R1 the arrival and both phase rows glance at the ship, in both forms", missing.is_empty(), str(missing))
-	var arrival: Array = Cues.world_beats("brindle_arrival", false).filter(func(b): return b.get("kind") == "glance")
-	_t.check("R1 the arrival's glance ends inside the arrival", arrival.size() == 1 and float(arrival[0]["seconds"]) < Rows.length("brindle_arrival", false), "")
+			if Cues.world_beats(id, short).any(func(b): return b.get("kind") == "glance"):
+				turning.append(id)
+	_t.eq("R1 no row of the game turns the lens", turning, [])
 
 
 func _to_arena() -> void:
@@ -188,9 +183,8 @@ func _flow_checks() -> void:
 	_to_arena()
 	var ship: Node3D = _game.boss.ship
 	var before: float = _off(camera, ship.global_position)
-	var began: bool = camera.glancing()
+	var yaw: float = camera.yaw
 	_step(camera, 60)
-	_t.check("B2 a hand on the controls gets the glance, and the ship ends in the middle of the view", began and not camera.glancing()
-			and before > MIDDLE_RAD and _off(camera, ship.global_position) < MIDDLE_RAD,
-		"began %s; off %.2f rad at entry, %.2f after" % [began, before, _off(camera, ship.global_position)])
+	_t.check("B2 a player's arrival leaves the lens where it points, with the ship out to one side", before > MIDDLE_RAD and is_equal_approx(camera.yaw, yaw),
+		"ship %.2f rad off, lens turned %.3f rad" % [before, camera.yaw - yaw])
 	_game.bot_driven = true

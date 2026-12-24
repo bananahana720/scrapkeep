@@ -318,7 +318,6 @@ static func dress_inset_row(btn: Button, active := false, pad_v := UiTokens.GAP_
 		var edge := Palette.AMBER if active or raised else Color(Palette.COPPER, 0.52)
 		var box := UiTokens.plate(edge, 1)
 		box.bg_color = Palette.CHARCOAL.lightened(0.10) if raised else Palette.CHARCOAL.darkened(0.32)
-		box.set_corner_radius_all(4)
 		box.border_width_bottom = 2
 		box.content_margin_left = left
 		box.content_margin_top = pad_v

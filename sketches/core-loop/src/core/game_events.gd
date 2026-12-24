@@ -20,6 +20,11 @@ signal cogs_collected(amount: int, total: int)
 signal part_gained(part_id: String, source: String)
 signal panel_gained(panel_id: String, count: int, at: Vector3, jackpot: bool)
 signal evolution_fired(part_id: String)
+# A hunted pair (build/hunts.gd): one half is held, its guard is behind, both halves are held.
+signal hunt_opened(pair_id: String)
+signal hunt_locked(pair_id: String)
+# The locked halves have turned home on the ball: the moment to see and hear.
+signal hunt_closed(pair_id: String)
 signal player_hit(amount: float, source: String)
 # Everything shown about one accepted blow, sent once by run_state just before
 # player_hit: amount, lost (what armour and health paid of it), source, from (Vector3.INF when it
@@ -142,6 +147,8 @@ signal bet_resolved(device_id: String, won: bool, stake: int, at: Vector3)
 
 signal line_state_changed(state: String, target: Node3D, at: Vector3, cause: String)
 signal verb_failed(verb: String, reason: String, at: Vector3)
+# A hook leaves the ball with nothing in reach. It is told as empty only once it is home (line_state_changed).
+signal hook_thrown_empty
 signal prompt_shown(verb: String)
 signal cause_armed(id: String)
 signal cause_fired(id: String, target: Node3D, at: Vector3)
@@ -178,6 +185,8 @@ signal prizes_hung(prizes: Node3D)
 
 var consumable_used: Signal
 var environment_baited_kill: Signal
+var lunch_wanted: Signal
+var lunch_eaten: Signal
 
 
 func _init() -> void:
@@ -196,6 +205,10 @@ func _init() -> void:
 		{"name": "cause", "type": TYPE_STRING},
 	])
 	environment_baited_kill = Signal(self, &"environment_baited_kill")
+	add_user_signal("lunch_wanted")
+	lunch_wanted = Signal(self, &"lunch_wanted")
+	add_user_signal("lunch_eaten")
+	lunch_eaten = Signal(self, &"lunch_eaten")
 
 
 static func signal_names() -> PackedStringArray:

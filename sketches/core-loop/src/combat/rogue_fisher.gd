@@ -835,7 +835,8 @@ func _take_up() -> void:
 	_load = null
 	var nearest := float(FISH.lift_reach)
 	for other in get_tree().get_nodes_in_group("enemy"):
-		if other == self or not other is CharacterBody3D or not is_ordinary_kind(String(other.get("kind"))) or other.is_dead():
+		# A machine that stands out wears a part the player hunts for: it is nobody's thing to throw.
+		if other == self or not other is CharacterBody3D or not is_ordinary_kind(String(other.get("kind"))) or other.stands_out or other.is_dead():
 			continue
 		var gap := global_position.distance_to(other.global_position)
 		if gap < nearest:

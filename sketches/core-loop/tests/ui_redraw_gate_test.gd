@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const Hud := preload("res://src/ui/hud.gd")
+const BallGauge := preload("res://src/ui/ball_gauge.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Palette := preload("res://src/core/palette.gd")
 
@@ -10,9 +11,13 @@ const Palette := preload("res://src/core/palette.gd")
 # the gauges, objective, ability bar, key glyphs, edge markers and the part name each draw
 # (almost) nothing over a second of frames; a reading that changes draws on the next frame;
 # an unchanged one, however often it is set, does not; a mounted plate relays the top out.
+# While the ball mends by itself only the arc is drawn anew, at the gauge's slow pace; with little
+# health left only what moves is: steam at that pace, the heart in its thumps.
 
 const WARM := 120
 const WINDOW := 60
+const LATE := WARM + WINDOW + 8
+const LONG := 2.0
 
 var _game
 var _failures := 0
@@ -22,6 +27,8 @@ var _draws := {}
 var _watched := {}
 var _runs := 0
 var _plate: Control
+var _late := ""
+var _late_s := 0.0
 
 
 func _initialize() -> void:
@@ -51,7 +58,45 @@ func _reset() -> void:
 		_draws[label] = 0
 
 
-func _process(_delta: float) -> bool:
+func _watch_gauge(gauge: Control) -> void:
+	_watch("health", gauge)
+	for part in gauge.find_children("*", "Node2D", true, false):
+		if part.has_method("hold"):
+			_watch("health " + part.name, part)
+			part.draw.connect(func(): _draws["health"] += 1)
+
+
+# The gauge in its two long states, `LONG` seconds each, however many frames that is.
+func _gauge_at_work(delta: float) -> bool:
+	var run = _game.run
+	if _late == "":
+		_late = "mending"
+		_late_s = -0.5
+		run.hp = run.max_hp * 0.6
+	run.since_damage = 99.0 if _late == "mending" else 0.0
+	if _late == "mending":
+		run.hp += run.max_hp * 0.02 * delta
+	var was := _late_s
+	_late_s += delta
+	if was < 0.0 and _late_s >= 0.0:
+		_reset()
+	if _late_s < LONG:
+		return false
+	var paced := ceili((_late_s + delta) * BallGauge.SLOW_HZ) + 1
+	var drawn := {}
+	for part in ["Body", "Arcs", "Heart", "Steam"]:
+		drawn[part] = _count("health " + part)
+	if _late == "mending":
+		_report("mending", drawn["Arcs"] > 10 and drawn["Arcs"] <= paced and drawn["Body"] + drawn["Heart"] + drawn["Steam"] == 0, "%s in %.2f s, at most %d of the arc" % [drawn, _late_s, paced])
+		_late = "low"
+		_late_s = -1.0
+		run.hp = run.max_hp * 0.2
+		return false
+	_report("little left", drawn["Steam"] > 10 and drawn["Steam"] <= paced and drawn["Heart"] > 0 and drawn["Body"] + drawn["Arcs"] == 0, "%s in %.2f s, at most %d of the steam" % [drawn, _late_s, paced])
+	return true
+
+
+func _process(delta: float) -> bool:
 	if _game.flow == null:
 		return false
 	if not _started:
@@ -68,7 +113,7 @@ func _process(_delta: float) -> bool:
 	var hud = _game.hud
 	if _frame == 1:
 		hud.launch_card.visible = false
-		_watch("health", hud._health)
+		_watch_gauge(hud._health)
 		_watch("part_name", hud.part_name)
 		_watch("objective", hud._objective)
 		_watch("ability_bar", hud.ability_bar)
@@ -121,7 +166,8 @@ func _process(_delta: float) -> bool:
 		var under: float = _plate.global_position.y + _plate.size.y + Hud.PLATE_GAP
 		_report("relayout on size", hud.layout_runs > _runs and absf(hud.objective_rect().position.y - under) < 0.5,
 			"layout ran %d times after the plate's minimum size changed, the objective at %.1f against the plate's end plus the gap %.1f" % [hud.layout_runs - _runs, hud.objective_rect().position.y, under])
-		hud._health.set_health(40.0, 100.0, 0.0)
+		# The run itself loses it: the display reads the run and would set a bare gauge back.
+		_game.run.hp = _game.run.max_hp * 0.4
 		return false
 	if _frame == WARM + WINDOW + 6:
 		_report("changed fraction", _count("health") >= 1, "health drew %d times after its fill changed" % _count("health"))
@@ -132,8 +178,10 @@ func _process(_delta: float) -> bool:
 		slots[0]["cooldown_frac"] = 0.5
 		bar.update_slots(slots, bar.tint, bar.motif)
 		return false
-	if _frame == WARM + WINDOW + 8:
+	if _frame == LATE:
 		_report("changed slot", _count("ability_bar") >= 1, "ability bar drew %d times after a slot went cooling" % _count("ability_bar"))
+		return false
+	if _frame > LATE and _gauge_at_work(delta):
 		print("ui_redraw_gate_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 		quit(0 if _failures == 0 else 1)
 		return true

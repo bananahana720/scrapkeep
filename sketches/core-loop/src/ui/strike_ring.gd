@@ -2,10 +2,13 @@ extends Control
 
 const Tuning := preload("res://src/movement/tuning.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const SimClock := preload("res://src/core/sim_clock.gd")
 
 const ARC := Color("80faff")
 const CORE := Color("fff3a6")
 const INK := Color("132037")
+const TREMBLE_PX := 2.5
 const BOLT := [Vector2(3, -20), Vector2(13, -20), Vector2(3, -4), Vector2(12, -4),
 	Vector2(-8, 21), Vector2(-3, 3), Vector2(-12, 3), Vector2(3, -20)]
 
@@ -17,6 +20,7 @@ var _hot := 0.0
 var _lines := PackedVector2Array()
 var _target := Vector2.INF
 var _live := false
+var _waits := false
 
 
 func track(cam: Camera3D, ball: Vector3, field) -> void:
@@ -38,6 +42,7 @@ func track(cam: Camera3D, ball: Vector3, field) -> void:
 		if not cam.is_position_behind(at):
 			_target = cam.unproject_position(at) - position
 			_live = carry.live()
+			_waits = carry.waiting()
 	for i in range(0, field.arcs.size(), 2):
 		var a: Vector3 = field.arcs[i]
 		var b: Vector3 = field.arcs[i + 1]
@@ -61,12 +66,20 @@ func _draw_storm() -> void:
 		draw_polyline(path, INK, 6.0, true)
 		draw_polyline(path, Color(ARC, FlashGuard.info(1.0)), 3.0, true)
 	if _target.is_finite():
-		draw_set_transform(_target)
+		draw_set_transform(_target + _tremble())
 		draw_circle(Vector2.ZERO, 24, INK)
 		if _live:
 			draw_circle(Vector2.ZERO, 23, ARC, false, 3.0, true)
 		draw_colored_polygon(PackedVector2Array(BOLT), CORE if _live else ARC)
 		draw_set_transform(Vector2.ZERO)
+
+
+# A needle held back by a beat that comes later strains at its mark.
+func _tremble() -> Vector2:
+	if not _waits or MotionPrefs.reduced_motion:
+		return Vector2.ZERO
+	var s := SimClock.display_msec() / 1000.0
+	return Vector2(sin(s * 61.0), sin(s * 47.0)) * TREMBLE_PX
 
 
 func _init() -> void:
