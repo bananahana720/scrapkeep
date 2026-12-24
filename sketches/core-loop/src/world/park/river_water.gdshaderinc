@@ -74,6 +74,11 @@ float torn_rim() {
 	return max(1.0 - smoothstep(-1.0, 4.5, at_m.x), 1.0 - smoothstep(flank_m * 0.7, flank_m * 1.3, bank.y));
 }
 
+// 1 on the back of a standing wave, the side towards the gates. That is a wall of foam, the slope before it is green.
+float back_wall() {
+	return falls_m > 0.0 ? 1.0 - smoothstep(-2.0, 0.5, at_m.x) : 0.0;
+}
+
 // Lets a standing wave down to its bed near its front. Its surface leans on over the front, so the light sees a breaker.
 void break_down(inout vec3 at, inout vec3 up, inout vec3 way, float t) {
 	float past = surge_past(wave_m() - at_m.x, at_m.y, t);
@@ -100,6 +105,9 @@ void vertex() {
 	if (falls_m > 0.0) {
 		float lump = textureLod(water_foam, vec2((at_m.x - TIME * motion * 9.0) / 44.0, at_m.y / 17.0), 5.6).g;
 		VERTEX += NORMAL * (smoothstep(0.25, 0.75, lump) - 0.35) * 1.5 * torn_rim() * upright;
+		// The two ends of its crest hang lower and ragged. The slope that carries keeps its height.
+		float ends = (1.0 - smoothstep(flank_m, flank_m + 4.0, bank.y)) * (1.0 - smoothstep(-2.0, 4.0, at_m.x));
+		VERTEX.y -= max(VERTEX.y, 0.0) * ends * (0.08 + 0.34 * lump);
 	}
 	if (lip_m > 0.0) {
 		VERTEX += NORMAL * wave_high(at_m, TIME * motion, 6.5);
@@ -187,18 +195,27 @@ void fragment() {
 		}
 		w.crest = smoothstep(-0.25, 0.45, swell.z + stands.x);
 		float shade = 1.0;
+		float wall = back_wall();
+		if (wall > 0.0) {
+			// Thick ropes of foam thrown up over the crest. The dark between them shows how steep it is.
+			float ropes = texture(water_foam, run / vec2(23.0, 4.6) + 0.53).r * 0.6 + texture(water_foam, run / vec2(7.5, 2.1) + 0.11).g * 0.4;
+			w.cover = mix(w.cover, 0.62 + 0.45 * smoothstep(0.25, 0.65, ropes), wall);
+			shade = mix(1.0, mix(0.66, 1.10, smoothstep(0.25, 0.70, ropes)), wall);
+		}
 		float past = lip_m > 0.0 ? surge_past(wave_m() - at_m.x, at_m.y, t) : -1.0;
 		if (past > 0.0 && past < 60.0) {
+			// Over water that already stands here its foam frays out ahead. A front on dry ground ends where the water ends.
+			float frays = wave > -9e3 ? smoothstep(0.0, 3.2, past + (texture(water_foam, run / vec2(6.4, 3.1) + 0.43).g - 0.55) * 4.5) : 1.0;
 			w.stirred = hurts * (1.0 - smoothstep(6.0, 18.0, past));
-			w.cover = max(w.cover, surge_cover(past, run, w.stirred) * mix(1.0, froths, smoothstep(1.0, 6.0, past)));
+			w.cover = max(w.cover, surge_cover(past, run, w.stirred) * mix(1.0, froths, smoothstep(1.0, 6.0, past)) * frays);
 			// Air in the water throws green light back.
-			w.silt = mix(w.silt, AIRED, 1.0 - 0.7 * smoothstep(8.0, 60.0, past));
+			w.silt = mix(w.silt, AIRED, (1.0 - 0.7 * smoothstep(8.0, 60.0, past)) * frays);
 			if (past < 14.0) {
 				float high = wave_high(at_m, t, 4.5);
 				w.lean += (vec2(wave_high(at_m + vec2(0.4, 0.0), t, 4.5), wave_high(at_m + vec2(0.0, 0.4), t, 4.5)) - high) / 0.4;
 				float lumps = surge_lumps(past, at_m.y, t, 3.0);
 				w.crest = mix(w.crest, lumps, w.stirred);
-				shade = mix(1.0, mix(0.62, 1.12, lumps), 1.0 - smoothstep(6.0, 14.0, past));
+				shade *= mix(1.0, mix(0.62, 1.12, lumps), frays * (1.0 - smoothstep(6.0, 14.0, past)));
 			}
 		}
 		w.silt = mix(w.silt, MILKY, milky * 0.75 * (1.0 - w.stirred));
