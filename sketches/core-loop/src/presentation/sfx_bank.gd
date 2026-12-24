@@ -161,7 +161,7 @@ const TRIM_DB := {
 	"tele_crane_sweep": -4.0, "tele_slag_ring": -4.0, "tele_charge": -4.0, "tele_charge_wall": -4.0, "tele_eject": -4.0,
 	"sluice_siren_two_tone": -6.0, "ride_rolling_metal": -9.0, "ride_bowl_carve": -9.0, "ride_drop_swoop": -8.0,
 	"ride_ledge_scuff": -10.0, "ride_hop_lift": -10.0, "ride_cable_clink": -9.0, "ride_sheet_swell": -9.0,
-	"steam_whistle_rise": -8.0, "reactor_vent_sine_plume": -7.0, "cannon_bang_rail_whoosh": -3.0, "sluice_gush_roar": -5.0,
+	"steam_whistle_rise": -8.0, "reactor_vent_sine_plume": -7.0, "cannon_bang_rail_whoosh": -3.0, "sluice_gush_roar": -5.0, "dam_surge_rush": -1.0,
 	"lounge_flip": -7.0, "bay_bell_ring": -6.0, "hour_bell": -1.0, "hour_bell_tap": -1.0, "hour_bell_cracked": -6.0, "below_long": 2.0, "below_short": 0.0, "marble_tick_ladder": -10.0, "lap_start_tick": -8.0, "lap_done_beeps": -8.0, "pins_crash": -5.0,
 	"menu_move": -13.0, "menu_confirm": -10.0, "menu_back": -10.0, "ultimate_ready": -5.0,
 	"found_twinkle": -8.0, "verb_fail": -9.0, "gauge_dry_click": -10.0,
@@ -1555,6 +1555,8 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _cannon_bang_rail_whoosh()
 		"sluice_gush_roar":
 			return _sluice_gush_roar()
+		"dam_surge_rush":
+			return _dam_surge_rush()
 		"lounge_flip":
 			return _lounge_flip()
 		"bay_bell_ring":
@@ -3152,6 +3154,13 @@ static func _cannon_bang_rail_whoosh() -> PackedFloat32Array:
 
 static func _sluice_gush_roar() -> PackedFloat32Array:
 	return _mix([[_noise(0.95, 220.0, 1700.0, 2.2, 0.04), 0, 0.9], [_tone(0.8, _hz(40), _hz(34), "sine", 2.5), 0, 0.8]])
+
+
+# The river itself after the first wash: a heave under the floor, a broad body, and spray only at its front, so a warning
+# in the seconds after it stays clear. Nothing in it rises.
+static func _dam_surge_rush() -> PackedFloat32Array:
+	return _mix([[_tone(2.2, _hz(38), _hz(26), "sine", 1.2), 0, 0.55], [_noise(2.6, 95.0, 55.0, 1.1, 0.03), 0, 1.6],
+		[_noise(2.6, 420.0, 240.0, 1.3, 0.05), 0, 1.8], [_noise(1.0, 1500.0, 900.0, 4.0, 0.04), Synth.seconds(0.03), 0.6]], true)
 
 
 static func _lounge_flip() -> PackedFloat32Array:
