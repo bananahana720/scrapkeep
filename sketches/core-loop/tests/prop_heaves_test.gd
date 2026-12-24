@@ -41,7 +41,7 @@ func _run() -> void:
 	MotionPrefs.reset_for_tests()
 	var row := EventKinds.juice("prop_heaved")
 	for what in ["up", "down"]:
-		t.check("every stuff has a sound for %s" % what, ["machine", "soft", "other"].all(func(stuff: String) -> bool: return String(row[what][stuff]) != ""))
+		t.check("every stuff has a sound for %s" % what, ["iron", "tin", "stone", "soft", "wood"].all(func(stuff: String) -> bool: return String(row[what][stuff]) != ""))
 	quit(t.verdict())
 
 

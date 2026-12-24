@@ -97,7 +97,7 @@ func _loose_checks() -> void:
 # How often a ball at 24 m/s along x knocks something.
 func _roll_by(things: TraceThings, x: float) -> int:
 	var knocks := []
-	var count := func(_at: Vector3, _mode: String, _speed: float, _tags: Array): knocks.append(1)
+	var count := func(_at: Vector3, _mode: String, _speed: float, _stuff: String): knocks.append(1)
 	things.prop_kicked.connect(count)
 	for step in 240:
 		var z := -20.0 + step * 0.48

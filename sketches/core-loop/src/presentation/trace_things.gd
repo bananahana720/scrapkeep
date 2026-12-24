@@ -6,7 +6,7 @@ extends Node
 const PropKicks := preload("res://src/presentation/prop_kicks.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
-signal prop_kicked(at: Vector3, mode: String, speed: float, tags: Array)
+signal prop_kicked(at: Vector3, mode: String, speed: float, stuff: String)
 
 var _ctx
 var _kicks := PropKicks.new()
@@ -52,6 +52,6 @@ func stand(things: Array) -> void:
 func roll(delta: float, ball_at: Vector3, velocity: Vector3, ground: Callable) -> void:
 	var height := func(x: float, z: float) -> float: return (ground.call(x, z, 0.0) as Vector3).y
 	for kick: Dictionary in _kicks.step(delta, ball_at, velocity, Tuning.RADIUS, height):
-		prop_kicked.emit(kick["at"], kick["mode"], kick["speed"], kick["tags"])
+		prop_kicked.emit(kick["at"], kick["mode"], kick["speed"], kick["stuff"])
 	for k in _things.size():
 		_things[k].transform = _kicks.current_of(k)

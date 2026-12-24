@@ -322,23 +322,22 @@ func _on_fell(at: Vector3, speed: float) -> void:
 		vfx.play_fx("enemy_fell", at, Color.TRANSPARENT, "", Vector3.UP)
 
 
-func on_prop_kicked(at: Vector3, mode: String, speed: float, tags: Array) -> void:
-	var row: Dictionary = EventKinds.juice("prop_kicked")[mode]
+func on_prop_kicked(at: Vector3, mode: String, speed: float, stuff: String) -> void:
+	var all: Dictionary = EventKinds.juice("prop_kicked")
+	var row: Dictionary = all["moves"][mode]
+	var made: Dictionary = all["stuffs"][stuff]
 	var share := clampf((speed - 4.0) / 26.0, 0.0, 1.0)
-	var metal := "machine" in tags or "sign" in tags
-	var sound := String(row["metal"] if metal else row["sound"])
-	if audio != null and sound != "":
-		audio.play("prop_kicked", float(row["db"]) + 4.0 * share, _span(row["pitch"], share), "SFX", sound)
+	if audio != null:
+		audio.play("prop_kicked", float(row["db"]) + float(made["db"]) + 4.0 * share, float(made["pitch"]) * _span(row["pitch"], share), "SFX", String(made["sound"]))
 	if vfx != null and vfx.has_method("burst"):
 		vfx.burst("dust", at - Vector3.UP * 0.4, EventKinds.color("landed"), int(row["dust"]))
 
 
 # A truck, a hut or an engine goes up under the ball, and comes down behind it.
-func on_prop_heaved(at: Vector3, what: String, speed: float, tags: Array) -> void:
+func on_prop_heaved(at: Vector3, what: String, speed: float, stuff: String) -> void:
 	var all: Dictionary = EventKinds.juice("prop_heaved")
 	var row: Dictionary = all[what]
 	var share := clampf(speed / float(all["full_speed"]), 0.0, 1.0)
-	var stuff := "machine" if "machine" in tags else ("soft" if "soft" in tags else "other")
 	if audio != null:
 		audio.play("prop_heaved", _span(row["db"], share), _span(row["pitch"], share), "SFX", String(row[stuff]))
 	if vfx != null:
