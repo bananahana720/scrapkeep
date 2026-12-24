@@ -516,6 +516,7 @@ func _player_leaves(at: Vector3, goal := Callable()) -> Dictionary:
 	var best := 0.0
 	var out := false
 	var roofed := goal.is_valid() or ground.covered(at)
+	var sunk := []
 	for keys in [[], ["shift_pressed"], ["jump_pressed"], ["jump_pressed", "shift_pressed"]]:
 		for k in Ground.WAYS:
 			player.reset_to(at)
@@ -532,6 +533,10 @@ func _player_leaves(at: Vector3, goal := Callable()) -> Dictionary:
 				if here.distance_to(last) > CARRIED_M:
 					carried = ", carried by the game from %s" % last
 				last = here
+				# Pushed through the ground is no way out, though the park's net then sets the ball down somewhere free.
+				if goal.is_valid() and _under_ground(here):
+					sunk.append("stick %d %s at %s" % [k, keys, here])
+					break
 				# Over the ground only: a high hop between four walls is not a way out.
 				best = maxf(best, Vector2(here.x - at.x, here.z - at.z).length())
 				out = goal.call(here) if goal.is_valid() else ground.got_away(best, HELD_M * 2.0, here)
@@ -539,8 +544,12 @@ func _player_leaves(at: Vector3, goal := Callable()) -> Dictionary:
 					break
 			source.hold = {}
 			if out:
-				return {"out": true, "best": best, "by": "stick %d %s to %s%s" % [k, keys, last, carried]}
-	return {"out": false, "best": best, "by": ""}
+				return {"out": true, "best": best, "by": "stick %d %s to %s%s" % [k, keys, last, carried], "sunk": sunk}
+	return {"out": false, "best": best, "by": "", "sunk": sunk}
+
+
+func _under_ground(at: Vector3) -> bool:
+	return at.y < game.ctx.terrain.floor_height(at.x, at.z) - Ground.R
 
 
 # --- what the net of a whole park can remember ---
@@ -637,6 +646,8 @@ func _under_skip(row: Dictionary, where: String, rig, skip: int, state: String) 
 	var mood := "%s%s %s" % [where, rig.skips[skip].name, state]
 	var free := func(at: Vector3) -> bool:
 		var off := at - hub
+		if _under_ground(at):
+			return false
 		return off.dot(out) < LANE_FROM_M or off.dot(out) > LANE_TO_M or absf(off.dot(side)) > LANE_HALF_M
 	# The known places lie at the first skip. The others get the same ones, turned onto their own lane.
 	var first: Vector3 = rig.bearings[0]
@@ -652,6 +663,7 @@ func _under_skip(row: Dictionary, where: String, rig, skip: int, state: String) 
 	var lane := await ground.can_leave(places, 4.0, free)
 	var plain := await ground.can_leave(places, 4.0)
 	var kept := 0
+	var sinks := 0
 	for i in places.size():
 		print("[under] %s | %s | %d of %d pushed balls leave the lane, %d by the common rule | under %s" % [mood, places[i], lane[i]["ways"],
 			Ground.WAYS, plain[i]["ways"], ground.bodies_at(places[i] + Vector3.UP * 2.0, 2.0)])
@@ -666,10 +678,14 @@ func _under_skip(row: Dictionary, where: String, rig, skip: int, state: String) 
 			print("[stopped] %s | from %s, stick %s | lies at %s | touches %s" % [mood, at, way, end, ground.bodies_at(end, Ground.R + 0.15)])
 		var tries: Dictionary = await _player_leaves(at, free)
 		print("[known] %s | %s | the player %s, %.1f m at most, %s" % [mood, at, "gets out" if tries["out"] else "STAYS CAUGHT", tries["best"], tries["by"]])
+		if not tries["sunk"].is_empty():
+			print("[sunk] %s | %s | %d tries pushed the player's ball through the ground: %s" % [mood, at, tries["sunk"].size(), "; ".join(tries["sunk"].slice(0, 4))])
+			_find("sunk", where, at, "%s: the plate pushes the ball through the ground" % mood)
 		if not tries["out"]:
 			kept += 1
 			_find("known", where, at, "%s: STAYS CAUGHT, %d of %d pushed balls leave the lane" % [mood, lane[i]["ways"], Ground.WAYS])
-	t.check("%s: no known place keeps the ball" % mood, kept == 0, "%d kept" % kept)
+		sinks += tries["sunk"].size()
+	t.check("%s: no known place keeps the ball" % mood, kept == 0 and sinks == 0, "%d kept, %d tries went through the ground" % [kept, sinks])
 
 
 func _on_land(at: Vector3) -> Vector3:
