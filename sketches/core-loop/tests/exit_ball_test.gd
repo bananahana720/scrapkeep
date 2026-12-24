@@ -7,7 +7,7 @@ extends SceneTree
 # Alone it rides one ball per arch and start at 90 Hz. All of them: --all --rate=60|90|120 [--park=dam|flume] [--only=NAME]
 # --only=grid stands a ball with its card in hand on every spot behind and between the arches, --part=I/N rides a share.
 # --only=net: the spots that hold a ball, and the balls the net has to leave alone. --only=wall: under the Dam's wall alone.
-# Planted: --plant-no-net and --plant-no-round, without the net and without the water that goes round: both must turn a spot red.
+# Planted: --plant-no-net, without the net: the Flume's spots turn red, and so does every ball that lies still.
 # Planted: --plant-by-speed, still by the ball's speed: the shaken ball turns red.
 # Planted: --plant-nailed, a ball nailed under the wall with the net off: every ride hangs.
 # Planted: --plant-dry, no bar ever lifts and the water never takes a ball. --plant-twice, the gate gives its part twice.
@@ -95,8 +95,6 @@ func _run() -> void:
 		_plant("res://src/world/park/exit_net.gd", "const STILL_S := 4.0", "const STILL_S := 1.0e9")
 	if T.plant_active("--plant-by-speed"):
 		_plant("res://src/world/park/exit_net.gd", "	if at.distance_to(_spot) > SPOT_M:", "	if player.state.velocity.length() >= 1.0:")
-	if T.plant_active("--plant-no-round"):
-		_plant("res://src/world/park/dam_ride.gd", "const HELD_S := 0.5", "const HELD_S := 1.0e9")
 	game = Game.new()
 	game.test_mode = true
 	game.table = "park"

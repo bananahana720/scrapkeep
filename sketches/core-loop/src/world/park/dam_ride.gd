@@ -40,9 +40,6 @@ var _in_reach := false
 var _dry_s := 0.0
 # How far the net under the way out has the spray cover the picture.
 var veil := 0.0
-var _held_s := 0.0
-var _round_s := 0.0
-var _rounds := 0
 # The arch whose card a ball gets that the water takes without one. -1: none.
 var gives := -1
 var _rig
@@ -67,16 +64,6 @@ const BESIDE_M := 60.0
 const DRY_S := 3.0
 const VEIL_S := 0.8
 const SLOW_MPS := 5.0
-# On the apron something solid can stand in the stream, and the water would press a ball against it for good. After HELD_S
-# below HELD_MPS with something solid downstream the water goes round it, back a little and toward the middle, no harder
-# than it pushes anyway, until AHEAD_M are clear. It tries ROUND_S long, and as long again each time that was not enough.
-const HELD_S := 0.5
-const HELD_MPS := 1.0
-const TOUCH_M := 0.6
-const AHEAD_M := 4.0
-const ROUND_S := 1.2
-const ROUND_MPS := 9.0
-const PUSH_MPS2 := 35.0
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -256,44 +243,11 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 		_trace("crossing", v)
 		return true
 	var force := current(pos, v, gravity)
-	if chosen and pos.z < 0.0 and _goes_round(delta, v, player):
-		var aside := Vector3(-signf(pos.x) if pos.x != 0.0 else 1.0, 0.0, -0.75).normalized() * ROUND_MPS
-		force = ((aside - Vector3(v.x, 0.0, v.z)) * 4.0).limit_length(PUSH_MPS2)
 	# Pressure at the outer lip sheds outward drift. Inward steering is free.
 	if wet and not _climbed and absf(pos.x) > width * 0.5 - 3.0:
 		force.x = -signf(pos.x) * clampf(signf(pos.x) * v.x * 12.0 + 6.0, 0.0, 120.0)
 	player.add_external_accel(force)
 	return false
-
-
-func _goes_round(delta: float, v: Vector3, player) -> bool:
-	if not ExitNet.lets_go(player, Vector3.RIGHT if axis == "x" else Vector3.BACK):
-		_held_s = 0.0
-		_round_s = 0.0
-		return false
-	if _round_s > 0.0:
-		_round_s = 0.0 if _is_clear(player, AHEAD_M) else maxf(0.0, _round_s - delta)
-		return _round_s > 0.0
-	_held_s = _held_s + delta if v.length() < HELD_MPS else 0.0
-	if _held_s >= HELD_S and not _is_clear(player, TOUCH_M):
-		_rounds += 1
-		_round_s = ROUND_S * _rounds
-		_held_s = 0.0
-	return _round_s > 0.0
-
-
-# Whether nothing solid stands this far downstream of the ball. The probe is a little smaller, so the bed does not count.
-func _is_clear(player, reach: float) -> bool:
-	var ball: RigidBody3D = player.active_body()
-	var probe := SphereShape3D.new()
-	probe.radius = player.tuning.RADIUS * 0.85
-	var query := PhysicsShapeQueryParameters3D.new()
-	query.shape = probe
-	query.collision_mask = 1
-	query.exclude = [ball.get_rid()]
-	query.transform = Transform3D(Basis.IDENTITY, player.ball_position() + Vector3.UP * 0.1)
-	query.motion = Vector3.BACK * reach
-	return ball.get_world_3d().direct_space_state.cast_motion(query)[0] >= 1.0
 
 
 func _along(p: Vector3) -> float:
@@ -409,7 +363,7 @@ func _push_toward(player, to: Vector3, v: Vector3) -> void:
 
 func current(p: Vector3, v: Vector3, gravity: float) -> Vector3:
 	if p.z < 0.0 and p.y < 10.0:
-		return Vector3.BACK * clampf((spill - v.z) * 3.0, 0.0, PUSH_MPS2)
+		return Vector3.BACK * clampf((spill - v.z) * 3.0, 0.0, 35.0)
 	# The bend supplies centripetal force. Pressure falls off as the ball
 	# matches the water, leaving its lateral motion entirely to the driver.
 	var forward := clampf((bend - p.z) * 5.0 - v.z * 4.0, -75.0, 45.0)
