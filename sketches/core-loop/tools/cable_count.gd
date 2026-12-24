@@ -7,7 +7,7 @@ extends SceneTree
 #   wants   lined up behind the hoop: slow to fast, in the middle and to both sides, straight and at 45 degrees. The straight
 #           ones ride to the end;
 #   aside   on the cable: Space, the stick aside, back, for a moment, wobbling, and forward with the camera turned. Told with the
-#           place where the ball rests ten seconds later, and whether the park goes on from there;
+#           place where the ball rests ten seconds later (or --rest=2), and whether the park goes on from there;
 #   chain   from one hoop to the next: rides the first cable to its end and steers for the hoop that is nearest from there.
 # --out=x,y,z;x,y,z rides nothing: from each of these places the ball is pushed 8 ways for 30 s. Told with the seconds until it is where
 # the park goes on, or null, where it ended, and how far it came at most.
@@ -35,7 +35,6 @@ const ARRIVED_M := 9.0
 const SHARES := [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
 const HOLD_S := 0.7
 const TOUCH_S := 0.2
-const REST_S := 10.0
 const CHAIN_M := 60.0
 const CHAIN_S := 8.0
 const OUT_WAYS := 8
@@ -48,6 +47,7 @@ var _only := ""
 var _parts := ["around", "wants", "aside", "chain"]
 var _graph
 var _outs: Array[Vector3] = []
+var _rest_s := 10.0
 var _past = null
 
 
@@ -59,6 +59,8 @@ func _initialize() -> void:
 			_stage = int(arg.trim_prefix("--stage="))
 		elif arg.begins_with("--only="):
 			_only = arg.trim_prefix("--only=")
+		elif arg.begins_with("--rest="):
+			_rest_s = float(arg.trim_prefix("--rest="))
 		elif arg.begins_with("--out="):
 			for place in arg.trim_prefix("--out=").split(";"):
 				var at := place.split_floats(",")
@@ -162,7 +164,7 @@ func _aside(id: String, c: Dictionary) -> void:
 			_g.player.source.hold = {}
 			var rest = null
 			if off and how != "look":
-				for i in int(REST_S * _hz):
+				for i in int(_rest_s * _hz):
 					await physics_frame
 				rest = [_row(_ball()), _leads_on(_ball()), _g.player.state.on_floor()]
 			print("ASIDE ", JSON.stringify([id, share, how, "off" if off else "on", snappedf(speed, 0.1), snappedf(kept, 0.1), rest]))
