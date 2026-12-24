@@ -5,7 +5,7 @@ render_mode cull_disabled, specular_disabled, fog_disabled;
 // shape the player's objective carries. UV runs 0 to 1 across and down.
 uniform vec3 field : source_color = vec3(0.10, 0.15, 0.24);
 uniform vec3 bone : source_color = vec3(0.96, 0.87, 0.68);
-uniform vec3 red : source_color = vec3(1.0, 0.27, 0.13);
+uniform vec3 red : source_color = vec3(0.42, 0.20, 0.16);
 uniform vec2 size_m = vec2(66.0, 96.0);
 uniform vec3 haze : source_color = vec3(0.94, 0.75, 0.56);
 uniform float haze_per_m = 0.0002;
@@ -43,7 +43,6 @@ void fragment() {
 	cloth = mix(cloth, bone, inked(arms, px));
 	cloth = mix(cloth, red, inked(bars, px));
 	float thin = exp(-away_m * haze_per_m);
-	ALBEDO = cloth * thin;
+	ALBEDO = mix(haze, cloth, thin);
 	ROUGHNESS = 1.0;
-	EMISSION = cloth * thin * 0.62 + haze * (1.0 - thin) * 0.8;
 }

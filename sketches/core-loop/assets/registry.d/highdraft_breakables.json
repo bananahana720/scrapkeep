@@ -131,8 +131,8 @@
     "recipe": "tools/blender/world_three/crown_storm_kite.py",
     "solid_box": [6.00, 1.16, 3.98]
    },
-   "exception": {"tris": 2000, "verts": 4600, "draws": 5},
-   "exception_why": "Canvas wings, ash_beam spars, cast_bronze wire, scorch tip, and tarred_rope tail (5 draws)."
+   "exception": {"tris": 2000, "verts": 4600, "draws": 4},
+   "exception_why": "Canvas wings, ash_beam spars, cast_bronze wire, and tarred_rope tail (4 draws)."
   },
   {
    "id": "crown_storm_kite_broken",
@@ -144,8 +144,8 @@
     "recipe": "tools/blender/world_three/crown_storm_kite.py",
     "solid_box": [2.18, 1.04, 3.85]
    },
-   "exception": {"tris": 2000, "verts": 4600, "draws": 4},
-   "exception_why": "Folded canvas wings, ash_beam spars, cast_bronze wire, and scorch tip (4 draws)."
+   "exception": {"tris": 2000, "verts": 4600, "draws": 3},
+   "exception_why": "Folded canvas wings, ash_beam spars, and cast_bronze wire (3 draws)."
   },
   {
    "id": "crown_scorch",
