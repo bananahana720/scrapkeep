@@ -58,3 +58,16 @@ func sky_below() -> float:
 		return -INF
 	var map = ctx.terrain.map()
 	return map.sky_below() if map.has_method("sky_below") else -INF
+
+
+# In a closed tube the ground is the tube's own wall, not the rock over it.
+func ground_below(point: Vector3) -> float:
+	return ctx.terrain.ground_below(point) if in_tube(point) else height(point.x, point.z)
+
+
+func has_tubes() -> bool:
+	return not (is_instance_valid(ctx.flow) and ctx.flow.in_arena) and ctx.terrain.has_method("has_tubes") and ctx.terrain.has_tubes()
+
+
+func in_tube(point: Vector3) -> bool:
+	return has_tubes() and ctx.terrain.in_tube(point)

@@ -156,6 +156,7 @@ var _ring_from := INF
 var _sky_line := -INF
 # The last deck it stood on, for the kinds that are never rung out.
 var _last_deck := Vector3.INF
+var _in_tube_cb := Callable()
 var weight := 1.0
 var accepts_crowd_steering := true
 var threat_level := 1.0
@@ -738,6 +739,7 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	_terrain_height_cb = Callable(terrain, "height") if terrain != null else Callable()
 	_sky_line = terrain.sky_below() if terrain != null and terrain.has_method("sky_below") else -INF
 	_last_deck = Vector3.INF
+	_in_tube_cb = Callable(terrain, "in_tube") if terrain != null and terrain.has_method("has_tubes") and terrain.has_tubes() else Callable()
 	world_root = root_ref
 	live = live_ref
 	spec = spec_ref
@@ -2888,9 +2890,9 @@ func _spaced_approach(desired: Vector3, tick: int) -> Vector3:
 	return (desired - forward * yield_to_front + side * across).limit_length(speed)
 
 
-# The crowd's bulk step knows the ground by its height alone. Over open sky a machine takes its own steps.
+# The crowd's bulk step knows the ground by its height alone. Over open sky and in a tube a machine takes its own steps.
 func _floor_is_height() -> bool:
-	return _standard_far_move and _sky_line == -INF
+	return _standard_far_move and _sky_line == -INF and not (_in_tube_cb.is_valid() and _in_tube_cb.call(global_position))
 
 
 func soa_pack_flags(player_ref: Variant, flow_cb: Callable, uncloaked: bool) -> int:

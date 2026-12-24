@@ -660,7 +660,19 @@ func ground_below(point: Vector3) -> float:
 	for tube in _sample_tubes:
 		if tube[0].contains(point):
 			return tube[0].bed(point)
+		if tube[0].under_lip(point):
+			return _open_floor(point.x, point.z)
 	return h
+
+
+func has_tubes() -> bool:
+	if _sample_stage != stage or _sample_grid.is_empty():
+		_bind_samples()
+	return not _sample_tubes.is_empty()
+
+
+func in_tube(point: Vector3) -> bool:
+	return has_tubes() and _sample_tubes.any(func(tube: Array) -> bool: return tube[0].contains(point) or tube[0].under_lip(point))
 
 
 func heights(points: PackedVector2Array) -> PackedFloat64Array:

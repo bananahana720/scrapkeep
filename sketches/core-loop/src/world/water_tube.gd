@@ -411,6 +411,11 @@ class Course extends RefCounted:
 		var size := half(at.x) + Vector2(slack, slack)
 		return Vector2(at.y / size.x, at.z / size.y).length() <= 1.0
 
+	# Over the lip the rock still hangs above for a few metres.
+	func under_lip(point: Vector3) -> bool:
+		var past := locate(point).x - total
+		return past > 0.0 and past < FOOT_AHEAD_M and point.y < top(total)
+
 	# The nearest place for a lens that keeps the rock out of the picture. It lets go smoothly
 	# past either end, so the lens never jumps as the ball flies in or out.
 	func hold(point: Vector3, inset: float, share := 1.0) -> Vector3:
