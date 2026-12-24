@@ -7,6 +7,8 @@ extends SceneTree
 #   - so does Camp: the walk begins, no run does;
 #   - pressed again it opens the day in Camp with the whole scene, whose first picture no early key prevents;
 #   - the launch covers the picture, and one run begins in the first park;
+#   - on a computer's first start the run follows the title without the scene and without a wait for Camp, also when Play
+#     is pressed again in the same sitting, and the next start of the program makes the whole scene up;
 #   - an older save whose last pilot nobody can choose now gets another one, the same on the title, in the scene and
 #     in the run, and a card of the pilot page starts its own pilot.
 
@@ -24,6 +26,10 @@ var _runs := [0]
 class Watched extends "res://src/game.gd":
 	func _take_live() -> bool:
 		return not bot_driven
+
+	func be_a_first_start() -> void:
+		_first_start = true
+		_started_cold = true
 
 
 func _initialize() -> void:
@@ -63,14 +69,68 @@ func _folder(what: String) -> String:
 	return folder
 
 
-func _boot(folder: String) -> void:
+func _boot(folder: String, first_start := false) -> void:
 	_game = Watched.new()
+	if first_start:
+		_game.be_a_first_start()
 	_game.staged_boot_override = true
 	_game.storage_dir = folder
 	_game.set_meta(&"intro_hold", true)
 	root.add_child(_game)
 	await _game.prepare()
 	await _until(func(): return _game.screens.button_for("start") != null)
+
+
+# Play, until the ball is in the park: whether Camp's scene showed, and whether anybody waited for it.
+func _straight() -> Dictionary:
+	_game.screens.button_for("start").grab_focus()
+	await _key(KEY_SPACE)
+	var saw := {"scene": false, "wait": false}
+	for i in WAIT_S * 60:
+		if _game.flow.in_stage():
+			break
+		saw.scene = saw.scene or _game.morning_playing()
+		saw.wait = saw.wait or (_game.gameplay_ready() and _game.play_pending())
+		await process_frame
+	return saw
+
+
+func _fall() -> void:
+	await _until(func(): return not _game.launch_take.busy())
+	_game.run.damage(9999.0, "test")
+	await _until(func(): return _game.flow.state_name() == "dead")
+
+
+func _pictures() -> Array:
+	var seen := []
+	for i in WAIT_S * 60:
+		if _shot() != "" and (seen.is_empty() or seen[-1] != _shot()):
+			seen.append(_shot())
+		if not _game.morning_playing():
+			break
+		await process_frame
+	return seen
+
+
+func _first_start() -> void:
+	var folder := _folder("first-start")
+	await _boot(folder, true)
+	_t.eq("a computer's first start: no scene and no wait for Camp", await _straight(), {"scene": false, "wait": false})
+	_t.check("and the run begins in the first park", _game.flow.in_stage() and _game.run.stage == 1)
+	await _fall()
+	_game.flow.show_title()
+	await _until(func(): return _game.screens.button_for("start") != null)
+	await _frames(30)
+	_t.eq("nor for the next run of that sitting", await _straight(), {"scene": false, "wait": false})
+	await _fall()
+	_game.free()
+	await _boot(folder)
+	_game.screens.button_for("start").grab_focus()
+	await _key(KEY_SPACE)
+	await _until(_game.morning_playing)
+	_t.eq("the next start of the program makes the whole scene up", await _pictures(), ["cup", "clock", "ball"])
+	await _until(_game.flow.in_stage)
+	_game.free()
 
 
 func _older(last: Resource, by_card: bool) -> void:
@@ -140,20 +200,14 @@ func _run() -> void:
 	for i in 3:
 		await _key(KEY_F)
 	_t.check("keys in the dark do not end the scene", _game.morning_playing() and not _game.camp_morning.seen())
-	var seen := []
-	for i in WAIT_S * 60:
-		if _shot() != "" and (seen.is_empty() or seen[-1] != _shot()):
-			seen.append(_shot())
-		if not _game.morning_playing():
-			break
-		await process_frame
-	_t.eq("the whole scene plays", seen, ["cup", "clock", "ball"])
+	_t.eq("the whole scene plays", await _pictures(), ["cup", "clock", "ball"])
 	_t.check("the launch covers its end", _game.launch_take.busy() and _game.launch_take.live)
 	await _until(func(): return _game.flow.in_stage())
 	_t.check("and one run begins in the first park", _runs[0] == 1 and _game.run.stage == 1 and _game.camera.cam.current, "%d runs" % _runs[0])
 	_t.check("the day counts", _game.camp_morning.seen())
 	_game.free()
 
+	await _first_start()
 	var waiting := ClassDef.all().filter(func(def): return not def.body_ready)
 	for def: Resource in waiting:
 		await _older(def, false)

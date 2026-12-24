@@ -97,6 +97,10 @@ const LENT: Array[StringName] = [&"position", &"light_color", &"light_energy", &
 
 # The picture is black and still for a few frames: the moment for work that would jerk it.
 signal darkened
+# Its first picture came out of the dark.
+signal shown
+# The run may begin.
+signal ended
 
 var _hub
 var _game
@@ -127,6 +131,7 @@ var _punched := false
 var _clock_s := 0.0
 var _first_ms := 0
 var _hand_rest := 0.0
+var _was_shown := false
 var _cup_rest := Transform3D.IDENTITY
 var _tin_rest: Array[Transform3D] = []
 var _hid: Array[Node3D] = []
@@ -194,6 +199,7 @@ func play(day: int, pilot: Resource, then: Callable, short := false) -> bool:
 	_warm = 0
 	_ended = false
 	_asked = false
+	_was_shown = false
 	_pulled = false
 	_punched = false
 	_landed = 0
@@ -297,6 +303,9 @@ func step(delta: float) -> void:
 		return
 	_t += delta
 	_black.modulate.a = move_toward(_black.modulate.a, 0.0, delta / (LIGHT_S if _shot == "cup" else 0.12))
+	if not _was_shown and stands():
+		_was_shown = true
+		shown.emit()
 	var motion: bool = not MotionPrefs.reduced_motion
 	_hub.lamps.flicker(_clock_s, motion)
 	_hub.stove.step(delta, _clock_s, 0.0 if _shot == "ball" and _t >= (SHORT_BALL_S if _short else BALL_S) - DOOR_S else INF, motion)
@@ -589,6 +598,7 @@ func _end() -> void:
 		return
 	_ended = true
 	_game.screens.ui_profile.mark_seen(SEEN)
+	ended.emit()
 	var then := _then
 	_then = Callable()
 	if then.is_valid():

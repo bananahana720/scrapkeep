@@ -193,6 +193,8 @@ var table := ""
 var ground_behind_menu := false
 var _park_covered := false
 var _first_start := false
+# The same, but for as long as the program runs.
+var _started_cold := false
 var _cache_marker := ""
 var dev := false:
 	set(value):
@@ -479,6 +481,7 @@ func _ready() -> void:
 			_cache_marker = path + ".ready"
 			var launched := floori(Time.get_unix_time_from_system() - Time.get_ticks_msec() * 0.001)
 			_first_start = not FileAccess.file_exists(_cache_marker) and (not FileAccess.file_exists(path) or FileAccess.get_modified_time(path) > launched)
+			_started_cold = _first_start
 			_boot("first_start=%s" % _first_start)
 			if _first_start:
 				first_draws = load(FIRST_DRAWS_PATH).new()
@@ -1308,6 +1311,8 @@ func _menu_step_once() -> void:
 			add_child(camp_morning)
 			camp_morning.setup(hub, self)
 			camp_morning.darkened.connect(_raise_first_park)
+			camp_morning.shown.connect(_boot.bind("dawn_first_picture"))
+			camp_morning.ended.connect(_boot.bind("dawn_end"))
 			# Play says that it starts until nobody sees it any more.
 			camp_morning.darkened.connect(screens.sync_play_waiting.bind(false, 1.0))
 			hub.guests.append(CAMP_ANSWERS)
@@ -2185,13 +2190,24 @@ func pick_pilot(index: int) -> void:
 	if launch_take.busy() or _pending_pilot >= 0 or morning_playing():
 		return
 	if not _opens_day():
+		_owe_day()
 		_take_off(index)
 		return
 	_open_day(index)
 
 
+# A computer's first start has enough to wait for, so it goes without. --dawn=on and --dawn=off decide it for a measurement.
 func _opens_day() -> bool:
-	return force_morning or (_take_live() and not launch_take.force_live)
+	var asked := AppShell.flag_value("--dawn=")
+	if asked != "":
+		return asked == "on"
+	return force_morning or (_take_live() and not launch_take.force_live and not _started_cold)
+
+
+# The first run of this save begins without its day on a computer's first start. The next start makes it up.
+func _owe_day() -> void:
+	if _started_cold and ctx.profile != null and not ctx.profile.began_a_run():
+		screens.ui_profile.mark_seen(DAY_OWED)
 
 
 func _open_day(index: int) -> void:
@@ -2333,6 +2349,7 @@ func launch_straight() -> void:
 	if def != null and _opens_day():
 		_open_day(flow.classes.find(def))
 		return
+	_owe_day()
 	_launch_known(_leave_menu.bind(def.id if def != null else ""))
 
 
