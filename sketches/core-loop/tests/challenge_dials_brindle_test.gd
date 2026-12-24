@@ -110,7 +110,7 @@ func _run() -> void:
 	_boss._cancel_hazards()
 	_boss._enter_phase(3)
 	_boss._charge = {"state": "run", "hazard": null, "from": Vector3.ZERO, "heading": Vector3.RIGHT, "length": 1.0, "into_wall": false, "travelled": 0.0}
-	_boss.on_struck(_boss.ship.hull_target() if _boss.ship.has_method("hull_target") else _boss.ship.hull, "ram", "", {"punch": 1.0e9, "plating": 0.0})
+	_boss.on_struck(_boss.ship.hull, "ram", "", {"punch": 1.0e9, "plating": 0.0})
 	_t.near("clash stun is CLASH_STUN x2", float(_boss._charge.get("timer", -1.0)), Rules.CLASH_STUN * 2.0)
 
 	# Period and combo: the rest before a charge, and a combo follow-up a warning gap after the lead.

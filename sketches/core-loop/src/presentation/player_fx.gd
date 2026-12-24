@@ -5,6 +5,7 @@ const Relay := preload("res://src/presentation/active_fx_relay.gd")
 const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
 const Palette := preload("res://src/core/palette.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
+const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const Parts := preload("res://src/build/parts.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Density := preload("res://src/presentation/density.gd")
@@ -1413,10 +1414,12 @@ render_mode unshaded, blend_add, depth_draw_never, cull_back;
 uniform vec4 rim : source_color = vec4(1.0, 0.62, 0.24, 1.0);
 uniform vec4 pilot : source_color = vec4(1.0);
 uniform float heat = 0.0;
+// 1 on a hand-built ball: a thin line of the heat colour on the edge, and no veil over the dark wall behind the pilot.
+uniform float tight = 0.0;
 void fragment() {
-	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.65);
-	vec3 hot = mix(rim.rgb, vec3(1.0, 0.98, 0.94), f * f);
-	ALBEDO = mix(hot, pilot.rgb, 0.22 * (1.0 - f)) * (f * 2.45 + 0.06) * heat;
+	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), mix(2.65, 8.0, tight));
+	vec3 hot = mix(rim.rgb, vec3(1.0, 0.98, 0.94), f * f * (1.0 - tight));
+	ALBEDO = mix(hot, pilot.rgb, 0.22 * (1.0 - f)) * (f * mix(2.45, 1.1, tight) + 0.06 * (1.0 - tight)) * heat;
 }
 """
 
@@ -1482,6 +1485,9 @@ func _draw_overdrive(delta: float) -> void:
 	var show_rim := lit > 0.01
 	if _rim.visible != show_rim:
 		_rim.visible = show_rim
+		var tight := CraftBall.worn_in(ctx)
+		_rim_mat.set_shader_parameter("tight", 1.0 if tight else 0.0)
+		_rim.scale = Vector3.ONE * (RIM_TIGHT_SCALE if tight else 1.0)
 	var ball: Vector3 = player.shown_position()
 	if show_rim:
 		_rim.global_position = ball
@@ -1520,6 +1526,7 @@ func _draw_overdrive(delta: float) -> void:
 
 
 const OVERDRIVE_RIM := Color(1.0, 0.62, 0.24)
+const RIM_TIGHT_SCALE := 0.96
 const SHELL_COLORS := [Color(0.45, 1.0, 0.75), Color(1.0, 0.72, 0.25), Color(1.0, 0.98, 0.92)]
 const SHELL_RIM := 0.7
 const BLAST_RING := Color(1.0, 0.97, 0.9)

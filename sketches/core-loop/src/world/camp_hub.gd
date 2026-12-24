@@ -84,6 +84,8 @@ signal pilot_quipped(speaker: String, row_id: String, words: String)
 var game
 var ball
 var camp_store
+# Features from the layers above, as files. Each is attached like those in FEATURES, after them.
+var guests: Array[String] = []
 var root: Node3D
 var built := false
 var walking := false
@@ -639,6 +641,8 @@ func build_a_little() -> bool:
 			_to_build.append(game.screens.prepare_camp_page)
 		for feature in FEATURES:
 			_to_build.append(feature.attach.bind(self))
+		for path in guests:
+			_to_build.append(func() -> void: load(path).attach(self))
 		_pieces_of_it = _to_build.size()
 	else:
 		# Three kilometres off nobody sees it, but the card prepares to draw whatever is shown.

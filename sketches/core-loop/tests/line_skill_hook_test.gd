@@ -195,7 +195,7 @@ func _run() -> void:
 	_player.kit.aim = {"state": Augments.AIM_NONE}
 	_player._press_harpoon()
 	var kept: bool = not _combat.line_load().is_empty() and not _player.kit.hooked
-	_player.chain.miss_left = 0.0
+	_player.kit.forget_press()
 	_bite(a)
 	_tick()
 	_t.check("12 a dry fire keeps the load", kept and _fired == [["line_drive", a.get_instance_id(), "body"]],

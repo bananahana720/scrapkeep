@@ -4,6 +4,7 @@ import path from "node:path";
 import { REPO_ROOT, isMain } from "./lib/cli.mjs";
 import { gitOptional } from "./lib/git.mjs";
 import { godotStateEnv, resolveGodotBinary } from "./lib/godot-runtime.mjs";
+import { claimState, KEEP_SWITCH, settleState } from "./lib/run-state.mjs";
 
 const root = REPO_ROOT;
 const sketch = path.join(root, "sketches/core-loop");
@@ -34,6 +35,7 @@ export function parseArgs(argv) {
     gate: false,
   };
   for (const arg of argv) {
+    if (arg === KEEP_SWITCH) continue;
     if (arg.startsWith("--pilots=")) {
       args.pilots = arg.slice(9).split(",").filter(Boolean);
       const unknown = args.pilots.filter((id) => !PILOTS.some((p) => p.id === id));
@@ -275,6 +277,7 @@ function gitVersion() {
 
 function runOne(spec, stateDir) {
   return new Promise((resolve) => {
+    claimState(stateDir);
     const child = spawn(spec.cmd, spec.argv, {
       cwd: root,
       env: godotStateEnv(stateDir, { baseEnv: process.env }),
@@ -285,8 +288,10 @@ function runOne(spec, stateDir) {
     const timer = setTimeout(() => child.kill("SIGKILL"), 15 * 60 * 1000);
     child.on("close", (code) => {
       clearTimeout(timer);
+      const row = parseRow(out);
+      settleState(stateDir, { ok: code === 0 && Boolean(row), text: out });
       resolve(
-        parseRow(out) ?? {
+        row ?? {
           error: `no row (exit ${code}): ${out
             .split("\n")
             .filter((l) => /ERROR/.test(l))

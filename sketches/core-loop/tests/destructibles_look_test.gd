@@ -7,6 +7,7 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Synth := preload("res://src/presentation/synth.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Context := preload("res://src/core/context.gd")
+const ImpactLook := preload("res://src/combat/impact_look.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 
 # Test F (design-v3/HEFT-DESTRUCTIBLES.md sections 4.1, 9 and 10.2), unit C: the look of a heft destructible.
@@ -60,6 +61,7 @@ func _run() -> void:
 	_colour_law_controls()
 	_sounds()
 	_module_sounds()
+	_flies_as_itself()
 	_braced()
 	_torn()
 	_build_warmth()
@@ -321,6 +323,26 @@ func _make(rows: Array, extra: Dictionary = {}) -> Node3D:
 	mod.finish_build()
 	mod.set_process(false)
 	return mod
+
+
+# A log or a stone, however heavy, throws pieces of itself: only metal throws riveted plates and sparks.
+func _flies_as_itself() -> void:
+	var stuffs := {"timber": ImpactLook.Form.SPLINTER, "masonry": ImpactLook.Form.RUBBLE, "rock": ImpactLook.Form.RUBBLE, "steel": ImpactLook.Form.SPARK}
+	for family: String in stuffs:
+		var thrown: Array = []
+		var rows := _rows(1, func(_i: int) -> int: return 4)
+		rows[0]["family"] = family
+		var mod := _make(rows, {"spray": func(_at: Vector3, _dir: Vector3, _power: float, finish: Dictionary) -> void: thrown.append(finish)})
+		mod.on_blast(Vector3(0.0, 2.0, 3.0), 60.0, "test", 1, 5)
+		t.check("%s bursts into its own stuff" % family, thrown.size() == 1 and thrown[0]["form"] == stuffs[family], str(thrown))
+		var shards: Array = mod.pool_nodes().filter(func(node: MeshInstance3D) -> bool: return node.visible and node.name.begins_with("Shard")).map(
+			func(node: MeshInstance3D) -> String: return node.mesh.get_meta("family"))
+		var own: String = {"timber": "wood", "steel": "steel"}.get(family, "masonry")
+		t.check("%s throws shards of %s" % [family, own], not shards.is_empty() and shards.all(func(one: String) -> bool: return one == own), str(shards))
+		if not thrown.is_empty() and family != "steel":
+			var dull: Color = thrown[0]["color"]
+			t.check("%s flies dull and in an earthen colour" % family, dull.s < 0.7 and dull.r > dull.b, str(dull))
+		mod.queue_free()
 
 
 func _module_sounds() -> void:

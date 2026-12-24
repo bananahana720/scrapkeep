@@ -431,6 +431,18 @@ func _check_mobile(rate: int) -> void:
 	view.step(delta)
 	rig.step(delta)
 	t.check("%d Hz no ghost cable on an unhooked landing" % rate, view.pop.visible and not view.cable.visible and not sparks.visible)
+	stub.kit.empty_way = Vector3.FORWARD
+	stub.kit.empty_reach = 46.0
+	stub.kit.empty_age = 0.25
+	view.step(delta)
+	rig.step(delta)
+	var head: Node3D = rig.head_node
+	var size := GrappleRig.size_of(head)
+	var wide := maxf(size.x, size.y) * head.scale.x / view.metres_per_px(head.global_position)
+	# With its jaws open it is wider than the 42 px it has at rest.
+	t.check("%d Hz a hook thrown at nothing is seen at the rope's end" % rate, wide > 34.0 and wide < 60.0 and head.global_position.is_equal_approx(view.cable_tip),
+		"%.1f px wide, %.1f m out" % [wide, view.cable_tip.distance_to(stub.shown_position())])
+	stub.kit.empty_age = -1.0
 	var start := Vector3(-8, 5, -10)
 	var finish := Vector3(8, 5, -10)
 	var chord := {"from": start, "to": finish, "width": 2.0, "color": Palette.TURQUOISE, "tick": 0.15, "period": 0.25}
