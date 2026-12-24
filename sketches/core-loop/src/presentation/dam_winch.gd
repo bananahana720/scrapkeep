@@ -326,12 +326,13 @@ func build(w) -> void:
 			piece.material_override = _face
 		elif piece.name.begins_with("Hand"):
 			piece.material_override = _iron
-	for flat in ["Lens_Front", "Lens_Back"]:
-		(clock.find_child(flat, true, false) as Node3D).visible = false
+	(clock.find_child("Lens_Back", true, false) as Node3D).visible = false
+	clock.find_child("Lens_Front", true, false).free()
 	# It comes out between the slats as they fold away.
 	_core.add_child(_eye)
 	_eye.position.z = -EYE_OUT
 	_eyes.append(_lamp_in(_eye, EYE_WIDE, _iron, _lens, _lens_tube))
+	_eyes[0].name = "Lens_Front"
 	_core.add_child(_shutter)
 	_headlamps()
 	var signals := _mount(_bar, SignalBox)
