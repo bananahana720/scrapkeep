@@ -6,6 +6,7 @@ extends SceneTree
 # that is thrown the same way without water, so slopes and rolling loss do not count.
 # --rate=60|90|120 and --park=dam|flume ride a part of it. --trace prints every throw.
 # PLANT --plant-old-pull -> [is never pushed against its way]
+# PLANT --plant-no-throw -> [is left alone while it rolls away]
 
 const Game := preload("res://src/game.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
@@ -17,16 +18,32 @@ const T := preload("res://tests/support/t.gd")
 
 # Where the balls lie, and whether they have their card.
 const PARKS := {
-	"dam": {"stage": 1, "lies": [[0.0, 500.0, false], [80.0, 520.0, true]]},
+	"dam": {"stage": 1, "lies": [[-80.0, 500.0, false], [60.0, 565.0, true]]},
 	"flume": {"stage": 2, "lies": [[215.0, 480.0, false], [215.0, 480.0, true]]},
+}
+# Balls that nobody throws, as [x, z, with its card, the seconds they took from the water's first push to the arches or into
+# the river when it still braked every ball].
+const RESTS := {
+	"dam": [[-80.0, 515.0, false, 16.9], [-20.0, 500.0, false, 7.9], [60.0, 605.0, false, 8.8], [60.0, 440.0, true, 12.2], [100.0, 560.0, true, 9.4]],
+	"flume": [[300.0, 400.0, false, 9.8], [315.0, 512.0, false, 8.1], [180.0, 464.0, true, 10.1], [225.0, 480.0, true, 6.4], [210.0, 528.0, true, 16.4]],
 }
 # In degrees from the way the water carries the ball.
 const WAYS := {"towards": 0.0, "slanting": 45.0, "across": 90.0, "away": 180.0}
 const SPEEDS := [5.0, 14.0, 20.0, 30.0]
+# A ball the water has carried for a while already, and how it is thrown then.
+const CARRIED_S := 1.5
+const CARRIED := [["away", 5.0], ["away", 14.0], ["across", 14.0], ["towards", 20.0]]
 const THROWN_S := 5.0
-# The twins are compared while they are this close together: further apart they roll over other ground.
+# The game waits 20 s before the water takes a ball. The game's own ball lies that long, the others only this long.
+const LIES_S := 1.0
+# The twins are compared while they are this close together and neither has hit what the other has not.
 const TOGETHER_M := 4.0
+const HIT_MPS := 1.0
+# Half the row of arches, and a ball beside it.
+const ROW_M := 20.0
 const LOST_MPS := 0.3
+# How far the way of a fast slanting ball bends towards the water's own, against its twin.
+const BENDS_DEG := 2.0
 # Below this speed a ball counts as lying still, and the water may turn it round.
 const ROLLS_MPS := 1.5
 
@@ -79,8 +96,11 @@ func _run() -> void:
 			rates = [int(arg.trim_prefix("--rate="))]
 		elif arg.begins_with("--park="):
 			parks = [arg.trim_prefix("--park=")]
+	# The pull as it was: toward the water's own velocity, whatever the ball brings.
 	if T.plant_active("--plant-old-pull"):
-		_plant_old_pull()
+		_plant("	var speed := flat.length()\n", "	var speed := flat.length()\n	if speed >= 0.0:\n		return ((to * 1.5).limit_length(FETCH_MPS) - flat).limit_length(FETCH_ACCEL)\n")
+	if T.plant_active("--plant-no-throw"):
+		_plant("jolt.length() > JOLT_MPS", "jolt.length() > 1.0e9")
 	game = Game.new()
 	game.test_mode = true
 	game.table = "park"
@@ -99,12 +119,10 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# The pull as it was: toward the water's own velocity, whatever the ball brings.
-func _plant_old_pull() -> void:
+func _plant(line: String, instead: String) -> void:
 	var script: GDScript = load("res://src/world/park/dam_ride.gd")
-	var line := "	var speed := flat.length()\n"
-	t.check("the planted line is there", script.source_code.count(line) == 1)
-	script.source_code = script.source_code.replace(line, line + "	if speed >= 0.0:\n		return ((to * 1.5).limit_length(water[0]) - flat).limit_length(water[1])\n")
+	t.check("the planted line is there", script.source_code.count(line) == 1, line)
+	script.source_code = script.source_code.replace(line, instead)
 	t.check("the planted script loads", script.reload() == OK)
 
 
@@ -125,73 +143,150 @@ func _throws(park: String) -> void:
 		await physics_frame
 	game.flow.unseal()
 	var terrain = game.ctx.terrain
-	var aside: Vector3 = terrain.spawn_point(PARKS[park].stage)
+	var lies: Array = PARKS[park].lies
+	var bed: Vector3 = terrain.drop_point(lies[0][0], lies[0][1], game.player.tuning.RADIUS + 0.05)
+	game.player.reset_to(bed)
 	for i in 10 * hz:
-		game.player.reset_to(aside)
 		await physics_frame
 		if not offers.is_empty():
 			break
 	if not t.check("%s %d Hz shows its arches" % [park, hz], offers.size() == 3, str(offers.size())):
 		return
 	var throws: Array = []
-	for lies: Array in PARKS[park].lies:
-		var at: Vector3 = terrain.drop_point(lies[0], lies[1], game.player.tuning.RADIUS + 0.05)
+	for spot: Array in lies:
+		var at: Vector3 = terrain.drop_point(spot[0], spot[1], game.player.tuning.RADIUS + 0.05)
+		var kinds: Array = CARRIED.map(func(kind: Array) -> Array: return kind + [CARRIED_S])
 		for way: String in WAYS:
 			for mps: float in SPEEDS:
-				var ball := Watched.new(_ball(at))
-				var ride = terrain.map().exit_ride(null, ball.tuning.f("cruise"), terrain.entry_heading(2), Callable(terrain, "height"))
-				throws.append({"ball": ball, "twin": _ball(at), "ride": ride, "card": lies[2], "way": way, "mps": mps,
-					"thrown": -1, "worst": 0.0, "bent": 0.0, "less": 0.0, "together": 0, "pushes": 0, "at": at, "rode": false,
-					"away_push": 0.0, "faster": 0.0})
-	for i in int((DamRide.STILL + 20.0 + 4.0 + THROWN_S) * hz):
-		game.player.reset_to(aside)
+				kinds.append([way, mps, 0.0])
+		for kind: Array in kinds:
+			throws.append(_throw(_ball(at), _ball(at), _water(), spot[2], kind[0], kind[1], kind[2]))
+	# The game's own ball, with the ride that the game itself runs.
+	var own := _throw(game.player, _ball(bed), null, false, "slanting", 20.0, 0.0)
+	throws.append(own)
+	var rests: Array = []
+	for spot: Array in RESTS[park]:
+		var lies_at: Vector3 = terrain.drop_point(spot[0], spot[1], game.player.tuning.RADIUS + 0.05)
+		rests.append({"ball": Watched.new(_ball(lies_at)), "ride": _water(), "spot": spot, "taken": -1, "came": -1, "past": INF})
+	for i in int((DamRide.STILL + 20.0 + THROWN_S + 1.0) * hz):
+		if i < (DamRide.STILL + 20.0) * hz:
+			game.player.reset_to(bed)
 		for throw: Dictionary in throws:
-			_step(throw, i)
+			if not throw.done:
+				_step(throw, i)
+		for rest: Dictionary in rests:
+			if rest.came < 0:
+				_rest(rest, i)
 		await physics_frame
+		# Off the way out again, or the game goes on into the next park.
+		if own.done:
+			game.player.reset_to(bed)
+			break
 	for throw: Dictionary in throws:
-		_judge("%s %d Hz %s, thrown %s at %.0f m/s" % [park, hz, "with its card" if throw.card else "before the arches", throw.way, throw.mps], throw)
-		throw.ball.ball.free()
+		_judge("%s %d Hz %s%s, thrown %s at %.0f m/s" % [park, hz, "the game's own ball " if throw.ride == null else "", "with its card" if throw.card else "before the arches",
+			throw.way + (" on its way" if throw.carried > 0.0 else ""), throw.mps], throw)
+		if throw.ride != null:
+			throw.ball.ball.free()
 		throw.twin.free()
+	for rest: Dictionary in rests:
+		var took: float = float(rest.came - rest.taken) / hz
+		t.check("%s %d Hz a ball at rest at %s %s arrives as soon as before" % [park, hz, rest.spot.slice(0, 2), "with its card" if rest.spot[2] else "before the arches"],
+			rest.taken >= 0 and rest.came >= 0 and took <= rest.spot[3], "%.1f s of %.1f, at %.0v" % [took, rest.spot[3], rest.ball.shown_position()])
+		rest.ball.ball.free()
 
 
+func _water():
+	var terrain = game.ctx.terrain
+	var ride = terrain.map().exit_ride(null, game.player.tuning.f("cruise"), terrain.entry_heading(2), Callable(terrain, "height"))
+	ride.pickup = LIES_S
+	return ride
+
+
+func _throw(ball, twin: PlayerBall, ride, card: bool, way: String, mps: float, carried: float) -> Dictionary:
+	return {"ball": Watched.new(ball), "twin": twin, "ride": ride, "card": card, "way": way, "mps": mps, "carried": carried, "done": false, "since": -1,
+		"taken": -1, "goal": Vector3.ZERO, "was": Vector3.ZERO, "twin_was": Vector3.ZERO, "level": true, "against": 0.0, "nudged": 0.0,
+		"away_s": 0.0, "slower": 0.0, "hurried": 0.0, "bends": 0.0, "together_s": 0.0}
+
+
+# One tick of a ball that nobody throws.
+func _rest(rest: Dictionary, tick: int) -> void:
+	rest.ball.pushed = Vector3.ZERO
+	rest.ride.step(1.0 / hz, rest.ball, offers, rest.spot[2])
+	if rest.taken < 0 and rest.ball.pushed != Vector3.ZERO:
+		rest.taken = tick
+	var from: Vector3 = rest.ball.shown_position() - offers[1].at
+	var was: float = rest.past
+	rest.past = from.dot(offers[1].facing)
+	if rest.ride.carrying() if rest.spot[2] else was < 0.0 and rest.past >= 0.0 and absf(from.dot(offers[1].facing.cross(Vector3.UP))) < ROW_M:
+		rest.came = tick
+		rest.ball.ball.set_frozen(true)
+
+
+# Whether the river itself has the ball: on its way out, or in the shallow water before the Dam. Its current is another
+# force than the one that fetches a ball.
+func _in_river(ride, at: Vector3) -> bool:
+	var from: Vector3 = at - ride.foot
+	return ride.carrying() or ride.profile != "channel" and from.z >= DamRide.APRON and absf(from.x) <= ride.half_width_at(from.z) + game.player.tuning.RADIUS
+
+
+# One tick of one ball: it lies until the water takes it, is thrown, and rolls until the river has it or it lies again.
 func _step(throw: Dictionary, tick: int) -> void:
 	var ball: Watched = throw.ball
-	if throw.rode:
-		return
 	var v: Vector3 = ball.state.velocity
 	var flat := Vector3(v.x, 0.0, v.z)
 	ball.pushed = Vector3.ZERO
-	throw.ride.step(1.0 / hz, ball, offers, throw.card)
-	# From here on the river has it.
-	throw.rode = throw.ride.carrying()
-	if throw.thrown < 0:
-		if ball.pushed == Vector3.ZERO:
+	if throw.ride != null:
+		throw.ride.step(1.0 / hz, ball, offers, throw.card)
+	if throw.since < 0:
+		var push := ball.pushed if throw.ride != null else (flat if flat.length() > 0.5 else Vector3.ZERO)
+		if push != Vector3.ZERO and throw.taken < 0:
+			throw.taken = tick
+		if throw.taken < 0 or tick - throw.taken < throw.carried * hz:
 			return
-		throw.thrown = tick
-		var way: Vector3 = Vector3(ball.pushed.x, 0.0, ball.pushed.z).normalized()
-		throw.goal = way
-		var out: Vector3 = way.rotated(Vector3.UP, deg_to_rad(WAYS[throw.way])) * throw.mps
-		throw.at = ball.shown_position()
-		ball.ball.reset_to(throw.at, out)
-		throw.twin.reset_to(throw.at, out)
+		throw.since = tick
+		throw.goal = Vector3(push.x, 0.0, push.z).normalized() if throw.carried == 0.0 else flat.normalized()
+		var out: Vector3 = throw.goal.rotated(Vector3.UP, deg_to_rad(WAYS[throw.way])) * throw.mps
+		var at: Vector3 = ball.shown_position()
+		ball.ball.reset_to(at, out)
+		throw.twin.reset_to(at, out)
+		throw.was = out
+		throw.twin_was = out
 		return
-	if throw.rode or tick - throw.thrown > THROWN_S * hz:
+	var rolls: int = tick - throw.since
+	if rolls < 2:
 		return
-	if T.plant_active("--trace") and (tick - throw.thrown) % (hz / 2) == 0:
-		print("  %s %.0f %s: %.1v %.1v push %.1v twin %.1v %.1f" % [throw.way, throw.mps, throw.card, ball.shown_position(), v, ball.pushed, throw.twin.shown_position(), throw.twin.state.velocity.length()])
-	if ball.pushed != Vector3.ZERO:
-		throw.pushes += 1
-	if flat.length() >= ROLLS_MPS and tick - throw.thrown > 1:
-		throw.worst = minf(throw.worst, ball.pushed.dot(flat.normalized()))
-		if throw.way == "away":
-			throw.away_push = maxf(throw.away_push, ball.pushed.length())
-	var twin = throw.twin
-	if tick - throw.thrown > 1 and ball.shown_position().distance_to(twin.shown_position()) < TOGETHER_M:
-		throw.together += 1
-		throw.less = maxf(throw.less, twin.state.velocity.length() - v.length())
-		throw.faster = maxf(throw.faster, v.length() - twin.state.velocity.length())
+	if flat.length() < ROLLS_MPS or rolls > THROWN_S * hz or throw.ride != null and _in_river(throw.ride, ball.shown_position()):
+		throw.done = true
+		if throw.ride != null:
+			ball.ball.set_frozen(true)
+		throw.twin.set_frozen(true)
+		return
+	throw.against = minf(throw.against, ball.pushed.dot(flat.normalized()))
+	if flat.length() >= DamRide.FETCH_MPS:
+		throw.hurried = maxf(throw.hurried, ball.pushed.dot(flat.normalized()))
+	if flat.normalized().dot(throw.goal) < -0.7:
+		throw.away_s += 1.0 / hz
+		throw.nudged = maxf(throw.nudged, ball.pushed.length())
+	var twin_v: Vector3 = throw.twin.state.velocity
+	throw.level = throw.level and (v - throw.was).distance_to(twin_v - throw.twin_was) < HIT_MPS \
+		and ball.shown_position().distance_to(throw.twin.shown_position()) < TOGETHER_M
+	throw.was = v
+	throw.twin_was = twin_v
+	if throw.level:
+		throw.together_s += 1.0 / hz
+		throw.slower = maxf(throw.slower, twin_v.length() - v.length())
+		throw.bends = rad_to_deg(Vector3(twin_v.x, 0.0, twin_v.z).angle_to(throw.goal) - flat.angle_to(throw.goal))
+	if T.plant_active("--trace") and rolls % (hz / 2) == 0:
+		print("  %s %.0f: %.1v %.1v pushed %.1v, twin %.1v %.1v" % [throw.way, throw.mps, ball.shown_position(), v, ball.pushed, throw.twin.shown_position(), twin_v])
 
 
 func _judge(label: String, throw: Dictionary) -> void:
-	print("RIVER %s: %d pushes, worst along %.2f, slower than its twin by %.2f, faster by %.2f, together %.1f s, %s" % [label, throw.pushes, throw.worst, throw.less, throw.faster,
-		float(throw.together) / hz, "rides" if throw.rode else "rolls"])
+	if not t.check(label + " is taken from rest and rolls beside its twin", throw.since >= 0 and throw.together_s >= 0.4, "%.1f s" % throw.together_s):
+		return
+	if throw.ride != null:
+		t.check(label + " is never pushed against its way", throw.against >= -0.01, "%.2f m/s2" % throw.against)
+	t.check(label + " is never slower than without water", throw.slower <= LOST_MPS, "%.2f m/s" % throw.slower)
+	if throw.way == "away":
+		t.check(label + " is left alone while it rolls away", throw.away_s > 0.4 and throw.nudged == 0.0, "%.2f m/s2 at most in %.1f s" % [throw.nudged, throw.away_s])
+	if throw.way == "slanting" and throw.mps >= 20.0:
+		t.check(label + " is turned to the way out and not hurried", throw.bends >= BENDS_DEG and throw.hurried <= 0.01, "%.1f degrees, %.2f m/s2" % [throw.bends, throw.hurried])

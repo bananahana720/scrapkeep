@@ -26,6 +26,9 @@ var objective := ""
 var _ground := Callable()
 var _idle := 0.0
 var _collecting := false
+# Whether the ball rolls on a throw. If not, all its motion is the water's own, and the water holds it on a bank.
+var _thrown := false
+var _was_v := Vector3.ZERO
 var _climbed := false
 var _entered := false
 var _run_up := false
@@ -64,13 +67,17 @@ const BESIDE_M := 60.0
 const DRY_S := 3.0
 const VEIL_S := 0.8
 const SLOW_MPS := 5.0
-# How the water fetches a ball to where it carries it, as [its speed, its hardest push]: along a channel, and over a yard.
-const DRIFT := [14.0, 16.0]
-const HAUL := [10.0, 9.0]
+# How the water fetches a ball in either park: its speed, and its hardest push.
+const FETCH_MPS := 14.0
+const FETCH_ACCEL := 16.0
 # It runs slower over this last stretch before its goal.
 const EASE_M := 6.5
-# A ball rolling the other way is left alone until it is slower than this.
+# A ball thrown the other way is left alone until it is slower than this.
 const LETS_ROLL_MPS := 1.5
+# A change of speed this big in one step is a throw or a hit on something solid. The water and a slope take many steps. What
+# is solid gives back no more than this share of the speed it takes.
+const JOLT_MPS := 4.0
+const BOUNCE := 0.35
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -181,6 +188,8 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 	var gravity: float = player.tuning.f("gravity")
 	if is_instance_valid(_rig):
 		_rig.reflect_surge(foot + pos, v)
+	_thrown = Vector2(v.x, v.z).length() >= LETS_ROLL_MPS and (_thrown or is_throw(_was_v, v))
+	_was_v = v
 	if player.intent.move.length_squared() >= 0.02 or player.intent.brake_held:
 		_idle = 0.0
 		_collecting = false
@@ -209,7 +218,7 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 			var to: Vector3 = gate.at - foot - pos
 			to.y = 0.0
 			if profile == "channel":
-				player.add_external_accel(fetch(to, v, DRIFT))
+				player.add_external_accel(fetch(to, v, _thrown))
 				return false
 			# Come around to the yard side, then cross toward the spillway.
 			var ahead := to.dot(gate.facing)
@@ -363,24 +372,31 @@ func _step_channel(pos: Vector3, v: Vector3, player) -> bool:
 
 
 func _push_toward(player, to: Vector3, v: Vector3) -> void:
-	player.add_external_accel(fetch(to, v, HAUL))
+	player.add_external_accel(fetch(to, v, _thrown))
 
 
-# The push on a ball that rolls at `v` and has `to` ahead of it as its goal. It never slows a rolling ball: one as fast as
-# the water or faster is only turned, and keeps its speed.
-static func fetch(to: Vector3, v: Vector3, water: Array) -> Vector3:
+# Whether the ball was thrown in the step that turned `was` into `v`, and did not just hit something.
+static func is_throw(was: Vector3, v: Vector3) -> bool:
+	var jolt := v - was
+	return jolt.length() > JOLT_MPS and v.dot(jolt) > -BOUNCE * was.dot(jolt)
+
+
+# The push on a ball that rolls at `v` and has `to` ahead of it as its goal. It never slows a ball that was thrown or is
+# faster than the water: it only turns it, and lets it roll if it goes the other way.
+static func fetch(to: Vector3, v: Vector3, thrown: bool) -> Vector3:
 	var flat := Vector3(v.x, 0.0, v.z)
 	var speed := flat.length()
 	var way := Vector3(to.x, 0.0, to.z)
-	var runs := minf(1.0, way.length() / EASE_M) * float(water[0])
+	var runs := minf(1.0, way.length() / EASE_M) * FETCH_MPS
 	way = way.normalized()
-	if speed < LETS_ROLL_MPS:
-		return (way * runs - flat).limit_length(water[1])
-	if flat.dot(way) < 0.0:
+	var away := flat.dot(way) < 0.0
+	if speed < LETS_ROLL_MPS or away and not thrown and speed <= FETCH_MPS:
+		return (way * runs - flat).limit_length(FETCH_ACCEL)
+	if away:
 		return Vector3.ZERO
 	var on := flat / speed
 	var drift := way * maxf(runs, speed) - flat
-	return (drift.slide(on) + on * maxf(0.0, drift.dot(on))).limit_length(water[1])
+	return (drift.slide(on) + on * maxf(0.0, drift.dot(on))).limit_length(FETCH_ACCEL)
 
 
 func current(p: Vector3, v: Vector3, gravity: float) -> Vector3:
