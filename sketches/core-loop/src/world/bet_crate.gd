@@ -247,7 +247,7 @@ func _feel_ball(delta: float) -> void:
 func _answer(ball: Vector3, velocity: Vector3, share: float) -> void:
 	var presentation = ctx.root.get("presentation") if ctx.get("root") != null else null
 	if presentation != null and presentation.get("juice") != null:
-		presentation.juice.on_prop_kicked(ball.lerp(global_position + Vector3.UP * 0.9, 0.5), "shove", share * Shoved.FULL_SPEED, ["machine"])
+		presentation.juice.on_prop_kicked(ball.lerp(global_position + Vector3.UP * 0.9, 0.5), "shove", share * Shoved.FULL_SPEED, "iron")
 	var push := global_basis.inverse() * velocity
 	for lean in _leans:
 		lean.knock(push, share)
