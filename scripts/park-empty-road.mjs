@@ -442,8 +442,15 @@ export function emptyStretches(samples, things, longer = EMPTY_M) {
       const inside = samples.filter((s) => s.along >= from.along && s.along < last.along);
       const air = inside.filter((s) => s.air).length / Math.max(1, inside.length);
       const length = last.along - from.along;
-      const path = [...inside.filter((_, i) => i % PATH_EVERY === 0), last].map((s) => s.at);
-      out.push({ length, from: from.along, start: from.at, end: last.at, air_m: length * air, path });
+      const trail = [...inside.filter((_, i) => i % PATH_EVERY === 0), last].map((s) => s.at);
+      out.push({
+        length,
+        from: from.along,
+        start: from.at,
+        end: last.at,
+        air_m: length * air,
+        trail,
+      });
     }
     from = null;
   };
