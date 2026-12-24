@@ -16,8 +16,21 @@ const AceStub := preload("res://tests/support/ace_stub.gd")
 
 class Guard extends Node3D:
 	var chunks := 4
+	var kind := "warden"
+
+	func fight() -> String:
+		return "posture"
+
+	func posture() -> float:
+		return 0.0
+
+	func judge_hit(_kind: String, _punch: float, _smash: bool, _tier: int) -> Dictionary:
+		return {}
 
 	func chunks_left() -> int:
+		return chunks
+
+	func phase_chunks_left() -> int:
 		return chunks
 
 	func glances() -> int:
