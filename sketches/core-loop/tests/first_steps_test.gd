@@ -341,7 +341,8 @@ func _starting_part(lessons) -> void:
 	gate.step(gate.FIND_HOLD)
 	kit.advance(0.01)
 	_report("and none slips in between Drive and the crew's first frame",
-		not lessons.drive_leads() and crew.reading() and kit.view.card.is_empty(), "crew %.3f, showing %s" % [crew.clock, gate.showing()])
+		not lessons.drive_leads() and crew.playing and kit.view.card.is_empty(), "crew %s %.3f, showing %s" % [crew.playing, crew.clock, gate.showing()])
+	_report("a first run's opening has no ticket and holds the card for nothing", not crew.reading() and not gate.holds("flourish"), "showing '%s'" % gate.showing())
 	crew.stop_all()
 	gate.step(gate.FIND_HOLD)
 	kit.advance(0.01)
