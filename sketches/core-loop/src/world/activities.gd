@@ -269,6 +269,8 @@ class Site extends Node3D:
 	var pack: Array = []
 	var brute
 	var wall: Node3D
+	var back_wall: StaticBody3D
+	var shell: MeshInstance3D
 	var pedestal := Vector3.ZERO
 	var pending_drop := Vector3.INF
 	var pickup: Node3D
@@ -709,6 +711,7 @@ func _stand_over(s: Site, over: Dictionary) -> void:
 	if s.wall != null:
 		s.wall.position += Vector3.DOWN * 400.0
 		s.wall.visible = false
+		_open_back_wall(s)
 		if s.has_meta("front_state"):
 			SecretFronts.stand_open(s, s.get_meta("front_state"))
 	if s.stake_post != null:
@@ -1293,6 +1296,9 @@ func _build_site(id: String, at: Vector2, spec: Dictionary) -> Site:
 	if BARS.has(spec.get("bar", "")):
 		s.rule = s.rule.duplicate(true)
 		s.rule["bar_tier"] = BARS[spec["bar"]]
+	if bool(spec.get("through", false)):
+		s.rule = s.rule.duplicate(true)
+		s.rule["through"] = true
 	if spec.get("extra", "") == "card_2":
 		s.set_meta("extra", String(spec.get("row", id)))
 	s.name = "Activity_" + id
@@ -1535,6 +1541,7 @@ func _model_cache(s: Site) -> bool:
 	var shell := CrackedCache.model_part("CacheShell", s)
 	if shell == null:
 		return false
+	s.shell = shell
 	var tall := WALL_HEIGHT + WALL_SINK
 	var mid := tall * 0.5 - WALL_SINK
 	var rise := tall / (CrackedCache.HEIGHT + CrackedCache.SINK)
@@ -1547,7 +1554,7 @@ func _model_cache(s: Site) -> bool:
 	panel.transform = Transform3D(Basis.from_scale(Vector3(1.0, rise, 1.0)) * panel.basis, Vector3.ZERO)
 	for side in [-1.0, 1.0]:
 		_wall_body(s, Vector3(1.0, tall, WALL_DEPTH), Vector3(side * (WALL_HALF_W + 0.5), mid, -WALL_DEPTH * 0.5))
-	_wall_body(s, Vector3(WALL_HALF_W * 2.0 + 2.0, tall, 1.0), Vector3(0.0, mid, -WALL_DEPTH - 0.5))
+	s.back_wall = _wall_body(s, Vector3(WALL_HALF_W * 2.0 + 2.0, tall, 1.0), Vector3(0.0, mid, -WALL_DEPTH - 0.5))
 	var pedestal := CrackedCache.model_part("CachePedestal", s)
 	pedestal.position = s.to_local(s.pedestal)
 	pedestal.material_overlay = s.fired_glow
@@ -1566,7 +1573,7 @@ func _greybox_cache(s: Site) -> void:
 		crack.rotation.z = 0.5 - k * 0.45
 	for side in [-1.0, 1.0]:
 		_mesh_box(s, Vector3(1.0, tall, WALL_DEPTH), Vector3(side * (WALL_HALF_W + 0.5), mid, -WALL_DEPTH * 0.5), concrete, true)
-	_mesh_box(s, Vector3(WALL_HALF_W * 2.0 + 2.0, tall, 1.0), Vector3(0.0, mid, -WALL_DEPTH - 0.5), concrete, true)
+	s.back_wall = _mesh_box(s, Vector3(WALL_HALF_W * 2.0 + 2.0, tall, 1.0), Vector3(0.0, mid, -WALL_DEPTH - 0.5), concrete, true)
 	var pedestal := _mesh_cylinder(s, 0.8, 0.6, s.to_local(s.pedestal) + Vector3.UP * 0.3, _solid(Palette.CHARCOAL))
 	load("res://src/presentation/spillway_scenery.gd").dress_props(s, s.view)
 	pedestal.material_overlay = s.fired_glow
@@ -3091,11 +3098,25 @@ func _slammed(at: Vector3, strength: float) -> void:
 			_break_wall(s)
 
 
+func _open_back_wall(s: Site) -> void:
+	if not bool(s.rule.get("through", false)):
+		return
+	if s.back_wall != null and s.back_wall.visible:
+		s.back_wall.position += Vector3.DOWN * 400.0
+		s.back_wall.visible = false
+		s.back_wall.collision_layer = 0
+	if s.shell != null:
+		var idx := s.shell.find_blend_shape_by_name("Open")
+		if idx >= 0:
+			s.shell.set_blend_shape_value(idx, 1.0)
+
+
 func _break_wall(s: Site) -> void:
 	if s.done:
 		return
 	s.wall.position += Vector3.DOWN * 400.0
 	s.wall.visible = false
+	_open_back_wall(s)
 	if s.has_meta("front_state"):
 		var rolling: bool = ctx != null and ctx.player != null and ctx.player.state != null
 		var ball_v: Vector3 = ctx.player.state.velocity if rolling else Vector3.ZERO
