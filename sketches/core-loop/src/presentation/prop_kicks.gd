@@ -28,6 +28,7 @@ const TIP_THIN_M := 1.45
 # So much longer than thin, and it can only fall over the thin side.
 const TIP_FLAT := 1.3
 const TIP_CLAP_S := 0.22
+const LEAN_MAX := 0.7
 # How far a heavy thing gives, and how far it may ever be from its place.
 const KNOCK_PER_SPEED := 0.012
 const KNOCK_MAX_M := 0.3
@@ -335,7 +336,7 @@ func _run(id: int, delta: float, height: Callable) -> bool:
 			# The hit throws it over, so it is fast from the start.
 			var down := pow(share, 1.3)
 			var clap := TIP_CLAP * sin(PI * minf((t - fall_s) / TIP_CLAP_S, 1.0)) if t > fall_s else 0.0
-			xf = _laid(prop, move, (down - clap) * _lying_angle(prop, move, height), height)
+			xf = _laid(prop, move, (down - clap) * _lying_angle(prop, move, height), down, height)
 			done = t >= fall_s + TIP_CLAP_S
 			if done:
 				# From now on it lies, and the next hit pushes it along.
@@ -373,10 +374,20 @@ func _lying_angle(prop: Dictionary, move: Dictionary, height: Callable) -> float
 	return clampf(PI * 0.5 - up, PI * 0.35, PI * 0.65)
 
 
-# Turned by `angle` about its foot, and lifted until its lowest point is on the ground.
-func _laid(prop: Dictionary, move: Dictionary, angle: float, height: Callable) -> Transform3D:
+# How far the ground rises along its long side. A wide board lies down on the slope and leaves no end in the air.
+func _side_lean(prop: Dictionary, move: Dictionary, height: Callable) -> float:
+	var foot: Vector3 = (move["from"] as Transform3D).origin
+	var size: Vector3 = (move["from"] as Transform3D).basis.get_scale() * (prop["box"] as AABB).size
+	var half := maxf(maxf(size.x, size.z) * 0.5, 0.5)
+	var end := (move["axis"] as Vector3) * half
+	var rise: float = height.call(foot.x + end.x, foot.z + end.z) - height.call(foot.x - end.x, foot.z - end.z)
+	return clampf(atan2(rise, half * 2.0), -LEAN_MAX, LEAN_MAX)
+
+
+# Turned by `angle` about its foot, by `share` onto the slope beside it, and lifted until its lowest point is on the ground.
+func _laid(prop: Dictionary, move: Dictionary, angle: float, share: float, height: Callable) -> Transform3D:
 	var from: Transform3D = move["from"]
-	var turn := Basis(move["axis"] as Vector3, angle)
+	var turn := Basis(move["push"] as Vector3, _side_lean(prop, move, height) * share) * Basis(move["axis"] as Vector3, angle)
 	var box: AABB = prop["box"]
 	var least := 0.0
 	for i in 8 if box.has_volume() else 0:

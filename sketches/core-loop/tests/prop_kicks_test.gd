@@ -1,5 +1,9 @@
 extends SceneTree
 
+# PLANT --plant-level-board -> [park_dam: every post and board lies flat on the ground after a hit]
+# PLANT --plant-on-edge -> [park_crown: every post and board lies flat on the ground after a hit]
+# PLANT --plant-wander -> [knock: hit again and again it stays at its place, standing]
+
 const T := preload("res://tests/support/t.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
 const PropKicks := preload("res://src/presentation/prop_kicks.gd")
@@ -17,6 +21,11 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 # under KICK_SPEED moves nothing. In every park each of them has a stuff, a way to go and a sound. Evidence limit: transforms in a headless run, not the look, which needs the PC.
 
 const RADIUS := 1.0
+const PLANTS := {
+	"--plant-level-board": ["const LEAN_MAX := 0.7\n", "const LEAN_MAX := 0.0\n"],
+	"--plant-on-edge": ["	if maxf(size.x, size.z) < TIP_FLAT", "	if true or maxf(size.x, size.z) < TIP_FLAT"],
+	"--plant-wander": ["const KNOCK_FAR_M := 0.9\n", "const KNOCK_FAR_M := 90.0\n"],
+}
 
 var t := T.new("prop_kicks_test")
 
@@ -35,6 +44,17 @@ func _run() -> void:
 	quit(t.verdict())
 
 
+func _kicks():
+	for flag: String in PLANTS:
+		if T.plant_active(flag):
+			var planted := GDScript.new()
+			var code := (PropKicks as GDScript).source_code
+			planted.source_code = code.replace(PLANTS[flag][0], PLANTS[flag][1])
+			t.check("the plant is in the script", planted.source_code != code and planted.reload() == OK)
+			return planted.new()
+	return PropKicks.new()
+
+
 func _park(id: String, seen: Dictionary) -> void:
 	var world := ParkProps.world_for(id)
 	var file := ParkProps.load_json(ParkProps.FILE_DIR + id + ".json")
@@ -46,7 +66,7 @@ func _park(id: String, seen: Dictionary) -> void:
 	var views: Array = []
 	_collect(built, views)
 	var eligible: Callable = ParkProps.kickable
-	var kicks := PropKicks.new()
+	var kicks = _kicks()
 	kicks.index(list, eligible, views)
 	var ground: Callable = world["ground"]
 	var height := func(x: float, z: float) -> float: return (ground.call(x, z, 0.0) as Vector3).y
@@ -77,12 +97,12 @@ func _park(id: String, seen: Dictionary) -> void:
 	built.free()
 
 
-func _hit(kicks: PropKicks, id: int, mode: String, height: Callable) -> void:
+func _hit(kicks, id: int, mode: String, height: Callable) -> void:
 	var from: Transform3D = kicks.base_of(id)
 	var at := from.origin
-	var slow := kicks.step(1.0 / 90.0, at + Vector3.UP * RADIUS, Vector3(3, 0, 0), RADIUS, height)
+	var slow: Array = kicks.step(1.0 / 90.0, at + Vector3.UP * RADIUS, Vector3(3, 0, 0), RADIUS, height)
 	t.check("%s: a ball under KICK_SPEED moves nothing" % mode, slow.is_empty() and kicks.live_count() == 0, "%d kicks" % slow.size())
-	var got := kicks.step(1.0 / 90.0, at + Vector3.UP * RADIUS, Vector3(14, 0, 0), RADIUS, height)
+	var got: Array = kicks.step(1.0 / 90.0, at + Vector3.UP * RADIUS, Vector3(14, 0, 0), RADIUS, height)
 	var said := got.filter(func(k: Dictionary) -> bool: return k["mode"] == mode)
 	t.check("%s: a ball at 14 m/s is answered in the same step, by its stuff" % mode, not said.is_empty() and said[0]["stuff"] in PropGoods.STUFFS, str(got))
 	var frames := _rest(kicks, height)
@@ -109,35 +129,38 @@ func _hit(kicks: PropKicks, id: int, mode: String, height: Callable) -> void:
 				kicks.step(1.0 / 90.0, kicks.base_of(id).origin + Vector3.UP * RADIUS, Vector3(24, 0, 0), RADIUS, height)
 				_rest(kicks, height)
 			var far: Vector3 = kicks.base_of(id).origin - at
-			t.check("knock: hit again and again it stays at its place, standing", Vector2(far.x, far.z).length() <= PropKicks.KNOCK_FAR_M + 0.01
+			t.check("knock: hit again and again it stays at its place, standing", Vector2(far.x, far.z).length() <= 1.0
 				and kicks.base_of(id).basis.is_equal_approx(from.basis), "%.2f m" % far.length())
 		"swing", "still":
 			t.check("%s: it is where it stood" % mode, rest.is_equal_approx(from), "%.3f m off" % moved)
 
 
 # Every post and board of the park goes over flat: nothing of it stands on edge, hangs in the air or sinks.
-func _all_tip(id: String, kicks: PropKicks, height: Callable) -> void:
+func _all_tip(id: String, kicks, height: Callable) -> void:
 	var bad := []
 	var tipped := 0
 	for one in kicks.count():
 		if kicks.mode_at(one) != "tip":
 			continue
 		tipped += 1
-		var from := kicks.base_of(one)
+		var from: Transform3D = kicks.base_of(one)
 		for k in 4:
 			if kicks.mode_at(one) == "tip":
 				kicks.step(1.0 / 90.0, from.origin + Vector3.UP * RADIUS, Vector3(14, 0, 0).rotated(Vector3.UP, tipped * 0.7), RADIUS, height)
 				_rest(kicks, height)
-		var rest := kicks.base_of(one)
+		var rest: Transform3D = kicks.base_of(one)
 		var box: AABB = (kicks.copies_of(one)[0][0] as MultiMesh).mesh.get_aabb()
 		var size := from.basis.get_scale() * box.size
 		var reach := _reach(box, rest, height)
-		if rest.basis.y.normalized().y > 0.5 or reach.x < -0.5 or reach.x > 0.3 or reach.y > minf(size.x, size.z) + 0.7:
+		# A board lies on its flat side. What is as deep as it is wide may be pushed over a corner.
+		var flat := maxf(size.x, size.z) >= PropKicks.TIP_FLAT * minf(size.x, size.z)
+		var thick := minf(size.x, size.z) if flat else Vector2(size.x, size.z).length()
+		if rest.basis.y.normalized().y > 0.5 or reach.x < -0.5 or reach.x > 0.3 or reach.y > thick + 0.7:
 			bad.append([kicks.kind_at(one), "%.1v up %.2f low %.2f high %.2f" % [size, rest.basis.y.normalized().y, reach.x, reach.y]])
 	t.check("%s: every post and board lies flat on the ground after a hit" % id, bad.is_empty(), "%d tipped, bad %s" % [tipped, str(bad.slice(0, 6))])
 
 
-func _rest(kicks: PropKicks, height: Callable) -> int:
+func _rest(kicks, height: Callable) -> int:
 	var frames := 0
 	while kicks.live_count() > 0 and frames < 600:
 		kicks.step(1.0 / 90.0, Vector3(1e6, 0, 1e6), Vector3.ZERO, RADIUS, height)
@@ -169,7 +192,7 @@ func _clear_roll(inst: Dictionary, views: Array) -> void:
 	var at: Vector3 = inst["pos"]
 	var floor_y := func(_x: float, _z: float) -> float: return at.y
 	var velocity := Vector3.FORWARD * 18.0
-	var kicks := PropKicks.new()
+	var kicks = _kicks()
 	for hz in [30, 60, 90, 120]:
 		for side in [-1, 0, 1]:
 			kicks.index([inst], func(_row): return true, views)
@@ -177,7 +200,7 @@ func _clear_roll(inst: Dictionary, views: Array) -> void:
 			for frame in roundi(hz * 0.2):
 				kicks.step(1.0 / hz, ball, velocity, RADIUS, floor_y)
 				ball += velocity / hz
-			var gap := kicks.current_of(0).origin.x - ball.x
+			var gap: float = kicks.current_of(0).origin.x - ball.x
 			var outward: float = absf(gap) if side == 0 else side * gap
 			t.check("%d Hz a light prop clears the shell on the struck side (%d)" % [hz, side],
 				outward > RADIUS * 1.6, "lateral clearance %.2f m" % outward)
