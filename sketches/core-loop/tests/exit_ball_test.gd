@@ -334,9 +334,9 @@ func _ride(park: String, start_name: String, arch: int, start: Array, mps: float
 			var was_past: float = (p - shown[0].at).dot(way)
 			var is_past: float = (player.shown_position() - shown[0].at).dot(way)
 			if (was_past >= 0.0) != (is_past >= 0.0):
-				var crossed: Vector3 = p.lerp(player.shown_position(), was_past / (was_past - is_past))
+				# Asked where the ball is after the step, as the gates do: slantwise past a post that decides.
 				for offer: Dictionary in shown:
-					if absf((crossed - offer.at).dot(side)) < MOUTH_HALF_M:
+					if absf((player.shown_position() - offer.at).dot(side)) < MOUTH_HALF_M:
 						rolled = offer
 		if line_s < 0.0 and (player.shown_position() - shown[0].at).dot(way) >= 0.0:
 			line_s = float(ticks) / hz
