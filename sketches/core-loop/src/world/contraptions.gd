@@ -130,6 +130,7 @@ static var _landmark_mats := {}
 static var _skin_scenes := {}
 static var _loading_glbs: Array[String] = []
 static var _grapple_mats := {}
+static var _hoop_mats := {}
 static var _clear_paints := {}
 static var _zip_mast_scene: PackedScene
 static var _zip_ring_scene: PackedScene
@@ -143,6 +144,8 @@ static func reset_for_tests() -> void:
 	_landmark_mats.clear()
 	_skin_scenes.clear()
 	_grapple_mats.clear()
+	_hoop_mats.clear()
+	SteelRope.reset_for_tests()
 	_zip_mast_scene = null
 	_zip_ring_scene = null
 
@@ -357,8 +360,6 @@ const CABLE_HANG := 1.3
 const GRATE_SIZES: Array[float] = [1.0, 0.8, 0.62, 0.5]
 const GRATE_GAP_M := 0.12
 const GRATE_REACH_M := 1.6
-## In these finishes a cable is a taut steel rope, also in a row that gives it no sag.
-const TAUT_ROPE_FINISHES := ["bore"]
 const CABLE_LAND_CLEAR := 1.05
 const CABLE_GRAPPLE_BOOST := 1.15
 const CABLE_SNAP_SCALE := 1.65
@@ -2222,15 +2223,13 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 	var from: Vector3 = spec["from"]
 	var to: Vector3 = spec["to"]
 	var roped: bool = spec.has("sag_m")
-	if roped or String(spec.get("finish", "")) in TAUT_ROPE_FINISHES:
-		add_child(SteelRope.build(from, to, float(spec.get("sag_m", 0.0))))
-	else:
-		var cable := MeshInstance3D.new()
-		cable.mesh = PropMeshes.grapple_cable_span(from.distance_to(to))
-		cable.material_override = ClearViewProps.material(_needle_mat)
-		cable.position = (from + to) * 0.5
-		cable.basis = Basis.looking_at((to - from).normalized(), Vector3.UP) * Basis(Vector3.RIGHT, PI * 0.5)
-		add_child(cable)
+	var sag_m := float(spec.get("sag_m", 0.0))
+	var finish := String(spec.get("finish", ""))
+	var has_bell: bool = not roped and guide_marks != null and is_instance_valid(guide_marks) and from.distance_to(to) >= GuideMarks.LAMP_SPACING_M
+	add_child(SteelRope.build(from, to, sag_m, finish))
+	var clamp_node := SteelRope.build_end_clamp(from, to, sag_m, finish, has_bell)
+	clamp_node.name = String(spec["id"]) + "_EndClamp"
+	add_child(clamp_node)
 	var from_dir := to - from
 	var flat_from_dir := Vector3(from_dir.x, 0.0, from_dir.z)
 	if _zip_ring_scene == null and ResourceLoader.exists(ZIP_RING_MODEL):
@@ -2243,7 +2242,7 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 		_dress_grapple_glb(ring_node)
 		if spec.has("hoop"):
 			_paint_hoop(ring_node, load(HOOP_PAINTS[spec["hoop"]]))
-		ClearViewProps.mark(ring_node, _clear_paints)
+		_fade_hoop(ring_node)
 		var ring_scale := float(spec["radius"]) / ZIP_RING_OUTER_REF_R
 		ring_node.position = from
 		if flat_from_dir.length_squared() > 0.001:
@@ -3317,6 +3316,26 @@ static func _paint_hoop(ring: Node3D, paint: Material) -> void:
 		for i in view.mesh.get_surface_count():
 			if view.mesh.surface_get_material(i).resource_name == "zip_metal":
 				view.set_surface_override_material(i, paint)
+
+
+# Fade the takeoff hoop smoothly near the camera instead of screen-door dithering it into dotted arcs.
+static func _fade_hoop(ring: Node3D) -> void:
+	for view: MeshInstance3D in ring.find_children("*", "MeshInstance3D", true, false):
+		if view.mesh == null:
+			continue
+		for i in view.mesh.get_surface_count():
+			var mat := view.get_active_material(i)
+			if not (mat is StandardMaterial3D):
+				continue
+			var key := mat.get_instance_id()
+			if not _hoop_mats.has(key) or not is_instance_valid(_hoop_mats[key]):
+				var copy := (mat as StandardMaterial3D).duplicate() as StandardMaterial3D
+				copy.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+				copy.distance_fade_min_distance = 1.6
+				copy.distance_fade_max_distance = 4.2
+				copy.cull_mode = BaseMaterial3D.CULL_BACK
+				_hoop_mats[key] = copy
+			view.set_surface_override_material(i, _hoop_mats[key])
 
 
 func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_dir: Vector3, cradle_cable := false) -> void:

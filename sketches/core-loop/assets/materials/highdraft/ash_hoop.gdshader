@@ -3,7 +3,6 @@ render_mode cull_disabled, diffuse_burley;
 
 // The ring at the start of a cable, built like the bowl's great wheels: bent ash in eight lengths, the grain running
 // round, bronze straps over four of the joints, and two worn cream bars on each side where the hook takes hold.
-#include "res://assets/shaders/chase_clearance.gdshaderinc"
 #include "res://assets/shaders/hoop_mark.gdshaderinc"
 
 uniform sampler2D ash : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -29,9 +28,6 @@ void vertex() {
 }
 
 void fragment() {
-	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) {
-		discard;
-	}
 	// The model's own normals run round the edges. The timber is sawn square, and bent along the ring.
 	float out_m = length(at.xy);
 	vec3 flat_face = normalize(cross(dFdy(at), dFdx(at)));
