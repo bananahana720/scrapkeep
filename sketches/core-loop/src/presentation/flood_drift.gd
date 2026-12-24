@@ -23,7 +23,8 @@ const SUNK_M := 0.04
 const SWINGS := 0.3
 const DIPS := 0.16
 const FLOATS := 16
-# Each frame places every other board anew and carries the rest along. After a leap of the front this long all are placed.
+# Each frame places one board in this many anew and carries the rest along. After a leap of the front this long all are placed.
+const TURNS := 3
 const LEAPS_M := 2.5
 
 var _trough: Trough
@@ -80,14 +81,14 @@ func show_ride(ride: TroughRide, ball: Vector3, ball_m: float, delta: float) -> 
 	var all := absf(moved) > LEAPS_M or over != _was_over
 	_was_front = ride.front
 	_was_over = over
-	_turn = 1 - _turn
+	_turn = (_turn + 1) % TURNS
 	var reached := smoothstep(-2.0, 2.0, ride.front - ball_m)
 	var eye := get_viewport().get_camera_3d()
 	var sight := (eye.global_position - ball).normalized() if eye != null else Vector3.ZERO
 	for i in COUNT:
 		var luck := _seeds[i]
 		var left := lerpf(LEFT_BEHIND_MPS.x, LEFT_BEHIND_MPS.y, luck.z)
-		if not all and i % 2 != _turn:
+		if not all and i % TURNS != _turn:
 			var by := _ways[i] * (moved - left * delta)
 			for row in 3:
 				_buffer[i * FLOATS + row * 4 + 3] += by[row]

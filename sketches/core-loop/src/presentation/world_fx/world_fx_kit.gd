@@ -219,7 +219,7 @@ void fragment() {
 		} else if (style == 10) {
 			// Drops torn off the water, a few to a quad, drawn out along their flight. They shrink as they fall apart.
 			for (int i = 0; i < 4; i++) {
-				vec3 luck = fract(sin((v_seed * 61.0 + float(i)) * vec3(12.9898, 78.233, 37.719)) * 43758.5453);
+				vec3 luck = fract(sin((floor(v_seed * 61.0 + 0.5) + float(i)) * vec3(12.9898, 78.233, 37.719)) * 43758.5453);
 				float reach = mix(0.10, 0.34, luck.z * luck.z);
 				vec2 off = (p - vec2(luck.x - 0.5, (luck.y - 0.5) * 1.2)) / vec2(reach * 0.42, reach);
 				off.x *= 1.0 + 0.6 * off.y;

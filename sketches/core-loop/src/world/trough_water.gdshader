@@ -191,7 +191,13 @@ void vertex() {
 		along_m = surface_m(back_m, mean_reach);
 		off_tip = along_m - surface_m(LIP_AT_M.y, mean_reach);
 	}
-	VERTEX += side * (off.x + sin(lean) * flat_m * 0.5) + vec3(0.0, off.y + radius_m, 0.0);
+	vec2 placed = vec2(off.x + sin(lean) * flat_m * 0.5, off.y + radius_m);
+	// Leaned over, the sheet would dip under the level strip of the floor. While it comes it stays on the boards.
+	float curls_m = max(abs(placed.x) - flat_m * 0.5, 0.0);
+	if (next_half > 0.01 && curls_m < radius_m * 0.85) {
+		placed.y = max(placed.y, radius_m - sqrt(radius_m * radius_m - curls_m * curls_m) + 0.08);
+	}
+	VERTEX += side * placed.x + vec3(0.0, placed.y, 0.0);
 	// The way down its surface, from its back over the lip and down its face.
 	vec3 lifts = vec3(0.0, cos(lean), 0.0) - side * sin(lean);
 	float steps = 1.0 - (thrown(back_m + 0.3, reach) - thrown(back_m - 0.3, reach)) / 0.6;
