@@ -1,7 +1,8 @@
 extends RefCounted
 # The way of a machine that cannot see the ball round whatever hides it. It goes along a ring round the
 # ball, to the side where it sees the ball first, and a step further out where the ring itself is blocked.
-# With no way round it walks as it would have.
+# With no way round it walks as it would have. It goes the whole way, past the first glimpse: a machine that turned
+# back to its own walk at the edge would step behind it again, and never see long enough to strike.
 
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const OnTheHook := preload("res://src/combat/on_the_hook.gd")
@@ -15,9 +16,12 @@ const NEAREST_M := 4.0
 const THERE_M := 1.0
 # A way is good this long: the ball rolls on. Without one it looks again after the same time.
 const KEEP_S := 1.0
+# One that sees the ball again lets the rest of the way be when the ball has rolled this far since.
+const ROLLED_M := 3.0
 
 var _way: Array[Vector3] = []
 var _until := 0
+var _ball_then := Vector3.ZERO
 
 
 # `desired`, or the way round at `pace` metres a second while the ball is hidden. A machine takes itself for
@@ -26,13 +30,15 @@ func steer(unit: Node3D, ball: Vector3, desired: Vector3, pace: float) -> Vector
 	var stuck: bool = unit.is_on_wall() and desired != Vector3.ZERO
 	if _way.is_empty() and not stuck and not AttackBudget.blind(unit):
 		return desired
-	if OnTheHook.holds(unit) or AttackBudget.has_view(unit):
+	var sees := AttackBudget.has_view(unit)
+	if OnTheHook.holds(unit) or (sees and _flat(ball - _ball_then).length() > ROLLED_M):
 		_way.clear()
 		return desired
 	var frame := Engine.get_physics_frames()
-	if frame >= _until:
+	if not sees and frame >= _until:
 		_until = frame + ceili(KEEP_S * Engine.physics_ticks_per_second)
 		_way = _find(unit, ball)
+		_ball_then = ball
 	while not _way.is_empty() and _flat(_way[0] - unit.global_position).length() <= THERE_M:
 		_way.pop_front()
 	if _way.is_empty():
@@ -68,10 +74,16 @@ static func _along(unit: Node3D, ball: Vector3, own: float, far: float, side: fl
 		if next.y == INF:
 			return []
 		way.append(next)
-		if AttackBudget.sees_from(unit, next):
+		if _open_from(unit, next, ball):
 			return way
 		at = next
 	return []
+
+
+# Seen from both shoulders, so that the machine can also go for the ball from there.
+static func _open_from(unit: Node3D, at: Vector3, ball: Vector3) -> bool:
+	var across := _flat(ball - at).normalized().cross(Vector3.UP) * float(unit.radius)
+	return AttackBudget.sees_from(unit, at + across) and AttackBudget.sees_from(unit, at - across)
 
 
 static func _flat(v: Vector3) -> Vector3:

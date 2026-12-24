@@ -26,6 +26,8 @@ const THINGS := {
 	"crate": [Vector3(5.0, 4.5, 5.0), 5.5],
 }
 const ARRIVE_S := 2.2
+# Where the ball waits meanwhile, so that nobody is moved while it touches the ball.
+const AWAY := Vector2(-100.0, -85.0)
 const STANDS_S := 10.0
 # The way round may take this much longer than on open ground.
 const ROUND_S := 4.0
@@ -106,7 +108,8 @@ func _stand(kind: String, thing: Array) -> bool:
 	var hz := Engine.physics_ticks_per_second
 	var player = _game.player
 	var at: Vector3 = _game.ctx.terrain.drop_point(BALL_AT.x, BALL_AT.y, 1.0)
-	player.reset_to(at)
+	var away: Vector3 = _game.ctx.terrain.drop_point(AWAY.x, AWAY.y, 1.0)
+	player.reset_to(away)
 	_game.flow.beacon.duration = INF
 	_game.run.set_max_hp(9000.0)
 	_game.run.hp = 9000.0
@@ -123,10 +126,14 @@ func _stand(kind: String, thing: Array) -> bool:
 	var clock := [0]
 	for i in roundi(ARRIVE_S * hz):
 		body.set_physics_process(i < roundi((ARRIVE_S - 0.2) * hz))
-		_hold(player, at)
+		_hold(player, away)
 		await physics_frame
 	body.global_position = Vector3(spot.x, body.global_position.y, spot.z)
-	await physics_frame
+	player.reset_to(at)
+	AttackBudget.reset_tree(self)
+	for i in 3:
+		_hold(player, at)
+		await physics_frame
 	var hidden := not _in_view(body)
 	body.attack_phase.connect(func(facts: Dictionary) -> void:
 		if facts.phase == body.PHASE_WINDUP:
