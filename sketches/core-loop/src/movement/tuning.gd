@@ -36,6 +36,7 @@ const SPECS := [
 	{"key": "breath", "label": "Breath", "min": 0.0, "max": 2.0, "step": 1.0, "value": 1.0, "options": ["raw", "hard", "gentle"]},
 	{"key": "warden_form", "label": "Warden form", "min": 0.0, "max": 1.0, "step": 1.0, "value": 1.0, "options": ["loop", "form"]},
 	{"key": "drop_room", "label": "Drop room", "min": 0.0, "max": 2.0, "step": 1.0, "value": 0.0, "options": ["off", "duck", "lift"]},
+	{"key": "fight_mix", "label": "Fight mix", "min": 0.0, "max": 1.0, "step": 1.0, "value": 1.0, "options": ["old", "room"]},
 	{"key": "set_director", "label": "Set director", "min": 0.0, "max": 1.0, "step": 1.0, "value": 1.0, "options": ["off", "on"]},
 	{"key": "deck", "label": "Deck", "min": 0.0, "max": 2.0, "step": 1.0, "value": 0.0, "options": ["off", "festival", "viking"]},
 	{"key": "discovery", "label": "Discovery", "min": 0.0, "max": 1.0, "step": 1.0, "value": 1.0, "options": ["banner", "cards"]},
@@ -70,6 +71,7 @@ const MUSIC_KEY := "music"
 const BREATH_KEY := "breath"
 const WARDEN_FORM_KEY := "warden_form"
 const DROP_ROOM_KEY := "drop_room"
+const FIGHT_MIX_KEY := "fight_mix"
 const SET_DIRECTOR_KEY := "set_director"
 const DECK_KEY := "deck"
 const DISCOVERY_KEY := "discovery"
@@ -174,6 +176,7 @@ const FLAGS := {
 	"breath": ["breath", "option", "launch"],
 	"warden-form": ["warden_form", "option", "launch"],
 	"drop-room": ["drop_room", "option", "launch"],
+	"fight-mix": ["fight_mix", "option", "launch"],
 	"set-director": ["set_director", "option", "launch"],
 	"deck": ["deck", "option", "launch"],
 	"discovery": ["discovery", "option", "launch"],
