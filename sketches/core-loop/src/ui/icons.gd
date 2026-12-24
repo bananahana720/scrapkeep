@@ -29,7 +29,7 @@ const IDS := {
 const PREFIX_FALLBACK := {"ab_": "ring_dot", "cls_": "diamond", "key_": "square", "cat_": "diamond", "el_": "disc",
 	"trg_": "square", "thr_": "triangle", "obj_": "square", "res_": "disc", "fac_": "diamond"}
 const REEL := "ab_sable_reel"
-const EXTRA := {"ab_sable_reel": "reel", "res_mass": "heap", "ab_tarn_weapon": "chevron", "ab_tarn_move": "double_chevron",
+const EXTRA := {"ab_sable_reel": "reel", "res_mass": "heap", "ab_tarn_weapon": "chevron", "ab_tarn_move": "ball",
 	"cls_tarn": "cross", "cls_tally": "square", "cls_cannon": "lane",
 	"ab_tarn_special": "clamp", "ab_tarn_smash": "slam",
 	"ab_tally_weapon": "tag", "ab_tally_move": "cog", "ab_tally_special": "reel", "ab_tally_smash": "slam",
