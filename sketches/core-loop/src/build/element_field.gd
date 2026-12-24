@@ -62,8 +62,8 @@ void vertex() {
     ball_view = (VIEW_MATRIX * vec4(focus_ball.xyz, 1.0)).xyz;
     spoke = normalize(VERTEX.xz);
     rim = clamp((length(VERTEX.xz) - 0.9) * 10.0, 0.0, 1.0);
-    VERTEX.xz = spoke * mix(0.93, 1.0, rim);
-    VERTEX.y *= 1.55;
+    VERTEX.xz = spoke * mix(0.88, 1.0, rim);
+    VERTEX.y *= 0.5;
 }
 
 void fragment() {
