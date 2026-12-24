@@ -21,12 +21,12 @@ const NONE := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vecto
 
 # One row per layer of what flies. "streak" lies along its flight, "tumble" turns over, "puff" is soft and faces the eye.
 # `out` and `up` are metres a second, `dark` is how far the tone goes towards charcoal. `back` is how fast it
-# bounces back off a machine, `off` its rise there: most of it falls. `charge` is how many a charge
+# bounces back off a machine, `off` its rise there, small enough that it soon falls. `charge` is how many a charge
 # throws, `big` how much larger they are then: clods and stones are few, because dark lumps over a machine hide it.
 const THROWN := {
 	"metal": [
-		{"shape": "streak", "count": 7, "charge": 14, "big": 1.4, "size": Vector3(0.09, 0.09, 0.7), "out": Vector2(4.0, 9.0), "back": Vector2(4.0, 8.0), "off": Vector2(-2.5, 1.5), "up": Vector2(0.5, 4.0), "life": 0.3, "tone": Palette.SAND, "dark": 0.0},
-		{"shape": "tumble", "count": 3, "charge": 6, "big": 1.6, "size": Vector3(0.26, 0.06, 0.18), "out": Vector2(2.5, 5.5), "back": Vector2(2.0, 4.0), "off": Vector2(-1.0, 2.0), "up": Vector2(2.5, 5.0), "life": 0.6, "tone": Palette.STEEL, "dark": 0.2},
+		{"shape": "streak", "count": 7, "charge": 14, "big": 1.4, "size": Vector3(0.09, 0.09, 0.7), "out": Vector2(4.0, 9.0), "back": Vector2(4.0, 8.0), "off": Vector2(-1.0, 3.2), "up": Vector2(0.5, 4.0), "life": 0.3, "tone": Palette.SAND, "dark": 0.0},
+		{"shape": "tumble", "count": 3, "charge": 6, "big": 1.6, "size": Vector3(0.26, 0.06, 0.18), "out": Vector2(2.5, 5.5), "back": Vector2(2.0, 4.0), "off": Vector2(0.5, 3.5), "up": Vector2(2.5, 5.0), "life": 0.6, "tone": Palette.STEEL, "dark": 0.2},
 	],
 	"rock": [
 		{"shape": "tumble", "count": 6, "charge": 4, "big": 1.8, "size": Vector3(0.2, 0.14, 0.26), "out": Vector2(1.5, 5.0), "up": Vector2(4.0, 9.0), "life": 0.7, "tone": Palette.SANDSTONE, "dark": 0.3},

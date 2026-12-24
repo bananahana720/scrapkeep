@@ -258,8 +258,8 @@ const REACTIONS := {
 # the shove on top, every gun leaves it about half. sparks: times as many as the plain hit, and as large by its root. reel_s: how long a heavy machine loses its step to a blast; it is
 # shorter than the reel one sees, so a bomb never holds a machine off for as long as it looks.
 const SHOT_FORCE := {
-	"runner": {"react": "rattle", "press": 2.0, "slow": 0.5, "reel_s": 0.0},
-	"arc": {"react": "jolt", "press": 1.5, "slow": 0.35, "sparks": 1.6, "reel_s": 0.0},
+	"runner": {"react": "rattle", "press": 2.0, "slow": 0.5, "sparks": 1.4, "reel_s": 0.0},
+	"arc": {"react": "jolt", "press": 1.5, "slow": 0.35, "sparks": 1.8, "reel_s": 0.0},
 	"turret": {"react": "jolt", "press": 2.0, "slow": 0.4, "sparks": 1.2, "reel_s": 0.0},
 	"ledger": {"react": "", "press": 1.5, "slow": 0.35, "sparks": 1.4, "reel_s": 0.0},
 	"cannon": {"react": "", "press": 2.5, "slow": 0.35, "sparks": 1.8, "reel_s": 0.0},

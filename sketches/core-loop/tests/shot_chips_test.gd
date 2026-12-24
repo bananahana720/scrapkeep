@@ -62,7 +62,7 @@ func _machine(chips: ShotChips, effects: Node3D) -> void:
 	for shot in 6:
 		effects.strike("metal", Vector3.ZERO, Vector3.FORWARD)
 		_t.check("shot %d: every bit bounces back at the shooter and soon falls" % shot,
-			chips.last.all(func(v): return v.y <= 2.0 and v.z >= 2.0) and chips.last.any(func(v): return v.y < 0.0), str(chips.last))
+			chips.last.all(func(v): return v.y * 0.35 < 0.5 * ShotChips.FALL * 0.35 * 0.35 and v.z >= 2.0), str(chips.last))
 		_t.check("shot %d: to both sides" % shot, chips.last.any(func(v): return v.x > 1.0) and chips.last.any(func(v): return v.x < -1.0), str(chips.last))
 	effects.clear()
 
