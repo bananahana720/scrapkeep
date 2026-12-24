@@ -26,6 +26,8 @@ const PUSH_TOP := 14.0
 const GRAVITY := 26.0
 const JUMP := 13.0
 const WAYS := 8
+# No hollow body of a park is higher inside than this.
+const HOLLOW_M := 12.0
 # A place is left when the ball gets this far from it.
 const AWAY := 10.0
 
@@ -61,6 +63,21 @@ func fits(at: Vector3, r := R - SLACK) -> bool:
 	_ball.radius = r
 	_query.transform = Transform3D(Basis.IDENTITY, at)
 	return space.intersect_shape(_query, 1).is_empty()
+
+
+# Whether a ball there touches nothing and is not shut in a hollow body either, whose walls it need not touch: the
+# first face over it is then one seen from behind.
+func has_room(at: Vector3, r := R - SLACK) -> bool:
+	if not fits(at, r):
+		return false
+	_ray.from = at
+	_ray.to = at + Vector3.UP * HOLLOW_M
+	_ray.hit_back_faces = true
+	var any := space.intersect_ray(_ray)
+	_ray.hit_back_faces = false
+	var front := space.intersect_ray(_ray)
+	_ray.hit_back_faces = true
+	return any.is_empty() or not front.is_empty() and front["position"].y <= any["position"].y + 0.01
 
 
 func names_at(at: Vector3, r := R + 0.15) -> Array:

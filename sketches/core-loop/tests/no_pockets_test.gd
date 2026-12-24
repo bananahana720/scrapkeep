@@ -309,7 +309,7 @@ func _landings(row: Dictionary, where: String, phase: int, arrival: Vector3, mid
 	var out := await ground.can_leave(places.map(func(p): return p["at"]))
 	for i in places.size():
 		var at: Vector3 = places[i]["at"]
-		var free: bool = places[i].get("free", ground.fits(at, Ground.R - (Ground.SLACK if row.has("world") else GRAZE_M)))
+		var free: bool = places[i].get("free", ground.has_room(at, Ground.R - (Ground.SLACK if row.has("world") else GRAZE_M)))
 		var stands := ground.under(at).is_finite()
 		if free and stands and out[i]["ways"] >= 1:
 			continue
@@ -357,7 +357,7 @@ func _net_returns(row: Dictionary, where: String, middle: Vector3) -> Array:
 			may.append(named["at"])
 	for spot: Vector2 in may:
 		var at: Vector3 = game.ctx.terrain.drop_point(spot.x, spot.y)
-		(free if ground.fits(at) else taken).append(at)
+		(free if ground.has_room(at) else taken).append(at)
 	var every := maxi(1, ceili(float(free.size()) / PARK_LANDINGS))
 	for i in range(0, free.size(), every):
 		out.append({"at": free[i], "by": "the park's net"})
@@ -390,7 +390,7 @@ func _rolled_over(places: Array) -> Array:
 				var back: Vector3 = game.ctx.terrain.way_back(ball, player.body().linear_velocity)["at"]
 				if T.plant_active("--plant-net"):
 					back = game.ctx.terrain.drop_point(ball.x, ball.z)
-				if ground.fits(back) or kept.any(func(other): return other["at"].distance_to(back) < 1.0):
+				if ground.has_room(back) or kept.any(func(other): return other["at"].distance_to(back) < 1.0):
 					continue
 				kept.append({"at": back, "by": "the park's net, kept while the ball rolled at (%.1f, %.1f, %.1f)" % [ball.x, ball.y, ball.z]})
 	return kept
@@ -540,7 +540,7 @@ func _net(row: Dictionary, where: String) -> void:
 				continue
 			asked += 1
 			var at: Vector3 = game.ctx.terrain.drop_point(x, z)
-			if ground.fits(at, Ground.R - GRAZE_M):
+			if ground.has_room(at, Ground.R - GRAZE_M):
 				continue
 			var how := _rolls_there(at, graph.py[node])
 			if how != "":
@@ -559,7 +559,7 @@ func _net(row: Dictionary, where: String) -> void:
 	var some := spots.slice(0, NET_ROLLS).map(func(spot): return spot["at"])
 	for named: Vector2 in row.get("asked", []):
 		some.append(game.ctx.terrain.drop_point(named.x, named.y))
-	var kept := (await _rolled_over(some)).filter(func(one): return not ground.fits(one["at"], Ground.R - GRAZE_M))
+	var kept := (await _rolled_over(some)).filter(func(one): return not ground.has_room(one["at"], Ground.R - GRAZE_M))
 	for one in kept:
 		_find("net", where, one["at"], "%s: in %s" % [one["by"], ground.bodies_at(one["at"])])
 	t.check("%s: the park's net sets no ball into something solid" % where, kept.is_empty(), "%d places rolled over, %d given back in something" % [some.size(), kept.size()])
