@@ -407,7 +407,7 @@ func _step_ball(delta: float) -> void:
 			return
 		if speed.dot(into) > GreatBall.THROW_FROM and lands.call():
 			_rest = REST_S
-			struck.emit(global_basis * GreatBall.keep_going(GreatBall.throw_off(way(), speed.length(), out), velocity, out))
+			struck.emit(global_basis * (velocity + GreatBall.throw_push(way(), speed.length(), out, velocity)))
 			return
 	_wake(here, velocity)
 

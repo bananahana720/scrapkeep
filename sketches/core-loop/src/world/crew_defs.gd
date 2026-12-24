@@ -124,9 +124,10 @@ const PLACES := {
 		# All of it is level.
 		"level": {"at": Vector2(0.0, 440.0), "radius_m": 88.0}},
 	# Beside the way down, below its last step, where the ground falls 7 in 100. Whoever comes by from above, as fast as that
-	# way makes them, sees the cart run off in front of them. It tips before the round glass in the middle.
-	"below_the_steps": {"map": "park_kilns", "at_work": true, "crew": STOKERS, "from": Vector2(-20.0, -106.0), "to": Vector2(-20.0, -88.0),
-		"runs": {"slower_than": 40.0, "wide_m": 30.0, "above_s": 2.2, "ahead_for_s": 3.5}},
+	# way makes them, sees the cart run off in front of them. It tips before the door of the bottle further down.
+	"below_the_steps": {"map": "park_kilns", "at_work": true, "crew": STOKERS, "from": Vector2(-20.0, -116.0), "to": Vector2(-20.0, -100.0),
+		# "as_far_m" from the upper end of its line it tips at the latest.
+		"runs": {"slower_than": 40.0, "wide_m": 30.0, "above_s": 2.2, "ahead_for_s": 3.5, "for_s": 3.5, "turn_dps": 75.0, "as_far_m": 48.0}},
 }
 
 # Where the great ball rolls to and fro in a round groove (groove_round.gd), with the crew that brushes the groove. Bearings
@@ -159,7 +160,7 @@ const KEEP_OUT := {
 		# in the foot of a bottle nobody could get out of their way.
 		{"id": "first bottle", "at": Vector2(-62.0, 26.0), "radius_m": 13.0, "packs": true, "y": [5.0, 24.0]},
 		{"id": "second bottle", "at": Vector2(58.0, 40.0), "radius_m": 13.0, "packs": true, "y": [5.0, 24.0]},
-		{"id": "third bottle", "at": Vector2(30.0, -62.0), "radius_m": 13.0, "packs": true, "y": [8.5, 28.0]},
+		{"id": "third bottle", "at": Vector2(0.0, -27.0), "radius_m": 13.0, "packs": true, "y": [6.5, 26.0]},
 		{"id": "round glass in the middle", "at": Vector2.ZERO, "radius_m": 21.5},
 		# Three gates or four stand in a row there, and each shows its price to a ball that comes near. "line_m": no line is nearer.
 		{"id": "outer gate", "at": Vector2(-30.0, 508.0), "radius_m": 11.0, "fires": true, "line_m": 30.0},

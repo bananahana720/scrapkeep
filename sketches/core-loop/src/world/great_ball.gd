@@ -9,9 +9,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 
 # "long" when the flat side comes down, "short" when it comes off it again.
 signal knocked(kind: String, at: Vector3)
-# The ball was in its way and `lands` let the blow count. Whoever owns the ball applies the throw.
-signal struck(velocity: Vector3)
-# The same as a push on what the ball does already.
+# The ball was in its way and `lands` let the blow count: a push on what the ball does already. Whoever owns the ball applies it.
 signal pushed(push: Vector3)
 
 const RADIUS := GreatBody.RADIUS
@@ -141,7 +139,6 @@ func _step_ball(delta: float) -> void:
 		_thrown = true
 		if held:
 			ball.release_grapple()
-		struck.emit(keep_going(throw_off(way, now.speed, off), velocity, off))
 		off = outward(off, way, global_basis * path.where(clock + 0.5).way)
 		pushed.emit(throw_push(way, now.speed, off, velocity))
 		return
@@ -174,26 +171,23 @@ static func outward(off: Vector3, way: Vector3, later: Vector3) -> Vector3:
 	return off - side * (off.dot(side) + signf(bend))
 
 
-# The same as a push for a ball that rolls at `velocity`: a roll that does not go into the stone is kept whole.
+# The same as a push for a ball that rolls at `velocity`: a roll that does not go into the stone is kept whole. Of one that
+# does, the part along the stone is kept, and the rest goes along the throw: nobody leaves slower than they came.
 static func throw_push(way: Vector3, speed: float, off: Vector3, velocity: Vector3) -> Vector3:
 	var to := throw_off(way, speed, off)
 	var roll := Vector3(velocity.x, 0.0, velocity.z)
 	var out := Vector3(off.x, 0.0, off.z).normalized()
-	to += way * maxf(0.0, speed * AHEAD * clampf(out.dot(way), 0.0, 1.0) - to.dot(way))
-	if roll.length() > 1.0 and roll.normalized().dot(out) > -INTO:
-		to += roll.normalized() * maxf(0.0, roll.length() - to.dot(roll.normalized()))
-	return to - velocity
-
-
-# The same throw for a ball that was rolling: it goes on along its own way as fast as it did, and what of that went into the
-# stone goes along the throw instead. Nobody leaves slower than they came.
-static func keep_going(throw: Vector3, velocity: Vector3, off: Vector3) -> Vector3:
-	var out := Vector3(off.x, 0.0, off.z).normalized()
-	var came := Vector3(velocity.x, 0.0, velocity.z)
-	var own := came - out * minf(0.0, came.dot(out))
-	var flat := Vector3(throw.x, 0.0, throw.z)
-	flat += own.normalized() * maxf(0.0, own.length() - flat.dot(own.normalized()))
-	return flat.normalized() * maxf(flat.length(), came.length()) + Vector3.UP * throw.y
+	var ahead := speed * AHEAD * clampf(out.dot(way), 0.0, 1.0)
+	to += way * maxf(0.0, ahead - to.dot(way))
+	if roll.length() <= 1.0:
+		return to - velocity
+	if roll.normalized().dot(out) > -INTO:
+		return to + roll.normalized() * maxf(0.0, roll.length() - to.dot(roll.normalized())) - velocity
+	var own := roll - out * roll.dot(out)
+	to += own.normalized() * maxf(0.0, own.length() - to.dot(own.normalized()))
+	to += way * maxf(0.0, ahead - to.dot(way))
+	var flat := Vector3(to.x, 0.0, to.z)
+	return to + flat.normalized() * maxf(0.0, roll.length() - flat.length()) - velocity
 
 
 # How the air beside and behind a rolling ball of this size pulls a small one, INF where there is none. `along` is the way

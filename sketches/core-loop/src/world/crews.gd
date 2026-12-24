@@ -31,7 +31,9 @@ func setup(ball, works, places: Array, height: Callable, seed_value: int) -> voi
 		var place: Dictionary = CrewDefs.PLACES[id]
 		var crew := Stokers.new()
 		add_child(crew)
-		crew.setup(ball, works, CrewDefs.crew_at(id), height, _on_ground(place.from, height), _on_ground(place.to, height), hash("%s:%d" % [id, seed_value]))
+		var row := CrewDefs.crew_at(id)
+		row.doors = works.doors(CrewDefs.DOOR_FREE_M)
+		crew.setup(ball, works, row, height, _on_ground(place.from, height), _on_ground(place.to, height), hash("%s:%d" % [id, seed_value]))
 		crews.append(crew)
 		var cart := CartBody.new(crew.row.cart.size)
 		add_child(cart)

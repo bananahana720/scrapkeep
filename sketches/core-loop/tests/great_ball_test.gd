@@ -201,7 +201,7 @@ func _check_hook(t: T, rate: int) -> void:
 	hook.call(Vector3(0.1, 0, 1))
 	t.check("%d Hz: hooked in front it never pulls you under it" % rate, absf((stone.body().anchor_point(first) - stone.centre()).x) > 7.9)
 	var thrown: Array[Vector3] = []
-	stone.struck.connect(func(v: Vector3) -> void: thrown.append(v))
+	stone.pushed.connect(func(push: Vector3) -> void: thrown.append(hand.state.velocity + push))
 	for run: float in [14.0, 0.0]:
 		hook.call(Vector3(1, 0.3, 0.2))
 		hand.state.velocity = Vector3(0, 0, run)

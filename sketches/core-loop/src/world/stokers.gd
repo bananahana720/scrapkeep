@@ -9,6 +9,7 @@ extends Node3D
 const BallSense := preload("res://src/combat/ball_sense.gd")
 const Sweepers := preload("res://src/world/sweepers.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const CrewDefs := preload("res://src/world/crew_defs.gd")
 
 signal wound_up(who: int, to: Vector3)
 signal thrown(who: int, from: Vector3, to: Vector3, seconds: float)
@@ -26,6 +27,8 @@ const HERE_M := 0.5
 # A fire burns no nearer to a spot that stays cold, and so far ahead a cart that has got away tips before it.
 const COLD_M := 3.5
 const TIPS_BEFORE_M := 9.0
+# The corners of a bed of coals reach so much farther than its sides, and the strip before a door is square.
+const CORNER_M := 0.5
 # How finely they look along the ball's way for a spot to throw at, and how far.
 const LOOK_S := 0.1
 const LOOKS := 30
@@ -244,8 +247,10 @@ func _run_on(delta: float, here: Vector3, velocity: Vector3) -> void:
 		cart_way = _turned(cart_way, slope.normalized().rotated(Vector3.UP, weave), deg_to_rad(row.runaway.turn_dps) * delta)
 	cart_at = _on_ground(cart_at + cart_way * _run * delta)
 	_meet_cart(here, velocity, _run)
-	if state == RUNAWAY and (clock >= _until or _falls() < row.runaway.falls * 0.5 or _cold(cart_at, TIPS_BEFORE_M)):
-		_tip(cart_way * _run, 0.0)
+	# Across the slope it only turns: what counts is whether the ground falls, not whether it falls ahead.
+	var far: bool = _flat(cart_at - _ends[0]).length() >= row.runaway.get("as_far_m", INF)
+	if state == RUNAWAY and (clock >= _until or far or slope.length() < row.runaway.falls * 0.5 or _cold(cart_at, TIPS_BEFORE_M)):
+		_tip(cart_way * _run, 0.0, here)
 
 
 static func _turned(from: Vector3, to: Vector3, most: float) -> Vector3:
@@ -298,28 +303,48 @@ static func _fly(flung: Dictionary, delta: float) -> Vector3:
 	return (flung.from as Vector3).lerp(flung.to, ease(flung.gone / flung.whole, 0.5))
 
 
-# Tipped by a ball that is `here`, or by itself.
-func _tip(velocity: Vector3, closing: float, here := Vector3.INF) -> void:
+# Tipped by a ball that is `here`, or by itself, then nothing closes in on it.
+func _tip(velocity: Vector3, closing: float, here: Vector3) -> void:
 	_passes = 0
 	_cart_flung = {}
-	if here.is_finite():
+	if closing > 0.0:
 		_cart_flung = _off_the_line(cart_at, here, velocity, row.flung.cart_m, 1 if _flat(cart_at - here).dot(_flat(velocity).cross(Vector3.UP)) >= 0.0 else -1)
 		tip_side = 1 if (_cart_flung.to - _cart_flung.from).dot(cart_way.cross(Vector3.UP)) >= 0.0 else -1
+		if _cold(_cart_flung.to, row.cart.size[2] * 0.5):
+			_cart_flung.to = cart_at
 	state = TIPPED
 	_until = clock + row.cart.lie_s
-	var way := _flat(velocity).normalized() if _flat(velocity).length() > 1.0 else -cart_way
 	var hearth: Dictionary = row.hearth
-	var piece: float = hearth.long / hearth.pieces
+	var way := _spills(_flat(velocity).normalized() if _flat(velocity).length() > 1.0 else -cart_way, here)
 	for i in int(hearth.pieces):
-		_burn(cart_at + way * (hearth.from_m + piece * (i + 0.5)), way, Vector3(hearth.across, hearth.tall, piece), hearth.burns_s)
+		_burn(_piece(way, i), way, Vector3(hearth.across, hearth.tall, hearth.long / hearth.pieces), hearth.burns_s)
 	tipped.emit(cart_at, way, closing)
+
+
+# Where each piece of its coals comes to lie.
+func _piece(way: Vector3, i: int) -> Vector3:
+	return cart_at + way * (row.hearth.from_m + row.hearth.long / row.hearth.pieces * (i + 0.5))
+
+
+# The coals go `way`. Where some of them would lie on ground that stays cold they go to the side, as little as it takes, and
+# rather to the side the ball is on: a cart that tips always leaves its hearth.
+func _spills(way: Vector3, here: Vector3) -> Vector3:
+	var toward := 1.0 if way.signed_angle_to(_flat(here - cart_at), Vector3.UP) >= 0.0 else -1.0
+	for turn in 6:
+		for side: float in [toward, -toward]:
+			var to := way.rotated(Vector3.UP, turn * PI / 6.0 * side)
+			if range(int(row.hearth.pieces)).all(func(i: int) -> bool: return not _cold(_piece(to, i))):
+				return to
+	return way
 
 
 # --- fire ---
 
 # Whether nothing of theirs may burn here.
 func _cold(at: Vector3, margin := COLD_M) -> bool:
-	return row.get("cold", []).any(func(spot: Dictionary) -> bool: return Vector2(at.x, at.z).distance_to(spot.at) < spot.radius_m + margin)
+	var there := Vector2(at.x, at.z)
+	return row.get("cold", []).any(func(spot: Dictionary) -> bool: return there.distance_to(spot.at) < spot.radius_m + margin) \
+		or row.get("doors", []).any(func(door: Dictionary) -> bool: return CrewDefs.off_the_door(door, there) < margin + CORNER_M)
 
 
 # HeatWorks speaks world metres.

@@ -266,6 +266,12 @@ static func bottle_faces(size: Vector3, from: int, to: int) -> PackedVector3Arra
 	return out
 
 
+# The doors of all bottles, shut or not, as crew_defs.gd doors() has them.
+func doors(free_m: float) -> Array:
+	return rows.filter(func(r: Dictionary) -> bool: return r.kind == "bottle").map(func(r: Dictionary) -> Dictionary:
+		return {"at": Vector2(r.frame.origin.x, r.frame.origin.z), "yaw_deg": rad_to_deg(atan2(r.frame.basis.z.x, r.frame.basis.z.z)), "house_m": r.size.x, "free_m": free_m})
+
+
 # The door of the bottle that stands there, for keep_out.gd. {} for none, and while its gate is shut.
 func door(at: Vector2) -> Dictionary:
 	for r in rows:

@@ -4,6 +4,7 @@ extends SceneTree
 # PLANT --plant-lie-there -> [nothing they knock over is between ball and camera, 26 m/s, 60 Hz]
 # PLANT --plant-burns-anywhere -> [below_the_steps: they stay out of the round glass in the middle]
 # PLANT --plant-rolls-in -> [a cart that gets away straight at the third bottle tips before it]
+# PLANT --plant-no-strip -> [below_the_steps: no cart and no coal in front of a bottle's door, 60 Hz]
 # PLANT --plant-moved-bottle -> [each bottle stands in its own free place]
 # PLANT --plant-late-pots -> [no pot comes down beside or behind a ball that rolls past, 25 m/s]
 
@@ -88,8 +89,12 @@ func _crew(ball: Ball, seed_value: int, from := Vector3(0, 0, -30), to := Vector
 	var crew: Stokers = Late.new() if T.plant_active("--plant-late-pots") else Stokers.new()
 	root.add_child(crew)
 	var row: Dictionary = CrewDefs.STOKERS.duplicate(true) if place == "" else CrewDefs.crew_at(place)
+	if place != "":
+		row.doors = CrewDefs.doors(_heat_rows(CrewDefs.PLACES[place].map))
 	if T.plant_active("--plant-burns-anywhere") or T.plant_active("--plant-rolls-in"):
 		row.cold = []
+	if T.plant_active("--plant-no-strip") or T.plant_active("--plant-rolls-in"):
+		row.doors = []
 	if T.plant_active("--plant-lie-there"):
 		row.flung.body_m = 0.0
 		row.flung.cart_m = 0.0
@@ -368,6 +373,8 @@ func _check_place() -> void:
 			thrown = maxf(thrown, far.y)
 		if yard.has("runs"):
 			_check_way_down(id, ground)
+			for rate: int in RATES:
+				_check_runs(id, ground, rate)
 		_t.check("%s: the cart keeps to its line" % id, strayed < CrewDefs.STOKERS.cart.strays + 0.2, "%.1f m" % strayed)
 		_t.check("%s: a cart that is hit lands no farther from it than it is thrown" % id, thrown < CrewDefs.STOKERS.cart.strays + CrewDefs.STOKERS.flung.cart_m + 0.2, "%.1f m" % thrown)
 		if yard.has("level"):
@@ -465,6 +472,60 @@ func _check_way_down(id: String, ground: Callable) -> void:
 		for at in carts:
 			nearest = minf(nearest, at.distance_to(spot.at) - spot.radius_m)
 		_t.check("%s: running ahead of somebody it stays out of the %s" % [id, spot.id], nearest > 1.8, "%.1f m" % nearest)
+
+
+# Set off by balls of every speed and from every side: how far the cart runs by itself, and where it and its coals end.
+func _check_runs(id: String, ground: Callable, rate: int) -> void:
+	var yard: Dictionary = CrewDefs.PLACES[id]
+	var doors: Array = CrewDefs.doors(_heat_rows(yard.map))
+	var tries := 0
+	var lengths: Array[float] = []
+	var whole := true
+	var nearest := INF
+	for speed: float in [10.0, 17.0, 25.0, 36.0]:
+		for from: Vector2 in [Vector2(4, 0), Vector2(-14, 0), Vector2(14, 0), Vector2(0, -12), Vector2(4, 10), Vector2(24, -18)]:
+			tries += 1
+			var ball := Ball.new()
+			var crew := _crew(ball, tries, Vector3(yard.from.x, ground.call(yard.from.x, yard.from.y), yard.from.y),
+				Vector3(yard.to.x, ground.call(yard.to.x, yard.to.y), yard.to.y), 0.0, id, ground)
+			ball.at = Vector3(from.x, 0.0, -190.0)
+			ball.state.velocity = Vector3(0, 0, speed).rotated(Vector3.UP, deg_to_rad(from.y))
+			var told := {"run": 0.0, "tipped": false, "by_itself": false}
+			crew.tipped.connect(func(_at, _way, closing):
+				told.tipped = true
+				told.by_itself = closing == 0.0)
+			var was := crew.cart_at
+			for i in int((130.0 / speed + 4.0) * rate):
+				ball.at += ball.state.velocity / rate
+				ball.at.y = ground.call(ball.at.x, ball.at.z) + 1.0
+				ball.pull = Vector3.ZERO
+				crew.step(1.0 / rate)
+				if crew.state == Stokers.RUNAWAY:
+					told.run += crew.cart_at.distance_to(was)
+				was = crew.cart_at
+				for door: Dictionary in doors:
+					nearest = minf(nearest, CrewDefs.off_the_door(door, Vector2(was.x, was.z)) - crew.row.cart.size[2] * 0.5)
+				if told.tipped:
+					whole = whole and crew.fires.size() >= int(crew.row.hearth.pieces)
+					for fire in crew.fires:
+						for door: Dictionary in doors:
+							nearest = minf(nearest, _corners(fire).map(func(at: Vector2) -> float: return CrewDefs.off_the_door(door, at)).min())
+					if crew.tip >= 1.0:
+						break
+			if told.by_itself:
+				lengths.append(told.run)
+			crew.works.free()
+			crew.free()
+	_t.check("%s: no cart and no coal in front of a bottle's door, %d Hz" % [id, rate], nearest > 0.0, "%.1f m off" % nearest)
+	_t.check("%s: a cart that tips by itself has run thirty metres, %d Hz" % [id, rate], lengths.size() >= 20 and lengths.min() >= 30.0,
+		"%d of %d, %s m" % [lengths.size(), tries, lengths.map(func(m: float) -> int: return roundi(m))])
+	_t.check("%s: and leaves all its coals, %d Hz" % [id, rate], whole)
+
+
+static func _corners(fire: Dictionary) -> Array:
+	var side: Vector3 = fire.way.cross(Vector3.UP) * fire.size.x * 0.5
+	var on: Vector3 = fire.way * fire.size.z * 0.5
+	return [side + on, side - on, on - side, -side - on].map(func(off: Vector3) -> Vector2: return Vector2(fire.at.x + off.x, fire.at.z + off.z))
 
 
 # Here the ground falls straight to each bottle, steeper than the park's, and the cart gets away from every side with the run of
