@@ -17,11 +17,13 @@ const median = (values) => {
 export function side(sets) {
   const shared = Object.keys(sets[0].runs).filter((name) => sets.every((s) => s.runs[name]));
   const stuck = shared.filter((name) => sets.some((s) => ending(s.runs[name]).how === "stuck"));
-  const names = shared.filter((name) => !stuck.includes(name));
+  const cut = shared.filter((name) => sets.some((s) => !s.runs[name].some((r) => r.row === "end")));
+  const names = shared.filter((name) => !stuck.includes(name) && !cut.includes(name));
   if (!names.length) return "no run is in every folder";
   const places = [...new Set(sets[0].runs[names[0]].map((r) => r.place))].filter(Boolean);
   const out = [`same ${names.length} runs in each column: ${names.join(", ")}`];
   if (stuck.length) out.push(`left out as stuck: ${stuck.join(", ")}`);
+  if (cut.length) out.push(`left out, no complete result: ${cut.join(", ")}`);
   for (const place of places) {
     const columns = sets.map(({ runs }) => {
       const here = names.map((name) => runs[name]).filter((rows) => lows(rows)[place]);

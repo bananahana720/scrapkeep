@@ -55,10 +55,13 @@ test("every fresh start says it overstates the danger, and the Dam does not", ()
   assert.doesNotMatch(ballNote({ park: "dam" }), /overstates/);
 });
 
-test("a run is closed once its log says it ended or its trace reached the asked length", () => {
-  assert.ok(finished("x\nself-play: done at 213.83 s\nERROR: leaked", "", 0));
-  assert.ok(finished("self-play: stalled at stage 2 stalled at 120.02 s", "", 0));
-  assert.ok(finished("self-play: stage 2 entered at 193.28 s", "239.00 1\n240.01 2\n", 240));
-  assert.ok(!finished("self-play: stage 2 entered at 193.28 s", "239.00 1\n", 240));
-  assert.ok(!finished("self-play: stage 1 exit taken at 183.83 s", "", 0));
+test("a run is closed only once its result is written whole", () => {
+  const second = '{"row":"s","t":1}\n';
+  const end = '{"code":0,"outcome":"","row":"end","t":213.8}';
+  assert.ok(finished(`${second}${end}\n`, "", 0, true));
+  assert.ok(!finished(`${second}${end}`, "", 0, true));
+  assert.ok(!finished(second, "240.01 2\n", 240, true));
+  assert.ok(finished("", "239.00 1\n240.01 2\n", 240, false));
+  assert.ok(!finished("", "239.00 1\n240.01 2", 240, false));
+  assert.ok(!finished("", "239.00 1\n", 240, false));
 });

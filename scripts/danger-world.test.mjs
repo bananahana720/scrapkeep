@@ -174,11 +174,14 @@ test("settings stand side by side on the runs all of them have", () => {
   const run = (lost) => [
     { row: "s", place: "Pit", hp: 100, max: 100, t: 1 },
     { row: "hit", place: "Pit", by: "a", lost, hp: 100 - lost, max: 100, speed: 20, t: 2 },
+    { row: "end", place: "Pit", outcome: "", code: 0, t: 2 },
   ];
+  const cut = run(50).slice(0, -1);
   const text = side([
     { label: "0", runs: { "pit-1": run(0), "pit-2": run(0) } },
-    { label: "0.4", runs: { "pit-1": run(8) } },
+    { label: "0.4", runs: { "pit-1": run(8), "pit-2": cut } },
   ]);
   assert.match(text, /same 1 runs in each column: pit-1/);
   assert.match(text, /health lost per run\s+0\.0\s+8\.0/);
+  assert.match(text, /left out, no complete result: pit-2/);
 });

@@ -177,7 +177,8 @@ export function report(world, wanted, done, commit) {
         .filter((job) => finished.some((o) => o.weave !== job.weave && pairKey(o) === pairKey(job)))
         .map(pairKey),
     );
-    const equipped = group.filter((d) => d.job.carry && ending(d.rows).how !== "stuck");
+    const complete = (d) => d.rows.some((r) => r.row === "end") && ending(d.rows).how !== "stuck";
+    const equipped = group.filter((d) => d.job.carry && complete(d));
     if (equipped.length)
       tables.push(
         "",
@@ -189,6 +190,11 @@ export function report(world, wanted, done, commit) {
       );
   }
   lines.push(...tables);
+  const closed = done.filter((d) => d.closed).map((d) => d.job.name);
+  lines.push(
+    "",
+    `runs closed by the runner after their result was written: ${closed.length} of ${done.length}${closed.length ? ` (${closed.join(", ")})` : ""}`,
+  );
   const marked = done.flatMap((d) => d.rows).filter((r) => r.row === "hit" && r.in_mark);
   if (marked.length && !marked.some((r) => r.seen !== undefined))
     wrong.push("no blow says whether its mark was seen");
@@ -214,6 +220,8 @@ function keep(played, kept) {
   mkdirSync(kept, { recursive: true });
   copyFileSync(path.join(played, "arc.ndjson"), path.join(kept, "arc.ndjson"));
   copyFileSync(path.join(played, "play.log"), path.join(kept, "play.log"));
+  const closed = path.join(played, "closed.txt");
+  if (existsSync(closed)) copyFileSync(closed, path.join(kept, "closed.txt"));
   const errors = readFileSync(path.join(kept, "play.log"), "utf8")
     .split("\n")
     .filter((line) => line.includes("SCRIPT ERROR"));
@@ -276,7 +284,8 @@ async function main(argv) {
     if (!existsSync(path.join(played, "arc.ndjson"))) return;
     const errors = keep(played, path.join(results, job.name));
     console.log(`${job.name}: ${errors} script errors`);
-    done.push({ job, rows: load(path.join(results, job.name)) });
+    const closed = existsSync(path.join(results, job.name, "closed.txt"));
+    done.push({ job, rows: load(path.join(results, job.name)), closed });
     write();
   };
   const recording = async () => {

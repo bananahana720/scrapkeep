@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { once } from "node:events";
 import path from "node:path";
 import { isMain } from "./lib/cli.mjs";
@@ -10,15 +11,30 @@ The self-play bot plays the default game without a window. <folder>/arc.ndjson g
 
 const OWN = /^--(policy|seed|save|minutes|table)=./;
 const GAME = "--game=";
-const ENDED = /^self-play: (done at|run won at|stalled at|run ended)/m;
+const END_ROW = /"row":"end"[^\n]*\n/;
 const TRACE = "--self-play-trace=";
 const TRACE_S = "--self-play-trace-s=";
 export const CLOSING_MS = 90_000;
+export const HANGS_SAMPLED = 3;
+const HANGS = path.resolve(import.meta.dirname, "../artifacts/local");
 
-export function finished(log, trace, seconds) {
-  if (ENDED.test(log)) return true;
+export function finished(arc, trace, seconds, recorded) {
+  if (recorded) return END_ROW.test(arc);
   const last = Number(trace.trimEnd().split("\n").at(-1).split(" ")[0]);
-  return seconds > 0 && last >= seconds;
+  return seconds > 0 && trace.endsWith("\n") && last >= seconds;
+}
+
+export function sampleFile(folder, run) {
+  const taken = readdirSync(folder).filter((name) => /^hang-.*\.txt$/.test(name)).length;
+  return taken < HANGS_SAMPLED ? path.join(folder, `hang-${run}.txt`) : null;
+}
+
+function closeHung(out, pid) {
+  mkdirSync(HANGS, { recursive: true });
+  const file = sampleFile(HANGS, `${path.basename(path.dirname(out))}-${path.basename(out)}`);
+  if (file) spawnSync("sample", [String(pid), "5", "-file", file], { stdio: "ignore" });
+  writeFileSync(path.join(out, "closed.txt"), "closed after its result was written\n");
+  process.kill(-pid, "SIGKILL");
 }
 
 export function plan(argv) {
@@ -60,10 +76,11 @@ async function main(argv) {
   const value = (flag) => game.find((a) => a.startsWith(flag))?.slice(flag.length);
   const read = (file) => (file && existsSync(file) ? readFileSync(file, "utf8") : "");
   let closing;
+  const arc = game.find((a) => a.startsWith("--self-play-arc="))?.slice("--self-play-arc=".length);
   const watch = setInterval(() => {
-    const log = read(path.join(out, "play.log"));
-    if (closing || !finished(log, read(value(TRACE)), Number(value(TRACE_S) ?? 0))) return;
-    closing = setTimeout(() => process.kill(-child.pid, "SIGKILL"), CLOSING_MS);
+    const seconds = Number(value(TRACE_S) ?? 0);
+    if (closing || !finished(read(arc), read(value(TRACE)), seconds, Boolean(arc))) return;
+    closing = setTimeout(() => closeHung(out, child.pid), CLOSING_MS);
   }, 5_000);
   const clock = setTimeout(stop, minutes * 60_000);
   process.once("SIGINT", stop);
