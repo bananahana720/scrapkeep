@@ -25,7 +25,6 @@ const StormSeek := preload("res://src/world/events/storm_seek.gd")
 const SiltBoil := preload("res://src/combat/silt_boil.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Crest := preload("res://src/world/events/ground_mark.gdshader")
-const EdgeLine := preload("res://src/world/events/footprint_line.gdshader")
 const FOAM := preload("res://assets/textures/fx/nb3_fx_wind_ribbon.png")
 const FOAM_SET := "spill_flood"
 const FOAM_PARKS := ["park_dam", "park_flume"]
@@ -834,6 +833,9 @@ func _mark(row: Dictionary, geometry: Dictionary, landed := false) -> Node3D:
 	add_child(mark)
 	mark.position = Vector3.UP * 0.15
 	var spec: Dictionary = Kinds.world_row(EventDirector.PARK_LAND_FACTS[row.telegraph.form] if landed else row.telegraph.form)
+	# A row whose mark takes no health names its own colour: red is kept for danger.
+	if spec.has("mark_color"):
+		spec = spec.merged({"color": spec.mark_color}, true)
 	var mesh := MeshInstance3D.new()
 	mesh.name = "DustCurtain" if surfaces.has("CrawlingCrack") else "Style"
 	mesh.set_meta("shape", spec.shape)
@@ -849,7 +851,7 @@ func _mark(row: Dictionary, geometry: Dictionary, landed := false) -> Node3D:
 	mesh.material_override = _ink(spec, geometry)
 	if surfaces.has("CrawlingCrack"):
 		# A sheet of dust stands metres tall. Solid red, it read as a bar across the view and hid the edge line.
-		_thin(mesh.material_override as StandardMaterial3D)
+		EventGround.see_through(mesh.material_override as StandardMaterial3D)
 	mark.add_child(mesh)
 	if surfaces.has("Footprint"):
 		var boundary := Node3D.new()
@@ -858,32 +860,9 @@ func _mark(row: Dictionary, geometry: Dictionary, landed := false) -> Node3D:
 		var outline := MeshInstance3D.new()
 		outline.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		outline.mesh = surfaces.Footprint.mesh
-		outline.material_override = _edge_line(spec, geometry)
+		outline.material_override = EventGround.edge_line(spec.color, geometry) if spec.get("mark_rim", true) else Palette.unshaded(spec.color)
 		boundary.add_child(outline)
 	return mark
-
-
-# See-through by a texture, so the material keeps the row's colour.
-static func _thin(material: StandardMaterial3D) -> void:
-	var haze := Gradient.new()
-	haze.offsets = PackedFloat32Array([0.0])
-	haze.colors = PackedColorArray([Color(1.0, 1.0, 1.0, 0.22)])
-	var texture := GradientTexture1D.new()
-	texture.gradient = haze
-	texture.width = 4
-	material.albedo_texture = texture
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-
-
-static func _edge_line(spec: Dictionary, geometry: Dictionary) -> ShaderMaterial:
-	var line := ShaderMaterial.new()
-	line.shader = EdgeLine
-	line.set_shader_parameter("tone", spec.color)
-	line.set_shader_parameter("rim_tone", Palette.CHARCOAL)
-	line.set_shader_parameter("centre", Vector2(geometry.at.x, geometry.at.z))
-	line.set_shader_parameter("axis", Vector2.RIGHT.rotated(-geometry.yaw))
-	line.set_shader_parameter("half", geometry.half)
-	return line
 
 
 static func _ink(spec: Dictionary, geometry: Dictionary) -> Material:
@@ -969,12 +948,7 @@ static func _mark_surfaces(world, row: Dictionary, geometry: Dictionary, landed:
 			offset = func(local, _base): return 0.3 * maxf(0.0, 1.0 - (local / half).length_squared())
 	out.Style = project.call(shapes, offset)
 	if row.kind != "lightning":
-		var inset := (half - Vector2.ONE * 0.3).max(Vector2.ZERO)
-		out.Footprint = project.call([
-			EventGround._rectangle(-half, Vector2(half.x, -inset.y)),
-			EventGround._rectangle(Vector2(-half.x, inset.y), half),
-			EventGround._rectangle(Vector2(-half.x, -inset.y), Vector2(-inset.x, inset.y)),
-			EventGround._rectangle(Vector2(inset.x, -inset.y), Vector2(half.x, inset.y))], Callable())
+		out.Footprint = project.call(EventGround.edge_shapes(half), Callable())
 	return out
 
 

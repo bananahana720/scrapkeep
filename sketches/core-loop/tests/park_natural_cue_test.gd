@@ -5,6 +5,7 @@ const Rows := preload("res://src/presentation/rows.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const LIVE_KEY := 3
+const Colours := preload("res://src/core/palette.gd")
 
 
 func _run() -> void:
@@ -23,6 +24,10 @@ func _run() -> void:
 	slump.effect.depth_m = 20.0
 	slump.effect.fill_s = 4.0
 	cases.append(slump)
+	# The Sinkhole's roof: its mark takes no health, so it is never red. PLANT --plant-red-cave-in
+	var roof := _row("cave_in", "crust_crack")
+	roof.id = "crust_crack_cave_in"
+	cases.append(roof)
 	for family in [["fleet", "fleet_landing", "fleet_inbound"], ["ancient", "machine_eruption", "ancient_stirring"], ["industrial", "boiler_burst", "boiler_pressure"]]:
 		var row := _row(family[1], family[2])
 		row.family = family[0]
@@ -66,7 +71,7 @@ func _run() -> void:
 		t.check(kind + " releases sound listener", not w.ctx.events.world_fact.is_connected(Callable(handler, "_on_world_sound")))
 		t.check(kind + " restores original listener", original.is_valid() and w.ctx.events.world_fact.is_connected(original))
 		w.free()
-	t.check("seven natural, alternate forms and shared family cue paths checked", cases.size() == 13)
+	t.check("seven natural, alternate forms and shared family cue paths checked", cases.size() == 14)
 	quit(t.verdict())
 
 
@@ -85,13 +90,13 @@ func _check_mark(label: String, mark: Node3D, spec: Dictionary, row: Dictionary,
 	for mesh: MeshInstance3D in meshes:
 		if spec.shape in ["wave", "burst"]:
 			var ink := mesh.material_override as ShaderMaterial
-			color_ok = color_ok and ink != null and ink.get_shader_parameter("tone") == spec.color
+			color_ok = color_ok and ink != null and ink.get_shader_parameter("tone") == spec.get("mark_color", spec.color)
 			t.check(label + " breaks the solid fill into crests", ink != null and ink.get_shader_parameter("foam") is Texture2D
 				and ink.get_shader_parameter("burst") == (spec.shape == "burst"))
 			t.eq(label + " casts no false shadow", mesh.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 		else:
 			var material := mesh.material_override as StandardMaterial3D
-			color_ok = color_ok and material != null and material.albedo_color == spec.color
+			color_ok = color_ok and material != null and material.albedo_color == spec.get("mark_color", spec.color)
 		shape_ok = shape_ok and mesh.mesh is ArrayMesh
 		var vertices: PackedVector3Array = mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 		var low := INF
@@ -131,3 +136,17 @@ func _check_mark(label: String, mark: Node3D, spec: Dictionary, row: Dictionary,
 			shape_ok = shape_ok and high - low > 0.05
 	t.check(label + " actual mesh follows WORLD_ROWS shape " + spec.shape, shape_ok, "radius=%s..%s cross=%s" % [min_radius, max_radius, max_cross])
 	t.check(label + " actual material follows WORLD_ROWS color", color_ok)
+	if spec.has("mark_color"):
+		var drawn := mark.find_children("*", "MeshInstance3D", true, false)
+		if "--plant-red-cave-in" in OS.get_cmdline_user_args():
+			drawn[0].material_override = Colours.unshaded(Colours.HAZARD)
+		var tones := drawn.map(_tone)
+		var rimmed: bool = mark.get_node("Footprint").get_child(0).material_override is ShaderMaterial
+		t.check(label + " is not red, and rimmed only while it warns", tones.all(func(tone): return tone == spec.mark_color)
+			and rimmed == spec.get("mark_rim", true), "tones=%s rimmed=%s" % [tones, rimmed])
+
+
+func _tone(drawn: MeshInstance3D) -> Color:
+	if drawn.material_override is ShaderMaterial:
+		return drawn.material_override.get_shader_parameter("tone")
+	return drawn.material_override.albedo_color
