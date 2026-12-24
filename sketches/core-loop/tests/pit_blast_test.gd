@@ -22,6 +22,8 @@ const BlastFlight := preload("res://src/world/blast_flight.gd")
 const BlastSiren := preload("res://src/world/blast_siren.gd")
 const BlastRows := preload("res://src/world/blast_rows.gd")
 const BlastRock := preload("res://src/world/blast_rock.gd")
+const Telegraph := preload("res://src/combat/telegraph.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -324,6 +326,15 @@ func _check_rocking() -> void:
 
 func _check_mark() -> void:
 	_fresh()
+	var ready := _marks()
+	_t.check("the lane is laid before anyone cranks, and nobody sees it or is warned by it",
+		ready.size() == 1 and not ready[0].is_visible_in_tree() and _shown_marks().is_empty() and get_nodes_in_group(Threat.GROUP).is_empty())
+	_blast.crank(ID)
+	_wait(8.5)
+	_t.check("the same lane is the one that is shown", _shown_marks() == ready and ready[0].is_visible_in_tree())
+	_blast.wind(ID)
+	_t.check("winding the siren back takes the lane away", _shown_marks().is_empty() and ready[0].warn_fraction() == 0.0)
+	_fresh()
 	_blast.crank(ID)
 	var laid := -1.0
 	var moved := -1.0
@@ -343,10 +354,26 @@ func _check_mark() -> void:
 		if moved < 0.0 and _told.has("slide"):
 			moved = i / 90.0
 			_t.check("the lane still lies there when the rock moves", marks.size() == 1)
+		if moved >= 0.0 and i == roundi((moved + 0.7) * 90.0):
+			# 0.7 s in, the rock's front is some 14 m out.
+			var dark: Vector4 = marks[0].light().get_instance_shader_parameter("extent")
+			_t.check("no red where the rock already lies", not marks[0].contains(Vector3(66.0, -20.0, 0.0)) and dark.x < -9.0, str(dark))
+			_t.check("whoever stands ahead of it still sees the red", marks[0].contains(Vector3(75.0, -20.0, 0.0)) and dark.x > -17.0 and marks[0].is_visible_in_tree(), str(dark))
+			# gap_to() rounds a lane's end by half its width: 2 m behind that is 2 m away.
+			var behind: Vector3 = marks[0].center + marks[0].dir * (-dark.x - marks[0].width * 0.5 - 2.0)
+			_t.near("the way to the danger is measured from the rock's front", marks[0].gap_to(behind), 2.0, 0.01)
 	_t.near("the lane is laid 2.5 s before the rock moves", moved - laid, 2.5, 0.03)
 	_t.check("the lane covers what the rock runs over and no more", whole)
 	_t.eq("the lane is gone when the rock rests", get_nodes_in_group("telegraph").filter(
 		func(node: Node) -> bool: return not node.is_queued_for_deletion()).size(), 0)
+
+
+func _marks() -> Array:
+	return _blast.get_children().filter(func(node: Node) -> bool: return node is Telegraph and not node.is_queued_for_deletion())
+
+
+func _shown_marks() -> Array:
+	return get_nodes_in_group("telegraph").filter(func(node: Node) -> bool: return not node.is_queued_for_deletion())
 
 
 func _slabs() -> Array[MeshInstance3D]:
@@ -431,6 +458,12 @@ func _built_and_let_go(holder: Node3D) -> WeakRef:
 func _check_dust() -> void:
 	_fresh(true)
 	var cloud: MultiMeshInstance3D = _blast.find_children("BlastDust", "MultiMeshInstance3D", true, false)[0]
+	var lattice: Texture2D = cloud.multimesh.mesh.surface_get_material(0).get_shader_parameter("lattice")
+	var tones := {}
+	if lattice != null:
+		for byte in lattice.get_image().get_data():
+			tones[byte] = true
+	_t.check("the wisps have their noise", tones.size() > 200, str(tones.size()))
 	_blast.crank(ID)
 	_wait(8.9)
 	_t.check("no dust before the first shot", not cloud.visible)

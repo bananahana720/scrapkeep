@@ -56,6 +56,7 @@ var _body_reach := -1.0
 var _driven := false
 var _lamplit := false
 var _dark := false
+var _from_m := 0.0
 var _fine_lines := false
 var _ground_strike := false
 var _crowd_warning := false
@@ -221,7 +222,7 @@ func _covers(point: Vector3) -> bool:
 		var out := flat.length()
 		return out <= radius and (out < 0.01 or flat.dot(dir) >= out * cos(half_angle))
 	var along := flat.dot(dir)
-	if along < 0.0 or along > length:
+	if along < _from_m or along > length:
 		return false
 	return (flat - dir * along).length() <= width * 0.5
 
@@ -231,7 +232,7 @@ func _covers(point: Vector3) -> bool:
 func gap_to(point: Vector3) -> float:
 	var flat := Vector3(point.x - center.x, 0.0, point.z - center.z)
 	if shape == Shape.LANE:
-		flat -= dir * clampf(flat.dot(dir), 0.0, length)
+		flat -= dir * clampf(flat.dot(dir), minf(_from_m, length), length)
 		return maxf(0.0, flat.length() - width * 0.5)
 	return maxf(0.0, flat.length() - radius)
 
@@ -445,6 +446,32 @@ func put_out() -> void:
 func soften(strength: float) -> void:
 	if _light != null:
 		_light.strength = strength
+		_shine()
+
+
+# Laid ahead of time: nobody sees it and it warns of nothing until appear(). Again after appear() it
+# starts over.
+func stand_by() -> void:
+	visible = false
+	remove_from_group("telegraph")
+	if is_in_group(Threat.GROUP):
+		remove_from_group(Threat.GROUP)
+	age = 0.0
+	set_progress(0.0)
+
+
+func appear() -> void:
+	visible = true
+	add_to_group("telegraph")
+	if is_hostile():
+		add_to_group(Threat.GROUP)
+
+
+# The blow has passed the first `metres` of a street: they are dark and no danger any more.
+func begin_at(metres: float) -> void:
+	_from_m = metres
+	if _light != null:
+		_light.from_m = metres
 		_shine()
 
 

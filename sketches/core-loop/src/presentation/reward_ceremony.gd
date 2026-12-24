@@ -397,7 +397,7 @@ func _take_slot(find: Dictionary) -> bool:
 	if _busy() == null:
 		return true
 	var key := "find:" + String(find["part"])
-	if not _busy().may_show(key, ScreenBusy.FIND_HOLD):
+	if not _busy().may_show_gift(key):
 		return false
 	_slot = key
 	return true
@@ -482,10 +482,12 @@ func calm() -> bool:
 	var row := EventKinds.reward_row("ceremony")
 	var game = ctx.root
 	var state: String = ctx.flow.state_name()
-	if not (ctx.flow.in_play() or state == "victory" and not ctx.flow.plays_out()) or state == "launch":
+	if not (ctx.flow.in_play() or state == "victory" and (ctx.flow.roams() or not ctx.flow.plays_out())) or state == "launch":
 		return false
 	if get_tree().paused or (game != null and game.menu_held()) or ctx.player.frozen():
 		return false
+	if ctx.flow.roams():
+		return true
 	var st = ctx.player.state
 	if not st.grounded and absf(st.velocity.y) > float(row["fall_speed"]):
 		return false
@@ -525,8 +527,8 @@ func phase() -> String:
 func _on_card_lost(key: String) -> void:
 	# The trophy's own claim keeps the card it pushes aside, to show again after it (_begin).
 	if key == _slot and not _trophy_claiming:
-		# Taken down for a ride or a fall, it comes back afterwards.
-		if _busy().held_back() and view.card.has("find"):
+		# Taken down for a ride or a fall, or for a warning before it was read, it comes back afterwards.
+		if (_busy().held_back() or _busy().gift_unread(key)) and view.card.has("find"):
 			_cards.push_front(view.card["find"])
 		_slot = ""
 		view.card = {}
