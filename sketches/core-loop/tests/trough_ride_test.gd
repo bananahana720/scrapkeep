@@ -114,7 +114,8 @@ func _shape() -> void:
 	var ride := TroughRide.new(trough)
 	var wing := trough.line.at(open_m) + trough.line.side(open_m) * (trough.half_width(open_m) + 1.0) + Vector3.UP
 	t.check("(a) a ball in the mouth starts the ride, one beside a wing does not", ride.enters(_at(ride, open_m)) and not ride.enters(wing))
-	var low := func(x: float, z: float) -> float: return trough.line.at(trough.mouth_m).y - 1.4 + 0.0 * (x + z)
+	var level := trough.line.at(trough.mouth_m).y - 1.4
+	var low := func(_x: float, _z: float) -> float: return level
 	var stand := trough.line.at(trough.spans[0].x)
 	trough.seat_mouth(low)
 	var edge := trough.ring(trough.mouth_m)
