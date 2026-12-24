@@ -26,9 +26,11 @@ const PIECES := {
 	"bitts": {"size": Vector3(2.35, 1.44, 0.92), "tier": 1, "family": "wood"},
 	"windlass": {"size": Vector3(2.49, 1.58, 1.12), "tier": 1, "family": "wood"},
 	"saggar_stack": {"size": Vector3(2.4, 8.0, 2.4), "tier": 1, "family": "masonry"},
+	# Two of them carry a curtain of loose threads between them.
+	"curtain_post": {"size": Vector3(0.5, 6.5, 0.5), "tier": 1, "family": "wood"},
 }
 # These snap, tear or spill with a sound of their own on top of the wood.
-const SOUNDS := {"warp_frame": SNAP, "wind_screen": SNAP, "cloth_line": SNAP, "cage_rope": SNAP, "dye_vat": SPILL}
+const SOUNDS := {"warp_frame": SNAP, "wind_screen": SNAP, "cloth_line": SNAP, "cage_rope": SNAP, "curtain_post": SNAP, "dye_vat": SPILL}
 # A loose spool goes mostly the way the ball goes, and a little the way it was knocked, so a stack fans out.
 const FAN := 0.4
 const GUST_GAP_S := 0.14
@@ -123,6 +125,7 @@ func step(delta: float) -> void:
 		_touch_veils(_world.ctx.player.shown_position())
 	if _show != null:
 		_show.step(delta)
+		_show.sway(delta, _world.ctx.player.shown_position(), _world.ctx.player.state.velocity)
 
 
 func _build(map, pieces: Node, world, draw: bool) -> void:
@@ -168,6 +171,8 @@ func _stand(row: Dictionary) -> void:
 		_pieces.add_piece(piece)
 	if _show != null and row.has("yarn_to"):
 		_show.string_yarn(String(row["id"]), group.spots, Vector3(float(row["yarn_to"][0]), 0.0, float(row["yarn_to"][1])))
+	if _show != null and kind == "curtain_post":
+		_show.hang_curtain(String(row["id"]), group.spots)
 	if row.has("veil"):
 		var veil: Dictionary = row["veil"]
 		var at := Vector3(float(veil["at"][0]), float(veil["at"][1]), float(veil["at"][2]))
@@ -200,7 +205,7 @@ func _broke(id: String, at: Vector3, group: Group, index: int) -> void:
 	if PIECES[kind].has("rolls"):
 		_roll_off(kind, at, ball, going)
 	if _show != null:
-		_show.broke(id, String(group.row["id"]), index, ball, going)
+		_show.broke(id, String(group.row["id"]), index, ball, going, group.row.get("swept", []).any(func(n: float) -> bool: return int(n) == index + 1))
 		if SOUNDS.has(kind):
 			_sound(SOUNDS[kind], at, pow(2.0, float(STEPS[mini(total - group.left - 1, STEPS.size() - 1)]) / 12.0))
 	if not group.done and total - group.left >= int(group.row.get("after", total)):

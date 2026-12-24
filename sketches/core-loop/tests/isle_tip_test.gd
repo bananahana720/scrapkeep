@@ -11,6 +11,9 @@ extends SceneTree
 # rest, tilted toward eight headings and in the falter; there is at least one such point, and a ray up from the hand
 # hits the tip in every pose (the probe's positive control: the colliders are live). The tether has no collider.
 
+# From under the rim down to the collar, in the isle's own metres; the tether to the hand begins below it.
+const KEEL := Vector2(60.0, -111.6)
+const BLACK_PAINT := 0.03
 const T := preload("res://tests/support/t.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkGraphTool := preload("res://tools/park_graph.gd")
@@ -49,6 +52,29 @@ var _ground: Callable
 
 func _initialize() -> void:
 	_run.call_deferred()
+
+
+# The two lifting stays lie on the keel down to its collar. Near-black iron there looks like a slot into the mountain.
+func _stays(label: String, view: MeshInstance3D) -> void:
+	var black := 0
+	var feet := {}
+	for surface in view.mesh.get_surface_count():
+		var arrays := view.mesh.surface_get_arrays(surface)
+		if arrays[Mesh.ARRAY_COLOR] == null:
+			continue
+		var paint: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		for i in points.size():
+			var at := points[i]
+			if at.y > KEEL.x or at.y < KEEL.y:
+				continue
+			if maxf(paint[i].r, maxf(paint[i].g, paint[i].b)) < BLACK_PAINT:
+				black += 1
+			# Iron is grey, and all rock of the keel is warmer.
+			if at.y < KEEL.y + 1.0 and absf(at.z) < 1.6 and paint[i].r < paint[i].b * 1.1:
+				feet[signf(at.x)] = true
+	t.eq("%s: nothing on the keel is painted black" % label, black, 0)
+	t.check("%s: a stay comes down to the collar on either side" % label, feet.has(1.0) and feet.has(-1.0), str(feet))
 
 
 func _run() -> void:
@@ -90,6 +116,8 @@ func _run() -> void:
 						closest = minf(closest, spray.global_position.distance_to(island.to_global(v)))
 					t.check("%s ends in its mist" % view, closest < 2.0, "%.1f m" % closest)
 		t.eq("%s carries one flowing waterfall" % view, falls, 1)
+	for view in ["landmark_sky_island", "landmark_sky_island_mid", "landmark_sky_island_far"]:
+		_stays(view, node.get_node(view))
 	var tip: AnimatableBody3D = node.get_node_or_null("IsleTip")
 	if not t.check("the isle's tip is an AnimatableBody3D", tip != null, "proxy %s" % node.get_meta("landmark_proxy", false)):
 		quit(t.verdict())

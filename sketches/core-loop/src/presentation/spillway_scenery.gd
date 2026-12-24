@@ -72,7 +72,6 @@ const POURED := preload("res://assets/park/poured_concrete.tres")
 # Recipes whose origin is the level ground they stand on, so their concrete gets a dirty, sanded foot.
 const FOOTED := ["flume_bent_50", "flume_bent_32", "weir_gatehouse", "annex_hall", "anchor_block_16x28x8", "surge_pylon_28", "surge_pylon_48"]
 const FIELD_MATERIALS := {
-	"anchor_hoodoo": preload("res://assets/park/spillway_hoodoo.tres"),
 	"anchor_saguaro": preload("res://assets/park/spillway_saguaro.tres"),
 	"anchor_timber": preload("res://assets/park/spillway_timber.tres"),
 }
@@ -159,6 +158,9 @@ const EXPOSED_FACES := {
 	"dam_survey_gate_red": PAINTED_DECK,
 	"dam_survey_gate_blue": PAINTED_DECK,
 	"dam_pipeline_bridge": PAINTED_DECK,
+	"dam_pipeline_bridge_north_lip": PAINTED_DECK,
+	"dam_pipeline_bridge_south_lip": PAINTED_DECK,
+	"dam_pipeline_bridge_south_end": PAINTED_DECK,
 	"dam_crest_rail": PAINTED_DECK,
 	"gap_work_deck": CONDUIT,
 	"surge_pylon_28": POURED,
@@ -743,7 +745,7 @@ static func _dress_park_row_node(row_node: Node) -> void:
 	var row_lower := String(row_node.name).to_lower()
 	var recipe: String = row_node.get_meta("park_recipe", "")
 	var hidden_meshes: Array = HIDDEN_DRAPE_MESHES.get(recipe, [])
-	if FIELD_MATERIALS.has(recipe) and not ParkRecipes.has_anchor_visual_override(recipe):
+	if FIELD_MATERIALS.has(recipe):
 		for view in row_node.get_children():
 			if view is MultiMeshInstance3D:
 				view.material_override = FIELD_MATERIALS[recipe]

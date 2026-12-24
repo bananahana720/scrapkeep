@@ -186,7 +186,7 @@ const ROOM_TALLY_AT := Vector3(3.6, 1.3, 0.52)
 const ROOM_TALLY_STROKE := Vector2(0.14, 1.1)
 const ROOM_GLOVE_AT := Vector3(2.3, 2.3, 0.5)
 const ROOM_GLOVE_SCALE := 1.6
-const CACHE_FIRED_GLOW := {"energy": 0.8}
+const CACHE_FIRED_GLOW := {"energy": 0.45, "fade_s": 1.1}
 const FIND_SEEP_STREAKS := [Vector3(-2.6, 0.4, 0.5), Vector3(-1.9, 0.1, 0.3), Vector3(2.2, 0.6, 0.4)]
 const FIND_AERIAL_M := 3.2
 const DOOR_CLOCK_M := 1.6
@@ -269,6 +269,8 @@ class Site extends Node3D:
 	var pack: Array = []
 	var brute
 	var wall: Node3D
+	var back_wall: StaticBody3D
+	var shell: MeshInstance3D
 	var pedestal := Vector3.ZERO
 	var pending_drop := Vector3.INF
 	var pickup: Node3D
@@ -709,6 +711,7 @@ func _stand_over(s: Site, over: Dictionary) -> void:
 	if s.wall != null:
 		s.wall.position += Vector3.DOWN * 400.0
 		s.wall.visible = false
+		_open_back_wall(s)
 		if s.has_meta("front_state"):
 			SecretFronts.stand_open(s, s.get_meta("front_state"))
 	if s.stake_post != null:
@@ -1293,6 +1296,9 @@ func _build_site(id: String, at: Vector2, spec: Dictionary) -> Site:
 	if BARS.has(spec.get("bar", "")):
 		s.rule = s.rule.duplicate(true)
 		s.rule["bar_tier"] = BARS[spec["bar"]]
+	if bool(spec.get("through", false)):
+		s.rule = s.rule.duplicate(true)
+		s.rule["through"] = true
 	if spec.get("extra", "") == "card_2":
 		s.set_meta("extra", String(spec.get("row", id)))
 	s.name = "Activity_" + id
@@ -1535,6 +1541,7 @@ func _model_cache(s: Site) -> bool:
 	var shell := CrackedCache.model_part("CacheShell", s)
 	if shell == null:
 		return false
+	s.shell = shell
 	var tall := WALL_HEIGHT + WALL_SINK
 	var mid := tall * 0.5 - WALL_SINK
 	var rise := tall / (CrackedCache.HEIGHT + CrackedCache.SINK)
@@ -1547,7 +1554,7 @@ func _model_cache(s: Site) -> bool:
 	panel.transform = Transform3D(Basis.from_scale(Vector3(1.0, rise, 1.0)) * panel.basis, Vector3.ZERO)
 	for side in [-1.0, 1.0]:
 		_wall_body(s, Vector3(1.0, tall, WALL_DEPTH), Vector3(side * (WALL_HALF_W + 0.5), mid, -WALL_DEPTH * 0.5))
-	_wall_body(s, Vector3(WALL_HALF_W * 2.0 + 2.0, tall, 1.0), Vector3(0.0, mid, -WALL_DEPTH - 0.5))
+	s.back_wall = _wall_body(s, Vector3(WALL_HALF_W * 2.0 + 2.0, tall, 1.0), Vector3(0.0, mid, -WALL_DEPTH - 0.5))
 	var pedestal := CrackedCache.model_part("CachePedestal", s)
 	pedestal.position = s.to_local(s.pedestal)
 	pedestal.material_overlay = s.fired_glow
@@ -1566,7 +1573,7 @@ func _greybox_cache(s: Site) -> void:
 		crack.rotation.z = 0.5 - k * 0.45
 	for side in [-1.0, 1.0]:
 		_mesh_box(s, Vector3(1.0, tall, WALL_DEPTH), Vector3(side * (WALL_HALF_W + 0.5), mid, -WALL_DEPTH * 0.5), concrete, true)
-	_mesh_box(s, Vector3(WALL_HALF_W * 2.0 + 2.0, tall, 1.0), Vector3(0.0, mid, -WALL_DEPTH - 0.5), concrete, true)
+	s.back_wall = _mesh_box(s, Vector3(WALL_HALF_W * 2.0 + 2.0, tall, 1.0), Vector3(0.0, mid, -WALL_DEPTH - 0.5), concrete, true)
 	var pedestal := _mesh_cylinder(s, 0.8, 0.6, s.to_local(s.pedestal) + Vector3.UP * 0.3, _solid(Palette.CHARCOAL))
 	load("res://src/presentation/spillway_scenery.gd").dress_props(s, s.view)
 	pedestal.material_overlay = s.fired_glow
@@ -2298,7 +2305,7 @@ func _watch_round_pickups(s: Site, ball: Vector3) -> void:
 		var now := _touches(ball, reward.pickup.global_position)
 		if now and not reward.inside:
 			for part in reward.parts:
-				ctx.run.add_part(part, String(s.rule.pay.source))
+				ctx.run.add_part(_paid(s, part), String(s.rule.pay.source))
 			_pay_scrap(s, reward.pickup.global_position)
 			reward.pickup.queue_free()
 			s.round_rewards.erase(reward)
@@ -3091,11 +3098,25 @@ func _slammed(at: Vector3, strength: float) -> void:
 			_break_wall(s)
 
 
+func _open_back_wall(s: Site) -> void:
+	if not bool(s.rule.get("through", false)):
+		return
+	if s.back_wall != null and s.back_wall.visible:
+		s.back_wall.position += Vector3.DOWN * 400.0
+		s.back_wall.visible = false
+		s.back_wall.collision_layer = 0
+	if s.shell != null:
+		var idx := s.shell.find_blend_shape_by_name("Open")
+		if idx >= 0:
+			s.shell.set_blend_shape_value(idx, 1.0)
+
+
 func _break_wall(s: Site) -> void:
 	if s.done:
 		return
 	s.wall.position += Vector3.DOWN * 400.0
 	s.wall.visible = false
+	_open_back_wall(s)
 	if s.has_meta("front_state"):
 		var rolling: bool = ctx != null and ctx.player != null and ctx.player.state != null
 		var ball_v: Vector3 = ctx.player.state.velocity if rolling else Vector3.ZERO
@@ -3103,8 +3124,13 @@ func _break_wall(s: Site) -> void:
 		SecretFronts.break_open(s, s.get_meta("front_state"), s, Callable(SfxBank, "stream"), ball_v, ball_at)
 	if s.fired_glow != null:
 		s.fired_glow.emission_enabled = true
-		s.fired_glow.emission = Palette.SAND
+		s.fired_glow.emission = Palette.COPPER.lerp(Palette.SAND, 0.25)
 		s.fired_glow.emission_energy_multiplier = FlashGuard.emit(CACHE_FIRED_GLOW.energy)
+		var glow := s.fired_glow
+		var pulse := s.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+		pulse.tween_property(glow, "emission_energy_multiplier", 0.0, float(CACHE_FIRED_GLOW.fade_s)) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		pulse.tween_callback(func() -> void: glow.emission_enabled = false)
 	ctx.events.world_fact.emit("wall_crumbled", s.global_position)
 	if s.has_meta("find"):
 		_found(s)
@@ -3353,6 +3379,11 @@ func _roll_many(id: String, rarities: Array, count: int) -> Array:
 	return Parts.roll(rng, rarities, ctx.run.class_id(), ctx.run.parts, count)
 
 
+# A prize is dealt when its place wakes and stays unnamed until taken: a hunt opened since may withhold it.
+func _paid(s: Site, part_id: String) -> String:
+	return Parts.without_withheld([part_id], ctx.run.class_id(), ctx.run.parts, hash([ctx.run.run_seed, ctx.run.stage, _luck_id(s)]))[0]
+
+
 func _watch_pickup(s: Site, ball: Vector3) -> void:
 	if s.pickup == null or s.pickup_taken:
 		return
@@ -3364,9 +3395,9 @@ func _watch_pickup(s: Site, ball: Vector3) -> void:
 		s.pickup = null
 		if s.rule.has("bundle") or not s.pickup_parts.is_empty():
 			for part in s.pickup_parts:
-				ctx.run.add_part(part, String(s.rule.pay.source))
+				ctx.run.add_part(_paid(s, part), String(s.rule.pay.source))
 		else:
-			ctx.run.add_part(s.pickup_part, String(s.rule["pay"]["source"]))
+			ctx.run.add_part(_paid(s, s.pickup_part), String(s.rule["pay"]["source"]))
 		_pay_scrap(s, at)
 		_remember(s, true, at)
 		if s.rule.has("bundle"):

@@ -298,6 +298,23 @@ func prepare(index: int) -> void:
 	_build_park_stage(i, worker_builds())
 
 
+# A run is over and only its last picture still stands. The first park is built behind it, in the place of
+# the park that would have come next.
+func prepare_new_run() -> void:
+	if not _is_park[0] or _roots[0] != null or _parent == null or not worker_builds():
+		return
+	for i in _roots.size():
+		if _roots[i] != null and _is_park[i] and i != stage - 1:
+			_free_stage(i)
+	prepare(1)
+	_grounds[0].build_while_held()
+
+
+# On its way in the background. Whoever enters it now waits for the rest with the game frozen.
+func under_way(index: int) -> bool:
+	return _roots[_index(index)] != null and not is_ready(index)
+
+
 static func worker_builds() -> bool:
 	return threaded_in_bot_runs or not SimClock.ticks
 
@@ -375,7 +392,8 @@ func _on_park_built(i: int) -> void:
 		var sites: Array = maps[i].park.park_rows.filter(func(site): return site.id == row.site and bool(site.hole))
 		if sites.is_empty():
 			continue
-		var roof := EventGround.cave_roof(_heights[i], _holes[i], sites[0], _roots[i])
+		var roof := EventGround.cave_roof(_heights[i], _holes[i], sites[0], _roots[i], ParkTerrain.loose_ground_material(String(maps[i].park.map)),
+				float(row.effect.depth_m))
 		roof.body.name = "CaveRoof_" + row.id
 		_cave_roofs[i][row.id] = roof
 		for cell: Vector2i in roof.baseline.cells:

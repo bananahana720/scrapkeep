@@ -20,6 +20,20 @@ static func ordinary(share: float) -> float:
 	return STANDARD_HULL * share
 
 
+# What a blow shows and sounds like, in three steps: nothing, a little, a lot.
+enum Hurt { NONE, LITTLE, LOT }
+# A lot starts at this share of what an ordinary hit costs at the stage.
+const HURT_LOT_FROM := 0.45
+
+
+# `hull` is the health that went, `ordinary_hit` what an ordinary hit costs now, `last` whether the blow took the
+# last health. A blow that took no health is nothing, whatever armour paid.
+static func hurt(hull: float, ordinary_hit: float, last: bool) -> Hurt:
+	if hull <= 0.0:
+		return Hurt.NONE
+	return Hurt.LOT if last or hull >= HURT_LOT_FROM * ordinary_hit else Hurt.LITTLE
+
+
 # `scale` is for a harder run or a glancing touch.
 static func marked(scale := 1.0) -> float:
 	return STANDARD_HULL * BIG_HIT_SHARE * scale

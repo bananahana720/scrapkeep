@@ -31,8 +31,14 @@ const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const FRAMES := 120
 # The project's canvas is 1600x900; a 1280x720 window draws it at 0.8.
 const WINDOW_SCALE := 720.0 / 900.0
-const TYPICAL_FROM := {3: 75.0, 4: 75.0}
-const LONGEST_FROM := {3: 45.0, 4: 45.0}
+const TYPICAL_FROM := {3: 120.0, 4: 120.0}
+const LONGEST_FROM := {3: 51.0, 4: 51.0}
+
+# Frames in which a line that may begin has begun: the Warden's own card is read first.
+const LINE_WAITS := 400
+# Where on the screen the dear piece's beam is brought, and how far one pixel off turns the view a frame.
+const DEAR_SEEN_AT := Vector2(200.0, 400.0)
+const LOOK_PER_PX := 0.0004
 
 var _t := T.new("reward_gate_nameplate_test")
 var _cam: Camera3D
@@ -90,11 +96,11 @@ func _fit_part() -> void:
 	_t.check("B. a lone gate shows its name on one row with its effect lines", lone[0]["shown"] and lone[0]["rows"] == 1 and lone[0]["detail"], str(lone))
 	_t.check("B. the name is centred on its gate's column and hangs under it", is_equal_approx((lone[0]["rect"] as Rect2).get_center().x, 400.0) and is_equal_approx((lone[0]["rect"] as Rect2).position.y, 300.0 + RewardGates.NAME_DROP), str(lone[0]["rect"]))
 	for x in [8.0, 1272.0]:
-		var edge := RewardGates.fit_names([_entry(0, x, 25.0, 140.0, false, 80.0, 248.0)], _room(Vector2(1280, 720), 90.0))[0] as Dictionary
+		var edge := RewardGates.fit_names([_entry(0, x, 25.0, 140.0, false, 80.0, 248.0)], RewardGates.name_space(Vector2(1280, 720)))[0] as Dictionary
 		var rect: Rect2 = edge["rect"]
-		_t.check("the complete edge offer opens inward from its own arch at x=%s" % x,
-			edge["shown"] and edge["detail"] and rect.position.x <= x and x <= rect.end.x
-			and Rect2(0, 0, 1280, 720).encloses(rect), str(edge))
+		_t.check("the complete edge offer opens inward from its own arch at x=%s, with air to the edge" % x,
+			edge["shown"] and edge["detail"] and rect.position.x - 24.0 <= x and x <= rect.end.x + 24.0
+			and Rect2(20.0, 0.0, 1240.0, 720.0).encloses(rect), str(edge))
 	# Two gates 100 px apart: room is 88, the one-row name (140) does not fit, two rows (80) do, so both show.
 	# A crossbar can be inside the screen while its sign falls over the speed and armour readouts.
 	var lower_edge := _entry(0, 24.0, 25.0, 140.0, false, 80.0, 248.0)
@@ -165,14 +171,49 @@ func _fit_part() -> void:
 	_t.eq("B. a name at the flip boundary flips above once and a one pixel change does not flip it back", hung, [false, false, true, true, true, true])
 	hang["col"] = Vector2(400.0, edge_y - RewardGates.NAME_HOLD - 1.0)
 	_t.check("B. it comes back below with NAME_HOLD px to spare", not RewardGates.fit_names([hang], space)[0]["above"])
-
-
 	# A thing for sale beside the gates carries its own sign under the beam, so its name stands over the beam.
 	var over := Dictionary(_entry(-1, 400.0, 50.0))
 	over["col"] = Vector2(400.0, 300.0)
 	over["over"] = true
 	var stood: Dictionary = RewardGates.fit_names([over], space)[0]
 	_t.check("B. a name beside the gates stands on its beam", stood["shown"] and is_equal_approx((stood["rect"] as Rect2).end.y, 300.0 - RewardGates.NAME_DROP), str(stood))
+	_price_part(space)
+
+
+# What is for sale: the price shows only from where the ball can turn in, and nothing of it covers the ball.
+func _price_part(space: Rect2) -> void:
+	var sale := Dictionary(_entry(RewardGates.BESIDE, 400.0, 0.0, 140.0, false, 80.0, 160.0))
+	sale["over"] = true
+	var priced: Array = []
+	for d in [RewardGates.PRICE_M + 1.0, RewardGates.PRICE_M, RewardGates.PRICE_M + 1.0, RewardGates.PRICE_M + RewardGates.PRICE_BACK_M + 1.0, RewardGates.PRICE_M + 1.0]:
+		sale["dist"] = d
+		var got: Dictionary = RewardGates.fit_names([sale], space)[0]
+		sale["was_shown"] = got["shown"]
+		sale["was_detail"] = got["detail"]
+		priced.append([got["shown"], got["detail"]])
+	_t.eq("B. the price comes at PRICE_M and goes PRICE_BACK_M further out, the name stays", priced, [[true, false], [true, true], [true, true], [true, false], [true, false]])
+	sale["dist"] = 20.0
+	sale["was_detail"] = true
+	var full: Rect2 = RewardGates.fit_names([sale], space)[0]["rect"]
+	# The ball goes down the screen, one pixel at a time, through the whole sign and back up.
+	var steps: Array = range(0, int(full.size.y) + 200)
+	var covered := 0
+	var turns := 0
+	var last := [true, true]
+	var seen := {}
+	for dy in steps + steps.map(func(v): return steps.size() - 1 - v):
+		var ball := Rect2(400.0 - 60.0, full.position.y - 160.0 + dy, 120.0, 120.0)
+		var got: Dictionary = RewardGates.fit_names([sale], space, ball)[0]
+		sale["was_shown"] = got["shown"]
+		sale["was_detail"] = got["detail"]
+		covered += int(got["shown"] and (got["rect"] as Rect2).intersects(ball))
+		turns += int(last != [got["shown"], got["detail"]])
+		last = [got["shown"], got["detail"]]
+		seen[last] = true
+	_t.eq("B. what is for sale never covers the ball", covered, 0)
+	_t.check("B. it gives way once and comes back without a flicker", seen.has([false, false]) and last == [true, true] and turns <= 6, "%d changes, seen %s" % [turns, seen.keys()])
+	var gate := Dictionary(_entry(0, 400.0, 50.0))
+	_t.check("B. a gate's own name is not for sale and stays", RewardGates.fit_names([gate], space, Rect2(340.0, 290.0, 120.0, 120.0))[0]["shown"])
 
 
 func _focal() -> float:
@@ -566,6 +607,14 @@ func _game_part() -> void:
 	var workshop = game.get_node("Workshop")
 	var bubble = workshop.bubble
 	var base_y := view.y * 0.30
+	# The gates stand on a slope: the ball is put back here before it has rolled past them.
+	var stood: Vector3 = game.player.ball_position()
+	# They stand to the side of the ball's way: the player has turned to them.
+	var middle := Vector3.ZERO
+	for offer in gates.offers:
+		middle += offer["at"] / gates.offers.size()
+	game.camera.snap((middle - stood).slide(Vector3.UP).normalized())
+	ClearScreen.hold_ball(game)
 
 	# The dear piece beside the gates has its name in the bubble's column: away with it for the seat, back again below.
 	var racks = game.ctx.build.racks
@@ -613,27 +662,51 @@ func _game_part() -> void:
 	await process_frame
 	var without: int = gates.keep_clear_rects().size()
 	racks.hang_dear(dear_at, dear_facing, dear_id, 1)
+	# The player looks so that the piece hangs in the bubble's column, whatever the camera settled on.
+	for _i in 90:
+		await process_frame
+		if gates.beside.has("top"):
+			var off: Vector2 = root.get_camera_3d().unproject_position(gates.beside["top"]) - DEAR_SEEN_AT
+			game.camera.yaw -= off.x * LOOK_PER_PX
+			game.camera.pitch -= off.y * LOOK_PER_PX
 	for _i in 20:
 		await process_frame
-	_t.check("G. the dear piece's name is one more to keep clear of", gates.keep_clear_rects().size() == without + 1, "%d names, %d without it" % [gates.keep_clear_rects().size(), without])
-	_t.check("G. the bubble makes way for the dear piece's name", bubble.position.y > base_y, "y %.1f seat %.1f" % [bubble.position.y, base_y])
-	# Gates open: the bubble is clear of the shown names.
+	_t.check("G. the dear piece's name is one more to keep clear of", gates.keep_clear_rects().size() == without + 1, "%d names, %d without it, the piece at %s on screen" % [gates.keep_clear_rects().size(), without, root.get_camera_3d().unproject_position(gates.beside["top"]) if gates.beside.has("top") else "none"])
+	_t.check("G. the bubble makes way for the dear piece's name", bubble.position.y > base_y, "y %.1f seat %.1f, bubble %s '%s', names %s" % [bubble.position.y, base_y, bubble.size, bubble.text if bubble.visible else "", gates.keep_clear_rects()])
+	# Gates open: once the bubble has settled it is clear of the shown names.
+	for _i in 40:
+		await process_frame
 	var names: Array[Rect2] = gates.keep_clear_rects()
 	var box := Rect2(bubble.position, bubble.size)
 	_t.check("G. the real gates are open and show names", gates.is_open() and not names.is_empty(), "%d names" % names.size())
 	_t.check("G. the bubble is clear of the shown names while gates are open", not names.any(func(r): return r.intersects(box)), "bubble %s names %s" % [box, names])
-	# A rect so low the bubble cannot clear it before the prompts band: it moved, then stopped at the band.
+	# A rect so low the bubble cannot clear it before the prompts band: the gates' words stay, the line goes.
 	var low := FakeKeepClear.new()
 	low.rect = Rect2(0.0, base_y, 500.0, view.y)
 	low.add_to_group("speech_keep_clear")
 	root.add_child(low)
 	for _i in 60:
 		await process_frame
-	var band_top := ScreenRegions.rect("prompts", view).position.y
-	var bottom: float = bubble.position.y + bubble.size.y
-	_t.check("G. under a rect that reaches below the band the bubble moved down, then stopped at the prompts band", bubble.position.y > base_y + 1.0 and bottom <= band_top + 0.5, "y %.1f from %.1f, bottom %.1f, band top %.1f" % [bubble.position.y, base_y, bottom, band_top])
+	_t.check("G. with no free place left beside the words the crew's line goes", not bubble.visible, "bubble %s" % Rect2(bubble.position, bubble.size))
 	low.queue_free()
 	await process_frame
+	# A line that is not about danger does not begin while the names are there to be read.
+	game.player.reset_to(stood)
+	ClearScreen.hold_ball(game)
+	game.events.warden_sighted.emit(game.run.stage)
+	for _i in 60:
+		await process_frame
+	_t.check("G. a new line waits while the gates' names are in view", not gates.keep_clear_rects().is_empty() and not bubble.visible, "%d names, bubble '%s'" % [gates.keep_clear_rects().size(), bubble.text if bubble.visible else ""])
+	gates.hide()
+	var waited := 0
+	while not bubble.visible and waited < LINE_WAITS:
+		await process_frame
+		waited += 1
+	_t.check("G. and begins once they are gone", bubble.visible, "after %d frames: card '%s', flourish '%s', settling %s" % [waited, game.ctx.screen_busy.showing(), game.presentation.flourish.id, game.ctx.screen_busy.settling()])
+	bubble.stand_down()
+	gates.show()
+	for _i in 3:
+		await process_frame
 
 	# Names hide when the game is not in play: the run ends under the standing gates, or a menu pauses the game.
 	var showing := _named(gates).size()
@@ -651,6 +724,19 @@ func _game_part() -> void:
 	var paused_named := _named(gates).size()
 	game.get_tree().paused = false
 	_t.check("G. a pause (a menu over the world) hides the names", paused_named == 0, "%d named while paused" % paused_named)
+	# The water carries the ball the last stretch to the gates, and there the player chooses.
+	game.ctx.screen_busy.ride("test", true)
+	for _i in 3:
+		await process_frame
+	_t.check("G. the names stay while something carries the ball", showing > 0 and game.ctx.screen_busy.riding() and _named(gates).size() == showing, "%d named" % _named(gates).size())
+	game.ctx.screen_busy.drop_all()
+	var trophy: bool = game.ctx.screen_busy.claim("test", game.ctx.screen_busy.Rank.VICTORY)
+	for _i in 3:
+		await process_frame
+	_t.check("G. the boss's trophy hides them", trophy and _named(gates).is_empty(), "%d named" % _named(gates).size())
+	game.ctx.screen_busy.drop_all()
+
+	ClearScreen.hold_ball(game, false)
 
 	# G. The hand-over, as the game emits it. Flow and world both hear reward_chosen; whichever is first, the
 	# take's stamp is the part's name.

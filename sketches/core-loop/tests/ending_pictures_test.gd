@@ -117,7 +117,7 @@ func _sits_and_heeds(label: String, seq) -> void:
 			_t.check("%s: world %d has the %s its line names" % [label, i + 1, subject],
 				subject == "" or seq.worlds[i].find_child(subject, true, false) != null)
 	var home = seq.home_pilots(_game)
-	for slot in Worlds.ending_close(home).size():
+	for slot in Worlds.ending_close(home).size() + 1:
 		var subject := Worlds.ending_close_to(home, slot)
 		_t.check("%s: supper has the %s its line names" % [label, subject],
 			subject == "" or seq.supper.find_child(subject, true, false) != null)

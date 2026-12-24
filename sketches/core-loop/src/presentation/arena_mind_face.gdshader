@@ -53,9 +53,14 @@ void fragment() {
 	float off = r - lane + (tone - 0.5) * 1.3;
 	float worn = 1.0 - smoothstep(lane_half * 0.72, lane_half * 1.25, abs(off));
 	float tread = 1.0 - smoothstep(0.42, 0.86, abs(abs(off) - 1.15));
-	// Whole turns of the texture round the hub, and its own derivatives, so no line shows where the angle wraps.
+	// Whole turns of the texture round the hub with real screen-space derivatives (unwrapped across atan seam)
+	// so wear stays crisp at grazing angles with full mipmaps and zero radial blur or seam line.
 	vec2 drag = vec2(turn / TAU * 32.0, r * 1.9);
-	float scrape = textureGrad(tex_grain, drag, vec2(0.36 * aa, 0.0), vec2(0.0, 1.9 * aa)).r;
+	vec2 ddx = dFdx(drag);
+	vec2 ddy = dFdy(drag);
+	ddx.x -= 32.0 * round(ddx.x / 32.0);
+	ddy.x -= 32.0 * round(ddy.x / 32.0);
+	float scrape = textureGrad(tex_grain, drag, ddx, ddy).r;
 	vec3 steel = bare.rgb * (0.62 + 0.62 * scrape);
 	col = mix(col, mix(rust.rgb * 0.62, steel, tread), worn * (0.62 + 0.38 * smoothstep(0.3, 0.6, tone)));
 	// Where each foot comes down.

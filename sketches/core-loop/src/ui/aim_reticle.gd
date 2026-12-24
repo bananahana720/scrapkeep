@@ -337,8 +337,8 @@ func cover(centre: Vector2) -> float:
 	return over_pilot(centre.distance_to(ball), ball.distance_to(edge))
 
 
-func _on_line_state(state: String, _target: Node3D, _at: Vector3, _cause: String) -> void:
-	if state == "dry_fire":
+func _on_line_state(state: String, _target: Node3D, _at: Vector3, cause: String) -> void:
+	if state == "dry_fire" and cause != "home":
 		_shake_left = DRY_SHAKE_TIME
 		_shake_clock = 0.0
 

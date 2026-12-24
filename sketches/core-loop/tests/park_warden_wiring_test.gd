@@ -81,6 +81,7 @@ const UNCHANGED := [
       "hp": 1100.0,
       "plating": 150.0,
       "hit_scale": 1.0,
+      "lies_s": 4.5,
       "posture": {
         "contact_gain_floor": 0.55,
         "contact_gain_scale": 150.0,
@@ -361,6 +362,8 @@ func _check_park(game, path: String, stage: int) -> void:
 				script = "dam"
 			elif variant == "meltdown":
 				script = "flume"
+			elif mounting == "under_island":
+				script = "islands"
 			t.eq(label + " driver script", w.mount_driver.get_script().resource_path, "res://src/combat/warden_%s.gd" % script)
 	else:
 		t.check(label + " no mount driver", w.mount_driver == null)
@@ -421,6 +424,13 @@ func _check_pulse(w, label: String, radius: float, engage: float) -> void:
 	var target = w.target
 	var driver = w.mount_driver
 	var fleet = w.fleet
+	# A Warden that is worked by the park's own machine never pulses, so its ground owes the pulse nothing.
+	# The machine takes over with the first step of its mount.
+	if driver != null and driver.has_method("machine_runs"):
+		driver.mount_offset(w, 0.0)
+	if driver != null and driver.has_method("machine_runs") and driver.machine_runs():
+		t.check(label + " machine fight lays no pulse", not driver.charge_allowed(w))
+		return
 	var probe := PulseTarget.new()
 	w.target = probe
 	w.mount_driver = null

@@ -1,3 +1,5 @@
+# PLANT --plant-no-place -> [out of the picture the place has the lamp at the edge toward it, and the machine no head]
+# PLANT --plant-no-water -> [a place out of the picture has a wave at the edge toward it]
 extends SceneTree
 
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
@@ -7,15 +9,32 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 
 # In a fight there is no goal lamp: the way to go is the machine. While it is in the picture nothing
 # points at it. Once it has left the picture its own head stands at the edge, and stays until the
-# machine is well back inside. A fight may hand over one place, "where now", and marks it. While it does,
-# the edge leads there as well, under a wave, and the machine's head means only the machine.
+# machine is well back inside. A fight may hand over one place, "where now": it is marked in the picture
+# and has one sign at the edge outside it, a wave where the fight sends the ball to its water, else the lamp.
+# The machine's head stays away until the fight names none, or the machine lies open.
 # Near the Warden nothing else is offered either, nor a side place far behind the ball.
 
 const SIZE := Vector2(1280.0, 720.0)
 
 var _t := preload("res://tests/support/t.gd").new("ui_fight_point_test")
 var _cam := Camera3D.new()
-var _marks = EdgeMarkers.new()
+var _marks := Marks.new()
+
+
+class Marks:
+	extends EdgeMarkers
+	var covered: Array[Rect2] = []
+	var lose_place := "--plant-no-place" in OS.get_cmdline_user_args()
+
+	func avoid_rects() -> Array[Rect2]:
+		return covered
+
+	func targets() -> Array[Dictionary]:
+		var out := super.targets()
+		if lose_place:
+			for target in out:
+				target.erase("go")
+		return out
 
 
 class Plain:
@@ -41,7 +60,7 @@ class Guided:
 		return place
 
 	func where_open():
-		return runs
+		return null if "--plant-no-water" in OS.get_cmdline_user_args() else runs
 
 
 class Rigged:
@@ -123,9 +142,13 @@ func _run() -> void:
 	warden.place = Vector3(60.0, 0.0, 0.0)
 	shown = _shown(warden)
 	_t.check("a place out of the picture has a wave at the edge toward it", shown.size() == 1 and shown[0].get("head", "") == EdgeMarkers.WAVE and shown[0].dir.x > 0.0, str(shown))
+	_marks.point_out = true
+	shown = _shown(warden)
+	_t.check("nor a head or a lamp with it while a picture explains the machine", shown.size() == 1 and shown[0].get("head", "") == EdgeMarkers.WAVE, str(shown))
+	_marks.point_out = false
 	warden.runs = null
 	shown = _shown(warden)
-	_t.check("in a fight without water the machine's own head stays, and no wave", shown.size() == 1 and shown[0].get("head", "") == "reactor", str(shown))
+	_t.check("in a fight without water there is no wave", shown.size() == 1 and _lamps(shown), str(shown))
 	warden.runs = false
 	warden.place = null
 	shown = _shown(warden)
@@ -136,8 +159,44 @@ func _run() -> void:
 	warden.place = Vector3(60.0, 0.0, 0.0)
 	_shown(warden)
 	warden.place = rim_place
-	_t.check("but a wave that is there stays", _shown(warden).any(func(m): return m.get("head", "") == EdgeMarkers.WAVE))
+	shown = _shown(warden)
+	_t.check("but a wave that is there stays", shown.any(func(m): return m.get("head", "") == EdgeMarkers.WAVE))
+	_t.eq("and is the one sign of its place", shown.size(), 1)
 	await _calls(warden)
+
+	warden.runs = null
+	warden.place = Vector3(60.0, 0.0, 0.0)
+	shown = _shown(warden)
+	_t.check("out of the picture the place has the lamp at the edge toward it, and the machine no head", shown.size() == 1 and _lamps(shown)
+		and shown[0].dir.x > 0.5 and shown[0].at.x > SIZE.x * 0.8, str(shown))
+	_marks.point_out = true
+	shown = _shown(warden)
+	_t.check("nor a head beside it while a picture explains it", shown.size() == 1 and _lamps(shown), str(shown))
+	warden.global_position = Vector3(3.0, 1.0, -20.0)
+	shown = _shown(warden)
+	_t.check("nor beside a machine in the picture while the place is out of it", shown.size() == 1 and _lamps(shown), str(shown))
+	warden.global_position = away
+	_marks.point_out = false
+	_marks.foe_open = true
+	shown = _shown(warden)
+	_t.check("a machine that lies open out of the picture has its head at the edge, and no lamp", shown.size() == 1 and shown[0].get("head", "") == "reactor", str(shown))
+	_marks.foe_open = false
+	_t.check("and once it is shut again the lamp is back", _lamps(_shown(warden)))
+	var lift := Vector3.UP * EdgeMarkers.WHERE_LIFT_M
+	var border := _cam.project_position(Vector2(SIZE.x - EdgeMarkers.EDGE_HIDE_INSET * 0.5, SIZE.y * 0.5), 40.0) - lift
+	warden.place = border
+	_t.check("at the border the lamp that is there stays", _lamps(_shown(warden)))
+	warden.place = Vector3(6.0, 0.0, -20.0)
+	_t.check("well inside it is the mark again", not _lamps(_shown(warden)))
+	_marks.covered = [Rect2(over, Vector2.ZERO).grow(120.0)]
+	_t.eq("a place in the picture under a plate has no lamp at the edge", _shown(warden), [])
+	_marks.covered = []
+	warden.place = border
+	_t.check("at the border the mark that is there stays", not _lamps(_shown(warden)))
+	warden.place = Vector3.INF
+	shown = _shown(warden)
+	_t.check("while the fight names no place the head is back", shown.size() == 1 and shown[0].get("head", "") == "reactor" and shown[0].dir.x < 0.0, str(shown))
+	warden.runs = false
 
 	warden.place = null
 	var plain := Plain.new()
@@ -171,6 +230,7 @@ func _run() -> void:
 	_beside(plain)
 	for hz: int in [60, 90, 120]:
 		_over(plain, hz)
+		_high_behind(plain, hz)
 	_aims(warden)
 	_offers(plain)
 	_marks.free()
@@ -193,7 +253,7 @@ func _calls(warden) -> void:
 			for i in 2:
 				await physics_frame
 		if place.x > 50.0:
-			var top: float = sizes.max()
+			var top: float = sizes.max() if not sizes.is_empty() else 0.0
 			var peak := sizes.find(top)
 			_t.check("water that starts beside the picture swells its sign once", top > 1.35 and sizes[-1] == 1.0
 				and range(1, sizes.size()).all(func(i): return sizes[i] >= sizes[i - 1] if i <= peak else sizes[i] <= sizes[i - 1]), str(sizes))
@@ -222,9 +282,44 @@ func _beside(plain: Node3D) -> void:
 		_t.check("clear of the ball", disc.distance_to(_cam.unproject_position(Vector3(0.0, 1.0, 0.0))) > EdgeMarkers.HEAD_DISC + 40.0, str(disc))
 	plain.global_position = Vector3(0.4, 0.0, 60.0)
 	_t.eq("out of the picture it is one head at the edge, not two", _shown(plain).size(), 1)
+	_past_a_sign(plain)
 	for hz: int in [60, 90, 120]:
 		_dial(hz)
 	_marks.point_out = false
+
+
+# All round the picture's edge, a sign lies where the machine's head would stand. The head makes way for it, and
+# never onto the gauge or the tools.
+func _past_a_sign(plain: Node3D) -> void:
+	_marks.corner_rects.assign([Rect2(16.0, 516.0, 188.0, 188.0), Rect2(216.0, 592.0, 270.0, 100.0)])
+	var close := 0
+	var moved := 0
+	for deg in range(0, 360, 2):
+		var turn := deg_to_rad(deg)
+		plain.global_position = _cam.global_position - _cam.global_basis.z * 20.0 + (_cam.global_basis.x * cos(turn) + _cam.global_basis.y * sin(turn)) * 200.0
+		_marks.sign_rects.clear()
+		var free: Vector2 = _shown(plain)[0].at
+		for aside: Vector2 in [Vector2(0.0, -30.0), Vector2(0.0, 30.0), Vector2(-30.0, 0.0), Vector2(30.0, 0.0)]:
+			_marks.sign_rects.assign([Rect2(free + aside, Vector2.ZERO).grow(50.0)])
+			var head: Dictionary = _shown(plain)[0]
+			var body := Rect2(head.at - head.dir * (EdgeMarkers.HEAD_DISC + EdgeMarkers.HEAD_POINT), Vector2.ZERO).grow(EdgeMarkers.HEAD_DISC).expand(head.at)
+			moved += int(head.at.distance_to(free) > 1.0)
+			close += int(_marks.corner_rects.any(func(piece: Rect2): return piece.grow(EdgeMarkers.CORNER_ROOM - 0.5).intersects(body)))
+	_t.check("a head makes way for a sign at the edge", moved > 100, "%d times" % moved)
+	_t.eq("and keeps %d px of air from the gauge and the tools as it does" % EdgeMarkers.CORNER_ROOM, close, 0)
+	# A tool that comes up right beside a head which has made way sends it on.
+	_marks.corner_rects.clear()
+	_marks.sign_rects.clear()
+	plain.global_position = _cam.global_position - _cam.global_basis.z * 20.0 - _cam.global_basis.y * 200.0
+	var below: Vector2 = _shown(plain)[0].at
+	_marks.sign_rects.assign([Rect2(below + Vector2(4.0, 0.0), Vector2.ZERO).grow(20.0)])
+	var beside: Vector2 = _shown(plain)[0].at
+	_marks.corner_rects.assign([Rect2(beside.x - EdgeMarkers.HEAD_DISC - 5.0 - 120.0, below.y - 90.0, 120.0, 90.0)])
+	var sent: Vector2 = _shown(plain)[0].at
+	_t.check("a tool coming up 5 px beside such a head gets its %d px too" % EdgeMarkers.CORNER_ROOM, beside.x < below.x - 1.0
+		and sent.x - _marks.corner_rects[0].end.x >= EdgeMarkers.HEAD_DISC + EdgeMarkers.CORNER_ROOM - 0.5, "%s, then %s, then %s" % [below, beside, sent])
+	_marks.sign_rects.clear()
+	_marks.corner_rects.clear()
 
 
 # The part to strike is what the player reads: while it swings, near, far and at the upper edge of the
@@ -275,14 +370,14 @@ func _dial(hz: int) -> void:
 
 # Which edge its head stands at while the machine moves along `path` at 8 m/s: how often that changes,
 # whether it was ever at the bottom, and the farthest it went sideways in one frame.
-func _edges(plain: Node3D, path: Array, hz: int) -> Dictionary:
+func _edges(plain: Node3D, path: Array, hz: int, engaged := true) -> Dictionary:
 	var out := {"changes": 0, "bottom": 0, "top": 0, "jump": 0.0, "missing": 0}
 	var before := {}
 	for leg in path.size() - 1:
 		var steps := maxi(1, ceili(path[leg].distance_to(path[leg + 1]) / 8.0 * hz))
 		for i in steps:
 			plain.global_position = path[leg].lerp(path[leg + 1], float(i) / steps)
-			var shown := _shown(plain)
+			var shown := _shown(plain, engaged)
 			if shown.size() != 1:
 				out.missing += 1
 				continue
@@ -296,24 +391,59 @@ func _edges(plain: Node3D, path: Array, hz: int) -> Dictionary:
 	return out
 
 
-# A machine hanging over the player stays at the top when the lens has passed under it. One behind
-# the player stays at the bottom.
+# A machine hanging nearly straight over the player stays at the top when the lens has passed under it.
+# One behind the player stays at the bottom.
 func _over(plain: Node3D, hz: int) -> void:
 	var lens := _cam.global_position
 	var lift := EdgeMarkers.HEAD_LIFT_M
 	var high := Vector3(0.4, 16.0 - lift, lens.z)
-	var over := _edges(plain, [high + Vector3.FORWARD * 5.0, high + Vector3.BACK * 5.0, high + Vector3.FORWARD * 5.0], hz)
-	_t.check("%d Hz: fifteen metres over the ball it never drops to the bottom" % hz, over.bottom == 0 and over.missing == 0, str(over))
+	# From over the ball to 3.5 m past the lens, which is 8 m under it: still nearly straight up.
+	var over_ball := Vector3(high.x, high.y, 0.0)
+	var over := _edges(plain, [over_ball, high + Vector3.BACK * 3.5, over_ball], hz)
+	_t.check("%d Hz: hanging fifteen metres over the player it never drops to the bottom" % hz, over.bottom == 0 and over.missing == 0, str(over))
 	var low := Vector3(0.0, 1.0 - lift, lens.z + 16.0)
 	var behind := _edges(plain, [low + Vector3.LEFT * 0.5, low + Vector3.RIGHT * 0.5, low + Vector3.LEFT * 0.5], hz)
 	_t.check("%d Hz: straight behind it stays at the bottom" % hz, behind.top == 0 and behind.missing == 0, str(behind))
 	_t.check("%d Hz: and does not jump sideways" % hz, behind.jump < SIZE.x * 0.02, str(behind))
 	var away := _edges(plain, [high + Vector3.BACK, high + Vector3.BACK * 24.0, high + Vector3.BACK], hz)
 	_t.eq("%d Hz: on its way off and back it changes once each way" % hz, away.changes, 2)
-	var rim := (lens.y - high.y - lift) * -1.0
-	var wobble := [high + Vector3.BACK * rim * 0.95, high + Vector3.BACK * rim * 1.05]
-	var still := _edges(plain, wobble + wobble + wobble, hz)
-	_t.check("%d Hz: at the border it does not flicker" % hz, still.changes <= 1, str(still))
+	# At each of the two borders: where it goes to the bottom, and where it comes back.
+	for border: float in [EdgeMarkers.OVER_UNTIL, EdgeMarkers.OVER_FROM]:
+		var rim := (high.y + lift - lens.y) / border
+		var wobble := [high + Vector3.BACK * rim * 0.95, high + Vector3.BACK * rim * 1.05]
+		var still := _edges(plain, wobble + wobble + wobble, hz)
+		_t.check("%d Hz: at the border %.1f it does not flicker" % [hz, border], still.changes <= 1, str(still))
+
+
+# A machine on a high ledge, its head 14 m over the ball, while the ball rolls away from it: behind is
+# behind, near and far, and looking up does not throw the head to the other edge.
+func _high_behind(plain: Node3D, hz: int) -> void:
+	var game_lens := _cam.global_transform
+	var ball := Vector3(0.0, 1.0, 0.0)
+	var top := ball.y + 14.0 - EdgeMarkers.HEAD_LIFT_M
+	for pitch: float in [-0.30, 0.0, 0.5]:
+		var back := Vector3.BACK * cos(pitch) + Vector3.DOWN * sin(pitch)
+		_cam.look_at_from_position(ball + Vector3.UP * 2.0 + back * 7.5, ball + Vector3.UP * 2.0)
+		for aside: float in [0.0, 15.0]:
+			var way := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(aside))
+			var path := [way * 16.0 + Vector3.UP * top, way * 26.0 + Vector3.UP * top, way * 16.0 + Vector3.UP * top]
+			for engaged: bool in [true, false]:
+				var seen := _edges(plain, path, hz, engaged)
+				_t.check("%d Hz: 14 m up, 16 to 26 m behind, %d degrees aside, lens tilted %.1f, %s: always at the bottom" % [hz, aside, pitch, "its head" if engaged else "the goal lamp"],
+					seen.top == 0 and seen.missing == 0, str(seen))
+		var overhead := ball + Vector3.UP * (14.0 - EdgeMarkers.HEAD_LIFT_M)
+		var hangs := _edges(plain, [overhead + Vector3.LEFT, overhead + Vector3.RIGHT], hz)
+		_t.check("%d Hz: right over the ball, lens tilted %.1f, it is never at the bottom" % [hz, pitch], hangs.bottom == 0 and (hangs.top > 0 or pitch > 0.0), str(hangs))
+	# Standing still under it and looking up from the ground to nearly overhead and down again.
+	plain.global_position = Vector3(0.0, top, 16.0)
+	var tilted := {"top": 0, "bottom": 0}
+	for i in hz * 2:
+		var pitch := lerpf(-0.3, 1.2, pingpong(float(i) / hz, 1.0))
+		_cam.look_at_from_position(ball + Vector3.UP * 2.0 + (Vector3.BACK * cos(pitch) + Vector3.DOWN * sin(pitch)) * 7.5, ball + Vector3.UP * 2.0)
+		for mark: Dictionary in _shown(plain):
+			tilted["bottom" if mark.dir.y > 0.0 else "top"] += 1
+	_t.check("%d Hz: looking up does not throw it to the top" % hz, tilted.top == 0 and tilted.bottom > hz, str(tilted))
+	_cam.global_transform = game_lens
 
 
 # What the fight wants hit now: one ring on it, as on an open boss, and only in the picture.
@@ -334,6 +464,19 @@ func _aims(guided: Node3D) -> void:
 		warden.mount_driver.places = [ball + Vector3(0.0, 0.0, -metres)]
 		rings.append_array(_shown(warden, true, "slam_skip").map(func(m): return m.ring))
 	_t.eq("near, the arrowheads alone mark it, and the ring comes back with room to spare", rings, [true, false, false, true])
+	warden.mount_driver.places = [far, near]
+	# A find's words at the gates: the mark gives way, and comes back only well clear of them.
+	var words: Array[Rect2] = []
+	_marks.find_words = func() -> Array[Rect2]: return words
+	warden.mount_driver.places = [near]
+	shown = _shown(warden, true, "slam_skip")
+	var room: Rect2 = EdgeMarkers.BossSpot.room_of(shown[0].box.get_center(), shown[0].box.size.x * 0.5)
+	var there := []
+	for gap: float in [40.0, -4.0, 6.0, 40.0, 6.0]:
+		words.assign([Rect2(room.end.x + gap, room.position.y, 300.0, 90.0)])
+		there.append(_shown(warden, true, "slam_skip").any(func(m): return m.get("here", false)))
+	_t.eq("over a find's words it waits, and does not flicker beside them", there, [true, false, false, true, true])
+	_marks.find_words = Callable()
 	warden.mount_driver.places = [far, near]
 	_marks.foe_open = true
 	_t.eq("an open boss carries the mark itself", _shown(warden, true, "slam_skip").size(), 0)

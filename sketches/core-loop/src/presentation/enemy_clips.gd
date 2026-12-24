@@ -599,12 +599,12 @@ func _rest(delta: float) -> void:
 
 # Everything the rig names beside its body comes off as itself: the hook, the
 # fin, the disc. A model adds more by naming a node Loose_*.
-func _loose_parts() -> Array[Node3D]:
+func loose_parts() -> Array[Node3D]:
 	var loose: Array[Node3D] = []
 	var parts: Dictionary = ROWS.get(kind, {}).get("parts", {})
 	for part_name in parts.keys().slice(1):
 		for path in parts[part_name]:
-			var node := _holder.find_child(String(path).get_file(), true, false) as Node3D
+			var node := _find_part(_holder, path)
 			if node != null:
 				loose.append(node)
 	for node in _holder.find_children("Loose_*", "Node3D", true, false):
@@ -616,7 +616,17 @@ func _loose_parts() -> Array[Node3D]:
 func part_named(part_name: String) -> Node3D:
 	var pivot := get_parent()
 	for path in ROWS.get(kind, {}).get("parts", {}).get(part_name, [part_name]):
-		var node := pivot.find_child(String(path).get_file(), true, false) as Node3D
+		var node := _find_part(pivot, path)
+		if node != null:
+			return node
+	return null
+
+
+# By node name alone, because a seated part no longer stands at the path of its
+# row. A list holds the places one part may have; the first one found counts.
+static func _find_part(under: Node, spec: Variant) -> Node3D:
+	for path in spec if spec is Array else [spec]:
+		var node := under.find_child(String(path).get_file(), true, false) as Node3D
 		if node != null:
 			return node
 	return null
@@ -696,7 +706,7 @@ func _physics_process(delta: float) -> void:
 			_split = true
 			if _stay.is_empty():
 				if not _fall_into_parts(speed):
-					_wreck["loose"] = _loose_parts()
+					_wreck["loose"] = loose_parts()
 					EnemyMotion.scatter(_holder, kind, _death_direction, _land, speed, _wreck)
 				_holder.hide()
 			else:

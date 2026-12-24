@@ -168,6 +168,7 @@ func _ready() -> void:
 	_painter.area_class = "reach" if type == Threat.Type.PROJECTILE else "area"
 	add_child(_painter)
 	_light = GroundLight.new()
+	_light.share_floor(_reach)
 	add_child(_light)
 	_paint(true)
 	_cut_bound()
@@ -279,9 +280,9 @@ func finish() -> void:
 func invalidate_ground() -> void:
 	_ground_cache.clear()
 	_reach.forget()
-	_reach.lay(descriptor(), ground_at)
 	if _light != null:
 		_light.forget()
+	_reach.lay(descriptor(), ground_at)
 	if _painter != null:
 		_painter.invalidate_ground()
 	_built = false
@@ -368,7 +369,7 @@ func contains(point: Vector3) -> bool:
 	if not in_shape:
 		return false
 	if not tall and ground.is_valid():
-		_reach.lay(descriptor(), ground_at)
+		_reach.lay_for([shape, centre, heading, r_out, a_from, a_to, back, length, half_width], descriptor, ground_at)
 		if not _reach.reaches(point, ground_at):
 			return false
 	var above := point.y - ground_at(point)
@@ -442,6 +443,16 @@ func is_hostile() -> bool:
 
 func threat_at() -> Vector3:
 	return heard_at if heard_at.is_finite() else centre
+
+
+# How far from threat_at() it still hits.
+func threat_reach() -> float:
+	return length if shape == Shape.LANE else r_out
+
+
+# `heard_s` is how long ago its warning sounded.
+func seconds_until_hit(_heard_s: float) -> float:
+	return seconds_until_live()
 
 
 func painter():

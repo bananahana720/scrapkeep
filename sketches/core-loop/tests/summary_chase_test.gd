@@ -72,6 +72,11 @@ func _reading() -> void:
 	_t.eq("the Spillway's secrets, none found", [read["secrets"]["name"], read["secrets"]["found"], read["secrets"]["total"]],
 		["Spillway", 0, Secrets.WORLD_CODEX[1].size()])
 	_t.eq("found secrets count from the codex", int(ChasePlate.reading(profile, 1, two)["secrets"]["found"]), 2)
+	_t.eq("a won run is not told to finish a shift, marked off or not, but a Warden never broken is still to try",
+		ChasePlate.reading(profile, 1, none, false, true)["next"], "first_warden")
+	var broke := _fresh()
+	broke.earn("warden_broken", 1.0)
+	_t.eq("a Warden really broken is passed by", ChasePlate.reading(broke, 1, none, false, true)["next"], "rivet_freed")
 	profile.earn("ach_d7_salt_skip", 1.0)
 	_t.eq("a stamped rung moves the plate on", ChasePlate.reading(profile, 1, none)["next"], "first_warden")
 	var said := ChasePlate.said(ChasePlate.reading(profile, 1, two))

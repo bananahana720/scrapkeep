@@ -30,9 +30,10 @@ const STORE_DIR := "user://unlock_live_brindle_test"
 const STORE_PATH := STORE_DIR + "/run.json"
 const STATE_FRAMES := 90 * 20
 const STRIKE_FRAMES := 90 * 10
-const GATE_APPROACH := 3.0
+# From outside a gate's mouth: a ball put down in it passes without taking.
+const GATE_APPROACH := 12.0
 const GATE_SPEED := 20.0
-const GATE_RETRY := 45
+const GATE_RETRY := 120
 const SLAM := 1.0e6
 
 var _t := T.new("unlock_live_brindle_test")
@@ -81,7 +82,7 @@ func _walk() -> void:
 	_t.check("fresh profile has no Brindle row", not profile.earned(ROW), ROW)
 	_t.check("fresh profile has no Tarn", not profile.has_pilot(TARN), TARN)
 	_t.eq("boots on the title", flow.state_name(), "title")
-	game.screen_key(KEY_SPACE)
+	game.screen_key(KEY_P)
 	if not await _settle_select("fresh"):
 		return
 	_t.eq("fresh: Sable only selectable, Tarn not", _selectable(), [SABLE])
@@ -216,7 +217,7 @@ func _after_run() -> void:
 	var profile = game.ctx.profile
 	var frames := 0
 	while flow.state_name() == "summary" and frames < STATE_FRAMES:
-		game.screen_key(KEY_SPACE)
+		game.screen_key(KEY_C)
 		frames += 1
 		await physics_frame
 	if not await _settle_select("after the run"):
