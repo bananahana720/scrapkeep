@@ -101,6 +101,8 @@ var _strike_target: Node3D
 var _strike_kind := ""
 var _approach_speed := 0.0
 var set_piece_phase := Callable()
+# Whether something carries the ball (src/core/ball_carry.gd).
+var carried_by := Callable()
 var line_load_of := Callable()
 var _fire_latched := false
 var _click_held := false
@@ -920,6 +922,8 @@ func _physics_process(delta: float) -> void:
 	_publish_line(delta)
 	dunk.tick(delta)
 	if redline.mode != Redline.OFF:
+		if carried_by.is_valid() and carried_by.call():
+			redline.hold_fuse()
 		redline.tick(delta, state.tier, ball_position(), state.velocity.length())
 	_tick_chain(delta)
 	_try_buffered_harpoon()
