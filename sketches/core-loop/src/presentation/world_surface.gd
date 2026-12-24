@@ -2,6 +2,8 @@ extends RefCounted
 
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const RockBeds := preload("res://src/core/rock_beds.gd")
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
+const LayeredTextures := preload("res://src/core/layered_textures.gd")
 const BED_PIXELS_PER_METRE := 20
 
 # Dry granite seen without the scans, on the title.
@@ -21,6 +23,8 @@ static var _active: RefCounted
 static var _model_materials := {}
 
 var _row: Dictionary
+var _asked := {}
+var _scans: Dictionary[String, TextureLayered] = {}
 var _ah: TextureLayered
 var _nr: TextureLayered
 var _bedding: Texture2D
@@ -143,7 +147,30 @@ static func rock_material(id: String) -> ShaderMaterial:
 
 # What load_park reads, for whoever reads it in beforehand.
 static func files(id: String) -> Array[String]:
+	if not ParkDefs.SURFACES.has(id):
+		return []
 	return [STACK % [ParkDefs.SURFACES[id].stack, "ah"], STACK % [ParkDefs.SURFACES[id].stack, "nr"]]
+
+
+# On the main thread, before load_park runs on a pool thread. A file that a pool thread loads for itself can be read
+# twice (Godot 4.7.2): the thread may later pick up the job the engine queued for it. The second copy is freed at once,
+# and of a texture with layers the graphics driver can still be waiting for some. That crashes the first load.
+func ask(id: String) -> void:
+	for path in files(id):
+		if ResourceLoader.has_cached(path):
+			_scans[path] = BackgroundLoads.scan(path)
+		else:
+			BackgroundLoads.claim(_asked, path)
+
+
+func has_arrived() -> bool:
+	return not _asked.keys().any(func(path: String) -> bool: return BackgroundLoads.status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS)
+
+
+# Whatever is still on its way is waited for.
+func receive() -> void:
+	for path: String in _asked.keys():
+		_scans[path] = BackgroundLoads.take_claimed(_asked, path) as TextureLayered
 
 
 # `tracks` are lines of [x, z] that a ball left.
@@ -151,8 +178,11 @@ func load_park(id: String, rows: Array, tracks: Array = []) -> void:
 	_row = ParkDefs.SURFACES.get(id, {})
 	if _row.is_empty() or not ResourceLoader.exists(STACK % [_row.stack, "ah"]):
 		return
-	_ah = load(STACK % [_row.stack, "ah"])
-	_nr = load(STACK % [_row.stack, "nr"])
+	for path in files(id):
+		if not _scans.has(path):
+			_scans[path] = BackgroundLoads.scan(path)
+	_ah = _scans[files(id)[0]]
+	_nr = _scans[files(id)[1]]
 	_bedding = _bed_texture()
 	_deposits = _read_deposits(id) if _row.get("deposits", true) else null
 	if _row.has("column_m"):
@@ -177,9 +207,9 @@ static func cover_map(rows: Array, spec: Dictionary, tracks: Array) -> Texture2D
 			if not ids.has(row["id"]):
 				continue
 			var frame := ParkStamps.frame(row)
-			frame.length += 2.0 * kind[2]
-			frame.width += 2.0 * kind[2]
-			var box := ParkStamps.bounds(frame)
+			frame.length = float(frame.length) + 2.0 * float(kind[2])
+			frame.width = float(frame.width) + 2.0 * float(kind[2])
+			var box := PackedFloat64Array(ParkStamps.bounds(frame))
 			var half := DEPOSIT_SIDE >> 1
 			for z in range(maxi(0, ceili(box[1] * 0.5) + half), mini(DEPOSIT_SIDE, floori(box[3] * 0.5) + half + 1)):
 				for x in range(maxi(0, ceili(box[0] * 0.5) + half), mini(DEPOSIT_SIDE, floori(box[2] * 0.5) + half + 1)):
@@ -211,7 +241,7 @@ static func _lava_field(rows: Array) -> Texture2D:
 	const END_OVERLAP_M := 7.0
 	var map := Image.create(DEPOSIT_SIDE, DEPOSIT_SIDE, false, Image.FORMAT_R8)
 	for row: Dictionary in rows:
-		if row.get("recipe") != "lava_channel" or row.get("stamp") != "wash":
+		if String(row.get("recipe", "")) != "lava_channel" or String(row.get("stamp", "")) != "wash":
 			continue
 		var centre := Vector2(row.at[0], row.at[1]) * 0.5 + Vector2.ONE * (DEPOSIT_SIDE >> 1)
 		var angle := deg_to_rad(float(row.yaw_deg))
@@ -233,7 +263,7 @@ static func _lava_field(rows: Array) -> Texture2D:
 static func _read_deposits(id: String) -> Texture2D:
 	var path := "res://assets/park/%s/deposits.bin" % id
 	var file := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
-	if file == null or file.get_length() != DEPOSIT_SIDE * DEPOSIT_SIDE * 4:
+	if not is_instance_valid(file) or file.get_length() != DEPOSIT_SIDE * DEPOSIT_SIDE * 4:
 		push_error("Missing or invalid park surface map %s" % path)
 		return null
 	var pixels := file.get_buffer(file.get_length())
@@ -245,14 +275,25 @@ static func _read_deposits(id: String) -> Texture2D:
 # Ruts, spill, brine and bench lips, see tools/park_works.gd.
 # A park that was never dug has no such map.
 func _read_works(path: String) -> void:
+	_works = works_map(path)
+	if is_instance_valid(_works):
+		_works_rect = _works.get_meta("rect")
+
+
+# Its place in the park is its "rect". Null when there is none.
+static func works_map(path: String) -> TextureLayered:
 	if not FileAccess.file_exists(path):
-		return
+		return null
+	var kept_as := "works:" + FileAccess.get_sha256(path)
+	var kept := LayeredTextures.again(kept_as)
+	if is_instance_valid(kept):
+		return kept
 	var bytes := WORKS_SIDE * WORKS_SIDE * 4
 	var file := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
-	if file == null or file.get_length() != WORKS_HEADER + bytes * WORKS_LAYERS:
+	if not is_instance_valid(file) or file.get_length() != WORKS_HEADER + bytes * WORKS_LAYERS:
 		push_error("Invalid park works map %s" % path)
-		return
-	_works_rect = Vector4(file.get_float(), file.get_float(), WORKS_SIDE, WORKS_SIDE)
+		return null
+	var rect := Vector4(file.get_float(), file.get_float(), WORKS_SIDE, WORKS_SIDE)
 	var layers: Array[Image] = []
 	for i in WORKS_LAYERS:
 		var image := Image.create_from_data(WORKS_SIDE, WORKS_SIDE, false, Image.FORMAT_RGBA8, file.get_buffer(bytes))
@@ -260,7 +301,9 @@ func _read_works(path: String) -> void:
 		layers.append(image)
 	var works := Texture2DArray.new()
 	works.create_from_images(layers)
-	_works = works
+	works.set_meta("rect", rect)
+	LayeredTextures.keep(kept_as, works)
+	return works
 
 
 # Five centimetres per texel keeps thin dark joints visible up close.
@@ -270,16 +313,16 @@ static func _bed_texture() -> Texture2D:
 	var width := roundi(RockBeds.PERIOD * BED_PIXELS_PER_METRE)
 	var strip := Image.create(width, 2, false, Image.FORMAT_RGBA8)
 	for bed: Dictionary in RockBeds.ROWS:
-		var x := roundi(bed.height * BED_PIXELS_PER_METRE)
-		var span := roundi(bed.thickness * BED_PIXELS_PER_METRE)
+		var x := roundi(float(bed.height) * BED_PIXELS_PER_METRE)
+		var span := roundi(float(bed.thickness) * BED_PIXELS_PER_METRE)
 		var rock := Color(bed.color, bed.hardness)
 		strip.fill_rect(Rect2i(x, 0, span, 1), rock)
 		strip.fill_rect(Rect2i(x, 0, 2, 1), rock.darkened(0.42))
 	var below := width
 	for i in range(2 * width - 1, -1, -1):
-		var x := i % width
+		var x := posmod(i, width)
 		var here := strip.get_pixel(x, 0).a
-		var above := strip.get_pixel((x + 1) % width, 0).a
+		var above := strip.get_pixel(posmod(x + 1, width), 0).a
 		below += 1
 		if above >= 0.60 and here < 0.60:
 			below = 0
@@ -297,6 +340,7 @@ func activate() -> void:
 		reset()
 		return
 	_active = self
+	LayeredTextures.watch()
 	RenderingServer.global_shader_parameter_set(&"world_ah", _ah)
 	RenderingServer.global_shader_parameter_set(&"world_nr", _nr)
 	RenderingServer.global_shader_parameter_set(&"world_deposits", _deposits)
@@ -320,6 +364,7 @@ func is_active() -> bool:
 
 
 func release() -> void:
+	BackgroundLoads.drop_claims(_asked)
 	if _active == self:
 		reset()
 

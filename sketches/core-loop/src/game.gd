@@ -1,6 +1,7 @@
 extends Node3D
 
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
+const LayeredTextures := preload("res://src/core/layered_textures.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const FX_LIBRARY_PATH := "res://src/presentation/fx_library.gd"
 const RUN_STATE_PATH := "res://src/core/run_state.gd"
@@ -102,8 +103,11 @@ const MOTION_STATIC_SPECS := [
 	[WORLD_FX_PATH, "preferred"],
 	[FLOURISH_PLAYER_PATH, "reduced_motion"],
 ]
+# A layered scan stands ahead of the first script that preloads it: see WorldSurface.ask for why.
 const PARK_BG_PATHS := [
 	CLASS_CARD_PATH,
+	"res://assets/textures/surfaces/works_ah.webp",
+	"res://assets/textures/surfaces/works_nr.webp",
 	CLASS_PREVIEW_PATH,
 	PLAYER_BALL_PATH,
 	CHASE_CAMERA_PATH,
@@ -123,6 +127,8 @@ const PARK_BG_PATHS := [
 const GAMEPLAY_BG_PATHS := [
 	COMBAT_PATH,
 	BUILD_PATH,
+	"res://assets/textures/surfaces/trough_staves_ah.webp",
+	"res://assets/textures/surfaces/trough_staves_nr.webp",
 	PRESENTATION_PATH,
 	BAKE_WARM_PATH,
 	HUD_PATH,
@@ -454,6 +460,7 @@ func use_staged_boot() -> bool:
 
 
 func _ready() -> void:
+	LayeredTextures.watch()
 	# Read before the workers read scripts: a script loaded beside another waits for it.
 	if _launch_flag("--boot-profile"):
 		_arrivals = load("res://src/dev/frame_arrivals.gd").new()
@@ -678,12 +685,14 @@ func _begin_gameplay_bg_load() -> void:
 		var key := Worlds.scenery_of(int(worlds[0]))
 		if SCENERY_PATHS.has(key):
 			_gameplay_bg_queue.append(SCENERY_PATHS[key])
+	const MaterialSlots := preload("res://src/presentation/material_slots.gd")
+	_gameplay_bg_queue.append_array(MaterialSlots.row("ground").park_surface.files(String(ctx.stages.of(1).get("map", ""))))
 	_park_scripts_total = _gameplay_bg_queue.size()
 	for path in GAMEPLAY_BG_PATHS:
 		_gameplay_bg_queue.append(path)
 	# The lantern is the first thing to use these shader and texture sets.
 	for role in ["steel", "enamel", "glass"]:
-		_gameplay_bg_queue.append(preload("res://src/presentation/material_slots.gd").row(role).path)
+		_gameplay_bg_queue.append(MaterialSlots.row(role).path)
 	_gameplay_bg_total = _gameplay_bg_queue.size()
 	_gameplay_bg_done = 0
 	_gameplay_setup_step = -1

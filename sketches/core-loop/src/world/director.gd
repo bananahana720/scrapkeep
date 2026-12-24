@@ -1003,7 +1003,7 @@ static func read_park(map_id: String) -> Dictionary:
 	if not map_id.begins_with("park_") or not FileAccess.file_exists(path):
 		return {}
 	var map = load("res://src/world/park/park_map.gd").new(path)
-	if not map.ok:
+	if not bool(map.ok):
 		return {}
 	return _park_of(map)
 

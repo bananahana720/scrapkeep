@@ -8,6 +8,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { userDataEnv } from "../../../scripts/godot-home.mjs";
 
 const STAY = "src/world/stay_place.gd";
 const DOWN = "src/world/warden_release.gd";
@@ -64,7 +65,7 @@ function play(name, test, check) {
   fs.mkdirSync(home);
   const began = Date.now();
   const fps = /fixed-fps=(\d+)/.exec(fs.readFileSync(path.join(project, `tests/${test}_test.gd`), "utf8"))[1];
-  const child = spawn(godot, ["--headless", "--audio-driver", "Dummy", "--fixed-fps", fps, "--path", project, "--script", `res://tests/${test}_test.gd`], { env: { ...process.env, HOME: home } });
+  const child = spawn(godot, ["--headless", "--audio-driver", "Dummy", "--fixed-fps", fps, "--path", project, "--script", `res://tests/${test}_test.gd`], { env: { ...process.env, HOME: home, ...userDataEnv(home) } });
   children.add(child);
   let text = "";
   let late = false;

@@ -177,7 +177,7 @@ static func _read_parks_together(table) -> Dictionary:
 		var id := String(row["map"])
 		if not id.begins_with("park_") or paths.has(id):
 			continue
-		for pattern in PARK_FILES:
+		for pattern: String in PARK_FILES:
 			if FileAccess.file_exists(pattern % id):
 				paths[id] = pattern % id
 				break
@@ -194,7 +194,7 @@ static func _read_parks_together(table) -> Dictionary:
 	WorkerThreadPool.wait_for_group_task_completion(task)
 	var parks := {}
 	for n in ids.size():
-		if read[n] != null and read[n].ok:
+		if is_instance_valid(read[n]) and read[n].ok:
 			parks[ids[n]] = read[n]
 	return parks
 
@@ -207,7 +207,7 @@ static func map_named(id: String, stage_number: int) -> RefCounted:
 
 
 static func _park_map(id: String, stage_number: int) -> RefCounted:
-	for pattern in PARK_FILES:
+	for pattern: String in PARK_FILES:
 		var path: String = pattern % id
 		if FileAccess.file_exists(path):
 			var park = ParkMap.new(path)
@@ -372,6 +372,7 @@ func _build_park_stage(i: int, threaded: bool) -> void:
 	var slot := _render_owner.find(-1)
 	if slot >= 0:
 		_render_owner[slot] = i
+		_render[slot] = ParkTerrain.rested(_render[slot], String(m.title))
 	ground.start(String(m.title), m, threaded, _render[slot] if slot >= 0 else null)
 	_show_render()
 	holder.process_mode = Node.PROCESS_MODE_DISABLED if _arena else Node.PROCESS_MODE_INHERIT
@@ -760,8 +761,8 @@ func _bind_samples() -> void:
 	_sample_grid = _heights[i]
 	_sample_holes = _holes[i] if _holes[i].has(1) else PackedByteArray()
 	_sample_under = _under[i]
-	var roofs = _cave_roofs.get(i)
-	_sample_roofs = roofs != null and not roofs.is_empty()
+	var roofs: Dictionary = _cave_roofs.get(i, {})
+	_sample_roofs = not roofs.is_empty()
 	_sample_tubes = _tubes.get(i, [])
 
 
@@ -1284,8 +1285,8 @@ static func floor_from_parts(parts: Dictionary, x: float, z: float) -> float:
 
 
 func _floor(i: int, x: float, z: float) -> float:
-	var roofs = _cave_roofs.get(i)
-	if roofs != null and not roofs.is_empty():
+	var roofs: Dictionary = _cave_roofs.get(i, {})
+	if not roofs.is_empty():
 		var roof_y := -INF
 		for id in roofs:
 			roof_y = maxf(roof_y, roofs[id].surface.height(Vector2(x, z)))
@@ -1298,7 +1299,7 @@ static func retained_park_height(heights: PackedFloat32Array, holes: PackedByteA
 	var grid := Vector2((x + ParkTerrain.HALF) / ParkTerrain.STEP, (z + ParkTerrain.HALF) / ParkTerrain.STEP)
 	var cell := Vector2i(floori(grid.x), floori(grid.y))
 	var result := -INF
-	for delta in [Vector2i.ZERO, Vector2i.LEFT, Vector2i.UP, Vector2i(-1, -1)]:
+	for delta: Vector2i in [Vector2i.ZERO, Vector2i.LEFT, Vector2i.UP, Vector2i(-1, -1)]:
 		var at: Vector2i = cell + delta
 		if at.x < 0 or at.y < 0 or at.x >= ParkTerrain.CELLS or at.y >= ParkTerrain.CELLS:
 			continue

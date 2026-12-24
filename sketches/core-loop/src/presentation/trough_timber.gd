@@ -79,10 +79,10 @@ func bake(bents: Array) -> ArrayMesh:
 			_walk_into(by_slot, bent)
 			continue
 		_cradle_into(by_slot, bent)
-		if bent.has("band") or bent.tall < -LEGS_TOP.y:
+		if bent.has("band") or float(bent.tall) < -LEGS_TOP.y:
 			continue
-		for surface: Dictionary in _legs[_size(bent.tall + LEGS_TOP.y)]:
-			_add(by_slot, surface, bent.frame * Transform3D(Basis.IDENTITY, LEGS_TOP), bent.get("wet", Vector2.ZERO))
+		for surface: Dictionary in _legs[_size(float(bent.tall) + LEGS_TOP.y)]:
+			_add(by_slot, surface, (bent.frame as Transform3D) * Transform3D(Basis.IDENTITY, LEGS_TOP), bent.get("wet", Vector2.ZERO))
 	return mesh_of(by_slot)
 
 
@@ -96,7 +96,7 @@ func bake_broken(bent: Dictionary, knee_y: float) -> Array[ArrayMesh]:
 		var slant := Vector3(0.0, 1.0, SLANT * way).normalized()
 		for half: float in [1.0, -1.0]:
 			var by_slot := {}
-			for surface: Dictionary in _legs[_size(bent.tall + LEGS_TOP.y)]:
+			for surface: Dictionary in _legs[_size(float(bent.tall) + LEGS_TOP.y)]:
 				var side := _clipped(surface, Plane(Vector3(way, 0.0, 0.0), 0.0))
 				_add(by_slot, _clipped(side, Plane(slant * half, (knee_y - LEGS_TOP.y) * slant.y * half)), Transform3D(Basis.IDENTITY, LEGS_TOP))
 			out.append(mesh_of(by_slot))
@@ -110,8 +110,8 @@ func bake_splinter() -> ArrayMesh:
 	var splinter := empty()
 	for i in 4:
 		for tip: float in [1.0, -1.0]:
-			var corners := [Vector3(half.x * 0.3, half.y * tip, 0.0), ring[(i + 1) % 4], ring[i]] if tip > 0.0 else [Vector3(-half.x * 0.4, half.y * tip, 0.0), ring[i], ring[(i + 1) % 4]]
-			var normal: Vector3 = (corners[2] - corners[0]).cross(corners[1] - corners[0]).normalized()
+			var corners := PackedVector3Array([Vector3(half.x * 0.3, half.y * tip, 0.0), ring[posmod(i + 1, 4)], ring[i]] if tip > 0.0 else [Vector3(-half.x * 0.4, half.y * tip, 0.0), ring[i], ring[posmod(i + 1, 4)]])
+			var normal := (corners[2] - corners[0]).cross(corners[1] - corners[0]).normalized()
 			for corner: Vector3 in corners:
 				splinter.points.append(corner)
 				splinter.normals.append(normal)
@@ -162,14 +162,14 @@ static func _walk_at(walls: Vector2) -> float:
 func _walk_into(by_slot: Dictionary, walk: Dictionary) -> void:
 	var into: Dictionary = by_slot.get_or_add("timber", empty())
 	var a: Transform3D = walk.frame.translated_local(Vector3.UP * _walk_at(walk.walls))
-	var b: Transform3D = (walk.frame * walk.to).translated_local(Vector3.UP * _walk_at(walk.to_walls))
+	var b: Transform3D = ((walk.frame as Transform3D) * (walk.to as Transform3D)).translated_local(Vector3.UP * _walk_at(walk.to_walls))
 	var k := 0
 	for row: Array in BEARERS + PLANKS + RAILS:
-		var luck := fposmod(sin(walk.walk * 12.9898 + k * 78.233) * 43758.5453, 1.0)
+		var luck := fposmod(sin(float(walk.walk) * 12.9898 + k * 78.233) * 43758.5453, 1.0)
 		k += 1
 		if luck < (0.0 if row in BEARERS else (PLANK_GONE if row in PLANKS else RAIL_GONE)):
 			continue
-		var at := Vector3(row[0], row[1] + (luck - 0.5) * 0.03, 0.0)
+		var at := Vector3(row[0], float(row[1]) + (luck - 0.5) * 0.03, 0.0)
 		var half := Vector2(row[2], row[3])
 		_beam(into, a * at, b * at, a.basis.x, half, luck)
 	_beam(into, a * Vector3(POST[0], POST[1], 0.0), a * Vector3(POST[0], POST[2], 0.0), a.basis.x, Vector2(POST[3], POST[3]), 0.7)
@@ -194,7 +194,7 @@ static func board(into: Dictionary, from: Transform3D, to: Transform3D, half: Ve
 		high.append(to * Vector3(c.x * half_to.x, 0.0, c.y * half_to.y))
 	var round_m := 0.0
 	for i in 4:
-		var j := (i + 1) % 4
+		var j := posmod(i + 1, 4)
 		var wide := low[i].distance_to(low[j])
 		var normal := (high[i] - low[i]).cross(low[j] - low[i]).normalized()
 		var grain := [Vector2(0.0, round_m), Vector2(long, round_m), Vector2(long, round_m + wide), Vector2(0.0, round_m + wide)]
@@ -357,7 +357,7 @@ static func _clipped(surface: Dictionary, plane: Plane) -> Dictionary:
 		var edge := PackedVector3Array()
 		for n in 3:
 			var a := t * 3 + n
-			var b := t * 3 + (n + 1) % 3
+			var b := t * 3 + posmod(n + 1, 3)
 			var over_a := plane.distance_to(surface.points[a])
 			var over_b := plane.distance_to(surface.points[b])
 			if over_a >= 0.0:
@@ -381,7 +381,7 @@ static func _clipped(surface: Dictionary, plane: Plane) -> Dictionary:
 		for p in edges:
 			middle += p / edges.size()
 		for i in range(0, edges.size(), 2):
-			var ends := [middle, edges[i], edges[i + 1]]
+			var ends: Array[Vector3] = [middle, edges[i], edges[i + 1]]
 			if (ends[1] - middle).cross(ends[2] - middle).dot(-plane.normal) > 0.0:
 				ends = [middle, edges[i + 1], edges[i]]
 			out.beams.append(beam)
@@ -428,6 +428,7 @@ static func _cut(surface: Dictionary, walls: Vector2) -> Dictionary:
 	if minf(walls.x, walls.y) >= FULL_WALL_M:
 		return surface
 	var from: PackedVector3Array = surface.points
+	var grains: PackedVector2Array = surface.grains
 	var out := {"slot": surface.slot}
 	out.merge(empty())
 	for i in range(0, from.size(), 3):
@@ -438,7 +439,7 @@ static func _cut(surface: Dictionary, walls: Vector2) -> Dictionary:
 		for k in range(i, i + 3):
 			var lowered := minf(top - from[k].y, 0.0)
 			out.points.append(from[k] + Vector3(0.0, lowered, 0.0))
-			out.grains.append(surface.grains[k] + Vector2(surface.alongs[k].y, surface.acrosses[k].y) * lowered)
+			out.grains.append(grains[k] + Vector2(surface.alongs[k].y, surface.acrosses[k].y) * lowered)
 			out.lucks.append(surface.lucks[k])
 			out.normals.append(surface.normals[k])
 			out.colors.append(surface.colors[k])
@@ -460,8 +461,9 @@ static func _add(by_slot: Dictionary, surface: Dictionary, frame: Transform3D, w
 	if wet == Vector2.ZERO:
 		into.colors.append_array(surface.colors)
 	else:
-		for i in surface.points.size():
+		var points: PackedVector3Array = surface.points
+		for i in points.size():
 			var c: Color = surface.colors[i]
-			into.colors.append(Color(c.r, c.g, c.b, 1.0 - (wet.x if surface.points[i].x < 0.0 else wet.y)))
+			into.colors.append(Color(c.r, c.g, c.b, 1.0 - (wet.x if points[i].x < 0.0 else wet.y)))
 	into.grains.append_array(surface.grains)
 	into.lucks.append_array(surface.lucks)

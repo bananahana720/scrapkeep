@@ -7,6 +7,7 @@ extends Node3D
 
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const RockBeds := preload("res://src/core/rock_beds.gd")
+const LayeredTextures := preload("res://src/core/layered_textures.gd")
 
 const NAME := "FarLand"
 const DIR := "res://assets/far/"
@@ -123,6 +124,7 @@ func lights_down() -> void:
 
 
 func start(map: String, environment: Environment) -> void:
+	LayeredTextures.watch()
 	_map = map
 	_row = ROWS[map].duplicate()
 	_environment = environment
@@ -162,7 +164,7 @@ func prepare_frame() -> void:
 			if BackgroundLoads.status(_bundle) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 				return
 			_take()
-			_unpacking = WorkerThreadPool.add_task(_unpack.bind(_files, _maps), false, "far land maps")
+			_unpacking = WorkerThreadPool.add_task(unpack.bind(_files, _maps), false, "far land maps")
 		if not WorkerThreadPool.is_task_completed(_unpacking):
 			return
 		finish()
@@ -176,7 +178,7 @@ func _take() -> void:
 
 
 # Pictures become grey tiles on the card, one byte a pixel. The horizon's four quarters become one.
-static func _unpack(files: Dictionary, into: Dictionary) -> void:
+static func unpack(files: Dictionary, into: Dictionary) -> void:
 	for key: String in files:
 		if key == "stand":
 			into.sea_banks = _banks(files.stand)
@@ -187,27 +189,33 @@ static func _unpack(files: Dictionary, into: Dictionary) -> void:
 		if key == "sky_maps":
 			into[key] = _round(files[key])
 			continue
+		var kept_as := LayeredTextures.content_name(key, files[key])
+		var kept := LayeredTextures.again(kept_as)
+		if is_instance_valid(kept):
+			into[key] = kept
+			continue
 		var tiles: Array[Image] = []
 		for picture: Image in files[key]:
 			var across := 2 if key in ["own_maps", "sea_maps"] else 1
-			var side := picture.get_width() / across
+			var side := floori(float(picture.get_width()) / across)
 			for i in across * across:
-				var tile := picture.get_region(Rect2i(i % across * side, i / across * side, side, side))
+				var tile := picture.get_region(Rect2i(posmod(i, across) * side, floori(float(i) / across) * side, side, side))
 				tile.convert(Image.FORMAT_L8)
 				tile.generate_mipmaps()
 				tiles.append(tile)
 		var stack := Texture2DArray.new()
 		stack.create_from_images(tiles)
+		LayeredTextures.keep(kept_as, stack)
 		into[key] = stack
 
 
 # A picture of 16 by 16 layers of height becomes a block of distances to the stone.
 static func _solid(picture: Image) -> ImageTexture3D:
 	const ACROSS := 16
-	var side := picture.get_width() / ACROSS
+	var side := picture.get_width() >> 4
 	var layers: Array[Image] = []
 	for i in ACROSS * ACROSS:
-		var layer := picture.get_region(Rect2i(i % ACROSS * side, i / ACROSS * side, side, side))
+		var layer := picture.get_region(Rect2i((i & 15) * side, (i >> 4) * side, side, side))
 		layer.convert(Image.FORMAT_L8)
 		layers.append(layer)
 	var block := ImageTexture3D.new()
@@ -252,7 +260,7 @@ func finish() -> void:
 		return
 	if _unpacking < 0:
 		_take()
-		_unpack(_files, _maps)
+		unpack(_files, _maps)
 	else:
 		WorkerThreadPool.wait_for_task_completion(_unpacking)
 		_unpacking = -1

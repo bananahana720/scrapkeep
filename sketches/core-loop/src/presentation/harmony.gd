@@ -148,7 +148,8 @@ static func mind_quote(class_id: String) -> Array:
 	var quote: Array = []
 	for cell in cells:
 		quote.append([cell[0], 2 * pivot - int(cell[1]), cell[2]])
-	quote[quote.size() - 1][1] -= 1
+	var last: Array = quote[quote.size() - 1]
+	last[1] = int(last[1]) - 1
 	return quote
 
 
@@ -196,7 +197,7 @@ static func note_midi(name: String) -> int:
 static func pentatonic_step(rung: int) -> int:
 	var octave := int(floor(float(rung) / PENTATONIC.size()))
 	var index := posmod(rung, PENTATONIC.size())
-	return octave * 12 + PENTATONIC[index]
+	return octave * 12 + int(PENTATONIC[index])
 
 
 static func ladder_ratio(midi: int, steps: int) -> float:
@@ -217,7 +218,7 @@ static func tone_below(midi: int, tones: Array) -> int:
 static func snap(midi: int, scale: Array) -> int:
 	var best := midi
 	var best_distance := 99
-	for offset in [0, -1, 1, -2, 2]:
+	for offset: int in [0, -1, 1, -2, 2]:
 		var candidate: int = midi + offset
 		if (posmod(candidate - HOME, 12)) in scale and absi(offset) < best_distance:
 			best = candidate

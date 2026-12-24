@@ -2,6 +2,7 @@ extends RefCounted
 
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
+const LayeredTextures := preload("res://src/core/layered_textures.gd")
 const FrameArrivals := preload("res://src/dev/frame_arrivals.gd")
 const OwnFx := preload("res://src/presentation/own_fx.gd")
 const ChallengeDials := preload("res://src/core/challenge_dials.gd")
@@ -384,6 +385,7 @@ func _reset() -> void:
 	PreviewStage.reset_for_tests()
 	AttackBudget.reset_ally(tree)
 	BackgroundLoads._reset()
+	LayeredTextures._reset()
 	AttackBudget._reset()
 	LandingBook._reset()
 	WaitingPlaces._reset()

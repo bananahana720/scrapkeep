@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import os from "node:os";
@@ -882,10 +883,8 @@ async function run(options) {
     for (let pass = 1; pass <= IMPORT_TRIES; pass++) {
       const file = path.join(options.out, `import-${pass}.log`);
       await step(`import-${pass}`, async () => {
-        const importEnv = {
-          ...env,
-          ...scratchHomeEnv(() => mkdtempSync(path.join(os.tmpdir(), "gate-import-"))),
-        };
+        const scratch = mkdtempSync(path.join(os.tmpdir(), "gate-import-"));
+        const importEnv = { ...env, ...scratchHomeEnv(() => scratch) };
         const ran = await runToFile(
           godot,
           ["--headless", "--path", sketchDir, "--import"],
@@ -893,6 +892,7 @@ async function run(options) {
           importEnv,
           IMPORT_TIMEOUT_MS,
         );
+        rmSync(scratch, { recursive: true, force: true });
         const output = readFileSync(file, "utf8");
         const outcome = importOutcome(ran.exit, output);
         const cleanPass = isCleanImportPass({

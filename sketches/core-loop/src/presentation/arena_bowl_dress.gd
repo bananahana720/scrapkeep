@@ -553,8 +553,8 @@ void fragment() {
 }
 """
 	mat.shader = sh
-	mat.set_shader_parameter("foundry_ah", load(FOUNDRY_AH) as TextureLayered)
-	mat.set_shader_parameter("foundry_nr", load(FOUNDRY_NR) as TextureLayered)
+	mat.set_shader_parameter("foundry_ah", BackgroundLoads.scan(FOUNDRY_AH))
+	mat.set_shader_parameter("foundry_nr", BackgroundLoads.scan(FOUNDRY_NR))
 	mat.resource_name = "frozen_slag_tongues"
 	st.generate_tangents()
 	st.set_material(mat)
@@ -594,8 +594,8 @@ func _ledger_supports(wall: MeshInstance3D) -> void:
 
 
 func _surfaces(arena: Node3D) -> void:
-	var ah := load(FOUNDRY_AH) as TextureLayered
-	var nr := load(FOUNDRY_NR) as TextureLayered
+	var ah := BackgroundLoads.scan(FOUNDRY_AH)
+	var nr := BackgroundLoads.scan(FOUNDRY_NR)
 	var floor_mat := _bowl_material("bowl_cast_floor", 1, ah, nr)
 	var bank_mat := _bowl_material("bowl_sandstone_bank", 0, ah, nr)
 	var wall_mat := _bowl_material("bowl_rusted_rim", 2, ah, nr)
