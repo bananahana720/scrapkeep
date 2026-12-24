@@ -39,6 +39,7 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const SteelRope := preload("res://src/world/steel_rope.gd")
+const HoopFade := preload("res://src/world/hoop_fade.gd")
 
 
 class ContraptionBiteBody extends StaticBody3D:
@@ -130,7 +131,6 @@ static var _landmark_mats := {}
 static var _skin_scenes := {}
 static var _loading_glbs: Array[String] = []
 static var _grapple_mats := {}
-static var _hoop_mats := {}
 static var _clear_paints := {}
 static var _zip_mast_scene: PackedScene
 static var _zip_ring_scene: PackedScene
@@ -144,7 +144,7 @@ static func reset_for_tests() -> void:
 	_landmark_mats.clear()
 	_skin_scenes.clear()
 	_grapple_mats.clear()
-	_hoop_mats.clear()
+	HoopFade.reset_for_tests()
 	SteelRope.reset_for_tests()
 	_zip_mast_scene = null
 	_zip_ring_scene = null
@@ -2227,9 +2227,6 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 	var finish := String(spec.get("finish", ""))
 	var has_bell: bool = not roped and guide_marks != null and is_instance_valid(guide_marks) and from.distance_to(to) >= GuideMarks.LAMP_SPACING_M
 	add_child(SteelRope.build(from, to, sag_m, finish))
-	var clamp_node := SteelRope.build_end_clamp(from, to, sag_m, finish, has_bell)
-	clamp_node.name = String(spec["id"]) + "_EndClamp"
-	add_child(clamp_node)
 	var from_dir := to - from
 	var flat_from_dir := Vector3(from_dir.x, 0.0, from_dir.z)
 	if _zip_ring_scene == null and ResourceLoader.exists(ZIP_RING_MODEL):
@@ -2242,13 +2239,13 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 		_dress_grapple_glb(ring_node)
 		if spec.has("hoop"):
 			_paint_hoop(ring_node, load(HOOP_PAINTS[spec["hoop"]]))
-		_fade_hoop(ring_node)
 		var ring_scale := float(spec["radius"]) / ZIP_RING_OUTER_REF_R
 		ring_node.position = from
 		if flat_from_dir.length_squared() > 0.001:
 			ring_node.basis = Basis.looking_at(-flat_from_dir.normalized(), Vector3.UP)
 		ring_node.scale = Vector3.ONE * ring_scale
 		add_child(ring_node)
+		HoopFade.attach(ring_node, float(spec["radius"]))
 	else:
 		var hook := MeshInstance3D.new()
 		hook.mesh = PropMeshes.grapple_target_ring(float(spec["radius"]))
@@ -2273,7 +2270,10 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 	# A `hung` ring is held by what is built above it.
 	if not spec.get("hung", false):
 		_build_cable_mast(String(spec["id"]) + "_MastFrom", from, float(spec["radius"]), to - from, false)
-	_build_cable_mast(String(spec["id"]) + "_MastTo", to, 1.2, from - to, true)
+	var mast_sy := _build_cable_mast(String(spec["id"]) + "_MastTo", to, 1.2, from - to, true)
+	var clamp_node := SteelRope.build_end_clamp(from, to, sag_m, finish, has_bell, mast_sy)
+	clamp_node.name = String(spec["id"]) + "_EndClamp"
+	add_child(clamp_node)
 	var lamps: Node3D
 	if not roped and guide_marks != null and is_instance_valid(guide_marks):
 		lamps = guide_marks.cable(String(spec["id"]), from, to, spec)
@@ -3318,34 +3318,14 @@ static func _paint_hoop(ring: Node3D, paint: Material) -> void:
 				view.set_surface_override_material(i, paint)
 
 
-# Fade the takeoff hoop smoothly near the camera instead of screen-door dithering it into dotted arcs.
-static func _fade_hoop(ring: Node3D) -> void:
-	for view: MeshInstance3D in ring.find_children("*", "MeshInstance3D", true, false):
-		if view.mesh == null:
-			continue
-		for i in view.mesh.get_surface_count():
-			var mat := view.get_active_material(i)
-			if not (mat is StandardMaterial3D):
-				continue
-			var key := mat.get_instance_id()
-			if not _hoop_mats.has(key) or not is_instance_valid(_hoop_mats[key]):
-				var copy := (mat as StandardMaterial3D).duplicate() as StandardMaterial3D
-				copy.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
-				copy.distance_fade_min_distance = 1.6
-				copy.distance_fade_max_distance = 4.2
-				copy.cull_mode = BaseMaterial3D.CULL_BACK
-				_hoop_mats[key] = copy
-			view.set_surface_override_material(i, _hoop_mats[key])
-
-
-func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_dir: Vector3, cradle_cable := false) -> void:
+func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_dir: Vector3, cradle_cable := false) -> float:
 	if not ground.is_valid():
-		return
+		return 0.0
 	var foot_y := float((ground.call(anchor.x, anchor.z, 0.0) as Vector3).y)
 	var top_y := anchor.y - (0.18 if cradle_cable else ring_r * 0.90)
 	var raw_h := top_y - foot_y
 	if raw_h < MAST_MIN_H or raw_h > MAST_MAX_H:
-		return
+		return 0.0
 	var base_y := foot_y - 1.0
 	var total_h := top_y - base_y
 	var flat_dir := Vector3(face_dir.x, 0.0, face_dir.z)
@@ -3365,9 +3345,9 @@ func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_d
 			mast_node.basis = Basis.looking_at(-flat_dir.normalized(), Vector3.UP)
 		mast_node.scale = Vector3(sxz, sy, sxz)
 		add_child(mast_node)
-		return
+		return sy
 	if _mast_mat == null:
-		return
+		return 0.0
 	var mesh := _make_anchor_mast_mesh(total_h, ring_r)
 	var mast := MeshInstance3D.new()
 	mast.name = mast_name
@@ -3380,6 +3360,7 @@ func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_d
 	mast.add_to_group(HordeCover.HULL_GROUP)
 	HordeCover.NearLens.stand(mast)
 	add_child(mast)
+	return 0.0
 
 
 static func _make_anchor_mast_mesh(height: float, ring_r: float) -> ArrayMesh:

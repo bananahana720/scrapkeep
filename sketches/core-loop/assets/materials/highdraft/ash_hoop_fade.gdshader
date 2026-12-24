@@ -1,0 +1,90 @@
+shader_type spatial;
+render_mode cull_back, diffuse_burley, blend_mix, depth_draw_disabled, unshaded;
+
+// One-piece uniform fade variant of ash_hoop.gdshader. Used only while a hoop fades near the camera
+// or between camera and ball; distant hoops stay on the opaque ash_hoop.gdshader.
+#include "res://assets/shaders/hoop_mark.gdshaderinc"
+
+instance uniform float hoop_alpha = 1.0;
+
+uniform sampler2D ash : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D ash_bumps : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D ash_rough : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D bronze : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform vec3 cream : source_color = vec3(0.93, 0.87, 0.72);
+
+const float INNER_M = 3.5;
+const float OUTER_M = 4.2;
+const float HALF_M = 0.4;
+const float LENGTHS = 8.0;
+const float STRAP_HALF_M = 0.36;
+const float WOOD_TILE_M = 3.0;
+const float BRONZE_TILE_M = 2.4;
+
+varying vec3 at;
+varying float size;
+
+void vertex() {
+	at = VERTEX;
+	size = length(MODEL_MATRIX[0].xyz);
+}
+
+void fragment() {
+	float out_m = length(at.xy);
+	vec3 flat_face = normalize(cross(dFdy(at), dFdx(at)));
+	mat3 to_eye = mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX);
+	flat_face *= -sign(dot(to_eye * flat_face, VERTEX));
+	float turn = atan(at.y, at.x) / TAU + 0.5;
+	bool cheek = abs(flat_face.z) > 0.6;
+	float across = cheek ? out_m : at.z + 9.0;
+
+	float piece = floor(turn * LENGTHS);
+	float in_piece = fract(turn * LENGTHS);
+	float draw = fract(sin(piece * 12.99 + 4.1) * 43758.55);
+	vec2 wood_at = vec2(turn * TAU * 0.5 * (INNER_M + OUTER_M), across) * size / WOOD_TILE_M + vec2(draw * 7.0, draw * 3.0);
+	vec3 wood = texture(ash, wood_at).rgb;
+	float patchy = texture(ash_rough, wood_at * 0.23).r;
+	float grey = dot(wood, vec3(0.3, 0.6, 0.1));
+	vec3 albedo = wood * mix(vec3(0.47, 0.36, 0.25), vec3(0.72, 0.60, 0.46), draw * 0.6 + 0.4 * smoothstep(0.3, 0.8, patchy));
+	albedo *= mix(0.45, 1.25, smoothstep(0.38, 0.74, grey));
+	float rough = mix(0.72, 0.95, texture(ash_rough, wood_at).r);
+	float metal = 0.0;
+
+	float edge = min(min(out_m - INNER_M, OUTER_M - out_m) + (cheek ? 0.0 : 1.0), (HALF_M - abs(at.z)) + (cheek ? 1.0 : 0.0));
+	float rubbed = 1.0 - smoothstep(0.05, 0.17, edge + (patchy - 0.5) * 0.25 - (grey - 0.55) * 0.2);
+	albedo = mix(albedo, vec3(0.86, 0.72, 0.50) * (0.5 + 0.7 * grey), 0.8 * rubbed);
+
+	float from_joint = min(in_piece, 1.0 - in_piece) / LENGTHS * TAU * out_m;
+	albedo *= mix(0.22, 1.0, smoothstep(0.012, 0.035, from_joint));
+	float quarter = fract(turn * 4.0) - 0.5;
+	float from_strap = abs(quarter) / 4.0 * TAU * out_m;
+	albedo *= mix(0.5, 1.0, smoothstep(STRAP_HALF_M, STRAP_HALF_M + 0.16, from_strap));
+
+	float paint = hoop_mark(at) * smoothstep(0.28, 0.46, grey + 0.25 * patchy);
+	albedo = mix(albedo, cream, 0.9 * paint);
+
+	float iron = max(step(HALF_M + 0.004, abs(at.z)), step(OUTER_M + 0.004, out_m));
+	if (iron > 0.5) {
+		vec3 cast = texture(bronze, vec2(quarter / 4.0 * TAU * out_m, across) * size / BRONZE_TILE_M).rgb;
+		bool strap = from_strap < STRAP_HALF_M + 0.01 && out_m < OUTER_M + 0.08;
+		float rim = strap ? smoothstep(STRAP_HALF_M - 0.07, STRAP_HALF_M - 0.015, from_strap) : 0.0;
+		bool bolt = abs(at.z) > HALF_M + 0.062 && out_m < OUTER_M;
+		albedo = cast * (bolt ? 1.4 : 0.85);
+		albedo = mix(albedo, cast * 1.9, 0.8 * rim);
+		rough = bolt ? 0.42 : 0.58;
+		metal = 0.35;
+		NORMAL = normalize(to_eye * flat_face);
+	} else {
+		vec2 spoke = at.xy / out_m;
+		float side = sign(dot(flat_face.xy, spoke)) * sqrt(max(1.0 - flat_face.z * flat_face.z, 0.0));
+		NORMAL = normalize(to_eye * vec3(spoke * side, flat_face.z));
+		TANGENT = normalize(to_eye * vec3(-spoke.y, spoke.x, 0.0));
+		BINORMAL = cross(NORMAL, TANGENT);
+		NORMAL_MAP = texture(ash_bumps, wood_at).rgb;
+		NORMAL_MAP_DEPTH = 1.2;
+	}
+	ALBEDO = albedo;
+	ROUGHNESS = rough;
+	METALLIC = metal;
+	ALPHA = clamp(hoop_alpha, 0.0, 1.0);
+}
