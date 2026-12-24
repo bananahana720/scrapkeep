@@ -52,8 +52,6 @@ const RAMP_SECONDS := 14.0
 # How far off the middle of the lid a ball lies when the cage comes up under it, and how far it must then get away.
 const LID_SPOTS := [0.0, 1.5, 3.0, 4.5]
 const GET_AWAY := 4.0
-# At this speed the Warden is always run through, never bumped into.
-const THROUGH_SPEED := 20.0
 # The game holds any slam that lands flat: on the bare ground beside the ramp the ball is this slow for 0.46 s,
 # and a little longer when it lands facing uphill.
 const SLAM_PIN := 0.55
@@ -497,8 +495,8 @@ func _ramps() -> void:
 						continue
 					if run.ramp < plain[id].ramp * 0.95:
 						slowed.append("%s: %.1f, with the drum %.1f" % [id, run.ramp, plain[id].ramp])
-					if run.deck >= THROUGH_SPEED and (not run.past or run.slowest < run.deck * KEPT):
-						cut.append("%s: %.1f to %.1f" % [id, run.deck, run.slowest])
+					if plain[id].past and (not run.past or run.slowest < plain[id].slowest * 0.95):
+						cut.append("%s: %.1f to %.1f, with the drum to %.1f" % [id, run.deck, run.slowest, plain[id].slowest])
 					if not run.past and run.away < GET_AWAY:
 						caught.append("%s: %.1f m away" % [id, run.away])
 		for i in LID_SPOTS.size():
@@ -507,12 +505,25 @@ func _ramps() -> void:
 			if body == "drawn" and run.away < GET_AWAY:
 				caught.append("cage from below, %.1f m off the middle: %.1f m away" % [LID_SPOTS[i], run.away])
 	t.eq("his drawn body slows no ball on a ramp", slowed, [])
-	t.eq("a ball at speed crosses the deck through him", cut, [])
+	t.eq("a ball at speed crosses the deck through him as it did through the drum", cut, [])
 	t.eq("no ball is caught between hive, ramp and cage", caught, [])
 
 
-func _climb(skip: int, speed: float, up: float) -> Dictionary:
+# Setting the cage back is a jump of metres in one tick. No ball may lie against him then.
+func _fresh_from_afar() -> void:
+	player.source.hold = {}
+	player.reset_to(_stood(pit.rig.global_position + pit.rig.bearings[0] * (Rig.FOOT + 10.0)))
+	for i in 3:
+		await physics_frame
 	_fresh()
+	for i in 3:
+		await physics_frame
+
+
+func _climb(skip: int, speed: float, up: float) -> Dictionary:
+	await _fresh_from_afar()
+	_hold_cage(up)
+	await physics_frame
 	var rig = pit.rig
 	var out: Vector3 = rig.bearings[skip]
 	player.source.hold = {"move": Vector2(0, 1)}
@@ -538,7 +549,7 @@ func _climb(skip: int, speed: float, up: float) -> Dictionary:
 
 
 func _lifted_ball(off: float, turn: int) -> Dictionary:
-	_fresh()
+	await _fresh_from_afar()
 	var rig = pit.rig
 	var out := Vector3.FORWARD.rotated(Vector3.UP, (turn + 0.5) * TAU / 4.0)
 	var from: Vector3 = rig.global_position + out * off
