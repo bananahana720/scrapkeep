@@ -49,6 +49,7 @@ func _under_the_edge(trough: Trough) -> void:
 	var line := trough.line
 	var wrong := {}
 	var asked := 0
+	var missed := 0
 	var low_walls := 0
 	var d := trough.mouth_m + Trough.APRON_M
 	while d < line.total - 1.0:
@@ -58,8 +59,10 @@ func _under_the_edge(trough: Trough) -> void:
 		low_walls += int(absf(ring[0].y - ring[-1].y) > 1.0)
 		var want := {}
 		for k in ring.size():
-			var along_the_ring := ring[mini(k + 1, ring.size() - 1)] - ring[maxi(k - 1, 0)]
-			var inward := along_the_ring.cross(Vector3.UP.cross(line.side(d))).normalized()
+			# Off the wood is towards the middle of the wall's round, on the flat floor straight up.
+			var aside := (ring[k] - middle).dot(line.side(d))
+			var flat_half := trough.half_width(d) - trough.radius
+			var inward := (middle + line.side(d) * clampf(aside, -flat_half, flat_half) + Vector3.UP * trough.radius - ring[k]).normalized()
 			var in_wood := ring[k] - inward * Trough.THICK_M * 0.5
 			want["off the wall %d" % k] = [ring[k] + inward * 0.5, edge - ring[k].y - inward.y * 0.5]
 			want["in the wood %d" % k] = [in_wood, edge - in_wood.y]
@@ -76,9 +79,11 @@ func _under_the_edge(trough: Trough) -> void:
 			var got := trough.under_edge(want[place][0])
 			asked += 1
 			if absf(got - metres) > EDGE_NEAR_M:
-				wrong[place] = wrong.get(place, []) + ["%.0f m: %.2f, not %.2f" % [d, got, metres]]
+				missed += 1
+				if not wrong.has(place):
+					wrong[place] = "%.0f m: %.2f, not %.2f" % [d, got, metres]
 		d += EVERY_M
-	t.check("it knows how far under the higher edge a place lies, on the whole half round", wrong.is_empty(), "%d of %d: %s" % [wrong.size(), asked, str(wrong).left(900)])
+	t.check("it knows how far under the higher edge a place lies, on the whole half round", wrong.is_empty(), "%d of %d: %s" % [missed, asked, str(wrong).left(900)])
 	t.check("also over a low wall across from a high one", low_walls > 50, str(low_walls))
 	t.eq("nothing in front of the mouth or past the end", [trough.under_edge(line.at(trough.mouth_m - 3.0) + Vector3.UP), trough.under_edge(line.at(line.total) + line.tangent(line.total) * 3.0 + Vector3.UP)], [0.0, 0.0])
 	var stays := []
