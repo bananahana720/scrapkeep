@@ -42,8 +42,8 @@ extends RefCounted
 # through_fight no fight either. until_heard: its odds count only once a line of it was heard in an
 # earlier run; before that it is certain. asked_for: whoever raises it goes on until it was heard, so
 # a line of it that was cut does not come again by itself. own_calm: whoever raises it has judged that
-# nothing is near, and the screen's reckoning of a fight does not count. danger: it takes down a line with
-# own_calm, which comes again once.
+# nothing is near, and the screen's reckoning of a fight does not count, before it and while it is up: only one
+# with a machine at the ball ends it. danger: it takes down a line with own_calm, which comes again once.
 
 # look_back: the pilot looks back over the shoulder LOOK_LEAD_S before the line goes up, and forward again on its
 # last words (moment_watch.gd looking_back()).

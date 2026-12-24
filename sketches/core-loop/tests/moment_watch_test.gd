@@ -22,6 +22,7 @@ const LineMemory := preload("res://src/core/line_memory.gd")
 #   --plant-no-hello-rest  a pilot's first words are timed from when the hello went up
 #   --plant-flat-near      a machine far below the ball counts as near
 #   --plant-turn-deaf      a warning does not take the turn down
+#   --plant-turn-fights    nor does a fight at the ball
 #   --plant-full-first-rest  a pilot's first words sit out a full rest after the hello, read or cut
 
 const DIR := "user://moment_watch_test"
@@ -182,6 +183,11 @@ class CutIsSaid extends Watch:
 class FlatNear extends Watch:
 	func _machine_near() -> bool:
 		return _game.combat != null and not _game.combat.spatial_hash.near.is_empty()
+
+
+class TurnFights extends Watch:
+	func _fought_off() -> bool:
+		return false
 
 
 class TurnDeaf extends Watch:
@@ -678,6 +684,7 @@ func _turn() -> void:
 	_t.eq("left before it was read, it comes in the run that is continued, past the room in other words", resumed[2].lines, ["turn on"])
 
 	_turn_far_off(inside, beyond)
+	_turn_fought(inside)
 	_turn_warned(inside)
 
 	var missed := _on_the_way("turn_missed", "runner_gunner")
@@ -776,6 +783,35 @@ func _turn_far_off(inside: Vector3, beyond: Vector3) -> void:
 	cut[2].turn_room = true
 	_play(cut, 30.0, 0.1)
 	_t.eq("taken down unread and long past the room, it comes in other words", cut[2].lines, ["turn", "turn on"])
+
+
+# A fight that begins at the ball takes it down, height counted, and it comes back after it, however often. One far
+# below or above the ball, or a machine near without a fight, does not.
+func _turn_fought(inside: Vector3) -> void:
+	for case in [["a machine at the ball", Vector3(29.0, 0.0, 0.0), true, false, true], ["one just too far", Vector3(31.0, 0.0, 0.0), true, false, false],
+			["one far below", Vector3.DOWN * 60.0, true, false, false], ["one far above", Vector3.UP * 60.0, true, false, false],
+			["one that does not fight", Vector3(10.0, 0.0, 0.0), false, false, false], ["a Warden's fight", Vector3(200.0, 0.0, 0.0), true, true, true]]:
+		var rig := _on_the_way("turn_fought_" + String(case[0]).md5_text().left(8), "remembered_cannon")
+		rig[0].player.at = inside
+		var goes: bool = case[4]
+		for time in 3 if goes else 1:
+			for i in 300:
+				if rig[2].up > 0.0:
+					break
+				_play(rig, 0.1, 0.1)
+			_play(rig, 0.3, 0.1)
+			rig[2].fighting = case[2]
+			rig[2].duel = case[3]
+			rig[0].combat.spatial_hash.near = [{"kind": "chaser", "global_position": inside + case[1]}]
+			_play(rig, 0.2, 0.1)
+			_t.check("%s %s, time %d" % [case[0], "takes it down" if goes else "leaves it up", time + 1],
+				(rig[2].up <= 0.0) == goes and rig[1].director.said_now("turn") != goes, "up %.1f, said %s" % [rig[2].up, rig[2].lines])
+			_play(rig, 5.0, 0.1)
+			rig[2].fighting = false
+			rig[2].duel = false
+			rig[0].combat.spatial_hash.near = []
+		_play(rig, 60.0, 0.1)
+		_t.eq("%s: %s" % [case[0], "it comes back until it was read" if goes else "said once"], rig[2].lines, ["turn", "turn", "turn", "turn"] if goes else ["turn"])
 
 
 # A warning about a danger that is there now goes before it. It was not heard then, and comes back once.

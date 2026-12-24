@@ -640,13 +640,19 @@ func _warning_waits() -> bool:
 	return director.is_waiting("low_health") and director.warning_due(_scene())
 
 
-# The turn stands to its end for everything but a warning about a danger that is there now.
+# A warning about a danger that is there now goes before the turn.
 func _warned_off() -> bool:
 	return MomentRows.ROWS[director.last_pick.moment].get("own_calm", false) and not _is_last_call() \
 		and _up_for < _reading_time(int(_on_air.words)) and (_drawer.danger_due() or _warning_waits())
 
 
-# A scene or a warning may take a line down before anybody could have read it.
+# A fight at the ball, and not one that only counts from afar, ends the turn. It comes again after it.
+func _fought_off() -> bool:
+	return MomentRows.ROWS[director.last_pick.moment].get("own_calm", false) and not _is_last_call() \
+		and (_drawer.in_duel() or _drawer.in_combat() and _machine_near())
+
+
+# A scene, a warning or a fight may take a line down before anybody could have read it.
 func _watch_reading(delta: float) -> void:
 	if _on_air.is_empty():
 		return
@@ -654,6 +660,7 @@ func _watch_reading(delta: float) -> void:
 	var warned := _warned_off()
 	if warned:
 		_turn_warned += 1
+	if warned or _fought_off():
 		_drawer.hush()
 	var up: bool = _drawer.still_up(String(_on_air.text))
 	if _up_for >= _reading_time(int(_on_air.words)):
