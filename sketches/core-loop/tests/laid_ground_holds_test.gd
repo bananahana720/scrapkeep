@@ -3,9 +3,10 @@ extends SceneTree
 
 # Ground that a park lays holds the ball: wherever a piece of a park's own rows (ParkRows) or the sailcloth of the high
 # decks (HighdraftCloth/Sheet_*) draws a flat top of at least 24 square metres close to a way, a body lies within 0.3 m
-# under it. Rows made for the hook (verb "swing") and the pieces in NOT_GROUND are not asked, nor is scenery, props, trees
-# or light: tools/qa/drawn_without_body.gd lists those. A roof over a floor hides that floor from this test.
-# KNOWN holds today's faults by name. A new one is red, and so is a cured one: take its line out with the repair.
+# under it. Rows made for the hook (verb "swing") are not asked, nor is scenery, props, trees or light:
+# tools/qa/drawn_without_body.gd lists those. A roof over a floor hides that floor from this test.
+# KNOWN names today's faults and the bare tops that are no ground. Anything else is red, and so is a line whose fault is
+# cured: take it out with the repair.
 # Planted: a laid piece lifted by 2 m is found by its name, and put back it is not; a known fault nobody finds is told.
 
 const Game := preload("res://src/game.gd")
@@ -22,21 +23,17 @@ const CLOTH := "HighdraftScenery/HighdraftCloth"
 const LIFTED := "park_flume/Park_weir_deck/weir_apron_body"
 const LIFT_M := 2.0
 
-# Drawn flat, and nobody's ground.
-const NOT_GROUND := {
-	"park_dam/Park_tailwater_window/*": "the arch over the way",
-	"park_flume/Park_weir_gatehouse/*": "a roof",
-	"park_flume/Park_heat_exchanger_annex/*": "a roof",
-	"park_pit/Landmark_headframe/landmark_headframe_detail1": "steelwork",
-}
-
-# Whose repair it is and since when. `*` stands for any text, so one line can hold one fault of many rows.
+# Whose repair a fault is and since when, or why a bare top is nobody's ground. `*` stands for any text, so one line can
+# hold one fault of many rows. A line covers every bare top of its piece.
 const KNOWN := {
 	"park_flume/Park_main_canal/*": "World 1, 23 December",
 	"park_flume/Park_weir_chute/*": "World 1, 23 December",
 	"park_flume/Park_butte_gap/*": "World 1, 23 December",
 	"park_flume/Park_trestle_hollow/*": "World 1, 23 December",
 	"park_flume/Park_wasteway_chute/*": "World 1, 23 December",
+	"park_flume/Landmark_penstock_tower/*": "World 1, 23 December, repair due 26 December: the ball rolls into the tower's foot",
+	"park_sinkhole/Landmark_sinkhole/landmark_sinkhole": "World 2, 23 December: the ball falls through the wooden floor",
+	"park_sinkhole/Landmark_sinkhole/landmark_sinkhole_rock": "World 2, 23 December: a rock wall open to the west",
 	"park_sinkhole/*/drift_wash_levee": "World 2, 23 December: loose stones, the ball sinks in",
 	"park_sinkhole/*/gallery_wash_levee": "World 2, 23 December: loose stones, the ball sinks in",
 	"park_sinkhole/*/lava_wash_levee": "World 2, 23 December: loose stones, the ball sinks in",
@@ -45,6 +42,14 @@ const KNOWN := {
 	"park_islands/Sheet_mooring_apron": "World 3, 23 December",
 	"park_islands/Sheet_halt_apron": "World 3, 23 December",
 	"park_islands/Sheet_net_bowl_deck_*": "World 3, 23 December",
+	"park_dam/Landmark_spillway_dam/landmark_dam": "no ground: inside the gate towers, whose walls hold the ball out",
+	"park_dam/Park_tailwater_window/*": "no ground: the arch over the way",
+	"park_flume/Park_weir_gatehouse/*": "no ground: a roof",
+	"park_flume/Park_heat_exchanger_annex/*": "no ground: a roof",
+	"park_flume/Park_gap_table_kicker/*": "no ground: the base plate inside the ramp",
+	"park_pit/Landmark_headframe/landmark_headframe": "no ground: the floor of the closed hoist house",
+	"park_pit/Landmark_headframe/landmark_headframe_detail1": "no ground: steelwork of the tower",
+	"park_crown/Park_crown_collector/*": "no ground: inside the thick wall",
 }
 
 var _t := T.new("laid_ground_holds_test")
@@ -74,7 +79,7 @@ func _run() -> void:
 		_game.run.set_max_hp(99999.0)
 		if def["stage"] != 1:
 			_game.flow.enter_stage(def["stage"], Vector3.ZERO, false)
-		if not _t.check("%s is built" % def["map"], await WonRun.until(_game, func(): return Survey.is_whole(_game, def["stage"]))):
+		if not _t.check("%s is built" % def["map"], await Survey.whole(_game, def["stage"])):
 			whole = false
 			continue
 		await WonRun.frames(_game, 30)
@@ -135,8 +140,7 @@ func _ask(laid: Node3D, not_ground: Array[Node], ways: Survey.Ways, map: String,
 	out["unread"] += got["unread"]
 	for place: Dictionary in got["places"]:
 		var what := "%s/%s" % [map, place["what"]]
-		if not _named(what, NOT_GROUND):
-			out["bare"][what] = "%s%.0f m2 at %s hang %s m over what is solid. " % [out["bare"].get(what, ""), place["area_m2"], place["at"], place["gap_m"]]
+		out["bare"][what] = "%s%.0f m2 at %s hang %s m over what is solid. " % [out["bare"].get(what, ""), place["area_m2"], place["at"], place["gap_m"]]
 
 
 func _fresh(bare: Dictionary, known: Dictionary) -> Array:

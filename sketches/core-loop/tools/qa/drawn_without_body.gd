@@ -65,12 +65,8 @@ func _run() -> void:
 		game.run.set_max_hp(99999.0)
 		if def["stage"] != 1:
 			game.flow.enter_stage(def["stage"], Vector3.ZERO, false)
-		var waited := 0
-		while not is_whole(game, def["stage"]) and waited < WHOLE_FRAMES:
-			await physics_frame
-			waited += 1
-		if waited == WHOLE_FRAMES:
-			printerr("drawn_without_body: %s was not whole after %d frames, no list" % [def["map"], waited])
+		if not await whole(game, def["stage"]):
+			printerr("drawn_without_body: %s was not whole after %d frames, no list" % [def["map"], WHOLE_FRAMES])
 			failed = true
 			continue
 		for i in 30:
@@ -86,6 +82,15 @@ func _run() -> void:
 			print("  %5.0f m2  gap %s  at %s  %s  [%s]" % [place["area_m2"], place["gap_m"], place["at"], place["what"], place["skin"]])
 	game.free()
 	quit(int(failed))
+
+
+# Waits until all of a park is built. False when it is not after WHOLE_FRAMES, long enough for a crowded machine.
+static func whole(game, stage: int) -> bool:
+	for i in WHOLE_FRAMES:
+		if is_whole(game, stage):
+			return true
+		await game.get_tree().physics_frame
+	return false
 
 
 static func is_whole(game, stage: int) -> bool:
