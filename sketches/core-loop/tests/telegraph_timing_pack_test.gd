@@ -92,7 +92,7 @@ func _boot() -> bool:
 	await _frames(3)
 	for enemy in get_nodes_in_group("enemy"):
 		enemy.free()
-	for node in [_game.presentation, _game.presentation.audio, _game.hud, _game.hud.field_tips, _game.screens, _game.notes, _game.panel,
+	for node in [_game.presentation, _game.presentation.audio, _game.hud, _game.screens, _game.notes, _game.panel,
 			_game.camera, _game.world, _game.world.activities,
 			_game.build, _game.boss, _game.beacon, _game.run_log, _game.codex, _game.progress]:
 		if node != null:
