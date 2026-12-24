@@ -20,6 +20,7 @@ static func reset_for_tests() -> void:
 
 static func dress(model: Node3D, art: Dictionary, look := {}) -> Dictionary:
 	var out := {}
+	var worn: Array[ShaderMaterial] = []
 	for view in model.find_children("*", "MeshInstance3D", true, false):
 		var names := _surface_names(view.mesh)
 		if not names.has("fur") and not names.has("gear"):
@@ -33,6 +34,10 @@ static func dress(model: Node3D, art: Dictionary, look := {}) -> Dictionary:
 			var mat := _material(grown.names[i], art, look, grown.metres)
 			view.set_surface_override_material(i, mat)
 			out[grown.names[i]] = mat
+			worn.append(mat)
+	# A view gives up its materials before the engine lets go of its body, and then prints one error for each that nobody
+	# else holds. The model outlives its views.
+	model.set_meta("worn_materials", worn)
 	return out
 
 
