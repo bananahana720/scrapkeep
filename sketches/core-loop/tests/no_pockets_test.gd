@@ -288,7 +288,8 @@ func _look(row: Dictionary, phase: int, parts: Array, arrival: Vector3, when := 
 
 func _find(kind: String, where: String, at: Vector3, more: String) -> void:
 	var fight := where.get_slice(" ", 0)
-	var key := "%s %s %s" % [kind, fight, (at / 2.0).round()]
+	# One line for one place, but a place that keeps the ball never hides behind a neighbour that lets it go.
+	var key := "%s %s %s %s" % [kind, fight, (at / 2.0).round(), "STAYS CAUGHT" in more]
 	if not findings.has(key):
 		findings[key] = {"line": "%s | %s | (%.2f, %.2f, %.2f) | %s" % [kind, fight, at.x, at.y, at.z, more], "when": []}
 		# At once, for a run that is cut off never reaches the list at the end.
