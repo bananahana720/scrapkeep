@@ -7925,9 +7925,10 @@ void vertex() {
 }
 
 #include \"res://assets/shaders/chase_clearance.gdshaderinc\"
+#include \"res://assets/shaders/loose_fade.gdshaderinc\"
 
 void fragment() {
-	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
+	if (!IN_SHADOW_PASS && (lens_cut(VERTEX, FRAGCOORD.xy) || chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy))) { discard; }
 	vec3 wp = w_pos;
 	vec3 wn = normalize(w_nrm);
 #ifdef RIDES_PIECE
@@ -30673,9 +30674,10 @@ void vertex() {
 }
 
 #include \"res://assets/shaders/chase_clearance.gdshaderinc\"
+#include \"res://assets/shaders/loose_fade.gdshaderinc\"
 
 void fragment() {
-	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
+	if (!IN_SHADOW_PASS && (lens_cut(VERTEX, FRAGCOORD.xy) || chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy))) { discard; }
 	vec3 wp = w_pos;
 	vec3 wn = normalize(w_nrm);
 #ifdef RIDES_PIECE

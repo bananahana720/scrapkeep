@@ -23,13 +23,14 @@ const PIECES := &"loose_piece"
 # What a paint stands at that can thin, on all that is not loose.
 const WHOLE := Vector2(-1.0, 0.0)
 # Paints that are mixed at every break would pile up here. The oldest goes first.
-const KEPT := 128
+const KEPT := 256
 
 # By the paint and how much further off it thins: [the paint, its thinning copy].
 static var _copies: Dictionary[Vector2i, Array] = {}
 # Every paint that thins here, by its id: [the paint, where it would be whole if the ball were far off, where it is now].
 static var _thins: Dictionary[int, Array] = {}
 static var _most := INF
+static var _refused := {}
 # The same rows in a list, how many of them have yet to follow the lens, and the last one that did.
 static var _rows: Array = []
 static var _behind := 0
@@ -40,6 +41,7 @@ static func reset_for_tests() -> void:
 	_copies.clear()
 	_thins.clear()
 	_most = INF
+	_refused.clear()
 	_rows = []
 	_behind = 0
 	_next = 0
@@ -65,6 +67,11 @@ static func look(ball_m: float) -> void:
 			row[2] = whole
 			_thin(row[0], whole)
 	_behind = maxi(_behind - A_PICTURE, 0)
+
+
+# The shaders of loose pieces that cannot thin: they lack loose_fade.gdshaderinc or their paint does not set FIELD.
+static func refused() -> Array:
+	return _refused.keys()
 
 
 # How many paints were copied so far.
@@ -149,7 +156,10 @@ static func size_of(piece: Node3D, views: Array) -> float:
 
 # This paint, thinning that much further off. One that cannot thin comes back as it is.
 static func of(paint: Material, more := 0.0) -> Material:
-	if paint == null or _thins.has(paint.get_instance_id()) or not _can(paint):
+	if paint == null or _thins.has(paint.get_instance_id()):
+		return paint
+	if not _can(paint):
+		_refused[_name_of(paint)] = true
 		return paint
 	var key := Vector2i(paint.get_instance_id(), roundi(more / STEP_M))
 	if not _copies.has(key) or _copies[key][0] != paint:
@@ -185,6 +195,12 @@ static func _thin(paint: Material, whole: float) -> void:
 		paint.distance_fade_max_distance = whole
 	else:
 		(paint as ShaderMaterial).set_shader_parameter(FIELD, Vector2(gone, whole))
+
+
+static func _name_of(paint: Material) -> String:
+	if not paint is ShaderMaterial or paint.shader == null:
+		return paint.get_class()
+	return paint.shader.resource_path if paint.shader.resource_path != "" else "made in code: %s %s" % [paint.resource_name, paint.shader.code.left(700)]
 
 
 static func _can(paint: Material) -> bool:

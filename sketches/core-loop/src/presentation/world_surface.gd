@@ -71,6 +71,7 @@ static func rock(slot: String) -> ShaderMaterial:
 		var material := ShaderMaterial.new()
 		material.shader = load("res://assets/shaders/world_rock.gdshader")
 		material.set_shader_parameter("loose", slot == "world_rock_loose")
+		material.set_shader_parameter("lens_fade", Vector2(-1.0, 0.0))
 		material.resource_name = slot
 		_model_materials[slot] = material
 	return _model_materials[slot]
@@ -99,6 +100,7 @@ static func unpainted_rock() -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = load("res://assets/shaders/world_rock.gdshader")
 	material.set_shader_parameter("loose", true)
+	material.set_shader_parameter("lens_fade", Vector2(-1.0, 0.0))
 	material.set_shader_parameter("painted", false)
 	return material
 

@@ -33,6 +33,7 @@ const Hoist := preload("res://src/combat/pit_hoist.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const Broken := preload("res://src/world/broken.gd")
 const CampFence := preload("res://src/world/camp_fence.gd")
+const SmashKits := preload("res://src/world/smash_kits.gd")
 const SceneSet := preload("res://src/world/scene_set.gd")
 const SmashShow := preload("res://src/world/smash_show.gd")
 const TroughBurst := preload("res://src/world/trough_burst.gd")
@@ -122,6 +123,7 @@ func _run() -> void:
 			continue
 		_t.check("%s: gone nearer than its own size, whole before the ball" % way, seen.near == "", seen.near)
 		_t.check("%s: never more than a quarter of the picture" % way, seen.most <= (QUARTER if seen.size <= LoosePaint.LARGEST_M else BUILDING), "%.0f %%, longest %.1f m" % [seen.most * 100.0, seen.size])
+	_t.check("every paint a loose piece wears can thin", LoosePaint.refused().is_empty(), str(LoosePaint.refused()).left(400))
 	_t.check("planted: nothing thrown is no piece", _way("none", func() -> Array: return [], false).pieces == 0)
 	quit(_t.verdict())
 
@@ -158,6 +160,10 @@ func _ways() -> Dictionary:
 	var out := {}
 	for kind: String in ["burrower", "chaser", "plated_brute", "winch_drone"]:
 		out["camp machine %s" % kind] = _camp.bind(kind)
+	for kit: String in SmashKits.KITS:
+		if SmashKits.KITS[kit].has("parts"):
+			out["kit %s" % kit] = _kit.bind(kit)
+			out["wall of another as %s" % kit] = _wall.bind(kit)
 	out["shard of a broken thing"] = _shard
 	for world: int in DeathLeavings.LEAVES:
 		out["elite leaves %s" % DeathLeavings.LEAVES[world]] = _leaving.bind(world)
@@ -305,6 +311,28 @@ func _camp(kind: String) -> Array:
 	return _worn()
 
 
+func _kit(kit: String) -> Array:
+	var rows := SmashKits.rows([{"id": "kit", "kit": kit, "at": [0.0, 0.0]}], func(_x: float, _z: float) -> float: return 0.0, true)
+	var things := Destructibles.new()
+	_yard.add_child(things)
+	things.build(rows, {"root": _yard, "seed": 7})
+	things.finish_build()
+	things.hit_piece("kit", "ram", 9999.0, Vector3(0.0, 1.0, 3.0), Vector3.FORWARD, 20.0)
+	return _longest_first(_worn())
+
+
+func _wall(kit: String) -> Array:
+	var body := Node3D.new()
+	_yard.add_child(body)
+	SmashKits.dress_wall(_yard, body, kit, SmashKits.KITS[kit].size).call(Transform3D.IDENTITY, Vector3.FORWARD)
+	return _longest_first(_worn())
+
+
+func _longest_first(pieces: Array) -> Array:
+	pieces.sort_custom(func(a: Node3D, b: Node3D) -> bool: return LoosePaint.size_of(a, LoosePaint.views_of(a)) > LoosePaint.size_of(b, LoosePaint.views_of(b)))
+	return pieces
+
+
 func _shard() -> Array:
 	var things := Destructibles.new()
 	_yard.add_child(things)
@@ -432,8 +460,7 @@ func _scene_set() -> Array:
 			for z in range(-14, 15):
 				place.step_ball(place.to_global(Vector3(x, 1.2, z)), place.global_basis * Vector3.BACK * 20.0, 0.05)
 	var out := _worn()
-	out.sort_custom(func(a: MeshInstance3D, b: MeshInstance3D) -> bool: return a.get_aabb().get_longest_axis_size() > b.get_aabb().get_longest_axis_size())
-	return out
+	return _longest_first(out)
 
 
 func _blown() -> Array:
