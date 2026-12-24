@@ -7,6 +7,7 @@ extends SceneTree
 # Plant: -- --plant=edge (one threshold instead of two), --plant=strike (a warning does not count),
 # --plant=laid (a laid down plate counts as its machine),
 # --plant=dies (it does not die in that check),
+# --plant=net (the net of the net machine goes with it),
 # --plant=own (the mark of a part with a rule of its own is not set), --plant=lids (all that is seen at a slant counts as a rim)
 # or --plant=off (nothing goes).
 
@@ -66,6 +67,7 @@ func _run() -> void:
 	for i in 30:
 		await physics_frame
 	await _in_the_fight()
+	await _net_stays()
 	# From here on the rule is stepped by hand, high over the park.
 	_game.combat.set_process(false)
 	_game.combat.near_lens.clear()
@@ -375,6 +377,33 @@ func _in_the_fight() -> void:
 	ring = sockets.find_child("MachineRing", true, false)
 	_t.check("drawn again, it has its ring", not machine.gone_at_lens and ring != null and ring.visible)
 	_t.near("out of the way it is whole again", _game.combat.near_lens.kept(machine).x, 1.0, 0.001)
+	machine.queue_free()
+	await physics_frame
+
+
+# The net is the blow: with its machine right at the lens it is still drawn whole.
+func _net_stays() -> void:
+	var lens: Camera3D = _game.ctx.camera.cam
+	var machine: Enemy = _game.combat.spawn_enemy("gap_net", _game.player.shown_position() + Vector3(6.0, 1.0, 0.0))
+	for i in 120:
+		await physics_frame
+		if not machine.nets.is_empty():
+			break
+	machine.process_mode = Node.PROCESS_MODE_DISABLED
+	var pieces: Array = machine.nets[0].mesh.get_children() if not machine.nets.is_empty() else []
+	for piece: Node in pieces:
+		if T.plant_active("--plant=net"):
+			piece.remove_meta(NearLens.WHOLE)
+	for i in 40:
+		machine.global_position = lens.global_position.lerp(_game.player.shown_position(), 0.3)
+		if not pieces.is_empty():
+			machine.nets[0].mesh.global_position = machine.global_position
+		await process_frame
+	var near: NearLens = _game.combat.near_lens
+	var whole := pieces.filter(func(piece) -> bool:
+		return piece.is_visible_in_tree() and not near.hides(piece) and not _game.combat.view_cover.covers(piece) and piece.get_instance_shader_parameter(NearLens.VALUE) in [null, Vector2(1.0, 0.0)])
+	_t.check("the net machine at the lens goes", near.kept(machine).x == 0.0, str(near.kept(machine)))
+	_t.check("its net is drawn whole", pieces.size() > 1 and whole.size() == pieces.size(), "%d of %d pieces" % [whole.size(), pieces.size()])
 	machine.queue_free()
 	await physics_frame
 
