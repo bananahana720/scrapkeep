@@ -6,6 +6,7 @@ const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Augments := preload("res://src/movement/augments.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Roster := preload("res://src/combat/roster.gd")
@@ -264,8 +265,8 @@ func _route(name: String) -> void:
 	_sky(ball)
 	await _sim(0.05)
 	_source.press = {"harpoon_pressed": true}
-	await _sim(0.05)
-	_check("%s: a press with no aim is a dry fire and a refusal" % name,
+	await _sim(Tuning.EMPTY_THROW_S + 0.05)
+	_check("%s: a press with no aim is a dry fire and a refusal once the hook is home" % name,
 		"dry_fire" in _ids() and _failed("harpoon", "no_aim") and not kit.hooked,
 		"states %s, fails %s, hooked %s" % [_ids(), _fails, kit.hooked])
 

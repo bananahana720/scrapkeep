@@ -8,6 +8,7 @@ extends RefCounted
 # once, small machines that may attack at once while a Warden or boss is awake,
 # the width of the arc the pack leaves open, and the share of the standard hull
 # (core/damage_rule.gd) an ordinary hit costs (rolling or stopped).
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const STAGES := [
 	{"warn": 1.5, "gap": 0.6, "attackers": 3, "in_fight": 3, "exit_deg": 90.0, "hit": 0.10},
 	{"warn": 1.4, "gap": 0.55, "attackers": 3, "in_fight": 3, "exit_deg": 84.0, "hit": 0.12},
@@ -96,6 +97,11 @@ static func row() -> Dictionary:
 
 static func hit_share(stage: int) -> float:
 	return STAGES[clampi(stage, 1, STAGES.size()) - 1].hit
+
+
+## What a blow shows and sounds like on the ball of `run`: see DamageRule.hurt. Ask while the blow is being told.
+static func hurt_of(run, blow: Dictionary) -> DamageRule.Hurt:
+	return DamageRule.hurt(float(blow["hull"]), DamageRule.ordinary(hit_share(int(run.stage))), run.took_last_health())
 
 
 static func slow() -> bool:

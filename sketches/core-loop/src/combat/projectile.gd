@@ -300,7 +300,7 @@ func _ping() -> void:
 	var player := AudioStreamPlayer3D.new()
 	player.stream = SfxBank.stream(RIM_PING)
 	player.volume_db = SfxBank.trim_db(RIM_PING) + RIM_PING_DB
-	player.bus = "SFX"
+	player.bus = "SfxWarn" if AudioServer.get_bus_index("SfxWarn") >= 0 else "SFX"
 	add_child(player)
 	player.finished.connect(player.queue_free)
 	player.play()
