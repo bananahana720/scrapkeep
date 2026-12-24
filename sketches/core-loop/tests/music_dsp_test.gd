@@ -59,7 +59,7 @@ func _initialize() -> void:
 	_test_falling_to_low_health()
 	_test_low_health_has_two_thresholds()
 	_test_thin_armour_leaves_the_music_open()
-	_test_hurt_a_lot_closes_for_a_moment()
+	_test_hurt_leaves_the_music_open()
 	_test_hpf_build_tension_and_release()
 	_test_pack_swap_smooth_crossfade()
 	MusicRows.stem_dir = _prev_stem_dir
@@ -153,25 +153,24 @@ func _hz_after(audio: Audio, seconds: float, state: Dictionary) -> float:
 	return float(audio.music_dsp.snapshot()["lpf_hz"])
 
 
-# Health can stay low for half a minute, so the closed music is a moment and what stays leaves the tune.
+# Health can stay low for half a minute, so the closed music is a moment.
 func _test_falling_to_low_health() -> void:
 	var rig := _make_audio()
 	var audio: Audio = rig["audio"]
-	var row: Dictionary = MixRows.LOW_HEALTH
 	var low := {"low_hull": true}
 	var fell := _hz_after(audio, 0.2, low)
 	_t.check("falling to low health closes the music to 900 Hz or less", fell <= 900.0, str(fell))
-	var stays := _hz_after(audio, 1.5, low)
-	_t.check("within 1.7 s it settles where bass and tune can be followed", is_equal_approx(stays, float(row["stay_hz"])) and stays >= 3000.0, str(stays))
-	stays = _hz_after(audio, 20.0, low)
-	_t.check("and it is still heard as long as health is low", stays <= 5000.0 and audio.music_dsp.snapshot()["lpf_enabled"], str(stays))
-	_hz_after(audio, 0.4, {})
-	_t.check("above the line it opens within a beat", not audio.music_dsp.snapshot()["lpf_enabled"], str(audio.music_dsp.snapshot()))
-	_hz_after(audio, 0.2, low)
-	_hz_after(audio, 1.5, low)
+	fell = _hz_after(audio, 1.2, low)
+	_t.check("and holds it there for a moment", fell <= 900.0, str(fell))
+	_hz_after(audio, 1.3, low)
+	_t.check("then the music is whole again though health stays low", not audio.music_dsp.snapshot()["lpf_enabled"], str(audio.music_dsp.snapshot()))
 	_hz_after(audio, 0.4, {})
 	var again := _hz_after(audio, 0.2, low)
-	_t.check("falling again within %.0f s does not close it a second time" % float(row["gap_s"]), again >= 3000.0, str(again))
+	_t.check("falling again soon does not close it a second time", again >= 20000.0, str(again))
+	_hz_after(audio, 5.0, {})
+	_hz_after(audio, 0.2, low)
+	_hz_after(audio, 0.4, {})
+	_t.check("health back above the line opens it within a beat", not audio.music_dsp.snapshot()["lpf_enabled"], str(audio.music_dsp.snapshot()))
 	_free_audio(rig)
 
 
@@ -216,30 +215,13 @@ func _test_thin_armour_leaves_the_music_open() -> void:
 	_free_audio(rig)
 
 
-func _test_hurt_a_lot_closes_for_a_moment() -> void:
+func _test_hurt_leaves_the_music_open() -> void:
 	var rig := _make_audio()
 	var audio: Audio = rig["audio"]
-	var events: GameEvents = rig["events"]
 	audio.clock = 100.0
-	events.player_hit.emit(0.5, "test")
-	var little := _hz_after(audio, 0.05, {})
-	_t.check("being hurt a little leaves the music open", little >= 20000.0, str(little))
-	events.player_hit.emit(60.0, "test")
-	var closed := _hz_after(audio, 0.07, {})
-	_t.check("being hurt a lot closes it with the blow", closed <= 900.0, str(closed))
-	var open := _hz_after(audio, 0.5, {})
-	_t.check("it is open again half a second later", open >= 20000.0, str(open))
-	audio.clock += 1.0
-	events.player_hit.emit(60.0, "test")
-	var second := _hz_after(audio, 0.07, {})
-	_t.check("a second one soon after leaves it open", second >= 20000.0, str(second))
-	audio.clock += 5.0
-	events.player_hit.emit(60.0, "test")
-	var crossing := _hz_after(audio, 0.6, {"low_hull": true})
-	_t.check("one that brings health to low has the longer moment", crossing <= 900.0, str(crossing))
-	audio.music_dsp.dip(MixRows.LOW_HEALTH["hurt"])
-	var kept := _hz_after(audio, 0.25, {"low_hull": true})
-	_t.check("which a further blow does not cut short", kept <= 900.0, str(kept))
+	(rig["events"] as GameEvents).player_hit.emit(60.0, "test")
+	var hz := _hz_after(audio, 0.07, {})
+	_t.check("being hurt a lot leaves the filter open", hz >= 20000.0, str(hz))
 	_free_audio(rig)
 
 

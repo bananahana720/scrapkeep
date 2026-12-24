@@ -42,16 +42,14 @@ const FIGHT_MIXES := {
 		"shots": {"hz": 300.0, "db": -9.0}},
 }
 
-# What the player's health does to the music, and only to it: a low-pass on its bus (music_dsp.gd).
+# What low health sounds like.
 #   from, until   low below this share of full health, and no longer low from that share on
-#   low           falling to low closes the music for a moment: how far down, how long, the way back; then `stay_hz`,
-#                 which takes the shine and leaves the bass and the tune, for as long as health is low
-#   hurt          being hurt a lot closes it with the blow and opens it again, at most as often as the kick (`hurt_gap_s`)
-#   gap_s         falling to low again sooner than this goes to `stay_hz` without the moment
-# Thin armour does not close it: it can last for minutes, and the band leaves out its lead for it (ace_sequencer.gd).
-const LOW_HEALTH := {"from": 0.3, "until": 0.35, "stay_hz": 4000.0, "gap_s": 5.0,
-	"low": {"hz": 700.0, "hold_s": 0.9, "back_s": 0.6},
-	"hurt": {"hz": 700.0, "hold_s": 0.1, "back_s": 0.35}}
+#   moment        falling to low closes the music alone, a low-pass on its bus (music_dsp.gd): how far down, how long,
+#                 the way back, which is shorter than a bar of any band. Then the music is whole again
+#   gap_s         falling to low again sooner than this closes nothing
+# Thin armour does nothing here: it can last for minutes, and the band leaves out its lead for it (ace_sequencer.gd).
+const LOW_HEALTH := {"from": 0.3, "until": 0.35, "gap_s": 5.0,
+	"moment": {"hz": 700.0, "hold_s": 1.5, "back_s": 1.0}}
 
 
 static func low_health_after(was: bool, share: float) -> bool:

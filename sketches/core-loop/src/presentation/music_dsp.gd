@@ -36,11 +36,10 @@ var _hpf: AudioEffectHighPassFilter
 var _kick: AudioEffectLowShelfFilter
 var _kick_row := {}
 var _kick_age := INF
-var _dip_row := {}
 var _dip_age := INF
 var _open_hz := LPF_REST_HZ
 var _was_low := false
-var _low_dip_age := INF
+var _low_age := INF
 
 var _stinger_idx := -1
 var _reverb: AudioEffectReverb
@@ -101,7 +100,7 @@ func reset() -> void:
 	_dip_age = INF
 	_open_hz = LPF_REST_HZ
 	_was_low = false
-	_low_dip_age = INF
+	_low_age = INF
 	_dirty = true
 	_apply()
 
@@ -145,21 +144,13 @@ static func shelf_gain(db: float) -> float:
 	return db_to_linear(db * 0.5)
 
 
-# Closes the music for a moment (mix_rows.gd LOW_HEALTH, `low` and `hurt`). One that is on is not cut short by a shorter one.
-func dip(row: Dictionary) -> void:
-	var lasts := float(row["hold_s"]) + float(row["back_s"])
-	if not is_inf(_dip_age) and float(_dip_row["hold_s"]) + float(_dip_row["back_s"]) - _dip_age > lasts:
-		return
-	_dip_row = row
-	_dip_age = 0.0
-
-
 func _step_dip(delta: float) -> void:
 	if is_inf(_dip_age):
 		return
 	_dip_age += delta
-	var back := (_dip_age - float(_dip_row["hold_s"])) / float(_dip_row["back_s"])
-	var deep := minf(float(_dip_row["hz"]), _open_hz)
+	var row: Dictionary = MixRows.LOW_HEALTH["moment"]
+	var back := (_dip_age - float(row["hold_s"])) / float(row["back_s"])
+	var deep := minf(float(row["hz"]), _open_hz)
 	_glide_lpf(deep * pow(_open_hz / deep, clampf(back, 0.0, 1.0)), delta)
 	_apply()
 	if back >= 1.0:
@@ -170,14 +161,15 @@ func _glide_lpf(want: float, dt: float) -> void:
 	lpf_hz = _glide_hz(lpf_hz, want, dt, GLIDE_DOWN_S if want < lpf_hz else GLIDE_UP_S)
 
 
-# Falling to low health closes the music for a moment; what it stays at then is the return value.
-func _low_health_hz(low: bool, dt: float) -> float:
-	_low_dip_age += dt
-	if low and not _was_low and _low_dip_age >= float(MixRows.LOW_HEALTH["gap_s"]):
-		dip(MixRows.LOW_HEALTH["low"])
-		_low_dip_age = 0.0
+# Falling to low health closes the music for a moment; health back above the line opens it at once.
+func _tend_low_health(low: bool, dt: float) -> void:
+	_low_age += dt
+	if low and not _was_low and _low_age >= float(MixRows.LOW_HEALTH["gap_s"]):
+		_dip_age = 0.0
+		_low_age = 0.0
+	elif not low:
+		_dip_age = INF
 	_was_low = low
-	return float(MixRows.LOW_HEALTH["stay_hz"]) if low else LPF_REST_HZ
 
 
 func step(delta: float, state: Dictionary) -> void:
@@ -192,7 +184,8 @@ func step(delta: float, state: Dictionary) -> void:
 	var eq_rate := (1.0 / GLIDE_DOWN_S) if want_eq > eq_amount else (1.0 / GLIDE_UP_S)
 	eq_amount = move_toward(eq_amount, want_eq, dt * eq_rate)
 
-	var want_lpf := _low_health_hz(bool(state.get("low_hull", false)), dt)
+	_tend_low_health(bool(state.get("low_hull", false)), dt)
+	var want_lpf := LPF_REST_HZ
 	if bool(state.get("slowed", false)):
 		want_lpf = minf(want_lpf, LPF_SLOW_HZ)
 	var closed := clampf(float(state.get("closed", 0.0)), 0.0, 1.0)

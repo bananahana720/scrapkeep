@@ -5128,15 +5128,13 @@ func _ordinary_hit() -> float:
 	return DamageRule.ordinary(LandingBook.hit_share(int(run.stage) if run != null else 1))
 
 
-# Being hurt a lot opens the music's lows as a hard blow does and closes its filter for a moment, but blows in a row
-# must not hold it there.
+# Being hurt a lot opens the music's lows as a hard blow does, but blows in a row must not hold them open.
 func _kick_for_hurt() -> void:
 	var row: Dictionary = fight_mix().get("kick", {})
 	if row.is_empty() or clock - _hurt_kick_at < float(row["hurt_gap_s"]):
 		return
 	_hurt_kick_at = clock
 	music_dsp.kick(row)
-	music_dsp.dip(MixRows.LOW_HEALTH["hurt"])
 
 
 func _little_hurt_db() -> float:
