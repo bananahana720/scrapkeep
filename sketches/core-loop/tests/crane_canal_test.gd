@@ -64,9 +64,9 @@ func _initialize() -> void:
 	rogue.free()
 	for rock in ROCKS:
 		await _comes_down(row, rock[0], rock[1])
+	await _rides(row)
 	await _keeps_off_shut_places(row)
 	await _hangs_with_no_way_down(row)
-	await _rides(row)
 	game.free()
 	quit(t.verdict())
 
@@ -111,9 +111,9 @@ func _comes_down(row: Dictionary, rock: Vector2, below: Vector2) -> void:
 	rogue.free()
 
 
-# On the first of the rocks it is perched on, with its fight on. Null on none.
-func _perched(row: Dictionary) -> Node3D:
-	for rock in ROCKS:
+# On the first of the rocks, from `from` on, that it is perched on, with its fight on. Null on none.
+func _perched(row: Dictionary, from := 0) -> Node3D:
+	for rock in ROCKS.slice(from):
 		_ball_to(rock[1])
 		var rogue := _fighter(row, rock[0])
 		var to: Vector3 = (rogue.global_position - game.player.ball_position()) * Vector3(1.0, 0.0, 1.0)
@@ -157,7 +157,9 @@ func _keeps_off_shut_places(row: Dictionary) -> void:
 
 
 func _hangs_with_no_way_down(row: Dictionary) -> void:
-	var rogue: Node3D = await _perched(row)
+	# It stays on the third rock. From the nearer ones it slides off its edge, which is a way down too.
+	var rogue: Node3D = await _perched(row, 2)
+	t.check("it stays on a far rock", rogue != null)
 	if rogue == null:
 		return
 	var ball: Vector3 = game.player.ball_position()

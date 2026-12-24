@@ -2,7 +2,8 @@ extends SceneTree
 
 # The gate crane's hanging box (combat/rogue_fisher.gd), met by the real ball at 60, 90 and 120 Hz: rolled into
 # at 8, 14 and 22 m/s, in its middle and beside it, into the machine's own body from the side, and into its back
-# and on into the box, which is one pass and one blow.
+# and on into the box, or through the box and on into the body where it has no room to be dragged aside: each of
+# those is one pass and one blow.
 # `-- 60`, `-- 90` or `-- 120` runs one rate.
 
 const T := preload("res://tests/support/t.gd")
@@ -77,9 +78,12 @@ func _run() -> void:
 					t.check(name + ": and it rolls past beside the machine, not through it", got.gap >= -TOUCHES, "%.2f m between them, it moved %.1f m" % [got.gap, got.moved])
 					costs["%s %.0f %s" % [row[0], speed, open]] = got.cost
 					swung[row[0] + str(open)] = swung.get(row[0] + str(open), []) + [got.swung]
-				var through := await _roll(speed, open, 0.0, false, true)
-				t.check("%d Hz, its back and then the box, %s, %.0f m/s: one pass is one blow" % [hz, "open" if open else "shut", speed],
-					through.rams <= 1 and (speed < 14.0 or through.rams == 1) and through.swung > 0.0, "%d rams, swung %.0f degrees" % [through.rams, rad_to_deg(through.swung)])
+				for order in ["its back and then the box", "its box and then the body, hemmed in"]:
+					var behind: bool = order.begins_with("its back")
+					var through := await _roll(speed, open, 0.0, false, behind, not behind)
+					t.check("%d Hz, %s, %s, %.0f m/s: one pass is one blow" % [hz, order, "open" if open else "shut", speed],
+						through.rams <= 1 and (speed < 14.0 or through.rams == 1) and through.swung > 0.0 and through.gap < 0.0 and through.used,
+						"%d rams, pass used %s, swung %.0f degrees, %.2f m between them" % [through.rams, through.used, rad_to_deg(through.swung), through.gap])
 		for speed in SPEEDS.filter(func(v): return v > 14.0):
 			for row in ROWS.filter(func(r): return not r[2]):
 				var shut: float = costs["%s %.0f false" % [row[0], speed]]
@@ -123,8 +127,9 @@ func _rolls_free(speed: float) -> float:
 
 
 # One roll at it. The machine looks along +z and stands still; into its body the ball comes from the side.
-# With `behind` it comes at the machine's back, and the box is the far side of it.
-func _roll(speed: float, open: bool, beside: float, body: bool, behind := false) -> Dictionary:
+# With `behind` it comes at the machine's back, and the box is the far side of it. With `hemmed` a wall on either
+# side leaves the machine no room, so the ball goes on through it.
+func _roll(speed: float, open: bool, beside: float, body: bool, behind := false, hemmed := false) -> Dictionary:
 	var way := Vector3.RIGHT if body else (Vector3.BACK if behind else Vector3.FORWARD)
 	var from := FLOOR + (Vector3(-9.0, 0.0, beside) if body else Vector3(beside, 0.0, -10.0 if behind else AHEAD + 7.0))
 	player.reset_to(_over(FLOOR + Vector3(-50.0, 0.0, 0.0), 1.05))
@@ -138,10 +143,16 @@ func _roll(speed: float, open: bool, beside: float, body: bool, behind := false)
 	rogue.begin_act(rogue.Act.OPEN if open else rogue.Act.STAND)
 	rogue.started = open
 	rogue.set_physics_process(not body)
+	var walls: Array[Node] = []
+	for side in [-1.0, 1.0] if hemmed else []:
+		walls.append(_wall(FLOOR + Vector3(side * (rogue.radius + 0.5), 4.0, 0.0)))
 	var rams := []
+	# Whether each blow left its pass used, so that a ball that slows before the body strikes it no second time.
+	var used := []
 	var struck := func(enemy: Node3D, kind: String, _force: float):
 		if enemy == rogue and kind == "ram":
 			rams.append(true)
+			(func(): used.append(player.exceptions.passing(enemy))).call_deferred()
 	player.struck.connect(struck)
 	var hurt := []
 	rogue.hit_player.connect(func(_amount: float, _shove: Vector3): hurt.append(true))
@@ -156,6 +167,9 @@ func _roll(speed: float, open: bool, beside: float, body: bool, behind := false)
 	var gap := INF
 	var stood: Vector3 = rogue.global_position
 	for i in _ticks(speed) * (2 if behind else 1):
+		# From behind it would turn to the ball and the box would be on the near side after all.
+		if behind:
+			rogue.rotation.y = PI
 		await physics_frame
 		var v: Vector3 = player.planar_velocity()
 		if met == 0.0 and rogue.hanging_leaf().out > 0.0:
@@ -167,10 +181,23 @@ func _roll(speed: float, open: bool, beside: float, body: bool, behind := false)
 		var half: float = FOOT_HALF * rogue.site_scale
 		gap = minf(gap, Vector2(maxf(0.0, absf(at.x) - half), maxf(0.0, absf(at.z) - half)).length() - 1.0)
 	var out := {"met": met, "slowest": slowest, "after": after.length(), "along": after.dot(way), "cost": (had - rogue.hp) / rogue.max_hp, "hp": rogue.max_hp,
-		"rams": rams.size(), "hurt": hurt.size(), "swung": swung, "gap": gap, "moved": rogue.global_position.distance_to(stood)}
+		"rams": rams.size(), "used": not used.has(false), "hurt": hurt.size(), "swung": swung, "gap": gap, "moved": rogue.global_position.distance_to(stood)}
 	player.struck.disconnect(struck)
 	rogue.free()
+	for wall in walls:
+		wall.free()
 	return out
+
+
+func _wall(at: Vector3) -> StaticBody3D:
+	var slab := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = Vector3(0.6, 8.0, 5.0)
+	slab.add_child(shape)
+	slab.position = at
+	game.add_child(slab)
+	return slab
 
 
 # The hook and a shot aimed at the box take the machine, from every side.

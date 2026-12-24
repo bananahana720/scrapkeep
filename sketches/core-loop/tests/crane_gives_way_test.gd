@@ -83,6 +83,11 @@ func _run() -> void:
 	while not _course.ready_to_ride():
 		await physics_frame
 	_game.ctx.calm = true
+	# What building the Flume left there is stopped, and what it had already thrown comes down before the first ride.
+	for enemy in get_nodes_in_group("enemy"):
+		enemy.process_mode = Node.PROCESS_MODE_DISABLED
+	for i in 4 * Engine.physics_ticks_per_second:
+		await physics_frame
 	_game.player.struck.connect(_on_struck)
 	var all := "--all" in OS.get_cmdline_user_args()
 	var usual := Engine.physics_ticks_per_second
@@ -139,10 +144,10 @@ func _meet(hz: int, speed: float, place: String, case: String, alone: Dictionary
 	var crane = await _crane(at, turn) if with_crane else null
 	_game.player.reset_to(from + Vector3.UP * 1.05, way * speed)
 	_game.camera.snap(way)
-	# A stray left over from building the Flume must not stand in for the crane.
+	# A stray left over from building the Flume must not stand in for the crane, nor strike a slow ball on its way.
 	for enemy in get_nodes_in_group("enemy"):
 		if enemy != crane:
-			_game.player.hold_ahead(enemy)
+			enemy.process_mode = Node.PROCESS_MODE_DISABLED
 	_struck = 0
 	_struck_mps = INF
 	var entry := 0.0
