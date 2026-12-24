@@ -26,6 +26,7 @@ from ball import BRASS, GLAZE, HIDE, LAMP, LOOKS, PAINT, RING_Z, STEEL, Kit, box
 from clay import length, v3
 
 IRON, RAW, WOOD, CREAM, WIRE, SOOT = "77736c", "8d8a83", "8a6a48", "e8dab6", "9a6b42", "191512"
+GUN_OUT = 0.050  # so far the short gun stands out from its bar: the arms pass close behind its breech
 HORN, HORN_TIP = "cdbb93", "6b5a45"
 ARC = "58cfc4"  # the glass of Sable's poles, as they glow in the ground
 TILT = math.radians(20)  # what lies in a rack points outward and this much up
@@ -156,6 +157,7 @@ def fence_post(look):
 
 def storm_drum(look):
     rack, name = Rack(1), "storm_drum"
+    rack.at = rack.spot(0.018)  # the arms pass close behind its lower edge
     k, out = Kit(name), []
     k.put(body.lathe("base", rack.at, rack.out, [(0.0, -0.02), (0.150, -0.02), (0.160, -0.012), (0.160, 0.018), (0.150, 0.026), (0.0, 0.026)], 18), look["coat"], PAINT, flat=35)
     k.put(body.lathe("drum", rack.at, rack.out, [(0.0, 0.02), (0.108, 0.02), (0.108, 0.392), (0.0, 0.392)], 16), "4c4843", STEEL, flat=35)
@@ -173,7 +175,7 @@ def mast(name, look):
     k = Kit(name + "_brace")
     spot = lambda r, z: v3((r * math.sin(MAST), r * math.cos(MAST), z))
     clamp(k, look, spot(1.035, RING_Z - 0.012))
-    line = body.curve(bent([spot(1.045, RING_Z - 0.03), spot(1.090, -0.400), spot(1.340, -0.330)], 0.08, 2) + [spot(r, z) for r, z in ((1.385, -0.05), (1.350, 0.30), (1.200, 0.66), (0.930, 0.99), (0.560, 1.225), (0.270, 1.265), (0.095, 1.170), (0.020, 1.135))], 2)
+    line = body.curve(bent([spot(1.045, RING_Z - 0.03), spot(1.090, -0.400), spot(1.340, -0.330)], 0.08, 2) + [spot(r, z) for r, z in ((1.385, -0.05), (1.350, 0.30), (1.200, 0.66), (0.930, 0.99), (0.560, 1.268), (0.270, 1.285), (0.095, 1.170), (0.020, 1.135))], 2)
     k.put(body.tube("mast", line, np.interp(np.linspace(0, 1, len(line)), (0, 0.45, 1), (0.034, 0.034, 0.024)), 6), IRON, STEEL, flat=50)
     ways = np.gradient(np.array(line), axis=0)
     for t in (0.30, 0.52, 0.74):
@@ -316,6 +318,7 @@ def stub_gun(look):
     """Short and fat, hung by two trunnions in a fork, so that it reads as a mortar."""
     rack = Rack(-1, math.radians(38))
     k, way = Kit("stub_gun"), rack.out
+    rack.at = rack.at + v3((-math.cos(math.radians(38)), -math.sin(math.radians(38)), 0)) * GUN_OUT
     middle = rack.spot(0.05, 0, 0.130)
     start = middle - way * 0.120
     k.put(body.lathe("turntable", rack.spot() + v3((0, 0, -0.060)), (0, 0, 1), [(0.0, 0.0), (0.110, 0.0), (0.122, 0.010), (0.122, 0.030), (0.108, 0.042), (0.0, 0.042)], 20), IRON, STEEL, flat=35)
@@ -330,7 +333,7 @@ def stub_gun(look):
         faces = [tuple(range(n))[::-1], tuple(range(n, 2 * n))] + [(j, (j + 1) % n, n + (j + 1) % n, n + j) for j in range(n)]
         k.put(body.outward(body.obj("cheek", points_, faces)), look["coat"], PAINT, bevel=0.005)
         k.put(body.lathe("trunnion", top + rack.along * 0.010 * s, rack.along * s, [(0.0, 0.0), (0.036, 0.0), (0.036, 0.014), (0.026, 0.022), (0.0, 0.022)], 14), look["trim"], BRASS, flat=35)
-    k.put(body.lathe("knob", start, -way, [(0.090, 0.0), (0.080, 0.022), (0.030, 0.040), (0.026, 0.056), (0.036, 0.070), (0.030, 0.090), (0.0, 0.098)], 16), look["trim"], BRASS, flat=60)
+    k.put(body.lathe("knob", start, -way, [(0.090, 0.0), (0.080, 0.018), (0.030, 0.030), (0.026, 0.038), (0.034, 0.048), (0.028, 0.060), (0.0, 0.066)], 16), look["trim"], BRASS, flat=60)
     barrel(k, look, start, way, 0.098, 0.340, 22)
     return [k, brace("stub_gun", look, -1)]
 

@@ -307,7 +307,7 @@ func _shells_load() -> void:
 func _reach(horn: Node3D) -> float:
 	var box := AABB()
 	var level := _pod().global_transform.affine_inverse()
-	for view: MeshInstance3D in horn.find_children("*", "MeshInstance3D", true, false):
+	for view: MeshInstance3D in horn.find_children("*", "MeshInstance3D", true, false) + ([horn] if horn is MeshInstance3D else []):
 		var here: AABB = level * view.global_transform * view.get_aabb()
 		box = box.merge(here) if box.has_volume() else here
 	return maxf(absf(box.position.x), absf(box.end.x))
