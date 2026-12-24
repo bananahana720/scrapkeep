@@ -259,6 +259,7 @@ func _marks(player: Player, hand: Warden, driver) -> void:
 	asked = driver.plate_targets(hand)
 	t.eq("one mark in the bowl", asked.map(func(row): return row.what), ["wheel"])
 	t.eq("the nearer wheel", asked[0].at, Islands.WHEELS[0].mouth)
+	t.check("a wheel is a place to go to, so its mark stays at the picture's edge", asked[0].get("go", false) and not T.plant_active("--plant-no-go"))
 	player.reset_to(Vector3(150, 105, 197), Vector3(-0.6, 0.0, 0.8) * 34.0)
 	await physics_frame
 	await physics_frame
