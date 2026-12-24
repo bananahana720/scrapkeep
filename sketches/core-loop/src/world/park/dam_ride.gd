@@ -38,6 +38,8 @@ var _line_counts := true
 var _line := INF
 var _in_reach := false
 var _dry_s := 0.0
+# How far the net under the way out has the spray cover the picture.
+var veil := 0.0
 var _held_s := 0.0
 var _round_s := 0.0
 var _rounds := 0
@@ -78,6 +80,7 @@ const PUSH_MPS2 := 35.0
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
+const ExitNet := preload("res://src/world/park/exit_net.gd")
 
 
 func _init(exit: Dictionary, cruise: float, rig, heading: Vector3, ground := Callable()) -> void:
@@ -98,6 +101,7 @@ func _init(exit: Dictionary, cruise: float, rig, heading: Vector3, ground := Cal
 	spill = maxf(row["spill_mps"], cruise * float(exit["speed_cruise"]))
 	pickup = row["pickup_s"]
 	objective = String(row.get("objective", ""))
+	_line = run * 0.3 if profile == "channel" else 0.0
 	if profile != "channel":
 		still = STILL
 		reveal_in = STILL
@@ -228,7 +232,7 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 	# The 84 m banks end at the crest. Past them the rider is already
 	# skimming the reservoir. Don't drop a diagonal exit through the lake.
 	if (not _climbed and not wet and absf(pos.x) > width * 0.5) or pos.z < -100.0:
-		if is_instance_valid(_spray) and _dry_s <= 0.0:
+		if is_instance_valid(_spray) and _dry_s <= 0.0 and veil <= 0.0:
 			_spray.material.set_shader_parameter("wash", 0.0)
 		if _collecting:
 			_push_toward(player, Vector3(-pos.x, 0.0, -pos.z - 20.0), v)
@@ -247,7 +251,7 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 	if _climbed and not AppShell.headless():
 		if _spray == null:
 			_spray = _make_spray(player)
-		_spray.material.set_shader_parameter("wash", smoothstep(run - 15.0, run - 3.5, pos.z) * smoothstep(rise - 16.0, rise - 10.0, pos.y))
+		_spray.material.set_shader_parameter("wash", maxf(veil, smoothstep(run - 15.0, run - 3.5, pos.z) * smoothstep(rise - 16.0, rise - 10.0, pos.y)))
 	if _climbed and pos.z >= run and pos.y > rise - 10.0:
 		_trace("crossing", v)
 		return true
@@ -262,10 +266,8 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 	return false
 
 
-# Only a player who steers nowhere or with the water is taken round. Every other way is the player's own.
 func _goes_round(delta: float, v: Vector3, player) -> bool:
-	var held: Vector3 = player.held_heading()
-	if held.length() > 0.15 and _along(held) < held.length() * 0.7:
+	if not ExitNet.lets_go(player, Vector3.RIGHT if axis == "x" else Vector3.BACK):
 		_held_s = 0.0
 		_round_s = 0.0
 		return false
@@ -312,7 +314,7 @@ func _arch_line(offers: Array) -> float:
 func _give(delta: float, pos: Vector3, offers: Array, player) -> int:
 	var arches := _arch_line(offers)
 	_line = arches + EXIT_LINE_M
-	var past := _along(pos) - arches
+	var past := ExitNet.past_arches(foot + pos, offers[0]["at"], offers[0]["facing"])
 	var was := _was_past
 	_was_past = past
 	if was == INF:
@@ -350,10 +352,11 @@ func _leaves_dry(delta: float, pos: Vector3, player) -> bool:
 	var half := half_width_at(along) if profile == "channel" else width * 0.5
 	var dry := not _climbed and along >= _line and absf(_side(pos)) > half
 	_dry_s = _dry_s + delta if dry and _along(player.held_heading()) >= -0.3 else 0.0
-	if _dry_s > DRY_S - VEIL_S and not AppShell.headless():
+	var cover := maxf(veil, smoothstep(DRY_S - VEIL_S, DRY_S, _dry_s))
+	if cover > 0.0 and not AppShell.headless():
 		if _spray == null:
 			_spray = _make_spray(player)
-		_spray.material.set_shader_parameter("wash", smoothstep(DRY_S - VEIL_S, DRY_S, _dry_s))
+		_spray.material.set_shader_parameter("wash", cover)
 	elif not _climbed and is_instance_valid(_spray):
 		_spray.material.set_shader_parameter("wash", 0.0)
 	return _dry_s >= DRY_S
