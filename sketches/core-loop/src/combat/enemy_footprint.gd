@@ -45,12 +45,25 @@ const PARTS := {
 		[Vector3(0, 0.38, 0.24), Vector2(1.83, 0.66)],
 		[Vector3(0, 0.51, -2.94), Vector3(0.95, 0.83, 1.47)],
 	],
+	# The deck, the winch, the crewman at the front, and the anchor that hangs out over the back.
 	"anchor_crew": [
-		[Vector3(0, 0.85, 0), Vector2(1.07, 1.05)],
-		[Vector3(0, 1.37, -1.08), Vector3(0.81, 0.85, 0.77)],
+		[Vector3(0, 0.31, -0.06), Vector3(1.76, 0.15, 2.56)],
+		[Vector3(0, 0.98, 0.24), Vector3(1.98, 1.18, 1.34)],
+		[Vector3(0, 1.24, -1.11), Vector3(0.75, 1.09, 0.79)],
+		[Vector3(0, 1.64, 1.49), Vector3(2.03, 0.47, 0.30)],
 	],
-	"ballast_heavy": [[Vector3(0, 0.84, 0.115), Vector3(3.22, 1.28, 2.62)]],
-	"gap_net": [[Vector3(-0.20, 1.13, 0.24), Vector3(3.0, 1.29, 1.68)]],
+	# The sled, the stone on it, and the winch at the front.
+	"ballast_heavy": [
+		[Vector3(0, 0.33, 0), Vector3(3.14, 0.15, 2.69)],
+		[Vector3(0, 0.94, 0.83), Vector3(1.81, 1.07, 1.16)],
+		[Vector3(0, 1.30, -1.04), Vector3(0.82, 1.34, 1.30)],
+	],
+	# The bed, the roll on it, and the motor at the front.
+	"gap_net": [
+		[Vector3(0.08, 0.37, 0.09), Vector3(2.94, 0.15, 1.56)],
+		[Vector3(0.09, 0.86, 0.53), Vector3(2.73, 0.73, 1.05)],
+		[Vector3(-0.71, 1.33, -0.58), Vector3(0.47, 1.24, 0.73)],
+	],
 	"splitter": [[Vector3(0, 1.17, -1.2), Vector3(0.91, 0.91, 0.55)]],
 	"splitter_pod": [[Vector3(0, 0.98, 0.07), Vector2(1.02, 0.89)]],
 	"rogue_crane": [[Vector3(0, 0.35, 0), Vector3(3.8, 0.57, 3.8)]],

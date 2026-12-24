@@ -229,7 +229,7 @@ func _elite() -> void:
 	var wreck: Node
 	var heaps := []
 	for _tick in 30:
-		heaps = parent.find_children("LooseParts*", "", false, false)
+		heaps = parent.find_children("LooseParts*", "", false, false) + parent.find_children("DeathScatter*", "", false, false)
 		for heap in heaps:
 			if heap.find_child("AffixCrown", true, false) != null:
 				wreck = heap

@@ -24,7 +24,7 @@ const ATTACKS := {
 const RENAMED := {"CutterDisc": "CutterRing"}
 const OLD_BODY_ONLY := ["DeckContact"]
 # The ball's own things, the ring of its hook and what flies off it when it is hit. They come and go beside any enemy.
-const OF_THE_BALL := ["Starboard", "Port", "Accretion", "Juice", "HeroChunks_chunk_small_", "SynergyRing"]
+const OF_THE_BALL := ["Starboard", "Port", "Accretion", "Juice", "HeroChunks_chunk_small", "SynergyRing"]
 const LOOK_EVERY := 5
 const START := Vector2(-45.0, -40.0)
 const AWAY := {"line_cutter": 14.0, "anchor_crew": 10.0, "kite_drone": 12.0, "ballast_heavy": 5.0, "gap_net": 9.0}
@@ -128,8 +128,9 @@ func _outside(unit, before: Dictionary) -> Dictionary:
 			if label == "" and not String(node.name).begins_with("@"):
 				label = String(node.name)
 			node = node.get_parent()
+		label = RENAMED.get(label, label).rstrip("_0123456789")
 		if loose and label != "" and not label in OF_THE_BALL:
-			out[RENAMED.get(label, label).rstrip("0123456789")] = view.global_position.distance_to(unit.global_position)
+			out[label] = view.global_position.distance_to(unit.global_position)
 	return out
 
 

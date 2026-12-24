@@ -238,7 +238,14 @@ func _crawls(hz: int, turns: bool) -> void:
 	t.check("%s: the ring comes down on it" % label, cutter.ground_throws == 1 and cutter.landing_hits == 1 and hurt == ["line_cutter"], facts)
 	if plant:
 		cutter.follow_up_due = true
+	var lines: int = cutter.throws
 	await _gets_going()
+	while cutter.phase != cutter.Phase.ROAM:
+		_roll_on()
+		await physics_frame
+	# A ball that hops while it gets going is thrown at in the air, and that throw earns a follow-up of its own.
+	if cutter.throws > lines:
+		cutter.follow_up_due = false
 	cutter.prime_attack()
 	var again := ""
 	for tick in 3 * hz:

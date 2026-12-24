@@ -9,9 +9,10 @@ const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const LaidPart := preload("res://src/combat/laid_part.gd")
 const Footprint := preload("res://src/combat/enemy_footprint.gd")
 
-const FLAP_SIZE := Vector3(3.60, 0.34, 3.80)
-const FLAP_CENTER_Y := 1.08
-const FLAP_CENTER_Z := 0.18
+# Its lower edge ends just over the ground: a hull that reaches under its wheels would lift it off them.
+const FLAP_SIZE := Vector3(3.60, 0.34, 3.43)
+const FLAP_CENTER_Y := 1.19
+const FLAP_CENTER_Z := 0.03
 const FLAP_PITCH := 0.650
 
 const PLATE_RADIUS := 3.6
