@@ -588,7 +588,7 @@ func _course(skin: Iron, iron: Iron, path: Array[PipeSweep.Frame], lanes: Array[
 		_rim(iron, path, first, last, side, c, open)
 
 
-## Where the seams between plates lie across a course, as shares of the way from the middle to a lip. Flat ground is
+## Where the seams between plates lie across a course, as places that `_across` reads. Flat ground is
 ## cut in even strakes, shifted by half on every other course; a wall is cut where its curve starts and ends.
 static func _strakes(f: PipeSweep.Frame, c: int) -> PackedFloat32Array:
 	# A wall too low for a strake of its own belongs to the last one on the flat.
@@ -611,13 +611,26 @@ static func _strakes(f: PipeSweep.Frame, c: int) -> PackedFloat32Array:
 		for end: float in ends:
 			out.insert(0 if side < 0.0 else out.size(), end)
 	for k in out.size():
-		out[k] /= _reach(f, out[k])
+		out[k] = _share(f, out[k])
 	return out
 
 
-## Metres from the middle for a share of the way to the lip on that side.
+## A place across a channel that keeps to the foot of a growing wall, as the solid faces do: 1 is the foot, 2 the lip, and
+## the left side is negative.
+static func _share(f: PipeSweep.Frame, across: float) -> float:
+	var flat := PipeSweep.flat(f, across)
+	var past := absf(across) - flat
+	if past <= 0.0:
+		return across / maxf(flat, 0.001)
+	return signf(across) * (1.0 + past / maxf(_reach(f, across) - flat, 0.001))
+
+
+## Metres from the middle for such a place.
 static func _across(f: PipeSweep.Frame, share: float) -> float:
-	return share * _reach(f, share)
+	var flat := PipeSweep.flat(f, share)
+	if absf(share) <= 1.0:
+		return share * flat
+	return signf(share) * (flat + (absf(share) - 1.0) * (_reach(f, share) - flat))
 
 
 ## A rolled angle along the lip: a flat top that a crew could stand on, and a deep face outside.
@@ -810,7 +823,8 @@ func _deck(deck: Iron, path: Array[PipeSweep.Frame], first: int, last: int) -> v
 		for i in range(first, last + 1):
 			var f := path[i]
 			for j in parts + 1:
-				var s := _across(f, lerpf(-1.0, 1.0, (k + float(j) / parts) / slabs))
+				var share := lerpf(-1.0, 1.0, (k + float(j) / parts) / slabs)
+				var s := share * _reach(f, share)
 				var spot := _spot(f, s)
 				ends.append(deck.ridden(spot.at, spot.out, f.forward, spot.across, Vector2(f.run - path[first].run, of.y * j / parts), of, look,
 					f.run, s, Vector4(0.0, f.half * 0.34, _reach(f, 1.0), 0.0)))

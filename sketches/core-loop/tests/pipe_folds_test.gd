@@ -21,6 +21,7 @@ func _initialize() -> void:
 	var rows := 0
 	var worst := 0.0
 	var apart := 0.0
+	var torn := 0
 	for park in PARKS:
 		var file := "res://src/world/park/park_%s.json" % park
 		for row: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(file)).get("pipe_rows", []):
@@ -29,9 +30,11 @@ func _initialize() -> void:
 				var planted := _row("%s %s" % [park, row["id"]], row)
 				worst = maxf(worst, planted.x)
 				apart = maxf(apart, planted.y)
+				torn = maxi(torn, _torn(row))
 	_t.check("there are rows to read", rows > 0, "%d" % rows)
 	_t.check("planted: plates in one piece kick", worst > JUMP_DEG, "%.1f degrees" % worst)
 	_t.check("planted: plates in one piece lie beside what is drawn", apart > APART_M, "%.2f m" % apart)
+	_t.check("planted: strips that meet a plate in one piece leave a loose edge", torn > 0, "%d m" % torn)
 	quit(_t.verdict())
 
 
@@ -59,6 +62,16 @@ func _row(named: String, row: Dictionary) -> Vector2:
 	_t.check("%s is ridden where it is drawn" % named, off.x <= APART_M,
 		"%.3f m after %.0f m, %.3f in one piece" % [off.x, off.y, off_whole.x])
 	return Vector2(before, off_whole.x)
+
+
+## How many metres of loose edge more a row has whose first half stays in one piece while the second is cut.
+static func _torn(row: Dictionary) -> int:
+	var path := PipeSweep.frames(row)
+	var half: float = path[path.size() / 2].run
+	var whole := _whole(path)
+	var tris := whole.filter(func(t: Array) -> bool: return t[3] < half)
+	tris.append_array(PipeSweep.surface(path).filter(func(t: Array) -> bool: return t[3] >= half))
+	return _loose(tris) - _loose(whole)
 
 
 static func _whole(path: Array) -> Array:
