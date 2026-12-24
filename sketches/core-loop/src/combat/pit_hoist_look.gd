@@ -355,6 +355,10 @@ static func hoop(inner: float, outer: float) -> TorusMesh:
 
 
 const ORE_SHAPES := 3
+# How high for its width a stone is: a plate the ball rolls over, or a lump.
+const PLATE := 0.1
+const LUMP := 0.4
+const PLATE_UNDER := 0.16
 const PROP_SIDES := 9
 const PROP_RINGS := 26
 const PROP_BITE_UP := 3.5
@@ -397,15 +401,18 @@ static func _bowed(out: Vector3, up: float, long: float, wear: int) -> Vector3:
 	return out * (PROP_BOW * (1.0 - absf(up - PROP_BITE_UP * 1.6) / (long - PROP_BITE_UP * 1.6)) if wear == 2 else 0.0) * clampf(up / 2.0, 0.0, 1.0)
 
 
-# A stone of the park, `turn` picks which, its middle at 0 and reaching 1 out to the side.
-static func stone(turn: int) -> Mesh:
+# A stone of the park, `turn` picks which, its middle at 0 and reaching 1 out to the side. `flat` is how low it will be
+# pressed: a MultiMesh turns normals with a stone but does not correct them for being pressed, so its top would take the
+# rock's picture from the side, pulled long.
+static func stone(turn: int, flat := 1.0) -> Mesh:
 	var path: String = STONES[posmod(turn, STONES.size())]
-	if not _stone_meshes.has(path):
-		_stone_meshes[path] = _unit_stone(path)
-	return _stone_meshes[path]
+	var key := [path, flat]
+	if not _stone_meshes.has(key):
+		_stone_meshes[key] = _unit_stone(path, flat)
+	return _stone_meshes[key]
 
 
-static func _unit_stone(path: String) -> Mesh:
+static func _unit_stone(path: String, flat: float) -> Mesh:
 	var model: Node = load(path).instantiate()
 	var found := model.find_children("*", "MeshInstance3D", true, false)
 	var source: Mesh = found[0].mesh
@@ -416,6 +423,10 @@ static func _unit_stone(path: String) -> Mesh:
 	for i in points.size():
 		points[i] = (points[i] - bounds.get_center()) * 2.0 / maxf(bounds.size.x, bounds.size.z)
 	arrays[Mesh.ARRAY_VERTEX] = points
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	for i in normals.size():
+		normals[i] = (normals[i] / Vector3(1.0, flat * flat, 1.0)).normalized()
+	arrays[Mesh.ARRAY_NORMAL] = normals
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
@@ -428,21 +439,27 @@ func loose_stone(radius: float, turn: int) -> MeshInstance3D:
 	return node
 
 
-# Stones lying at `places`, each its own size and turn. Three shapes, so a whole heap is three draws.
+# Stones lying at `places`, each its own size and turn. Three shapes, so a heap is three draws, or six if some of its
+# stones are pressed as flat as a plate.
 static func stones(places: Array[Transform3D], mat: Material) -> Array[MultiMeshInstance3D]:
 	var out: Array[MultiMeshInstance3D] = []
-	for shape in ORE_SHAPES:
-		var many := MultiMesh.new()
-		many.transform_format = MultiMesh.TRANSFORM_3D
-		many.mesh = stone(shape)
-		many.instance_count = (places.size() + ORE_SHAPES - 1 - shape) / ORE_SHAPES
-		for k in many.instance_count:
-			var n := k * ORE_SHAPES + shape
-			many.set_instance_transform(k, places[n])
-		var node := MultiMeshInstance3D.new()
-		node.multimesh = many
-		node.material_override = mat
-		out.append(node)
+	var pressed := {PLATE: [], LUMP: []}
+	for place in places:
+		var high := place.basis.y.length() / place.basis.x.length()
+		pressed[PLATE if high < PLATE_UNDER else LUMP].append(place)
+	for flat: float in pressed:
+		var alike: Array = pressed[flat]
+		for shape in mini(ORE_SHAPES, alike.size()):
+			var many := MultiMesh.new()
+			many.transform_format = MultiMesh.TRANSFORM_3D
+			many.mesh = stone(shape, flat)
+			many.instance_count = (alike.size() + ORE_SHAPES - 1 - shape) / ORE_SHAPES
+			for k in many.instance_count:
+				many.set_instance_transform(k, alike[k * ORE_SHAPES + shape])
+			var node := MultiMeshInstance3D.new()
+			node.multimesh = many
+			node.material_override = mat
+			out.append(node)
 	return out
 
 

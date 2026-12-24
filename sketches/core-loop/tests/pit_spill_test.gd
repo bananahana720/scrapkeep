@@ -70,6 +70,9 @@ func _run() -> void:
 		var last := (end - Spill.way_at(out, bearings[1 - i], 0.95)).normalized()
 		checks.check("road %d ends in the ramp's mouth and points up it" % i, end.dot(out) < Rig.FOOT and end.dot(out) > Rig.CREST
 			and absf(end.dot(bearings[1 - i])) < Rig.MOUTH * 0.5 and last.dot(-out) > 0.95)
+	var right := _facing(Look.stone(0, Look.PLATE), Look.PLATE)
+	var wrong := _facing(Look.stone(0), Look.PLATE)
+	checks.check("a stone pressed to a plate is lit and painted from the side it faces", right > 0.8 and wrong < 0.6, "%.2f, and %.2f for one that is not corrected" % [right, wrong])
 	holder.queue_free()
 	await process_frame
 	quit(checks.verdict())
@@ -84,6 +87,22 @@ func _ground(at: Vector3) -> Vector3:
 func _edge(out: Vector3, parts: int) -> Array:
 	var side := out.cross(Vector3.UP)
 	return range(parts + 1).map(func(k: int) -> Array: return [out * Rig.FOOT + side * lerpf(-Rig.MOUTH, Rig.MOUTH, float(k) / parts), out])
+
+
+# How well the normals that a MultiMesh makes of this stone, pressed to `flat`, agree with its sides, by area. 1 is all.
+func _facing(mesh: Mesh, flat: float) -> float:
+	var press := Vector3(1.0, flat, 1.0)
+	var points: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_NORMAL]
+	var order: PackedInt32Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX]
+	var agree := 0.0
+	var whole := 0.0
+	for k in range(0, order.size(), 3):
+		var side := ((points[order[k + 2]] - points[order[k]]) * press).cross((points[order[k + 1]] - points[order[k]]) * press)
+		whole += side.length()
+		for n in 3:
+			agree += side.dot((normals[order[k + n]] * press).normalized()) / 3.0
+	return agree / whole
 
 
 func _most() -> int:
