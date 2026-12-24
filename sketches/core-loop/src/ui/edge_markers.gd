@@ -306,6 +306,10 @@ func targets() -> Array[Dictionary]:
 		"gates":
 			for at in gate_points:
 				out.append({"at": at, "kind": "reward_offered", "icon": _glyph("obj_gate")})
+		"victory":
+			if flow.has_method("choice_points"):
+				for at in flow.choice_points():
+					out.append({"at": at, "kind": "reward_offered", "icon": _glyph("obj_gate")})
 		"launch":
 			var out_at: Vector3 = flow.ride_out()
 			if out_at.is_finite():
@@ -633,7 +637,7 @@ static func job_view(size: Vector2, tag: String) -> Rect2:
 
 func markers(size: Vector2) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	if game == null or not game.flow.in_play():
+	if game == null or not (game.flow.in_play() or game.flow.has_method("choice_open") and game.flow.choice_open()):
 		return out
 	var cam := _projection_camera()
 	var screen := Rect2(Vector2.ZERO, size)

@@ -394,9 +394,9 @@ func _on_finished(id: String, skipped: bool) -> void:
 		_next_beat()
 
 
-# The new crew member waits for the trophy: the hit, the trophy, then the crew.
+# The new crew member waits for the gates and the trophy: the hit, a gate taken, the trophy, then the crew.
 func _next_beat() -> void:
-	_beat_due = reward_pending.is_valid() and bool(reward_pending.call())
+	_beat_due = reward_pending.is_valid() and bool(reward_pending.call()) or ctx.flow != null and ctx.flow.has_method("choice_open") and ctx.flow.choice_open()
 	if _beat_due:
 		set_process(true)
 		return
