@@ -169,13 +169,18 @@ func _hint(hz: int) -> void:
 	var due := -1.0
 	var held := 0.0
 	var warned := 0.0
+	var first := -1.0
 	for i in 40 * hz:
+		# He opens the fight once the player's own view has met him, so it rests on him like the test's lens.
+		_look(true)
+		_game.ctx.camera.cam.global_transform = _eye.global_transform
 		_step(hz)
 		var warning: bool = _boss.active_hazards().any(func(h): return not h.is_live())
 		warned += 1.0 / hz if warning else 0.0
+		first = float(i) / hz if warning and first < 0.0 else first
 		held += 1.0 / hz if _planted(hz, "--plant-slow-clock") and warning else 0.0
 		if _boss.plate_reading().stuck:
 			due = float(i + 1) / hz + held
 			break
 	_t.check("%d Hz the hint is due after 30 s, warnings or not" % hz, absf(due - 30.0) < 0.6 and warned > 5.0,
-		"due after %.2f s, %.1f s of them under a warning" % [due, warned])
+		"due after %.2f s, %.1f s of them under a warning, the first at %.1f s" % [due, warned, first])
