@@ -1678,19 +1678,26 @@ CHECK_MIN, CHECK_MAX = -0.05, 0.30
 
 LINERS = {
     "liner_trestle_hollow": {"style": "sandstone", "at": (-185.0, 10.0), "size": (289.0, 8.0, 40.0), "yaw": 14.0, "flush_lane": True, "open_end": -1},
-    "liner_gap_wash": {"style": "sandstone", "at": (-255.0, -335.0), "size": (180.0, 4.0, 40.0), "yaw": -16.0, "flush_lane": True, "drawn": False},
-    "liner_mesa_spill": {"style": "sandstone", "at": (-570.0, -520.0), "size": (120.0, 4.0, 30.0), "yaw": 90.0, "flush_lane": True, "drawn": False},
-    "liner_bend_return_wash": {"style": "sandstone", "at": (75.0, 35.0), "size": (147.6, 4.0, 50.0), "yaw": -28.3, "flush_lane": True, "drawn": False},
-    "liner_bench_run_wash": {"style": "sandstone", "at": (-80.0, 305.0), "size": (190.0, 4.0, 30.0), "yaw": -15.0, "flush_lane": True, "drawn": False},
+    "liner_gap_wash": {"style": "sandstone", "at": (-255.0, -335.0), "size": (180.0, 4.0, 40.0), "yaw": -16.0, "flush_lane": True},
+    "liner_mesa_spill": {"style": "sandstone", "at": (-570.0, -520.0), "size": (120.0, 4.0, 30.0), "yaw": 90.0, "flush_lane": True},
+    "liner_bend_return_wash": {"style": "sandstone", "at": (75.0, 35.0), "size": (147.6, 4.0, 50.0), "yaw": -28.3, "flush_lane": True},
+    "liner_bench_run_wash": {"style": "sandstone", "at": (-80.0, 305.0), "size": (190.0, 4.0, 30.0), "yaw": -15.0, "flush_lane": True},
     "liner_wasteway_chute": {"style": "concrete", "at": (85.0, 335.0), "size": (214.0, 10.0, 30.0), "yaw": 37.4, "gauge": True, "flush_lane": True},
     "liner_weir_chute": {"style": "concrete", "at": (-299.0, -595.0), "size": (140.0, 40.0, 30.0), "yaw": 90.0, "flush_lane": True},
     "liner_weir_pond": {"style": "pond", "at": (-650.0, -690.0), "size": (140.0, 3.0, 160.0), "yaw": 0.0, "flush_lane": True, "open_end": 0},
     "liner_main_canal": {"style": "canal", "at": (-385.0, -275.0), "size": (177.2, 3.0, 40.0), "yaw": 73.6, "flush_lane": True, "open_end": 1},
     "liner_butte_gap": {"style": "canal", "at": (-280.0, -230.0), "size": (80.0, 3.0, 24.0), "yaw": 30.0, "flush_lane": True},
-    "liner_lateral_canal": {"style": "canal", "at": (-270.0, 15.0), "size": (286.5, 3.0, 40.0), "yaw": 29.2, "flush_lane": True, "drawn": False},
+    "liner_lateral_canal": {"style": "canal", "at": (-270.0, 15.0), "size": (286.5, 3.0, 40.0), "yaw": 29.2, "flush_lane": True},
 }
-# A row whose park row draws no lining any more ("drawn": False) keeps its shape here, and takes no ground from another.
-LINER_IDS = [rid for rid, spec in LINERS.items() if spec.get("drawn", True)]
+def drawn_liners(park):
+    """The linings that the park's own rows name as their recipe. An empty recipe there hides a lining: it is built and covered no
+    more, and takes no ground from another."""
+    rows = json.loads((kit.SKETCH / "src/world/park" / (park + ".json")).read_text())["park_rows"]
+    return {r["recipe"] for r in rows if str(r.get("recipe", "")).startswith("liner_")}
+
+
+DRAWN = {park: drawn_liners(park) for park in ("park_flume", "park_pit", "park_islands")}
+LINER_IDS = [rid for rid in LINERS if rid in DRAWN["park_flume"]]
 PIT_LINERS = {
     "liner_dump_wash_1": {"park": "park_pit", "style": "sandstone", "at": (-465.7, -531.2), "size": (67.8, 10.0, 36.0), "yaw": 74.8, "flush_lane": True},
     "liner_dump_wash_2": {"park": "park_pit", "style": "sandstone", "at": (-402.3, -519.4), "size": (61.7, 10.0, 36.0), "yaw": 84.6, "flush_lane": True},
@@ -2503,7 +2510,7 @@ def flush_peers(rid):
     order = list(LINERS)
     out = []
     for oid, o in LINERS.items():
-        if oid == rid or not o.get("flush_lane") or o.get("park") != spec.get("park") or not o.get("drawn", True):
+        if oid == rid or not o.get("flush_lane") or o.get("park") != spec.get("park") or oid not in DRAWN[o.get("park", "park_flume")]:
             continue
         if spec["yaw"] == 0.0 and o["yaw"] == 0.0:
             continue
@@ -3189,7 +3196,7 @@ def cover_points(park):
     reach = 0.4
     out = set()
     for rid, spec in LINERS.items():
-        if spec.get("park", "park_flume") != park or not spec.get("drawn", True) or not spec.get("flush_lane") or spec["style"] == "pond" or "gap" in spec:
+        if spec.get("park", "park_flume") != park or rid not in DRAWN[park] or not spec.get("flush_lane") or spec["style"] == "pond" or "gap" in spec:
             continue
         row = plan_row(rid)
         field = burial(row)
