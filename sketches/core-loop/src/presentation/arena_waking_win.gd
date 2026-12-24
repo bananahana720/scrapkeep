@@ -5,6 +5,7 @@ extends Node3D
 
 const Palette := preload("res://src/core/palette.gd")
 const Guard := preload("res://src/core/flash_guard.gd")
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const Stage := preload("res://src/boss/waking_stage.gd")
 const Machine := preload("res://src/presentation/arena_waking_machine.gd")
 
@@ -13,10 +14,10 @@ const LEVEL := 30.0
 const RUN_SECONDS := 1.1
 const BRIGHT := 0.9
 # Outside of the lip a dark walk runs round to the rock, or the eye behind a ball on the bank looks
-# down into nothing. It is only drawn, and too dark to look like ground for the ball. It ends in the rock.
+# down into nothing. It is only drawn, a plain dark like the depth of a
+# shaft and nothing to roll on. It opens round the ball, and it ends in the rock.
 const WALK_ENDS := 61.0
-# The way out stands on the bank, turned to the middle, and lets a ball through this wide and this high.
-const DOOR := 32.6
+# The way out stands where the bank begins, turned to the middle, and lets a ball through this wide and this high.
 const DOOR_HALF := 4.8
 const DOOR_HIGH := 7.0
 # It opens at least this far from where the ball rolls by itself, so nobody leaves without wanting to.
@@ -45,16 +46,12 @@ func _init() -> void:
 
 
 # From the lip `from` out, `up` over the deck.
-func lay_walk(stone: StandardMaterial3D, from: float, up: float) -> void:
+func lay_walk(from: float, up: float) -> void:
 	_walk_up = up
-	var dark := stone.duplicate() as StandardMaterial3D
-	dark.albedo_color = stone.albedo_color.darkened(0.7)
-	dark.metallic = 0.0
-	dark.roughness = 1.0
 	_walk = MeshInstance3D.new()
 	_walk.name = "RimWalk"
 	_walk.mesh = _ring_mesh([[from, 1.0], [WALK_ENDS, 1.0]])
-	_walk.material_override = dark
+	_walk.material_override = ClearViewProps.material(Palette.unshaded(Color("090c11")))
 	_walk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_walk)
 
@@ -91,13 +88,13 @@ func light_reach() -> float:
 
 # Where the way out may stand: on the bank, in the picture if it can be, off the way the ball
 # goes by itself and clear of the machine.
-static func door_place(ball: Vector3, travel: Vector3, gaze: Vector3, machine: Vector3) -> Vector3:
+static func door_place(ball: Vector3, travel: Vector3, gaze: Vector3, machine: Vector3, far: float) -> Vector3:
 	var path := Stage.roll_on(ball, travel, 4.0)
-	var best := Vector3.BACK
+	var best := Vector3.BACK * far
 	var most := -INF
 	for i in 24:
 		var way := Vector3.BACK.rotated(Vector3.UP, TAU * i / 24.0)
-		var at := way * DOOR
+		var at := way * far
 		var near := INF
 		for p in path:
 			near = minf(near, p.distance_to(Vector2(at.x, at.z)))
@@ -105,16 +102,16 @@ static func door_place(ball: Vector3, travel: Vector3, gaze: Vector3, machine: V
 		var worth := seen + minf(near / ASIDE, 1.0) * 3.0 + minf(at.distance_to(machine * Vector3(1, 0, 1)) / 14.0, 1.0)
 		if worth > most:
 			most = worth
-			best = way
+			best = at
 	return best
 
 
-func open_door(way: Vector3) -> void:
+func open_door(at: Vector3) -> void:
 	_door = Node3D.new()
 	_door.name = "WayOut"
 	add_child(_door)
-	_door.position = way * DOOR
-	_door.rotation.y = atan2(way.x, way.z)
+	_door.position = at
+	_door.rotation.y = atan2(at.x, at.z)
 	var frame := (Machine.take_model("waking_chute") as PackedScene).instantiate() as Node3D
 	_door.add_child(frame)
 	var cream := Palette.solid(Color("e6d6a8"), 0.95)
@@ -151,12 +148,12 @@ func door_at() -> Vector3:
 	return _door.global_position + Vector3.UP * 3.0 if is_instance_valid(_door) else Vector3.INF
 
 
-# The ball stands in the open door.
-func passed(ball: Vector3) -> bool:
+# The ball rolls out through the open door. One that only passes along the bank stays.
+func passed(ball: Vector3, travel: Vector3) -> bool:
 	if not is_instance_valid(_door):
 		return false
 	var there := _door.transform.affine_inverse() * ball
-	return absf(there.x) < DOOR_HALF and there.z > -1.0 and there.y < DOOR_HIGH
+	return absf(there.x) < DOOR_HALF and there.z > -1.0 and there.y < DOOR_HIGH and travel.dot(_door.basis.z) > 0.6 * travel.length()
 
 
 # A flat ring from [how far out, how much paint] to the next.

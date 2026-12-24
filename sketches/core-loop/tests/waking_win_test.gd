@@ -24,6 +24,8 @@ var t := T.new("waking_win_test")
 var game
 var boss
 var ball
+# How high the ram hung before the blow.
+var _hung := 0.0
 
 
 func _initialize() -> void:
@@ -36,7 +38,6 @@ func _run() -> void:
 	root.add_child(game)
 	while game.flow == null:
 		await physics_frame
-	game.presentation.ceremony.crest_armed = true
 	var rate := Engine.physics_ticks_per_second
 	for hz: int in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
@@ -67,6 +68,7 @@ func _climb() -> bool:
 		var before: float = f.ramp_angle(ball.shown_position() - boss.arena_center())
 		if before > Floors.RAMP_ARC - Floors.STRIKE_ARC - 0.06 and T.plant_active("--plant-late-blow"):
 			boss.set_physics_process(false)
+		_hung = boss.finale_props()[0].y
 		await physics_frame
 		if f.ramp_angle(ball.shown_position() - boss.arena_center()) > Floors.RAMP_ARC - Floors.STRIKE_ARC:
 			# The next tick is the first that begins with the ball there. In that one the blow falls.
@@ -76,12 +78,14 @@ func _climb() -> bool:
 
 
 func _whole(hz: int) -> void:
+	game.presentation.ceremony.crest_armed = true
 	game.presentation.audio.reset_cue_log()
 	var hit: bool = await _climb()
 	var bar: int = boss.warden.chunks_left()
+	var ram: float = boss.finale_props()[0].y
 	var booms: Array = game.presentation.audio.cues_since(0).filter(func(cue): return cue[1] == "slam_boom")
-	t.check("the blow lands in the tick of the hit at %d Hz" % hz, hit and boss.seating() > 0.0 and bar == 0 and boss.floor_light() > 0.0 and booms.size() == 1,
-		"hit %s, scene %.3f s, bar %d, light %.1f m, %d booms" % [hit, boss.seating(), bar, boss.floor_light(), booms.size()])
+	t.check("the blow lands in the tick of the hit at %d Hz" % hz, hit and boss.seating() > 0.0 and bar == 0 and boss.floor_light() > 0.0 and booms.size() == 1 and _hung - ram > 2.0,
+		"hit %s, scene %.3f s, bar %d, light %.1f m, %d booms, ram down %.1f m" % [hit, boss.seating(), bar, boss.floor_light(), booms.size(), _hung - ram])
 	if boss.seating() == 0.0:
 		boss.set_physics_process(true)
 		boss.seat_bolt()
@@ -133,6 +137,7 @@ func _whole(hz: int) -> void:
 
 # Whoever wants to go goes, in the middle of it all.
 func _leave(hz: int) -> void:
+	game.presentation.ceremony.crest_armed = false
 	await _climb()
 	if boss.seating() == 0.0:
 		boss.set_physics_process(true)
@@ -142,7 +147,7 @@ func _leave(hz: int) -> void:
 	var held: bool = game.flow.state_name() == "victory" and game.flow.roams()
 	var out: Vector3 = (boss.way_out_at() - boss.arena_center()) * Vector3(1, 0, 1)
 	var way := out.normalized()
-	ball.reset_to(boss.arena_center() + way * 27.0 + Vector3.UP * 1.0, way * 24.0)
+	ball.reset_to(boss.arena_center() + way * 25.0 + Vector3.UP * 1.0, way * 24.0)
 	var ticks := 0
 	while game.flow.state_name() == "victory" and ticks < hz * 2:
 		await physics_frame

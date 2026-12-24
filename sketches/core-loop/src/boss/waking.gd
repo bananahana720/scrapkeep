@@ -228,6 +228,8 @@ func _physics_process(delta: float) -> void:
 			var was_riding := floors.riding
 			if floors.ride(ball - _center, ctx.player.state.grounded):
 				seat_bolt()
+				# The floors work no more. Posed once more, they would lift the bolt again.
+				return
 			elif was_riding != floors.riding:
 				_trace("ramp" if floors.riding else "miss")
 		elif not _falling:
@@ -672,7 +674,7 @@ func _play_finale(delta: float, ball: Vector3) -> void:
 				_trace("over")
 				_still(false)
 				ctx.flow.end_play_out()
-	if _sieve.ball_left(ball - _center):
+	if _sieve.ball_left(ball - _center, ctx.player.planar_velocity()):
 		_trace("leaves")
 		_still(false)
 		ctx.flow.end_play_out(true)
@@ -683,7 +685,7 @@ func _win(ball: Vector3) -> void:
 	_discover(CodexEntries.WAKING_FINAL_FLOOR, ball)
 	floors.chunks_shattered(4)
 	warden.queue_free()
-	_sieve.open_way_out(ball - _center, ctx.player.planar_velocity(), _gaze())
+	_sieve.open_way_out(ball - _center, ctx.player.planar_velocity(), _gaze(), BANK_IN)
 	_on_warden_died(ball, 0)
 
 

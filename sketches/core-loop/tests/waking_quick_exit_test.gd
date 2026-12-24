@@ -72,7 +72,7 @@ func _win(name: String, quick: bool) -> Dictionary:
 			game.flow.enter_stage(game.run.stage + 1, Vector3.ZERO, false)
 		elif quick and boss.way_out_at().is_finite():
 			var way: Vector3 = ((boss.way_out_at() - boss.arena_center()) * Vector3(1, 0, 1)).normalized()
-			game.player.reset_to(boss.arena_center() + way * 32.6 + Vector3.UP * 3.0, way * 24.0)
+			game.player.reset_to(boss.arena_center() + way * 29.4 + Vector3.UP * 1.2, way * 24.0)
 		elif not quick and not pressed and seconds > 4.0:
 			pressed = true
 			for down in [true, false]:

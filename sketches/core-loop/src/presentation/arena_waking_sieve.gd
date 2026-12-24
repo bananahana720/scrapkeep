@@ -463,7 +463,7 @@ func _build_brood() -> void:
 
 
 func lay_walk(from: float, up: float) -> void:
-	_win.lay_walk(_dark, from, up)
+	_win.lay_walk(from, up)
 
 
 func light_machine(eye: OmniLight3D, furnace: OmniLight3D) -> void:
@@ -790,16 +790,16 @@ func play_finale(f: Floors, scene: Finale) -> void:
 
 
 # The way out, open with the win.
-func open_way_out(ball: Vector3, travel: Vector3, gaze: Vector3) -> void:
-	_win.open_door(Win.door_place(ball, travel, gaze, _machine.finale_at()))
+func open_way_out(ball: Vector3, travel: Vector3, gaze: Vector3, far: float) -> void:
+	_win.open_door(Win.door_place(ball, travel, gaze, _machine.finale_at(), far))
 
 
 func way_out_at() -> Vector3:
 	return _win.door_at()
 
 
-func ball_left(ball: Vector3) -> bool:
-	return _win.passed(ball)
+func ball_left(ball: Vector3, travel: Vector3) -> bool:
+	return _win.passed(ball, travel)
 
 
 func floor_light() -> float:

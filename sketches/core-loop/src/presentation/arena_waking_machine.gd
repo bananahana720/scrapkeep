@@ -29,9 +29,10 @@ const RAM_FOOT := 0.7
 # Nothing of it is drawn nearer to the lens than this.
 const LENS_CLEAR := 2.4
 const GOAL_GLOW := 1.35
-const RAM_AHEAD := 0.95
-# So far up the climb the ram has reached the bolt.
-const RAM_THERE := 2.2
+# The ram hangs so far ahead of the ball, in the picture. From RAM_GOES on it runs up to the bolt, and at RAM_THERE it is there.
+const RAM_AHEAD := 0.6
+const RAM_GOES := 1.4
+const RAM_THERE := 2.5
 const MODELS := "res://assets/models/bosses/"
 const MODEL_STEMS := [
 	"waking_eye_head",
@@ -594,7 +595,7 @@ func set_stage(at: Vector3) -> void:
 # The machine carries the ram ahead of the ball, so the player sees from the first planks what they are
 # after. Before the ball is half way up the ram stands over the bolt and does not stir until the blow.
 static func ram_over(f: Floors) -> Vector3:
-	var ahead := RAM_AHEAD + f.built_angle * (Floors.RAMP_ARC - RAM_AHEAD) / RAM_THERE
+	var ahead := lerpf(f.built_angle + RAM_AHEAD, Floors.RAMP_ARC, smoothstep(RAM_GOES, RAM_THERE, f.built_angle))
 	if ahead >= Floors.RAMP_ARC:
 		return seat(f) + Vector3.UP * HAMMER_OVER
 	var high := 1.2 * (1.0 - smoothstep(Floors.RAMP_ARC - 0.5, Floors.RAMP_ARC, ahead))
