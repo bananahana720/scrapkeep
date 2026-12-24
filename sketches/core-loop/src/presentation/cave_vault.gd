@@ -89,6 +89,8 @@ var _slabs: Array = []
 var _rows: Array
 var _height: Callable
 var _task := -1
+## Set by stop(). The planning task reads it once a row and leaves.
+var _quit := false
 var _made: Array = []
 var _wide := 0
 var _deep := 0
@@ -122,6 +124,11 @@ func _init(row: Dictionary, park_rows: Array, height: Callable, slabs := []) -> 
 
 func start() -> void:
 	_task = WorkerThreadPool.add_task(_plan, false, "cave vault")
+
+
+## Whether the roof is still being worked out behind the game.
+func planning() -> bool:
+	return _task >= 0 and not WorkerThreadPool.is_task_completed(_task)
 
 
 # Adds one piece per call and says whether more are left.
@@ -158,10 +165,14 @@ func build_next(parent: Node3D) -> bool:
 	return not _made.is_empty()
 
 
+## Gives up a plan that was never built: the task ends within a row and what it made is dropped.
 func stop() -> void:
 	if _task >= 0:
+		_quit = true
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
+		_made.clear()
+		_roof = PackedFloat32Array()
 
 
 static func _shaft_skin(radius_m: float, alpha: float) -> ShaderMaterial:
@@ -253,12 +264,16 @@ static func rim(hole: Dictionary, a: float) -> float:
 
 func _plan() -> void:
 	_measure()
+	if _quit:
+		return
 	_sheet(false)
 	_sheet(true)
 	for hole: Dictionary in _holes:
 		if hole.has("shut"):
 			continue
 		for beam: Dictionary in hole.get("beams", [hole]):
+			if _quit:
+				return
 			_shaft(beam["at"], beam["r"], BRIGHT_ALPHA if hole.has("bright") else SHAFT_ALPHA)
 
 
@@ -273,7 +288,7 @@ func _measure() -> void:
 	var seed_cell := Vector2i(((_row["seed"] as Vector2) - box.position) / COARSE_M)
 	var queue: Array[Vector2i] = [seed_cell]
 	rock[seed_cell.y * _wide + seed_cell.x] = 0
-	while not queue.is_empty():
+	while not queue.is_empty() and not _quit:
 		var at: Vector2i = queue.pop_back()
 		for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 			var to := at + step
@@ -284,6 +299,8 @@ func _measure() -> void:
 			if float(_height.call(Vector2(x, z))) < floor_at(z) + WALL_RISE_M:
 				rock[to.y * _wide + to.x] = 0
 				queue.append(to)
+	if _quit:
+		return
 	_wall.resize(rock.size())
 	_road.resize(rock.size())
 	_out.resize(rock.size())
@@ -309,6 +326,8 @@ func _measure() -> void:
 func _spread(field: PackedFloat32Array) -> void:
 	const DIAGONAL := COARSE_M * 1.4142
 	for y in _deep:
+		if _quit:
+			return
 		for x in _wide:
 			var i := y * _wide + x
 			var best := field[i]
@@ -318,6 +337,8 @@ func _spread(field: PackedFloat32Array) -> void:
 			if x < _wide - 1 and y > 0: best = minf(best, field[i - _wide + 1] + DIAGONAL)
 			field[i] = best
 	for y in range(_deep - 1, -1, -1):
+		if _quit:
+			return
 		for x in range(_wide - 1, -1, -1):
 			var i := y * _wide + x
 			var best := field[i]
@@ -345,6 +366,8 @@ func _read(field: PackedFloat32Array, x: float, z: float, step := COARSE_M) -> f
 func _smooth(field: PackedFloat32Array, wide: int, deep: int) -> void:
 	for lowest: bool in [true, false]:
 		for along: int in [1, wide]:
+			if _quit:
+				return
 			var from := field.duplicate()
 			var steps := wide if along == 1 else deep
 			for k in field.size():
@@ -370,6 +393,8 @@ func _sheet(land: bool) -> void:
 	var heights := PackedFloat32Array()
 	heights.resize(0 if land else wide * deep)
 	for j in deep:
+		if _quit:
+			return
 		for i in wide:
 			var at := box.position + Vector2(i, j) * step
 			var k := j * wide + i
@@ -394,12 +419,16 @@ func _sheet(land: bool) -> void:
 	var normals := PackedVector3Array()
 	normals.resize(points.size())
 	for j in range(1, deep - 1):
+		if _quit:
+			return
 		for i in range(1, wide - 1):
 			var k := j * wide + i
 			var n := (points[k + wide] - points[k - wide]).cross(points[k + 1] - points[k - 1])
 			normals[k] = n.normalized() * (1.0 if land else -1.0)
 	for cj in range(0, deep - 1, CHUNK):
 		for ci in range(0, wide - 1, CHUNK):
+			if _quit:
+				return
 			var verts := PackedVector3Array()
 			var norms := PackedVector3Array()
 			var order := PackedInt32Array()
@@ -471,6 +500,8 @@ func _throat(index: int, points: PackedVector3Array, kind: PackedByteArray, wide
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
 	for j in range(maxi(middle.y - reach, 1), mini(middle.y + reach, last.y) + 1):
+		if _quit:
+			return
 		for i in range(maxi(middle.x - reach, 1), mini(middle.x + reach, last.x) + 1):
 			var k := j * wide + i
 			# A side of the grid between a cell that is drawn and one that is not.

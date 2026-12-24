@@ -47,6 +47,7 @@ var _cover_gate := Callable()
 var _wind_s := WIND_S
 var _last_menu_frame := 0
 var _wordless := false
+var _pictured := false
 var _layer: CanvasLayer
 var _panel: ColorRect
 var _word: Label
@@ -121,8 +122,9 @@ func destination(row: Dictionary) -> void:
 	var path := "res://assets/arrival/%s.jpg" % key
 	var picture := load(path) as Texture2D if live and key != "" and ResourceLoader.exists(path) else null
 	_material.set_shader_parameter("destination", picture)
-	_material.set_shader_parameter("pictured", picture != null)
-	_word.anchor_top = 0.76 if picture != null else 0.5
+	_pictured = picture != null
+	_material.set_shader_parameter("pictured", _pictured)
+	_word.anchor_top = 0.76 if _pictured else 0.5
 	_word.anchor_bottom = _word.anchor_top
 
 
@@ -155,11 +157,14 @@ func _begin(on_cover: Callable, wind: Callable, ready_check: Callable, cover_gat
 		RenderingServer.frame_pre_draw.connect(_before_draw)
 		RenderingServer.frame_post_draw.connect(_after_draw)
 	var stamped := _dress_word(taken_part)
-	_wordless = wordless and not stamped
+	# The comic word stands on the bare panel only. The name of a part just taken stands on a picture too.
+	_wordless = not stamped and (wordless or _pictured)
+	_material.set_shader_parameter("lines", 0.0 if reduced_motion else 1.0)
+	if _cold:
+		_calm_down()
 	_t = 0.0
 	_layer.visible = true
 	_set_progress(0.0)
-	_material.set_shader_parameter("lines", 0.0 if reduced_motion else 1.0)
 	phase = WIND if wind_s > 0.0 else COVER
 	if wind.is_valid():
 		wind.call()
@@ -191,8 +196,15 @@ func observe_draw(count: int, elapsed_us: int) -> void:
 		_quiet += 1
 	_draw_total = count
 	if phase == HOLD and _cold and not settling:
+		_calm_down()
 		settling = true
 		settling_changed.emit()
+
+
+# The long wait of a first start shows the picture alone: a word or rays that stand there for half a minute are in its way.
+func _calm_down() -> void:
+	_wordless = true
+	_material.set_shader_parameter("lines", 0.0)
 
 
 # Hold the same moving camera over the first park until the renderer settles.
@@ -351,6 +363,11 @@ func _set_progress(value: float) -> void:
 	_word.modulate.a = stamp
 	_word.scale = Vector2.ONE * (1.0 if reduced_motion else lerpf(1.35, 1.0, stamp))
 	_word.pivot_offset = _word.size * 0.5
+
+
+# What stands on the panel besides the picture.
+func dressing() -> Dictionary:
+	return {"word": _word.visible, "rays": float(_material.get_shader_parameter("lines")) > 0.0}
 
 
 func covering() -> bool:

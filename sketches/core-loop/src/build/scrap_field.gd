@@ -321,9 +321,6 @@ static func _warm_mm_node(mesh: Mesh, material: Material) -> MultiMeshInstance3D
 	node.multimesh = mm
 	node.material_override = material
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.visibility_range_end = PICKUP_VIEW_END_M
-	node.visibility_range_end_margin = PICKUP_VIEW_MARGIN_M
-	node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	return node
 
 
@@ -587,9 +584,8 @@ func _make_multimesh_node(mesh: Mesh, material: Material, capacity: int) -> Mult
 	node.multimesh = mm
 	node.material_override = material
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.visibility_range_end = PICKUP_VIEW_END_M
-	node.visibility_range_end_margin = PICKUP_VIEW_MARGIN_M
-	node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	# No draw range: it is measured to the middle of all a batch holds, which is far from every one of them
+	# once pieces lie in places far apart, so the pieces beside the ball were hidden.
 	add_child(node)
 	return node
 

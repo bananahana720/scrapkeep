@@ -39,6 +39,7 @@ static func material(source: Material, clear_m := 0.0) -> Material:
 	mat.set_shader_parameter("lens_fade", LoosePaint.WHOLE)
 	mat.set_shader_parameter("paint", source.albedo_color)
 	mat.set_shader_parameter("vertex_paint", source.vertex_color_use_as_albedo)
+	mat.set_shader_parameter("vertex_srgb", source.vertex_color_is_srgb)
 	mat.set_shader_parameter("glow", source.emission)
 	mat.set_shader_parameter("energy", source.emission_energy_multiplier if source.emission_enabled else 0.0)
 	mat.set_shader_parameter("rough", source.roughness)
