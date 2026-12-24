@@ -58,7 +58,8 @@ func _rule() -> void:
 
 func _heights(id: String, from: Vector2, to: Vector2) -> PackedFloat32Array:
 	var side := ParkTerrain.SIDE
-	var ground := ParkTerrain._read_zstd(ParkTerrain.bake_dir(id) + "/ground.bin", side * side * 4).to_float32_array()
+	var file := FileAccess.open_compressed(ParkTerrain.bake_dir(id) + "/ground.bin", FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+	var ground := file.get_buffer(side * side * 4).to_float32_array()
 	var out := PackedFloat32Array()
 	for k in int(from.distance_to(to) / STEP_M) + 1:
 		var cell := (from.move_toward(to, k * STEP_M) + Vector2.ONE * ParkTerrain.HALF) / ParkTerrain.STEP
