@@ -5,6 +5,7 @@ extends SceneTree
 # and moving. Asked in a fight round whose floor water tubes stand, in its second and its last phase, over places
 # inside two of the tubes: the park says that none has room, and the player's ball rolls over each from four sides.
 # How often the stage's start is the way out is counted.
+# `-- --rate=120` sets how many physics steps a second has.
 # PLANT --plant-open -> [has no room], the places are asked 40 m further in, on open ground
 
 const Game := preload("res://src/game.gd")
@@ -14,8 +15,8 @@ const Tuning := preload("res://src/movement/tuning.gd")
 
 const STAGE := 4
 const PLACES := [Vector2(-44.90, 367.40), Vector2(-36.61, 366.39), Vector2(-41.0, 320.0)]
-const BESIDE := Vector2(-52.2, 357.7)
-const BESIDE_WAY := Vector2(0.96, 0.28)
+# By the index of a place: where the ball rolls beside that place's tube before it gets to it, and which way.
+const BESIDE := {0: [Vector2(-52.2, 357.7), Vector2(0.96, 0.28)], 2: [Vector2(-20.0, 330.0), Vector2(0.71, 0.71)]}
 const OPEN := Vector2(40.0, 0.0)
 const PHASES := [2, 4]
 const SPEED := 18.0
@@ -34,6 +35,9 @@ var _source := Intent.Scripted.new()
 
 
 func _initialize() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--rate="):
+			Engine.physics_ticks_per_second = int(arg.trim_prefix("--rate="))
 	_run.call_deferred()
 
 
@@ -44,6 +48,7 @@ func _physics_process(_delta: float) -> bool:
 
 
 func _run() -> void:
+	print("[net] physics at %d a second" % Engine.physics_ticks_per_second)
 	_game = Game.new()
 	_game.test_mode = true
 	_game.table = "park"
@@ -105,10 +110,14 @@ func _phase(phase: int) -> void:
 	var far := 0.0
 	var slow := INF
 	var answers: Array[Vector3] = []
-	# A ball that gets to the tube has come over the ground beside it.
-	_player.reset_to(terrain.drop_point(BESIDE.x, BESIDE.y), Vector3(BESIDE_WAY.x, 0.0, BESIDE_WAY.y) * SPEED * 0.5)
-	await _seconds(ROLL_S)
 	for place: Vector2 in PLACES:
+		# A ball that gets to a tube has come over the ground beside it.
+		if BESIDE.has(PLACES.find(place)):
+			var from: Vector2 = BESIDE[PLACES.find(place)][0]
+			var along: Vector2 = BESIDE[PLACES.find(place)][1]
+			_player.reset_to(terrain.drop_point(from.x, from.y), Vector3(along.x, 0.0, along.y) * SPEED * 0.5)
+			await _seconds(ROLL_S)
+			print("[net] beside %s: the newest place kept is %.1f m off" % [place, place.distance_to(terrain.kept_places()[0]) if terrain.has_method("kept_places") and not terrain.kept_places().is_empty() else INF])
 		for k in 4:
 			var way := Vector3.RIGHT.rotated(Vector3.UP, k * TAU / 4.0)
 			var top := _under(terrain.drop_point(place.x, place.y) - way * RUN_UP + Vector3.UP * 8.0)
