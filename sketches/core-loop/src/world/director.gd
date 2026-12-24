@@ -510,7 +510,7 @@ func near_a_crew() -> bool:
 
 
 func _clear_of_crews(spot: Vector2) -> bool:
-	var beside := charging and beacon_crowd.has("start_m") and spot.distance_to(_park_map.beacon) <= beacon_crowd["start_m"].y + PACK_SPREAD * 2.0
+	var beside: bool = charging and beacon_crowd.has("start_m") and spot.distance_to(_park_map.beacon) <= beacon_crowd["start_m"].y + PACK_SPREAD * 2.0
 	for id in _crews:
 		var crew: Dictionary = _crews[id]
 		var room: float = crew_beside_m if beside else crew.calm_m.in + CREW_SPARE_M
