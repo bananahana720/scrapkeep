@@ -62,7 +62,8 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
-func _run() -> void:
+# The game on its feet in `stage`, everything built, nobody at the controls and nothing that attacks.
+func _start() -> bool:
 	seed(1)
 	game = Game.new()
 	root.add_child(game)
@@ -84,7 +85,7 @@ func _run() -> void:
 		await process_frame
 	if not terrain.rows_ready(stage):
 		_fail("the park never finished loading")
-		return
+		return false
 	terrain.finish_scatter(stage)
 	game.presentation.park_props.finish()
 	# The game is still paused here, so nothing else would put the breakables' shapes up.
@@ -100,8 +101,15 @@ func _run() -> void:
 	game.flow.take_start_pick(0)
 	if paused:
 		_fail("something still holds the game")
-		return
+		return false
 	await _frames(30)
+	return true
+
+
+func _run() -> void:
+	if not await _start():
+		return
+	var terrain = game.ctx.terrain
 	var map: String = Parks.of(stage).map
 	for spot in _spots(map, terrain):
 		await _stop(spot, terrain)
