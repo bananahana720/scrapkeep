@@ -61,7 +61,7 @@ void vertex() {
 
 void fragment() {
 	// The light sees it whole: its shadow says that something stands there.
-	if (!IN_SHADOW_PASS && sight_open(VERTEX, VIEW, ball_view, FRAGCOORD.xy, near_kept, step(0.62, 1.0 - abs(dot(normalize(NORMAL), VIEW))))) {
+	if (!IN_SHADOW_PASS && sight_open(VERTEX, VIEW, ball_view, FRAGCOORD.xy, near_kept, sight_rim(NORMAL, VIEW))) {
 		discard;
 	}
 	float row = UV2.x * 16.0;
