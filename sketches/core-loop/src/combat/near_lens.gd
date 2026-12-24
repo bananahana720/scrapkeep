@@ -28,6 +28,8 @@ const VALUE := &"near_kept"
 const STANDS := &"lens_stand"
 # A part with this mark set to true has a rule of its own near the lens, such as what the player has to hit on a Warden.
 const OWN_RULE := &"own_lens_rule"
+# See leave_to_itself().
+const OPENS_ITSELF := &"opens_itself"
 # Something longer than this is a building, and its ground may be the ball's.
 const STAND_LONGEST := 14.0
 
@@ -91,6 +93,17 @@ func step(bodies: Array, view: Camera3D, ball: Vector3, delta: float, stands: Ar
 		var host: Object = instance_from_id(id) if is_instance_id_valid(id) else null
 		if host == null or (host is Enemy and not close.has(host)):
 			_let_go(id)
+
+
+# A Warden whose own glass opens a part for the ball and for the lens asks for this. Then the part is neither hidden at the
+# lens nor painted over: another paint would show what stands behind it. The asker must keep the ball in sight by itself,
+# and can take the wish back at any time.
+static func leave_to_itself(part: GeometryInstance3D, asked := true) -> void:
+	part.set_meta(OPENS_ITSELF, asked)
+
+
+static func left_to_itself(part: GeometryInstance3D) -> bool:
+	return part.get_meta(OPENS_ITSELF, false)
 
 
 # How much of it stays, and how much of its outline.
@@ -158,7 +171,7 @@ static func _measure(parts: Array, eye: Vector3, ahead: Vector3, ball: Vector3, 
 	var hides := false
 	for part: Variant in parts:
 		# What it laid down at the ball has a rule of its own.
-		if not is_instance_valid(part) or part.top_level or lies_apart(part, apart) or part.get_meta(OWN_RULE, false) or not part.is_visible_in_tree() or (part is MeshInstance3D and part.mesh == null):
+		if not is_instance_valid(part) or part.top_level or lies_apart(part, apart) or part.get_meta(OWN_RULE, false) or left_to_itself(part) or not part.is_visible_in_tree() or (part is MeshInstance3D and part.mesh == null):
 			continue
 		var box: AABB = part.global_transform * part.get_aabb()
 		# A line to a mate far off is not its body.
@@ -269,10 +282,11 @@ func _show(host: Node3D, state: State) -> void:
 	for part: Variant in (body.drawn_parts() if body != null else state.parts):
 		if not is_instance_valid(part) or part.get_meta(OWN_RULE, false):
 			continue
-		if gives and body != null:
-			part.set_instance_shader_parameter(VALUE, Vector2(1.0, 0.0) if lies_apart(part, apart) else state.shown)
 		var id: int = part.get_instance_id()
-		var hide: bool = goes and not part.top_level and not lies_apart(part, apart) and not (mark != null and (part == mark or mark.is_ancestor_of(part)))
+		var left := left_to_itself(part)
+		if body != null and (gives or left and state.hidden.has(id)):
+			part.set_instance_shader_parameter(VALUE, Vector2(1.0, 0.0) if left or lies_apart(part, apart) else state.shown)
+		var hide: bool = goes and not left and not part.top_level and not lies_apart(part, apart) and not (mark != null and (part == mark or mark.is_ancestor_of(part)))
 		# The outline is drawn by paints that know the ball. Any other part is a loose lump.
 		if hide and state.shown.y > 0.0 and _knows(part):
 			hide = false

@@ -6,6 +6,7 @@ extends SceneTree
 # Plant: -- --plant=edge (one threshold instead of two), --plant=strike (a warning does not count),
 # --plant=laid (a laid down plate counts as its machine),
 # --plant=dies (it does not die in that check),
+# --plant=itself (nobody asks to be left alone in that check),
 # --plant=own (the mark of a part with a rule of its own is not set) or --plant=off (nothing goes).
 
 const T := preload("res://tests/support/t.gd")
@@ -78,6 +79,7 @@ func _run() -> void:
 	for hz: int in [60, 90, 120]:
 		_rule(hz)
 	_own_rule()
+	_left_to_itself()
 	_laid_down()
 	_dies_hidden()
 	_in_line()
@@ -177,6 +179,36 @@ func _own_rule() -> void:
 		"%d of the other %d parts left, the marked one is %s" % [left, parts.size(), "hidden" if near.hides(own) else "there"])
 	near.clear()
 	own.remove_meta(NearLens.OWN_RULE)
+
+
+# A Warden can ask that its shell is left alone: it is neither hidden nor painted over, also when it asks while it is hidden.
+func _left_to_itself() -> void:
+	var near := NearLens.new()
+	var cover := Cover.new()
+	var parts: Array = _body.hull_parts().filter(func(part) -> bool: return part.is_visible_in_tree() and not part.top_level)
+	_stand(8.0)
+	cover.present([], _view.global_position, _ball, 1.05, parts)
+	var painted := parts.filter(func(part) -> bool: return cover.covers(part))
+	_t.check("unasked, parts before the ball are painted over", not painted.is_empty(), "%d of %d" % [painted.size(), parts.size()])
+	_stand(3.0)
+	_hold(near, _step_s)
+	_t.check("unasked, it is hidden at the lens", near.gone(_body))
+	for part: GeometryInstance3D in parts:
+		NearLens.leave_to_itself(part, not T.plant_active("--plant=itself"))
+	near.step([_body], _view, _ball, _step_s)
+	var hidden := parts.filter(func(part) -> bool: return near.hides(part) or part.get_instance_shader_parameter(NearLens.VALUE) != Vector2(1.0, 0.0))
+	_t.check("asked, what was hidden is there in the next picture", hidden.is_empty(), "%d of %d parts are not" % [hidden.size(), parts.size()])
+	_hold(near, _step_s)
+	_t.check("asked, it stays", near.kept(_body) == Vector2(1.0, 0.0), str(near.kept(_body)))
+	_stand(8.0)
+	cover.present([], _view.global_position, _ball, 1.05, parts)
+	_t.check("asked, nothing is painted over", not parts.any(func(part) -> bool: return cover.covers(part)))
+	for part: GeometryInstance3D in parts:
+		NearLens.leave_to_itself(part, false)
+	cover.present([], _view.global_position, _ball, 1.05, parts)
+	_t.check("the wish taken back, they are painted over again", painted.all(func(part) -> bool: return cover.covers(part)))
+	cover.clear()
+	near.clear()
 
 
 # A ramp plate or a jaw it lays down at the ball stays when the machine goes, and does not take the machine with it.
