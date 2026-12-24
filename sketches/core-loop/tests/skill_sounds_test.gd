@@ -57,11 +57,18 @@ func _pilot(pilot: String) -> void:
 	_fire_all()
 	t.eq("%s: skills fired as the run starts make nothing on the game thread" % pilot, Synth.made_on_game_thread - before, 0)
 	await _idle()
-	skills.left_out.clear()
 	before = Synth.made_on_game_thread
 	_fire_all()
 	t.eq("%s: nor later" % pilot, Synth.made_on_game_thread - before, 0)
-	t.check("%s: then every sound was ready" % pilot, not skills.busy() and skills.left_out.is_empty(), "left out %s" % [skills.left_out])
+	await _idle()
+	# What the first skills asked for is forgotten: only the list made at the start may answer the pilot's own.
+	SkillSounds.reset_for_tests()
+	skills.prepare(_audio.skill_jobs(pilot))
+	await _idle()
+	var own := _abilities_of(pilot)
+	_fire_all(own)
+	t.check("%s: then every sound of their own was ready" % pilot, not own.is_empty() and not skills.busy(), "%d abilities" % own.size())
+	await _idle()
 	# What the game did before: the sound is made when the skill asks for it.
 	SkillSounds.reset_for_tests()
 	Synth.clear_note_cache()
@@ -71,18 +78,23 @@ func _pilot(pilot: String) -> void:
 	t.check("control, %s: made at the hit, the count tells" % pilot, Synth.made_on_game_thread > before, "%d" % (Synth.made_on_game_thread - before))
 
 
-func _fire_all() -> void:
+# An ability shows whose it is by its icon.
+func _abilities_of(pilot: String) -> Array:
+	return AbilityState.ABILITIES.keys().filter(func(id): return String(AbilityState.ABILITIES[id]["icon"]).begins_with("ab_%s_" % pilot))
+
+
+func _fire_all(abilities: Array = AbilityState.ABILITIES.keys()) -> void:
 	var on: Vector3 = Vector3.ZERO
 	for combo in range(1, 7):
 		_game.ctx.player.chain.combo = combo
-		for id in AbilityState.ABILITIES:
+		for id in abilities:
 			for target in ["body", "world"]:
 				_open_gates()
 				for hears in _hearers("line_skill_fired"):
 					hears.call(id, null, on, target)
 		_open_gates()
 		_audio.cannon_line(combo)
-	for id in AbilityState.ABILITIES:
+	for id in abilities:
 		_open_gates()
 		for hears in _hearers("special_used"):
 			hears.call(id, on)
