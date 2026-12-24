@@ -86,13 +86,14 @@ func _run() -> void:
 	_t.eq("nothing is brought in during the fight's quiet start", FarLand.brought_ahead().size(), 0)
 	_fight(3.0)
 	_t.check("after it, every far land of the ending arrives", await _wait_for_all(), str(FarLand.brought_ahead()))
+	_t.eq("with the ground scans and the models", _prep().held(), EndingPrep.files().size())
 
 	_game.events.player_died.emit()
 	for i in 600:
-		if FarLand.brought_ahead().is_empty():
+		if FarLand.brought_ahead().is_empty() and _prep().held() == 0:
 			break
 		await physics_frame
-	_t.eq("a death gives everything back", FarLand.brought_ahead().size(), 0)
+	_t.eq("a death gives everything back", FarLand.brought_ahead().size() + _prep().held(), 0)
 
 	await _arena()
 	_fight(EndingPrep.QUIET_S + 1.0)
@@ -106,6 +107,11 @@ func _run() -> void:
 	_t.check("the win opens the ending", is_instance_valid(seq))
 	_t.eq("it unpacked nothing on the main thread", FarLand.unpacked_in_place, in_place)
 	_t.eq("and it holds what was brought in", FarLand.brought_ahead().size(), 0)
+	for i in 600:
+		if _prep().held() == 0:
+			break
+		await physics_frame
+	_t.eq("the files asked for ahead are let go once the pictures stand", _prep().held(), 0)
 	_game.free()
 	await _frames(2)
 
