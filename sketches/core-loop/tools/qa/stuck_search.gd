@@ -6,7 +6,7 @@ extends SceneTree
 #   --map=park_dam --out=a.json [--shard=0/4] [--balls=250] [--budget=600] [--from=0] [--starts=starts.tsv]
 #       Search. A crowd of the game's own ball bodies (rigid_ball.gd, no pilot kit) rides at once; they do not touch
 #       each other. The park stands still meanwhile. Rides come in a mixed order, so a part of them covers all ground.
-#   --map=park_dam --at=x,y,z --dir=0..7 --speed=14
+#   --map=park_dam --at=x,y,z --dir=0..7 --speed=14 [--velocity=x,y,z]
 #       One ride with the real player ball in the running park. dir 0 is east (+x), 2 south (+z), 4 west, 6 north.
 #   --merge=a.json,b.json --out=groups.json [--starts=starts.tsv]
 #       Puts the finds of all parts into groups of 6 m. With the starts it also names those that no ride left.
@@ -39,6 +39,7 @@ const LOSS := 0.5
 const LOSS_FROM_MPS := 7.0
 # A ball that comes down this fast onto a slope loses speed as it must.
 const LANDING_MPS := 5.0
+const TURNS_MPS := 10.0
 const MAX_LIFT_M := 1.0
 const MAX_SLOPE_DEG := 45.0
 const STEEP_Y := 0.707
@@ -132,6 +133,9 @@ func _run() -> void:
 		var p := String(_set["at"]).split_floats(",")
 		_real = true
 		var job := {"at": Vector3(p[0], p[1], p[2]), "dir": int(_set.get("dir", "0")), "speed": float(_set.get("speed", "0"))}
+		if _set.has("velocity"):
+			var v := String(_set["velocity"]).split_floats(",")
+			job["velocity"] = Vector3(v[0], v[1], v[2])
 		await _ride_real(job)
 		for f in _finds:
 			print("find: %s" % JSON.stringify(f))
@@ -633,7 +637,23 @@ func _ride_real(job: Dictionary) -> void:
 	while r.live:
 		await physics_frame
 		_step(r)
+	if r.job["how"] == "trapped":
+		_finds[-1]["jump_frees"] = await _jump_out(r)
 	_source.hold = {}
+
+
+# Whether a jump gets a trapped ball out: one jump in each direction.
+func _jump_out(r: Rider) -> bool:
+	for d in DIRS:
+		_hold(r, way_of(d))
+		_source.press = {"jump_pressed": true}
+		for i in roundi(1.5 * _hz):
+			_source.hold["jump_held"] = i < 0.3 * _hz
+			await physics_frame
+			_hold(r, r.way)
+			if r.ball.global_position.distance_to(r.held_at) > ESCAPE_M:
+				return true
+	return false
 
 
 func _compare(count: int) -> void:
@@ -661,6 +681,15 @@ func _compare(count: int) -> void:
 	print("same end in %d of %d" % [same, count])
 
 
+func _command(job: Dictionary) -> String:
+	var at := _v(job.at)
+	var out := "--map=%s --at=%s,%s,%s --dir=%d --speed=%d" % [_set["map"], at[0], at[1], at[2], job.dir, int(job.speed)]
+	if job.has("velocity"):
+		var v := _v(job.velocity)
+		out += " --velocity=%s,%s,%s" % [v[0], v[1], v[2]]
+	return out
+
+
 func _replay() -> int:
 	_real = true
 	var read: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(String(_set["replay"])))
@@ -671,25 +700,27 @@ func _replay() -> int:
 		if i % int(shard[1]) != int(shard[0]):
 			continue
 		var g: Dictionary = groups[i]
-		var row := {"group": g["id"], "tried": 0, "shown": 0}
+		var row := {"group": g["id"], "tried": 0, "shown": false}
+		# First the rides from the grid, then from close by with the speed the ball had there.
+		var jobs := []
 		for m in g["rides"]:
-			var job := {"at": _vec(m["start"]), "normal": _vec(m["normal"]), "dir": int(m["dir"]), "speed": float(m["speed"])}
-			var jobs := [job]
+			jobs.append({"at": _vec(m["start"]), "normal": _vec(m["normal"]), "dir": int(m["dir"]), "speed": float(m["speed"])})
+		for m in g["rides"]:
 			if m.has("near"):
 				jobs.append({"at": _vec(m["near"][0]), "dir": int(m["dir"]), "speed": 0.0, "velocity": _vec(m["near"][1])})
-			for j in jobs:
-				_finds.clear()
-				await _ride_real(j)
-				row["tried"] += 1
-				var hit := _finds.filter(func(f): return _vec(f["at"]).distance_to(_vec(g["at"])) <= GROUP_M * 1.5)
-				if hit.is_empty():
-					continue
-				row["shown"] += 1
-				var from_grid: bool = j == job
-				if not row.has("find") or (from_grid and not row["grid"]):
-					row["find"] = hit[0]
-					row["grid"] = from_grid
-		print("stuck_search: group %s: the real ball shows it in %d of %d rides, %.0f s" % [g["id"], row["shown"], row["tried"], _wall_s()])
+		for job in jobs:
+			_finds.clear()
+			await _ride_real(job)
+			row["tried"] += 1
+			var hit := _finds.filter(func(f): return _vec(f["at"]).distance_to(_vec(g["at"])) <= GROUP_M * 1.5)
+			if hit.is_empty():
+				continue
+			row["shown"] = true
+			row["find"] = hit[0]
+			row["command"] = _command(job)
+			break
+		print("stuck_search: group %s: %s at %s, %d rides tried, %.0f s, %s" % [g["id"], "the real ball shows it" if row["shown"] else "NOT with the real ball",
+			g["at"], row["tried"], _wall_s(), row.get("command", "")])
 		rows.append(row)
 		var f := FileAccess.open(String(_set["out"]), FileAccess.WRITE)
 		f.store_string(JSON.stringify({"map": _set["map"], "rows": rows}))
@@ -718,6 +749,12 @@ func _merge(files: PackedStringArray, out_path: String) -> int:
 			tally[k] = int(tally.get(k, 0)) + int(d["tally"][k])
 		for k in d["reach"]:
 			reach[k] = maxf(float(reach.get(k, 0.0)), float(d["reach"][k]))
+	# A steep face beside the ball explains a loss that no contact ahead of it did, and a slow ball that turns round on a
+	# slope loses that much by itself.
+	var plain := finds.filter(func(f): return f["kind"] == "speed lost, nothing there" \
+			and (float(f["speeds"][0]) < TURNS_MPS or f["contacts"].any(func(c): return float(c["n"][1]) < 0.9)))
+	finds = finds.filter(func(f): return f not in plain)
+	tally["loss at a wall or slope"] = int(tally.get("loss at a wall or slope", 0)) + plain.size()
 	var groups := group(finds)
 	var map = load("res://src/world/park/park_map.gd").new("res://src/world/park/%s.json" % map_id)
 	for g in groups:
