@@ -348,7 +348,7 @@
  ],
  "survival_rows": [
   {"id": "cenote_great_room_yard", "form": "yard", "at": [18, -16]},
-  {"id": "malpais_cinder_bowl", "form": "muster", "at": [150, -215]}
+  {"id": "malpais_cinder_bowl", "form": "muster", "at": [-225, -170]}
  ],
  "fall_rows": [
   {"id": "great_roof_crew", "kind": "roof_slab", "at": [-50, -6], "yaw_deg": 60, "group": "great_roof", "posts": [[-1.6, -34], [1.6, -15], [14, -33], [27, -19], [-19, -27], [-16, -4]], "needs": 2, "falls_on": "roof_prop_crew"},
