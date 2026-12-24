@@ -73,7 +73,7 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# A leg is [seconds, velocity, the way the stick presses].
+# A leg is [seconds, velocity, the way the stick presses], and how fast both turn, in radians a second, if they do.
 func _paths() -> void:
 	for mps in SPEEDS:
 		var from := Vector3(0.0, 0.0, maxf(BEFORE_M, mps * 0.5))
@@ -87,6 +87,12 @@ func _paths() -> void:
 	await _path("rolling back down a slope with forward held", near, [through, [2.0, -ON * 0.8, ON]], 1)
 	await _path("back between the arches and through another", Vector3(-APART, 0.0, BEFORE_M),
 		[[0.6, ON * 18.0, ON], [0.5, Vector3(16.0, 0.0, 0.0), -ON], [0.7, -ON * 17.0, -ON], [0.5, Vector3(16.0, 0.0, 0.0), Vector3.RIGHT], [1.0, ON * 18.0, ON]], 1)
+	await _path("through one at 20 m/s, the stick then held sideways", Vector3(-APART, 0.0, BEFORE_M), [[0.5, ON * 20.0, ON], [2.0, ON * 20.0, Vector3.RIGHT]], 0)
+	# Half a circle 8 m wide behind the arches, a stretch back, and half a circle in front of them. The stick turns with it.
+	var half_s := PI * 4.0 / 20.0
+	for back_s: float in [0.15, 0.45]:
+		await _path("through one at 20 m/s, round and into the next from the front, %.0f m back" % (back_s * 20.0), Vector3(-APART, 0.0, BEFORE_M),
+			[[0.5, ON * 20.0, ON], [half_s, ON * 20.0, ON, -PI / half_s], [back_s, -ON * 20.0, -ON], [half_s, -ON * 20.0, -ON, PI / half_s], [1.0, ON * 20.0, ON]], 1)
 	await _path("two arches passed while shut", Vector3(-APART, 0.0, 10.0),
 		[[0.2, ON * 80.0, ON], [0.1, Vector3(80.0, 0.0, 0.0), NONE], [0.2, -ON * 80.0, -ON], [0.1, Vector3(80.0, 0.0, 0.0), NONE], [0.2, ON * 80.0, ON], [2.0, ON * 8.0, ON]], 1)
 	await _path("along the arch's line", Vector3(-9.0, 0.0, 1.5), [[0.8, Vector3(18.0, 0.0, -3.0), ON], [2.0, NONE, NONE]], -1)
@@ -125,11 +131,15 @@ func _path(how: String, from: Vector3, legs: Array, wanted: int, every := 1, in_
 	var card_s := -1.0
 	var up_s := -1.0
 	for leg: Array in legs:
+		var way: Vector3 = (leg[1] as Vector3).rotated(Vector3.UP, turn)
 		held[0] = (leg[2] as Vector3).rotated(Vector3.UP, turn)
 		for i in roundi(leg[0] * hz):
 			await physics_frame
 			ticks += 1
-			ball += (leg[1] as Vector3).rotated(Vector3.UP, turn) / hz
+			ball += way / hz
+			if leg.size() > 3:
+				way = way.rotated(Vector3.UP, leg[3] / hz)
+				held[0] = held[0].rotated(Vector3.UP, leg[3] / hz)
 			if up_s < 0.0 and gates.is_open() and wanted >= 0 and gates.gate_state(wanted) == "ready":
 				up_s = float(ticks) / hz
 			if ticks % every == 0:
@@ -138,7 +148,7 @@ func _path(how: String, from: Vector3, legs: Array, wanted: int, every := 1, in_
 				card_s = float(ticks) / hz
 	var label := "%d Hz %s" % [hz, how]
 	t.eq(label, chosen, [] if wanted < 0 else [IDS[wanted]])
-	if wanted >= 0 and card_s >= 0.0 and not how.begins_with("back between"):
+	if wanted >= 0 and card_s >= 0.0 and not how.begins_with("back between") and not "round and into" in how:
 		t.check(label + ": the arch had been seen, and its bar go up", card_s >= RewardGates.READY_S and up_s >= 0.0 and card_s - up_s >= RewardGates.BAR_LIFT_S - 6.0 / hz * 1.01, "bar %.2f s, card %.2f s" % [up_s, card_s])
 	gates.free()
 
