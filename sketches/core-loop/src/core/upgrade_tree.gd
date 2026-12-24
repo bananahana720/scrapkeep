@@ -10,6 +10,7 @@ const Kest := preload("res://src/core/trees/kest.gd")
 const Tarn := preload("res://src/core/trees/tarn.gd")
 const Tally := preload("res://src/core/trees/tally.gd")
 const Cannon := preload("res://src/core/trees/cannon.gd")
+const CraftTurns := preload("res://src/core/craft_turns.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const Sticky := preload("res://src/combat/sticky.gd")
@@ -36,6 +37,16 @@ const NAME_WORDS := 3
 const EFFECT_WORDS := 8
 
 const KNOBS := {
+	"throw_poles": {"default": false}, "mount_pass": {"default": false},
+	"sprint_through": {"default": false}, "sprint_feed": {"default": false},
+	"blast_ride": {"default": false}, "sticky_wait": {"default": false},
+	"clamp_carry": {"default": false}, "claw_leap": {"default": false},
+	"plate_ride": {"default": false}, "plate_track": {"default": false},
+	"lane_kick": {"default": false}, "lane_load": {"default": false},
+	"tie_crash": {"default": false}, "tie_pin": {"default": false},
+	"live_fence": {"default": false}, "storm_drum": {"default": false},
+	"ride_wire": {"default": false}, "call_home": {"default": false},
+	"yard_poles": {"default": false}, "be_storm": {"default": false},
 	"splice_width": {"default": 1.0}, "splice_pulses": {"default": 0},
 	"splice_ground": {"default": false}, "splice_refund": {"default": 0.0},
 	"mount_reach": {"default": 1.0}, "grapple_fling": {"default": 0.0}, "air_charge": {"default": 1.0},
@@ -79,10 +90,13 @@ const ACTIONS := {
 
 var class_id := ""
 var picks: Array[String] = []
+var turns: Array[String] = []
+var turns_allowed := 0
 var allowed := 0
 var max_depth := DEPTHS
 var world_one := false
 var late_offer := false
+var replaying := false
 var events
 
 var _knobs := {}
@@ -323,6 +337,8 @@ func reset(for_class: String) -> void:
 	class_id = for_class
 	picks.clear()
 	allowed = 0
+	turns.clear()
+	turns_allowed = 0
 	_late_skipped = false
 	_resolve()
 
@@ -331,12 +347,58 @@ func open_checkpoint() -> void:
 	if allowed >= max_depth or class_id == "":
 		return
 	allowed += 1
-	if pending():
+	if _path_pending() and not turn_pending():
 		var depth := picks.size() + 1
 		events_emit("tree_offered", [class_id, depth, offered(class_id, depth).map(func(n): return n["id"])])
 
 
+# Opens the turns a pilot has earned on reaching this world. A turn is offered before any
+# upgrade that waits. Returns true when it opened one.
+func open_turns(world: int, at_door := false) -> bool:
+	var due := CraftTurns.due(class_id, world, CraftTurns.ROWS, at_door)
+	if due <= turns_allowed:
+		return false
+	turns_allowed = due
+	_offer_next()
+	return true
+
+
+func restore_turns(saved: Array) -> void:
+	turns.clear()
+	for id in saved:
+		if not CraftTurns.pair(class_id, turns.size() + 1).any(func(n): return n["id"] == id):
+			break
+		turns.append(String(id))
+	turns_allowed = turns.size()
+	_resolve()
+	for id in turns:
+		picked.emit(CraftTurns.node(class_id, id))
+
+
+func chain_cap() -> int:
+	return CraftTurns.chain_cap(turns.size())
+
+
+func turn_pending() -> bool:
+	return turns.size() < turns_allowed
+
+
 func pending() -> bool:
+	return turn_pending() or _path_pending()
+
+
+# What the open choice is called in offered(), pick cards and the tree_offered fact: the depth
+# of the next upgrade, or minus the number of the turn.
+func next_depth() -> int:
+	return -(turns.size() + 1) if turn_pending() else picks.size() + 1
+
+
+func _offer_next() -> void:
+	if pending():
+		events_emit("tree_offered", [class_id, next_depth(), offered(class_id, next_depth()).map(func(n): return n["id"])])
+
+
+func _path_pending() -> bool:
 	return picks.size() < allowed and picks.size() < max_depth and not nodes(class_id, world_one).is_empty()
 
 
@@ -359,7 +421,7 @@ func late_item() -> Dictionary:
 
 
 func skip() -> bool:
-	if not pending() or picks.size() + 1 != DEPTHS or late_item().is_empty():
+	if turn_pending() or not _path_pending() or picks.size() + 1 != DEPTHS or late_item().is_empty():
 		return false
 	_late_skipped = true
 	events_emit("tree_offered", [class_id, DEPTHS, offered(class_id, DEPTHS).map(func(n): return n["id"])])
@@ -375,6 +437,8 @@ func late_skipped() -> bool:
 
 
 func offered(for_class: String, depth: int) -> Array:
+	if depth < 0:
+		return CraftTurns.pair(class_id, -depth) if for_class == class_id and turn_pending() and depth == next_depth() else []
 	if for_class != class_id or depth < 1 or depth > max_depth or depth > picks.size() + 1:
 		return []
 	var list := nodes(for_class, world_one)
@@ -391,7 +455,7 @@ func offered(for_class: String, depth: int) -> Array:
 	return pair.map(func(i): return list[i])
 
 
-func _pair_indices(for_class: String, list: Array, depth: int) -> Array:
+func _pair_indices(for_class: String, list: Array, depth: int, held_turns: Array = turns) -> Array:
 	var pair := [0, 1]
 	if depth > 1:
 		pair = children_of(index_of(for_class, picks[depth - 2], world_one))
@@ -399,6 +463,23 @@ func _pair_indices(for_class: String, list: Array, depth: int) -> Array:
 		pair = _retained_pair(for_class, list, depth)
 	if not _pair_fits(pair, list, depth):
 		return []
+	return _living_pair(list, pair, depth, CraftTurns.dead(for_class, held_turns))
+
+
+# A turn can make an upgrade useless. The nearest one of the same depth takes its place.
+func _living_pair(list: Array, pair: Array, depth: int, dead: Array) -> Array:
+	for side in pair.size():
+		if not list[pair[side]]["id"] in dead:
+			continue
+		var best := -1
+		for i in list.size():
+			var id: String = list[i]["id"]
+			if depth_of(i) != depth or i in pair or id in dead or id in picks:
+				continue
+			if best < 0 or absi(i - pair[side]) < absi(best - pair[side]):
+				best = i
+		if best >= 0:
+			pair[side] = best
 	return pair
 
 
@@ -440,18 +521,43 @@ func _retained_pair(for_class: String, list: Array, depth: int) -> Array:
 
 
 func pick(node_id: String) -> bool:
-	if not pending():
+	if turn_pending():
+		return _take_turn(node_id)
+	if not _path_pending():
 		return false
 	var depth := picks.size() + 1
-	if not offered(class_id, depth).any(func(n): return n["id"] == node_id):
+	if not offered(class_id, depth).any(func(n): return n["id"] == node_id) and not _was_offered(node_id, depth):
 		return false
 	picks.append(node_id)
 	_resolve()
 	picked.emit(node(class_id, node_id, world_one))
 	events_emit("tree_picked", [class_id, node_id, depth])
-	if pending():
-		events_emit("tree_offered", [class_id, depth + 1, offered(class_id, depth + 1).map(func(n): return n["id"])])
+	_offer_next()
 	return true
+
+
+func _take_turn(node_id: String) -> bool:
+	var depth := next_depth()
+	if not offered(class_id, depth).any(func(n): return n["id"] == node_id):
+		return false
+	turns.append(node_id)
+	_resolve()
+	picked.emit(CraftTurns.node(class_id, node_id))
+	events_emit("tree_picked", [class_id, node_id, depth])
+	_offer_next()
+	return true
+
+
+# A saved run replays its picks with its turns already taken. A pick made before a turn was
+# offered from the pair as it stood then.
+func _was_offered(node_id: String, depth: int) -> bool:
+	if not replaying:
+		return false
+	var list := nodes(class_id, world_one)
+	for n in turns.size():
+		if _pair_indices(class_id, list, depth, turns.slice(0, n)).any(func(i): return list[i]["id"] == node_id):
+			return true
+	return false
 
 
 func path() -> Array[String]:
@@ -503,8 +609,8 @@ func _resolve() -> void:
 	_procs = []
 	_patterns = {}
 	_tags = []
-	for id in picks:
-		var n := node(class_id, id, world_one)
+	for id in picks + turns:
+		var n := CraftTurns.node(class_id, id) if id in turns else node(class_id, id, world_one)
 		if n.is_empty() and not world_one:
 			n = node(class_id, id, true)
 		for k in n.get("knob", {}):

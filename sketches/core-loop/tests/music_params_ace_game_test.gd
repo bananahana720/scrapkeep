@@ -5,6 +5,7 @@ const Game := preload("res://src/game.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const Music := preload("res://src/presentation/music_engine.gd")
 const Ace := preload("res://src/presentation/ace_sequencer.gd")
+const WardenMusic := preload("res://src/presentation/warden_music.gd")
 const Rows := preload("res://src/presentation/music_rows.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Bank := preload("res://src/presentation/sfx_bank.gd")
@@ -313,7 +314,10 @@ func _pair_to(transport, seq, until: int) -> void:
 		seq.render(n)
 
 
+# The joins every band makes by its manifest. A band with a row of its own rings out into the breath
+# and brings guests; warden_music_test plays those.
 func _warden_state_fixture(manifest_path: String, pending_parameters := false) -> void:
+	WardenMusic.stand_in = {"no row": {}}
 	var seq := Ace.new(manifest_path)
 	var committed := {"threat": 0.7, "approach": 0.0, "armour": 1.0}
 	seq.parameter_enabled = true
@@ -371,6 +375,7 @@ func _warden_state_fixture(manifest_path: String, pending_parameters := false) -
 		_seq_to(seq, parameter_at + 1)
 		t.eq("Warden pending snapshot commits at phrase", seq.parameters, pending_values)
 	var held := Ace.new(manifest_path)
+	WardenMusic.reset_for_tests()
 	held.parameter_enabled = true
 	held.parameters = committed.duplicate()
 	held.start_boss(0)

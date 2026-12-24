@@ -55,13 +55,14 @@ func ids() -> Array:
 	return _taken.keys()
 
 
+# The document is a copy down to the last list: a worker reads it while the game goes on.
 func to_doc() -> Dictionary:
 	var now := {}
 	for id in _readers:
 		if (_readers[id] as Callable).is_valid():
 			var value: Variant = _readers[id].call()
 			now[id] = _kept.get(id) if value == null else value
-	return {"schema": SCHEMA, "taken": _taken.duplicate(true), "kept": now}
+	return {"schema": SCHEMA, "taken": _taken.duplicate(true), "kept": now.duplicate(true)}
 
 
 static func fits(doc: Variant) -> bool:

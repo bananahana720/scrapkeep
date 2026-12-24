@@ -5,12 +5,12 @@ const Intent := preload("res://src/movement/intent.gd")
 const Cards := preload("res://src/core/trees/world_one_cards.gd")
 const WordFxWord := preload("res://src/presentation/world_fx/world_fx_word.gd")
 const Push := preload("res://tests/workshop/push.gd")
-const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 
 # The kit pick a first-timer can read (PF-01, PF-10, PF-30):
 #   - copy: no sentence appears on two world-one cards, none of the old jargon lines survives, and
 #     every card's first sentence is within the word budget;
-#   - one kit lands in its socket. A deal before the HUD and a skipped pair get one brief receipt;
+#   - one kit lands in its socket: its place pulses once, with no word, also for the very first pick, whose tool
+#     joins the row at that moment. A skipped pair gets a receipt;
 #   - while a pick card is up in the middle of a fight, the prize shows and the hit
 #     word, the synergy callout, the toast row and Moss's line behind it do not. Fight cues return
 #     on release. Coaching, Moss and new equipment wait for the kit confirmation to clear;
@@ -117,13 +117,16 @@ func _process(_delta: float) -> bool:
 					"card 0 taken %s, card 1 taken %s, screen still up %s" % [cards[0].is_taken(), cards[1].is_taken(), _ws.pick.visible])
 				_report("a2 no toast while the pick is up", _game.hud.toast_texts().is_empty() and _ws.pick.visible, "toasts %s" % [_game.hud.toast_texts()])
 				_name = name_of
+				_slot = String(cards[0].node.key)
 				_next("brief")
 		"brief":
 			if _wait >= SETTLE and _ws.pick.visible and _wait < 600:
 				return false
 			if _wait >= SETTLE:
 				var toasts: Array = _game.hud.toast_texts()
-				_report("a2 kit named once after the pick is gone", not _ws.pick.visible and toasts == [_name + " taken"], "toast %s for %s, pick visible %s" % [toasts, _name, _ws.pick.visible])
+				_report("a2 the first kit goes to its socket without a word", not _ws.pick.visible and toasts.is_empty()
+					and _slot != "" and _game.hud.ability_bar.fitted_slot() == _slot,
+					"toast %s for %s, slot '%s', fitted '%s'" % [toasts, _name, _slot, _game.hud.ability_bar.fitted_slot()])
 				Push.key(root, KEY_D)
 				Push.key(root, KEY_ENTER)
 				_report("the core applies with the starting kit", _game.run.start_pick.get("taken") == "core" and _game.run.bonus_cores == 1, str(_game.run.start_pick))
@@ -131,27 +134,20 @@ func _process(_delta: float) -> bool:
 		"stage_card":
 			if _wait == 8:
 				var hud = _game.hud
-				_report("Drive is visible on release while the stage name holds the kit toast",
-					hud.launch_card.showing() and hud.kit_confirming() and hud.first_steps.is_visible_in_tree()
-					and "roll" in hud.first_steps.shown_ids() and not hud.key_glyphs.is_visible_in_tree(),
-					"Drive %s, visible %s, toast %s" % [hud.first_steps.shown_ids(), hud.first_steps.is_visible_in_tree(), hud.toast_texts()])
+				_report("no lesson, key or line comes up beside the pulse",
+					hud.launch_card.showing() and hud.ability_bar.fitted_slot() == _slot
+					and hud.first_steps.shown_ids().is_empty() and not hud.key_glyphs.is_visible_in_tree() and hud.toast_texts().is_empty(),
+					"fitted '%s', lessons %s, toast %s" % [hud.ability_bar.fitted_slot(), hud.first_steps.shown_ids(), hud.toast_texts()])
 			if _game.hud.launch_card.showing() and _wait < 1500:
 				return false
 			if not _after_card:
 				_after_card = true
 				return false
-			var left: float = float(_game.hud._toast.get("left", 0.0))
-			var lines := _shop_lines()
-			_report("the kit keeps the nearby price but defers the sales pitch",
-				lines == PackedStringArray(["Arc Coil", "68 cogs"]), str(lines))
-			_report("a distant vendor stays off the pilot during a kit confirmation", _shop_lines(18.0).is_empty(), "")
-			_report("t2 the brief receipt starts after the stage card", _game.hud.toast_texts() == [_name + " taken"] and left > 0.85 and left <= 1.1,
-				"toasts %s, %.2f s left after %d frames" % [_game.hud.toast_texts(), left, _wait])
 			_next("t_expire")
 		"t_expire":
-			if not _game.hud.toast_texts().is_empty() and _wait < 900:
+			if _game.hud.kit_confirming() and _wait < 900:
 				return false
-			_report("t3 the kit toast then expires", _game.hud.toast_texts().is_empty(), "toasts %s after %d frames" % [_game.hud.toast_texts(), _wait])
+			_report("t3 the pulse has ended by itself, and no line about the kit follows the stage name", not _game.hud.kit_confirming() and _game.hud.toast_texts().is_empty(), "toasts %s after %d frames" % [_game.hud.toast_texts(), _wait])
 			_next("fight")
 		"fight":
 			if _wait == SETTLE:
@@ -225,10 +221,6 @@ func _process(_delta: float) -> bool:
 				"toasts %s, Moss %s, Drive %s, prompts %s, objective %s" % [hud.toast_texts(), _ws.bubble.showing(),
 					hud.first_steps.is_visible_in_tree(), hud.key_glyphs.is_visible_in_tree(), hud.objective_rect()])
 			hud.first_steps.step(hud.first_steps.DRIVE_LEAD + 0.05)
-			var lines := _shop_lines()
-			_report("the offer returns when confirmation and Drive clear",
-				lines == PackedStringArray(["Arc Coil", "Slams spark", "68 cogs"]), str(lines))
-			_report("the distant vendor returns as a short sign", _shop_lines(18.0) == PackedStringArray(["Arc Coil"]), "")
 			hud.drop_toast("Next find")
 			_next("next_find")
 		"next_find":
@@ -317,20 +309,6 @@ func _process(_delta: float) -> bool:
 			_finish()
 			return true
 	return false
-
-
-func _shop_lines(distance := 0.0) -> PackedStringArray:
-	var post := Node3D.new()
-	_game.add_child(post)
-	post.global_position = _game.player.shown_position() - _game.camera.cam.global_basis.z * distance
-	var sign := WorldPrompt.new()
-	post.add_child(sign)
-	sign.attach(post, Vector3.ZERO, 60.0)
-	sign.set_parts("Arc Coil", "Slams spark\n68 cogs", "obj_fabricator")
-	_game.hud.place_prompts(root.get_visible_rect().size, true)
-	var lines := sign.drawn_words()
-	post.free()
-	return lines
 
 
 func _quiet_kit() -> bool:

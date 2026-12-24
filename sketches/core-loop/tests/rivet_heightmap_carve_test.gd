@@ -32,6 +32,14 @@ func _run() -> void:
 			on_sphere = on_sphere and is_equal_approx(vertex.length(), sphere.radius)
 			bounds = bounds.expand(vertex)
 	t.check("Rivet carves spherical obstacles at their physics radius", on_sphere and bounds.size.is_equal_approx(Vector3.ONE * sphere.radius * 2.0))
+	var pole := CapsuleShape3D.new()
+	pole.radius = 0.5
+	pole.height = 36.0
+	var round_box := AABB()
+	for face in SectorCarver.collider_faces(pole):
+		for vertex in face:
+			round_box = round_box.expand(vertex)
+	t.check("a rivet reads a round pole at its physics width and height", is_equal_approx(round_box.size.x, 1.0) and is_equal_approx(round_box.size.y, 36.0), str(round_box))
 	_check_unit_parity()
 	_check_rotated_and_multitile()
 	_check_hole_collar_parity()

@@ -189,7 +189,7 @@
    "loader": "src/world/park/park_recipes.gd",
    "provenance": {
     "recipe": "tools/blender/park/flume_works.py",
-    "note": "Procedural, authored in this repository from Blender bmesh solids; no external mesh. timber crib pier or wall, squared courses with recessed rock fill and iron drift pins. Collider identical to the grey box it replaces."
+    "note": "Procedural, authored in this repository from Blender bmesh solids; no external mesh. timber crib pier, crosswise timbers with rock fill and iron straps with worn cream holds. Collider is the pier's box with one top corner broken off in steps, plus one body behind each built-out cell of its long faces."
    }
   },
   {
@@ -225,7 +225,7 @@
    "loader": "src/world/park/park_recipes.gd",
    "provenance": {
     "recipe": "tools/blender/park/flume_works.py",
-    "note": "Procedural, authored in this repository from Blender bmesh solids; no external mesh. timber crib pier or wall, squared courses with recessed rock fill and iron drift pins. Collider identical to the grey box it replaces."
+    "note": "Procedural, authored in this repository from Blender bmesh solids; no external mesh. timber crib pier, crosswise timbers with rock fill and iron straps with worn cream holds. Collider is the pier's box with one top corner broken off in steps, plus one body behind each built-out cell of its long faces."
    }
   },
   {
@@ -261,7 +261,7 @@
    "loader": "src/world/park/park_recipes.gd",
    "provenance": {
     "recipe": "tools/blender/park/flume_works.py",
-    "note": "Procedural, authored in this repository from Blender bmesh solids; no external mesh. timber crib pier or wall, squared courses with recessed rock fill and iron drift pins. Collider identical to the grey box it replaces."
+    "note": "Procedural, authored in this repository from Blender bmesh solids; no external mesh. timber crib pier, crosswise timbers with rock fill and iron straps with worn cream holds. Collider is the pier's box with one top corner broken off in steps, plus one body behind each built-out cell of its long faces."
    }
   },
   {
@@ -297,7 +297,7 @@
    "loader": "src/world/park/park_recipes.gd",
    "provenance": {
     "recipe": "tools/blender/park/flume_works.py",
-    "note": "Procedural, authored in this repository from Blender bmesh solids; no external mesh. timber crib pier or wall, squared courses with recessed rock fill and iron drift pins. Collider identical to the grey box it replaces."
+    "note": "Procedural, authored in this repository from Blender bmesh solids; no external mesh. timber crib pier, crosswise timbers with rock fill and iron straps with worn cream holds. Collider is the pier's plain box plus one body behind each built-out cell of its long faces."
    }
   },
   {
@@ -369,7 +369,7 @@
    "loader": "src/world/park/park_recipes.gd",
    "provenance": {
     "recipe": "tools/blender/park/flume_works.py",
-    "note": "Procedural, authored in this repository from Blender bmesh solids; no external mesh. timber crib pier or wall, squared courses with recessed rock fill and iron drift pins. Collider identical to the grey box it replaces."
+    "note": "Procedural, authored in this repository from Blender bmesh solids; no external mesh. timber crib pier, crosswise timbers with rock fill and iron straps with worn cream holds. Collider is the pier's plain box plus one body behind each built-out cell of its long faces."
    }
   },
   {

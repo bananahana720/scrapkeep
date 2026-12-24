@@ -57,7 +57,7 @@ func _initialize() -> void:
 		ball.material_override = Palette.solid(Palette.VERDIGRIS)
 		ball.position = Vector3(x, -0.4, 0.0)
 		world.add_child(ball)
-		var piece: Node3D = acc._piece(PIECES[i])
+		var piece: Node3D = acc.piece(PIECES[i])
 		piece.position = Vector3(0.0, 0.92, 0.0)
 		piece.rotation_degrees = Vector3(25.0, 0.0, 0.0)
 		ball.add_child(piece)

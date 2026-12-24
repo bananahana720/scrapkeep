@@ -36,6 +36,8 @@ var index := PackedInt32Array()
 
 ## How much daylight reaches this pile: 1 outdoors, little in a closed hall.
 var daylight := 1.0
+## 1 where the water on a ridden face covers the whole plate.
+var sheet := 0.0
 
 var _dice: RandomNumberGenerator
 
@@ -112,7 +114,7 @@ func point(p: Vector3, n: Vector3, along: Vector3, across: Vector3, uv: Vector2,
 ## A point of a face that balls or water run on: where it lies along the channel and across it, and `rub`, the lanes.
 func ridden(p: Vector3, n: Vector3, along: Vector3, across: Vector3, uv: Vector2, of: Vector2, look: Color, run: float,
 		aside: float, rub: Vector4) -> int:
-	for v: float in [run, aside, 1.0, 0.0]:
+	for v: float in [run, aside, 1.0, sheet]:
 		way.append(v)
 	for v: float in [rub.x, rub.y, rub.z, rub.w]:
 		lane.append(v)

@@ -64,6 +64,8 @@ var _ingredients: Array = []
 var _glyph_color := Palette.LEDGER_CREAM
 var _pictures: Array[String] = []
 var _started_ms := -1
+var _hushed_ms := 0
+var _quiet := false
 var _panel: PanelContainer
 var _icon: TextureRect
 var _kicker: Label
@@ -109,7 +111,7 @@ func _init() -> void:
 	_body.name = "Description"
 	_body.add_theme_font_size_override("font_size", WordBudget.CAPTION_MIN_PX)
 	_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_body.custom_minimum_size = Vector2(WIDTH - 90.0, 0.0)
+	_body.custom_minimum_size = Vector2(WIDTH - 92.0, 0.0)
 	_body.add_theme_color_override("font_color", CausePlate.QUIET)
 	_title.add_theme_color_override("font_color", Palette.LEDGER_CREAM)
 	column.add_child(_body)
@@ -217,6 +219,10 @@ func showing() -> bool:
 	return _started_ms >= 0
 
 
+func quiet(on: bool) -> void:
+	_quiet = on
+
+
 func queued() -> int:
 	return _queue.size()
 
@@ -267,7 +273,8 @@ func _mark_seen(key: String) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not showing() or _style_name == "banner":
+	# The press that answers a choice does not take away a find nobody can see behind it.
+	if not showing() or not visible or _style_name == "banner":
 		return
 	var pressed := false
 	if event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton:
@@ -288,7 +295,7 @@ func _apply_style(style: String, entry: Dictionary, kind: String) -> void:
 	_style_name = style
 	var card := style == "card"
 	_style.content_margin_top = 6 if card else 10
-	_style.content_margin_bottom = 6 if card else 12
+	_style.content_margin_bottom = 6 if card else 10
 	_body.add_theme_constant_override("line_spacing", -2 if card else 3)
 	_icon.visible = not card
 	_glyph.visible = card
@@ -297,7 +304,7 @@ func _apply_style(style: String, entry: Dictionary, kind: String) -> void:
 	_in_time = IN_TIME
 	_out_time = OUT_TIME
 	_panel.custom_minimum_size = Vector2(WIDTH, 0.0)
-	_body.custom_minimum_size = Vector2(WIDTH - 90.0, 0.0)
+	_body.custom_minimum_size = Vector2(WIDTH - 92.0, 0.0)
 	_body.max_lines_visible = -1
 	_body.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	_title.add_theme_font_size_override("font_size", 24)
@@ -315,8 +322,9 @@ func _apply_style(style: String, entry: Dictionary, kind: String) -> void:
 		_glyph_color = row["color"]
 
 
+# What is found while a choice is open waits in the queue, without a sound.
 func show_next() -> void:
-	if _queue.is_empty():
+	if _queue.is_empty() or _quiet:
 		return
 	var head: Array = _queue[0]
 	if head[4] == "auto" and _was_seen(head[6]):
@@ -340,7 +348,7 @@ func show_next() -> void:
 	_equipment = EquipmentAtlas.for_id(id)
 	_ingredients = ingredients(id) if _equipment != null and style == "card" else []
 	_pictures = []
-	if clue_of.is_valid() and _ingredients.is_empty():
+	if style == "card" and clue_of.is_valid() and _ingredients.is_empty():
 		_pictures.assign(CluePictures.pair(String(clue_of.call(id))))
 	_icon.texture = _equipment if _equipment != null else CodexStyle.icon(item[1], item[7])
 	if _equipment != null and style == "banner":
@@ -355,7 +363,7 @@ func show_next() -> void:
 	_panel.accessibility_name = "%s. %s" % [_kicker.text, item[0]]
 	_title.text = item[0]
 	_body.text = item[2]
-	# The pictures say it. The sentence waits in the logbook.
+	# On the card the pictures say it, and the sentence waits in the logbook. The small banner draws none.
 	_body.visible = item[2] != "" and _pictures.is_empty() and not (style == "card" and _ingredients.size() == 2)
 	if _style_name == "card":
 		_hold = card_hold(item[2]) if _body.visible else HOLD
@@ -373,6 +381,15 @@ func show_next() -> void:
 
 
 func _process(_delta: float) -> void:
+	# An open choice has the screen to itself. What was up is read afterwards, for as long as it had left.
+	if _quiet:
+		if visible:
+			visible = false
+			_hushed_ms = int(now_ms.call())
+		return
+	if showing() and not visible:
+		visible = true
+		_started_ms += int(now_ms.call()) - _hushed_ms
 	if _started_ms < 0:
 		show_next()
 		return

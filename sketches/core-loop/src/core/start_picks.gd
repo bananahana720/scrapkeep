@@ -10,20 +10,20 @@ const KINDS := ["part", "cogs", "core"]
 const START_COGS := 60
 const SOURCE := "start_pick"
 const EFFECT_WORDS := 6
-const COGS_EFFECT := "Spend at scrap stations"
+const COGS_EFFECT := "Ram racks to spend them"
 const CORE_EFFECT := "Rarer parts this stage"
 
 const LISTS := {
-	"pylon_engineer": [{"do": "part", "part": "chain_arc"}, {"do": "part", "part": "hot_rivets"},
+	"pylon_engineer": [{"do": "part", "part": "chain_arc"}, {"do": "part", "part": "focus_lens"},
 		{"do": "part", "part": "long_barrel"}, {"do": "part", "part": "rivet_plating"},
 		{"do": "cogs"}, {"do": "core"}],
-	"runner_gunner": [{"do": "part", "part": "loose_trigger"}, {"do": "part", "part": "double_feed"},
-		{"do": "part", "part": "focus_lens"}, {"do": "part", "part": "hot_rivets"},
+	"runner_gunner": [{"do": "part", "part": "loose_trigger"}, {"do": "part", "part": "long_barrel"},
+		{"do": "part", "part": "focus_lens"}, {"do": "part", "part": "slag_rounds"},
 		{"do": "cogs"}, {"do": "core"}],
 	"demolitions_caster": [{"do": "part", "part": "slag_rounds"}, {"do": "part", "part": "cross_split"},
-		{"do": "part", "part": "hot_rivets"}, {"do": "part", "part": "magnet_spool"},
+		{"do": "part", "part": "focus_lens"}, {"do": "part", "part": "magnet_spool"},
 		{"do": "cogs"}, {"do": "core"}],
-	"tarn": [{"do": "part", "part": "rivet_plating"}, {"do": "part", "part": "hot_rivets"},
+	"tarn": [{"do": "part", "part": "rivet_plating"}, {"do": "part", "part": "long_barrel"},
 		{"do": "part", "part": "slag_rounds"}, {"do": "part", "part": "magnet_spool"},
 		{"do": "cogs"}, {"do": "core"}],
 	"tally": [{"do": "part", "part": "chain_arc"}, {"do": "part", "part": "loose_trigger"},
@@ -71,7 +71,8 @@ static func row(pilot: String, id: String) -> Dictionary:
 	for r in list_for(pilot):
 		if r["id"] == id:
 			return r
-	return {}
+	# A park may hold a part ready that is not on this pilot's own list.
+	return _resolve({"do": "part", "part": id}) if Parts.has(id) else {}
 
 
 static func _resolve(spec: Dictionary) -> Dictionary:

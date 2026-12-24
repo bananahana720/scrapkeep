@@ -20,6 +20,10 @@ const ARC_RISE := 9.0
 const KNOCK_SECONDS := 1.0
 const FALL_ACCEL_FRACTION := 0.6
 const CLIMB_SECONDS := 2.0
+# A hand pulled down by a delivery lies this long before it climbs back.
+const LIE_SECONDS := 0.7
+# The share of the climb that only goes up.
+const CLIMB_UP_FIRST := 0.4
 const BOWL_DROP := 30.0
 const MARK_M := 9.0
 const RIM_M := 126.0
@@ -67,6 +71,10 @@ var waits := false
 var _relay := false
 var _departed := -1
 var _hub := Vector3.ZERO
+# With one piece left the hand flees to its last stand, behind the posts in perch_offsets. It never hops on from there.
+var _posts := 0
+# Where the next delivery pulls it down to, or INF: it falls straight down and only out of the air.
+var _pull := Vector3.INF
 
 
 func mount_offset(warden, clock: float) -> Vector3:
@@ -84,10 +92,12 @@ func mount_offset(warden, clock: float) -> Vector3:
 	return _offset
 
 
-func start_relay(warden, center: Vector3) -> void:
+func start_relay(warden, center: Vector3, stand: Vector3) -> void:
 	_hub = _flat(center)
 	if not _ready:
 		_read(warden)
+	_posts = perch_offsets.size()
+	perch_offsets.append(stand - warden.home)
 	_waiting = false
 	perch_clock = _cycle - FIRST_HOP_S
 
@@ -115,11 +125,20 @@ static func _clear(at: Vector3, safe: Vector3, radius: float) -> Vector3:
 
 
 func crossing(hand) -> Vector3:
-	if hand.chunks_left() > 2:
+	if hand.chunks_left() > 2 or last_stand():
 		return Vector3.INF
 	# The gap and the post are 45 m apart. A second nine-metre disk
 	# leaves two metres clear at both ends of the straight route.
 	return _hub + (_flat(hand.home + perch_offsets[perch]) - _hub).normalized() * 19.5
+
+
+# Named before the delivery: the place on the ground, in the world, where the hand comes down.
+func pull_down_to(warden, at: Vector3) -> void:
+	_pull = at - warden.home
+
+
+func last_stand() -> bool:
+	return _relay and _posts > 0 and perch == _posts
 
 
 func strike_ground(hand, ring, cross_mark = null) -> void:
@@ -128,7 +147,9 @@ func strike_ground(hand, ring, cross_mark = null) -> void:
 	if is_instance_valid(cross_mark):
 		lightning_at.emit(cross_mark.center)
 	if ring.contains(ball) or (is_instance_valid(cross_mark) and cross_mark.contains(ball)):
+		hand.landed_attack = "pulse"
 		hand.deal_big_hit(Vector3.UP * 4.0)
+		hand.landed_attack = ""
 
 
 func charge_allowed(warden) -> bool:
@@ -174,13 +195,18 @@ func on_stagger(warden, open: bool) -> void:
 	if _mounting == "under_island":
 		_falter_target = 1.0 if open else 0.0
 	elif _mounting == "spires":
-		if open and (phase == "flight" or phase == "climb"):
-			var floor_y := maxf(floor_offset, _ground_offset(warden, _offset))
-			_begin("knocked", _offset, Vector3(_offset.x, floor_y, _offset.z))
+		if open and (phase == "flight" or phase == "climb" or (_pull.is_finite() and phase == "perched")):
+			var under := _pull if _pull.is_finite() else _offset
+			_pull = Vector3.INF
+			under.y = maxf(floor_offset, _ground_offset(warden, under))
+			_begin("knocked", _offset, under)
 			attack_cue.emit("knock_down", KNOCK_SECONDS)
 		elif not open and (phase == "knocked" or phase == "down"):
-			_target_perch = _nearest_perch(_offset)
+			# Back to the post it was torn from, not to the one it came down by.
+			_target_perch = _nearest_perch(_from)
 			_begin("climb", _offset, perch_offsets[_target_perch])
+			if _relay:
+				_phase_t = -LIE_SECONDS
 
 
 func _read(warden) -> void:
@@ -271,10 +297,14 @@ func _spires(warden, delta: float) -> Vector3:
 		perch_clock += delta
 	match phase:
 		"perched":
-			if perch_clock + 0.000001 >= _cycle and not _charging and not staggered:
+			var last: bool = _posts > 0 and warden.chunks_left() == 1
+			if perch_clock + 0.000001 >= (FIRST_HOP_S if last and not last_stand() else _cycle) and not _charging and not staggered:
+				if last_stand():
+					perch_clock = 0.0
+					return perch_offsets[perch]
 				# The broken hand doubles back for the second delivery.
 				var reverse: bool = _relay and warden.chunks_left() == 3
-				var to := posmod(perch + (-1 if reverse else 1), perch_offsets.size())
+				var to := _posts if last else posmod(perch + (-1 if reverse else 1), _posts if _posts > 0 else perch_offsets.size())
 				_departed = perch
 				took_off.emit(perch, to)
 				_target_perch = to
@@ -299,17 +329,24 @@ func _spires(warden, delta: float) -> Vector3:
 			# Even the 39 m drop from the apex lands at 55.7 m/s.
 			var ramp := minf(s, FALL_ACCEL_FRACTION)
 			var distance := 0.5 * ramp * ramp / FALL_ACCEL_FRACTION + (s - ramp)
-			return _from.lerp(_to, distance / (1.0 - 0.5 * FALL_ACCEL_FRACTION))
+			return _by_way_of(1.0 - (1.0 - s) * (1.0 - s), distance / (1.0 - 0.5 * FALL_ACCEL_FRACTION))
 		"down":
 			return _to
 		"climb":
 			_phase_t += delta
 			var s := clampf(_phase_t / CLIMB_SECONDS, 0.0, 1.0)
 			if s >= 1.0:
-				perch_clock = 0.0
+				perch_clock = _cycle - FIRST_HOP_S if _relay and warden.chunks_left() > 1 else 0.0
 				return _land()
-			return _from.lerp(_to, smoothstep(0.0, 1.0, s))
+			return _by_way_of(smoothstep(CLIMB_UP_FIRST, 1.0, s), smoothstep(0.0, 1.0, s))
 	return _offset
+
+
+# He is off the ball's line before he is low, and high again before he crosses it on the way back.
+func _by_way_of(across: float, height: float) -> Vector3:
+	var at := _from.lerp(_to, across)
+	at.y = lerpf(_from.y, _to.y, height)
+	return at
 
 
 func _begin(next: String, from: Vector3, to: Vector3) -> void:
@@ -328,7 +365,7 @@ func _land() -> Vector3:
 
 func _nearest_perch(offset: Vector3) -> int:
 	var best := 0
-	for i in perch_offsets.size():
+	for i in _posts if _posts > 0 else perch_offsets.size():
 		if _flat(offset - perch_offsets[i]).length() < _flat(offset - perch_offsets[best]).length():
 			best = i
 	return best

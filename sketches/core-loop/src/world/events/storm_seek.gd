@@ -65,6 +65,7 @@ func step(delta: float, parent: Node, ground: Callable, ball: Vector3, radius: f
 		hazard.warn_floor = 0.0
 		tell = 0.0
 	hazard.commit_annulus("storm_seek", Threat.Type.INSTANT, at, Vector2(0.0, radius), REACH_M, tell, LIVE_S)
+	hazard.tall = true  # The bolt comes down from the sky.
 	parent.add_child(hazard)
 	_pending = hazard
 	tells += 1

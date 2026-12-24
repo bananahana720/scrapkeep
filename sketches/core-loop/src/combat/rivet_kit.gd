@@ -14,6 +14,7 @@ const Palette := preload("res://src/core/palette.gd")
 const Indicator := preload("res://src/movement/indicator.gd")
 const TerrainFaces := preload("res://src/combat/terrain_faces.gd")
 const SectorCarver := preload("res://src/combat/sector_carver.gd")
+const CutterBlade := preload("res://src/combat/cutter_blade.gd")
 const DamageDoor := preload("res://src/combat/damage_door.gd")
 const ChainState := preload("res://src/combat/chain.gd")
 const MOVING_GROUP := "park_row_moving"
@@ -30,6 +31,7 @@ const SHRUG_HITS := 30
 const CUTTER_CARD_CUTS := 3
 const PIN_WINDOW := 1.5
 const ARROW_LENGTH := 6.0
+const BLADE_RAYS := 32
 
 class VolumeIndicator extends Indicator:
 	var scar_mesh := ArrayMesh.new()
@@ -156,6 +158,7 @@ class VolumeIndicator extends Indicator:
 
 
 var volume_indicator: VolumeIndicator
+var blade: CutterBlade
 var combat
 var ctx
 var pulses: Array = []
@@ -237,6 +240,9 @@ func setup(owner) -> void:
 	ctx = owner.ctx
 	volume_indicator = VolumeIndicator.new()
 	add_child(volume_indicator)
+	blade = CutterBlade.new()
+	blade.ball_at = func() -> Vector3: return ctx.player.shown_position()
+	add_child(blade)
 	process_physics_priority = 10
 	ctx.events.run_started.connect(func(_pilot: String):
 		_shrugs = 0
@@ -395,7 +401,7 @@ func map_rails() -> Array:
 			_cached_rails = RideRail.extract_map_rails(ctx.terrain.map())
 	if _extra_rails.is_empty():
 		return _cached_rails
-	return _cached_rails + _extra_rails
+	return _cached_rails + _extra_rails.filter(func(rail: Dictionary) -> bool: return rail.get("clear", true))
 
 
 func set_extra_rails(rails: Array) -> void:
@@ -715,18 +721,29 @@ func _draw_shape(layer: String, shape: Dictionary) -> void:
 
 func _draw_beam(index: int, beam: Dictionary) -> void:
 	beam_shapes.append(beam)
-	ctx.player.indicator.set_shape("rivet_beam_%d" % index, beam)
-	combat.effects.arc(beam["origin"], beam["endpoint"], ctx.player.class_color())
+	blade.beam("rivet_beam_%d" % index, beam, index > 0)
+
+
+# Where the blade ends on its way across a sector: at its reach, or on the world that stops it.
+func _sweep_blade(layer: String, shape: Dictionary) -> void:
+	var ends: Array = []
+	for i in BLADE_RAYS + 1:
+		var way := (shape["direction"] as Vector3).rotated(shape["up"], lerpf(-1.0, 1.0, float(i) / BLADE_RAYS) * float(shape["half_angle"]))
+		var line := _commit_beam(shape["origin"], way, shape["length"], 0.0)
+		ends.append({"to": line["endpoint"], "normal": line["cover"][1]} if line.has("cover") else {"to": line["endpoint"]})
+	blade.sweep(layer, shape, ends)
 
 
 func _clear_beams() -> void:
 	for i in Weapons.PRISM_BEAMS:
-		ctx.player.indicator.clear("rivet_beam_%d" % i)
+		blade.release("rivet_beam_%d" % i)
 	beam_shapes = []
 
 
 func _beam_hit(enemy: Node3D, damage: float, from: Vector3) -> void:
 	_cut[enemy.get_instance_id()] = true
+	var toward := (from - enemy.global_position).normalized()
+	blade.touch(enemy.global_position + toward * combat.enemy_hull(enemy), toward)
 	if _warden(enemy):
 		combat.apply_ult_hit(enemy, "runner", damage, from, false)
 	elif _boss(enemy):
@@ -850,7 +867,7 @@ func _land_cut(shape: Dictionary, at: Vector3, heft: float) -> int:
 	for enemy in select(shape):
 		_beam_hit(enemy, Weapons.FULL_CUT_DAMAGE * heft, at)
 		hits += 1
-	_draw_shape("rivet_scar", shape)
+	_sweep_blade("rivet_scar", shape)
 	_scar_left = Weapons.FULL_CUT_SCAR
 	return hits
 
@@ -887,7 +904,7 @@ func landing(id: String, at: Vector3, heft: float, chain: float) -> Array:
 	last_landing = late
 	var result: Array = [0, 0.0, "late"]
 	if _shade_late(late, landing_work(bool(late["level"]))):
-		result = _breach(_late_shape(late), at, heading, reach, pins, damage)
+		result = _breach(id, _late_shape(late), at, heading, reach, pins, damage)
 	else:
 		_late.append(late)
 	var ride = combat.ultimate.flight_ride() if combat.ultimate != null else null
@@ -909,7 +926,7 @@ func landing(id: String, at: Vector3, heft: float, chain: float) -> Array:
 	return result
 
 
-func _breach(shape: Dictionary, at: Vector3, heading: Vector3, reach: float, pins: float, damage: float) -> Array:
+func _breach(id: String, shape: Dictionary, at: Vector3, heading: Vector3, reach: float, pins: float, damage: float) -> Array:
 	carve_stats["breach_hits"] += 1
 	var hits := 0
 	var dealt := 0.0
@@ -924,7 +941,10 @@ func _breach(shape: Dictionary, at: Vector3, heading: Vector3, reach: float, pin
 			combat.apply_kit_hit(enemy, "slam", slam_force(damage), heading, {"knock": Ultimate.LANDING_KNOCK * falloff * pins, "source": "special", "impact": "slam"})
 			dealt += damage
 		hits += 1
-	_draw_shape("rivet_breach", shape)
+	if id in BEAM_PIECES:
+		_sweep_blade("rivet_breach", shape)
+	else:
+		_draw_shape("rivet_breach", shape)
 	_scar_left = maxf(_scar_left, Weapons.FULL_CUT_SCAR)
 	return [hits, dealt]
 
@@ -1018,7 +1038,7 @@ func _step_late(now := Engine.get_physics_frames()) -> void:
 				late["carved"] = now
 	while not _late.is_empty() and _late[0].has("result") and now >= int(_late[0]["due"]) and now > int(_late[0].get("carved", -1)):
 		var late: Dictionary = _late.pop_front()
-		var result := _breach(_late_shape(late), late["at"], late["heading"], late["reach"], late["pins"], late["damage"])
+		var result := _breach(late["id"], _late_shape(late), late["at"], late["heading"], late["reach"], late["pins"], late["damage"])
 		if combat.ultimate != null:
 			combat.ultimate.report_landing(late["record"], late["id"], late["at"], result)
 
@@ -1036,7 +1056,8 @@ func _step_piece(delta: float) -> void:
 	if _scar_left > 0.0:
 		_scar_left -= delta
 		if _scar_left <= 0.0:
-			volume_indicator.clear("rivet_scar")
+			blade.release("rivet_scar")
+			blade.release("rivet_breach")
 			volume_indicator.clear("rivet_breach")
 	if _piece != "juggernaut_drive" or combat.ultimate == null or combat.ultimate.phase() != Ultimate.FLIGHT:
 		return
@@ -1185,6 +1206,12 @@ func _warm_volume_materials() -> void:
 		iv.extra_cull_margin = 16384.0
 		iv.material_override = Indicator.material(aim)
 		holder.add_child(iv)
+	var blade_iv := MeshInstance3D.new()
+	blade_iv.mesh = tri
+	blade_iv.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	blade_iv.extra_cull_margin = 16384.0
+	blade_iv.material_override = CutterBlade.material()
+	holder.add_child(blade_iv)
 	var raw_iv := MeshInstance3D.new()
 	raw_iv.mesh = tri
 	raw_iv.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1463,6 +1490,7 @@ func _clear() -> void:
 	_clear_piece()
 	_scar_left = 0.0
 	if ctx != null:
-		for layer in ["rivet_line", "rivet_arrival", "rivet_haul", "rivet_rail", "rivet_scar", "rivet_breach", "rivet_wave", "rivet_ram"]:
+		blade.clear()
+		for layer in ["rivet_line", "rivet_arrival", "rivet_haul", "rivet_rail", "rivet_breach", "rivet_wave", "rivet_ram"]:
 			ctx.player.indicator.clear(layer)
 			volume_indicator.clear(layer)

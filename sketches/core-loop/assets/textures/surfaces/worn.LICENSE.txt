@@ -1,0 +1,11 @@
+worn_ah.webp and worn_nr.webp
+Layer 0: Poly Haven texture "green_metal_rust", https://polyhaven.com/a/green_metal_rust
+Layer 1: Poly Haven texture "metal_plate_02", https://polyhaven.com/a/metal_plate_02
+Layer 2: Poly Haven texture "rusty_metal_04", https://polyhaven.com/a/rusty_metal_04
+Layer 3: Poly Haven texture "rust_coarse_01", https://polyhaven.com/a/rust_coarse_01
+Layer 4: Poly Haven texture "rusty_metal_05", https://polyhaven.com/a/rusty_metal_05
+Layer 5: Poly Haven texture "brown_leather", https://polyhaven.com/a/brown_leather
+Layer 6: Poly Haven texture "denim_fabric", https://polyhaven.com/a/denim_fabric
+Layer 7: Poly Haven texture "rough_wood", https://polyhaven.com/a/rough_wood
+Licence: CC0 1.0 Universal (public domain dedication), https://polyhaven.com/license
+Transforms: 2K maps, 1024 pixels a side, packed by tools/pack_surfaces.py. Colour times 0.45 + 0.55 ambient occlusion, height stretched to full range into alpha, roughness into the alpha of the OpenGL normal, WebP.

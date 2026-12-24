@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Director := preload("res://src/world/event_director.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const Schema := preload("res://src/world/park/park_schema.gd")
 const ROOT := "res://src/world/park/"
 
@@ -28,6 +29,8 @@ func _initialize() -> void:
 		_all_combinations(read.data)
 		_stepped_facts(read.data)
 	_adversarial_route()
+	_check("a park of a run needs its events", not ParkDefs.DEFS.any(func(def: Dictionary) -> bool: return _may_be_quiet(def.map))
+		and not _may_be_quiet("park_nobody_listed"), "")
 	print("park_routes_test coverage: stages=%d combinations=%d facts=%d" % [stages.size(), _combinations, _facts])
 	print("park_routes_test: PASS" if _failures == 0 else "park_routes_test: FAIL")
 	quit(0 if _failures == 0 else 1)
@@ -133,8 +136,14 @@ func _stepped_facts(park: Dictionary) -> void:
 		_check("toe_vents_wake announces, starts and lands", announced.has("toe_vents_wake")
 			and started.has("toe_vents_wake") and landing_world.has("toe_vents_wake") and land_hooks.has("toe_vents_wake"),
 			"announced=%s started=%s landed=%s land_hooks=%s" % [announced.keys(), started.keys(), landing_world.keys(), land_hooks])
-	_check(park.map + " route after every event fact", bad.is_empty() and missing.is_empty() and not started.is_empty(),
+	var quiet: bool = park.event_rows.is_empty() and _may_be_quiet(park.map)
+	_check(park.map + " route after every event fact", bad.is_empty() and missing.is_empty() and (quiet or not started.is_empty()),
 		"starts=%s missing=%s disconnected=%s" % [started.keys(), missing, bad])
+
+
+# Only a park no run reaches yet may stand without events.
+func _may_be_quiet(map: String) -> bool:
+	return ParkDefs.ALL.any(func(def: Dictionary) -> bool: return def.map == map and not def.get("in_run", true))
 
 
 func _observe(f: Dictionary, park: Dictionary, live: Dictionary, started: Dictionary, bad: Array) -> void:

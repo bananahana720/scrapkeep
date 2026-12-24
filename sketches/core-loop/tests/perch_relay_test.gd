@@ -3,7 +3,9 @@ extends SceneTree
 const Hand := preload("res://src/combat/warden.gd")
 const Relay := preload("res://src/world/events/perch_relay.gd")
 const Strike := preload("res://src/world/events/carried_strike.gd")
+const Habits := preload("res://src/combat/habits.gd")
 const Schema := preload("res://src/world/park/park_schema.gd")
+const Recipes := preload("res://src/world/park/park_recipes.gd")
 const T := preload("res://tests/support/t.gd")
 
 var t := T.new("perch_relay_test")
@@ -20,8 +22,34 @@ class Roller extends Node3D:
 		return at
 
 
+# The great spire, in the four pieces the last hit needs.
 class Rows extends Node3D:
 	var landmark := Node3D.new()
+
+	func _init() -> void:
+		for part in ["foot", "left", "right", "crack", "detail2"]:
+			var piece := Node3D.new()
+			piece.name = "landmark_spire_" + part
+			landmark.add_child(piece)
+			piece.owner = landmark
+		add_child(landmark)
+
+	func part(id: String) -> Node3D:
+		return landmark.get_node("landmark_spire_" + id)
+
+
+# Notes the tricks a fight reports. Nobody hears its events, and the player has no habit yet.
+class Fleet:
+	var found := []
+	var ctx = null
+	var habits := Habits.new()
+	var _events := preload("res://src/core/game_events.gd").new()
+
+	func events():
+		return _events
+
+	func discover(id: String, _at: Vector3) -> void:
+		found.append(id)
 
 
 # Combat receives a height sampler. Only the relay has the stage map.
@@ -32,20 +60,32 @@ class Ground:
 
 class Bowl extends Ground:
 	var beacon := Vector2(0, 470)
+	var gate_slots: Array[Dictionary] = [{"at": Vector2(0, 574)}]
 
 	func map():
 		return self
 
 
+# The run's flow holds the beacon that stands there. The map's `beacon` is only its place.
+class Flow:
+	var warden
+	var beacon := Node3D.new()
+
+	func stage() -> int:
+		return 6
+
+	func in_stage() -> bool:
+		return true
+
+
 class Summit extends Bowl:
 	var events := preload("res://src/core/game_events.gd").new()
 	var ctx = self
-	var flow = self
+	var flow := Flow.new()
 	var run = self
 	var terrain = self
 	var contraptions := {}
 	var destructibles = null
-	var warden
 	var player
 	var loose := false
 
@@ -63,6 +103,16 @@ class Summit extends Bowl:
 
 	func warden_chunk_loose() -> bool:
 		return loose
+
+
+# Paint near the chase camera goes away: by its distance fade, or by a shader that discards what chase_cut() names.
+func _clears_near_view(paint: Material) -> bool:
+	if paint is ShaderMaterial:
+		var notes := RegEx.create_from_string("//[^\\n]*|/\\*[\\s\\S]*?\\*/")
+		var cut := RegEx.create_from_string("if\\s*\\([^;{}]*(?<![!\\w])chase_cut\\s*\\([^;{}]*\\)\\s*\\{?\\s*discard\\s*;")
+		return paint.shader != null and cut.search(notes.sub(paint.shader.code, "", true)) != null
+	return paint is BaseMaterial3D and paint.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER \
+			and paint.distance_fade_min_distance >= 5.0
 
 
 func _initialize() -> void:
@@ -99,7 +149,8 @@ func _meters(row: Dictionary, hz: int) -> void:
 		var hand := Hand.new()
 		arena.add_child(hand)
 		hand.setup(roller, Ground.new(), arena, func(): return true, 1.0, spec)
-		world.warden = hand
+		world.flow.warden = hand
+		arena.add_child(world.flow.beacon)
 		world.player = roller
 		world.loose = broken
 		arena.add_child(world.events)
@@ -118,6 +169,8 @@ func _meters(row: Dictionary, hz: int) -> void:
 			field._physics_process(1.0 / hz)
 		t.check("a crew in the way never takes the bolt %d" % hz, field.carry.seconds_left() > 8.8, str(field.carry.seconds_left()))
 		world.events.enemy_struck.emit(hand, "ram", 30)
+		hand.mount_driver.mount_offset(hand, 30.0)
+		field._physics_process(1.0 / hz)
 		t.check("direct contact delivers once %d" % hz, hand.chunks_left() == left - 1
 			and field.carry.seconds_left() == 0.0)
 		arena.free()
@@ -146,15 +199,20 @@ func _fight(row: Dictionary, hz: int) -> void:
 	mind.mount_offset(hand, 30.0)
 	t.check("wait for arrival", mind.phase == "perched" and mind.perch_clock == 0.0)
 	var rows := Rows.new()
-	rows.add_child(rows.landmark)
 	arena.add_child(rows)
+	rows.landmark.position = Vector3(0, 128, 470)
+	var mast := Node3D.new()
+	arena.add_child(mast)
+	relay.inside_foot = mast
 	relay.start(hand, carry, bowl, rows)
-	t.check("intact stone is narrow during the fight", rows.landmark.scale.x * 50.0 <= 8.1)
+	t.check("the bolt shows the hit: no word or number over it", hand.has_meta(preload("res://src/boss/boss_rules.gd").QUIET_HITS))
+	t.check("the climbed spire stands whole at the start", rows.landmark.is_visible_in_tree() and rows.landmark.scale == Vector3.ONE and rows.part("foot").visible)
+	t.check("its 15 m foot leaves every way between two posts free", [[0, 1], [1, 2], [2, 0]].all(func(way):
+		var from := _foot(spec, way[0])
+		var to := _foot(spec, way[1])
+		return Geometry3D.get_closest_point_to_segment(Vector3(0, 128, 470), from, to).distance_to(Vector3(0, 128, 470)) > 15.0 + 5.0))
 	var stone := relay.find_children("Spire", "MeshInstance3D", true, false)
-	if t.check("two sculpted faces replace the climb landmark", stone.size() == 2 and not rows.landmark.visible):
-		var left: AABB = stone[0].global_transform * stone[0].get_aabb()
-		var right: AABB = stone[1].global_transform * stone[1].get_aabb()
-		t.check("the stone closes on the centreline", is_zero_approx(left.end.x) and is_zero_approx(right.position.x))
+	t.check("the lane's stone waits unseen", stone.size() == 4 and stone.all(func(piece): return not piece.is_visible_in_tree()))
 	roller.at = Vector3(0, 129, 400)
 	roller.travel = Vector3.RIGHT * 20.0
 	t.check("teaching mark stays put", mind.aim(hand) == Vector3(0, 0, 400))
@@ -187,8 +245,23 @@ func _fight(row: Dictionary, hz: int) -> void:
 	relay.step(dt, b + Vector3.UP * 24)
 	relay.step(dt, b + Vector3.LEFT * 14.1)
 	t.check("no delivery above or beyond ring", hand.chunks_left() == 4)
+	var fleet := Fleet.new()
+	hand.fleet = fleet
 	relay.step(dt, b + Vector3.LEFT * 14.0)
-	t.check("perched spend loses one", hand.hp == 1050 and carry.seconds_left() == 0)
+	hand.fleet = null
+	fleet.events().free()
+	t.check("the trick is found once, with the delivery %d" % hz, fleet.found == ["bolt_home"], str(fleet.found))
+	t.check("the delivery tears the hand off its post", mind.phase == "knocked" and carry.seconds_left() == 0)
+	var pulled: Vector3 = hand.home + mind.mount_offset(hand, 43.0)
+	var ahead := pulled - (b + Vector3.LEFT * 14.0)
+	t.check("it comes down ahead of the ball, beside its line and clear of the spire", ahead.x > 20.0 and absf(ahead.z) > hand.RADIUS + 1.0
+			and pulled.y < 128.0 + 3.0 and Vector2(pulled.x, pulled.z - 470.0).length() > 15.0 + hand.RADIUS, str(ahead))
+	relay.step(dt, b)
+	t.check("perched spend loses one", hand.hp == 1050 and hand.chunks_left() == 3)
+	mind.mount_offset(hand, 43.6)
+	t.check("it lies in sight before it climbs", mind.phase == "climb" and is_equal_approx((hand.home + mind.mount_offset(hand, 43.6)).y, pulled.y))
+	mind.mount_offset(hand, 45.8)
+	t.check("and climbs back to the post it was torn from", mind.phase == "perched" and mind.perch == 1)
 	roller.at = Vector3(0, 129, 400)
 	t.check("two fully warned shots fit the perch", hand.pulse_rest() >= 1.0 and hand.pulse_rest() < opening_rest \
 			and 2 * mind.MARK_S + hand.pulse_rest() + mind.FLIGHT_SECONDS < 8)
@@ -199,17 +272,17 @@ func _fight(row: Dictionary, hz: int) -> void:
 	for foot in [a, b]:
 		roller.at = foot
 		t.check("no strike on a foot", (mind.aim(hand) - Vector3(foot.x, 0, foot.z)).length() > 14 + mind.MARK_M)
-	mind.mount_offset(hand, 46.0)
+	mind.mount_offset(hand, 48.4)
 	t.check("first chunk reverses the next hop", relay.destination == a)
 	relay.step(dt, b)
-	mind.mount_offset(hand, 47.5)
+	mind.mount_offset(hand, 49.9)
 	relay.step(dt, relay.destination)
 	t.check("airborne delivery falls first", mind.phase == "knocked" and hand.hp == 1050)
-	var crash: Vector3 = mind.mount_offset(hand, 48.5)
+	var crash: Vector3 = mind.mount_offset(hand, 50.9)
 	relay.step(dt, a)
 	t.check("floor impact removes second", crash.y < -20 and hand.hp == 700 and mind.phase == "climb")
-	mind.mount_offset(hand, 50.5)
-	mind.mount_offset(hand, 58.5)
+	mind.mount_offset(hand, 53.7)
+	mind.mount_offset(hand, 56.3)
 	t.check("roll split instead of climbing", relay.source == Vector3(0, 128, 470))
 	for side in [-1, 1]:
 		var flank := Vector3(side * 17.1, 129, 470 + side)
@@ -224,9 +297,22 @@ func _fight(row: Dictionary, hz: int) -> void:
 		t.check("turn in once clear", relay.guide(mouth) == relay.source)
 	relay.step(dt, relay.source)
 	t.check("gap gives a charge", carry.seconds_left() == 9.0)
-	t.check("the same two faces open clear of the gap", stone.size() == 2 and stone.all(func(piece):
-		var box: AABB = piece.global_transform * piece.get_aabb()
-		return piece.is_visible_in_tree() and (box.end.x <= -relay.GAP or box.position.x >= relay.GAP)))
+	var faces := stone.filter(func(piece): return piece.is_visible_in_tree())
+	# Overhead the feet spread and meet. As high as a ball gets in there, every point of them is beside the lane.
+	var nearest := func(low: float, high: float) -> float:
+		var beside := INF
+		for piece: MeshInstance3D in faces:
+			for i in piece.mesh.get_surface_count():
+				for point: Vector3 in piece.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+					var at: Vector3 = piece.global_transform * point
+					if at.y >= 128.0 + low and at.y <= 128.0 + high:
+						beside = minf(beside, absf(at.x))
+		return beside
+	t.check("two faces open clear of the gap", faces.size() == 2 and nearest.call(-2.0, 10.0) >= relay.GAP - 0.001, "%.2f" % nearest.call(-2.0, 10.0))
+	t.check("and carry the spire over it", nearest.call(34.0, 40.0) < 1.0, "%.2f" % nearest.call(34.0, 40.0))
+	t.check("what stood inside the foot leaves the lane", not mast.visible)
+	t.check("only the foot gives way, the spire above it stays", not rows.part("foot").visible and not rows.part("detail2").visible and rows.part("left").is_visible_in_tree()
+			and rows.part("right").is_visible_in_tree())
 	var hub := Vector3(0, 0, 470)
 	roller.at = relay.source
 	t.check("no strike in gap", mind.aim(hand).distance_to(hub) > 8 + mind.MARK_M)
@@ -238,8 +324,8 @@ func _fight(row: Dictionary, hz: int) -> void:
 	carry.spend()
 	t.check("a crew spend retires the pickup", not relay.target().is_finite())
 	relay.step(dt, relay.source)
-	mind.mount_offset(hand, 62.5)
-	mind.mount_offset(hand, 66.5)
+	mind.mount_offset(hand, 60.3)
+	mind.mount_offset(hand, 64.3)
 	t.check("the next hop restores the pickup", relay.target() == relay.source)
 	relay.step(dt, relay.source)
 	var safe := true
@@ -249,42 +335,62 @@ func _fight(row: Dictionary, hz: int) -> void:
 		counts[piece.name] = counts.get(piece.name, 0) + 1
 		safe = safe and piece.mesh.get_surface_count() > 0
 		for i in piece.mesh.get_surface_count():
-			var paint := piece.get_active_material(i) as BaseMaterial3D
-			safe = safe and paint != null and paint.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER \
-					and paint.distance_fade_min_distance >= 5.0
+			safe = safe and _clears_near_view(piece.get_active_material(i))
 	t.check("three copper cages and lamps", counts.get(&"Cage") == 3 and counts.get(&"Lamp") == 3)
-	t.check("four sails per foot and two at the gap", counts.get(&"Sail") == 14 and counts.get(&"Bulbs") == 14 and counts.get(&"Frame") == 14)
-	t.check("two stone halves with road fasteners", counts.get(&"Spire") == 2 and counts.get(&"Detail") == 2)
+	t.check("four arrows per bolt place and two at the gap", counts.get(&"Bulbs") == 18 and counts.get(&"Frame") == 18)
+	t.check("two stone halves and the two halves of the road", counts.get(&"Spire") == 4 and counts.get(&"Detail") == 4)
 	t.check("rings and spire clear the near view", safe and pieces.size() >= 5)
+	for body in ["", "// if (chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }", "bool near = chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy);"]:
+		var bare := ShaderMaterial.new()
+		bare.shader = Shader.new()
+		bare.shader.code = "shader_type spatial;\n#include \"res://assets/shaders/chase_clearance.gdshaderinc\"\nvoid fragment() {\n%s\n}\n" % body
+		t.check("planted: a shader that never cuts does not clear the near view", not _clears_near_view(bare))
 	var hits := []
 	hand.hit_player.connect(func(_amount, shove): hits.append([shove, hand.big_scale]))
+	var lost := 0
 	for tick in hz * 10:
 		if carry.tick_fuse(dt):
+			lost += 1
 			relay.expire()
-	t.check("fuse counts once as marked damage", hits == [[Vector3.UP * 4, 1.0]])
-	mind.mount_offset(hand, 70.5)
-	mind.mount_offset(hand, 74.5)
+	t.check("a lost bolt costs time, no health, also after the first hit", lost == 1 and hand.chunks_left() < 4 and hits.is_empty() and carry.live(),
+			"%d lost, %d pieces, %s" % [lost, hand.chunks_left(), hits])
+	mind.mount_offset(hand, 68.3)
+	mind.mount_offset(hand, 72.3)
 	relay.step(dt, relay.source)
-	mind.mount_offset(hand, 78.5)
+	mind.mount_offset(hand, 76.3)
 	relay.step(dt, relay.destination)
-	t.check("one chunk for the airborne finish", hand.chunks_left() == 1)
-	mind.mount_offset(hand, 82.5)
+	mind.mount_offset(hand, 77.3)
+	relay.step(dt, b)
+	t.check("one chunk is left for the finish", hand.chunks_left() == 1)
+	mind.mount_offset(hand, 80.1)
+	mind.mount_offset(hand, 82.7)
+	t.check("the last bolt lies before the spire, on the line to the gates", relay.source == Vector3(0, 128, 400) and relay.destination == Vector3(0, 128, 470))
+	t.check("the way leads straight to it and straight on", hand.where_now() != null and relay.guide(Vector3(20, 129, 380)) == relay.source)
 	relay.step(dt, relay.source)
+	t.check("with the bolt the spire's lane is the goal", relay.guide(relay.source) == relay.destination)
 	mind.mount_offset(hand, 85.0)
-	roller.at = relay.destination - Vector3.BACK * 14
+	mind.mount_offset(hand, 86.0)
+	t.check("the hand makes its last stand on the spire", mind.last_stand() and mind.phase == "perched" and not mind.crossing(hand).is_finite())
+	mind.mount_offset(hand, 95.0)
+	mind.mount_offset(hand, 96.0)
+	t.check("and never hops on from there", mind.last_stand() and mind.phase == "perched")
+	relay.step(dt, relay.destination + Vector3(relay.GAP + 1.0, 1, -10))
+	t.check("beside the lane nothing happens", hand.chunks_left() == 1 and carry.seconds_left() > 0.0)
+	roller.at = relay.destination - Vector3.BACK * relay.LANE_M
 	roller.travel = Vector3.BACK * 20
-	var stump := StaticBody3D.new()
-	var post_shape := CollisionShape3D.new()
-	var post_box := BoxShape3D.new()
-	post_box.size = Vector3(10, 24, 10)
-	post_shape.shape = post_box
-	stump.add_child(post_shape)
-	stump.set_meta("park_recipe", "anchor_hoodoo")
-	rows.add_child(stump)
-	stump.position = relay.destination
-	await _approach(roller.at, hand, relay, arena, hz, post_shape)
-	var road := relay.find_children("*", "StaticBody3D", true, false)
-	var open := road.size() == 2 and not stump.visible
+	# The park's own post, built as the game builds it.
+	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_crown.json"))
+	var foot := _foot(spec, 2)
+	var way_out: Dictionary = park.park_rows.filter(func(row): return row.id.begins_with("perch_spire_") and Vector2(row.at[0], row.at[1]) == Vector2(foot.x, foot.z)).front()
+	var stump := Recipes.place_row(way_out, rows, func(_x: float, _z: float) -> float: return foot.y)
+	var solids := _solids(stump)
+	t.check("(premise) the post in the way out is solid", solids > 0 and stump.global_position.is_equal_approx(foot), "%d at %s" % [solids, stump.global_position])
+	await _approach(roller.at, hand, relay, arena, hz, stump)
+	var solid := relay.find_children("*", "StaticBody3D", true, false).filter(func(piece): return piece.collision_layer == 1)
+	var road := solid.filter(func(piece): return piece.basis.y.z > 0.5)
+	t.eq("both legs of the broken spire stop a ball again", solid.size() - road.size(), 2)
+	var open := road.size() == 2 and stump.basis.y.z > 0.99
+	t.check("both halves of the spire lean away from the lane", rows.part("left").basis.y.x < -0.15 and rows.part("right").basis.y.x > 0.15)
 	for half: StaticBody3D in road:
 		var toe := half.to_global(Vector3(0, -20, -7.5)) - roller.at
 		open = open and half.collision_layer == 1 and toe.z > 15 and toe.z < 60 and absf(toe.x) < 4.1 \
@@ -292,11 +398,16 @@ func _fight(row: Dictionary, hz: int) -> void:
 	t.check("road opens ahead of winner", open)
 	t.check("unseal clears the storm", not relay.active and carry.seconds_left() == 0)
 	relay.restore()
-	t.check("restore clears road and returns post", rows.landmark.visible and rows.landmark.scale == Vector3.ONE and stump.visible)
+	t.check("restore clears road and returns post", mast.visible and rows.part("foot").visible and rows.part("crack").visible
+			and rows.part("left").transform == Transform3D.IDENTITY and stump.basis.is_equal_approx(Basis.IDENTITY))
 	await physics_frame
-	t.check("restore returns the post collider", not post_shape.disabled)
+	t.eq("restore makes the post solid again", _solids(stump), solids)
 	relay.free()
 	arena.free()
+
+
+static func _solids(post: Node3D) -> int:
+	return Recipes.collider_shapes(post).filter(func(solid): return not solid.disabled and solid.body.collision_layer != 0).size()
 
 
 static func _foot(spec: Dictionary, post: int) -> Vector3:
@@ -339,6 +450,12 @@ func _calls(row: Dictionary, hz: int) -> void:
 		relay.called.connect(func(at: Vector3, _burnt): beats.append([clock[0], at]))
 		relay.step(dt, relay.source)
 		var post: Vector3 = relay.destination
+		var hoops := relay.find_children("*", "MeshInstance3D", true, false).filter(func(piece): return piece.mesh is TorusMesh)
+		var lit := func(): return hoops.filter(func(hoop): return hoop.is_visible_in_tree() and hoop.material_override.albedo_color != relay.COLD)
+		if held:
+			t.check("with the bolt only its post has a ring", hoops.filter(func(hoop): return hoop.is_visible_in_tree()).size() == 1
+					and lit.call().size() == 1 and lit.call()[0].global_position.distance_to(post) < 1.0)
+			t.check("and the goal line says carry", hand.guard_words == spec.guard_line)
 		var same := true
 		var tick := 0
 		var tops := {}
@@ -361,7 +478,9 @@ func _calls(row: Dictionary, hz: int) -> void:
 					and beats[-1][0] - beats[-2][0] < beats[1][0] - beats[0][0] and beats.all(func(beat): return beat[1] == post), str(beats.size()))
 			t.check("its arrows stamp", tops.size() >= 5)
 			relay.expire()
-			t.check("the first miss costs nothing and gives a new bolt", hits.is_empty() and carry.live() and relay.target() == relay.source)
+			t.check("a lost bolt puts the post's ring out and the line says fetch", hand.guard_words == spec.fetch_line and carry.burnt_out == 1
+					and lit.call().size() == 1 and lit.call()[0].global_position.distance_to(relay.source) < 1.0)
+			t.check("a miss costs no health and gives a new bolt", hits.is_empty() and carry.live() and relay.target() == relay.source)
 		arena.free()
 	t.check("the post stays the post while the ball carries", stays[true])
 	t.check("planted: a hand that hops on changes the post", not stays[false])
@@ -396,6 +515,9 @@ func _waits(row: Dictionary, hz: int) -> void:
 			relay.step(dt, relay.source)
 			mind.mount_offset(hand, 37.0)
 			relay.step(dt, relay.destination)
+			mind.mount_offset(hand, 38.0)
+			relay.step(dt, relay.source)
+			mind.mount_offset(hand, 40.8)
 			mind.mount_offset(hand, 45.0)
 			now = 45.0
 			t.check("one delivery and the next bolt %d" % hz, hand.chunks_left() == 3 and carry.live())
@@ -433,7 +555,7 @@ func _mark(hand, roller, bowl, arena, hz: int) -> void:
 	t.check("overlap only hits once", hits.size() == 1)
 
 
-func _approach(at: Vector3, hand, relay, arena, hz: int, post_shape: CollisionShape3D) -> void:
+func _approach(at: Vector3, hand, relay, arena, hz: int, post: Node3D) -> void:
 	var floor_body := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
@@ -455,7 +577,6 @@ func _approach(at: Vector3, hand, relay, arena, hz: int, post_shape: CollisionSh
 		await physics_frame
 		if player.shown_position().z >= at.z:
 			break
-	tuning.reset()
 	hand.target = player
 	var speed := player.planar_velocity().z
 	var mind = hand.mount_driver
@@ -463,15 +584,19 @@ func _approach(at: Vector3, hand, relay, arena, hz: int, post_shape: CollisionSh
 	relay.step(1.0 / hz, player.shown_position())
 	var peak := 0.0
 	var climb := INF
+	var slowest := INF
 	for tick in hz * 5:
 		if tick == 1:
-			t.check("winning post clears before impact", mind.phase == "knocked" and post_shape.disabled)
+			t.check("the post in the way out clears before impact", mind.phase == "knocked" and _solids(post) == 0, "%s, %d solid" % [mind.phase, _solids(post)])
 		if tick < hz:
-			mind.mount_offset(hand, 85.0 + float(tick + 1) / hz)
+			mind.mount_offset(hand, 96.0 + float(tick + 1) / hz)
 		relay.step(1.0 / hz, player.shown_position())
 		await physics_frame
+		if tick < 2 * hz:
+			slowest = minf(slowest, player.planar_velocity().z)
 		peak = maxf(peak, player.shown_position().y - at.y - 1.0)
 		if peak > 1.0:
 			climb = minf(climb, float(tick + 1) / hz)
 	print("ROAD %d Hz straight at %.2f m/s climbed 1 m after %.2f s, peak %.2f m" % [hz, speed, climb, peak])
+	t.check("the ball keeps its speed through the last hit %d" % hz, slowest > speed - 1.0, "%.1f of %.1f" % [slowest, speed])
 	t.check("ride the road hands straight at %d" % hz, absf(speed - 20.0) < 0.5 and climb <= 5.0 and peak > 4.0)

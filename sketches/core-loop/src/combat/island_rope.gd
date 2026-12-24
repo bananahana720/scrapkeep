@@ -1,0 +1,144 @@
+extends MeshInstance3D
+
+# One of the ropes that hold the mountain: undyed hemp in three thick strands, with tarred bands. It parts in one place.
+# Then one end lashes aside and drops, and the other springs up and hangs from the mountain.
+
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const Paint := preload("res://assets/shaders/island_rope.gdshader")
+const HEMP := "res://assets/textures/pbr/w1_mooring_rope_%s.png"
+const STEP := 2.0
+const SIDES := 12
+const STRANDS := 3
+# The middle of the picture is free this soon after the cut.
+const PART_RATE := 9.0
+const DROP_AFTER := 0.35
+const DROP_S := 1.7
+const RING_HZ := 0.85
+const RING_DIES := 0.8
+const SWAY_M := 9.0
+# A knock that does not part it runs up to the mountain in about a second. It is only drawn, and so small that the rope
+# is still where it looks.
+const SHIVER_M := 1.5
+const SHIVER_MPS := 95.0
+const SHIVER_S := 1.1
+
+var parted := false
+var shiver_m := SHIVER_M
+var _step := STEP
+var _paint := ShaderMaterial.new()
+var _length := 0.0
+var _foot := Vector3.ZERO
+var _head := Vector3.ZERO
+var _side := Vector3.RIGHT
+var _since := 0.0
+var _ringing := INF
+var _ring := Vector3.ZERO
+var _pluck := Vector3.ZERO
+var _shiver := Vector3.ZERO
+var _shivers := INF
+var _knocked_m := 0.0
+
+
+func build(foot: Vector3, head: Vector3) -> void:
+	_foot = foot
+	_head = head
+	_length = foot.distance_to(head)
+	_side = (head - foot).slide(Vector3.UP).normalized().cross(Vector3.UP)
+	_paint.shader = Paint
+	_paint.set_shader_parameter("foot", foot)
+	_paint.set_shader_parameter("head", head)
+	_paint.set_shader_parameter("cut_m", _length * 2.0)
+	_paint.set_shader_parameter("aside", _side)
+	_paint.set_shader_parameter("hemp", load(HEMP % "albedo"))
+	_paint.set_shader_parameter("relief", load(HEMP % "normal"))
+	_paint.set_shader_parameter("grain", load(HEMP % "roughness"))
+	mesh = _strands(_length, _step)
+	material_override = _paint
+	# Both loose ends stay inside this, wherever they whip.
+	custom_aabb = AABB(foot, Vector3.ZERO).expand(head).grow(_length * 0.9)
+
+
+static func _strands(length: float, step: float) -> ArrayMesh:
+	var rows := ceili(length / step) + 1
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var round_uv := PackedVector2Array()
+	var lay := PackedVector2Array()
+	var faces := PackedInt32Array()
+	for k in STRANDS:
+		var first := points.size()
+		for r in rows:
+			for i in SIDES + 1:
+				points.append(Vector3(0.0, minf(r * step, length), 0.0))
+				normals.append(Vector3.UP)
+				round_uv.append(Vector2(float(i) / SIDES, 0.0))
+				lay.append(Vector2(TAU * k / STRANDS, 0.0))
+		for r in rows - 1:
+			for i in SIDES:
+				var a := first + r * (SIDES + 1) + i
+				var b := a + SIDES + 1
+				faces.append_array([a, a + 1, b, b, a + 1, b + 1])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = round_uv
+	arrays[Mesh.ARRAY_TEX_UV2] = lay
+	arrays[Mesh.ARRAY_INDEX] = faces
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return out
+
+
+func bend(displacement: Vector3) -> void:
+	_pluck = displacement
+
+
+# The jerk that goes through a rope when another one parts.
+func jerk(displacement: Vector3) -> void:
+	_ring = displacement
+	_ringing = 0.0
+
+
+# Knocked at this height and not parted: a shiver runs up from there, to where it can be parted. Not for a player who
+# wants less motion.
+func shiver(at: Vector3, way: Vector3) -> void:
+	if MotionPrefs.reduced_motion:
+		return
+	_shiver = way * shiver_m
+	_shivers = 0.0
+	_knocked_m = clampf(inverse_lerp(_foot.y, _head.y, at.y), 0.0, 1.0) * _length
+
+
+# How far up the rope the shiver is, or -1.
+func shiver_at() -> float:
+	return _knocked_m + SHIVER_MPS * _shivers if _shivers < SHIVER_S else -1.0
+
+
+# Parts at this height. The lower end goes to the side the ball did not come through.
+func part(at: Vector3) -> void:
+	parted = true
+	_since = 0.0
+	var share := clampf(inverse_lerp(_foot.y, _head.y, at.y), 0.08, 0.92)
+	# In the middle of a ring of faces, so that the whole ring is left out.
+	_paint.set_shader_parameter("cut_m", floorf(share * _length / STEP) * STEP + STEP * 0.5)
+	var middle := _foot.lerp(_head, share)
+	_paint.set_shader_parameter("aside", _side if (at - middle).dot(_side) < 0.0 else -_side)
+
+
+func advance(delta: float) -> void:
+	var ring := Vector3.ZERO
+	if _ringing < 6.0:
+		_ringing += delta
+		ring = _ring * sin(TAU * RING_HZ * _ringing) * exp(-RING_DIES * _ringing)
+	_paint.set_shader_parameter("pluck", _pluck + ring)
+	if _shivers < SHIVER_S:
+		_shivers += delta
+		var throw := _shiver * smoothstep(0.0, 0.08, _shivers) * (1.0 - smoothstep(0.5 * SHIVER_S, SHIVER_S, _shivers))
+		_paint.set_shader_parameter("shiver", Vector4(throw.x, throw.y, throw.z, maxf(0.0, _knocked_m + SHIVER_MPS * _shivers)))
+	if not parted:
+		return
+	_since += delta
+	_paint.set_shader_parameter("open", 1.0 - exp(-PART_RATE * _since))
+	_paint.set_shader_parameter("fall", smoothstep(DROP_AFTER, DROP_AFTER + DROP_S, _since))
+	_paint.set_shader_parameter("sway", _side * SWAY_M * sin(TAU * 0.3 * _since) * exp(-0.25 * _since))

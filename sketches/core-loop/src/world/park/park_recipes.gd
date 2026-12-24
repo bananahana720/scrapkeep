@@ -7,6 +7,7 @@ const ShapeBounds := preload("res://src/core/shape_bounds.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
+const Flora := preload("res://src/world/flora.gd")
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 const Stamps := preload("res://src/world/park/park_stamps.gd")
 const LandmarkProxy := preload("res://src/presentation/landmark_proxy.gd")
@@ -14,6 +15,7 @@ const WardenMind := preload("res://src/combat/warden_mind.gd")
 const IsleRig := preload("res://src/world/park/isle_rig.gd")
 const DamRig := preload("res://src/world/park/dam_rig.gd")
 const HeadframeRig := preload("res://src/world/park/headframe_rig.gd")
+const CribSpill := preload("res://src/world/park/crib_spill.gd")
 const Footings := preload("res://src/world/park/footings.gd")
 
 const BUDGETS_PATH := "res://assets/asset_budgets.json"
@@ -94,7 +96,7 @@ const ROWS := {
 	"anchor_hoodoo": {"family": "anchors", "budget": "detail", "field_lod": {"slickrock": {"sides": 5, "end": 250.0, "fade": 40.0}, "hoodoo_field": {"end": 250.0, "fade": 40.0}}},
 	"anchor_basalt": {"family": "anchors", "budget": "detail"},
 	"anchor_timber": {"family": "anchors", "budget": "detail"},
-	"anchor_saguaro": {"family": "anchors", "budget": "detail", "field_lod": {"saguaro_stand": {"end": 250.0, "fade": 40.0}}},
+	"anchor_saguaro": {"family": "anchors", "budget": "detail", "plants": ["saguaro", "saguaro_two", "saguaro_dead"], "field_lod": {"saguaro_stand": {"end": 250.0, "fade": 40.0}}},
 	"anchor_cairn": {"family": "anchors", "budget": "detail"},
 	"ore_bin": {"family": "workings", "budget": "landform"},
 	"ore_bin_row": {"family": "workings", "budget": "landform"},
@@ -149,13 +151,6 @@ const ANCHOR_STAND_MIN_M := 60.0
 const ANCHOR_STAND_GAP_M := 12.0
 const ANCHOR_KITS := ["anchor_hoodoo", "anchor_basalt", "anchor_timber", "anchor_saguaro", "anchor_cairn"]
 const ANCHOR_VARIANTS := ["a", "b", "c"]
-const ANCHOR_VISUAL_OVERRIDES := {
-	"anchor_hoodoo": [
-		"res://assets/models/rubble/w1_spire_a.glb",
-		"res://assets/models/rubble/w1_spire_b.glb",
-		"res://assets/models/rubble/w1_spire_c.glb",
-	],
-}
 const OVER_GREYBOX := ["isle_adit_portal", "isle_tram_head", "isle_keel_rib", "isle_ride_wash_west", "isle_ride_fin_chute"]
 const ANCHOR_AUTHORED_M := 10.0
 const DROP_IN := "drop_in"
@@ -165,6 +160,7 @@ const TIP_SUFFIX := "_tip"
 
 static var _budgets := {}
 static var _origins := {}
+static var _classes := {}
 static var _origins_read := false
 static var _origins_lock := Mutex.new()
 static var _ends := {}
@@ -186,18 +182,44 @@ static func ranges(budget: String) -> Dictionary:
 	return _budgets["classes"].get(budget, {}).get("ranges", {})
 
 
+static func _read_registry_locked() -> void:
+	if _origins_read:
+		return
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(REGISTRY_PATH))
+	if parsed is Dictionary:
+		for a in parsed.get("assets", []):
+			if a is Dictionary and a.get("id") is String:
+				if a.get("origin") is String:
+					_origins[a["id"]] = a["origin"]
+				if a.get("class") is String:
+					_classes[a["id"]] = a["class"]
+	_origins_read = true
+
+
 static func origin(recipe: String) -> String:
 	_origins_lock.lock()
-	if not _origins_read:
-		var parsed = JSON.parse_string(FileAccess.get_file_as_string(REGISTRY_PATH))
-		if parsed is Dictionary:
-			for a in parsed.get("assets", []):
-				if a is Dictionary and a.get("id") is String and a.get("origin") is String:
-					_origins[a["id"]] = a["origin"]
-		_origins_read = true
+	_read_registry_locked()
 	var out := String(_origins.get(recipe, ORIGIN_CENTRE))
 	_origins_lock.unlock()
 	return out
+
+
+static func asset_class(recipe: String) -> String:
+	_origins_lock.lock()
+	_read_registry_locked()
+	var out := String(_classes.get(recipe, ""))
+	_origins_lock.unlock()
+	return out
+
+
+static func range_budget(row: Dictionary) -> String:
+	var row_budget := String(row.get("budget", "landform"))
+	if row_budget != "detail":
+		return row_budget
+	var row_end := float(ranges(row_budget).get("base_end", 0.0))
+	var reg_budget := asset_class(String(row.get("recipe", "")))
+	var reg_end := float(ranges(reg_budget).get("base_end", 0.0))
+	return reg_budget if row_end > 0.0 and reg_end > row_end else row_budget
 
 
 static func ride_frame(row: Dictionary) -> Dictionary:
@@ -545,7 +567,9 @@ static func place(row: Dictionary, parent: Node3D, ground := Callable(), publish
 		var line := _node(row, parent, ground)
 		var terminal := IndustrialKit.new().line(line, row, ground)
 		var term_dir := "res://assets/models/world_three/" if recipe.begins_with("hd_") else GLB_DIR
-		for scene: Node in _load(term_dir + recipe + ".glb"):
+		# A road ends where it ends: no shrunken copy of the recipe stands at the head of its rail.
+		var head: Array = [] if line.has_node("Road") else _load(term_dir + recipe + ".glb")
+		for scene: Node in head:
 			for view in _views(scene, line, null, terminal):
 				_range(view, 0, 260, 22)
 			scene.free()
@@ -710,7 +734,7 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 			node.set_meta("tile_fit", tiles)
 			node.set_meta("tile_count", tile["count"])
 			node.set_meta("tile_stretch", tile["stretch"])
-	var r :=ranges(String(row.get("budget", "landform")))
+	var r := ranges(range_budget(row))
 	var base_end := float(r.get("base_end", 0.0))
 	var footing := Footings.fit(row, node.transform, at_origin, tiles, ground, ridden)
 	if not footing.is_empty():
@@ -719,6 +743,10 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 		footing_view.set_meta(RecipeProps.META_FADE, true)
 		node.add_child(footing_view)
 		body.add_child(footing["shape"])
+	if CribSpill.RECIPES.has(String(row.get("recipe", ""))) and not (parts.get("base", []) as Array).is_empty():
+		var spill := CribSpill.view(row, node.transform, at_origin, col_faces(parts["base"][0]), ground)
+		if spill != null:
+			node.add_child(spill)
 	# A landmark swaps as one opaque object. Build the coarsest view first
 	# so its dependents go away first when the park unloads in reverse.
 	# A part that moves by itself swaps with its own coarser view, any other with the first view of that level.
@@ -738,6 +766,10 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 	for scene: Node in parts.get("base", []):
 		for f: Array in fits:
 			for view in _views(scene, node, body, f[0], baked, f[1]):
+				# The loose stones beside a road stay off where a drawn wall already stands in their place.
+				if row.get("no_levee", false) and String(view.name).ends_with("_levee"):
+					view.free()
+					continue
 				view.position.y += float(f[2])
 				if row.recipe == "net_deck" and view.name == "net_deck":
 					IndustrialKit.new().net_bollards(view, Rect2(-40, 0, 80, 80), 0.0)
@@ -1327,18 +1359,6 @@ static func anchor_paths(recipe: String) -> Array:
 	return ANCHOR_VARIANTS.map(func(v: String) -> String: return GLB_DIR + recipe + "_" + v + ".glb")
 
 
-static func has_anchor_visual_override(recipe: String) -> bool:
-	var paths_arr: Array = ANCHOR_VISUAL_OVERRIDES.get(recipe, [])
-	return not paths_arr.is_empty() and paths_arr.all(func(p: String) -> bool: return ResourceLoader.exists(p))
-
-
-static func _anchor_visual_path(recipe: String, variant: int) -> String:
-	if has_anchor_visual_override(recipe):
-		var paths_arr: Array = ANCHOR_VISUAL_OVERRIDES[recipe]
-		return String(paths_arr[variant % paths_arr.size()])
-	return anchor_paths(recipe)[variant]
-
-
 static func _add_shape(body: CollisionObject3D, shape: Shape3D, at: Transform3D) -> void:
 	var owner_id := body.create_shape_owner(body)
 	body.shape_owner_add_shape(owner_id, shape)
@@ -1447,7 +1467,7 @@ static func place_anchor_field(row: Dictionary, parent: Node3D, ground := Callab
 		var variant := (anchor_variant(row) + offset) % ANCHOR_VARIANTS.size()
 		var fit := anchor_fit_boxes(row, variant) if kit else []
 		var hulls := anchor_hulls(row, fit, variant) if not fit.is_empty() else []
-		var post := _anchor_mesh(_anchor_visual_path(recipe, variant), recipe) if kit else []
+		var post := _anchor_mesh(anchor_paths(recipe)[variant], recipe) if kit else []
 		variants.append({"fit": fit, "hulls": hulls, "boxes": {}, "post": post})
 	for k in posts.size():
 		var p: Vector2 = posts[k]
@@ -1489,11 +1509,16 @@ static func place_anchor_field(row: Dictionary, parent: Node3D, ground := Callab
 		material.albedo_color = GREYBOX_TINT
 		post_material = material
 	var dense_field := kit and xfs.size() > 24
+	# A few posts of a recipe that names its plants are drawn as those plants, close to and breakable.
+	var plants: Array = ROWS.get(recipe, {}).get("plants", [])
+	var planted := kit and not dense_field and not plants.is_empty()
+	if planted:
+		_plant_posts(node, row, plants, xfs, mixed)
 	# The outer slickrock fields have thousands of posts visible across the valley.
 	# Keep a closed silhouette with fewer facets beyond the near field, as far as the row says.
 	var lod: Dictionary = ROWS.get(recipe, {}).get("field_lod", {}).get(row.get("landform", ""), {})
 	var near := float(lod.get("near", ANCHOR_NEAR_END_M))
-	var cells := anchor_post_cells(xfs) if dense_field or mixed else {Vector2i.ZERO: xfs}
+	var cells := {} if planted else (anchor_post_cells(xfs) if dense_field or mixed else {Vector2i.ZERO: xfs})
 	var keys := cells.keys()
 	for cell: Vector2i in keys:
 		if kit:
@@ -1526,6 +1551,19 @@ static func place_anchor_field(row: Dictionary, parent: Node3D, ground := Callab
 	node.set_meta("anchor_kit", kit)
 	tag_cover(node, row)
 	return node
+
+
+# Each post as the plant of its variant, the same one its collider was fitted to.
+static func _plant_posts(node: Node3D, row: Dictionary, plants: Array, xfs: Array, mixed: bool) -> void:
+	var placed := {}
+	for k in xfs.size():
+		var offset := int(mixed and _small_post(xfs[k]))
+		var species: String = plants[(anchor_variant(row) + offset) % ANCHOR_VARIANTS.size()]
+		if not placed.has(species):
+			placed[species] = [] as Array[Transform3D]
+		placed[species].append(node.transform * (xfs[k] as Transform3D))
+	# The plants are kept in world space, where the ball is.
+	Flora.perch(node, placed).transform = node.transform.affine_inverse()
 
 
 static var _anchor_lod_cache: Dictionary = {}
@@ -1598,6 +1636,11 @@ static func _post_view(view_name: String, mesh: Mesh, material: Material, xfs: A
 
 static func _reset() -> void:
 	_anchor_lod_cache.clear()
+	_origins_lock.lock()
+	_origins.clear()
+	_classes.clear()
+	_origins_read = false
+	_origins_lock.unlock()
 
 
 static func _anchor_lod_mesh(source: Mesh, sides: int) -> ArrayMesh:

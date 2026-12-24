@@ -20,6 +20,10 @@ const PAD := 7.0
 const DPAD := {"pad_dl": Vector2.LEFT, "pad_du": Vector2.UP, "pad_dr": Vector2.RIGHT, "pad_dd": Vector2.DOWN}
 
 
+# A test hears of every cap that is drawn: on what, and which key.
+static var witness := Callable()
+
+
 static func is_mouse(key: String) -> bool:
 	return key in MOUSE
 
@@ -58,6 +62,8 @@ static func size_of(key: String, height := 24.0) -> Vector2:
 
 static func draw(canvas: CanvasItem, at: Vector2, key: String, color: Color, height := 24.0,
 		fill_color := Color(-1.0, 0.0, 0.0), border_color := Color(-1.0, 0.0, 0.0), plate: StyleBoxFlat = null) -> Rect2:
+	if witness.is_valid():
+		witness.call(canvas, key)
 	var size := size_of(key, height)
 	var rect := Rect2(at - size * 0.5, size)
 	if not is_mouse(key) and not DPAD.has(key):

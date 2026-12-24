@@ -57,7 +57,7 @@ func _setup(grip: String) -> Array:
 
 
 func _tick(kit, tuning, intent, state) -> void:
-	Augments._grapple(kit, tuning, intent, state, STEP)
+	Augments._grapple(kit, tuning, intent, Basis.IDENTITY, state, STEP)
 	state.transform.origin += state.linear_velocity * STEP
 
 

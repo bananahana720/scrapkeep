@@ -46,6 +46,11 @@ void fragment() {
 	float height = dot(gap, up);
 	float r2 = (dot(gap, gap) - height * height) * inverse_radius_sq;
 	vec3 shade = vec3(0.004, 0.002, 0.002) + bounce.rgb * (water ? 0.12 : 0.014);
+	// On dry ground the contact patch is a neutral dark: it keeps the brightness
+	// the ground bounces into it and none of the colour.
+	if (!water) {
+		shade = vec3(dot(shade, vec3(0.2126, 0.7152, 0.0722)));
+	}
 	float height_mask = 1.0 - smoothstep(0.08, 0.30, abs(height));
 	// Crisp dark grounded shadow core anchors weight directly under the shell, like a
 	// physical marble pressing into the track, with a tight soft penumbra around it.

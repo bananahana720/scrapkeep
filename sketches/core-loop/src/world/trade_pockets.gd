@@ -75,6 +75,8 @@ static func draw(mem: Dictionary, stage: int, rng: RandomNumberGenerator, full_h
 	var world := ParkDefs.world_of(stage)
 	if not Worlds.uses_world_one_rules(world):
 		var counters := Library.trade_ids(world)
+		if counters.is_empty():
+			return {}
 		id = counters[rng.randi_range(0, counters.size() - 1)]
 	elif family == "risk":
 		var roll := rng.randf()

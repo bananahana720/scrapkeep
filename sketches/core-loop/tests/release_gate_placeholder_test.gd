@@ -5,13 +5,14 @@ const StageDefs := preload("res://src/core/stage_defs.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const T := preload("res://tests/support/t.gd")
 const CodexEntries := preload("res://src/combat/codex_entries.gd")
+const BossCodex := preload("res://src/boss/codex_entries.gd")
 const PendingContent := preload("res://src/core/pending_content.gd")
 
 # The release gate for the default table. A row whose name contains "placeholder" is a
 # stage that cannot ship. While placeholders are expected this test reports each one as a
 # skip and passes; sketch-export runs it with SCRAPKEEP_RELEASE_GATE=1, which makes each
 # one a failure. Every other row's name must equal the title of its map. The same switch makes
-# owed content a failure: every id in CodexEntries.DETECTOR_PENDING, and every map in
+# owed content a failure: every id in the two DETECTOR_PENDING lists, and every map in
 # PendingContent.SIDE_CONTENT_PENDING that a non-placeholder default-table row still uses.
 
 var _t := T.new("release_gate_placeholder_test")
@@ -34,7 +35,7 @@ func _initialize() -> void:
 		else:
 			var title := str(terrain.maps[i].title)
 			_t.check("row %d name is its map title" % (i + 1), row_name == title, "name '%s' title '%s'" % [row_name, title])
-	for id in CodexEntries.DETECTOR_PENDING:
+	for id in CodexEntries.DETECTOR_PENDING + BossCodex.DETECTOR_PENDING:
 		_owed("detector pending: %s" % id, enforce)
 	for i in rows.size():
 		var map_id := str(rows[i].get("map", ""))

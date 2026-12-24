@@ -35,6 +35,9 @@ import common  # noqa: E402
 C_PUMP_IRON = (0.19, 0.27, 0.28)       # primary weathered dark blue-iron
 C_PUMP_IRON_LT = (0.28, 0.36, 0.37)    # lifted cast ribs, flanges & crown edges
 C_PUMP_IRON_DK = (0.12, 0.17, 0.18)    # recessed pockets, deep shoulders, foot body
+# Cream enamel: the pump is the palest thing in the drum, against orange rock and blue machines.
+C_ENAMEL = (0.96, 0.91, 0.78)
+C_ENAMEL_SHADE = (0.80, 0.72, 0.58)
 C_PUMP_PATCH = (0.27, 0.30, 0.33)      # mismatched repair plate / steel staple iron
 C_IRON_WORN = (0.68, 0.70, 0.70)       # scraped bare metal (teeth, lower lip, rack guides)
 C_OIL = (0.07, 0.08, 0.08)             # heavy dark oil streaks & grease drips

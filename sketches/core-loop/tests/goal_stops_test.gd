@@ -7,6 +7,8 @@ const ParkSchema := preload("res://src/world/park/park_schema.gd")
 # Where rock stands between the ball and the Warden, a park's layout names places one can roll to.
 # The goal lamp shows them in order. A stop once done stays done, also when the ball rolls back; a
 # ball that lands in a later box has done the earlier ones. A death or a new start begins again.
+#
+# PLANT --plant-no-rock -> [nor does rock before it change that], [nor another short look]
 
 const FIRST := {"at": [40, -300], "until": [20, -320, 60, -280]}
 const SECOND := {"at": [80, -200], "until": [60, -220, 100, -180], "mast": true}
@@ -57,10 +59,32 @@ func _roll_to(at: Vector2) -> void:
 		await physics_frame
 
 
+# Holds the ball where the camera sees the Warden for so long, with or without a wall in between. The eye
+# stands clear of the ground, so that nothing else is in the way.
+func _before_eyes(seconds: float, wall: Node3D) -> void:
+	var cam: Camera3D = _game.camera.cam
+	var warden: Node3D = _game.flow.warden
+	var point: Vector3 = warden.family_point_at()
+	var at := Vector3(point.x, point.y + 6.0, warden.global_position.z - float(warden.get_meta("sight_radius")) * 0.9)
+	for i in ceili(seconds * Engine.physics_ticks_per_second):
+		_game.player.reset_to(at)
+		_game.camera.snap(Vector3.BACK, -0.3)
+		if wall != null:
+			wall.global_position = cam.global_position + cam.global_position.direction_to(point) * 20.0
+		await physics_frame
+
+
 # The one place the goal marks point to.
 func _goal() -> Vector2:
 	var goals: Array = _game.hud.edge_markers.targets().filter(func(target): return target.kind == "warden_engaged")
 	return Vector2(goals[0].at.x, goals[0].at.z) if goals.size() == 1 else Vector2.INF
+
+
+# Where the goal mark leads without a stop: to the place the Warden names, or to the Warden.
+func _lead() -> Vector2:
+	var place = _game.flow.warden.where_now()
+	var at: Vector3 = place if place != null else _game.flow.warden.global_position
+	return Vector2(at.x, at.z)
 
 
 func _run() -> void:
@@ -96,7 +120,30 @@ func _run() -> void:
 	_t.eq("after a death the way begins again", _goal(), first)
 	await _roll_to(second)
 	var warden := Vector2(flow.warden.global_position.x, flow.warden.global_position.z)
-	_t.check("past the last stop the Warden is the goal", _goal().is_equal_approx(warden), str(_goal()))
+	_t.check("past the last stop the Warden is the goal", _goal().is_equal_approx(_lead()), str(_goal()))
+
+	# The lamp says the same as the eyes: a Warden in plain view is the goal, whatever stops are left.
+	flow.enter_stage(1, Vector3.ZERO, false)
+	_game.camera.snap(Vector3.FORWARD)
+	await _roll_to(warden + Vector2(0.0, -float(flow.warden.get_meta("sight_radius")) * 0.9))
+	_t.eq("near the Warden the stop is still the goal while it is not seen", _goal(), first)
+	var told: Array[int] = []
+	_game.events.warden_sighted.connect(func(stage: int): told.append(stage))
+	await _before_eyes(flow.SEEN_S * 0.5, null)
+	_t.eq("one short look announces it and leaves the stop", [told.size(), _goal()], [1, first])
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = SphereShape3D.new()
+	shape.shape.radius = 8.0
+	wall.add_child(shape)
+	_game.add_child(wall)
+	await _before_eyes(flow.SEEN_S * 2.0, null if "--plant-no-rock" in OS.get_cmdline_user_args() else wall)
+	_t.eq("nor does rock before it change that", _goal(), first)
+	wall.free()
+	await _before_eyes(flow.SEEN_S * 0.5, null)
+	_t.eq("nor another short look", _goal(), first)
+	await _before_eyes(flow.SEEN_S, null)
+	_t.check("a Warden in plain view is the goal", not flow.goal_stop().is_finite() and _goal().is_finite() and _goal() != first, str(_goal()))
 
 	flow.enter_stage(1, Vector3.ZERO, false)
 	await _roll_to(ALONG)
@@ -107,6 +154,6 @@ func _run() -> void:
 	_game.ctx.terrain.map_for(1).goal_stops = []
 	flow.enter_stage(1, Vector3.ZERO, false)
 	await _roll_to(ALONG)
-	_t.check("a park without stops shows the Warden from the start", _goal().is_equal_approx(warden), str(_goal()))
+	_t.check("a park without stops shows the Warden from the start", _goal().is_equal_approx(_lead()), str(_goal()))
 	_game.queue_free()
 	quit(_t.verdict())

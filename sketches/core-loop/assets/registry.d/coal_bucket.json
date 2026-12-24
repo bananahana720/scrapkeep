@@ -1,0 +1,53 @@
+{
+ "assets": [
+  {
+   "id": "coal_bucket",
+   "path": "res://assets/models/coal_bucket.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/presentation/coal_bucket.gd",
+   "provenance": {
+    "recipe": "tools/blender/coal_bucket.py",
+    "note": "Brindle's bucket with live coals in it, and the heap with the shovel. Moving node: Bucket, with LampFlame, the live coals, and the empty Lamp."
+   },
+   "exception": {
+    "tris": 4500,
+    "draws": 3
+   },
+   "exception_why": "One in the game, passed at a few metres; the live coals burn and the bucket moves, so both are surfaces of their own."
+  },
+  {
+   "id": "coal_bucket_c",
+   "path": "res://assets/textures/props/coal_bucket_c.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/coal_bucket.gd",
+   "provenance": {
+    "recipe": "tools/blender/coal_bucket.py",
+    "note": "Colour of bucket and heap."
+   }
+  },
+  {
+   "id": "coal_bucket_n",
+   "path": "res://assets/textures/props/coal_bucket_n.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/coal_bucket.gd",
+   "provenance": {
+    "recipe": "tools/blender/coal_bucket.py",
+    "note": "Normals of bucket and heap."
+   }
+  },
+  {
+   "id": "coal_bucket_m",
+   "path": "res://assets/textures/props/coal_bucket_m.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/coal_bucket.gd",
+   "provenance": {
+    "recipe": "tools/blender/coal_bucket.py",
+    "note": "Occlusion, roughness and metal of bucket and heap."
+   }
+  }
+ ]
+}

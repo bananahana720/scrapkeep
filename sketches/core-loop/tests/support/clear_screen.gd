@@ -6,11 +6,16 @@ extends RefCounted
 
 
 static func now(game) -> void:
-	arrived(game)
-	game.presentation.flourish.stop_all()
+	cards(game)
 	var crew = game.get_node_or_null("Workshop")
 	if crew != null:
 		crew.bubble.stand_down()
+
+
+# The cards and the lesson only: the crew's hello stays due, and has the screen next.
+static func cards(game) -> void:
+	arrived(game)
+	game.presentation.flourish.stop_all()
 	# drop_all forgets who holds the card without telling them, so a find card comes down here.
 	game.presentation.ceremony.view.card = {}
 	game.ctx.screen_busy.drop_all()
@@ -24,3 +29,11 @@ static func arrived(game) -> void:
 		lessons.profile.add_use("roll")
 	lessons.new_run()
 	game.hud.launch_card.hide()
+
+
+# No new sign comes up while the ball is thrown or fast (screen_busy.gd settling, hud.gd place_prompts), and
+# a run begins with the drop in. For a test about where signs stand: the ball holds still from the next frame.
+static func hold_ball(game, on := true) -> void:
+	game.player.body().freeze = on
+	if on:
+		game.player.state.velocity = Vector3.ZERO

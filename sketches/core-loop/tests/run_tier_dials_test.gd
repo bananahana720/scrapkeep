@@ -172,7 +172,7 @@ func _production() -> void:
 				var hp_base: float = Lobber.HP if kind == "lobber" else Miniboss.HP
 				_same("production " + kind + " health", other.hp, hp_base * (float(row.threat) * want[0]))
 				other.free()
-			var counter = game.combat.spawn_enemy("mag_trapper", pos + Vector3.RIGHT * 10.0)
+			var counter = game.combat.spawn_enemy("hooker", pos + Vector3.RIGHT * 10.0)
 			var counter_constants: Dictionary = counter.get_script().get_script_constant_map()
 			var rating_want: float = counter_constants.RATING_BASE + counter_constants.RATING_PER_THREAT * (float(row.threat) - 1.0)
 			_same("health dial leaves counter tool rating", counter.rating, rating_want)

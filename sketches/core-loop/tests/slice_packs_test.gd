@@ -157,7 +157,7 @@ func _mag_pit() -> void:
 	holds.clear()
 	await _frames(5)
 	var control: Dictionary = await _pass(centre, heading, holds, null, null)
-	_report("mag pit holds the ball", through["held"], "the pit's hold started: %s" % through["held"])
+	_report("the mag pit never holds the ball", not through["held"], "")
 	_report("a ball through a live mag pit leaves no slower than the same line with no pit, within 0.1 m/s", through["entry"] > 0.0 and through["exit"] >= through["entry"] - (control["entry"] - control["exit"]) - 0.1,
 		"entered at %.2f m/s, lowest inside %.2f, left at %.2f; the same line with no pit entered at %.2f and left at %.2f"
 			% [through["entry"], through["lowest"], through["exit"], control["entry"], control["exit"]])
@@ -201,32 +201,21 @@ func _winch() -> void:
 	var drone = ctx.spawner.spawn_enemy("winch_drone", ctx.terrain.drop_point(ball.x + 9.0, ball.z + 3.0, 1.8))
 	drone._rest = 0.3
 	# The spawn apron slopes, and a ball left alone rolls out of the 2.2 m lane during the
-	# wind-up. The catch under test is of a ball that stays in the lane, so it is held still.
+	# wind-up. The jerk under test is of a ball that stays in the lane, so it is held still.
 	var waited := 0
-	while is_instance_valid(drone) and not holds.held(drone) and waited < 1500:
+	while is_instance_valid(drone) and drone.jerked == 0 and waited < 1500:
 		player.set_velocity_now(Vector3.ZERO)
 		await physics_frame
 		waited += 1
-	_report("winch drone catches the ball", holds.held(drone), "held after %d frames" % waited)
-	if not holds.held(drone):
+	_report("the winch drone jerks a standing ball and lets go", is_instance_valid(drone) and drone.jerked == 1 and not holds.held(drone), "after %d frames" % waited)
+	if not is_instance_valid(drone) or drone.jerked == 0:
 		return
-	var released := []
-	holds.released.connect(func(_id: int, kind: String, reason: String): released.append([kind, reason]))
 	var heading: Vector3 = ctx.terrain.entry_heading(1)
 	heading.y = 0.0
 	heading = heading.normalized()
-	player.set_velocity_now(heading * 18.0)
-	await physics_frame
-	var strain: float = drone.strain()
-	var before: float = player.planar_velocity().length()
-	player.set_velocity_now(heading * 19.5)
-	await _frames(2)
-	var after: float = player.planar_velocity().length()
-	var forward: float = player.planar_velocity().dot(heading)
-	await _frames(2)
-	_report("strain reads above 0.9 before the snap", strain > 0.9 and strain < 1.0, "strain %.3f at %.2f m/s" % [strain, before])
-	_report("the cable snaps on speed", released.size() >= 1 and released[0][1] == "speed" and not holds.held(drone),
-		"released %s" % [released])
-	_report("the snap kicks the ball forward", after > 19.5 + 3.0 and forward > 0.0,
-		"planar speed %.2f m/s two ticks after the snap, from 19.5, %.2f of it forward" % [after, forward])
+	player.reset_to(ball, heading * 18.0)
+	drone.take_in_tow()
+	await _frames(10)
+	var speed: float = player.planar_velocity().dot(heading)
+	_report("a ball at speed tows the drone and keeps rolling", drone.towing() and speed > 17.0, "%.2f of 18 m/s" % speed)
 	_report("holds list the bound kinds", Holds.BOUNDED.has("mag_pit") and Holds.BOUNDED.has("winch_pull"), "bound kinds %s" % [Holds.BOUNDED])

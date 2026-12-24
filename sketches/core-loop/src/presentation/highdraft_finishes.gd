@@ -422,7 +422,8 @@ static func park_surface(mesh_name: String, source: BaseMaterial3D) -> Material:
 	if mesh_name.begins_with("landmark_spire"):
 		if not _pieces.has("park_spire"):
 			var sm := ShaderMaterial.new()
-			sm.shader = load("res://assets/park/highdraft_spire.gdshader")
+			sm.shader = load("res://assets/park/crown_spire.gdshader")
+			sm.set_shader_parameter("marks", load("res://assets/park/crown_spire_marks.webp"))
 			_pieces["park_spire"] = sm
 		return _pieces["park_spire"]
 	var rope := mesh_name.begins_with("net_deck")

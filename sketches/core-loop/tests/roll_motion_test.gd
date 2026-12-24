@@ -25,6 +25,10 @@ class Ground extends RefCounted:
 	var stage := 1
 	var baked := ""
 	var flood
+	var title := ""
+
+	func map() -> Dictionary:
+		return {"title": title}
 
 	func world() -> int:
 		return biome
@@ -397,6 +401,18 @@ func _surfaces() -> void:
 	heat.reset()
 	response.step(dt, Vector3.UP, state)
 	t.eq("cooling returns to basalt", response.kind, RollResponse.BASALT)
+	soil.title = "park_sinkhole"
+	soil.level = -101.8
+	var on_the_lake := Vector3(5, soil.level + 1.0, 165)
+	response.step(dt, on_the_lake, state)
+	t.eq("drops off the still lake have its own colour", response.spray_tone(), RollResponse.LAKE_SPRAY)
+	state.grounded = false
+	response.step(dt, on_the_lake + Vector3.UP * 0.4, state)
+	t.eq("a hop off the lake keeps that colour", response.spray_tone(), RollResponse.LAKE_SPRAY)
+	state.grounded = true
+	response.step(dt, on_the_lake + Vector3.LEFT * 300.0, state)
+	t.eq("dry rock has the colour of rock", response.spray_tone(), RollResponse.SPRAY[RollResponse.BASALT])
+	soil.title = ""
 	soil.flood = Basin.new()
 	soil.kind = "water"
 	soil.level = 1.0

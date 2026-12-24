@@ -17,6 +17,7 @@ const ROWS := {
 	"deflector": {"part": "DeflectorBody/Body", "at": Vector3(0.0, 1.22, 0.33)},
 	"gyro_jammer": {"part": "GyroBody", "at": Vector3(0.0, 1.02, 0.26)},
 	"swatter": {"part": "SwatterBody", "at": Vector3(0.0, 1.2, 0.18)},
+	"anchor_crew": {"part": "AnchorCrewBody", "at": Vector3(0.0, 1.46, 0.39)},
 	"winch_drone": {"part": "WinchBody/Body", "at": Vector3(0.0, 0.95, 0.39)},
 }
 
@@ -25,10 +26,13 @@ const REST := 0.25
 const PEAK := CrewLampField.PEAK
 const REST_TINT := 0.45
 const FADE := 0.3
+const PANIC_HZ := 8.0
 const FIELD := "CrewLamps"
 
 var warmth := 0.0
 var _out := false
+var _afraid := false
+var _flicker := 0.0
 var _field: Node3D
 
 
@@ -60,8 +64,18 @@ static func _field_in(world: Node) -> Node3D:
 func watch(delta: float, goal: float) -> void:
 	if _out:
 		return
+	_afraid = false
 	goal = clampf(goal, 0.0, 1.0)
 	warmth = goal if goal >= warmth else maxf(goal, warmth - delta / FADE)
+
+
+# A machine that has lost: the lamp flickers, and never in the colour of danger.
+func panic(delta: float, motion: float) -> void:
+	if _out:
+		return
+	_afraid = true
+	_flicker = fmod(_flicker + delta * FlashGuard.rate(PANIC_HZ), 1.0)
+	warmth = 1.0 if motion <= 0.0 or _flicker < 0.5 else 0.0
 
 
 func go_out() -> void:
@@ -87,7 +101,7 @@ func _enter_tree() -> void:
 
 
 func danger() -> float:
-	return 0.0 if _out else warmth
+	return 0.0 if _out or _afraid else warmth
 
 
 func _exit_tree() -> void:

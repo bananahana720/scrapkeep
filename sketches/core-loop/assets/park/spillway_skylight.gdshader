@@ -3,6 +3,8 @@ render_mode unshaded, cull_front, blend_mix, depth_draw_never, depth_test_disabl
 
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 uniform sampler2D skylight : repeat_disable, filter_linear_mipmap;
+// The paint laid over shaded ground. Keep red above blue: a blue paint turns warm rock violet.
+uniform vec3 shade;
 // Metres of horizontal throw per metre of height, then the atlas cell.
 instance uniform vec4 projection;
 instance uniform float strength;
@@ -40,7 +42,7 @@ void fragment() {
 		discard;
 	}
 	float below = smoothstep(1.1, 4.5, drop) * (1.0 - smoothstep(0.32, 0.5, box.y));
-	float shade = mix(mask.g, mask.b, 0.13 + 0.28 * smoothstep(12.0, 66.0, drop));
-	ALBEDO = vec3(0.004, 0.014, 0.042);
-	ALPHA = fade * below * shade * (1.0 - smoothstep(0.45, 0.497, edge));
+	float cover = mix(mask.g, mask.b, 0.13 + 0.28 * smoothstep(12.0, 66.0, drop));
+	ALBEDO = shade;
+	ALPHA = fade * below * cover * (1.0 - smoothstep(0.45, 0.497, edge));
 }

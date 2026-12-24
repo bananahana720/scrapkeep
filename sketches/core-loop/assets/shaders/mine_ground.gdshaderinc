@@ -22,7 +22,72 @@ vec2 mine_rut(float d, float centre) {
 	return vec2(0.55 * crest - groove, sign(t) * (0.62 * wall - 0.24 * fall));
 }
 
-Surface mine_ground(Surface base, vec3 p, vec3 n, float grade) {
+// The wheel road's map without blur: a look along the road is no neighbour of the next pixel's look.
+vec4 mine_field(vec2 at) {
+	return textureLod(world_deposits, (at * 0.5 + 400.5) / 801.0, 0.0) * vec4(24.0, 24.0, 1.0, 24.0);
+}
+
+// Which way the wheel road runs at p. Its distance map has no slope on the middle line, so look beside it there.
+vec2 mine_road_way(vec2 p) {
+	vec2 best = vec2(0.0);
+	for (int i = 0; i < 3 && length(best) < 0.6; i++) {
+		vec2 q = p + vec2(i == 0 ? 0.0 : 2.3, i == 0 ? 0.0 : (i == 1 ? 2.3 : -2.3));
+		vec2 lean = vec2(mine_field(q + vec2(1.0, 0.0)).r - mine_field(q - vec2(1.0, 0.0)).r,
+				mine_field(q + vec2(0.0, 1.0)).r - mine_field(q - vec2(0.0, 1.0)).r) * 0.5;
+		best = length(lean) > length(best) ? lean : best;
+	}
+	return vec2(-best.y, best.x) / max(length(best), 1e-4);
+}
+
+// How near a haul road is to a fall that its wheels go on down: 1 at the kink, 0 from 28 metres off.
+float mine_brow(vec3 p, float road) {
+	vec2 at = (p.xz - world_works_rect.xy) / max(world_works_rect.zw, vec2(1.0));
+	if (world_works_rect.z == 0.0 || road > 7.0 || textureLod(world_works, vec3(at, 0.0), 0.0).r > 0.8) { return 0.0; }
+	// The map's small copy tells at once where the ground is level all round.
+	if (textureLod(world_deposits, (p.xz * 0.5 + 400.5) / 801.0, 4.0).b < 0.003) { return 0.0; }
+	vec2 way = mine_road_way(p.xz);
+	// Each look reaches a little further or less far from place to place, so no step shows between two of them.
+	float reach = world_patch(p.xz * 0.45 + 19.0) + 0.5 * (world_patch(p.xz * 1.9 + 3.0) - 0.5);
+	float brow = 0.0;
+	for (int i = 0; i < 4; i++) {
+		float off = 7.0 * (float(i) + clamp(reach, 0.0, 1.0));
+		for (float side = -1.0; side < 2.0; side += 2.0) {
+			vec4 there = mine_field(p.xz + way * off * side);
+			brow = max(brow, (1.0 - off / 28.0) * smoothstep(0.10, 0.20, there.b) * (1.0 - smoothstep(4.0, 7.0, there.r)));
+		}
+	}
+	return brow;
+}
+
+// Between the foot of a fall and a haul road that passes in front of it the wheels have worn the ground on from one to
+// the other. x: metres to the middle of that stretch, 99 away from any. y: how well worn it is, least half way along.
+vec2 mine_run_out(vec3 p, vec4 field) {
+	if (world_works_rect.z == 0.0 || field.g > 23.0 || field.r > 9.0) { return vec2(99.0, 0.0); }
+	if (textureLod(world_deposits, (p.xz * 0.5 + 400.5) / 801.0, 4.0).b < 0.003) { return vec2(99.0, 0.0); }
+	vec2 away = vec2(mine_field(p.xz + vec2(6.0, 0.0)).g - mine_field(p.xz - vec2(6.0, 0.0)).g,
+			mine_field(p.xz + vec2(0.0, 6.0)).g - mine_field(p.xz - vec2(0.0, 6.0)).g);
+	if (length(away) < 1.5) { return vec2(99.0, 0.0); }
+	away = normalize(away);
+	vec2 foot = p.xz - away * field.g;
+	vec4 fall = mine_field(foot - away * 5.0);
+	if (fall.b < 0.3 || fall.r > 10.0) { return vec2(99.0, 0.0); }
+	// A road that passes in front of the foot lies there to the left and to the right as well. One that starts at a
+	// fall or leads up to it does not.
+	vec2 across = vec2(-away.y, away.x) * 16.0;
+	vec4 lane = vec4(14.0, 14.0, 21.0, 21.0);
+	for (int i = 0; i < 4; i++) {
+		vec2 beside = foot + away * lane[i] + (i % 2 == 0 ? across : -across);
+		lane[i] = textureLod(world_works, vec3((beside - world_works_rect.xy) / world_works_rect.zw, 0.0), 0.0).r;
+	}
+	if (min(lane.x, lane.z) > 0.85 || min(lane.y, lane.w) > 0.85) { return vec2(99.0, 0.0); }
+	float here = textureLod(world_works, vec3((p.xz - world_works_rect.xy) / world_works_rect.zw, 0.0), 0.0).r;
+	float behind = textureLod(world_works, vec3((p.xz - away * 8.0 - world_works_rect.xy) / world_works_rect.zw, 0.0), 0.0).r;
+	float worn = 1.0 - 0.46 * smoothstep(0.5, 9.0, field.g) * smoothstep(0.5, 1.0, here);
+	return vec2(fall.r, worn * (1.0 - smoothstep(-0.10, 0.25, here - behind)));
+}
+
+// grade: the fall of the ground here. road: metres to the middle of the wheel road. brow: see mine_brow().
+Surface mine_ground(Surface base, vec3 p, vec3 n, float grade, float road, float brow) {
 	vec2 at = (p.xz - world_works_rect.xy) / world_works_rect.zw;
 	if (world_works_rect.z == 0.0) { return base; }
 	// Over its last metres the map fades into ground where nobody worked. The colour of the benches runs on past it.
@@ -59,10 +124,11 @@ Surface mine_ground(Surface base, vec3 p, vec3 n, float grade) {
 		base.occlusion *= 1.0 - 0.35 * t * (1.0 - broken.ah.a);
 	}
 
-	// Ore that rolled off a load or down a face. Coarse at its edge, its own colour throughout.
+	// Ore that rolled off a load or down a face, its own colour throughout. The scan keeps one size:
+	// a size that changes from place to place pulls the stones into threads.
 	float heap = laid.b;
 	if (heap > 0.0) {
-		WorldScan ore = world_scatter(world_floor_layers.z, p.xz, dx, dy, mix(1.7, 2.9, 1.0 - heap));
+		WorldScan ore = world_scatter(world_floor_layers.z, p.xz, dx, dy, 2.2);
 		float cover = heap * 1.35 + 0.42 * clod + 0.30 * grit + 0.62 * (ore.ah.a - 0.5);
 		float t = smoothstep(0.24, 0.40, cover);
 		vec3 dug = mine_bench_tone(p.y + world_excavation.z) * mix(vec3(1.0), vec3(0.82, 1.03, 0.98), step(0.62, fract(p.y * 0.05 + 0.3)));
@@ -75,7 +141,7 @@ Surface mine_ground(Surface base, vec3 p, vec3 n, float grade) {
 	// A graded road: a packed bed, a windrow of stones the grader pushed aside, and the ruts of loaded wheels.
 	float lane = laid.r * 2.0;
 	float single = laid.g * 8.0;
-	if (min(lane, single * 0.25) < 1.35 && flat_ground > 0.0) {
+	if ((lane < 1.6 || single < 5.4) && flat_ground > 0.0) {
 		vec2 step_m = vec2(1.0) / world_works_rect.zw;
 		vec2 lean = vec2(textureLod(world_works, vec3(at + vec2(step_m.x, 0.0), 0.0), 0.0).r - textureLod(world_works, vec3(at - vec2(step_m.x, 0.0), 0.0), 0.0).r,
 				textureLod(world_works, vec3(at + vec2(0.0, step_m.y), 0.0), 0.0).r - textureLod(world_works, vec3(at - vec2(0.0, step_m.y), 0.0), 0.0).r);
@@ -84,36 +150,85 @@ Surface mine_ground(Surface base, vec3 p, vec3 n, float grade) {
 		vec2 out_road = lean / max(length(lean), 1e-4);
 		vec2 out_track = veer / max(length(veer), 1e-4);
 		float d = lane * 5.5;
-		float edge = d + 0.75 * clod + 0.35 * grit;
-		float bed = (1.0 - smoothstep(5.0, 5.7, edge)) * flat_ground;
-		float windrow = smoothstep(5.0, 5.7, edge) * (1.0 - smoothstep(6.2, 7.1, edge)) * flat_ground;
-		WorldScan packed = world_scatter(world_floor_layers.y, p.xz, dx, dy, 2.0);
-		vec3 dust = mix(vec3(0.365, 0.345, 0.312), tone, 0.34) * (0.70 + 0.52 * packed.ah.a);
-		float t = smoothstep(0.35, 0.65, bed + 0.35 * (packed.ah.a - 0.5));
-		base.albedo = mix(base.albedo, dust, t);
-		base.normal = normalize(mix(base.normal, normalize(n + packed.slope * 0.45 * near), t));
-		base.roughness = mix(base.roughness, 0.90, t);
+		// Everything the road leaves beside it has faded out where this part of the ground ends.
+		float within = 1.0 - smoothstep(7.5, 8.7, d);
+		// The edge is no line: broad bays and short tongues, then the gravel thins over two metres into
+		// clumps and single stones. The noise lattices are turned so no wave repeats along the road.
+		mat2 turn = mat2(vec2(0.79, 0.61), vec2(-0.61, 0.79));
+		vec2 turned = turn * p.xz;
+		float bay = d + 2.2 * (world_patch(turned / 4.3) - 0.5);
+		float edge = bay + 1.7 * (world_patch(turned.yx / 1.15 + 31.0) - 0.5);
+		float held = (1.0 - smoothstep(4.3, 6.5, edge)) * flat_ground * within;
+		// A grader leaves its ridge in heaps, with long gaps between. It follows the bays, not the tongues.
+		float windrow = smoothstep(4.9, 6.0, bay) * (1.0 - smoothstep(6.0, 7.4, bay)) * flat_ground * within;
+		if (windrow > 0.0) { windrow *= smoothstep(0.44, 0.70, world_patch(turned / 6.0 + 13.0)); }
+		if (edge < 7.8 && within > 0.0) {
+			WorldScan packed = world_scatter(world_floor_layers.y, p.xz, dx, dy, 2.0);
+			vec3 dust = mix(vec3(0.365, 0.345, 0.312), tone, 0.34) * (0.70 + 0.52 * packed.ah.a);
+			// Near, the thinning gravel breaks on its own grain; far off it is a plain soft fade. Towards a fall the
+			// wheels have carried it off, and the bed the incline is made of comes through.
+			float fine = 1.0 - smoothstep(0.09, 0.45, pixel);
+			float speck = world_patch(turned * 3.3 + 7.0);
+			float grain = 0.5 + 0.9 * (packed.ah.a + speck - 1.0) * fine;
+			float soft = clamp(0.08 + 1.5 * pixel, 0.08, 0.5);
+			float t = smoothstep(grain - soft, grain + soft, held * 1.3 - 0.15 - 1.15 * brow);
+			base.albedo = mix(base.albedo, dust, 0.3 * (1.0 - smoothstep(4.6, 7.8, edge)) * flat_ground * within * (1.0 - brow));
+			base.albedo = mix(base.albedo, dust, t);
+			base.normal = normalize(mix(base.normal, normalize(n + packed.slope * 0.45 * near), t));
+			base.roughness = mix(base.roughness, 0.90, t);
+			// Stones the wheels have thrown off the bed, one to a cell at most.
+			float strewn = (1.0 - smoothstep(5.0, 7.6, edge)) * (1.0 - t) * flat_ground * fine * within * (1.0 - 0.8 * brow);
+			if (strewn > 0.0) {
+				vec2 cell = floor(turned / 0.42);
+				if (world_grain(cell + 7.0) < 0.7 * strewn) {
+					vec2 off = turned - (cell + 0.3 + 0.4 * vec2(world_grain(cell + 3.0), world_grain(cell + 11.0))) * 0.42;
+					float spin = TAU * world_grain(cell + 23.0);
+					vec2 lie = mat2(vec2(cos(spin), sin(spin)), vec2(-sin(spin), cos(spin))) * off;
+					float size = 0.06 + 0.11 * world_grain(cell + 19.0) * world_grain(cell + 41.0);
+					float round = max(abs(lie.x) + 0.45 * abs(lie.y), 1.35 * abs(lie.y));
+					float pebble = (1.0 - smoothstep(size - pixel, size + pixel, round + 0.05 * (speck - 0.5))) * min(1.0, 3.0 * strewn);
+					vec2 lean = transpose(turn) * off / size;
+					// Its own shade round the foot, so it reads on pale earth too.
+					base.albedo *= 1.0 - 0.28 * (1.0 - smoothstep(1.0, 1.6, round / size)) * (1.0 - pebble) * min(1.0, 3.0 * strewn);
+					base.albedo = mix(base.albedo, dust * (0.85 + 0.45 * world_grain(cell + 31.0)), pebble);
+					base.normal = normalize(mix(base.normal, normalize(n + vec3(lean.x, 0.0, lean.y) * 0.8), pebble));
+				}
+			}
+		}
 		if (windrow > 0.0) {
 			WorldScan stones = world_scatter(world_floor_layers.z, p.xz, dx, dy, 1.7);
-			float ridge = smoothstep(0.28, 0.56, windrow * (0.62 + 0.55 * stones.ah.a) + 0.22 * grit);
-			base.albedo = mix(base.albedo, tone * (0.36 + 0.92 * stones.ah.a), ridge);
-			vec3 bank = vec3(out_road.x, 0.0, out_road.y) * sign(edge - 6.0) * 0.42;
+			float ridge = smoothstep(0.18, 0.80, windrow * (0.5 + 0.9 * stones.ah.a) + 0.22 * grit);
+			base.albedo = mix(base.albedo, tone * (0.54 + 0.82 * stones.ah.a), ridge);
+			vec3 bank = vec3(out_road.x, 0.0, out_road.y) * clamp((bay - 6.0) * 1.2, -1.0, 1.0) * 0.26;
 			base.normal = normalize(mix(base.normal, normalize(n + (stones.slope * 1.1 + bank) * near), ridge));
 			base.occlusion *= 1.0 - 0.3 * ridge * (1.0 - stones.ah.a);
 		}
 		// The water cart runs down one side and stops. What it wets dries from the edges.
-		float damp = smoothstep(0.49, 0.56, worn.r + 0.11 * clod + 0.05 * grit) * bed;
+		float damp = smoothstep(0.49, 0.56, worn.r + 0.11 * clod + 0.05 * grit) * held * (1.0 - brow);
 		base.albedo *= 1.0 - 0.46 * damp;
 		base.roughness -= 0.17 * damp;
 
 		float wander = 0.34 * (world_patch(p.xz * 0.061 + 2.0) - 0.5) + 0.10 * clod;
-		vec2 a = mine_rut(d + wander, 1.28);
-		vec2 b = mine_rut(d - wander, 2.95);
-		float kept = smoothstep(0.20, 0.44, world_patch(p.xz * 0.043 + 6.4)) * bed;
-		vec2 rut = a * bed * 0.85 + b * kept;
-		vec3 push = vec3(out_road.x, 0.0, out_road.y) * rut.y;
+		// On the incline the wheels keep to 0.82 and 3.1 metres (quarry_ground()). The ruts here run into those.
+		float join = smoothstep(0.05, 0.60, brow);
+		float axle = mix(d, road, join);
+		wander *= 1.0 - join;
+		vec2 a = mine_rut(axle + wander, mix(1.28, 0.82, join));
+		vec2 b = mine_rut(axle - wander, mix(2.95, 3.10, join)) * (1.0 - join);
+		float kept = smoothstep(0.20, 0.44, world_patch(p.xz * 0.043 + 6.4)) * held;
+		vec2 rut = a * held * 0.85 + b * kept;
+		// Here and there a loaded truck has swung wide: its pair of ruts leaves the bed and comes back.
+		float wide = flat_ground * (1.0 - rim) * within;
+		if (wide > 0.0) { wide *= smoothstep(0.44, 0.62, world_patch(p.xz * 0.031 + 2.0)); }
+		if (wide > 0.0) {
+			float swung = d + 4.6 * (world_patch(p.xz * 0.045 + 8.0) - 0.5) + 0.3 * clod;
+			rut += (mine_rut(swung, 4.5) + mine_rut(swung, 6.2)) * wide * 0.8;
+		}
+		// The two halves of the road lean away from each other, so the middle line itself lies level.
+		// The map's own slope is nothing there and 0.18 beside it.
+		vec3 push = vec3(out_road.x, 0.0, out_road.y) * rut.y * smoothstep(0.02, 0.13, length(lean));
 		float gone = smoothstep(0.26, 0.48, world_patch(p.xz * 0.056 + 1.7) + 0.2 * grit) * flat_ground;
-		vec2 c = mine_rut(single + 0.6 * wander, 1.28) * gone * (1.0 - bed) * (1.0 - rim);
+		vec2 c = mine_rut(single + 0.6 * wander, 1.28) * gone * (1.0 - held) * (1.0 - rim);
 		push += vec3(out_track.x, 0.0, out_track.y) * c.y;
 		float cut = rut.x + c.x;
 		base.normal = normalize(base.normal - push * near);

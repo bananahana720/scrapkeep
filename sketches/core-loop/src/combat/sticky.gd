@@ -15,12 +15,17 @@ const FLIGHT_MIN := 0.35
 const FLIGHT_MAX := 1.1
 const RING_SEGMENTS := 32
 const RING_MIN_RADIUS := 0.45
+# Charges that wait for the call: how many may lie out, and how far apart they go off.
+const WAIT_LIVE := 10
+const CALL_GAP := 0.04
 const SATCHEL_MODEL_PATH := "res://assets/models/vfx/ordnance_sticky_satchel.glb"
 
 static var _satchel_glb_mesh: ArrayMesh
 static var _led_collar_meshes := {}
 
 var charges: Array = []
+# Nothing goes off by itself: no fuse, no touch. A machine that touches a charge carries it.
+var waits := false
 var ledger = null
 var _evicted: Array = []
 var _ring_mesh: ImmediateMesh
@@ -248,12 +253,13 @@ func is_idle() -> bool:
 func step(delta: float, space: PhysicsDirectSpaceState3D, enemies: Array) -> Array:
 	var gone := []
 	for charge in charges:
-		charge["fuse"] -= delta
-		charge["age"] = float(charge.get("age", 0.0)) + delta
+		if not waits or charge.has("called"):
+			charge["fuse"] -= delta
+			charge["age"] = float(charge.get("age", 0.0)) + delta
 		charge["arm"] -= delta
 		var rider = charge.get("rider")
-		if rider != null and is_instance_valid(rider) and not rider.is_dead():
-			charge["pos"] = rider.global_position + Vector3.UP * 0.6
+		if rider != null and not DamageDoor.dead(rider):
+			charge["pos"] = rider.global_position + charge.get("grip", Vector3.UP * 0.6)
 		elif not charge["stuck"]:
 			_fly(charge, delta, space)
 		var cnode := charge.get("node") as Node3D
@@ -269,7 +275,12 @@ func step(delta: float, space: PhysicsDirectSpaceState3D, enemies: Array) -> Arr
 			gone.append(charge)
 		elif charge["arm"] <= 0.0 and rider == null:
 			var touched = _touching(charge, enemies)
-			if touched != null and charge.get("ride", false):
+			if touched != null and waits:
+				charge["rider"] = touched
+				charge["stuck"] = true
+				charge["grip"] = charge["pos"] - touched.global_position
+				stuck.emit(charge["pos"])
+			elif touched != null and charge.get("ride", false):
 				charge["rider"] = touched
 				charge["stuck"] = true
 			elif touched != null:
@@ -280,6 +291,19 @@ func step(delta: float, space: PhysicsDirectSpaceState3D, enemies: Array) -> Arr
 	_evicted = []
 	_draw_fuse_rings()
 	return gone
+
+
+# Sets every waiting charge off as one roll, the nearest first.
+func call_all(from: Vector3) -> int:
+	var order := charges.filter(func(c): return not c.has("called"))
+	order.sort_custom(func(a, b):
+		var near: float = from.distance_squared_to(a["pos"])
+		var far: float = from.distance_squared_to(b["pos"])
+		return near < far if not is_equal_approx(near, far) else int(a.get("device_id", 0)) < int(b.get("device_id", 0)))
+	for i in order.size():
+		order[i]["called"] = true
+		order[i]["fuse"] = CALL_GAP * float(i + 1)
+	return order.size()
 
 
 func take(charge: Dictionary) -> Dictionary:
@@ -360,7 +384,8 @@ func _add(charge: Dictionary) -> Dictionary:
 				if int(old.get("device_id", 0)) == id:
 					charges.erase(old)
 					_free(old)
-					_evicted.append(old)
+					if not waits:
+						_evicted.append(old)
 		if int(placed["id"]) <= 0:
 			return charge
 		charge["device_id"] = int(placed["id"])

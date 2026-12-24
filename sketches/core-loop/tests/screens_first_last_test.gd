@@ -98,8 +98,16 @@ func _run() -> void:
 	game.presentation.flourish.stop_all()
 	game.events.achievement_earned.emit("first_win")
 	game.hud._step_ach(0.1)
-	_t.check("UI1-3 a toast is up before the ending", not game.hud.ach_toasts().is_empty())
+	_t.check("UI1-3 a note earned in a run waits, it is not up while playing",
+		game.hud.ach_toasts().is_empty() and not game.hud.ach_waiting().is_empty())
+	game.flow.new_run()
+	await _frames(2)
+	_t.check("UI1-3 a note from the run before waits through the next one",
+		game.hud.ach_toasts().is_empty() and not game.hud.ach_waiting().is_empty(), str(game.hud.ach_toasts()))
+	game.presentation.flourish.stop_all()
 	game.events.achievement_earned.emit("first_win")
+	var held: int = game.hud.ach_waiting().size()
+	_t.check("UI1-3 notes are waiting when the ending starts", held >= 2, str(held))
 	# test_mode sets bot_driven, and screens.gd closes a bot's ending after ENDING_HOLD (1 s of
 	# frame time). The credits loop below waits 30 frames: under a second alone, over it on a
 	# loaded box, where the roll was freed mid-loop and the next call on it crashed (signal 11).
@@ -108,7 +116,8 @@ func _run() -> void:
 	screens.start_ending_sequence()
 	var seq = screens.ending_sequence
 	seq.set_process(false)
-	_t.check("UI1-3 the toast queue is empty when the ending starts", game.hud.ach_toasts().is_empty() and game.hud.ach_waiting().is_empty())
+	_t.check("UI1-3 no toast is up when the ending starts, and none is dropped",
+		game.hud.ach_toasts().is_empty() and game.hud.ach_waiting().size() == held, str(game.hud.ach_toasts()))
 	var words: Rect2 = seq.words_rect()
 	var shade: Rect2 = seq.shade_rect()
 	_t.check("UI1-3 the picture has the whole screen", seq.picture_rect() == Rect2(Vector2.ZERO, Vector2(1600.0, 900.0)), str(seq.picture_rect()))
@@ -121,7 +130,7 @@ func _run() -> void:
 			_t.eq("UI1-3 world %d copy is off at %.1f s" % [world + 1, local], seq._copy.text, "")
 	game.events.achievement_earned.emit("first_win")
 	game.hud._step_ach(0.1)
-	_t.check("UI1-3 no toast shows during the ending", game.hud.ach_toasts().is_empty() and game.hud.ach_waiting().is_empty())
+	_t.check("UI1-3 no toast shows during the ending", game.hud.ach_toasts().is_empty() and game.hud.ach_waiting().size() == held + 1)
 	var band: Rect2 = seq.hint_band_rect()
 	_t.check("UI1-3 the hint band is %d px at the bottom" % int(Sequence.HINT_BAND), band.size.y == Sequence.HINT_BAND and is_equal_approx(band.end.y, 900.0), str(band))
 	var most := 0.0

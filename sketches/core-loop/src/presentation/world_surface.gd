@@ -8,6 +8,9 @@ const BED_PIXELS_PER_METRE := 20
 const GRANITE_PLAIN := "res://assets/textures/surfaces/granite_plain%s.webp"
 const POST_FOOT_M := 5.0
 const DEPOSIT_SIDE := 801
+# So far from a ball's track the road has no ruts, and from there on it has them all again.
+const RUTS_GONE_M := 8.0
+const RUTS_BACK_M := 16.0
 const WORKS_SIDE := 1024
 const WORKS_LAYERS := 2
 const WORKS_HEADER := 8
@@ -57,9 +60,13 @@ static func dress_secret(root: Node) -> void:
 
 
 static func model_rock(source: Material) -> ShaderMaterial:
-	if source == null or source.resource_name not in ["world_rock", "world_rock_loose"]:
+	return rock(source.resource_name) if source != null else null
+
+
+# The one shared stone by the name of its surface, or null for a name that is no stone.
+static func rock(slot: String) -> ShaderMaterial:
+	if slot not in ["world_rock", "world_rock_loose"]:
 		return null
-	var slot := source.resource_name
 	if not _model_materials.has(slot):
 		var material := ShaderMaterial.new()
 		material.shader = load("res://assets/shaders/world_rock.gdshader")
@@ -139,7 +146,8 @@ static func files(id: String) -> Array[String]:
 	return [STACK % [ParkDefs.SURFACES[id].stack, "ah"], STACK % [ParkDefs.SURFACES[id].stack, "nr"]]
 
 
-func load_park(id: String, rows: Array) -> void:
+# `tracks` are lines of [x, z] that a ball left.
+func load_park(id: String, rows: Array, tracks: Array = []) -> void:
 	_row = ParkDefs.SURFACES.get(id, {})
 	if _row.is_empty() or not ResourceLoader.exists(STACK % [_row.stack, "ah"]):
 		return
@@ -152,12 +160,16 @@ func load_park(id: String, rows: Array) -> void:
 	_read_works("res://assets/park/%s/works.bin" % id)
 	if _row.has("tops"):
 		_tops = load(_row.tops)
-		_cover = _cover_map(rows, _row)
+	_cover = cover_map(rows, _row, tracks) if _row.has("tops") or not tracks.is_empty() else _bare()
 
 
-# What people laid on the rock, on the grid of the deposits: paving red, canvas blue.
+static func _bare() -> Texture2D:
+	return ImageTexture.create_from_image(Image.create(1, 1, false, Image.FORMAT_RGB8))
+
+
+# What lies on the rock, on the grid of the deposits: paving red, the ground beside a ball's track green, canvas blue.
 # Canvas wraps its own edge, so it reaches one sample further out than the deck.
-static func _cover_map(rows: Array, spec: Dictionary) -> Texture2D:
+static func cover_map(rows: Array, spec: Dictionary, tracks: Array) -> Texture2D:
 	var map := Image.create(DEPOSIT_SIDE, DEPOSIT_SIDE, false, Image.FORMAT_RGB8)
 	for kind: Array in [["paved", Color.RED, 0.0], ["canvas", Color.BLUE, 4.0]]:
 		var ids: Array = spec.get(kind[0], [])
@@ -173,7 +185,23 @@ static func _cover_map(rows: Array, spec: Dictionary) -> Texture2D:
 				for x in range(maxi(0, ceili(box[0] * 0.5) + half), mini(DEPOSIT_SIDE, floori(box[2] * 0.5) + half + 1)):
 					if ParkStamps.inside(frame, (x - half) * 2.0, (z - half) * 2.0):
 						map.set_pixel(x, z, kind[1])
+	for track: Array in tracks:
+		for i in range(1, track.size()):
+			_clear_beside(map, Vector2(track[i - 1][0], track[i - 1][1]), Vector2(track[i][0], track[i][1]))
 	return ImageTexture.create_from_image(map)
+
+
+static func _clear_beside(map: Image, from: Vector2, to: Vector2) -> void:
+	var half := Vector2.ONE * (DEPOSIT_SIDE >> 1)
+	var reach := Vector2.ONE * RUTS_BACK_M
+	var lo := ((from.min(to) - reach) * 0.5 + half).ceil().max(Vector2.ZERO)
+	var hi := ((from.max(to) + reach) * 0.5 + half).floor().min(Vector2.ONE * (DEPOSIT_SIDE - 1))
+	for z in range(int(lo.y), int(hi.y) + 1):
+		for x in range(int(lo.x), int(hi.x) + 1):
+			var at := (Vector2(x, z) - half) * 2.0
+			var here := map.get_pixel(x, z)
+			here.g = maxf(here.g, 1.0 - smoothstep(RUTS_GONE_M, RUTS_BACK_M, at.distance_to(Geometry2D.get_closest_point_to_segment(at, from, to))))
+			map.set_pixel(x, z, here)
 
 
 # Store proximity to the flow on the same two-metre grid as deposits.

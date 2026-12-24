@@ -97,9 +97,10 @@ func _rules() -> void:
 	_t.check("every line fits one row, ends on a stop and never shouts", bad.is_empty(), " | ".join(bad))
 	var keyless := PackedStringArray()
 	for key in DeathTips.ROWS:
-		if not EventKinds.has_attack(key) and not (key in ["warden", "warden_counter", "silt_boil", "plated_brute"]):
+		if not EventKinds.has_attack(key) and not (key in ["warden", "warden_caisson", "warden_counter", "silt_boil", "plated_brute", "brindle_crate"]):
 			keyless.append(key)
 	_t.check("every row keys an attack row or a named source", keyless.is_empty(), ", ".join(keyless))
+	_t.eq("a death under a crate names who threw it", DeathCause.line("brindle_crate"), "Scrapped by Brindle's crate.")
 	var silent := PackedStringArray()
 	for pair in WORLD_ONE:
 		if DeathTips.line(pair[0], pair[1]) == "":
@@ -182,16 +183,30 @@ func _tag_on_summary() -> void:
 			and is_equal_approx(screens.comic_height(900.0, 40, 33.0), screens.COMIC_MIN_HEIGHT), "comic_height")
 	# The real path: a long shift board line lands on the summary after the page (a first win
 	# with every stamp at once), and the page gives up the height so the buttons stay on screen.
+	var told: Label = screens._body
+	var title: Control = screens._title
+	var actions: Control = screens._actions
 	var short_page: float = comic.custom_minimum_size.y
-	var body_before: String = screens._body.text
-	screens._body.text = "Sable\nScrapped by the Warden.\n" + DeathCause.memo(0, 1) + "\nThe Fleet filed it as weather.\nShift board: CLOCKED IN Clocked In. LOGGED First Warden. HIRED Rivet, Tarn. FOUND the Lost Tape, in the wall."
-	screens._fit_comic()
-	await _frames(3)
-	var long_lines: int = screens._body.get_line_count()
-	_t.check("a long body shrinks the page it shares the column with, and the buttons stay on the screen", long_lines >= 6
-			and comic.custom_minimum_size.y < short_page and screens._actions.get_global_rect().end.y <= floor_y and screens._title.get_global_rect().position.y >= 0.0,
-		"%d lines, page %.0f from %.0f, buttons to %.0f of %.0f" % [long_lines, comic.custom_minimum_size.y, short_page, screens._actions.get_global_rect().end.y, floor_y])
-	screens._body.text = body_before
+	var body_before: String = told.text
+	var long_body: String = "Sable\nScrapped by the Warden.\n" + DeathCause.memo(0, 1) + "\nThe Fleet filed it as weather.\nShift board: CLOCKED IN Clocked In. LOGGED First Warden. HIRED Rivet, Tarn. FOUND the Lost Tape, in the wall."
+	var taller: float = short_page
+	for more: String in ["", " LOGGED Second Warden. HIRED Sable, Brindle. FOUND the other Tape, behind the second door of the pump house."]:
+		told.text = long_body + more
+		screens._fit_comic()
+		await _frames(3)
+		var lines: int = told.get_line_count()
+		var said: Rect2 = told.get_global_rect()
+		var page: Rect2 = comic.get_global_rect()
+		_t.check("every line of a long body is shown whole, under the title and on the screen", lines > screens.COMIC_BODY_LINES
+				and told.get_visible_line_count() == lines and said.size.y >= lines * told.get_line_height()
+				and said.position.x >= 0.0 and said.end.x <= root.get_visible_rect().size.x and said.position.y >= title.get_global_rect().end.y,
+			"%d of %d lines, %s" % [told.get_visible_line_count(), lines, said])
+		_t.check("a longer body shrinks the page it shares the column with, and the buttons stay under it on the screen", comic.custom_minimum_size.y < taller
+				and page.position.y >= said.end.y and page.end.y <= actions.get_global_rect().position.y
+				and actions.get_global_rect().end.y <= floor_y and title.get_global_rect().position.y >= 0.0,
+			"%d lines, page %s, before %.0f high, buttons to %.0f of %.0f" % [lines, page, taller, actions.get_global_rect().end.y, floor_y])
+		taller = comic.custom_minimum_size.y
+	told.text = body_before
 	screens._fit_comic()
 	await _frames(2)
 	var chase: Control = screens._chase
@@ -345,6 +360,8 @@ func _key(code: int, pressed := true) -> void:
 func _pause_asks() -> void:
 	_game.screen_key(KEY_N)
 	await _frames(5)
+	_game.key_gate.step(_game.key_gate.SETTLE_S)
+	_t.check("the new run gives the keys back", not _game.key_gate.holding())
 	var menu = _game.get_node_or_null("PauseMenu")
 	while menu == null:
 		await process_frame

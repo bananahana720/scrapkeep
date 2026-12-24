@@ -103,6 +103,9 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	_parts_off_rest = false
 	if _built:
 		_swivel.rotation = Vector3.ZERO
+		if machine != null:
+			machine.settle()
+			return
 		_parts_off_rest = true
 		_reset_parts()
 		_show_charge(0.0)
@@ -115,6 +118,13 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	shape.shape = box
 	add_child(shape)
 	_base_color = Palette.VERDIGRIS
+	if EnemyClips.has_machine(kind):
+		_swivel = Node3D.new()
+		_swivel.name = "LobberBody"
+		_visual_parent().add_child(_swivel)
+		machine = EnemyClips.stand_machine(kind, _swivel, -half_height)
+		_steers_far_mesh = _swivel
+		return
 	var parts := _parts()
 	_material = Palette.solid(BODY_PAINT, 0.0, false)
 	OwlSling.finish(_material, parts.finishes)
@@ -157,7 +167,8 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 
 func reset_for_pool() -> void:
 	_cancel_cluster()
-	_contacts.hide()
+	if _contacts != null:
+		_contacts.hide()
 	_watch_flight = 0.0
 	_muzzle_at_rest = false
 	_show_charge(0.0)
@@ -195,6 +206,11 @@ func _apply_rest_look() -> void:
 
 
 func muzzle_point() -> Vector3:
+	return machine.mouth() if machine != null else _pouch_point()
+
+
+# It judges cover from here, whatever its arm does.
+func _pouch_point() -> Vector3:
 	return global_position + POUCH * body_size
 
 
@@ -232,11 +248,18 @@ func _physics_process(delta: float) -> void:
 		_show_charge(0.0)
 		return
 	_step_attack(step_dt)
+	if machine != null:
+		return
 	if lod_tier == LodTier.NEAR and is_on_floor():
 		_contacts.project(reaction_pivot.transform * _swivel.transform * _cart.transform,
 			get_floor_normal(), OwlSling.WHEEL_LEFT, OwlSling.WHEEL_RIGHT)
 	else:
 		_contacts.hide()
+
+
+# The crowd draws it turned the same way, so nothing jumps when the near body takes over.
+func proxy_transform() -> Transform3D:
+	return global_transform * _swivel.transform if machine != null else global_transform
 
 
 func _step_attack(step_dt: float) -> void:
@@ -282,7 +305,11 @@ func _step_attack(step_dt: float) -> void:
 		if _watch_flight > 0.0:
 			focus = (_watch_landing - global_position).lerp(to_ball, smoothstep(_watch_flight, _watch_flight + RELOAD, _clock))
 		var local := global_basis.inverse() * focus
-		_swivel.rotation.y = rotate_toward(_swivel.rotation.y, atan2(local.x, local.z), 4.6 * step_dt)
+		# A built machine faces -Z like every hull. The old carriage faces +Z.
+		var ahead := -local if machine != null else local
+		_swivel.rotation.y = rotate_toward(_swivel.rotation.y, atan2(ahead.x, ahead.z), 4.6 * step_dt)
+		if machine != null and is_proxy_rendered():
+			_proxy.follow(self)
 	if _cluster_active:
 		_step_cluster(step_dt)
 		return
@@ -359,7 +386,7 @@ func _wants_cluster(to_ball: Vector3) -> bool:
 func _behind_cover() -> bool:
 	if not is_inside_tree() or get_world_3d() == null:
 		return false
-	var from := muzzle_point()
+	var from := _pouch_point()
 	var to := _ball() + Vector3.UP * 0.5
 	if from.distance_to(to) < 2.5:
 		return false
@@ -383,7 +410,7 @@ func _begin_cluster(to_ball: Vector3) -> void:
 		_cluster_dir, _cluster_dist + 3.0, CLUSTER_SPREAD_DEG * 0.5 + 6.0, CLUSTER_TELEGRAPH, 3.5, CLUSTER_FLIGHT)
 	_cluster_tele.owner_voice = "clank"
 	_cluster_tele.mechanic_tag = "vault_rise"
-	if world_root != null and is_inside_tree():
+	if machine == null and world_root != null and is_inside_tree():
 		FxLibrary.burst(world_root, "steam_puff", muzzle_point(), 6)
 
 
@@ -480,7 +507,8 @@ func _begin_prime_cue() -> void:
 	cue.bind(self)
 	world_root.add_child(cue)
 	_prime_cue = cue
-	FxLibrary.burst(world_root, "steam_puff", muzzle_point(), 4)
+	if machine == null:
+		FxLibrary.burst(world_root, "steam_puff", muzzle_point(), 4)
 
 
 func _clear_prime_cue() -> void:
@@ -587,11 +615,21 @@ func _watch_shot(landing: Vector3, duration: float) -> void:
 	_watch_flight = duration
 	_watch_landing = landing
 	_watch_launch = muzzle_point()
+	if machine != null:
+		machine.show_load(0.0)
+		if world_root != null and is_inside_tree():
+			FxLibrary.burst(world_root, "steam_puff", _watch_launch, 6)
+		return
 	_muzzle.visible = false
 
 
 func _reload() -> void:
 	var fill := smoothstep(_watch_flight, _watch_flight + RELOAD, _clock)
+	if machine != null:
+		machine.show_load(fill)
+		if fill >= 1.0:
+			_watch_flight = 0.0
+		return
 	_muzzle.visible = fill > 0.0
 	if _muzzle.visible:
 		_muzzle.scale = Vector3.ONE * fill
@@ -613,6 +651,9 @@ func _reflect_charge(value: float) -> void:
 
 
 func _show_charge(value: float) -> void:
+	if machine != null:
+		_charge_machine(value)
+		return
 	if value <= 0.0 and charge <= 0.0 and _muzzle_at_rest and _prime_cue == null:
 		if _watch_flight > 0.0:
 			_reload()
@@ -637,6 +678,17 @@ func _show_charge(value: float) -> void:
 		_muzzle_material.emission_energy_multiplier = FlashGuard.spike(0.8, 0.8 + value * 5.0)
 		_muzzle.scale = Vector3.ONE * (1.0 + value * 0.9)
 	_pose()
+
+
+func _charge_machine(value: float) -> void:
+	var was_charging := charge > 0.0
+	charge = value
+	if value <= 0.0:
+		_clear_prime_cue()
+		if _watch_flight > 0.0:
+			_reload()
+	elif not was_charging and not _cluster_active:
+		_begin_prime_cue()
 
 
 func on_struck(hit_kind: String, _part: String, _result: Dictionary) -> void:

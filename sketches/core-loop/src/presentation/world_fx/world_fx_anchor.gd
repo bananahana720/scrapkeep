@@ -36,6 +36,11 @@ static func make(id: String, tint := Color.TRANSPARENT) -> Node3D:
 	return a
 
 
+# One sound of its row at a place, with nothing to see.
+static func sound_once(id: String, parent: Node, at: Vector3) -> void:
+	WorldSound.one_shot(id, parent, at)
+
+
 func _ready() -> void:
 	child_exiting_tree.connect(_on_child_exiting)
 	for id in Specs.all_sets().get(set_id, []):

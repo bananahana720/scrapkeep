@@ -39,6 +39,7 @@ func _populated() -> RunState:
 	r.retries_spent = {1: 2, 2: 1}
 	r.cogs = 14
 	r.companion = _companion_doc()
+	r.sails_out = true
 	r.snapshot(Vector3(1.5, -2.25, 3.125), Vector3(0.1, 0.2, -30.5), 1.75)
 	return r
 

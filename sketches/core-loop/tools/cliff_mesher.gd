@@ -71,6 +71,7 @@ func build(tile_x: int, tile_z: int, fineness: int, skirt: bool) -> bool:
 	_place_points()
 	_hold_behind_ground()
 	_hold_near_ground()
+	_hold_behind_ground()
 	_make_faces(quads, skirt)
 	return not faces.is_empty()
 
@@ -99,6 +100,17 @@ func _sample() -> bool:
 			_start[at] = _signs.size()
 			for level in range(low, high + 1):
 				_signs.append(1 if shape.solid(level * LATTICE_M) < 0.0 else 0)
+			# Near the world border the terrain stops and cannot back a carved hole; keep every rim block supported down to the ground while preserving the broken crest above it.
+			var wx := (_tx + a) * LATTICE_M
+			var wz := (_tz + c) * LATTICE_M
+			if maxf(absf(wx), absf(wz)) >= CliffShape.HALF - 8.0:
+				var saw_rock := false
+				for level in range(high, low - 1, -1):
+					var idx := _start[at] + level - low
+					if _signs[idx] == 1:
+						saw_rock = true
+					elif saw_rock:
+						_signs[idx] = 1
 	if any:
 		_drop_strays(1)
 		_drop_strays(0)
@@ -116,7 +128,10 @@ func _drop_strays(kind: int) -> void:
 	for at in SIDE * SIDE:
 		if _start[at] < 0:
 			continue
-		var side := at % SIDE == 0 or at % SIDE == SIDE - 1 or at < SIDE or at >= SIDE * (SIDE - 1)
+		var wx := (_tx + at % SIDE) * LATTICE_M
+		var wz := (_tz + at / SIDE) * LATTICE_M
+		var out_of_world := absf(wx) >= CliffShape.HALF or absf(wz) >= CliffShape.HALF
+		var side := not (kind == 1 and out_of_world) and (at % SIDE == 0 or at % SIDE == SIDE - 1 or at < SIDE or at >= SIDE * (SIDE - 1))
 		var base := 0 if kind == 1 else _high[at] - _low[at]
 		# Below its samples a column is all rock, above them all air, and what lies beside that hangs on to it.
 		var lowest := _high[at]
@@ -407,7 +422,16 @@ func _add_skirt() -> void:
 		for p: int in [edge.x, edge.y]:
 			if not inner.has(p):
 				inner[p] = points.size()
-				points.append(points[p] - normal[p] * SKIRT_M)
+				var at := points[p]
+				var pushed := at - normal[p] * SKIRT_M
+				shape.stand_at(pushed.x, pushed.z)
+				if (pushed.y - shape.h) / shape.steepness - shape.most_out() > 0.0:
+					shape.stand_at(at.x, at.z)
+					pushed = at - Vector3(-shape.dhx, 1.0, -shape.dhz).normalized() * SKIRT_M
+					shape.stand_at(pushed.x, pushed.z)
+					if (pushed.y - shape.h) / shape.steepness - shape.most_out() > 0.0:
+						pushed = at
+				points.append(pushed)
 				shade.append(-1.0)
 		faces.append_array([edge.y, edge.x, inner[edge.x], edge.y, inner[edge.x], inner[edge.y]])
 

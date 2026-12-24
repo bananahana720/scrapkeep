@@ -1,7 +1,8 @@
 // What every plant surface shares: wind, the bend away from the ball and the
 // dithered hand-over between steps of detail. Vertex data comes from
 // tools/blender/plants/models.py.
-#include "res://assets/shaders/chase_clearance.gdshaderinc"
+#include "res://assets/shaders/plant_lens.gdshaderinc"
+#include "res://assets/shaders/painted.gdshaderinc"
 
 uniform vec4 ball = vec4(0.0);		// centre, radius; 0 radius = no ball
 uniform vec2 near_fade = vec2(-2.0, -1.0);	// this step appears across these metres
@@ -43,9 +44,6 @@ void vertex() {
 }
 
 bool plant_hidden(vec3 eye, mat4 view, vec2 pixel, bool shadow) {
-	float dither = fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715))));
-	if (dither >= fade.x || dither < fade.y) {
-		return true;
-	}
-	return !shadow && chase_cut(eye, view, pixel);
+	float dither = plant_dither(pixel);
+	return dither >= fade.x || dither < fade.y || plant_in_the_way(eye, view, pixel, shadow);
 }

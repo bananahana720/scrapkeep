@@ -16,6 +16,7 @@ const Pattern := preload("res://src/combat/pattern.gd")
 const WeaponDriver := preload("res://src/combat/weapon_driver.gd")
 const BuffLedger := preload("res://src/core/buff_ledger.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
+const StandingPoles := preload("res://src/combat/standing_poles.gd")
 const Bolts := preload("res://src/combat/bolts.gd")
 const ShotBits := preload("res://src/build/shot_bits.gd")
 const Effects := preload("res://src/combat/effects.gd")
@@ -61,6 +62,8 @@ const BallTuning := preload("res://src/movement/tuning.gd")
 const OrbitalSatellites := preload("res://src/combat/orbital_satellites.gd")
 const ConsumablesRuntime := preload("res://src/combat/consumables_runtime.gd")
 const TallyKit := preload("res://src/combat/tally_kit.gd")
+const PatchKit := preload("res://src/combat/patch_kit.gd")
+const SableKit := preload("res://src/combat/sable_kit.gd")
 const BallRules := preload("res://src/movement/ball_rules.gd")
 const AllyHusk := preload("res://src/combat/ally_husk.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
@@ -95,6 +98,8 @@ const ARC_MARK_KIND := "arc"
 const MASS_K_RADIUS := 0.25
 const MASS_K_SATURATION := 990.0
 const SYNERGY := "synergy"
+# A charge this close to a machine, a standing piece or the ground throws up that.
+const STUFF_REACH := 1.5
 const DEBRIS := "debris"
 const FIGHT_GROUPS := ["enemy", "enemy_shot", "telegraph", "ally_husk", "ally_zone", "leader_debris"]
 const CHIP := 0.2
@@ -316,6 +321,8 @@ var _wake := {}
 var _exposed := {}
 var last_cannon_paint := {}
 var tally := TallyKit.new()
+var patch := PatchKit.new()
+var sable := SableKit.new()
 var consumables := ConsumablesRuntime.new()
 var bay: int:
 	get:
@@ -400,6 +407,7 @@ var ultimate
 var actives
 var ally_husks
 var last_player_hit := {}
+var _peace: Array[Callable] = []
 var _hit_attack := ""
 var _hit_big := 0.0
 var _hit_from := Vector3.INF
@@ -424,7 +432,8 @@ var churn
 var boils
 var spatial_hash := SpatialHash.new()
 var horde_pool := HordePool.new()
-var _cover := HordeCover.new()
+var view_cover := HordeCover.new()
+var near_lens := HordeCover.NearLens.new()
 var lod_preset := DEFAULT_LOD_PRESET
 var horde_lod_enabled := true
 var horde_lod_threshold := HORDE_NEAR_CAP
@@ -505,7 +514,9 @@ func setup(ctx_ref) -> void:
 	if ctx.terrain != null and ctx.terrain.has_signal("surface_changed"):
 		if not ctx.terrain.surface_changed.is_connected(_clear_cannon_ground_cache):
 			ctx.terrain.surface_changed.connect(_clear_cannon_ground_cache)
-	near_miss.setup(ctx.events, Callable(ctx.player, "ball_position"))
+	near_miss.setup(ctx.events, Callable(ctx.player, "ball_position"), Callable(ctx.player, "planar_velocity"),
+		func() -> float: return ctx.tuning.f("cruise"),
+		func(from: Vector3, to: Vector3) -> bool: return NearMiss.WayOut.can_roll(from, to, ctx.player.active_body()))
 	var way_out := WayOutPaint.new()
 	near_miss.add_child(way_out)
 	way_out.setup(near_miss, Callable(ctx.player, "ball_position"), Callable(ground, "height"))
@@ -524,7 +535,7 @@ func setup(ctx_ref) -> void:
 		"overdrive_blast": {"geometry": _overdrive_geometry, "fire": _fire_overdrive},
 		"detonation_line": {"geometry": _line_geometry, "fire": _fire_line},
 		"point_blank": {"geometry": _point_blank_geometry, "fire": _fire_point_blank},
-		"clamp": {"geometry": _clamp_geometry, "fire": _fire_clamp},
+		"clamp": {"geometry": _clamp_geometry, "fire": _fire_clamp, "snaps": _clamp_snaps},
 		"cannon_plate": {"geometry": _plate_geometry, "fire": _fire_plate},
 		"gather_plate": {"tap": _tap_gather, "commit": _card_aim},
 	}
@@ -543,6 +554,11 @@ func setup(ctx_ref) -> void:
 	add_child(ultimate)
 	ultimate.setup(ctx, self)
 	ultimate.register("ult_default", {"tech": _ult_volley, "peak": _ult_peak, "landing": _ult_landing})
+	poles = StandingPoles.new()
+	ctx.root.add_child(poles)
+	poles.setup(ctx)
+	ctx.player.pole_throw = _throw_pole
+	ctx.events.dismounted.connect(_leave_pole)
 	actives = preload("res://src/combat/actives/active_rack.gd").new()
 	add_child(actives)
 	actives.setup(ctx, self)
@@ -558,12 +574,18 @@ func setup(ctx_ref) -> void:
 	ctx.events.harpoon_bit.connect(OnTheHook.bite)
 	ctx.events.grapple_fired.connect(func(anchor: Vector3):
 		_bite_load()
+		_wake_pole()
 		_on_grapple_fired_muts(anchor)
 		_on_cannon_grapple_fired(anchor))
 	ctx.events.player_died.connect(_on_player_died)
 	ctx.events.dismounted.connect(_on_launched_off)
+	ctx.player.ran_through.connect(_on_ran_through)
 	consumables.setup(ctx, self)
 	tally.setup(ctx, self)
+	add_child(patch)
+	patch.setup(ctx, self)
+	add_child(sable)
+	sable.setup(ctx, self)
 	ctx.events.slammed.connect(func(at: Vector3, _strength: float, _flatness: float):
 		var smash = ctx.player.abilities
 		if smash.cap(AbilityState.SMASH, "flavour", "") != "stamp":
@@ -749,7 +771,8 @@ func setup(ctx_ref) -> void:
 
 
 func _exit_tree() -> void:
-	_cover.clear()
+	view_cover.clear()
+	near_lens.clear()
 	EnemyModelKit.set_ball_silhouette(Vector3.ZERO, 0.0)
 	AttackBudget.clear_spatial_query()
 	AttackBudget.reset_tree(get_tree())
@@ -806,7 +829,21 @@ func cache_enemy_dressing(kind: String, enemy: Node3D) -> void:
 		horde_pool.cache_dressing(kind, enemy.crowd_model_root())
 
 
+# Where this park keeps `kind` away from its landmark: `centre`, `radius` and who stands `instead`.
+func clear_ground(kind: String) -> Dictionary:
+	var radii: Dictionary = Roster.row(kind).get("clear_of_landmark", {})
+	if radii.is_empty() or ctx.terrain == null:
+		return {}
+	var map = ctx.terrain.map()
+	if map == null or not map.has_method("warden_spec") or not map.ok or not radii.has(map.title):
+		return {}
+	return {"centre": map.landmark, "radius": radii[map.title], "instead": Roster.row(kind)["stand_in"]}
+
+
 func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF, health_scale: float = 1.0, director_world := 0, rank := {}) -> Node3D:
+	var clear := clear_ground(kind)
+	if not clear.is_empty() and Vector2(at.x - clear["centre"].x, at.z - clear["centre"].z).length() < clear["radius"]:
+		kind = clear["instead"]
 	var enemy: Node3D
 	var reused_from_pool := false
 	var pooled := horde_pool.acquire_enemy(kind)
@@ -826,7 +863,7 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 			"chaser":
 				enemy = Chaser.new()
 			_ when Rogue.ROWS.has(kind):
-				enemy = Rogue.new()
+				enemy = Rogue.make(kind)
 			_ when fleet.makes(kind):
 				enemy = fleet.make(kind)
 			_:
@@ -835,6 +872,8 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 				enemy = Chaser.new()
 		if horde_pool.is_poolable_kind(kind) and "pooled_archetype" in enemy:
 			enemy.set("pooled_archetype", true)
+	if enemy is EnemyBase:
+		(enemy as EnemyBase).shove_body = bowl_body
 	enemy.position = ctx.root.global_transform.affine_inverse() * at
 	if enemy.get_parent() == null:
 		ctx.root.add_child(enemy)
@@ -880,7 +919,9 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 			enemy_spec["pressure"] = pressure
 		if kind == "chaser" and ctx.flow.in_stage():
 			enemy_spec["run_speed"] = Chaser.stage_speed(int(ctx.run.stage))
-	enemy.setup(target, ground, ctx.root, Callable(ctx.flow, "in_play"), health * health_scale, enemy_spec)
+	# The pilot's peace holds the crews. The Warden whose fight asked for it goes on falling.
+	var plays := Callable(ctx.flow, "in_play") if kind == "warden" else blows_live
+	enemy.setup(target, ground, ctx.root, plays, health * health_scale, enemy_spec)
 	if not rank.is_empty() and enemy is EnemyBase:
 		(enemy as EnemyBase).take_rank(rank)
 		at = enemy.global_position
@@ -964,7 +1005,7 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 			var far_p := float(preset["far_promote"])
 			var dist_sq := at.distance_squared_to(ctx.player.ball_position())
 			var flow_ref = ctx.get("flow")
-			var flow_cb := Callable(flow_ref, "in_play") if flow_ref != null else Callable()
+			var flow_cb := blows_live if flow_ref != null else Callable()
 			if dist_sq >= far_p * far_p:
 				eb.set_lod_horde_context(HORDE_NEAR_CAP + HORDE_MID_CAP, true)
 				eb.set_lod_tier(EnemyBase.LodTier.FAR)
@@ -1081,6 +1122,10 @@ func _door_caps(hit: Dictionary) -> void:
 	if eb != null:
 		if eb.absorbs_hit(result):
 			result["absorbed"] = true
+		# A hit that changes nothing is announced like one that glances off.
+		if eb.hit_is_futile(result):
+			result["futile"] = true
+			result["full"] = false
 	elif enemy.has_method("absorbs_hit") and enemy.absorbs_hit(result):
 		result["absorbed"] = true
 	if hit["dunk"] > 0.0:
@@ -1302,7 +1347,7 @@ func _call_assist(at: Vector3, dealt: float) -> void:
 		effects.arc(ball, ball + dir * radius * 2.0, Palette.VERDIGRIS)
 	else:
 		effects.ring(at, radius, Palette.VERDIGRIS)
-	last_assist = {"id": row["id"], "name": row["name"], "word": row["word"], "cue": row["cue"], "at": at,
+	last_assist = {"id": row["id"], "name": row["name"], "cue": row["cue"], "at": at,
 		"radius": radius, "knock": power["knock"], "area": power["area"], "layers": power["layers"],
 		"hits": struck.size(), "mark": int(Companion.mark_of(heft)["mark"])}
 	companion_assisted.emit(last_assist)
@@ -1660,6 +1705,7 @@ func pending_strike_source() -> String:
 	return _pending.get("source", "")
 
 
+# "futile" is true when the target takes nothing at all just now, however hard the hit.
 func pending_strike_result(enemy: Node3D) -> Dictionary:
 	if is_instance_valid(enemy) and not _pending.is_empty() and int(_pending.get("id", 0)) == enemy.get_instance_id():
 		var pend_res = _pending.get("result")
@@ -1908,7 +1954,7 @@ func tick_kill_count() -> int:
 	return _tick_kills
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var count := spatial_hash.size()
 	horde_pool.present_proxies(count >= HORDE_NEAR_CAP * 2)
 	if ctx != null and ctx.player is Node3D and ctx.player.has_method("shown_position"):
@@ -1916,12 +1962,20 @@ func _process(_delta: float) -> void:
 		EnemyModelKit.set_ball_silhouette(ball, BallTuning.RADIUS, true)
 		var camera := get_viewport().get_camera_3d()
 		if camera != null:
-			_cover.present(_lod_candidates, camera.global_position, ball, BallTuning.RADIUS,
-				get_tree().get_nodes_in_group(HordeCover.HULL_GROUP))
+			# The crowd list is empty while a fight is small, and its machines hide the ball and come up to the lens too.
+			var bodies: Array = spatial_hash.all() if _lod_candidates.is_empty() else _lod_candidates
+			# A picture of its own, such as an ending, shows its machines whole.
+			if ctx.camera != null and camera == ctx.camera.cam:
+				near_lens.step(bodies, camera, ball, delta, get_tree().get_nodes_in_group(HordeCover.NearLens.STANDS))
+			else:
+				near_lens.clear()
+			view_cover.present(bodies, camera.global_position, ball, BallTuning.RADIUS,
+				get_tree().get_nodes_in_group(HordeCover.HULL_GROUP), near_lens)
 			return
 	else:
 		EnemyModelKit.set_ball_silhouette(Vector3.ZERO, 0.0)
-	_cover.clear()
+	view_cover.clear()
+	near_lens.clear()
 
 
 func _physics_process(delta: float) -> void:
@@ -1981,6 +2035,10 @@ func _physics_process(delta: float) -> void:
 	var is_lob: bool = not is_cards and not is_lane and ctx.player.abilities.cap(AbilityState.WEAPON, "lob", 0) > 0
 	var p: Resource = _patterns.get(weapon)
 	var cadence_rate: float = _rate(weapon) if not is_cards and not is_lob and p != null else 0.0
+	if intent.fire_pressed and ctx.player.gun_silent():
+		_refuse_cast(AbilityState.WEAPON, "jammed")
+	if intent.fire_pressed and _carrying():
+		get_node("TarnClaw").throw_carried()
 	var shots: Array = weapon_driver.step(delta, intent, weapon, p, cadence_rate,
 		_weapon_step_context(weapon, p, cadence_rate))
 	if _overclock_left > 0.0 and not shots.is_empty():
@@ -2035,11 +2093,15 @@ func _physics_process(delta: float) -> void:
 	_step_verb_items()
 	_step_cross_synergies(delta, mid_range)
 	_step_grapple_mutations(delta, ball_near if is_hooked else mid_range)
+	poles.step(delta)
+	patch.step(delta)
+	sable.step(delta)
 	_step_kinetic_pylon(delta, mid_range)
 	_step_kest_fuse_trace(delta, mid_range if horde_active else enemies)
 	if relic_swaps != null and (not horde_active or (tick & 1) == 0):
 		relic_swaps.step(delta * 2.0 if horde_active else delta, mid_range)
 	var has_bolts: bool = int(bolts.live()) > 0
+	_sync_waiting_charges()
 	var has_sticky: bool = not sticky.charges.is_empty()
 	var need_bat_shells: bool = ctx.player.speed_tier() >= SpeedTier.CRUISE or (_air_dash_bat_left > 0.0 and _has_micro_mutation("dash_vane"))
 	var shells: Array = get_tree().get_nodes_in_group("enemy_shot") if ((has_bolts or need_bat_shells) and get_tree().get_node_count_in_group("enemy_shot") > 0) else []
@@ -2192,8 +2254,8 @@ func _step_horde_lod(delta: float, enemies: Array) -> void:
 	var player_ref = ctx.get("player") if ctx != null else null
 	var ball: Vector3 = player_ref.ball_position() if player_ref != null else Vector3.ZERO
 	var flow_ref = ctx.get("flow") if ctx != null else null
-	var flow_cb := Callable(flow_ref, "in_play") if flow_ref != null else Callable()
-	var flow_live: bool = flow_ref == null or bool(flow_ref.in_play())
+	var flow_cb := blows_live if flow_ref != null else Callable()
+	var flow_live: bool = flow_ref == null or blows_live()
 	var uncloaked: bool = cloak_left <= 0.0
 	var preset: Dictionary = LOD_PRESETS.get(lod_preset, LOD_PRESETS[DEFAULT_LOD_PRESET])
 	_horde_soa.step_combat(self, delta, enemies, preset, HORDE_NEAR_CAP, HORDE_MID_CAP,
@@ -2327,6 +2389,7 @@ func _weapon_step_context(weapon: String, p: Resource, cadence_rate: float) -> D
 		"reload_rate_mult": reload_rate_mult,
 		"charge_rate": charge_rate,
 		"sprinting": bool(ctx.player.kit.sprinting),
+		"silent": ctx.player.gun_silent() or _carrying(),
 		"planar_speed": ctx.player.planar_velocity().length(),
 		"managed_gauge": is_lob,
 		"managed_commit": is_cards,
@@ -2570,11 +2633,26 @@ static func fused_bits(bits: int) -> int:
 	return ShotBits.union(bits, pierce)
 
 
-func _pike_cue() -> void:
+func _audio():
 	var presentation = ctx.root.get("presentation") if ctx != null and ctx.root != null else null
-	var audio = presentation.get("audio") if presentation != null else null
+	return presentation.get("audio") if presentation != null else null
+
+
+func _pike_cue() -> void:
+	var audio = _audio()
 	if audio != null:
 		audio.play("shot_pierce", 0.0, 1.0, "SFX", String(ShotBits.TABLE["pierce"]["sound"]))
+
+
+# The ram went through a machine: its own look and its own low clang, so it is not one more knock.
+func _on_ran_through(body: Node3D) -> void:
+	if not ctx.player.gun_silent():
+		return
+	var way: Vector3 = ctx.player.planar_velocity().normalized()
+	effects.bow_wave(body.global_position, way if way != Vector3.ZERO else _flat_aim(), Weapons.RAM_WAVE, ClassDef.RIVET_COLOR, Palette.LEDGER_CREAM)
+	var audio = _audio()
+	if audio != null:
+		audio.play("enemy_struck", 2.0, 0.72, "SFX", Weapons.RAM_SOUND)
 
 
 func _verb(effect_id: String) -> Dictionary:
@@ -3061,6 +3139,8 @@ func _on_bolt_hit(bolt: Dictionary, enemy: Node3D, point: Vector3, part := "") -
 	var chip := Weapons.PIERCE_CHIP if bool(bolt.get("pierce_chip", false)) else CHIP
 	var element := "frost" if bool(bolt.get("hoar", false)) else ("heat" if ShotBits.has(acts, ShotBits.bit("heat")) else "")
 	_hit(enemy, bolt["kind"], damage, bolt["dir"], hit_knock, part, bolt.get("source", "weapon"), "", chip, point, element)
+	if String(bolt.get("source", "weapon")) == "weapon":
+		ctx.player.feed_sprint()
 	if long_barrel_stagger and is_instance_valid(enemy) and not enemy.is_dead() and enemy.has_method("react"):
 		enemy.react("stagger", bolt["dir"], true)
 	if bool(bolt.get("breaks_props", false)) and String(bolt.get("source", "")) == "weapon":
@@ -3239,6 +3319,37 @@ func chain_from(first: Node3D, from: Vector3, bolt: Dictionary, knock_scale := 0
 	return _chain(first, from, bolt, knock_scale)
 
 
+# An enemy that stands in the stage but not in the fight: nothing aims at it, hits it or runs into it, and it does
+# nothing. Every body it carries goes with it, also the one that keeps the camera out. Whoever sets it aside moves it.
+func set_aside(enemy: Node3D) -> void:
+	enemy.remove_from_group("enemy")
+	enemy.track_movement(null)
+	spatial_hash.remove(enemy)
+	_enemy_group_dirty = true
+	var bodies: Array = [enemy] + enemy.find_children("*", "CollisionObject3D", true, false)
+	enemy.set_meta("aside_layers", bodies.map(func(body): return [body, body.collision_layer, body.collision_mask]))
+	for body in bodies:
+		body.collision_layer = 0
+		body.collision_mask = 0
+	enemy.set_physics_process(false)
+
+
+func bring_back(enemy: Node3D) -> void:
+	if not enemy.has_meta("aside_layers"):
+		return
+	var layers: Array = enemy.get_meta("aside_layers")
+	enemy.remove_meta("aside_layers")
+	for row in layers:
+		if is_instance_valid(row[0]):
+			row[0].collision_layer = row[1]
+			row[0].collision_mask = row[2]
+	enemy.set_physics_process(true)
+	enemy.add_to_group("enemy")
+	spatial_hash.insert(enemy)
+	enemy.track_movement(spatial_hash)
+	_enemy_group_dirty = true
+
+
 func nearest_enemy(at: Vector3, reach: float, exclude := []) -> Node3D:
 	var targets := nearest_enemies(at, reach, 1, exclude)
 	return targets.front() if not targets.is_empty() else null
@@ -3409,6 +3520,8 @@ func refuse_cast(slot: String, reason: String) -> void:
 
 func _hit(enemy: Node3D, kind: String, damage: float, direction: Vector3, knock: float, part := "", source := "", impact := "", chip := CHIP,
 		contact := Vector3.INF, element := "") -> void:
+	if _knob("clamp_carry") and get_node("TarnClaw").holds(enemy):
+		return
 	var push := Vector3(direction.x, 0.0, direction.z)
 	push = push.normalized() if push.length() > 0.01 else Vector3.FORWARD
 	var imp: Dictionary = EventKinds.impact(impact if impact != "" else kind)
@@ -3416,6 +3529,7 @@ func _hit(enemy: Node3D, kind: String, damage: float, direction: Vector3, knock:
 	var eb := enemy as EnemyBase
 	if eb != null:
 		eb.react(String(imp["react"]), push, true)
+		eb.take_shot(impact if impact != "" else kind, push)
 	elif enemy.has_method("react"):
 		enemy.react(String(imp["react"]), push, true)
 	enemy.flash()
@@ -3590,6 +3704,8 @@ func _step_special(intent, delta: float) -> void:
 		ctx.player.indicator.clear("special")
 		return
 	var held: bool = (intent.special_held or auto) and not (_knob("sprint_full_blast") and kit.sprinting)
+	if held and row.has("snaps") and row["snaps"].call(row["geometry"].call(gauge.fraction())):
+		held = false
 	var step: float = delta * (_knob("air_charge") if not ctx.player.state.on_floor() else 1.0)
 	if not gauge.step(step, held):
 		ctx.player.indicator.set_shape("special", row["geometry"].call(gauge.fraction()))
@@ -3740,14 +3856,27 @@ func _clear_cannon_ground_cache() -> void:
 
 
 func _floor_at(at: Vector3) -> Vector3:
+	var hit := _floor_hit(at)
+	return hit["position"] if not hit.is_empty() else _ground_under(at)
+
+
+func _floor_hit(at: Vector3) -> Dictionary:
 	var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
 	if _floor_ray == null:
 		_floor_ray = PhysicsRayQueryParameters3D.create(at, at + Vector3.DOWN * 80.0, 1)
 	else:
 		_floor_ray.from = at
 		_floor_ray.to = at + Vector3.DOWN * 80.0
-	var hit := space.intersect_ray(_floor_ray)
-	return hit["position"] if not hit.is_empty() else _ground_under(at)
+	return space.intersect_ray(_floor_ray)
+
+
+# The floor a cannon mark lies on, looked for from `at` down. Inside a hill there is none below: the mark climbs to its top.
+func _cannon_floor_y(at: Vector3) -> float:
+	var hit := _floor_hit(at)
+	if not hit.is_empty():
+		return hit["position"].y
+	var top: float = ctx.terrain.height(at.x, at.z) if ctx.terrain != null and not _cannon_ground_arena else -INF
+	return maxf(top, _ground_under(at).y)
 
 
 func _flat_aim() -> Vector3:
@@ -3764,16 +3893,16 @@ func _discharge_speed(f: float) -> float:
 
 
 func _discharge_geometry(f: float) -> Dictionary:
-	var burst := discharge_preview(_discharge_speed(f))
+	var burst := discharge_preview(_discharge_speed(f) * sable.by_hand())
 	return ctx.player.yours({"kind": "ring", "centre": _ground_under(ctx.player.ball_position()), "radius": burst["radius"],
-		"full_radius": discharge_preview(_discharge_speed(1.0))["radius"], "fill": f})
+		"full_radius": discharge_preview(_discharge_speed(1.0) * sable.by_hand())["radius"], "fill": f})
 
 
 func _fire_discharge(f: float, shape: Dictionary) -> void:
 	var kit = ctx.player.kit
 	var prev_source := _forced_source
 	_forced_source = "special"
-	_discharge(ctx.player.ball_position(), _discharge_speed(f), "turret" if kit.mounted else "arc", shape["centre"])
+	_discharge(ctx.player.ball_position(), _discharge_speed(f) * sable.by_hand(), "turret" if kit.mounted else "arc", shape["centre"])
 	_forced_source = prev_source
 
 
@@ -3811,6 +3940,19 @@ func _clamp_geometry(f: float) -> Dictionary:
 		"full_radius": Weapons.CLAMP_RADIUS_MAX, "fill": f})
 
 
+# A clamp that carries closes by itself on the first machine in reach. At speed no hand can time it.
+func _clamp_snaps(shape: Dictionary) -> bool:
+	if not _knob("clamp_carry") or _carrying():
+		return false
+	var near := nearest_enemies(shape["centre"], float(shape["radius"]) + 4.0, 8)
+	return get_node("TarnClaw").can_seize(near.filter(func(e): return in_ring(shape["centre"], shape["radius"], e)))
+
+
+func _carrying() -> bool:
+	var claw = get_node_or_null("TarnClaw")
+	return claw != null and claw.carrying()
+
+
 func _fire_clamp(f: float, shape: Dictionary) -> void:
 	var prev_source := _forced_source
 	_forced_source = "special"
@@ -3822,6 +3964,11 @@ func _fire_clamp(f: float, shape: Dictionary) -> void:
 	var hit := 0
 	var pulled: Array = []
 	var candidates := spatial_hash.query_radius(centre, radius, 2.5) if spatial_hash.size() > 0 else _enemies_pool()
+	var seized_enemy: Node3D = null
+	var claw = get_node_or_null("TarnClaw")
+	var keeps: bool = _knob("clamp_carry") and claw != null and not _echoing
+	if keeps:
+		seized_enemy = claw.try_seize(candidates.filter(func(e): return not e.is_dead() and in_ring(centre, radius, e)))
 	for enemy in candidates:
 		if enemy.is_dead() or not in_ring(centre, radius, enemy):
 			continue
@@ -3832,11 +3979,9 @@ func _fire_clamp(f: float, shape: Dictionary) -> void:
 		hit += 1
 	if not pulled.is_empty():
 		_check_gravity_ledger(centre, pulled)
-	var seized_enemy: Node3D = null
-	if not _echoing and not pulled.is_empty() and ctx.run != null and ctx.run.class_def != null and ctx.run.class_def.id == "tarn":
-		var tarn_claw = get_node_or_null("TarnClaw")
-		if tarn_claw != null and tarn_claw.has_method("try_seize"):
-			seized_enemy = tarn_claw.try_seize(pulled)
+	if not keeps and not _echoing and not pulled.is_empty() and ctx.run != null and ctx.run.class_def != null and ctx.run.class_def.id == "tarn":
+		if claw != null and claw.has_method("try_seize"):
+			seized_enemy = claw.try_seize(pulled)
 	effects.ring(centre, radius, ClassDef.TARN_COLOR)
 	last_burst = {"at": centre, "radius": radius, "damage": damage, "hit": hit, "kind": "clamp",
 		"breaks_props": false, "seized": seized_enemy != null}
@@ -3862,7 +4007,7 @@ func _cannon_ground(p: Vector3) -> float:
 	var cached = _cannon_ground_cache.get(key)
 	if cached != null:
 		return float(cached)
-	var y := _floor_at(p + Vector3.UP).y
+	var y := _cannon_floor_y(p + Vector3.UP)
 	if _cannon_ground_cache.size() >= 4096:
 		_cannon_ground_cache.clear()
 	_cannon_ground_cache[key] = y
@@ -3884,7 +4029,7 @@ func _cannon_ground_many(points: PackedVector2Array, ref_y: float) -> PackedFloa
 		if cached != null:
 			out[i] = float(cached)
 		else:
-			var y := _floor_at(Vector3(pt.x, ref_y + 1.0, pt.y)).y
+			var y := _cannon_floor_y(Vector3(pt.x, ref_y + 1.0, pt.y))
 			if _cannon_ground_cache.size() >= 4096:
 				_cannon_ground_cache.clear()
 			_cannon_ground_cache[key] = y
@@ -3936,6 +4081,7 @@ func _step_cannon(delta: float) -> void:
 	_step_cannon_exposure()
 	_step_cannon_recoil_airborne(delta)
 	_step_cannon_piton()
+	_lane_rolled = minf(_lane_rolled + ctx.player.planar_velocity().length() * delta, Weapons.LOAD_METRES)
 	_track_wake()
 	_step_cannon_paint()
 	if ctx.player.abilities.selected == AbilityState.LINE and ctx.player.abilities.id_of(AbilityState.LINE) == "cannon_lane_charge" and ctx.player.kit.hooked:
@@ -4051,6 +4197,20 @@ func _relic_overdrive(slot: String) -> float:
 	return Relics.overdrive_of(relic_id) if relic_id != "" else 1.0
 
 
+# How full a gun is that loads by rolling, 0 to 1; always full for a gun that does not.
+func lane_load() -> float:
+	return clampf(_lane_rolled / Weapons.LOAD_METRES, 0.0, 1.0) if _knob("lane_load") else 1.0
+
+
+# What a turn makes of a lane: damage, width and reach as factors. The painted lane uses the same ones.
+func _lane_turn() -> Vector3:
+	if _knob("lane_load"):
+		var full := lane_load()
+		return Vector3(lerpf(Weapons.LOAD_DAMAGE.x, Weapons.LOAD_DAMAGE.y, full), lerpf(Weapons.LOAD_WIDTH.x, Weapons.LOAD_WIDTH.y, full),
+			lerpf(Weapons.LOAD_REACH.x, Weapons.LOAD_REACH.y, full))
+	return Vector3(1.0, 1.0, Weapons.KICK_REACH if _knob("lane_kick") else 1.0)
+
+
 func _cannon_lane_plan(reach_base: float, width_mult: float, allow_walk := true) -> Dictionary:
 	var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
 	var ball: Vector3 = ctx.player.ball_position()
@@ -4114,7 +4274,8 @@ func _step_cannon_paint() -> void:
 		reach_base = float(p.range_m)
 		width_mult = float(p.lock_barrage_width_mult)
 		color = Palette.SLATE
-	var plan := _cannon_lane_plan(reach_base, width_mult, true)
+	var turn := _lane_turn()
+	var plan := _cannon_lane_plan(reach_base * turn.z, width_mult * turn.y, true)
 	var from: Vector3 = plan["centre"]
 	var to: Vector3 = plan["to"]
 	var half: float = float(plan["half"])
@@ -4146,6 +4307,11 @@ func _fire_cannon_lane(weapon: String, shot_desc := {}, source := "weapon") -> v
 	var air_lock_overpen: bool = source == "weapon" and bool(shot_desc.get("air_lock_overpen", false))
 	var overpenetrate: bool = source == "weapon" and (bool(shot_desc.get("overpenetrate", false)) or air_lock_overpen)
 	var breaks_props: bool = source == "weapon" and (bool(shot_desc.get("breaks_props", false)) or air_lock_overpen)
+	if source == "weapon":
+		var turn := _lane_turn()
+		damage *= turn.x
+		width_mult *= turn.y
+		reach_base *= turn.z
 	var plan := _cannon_lane_plan(reach_base, width_mult, source == "weapon")
 	var walk_od: float = float(plan["overdrive"])
 	if bool(plan["walked"]):
@@ -4158,11 +4324,11 @@ func _fire_cannon_lane(weapon: String, shot_desc := {}, source := "weapon") -> v
 		overrides["color"] = Palette.SAND
 	var entry := _commit_cannon("lane", plan["target"], plan["centre"], plan["radius"], damage, source, false, overrides)
 	var h = entry["hazards"][0]
-	var kit = ctx.player.kit
-	if kit.hooked and kit.on_body and is_instance_valid(kit.anchor_body):
-		var held: Vector3 = kit.anchor_body.global_position
+	var hooked := _hooked_foe()
+	if ctx.player.kit.hooked and ctx.player.kit.on_body and hooked != null:
+		var held: Vector3 = hooked.global_position
 		if h.contains(Vector3(held.x, h.ground_at(held) + 1.0, held.z)) and not h.contains(held):
-			(entry["options"] as Dictionary)["forced"] = kit.anchor_body
+			(entry["options"] as Dictionary)["forced"] = hooked
 	var end: Vector3 = (h.centre as Vector3) + (h.heading as Vector3) * float(h.length)
 	if shot_kind == WeaponDriver.SHOT_RAIL:
 		var side: Vector3 = Vector3.UP.cross(h.heading as Vector3).normalized() * float(h.half_width)
@@ -4182,6 +4348,11 @@ func _fire_cannon_lane(weapon: String, shot_desc := {}, source := "weapon") -> v
 		_walk = {} if bool(plan["walked"]) else {"end": end, "at": _clock}
 	if source == "weapon":
 		_clear_cannon_paint()
+		if _knob("lane_kick"):
+			ctx.player.push_on(Weapons.KICK_PUSH)
+		elif lane_load() >= 1.0 and _knob("lane_load"):
+			ctx.player.keep_chain()
+		_lane_rolled = 0.0
 	var muzzle: Vector3 = ball + h.heading * MUZZLE
 	volleys += 1
 	last_shot = {"weapon_id": weapon, "from": muzzle, "to": end, "point": point, "blocked": aim["blocked"], "bolts": 0,
@@ -4664,7 +4835,7 @@ func _fire_line_skill(id: String, fraction: float) -> void:
 		return
 	var kit = ctx.player.kit
 	var mult := float(ctx.player.chain.multiplier())
-	var target: Node3D = kit.anchor_body if kit.on_body and is_instance_valid(kit.anchor_body) and not (id in AbilityState.BANK_LINES and Augments.anchor_line(kit.anchor_body)) else null
+	var target: Node3D = _hooked_foe() if kit.on_body and is_instance_valid(kit.anchor_body) and not (id in AbilityState.BANK_LINES and Augments.anchor_line(kit.anchor_body)) else null
 	var at: Vector3 = kit.anchor
 	var on := "body" if target != null else "world"
 	var prev_source := _forced_source
@@ -4889,14 +5060,28 @@ func _caught_line(shape: Dictionary) -> Array:
 	var live: Array = sticky.charges.duplicate()
 	if ultimate != null:
 		live.append_array(ultimate.caught_charges())
-	return live.filter(func(c): return not c.get("_inert", false) and in_line(shape["from"], shape["to"], shape["width"], c["pos"]))
+	return live.filter(func(c): return not c.get("_inert", false) and ((sticky.waits and sticky.charges.has(c))
+		or in_line(shape["from"], shape["to"], shape["width"], c["pos"])))
+
+
+func _sync_waiting_charges() -> void:
+	var waits: bool = _knob("sticky_wait")
+	if waits != sticky.waits:
+		sticky.waits = waits
+		devices.set_cap(Devices.MINI, Sticky.WAIT_LIVE if waits else Devices.MINI_CAP)
+		devices.set_cap(Devices.STICKY, Sticky.WAIT_LIVE if waits else int(_knob("sticky_max_live")))
 
 
 func _fire_line(f: float, shape: Dictionary) -> void:
 	var caught := []
+	var called: int = sticky.call_all(ctx.player.ball_position()) if sticky.waits else 0
 	for charge in _caught_line(shape):
+		if called > 0 and sticky.charges.has(charge):
+			continue
 		caught.append(sticky.take(charge) if sticky.charges.has(charge) else ultimate.take_charge(charge))
-	var bonus := 1.0 + Weapons.LINE_PER_CHARGE * mini(caught.size(), Weapons.LINE_MAX_CAUGHT)
+	if called > 0:
+		ctx.player.keep_chain()
+	var bonus := 1.0 + Weapons.LINE_PER_CHARGE * mini(caught.size() + called, Weapons.LINE_MAX_CAUGHT)
 	var damage := AbilityState.Gauge.scaled(f, Weapons.LINE_DAMAGE_MIN, Weapons.LINE_DAMAGE_MAX) * bonus \
 		* _damage_mod(Weapons.STICKY_CHARGE) * _cloak_shot()
 	var snapped_tokens := {}
@@ -4926,8 +5111,43 @@ func _fire_line(f: float, shape: Dictionary) -> void:
 		fuse_charge["_source"] = "item_proc"
 	effects.arc(from + Vector3.UP * 0.5, to + Vector3.UP * 0.5, ClassDef.KEST_COLOR)
 	_start_cloak()
-	last_burst = {"at": from, "to": to, "damage": damage, "hit": hit, "kind": "line", "caught": caught.size(),
-		"breaks_props": not caught.is_empty()}
+	last_burst = {"at": from, "to": to, "damage": damage, "hit": hit, "kind": "line", "caught": caught.size() + called,
+		"breaks_props": not caught.is_empty() or called > 0}
+
+
+func _throw_pole() -> bool:
+	if _knob("yard_poles"):
+		return false
+	var from: Vector3 = ctx.player.ball_position()
+	var pole = poles.throw(from, -ctx.player.drive_basis.z, ctx.player.planar_velocity().length())
+	if pole != null:
+		ctx.player.kit.offer_pole(pole)
+		effects.arc(from, pole.global_position, Palette.ARC)
+		effects.ring(pole.global_position, 2.2, Palette.ARC)
+	return pole != null
+
+
+func _leave_pole(velocity: Vector3) -> void:
+	var kit = ctx.player.kit
+	if _knob("yard_poles"):
+		return
+	if ctx.flow.in_play() and velocity.length() > 0.1 and kit.mount_normal != Vector3.ZERO:
+		sable.launched_from(kit.mount_face)
+	if _knob("throw_poles") and ctx.flow.in_play() and velocity.length() > 0.1 and kit.mount_normal != Vector3.ZERO \
+			and (ultimate == null or not ultimate.active()):
+		poles.stand(kit.mount_face, kit.mount_normal)
+
+
+# Wakes the place the line hangs on, like a pole planted there.
+func wake_place(at: Vector3) -> void:
+	_plant_beachhead_pylon(at)
+
+
+# The pole on the line is the live one: circle it and it strikes, like the one planted on a wall.
+func _wake_pole() -> void:
+	var body = ctx.player.kit.anchor_body
+	if poles.owns(body):
+		_plant_beachhead_pylon(body.global_position)
 
 
 func _on_mounted(at: Vector3, banked_speed: float) -> void:
@@ -4937,6 +5157,8 @@ func _on_mounted(at: Vector3, banked_speed: float) -> void:
 		return
 	if ctx.run.class_def.id == "pylon_engineer":
 		_plant_beachhead_pylon(at)
+	if _knob("throw_poles"):
+		return
 	var abilities = ctx.player.abilities
 	if not abilities.cap(AbilityState.SPECIAL, "plant_discharge", false):
 		return
@@ -4974,6 +5196,10 @@ func _discharge(at: Vector3, speed: float, kind: String, drawn_centre = null, li
 	last_burst["hit"] = targets.size()
 	last_burst["kind"] = kind
 	last_burst["breaks_props"] = false
+
+
+func discharge_at(at: Vector3, speed: float) -> void:
+	_discharge(at, speed, "arc")
 
 
 func _nearest_in_ring(centre: Vector3, radius: float, limit: int) -> Array:
@@ -5106,11 +5332,14 @@ func _throw_landing(f: float, held_s := -1.0) -> Dictionary:
 	var flat: Vector3
 	if p != null and p.trigger == Pattern.TRIGGER_LOB_SNAP:
 		var hold_time := held_s if held_s >= 0.0 else f * Weapons.STICKY_CHARGE_MAX
-		if hold_time < Weapons.STICKY_TAIL_HOLD_S:
+		var ride: bool = _knob("blast_ride")
+		if hold_time < (Weapons.RIDE_TAP_S if ride else Weapons.STICKY_TAIL_HOLD_S):
 			tail_drop = true
 			var pv: Vector3 = ctx.player.planar_velocity()
 			var tail_dir: Vector3 = -pv.normalized() if pv.length() > 0.5 else -_flat_aim()
 			flat = ctx.player.ball_position() + tail_dir * Weapons.STICKY_TAIL_OFFSET
+			if ride:
+				return {"point": flat + Vector3.DOWN * 0.6, "blocked": false, "tail_drop": true}
 		else:
 			var reach := AbilityState.Gauge.scaled(f, 0.0, p.range_m * ctx.tuning.mod("weapon_range"))
 			flat = ctx.player.ball_position() + _flat_aim() * reach
@@ -5153,12 +5382,16 @@ func _throw_sticky(landing: Vector3, snap_token := 0, tail_drop := false) -> voi
 		damage *= Weapons.RAIN_DAMAGE / float(ability_lob)
 		radius *= Weapons.RAIN_RADIUS
 	var live_cap: int = int(p.max_live) if (p != null and int(p.max_live) > 0) else int(_knob("sticky_max_live"))
-	devices.set_cap(Devices.STICKY, live_cap * count)
+	if sticky.waits:
+		live_cap = Sticky.WAIT_LIVE
+	devices.set_cap(Devices.STICKY, live_cap if sticky.waits else live_cap * count)
 	var scatter_r: float = ring if ability_lob > 1 else minf(ring * 0.55, 1.4)
 	for i in count:
 		var live: Array = sticky.live()
 		if live.size() >= devices.cap(Devices.STICKY):
-			_detonate(sticky.take(live[0]))
+			var oldest: Dictionary = sticky.take(live[0])
+			if not sticky.waits:
+				_detonate(oldest)
 		var spot := landing
 		if count > 1:
 			var angle := TAU * float(i) / float(count)
@@ -5168,12 +5401,36 @@ func _throw_sticky(landing: Vector3, snap_token := 0, tail_drop := false) -> voi
 		thrown["_source"] = "weapon"
 		if snap_token > 0 and p != null and p.trigger == Pattern.TRIGGER_LOB_SNAP:
 			thrown["snap_mult"] = float(p.window_mult)
-			sticky.set_snap_cue(thrown, p.window_s, snap_token)
+			if sticky.waits:
+				weapon_driver.notify_lob_charge_gone(snap_token)
+			else:
+				sticky.set_snap_cue(thrown, p.window_s, snap_token)
+		if tail_drop and _knob("blast_ride"):
+			_detonate(sticky.take(thrown))
 	volleys += 1
 	last_shot = {"weapon_id": Weapons.STICKY_CHARGE, "from": origin, "to": landing, "point": landing,
 		"blocked": false, "bolts": count, "volley": volleys, "radius": radius, "tail_drop": tail_drop}
 	refresh_kest_fuse_trace()
 	ctx.events.shot_fired.emit(Weapons.STICKY_CHARGE, origin, landing)
+
+
+# What a charge lies against: a standing piece, water, or the ground.
+func _stuff_under(at: Vector3) -> String:
+	if ctx == null or ctx.terrain == null:
+		return ""
+	if ctx.destructibles != null and is_instance_valid(ctx.destructibles):
+		var piece: String = ctx.destructibles.stuff_near(at, STUFF_REACH)
+		if piece != "":
+			return piece
+	var under: Dictionary = ctx.terrain.material_at(at)
+	if under.is_empty() or absf(at.y - float(under["surface_y"])) > STUFF_REACH:
+		return ""
+	match String(under["material"]):
+		"water":
+			return "water"
+		"concrete":
+			return "rock"
+	return "sand"
 
 
 func _detonate(charge: Dictionary, snapped := false) -> void:
@@ -5185,11 +5442,14 @@ func _detonate(charge: Dictionary, snapped := false) -> void:
 		damage *= float(charge.get("snap_mult", Weapons.STICKY_SNAP_MULT))
 		radius *= Weapons.STICKY_SNAP_RADIUS_MULT
 		knock *= Weapons.STICKY_SNAP_KNOCK_MULT
+	if _knob("blast_ride") and not charge.has("_kest_cast"):
+		damage *= Weapons.RIDE_DAMAGE
 	if _knob("sticky_grow"):
 		damage *= 1.0 + Weapons.GROW_PER_SECOND * minf(Weapons.GROW_MAX_SECONDS, _clock - float(charge.get("born", _clock)))
 	if bool(charge.get("relay_overclock", false)):
 		damage *= 1.55 if _evolution_live("command_grid") else 1.35
 	var charge_src: String = charge.get("_source", "weapon")
+	var on_metal := false
 	var candidates := spatial_hash.query_radius(at, radius * (1.0 + AbilityState.FORGIVENESS), 2.5) if spatial_hash.size() > 0 else _enemies_pool()
 	for enemy in candidates:
 		if enemy.is_dead():
@@ -5199,6 +5459,7 @@ func _detonate(charge: Dictionary, snapped := false) -> void:
 		var dealt := damage
 		if float(enemy.get("plating") if enemy.get("plating") != null else 0.0) > 0.0:
 			dealt *= _knob("sticky_breach")
+		on_metal = on_metal or (enemy.global_position - at).length() - _hull(enemy) < STUFF_REACH
 		if _marks.get(enemy.get_instance_id(), -1.0) > _clock:
 			dealt *= Weapons.MARK_BONUS
 		if charge.has("_kest_cast"):
@@ -5212,7 +5473,7 @@ func _detonate(charge: Dictionary, snapped := false) -> void:
 		effects.ring(at, radius, ClassDef.KEST_COLOR)
 	# An item's borrowed spark stays light.
 	if charge_src != "item_proc":
-		effects.blast(at, radius)
+		effects.blast(at, radius, "metal" if on_metal else _stuff_under(at))
 	ctx.break_props(at, radius, "sticky")
 	ctx.events.sticky_detonated.emit(at, charge["crit"])
 	if charge_src != "item_proc" and _synergy_live("pack_relay"):
@@ -5248,6 +5509,9 @@ func _rocket_jump(at: Vector3) -> void:
 	var reach := away.length()
 	if reach > Weapons.ROCKET_REACH:
 		return
+	if _knob("blast_ride"):
+		_ride_blast(at)
+		return
 	var dir := (away.normalized() if reach > 0.01 else Vector3.ZERO) + Vector3.UP
 	dir = dir.normalized()
 	var speed := AbilityState.Gauge.scaled(1.0 - reach / Weapons.ROCKET_REACH, Weapons.ROCKET_MIN, Weapons.ROCKET_MAX)
@@ -5255,6 +5519,21 @@ func _rocket_jump(at: Vector3) -> void:
 	var gain := maxf(0.0, speed - v.dot(dir))
 	player.add_external_accel(dir * gain / get_physics_process_delta_time())
 	_rocket_left = AbilityState.floored(Weapons.ROCKET_COOLDOWN, rocket_cooldown_scale)
+	ctx.events.rocket_jumped.emit(at, speed)
+
+
+# The blast throws the ball on along its own way. It never takes speed.
+func _ride_blast(at: Vector3) -> void:
+	var player = ctx.player
+	var v: Vector3 = player.state.velocity
+	var flat: Vector3 = player.planar_velocity()
+	var way: Vector3 = flat.normalized() if flat.length() > 1.0 else _flat_aim()
+	var dir := (way + Vector3.UP * Weapons.RIDE_LIFT).normalized()
+	var along := v.dot(dir)
+	var speed := maxf(along, minf(Augments.LAUNCH_CEILING, maxf(Weapons.ROCKET_MIN, along + Weapons.RIDE_PUSH)))
+	player.add_external_accel(dir * (speed - along) / get_physics_process_delta_time())
+	player.keep_chain()
+	_rocket_left = AbilityState.floored(Weapons.RIDE_COOLDOWN, rocket_cooldown_scale)
 	ctx.events.rocket_jumped.emit(at, speed)
 
 
@@ -5617,9 +5896,18 @@ func wreck_hit(victim: Node3D, to: Vector3, speed: float, damage: float) -> void
 	strike(victim, "pin", damage)
 
 
+func _hulks_full() -> bool:
+	return _hulks.size() >= (4 if spatial_hash.size() > HORDE_NEAR_CAP else 12)
+
+
+# A beaten machine shoved into a pack hits it like any other knocked one.
+func bowl_body(at: Vector3, velocity: Vector3, radius: float) -> void:
+	if not _hulks_full() and velocity.length() > Weapons.PIN_MIN_SPEED:
+		_hulks.append({"at": at, "vel": velocity, "radius": radius, "left": Weapons.HULK_SECONDS, "hit": {}, "mult": heft()})
+
+
 func bowl_hulk(enemy: Node3D, direction: Vector3, speed: float) -> void:
-	var hulk_cap := 4 if spatial_hash.size() > HORDE_NEAR_CAP else 12
-	if _hulks.size() >= hulk_cap:
+	if _hulks_full():
 		return
 	var flat := Vector3(direction.x, 0.0, direction.z)
 	if speed <= Weapons.PIN_MIN_SPEED or flat.length_squared() < 0.0001 or not is_instance_valid(enemy) or enemy.get("swarm") != null:
@@ -5704,7 +5992,7 @@ func _warn_no_director() -> void:
 func _watch_ball() -> void:
 	var player = ctx.player
 	var mounted: bool = player.kit.mounted
-	LandingBook.watch(player.shown_position(), player.state.velocity.length(), mounted, ctx.run.stage)
+	LandingBook.watch(player.shown_position(), player.state.velocity.length(), mounted, ctx.run.stage, ctx.flow != null and ctx.flow.big_fight_on())
 	player.set_hemmed_in(mounted and LandingBook.under_attack())
 	if not LandingBook.stopped() or (LandingBook.exit_open() and not mounted):
 		return
@@ -5738,6 +6026,27 @@ func _on_launched_off(velocity: Vector3) -> void:
 			enemy.shoved_off(at)
 
 
+# While this says yes nobody starts a blow, running ones are called off and none lands. A fight asks for it when a moment
+# belongs to the pilot. It ends by itself, also when whoever is asked has gone.
+func hold_blows_while(asked: Callable) -> void:
+	_peace.append(asked)
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		if enemy is EnemyBase and enemy.kind != "warden":
+			enemy.drop_everything()
+	for shot in get_tree().get_nodes_in_group("enemy_shot"):
+		if shot.has_method("call_off"):
+			shot.call_off()
+
+
+func blows_live() -> bool:
+	if not ctx.flow.in_play():
+		return false
+	for i in range(_peace.size() - 1, -1, -1):
+		if not _peace[i].is_valid() or not _peace[i].call():
+			_peace.remove_at(i)
+	return _peace.is_empty()
+
+
 func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 	var attack := _hit_attack
 	var big := _hit_big
@@ -5749,15 +6058,18 @@ func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 	_hit_body = null
 	var shooter := _hit_shooter
 	_hit_shooter = null
-	if not ctx.flow.in_play() or (ctx.run != null and (ctx.run.shielded() or (big > 0.0 and not ctx.run.claim_big_hit()))):
+	if not blows_live() or (ctx.run != null and (ctx.run.shielded() or (big > 0.0 and not ctx.run.claim_big_hit()))):
 		# Refused whole: nothing that goes with the blow happens either.
 		if big > 0.0 and is_instance_valid(body):
 			body.blow_landed = false
 		return
+	var glanced := false
+	var dealer: Vector3 = from if from != Vector3.INF and shove.is_zero_approx() else ctx.player.ball_position() - shove
 	if big == 0.0:
 		# Speed is armour against a pack's ordinary strikes: from cruise up they
 		# glance off, pushing without costing or taking speed.
 		if ctx.player.planar_velocity().length() >= ctx.tuning.f("cruise"):
+			glanced = amount > 0.0
 			amount = 0.0
 			shove = DamageRule.shove(ctx.player.state.velocity, shove)
 		# One booking for the whole field: a second strike inside the stage's gap
@@ -5789,6 +6101,8 @@ func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 	var riding: bool = ultimate != null and ultimate.active()
 	if amount > 0.0:
 		LandingBook.landed()
+	elif glanced:
+		ctx.events.blow_glanced.emit(side if is_instance_valid(body) else dealer)
 	ctx.run.damage(amount, source, {"from": from, "attack": attack, "marked": big > 0.0, "shove": shove,
 		"by": body if is_instance_valid(body) else shooter, "side": side})
 	if not riding:
@@ -5798,6 +6112,11 @@ func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 	if amount > 0.0:
 		shove = DamageRule.shove(ctx.player.state.velocity, shove)
 	ctx.player.crowd_control("knock", shove / get_physics_process_delta_time())
+
+
+# The marked ground a blow of `source` came out of: {at, reach}, or an empty one.
+func ground_mark(source: String) -> Dictionary:
+	return boils.mark() if source == "silt_boil" else {}
 
 
 # The blow the ball just took, however it was dealt.
@@ -5813,9 +6132,6 @@ func _wire_redline() -> void:
 	var redline = ctx.player.get("redline") if ctx.player != null else null
 	if redline == null:
 		return
-	ctx.run.taken_hook = func(_source: String) -> float:
-		redline.note_hit()
-		return redline.taken_scale()
 	redline.skimmed.connect(_on_redline_skimmed)
 	redline.detonated.connect(_on_redline_detonated)
 	redline.cooked_off.connect(func(_at: Vector3, _force: float):
@@ -5828,7 +6144,9 @@ func _on_lobber_fired(origin: Vector3, landing: Vector3, flight: float, lobber: 
 	ctx.root.add_child(shell)
 	var cover: bool = ctx.flow.in_stage() and ChallengeDials.by_stage_or("hazard.shell_cover_by_stage", ctx.flow.stage(), 0.0) > 0.5
 	shell.setup(ctx.player, ground, ctx.root, Callable(ctx.flow, "in_play"), origin, landing, flight, lobber, cover)
-	shell.hit_player.connect(func(_amount: float, _shove: Vector3): _hit_shooter = lobber if is_instance_valid(lobber) else null)
+	# The shell can outlive whoever fired it.
+	var sender: WeakRef = weakref(lobber)
+	shell.hit_player.connect(func(_amount: float, _shove: Vector3): _hit_shooter = sender.get_ref())
 	shell.hit_player.connect(_on_player_hit.bind("lobber"))
 	shell.returned_landed.connect(_on_shell_returned)
 	shell.hit_friend.connect(func(friend: Node3D): strike(friend, "shell", SHELL_RETURN_DAMAGE))
@@ -5872,12 +6190,16 @@ func warden_spec(stage: int) -> Dictionary:
 		family = Roster.warden_family(stage)
 		if stage > Roster.WARDEN_FAMILIES.size():
 			_warn_warden_once(stage, "stage %d row has no warden_family; Roster clamps it to %s" % [stage, family])
-	return {
+	var spec := {
 		"family": family,
 		"plating": float(def.get("warden_plating", fallback["warden_plating"])),
 		"hp": float(def.get("warden_hp", fallback["warden_hp"])),
+		"hit_scale": float(def.get("warden_hit", 1.0)),
 		"posture": def.get("posture", {}),
 	}
+	if def.has("warden_lies_s"):
+		spec["lies_s"] = float(def["warden_lies_s"])
+	return spec
 
 
 func _spec_for(kind: String) -> Dictionary:
@@ -6021,6 +6343,7 @@ func _on_player_died() -> void:
 	_rakes.clear()
 	_deferred_procs.clear()
 	_clear_cannon_paint()
+	_lane_rolled = 0.0
 	weapon_driver.reset()
 
 
@@ -6038,6 +6361,7 @@ func _start_attempt() -> void:
 	_clear_fight()
 	_clear_input_buffers()
 	_deferred_procs.clear()
+	_lane_rolled = 0.0
 	_crushes.clear()
 	_shred.clear()
 	_guards.clear()
@@ -6364,8 +6688,7 @@ func _air_steer_wish() -> Vector3:
 	var intent = ctx.player.intent
 	if intent == null or intent.move.length_squared() < 0.02:
 		return Vector3.ZERO
-	var drive_basis: Basis = ctx.camera.drive_basis() if ctx.camera != null and ctx.camera.has_method("drive_basis") else Basis.IDENTITY
-	return BallRules.wish_direction(intent, drive_basis, ctx.player.state)
+	return BallRules.wish_direction(intent, ctx.player.drive_basis, ctx.player.state)
 
 
 func _on_grapple_released_w47() -> void:
@@ -7429,6 +7752,7 @@ func ally_husk_hit(_husk: Node3D, enemy: Node3D, damage: float, origin: Vector3,
 	return dealt
 
 
+var poles
 var _beachhead_pylon := {}
 var last_kinetic_arc := {}
 var last_ricochet := {}
@@ -7789,6 +8113,7 @@ var _cannon_recoil_air_grace := 0.0
 var _cannon_piton := {}
 var last_cannon_piton := {}
 var last_cannon_recoil_reset := {}
+var _lane_rolled := 0.0
 
 
 func _reset_w47_h2_state() -> void:
@@ -8133,13 +8458,19 @@ func _collect_pack_relay_nodes() -> Array[Vector3]:
 	return nodes
 
 
+# The body on the hook, if it is one to hit. A hanging load, a mast or a valve only holds the line.
+func _hooked_foe() -> Node3D:
+	var body = ctx.player.kit.anchor_body
+	return body if is_instance_valid(body) and not body.is_in_group(Augments.WORLD_ANCHOR_GROUP) else null
+
+
 func _pick_pack_relay_target(origin: Vector3, reach: float, enemies: Array) -> Node3D:
 	var reach2 := reach * reach
 	if ctx != null and ctx.player != null and ctx.player.get("kit") != null:
-		var hooked = ctx.player.kit.anchor_body
-		if is_instance_valid(hooked) and not DamageDoor.dead(hooked):
-			if (hooked as Node3D).global_position.distance_squared_to(origin) <= reach2 * 2.25:
-				return hooked as Node3D
+		var hooked := _hooked_foe()
+		if hooked != null and not DamageDoor.dead(hooked):
+			if hooked.global_position.distance_squared_to(origin) <= reach2 * 2.25:
+				return hooked
 	var best: Node3D = null
 	var best_d2 := reach2
 	for enemy in enemies:

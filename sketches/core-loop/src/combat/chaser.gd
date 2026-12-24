@@ -6,6 +6,7 @@ const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const OnTheHook := preload("res://src/combat/on_the_hook.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
+const WaitingPlaces := preload("res://src/combat/waiting_places.gd")
 const BodyWords := preload("res://src/combat/body_words.gd")
 const SideStep := preload("res://src/combat/side_step.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
@@ -151,6 +152,8 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	if _mesh != null and is_instance_valid(_mesh):
 		_steers_far_mesh = _mesh
 		_mesh.rotation = Vector3.ZERO
+		if machine != null:
+			machine.settle()
 		for part_name in _pose_parts:
 			var part: Dictionary = _pose_parts[part_name]
 			if is_instance_valid(part.node):
@@ -169,6 +172,10 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	_mesh.name = "ChaserBody"
 	_steers_far_mesh = _mesh
 	_visual_parent().add_child(_mesh)
+	if EnemyClips.has_machine(kind):
+		machine = EnemyClips.stand_machine(kind, _mesh, -half_height)
+		sync_shader_instances(true)
+		return
 	var arch_body := EnemyModelKit.shared_archetype_material("chaser_body", {
 		"use_vertex_color": true,
 		"mask_reaction": true,
@@ -194,6 +201,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 
 func reset_for_pool() -> void:
 	super.reset_for_pool()
+	_words = BodyWords.new()
 	if _boots != null:
 		_boots.reset()
 	state = State.CHASE
@@ -395,14 +403,8 @@ func _physics_process(delta: float) -> void:
 			elif lead > 0.0:
 				_lead_chase(step_dt, to_ball, lead)
 			else:
-				var desired := Vector3.ZERO
-				var reach := radius + 1.4
 				var ball_sq := to_ball.length_squared()
-				if slow:
-					desired = _circle(to_ball)
-				elif ball_sq > reach * reach:
-					desired = to_ball.normalized() * _pace()
-				_move(step_dt, _pack_approach(desired))
+				_move(step_dt, _approach(to_ball, slow))
 				# A stopped ball's hits are paced by their bookings, so the rest after
 				# an attack runs inside the next one's warning.
 				var ready := _rest <= 0.0 or LandingBook.stopped()
@@ -547,7 +549,9 @@ func _pack_approach(desired: Vector3) -> Vector3:
 
 
 func _lead_chase(delta: float, to_ball: Vector3, lead: float) -> void:
-	_move(delta, _pack_approach(_toward(_intercept(lead))))
+	var own := _to_place()
+	_move(delta, _give_room(own) if own != Vector3.INF else _pack_approach(_give_room(
+		WaitingPlaces.spread(self, _toward(_intercept(lead)), _pace()))))
 	if lod_tier != LodTier.NEAR:
 		AttackBudget.withdraw(self)
 		return
@@ -564,7 +568,9 @@ func _lead_chase(delta: float, to_ball: Vector3, lead: float) -> void:
 
 
 func _flank(delta: float, to_ball: Vector3) -> void:
-	_move(delta, _toward(_flat(_flank_point() - global_position)))
+	var own := _to_place()
+	_move(delta, _give_room(own if own != Vector3.INF else
+		WaitingPlaces.spread(self, _toward(_flat(_flank_point() - global_position)), _pace())))
 	var ahead := _flat(PackPressure.predict(target, FLANK_CALL_S) - global_position)
 	var coming: bool = target.planar_velocity().dot(-to_ball) > 0.0
 	if _rest <= 0.0 and ahead.length() < LUNGE_RANGE and coming and is_on_floor() and _knocked_speed() < 1.0:
@@ -574,6 +580,37 @@ func _flank(delta: float, to_ball: Vector3) -> void:
 			pressure_cue.emit("flank_call", global_position, PackPressure.PRESSURE_CUE_S + WINDUP)
 	else:
 		AttackBudget.withdraw(self)
+
+
+# The way to its own place for a chaser that would cut ahead of a rolling ball but has no turn in
+# sight, beside an awake Warden or boss. INF when it may go.
+func _to_place() -> Vector3:
+	if LandingBook.fight_cap() <= 0 or (_rest <= 0.0 and AttackBudget.may_come_in(self)):
+		return Vector3.INF
+	return WaitingPlaces.toward(self, _ball(), PackPressure.WAIT_M + 0.5, _pace())
+
+
+# Beside an awake Warden or boss a chaser makes for its own place on the ring, and
+# not in a file behind another. Elsewhere it closes in, circling a slow ball.
+func _approach(to_ball: Vector3, slow: bool) -> Vector3:
+	if LandingBook.fight_cap() > 0:
+		var own := WaitingPlaces.toward(self, _ball(), PackPressure.WAIT_M + 0.5, _pace())
+		if own != Vector3.INF:
+			return _give_room(own)
+	var desired := Vector3.ZERO
+	var reach := radius + 1.4
+	if slow:
+		desired = _circle(to_ball)
+	elif to_ball.length_squared() > reach * reach:
+		desired = to_ball.normalized() * _pace()
+	return _pack_approach(_give_room(desired))
+
+
+# Beside an awake Warden or boss a chaser waits for its turn further out. Its
+# lunge reaches from there.
+func _give_room(desired: Vector3) -> Vector3:
+	var room := PackPressure.WAIT_M if LandingBook.fight_cap() > 0 else 0.0
+	return PackPressure.elbow_room(desired, global_position, target, _pace(), room)
 
 
 func _lunge_lead(to_ball: Vector3) -> float:
@@ -952,6 +989,9 @@ func _pose() -> void:
 		_mesh.rotation.y += aside.spin * TAU / SideStep.HOP_S * dt
 	elif face.length_squared() > 0.0001:
 		_mesh.rotation.y = lerp_angle(_mesh.rotation.y, atan2(-face.x, -face.z), 1.0 - exp(-14.0 * dt))
+	if machine != null:
+		_mesh.rotation.x = _vault_tilt()
+		return
 	var shift := Vector3.ZERO
 	var pitch := 0.0
 	var flare := 0.0
@@ -1021,9 +1061,17 @@ func _pose() -> void:
 				node.transform = _boots.shoulders * rest if _boots != null else rest
 
 
+# A vaulting machine goes up nose first and comes down nose first.
+func _vault_tilt() -> float:
+	if not (_vaulting and state == State.LUNGE) or _dead:
+		return 0.0
+	return lerpf(deg_to_rad(24.0), deg_to_rad(-28.0), clampf(_clock / VAULT_FLIGHT, 0.0, 1.0))
+
+
 func _dangle(delta: float) -> void:
 	if _mesh == null:
 		return
+	_words.tell(get("machine"), "hang")
 	var face := global_basis.transposed() * _flat_to_ball()
 	if face.length_squared() > 0.0001:
 		_mesh.rotation.y = lerp_angle(_mesh.rotation.y, atan2(-face.x, -face.z), 1.0 - exp(-6.0 * delta))
@@ -1078,7 +1126,7 @@ func _cue_advance(delta: float) -> void:
 
 
 func _paint_cue() -> void:
-	if _flash > 0.0:
+	if _flash > 0.0 or machine != null:
 		return
 	var row := cue_state()
 	if row == "":

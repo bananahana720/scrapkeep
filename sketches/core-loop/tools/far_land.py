@@ -752,15 +752,18 @@ def make_collar(world, near, near_mark, spec, full, n=1401):
     return (h * keep + beyond * (1 - keep)).astype(np.float32), land, mark
 
 
-def net(h, half, hole, step, outer, budget, floor_m, error, eye=350.0):
+def net(h, half, hole, step, outer, budget, floor_m, error, eye=350.0, care=None):
     """Triangles for a square of land with a square hole. Points every `step` metres along the
-    hole and every `outer` metres along the border are shared with the neighbour ring."""
+    hole and every `outer` metres along the border are shared with the neighbour ring.
+    `care` says for each point how much an error there counts."""
     n = h.shape[0]
     dx = 2 * half / (n - 1)
     c = np.linspace(-half, half, n)
     x, z = np.meshgrid(c, c)
     far = np.maximum(np.abs(x), np.abs(z))
     weight = (1.0 / np.maximum(np.hypot(x, z) - eye, 500.0)).astype(np.float32)
+    if care is not None:
+        weight *= care
     weight[far < hole - dx * 0.5] = 0.0
     a, b, s = int(round((half - hole) / dx)), int(round((half + hole) / dx)), int(round(step / dx))
     weight[a:b + 1, [a, b]] = 0

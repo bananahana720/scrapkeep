@@ -268,8 +268,8 @@ func _finish(field) -> bool:
 	_done = true
 	var row: Dictionary = Roster.row("jolt_layer")
 	var outcomes: Array = field.outcomes if field != null else []
-	_t.check("the jolt layer is a built world 1 kind", Roster.built("jolt_layer") and int(row.get("world", 0)) == 1
-		and _unit.get_script().resource_path.ends_with("jolt_layer.gd"), "row %s" % row.get("mechanic", ""))
+	_t.check("the jolt layer is built and lives in no world", Roster.built("jolt_layer") and int(row.get("world", -1)) == 0
+		and _unit.get_script().resource_path.ends_with("jolt_layer.gd"), "world %s" % row.get("world", "missing"))
 	_t.check("it warns before it jolts", _warn_at >= 0.0 and _first_jolt_at - _warn_at >= _unit.warn_seconds + 1.0,
 		"warned at %.2f, first jolt at %.2f" % [_warn_at, _first_jolt_at])
 	_t.check("the first pulse lands on the slow grounded ball", outcomes.size() >= 1 and outcomes[0] == "landed",

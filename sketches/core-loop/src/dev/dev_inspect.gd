@@ -9,7 +9,6 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Relics := preload("res://src/build/relics.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const CraftLookdev := preload("res://src/presentation/craft/craft_lookdev.gd")
-const Hud := preload("res://src/ui/hud.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 
 const EVENTS_CAP := 256
@@ -141,6 +140,7 @@ func snapshot(topic := "all", extra: Array[String] = []) -> Dictionary:
 func sample_perf(sample_count := PERF_DEFAULT_SAMPLES) -> Dictionary:
 	var n := clampi(sample_count, 1, 240)
 	var samples: Array[Dictionary] = []
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	for i in n:
 		if not is_inside_tree():
 			break
@@ -380,11 +380,14 @@ func _capture_perf_tick() -> Dictionary:
 	var process_ms := float(Performance.get_monitor(Performance.TIME_PROCESS)) * 1000.0
 	var physics_ms := float(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0
 	var frame_ms := (1000.0 / fps) if fps > 0.001 else process_ms
+	var view := get_viewport().get_viewport_rid()
 	return {
 		"fps": fps,
 		"frame_ms": frame_ms,
 		"process_ms": process_ms,
 		"physics_ms": physics_ms,
+		"gpu_ms": RenderingServer.viewport_get_measured_render_time_gpu(view),
+		"render_cpu_ms": RenderingServer.viewport_get_measured_render_time_cpu(view),
 		"draws": float(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 		"objects": float(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
 		"primitives": float(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
@@ -408,7 +411,7 @@ func _snap_perf(max_samples := 0) -> Dictionary:
 
 func _summarize_perf(samples: Array[Dictionary]) -> Dictionary:
 	var spread := {}
-	for metric in ["fps", "frame_ms", "process_ms", "physics_ms", "draws", "objects", "primitives", "physics_bodies", "navigation_agents", "static_mem_mb"]:
+	for metric in ["fps", "frame_ms", "process_ms", "physics_ms", "gpu_ms", "render_cpu_ms", "draws", "objects", "primitives", "physics_bodies", "navigation_agents", "static_mem_mb"]:
 		var vals: Array[float] = []
 		for row in samples:
 			var v := float(row.get(metric, 0.0))
@@ -469,6 +472,8 @@ func _summarize_perf(samples: Array[Dictionary]) -> Dictionary:
 		"frame_ms": spread.frame_ms.median,
 		"process_ms": spread.process_ms.median,
 		"physics_ms": spread.physics_ms.median,
+		"gpu_ms": spread.gpu_ms.median,
+		"render_cpu_ms": spread.render_cpu_ms.median,
 		"draws": int(roundf(float(spread.draws.median))),
 		"objects": int(roundf(float(spread.objects.median))),
 		"primitives": int(roundf(float(spread.primitives.median))),
@@ -1215,7 +1220,7 @@ func _snap_hud_bounds(extra: Array[String] = []) -> Dictionary:
 					"area": _safe_float(snappedf(inter.get_area(), 0.1)),
 				})
 	var obj_id := String(hud.edge_markers.objective_id) if hud.edge_markers != null else ""
-	var has_safe_zone := boss_plate_active and obj_id in Hud.OPEN_ROWS
+	var has_safe_zone := boss_plate_active and obj_id != ""
 	var safe_zone := Rect2()
 	var sightline_intrusions: Array[Dictionary] = []
 	if has_safe_zone:

@@ -18,7 +18,8 @@ const HELP = `Keeps every park's baked maps in step with its layout file.
 
 The drawn rock of the walls takes one to two minutes for a park.
 Editing a park's layout file makes all of its maps out of date. Editing a
-file named in a bake tool's TOOL_FILES makes that map out of date in every park.`;
+file named in a bake tool's TOOL_FILES makes that map out of date in every park.
+A file in STAMP_FILES counts only for the parks that have a row with that stamp.`;
 
 // quirk: these run in this order, because the graph and the region maps are made from the bake.
 const STAGES = [
@@ -63,12 +64,26 @@ const sha256 = (...buffers) => {
 
 const fileSha = (file) => (existsSync(file) ? sha256(readFileSync(file)) : "missing");
 
-function toolSha(sketchDir, tool) {
+function toolFiles(sketchDir, tool) {
   const source = readFileSync(path.join(sketchDir, "tools", `${tool}.gd`), "utf8");
   const list = source.match(/^const TOOL_FILES := \[([\s\S]*?)\]/m);
   if (!list) throw new Error(`tools/${tool}.gd has no TOOL_FILES list`);
-  const files = [...list[1].matchAll(/"res:\/\/([^"]+)"/g)].map((match) => match[1]);
-  return sha256(...files.map((file) => readFileSync(path.join(sketchDir, file))));
+  const read = (file) => readFileSync(path.join(sketchDir, file));
+  const byStamp = source.match(/^const STAMP_FILES := \{([\s\S]*?)\}/m)?.[1] ?? "";
+  return {
+    all: [...list[1].matchAll(/"res:\/\/([^"]+)"/g)].map((match) => read(match[1])),
+    byStamp: [...byStamp.matchAll(/"(\w+)": "res:\/\/([^"]+)"/g)].map((match) => ({
+      stamp: match[1],
+      text: read(match[2]),
+    })),
+  };
+}
+
+function toolSha({ all, byStamp }, stamps) {
+  return sha256(
+    ...all,
+    ...byStamp.filter(({ stamp }) => stamps.has(stamp)).map(({ text }) => text),
+  );
 }
 
 export function parkIds(sketchDir) {
@@ -87,11 +102,13 @@ export function staleMaps(sketchDir, ids = parkIds(sketchDir)) {
   for (const id of ids) {
     const layout = path.join(sketchDir, "src", "world", "park", `${id}.json`);
     const dir = path.join(sketchDir, "assets", "park", id);
+    const park = JSON.parse(readFileSync(layout, "utf8"));
+    const stamps = new Set((park.park_rows ?? []).map((row) => row.stamp));
     let rebuildRest = false;
     for (const { tool, meta, hashes, needs, parks = [id] } of STAGES) {
       if (!parks.includes(id)) continue;
-      if (needs && !(needs in JSON.parse(readFileSync(layout, "utf8")))) continue;
-      tools[tool] ??= toolSha(sketchDir, tool);
+      if (needs && !(needs in park)) continue;
+      tools[tool] ??= toolFiles(sketchDir, tool);
       const metaFile = path.join(dir, meta);
       const info = existsSync(metaFile) ? JSON.parse(readFileSync(metaFile, "utf8")) : null;
       const reasons = [];
@@ -101,7 +118,7 @@ export function staleMaps(sketchDir, ids = parkIds(sketchDir)) {
           if (info[key] !== fileSha(name === "layout" ? layout : path.join(dir, name)))
             reasons.push(`${name === "layout" ? `${id}.json` : name} changed`);
         }
-        if (info.tool_sha256 !== tools[tool])
+        if (info.tool_sha256 !== toolSha(tools[tool], stamps))
           reasons.push(`tools/${tool}.gd or a file it uses changed`);
         for (const [name, want] of Object.entries(info.files ?? {})) {
           if (fileSha(path.join(dir, name)) !== want)

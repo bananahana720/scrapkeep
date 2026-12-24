@@ -132,12 +132,7 @@ func _check_scrapper_press_and_tri_terminal() -> void:
 	Fabricators.reset_ingots(run)
 	_t.check("ingot doc round-trip restores counts", Fabricators.ingots_from_doc(run, doc) and Fabricators.ingot_count(run, t1) == 1)
 
-	# World Part Press station node + Bay Tri-Terminal multi-choice shelf.
-	var press_station: Dictionary = _build.fabricators.add_press_at(_player.ball_position() + Vector3(6.0, 0.0, 0.0), Vector3.FORWARD, "light_frame")
-	var use_res: Dictionary = _build.fabricators.use_press(press_station, run, rng, _build)
-	_t.check("world part press node mints target and increments uses",
-		bool(use_res["ok"]) and int(press_station["uses"]) == 1 and run.parts.has("light_frame"))
-
+	# Bay Tri-Terminal multi-choice shelf.
 	run.add_cogs(500)
 	shop.enter()
 	var tri := shop.tri_terminal_offers()

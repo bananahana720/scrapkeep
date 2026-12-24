@@ -16,15 +16,20 @@ const CHASER_HP := 80.0
 
 var ctx
 var strikes: Array[Dictionary] = []
+# Combat's name for the blow being told; these blows have none of their own, so it stays empty.
+var last_impact := {}
 # A test can hold deaths back to model a spawner that records the kill late; the
 # contract says the kill is recorded on the tick HP reaches 0, and flow must not open
 # the gates early if one does not.
 var delay_deaths := false
 var _pending: Array[Node3D] = []
+var _strike := {}
 
 
 class DoubleEnemy:
 	extends CharacterBody3D
+
+	signal died(at: Vector3, scrap_value: int)
 
 	var kind := ""
 	var hp := 1.0
@@ -38,6 +43,12 @@ class DoubleEnemy:
 
 	func flash() -> void:
 		pass
+
+	func hang(at: Vector3, lean: Basis, _delta: float) -> void:
+		global_transform = Transform3D(lean, at)
+
+	func unhang(_thrown: Vector3) -> void:
+		global_basis = Basis.IDENTITY
 
 
 func setup(ctx_ref) -> void:
@@ -85,11 +96,13 @@ func strike(enemy: Node3D, kind: String, force: float) -> void:
 	var punch := punch_of(kind, force)
 	var plating := plating_of(enemy)
 	strikes.append({"kind": kind, "force": force, "punch": punch, "plating": plating})
+	var full := punch >= plating
+	var amount := punch if full else 0.2 * punch
+	_strike = {"enemy": enemy, "result": {"punch": punch, "plating": plating, "full": full, "dealt": amount, "part": ""}}
 	ctx.events.enemy_struck.emit(enemy, kind, force)
-	var amount := punch
-	if punch < plating:
-		amount = 0.2 * punch
+	if not full:
 		ctx.events.strike_deflected.emit(enemy, kind, punch, plating)
+	_strike = {}
 	enemy.hp -= amount
 	if enemy.hp <= 0.0:
 		enemy.dead = true
@@ -97,6 +110,10 @@ func strike(enemy: Node3D, kind: String, force: float) -> void:
 			_pending.append(enemy)
 		else:
 			_die(enemy)
+
+
+func pending_strike_result(enemy: Node3D) -> Dictionary:
+	return _strike.result if _strike.get("enemy") == enemy else {}
 
 
 func finish_pending() -> void:
@@ -108,6 +125,7 @@ func finish_pending() -> void:
 
 func _die(enemy: Node3D) -> void:
 	ctx.run.record_kill(enemy.kind, enemy.global_position, 0)
+	enemy.died.emit(enemy.global_position, 0)
 	enemy.queue_free()
 
 

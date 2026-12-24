@@ -5,5 +5,6 @@
     "pit_burro",
     "prospector",
     "tube_bat"
-  ]
+  ],
+  "pipe_crew": {"at": [15.5, -336], "yaw_deg": 0, "road": 1, "near_m": 22, "room": [14.5, -341, 9, 15], "keep_m": 8}
 }

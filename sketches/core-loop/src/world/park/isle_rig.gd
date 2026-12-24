@@ -1,7 +1,9 @@
 extends Node
 
 
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const Augments := preload("res://src/movement/augments.gd")
+const Granite := preload("res://assets/shaders/keel_road.gdshader")
 
 const TETHER := "tether"
 const TETHER_LENGTH := 13.0
@@ -10,6 +12,10 @@ const GRIP := Vector3(0.0, 3.0, 0.0)
 const TIP_LOCAL := Vector3(0.0, -118.0, 0.0)
 const MOUNTING := "under_island"
 const SEEK_EVERY := 0.5
+# What the mountain can be brought to.
+const HANGING := "hanging"
+const FALLING := "falling"
+const LANDED := "landed"
 
 
 class IsleTip:
@@ -43,6 +49,60 @@ var warden: Node3D = null
 var tilt_deg := 0.0
 var sink := 0.0
 var _seek_left := 0.0
+var _release := -1.0
+var _from: Transform3D
+var _ground
+var _pilot
+# The ball's body, which passes through the tip as long as the mountain hangs.
+var _passer: PhysicsBody3D
+var _road: StaticBody3D
+var _rising := 0.0
+# Which side of the road the tip stands on: the one the ball does not roll to.
+var _side := 1.0
+var _shade: Decal
+var _stamp: Decal
+var _dust: CPUParticles3D
+# Dust and stones of the blow.
+var _litter := []
+var _clear_view := false
+var _down := false
+var _start := -1.0
+var _crest := CREST_NEAR
+var _shade_from := Vector3.ZERO
+const SHADE_REACH := 300.0
+# The tip comes down in front of the ball: on the way to the gates, so far from them that a road still fits.
+const CREST_NEAR := 80.0
+const CREST_FAR := 116.0
+const GATES_AT := 146.0
+const IN_FRONT_M := 50.0
+# After the last blow nothing happens for so long. Then the mountain swings level and comes down in so long.
+const HUSH_S := 1.1
+const LIFT_TIME := 2.5
+# A pilot who rolls another way sees nothing of it, so it hangs there until the ball turns towards the road, but not for ever.
+const PATIENCE_S := 8.0
+const SEEN_FROM := Vector2(45.0, 230.0)
+const SEEN_WITHIN := 0.72
+const SWAY_DEG := 1.6
+const SHADE_ALPHA := 0.6
+const LANDED_FACT := "isle_landed"
+# The tip stands beside the road and stuck in the ground, in a heap of what it broke. The road is low, so that a ball
+# without any push still gets over it.
+const ASIDE_M := 19.0
+const STUCK_M := 4.0
+const ROAD_RISE_M := 2.4
+const ROAD_RUN_M := 40.0
+const ROAD_LANE_M := 10.0
+const ROAD_EDGE_M := 24.0
+# The rock widens upwards from the tip. A ball within this has not left the room it stands in.
+const TIP_ROOM_M := 7.0
+const TIP_WIDENS := 0.45
+const HEAP_M := 5.0
+const HEAP_REACH := Vector2(4.0, 13.0)
+# The hill comes up in the dust of the blow.
+const RISE_S := Vector2(0.2, 0.65)
+const RISE_FROM_M := 6.0
+const RESEAT_S := 0.28
+const STONE_DUST := Color(0.5, 0.485, 0.455)
 
 
 static func attach(node: Node3D, tip_shape: CollisionShape3D = null) -> Node:
@@ -71,13 +131,108 @@ static func attach(node: Node3D, tip_shape: CollisionShape3D = null) -> Node:
 
 
 func _ready() -> void:
+	add_to_group("island_rig")
 	if tip != null:
 		tip.global_transform = landmark.global_transform
 		tip._was = tip.global_transform
 	_aim_tether()
 
 
+# The one way to change what holds the mountain. "hanging": as it was built, whatever a fight before did to it.
+# "falling": the last blow is struck and nobody holds it any more. "landed": as its fall leaves it, at once and unseen.
+func bring_to(what: String, terrain, player) -> void:
+	_ground = terrain
+	_pilot = player
+	match what:
+		HANGING:
+			_put_back()
+			_hold_up()
+		FALLING:
+			_let_go()
+			_release = 0.0
+			_from = landmark.transform
+		LANDED:
+			# One that has come down already stays where it fell. Its road goes for a ball that is put down in its way, and
+			# comes up again when that ball has rolled off.
+			if not _down:
+				_put_back()
+				_let_go()
+				_stand()
+			elif has_road() and not _road_is_clear():
+				_take_road_away()
+				set_physics_process(true)
+
+
+func state() -> String:
+	if _down:
+		return LANDED
+	return FALLING if _release >= 0.0 else HANGING
+
+
+func has_road() -> bool:
+	return is_instance_valid(_road)
+
+
+# Nothing is left of the fight before.
+func _put_back() -> void:
+	for node in [_shade, _stamp] + _litter:
+		if is_instance_valid(node):
+			node.queue_free()
+	_litter.clear()
+	_shade = null
+	_stamp = null
+	_take_road_away()
+	_release = -1.0
+	_start = -1.0
+	_down = false
+	_crest = CREST_NEAR
+	_side = 1.0
+	warden = null
+	_seek_left = 0.0
+	_put(rest)
+	set_physics_process(true)
+
+
+func _take_road_away() -> void:
+	if is_instance_valid(_road):
+		# What was lifted onto it takes its seat on the bare ground again.
+		_road.collision_layer = 0
+		_road.get_parent().remove_child(_road)
+		_road.queue_free()
+		_ground.surface_moved()
+	_road = null
+	_rising = 0.0
+
+
+func _put(place: Transform3D) -> void:
+	landmark.transform = place
+	tilt_deg = rad_to_deg(place.basis.get_rotation_quaternion().angle_to(rest.basis.get_rotation_quaternion()))
+	sink = rest.origin.y - place.origin.y
+	if tip != null:
+		tip.global_transform = landmark.global_transform
+		tip._was = tip.global_transform
+
+
+# Nobody was there when it came down: the tip stands, and the road lies there, without any dust.
+func _stand() -> void:
+	_put(Transform3D(rest.basis, _place()))
+	_from = landmark.transform
+	_release = LIFT_TIME
+	_start = 0.0
+	_down = true
+	_harden()
+	# With a ball in its way the road comes up later, like after a fall.
+	if _road_is_clear():
+		_lay_road()
+		_rising = RISE_S.y
+		_ground.surface_moved()
+		set_physics_process(not _is_solid())
+
+
 func _physics_process(delta: float) -> void:
+	if _release >= 0.0:
+		_land(delta)
+		return
 	if not _has_hand():
 		_seek_left -= delta
 		if _seek_left <= 0.0:
@@ -101,6 +256,10 @@ func pose(driver) -> void:
 		landmark.transform = posed
 	if tip != null and not tip.global_transform.is_equal_approx(landmark.global_transform):
 		tip.global_transform = landmark.global_transform
+	if is_instance_valid(_shade):
+		# The broad top throws it, so it runs ahead over the bowl the way the mountain leans.
+		var lead := away * SHADE_REACH * sin(deg_to_rad(tilt_deg))
+		_shade.global_position = rest.origin + Vector3(lead.x, -150.0, lead.z)
 	_aim_tether()
 
 
@@ -116,7 +275,7 @@ func tip_point() -> Vector3:
 
 func grip_point() -> Vector3:
 	if _has_hand():
-		return warden.global_position + GRIP
+		return warden.global_transform * GRIP
 	return landmark.global_transform * (TIP_LOCAL + Vector3.DOWN * TETHER_LENGTH)
 
 
@@ -162,3 +321,398 @@ static func find_hand(tree: SceneTree, pivot: Vector3) -> Node3D:
 			best_d = d
 			best = node
 	return best
+
+
+func tie_point(top: Vector3) -> Vector3:
+	return landmark.global_transform * ((top - rest.origin).slide(Vector3.UP) * 0.68 + Vector3.DOWN * 23.0)
+
+
+# It hangs from its Warden again, throws its shade, and the ball passes through its tip.
+func _hold_up() -> void:
+	if tether != null:
+		tether.visible = true
+		_aim_tether()
+	if not _clear_view:
+		_clear_view = true
+		ClearViewProps.mark(landmark, {}, 10.0)
+	# A soft footprint follows the island. A decal projects down onto the bowl,
+	# including its uneven parts, without putting a surface under a rolling ball.
+	_shade = Decal.new()
+	_shade.name = "IslandShade"
+	var rim := GradientTexture2D.new()
+	rim.fill = GradientTexture2D.FILL_RADIAL
+	rim.fill_from = Vector2(0.5, 0.5)
+	rim.fill_to = Vector2(1.0, 0.5)
+	rim.gradient = Gradient.new()
+	rim.gradient.offsets = PackedFloat32Array([0.0, 0.9, 1.0])
+	rim.gradient.colors = PackedColorArray([Color.WHITE, Color.WHITE, Color(1, 1, 1, 0)])
+	_shade.texture_albedo = rim
+	_shade.modulate = Color(0.065, 0.085, 0.16, SHADE_ALPHA)
+	_shade.size = Vector3(230, 74, 200)
+	_shade.top_level = true
+	landmark.add_child(_shade)
+	_shade.global_position = rest.origin + Vector3.DOWN * 150.0
+	_stamp = Decal.new()
+	_stamp.name = "StampShadow"
+	_stamp.texture_albedo = rim
+	_stamp.top_level = true
+	_stamp.visible = false
+	landmark.add_child(_stamp)
+	if tip != null:
+		tip.collision_layer = Augments.WORLD_MASK
+		_passer = _pilot.body()
+		_passer.add_collision_exception_with(tip)
+
+
+# Dust and grit run off the keel when the mountain jerks.
+func shed_dust() -> void:
+	if not is_instance_valid(_dust):
+		_dust = _keel_dust()
+		landmark.add_child(_dust)
+		_dust.position = TIP_LOCAL + Vector3.UP * 16.0
+	_dust.restart()
+	_dust.emitting = true
+
+
+static func _keel_dust() -> CPUParticles3D:
+	var puff := GradientTexture2D.new()
+	puff.fill = GradientTexture2D.FILL_RADIAL
+	puff.fill_from = Vector2(0.5, 0.5)
+	puff.fill_to = Vector2(1.0, 0.5)
+	puff.gradient = Gradient.new()
+	puff.gradient.offsets = PackedFloat32Array([0.0, 1.0])
+	puff.gradient.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0)])
+	var look := StandardMaterial3D.new()
+	look.albedo_texture = puff
+	look.vertex_color_use_as_albedo = true
+	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	look.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	# Without this every puff is one metre wide, whatever its scale.
+	look.billboard_keep_scale = true
+	look.proximity_fade_enabled = true
+	look.proximity_fade_distance = 3.0
+	# None of it is drawn close to the lens.
+	look.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	look.distance_fade_min_distance = 10.0
+	look.distance_fade_max_distance = 24.0
+	var card := QuadMesh.new()
+	card.material = look
+	var dust := CPUParticles3D.new()
+	dust.name = "KeelDust"
+	dust.mesh = card
+	dust.one_shot = true
+	dust.emitting = false
+	dust.explosiveness = 0.72
+	dust.amount = 44
+	dust.lifetime = 3.2
+	dust.local_coords = false
+	dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	dust.emission_box_extents = Vector3(17, 15, 17)
+	dust.direction = Vector3.DOWN
+	dust.spread = 24.0
+	dust.initial_velocity_min = 3.0
+	dust.initial_velocity_max = 13.0
+	dust.gravity = Vector3.DOWN * 7.0
+	dust.scale_amount_min = 6.0
+	dust.scale_amount_max = 15.0
+	dust.color_ramp = Gradient.new()
+	dust.color_ramp.offsets = PackedFloat32Array([0.0, 0.12, 1.0])
+	dust.color_ramp.colors = PackedColorArray([Color(STONE_DUST, 0.0), Color(STONE_DUST, 0.4), Color(STONE_DUST, 0.0)])
+	return dust
+
+
+func stamp_shadow(point: Vector3, radius: float, progress: float) -> void:
+	_stamp.global_position = point
+	_stamp.visible = progress < 1.0
+	var span := radius * lerpf(4.0, 2.0, progress)
+	_stamp.size = Vector3(span, 16.0, span)
+	_stamp.modulate = Color(0.035, 0.045, 0.09, lerpf(0.12, 0.82, progress))
+
+
+func _let_go() -> void:
+	if is_instance_valid(_stamp):
+		_stamp.visible = false
+	if tether != null:
+		tether.visible = false
+	if tip != null:
+		tip.collision_layer = 0
+
+
+# From the last blow until the mountain stands, the sight belongs to the pilot.
+func coming_down() -> bool:
+	return state() == FALLING
+
+
+func _land(delta: float) -> void:
+	_release += delta
+	if _start < 0.0:
+		_hang()
+		if _release < HUSH_S or not _seen_coming():
+			return
+		_start = _release
+		_from = landmark.transform
+		var ball: Vector3 = _pilot.shown_position()
+		var ahead := (_place() - ball).slide(Vector3.UP).normalized()
+		_shade_from = ball - ahead * 190.0
+	var t := minf(1.0, (_release - _start) / LIFT_TIME)
+	if is_instance_valid(_shade):
+		# Its shade comes first, from behind the ball and over it, and waits where the tip will stand.
+		var ground_at := _place()
+		ground_at.y = rest.origin.y - 150.0
+		_shade_from.y = ground_at.y
+		_shade.global_position = _shade_from.lerp(ground_at, smoothstep(0.0, 0.7, t))
+		_shade.modulate.a = SHADE_ALPHA * smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.8, 1.0, t))
+		if t >= 1.0:
+			_shade.queue_free()
+	var end := rest
+	end.origin = _place()
+	# It swings out over the ball, falls faster and faster, and rocks once past level on the way.
+	var place := _from.origin.lerp(end.origin, 1.0 - (1.0 - t) * (1.0 - t))
+	place.y = lerpf(_from.origin.y, end.origin.y, pow(t, 2.4))
+	var level := 1.0 - exp(-2.2 * t) * cos(1.5 * PI * t)
+	var lean := Quaternion(rest.basis.orthonormalized().inverse() * _from.basis.orthonormalized())
+	var left := Basis(lean.get_axis(), lean.get_angle() * (1.0 - level)) if lean.get_angle() > 0.001 and t < 1.0 else Basis.IDENTITY
+	landmark.transform = Transform3D(rest.basis * left, place)
+	tilt_deg = rad_to_deg(landmark.basis.get_rotation_quaternion().angle_to(rest.basis.get_rotation_quaternion()))
+	sink = rest.origin.y - landmark.position.y
+	if t < 1.0:
+		return
+	if not _down:
+		_strike()
+	_raise(delta)
+
+
+# The tip goes in: dust and stones fly, and it stands.
+func _strike() -> void:
+	_down = true
+	var foot := _foot()
+	_blow(foot + Vector3.UP * 2.0, Vector3(8, 1, 8), 20.0)
+	var stones := _stones()
+	landmark.add_child(stones)
+	stones.global_position = foot + Vector3.UP
+	stones.emitting = true
+	_litter.append(stones)
+	if tip != null:
+		tip.global_transform = landmark.global_transform
+	if _pilot.events != null:
+		_pilot.events.world_fact.emit(LANDED_FACT, foot)
+
+
+# Never puts a new surface under or into a rolling ball: as long as one is in the way, the ground stays as it is.
+# The tip stands beside the road and does not wait for it.
+func _raise(delta: float) -> void:
+	_harden()
+	if _road == null:
+		if not _road_is_clear():
+			return
+		_blow(_lay_road(), Vector3(ROAD_EDGE_M, 1, ROAD_RUN_M * 0.7), 9.0)
+	# The plate takes its new seat once, where the dust is thickest and the rock is still under the ground.
+	if _rising < RESEAT_S and _rising + delta >= RESEAT_S:
+		_ground.surface_moved()
+	_rising += delta
+	(_road.get_node("Rock") as Node3D).position.y = -RISE_FROM_M * (1.0 - smoothstep(RISE_S.x, RISE_S.y, _rising))
+	if _rising >= RISE_S.y and _is_solid():
+		set_physics_process(false)
+
+
+# The rock stops a ball from the moment none is in the room it stands in, so that none is ever shut in.
+func _harden() -> void:
+	if _is_solid() or not _tip_is_clear():
+		return
+	if is_instance_valid(_passer):
+		_passer.remove_collision_exception_with(tip)
+	tip.collision_layer = Augments.WORLD_MASK
+
+
+func _is_solid() -> bool:
+	return tip == null or tip.collision_layer != 0
+
+
+func _tip_is_clear() -> bool:
+	var off: Vector3 = _pilot.shown_position() - tip_point()
+	return off.slide(Vector3.UP).length() >= off.y * TIP_WIDENS + TIP_ROOM_M
+
+
+func _road_is_clear() -> bool:
+	var p: Vector3 = _pilot.shown_position()
+	var from := rest.origin.z + _crest - ROAD_RUN_M - 2.0
+	return absf(p.x - rest.origin.x) >= ASIDE_M + HEAP_REACH.y + 2.0 or p.z <= from or p.z >= rest.origin.z + GATES_AT + 2.0
+
+
+# Returns the road's highest point.
+func _lay_road() -> Vector3:
+	var crest := Vector3(rest.origin.x, 0.0, rest.origin.z + _crest)
+	crest.y = _ground.height(crest.x, crest.z) + ROAD_RISE_M
+	_road = build_road(crest, _foot(), _ground, GATES_AT - _crest)
+	# Beside the mountain and not under it: it is ground, and the story plate that lay here is lifted onto it.
+	landmark.get_parent().add_child(_road)
+	_road.global_transform = Transform3D.IDENTITY
+	return crest
+
+
+# The ground where the tip goes in.
+func _foot() -> Vector3:
+	var at := rest.origin + Vector3(ASIDE_M * _side, 0.0, _crest)
+	at.y = _ground.height(at.x, at.z)
+	return at
+
+
+# Where the mountain stands in the end.
+func _place() -> Vector3:
+	return _foot() + Vector3.DOWN * (STUCK_M + TIP_LOCAL.y)
+
+
+# The Warden still falls and the mountain rocks on. Then it only sways.
+func _hang() -> void:
+	if _has_hand():
+		pose(_driver())
+		_from = landmark.transform
+	else:
+		var sway := deg_to_rad(SWAY_DEG) * sin(1.4 * _release)
+		landmark.transform = Transform3D(Basis(Vector3.RIGHT, sway) * _from.basis, _from.origin)
+	if is_instance_valid(_shade):
+		_shade.modulate.a = SHADE_ALPHA * (1.0 - smoothstep(0.0, HUSH_S, _release))
+
+
+# Would the ball have the tip well in front of it when it comes down? Then the crest is chosen for it.
+func _seen_coming() -> bool:
+	var ball: Vector3 = _pilot.shown_position()
+	var way: Vector3 = _pilot.state.velocity.slide(Vector3.UP)
+	var there := ball + way * LIFT_TIME
+	_crest = clampf(there.z + IN_FRONT_M - rest.origin.z, CREST_NEAR, CREST_FAR)
+	var crosses := ball.x - rest.origin.x
+	if way.z > 4.0:
+		crosses += way.x / way.z * (rest.origin.z + _crest - ball.z)
+	_side = -1.0 if crosses > 0.0 else 1.0
+	if _release > PATIENCE_S:
+		return true
+	var gap := (_place() - there).slide(Vector3.UP)
+	return gap.length() > SEEN_FROM.x * 0.8 and gap.length() < SEEN_FROM.y and way.length() > 4.0 \
+		and way.normalized().dot((_place() - ball).slide(Vector3.UP).normalized()) > SEEN_WITHIN
+
+
+# A road of broken rock over `crest`, and the heap round the tip that stands at `foot`. `beyond` is how far it runs on
+# behind the crest.
+static func build_road(crest: Vector3, foot: Vector3, ground, beyond := 60.0) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.name = "KeelRoad"
+	body.collision_layer = Augments.WORLD_MASK
+	body.collision_mask = 0
+	var reach := ceili((ASIDE_M + HEAP_REACH.y) / 2.0) * 2
+	var stations := range(-ceili(ROAD_RUN_M / 2.0), ceili(beyond / 2.0) + 1)
+	var lanes := range(-reach, reach + 1, 2)
+	var samples := PackedVector2Array()
+	for i in stations:
+		for x in lanes:
+			samples.append(Vector2(crest.x + x, crest.z + i * 2.0))
+	var heights: PackedFloat64Array = ground.heights(samples)
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Every face for itself: the rock is broken.
+	surface.set_smooth_group(-1)
+	var prev := PackedVector3Array()
+	var start := 0
+	for i in stations:
+		var z: float = 2.0 * i
+		var rise := 1.0 - smoothstep(0.0, ROAD_RUN_M if z < 0.0 else beyond, absf(z))
+		var row := PackedVector3Array()
+		var level := lerpf(heights[start + lanes.find(0)] - 0.25, crest.y, rise)
+		for x in lanes:
+			var at := Vector2(crest.x + x, crest.z + z)
+			var buried := heights[start + row.size()] - 0.25
+			# A level running surface across the full centre. A crown here rolls the ball off the road even with straight input.
+			var bank := 1.0 - smoothstep(ROAD_LANE_M, ROAD_EDGE_M, absf(x))
+			var heap := 1.0 - smoothstep(HEAP_REACH.x, HEAP_REACH.y, at.distance_to(Vector2(foot.x, foot.z)))
+			var broken := fposmod(sin(at.x * 12.9898 + at.y * 78.233) * 43758.5453, 1.0) - 0.5
+			var rough := maxf(1.3 * rise * bank * smoothstep(ROAD_LANE_M, ROAD_LANE_M + 4.0, absf(x)), 2.2 * heap * (1.0 - heap))
+			row.append(Vector3(at.x, maxf(lerpf(buried, level, bank), buried + HEAP_M * heap) + broken * rough, at.y))
+		if not prev.is_empty():
+			for j in range(row.size() - 1):
+				for vertex in [prev[j], prev[j + 1], row[j], row[j], prev[j + 1], row[j + 1]]:
+					surface.add_vertex(vertex)
+		prev = row
+		start += lanes.size()
+	surface.generate_normals()
+	var road := MeshInstance3D.new()
+	road.name = "Rock"
+	road.mesh = surface.commit()
+	road.material_override = _granite()
+	body.add_child(road)
+	var shape := CollisionShape3D.new()
+	shape.shape = road.mesh.create_trimesh_shape()
+	body.add_child(shape)
+	return body
+
+
+# The mountain's own rock, freshly broken.
+static func _granite() -> ShaderMaterial:
+	var rock := ShaderMaterial.new()
+	rock.shader = Granite
+	return rock
+
+
+# A burst of dust that hides what comes up in it, and is thin again before a ball gets there.
+func _blow(at: Vector3, spread: Vector3, speed: float) -> void:
+	var dust := _keel_dust()
+	dust.name = "BlowDust"
+	dust.amount = 80
+	dust.lifetime = 2.4
+	dust.explosiveness = 0.94
+	dust.emission_box_extents = spread
+	dust.direction = Vector3.UP
+	dust.spread = 88.0
+	dust.initial_velocity_min = speed * 0.3
+	dust.initial_velocity_max = speed
+	dust.damping_min = speed * 0.4
+	dust.damping_max = speed * 0.7
+	dust.gravity = Vector3.DOWN * 5.0
+	dust.scale_amount_min = 9.0
+	dust.scale_amount_max = 20.0
+	var ramp := Gradient.new()
+	ramp.offsets = PackedFloat32Array([0.0, 0.06, 0.3, 1.0])
+	ramp.colors = PackedColorArray([Color(STONE_DUST, 0.0), Color(STONE_DUST, 0.8), Color(STONE_DUST, 0.5), Color(STONE_DUST, 0.0)])
+	dust.color_ramp = ramp
+	landmark.add_child(dust)
+	_litter.append(dust)
+	dust.global_position = at
+	dust.emitting = true
+
+
+static func _stones() -> CPUParticles3D:
+	# One angular chip, every face for itself.
+	var chip := SurfaceTool.new()
+	chip.begin(Mesh.PRIMITIVE_TRIANGLES)
+	chip.set_smooth_group(-1)
+	var top := Vector3(0.12, 0.42, -0.05)
+	var low := Vector3(-0.1, -0.3, 0.08)
+	var belt := [Vector3(0.62, 0.05, 0.1), Vector3(0.05, -0.08, 0.5), Vector3(-0.55, 0.12, 0.16), Vector3(-0.12, 0.02, -0.46)]
+	for i in belt.size():
+		var next: Vector3 = belt[(i + 1) % belt.size()]
+		for vertex: Vector3 in [top, belt[i], next, low, next, belt[i]]:
+			chip.add_vertex(vertex)
+	chip.generate_normals()
+	var stone := chip.commit()
+	var dark := _granite()
+	dark.set_shader_parameter("pale", 0.5)
+	stone.surface_set_material(0, dark)
+	var stones := CPUParticles3D.new()
+	stones.name = "BlowStones"
+	stones.mesh = stone
+	stones.one_shot = true
+	stones.emitting = false
+	stones.explosiveness = 1.0
+	stones.amount = 18
+	stones.lifetime = 1.9
+	stones.local_coords = false
+	stones.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	stones.emission_sphere_radius = 5.0
+	stones.direction = Vector3.UP
+	stones.spread = 52.0
+	stones.initial_velocity_min = 9.0
+	stones.initial_velocity_max = 24.0
+	stones.gravity = Vector3.DOWN * 26.0
+	stones.scale_amount_min = 1.0
+	stones.scale_amount_max = 2.8
+	stones.angle_max = 360.0
+	return stones

@@ -351,6 +351,8 @@ static func read_skip(dir: String) -> PackedByteArray:
 			_leave_out(skip, row, OWN_FACE[String(row.recipe)])
 		elif row.at is Array and ParkRecipes.wall_of_its_own(row):
 			_leave_out(skip, row, _box(row, OWN_WALL_M))
+		elif ParkRecipes.lines_ground(row) and String(row.recipe).begins_with("liner_"):
+			_leave_out(skip, row, _box(row, CliffShape.STEP * 0.75))
 	return skip
 
 

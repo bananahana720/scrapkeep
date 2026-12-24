@@ -1,7 +1,9 @@
 extends Node3D
 
-# Where the hook will land: a cream ring. Broken into four short pieces: too far away. Two toothed
-# halves closed to a seam, breathing: in reach. Snapped whole: it holds. Halves flying apart: let go.
+# Where the hook will land: a cream ring. Only two short brackets of it, wide apart: too far away. Two
+# halves with a tooth each, closed to a seam, breathing: in reach. Snapped whole: it holds. Halves
+# flying apart: let go. Pieces, teeth and gaps come in twos, never in fours: four of them at right
+# angles leave a cross in a white circle.
 # Red warnings are drawn above it.
 # It keeps its size on screen, and thins rather than cover the ball.
 
@@ -9,6 +11,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Palette := preload("res://src/core/palette.gd")
 const OwnFx := preload("res://src/presentation/own_fx.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const PaintKeep := preload("res://src/core/paint_keep.gd")
 
 # The ring's radius and bar, then its outer radius closed and with the halves apart.
 const RING := 1.7
@@ -29,9 +32,9 @@ const LEAVE_TIME := 0.16
 
 # How far apart the two sides stand while nothing is hooked: 1 is where they fly to.
 const IN_REACH := 0.2
-const TOO_FAR := 0.3
-# Half of what one of the four pieces covers of the circle.
-const SHORT := 0.32
+const TOO_FAR := 0.5
+# Half of what a bracket covers of the circle.
+const SHORT := 0.5
 
 var far := false
 var share := SHARE
@@ -90,6 +93,23 @@ func _init() -> void:
 	_bead = _piece("Light", bead, lit)
 	_glow = _piece("Glow", _glow_mesh(), _glow_material())
 	visible = false
+
+
+# Every finish the mark changes between, made ready before the first aim.
+func hold_paints() -> void:
+	for paint in [_steel, _bright, _glow.material_override, _bead.material_override]:
+		PaintKeep.hold(paint)
+	var over_ball := _bead.material_override.duplicate() as StandardMaterial3D
+	over_ball.no_depth_test = true
+	PaintKeep.hold(over_ball)
+
+
+# Both forms at once, for whoever compiles them before the first aim.
+static func warm_view() -> Node3D:
+	var mark := new()
+	mark._piece("Fine", mark._fine, mark._bright)
+	mark.show()
+	return mark
 
 
 # A mark on a machine: larger, seen through whatever it wears, and without the spot lamp.
@@ -196,29 +216,25 @@ func _piece(label: String, shape: Mesh, finish: Material) -> MeshInstance3D:
 	return part
 
 
-# The right-hand half of a hammered ring, with two teeth that reach in and down into the
-# wall: flat facets, a little uneven, paler where the face is worn. Broken, it is two short
-# pieces of that half and has no teeth: nothing there can bite.
+# The right-hand half of a hammered ring, with a tooth that reaches in and down into the
+# wall: flat facets, a little uneven, paler where the face is worn. Broken, it is a short
+# bracket of that half and has no tooth: nothing there can bite.
 static func _half_mesh(bar: float, broken := false) -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var paint := Palette.LEDGER_CREAM.darkened(0.12)
 	if broken:
-		for middle: float in [PI * 0.25, -PI * 0.25]:
-			_bow(tool, bar, middle - SHORT, middle + SHORT, 3, paint)
+		_bow(tool, bar, -SHORT, SHORT, 4, paint)
 		return tool.commit()
 	_bow(tool, bar, -PI * 0.5, PI * 0.5, 8, paint)
-	for lean: float in [PI * 0.25, -PI * 0.25]:
-		var out := Vector3(cos(lean), sin(lean), 0.0)
-		var side := Vector3(-sin(lean), cos(lean), 0.0)
-		var root: Array[Vector3] = []
-		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-			root.append(out * (RING + corner.y * bar) + side * corner.x * bar * 1.4)
-		var tip := out * (RING * 0.42) + Vector3.FORWARD * 0.55
-		var core := (out * RING + tip) * 0.5
-		for index in 4:
-			var shade := Color(0.78, 0.78, 0.76) if index % 2 == 0 else Color(0.4, 0.41, 0.44)
-			_face(tool, [root[index], root[(index + 1) % 4], tip, tip], core, shade)
+	var root: Array[Vector3] = []
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		root.append(Vector3(RING + corner.y * bar, corner.x * bar * 1.4, 0.0))
+	var tip := Vector3(RING * 0.42, 0.0, -0.55)
+	var core := (Vector3.RIGHT * RING + tip) * 0.5
+	for index in 4:
+		var shade := Color(0.78, 0.78, 0.76) if index % 2 == 0 else Color(0.4, 0.41, 0.44)
+		_face(tool, [root[index], root[(index + 1) % 4], tip, tip], core, shade)
 	return tool.commit()
 
 
@@ -239,7 +255,7 @@ static func _bow(tool: SurfaceTool, bar: float, first: float, last: float, aroun
 				corners.append(Vector3(cos(pair.x) * out, sin(pair.x) * out, thick * sin(round)))
 			var wear := 0.5 + 0.5 * sin(i * 2.7 + j * 1.3)
 			var color := paint.lerp(Palette.LEDGER_CREAM, wear)
-			if wear < 0.18:
+			if wear < 0.04:
 				color = Color(0.34, 0.24, 0.18)
 			_face(tool, corners, core, color)
 			if i == 0:

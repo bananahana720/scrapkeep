@@ -1,6 +1,7 @@
 extends SceneTree
 # Scope: the land, lake, cloud sea and sky beyond a park's edge (far_land.gd). Each park gets its rings from files that
 # exist, inside the draw budget, with nothing to bump into, and a stage that goes away while they load leaves cleanly.
+# PLANT --plant-signs-adrift -> [the mine behind the first lip stands on its rock]
 # Evidence limit: headless, so no shader is compiled and no picture is judged here.
 
 const T := preload("res://tests/support/t.gd")
@@ -119,6 +120,7 @@ func _park(park: String) -> void:
 	else:
 		t.check("%s far land stays in its budget" % park, triangles <= MOST_TRIANGLES and views.size() <= MOST_SLICES,
 		"%d triangles, %d pieces" % [triangles, views.size()])
+	_signs(park, land)
 	if row.has("land"):
 		_looking_round(park, land, views)
 	t.eq(park + " far land throws no shadow into the park", shadows, 0)
@@ -196,6 +198,53 @@ func _pillars(park: String, land: Node3D, views: Array) -> void:
 			worst = maxi(worst, drawn)
 	camera.free()
 	t.check(park + " keeps its distance in budget whichever way one looks", worst > 0 and worst <= MOST_HIGH_TRIANGLES, "%d triangles" % worst)
+
+
+# The turning wheel and the falling water: only where the row asks for them, seated in the stone, and out of reach.
+func _signs(park: String, land: Node3D) -> void:
+	const LIP := Vector3(45, 104, -612)
+	const CLOUD_TOP := -10.0
+	var found := ["Frame", "Wheel", "Fall"].filter(func(part: String) -> bool: return land.has_node(part))
+	t.eq(park + " shows what the run set going only where its row says so", found.size(), 3 if FarLand.ROWS[park].has("signs") else 0)
+	if found.size() < 3:
+		return
+	var frame: MeshInstance3D = land.get_node("Frame")
+	var water: MeshInstance3D = land.get_node("Fall")
+	if "--plant-signs-adrift" in OS.get_cmdline_user_args():
+		frame.position.y += 12.0
+		water.position.x += 14.0
+	land.show_levels(LIP)
+	var stones := []
+	for view: MeshInstance3D in land.find_children("*", "MeshInstance3D", true, false):
+		if view.material_override is ShaderMaterial and view.material_override.shader.resource_path.ends_with("far_pillar.gdshader"):
+			stones.append([view.global_transform, view.mesh.generate_triangle_mesh()])
+	var under := func(from: Vector3, to: Vector3) -> bool:
+		return stones.any(func(stone: Array) -> bool:
+			var inside: Transform3D = stone[0].affine_inverse()
+			return not stone[1].intersect_segment(inside * from, inside * to).is_empty())
+	var feet := 0
+	var loose := 0
+	for point: Vector3 in frame.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		if point.y < -2.0:
+			var at := frame.global_transform * point
+			feet += 1
+			loose += int(not under.call(at + Vector3.UP * 90.0, at))
+	t.check("the mine behind the first lip stands on its rock", feet >= 12 and loose == 0, "%d of %d feet in the air" % [loose, feet])
+	var hidden := 0
+	var shown := 0
+	for point: Vector3 in water.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		var at := water.global_transform * point
+		if at.y > CLOUD_TOP:
+			shown += 1
+			hidden += int(under.call(LIP, at))
+	t.check("no stone hides the falling water from the first lip", shown >= 40 and hidden == 0, "%d of %d points" % [hidden, shown])
+	var near := INF
+	for view: MeshInstance3D in [frame, land.get_node("Wheel"), water]:
+		for point: Vector3 in view.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			var at := view.global_transform * point
+			near = minf(near, _off(DECKS[park], Vector2(at.x, at.z)))
+	t.check("mine and water keep the air round the decks free", near >= OPEN_AIR, "%.0f m" % near)
+	t.check("only the wheel turns", land.get_node("Wheel").material_override.get_shader_parameter("turns") and not frame.material_override.get_shader_parameter("turns"))
 
 
 # A park the ball has left is freed piece by piece over many frames, and its land is still in the tree meanwhile.

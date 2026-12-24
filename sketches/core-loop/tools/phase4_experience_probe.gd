@@ -27,7 +27,7 @@ const Vfx := preload("res://src/presentation/vfx.gd")
 const Ink := preload("res://src/presentation/ink_outline.gd")
 const Guard := preload("res://src/core/flash_guard.gd")
 const Offers := preload("res://src/combat/actives/active_offers.gd")
-const Stations := preload("res://src/build/stations.gd")
+const Util := preload("res://tools/alpha_gate/probe_util.gd")
 const Gear := preload("res://src/presentation/pilot_gear_kit.gd")
 const Accretion := preload("res://src/build/accretion.gd")
 const Customize := preload("res://src/ui/customize_page.gd")
@@ -117,7 +117,6 @@ func _methods(obj, names: Array) -> bool:
 func _forge(game) -> void:
 	var build = game.build
 	var run = game.run
-	var terminal = build.economy
 	game.flow.enter_stage(1, Vector3.ZERO, false)
 	run.add_cogs(1000)
 	game.tuning.set_option("actives", "on")
@@ -143,39 +142,21 @@ func _forge(game) -> void:
 		"maker": target in projection and _has(projection, r": *3\b") and _has(projection, r": *2\b"),
 		"lost_active": "scrap_rocket" in projection and _has(projection, "lost|loss|removed|before"),
 		"bonus": "full_pressure" in projection and _has(projection, "lost|loss|removed|before")}, {"projection": delta, "held": parts.slice(0, 2), "racked": rack.active_id, "counts": counted})
-	game.world.activities.finish_build()
-	var sites: Array = game.world.activities.sites
-	var band := []
-	var count := 0
-	var selected := false
-	var quoted := false
-	var untouched := false
-	if not sites.is_empty():
-		var at: Vector3 = sites[0].global_position
-		band = _band(game, at)
-		game.player.reset_to(at)
-		terminal.step()
-		var held: Array = run.parts.duplicate()
-		var wallet: int = run.cogs
-		if _methods(terminal, ["offers", "select_fuel", "select_offer"]):
-			var candidates: Array = terminal.call("offers")
-			count = candidates.size()
-			quoted = candidates.all(func(candidate): return candidate is Dictionary and \
-				(candidate.get("net_cogs") is int or candidate.get("cog_delta") is int or candidate.get("net_cost") is int))
-			if count >= 2:
-				terminal.call("select_fuel", 0)
-				var fuel = terminal.fuel()
-				terminal.call("select_fuel", 1)
-				terminal.call("select_offer", 0)
-				var first = terminal.pick
-				terminal.call("select_offer", 1)
-				selected = fuel != terminal.fuel() and first != terminal.pick and terminal.fuel() in held
-			untouched = held == run.parts and wallet == run.cogs and terminal.station == "Salvage"
-	_record("SYS-02", "stations_selectable_forge", {"before_scrap": untouched and count >= 2,
-		"selection": selected, "quoted": count >= 2 and quoted, "preview": not band.is_empty() and band[0] > Stations.RANGE,
-		"hysteresis": not band.is_empty() and band[1] > band[0] and band[0] > Stations.RANGE},
-		{"offers": count, "show_hide": band, "sites": sites.size()})
-	_meta(game, band)
+	if run.start_pick_pending():
+		run.take_start_pick(0)
+	run.hp = run.max_hp * 0.5
+	var rack_up = Util.hang_rack(game)
+	var hooks: Array = rack_up.hooks
+	var wares := hooks.map(func(hook) -> String: return hook.row["kind"])
+	var held: Array = run.parts.duplicate()
+	var wallet: int = run.cogs
+	var quotes := hooks.map(func(hook) -> int: return rack_up.price(hook.row))
+	_record("SYS-02", "hook_rack_wares", {"three_hooks": wares == ["part", "part", "repair"], "quoted": quotes.min() > 0,
+		"untouched": held == run.parts and wallet == run.cogs}, {"wares": wares, "prices": quotes})
+	_record("SYS-04", "hook_rack_tags", {"holes": hooks.all(func(hook) -> bool: return hook.holes.size() == 5),
+		"purse": hooks.all(func(hook) -> bool: return hook.lit == clampi(floori(5.0 * run.cogs / rack_up.price(hook.row)), 0, 5)),
+		"no_words": rack_up.find_children("*", "Label3D", true, false).is_empty()})
+	_meta(game)
 	var saved := [run.stage, run.companion, run.bonus_cores, game.tuning.option("carry_core")]
 	game.tuning.set_option("carry_core", "on")
 	var model := Companion.new()
@@ -192,9 +173,8 @@ func _forge(game) -> void:
 	run.stage = 5
 	var preview := ""
 	for method in ["stow_preview", "preview_stow", "core_preview", "preview_core"]:
-		for owner in [terminal, build.shop]:
-			if owner.has_method(method):
-				preview = str(owner.call(method))
+		if build.shop.has_method(method):
+			preview = str(build.shop.call(method))
 	build.shop.stow_core()
 	var stowed: bool = run.core_seat == displaced and run.carried_core == 1 and run.companion.sockets == ["primer_coil"]
 	run.enter_stage(6)
@@ -210,20 +190,6 @@ func _forge(game) -> void:
 	run.bonus_cores = saved[2]
 	run.arrived_core = 0
 	game.tuning.set_option("carry_core", saved[3])
-	var workshop = game.get_node("Workshop")
-	var strip: Control
-	for control in workshop.find_children("*", "Control", true, false):
-		if control.get_script() != null and control.get_script().resource_path.ends_with("/station_strip.gd"):
-			strip = control
-	var captions := []
-	if strip != null:
-		for label in strip.find_children("*", "Label", true, false):
-			captions.append(label.get_theme_font_size("font_size"))
-	var source := _source("ui/station_strip.gd") if strip != null else ""
-	_record("SYS-04", "station_strip_ui", {
-		"mounted": strip != null and not workshop.get("station_prompt") is Label,
-		"caption_floor": captions.min() >= 15 if not captions.is_empty() else _has(source, "UiTokens.CAPTION|WordBudget.CAPTION_MIN_PX"),
-		"keycaps": _has(source, "keycap|glyph"), "maker": _has(source, "maker")})
 	var rig = build.field_rig
 	var counts := []
 	if _methods(rig, ["recipes", "select_recipe"]):
@@ -260,80 +226,48 @@ func _restored(run) -> bool:
 	return run.bonus_cores == 1 and run.arrived_core == 1 and run.carried_core == 0 and run.core_seat == "" and run.companion.sockets == ["primer_coil", "escape_vent"]
 
 
-func _band(game, at: Vector3) -> Array:
-	var terminal = game.build.economy
-	var edges := []
-	for distances in [range(60, 12, -1), range(13, 61)]:
-		for distance in distances:
-			game.player.reset_to(at + Vector3.UP * distance)
-			terminal.step()
-			var shown := false
-			for key in ["preview", "previewing", "preview_station", "preview_visible"]:
-				var value = terminal.call(key) if terminal.has_method(key) else terminal.get(key)
-				if value:
-					shown = true
-			if shown == edges.is_empty():
-				edges.append(distance)
-				break
-		if edges.is_empty():
-			return []
-	return edges if edges.size() == 2 else []
-
-
-func _meta(game, band: Array) -> void:
-	var terminal = game.build.economy
+func _meta(game) -> void:
 	var profile = game.ctx.profile
-	var initial: int = terminal.reroll_price()
+	var growth := func() -> Array:
+		var rack = Util.hang_rack(game)
+		var row: Dictionary = rack.hooks[0].row
+		var before: int = rack.price(row)
+		rack.purchases = 1
+		return [before, rack.price(row)]
+	var plain: Array = growth.call()
 	for id in Meta.ids():
 		if Meta.row(id).effect in ["extra_reroll", "shelf_preview"]:
 			profile.earn(Meta.row(id).grant, 1.0)
 	game.progress.reconcile_settled()
 	var earned: bool = profile.has_option("spare_reroll") and profile.has_option("shelf_preview")
 	Meta.open_earned(profile)
-	var gates = game.build.gates
-	gates.open(Parts.ids().slice(0, 2), game.player.shown_position(), Vector3.FORWARD, game.run.parts)
-	game.player.reset_to(gates.offers[0].at)
-	terminal.step()
-	var balance: int = game.run.cogs
-	var price: int = terminal.reroll_price()
-	var rerolled: bool = terminal.take("reroll")
-	var debit: int = balance - game.run.cogs
-	var free: bool = initial > 0 and price == 0 and rerolled and debit == 0
-	gates.close()
-	var reach := []
-	if not game.world.activities.sites.is_empty():
-		reach = _band(game, game.world.activities.sites[0].global_position)
+	var spared: Array = growth.call()
+	var racks = game.build.racks
+	var spot := Vector2(0.0, 0.0)
+	racks.clear()
+	racks.lay_out(game.ctx.terrain, 1)
+	for ware in racks.wares():
+		spot = Vector2(ware["at"].x, ware["at"].z)
+	racks.step(Vector3(spot.x, 400.0, spot.y + racks.BUILD_M * 1.5), Vector3.ZERO, 0.0)
+	var far: bool = not racks.racks.is_empty()
 	var stock := []
-	var samples := []
 	for codes in [[], ["code_single_docket"]]:
 		game.run.extra["overrides"] = codes
 		var matches := 0
-		var sampled := 0
 		var saved_seed: int = game.run.run_seed
-		var saved_override = game.run.run_seed_override
 		for sample in 8:
 			game.run.run_seed = 42 + sample
-			game.run.run_seed_override = game.run.run_seed
-			game.flow.enter_stage(1, Vector3.ZERO, false)
-			game.world.activities.finish_build()
-			if game.world.activities.sites.is_empty():
-				continue
-			game.player.reset_to(game.world.activities.sites[0].global_position)
-			terminal.step()
-			if terminal.station == "Salvage" and terminal.pick != "":
-				sampled += 1
-				if Parts.maker_of(terminal.pick) == "spillway_works":
-					matches += 1
+			var target: String = game.build.maker_target()
+			for hook in Util.hang_rack(game).hooks:
+				matches += int(hook.row["kind"] == "part" and Parts.maker_of(hook.row["id"]) == target)
 		game.run.run_seed = saved_seed
-		game.run.run_seed_override = saved_override
-		samples.append(sampled)
 		stock.append(matches)
 	game.run.extra.erase("overrides")
+	racks.clear()
 	var story := Story.new()
 	var hint = story.call("next_pair_beat", Story.pair_ids()[0], profile) if story.has_method("next_pair_beat") else null
-	_record("SYS-06", "meta_options_live", {"earned": earned, "free_reroll": free,
-		"preview": not reach.is_empty() and not band.is_empty() and reach[0] > band[0],
-		"docket": samples == [8, 8] and stock[1] > stock[0], "pair_beat": hint != null and str(hint).length() >= 10}, {"stock": stock, "sampled": samples, "price": price, "rerolled": rerolled, "debit": debit})
+	_record("SYS-06", "meta_options_live", {"earned": earned, "spare_hook": plain[1] > plain[0] and spared[1] == spared[0], "long_look": far,
+		"docket": stock[1] > stock[0], "pair_beat": hint != null and str(hint).length() >= 10}, {"stock": stock, "plain": plain, "spared": spared})
 
 
 func _dispatches(parts: Array) -> bool:
@@ -600,11 +534,7 @@ func _routes(game) -> void:
 		game.world.interact.fire(device)
 		costs.append(hp - run.hp)
 		run.stage_time = end
-		var result: Dictionary
-		if trade.has_method("settle_contract"):
-			result = trade.call("settle_contract", run, Trade.OVERTIME_CONTRACT, end)
-		else:
-			result = trade.call("settle_overtime_contract", run, end)
+		var result: Dictionary = trade.call("settle_overtime_contract", run, end)
 		if result.get("ok", false):
 			outcomes.append(result.get("won"))
 	_record("SYS-07", "contracts_single_debit", {"single_debit": charges == [40, 90, 160],
@@ -814,23 +744,16 @@ func _encounters(game) -> void:
 	game.flow.enter_stage(game.ctx.stages.last_of(2), Vector3.ZERO, false)
 	Harness.enter(game, Vector3.ZERO)
 	await physics_frame
-	var dress = game.find_child("WakingDress", true, false)
-	var waking = dress.get_parent()
-	var bell = waking.find_child("BellHousing", true, false)
-	var original := float(bell.global_position.y)
-	waking.set_physics_process(false)
-	waking.phase = 4
-	waking.warden.global_position = waking.arena_center() + Vector3.RIGHT * 13.0
+	var waking = game.ctx.boss
+	waking.jump_to_phase(4)
 	for i in maxi(30, Engine.physics_ticks_per_second / 2):
 		await physics_frame
-	var drop := original - float(bell.global_position.y)
-	var mantle := _source("boss/waking_mantle.gd") + _source("boss/waking_mantle.gdshader")
-	var furnace := _source("boss/waking_dress.gd") + mantle
+	var machine := _source("presentation/arena_waking_machine.gd")
 	_record("ENC-01", "enc_waking_phase4", {
-		"phase": dress.phase_visual_state().phase == 4 and not _has(mantle, r"clampi\(.*phase.*, 1, 3\)"),
-		"collapsed": not bell.is_visible_in_tree() or drop > 1.0,
-		"magma": _has(furnace, "magma|incandescent") and _has(furnace, "FlashGuard.(emit|spike)")},
-		{"bell_drop": drop, "visual_phase": dress.phase_visual_state().phase})
+		"phase": waking.phase == 4,
+		"collapsed": waking.find_child("WakingFloor3", true, false) == null,
+		"magma": _has(machine, "Guard.(emit|spike|set_emission)")},
+		{"phase": waking.phase})
 	waking.exit_arena()
 	await physics_frame
 	game.flow.enter_stage(game.ctx.stages.last_of(3), Vector3.ZERO, false)

@@ -291,7 +291,7 @@
       "name": "Hybrid economy, Overtime and salvage",
       "judge": "How clearly a moving player can spot a station, weigh a salvage purchase or enter a reward gate, and see the payoff.",
       "bar": "Hades II; Risk of Rain 2",
-      "areas": "src/build/stations, reward_gates, src/world/overtime, activities and trade_pockets",
+      "areas": "src/build/hook_racks, reward_gates, src/world/overtime, activities and trade_pockets",
       "script": "seed {seed}; run 1; wait 75; pick 1; wait 25; hud on; mark runarc; highlight runarc 540; mark end; quit",
       "seeds": [
         7,

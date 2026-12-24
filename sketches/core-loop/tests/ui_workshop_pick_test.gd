@@ -8,6 +8,7 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
 const PartCard := preload("res://src/ui/part_card.gd")
 const Push := preload("res://tests/workshop/push.gd")
+const T := preload("res://tests/support/t.gd")
 
 # The upgrade pick screen (v2 W8) and the run's briefing. A real run, the workshop armed as in play:
 #   - the kit pick opens with the run, pauses the tree and holds the mouse and keys, and the start
@@ -41,6 +42,8 @@ var _offered: Array = []
 
 
 func _initialize() -> void:
+	if T.new("ui_workshop_pick_test").refused:
+		return
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)

@@ -1,16 +1,17 @@
-extends "res://src/combat/creature_counter.gd"
+extends "res://src/combat/cable_crew.gd"
+
+# A hovering winch. A rolling ball takes it along like a kite, a standing one is thrown to its pack.
 
 const HOVER := 5.5
 const CLIMB := 4.0
 const LANE_LENGTH := 20.0
 const LANE_WIDTH := 2.2
-const PULL := 7.0
-const WINCH := 1.8
 const PACK_REACH := 30.0
-const SNAP_SPEED := 19.0
+const KITE_UP := 3.6
+const KITE_SIDE := 2.6
+const KITE_HZ := 0.5
 const HP := 30.0
 
-var winched := 0
 var _rotor: MeshInstance3D
 var _drum: MeshInstance3D
 var _aim: Node3D
@@ -38,17 +39,14 @@ func _configure(threat: float) -> void:
 	keep_far = 22.0
 	attack_range = 18.0
 	warn_seconds = 1.0
-	live_seconds = WINCH + 0.1
+	live_seconds = BITE_S
 	rest_seconds = 3.5
-	row = row.duplicate()
-	var breaks := (row.get("breaks", []) as Array).duplicate()
-	if not ("speed" in breaks):
-		breaks.append("speed")
-	row["breaks"] = breaks
+	lane_length = LANE_LENGTH
+	lane_width = LANE_WIDTH
+	anchor_at = Vector3.ZERO
 
 
 func _reset_tool_for_pool() -> void:
-	winched = 0
 	_pose_phase = Phase.ROAM
 	_spin = Vector2.ZERO
 	_coast_from = Vector2.ZERO
@@ -124,22 +122,18 @@ static func _parts() -> Array:
 	})
 
 
-func _wants_attack(to_ball: Vector3) -> bool:
-	return to_ball.length() <= attack_range
-
-
-func _commit(to_ball: Vector3) -> Node3D:
-	_facing(to_ball)
-	return _commit_lane(Threat.Type.LANE, global_position, to_ball, LANE_LENGTH, LANE_WIDTH)
-
-
-func _go_live() -> void:
-	var lane := telegraph()
-	if lane == null or not lane.contains(_real_ball()) or not _catch(WINCH, Vector3.ZERO, global_position):
-		broken_by = "missed"
-		return
-	winched += 1
+func _jerk(player) -> void:
+	super(player)
 	_cable_sparks(_real_ball())
+
+
+func _jerk_to() -> Vector3:
+	return pack_centre()
+
+
+func _on_torn_off() -> void:
+	_cable_sparks(_real_ball())
+	fleet.discover("cable_snap", _real_ball())
 
 
 func _cable_sparks(at: Vector3) -> void:
@@ -147,34 +141,10 @@ func _cable_sparks(at: Vector3) -> void:
 		fleet.combat.effects.spark(at, Palette.SODIUM)
 
 
-func _on_end() -> void:
-	if phase == Phase.LIVE and caught_live > 0 and _drum.is_inside_tree():
-		_cable_sparks(_drum.global_position)
-
-
-func _live(_delta: float) -> bool:
-	if not _holding():
-		return false
-	if strain() >= 1.0:
-		holds.snap(self, "speed")
-		return false
-	var to := pack_centre() - _real_ball()
-	to.y = 0.0
-	if to.length() > 1.5:
-		_pull(to.normalized() * PULL)
-	return true
-
-
-func _on_broken(_method: String) -> void:
-	if fleet != null:
-		fleet.discover("cable_snap", _real_ball())
-
-
+# How hard the line pulls on it, from slack to top speed.
 func strain() -> float:
 	var player = _player()
-	if player == null:
-		return 0.0
-	return clampf(player.planar_velocity().length() / SNAP_SPEED, 0.0, 1.0)
+	return clampf(_tow_v.length() / (player.tuning.tier_cruise() * 1.5), 0.0, 1.0) if towing() and player != null else 0.0
 
 
 func pack_centre() -> Vector3:
@@ -197,12 +167,40 @@ func _needs_airborne_wake() -> bool:
 
 
 func _move_body(delta: float, desired: Vector3) -> void:
+	if torn_off():
+		super(delta, desired)
+		return
 	var horizontal := Vector3(_knock.x, 0.0, _knock.z)
 	if horizontal.length() < 1.0:
 		horizontal = desired
 	var ground: float = terrain.height(global_position.x, global_position.z) if terrain != null else 0.0
 	velocity = Vector3(horizontal.x, (ground + HOVER - global_position.y) * CLIMB, horizontal.z)
 	_move_hover(delta, CLIMB)
+
+
+# The rotor keeps it up behind the ball, weaving from side to side.
+func _fall(delta: float) -> void:
+	var ball := _real_ball()
+	if towing():
+		var side := _flat_way(_player().state.velocity).normalized().cross(Vector3.UP)
+		var swing := TAU * KITE_HZ
+		_tow_v += side * cos(_tow_clock * swing) * KITE_SIDE * swing * swing * delta
+		_tow_v.y = lerpf(_tow_v.y, (ball.y + KITE_UP - global_position.y) * CLIMB, minf(1.0, 8.0 * delta))
+	else:
+		_tow_v = _tow_v.move_toward(Vector3.ZERO, SCRAPE * delta)
+	velocity = _tow_v
+	move_and_slide()
+	_tow_v = velocity
+
+
+func _pose_torn_off() -> void:
+	var to_ball := _flat_way(_real_ball() - global_position)
+	if towing() and to_ball.length() > 0.5:
+		rotation.y = _facing_yaw(to_ball)
+	var side := _tow_v.dot(global_basis.x.normalized())
+	var ease := clampf(_down_left / GET_UP_S, 0.0, 1.0)
+	rotation.x = 0.35 * ease
+	rotation.z = clampf(-side * 0.08, -0.8, 0.8) * ease
 
 
 func _pose() -> void:
@@ -220,9 +218,9 @@ func _pose() -> void:
 		var progress := clampf(_warn_progress(), 0.0, 1.0)
 		_aim_angle = deg_to_rad(32.0) * smoothstep(0.0, 1.0, progress)
 		_spin = Vector2(2.25 * TAU * progress * progress, _spin_base + 3.25 * TAU * progress * progress)
-	elif phase == Phase.LIVE:
-		if caught_live > 0:
-			brace = smoothstep(0.0, 0.1, _t) * (0.26 + 0.16 * strain()) * _creature_motion()
+	elif phase == Phase.LIVE or towing():
+		if towing():
+			brace = smoothstep(0.0, 0.1, _tow_clock) * (0.26 + 0.16 * strain()) * _creature_motion()
 		_aim_angle = deg_to_rad(32.0)
 		_spin = Vector2(2.25 * TAU * (1.0 + 2.0 * _t / warn_seconds), _spin_base + 3.25 * TAU * (1.0 + 2.0 * _t / warn_seconds))
 		_recovering = true
@@ -245,7 +243,7 @@ func _pose() -> void:
 		else:
 			_aim_angle = 0.0
 			_spin = Vector2(0.0, _idle_angle())
-	_pose_phase = phase
+	_pose_phase = Phase.LIVE if towing() else phase
 	_aim.rotation = Vector3(_aim_angle, 0.0, brace)
 	_drum.transform = _drum_rest * Transform3D(Basis(Vector3.RIGHT, _spin.x), Vector3.ZERO)
 	_rotor.transform = _rotor_rest * Transform3D(Basis(Vector3.UP, _spin.y), Vector3.ZERO)

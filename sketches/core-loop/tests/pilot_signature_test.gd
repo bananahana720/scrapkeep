@@ -384,11 +384,9 @@ func _check_ride(context: Dictionary) -> void:
 	var ear := pilot.find_child("OcellusLeft", true, false) as Node3D
 	var rest := pilot.transform
 	for rate in [60, 90, 120]:
-		juice.position.y = -0.4
 		context.events.slammed.emit(Vector3.ZERO, 1.0, 1.0)
 		_advance(rig, rate, 1)
-		_t.check("seat clears compressed rim %d Hz" % rate, pilot.position.y + juice.position.y > rest.origin.y - 0.05 and ear.rotation.x < -0.2)
-		juice.position.y = 0.0
+		_t.check("a slam presses the seat no deeper than the rim %d Hz" % rate, pilot.position.y > rest.origin.y - 0.10 and pilot.position.y < rest.origin.y and ear.rotation.x < -0.2)
 		_advance(rig, rate, 2)
 		_t.check("shoulders and ears rebound %d Hz" % rate, pilot.position.y > rest.origin.y + 0.06 and ear.rotation.x > 0.2)
 		_advance(rig, rate, 4)

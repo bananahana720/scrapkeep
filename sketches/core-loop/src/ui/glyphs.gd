@@ -5,6 +5,10 @@ const Bindings := preload("res://src/core/bindings.gd")
 
 static var device := "kbm"
 
+# What each action's key was last read as: [device, events, id]. A rebinding puts other events in the
+# InputMap, so the same events on the same device always read the same.
+static var _read := {}
+
 const PAD_BUTTONS := {
 	JOY_BUTTON_A: "pad_a", JOY_BUTTON_B: "pad_b", JOY_BUTTON_X: "pad_x", JOY_BUTTON_Y: "pad_y",
 	JOY_BUTTON_LEFT_SHOULDER: "pad_lb", JOY_BUTTON_RIGHT_SHOULDER: "pad_rb", JOY_BUTTON_START: "pad_start",
@@ -16,6 +20,11 @@ const PAD_BUTTONS := {
 }
 const PAD_TRIGGERS := {JOY_AXIS_TRIGGER_LEFT: "pad_lt", JOY_AXIS_TRIGGER_RIGHT: "pad_rt"}
 const PAD_STICKS := {"roll": "pad_ls", "look": "pad_rs"}
+
+
+static func reset_for_tests() -> void:
+	device = "kbm"
+	_read.clear()
 
 
 static func is_pad() -> bool:
@@ -40,11 +49,33 @@ static func of(verb: String) -> String:
 	return of_action(actions.keys()[0], table)
 
 
+# The keys of a move in the order they are pressed: verbs, or single actions (craft_turns.gd "press").
+static func of_press(press: Array) -> Array[String]:
+	var out: Array[String] = []
+	for name: String in press:
+		out.append(of_step(name))
+	return out
+
+
+static func of_step(name: String) -> String:
+	var number := name.get_slice("_", 2)
+	return of(name) if Bindings.VERBS.has(name) else of_action(name, "key_" + number if number != "" else "key_bind")
+
+
 static func of_action(action: String, fallback: String) -> String:
 	if not InputMap.has_action(action):
 		return fallback
+	var events := InputMap.action_get_events(action)
+	var read: Array = _read.get(action, [])
+	if read.is_empty() or read[0] != device or read[1] != events:
+		read = [device, events, _id_among(events)]
+		_read[action] = read
+	return read[2] if read[2] != "" else fallback
+
+
+static func _id_among(events: Array[InputEvent]) -> String:
 	var saw_device := false
-	for event in InputMap.action_get_events(action):
+	for event in events:
 		if is_pad():
 			if event is InputEventJoypadButton or event is InputEventJoypadMotion:
 				saw_device = true
@@ -59,7 +90,7 @@ static func of_action(action: String, fallback: String) -> String:
 				return did
 	if saw_device:
 		return "pad_btn" if is_pad() else "key_bind"
-	return fallback
+	return ""
 
 
 static func _pad_id(event: InputEvent) -> String:

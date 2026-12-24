@@ -366,7 +366,7 @@ for s in ("R", "L"):
 def cloth_weights(p):
     w = RIG.by_bones(p, CHAINS, 0.045)
     skirt = ramp(p[:, 2], 0.66, 0.50)
-    sleeve = COAT.share(p, "arm", 0.035)
+    sleeve = ramp(COAT.share(p, "arm", 0.035), 0.35, 0.65)  # sharp, or the coat's side is pulled out like a sail by a lifted arm
     for s, sg in (("R", 1), ("L", -1)):
         off = np.maximum(ramp(p[:, 0] * sg, 0.17, 0.09), 1 - sleeve)
         for k_ in ("upper_arm.", "lower_arm."):
@@ -563,7 +563,8 @@ keep(gear, body.tube("bridge", [(-0.027, 0.322, 1.322), (0, 0.334, 1.334), (0.02
 
 sling = [(0.150, 0.06, 1.150), (0.120, 0.20, 1.060), (0.0, 0.27, 0.920), (-0.160, 0.24, 0.740), (-0.290, 0.06, 0.640), (-0.20, -0.22, 0.720), (0.0, -0.24, 0.900), (0.120, -0.14, 1.080)]
 st = body.strap("sling", COAT_CAST, sling, 0.046, 0.019, 4, 0.014, loop=True)
-keep(gear, st, cloth_weights(clay.points(st.data)), LEATHER, node=BAG)
+# It runs close under his arm but hangs from his trunk: no part of it goes along when he lifts a paw.
+keep(gear, st, RIG.by_bones(clay.points(st.data), [c for c in CHAINS if "_arm." not in c[0]]), LEATHER, node=BAG)
 bag = Clay(False).add(block((-0.345, 0.075, 0.560), (0.046, 0.115, 0.082), 0.022)).add(block((-0.362, 0.075, 0.602), (0.038, 0.119, 0.045), 0.014), 0.004)
 keep(gear, bag.mesh("bag", (-0.43, -0.07, 0.45), (-0.27, 0.22, 0.68), 0.006, 320), {"pelvis": 1.0}, LEATHER, node=BAG)
 keep(gear, body.lathe("lockplate", (-0.398, 0.075, 0.560), (-1, 0, 0), [(0, 0), (0.017, 0), (0.017, 0.006), (0.0, 0.009)], 12), {"pelvis": 1.0}, BRASS, node=BAG)

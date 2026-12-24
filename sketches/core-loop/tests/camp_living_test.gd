@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Wishes := preload("res://src/core/camp_wishes.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Layout := preload("res://src/world/camp_layout.gd")
@@ -20,6 +21,7 @@ const T := preload("res://tests/support/t.gd")
 #     pilot not there has a quip zone that does not listen;
 #   - the B-sides the profile has found, and only those, stand as sleeves in the record bin by the jukebox, in the
 #     order they were found, drawn as one MultiMesh each for the bins and the sleeves, from code-built meshes;
+#   - the door of the stove by the road swings when the ball comes by (camp_stove_test.gd has the rest);
 #   - Camp keeps to six lamps, and they are out while nobody walks there;
 #   - a new walk picks up a change of gate pilot and a new B-side.
 
@@ -33,6 +35,8 @@ var _said: Array = []
 
 
 func _initialize() -> void:
+	# A pilot who misses something says that before their own lines; camp_wish_test has those words.
+	Wishes.use({})
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)
@@ -205,6 +209,12 @@ func _run() -> void:
 		var waits: Vector3 = _hub.to_local_in("camp_table", "seat_%d" % i)
 		_t.eq("%s: the cup waits on the seat only while they are missing" % id, _hub.yard.cups[i].position.distance_to(waits) < 0.1, not home)
 	_check_figures(standing)
+	await _put(_hub.yard.places["stove"].global_transform * Vector3(0.0, 1.2, 7.0))
+	for i in 12:
+		_hub._process(1.0 / 30.0)
+	_t.check("the stove by the road notices the ball", _hub.stove.ajar() > _hub.stove.HANGS + 0.3, "%.2f" % _hub.stove.ajar())
+	_t.eq("and a lid clinks", _hub.root.find_children("WorldSound_camp_stove*", "", false, false).size(), 1)
+	await _away()
 
 	# The quip: the ball rolls up to Rivet.
 	var ahead := _head("runner_gunner", 3.0)
@@ -289,4 +299,5 @@ func _run() -> void:
 	_check_figures(standing)
 	await _check_busy(standing)
 	await _check_turns(standing)
+	Wishes.use()
 	quit(_t.verdict())

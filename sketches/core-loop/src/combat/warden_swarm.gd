@@ -4,6 +4,7 @@ const Palette := preload("res://src/core/palette.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
+const Caisson := preload("res://src/combat/caisson_fight.gd")
 const PitFight := preload("res://src/combat/pit_fight.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
 
@@ -23,12 +24,14 @@ const SWELL_FACT := "pool_swell"
 const LAMP_GUARD := "lamp_swarm"
 const LAMP_RAM_FRAMES := 3
 
+var caisson: Caisson
 var pit: PitFight
 var rides := 0
 var _last_mount := 0.0
 
 var pool_centre := Vector3.ZERO
 var pool_radius := POOL_RADIUS
+var pool_step := POOL_STEP
 var pool_floor := 0.0
 var pool_target := 0.0
 var _pool_base := 0.0
@@ -47,9 +50,20 @@ var _lamp_ram_frame := -100
 var _listening := false
 
 
+func install(warden) -> void:
+	Caisson.mark(warden)
+
+
+# A caisson's pool lies in the layout's bowl, a metre under its floor.
+static func caisson_floor(nest_y: float, bowl: Vector2) -> float:
+	return nest_y - bowl.y - 1.0
+
+
 func mount_offset(warden, mount_clock: float) -> Vector3:
 	var dt := maxf(0.0, mount_clock - _last_mount)
 	_last_mount = mount_clock
+	if caisson != null:
+		return caisson.offset(warden, dt)
 	if pit == null and warden.mounting == HEADFRAME and PitFight.fits(warden):
 		pit = PitFight.new()
 		pit.open(warden)
@@ -60,20 +74,42 @@ func mount_offset(warden, mount_clock: float) -> Vector3:
 	return at
 
 
-# In the Pit the hoist is the fight: no lift pulse, and only the hoist opens the guard.
+# The caisson's tubes turn the held keys.
+func keys_turn(ball: Vector3) -> Variant:
+	return null if caisson == null else caisson.keys_turn(ball)
+
+
+func open_share() -> float:
+	return -1.0 if caisson == null else caisson.open_share()
+
+
+func plate_claim() -> String:
+	return "" if caisson == null else caisson.plate_claim()
+
+
+# The death screen's own tip for this fight.
+func tip_row() -> String:
+	return "" if caisson == null else "warden_caisson"
+
+
+# Only the local machine can open the guard.
 func machine_runs() -> bool:
-	return pit != null
+	return pit != null or caisson != null
 
 
 func charge_allowed(_warden) -> bool:
-	return pit == null
+	return not machine_runs()
 
 
 func plate_reading(warden) -> Dictionary:
+	if caisson != null:
+		return {"mount": warden.mounting, "job": caisson.job()}
 	return {"mount": warden.mounting, "job": pit.job(warden)} if pit != null else {}
 
 
 func plate_targets(warden) -> Array:
+	if caisson != null:
+		return caisson.targets(warden)
 	return pit.targets(warden) if pit != null else []
 
 
@@ -111,14 +147,38 @@ func _ready_pool(warden) -> void:
 		pool_centre = centre if centre is Vector3 else warden.home + POOL_OFFSET
 		pool_floor = float(spec.get("pool_floor", warden.home.y - POOL_BELOW_NEST))
 		pool_target = pool_floor
+		# The caisson stands in the layout's bowl: the pool is as deep and as wide as that is drawn.
+		if warden.terrain != null and Caisson.rows(warden).size() == 3:
+			var bowl := Caisson.dish(Caisson.layout(warden), pool_centre)
+			if bowl == Vector2.ZERO:
+				push_error("The caisson was not built: the layout draws no bowl at %s." % str(pool_centre))
+				_pool_ready = true
+				_pending_slab = false
+				return
+			pool_radius = bowl.x
+			pool_floor = caisson_floor(warden.home.y, bowl)
+			pool_target = pool_floor
+			pool_step = bowl.y / BossPosture.CHUNKS
 		_pool_base = pool_floor
 		pool_centre.y = pool_floor
 		_pool_ready = true
 	_pending_slab = false
 	var terrain = warden.terrain
 	if terrain == null or terrain.height(pool_centre.x, pool_centre.z) > pool_floor + 0.5:
+		_say_no_caisson(warden, "the ground stands over the pool floor")
 		return
 	_build_slab(warden)
+	if caisson == null:
+		_say_no_caisson(warden, "the machine found no way up")
+
+
+# A layout with three tubes to ride back is a caisson. Without its machine the Warden cannot be
+# fought, so say so, with the numbers.
+func _say_no_caisson(warden, why: String) -> void:
+	if Caisson.rows(warden).size() < 3:
+		return
+	push_error("The caisson was not built: %s. Ground %.2f, pool floor %.2f, home %.2f." % [
+		why, warden.terrain.height(pool_centre.x, pool_centre.z), pool_floor, warden.home.y])
 
 
 static func _vec(value):
@@ -138,6 +198,9 @@ class _PostBreakPoolFlood extends Node:
 			queue_free()
 			return
 		# Once the fight ends the floor rises continuously, without the combat hold and toss.
+		if driver.caisson != null:
+			driver.caisson.rig.pose(delta, -1, 0.0)
+			driver.caisson.rig.float_on(driver._slab.global_position.y + driver.POOL_THICKNESS * 0.5)
 		driver._step_pool_rise(null, delta)
 		if driver.swell_left < 0.0 and driver.pool_floor >= driver.pool_target:
 			driver = null
@@ -164,6 +227,13 @@ func _build_slab(warden) -> void:
 	parent.add_child(body)
 	body.global_position = Vector3(pool_centre.x, pool_floor - POOL_THICKNESS * 0.5, pool_centre.z)
 	_slab = body
+	var tubes := Caisson.rows(warden)
+	if tubes.size() == 3:
+		# The caisson drains separately. Leave dark iron under the tear
+		# and the gaps in the planking when the lift surfaces.
+		mesh.material_override = Palette.solid(Color("352d26"), 0.15)
+		caisson = Caisson.new()
+		caisson.open(warden, body, pool_centre, tubes)
 	SignalLifetime.listen(body, warden.tree_exiting, func():
 		if not is_instance_valid(body):
 			return
@@ -178,7 +248,10 @@ func _build_slab(warden) -> void:
 
 
 func _persist_slab(warden, body: Node3D) -> void:
-	pool_target = maxf(pool_target, _pool_base + float(BossPosture.CHUNKS) * POOL_STEP)
+	pool_target = maxf(pool_target, _pool_base + float(BossPosture.CHUNKS) * pool_step)
+	if caisson != null:
+		caisson.lose(0)
+		swell_left = SWELL_SECONDS
 	var flood := _PostBreakPoolFlood.new()
 	flood.name = "PostBreakPoolFlood"
 	flood.driver = self
@@ -207,12 +280,15 @@ func on_chunk_lost(warden, left: int) -> void:
 	if pit != null:
 		pit.on_chunk_lost(warden, left)
 		return
+	if caisson != null:
+		caisson.lose(left)
+		return
 	if warden.mounting != SINKHOLE:
 		return
 	_ready_pool(warden)
 	var lost_total := clampi(BossPosture.CHUNKS - maxi(0, left), 1, BossPosture.CHUNKS)
-	var ceiling := _pool_base + float(BossPosture.CHUNKS) * POOL_STEP
-	pool_target = clampf(maxf(pool_target + POOL_STEP, _pool_base + float(lost_total) * POOL_STEP), _pool_base, ceiling)
+	var ceiling := _pool_base + float(BossPosture.CHUNKS) * pool_step
+	pool_target = clampf(maxf(pool_target + pool_step, _pool_base + float(lost_total) * pool_step), _pool_base, ceiling)
 	swell_left = SWELL_SECONDS
 	swells += 1
 	_fact(warden, SWELL_FACT, Vector3(pool_centre.x, pool_floor, pool_centre.z))
@@ -220,7 +296,10 @@ func on_chunk_lost(warden, left: int) -> void:
 
 func _step_pool(warden, delta: float) -> void:
 	_ready_pool(warden)
-	_step_pool_rise(warden.target, delta)
+	if caisson != null:
+		caisson.step(warden, delta)
+	else:
+		_step_pool_rise(warden.target, delta)
 
 
 func _step_pool_rise(target, delta: float) -> void:
@@ -239,7 +318,7 @@ func _step_pool_rise(target, delta: float) -> void:
 			held = 0.0
 		return
 	held = 0.0
-	pool_floor = minf(pool_target, pool_floor + POOL_STEP / RISE_SECONDS * delta)
+	pool_floor = minf(pool_target, pool_floor + pool_step / RISE_SECONDS * delta)
 	if is_instance_valid(_slab):
 		_slab.global_position.y = pool_floor - POOL_THICKNESS * 0.5
 

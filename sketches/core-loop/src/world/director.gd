@@ -15,6 +15,7 @@ const BallastHeavy := preload("res://src/combat/ballast_heavy.gd")
 const DIG_WORLD := 2
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
+const BeaconCrowdRows := preload("res://src/world/beacon_crowd_rows.gd")
 
 const KIND_NAMES := ["chaser", "lobber", "mag_trapper", "bola_thrower", "hooker", "plated_brute", "netcaster",
 	"deflector", "winch_drone", "gyro_jammer", "swatter", "ramp_flipper", "catch_trap", "reactor_relic",
@@ -60,8 +61,16 @@ const FIRST_SPAWN := 4.0
 const HEFT_CAP_STEP := 2
 const NEAR_FIGHTER_CAP := Cards.NEAR_FIGHTER_CAP
 const HOLD_M := 150.0
+const CROWD_M := 300.0
 const LEAVE_M := 260.0
 const NEVER_HOLDS := ["warden"]
+# How far a beacon's yard reaches. If nobody within STRIKE_M of the ball has struck for LULL_S while it charges, one more
+# group may come than the row allows, so that a charge never goes quiet.
+const YARD_M := 110.0
+const STRIKE_M := 60.0
+const LULL_S := 6.0
+# A machine that cannot walk counts for the limit only as far as the longest shot of its kind reaches, a lobber's.
+const FIXED_REACH_M := 75.0
 const HORDE_TOTAL_BASE := Cards.HORDE_TOTAL_BASE
 const RISK_BEACON_MAX := 5
 const ARRIVAL := 1.0
@@ -114,6 +123,19 @@ var play_rect := Rect2(-150.0, -150.0, 300.0, 300.0)
 var terrain = null
 var paused := false
 var arrivals: Array[Dictionary] = []
+# A fight's own limit on its crowd, from the park's data: "large" names the big machines, "large_max" how many of them
+# may be near the ball at once, "attackers" how many machines may strike at once. Empty: no limit of its own.
+var crowd := {}
+# Big machines near the ball now, counted by the world.
+var large_near := 0
+# The park's row in beacon_crowd_rows.gd. Empty: no limit.
+var beacon_crowd := {}
+# Told by the world: the beacon charges, the packs (by number) that count for the limit, those of them within STRIKE_M
+# of the ball, somebody there strikes.
+var charging := false
+var yard_packs: Array[int] = []
+var close_packs: Array[int] = []
+var strike_near := false
 var stage := 0
 var _row := {}
 var pressure_row := {}
@@ -138,6 +160,7 @@ var _rises: Array[int] = []
 var _spike_time := 0.0
 var _pack_seq := 0
 var _arrivals_made := 0
+var _landed := {}
 var _elite_packs_made := 0
 var all_packs_elite := false
 var _next_pack := {}
@@ -152,8 +175,12 @@ static var _parks := {}
 var _home_sites := {}
 var _forward_homes: Array[Dictionary] = []
 var _stopped_kinds := {}
+var _kept_out := {}
 var _home_timers := {}
 var _home_doors := {}
+var _pack_ids := {}
+var _lull := 0.0
+var _limited := false
 
 
 func author(def: Dictionary, stages) -> void:
@@ -301,13 +328,17 @@ func _spot_supported(spot: Vector2, max_slope: float) -> bool:
 	return terrain == null or _support_slope(spot) <= max_slope
 
 
-func request_arrivals(kind_name: String, count: int, ball: Vector2, forward: Vector2, affix := "") -> int:
+# A caller that gives a tag can find its own machines again: here while they are on their way, and as "called_by" on
+# the machine once it stands.
+func request_arrivals(kind_name: String, count: int, ball: Vector2, forward: Vector2, affix := "", tag := "") -> int:
 	if dial_stage > 0:
 		kind_name = PackMuster.stand_in(kind_name, world, dial_stage)
 	count = mini(count, PackMuster.MAX_PACK)
 	var kind := KIND_NAMES.find(kind_name)
 	if kind == -1 or _kind_stopped(kind):
 		return 0
+	if is_large(kind_name):
+		count = 1
 	var dir := forward.normalized() if forward.length_squared() > 0.0001 else Vector2.UP
 	var side := Vector2(-dir.y, dir.x)
 	var role := Cards.role_of(kind_name)
@@ -373,6 +404,8 @@ func request_arrivals(kind_name: String, count: int, ball: Vector2, forward: Vec
 			"requested": true, "role": role, "vignette": vignette}
 		if affix != "":
 			arrival["affix"] = affix
+		if tag != "":
+			arrival["tag"] = tag
 		arrivals.append(arrival)
 		taken.append(chosen)
 		queued += 1
@@ -380,6 +413,39 @@ func request_arrivals(kind_name: String, count: int, ball: Vector2, forward: Vec
 		_rank_last(queued, ball)
 		_pack_seq += 1
 	return queued
+
+
+func on_the_way(tag: String) -> int:
+	return arrivals.filter(func(a: Dictionary) -> bool: return a.get("tag", "") == tag).size()
+
+
+# How many machines called under this tag have come down. One that was broken since counts too: it did come.
+func landed(tag: String) -> int:
+	return int(_landed.get(tag, 0))
+
+
+func note_landed(tag: String) -> void:
+	_landed[tag] = landed(tag) + 1
+
+
+# Machines without a tag are the park's own, and nobody calls those off.
+func call_off(tag: String) -> void:
+	if tag == "":
+		return
+	arrivals.assign(arrivals.filter(func(a: Dictionary) -> bool: return a.get("tag", "") != tag))
+
+
+# The first of these kinds that still comes, or else the first of the stage's own packs. A broken camp stops its kind.
+# "" when nobody comes any more.
+func kind_that_comes(wanted: Array) -> String:
+	for kind: String in wanted:
+		if not _stopped_kinds.has(kind):
+			return kind
+	for pack in authored:
+		for kind: String in pack.kinds:
+			if not _stopped_kinds.has(kind):
+				return kind
+	return ""
 
 
 func _rank_last(count: int, ball: Vector2) -> void:
@@ -438,6 +504,8 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 					spawn["elite"] = true
 				if a.has("requested"):
 					spawn["requested"] = true
+				if a.has("tag"):
+					spawn["tag"] = a["tag"]
 				if a.has("home"):
 					spawn["home"] = a["home"]
 				if a.has("rank"):
@@ -459,6 +527,12 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 			_accrue(delta)
 		return due
 	_timer -= delta
+	_limited = limits_at(ball)
+	_lull = 0.0 if strike_near or not charging or close_packs.size() >= int(beacon_crowd.get("groups", 0)) else _lull + delta
+	if not quiet and yard_full():
+		# The next group waits at the door. It comes as soon as there is room, the one after it a whole gap later.
+		_timer = maxf(_timer, 0.0)
+		return due
 	var ticks := 0
 	while _timer <= 0.0:
 		_timer += interval()
@@ -551,6 +625,11 @@ func trigger_risk_beacon(count := 1) -> float:
 	credits_accrued += bonus
 	release_banked_credits("surge", true)
 	return bonus
+
+
+# The stakes end with the Warden. What is already on its way still lands.
+func clear_risk_beacons() -> void:
+	risk_beacons = 0
 
 
 func release_banked_credits(kind: String, force := false) -> float:
@@ -759,8 +838,55 @@ func rim_spot(spot: Vector2, ball: Vector2) -> Vector2:
 	return spot
 
 
+# Whether the row's limit keeps the next group waiting.
+func yard_full() -> bool:
+	if not _limited or _lull >= LULL_S:
+		return false
+	var there := yard_packs.duplicate()
+	for a in arrivals:
+		if not there.has(a.get("pack", -1)):
+			there.append(a.get("pack", -1))
+	return there.size() >= int(beacon_crowd["groups"]) or (not authored.is_empty() and _yard_pool(authored).is_empty())
+
+
+# Whether the limit counts for a ball at this place.
+func limits_at(ball: Vector2) -> bool:
+	return beacon_crowd.has("groups") and (charging or (_park_map != null
+		and ball.distance_to(_park_map.beacon) <= float(beacon_crowd.get("from_m", 0.0))))
+
+
+# Whether a machine at `spot` counts for it: those the ball has brought along do too, those it has left standing do not.
+func counts_at(kind: String, spot: Vector2, ball: Vector2) -> bool:
+	if String(Roster.CHASSIS.get(kind, {}).get("move_class", "")) == "fixed":
+		return spot.distance_to(ball) <= FIXED_REACH_M
+	return in_yard(spot) or spot.distance_to(ball) <= HOLD_M
+
+
+func in_yard(spot: Vector2) -> bool:
+	return _park_map != null and spot.distance_to(_park_map.beacon) <= YARD_M
+
+
+# The groups of whose kind none stands in the yard or is on its way. All of them where no limit counts.
+func _yard_pool(pool: Array) -> Array:
+	if not _limited:
+		return pool
+	var there := {}
+	for seq in yard_packs + arrivals.map(func(a: Dictionary) -> int: return int(a.get("pack", -1))):
+		there[_pack_ids.get(seq, "")] = true
+	return pool.filter(func(p: Dictionary) -> bool: return not p.is_empty() and not there.has(p["id"]))
+
+
+# On the side of the beacon that the row keeps free.
+func on_free_side(spot: Vector2) -> bool:
+	if not beacon_crowd.has("free") or not in_yard(spot):
+		return false
+	var free: Dictionary = beacon_crowd["free"]
+	var way: Vector2 = free["dir"] if free.has("dir") else free["toward"] - _park_map.beacon
+	return absf(way.angle_to(spot - _park_map.beacon)) <= deg_to_rad(float(free["open_deg"])) * 0.5
+
+
 func _authored_arrival(room: int, ball: Vector2, velocity: Vector2, forward: Vector2) -> bool:
-	if _next_pack.is_empty():
+	if _next_pack.is_empty() or _yard_pool([_next_pack]).is_empty():
 		_next_pack = _draw_authored()
 	var kinds: Array = _next_pack["kinds"]
 	if room < kinds.size():
@@ -772,6 +898,8 @@ func _authored_arrival(room: int, ball: Vector2, velocity: Vector2, forward: Vec
 	if _park_map != null and queued == 0:
 		return true
 	packs.append({"id": _next_pack["id"], "kinds": kinds.duplicate(), "tests": ""})
+	_pack_ids[_pack_seq - 1] = _next_pack["id"]
+	_lull = 0.0
 	_last_was_elite = _next_pack == elite
 	if not _last_was_elite:
 		_last_pack_id = _next_pack["id"]
@@ -781,12 +909,15 @@ func _authored_arrival(room: int, ball: Vector2, velocity: Vector2, forward: Vec
 
 
 func _draw_authored() -> Dictionary:
-	if not elite.is_empty() and elite_arrival > 0 and _arrivals_made + 1 == elite_arrival:
+	var elite_free := not elite.is_empty() and not _yard_pool([elite]).is_empty()
+	if elite_free and elite_arrival > 0 and _arrivals_made + 1 == elite_arrival:
 		return elite
-	if not elite.is_empty() and elite_arrival > 0 and _arrivals_made + 1 > elite_arrival \
+	if elite_free and elite_arrival > 0 and _arrivals_made + 1 > elite_arrival \
 			and not _last_was_elite and _rng.randf() < ELITE_REPEAT * scale("elite_rate") * ChallengeDials.stage_mult("mobs.elite_rate", dial_stage):
 		return elite
-	var pool := authored.filter(func(p: Dictionary) -> bool: return p["id"] != _last_pack_id)
+	var pool := _yard_pool(authored.filter(func(p: Dictionary) -> bool: return p["id"] != _last_pack_id))
+	if pool.is_empty():
+		pool = _yard_pool(authored)
 	if pool.is_empty():
 		pool = authored
 	var lean := _nemesis_weights(pool)
@@ -826,6 +957,8 @@ func use_row(row: Dictionary, breath_option := "", tier_reader := Callable()) ->
 	if row.has("unlock_base") and row.has("ancient"):
 		_row = {"unlock_base": int(row["unlock_base"]), "ancient": String(row["ancient"])}
 	pressure_row = row.get("pressure", {})
+	crowd = {}
+	beacon_crowd = BeaconCrowdRows.row(String(row.get("map", "")))
 	breath = breath_option
 	_read_homes(String(row.get("map", "")))
 
@@ -834,6 +967,7 @@ func _read_homes(map_id: String) -> void:
 	homes.clear()
 	_home_sites.clear()
 	_stopped_kinds.clear()
+	_kept_out.clear()
 	_forward_homes.clear()
 	_home_timers.clear()
 	_home_doors.clear()
@@ -1195,10 +1329,10 @@ func _try_home_reinforce(room: int, ball: Vector2, heading: Vector2, home_alive:
 		var door_info: Dictionary = _home_doors.get(id, {})
 		var spot: Vector2 = door_info.get("at", home_post(home)["at"])
 		var out_dir: Vector2 = door_info.get("dir", Vector2.DOWN)
-		if not play_rect.has_point(spot) or spot.distance_to(ball) < MIN_GAP:
+		if not play_rect.has_point(spot) or spot.distance_to(ball) < MIN_GAP or spot.distance_to(ball) > HOLD_M:
 			continue
 		var want := 2 if (not authored.is_empty() and cur_tier >= 2) else 1
-		var count := mini(mini(room, max_alive - living), want)
+		var count := mini(mini(room, max_alive - living), 1 if is_large(kind_name) else want)
 		var side := Vector2(-out_dir.y, out_dir.x)
 		var queued := 0
 		for i in count:
@@ -1218,8 +1352,34 @@ func _try_home_reinforce(room: int, ball: Vector2, heading: Vector2, home_alive:
 	return false
 
 
+# While `out` holds no new machine of this kind arrives.
+func keep_out(kind_name: String, out: bool) -> void:
+	if out:
+		_kept_out[kind_name] = true
+	else:
+		_kept_out.erase(kind_name)
+
+
 func _kind_stopped(kind: int) -> bool:
-	return _stopped_kinds.has(KIND_NAMES[kind])
+	return _stopped_kinds.has(KIND_NAMES[kind]) or _kept_out.has(KIND_NAMES[kind]) or _too_large(KIND_NAMES[kind])
+
+
+# A Warden's limit on its crowd counts from the approach on, or the ball would find the crowd already there. It
+# outlasts the Warden, until the next stage.
+func near_warden(spec: Dictionary, off_m: float) -> void:
+	if spec.has("crowd") and off_m <= CROWD_M:
+		crowd = spec["crowd"]
+
+
+func is_large(kind_name: String) -> bool:
+	return kind_name in crowd.get("large", [])
+
+
+func _too_large(kind_name: String) -> bool:
+	if not is_large(kind_name):
+		return false
+	var coming := arrivals.filter(func(a): return is_large(KIND_NAMES[a["kind"]])).size()
+	return large_near + coming >= int(crowd.get("large_max", 0))
 
 
 func _home_at(home: Dictionary) -> Vector2:
@@ -1235,13 +1395,15 @@ func _ahead(at: Vector2, ball: Vector2) -> bool:
 	return is_finite(ahead) and ahead >= HOME_WINDOW.x and ahead <= HOME_WINDOW.y
 
 
+# `_ahead` measures along the roads, so a home far off to the side counts as ahead too. A pack sent
+# there is removed as it lands (LEAVE_M): the home must also be close in a straight line.
 func _window_homes(ball: Vector2, heading := Vector2.ZERO) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for home in homes:
 		if home.broken or home.dormant or _stopped_kinds.has(home.enemy):
 			continue
 		var at := _home_at(home)
-		if _ahead(at, ball) and facing(heading, at - ball, HOME_CONE):
+		if _ahead(at, ball) and at.distance_to(ball) <= HOLD_M and facing(heading, at - ball, HOME_CONE):
 			out.append(home)
 	return out
 
@@ -1379,7 +1541,7 @@ func _pack_gap(spot: Vector2, assigned: Array[Vector2]) -> bool:
 
 func _home_point_safe(site: Dictionary, spot: Vector2, ball: Vector2, assigned: Array[Vector2]) -> bool:
 	return play_rect.has_point(spot) and _park_map.footprint_contains(site, spot) and _ahead(spot, ball) \
-		and spot.distance_to(ball) >= MIN_GAP and _park_safe(spot) and _pack_gap(spot, assigned)
+		and spot.distance_to(ball) >= MIN_GAP and spot.distance_to(ball) <= HOLD_M and _park_safe(spot) and _pack_gap(spot, assigned)
 
 
 func _home_spot(home: Dictionary, ball: Vector2, preferred := Vector2.ZERO, assigned: Array[Vector2] = []) -> Vector2:
@@ -1419,7 +1581,7 @@ func _over_sky(spot: Vector2) -> bool:
 
 
 func _park_safe(spot: Vector2) -> bool:
-	if in_breather(spot) or _over_sky(spot):
+	if in_breather(spot) or _over_sky(spot) or on_free_side(spot):
 		return false
 	for line in _corridors.pilot_lines():
 		for i in range(1, line.size()):
@@ -1554,7 +1716,10 @@ func spawn_spot(ball: Vector2, velocity: Vector2, forward: Vector2) -> Vector2:
 		var by_line := _line_spot(ball, heading)
 		if by_line != Vector2.INF:
 			return by_line
-	for i in TRIES:
+	# A ball that looks at the free side has nowhere ahead for a group: it comes from another side then.
+	for i in TRIES * (2 if ahead and beacon_crowd.has("free") else 1):
+		if i == TRIES:
+			ahead = false
 		var angle: float
 		var dist: float
 		if ahead:

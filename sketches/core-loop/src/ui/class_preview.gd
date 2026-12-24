@@ -6,6 +6,7 @@ const WorldLook := preload("res://src/presentation/world_look.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 const CosmeticWear := preload("res://src/core/cosmetic_wear.gd")
+const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const PilotAntics := preload("res://src/presentation/pilot_antics.gd")
 const PilotCrests := preload("res://src/presentation/pilot_crests.gd")
 const PilotGlance := preload("res://src/presentation/pilot_glance.gd")
@@ -152,6 +153,7 @@ static func _has_shell(id: String) -> bool:
 
 
 var _preparing := 0
+var _asked := false
 var _finish_shell: Array[Callable] = []
 
 
@@ -191,10 +193,14 @@ func prepared() -> bool:
 	return _preparing == 0
 
 
-func prepare_next() -> void:
+# On a first start the driver has yet to compile the cockpit, and a view drawn before that waits.
+# So with first_draws the view stays dark, and the card keeps its portrait, until that is done.
+func prepare_next(first_draws: Node = null) -> void:
+	if first_draws != null:
+		_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	# A quick pick hides the roster before the cockpit has drawn. Keep the
 	# selected viewport rendering beneath its portrait until boarding.
-	if _preparing and not is_visible_in_tree():
+	elif _preparing and (not is_visible_in_tree() or _viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED):
 		_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	match _preparing:
 		1:
@@ -214,8 +220,25 @@ func prepare_next() -> void:
 			_preparing = 4
 		4:
 			_finish_preview()
-			_preparing = 0
-			set_process(true)
+			_preparing = 5
+			if first_draws == null:
+				_show_prepared()
+		5:
+			if first_draws != null:
+				if not first_draws.title_open:
+					return
+				if not _asked:
+					_asked = true
+					first_draws.mark()
+				if not first_draws.settled():
+					return
+				_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+			_show_prepared()
+
+
+func _show_prepared() -> void:
+	_preparing = 0
+	set_process(true)
 
 
 func _finish_preview() -> void:
@@ -418,10 +441,13 @@ func _fit_pilot() -> void:
 	if ball == null:
 		seat_pilot()
 		return
-	if PilotCrests.FITTINGS.has(shell_id) and PilotCrests.FITTINGS[shell_id].has("kit"):
+	if PilotCrests.FITTINGS.has(shell_id) and PilotCrests.FITTINGS[shell_id].has("kit") and not PilotCrests.hand_built(_pilot):
 		_outriggers = PilotOutriggers.new(_pod, PilotCrests.FITTINGS[shell_id].kit, null, null, true)
 		_outriggers.step(0.0, Vector2.ZERO, 0.0, 0.0, false, _is_reduced_motion(), null)
 	HeroAssets.bind_cockpit(_liveliness, _pod)
+	var craft := _pod.get_node_or_null(CraftBall.NODE_NAME)
+	if craft != null:
+		craft.hush_wall()
 	antic = PilotAntics.new({"holder": ball, "core": _core, "pod": _pod, "pilot": _pilot, "animator": _animator}, shell_id)
 	seat_pilot()
 

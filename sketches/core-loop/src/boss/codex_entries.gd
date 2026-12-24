@@ -11,21 +11,21 @@ const SCOOTER_STOMP := "brindle_scooter_stomp"
 const ENTRIES := [
 	{
 		"id": CRANE_DROP, "name": "Requisition Denied",
-		"hint": "What the magnet takes, the magnet can drop.",
-		"clue": "a crane holding your scrap + a shot",
-		"text": "Shoot a crane magnet while it still holds your scrap. It drops the lot in one pile and the ship takes the hit.",
+		"hint": "What the crane lifts, you can swing.",
+		"clue": "a hanging load + your hook",
+		"text": "Hook a load off a crane and swing it into the ship's own furnace.",
 	},
 	{
 		"id": WALL_BAIT, "name": "Rim Shot",
 		"hint": "He charges where you are, not where the wall is.",
 		"clue": "a charge lane + the rim wall behind you",
-		"text": "Stand near the rim wall so the charge lane ends in it, then get out of the lane. The Requisition hits the wall and sits stunned with its cockpit open.",
+		"text": "Stand near the rim wall so the charge lane ends in it, then get out of the lane. The Requisition hits the wall and sits stunned.",
 	},
 	{
 		"id": QUENCH_RIDE, "name": "Cold Crossing",
 		"hint": "Slag hates water.",
-		"clue": "a rim water vent + live slag",
-		"text": "Roll over a rim water vent while slag runs. The vent quenches its sector into rock, and you ride the crust straight across the channel.",
+		"clue": "a rim valve + live slag",
+		"text": "Roll over a rim valve while slag runs. The water quenches its sector into rock, and you ride the crust straight across the channel.",
 	},
 	{
 		"id": SCOOTER_STOMP, "name": "Boarding Party",
@@ -51,38 +51,38 @@ const WAKING := [
 	{
 		"id": WAKING_FLOOR_DROP, "name": "Going Down",
 		"hint": "Wake it enough and the room loses its footing.",
-		"clue": "a Waking damage chunk + the next floor down",
-		"text": "Break a chunk of the Waking's health and follow the fight as it drops a floor.",
+		"clue": "a cracked leaf + one more blow",
+		"text": "Break a leaf of the Waking's floor and fall through with it.",
 	},
 	{
 		"id": WAKING_BREACH_SLAM, "name": "Knock Downstairs",
 		"hint": "A ceiling can deliver more than dust.",
-		"clue": "a dropped floor + a slam on the Waking within two seconds",
-		"text": "Slam the Waking within two seconds of a floor dropping out from under the fight.",
+		"clue": "a fall to the next floor + a slam right after",
+		"text": "Fall through to the next floor and slam one of its leaves within two seconds of landing.",
 	},
 	{
 		"id": WAKING_FLOOR_CHAIN, "name": "Repeat Descent",
 		"hint": "The first broken floor is only the beginning.",
-		"clue": "breach slams on two different Waking floors",
-		"text": "Land breach slams on two different floors as the Waking sinks, the pit included.",
+		"clue": "two broken floors in one fight",
+		"text": "Break the Waking's second floor as well and keep falling.",
 	},
 	{
 		"id": WAKING_FINAL_FLOOR, "name": "Rock Bottom",
 		"hint": "Sooner or later, there is nowhere deeper to hide.",
-		"clue": "the Waking's final floor + the finishing hit",
-		"text": "Follow the Waking to its final floor and finish the fight there.",
+		"clue": "the ramp on the last floor + the bolt at its top",
+		"text": "Ride the ramp on the last floor to the end and meet the great bolt.",
 	},
 	{
 		"id": WAKING_LIP_DROP, "name": "Off the Lip",
-		"hint": "A stuck drill can't brace for what falls off the rim.",
-		"clue": "a jammed bore drill + a slam straight off a carve",
-		"text": "Carve the rim bank, launch off its lip and slam the Waking while its drill is jammed in the floor.",
+		"hint": "The rim is a ramp too.",
+		"clue": "a jump off the rim bank + a slam on a leaf",
+		"text": "Ride up the rim bank, jump off it and slam a leaf without touching the floor in between.",
 	},
 	{
 		"id": WAKING_WALL_HOME, "name": "The Wall Is Home",
 		"hint": "The floor fights back. The bank doesn't.",
-		"clue": "a burrow lane, a cave-in and a bore breach + carving through each",
-		"text": "Carve through a live burrow lane, cave-in and bore breach on the rim bank, untouched.",
+		"clue": "the jaws, a falling slab and the broom + the rim bank",
+		"text": "Be up on the rim bank when the jaws snap, when a slab lands and when the broom comes past.",
 	},
 ]
 
@@ -113,6 +113,8 @@ const MIND := [
 	},
 ]
 
+# Tricks no fight reports yet. The logbook lists one only for a player who already has it.
+const DETECTOR_PENDING := []
 
 const FLAVOUR := {
 	CRANE_DROP: {"speaker": "tally", "text": "Logged under unsolicited scrap returns. Brindle still invoiced the drop."},
@@ -123,7 +125,7 @@ const FLAVOUR := {
 	WAKING_BREACH_SLAM: {"speaker": "kest", "text": "Followed the ceiling down and landed first. Zero hesitation, for once."},
 	WAKING_FLOOR_CHAIN: {"speaker": "rivet", "text": "Two floors broken in a row. Good acoustics all the way down."},
 	WAKING_FINAL_FLOOR: {"speaker": "moss", "text": "Bottom of the shaft, quiet at last. I packed a fresh lamp."},
-	WAKING_LIP_DROP: {"speaker": "sable", "text": "Carved the bank, vaulted the rim, dropped straight onto a jammed drill."},
+	WAKING_LIP_DROP: {"speaker": "sable", "text": "Carved the bank, vaulted off it, dropped straight onto a loose leaf."},
 	WAKING_WALL_HOME: {"speaker": "caisson_crew", "text": "Floor tried everything. Wall kept its manners the whole shift."},
 	MIND_LANE: {"speaker": "mind", "text": "Your sidestep deviated from our forecast. We are grateful for the data."},
 	MIND_SPLIT_LANE: {"speaker": "patch", "text": "Hung off the clock by one rope. Clock gave up before the possum did."},
@@ -156,4 +158,9 @@ static func for_boss(id: String) -> Array:
 
 
 static func all() -> Array:
-	return ENTRIES + WAKING + MIND
+	var out := []
+	for row in ENTRIES + WAKING + MIND:
+		var entry: Dictionary = row.duplicate()
+		entry["unlisted"] = row["id"] in DETECTOR_PENDING
+		out.append(entry)
+	return out

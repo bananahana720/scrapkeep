@@ -194,18 +194,14 @@ func _physics_process(_delta: float) -> bool:
 	var hoist := HoistStub.new()
 	var ball: Vector3 = _game.player.shown_position()
 	core.mount_driver = hoist
-	core.global_position = ball + Vector3(lessons.SKIP_LESSON_REACH * 2.0, 0.0, 0.0)
-	hoist.at = ball + Vector3(lessons.SKIP_LESSON_REACH + 5.0, 0.0, 0.0)
-	lessons.step(0.016)
-	var far_off: bool = "slam" in lessons.shown_ids()
-	hoist.at = ball + Vector3(lessons.SKIP_LESSON_REACH - 5.0, 0.0, 0.0)
-	lessons.step(0.016)
-	_report("a skip in reach teaches the slam, and an open core on that machine does not", not far_off and "slam" in lessons.shown_ids() and not lessons.core_open(),
-		"far %s, near %s, core open %s" % [far_off, lessons.shown_ids(), lessons.core_open()])
-	core.global_position = ball + Vector3(-5.0, 0.0, 0.0)
-	lessons.step(0.016)
-	_report("no slam keys on the Warden's side of the skip", not "slam" in lessons.shown_ids(), "shown %s" % [lessons.shown_ids()])
-	core.global_position = ball + Vector3(lessons.SKIP_LESSON_REACH * 2.0, 0.0, 0.0)
+	core.global_position = ball + Vector3(90.0, 0.0, 0.0)
+	var shown_by_skip := []
+	for off: float in [60.0, 25.0, 3.0]:
+		hoist.at = ball + Vector3(off, 0.0, 0.0)
+		lessons.step(0.016)
+		shown_by_skip.append("slam" in lessons.shown_ids())
+	_report("a skip that is the job puts no second prompt beside the ball", shown_by_skip == [false, false, false] and not lessons.core_open(),
+		"60, 25 and 3 m off: %s, core open %s" % [shown_by_skip, lessons.core_open()])
 	hoist.what = "ram"
 	lessons.step(0.016)
 	_report("a machine that asks for a ram shows no slam keys", not "slam" in lessons.shown_ids(), "shown %s" % [lessons.shown_ids()])

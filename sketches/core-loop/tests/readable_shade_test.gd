@@ -24,6 +24,8 @@ func run() -> void:
 		rows.spillway.sun_energy = 0.1
 	for time in Card.Look.TIME_ROWS:
 		t.check(time, rows.has("legacy/" + time), "time has a test exposure")
+	for time in Card.Look.NIGHT_ROWS:
+		t.check(time, rows.has(time) and rows[time].get("time", "") == time, "a park sets this hour itself")
 	var ground := card.sun.get_node_or_null("GroundBounce") as DirectionalLight3D
 	t.check("one diffuse bounce", ground != null and card.sun.get_child_count() == 1 and not ground.shadow_enabled
 		and ground.light_specular == 0 and ground.light_volumetric_fog_energy == 0 and ground.sky_mode == DirectionalLight3D.SKY_MODE_LIGHT_ONLY)

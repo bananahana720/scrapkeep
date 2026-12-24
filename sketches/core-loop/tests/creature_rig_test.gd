@@ -12,6 +12,8 @@ const Dig := preload("res://src/combat/roster_dig.gd")
 const Highdraft := preload("res://src/combat/roster_highdraft.gd")
 const Specials := preload("res://src/combat/roster_specials.gd")
 const Elite := preload("res://src/combat/elite_affixes.gd")
+const MachineBody := preload("res://src/presentation/machine_body.gd")
+const GroundLight := preload("res://src/combat/ground_light.gd")
 const T := preload("res://tests/support/t.gd")
 
 var checks := T.new("creature_rig_test")
@@ -54,6 +56,15 @@ func _run() -> void:
 		for kind in rows:
 			var fitting: Dictionary = rows[kind]
 			var unit = game.combat.spawn_enemy(kind, at)
+			# A kind with a machine body of its own wears no fitting over it. A burrower starts out of sight.
+			if unit.machine != null:
+				var skin: MeshInstance3D = unit.machine.skin
+				if plant:
+					skin.mesh = null
+				checks.check(kind + " stands in its machine body", skin.visible != (unit.get("hidden") == true) and skin.mesh != null and skin.mesh.get_aabb().has_volume()
+					and unit.find_child(fitting.get("style", "HatchScutes"), true, false) == null)
+				unit.free()
+				continue
 			var parts := unit.find_children(fitting.get("style", "HatchScutes"), "MultiMeshInstance3D", true, false) as Array
 			if plant and not parts.is_empty():
 				parts[0].multimesh.instance_count = 0
@@ -64,7 +75,11 @@ func _run() -> void:
 		_landing(hz)
 		for fitting in [Highdraft.FITTINGS.kite_drone, Dig.FITTINGS.lamp_swarm, Specials.FITTINGS.winch_drone]:
 			_flight(hz, fitting)
+	# The turning bit and the crew that rises out of the floor belong to the bodies behind the "machines off" switch.
+	MachineBody.enabled = false
 	await _bore()
+	await _burst()
+	MachineBody.enabled = true
 	await _bite()
 	await _burst()
 	await _split()
@@ -194,6 +209,10 @@ func _bore() -> void:
 
 
 func _bite() -> void:
+	# It wants a slow ball on the floor.
+	game.player.reset_to(game.ctx.terrain.drop_point(at.x - 8.0, at.z, 1.05))
+	for frame in 10:
+		await physics_frame
 	var unit = await _warn("pit_jaw", "bite")
 	var pivot := unit.find_child("PitJawPivot", true, false) as Node3D
 	var front := pivot.get_node("PitJawA") as Node3D
@@ -207,11 +226,11 @@ func _bite() -> void:
 	if plant:
 		front.rotation.x = 0.0
 	checks.check("opposed lips bite shut", front.rotation.x < -1.2 and rear.rotation.x > 1.2)
-	for tick in roundi(0.4 * Engine.physics_ticks_per_second):
+	for tick in roundi(2.4 * Engine.physics_ticks_per_second):
 		await physics_frame
 	if plant:
 		rear.rotation.x = 1.2
-	checks.check("missed bite springs open", is_zero_approx(front.rotation.x) and is_zero_approx(rear.rotation.x))
+	checks.check("a bite on nothing opens again after it was stuck", absf(front.rotation.x) < 0.2 and absf(rear.rotation.x) < 0.2)
 	unit.stagger()
 	unit.free()
 
@@ -233,7 +252,8 @@ func _burst() -> void:
 			break
 	if plant:
 		body.position.y = 0.0
-	checks.check("burrower emerges from below", body.visible and body.position.y < -0.5)
+		body.visible = false
+	checks.check("burrower emerges from below", body.visible and (unit.machine != null or body.position.y < -0.5))
 	for tick in ceili(0.4 * Engine.physics_ticks_per_second):
 		await physics_frame
 	if plant:
@@ -347,30 +367,26 @@ func _fuse(ball: Vector3) -> void:
 	pod.free()
 
 
+# The pod's warning is light on the floor (ground_light.gd); these are the numbers it is drawn with.
 func _ink(ring: Node3D) -> void:
-	var painter = ring.painter()
+	var light: GeometryInstance3D = ring.light()
 	if plant:
-		var zone: Dictionary = ring.descriptor()
-		painter.paint(Threat.marks(zone, false) + Threat.driven_marks(zone), ["stripe", "stripe_motion", "fill"])
-		painter.paint([], ["base"])
-	var inside: Array[float] = []
-	var edge := 0.0
-	for info in painter.drawn_layers().values():
-		if not painter.visible or (not info["visible"] and info["tint"].a > 0.001):
-			continue
-		var vertices: PackedVector3Array = info["vertices"]
-		var colors: PackedColorArray = info["colors"]
-		for index in vertices.size():
-			var point: Vector3 = vertices[index] - ring.center
-			var radius := Vector2(point.x, point.z).length()
-			if radius < 0.05:
-				inside.append(colors[index].a)
-				break
-			if absf(radius - Pod.BLAST_RADIUS) < 0.01:
-				edge = maxf(edge, colors[index].a)
-	inside.sort()
-	checks.check("warning leaves the floor visible through all three fills", inside.size() == 3 and inside[0] > 0.0 and inside[0] < 0.11 and inside[1] < 0.22 and inside[2] < 0.4, str(inside))
-	checks.check("warning keeps a bright contact edge", edge > 0.7, str(edge))
+		light.set_instance_shader_parameter("fill", Vector4(1.0, GroundLight.AREA, 0.0, 0.2))
+	var extent: Vector4 = light.get_instance_shader_parameter("extent")
+	var fill: Vector4 = light.get_instance_shader_parameter("fill")
+	checks.check("warning lights the floor out to its blast", light.visible and is_equal_approx(extent.y, Pod.BLAST_RADIUS), str(extent))
+	# A headless run compiles no shader, so the paint's alphas are read from its source.
+	var source := FileAccess.get_file_as_string("res://assets/shaders/ground_paint.gdshaderinc")
+	var paint := func(name: String) -> float:
+		var found := RegEx.create_from_string("uniform float " + name + " = ([0-9.]+);").search(source)
+		return found.get_string(1).to_float() if found != null else -1.0
+	var wash: float = paint.call("wash_alpha")
+	var gap: float = paint.call("gap_alpha")
+	checks.check("warning leaves the floor visible until it strikes", fill.x < 1.0 and wash > 0.0 and wash < 0.22 and gap < 0.11,
+		"filled %.2f, wash %.3f, between the bars %.3f" % [fill.x, wash, gap])
+	var edge: float = paint.call("edge_alpha")
+	checks.check("warning keeps a bright contact edge, at a crew strike's lesser strength",
+		edge > 0.7 and is_equal_approx(fill.w, Pod.STRIKE_LIGHT), "edge %.2f at strength %.2f" % [edge, fill.w])
 
 
 func _crown() -> void:

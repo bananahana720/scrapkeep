@@ -1,5 +1,6 @@
 extends Node3D
 
+const TagSign := preload("res://src/presentation/tag_sign.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Density := preload("res://src/presentation/density.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -56,6 +57,7 @@ var _kest_trace := {}
 var _tarn_slashes: Array = []
 var _tally_locks: Array = []
 var _tally_plates := {}
+var _tag_sign: TagSign
 var _cannon_blasts: Array = []
 var _patch_filaments: Array = []
 var _clock := 0.0
@@ -124,6 +126,7 @@ func clear() -> void:
 	_tarn_slashes.clear()
 	_tally_locks.clear()
 	_tally_plates.clear()
+	drop_tag_sign()
 	_cannon_blasts.clear()
 	_patch_filaments.clear()
 	if _mesh != null:
@@ -248,6 +251,23 @@ func drop_tally_plate(id: String) -> void:
 func drop_tally_plates() -> void:
 	_tally_plates.clear()
 	_update_processing()
+
+
+# The board over the machine Tally tagged; its tip is at this point.
+func set_tag_sign(tip: Vector3) -> void:
+	if not is_instance_valid(_tag_sign):
+		_tag_sign = TagSign.new()
+		add_child(_tag_sign)
+	_tag_sign.stand(tip)
+
+
+func drop_tag_sign() -> void:
+	if is_instance_valid(_tag_sign):
+		_tag_sign.visible = false
+
+
+func tag_sign_shown() -> bool:
+	return is_instance_valid(_tag_sign) and _tag_sign.visible
 
 
 func tally_plate_ids() -> Array:

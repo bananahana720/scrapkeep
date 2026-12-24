@@ -7,6 +7,8 @@ const Intent := preload("res://src/movement/intent.gd")
 const RunStore := preload("res://src/core/run_store.gd")
 const RunProgress := preload("res://src/core/run_progress.gd")
 const T := preload("res://tests/support/t.gd")
+const PROFILE := "profile.json"
+const Util := preload("res://tools/alpha_gate/probe_util.gd")
 
 # These may differ by what passes between two reads, or by design.
 const MOVING := ["entry_position", "entry_velocity", "camera_yaw", "run_time", "hp", "wear_accum"]
@@ -15,6 +17,8 @@ var tree: SceneTree
 var path := ""
 var table: String = Game.LAUNCH_TABLE
 var game
+# A test game sweeps its folder when it goes. A player's profile is still there when the game is started again.
+var _profile := PackedByteArray()
 
 
 func _init(scene_tree: SceneTree, folder: String) -> void:
@@ -31,6 +35,10 @@ func boot():
 	game.test_mode = true
 	game.run_store_path = path
 	game.table = table
+	if not _profile.is_empty():
+		var dir := "user://test-%d" % OS.get_process_id()
+		DirAccess.make_dir_recursive_absolute(dir)
+		put_file(dir.path_join(PROFILE), _profile)
 	tree.root.add_child(game)
 	game.player.source = Intent.Scripted.new()
 	return game
@@ -105,6 +113,7 @@ func again_at_once() -> bool:
 
 
 func close() -> void:
+	_profile = FileAccess.get_file_as_bytes(game.storage_dir.path_join(PROFILE))
 	game.free()
 	game = null
 
@@ -140,21 +149,42 @@ func roll_to(at: Vector3, for_ticks := 4) -> void:
 	await ticks(for_ticks)
 
 
-# Rolls the ball through a ring, as a player buys.
-func through(fab: Dictionary) -> void:
-	await roll_to(fab.at - fab.facing * 2.0 + Vector3.UP, 2)
-	await roll_to(fab.at + fab.facing * 2.0 + Vector3.UP, 2)
+# Rams the piece off a hook, as a player buys.
+func ram(hook) -> void:
+	for i in Engine.physics_ticks_per_second:
+		if hook.open and hook.hoist <= 0.0:
+			break
+		await roll_to(hook.global_position + Vector3(0.0, 0.0, 30.0), 1)
+	Util.ram_hook(game, hook)
+	await ticks(2)
 
 
-func rings(kind: String) -> Array:
-	return game.build.fabricators.records().filter(func(fab): return fab.kind == kind)
+# The rack on the park's road with its paid pieces down. A run that still has its gift coming takes that first.
+func selling():
+	var spot: Dictionary = game.ctx.terrain.map_for(game.run.stage).ring_spots.filter(func(row) -> bool: return row["kind"] == "line")[0]
+	var near: Vector3 = game.ctx.terrain.drop_point(spot["at"].x, spot["at"].y, 30.0)
+	await roll_to(near, 2)
+	for gift in racks("gift"):
+		if gift.sells_next:
+			await ram(gift.hooks[0])
+	for i in 2 * Engine.physics_ticks_per_second:
+		if not racks("part").is_empty():
+			break
+		await roll_to(near, 1)
+	return racks("part")[0] if not racks("part").is_empty() else null
 
 
-# What every ring asks and shows, by its place.
+# The racks of this kind that hang. A rack comes up once the ball is near its place.
+func racks(kind: String) -> Array:
+	return game.build.racks.racks.filter(func(rack) -> bool: return rack.kind == kind)
+
+
+# What every rack asks and shows, by its place.
 func shelves() -> Dictionary:
 	var out := {}
-	for fab in game.build.fabricators.records():
-		out[str(fab.at.round())] = [fab.kind, fab.purchases, fab.closed, fab.part_id, game.build.fabricators.price_of(fab)]
+	for rack in game.build.racks.racks:
+		out[str(rack.global_position.round())] = [rack.kind, rack.purchases, rack.hooks.map(func(hook) -> Array:
+			return [hook.row["kind"], hook.row["id"], hook.part == null or hook.spent, rack.price(hook.row)])]
 	return out
 
 

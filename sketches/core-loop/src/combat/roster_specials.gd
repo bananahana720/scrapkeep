@@ -19,11 +19,11 @@ const FITTINGS := {
 }
 
 const ROWS := {
-	"dispatcher": {"faction": "fleet", "role": "punisher", "mechanic": "tube_drop", "telegraph": Threat.Type.PROJECTILE, "holds": false,
+	"dispatcher": {"stays": true, "faction": "fleet", "role": "punisher", "mechanic": "tube_drop", "telegraph": Threat.Type.PROJECTILE, "holds": false,
 		"breaks": [], "tag": "", "tests": "air", "script": "res://src/combat/dispatcher.gd", "world": 1, "from_stage": 2, "lead_size": 1.0, "crew_size": 1.0,
 		"job": "Was the pig launcher that fed the pipes.",
 		"line": "Perches 8 m up and fires a chaser down its tube at you every 8 s; go up and break it or the field fills."},
-	"foreman": {"faction": "fleet", "role": "kill_first", "mechanic": "shift_wipe", "telegraph": -1, "holds": false,
+	"foreman": {"stays": true, "faction": "fleet", "role": "kill_first", "mechanic": "shift_wipe", "telegraph": -1, "holds": false,
 		"breaks": [], "tag": "", "tests": "plating", "script": "res://src/combat/foreman.gd", "world": 1, "from_stage": 2,
 		"name": "Shift Boss", "job": "Was the shift horn that called the patch crews.",
 		"line": "Never attacks: it horns every 5 s and its crew's cracked plating closes up; kill it first and the crew clocks out."},

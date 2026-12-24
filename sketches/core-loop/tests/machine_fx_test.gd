@@ -3,14 +3,16 @@ extends SceneTree
 
 # Machine effects (presentation/machine_fx.gd): what enemies and bosses throw off. Headless,
 # particles do not simulate (fx_library_test), so this pins what fires, when and in what
-# class: arrival, wind-up and release, hits and their words, deaths, the four specials'
-# moments and sound ids, a boss phase, the fall's timing and its wink, and the governor.
+# class: arrival, wind-up and release, hits, deaths, the four specials' moments and sounds,
+# a boss phase, the fall's timing, and the governor. No word is put up over a machine.
 const T := preload("res://tests/support/t.gd")
 const Flight := preload("res://src/presentation/pickup_flight.gd")
 const Motion := preload("res://src/presentation/enemy_motion.gd")
 const MachineFx := preload("res://src/presentation/machine_fx.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const Density := preload("res://src/presentation/density.gd")
+
+const WORD_REACH := 8.0
 
 var t := T.new("machine_fx_test")
 
@@ -37,6 +39,21 @@ func _frames(n: int) -> void:
 
 func _moments(fx, name: String) -> Array:
 	return fx.moments.filter(func(m: Array): return m[1] == name)
+
+
+# The words standing within reach of a machine: every label in the game that is drawn and has letters.
+func _words_over(at: Vector3) -> Array:
+	var found: Array = []
+	for label: Label3D in root.find_children("*", "Label3D", true, false):
+		var off := label.global_position - at
+		if label.is_visible_in_tree() and label.modulate.a > 0.0 and label.text.to_lower() != label.text.to_upper() \
+				and Vector2(off.x, off.z).length() < WORD_REACH:
+			found.append(label.text)
+	return found
+
+
+func _cues(audio) -> Array:
+	return audio.cue_log.map(func(cue: Array): return cue[0])
 
 
 func _run() -> void:
@@ -75,39 +92,45 @@ func _run() -> void:
 	chaser.attack_phase.emit({"phase": "strike", "progress": 1.0, "row": "", "at": chaser.global_position})
 	t.check("the strike lets go: jet stopped, release fired", not fx._windups.has(chaser.get_instance_id()) and _moments(fx, "release").size() == 1)
 
-	# Hits: a light one sparks, a heavy one stamps a word; a second hit inside the gap is dropped.
-	var words_before: int = fx.spawned.get("word", 0)
-	game.ctx.events.enemy_struck.emit(chaser, "ram", 50.0)
-	var last_word: Array = _moments(fx, "word").back() if not _moments(fx, "word").is_empty() else [0, "", ""]
-	t.check("a heavy hit stamps KLANG", fx.spawned.get("word", 0) == words_before + 1 and last_word[2] == "KLANG",
-		str(_moments(fx, "word")))
+	# A heavy hit throws sparks and steam and is heard; a second one inside the gap is dropped.
+	var audio = game.presentation.audio
 	var sparks: int = fx.spawned.get("brass_spark", 0)
+	var steam: int = fx.spawned.get("steam_puff", 0)
+	audio.cue_log.clear()
+	game.ctx.events.enemy_struck.emit(chaser, "ram", 50.0)
+	t.check("a heavy hit throws sparks and steam", fx.spawned.get("brass_spark", 0) == sparks + 1
+		and fx.spawned.get("steam_puff", 0) == steam + 1)
+	t.check("a heavy hit is heard", _cues(audio).has("enemy_struck"), str(_cues(audio)))
+	t.eq("no word stands over a machine that was hit", _words_over(chaser.global_position), [])
+	sparks = fx.spawned.get("brass_spark", 0)
 	game.ctx.events.enemy_struck.emit(chaser, "ram", 50.0)
 	t.eq("a second hit on one body within the gap fires nothing", fx.spawned.get("brass_spark", 0), sparks)
-
-	var clang: Array = fx.root.find_children("*", "Label3D", true, false).filter(func(c): return c.text == "KLANG" and c.visible)
-	var release := Motion.split_time("chaser") + Flight.REVEAL_GAP
-	fx._process(release)
-	t.check("KLANG clears the flight before metal leaves the casing", clang.size() == 1 and is_finite(release)
-		and (not clang[0].visible or (is_zero_approx(clang[0].modulate.a) and is_zero_approx(clang[0].outline_modulate.a))))
 	game.ctx.spawner.strike(chaser, "ram", 99999.0)
 	await _frames(2)
 	t.check("a dead crew unit sighs steam", _moments(fx, "death").size() >= 1)
 
-	# A special: spawn, presence, a tell with its word and sound, then the break.
+	# A special: spawn, presence, a tell with its effects and sound, then the break.
 	var foreman := FakeSpecial.new()
 	game.ctx.root.add_child(foreman)
 	foreman.global_position = ball + Vector3(-12, 0, 6)
-	game.ctx.events.enemy_spawned.emit(foreman, "lobber")
+	game.ctx.events.enemy_spawned.emit(foreman, "foreman")
 	t.check("the Foreman's spawn moment fires", _moments(fx, "foreman_spawn").size() == 1)
 	t.check("its presence follows the body", fx._follows.any(func(f: Dictionary): return f["node"] == foreman))
 	t.eq("its tell plays foreman_tell", fx.special_moment("foreman", "tell", foreman), "foreman_tell")
 	t.eq("audio and picture read one row", MachineFx.special_sound("foreman", "tell"), "foreman_tell")
-	t.check("the tell is worded", _moments(fx, "word").back()[2] == "HOOONK")
+	var rings: int = fx.spawned.get("phase_ring", 0)
+	audio.cue_log.clear()
 	foreman.special_tell.emit("tell")
 	t.eq("the body's own tell signal fires the moment", _moments(fx, "foreman_tell").size(), 2)
+	t.check("a tell throws its ring and is heard", fx.spawned.get("phase_ring", 0) == rings + 1
+		and _cues(audio).has("special_tell"), str(_cues(audio)))
+	t.eq("no word stands over a machine that tells", _words_over(foreman.global_position), [])
+	sparks = fx.spawned.get("brass_spark", 0)
+	audio.cue_log.clear()
 	foreman.died.emit(foreman.global_position, 6)
-	t.check("the Foreman clocks out: SHIFT OVER", _moments(fx, "foreman_break").size() == 1 and _moments(fx, "word").back()[2] == "SHIFT OVER")
+	t.check("the Foreman breaks in sparks and is heard", _moments(fx, "foreman_break").size() == 1
+		and fx.spawned.get("brass_spark", 0) > sparks and _cues(audio).has("special_break"), str(_cues(audio)))
+	t.eq("no word stands over a machine that broke", _words_over(foreman.global_position), [])
 	foreman.queue_free()
 	await _frames(1)
 	t.check("its presence stops with it", not fx._follows.any(func(f: Dictionary): return f["node"] == foreman))
@@ -137,59 +160,37 @@ func _run() -> void:
 	Density.live().force(1.0)
 	t.eq("at full density a crew hit's sparks are thinned", fx._thin(10, "P5"), int(round(10 * Density.live().band()["alpha"] / 0.9)))
 	t.eq("a tell is never thinned", fx._thin(10, "P1"), 10)
-	t.check("candy words are skipped at full density", not fx.word("KLANG", ball, Color.WHITE))
-	t.check("forced words still stamp", fx.word("SHIFT OVER", ball, Color.WHITE, true))
 	Density.live().force(0.0)
 
-	# A word fits the view: a panel pickup's three-word pop is stamped at the ball, beside the
-	# camera, and at its size in metres it was wider than the screen. Its room is a share of the
-	# view's height, so its letters stand as tall on a wide screen. A short word far off is left alone.
-	var cam := root.get_camera_3d()
-	var view_h: float = root.get_visible_rect().size.y
-	var near: Vector3 = cam.global_position - cam.global_basis.z * 8.0
-	t.check("the pop stamps", fx.word("COLLAR +6% HARPOON RECOVERY", near, Color.WHITE, true, 1.2, 1.1))
-	t.check("a far word stamps", fx.word("TONK", cam.global_position - cam.global_basis.z * 40.0, Color.WHITE, true))
-	# Past the slam (the first WORD_SLAM seconds draw a word up to 1.6 times its held size), by
-	# the words' own clocks: a frame count is no time on a fast machine.
-	var newest: Dictionary = fx._words[posmod(fx._word_next - 1, fx._words.size())]
-	var settle := 0
-	while float(newest["t"]) <= MachineFx.WORD_SLAM and settle < 600:
-		settle += 1
-		await process_frame
-	var widths := {}
-	for slot in fx._words:
-		var label: Label3D = slot["node"]
-		if not label.visible:
-			continue
-		var at: Vector3 = slot["at"]
-		var px_per_m: float = cam.unproject_position(at + cam.global_basis.x).distance_to(cam.unproject_position(at))
-		widths[label.text] = [float(slot["width_px"]) * label.pixel_size * label.scale.x * px_per_m / view_h, label.scale.x]
-	var pop: Array = widths.get("COLLAR +6% HARPOON RECOVERY", [9.0, 0.0])
-	var far: Array = widths.get("TONK", [9.0, 0.0])
-	t.check("a long pop beside the camera is held to the view", pop[0] <= MachineFx.WORD_FIT + 0.01 and pop[0] > MachineFx.WORD_FIT - 0.12 and pop[1] < 1.1, str(pop))
-	t.check("a short word far off keeps its size", is_equal_approx(far[1], 1.0) and far[0] < MachineFx.WORD_FIT, str(far))
-
-	# A boss phase, then the fall: blasts first, the wink one beat after the last.
-	fx.boss_phase("waking", ball + Vector3(0, 0, 20))
-	t.check("a boss phase fires its word", _moments(fx, "word").back()[2] == "KRAKK")
-	# Brindle's turn is read from his plates and the glance, so no word stands over him (w37 film PF-26).
-	var brindle_words := _moments(fx, "word").size()
-	fx.boss_phase("brindle", ball + Vector3(0, 0, 20))
-	t.eq("Brindle's phase fires its burst and no word", _moments(fx, "word").size(), brindle_words)
+	# A boss phase, then the fall: blasts first, then the ring.
+	var boss_at := ball + Vector3(0, 0, 20)
+	var rings_before: int = fx.spawned.get("phase_ring", 0)
+	fx.boss_phase("waking", boss_at)
+	t.check("a boss phase fires its burst", fx.spawned.get("phase_ring", 0) == rings_before + 1)
+	t.eq("no word stands over a boss that turns", _words_over(boss_at), [])
+	rings_before = fx.spawned.get("phase_ring", 0)
+	fx.boss_phase("brindle", boss_at)
+	t.check("Brindle's phase fires its burst", fx.spawned.get("phase_ring", 0) == rings_before + 1)
+	t.eq("no word stands over Brindle", _words_over(boss_at), [])
 	var start: float = fx._clock
-	# Brindle's rout says its word through the flourish row, so his fall queues no word of its own.
-	fx.boss_fall("brindle", ball + Vector3(0, 0, 30))
-	t.check("Brindle's fall queues its blasts and ring and no word", fx._queue.size() == MachineFx.FALL_BLASTS + 1 and not fx._queue.any(func(item): return item.has("word")))
+	var fall_at := ball + Vector3(0, 0, 30)
+	fx.boss_fall("brindle", fall_at)
+	t.eq("Brindle's fall queues its blasts and ring", fx._queue.size(), MachineFx.FALL_BLASTS + 1)
 	fx._queue.clear()
-	fx.boss_fall("waking", ball + Vector3(0, 0, 30))
-	t.check("the fall queues its blasts, ring and wink", fx._queue.size() == MachineFx.FALL_BLASTS + 2)
-	var wink_at: float = fx._queue.back()["at"]
-	t.check("the wink waits one beat after the last blast", is_equal_approx(wink_at - start, MachineFx.FALL_GAP * MachineFx.FALL_BLASTS + MachineFx.WINK_DELAY))
+	rings_before = fx.spawned.get("phase_ring", 0)
+	fx.boss_fall("waking", fall_at)
+	var blasts: Array = fx._queue.filter(func(item: Dictionary): return item.has("effects"))
+	t.eq("the fall queues its blasts and ring", blasts.size(), MachineFx.FALL_BLASTS + 1)
+	t.check("the ring comes after the last blast", is_equal_approx(float(blasts.back()["at"]) - start,
+		MachineFx.FALL_GAP * MachineFx.FALL_BLASTS))
+	var words: Array = []
 	var waited_frames := 0
 	while not fx._queue.is_empty() and waited_frames < 600:
 		waited_frames += 1
 		await process_frame
-	t.check("the fall ends on its wink word", _moments(fx, "word").back()[2] == "BACK TO SLEEP")
+		words.append_array(_words_over(fall_at))
+	t.check("the fall plays out to its ring", fx._queue.is_empty() and fx.spawned.get("phase_ring", 0) == rings_before + 1)
+	t.eq("no word stands over a boss that falls", words, [])
 
 	# Pools: twenty wind-ups at once never error; the extras just skip.
 	var bodies: Array = []

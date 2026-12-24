@@ -24,6 +24,8 @@ const PLACES := {
 	"wreck": {"at": Vector2(-60.0, -50.0), "yaw": 38.0},
 	"slab": {"at": Vector2(11.0, 73.0), "yaw": 171.0},
 	"flatcar": {"at": Vector2(71.5, -36.0), "yaw": 8.0},
+	# Beside the road, its front to the start: the first thing in Camp anybody comes by.
+	"stove": {"at": Vector2(10.5, 18.5), "yaw": -17.0},
 	"generator": {"at": Vector2(-47.0, 9.5), "yaw": 118.0},
 }
 # The old cottonwood by the table: like TREES below, then, in its own metres, where its trunks stand with

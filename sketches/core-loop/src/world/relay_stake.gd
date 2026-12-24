@@ -73,7 +73,7 @@ func build() -> void:
 			rings.append(model.find_child(ring_name, true, false) as MeshInstance3D)
 		var glow := model.find_child("CoilGlow", true, false) as MeshInstance3D
 		_needle = model.find_child("StakeNeedle", true, false) as Node3D
-		if glow != null and _needle != null and not rings.has(null):
+		if glow != null and _needle != null and rings.all(is_instance_valid):
 			add_child(model)
 			_dress_model_materials(model, rings + [glow])
 			for ring in rings:

@@ -17,7 +17,10 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Contact := preload("res://src/movement/contact.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
+const Roster := preload("res://src/combat/roster.gd")
 const HitScrape := preload("res://src/presentation/hit_scrape.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
 
 
 const SettingsStore := preload("res://src/ui/settings_store.gd")
@@ -117,6 +120,8 @@ const RUMBLE := {
 const RUMBLE_FLOOR := 0.05
 const CARVE_PITCH_SPEED := 14.0
 
+const ANSWERED_DB := -10.0
+
 var ctx
 var player
 var camera
@@ -131,6 +136,8 @@ var resolve_of: Callable
 var plating_of: Callable
 var heft_of: Callable
 var number_sink: Callable
+# Whether the thing the ball hit there speaks for itself. The plain thud then stays under it.
+var bump_answered: Callable
 var shell := 1.0
 var stop_scale := 1.0
 var shake_scale := 1.0
@@ -176,7 +183,6 @@ func setup(ctx_ref) -> void:
 	camera = ctx.camera
 	if camera != null and camera.has_method("set_feel_mode"):
 		camera.set_feel_mode(punch_mode())
-	player.builtin_squash = false
 	hit_stop_sink = ctx.hit_stop
 	var events = ctx.events
 	events.landed.connect(_on_landed)
@@ -233,6 +239,7 @@ func wire_optional() -> void:
 	SignalWire.listen(events, "carved", _on_carved)
 	SignalWire.listen(events, "bumped", _on_bumped)
 	SignalWire.listen(events, "enemy_walled", _on_walled)
+	SignalWire.listen(events, "enemy_fell", _on_fell)
 	SignalWire.listen(events, "posture_changed", _on_posture)
 	SignalWire.listen(events, "boss_defeated", _on_boss_defeated)
 
@@ -247,7 +254,7 @@ func _on_carved(_at: Vector3, seconds: float, speed: float) -> void:
 	var share := clampf(seconds / 1.2, 0.4, 1.0)
 	var preset := punch_preset()
 	var couple := _speed_boost_mult()
-	if audio != null:
+	if audio != null and not _win_plays_out():
 		audio.play("carved", lerpf(-4.0, 0.0, share), clampf(speed / CARVE_PITCH_SPEED, 0.85, 1.25))
 	var travel: Vector3 = player.planar_velocity() if player != null else Vector3.FORWARD
 	var dir := travel.normalized() if travel.length() > 0.2 else Vector3.FORWARD
@@ -261,6 +268,11 @@ func _on_carved(_at: Vector3, seconds: float, speed: float) -> void:
 	if not _reduced_motion:
 		squash(-0.12 * share * float(preset["move_squash"]), dir)
 	rumble("carved", share)
+
+
+func _win_plays_out() -> bool:
+	var flow = ctx.get("flow") if ctx != null else null
+	return flow != null and flow.has_method("plays_out") and flow.plays_out()
 
 
 static func collision_share(row: Dictionary, speed: float) -> float:
@@ -279,7 +291,8 @@ func _on_bumped(at: Vector3, normal: Vector3, speed: float) -> void:
 	squash(lerpf(0.16, float(row["squash"]), share) * float(preset["bump_squash"]), normal)
 	_camera("kick", "bumped", -normal, maxf(0.10, float(row["kick"]) * share) * float(preset["bump_kick"]) * couple)
 	if audio != null:
-		audio.play("bumped", _span(row["db"], share), _span(row["pitch"], share))
+		var spoken := bump_answered.is_valid() and bool(bump_answered.call(at))
+		audio.play("bumped", _span(row["db"], share) + (ANSWERED_DB if spoken else 0.0), _span(row["pitch"], share))
 	if vfx != null:
 		vfx.play_fx("bumped", at, Color.TRANSPARENT, "", normal)
 	if share >= float(row["shake_from"]):
@@ -298,6 +311,17 @@ func _on_walled(_enemy: Node3D, at: Vector3, normal: Vector3, speed: float) -> v
 		request_shake(float(row["shake"]) * share, 0.15, "enemy_walled")
 
 
+func _on_fell(at: Vector3, speed: float) -> void:
+	var row := EventKinds.juice("enemy_fell")
+	if speed < float(row["min_speed"]):
+		return
+	var share := collision_share(row, speed)
+	if audio != null:
+		audio.play_at("enemy_fell", at, _span(row["db"], share), _span(row["pitch"], share))
+	if vfx != null:
+		vfx.play_fx("enemy_fell", at, Color.TRANSPARENT, "", Vector3.UP)
+
+
 func on_prop_kicked(at: Vector3, mode: String, speed: float, tags: Array) -> void:
 	var row: Dictionary = EventKinds.juice("prop_kicked")[mode]
 	var share := clampf((speed - 4.0) / 26.0, 0.0, 1.0)
@@ -307,6 +331,21 @@ func on_prop_kicked(at: Vector3, mode: String, speed: float, tags: Array) -> voi
 		audio.play("prop_kicked", float(row["db"]) + 4.0 * share, _span(row["pitch"], share), "SFX", sound)
 	if vfx != null and vfx.has_method("burst"):
 		vfx.burst("dust", at - Vector3.UP * 0.4, EventKinds.color("landed"), int(row["dust"]))
+
+
+# A truck, a hut or an engine goes up under the ball, and comes down behind it.
+func on_prop_heaved(at: Vector3, what: String, speed: float, tags: Array) -> void:
+	var all: Dictionary = EventKinds.juice("prop_heaved")
+	var row: Dictionary = all[what]
+	var share := clampf(speed / float(all["full_speed"]), 0.0, 1.0)
+	var stuff := "machine" if "machine" in tags else ("soft" if "soft" in tags else "other")
+	if audio != null:
+		audio.play("prop_heaved", _span(row["db"], share), _span(row["pitch"], share), "SFX", String(row[stuff]))
+	if vfx != null:
+		vfx.play_fx("prop_heaved", at, Color.TRANSPARENT, what)
+	var player = ctx.get("player")
+	if player != null and at.distance_to(player.shown_position()) <= float(all["near_m"]):
+		request_shake(float(row["shake"]) * share, 0.15, "prop_heaved")
 
 
 func _reset() -> void:
@@ -399,6 +438,7 @@ func _rim_flash(tint: Color, scale := 1.0) -> void:
 		vfx.edge.pulse_rim(tint, strength, float(preset["rim_s"]))
 
 
+# Loads the springs and throws the pilot in the seat. The shell is steel and keeps its shape.
 func squash(amount: float, axis: Vector3) -> void:
 	var boosted := amount * (1.14 if (not _reduced_motion and amount >= 0.28) else 1.0)
 	_squash = clampf(boosted, -MAX_SQUASH, MAX_SQUASH)
@@ -454,14 +494,9 @@ func _process(delta: float) -> void:
 		return
 	step_springs(delta)
 	var juice: Node3D = player.juice_node()
-	var basis := _axis_scale(_axis, _squash)
-	var flat: Vector3 = player.planar_velocity()
-	if not _reduced_motion and flat.length() > 1.0:
-		var smear := lerpf(0.06, 0.20, smoothstep(0.20, 1.0, player.speed_fraction()))
-		basis = _axis_scale(flat.normalized(), -smear) * basis
-	juice.basis = basis.scaled(Vector3.ONE * shell)
+	juice.basis = Basis.from_scale(Vector3.ONE * shell)
 	var ground: Vector3 = player.state.contact_normal if player.state.grounded else Vector3.UP
-	juice.position = -_axis * Tuning.RADIUS * clampf(_squash, -0.3, MAX_SQUASH) * 0.9 * shell + ground * Tuning.RADIUS * (shell - 1.0)
+	juice.position = ground * Tuning.RADIUS * (shell - 1.0)
 	var mount: Node3D = player.pod_mount() if player.has_method("pod_mount") else null
 	if mount != null:
 		mount.position = juice.position
@@ -487,16 +522,6 @@ func step_springs(delta: float) -> void:
 		var shell_accel := SHELL_RATE * SHELL_RATE * (target - shell) - 2.0 * 0.45 * SHELL_RATE * _shell_velocity
 		_shell_velocity += shell_accel * h
 		shell += _shell_velocity * h
-
-
-static func _axis_scale(axis: Vector3, amount: float) -> Basis:
-	var up := axis.normalized()
-	var right := Vector3.RIGHT if absf(up.dot(Vector3.RIGHT)) < 0.9 else Vector3.FORWARD
-	right = (right - up * right.dot(up)).normalized()
-	var align := Basis(right, up, right.cross(up))
-	var y_scale := clampf(1.0 - amount, 0.44, 1.56)
-	var side := 1.0 / sqrt(y_scale)
-	return align * Basis.from_scale(Vector3(side, y_scale, side)) * align.transposed()
 
 
 func squash_amount() -> float:
@@ -799,7 +824,9 @@ func _flush_hits() -> Dictionary:
 			accent = hit
 		if vfx != null and i < MAX_BURSTS:
 			# A fatal blow may have gained a full spray when health settled.
-			if weight.is_empty() and hit.look.finish.form != ImpactLook.Form.STEEL and vfx.has_method("contact_accent"):
+			# A gun round draws no lightning round its target; frost and heat keep their own cards.
+			var lightning: bool = hit.look.finish.form == ImpactLook.Form.SPARK
+			if (hit["stop"] or not lightning) and weight.is_empty() and hit.look.finish.form != ImpactLook.Form.STEEL and vfx.has_method("contact_accent"):
 				vfx.contact_accent(hit.contact, 0.88 if hit.look.split else 0.67, hit.look.finish)
 			vfx.play_fx("enemy_struck", hit["contact"], DamageNumbers.effect_colour(DamageNumbers.type_of_kind(element), "player", hit["crit"]), "crit" if hit["crit"] else "")
 		if not hit.get("absorbed", false) and not (is_instance_valid(enemy_ref) and enemy_ref.has_meta(BossRules.QUIET_HITS)):
@@ -921,7 +948,9 @@ func _on_unsealed(_stage: int) -> void:
 	request_hit_stop(0.0, "beacon_unsealed")
 
 
-func _on_killed(_kind: String, at: Vector3, _value: int) -> void:
+func _on_killed(kind: String, at: Vector3, _value: int) -> void:
+	if Roster.is_warden_or_boss(kind):
+		return
 	var run = ctx.get("run") if ctx != null else null
 	var tags = run.get("kill_tags") if run != null else null
 	_kills.append(tags.get("contact", at) if tags is Dictionary else at)
@@ -1034,9 +1063,12 @@ func _on_player_hit(blow: Dictionary) -> void:
 	var from = blow["from"] if (blow["from"] as Vector3).is_finite() else null
 	var ball: Vector3 = player.shown_position()
 	var by = blow["by"]
-	if (blow["side"] as Vector3).is_finite() and vfx.hit_scrape(blow["side"] - ball, amount, big) \
-			and is_instance_valid(by) and by.has_method("hold_strike_light"):
-		by.hold_strike_light(HitScrape.SECONDS)
+	var level := LandingBook.hurt_of(ctx.run, blow)
+	# Turned away whole, it leaves nothing on the ball. What the armour paid alone leaves no red.
+	var paid: bool = level != DamageRule.Hurt.NONE or float(blow["armoured"]) > 0.0
+	if paid and (blow["side"] as Vector3).is_finite() and vfx.hit_scrape(blow["side"] - ball, float(blow["hull"]), big, level) \
+			and level != DamageRule.Hurt.NONE and is_instance_valid(by) and by.has_method("hold_strike_light"):
+		by.hold_strike_light(HitScrape.seconds_of(level))
 	if not big:
 		return
 	var side := Vector3.ZERO if from == null else Vector3(from.x - ball.x, 0.0, from.z - ball.z).normalized()

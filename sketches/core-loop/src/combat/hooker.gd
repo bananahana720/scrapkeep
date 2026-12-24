@@ -1,25 +1,21 @@
-extends "res://src/combat/creature_counter.gd"
+extends "res://src/combat/cable_crew.gd"
+
+# A harpoon on a post. It shoots its line at a rolling ball and is torn off with the post; a ball that
+# stands behind it is swept by the harpoon arm instead.
 
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 
 const LANE_LENGTH := 24.0
 const LANE_WIDTH := 2.4
 const POST_HEIGHT := 4.2
-const SPRING := 5.0
-const RADIAL_DAMP := 3.0
-const REEL := 2.5
-const MIN_ROPE := 3.0
-const SNAP_SPEED := 19.0
 const RATING_BASE := 2.2
 const RATING_PER_THREAT := 0.5
 const HP := 55.0
 
 const PRIMARY_WARN := 1.0
-const PRIMARY_LIVE := 2.2
 const WHIP_WARN := 0.9
 const WHIP_LIVE := 0.25
 const WHIP_HALF_DEG := 75.0
-const WHIP_TETHER_S := 1.0
 const WHIP_BEHIND_RANGE := 14.0
 const WHIP_BEHIND_DOT := -0.25
 const WHIP_RADIUS := 14.0
@@ -32,19 +28,13 @@ const CATAPULT_MIN_SPEED := 22.0
 const CATAPULT_LIFT := 10.0
 
 var rating := RATING_BASE
-var rope := 0.0
-var snaps := 0
 var whips := 0
 var catapult_snaps := 0
 var landed_attack := ""
 
 var _whipping := false
-var _whip_armed := false
-var _tether_held := 0.0
-var _whip_clock := 0.0
 var _whip_dir := Vector3.FORWARD
 var _whip_crest_rewarded := false
-var _whip_tele: Node3D
 var _whip_bus_bound := false
 
 
@@ -53,9 +43,13 @@ func _configure(threat: float) -> void:
 	scrap_value = 4
 	weight = 1.5
 	warn_seconds = PRIMARY_WARN
-	live_seconds = PRIMARY_LIVE
+	live_seconds = BITE_S
 	rest_seconds = 4.0
 	attack_range = 22.0
+	lane_length = LANE_LENGTH
+	lane_width = LANE_WIDTH
+	# Where the arm sits beside the post.
+	anchor_at = Vector3(0.9, POST_HEIGHT - CREW_HALF, 0.0)
 	keep_near = 12.0
 	rating = RATING_BASE + RATING_PER_THREAT * (threat - 1.0)
 	_bind_whip_bus()
@@ -90,21 +84,13 @@ func _unbind_whip_bus() -> void:
 
 
 func is_whipping() -> bool:
-	return _whipping or _whip_armed
+	return _whipping
 
 
 func in_whip_crest() -> bool:
-	if _whip_armed:
-		return _whip_clock >= WHIP_WARN * WHIP_CREST_START
 	if _whipping:
 		return (phase == Phase.WARN and _t >= WHIP_WARN * WHIP_CREST_START) or phase == Phase.LIVE
 	return false
-
-
-func telegraph() -> Node3D:
-	if is_instance_valid(_whip_tele):
-		return _whip_tele
-	return super.telegraph()
 
 
 const COCK := 0.45
@@ -125,6 +111,11 @@ static func _dress_painted(mat: StandardMaterial3D) -> StandardMaterial3D:
 
 
 func _build_tool() -> void:
+	if EnemyClips.has_machine(kind):
+		_crew.free()
+		_crew = null
+		machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height, PI)
+		return
 	_crew.free()
 	_crew = null
 	_dress_painted(_material)
@@ -178,10 +169,10 @@ func _pose() -> void:
 	var dt := get_physics_process_delta_time()
 	var z := 0.0
 	var yaw := 0.0
-	if _whipping or _whip_armed:
-		var prog := clampf(_whip_clock / WHIP_WARN, 0.0, 1.0) if _whip_armed else clampf(_warn_progress(), 0.0, 1.0)
+	if _whipping:
+		var prog := clampf(_warn_progress(), 0.0, 1.0)
 		var eased := prog * prog * (3.0 - 2.0 * prog)
-		if _whip_armed or phase == Phase.WARN:
+		if phase == Phase.WARN:
 			z = -COCK * eased
 			yaw = deg_to_rad(-WHIP_HALF_DEG) * eased
 		elif phase == Phase.LIVE:
@@ -204,10 +195,6 @@ func _pose() -> void:
 		_harpoon.rotation.y = lerp_angle(_harpoon.rotation.y, 0.0, 1.0 - exp(-10.0 * dt))
 
 
-func anchor() -> Vector3:
-	return global_position + Vector3(0.0, POST_HEIGHT - CREW_HALF, 0.0) * body_size
-
-
 func _wants_behind_whip(to_ball: Vector3) -> bool:
 	if warned <= 0:
 		return false
@@ -223,11 +210,7 @@ func _wants_behind_whip(to_ball: Vector3) -> bool:
 
 func _commit(to_ball: Vector3) -> Node3D:
 	_whipping = false
-	_whip_armed = false
-	_tether_held = 0.0
-	_whip_clock = 0.0
 	_whip_crest_rewarded = false
-	_clear_whip_tele()
 	if _wants_behind_whip(to_ball):
 		_whipping = true
 		warn_seconds = WHIP_WARN
@@ -241,9 +224,8 @@ func _commit(to_ball: Vector3) -> Node3D:
 		_facts_begin(_telegraph)
 		return _telegraph
 	warn_seconds = PRIMARY_WARN
-	live_seconds = PRIMARY_LIVE
-	_facing(to_ball)
-	return _commit_lane(Threat.Type.LANE, global_position, to_ball, LANE_LENGTH, LANE_WIDTH)
+	live_seconds = BITE_S
+	return super(to_ball)
 
 
 func _voice(tele: Node3D) -> void:
@@ -253,79 +235,23 @@ func _voice(tele: Node3D) -> void:
 		tele.warn_seconds = WHIP_WARN
 
 
+func _wants_attack(to_ball: Vector3) -> bool:
+	return super(to_ball) or _wants_behind_whip(to_ball)
+
+
 func _go_live() -> void:
 	if _whipping:
 		_strike_whip(telegraph())
 		return
-	var lane := telegraph()
-	var ball := _real_ball()
-	if lane == null or not lane.contains(ball):
-		broken_by = "missed"
-		return
-	if not _catch(0.0, Vector3.ZERO, anchor()):
-		broken_by = "ignored"
-		return
-	_tether_held = 0.0
-	_whip_armed = false
-	_whip_clock = 0.0
-	_whip_crest_rewarded = false
-	rope = maxf(MIN_ROPE, _flat(ball - anchor()).length())
-	if _player().heft() >= rating:
-		snaps += 1
-		holds.snap(self, "speed")
+	super()
 
 
 func _live(delta: float) -> bool:
-	if _whipping:
-		return false
-	if not _holding():
-		return false
-	var player = _player()
-	if player.planar_velocity().length() >= SNAP_SPEED:
-		snaps += 1
-		holds.snap(self, "speed")
-		return false
-	_tether_held += delta
-	if _whip_armed:
-		_whip_clock += delta
-		if is_instance_valid(_whip_tele):
-			_whip_tele.set_progress(_whip_clock / WHIP_WARN)
-		if _whip_clock >= WHIP_WARN:
-			_release("expired")
-			_strike_whip(_whip_tele)
-			return false
-	elif _tether_held >= WHIP_TETHER_S and AttackBudget.ask_follow_up(self, WHIP_WARN):
-		_arm_tether_whip()
-	rope = maxf(MIN_ROPE, rope - REEL * delta)
-	var out := _flat(_real_ball() - anchor())
-	var accel := Vector3.ZERO
-	if out.length() > rope:
-		var dir := out.normalized()
-		accel -= dir * (out.length() - rope) * SPRING
-		var radial: float = player.planar_velocity().dot(dir)
-		if radial > 0.0:
-			accel -= dir * radial * RADIAL_DAMP
-	_pull(accel)
-	return true
+	return not _whipping and super(delta)
 
 
-func _arm_tether_whip() -> void:
-	_whip_armed = true
-	_whip_clock = 0.0
-	_whip_crest_rewarded = false
-	if is_instance_valid(_telegraph):
-		_telegraph.queue_free()
-	_telegraph = null
-	var to_ball := _flat(_real_ball() - global_position)
-	_whip_dir = to_ball.normalized() if to_ball.length() > 0.05 else Vector3.FORWARD
-	var whip_radius := clampf(rope + 3.0, 9.0, WHIP_RADIUS)
-	_whip_tele = Telegraph.secondary_wedge(world_root, terrain, Threat.Type.INSTANT, global_position,
-		_whip_dir, whip_radius, WHIP_HALF_DEG, WHIP_WARN, WHIP_REACH)
-	_whip_tele.owner_voice = "clank"
-	_whip_tele.mechanic_tag = "scrap_rip"
-	live_seconds = maxf(live_seconds, _t + WHIP_WARN + 0.15)
-	if world_root != null and is_inside_tree():
-		FxLibrary.burst(world_root, "steam_puff", anchor(), 6)
+func _on_torn_off() -> void:
+	fleet.discover("tether_snap", _real_ball())
 
 
 func _strike_whip(wedge: Node3D) -> void:
@@ -342,19 +268,6 @@ func _strike_whip(wedge: Node3D) -> void:
 	hit_player.emit(WHIP_DAMAGE, tangent.normalized() * WHIP_SHOVE + Vector3.UP * 3.0)
 
 
-func _on_broken(method: String) -> void:
-	if method == "boost" or method == "hook":
-		snaps += 1
-		if _whip_armed and in_whip_crest() and not _whip_crest_rewarded:
-			_grant_catapult(method)
-	if fleet == null:
-		return
-	if method == "hook":
-		fleet.discover("hook_out", _real_ball())
-	else:
-		fleet.discover("tether_snap", _real_ball())
-
-
 func _on_player_boost_whip(_dir: Vector3) -> void:
 	_try_behind_whip_catapult("boost")
 
@@ -364,6 +277,8 @@ func _on_player_blink_whip(_from: Vector3, _to: Vector3) -> void:
 
 
 func _on_player_grapple_whip(_at: Vector3) -> void:
+	if towing() and _player().kit.anchor_body != self:
+		fleet.discover("hook_out", _real_ball())
 	_try_behind_whip_catapult("hook")
 
 
@@ -408,31 +323,20 @@ func _grant_catapult(method: String) -> void:
 
 
 func _on_end() -> void:
+	super()
 	_whipping = false
-	_whip_armed = false
-	_tether_held = 0.0
-	_whip_clock = 0.0
 	_whip_crest_rewarded = false
-	_clear_whip_tele()
 	warn_seconds = PRIMARY_WARN
-	live_seconds = PRIMARY_LIVE
-
-
-func _clear_whip_tele() -> void:
-	if is_instance_valid(_whip_tele):
-		_whip_tele.queue_free()
-	_whip_tele = null
+	live_seconds = BITE_S
 
 
 func reset_for_pool() -> void:
 	_unbind_whip_bus()
-	_clear_whip_tele()
 	super.reset_for_pool()
 
 
 func _exit_tree() -> void:
 	_unbind_whip_bus()
-	_clear_whip_tele()
 	super._exit_tree()
 
 

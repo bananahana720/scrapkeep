@@ -4,6 +4,7 @@ extends SceneTree
 # rock it hits, and every steep part of a baked park has drawn rock in place of the plain
 # ground. No piece of it hangs in the air. Measured on the baked files. A skin pushed out by
 # half a metre, a skin with a tile missing and a loose block must all be caught.
+# However steep the wall, the rock ends at its rim. That is measured on a shaft built here, not on the baked files.
 # In a park in the sky nothing but the net lies below the rim, so there the rule is about flight: a ball that
 # leaves the rim at half its cruise speed never meets drawn rock, and the drawn top lies on the ground it rolls on.
 
@@ -14,6 +15,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const CliffSkin := preload("res://src/world/park/cliff_skin.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const Bake := preload("res://tools/park_cliff_bake.gd")
+const CliffMesher := preload("res://tools/cliff_mesher.gd")
 const ParkBake := preload("res://tools/park_region_bake.gd")
 const ALLOWED_M := 0.3
 const BALL_TOP_M := 5.0
@@ -33,6 +35,11 @@ const TILE_M := 40.0
 # One drawn mesh holds several tiles. Points this near the side of a tile belong to the next one too, points this near each other are one.
 const SIDE_M := 2.1
 const WELD_M := 0.04
+# A shaft in a level top, as deep and as sheer as the steepest one in a park.
+const SHAFT_M := 72.0
+const SHAFT_HALF_M := 6.0
+const TOP_Y := 76.0
+const OVER_RIM_M := 0.2
 
 
 var t := T.new("cliff_skin_test")
@@ -43,6 +50,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	_check_rim()
 	var seen := 0
 	for map_id: String in ParkBake.ALL_MAPS:
 		if not CliffSkin.has_bake(map_id):
@@ -93,6 +101,40 @@ func _run() -> void:
 			hurried.free()
 	t.check("a park has drawn rock", seen > 0)
 	quit(t.verdict())
+
+
+func _check_rim() -> void:
+	var side := CliffShape.SIDE
+	var heights := PackedFloat32Array()
+	heights.resize(side * side)
+	heights.fill(TOP_Y)
+	var middle := side / 2 + int(CliffMesher.TILE_M * 0.5 / CliffShape.STEP)
+	var reach := int(SHAFT_HALF_M / CliffShape.STEP)
+	for z in range(middle - reach, middle + reach + 1):
+		for x in range(middle - reach, middle + reach + 1):
+			heights[z * side + x] = TOP_Y - SHAFT_M
+	var skip := PackedByteArray()
+	skip.resize((side - 1) * (side - 1))
+	var ground := CliffShape.Ground.make(heights, skip)
+	var tile := int(CliffShape.HALF / CliffMesher.TILE_M)
+	for rock: String in CliffShape.ROCKS:
+		var worst := -INF
+		var on_wall := 0
+		var shape := CliffShape.new(ground, CliffShape.ROCKS[rock], 1)
+		var mesher := CliffMesher.new(shape)
+		mesher.build(tile, tile, 0, false)
+		for at in mesher.points:
+			worst = maxf(worst, at.y - TOP_Y)
+			on_wall += 1 if at.y < TOP_Y - 5.0 else 0
+		# The points of a mesh may miss the worst place, so the rule itself is asked too, close behind the rim.
+		var rim := (middle - reach) * CliffShape.STEP - CliffShape.HALF
+		for n in 24:
+			shape.stand_at(rim - CliffShape.STEP + 0.01, rim + n * 0.5)
+			for up in 40:
+				if shape.solid(TOP_Y + up * 0.05) < 0.0:
+					worst = maxf(worst, up * 0.05)
+		t.check("%s: the rock of a sheer wall ends at its rim" % rock, on_wall > 1000 and worst <= OVER_RIM_M,
+			"up to %.2f m over the rim, %d points on the wall" % [worst, on_wall])
 
 
 func _check_crag(map_id: String, ground: CliffShape.Ground, outline: CragShape.Outline, tiles: Array, places: PackedVector3Array) -> void:

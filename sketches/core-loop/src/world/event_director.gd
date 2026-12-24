@@ -53,6 +53,10 @@ const PARK_GROUND_CAP := 2
 const PARK_FAMILY_CAP := 1
 const PARK_CLOCK_SLACK_S := 0.00000001
 const PARK_FLOOD_HOLD_CAP_S := 2.0
+# A warned event waits this long past its time for the ball to leave the place, then it is called off
+# and may come again after PARK_RETRY_S.
+const PARK_WAIT_CAP_S := 6.0
+const PARK_RETRY_S := 30.0
 # A Warden fight is this wide. Inside it the park's own clock starts nothing; a player who runs
 # further than this from an awake Warden gets the park back.
 const PARK_FIGHT_M := 200.0
@@ -387,6 +391,11 @@ func pilot_lines() -> Array:
 	return _park_pilot_lines
 
 
+# Nothing new is announced for a moment. What already runs goes on.
+func hold_new(seconds: float) -> void:
+	_park_quiet_until = maxf(_park_quiet_until, stage_time + seconds)
+
+
 func notify_warden_phase(phase: String) -> void:
 	if phase == "broken":
 		_park_quiet_until = stage_time + PARK_QUIET_S
@@ -412,9 +421,25 @@ func trigger_event(row_id: String) -> bool:
 				return false
 			if state.phase in [WAITING, COOLDOWN]:
 				state.pending = maxi(1, int(state.pending) + 1)
+				state.called = true
 				state.ready_s = stage_time
 				_park_next_s = minf(_park_next_s, stage_time)
 				return true
+	return false
+
+
+# Push a row that is called or announced back to its full warning, as if it were announced now: a wait for its place to
+# come free begins anew too. False when it has begun, or was never called.
+func hold_back(row_id: String) -> bool:
+	for state in _park_states:
+		if state.row.id == row_id and not state.weather:
+			if state.phase == ANNOUNCED:
+				var due := stage_time + ParkSchema.full_warning(state.row)
+				state.due_s = maxf(state.due_s, _park_downbeat(due, state.context) if state.row.telegraph.on_bar else due)
+				state.waited_s = 0.0
+				state.holding = false
+				return true
+			return int(state.pending) > 0
 	return false
 
 
@@ -424,6 +449,7 @@ func finish_activity(row_id: String) -> Array:
 		var trigger: Dictionary = state.row.trigger
 		if trigger.get("on") == "activity" and trigger.get("value") == row_id:
 			state.pending = 0
+			state.called = false
 			if state.phase == ANNOUNCED:
 				_park_end(state, facts)
 			else:
@@ -447,11 +473,11 @@ func _clear_gate_warnings(facts: Array) -> void:
 		var trigger: String = state.row.trigger.on
 		# A row that waits for the Warden to be down is what the break asks for, not an attack of theirs.
 		if trigger == "warden_phase" and state.row.trigger.value != "broken":
-			state.pending = 0
+			state.pending = int(state.called and state.phase != ANNOUNCED)
 		if state.phase != ANNOUNCED:
 			continue
 		_call_off(state, facts)
-		if trigger != "warden_phase":
+		if trigger != "warden_phase" or state.called:
 			state.phase = WAITING
 			state.ready_s = _park_quiet_until
 			if trigger == "activity":
@@ -469,8 +495,7 @@ func _park_stand_down(facts: Array) -> void:
 			_call_off(state, facts)
 			state.phase = WAITING
 			state.ready_s = stage_time
-			# The clock never calls a row that is off, so the direct call it answered is kept.
-			if state.row.trigger.on == "activity" or _park_off(state):
+			if state.row.trigger.on == "activity":
 				state.pending = 1
 		elif state.phase == LIVE and _park_passing(state):
 			if not state.weather and _park_is_flood(state.row) and state.rise_s > 0.0:
@@ -485,9 +510,22 @@ static func _park_passing(state: Dictionary) -> bool:
 	return float(state.row.live_s) > 0.0 and str(state.row.effect.get("swap", "")) == "" and state.row.kind not in ["collapse", "cave_in"]
 
 
+# Takes a warning back. A direct call it answered is kept until the event has begun, whoever takes the warning back:
+# the clock may never call that row by itself.
 func _call_off(state: Dictionary, facts: Array) -> void:
 	_park_end(state, facts)
 	state.holding = false
+	if state.called:
+		state.pending = maxi(1, int(state.pending))
+
+
+# The place did not come free. The warning is taken back; what the clock did not call stays called.
+func _park_give_up(state: Dictionary, facts: Array) -> void:
+	_call_off(state, facts)
+	state.phase = WAITING
+	state.ready_s = stage_time + PARK_RETRY_S
+	if state.row.trigger.on in ["warden_phase", "activity"]:
+		state.pending = maxi(1, int(state.pending))
 
 
 func _park_delay(id: String, span: Vector2i) -> int:
@@ -543,7 +581,7 @@ func _park_called() -> bool:
 
 func _park_state(row: Dictionary, weather: bool) -> Dictionary:
 	return {"row": row, "weather": weather, "phase": WAITING, "ready_s": 0.0,
-		"due_s": 0.0, "holding": false, "pending": 0, "live_elapsed_s": 0.0,
+		"due_s": 0.0, "holding": false, "pending": 0, "called": false, "live_elapsed_s": 0.0,
 		"rise_s": 0.0, "collapse_s": 0.0, "waited_s": 0.0, "draining": false, "context": {}}
 
 
@@ -573,6 +611,10 @@ func _advance_park(delta: float, ball: Vector3, velocity: Vector3, context: Dict
 			continue
 		if now < _park_quiet_until or not _park_capacity(state) or not _park_clear(state, ball, velocity, ctx) or not _park_route_safe(state):
 			state.holding = true
+			if now >= _park_quiet_until:
+				state.waited_s += delta
+				if state.waited_s >= PARK_WAIT_CAP_S - PARK_CLOCK_SLACK_S:
+					_park_give_up(state, facts)
 			continue
 		if state.holding and not state.weather and state.row.telegraph.on_bar:
 			state.due_s = _park_downbeat(stage_time, ctx)
@@ -580,6 +622,7 @@ func _advance_park(delta: float, ball: Vector3, velocity: Vector3, context: Dict
 			if now < state.due_s:
 				continue
 		state.phase = LIVE
+		state.called = false
 		state.live_elapsed_s = 0.0
 		state.rise_s = 0.0
 		state.waited_s = 0.0
@@ -615,13 +658,14 @@ func _advance_park(delta: float, ball: Vector3, velocity: Vector3, context: Dict
 		if pick < 0.0:
 			selected = candidate[0]
 			break
-	var lead := float(selected.row.lead_s) if selected.weather else maxf(float(selected.row.telegraph.lead_s), ParkSchema._lead_floor(selected.row))
+	var lead := float(selected.row.lead_s) if selected.weather else ParkSchema.full_warning(selected.row)
 	if selected.row.trigger.on == "clock_tier" and _park_gap_s != Vector2i.ZERO:
 		_park_opening = ""
 		_park_next_s = ceil(stage_time - 0.5 - PARK_CLOCK_SLACK_S) + 0.5 + _park_delay(selected.row.id, _park_gap_s)
 	selected.phase = ANNOUNCED
 	selected.pending = maxi(0, int(selected.pending) - 1)
 	selected.holding = false
+	selected.waited_s = 0.0
 	selected.due_s = stage_time + lead
 	if not selected.weather and selected.row.telegraph.on_bar:
 		selected.due_s = _park_downbeat(selected.due_s, ctx)

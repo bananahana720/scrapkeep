@@ -6,19 +6,21 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 const POOL := 4
 const LIFE := 0.155
+## The middle of the burst and the combo ring is left open, as a share of the mark, so the machine shows.
+const BURST_HOLE := 0.58
+const RING_HOLE := 0.74
 const CARD_LIFE := 0.9
-const FUSION_LIFE := 0.42
+const FUSION_LIFE := 0.3
 const SHOCKWAVE_LIFE := 0.3
 const POP := 0.16
-const OVERSHOOT := 1.2
-const FUSION_OVERSHOOT := 1.28
+const OVERSHOOT := 1.05
+const FUSION_OVERSHOOT := 1.08
 const SPIN := 1.6
 const CARD_TILT := 0.21
 const RENDER_PRIORITY := 0
 const HEAT := 0.8
-const SCREEN_CAP := 0.4
-const CAP_WITHIN_M := 7.5
-const CAP_FULL_M := 6.0
+## No mark is wider than this share of the picture's height, near or far.
+const SCREEN_CAP := 0.2
 
 const MODE_BURST := 0
 const MODE_CARD := 1
@@ -40,6 +42,8 @@ uniform float crisp = 1.0;
 uniform float progress = 0.0;
 uniform int mode = 0;
 uniform int style = 0;
+uniform float burst_hole = 0.58;
+uniform float ring_hole = 0.74;
 uniform vec3 INK : source_color;
 uniform vec3 LEDGER : source_color;
 uniform vec3 RUST : source_color;
@@ -71,15 +75,15 @@ vec4 burst(vec2 p) {
 	float i = floor(s);
 	float tri = 1.0 - abs(fract(s) - 0.5) * 2.0;
 	float reach = (mod(i, 2.0) < 1.0 ? 0.98 : 0.7) * (0.9 + 0.1 * hash(i));
-	float edge = mix(0.4 - 0.05 * punch, reach, pow(tri, 1.5));
-	if (r > edge) {
+	float edge = mix(burst_hole + 0.14 - 0.03 * punch, reach, pow(tri, 1.5));
+	if (r > edge || r < burst_hole) {
 		return vec4(0.0);
 	}
-	vec3 body = mix(tint.rgb, LEDGER, step(r, edge * 0.5));
-	float dots = halftone(p, 7.5) * step(edge * 0.48, r) * step(r, edge - 0.14);
+	vec3 body = mix(tint.rgb, LEDGER, step(r, burst_hole + 0.06));
+	float dots = halftone(p, 7.5) * step(burst_hole + 0.05, r) * step(r, edge - 0.14);
 	body = mix(body, accent.rgb, dots * (0.25 + 0.35 * punch + 0.14 * max(0.0, crisp - 1.0)));
 	float ring_strength = max(punch, clamp((crisp - 1.0) * 1.6, 0.0, 0.85));
-	float inner_ink = step(abs(r - edge * 0.52), 0.028 * ring_strength) * step(0.25, ring_strength);
+	float inner_ink = step(r, burst_hole + 0.03 * ring_strength) * step(0.25, ring_strength);
 	body = mix(body, INK, inner_ink);
 	body = mix(body, vec3(1.0), clamp(heat, 0.0, 1.0));
 	float outer_keyline = clamp(0.12 * crisp, 0.12, 0.17);
@@ -135,6 +139,7 @@ vec4 fusion(vec2 p) {
 		edge = mix(0.55, 0.98, pow(lobe, 1.2));
 		inner = 0.5;
 	}
+	inner = max(inner, ring_hole);
 	if (r > edge || r < edge * inner) {
 		return vec4(0.0);
 	}
@@ -180,7 +185,9 @@ void fragment() {
 		discard;
 	}
 	ALBEDO = c.rgb;
-	ALPHA = (mode == 1 ? alpha : alpha * horde_coverage(stamp_view, horde_ball_view)) * c.a;
+	// No mark is drawn over the ball.
+	float clear = horde_sight_ball.w > 0.0 && horde_ball_view.z < 0.0 ? rim_coverage(stamp_view, horde_ball_view, horde_sight_ball.w) : 1.0;
+	ALPHA = alpha * clear * c.a;
 }
 """
 
@@ -222,6 +229,8 @@ func _init() -> void:
 		mat.set_shader_parameter("LEDGER", Palette.LEDGER)
 		mat.set_shader_parameter("RUST", Palette.RUST)
 		mat.set_shader_parameter("accent", Palette.LEDGER_CREAM)
+		mat.set_shader_parameter("burst_hole", BURST_HOLE)
+		mat.set_shader_parameter("ring_hole", RING_HOLE)
 		node.material_override = mat
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.top_level = true
@@ -343,11 +352,10 @@ func _cap_for(node: Node3D, half_m: float) -> float:
 
 
 static func cap(half_m: float, eye_m: float, fov_deg: float) -> float:
-	if eye_m >= CAP_WITHIN_M or half_m <= 0.0:
+	if half_m <= 0.0:
 		return 1.0
 	var view_h := 2.0 * eye_m * tan(deg_to_rad(fov_deg) * 0.5)
-	var capped := minf(1.0, SCREEN_CAP * view_h * 0.5 / half_m)
-	return lerpf(capped, 1.0, clampf((eye_m - CAP_FULL_M) / (CAP_WITHIN_M - CAP_FULL_M), 0.0, 1.0))
+	return minf(1.0, SCREEN_CAP * view_h * 0.5 / half_m)
 
 
 func _draw(slot: Dictionary) -> void:

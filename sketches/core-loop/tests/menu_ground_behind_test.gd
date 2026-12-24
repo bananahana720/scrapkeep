@@ -14,6 +14,7 @@ const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const EventFamilies := preload("res://src/world/events/families.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const LitterKits := preload("res://src/presentation/litter_kits.gd")
 
 const WAIT_TICKS_MAX := 1200
 
@@ -28,11 +29,13 @@ func _run() -> void:
 	var game = _game()
 	var terrain = game.ctx.terrain
 	_t.check("the menu shows before stage 1's ground is built", game.flow.state_name() == "title" and not terrain.is_ready(1), game.flow.state_name())
+	var dressing = game.presentation.set_dressing
 	var waited := 0
-	while not (terrain.is_ready(1) and game.presentation.set_dressing.get_child_count() > 0) and waited < WAIT_TICKS_MAX:
+	# The dressing goes up a batch or two a frame, so it is compared once the last one stands.
+	while not (terrain.is_ready(1) and dressing.is_built() and dressing.get_child_count() > 0) and waited < WAIT_TICKS_MAX:
 		await process_frame
 		waited += 1
-	_t.check("stage 1's ground and dressing are built behind the menu", terrain.is_ready(1) and game.presentation.set_dressing.get_child_count() > 0, "%d frames" % waited)
+	_t.check("stage 1's ground and dressing are built behind the menu", terrain.is_ready(1) and dressing.is_built() and dressing.get_child_count() > 0, "%d frames" % waited)
 	_t.check("the title ball sits on stage 1's spawn point", game.player.body().global_position.is_equal_approx(terrain.spawn_point(1)), str(game.player.body().global_position))
 	_check_dressing(game)
 	game.flow.press_start()
@@ -83,13 +86,39 @@ func _check_dressing(game) -> void:
 	_t.check("the dressing was built from a worker's plan", dressing.built_from_worker == true)
 	var terrain = game.ctx.terrain
 	var map = terrain.map_for(1)
+	var stage: Dictionary = game.ctx.stages.of(1)
+	# A park is dressed with its world's litter.
+	var world_id: int = int(stage.get("world", 1)) if map.get("park") is Dictionary else 0
 	var fresh: Dictionary = dressing.plan(dressing.map_rows(map), dressing.keepouts(map, 1), terrain.ground_callable(1),
-		String(game.ctx.stages.of(1).map).hash(), dressing._flags())
-	var want := {"BrokenRock": fresh.get("rock"), "DustMotes": fresh.get("dust"), "SandStreaks": fresh.get("streaks")}
-	for kit in fresh.get("clutter", {}):
-		want["Clutter_" + kit] = fresh.clutter[kit]
+		String(stage.map).hash(), dressing._flags(String(stage.map)), [], world_id)
+	var want := _wanted(fresh)
+	var built := {}
 	var mismatches := PackedStringArray()
 	for batch in dressing.batches:
-		if want.get(batch.name) == null or batch.get_meta("instance_buffer") != want[batch.name]:
-			mismatches.append(batch.name)
+		var label := String(batch.name)
+		built[label] = true
+		if want.get(label) == null or batch.get_meta("instance_buffer") != want[label]:
+			mismatches.append(label)
 	_t.check("the dressing's instance buffers equal a fresh plan", not dressing.batches.is_empty() and mismatches.is_empty(), ", ".join(mismatches))
+	# A batch built a second time gets a name of its own from the scene tree, and shows in the count.
+	var missing: Array = want.keys().filter(func(label: String) -> bool: return not built.has(label))
+	_t.check("every planned batch is built, and only once", missing.is_empty() and dressing.batches.size() == want.size(),
+		"%d built, %d planned, missing %s" % [dressing.batches.size(), want.size(), missing.slice(0, 5)])
+	_t.check("the plan holds litter batches", want.keys().any(func(label: String) -> bool: return label.begins_with("Litter_")), str(want.size()))
+
+
+# The batches a plan asks for, by node name: {name: instance buffer}. Litter stands once per level of detail.
+func _wanted(plan: Dictionary) -> Dictionary:
+	var want := {}
+	for row in [["BrokenRock", "rock"], ["DustMotes", "dust"], ["SandStreaks", "streaks"]]:
+		if plan.has(row[1]):
+			want[row[0]] = plan[row[1]]
+	for kit in plan.get("clutter", {}):
+		want["Clutter_" + kit] = plan.clutter[kit]
+	for cell: String in plan.get("world_litter", {}):
+		var entry: Dictionary = plan.world_litter[cell]
+		for lod in (3 if LitterKits.has_lods(String(entry["id"])) else 1):
+			if not entry["buf"].is_empty():
+				# A cell key holds an "@", which no node name can.
+				want[("Litter_" + cell + LitterKits.lod_suffix(lod)).validate_node_name()] = entry["buf"]
+	return want

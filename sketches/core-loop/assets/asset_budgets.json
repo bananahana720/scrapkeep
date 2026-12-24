@@ -6,6 +6,12 @@
       "draws": 3,
       "set_by": "2026-10-18 model polish (tools/blender/POLISH.md; Andrew 00:04Z asked for denser, baked models while frames hold): tris 1100 to 10000 and verts 2100 to 19100 at the old ratio, pending one 4080 frame check on the densest fight; draws unchanged; earlier basis: tris and verts: enemy_plated_brute (1,044 / 2,063); draws: the 3-draw ceiling of bola thrower, deflector, hooker, plated brute, netcaster tests; chaser, lobber, winch drone and mag trapper carry exceptions"
     },
+    "machine_parts": {
+      "tris": 10000,
+      "verts": 19100,
+      "draws": 11,
+      "set_by": "2026-12-23 crew machines' loose parts (machines/*_parts.glb). The file is a box of parts and is never drawn whole: each part is one mesh and one draw, two for the head with its lamp glass. draws: every part of boom_tender (9 parts at 1, the head at 2). In play a breaking machine shows at most 6 parts (EnemyMotion.MACHINE_PIECES), so 7 draws, 2 parts in a crowd, and 40 parts live in all. tris and verts as class enemy"
+    },
     "clutter": {
       "tris": 1200,
       "verts": 2800,

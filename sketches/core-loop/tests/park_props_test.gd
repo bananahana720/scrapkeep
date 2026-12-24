@@ -74,6 +74,34 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
+# A file's "high_ground" keeps the kinds it names off all ground below its height.
+func _grows_too_low(inst: Dictionary, high: Dictionary) -> bool:
+	return not high.is_empty() and String(inst["kind"]) in high["kinds"] and (inst["pos"] as Vector3).y < float(high["above_y"])
+
+
+# The props that only one of two lists has, each named by its spot, kind and place.
+func _prop_difference(wanted: Array, found: Array) -> Array:
+	var count := {}
+	for side in [[wanted, 1], [found, -1]]:
+		for inst: Dictionary in side[0]:
+			var key := "%s %s/%s at %.2v" % [inst["vignette"], inst["kind"], inst["v"], inst["pos"]]
+			count[key] = int(count.get(key, 0)) + int(side[1])
+	var out := []
+	for key: String in count:
+		if count[key] != 0:
+			out.append("%s %s" % ["lost" if count[key] > 0 else "should be left out:", key])
+	return out
+
+
+func _check_high_ground(id: String, all: Array, wanted: Array, found: Array) -> void:
+	_t.check("%s: the high_ground rule leaves something out and something in" % id, wanted.size() > 0 and wanted.size() < all.size(), "%d of %d" % [wanted.size(), all.size()])
+	var short := found.duplicate()
+	short.pop_back()
+	_t.eq("planted: %s with one more prop lost is caught" % id, _prop_difference(wanted, short).size(), 1)
+	var low := all.filter(func(i: Dictionary) -> bool: return not wanted.has(i))
+	_t.eq("planted: %s with one low plant kept is caught" % id, _prop_difference(wanted, found + low.slice(0, 1)).size(), 1)
+
+
 # Schema, kit, placement, determinism for one vignette file. Returns the expanded instances.
 func _check_park(id: String, path: String, min_kinds: int, min_variants: int, world: Dictionary) -> Array:
 	var file := ParkProps.load_json(path)
@@ -89,7 +117,16 @@ func _check_park(id: String, path: String, min_kinds: int, min_variants: int, wo
 	for spot: Dictionary in file.get("spots", []):
 		authored += (file["templates"][spot["template"]]["props"] as Array).size()
 	var vignette := list.filter(func(i: Dictionary) -> bool: return not i["litter"])
-	_t.eq("%s: every authored prop expands" % id, vignette.size(), authored)
+	var open_file := file.duplicate(true)
+	open_file.erase("high_ground")
+	var all := ParkProps.expand(open_file, kit, world["map"], world["ground"], c).filter(func(i: Dictionary) -> bool: return not i["litter"])
+	_t.eq("%s: every authored prop expands" % id, all.size(), authored)
+	var high: Dictionary = file.get("high_ground", {})
+	var wanted := all.filter(func(i: Dictionary) -> bool: return not _grows_too_low(i, high))
+	_t.eq("%s: only what grows above %s is left out, %d of %d props" % [id, str(high.get("above_y", "nothing")), all.size() - wanted.size(), authored],
+		_prop_difference(wanted, vignette), [])
+	if not high.is_empty():
+		_check_high_ground(id, all, wanted, vignette)
 	var violations := ParkProps.validate(list, world["map"], world["ground"], world["stage"], c)
 	_t.check("%s: %d instances (%d litter) pass every placement rule" % [id, list.size(), list.size() - vignette.size()], violations.is_empty(),
 		"%d violations, first %s" % [violations.size(), str(violations.slice(0, 3))])

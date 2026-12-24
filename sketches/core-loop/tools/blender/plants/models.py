@@ -24,6 +24,7 @@ from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import saguaro_form  # noqa: E402
 import tiles  # noqa: E402
 
 OUT = os.path.normpath(os.path.join(HERE, "..", "..", "..", "assets", "plants"))
@@ -396,6 +397,54 @@ def bunchgrass(seed, detail):
         face = jitter(rng, 1.0)
         card(step.leaf, tiles.TILES["seed_head"][0], tip - d * 0.012, d, face, (size, size), base, 1.0, phase, (1.0, 1.0, 1.0), 1.0,
              rows=2, curl=0.08, soft=0.3)
+    return step
+
+
+# --- reeds ----------------------------------------------------------------
+
+def reeds(seed, detail):
+    """A stand of rushes about 1.8 m tall for a water's edge: upright blades, last year's
+    broken ones leaning through them, and a few brown cattail heads."""
+    rng = random.Random(seed)
+    step = Step()
+    if detail == 2:
+        for k in range(3):
+            a = k * math.pi / 3
+            face = Vector((math.cos(a), 0.0, math.sin(a)))
+            card(step.leaf, tiles.TILES["clump"][0], Vector((0, -0.05, 0)), UP.copy(), face, (0.9, 1.6), Vector((0, -0.4, 0)), 0.6, 0.3,
+                 (1.0, 1.0, 1.0), 0.95, rows=1, curl=0.0, soft=0.9)
+        return step
+    keep = 1 if detail == 0 else 3
+    wide = 1.0 if detail == 0 else 1.5
+    parts = 5 if detail == 0 else 3
+    for i in range(260):
+        r = abs(rng.gauss(0.0, 0.2))
+        a = rng.uniform(0, math.tau)
+        base = Vector((math.cos(a) * r, -0.06, math.sin(a) * r))
+        broken = rng.random() < 0.12
+        lean = rng.uniform(0.6, 1.2) if broken else min(0.55, abs(rng.gauss(0.04 + r * 0.45, 0.1)))
+        length = rng.uniform(0.6, 1.3) if broken else rng.uniform(0.9, 1.95) * (1.0 - min(0.35, r * 0.6))
+        strip = rng.choice((1, 4, 6)) if broken else rng.choice((0, 0, 2, 5, 5, 6))
+        droop = rng.uniform(0.02, 0.2)
+        phase = rng.random()
+        tint = tint_of(rng, 0.14, 0.04)
+        width = rng.uniform(0.012, 0.022)
+        local = random.Random(seed * 7919 + i)
+        if i % keep:
+            continue
+        blade(step.leaf, local, base, a + local.uniform(-0.5, 0.5), lean, length, width * wide, strip, droop, parts, min(1.0, length * 0.7),
+              phase, tint, (0.35, 1.0), taper=0.85)
+    for i in range(9):
+        a = rng.uniform(0, math.tau)
+        base = Vector((math.cos(a) * rng.uniform(0.02, 0.22), -0.05, math.sin(a) * rng.uniform(0.02, 0.22)))
+        lean = rng.uniform(0.03, 0.2)
+        length = rng.uniform(1.25, 1.85)
+        phase = rng.random()
+        local = random.Random(seed * 31 + i)
+        tip, d = blade(step.leaf, local, base, a, lean, length, 0.011 * wide, 6, 0.02, parts, 0.8, phase, (1.0, 0.98, 0.9), (0.45, 1.0),
+                       taper=0.3)
+        head = [tip - d * 0.01, tip + d * 0.02, tip + d * 0.17, tip + d * 0.2]
+        tube(step.bark, head, [0.006, 0.019, 0.018, 0.004], 6 if detail == 0 else 4, flute=0.0, bark_m=0.3, tint=(1.0, 0.72, 0.5), ao=(0.75, 0.9))
     return step
 
 
@@ -776,6 +825,220 @@ def cushionplant(seed, detail):
     return step
 
 
+# --- saguaro ----------------------------------------------------------------
+
+def rib_profile(f, fork):
+    """How far out the skin stands between one furrow (f 0) and the next (f 1). A rib
+    that forks has two crests with a shallow dip between them."""
+    one = 1.0 - abs(2.0 * f - 1.0) ** 1.6
+    if fork <= 0.0:
+        return one
+    keys = (0.0, 1.0, 0.45, 1.0, 0.0)
+    i = min(3, int(f * 4.0))
+    two = keys[i] + (keys[i + 1] - keys[i]) * (f * 4.0 - i)
+    return one + (two - one) * fork
+
+
+def frames(pts):
+    """A side and an other direction square to the path at every point, not twisting."""
+    out, side = [], None
+    for i in range(len(pts)):
+        ahead = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+        if side is None:
+            side = ahead.cross(Vector((0.0, 0.0, 1.0)) if abs(ahead.z) < 0.9 else Vector((1.0, 0.0, 0.0))).normalized()
+        else:
+            side = (side - ahead * side.dot(ahead)).normalized()
+        out.append((ahead, side, ahead.cross(side).normalized()))
+    return out
+
+
+def ribbed(surface, pts, radii, ribs, cols, depth, u0, tint, ao=(0.85, 1.0), forks=(), fork_at=0.0, first=None, last=None, warp=0.0):
+    """A fluted column. Each rib takes half the skin sheet from u0 across and repeats it
+    up its length. first and last shift the end rings along the path by angle, for a
+    ragged edge. warp knots the column, and slides the sheet so its ribs do not match."""
+    base = frames(pts)
+    rings = []
+    run = 0.0
+    for i, p in enumerate(pts):
+        if i:
+            run += (p - pts[i - 1]).length
+        ahead, side, other = base[i]
+        t = i / (len(pts) - 1)
+        ring = []
+        for k in range(ribs):
+            fork = min(1.0, max(0.0, (run - fork_at) / 0.8)) if k in forks else 0.0
+            column = []
+            for c in range(cols + 1):
+                f = c / cols
+                a = math.tau * (k + f) / ribs
+                out = side * math.cos(a) + other * math.sin(a)
+                tangent = other * math.cos(a) - side * math.sin(a)
+                stand = rib_profile(f, fork)
+                slope = (rib_profile(min(1.0, f + 0.06), fork) - rib_profile(max(0.0, f - 0.06), fork)) / 0.12
+                shift = 0.0
+                if i == 0 and first:
+                    shift = first(a % math.tau)
+                elif i == len(pts) - 1 and last:
+                    shift = last(a % math.tau)
+                knot = warp * math.sin(k * 2.4 + c * 1.9 + i * 2.2) * math.sin(k * 1.3 + run * 9.0) if 0 < c < cols else 0.0
+                r = radii[i] * (1.0 - depth * (1.0 - stand) + knot)
+                shade = ao[0] + (ao[1] - ao[0]) * t
+                column.append(surface.vert(p + ahead * shift + out * r, out - tangent * (slope * depth * ribs / math.tau),
+                                           (u0 + f * 0.5, (run + shift) / 0.55 + (k * 0.37 if warp else 0.0)), 0.0, 0.0, tint,
+                                           shade * (1.0 - depth * 2.2 * (1.0 - stand))))
+            ring.append(column)
+        rings.append(ring)
+    for a, b in zip(rings, rings[1:]):
+        for low, high in zip(a, b):
+            for c in range(cols):
+                surface.quad(low[c], low[c + 1], high[c + 1], high[c])
+
+
+def spines(step, rng, pts, radii, ribs, depth, spacing, forks=(), fork_at=0.0, lo=-9.0):
+    """A small fan of pale spines at every cushion along every crest. Each card stands
+    edge on to the skin, so they show at the silhouette and against the light."""
+    base = frames(pts)
+    runs = [0.0]
+    for a, b in zip(pts, pts[1:]):
+        runs.append(runs[-1] + (b - a).length)
+    for k in range(ribs):
+        for f in (0.5,) if k not in forks else (0.25, 0.75):
+            d = rng.uniform(0.0, spacing)
+            i = 0
+            while d < runs[-1]:
+                while i < len(runs) - 2 and runs[i + 1] < d:
+                    i += 1
+                g = (d - runs[i]) / max(1e-6, runs[i + 1] - runs[i])
+                at = pts[i].lerp(pts[i + 1], g)
+                ahead, side, other = base[i]
+                a = math.tau * (k + (f if d > fork_at or f == 0.5 else 0.5)) / ribs
+                out = side * math.cos(a) + other * math.sin(a)
+                r = (radii[i] + (radii[i + 1] - radii[i]) * g) * (1.0 - depth * (1.0 - rib_profile(f, 1.0 if k in forks else 0.0)))
+                if at.y > lo:
+                    pale = rng.uniform(0.75, 0.95)
+                    card(step.leaf, tiles.TILES["clump"][0], at + out * (r - 0.006), out - UP * rng.uniform(0.05, 0.45),
+                         other * math.cos(a) - side * math.sin(a), (0.065, 0.042), at, 0.0, 0.0,
+                         (pale * 0.86, pale, pale * 1.25), 0.8, rows=1, curl=0.0, soft=1.0)
+                d += spacing * rng.uniform(0.85, 1.15)
+
+
+def hole(surface, at, out, r):
+    """A woodpecker's hole: a lip of corky scar round a dark mouth."""
+    side = UP.cross(out).normalized()
+    up = out.cross(side).normalized()
+    rings = []
+    for wide, proud, tint, ao in ((1.3, 0.001, (0.8, 0.8, 0.62), 0.9), (1.0, 0.014, (0.7, 0.64, 0.5), 0.85),
+                                  (0.82, 0.006, (0.12, 0.1, 0.08), 0.35), (0.02, -0.004, (0.05, 0.04, 0.04), 0.2)):
+        ring = []
+        for j in range(9):
+            a = math.tau * j / 8
+            worn = 1.0 + 0.22 * math.sin(j % 8 * 2.3 + at.y * 7.0)
+            off = side * (math.cos(a) * r * wide * worn) + up * (math.sin(a) * r * wide * worn * 1.45)
+            ring.append(surface.vert(at + off + out * proud, out + off.normalized() * 0.5 * (1.0 if wide > 1.1 else -1.0),
+                                     (0.55 + 0.4 * j / 8, wide * 0.2), 0.0, 0.0, tint, ao))
+        rings.append(ring)
+    for a, b in zip(rings, rings[1:]):
+        for j in range(8):
+            surface.quad(a[j], a[j + 1], b[j + 1], b[j])
+
+
+def saguaro(seed, detail, which="a", limb_only=False):
+    """Arizona's tall cactus: a fluted green column on a woody grey foot, with arms
+    that leave it at different heights and turn up. One arm is a model of its own, so a
+    ball can knock it off; limb_only builds that one."""
+    rng = random.Random(seed)
+    step = Step()
+    form = saguaro_form.FORMS[which]
+    young = which == "young"
+    near, far = detail == 0, detail == 2
+    spacing = (0.24, 0.6, 1.4)[detail]
+    cols = 4 if near else 2
+    depth = 0.17 if not far else 0.2
+    ribs = 5 if far else (15 if young else 19)
+    forks = () if far else ((3, 11) if young else (2, 9, 14))
+    fork_at = form["top"] * 0.4
+    green = (0.72, 0.96, 1.3)		# the grey-green of a live one, against a warm sun
+    wood = (1.04, 1.02, 0.98)
+
+    pts, radii = saguaro_form.trunk(form, spacing, bottom=-0.3 if young else -1.0)
+    foot = 0.35 if young else 1.15
+    skin_to = form.get("skin_to", 99.0)
+    ragged = [rng.uniform(-1.0, 1.0) for _ in range(9)]
+
+    def torn(amount):
+        def at(a):
+            x = a / math.tau * 9
+            i = int(x) % 9
+            return amount * (ragged[i] + (ragged[(i + 1) % 9] - ragged[i]) * (x - int(x)))
+        return at
+
+    loose = ("dead", 0) if "dead" in form else (("arms", 0) if form["arms"] else None)
+    if not limb_only:
+        lower = [(p, r) for p, r in zip(pts, radii) if p.y < foot]
+        upper = [(p, r) for p, r in zip(pts, radii) if foot <= p.y <= skin_to]
+        seam = (lower[-1][0].lerp(upper[0][0], 0.5), (lower[-1][1] + upper[0][1]) * 0.5)
+        lower = lower + [seam]
+        upper = [seam] + upper
+        if skin_to > 90.0:
+            saguaro_form.domed(*(pair := ([p for p, _r in upper], [r for _p, r in upper])))
+        else:
+            pair = ([p for p, _r in upper], [r for _p, r in upper])
+        flare = [1.035 + 0.3 * max(0.0, 1.0 - max(0.0, p.y) / 0.45) ** 2 for p, _r in lower]
+        ribbed(step.bark, [p for p, _r in lower], [r * k for (_p, r), k in zip(lower, flare)], ribs, cols, depth * 0.55, 0.5, wood,
+               (0.55, 0.9), last=lambda a, edge=torn(0.48): edge(a) + 0.09, warp=0.0 if far else 0.09)
+        ribbed(step.bark, pair[0], pair[1], ribs, cols, depth, 0.0, green, forks=forks, fork_at=fork_at, first=torn(0.48),
+               last=torn(0.5) if skin_to < 90.0 else None)
+        if near:
+            spines(step, rng, pair[0], pair[1], ribs, depth, 0.1, forks, fork_at, foot + 0.2)
+
+        if skin_to < 90.0:
+            # The wooden ribs left standing where the flesh has rotted away, round a dark heart.
+            core = [saguaro_form.axis(form, skin_to + y) for y in (-0.6, -0.15, 0.2)]
+            ribbed(step.bark, core, [form["girth"] * k for k in (0.6, 0.55, 0.1)], 1, 8, 0.0, 0.5, (0.32, 0.27, 0.22), (0.4, 0.4))
+            rods = 5 if far else 11
+            for k in range(rods):
+                a = math.tau * k / rods + rng.uniform(-0.15, 0.15)
+                out = Vector((math.cos(a), 0.0, math.sin(a)))
+                high = form["top"] if k == 2 else rng.uniform(skin_to + 1.0, form["top"] - 0.15)
+                splay = rng.uniform(-0.06, 0.2)
+                path = []
+                count = 3 if far else 7
+                for i in range(count + 1):
+                    t = i / count
+                    y = skin_to - 0.7 + (high - skin_to + 0.7) * t
+                    path.append(saguaro_form.axis(form, y) + out * (form["girth"] * (0.72 + splay * t * t) + rng.uniform(-0.012, 0.012)))
+                thick = rng.uniform(0.045, 0.07)
+                pale = rng.uniform(1.2, 1.55)
+                ribbed(step.bark, path, [thick * (1.0 - 0.6 * (i / count) ** 2) for i in range(count + 1)], 1, 4 if far else 6,
+                       0.0, 0.5, (pale * 1.02, pale, pale * 0.94), (0.6, 1.0), warp=0.12)
+
+    arm_ribs = 4 if far else (13 if near else 11)
+    for n, spec in enumerate(form["arms"]):
+        if (loose == ("arms", n)) != limb_only:
+            continue
+        a_pts, a_rad = saguaro_form.domed(*saguaro_form.arm(form, spec, spacing * 0.85))
+        a_forks = () if far else (4,)
+        ribbed(step.bark, a_pts, a_rad, arm_ribs, cols, depth * 0.95, 0.0, green, (0.7, 1.0), a_forks, 1.6)
+        if near:
+            spines(step, rng, a_pts, a_rad, arm_ribs, depth * 0.95, 0.1, a_forks, 1.6)
+    for n, spec in enumerate(form.get("dead", [])):
+        if (loose == ("dead", n)) != limb_only:
+            continue
+        d_pts, d_rad = saguaro_form.domed(*saguaro_form.dead_arm(form, spec, spacing * 0.85))
+        ribbed(step.bark, d_pts, d_rad, arm_ribs if not far else 5, 2, 0.3, 0.5, (0.68, 0.58, 0.48), (0.6, 0.85))
+
+    if near and not young and not limb_only:
+        for k in range(4 if "skin_to" in form else 2):
+            y = rng.uniform(3.2, min(skin_to - 0.7, form["top"] - 1.6))
+            rib = rng.randrange(ribs)
+            i = min(range(len(pts)), key=lambda n: abs(pts[n].y - y))
+            ahead, side, other = frames(pts)[i]
+            a = math.tau * (rib + 0.5) / ribs
+            out = side * math.cos(a) + other * math.sin(a)
+            hole(step.bark, pts[i] + out * (radii[i] * 0.985), out, rng.uniform(0.055, 0.075))
+    return step
+
+
 def write_glb(path, steps):
     """A minimal glTF 2.0: the same numbers always give the same bytes."""
     blob = bytearray()
@@ -844,6 +1107,14 @@ PLANTS = {
     "w3_pine_a": (pine, 103, 3),
     "w3_pine_b": (functools.partial(pine, form=CROUCH), 107, 3),
     "w3_cushion_a": (cushionplant, 109, 2),
+    "w1_reeds_a": (reeds, 113, 3),
+    "w1_saguaro_a": (saguaro, 127, 3),
+    "w1_saguaro_b": (functools.partial(saguaro, which="b"), 131, 3),
+    "w1_saguaro_c": (functools.partial(saguaro, which="c"), 137, 3),
+    "w1_saguaro_young": (functools.partial(saguaro, which="young"), 139, 3),
+    "w1_saguaro_a_arm": (functools.partial(saguaro, limb_only=True), 127, 3),
+    "w1_saguaro_b_arm": (functools.partial(saguaro, which="b", limb_only=True), 131, 3),
+    "w1_saguaro_c_arm": (functools.partial(saguaro, which="c", limb_only=True), 137, 3),
 }
 
 

@@ -27,6 +27,15 @@ var _dt := 1.0 / Engine.physics_ticks_per_second
 var t := T.new("grapple_rigs_test")
 
 
+class ErrorLog extends Logger:
+	var errors: Array[String] = []
+
+	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String,
+			_editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type != Logger.ERROR_TYPE_WARNING:
+			errors.append(code + rationale)
+
+
 class SocketRows extends Node3D:
 	func park_rows(_stage: int) -> Node:
 		return self
@@ -93,6 +102,7 @@ func _run() -> void:
 	_check_real_player_ball_snapshot()
 	await _check_socket_target()
 	await _check_parks()
+	_check_teardown()
 	_check_fittings()
 	for rate in [60, 90, 120]:
 		_check_cast(rate)
@@ -129,9 +139,15 @@ func _check_parks() -> void:
 		events.stage_entered.emit(1, false)
 		var post := ParkRecipes.place_anchor_field(row, rows, Callable(), [], ParkRecipes.ANCHOR_PITCH_M, PackedVector2Array([point]))
 		await physics_frame
-		var posts := post.get_node("Posts") as MultiMeshInstance3D
-		var bounds := posts.multimesh.mesh.get_aabb()
-		var peak := posts.global_transform * posts.multimesh.get_instance_transform(0) * (bounds.get_center() + Vector3.UP * bounds.size.y * 0.5)
+		# A field draws its posts as one batch, or as the plants its recipe names.
+		var posts := post.get_node_or_null("Posts") as MultiMeshInstance3D
+		var stand: Node3D = posts if posts != null else post.get_node("Flora")
+		var peak: Vector3
+		if posts == null:
+			peak = stand.crowns()[0]
+		else:
+			var bounds := posts.multimesh.mesh.get_aabb()
+			peak = posts.global_transform * posts.multimesh.get_instance_transform(0) * (bounds.get_center() + Vector3.UP * bounds.size.y * 0.5)
 		stub.kit.aim = Augments.no_aim()
 		stub.pos = peak + Vector3.UP * 67.0
 		sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
@@ -180,7 +196,7 @@ func _check_parks() -> void:
 			stub.pos = peak + Vector3.UP * 67.0
 			sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
 			var shown := signals.multimesh.visible_instance_count
-			posts.free()
+			stand.free()
 			sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
 			t.eq("%s a freed post batch drops its signals" % park, [shown, signals.multimesh.visible_instance_count], [1, 0])
 		events.stage_content_cleared.emit("test")
@@ -188,10 +204,105 @@ func _check_parks() -> void:
 		t.eq("%s unload retires sockets despite stale aim" % park, sockets.get_child_count(), 0)
 		stub.kit.drop_line()
 		post.free()
+	await _check_planted(rows, sockets, events, stub)
 	stub.free()
 	sockets.free()
 	rows.free()
 	events.free()
+
+
+# Every field drawn as plants, whole: a vane pair over each crown, and none over a plant the ball has broken.
+func _check_planted(rows: Node, sockets: Node3D, events, stub) -> void:
+	var seen := 0
+	for spec in ParkDefs.PARKS:
+		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % spec.map))
+		for row: Dictionary in data.park_rows:
+			if row.element != "anchor_field" or not ParkRecipes.ROWS.get(row.recipe, {}).has("plants"):
+				continue
+			var park := "%s/%s" % [spec.map, row.id]
+			events.stage_entered.emit(1, false)
+			var post := ParkRecipes.place_anchor_field(row, rows)
+			await physics_frame
+			var stand := post.get_node_or_null("Flora")
+			if stand == null:		# a dense field is a batch, asked above
+				post.free()
+				continue
+			seen += 1
+			var crowns: PackedVector3Array = stand.crowns()
+			t.eq("%s every planted post has a crown" % park, crowns.size(), int(post.get_meta("anchor_posts")))
+			# Beside the first crown, high enough to be clear of all of them.
+			stub.kit.aim = Augments.no_aim()
+			stub.pos = crowns[0] + Vector3.UP * 20.0
+			sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
+			var near := Array(crowns).filter(func(top: Vector3) -> bool: return stub.pos.distance_to(top) <= GrappleSockets.SIGNAL_SHOW).size()
+			t.eq("%s one vane pair per crown in reach" % park, _vanes(sockets), near)
+			# Planted fault: the ball takes the first plant down to a stump, and the guard must see one crown fewer.
+			var height := crowns[0].y
+			while stand.roll_through(Vector3(crowns[0].x, height, crowns[0].z), 1.0, Vector3(12.0, 0.0, 0.0)).is_empty() and height > crowns[0].y - 15.0:
+				height -= 0.5
+			sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
+			t.eq("%s a broken post wears no vanes" % park, [stand.crowns().size(), _vanes(sockets)], [crowns.size() - 1, near - 1])
+			events.stage_content_cleared.emit("test")
+			sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
+			post.free()
+	t.check("the parks supply planted fields", seen > 0)
+
+
+func _vanes(sockets: Node3D) -> int:
+	var signals := sockets.get_node_or_null("PerchSignals") as MultiMeshInstance3D
+	return 0 if signals == null else signals.multimesh.visible_instance_count
+
+
+# Whatever leaves the rows while the sockets listen, a mount or a plain Node, raises no error and leaves no signal.
+func _check_teardown() -> void:
+	var rows := SocketRows.new()
+	root.add_child(rows)
+	var sockets := GrappleSockets.new()
+	root.add_child(sockets)
+	var events := GameEvents.new()
+	sockets.setup(rows, events)
+	events.stage_entered.emit(1, false)
+	var stub := StubPlayer.new()
+	stub.setup_class(_class_by_id("runner_gunner"))
+	stub.kit.aim = Augments.no_aim()
+	var log := ErrorLog.new()
+	OS.add_logger(log)
+	for stepped in [false, true]:
+		var mounts: Array[Node] = [Node3D.new(), _post_mount(), _post_mount(), Node.new()]
+		for mount in mounts:
+			rows.add_child(mount)
+		if stepped:
+			sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
+		for mount in mounts:
+			mount.free()
+		sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
+		var when := "after a step" if stepped else "before the first step"
+		t.eq("mounts freed %s raise no error" % when, log.errors, [])
+		var signals := sockets.get_node_or_null("PerchSignals") as MultiMeshInstance3D
+		t.check("mounts freed %s leave no signal behind" % when, signals == null or signals.multimesh.visible_instance_count == 0)
+	OS.remove_logger(log)
+	rows.add_child(_post_mount())
+	sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
+	var lit := sockets.get_node_or_null("PerchSignals") as MultiMeshInstance3D
+	t.check("a post that stands still gets its signal", lit != null and lit.multimesh.visible_instance_count == 1)
+	stub.free()
+	sockets.free()
+	rows.free()
+	events.free()
+
+
+func _post_mount() -> Node3D:
+	var mount := Node3D.new()
+	mount.set_meta("anchor_posts", true)
+	var posts := MultiMeshInstance3D.new()
+	posts.name = "Posts"
+	posts.multimesh = MultiMesh.new()
+	posts.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	posts.multimesh.mesh = BoxMesh.new()
+	posts.multimesh.instance_count = 1
+	posts.multimesh.set_instance_transform(0, Transform3D.IDENTITY)
+	mount.add_child(posts)
+	return mount
 
 
 func _check_fittings() -> void:
@@ -320,6 +431,18 @@ func _check_mobile(rate: int) -> void:
 	view.step(delta)
 	rig.step(delta)
 	t.check("%d Hz no ghost cable on an unhooked landing" % rate, view.pop.visible and not view.cable.visible and not sparks.visible)
+	stub.kit.empty_way = Vector3.FORWARD
+	stub.kit.empty_reach = 46.0
+	stub.kit.empty_age = 0.25
+	view.step(delta)
+	rig.step(delta)
+	var head: Node3D = rig.head_node
+	var size := GrappleRig.size_of(head)
+	var wide := maxf(size.x, size.y) * head.scale.x / view.metres_per_px(head.global_position)
+	# With its jaws open it is wider than the 42 px it has at rest.
+	t.check("%d Hz a hook thrown at nothing is seen at the rope's end" % rate, wide > 34.0 and wide < 60.0 and head.global_position.is_equal_approx(view.cable_tip),
+		"%.1f px wide, %.1f m out" % [wide, view.cable_tip.distance_to(stub.shown_position())])
+	stub.kit.empty_age = -1.0
 	var start := Vector3(-8, 5, -10)
 	var finish := Vector3(8, 5, -10)
 	var chord := {"from": start, "to": finish, "width": 2.0, "color": Palette.TURQUOISE, "tick": 0.15, "period": 0.25}

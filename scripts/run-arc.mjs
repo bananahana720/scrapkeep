@@ -1,0 +1,67 @@
+#!/usr/bin/env node
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { once } from "node:events";
+import path from "node:path";
+import { isMain } from "./lib/cli.mjs";
+import { copySave, launch, savePath, userDir } from "./lib/play-runtime.mjs";
+import { settleState } from "./lib/run-state.mjs";
+
+const usage = `Usage: node scripts/run-arc.mjs <new folder> [--policy=skipper] [--seed=1] [--save=<folder>] [--minutes=90] [--self-play-...]
+The self-play bot plays the default game without a window. <folder>/arc.ndjson gets one row a second: health, armour, speed, machines near, words on screen. <folder>/play.log gets the bot's own words.`;
+
+export function plan(argv) {
+  const [folder, ...rest] = argv;
+  if (!folder || folder.startsWith("--")) throw new Error(usage);
+  const own = Object.fromEntries(
+    rest
+      .filter((a) => /^--(policy|seed|save|minutes)=./.test(a))
+      .map((a) => [a.slice(2, a.indexOf("=")), a.slice(a.indexOf("=") + 1)]),
+  );
+  const passed = rest.filter((a) => !/^--(policy|seed|save|minutes)=/.test(a));
+  const unknown = passed.filter((a) => !a.startsWith("--self-play-"));
+  if (unknown.length) throw new Error(`Unknown argument ${unknown[0]}`);
+  const minutes = Number(own.minutes ?? 90);
+  if (!(minutes > 0)) throw new Error("--minutes wants a number above 0");
+  const out = path.resolve(folder);
+  const game = [
+    "--self-play",
+    `--self-play-policy=${own.policy ?? "skipper"}`,
+    `--self-play-seed=${own.seed ?? 1}`,
+    `--self-play-arc=${path.join(out, "arc.ndjson")}`,
+    "--self-play-save=arc",
+    ...(own.save ? ["--self-play-continue=1"] : []),
+    ...(passed.some((a) => a.startsWith("--self-play-until=")) ? [] : ["--self-play-until=win"]),
+    ...passed,
+  ];
+  return { out, save: own.save, minutes, game };
+}
+
+async function main(argv) {
+  const { out, save, minutes, game } = plan(argv);
+  if (existsSync(out)) throw new Error(`${out} exists; name a new folder`);
+  mkdirSync(out, { recursive: true });
+  if (save) copySave(savePath(save), path.join(userDir(out), "self-play-arc"));
+  const child = launch(out, { game, engine: ["--fixed-fps", "90"], headless: true });
+  const stop = () => process.kill(-child.pid, "SIGTERM");
+  const clock = setTimeout(stop, minutes * 60_000);
+  process.once("SIGINT", stop);
+  process.once("SIGTERM", stop);
+  const [code] = await once(child, "exit");
+  clearTimeout(clock);
+  const said = readFileSync(path.join(out, "play.log"), "utf8").split("\n");
+  console.log(
+    said
+      .filter((line) => line.startsWith("self-play:"))
+      .slice(-2)
+      .join("\n"),
+  );
+  const stuck = said.some((line) => /^self-play: (menus )?stalled/.test(line));
+  settleState(path.join(out, "state"), { ok: code === 0 && !stuck, text: said.join("\n") });
+  console.log(`exit ${code}, rows in ${path.join(out, "arc.ndjson")}`);
+}
+
+if (isMain(import.meta.url))
+  main(process.argv.slice(2)).catch((error) => {
+    console.error(error.message);
+    process.exitCode = 1;
+  });

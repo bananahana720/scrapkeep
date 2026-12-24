@@ -169,7 +169,29 @@ def _add_hanger(ext_obj):
         tab = gbox_rot(p, "hot_steel", (0.28, 0.24, 0.90), (5.40 + side * 2.34, -2.38, 0.0), (0, 0, 0), pc.C_PUMP_IRON_DK)
         _paint_arm_iron(p, tab, pc.C_PUMP_IRON_DK)
 
+    _add_shield(p)
     return pc.finish_pump(p, (5.40, 0.0, 0.0), parent=ext_obj)
+
+
+def _add_shield(p):
+    # A dark round shield behind the yellow ring. Ring on dark on cream reads as an eye from 40 m,
+    # and as a thin edge once the hanger has turned away.
+    centre = (5.40, -2.50, -0.62)
+    turn = (math.pi * 0.5, 0.0, 0.0)
+    disc = gpipe_shell(p, "hot_steel", [
+        (0.05, -0.10), (2.62, -0.10), (2.78, 0.02), (2.78, 0.16), (2.62, 0.20), (2.50, 0.08), (0.05, 0.08),
+    ], segs=40, loc_g=centre, rot_g=turn, color=pc.C_OIL)
+    p.paint(disc, "hot_steel", mix3(pc.C_OIL, pc.C_PUMP_IRON_DK, 0.35))
+    hub = gpipe_shell(p, "hot_steel", [
+        (0.05, 0.06), (0.62, 0.06), (0.52, 0.34), (0.05, 0.42),
+    ], segs=20, loc_g=centre, rot_g=turn, color=pc.C_IRON_WORN)
+    p.paint(hub, "hot_steel", pc.C_IRON_WORN)
+    for k in range(6):
+        a = math.tau * k / 6.0
+        x, y = math.cos(a), math.sin(a)
+        arm = gbeam(p, "hot_steel", (5.40 + x * 0.55, -2.50 + y * 0.55, -0.56),
+                    (5.40 + x * 2.52, -2.50 + y * 2.52, -0.56), 0.13, pc.C_PUMP_IRON_DK)
+        _paint_arm_iron(p, arm, pc.C_PUMP_IRON_DK)
 
 
 def build():

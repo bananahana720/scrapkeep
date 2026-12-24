@@ -256,6 +256,39 @@
    "exception_why": "Uses all 4 Highdraft material slots (canvas, deck, rope, bronze)."
   },
   {
+   "id": "hd_deck_corner",
+   "path": "res://assets/models/world_three/hd_deck_corner.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_cloth.gd (World 3 boards over the corners of a hole in a deck)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_deck_corner.py",
+    "note": "Mitred ash boards along the slant of a hole's corner, held by two iron straps. Fits between two hd_deck_edge pieces."
+   }
+  },
+  {
+   "id": "hd_deck_back",
+   "path": "res://assets/models/world_three/hd_deck_back.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_cloth.gd (World 3 boards behind the planks along a hole in a deck)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_deck_back.py",
+    "note": "Two rows of ash boards behind an hd_deck_edge, in line with the backs of two hd_deck_corner pieces."
+   }
+  },
+  {
+   "id": "hd_net_ring",
+   "path": "res://assets/models/world_three/hd_net_ring.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/lid_net.gd (World 3 rings a net over a hole is tied to)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_net_ring.py",
+    "note": "Forged eye on a small bolted plate."
+   }
+  },
+  {
    "id": "hd_canvas_apron",
    "path": "res://assets/models/world_three/hd_canvas_apron.glb",
    "class": "park_large",

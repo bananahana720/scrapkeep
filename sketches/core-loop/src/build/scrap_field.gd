@@ -471,6 +471,25 @@ func lay_trail(terrain, trail: Dictionary) -> void:
 	_sync_multimeshes()
 
 
+# Takes what the stage laid within reach of a place, before it is named: something else is to be looked at there.
+func keep_clear(at: Vector2, reach: float) -> void:
+	_batch_depth += 1
+	for item in _items.duplicate():
+		if Vector2(item.position.x, item.position.z).distance_to(at) < reach:
+			_take_away(item)
+	_batch_depth -= 1
+	_sync_multimeshes()
+
+
+func _take_away(item) -> void:
+	_forget(item)
+	_spatial_remove(item)
+	_items_remove(item)
+	if item is PickupItem:
+		_bucket_remove(item)
+	_recycle(item)
+
+
 # Names what the stage laid out, each piece by the spot it lies on, and takes away what was picked up before.
 func note_laid(gone: Array) -> void:
 	_laid.clear()
@@ -483,12 +502,7 @@ func note_laid(gone: Array) -> void:
 		var spot := "%d_%d" % [roundi(item.position.x * 10.0), roundi(item.position.z * 10.0)]
 		_laid[item] = spot
 		if before.has(spot):
-			_forget(item)
-			_spatial_remove(item)
-			_items_remove(item)
-			if item is PickupItem:
-				_bucket_remove(item)
-			_recycle(item)
+			_take_away(item)
 	_batch_depth -= 1
 	_sync_multimeshes()
 

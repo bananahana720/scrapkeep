@@ -123,6 +123,9 @@ func dress(kind: String, spec: Dictionary) -> Dictionary:
 	out["kind"] = kind
 	out["holds"] = holds
 	out["fleet"] = self
+	var clear: Dictionary = combat.clear_ground(kind)
+	if not clear.is_empty():
+		out["clear_ground"] = clear
 	if PLATING_SCALE.has(kind):
 		var stage: int = ctx.flow.stage()
 		out["plating"] = float(roundi(PLATING_SCALE[kind] * float(combat.warden_spec(stage)["plating"])))

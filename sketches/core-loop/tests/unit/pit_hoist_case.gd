@@ -4,6 +4,7 @@ extends RefCounted
 # count, a guarded skip barely gives, the machine walks its phases, and every tick rate gives the same fight.
 
 const Hoist := preload("res://src/combat/pit_hoist.gd")
+const Look := preload("res://src/combat/pit_hoist_look.gd")
 
 const RATES := [60, 90, 120]
 const HEFT := 3.0
@@ -12,12 +13,15 @@ const SLAM := 46.0
 
 func run(t) -> void:
 	_opposite(t)
+	_change_skips(t)
 	_weight_and_speed(t)
 	_guarded(t)
 	_adds_up(t)
 	_phases(t)
 	_nudge(t)
+	_window(t)
 	_rates(t)
+	_sign(t)
 
 
 func _run(hoist: Hoist, seconds: float, hz := 90) -> Array:
@@ -55,6 +59,22 @@ func _opposite(t) -> void:
 			wrong += int(signf(up) != signf(down) or absf(down / up - Hoist.SKIP_DROP / Hoist.LEVEL) > 0.001)
 	t.check("the struck skip pays out exactly as the cage rises, and winds in as it sinks", wrong == 0 and moved > 60, "%d of %d ticks wrong" % [wrong, moved])
 	t.eq("the other skip stays up", hoist.drops[1], 0.0)
+
+
+# A partial lift can still be hanging when the other skip takes the rope.
+func _change_skips(t) -> void:
+	for hz: int in RATES:
+		var hoist := Hoist.new(2)
+		hoist.strike(0, 22.0, HEFT)
+		_run(hoist, 0.8, hz)
+		hoist.strike(1, SLAM, HEFT)
+		var fastest := 0.0
+		for tick in hz:
+			var before := hoist.drops[1]
+			hoist.step(1.0 / hz)
+			fastest = maxf(fastest, absf(hoist.drops[1] - before) * hz)
+		t.check("the second skip takes the load without jumping at %d Hz" % hz,
+			fastest <= 15.001 and hoist.drops[1] == Hoist.SKIP_DROP and hoist.is_open(), "%.2f m/s" % fastest)
 
 
 func _weight_and_speed(t) -> void:
@@ -108,6 +128,26 @@ func _nudge(t) -> void:
 	t.check("and the player sees it rise", hoist.height > 2.0, "%.2f m" % hoist.height)
 
 
+# The window's clock waits for the ball to move, three seconds after the blow at most.
+func _window(t) -> void:
+	for hz: int in RATES:
+		var still := Hoist.new(2)
+		still.strike(0, SLAM, HEFT)
+		var seen := _run(still, 12.0, hz)
+		var away := Hoist.new(2)
+		away.strike(0, SLAM, HEFT)
+		var opened := _run(away, 1.5, hz)
+		var open: float = away.open_left
+		away.release()
+		var after := _run(away, 9.0, hz)
+		var sank := float(seen.filter(func(e): return e[0] == Hoist.SANK)[0][1])
+		var released := float(after.filter(func(e): return e[0] == Hoist.SANK)[0][1])
+		t.check("a ball that has not moved gets the whole window three seconds after the blow, at %d Hz" % hz,
+			absf(sank - (Hoist.HOLD_MOST + open)) <= 0.05, "shut %.3f s after the blow, window %.2f s" % [sank, open])
+		t.check("a moving ball starts the window at once, at %d Hz" % hz,
+			opened.any(func(e): return e[0] == Hoist.ARRIVED) and absf(released - open) <= 0.05, "shut %.3f s after release" % released)
+
+
 func _rates(t) -> void:
 	var logs := []
 	for hz: int in RATES:
@@ -130,3 +170,11 @@ func _rates(t) -> void:
 				same = same and logs[k][i][0] == logs[1][i][0]
 				worst = maxf(worst, absf(logs[k][i][1] - logs[1][i][1]))
 		t.check("%d Hz plays the same fight as 90 Hz" % RATES[k], same and logs[1].size() == 8 and worst <= 2.0 / 60.0, "%d events, worst %.3f s apart" % [logs[k].size(), worst])
+
+
+func _sign(t) -> void:
+	var paint := Look.ore_warning().surface_get_material(0) as BaseMaterial3D
+	t.check("the sign over falling ore is gone right before the lens and whole across the yard",
+		paint.distance_fade_mode != BaseMaterial3D.DISTANCE_FADE_DISABLED
+		and paint.distance_fade_min_distance >= 4.0 and paint.distance_fade_max_distance <= 12.0,
+		"%.1f to %.1f m" % [paint.distance_fade_min_distance, paint.distance_fade_max_distance])

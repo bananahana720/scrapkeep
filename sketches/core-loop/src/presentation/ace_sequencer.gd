@@ -3,6 +3,7 @@ extends RefCounted
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const TuneMoments := preload("res://src/presentation/tune_moments.gd")
 const DeckMoves := preload("res://src/presentation/deck_moves.gd")
+const WardenMusic := preload("res://src/presentation/warden_music.gd")
 
 
 const RATE := 44100
@@ -26,6 +27,7 @@ const GUARD_LOOSE := 50.0
 const ULTIMATE_STEP := 0.4
 const DRUMS_IN_SPEED := 0.25
 const DRUMS_FULL_SPEED := 0.5
+const FILL_LEAST_MS := 120.0
 const LEAD_FLOOR := 0.5
 const LEAD_RETURN := ["return", "home"]
 const LEAD_WHOLE := ["open", "drop"]
@@ -68,6 +70,20 @@ class Voice:
 	var pump_step := 0.0
 	var effective_gain := 0.0
 	var cleared := false
+	# A guest from another pack (warden_music.gd): its own gain row. Empty for the band's stems.
+	var guest := {}
+	var ringing := false
+	# A level the voice moves to by itself, on top of its gain: the section's build, not the mix.
+	var swell := 1.0
+	var swell_to := 1.0
+	var swell_step := 0.0
+	var swell_wait := 0
+
+	func swell_by(span: int) -> void:
+		var held := mini(swell_wait, span)
+		swell_wait -= held
+		if swell != swell_to:
+			swell = move_toward(swell, swell_to, swell_step * (span - held))
 
 
 class Shot:
@@ -88,6 +104,12 @@ var flat := false
 # point. 0 when the clip loops from where it starts. A layered pack's build is a section of its own.
 var build_frames := 0
 var manifest_source := ""
+# The rise and fall of this band's Warden fight, and the clips its guests play, by "pack/clip".
+var form := {}
+var guest_clips := {}
+var guests_opened := 0
+# The band comes back into a fight that already runs: no second entrance.
+var resumed := false
 var clips := {}
 var sections := {}
 var streams := {}
@@ -109,6 +131,8 @@ var misses := 0
 var render_usec := 0
 var trims := {}
 var trim_epoch := 0
+# How much of a part is left once it has left the band. No trim, no new section and no mixing move brings it back.
+var remains := {}
 var _pump_depths := {}
 var shots: Array = []
 var sweep := 0.0
@@ -214,8 +238,39 @@ func _init(manifest_path := MANIFEST, sidecar_dir := "") -> void:
 			streams[file] = stream
 			clip["paths"] = clip.get("paths", {})
 			clip["paths"][stem] = file
+	form = WardenMusic.row(String(manifest.get("theme", "")))
+	_read_guests(kept, sidecar_dir)
 	_keep(path, streams)
 	_report()
+
+
+# A guest whose pack is not on disk stays away; the band plays without it.
+func _read_guests(kept: Dictionary, sidecar_dir: String) -> void:
+	for guest: Dictionary in WardenMusic.cast(form):
+		var pack := String(guest["pack"])
+		var id := "%s/%s" % [pack, guest["clip"]]
+		var path := resolve_manifest("res://assets/music_ace/%s/manifest.json" % pack, sidecar_dir)
+		if path == "":
+			continue
+		var clip: Dictionary = guest_clips.get(id, {})
+		if clip.is_empty():
+			var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
+			clip = parsed.get("clips", {}).get(guest["clip"], {}) if parsed is Dictionary else {}
+			if clip.is_empty():
+				continue
+			clip["paths"] = {}
+		var stem := String(guest["stem"])
+		var file := MusicRows.stem_file(path, String(clip["files"][stem]))
+		var stream: AudioStreamOggVorbis = streams.get(file, kept.get(file))
+		if stream == null and FileAccess.file_exists(file):
+			stream = AudioStreamOggVorbis.load_from_file(file)
+			if stream != null:
+				stream.loop = bool(clip["loop"])
+				stream.loop_offset = float(clip["loop_offset"]) / RATE
+		if stream != null:
+			streams[file] = stream
+			clip["paths"][stem] = file
+			guest_clips[id] = clip
 
 
 # The build_frames of the pack at manifest_path, read from its manifest without loading the pack.
@@ -292,7 +347,8 @@ func sound_from() -> int:
 
 # A flat pack starts on its loop body, past its written build; with_build plays the build once
 # first.
-func start_level(at: int, fight := false, with_build := false) -> void:
+func start_level(at: int, fight := false, with_build := false, back_in_fight := false) -> void:
+	resumed = back_in_fight
 	var faded := _cancel_pending(STOP_RAMP)
 	actions.clear()
 	var earliest := clock
@@ -306,6 +362,7 @@ func start_level(at: int, fight := false, with_build := false) -> void:
 		earliest = clock + _ramp_frames(float(manifest.get("join_ms", 10.0)))
 	section = ""
 	trims = {}
+	remains = {}
 	trim_epoch += 1
 	sweep = 0.0
 	cancel_shots("", STOP_RAMP)
@@ -330,12 +387,14 @@ func stop(ramp := STOP_RAMP) -> void:
 	actions.clear()
 	mode = "off"
 	_release_held(ramp)
+	_end_ring(ramp)
 	for v: Voice in voices:
 		_ramp_to(v, 0.0, ramp)
 		fading.append(v)
 	voices.clear()
 	section = ""
 	trims = {}
+	remains = {}
 	trim_epoch += 1
 	sweep = 0.0
 	cancel_shots("", ramp)
@@ -425,6 +484,22 @@ func invalidate_trims(ramp := STOP_RAMP) -> void:
 		_add({"at": clock, "type": "trim", "trims": {}, "frames": maxi(ramp, 1), "sweep": 0.0, "epoch": -1})
 
 
+# From `at` on only these shares of these parts are left.
+func leave_at(at: int, shares: Dictionary, frames: int) -> void:
+	_add({"at": maxi(at, clock), "type": "leave", "remains": shares.duplicate(), "frames": maxi(frames, 1)})
+
+
+# Every part that has left or is about to is back, and whole.
+func come_back(ramp: int) -> void:
+	actions = actions.filter(func(a: Dictionary) -> bool: return a.get("type") != "leave")
+	invalidate_trims(ramp)
+	leave_at(clock, {}, ramp)
+
+
+func is_leaving() -> bool:
+	return not remains.is_empty() or actions.any(func(a: Dictionary) -> bool: return a.get("type") == "leave" and not a["remains"].is_empty())
+
+
 func set_pump(depth_by_section: Dictionary) -> void:
 	if depth_by_section == _pump_depths:
 		return
@@ -500,7 +575,7 @@ func _sweep_to(depth: float, frames: int) -> void:
 	var reach := mode != "piece" and not live in PROTECTED and not live in LEAD_WHOLE
 	for v: Voice in voices:
 		var row: Dictionary = gains.get(v.stem, {})
-		if row.get("lowpass_hz") != null:
+		if row.get("lowpass_hz") != null or not v.guest.is_empty():
 			continue
 		var want := depth if reach else 0.0
 		if want > 0.0 and v.wet <= 0.0 and v.wet_target <= 0.0:
@@ -511,20 +586,30 @@ func _sweep_to(depth: float, frames: int) -> void:
 		v.wet_step = maxf(absf(want - v.wet), 0.000001) / maxf(frames, 1)
 
 
+func _trim_all(stems: Array, frames: int) -> void:
+	var begun := bool(pending.get("begun", false))
+	var live := String(pending["section"]) if begun else section
+	if live != "":
+		_trim_voices(voices, live, stems, frames)
+	if not pending.is_empty() and not begun:
+		_trim_voices(pending["voices"], String(pending["section"]), stems, int(pending["ramp"]))
+
+
 func _trim_voices(list: Array, name: String, stems: Array, frames: int) -> void:
 	var gains := _profile(name)
 	for v: Voice in list:
 		if v.stem in stems and gains.has(v.stem):
-			var g := _gain_of(gains[v.stem], v.stem, name)
+			var g := _gain_of(_gain_row(v, gains), v.stem, name)
 			if not is_equal_approx(g, v.target):
 				_ramp_to(v, g, frames)
 
 
 func trim_of(stem: String, at := "") -> float:
 	var name := section if at == "" else at
+	var share := float(remains.get(stem, 1.0))
 	if mode == "piece" or name in PROTECTED or name in LEAD_WHOLE:
-		return 1.0
-	return clampf(float(trims.get(stem, 1.0)), 0.0, 1.0)
+		return share
+	return share * clampf(float(trims.get(stem, 1.0)), 0.0, 1.0)
 
 
 func set_pressure(value: float) -> void:
@@ -617,6 +702,7 @@ func commit_warden() -> void:
 	if flat or mode != "level":
 		return
 	mode = "warden"
+	resumed = false
 	_cancel_pending(GAP_RAMP, true)
 	_schedule("pivot", _landing("pivot", false))
 
@@ -659,7 +745,9 @@ func drop_now() -> int:
 		_ramp_to(v, 0.0, GAP_RAMP)
 		fading.append(v)
 	voices.clear()
+	_end_ring(GAP_RAMP)
 	events_log.append(["gap", clock, section])
+	_open_fill(at)
 	_schedule("drop", at)
 	return at
 
@@ -810,8 +898,9 @@ func render(n: int) -> PackedVector2Array:
 			fading.erase(faded)
 			continue
 		if ended != null:
-			misses += 1
-			events_log.append(["miss", clock, ended.stem])
+			if ended.guest.is_empty():
+				misses += 1
+				events_log.append(["miss", clock, ended.stem])
 			voices.erase(ended)
 			continue
 		if pump_on and grid_beat > 0:
@@ -883,8 +972,9 @@ func step_native(n: int) -> void:
 			fading.erase(faded)
 			continue
 		if ended != null:
-			misses += 1
-			events_log.append(["miss", clock, ended.stem])
+			if ended.guest.is_empty():
+				misses += 1
+				events_log.append(["miss", clock, ended.stem])
 			voices.erase(ended)
 			continue
 		if pump_on and grid_beat > 0:
@@ -935,6 +1025,7 @@ func _step_mix_native(span: int) -> void:
 	_advance_voices(span)
 	for list in [voices, fading]:
 		for v: Voice in list:
+			v.swell_by(span)
 			v.gain = move_toward(v.gain, v.target, v.step * span)
 			if absf(v.gain - v.target) < 1e-9:
 				v.gain = v.target
@@ -949,6 +1040,7 @@ func _step_mix_native(span: int) -> void:
 				v.effective_gain = v.gain * l1 * (1.0 - v.pump_depth * pump_s1)
 			else:
 				v.effective_gain = v.gain * l1
+			v.effective_gain *= v.swell
 	for s: Shot in shots:
 		if s.at > clock:
 			continue
@@ -969,6 +1061,8 @@ func _advance_voices(span: int) -> void:
 		v.pos += span
 		if v.loop and v.pos >= v.count:
 			v.pos = v.loop_offset + (v.pos - v.count)
+			if not v.guest.is_empty():
+				continue
 			wrapped_at = clock + span - (v.pos - v.loop_offset)
 			move = posmod(v.count - v.loop_offset, grid_bar)
 	for v: Voice in fading:
@@ -1008,6 +1102,8 @@ func _mix(at: int, span: int) -> void:
 			if got.size() != span:
 				short_reads += 1
 				got.resize(span)
+			var sw0 := v.swell
+			v.swell_by(span)
 			var g0 := v.gain
 			v.gain = move_toward(v.gain, v.target, v.step * span)
 			if absf(v.gain - v.target) < 1e-9:
@@ -1025,11 +1121,11 @@ func _mix(at: int, span: int) -> void:
 				_lowpass(got, v, w0)
 			heard.append(got)
 			if pump_on and (pd0 > 0.0 or v.pump_depth > 0.0):
-				starts.append(g0 * l0 * (1.0 - pd0 * pump_s0))
-				ends.append(v.gain * l1 * (1.0 - v.pump_depth * pump_s1))
+				starts.append(g0 * sw0 * l0 * (1.0 - pd0 * pump_s0))
+				ends.append(v.gain * v.swell * l1 * (1.0 - v.pump_depth * pump_s1))
 			else:
-				starts.append(g0 * l0)
-				ends.append(v.gain * l1)
+				starts.append(g0 * sw0 * l0)
+				ends.append(v.gain * v.swell * l1)
 			var last := starts.size() - 1
 			plain = plain and starts[last] == ends[last] and starts[last] == starts[0]
 	if heard.is_empty():
@@ -1241,13 +1337,99 @@ func _schedule(name: String, at: int, join_from_edge := false, past_build := fal
 	if name == "pivot" and section != "" and String(sections[section]["clip"]) in SHELF_CLIPS:
 		_clear_harmony(at)
 	var fresh: Array = []
+	var guests := _open_guests(name, clip, entry, at, begin, ramp)
 	var gains := _profile(name)
-	for stem in stems:
-		fresh.append(_open(clip, stem, entry - (at - begin), gains[stem], ramp, name))
+	if guests.is_empty() or row["profile"] != "breath":
+		var swells := WardenMusic.swells(form, name, section, resumed)
+		for stem in stems:
+			var v := _open(clip, stem, entry - (at - begin), gains[stem], ramp, name)
+			if swells.has(stem):
+				_swell(v, swells[stem], int(clip["bar"]), at - begin)
+			fresh.append(v)
+	fresh.append_array(guests)
 	_serial += 1
 	pending = {"section": name, "at": at, "begin": begin, "ramp": ramp, "entry": entry, "voices": fresh, "serial": _serial}
 	_add({"at": begin, "type": "begin", "serial": _serial})
 	_add({"at": at, "type": "commit", "serial": _serial})
+
+
+# The section's guests, each on the section's own bar where its tempo is the same. In the hard breath
+# they sing in the band's place.
+func _open_guests(name: String, clip: Dictionary, entry: int, at: int, begin: int, ramp: int) -> Array:
+	var fresh: Array = []
+	if sections[name]["profile"] == "breath" and breath != "hard":
+		return fresh
+	for guest: Dictionary in WardenMusic.guests(form, name):
+		var other := _guest_clip(guest)
+		if other.is_empty():
+			continue
+		var bar := int(other["bar"])
+		var from := int(other["entry"]) + int(float(guest.get("start_bar", 0.0)) * bar)
+		if int(other["beat"]) == int(clip["beat"]) and not guest.has("on_entry"):
+			from += posmod(entry - downbeat(clip), bar)
+		from = _carried_on(streams[other["paths"][guest["stem"]]], from, at)
+		var late := int(float(guest.get("late_ms", 0.0)) * RATE / 1000.0)
+		var v := _open(other, guest["stem"], from - (at - begin) - late, guest, ramp, name)
+		opened -= 1
+		guests_opened += 1
+		_swell(v, guest, int(clip["bar"]), at - begin)
+		fresh.append(v)
+	return fresh
+
+
+func _guest_clip(guest: Dictionary) -> Dictionary:
+	var clip: Dictionary = guest_clips.get("%s/%s" % [guest["pack"], guest["clip"]], {})
+	return clip if clip.get("paths", {}).has(guest["stem"]) else {}
+
+
+# The drum fill from a landed hit up to the drop at the frame at. It is as long as that wait, never
+# the other way round, and too short a wait has none.
+func _open_fill(at: int) -> void:
+	var guest: Dictionary = form.get("fill", {})
+	var clip := _guest_clip(guest) if not guest.is_empty() else {}
+	if clip.is_empty() or at - clock < _ramp_frames(FILL_LEAST_MS):
+		return
+	var end := int(clip["entry"]) + int(float(guest["end_bar"]) * int(clip["bar"]))
+	var v := _open(clip, guest["stem"], end - (at - clock), guest, GAP_RAMP, "drop")
+	opened -= 1
+	guests_opened += 1
+	v.loop = false
+	v.exit = end
+	v.ringing = true
+	fading.append(v)
+
+
+# A guest that already plays goes on where it is: its place at the frame at, else from.
+func _carried_on(stream: AudioStreamOggVorbis, from: int, at: int) -> int:
+	for v: Voice in voices:
+		if v.stream == stream and not v.guest.is_empty() and v.loop:
+			var place := v.pos + at - clock
+			return place if place < v.count else v.loop_offset + (place - v.count)
+	return from
+
+
+# Starts the level and the pitch a row moves a voice through, once its section begins.
+func _swell(v: Voice, row: Dictionary, bar: int, lead: int) -> void:
+	if row.has("swell"):
+		var way: Array = row["swell"]
+		v.swell = WardenMusic.level(way[0])
+		v.swell_to = WardenMusic.level(way[1])
+		v.swell_wait = lead + int(float(way[2]) * bar)
+		v.swell_step = maxf(absf(v.swell_to - v.swell), 0.000001) / maxf(float(way[3]) * bar, 1.0)
+	if row.has("open_hz"):
+		v.lp = lowpass_coeffs(float(row["open_hz"]))
+		v.lp_hz = float(row["open_hz"])
+		v.wet = 1.0
+		v.wet_target = 0.0
+		v.wet_step = 1.0 / maxf(float(row["open_bars"]) * bar, 1.0)
+	v.effective_gain *= v.swell
+
+
+# What still rings from before a breath goes with whatever comes next.
+func _end_ring(frames: int) -> void:
+	for v: Voice in fading:
+		if v.ringing and v.gain > v.step * frames:
+			_ramp_to(v, 0.0, frames)
 
 
 func _clear_harmony(at: int) -> void:
@@ -1262,6 +1444,8 @@ func _open(clip: Dictionary, stem: String, from: int, gains: Dictionary, ramp: i
 	var v := Voice.new()
 	v.stem = stem
 	v.section_name = name
+	if gains.has("pack"):
+		v.guest = gains
 	var pd := pump_depth_for(stem, name)
 	v.pump_depth = pd
 	v.pump_target = pd
@@ -1298,13 +1482,25 @@ func _open(clip: Dictionary, stem: String, from: int, gains: Dictionary, ramp: i
 	return v
 
 
+func _gain_row(v: Voice, gains: Dictionary) -> Dictionary:
+	return gains[v.stem] if v.guest.is_empty() else v.guest
+
+
 func _gain_of(stem_row: Dictionary, stem := "", at := "") -> float:
 	var db := float(stem_row["volume_db"])
-	if db <= float(manifest.get("silent_db", -80.0)):
+	var silent := float(manifest.get("silent_db", -80.0))
+	if db <= silent:
 		return 0.0
 	var theme := String(manifest.get("theme", ""))
+	if stem_row.has("pack"):
+		# A guest is there for its section alone; what takes the band's own tune away leaves it be.
+		return db_to_linear(db) * trim_of(stem, at)
 	if stem != "" and STEM_BALANCE_DB.has(theme):
 		db += float((STEM_BALANCE_DB[theme] as Dictionary).get(stem, 0.0))
+	elif not form.is_empty():
+		db += WardenMusic.own_db(form, section if at == "" else at, stem, resumed)
+		if db <= silent:
+			return 0.0
 	return db_to_linear(db) * parameter_gain(stem, at) * trim_of(stem, at)
 
 
@@ -1318,8 +1514,10 @@ func _ramp_to(v: Voice, g: float, frames: int) -> void:
 func _retarget(frames: int) -> void:
 	var gains := _profile(section)
 	for v: Voice in voices:
-		var row: Dictionary = gains[v.stem]
+		var row := _gain_row(v, gains)
 		_ramp_to(v, _gain_of(row, v.stem), frames)
+		if not v.guest.is_empty():
+			continue
 		var hz = row.get("lowpass_hz")
 		var want := 0.0
 		if hz != null:
@@ -1395,7 +1593,7 @@ func _run(action: Dictionary) -> void:
 				var profile := _profile(String(pending.section))
 				for voice: Voice in pending.voices:
 					if voice.stem == "other" or voice.stem == "drums":
-						var gain := _gain_of(profile[voice.stem], voice.stem, String(pending.section))
+						var gain := _gain_of(_gain_row(voice, profile), voice.stem, String(pending.section))
 						if voice.target != gain:
 							_ramp_to(voice, gain, STOP_RAMP)
 			_smooth_momentum(drums_before, chain_before, stripped_before)
@@ -1403,7 +1601,8 @@ func _run(action: Dictionary) -> void:
 				var targets := {}
 				var performing: Array = pending.get("voices", voices) if int(pending.get("begin", -1)) == clock else voices
 				for voice: Voice in performing:
-					targets[voice.stem] = voice.target
+					if voice.guest.is_empty():
+						targets[voice.stem] = voice.target
 				parameter_layer_log.append({"at": clock, "values": parameters.duplicate(), "released": parameter_released,
 					"danger": action.reason if not action.reason in ["ultimate", "speed"] else "", "ultimate": action.reason == "ultimate", "speed": action.reason == "speed",
 					"other_gain": parameter_gain("other"), "targets": targets, "timing": action.timing})
@@ -1412,8 +1611,11 @@ func _run(action: Dictionary) -> void:
 				return
 			pending["begun"] = true
 			var ramp := int(pending["ramp"])
+			_end_ring(ramp)
+			var ring: Dictionary = form.get("ring", {}) if sections[String(pending["section"])]["profile"] == "breath" and breath == "hard" else {}
 			for v: Voice in voices:
-				_ramp_to(v, 0.0, maxi(ramp, 1))
+				v.ringing = v.guest.is_empty() and ring.has(v.stem)
+				_ramp_to(v, 0.0, maxi(int(float(ring[v.stem]) * grid_bar) if v.ringing else ramp, 1))
 				fading.append(v)
 			_release_held(ramp)
 			voices = (pending["voices"] as Array).duplicate()
@@ -1447,17 +1649,13 @@ func _run(action: Dictionary) -> void:
 				return
 			if action.has("sweep"):
 				_sweep_to(0.0, int(action.frames))
-			var stems: Array = trims.keys()
+			var stems: Array = trims.keys() + action.trims.keys()
 			trims = action.trims
-			for stem in trims:
-				if not stem in stems:
-					stems.append(stem)
-			var begun := bool(pending.get("begun", false))
-			var live := String(pending["section"]) if begun else section
-			if live != "":
-				_trim_voices(voices, live, stems, int(action.frames))
-			if not pending.is_empty() and not begun:
-				_trim_voices(pending["voices"], String(pending["section"]), stems, int(pending["ramp"]))
+			_trim_all(stems, int(action.frames))
+		"leave":
+			var stems: Array = remains.keys() + action["remains"].keys()
+			remains = action["remains"]
+			_trim_all(stems, int(action.frames))
 		"stop":
 			stop(int(action["ramp"]))
 		"held":

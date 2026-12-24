@@ -1,0 +1,14 @@
+[
+  "res://assets/textures/traces/far_run_left_colour.png",
+  "res://assets/textures/traces/far_run_right_colour.png",
+  "res://assets/textures/traces/far_start_left_colour.png",
+  "res://assets/textures/traces/far_start_right_colour.png",
+  "res://assets/textures/traces/hard_run_a_colour.png",
+  "res://assets/textures/traces/hard_run_a_surface.png",
+  "res://assets/textures/traces/hard_run_b_colour.png",
+  "res://assets/textures/traces/hard_run_b_surface.png",
+  "res://assets/textures/traces/hard_scratch_colour.png",
+  "res://assets/textures/traces/hard_scratch_surface.png",
+  "res://assets/textures/traces/hard_start_colour.png",
+  "res://assets/textures/traces/hard_start_surface.png"
+]

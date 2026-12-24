@@ -257,18 +257,20 @@ func _check_pit_jaw_secondary(base: Vector3) -> void:
 	pj._rest = 0.0
 	pj._physics_process(DT)
 	var tele = pj.telegraph()
-	_t.check("pit_jaw spring-spit commits PROJECTILE telegraph >= 0.70 s and clenches jaw",
-		tele != null and tele.type == Threat.Type.PROJECTILE and pj.warn_seconds >= 0.70 and pj.clenched,
+	_t.check("pit_jaw spring-spit warns long enough to roll past the marked landing at cruise and clenches jaw",
+		tele != null and tele.type == Threat.Type.PROJECTILE and pj.warn_seconds >= 0.9 and pj.clenched
+		and (pj.warn_seconds - PitJaw.LEAD) * 14.0 > PitJaw.SPIT_RADIUS,
 		"tele=%s warn=%.2f clenched=%s" % [str(tele), pj.warn_seconds, str(pj.clenched)])
 	if tele != null:
 		_t.eq("pit_jaw spring-spit tell uses Palette.HAZARD", Threat.row(tele.type)["color"], Palette.HAZARD)
 	# Slam clenched jaw -> vertical bench-skip cannon launch.
 	_set_player(pj.global_position + Vector3(0.0, 2.0, 0.0), Vector3(8.0, -10.0, 0.0), false, false, SpeedTier.CRUISE)
 	pj.on_struck("slam", "", {})
-	var vy: float = _game.player.body().linear_velocity.y
-	_t.check("slamming clenched pit_jaw fires vertical bench-skip cannon",
-		pj.cannon_launches == 1 and vy >= PitJaw.BENCH_SKIP_LIFT - 0.01 and not pj.clenched,
-		"launches=%d vy=%.2f clenched=%s" % [pj.cannon_launches, vy, str(pj.clenched)])
+	await physics_frame
+	var thrown: Vector3 = _game.player.body().linear_velocity
+	_t.check("slamming clenched pit_jaw throws the ball up and keeps its forward speed",
+		pj.cannon_launches == 1 and thrown.y >= PitJaw.BENCH_SKIP_LIFT - 1.0 and absf(thrown.x - 8.0) <= 0.5 and not pj.clenched,
+		"launches=%d velocity=%s clenched=%s" % [pj.cannon_launches, str(thrown), str(pj.clenched)])
 	if is_instance_valid(pj):
 		pj.free()
 	await physics_frame

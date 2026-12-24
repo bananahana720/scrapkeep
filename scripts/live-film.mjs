@@ -14,8 +14,9 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { copySave, savePath, userDir, launch } from "./lib/play-runtime.mjs";
 import { checkRenderLog } from "./lib/render-errors.mjs";
+import { KEEP_SWITCH, settleState } from "./lib/run-state.mjs";
 import { privateSink } from "./lib/film-sink.mjs";
-import { STALL_SECONDS, stallWatch } from "./lib/film-stall.mjs";
+import { botFinished, STALL_SECONDS, stallWatch } from "./lib/film-stall.mjs";
 import { CORES, enterQueue } from "./lib/queue.mjs";
 
 function gamescopeNode(pid, env) {
@@ -92,7 +93,9 @@ function pipeline(node, sink, film, fps) {
 
 async function record([folder, seconds, ...rest]) {
   if (!folder || folder === "--help") {
-    console.log(`node scripts/live-film.mjs <new folder> <seconds> [--smooth] [--save=folder] [--size=1920x1080] [--fps=60] [--self-play ...]
+    console.log(`node scripts/live-film.mjs <new folder> <seconds> [--smooth] [--save=folder] [--size=1920x1080] [--fps=60] [--keep-state] [--self-play ...]
+A film that ended well removes <new folder>/state. It stays after an error, a stall, a script error or a stop
+by hand, with --keep-state, and when the run continued from --save.
 Live Linux recording includes loading and hitches. Needs gamescope, PipeWire, pactl, GStreamer with nvh264enc, ffmpeg and ffprobe.
 Use --self-play --self-play-keys=1 --self-play-eyes=1 to play from the title. The time limit includes menus.
 A recorder that takes no new picture for ${STALL_SECONDS} s ends the film with an error.
@@ -112,7 +115,9 @@ Omit --save in smooth mode for a fresh run. Save names come from agent-play reac
   const opts = Object.fromEntries(
     rest.filter((a) => /^--(size|fps|save)=/.test(a)).map((a) => a.slice(2).split("=")),
   );
-  const game = rest.filter((a) => a !== "--smooth" && !/^--(size|fps|save)=/.test(a));
+  const game = rest.filter(
+    (a) => !["--smooth", KEEP_SWITCH].includes(a) && !/^--(size|fps|save)=/.test(a),
+  );
   if (game.includes("--save")) throw new Error("Use --save=folder");
   const fps = Number(opts.fps ?? 60);
   if (!Number.isSafeInteger(fps) || fps <= 0) throw new Error("Invalid fps");
@@ -135,6 +140,7 @@ Omit --save in smooth mode for a fresh run. Save names come from agent-play reac
     game.push("--self-play-save=film", "--self-play-continue=1");
   }
   const logPath = path.join(out, "play.log");
+  const state = path.join(out, "state");
   if (smooth) {
     if (fps !== 60) throw new Error("Smooth mode uses 60 fps");
     const film = path.join(out, "play.ogv");
@@ -154,6 +160,7 @@ Omit --save in smooth mode for a fresh run. Save names come from agent-play reac
     if (code !== 0 || !existsSync(film))
       throw new Error("Smooth capture failed. See " + out + "/play.log");
     writeFileSync(path.join(out, "done.txt"), warning + "\n");
+    settleState(state, { logs: [logPath] });
     console.log(film);
     return;
   }
@@ -217,11 +224,7 @@ Omit --save in smooth mode for a fresh run. Save names come from agent-play reac
         reason = "recorder stalled";
         break;
       }
-      if (
-        !ending &&
-        game.includes("--self-play") &&
-        /self-play: (run won|run ended|stalled|menus stalled)/.test(text)
-      )
+      if (!ending && game.includes("--self-play") && botFinished(text, game))
         ending = Date.now() + 75000;
       if (ending && Date.now() >= ending) {
         reason = "self-play complete";
@@ -246,6 +249,8 @@ Omit --save in smooth mode for a fresh run. Save names come from agent-play reac
   const { reportMotion } = await import("./lib/film-motion.mjs");
   await reportMotion(film, logPath, started, fps);
   if (failed) throw failed;
+  const stuck = /self-play: (menus )?stalled/.test(readFileSync(logPath, "utf8"));
+  settleState(state, { ok: !stuck && !reason.startsWith("SIG"), logs: [logPath] });
 }
 record(process.argv.slice(2)).catch((error) => {
   console.error(error.message);

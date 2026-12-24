@@ -1,6 +1,8 @@
 # Scrapkeep
 
-3D physics-rolling roguelite in Godot 4.7.2 + Jolt (`sketches/core-loop/`). Run verification commands to completion in the foreground; get explicit user approval before paid services or deployments.
+3D physics-rolling roguelite in Godot 4.7.2 + Jolt (`sketches/core-loop/`). Get explicit user approval before paid services or deployments.
+
+Every model call re-reads the whole conversation: put independent reads, searches and checks into one. Run checks in the foreground (600000 ms limit); queued jobs go to the background (7200000 ms), then end the turn until they report.
 
 ## Domain judgment
 
@@ -11,12 +13,13 @@
 
 ## Verification map
 
-- `npm run preflight` (under 10 s) — run before you start anything: base of your branch, import cache, memory and `/tmp`, queues, save folders, baked maps, private words.
+- `npm run preflight` (10 s) — run first: branch base, imports, memory, queues, saves, baked maps, private words.
+- `npm run states:clear` — lists private game folders left by failed or old runs; `-- --yes` removes them.
 - `npm run worktree:deps` — link `node_modules` in a fresh worktree (`node scripts/import-stamp.mjs import` for Godot imports).
 - `npm run sketch:lint` — GDScript lint, layer, and word-budget checks.
-- `npm run sketch:load -- --base ORIG_HEAD` — after a merge or a join: every script it changed, and each script using one, still compiles (under 30 s, no import needed; the push check runs it too).
-- `npm run park:bake` — rebuild the baked maps of any park whose layout file or bake tools changed (`sketch:lint` fails while one is stale).
-- `npm run sketch:fast -- --base main --shuffle` — diff-scoped Godot tests, lint, and docs.
+- `npm run sketch:load -- --base ORIG_HEAD` — after a merge: changed scripts and their users compile, no line uses a removed name (30 s, no import).
+- `npm run park:bake` — after a layout or bake tool change (`sketch:lint` fails while a map is stale).
+- `npm run sketch:fast -- --base main --shuffle` — diff-scoped tests, lint, docs.
 - `npm run dev:console -- recipe combat-visual-check` — drawn combat, HUD, and FlashGuard visual check.
 - `npm run gauntlet:eyes` — rendered visual gauntlet across play lanes.
 - `npm run sketch:ui-audit` — UI/playtest finding ledger guard (`npm test` & `npm run check:docs` for Node/docs).

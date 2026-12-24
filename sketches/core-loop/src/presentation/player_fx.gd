@@ -5,9 +5,11 @@ const Relay := preload("res://src/presentation/active_fx_relay.gd")
 const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
 const Palette := preload("res://src/core/palette.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
+const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const Parts := preload("res://src/build/parts.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Density := preload("res://src/presentation/density.gd")
+const DullHit := preload("res://src/presentation/dull_hit.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const DamageNumbers := preload("res://src/presentation/damage_numbers.gd")
@@ -96,7 +98,6 @@ var pose := {}
 var overdrive := false
 var heat := 0.0
 var _evolutions := 0
-var _receiver: Relay
 var _clock := 0.0
 var _warn_frame := -1
 var _warn_rects: Array[Rect2] = []
@@ -162,6 +163,7 @@ func setup(ctx_ref, vfx_ref = null, staged := false) -> void:
 	if staged:
 		await get_tree().process_frame
 	_build_rim()
+	ctx.events.player_died.connect(overdrive_out)
 	_build_rivet_fire()
 	if staged:
 		await get_tree().process_frame
@@ -434,6 +436,8 @@ static func rout_owns_hit(enemy: Node3D) -> bool:
 
 
 func _on_struck(enemy: Node3D, kind: String, _force: float) -> void:
+	if DullHit.futile(ctx, enemy):
+		return
 	_mote_flare = 1.0
 	if kind in LAUNCH_KINDS and _tier() >= SpeedTier.BLAZING and is_instance_valid(enemy) and enemy.is_inside_tree():
 		impact_frame(enemy.global_position, clampf(0.6 + 0.4 * might, 0.0, 1.0))
@@ -464,7 +468,8 @@ func _on_slammed(at: Vector3, strength: float, _flatness: float) -> void:
 		return
 	if might >= 0.25 and not _mote_colors.is_empty():
 		_boon(at + Vector3.UP * 0.4)
-	if might_tier(might) >= 2:
+	# A harpoon smash slams the ground on its way into its target.
+	if might_tier(might) >= 2 and not DullHit.futile(ctx, player.get("smash_landing")):
 		impact_frame(at, clampf(0.5 + 0.5 * might, 0.0, 1.0))
 
 
@@ -472,46 +477,41 @@ static func boon_count(value: float) -> int:
 	return int(round(BOON * clampf(value, 0.0, 1.0)))
 
 
-func _on_smashed(_enemy: Node3D, at: Vector3, speed: float) -> void:
-	if speed >= lerpf(SMASH_FRAME_MPS[0], SMASH_FRAME_MPS[1], might):
+func _on_smashed(enemy: Node3D, at: Vector3, speed: float) -> void:
+	if speed >= lerpf(SMASH_FRAME_MPS[0], SMASH_FRAME_MPS[1], might) and not DullHit.futile(ctx, enemy):
 		impact_frame(at, clampf(0.6 + might * 0.4, 0.0, 1.0))
-
-
-func _receive(target: Node3D, tint: Color) -> void:
-	if reduced_motion or root == null or player == null:
-		return
-	if _receiver == null:
-		_receiver = Relay.new()
-		root.add_child(_receiver)
-	_receiver.burst(target, player.shown_position(), tint, camera.cam if camera != null else null)
 
 
 func _on_pinned(victim: Node3D, _damage: float) -> void:
 	_pin_times.append(_clock)
 	while not _pin_times.is_empty() and _clock - float(_pin_times[0]) > STRIKE_WINDOW_S:
 		_pin_times.pop_front()
-	if _pin_times.size() == STRIKE_PINS and is_instance_valid(victim) and victim.is_inside_tree():
-		_receive(victim, Palette.BRASS)
+	if _pin_times.size() == STRIKE_PINS and is_instance_valid(victim) and victim.is_inside_tree() and not DullHit.futile(ctx, victim):
+		if vfx != null:
+			vfx.twin_ring(victim, Palette.BRASS)
 		impact_frame(victim.global_position, 0.8)
 
 
-func on_beat_hit(enemy: Node3D, _kind: String) -> void:
-	_beat_burst.call_deferred(enemy)
+func on_beat_hit(enemy: Node3D, kind: String) -> void:
+	# Judged now, while the blow is told of, so one that costs nothing does not use up the gap between bursts.
+	if not DullHit.futile(ctx, enemy):
+		_beat_burst.call_deferred(enemy, kind)
 
 
 # Untyped: Godot rejects a freed instance for a typed parameter before is_instance_valid() runs.
-func _beat_burst(enemy) -> void:
+func _beat_burst(enemy, kind: String) -> void:
 	spawned["on_beat"] = spawned.get("on_beat", 0) + 1
-	if not is_instance_valid(enemy) or not enemy.is_inside_tree() or rout_owns_hit(enemy) or _clock - _last_beat < BEAT_GAP_S:
+	# Two rings mean the ball hit in time: a tool or a blast keeps its plain ring, and a kill its stamp.
+	if (not is_instance_valid(enemy) or not enemy.is_inside_tree() or not kind in CONTACT_KINDS or rout_owns_hit(enemy)
+			or (enemy.has_method("is_dead") and enemy.is_dead()) or _clock - _last_beat < BEAT_GAP_S):
 		return
 	_last_beat = _clock
 	spawned["beat_burst"] = spawned.get("beat_burst", 0) + 1
-	_receive(enemy, Palette.ARC)
+	if vfx != null:
+		vfx.twin_ring(enemy)
 
 
 func clear() -> void:
-	if _receiver != null:
-		_receiver.clear()
 	for w in _words:
 		w["t"] = 1.0
 		w["node"].visible = false
@@ -928,6 +928,10 @@ func impact_frame(at: Vector3, strength: float) -> bool:
 		return false
 	if camera == null or camera.cam == null or camera.cam.is_position_behind(at):
 		return false
+	# A blow that bounced off a boss does not flash like one that counted.
+	var boss = ctx.get("boss") if ctx != null else null
+	if boss != null and boss.has_method("holds_flash") and boss.holds_flash(at):
+		return false
 	_last_frame = _clock
 	_frame.fire(camera.cam.unproject_position(at), strength, _rng.randi(), heat_k(might))
 	spawned["impact_frame"] = spawned.get("impact_frame", 0) + 1
@@ -961,7 +965,11 @@ static func _merge_meshes(node: Node, merged: Array) -> void:
 	for child in node.get_children():
 		if child is Node3D and not child.visible:
 			continue
-		if child is VisualInstance3D:
+		if child.has_method("lit_box"):
+			var lit: AABB = child.lit_box()
+			merged[0] = lit.merge(merged[0]) if merged[1] else lit
+			merged[1] = true
+		elif child is VisualInstance3D:
 			var box: AABB = child.get_aabb()
 			if box.size != Vector3.ZERO:
 				var world: AABB = child.global_transform * box
@@ -1406,10 +1414,12 @@ render_mode unshaded, blend_add, depth_draw_never, cull_back;
 uniform vec4 rim : source_color = vec4(1.0, 0.62, 0.24, 1.0);
 uniform vec4 pilot : source_color = vec4(1.0);
 uniform float heat = 0.0;
+// 1 on a hand-built ball: a thin line of the heat colour on the edge, and no veil over the dark wall behind the pilot.
+uniform float tight = 0.0;
 void fragment() {
-	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.65);
-	vec3 hot = mix(rim.rgb, vec3(1.0, 0.98, 0.94), f * f);
-	ALBEDO = mix(hot, pilot.rgb, 0.22 * (1.0 - f)) * (f * 2.45 + 0.06) * heat;
+	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), mix(2.65, 8.0, tight));
+	vec3 hot = mix(rim.rgb, vec3(1.0, 0.98, 0.94), f * f * (1.0 - tight));
+	ALBEDO = mix(hot, pilot.rgb, 0.22 * (1.0 - f)) * (f * mix(2.45, 1.1, tight) + 0.06 * (1.0 - tight)) * heat;
 }
 """
 
@@ -1440,6 +1450,13 @@ func _build_rim() -> void:
 	root.add_child(_rim)
 
 
+# A broken ball does not glow, and nothing would put it out while the world stands still.
+func overdrive_out() -> void:
+	overdrive = false
+	heat = 0.0
+	_rim.visible = false
+
+
 func overdrive_step(speed: float, delta: float) -> bool:
 	var ignited := false
 	if not overdrive and speed >= SOFT_CAP_MPS:
@@ -1468,6 +1485,9 @@ func _draw_overdrive(delta: float) -> void:
 	var show_rim := lit > 0.01
 	if _rim.visible != show_rim:
 		_rim.visible = show_rim
+		var tight := CraftBall.worn_in(ctx)
+		_rim_mat.set_shader_parameter("tight", 1.0 if tight else 0.0)
+		_rim.scale = Vector3.ONE * (RIM_TIGHT_SCALE if tight else 1.0)
 	var ball: Vector3 = player.shown_position()
 	if show_rim:
 		_rim.global_position = ball
@@ -1506,6 +1526,7 @@ func _draw_overdrive(delta: float) -> void:
 
 
 const OVERDRIVE_RIM := Color(1.0, 0.62, 0.24)
+const RIM_TIGHT_SCALE := 0.96
 const SHELL_COLORS := [Color(0.45, 1.0, 0.75), Color(1.0, 0.72, 0.25), Color(1.0, 0.98, 0.92)]
 const SHELL_RIM := 0.7
 const BLAST_RING := Color(1.0, 0.97, 0.9)
@@ -2186,8 +2207,6 @@ func _process(delta: float) -> void:
 	if player == null or root == null:
 		return
 	_clock += delta
-	if _receiver != null and _receiver.visible:
-		_receiver.advance_burst(delta, player.shown_position())
 	_might_wait -= delta
 	if _might_wait <= 0.0:
 		_might_wait = MIGHT_REFRESH_S

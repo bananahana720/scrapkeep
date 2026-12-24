@@ -8,6 +8,7 @@ const WindupPoses := preload("res://src/presentation/windup_poses.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const EnemyGait := preload("res://src/presentation/enemy_gait.gd")
+const OffShift := preload("res://src/combat/off_shift.gd")
 const T := preload("res://tests/support/t.gd")
 
 const W23_KINDS := [
@@ -243,6 +244,7 @@ func _check_w23_clips_and_death() -> void:
 		await _frames(2)
 		var parent: Node = enemy.get_parent()
 		var existing := parent.get_children().filter(func(c): return c is EnemyMotion)
+		var stood := OffShift.standing(root.get_tree()).size()
 		enemy.take_damage(enemy.hp + 1.0)
 		var holder: Node = parent.get_node_or_null("DeathClip")
 		var d_driver = holder.find_child("EnemyClips", true, false) if holder != null else null
@@ -255,8 +257,12 @@ func _check_w23_clips_and_death() -> void:
 		# An earlier wreck may still be bouncing and own the unsuffixed name.
 		var scattered := parent.get_children().filter(func(c): return c is EnemyMotion and not existing.has(c))
 		await _frames(2)
-		_t.check("%s death collapse hands off to scatter and frees holder" % kind,
-			scattered.size() == 1 and not is_instance_valid(holder), "%d new wrecks" % scattered.size())
+		# A heavy machine keeps its body and stands there off shift. Of a light one nothing but the wreck is left.
+		var stays := OffShift.manner_of(kind) != ""
+		var standing := OffShift.standing(root.get_tree()).size() - stood
+		_t.check("%s death collapse hands off to one wreck, and the body %s" % [kind, "stands off shift" if stays else "is gone"],
+			scattered.size() == 1 and is_instance_valid(holder) == stays and standing == int(stays),
+			"%d new wrecks, body there: %s, %d off shift" % [scattered.size(), is_instance_valid(holder), standing])
 		for wreck in scattered:
 			_check_surfaces(wreck, kind + " scatter")
 		await _frames(4)

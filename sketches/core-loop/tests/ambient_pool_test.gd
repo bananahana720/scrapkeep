@@ -3,6 +3,7 @@ extends SceneTree
 const AmbientHomes := preload("res://src/presentation/ambient_homes.gd")
 const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
 const AmbientPool := preload("res://src/presentation/ambient_pool.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -66,9 +67,8 @@ func _run() -> void:
 
 # Cap: all six parks, every kind, a player sweeping the play rect; and a crowd of 60 on the player.
 func _cap() -> void:
-	for map_id in ParkSchema.map_stage():
-		if map_id == "park_test":
-			continue
+	for stage_def in ParkDefs.DEFS:
+		var map_id := String(stage_def["map"])
 		var park: Dictionary = ParkSchema.load_park("res://src/world/park/%s.json" % map_id)["data"]
 		var homes := AmbientHomes.plan(park, AmbientKinds.for_park(map_id), SEED)
 		var rect: Array = park["play_rect"]

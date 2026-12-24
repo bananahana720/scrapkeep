@@ -29,7 +29,10 @@ static func mask(map_id: String) -> Texture2D:
 	var file := FileAccess.open_compressed("res://assets/park/%s/cliff_mask.bin" % map_id, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 	if file == null:
 		return null
-	return ImageTexture.create_from_image(Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_R8, file.get_buffer(SIDE * SIDE)))
+	var image := Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_R8, file.get_buffer(SIDE * SIDE))
+	# The small copies tell the terrain shader whether a wall is near.
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)
 
 
 func start(map_id: String, threaded: bool) -> void:

@@ -3,7 +3,10 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Screens := preload("res://src/ui/screens.gd")
 const SettingsPages := preload("res://src/ui/settings_pages.gd")
+const Lap := preload("res://src/world/victory_lap.gd")
 const T := preload("res://tests/support/t.gd")
+
+# PLANT --plant-row-always -> [the pause column is exactly six entries, in order]
 
 # Wave 36 unslop-nav (ruling cx): the title, pause and settings screens lose their slop.
 #   - the headings that restate the screen (SETTINGS, Choose your pilot, HOW TO PLAY, ACHIEVEMENTS,
@@ -17,6 +20,8 @@ const T := preload("res://tests/support/t.gd")
 # A planted heading must fail the heading check, so a zero from the scan is not a blind scan.
 
 const PAUSE_COLUMN := ["resume", "restart", "notes", "radio", "settings", "quit"]
+# The ride after the win is the one place with a way home to offer.
+const RIDE_COLUMN := ["resume", "head_home", "restart", "notes", "radio", "settings", "quit"]
 const FEEL_ROWS := ["shake", "hitstop", "punch", "ceremony"]
 const HEADINGS := ["SETTINGS", "Choose your pilot", "HOW TO PLAY", "ACHIEVEMENTS", "CAMP"]
 # The camp-walk path sets screens._walking directly (the 3D camp is not built here), as camp_hub_test's
@@ -36,6 +41,19 @@ func _initialize() -> void:
 func _frames(count: int) -> void:
 	for i in count:
 		await process_frame
+
+
+# The rows a player sees with the pause menu open; empty when it did not open.
+func _pause_column(menu) -> Array:
+	menu.open()
+	if T.plant_active("--plant-row-always"):
+		menu.row("head_home").visible = true
+	var ids := []
+	for spec in menu.ROWS:
+		if menu.is_open() and menu.row(spec["id"]).visible:
+			ids.append(spec["id"])
+	menu.close()
+	return ids
 
 
 # Every visible label and button text under a node, as the player would read it.
@@ -167,11 +185,18 @@ func _run() -> void:
 
 	# The pause column and the Feel tab, in both hosts.
 	var menu = _game.get_node("PauseMenu")
-	var visible_ids := []
-	for id in menu._order:
-		if menu.row(id).visible:
-			visible_ids.append(id)
-	_t.eq("the pause column is exactly six entries, in order", visible_ids, PAUSE_COLUMN)
+	var flow = _game.flow
+	screens._on_flow_changed(flow.state_name())
+	await _frames(2)
+	_t.eq("the pause column is exactly six entries, in order", _pause_column(menu), PAUSE_COLUMN)
+	var state: int = flow.state
+	var was_lap = flow.lap
+	flow.lap = Lap.new()
+	flow.state = flow.LAP
+	_t.eq("on the ride after the win it is seven, with Head home", _pause_column(menu), RIDE_COLUMN)
+	flow.lap.free()
+	flow.lap = was_lap
+	flow.state = state
 	_t.eq("the pause column's start-over row reads New run", menu.row("restart").text, "New run")
 	_t.check("no volume row stays in the pause column", not menu._order.has("music") and not menu._order.has("effects"))
 	_t.check("the Sound tab is the fourth settings page and Feel the fifth", SettingsPages.PAGES.size() == 5 and SettingsPages.PAGES[3] == "sound" and SettingsPages.PAGES.back() == "feel"

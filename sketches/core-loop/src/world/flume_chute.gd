@@ -6,8 +6,8 @@ extends Node3D
 
 const Trough := preload("res://src/world/trough.gd")
 const DominoFall := preload("res://src/world/domino_fall.gd")
+const SetPieceModels := preload("res://src/world/set_piece_models.gd")
 
-const MODELS := "res://assets/models/world_one/"
 # What trough.gd asks for and only the ride uses: no mouth, no spans, no second way down.
 const STILL := {"mouth_m": -2.0, "mouth_len_m": 1.0, "stands_m": 0.0, "spans": 0, "held_spans": 0, "lean_deg": 0.0,
 	"low_wall_m": 0.0}
@@ -122,7 +122,7 @@ func _frames() -> Dictionary:
 # [mesh, material name] for each mesh of a model.
 static func _meshes(model: String) -> Array:
 	var out := []
-	var scene := (load(MODELS + model + ".glb") as PackedScene).instantiate()
+	var scene := SetPieceModels.scene(model).instantiate()
 	for node: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		var authored := node.mesh.surface_get_material(0)
 		out.append([node.mesh, authored.resource_name if authored != null else "timber", node.name, node.position])

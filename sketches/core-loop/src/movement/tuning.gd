@@ -93,6 +93,10 @@ const COYOTE_TIME := 0.10
 const JUMP_BUFFER := 0.14
 const BOOST_BUFFER := JUMP_BUFFER
 const ACTION_BUFFER_S := 0.12
+# A hook thrown at nothing is out and home again in this time. While its key stays down it takes what comes into
+# reach on its way. Let go sooner than a tap lasts, it was meant as an empty throw.
+const EMPTY_THROW_S := 0.6
+const HOOK_TAP_S := 0.1
 const SLAM_BUFFER_S := 0.10
 const MAX_SLOPE_DOT := 0.45
 const STICK_ACCEL := 22.0
@@ -117,6 +121,9 @@ const KEST_WALL_KICK_LOCK_S := 1.2
 
 const BANK_ARM := 0.9
 const BANK_REST := 0.2
+const STORM_ON := 32.0
+const STORM_OFF := 25.0
+const POLE_ROLL := 8.0
 const BANK_WINDOW := 0.25
 const BANK_DEFAULT := {"ratio": 1.25, "decay_s": 1.2, "hold": 0.0, "exp": 1.0}
 const BANK_ROWS := {

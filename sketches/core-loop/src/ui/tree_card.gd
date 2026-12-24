@@ -30,6 +30,11 @@ var node := {}
 var key := ""
 var depth := 1
 var color := Palette.SAND
+# The picture of the tool a craft turn changes, or none.
+var tool_sign: Texture2D:
+	set(picture):
+		tool_sign = picture
+		queue_redraw()
 var _art := {}
 var _comparisons: Array = []
 var _piece := ""
@@ -262,7 +267,7 @@ func _draw() -> void:
 	if not _art.is_empty():
 		var lit := has_focus() or _taken
 		var breath := 0.0 if UiTokens.reduced_motion or FlashGuard.on else sin(_glint * TAU / KitArt.GLINT_PERIOD)
-		KitArt.draw_face(self, _art, node, _comparisons, key, lit, _lift, breath)
+		KitArt.draw_face(self, _art, node, _comparisons, key, lit, _lift, breath, tool_sign)
 		if _glint > 0.0:
 			draw_set_transform_matrix(KitArt.focus_transform(lit, _lift))
 			KitArt.glint(self, _art, _glint)

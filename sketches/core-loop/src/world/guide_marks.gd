@@ -32,11 +32,12 @@ const FINISH_WORLD := {
 const WORLD_LOOKS := {
 	1: {"chalk": Color("d9d0b6"), "scuff": Color("2a221c"), "lamp_bulb": Color("f2bc64"), "lamp_steel": Color("33322e")},
 	2: {"chalk": Color("cfd2cd"), "scuff": Color("16191c"), "lamp_bulb": Color("f4a64a"), "lamp_steel": Color("26292b")},
-	3: {"chalk": Color("2c343b"), "scuff": Color("d8dde1"), "lamp_bulb": Color("ffd27d"), "lamp_steel": Color("2d3439")},
+	3: {"chalk": Color("efe4c4"), "scuff": Color("2a221c"), "lamp_bulb": Color("ffd27d"), "lamp_steel": Color("2d3439")},
 }
 
 const LAMP_SPACING_M := 8.5
 const LAMP_MAX_COUNT := 26
+const LAMP_IDLE := 0.62
 const LANDING_SEGS := 36
 const LANDING_RINGS := 5
 const LANDING_LIFT_M := 0.08
@@ -175,9 +176,10 @@ func cable(id: String, from: Vector3, to: Vector3, spec := {}) -> Node3D:
 	mat.set_shader_parameter("run_phase", 0.0)
 	mat.set_shader_parameter("pulse_amp", 0.55 if FlashGuard.on else 1.0)
 	mat.set_shader_parameter("emit_peak", FlashGuard.info(2.6) if FlashGuard.on else 2.6)
-	mat.set_shader_parameter("emit_idle", 0.62)
+	mat.set_shader_parameter("emit_idle", LAMP_IDLE)
 	var mmi := MultiMeshInstance3D.new()
 	mmi.name = "CableWorkLamps"
+	holder.set_meta("lamps", mat)
 	mmi.multimesh = mm
 	mmi.material_override = mat
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -197,6 +199,19 @@ func cable(id: String, from: Vector3, to: Vector3, spec := {}) -> Node3D:
 	holder.add_child(bumper)
 	add_child(holder)
 	return holder
+
+
+# The lamps of a cable that stands still are out. Those of a running one chase each other to its far end.
+func stand_still(holder: Node3D, still: bool) -> void:
+	if holder == null:
+		return
+	var mat: ShaderMaterial = holder.get_meta("lamps")
+	if still:
+		_lamp_mats.erase(mat)
+		mat.set_shader_parameter("pulse_amp", 0.0)
+	elif not _lamp_mats.has(mat):
+		_lamp_mats.append(mat)
+	mat.set_shader_parameter("emit_idle", 0.0 if still else LAMP_IDLE)
 
 
 # Only the cable lamps and their bell move.

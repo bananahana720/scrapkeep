@@ -3,11 +3,10 @@ extends SceneTree
 const Holds := preload("res://src/combat/holds.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Roster := preload("res://src/combat/roster.gd")
-const RosterHighdraft := preload("res://src/combat/roster_highdraft.gd")
 
 # 2026-10-18 (w17 hook out): a harpoon bite on world geometry breaks any hold whose row lists
 # "hook", as a player break (reason "hook", the refund) with a SNAP_KICK along the line to the
-# anchor. A bite on an enemy does not, and the netcaster and anchor crew do not list it.
+# anchor. A bite on an enemy does not, and the netcaster does not list it.
 
 var _checks := 0
 var _failures := 0
@@ -21,9 +20,9 @@ func _check(label: String, ok: bool, detail: String) -> void:
 
 
 func _initialize() -> void:
-	for kind in ["mag_trapper", "gyro_jammer", "catch_trap", "winch_drone", "bola_thrower"]:
+	for kind in ["gyro_jammer", "catch_trap", "bola_thrower"]:
 		_check("row " + kind, "hook" in Roster.ROWS[kind]["breaks"], "%s breaks %s" % [kind, Roster.ROWS[kind]["breaks"]])
-	for kind in ["netcaster", "anchor_crew"]:
+	for kind in ["netcaster"]:
 		if Roster.ROWS.has(kind):
 			_check("row " + kind, not "hook" in Roster.ROWS[kind]["breaks"], "%s breaks %s" % [kind, Roster.ROWS[kind]["breaks"]])
 
@@ -64,24 +63,20 @@ func _initialize() -> void:
 	_check("enemy bite does not", holds.holding(), "holding %s" % [holds.held_kinds()])
 	holds.clear()
 
-	# The real netcaster row and the real anchor crew row (roster_highdraft.gd) stay held, and
+	# The real netcaster row stays held, and
 	# a hook-listing row announces hold_broken(kind, "hook").
 	var broken: Array = []
 	rig["events"].hold_broken.connect(func(kind: String, method: String): broken.append([kind, method]))
-	var crew: Dictionary = RosterHighdraft.ROWS["anchor_crew"]
-	for row in [Roster.ROWS["netcaster"], crew]:
-		if row.is_empty():
-			_check("anchor_crew row found", false, "no anchor_crew row in roster_highdraft.gd")
-			continue
+	for row in [Roster.ROWS["netcaster"]]:
 		holds.catch(src, String(row["mechanic"]), row["breaks"])
 		player.kit.anchor_body = null
 		rig["events"].grapple_fired.emit(Vector3(0, 0, -10))
 		_check("no hook for " + String(row["mechanic"]), holds.holding() and broken.is_empty(), "held %s, broken %s" % [holds.held_kinds(), broken])
 		holds.clear()
-	var trapper: Dictionary = Roster.ROWS["mag_trapper"]
-	holds.catch(src, String(trapper["mechanic"]), trapper["breaks"])
+	var jammer: Dictionary = Roster.ROWS["gyro_jammer"]
+	holds.catch(src, String(jammer["mechanic"]), jammer["breaks"])
 	rig["events"].grapple_fired.emit(Vector3(0, 0, -10))
-	_check("hold_broken announces hook", broken == [["mag_pit", "hook"]], "broken %s" % [broken])
+	_check("hold_broken announces hook", broken == [["gyro_drift", "hook"]], "broken %s" % [broken])
 
 	# Straight overhead has no planar line: falls back to the velocity direction.
 	player.accel = Vector3.ZERO

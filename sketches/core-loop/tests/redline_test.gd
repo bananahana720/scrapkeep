@@ -9,7 +9,7 @@ const HEAVY_KIND := "plated_brute"
 
 # Heat on the shell (src/combat/redline.gd, docs/design/loops.md Spec 1). The rule on its own
 # (fill, hold, drain, skim, spend, cook-off, the three modes), then the wiring in a real Game:
-# the flag can be switched off, a hot shell scales a hit at the run's one damage choke point, a
+# the flag can be switched off, a hit costs the same however hot the shell is, a
 # blast strikes inside its radius and not outside it, and a cook-off takes its share of the hull.
 # Evidence limit: the rule and its numbers, not a played run; whether it makes a player stay hot
 # is the kill line's question (loops.md "The prototype").
@@ -38,7 +38,7 @@ func _rules() -> void:
 	var r := Redline.new()
 	r.tick(1.0, SpeedTier.BLAZING)
 	r.skim(SpeedTier.BLAZING)
-	_check("off", r.value == 0.0 and r.blazing_s == 0.0 and r.skims == 0 and r.taken_scale() == 1.0,
+	_check("off", r.value == 0.0 and r.blazing_s == 0.0 and r.skims == 0,
 		"off: value %.1f, blazing %.1f s, skims %d" % [r.value, r.blazing_s, r.skims])
 	r.set_mode(Redline.WATCH)
 	r.tick(1.0, SpeedTier.BLAZING)
@@ -58,9 +58,8 @@ func _rules() -> void:
 	_check("no skim for the stall", not stall and r.skims == 0, "a skim at walk counted %s" % stall)
 	r.skim(SpeedTier.CRUISE)
 	r.skim(SpeedTier.CRUISE)
-	_check("skims fill and heat", is_equal_approx(r.value, 2.0 + 2.0 * Redline.FILL_SKIM) and r.hot()
-			and r.taken_scale() == Redline.HOT_DAMAGE_TAKEN,
-		"two skims: %.1f, hot %s, taken x%.2f" % [r.value, r.hot(), r.taken_scale()])
+	_check("skims fill and heat", is_equal_approx(r.value, 2.0 + 2.0 * Redline.FILL_SKIM) and r.hot(),
+		"two skims: %.1f, hot %s" % [r.value, r.hot()])
 	_check("no spend below redline", r.spend("ram", Vector3.ZERO, 40.0) == 0.0, "a ram at %.1f spent nothing" % r.value)
 	var redlined := [0]
 	r.redlined.connect(func(): redlined[0] += 1)
@@ -79,12 +78,45 @@ func _rules() -> void:
 	var cooked := []
 	r.cooked_off.connect(func(_at: Vector3, force: float): cooked.append(force))
 	r.value = Redline.MAX
-	r.tick(Redline.COOK_OFF_S - 0.1, SpeedTier.CRUISE, Vector3.ZERO, 20.0)
+	r.tick(Redline.COOK_OFF_S - 0.1, SpeedTier.FAST, Vector3.ZERO, 20.0)
 	var waiting := cooked.is_empty() and r.redline()
-	r.tick(0.2, SpeedTier.CRUISE, Vector3.ZERO, 20.0)
+	r.tick(0.2, SpeedTier.FAST, Vector3.ZERO, 20.0)
 	_check("cook-off", waiting and cooked.size() == 1 and is_equal_approx(cooked[0], 20.0 * Redline.COOK_OFF_FORCE)
 			and r.value == 0.0 and r.cook_offs == 1,
 		"held %.1f s then blew at force %s" % [Redline.COOK_OFF_S + 0.1, str(cooked)])
+	for hz: int in [60, 90, 120]:
+		_earned_heat(hz)
+
+
+# Rolling alone never blows the shell up, slowing down always ends the fuse, and neither takes the smash's reward away.
+func _earned_heat(hz: int) -> void:
+	var r := Redline.new()
+	r.set_mode(Redline.ON)
+	var step := 1.0 / hz
+	for i in 120 * hz:
+		r.tick(step, SpeedTier.BLAZING)
+	_check("rolling alone stops short at %d Hz" % hz, is_equal_approx(r.value, Redline.ROLL_FILL_CAP) and r.cook_offs == 0,
+		"2 minutes at blazing: %.1f, %d cook-offs" % [r.value, r.cook_offs])
+	r.skim(SpeedTier.BLAZING)
+	var one_short := not r.redline()
+	r.tick(step, SpeedTier.BLAZING)
+	var kept := r.value > Redline.ROLL_FILL_CAP
+	r.skim(SpeedTier.BLAZING)
+	_check("near misses fill the rest at %d Hz" % hz, one_short and kept and r.redline(), "two on top of rolling: %.1f" % r.value)
+	r.tick(1.0, SpeedTier.FAST)
+	r.tick(step, SpeedTier.CRUISE)
+	_check("slowing down ends the fuse at %d Hz" % hz, r.fuse_left() < 0.0 and r.waited == 0.0 and r.value < Redline.MAX,
+		"one slow tick: %.1f, fuse %.1f" % [r.value, r.fuse_left()])
+	for i in 2 * hz:
+		r.tick(step, SpeedTier.CRUISE)
+	_check("a slam still pays while it cools at %d Hz" % hz, is_equal_approx(r.spend("slam", Vector3.ZERO, 20.0), 20.0 * Redline.BLAST_FORCE)
+			and r.spend("slam", Vector3.ZERO, 20.0) == 0.0, "one blast, then none")
+	for i in 4:
+		r.skim(SpeedTier.CRUISE)
+	for i in roundi((Redline.COOK_OFF_S + 0.1) * hz):
+		r.tick(step, SpeedTier.CRUISE)
+	_check("the reward lasts no longer than the fuse at %d Hz" % hz, r.spend("slam", Vector3.ZERO, 20.0) == 0.0 and r.cook_offs == 0,
+		"value %.1f" % r.value)
 
 
 func _sim(seconds: float) -> void:
@@ -180,15 +212,13 @@ func _run() -> void:
 
 	_player.set_physics_process(false)
 	_game.ctx.events.player_hit.connect(func(amount: float, source: String): _hits.append([amount, source]))
-	red.value = 0.0
 	_hits.clear()
-	_game.ctx.run.damage(10.0, "test")
-	red.value = Redline.HOT_AT
-	_game.ctx.run.damage(10.0, "test")
-	_check("a hot shell takes harder hits", _hits.size() == 2 and is_equal_approx(float(_hits[0][0]), 10.0)
-			and is_equal_approx(float(_hits[1][0]), 10.0 * Redline.HOT_DAMAGE_TAKEN) and red.hits_hot == 1,
-		"cool hit %s, hot hit %s, hits while hot %d" % [str(_hits[0]) if _hits.size() > 0 else "-",
-			str(_hits[1]) if _hits.size() > 1 else "-", red.hits_hot])
+	for heat: float in [0.0, 49.0, 70.0, 100.0]:
+		red.value = heat
+		_game.ctx.run.damage(10.0, "test")
+	var costs: Array = _hits.map(func(h: Array): return float(h[0]))
+	_check("a hit costs the same at any heat", costs.size() == 4 and costs.all(func(c: float): return is_equal_approx(c, 10.0)),
+		"10 damage at heat 0, 49, 70 and 100 cost %s" % str(costs))
 
 	# The redline buzz runs for COOK_OFF_S, and stops when redline ends without a blast (a stage
 	# change or a death clears the shell).
@@ -223,12 +253,12 @@ func _run() -> void:
 	near_before = near.hp
 	red.value = Redline.MAX
 	near.global_position = centre + Vector3(2.0, 0.0, 0.0)
-	red.tick(Redline.COOK_OFF_S + 0.1, SpeedTier.CRUISE, centre, 0.0)
+	red.tick(Redline.COOK_OFF_S + 0.1, SpeedTier.FAST, centre, 0.0)
 	var cook: Array = _hits.filter(func(h: Array): return h[1] == Redline.COOK_OFF_SOURCE)
 	_check("a cook-off takes its share of the hull", cook.size() == 1
 			and is_equal_approx(float(cook[0][0]), _game.ctx.run.max_hp * Redline.COOK_OFF_SELF_HULL),
 		"cook-off hits %s, max hull %.1f" % [str(cook), _game.ctx.run.max_hp])
-	_check("a cook-off at rest still blasts", near.hp < near_before, "near lost %.1f" % (near_before - near.hp))
+	_check("a cook-off without force still blasts", near.hp < near_before, "near lost %.1f" % (near_before - near.hp))
 
 	near.queue_free()
 	far.queue_free()

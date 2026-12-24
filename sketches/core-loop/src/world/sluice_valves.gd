@@ -2,6 +2,7 @@ extends Node3D
 
 const Augments := preload("res://src/movement/augments.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
+const FloodWater := preload("res://src/world/flood_water.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -57,7 +58,6 @@ var valves: Array[Dictionary] = []
 
 var _ground := Callable()
 var _scene_cache := {}
-var _water_mat: StandardMaterial3D
 var _events_wired = null
 var _stage_root: Node3D = null
 
@@ -404,16 +404,14 @@ func _sync_valve_indicators(v: Dictionary) -> void:
 
 
 func _build_water_sheet(lane_from: Vector3, dir: Vector3, length: float, half_width: float) -> MeshInstance3D:
-	if _water_mat == null:
-		_water_mat = Palette.water(Palette.water_tone())
+	var mid := lane_from + dir * (length * 0.5)
 	var sheet := MeshInstance3D.new()
 	sheet.name = "FloodWashSheet"
 	var quad := PlaneMesh.new()
 	quad.size = Vector2(half_width * 2.0, length)
 	sheet.mesh = quad
-	sheet.material_override = _water_mat
+	sheet.material_override = FloodWater.material(Vector2(mid.x, mid.z), Vector2(half_width, length * 0.5), atan2(dir.x, dir.z), 1.0)
 	sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var mid := lane_from + dir * (length * 0.5)
 	var up := Vector3.UP
 	var side := up.cross(dir).normalized()
 	sheet.transform = Transform3D(Basis(side, up, dir), mid + Vector3.UP * 0.05)

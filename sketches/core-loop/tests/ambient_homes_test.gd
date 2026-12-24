@@ -2,6 +2,7 @@ extends SceneTree
 
 const AmbientHomes := preload("res://src/presentation/ambient_homes.gd")
 const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const T := preload("res://tests/support/t.gd")
@@ -44,9 +45,8 @@ func _main() -> void:
 
 
 func _run() -> void:
-	for map_id in ParkSchema.map_stage():
-		if map_id == "park_test":
-			continue
+	for stage_def in ParkDefs.DEFS:
+		var map_id := String(stage_def["map"])
 		var loaded := ParkSchema.load_park("res://src/world/park/%s.json" % map_id)
 		_t.check(map_id + " loads", loaded["errors"].is_empty(), ParkSchema.describe(loaded["errors"]))
 		var park: Dictionary = loaded["data"]

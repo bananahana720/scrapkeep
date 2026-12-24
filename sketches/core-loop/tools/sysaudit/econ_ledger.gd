@@ -38,8 +38,7 @@ func _physics_process(delta: float) -> bool:
 		_watch()
 		if _econ == "minmax":
 			_choose()
-			if _driver.policy != "completionist":
-				_use_station()
+			_driver.ring_policy = "spend"
 	if _game == null and _ledger != null:
 		_snap["kind"] = "end"
 		_ledger.store_line(JSON.stringify(_snap))

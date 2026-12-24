@@ -230,8 +230,16 @@ func absorbs_hit(_result: Dictionary) -> bool:
 	return state == State.TURN
 
 
+func hit_is_futile(_result: Dictionary) -> bool:
+	return state == State.TURN
+
+
 func crushable() -> bool:
 	return state != State.TURN
+
+
+func _is_open() -> bool:
+	return is_weak()
 
 
 func is_weak() -> bool:

@@ -231,11 +231,6 @@ func _connect_targets() -> void:
 	var root_node = ctx.get("root")
 	if root_node is Node:
 		_watch_host(root_node as Node)
-	var build_mod = ctx.get("build")
-	if build_mod != null:
-		var fabs = build_mod.get("fabricators")
-		if fabs is Node:
-			_watch_host(fabs as Node)
 	var spawner = ctx.get("spawner")
 	if spawner is Node:
 		_watch_host(spawner as Node)

@@ -1,0 +1,228 @@
+{
+ "assets": [
+  {
+   "id": "people_moss_place",
+   "path": "res://assets/models/camp/people/moss_place.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/camp_yard.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/people_moss.py",
+    "note": "The iron stove beside the road, with its Door on a hinge, the pipe, logs and coals inside, and the bench beside it."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "The door swings by itself, and stove, bench, coals and wood wear Camp's own materials."
+  },
+  {
+   "id": "people_stove_things",
+   "path": "res://assets/models/camp/people/stove_things.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/camp_yard.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/stove_things.py",
+    "note": "What lies on the bench beside the stove: loaf, knife, paper, string, pencil, spectacles and an apple with its peel. One mesh, one painted atlas."
+   }
+  },
+  {
+   "id": "people_seat_rivet",
+   "path": "res://assets/models/camp/people/seat_rivet.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/people_rivet.py",
+    "note": "Rivet seat: bent iron cage door on timber chocks, brass listening rod, and five steel bearings in size order."
+   },
+   "exception": {
+    "draws": 5
+   },
+   "exception_why": "Distinct material slots for small Camp storytelling props (iron, wood, brass, paper, enamel, cloth)."
+  },
+  {
+   "id": "people_seat_tarn",
+   "path": "res://assets/models/camp/people/seat_tarn.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/people_tarn.py",
+    "note": "Tarn seat: small heavy stool mended with brass collar and rim, riveted cup-ring, and cracked teacup mended with brass staples."
+   },
+   "exception": {
+    "draws": 5
+   },
+   "exception_why": "Distinct material slots for small Camp storytelling props (iron, wood, brass, paper, enamel, cloth)."
+  },
+  {
+   "id": "people_low_stool",
+   "path": "res://assets/models/camp/people/low_stool.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/people_stool.py",
+    "note": "Low wide stool (0.30 m high) worn smooth on four stubby flared pegged legs."
+   }
+  },
+  {
+   "id": "people_seat_sable",
+   "path": "res://assets/models/camp/people/seat_sable.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/people_seats_rest.py",
+    "note": "Sable corner: bolted timber drop-off ledge with worn steel lip, scuffed landing pad, and oil rag."
+   },
+   "exception": {
+    "draws": 5
+   },
+   "exception_why": "Distinct material slots for small Camp storytelling props (iron, wood, brass, paper, enamel, cloth)."
+  },
+  {
+   "id": "people_seat_kest",
+   "path": "res://assets/models/camp/people/seat_kest.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/people_seats_rest.py",
+    "note": "Kest corner: angled timber and iron perch with white chalk tally marks, hanging brass plumb line, and stopwatch."
+   },
+   "exception": {
+    "draws": 7
+   },
+   "exception_why": "Distinct material slots for small Camp storytelling props (iron, wood, brass, paper, enamel, cloth)."
+  },
+  {
+   "id": "people_seat_tally",
+   "path": "res://assets/models/camp/people/seat_tally.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/people_seats_rest.py",
+    "note": "Tally corner: dispatch stool beside a tilted switchboard with lamps."
+   },
+   "exception": {
+    "draws": 7
+   },
+   "exception_why": "Distinct material slots for small Camp storytelling props (iron, wood, brass, paper, enamel, cloth)."
+  },
+  {
+   "id": "people_seat_cannon",
+   "path": "res://assets/models/camp/people/seat_cannon.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/people_seats_rest.py",
+    "note": "Cannon corner: bolted steel seat block, woven mat, and knitted scarf on an iron hook."
+   },
+   "exception": {
+    "draws": 5
+   },
+   "exception_why": "Distinct material slots for small Camp storytelling props (iron, wood, brass, paper, enamel, cloth)."
+  },
+  {
+   "id": "people_seat_patch",
+   "path": "res://assets/models/camp/people/seat_patch.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/people_seats_rest.py",
+    "note": "Patch corner: dented kettle beside a rumpled blanket nest under a low timber table frame."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct material slots for small Camp storytelling props (iron, wood, brass, paper, enamel, cloth)."
+  },
+  {
+   "id": "people_trophy_plates",
+   "path": "res://assets/models/camp/people/trophy_plates.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/people_trophy.py",
+    "note": "Six stamped machine number plates wired crooked onto a weathered timber rail."
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "Distinct material slots for small Camp storytelling props (iron, wood, brass, paper, enamel, cloth)."
+  },
+  {
+   "id": "people_pen_small",
+   "path": "res://assets/models/camp/people/pen_small.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/people_trophy.py",
+    "note": "Small corrugated shelter pen with wooden slat wings, blanket nest, wire coil, and collected nuts."
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "Distinct material slots for small Camp storytelling props (iron, wood, brass, paper, enamel, cloth)."
+  },
+  {
+   "id": "people_washing_line",
+   "path": "res://assets/models/camp/people/washing_line.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/people_trophy.py",
+    "note": "Two steel pipes, sagging wire cable, blanket, two crew shirts and a glove with wind vertex colour."
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "Distinct material slots for small Camp storytelling props (iron, wood, brass, paper, enamel, cloth)."
+  },
+  {
+   "id": "people_gauge_board",
+   "path": "res://assets/models/camp/people/gauge_board.glb",
+   "class": "prop",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
+   "provenance": {
+    "recipe": "tools/blender/camp/people_trophy.py",
+    "note": "Upright gauge board with brass tags on nails, tag_1..tag_7 empties, and three blank brass dials."
+   },
+   "exception": {
+    "draws": 5
+   },
+   "exception_why": "Distinct material slots for small Camp storytelling props (iron, wood, brass, paper, enamel, cloth)."
+  },
+  {
+   "id": "stove_things_stove_things",
+   "path": "res://assets/models/camp/people/stove_things_stove_things.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/camp_yard.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/stove_things.py",
+    "note": "A picture inside stove_things.glb as Godot writes it out beside the model."
+   }
+  },
+  {
+   "id": "stove_things_stove_things_orm",
+   "path": "res://assets/models/camp/people/stove_things_stove_things_orm.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/camp_yard.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/stove_things.py",
+    "note": "A picture inside stove_things.glb as Godot writes it out beside the model."
+   }
+  }
+ ]
+}

@@ -4,15 +4,30 @@ const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
-const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const Registry := preload("res://src/core/content_registry.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Worlds := preload("res://src/core/worlds.gd")
+const ClearScreen := preload("res://tests/support/clear_screen.gd")
 
 # Intro lines: the Warden's row plays when warden_sighted fires, before the fight, and clears
-# when warden_engaged fires; the boss's row plays when boss_arena_entered fires. Each plays once per run and zone, waits out an exchange and a
-# pause, and the registry keeps the rows on real zones with the boss their world owns. Every
-# boss has one threat line per pilot at its arena zone, and the pilot's line wins there.
+# when warden_engaged fires; the boss's row plays when boss_arena_entered fires. Each is written
+# once per run and zone, waits out an exchange and a pause, and the registry keeps the rows on
+# real zones with the boss their world owns. Every boss has one threat line per pilot at its
+# arena zone, and the pilot's line wins there. A name card comes first, and the line is written when
+# it has gone; a boss's line also waits out an announced attack. A line that finds no such moment is
+# dropped, and one on a Warden goes when the fight starts. Either way the retry writes it.
+#
+# PLANT --plant-cards-stay -> [Warden line shows at the sighting], [Reach exchange is playing], [the Warden's line is written when the card has gone]
+# PLANT --plant-line-read -> [a Warden line the fight cut off is written on the retry]
+# PLANT --plant-fall-read -> [a line the retry itself cut off is written once more]
+# PLANT --plant-late-fight -> [a fight that starts under the card drops the waiting line]
+# PLANT --plant-card-cut -> [nothing is written under the boss's name card], [nothing is written under the Warden's name card]
+# PLANT --plant-no-warning -> [nor while an attack is announced]
+# PLANT --plant-warning-stays -> [boss line shows after the exchange and the card]
+# PLANT --plant-short-wait -> [a boss's line that finds no gap is dropped], [a Warden's line that finds no gap is dropped]
+# PLANT --plant-no-danger -> [a warning goes up while the boss's line waits]
+# PLANT --plant-line-cut -> [the retry writes the boss's line when its title has gone]
+# PLANT --plant-no-retry -> [Reach Warden line shows on the retry], [the next sighting writes the dropped line], [intro plays once the pause lifts]
 
 const ARENA_ZONES := {"brindle": "1-2", "waking": "2-2", "mind": "3-2"}
 
@@ -30,12 +45,43 @@ func _sight() -> void:
 	_game.flow._read_sighting(_game.flow._warden_at)
 
 
-# The place has shown its name and the ball lies still: nobody talks to a ball in the air.
-func _clear() -> void:
-	ClearScreen.arrived(_game)
+# The same with no card, whoever has one: only the bubble hears it. The listeners keep their
+# order, the cards before the bubble.
+func _without_card(heard: Signal, happens: Callable) -> void:
+	var listeners: Array = heard.get_connections()
+	for c in listeners:
+		if c["callable"].get_object() != _bubble:
+			heard.disconnect(c["callable"])
+	happens.call()
+	for c in listeners:
+		if heard.is_connected(c["callable"]):
+			heard.disconnect(c["callable"])
+		heard.connect(c["callable"], c["flags"])
+
+
+func _fight_starts() -> void:
+	_game.flow._engage()
+
+
+func _sight_again() -> void:
+	_without_card(_game.events.warden_sighted, func(): _game.events.warden_sighted.emit(_game.run.stage))
+
+
+func _arrive() -> void:
+	_game.events.boss_arena_entered.emit()
+
+
+# The cards have been read and the ball lies still: nobody talks to a ball in the air.
+func _cards_read() -> void:
 	_game.player.state.grounded = true
 	_game.player.state.velocity = Vector3.ZERO
-	_game.ctx.screen_busy.drop_all()
+	if not T.plant_active("--plant-cards-stay"):
+		ClearScreen.cards(_game)
+
+
+func _announce_attack(seconds: float) -> void:
+	if not T.plant_active("--plant-no-warning"):
+		_game.events.boss_attack_telegraphed.emit("test", seconds)
 
 
 func _initialize() -> void:
@@ -126,6 +172,7 @@ func _physics_process(_delta: float) -> bool:
 	var pilot: String = _game.run.class_id()
 	var reach_boss := _intro("1-2", "brindle", pilot)
 	var dig_boss := _intro("2-2", "waking", pilot)
+	var named := false
 	match _phase:
 		"boot":
 			_game.ctx.calm = true
@@ -135,60 +182,154 @@ func _physics_process(_delta: float) -> bool:
 			_game.flow.choose_class(0)
 			_next("warden")
 		"warden":
-			# A test's run has no opening: the cold open's card starts with the stage, and the
-			# hello and the Warden's line wait for a card (bubble_gives_way_test).
-			_game.presentation.flourish.stop_all()
-			_clear()
+			# A run's first cards and lesson hold the screen, and the Warden's line waits for them.
+			_cards_read()
 			_bubble._process(0.016)
 			_bubble.dismiss_exchange()
-			_sight()
+			_without_card(_game.events.warden_sighted, _sight)
 			_t.check("Warden line shows at the sighting", _showing(spillway_warden), _bubble.text)
 			_t.near("intro holds about four seconds", _bubble._hold, 4.0, 0.01)
-			_game.flow._engage()
+			if T.plant_active("--plant-line-read"):
+				_press("cl_interact")
+			_fight_starts()
 			_t.check("engagement clears the Warden line", _silent(), _bubble.text)
 			_game.flow.enter_stage(1, Vector3.ZERO, true)
 			_next("again")
 		"again":
-			_sight()
-			_t.check("a second sighting in the same run shows nothing", _silent(), _bubble.text)
+			_cards_read()
+			_bubble._process(0.016)
+			_bubble.dismiss_exchange()
+			_without_card(_game.events.warden_sighted, _sight)
+			_t.check("a Warden line the fight cut off is written on the retry", _showing(spillway_warden), _bubble.text)
+			if T.plant_active("--plant-fall-read"):
+				_press("cl_interact")
+			_game.flow.enter_stage(1, Vector3.ZERO, true)
+			_next("after a fall")
+		"after a fall":
+			_cards_read()
+			_bubble._process(0.016)
+			_bubble.dismiss_exchange()
+			_without_card(_game.events.warden_sighted, _sight)
+			_t.check("a line the retry itself cut off is written once more", _showing(spillway_warden), _bubble.text)
+			_press("cl_interact")
+			_sight_again()
+			_t.check("once read, another sighting in the same run shows nothing", _silent(), _bubble.text)
+			# A calm test game places no Warden; the name card reads the real one's kind.
+			_game.flow.force_warden = true
 			_game.flow.enter_stage(2, Vector3.ZERO, false)
 			_next("exchange")
 		"exchange":
-			_clear()
+			_cards_read()
 			_bubble._process(0.016)
 			_t.check("Reach exchange is playing", _bubble.visible and not _showing(reach_boss), _bubble.text)
-			_game.events.boss_arena_entered.emit()
-			_clear()
-			_t.check("arena entry waits behind the exchange", not _showing(reach_boss), _bubble.text)
+			_arrive()
+			named = _game.presentation.introducing(false)
+			if T.plant_active("--plant-card-cut"):
+				_cards_read()
+			_bubble._process(0.016)
+			_t.check("nothing is written under the boss's name card", named and _silent(), "card %s, bubble '%s'" % [named, _bubble.text])
+			_announce_attack(1.0)
+			_cards_read()
+			_bubble._process(0.016)
+			_t.check("arena entry waits behind the exchange", _bubble.visible and not _showing(reach_boss), _bubble.text)
 			_press("cl_interact")
 			_press("cl_interact")
-			_t.check("exchange still running before its last line", not _showing(reach_boss), _bubble.text)
+			_t.check("exchange still running before its last line", _bubble.visible and not _showing(reach_boss), _bubble.text)
 			_press("cl_interact")
 			_t.check("pilot's own boss line is the one queued", pilot != "" and not reach_boss.is_empty(), pilot)
-			_t.check("boss line shows after the exchange ends", _showing(reach_boss), _bubble.text)
+			# Past the moment his title has at the door, so only the attack holds the line back.
+			_bubble._process(0.1)
+			_t.check("nor while an attack is announced", _silent(), _bubble.text)
+			# The warning is the chooser's (line_director_test); here it only has to get past the line that waits.
+			if not T.plant_active("--plant-no-danger") and _bubble.open_for_line(true):
+				_bubble.say_line("moss", "Hull is low.", true)
+			_t.check("a warning goes up while the boss's line waits", _bubble.visible and _bubble.caller() == "moss", _bubble.text)
+			_bubble.hush()
+			_bubble.hide()
+			_cards_read()
+			_bubble._process(0.1 if T.plant_active("--plant-warning-stays") else 1.0)
+			_t.check("boss line shows after the exchange and the card", _showing(reach_boss), _bubble.text)
 			_press("cl_interact")
 			_t.check("interact dismisses the intro", _silent(), _bubble.text)
-			_game.events.boss_arena_entered.emit()
+			_without_card(_game.events.boss_arena_entered, _arrive)
 			_t.check("arena entry twice in a run shows nothing", _silent(), _bubble.text)
-			# The arena's own beat would hold the Warden's line. Arena, then a sighting, is this
-			# test's order and not a run's.
-			_game.presentation.flourish.stop_all()
-			_clear()
+			# Arena, then a sighting, is this test's order and not a run's.
+			# And that arena's fight is over: a Warden's line waits for a fight before it.
+			_game.ctx.screen_busy.fight_over()
 			_sight()
-			_t.check("Reach Warden line shows at the sighting", _showing(reach_warden), _bubble.text)
-			_game.flow._engage()
+			named = _game.presentation.introducing(true)
+			if T.plant_active("--plant-card-cut"):
+				_cards_read()
+			_bubble._process(0.016)
+			_t.check("nothing is written under the Warden's name card", named and _silent(), "card %s, bubble '%s'" % [named, _bubble.text])
+			_cards_read()
+			_bubble._process(0.016)
+			_t.check("the Warden's line is written when the card has gone", _showing(reach_warden), _bubble.text)
+			_fight_starts()
+			_t.check("the fight takes it down", _silent(), _bubble.text)
+			_game.flow.enter_stage(2, Vector3.ZERO, true)
+			_next("exchange again")
+		"exchange again":
+			_cards_read()
+			if not T.plant_active("--plant-no-retry"):
+				_without_card(_game.events.warden_sighted, _sight)
+			_t.check("Reach Warden line shows on the retry", _showing(reach_warden), _bubble.text)
+			_fight_starts()
 			_t.check("Reach engagement clears it", _silent(), _bubble.text)
 			_game.flow.enter_stage(4, Vector3.ZERO, false)
 			_next("paused")
 		"paused":
+			_cards_read()
+			_bubble._process(0.016)
 			_bubble.dismiss_exchange()
+			_sight()
+			named = _game.presentation.introducing(true)
+			_bubble._process(1.0 if T.plant_active("--plant-short-wait") else _bubble.INTRO_FRESH_S + 0.1)
+			_cards_read()
+			_bubble._process(0.016)
+			_t.check("a Warden's line that finds no gap is dropped", named and _silent(), "card %s, bubble '%s'" % [named, _bubble.text])
+			if not T.plant_active("--plant-no-retry"):
+				_sight_again()
+			_t.check("the next sighting writes the dropped line", _showing(_intro("2-2", "warden")), _bubble.text)
+			_press("cl_interact")
+			_arrive()
+			_announce_attack(_bubble.INTRO_FRESH_S)
+			_cards_read()
+			_bubble._process(1.0 if T.plant_active("--plant-short-wait") else 0.0)
+			_bubble._process(_bubble.INTRO_FRESH_S + (-1.0 if T.plant_active("--plant-short-wait") else 0.1))
+			_bubble._process(0.016)
+			_t.check("a boss's line that finds no gap is dropped", _silent(), _bubble.text)
+			# The retry: his title comes up in place of the name card.
+			_arrive()
+			_next("boss retry")
+		"boss retry":
+			_t.check("nothing is written under the title of a retry", _game.hud.launch_card.showing() and _silent(),
+				"title %s, bubble '%s'" % [_game.hud.launch_card.showing(), _bubble.text])
+			if T.plant_active("--plant-line-cut"):
+				_bubble.stand_down()
+			_cards_read()
+			_bubble._process(0.1)
+			_t.check("the retry writes the boss's line when its title has gone", _showing(dig_boss), _bubble.text)
+			_game.flow.enter_stage(6, Vector3.ZERO, false)
+			_next("paused arena")
+		"paused arena":
+			_cards_read()
+			_bubble._process(0.016)
+			_bubble.dismiss_exchange()
+			_sight()
+			named = _game.presentation.introducing(true)
+			if not T.plant_active("--plant-late-fight"):
+				_fight_starts()
+			_cards_read()
+			_bubble._process(0.016)
+			_t.check("a fight that starts under the card drops the waiting line", named and _silent(), "card %s, bubble '%s'" % [named, _bubble.text])
 			paused = true
-			_game.events.boss_arena_entered.emit()
+			if not T.plant_active("--plant-no-retry"):
+				_without_card(_game.events.boss_arena_entered, _arrive)
 			_t.check("no intro while paused", _silent(), _bubble.text)
 			paused = false
-			_clear()
-			_bubble._process(0.016)
-			_t.check("intro plays once the pause lifts", _showing(dig_boss), _bubble.text)
+			_bubble._process(0.1)
+			_t.check("intro plays once the pause lifts", _showing(_intro("3-2", "mind", pilot)), _bubble.text)
 			print("intro_lines_test: %s" % ("PASS" if _t.verdict() == 0 else "FAIL"))
 			quit(_t.verdict())
 			return true

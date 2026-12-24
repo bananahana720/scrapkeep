@@ -42,7 +42,8 @@ func _run() -> void:
 	var foot := _faces(spire, "landmark_spire_foot")
 	var left := _faces(spire, "landmark_spire_left")
 	var right := _faces(spire, "landmark_spire_right")
-	_room(foot + left + right)
+	var rock := _rock_faces(spire, "landmark_spire_foot") + _rock_faces(spire, "landmark_spire_left") + _rock_faces(spire, "landmark_spire_right")
+	_room(foot + left + right, rock)
 	_walls(spire, foot + left + right)
 	_plates()
 	_t.check("the foot ends in a lid", _lid(foot) > LID_M2, "%.0f m2" % _lid(foot))
@@ -54,7 +55,7 @@ func _run() -> void:
 		var coarse: Node3D = (load(FOLDER + level + ".glb") as PackedScene).instantiate()
 		root.add_child(coarse)
 		var far := _box(_faces(coarse, "landmark_spire" + level))
-		var near := _box(foot + left + right)
+		var near := _box(rock)
 		_t.check("%s: the same needle from afar" % level, far.position.distance_to(near.position) < 3.0 and far.end.distance_to(near.end) < 4.0, "%s, %s" % [far, near])
 		coarse.free()
 	spire.free()
@@ -66,7 +67,20 @@ func _faces(spire: Node3D, named: String) -> PackedVector3Array:
 	return view.global_transform * view.mesh.get_faces()
 
 
-func _room(points: PackedVector3Array) -> void:
+func _rock_faces(spire: Node3D, named: String) -> PackedVector3Array:
+	var view := spire.find_child(named, true, false) as MeshInstance3D
+	var out := PackedVector3Array()
+	for s in view.mesh.get_surface_count():
+		var mat := view.mesh.surface_get_material(s)
+		if mat != null and mat.resource_name == "elastomer":
+			var verts: PackedVector3Array = view.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]
+			var idx: PackedInt32Array = view.mesh.surface_get_arrays(s)[Mesh.ARRAY_INDEX]
+			for i in idx:
+				out.append(view.global_transform * verts[i])
+	return out
+
+
+func _room(points: PackedVector3Array, rock: PackedVector3Array) -> void:
 	var out := -INF
 	var above := 0.0
 	for p in points:
@@ -76,7 +90,7 @@ func _room(points: PackedVector3Array) -> void:
 			out = maxf(out, _past_wall(p))
 	_t.check("what stands is inside the walls", out <= 0.0, "%.2f m outside" % out)
 	_t.check("nothing hangs out over the fight too far", above <= FREE_M, "%.2f m" % above)
-	_t.check("it stands to its full height", absf(_box(points).end.y - TOP) < 3.0, "%.1f m" % _box(points).end.y)
+	_t.check("it stands to its full height", absf(_box(rock).end.y - TOP) < 3.0, "%.1f m" % _box(rock).end.y)
 
 
 # How far a point stands outside the walls, less than nothing inside.
@@ -201,8 +215,8 @@ func _crack(spire: Node3D) -> void:
 	var along: PackedVector2Array = rows[Mesh.ARRAY_TEX_UV]
 	var off := 0.0
 	for i in points.size():
-		off = maxf(off, absf(along[i].y - points[i].y / TOP))
-	_t.check("the crack tells its height from 0 to 1", off < 0.01, "%.3f off" % off)
+		off = maxf(off, absf(along[i].y - (1.0 - points[i].y / TOP)))
+	_t.check("the crack counts its height down, 1 on the ground and 0 at the tip", off < 0.01, "%.3f off" % off)
 	var box := _box(points)
 	_t.check("the crack runs from the foot to the tip", box.position.y < 3.0 and box.end.y > TOP - 25.0, "%s" % box)
 

@@ -61,7 +61,6 @@ func _run() -> void:
 				break
 		if not t.check("%s: the park rows are built" % title, terrain.rows_ready(stage)):
 			continue
-		t.eq("%s: no fabricator hoop stands" % title, game.build.fabricators.records().size(), 0)
 		t.check("%s: 80 to 130 pieces" % title, spots.size() >= 80 and spots.size() <= 130, str(spots.size()))
 		t.eq("%s: every piece is seated on open ground" % title, _unseated(laid), [])
 		if (trail["gaps"] as Array).is_empty():

@@ -14,12 +14,17 @@ const THROW := 0.9
 const FULL_INTO := 12.0
 const GUARDED_SHARE := 0.15
 const CATCH_SHARE := 0.92
+# A slam that counts lifts the cage at least this far once the swarm is on, so the skip drops where you can see it.
+const SLAM_RISE := 3.6
 const HANG := 1.0
 const SINK := 3.0
 const OPEN_SECONDS := 4.5
 const OPEN_PER_SPARE := 0.12
 const OPEN_MAX := 6.0
+# The window's own clock waits for the ball to be moving again, this long after the blow at the most.
+const HOLD_MOST := 3.0
 const SKIP_RETURN := 5.0
+const SKIP_TRAVEL := 15.0
 const IDLE_SECONDS := 20.0
 const NUDGE_SHARE := 0.5
 const HUNG := 26.0
@@ -43,11 +48,13 @@ var phase := Phase.SKIP
 var height := 0.0
 var speed := 0.0
 var open_left := 0.0
+var hold_left := 0.0
 var chips := 0
 var idle := 0.0
 var drops: Array[float] = []
 
 var _hang := 0.0
+var _since_blow := INF
 var last_skip := 0
 var _events: Array = []
 
@@ -76,20 +83,36 @@ static func climb(from_height: float, from_speed: float, delta: float) -> Vector
 	return Vector2(from_height + from_speed * rise - 0.5 * SAG * rise * rise, maxf(0.0, from_speed - SAG * delta))
 
 
-func strike(skip: int, punch: float, heft: float, guarded := false) -> float:
+# `at_least` is the speed the cage leaves with after a blow that counts, however softly it landed.
+func strike(skip: int, punch: float, heft: float, guarded := false, at_least := 0.0) -> float:
 	if phase > Phase.SWARM or is_open():
 		return 0.0
+	var before := maxf(speed, 0.0)
 	var thrown := throw_of(punch, heft) * (GUARDED_SHARE if guarded else 1.0)
+	if not guarded:
+		thrown = maxf(thrown, at_least - before)
 	last_skip = skip
-	speed = maxf(speed, 0.0) + thrown
+	speed = before + thrown
 	_hang = 0.0
 	idle = 0.0
+	_since_blow = 0.0
 	_events.append({"kind": STRUCK, "skip": skip, "thrown": thrown, "guarded": guarded})
 	return thrown
 
 
+# What a slam on a free skip is worth at least: one brings the first piece level, and every later one shows.
+func slam_speed() -> float:
+	var rise := LEVEL - height if phase == Phase.SKIP else minf(SLAM_RISE, LEVEL - height)
+	return sqrt(2.0 * SAG * maxf(0.0, rise)) + 0.01
+
+
 func is_open() -> bool:
 	return open_left > 0.0
+
+
+# The ball is away: the open window's clock runs from now.
+func release() -> void:
+	hold_left = 0.0
 
 
 func hanging() -> bool:
@@ -104,6 +127,7 @@ func settled() -> bool:
 func lose_chunk(left: int) -> void:
 	idle = 0.0
 	open_left = 0.0
+	hold_left = 0.0
 	_hang = 0.0
 	if left <= 0:
 		if phase < Phase.FALLING:
@@ -137,9 +161,14 @@ func drain() -> Array:
 
 
 func step(delta: float) -> void:
+	_since_blow += delta
 	match phase:
 		Phase.SKIP, Phase.SWARM:
+			var before := height
 			_step_cage(delta)
+			# The catch can close the final gap over several ticks. Keep the rope taut.
+			if is_open():
+				height = move_toward(before, LEVEL, SKIP_TRAVEL * LEVEL / SKIP_DROP * delta)
 			_step_idle(delta)
 		Phase.PROP:
 			_step_snap(delta)
@@ -151,6 +180,9 @@ func step(delta: float) -> void:
 
 func _step_cage(delta: float) -> void:
 	if is_open():
+		if hold_left > 0.0:
+			hold_left = maxf(0.0, hold_left - delta)
+			return
 		open_left = maxf(0.0, open_left - delta)
 		if not is_open():
 			_events.append({"kind": SANK})
@@ -173,6 +205,7 @@ func _arrive() -> void:
 	height = LEVEL
 	speed = 0.0
 	idle = 0.0
+	hold_left = maxf(0.0, HOLD_MOST - _since_blow)
 	_events.append({"kind": ARRIVED, "open": open_left})
 
 
@@ -227,6 +260,7 @@ func _step_skips(delta: float) -> void:
 		if phase >= Phase.PROP:
 			drops[i] = minf(SKIP_DROP, drops[i] + SKIP_RETURN * 2.0 * delta)
 		elif i == last_skip:
-			drops[i] = height / LEVEL * SKIP_DROP
+			# Take up slack over time when switching to the other skip.
+			drops[i] = move_toward(drops[i], height / LEVEL * SKIP_DROP, SKIP_TRAVEL * delta)
 		else:
 			drops[i] = maxf(0.0, drops[i] - SKIP_RETURN * delta)

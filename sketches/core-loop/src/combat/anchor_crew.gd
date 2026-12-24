@@ -1,15 +1,12 @@
-extends "res://src/combat/creature_counter.gd"
+extends "res://src/combat/cable_crew.gd"
+
+# A deck winch with its crew. A rolling ball takes the whole winch along, over the rim too.
 
 const LANE_LENGTH := 18.0
 const LANE_WIDTH := 2.4
-const PULL := 6.0
-const DOWN := 14.0
-const WINCH := 2.0
-const NEAR := 1.5
 const POST_HEIGHT := 1.2
 const HP := 60.0
 
-var winched := 0
 var _windup_rig: Skeleton3D
 var _reel: MeshInstance3D
 var _pose_clock := 0.0
@@ -41,7 +38,10 @@ func _configure(threat: float) -> void:
 	walk_speed = 2.6
 	keep_near = 6.0
 	warn_seconds = 1.0
-	live_seconds = WINCH + 0.1
+	live_seconds = BITE_S
+	lane_length = LANE_LENGTH
+	lane_width = LANE_WIDTH
+	anchor_at = Vector3.UP * POST_HEIGHT
 	rest_seconds = 3.5
 	attack_range = 20.0
 
@@ -69,8 +69,6 @@ func _build_tool() -> void:
 			_tab_axes.append(Vector3(0.0, cos(angle), sin(angle)))
 		_visual_parent().add_child(_windup_rig)
 		for part in parts.meshes:
-			if part.mesh != null and part.mesh.has_meta("bake_safe"):
-				part.mesh.remove_meta("bake_safe")
 			var mi := MeshInstance3D.new()
 			mi.name = part.name
 			mi.mesh = part.mesh
@@ -127,6 +125,7 @@ func _fitting_parent() -> Node3D:
 
 
 func _on_end() -> void:
+	super()
 	_releasing = phase == Phase.LIVE
 
 
@@ -140,7 +139,7 @@ static func _parts() -> Dictionary:
 func _pose() -> void:
 	if _windup_rig == null:
 		return
-	var holding := phase == Phase.LIVE and _holding()
+	var holding := towing()
 	var progress := clampf(_t / warn_seconds, 0.0, 1.0) if phase == Phase.WARN else (1.0 if holding else 0.0)
 	var motion := _creature_motion()
 	if motion > 0.0:
@@ -180,7 +179,7 @@ func _pose() -> void:
 		_hook_offset = hook_z
 		_windup_rig.set_bone_pose_position(_hook, _hook_rest + Vector3(0.0, 0.0, hook_z))
 	if holding:
-		_reel.rotation.x = _t * TAU * (1.35 if motion > 0.0 else 1.0)
+		_reel.rotation.x = _tow_clock * TAU * (1.35 if motion > 0.0 else 1.0)
 	elif motion > 0.0 and phase == Phase.WARN:
 		_reel.rotation.x = -0.35 * progress * motion
 	elif motion > 0.0 and phase == Phase.ROAM:
@@ -194,35 +193,5 @@ func on_struck(_kind_hit: String, _part: String, _result: Dictionary) -> void:
 		_gait.flinch(_react_direction, 0.9)
 
 
-func anchor() -> Vector3:
-	return global_position + Vector3.UP * POST_HEIGHT * body_size
-
-
-func _commit(to_ball: Vector3) -> Node3D:
-	_facing(to_ball)
-	return _commit_lane(Threat.Type.LANE, global_position, to_ball, LANE_LENGTH, LANE_WIDTH)
-
-
-func _go_live() -> void:
-	var lane := telegraph()
-	if lane == null or not lane.contains(_real_ball()) or not _catch(WINCH, Vector3.ZERO, anchor()):
-		broken_by = "missed"
-		return
-	winched += 1
-
-
-func _live(_delta: float) -> bool:
-	if not _holding():
-		return false
-	var to := anchor() - _real_ball()
-	to.y = 0.0
-	var accel := to.normalized() * PULL if to.length() > NEAR else Vector3.ZERO
-	if not _player().state.on_floor():
-		accel.y = -DOWN
-	_pull(accel)
-	return true
-
-
-func _on_broken(_method: String) -> void:
-	if fleet != null:
-		fleet.discover("deck_winch", _real_ball())
+func _on_torn_off() -> void:
+	fleet.discover("deck_winch", _real_ball())

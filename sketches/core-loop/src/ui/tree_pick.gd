@@ -4,6 +4,7 @@ const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const TreeCard := preload("res://src/ui/tree_card.gd")
+const CraftTurns := preload("res://src/core/craft_turns.gd")
 const KitArrival := preload("res://src/ui/kit_arrival.gd")
 const EquipmentMarks := preload("res://src/ui/equipment_marks.gd")
 const KitTransfer := preload("res://src/ui/kit_transfer.gd")
@@ -222,6 +223,9 @@ func open(class_id: String, pick_depth: int, nodes: Array, path: Array, color: C
 	_swap = null
 	for i in nodes.size():
 		var card := TreeCard.new(nodes[i], "key_%d" % (i + 1), color, pick_depth, _world_one(), _shell(), TreeCard.WorldOneCards.SET_PIECE_LINES, class_id, offer_kind)
+		var tool := CraftTurns.tool(card.node_id())
+		if tool != "" and _hud() != null:
+			card.tool_sign = _hud().tool_sign(tool)
 		if card.swap_button() != null:
 			_swap = card.swap_button()
 			_swap.pressed.connect(func(): swap_requested.emit())

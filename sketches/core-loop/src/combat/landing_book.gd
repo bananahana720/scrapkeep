@@ -5,15 +5,17 @@ extends RefCounted
 # counted in physics ticks, scaled by the time scale, so every tick rate agrees.
 
 # Stage 1 to 6: warning before a hit, least time between two hits, attackers at
-# once, the width of the arc the pack leaves open, and the share of the standard
-# hull (core/damage_rule.gd) an ordinary hit costs (rolling or stopped).
+# once, small machines that may attack at once while a Warden or boss is awake,
+# the width of the arc the pack leaves open, and the share of the standard hull
+# (core/damage_rule.gd) an ordinary hit costs (rolling or stopped).
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const STAGES := [
-	{"warn": 1.5, "gap": 0.6, "attackers": 3, "exit_deg": 90.0, "hit": 0.10},
-	{"warn": 1.4, "gap": 0.55, "attackers": 3, "exit_deg": 84.0, "hit": 0.12},
-	{"warn": 1.3, "gap": 0.45, "attackers": 3, "exit_deg": 78.0, "hit": 0.13},
-	{"warn": 1.2, "gap": 0.45, "attackers": 3, "exit_deg": 72.0, "hit": 0.14},
-	{"warn": 1.1, "gap": 0.4, "attackers": 4, "exit_deg": 66.0, "hit": 0.15},
-	{"warn": 1.0, "gap": 0.35, "attackers": 4, "exit_deg": 60.0, "hit": 0.16},
+	{"warn": 1.5, "gap": 0.6, "attackers": 3, "in_fight": 3, "exit_deg": 90.0, "hit": 0.10},
+	{"warn": 1.4, "gap": 0.55, "attackers": 3, "in_fight": 3, "exit_deg": 84.0, "hit": 0.12},
+	{"warn": 1.3, "gap": 0.45, "attackers": 3, "in_fight": 3, "exit_deg": 78.0, "hit": 0.13},
+	{"warn": 1.2, "gap": 0.45, "attackers": 3, "in_fight": 3, "exit_deg": 72.0, "hit": 0.14},
+	{"warn": 1.1, "gap": 0.4, "attackers": 4, "in_fight": 3, "exit_deg": 66.0, "hit": 0.15},
+	{"warn": 1.0, "gap": 0.35, "attackers": 4, "in_fight": 3, "exit_deg": 60.0, "hit": 0.16},
 ]
 # How late a hit may run before its booking has to move.
 const LATE_S := 0.05
@@ -49,6 +51,7 @@ static var _anchor := Vector3.ZERO
 static var _ball_at := Vector3.ZERO
 static var _exit_yaw := INF
 static var _loose := 0
+static var _big_fight := false
 
 
 static func _reset() -> void:
@@ -65,6 +68,7 @@ static func _reset() -> void:
 	_ball_at = Vector3.ZERO
 	_exit_yaw = INF
 	_loose = 0
+	_big_fight = false
 
 
 static func now() -> float:
@@ -92,6 +96,11 @@ static func hit_share(stage: int) -> float:
 	return STAGES[clampi(stage, 1, STAGES.size()) - 1].hit
 
 
+## What a blow shows and sounds like on the ball of `run`: see DamageRule.hurt. Ask while the blow is being told.
+static func hurt_of(run, blow: Dictionary) -> DamageRule.Hurt:
+	return DamageRule.hurt(float(blow["hull"]), DamageRule.ordinary(hit_share(int(run.stage))), run.took_last_health())
+
+
 static func slow() -> bool:
 	return _slow
 
@@ -105,8 +114,9 @@ static func mounted() -> bool:
 
 
 # Called once a physics tick with where the ball is and how fast it moves.
-static func watch(at: Vector3, speed: float, mounted_now: bool, stage: int) -> void:
+static func watch(at: Vector3, speed: float, mounted_now: bool, stage: int, big_fight := false) -> void:
 	var t := now()
+	_big_fight = big_fight
 	_stage = stage
 	_ball_at = at
 	_mounted = mounted_now
@@ -168,14 +178,15 @@ static func reserve(unit: Node3D, lead: float, slot := MAIN) -> void:
 
 # An attack that goes now and lands `lead` seconds on, whatever else is booked.
 # Later reservations keep their distance from it.
-static func claim(unit: Node3D, lead: float, slot := MAIN) -> void:
+static func claim(unit: Node3D, lead: float, slot := MAIN, big := false) -> void:
 	var t := now()
-	_write(unit, slot, t + ticks(lead), t)
+	_write(unit, slot, t + ticks(lead), t, big)
 
 
-static func _write(unit: Node3D, slot: int, at: float, booked: float) -> void:
+static func _write(unit: Node3D, slot: int, at: float, booked: float, big := false) -> void:
 	var key := _key(unit, slot)
-	_entries[key] = {"id": key, "unit": unit, "tick": at, "booked": booked, "from": unit.global_position, "loose": false}
+	_entries[key] = {"id": key, "unit": unit, "by": unit.get_instance_id(), "tick": at, "booked": booked,
+		"from": unit.global_position, "loose": false, "big": big}
 
 
 static func due(unit: Object, lead: float, slot := MAIN) -> bool:
@@ -245,6 +256,19 @@ static func pending() -> int:
 	return count
 
 
+# How many small machines may attack at once, or 0 while no Warden or boss is awake.
+static func fight_cap() -> int:
+	return int(row().in_fight) if _big_fight else 0
+
+
+# The small machines whose hit is still to come, by instance id.
+static func coming_from() -> Array:
+	_prune()
+	var t := now()
+	return _entries.values().filter(func(e: Dictionary) -> bool: return e.tick > t and not e.big).map(
+		func(e: Dictionary) -> int: return e.by)
+
+
 # A hit is booked, or one landed a moment ago.
 static func under_attack() -> bool:
 	return pending() > 0 or now() - _last_hit < ticks(UNDER_ATTACK_S)
@@ -270,6 +294,18 @@ static func incoming() -> Array:
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return a.left < b.left if not is_equal_approx(a.left, b.left) else (a.booked < b.booked if a.booked != b.booked else a.id < b.id))
 	return out
+
+
+# The machine whose hit lands first, null while none is on its way.
+static func next_striker() -> Node3D:
+	var first: Node3D = null
+	var soonest := INF
+	for entry in _entries.values():
+		var at := float(entry.tick)
+		if at >= now() and at < soonest and is_instance_valid(entry.unit):
+			soonest = at
+			first = entry.unit
+	return first
 
 
 static func _prune() -> void:

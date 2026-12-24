@@ -90,12 +90,14 @@ test("a runner log yields one result per test and ignores import and summary lin
     "PASS sketches/core-loop res://tests/a_test.gd exit=0 12.0s",
     "FAIL sketches/core-loop res://tests/b_test.gd exit=null 360.1s",
     "  >> [small median] 119.1 s -> FAIL",
+    "NO VERDICT sketches/core-loop res://tests/c_test.gd, stopped after 180 s, load 64",
     "slowest 2:",
     "  360.1s sketches/core-loop res://tests/b_test.gd",
   ].join("\n");
   assert.deepEqual(parseSmokeLog(log), [
     { test: "a_test", ok: true, exit: "0", seconds: 12 },
     { test: "b_test", ok: false, exit: "null", seconds: 360.1 },
+    { test: "c_test", ok: false, exit: "null", seconds: 180 },
   ]);
 });
 

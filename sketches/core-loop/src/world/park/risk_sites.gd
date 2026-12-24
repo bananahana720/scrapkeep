@@ -2,6 +2,7 @@ extends RefCounted
 
 
 const ParkDefs := preload("res://src/core/park_defs.gd")
+const ParkEvents := preload("res://src/core/park_events.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 
@@ -149,7 +150,7 @@ static func _risk_rows(out: Array, list, park: Dictionary) -> void:
 	var routes := {}
 	for r in park.get("routes", []):
 		routes[r["id"]] = r
-	var events := _index(park.get("event_rows", []))
+	var dangers := _index(park.get("event_rows", []) + park.get("home_rows", []))
 	var acts := _index(park.get("activity_rows", []))
 	var rows := _index(park.get("park_rows", []))
 	var shared := {"drop_in": true, "landmark": true}
@@ -193,13 +194,14 @@ static func _risk_rows(out: Array, list, park: Dictionary) -> void:
 			var on_route := true
 			var why := []
 			for h in row["hazards"]:
-				if not events.has(h):
+				var absent := _never_met(str(h), dangers.get(h, {}), str(park.get("map", "")))
+				if absent != "":
 					on_route = false
-					out.append("%s: hazard %s is no event row" % [id, str(h)])
-				elif not via.has(events[h]["site"]):
+					out.append("%s: hazard %s %s" % [id, str(h), absent])
+				elif not via.has(dangers[h]["site"]):
 					on_route = false
 					out.append("%s: hazard %s is not on route %s" % [id, str(h), route["id"]])
-				elif shared.has(events[h]["site"]):
+				elif shared.has(dangers[h]["site"]):
 					why.append("%s is on the shared path" % h)
 				else:
 					off_shared = true
@@ -222,6 +224,20 @@ static func _risk_rows(out: Array, list, park: Dictionary) -> void:
 		var second: Array = vias[ids[1]]
 		if first.all(func(v): return second.has(v)) or second.all(func(v): return first.has(v)):
 			out.append("%s and %s are one line: one via sits inside the other" % [ids[0], ids[1]])
+
+
+# Why a player at an open stand cannot meet this danger, or "". A stand opens long before the
+# Warden falls, so an event that waits for that is no danger to it.
+static func _never_met(id: String, row: Dictionary, map_id: String) -> String:
+	if row.is_empty():
+		return "is no event or home row"
+	if ParkEvents.OFF.get(map_id, []).has(id) and not ParkEvents.BY_HAND.get(map_id, []).has(id):
+		return "is switched off"
+	if ParkEvents.AFTER_WARDEN.get(map_id, []).has(id):
+		return "comes only once the Warden is down"
+	if row.get("dormant", false):
+		return "is a sleeping home"
+	return ""
 
 
 static func _index(list: Array) -> Dictionary:
@@ -271,6 +287,15 @@ static func _payload_error(payload, park: Dictionary) -> String:
 	if not _in_rect(_at(payload), park.get("play_rect", [])):
 		return "reward outside play area"
 	return ""
+
+
+# Where each risk row puts its payload, read without the park's own checks.
+static func payload_spots(map_id: String) -> Array:
+	var out := []
+	for row in read(map_id).get("data", {}).get("risk_rows", []):
+		if row is Dictionary and row.get("payload") is Dictionary and row.payload.has("at"):
+			out.append(_at(row.payload))
+	return out
 
 
 static func risk_payloads(map_id: String, park: Dictionary) -> Array:

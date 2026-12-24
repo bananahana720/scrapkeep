@@ -6,7 +6,7 @@ const Records := preload("res://src/world/camp_records.gd")
 const SurvivalCount := preload("res://src/world/survival_count.gd")
 const CampRing := preload("res://src/world/camp_ring.gd")
 const Picker := preload("res://src/ui/camp_enemy_picker.gd")
-const Practice := preload("res://tests/support/camp_practice.gd")
+const Practice := preload("res://tools/support/camp_practice.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The camp ring (camp_ring.gd): the best count per pilot in the camp's records, and the ring

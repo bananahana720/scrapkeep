@@ -1,5 +1,6 @@
 extends RefCounted
 
+const BossHazard := preload("res://src/boss/hazard.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const TelegraphScript := preload("res://src/combat/telegraph.gd")
@@ -17,7 +18,10 @@ const BossRules := preload("res://src/boss/boss_rules.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const BotKite := preload("res://tools/bot_kite.gd")
 const BotFairness := preload("res://tools/bot_fairness.gd")
+const BotFightLog := preload("res://tools/bot_fight_log.gd")
+const BotThrowerLog := preload("res://tools/bot_thrower_log.gd")
 const BotLoops := preload("res://tools/bot_loops.gd")
+const RewardGates := preload("res://src/build/reward_gates.gd")
 
 
 const POLICIES := ["skipper", "completionist", "random", "camper", "hold_fire", "tap_fire", "traversal", "orbit", "terrain"]
@@ -45,6 +49,13 @@ const GLIDE_GAIN := 2.0
 const GLIDE_ABOVE := 6.0
 const GLIDE_NEAR := 40.0
 const TURN_RATE := 5.0
+# The Islands' Warden: the cables on the way to it, and the ends high enough to sail from.
+const ROPE_TRAM := Vector3(0, 80, -400)
+const ROPE_LONG_TRAM := Vector3(-67, 79, 45)
+const ROPE_END_Y := 85.0
+const ROPE_END_Z := 150.0
+const ROPE_HOME_M := 34.0
+const ROPE_TURN_BACK_M := 150.0
 const SENSITIVITY := 0.0022
 const STAGE_LIMIT := 240.0
 const PARK_MIND_LIMIT := 480.0
@@ -135,10 +146,6 @@ const PREDICT := 0.35
 const FIELD_RADIUS := 20.0
 const ESCAPE_DIRECTIONS := 16
 const ESCAPE_REACH := [5.0, 9.0, 13.0, 18.0]
-const CAP_JUMP := 4.6
-const CAP_INSIDE := 3.3
-const CAP_BESIDE := 3.8
-const PULSE_HP_SHARE := 0.45
 const PUNCH_FADE := 4.0
 const KNOCK_S := 1.5
 const RING_OUT_PAST := 6.0
@@ -275,6 +282,10 @@ var _gate_run := ""
 var _gate_run_clock := 0.0
 var _gate_on_top := false
 var _island_gates := false
+var _rope_hand: RopeHand
+var _rope_cuts := -1
+var _rope_air := 0.0
+var _rope_sails := false
 var _gate_falls := 0
 var _stage := 0
 var _fight_phase := "charge"
@@ -340,13 +351,18 @@ var _ignore_walls := false
 var _seen := {}
 var band = null
 var _min_hp := INF
+var _fight_log := BotFightLog.new()
+var _thrower_log := BotThrowerLog.new()
+var _blow_attack := ""
+var _warden_mind = null
+var _boss_attacks_before := {}
 var _evaded := {}
+var _framed := {}
 var _read := {}
 var _charge_read := {}
 var _charge_stepped := {}
 var _clash_tried := {}
 var _clash_latched := {}
-var _welcome_ring_at := Vector3.INF
 var _plant_state := "idle"
 var _plant_clock := 0.0
 var _plant_cool := 0.0
@@ -482,6 +498,7 @@ func wire(connect_tree := true) -> void:
 	events.stage_entered.connect(_on_stage_entered)
 	events.stage_cleared.connect(func(_s: int): _close_note())
 	events.reward_offered.connect(_on_offers)
+	events.player_blow.connect(func(blow: Dictionary): _blow_attack = String(blow["attack"]))
 	events.reward_chosen.connect(func(_id: String):
 		# Keep the gate bearing until the stage swap for steering up the river.
 		if not game.flow.riding_exit():
@@ -490,8 +507,12 @@ func wire(connect_tree := true) -> void:
 	events.run_ended.connect(func(won: bool): _end("won" if won else "lost"))
 	events.warden_engaged.connect(func(_s: int):
 		_note_set("warden_engaged_s", snappedf(game.run.stage_time, 0.01))
+		_note_set("warden_log", _fight_log.start("warden " + String(game.flow.warden.spec.get("family", "")), _fight_place(String(game.flow.stage_def().get("map", ""))), float(game.run.hp), float(game.run.max_hp)))
+		_watch_attacks(game.flow.warden)
 		_punch_seen = float(game.flow.punch_now()))
 	events.beacon_unsealed.connect(func(_s: int):
+		_fight_log.stop()
+		_note_set("warden_last_stand", _at_last_stand())
 		_note_set("warden_broken_s", snappedf(game.run.stage_time, 0.01))
 		if _haul_made:
 			_count("latch_chunks")
@@ -539,6 +560,8 @@ func wire(connect_tree := true) -> void:
 			hits[point_id] = int(hits.get(point_id, 0)) + 1)
 	_connect_optional("boss_defeated", func():
 		_boss_set("defeated_s", snappedf(_boss_clock, 0.01))
+		_boss_set("attacks_started", _boss_attacks_started())
+		_fight_log.stop()
 		_boss_hold_note())
 	events.scrap_lost.connect(func(amount: int, _at: Vector3, _total: int, cause: String):
 		_fair.loss(cause, float(amount))
@@ -601,14 +624,14 @@ func _answer_pending_tree() -> void:
 	var guard := 0
 	while tree.pending() and guard < 8:
 		guard += 1
-		var depth: int = tree.picks.size() + 1
+		var depth: int = tree.next_depth()
 		var offered: Array = tree.offered(tree.class_id, depth)
 		if offered.is_empty():
 			break
 		var ids: Array = offered.map(func(n): return String(n["id"]))
-		var before: int = tree.picks.size()
+		var before: int = tree.picks.size() + tree.turns.size()
 		_on_tree_offered(tree.class_id, depth, ids)
-		if tree.picks.size() == before:
+		if tree.picks.size() + tree.turns.size() == before:
 			break
 
 
@@ -691,6 +714,7 @@ func tick(delta: float) -> bool:
 	_line_hold_off = maxf(0.0, _line_hold_off - delta)
 	_play_clock += delta
 	_min_hp = minf(_min_hp, float(game.run.hp))
+	_fight_log.read(float(game.run.hp))
 	_ult_wait -= delta
 	_active_wait -= delta
 	_harpoon_held = false
@@ -701,6 +725,7 @@ func tick(delta: float) -> bool:
 	_fair.tick(delta)
 	if flow.in_stage():
 		_content_scan()
+		_look_at_throwers()
 	_plant_cool -= delta
 	var punch_now: float = float(flow.punch_now()) if ticks >= _knock_until else 0.0
 	_punch_seen = maxf(punch_now, _punch_seen - PUNCH_FADE * delta)
@@ -807,6 +832,7 @@ func _end(why: String) -> void:
 			boss_note["died_s"] = snappedf(_boss_clock, 0.01)
 		boss_note["outcome"] = why
 		boss_note["seconds"] = snappedf(_boss_clock, 0.01)
+		boss_note["attacks_started"] = _boss_attacks_started()
 		_boss_hold_note()
 		var boss = _boss()
 		if boss != null:
@@ -817,6 +843,7 @@ func _end(why: String) -> void:
 
 
 func _on_stage_entered(stage: int, _retry: bool) -> void:
+	_rope_hand = null
 	_hold_started_s = -1.0
 	_at_brake = {}
 	_plate_hand = {}
@@ -893,6 +920,7 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 	_planned = false
 	_seen = {}
 	_evaded = {}
+	_framed = {}
 	_plant_state = "idle"
 	_plant_cool = 0.0
 	_warden_hp_at = -1.0
@@ -903,7 +931,8 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 		"specials": 0, "punch_short_s": 0.0, "plate_slams": 0, "thermal_rides": 0,
 		"first_contact_s": null, "first_hit_s": null, "hull_lost_120s": 0.0, "alive_120s": null, "fight_s": 0.0, "circle_s": 0.0,
 		"circle_share": null, "line_rides": 0, "lines_in_reach": null, "line_misses": 0, "telegraph_reads": 0,
-		"rogue_woke_s": null, "rogue_beaten_s": null, "rogues_beaten": 0, "rib_caches_placed": 0, "rib_caches_taken": 0}
+		"rogue_woke_s": null, "rogue_beaten_s": null, "rogues_beaten": 0, "rib_caches_placed": 0, "rib_caches_taken": 0,
+		"throwers": _thrower_log.start()}
 
 
 func _note_set(key: String, value) -> void:
@@ -971,12 +1000,63 @@ func _in_boss() -> bool:
 	return game.flow.state_name() == "boss" and not boss_note.is_empty() and not boss_note.has("outcome")
 
 
+# Only the throwers that need a bolt. Their ring is out while they have none.
+func _look_at_throwers() -> void:
+	var machines = game.world.contraptions.get(game.run.stage)
+	if machines == null:
+		return
+	var ball: Vector3 = game.player.ball_position()
+	for thrower: Dictionary in machines.launchers:
+		if String(thrower.spec.get("wants", "")).is_empty():
+			continue
+		var off: Vector3 = ball - thrower.mouth
+		if absf(off.y) < 3.0:
+			_thrower_log.look(String(thrower.spec.id), Vector2(off.x, off.z).length() - float(thrower.spec.radius) - Tuning.RADIUS, thrower.ring.visible)
+
+
+func _fight_place(ground: String) -> String:
+	return "stage %d %s" % [game.run.stage, ground]
+
+
+func _boss_name() -> String:
+	var boss = _boss()
+	return String(boss.get_script().get_script_constant_map().get("BOSS_ID", boss.get_script().resource_path.get_file())) if boss != null else ""
+
+
+func _watch_attacks(warden) -> void:
+	_warden_mind = warden.get("mount_driver") if is_instance_valid(warden) else null
+	if _warden_mind != null and _warden_mind.has_signal("attack_cue") and not _warden_mind.is_connected("attack_cue", _on_warden_cue):
+		_warden_mind.connect("attack_cue", _on_warden_cue)
+
+
+func _on_warden_cue(attack: String, _seconds: float) -> void:
+	_fight_log.started("warden:" + attack)
+
+
+# The Warden itself is already gone from the flow when its gates open. Null: it has no last stand.
+func _at_last_stand():
+	return _warden_mind.last_stand() if is_instance_valid(_warden_mind) and _warden_mind.has_method("last_stand") else null
+
+
+# A boss books its attacks by family on the run, across all bosses: the ones started since this fight began.
+func _boss_attacks_started() -> Dictionary:
+	var out := {}
+	var now: Dictionary = game.run.get_meta("boss_attacks", {})
+	for family in now:
+		var here := int(now[family]) - int(_boss_attacks_before.get(family, 0))
+		if here > 0:
+			out[family] = here
+	return out
+
+
 func _on_player_hit(amount: float, source_id: String) -> void:
 	var hull: float = amount if _hull_seen < 0.0 else maxf(0.0, _hull_seen - float(game.run.hp))
 	_hull_seen = float(game.run.hp)
 	_count("hp_lost", amount)
 	_count("hull_lost", hull)
 	_count("hits")
+	_fight_log.landed(source_id + (":" + _blow_attack if _blow_attack != "" else ""), amount, hull, float(game.run.hp))
+	_blow_attack = ""
 	_note_contact_hit(hull)
 	_fair.hit(source_id, hull)
 	if source_id == "brindle_charge":
@@ -1230,11 +1310,13 @@ func _close_note() -> void:
 
 
 func _on_boss_entered() -> void:
+	_sieve_phase = 0
 	_close_note()
 	_boss_clock = 0.0
 	_window_hits = []
 	_seen = {}
 	_evaded = {}
+	_framed = {}
 	_charge_read = {}
 	_charge_stepped = {}
 	_clash_tried = {}
@@ -1248,7 +1330,9 @@ func _on_boss_entered() -> void:
 		"hold_s": null, "hold_bound_s": null,
 		"weak_opened": null, "weak_sealed": null, "weak_timed_out": null, "weak_broken": null, "weak_open_at_end": null,
 		"crew_waves": null,
-		"charge_reads": 0, "charge_sidesteps": 0, "charge_hits": 0, "clash_tries": 0}
+		"charge_reads": 0, "charge_sidesteps": 0, "charge_hits": 0, "clash_tries": 0,
+		"log": _fight_log.start("boss " + _boss_name(), _fight_place("arena"), float(game.run.hp), float(game.run.max_hp))}
+	_boss_attacks_before = (game.run.get_meta("boss_attacks", {}) as Dictionary).duplicate()
 	if DisplayServer.get_name() != "headless" and game != null and game.ctx != null and game.ctx.terrain != null \
 			and game.ctx.terrain.has_method("map") and game.ctx.terrain.has_method("height"):
 		var live_boss = _boss()
@@ -1324,12 +1408,14 @@ func _roam(delta: float) -> void:
 		return
 	if not _planned:
 		_plan()
-	_welcome_ring_at = Vector3.INF
 	var warden: Node3D = game.flow.warden if is_instance_valid(game.flow.warden) else null
 	if warden != null and _warden_hp_at >= 0.0:
 		_settle_warden_damage(float(warden.get("hp")))
 	if warden != null:
 		_note["magnet_stuns"] = maxi(int(_note.get("magnet_stuns", 0)), int(warden.get("magnet_stuns") if warden.get("magnet_stuns") != null else 0))
+	if policy in ["skipper", "completionist"] and _moored_warden(warden):
+		_rope_fight(warden, delta)
+		return
 	var crew := _gate_foe()
 	if crew != null:
 		_goal = "gate crew"
@@ -1385,7 +1471,6 @@ func _gate_foe() -> Node3D:
 
 
 func _traverse(delta: float) -> void:
-	_welcome_ring_at = Vector3.INF
 	var lag := int(ceil(TRAVERSE_REACTION * Engine.physics_ticks_per_second))
 	var ball: Vector3 = game.player.ball_position()
 	while _leg < route.size():
@@ -1573,7 +1658,6 @@ func _hold_fire(target: Node3D, delta: float) -> void:
 
 
 func _camper(target: Node3D, delta: float) -> void:
-	_welcome_ring_at = Vector3.INF
 	if target == null or not is_instance_valid(target):
 		_goal = "beacon"
 		_act(game.flow.beacon.global_position, _nearest_enemy(), delta)
@@ -2548,7 +2632,6 @@ func _plating(target: Node3D) -> float:
 
 
 func _fight(target: Node3D, delta: float) -> void:
-	_welcome_ring_at = Vector3.INF
 	if target == null or not is_instance_valid(target):
 		_goal = "beacon"
 		_act(game.flow.beacon.global_position, _nearest_enemy(), delta)
@@ -2566,7 +2649,12 @@ func _fight(target: Node3D, delta: float) -> void:
 	if short:
 		_count("punch_short_s", delta)
 	_note_shred(target, delta)
-	if _hoist_warden(target):
+	if target.get("mount_driver") != null and target.mount_driver.get("caisson") != null:
+		var fight = target.mount_driver.caisson
+		if fight.job() != "":
+			_caisson_fight(fight, target, delta)
+			return
+	elif _hoist_warden(target):
 		_hoist_fight(target, delta)
 		return
 	if (_anchor_warden(target) or _is_flume_warden(target)) and (_kit("harpoon") or _sheet_warden(target)):
@@ -2576,18 +2664,169 @@ func _fight(target: Node3D, delta: float) -> void:
 
 
 func _ground_fight(target: Node3D, short: bool, delta: float) -> void:
-	var caps: bool = target.has_method("cap_points") and not (target.cap_points() as Array).is_empty()
-	if caps and short and _kit("weak_points"):
-		_goal = "caps %s" % target.get("kind")
-		_cap_loop(target, delta)
-		return
 	_goal = "fight %s %s%s" % [target.get("kind"), _fight_phase, " short" if short else ""]
 	_ram_laps(target, _aim_node(target, short), delta)
+
+
+func _caisson_fight(fight, target: Node3D, delta: float) -> void:
+	var ball: Vector3 = game.player.shown_position()
+	_goal = fight.job()
+	# This approach bypasses _drive. Keep its usual escape when a slow
+	# climb ends with the ball pressed against the edge of the flare.
+	if fight.lit >= 0 and fight.riding < 0 and fight.flying < 0 and game.player.planar_velocity().length() < STUCK_SPEED:
+		_slow_time += delta
+		if _slow_time >= STUCK_SECONDS and game.player.state.grounded and game.player.verb_ready("jump"):
+			source.press["jump_pressed"] = true
+			_slow_time = 0.0
+	else:
+		_slow_time = 0.0
+	if fight.riding >= 0 or (fight.flying >= 0 and not game.player.state.grounded):
+		var look := target.global_position
+		source.hold = {}
+		if fight.riding >= 0:
+			var way = fight.ways[fight.riding]
+			var station: float = way.locate(ball).x
+			look = way.frame(station + 12.0).origin
+		_look(ball, look, true, delta)
+		return
+	if _goal == "hear_tube":
+		source.hold = {}
+		_look(ball, target.global_position, true, delta)
+		return
+	var at: Vector3 = fight.approach(fight.lit, ball) if fight.lit >= 0 else fight.centre
+	if fight.waiting_for_plate():
+		at += fight.ways[0].first.z * 17.0
+	var wish: Vector3 = at - ball
+	wish.y = 0.0
+	if fight.flying >= 0:
+		at = target.global_position
+		wish = (at - ball) * Vector3(1, 0, 1)
+	elif fight.lit >= 0:
+		wish += fight.ways[fight.lit].first.z * 4.0
+	wish -= game.player.planar_velocity() * 0.34
+	var watch: bool = fight.warning() or fight.lit < 0
+	_look(ball, target.global_position if watch else at, true, delta)
+	source.hold = {"move": _world_to_stick(wish.normalized()), "shift_held": wish.length() > 15.0}
 
 
 func _hoist_warden(target) -> bool:
 	return target != null and is_instance_valid(target) and target.get("mount_driver") != null \
 			and target.mount_driver.has_method("machine_runs") and target.mount_driver.machine_runs()
+
+
+func _moored_warden(target) -> bool:
+	return target != null and is_instance_valid(target) and target.get("mounting") == "under_island" \
+			and target.spec.get("park_landmark", false) and target.mount_driver != null and target.mount_driver.has_method("marks")
+
+
+# How well this run's pilot leaves a cable's end for one rope: early or late, a little beside it, or without the sail.
+class RopeHand:
+	var late: float
+	var aside: float
+	var forgets: bool
+
+	func _init(run_seed: int, cuts: int) -> void:
+		var draw := RandomNumberGenerator.new()
+		draw.seed = hash(["mooring", run_seed, cuts])
+		forgets = draw.randi_range(0, 4) == 0
+		late = draw.randf_range(0.0, 0.5)
+		aside = deg_to_rad(draw.randf_range(-6.0, 6.0))
+
+
+# The Islands: ride up a cable that runs, sail from its end through the rope, then let the ball roll into the Warden.
+func _rope_fight(target: Node3D, delta: float) -> void:
+	var driver = target.mount_driver
+	var player = game.player
+	var ball: Vector3 = player.shown_position()
+	var v: Vector3 = player.planar_velocity()
+	var ride = game.world.ride
+	_tell_ropes(driver)
+	if _rope_hand == null or _rope_cuts != driver.cuts():
+		_rope_cuts = driver.cuts()
+		_rope_hand = RopeHand.new(seed_value, _rope_cuts)
+	if ride != null:
+		_goal = "ride to a rope"
+		var end: Vector3 = ride.cable_to
+		_rope_air = 0.0
+		_rope_sails = end.y > ROPE_END_Y and end.z > ROPE_END_Z
+		if end.z < 0.0 and ride.flight - ride.time <= 0.13:
+			source.press["jump_pressed"] = true
+		_look(ball, end + ride.heading * 30.0, true, delta)
+		source.hold = {"jump_held": end.z < 0.0}
+		return
+	if player.state.grounded:
+		_rope_sails = false
+	var asked: Array = driver.plate_targets(target)
+	if asked.is_empty():
+		_rope_approach(target, ball, delta)
+		return
+	var at: Vector3 = asked[0].at
+	var to := (at - ball).slide(Vector3.UP)
+	match String(asked[0].what):
+		"ram":
+			_goal = "roll into the Warden"
+			# It comes down on the ball's own line, so the ball keeps its way until it is there.
+			var way := v if v.length() > 12.0 and to.length() > ROPE_HOME_M else to
+			if (ball - target.home).slide(Vector3.UP).length() > ROPE_TURN_BACK_M and way.dot(ball - target.home) > 0.0:
+				way = target.home - ball
+			_look(ball, at, true, delta)
+			source.hold = {"move": _world_to_stick(way.slide(Vector3.UP).normalized())} if way != v else {}
+		"rope" when not player.state.grounded:
+			_goal = "sail through a rope"
+			_rope_air += delta
+			var sail: bool = _rope_sails and not _rope_hand.forgets and _rope_air >= _rope_hand.late
+			_look(ball, at, true, delta)
+			source.hold = {"move": _world_to_stick(to.normalized().rotated(Vector3.UP, _rope_hand.aside)), "jump_held": sail}
+			if sail and player.state.air_actions > 0 and player.state.velocity.y < 1.0 and player.verb_ready("jump"):
+				source.press["jump_pressed"] = true
+		_:
+			_goal = "roll to a wheel"
+			_act(at, null, delta)
+
+
+# One line for every rope, every blow and every hit taken, and the whole count in the stage's note.
+func _tell_ropes(driver) -> void:
+	var now := {"cuts": driver.cuts(), "hits": driver.hits, "whips": driver.plucks, "stones": driver.stones,
+		"whip_hits": driver.struck.pluck, "stone_hits": driver.struck.ballast}
+	var was: Dictionary = _note.get("ropes", {})
+	if was.get("count", {}) == now:
+		return
+	if now.whips > int(was.get("count", {}).get("whips", 0)) and not driver.marks().is_empty():
+		# Where each rope was thrown at the ball, for tools/isle_attack_dodges.gd to ask what a jump would have done.
+		var ball: Vector3 = game.player.shown_position()
+		var v: Vector3 = game.player.state.velocity
+		print("ROPE_AT %s %d %.1f %s %.2f %.2f %.2f %.2f %.2f %.2f" % [class_id(), seed_value, game.run.stage_time,
+				String(driver.marks()[-1].name).trim_prefix("Pluck"), ball.x, ball.y, ball.z, v.x, v.y, v.z])
+	var first: float = was.get("first_s", game.run.stage_time if now.cuts > 0 else -1.0)
+	if first < 0.0 and now.cuts > 0:
+		first = game.run.stage_time
+	_note_set("ropes", {"count": now, "first_s": first, "last_s": game.run.stage_time, "hp": game.run.hp})
+	print("ROPES %s seed=%d t=%.1f hp=%.0f/%.0f %s%s" % [class_id(), seed_value, game.run.stage_time, game.run.hp, game.run.max_hp, now,
+		" WON %.1f s after the first cut" % (game.run.stage_time - first) if now.hits == driver.FEET.size() else ""])
+
+
+# From the drop to the first rope: the tram, the fins, the long tram.
+func _rope_approach(target: Node3D, ball: Vector3, delta: float) -> void:
+	_goal = "ride to the bowl"
+	var grounded: bool = game.player.state.grounded
+	var at: Vector3 = target.home
+	var sail := false
+	if ball.z < ROPE_TRAM.z:
+		at = ROPE_TRAM
+		sail = not grounded and ball.z < -470.0
+	elif ball.z < ROPE_LONG_TRAM.z + 95.0:
+		at = ROPE_LONG_TRAM
+		sail = not grounded and ball.z < -105.0
+	elif ball.z > target.home.z:
+		at = target.home + Vector3.BACK * 120.0
+	if not sail:
+		_act(at, null, delta)
+		return
+	var to := (at - ball).slide(Vector3.UP)
+	_look(ball, at, true, delta)
+	source.hold = {"move": _world_to_stick(to.normalized()), "jump_held": true}
+	if game.player.state.air_actions > 0 and game.player.state.velocity.y < 1.0 and game.player.verb_ready("jump"):
+		source.press["jump_pressed"] = true
 
 
 # The Pit: line up on a free skip's ramp, hop off its crest, slam the plate, and roll on through the middle.
@@ -3426,29 +3665,6 @@ func _runup_on_shelf(at: Vector3, away: Vector3, run: float) -> bool:
 	return true
 
 
-func _cap_loop(target: Node3D, delta: float) -> void:
-	var ball: Vector3 = game.player.ball_position()
-	var at: Vector3 = target.global_position
-	_welcome_ring_at = at if game.run.hp > PULSE_HP_SHARE * game.run.max_hp else Vector3.INF
-	var from_ball := Vector3(ball.x - at.x, 0.0, ball.z - at.z).normalized()
-	var line := from_ball
-	var best := -INF
-	for cap in target.cap_points():
-		var dir := Vector3(cap.x - at.x, 0.0, cap.z - at.z).normalized()
-		if dir.dot(from_ball) > best:
-			best = dir.dot(from_ball)
-			line = dir
-	var d := _flat(ball, at)
-	var steer: Vector3 = at + line * CAP_BESIDE if d > CAP_JUMP + 2.0 else at
-	_act(steer, target, delta, target)
-	var v: Vector3 = game.player.state.velocity
-	if game.player.state.grounded:
-		if d < CAP_JUMP:
-			source.press["jump_pressed"] = true
-	elif d > CAP_INSIDE and d < CAP_JUMP + 1.0 and v.y < 2.0:
-		source.hold["brake_held"] = true
-
-
 func _aim_node(target: Node3D, short: bool):
 	if short and _kit("weak_points") and target.has_method("weak_points") and not (target.weak_points() as Array).is_empty():
 		return {"at": target.weak_points()[0]["at"]}
@@ -3481,25 +3697,145 @@ func trace_snapshot() -> Dictionary:
 	}
 
 
+var _sorter_mark = null
+var _sorter_seen := false
+var _sorter_coming := false
+var _sorter_dice: RandomNumberGenerator
+var _sieve_phase := 0
+var _sieve_leaf := 0
+var _sieve_approach := false
+
+
+func _fight_sorter(boss, delta: float) -> void:
+	var f = boss.floors
+	var player = game.player
+	var flat: Vector3 = player.shown_position() - boss.arena_center()
+	flat.y = 0.0
+	if _sieve_phase != boss.phase:
+		_sieve_phase = boss.phase
+		var turn := int(seed_value / pow(3, boss.phase - 1)) % 3
+		_sieve_leaf = posmod(f.sector(flat) + turn - 1, f.LEAVES)
+		_sieve_approach = false
+	var target: Vector3
+	var slam := false
+	if boss.phase == 4:
+		var angle: float = f.ramp_angle(flat)
+		if f.riding or (angle < 0.45 and absf(flat.length() - f.ENTRY) < 4.0):
+			_sieve_approach = true
+		if not f.riding and angle > 0.9 and angle < TAU - 0.45:
+			_sieve_approach = false
+		if _sieve_approach:
+			# A retry starts just before zero, across the angle wrap.
+			# Aim through the entrance until the ball actually climbs.
+			if not f.riding and angle > PI:
+				angle -= TAU
+			target = f.ramp_at(minf(angle + 0.49, f.RAMP_ARC))
+			if angle >= f.RAMP_ARC - 0.25:
+				target = f.ramp_at(f.RAMP_ARC + 0.16) * 0.68
+		else:
+			target = f.ramp_at(-0.22)
+			if flat.distance_to(target) < 4.0:
+				_sieve_approach = true
+		_goal = "ride wreckage" if _sieve_approach else "line up ramp"
+	else:
+		if boss.phase == 1 and f.leaves.has(f.CRACK):
+			_sieve_leaf = f.leaves.find(f.CRACK)
+		elif boss.phase == 2:
+			if f.repairs.size() >= f.TEARS:
+				_sieve_leaf = f.repairs.back()
+			elif f.leaves[_sieve_leaf] == f.TORN:
+				_sieve_leaf = posmod(_sieve_leaf + 2, f.LEAVES)
+				if f.leaves[_sieve_leaf] == f.TORN:
+					_sieve_leaf = f.leaves.find(f.WHOLE)
+					if _sieve_leaf < 0:
+						_sieve_leaf = f.leaves.find(f.PATCH)
+		elif boss.phase == 3:
+			if f.swept >= f.THROWN:
+				_sieve_leaf = f.leaves.find(f.TORN)
+			elif f.leaves[_sieve_leaf] != f.WHOLE and f.leaves.has(f.WHOLE):
+				_sieve_leaf = f.leaves.find(f.WHOLE)
+		target = f.target(_sieve_leaf)
+		slam = f.ready(_sieve_leaf) or (boss.phase == 2 and f.leaves[_sieve_leaf] == f.CRACK)
+		if boss.phase == 1 and not slam and f.leaves[_sieve_leaf] == f.CRACK:
+			target += f.spoke(_sieve_leaf).cross(Vector3.UP) * (8.0 if fmod(f.age, 4.0) < 2.0 else -8.0)
+		elif not slam and flat.distance_to(target) < 6.0:
+			if f.leaves[_sieve_leaf] in [f.WHOLE, f.PATCH] and player.planar_velocity().length() < 14.0:
+				slam = true
+			else:
+				target = -target
+		_goal = "slam leaf" if slam else "ram rivet"
+	var away := _sorter_dodge(boss, flat)
+	if away != Vector3.INF:
+		target = flat + away
+		slam = false
+		_goal = "leave mark"
+	_drive(boss.arena_center() + target, null, delta)
+	# A new target can be directly below a hole. Finish the descent
+	# before pressing slam again on the next deck.
+	if slam and flat.distance_to(target) < 8.0 and f.opening < 0 and f.age >= 1.0:
+		if player.state.grounded:
+			source.press["jump_pressed"] = true
+		elif player.state.velocity.y < 3.0:
+			source.hold["brake_held"] = true
+
+
+# What a person does about a mark: sees it or not, once for each, then needs a moment, then
+# turns out of it by the nearer side. The broom is jumped when it is nearly there.
+const SORTER_SEES := {"skipper": 0.6, "completionist": 0.8}
+const SORTER_REACTS := 0.45
+
+
+func _sorter_dodge(boss, flat: Vector3) -> Vector3:
+	var f = boss.floors
+	var player = game.player
+	var going: Vector3 = player.planar_velocity()
+	if boss.phase == 3 and f.age >= f.BROOM_START and f.reversing <= 0.0:
+		var ahead: float = angle_difference(f.broom, atan2(flat.x, flat.z)) * f.direction
+		var turning: float = f.broom_rate() * f.direction - going.dot(Vector3(flat.z, 0, -flat.x).normalized()) * f.direction / maxf(flat.length(), 1.0)
+		var coming: bool = ahead > 0.0 and ahead < 1.2 and turning > 0.1
+		if coming and not _sorter_coming:
+			_sorter_seen = _sorter_rng().randf() < float(SORTER_SEES.get(policy, 0.6))
+		_sorter_coming = coming
+		if coming and _sorter_seen and ahead / turning < 0.32 and player.state.grounded:
+			source.press["jump_pressed"] = true
+		return Vector3.INF
+	var mark = boss.blow()
+	if mark == null or mark.is_live():
+		return Vector3.INF
+	if mark != _sorter_mark:
+		_sorter_mark = mark
+		_sorter_seen = _sorter_rng().randf() < float(SORTER_SEES.get(policy, 0.6))
+	if not _sorter_seen or mark.age < SORTER_REACTS:
+		return Vector3.INF
+	var there: Vector3 = player.shown_position() + going * mark.seconds_until_live()
+	if not mark.contains(Vector3(there.x, mark.ground_at(there) + 1.0, there.z)):
+		return Vector3.INF
+	var off: Vector3 = (there - mark.centre) * Vector3(1, 0, 1)
+	if mark.length > 0.0:
+		off -= mark.heading * off.dot(mark.heading)
+	elif going.length() > 1.0:
+		off -= going.normalized() * off.dot(going.normalized())
+	if off.length() < 0.3:
+		off = going.cross(Vector3.UP) if going.length() > 1.0 else Vector3.RIGHT
+	return off.normalized() * 14.0 + going * 0.15
+
+
+func _sorter_rng() -> RandomNumberGenerator:
+	if _sorter_dice == null:
+		_sorter_dice = RandomNumberGenerator.new()
+		_sorter_dice.seed = hash("sorter:%d" % seed_value)
+	return _sorter_dice
+
+
 func _fight_posture_boss(boss, delta: float) -> void:
+	if String(boss.name) == "WakingBoss" and boss.active():
+		_fight_sorter(boss, delta)
+		return
 	_read_weak_points(boss, delta)
 	var target = boss.get("warden")
 	if not boss.has_method("active") or not boss.active() or not is_instance_valid(target) or not target is Node3D:
 		_goal = "boss wait"
 		_act(game.player.ball_position() + game.player.planar_velocity(), null, delta)
-		return
-	if boss.get("weak") != null and boss.weak.active() and _kit("weak_points") \
-			and boss.has_method("hold_capped") and boss.hold_capped() and boss.hold_left() > 1.2 and is_instance_valid(boss.get("pad")):
-		var pad_c: Vector3 = boss.pad.global_position
-		var ball_p: Vector3 = game.player.ball_position()
-		var rel := Vector2(ball_p.x - pad_c.x, ball_p.z - pad_c.z)
-		var ang := (atan2(rel.y, rel.x) if rel.length() > 0.5 else 0.0) + 0.65
-		var rad := 12.0 if String(boss.name) == "WakingBoss" else 22.0
-		var ox := pad_c.x + cos(ang) * rad
-		var oz := pad_c.z + sin(ang) * rad
-		var orbit := Vector3(ox, boss.ground_height_at(Vector3(ox, 0.0, oz)) + 1.0, oz)
-		_goal = "hold orbit"
-		_act(orbit, target, delta, target)
 		return
 	if boss.has_method("job"):
 		_fight_mind(boss, target, delta)
@@ -3632,7 +3968,7 @@ func _fight_boss(delta: float) -> void:
 		var scooter: Node3D = boss.scooter
 		_goal = "boss scooter"
 		var lead := minf(1.45, _flat(ball, scooter.global_position) / maxf(16.0, game.player.planar_velocity().length()))
-		_drive(scooter.global_position - scooter.global_basis.z * boss.scooter_speed() * lead, scooter, delta)
+		_drive_clear(scooter.global_position - scooter.global_basis.z * boss.scooter_speed() * lead, scooter, delta)
 		return
 	if phase == 3:
 		_goal = "boss bait"
@@ -3661,11 +3997,11 @@ func _fight_boss(delta: float) -> void:
 		_harpoon_held = false
 	if phase == 1 and boss.works.returning():
 		_goal = "boss furnace"
-		_drive(_orbit_point(arena, ball, 32.0), {"at": boss.works.mouth()}, delta)
+		_drive_clear(_orbit_point(arena, ball, 32.0), {"at": boss.works.mouth()}, delta)
 		return
 	if target == null:
 		_goal = "boss circle"
-		_drive(_orbit_point(arena, ball, 32.0), hull, delta)
+		_drive_clear(_orbit_point(arena, ball, 32.0), hull, delta)
 		return
 	if phase == 1 and kit.on(Augments.GRAPPLE) and kit.aim.get("body") == target:
 		source.press["harpoon_pressed"] = true
@@ -3677,7 +4013,44 @@ func _fight_boss(delta: float) -> void:
 	if path.length() > 6.0 and Geometry3D.get_closest_point_to_segment(centre, ball, ball + path).distance_to(centre) < 8.5:
 		var side := path.normalized().cross(Vector3.UP)
 		goal = centre + side * (12.0 if (ball - centre).dot(side) >= 0.0 else -12.0)
-	_drive(goal, {"at": target.global_position}, delta)
+	_drive_clear(goal, {"at": target.global_position}, delta)
+
+
+# On his way to the work he still leaves a mark he has seen, and waits beside it.
+# His time to react runs from the moment the mark is in his picture.
+func _drive_clear(goal: Vector3, aim, delta: float) -> void:
+	for h in _hazards():
+		if not _framed.has(h.get_instance_id()) and _in_picture(h):
+			_framed[h.get_instance_id()] = ticks
+	var threats := _threats().filter(func(h):
+		var since: int = _framed.get(h.get_instance_id(), ticks)
+		return float(ticks - since) / float(Engine.physics_ticks_per_second) >= _reaction())
+	for h in threats:
+		if not _evaded.has(h.get_instance_id()):
+			_evaded[h.get_instance_id()] = true
+			_count("evasions")
+	_drive(goal if threats.is_empty() else _escape(threats, goal), aim, delta)
+
+
+# Does the camera show any of the ground this mark lies on?
+func _in_picture(h) -> bool:
+	var view = game.get("camera")
+	if view == null or h.get("r_out") == null:
+		return true
+	var spots: Array[Vector3] = []
+	if h.shape == BossHazard.Shape.LANE:
+		for part: float in [0.0, 0.25, 0.5, 0.75, 1.0]:
+			spots.append(h.centre + h.heading * h.length * part)
+	else:
+		var whole: bool = h.shape != BossHazard.Shape.SECTOR
+		for i in 9:
+			var turn := i * TAU / 8.0 if whole else lerpf(h.a_from, h.a_to, i / 8.0)
+			for out: float in [h.r_in, (h.r_in + h.r_out) * 0.5, h.r_out]:
+				spots.append(h.centre + Vector3(cos(turn), 0.0, sin(turn)) * out)
+	for at in spots:
+		if view.cam.is_position_in_frustum(at):
+			return true
+	return false
 
 
 func _charge_lane(boss):
@@ -4072,6 +4445,11 @@ func _to_gate(delta: float) -> void:
 	var rel: Vector3 = game.player.ball_position() - at
 	var along := rel.dot(facing)
 	var side := (rel - facing * along).length()
+	if _gate_shut() and RewardGates.in_mouth(rel, facing):
+		# The ball stood in this gate when it rose: out of its mouth to the front, then in again.
+		_goal += " out"
+		_act(at - facing * (RewardGates.WIDTH + 3.0), null, delta)
+		return
 	var target := at - facing * 9.0
 	if side < 2.5 and along < 1.0:
 		target = at + facing * 10.0
@@ -4131,82 +4509,45 @@ func _to_gate(delta: float) -> void:
 
 
 func _chase_dear_ring(delta: float) -> bool:
-	var fabs = game.build.fabricators if game.build != null and game.build.get("fabricators") != null else null
-	if fabs == null:
-		return false
-	var ball: Vector3 = game.player.ball_position()
-	for fab in fabs.records():
-		if String(fab.get("kind", "")) != "dear":
-			continue
-		if bool(fab.get("closed", false)) or float(fab.get("restock", 0.0)) > 0.0:
-			continue
-		var key := "dear:%d" % int(fab.get("stage", game.run.stage))
-		if _ring_skip.has(key):
-			continue
-		var cost: int = fabs.price_of(fab, game.run.parts)
-		if game.run.cogs < cost:
-			continue
-		if _flat(ball, fab["at"] as Vector3) > RING_DEAR_SEEK_M:
-			continue
-		var spent := float(_ring_time.get(key, 0.0)) + delta
-		_ring_time[key] = spent
-		if spent > RING_CHASE_LIMIT:
-			_ring_skip[key] = true
-			return false
-		_goal = "ring dear"
-		_drive_through_ring(fab, ball, delta)
-		return true
-	return false
+	return _chase_ware(delta, func(ware: Dictionary) -> bool: return ware["kind"] == "dear", RING_DEAR_SEEK_M)
 
 
 func _chase_stage_ring(delta: float) -> bool:
-	var fabs = game.build.fabricators if game.build != null and game.build.get("fabricators") != null else null
-	if fabs == null:
+	var run = game.run
+	var reserve := int(preload("res://src/core/ring_rows.gd").dear_price(run.stage))
+	return _chase_ware(delta, func(ware: Dictionary) -> bool:
+		var spare: bool = ring_policy == "spend" or reserve <= 0 or run.cogs - int(ware["price"]) >= reserve
+		match String(ware["kind"]):
+			"repair":
+				return float(run.hp) < float(run.max_hp) * (0.85 if ring_policy == "spend" else 0.55) and (spare or float(run.hp) < float(run.max_hp) * 0.45)
+			"part":
+				return int(ware["buys"]) < RING_LINE_REBUYS_CAP and spare
+			"gift", "":
+				return true
+		return false, RING_SEEK_M)
+
+
+func _chase_ware(delta: float, wanted: Callable, reach: float) -> bool:
+	if game.build == null:
 		return false
 	var ball: Vector3 = game.player.ball_position()
-	var dear_reserve := int(preload("res://src/core/ring_rows.gd").dear_price(game.run.stage))
 	var best := {}
-	var best_dist := INF
-	for fab in fabs.records():
-		var kind := String(fab.get("kind", ""))
-		if kind == "dear":
+	for ware: Dictionary in game.build.racks.wares():
+		var key := "%s:%d:%d" % [ware["kind"], int(game.run.stage), int(ware["buys"])]
+		var far := _flat(ball, ware["at"])
+		if _ring_skip.has(key) or far > reach or game.run.cogs < int(ware["price"]) or not wanted.call(ware):
 			continue
-		if bool(fab.get("closed", false)) or float(fab.get("restock", 0.0)) > 0.0:
-			continue
-		var purchases := int(fab.get("purchases", 0))
-		if kind == "line" and purchases >= RING_LINE_REBUYS_CAP:
-			continue
-		var key := "%s:%d:%d" % [kind, int(fab.get("stage", game.run.stage)), purchases]
-		if _ring_skip.has(key):
-			continue
-		var cost: int = fabs.price_of(fab, game.run.parts)
-		if game.run.cogs < cost:
-			continue
-		var want := false
-		if kind == "repair":
-			var hurt := float(game.run.hp) < float(game.run.max_hp) * (0.85 if ring_policy == "spend" else 0.55)
-			want = hurt and (ring_policy == "spend" or game.run.cogs - cost >= dear_reserve or float(game.run.hp) < float(game.run.max_hp) * 0.45)
-		elif kind == "line":
-			if ring_policy == "spend":
-				want = true
-			else:
-				want = dear_reserve <= 0 or game.run.cogs - cost >= dear_reserve
-		if not want:
-			continue
-		var d := _flat(ball, fab["at"] as Vector3)
-		if d <= RING_SEEK_M and d < best_dist:
-			best_dist = d
-			best = {"fab": fab, "key": key, "kind": kind}
+		if best.is_empty() or far < best["far"]:
+			best = ware.merged({"far": far, "key": key})
 	if best.is_empty():
 		return false
-	var key := String(best["key"])
-	var spent := float(_ring_time.get(key, 0.0)) + delta
-	_ring_time[key] = spent
+	var spent := float(_ring_time.get(best["key"], 0.0)) + delta
+	_ring_time[best["key"]] = spent
 	if spent > RING_CHASE_LIMIT:
-		_ring_skip[key] = true
+		_ring_skip[best["key"]] = true
 		return false
 	_goal = "ring %s" % String(best["kind"])
-	_drive_through_ring(best["fab"], ball, delta)
+	_drive_through_ring(best, ball, delta)
 	return true
 
 
@@ -4224,6 +4565,14 @@ func _drive_through_ring(fab: Dictionary, ball: Vector3, delta: float) -> void:
 	if _climbing(ball, at):
 		target = _fight_way_up(ball, target, delta)
 	_act(target, null, delta)
+
+
+# The picked gate stands shut: it rose less than RewardGates.READY_S ago, or with the ball in its mouth.
+func _gate_shut() -> bool:
+	var gates = game.ctx.build.gates if game.ctx.build != null else null
+	if gates == null or not is_instance_valid(gates) or not gates.is_open():
+		return false
+	return not gates.armed(mini(_gate_pick, _offers.size() - 1))
 
 
 func _switch_gate() -> void:
@@ -4519,8 +4868,6 @@ func _threats() -> Array:
 			continue
 		if band != null and not band.reads(id):
 			continue
-		if _welcome_ring_at != Vector3.INF and h.get("center") != null and _flat(h.center, _welcome_ring_at) < 1.0:
-			continue
 		if not _read.has(id):
 			_read[id] = true
 			_count("telegraph_reads")
@@ -4582,6 +4929,8 @@ func _hazards() -> Array:
 		if hide_pack_telegraphs and pack_telegraphs.has(child):
 			continue
 		out.append(child)
+	if _moored_warden(game.flow.warden):
+		out.append_array(game.flow.warden.mount_driver.marks())
 	var boss = _boss() if game.flow.state_name() == "boss" else null
 	if boss != null and boss.has_method("active_hazards"):
 		for h in boss.active_hazards():
@@ -5563,10 +5912,6 @@ func note() -> Dictionary:
 
 func set_goal(name: String) -> void:
 	_goal = name
-
-
-func clear_welcome_ring() -> void:
-	_welcome_ring_at = Vector3.INF
 
 
 func hold_cruise() -> void:

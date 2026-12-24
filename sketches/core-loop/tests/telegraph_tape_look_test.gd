@@ -4,11 +4,15 @@ const T := preload("res://tests/support/t.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
+const GroundLight := preload("res://src/combat/ground_light.gd")
 
 # The telegraph row's tape look (UI findings UF-02 and UF-03; Andrew, 13 Nov 2026: keep the
 # colours, add shapes). Danger red and the player's own amber read as one colour under red-green
 # colour blindness, so a hostile floor must differ from the player's own by shape. Tape is the
 # clear look with the hostile stripes back as a faint band of the same red.
+# A floor mark is now the ground light's (combat/ground_light.gd), which no look changes: it bars
+# a hostile fill and dashes the edge of the player's own. The looks still paint what the mesh
+# painter draws, and are read off it here with the floor light off.
 #   - tape is a soft look and a haze look: everything clear changed stays changed;
 #   - a hostile ring's fill layers draw the stripe pattern; the player's own amber ring and a
 #     harmless bone ring draw none;
@@ -16,6 +20,8 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 #   - clear, edges and haze still draw no stripes, and classic still draws its own;
 #   - planted: a pattern whose band is as light as the rest carries no shape, and the judge
 #     fails it.
+#   - the shipping default is lamp, and on the ground the hostile and the owned ring differ by
+#     shape.
 
 var _t := T.new("telegraph_tape_look_test")
 
@@ -70,6 +76,7 @@ static func _faint_but_there(p: Dictionary) -> bool:
 func _run() -> void:
 	var world := Node3D.new()
 	root.add_child(world)
+	GroundLight.floor_light = false
 	Threat.set_look("tape")
 	_t.check("tape is a soft look and a haze look", Threat.soft() and Threat.haze() and Threat.striped())
 	var hostile := _striped_layers(world, Palette.HAZARD)
@@ -88,5 +95,14 @@ func _run() -> void:
 	_t.check("planted: a band as light as the rest carries no shape", not _faint_but_there({"light": 1.0, "dark": 1.0, "share": 0.35}))
 	_t.check("planted: classic's charcoal bar is not faint", not _faint_but_there(classic))
 	Threat.reset_for_tests()
-	_t.check("with no look set, the shipping default is tape", Threat.look() == "tape" and "stripe" in _striped_layers(world, Palette.HAZARD), Threat.look())
+	GroundLight.floor_light = true
+	_t.check("with no look set, the shipping default is lamp", Threat.look() == "lamp", Threat.look())
+	var kinds := [Palette.HAZARD, Palette.AMBER, Palette.SAND].map(func(tone: Color) -> int:
+		var ring: Node3D = Telegraph.ring(world, Flat.new(), Threat.Type.INSTANT, Vector3.ZERO, 3.0, 3.5, tone)
+		ring.set_progress(0.5)
+		var kind := int((ring.light().get_instance_shader_parameter("fill") as Vector4).y)
+		ring.free()
+		return kind)
+	_t.eq("on the ground: a barred hostile fill, dashed edges for the player's own and a bone ring",
+		kinds, [GroundLight.AREA, GroundLight.DASHED, GroundLight.DASHED])
 	quit(_t.verdict())

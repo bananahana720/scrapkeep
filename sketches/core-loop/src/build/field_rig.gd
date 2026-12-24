@@ -51,6 +51,8 @@ func setup(ctx) -> void:
 func _equip_stage(stage: int, _retry: bool) -> void:
 	_world = _ctx.stages.world_of(stage)
 	_jury_active = _ctx.root.get("experimental_bridge") == null
+	# The first park of a world has its plain recipe, the last one the other.
+	_choices[_world] = 1 if _ctx.stages.last_of(_world) == stage else 0
 	_equip()
 
 
@@ -72,10 +74,6 @@ func equipped_parts() -> Array:
 
 func recipe_name() -> String:
 	return RECIPES[_world][_choices.get(_world, 0)] if _jury_active and RECIPES.has(_world) else ""
-
-
-func cycle_recipe() -> bool:
-	return select_recipe(_world, 1 - _choices.get(_world, 0))
 
 
 func select_recipe(recipe_id, index := -1) -> bool:

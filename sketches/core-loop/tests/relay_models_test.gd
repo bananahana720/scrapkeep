@@ -9,7 +9,8 @@ const T := preload("res://tests/support/t.gd")
 # (b) the stake post reads 0 to 4: k stacks light exactly the lowest k rings and turn the dial's
 #     needle k marks; the wrap from 4 back to 0 puts every ring out and the needle home.
 # (c) the post builds from the GLB, not the primitive mast, and stands no collider.
-# (d) the coil orbs sit 17 m up, where the primitive coil sat.
+# (d) a stake post that lacks a ring is passed over for the braced tower, which has all four.
+# (e) the coil orbs sit 17 m up, where the primitive coil sat.
 
 const POST := "res://assets/models/world_one/relay_stake_post.glb"
 const MAST := "res://assets/models/world_one/relay_mast.glb"
@@ -25,6 +26,7 @@ func _initialize() -> void:
 	for path: String in [POST, MAST]:
 		_asset(path)
 	_stake_reads()
+	_lacks_a_ring()
 	quit(_t.verdict())
 
 
@@ -89,4 +91,20 @@ func _stake_reads() -> void:
 			detail += "k %d: lit %d, needle %.3f; " % [want, lit, angle]
 		relay.stake_up()
 	_t.check("stake 0 to 4 lights the lowest rings and steps the needle, then wraps", ok, detail)
+	post.free()
+
+
+func _lacks_a_ring() -> void:
+	var whole := (load(POST) as PackedScene).instantiate()
+	whole.find_child("Stake3", true, false).free()
+	var lacking := PackedScene.new()
+	lacking.pack(whole)
+	whole.free()
+	lacking.take_over_path(POST)
+	var post := RelayStake.new()
+	root.add_child(post)
+	post.build()
+	var rings := RelayStake.STAKE_RINGS.filter(func(ring: String): return post.find_child(ring, true, false) != null)
+	_t.check("a post without its third ring becomes the braced tower", post.find_child("StakePost", true, false) == null)
+	_t.eq("and the tower has every ring", rings, RelayStake.STAKE_RINGS)
 	post.free()

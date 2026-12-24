@@ -170,15 +170,14 @@ export function orderChunksByDuration(names, size, timings = {}) {
 
 export function parseSmokeLog(text) {
   const results = [];
-  for (const match of text.matchAll(
-    /^(PASS|FAIL) \S+ res:\/\/tests\/(\w+)\.gd exit=(\S+) ([\d.]+)s$/gm,
-  )) {
-    results.push({
-      test: match[2],
-      ok: match[1] === "PASS",
-      exit: match[3],
-      seconds: Number(match[4]),
-    });
+  const line =
+    /^(?:(PASS|FAIL) \S+ res:\/\/tests\/(\w+)\.gd exit=(\S+) ([\d.]+)s|NO VERDICT \S+ res:\/\/tests\/(\w+)\.gd, stopped after (\d+) s, load .*)$/gm;
+  for (const [, word, test, exit, seconds, stopped, after] of text.matchAll(line)) {
+    results.push(
+      stopped
+        ? { test: stopped, ok: false, exit: "null", seconds: Number(after) }
+        : { test, ok: word === "PASS", exit, seconds: Number(seconds) },
+    );
   }
   return results;
 }

@@ -1,9 +1,14 @@
 extends SceneTree
 
+const DigScenery := preload("res://src/presentation/dig_scenery.gd")
 const DIR := "res://assets/models/dig_mechanical/"
+# The mine's scatter: a near, a middle and a far copy of each, with no manifest row.
+const MINE := ["ml_bent_rail", "ml_cable_reel", "ml_drill_steels", "ml_ore_bucket", "ml_shovel_dipper", "ml_timber_crib"]
+# [triangles, vertices, draws] each copy may cost: near, middle, far.
+const MINE_LIMITS := [[1500, 1650, 1], [600, 900, 1], [200, 250, 1]]
 const PROP := [270, 610, 1]
 const SCENERY := [120, 110, 2]
-const SCENERY_EXPORTS := ["timber_rock_strut.glb", "dig_lamp_stilt.glb"]
+const SCENERY_EXPORTS := ["dig_lamp_stilt.glb"]
 const REQUIRED := {
 	"impeller_rim_sector": ["RimSector", "socket_join_a", "socket_join_b"],
 	"impeller_hub": ["Hub", "socket_vane_0", "socket_vane_1", "socket_vane_2", "socket_vane_3", "socket_vane_4"],
@@ -91,6 +96,7 @@ func _run() -> void:
 		for file in SCENERY_EXPORTS:
 			_check(file in on_disk and load(DIR + file) is PackedScene, file + " scenery import")
 			on_disk.erase(file)
+		_check_mine(on_disk)
 	_check(on_disk.size() == wanted.size(), "all exported GLBs covered by test")
 	for name: String in wanted:
 		if not rows.has(name):
@@ -100,6 +106,46 @@ func _run() -> void:
 	_check_materials()
 	_check_assemblies(manifest.get("assemblies", {}), rows)
 	_done()
+
+
+func _check_mine(on_disk: Array) -> void:
+	var used: Array = DigScenery.MINE_LEFTOVERS.duplicate()
+	used.sort()
+	_check(used == MINE, "the game scatters exactly the listed mine models, got " + str(used))
+	for stem: String in MINE:
+		var above := 0
+		for level in 3:
+			var name := stem + ("" if level == 0 else "_lod%d" % level)
+			_check(name + ".glb" in on_disk, "missing GLB " + name)
+			on_disk.erase(name + ".glb")
+			above = _inspect_mine(name, MINE_LIMITS[level], above)
+
+
+# Returns the copy's triangles; a farther copy may cost no more than the one before it.
+func _inspect_mine(name: String, limits: Array, above: int) -> int:
+	var packed := load(DIR + name + ".glb") as PackedScene
+	_check(packed != null, name + " Godot imported PackedScene loads")
+	if packed == null:
+		return above
+	var scene := packed.instantiate() as Node3D
+	root.add_child(scene)
+	var metrics := _metrics(scene)
+	var slots := {}
+	for mesh_node: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+		for surface in mesh_node.mesh.get_surface_count():
+			var material := mesh_node.mesh.surface_get_material(surface) as BaseMaterial3D
+			slots[material.resource_name if material != null else ""] = true
+			_check(material != null and material.albedo_texture == null, name + " texture-free baked vertex colour kit")
+	scene.free()
+	print("MDM_METRIC %s triangles=%d vertices=%d draws=%d" % [name, metrics.triangles, metrics.vertices, metrics.draws])
+	_check(slots.keys() == ["steel"], name + " exact material slots " + str(slots.keys()))
+	_check(metrics.triangles > 0 and metrics.triangles <= limits[0], name + " triangle cap")
+	_check(metrics.vertices > 0 and metrics.vertices <= limits[1], name + " imported vertex cap")
+	_check(metrics.draws > 0 and metrics.draws <= limits[2], name + " draw/material cap")
+	_check(above == 0 or metrics.triangles <= above, name + " no heavier than the copy before it")
+	var box: AABB = metrics.box
+	_check(absf(box.position.y) < 0.001, name + " stands on its base")
+	return metrics.triangles
 
 
 func _inspect(name: String, required: Array, row: Dictionary) -> void:

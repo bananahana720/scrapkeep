@@ -140,8 +140,8 @@ func _test_pump_shape_and_stems() -> void:
 			ref.solo = [stem]
 			pumped.solo = [stem]
 			pumped.set_pump(DeckMoves.PUMP)
-			_enter_warden_section(ref, sec_name)
-			_enter_warden_section(pumped, sec_name)
+			_enter_with_whole_band(ref, sec_name)
+			_enter_with_whole_band(pumped, sec_name)
 			var beat := ref.grid_beat
 			# Render 2 full beats starting from the next beat line.
 			var to_beat := ref.next_beat() - ref.clock
@@ -208,6 +208,13 @@ func _measure_gain_near(ref: PackedVector2Array, pumped: PackedVector2Array, idx
 			best_mag = m
 			best_i = j
 	return pumped[best_i].x / ref[best_i].x
+
+
+# A Warden's band comes in one by one over the build's first four bars.
+func _enter_with_whole_band(seq: AceSequencer, sec_name: String) -> void:
+	_enter_warden_section(seq, sec_name)
+	if sec_name == "build":
+		seq.render(seq.grid_bar * 4)
 
 
 func _enter_warden_section(seq: AceSequencer, sec_name: String) -> void:
@@ -429,8 +436,8 @@ func _test_viking_preset() -> void:
 			ref.solo = [stem]
 			pumped.solo = [stem]
 			pumped.set_pump(DeckMoves.pump_for("viking"))
-			_enter_warden_section(ref, sec_name)
-			_enter_warden_section(pumped, sec_name)
+			_enter_with_whole_band(ref, sec_name)
+			_enter_with_whole_band(pumped, sec_name)
 			var beat := ref.grid_beat
 			var to_beat := ref.next_beat() - ref.clock
 			if to_beat > 0:

@@ -7,7 +7,7 @@ const Scrapbook := preload("res://src/ui/camp_scrapbook.gd")
 const Profile := preload("res://src/core/profile.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const TuneRows := preload("res://src/core/tune_rows.gd")
-const Practice := preload("res://tests/support/camp_practice.gd")
+const Practice := preload("res://tools/support/camp_practice.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The camp's any-enemy sandbox: the kind list, the picker page, and the yard against a real

@@ -14,7 +14,7 @@ const Overtime := preload("res://src/world/overtime.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
-const Practice := preload("res://tests/support/camp_practice.gd")
+const Practice := preload("res://tools/support/camp_practice.gd")
 const PilotLiveliness := preload("res://src/presentation/pilot_liveliness.gd")
 const PocketDraw := preload("res://src/world/pockets/pocket_draw.gd")
 const Profile := preload("res://src/core/profile.gd")
@@ -323,7 +323,7 @@ func _live_game_stage_and_camp() -> void:
 			var right := storm.get_node("Action") as Label
 			_t.check("Locked and available actions line up", left.text == "Sign" and right.text == "Locked"
 				and is_equal_approx(left.get_global_rect().end.x, right.get_global_rect().end.x))
-			_t.check("The loan has to be earned", "Recover the Pump Relay" in rush.text)
+			_t.check("The loan has to be earned", "Recover the Pump Striker" in rush.text)
 			Push.click(root, storm)
 			_t.eq("clicking locked work cannot sign it", ShiftBoard.next_contract(game.ctx.profile), {})
 			rush.grab_focus()
@@ -383,7 +383,11 @@ func _live_game_stage_and_camp() -> void:
 	_t.check("W2 park_pit spawns bet_crate", "pit_bet_crate" in owned_ids, str(owned_ids))
 	_t.check("W2 park_pit spawns relic_cache", "relic_cache" in owned_ids, str(owned_ids))
 	_t.check("W2 park_pit spawns risk payloads", "risk_pit_floor_sump" in owned_ids and "risk_pit_barge_apron" in owned_ids, str(owned_ids))
-	_t.check("W2 park_pit spawns W2 healing ward & finds", "ward_pit_wash_ward" in owned_ids and "find_pit_drill_seep" in owned_ids, str(owned_ids))
+	_t.check("W2 park_pit spawns W2 healing ward", "ward_pit_wash_ward" in owned_ids, str(owned_ids))
+	var pit_finds: Array = game.world.activities.sites.filter(func(s): return s.has_meta("find")).map(func(s): return s.row_id)
+	for find_id in ParkDefs.WORLD_FINDS:
+		if ParkDefs.WORLD_FINDS[find_id]["map"] == game.ctx.stages.of(3)["map"]:
+			_t.check("W2 park_pit spawns " + find_id, find_id in pit_finds, str(pit_finds))
 	_t.check("W2 park_pit spawns vertical grapple caches", owned_ids.any(func(x): return x.begins_with("vertical_")), str(owned_ids))
 
 	await _check_cache(game, 3)

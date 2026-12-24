@@ -12,6 +12,8 @@ const StageLocks := preload("res://src/world/stage_locks.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const LaunchCard := preload("res://src/ui/launch_card.gd")
 const Modifier := preload("res://src/world/events/stage_modifier.gd")
+const FIRST_SEED := -4
+const LAST_SEED := 15
 
 var t := T.new("park_jobs_test")
 
@@ -108,7 +110,12 @@ func _run() -> void:
 				yard.events.activity_done.emit(id, Vector3.ZERO)
 			t.check(tag + " already fighting, no late stand-down", yard.opened == 0 and yard.gate.job_remaining().is_empty())
 		t.eq(map + " all routes reachable", choices.size(), LockRows.row(map).jobs.size())
-		t.check(map + " offers multiple jobs", choices.size() - int(choices.has("")) >= 2)
+		var offered := choices.size() - int(choices.has(""))
+		var one: bool = LockRows.row(map).get("single_job", false)
+		t.check(map + (" offers its one job" if one else " offers multiple jobs"), _offers_enough(offered, LockRows.row(map)), "%d offered" % offered)
+	t.check("planted control: a park without the single-job field that loses a job is red", not _offers_enough(1, {}))
+	t.check("planted control: a single-job park passes with its job and is red with none",
+		_offers_enough(1, {"single_job": true}) and not _offers_enough(0, {"single_job": true}))
 	yard.calm = true
 	yard.enter(6, 7)
 	t.check("calm play carries no defensive job", yard.gate.job_remaining().is_empty() and not yard.run.get_meta("yard_jobs_enabled"))
@@ -120,6 +127,10 @@ func _run() -> void:
 	t.eq("without a run there is no seeded job", yard.gate.job_remaining(), [])
 	yard.free()
 	quit(t.verdict())
+
+
+func _offers_enough(offered: int, park: Dictionary) -> bool:
+	return offered >= (1 if park.get("single_job", false) else 2)
 
 
 func _try_route(yard: Approach, tag: String, needs: Array) -> void:
@@ -150,19 +161,50 @@ func _try_route(yard: Approach, tag: String, needs: Array) -> void:
 
 
 func _rotation() -> void:
-	var combinations := {}
-	for seed_n in range(-4, 16):
+	for seed_n in range(FIRST_SEED, LAST_SEED + 1):
 		var previous := ""
-		var leads := PackedStringArray()
 		for stage in range(1, ParkDefs.COUNT + 1):
 			var map: String = ParkDefs.of(stage).map
-			var first: String = LockRows.job(map, seed_n).get("needs", ["breach"])[0]
-			var next: String = LockRows.job(map, seed_n + 1).get("needs", ["breach"])[0]
+			var first := _lead(LockRows.row(map), seed_n)
+			var next := _lead(LockRows.row(map), seed_n + 1)
 			t.check("%s seed %d changes the lead between parks and runs" % [map, seed_n], first != previous and first != next)
-			leads.append(first)
 			previous = first
-		combinations[",".join(leads)] = true
-	t.check("breach choices vary independently across worlds", combinations.size() >= 8)
+
+	var parks := {}
+	for stage in range(1, ParkDefs.COUNT + 1):
+		parks[ParkDefs.of(stage).map] = LockRows.row(ParkDefs.of(stage).map)
+	var choosing := parks.keys().filter(func(map: String) -> bool:
+		return parks[map].has("breach_bit") and not parks[map].get("single_job", false))
+	# Every odd beat gives one line-up; on even beats each choosing park goes its own way.
+	var wanted := 1 + (1 << choosing.size())
+	t.check("some parks choose between a breach and a job", choosing.size() >= 2, str(choosing))
+	var seen := _line_ups(parks)
+	t.check("breach choices vary independently across worlds", seen.size() >= wanted, "%d line-ups, want %d from %s" % [seen.size(), wanted, choosing])
+	for map: String in choosing:
+		var leads := {}
+		for seed_n in range(FIRST_SEED, LAST_SEED + 1):
+			if posmod(seed_n, 2) == 0:
+				leads[_lead(parks[map], seed_n)] = true
+		t.check("%s both breaches and offers its job" % map, leads.has("breach") and leads.size() == 2, str(leads.keys()))
+	if choosing.size() >= 2:
+		var tied := parks.duplicate()
+		var second: Dictionary = parks[choosing[1]].duplicate()
+		second["breach_bit"] = parks[choosing[0]]["breach_bit"]
+		tied[choosing[1]] = second
+		t.check("planted control: two parks whose choices change together are red", _line_ups(tied).size() < wanted,
+			"%d line-ups, want %d" % [_line_ups(tied).size(), wanted])
+
+
+func _lead(park: Dictionary, seed_n: int) -> String:
+	return LockRows.job_in(park, seed_n).get("needs", ["breach"])[0]
+
+
+# What leads every park offers, run by run: the distinct line-ups.
+func _line_ups(parks: Dictionary) -> Dictionary:
+	var seen := {}
+	for seed_n in range(FIRST_SEED, LAST_SEED + 1):
+		seen[",".join(PackedStringArray(parks.values().map(func(park: Dictionary) -> String: return _lead(park, seed_n))))] = true
+	return seen
 
 
 func _saved_beat() -> void:

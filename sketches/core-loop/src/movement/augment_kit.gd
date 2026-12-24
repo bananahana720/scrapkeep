@@ -34,6 +34,12 @@ var lock_body: Node3D = null
 var lock_look := Vector3.ZERO
 var lock_best: Array[Dictionary] = []
 var lock_half := false
+# Where the view last looked for a target and what it found, what the last picture showed of that, and the tick it was drawn after.
+var look := Vector3.ZERO
+var look_from := Vector3.ZERO
+var view_aim := {}
+var shown_aim := {}
+var shown_tick := 0
 var grip := ""
 var pole_time := 0.0
 var rewind_left := 0.0
@@ -62,6 +68,17 @@ var mount_point := Vector3.ZERO
 var mount_face := Vector3.ZERO
 var mount_normal := Vector3.ZERO
 var mount_block := 0.0
+var pass_buffer := 0.0
+var sling_closing := false
+var fresh_pole: Node3D
+var fresh_left := 0.0
+var pass_fresh := false
+# The machine a claw leap would reach now, and the one the ball is on its way to.
+var leap_aim: Node3D
+var leap_body: Node3D
+var leap_left := 0.0
+var leap_rest := 0.0
+var pass_faces: Array[String] = []
 var mount_planted := false
 var mount_banked := 0.0
 # For rolling off a wall: whether this mount allows it, how long it has lasted, how long a direction key
@@ -91,7 +108,13 @@ var sprinting := false
 var sprint_left := 0.0
 var movement_buffer := 0.0
 var harpoon_buffer := 0.0
-var harpoon_buffer_reason := ""
+# A hook thrown at nothing: how long it has been out (below 0 none is), which way from the ball and how far it flies,
+# the one target it was thrown at if one was marked, and whether its key is still down.
+var empty_age := -1.0
+var empty_way := Vector3.ZERO
+var empty_reach := 0.0
+var empty_mark := {}
+var empty_held := false
 var slam_buffer := 0.0
 
 var facts: Array = []
@@ -109,6 +132,12 @@ func fit(movement: String, smash: String) -> void:
 	keys = keys + [Augments.GRAPPLE]
 	for spec in Augments.SPECS:
 		set_on(spec["key"], spec["key"] in keys)
+
+
+# A pole just thrown is what the next hook is for, unless the aim is locked on a machine.
+func offer_pole(pole: Node3D) -> void:
+	fresh_pole = pole
+	fresh_left = Augments.FRESH_POLE_S
 
 
 func knob(name: String):
@@ -141,6 +170,10 @@ func toggle(key: String) -> bool:
 
 func tick_timers(delta: float) -> void:
 	mount_block = maxf(0.0, mount_block - delta)
+	pass_buffer = maxf(0.0, pass_buffer - delta)
+	fresh_left = maxf(0.0, fresh_left - delta)
+	leap_left = maxf(0.0, leap_left - delta)
+	leap_rest = maxf(0.0, leap_rest - delta)
 	reel_left = maxf(0.0, reel_left - delta)
 	if reel_left <= 0.0:
 		reel_body = null
@@ -177,6 +210,7 @@ func drop_line(end := "let_go") -> void:
 	smash_left = 0.0
 	smash_floor = 0.0
 	line_closing = 0.0
+	sling_closing = false
 
 
 func clear_runtime() -> void:
@@ -186,6 +220,9 @@ func clear_runtime() -> void:
 	slam_landed = 0.0
 	brake_from_ground = true
 	mount_block = 0.0
+	pass_buffer = 0.0
+	fresh_left = 0.0
+	pass_faces.clear()
 	mount_banked = 0.0
 	vault_faces.clear()
 	reel_body = null
@@ -199,12 +236,20 @@ func clear_runtime() -> void:
 	lock_look = Vector3.ZERO
 	lock_best = []
 	lock_half = false
+	view_aim = {}
+	shown_aim = {}
 	rewind_left = 0.0
 	movement_buffer = 0.0
-	harpoon_buffer = 0.0
-	harpoon_buffer_reason = ""
+	forget_press()
 	slam_buffer = 0.0
 	facts.clear()
+
+
+# Neither a press that waits nor an empty throw is left.
+func forget_press() -> void:
+	harpoon_buffer = 0.0
+	empty_age = -1.0
+	empty_mark = {}
 
 
 func _stop(key: String) -> void:
@@ -212,8 +257,7 @@ func _stop(key: String) -> void:
 		Augments.GRAPPLE:
 			drop_line("reset")
 			aim = Augments.no_aim()
-			harpoon_buffer = 0.0
-			harpoon_buffer_reason = ""
+			forget_press()
 		Augments.GLIDE:
 			gliding = false
 		Augments.SLAM:

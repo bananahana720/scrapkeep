@@ -10,6 +10,7 @@ const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const DigScenery := preload("res://src/presentation/dig_scenery.gd")
+const LakeRows := preload("res://src/core/lake_rows.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 
 const TABLE := {"DEFS": [{"stage": 1, "world": 2, "map": "park_sinkhole"}]}
@@ -22,6 +23,13 @@ class QuietFlow extends RefCounted:
 
 	func calm() -> bool:
 		return quiet
+
+
+class Ball extends Node3D:
+	var shown := Vector3.ZERO
+
+	func shown_position() -> Vector3:
+		return shown
 
 
 func _initialize() -> void:
@@ -73,6 +81,19 @@ func _run() -> void:
 	t.check("every stepped batch has the whole pass's placements", same and not a.is_empty())
 	t.check("the stepped pass has the effects node", stepped.get_node_or_null("DigFx") != null)
 	t.check("the stepped pass marks the whole pass's cut faces", whole.get_node("DigFx").faces == stepped.get_node("DigFx").faces)
+
+	# The lake outlives the pass that built it and still knows its ground: a ball that rolls there leaves a wake.
+	step = null
+	builder = null
+	await process_frame
+	var lake := stepped.get_node("StillLake")
+	var ball := Ball.new()
+	holder.add_child(ball)
+	lake.bind(ball)
+	for n in 30:
+		ball.shown = Vector3(-20.0 + n * 0.3, float(LakeRows.of("park_sinkhole")["level"]) + 0.9, 160.0)
+		lake._process(1.0 / 60.0)
+	t.check("a ball in the lake leaves a wake once the builder is gone", lake.get_node("Water").material_override.get_shader_parameter("way_count") > 2)
 
 	# Entry finishes a pass still running: a few steps, then ParkBuild.finish().
 	var cut_root := Node3D.new()

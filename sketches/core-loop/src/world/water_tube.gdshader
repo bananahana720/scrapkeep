@@ -2,6 +2,7 @@ shader_type spatial;
 
 #include "res://assets/shaders/world_surface.gdshaderinc"
 #include "res://src/world/tube_window.gdshaderinc"
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
 
 // The inside of a water tube: riveted iron segments with wet stone where one is missing, the water
 // running down it and lamps that light one after another ahead of the ball. UV.x is metres down
@@ -11,6 +12,8 @@ shader_type spatial;
 uniform sampler2D iron_colour : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D iron_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float water_ms = 35.0;
+// Keep ordinary bores closed. A return bend can fold between the lens and the ball.
+uniform bool cut_bore = false;
 // Metres down the tube up to which the lamps burn, and how bright, 0 to 1.
 uniform float lit_to = -1000.0;
 uniform float lit = 0.0;
@@ -50,6 +53,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (cut_bore && !IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) {
+		discard;
+	}
 	vec2 pane;
 	float edge = window_edge(world, pane);
 	if (edge < 1.0) {

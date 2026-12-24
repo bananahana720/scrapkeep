@@ -18,6 +18,7 @@ const T := preload("res://tests/support/t.gd")
 # PLANT --plant-full-bank -> [one leading third leaves the opposite bank dry]
 # PLANT --plant-red-pour -> [the warning gives way to cooling iron and one dimmable light]
 # PLANT --plant-trap -> [90 Hz 28 m/s steer clears the pour]
+# PLANT --plant-slow-front -> [no point burns before the slag is drawn there]
 var _t := T.new("brindle_flood_test")
 var _bowl := Arena.new()
 var _player := PlayerBall.new()
@@ -38,6 +39,9 @@ func _run() -> void:
 	_player.source = _source
 	await physics_frame
 	_shape()
+	for hz: int in [60, 90, 120]:
+		for speed: float in [14.0, -28.0]:
+			_hidden_burn(hz, speed)
 	var original := Engine.physics_ticks_per_second
 	for hz: int in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
@@ -108,6 +112,99 @@ func _shape() -> void:
 	_t.check("the warning gives way to cooling iron and one dimmable light",
 		shown and is_equal_approx(closing, 0.5) and not iron.visible and not h.painter().visible and not lamp.visible)
 	h.free()
+
+
+# Walk the whole bank through the whole flood. A point may only burn where the sheet is drawn at
+# that moment: inside its mesh, and inside what the shader keeps of it by the numbers it was given,
+# with every ragged jag and the front's wander taken at their worst.
+func _hidden_burn(hz: int, speed: float) -> void:
+	var h := _pour(0.0, speed)
+	var iron := h.get_node("MoltenIron") as MeshInstance3D
+	var mat := iron.material_override as ShaderMaterial
+	var half := absf(h.a_to - h.a_from) * 0.5
+	var mid := (h.a_from + h.a_to) * 0.5
+	var bearings: Array[float] = []
+	# Close pairs either side of each cut end, never on the line itself.
+	for i in 24:
+		for end in [mid - half, mid + half]:
+			bearings.append(end + (i - 11.5) * 0.25 / MID)
+	for i in 13:
+		bearings.append(mid + lerpf(-half, half, (i + 0.43) / 13.0))
+	var points := PackedVector3Array()
+	var r := Arena.FLOOR_R - 3.0
+	while r <= Arena.BANK_R:
+		for bearing in bearings:
+			points.append(_bowl.point_at(bearing, r, 1.0))
+		r += 0.3
+	var drawn_mesh := PackedByteArray()
+	var dt := 1.0 / hz
+	while not h.is_live():
+		h.step(dt)
+	var hidden := 0
+	var burning := 0
+	var worst := ""
+	var tick := 0
+	var parted := false
+	while h.is_live():
+		var elapsed := h.age - h.warn_seconds
+		if speed < 0.0 and elapsed > 1.5 and not parted:
+			parted = true
+			h.part(_bowl.point_at(mid, 48.0), Rules.OPEN_DRY_R)
+		if drawn_mesh.is_empty():
+			drawn_mesh = _inside_mesh(iron, points)
+		if T.plant_active("--plant-slow-front"):
+			mat.set_shader_parameter("front_mps", 12.0)
+		# Every tick while the front runs down the bank, every seventh after.
+		if elapsed < 1.0 or tick % 7 == 0:
+			for i in points.size():
+				if not h.contains(points[i]):
+					continue
+				burning += 1
+				if drawn_mesh[i] == 1 and iron.visible and _kept(mat, points[i] - h.centre):
+					continue
+				hidden += 1
+				if worst.is_empty():
+					worst = "first at r %.2f bearing %.3f, %.3f s into the burn (in mesh %d)" % [_bowl.radius_of(points[i]),
+						_bowl.angle_of(points[i]) - mid, elapsed, drawn_mesh[i]]
+		tick += 1
+		h.step(dt)
+	_t.check("no point burns before the slag is drawn there", hidden == 0,
+		"%d Hz %d m/s: %d of %d burning samples unseen %s" % [hz, speed, hidden, burning, worst])
+	_t.check("the drawn bank does burn", burning > points.size() * 4, "%d burning samples" % burning)
+	h.free()
+
+
+func _inside_mesh(iron: MeshInstance3D, points: PackedVector3Array) -> PackedByteArray:
+	var faces := iron.mesh.get_faces()
+	var flat := PackedVector2Array()
+	for v in faces:
+		var at := iron.to_global(v)
+		flat.append(Vector2(at.x, at.z))
+	var inside := PackedByteArray()
+	inside.resize(points.size())
+	for i in points.size():
+		var p := Vector2(points[i].x, points[i].z)
+		for k in range(0, flat.size(), 3):
+			if Geometry2D.point_is_inside_triangle(p, flat[k], flat[k + 1], flat[k + 2]):
+				inside[i] = 1
+				break
+	return inside
+
+
+# The shader's cuts, fed with what the material holds. A number it was not given promises nothing.
+func _kept(mat: ShaderMaterial, offset: Vector3) -> bool:
+	var numbers := {}
+	for key: String in ["rim", "seconds", "jag_top", "front_mps", "front_jag"]:
+		var value = mat.get_shader_parameter(key)
+		if value == null or not mat.shader.code.contains(" %s;" % key):
+			return false
+		numbers[key] = value
+	var drop: float = numbers.rim - Vector2(offset.x, offset.z).length()
+	var dry = mat.get_shader_parameter("dry")
+	if dry != null and dry.z > 0.0 and Vector2(offset.x, offset.z).distance_to(Vector2(dry.x, dry.y)) < dry.z:
+		return false
+	var jag: Vector2 = numbers.jag_top
+	return drop >= jag.y and drop <= numbers.front_mps * numbers.seconds - numbers.front_jag
 
 
 # Start at the radial and angular midpoint of an already-committed arc.

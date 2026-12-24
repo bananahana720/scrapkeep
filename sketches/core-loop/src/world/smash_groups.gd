@@ -25,6 +25,7 @@ const PIECES := {
 	"capstan": {"size": Vector3(3.7, 1.62, 1.84), "tier": 1, "family": "wood"},
 	"bitts": {"size": Vector3(2.35, 1.44, 0.92), "tier": 1, "family": "wood"},
 	"windlass": {"size": Vector3(2.49, 1.58, 1.12), "tier": 1, "family": "wood"},
+	"saggar_stack": {"size": Vector3(2.4, 8.0, 2.4), "tier": 1, "family": "masonry"},
 }
 # These snap, tear or spill with a sound of their own on top of the wood.
 const SOUNDS := {"warp_frame": SNAP, "wind_screen": SNAP, "cloth_line": SNAP, "cage_rope": SNAP, "dye_vat": SPILL}
@@ -113,7 +114,7 @@ func step(delta: float) -> void:
 		if group.done and group.row.get("gust", false) and group.left > 0:
 			_blow(group, delta)
 	for deck: TipDeck in _decks.values():
-		deck.step(delta)
+		deck.step(delta, _world.ctx.player.ball_position())
 	for floor_id: String in _lids:
 		_tip(floor_id, delta)
 	if _loads != null:
@@ -163,7 +164,7 @@ func _stand(row: Dictionary) -> void:
 			"on_break": func(id: String, at: Vector3) -> void: _broke(id, at, group, i),
 		}
 		if _show != null:
-			piece.merge(_show.dress(kind, size.y * 0.5, piece["id"], i))
+			piece.merge(_show.dress(kind, size.y * 0.5, piece["id"], i, piece["at"]))
 		_pieces.add_piece(piece)
 	if _show != null and row.has("yarn_to"):
 		_show.string_yarn(String(row["id"]), group.spots, Vector3(float(row["yarn_to"][0]), 0.0, float(row["yarn_to"][1])))
@@ -180,7 +181,7 @@ func _stand(row: Dictionary) -> void:
 		add_child(deck)
 		var tips: Dictionary = row["tips"]
 		deck.setup(Vector2(float(tips["at"][0]), float(tips["at"][1])), Vector2(float(tips["size"][0]), float(tips["size"][1])),
-			deg_to_rad(float(tips["yaw_deg"])), deg_to_rad(float(tips["rise_deg"])), Callable(_world.terrain, "height"))
+			deg_to_rad(float(tips["yaw_deg"])), deg_to_rad(float(tips["rise_deg"])), Callable(_world.terrain, "height"), bool(tips.get("stands", false)))
 		_decks[String(row["id"])] = deck
 		if _show != null:
 			_show.plank(deck)
@@ -317,11 +318,11 @@ func _cover(map, floor_id: String) -> void:
 			add_child(lid)
 			_lids[floor_id] = lid
 			if _show != null:
-				_show.lay_lid(floor_id, lid_faces(frame, Callable(_world.terrain, "height"), [[0.6, 0.09]]), lid.hinge)
+				_show.lay_lid(floor_id, frame, Callable(_world.terrain, "height"), lid.hinge)
 
 
 # Triangles of the lid: level with the deck it lies in, from the heights just outside the hole's corners.
-static func lid_faces(frame: Dictionary, height: Callable, laps := LID_LAP_M) -> PackedVector3Array:
+static func lid_faces(frame: Dictionary, height: Callable) -> PackedVector3Array:
 	var at: Vector2 = frame["at"]
 	var along: Vector2 = frame["along"]
 	var across: Vector2 = frame["across"]
@@ -334,10 +335,10 @@ static func lid_faces(frame: Dictionary, height: Callable, laps := LID_LAP_M) ->
 			corner[Vector2(sx, sz)] = float(height.call(p.x, p.y))
 	var spots := func(reach: float) -> Array:
 		var line := []
-		for lap: Array in laps:
+		for lap: Array in LID_LAP_M:
 			line.append([-reach - float(lap[0]), float(lap[1])])
-		for i in range(laps.size() - 1, -1, -1):
-			line.append([reach + float(laps[i][0]), float(laps[i][1])])
+		for i in range(LID_LAP_M.size() - 1, -1, -1):
+			line.append([reach + float(LID_LAP_M[i][0]), float(LID_LAP_M[i][1])])
 		return line
 	var xs: Array = spots.call(half.x)
 	var zs: Array = spots.call(half.y)

@@ -1,18 +1,21 @@
 extends Node3D
 
 const BossModel := preload("res://src/boss/boss_model.gd")
-const Water := preload("res://src/world/park/dam_water.gd")
+const GateWater := preload("res://src/presentation/gate_water.gd")
 const Count := preload("res://src/combat/dam_count.gd")
 const Vent := preload("res://src/combat/dam_vent.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Lamp := preload("res://assets/models/world_one/dw_ground_lamp.glb")
-const ROWS := 26
-const COLS := 18
+# The part of the yard the water runs over, in x and z before the gates. It begins on the floor of the outlet behind them.
+const YARD := Rect2(-42.0, -114.0, 84.0, 140.0)
 # The breaking wave runs out from the gates over this much ground before the drum.
 const SPLASH_FROM := 9.5
 const SPLASH_M := 9.0
 const SPLASH_WIDTH := 16.5
+
+# How the water of the last opening runs.
+var pour := GateWater.Pour.new()
 
 var _pool := MeshInstance3D.new()
 var _lanes: Array[Node3D] = []
@@ -40,21 +43,8 @@ func build(w, lamp: Material, iron: Material) -> void:
 				piece.visibility_range_begin = 6.0
 				piece.visibility_range_begin_margin = 1.0
 			_glass.append(light.find_child("Chevron", true, false))
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in ROWS + 1:
-		for j in COLS + 1:
-			var uv := Vector2(float(j) / COLS, float(i) / ROWS)
-			var at := Vector3((uv.x - 0.5) * 84.0, 0, -114.0 + 128.0 * uv.y)
-			st.set_uv(uv)
-			st.add_vertex(_drape(w, at, 0.18))
-			if i and j:
-				var corner := (i - 1) * (COLS + 1) + j - 1
-				for k in [0, 1, COLS + 1, 1, COLS + 2, COLS + 1]:
-					st.add_index(corner + k)
-	st.generate_normals()
-	_pool.mesh = st.commit()
-	_pool.material_override = Water.river_material(128.0, 84.0, true)
+	_pool.mesh = GateWater.yard(YARD, func(at: Vector3) -> Vector3: return _drape(w, at, 0.18))
+	_pool.material_override = GateWater.yard_material()
 	_pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_pool)
 
@@ -66,7 +56,8 @@ func _drape(w, at: Vector3, above: float) -> Vector3:
 
 func pose(w, driver, base: Vector3) -> void:
 	var count = driver.count
-	_pool.visible = count.phase > 1 or driver.in_backwash()
+	pour.step(count.time, GateWater.runs(count), get_physics_process_delta_time())
+	_pool.visible = GateWater.flow(_pool.material_override, count, pour, base, YARD.end.y, driver.in_backwash())
 	var line := Vector3(count.travel(), base.y, base.z)
 	var camera := get_viewport().get_camera_3d()
 	var lens := camera.global_position if camera != null else Vector3.INF
@@ -92,6 +83,14 @@ func pose(w, driver, base: Vector3) -> void:
 	_last = line
 	_warn_steam(w, driver.vent)
 	_warn_splash(w, count, base)
+
+
+# The fight is won: the lamps and marks go, and the water leaves the yard from the gates on, `u` from 0 to 1.
+func run_off(u: float) -> void:
+	for mark: Node3D in get_children():
+		mark.visible = mark == _pool and _pool.visible and u < 1.0
+	_pool.material_override.set_shader_parameter("lands", Vector3(-1e4, 0.0, 1.0))
+	_pool.material_override.set_shader_parameter("tail", lerpf(-5.0, YARD.size.y, u))
 
 
 # Both blows of the winch are said in the danger light every other attack uses, so its bars

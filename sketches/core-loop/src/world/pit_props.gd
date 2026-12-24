@@ -7,12 +7,14 @@ extends Node3D
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const GuideMarks := preload("res://src/world/guide_marks.gd")
+const MineTrack := preload("res://src/world/mine_track.gd")
 const DamageDoor := preload("res://src/combat/damage_door.gd")
 const SiltBoil := preload("res://src/combat/silt_boil.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Palette := preload("res://src/core/palette.gd")
 const HordeCover := preload("res://src/combat/horde_cover.gd")
+const NearLens := preload("res://src/combat/near_lens.gd")
 
 const MODELS := "res://assets/models/world_two/%s.glb"
 const LOG_MODEL := "res://assets/models/world_two/camp_prop_crew_log.glb"
@@ -62,7 +64,13 @@ const RAIL_ACCEL := 2.5
 const RAIL_TOP_MPS := 36.0
 const RAIL_REACH_M := 2.5
 const RAIL_ORE_EVERY_S := 0.12
-const RAIL_GAUGE_M := 2.2
+const RAIL_START_M := -8.0
+# From the middle of the track to the lever of its switch.
+const LEVER_ASIDE_M := 3.3
+# Every load and every broken thing shares one small pool of dust clouds. A cart too far off to be watched takes none, and
+# the carts together leave half of the pool to what the ball hits.
+const RAIL_DUST_REACH_M := 150.0
+const RAIL_DUST_MOST := 7
 const LOG_R := 0.275
 const LOG_LEN := 3.6
 const LOG_SEATS := [Vector2(-0.58, 0.575), Vector2(0.0, 0.575), Vector2(0.58, 0.575), Vector2(-0.29, 1.05), Vector2(0.29, 1.05)]
@@ -141,6 +149,8 @@ class RollingLog extends RefCounted:
 var _ctx := {}
 var _loads: Array[Load] = []
 var _by_part := {}
+## The middle lines of the rails laid so far, seen from above.
+var _tracks: Array[PackedVector2Array] = []
 var _broken := {}
 var _clock := 0.0
 var _scenes := {}
@@ -243,6 +253,7 @@ func teardown() -> void:
 		child.queue_free()
 	_loads.clear()
 	_by_part.clear()
+	_tracks.clear()
 	_marks = null
 	_clock = 0.0
 
@@ -269,11 +280,16 @@ func _make(row: Dictionary) -> Load:
 		"ore_cart":
 			_make_cart(l)
 		"rail_cart":
-			# A track with a bend leaves its mouth on one line and runs the rest of the way on the row's yaw.
+			# A track with a bend leaves its mouth on one line and runs the rest of the way on the row's yaw. With a
+			# switch it forks from an earlier row's track at the bend and is clear of it at the switch's far end.
+			l.data.onward = Vector2(l.basis.z.x, l.basis.z.z)
+			var bends := PackedVector2Array()
+			for key: String in ["via", "switch"]:
+				if row.has(key):
+					bends.append(Vector2(float(row[key][0]), float(row[key][1])))
+			l.data.bends = bends
 			if row.has("via"):
-				l.data.bend = Vector3(float(row.via[0]), l.origin.y, float(row.via[1]))
-				l.data.onward = l.basis.z
-				var out: Vector3 = l.data.bend - l.origin
+				var out := Vector3(bends[0].x, l.origin.y, bends[0].y) - l.origin
 				l.basis = Basis(Vector3.UP, atan2(out.x, out.z))
 			_make_cart(l)
 			_lay_rails(l)
@@ -305,41 +321,27 @@ func _make_cart(l: Load) -> void:
 	_part(l, "cart", Vector3(0.0, CART_SIZE.y * 0.5, 0.0), CART_SIZE, 40.0)
 
 
-# One draw for the whole track: two rails following the ground, on sleepers.
 func _lay_rails(l: Load) -> void:
-	var at: Array[Transform3D] = []
-	var along := -8.0
-	var end := float(l.row.roll_m)
-	while along < end:
-		var a := _on_track(l, along)
-		var b := _on_track(l, minf(along + 4.0, end))
-		var run := Transform3D(Basis.looking_at(b - a, Vector3.UP), (a + b) * 0.5 + Vector3.UP * 0.14)
-		for side in [-0.5, 0.5]:
-			at.append(run * Transform3D(Basis.from_scale(Vector3(0.14, 0.12, a.distance_to(b))), Vector3(side * RAIL_GAUGE_M, 0.0, 0.0)))
-		for tie in 2:
-			at.append(run * Transform3D(Basis.from_scale(Vector3(RAIL_GAUGE_M + 0.8, 0.08, 0.3)), Vector3(0.0, -0.09, (float(tie) - 0.5) * 2.0)))
-		along += 4.0
-	var multi := MultiMesh.new()
-	multi.transform_format = MultiMesh.TRANSFORM_3D
-	multi.mesh = BoxMesh.new()
-	multi.instance_count = at.size()
-	for i in at.size():
-		multi.set_instance_transform(i, at[i])
-	var iron := StandardMaterial3D.new()
-	iron.albedo_color = Palette.CHARCOAL
-	iron.roughness = 0.6
-	var track := MultiMeshInstance3D.new()
-	track.multimesh = multi
-	track.material_override = iron
-	l.root.add_child(track)
+	var forks: bool = l.row.has("switch")
+	var line := MineTrack.lay(l.root, func(along: float) -> Transform3D: return Transform3D(_track_facing(l, along), _on_track(l, along)),
+		RAIL_START_M, float(l.row.roll_m), l.id.hash(), _tracks, forks)
+	_tracks.append(line)
+	if not forks:
+		return
+	var bends: PackedVector2Array = l.data.bends
+	var fork := bends[0]
+	for other in _loads:
+		if other.kind == "rail_cart":
+			MineTrack.share(other.root, line, fork, bends[1])
+	var out := signf((bends[1] - fork).dot(Vector2(l.basis.x.x, l.basis.x.z)))
+	var beside := Vector3(fork.x, 0.0, fork.y) + l.basis.x * out * LEVER_ASIDE_M
+	beside.y = _height(beside)
+	MineTrack.stand(l.root, Transform3D(l.basis * Basis(Vector3.UP, 0.0 if out > 0.0 else PI), beside))
 
 
 func _on_track(l: Load, along: float) -> Vector3:
-	var at := l.origin + l.fwd() * along
-	if l.data.has("bend"):
-		var out: float = l.origin.distance_to(l.data.bend)
-		if along > out:
-			at = l.data.bend + l.data.onward * (along - out)
+	var seen := MineTrack.way(Vector2(l.origin.x, l.origin.z), l.data.bends, l.data.onward, along, MineTrack.SWITCH_EASE_M if l.row.has("switch") else 0.0)
+	var at := Vector3(seen.x, 0.0, seen.y)
 	at.y = _height(at)
 	return at
 
@@ -594,6 +596,7 @@ func _model(model: String, at: Vector3, facing: Basis, parent: Node) -> Node3D:
 			EnemyCampBodies.dress_rock(node, "world_rock" if model == "pit_shored_brow" else "world_rock_loose")
 	parent.add_child(node)
 	node.transform = Transform3D(facing, at)
+	NearLens.stand(node)
 	return node
 
 
@@ -624,6 +627,13 @@ func _sound(id: String, at: Vector3, db := 0.0, pitch := 1.0) -> void:
 func _dust(at: Vector3, half: Vector3, kind: String, dir: Vector3, speed := 10.0) -> void:
 	if _ctx.has("pieces") and is_instance_valid(_ctx.pieces):
 		_ctx.pieces.raise_dust(at, half, kind, dir, speed)
+
+
+func _cart_dust(at: Vector3, half: Vector3, kind: String, dir: Vector3, speed: float, most := RAIL_DUST_MOST) -> void:
+	if not (_ctx.has("pieces") and is_instance_valid(_ctx.pieces)) or _ball().distance_to(at) >= RAIL_DUST_REACH_M:
+		return
+	var free := RAIL_DUST_MOST - int(_ctx.pieces.live_dust_clouds())
+	_ctx.pieces.raise_dust(at, half, kind, dir, speed, mini(most, free))
 
 
 # --- knocked out, warned, falling ---
@@ -672,7 +682,8 @@ func _show_broken(l: Load, part_id: String) -> void:
 		for model: Array in l.data.legs:
 			if leg >= 0 and leg < model.size():
 				(model[leg] as Node3D).visible = false
-	elif part.begins_with("post"):
+	# A shoring set comes down whole, so its posts are not drawn one by one.
+	elif part.begins_with("post") and l.data.has("posts"):
 		var i := int(part.trim_prefix("post"))
 		if i < (l.data.posts as Array).size():
 			(l.data.posts[i] as Node3D).visible = false
@@ -690,7 +701,11 @@ func _trigger(l: Load) -> void:
 	match l.kind:
 		"ore_cart", "rail_cart":
 			_sound("chain_crash", l.origin, 6.0, 1.2)
-			_dust(l.world(Vector3(0.0, 0.6, 2.0)), Vector3(1.5, 0.4, 1.0), "timber", l.fwd(), 6.0)
+			var chocks := l.world(Vector3(0.0, 0.6, 2.0))
+			if l.kind == "rail_cart":
+				_cart_dust(chocks, Vector3(1.5, 0.4, 1.0), "timber", l.fwd(), 6.0)
+			else:
+				_dust(chocks, Vector3(1.5, 0.4, 1.0), "timber", l.fwd(), 6.0)
 			_release(l)
 		"drop_deck":
 			_dust(l.world(Vector3(0.0, 0.0, 12.0)), Vector3(7.0, 0.5, 10.0), "timber", Vector3.DOWN, 2.0)
@@ -890,6 +905,7 @@ func _plan_rail(l: Load) -> void:
 	var v: Vector3 = l.data.get("ball_velocity", Vector3.ZERO)
 	l.data.from_mps = clampf(v.dot(l.fwd()) + 3.0, RAIL_FROM_MPS, RAIL_TOP_MPS)
 	l.data.hit = {}
+	l.data.puff = 0
 	l.data.rest = _on_track(l, float(l.row.roll_m))
 	l.data.chock_from = [l.data["chock-1"].position, l.data["chock1"].position]
 
@@ -903,8 +919,10 @@ func _run_cart(l: Load) -> void:
 	var at := _on_track(l, along)
 	l.whole.transform = Transform3D(_track_facing(l, along), at)
 	_kick_chocks(l, l.t)
-	if int(l.t / RAIL_ORE_EVERY_S) != int((l.t - 1.0 / 60.0) / RAIL_ORE_EVERY_S):
-		_dust(at + Vector3.UP * 2.0, Vector3(1.0, 0.4, 1.4), "rock", -l.fwd(), 7.0)
+	var puff := int(l.t / RAIL_ORE_EVERY_S)
+	if puff != l.data.puff:
+		l.data.puff = puff
+		_cart_dust(at + Vector3.UP * 2.0, Vector3(1.0, 0.4, 1.4), "rock", -l.fwd(), 7.0, 1)
 	for enemy: Node3D in _living():
 		var away := _feet(enemy) - at
 		if not l.data.hit.has(enemy.get_instance_id()) and Vector2(away.x, away.z).length() < RAIL_REACH_M and absf(away.y) < 3.0:
@@ -924,7 +942,10 @@ func _land(l: Load) -> void:
 	if l.kind != "log_rick":
 		_crush(l)
 		_flatten(l, false)
-		_dust(at + Vector3.UP * 0.5, _landing_half(l), DUST[l.kind], l.fwd(), 14.0)
+		if l.kind == "rail_cart":
+			_cart_dust(at + Vector3.UP * 0.5, _landing_half(l), DUST[l.kind], l.fwd(), 14.0)
+		else:
+			_dust(at + Vector3.UP * 0.5, _landing_half(l), DUST[l.kind], l.fwd(), 14.0)
 		if l.kind == "roof_slab":
 			_push_clear(l)
 		elif l.kind != "shoring_set":

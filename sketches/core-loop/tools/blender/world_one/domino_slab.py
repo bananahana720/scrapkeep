@@ -5,7 +5,7 @@ Pieces:
                              rusted service ladder on +X edge, beam seat notch at top, undercut/wedged foot.
                              Origin at tipping foot edge (0, 0, 0); stands in z in [0, 4], y in [0, 50].
                              Rotating -90 deg around +X tips the top straight toward -Z!
-  - domino_num_{1..9}.glb  : Bold painted stencil number decals (1..9) mounted on the +Z front face
+  - domino_num_{1..9}.glb  : Painted number plates (1..9), flat on both faces below the break
                              so one slab serves all nine! (Tiny <= 260 tris, 1 draw `warning_paint`).
                              Place at (0, 0, 0) matching parent domino_slab (face sits flush at z = 4.04).
   - domino_slab_fallen.glb : Same origin & axis, already tipped onto its side (y in [0, 4], z in [0, -34])
@@ -103,27 +103,30 @@ def build_domino_slab():
 
 
 def build_domino_numbers():
-    """Nine separate painted number decal plates (1..9) sitting cleanly on the +Z face of domino_slab."""
+    """Nine painted number plates (1..9), flat on the slab's two faces. A plate sits on the unbroken part, between
+    the straps at 20 and 30 m, so it lies on stone when the slab is down; nothing of it is 0.2 m off the face."""
     for num in range(1, 10):
         fl.setup_flume_slots()
         root = common.empty(f"DominoNum{num}")
         paint = Part("NumberDecal")
-        # Backing plate sitting snugly against front face z=4.00 (red-orange hazard stencil backing, flush)
-        # Put on BOTH z=4.00 (+Z) and z=0.00 (-Z) faces so readable from front or approach!
-        cy = 34.0
-        half_w = 2.65
-        half_h = 4.35
-        thick = 0.24
+        cy = 25.0
+        half_w = 2.2
+        half_h = 3.5
         for sz_face, fz in ((1.0, 4.08), (-1.0, -0.08)):
-            # Bold dark painted frame plate for crisp silhouette against pale concrete
-            cbox(paint, "warning_paint", (8.2, 11.4, 0.16), (0.0, cy, fz - sz_face * 0.06), (0.16, 0.15, 0.14), ch=0.02)
-            # Raised cream-white painted stencil strokes for the digit
+            # Dark frame plate for a crisp number against pale stone
+            cbox(paint, "warning_paint", (6.4, 9.0, 0.16), (0.0, cy, fz - sz_face * 0.06), (0.16, 0.15, 0.14), ch=0.02)
+            # Cream stencil strokes, squashed flat against the plate
+            first = len(paint.bm.verts)
             for (x0, y0, x1, y1) in _GLYPHS[num]:
                 ax = x0 * half_w * sz_face
                 bx = x1 * half_w * sz_face
                 ay = cy + y0 * half_h
                 by = cy + y1 * half_h
-                gbeam(paint, "warning_paint", (ax, ay, fz + sz_face * 0.04), (bx, by, fz + sz_face * 0.04), 1.05, fl.C_NUM_PAINT)
+                gbeam(paint, "warning_paint", (ax, ay, fz + sz_face * 0.04), (bx, by, fz + sz_face * 0.04), 0.85, fl.C_NUM_PAINT)
+            paint.bm.verts.ensure_lookup_table()
+            middle = -(fz + sz_face * 0.04)  # Godot z is Blender -y
+            for v in list(paint.bm.verts)[first:]:
+                v.co.y = middle + (v.co.y - middle) * 0.1
         fl.finish_flume(paint, (0.0, 0.0, 0.0), parent=root, weather=False)
         fl.export_flume(root, f"domino_num_{num}", max_tris=400, max_draws=1)
 

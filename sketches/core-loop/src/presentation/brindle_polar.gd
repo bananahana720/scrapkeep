@@ -9,6 +9,7 @@ const BOGIE := preload("res://assets/models/world_one/fd_bridge_end.glb")
 const TRUCK := preload("res://assets/models/world_one/fd_trolley.glb")
 const Motion := preload("res://src/core/motion_prefs.gd")
 const Fx := preload("res://src/presentation/fx_library.gd")
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const RAIL := 60.0
 const HEIGHT := 22.0
 const TRAVEL := 57.0
@@ -30,19 +31,17 @@ func build(origin: Vector3, iron: Material) -> void:
 	top_level = true
 	global_transform = Transform3D(Basis.IDENTITY, origin)
 	var rail: Array[Transform3D] = []
-	var pillars: Array[Transform3D] = []
 	for i in 48:
 		var turn := Basis(Vector3.UP, TAU * i / 48.0)
 		var rim := turn.z * RAIL
 		rail.append(Transform3D(turn, rim + Vector3.UP * (HEIGHT - 0.75)))
-		if i % 3 == 0:
-			pillars.append(Transform3D(turn.scaled_local(Vector3(1.4, 12, 1.0)), rim + Vector3.UP * 15.0))
 	Parts.repeat_bay(self, TRACK, rail)
 	var pillar_mat := StandardMaterial3D.new()
 	pillar_mat.albedo_color = Color("25282c")
 	pillar_mat.roughness = 0.54
 	pillar_mat.metallic = 0.72
-	_boxes(self, pillars, pillar_mat)
+	# They stand on the rim itself, between the lens and a ball high on the bank.
+	_boxes(self, pillars(), ClearViewProps.material(pillar_mat))
 	_span.name = "Bridge"
 	add_child(_span)
 	_span.position.y = HEIGHT
@@ -71,6 +70,15 @@ func build(origin: Vector3, iron: Material) -> void:
 		_lines.append(cable)
 
 
+# Where the rail's pillars stand, from the middle of the bowl.
+static func pillars() -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	for i in 16:
+		var turn := Basis(Vector3.UP, TAU * i / 16.0)
+		out.append(Transform3D(turn.scaled_local(Vector3(1.4, 12, 1.0)), turn.z * RAIL + Vector3.UP * 15.0))
+	return out
+
+
 static func _boxes(host: Node3D, frames: Array[Transform3D], material: Material) -> void:
 	var view := MultiMeshInstance3D.new()
 	var batch := MultiMesh.new()
@@ -79,6 +87,7 @@ static func _boxes(host: Node3D, frames: Array[Transform3D], material: Material)
 	batch.instance_count = frames.size()
 	for i in frames.size():
 		batch.set_instance_transform(i, frames[i])
+	view.name = "Pillars"
 	view.multimesh = batch
 	view.material_override = material
 	host.add_child(view)

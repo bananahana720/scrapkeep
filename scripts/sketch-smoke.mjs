@@ -20,18 +20,36 @@ import { checkImportStamp, godotIdentity, writeImportStamp } from "./import-stam
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { globToRegExp as compileGlob, parseTsv } from "./lib/fs-walk.mjs";
 import { gitOptional } from "./lib/git.mjs";
-import { resolveGodotBinary, scratchHomeEnv, userDataEnv } from "./lib/godot-runtime.mjs";
+import {
+  resolveGodotBinary,
+  scratchHomeEnv,
+  testGodot,
+  userDataEnv,
+} from "./lib/godot-runtime.mjs";
+import { noVerdictLine } from "./lib/no-verdict.mjs";
 import { CORES, enterQueue } from "./lib/queue.mjs";
 
 const root = REPO_ROOT;
 const TIMINGS_FILE = path.join(root, "scripts", "sketch-fast.timings.json");
 export const binary = resolveGodotBinary();
+export const testEngine = testGodot(binary);
 const errorLine = /^(SCRIPT ERROR|ERROR|FAIL)\b/m;
 // quirk: headless Godot on macOS logs dummy-renderer RID/resource teardown noise at exit.
 const TEARDOWN_NOISE =
   /^ERROR: \d+ (?:RID allocations of type '\w*RendererDummy\w*' were leaked|resources still in use) at exit\b.*\r?\n?/gm;
 export const withoutTeardownNoise = (output, platform = process.platform) =>
   platform === "darwin" ? output.replace(TEARDOWN_NOISE, "") : output;
+const EXIT_LEAK =
+  /^(?:WARNING: [^\n]*ObjectDB instances? [^\n]*leaked at exit|ERROR: \d+ resources? still in use at exit)/m;
+export const leakedAtExit = (output) => EXIT_LEAK.test(output ?? "");
+
+export function leakLine(tests, warmBatches = 0) {
+  if (!tests.length && !warmBatches) return null;
+  const named = tests.slice(0, 10).map((test) => path.posix.basename(test, ".gd"));
+  const more = tests.length > named.length ? `, +${tests.length - named.length} more` : "";
+  const unnamed = warmBatches ? `; ${warmBatches} warm batches leaked too, tests not named` : "";
+  return `${tests.length} tests left objects or resources behind at exit (a warning, not red): ${named.join(", ")}${more}${unnamed}`;
+}
 const TIMEOUT_MS = 180_000;
 const SLOWEST = 10;
 const RECEIPT_SCHEMA = "scrapkeep-smoke-receipt/1";
@@ -58,6 +76,7 @@ export function testScripts(directory) {
 const SOLO_MARKER = /^#\s*smoke:\s*solo\b/;
 const BOT_MARKER = /^#\s*smoke:\s*bots\b/;
 const FIXED_FPS_MARKER = /^#\s*smoke:.*\bfixed-fps=(\d+)\b/;
+const SCRIPT_ERRORS_MARKER = /^#\s*smoke:.*\bscript-errors=(\d+)\b/;
 const MAX_FIXED_FPS = 1000;
 const MARKER_LINES = 5;
 
@@ -65,6 +84,9 @@ const TIMEOUT_MARKER = /^#\s*smoke:.*\btimeout=(\d+)s\b/;
 const MAX_TIMEOUT_MS = 360_000;
 const MAX_BOT_TIMEOUT_MS = 2_400_000;
 const BOT_TIMEOUT_MS = 1_200_000;
+const LONG_MIN_MS = 600_000;
+const LONG_UNTIMED_MS = 1_200_000;
+const LIMIT_FACTOR = 4;
 
 export function isBot(source) {
   return source.split("\n", MARKER_LINES).some((line) => BOT_MARKER.test(line.replace(/\r$/, "")));
@@ -81,6 +103,22 @@ export function testFixedFps(source) {
   return null;
 }
 
+export function plantedScriptErrors(source) {
+  for (const line of source.split("\n", MARKER_LINES)) {
+    const match = SCRIPT_ERRORS_MARKER.exec(line.replace(/\r$/, ""));
+    if (match) return Number(match[1]);
+  }
+  return 0;
+}
+
+export function settleScriptErrors(output, planted, timedOut = false) {
+  if (!planted) return output;
+  const seen = scriptErrorCount(output);
+  if (seen === planted || (timedOut && seen < planted))
+    return output.replace(/^SCRIPT ERROR\b/gm, "PLANTED SCRIPT ERROR");
+  return `${output}\nFAIL: says it plants ${planted} script errors and ${seen} came\n`;
+}
+
 const MAX_TIME_SCALE = 4;
 
 export function timeScale(env = process.env) {
@@ -93,7 +131,8 @@ export function timeScale(env = process.env) {
   return scale;
 }
 
-export function testTimeoutMs(source, scale = 1) {
+// quirk: macrun sets SMOKE_LONG_LIMITS, because a healthy test on a busy Mac outlasts the limits below and then has no verdict.
+export function testTimeoutMs(source, scale = 1, timedMs, env = process.env) {
   const bots = isBot(source);
   let limit = bots ? BOT_TIMEOUT_MS : TIMEOUT_MS;
   for (const line of source.split("\n", MARKER_LINES)) {
@@ -106,7 +145,23 @@ export function testTimeoutMs(source, scale = 1) {
       break;
     }
   }
-  return Math.round(limit * scale);
+  const own = Math.round(limit * scale);
+  if (env.SMOKE_LONG_LIMITS !== "1") return own;
+  const long = Number.isFinite(timedMs)
+    ? Math.max(LONG_MIN_MS, timedMs * LIMIT_FACTOR)
+    : LONG_UNTIMED_MS;
+  return Math.max(own, long);
+}
+
+// quirk: one engine runs a whole batch, so the sum of the single limits lets one hung test hold it for over an hour.
+export function batchTimeoutMs(rows) {
+  const sum = rows.reduce((total, row) => total + row.timeoutMs, 0);
+  const longest = Math.max(...rows.map((row) => row.timeoutMs));
+  const measured = rows.reduce(
+    (total, row) => total + (Number.isFinite(row.timedMs) ? row.timedMs : SMOKE_BATCH_FALLBACK_MS),
+    0,
+  );
+  return Math.min(sum, Math.max(longest, measured * LIMIT_FACTOR));
 }
 
 export function isSolo(source) {
@@ -170,7 +225,12 @@ export function batchable(source) {
       .split("\n")
       .map((line) => line.replace(/\r$/, "").trim())
       .find((line) => line !== "" && !line.startsWith("#")) ?? "";
-  return /^extends SceneTree$/.test(firstCode) && !isSolo(source) && !BATCH_SOLO.test(source);
+  return (
+    /^extends SceneTree$/.test(firstCode) &&
+    !isSolo(source) &&
+    !BATCH_SOLO.test(source) &&
+    !plantedScriptErrors(source)
+  );
 }
 
 export function takeBatch(queue, canBatch, maxTests = BATCH_MAX_TESTS, maxMs = BATCH_MAX_MS) {
@@ -306,6 +366,27 @@ export function splitFlags(text) {
   return (text || "").split(/\s+/).filter(Boolean);
 }
 
+const FORM =
+  'npm run sketch:smoke -- [--sketch NAME [--test NAME]] [--flags "part1 part2"] [--bots] [--receipt LABEL] [--strict-verdict] [--no-batch]';
+const VALUED = ["--sketch", "--test", "--flags", "--receipt"];
+const SWITCHES = ["--strict-verdict", "--bots", "--no-batch"];
+
+function argumentProblem(argv) {
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === "--")
+      return 'sketch:smoke does not read what follows "--"; give a test its parts with --flags "part1 part2"';
+    if (VALUED.includes(arg)) {
+      const value = argv[++i];
+      if (value === undefined || (value === "" && arg !== "--flags"))
+        return `sketch:smoke ${arg} needs a value; use: ${FORM}`;
+    } else if (!SWITCHES.includes(arg)) {
+      return `sketch:smoke does not know ${arg}; use: ${FORM}`;
+    }
+  }
+  return null;
+}
+
 export function parseArgs(argv, env = {}) {
   const options = {
     sketches: [],
@@ -315,6 +396,7 @@ export function parseArgs(argv, env = {}) {
     strict: false,
     bots: false,
     batch: env.SMOKE_BATCH !== "0",
+    problem: argumentProblem(argv),
   };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -681,7 +763,11 @@ function gitState() {
 
 function godotState() {
   const result = spawnSync(binary, ["--version"], { encoding: "utf8", timeout: 20_000 });
-  return { binary, version: result.status === 0 ? result.stdout.trim() : null };
+  return {
+    binary,
+    version: result.status === 0 ? result.stdout.trim() : null,
+    ...(testEngine.binary === binary ? {} : { test_binary: testEngine.binary }),
+  };
 }
 
 function countStems(directory) {
@@ -782,13 +868,19 @@ export function quarantineVerdict(results) {
   const quarantined = results.filter((result) => result.quarantined);
   return {
     failed: results.filter((result) => !result.ok && !result.quarantined),
-    quarantined_red: quarantined.filter((result) => !result.ok).map(label),
+    stopped: results.filter((result) => result.stopped && !result.quarantined).map(label),
+    quarantined_red: quarantined.filter((result) => !result.ok && !result.stopped).map(label),
     quarantine_stale: quarantined.filter((result) => result.ok).map(label),
   };
 }
 
 export function runPasses(results) {
   return quarantineVerdict(results).failed.length === 0;
+}
+
+export function runOutcome({ ok, red }) {
+  if (ok) return { word: "pass", exit: 0 };
+  return red ? { word: "fail", exit: 1 } : { word: "NO VERDICT", exit: 124 };
 }
 
 export function gateFlagsError(options) {
@@ -838,11 +930,13 @@ export function buildReceipt({
     verdict_line: result.verdict_line,
     skips: result.skips,
     ...(result.quarantined ? { quarantined: true } : {}),
+    ...(result.stopped ? { stopped: true } : {}),
   }));
   const verdict = quarantineVerdict(results);
   const totals = {
     runs: rows.length,
     failed: verdict.failed.length,
+    ...(verdict.stopped.length ? { no_verdict: verdict.stopped } : {}),
     skipped: rows.filter((row) => row.skips.length > 0).length,
     missing_verdict: rows.filter(
       (row) => row.verdict_line === false && (row.skips.length === 0 || row.passes + row.fails > 0),
@@ -944,12 +1038,32 @@ function keepOutput(job, output, env = process.env) {
   if (env.SMOKE_FULL) console.log(output);
 }
 
-function report(job, status, output, ms, signal = null) {
-  const { ok, verdict, skips, reason } = judge({ test: job.test, status, output });
+export function resultLines(job, status, output, ms, timedOut = false) {
+  const judged = judge({ test: job.test, status, output });
+  if (timedOut && !scriptErrorCount(output)) {
+    const { fails } = countChecks(output);
+    const earlier = fails ? ` (${fails} checks had failed before the stop)` : "";
+    return { ...judged, ok: false, stopped: true, head: noVerdictLine(job.label, ms) + earlier };
+  }
+  const head = `${judged.ok ? "PASS" : "FAIL"} ${job.label} exit=${status} ${(ms / 1000).toFixed(1)}s`;
+  return { ...judged, stopped: false, head };
+}
+
+function report(job, status, output, ms, signal = null, timedOut = false) {
+  const { ok, verdict, skips, reason, stopped, head } = resultLines(
+    job,
+    status,
+    output,
+    ms,
+    timedOut,
+  );
   const quarantined = Boolean(job.quarantined);
   const { passes, fails } = countChecks(output);
-  console.log(`${ok ? "PASS" : "FAIL"} ${job.label} exit=${status} ${(ms / 1000).toFixed(1)}s`);
-  if (!ok) {
+  console.log(head);
+  if (stopped) {
+    if (!process.env.SMOKE_FULL)
+      console.log(`last lines before the stop:\n${output.split("\n").slice(-15).join("\n")}`);
+  } else if (!ok) {
     const failing = [...(reason ? [reason] : []), ...failingLines(output)];
     if (failing.length > 0)
       console.log(
@@ -958,7 +1072,7 @@ function report(job, status, output, ms, signal = null) {
     if (!process.env.SMOKE_FULL) console.log(output.split("\n").slice(-40).join("\n"));
   }
   keepOutput(job, output);
-  if (reason) console.log(reason);
+  if (reason && !stopped) console.log(reason);
   if (process.env.SMOKE_DEBUG_ARGS) console.log(`  args: ${job.args.join(" ")}`);
   return {
     label: job.label,
@@ -966,12 +1080,14 @@ function report(job, status, output, ms, signal = null) {
     exit: status,
     ms,
     solo: Boolean(job.solo),
+    leak: job.test && leakedAtExit(output) ? job.test : null,
     passes,
     fails,
     verdict_line: verdict,
     skips,
     test: Boolean(job.test),
     quarantined,
+    ...(stopped ? { stopped } : {}),
     signal: signal ?? null,
     ...(quarantined && job.quarantine ? { quarantine: job.quarantine } : {}),
   };
@@ -988,7 +1104,9 @@ export function spawnCollect(command, args, { env = process.env, timeoutMs = TIM
     child.stdout.on("data", (chunk) => (output += chunk));
     child.stderr.on("data", (chunk) => (output += chunk));
     let kill = null;
+    let timedOut = false;
     const timer = setTimeout(() => {
+      timedOut = true;
       child.kill("SIGTERM");
       kill = setTimeout(() => child.kill("SIGKILL"), 5_000);
     }, timeoutMs);
@@ -1000,7 +1118,7 @@ export function spawnCollect(command, args, { env = process.env, timeoutMs = TIM
     child.on("close", (status, signal) => {
       clearTimeout(timer);
       clearTimeout(kill);
-      resolve({ status, signal, output });
+      resolve({ status, signal, output, timedOut });
     });
   });
 }
@@ -1014,7 +1132,14 @@ async function runImport(job) {
     },
   });
   return {
-    ...report(job, result.status, result.output, Date.now() - started, result.signal),
+    ...report(
+      job,
+      result.status,
+      result.output,
+      Date.now() - started,
+      result.signal,
+      result.timedOut,
+    ),
     scriptErrors: scriptErrorCount(result.output),
   };
 }
@@ -1047,11 +1172,12 @@ export async function importWithRetry(name, base, run = runImport, log = console
 }
 
 // quirk: A GDScript exception can unwind the only coroutine that would quit the tree.
-export function stopOnScriptError(child) {
+export function stopOnScriptError(child, planted = 0) {
   let failed = false;
+  let seen = 0;
   for (const input of [child.stdout, child.stderr]) {
     createInterface({ input }).on("line", (line) => {
-      if (!failed && /^SCRIPT ERROR:/.test(line)) {
+      if (!failed && /^SCRIPT ERROR:/.test(line) && ++seen > planted) {
         failed = true;
         child.kill("SIGKILL");
       }
@@ -1064,16 +1190,24 @@ function runAsync(job) {
   return new Promise((resolve) => {
     const started = Date.now();
     const dataHome = mkdtempSync(path.join(os.tmpdir(), "sketch-smoke-"));
-    const child = spawn(binary, job.args, { env: { ...process.env, ...userDataEnv(dataHome) } });
-    const scriptFailed = stopOnScriptError(child);
+    const child = spawn(testEngine.binary, job.args, {
+      env: { ...process.env, ...testEngine.env, ...userDataEnv(dataHome) },
+    });
+    const scriptFailed = stopOnScriptError(child, job.planted);
     let output = "";
     child.stdout.on("data", (chunk) => (output += chunk));
     child.stderr.on("data", (chunk) => (output += chunk));
-    const timer = setTimeout(() => child.kill("SIGKILL"), job.timeoutMs || TIMEOUT_MS);
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill("SIGKILL");
+    }, job.timeoutMs || TIMEOUT_MS);
     child.on("close", (code, signal) => {
       clearTimeout(timer);
       rmSync(dataHome, { recursive: true, force: true });
-      resolve(report(job, scriptFailed() ? 1 : code, output, Date.now() - started, signal));
+      const exit = scriptFailed() ? 1 : code;
+      const settled = settleScriptErrors(output, job.planted, timedOut);
+      resolve(report(job, exit, settled, Date.now() - started, signal, timedOut));
     });
   });
 }
@@ -1086,21 +1220,24 @@ function readSmokeTimings(file = TIMINGS_FILE) {
   }
 }
 
+let warmBatchLeaks = 0;
+
 async function runBatchJobs(batchJobs) {
   const directory = batchJobs[0].directory;
   const fixedFps = batchJobs[0].fixedFps ?? null;
   const fixedFpsArgs = fixedFps ? ["--fixed-fps", String(fixedFps)] : [];
   const rels = batchJobs.map((job) => job.rel);
-  const timeoutMs = batchJobs.reduce((sum, job) => sum + (job.timeoutMs || TIMEOUT_MS), 0);
+  const timeoutMs = batchTimeoutMs(batchJobs);
   const dataHome = mkdtempSync(path.join(os.tmpdir(), "sketch-smoke-"));
   const started = Date.now();
   const result = await new Promise((resolve) => {
     const child = spawn(
-      binary,
+      testEngine.binary,
       ["--headless", ...fixedFpsArgs, "--path", directory, "--script", "res://tools/test_batch.gd"],
       {
         env: {
           ...process.env,
+          ...testEngine.env,
           ...userDataEnv(dataHome),
           SCRAPKEEP_TEST_BATCH: rels.join(","),
         },
@@ -1119,6 +1256,7 @@ async function runBatchJobs(batchJobs) {
   });
   const { done, cut, rest, outside } = splitBatch(result.output, rels, Date.now() - started);
   const outsideLeak = batchHasOutsideError(outside);
+  if (!outsideLeak && leakedAtExit(outside)) warmBatchLeaks++;
   const unexpectedExit =
     result.signal !== null ||
     result.code === null ||
@@ -1329,8 +1467,8 @@ async function main() {
       const isSoloJob = isSolo(source);
       const fixedFps = testFixedFps(source);
       const fixedFpsArgs = fixedFps ? ["--fixed-fps", String(fixedFps)] : [];
-      const timeoutMs = testTimeoutMs(source, scale);
       const timedMs = timings[rel];
+      const timeoutMs = testTimeoutMs(source, scale, timedMs);
       const canBatch =
         options.batch &&
         batchSize > 1 &&
@@ -1348,8 +1486,10 @@ async function main() {
         fixedFps,
         ms: Number.isFinite(timedMs) ? timedMs : SMOKE_BATCH_FALLBACK_MS,
         canBatch,
+        planted: plantedScriptErrors(source),
         solo: isSoloJob,
         timeoutMs,
+        timedMs,
         quarantined: quarantine.has(path.posix.basename(script, ".gd")),
         quarantine: quarantineRows.find((row) => row.test === path.posix.basename(script, ".gd")),
       };
@@ -1380,11 +1520,17 @@ async function main() {
     console.log(`  ${result.label}`);
     for (const line of result.skips.slice(0, 3)) console.log(`    ${line}`);
   }
+  const leaks = leakLine(results.map((result) => result.leak).filter(Boolean), warmBatchLeaks);
+  if (leaks) console.log(leaks);
   for (const line of quarantineLines(quarantineRecords(results))) console.log(line);
   for (const entry of expired) console.log(expiredLine(entry));
   const unverdicted = results.filter(
-    (result) => result.verdict_line === false && result.skips.length === 0,
+    (result) => result.verdict_line === false && result.skips.length === 0 && !result.stopped,
   );
+  const { failed, stopped } = quarantineVerdict(results);
+  const outcome = runOutcome({ ok, red: failed.length - stopped.length + expired.length });
+  if (stopped.length)
+    console.log(`${stopped.length} tests have NO VERDICT, run them again: ${stopped.join(", ")}`);
   const names = unverdicted
     .slice(0, 10)
     .map((result) => result.label.replace(/^.* res:\/\/tests\//, ""));
@@ -1392,7 +1538,7 @@ async function main() {
     `${unverdicted.length} tests lack a verdict line${names.length > 0 ? ` (${names.join(", ")}${unverdicted.length > names.length ? ", ..." : ""})` : ""}`,
   );
   console.log(
-    `sketch:smoke ${ok ? "pass" : "fail"}: ${sketches.length} sketches, ${results.length} runs, ${width} at a time, ${solo.length} solo (${soloSeconds.toFixed(0)}s), ${((Date.now() - started) / 1000).toFixed(0)}s. Headless boot and sketch tests only; feel needs Andrew's play.`,
+    `sketch:smoke ${outcome.word}: ${sketches.length} sketches, ${results.length} runs, ${width} at a time, ${solo.length} solo (${soloSeconds.toFixed(0)}s), ${((Date.now() - started) / 1000).toFixed(0)}s. Headless boot and sketch tests only; feel needs Andrew's play.`,
   );
   const receipt = buildReceipt({
     label: options.receipt,
@@ -1415,10 +1561,15 @@ async function main() {
     timeScale: scale,
   });
   const receiptFailure = emitReceipt(receipt);
-  process.exit(receiptFailure ?? (ok ? 0 : 1));
+  process.exit(receiptFailure ?? outcome.exit);
 }
 
 if (isMain(import.meta.url)) {
+  const { problem } = parseArgs(process.argv.slice(2));
+  if (problem) {
+    console.error(problem);
+    process.exit(2);
+  }
   await enterQueue({ cores: CORES.fast, kind: "headless", label: "smoke" });
   main();
 }

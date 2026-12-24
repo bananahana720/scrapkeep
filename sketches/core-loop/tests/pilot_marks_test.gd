@@ -10,7 +10,7 @@ const Weapons := preload("res://src/combat/weapons.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The two marks a pilot leaves on the ground.
-#   - Kest's charge raises smoke, dust, rubble and a burn: it comes in over several frames, never
+#   - Kest's charge raises smoke, dust and a burn: it comes in over several frames, never
 #     bright, gentler with Reduce Flashes, drawn under every danger mark, gone when its time is up,
 #     and set off by a real charge but not by an item's borrowed spark.
 #   - Tally's plate keeps its mark for as long as it pulls, not for one flash, and a reset drops it.
@@ -84,10 +84,6 @@ func _check_blast() -> void:
 	_t.check("and it is dust and smoke, never light", peak.y < 0.6, "%.2f" % peak.y)
 	var drawn_under := weight.get_children().all(func(v): return v.material_override.render_priority < Threat.LINE_UNDER_PRIORITY)
 	_t.check("all of it drawn under the danger marks", drawn_under)
-	for view in weight.get_children():
-		var stone := view.material_override as BaseMaterial3D
-		if stone != null:
-			_t.check("rubble does not mask depth-tested warnings", stone.depth_draw_mode == BaseMaterial3D.DEPTH_DRAW_DISABLED)
 	effects.clear()
 	_t.eq("a cleared stage takes it away", weight.showing(), 0)
 	_t.check("a cleared stage hides the blast meshes", not weight.is_visible_in_tree())
@@ -105,8 +101,34 @@ func _check_blast() -> void:
 			weight._process(1.0 / hz)
 			lasted += 1.0 / hz
 		_t.near("it is gone on time at %d Hz" % hz, lasted, BlastWeight.LIFE, 2.0 / hz)
+		_check_clears(weight, effects, hz)
 		_t.check("expired meshes are hidden at %d Hz" % hz, not weight.is_visible_in_tree())
 	effects.free()
+
+
+# In a fight the machine wins over the smoke, so whatever the charge hit is seen flying or reeling.
+func _check_clears(weight: BlastWeight, effects: Node3D, hz: int) -> void:
+	for reach: float in [2.0, 3.0, 6.0]:
+		effects.clear()
+		effects.blast(Vector3(0.0, 500.0, 0.0), reach)
+		var burst := 0.0
+		var chest := 0.0
+		var feet := 0.0
+		var head := 0.0
+		for i in ceili(BlastWeight.LIFE * hz) - 1:
+			weight._process(1.0 / hz)
+			var t := (i + 1.0) / hz
+			if t <= BlastWeight.BURST_HOLD + 0.02:
+				burst = maxf(burst, weight.covers(0.0, 2.0))
+			if t >= BlastWeight.CLEAR_AT:
+				chest = maxf(chest, weight.covers(1.6, BlastWeight.CLEAR_UP))
+				head = maxf(head, weight.covers(BlastWeight.CLEAR_UP, 40.0))
+			if t >= 0.5:
+				feet = maxf(feet, weight.covers(0.0, BlastWeight.CLEAR_UP))
+		var said := "burst %.2f, chest %.2f, feet %.2f, head %.2f" % [burst, chest, feet, head]
+		_t.check("a %.0f m charge blows hard and then shows what it hit at %d Hz" % [reach, hz],
+			burst > 0.8 and chest < 0.02 and feet < 0.02 and head > 0.35, said)
+	effects.clear()
 
 
 func _check_charges(combat) -> void:

@@ -1,0 +1,7 @@
+{
+ "map": "park_kilns",
+ "world": 4,
+ "air_set": "dig",
+ "sets": {"dig": ["dig_lamp_specks"]},
+ "places": []
+}

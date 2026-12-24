@@ -1,5 +1,7 @@
 extends SceneTree
 
+# PLANT --plant-shut-picker -> [camp enemy picker: is the screen showing]
+
 const Screens := preload("res://tests/support/menu_screens.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
 const T := preload("res://tests/support/t.gd")

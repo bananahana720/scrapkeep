@@ -20,6 +20,7 @@ const EMIT := GPUParticles3D.EMIT_FLAG_POSITION | GPUParticles3D.EMIT_FLAG_VELOC
 
 var _ray := PhysicsRayQueryParameters3D.new()
 var _dust: GPUParticles3D
+var _on_lake := false
 var _min_speed: float
 var _rate: float
 var _air := 0.0
@@ -141,14 +142,17 @@ func _finish_roll(roll: RollResponse) -> void:
 	if not is_equal_approx(_weight, roll.weight):
 		_weight = roll.weight
 		_settled = false
-	if roll.kind == _finish:
+	if roll.kind == _finish and roll.on_lake == _on_lake:
 		return
 	_end_spray()
 	_finish = roll.kind
-	var tone: Color = RollResponse.SPRAY[_finish]
+	_on_lake = roll.on_lake
+	var tone := roll.spray_tone()
 	var mat := _dust.material_override as ShaderMaterial
 	mat.set_shader_parameter("sand", tone)
 	mat.set_shader_parameter("finish", _finish)
+	mat.set_shader_parameter("foamless", _on_lake)
+	mat.set_shader_parameter("glint", RollResponse.LAKE_GLINT if _on_lake else RollResponse.SEA_GLINT)
 	set_instance_shader_parameter("bounce", tone.srgb_to_linear())
 
 

@@ -1,0 +1,397 @@
+{
+ "parts": {
+  "TenderTracks": [
+   "",
+   0.0,
+   0.3,
+   -0.0
+  ],
+  "TenderHull": [
+   "TenderTracks",
+   0.0,
+   0.5,
+   -0.0
+  ],
+  "TenderReel": [
+   "TenderHull",
+   0.0,
+   1.78,
+   0.55
+  ],
+  "Look": [
+   "TenderHull",
+   0.6,
+   2.62,
+   -0.62
+  ],
+  "Boom": [
+   "TenderHull",
+   0.0,
+   1.18,
+   -1.45
+  ],
+  "Float1": [
+   "Boom",
+   0.0,
+   1.18,
+   -2.07
+  ],
+  "Float2": [
+   "Boom",
+   0.0,
+   1.18,
+   -3.37
+  ],
+  "Float3": [
+   "Boom",
+   0.0,
+   1.18,
+   -4.67
+  ],
+  "Float4": [
+   "Boom",
+   0.0,
+   1.18,
+   -5.97
+  ],
+  "Float5": [
+   "Boom",
+   0.0,
+   1.18,
+   -7.27
+  ],
+  "Buoy": [
+   "Boom",
+   0.0,
+   1.18,
+   -8.12
+  ]
+ },
+ "poses": {
+  "rest": {
+   "Boom": [
+    0,
+    0,
+    0,
+    0.30902,
+    0.0,
+    -0.0,
+    0.95106
+   ]
+  },
+  "notice": {
+   "Boom": [
+    0,
+    0,
+    0,
+    0.39073,
+    0.0,
+    -0.0,
+    0.9205
+   ],
+   "TenderHull": [
+    0,
+    0.02,
+    0,
+    0.01745,
+    0.0,
+    -0.0,
+    0.99985
+   ]
+  },
+  "windup": {
+   "TenderHull": [
+    0,
+    0.02,
+    0.06,
+    0.05234,
+    0.0,
+    -0.0,
+    0.99863
+   ],
+   "Boom": [
+    0,
+    0,
+    0,
+    0.64279,
+    0.0,
+    -0.0,
+    0.76604
+   ],
+   "TenderReel": [
+    0,
+    0,
+    0,
+    -0.96593,
+    0.0,
+    -0.0,
+    0.25882
+   ]
+  },
+  "release": {
+   "TenderHull": [
+    0,
+    -0.02,
+    -0.05,
+    -0.02618,
+    0.0,
+    -0.0,
+    0.99966
+   ],
+   "Boom": [
+    0,
+    0,
+    0,
+    -0.01222,
+    0.0,
+    -0.0,
+    0.99993
+   ]
+  },
+  "strike": {
+   "TenderHull": [
+    0,
+    -0.02,
+    -0.05,
+    -0.02618,
+    0.0,
+    -0.0,
+    0.99966
+   ],
+   "Boom": [
+    0,
+    0,
+    0,
+    -0.01222,
+    0.0,
+    -0.0,
+    0.99993
+   ]
+  },
+  "spent": {
+   "TenderHull": [
+    0,
+    -0.02,
+    -0.02,
+    -0.01745,
+    0.0,
+    -0.0,
+    0.99985
+   ],
+   "Boom": [
+    0,
+    0,
+    0,
+    -0.02094,
+    0.0,
+    -0.0,
+    0.99978
+   ]
+  },
+  "work": {
+   "Boom": [
+    0,
+    0,
+    0,
+    0.12187,
+    0.0,
+    -0.0,
+    0.99255
+   ],
+   "TenderReel": [
+    0,
+    0,
+    0,
+    0.86603,
+    0.0,
+    -0.0,
+    0.5
+   ]
+  },
+  "off": {
+   "TenderHull": [
+    0,
+    -0.05,
+    0,
+    -0.01744,
+    0.00061,
+    -0.03489,
+    0.99924
+   ],
+   "Boom": [
+    0,
+    0,
+    0,
+    -0.02094,
+    0.0,
+    -0.0,
+    0.99978
+   ]
+  },
+  "brace": {
+   "TenderHull": [
+    0,
+    -0.1,
+    0.1,
+    -0.04362,
+    0.0,
+    -0.0,
+    0.99905
+   ],
+   "Boom": [
+    0,
+    0,
+    0,
+    0.1132,
+    0.0,
+    -0.0,
+    0.99357
+   ]
+  }
+ },
+ "rolls": {},
+ "load": "Buoy",
+ "sprung": "TenderHull",
+ "breaks": [
+  {
+   "name": "Part_Hull",
+   "bone": "TenderTracks",
+   "weight": 1.6,
+   "rolls": false,
+   "tool": false,
+   "heart": [
+    0.0,
+    1.0,
+    -0.075
+   ]
+  },
+  {
+   "name": "Part_Spar",
+   "bone": "Boom",
+   "weight": 0.8,
+   "rolls": false,
+   "tool": true,
+   "heart": [
+    0.0,
+    0.0,
+    -2.87
+   ]
+  },
+  {
+   "name": "Part_Reel",
+   "bone": "TenderReel",
+   "weight": 0.6,
+   "rolls": true,
+   "tool": false,
+   "heart": [
+    0.0,
+    0.0,
+    -0.0
+   ]
+  },
+  {
+   "name": "Part_Float1",
+   "bone": "Float1",
+   "weight": 0.3,
+   "rolls": true,
+   "tool": false,
+   "heart": [
+    0.0,
+    0.0,
+    -0.0
+   ]
+  },
+  {
+   "name": "Part_Float2",
+   "bone": "Float2",
+   "weight": 0.3,
+   "rolls": true,
+   "tool": false,
+   "heart": [
+    0.0,
+    0.0,
+    -0.0
+   ]
+  },
+  {
+   "name": "Part_Float3",
+   "bone": "Float3",
+   "weight": 0.3,
+   "rolls": true,
+   "tool": false,
+   "heart": [
+    0.0,
+    0.0,
+    -0.0
+   ]
+  },
+  {
+   "name": "Part_Float4",
+   "bone": "Float4",
+   "weight": 0.3,
+   "rolls": true,
+   "tool": false,
+   "heart": [
+    0.0,
+    0.0,
+    -0.0
+   ]
+  },
+  {
+   "name": "Part_Float5",
+   "bone": "Float5",
+   "weight": 0.3,
+   "rolls": true,
+   "tool": false,
+   "heart": [
+    0.0,
+    0.0,
+    -0.0
+   ]
+  },
+  {
+   "name": "look",
+   "bone": "Look",
+   "weight": 0.3,
+   "rolls": false,
+   "tool": false,
+   "heart": [
+    0.0,
+    -0.0014,
+    0.2445
+   ]
+  },
+  {
+   "name": "load",
+   "bone": "Buoy",
+   "weight": 0.3,
+   "rolls": false,
+   "tool": false,
+   "heart": [
+    0.0,
+    0.0,
+    -0.0
+   ]
+  }
+ ],
+ "sockets": {
+  "Exhaust": [
+   "TenderHull",
+   -0.58,
+   2.12,
+   -0.42,
+   0.0,
+   1.0,
+   -0.0
+  ],
+  "WarningLamp": [
+   "Look",
+   0.0,
+   -0.0134,
+   -0.1343,
+   0.0,
+   -0.0995,
+   -0.995
+  ]
+ }
+}

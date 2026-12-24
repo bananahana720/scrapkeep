@@ -27,6 +27,7 @@ import {
   nodeTestsFor,
   selectStage1NodeTests,
   normalizeTestPattern,
+  noVerdictRun,
   parseArgs,
   batchable,
   resolveNamedTests,
@@ -59,6 +60,8 @@ import {
   parseSkipsAndXfails,
   uiAuditGate,
   knownFailingOverdueGate,
+  parksNamed,
+  buildIndex,
 } from "./sketch-fast.mjs";
 import {
   IMPORT_TRIES,
@@ -94,6 +97,63 @@ test("referrers match a whole res:// path, not a longer one", () => {
     "tests/a_test.gd": 'load("res://src/a.gd.bak")',
   });
   assert.deepEqual(referrers(index, "src/a.gd"), ["src/b.gd"]);
+});
+
+const PARKS_FILE =
+  'const PARKS := [\n\t{"map": "park_dam"},\n\t{"map": "park_flume"},\n\t{"map": "park_pit", "packs": P},\n]\n';
+
+test("a hand-in list takes every test that names a changed park, by name or stage, or a changed class", () => {
+  const index = indexFromFiles(
+    new Map([
+      ["src/core/park_defs.gd", PARKS_FILE],
+      ["src/combat/pit_jaw.gd", "class_name PitJaw\n"],
+      ["src/combat/damage.gd", ""],
+      ["tests/counterweight_rescue_test.gd", "const STAGE := 3\n"],
+      ["tests/shaft_test.gd", "game.flow.enter_stage(3, at)\n"],
+      ["tests/map_test.gd", 'load_park("park_pit")\n'],
+      ["tests/jaw_test.gd", "var jaw: PitJaw\n"],
+      ["tests/dam_test.gd", "const STAGE := 1\n"],
+      ["tests/park_jobs_test.gd", ""],
+      ["tests/stage_locks_test.gd", ""],
+    ]),
+  );
+  const listed = (rel) =>
+    [...selectTests(index, [rel], { handIn: true }).picked.keys()].filter((name) =>
+      /rescue|shaft|map|jaw|dam|jobs|locks/.test(name),
+    );
+  assert.deepEqual(listed("src/combat/pit_jaw.gd").toSorted(), [
+    "tests/counterweight_rescue_test.gd",
+    "tests/jaw_test.gd",
+    "tests/map_test.gd",
+    "tests/shaft_test.gd",
+  ]);
+  assert.deepEqual(listed("src/world/park/park_pit.json").toSorted(), [
+    "tests/counterweight_rescue_test.gd",
+    "tests/map_test.gd",
+    "tests/park_jobs_test.gd",
+    "tests/shaft_test.gd",
+    "tests/stage_locks_test.gd",
+  ]);
+  assert.deepEqual(listed("src/world/lock_rows.gd").toSorted(), [
+    "tests/park_jobs_test.gd",
+    "tests/stage_locks_test.gd",
+  ]);
+  assert.deepEqual(listed("src/combat/damage.gd"), []);
+  const small = selectTests(index, ["src/combat/pit_jaw.gd"], { handIn: true, hub: 0 });
+  assert.deepEqual(small.hubs, ["src/combat/pit_jaw.gd"]);
+  assert.ok(!small.picked.has("tests/jaw_test.gd"));
+  assert.ok(small.picked.has("tests/map_test.gd"));
+  assert.ok(!selectTests(index, ["src/combat/pit_jaw.gd"]).picked.has("tests/map_test.gd"));
+});
+
+test("the real Pit's files name the test of its rescue", () => {
+  const index = buildIndex(path.join(import.meta.dirname, "..", "sketches", "core-loop"));
+  assert.equal(parksNamed(index)[2].map, "park_pit");
+  for (const rel of ["src/combat/pit_jaw.gd", "src/world/park/park_pit.json"])
+    assert.ok(
+      selectTests(index, [rel], { handIn: true }).picked.has("tests/counterweight_rescue_test.gd"),
+      rel,
+    );
 });
 
 test("selection takes changed tests, direct and stem-named tests, and one step through non-hub files", () => {
@@ -512,6 +572,7 @@ test("parseArgs defaults to origin/main and a 15 minute budget", () => {
     base: "origin/main",
     budgetS: 900,
     dryRun: false,
+    list: false,
     receipt: "fast",
     width: null,
     baseCheck: true,
@@ -535,6 +596,7 @@ test("parseArgs defaults to origin/main and a 15 minute budget", () => {
     base: "origin/main",
     budgetS: 900,
     dryRun: false,
+    list: false,
     receipt: "fast",
     width: 4,
     baseCheck: true,
@@ -555,6 +617,7 @@ test("parseArgs defaults to origin/main and a 15 minute budget", () => {
     base: "origin/main",
     budgetS: 900,
     dryRun: false,
+    list: false,
     receipt: "fast",
     width: null,
     baseCheck: false,
@@ -1338,6 +1401,7 @@ if (existsSync(cache + "/script-error")) {
 const bad = existsSync(cache + "/head-only") || !existsSync(cache + "/imported");
 console.log("[isolated] -> " + (bad ? "FAIL" : "PASS"));
 console.log("isolated_test: " + (bad ? "FAIL" : "PASS") + " (1 checks)");
+console.log("WARNING: 4 ObjectDB instances were leaked at exit.");
 process.exit(bad ? 1 : 0);
 `,
       { mode: 0o755 },
@@ -1385,6 +1449,7 @@ process.exit(bad ? 1 : 0);
       assert.equal(run.status, 1, run.stdout + run.stderr);
       assert.match(run.stdout, expected);
       assert.match(run.stdout, /isolated_test.gd: pr-red/);
+      assert.match(run.stdout, /a warning, not red\): isolated_test$/m);
     }
     writeFileSync(path.join(sketch, ".godot/script-error"), "");
     const broken = runLane();
@@ -1997,6 +2062,18 @@ test("PATH_RULES run the radio take grid test when a take's manifest changes", (
   assert.equal(other.has("tests/radio_take_grid_test.gd"), false);
 });
 
+test("a change to a park's layout, bake tool or baked files runs both cage tests", () => {
+  const tests = ["tests/park_rescue_test.gd", "tests/counterweight_rescue_test.gd"];
+  const changes = [
+    "src/world/park/park_dam.json",
+    "tools/blender/park/bowls.py",
+    "assets/park/dam/tiles/a.glb",
+  ];
+  const index = files(Object.fromEntries([...changes, ...tests].map((file) => [file, ""])));
+  for (const changed of changes)
+    for (const file of tests) assert.equal(selectTests(index, [changed]).picked.get(file)?.tier, 0);
+});
+
 test("PATH_RULES run the pack mark and pack track tests when any pack's manifest changes", () => {
   const tests = ["tests/ace_pack_mark_test.gd", "tests/ace_tracks_test.gd"];
   const index = files({
@@ -2012,4 +2089,36 @@ test("PATH_RULES run the pack mark and pack track tests when any pack's manifest
     for (const file of tests) assert.equal(selectTests(index, [changed]).picked.get(file)?.tier, 0);
   const other = selectTests(index, ["assets/music_ace/STEMS.sha256"]).picked;
   for (const file of tests) assert.equal(other.has(file), false);
+});
+
+test("a run stopped at its time limit has no verdict unless a script error came first", () => {
+  assert.equal(noVerdictRun({ timedOut: true, scriptErrors: 0, ok: false }), true);
+  assert.equal(noVerdictRun({ timedOut: true, scriptErrors: 2, ok: false }), false);
+  assert.equal(noVerdictRun({ timedOut: false, scriptErrors: 0, ok: false }), false);
+});
+
+test("--help prints how to call it and starts nothing", () => {
+  const script = path.join(import.meta.dirname, "sketch-fast.mjs");
+  for (const args of [["--help"], ["--list", "-h"]]) {
+    const ran = spawnSync(process.execPath, [script, ...args], {
+      encoding: "utf8",
+      timeout: 30_000,
+    });
+    assert.equal(ran.status, 0, ran.stderr);
+    assert.match(ran.stdout, /^Usage: npm run sketch:fast/);
+    assert.equal(ran.stderr, "");
+  }
+});
+
+test("a changed model runs the test that compares it with its solid shape", () => {
+  const index = files({
+    "tests/park_anchors_test.gd": "",
+    "tests/isle_tip_solid_test.gd": "",
+  });
+  const runs = (rel) => [...selectTests(index, [rel]).picked.keys()].sort();
+  assert.ok(runs("assets/models/park/anchor_cairn_a.glb").includes("tests/park_anchors_test.gd"));
+  assert.ok(runs("src/world/park/anchors/anchor_fit.json").includes("tests/park_anchors_test.gd"));
+  for (const rel of ["landmark_sky_island", "landmark_sky_island_tip"])
+    assert.ok(runs(`assets/models/park/${rel}.glb`).includes("tests/isle_tip_solid_test.gd"), rel);
+  assert.deepEqual(runs("assets/models/park/landmark_spire.glb"), []);
 });

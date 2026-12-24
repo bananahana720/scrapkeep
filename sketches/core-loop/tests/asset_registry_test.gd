@@ -18,6 +18,7 @@ const ROOT := "res://assets"
 const SHELL_DRAW_CEILING := 16
 const LAYER_DRAW_CEILING_III := 2
 const LAYER_DRAW_CEILING := 1
+const HERO_LANDMARK_DRAW_CEILING := 6
 const DECIDED_OVER_CEILING := {
 	"shell_tarn": {"draws": 17, "why": "docs/decisions.tsv 2026-10-10T23:14 w13-PD (Tarn 17: four articulated two-surface jaws; row 2026-10-11T00:16)"},
 	"shell_tarn_redjaw_teeth": {"draws": 17, "why": "docs/decisions.tsv 2026-10-10T23:14 w13-PD (Tarn 17, same machinery; row 2026-10-11T00:16)"},
@@ -27,6 +28,7 @@ const DECIDED_OVER_CEILING := {
 	"shell_tally_c5": {"draws": 2, "why": "ruling 6348855434 on #241: HeavyDrums banks (1 to 2); docs/decisions.tsv 2026-10-22T19:02"},
 	"shell_tarn_c4": {"draws": 2, "why": "ruling 6348855434 on #241: ClawHooks banks (1 to 2); docs/decisions.tsv 2026-10-22T19:02"},
 	"shell_tarn_c5": {"draws": 2, "why": "ruling 6348855434 on #241: ClawHooks banks (1 to 2); docs/decisions.tsv 2026-10-22T19:02"},
+	"landmark_spire": {"draws": 7, "why": "three moving stone parts (foot and two halves), three iron parts, and one crack glass need distinct materials; docs/decisions.tsv is no longer present in the repo"},
 }
 var failures := 0
 var _layer_rule := RegEx.new()
@@ -49,6 +51,8 @@ func _check(ok: bool, label: String) -> void:
 func _ceiling(id: String, cls: String) -> int:
 	if cls == "shell":
 		return SHELL_DRAW_CEILING
+	if cls == "hero_landmark":
+		return HERO_LANDMARK_DRAW_CEILING
 	if cls == "detail" and id.begins_with("shell_"):
 		var m := _layer_rule.search(id)
 		if m != null:
@@ -86,6 +90,19 @@ func _held_draws(entry: Dictionary, classes: Dictionary, measured: int) -> int:
 	return maxi(measured, int(entry.get("exception", {}).get("draws", 0)))
 
 
+# The longest side a picture may have: the common cap, or its row's own exception when the row also says why.
+func _side_cap(entry: Dictionary, max_side: int) -> int:
+	if String(entry.get("exception_why", "")).strip_edges() == "":
+		return max_side
+	return int(entry.get("exception", {}).get("max_side", max_side))
+
+
+func _self_check_sides() -> void:
+	_check(_side_cap({"id": "planted"}, 2048) == 2048, "side self-check: a picture without an exception is held to the common cap")
+	_check(_side_cap({"id": "planted", "exception": {"max_side": 4096}}, 2048) == 2048, "side self-check: an exception that does not say why counts for nothing")
+	_check(_side_cap({"id": "planted", "exception": {"max_side": 3440}, "exception_why": "fills a screen"}, 2048) == 3440, "side self-check: a decided exception holds at its own number")
+
+
 func _self_check_ceiling() -> void:
 	_check(_over_ceiling("planted_unnamed_shell", "shell", 17), "ceiling self-check: an unnamed shell at 17 draws is over")
 	_check(not _over_ceiling("shell_tarn", "shell", 17), "ceiling self-check: named shell_tarn at 17 draws is not over")
@@ -101,10 +118,17 @@ func _self_check_ceiling() -> void:
 	_check(_over_ceiling("shell_tarn_c3", "detail", 4), "ceiling self-check: named shell_tarn_c3 at 4 draws is over")
 	_check(not _over_ceiling("shell_tarn_c4", "detail", 2), "ceiling self-check: named shell_tarn_c4 at 2 draws is not over")
 	_check(_over_ceiling("shell_tarn_c4", "detail", 3), "ceiling self-check: named shell_tarn_c4 at 3 draws is over")
+	_check(_over_ceiling("planted_unnamed_landmark", "hero_landmark", 7), "ceiling self-check: an unnamed hero_landmark at 7 draws is over")
+	_check(not _over_ceiling("planted_unnamed_landmark", "hero_landmark", 6), "ceiling self-check: an unnamed hero_landmark at 6 draws is not over")
+	_check(not _over_ceiling("landmark_spire", "hero_landmark", 7), "ceiling self-check: named landmark_spire at 7 draws is not over")
+	_check(_over_ceiling("landmark_spire", "hero_landmark", 8), "ceiling self-check: named landmark_spire at 8 draws is over")
 	# The control goes through the cap-merge code the scan uses: a layer row whose exception raises its draws to 2.
 	var classes: Dictionary = _json(BUDGETS)["classes"]
 	var planted := {"id": "shell_planted_c4", "path": "res://planted.glb", "class": "detail", "exception": {"draws": 2}}
 	_check(_over_ceiling(planted["id"], planted["class"], _held_draws(planted, classes, 1)), "ceiling self-check: an unnamed class IV layer row with a 2-draw exception is over through the cap merge")
+	var spire_row := {"id": "landmark_spire", "path": "res://planted_spire.glb", "class": "hero_landmark", "exception": {"draws": 7}}
+	_check(not _over_ceiling(spire_row["id"], spire_row["class"], _held_draws(spire_row, classes, 7)), "ceiling self-check: landmark_spire row with a 7-draw exception holds at 7")
+	_check(_over_ceiling(spire_row["id"], spire_row["class"], _held_draws(spire_row, classes, 8)), "ceiling self-check: landmark_spire row with a 7-draw exception is over at 8")
 
 
 func _scan(dir: String, ext: Array, out: Array) -> void:
@@ -163,6 +187,7 @@ func _run() -> void:
 		return
 	var classes: Dictionary = budgets["classes"]
 	_self_check_ceiling()
+	_self_check_sides()
 	var entries := {}
 	for e in registry["assets"]:
 		_check(not entries.has(e["path"]), "%s is listed once" % e["path"])
@@ -196,8 +221,9 @@ func _run() -> void:
 			var img := Image.load_from_file(ProjectSettings.globalize_path(path))
 			var grid := _layers(path)
 			var side := maxi(img.get_width() / grid.x, img.get_height() / grid.y) if img != null else -1
-			print("%-48s %-12s %-5s longest side %d, cap %d" % [path.trim_prefix(ROOT + "/"), "texture", str(e["ships"]), side, max_side])
-			_check(side > 0 and side <= max_side, "%s longest side %d within %d" % [path, side, max_side])
+			var held := _side_cap(e, max_side)
+			print("%-48s %-12s %-5s longest side %d, cap %d" % [path.trim_prefix(ROOT + "/"), "texture", str(e["ships"]), side, held])
+			_check(side > 0 and side <= held, "%s longest side %d within %d" % [path, side, held])
 			continue
 		if not classes.has(e["class"]):
 			continue

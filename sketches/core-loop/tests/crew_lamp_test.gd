@@ -126,7 +126,7 @@ func _follows_warning() -> void:
 func _warns(kind: String, ball: Vector3) -> void:
 	var enemy = _game.combat.spawn_enemy(kind, ball + Vector3(10.0, 1.6, 0.0))
 	enemy.hp = 100000.0
-	enemy._rest = 0.0
+	enemy._rest = 0.3
 	var lamp: Node3D = enemy._eye
 	var rest: float = -1.0
 	var rest_danger: float = -1.0
@@ -136,6 +136,8 @@ func _warns(kind: String, ball: Vector3) -> void:
 	var warned := false
 	var lived := false
 	for i in 900:
+		# A rolling ball would tear the hooker along.
+		_game.player.reset_to(ball)
 		await physics_frame
 		if enemy.phase == enemy.Phase.ROAM and not warned and rest < 0.0 and i > 5:
 			rest = lamp.energy()

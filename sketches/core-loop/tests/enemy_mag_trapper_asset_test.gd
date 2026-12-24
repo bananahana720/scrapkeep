@@ -13,8 +13,7 @@ const CEILING_D := 6 # Independent top disc adds two surfaces; geometry stays un
 const LIVE_CEILING_D := 7
 const CORE_EMISSION := 0.6
 const BASE_CONSTS := {
-	"PIT_RADIUS": 4.5, "PIT_REACH": 1.4, "LEAD": 0.7, "CENTRE_PULL": 2.5,
-	"RATING_BASE": 1.6, "RATING_PER_THREAT": 0.4, "HP": 50.0,
+	"PIT_RADIUS": 4.5, "PIT_REACH": 1.4, "LEAD": 0.7, "HP": 50.0,
 }
 const BASE_LIVE := {
 	"warn_seconds": 1.1, "live_seconds": 3.0, "rest_seconds": 3.5, "attack_range": 26.0,
@@ -116,7 +115,7 @@ func _run() -> void:
 		if not consts.has(key) or not is_equal_approx(float(consts[key]), float(BASE_CONSTS[key])):
 			same = false
 			print("  constant %s is %s, base %s" % [key, consts.get(key), BASE_CONSTS[key]])
-	_check(same, "pit (4.5 / 1.4 / lead 0.7), hold and rating constants equal base")
+	_check(same, "pit (4.5 / 1.4 / lead 0.7) and health constants equal base")
 	same = true
 	for key in BASE_LIVE:
 		if not is_equal_approx(float(trapper.get(key)), float(BASE_LIVE[key])):

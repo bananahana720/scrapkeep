@@ -3,7 +3,7 @@ extends SceneTree
 # A warning edge keeps a lightness step on bright floors (watch "noon bowl lightness", #487). HAZARD
 # is L* 60.7, level with the pale noon floors, so the stroke alone reads by hue there; the step comes
 # from the charcoal keyline every line sits on (threat_grammar `_lined`). Two mixes bracket the
-# painter: an sRGB mix (GL Compatibility) and a linear one (Forward+, threat_mark.gdshaderinc blends
+# painter: an sRGB mix (GL Compatibility) and a linear one (Forward+, the mark shaders blend
 # linear colour), CHARCOAL at UNDERLAY_ALPHA over a grey floor and the stroke at EDGE_ALPHA over
 # that, before light and grade. On the 3060 (#498 comment 6428905151) the 0.85 keyline read 18.8 to
 # 21.0 L* on the bowl's deck (floor L* 44 to 76) where this linear model gives 20.4 at L* 44, so the

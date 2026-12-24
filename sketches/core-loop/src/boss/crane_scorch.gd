@@ -6,6 +6,7 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const COOL_SECONDS := 1.45
 const SLICES := 48
 const CHIPS := 120
+const CHIP_CORNERS := 4
 
 var _stroke := 0
 var _time := 0.0
@@ -32,13 +33,27 @@ static func build(st: SurfaceTool) -> void:
 			var a := float(j) / SLICES
 			var b := float(j + 1) / SLICES
 			for uv in [Vector2(0, a), Vector2(1, a), Vector2(1, b), Vector2(0, a), Vector2(1, b), Vector2(0, b)]:
+				st.set_normal(Vector3.UP)
 				st.set_uv(uv)
+				st.set_uv2(Vector2.ZERO)
 				st.add_vertex(Vector3(uv.x, pole, uv.y))
-	# Each tumbling chip carries the precise fraction of the arc that ejects it.
+	# Each chip is a jagged lump of floor slag and carries the precise fraction of the arc that ejects it.
+	# UV and UV2.x are a corner's place on the lump; UV2.y marks the sharp edge round its middle.
 	for i in CHIPS:
-		for uv in [Vector2(-0.43, -0.42), Vector2(-0.18, 0.65), Vector2(0.57, -0.22)]:
-			st.set_uv(uv)
-			st.add_vertex(Vector3((i + 0.5) / CHIPS, 2.0, i))
+		var ring: Array[Vector3] = []
+		for k in CHIP_CORNERS:
+			var reach := 0.55 + 0.45 * fposmod(i * 0.618034 + k * 0.414214, 1.0)
+			var at := Vector2.from_angle(TAU * k / CHIP_CORNERS) * reach
+			ring.append(Vector3(at.x, at.y, 0.0))
+		for k in CHIP_CORNERS:
+			for tip: Vector3 in [Vector3(0, 0, 0.55), Vector3(0, 0, -0.4)]:
+				var face: Array[Vector3] = [tip, ring[k], ring[(k + 1) % CHIP_CORNERS]]
+				var out := (face[1] - tip).cross(face[2] - tip).normalized()
+				for corner: Vector3 in face:
+					st.set_normal(out)
+					st.set_uv(Vector2(corner.x, corner.y))
+					st.set_uv2(Vector2(corner.z, 0.0 if corner == tip else 1.0))
+					st.add_vertex(Vector3((i + 0.5) / CHIPS, 2.0, i))
 
 
 func trace(hazard, delta: float, calm := false) -> void:

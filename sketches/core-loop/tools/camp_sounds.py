@@ -1,6 +1,7 @@
-"""Camp's three sounds, worked out from noise and struck bars: `camp_sounds.py`. Needs numpy and scipy.
+"""Camp's sounds, worked out from noise and struck bars: `camp_sounds.py`. Needs numpy and scipy.
 
-The fire and the generator are loops whose end runs into their start; the wrench is one short job.
+The fire and the generator are loops whose end runs into their start; the wrench is one short job,
+and the stove a door on a dry hinge and the lid of a pot.
 """
 
 import wave
@@ -89,6 +90,27 @@ def wrench():
     return out * np.minimum(1, (n - np.arange(n)) / (0.1 * RATE))
 
 
+def stove():
+    """A hinge that has not seen oil, and in the middle of it a lid put back on a pot."""
+    rng, n = np.random.default_rng(11), int(1.9 * RATE)
+    out, t = np.zeros(n), np.arange(n) / RATE
+    # The hinge sticks and slips: a row of tiny knocks, quick while the door is quick, ringing in the iron.
+    at, knocks = 0.03, np.zeros(n)
+    while at < 1.35:
+        knocks[int(at * RATE)] = rng.uniform(0.5, 1.0) * np.exp(-at / 0.55)
+        at += (0.0042 + 0.012 * at) * rng.uniform(0.85, 1.15)
+    for f, wide, loud in [(640, 55, 0.7), (1370, 90, 0.5), (2240, 160, 0.22)]:
+        b, a = signal.iirpeak(f, f / wide, fs=RATE)
+        out += loud * signal.lfilter(b, a, knocks) * 7
+    # The lid: touches once, rocks, and lies.
+    for start, loud in [(0.20, 1.0), (0.315, 0.42), (0.385, 0.24), (0.43, 0.13)]:
+        u = np.maximum(t - start, 0) * (t >= start)
+        for f, share, long in [(1890, 0.55, 0.16), (3120, 0.5, 0.20), (4870, 0.32, 0.12), (7350, 0.14, 0.06)]:
+            out += (t >= start) * loud * share * 0.5 * np.sin(2 * np.pi * f * (1 + 0.002 * loud) * u) * np.exp(-u / long)
+        out += (t >= start) * loud * 0.35 * rng.standard_normal(n) * np.exp(-u / 0.002)
+    return out * np.minimum(1, (n - np.arange(n)) / (0.2 * RATE))
+
+
 def write(name, sound, peak):
     sound = np.tanh(sound / np.abs(sound).max() * 1.2) / np.tanh(1.2) * peak
     with wave.open(str(OUT / f"{name}.wav"), "wb") as f:
@@ -105,3 +127,4 @@ if __name__ == "__main__":
     write("camp_fire", fire(), 0.33)
     write("camp_generator", generator(), 0.16)
     write("camp_wrench", wrench(), 0.49)
+    write("camp_stove", stove(), 0.49)

@@ -8,11 +8,15 @@ const T := preload("res://tests/support/t.gd")
 # The flume's timber grapple posts collide as their drawn shaft, not as the 8 m box (tools/qa/invisible_walls.gd, 30 Oct):
 # the crane booms (size 40) kept the box because their low band fitted it, while the drawn
 # shaft above is about 4.5 m across, so a ball on the mesa rim beside a boom stopped in 1.75-2 m of visible air.
+# The post on the east butte (size 22) had the plain box, too.
 # anchor_fit.py now fits world 1 timber posts by their upper air too. On the built stage, a point 3 m off each post's
 # axis at mid-shaft is clear of every collider on all four sides, and the axis itself still collides. A point, not the
 # ball: the shaft's half-width is 1.95-2.25 m, so this proves the 8 m box (half-width 4) is gone, not a full ball's clearance.
 
-const ROWS := {"crane_booms": 40.0}
+const ROWS := {"crane_booms": 40.0, "east_butte": 22.0}
+# The place of the post on the east butte is kept clear for a route, so its row is fitted and stands up nothing.
+# Row -> the posts that stand today.
+const STANDING := {"crane_booms": 3}
 const OFF_M := 3.0
 const SHAFT_R := 2.5
 
@@ -51,7 +55,7 @@ func _run() -> void:
 	for i in 3:
 		await physics_frame
 	var space: PhysicsDirectSpaceState3D = game.get_world_3d().direct_space_state
-	for id: String in ROWS:
+	for id: String in STANDING:
 		var node := game.find_child("Park_" + id, true, false) as Node3D
 		_t.check("%s is built" % id, node != null)
 		if node == null:
@@ -65,7 +69,7 @@ func _run() -> void:
 			if s["shape"] is ConvexPolygonShape3D and not seen.has(key):
 				seen[key] = true
 				posts.append(at)
-		_t.check("%s posts collide as hulls (%d posts)" % [id, posts.size()], posts.size() >= 4)
+		_t.check("%s posts collide as hulls (%d posts)" % [id, posts.size()], posts.size() >= int(STANDING[id]) and posts.size() == int(node.get_meta("anchor_posts", 0)))
 		var clear := 0
 		var blocked: Array = []
 		var axis_hits := 0

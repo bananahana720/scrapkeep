@@ -92,7 +92,7 @@ func immune() -> bool:
 
 
 func unholdable() -> bool:
-	return immune() or (player != null and player.kit.sprinting)
+	return immune() or (player != null and player.sprint_shrugs())
 
 
 func held(source: Node) -> bool:

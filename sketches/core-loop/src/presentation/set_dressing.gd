@@ -1,5 +1,6 @@
 extends Node3D
 
+const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const StageReaper := preload("res://src/core/stage_reaper.gd")
@@ -11,6 +12,7 @@ const Interactables := preload("res://src/world/interactables.gd")
 const Features := preload("res://src/world/features.gd")
 const Reach := preload("res://src/world/map_reach.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
+const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const Stamps := preload("res://src/world/park/park_stamps.gd")
 const LitterKits := preload("res://src/presentation/litter_kits.gd")
 const TARGET_AIR_SHADER := preload("res://assets/shaders/target_air.gdshader")
@@ -74,6 +76,11 @@ class Plan:
 	var stop: Array = []
 	# Land lower than this lies under a catch net, where nobody rolls.
 	var sky := -INF
+	# A ball's track leads the eye: a piece that would lie on one is left out. Its place stays taken, so that no other
+	# piece of the park moves.
+	var tracks: Array = []
+	# Built skins (drape, liner, seat wash) cover the ground; pieces over one are left out without shifting the rng.
+	var covers: Array = []
 
 	func stopped() -> bool:
 		return not stop.is_empty() and stop[0]
@@ -301,7 +308,11 @@ func _flags(park := "") -> Dictionary:
 static func map_rows(map) -> Dictionary:
 	var work: Array[Vector2] = []
 	var lane_mask := {}
+	var tracks := []
 	if "park" in map and map.park is Dictionary:
+		for mark in map.park.get("trace_rows", []):
+			if mark.has("points"):
+				tracks.append(_row("ball track", mark["points"].map(func(at: Array) -> Vector2: return Vector2(at[0], at[1])), 1.5))
 		var worked_ids := {}
 		for key in ["home_rows", "contraption_rows", "activity_rows"]:
 			for entry in map.park.get(key, []):
@@ -317,7 +328,7 @@ static func map_rows(map) -> Dictionary:
 			var rid := String(row.get("id", ""))
 			var recipe := String(row.get("recipe", ""))
 			var element := String(row.get("element", ""))
-			var authored := recipe != "" and recipe != "scatter" and recipe != "ground" and not recipe.begins_with("greybox") and element not in ["ground", "anchor_field", "bank", "drop", "sky_island"]
+			var authored := recipe != "" and recipe != "scatter" and recipe != "ground" and not recipe.begins_with("greybox") and element not in ["ground", "anchor_field", "bank", "drop", "sky_island", "half_pipe"]
 			if not worked_ids.has(rid) and not authored:
 				continue
 			var at_arr = row.get("at", [])
@@ -326,7 +337,7 @@ static func map_rows(map) -> Dictionary:
 		if "path" in map and not String(map.path).is_empty():
 			lane_mask = ParkMap.lane_mask_for(map.path, map.park)
 	return {"play_rect": map.play_rect, "scatter": map.scatter.duplicate(true), "structures": structure_points(map),
-		"work_sites": work, "lane_mask": lane_mask, "sky_below": map.sky_below()}
+		"work_sites": work, "lane_mask": lane_mask, "sky_below": map.sky_below(), "tracks": tracks, "covers": covers(map)}
 
 
 static func _add_work_site(work: Array[Vector2], at: Vector2) -> void:
@@ -399,6 +410,8 @@ static func plan(map: Dictionary, rows: Array, ground: Callable, seed_number: in
 	p.ground = ground
 	p.stop = stop
 	p.sky = float(map.get("sky_below", -INF))
+	p.tracks = map.get("tracks", [])
+	p.covers = map.get("covers", [])
 	var out := {}
 	if p.stopped():
 		return out
@@ -816,7 +829,8 @@ static func _place_world_piece(p: Plan, id: String, at: Vector2, rect: Rect2, ro
 		var spot: Vector2 = at + Vector2.from_angle(k * TAU / 4.0) * footprint * 0.65
 		low = minf(low, (p.ground.call(spot.x, spot.y, 0.0) as Vector3).y)
 	var sink_m: float = float(spec[3]) * height_m
-	_append_cell_xf(cells, id, Transform3D(basis, Vector3(at.x, low - sink_m, at.y)))
+	if blocked(p.tracks, at, footprint) == "" and blocked(p.covers, at, footprint) == "":
+		_append_cell_xf(cells, id, Transform3D(basis, Vector3(at.x, low - sink_m, at.y)))
 	placed.append(Vector3(at.x, at.y, footprint))
 	return true
 
@@ -885,11 +899,19 @@ static func keepouts(map, stage: int) -> Array:
 		# A cut beside a routed slope looks like a cliff foot to the clutter planner.
 		# Reserve the riding line down the ramp, leaving its shoulders open to scatter.
 		for row in map.park.get("park_rows", []):
+			if row.get("element", "") == "half_pipe" and String(row.get("recipe", "")).begins_with("liner_"):
+				var pipe := Stamps.frame(row)
+				var half_pipe_run: Vector2 = pipe.along * pipe.length * 0.5
+				rows.append(_row("half pipe", [pipe.at - half_pipe_run, pipe.at + half_pipe_run], pipe.width * 0.5 + 1.5, true))
+				continue
 			if row.get("stamp") != "talus_ramp" or row.get("routes", []).is_empty():
 				continue
 			var ramp := Stamps.frame(row)
 			var half_run: Vector2 = ramp.along * ramp.length * 0.5
 			rows.append(_row("talus ramp", [ramp.at - half_run, ramp.at + half_run], ParkMap.LANE_REACH_M))
+		var crew := AmbientKinds.pipe_crew(String(map.park.get("map", "")))
+		if not crew.is_empty():
+			rows.append(_row("workers on their pipe", [Vector2(crew["at"][0], crew["at"][1])], float(crew["keep_m"])))
 		for group in map.park.get("smash_rows", []):
 			for spot in group["at"]:
 				rows.append(_row("thing to smash", [Vector2(float(spot[0]), float(spot[1]))], 6.0))
@@ -938,6 +960,38 @@ static func _arc_row(what: String, centre: Vector2, radius: float, band: float, 
 static func _row(what: String, points: Array, radius: float, ride := false) -> Dictionary:
 	return {"what": what, "points": PackedVector2Array(points), "radius": radius, "ride": ride}
 
+static func covers(map) -> Array:
+	var rows := []
+	if "park" in map and map.park is Dictionary:
+		for row in map.park.get("park_rows", []):
+			if ParkRecipes.lines_ground(row):
+				var margin := 1.5 if row.get("element", "") == "half_pipe" else 0.5
+				rows.append(_box_row(String(row.get("id", "liner")), Stamps.frame(row), margin, row.get("element", "") == "half_pipe"))
+	return rows
+
+
+static func _box_row(what: String, frame: Dictionary, radius := 0.5, ride := false) -> Dictionary:
+	var at: Vector2 = frame.at
+	var along: Vector2 = frame.along
+	var across: Vector2 = frame.across
+	var hl := float(frame.length) * 0.5
+	var hw := float(frame.width) * 0.5
+	var ext_x := absf(along.x) * hl + absf(across.x) * hw
+	var ext_z := absf(along.y) * hl + absf(across.y) * hw
+	return {
+		"what": what,
+		"points": PackedVector2Array([at]),
+		"radius": radius,
+		"ride": ride,
+		"box": true,
+		"bx": at.x, "bz": at.y,
+		"alx": along.x, "alz": along.y,
+		"acx": across.x, "acz": across.y,
+		"hl": hl, "hw": hw,
+		"min_x": at.x - ext_x, "max_x": at.x + ext_x,
+		"min_z": at.y - ext_z, "max_z": at.y + ext_z,
+	}
+
 static func structure_points(map) -> Array[Vector2]:
 	var result: Array[Vector2] = []
 	if map.get_script() != Reach:
@@ -953,11 +1007,22 @@ static func structure_points(map) -> Array[Vector2]:
 
 static func blocked(rows: Array, at: Vector2, margin: float) -> String:
 	for row in rows:
-		if distance_to_row(row, at) < float(row.radius) + margin:
+		var reach := float(row.radius) + margin
+		if row.has("box"):
+			if at.x < float(row.min_x) - reach or at.x > float(row.max_x) + reach \
+					or at.y < float(row.min_z) - reach or at.y > float(row.max_z) + reach:
+				continue
+		if distance_to_row(row, at) < reach:
 			return String(row.what)
 	return ""
 
 static func distance_to_row(row: Dictionary, at: Vector2) -> float:
+	if row.has("box"):
+		var dx_w := at.x - float(row.bx)
+		var dz_w := at.y - float(row.bz)
+		var dx := maxf(absf(dx_w * float(row.alx) + dz_w * float(row.alz)) - float(row.hl), 0.0)
+		var dz := maxf(absf(dx_w * float(row.acx) + dz_w * float(row.acz)) - float(row.hw), 0.0)
+		return sqrt(dx * dx + dz * dz)
 	var points: PackedVector2Array = row.points
 	if points.size() == 1:
 		return at.distance_to(points[0])

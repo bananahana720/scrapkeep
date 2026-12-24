@@ -36,13 +36,16 @@
    "miniboss": "rogue_tender"
   }
  ],
+ "rogue_places": [
+  {"id": "crown_rogue", "at": [-20, -610], "radius_m": 40, "wakes_m": 85, "starts_after_rolling_s": 8.0,
+   "why": "in sight of the start and busy with its own work; it moves on along the road with the ball; the Yard has the lightning needles"}],
  "risk_rows": [
   {
    "id": "crown_west_alcove",
    "route": "side_raft",
    "hazards": [
     "needle_strikes",
-    "raft_drop"
+    "needle_kites"
    ],
    "reward": "kite_raft",
    "payload": {

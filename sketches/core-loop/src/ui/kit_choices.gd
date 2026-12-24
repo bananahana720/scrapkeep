@@ -4,10 +4,30 @@ const Art := preload("res://src/ui/choice_pictures.gd")
 const WorldOneCards := preload("res://src/core/trees/world_one_cards.gd")
 
 
-# A picture, then the two strips visible together. A leading quantity has its own column.
+# A picture, then the two strips visible together. A leading quantity is larger and stands before its words.
 # From the third pick on, the ultimate supplies the second strip.
 const CARDS := {
 	# Sable and Patch share the two introductory arc-caster patterns in KitArt.
+	"turn_s_standing": [Art.HOOK, ["3", "poles. Throw them, hook them"], ["Planting no longer blasts"]],
+	"turn_s_pass": [Art.VAULT_ARC, ["Grab a wall. Fly on, faster"], ["No more wall turret"]],
+	"turn_r_through": [Art.RAM, ["Sprint through machines. Each refills it"], ["No gun while sprinting"]],
+	"turn_r_trigger": [Art.TRIGGER, ["Sprint and shoot. Hits keep it going"], ["Shoves move you again"]],
+	"turn_k_ride": [Art.JET, ["Tap to blast yourself onward"], ["Blasts hurt machines less"]],
+	"turn_k_wait": [Art.BANK, ["Stick charges. Your line blows them all"], ["Nothing goes off alone"]],
+	"turn_t_carry": [Art.GRIP, ["Clamp one. Ram with it, throw it"], ["No sweeps while holding"]],
+	"turn_t_leap": [Art.LONG_CLAW, ["Claw from machine to machine"], ["No machine, no pull"]],
+	"turn_l_tag": [Art.MAGNET, ["Tag one. The others gather on it"], ["Sticks to machines only"]],
+	"turn_l_circuit": [Art.SURGE, ["4", "beacons stay. Lap them, faster"], ["They no longer pull"]],
+	"turn_c_kick": [Art.SURGE, ["Shoot in rhythm, roll faster"], ["Your lanes reach half as far"]],
+	"turn_c_load": [Art.BLAST, ["Roll far, then clear a row"], ["An early shot is feeble"]],
+	"turn_s_fence": [Art.HOOK, ["Machines on the wire get shocked"], ["Your own discharge is half as strong"]],
+	"turn_s_drum": [Art.BLAST, ["Roll far, then hit hard"], ["Slow down and it is gone"]],
+	"turn_s_ride": [Art.HOOK, ["Roll along your wire, jump off"], ["No shock while you ride"]],
+	"turn_s_home": [Art.BLAST, ["Leave places all over, then slam"], ["The slam uses them up"]],
+	"turn_s_yard": [Art.HOOK, ["Each hook in the park leaves a pole"], ["No poles from you any more"]],
+	"turn_s_storm": [Art.BLAST, ["Stay fast, go straight through"], ["No hook while you storm"]],
+	"turn_p_crash": [Art.HOOK, ["Hook one, then another. They crash"], ["Walls lay no wire"]],
+	"turn_p_pin": [Art.GRIP, ["Hook a machine, then a wall"], ["Two machines lay no wire"]],
 	"s_cannonball": [Art.VAULT_ARC, ["Kick off a wall"], ["Zap nearby machines"]],
 	"s_face_runner": [Art.AIR_STEP, ["Kick off a wall"], ["Jump again"]],
 	"s_beachhead": [Art.REACH, ["2×", "wall reach"], ["Plant a pylon from afar"]],

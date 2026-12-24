@@ -153,7 +153,7 @@ func _check_park_notes() -> void:
 		for i in _ids("field_note", ZONES[z]).size():
 			_moment(i % 7)
 	_t.eq("the six parks have distinct notes to visit", sites.size(), 36)
-	_t.eq("the fire lookout holds the waterfall log", sites.get("lore.park_islands.note.lookout"), "fire_lookout")
+	_t.eq("the lookout's shoulder deck holds the waterfall log", sites.get("lore.park_islands.note.lookout"), "lookout_shoulder")
 	_t.eq("the balloon ticket is at the mooring pad", sites.get("lore.park_islands.note.balloon"), "mooring_pad")
 	_t.eq("the tram ticket is at the head of the line", sites.get("lore.park_islands.note.tram"), "tram_head")
 	_t.eq("the charge tally is on the storm collector", sites.get("lore.park_crown.note.fleet"), "crown_collector")
@@ -206,6 +206,10 @@ func _check_hud() -> void:
 	await process_frame
 	_t.check("an unlock note never comes up over play", not hud.lore_pulse_visible())
 	game.flow.end_run_summary(false)
+	for i in 90:
+		await process_frame
+	_t.check("no pulse offers the key that opens the ended run's page", game.notes_blocked() and not hud.lore_pulse_visible())
+	game.flow.show_title()
 	await _pulse_up(game)
 	_t.check("the pulse shows once the run is over", hud.lore_pulse_visible())
 	hud._process(1.5)

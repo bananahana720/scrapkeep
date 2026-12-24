@@ -33,7 +33,7 @@
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_bell.py",
     "solid_box": [10.53, 5.80, 10.48],
-    "note": "Hollow cast-iron pressure bell, Ø10.4 skirt, Ø5.4 crown, 5.2 m high, Ø3.0 bore, no crown hooks. Darker worn blue-grey iron, bare metal lip and teeth working faces, carved 0.088 m deep x 0.12 m wide V-groove crack bridged by 7 forged staples, unlettered dark bronze foundry plate, bolted waist patch, 12 separate chamfered antique-bronze teeth at R=4.85, bore rail rub marks, and ribbed heat-bright interior with soot around both vault openings. Pivot at centre of bottom lip. Reused as spent bell. Single draw (hot_steel)."
+    "note": "Hollow cast-iron pressure bell, Ø10.4 skirt, Ø5.4 crown, 5.2 m high, Ø3.0 bore, no crown hooks. Cream enamel between dark cast rings, bare metal lip and teeth working faces, carved 0.088 m deep x 0.12 m wide V-groove crack bridged by 7 forged staples, unlettered dark bronze foundry plate, bolted waist patch, 12 separate chamfered antique-bronze teeth at R=4.85, bore rail rub marks, and ribbed heat-bright interior with soot around both vault openings. Pivot at centre of bottom lip. Reused as spent bell. Single draw (hot_steel)."
    }
   },
   {
@@ -80,8 +80,8 @@
    "loader": "src/presentation/flume_pump.gd",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_arm.py",
-    "solid_box": [9.52, 3.16, 3.05],
-    "note": "Yawing boom arm at root pin (0, 0, 0) (placed at Y=8.5). ArmExt lengthened +0.60 m at rest so hanger/handle rest reach is 5.40 m (clears shut bell waist by ~0.39 m); slides +1.60 m more to reach 7.0 m on offer. Beefed 1.6x-thick curved Hanger yoke (0.20 m cheek straps) pivoted at (5.40, 0, 0) with protruding hinge pin and hex nuts/washers on both sides. No yellow anywhere on arm or hanger. Three draws sharing hot_steel."
+    "solid_box": [9.71, 5.85, 3.05],
+    "note": "Yawing boom arm at root pin (0, 0, 0) (placed at Y=8.5). ArmExt lengthened +0.60 m at rest so hanger/handle rest reach is 5.40 m (clears shut bell waist by ~0.39 m); slides +1.60 m more to reach 7.0 m on offer. Beefed 1.6x-thick curved Hanger yoke (0.20 m cheek straps) pivoted at (5.40, 0, 0) with protruding hinge pin and hex nuts/washers on both sides. A dark round shield, Ø5.5, hangs behind the yellow ring. No yellow anywhere on arm or hanger. Three draws sharing hot_steel."
    }
   },
   {
@@ -92,7 +92,7 @@
    "loader": "src/presentation/flume_pump.gd (60 m LOD)",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_lod60.py",
-    "solid_box": [9.52, 3.16, 3.05],
+    "solid_box": [9.71, 5.85, 3.05],
     "note": "60 m LOD of flume_pump_arm.glb preserving Arm, ArmExt, and Hanger pivots/materials."
    }
   },

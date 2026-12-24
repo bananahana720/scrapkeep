@@ -88,6 +88,7 @@ Surface basalt_ground(vec3 p, vec3 n, vec4 masks, vec4 field, float wet) {
 		floor_scan = world_blend(floor_scan, chips, gravel + 0.38 * (chips.ah.a - floor_scan.ah.a));
 	}
 	float worn = 1.0 - smoothstep(0.14, 0.44 + pixel, abs(field.r - 1.52 + grain * 0.13));
+	worn *= world_ruts_at(p);
 	floor_scan.ah.rgb *= (0.78 + pool * 0.42) * (1.0 + trail * (0.56 + 0.35 * worn));
 	float damp = smoothstep(0.37, 0.87, pool + grain * 0.31 - 0.13 * floor_scan.ah.a);
 	damp *= (1.0 - smoothstep(0.07, 0.46, field.b)) * (1.0 - 0.64 * trail);

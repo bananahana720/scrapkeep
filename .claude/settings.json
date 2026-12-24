@@ -5,7 +5,7 @@
       "effortLevel": "high"
     }
   },
-  "effortLevel": "high",
+  "effortLevel": "medium",
   "switchModelsOnFlag": false,
   "fallbackModel": [],
   "autoCompactEnabled": true,

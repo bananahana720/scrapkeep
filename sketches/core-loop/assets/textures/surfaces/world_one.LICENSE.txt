@@ -8,4 +8,4 @@ Layer 5: Poly Haven texture "sandy_gravel_02", https://polyhaven.com/a/sandy_gra
 Layer 6: Poly Haven texture "mud_cracked_dry_riverbed_002", https://polyhaven.com/a/mud_cracked_dry_riverbed_002
 Layer 7: Poly Haven texture "dry_river_pebbles", https://polyhaven.com/a/dry_river_pebbles
 Licence: CC0 1.0 Universal (public domain dedication), https://polyhaven.com/license
-Transforms: 2K maps packed by tools/pack_surfaces.py. Colour times 0.45 + 0.55 ambient occlusion, height stretched to full range into alpha, roughness into the alpha of the OpenGL normal, WebP.
+Transforms: 2K maps packed by tools/pack_surfaces.py. Colour times 0.45 + 0.55 ambient occlusion, height stretched to full range into alpha, roughness into the alpha of the OpenGL normal, WebP. Broad colour patches, which showed as a grid where the tile repeats, evened out in layer 4 (sigma 0.047 of the tile) and layer 7 (sigma 0.047 of the tile).

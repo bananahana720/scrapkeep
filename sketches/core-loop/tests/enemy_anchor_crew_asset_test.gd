@@ -5,8 +5,7 @@ extends SceneTree
 const Anchor := preload("res://src/combat/anchor_crew.gd")
 const T := preload("res://tests/support/t.gd")
 const GLB := "res://assets/models/world_three/enemy_anchor_crew.glb"
-const BASE_CONSTANTS := {"LANE_LENGTH": 18.0, "LANE_WIDTH": 2.4, "PULL": 6.0,
-	"DOWN": 14.0, "WINCH": 2.0, "NEAR": 1.5, "POST_HEIGHT": 1.2, "HP": 60.0}
+const BASE_CONSTANTS := {"LANE_LENGTH": 18.0, "LANE_WIDTH": 2.4, "POST_HEIGHT": 1.2, "HP": 60.0}
 const SOCKETS := {
 	"reel_axis": Vector3(0, 0.9, -1.3), "post_base": Vector3(0, 0, -1.3),
 	"post_top": Vector3(0, 2.4, -1.3), "catch_endpoint": Vector3(0, 1.2, 0),
@@ -166,25 +165,13 @@ func _pose(actor) -> void:
 	for i in 3:
 		var tab := rig.find_bone("ClutchTab" + str(i))
 		t.check("clutch opens radially " + str(i), absf(rig.get_bone_pose_position(tab).distance_to(rig.get_bone_rest(tab).origin) - 0.09) < 0.001)
-	t.check("WARN has no reel-in", is_zero_approx(actor._reel.rotation.x) and not actor._holding())
+	t.check("WARN has no reel-in", is_zero_approx(actor._reel.rotation.x) and not actor.towing())
 	actor.phase = actor.Phase.LIVE
 	actor._pose()
 	t.check("missed LIVE resets pose", rig.get_bone_pose_position(hook).is_equal_approx(rig.get_bone_rest(hook).origin) and is_zero_approx(actor._reel.rotation.x))
-	var hold := Node.new()
-	hold.set_script(HoldFixture)
-	fixture.add_child(hold)
-	actor.holds = hold
-	actor._t = 0.125
-	actor._pose()
-	t.check("held LIVE spins reel on clock", absf(actor._reel.rotation.x - TAU * 0.125) < 0.001)
-	hold.active = false
-	actor._pose()
-	t.check("released LIVE stops reel and closes clutch", is_zero_approx(actor._reel.rotation.x) and rig.get_bone_pose_position(hook).is_equal_approx(rig.get_bone_rest(hook).origin))
 	actor.phase = actor.Phase.ROAM
 	actor._pose()
 	t.check("ROAM neutral", rig.get_bone_pose_rotation(brace).is_equal_approx(rig.get_bone_rest(brace).basis.get_rotation_quaternion()))
-	actor.holds = null
-	hold.free()
 
 
 class AnchorProbe extends Anchor:
@@ -218,6 +205,19 @@ class AnchorProbe extends Anchor:
 				_t += 1.0 / hz
 				_pose()
 			checks.check("%d Hz release settles" % hz, recoil < -0.2 and mount.position.is_zero_approx())
+		_tow_left = 1.0
+		_tow_clock = 0.125
+		var step := TAU * 0.125 * (1.35 if _creature_motion() > 0.0 else 1.0)
+		_pose()
+		checks.check("in tow the reel spins on the clock", absf(_reel.rotation.x - step) < 0.001)
+		_tow_left = 0.0
+		_t = 1.0
+		_pose()
+		checks.check("let go it stops", absf(_reel.rotation.x) < 0.07)
+		phase = Phase.LIVE
+		_go_live()
+		_end()
+		checks.check("a line that meets nothing is a miss", towed == 0 and jerked == 0 and broken_by == "missed")
 		EnemyMotion.headless_idle = old_idle
 		CreaturePrefs.reduced_motion = old_reduced
 
@@ -229,12 +229,6 @@ func _deck_cycle() -> void:
 	probe.set_physics_process(false)
 	probe.cycle(t)
 	probe.free()
-
-
-class HoldFixture extends Node:
-	var active := true
-	func held(_actor) -> bool:
-		return active
 
 
 func _run() -> void:
@@ -252,11 +246,9 @@ func _run() -> void:
 	var constants: Dictionary = actor.get_script().get_script_constant_map()
 	for name in BASE_CONSTANTS:
 		t.check("base constant " + name, constants.get(name) == BASE_CONSTANTS[name])
-	t.check("base runtime health and timing", actor.hp == 60.0 and actor.warn_seconds == 1.0 and actor.live_seconds == 2.1 and actor.rest_seconds == 3.5
+	t.check("base runtime health and timing", actor.hp == 60.0 and actor.warn_seconds == 1.0 and actor.live_seconds == 0.4 and actor.rest_seconds == 3.5
 		and actor.scrap_value == 5 and is_equal_approx(actor.weight, 2.0) and is_equal_approx(actor.walk_speed, 2.6)
 		and is_equal_approx(actor.keep_near, 6.0) and is_equal_approx(actor.attack_range, 20.0))
-	actor._go_live()
-	t.check("missed live sets missed break without incrementing winched", actor.winched == 0 and actor.broken_by == "missed")
 	var live := _measure(actor)
 	var body := actor.find_child("AnchorCrewBody", true, false) as MeshInstance3D
 	var reel := actor.find_child("DeckReel", true, false) as MeshInstance3D

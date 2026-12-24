@@ -29,6 +29,15 @@ const NAMES := {
 	"rival_2": "finished, spared or missed",
 	"rival_3": "finished, spared or missed",
 	"rival_4": "finished, spared or missed",
+	"rogue_crane": "finished, spared or missed",
+	"rogue_skip": "finished, spared or missed",
+	"rogue_tender": "finished, spared or missed",
+	"rival_1_met": "yes or no",
+	"rival_1_mark": "slammed, hooked or rammed",
+	"rival_2_met": "yes or no",
+	"rival_2_mark": "slammed, hooked or rammed",
+	"rival_3_met": "yes or no",
+	"rival_3_mark": "slammed, hooked or rammed",
 	"rival_finished": "yes or no",
 	"rival_spared": "yes or no",
 	"rival_back": "yes or no",
@@ -37,6 +46,7 @@ const NAMES := {
 	"sat_with": "a name",
 	"cage_closed": "yes or no",
 	"camp_guest": "yes or no",
+	"carrying": "a name",
 	"keeps_line": "yes or no",
 	"water_on": "yes or no",
 	"hoist_on": "yes or no",
@@ -44,6 +54,10 @@ const NAMES := {
 	"warden_beaten": "yes or no",
 	"brindle_beaten": "yes or no",
 	"run_died": "yes or no",
+	# last_day.gd notes these when a run starts, from what the profile keeps.
+	"mornings": "count",
+	"last_killer": "a name",
+	"last_place": "a map id",
 	# The rest are not noted in a run; line_memory.gd and line_director.gd work them out.
 	"runs": "count",
 	"pilot_runs": "count",
@@ -58,6 +72,9 @@ const NAMES := {
 	"joined": "list",
 	"name_slips": "count",
 	"packed": "count",
+	"evening": "count",
+	"not_yet": "list",
+	"all_home": "yes or no, lasting",
 }
 
 
@@ -82,6 +99,12 @@ static func add(run, fact: String, item: String, place := "") -> void:
 
 static func bump(run, fact: String, place := "") -> void:
 	note(run, fact, int(of(run).get(fact, 0)) + 1, place)
+
+
+# What one fact holds, without copying the rest, for whoever asks every frame.
+static func value(run, fact: String, otherwise: Variant = null) -> Variant:
+	var got: Variant = run.extra.get(KEY)
+	return (got as Dictionary).get(fact, otherwise) if got is Dictionary else otherwise
 
 
 static func happened(run, need: String) -> bool:

@@ -2,6 +2,7 @@
 # 2026-10-12 R6: LEGIBILITY.md:70 requires "a 0.75 s standing tail"; :74 pins chaser recovery to 0.75 s.
 extends SceneTree
 
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const Game := preload("res://src/game.gd")
 
@@ -30,6 +31,8 @@ var game
 
 
 func _initialize() -> void:
+	# The pack rat and the owl still stand behind the "machines off" switch. This is their test.
+	MachineBody.enabled = false
 	game = Game.new()
 	game.test_mode = true
 	root.add_child(game)

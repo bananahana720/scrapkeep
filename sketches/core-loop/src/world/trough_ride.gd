@@ -17,10 +17,13 @@ const ENTER_M := Vector2(6.0, 60.0)
 const MARKS := 6
 const MARK_REACH_M := 0.5
 
+# Faster than a ball that takes its time, slower than one that boosts.
 const FRONT_MPS := 27.0
 const CHASE_MPS := 50.0
-# It chases until it has run this far under the ball once, and lifts it. After that it is only as fast as a good rider.
-const CHASE_PAST_M := 2.0
+# A ride's water starts this far behind the ball, near enough to be seen and heard at once.
+const STARTS_BEHIND_M := 50.0
+# Behind a ball that is faster it hurries, the more the further ahead that is, and so it stays between these two.
+const HURRIES_M := Vector2(40.0, 60.0)
 const SURF_AHEAD_M := 14.0
 const SURF_BEHIND_M := 8.0
 # Off the fast line the front leaves you behind: a ball that nobody steers must not keep up with it.
@@ -94,7 +97,8 @@ var breaking_s := -1.0
 var sag := 0.0
 var tip := 0.0
 
-var _met := false
+# Where the water of the next ride starts.
+var _from := 0.0
 var _out_s := 0.0
 var _since_span := 0.0
 var _ended := false
@@ -132,16 +136,19 @@ func line() -> Trough.Line:
 	return trough.ground_line if on_ground_line else trough.line
 
 
+func comes_behind(ball: Vector3) -> void:
+	_from = maxf(trough.line.locate(ball).x - STARTS_BEHIND_M, 0.0)
+
+
 # The trestle decides the line: while it stands you ride the trough, afterwards you ride where it stood.
 func begin() -> void:
 	_take_line(standing() == 0)
 	next_gate = 0
 	phase = RUNNING
-	front = 0.0
-	trough_front = 0.0
+	front = _from
+	trough_front = _from
 	elapsed = 0.0
 	caught = false
-	_met = false
 	_ended = false
 	_out_s = 0.0
 
@@ -240,8 +247,6 @@ func step(delta: float, ball: Vector3, velocity: Vector3) -> String:
 		_back_up(ball)
 	var over := line()
 	_at = over.locate(ball)
-	var gap := _at.x - front
-	_met = _met or gap <= -CHASE_PAST_M or _ended
 	_bend(delta)
 	var ran := _front_mps() * delta
 	front += ran
@@ -270,7 +275,7 @@ func _front_mps() -> float:
 		var edge := trough.spans[trough.break_span].x
 		var left := (edge - _at.x) / maxf(_speed, 1.0) - WATER_FIRST_S
 		return clampf((edge - trough_front) / maxf(left, 0.1), FRONT_MPS, CHASE_MPS)
-	return FRONT_MPS if _met else CHASE_MPS
+	return FRONT_MPS if _ended else lerpf(FRONT_MPS, CHASE_MPS, smoothstep(HURRIES_M.x, HURRIES_M.y, _at.x - front))
 
 
 func _bend(delta: float) -> void:

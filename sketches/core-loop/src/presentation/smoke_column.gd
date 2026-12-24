@@ -8,6 +8,7 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const Billows := preload("res://src/presentation/smoke_column.gdshader")
+const CaveVault := preload("res://src/presentation/cave_vault.gd")
 
 enum Phase { SLEEPING, AWAKE, CLEARING }
 
@@ -19,6 +20,11 @@ const PLUMES := {
 	},
 	2: {"wind": Vector3(110, 0, -30), "shade": Color("171b2d"), "light_side": Color("877e80"), "foot": Color("ff651b"), "storm": 0.0},
 	3: {"wind": Vector3(110, 0, -30), "shade": Color("323752"), "light_side": Color("b1c4dd"), "foot": Color("739ebb"), "storm": 1.0},
+	4: {"wind": Vector3(60, 0, 40), "width": 0.6, "shade": Color("1a1c2c"), "light_side": Color("6c7488"), "foot": Color("ff8a3c"), "heat": 0.6, "storm": 0.0},
+}
+# What a landmark with a thin top changes: the smoke starts small at the tip itself and is drawn back over the axis as it climbs.
+const TIPS := {
+	"spire": {"tip": Vector3(2.7, 2.0, 2.3), "width": 0.6, "neck": 3.5, "crowd": 2.0, "shown": 0.008},
 }
 const BILLOWS := 18
 const CLEAR_S := 6.0
@@ -78,9 +84,13 @@ static func enter_stage(ctx, stage: int) -> void:
 	var map = ctx.terrain.map_for(stage)
 	if map == null or not "park" in map or map.park.is_empty():
 		return
+	var world: int = ctx.stages.world_of(stage)
+	if not PLUMES.has(world):
+		return
 	var root: Node3D = ctx.terrain.geometry_root(stage)
 	var column = root.get_node_or_null("WardenSmoke")
-	if column == null:
+	# Under a roof the smoke only shows through the hole right above, end on, as a ball in the sky.
+	if column == null and not CaveVault.PARKS.has(map.park.map):
 		# The approach points to the next destination. The fight is at the landmark.
 		var top: Array = map.park.landmark.sight_top
 		var stack: Dictionary = map.park.landmark.get("smoke", {})
@@ -89,11 +99,12 @@ static func enter_stage(ctx, stage: int) -> void:
 		column.home = Vector3(top[0], top[1] - 16.0, top[2]) if stack.is_empty() else _vec(stack.at)
 		column._build()
 		root.add_child(column)
-	var world: int = ctx.stages.world_of(stage)
 	var look := WorldLook.stage_look(stage, world, map.park.map, map.park, ctx.flow.stage_look_id())
 	var angles: Vector3 = look.sun_rotation
 	var sun := Basis.from_euler(angles * (PI / 180.0)).z
-	column.start(ctx.events, stage, _plume_of(PLUMES[world], map.park.landmark.get("smoke", {})), sun)
+	if column != null:
+		var plume: Dictionary = PLUMES[world].merged(TIPS.get(map.park.landmark.kind, {}), true)
+		column.start(ctx.events, stage, _plume_of(plume, map.park.landmark.get("smoke", {})), sun)
 	var approach = root.get_node_or_null("SpillwayScenery/SmokeColumn")
 	if approach != null:
 		approach.start(ctx.events, stage, APPROACH, sun)
@@ -127,6 +138,10 @@ func start(events, stage: int, plume: Dictionary, sun: Vector3) -> void:
 	_material.set_shader_parameter("surge", surge)
 	_material.set_shader_parameter("heat", plume.get("heat", 0.0))
 	_material.set_shader_parameter("wind", _wind)
+	_material.set_shader_parameter("tip", plume.get("tip", Vector3.ZERO))
+	_material.set_shader_parameter("neck", plume.get("neck", 14.0))
+	_material.set_shader_parameter("crowd", plume.get("crowd", 1.0))
+	_material.set_shader_parameter("shown", plume.get("shown", 0.05))
 	# Include the final drift of the released steam and the expanded billboard corners.
 	var end := _rise + _wind * 1.74 + Vector3.UP * 72.0
 	var margin := 110.0 * width * (1.0 + surge)

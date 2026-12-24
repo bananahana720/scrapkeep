@@ -37,6 +37,10 @@ func write(doc: Dictionary) -> void:
 func poll() -> void:
 	if _task >= 0:
 		if not WorkerThreadPool.is_task_completed(_task):
+			# A newer document must not wait for the next write: a paused game asks for none.
+			var frame: Signal = (Engine.get_main_loop() as SceneTree).process_frame
+			if not _next.is_empty() and not frame.is_connected(poll):
+				frame.connect(poll, CONNECT_ONE_SHOT)
 			return
 		_end_task()
 	if _next.is_empty():
@@ -45,6 +49,10 @@ func poll() -> void:
 	_next = {}
 	_out = {}
 	_task = WorkerThreadPool.add_task(_put.bind(path, _run_path, doc, _out), false, "run progress")
+
+
+func busy() -> bool:
+	return not _next.is_empty() or (_task >= 0 and not WorkerThreadPool.is_task_completed(_task))
 
 
 # Everything asked for so far is on the disk, or refused, when this returns.

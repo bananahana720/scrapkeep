@@ -5,8 +5,6 @@
 #include "res://assets/shaders/world_surface.gdshaderinc"
 
 global uniform sampler2D world_tops : filter_linear_mipmap_anisotropic, repeat_enable;
-// What people laid on the rock: dry-stone paving in red, canvas in blue.
-global uniform sampler2D world_cover : filter_linear, repeat_disable;
 
 const float HIGH_TOPS_M = 128.0;
 const float HIGH_TOPS_SLOPE = 0.6;

@@ -3,9 +3,11 @@
 extends SceneTree
 
 const Palette := preload("res://src/core/palette.gd")
+const LaidPart := preload("res://src/combat/laid_part.gd")
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 const GLB := "res://assets/models/world_one/enemy_ramp_flipper.glb"
-const BASE_CONSTS := {"PLATE_RADIUS": 3.6, "LEAD": .9, "TILT": .35, "FLING_UP": 30.0,
-	"FLING_SIDE": 22.0, "RIDE_UP": 9.0, "HP": 45.0}
+const BASE_CONSTS := {"PLATE_RADIUS": 3.6, "LEAD": .9, "TILT": .35, "FLING_UP": 12.0,
+	"FLING_SIDE": 11.0, "RIDE_UP": 9.0, "HP": 45.0}
 const BASE_VALUES := {"radius": .8, "half_height": 1.1, "weight": 1.2, "scrap_value": 4,
 	"warn_seconds": 1.0, "live_seconds": .4, "rest_seconds": 3.0, "attack_range": 26.0,
 	"walk_speed": 3.8, "keep_near": 9.0, "keep_far": 23.4, "first_rest": 1.5,
@@ -29,6 +31,8 @@ class Target extends Node3D:
 
 
 func _initialize() -> void:
+	# The body from the GLB, which stands behind the machine body and lends it the plate it lays down.
+	MachineBody.enabled = false
 	arena = Node3D.new()
 	root.add_child(arena)
 	target = Target.new()
@@ -72,8 +76,13 @@ func _measure(node: Node) -> Dictionary:
 			result.tris += int((idx.size() if idx != null else vs.size()) / 3)
 			result.vertices += vs.size()
 			result.draws += 1
-			var mat := _mat(mi, s) as BaseMaterial3D
-			result.opaque = result.opaque and mat != null and mat.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and mat.albedo_color.a == 1.0
+			var own := _mat(mi, s)
+			# The moving plate has a shader of its own, which leaves dots out instead of blending.
+			if own is ShaderMaterial and own.shader == LaidPart.SHADER:
+				result.opaque = result.opaque and not own.shader.code.contains("ALPHA") and own.get_shader_parameter("base_albedo").a == 1.0
+			else:
+				var mat := own as BaseMaterial3D
+				result.opaque = result.opaque and mat != null and mat.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and mat.albedo_color.a == 1.0
 			var colors = a[Mesh.ARRAY_COLOR]
 			if colors != null:
 				for c: Color in colors:
@@ -149,6 +158,10 @@ func _paint(enemy: Node3D, body: MeshInstance3D, plate: MeshInstance3D, raw: Nod
 		for s in mi.mesh.get_surface_count():
 			if mi == body and s == slot:
 				continue
+			if mi == plate:
+				var own := _mat(mi, s) as ShaderMaterial
+				painted = painted and own != null and own.shader == LaidPart.SHADER and own.get_shader_parameter("use_vertex_color") and is_equal_approx(own.get_shader_parameter("roughness"), .8)
+				continue
 			var mat := _mat(mi, s) as StandardMaterial3D
 			painted = painted and mat != null and mat.vertex_color_use_as_albedo and is_equal_approx(mat.roughness, .8)
 	_check(painted, "other surfaces use opaque vertex-colour paint roughness .8")
@@ -204,12 +217,14 @@ func _pose(enemy: Node3D, plate: MeshInstance3D) -> void:
 		var once := plate.basis
 		enemy._pose()
 		_check(plate.basis.is_equal_approx(once), "same state and clock produce same pose without accumulation")
-	enemy._on_end()
+	enemy._end()
+	_check(enemy.is_ramp() and plate.top_level and plate.basis.orthonormalized().y.angle_to(Vector3.UP) > .6, "plate stands as a ramp after the snap")
+	enemy.recover_left = 0.0
+	enemy._step_counter(0.01, 0.01)
 	_check(not plate.top_level and plate.position.is_equal_approx(Vector3(0, 1.5, -.4))
 		and plate.rotation.is_zero_approx() and plate.scale.is_equal_approx(Vector3.ONE * .4), "recover restores base carried pose")
 	_check(enemy.find_children("*", "CollisionShape3D", true, false).size() == 1
 		and enemy.find_children("*", "CollisionObject3D", true, false).is_empty(), "deployed and recovered plate add no collider")
-	enemy._clear_telegraph()
 
 
 func _run() -> void:

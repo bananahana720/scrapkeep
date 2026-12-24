@@ -24,6 +24,8 @@ const Kit := preload("res://src/presentation/destructible_kit.gd")
 const Palette := preload("res://src/core/palette.gd")
 
 var t := T.new("salvage_lock_test")
+# A script error drops the rest of its part and nothing else: each part says it reached its end.
+var _ran: Array = []
 
 
 class Ground extends RefCounted:
@@ -41,6 +43,17 @@ class Keeper extends RefCounted:
 
 	func complete(_quest: String) -> void:
 		freed = true
+
+	# Never hit open here.
+	func wreck_of(_quest: String) -> Variant:
+		return null
+
+	# Its cage is the pilot's own.
+	func guest_in(_quest: String) -> String:
+		return ""
+
+	func who_in(quest: String) -> String:
+		return quest
 
 
 class FieldBuild extends RefCounted:
@@ -109,6 +122,7 @@ func _run() -> void:
 	_sites()
 	_rescue()
 	_crate()
+	t.eq("every part ran to its end", _ran, ["signals", "prompts", "activity", "offers", "sites", "rescue", "crate"])
 	Motion.reduced_motion = reduced
 	Flash.on = guarded
 	quit(t.verdict())
@@ -285,6 +299,7 @@ func _signals() -> void:
 		and works.get_node("PressureJaw").position.x > 4.7 and not works.get_node("LockSeal").visible)
 	works.free()
 	Motion.reduced_motion = false
+	_ran.append("signals")
 
 
 func _prompts() -> void:
@@ -321,6 +336,7 @@ func _prompts() -> void:
 	offer.refresh_prompt(sign, false)
 	t.eq("the empty stall stays asleep up close", offer.paints, 3)
 	system.free()
+	_ran.append("prompts")
 
 
 func _offers() -> void:
@@ -373,6 +389,7 @@ func _offers() -> void:
 		t.check("only a winning bet releases the shower", bet.spent and not bet.get_node("SalvageSignal").visible
 			and bet.has_node("SalvageShower") == win)
 	system.free()
+	_ran.append("offers")
 
 
 func _activity() -> void:
@@ -390,6 +407,7 @@ func _activity() -> void:
 	t.check("finished activity puts its lamp out and falls silent", not view.speaking and not view.lit() and not view.sign_post.lamp_lit())
 	t.check("successful activity releases its shower", view.has_node("SalvageShower"))
 	view.free()
+	_ran.append("activity")
 
 
 func _sites() -> void:
@@ -427,6 +445,7 @@ func _sites() -> void:
 	root.add_child(radio)
 	t.check("a radio mast carries its broadcast symbol", radio.find_child("Seal_radio", true, false) != null)
 	radio.free()
+	_ran.append("sites")
 
 
 func _rescue() -> void:
@@ -455,6 +474,7 @@ func _rescue() -> void:
 	t.check("restored empty cage cannot advertise or replay the rescue",
 		empty.spent and not empty.has_node("SalvageSignal") and not empty.has_node("SalvageShower"))
 	system.free()
+	_ran.append("rescue")
 
 
 func _crate() -> void:
@@ -471,3 +491,4 @@ func _crate() -> void:
 			if absf(point.z) > 0.85:
 				faces[Vector3.BACK * signf(point.z)] = true
 	t.eq("pressed plates read from every side of an oblong crate", faces.size(), 4)
+	_ran.append("crate")

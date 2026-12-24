@@ -9,6 +9,7 @@ const EventView := preload("res://src/world/event_view.gd")
 const TerrainEventView := preload("res://src/world/terrain_event_view.gd")
 const TerrainEvent := preload("res://src/world/terrain_event.gd")
 const CaveIns := preload("res://src/world/events/cave_ins.gd")
+const CaveInView := preload("res://src/world/events/cave_in_view.gd")
 const PocketFog := preload("res://src/world/events/pocket_fog.gd")
 const Fleet := preload("res://src/world/events/fleet.gd")
 const Flood := preload("res://src/world/flood.gd")
@@ -223,8 +224,10 @@ func _build_showcase_scene(raw_control: bool) -> Node3D:
 
 	var caves := CaveIns.new()
 	stage.add_child(caves)
-	var debris := caves._debris(Vector3(-3.8, 3.4, 0.8))
-	stage.add_child(debris)
+	var cave_in := CaveInView.new()
+	stage.add_child(cave_in)
+	cave_in.begin(Vector3(-3.8, 0.0, 0.8), CaveIns.RADIUS_M, CaveIns.WARN_S, 20.0, func(_x: float, _z: float) -> float: return 0.0, Color("a49078"))
+	cave_in.advance(0.9)
 
 	var fog := PocketFog.new()
 	fog.name = "ShowcaseFog"
@@ -374,20 +377,115 @@ func _check_cave_ins() -> void:
 	_t.near("cave_ins GAP_S invariant", CaveIns.GAP_S, 4.0, 0.0001)
 	_t.eq("cave_ins MAX_LIVE invariant", CaveIns.MAX_LIVE, 1)
 
-	var caves := CaveIns.new()
-	var debris := caves._debris(Vector3(0.0, 9.0, 0.0))
-	_t.eq("cave-in debris root keeps CaveInDebris name", debris.name, "CaveInDebris")
-	_t.eq("cave-in debris has zero raw BoxMesh primitives", _raw_greybox_meshes(debris), [])
-	var chunks := debris.get_children().filter(func(c): return c.name.begins_with("RubbleChunk_"))
-	_t.check("cave-in debris has >= 6 fractured rubble chunks", chunks.size() >= 6, str(chunks.size()))
-	var plume := debris.get_node_or_null("WarningDustPlume") as MeshInstance3D
-	_t.check("cave-in debris includes WarningDustPlume shader", plume != null and plume.material_override is ShaderMaterial)
+	_check_cave_in_view(CaveIns.WARN_S)
+
+
+# The hills under a cave-in are as steep as a park's floor gets, so that "over the ground" means the ground at that place.
+static func _slope(x: float, _z: float) -> float:
+	return 40.0 + x * 0.2
+
+
+# One cave-in from the warning to its last dust: the highest and the lowest point it draws over the ground, per tick.
+func _watch(roof_y: float, hz: float) -> Array[Dictionary]:
+	var view: Node3D = _view_script().new()
+	root.add_child(view)
+	view.begin(Vector3(0.0, _slope(0.0, 0.0), 0.0), CaveIns.RADIUS_M, CaveIns.WARN_S, roof_y, _slope, Color("a49078"))
+	var out: Array[Dictionary] = []
+	for i in int(4.0 * hz):
+		view.advance(1.0 / hz)
+		if not view.busy():
+			break
+		var row := {"at": float(i + 1) / hz, "top": -INF, "stones": 0, "dust": 0, "dust_top": -INF, "stone_top": -INF, "spots": [], "all": view.extent()}
+		for part: MeshInstance3D in _collect_meshes(view):
+			if not part.visible:
+				continue
+			var box: AABB = part.transform * part.mesh.get_aabb()
+			var over: float = box.end.y - _slope(box.get_center().x, 0.0)
+			row.top = maxf(row.top, over)
+			var kind := "dust" if part.name.begins_with("CaveInDust") else "stone"
+			row[kind + "_top"] = maxf(row[kind + "_top"], over)
+			row["dust" if kind == "dust" else "stones"] += 1
+			row.spots.append(part.position)
+		out.append(row)
+	view.free()
+	return out
+
+
+# PLANT --plant-sky    -> under open sky the stones come from above after all
+# PLANT --plant-thrown -> they are thrown twice as high
+# PLANT --plant-roof   -> under rock the drop no longer asks how low the rock is
+func _view_script() -> GDScript:
+	var module: GDScript = CaveInView
+	var code := module.source_code
+	for plant: Array in [["--plant-sky", "	_under_rock = is_finite(roof_y)", "	_under_rock = true"],
+			["--plant-thrown", "const THROW_TOP_M := 2.0", "const THROW_TOP_M := 4.0"],
+			["--plant-roof", "minf(at.y + DROP_M, roof_y - UNDER_ROCK_M)", "at.y + DROP_M"]]:
+		if plant[0] in OS.get_cmdline_user_args():
+			_t.eq("the plant finds its line", code.count(plant[1]), 1)
+			code = code.replace(plant[1], plant[2])
+	if code == module.source_code:
+		return module
+	var kind := GDScript.new()
+	kind.source_code = code
+	kind.reload()
+	return kind
+
+
+func _check_cave_in_view(warn: float) -> void:
+	var floor_y := _slope(0.0, 0.0)
+	var open := _watch(INF, 60.0)
+	_t.check("open sky: nothing of a cave-in is ever 3 m over the ground", open.all(func(r): return r.top < 3.0 and r.all.end.y - floor_y < 3.0 + 0.2 * CaveIns.RADIUS_M),
+			"%.2f m" % open.map(func(r): return r.top).max())
+	_t.check("open sky: no stone shows before the floor breaks", open.all(func(r): return r.at > warn - 0.001 or r.stones == 0))
+	_t.check("open sky: dust seeps out before it", open.any(func(r): return r.at < warn - 0.2 and r.dust > 0))
+	_t.check("open sky: all the stones come up", open.any(func(r): return r.stones >= 6), str(open.map(func(r): return r.stones).max()))
+	_t.check("open sky: they rise about as high as the ball", absf(open.map(func(r): return r.stone_top).max() - 2.0) < 0.6, "%.2f m" % open.map(func(r): return r.stone_top).max())
+
+	for air: float in [40.0, 7.0, 4.0]:
+		var roofed := _watch(floor_y + air, 60.0)
+		_t.check("rock %d m up: the stones start below it" % int(air), roofed[0].stones >= 6 and roofed.all(func(r): return r.all.end.y < floor_y + air),
+				"%.2f m" % (roofed[0].all.end.y - floor_y))
+		_t.check("rock %d m up: they come down from above" % int(air), roofed[0].stone_top > roofed[int(warn * 60.0)].stone_top + 1.0)
+		_t.check("rock %d m up: no dust before they land" % int(air), roofed.all(func(r): return r.at >= warn - 0.001 or r.dust == 0) and roofed.any(func(r): return r.dust > 0))
+
+	for rows: Array in [open, _watch(floor_y + 40.0, 60.0)]:
+		_t.check("the dust stays under 1.5 m", rows.all(func(r): return r.dust_top < 1.5), "%.2f m" % rows.map(func(r): return r.dust_top).max())
+		_t.check("all of it is gone 1.5 s after the hit", rows[-1].at < warn + 1.5 + 0.001, "%.2f s" % rows[-1].at)
+	var fast := _watch(INF, 120.0)
+	# A piece may come or go one tick apart. Whenever both show the same number of pieces, they show them in the same places.
+	var alike := 0
+	var apart := 0.0
+	for i in mini(open.size(), fast.size() / 2):
+		var twin: Dictionary = fast[2 * i + 1]
+		if twin.spots.size() == open[i].spots.size():
+			alike += 1
+			for k in twin.spots.size():
+				apart = maxf(apart, twin.spots[k].distance_to(open[i].spots[k]))
+	_t.check("the same at 120 ticks a second", absf(fast[-1].at - open[-1].at) < 0.02 and alike > open.size() * 0.9 and apart < 0.01,
+			"%d of %d ticks alike, %.4f m apart, ends at %.3f and %.3f s" % [alike, open.size(), apart, open[-1].at, fast[-1].at])
+
 	MotionPrefs.reduced_motion = true
-	caves._physics_process(0.016)
-	_t.near("cave-in dust plume freezes under reduced_motion", float((plume.material_override as ShaderMaterial).get_shader_parameter("motion")), 0.0, 0.001)
+	var calm := _watch(INF, 60.0)
+	_t.check("reduced motion: the dust stands still", _dust_moves(calm, warn) < 0.001 and _dust_moves(open, warn) > 0.001)
 	MotionPrefs.reduced_motion = false
-	debris.free()
-	caves.free()
+
+	var warm := CaveIns.warm_materials()
+	var view := CaveInView.new()
+	var dusty := _collect_meshes(view).filter(func(m): return m.name.begins_with("CaveInDust"))
+	_t.check("the warm-up knows the dust it draws", not dusty.is_empty() and dusty.all(func(m): return m.material_override in warm))
+	_t.eq("cave-in has zero raw BoxMesh primitives", _raw_greybox_meshes(view), [])
+	view.free()
+
+
+# How far the dust drifts from one tick to the next after all the clouds are out.
+func _dust_moves(rows: Array[Dictionary], warn: float) -> float:
+	var most := 0.0
+	var late := rows.filter(func(r): return r.stones == 0 and r.at > warn + 0.95)
+	for i in range(1, late.size()):
+		if late[i].spots.size() == late[i - 1].spots.size():
+			for k in late[i].spots.size():
+				most = maxf(most, late[i].spots[k].distance_to(late[i - 1].spots[k]))
+	return most
 
 
 func _check_pocket_fog() -> void:

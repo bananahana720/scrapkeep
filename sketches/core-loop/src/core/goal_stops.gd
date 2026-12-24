@@ -27,6 +27,11 @@ func pass_by(ball: Vector2) -> bool:
 	return false
 
 
+# The Warden is in plain view: no way round is needed any more.
+func finish() -> void:
+	_next = _stops.size()
+
+
 # Where to roll now. INF when no stop is left and the Warden is the goal.
 func at() -> Vector2:
 	return _stops[_next].at if _next < _stops.size() else Vector2.INF

@@ -34,7 +34,11 @@ func run() -> void:
 		return
 	await RenderingServer.frame_post_draw
 	paused = true
-	plume = game.ctx.terrain.geometry_root(stage).get_node("WardenSmoke")
+	plume = game.ctx.terrain.geometry_root(stage).get_node_or_null("WardenSmoke")
+	if plume == null:
+		print("SMOKE contrast park %d lies under a roof and has no smoke" % stage)
+		quit()
+		return
 	camera = root.get_camera_3d()
 	await locate()
 	if samples.size() < 2 and game.ctx.stages.world_of(stage) == 2:

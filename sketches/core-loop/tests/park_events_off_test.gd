@@ -14,7 +14,7 @@ const H := 1.0 / 30.0
 
 # Every row of every park that the director may still pick by itself.
 const PICKED := {
-	"park_dam": ["east_bench_dropship", "dawn_still"],
+	"park_dam": ["dawn_still"],
 	"park_flume": ["head_gate_sluice", "morning_clear"],
 	"park_pit": ["noon_shimmer"],
 	"park_sinkhole": ["west_roof_cave_in", "tube_mist"],
@@ -121,10 +121,11 @@ func _direct_call() -> void:
 	t.eq("and the call is answered once the Warden is left", _heard(held, 10.0).keys(), ["clock"])
 
 
-# What the wasteway's logs and the Gauntlet's crank ask for, on their real parks.
+# What the wasteway's logs, the Gauntlet's crank and a place to stay in the Pit ask for, on their real parks.
 func _callers() -> void:
 	# (park, the row asked for, whether the call is taken)
-	for case in [["park_flume", "wasteway_flash_flood", false], ["park_crown", "gauntlet_dropship", true]]:
+	for case in [["park_flume", "wasteway_flash_flood", false], ["park_crown", "gauntlet_dropship", true],
+			["park_pit", "tailings_slump", true]]:
 		var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % case[0]))
 		var map := Map.new()
 		map.park = park

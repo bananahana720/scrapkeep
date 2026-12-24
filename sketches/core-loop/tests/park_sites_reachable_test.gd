@@ -10,13 +10,14 @@ extends SceneTree
 # Planted too: glides no ball can make. Such a park is asked at the ground's own height, and for its homes, events and
 # cages too; the other parks print what that question finds.
 # Secrets and wards also stand off the road (tests/support/off_road.gd), a secret with its face turned
-# to where a ball comes from, and every field note of a park's zone has a row that carries its plate.
+# to where a ball comes from and its foot on the floor and not up in a wall, and every field note of a park's zone has
+# a row that carries its plate.
 # A park's reachable land stays under its cap, so no gap in its walls opens onto empty ground, and every place a ball
 # can roll or drop to has a way on to the landmark.
 # A cable takes every ball that comes near its start, so no stand, cache, parts rack or vent stands that near to it or in the
 # way of the ball it carries (ZIP_GRAB_M, ZIP_SIDE_M).
 # Planted: a point outside the play area, a point under a rim wall, a secret and a ward on a line, a
-# secret turned away from the road, a note whose row lost its fragment, a cap the land exceeds, a hollow
+# secret turned away from the road, one up in a wall, a note whose row lost its fragment, a cap the land exceeds, a hollow
 # without a way on, a stand at a cable's start and one under its line.
 #
 # Every contraption a ball has to get to (KINDS, and each strip of a glaze) is held to more, in all six
@@ -41,7 +42,7 @@ const ParkMap := preload("res://src/world/park/park_map.gd")
 const PipeSweep := preload("res://src/world/park/pipe_sweep.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 
-const PARKS := ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"]
+const PARKS := ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown", "park_kilns", "park_track"]
 const REACH_RADIUS_M := 28.0
 const STEP := 2.0
 const CELLS := 800
@@ -64,10 +65,10 @@ const DROP_MAX_M := 14.0
 # "park/row": who puts it right. A start nobody can meet yet stands here, and comes off once it is met.
 const UNMET := {}
 # "park/stand": who puts it right. A stand a cable's rider meets today, held to the same rule as UNMET.
-const ON_A_CABLE := {"park_pit/survival:copper_bench_yard": "the Pit"}
+const ON_A_CABLE := {}
 
-const WORLD_OF := {"park_dam": 1, "park_flume": 1, "park_pit": 2, "park_sinkhole": 2, "park_islands": 3, "park_crown": 3}
-const ZONE_OF := {"park_dam": "1-1", "park_flume": "1-2", "park_pit": "2-1", "park_sinkhole": "2-2", "park_islands": "3-1", "park_crown": "3-2"}
+const WORLD_OF := {"park_dam": 1, "park_flume": 1, "park_pit": 2, "park_sinkhole": 2, "park_islands": 3, "park_crown": 3, "park_kilns": 4, "park_track": 4}
+const ZONE_OF := {"park_dam": "1-1", "park_flume": "1-2", "park_pit": "2-1", "park_sinkhole": "2-2", "park_islands": "3-1", "park_crown": "3-2", "park_kilns": "4-1", "park_track": "4-2"}
 # Reachable land cap in km2 (nodes with finite d_land, 8 m x 8 m = 64 m2 each).
 const MAX_LAND_KM2 := {
 	"park_dam": 0.42,
@@ -118,6 +119,8 @@ func _run() -> void:
 	var rim_err := _check_point("planted_buried_rim", Vector2(0, -730), sink_park, sink_graph, sink_holes, sink_ground)
 	t.check("plant: a site buried under rim_wall_north fails", not rim_err.is_empty(), rim_err)
 	_planted_off_road(sink_park, sink_graph)
+	var in_rock := OffRoad.up_in_rock("planted_find", Vector2(-112, 126), Vector2.RIGHT, sink_ground)
+	t.check("plant: a find up in the flank of the rock fails", in_rock != "", in_rock)
 	var cap_err := _check_land_cap("park_flume", 0.05)
 	t.check("plant: exceeding reachable land cap fails", not cap_err.is_empty(), cap_err)
 	var hollow_graph = GraphLoader.read("res://assets/park/park_sinkhole/graph.bin")
@@ -532,6 +535,7 @@ func _audit_park(map_id: String) -> Array[String]:
 			if row.get("kind") == "collapse":
 				at = row["effect"]["face"]["at"]  # the fall itself makes the way up to its site
 			posts.append(["%s:%s" % [table, row["id"]], Vector2(float(at[0]), float(at[1]))])
+	var ground := ParkGround.ground(map_id)
 	var finds := Secrets.all_finds()
 	for fid in finds:
 		var f: Dictionary = finds[fid]
@@ -541,13 +545,14 @@ func _audit_park(map_id: String) -> Array[String]:
 				var label := "find:%s[%d]" % [fid, i]
 				var at := Vector2(float(sp["at"][0]), float(sp["at"][1]))
 				out.append(OffRoad.too_close(label, at, OffRoad.FIND_M, graph, off))
-				out.append(OffRoad.turned_away(label, at, Vector2(float(sp["face"][0]), float(sp["face"][1])), graph, off))
+				var face := Vector2(float(sp["face"][0]), float(sp["face"][1]))
+				out.append(OffRoad.turned_away(label, at, face, graph, off))
+				out.append(OffRoad.up_in_rock(label, at, face, ground))
 	for ward: Dictionary in Secrets.ward_sites(park):
 		if ward["world"] == WORLD_OF[map_id]:
 			_wards_placed[ward["id"]] = true
 			out.append(OffRoad.too_close("ward:" + String(ward["id"]), ward["at"], OffRoad.WARD_M, graph, off))
 
-	var ground := ParkGround.ground(map_id)
 	if ParkMap.new(park_path).sky_below() > -INF:
 		for item in sites + posts:
 			out.append(_check_point(item[0], item[1], park, graph, holes, ground))

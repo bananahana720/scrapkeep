@@ -199,7 +199,7 @@ def _add_shaft_and_racks(p):
         _weather_iron(
             gx, gy, gz, nx, ny, nz,
             pc.C_PUMP_IRON_DK if (7.95 < gy < 9.05 or 12.2 < gy < 12.52 or 15.9 < gy < 16.22 or gy > 19.5)
-            else pc.C_PUMP_IRON,
+            else pc.C_ENAMEL,
             # Heavy oil streaks running down from all 4 cardinal rack rails
             oil_bias=(0.62 * smoothstep(19.0, 5.2, gy) * (0.45 + 0.55 * max(0.0, math.sin(gy * 1.15 + gx * 2.0))))
             if (abs(gx) < 0.46 or abs(gz) < 0.46) else 0.0,

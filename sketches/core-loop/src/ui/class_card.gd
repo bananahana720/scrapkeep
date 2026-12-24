@@ -439,7 +439,7 @@ func retire_preview() -> void:
 		_portrait.show()
 
 
-func prepare_preview(script: Script) -> void:
+func prepare_preview(script: Script, first_draws: Node = null) -> void:
 	if locked:
 		return
 	if _live == null:
@@ -451,7 +451,7 @@ func prepare_preview(script: Script) -> void:
 		_lay_out()
 		return
 	if not _live.prepared():
-		_live.prepare_next()
+		_live.prepare_next(first_draws)
 	elif is_inside_tree() and _portrait.visible:
 		# The live viewport drew beneath the portrait on the preceding frame.
 		_portrait.hide()

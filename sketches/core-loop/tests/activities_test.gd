@@ -177,7 +177,7 @@ func _lit() -> void:
 		var sign_post: Node3D = s.view.sign_post
 		_t.check("%s is lit" % id, s.view.lit(), "sign %s, lamp %s, ring %s" % [sign_post.visible, sign_post.lamp_lit(), s.view.ring.visible])
 		var plate: Color = sign_post.get_node("Lean/Head/Hinge/Plate/Sheet0").material_override.get_shader_parameter("paint")
-		_t.check("%s's sign is the row's amber" % id, _rgb(plate) == _rgb(color), "plate %s, row %s" % [plate, color])
+		_t.check("%s's sign is cream enamel" % id, _rgb(plate) == _rgb(Palette.LEDGER_CREAM), "plate %s" % plate)
 		_t.check("%s's ring is the row's amber" % id, _rgb(s.view.ring.material_override.albedo_color) == _rgb(color), "ring colour")
 		_t.check("%s says nothing until the ball is near" % id, not s.view.speaking, "speaking at the spawn")
 	var cap = _site("ambush_altar").cap

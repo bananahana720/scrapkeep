@@ -554,12 +554,12 @@
    "path": "res://assets/models/rubble/w1_spire_a.glb",
    "class": "prop",
    "ships": true,
-   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs) & anchor_hoodoo visual override",
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
    "provenance": {
     "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
     "source": "Poly Haven CC0 scans: namaqualand_boulder_03, namaqualand_boulder_04, namaqualand_boulder_05",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 standing sandstone spire (8 m high, overhanging cap, pinched neck), visual replacement for anchor_hoodoo_a, textureless world_rock."
+    "note": "W1 standing sandstone spire (8 m high, overhanging cap, pinched neck), source of anchor_hoodoo_a, textureless world_rock."
    },
    "exception": {
     "tris": 3100,
@@ -578,7 +578,7 @@
     "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
     "source": "Poly Haven CC0 scans: namaqualand_boulder_03, namaqualand_boulder_04, namaqualand_boulder_05",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 standing sandstone spire (8 m high, overhanging cap, pinched neck), visual replacement for anchor_hoodoo_a, textureless world_rock."
+    "note": "W1 standing sandstone spire (8 m high, overhanging cap, pinched neck), source of anchor_hoodoo_a, textureless world_rock."
    }
   },
   {
@@ -591,7 +591,7 @@
     "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
     "source": "Poly Haven CC0 scans: namaqualand_boulder_03, namaqualand_boulder_04, namaqualand_boulder_05",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 standing sandstone spire (8 m high, overhanging cap, pinched neck), visual replacement for anchor_hoodoo_a, textureless world_rock."
+    "note": "W1 standing sandstone spire (8 m high, overhanging cap, pinched neck), source of anchor_hoodoo_a, textureless world_rock."
    }
   },
   {
@@ -604,7 +604,7 @@
     "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
     "source": "Poly Haven CC0 scans: namaqualand_boulder_03, namaqualand_boulder_04, namaqualand_boulder_05",
     "licence": "CC0 1.0 Universal",
-    "note": "Closed collision solid for w1_spire_a (within 0.2 m of LOD0). W1 standing sandstone spire (8 m high, overhanging cap, pinched neck), visual replacement for anchor_hoodoo_a, textureless world_rock."
+    "note": "Closed collision solid for w1_spire_a (within 0.2 m of LOD0). W1 standing sandstone spire (8 m high, overhanging cap, pinched neck), source of anchor_hoodoo_a, textureless world_rock."
    }
   },
   {
@@ -612,12 +612,12 @@
    "path": "res://assets/models/rubble/w1_spire_b.glb",
    "class": "prop",
    "ships": true,
-   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs) & anchor_hoodoo visual override",
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
    "provenance": {
     "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
     "source": "Poly Haven CC0 scans: namaqualand_cliff_01, namaqualand_boulder_03, namaqualand_boulder_06, boulder_01",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 standing sandstone spire (11 m high, overhanging cap, pinched neck), visual replacement for anchor_hoodoo_b, textureless world_rock."
+    "note": "W1 standing sandstone spire (11 m high, overhanging cap, pinched neck), source of anchor_hoodoo_b, textureless world_rock."
    },
    "exception": {
     "tris": 3100,
@@ -636,7 +636,7 @@
     "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
     "source": "Poly Haven CC0 scans: namaqualand_cliff_01, namaqualand_boulder_03, namaqualand_boulder_06, boulder_01",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 standing sandstone spire (11 m high, overhanging cap, pinched neck), visual replacement for anchor_hoodoo_b, textureless world_rock."
+    "note": "W1 standing sandstone spire (11 m high, overhanging cap, pinched neck), source of anchor_hoodoo_b, textureless world_rock."
    }
   },
   {
@@ -649,7 +649,7 @@
     "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
     "source": "Poly Haven CC0 scans: namaqualand_cliff_01, namaqualand_boulder_03, namaqualand_boulder_06, boulder_01",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 standing sandstone spire (11 m high, overhanging cap, pinched neck), visual replacement for anchor_hoodoo_b, textureless world_rock."
+    "note": "W1 standing sandstone spire (11 m high, overhanging cap, pinched neck), source of anchor_hoodoo_b, textureless world_rock."
    }
   },
   {
@@ -662,7 +662,7 @@
     "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
     "source": "Poly Haven CC0 scans: namaqualand_cliff_01, namaqualand_boulder_03, namaqualand_boulder_06, boulder_01",
     "licence": "CC0 1.0 Universal",
-    "note": "Closed collision solid for w1_spire_b (within 0.2 m of LOD0). W1 standing sandstone spire (11 m high, overhanging cap, pinched neck), visual replacement for anchor_hoodoo_b, textureless world_rock."
+    "note": "Closed collision solid for w1_spire_b (within 0.2 m of LOD0). W1 standing sandstone spire (11 m high, overhanging cap, pinched neck), source of anchor_hoodoo_b, textureless world_rock."
    }
   },
   {
@@ -670,12 +670,12 @@
    "path": "res://assets/models/rubble/w1_spire_c.glb",
    "class": "prop",
    "ships": true,
-   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs) & anchor_hoodoo visual override",
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
    "provenance": {
     "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
     "source": "Poly Haven CC0 scans: namaqualand_cliff_01, boulder_01, namaqualand_boulder_04, namaqualand_boulder_05, namaqualand_boulder_03",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 standing sandstone spire (14 m high, overhanging cap, pinched neck), visual replacement for anchor_hoodoo_c, textureless world_rock."
+    "note": "W1 standing sandstone spire (14 m high, overhanging cap, pinched neck), source of anchor_hoodoo_c, textureless world_rock."
    },
    "exception": {
     "tris": 3100,
@@ -694,7 +694,7 @@
     "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
     "source": "Poly Haven CC0 scans: namaqualand_cliff_01, boulder_01, namaqualand_boulder_04, namaqualand_boulder_05, namaqualand_boulder_03",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 standing sandstone spire (14 m high, overhanging cap, pinched neck), visual replacement for anchor_hoodoo_c, textureless world_rock."
+    "note": "W1 standing sandstone spire (14 m high, overhanging cap, pinched neck), source of anchor_hoodoo_c, textureless world_rock."
    }
   },
   {
@@ -707,7 +707,7 @@
     "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
     "source": "Poly Haven CC0 scans: namaqualand_cliff_01, boulder_01, namaqualand_boulder_04, namaqualand_boulder_05, namaqualand_boulder_03",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 standing sandstone spire (14 m high, overhanging cap, pinched neck), visual replacement for anchor_hoodoo_c, textureless world_rock."
+    "note": "W1 standing sandstone spire (14 m high, overhanging cap, pinched neck), source of anchor_hoodoo_c, textureless world_rock."
    }
   },
   {
@@ -720,7 +720,7 @@
     "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
     "source": "Poly Haven CC0 scans: namaqualand_cliff_01, boulder_01, namaqualand_boulder_04, namaqualand_boulder_05, namaqualand_boulder_03",
     "licence": "CC0 1.0 Universal",
-    "note": "Closed collision solid for w1_spire_c (within 0.2 m of LOD0). W1 standing sandstone spire (14 m high, overhanging cap, pinched neck), visual replacement for anchor_hoodoo_c, textureless world_rock."
+    "note": "Closed collision solid for w1_spire_c (within 0.2 m of LOD0). W1 standing sandstone spire (14 m high, overhanging cap, pinched neck), source of anchor_hoodoo_c, textureless world_rock."
    }
   },
   {

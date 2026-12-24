@@ -8,6 +8,8 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const SfxBank := preload("res://src/presentation/sfx_bank.gd")
+const Rows := preload("res://src/presentation/rows.gd")
 
 var _game
 var _done := false
@@ -43,6 +45,7 @@ func _physics_process(_delta: float) -> bool:
 	_buses()
 	_states()
 	_glide_and_focus()
+	_loud_stays_loud()
 	_make_room()
 	_whoosh_room()
 	return false
@@ -73,6 +76,38 @@ func _buses() -> void:
 	_check("master compresses first", count >= 2 and AudioServer.get_bus_effect(master, 0) is AudioEffectCompressor)
 	var sfx := AudioServer.get_bus_index("SFX")
 	_check("effects bus glues then limits", AudioServer.get_bus_effect_count(sfx) == 2 and AudioServer.get_bus_effect(sfx, 0) is AudioEffectCompressor)
+
+
+# What the engine's compressor does to a steady level: it counts the overshoot 2.08 times.
+func _pressed(db: float, comp: Dictionary) -> float:
+	return db - 2.08136898 * maxf(0.0, db - float(comp["threshold_db"])) * (1.0 - 1.0 / float(comp["ratio"]))
+
+
+# The player's hard hit and every warning reach the music's level: the effects bus may soften, never turn a louder sound into a quieter one.
+func _loud_stays_loud() -> void:
+	var wrong := range(-24, 6).filter(func(db): return _pressed(db + 1.0, MixRows.SFX_COMP) <= _pressed(db, MixRows.SFX_COMP) + 0.25)
+	_check("a louder effect comes out louder", wrong.is_empty(), str(wrong))
+	var weak: Array = SfxBank.DANGER_SOUNDS.filter(func(id): return SfxBank.trim_db(id) - float(SfxBank.TRIM_DB.get(id, -8.0)) + float(MixRows.BUS_DB["SFX"]) < -6.0)
+	_check("a quiet warning is as loud as on a bus at -6 dB", weak.is_empty(), str(weak))
+	var audio = _game.presentation.audio
+	audio.sound_ready = true
+	var level := {}
+	for strength: float in [0.8, 1.0]:
+		audio.clear_sound_gap()
+		audio.cue_log.clear()
+		_game.ctx.events.slammed.emit(Vector3.ZERO, strength, 1.0)
+		for id in ["core_slam", "womp", "smash_crack"]:
+			var rows: Array = audio.cue_log.filter(func(c): return c[1] == id and c[2] == "now")
+			_check("a slam of %.1f sounds as %s" % [strength, id], rows.size() == 1, str(rows))
+			if rows.size() == 1:
+				level[[strength, id]] = float(rows[0][5])
+	var plain: float = SfxBank.trim_db("core_slam") + audio.PRIORITY_DB[Rows.priority("slammed")]
+	_check("the hardest slam stands 4 dB above its row", absf(level.get([1.0, "core_slam"], 0.0) - plain - 4.0) < 0.01, "%s over %.1f" % [level, plain])
+	for sounding: bool in [true, false]:
+		_check("the armour's answer steps back for the slam, already sounding %s" % sounding, audio.room_offset_of("armor_gives", sounding) == -4.0 and audio.room_offset_of("armor_holds", sounding) == -4.0)
+	_check("nothing else steps back for a slam", audio.room_offset_of("hit_thwack") == 0.0 and audio.room_offset_of("threat_hum") == 0.0)
+	audio.reset_room_for_tests()
+	_check("a harder slam is louder in each of its sounds", ["core_slam", "womp", "smash_crack"].all(func(id): return level.get([1.0, id], -99.0) > level.get([0.8, id], 99.0)), str(level))
 
 
 func _states() -> void:
@@ -220,6 +255,8 @@ func _whoosh_room() -> void:
 	_check("the hit logs the restore of the ducked tear", restores.size() == 1 and restores[0][1] == "threat_tear" and float(restores[0][5]) == 0.0, str(restores))
 	audio._room_until_ms = 0
 	audio._tend_room()
+	_blasts(audio)
+	_blow_taken(audio)
 	# Whoosh then whoosh: a tear that started at full level between the two is ducked by the second,
 	# and both are given back when the new hold ends, through the real _tend_room.
 	for id in audio._voice_db.keys():
@@ -243,6 +280,41 @@ func _whoosh_room() -> void:
 	_wait_tear = tear
 	_wait_player = player
 	audio._tend_room()
+
+
+# A bomb's blast turns through its takes, and what is left of it steps back for the reactor's single tick.
+func _blasts(audio) -> void:
+	audio.reset_room_for_tests()
+	audio.cue_log.clear()
+	for i in 6:
+		_game.ctx.events.sticky_detonated.emit(Vector3.ZERO, false)
+	var takes: Array = audio.cue_log.filter(func(c): return c[0] == "sticky_detonated" and c[2] == "now").map(func(c): return c[1])
+	_check("a blast never sounds like the one before it", takes.size() == 6 and takes.slice(0, 3) == audio.BLASTS and takes.slice(3) == audio.BLASTS, str(takes))
+	_check("every take of the blast is a file of its own", audio.BLASTS.all(func(id): return SfxBank.plays_own(id) and SfxBank.stream(id) != null)
+		and audio.BLASTS.map(func(id): return SfxBank.FILE_SOUNDS[id]).all(func(path): return SfxBank.FILE_SOUNDS.values().count(path) == 1), str(audio.BLASTS))
+	_check("a carpet of bombs keeps three blasts at most", audio.BLASTS.all(func(id): return MixRows.VOICE_LIMIT.get(id) == 1))
+	audio.play("vent_charging")
+	var room := float(MixRows.MAKE_ROOM["reactor_tick"]["db"])
+	var ducked: Array = audio.cue_log.filter(func(c): return c[2] == "duck").map(func(c): return [c[1], float(c[5])])
+	_check("the blast's tail steps back for the reactor's tick", audio.BLASTS.all(func(id): return [id, room] in ducked) and ducked.all(func(d): return d[0] in audio.BLASTS), str(ducked))
+	_check("a blast that starts with the tick keeps its attack", audio.BLASTS.all(func(id): return audio.room_offset_of(id, false) == 0.0) and audio.room_offset_of("hurt") == 0.0)
+	audio.reset_room_for_tests()
+
+
+# A hard blow the ball takes is dull and close, and the hit's own crack does not turn it down.
+func _blow_taken(audio) -> void:
+	audio.reset_room_for_tests()
+	audio.cue_log.clear()
+	for i in 3:
+		audio.clear_sound_gap()
+		_game.ctx.events.player_blow.emit({"amount": 20.0, "lost": 20.0, "source": "test", "from": Vector3.INF, "side": Vector3.INF, "by": null,
+			"attack": "", "marked": i < 2, "shove": Vector3.ZERO, "frame": Engine.get_physics_frames()})
+	var takes: Array = audio.cue_log.filter(func(c): return c[0] == "player_blow" and c[2] == "now").map(func(c): return c[1])
+	_check("a marked blow sounds, never twice the same, and another one does not", takes == audio.BLOWS_TAKEN, str(takes))
+	audio.play("player_hit")
+	_check("the hit turns an ordinary sound down but not its own blow", audio.room_offset_of("hit_thwack") < 0.0
+		and audio.BLOWS_TAKEN.all(func(id): return audio.room_offset_of(id) == 0.0))
+	audio.reset_room_for_tests()
 
 
 var _wait_tear := -2

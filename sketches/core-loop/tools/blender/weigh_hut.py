@@ -7,7 +7,7 @@ Writes <out>.glb and beside it <out>_{c,n,m}.png. One texture, one material `wei
 Metres, standing on the ground in the middle of the hut: +Y out of the door, +Z up, +X to the right of who looks out.
 The hut is turned TURN degrees from square to the road, its face toward the ball that comes; plate and dial are placed by the road.
 Nodes: Hut, Plate, Arm (turns about its own X, 0 is level toward the road), Counter, Rider and Pebble1 (the weigher's
-bones move them: tools/blender/pilots/brindle_moves.py), Pebble2, Pebble3, and the empties SlateNow, SlateLast, Stand, PlateMiddle.
+bones move them: tools/blender/pilots/brindle_moves.py), Ink, and the empties SlateNow, SlateLast, Stand, PlateMiddle.
 """
 import math
 import os
@@ -42,9 +42,9 @@ REST_DEG, FULL_DEG = -48.0, 62.0
 DESK = v3((-0.75, 3.30, 0.0))  # the tall desk he works at; he stands behind it, back to the wall
 DESK_TOP = 0.88
 
-BRICK, LIME, ROOF, WOOD, PAINT, IRON, CAST, DARK, STONE, BRASS, SLATE, PAPER, PALE, PEBBLE, GLASS, FLAME = range(1, 17)
-HUT, PLATE, ARM, COUNTER, RIDER, P1, P2, P3, LAMP, FIRE = range(10)
-NODES = {HUT: "Hut", PLATE: "Plate", ARM: "Arm", COUNTER: "Counter", RIDER: "Rider", P1: "Pebble1", P2: "Pebble2", P3: "Pebble3", LAMP: "LampGlass", FIRE: "LampFlame"}
+BRICK, LIME, ROOF, WOOD, PAINT, IRON, CAST, DARK, STONE, BRASS, SLATE, PAPER, PALE, PEBBLE, GLASS, FLAME, ROOM = range(1, 18)
+HUT, PLATE, ARM, COUNTER, RIDER, P1, INK, LAMP, FIRE = range(9)
+NODES = {HUT: "Hut", PLATE: "Plate", ARM: "Arm", COUNTER: "Counter", RIDER: "Rider", P1: "Pebble1", INK: "Ink", LAMP: "LampGlass", FIRE: "LampFlame"}
 parts = []
 for o in list(bpy.data.objects):  # the start scene
     bpy.data.objects.remove(o)
@@ -129,7 +129,7 @@ def wall(corner, along, wide, holes, part, gable=False, cell=0.30):
     for x0, x1, z0, z1 in holes:
         mid = v3(corner) + u * (x0 + x1) / 2 + up * (z0 + z1) / 2 + inward * 0.27
         size = np.abs(u) * (x1 - x0 + 0.1) + up * (z1 - z0 + 0.1) + np.abs(inward) * 0.04
-        block(mid, size, DARK, bevel=0, cell=9)
+        block(mid, size, ROOM, FIRE, bevel=0, cell=9)  # the room behind it, painted with its own light
     return keep(ob, part)
 
 
@@ -137,10 +137,12 @@ def wall(corner, along, wide, holes, part, gable=False, cell=0.30):
 
 x0, y0 = -LONG / 2, -DEEP / 2
 DOOR, WINDOW, SIDE = (2.95, 3.80, 0.12, 2.02), (0.75, 2.25, 0.98, 1.92), (0.95, 1.85, 1.00, 1.90)
+KITCHEN, BACK = (1.10, 2.00, 1.00, 1.90), (2.70, 3.30, 1.15, 1.75)  # for who comes up the road from below, and from the rocks
+INSIDE = v3((1.45, -0.25, 1.62))  # the lamp in the room
 wall((-x0, -y0, 0), (-1, 0, 0), LONG, [(LONG - DOOR[1], LONG - DOOR[0], *DOOR[2:]), (LONG - WINDOW[1], LONG - WINDOW[0], *WINDOW[2:])], LIME)
-wall((x0, y0, 0), (1, 0, 0), LONG, [], LIME)
+wall((x0, y0, 0), (1, 0, 0), LONG, [BACK], LIME)
 wall((x0, -y0, 0), (0, -1, 0), DEEP, [SIDE], LIME, gable=True)
-wall((-x0, y0, 0), (0, 1, 0), DEEP, [], LIME, gable=True)
+wall((-x0, y0, 0), (0, 1, 0), DEEP, [KITCHEN], LIME, gable=True)
 block((0, 0, 0.06), (LONG + 0.16, DEEP + 0.16, 0.24), STONE, bevel=0.02, cell=0.5)
 
 front = -y0
@@ -165,6 +167,8 @@ def opening(mid, wide, z0, z1, way, bars):
 
 opening((x0 + sum(WINDOW[:2]) / 2, front, 0), WINDOW[1] - WINDOW[0], *WINDOW[2:], (0, 1, 0), 4)
 opening((x0, front - sum(SIDE[:2]) / 2, 0), SIDE[1] - SIDE[0], *SIDE[2:], (-1, 0, 0), 2)
+opening((-x0, y0 + sum(KITCHEN[:2]) / 2, 0), KITCHEN[1] - KITCHEN[0], *KITCHEN[2:], (1, 0, 0), 2)
+opening((x0 + sum(BACK[:2]) / 2, y0, 0), BACK[1] - BACK[0], *BACK[2:], (0, -1, 0), 0)
 door_x = x0 + sum(DOOR[:2]) / 2
 opening((door_x, front, 0), DOOR[1] - DOOR[0], DOOR[2], DOOR[3], (0, 1, 0), 0)
 # A stable door: the lower leaf shut, the upper one hooked back against the wall.
@@ -356,7 +360,11 @@ for i, (at, r) in enumerate(stones):
     bpy.context.scene.collection.objects.link(ob)
     p = clay.points(me)
     clay.put(me, p * v3(r) * (0.85 + 0.3 * noise(p + i * 3.1, 0.9))[:, None] + at)
-    keep(ob, PEBBLE, P1 + i)
+    keep(ob, PEBBLE, HUT if i else P1)
+# The ink pot, right at the front edge until a fight comes near.
+POT = D + v3((0.46, 0.195, DESK_TOP))
+keep(body.lathe("pot", POT, (0, 0, 1), [(0.0, 0.0), (0.050, 0.0), (0.056, 0.010), (0.056, 0.046), (0.030, 0.060), (0.030, 0.074), (0.038, 0.080), (0.036, 0.086), (0.024, 0.086)], 14), PALE, INK)
+keep(body.lathe("ink", POT + v3((0, 0, 0.080)), (0, 0, 1), [(0.0, 0.0), (0.030, 0.0)], 14), DARK, INK)
 
 # ---------------------------------------------------------------- light and paint
 
@@ -380,6 +388,8 @@ big[np.isin(part, (DARK,))] = 0.15
 big[(nor[:, 2] < -0.5) | ((nor[:, 1] < -0.9) & (part == LIME))] = 0.45  # undersides and the back wall
 big[(length(mid * v3((1, 1, 0)) - D * v3((1, 1, 0))) < 0.8) & (mid[:, 2] > 0.7) & (mid[:, 1] > 2.9)] = 2.4  # what he works with
 big[(part == SLATE) | (part == PALE)] = 0.8
+big[node == INK] = 2.0
+big[part == ROOM] = 0.5
 ALL.data.attributes.new("big", "FLOAT", "FACE").data.foreach_set("value", big)
 body.unwrap(ALL, 0.002, 60, "big")
 vp, vn = clay.points(ALL.data), clay.normals(ALL.data)
@@ -449,6 +459,17 @@ bed = lay(lay(flat("3a2f29"), srgb("704327"), ramp(grime, 0.38, 0.62)), srgb("9c
 shine = stud * (0.35 + 0.65 * track)
 paint((CAST,), lay(lay(bed, srgb("5b4a3e"), stud * 0.7), srgb("a39a90"), shine * 0.8), 0.80 - 0.42 * shine, 0.75 * shine)
 paint((DARK,), flat("0d0c0b"), 0.35)
+# The room: warm near its lamp and dark at the far end, so the window behind him stays quiet. In the gable a shelf, jars, a kettle and a curtain.
+near = np.clip(1.5 / (1 + (length(p - INSIDE) / 0.80) ** 2) ** 1.6 * (0.85 + 0.3 * grime), 0, 1)
+room = lay(lay(flat("0d0a08"), srgb("8a5a2c"), ramp(near, 0.03, 0.60)), srgb("ffc06a"), ramp(near, 0.15, 0.9))
+sy, sz = p[:, 1], p[:, 2]
+box = lambda y0_, y1_, z0_, z1_: (sy > y0_) & (sy < y1_) & (sz > z0_) & (sz < z1_)
+things = box(-0.6, 0.6, 1.300, 1.325) | box(-0.33, -0.22, 1.32, 1.47) | box(-0.18, -0.09, 1.32, 1.42) | box(-0.05, 0.04, 1.32, 1.50) | (((sy - 0.22) / 0.115) ** 2 + ((sz - 1.40) / 0.085) ** 2 < 1) | box(0.20, 0.24, 1.46, 1.52)
+cloth = np.abs(sy + 0.05) > 0.47 - 0.24 * ramp(sz, 1.30, 1.85)
+in_gable = p[:, 0] > 1.75
+room = lay(room, srgb("4a2a14"), things * in_gable * 0.92)
+room = lay(room, srgb("b98a4a") * (0.55 + 0.45 * (np.mod(sy, 0.055) < 0.03))[:, None], cloth * in_gable * 0.85)
+paint((ROOM,), room, 0.9)
 paint((GLASS,), flat("ffcf8a"), 0.15)
 paint((FLAME,), lay(flat("ff8a2a"), srgb("ffd27a"), ramp(p[:, 2], LIGHT[2] + 0.02, LIGHT[2] - 0.045)), 0.9)
 paint((BRASS,), lay(flat("a9803a"), srgb("4f4a2c"), ramp(fine * 0.6 + grime * 0.4, 0.5, 0.7) * 0.6), 0.34 + 0.2 * fine, 0.9)
@@ -462,7 +483,7 @@ dusty = ramp(n[:, 2], 0.45, 0.95) * ramp(grime, 0.30, 0.65) * 0.55 * ~S(PAPER, B
 col = lay(col, srgb("a8714b"), np.clip(dusty, 0, 0.8))
 met *= 1 - np.clip(dusty * 1.4, 0, 1)
 rgh = np.clip(rgh + dusty * 0.2, 0.05, 1)
-col *= np.where(S(FLAME, GLASS), 1.0, 0.42 + 0.58 * ao)[:, None]
+col *= np.where(S(FLAME, GLASS, ROOM), 1.0, 0.42 + 0.58 * ao)[:, None]
 
 
 def height(q_, m):
@@ -486,7 +507,7 @@ print("HUT painted")
 # ---------------------------------------------------------------- one mesh for each thing that moves
 
 body.slot(ALL, "weigh_hut")
-FRAMES = {ARM: (PIVOT, yaw), COUNTER: (PIN, None), RIDER: (RID, None), P1: (stones[0][0], None), P2: (stones[1][0], None), P3: (stones[2][0], None), PLATE: (on_road(PX, PY, 0), ROAD)}
+FRAMES = {ARM: (PIVOT, yaw), COUNTER: (PIN, None), RIDER: (RID, None), P1: (stones[0][0], None), INK: (POT, None), PLATE: (on_road(PX, PY, 0), ROAD)}
 for key, name in NODES.items():
     ob = ALL.copy()
     ob.data = ALL.data.copy()

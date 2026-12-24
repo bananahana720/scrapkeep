@@ -28,7 +28,7 @@ static func surface(art: Dictionary) -> StandardMaterial3D:
 	return mat
 
 
-# Paints every mesh of the model. Of a lantern, LampFlame burns in its own painted colour and LampGlass is seen through.
+# Paints every mesh of the model. LampFlame, if it has one, burns in its own painted colour and LampGlass is seen through.
 static func dress(model: Node3D, art: Dictionary, view_end_m: float) -> void:
 	var mat := surface(art)
 	for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
@@ -40,6 +40,8 @@ static func dress(model: Node3D, art: Dictionary, view_end_m: float) -> void:
 
 
 static func _light_up(view: MeshInstance3D, mat: Material) -> void:
+	if view == null:
+		return
 	view.material_override = mat
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 

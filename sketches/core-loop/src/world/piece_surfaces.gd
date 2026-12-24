@@ -5,16 +5,26 @@ extends RefCounted
 
 static var _material_for := Callable()
 static var _visual_builder := Callable()
+static var _pending: Array[WeakRef] = []
 
 
 static func reset_for_tests() -> void:
 	_material_for = Callable()
 	_visual_builder = Callable()
+	_pending.clear()
 
 
 # material_for(name: String) -> Material, or null for a name it does not know.
 static func set_material_for(material_for: Callable) -> void:
 	_material_for = material_for
+	if not _material_for.is_valid() or _pending.is_empty():
+		return
+	var queued := _pending.duplicate()
+	_pending.clear()
+	for ref: WeakRef in queued:
+		var node: Variant = ref.get_ref()
+		if node is Node and is_instance_valid(node):
+			dress(node as Node)
 
 
 # visual_builder(row: Dictionary) -> Node3D, or null when no visual applies.
@@ -32,6 +42,7 @@ static func named(surface: String) -> Material:
 
 static func dress(root: Node) -> void:
 	if not _material_for.is_valid():
+		_pending.append(weakref(root))
 		return
 	for view: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		for s in view.mesh.get_surface_count():

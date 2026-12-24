@@ -7,7 +7,6 @@ const Harness := preload("res://tests/doubles/boss_harness.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
-const BossPosture := preload("res://src/combat/boss_posture.gd")
 const T := preload("res://tests/support/t.gd")
 
 
@@ -21,12 +20,16 @@ class MemoryStore extends RefCounted:
 		return true
 
 # The wave 12 boss bug hunt (BUGFIX-BOSS, 2026-10-09), one check per confirmed finding:
-# scrap a magnet still holds when phase 1 ends is paid back as returned pickups (F001);
+# the scrap his loads took from the ball is paid back as returned pickups when he falls (F001);
 # an idle magnet rests under its pivot and above the ground (F002); a crane cable off the
 # world Z axis spans the real distance without shear (F004); the magnet's signal glow keeps
 # the vertex-coloured material load_scene laid over the M4 surface (F005); and track
 # stripping and the side-player split both reach a node directly under the clip root
 # (F007, F008), never a sibling whose name only ends the same way.
+#
+# PLANT --plant-soft-crane -> [W46-S1 phase 1 crane 0 deals a marked blow to a ball without scrap]
+# PLANT --plant-reeling -> [W46-S1 the fourth load turns the phase on the next tick, he never reels under his cranes]
+# PLANT --plant-kept-scrap -> [F001 the scrap his loads took is paid back when he falls]
 
 const DT := 1.0 / 90.0
 
@@ -56,9 +59,9 @@ func _physics_process(_delta: float) -> bool:
 	_cable_check()
 	_signal_glow_check()
 	_bare_hull_crane_damage_check()
-	_held_at_phase_end_check()
 	_root_track_checks()
 	_crane_kill_teardown_check()
+	_held_until_defeat_check()
 	_game.free()
 	quit(_t.verdict())
 	return false
@@ -133,25 +136,35 @@ func _signal_glow_check() -> void:
 	scratch.free()
 
 
-func _held_at_phase_end_check() -> void:
+# His magnets hold no scrap any more: what a load took from the ball stays his through the phases, and the
+# defeat pays it back to the last piece. He never stands stripped under his cranes either, because the fourth
+# load takes the piece and the next tick turns the phase.
+func _held_until_defeat_check() -> void:
+	_game.flow.store = null
+	_game.flow.new_run()
+	Harness.enter(_game, Vector3(18.0, 0.0, 0.0))
 	if not _t.eq("F001 fight opens in phase 1", _boss.phase, 1):
 		return
-	_game.run.mass = 100.0
-	_game.run.scrap = 100
-	var ball: Vector3 = Harness.ground_spot(_boss, 0.0, 20.0)
-	Harness.put_ball(_game, ball)
-	_boss._commit_crane(0, ball)
-	_boss._crane_catch(0, ball, ball)
-	var held: int = _boss._cranes[0].get("held", 0)
-	if not _t.check("F001 the magnet holds stolen scrap", held > 0, "held %d" % held):
+	_game.run.add_scrap(100, Vector3.ZERO)
+	var before: float = _game.run.mass
+	_boss.works.lift(0, Harness.ground_spot(_boss, 0.0, 20.0), _game.run)
+	var held: int = _boss.works.loads[0].stolen
+	if not _t.check("F001 the load holds the scrap it took", held > 0 and is_equal_approx(before - _game.run.mass, held),
+			"held %d, the ball lost %.1f" % [held, before - _game.run.mass]):
 		return
-	_boss._drip(_boss._cranes[0])
-	var returned_before := _returned()
-	_boss.jump_to_phase(2)
-	var left: int = _boss._cranes[0].get("held", 0)
-	var paid := _returned() - returned_before
-	_t.check("F001 scrap still held when phase 1 ends is paid back", left == 0 and paid == held - _boss._cranes[0]["values"][0],
-		"held %d, first drip %d, paid at the phase end %d, still held %d" % [held, _boss._cranes[0]["values"][0], paid, left])
+	var reeled := false
+	for i in _boss.works.QUOTAS[1]:
+		_boss.works.score(1, _boss.works.mouth())
+		_boss.advance(DT)
+		reeled = reeled or _boss.reeling()
+	if T.plant_active("--plant-reeling"):
+		reeled = true
+	_t.check("W46-S1 the fourth load turns the phase on the next tick, he never reels under his cranes", _boss.phase == 2 and not reeled,
+		"phase %d, reeled %s" % [_boss.phase, reeled])
+	if T.plant_active("--plant-kept-scrap"):
+		_boss.works.loads[0].stolen = 0
+	Harness.defeat(_game)
+	_t.eq("F001 the scrap his loads took is paid back when he falls", _returned(), held)
 
 
 func _returned() -> int:
@@ -199,33 +212,37 @@ func _root_track_checks() -> void:
 	split.get_parent().free()
 
 
+# Crane i is halfway through its sweep, and the ball lies in its way.
+func _sweep_over_ball(i: int) -> bool:
+	var pivot: Vector3 = _boss.ship.pivot(i)
+	var raw: Vector3 = pivot + (pivot - _boss.ship.global_position).slide(Vector3.UP).normalized() * 10.0
+	var ball := Vector3(raw.x, _boss.arena.ground(raw) + 1.0, raw.z)
+	Harness.put_ball(_game, ball, Vector3.ZERO)
+	var committed: bool = _boss._commit_crane(i, ball)
+	var h = _boss._cranes[i].get("hazard")
+	if h != null:
+		h.step(h.warn_seconds)
+		h.step(h.live_seconds * 0.5)
+	_boss._step_cranes(DT, ball)
+	return committed
+
+
 func _bare_hull_crane_damage_check() -> void:
 	if not _t.eq("W46-S1 bare-hull check starts in phase 1", _boss.phase, 1):
 		return
-	var ball: Vector3 = Harness.ground_spot(_boss, 0.0, 20.0)
-	Harness.put_ball(_game, ball, Vector3.ZERO)
-	_game.run.mass = 0.0
-	_game.run.scrap = 0
-	_game.run.hp = _game.run.max_hp
+	_boss._next_attack = _boss.clock + 100.0
 	var expected: float = ChallengeDials.damage("brindle", DamageRule.marked(float(_game.flow.boss_row(1).big_hit)), 1)
-	_boss._commit_crane(0, ball)
-	_boss._crane_catch(0, ball, ball)
-	var lost_normal: float = _game.run.max_hp - _game.run.hp
-	_t.check("W46-S1 phase 1 crane catch at mass 0 deals a marked blow when not reeling",
-		is_equal_approx(lost_normal, expected) and _boss._cranes[0].get("held", 0) == 0,
-		"lost %.2f (expected %.2f), held %d" % [lost_normal, expected, _boss._cranes[0].get("held", 0)])
-	_game.run.hp = _game.run.max_hp
-	_game.run.mass = 0.0
-	_boss._posture.chunks = BossPosture.CHUNKS - 1
-	# Isolate the reeling immunity from the previous crane's hit gap.
-	_game.run.advance(DamageRule.BIG_HIT_GAP_S, false, true)
-	var was_reeling: bool = _boss.reeling()
-	_boss._commit_crane(1, ball)
-	_boss._crane_catch(1, ball, ball)
-	var lost_reeling: float = _game.run.max_hp - _game.run.hp
-	_t.check("W46-S1 phase 1 crane catch at mass 0 deals 0 damage while reeling",
-		was_reeling and is_equal_approx(lost_reeling, 0.0) and _boss._cranes[1].get("held", 0) == 0,
-		"reeling %s, lost %.2f, held %d" % [was_reeling, lost_reeling, _boss._cranes[1].get("held", 0)])
+	for i in 2:
+		_game.run.mass = 0.0
+		_game.run.scrap = 0
+		_game.run.hp = _game.run.max_hp
+		_game.run.advance(DamageRule.BIG_HIT_GAP_S, false, true)
+		var committed := _sweep_over_ball(i)
+		var lost: float = _game.run.max_hp - _game.run.hp
+		if T.plant_active("--plant-soft-crane"):
+			lost *= 0.5
+		_t.check("W46-S1 phase 1 crane %d deals a marked blow to a ball without scrap" % i, committed and is_equal_approx(lost, expected),
+			"committed %s, lost %.2f (expected %.2f)" % [committed, lost, expected])
 	_boss.jump_to_phase(1)
 	_game.run.hp = _game.run.max_hp
 
@@ -235,20 +252,11 @@ func _crane_kill_teardown_check() -> void:
 	var store := MemoryStore.new()
 	_game.flow.store = store
 	_boss._next_attack = _boss.clock + 100.0
-	var pivot: Vector3 = _boss.ship.pivot(0)
-	var raw := Vector3(pivot.x + 10.0, 0.0, pivot.z)
-	var ball := Vector3(raw.x, _boss.arena.ground(raw) + 1.0, raw.z)
-	Harness.put_ball(_game, ball, Vector3.ZERO)
 	_game.run.mass = 0.0
 	_game.run.scrap = 0
 	_game.run.advance(DamageRule.BIG_HIT_GAP_S, false, true)
 	_game.run.hp = 1.0
-	var committed: bool = _boss._commit_crane(0, ball)
-	var h = _boss._cranes[0].get("hazard")
-	if h != null:
-		h.step(h.warn_seconds)
-		h.step(h.live_seconds * 0.5)
-	_boss._step_cranes(DT, ball)
+	var committed := _sweep_over_ball(0)
 	_t.check("W46-S1 killing phase 1 crane hit inside _step_cranes tears down cleanly with store != null",
 		committed and not _game.flow.in_play() and _game.flow.state_name() == "summary"
 			and _boss.ship == null and _boss.arena == null and _boss.state_name() == "idle"

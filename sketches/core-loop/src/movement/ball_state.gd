@@ -2,6 +2,7 @@ extends RefCounted
 
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const MAX_SLOPE_DOT := 0.45
+const SWING_FADE_S := 0.15
 
 var velocity := Vector3.ZERO
 var grounded := false
@@ -17,6 +18,18 @@ var cruise_boost := 1.0
 var steer_boost := 1.0
 var grip_hold := 0.0
 var carving := false
+# How much a tight rope on something that does not give swings the ball: 0 not at all, 1 fully.
+var swing := 0.0
+
+
+# A fresh catch takes the ball over at once: every moment of steering left there costs the swing its speed.
+func swing_from_catch() -> void:
+	swing = 1.0
+
+
+# The hook says on every tick whether the rope swings the ball. The change takes SWING_FADE_S either way.
+func swing_on_rope(swings: bool, delta: float) -> void:
+	swing = move_toward(swing, 1.0 if swings else 0.0, delta / SWING_FADE_S)
 
 
 func on_floor() -> bool:
@@ -58,3 +71,4 @@ func reset() -> void:
 	steer_boost = 1.0
 	grip_hold = 0.0
 	carving = false
+	swing = 0.0

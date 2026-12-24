@@ -1,0 +1,5 @@
+oak_wood.png and pine_wood.png are downsampled (512x512) from repository textures
+assets/textures/pbr/w2_timber_beam_albedo.png and assets/textures/pbr/w1_timber_beam_albedo.png,
+derived from Poly Haven CC0 1.0 Universal textures (old_planks_02, wood_planks_grey, rough_wood,
+weathered_brown_planks). See assets/textures/pbr/materials.LICENSE.txt.
+oak_end_grain.png is generated procedurally.

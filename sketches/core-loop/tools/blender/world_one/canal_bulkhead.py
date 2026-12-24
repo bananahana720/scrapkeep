@@ -1,6 +1,6 @@
 """The steel bulkhead across the rock slot, and the plank walk that leads to it.
 
-slot_bulkhead          10 x 8: riveted iron plate on five beams between two posts, rust opening it
+slot_bulkhead          10 x 8: patched, rusted iron gate in six cracked panels with open daylight gaps
 slot_bulkhead_broken   the posts and sill, which stay, and six torn panels
 slot_plank             6 long x 1.2: one thick plank with iron-strapped ends (the walk takes five)
 slot_plank_snap        the same plank in two splintered halves
@@ -19,10 +19,30 @@ from _canal_common import V, g, kit, mix, noise, shade  # noqa: E402
 
 RECIPE = "canal_bulkhead.py"
 HAZARD_YELLOW = "d8a93a"
-# Panel joints: the torn pieces and the whole plate share them.
+TORN_LIP = "ded4c2"
+# Panel joints: the torn pieces and the whole gate share them.
 XS = [-4.5, -1.6, 1.7, 4.5]
 YS = [0.25, 3.9, 7.75]
 BEAMS = [0.55, 2.35, 4.15, 5.95, 7.55]
+
+# High-contrast mismatched sheet colours so the patched gate reads clearly at 100 m.
+PANEL_COLORS = {
+    (0, 0): "5c4438",  # deep oxidized iron-brown
+    (1, 0): "b3a38c",  # pale weathered steel-tan
+    (2, 0): "9e5433",  # heavy rust-orange
+    (0, 1): "4f4741",  # dark soot-slate
+    (1, 1): "855e49",  # rusted warm brown
+    (2, 1): "b9ab94",  # bleached replacement sheet
+}
+
+# Bolted repair patch plates: (panel_i, panel_j, x0, y0, x1, y1, color, thickness).
+PATCHES = [
+    (0, 0, -4.15, 1.15, -2.55, 3.05, "a89882", 0.07),
+    (1, 0, -0.75, 0.95, 0.65, 2.15, "8e4729", 0.08),
+    (2, 0, 2.25, 1.55, 3.95, 3.15, "4a423d", 0.075),
+    (0, 1, -3.95, 4.85, -2.35, 6.45, "a45634", 0.08),
+    (2, 1, 2.15, 4.75, 3.85, 6.15, "5c524a", 0.07),
+]
 
 
 def joint(x, y):
@@ -37,51 +57,122 @@ def along(a, b, steps=5):
            [a[1] + (b[1] - a[1]) * i / steps for i in range(steps + 1)]
 
 
-def outline(i, j):
-    """The panel's edge, counter-clockwise as seen from -z (so +x runs to the viewer's left)."""
+def outline(i, j, open_gaps=True):
+    """The panel's edge, counter-clockwise as seen from -z (so +x runs to the viewer's left).
+    Interior edges pull inward to leave real jagged daylight cracks through the gate."""
     x0, x1, y0, y1 = XS[i], XS[i + 1], YS[j], YS[j + 1]
+    cx, cy = (x0 + x1) * 0.5, (y0 + y1) * 0.5
 
     def side(p, q):
         xs, ys = along(p, q)
         return [joint(x, y) for x, y in zip(xs, ys)][:-1]
 
-    return side((x1, y0), (x0, y0)) + side((x0, y0), (x0, y1)) + side((x0, y1), (x1, y1)) + side((x1, y1), (x1, y0))
+    pts = side((x1, y0), (x0, y0)) + side((x0, y0), (x0, y1)) + side((x0, y1), (x1, y1)) + side((x1, y1), (x1, y0))
+    if not open_gaps:
+        return pts
+
+    inset_pts = []
+    for k, (px, py) in enumerate(pts):
+        on_outer_x = abs(px - XS[0]) < 1e-4 or abs(px - XS[-1]) < 1e-4
+        on_outer_y = abs(py - YS[0]) < 1e-4 or abs(py - YS[-1]) < 1e-4
+        nx, ny = px, py
+        if not on_outer_x:
+            # Widen the vertical seams so daylight slices cleanly through the gate even at 100 m.
+            near_left = abs(px - x0) < 0.7
+            near_right = abs(px - x1) < 0.7
+            if near_left or near_right:
+                sgn = 1.0 if px < cx else -1.0
+                # Bold jagged daylight fissures along both interior vertical joints (~0.45-0.75 m wide).
+                is_center_seam = abs(px - XS[1]) < 0.65 or abs(px - XS[2]) < 0.65
+                bite = 0.24 + 0.16 * noise("gx", i, j, k) if is_center_seam else 0.16 + 0.10 * noise("gx", i, j, k)
+                nx = px + sgn * bite
+        if not on_outer_y:
+            near_bot = abs(py - y0) < 0.7
+            near_top = abs(py - y1) < 0.7
+            if near_bot or near_top:
+                sgn = 1.0 if py < cy else -1.0
+                bite = 0.18 + 0.14 * noise("gy", i, j, k)
+                ny = py + sgn * bite
+        inset_pts.append((nx, ny))
+    return inset_pts
 
 
-def plate(b, points, key):
+def plate(b, points, color):
     """A 22 cm steel plate with that outline."""
     front = [V(x, y, -0.02) for x, y in points]
     back = [V(x, y, 0.2) for x, y in points]
-    faces = b.poly_solid("sluice_iron", front, back, c.PLATE_DARK)
+    faces = b.poly_solid("sluice_iron", front, back, color)
     c.solid(b, faces)
 
 
-def beam(b, x0, x1, y, key):
+def beam(b, x0, x1, y, key, edge_color=c.IRON_EDGE):
     """A stiffener across the face: web and flange, the flange paler, rivets along it."""
+    if x1 - x0 < 0.35:
+        return
     c.slab(b, "sluice_iron", (x0, y - 0.09, -0.24), (x1, y + 0.09, 0.0), c.PLATE_DARK, chamfer=0.02)
-    c.slab(b, "sluice_iron", (x0, y - 0.24, -0.34), (x1, y + 0.24, -0.23), c.PLATE, chamfer=0.035, edge=c.IRON_EDGE)
+    c.slab(b, "sluice_iron", (x0, y - 0.22, -0.34), (x1, y + 0.22, -0.23), c.PLATE, chamfer=0.035, edge=edge_color)
     n = max(1, int((x1 - x0) / 0.55))
     for k in range(n):
         x = x0 + (x1 - x0) * (k + 0.5) / n
         run = None
-        if noise(key, "drip", k) > 0.6:
-            end = max(0.12, y - 0.5 - 0.4 * noise(key, "run", k))
-            run = [((x, y - 0.25, -0.024), 0.05), ((x, end, -0.024), 0.0)]
-        b.bolt("sluice_iron", (x, y, -0.34), (0, 0, -1), 0.075, c.IRON_EDGE, h=0.045, drip=run, drip_color=c.RUST)
+        if noise(key, "drip", k) > 0.52:
+            end = max(0.28, y - 0.55 - 0.55 * noise(key, "run", k))
+            run = [((x, y - 0.23, -0.026), 0.06), ((x, end, -0.026), 0.0)]
+        b.bolt("sluice_iron", (x, y, -0.34), (0, 0, -1), 0.075, edge_color, h=0.045, drip=run, drip_color=c.RUST)
 
 
-def split(b, x0, x1, y0, y1):
-    """Where the plate has started to go: a rusted tear and the bright lip beside it."""
-    pts = [(0.55, 1.35), (0.15, 1.95), (0.62, 2.62), (-0.05, 3.2), (0.3, 3.9), (-0.35, 4.55), (-0.05, 5.2)]
-    branches = [[pts[2], (1.45, 2.9), (1.9, 3.5)], [pts[4], (-0.8, 3.75), (-1.35, 4.1)]]
-    for k, path in enumerate([pts] + branches):
-        run = [V(x, y, -0.02) for x, y in path if x0 <= x <= x1 and y0 <= y <= y1]
-        if len(run) > 1:
-            c.stroke(b, "sluice_iron", run, 0.16 if not k else 0.09, (0, 0, -1), "5a2c1c", lift=0.014,
-                     key=("split", k))
-            # On flat paint: bare metal is what shows in the Dam's shade, and iron goes black there.
-            c.stroke(b, "flat_paint", [p + V(0.12, 0.02, 0) for p in run], 0.07 if not k else 0.045, (0, 0, -1),
-                     c.IRON_EDGE, lift=0.022, key=("lip", k))
+def panel_details(b, i, j, points):
+    """Repair patch plates, diagonal weld straps, rust crust and bright torn lips around open cracks."""
+    # Bolted overlapping scrap patch plates.
+    for pi, pj, x0, y0, x1, y1, col, thick in PATCHES:
+        if pi == i and pj == j:
+            z_front = -0.02 - thick
+            c.slab(b, "sluice_iron", (x0, y0, z_front), (x1, y1, -0.015), col, chamfer=0.022, edge=c.IRON_EDGE)
+            for bx in (x0 + 0.14, x1 - 0.14):
+                for by in (y0 + 0.16, y1 - 0.16):
+                    b.bolt("sluice_iron", (bx, by, z_front), (0, 0, -1), 0.065, TORN_LIP, h=0.04,
+                           drip=[((bx, by - 0.08, -0.024), 0.045), ((bx, max(y0 - 0.35, by - 0.55), -0.024), 0.0)]
+                           if by < (y0 + y1) * 0.7 else None, drip_color=c.RUST_DARK)
+
+    # Two vertical bolted iron splice straps tying the top-middle panel down onto the lower middle panel
+    # so the cracked gate reads as hanging together by weak mended iron (and never floats).
+    if (i, j) == (1, 1):
+        for sx in (-0.95, 1.05):
+            c.slab(b, "sluice_iron", (sx - 0.14, 3.25, -0.10), (sx + 0.14, 4.75, -0.015), c.RUST_DARK,
+                   chamfer=0.02, edge=c.IRON_EDGE)
+            for sy in (3.50, 4.45):
+                b.bolt("sluice_iron", (sx, sy, -0.10), (0, 0, -1), 0.06, TORN_LIP, h=0.04)
+
+    # Diagonal corroded angle-iron braces across outer panels, sitting proud over patches and under beams.
+    if (i, j) in ((0, 0), (2, 1)):
+        c.stroke(b, "sluice_iron", [(XS[i] + 0.35, YS[j] + 0.75, -0.02), (XS[i + 1] - 0.45, YS[j + 1] - 0.75, -0.02)],
+                 0.20, (0, 0, -1), c.PLATE_DARK, lift=0.105, key=("diag", i, j))
+        c.stroke(b, "flat_paint", [(XS[i] + 0.35, YS[j] + 0.85, -0.02), (XS[i + 1] - 0.45, YS[j + 1] - 0.65, -0.02)],
+                 0.06, (0, 0, -1), TORN_LIP, lift=0.12, key=("diaglip", i, j))
+    elif (i, j) in ((2, 0), (0, 1)):
+        c.stroke(b, "sluice_iron", [(XS[i] + 0.45, YS[j + 1] - 0.75, -0.02), (XS[i + 1] - 0.35, YS[j] + 0.75, -0.02)],
+                 0.20, (0, 0, -1), c.RUST_DARK, lift=0.105, key=("diag", i, j))
+        c.stroke(b, "flat_paint", [(XS[i] + 0.45, YS[j + 1] - 0.65, -0.02), (XS[i + 1] - 0.35, YS[j] + 0.85, -0.02)],
+                 0.06, (0, 0, -1), TORN_LIP, lift=0.12, key=("diaglip", i, j))
+
+    # Along every interior daylight-crack edge: rust band + bright freshly torn metal lip (both faces!).
+    cx, cy = (XS[i] + XS[i + 1]) * 0.5, (YS[j] + YS[j + 1]) * 0.5
+    for k, (p, q) in enumerate(zip(points, points[1:] + points[:1])):
+        outer_x = (abs(p[0] - XS[0]) < 1e-4 and abs(q[0] - XS[0]) < 1e-4) or \
+                  (abs(p[0] - XS[-1]) < 1e-4 and abs(q[0] - XS[-1]) < 1e-4)
+        outer_y = (abs(p[1] - YS[0]) < 1e-4 and abs(q[1] - YS[0]) < 1e-4) or \
+                  (abs(p[1] - YS[-1]) < 1e-4 and abs(q[1] - YS[-1]) < 1e-4)
+        if outer_x or outer_y:
+            continue
+        pull = 0.055
+        a_f = V(p[0] + (cx - p[0]) * pull, p[1] + (cy - p[1]) * pull, -0.02)
+        d_f = V(q[0] + (cx - q[0]) * pull, q[1] + (cy - q[1]) * pull, -0.02)
+        # Rust stain bordering the crack on the front face.
+        c.stroke(b, "sluice_iron", [a_f, d_f], 0.24, (0, 0, -1), "6e3018", lift=0.014, key=("rcrack", i, j, k))
+        # Bright torn steel edge right on the crack lip so it reads against dark shadow & daylight gaps at 100 m.
+        a_e = V(p[0] + (cx - p[0]) * 0.01, p[1] + (cy - p[1]) * 0.01, -0.02)
+        d_e = V(q[0] + (cx - q[0]) * 0.01, q[1] + (cy - q[1]) * 0.01, -0.02)
+        c.stroke(b, "flat_paint", [a_e, d_e], 0.095, (0, 0, -1), TORN_LIP, lift=0.026, key=("tornf", i, j, k))
 
 
 def frame(b, boxes):
@@ -90,6 +181,9 @@ def frame(b, boxes):
         x0, x1 = sorted((side * 4.45, side * 5.0))
         with boxes.around(b, "post_" + label):
             c.slab(b, "sluice_iron", (x0, 0.0, -0.42), (x1, 8.0, 0.38), c.PLATE, chamfer=0.05, edge=c.IRON_EDGE)
+        # Sturdy bolted corner cap gusset on the permanent jamb (stays inside 10 x 8 x 1.05 bounds).
+        gx0, gx1 = sorted((side * 4.18, side * 4.95))
+        c.slab(b, "sluice_iron", (gx0, 7.35, -0.36), (gx1, 7.98, 0.32), c.IRON_DARK, chamfer=0.03, edge=c.IRON_EDGE)
         for k in range(14):
             y = 0.45 + 0.55 * k
             b.bolt("sluice_iron", (side * 4.72, y, -0.42), (0, 0, -1), 0.1, c.IRON_EDGE, h=0.06,
@@ -103,8 +197,22 @@ def frame(b, boxes):
         c.slab(b, "sluice_iron", (-4.45, 0.0, -0.4), (4.45, 0.26, 0.34), c.IRON_DARK, chamfer=0.04, edge=c.IRON_EDGE)
         for k in range(15):
             x0 = -4.35 + 0.6 * k
-            c.stroke(b, "sluice_iron", [(x0, 0.04, -0.4), (x0 + 0.22, 0.22, -0.4)], 0.13, (0, 0, -1),
-                     HAZARD_YELLOW, key=("sill", k), wear=0.25)
+            c.stroke(b, "sluice_iron", [(x0, 0.08, -0.4), (x0 + 0.22, 0.21, -0.4)], 0.14, (0, 0, -1),
+                     HAZARD_YELLOW, key=("sill", k), wear=0.18)
+
+
+def build_panel_geometry(b, i, j):
+    points = outline(i, j, open_gaps=True)
+    plate(b, points, PANEL_COLORS[(i, j)])
+    lo_x = XS[i] + (0.04 if i == 0 else 0.32)
+    hi_x = XS[i + 1] - (0.04 if i == len(XS) - 2 else 0.32)
+    for m, y in enumerate(BEAMS):
+        if YS[j] + 0.22 < y < YS[j + 1] - 0.22:
+            # Beam stubs stop short of the open cracks so daylight cuts right across the stiffeners.
+            xl = lo_x + (0.28 * noise("end", i, j, m) if i > 0 else 0.0)
+            xr = hi_x - (0.28 * noise("end2", i, j, m) if i < len(XS) - 2 else 0.0)
+            beam(b, xl, xr, y, ("panel", i, j, m), edge_color=TORN_LIP if (i == 1 or m in (1, 2, 3)) else c.IRON_EDGE)
+    panel_details(b, i, j, points)
 
 
 def whole():
@@ -113,17 +221,14 @@ def whole():
     boxes = c.Boxes()
     frame(b, boxes)
     with boxes.around(b, "plate"):
-        c.slab(b, "sluice_iron", (XS[0], YS[0], -0.02), (XS[-1], YS[-1], 0.2), c.PLATE_DARK, chamfer=0.03)
-        for n, y in enumerate(BEAMS):
-            beam(b, XS[0], XS[-1], y, ("beam", n))
-    for x in (-2.4, 2.5):
-        c.slab(b, "sluice_iron", (x - 0.11, YS[0], -0.2), (x + 0.11, YS[-1], 0.0), c.PLATE, chamfer=0.025,
-               edge=c.IRON_EDGE)
-    split(b, XS[0], XS[-1], YS[0], YS[-1])
+        for j in range(len(YS) - 1):
+            for i in range(len(XS) - 1):
+                build_panel_geometry(b, i, j)
     b.done(parent=root)
     c.ship(root, "slot_bulkhead", "park_large", RECIPE,
-           "Riveted iron plate on five beams between two posts, sill with hazard paint, a rusted split with two "
-           "branches where it will give", "floor, middle; face towards -z (the slot's approach)", boxes)
+           "Six mismatched patched, rusted iron panels held by bolted jambs and hazard sill, with jagged open "
+           "daylight cracks and bright torn edges so it reads as breakable from 100 m",
+           "floor, middle; face towards -z (the slot's approach)", boxes)
 
 
 def broken():
@@ -137,27 +242,10 @@ def broken():
         for i in range(len(XS) - 1):
             n += 1
             b = c.Build("BulkheadPanel%d" % n)
-            points = outline(i, j)
-            plate(b, points, n)
-            lo_x, hi_x = XS[i] + 0.3, XS[i + 1] - 0.3
-            for m, y in enumerate(BEAMS):
-                if YS[j] + 0.3 < y < YS[j + 1] - 0.3:
-                    # Torn off short of the panel's own ragged edge.
-                    beam(b, lo_x + 0.3 * noise("end", n, m), hi_x - 0.3 * noise("end2", n, m), y, ("panel", n, m))
-            split(b, XS[i] + 0.3, XS[i + 1] - 0.3, YS[j] + 0.3, YS[j + 1] - 0.3)
-            # Bright torn metal along the cut edges.
-            for k, (p, q) in enumerate(zip(points, points[1:] + points[:1])):
-                inner = not (abs(p[0] - q[0]) < 1e-6 and abs(abs(p[0]) - 4.5) < 1e-6) and not (
-                    abs(p[1] - q[1]) < 1e-6 and p[1] in (YS[0], YS[-1]))
-                if inner and k % 2 == 0:
-                    cx, cy = (XS[i] + XS[i + 1]) / 2.0, (YS[j] + YS[j + 1]) / 2.0
-                    pull = 0.05
-                    a = V(p[0] + (cx - p[0]) * pull / 2, p[1] + (cy - p[1]) * pull / 2, -0.02)
-                    d = V(q[0] + (cx - q[0]) * pull / 2, q[1] + (cy - q[1]) * pull / 2, -0.02)
-                    c.stroke(b, "sluice_iron", [a, d], 0.07, (0, 0, -1), c.IRON_EDGE, key=("torn", n, k))
+            build_panel_geometry(b, i, j)
             b.done(origin=((XS[i] + XS[i + 1]) / 2.0, (YS[j] + YS[j + 1]) / 2.0, 0.0), parent=root)
     c.ship(root, "slot_bulkhead_broken", "chunk", RECIPE,
-           "Posts and sill (they stay) and six torn panels that fit together in place; panels are visual chunks",
+           "Posts and sill (they stay) and six torn patched panels that match the whole gate; panels are visual chunks",
            "model origin as the whole bulkhead; each panel's node sits at its own middle")
 
 

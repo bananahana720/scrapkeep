@@ -2,6 +2,7 @@ extends RefCounted
 
 const Palette := preload("res://src/core/palette.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
+const RiskSites := preload("res://src/world/park/risk_sites.gd")
 
 # The interact key's vocabulary (LOOP-REDESIGN section 9). One key is interact everywhere, and
 # every interactable belongs to one of five families. A family is one shape, one colour,
@@ -82,6 +83,9 @@ const PLACEMENTS := {
 const PARK_PLACEMENTS := ParkDefs.PARK_PLACEMENTS
 
 const PARK_RELIC_SPOTS := ParkDefs.PARK_RELIC_SPOTS
+const CONTRACT_BESIDE_M := 48.0
+# A sign's reach, a shelf label's reach and the shelf's half width.
+const CONTRACT_CLEAR_M := GLYPH_REACH + REACH * 2.0 + 5.0
 
 
 static func placements_for(map_id: String) -> Array:
@@ -92,6 +96,21 @@ static func placements_for(map_id: String) -> Array:
 
 static func relic_spot_for(map_id: String) -> Vector2:
 	return PARK_RELIC_SPOTS.get(map_id, Vector2.INF)
+
+
+# The contract stand keeps its place beside the relic, on the side that lies inside the park. West, unless that
+# puts its sign in reach while the ball reads a risk site's shelf, where it would take one of the shelf's three labels.
+static func contract_spot_for(map_id: String, play_rect := Rect2()) -> Vector2:
+	var relic := relic_spot_for(map_id)
+	if relic == Vector2.INF:
+		return relic
+	var west := relic + Vector2(-CONTRACT_BESIDE_M, 0.0)
+	var east := relic + Vector2(CONTRACT_BESIDE_M, 0.0)
+	if play_rect.has_area() and not play_rect.grow(-CONTRACT_BESIDE_M * 0.5).has_point(west):
+		return east
+	var shelves := RiskSites.payload_spots(map_id)
+	var crowded := func(at: Vector2) -> bool: return shelves.any(func(shelf): return at.distance_to(shelf) < CONTRACT_CLEAR_M)
+	return east if crowded.call(west) and not crowded.call(east) else west
 
 
 static func row(family: String) -> Dictionary:

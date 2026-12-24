@@ -45,6 +45,7 @@ var _lobber: Node3D
 # The wave 9 units still waiting on the ball's teleport, and where the ball started.
 var _w9_units := {}
 var _w9_home := Vector3.ZERO
+var _kite_end := ""
 var _roof_fall: Node3D
 # Set by the last case; a script error that aborts a case leaves it false.
 var _last_case_ran := false
@@ -153,9 +154,8 @@ func _w7_tricks() -> void:
 	var fleet = _combat.fleet
 	var base: Vector3 = ctx.terrain.spawn_point(1) + Vector3(20.0, 0.0, 40.0)
 	var hooker: Node3D = ctx.spawner.spawn_enemy("hooker", ctx.terrain.drop_point(base.x, base.z, 1.6))
-	hooker._catch(0.0, Vector3.ZERO, hooker.anchor())
-	fleet.holds.snap(hooker, "speed")
-	_report("tether_snap", _combat.discovered.has("tether_snap"), "a tether held, then snapped by speed")
+	hooker.take_in_tow()
+	_report("tether_snap", _combat.discovered.has("tether_snap"), "a harpoon rig torn off its feet")
 
 	var dish: Node3D = ctx.spawner.spawn_enemy("deflector", ctx.terrain.drop_point(base.x + 8.0, base.z, 1.6))
 	dish.phase = dish.Phase.LIVE
@@ -222,14 +222,11 @@ func _w9_tricks() -> void:
 	_report("line_cut", _combat.discovered.has("line_cut") and cutter.dodged == 1,
 		"an unhooked ball in the landing ring dodged the cutter (dodged %d)" % cutter.dodged)
 
-	var crew: Node3D = _w9_spawn("anchor_crew", home + Vector3(0.0, 0.0, 10.0))
+	# A crew in tow bowls over what it touches: it stands clear of the kite.
+	var crew: Node3D = _w9_spawn("anchor_crew", home + Vector3(0.0, 0.0, 18.0))
 	crew._warn(_w9_to(crew))
-	crew.phase = crew.Phase.LIVE
-	crew._go_live()
-	var hooked: bool = fleet.holds.held(crew)
-	fleet.holds.snap(crew, "jump")
-	_report("deck_winch", _combat.discovered.has("deck_winch") and hooked and crew.broken_by == "jump",
-		"an anchor crew hooked the ball (%s), then a jump slipped it (%s)" % [hooked, crew.broken_by])
+	crew.take_in_tow()
+	_report("deck_winch", _combat.discovered.has("deck_winch") and crew.towing(), "an anchor crew in tow")
 	# A Foreman knocked out while its crew stands clocks them out.
 	var foreman: Node3D = _w9_spawn("foreman", home + Vector3(-8.0, 0.0, -14.0))
 	var hand: Node3D = _w9_spawn("chaser", home + Vector3(-12.0, 0.0, -14.0))
@@ -269,6 +266,7 @@ func _w9_tricks() -> void:
 	burrower._warn(_w9_to(burrower))
 	var kite: Node3D = _w9_spawn("kite_drone", home + Vector3(0.0, 0.0, 8.0))
 	kite._warn(_w9_to(kite))
+	kite.tree_exiting.connect(func() -> void: _kite_end = "%s, hull left %.0f" % [kite.last_damage_source, kite.hp])
 	var lamps: Node3D = _w9_spawn("lamp_swarm", home + Vector3(-5.0, 0.0, 0.0))
 	lamps._warn(_w9_to(lamps))
 	lamps.phase = lamps.Phase.LIVE
@@ -289,13 +287,16 @@ func _w9_after_move() -> void:
 	_report("burrow_lane", _combat.discovered.has("burrow_lane") and _w9_units["lane_had_ball"] and burrower.bursts == 1,
 		"the ring held the ball at commit (%s) and the burst came up empty" % _w9_units["lane_had_ball"])
 
-	var kite: Node3D = _w9_units["kite"]
-	kite.phase = kite.Phase.LIVE
-	kite._go_live()
-	kite._t = kite.DIVE + 0.01
-	kite._live(0.0)
-	_report("thermal_dive", _combat.discovered.has("thermal_dive") and _w9_units["mark_had_ball"] and kite.dives == 1,
-		"the mark held the ball (%s) and the dive landed after it left" % _w9_units["mark_had_ball"])
+	if is_instance_valid(_w9_units["kite"]):
+		var kite: Node3D = _w9_units["kite"]
+		kite.phase = kite.Phase.LIVE
+		kite._go_live()
+		kite._t = kite.DIVE + 0.01
+		kite._live(0.0)
+		_report("thermal_dive", _combat.discovered.has("thermal_dive") and _w9_units["mark_had_ball"] and kite.dives == 1,
+			"the mark held the ball (%s) and the dive landed after it left" % _w9_units["mark_had_ball"])
+	else:
+		_report("thermal_dive", false, "the kite was gone before its dive (%s)" % _kite_end)
 
 	var lamps: Node3D = _w9_units["lamps"]
 	if lamps.phase == lamps.Phase.LIVE:
@@ -315,11 +316,17 @@ func _w10_pack_tricks(home: Vector3) -> void:
 	var trap: Node3D = _w9_spawn("mag_trapper", home + Vector3(6.0, 0.0, -6.0))
 	trap._warn(_w9_to(trap))
 	trap.phase = trap.Phase.LIVE
-	_combat.heft_override = trap.rating + 0.5
+	var roll := Vector3(14.0, 0.0, 0.0)
+	_game.player.reset_to(trap.telegraph().center + Vector3.UP * 1.05, roll)
+	_game.player.state.velocity = roll
+	_game.player.state.tier = SpeedTier.CRUISE
 	trap._live(0.0)
-	_combat.heft_override = 1.0
-	_report("heavy_roll", _combat.discovered.has("heavy_roll") and not fleet.holds.held(trap),
-		"a ball past the disc's rating %.1f rolled through its pit unheld" % trap.rating)
+	_report("heavy_roll", _combat.discovered.has("heavy_roll") and trap.piles_taken == 1 and not fleet.holds.held(trap),
+		"a ball rolling at %.0f m/s took the magnet's pile along" % roll.length())
+	# Back to where it lay, on the floor: the tricks after this one run in the same tick.
+	_game.player.reset_to(home)
+	_game.player.state.grounded = true
+	_game.player.state.contact_normal = Vector3.UP
 
 	var brute: Node3D = _w9_spawn("plated_brute", home + Vector3(-8.0, 0.0, -6.0))
 	_combat.strike(brute, "slam", 80.0)
@@ -331,12 +338,8 @@ func _w10_pack_tricks(home: Vector3) -> void:
 	fleet.holds.immune_left = 0.0
 	var drone: Node3D = _w9_spawn("winch_drone", home + Vector3(0.0, 0.0, -10.0))
 	drone._warn(_w9_to(drone))
-	drone.phase = drone.Phase.LIVE
-	drone._go_live()
-	var winched: bool = fleet.holds.held(drone)
-	fleet.holds.snap(drone, "jump")
-	_report("cable_snap", _combat.discovered.has("cable_snap") and winched and drone.broken_by == "jump",
-		"a winch drone hooked the ball (%s), then a jump snapped the cable (%s)" % [winched, drone.broken_by])
+	drone.take_in_tow()
+	_report("cable_snap", _combat.discovered.has("cable_snap") and drone.towing(), "a winch drone in tow")
 
 	# 2026-10-17 (world rosters): a slam on a pit jaw's open jaw shuts it.
 	var jaw: Node3D = _w9_spawn("pit_jaw", home + Vector3(10.0, 0.0, -2.0))
@@ -394,23 +397,24 @@ func _spillway_tricks(home: Vector3) -> void:
 	var flap: Node3D = _w9_spawn("ramp_flipper", home + Vector3(-6.0, 0.0, 6.0))
 	flap.target = player
 	flap._warn(_w9_to(flap))
+	var moved: Vector3 = player.state.velocity
+	player.state.velocity = flap.up_way() * 16.0
 	player.state.tier = SpeedTier.FAST
 	flap.phase = flap.Phase.LIVE
 	flap._t = 0.0
 	flap._go_live()
 	player.state.tier = tier
-	_report("flap_ride", _combat.discovered.has("flap_ride") and flap.rides == 1 and flap.broken_by == "speed" and not fleet.holds.held(flap),
-		"a FAST ball rode a sluice flap, never held (rides %d, broken by %s)" % [flap.rides, flap.broken_by])
+	player.state.velocity = moved
+	_report("flap_ride", _combat.discovered.has("flap_ride") and flap.rides == 1 and flap.flings == 0 and not fleet.holds.held(flap),
+		"a FAST ball rode a sluice flap, never held (rides %d)" % flap.rides)
 
 	fleet.holds.clear()
 	fleet.holds.immune_left = 0.0
 	var hooker: Node3D = _w9_spawn("hooker", home + Vector3(8.0, 0.0, -2.0))
-	hooker._catch(0.0, Vector3.ZERO, hooker.anchor())
-	var tethered: bool = fleet.holds.held(hooker)
+	hooker.take_in_tow()
 	player.kit.anchor_body = null
 	_game.events.grapple_fired.emit(player.ball_position() + Vector3(0.0, 4.0, 6.0))
-	_report("hook_out", _combat.discovered.has("hook_out") and tethered and hooker.broken_by == "hook",
-		"a harpoon bite on a post snapped a hooker's tether (held %s, broken by %s)" % [tethered, hooker.broken_by])
+	_report("hook_out", _combat.discovered.has("hook_out") and hooker.towing(), "a harpoon bite on a post with a rig in tow")
 
 	fleet.holds.clear()
 	var boom: Node3D = _w9_spawn("boom_tender", home + Vector3(5.0, 0.0, 2.0))
@@ -422,10 +426,10 @@ func _spillway_tricks(home: Vector3) -> void:
 	boom._live(1.0 / 60.0)
 	player.state.tier = tier
 	var touched: int = boom.pops
-	_report("boom_pop", _combat.discovered.has("boom_pop") and touched >= 1 and boom.pinned == 0,
-		"a FAST ball in a boom tender's lane burst %d float(s), never pinned" % touched)
+	_report("boom_pop", _combat.discovered.has("boom_pop") and touched >= 1 and boom.struck == 0,
+		"a FAST ball in a boom tender's lane burst %d float(s), unhurt" % touched)
 	# The ball stands in at each float in turn, the pass a full FAST sweep down the lane makes;
-	# the lane, tier and SWEEP gates are the boom_pop row's above.
+	# the lane and tier gates are the boom_pop row's above.
 	for i in boom.FLOAT_OUT.size():
 		boom._bowl_through(boom.float_position(i))
 	_report("boom_strike", _combat.discovered.has("boom_strike") and boom.strikes == 1,
@@ -493,8 +497,12 @@ func _warden_tricks() -> void:
 		if id in ["ring_out", "gap_sling"]:
 			continue
 		# 2026-10-22 (weak points 2c): plate_drop needs a fitter at an open hatch mid-fight, which this staging
-		# never sets up; tests/boss_weak_crew_test.gd opens plate_drop on a reel knock-off.
+		# never sets up; tests/boss_codex_detectors_test.gd earns it in the fight.
 		if id == "plate_drop":
+			continue
+		# Two tricks need their own park: the Flume's wave and the Crown's three posts.
+		# tests/flume_wave_trick_test.gd and tests/perch_relay_test.gd open them.
+		if id in ["flood_ride", "bolt_home"]:
 			continue
 		# 2026-10-04 (wave 9): detector-pending entries declare a hint but no enemy fires them yet.
 		if CodexEntries.DETECTOR_PENDING.has(id):

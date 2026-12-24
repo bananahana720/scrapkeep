@@ -3,10 +3,13 @@
 #define SCRAPKEEP_WORLD_SURFACE
 
 #include "res://assets/shaders/water_marks.gdshaderinc"
+#include "res://assets/shaders/painted.gdshaderinc"
 
 global uniform sampler2DArray world_ah : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 global uniform sampler2DArray world_nr : filter_linear_mipmap_anisotropic, repeat_enable;
 global uniform sampler2D world_deposits : filter_linear_mipmap, repeat_disable;
+// What lies on the rock: dry-stone paving in red, the ground beside a ball's track in green, canvas in blue.
+global uniform sampler2D world_cover : filter_linear, repeat_disable;
 global uniform sampler2D world_lava : filter_linear, repeat_disable;
 global uniform sampler2D world_bedding : filter_linear, repeat_enable;
 global uniform sampler2DArray world_works : filter_linear_mipmap, repeat_disable;
@@ -136,6 +139,11 @@ Surface world_finish(WorldScan s, vec3 p, vec3 n, float pixel, float moisture) {
 vec4 world_deposit_at(vec3 p) {
 	vec2 coord = (p.xz * 0.5 + 400.5) / 801.0;
 	return texture(world_deposits, coord) * vec4(24.0, 24.0, 1.0, 24.0);
+}
+
+// Beside a mark that a ball left, the road's own wheel ruts step back.
+float world_ruts_at(vec3 p) {
+	return 1.0 - texture(world_cover, (p.xz * 0.5 + 400.5) / 801.0).g;
 }
 
 // Road centreline, foot of a steep slope, grade and watercourse.
@@ -338,6 +346,7 @@ Surface world_ground(vec3 p, vec3 n, vec4 masks, float wet) {
 		WorldScan packed = world_scatter(world_floor_layers.y, p.xz, dx, dy, 2.53);
 		float rut = abs(field.r - 3.5 + 0.19 * (world_patch(p.xz * 0.5) - 0.5));
 		float wheel = (1.0 - smoothstep(0.16, 0.42, rut)) * (1.0 - smoothstep(0.13, 0.4, length(dx) + length(dy)));
+		wheel *= world_ruts_at(p);
 		packed.ah.rgb *= vec3(1.21, 1.23, 1.29) * (1.0 + 0.37 * wheel);
 		packed.slope *= 1.0 - 0.56 * wheel;
 		packed.roughness *= 1.0 - 0.14 * wheel;

@@ -43,6 +43,8 @@ var _stage_clip_casts := 0
 var _tally_cards := {}
 var _tally_card_frame := -1
 var _ink := {}
+var _track: Array = []
+var _track_made := 0
 
 
 static func reset_for_tests() -> void:
@@ -69,9 +71,14 @@ func setup(context, owner_combat) -> void:
 			_tally_discover("tally_punch_tape", "loaded_line", at))
 	ev.stage_entered.connect(func(_stage: int, _retry: bool):
 		_stage_clip_casts = 0
-		_clear_clip_post())
-	ev.stage_content_cleared.connect(func(_reason: String): clear_ink())
-	ev.player_died.connect(clear_ink)
+		_clear_clip_post()
+		_lift_beacons())
+	ev.stage_content_cleared.connect(func(_reason: String):
+		clear_ink()
+		_lift_beacons())
+	ev.player_died.connect(func():
+		clear_ink()
+		_lift_beacons())
 	ev.run_started.connect(func(_class_id: String):
 		_run_settles = 0
 		_stage_clip_casts = 0)
@@ -99,6 +106,7 @@ func reset() -> void:
 	_clear_clip_post()
 	_clear_tally_piece()
 	clear_ink()
+	_lift_beacons()
 	tally_last_settle = {}
 	_tally_cards = {}
 	if combat != null and combat.ally_husks != null:
@@ -126,7 +134,11 @@ func step(delta: float, shots: Array) -> void:
 	var cards: Array = abilities.cap(AbilityState.WEAPON, "cards", [])
 	bay = clampi(bay, 0, cards.size() - 1)
 	abilities.slot(AbilityState.WEAPON).icon = String(Weapons.CARDS.get(cards[bay], {}).get("icon", ""))
-	_step_plate(delta)
+	if tagged() != null or plate.has("tag"):
+		_step_tag(delta)
+	else:
+		_step_plate(delta)
+	_step_track(delta)
 	if not link_group.is_empty() and float(link_group["until"]) <= combat.sim_clock():
 		link_group = {}
 	step_roll_restore(delta)
@@ -172,9 +184,9 @@ func card_aim() -> Dictionary:
 func tap_gather(aim := {}) -> bool:
 	if aim.is_empty():
 		aim = card_aim()
-	if not run_gather(aim["point"], aim["valid"]):
+	if not run_gather(aim["point"], aim["valid"]) and not _tag_marked():
 		return false
-	ctx.events.shot_fired.emit("gather_plate", ctx.player.ball_position(), aim["point"])
+	ctx.events.shot_fired.emit("gather_plate", ctx.player.ball_position(), last_card["at"])
 	return true
 
 
@@ -198,11 +210,133 @@ func _step_plate(delta: float) -> void:
 		gather_pull(plate["at"], float(plate.get("radius", Weapons.GATHER_RADIUS)))
 
 
+# The machine that carries the tag, or null.
+func tagged() -> Node3D:
+	var carrier = plate.get("tag")
+	return carrier if is_instance_valid(carrier) and not carrier.is_dead() else null
+
+
+func track() -> Array:
+	return _track
+
+
+# A tag takes the crews of every world, not only the small ones a beacon on the floor pulls.
+func _taggable(enemy: Node3D) -> bool:
+	return enemy.has_method("lets_through") and enemy.lets_through()
+
+
+func _nearest_taggable(at: Vector3, reach: float) -> Node3D:
+	for enemy in combat.nearest_enemies(at, reach, 12):
+		if _taggable(enemy):
+			return enemy
+	return null
+
+
+# The tag goes where its machine goes. When the machine breaks it jumps on to the next one near.
+func _step_tag(delta: float) -> void:
+	var carrier := tagged()
+	if carrier == null:
+		var from: Vector3 = plate["at"]
+		carrier = _nearest_taggable(from, Weapons.TAG_JUMP)
+		if carrier == null:
+			_lift_beacons()
+			return
+		plate["tag"] = carrier
+		combat.effects.arc(from + Vector3.UP, carrier.global_position + Vector3.UP, Palette.AMBER)
+		ctx.player.keep_chain()
+	plate["at"] = carrier.global_position
+	ctx.player.indicator.set_shape("tally_tag", _clip_ring(combat.floor_at(carrier.global_position + Vector3.UP), Weapons.TAG_RADIUS))
+	var hfx = _hero_fx()
+	if hfx != null and hfx.has_method("set_tag_sign"):
+		hfx.set_tag_sign(carrier.global_position + Vector3.UP * (combat.enemy_hull(carrier) + 0.6))
+	_gather_tick += delta
+	while _gather_tick >= Weapons.GATHER_TICK:
+		_gather_tick -= Weapons.GATHER_TICK
+		gather_pull(plate["at"], Weapons.TAG_RADIUS)
+
+
+# The machine a press would tag now, or null.
+func tag_offered() -> Node3D:
+	var aim := card_aim()
+	var carrier: Node3D = _nearest_taggable(aim["point"], Weapons.TAG_REACH) if aim["valid"] else null
+	return carrier if carrier != null else _marked()
+
+
+func _run_tag(point: Vector3) -> bool:
+	var carrier := _nearest_taggable(point, Weapons.TAG_REACH)
+	return carrier != null and _put_tag(carrier)
+
+
+# An aim just past a machine tags the one the hook marks, so the press does what the screen shows.
+func _tag_marked() -> bool:
+	var marked := _marked()
+	return marked != null and _put_tag(marked)
+
+
+func _marked() -> Node3D:
+	var marked: Node3D = ctx.player.hook_marks()
+	return marked if ctx.player.tree.knob("plate_ride") and marked != null and marked.is_in_group("enemy") and _taggable(marked) \
+		and ctx.player.ball_position().distance_to(marked.global_position) <= Weapons.CARD_REACH else null
+
+
+func _put_tag(carrier: Node3D) -> bool:
+	last_card = {"card": "gather_plate", "at": carrier.global_position, "hits": 1, "spent": false}
+	plate = {"at": carrier.global_position, "until": INF, "radius": Weapons.TAG_RADIUS, "tag": carrier}
+	_gather_tick = 0.0
+	combat.effects.arc(ctx.player.ball_position(), carrier.global_position + Vector3.UP, Palette.AMBER)
+	return true
+
+
+func _run_track(point: Vector3) -> bool:
+	last_card = {"card": "gather_plate", "at": point, "hits": 0, "spent": false}
+	if _track.size() >= Weapons.TRACK_LIVE:
+		_unmark_plate(String(_track.pop_front()["id"]))
+	_track_made += 1
+	var beacon := {"id": "track_%d" % _track_made, "at": combat.floor_at(point + Vector3.UP), "rest": 0.0}
+	_track.append(beacon)
+	combat.effects.ring(beacon["at"], Weapons.TRACK_RADIUS, Palette.COPPER)
+	_mark_plate(beacon["id"], beacon["at"], Weapons.TRACK_RADIUS, INF)
+	return true
+
+
+# Rolling over a beacon throws the ball on along its own way, never slower and not past the launch
+# ceiling. The beacon draws in while it rests.
+func _step_track(delta: float) -> void:
+	var ball: Vector3 = ctx.player.ball_position()
+	for beacon in _track:
+		var at: Vector3 = beacon["at"]
+		if float(beacon["rest"]) > 0.0:
+			beacon["rest"] = float(beacon["rest"]) - delta
+			if float(beacon["rest"]) <= 0.0:
+				_mark_plate(beacon["id"], at, Weapons.TRACK_RADIUS, INF)
+			continue
+		if _flat_gap(ball, at) > Weapons.TRACK_RADIUS or absf(ball.y - at.y) > Weapons.TRACK_HEIGHT or ctx.player.planar_velocity().length() < 1.0:
+			continue
+		beacon["rest"] = Weapons.TRACK_REST
+		ctx.player.push_on(Weapons.TRACK_PUSH)
+		grant_pressure(1)
+		combat.effects.ring(at, Weapons.TRACK_RADIUS, Palette.AMBER)
+		_mark_plate(beacon["id"], at, Weapons.TRACK_RADIUS * 0.45, INF)
+
+
+func _lift_beacons() -> void:
+	for beacon in _track:
+		_unmark_plate(String(beacon["id"]))
+	_track.clear()
+	if plate.has("tag"):
+		plate = {}
+	if ctx != null:
+		ctx.player.indicator.clear("tally_tag")
+	var hfx = _hero_fx() if ctx != null else null
+	if hfx != null and hfx.has_method("drop_tag_sign"):
+		hfx.drop_tag_sign()
+
+
 func gather_pull(at: Vector3, radius: float, enemies = null) -> void:
 	var pool: Array = enemies if enemies is Array else combat.get_tree().get_nodes_in_group("enemy")
 	var pulled: Array = []
 	for enemy in pool:
-		if not is_instance_valid(enemy) or enemy.is_dead() or not _ordinary(enemy):
+		if not is_instance_valid(enemy) or enemy.is_dead() or not (_taggable(enemy) if plate.has("tag") else _ordinary(enemy)):
 			continue
 		var inward: Vector3 = at - enemy.global_position
 		inward.y = 0.0
@@ -281,6 +415,10 @@ func _unmark_plate(id: String) -> void:
 func run_gather(point: Vector3, valid: bool) -> bool:
 	if not valid:
 		return false
+	if ctx.player.tree.knob("plate_ride"):
+		return _run_tag(point)
+	if ctx.player.tree.knob("plate_track"):
+		return _run_track(point)
 	last_card = {"card": "gather_plate", "at": point, "hits": 0, "spent": false}
 	var at: Vector3 = combat.floor_at(point + Vector3.UP)
 	plate = {"at": at, "until": combat.sim_clock() + Weapons.GATHER_SECONDS}

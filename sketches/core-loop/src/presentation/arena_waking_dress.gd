@@ -1,5 +1,6 @@
 extends Node3D
 
+const Sieve := preload("res://src/presentation/arena_waking_sieve.gd")
 const Props := preload("res://src/core/craft_prop_meshes.gd")
 const Shaft := preload("res://src/presentation/arena_waking_shaft.gd")
 const DigScenery := preload("res://src/presentation/dig_scenery.gd")
@@ -69,8 +70,8 @@ void fragment() {
 	float base_soot = 1.0 - smoothstep(1.15, 3.25, local_at.y);
 	float datum_band = smoothstep(1.25, 1.55, local_at.y) * (1.0 - smoothstep(1.75, 2.15, local_at.y));
 	float coping_band = smoothstep(5.80, 6.22, local_at.y);
-	float amber_bay = step(0.32, sector) * step(sector, 0.68);
-	float bone_bay = step(0.14, sector) * step(sector, 0.86) * (1.0 - amber_bay);
+	float amber_bay = rib_bevel * 0.3;
+	float bone_bay = rib_bevel * 0.16;
 	float masonry = smoothstep(0.15, 0.85, texture(tex_tone, vec2(angle * 8.0, local_at.y * 0.45)).r);
 	vec3 floor_col = base_color.rgb * (0.78 + tone * 0.18 + grain * 0.08);
 	vec3 cast_wall = mix(seam_color.rgb * 0.82, petrol_color.rgb * 0.62, 0.34 + masonry * 0.22) * (0.76 + tone * 0.22 + grain * 0.14);
@@ -326,7 +327,7 @@ func _build() -> void:
 	walls.name = "ShaftCutFaces"
 	add_child(walls)
 	var wall_batches := {}
-	for band in 4:
+	for band in 6:
 		for i in WALL_SECTORS:
 			var angle := i * TAU / WALL_SECTORS
 			var scoop := (i + band) % 3 == 0
@@ -340,16 +341,7 @@ func _build() -> void:
 	_shaft = Shaft.new(_materials["stone"].get_shader_parameter("tex_grain"))
 	add_child(_shaft)
 	_dress_weak_parts()
-	_reactor_light = _light_pool.get_node_or_null("ReactorBounce") as OmniLight3D
-	if _reactor_light == null:
-		_reactor_light = OmniLight3D.new()
-		_reactor_light.name = "ReactorBounce"
-		_light_pool.add_child(_reactor_light)
-	_reactor_light.reparent(self, false)
-	_reactor_light.light_color = Color("82b8d8")
-	_reactor_light.light_energy = LIGHTS.reactor.energy
-	_reactor_light.omni_range = LIGHTS.reactor.range
-	_reactor_light.shadow_enabled = false
+	_reactor_light = _sorter_light("ReactorBounce", Color("82b8d8"), LIGHTS.reactor.range, LIGHTS.reactor.energy)
 	_core_key = _light_pool.get_node_or_null("CoreKey") as SpotLight3D
 	if _core_key == null:
 		_core_key = SpotLight3D.new()
@@ -363,6 +355,8 @@ func _build() -> void:
 	_core_key.light_specular = 1.35
 	_core_key.shadow_enabled = true
 	_follow_reactor()
+	_sorter_light("Eye", Color("ffd58c"), 13.0, 2.4)
+	_sorter_light("Furnace", Color("ff7023"), 39.0, 4.0)
 	var lights := []
 	for light in find_children("*", "Light3D", true, false):
 		_dress_lights.append(light)
@@ -375,6 +369,22 @@ func _build() -> void:
 	var look: Dictionary = WorldLook.ARENAS.waking
 	GraphicsPreset.set_lighting(self, module.ctx.terrain.environment,
 		WorldLook.environment(look, GraphicsPreset.PRESETS[GraphicsPreset.current].air), lights, "arena", look)
+
+
+func _sorter_light(id: String, tint: Color, reach: float, energy: float) -> OmniLight3D:
+	var lamp := _light_pool.get_node_or_null(id) as OmniLight3D
+	if lamp == null:
+		lamp = OmniLight3D.new()
+		lamp.name = id
+		_light_pool.add_child(lamp)
+	lamp.reparent(self, false)
+	lamp.light_color = tint
+	lamp.light_energy = FlashGuard.info(energy)
+	lamp.omni_range = reach
+	if id == "Furnace":
+		lamp.omni_attenuation = 0.78
+		lamp.light_volumetric_fog_energy = 1.3
+	return lamp
 
 
 func _lighting_entry(light: Light3D) -> Dictionary:
@@ -460,7 +470,7 @@ func _floor(body: StaticBody3D, node_name: String, level := 0) -> void:
 				ribs.position.y = -module.PAD_THICK * 0.5
 				child.add_child(ribs)
 			child.material_override = _materials["rim_bank"] if child.name == "RimBankMesh" else deck
-	if _coping_ring_mesh != null:
+	if _coping_ring_mesh != null and level == 0:
 		var coping := MeshInstance3D.new()
 		coping.name = "RimCopingRing"
 		coping.mesh = _coping_ring_mesh
@@ -492,7 +502,7 @@ func _floor(body: StaticBody3D, node_name: String, level := 0) -> void:
 			pools.add_child(light)
 		var pool: Dictionary = LIGHTS.rim_pool
 		light.position = Vector3(sin(angle) * pool.radius, pool.height, cos(angle) * pool.radius)
-		light.light_color = WorldLook.ARENAS.waking.floor_accent
+		light.light_color = [Color("ff9252"), Color("7abde1"), Color("ffc272"), Color("e96c4d")][level]
 		light.light_energy = pool.energy
 		light.omni_range = pool.range
 		light.shadow_enabled = false
@@ -514,13 +524,12 @@ func _works() -> void:
 	add_child(works)
 	var batches := {}
 	for tier in 4:
-		var y := 14.0 - tier * 10.0
+		var y := 30.0 - tier * 9.0
 		for line in 8:
 			var angle := line * TAU / 8.0 + tier * 0.10
 			var wall := Vector3(sin(angle) * (WALL_RADIUS - 4.4), y, cos(angle) * (WALL_RADIUS - 4.4))
 			var basis := Basis(Vector3.UP, angle)
-			for link in 3:
-				_put(batches, "lamp_curve_module.glb", Transform3D(basis, wall) * Transform3D(Basis.IDENTITY, Vector3((link - 1) * 3.0, 0, 0)))
+			_put(batches, "lamp_curve_module.glb", Transform3D(basis, wall))
 			var light_name := "LampPool%d_%d" % [tier, line]
 			var light := _light_pool.get_node_or_null(light_name) as OmniLight3D
 			if light == null:
@@ -544,7 +553,7 @@ func _works() -> void:
 	for arch in 8:
 		var angle := arch * TAU / 8.0
 		var basis := Basis(Vector3.UP, angle)
-		var crown := Vector3(sin(angle) * (WALL_RADIUS - 4.2), 20.0, cos(angle) * (WALL_RADIUS - 4.2))
+		var crown := Vector3(sin(angle) * (WALL_RADIUS - 4.2), 37.0, cos(angle) * (WALL_RADIUS - 4.2))
 		_put(batches, "strut_tall.glb", Transform3D(basis.scaled(Vector3(1.4, 1.5, 1.4)), crown))
 		_put(batches, "shell_crescent.glb", Transform3D(basis.scaled(Vector3.ONE * 1.3), crown + Vector3.UP * 2.5))
 	_flush(works, batches)

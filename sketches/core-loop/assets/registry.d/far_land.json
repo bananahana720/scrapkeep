@@ -1097,6 +1097,30 @@
    }
   },
   {
+   "id": "far_park_islands_signs_0",
+   "path": "res://assets/far/park_islands/signs_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original mine headframe and falling water made in tools/far_signs.py",
+    "recipe": "python tools/far_signs.py, then tools/far_bundle.py."
+   }
+  },
+  {
+   "id": "far_park_islands_signs_1",
+   "path": "res://assets/far/park_islands/signs_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original mine headframe and falling water made in tools/far_signs.py",
+    "recipe": "python tools/far_signs.py, then tools/far_bundle.py."
+   }
+  },
+  {
    "id": "far_park_pit_collar_0",
    "path": "res://assets/far/park_pit/collar_0.glb",
    "class": "landform",

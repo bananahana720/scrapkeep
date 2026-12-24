@@ -38,6 +38,8 @@ static func looks() -> Dictionary:
 		if Worlds.park_proto_variants(def.world):
 			for proto in Look.W2_PROTO_VARIANTS:
 				rows[proto + "/" + def.map] = Look.stage_look_proto(stage, def.world, def.map, {}, proto)
+	for time in Look.NIGHT_ROWS:
+		rows[time] = Look.stage_look(0, 4, "", {"time_of_day": time})
 	for id in Look.LOOK_ROWS:
 		rows[id] = Look.stage_look(1, 1, Parks.of(1).map, {}, id)
 		add_districts(rows, rows[id], id + "/")

@@ -33,7 +33,7 @@ func build() -> void:
 	land = Ground.new()
 	add_child(land)
 	yard = Yard.new()
-	for piece in land.pieces(global_position, WorldLook.CAMP.last_sun, WorldSurface.new()) + yard.pieces(self, land):
+	for piece in land.pieces(global_position, WorldLook.CAMP_TITLE.last_sun, WorldSurface.new()) + yard.pieces(self, land):
 		piece.call()
 	lamps.hang(yard.places)
 	horizon = Horizon.new()
@@ -61,7 +61,7 @@ func _light() -> void:
 	add_child(sun)
 	GraphicsPreset.bind(environment, sun, get_viewport())
 	# A sky of its own: the game's shared one takes the hour of whichever world was entered last.
-	var look := WorldLook.CAMP
+	var look := WorldLook.CAMP_TITLE
 	var sky := Sky.new()
 	sky.sky_material = Palette.time_sky_material(load(Palette.HDRI_SKY))
 	var grade := WorldLook.grade(look)

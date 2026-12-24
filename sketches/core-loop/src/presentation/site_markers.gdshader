@@ -25,6 +25,8 @@ uniform float seed = 0.0;
 uniform float rim_dark = 1.0;
 // A fire's light on the plume's foot (the furnace kind): its colour, and in alpha its strength; 0 is none.
 uniform vec4 glow : source_color = vec4(0.0);
+// How much light falls on the smoke: 1 under the open sky, less under a roof.
+uniform float shade = 1.0;
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -88,7 +90,7 @@ void fragment() {
 	float side = smoothstep(-half_w, half_w, x + (wisp - 0.5) * 0.45);
 	float rim = smoothstep(half_w * 0.32, half_w * 1.05, edge);
 	vec3 base_col = tint.rgb * mix(0.92, 1.05, up);
-	ALBEDO = base_col * mix(0.66, 1.06, side * 0.58 + core_billow * 0.42) * mix(1.0, rim_dark, rim);
+	ALBEDO = base_col * mix(0.66, 1.06, side * 0.58 + core_billow * 0.42) * mix(1.0, rim_dark, rim) * shade;
 	// The furnace lights the column from below: strongest at the foot, gone a fifth of the way up, with a slow flicker.
 	float lit = glow.a * pow(1.0 - up, 8.0) * (0.85 + 0.15 * sin(t * 2.3 + wisp * 6.0));
 	ALBEDO = mix(ALBEDO, glow.rgb * 1.3, clamp(lit, 0.0, 1.0));

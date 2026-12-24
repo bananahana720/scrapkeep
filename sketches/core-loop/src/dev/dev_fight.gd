@@ -12,10 +12,12 @@ const Panels := preload("res://src/build/panels.gd")
 const Relics := preload("res://src/build/relics.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 const FloodCycle := preload("res://src/world/flood_cycle.gd")
 
 const RING_MIN := 9.0
 const RING_STEP := 2.2
+const LINE_GAP := 6.0
 const AHEAD := 14.0
 const BIG_CLEARANCE := 3.6
 const MOB_CLEARANCE := 2.4
@@ -36,6 +38,7 @@ var _frozen := false
 var _stepping := false
 var _phys_steps := 0
 var _held_hook := Callable()
+var _line: Array[Node3D] = []
 var _spawned := 0
 var _held_actions := {}
 var yard_auto := false
@@ -125,6 +128,47 @@ func spawn(kind: String, count := 1, affix := "", arrive := false) -> String:
 			EliteAffixes.apply_to_enemy(spawned, affix, int(EliteAffixes.row(affix).get("biome", 1)))
 		_spawned += 1
 	return "spawned %d %s%s ahead of the ball" % [count, label(kind), (" [%s]" % affix) if affix != "" else ""]
+
+
+# One of each kind, side by side across the view, so many metres in front of the ball.
+func line_up(metres: float, line: Array[String]) -> String:
+	var c = ctx()
+	if c == null or c.spawner == null or c.terrain == null or not game.flow.in_play():
+		return "!no fight running yet: start a run first"
+	var ball: Vector3 = c.player.ball_position()
+	var view: Basis = game.camera.yaw_basis()
+	# The last line leaves without a trace: no wreck and no scrap in the next picture.
+	for old in _line:
+		if is_instance_valid(old):
+			old.queue_free()
+	_line.clear()
+	for i in line.size():
+		if not line[i] in kinds():
+			return "!no enemy '%s'" % line[i]
+		var at := ball - view.z * metres + view.x * LINE_GAP * (i - (line.size() - 1) * 0.5)
+		_line.append(c.spawner.spawn_enemy(line[i], c.terrain.drop_point(at.x, at.z, MOB_CLEARANCE), ""))
+	_spawned += line.size()
+	return "%d in a line, %.0f m ahead" % [line.size(), metres]
+
+
+func answer_line(pose_name: String, left: bool) -> String:
+	var done := 0
+	for unit in _line:
+		if is_instance_valid(unit) and unit.machine != null and unit.machine.answer(pose_name, left):
+			done += 1
+	return "%d of %d answer with %s" % [done, _line.size(), pose_name if pose_name != "" else "nothing"]
+
+
+# Killed enemies wait in a pool with the body they were made with, so the field and the pool start empty.
+func set_machines(on: bool) -> String:
+	MachineBody.enabled = on
+	var c = ctx()
+	if c != null and c.spawner != null:
+		for enemy in living():
+			enemy.queue_free()
+		c.spawner.horde_pool.clear()
+		c.spawner.horde_pool.setup(c.root)
+	return "the field is empty; enemies made from now on wear %s" % ("the built machines" if on else "the old look")
 
 
 func living() -> Array:

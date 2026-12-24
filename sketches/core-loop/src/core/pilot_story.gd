@@ -899,6 +899,11 @@ const PATCH_ROGUES := {
 	"rogue_tender": "patch.rogue.w3",
 }
 
+# In run.extra: the stage each room was opened on in this run, and how far along it.
+const PATCH_BEATEN := "patch_beaten"
+# A room no further behind the ball than this still counts as beside it.
+const PATCH_BESIDE_M := 30.0
+
 const PATCH_TRAIL := {
 	"patch.rogue.w1": {
 		"id": "patch.rogue.w1", "kind": "rogue", "world": 1, "category": "npc",
@@ -913,9 +918,9 @@ const PATCH_TRAIL := {
 		"requires": "patch.rogue.w1",
 		"spots": {
 			"park_dam": [
-				{"site": "powerhouse", "at": [125, 561], "face": [0, 1], "front": "brick_infill",
+				{"site": "powerhouse", "at": [125, 562], "face": [0, 1], "front": "brick_infill", "housing": "w1_pump_hut",
 					"call": "Snipped that leash with kitchen shears. Check the powerhouse."},
-				{"site": "west_rim_bench", "at": [-224, 304], "face": [1, 0], "front": "brick_infill",
+				{"site": "west_rim_bench", "at": [-214, 205], "face": [0, -1], "front": "brick_infill", "housing": "w1_pump_hut",
 					"call": "Crane 14 finally sat down. Kettle's on at the west rim."},
 			],
 			"park_flume": [
@@ -1461,7 +1466,7 @@ static func pick_camp_beat(
 
 static func pick_run_call(
 	event: String, args: Array, world: int, flying_class: String, run_seed: int,
-	unlocked_classes: Array, profile, codex, played_ids: Dictionary, pair_call_used: bool, map_id := ""
+	unlocked_classes: Array, profile, codex, played_ids: Dictionary, pair_call_used: bool, map_id := "", run = null
 ) -> Dictionary:
 	if event == "enemy_killed" and args.size() > 0:
 		var rogue_id := patch_rogue_for_kind(String(args[0]))
@@ -1469,7 +1474,10 @@ static func pick_run_call(
 			if played_ids.has(rogue_id):
 				return {}
 			var node: Dictionary = PATCH_TRAIL[rogue_id]
-			var spot := patch_spot(node.reveals, run_seed, map_id)
+			# The radio may hear of it before the run's own books do, and both have to name the same room.
+			if args.size() > 1:
+				note_rogue_beaten(run, codex, rogue_id, args[1])
+			var spot := patch_spot(node.reveals, run_seed, map_id, patch_past(run, node.reveals))
 			if spot.is_empty():
 				return {}
 			var speaker := "unsigned" if rogue_id == "patch.rogue.w1" and not _chapter_punched(chapter("patch.ch2"), profile, codex) else "patch"
@@ -1529,7 +1537,7 @@ static func pick_run_call(
 	var pilot_rows: Array = []
 	for row in LoreRows.WORLD_CALLS:
 		var cid := String(row["id"])
-		if played_ids.has(cid):
+		if not row.get("spoken", false) or played_ids.has(cid):
 			continue
 		if int(row.get("world", 0)) != world:
 			continue
@@ -1550,13 +1558,16 @@ static func pick_run_call(
 			else:
 				pilot_rows.append(row)
 			continue
-		return {
+		var call := {
 			"kind": "world_call",
 			"id": cid,
 			"speaker": String(row["speaker"]),
 			"text": LoreRows.call_text(row, run_seed),
 			"consumes_pair_budget": false,
 		}
+		if row.has("through_fight"):
+			call["through_fight"] = true
+		return call
 	var pool: Array = chapter_pilots if not chapter_pilots.is_empty() else pilot_rows
 	if not pool.is_empty():
 		var chosen: Dictionary = pool[posmod(absi(hash([run_seed, world, event])), pool.size())]
@@ -1607,11 +1618,31 @@ static func patch_node(node_id: String) -> Dictionary:
 	return (PATCH_TRAIL[node_id] as Dictionary).duplicate(true)
 
 
-static func patch_spot(wire_id: String, run_seed: int, map_id: String) -> Dictionary:
+# The rogue whose clue opens a room fell here, in this run: from now on the room lies further along the
+# park than that. Call it before the clue is known; a clue known from an earlier run changes nothing.
+static func note_rogue_beaten(run, codex, rogue_id: String, at: Vector3) -> void:
+	if run == null or codex == null or codex.known(rogue_id):
+		return
+	var beaten: Dictionary = run.extra.get(PATCH_BEATEN, {})
+	beaten[String(PATCH_TRAIL[rogue_id].reveals)] = {"stage": run.stage, "z": at.z}
+	run.extra[PATCH_BEATEN] = beaten
+
+
+# How far along the stage it is on the run opened this room, or -INF if it was not opened there.
+static func patch_past(run, wire_id: String) -> float:
+	var row: Dictionary = run.extra.get(PATCH_BEATEN, {}).get(wire_id, {}) if run != null else {}
+	return float(row.z) if int(row.get("stage", -1)) == (run.stage if run != null else 0) else -INF
+
+
+# The spot this run draws. Every park is rolled towards +z: a spot past `past_z` is preferred when there is one.
+static func patch_spot(wire_id: String, run_seed: int, map_id: String, past_z := -INF) -> Dictionary:
 	var node: Dictionary = PATCH_TRAIL.get(wire_id, {})
 	var spots: Array = node.get("spots", {}).get(map_id, [])
 	if spots.is_empty():
 		return {}
+	var ahead := spots.filter(func(spot): return float(spot.at[1]) > past_z - PATCH_BESIDE_M)
+	if not ahead.is_empty():
+		spots = ahead
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([wire_id, map_id, run_seed])
 	return (spots[rng.randi_range(0, spots.size() - 1)] as Dictionary).duplicate(true)

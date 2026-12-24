@@ -78,9 +78,10 @@ func _fresh_run() -> void:
 	await process_frame
 
 
-# A run that starts over is back to the scrap it began with: Stage 1 retried, a second run on the
-# same seed (same run id), or the run continued from the title in the same session. It has
-# nothing to lose yet, so the lead plays again until the armour is built and lost once more.
+# Stage 1 retried and a second run on the same seed (same run id) go back to the scrap the run
+# began with. They have nothing to lose yet, so the lead plays again until the armour is built and
+# lost once more. A run continued from the title keeps what the player had, scrap and armour too:
+# with its armour whole, the lead plays there as well.
 func _starts_over(how: String) -> void:
 	_clear_store()
 	var game = _boot(how == "a Continue")
@@ -109,7 +110,9 @@ func _starts_over(how: String) -> void:
 	game.player.set_frozen(true)
 	audio.advance_music(0)
 	_pump(audio, phrase * 2)
-	t.check("after %s: the run is back at its start with the same id" % how, began and game.run.stage == 1 and game.run.mass < 30.0 and game.run.run_id == first_run,
+	var kept := how == "a Continue"
+	var scrap_right: bool = game.run.mass == 100.0 if kept else game.run.mass < 30.0
+	t.check("after %s: Stage 1 with the same id and %s" % [how, "all the scrap the player had" if kept else "the scrap it began with"], began and game.run.stage == 1 and scrap_right and game.run.run_id == first_run,
 		"started %s, stage %d, mass %.1f, run %s then %s" % [began, game.run.stage, game.run.mass, first_run, game.run.run_id])
 	var ace: Ace = audio.ace
 	t.check("after %s: the lead plays again" % how, ace.parameter_gain("other") >= Ace.LEAD_FLOOR - 0.001 and _lead(ace) > 0.0,
@@ -248,6 +251,9 @@ func _run_start_after(left_behind: String) -> void:
 	var class_id: String = String(game.run.class_def.id) if game.run.get("class_def") != null else "sable"
 	game.ctx.events.run_started.emit(class_id)
 	audio._flush_flow()
+	# The band the player hears now: after a break the park's roaming record took over, and the new run
+	# puts the park's own band back on. The band from before the break stays off.
+	ace = audio.ace
 	if left_behind == "danger_floor":
 		t.eq("%s: committed danger floor resets on run start" % left_behind, engine.parameter_committed_danger_floor, 0.0)
 	var now := ace.parameter_gain("other")

@@ -90,10 +90,11 @@ static func world_voice_of(row: Dictionary) -> String:
 	return voice_of(row, true)
 
 
+# The words alone. The name before them tells who speaks, and the plate shows that.
 static func spoken(row: Dictionary) -> String:
 	var text := String(row.get("text", ""))
 	var named := text.get_slice(": ", 0)
-	return text.trim_prefix(named + ": ") if SPEAKERS.find_key(named) != null else text
+	return text.trim_prefix(named + ": ") if SPEAKERS.find_key(named) != null or WORLD_SPEAKER_ALIASES.has(named) else text
 
 
 static func call_text(row: Dictionary, run_seed: int) -> String:
@@ -409,7 +410,7 @@ const ROWS := [
 	},
 	{
 		"id": "lore.park_sinkhole.intro.warden", "kind": "intro", "zone": "2-2", "subject": "warden",
-		"text": "Brood Warden at the pool. That's the Waking knocking underneath.",
+		"text": "Lamp Warden at the pool. That's the Waking knocking underneath.",
 	},
 	{
 		"id": "lore.dig_depths.intro.waking", "kind": "intro", "zone": "2-2",
@@ -440,7 +441,7 @@ const ROWS := [
 	},
 	{
 		"id": "lore.park_islands.note.lookout", "kind": "field_note", "zone": "3-1", "fragment": "dam_era_lookout_log",
-		"text": "Fire lookout log: isle's waterfall seen from the tower. Mist never reaches the net. Net is wet anyway.",
+		"text": "Lookout log: isle's waterfall. Mist never reaches the net. Net is wet anyway.",
 	},
 	{
 		"id": "lore.park_islands.note.balloon", "kind": "field_note", "zone": "3-1", "fragment": "fleet_cage_manifest",
@@ -728,7 +729,6 @@ const WORLD_TWO_COLD_OPEN := {
 	"headframe": {
 		"id": "lore.dig.cold_open",
 		"zone": "2-1",
-		"title": "THE DIG: RED RIM",
 		"speaker": "Moss",
 		"line": "Five steps down to the headframe. Mind the last one.",
 		"skippable": true,
@@ -737,7 +737,6 @@ const WORLD_TWO_COLD_OPEN := {
 	"sinkhole": {
 		"id": "lore.sinkhole.cold_open",
 		"zone": "2-2",
-		"title": "THE SINKHOLE: MALPAIS",
 		"speaker": "Moss",
 		"line": "Skylight's behind you now. Follow the crew lamps down to the water.",
 		"skippable": true,
@@ -745,31 +744,12 @@ const WORLD_TWO_COLD_OPEN := {
 	},
 }
 
-const KEST_RESCUE_BANTER := [
-	{
-		"id": "lore.dig.kest_rescue.1",
-		"zone": "2-1",
-		"speaker": "Kest",
-		"line": "Bolt jammed three shifts ago. Good thing you roll heavier than the Fleet.",
-		"skippable": true,
-		"duration_s": 2.8,
-	},
-	{
-		"id": "lore.dig.kest_rescue.2",
-		"zone": "2-1",
-		"speaker": "Moss",
-		"line": "Is that Kest? Tell her the tea's measured.",
-		"skippable": true,
-		"duration_s": 2.8,
-	},
-]
-
 const WAKING_INTRO_CARD := {
 	"id": "lore.dig_depths.waking_card",
 	"zone": "2-2",
 	"title": "THE WAKING",
-	"subtitle": "COLLAPSING SHAFT EXCAVATOR",
-	"fallback_line": "Three floors down. Stay on the rim.",
+	"subtitle": "ORE SORTER",
+	"fallback_line": "Small bolts first. Then the washers.",
 	"skippable": true,
 	"duration_s": 2.4,
 }
@@ -779,15 +759,15 @@ static func world_two_cold_open(landmark_kind: String) -> Dictionary:
 	return WORLD_TWO_COLD_OPEN.get(landmark_kind, {})
 
 
-static func kest_rescue_banter() -> Array:
-	return KEST_RESCUE_BANTER
+# What Moss says first in a park with this landmark, after everybody's hello. Empty: nothing.
+static func arrival_line(landmark_kind: String) -> Dictionary:
+	return WORLD_TWO_COLD_OPEN.get(landmark_kind, WORLD_THREE_COLD_OPEN.get(landmark_kind, {}))
 
 
 const WORLD_THREE_COLD_OPEN := {
 	"sky_island": {
 		"id": "lore.isle.cold_open",
 		"zone": "3-1",
-		"title": "THE HANGING ISLE",
 		"speaker": "Moss",
 		"line": "There's a cage past the nets. It's humming.",
 		"skippable": true,
@@ -796,12 +776,16 @@ const WORLD_THREE_COLD_OPEN := {
 	"spire": {
 		"id": "lore.crown.cold_open",
 		"zone": "3-2",
-		"title": "CROWN WORKS",
 		"speaker": "Moss",
 		"line": "Storm's in. The lightning has started keeping time.",
 		"skippable": true,
 		"duration_s": 3.4,
 	},
+}
+
+# Said by the boss itself in the middle of its own scene, never queued and never rolled.
+const BOSS_LINES := {
+	"waking.downstairs": {"speaker": "waking", "text": "Oh. It was downstairs."},
 }
 
 const HIRED_CEREMONY := {
@@ -863,6 +847,8 @@ static func job_handoff(done: String, target: Dictionary) -> Dictionary:
 	return {}
 
 
+# Of these and of CALLS only the rows marked "spoken" are still said: what a player needs to
+# follow a fight or a job there and then. "through_fight" ones go up and stay up in a fight.
 const WORLD_CALLS := [
 	{"id": "call.spillway.east_bench", "on": "event_started", "arg": [0, "east_bench_dropship"], "world": 1, "speaker": "pump_crew",
 		"text": ["Fleet landed on the east bench. There goes our lunch spot.", "Dropship on the east bench. Nobody here ordered one."]},
@@ -888,12 +874,12 @@ const WORLD_CALLS := [
 		"text": ["Ambush over. Their boots are coming down the flume.", "We heard the trap spring. Then we heard you."]},
 	{"id": "call.spillway.plunge_pool", "on": "event_started", "arg": [0, "plunge_pool_flood"], "world": 1, "speaker": "pump_crew",
 		"text": ["Pool's filling. Someone put a price tag on the river.", "Intake's running backwards. So much for the new arrows."]},
-	{"id": "call.spillway.trestle", "on": "world_fact", "arg": [0, "trestle_landed"], "world": 1, "speaker": "flume_crew",
+	{"id": "call.spillway.trestle", "spoken": true, "on": "world_fact", "arg": [0, "trestle_landed"], "world": 1, "speaker": "flume_crew",
 		"text": ["Trestle's down. We've still got the canal.", "Lost the trestle. Take the canal past the siphon."]},
 	{"id": "call.dig.warden_pit", "on": "beacon_unsealed", "arg": [0, 3], "world": 2, "speaker": "dig_crew",
 		"text": ["Headframe gates unsealed. Pit stopped knocking for six seconds.", "Warden off the bench. Hoist bell rang once by itself.", "Pit Warden clocked out. We counted our fingers twice to check."]},
 	{"id": "call.dig.warden_sinkhole", "on": "beacon_unsealed", "arg": [0, 4], "world": 2, "speaker": "caisson_crew",
-		"text": ["Brood quieted. Pool dropped two rungs while nobody looked.", "Sinkhole gates open. Lamps turned back toward the door.", "Warden down in the dark. Our pumps finally agree on direction."]},
+		"text": ["Lamp Warden quiet. Pool dropped two rungs while nobody looked.", "Sinkhole gates open. Lamps turned back toward the door.", "Warden down in the dark. Our pumps finally agree on direction."]},
 	{"id": "call.dig.tailings", "on": "event_started", "arg": [0, "tailings_slump"], "world": 2, "speaker": "dig_crew",
 		"text": ["Bench slipped. Heard the knock before the stones went.", "That cut just settled. Nobody's digging on this shift."]},
 	{"id": "call.dig.drain", "on": "event_started", "arg": [0, "cenote_drain"], "world": 2, "speaker": "caisson_crew",
@@ -936,7 +922,7 @@ const WORLD_CALLS := [
 		"text": ["Highdraft outpost quiet. The wind took their clipboard anyway.", "Deck cleared at golden hour. Tea stays tethered up here."]},
 	{"id": "call.highdraft.relay", "on": "activity_done", "arg": [0, "hold_the_relay"], "world": 3, "speaker": "crown_watch",
 		"text": ["Signal mast back on our beat. Lightning sounded slightly annoyed.", "Crown relay ours. We turned the Foreman's hold music off."]},
-	{"id": "call.highdraft.adapted", "on": "mind_adapted", "world": 3, "speaker": "mind",
+	{"id": "call.highdraft.adapted", "spoken": true, "through_fight": true, "on": "mind_adapted", "world": 3, "speaker": "mind",
 		"text": ["You do that a lot. So I prepared.", "I know that one. I laid out gloves.", "Same again? I kept a place for it."]},
 	{"id": "call.highdraft.gamble", "on": "trade_taken", "arg": [0, "trade_risk"], "world": 3, "speaker": "moss",
 		"text": ["Gambling up in the clouds. Supper stays hot either way.", "Long odds, that high up. I've kept the kettle going."]},

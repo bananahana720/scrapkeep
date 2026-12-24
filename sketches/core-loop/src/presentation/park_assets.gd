@@ -12,6 +12,11 @@ var _pending: Array[String] = []
 var _reading := ""
 var _samples: Array[Mesh] = []
 var _sample: MeshInstance3D
+# On a first start the samples do not wait for an open view: they stand together behind the
+# cover until every pipeline is there. In play each would stop the picture.
+var _covered := false
+var _standing: Array[MeshInstance3D] = []
+var _opening := {}
 
 
 static func paths(map_id: String) -> Array[String]:
@@ -40,6 +45,24 @@ func start(stages, events) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	events.stage_entered.connect(_entered)
 	_plan(1, 1)
+	_opening = _wanted.duplicate()
+
+
+func ask_covered() -> void:
+	if not _covered:
+		_covered = true
+		set_process(true)
+
+
+func is_asked() -> bool:
+	return _samples.is_empty() and not _opening.has(_reading) and not _pending.any(func(path: String) -> bool: return _opening.has(path))
+
+
+func end_covered() -> void:
+	_covered = false
+	for sample in _standing:
+		sample.queue_free()
+	_standing.clear()
 
 
 func _entered(stage: int, _retry: bool) -> void:
@@ -85,15 +108,23 @@ func _process(_delta: float) -> void:
 		var path := _pending.pop_front() as String
 		BackgroundLoads.request(path)
 		_reading = path
-	if not _samples.is_empty() and not get_viewport().disable_3d and BuildBudget.has_room():
+	if _covered:
+		while not _samples.is_empty():
+			_standing.append(_stand_next())
+	elif not _samples.is_empty() and not get_viewport().disable_3d and BuildBudget.has_room():
 		var began := Time.get_ticks_usec()
-		_sample = MeshInstance3D.new()
-		_sample.layers = 0
-		_sample.mesh = _samples.pop_back()
-		add_child(_sample)
+		_sample = _stand_next()
 		BuildBudget.record(Time.get_ticks_usec() - began)
 	if ready_for_use():
 		set_process(false)
+
+
+func _stand_next() -> MeshInstance3D:
+	var sample := MeshInstance3D.new()
+	sample.layers = 0
+	sample.mesh = _samples.pop_back()
+	add_child(sample)
+	return sample
 
 
 func _collect(asset: Resource) -> void:

@@ -5,6 +5,13 @@ const ParkMap := preload("res://src/world/park/park_map.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const Gorge := preload("res://src/world/map_gorge.gd")
+# How finely the level of running water follows its bed, over how many of those steps each way it is evened out, and the
+# share of the ground that lies under the level it starts from.
+const WATER_CELL_M := 4.0
+const WATER_EVEN := 3
+const WATER_FILLS_FROM := 0.1
+# Ground this little under the water counts as dry, so rounding draws no sheet that only touches it.
+const WATER_THIN_M := 0.001
 
 
 class Surface:
@@ -16,6 +23,8 @@ class Surface:
 	var cells := {}
 	var arrays := []
 	var y_offset := 0.0
+	# Water only: which way along its longer side it falls, 1 or -1, or 0 for a basin.
+	var downhill := 0.0
 	func finish() -> Surface:
 		if mesh == null:
 			mesh = ArrayMesh.new()
@@ -29,6 +38,7 @@ class Surface:
 		out.normals = normals.duplicate()
 		out.cells = cells.duplicate(true)
 		out.y_offset = y_offset
+		out.downhill = downhill
 		return out
 	func height(point: Vector2) -> float:
 		var cell := Vector2i(floori(point.x / ParkTerrain.STEP), floori(point.y / ParkTerrain.STEP))
@@ -241,7 +251,7 @@ static func project_surface(world, geometry: Dictionary, shapes: Array, offset :
 					if baseline == null:
 						for point in [a, b, c, d]:
 							if not corners.has(point):
-								var y: float = _water_ground(world, point) if water else world.terrain.height(point.x, point.y)
+								var y: float = water_ground(world, point) if water else world.terrain.height(point.x, point.y)
 								if not water and world.terrain.has_method("bare_grid_height"):
 									y = maxf(y, world.terrain.bare_grid_height(point.x, point.y))
 								corners[point] = y
@@ -331,7 +341,84 @@ static func _clip_edge(polygon: Array, a: Vector2, b: Vector2) -> Array:
 	return clipped
 
 
-static func _water_ground(world, point: Vector2) -> float:
+# The sheet of a flood before it rises, level across: a basin has one height, and a flood that runs falls evenly along its
+# longer side. It follows the low ground there and starts so low that `deep_m` more is the depth of its deepest pit. It
+# holds only the cells that this can reach.
+static func water_surface(world, geometry: Dictionary, runs: bool, deep_m: float) -> Surface:
+	var half: Vector2 = geometry.half
+	var ground := project_surface(world, geometry, [[-half, Vector2(half.x, -half.y), half, Vector2(-half.x, half.y)]], Callable(), true, null, null, null, true)
+	var centre := Vector2(geometry.at.x, geometry.at.z)
+	var long_x := half.x >= half.y
+	var reach := half.x if long_x else half.y
+	var along := func(p: Vector3) -> float:
+		var local := (Vector2(p.x, p.z) - centre).rotated(geometry.yaw)
+		return (local.x if long_x else local.y) + reach
+	var levels := _levels(ground.vertices, along, reach * 2.0 if runs else 0.0)
+	var deepest := 0.0
+	for p in ground.vertices:
+		deepest = maxf(deepest, _level_at(levels, along.call(p)) - p.y)
+	for i in levels.size():
+		levels[i] -= deepest
+	var out := Surface.new()
+	out.downhill = signf(levels[0] - levels[-1])
+	var normals := PackedVector3Array()
+	for cell in ground.cells:
+		var faces := []
+		for k: int in ground.cells[cell]:
+			var face := PackedVector3Array()
+			var wet := false
+			for i in 3:
+				var p := ground.vertices[k + i]
+				var y := _level_at(levels, along.call(p))
+				wet = wet or p.y < y + deep_m - WATER_THIN_M
+				face.append(Vector3(p.x, y, p.z))
+			if not wet:
+				continue
+			faces.append(out.vertices.size())
+			out.vertices.append_array(face)
+			var normal := (face[2] - face[0]).cross(face[1] - face[0]).normalized()
+			normals.append_array([normal, normal, normal])
+		if not faces.is_empty():
+			out.cells[cell] = faces
+	return mesh_surface(out, normals, null, true)
+
+
+static func _level_at(levels: PackedFloat32Array, along_m: float) -> float:
+	var at := clampf(along_m / WATER_CELL_M, 0.0, levels.size() - 1)
+	return lerpf(levels[floori(at)], levels[ceili(at)], at - floorf(at))
+
+
+# One height for every WATER_CELL_M along the water, or a single one for a basin. It never climbs downstream, so behind
+# a rise in its bed it stands as a pool.
+static func _levels(ground: PackedVector3Array, along: Callable, long_m: float) -> PackedFloat32Array:
+	var bins: Array[PackedFloat32Array] = []
+	for i in ceili(long_m / WATER_CELL_M) + 1:
+		bins.append(PackedFloat32Array())
+	for p in ground:
+		bins[clampi(roundi(along.call(p) / WATER_CELL_M), 0, bins.size() - 1) if long_m > 0.0 else 0].append(p.y)
+	var out := PackedFloat32Array()
+	for bin in bins:
+		bin.sort()
+		out.append(bin[int((bin.size() - 1) * WATER_FILLS_FROM)] if not bin.is_empty() else (out[-1] if not out.is_empty() else 0.0))
+	if out.size() < 2:
+		return out
+	var falls := out[0] >= out[-1]
+	if not falls:
+		out.reverse()
+	for i in range(out.size() - 2, -1, -1):
+		out[i] = maxf(out[i], out[i + 1])
+	var even := out.duplicate()
+	for i in out.size():
+		var sum := 0.0
+		for k in range(-WATER_EVEN, WATER_EVEN + 1):
+			sum += out[clampi(i + k, 0, out.size() - 1)]
+		even[i] = sum / (WATER_EVEN * 2 + 1)
+	if not falls:
+		even.reverse()
+	return even
+
+
+static func water_ground(world, point: Vector2) -> float:
 	var ground: float = world.terrain.height(point.x, point.y)
 	if world.terrain.has_method("floor_height"):
 		ground = world.terrain.floor_height(point.x, point.y)

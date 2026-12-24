@@ -1,10 +1,14 @@
 extends Node
 
 const Audio := preload("res://src/presentation/audio.gd")
+const GreatShow := preload("res://src/presentation/great_show.gd")
+const PrizeView := preload("res://src/presentation/prize_view.gd")
+const HeatView := preload("res://src/presentation/heat_view.gd")
 const Juice := preload("res://src/presentation/juice.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
 const MachineFx := preload("res://src/presentation/machine_fx.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
+const DullHit := preload("res://src/presentation/dull_hit.gd")
 const CodexBanner := preload("res://src/presentation/codex_banner.gd")
 const LineView := preload("res://src/presentation/line_view.gd")
 const GrappleRig := preload("res://src/presentation/grapple_rig.gd")
@@ -12,7 +16,9 @@ const StatusMarks := preload("res://src/presentation/status_marks.gd")
 const ArmourMarks := preload("res://src/presentation/armour_marks.gd")
 const WarningLamps := preload("res://src/presentation/warning_lamps.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
+const LunchTin := preload("res://src/presentation/lunch_tin.gd")
 const CompanionBody := preload("res://src/presentation/companion_body.gd")
+const BallBreak := preload("res://src/presentation/ball_break.gd")
 const TitleStage := preload("res://src/presentation/title_stage.gd")
 const RewardCeremony := preload("res://src/presentation/reward_ceremony.gd")
 const FlourishPlayer := preload("res://src/presentation/flourish_player.gd")
@@ -28,11 +34,17 @@ const PipeLook := preload("res://src/presentation/pipe_look.gd")
 const WindowLamps := preload("res://src/presentation/window_lamps.gd")
 const PipeWorks := preload("res://src/world/park/pipe_works.gd")
 const AmbientLife := preload("res://src/presentation/ambient_life.gd")
+const Neighbours := preload("res://src/presentation/neighbours.gd")
 const BrindleAtWork := preload("res://src/presentation/brindle_at_work.gd")
 const WorkMachines := preload("res://src/presentation/work_machines.gd")
+const GroundTraces := preload("res://src/presentation/ground_traces.gd")
+const StoneMarks := preload("res://src/presentation/stone_marks.gd")
+const TraceSight := preload("res://src/presentation/trace_sight.gd")
+const TraceThings := preload("res://src/presentation/trace_things.gd")
 const SiteMarkers := preload("res://src/presentation/site_markers.gd")
 const ConduitCable := preload("res://src/presentation/conduit_cable.gd")
 const Parts := preload("res://src/build/parts.gd")
+const Hunts := preload("res://src/build/hunts.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Daylight := preload("res://src/presentation/daylight.gd")
@@ -52,6 +64,7 @@ const TroughFlood := preload("res://src/presentation/trough_flood.gd")
 const TroughTimber := preload("res://src/presentation/trough_timber.gd")
 const DestructibleKit := preload("res://src/presentation/destructible_kit.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
+const BeatShake := preload("res://src/presentation/beat_shake.gd")
 
 
 var _cliff_cut := Vector4.ZERO
@@ -64,6 +77,7 @@ var machine_fx
 var player_fx
 var line_view
 var grapple_rig
+var ball_break: BallBreak
 var status_marks
 var armour_marks
 var warning_lamps
@@ -77,6 +91,8 @@ var flourish_cues
 var set_dressing: Node3D
 var park_props: Node3D
 var ambient_life: Node3D
+var neighbours: Node3D
+var stone_marks: StoneMarks
 var brindle_at_work: Node3D
 var work_machines: Node3D
 var site_markers: Node3D
@@ -137,7 +153,7 @@ func setup(ctx_ref, staged := false) -> void:
 		await get_tree().process_frame
 	EnemyCampBodies.set_surface_applier(CampSurfaces.apply_to_node)
 	EnemyCampBodies.set_damage_applier(CampSurfaces.darken_node)
-	PieceSurfaces.set_material_for(SpillwayScenery.w1_riding_material)
+	PieceSurfaces.set_material_for(_piece_material)
 	Stoplogs.set_foam_maker(WorldFxAnchor.make.bind("spill_flood"))
 	PieceSurfaces.set_visual_builder(DestructibleVisuals.build)
 	TroughCourse.set_flood_view(Callable(TroughFlood, "new"))
@@ -151,6 +167,19 @@ func setup(ctx_ref, staged := false) -> void:
 		ctx.events.stage_entered.connect(func(stage: int, _retry: bool) -> void:
 			var w := int(ctx.stages.world_of(stage)) if ctx.stages != null and ctx.stages.has_method("world_of") else 1
 			CampSurfaces.prewarm(w))
+		var heat_view := HeatView.new()
+		add_child(heat_view)
+		ctx.events.heat_laid.connect(func(works: Node3D) -> void: heat_view.show_works(ctx.player, works))
+		ctx.events.great_ball_rolls.connect(func(ball: Node3D) -> void:
+			var show := GreatShow.new()
+			ball.add_child(show)
+			show.setup(ctx.player, ctx.camera, audio)
+			show.follow(ball)
+			ball.flattened.connect(show.flattened))
+		ctx.events.prizes_hung.connect(func(prizes: Node3D) -> void:
+			var show := PrizeView.new()
+			prizes.add_child(show)
+			show.show_prizes(prizes, audio))
 	machine_fx = MachineFx.new()
 	add_child(machine_fx)
 	machine_fx.setup(ctx)
@@ -169,6 +198,9 @@ func setup(ctx_ref, staged := false) -> void:
 		line_view.setup(ctx.player, ctx.camera.cam, ctx.events, ctx.spawner.relic_swaps.active_vfx_snapshot().chords)
 	juice.audio = audio
 	juice.vfx = vfx
+	var dull_hit := DullHit.new()
+	add_child(dull_hit)
+	dull_hit.setup(ctx, juice, vfx)
 	if staged:
 		await get_tree().process_frame
 	status_marks = StatusMarks.new()
@@ -176,7 +208,7 @@ func setup(ctx_ref, staged := false) -> void:
 	status_marks.setup(ctx, vfx)
 	armour_marks = ArmourMarks.new()
 	add_child(armour_marks)
-	armour_marks.setup(ctx, player_fx)
+	armour_marks.setup(ctx)
 	warning_lamps = WarningLamps.new()
 	add_child(warning_lamps)
 	warning_lamps.setup(ctx)
@@ -185,6 +217,8 @@ func setup(ctx_ref, staged := false) -> void:
 	hero_assets = HeroAssets.new()
 	add_child(hero_assets)
 	hero_assets.setup(ctx)
+	if ctx.lunch != null:
+		LunchTin.new().setup(ctx.lunch, ctx.player.pod_mount())
 	if staged:
 		await get_tree().process_frame
 	grapple_rig = GrappleRig.new()
@@ -193,6 +227,9 @@ func setup(ctx_ref, staged := false) -> void:
 	var companion_body := CompanionBody.new()
 	add_child(companion_body)
 	companion_body.setup(ctx)
+	ball_break = BallBreak.new()
+	add_child(ball_break)
+	ball_break.setup(ctx)
 	if staged:
 		await get_tree().process_frame
 	# A quick player may have left the deck before its models even loaded.
@@ -222,7 +259,7 @@ func setup(ctx_ref, staged := false) -> void:
 	ceremony.carded.connect(func(part_id: String): banner.mark_seen(RewardCeremony.FIND_CARD + part_id))
 	panel_fx = PanelFx.new()
 	add_child(panel_fx)
-	panel_fx.setup(ctx, audio)
+	panel_fx.setup(ctx, audio, vfx)
 	flourish = FlourishPlayer.new()
 	add_child(flourish)
 	flourish.setup(ctx)
@@ -238,12 +275,23 @@ func setup(ctx_ref, staged := false) -> void:
 	site_markers = SiteMarkers.new()
 	add_child(site_markers)
 	site_markers.setup(ctx)
+	GroundTraces.hook(ctx.terrain)
+	var trace_sight := TraceSight.new()
+	add_child(trace_sight)
+	trace_sight.setup(ctx)
+	var trace_things := TraceThings.new()
+	add_child(trace_things)
+	trace_things.setup(ctx)
+	trace_things.prop_kicked.connect(juice.on_prop_kicked)
 	conduit_cable = ConduitCable.new()
 	add_child(conduit_cable)
 	conduit_cable.setup(ctx, site_markers)
 	w50_assets = W50AssetHooks.new()
 	add_child(w50_assets)
 	w50_assets.setup(ctx)
+	var beat_shake := BeatShake.new()
+	add_child(beat_shake)
+	beat_shake.setup(ctx, audio, vfx, func(): return park_props if is_instance_valid(park_props) else null)
 	wire_optional()
 	GraphicsPreset.register_dressing_host(self)
 	if not get_tree().node_added.is_connected(_on_node_added):
@@ -284,6 +332,11 @@ func introducing(warden: bool) -> bool:
 
 func reading() -> bool:
 	return flourish != null and flourish.reading()
+
+
+# A clear's stamp is due, waiting for the card or playing.
+func clear_pending() -> bool:
+	return flourish_cues != null and flourish_cues.clear_pending()
 
 
 func close_up() -> bool:
@@ -395,7 +448,9 @@ func _show_windup(enemy: Node, facts: Dictionary) -> void:
 		return
 	vfx.glyph("enemy_spawned", facts.at, 1.0, 1.0, remaining, Vector3.ZERO,
 		cue.shape, EventKinds.role_color(cue.color_role), "P1")
-	if cue.sound != EventKinds.NONE:
+	if cue.sound != EventKinds.NONE and cue.heard_from_body:
+		audio.play_at("threat_projectile", enemy.global_position, 0.0, 1.0, "SFX", cue.sound)
+	elif cue.sound != EventKinds.NONE:
 		audio.play("threat_projectile", 0.0, 1.0, "SFX", cue.sound)
 
 
@@ -475,6 +530,9 @@ func _on_flow_changed(state: String) -> void:
 
 
 func _on_synergy(id: String, category: String, first_time: bool) -> void:
+	# A hunted pair has shown itself on the ball; no card interrupts that.
+	if Hunts.has(id):
+		return
 	if not auto_banner or (not first_time and not banner.cards):
 		return
 	var root_node = ctx.get("root") if ctx != null else null
@@ -495,6 +553,8 @@ func _show_synergy_banner(id: String, category: String, first_time: bool) -> voi
 
 
 func _on_part(part_id: String, source: String) -> void:
+	if Hunts.pair_of(part_id) != "":
+		return
 	if not auto_banner or not banner.cards or source in EventKinds.CHOSEN_SOURCES \
 			or ceremony != null and (ceremony.has_card(part_id) or ceremony.full()):
 		return
@@ -561,9 +621,27 @@ func w1_material(kind: String) -> Material:
 	return SpillwayScenery.w1_pbr_material(kind)
 
 
+# The same finish with its maps fixed to the piece, for what world code swings, drops or throws. Null for a name
+# World 1 has no set for: the model's own finish stays.
+func w1_riding(kind: String) -> Material:
+	return SpillwayScenery.w1_riding_material(kind)
+
+
+func _piece_material(surface: String) -> Material:
+	var stone := WorldSurface.rock(surface)
+	return stone if stone != null else SpillwayScenery.w1_riding_material(surface)
+
+
 # Gives every `world_rock` slot under `root` the one shared stone, for world code that draws its own rock.
 func dress_world_rock(root: Node) -> void:
 	WorldSurface.dress(root)
+
+
+# While the world stands still behind a picture, sparks and splinters burn out instead of hanging in it.
+func play_out(on: bool) -> void:
+	for layer: Node in [vfx, player_fx, ctx.spawner.get("effects") if ctx.spawner != null else null]:
+		if layer != null:
+			layer.process_mode = Node.PROCESS_MODE_ALWAYS if on else Node.PROCESS_MODE_INHERIT
 
 
 func hide_ui() -> void:
@@ -589,10 +667,19 @@ func _sync_dressing() -> void:
 	add_child(park_props)
 	park_props.setup(ctx)
 	park_props.prop_kicked.connect(juice.on_prop_kicked)
+	park_props.prop_heaved.connect(juice.on_prop_heaved)
 	if not is_instance_valid(work_machines):
 		work_machines = WorkMachines.new()
 		add_child(work_machines)
 		work_machines.setup(ctx)
+	if not is_instance_valid(neighbours):
+		neighbours = Neighbours.new()
+		add_child(neighbours)
+		neighbours.setup(ctx)
+	if not is_instance_valid(stone_marks):
+		stone_marks = StoneMarks.new()
+		add_child(stone_marks)
+		stone_marks.setup(ctx, vfx, audio)
 	if not is_instance_valid(brindle_at_work):
 		brindle_at_work = BrindleAtWork.new()
 		add_child(brindle_at_work)

@@ -2,6 +2,7 @@ extends Node3D
 
 const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const Interact := preload("res://src/world/interact.gd")
+const WorkStrokes := preload("res://src/world/work_strokes.gd")
 const PropKicks := preload("res://src/presentation/prop_kicks.gd")
 const Kit := preload("res://src/presentation/destructible_kit.gd")
 const Consumables := preload("res://src/build/consumables.gd")
@@ -43,6 +44,8 @@ const CAMP_DUST_LIFE := 1.35
 const CAMP_DOOR_MAX_RAD := 1.55
 const CAMP_SPIN_RAD_S := 1.6
 const CAMP_SPIN_STOP_S := 2.0
+# Past this a machine at work is a few pixels.
+const WORK_SEEN_M := 220.0
 const DUST_TINTS := {
 	"concrete": Color("dfd6c4"),
 	"iron": Color("9b6043"),
@@ -96,6 +99,10 @@ const SOFT_TAGS := ["plant", "soft", "foliage"]
 const GUARDED_SOCIETIES := ["hohokam", "ancestral_puebloan"]
 
 const FAMILY_BY_TIER := Kit.FAMILY_BY_TIER
+const STUFF := {"wood": "wood", "timber": "wood", "masonry": "rock", "brick": "rock", "rock": "rock", "glass": "rock"}
+# What flies off by stuff: the numbers of ImpactLook.Form. Only metal throws riveted plates and sparks.
+const SPRAY_FORM := {"metal": 1, "wood": 6, "rock": 7}
+const SPARK_COLOUR := Color("ffd27a")
 const SHARD_SIZE := 0.35
 const VIEW_END_M := 320.0
 const VIEW_MARGIN_M := 30.0
@@ -214,6 +221,8 @@ class Piece extends RefCounted:
 	var spin_angle := 0.0
 	var spin_rate := 0.0
 	var spin_stopping := false
+	var strokes: Array[WorkStrokes.Stroke] = []
+	var work_shown := -1.0
 	var dust_kind := ""
 	var spark_scale := 1.0
 	# Pieces that go up with this one.
@@ -297,6 +306,17 @@ static func validate_row(row: Dictionary, taken: Dictionary = {}) -> String:
 	if String(row.get("society", "")) in GUARDED_SOCIETIES:
 		return "guarded society"
 	return ""
+
+
+# A row with `ground_offset` stands that far above the ground under its middle, whatever height its `at` carries.
+# `height` is the ground's height at (x, z).
+static func on_ground(row: Dictionary, height: Callable) -> Dictionary:
+	if not row.has("ground_offset") or not (row.get("at") is Array):
+		return row
+	var out := row.duplicate(true)
+	var p: Array = row["at"]
+	out["at"] = [float(p[0]), float(height.call(float(p[0]), float(p[2]))) + float(row["ground_offset"]), float(p[2])]
+	return out
 
 
 func build(map_or_rows: Variant, ctx: Variant) -> void:
@@ -553,11 +573,12 @@ func settle_broken(id: String) -> void:
 	_unfile(p)
 
 
-func raise_dust(at: Vector3, half: Vector3, dust_kind: String, dir := Vector3.FORWARD, speed := 10.0) -> void:
-	if _no_visuals:
+## `most`: how many of the shared clouds this call may take.
+func raise_dust(at: Vector3, half: Vector3, dust_kind: String, dir := Vector3.FORWARD, speed := 10.0, most := 10) -> void:
+	if _no_visuals or most <= 0:
 		return
 	_ensure_camp_fx_pools()
-	_spawn_camp_dust(at.y - half.y, half, dust_kind, at, dir, speed)
+	_spawn_camp_dust(at.y - half.y, half, dust_kind, at, dir, speed, most)
 
 
 func on_damage(at: Vector3, radius: float, amount: float, source := "damage", dir := Vector3.FORWARD) -> String:
@@ -576,6 +597,46 @@ func on_damage(at: Vector3, radius: float, amount: float, source := "damage", di
 		if bool(res["hit"]):
 			return p.id
 	return ""
+
+
+# What the whole piece standing closest within reach is made of, for what flies off it: wood, rock or metal.
+func stuff_near(at: Vector3, reach: float) -> String:
+	var best := _closest_piece(at, reach)
+	return _stuff(best) if best != null else ""
+
+
+# And the colour of its crumbs.
+func colour_near(at: Vector3, reach: float) -> Color:
+	var best := _closest_piece(at, reach)
+	return _stuff_colour(best) if best != null else SPARK_COLOUR
+
+
+func _closest_piece(at: Vector3, reach: float) -> Piece:
+	var best: Piece = null
+	var closest := reach
+	for p in _near(at, at, reach):
+		var away := at.distance_to(_closest(p, at)) if p.intact else INF
+		if away <= closest:
+			closest = away
+			best = p
+	return best
+
+
+static func _stuff(piece: Piece) -> String:
+	return String(STUFF.get(Kit.sfx_id_for(piece.tier, piece.family).trim_prefix(Kit.SFX_PREFIX), "metal"))
+
+
+static func _shard_family(piece: Piece) -> String:
+	return {"wood": "wood", "rock": "masonry"}.get(_stuff(piece), FAMILY_BY_TIER.get(piece.tier, "scrap"))
+
+
+static func _stuff_colour(piece: Piece) -> Color:
+	match _stuff(piece):
+		"wood":
+			return DUST_TINTS["timber"]
+		"rock":
+			return DUST_TINTS.get(piece.dust_kind if piece.dust_kind != "iron" else "rock", DUST_TINTS["concrete"])
+	return SPARK_COLOUR
 
 
 func tier_of(id: String) -> int:
@@ -718,7 +779,33 @@ func stop_piece_spin(id: String) -> bool:
 	if p.spin_node == null or not is_instance_valid(p.spin_node):
 		return false
 	p.spin_stopping = true
+	p.strokes.clear()
 	return true
+
+
+# The nearest machine that works to the park's tick, or Vector3.INF.
+func nearest_at_work(from: Vector3, reach_m: float) -> Vector3:
+	var best := Vector3.INF
+	var far := reach_m * reach_m
+	for p in _moving:
+		var gap := p.centre.distance_squared_to(from)
+		if gap < far and not p.strokes.is_empty():
+			far = gap
+			best = p.centre
+	return best
+
+
+func parts_at_work(id: String) -> Array:
+	return (_pieces[id] as Piece).strokes.map(func(s: WorkStrokes.Stroke) -> Node3D: return s.node) if _pieces.has(id) else []
+
+
+func _tick():
+	return _ctx.get("work_tick") if is_instance_valid(_ctx) else null
+
+
+func _eye() -> Vector3:
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	return camera.global_position if camera != null else Vector3.ZERO
 
 
 func spin_rate_of(id: String) -> float:
@@ -768,13 +855,13 @@ func break_surface_gap(id: String) -> float:
 	return float(_break_gaps.get(id, INF))
 
 
-func spawn_sparks(at: Vector3, _count := 8, dir := Vector3.UP, speed := 14.0, secondary := true, spread := 1.0) -> void:
+func spawn_sparks(at: Vector3, _count := 8, dir := Vector3.UP, speed := 14.0, secondary := true, spread := 1.0, stuff := "metal", colour := SPARK_COLOUR) -> void:
 	if _no_visuals or MotionPrefs.reduced_motion:
 		return
 	_spray_calls += 1
 	if _spray.is_valid():
 		var power := clampf(speed / 16.0, 0.75, 1.4) * spread
-		_spray.call(at, dir, power, {"form": 1, "color": Color("ffd27a"), "idle_only": secondary})
+		_spray.call(at, dir, power, {"form": SPRAY_FORM[stuff], "color": colour, "idle_only": secondary})
 
 
 func pool_nodes() -> Array[MeshInstance3D]:
@@ -1109,6 +1196,7 @@ func _shatter(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, s
 	if is_camp:
 		p.lamp_lit = false
 		p.spin_stopping = true
+		p.strokes.clear()
 		_set_lamp_state(p.visual, false)
 	if not _no_visuals and not p.fly_parts.is_empty():
 		_ensure_camp_fx_pools()
@@ -1123,14 +1211,14 @@ func _shatter(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, s
 			if p.spark_scale >= 1.0:
 				_spawn_camp_dust(p.centre.y - p.half.y, p.half, _dust_kind_of(p), at, dir, speed)
 			var flash := p.centre if p.spark_scale < 1.0 else at + Vector3.UP * 0.9
-			spawn_sparks(flash, 12, dir, speed, false, p.spark_scale)
+			spawn_sparks(flash, 12, dir, speed, false, p.spark_scale, _stuff(p), _stuff_colour(p))
 		var n := SHARDS_LIGHT if p.tier <= 2 else SHARDS_HEAVY
 		if p.tint != "":
 			var place := Transform3D(p.basis, p.centre)
 			Kit.braced_burst(self, place, p.half * 2.0, place.affine_inverse() * at, dir * speed)
 			n = 0
 		for i in n:
-			_throw(_shards, p, at, dir, speed, FAMILY_BY_TIER.get(p.tier, "scrap"))
+			_throw(_shards, p, at, dir, speed, _shard_family(p))
 		_throw(_puffs, p, at, Vector3.UP, 0.0, "puff")
 		if _sfx.is_valid():
 			var hit_power := clampf((speed / maxf(_live_cruise(), 1.0)) * 0.7 + float(p.tier + maxi(resolved_heft, 1)) * 0.12, 0.25, 1.5)
@@ -1180,7 +1268,7 @@ func _refuse(p: Piece, at: Vector3, dir: Vector3) -> void:
 	if not _no_visuals:
 		var n := CHIPS_MIN + int(_fx.randi() % (CHIPS_MAX - CHIPS_MIN + 1))
 		for i in n:
-			_throw(_shards, p, at, dir, 0.0, FAMILY_BY_TIER.get(p.tier, "scrap"), true)
+			_throw(_shards, p, at, dir, 0.0, _shard_family(p), true)
 	if _cue.is_valid():
 		_cue.call(at)
 
@@ -1466,6 +1554,12 @@ func _register(row: Dictionary) -> Piece:
 			p.spin_home = p.spin_node.basis
 			p.spin_rate = CAMP_SPIN_RAD_S
 			_animate(p)
+		if _tick() != null and _tick().kept():
+			p.strokes = WorkStrokes.bind(p.visual, row.get("strokes", []))
+			if not p.strokes.is_empty():
+				p.spin_rate = 0.0
+				WorkStrokes.pose(p.strokes, _tick().work())
+				_animate(p)
 	p.order = _order.size()
 	p.drop_mps = float(row.get("drop_mps", 0.0))
 	var box := AABB()
@@ -1813,11 +1907,11 @@ func _launch_camp_parts(p: Piece, at: Vector3, dir: Vector3, speed: float) -> vo
 		_camp_debris.append(cd)
 
 
-func _spawn_camp_dust(ground_y: float, half: Vector3, dust_kind: String, at: Vector3, dir: Vector3, speed: float) -> void:
+func _spawn_camp_dust(ground_y: float, half: Vector3, dust_kind: String, at: Vector3, dir: Vector3, speed: float, most := 10) -> void:
 	if _dust_clouds.is_empty():
 		return
 	var calm := MotionPrefs.reduced_motion
-	var count := 4 if calm else 10
+	var count := mini(4 if calm else 10, most)
 	var flat_dir := Vector3(dir.x, 0.0, dir.z)
 	var fwd := flat_dir.normalized() if flat_dir.length_squared() > 0.0001 else Vector3.FORWARD
 	var right := fwd.cross(Vector3.UP).normalized()
@@ -1856,6 +1950,9 @@ func _animate(p: Piece) -> void:
 
 func _run_fx(delta: float) -> void:
 	var calm := MotionPrefs.reduced_motion
+	var tick = _tick()
+	var work: float = tick.drawn_work() if tick != null and not calm else -1.0
+	var eye := _eye()
 	for index in range(_moving.size() - 1, -1, -1):
 		var p := _moving[index]
 		if p.wobble_t > 0.0 and p.visual != null and is_instance_valid(p.visual):
@@ -1868,6 +1965,10 @@ func _run_fx(delta: float) -> void:
 			if p.spin_rate > 0.001:
 				p.spin_angle = fposmod(p.spin_angle + p.spin_rate * delta, TAU)
 				p.spin_node.basis = p.spin_home * Basis(p.spin_axis, p.spin_angle)
+		# Work that has not moved on needs no new pose.
+		if work >= 0.0 and work != p.work_shown and not p.strokes.is_empty() and p.centre.distance_squared_to(eye) < WORK_SEEN_M * WORK_SEEN_M:
+			WorkStrokes.pose(p.strokes, work)
+			p.work_shown = work
 		if p.door_t > 0.0 and p.door_node != null and is_instance_valid(p.door_node) and p.intact:
 			p.door_t += delta
 			var open_s := 0.25
@@ -1887,7 +1988,7 @@ func _run_fx(delta: float) -> void:
 				p.door_node.rotation = Vector3(angle, 0.0, 0.0)
 			else:
 				p.door_node.rotation = Vector3(0.0, angle, 0.0)
-		if p.door_t == 0.0 and p.wobble_t == 0.0 and p.spin_rate <= 0.001:
+		if p.door_t == 0.0 and p.wobble_t == 0.0 and p.spin_rate <= 0.001 and p.strokes.is_empty():
 			_moving.remove_at(index)
 	for i in range(_camp_debris.size() - 1, -1, -1):
 		var cd := _camp_debris[i] as CampDebris

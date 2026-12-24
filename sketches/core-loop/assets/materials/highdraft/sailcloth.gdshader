@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
+#include "res://assets/materials/highdraft/tick_whip.gdshaderinc"
+
 // Sailcloth sewn from long strips. UV is metres across and along the way a ball rolls over it.
 // COLOR.r is how far a point hangs free: 0 on the pulled-tight sheet, 1 at the loose end of a hanging cloth.
 uniform sampler2D weave : source_color, repeat_enable, filter_linear_mipmap_anisotropic, hint_default_white;
@@ -39,7 +41,7 @@ float line(float d, float half_w, float px) {
 void vertex() {
 	loose = COLOR.r;
 	float sway = sin(TIME * 1.15 + UV.x * 0.37) + 0.5 * sin(TIME * 2.3 + UV.x * 0.9 + UV.y * 0.25);
-	VERTEX += NORMAL * loose * loose * sway * 0.7;
+	VERTEX += NORMAL * loose * loose * sway * 0.7 + tick_whip(NORMAL, loose);
 }
 
 void fragment() {

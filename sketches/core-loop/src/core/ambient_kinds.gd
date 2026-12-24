@@ -205,6 +205,69 @@ static func reset_for_tests() -> void:
 	_by_park.clear()
 
 
+# Where groups of tank floats wait in a park: {"id", "at": [x, z], "count": [least, most]}.
+static func floats_in(map_id: String) -> Array:
+	return _read(map_id).get("floats", [])
+
+
+# Ground where they stay behind or beside the ball, never ahead of it or over it, because the way ahead teaches something.
+static func floats_behind(map_id: String) -> Array[Rect2]:
+	return _places(map_id, "floats_behind")
+
+
+# Ground where none of them ever goes. Before it they say goodbye to the ball.
+static func floats_end(map_id: String) -> Array[Rect2]:
+	return _places(map_id, "floats_end")
+
+
+# Ground along the side of a quiet stretch where they may run ahead of the ball all the same, to say goodbye.
+static func floats_ahead(map_id: String) -> Array[Rect2]:
+	return _places(map_id, "floats_ahead")
+
+
+# What stands in their way there, two metres high, and is jumped over.
+static func floats_hurdles(map_id: String) -> Array[Rect2]:
+	return _places(map_id, "floats_hurdles")
+
+
+static func _places(map_id: String, key: String) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for r in _read(map_id).get(key, []):
+		out.append(Rect2(r[0], r[1], r[2], r[3]))
+	return out
+
+
+# The wheelbarrow that races the ball, {} for none: "way" from start to gate, and what barrow_race.gd takes besides.
+static func barrow(map_id: String) -> Dictionary:
+	return _read(map_id).get("barrow", {})
+
+
+# The workers on their pipe who score how the ball goes by, {} for none: what pipe_crew.gd takes. "keep_m": so far round the
+# middle of the pipe nothing else stands.
+static func pipe_crew(map_id: String) -> Dictionary:
+	return _read(map_id).get("pipe_crew", {})
+
+
+# Who waits on a raft where the water leaves the park, {} for none: "at" [so far to the side of the stream, so far beyond its
+# end], "water_m" so far below that end the still water lies, "deck_m" the raft's height over it before "size", which makes
+# all of it bigger, and "from_m", so far below and before its end the ball is when they start.
+static func judges(map_id: String) -> Dictionary:
+	return _read(map_id).get("judges", {})
+
+
+# Who sits in this park's cage once its pilot has been freed: {"kind": one above, "who": the person the lines know}.
+static func cage_guest(map_id: String) -> Dictionary:
+	return _read(map_id).get("cage_guest", {})
+
+
+static func _read(map_id: String) -> Dictionary:
+	var path := "res://assets/park/%s/ambient.json" % map_id
+	if not FileAccess.file_exists(path):
+		return {}
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return parsed if parsed is Dictionary else {}
+
+
 static func row(id: String) -> Dictionary:
 	return KINDS.get(id, {})
 
@@ -212,11 +275,8 @@ static func row(id: String) -> Dictionary:
 static func for_park(map_id: String) -> Array:
 	if _by_park.has(map_id):
 		return (_by_park[map_id] as Array).duplicate()
-	var path := "res://assets/park/%s/ambient.json" % map_id
-	if not FileAccess.file_exists(path):
-		return []
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if not (parsed is Dictionary):
+	var parsed := _read(map_id)
+	if parsed.is_empty():
 		return []
 	var ids := []
 	for id in parsed.get("kinds", []):

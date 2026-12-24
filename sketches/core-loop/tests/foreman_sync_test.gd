@@ -6,8 +6,9 @@ extends SceneTree
 #    existing sound id with a recipe (foreman_tell).
 # 2. A downed machine pops a "shift over" spinning brass tag with a grounded bounce, no gore, no
 #    words, no collider and no gameplay clock read.
-# 3. The lock rings (lock_rows.gd) keep asking a jump and a carve/fling with no plated or trapping
-#    holding kind.
+# 3. The lock rings (lock_rows.gd) keep asking a jump, the one the ramp flipper's flap asks, with
+#    no plated or trapping holding kind. A low ring to jump is missing: no World 1 machine that may
+#    stand in a lock has one.
 # 4. Planted broken cases fail every check.
 
 const Game := preload("res://src/game.gd")
@@ -492,6 +493,10 @@ func _check_shift_over_gag() -> void:
 	_clear()
 
 
+static func _asks_a_jump(kinds: Array) -> bool:
+	return "ramp_flipper" in kinds
+
+
 func _check_lock_rows() -> void:
 	for map in ["park_dam", "park_flume"]:
 		var waves: Array = LockRows.row(map).get("lock", {}).get("waves", [])
@@ -499,12 +504,13 @@ func _check_lock_rows() -> void:
 		var flat: Array = []
 		for wave in waves:
 			flat.append_array(wave)
-		_t.check("%s lock rings ask a jump (jolt_layer) and a carve/fling (ramp_flipper)" % map,
-			"jolt_layer" in flat and "ramp_flipper" in flat, str(flat))
+		_t.check("%s lock rings ask a jump (ramp_flipper flap; a low ring to jump is still missing)" % map,
+			_asks_a_jump(flat), str(flat))
 	# Planted broken lock rows fail the rule check.
 	_t.check("planted plated kind in lock wave fails", not _lock_waves_clean([["chaser", "plated_brute"]]))
 	_t.check("planted holding kind in lock wave fails", not _lock_waves_clean([["chaser", "mag_trapper"]]))
 	_t.check("planted boom_tender in lock wave fails", not _lock_waves_clean([["chaser", "boom_tender"]]))
+	_t.check("planted lock with nothing to jump fails", not _asks_a_jump(["chaser", "lobber"]))
 
 
 func _run() -> void:

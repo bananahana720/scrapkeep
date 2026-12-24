@@ -22,8 +22,6 @@ const SOCKET_AT := Vector3(-0.29, 0.225, 0.0)
 const HALO_LIFT := 0.62
 const HALO_RADIUS := 0.36
 const HALO_ENERGY := {"empty": 0.15, "full": 3.0}
-const WORD_LIFE := 0.7
-const WORD_SIZE := 0.012
 const HULL_LIFT := 0.51
 const SIDE := 2.3
 # Past the ball as the player sees it, so it never stands in front of the floor marks.
@@ -75,7 +73,6 @@ var _grown := 1.0
 var _kit: Node3D
 var _mark_parts := {}
 var _halo: MeshInstance3D
-var _words: Array = []
 var _wired := false
 var assists_shown := 0
 var _expr_clock := 0.0
@@ -282,8 +279,6 @@ func _process(delta: float) -> void:
 		return
 	if not _wired:
 		_wire()
-	if not _words.is_empty():
-		_age_words(delta)
 	var has_comp := _has_companion()
 	if _key == "" and not has_comp and delta > 0.0:
 		_idle_poll_accum -= delta
@@ -661,55 +656,6 @@ func _on_assisted(assist: Dictionary) -> void:
 			if _anim.has_animation(clip):
 				_anim.queue(clip)
 	assists_shown += 1
-	var host := get_parent()
-	if host == null:
-		return
-	var word := Label3D.new()
-	word.name = "AssistWord"
-	word.text = String(assist.get("word", ""))
-	word.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	word.pixel_size = WORD_SIZE
-	word.font_size = 96
-	word.outline_size = 24
-	word.modulate = Color(1.0, 0.62, 0.15)
-	word.outline_modulate = Color(0.08, 0.09, 0.11)
-	word.top_level = true
-	host.add_child(word)
-	var at: Vector3 = assist.get("at", global_position)
-	word.global_position = at + Vector3.UP * 2.2 + _heading.cross(Vector3.UP).normalized() * 1.5
-	_words.append([word, WORD_LIFE])
-
-
-func _age_words(delta: float) -> void:
-	var keep: Array = []
-	for entry in _words:
-		var word: Label3D = entry[0]
-		entry[1] = float(entry[1]) - delta
-		if not is_instance_valid(word):
-			continue
-		if float(entry[1]) <= 0.0:
-			word.queue_free()
-			continue
-		var t := 1.0 - float(entry[1]) / WORD_LIFE
-		word.scale = Vector3.ONE * (1.0 + 0.3 * maxf(0.0, 1.0 - t * 6.0))
-		word.modulate.a = clampf(float(entry[1]) / (WORD_LIFE * 0.4), 0.0, 1.0)
-		keep.append(entry)
-	_words = keep
-
-
-func _exit_tree() -> void:
-	for entry in _words:
-		if is_instance_valid(entry[0]):
-			entry[0].queue_free()
-	_words.clear()
-
-
-func words_shown() -> Array:
-	var out := []
-	for entry in _words:
-		if is_instance_valid(entry[0]):
-			out.append(entry[0].text)
-	return out
 
 
 func _add_lamp(host: Node3D, key: String) -> void:

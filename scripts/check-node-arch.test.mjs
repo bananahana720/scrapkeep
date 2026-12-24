@@ -12,6 +12,7 @@ import {
   scanRuleN5,
   scanRuleN6Source,
   scanRuleN7Source,
+  scanRuleN8Source,
 } from "./check-node-arch.mjs";
 import { REPO_ROOT } from "./lib/cli.mjs";
 
@@ -186,4 +187,24 @@ test("Rule N7 bans pkill -f in scripts/.agents and hardcoded cycles.device CPU i
 
   const goodBlender = 'bpy.context.scene.cycles.device = "GPU"\n# cycles.device = "CPU"\n';
   assert.deepEqual(scanRuleN7Source(goodBlender, "tools/blender/render.py"), []);
+});
+
+test("Rule N8 names a script that gives the game a private folder and never removes it", () => {
+  const leaves = [
+    'import { godotStateEnv } from "./lib/godot-runtime.mjs";',
+    "const env = godotStateEnv(dir);",
+  ].join("\n");
+  assert.deepEqual(
+    scanRuleN8Source(leaves, "scripts/planted.mjs").map((f) => [f.rule, f.line, f.token]),
+    [["N8", 2, "godotStateEnv"]],
+  );
+  for (const cleaner of ["claimState(dir);", "settleState(dir);", "rmSync(dir);"])
+    assert.deepEqual(scanRuleN8Source(`${leaves}\n${cleaner}`, "scripts/planted.mjs"), []);
+  assert.equal(scanRuleN8Source(`${leaves}\n// settleState(dir)`, "scripts/planted.mjs").length, 1);
+  assert.deepEqual(scanRuleN8Source(leaves.split("\n")[0], "scripts/planted.mjs"), []);
+  assert.deepEqual(scanRuleN8Source(leaves, "scripts/planted.test.mjs"), []);
+  assert.deepEqual(
+    scanRuleN8Source(leaves, "scripts/planted.mjs", new Map([["scripts/planted.mjs", "why"]])),
+    [],
+  );
 });

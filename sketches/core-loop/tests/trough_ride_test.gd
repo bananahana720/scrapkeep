@@ -4,6 +4,7 @@ extends SceneTree
 # (a) the shape: 16 m across, walls over 8 m that curl in at the top, and a mouth twice as wide; in a bend the outside
 #     wall stays so and the inside one drops to under 2 m, so the ball sees out;
 # (b) the water pushes along the trough only: never up, never sideways, never against the ball, and not above its cap;
+#     it starts close behind the ball, catches a slow one and never overtakes a fast one;
 # (c) a stopped ball is caught, carried, and never held;
 #     a ball rolling against it is lifted, never braked;
 # (d) a span drops never within 20 m of the ball, at 60, 90 and 120 Hz, riding, stopped or fallen out. One span drops in
@@ -52,6 +53,7 @@ func _initialize() -> void:
 	broken.trough_rows[0].stands_m = 10.0
 	t.check("a span that starts inside the mouth is named", ParkSchema.validate(broken).any(func(e): return e.id == "trough_big"))
 	_shape()
+	_behind()
 	_push()
 	for hz in [60, 90, 120]:
 		_spans(hz)
@@ -132,6 +134,27 @@ func _walls(trough: Trough, d: float) -> Vector2:
 	var left := ring[0].y - trough.line.at(d).y
 	var right := ring[Trough.PROFILE].y - trough.line.at(d).y
 	return Vector2(right, left) if trough.lean(d) > 0.0 else Vector2(left, right)
+
+
+# Behind a ball that rides at one speed all the way, let go the way the course does it.
+func _behind() -> void:
+	for speed: float in [14.0, 22.0, 34.0, 45.0]:
+		var ride := _ride()
+		var d := ride.trough.mouth_m + 8.0
+		ride.comes_behind(_at(ride, d))
+		ride.begin()
+		t.near("(b) at %.0f m/s the water starts 50 m behind" % speed, d - ride.front, 50.0, 1.0)
+		var near := INF
+		var far := 0.0
+		while d < 600.0:
+			d += speed / 90.0
+			ride.step(1.0 / 90.0, _at(ride, d), ride.line().tangent(d) * speed)
+			near = minf(near, d - ride.front)
+			far = maxf(far, d - ride.front)
+		if speed < TroughRide.FRONT_MPS:
+			t.check("(b) and catches up with a slow ball", near < 0.0, "%.0f m" % near)
+		else:
+			t.check("(b) and stays 40 to 60 m behind a fast one", near >= 40.0 and far <= 60.0, "%.0f to %.0f m" % [near, far])
 
 
 func _push() -> void:
@@ -446,11 +469,20 @@ func _water_at(flood: TroughFlood, sheet: int) -> Array:
 
 
 func _clear_of_machines() -> void:
+	var machines: Array = WorkMachines.rows_for("park_flume")
+	if not t.check("(h) working machines stand in the park", not machines.is_empty()):
+		return
 	var gap := _machine_gap(row)
 	t.check("(h) every working machine stands %.0f m clear of the trough" % MACHINE_CLEAR_M, gap > MACHINE_CLEAR_M, "%.1f m" % gap)
+	# The whole trough moved, so that its middle runs over one corner of a machine that is really there.
+	var line := Trough.from_row(row).line.points
+	var middle := line[line.size() / 2]
+	var corner: Vector2 = WorkMachines.footprint(machines[0])[0]
 	var through := row.duplicate(true)
-	through.points[4] = [-130, 42, -90]
-	t.check("(h) a trough laid through the rim road sluice is caught", _machine_gap(through) < 0.0)
+	for point: Array in through.points:
+		point[0] += corner.x - middle.x
+		point[2] += corner.y - middle.z
+	t.check("(h) a trough laid through %s is caught" % machines[0].id, _machine_gap(through) < 0.0)
 
 
 func _machine_gap(of: Dictionary) -> float:

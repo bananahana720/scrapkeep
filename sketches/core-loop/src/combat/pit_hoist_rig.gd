@@ -1,13 +1,14 @@
 extends Node3D
 
 # The iron and timber of the Pit hoist: a ramp and an ore skip on each bearing, the grated deck over the shaft,
-# and the cage the Warden rides. The ball rolls on these bodies. The rig reads the ball and never writes to it,
-# except to blow it back out of the open shaft once the fight is won.
+# and the cage the Warden rides. The ball rolls on these bodies. The rig reads the ball and never writes to it.
 
 const Hoist := preload("res://src/combat/pit_hoist.gd")
 const Look := preload("res://src/combat/pit_hoist_look.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 
+# What lies over the shaft is in this group for as long as it does.
+const COVERS := "shaft_cover"
 const HALF_WIDTH := 8.0
 const MOUTH := 22.0
 const FLARE_FROM := 48.0
@@ -19,33 +20,50 @@ const FOOT := 76.0
 const CREST := 40.0
 const LIP := 26.0
 const CREST_UP := 5.5
+# The skip's plate falls this steeply at most, and its lip stands this far clear of the ground.
 const CHUTE := 0.7
-const LIP_UP := -4.4
+const LIP_CLEAR := 0.08
 const BANK := 1.6
 const SHELL := 0.6
 const DECK_RADIUS := 13.0
-const SHAFT_RADIUS := 9.0
 const DECK_RINGS := 8
 const DECK_SIDES := 40
-const DISH_RADIUS := 35.0
 const HATCH := 3.4
 const LEAVES := 8
-const DISH_DEPTH := 10.0
 const TOUCH := 1.25
+# The lens stands this far over the iron, comes no nearer the ball than this to get out of it, and goes back this fast.
+const EYE_CLEAR := 0.6
+const EYE_NEAR := 3.5
+const EYE_RISE := 0.35
+const EYE_BACK := 3.0
 const CLEAR_SECONDS := 0.2
 const RAIL := Vector2(0.45, 0.893)
 const STEPS := 26
 const ACROSS := 8
 const STRIPE_PARTS := 12
 const STRIPE_LIFT := 0.06
+const BAIL_R := (LIP + CREST) * 0.5
+const BAIL_OFF := HALF_WIDTH + 0.7
+# High enough to stand well clear of the crest, so the skip is seen from the foot of its ramp.
+const BAIL_UP := 13.0
+const BAIL_THICK := 0.55
+# Iron splices on a skip's ropes. They run down past the ball this many metres for each metre the skip drops.
+const SPLICES := 8
+const SPLICE_GAP := 3.5
+const SPLICE_RUN := 6.0
+# Where the pieces of a falling load hang and how big each is, 0.5 to 1.5 m across.
+const LOAD := [[Vector3(0.0, 0.0, 0.0), 0.75], [Vector3(1.8, 0.7, 0.2), 0.55], [Vector3(-1.7, -0.3, 0.6), 0.65],
+	[Vector3(0.4, 1.9, -0.9), 0.45], [Vector3(-0.8, 1.2, 1.5), 0.35], [Vector3(0.9, -1.0, 1.6), 0.5],
+	[Vector3(0.2, -0.4, -2.0), 0.6], [Vector3(-1.4, 2.3, -0.5), 0.25], [Vector3(1.5, -1.6, -1.1), 0.3]]
+const PLANKS := 15
+# A slam counts on the skip and down the ramp under it as far as this from the shaft.
+const SLAM_REACH := (CREST + FOOT) * 0.5
+const SLAM_HIGH := 5.0
 const PROP_RADIUS := 0.8
 const PROP_GAP := 1.2
 const PROP_REACH := PROP_GAP + PROP_RADIUS + TOUCH
 const PIECE_SECONDS := 2.4
 const PIECE_FALL := 26.0
-const DRAFT_SPEED := 36.0
-const DRAFT_DEPTH := 3.0
-const DRAFT_SECONDS := 1.0
 
 var skips: Array[AnimatableBody3D] = []
 var bearings: Array[Vector3] = []
@@ -53,6 +71,13 @@ var deck: StaticBody3D
 var cage: Node3D
 var props: Array[MeshInstance3D] = []
 var ground: Ground
+# The dish the deck sits in. Only the layout's own bowl row sets the depth, so iron and ground cannot disagree.
+# Unread, it stays flat: there is no depth to guess.
+var dish_depth := 0.0
+var dish_radius := 35.0
+
+var _lip_up := 0.0
+var _chute := CHUTE
 
 var _hoist: Hoist
 var _look := Look.new()
@@ -61,11 +86,14 @@ var _armed: Array[bool] = []
 var _last_velocity := Vector3.ZERO
 var _prop_clear := 0.0
 var _ropes: Array[Array] = []
+var _splices: Array[Array] = []
 var _cage_rope: MeshInstance3D
 var _leaves: Array[MeshInstance3D] = []
 var _pieces: Array = []
-var _outliving = null
-var _draft_wait := 0.0
+var _camera
+var _outer := Callable()
+var _eye_share := 1.0
+var _shards := 0
 
 
 # What a mark or a drone should stand on near the hoist: the land, the ramps, the skips and the deck.
@@ -86,13 +114,13 @@ class Ground:
 
 
 # Height of the running surface above the pit floor, `r` metres out from the shaft, with the skip up.
-static func profile(r: float) -> float:
+func profile(r: float) -> float:
 	if r >= FOOT:
 		return 0.0
 	if r >= CREST:
 		var t := (FOOT - r) / (FOOT - CREST)
 		return CREST_UP * t * t * (3.0 - 2.0 * t)
-	return maxf(LIP_UP, CREST_UP - (CREST - r) * CHUTE)
+	return maxf(_lip_up, CREST_UP - (CREST - r) * _chute)
 
 
 # The lane is wide at its mouth and a shallow trough at its top, so a ball that drifts is carried back to the middle.
@@ -102,38 +130,109 @@ static func half_width(r: float) -> float:
 
 # Height above the pit floor at `off` metres to the side of the lane's middle. Past the edge it is a bank down to the
 # ground on both sides: solid all round, so a ball from the side rolls over it and none can get underneath.
-static func lane_height(r: float, off: float) -> float:
+func lane_height(r: float, off: float) -> float:
 	var half := half_width(r)
 	var u := minf(1.0, absf(off) / half)
 	var rim := TROUGH * (1.0 - smoothstep(TROUGH_FULL, TROUGH_NONE, r))
 	return profile(r) + rim * u * u - maxf(0.0, absf(off) - half) / BANK
 
 
-static func land(r: float) -> float:
-	return dished(r) - DISH_DEPTH if r < DISH_RADIUS else 0.0
+func land(r: float) -> float:
+	return dished(r) - dish_depth if r < dish_radius else 0.0
 
 
 # The deck keeps the dish's own curve, so a ball rolls over it as over the ground.
-static func dished(r: float) -> float:
-	return DISH_DEPTH * (r / DISH_RADIUS) * (r / DISH_RADIUS)
+func dished(r: float) -> float:
+	return dish_depth * (r / dish_radius) * (r / dish_radius)
 
 
-static func normal_at(r: float, bearing: Vector3) -> Vector3:
+func normal_at(r: float, bearing: Vector3) -> Vector3:
 	var slope := (profile(r + 0.25) - profile(r - 0.25)) / 0.5
 	return (Vector3.UP - bearing * slope).normalized()
 
 
-# `at` is the middle of the deck, on its surface.
-func build(at: Vector3, bearings_deg: Array, terrain, hoist: Hoist) -> void:
+# `at` is the middle of the deck, on its surface. `terrain` answers for heights. A caller whose `terrain` is the
+# stand-in combat hands its bodies gives `park` too: the stand-in has no layout to read.
+func build(at: Vector3, bearings_deg: Array, terrain, hoist: Hoist, park = null) -> void:
 	name = "PitHoist"
 	global_position = at
 	_hoist = hoist
 	ground = Ground.new(terrain, self)
+	_read_dish(park if park != null else terrain, at)
+	_lip_up = land(LIP) + LIP_CLEAR
+	_chute = minf(CHUTE, (CREST_UP - _lip_up) / (CREST - LIP))
 	for deg in bearings_deg:
 		_build_lane(float(deg))
 	_build_deck()
 	_build_cage()
 	pose()
+	add_to_group(COVERS)
+
+
+# The narrowest bowl of the layout round the headframe is the machine's own: a wider one is the mine itself.
+# Iron built on a guessed dish misses the ground by metres, so a layout with no such row is said aloud.
+func _read_dish(park, at: Vector3) -> void:
+	var map = park.map() if park.has_method("map") else null
+	var rows: Array = map.park["park_rows"] if map != null and map.has_method("warden_spec") and map.ok else []
+	var narrowest := INF
+	for row: Dictionary in rows:
+		var wide := float(row["size"][0]) * 0.5
+		if row["element"] == "bowl" and wide < narrowest and Vector2(at.x - row["at"][0], at.z - row["at"][1]).length() < wide:
+			narrowest = wide
+			dish_radius = wide
+			dish_depth = float(row["size"][1])
+	if narrowest == INF:
+		push_error("pit hoist: no bowl row of the layout covers the headframe at %s; the dish is unread and the iron is built on a flat floor" % at)
+
+
+# A ramp is a shell, and a lens inside it touches nothing that would push it out. The camera's own
+# last word on where the eye stands is kept out of the iron here. Aim and view direction are not touched.
+func watch(camera) -> void:
+	if camera == null:
+		return
+	_camera = camera
+	_outer = camera.channel
+	camera.channel = keep_eye_out
+
+
+func _exit_tree() -> void:
+	if is_instance_valid(_camera) and _camera.channel == keep_eye_out:
+		_camera.channel = _outer
+
+
+# `eye` drawn back along its line to the ball until it looks at the ball over the iron.
+func keep_eye_out(eye: Vector3, ball: Vector3, looks: Vector3) -> Vector3:
+	if _outer.is_valid():
+		eye = _outer.call(eye, ball, looks)
+	# A ball in the shaft or under the plates is not one the iron can be kept clear of.
+	var share := 1.0 if ball.y < surface(ball.x, ball.z) - 0.5 else _clear_share(ball, eye)
+	_eye_share = share if share < _eye_share else lerpf(_eye_share, share, 1.0 - exp(-EYE_BACK * get_process_delta_time()))
+	var out := ball.lerp(eye, _eye_share)
+	if ball.y >= surface(ball.x, ball.z) - 0.5:
+		out.y = maxf(out.y, surface(out.x, out.z) + EYE_CLEAR)
+	return out
+
+
+func _clear_share(ball: Vector3, eye: Vector3) -> float:
+	var nearest := minf(1.0, EYE_NEAR / maxf(ball.distance_to(eye), 0.01))
+	var share := 1.0
+	while share > nearest:
+		var at := ball.lerp(eye, share)
+		var lifted := maxf(at.y, surface(at.x, at.z) + EYE_CLEAR)
+		var rise := lifted - at.y
+		at.y = lifted
+		if rise <= Vector2(at.x - ball.x, at.z - ball.z).length() * EYE_RISE and _sees(at, ball):
+			return share
+		share -= 0.1
+	return nearest
+
+
+func _sees(eye: Vector3, ball: Vector3) -> bool:
+	for k in range(1, 9):
+		var at := ball.lerp(eye, k / 8.0)
+		if at.y < surface(at.x, at.z):
+			return false
+	return true
 
 
 func _build_lane(deg: float) -> void:
@@ -142,13 +241,13 @@ func _build_lane(deg: float) -> void:
 	var ramp := StaticBody3D.new()
 	ramp.name = "Ramp%d" % int(deg)
 	_plate(ramp, out, CREST, FOOT, _look.spoil())
-	for k in 9:
-		var r := lerpf(CREST + 0.4, FOOT - 6.0, k / 8.0)
-		ramp.add_child(Look.view(Look.skin(_stripe(out, r, 0.9, 0.0)), _look.timber()))
+	for k in PLANKS:
+		var r := lerpf(CREST + 0.4, FOOT - 6.0, float(k) / (PLANKS - 1))
+		ramp.add_child(Look.view(Look.skin(_stripe(out, r, 1.5, 0.0)), _look.sleeper()))
 	_place(ramp)
 	var skip := AnimatableBody3D.new()
 	skip.name = "Skip%d" % int(deg)
-	_plate(skip, out, LIP, CREST, _look.iron())
+	_plate(skip, out, LIP, CREST, _look.cream())
 	_dress_skip(skip, out)
 	_place(skip)
 	skips.append(skip)
@@ -160,12 +259,40 @@ func _build_lane(deg: float) -> void:
 		add_child(rope)
 		ropes.append(rope)
 	_ropes.append(ropes)
+	var splices := []
+	for k in SPLICES * 2:
+		var splice := Look.view(Look.drum(Look.ROPE_RADIUS * 2.6, 0.9, 8), _look.bright_iron())
+		add_child(splice)
+		splices.append(splice)
+	_splices.append(splices)
 
 
-# Bright chevrons: this is the thing to hit, and its shape says which way it throws you.
-func _dress_skip(skip: Node3D, out: Vector3) -> void:
+# This is the thing to hit: a cream floor with chevrons that say which way it throws you, hung from a tall cream
+# bail that shows over the crest and drops with every blow.
+func _dress_skip(skip: PhysicsBody3D, out: Vector3) -> void:
 	for k in 4:
-		skip.add_child(Look.view(Look.skin(_stripe(out, LIP + 1.6 + k * 3.0, 0.8, 0.45)), _look.bright_iron()))
+		skip.add_child(Look.view(Look.skin(_stripe(out, LIP + 1.6 + k * 3.0, 0.8, 0.45)), _look.dark_iron()))
+	var side := out.cross(Vector3.UP)
+	for hand in [-1.0, 1.0]:
+		var stands: Vector3 = out * BAIL_R + side * BAIL_OFF * hand
+		var foot: float = minf(dish_depth + profile(BAIL_R) - 1.0, _land_at(stands) - BURIED)
+		var post := CylinderShape3D.new()
+		post.radius = BAIL_THICK
+		post.height = dish_depth + profile(BAIL_R) + BAIL_UP - foot
+		var at: Vector3 = stands + Vector3.UP * (foot + post.height * 0.5)
+		var solid := CollisionShape3D.new()
+		solid.shape = post
+		solid.position = at
+		skip.add_child(solid)
+		skip.add_child(Look.view(Look.drum(BAIL_THICK, post.height, 10), _look.cream(), at))
+	var bar := Look.view(Look.box(Vector3(BAIL_OFF * 2.0 + BAIL_THICK * 2.0, 1.1, 1.1)), _look.cream())
+	bar.transform = Transform3D(Basis(side, Vector3.UP, side.cross(Vector3.UP)), bail_top(out, 0.0))
+	skip.add_child(bar)
+
+
+# Where a rope is made fast, with the skip up: the top of one post, or the middle of the bar.
+func bail_top(out: Vector3, hand: float) -> Vector3:
+	return out * BAIL_R + out.cross(Vector3.UP) * BAIL_OFF * hand + Vector3.UP * (dish_depth + profile(BAIL_R) + BAIL_UP - 1.0)
 
 
 # A band painted across the lane at `r`, lying on its curve.
@@ -175,7 +302,7 @@ func _stripe(out: Vector3, r: float, wide: float, sweep: float) -> PackedVector3
 
 
 func _lane_point(out: Vector3, r: float, off: float) -> Vector3:
-	return out * r + out.cross(Vector3.UP) * off + Vector3.UP * (DISH_DEPTH + lane_height(r, off))
+	return out * r + out.cross(Vector3.UP) * off + Vector3.UP * (dish_depth + lane_height(r, off))
 
 
 func _build_deck() -> void:
@@ -189,10 +316,18 @@ func _build_deck() -> void:
 				var r: float = DECK_RADIUS * corner[0] / DECK_RINGS
 				quad.append(Vector3(r, dished(r), 0.0).rotated(Vector3.UP, -TAU * corner[1] / DECK_SIDES))
 			faces.append_array([quad[0], quad[1], quad[2], quad[0], quad[2], quad[3]])
+	for k in DECK_SIDES:
+		var rim := Vector3(DECK_RADIUS, dished(DECK_RADIUS), 0.0)
+		var from := rim.rotated(Vector3.UP, -TAU * k / DECK_SIDES)
+		_curtain(faces, from, rim.rotated(Vector3.UP, -TAU * (k + 1) / DECK_SIDES), Vector3(from.x, 0.0, from.z))
 	deck.add_child(_collider(faces))
 	_place(deck)
 	for k in LEAVES:
-		var leaf := Look.view(Look.deck_leaf(HATCH, DECK_RADIUS, 0.4, TAU * k / LEAVES, TAU * (k + 1) / LEAVES, dished), _look.dark_iron())
+		var from := TAU * k / LEAVES
+		var to := TAU * (k + 1) / LEAVES
+		var leaf := Look.view(Look.deck_leaf(HATCH, DECK_RADIUS, 0.4, from, to, dished), _look.sleeper())
+		# Its inner edge runs under the cage's plate, so the shaft does not show round it.
+		leaf.add_child(Look.view(Look.deck_bed(HATCH - 0.3, DECK_RADIUS, from, to, dished), _look.dark_iron()))
 		add_child(leaf)
 		_leaves.append(leaf)
 
@@ -203,7 +338,8 @@ func _build_cage() -> void:
 	add_child(cage)
 	cage.add_child(Look.view(Look.drum(HATCH - 0.2, 0.4), Look.at_lens(_look.iron()), Vector3.DOWN * 0.2))
 	cage.add_child(Look.view(Look.drum(HATCH - 0.1, 0.4), Look.at_lens(_look.bright_iron()), Vector3.UP * (Hoist.LEVEL - 0.2)))
-	var timber := Look.at_lens(_look.timber())
+	# The long props span the resting camera arm as they swing past the ball.
+	var timber := Look.at_lens(_look.timber(), 4.75)
 	for k in Hoist.PROP_CHIPS:
 		var prop := Look.view(Look.drum(PROP_RADIUS, Hoist.HUNG, 9), timber, prop_offset(k) + Vector3.DOWN * Hoist.HUNG * 0.5)
 		cage.add_child(prop)
@@ -227,25 +363,79 @@ func pose() -> void:
 	var sheave := Vector3.UP * Look.SHEAVE_UP
 	var tied := _hoist.phase < Hoist.Phase.PROP
 	for i in skips.size():
-		skips[i].position.y = -_hoist.drops[i]
-		var side := bearings[i].cross(Vector3.UP)
+		skips[i].transform = _tipped(i)
 		for hand in 2:
 			_ropes[i][hand].visible = tied
-			var eye := bearings[i] * CREST + side * (HALF_WIDTH + 0.25) * (hand * 2.0 - 1.0) + Vector3.UP * (DISH_DEPTH + CREST_UP + TROUGH + skips[i].position.y)
+			var eye := skips[i].transform * bail_top(bearings[i], hand * 2.0 - 1.0)
 			Look.span(_ropes[i][hand], eye, sheave + bearings[i] * 2.0)
+			_run_splices(i, hand, eye, sheave + bearings[i] * 2.0)
 	_cage_rope.visible = tied
 	Look.span(_cage_rope, Vector3.UP * (_hoist.height + Hoist.LEVEL), sheave)
+
+
+func _run_splices(i: int, hand: int, eye: Vector3, top: Vector3) -> void:
+	var along := (top - eye).normalized()
+	for k in SPLICES:
+		var splice: Node3D = _splices[i][hand * SPLICES + k]
+		splice.visible = _ropes[i][hand].visible
+		var up := fposmod(k * SPLICE_GAP - _hoist.drops[i] * SPLICE_RUN, SPLICES * SPLICE_GAP)
+		splice.transform = Transform3D(Basis(Quaternion(Vector3.UP, along)), eye + along * (up + 1.0))
+
+
+# A struck skip tips: its lip stays where the dish meets it and its far end goes down by the hoist's drop. A ball
+# on it stands on a slope that still leads to the shaft, with no step to climb out of.
+func _tipped(i: int) -> Transform3D:
+	var out := bearings[i]
+	var long := CREST - LIP
+	var slope := (profile(CREST) - profile(LIP)) / long
+	var turn := Basis(out.cross(Vector3.UP), atan(slope - _hoist.drops[i] / long) - atan(slope))
+	var lip := out * LIP + Vector3.UP * (dish_depth + profile(LIP))
+	return Transform3D(turn, lip - turn * lip)
+
+
+# How far the tipped plate stands under its place at rest, `r` metres out.
+func drop_at(i: int, r: float) -> float:
+	return _hoist.drops[i] * clampf((r - LIP) / (CREST - LIP), 0.0, 1.0)
 
 
 # Where to put a mark or a crew: the middle of the plate, where it is now.
 func skip_mark(i: int) -> Vector3:
 	var r := (LIP + CREST) * 0.5
-	return global_position + bearings[i] * r + Vector3.UP * (DISH_DEPTH + profile(r) + skips[i].position.y)
+	return global_position + bearings[i] * r + Vector3.UP * (dish_depth + profile(r) - drop_at(i, r))
+
+
+# The skip a slam landing here is a blow on, or -1: the plate itself and the upper half of its ramp.
+func slammed_skip(at: Vector3) -> int:
+	var local := at - global_position
+	for i in skips.size():
+		var r := local.dot(bearings[i])
+		var off := absf(local.dot(bearings[i].cross(Vector3.UP)))
+		if r < LIP - 1.0 or r > SLAM_REACH or off > half_width(r) + 0.5:
+			continue
+		var above := local.y - dish_depth - lane_height(r, off) - (-drop_at(i, r) if r < CREST else 0.0)
+		if above > -2.5 and above < SLAM_HIGH:
+			return i
+	return -1
+
+
+# Where the mark for a skip hangs: on the crest, which a ball at the foot of the ramp can see.
+func crest_mark(i: int) -> Vector3:
+	return global_position + bearings[i] * CREST + Vector3.UP * (dish_depth + profile(CREST) + 1.5 - drop_at(i, CREST))
+
+
+# A slam that did not count: a dull puff of spoil where it landed.
+func puff(at: Vector3) -> void:
+	var up: float = ground.height(at.x, at.z)
+	for k in 7:
+		var bit := make_rock(0.45)
+		bit.global_position = Vector3(at.x, up + 0.3, at.z)
+		var away := Vector3.RIGHT.rotated(Vector3.UP, TAU * k / 7.0)
+		_let_fly(bit, away * 5.0 + Vector3.UP * 5.0, away * 2.0)
 
 
 # Where a straight run at a skip begins.
 func run_up(i: int) -> Vector3:
-	return global_position + bearings[i] * (FOOT + 16.0) + Vector3.UP * DISH_DEPTH
+	return global_position + bearings[i] * (FOOT + 16.0) + Vector3.UP * dish_depth
 
 
 # World height of the iron over a point, or -INF where there is none.
@@ -259,9 +449,9 @@ func surface(x: float, z: float) -> float:
 		var off := absf(local.dot(bearings[i].cross(Vector3.UP)))
 		if r < LIP or r > FOOT:
 			continue
-		var up := lane_height(r, off) + (skips[i].position.y if r < CREST else 0.0)
+		var up := lane_height(r, off) - (drop_at(i, r) if r < CREST else 0.0)
 		if up > land(local.length()):
-			best = maxf(best, DISH_DEPTH + up)
+			best = maxf(best, dish_depth + up)
 	return global_position.y + best
 
 
@@ -292,7 +482,7 @@ func touches(i: int, ball: Vector3) -> bool:
 	var off := local.dot(out.cross(Vector3.UP))
 	if r < LIP or r > CREST or absf(off) > HALF_WIDTH + 0.5:
 		return false
-	var above: float = local.y - DISH_DEPTH - lane_height(r, off) - skips[i].position.y
+	var above: float = local.y - dish_depth - lane_height(r, off) + drop_at(i, r)
 	return above * normal_at(r, out).y <= TOUCH and above > -2.0
 
 
@@ -336,9 +526,22 @@ func break_deck() -> void:
 
 
 func make_rock(radius: float) -> Node3D:
-	var rock := Look.view(Look.rock(radius), _look.spoil())
+	_shards += 1
+	var rock := Look.view(Look.shard(radius, _shards), _look.loose_rock())
+	rock.rotation = Vector3(_shards * 1.7, _shards * 2.3, _shards * 0.9)
 	add_child(rock)
 	return rock
+
+
+# A falling load of ore: separate broken pieces with sky between them, never one smooth lump.
+func make_load() -> Node3D:
+	var pile := Node3D.new()
+	add_child(pile)
+	for piece: Array in LOAD:
+		var rock := make_rock(piece[1])
+		rock.reparent(pile, false)
+		rock.position = piece[0]
+	return pile
 
 
 func shatter_rock(rock: Node3D) -> void:
@@ -356,9 +559,9 @@ func _let_fly(node: Node3D, velocity: Vector3, spin: Vector3) -> void:
 	_pieces.append({"node": node, "velocity": velocity, "spin": spin, "left": PIECE_SECONDS})
 
 
-# Called when the Warden goes and the shaft is open: the iron stays until the stage does.
+# Called when the Warden goes and the shaft is open: the iron covers it no longer and stays until the stage goes.
 func outlive(warden) -> void:
-	_outliving = warden.target
+	remove_from_group(COVERS)
 	if warden.fleet != null:
 		var events = warden.fleet.events()
 		SignalLifetime.listen(self, events.stage_content_cleared, func(_reason = ""): queue_free())
@@ -377,21 +580,6 @@ func _physics_process(delta: float) -> void:
 		piece["node"].global_position += piece["velocity"] * delta
 		if piece["spin"].length_squared() > 0.0:
 			piece["node"].global_rotate(piece["spin"].normalized(), piece["spin"].length() * delta)
-	_blow_out(delta)
-
-
-func _blow_out(delta: float) -> void:
-	_draft_wait = maxf(0.0, _draft_wait - delta)
-	if _outliving == null or not is_instance_valid(_outliving) or _draft_wait > 0.0:
-		return
-	var local: Vector3 = _outliving.ball_position() - global_position
-	if Vector2(local.x, local.z).length() > SHAFT_RADIUS or local.y > -DRAFT_DEPTH:
-		return
-	var rising: float = _outliving.body().linear_velocity.y
-	if rising >= DRAFT_SPEED:
-		return
-	_draft_wait = DRAFT_SECONDS
-	_outliving.add_external_accel(Vector3.UP * (DRAFT_SPEED - rising) / maxf(delta, 0.0001))
 
 
 func _plate(body: PhysicsBody3D, out: Vector3, from: float, to: float, mat: Material) -> void:
@@ -399,21 +587,44 @@ func _plate(body: PhysicsBody3D, out: Vector3, from: float, to: float, mat: Mate
 	for k in STEPS + 1:
 		var r := lerpf(from, to, float(k) / STEPS)
 		var half := half_width(r)
-		var fall := maxf(0.0, lane_height(r, half) - land(r)) + BURIED
 		var offs: Array = range(ACROSS + 1).map(func(j: int) -> float: return lerpf(-half, half, float(j) / ACROSS))
-		offs.push_front(-half - fall * BANK)
-		offs.push_back(half + fall * BANK)
+		offs.push_front(-half - _fall(out, r, -1.0) * BANK)
+		offs.push_back(half + _fall(out, r, 1.0) * BANK)
 		rows.append(offs.map(func(off: float) -> Vector3: return _lane_point(out, r, off)))
 	var faces := PackedVector3Array()
 	for k in STEPS:
 		for j in rows[k].size() - 1:
 			faces.append_array([rows[k][j], rows[k + 1][j], rows[k][j + 1], rows[k + 1][j], rows[k + 1][j + 1], rows[k][j + 1]])
-	for end: Array in [rows.front(), rows.back()]:
-		var under := Vector3(end[0].x, minf(end[0].y, end[-1].y), end[0].z).lerp(end[-1], 0.5)
-		for j in end.size() - 1:
-			faces.append_array([end[j], end[j + 1], under])
+	for k in [0, STEPS]:
+		for j in rows[k].size() - 1:
+			_curtain(faces, rows[k][j], rows[k][j + 1], -out if k == 0 else out)
 	body.add_child(_collider(faces))
 	body.add_child(Look.view(Look.skin(faces), mat))
+
+
+# How far down the side of the iron has to reach from the lane's edge to go BURIED into the ground there. It is
+# measured from the land itself, so a wrong dish can cost height and never opens a gap a ball could roll into.
+func _fall(out: Vector3, r: float, hand: float) -> float:
+	var half := half_width(r)
+	var edge := dish_depth + lane_height(r, half)
+	var fall := BURIED
+	for pass_ in 4:
+		fall = maxf(0.0, edge - _land_at(_lane_point(out, r, hand * (half + fall * BANK)))) + BURIED
+	return fall
+
+
+# A wall from the edge `a`-`b` down into the ground under it, facing `outward`.
+func _curtain(faces: PackedVector3Array, a: Vector3, b: Vector3, outward: Vector3) -> void:
+	var quad := [a, b, Vector3(b.x, minf(b.y, _land_at(b) - BURIED), b.z), Vector3(a.x, minf(a.y, _land_at(a) - BURIED), a.z)]
+	# Godot shows the face whose corners run clockwise to the eye.
+	if (quad[1] - quad[0]).cross(quad[2] - quad[0]).dot(outward) > 0.0:
+		quad = [quad[1], quad[0], quad[3], quad[2]]
+	faces.append_array([quad[0], quad[1], quad[2], quad[0], quad[2], quad[3]])
+
+
+# The land under a point of the rig, in the rig's own height.
+func _land_at(at: Vector3) -> float:
+	return ground.terrain.height(global_position.x + at.x, global_position.z + at.z) - global_position.y
 
 
 func _collider(faces: PackedVector3Array) -> CollisionShape3D:

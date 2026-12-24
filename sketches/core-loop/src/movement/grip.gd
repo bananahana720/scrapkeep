@@ -51,6 +51,8 @@ static func grip(ball_heft: float, body_heft: float, can_anchor := true) -> Stri
 static func of(body, ball_heft: float, on := true) -> String:
 	if not is_instance_valid(body) or not body.is_in_group("enemy"):
 		return ""
+	if body.has_method("comes_loose") and body.comes_loose():
+		return FLAIL
 	if not on:
 		return REEL
 	return grip(ball_heft, heft_of(body), Augments.anchor_line(body))

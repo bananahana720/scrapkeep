@@ -88,7 +88,7 @@ Surface quarry_ground(vec3 p, vec3 n, vec4 masks, vec4 field, float wet) {
 	float apron = world_patch((p.xz + 2.0 * fan) * 0.049);
 	float foot = 1.0 - smoothstep(1.5, 4.0 + 18.0 * apron * apron, field.g + grit - 1.3 * fan);
 	float berm = smoothstep(4.1, 5.9, field.r) * (1.0 - smoothstep(6.1, 8.6, field.r + grit));
-	float waste = smoothstep(0.07, 0.22, field.b);
+	float waste = smoothstep(0.07, 0.22, world_deposit_at(p + vec3(fan - 0.5, 0.0, grit - 0.5) * 11.0).b);
 	float slide = 1.0 - smoothstep(2.0, 6.0, field.a);
 	float stones = max(max(foot, 0.82 * waste), max(berm, slide)) * (0.41 + 0.31 * grit + 0.45 * fan);
 	vec3 tone = quarry_tone(p, smoothstep(0.24, 0.84, fan));
@@ -108,9 +108,11 @@ Surface quarry_ground(vec3 p, vec3 n, vec4 masks, vec4 field, float wet) {
 	if (road > 0.0) {
 		WorldScan tyre = world_scatter(world_floor_layers.y, p.xz, dx, dy, 2.0);
 		float rut = abs(field.r - 3.1 + 0.23 * (fan - 0.5));
-		float tread = 1.0 - smoothstep(0.41, 0.79 + pixel, rut);
+		float tread = (1.0 - smoothstep(0.41, 0.79 + pixel, rut)) * world_ruts_at(p);
 		float rail = 1.0 - smoothstep(0.064, 0.171 + 0.46 * pixel, abs(field.r - 0.82));
-		rail *= (1.0 - smoothstep(0.10, 0.29, pixel)) * waste;
+		// Read from the map's small copy, the fall comes on over several metres, and the ruts fade in with it.
+		float steep = smoothstep(0.04, 0.24, textureLod(world_deposits, (p.xz * 0.5 + 400.5) / 801.0, 3.0).b);
+		rail *= (1.0 - smoothstep(0.10, 0.29, pixel)) * steep;
 		tyre.ah.rgb *= mix(vec3(0.448, 0.445, 0.437), tone, 0.19) / vec3(0.243, 0.184, 0.125);
 		tyre.ah.rgb *= (1.0 - 0.48 * tread - 0.63 * rail) * (0.96 + grit * 0.26);
 		tyre.slope *= 1.0 - 0.58 * tread;

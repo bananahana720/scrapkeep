@@ -17,6 +17,8 @@ const FALLBACK := {
 	"synergy_discovered": {"group": "economy", "color": Palette.ARC, "shape": "star", "sound": "synergy_fanfare", "priority": 3},
 	"interaction_found": {"group": "event", "color": Palette.SAND, "shape": "diamond", "sound": "found_chime", "priority": 2},
 	"element_resolved": {"group": "event", "color": Palette.ARC, "shape": "burst", "sound": "element_resolved", "priority": 1},
+	"deep_beat": {"group": "event", "color": Palette.SAND, "shape": "ring", "sound": "deep_beat", "priority": 2},
+	"beat_shake": {"group": "event", "color": Palette.SAND, "shape": "burst", "sound": "beat_shake_w1_1", "priority": 1},
 }
 
 const ELEMENT_SOUNDS := {"freeze": "ice_form", "ice": "ice_form", "frost": "ice_form", "chill": "ice_form",

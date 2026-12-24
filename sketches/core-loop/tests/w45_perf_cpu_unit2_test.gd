@@ -1,5 +1,6 @@
 extends SceneTree
 
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
@@ -75,8 +76,11 @@ func _run() -> void:
 	await _frames(3)
 	for enemy in get_nodes_in_group("enemy"):
 		enemy.free()
+	# The pack rat and the owl still stand behind the "machines off" switch. This is their test.
+	MachineBody.enabled = false
 	_pose_settles()
 	_interrupted_lasts()
+	MachineBody.enabled = true
 	_kind_reads()
 	_winding_up()
 	await _rescue()

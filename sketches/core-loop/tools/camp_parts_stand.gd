@@ -20,6 +20,7 @@ var stand_gap := 8.0
 var distances := PackedFloat32Array([12.0, 4.0, 1.0])
 var want_back := false
 var want_ball := true
+var same_spot := false
 var shot_size := Vector2i(1280, 720)
 
 
@@ -51,6 +52,8 @@ func _initialize() -> void:
 				want_back = val != "0" and val != "false"
 			"--ball":
 				want_ball = val != "0" and val != "false"
+			"--same-spot":
+				same_spot = val != "0" and val != "false"
 			"--size":
 				shot_size = Vector2i(val.get_slice("x", 0).to_int(), val.get_slice("x", 1).to_int())
 	if not _require_out_dir():
@@ -174,7 +177,7 @@ func _run() -> void:
 		_fail("Camp never opened")
 		return
 	for i in WAIT_TICKS:
-		var far: Node = hub.land.get_node_or_null("FarLand")
+		var far: Node = hub.root.get_node_or_null("FarLand")
 		if far == null or far.is_ready():
 			break
 		await process_frame
@@ -207,7 +210,7 @@ func _run() -> void:
 			manifest.append({"glb": raw, "ok": false})
 			continue
 		stand.add_child(inst)
-		var local_x := stand_spot.x + float(idx) * stand_gap
+		var local_x := stand_spot.x if same_spot else stand_spot.x + float(idx) * stand_gap
 		var local_z := stand_spot.y
 		var gy: float = hub.land.height(local_x, local_z)
 		inst.position = Vector3(local_x, gy, local_z)

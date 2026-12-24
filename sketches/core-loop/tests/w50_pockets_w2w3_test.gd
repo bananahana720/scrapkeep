@@ -270,7 +270,8 @@ func _check_breathers_w2w3() -> void:
 		var map_id := String(row["map"])
 		var map := ParkMap.new("res://src/world/park/%s.json" % map_id)
 		var g = ParkGraph.read("res://assets/park/%s/graph.bin" % map_id)
-		var list := map.breathers()
+		# A hut's quiet area is no rest on a line; director_breather_test measures it.
+		var list := map.breathers().filter(func(b: Dictionary) -> bool: return not b.get("hut", false))
 		_t.eq("%s breather count" % map_id, list.size(), int(want[map_id]))
 		if list.is_empty():
 			continue

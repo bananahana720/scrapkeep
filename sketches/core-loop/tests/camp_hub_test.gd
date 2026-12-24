@@ -126,11 +126,15 @@ func _run() -> void:
 	called.free()
 
 	# Where the title waits, it makes Camp one piece a frame, so that walking in costs no wait.
+	# It takes about 110 frames (3.3 s on a busy PC), the last of them waiting for the far land's worker.
 	var pieces_made := 1
-	while not _hub.build_a_little() and pieces_made < 300:
+	while not _hub.build_a_little() and pieces_made < 600:
 		pieces_made += 1
 		await process_frame
-	_t.check("Camp is made in many small pieces, out of sight", _hub.built and pieces_made > 15 and not _hub.root.visible and not _hub.walking and player.frozen())
+	_t.check("Camp is made in many small pieces, out of sight", _hub.built and pieces_made > 15 and not _hub.root.visible and not _hub.walking and player.frozen(),
+		"%d frames" % pieces_made)
+
+	_t.check("with its far land and the sky that belongs to it", _hub.root.get_node("FarLand").is_ready())
 
 	var environments := _count_environments(_game)
 	# K enters the walk.

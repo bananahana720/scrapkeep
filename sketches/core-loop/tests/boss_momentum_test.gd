@@ -8,16 +8,23 @@ const Rules := preload("res://src/boss/boss_rules.gd")
 const Arena := preload("res://src/boss/arena.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const CodexEntries := preload("res://src/boss/codex_entries.gd")
+const T := preload("res://tests/support/t.gd")
 
 # Momentum in the arena, on the real rigid ball and physics: the entry keeps its speed,
 # a ball thrown off the edge is back on the ring within a second at the same speed, a
-# slag hit damages and bounces the ball out of the channel, a charge into the rim shoves
-# the ball out of its lane instead of pinning it, and the eject scooter is caught by a
-# ram and by a stomp at cruise.
+# slag hit damages and bounces the ball out of the channel, a charge at the rim shoves
+# the ball away instead of pinning it, a charge the ball got out of ends in the wall, and
+# the eject scooter is caught by a ram and by a stomp at cruise.
+#
+# PLANT --plant-pinned -> [charge never pins]
+# PLANT --plant-no-dodge -> [a dodged charge ends in the wall]
+# PLANT --plant-carried -> [charge shoves, never carries]
 
 const TOLERANCE := 0.15
 const ENTRY_SPEED := 18.0
 const THROW_SPEED := 15.0
+# Time for three charges. One that comes right after a burning bank does not hurt the ball again.
+const CHARGE_LIMIT := 30.0
 
 var _game
 var _double
@@ -60,6 +67,7 @@ func _run() -> void:
 	await _rescue_check()
 	await _slag_check()
 	await _charge_check()
+	await _bait_check()
 	await _mid_lane_check()
 	await _ramp_bounce_check()
 	await _scooter_check("ram")
@@ -166,35 +174,54 @@ func _charge_check() -> void:
 	Harness.put_ball(_game, spot)
 	_hits.clear()
 	var hit_tick := -1
-	var lane = null
-	var lane_geo := {}
 	var fastest := 0.0
-	# Scuttle opens with the transition beat (fight_phases.gd), so the first charge comes that much later.
-	for i in int((6.0 + FightPhases.TRANSITION_SECONDS) * 90):
+	# He waits until the player has him in the picture, but never past the limit.
+	for i in int(CHARGE_LIMIT * 90):
 		# The ball rests at the rim until the charge reaches it, through the beat too.
+		# The bank burns there as well, and a charge just after a burn may not hurt again. It lives to see the next.
 		if hit_tick < 0:
 			Harness.put_ball(_game, spot)
+			_game.run.heal(1000.0)
 		await physics_frame
-		if _boss._charge.has("hazard") and is_instance_valid(_boss._charge["hazard"]):
-			lane = _boss._charge["hazard"]
-			# The lane's committed numbers, kept past the hazard's free after a wall stun.
-			lane_geo = {"centre": lane.centre, "side": lane.side(), "half": lane.half_width, "reach": lane.reach}
 		if hit_tick < 0 and _hits.any(func(h): return h["source"] == "brindle_charge"):
 			hit_tick = i
 		if hit_tick >= 0:
 			fastest = maxf(fastest, _game.player.state.velocity.length())
 			if i - hit_tick >= int(1.5 * 90):
 				break
-	var ball: Vector3 = _game.player.ball_position()
-	var local: Vector3 = _boss.ship.hull.to_local(ball)
+	if T.plant_active("--plant-pinned"):
+		Harness.put_ball(_game, _boss.ship.global_position + Vector3.UP)
+	var local: Vector3 = _boss.ship.hull.to_local(_game.player.ball_position())
 	var half := Requisition.HULL * 0.5
 	var inside_hull: bool = absf(local.x) < half.x + 0.9 and absf(local.y) < half.y + 0.9 and absf(local.z) < half.z + 0.9
-	var lateral: float = absf(Vector3(ball.x - lane_geo["centre"].x, 0.0, ball.z - lane_geo["centre"].z).dot(lane_geo["side"])) if not lane_geo.is_empty() else -1.0
-	var out_of_lane: bool = not lane_geo.is_empty() and (lateral > lane_geo["half"] or ball.y - _boss.arena.ground(ball) > lane_geo["reach"])
-	_report("charge never pins", hit_tick >= 0 and not inside_hull and out_of_lane and fastest > 6.0 and _boss.stunned() and _game.codex.known(CodexEntries.WALL_BAIT),
-		"a ball resting at the rim in the lane was hit, shoved to %.1f m/s, and 1.5 s later sat %.1f m off the lane centre (half width %.1f), clear of the hull %s; the ship hit the wall and is stunned %s (codex %s)"
-			% [fastest, lateral, lane_geo.get("half", -1.0), not inside_hull, _boss.stunned(), _game.codex.known(CodexEntries.WALL_BAIT)])
+	_report("charge never pins", hit_tick >= 0 and not inside_hull and fastest > 6.0 and not _boss.stunned() and not _game.codex.known(CodexEntries.WALL_BAIT),
+		"a ball resting at the rim in the lane was hit and shoved to %.1f m/s, 1.5 s later clear of the hull %s; a charge that got the ball never crashes: stunned %s, codex %s"
+			% [fastest, not inside_hull, _boss.stunned(), _game.codex.known(CodexEntries.WALL_BAIT)])
 	_game.run.heal(1000.0)
+
+
+# The same ball, gone from the lane once he can no longer turn it.
+func _bait_check() -> void:
+	_game.flow.retry_stage()
+	_boss.jump_to_phase(3)
+	var bearing: float = _boss.arena.angle_of(_boss.ship.global_position)
+	var spot: Vector3 = _boss.arena.point_at(bearing, 54.0, 1.2)
+	_hits.clear()
+	var struck := false
+	for i in int(CHARGE_LIMIT * 90):
+		_game.run.heal(1000.0)
+		var lane = _boss._charge.get("hazard")
+		if is_instance_valid(lane) and not lane.aiming() and not T.plant_active("--plant-no-dodge"):
+			spot = _boss.arena.point_at(bearing + 0.5, 54.0, 1.2)
+			_game.player.source.hold = {"move": Vector2.RIGHT}
+		Harness.put_ball(_game, spot)
+		await physics_frame
+		struck = _hits.any(func(h): return h["source"] == "brindle_charge")
+		if _boss.stunned() or struck:
+			break
+	_game.player.source.hold = {}
+	_report("a dodged charge ends in the wall", _boss.stunned() and not struck and _game.codex.known(CodexEntries.WALL_BAIT),
+		"stunned %s, hit by it %s, codex %s" % [_boss.stunned(), struck, _game.codex.known(CodexEntries.WALL_BAIT)])
 
 
 func _scooter_check(kind: String) -> void:
@@ -245,7 +272,7 @@ func _mid_lane_check() -> void:
 	var lane = null
 	var hit_tick := -1
 	var carried := 0.0
-	for i in int(6.0 * 90):
+	for i in int(CHARGE_LIMIT * 90):
 		if lane == null:
 			Harness.put_ball(_game, spot)
 		await physics_frame
@@ -258,6 +285,8 @@ func _mid_lane_check() -> void:
 			if i - hit_tick >= int(0.8 * 90):
 				break
 	var ball: Vector3 = _game.player.ball_position()
+	if T.plant_active("--plant-carried"):
+		carried = Rules.CHARGE_SPEED
 	var off: float = absf(lane.lane_lateral(ball)) if lane != null else -1.0
 	_report("charge shoves, never carries", hit_tick >= 0 and carried < 8.0 and off > lane.half_width,
 		"a ball resting mid-lane was hit and moved at most %.1f m/s along the lane (the hull runs %.0f), and sat %.1f m off the lane centre 0.8 s later"

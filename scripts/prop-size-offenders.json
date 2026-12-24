@@ -131,23 +131,8 @@
     "park_flume/keeper_bunting/keeper_bunting/b": [
       1.5
     ],
-    "park_sinkhole/low_ferns/mist_rings/b": [
-      0.6
-    ],
-    "park_sinkhole/low_rim_ferns/mist_rings/b": [
-      0.55
-    ],
-    "park_sinkhole/low_stones/mist_rings/a": [
-      0.6
-    ],
-    "park_sinkhole/low_stones/mist_rings/b": [
-      0.55
-    ],
-    "sinkhole/lamp_rack/a": [
-      1.96
-    ],
-    "sinkhole/lamp_rack/b": [
-      1.96
+    "park_sinkhole/lamp_wall/lamp_rack/*": [
+      0.49
     ]
   }
 }

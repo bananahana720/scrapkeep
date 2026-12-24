@@ -1,6 +1,7 @@
 extends Node
 
 const BuildBudget := preload("res://src/core/build_budget.gd")
+const FrameArrivals := preload("res://src/dev/frame_arrivals.gd")
 
 # Loaded by the normal boot path with --self-play-script. Use the same key events
 # as self_play, then exercise a second entrance without playing an entire park.
@@ -12,13 +13,22 @@ var _samples := 0
 var _render_start := 0
 var _pipes := Vector4i.ZERO
 var _specializations := 0
+var _materials: Node
+var _arrived: Array[WeakRef] = []
+var _arrived_before: Array[WeakRef] = []
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	print("LIVE_PIPELINES per_frame=1")
+	get_tree().node_added.connect(func(node: Node):
+		if node is GeometryInstance3D:
+			_arrived.append(weakref(node)))
 	RenderingServer.frame_pre_draw.connect(func(): _render_start = Time.get_ticks_usec())
 	RenderingServer.frame_post_draw.connect(_drawn)
+	if "--collect-materials" in OS.get_cmdline_user_args():
+		_materials = load("res://tools/code_materials.gd").new()
+		add_child(_materials)
 	_route.call_deferred()
 
 
@@ -38,12 +48,33 @@ func _drawn() -> void:
 			BuildBudget.spent_usec(),
 			OS.get_static_memory_usage() >> 20, int(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED)) >> 20,
 			int(Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED)) >> 20])
+	if _playing_since and compiled.z > 0:
+		_name_arrivals()
+	_arrived_before = _arrived
+	_arrived = []
 	_specializations = specializations
 	if _playing_since and now >= _playing_since + 3000000:
 		_worst = maxi(_worst, gap)
 		_samples += 1
 	_pipes = pipes
 	_last_draw = now
+
+
+# A new material in play is one that no cover warmed. Say who brought it.
+func _name_arrivals() -> void:
+	var said := {}
+	for ref in _arrived_before + _arrived:
+		var view: GeometryInstance3D = ref.get_ref()
+		if view == null or not view.is_inside_tree():
+			continue
+		var mat: Material = view.material_override
+		if mat == null and view is MeshInstance3D and view.mesh != null and view.mesh.get_surface_count() > 0:
+			mat = view.get_active_material(0)
+		var path := "" if mat == null else mat.resource_path
+		if mat is ShaderMaterial and mat.shader != null and path == "":
+			path = mat.shader.resource_path
+		said["%s [%s %s]" % [view.get_path(), "none" if mat == null else mat.get_class(), path]] = true
+	print("LIVE_NEW %d views: %s" % [said.size(), ", ".join(said.keys().slice(0, 12))])
 
 
 func _totals(phase: String) -> void:
@@ -67,11 +98,27 @@ func _seed_run() -> void:
 	game.run.run_seed_override = 1
 
 
+# A pick runs every listener of a new run and a new stage in one frame. Say which ones are slow.
+func _time_listeners(each: Signal) -> void:
+	for row in each.get_connections():
+		var listener: Callable = row.callable
+		each.disconnect(listener)
+		var timed := func(...values: Array) -> void:
+			var from := Time.get_ticks_usec()
+			listener.callv(values)
+			var spent := Time.get_ticks_usec() - from
+			if spent > 2000:
+				var owner: Object = listener.get_object()
+				var script: Script = owner.get_script() if owner != null else null
+				print("LIVE_LISTENER %s us=%d %s %s" % [each.get_name(), spent, script.resource_path.get_file() if script != null else owner, listener.get_method()])
+		each.connect(timed, row.flags)
+
+
 func _route() -> void:
 	while game.has_meta(&"intro_hold"):
 		await get_tree().process_frame
 	print("LIVE_PRESS ms=%d pending_load=%d" % [Time.get_ticks_msec(), int(not game.gameplay_ready())])
-	await _press(KEY_SPACE)
+	await _press(KEY_P)
 	if game.play_pending() or game.flow.state_name() == "class_select":
 		print("LIVE_ACCEPTED ms=%d" % Time.get_ticks_msec())
 	while game.flow.state_name() != "class_select":
@@ -81,6 +128,10 @@ func _route() -> void:
 	while not game.screens.roster_visible():
 		await RenderingServer.frame_post_draw
 	_totals("pilot")
+	if _materials != null:
+		var meshes := preload("res://tools/first_meshes.gd").new()
+		meshes.take_files(FrameArrivals.trace.scene_files())
+		meshes.save()
 	print("LIVE_PILOT ms=%d" % Time.get_ticks_msec())
 	while game.screens.prologue_showing():
 		await get_tree().create_timer(0.5).timeout
@@ -91,6 +142,9 @@ func _route() -> void:
 		OS.delay_msec(850)
 		await RenderingServer.frame_post_draw
 	_totals("pick")
+	if "--time-listeners" in OS.get_cmdline_user_args():
+		for each: Signal in [game.events.run_started, game.events.stage_entered]:
+			_time_listeners(each)
 	print("LIVE_PICK ms=%d" % Time.get_ticks_msec())
 	await _press(KEY_1)
 	await _play(1)
@@ -111,6 +165,8 @@ func _route() -> void:
 		game.flow.enter_boss(Vector3.ZERO)
 		await _play(stage, true)
 	_totals("before_retry")
+	if _materials != null:
+		_materials.save()
 	print("LIVE_RETRY ms=%d" % Time.get_ticks_msec())
 	game.flow.retry_stage()
 	await RenderingServer.frame_post_draw

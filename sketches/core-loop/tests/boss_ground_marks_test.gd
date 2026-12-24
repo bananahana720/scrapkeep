@@ -9,7 +9,7 @@ const Bowl := preload("res://src/boss/arena.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const Waking := preload("res://src/boss/waking.gd")
 const Mind := preload("res://src/boss/mind.gd")
-const Chase := preload("res://src/movement/chase_camera.gd")
+const Reach := preload("res://src/combat/reach.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const DamVent := preload("res://src/combat/dam_vent.gd")
 const Terrain := preload("res://src/world/terrain.gd")
@@ -17,7 +17,10 @@ const Parks := preload("res://src/core/park_defs.gd")
 const Palette := preload("res://src/core/palette.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 
-# PLANT --plant-bank-sheet -> [slag_ring_bank follows the floor below the lens]
+# A floor mark is light on whatever surface lies in its window (ground_light.gd), so nothing of
+# it can stand over the floor or in front of the lens. What can go wrong is the window: every
+# spot of the zone the blow reaches must lie inside it, on the bank, the bowl and the park ground.
+# PLANT --plant-bank-sheet -> [slag_ring_bank lights all the floor it reaches]
 var _t := T.new("boss_ground_marks_test")
 var _world := Node3D.new()
 
@@ -79,9 +82,7 @@ func _other_bosses() -> void:
 		for phase in range(1, 5):
 			var at := Vector3(32, 0, 0)
 			if boss is Waking:
-				for family in Waking.WakingAttacks.FAMILIES:
-					for desc in Waking.WakingAttacks.commit(family, 17, at, Vector3.RIGHT, Vector3.ZERO, phase, boss.PAD_RADIUS):
-						_audit(Waking.WakingAttacks.build(desc), boss.ground_height_at)
+				_sorter_marks(boss)
 			else:
 				for family in Mind.MindAttacks.FAMILIES:
 					for desc in Mind.MindAttacks.commit(family, 17, at, Vector3.ZERO, phase, boss.PAD_RADIUS):
@@ -98,6 +99,23 @@ func _other_bosses() -> void:
 		boss.free()
 
 
+# Every mark the sorter lays: the bite's and the slab's disc as far out as they are aimed,
+# the row of teeth from rail to rail, and one strip of the broom.
+func _sorter_marks(boss) -> void:
+	var floors := Waking.WakingFloors
+	for reach: float in [floors.BITE_REACH, floors.CLIMB_REACH]:
+		var disc := Hazard.new()
+		disc.commit_annulus("waking disc %s" % reach, Threat.Type.INSTANT, Vector3(28, 0, 0), Vector2(0, reach), 2.2, 1, 1)
+		_audit(disc, boss.ground_height_at)
+	var row := Hazard.new()
+	row.commit_lane("waking row", Threat.Type.INSTANT, Vector3.RIGHT * floors.LANE_FROM, Vector3.LEFT, 0, floors.LANE_FROM * 2.0, floors.LANE_HALF, 2.2, 1, 1)
+	_audit(row, boss.ground_height_at)
+	var strip := Hazard.new()
+	strip.fine_lines = true
+	strip.commit_sector("waking strip", Threat.Type.WAVE, Vector3.ZERO, Vector2(floors.BROOM_IN, floors.BROOM_OUT), 0, floors.ARC, 0.0, 1, 1)
+	_audit(strip, boss.ground_height_at)
+
+
 func _wardens() -> void:
 	SimClock.ticks = true
 	var terrain := Terrain.new(Parks)
@@ -112,60 +130,71 @@ func _wardens() -> void:
 		if family == "reactor":
 			radii.append(DamVent.RADIUS)
 			var jet := Telegraph.lane(_world, terrain, Threat.Type.LANE, at, Vector3.RIGHT, Warden.SLAG_LENGTH, Warden.SLAG_WIDTH)
-			_read("%s slag lane" % row.map, jet.painter(), ground)
+			_read("%s slag lane" % row.map, jet, ground)
 			jet.free()
 		for radius in radii:
 			var tone := Palette.SAND if radius == Warden.DEFAULT_REACH else Palette.HAZARD
 			var ring := Telegraph.ring(_world, terrain, Threat.Type.INSTANT, at, radius, Warden.LIFT_REACH_UP, tone)
-			_read("%s ring %s" % [row.map, radius], ring.painter(), ground)
+			_read("%s ring %s" % [row.map, radius], ring, ground)
 			ring.free()
 
 
 func _audit(h, ground: Callable) -> void:
 	h.ground = ground
 	_world.add_child(h)
-	var painter = h.painter()
-	if h.shape == Hazard.Shape.SECTOR:
-		# The vertical reach gauge shares a layer with the floor on a moving sweep.
-		# Paint just the ground primitives from that same descriptor.
-		var marks := Threat.all_marks(h.descriptor()).filter(func(m): return not m.has("height"))
-		painter.paint(marks, Threat.MOTION_LAYERS)
 	if h.attack_id == "slag_ring_bank" and T.plant_active("--plant-bank-sheet"):
-		# f12929753 sampled only the two rims. Recreate exactly its chord.
-		var marks := Threat.static_marks(h.descriptor())
-		for m in marks:
-			if m.role == "area":
-				var strip: PackedVector3Array = m.tris
-				for i in strip.size():
-					strip[i].y = ground.call(strip[i]) + Hazard.DRAW_LIFT
-				m.abs = true
-		painter.paint(marks, Threat.STATIC_LAYERS)
-	_read(h.attack_id, painter, ground)
+		# A window as thin as a flat sheet, as if the ground between the rims were level.
+		var band: Vector4 = h.light().get_instance_shader_parameter("band")
+		h.light().set_instance_shader_parameter("band", Vector4(-0.1, 0.1, band.z, band.w))
+	_read(h.attack_id, h, ground)
 	h.free()
 
 
-func _read(label: String, painter, ground: Callable) -> void:
-	var layers: Dictionary = painter.drawn_layers()
-	var worst := -INF
-	var total := 0
-	var largest := 0
-	var lens_gap := INF
-	for layer in layers:
-		if layer == "fence":
+# Spots of the zone `d`, from just inside one edge to just inside the other.
+func _spots(d: Dictionary) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var c: Vector3 = d["centre"]
+	for i in 13:
+		var u := lerpf(0.02, 0.98, i / 12.0)
+		for j in 49:
+			var v := lerpf(0.01, 0.99, j / 48.0)
+			if d["form"] == "lane":
+				var along: Vector3 = d["dir"]
+				var side := Vector3(-along.z, 0.0, along.x)
+				out.append(c + along * lerpf(-float(d["back"]), float(d["length"]), v)
+					+ side * lerpf(-float(d["half_width"]), float(d["half_width"]), u))
+			else:
+				var angle := lerpf(float(d["a0"]), float(d["a1"]), v)
+				out.append(c + Vector3(cos(angle), 0.0, sin(angle)) * lerpf(float(d["r_in"]), float(d["r_out"]), u))
+	return out
+
+
+# Whether the surface at `at` lies in the light's window: its box and its height band.
+func _covered(light: MeshInstance3D, at: Vector3) -> bool:
+	var origin: Vector4 = light.get_instance_shader_parameter("origin")
+	var band: Vector4 = light.get_instance_shader_parameter("band")
+	var slope: Vector2 = light.get_instance_shader_parameter("slope")
+	var above := at.y - origin.y - slope.dot(Vector2(at.x - origin.x, at.z - origin.z))
+	return above >= band.x and above <= band.y \
+		and light.mesh.get_aabb().grow(0.01).has_point(light.global_transform.affine_inverse() * at)
+
+
+func _read(label: String, mark, ground: Callable) -> void:
+	var light: MeshInstance3D = mark.light()
+	var d: Dictionary = mark.descriptor()
+	var reach := Reach.new()
+	reach.lay(d, ground)
+	var reached := 0
+	var dark := 0
+	var first := Vector3.ZERO
+	for spot in _spots(d):
+		spot.y = ground.call(spot)
+		if not reach.reaches(spot, ground):
 			continue
-		var vertices: PackedVector3Array = layers[layer].vertices
-		largest = maxi(largest, vertices.size() / 3)
-		for i in range(0, vertices.size(), 3):
-			var a := vertices[i]
-			var b := vertices[i + 1]
-			var c := vertices[i + 2]
-			total += 1
-			for p in [a, b, c, (a+b)/2, (b+c)/2, (c+a)/2, (a+b+c)/3]:
-				var floor_y: float = ground.call(p)
-				worst = maxf(worst, p.y - floor_y)
-				# Put the lowest legal lens directly over each sample. This
-				# covers camera footings on either side of the ball as well
-				# as a retracted arm directly over the footprint.
-				lens_gap = minf(lens_gap, floor_y + Chase.CAM_FLOOR_CLEARANCE - p.y)
-	_t.check("%s follows the floor below the lens" % label, total > 0 and worst <= 0.35 and lens_gap > 0.0,
-		"%d tris, largest layer %d, highest %.3f m, lens gap %.3f m" % [total, largest, worst, lens_gap])
+		reached += 1
+		if not _covered(light, spot):
+			if dark == 0:
+				first = spot
+			dark += 1
+	_t.check("%s lights all the floor it reaches" % label, light.visible and reached > 0 and dark == 0,
+		"%d of %d spots outside the window, first %s" % [dark, reached, first])

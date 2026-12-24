@@ -7,7 +7,7 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 # UA-02: the player's own rings (AMBER) tell themselves from a hostile ring by shape alone
 # (Andrew, 13 Nov 2026: keep the colours, add shapes). A hostile edge is solid, a harmless bone
 # field is a dashed ring, so the player's own edge is dashed at its own, tighter rhythm.
-#   - in each of the five looks the own edge has gaps, and its dash period is under the bone ring's;
+#   - in each of the six looks the own edge has gaps, and its dash period is under the bone ring's;
 #   - a hostile edge has no gaps, and the bone ring's period is DASH;
 #   - the own fill keeps its alpha (AREA_ALPHA, SHELL_AREA_ALPHA; halved by the edges look).
 
@@ -131,6 +131,6 @@ func _run() -> void:
 		_t.near("%s: the own ring's fill alpha is unchanged" % look, _mark(own, "area")["tone"].a, fill)
 		var shell_fill := Threat.SHELL_AREA_ALPHA * (Threat.EDGES_FILL if look == "edges" else 1.0)
 		_t.near("%s: the own shell's fill alpha is unchanged" % look, _mark(shell, "area")["tone"].a, shell_fill)
-	_t.eq("all five looks were checked", counted, 5)
+	_t.eq("all six looks were checked", counted, 6)
 	Threat.set_look("tape")
 	quit(_t.verdict())

@@ -4,7 +4,7 @@ const Game := preload("res://src/game.gd")
 const CampCraftMeshes := preload("res://src/presentation/craft/camp_craft_meshes.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
-const Practice := preload("res://tests/support/camp_practice.gd")
+const Practice := preload("res://tools/support/camp_practice.gd")
 const Trial := preload("res://src/world/camp_trial.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -140,9 +140,7 @@ func _verify_camp_scene_graph() -> void:
 	_t.check("Camp holds no bare primitive (the fire and falling leaves are shaders of their own)", prim_nodes.is_empty(), str(prim_nodes))
 	# The time trial and the ring are off the map; their lamps keep their make.
 	Practice.stand(hub)
-	hub.place_piece("camp_trial_track", Transform3D(Basis.IDENTITY, Practice.AT + Vector3(0.0, 0.0, 60.0)))
-	hub.place_piece("camp_trial_arch", Transform3D(Basis.IDENTITY, Practice.AT + Vector3(0.0, 0.0, 60.0)))
-	Trial.attach(hub)
+	Practice.stand_trial(hub)
 	for medal in ["bronze", "silver", "gold"]:
 		var bulb := hub.root.get_node_or_null("Bulb_" + medal) as MeshInstance3D
 		_t.check(

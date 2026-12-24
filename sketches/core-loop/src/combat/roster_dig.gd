@@ -15,25 +15,30 @@ const FITTINGS := {
 
 const ROWS := {
 	"burrower": {"faction": "fleet", "role": "punisher", "mechanic": "burrow_lane", "telegraph": Threat.Type.INSTANT, "holds": false,
+		"work": {"tool": "jack", "spot": 1.75, "cue": "prop", "sound": "prop_crew_strain", "alert": 31.0},
 		"breaks": ["speed", "smash"], "tag": "", "tests": "speed", "script": "res://src/combat/burrower.gd", "world": 2,
 		"secondary": "wall_skim", "secondary_counter": "slam_airborne_pin",
 		"line": "Hunts a slow ball on the floor and bursts up under it; carve the wall or take the air, or slam its marker from above."},
-	"drill_crew": {"faction": "fleet", "role": "punisher", "mechanic": "bore_breach", "telegraph": Threat.Type.INSTANT, "holds": false,
+	"drill_crew": {"stays": true, "faction": "fleet", "role": "punisher", "mechanic": "bore_breach", "telegraph": Threat.Type.INSTANT, "holds": false,
+		"work": {"tool": "auger", "spot": 1.95, "cue": "drill", "sound": "field_quarry_bellows_active", "alert": 34.0},
 		"breaks": ["smash"], "tag": "", "tests": "heft", "script": "res://src/combat/drill_crew.gd", "world": 2,
 		"secondary": "core_jet", "secondary_counter": "bait_rubble_shortcut",
 		"line": "Bores a breach where you will be and the floor caves in; smash the rig mid-bore to stop it."},
 	"lamp_swarm": {"faction": "fleet", "role": "controller", "mechanic": "lure_bloom", "telegraph": Threat.Type.WAVE, "holds": false,
+		"work": {"tool": "hook", "spot": 1.65, "cue": "lamp", "sound": "lift_cage_arrive", "alert": 33.0},
 		"breaks": ["boost"], "tag": "", "tests": "steer", "script": "res://src/combat/lamp_swarm.gd", "world": 2,
 		"secondary": "flash_beam", "secondary_counter": "boost_apex_warden_posture",
 		"line": "Blooms a ring of lure lamps that bends your steering toward the light; boost straight through the wave."},
-	"prop_crew": {"faction": "fleet", "role": "controller", "mechanic": "roof_drop", "telegraph": Threat.Type.INSTANT, "holds": false,
+	"prop_crew": {"stays": true, "faction": "fleet", "role": "controller", "mechanic": "roof_drop", "telegraph": Threat.Type.INSTANT, "holds": false,
 		"breaks": ["ram"], "tag": "", "tests": "contact", "script": "res://src/combat/prop_crew.gd", "world": 2,
 		"secondary": "jack_hammer", "secondary_counter": "wall_ram_2x_collapse",
 		"line": "Shores a cracked roof over its pack; ram the prop from the wall side and the roof comes down on them, and on you if you are on the floor."},
-	"pit_jaw": {"faction": "fleet", "role": "controller", "mechanic": "floor_jaw", "telegraph": Threat.Type.INSTANT, "holds": true,
-		"breaks": ["boost", "smash"], "tag": "", "hold": "", "tests": "steer", "script": "res://src/combat/pit_jaw.gd", "world": 2,
+	"pit_jaw": {"stays": true, "faction": "fleet", "role": "controller", "mechanic": "floor_jaw", "telegraph": Threat.Type.INSTANT, "holds": false,
+		"breaks": ["speed", "smash"], "tag": "", "hold": "", "tests": "steer", "script": "res://src/combat/pit_jaw.gd", "world": 2,
 		"secondary": "spring_spit", "secondary_counter": "slam_clenched_cannon",
-		"line": "A jaw in the floor that bites a ball rolling over it; carve round it on the wall, or slam it shut from above."},
+		# The ground round the Pit's headframe is its Warden's fight.
+		"clear_of_landmark": {"park_pit": 90.0}, "stand_in": "burrower",
+		"line": "Digs its way under you and spits a slow ball into the air. Roll on and it bites nothing and sticks: hook it out and swing it."},
 }
 
 static var _drain_index := 0

@@ -18,14 +18,16 @@ MODELS = os.path.normpath(os.path.join(HERE, "..", "..", "..", "assets", "models
 
 # (base_name, target_total_ratio) -> tuned so total pump at 60 m sits comfortably under 12,000 tris!
 LOD_SPECS = [
-    ("flume_pump_column", 0.34),
-    ("flume_pump_bell", 0.34),
+    ("flume_pump_column", 0.28),
+    ("flume_pump_bell", 0.30),
     ("flume_pump_core", 0.30),
     ("flume_pump_arm", 0.42),
     ("flume_pump_handle", 0.35),
     ("flume_pump_whistle", 0.38),
     ("flume_pump_outlet", 0.36),
     ("flume_pump_lamp", 0.45),
+    ("flume_pump_boom", 0.40),
+    ("flume_pump_horn", 0.22),
 ]
 
 

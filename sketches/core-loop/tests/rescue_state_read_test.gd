@@ -30,21 +30,14 @@ func _run() -> void:
 	# segfaults on the next sealed boss entry (GPU only). The signal carries the glow.
 	t.check("cage adds no dynamic light", cage.find_children("*", "Light3D", true, false).is_empty())
 	t.check("model locked gate covers the cage face", _span_z(cage, gate)[1] >= 1.3 and _span_z(cage, gate)[0] <= -1.3, "z span %s" % [_span_z(cage, gate)])
-	var locked_colour: Color = cage._signal.albedo_color
 	var locked_position: Vector3 = cage._pilot.position
 	cage.fire()
 	cage.tick(Site.BREAK_SECONDS * 0.5)
-	t.check("freeing lifts bars before rescue completes", cage._bars.position.y >= 0.3 and cage._bars.visible and not cage.spent)
-	t.check("freeing changes latch colour", cage._signal.albedo_color != locked_colour)
+	t.check("the door flies before the rescue completes", cage._open_walls.visible and not cage._bars.visible and not cage.spent)
 	t.check("freeing raises pilot silhouette", cage._pilot.position.y >= locked_position.y + 0.15)
-	t.check("freeing signal glows for active rescue", cage._signal.emission_energy_multiplier >= 1.5)
 	cage.tick(Site.BREAK_SECONDS * 0.5)
 	t.check("freed gate opens the exit and the locked bars are hidden", cage._open_walls.visible and not cage._bars.visible)
-	# The pilot now eases out over FREE_MOVE instead of teleporting; step the tween to its end.
-	t.check("freed pilot eases out rather than teleporting", cage._free_tween != null and cage._pilot.position.z < 2.1)
-	cage._free_tween.custom_step(Site.FREE_MOVE + 0.1)
-	t.check("freed pilot clears the frame", is_equal_approx(cage._pilot.position.z, 2.1) and cage._animator.assigned_animation == "unlock",
-		"position %s pose %s" % [cage._pilot.position, cage._animator.assigned_animation])
+	t.check("nobody is left in it", cage._pilot == null)
 	t.check("freed gate folds down toward the exit", cage._freed_wall != null and absf(cage._freed_wall.rotation.x) > deg_to_rad(60.0))
 	var outer_top := Vector3.ZERO
 	for mesh: MeshInstance3D in cage._freed_wall.find_children("*", "MeshInstance3D", true, false):
@@ -64,9 +57,11 @@ func _run() -> void:
 	t.check("folded gate rests beside the cage floor", gate_low.y >= -0.05 and gate_high.y <= 0.3,
 		"gate Y %.2f..%.2f" % [gate_low.y, gate_high.y])
 	t.check("freed signal keeps a completion glow", cage._signal.emission == Palette.ARC and cage._signal.emission_energy_multiplier >= 0.7 and cage._signal.emission_energy_multiplier <= 1.2)
-	t.check("presentation adds no colliders", cage.find_children("*", "CollisionObject3D", true, false).is_empty())
+	var bodies: Array = cage.find_children("*", "CollisionObject3D", true, false)
+	t.check("presentation adds no collider beyond the cage's bars", bodies.size() == 1 and bodies[0].name == &"CageBars",
+		str(bodies.map(func(body): return body.name)))
 	t.eq("rescue radius unchanged", Site.RING_RADIUS, 4.0)
-	t.eq("rescue hold unchanged", Site.BREAK_SECONDS, 2.0)
+	t.eq("it opens within a quarter of a second", Site.BREAK_SECONDS, 0.25)
 	Site.model_path = "res://assets/models/world_one/does_not_exist.glb"
 	game.world.rescue._done.clear()
 	game.flow.enter_stage(1, Vector3.ZERO, false)

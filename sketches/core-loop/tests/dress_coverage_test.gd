@@ -202,7 +202,7 @@ func _body(node: Node, extra_paths: Array = []) -> Dictionary:
 		return _result(false, "no visible body")
 	if meshes.any(func(mesh): return mesh.mesh is CapsuleMesh):
 		return _result(false, "visible capsule fallback")
-	if node is Chaser or node is Lobber:
+	if (node is Chaser or node is Lobber) and node.machine == null:
 		return _cast_body(node, meshes)
 	for mesh in meshes:
 		if mesh.mesh is ArrayMesh:

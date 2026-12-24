@@ -381,8 +381,13 @@ func _ensure_scatter_multimesh() -> void:
 
 
 class PaintedBatch extends InstanceBuffer:
+	# Worn paint keeps its masks in the vertex colour, so a hit travels in the alpha there.
+	var masked := false
+
 	func color_for(body: Node3D) -> Color:
-		return body.crowd_tint() if body.has_method("crowd_tint") else Color.WHITE
+		if not body.has_method("crowd_tint"):
+			return Color.WHITE
+		return Color(1.0, 1.0, 1.0, 1.0 - body.crowd_flash()) if masked else body.crowd_tint()
 
 
 class SteeredBatch extends PaintedBatch:
@@ -411,9 +416,10 @@ static func _new_batch(geometry: ArrayMesh, count: int, steered := false) -> Ins
 	mm.use_colors = true
 	InstanceBuffer.reserve(mm, count)
 	mm.mesh = geometry
-	var batch: InstanceBuffer = SteeredBatch.new() if steered else PaintedBatch.new()
+	var batch: PaintedBatch = SteeredBatch.new() if steered else PaintedBatch.new()
 	batch.multimesh = mm
-	batch.material_override = _horde_paint()
+	batch.masked = geometry.has_meta("paint")
+	batch.material_override = geometry.get_meta("paint") if batch.masked else _horde_paint()
 	batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return batch
 

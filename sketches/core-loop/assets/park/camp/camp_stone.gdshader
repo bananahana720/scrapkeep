@@ -13,7 +13,7 @@ void vertex() {
 }
 
 void fragment() {
-	Surface rock = world_rock(place, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), 0.45 + 0.55 * COLOR.r, 0.0);
+	Surface rock = world_rock(place, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), 0.45 + 0.55 * paint_in_range(COLOR).r, 0.0);
 	rock.albedo *= rock_tint;
 	NORMAL = normalize((VIEW_MATRIX * vec4(rock.normal, 0.0)).xyz);
 	ALBEDO = rock.albedo;

@@ -235,11 +235,16 @@ func _notices(enemy) -> void:
 	await physics_frame
 
 
+# An old body leaves its casing, a crew machine its own parts.
+func _broken(node: Node) -> bool:
+	return node.name.begins_with("DeathScatter") or node.name.begins_with("LooseParts")
+
+
 # W1-86: a grounded crew's death pieces fall to the floor it stood on, bounce, rest, then go.
 func _lands(enemy) -> void:
 	_t.check("the crew stands on the floor", enemy.is_on_floor())
 	var parent: Node = enemy.get_parent()
-	var count := parent.get_children().filter(func(n): return n.name.begins_with("DeathScatter")).size()
+	var count := parent.get_children().filter(_broken).size()
 	var paint: StandardMaterial3D = enemy._material
 	var rest: Color = enemy._base_color
 	# The ball's killing hit flashes the body the tick it dies.
@@ -248,18 +253,19 @@ func _lands(enemy) -> void:
 	enemy.take_damage(enemy.hp + 1.0)
 	_t.check("the pieces keep the crew's paint, not the killing hit's white", paint != null and paint.albedo_color.is_equal_approx(rest) and not paint.emission_enabled,
 		"%s, rest %s" % [paint.albedo_color if paint != null else null, rest])
-	var made: Array = parent.get_children().filter(func(n): return n.name.begins_with("DeathScatter"))
+	var made: Array = parent.get_children().filter(_broken)
 	var scatter = made[made.size() - 1] if made.size() > count else null
 	if scatter == null:
 		_t.check("a death scatters", false)
 		return
-	_t.check("its pieces land on the ground and rest there", scatter.ground.is_valid() and is_equal_approx(scatter.life(), scatter.seconds + EnemyMotion.LAND_REST),
+	_t.check("its pieces land on the ground and rest there", scatter.ground.is_valid() and is_equal_approx(scatter.life(), scatter.seconds + scatter.rest) and scatter.rest >= EnemyMotion.LAND_REST,
 		"life %.2f s" % scatter.life())
 	var ref: WeakRef = weakref(scatter)
 	var rested := 0
 	var under := 0
 	var ticks := 0
-	while ref.get_ref() != null and ticks < 240:
+	var limit := ceili(float(scatter.life()) * Engine.physics_ticks_per_second) + 1
+	while ref.get_ref() != null and ticks <= limit:
 		await physics_frame
 		ticks += 1
 		var live = ref.get_ref()
@@ -274,7 +280,7 @@ func _lands(enemy) -> void:
 			elif is_equal_approx(mi.position.y, floor_y) and (piece.velocity as Vector3).y == 0.0:
 				rested += 1
 	_t.check("no piece sinks through the floor, and pieces come to rest", under == 0 and rested > 0, "%d under, %d resting samples" % [under, rested])
-	_t.check("the rest still ends", ref.get_ref() == null, "%d ticks" % ticks)
+	_t.check("the rest still ends", ref.get_ref() == null and ticks <= limit, "%d of %d ticks" % [ticks, limit])
 
 
 # Flight changes the drop height. Both kinds require terrain and visible motion.

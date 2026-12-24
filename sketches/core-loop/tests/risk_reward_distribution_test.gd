@@ -5,7 +5,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
-const Fabricators := preload("res://src/build/fabricators.gd")
 const Items := preload("res://src/build/items.gd")
 const MakerSets := preload("res://src/build/maker_sets.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -90,29 +89,25 @@ func _check_world_escalation_and_verb_parts() -> void:
 
 	var prev_seams := Parts.seams.duplicate()
 	Parts.seams = {"spawner.fan_spread": true, "spawner.helix_drill": true}
-	var fab := Fabricators.new()
-	fab._class_id = "runner_gunner"
 	var rare_counts := {1: 0, 3: 0, 5: 0}
 	var verb_hits := {1: 0, 3: 0, 5: 0}
 	var surfaced_w23 := {}
 	for stage in [1, 3, 5]:
-		fab._stage = stage
-		fab._rng = RandomNumberGenerator.new()
-		fab._rng.seed = 6000 + stage * 100
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 6000 + stage * 100
 		for _i in 240:
-			var pid := fab._roll([])
+			var pid: String = Parts.roll_for_stage(rng, Parts.source_rarities("fabricator", stage), "runner_gunner", [], 1, stage, [])[0]
 			if Parts.rarity_of(pid) == "rare":
 				rare_counts[stage] += 1
 			if pid in verb_parts or Parts.changes_behaviour(pid):
 				verb_hits[stage] += 1
 			if stage >= 3 and pid in verb_parts:
 				surfaced_w23[pid] = int(surfaced_w23.get(pid, 0)) + 1
-	fab.free()
-	_t.eq("W1 fabricator rolls 0 rares over 240 draws", rare_counts[1], 0)
-	_t.check("W2 fabricator rolls meaningful rare share and W3 exceeds W2",
+	_t.eq("W1 rack rolls 0 rares over 240 draws", rare_counts[1], 0)
+	_t.check("W2 rack rolls meaningful rare share and W3 exceeds W2",
 		rare_counts[3] >= 35 and rare_counts[5] > rare_counts[3] and rare_counts[5] >= 75,
 		"W1=%d W2=%d W3=%d of 240" % [rare_counts[1], rare_counts[3], rare_counts[5]])
-	_t.check("W2-W3 fabricators organically surface multiple Tier 2-3 verb-mutating parts",
+	_t.check("W2-W3 racks organically surface multiple Tier 2-3 verb-mutating parts",
 		surfaced_w23.size() >= 6 and verb_hits[5] > verb_hits[1],
 		"distinct=%d (%s) verbs=%s" % [surfaced_w23.size(), surfaced_w23.keys(), verb_hits])
 

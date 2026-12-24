@@ -7,6 +7,12 @@ const Pour := preload("res://assets/park/foundry_pour.gdshader")
 # The crust stays on the bank this long after the last burn, and sets this fast.
 const CRUST_S := 0.7
 const SET_S := 0.35
+# Where the slag shows. The shader cuts its sheet by these and the burn keeps inside them: the upper
+# edge is ragged, biting this far below the rim at its least and most; the lit front runs down the
+# bank this fast and wanders this many metres ahead of or behind itself.
+const JAG_TOP := Vector2(0.25, 1.8)
+const FRONT_MPS := 33.0
+const FRONT_JAG := 1.3
 
 @onready var _iron := MeshInstance3D.new()
 @onready var _material := ShaderMaterial.new()
@@ -19,7 +25,6 @@ func _ready() -> void:
 	super()
 	_iron.name = "MoltenIron"
 	_material.shader = Pour
-	_material.set_shader_parameter("rim", r_out)
 	_iron.material_override = _material
 	_iron.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_iron.hide()
@@ -67,11 +72,47 @@ func part(at: Vector3, radius: float) -> void:
 	_material.set_shader_parameter("dry", _dry)
 
 
+# He moves off while it burns. The dry circle grows until it holds his new place as well: ground that was
+# dry never burns again.
+func widen(at: Vector3, radius: float) -> void:
+	if _dry.z <= 0.0:
+		part(at, radius)
+		return
+	var here := Vector2(_dry.x, _dry.y)
+	var there := Vector2(at.x - centre.x, at.z - centre.z)
+	var apart := here.distance_to(there)
+	if apart + radius <= _dry.z:
+		return
+	var reach := (apart + radius + _dry.z) * 0.5
+	var middle := here.move_toward(there, reach - _dry.z)
+	part(centre + Vector3(middle.x, 0.0, middle.y), reach)
+
+
+# The drawn edge and front as they stand now: the shader's numbers and the burn's limits.
+func _look() -> Dictionary:
+	return {"rim": r_out, "jag_top": JAG_TOP, "front_mps": FRONT_MPS, "front_jag": FRONT_JAG,
+		"seconds": age - warn_seconds}
+
+
+# Ground the sheet surely covers: below the deepest jag, between its cut ends, and, once it burns,
+# behind the slowest reach of the front.
+func _shows(point: Vector3) -> bool:
+	var look := _look()
+	var off := point - centre
+	var drop: float = look.rim - Vector2(off.x, off.z).length()
+	if drop < look.jag_top.y:
+		return false
+	if state != WARN and drop > look.front_mps * look.seconds - look.front_jag:
+		return false
+	var along := sweep_offset(point)
+	return along >= 0.0 and along <= absf(a_to - a_from)
+
+
 # Leave the tail of the cooling animation on the bank after it is safe.
 func contains(point: Vector3) -> bool:
 	if Vector2(point.x - centre.x - _dry.x, point.z - centre.z - _dry.y).length() < _dry.z:
 		return false
-	return age < warn_seconds + live_seconds - CRUST_S and super(point)
+	return age < warn_seconds + live_seconds - CRUST_S and super(point) and _shows(point)
 
 
 # How hot the metal looks, 1 to 0. It holds its colour to the last burn and is black with the first
@@ -91,7 +132,9 @@ func step(delta: float) -> void:
 		_glow.show()
 		var elapsed := age - warn_seconds
 		var aperture := heat()
-		_material.set_shader_parameter("seconds", elapsed)
+		var look := _look()
+		for key: String in look:
+			_material.set_shader_parameter(key, look[key])
 		_material.set_shader_parameter("open_heat", aperture)
 		_material.set_shader_parameter("brightness", FlashGuard.spike(0.36, 1.0))
 		_glow.light_energy = FlashGuard.spike(0.35, 1.85) * aperture * smoothstep(0.0, 0.35, elapsed)

@@ -2,6 +2,7 @@ extends SceneTree
 
 # PLANT --plant-frozen-panel -> [60 Hz each turn carries the panel over the sloping crown]
 # PLANT --plant-broken-spray -> [60 Hz low spray follows the measured bank arc through a small skip]
+# PLANT --plant-orange-shadow -> [the shadow on dry ground is neutral]
 
 const ClassDef := preload("res://src/core/class_def.gd")
 const T := preload("res://tests/support/t.gd")
@@ -16,6 +17,7 @@ const RollContact := preload("res://src/presentation/roll_contact.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
 const FLOOR_HALF := 40.0
+const NEUTRAL_SHADE := "shade = vec3(dot(shade, vec3(0.2126, 0.7152, 0.0722)));"
 
 var t := T.new("roll_contact_test")
 
@@ -47,6 +49,7 @@ func _run() -> void:
 	root.add_child(contact)
 	t.check("the shadow falls beneath the trail ink and the landing ring",
 		contact.get_active_material(0).render_priority < Vfx.TRAIL_PRIORITY - 2)
+	_shadow_colour(contact)
 	await physics_frame
 	await physics_frame
 	for hz in [60, 90, 120]:
@@ -192,6 +195,15 @@ func _revolution(hz: int, mount: Node3D, glass: RollGlass) -> void:
 		var expected := -normal * cos(phase) - direction * sin(phase)
 		error = maxf(error, point.distance_to(expected))
 	t.check("%d Hz each turn carries the panel over the sloping crown" % hz, error < 0.001, str(error))
+
+
+# A headless run draws nothing, so this reads what the shadow's shader is told
+# to do with the colour the ground bounces into it.
+func _shadow_colour(contact: RollContact) -> void:
+	var code: String = (contact.get_active_material(0) as ShaderMaterial).shader.code
+	if T.plant_active("--plant-orange-shadow"):
+		code = code.replace(NEUTRAL_SHADE, "")
+	t.check("the shadow on dry ground is neutral", code.contains("if (!water) {\n\t\t" + NEUTRAL_SHADE))
 
 
 func _diameter(contact: RollContact) -> float:

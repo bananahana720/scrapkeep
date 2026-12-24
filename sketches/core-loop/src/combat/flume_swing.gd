@@ -1,17 +1,25 @@
 extends RefCounted
 
-# The pawl keeps the lift between pulls. Only the last tooth can open the lid.
+# The pawl keeps the lift between pulls. Only the last tooth can open the cap, and only once its horn stands in place.
 const TURN := PI / 2.0
+# In the first round the cap needs three times the way, so the player sees the cap follow the turn.
+const FIRST_TURN := PI * 1.5
 const MIN_ACROSS := 8.0
 const SLACK := 0.4
 const FUSE := 1.2
-const BANK := 15.0
+# The blow tells itself this long ahead, and no round burns down faster.
+const LAST_STRAND := 0.7
 const TROUGH := 23.0
-const RIM := 37.0
-const RAM_RADIUS := 5.0
+const RIM := 40.0
+# The fifth blow opens a cap and tears the horn off. The line opens it in one swing.
+const RAM := 0.2
+const WAITS := 0.99
 const HELP := 20.0
 const REVERSE := 2.8
-const CREST := 4.5
+const CREST := 3.1
+# In the second round the wheel climbs this far, in this time, once the line turns the pump the right way.
+const CLIMB := 8.0
+const CLIMB_TIME := 1.0
 
 enum Beat { NONE, OPEN, EARLY, VENT, RAM, HELPING }
 
@@ -22,35 +30,39 @@ var _wait_for_ride := false
 var _last_spin := 0.0
 var lift := 0.0
 var taut := false
+# The ball pulls on a tight line, but the way round the pump does not turn.
+var jammed := false
 var hooked := false
 var heat := 0.0
+# 0 with the wheel down, 1 with the wheel all the way up.
+var rise := 0.0
 var help_left := 0.0
 var _wait := 0.0
 var _offered := false
 var _previous := Vector2.ZERO
 var _caught := false
-var _banked := false
 var _burn := 0.0
 var _extra := 0.0
 
 
 func fuse_seconds() -> float:
-	return FUSE - 0.30 * (phase - 1)
+	return maxf(LAST_STRAND, FUSE - 0.30 * (phase - 1))
+
+
+# How far round the pump opens a cap.
+func needed() -> float:
+	return FIRST_TURN if phase == 1 else TURN
 
 
 func open_seconds() -> float:
 	return minf(8.0, 3.0 * (1.0 + _extra / TURN))
 
 
-func minimum_radius() -> float:
-	return [0.0, BANK, TROUGH][phase - 1]
-
-
 func answer_height() -> float:
 	if phase == 1:
 		return 0.0
 	var duration := REVERSE if phase == 2 else CREST
-	return (9.0 - lift * 4.0) * sin(PI * return_left / duration)
+	return 9.0 * sin(PI * return_left / duration)
 
 
 func advance() -> void:
@@ -60,7 +72,6 @@ func advance() -> void:
 	_wait_for_ride = phase == 3
 	help_left = 0.0
 	lift = 0.0
-	_banked = false
 	_wait = 0.0
 	_extra = 0.0
 	_offered = false
@@ -70,13 +81,37 @@ func advance() -> void:
 func _clear_line() -> void:
 	hooked = false
 	taut = false
+	jammed = false
 	_caught = false
 	_burn = 0.0
 	heat = 0.0
 
 
+# How far the wheel hangs above its place at rest.
+func height() -> float:
+	return answer_height() + CLIMB * smoothstep(0.0, 1.0, rise)
+
+
+# Winding warms the line, the open cap burns it. From 0.85 on one strand is left.
+func _heat() -> float:
+	var left := fuse_seconds() - _burn
+	if not ready() or left > LAST_STRAND:
+		return lift * 0.55 + 0.30 * _burn / maxf(0.001, fuse_seconds() - LAST_STRAND)
+	return 1.0 - 0.15 * maxf(0.0, left) / LAST_STRAND
+
+
 func ready() -> bool:
 	return hooked and lift >= 1.0
+
+
+# How far the last strand has torn: 0 until the warning begins, 1 when the line parts and the pump blows.
+func parting() -> float:
+	return clampf(1.0 - (fuse_seconds() - _burn) / LAST_STRAND, 0.0, 1.0) if ready() else 0.0
+
+
+# In the first two rounds: nobody has caught the wheel yet, and it has not come down to help either.
+func unproven() -> bool:
+	return phase < 3 and not _offered
 
 
 # The first crest brings the handle down. Miss it and the next
@@ -85,9 +120,18 @@ func catch_crest() -> void:
 	_wait_for_ride = false
 
 
-func step(dt: float, offset: Vector2, motion: Vector2, attached: bool, gap: float, released: bool) -> Beat:
+# Whether going round this way winds the pump. `spin` is offset x motion.
+func winds(spin: float) -> bool:
+	return turn == 0.0 or signf(spin) == turn
+
+
+# `placed` says the horn stands ahead of the ball, `rammed` that the ball has just run into a closed cap.
+func step(dt: float, offset: Vector2, motion: Vector2, attached: bool, gap: float, released: bool, placed := true,
+		rammed := false) -> Beat:
 	return_left = maxf(CREST * 0.5 if _wait_for_ride else 0.0, return_left - dt)
 	help_left = maxf(0.0, help_left - dt)
+	var climbs := phase == 2 and attached and not jammed and (taut or rise > 0.0)
+	rise = move_toward(rise, 1.0 if climbs else 0.0, dt / CLIMB_TIME)
 	var radius := offset.length()
 	if not attached:
 		if hooked:
@@ -97,13 +141,9 @@ func step(dt: float, offset: Vector2, motion: Vector2, attached: bool, gap: floa
 				return Beat.OPEN
 			lift = minf(lift, 0.8)
 			return Beat.EARLY
-		if radius >= TROUGH and radius <= RIM and motion.dot(offset) < 0.0:
-			_banked = true
-		if radius < RAM_RADIUS and _banked:
-			_banked = false
-			if motion.length() >= 12.0 and motion.dot(offset.normalized()) < -6.0:
-				lift = minf(1.0, lift + 0.34)
-				return Beat.OPEN if lift >= 1.0 else Beat.RAM
+		if rammed:
+			lift = minf(1.0, lift + RAM)
+			return Beat.OPEN if lift >= 1.0 else Beat.RAM
 		if not _offered:
 			_wait += dt
 			if _wait >= HELP:
@@ -113,18 +153,18 @@ func step(dt: float, offset: Vector2, motion: Vector2, attached: bool, gap: floa
 		return Beat.NONE
 
 	_offered = true
-	_banked = false
 	if not hooked:
 		_extra = 0.0
 		hooked = true
 		_previous = offset
-	if radius >= minimum_radius() and radius <= RIM:
+	if radius <= RIM:
 		_caught = true
 	# Once caught, follow the tightening spiral all the way in.
 	var spin := offset.normalized().cross(motion)
 	var across := absf(spin)
-	var winds := turn == 0.0 or signf(spin) == turn
-	taut = _caught and gap <= SLACK and across >= MIN_ACROSS and radius > 3.0 and winds and return_left <= 0.0
+	var pulls := _caught and gap <= SLACK and across >= MIN_ACROSS and radius > 3.0 and return_left <= 0.0
+	taut = pulls and winds(spin)
+	jammed = pulls and not taut
 	var paid := 0.0
 	if taut:
 		_last_spin = signf(spin)
@@ -143,9 +183,11 @@ func step(dt: float, offset: Vector2, motion: Vector2, attached: bool, gap: floa
 			return Beat.VENT
 		_extra += paid
 	elif taut:
-		var arc := lift * TURN + paid
-		lift = 1.0 if arc >= TURN - 0.00001 else arc / TURN
-		_extra = maxf(0.0, arc - TURN)
+		var arc := lift * needed() + paid
+		lift = 1.0 if arc >= needed() - 0.00001 else arc / needed()
+		if not placed:
+			lift = minf(lift, WAITS)
+		_extra = maxf(0.0, arc - needed())
 	_previous = offset
-	heat = lift * 0.55 + 0.45 * _burn / fuse_seconds()
+	heat = _heat()
 	return Beat.NONE

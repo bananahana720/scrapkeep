@@ -8,12 +8,12 @@
    "loader": "src/presentation/weigh_hut.gd",
    "provenance": {
     "recipe": "tools/blender/weigh_hut.py",
-    "note": "The hut, its road plate and the beam scale. Moving nodes: Plate, Arm, Counter, Rider, Pebble1 to Pebble3. Empties: SlateNow, SlateLast, Stand, PlateMiddle."
+    "note": "The hut, its road plate and the beam scale. Moving nodes: Plate, Arm, Counter, Rider, Pebble1, Ink. Empties: SlateNow, SlateLast, Stand, PlateMiddle."
    },
    "exception": {
-    "tris": 27000,
-    "verts": 31500,
-    "draws": 10
+    "tris": 28500,
+    "verts": 33500,
+    "draws": 9
    },
    "exception_why": "One in the game, passed at a few metres; the moving parts are surfaces of their own."
   },

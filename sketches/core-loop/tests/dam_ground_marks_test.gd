@@ -1,12 +1,13 @@
 extends SceneTree
 
-# The Dam Warden's two ground blows warn in the danger light every other attack uses: dark
+# The Dam Warden's two ground blows warn in the danger light every other attack uses: an
 # edge, bars that fill to the hit, gone with the hit, and never smaller than what hurts.
 const T := preload("res://tests/support/t.gd")
 const Ground := preload("res://src/presentation/dam_ground.gd")
 const Count := preload("res://src/combat/dam_count.gd")
 const Vent := preload("res://src/combat/dam_vent.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
+const GroundLight := preload("res://src/combat/ground_light.gd")
 
 
 class Floor extends RefCounted:
@@ -14,9 +15,23 @@ class Floor extends RefCounted:
 		return x * 0.02
 
 
+class Ball extends RefCounted:
+	func shown_position() -> Vector3:
+		return Vector3(40.0, 1.0, -110.0)
+
+
+class Run extends RefCounted:
+	var player := Ball.new()
+
+
+class Fleet extends RefCounted:
+	var ctx := Run.new()
+
+
 class Winch extends RefCounted:
 	var terrain := Floor.new()
 	var home := Vector3(40.0, 0.0, -30.0)
+	var fleet := Fleet.new()
 
 
 class Driver extends RefCounted:
@@ -63,7 +78,9 @@ func _steam() -> void:
 		return
 	var mark = marks[0]
 	_t.check("it lies where the steam comes up and is as wide", mark.center.is_equal_approx(at) and mark.radius == Vent.RADIUS)
-	_t.check("it has the dark edge", mark.painter().drawn_layers().has("under"), str(mark.painter().drawn_layers().keys()))
+	var light: MeshInstance3D = mark.light()
+	_t.check("it is lit on the ground, with an edge", light != null and light.visible
+		and is_equal_approx((light.get_instance_shader_parameter("band") as Vector4).w, GroundLight.EDGE_M))
 	_driver.vent.step(Vent.WARNING * 0.6, Vector3.ZERO)
 	_pose()
 	_t.near("its bars run with the clock", mark.progress, 0.6, 0.01)

@@ -24,17 +24,24 @@ const SHRUB_REACH_M := 300.0	# what is drawn no further is low: far off, its sha
 const LITTER_TILE := Rect2(0.5, 0.5, 0.25, 0.25)
 const SHRUB_CELL_M := 4.0
 const SNAP_SPEED := 4.0		# m/s: slower than this the ball only leans on a shrub
+const KNOCK_SPEED := 8.0		# and slower than this it does nothing to a cactus
+const GROUP := "flora"		# every holder, so a ball reaches the perched ones too
 const CRUSHED := Vector3(1.15, 0.2, 1.15)
 # What flies when one breaks, cut from w1_leaf: [its square, how many, metres across].
 const SCRAPS := [[Rect2(0.5, 0.75, 0.25, 0.25), 48, LEAF_M], [Rect2(0.0, 0.5, 0.25, 0.25), 12, 0.3]]
 
 var _materials: Array[ShaderMaterial] = []
-var _shrubs := {}		# Vector2i -> the shrubs still standing there
+var _shrubs := {}		# Vector2i -> the shrubs and cacti still standing there
+var _tips := {}		# species -> the highest point of its mesh, from its foot
 
 
 static func stands_for(map) -> Array:
 	var path := Rows.STANDS_FILE % map.get("title")
 	return JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else []
+
+
+func _init() -> void:
+	add_to_group(GROUP)
 
 
 # Those of `stands` that stand on something: in a park with a net, ground lower than the net is under the cloud.
@@ -68,18 +75,39 @@ static func perch(parent: Node3D, placed: Dictionary) -> Node3D:
 	return holder
 
 
+# The top of each plant here that no ball has broken yet, in world space.
+func crowns() -> PackedVector3Array:
+	var tops := PackedVector3Array()
+	for near: Array in _shrubs.values():
+		for plant: Dictionary in near:
+			if not _tips.has(plant.species):
+				_tips[plant.species] = _tip((plant.parts[0][0] as MultiMesh).mesh)
+			tops.append(global_transform * ((plant.stood as Transform3D) * (_tips[plant.species] as Vector3)))
+	return tops
+
+
+static func _tip(mesh: Mesh) -> Vector3:
+	var tip := Vector3.ZERO
+	for i in mesh.get_surface_count():
+		for point: Vector3 in mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+			if point.y > tip.y:
+				tip = point
+	return tip
+
+
 # The plants give way to the ball; a radius of 0 means there is none.
 func push_from(centre: Vector3, radius: float) -> void:
 	for material in _materials:
 		material.set_shader_parameter("ball", Vector4(centre.x, centre.y, centre.z, radius))
 
 
-# A rolling ball passes: plants give way to it, and a shrub it runs into at speed
-# breaks. Returns where shrubs broke.
+# A rolling ball passes: plants give way to it, a shrub it runs into at speed
+# breaks, and a cactus loses an arm or falls. Returns where something broke.
 func roll_through(centre: Vector3, radius: float, velocity: Vector3) -> Array[Vector3]:
 	push_from(centre, radius)
 	var broken: Array[Vector3] = []
-	if Vector2(velocity.x, velocity.z).length() < SNAP_SPEED:
+	var speed := Vector2(velocity.x, velocity.z).length()
+	if speed < SNAP_SPEED:
 		return broken
 	var home := Vector2i((Vector2(centre.x, centre.z) / SHRUB_CELL_M).floor())
 	for x in range(-1, 2):
@@ -90,21 +118,82 @@ func roll_through(centre: Vector3, radius: float, velocity: Vector3) -> Array[Ve
 				var off: Vector3 = centre - (shrub.stood as Transform3D).origin
 				if Vector2(off.x, off.z).length() > radius + float(shrub.half) or absf(off.y - radius) > 1.5:
 					continue
+				var row: Dictionary = Rows.SPECIES[shrub.species]
+				if row.has("knock") and speed < KNOCK_SPEED:
+					continue
 				near.remove_at(i)
-				_crush(shrub, velocity)
+				if row.has("knock"):
+					_knock(shrub, row, velocity)
+				else:
+					_crush(shrub, velocity)
 				broken.append((shrub.stood as Transform3D).origin)
 	return broken
 
 
 # One plant that can break, and every instance that draws it.
-func _shrub(stood: Transform3D, half: float, multi: MultiMesh, index: int) -> void:
+func _shrub(species: String, stood: Transform3D, half: float, multi: MultiMesh, index: int) -> void:
 	var key := Vector2i((Vector2(stood.origin.x, stood.origin.z) / SHRUB_CELL_M).floor())
 	var near: Array = _shrubs.get_or_add(key, [])
 	for shrub: Dictionary in near:
 		if shrub.stood == stood:
 			shrub.parts.append([multi, index])
 			return
-	near.append({"stood": stood, "half": half * stood.basis.get_scale().x, "parts": [[multi, index]]})
+	near.append({"species": species, "stood": stood, "half": half * stood.basis.get_scale().x, "parts": [[multi, index]], "limb": []})
+
+
+# An instance of the arm that comes off the plant standing there.
+func _limb(stood: Transform3D, multi: MultiMesh, index: int) -> void:
+	for plant: Dictionary in _shrubs.get(Vector2i((Vector2(stood.origin.x, stood.origin.z) / SHRUB_CELL_M).floor()), []):
+		if plant.stood == stood:
+			plant.limb.append([multi, index])
+			return
+
+
+# A cactus takes the blow: a young one goes over; a grown one leans away, rocks,
+# and drops an arm.
+func _knock(plant: Dictionary, row: Dictionary, velocity: Vector3) -> void:
+	var stood: Transform3D = plant.stood
+	var over := Vector3.UP.cross(Vector3(velocity.x, 0.0, velocity.z).normalized())
+	if row.get("falls", false):
+		create_tween().tween_method(func(t: float) -> void:
+			_pose(plant.parts, Transform3D(Basis(over, 1.48 * t * t) * stood.basis, stood.origin + Vector3.UP * 0.22 * t)), 0.0, 1.0, 1.1)
+	else:
+		create_tween().tween_method(func(t: float) -> void:
+			var lean := 0.055 * (1.0 - exp(-4.0 * t) * cos(11.0 * t))
+			_pose(plant.parts, Transform3D(Basis(over, lean) * stood.basis, stood.origin)), 0.0, 2.2, 2.2)
+		_drop(plant, row)
+	for scrap: Array in SCRAPS:
+		_puff(stood.origin + Vector3.UP, velocity, scrap[0], scrap[1], scrap[2])
+
+
+func _pose(parts: Array, xf: Transform3D) -> void:
+	for part: Array in parts:
+		(part[0] as MultiMesh).set_instance_transform(part[1], xf)
+
+
+func _drop(plant: Dictionary, row: Dictionary) -> void:
+	var stood: Transform3D = plant.stood
+	_pose(plant.limb, Transform3D(Basis.from_scale(Vector3.ZERO), stood.origin))
+	var mesh := plant_mesh(row.loose, 0)
+	for i in mesh.get_surface_count():
+		var material := mesh.surface_get_material(i) as ShaderMaterial
+		# It is one mesh now, with no coarser step to hand over to.
+		material.set_shader_parameter("far_fade", Vector2(599.0, 600.0))
+		_materials.append(material)
+	var arm := MeshInstance3D.new()
+	arm.name = "Fallen"
+	arm.mesh = mesh
+	arm.transform = stood
+	add_child(arm)
+	var shoulder := Vector3(row.pivot[0], row.pivot[1], row.pivot[2])
+	var pivot := stood * shoulder
+	var axis := Vector3.UP.cross((stood.basis * Vector3(shoulder.x, 0.0, shoulder.z)).normalized()).normalized()
+	var fall := maxf(0.0, pivot.y - stood.origin.y - 0.35)
+	arm.create_tween().tween_method(func(t: float) -> void:
+		var turn := Transform3D(Basis(axis, 1.45 * t * t), pivot) * Transform3D(Basis.IDENTITY, -pivot)
+		var xf := turn * stood
+		xf.origin.y -= fall * t * t
+		arm.transform = xf, 0.0, 1.0, 0.9)
 
 
 func _crush(shrub: Dictionary, velocity: Vector3) -> void:
@@ -287,12 +376,15 @@ func _batch(species: String, xfs: Array) -> void:
 			multi.mesh = mesh
 			multi.instance_count = feet.size()
 			var box := AABB((feet[0] as Transform3D).origin, Vector3.ZERO)
-			var half := float(Rows.SPECIES[species].get("breaks", 0.0))
+			var row: Dictionary = Rows.SPECIES[species]
+			var half := float(row.get("breaks", row.get("knock", 0.0)))
 			for i in feet.size():
 				multi.set_instance_transform(i, feet[i])
 				box = box.expand((feet[i] as Transform3D).origin)
 				if half > 0.0:
-					_shrub(feet[i], half, multi, i)
+					_shrub(species, feet[i], half, multi, i)
+				elif row.get("limb", false):
+					_limb(feet[i], multi, i)
 			var view := MultiMeshInstance3D.new()
 			view.name = "%s_%d_%d_%d" % [species, step, key.x, key.y]
 			view.multimesh = multi
@@ -302,6 +394,8 @@ func _batch(species: String, xfs: Array) -> void:
 			if step > 0 and float(reach[-1]) <= SHRUB_REACH_M:
 				view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(view)
+	if Rows.SPECIES[species].has("loose"):
+		_batch(Rows.SPECIES[species].loose, xfs)
 
 
 # Leaves in the air under the trees that shed, all of a park's in one batch.

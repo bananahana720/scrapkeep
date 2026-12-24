@@ -5,11 +5,15 @@ const FieldTools := preload("res://src/core/field_tools.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const EquipmentMarks := preload("res://src/ui/equipment_marks.gd")
+const Palette := preload("res://src/core/palette.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 
 
 const SHOW_SECONDS := 1.2
+# A piece hit off a rack is seen before it is named: the word waits this long, and goes with the rest.
+const SHAPE_FIRST_S := 0.2
+const EFFECT_ROW := 22.0
 const NAME_WORDS := 2
 const FONT := UiTokens.BODY
 const FADE := 0.25
@@ -19,6 +23,10 @@ const AVOID_GAP := 4.0
 
 var avoid := Rect2()
 var beside_tool := false
+
+# A piece just hit off a rack: it waits for no card.
+var bought := false
+var effect := ""
 
 var text := ""
 var left := 0.0
@@ -40,8 +48,19 @@ static func name_of(part_id: String) -> String:
 	return " ".join(words.slice(0, NAME_WORDS))
 
 
+func show_bought(words: Dictionary) -> void:
+	clear()
+	bought = true
+	text = words["name"]
+	effect = words["effect"]
+	_mark = words["mark"]
+	left = SHOW_SECONDS
+	visible = true
+	queue_redraw()
+
+
 func show_part(part_id: String) -> void:
-	beside_tool = false
+	clear()
 	text = name_of(part_id)
 	_mark = EquipmentMarks.for_id(part_id)
 	_pieces = Synergies.evolution_pair(part_id).map(EquipmentMarks.for_id)
@@ -65,6 +84,8 @@ func step(delta: float) -> void:
 func clear() -> void:
 	left = 0.0
 	text = ""
+	effect = ""
+	bought = false
 	_mark = null
 	_pieces.clear()
 	beside_tool = false
@@ -81,11 +102,11 @@ func follow(ball_top: Vector2) -> void:
 
 
 func rect() -> Rect2:
-	return _box(_at) if left > 0.0 else Rect2()
+	return _box(_at) if speaks() else Rect2()
 
 
 func recipe_marks() -> Array:
-	return _pieces + [_mark] if visible and _mark != null else []
+	return _pieces + [_mark] if visible and speaks() and _mark != null else []
 
 
 func _box(at: Vector2) -> Rect2:
@@ -94,15 +115,23 @@ func _box(at: Vector2) -> Rect2:
 		extent += Vector2(160, 14)
 	elif _mark != null:
 		extent.x += SIDE + 4.0
+	if effect != "":
+		extent = Vector2(maxf(extent.x, UiDraw.width(effect, FONT) + 20.0), extent.y + EFFECT_ROW)
 	return Rect2(at - extent * 0.5, extent)
 
 
+func speaks() -> bool:
+	return left > 0.0 and not (bought and left > SHOW_SECONDS - SHAPE_FIRST_S)
+
+
 func drawn_words() -> PackedStringArray:
-	return PackedStringArray([text]) if left > 0.0 else PackedStringArray()
+	if not speaks():
+		return PackedStringArray()
+	return PackedStringArray([text]) if effect == "" else PackedStringArray([text, effect])
 
 
 func word_colors() -> Array[Color]:
-	if left <= 0.0:
+	if not speaks():
 		return []
 	var c := EventKinds.role_color("amber")
 	var alpha := clampf(left / FADE, 0.0, 1.0)
@@ -110,18 +139,22 @@ func word_colors() -> Array[Color]:
 
 
 func _draw() -> void:
-	if left <= 0.0:
+	if not speaks():
 		return
 	var color := EventKinds.role_color("amber")
 	color.a = clampf(left / FADE, 0.0, 1.0)
 	var plate := rect()
 	UiDraw.pill(self, plate, UiDraw.OUTLINE, color, color.a)
 	var x := plate.position.x + 10.0
+	var y := _at.y
+	if effect != "":
+		y -= EFFECT_ROW * 0.5
+		UiDraw.text(self, x, y + 20.0 + EFFECT_ROW * 0.4, effect, FONT, Color(Palette.LEDGER_CREAM, color.a))
 	if _pieces.size() == 2:
 		var pop := 0.0 if UiTokens.reduced_motion else sin(clampf((SHOW_SECONDS - left) / 0.22, 0.0, 1.0) * PI)
 		EquipmentMarks.draw_pair(self, Vector2(x, _at.y), _pieces, _mark, color, pop)
 		x += 160.0
 	elif _mark != null:
-		draw_texture_rect(_mark, Rect2(x - 4.0, _at.y - SIDE * 0.5, SIDE, SIDE), false, Color(Color.WHITE, color.a))
+		draw_texture_rect(_mark, Rect2(x - 4.0, y - SIDE * 0.5, SIDE, SIDE), false, Color(Color.WHITE, color.a))
 		x += SIDE + 4.0
-	UiDraw.text(self, x, _at.y, text, FONT, color)
+	UiDraw.text(self, x, y, text, FONT, color)

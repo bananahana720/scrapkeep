@@ -18,14 +18,17 @@ const MATERIALS := {
 	"plate": ["nb3_rusted_salvaged_plate_worn", 3.2, Color(0.66, 0.46, 0.34), 0.30, 1.0],
 	"worn": ["nb3_w1_sluice_iron", 1.7, Color(1.25, 1.18, 1.10), 0.75, 0.55],
 	"timber": ["w1_timber_beam", 2.4, Color(1.15, 1.02, 0.90), 0.0, 1.0],
+	"timber_v": ["w1_timber_beam", 2.4, Color(1.15, 1.02, 0.90), 0.0, 1.0],
 	"plank": ["w1_timber", 2.2, Color(1.25, 1.12, 1.0), 0.0, 1.0],
 	"new_plank": ["w1_timber", 2.6, Color(2.3, 1.85, 1.4), 0.0, 1.0],
 	"concrete": ["nb3_w1_dam_concrete", 4.0, Color(0.62, 0.50, 0.42), 0.0, 1.0],
 	"canvas": ["nb3_w3_sailcloth_canopy", 3.4, Color(0.52, 0.41, 0.28), 0.0, 1.0, true],
 	"leather": ["nb3_w3_sailcloth_canopy", 1.1, Color(0.26, 0.145, 0.08), 0.0, 0.75, true],
 	"denim": ["nb3_w3_sailcloth_canopy", 0.9, Color(0.17, 0.205, 0.26), 0.0, 1.0, true],
+	"copper": ["w3_cast_bronze", 1.2, Color(1.52, 1.40, 1.52), 0.55, 0.7],
 	"brass": ["w3_cast_bronze", 1.2, Color(1.1, 0.95, 0.70), 0.8, 0.8],
 }
+const CARRIED_TINT := {"worn": Vector3(1.35, 1.45, 1.5), "iron": Vector3(0.30, 0.31, 0.34), "brass": Vector3(1.9, 1.75, 0.62)}
 const GLOW := {"bulb": [Color("ffb45e"), 14.0], "lamp": [Color("ffe0ae"), 16.0], "dish": [Color("ffa045"), 1.5], "window": [Color("ff8a34"), 1.15], "ember": [Color("ff5a1c"), 3.0]}
 
 static var _cache := {}
@@ -37,10 +40,46 @@ var _solids: Array[Dictionary] = []
 static func material(key: String) -> Material:
 	if _cache.has(key):
 		return _cache[key]
-	var made := _glowing(GLOW[key]) if GLOW.has(key) else _scanned(MATERIALS[key]) if MATERIALS.has(key) else StandardMaterial3D.new()
+	var made := _glowing(GLOW[key]) if GLOW.has(key) else _scanned(MATERIALS[key], key == "timber_v") if MATERIALS.has(key) else StandardMaterial3D.new()
 	made.resource_name = "camp_" + key
 	_cache[key] = made
 	return made
+
+
+# One of the scanned metals after somebody has rubbed it bright: no dirt left on it, and it takes the light.
+static func polished(key: String) -> Material:
+	var name := "clean_" + key
+	if not _cache.has(name):
+		var made := material(key).duplicate() as ShaderMaterial
+		made.set_shader_parameter("weathered", 0.12)
+		made.set_shader_parameter("roughness", float(MATERIALS[key][4]) * 0.6)
+		made.set_shader_parameter("metal", float(MATERIALS[key][3]) * 0.5)
+		made.set_shader_parameter("tint", Vector3(made.get_shader_parameter("tint")) * Vector3(1.4, 1.12, 0.95))
+		_cache[name] = made
+	return _cache[name]
+
+
+# The same rubbed metal for what hangs on the ball, where the world's own paint would open up. Its colours keep away from
+# the red ground it is seen against: steel is grey, brass is yellow.
+static func carried(key: String) -> Material:
+	var name := "carried_" + key
+	if not _cache.has(name):
+		var made := polished(key).duplicate() as ShaderMaterial
+		made.set_shader_parameter("carried", true)
+		made.set_shader_parameter("tint", CARRIED_TINT.get(key, made.get_shader_parameter("tint")))
+		_cache[name] = made
+	return _cache[name]
+
+
+# Gives a model its surfaces: a slot named camp_iron gets "iron", and so on. Other slots keep their own. `clean`: the
+# metals among them are rubbed bright, a lamp shines as ever. `on_ball`: so they are, and nothing opens in them.
+static func dress(model: Node, clean := false, on_ball := false) -> void:
+	for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		for i in view.mesh.get_surface_count():
+			var own := view.mesh.surface_get_material(i)
+			var key := String(own.resource_name).trim_prefix("camp_") if own != null else ""
+			if own != null and own.resource_name.begins_with("camp_") and (MATERIALS.has(key) or GLOW.has(key)):
+				view.set_surface_override_material(i, material(key) if not MATERIALS.has(key) else carried(key) if on_ball else polished(key) if clean else material(key))
 
 
 static func _glowing(row: Array) -> Material:
@@ -52,12 +91,13 @@ static func _glowing(row: Array) -> Material:
 	return made
 
 
-static func _scanned(row: Array) -> Material:
+static func _scanned(row: Array, vertical_grain := false) -> Material:
 	var cloth := row.size() > 5
 	var made := ShaderMaterial.new()
 	made.shader = load(CLOTH if cloth else SCRAP)
 	if not cloth:
 		made.set_shader_parameter("look", load(PLATE if row[0] == "nb3_rusted_salvaged_plate_worn" else PBR % [row[0], "albedo"]))
+		made.set_shader_parameter("vertical_grain", vertical_grain)
 	made.set_shader_parameter("relief", load(PBR % [row[0], "normal"]))
 	made.set_shader_parameter("rough", load(PBR % [row[0], "roughness"]))
 	var tint: Color = row[2].srgb_to_linear()
@@ -227,14 +267,14 @@ func solid_box(size: Vector3, at: Transform3D) -> void:
 	_solids.append({"shape": shape, "at": at})
 
 
-# The solid of a heap: a low cone with its top cut off, that a ball can roll over.
-func mound(wide: float, top: float, high: float) -> void:
+# The solid of a heap: a low cone with its top cut off, that a ball can roll over. `foot` is how high the ground lies at x, z.
+func mound(wide: float, top: float, high: float, foot: Callable) -> void:
 	var shape := ConvexPolygonShape3D.new()
 	var points := PackedVector3Array()
 	for k in 12:
 		var way := Vector3(cos(TAU * k / 12.0), 0.0, sin(TAU * k / 12.0))
-		points.append(way * wide - Vector3.UP * 0.25)
-		points.append(way * top + Vector3.UP * high)
+		points.append(way * wide + Vector3.UP * (foot.call(way.x * wide, way.z * wide) - 0.25))
+		points.append(way * top + Vector3.UP * (foot.call(way.x * top, way.z * top) + high))
 	shape.points = points
 	_solids.append({"shape": shape, "at": Transform3D.IDENTITY})
 

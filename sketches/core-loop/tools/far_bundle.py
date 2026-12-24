@@ -7,6 +7,7 @@ import json
 import re
 from pathlib import Path
 
+import far_signs
 import far_stand
 
 HERE = Path(__file__).resolve().parent.parent
@@ -18,7 +19,7 @@ PILLARS = FAR / "pillars"
 def rows():
     text = (HERE / "src/presentation/far_land.gd").read_text()
     for park, row in re.findall(r'^\t"(\w+)": \{(.*)\},$', text, re.M):
-        yield park, dict(re.findall(r'"(land|sky|towers)": "?(\w+)"?', row)), '"lake"' in row, '"sea"' in row
+        yield park, dict(re.findall(r'"(land|sky|towers|signs)": "?(\w+)"?', row)), '"lake"' in row, '"sea"' in row
 
 
 def pick(folder, stem, kind):
@@ -54,6 +55,11 @@ def write(park, row, lake, sea):
         if "towers" in row:
             add("tower_shader", [shaders / "far_tower.gdshader"], True)
             add("towers", [FAR / "towers_0.glb"])
+        if "signs" in row:
+            add("sign_shader", [shaders / "far_sign.gdshader"], True)
+            add("fall_shader", [shaders / "far_fall.gdshader"], True)
+            add("signs", pick(FAR / park, "signs", ".glb"))
+            parts["signs_at"] = "[" + ", ".join("Transform3D(" + ", ".join(f"{v:.6g}" for v in pose) + ")" for pose in far_signs.poses()) + "]"
         add("pine_shader", [shaders / "far_pine.gdshader"], True)
         add("pillars", [PILLARS / f"{kind}_{level}.glb" for kind in far_stand.KINDS for level in range(3)])
         add("pillar_solids", [PILLARS / f"{kind}.webp" for kind in far_stand.KINDS])
@@ -86,6 +92,8 @@ def registry():
                                  "recipe": "python tools/far_pillar.py: " + ("stone and cliff pines, one of three levels of detail." if glb else "distances to the surface, 256 layers of height in one grey picture.")}
         elif p.stem == "towers_0":
             row["provenance"] = {"source": "Original dead clock towers of cut stone made in tools/far_tower.py", "recipe": "python tools/far_tower.py."}
+        elif p.stem.startswith("signs_"):
+            row["provenance"] = {"source": "Original mine headframe and falling water made in tools/far_signs.py", "recipe": "python tools/far_signs.py, then tools/far_bundle.py."}
         elif p.stem == "sea":
             row["provenance"] = {"source": "Original cloud tops made of domes upon domes in tools/far_sea.py",
                                  "recipe": "python tools/far_sea.py: slope east, slope south, height and open sky, four grey tiles."}

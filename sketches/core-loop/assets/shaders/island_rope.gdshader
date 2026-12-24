@@ -1,0 +1,145 @@
+shader_type spatial;
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+
+// Three thick strands laid into one rope from `foot` to `head`, all in the world's own metres.
+// VERTEX.y is the way along the rope, UV.x the way round a strand and UV2.x the strand's own angle.
+uniform vec3 foot;
+uniform vec3 head;
+uniform vec3 pluck;
+// One shiver that runs along it: which way and how far it throws the rope, and how far up the rope it is.
+uniform vec4 shiver;
+// Where it parted, how far the two ends have whipped away, how far the lower one has dropped, and how the upper one sways.
+uniform float cut_m;
+uniform float open : hint_range(0.0, 1.0);
+uniform float fall : hint_range(0.0, 1.0);
+uniform vec3 aside;
+uniform vec3 sway;
+// The loose end that lies along the ground: how thick, the ground under it, how long it is, how far it is out, how high it
+// hops and how it trembles. Without a length it is one of the great ropes. Slack from 1 to 0 as it pulls tight: a slack
+// rope swings to both sides, and a ball that rolls over it presses it flat.
+uniform float girth = 1.0;
+uniform float deck[49];
+uniform float whole_m = 0.0;
+uniform float run_out : hint_range(0.0, 1.0);
+uniform float lift;
+uniform float tremble;
+uniform float slack : hint_range(0.0, 1.0);
+uniform float swing;
+uniform float clock;
+// Nearer than the first to the lens it is not drawn, and from the second on whole.
+uniform vec2 lens = vec2(10.0, 16.0);
+uniform sampler2D hemp : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable;
+
+const float STRAND = 5.2;
+const float ORBIT = 6.0;
+const float LAY = 58.0;
+const float BAND_EVERY = 26.0;
+const float BAND = 4.6;
+const float TILE = 16.4;
+// How flat a ball presses the slack rope, and how far from the ball it is pressed at all.
+const float PRESSED = 0.06;
+const float PRESSED_M = 2.6;
+const float WHOLE_M = 7.5;
+
+varying float along;
+varying float near_end;
+
+vec3 loose(float s) {
+	vec3 level = normalize(vec3(head.x - foot.x, 0.0, head.z - foot.z));
+	float link = clamp(s / distance(foot, head), 0.0, 1.0) * 48.0;
+	int below = min(int(link), 47);
+	float ground = mix(deck[below], deck[below + 1], link - float(below));
+	vec3 at = foot + level * s;
+	at.y = ground + (ORBIT + STRAND) * girth + lift * (1.0 - exp(-max(s, 0.0) / 30.0));
+	float aside_m = tremble * sin(s * 0.16 - clock * 46.0);
+	aside_m += swing * (0.7 * sin(s * 0.11 - clock * 7.0) + 0.3 * sin(s * 0.27 + clock * 10.0));
+	return at + cross(level, vec3(0.0, 1.0, 0.0)) * aside_m * smoothstep(0.0, 30.0, s);
+}
+
+// How much of its height the rope keeps here. Only a ball on the ground presses it, and only while it is slack.
+float kept_height(vec3 at) {
+	if (horde_sight_ball.w <= 0.0) { return 1.0; }
+	float bottom = at.y - (ORBIT + STRAND) * girth - lift;
+	float down = 1.0 - smoothstep(1.6, 3.4, (horde_sight_ball.y - bottom) / horde_sight_ball.w);
+	float near = 1.0 - smoothstep(PRESSED_M, WHOLE_M, distance(at.xz, horde_sight_ball.xz));
+	return mix(1.0, PRESSED, near * down * slack);
+}
+
+vec3 middle(float s, bool upper) {
+	if (whole_m > 0.0) { return loose(s); }
+	float whole = distance(foot, head);
+	vec3 way = (head - foot) / whole;
+	float h = clamp(s / whole, 0.0, 1.0);
+	vec3 at = foot + way * s + pluck * (6.75 * h * (1.0 - h) * (1.0 - h));
+	float past = s - shiver.w;
+	at += shiver.xyz * exp(-past * past / 260.0) * cos(past * 0.2) * smoothstep(0.0, 0.05, h) * smoothstep(1.0, 0.8, h);
+	if (open <= 0.0) { return at; }
+	if (upper) {
+		// It springs back up and hangs from the mountain.
+		float u = clamp((whole - s) / (whole - cut_m), 0.0, 1.0);
+		float left = whole - cut_m;
+		vec3 hang = head + vec3(0.0, -0.45, 0.0) * left * u + (sway - aside * 14.0 * (1.0 - fall)) * u * u;
+		return mix(at, hang, open);
+	}
+	// The other end lashes out to the side and drops over the edge.
+	float u = clamp(s / cut_m, 0.0, 1.0);
+	vec3 lash = normalize(aside + vec3(0.0, mix(0.45, -1.6, fall), 0.0) - vec3(way.x, 0.0, way.z) * 0.5);
+	return mix(at, foot + lash * cut_m * 0.85 * u, open);
+}
+
+void vertex() {
+	float s = VERTEX.y;
+	if (whole_m > 0.0) { s *= max(run_out, 0.02) * whole_m / distance(foot, head); }
+	bool upper = s > cut_m;
+	vec3 at = middle(s, upper);
+	vec3 way = normalize(middle(s + 0.5, upper) - middle(s - 0.5, upper));
+	vec3 level = normalize(vec3(head.x - foot.x, 0.0, head.z - foot.z));
+	vec3 across = normalize(whole_m > 0.0 ? cross(level, vec3(0.0, 1.0, 0.0)) : cross(way, level));
+	vec3 over = cross(across, way);
+	near_end = open > 0.0 ? 1.0 - smoothstep(0.0, 9.0, abs(s - cut_m)) : 0.0;
+	float lay = UV2.x + TAU * s / (LAY * girth);
+	vec3 out_from = across * cos(lay) + over * sin(lay);
+	float turn = UV.x * TAU;
+	vec3 round_strand = across * cos(turn) + over * sin(turn);
+	vec3 off = (out_from * ORBIT * (1.0 + 0.55 * near_end) + round_strand * STRAND * (1.0 - 0.6 * near_end * near_end)) * girth;
+	if (whole_m > 0.0) {
+		float kept = kept_height(at);
+		off.y *= kept;
+		at.y -= (ORBIT + STRAND) * girth * (1.0 - kept);
+	}
+	VERTEX = at + off;
+	NORMAL = round_strand;
+	TANGENT = -across * sin(turn) + over * cos(turn);
+	BINORMAL = way;
+	along = s;
+	along /= girth;
+	UV = vec2(UV.x * 2.0, along / TILE);
+}
+
+void fragment() {
+	// The ring of faces that would join the two ends.
+	if (open > 0.0 && abs(along - cut_m) < 1.05) { discard; }
+	// Tight, the loose end opens round the ball it meets, so the ball never vanishes in it and there is rope on both sides.
+	if (whole_m > 0.0 && horde_sight_ball.w > 0.0) {
+		vec3 here = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		if (distance(here, horde_sight_ball.xyz) < 1.7 * (1.0 - slack) * horde_sight_ball.w) { discard; }
+	}
+	if (!IN_SHADOW_PASS) {
+		float coverage = smoothstep(lens.x, lens.y, length(VERTEX));
+		if (coverage <= fract(dot(FRAGCOORD.xy, vec2(0.75487767, 0.5698403))) || chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) {
+			discard;
+		}
+	}
+	vec3 fibre = texture(hemp, UV).rgb;
+	float edge = (fibre.g - 0.5) * 1.4;
+	float from_band = abs(mod(along, BAND_EVERY) - BAND_EVERY * 0.5) + edge;
+	float tar = 1.0 - smoothstep(BAND * 0.5 - 0.35, BAND * 0.5 + 0.35, from_band);
+	vec3 base = fibre * vec3(1.0, 0.95, 0.86);
+	ALBEDO = mix(base, fibre * vec3(0.20, 0.17, 0.15), tar * (1.0 - near_end));
+	ROUGHNESS = mix(texture(grain, UV).r, 0.48, tar);
+	SPECULAR = 0.3;
+	NORMAL_MAP = texture(relief, UV).rgb;
+	NORMAL_MAP_DEPTH = 1.2;
+}

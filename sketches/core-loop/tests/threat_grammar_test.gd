@@ -2,6 +2,7 @@ extends SceneTree
 
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
+const GroundLight := preload("res://src/combat/ground_light.gd")
 const Projectile := preload("res://src/combat/projectile.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -16,10 +17,10 @@ const Density := preload("res://src/presentation/density.gd")
 
 const DT := 1.0 / 90.0
 const EXPECTED := {
-	Threat.Type.INSTANT: ["area", "band", "band_top", "edge", "fill", "solid"],
-	Threat.Type.WAVE: ["band", "band_top", "chevrons", "front", "outline"],
-	Threat.Type.PROJECTILE: ["area", "band", "edge", "fill", "trace"],
-	Threat.Type.LANE: ["area", "band", "band_top", "edge", "run"],
+	Threat.Type.INSTANT: ["area", "edge", "fill", "solid"],
+	Threat.Type.WAVE: ["chevrons", "front", "outline"],
+	Threat.Type.PROJECTILE: ["area", "edge", "fill", "trace"],
+	Threat.Type.LANE: ["area", "edge", "run"],
 }
 
 
@@ -44,6 +45,7 @@ func _initialize() -> void:
 
 
 func _process(_delta: float) -> bool:
+	_check_floor_kinds()
 	_check_grammars()
 	_check_stances()
 	_check_wave()
@@ -92,6 +94,23 @@ func _mark(d: Dictionary, role: String) -> Dictionary:
 	return {}
 
 
+# Each type is its own shape on the floor too, where the ground light draws it
+# (combat/ground_light.gd). Everything after this reads the mesh painter's grammar, as a mark in
+# the air or in a crowd is still drawn, so the floor light goes off.
+func _check_floor_kinds() -> void:
+	var kinds: Array = []
+	for node: Node3D in [Telegraph.ring(_world, _ground, Threat.Type.INSTANT, Vector3.ZERO, 6.0),
+			Telegraph.wave(_world, _ground, Vector3(40.0, 0.0, 0.0), 20.0, 8.0, 1.0),
+			Telegraph.ring(_world, _ground, Threat.Type.PROJECTILE, Vector3(80.0, 0.0, 0.0), 3.6),
+			Telegraph.lane(_world, _ground, Threat.Type.LANE, Vector3(0.0, 0.0, 40.0), Vector3.RIGHT, 11.0, 3.0)]:
+		kinds.append(int((node.light().get_instance_shader_parameter("fill") as Vector4).y))
+		node.free()
+	_report("four shapes on the floor", kinds == [GroundLight.AREA, GroundLight.SWEEP, GroundLight.SHOT, GroundLight.LANE]
+			or kinds == [GroundLight.AREA, GroundLight.RING_FRONT, GroundLight.SHOT, GroundLight.LANE],
+		"the light paints instant, wave, projectile and lane as kinds %s" % [kinds])
+	GroundLight.floor_light = false
+
+
 func _check_grammars() -> void:
 	var instant: Node3D = Telegraph.ring(_world, _ground, Threat.Type.INSTANT, Vector3(0.0, 0.0, 0.0), 6.0)
 	var wave: Node3D = Telegraph.wave(_world, _ground, Vector3(40.0, 0.0, 0.0), 20.0, 8.0, 1.0)
@@ -131,15 +150,13 @@ func _check_grammars() -> void:
 	instant.set_progress(0.75)
 	var late: Vector2 = _mark(instant.descriptor(), "fill").get("span", -Vector2.ONE)
 	var fill_layer: String = _mark(instant.descriptor(), "fill").get("layer", "")
-	var band: float = _mark(instant.descriptor(), "band_top").get("height", -1.0)
 	var room: Vector2 = Threat.fill_room(instant.descriptor())
 	var before := _world.get_child_count()
 	instant.set_progress(1.0)
 	var flashed := _world.get_child_count() == before + 1
-	_report("instant fill", early.is_equal_approx(Vector2(0.0, room.y * 0.25)) and late.is_equal_approx(Vector2(0.0, room.y * 0.75)) and fill_layer == "stripe_motion" and flashed
-			and is_equal_approx(band, instant.reach_up),
-		"the fill grows from the centre (out to %.2f m at a quarter, %.2f m at three quarters of the %.2f m inside a 6 m ring's edge), the landing leaves a solid flash (%s), and the height rail stands at %.1f m, the reach"
-			% [early.y, late.y, room.y, flashed, band])
+	_report("instant fill", early.is_equal_approx(Vector2(0.0, room.y * 0.25)) and late.is_equal_approx(Vector2(0.0, room.y * 0.75)) and fill_layer == "stripe_motion" and flashed,
+		"the fill grows from the centre (out to %.2f m at a quarter, %.2f m at three quarters of the %.2f m inside a 6 m ring's edge) and the landing leaves a solid flash (%s)"
+			% [early.y, late.y, room.y, flashed])
 
 	lane.set_progress(0.5)
 	var ld: Dictionary = lane.descriptor()
@@ -148,27 +165,20 @@ func _check_grammars() -> void:
 	var in_lane: bool = lane.contains(Vector3(10.9, 1.0, 41.45))
 	var off_lane: bool = lane.contains(Vector3(10.9, 1.0, 41.55))
 	var run_span: Vector2 = run.get("span", -Vector2.ONE)
-	_report("lane run", run_span.is_equal_approx(Vector2(0.0, (lane.width * 0.5 - Threat.RAIL) * 0.5)) and is_equal_approx(rails.get("half_width", -1.0), lane.width * 0.5)
+	var side: Vector2 = Threat.fill_room(ld)
+	_report("lane run", run_span.is_equal_approx(Vector2(0.0, side.y * 0.5)) and side.y > lane.width * 0.4 and side.y < lane.width * 0.5 and is_equal_approx(rails.get("half_width", -1.0), lane.width * 0.5)
 			and is_equal_approx(rails.get("length", -1.0), lane.length) and in_lane and not off_lane,
 		"the fill grows from the centre line to %.2f of %.2f m either side at half the wind-up; rails at half width %.2f, contains() %s inside, %s outside"
-			% [run_span.y, lane.width * 0.5 - Threat.RAIL, rails.get("half_width", -1.0), in_lane, off_lane])
+			% [run_span.y, side.y, rails.get("half_width", -1.0), in_lane, off_lane])
 
 	var pd: Dictionary = shell.descriptor()
 	var shell_fill := _mark(pd, "fill")
-	var spikes := _mark(pd, "band")
-	var tris: PackedVector3Array = spikes.get("tris", PackedVector3Array())
-	var points := 0
-	var feet := 0
-	for v in tris:
-		points += int(is_equal_approx(v.y, shell.reach_up))
-		feet += int(is_zero_approx(v.y))
 	var trace: Color = _mark(pd, "trace").get("tone", Color.BLACK)
 	_report("projectile landing reads as danger", not shell_fill.is_empty() and _mark(pd, "bracket").is_empty() and _mark(pd, "pip").is_empty()
-			and _mark(pd, "band_top").is_empty() and tris.size() > 0 and points * 3 == tris.size() and feet * 3 == tris.size() * 2
-			and is_equal_approx(spikes.get("height", -1.0), shell.reach_up) and _mark(pd, "edge").get("centre") == shell.center
+			and _mark(pd, "band").is_empty() and _mark(pd, "band_top").is_empty() and _mark(pd, "edge").get("centre") == shell.center
 			and Color(trace, 1.0) == Palette.HAZARD and shell.contains(shell.center + Vector3.UP),
-		"a growing fill and an edge centred on %s; the height band stands as %d spikes pointed at %.1f m with no rail, no centre cross and no brackets; the flight line is HAZARD (%s); contains() tests the landing"
-			% [shell.center, points / 2, spikes.get("height", -1.0), trace.to_html()])
+		"a growing fill and an edge centred on %s, with nothing upright, no centre cross and no brackets; the flight line is HAZARD (%s); contains() tests the landing"
+			% [shell.center, trace.to_html()])
 	var faded := 0
 	var meshes := 0
 	var shell_layers: Dictionary = shell.painter().drawn_layers()
@@ -206,8 +216,9 @@ func _check_stances() -> void:
 	var hd: Dictionary = h.descriptor()
 	var owner := _mark(hd, "owner")
 	_report("boss owner mark", hd["tone"] == Palette.HAZARD and owner.get("owner") == Palette.BRASS and owner.get("tone") == Color(Palette.BRASS, 1.0)
-			and h.is_in_group(Threat.GROUP) and h.painter().vertex_count("stripe") > 0,
-		"a brass boss hazard draws its danger in HAZARD stripes and marks its owner with brass rim ticks")
+			and h.is_in_group(Threat.GROUP) and h.painter().vertex_count("base") > 0
+			and int((h.light().get_instance_shader_parameter("fill") as Vector4).y) == GroundLight.AREA,
+		"a brass boss hazard is lit as barred HAZARD danger and paints brass rim ticks that mark its owner")
 	for node in [lift, mine, h]:
 		node.free()
 
@@ -240,11 +251,11 @@ func _check_wave() -> void:
 		var behind: bool = f > Threat.WAVE_EDGE + 0.3 and wave.contains(at + Vector3(f - Threat.WAVE_EDGE - 0.3, 1.0, 0.0))
 		var above: bool = wave.contains(at + Vector3(f, 3.6, 0.0))
 		var ok: bool = absf(drawn - f) < 0.0001 and absf(f - 8.0 * (clock - 1.0)) < 0.001 and on and not ahead and not behind and not above \
-			and is_equal_approx(band.get("height", -1.0), 3.5) and _mark(d, "swept").get("layer", "") == "stripe_motion"
+			and band.is_empty() and _mark(d, "swept").get("layer", "") == "stripe_motion"
 		agree = agree and ok
 		rows.append("t %.2f drawn %.2f damage %.2f" % [clock, drawn, f])
 	_report("wave front", agree,
-		"the drawn front is the damage front, speed x elapsed, with a 3.5 m band a jump clears and stripes on the swept ground: %s" % ", ".join(rows))
+		"the drawn front is the damage front, speed x elapsed, with nothing upright and stripes on the swept ground: %s" % ", ".join(rows))
 	wave.free()
 
 
@@ -725,6 +736,8 @@ func _check_haze() -> void:
 		classic_marks[i] = Threat.all_marks(classic_nodes[i].descriptor())
 		classic_nodes[i].free()
 	Threat.set_haze(true)
+	# Both drives are read with no other mark standing: a crowd of marks thins a new mark's lines.
+	var drive_same: bool = Threat.drive(_descriptor_for(Threat.Type.LANE)) == classic_drive
 	var hits_same := true
 	var lines_same := true
 	var fills_red := true
@@ -766,11 +779,10 @@ func _check_haze() -> void:
 			else:
 				lines_same = lines_same and m["tone"] == was["tone"] and m["tris"] == was["tris"] and m["layer"] == was["layer"]
 	var solid_alpha := Threat.fill_tint(_live_desc()).a
-	var drive_same: bool = Threat.drive(_descriptor_for(Threat.Type.LANE)) == classic_drive
 	_report("haze look", hits_same and lines_same and fills_red and fills_seen >= 8 and no_stripes and lines_above and alive
 			and absf(solid_alpha - Threat.LIVE_SCORCH_ALPHA) < 0.001 and drive_same,
-		"contains() over 5 telegraphs x 3 progress samples equals classic (%s); every P1 line mark is unchanged (%s); every fill is HAZARD at %.2f of its classic alpha with the same tris (%s, %d fill layers seen); no fill layer carries stripes (%s); every fill renders under every P1 line (%s); each fill draws visibly at 25/50/95%% (%s); live slag alpha %.2f"
-			% [hits_same, lines_same, Threat.HAZE_FILL, fills_red, fills_seen, no_stripes, lines_above, alive, solid_alpha])
+		"contains() over 5 telegraphs x 3 progress samples equals classic (%s); every P1 line mark is unchanged (%s); every fill is HAZARD at %.2f of its classic alpha with the same tris (%s, %d fill layers seen); no fill layer carries stripes (%s); every fill renders under every P1 line (%s); each fill draws visibly at 25/50/95%% (%s); live slag alpha %.2f; a lane's driven fill is the same in both looks (%s)"
+			% [hits_same, lines_same, Threat.HAZE_FILL, fills_red, fills_seen, no_stripes, lines_above, alive, solid_alpha, drive_same])
 	for node in nodes:
 		node.free()
 	Threat.set_haze(false)

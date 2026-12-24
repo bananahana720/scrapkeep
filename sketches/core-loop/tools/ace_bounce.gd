@@ -9,6 +9,10 @@ var _settings := {}
 var _game
 var _driver
 var _record: AudioEffectRecord
+# --taps=1 also saves what goes into the final chain, what each bus sends there before that bus's own fader,
+# and the effects before their own compressor.
+const TAPS := [["before", "Master", 0], ["music", "Music", -1], ["sfx", "SFX", -1], ["sfx_raw", "SFX", 0]]
+var _taps := {}
 var _started := -1
 var _seconds := 80.0
 var _facts: Array = []
@@ -49,6 +53,8 @@ func _initialize() -> void:
 	seed(int(_settings.get("seed", "1")))
 	_game = Game.new()
 	_game.test_mode = true
+	# What players play, unless --table= names an older one.
+	_game.table = String(_settings.get("table", Game.LAUNCH_TABLE))
 	root.add_child(_game)
 
 
@@ -70,6 +76,10 @@ func _physics_process(delta: float) -> bool:
 			if _record == null:
 				_record = AudioEffectRecord.new()
 				AudioServer.add_bus_effect(AudioServer.get_bus_index("Master"), _record)
+				if _settings.has("taps"):
+					for tap: Array in TAPS:
+						_taps[tap[0]] = AudioEffectRecord.new()
+						AudioServer.add_bus_effect(AudioServer.get_bus_index(tap[1]), _taps[tap[0]], tap[2])
 			return false
 		if not audio.live_output:
 			printerr("ace_bounce: the audio started before the players could be forced live")
@@ -78,6 +88,8 @@ func _physics_process(delta: float) -> bool:
 		_driver = BotDriver.new(_game, String(_settings.get("policy", "skipper")), int(_settings.get("seed", "1")))
 		_driver.start()
 		_record.set_recording_active(true)
+		for bus: String in _taps:
+			_taps[bus].set_recording_active(true)
 		_started = Time.get_ticks_msec()
 		_base_sample = audio.engine.clock
 		_skips_before = _skips(audio)
@@ -93,6 +105,7 @@ func _physics_process(delta: float) -> bool:
 		events.warden_engaged.connect(func(stage: int): _facts.append([_now(), "warden_engaged", stage]))
 		events.beacon_unsealed.connect(func(stage: int): _facts.append([_now(), "warden_broken", stage]))
 		events.boss_arena_entered.connect(_on_boss_arena)
+		_game.ctx.deep_beat.struck.connect(func(blow: int, beat: Dictionary): _facts.append([_now(), "deep_beat", blow, beat["place"], audio.engine.clock - _base_sample]))
 		events.world_fact.connect(func(kind: String, _at: Vector3):
 			if kind.begins_with("steam_lift") or kind.begins_with("ride_"):
 				_facts.append([_now(), "world_fact", kind]))
@@ -182,6 +195,11 @@ func _finish() -> void:
 		_facts.append([_now(), "slow_motion", false])
 	var audio = _game.presentation.audio
 	_record.set_recording_active(false)
+	for tap: Array in TAPS if not _taps.is_empty() else []:
+		var recorder: AudioEffectRecord = _taps[tap[0]]
+		recorder.set_recording_active(false)
+		recorder.get_recording().save_to_wav("%s_%s.wav" % [String(_settings["out"]).trim_suffix(".wav"), tap[0]])
+		print("ace_bounce: %s, %s fader %.1f dB" % [tap[0], tap[1], AudioServer.get_bus_volume_db(AudioServer.get_bus_index(tap[1]))])
 	var wav: AudioStreamWAV = _record.get_recording()
 	var out: String = _settings["out"]
 	DirAccess.make_dir_recursive_absolute(out.get_base_dir())

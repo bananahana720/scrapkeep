@@ -7,10 +7,12 @@ const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const SmashKits := preload("res://src/world/smash_kits.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Palette := preload("res://src/core/palette.gd")
+const PaintKeep := preload("res://src/core/paint_keep.gd")
 const SteamCycle := preload("res://src/world/steam_cycle.gd")
 const GuideMarks := preload("res://src/world/guide_marks.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const RisingAirShader := preload("res://src/world/rising_air.gdshader")
+const DustDevil := preload("res://src/world/dust_devil.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const RideRail := preload("res://src/world/ride_rail.gd")
 const TramCar := preload("res://src/world/tram_car.gd")
@@ -106,6 +108,7 @@ const DOOR_SECONDS := 0.6
 const DOOR_MODEL := "res://assets/models/world_one/valve_door.glb"
 const DOOR_MODEL_SIZE := Vector3(12.0, 6.0, 1.0)
 const ZIP_MAST_MODEL := "res://assets/models/grapple/zip_anchor_mast.glb"
+const RingBeckon := preload("res://assets/shaders/ring_beckon.gdshader")
 const ZIP_RING_MODEL := "res://assets/models/grapple/zip_shackle_ring.glb"
 const ZIP_MAST_SOCKET_Y := 10.0
 const ZIP_RING_OUTER_REF_R := 3.9
@@ -236,6 +239,18 @@ static func _painted_unshaded(color: Color, tile_m := 1.6) -> StandardMaterial3D
 	return mat
 
 
+static func _steam_material() -> StandardMaterial3D:
+	return _painted_unshaded(Color(Palette.SAND, 0.24), 2.0)
+
+
+static func steam_view(mat: Material = null) -> MeshInstance3D:
+	var view := MeshInstance3D.new()
+	view.mesh = PropMeshes.steam_puff_cloud()
+	view.material_override = mat if mat != null else _steam_material()
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return view
+
+
 static func instantiate_landmark(landmark_id: String) -> Node3D:
 	var path := String(LANDMARK_MODELS.get(landmark_id, ""))
 	if path.is_empty() or not ResourceLoader.exists(path):
@@ -325,6 +340,7 @@ const BALL_CLEARANCE := 2.0 * Tuning.RADIUS + 0.1
 const LAUNCHER_BITE_R := 1.5
 const LAUNCHER_BITE_LIFT := 2.4
 const LAUNCHER_SNAP_SCALE := 2.0
+const LID_M := 0.5
 const VALVE_BITE_R := 1.35
 const VALVE_YANK_MIN_SPEED := 7.0
 const WALL_BITE_R := 1.4
@@ -341,6 +357,7 @@ var _strike
 signal item_built(kind: String, item: Dictionary)
 
 var cables: Array[Dictionary] = []
+var _beckon: ShaderMaterial
 var valves: Array[Dictionary] = []
 var sluice_valves: Array[Dictionary] = []
 var walls: Array[Dictionary] = []
@@ -437,7 +454,8 @@ func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float, spawn_x
 	_copper_mat = GuideMarks.make_world_pbr_material(world_num, Palette.COPPER, 0.62, 0.50, 2.4)
 	_ring_mat = GuideMarks.make_mouth_ring_material(world_num, 3.5)
 	_hook_mat = _styled_solid(Palette.AMBER, 1.2)
-	_steam_mat = _painted_unshaded(Color(Palette.SAND, 0.24), 2.0)
+	_steam_mat = _steam_material()
+	PaintKeep.hold(_steam_mat)
 	_bite_ring_mat = GuideMarks.make_shackle_material()
 	_mast_mat = PropMeshes.weathered_material(Palette.CHARCOAL.lerp(Palette.STEEL, 0.25), 0.58, 0.52, 0.0, "zip_mast")
 	_mast_mat.vertex_color_use_as_albedo = true
@@ -565,7 +583,7 @@ func _build_spec(spec: Dictionary, incremental := false) -> Dictionary:
 			item = {"spec": spec, "wall": CatchWall.new()}
 			add_child(item["wall"])
 			item["wall"].build(spec, ground)
-	if spec.has("finish"):
+	if spec.has("finish") and not spec.has("model"):
 		_machine_frame(spec, item)
 	return item
 
@@ -794,8 +812,11 @@ func reset() -> void:
 		if l.cradle != null:
 			l.cradle.reset()
 		l["cycle"] = SteamCycle.new(SteamCycle.ON_DEMAND, l["spec"]["charge"], 0.0)
+		shut_launcher(l.spec.id, false)
 		_set_bite_enabled(l.get("bite_body"), true)
 	for c in cables:
+		stand_still(c["spec"]["id"], false)
+		beckon(c["spec"]["id"], false)
 		c["rest"] = 0.0
 		c["bite_was_hooked"] = false
 		if c.get("car") != null:
@@ -1000,6 +1021,9 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 			facts.append({"kind": "fact", "fact": "launcher_charging", "at": l["mouth"]})
 		var wants := String(l.spec.get("wants", ""))
 		var powered: bool = wants.is_empty() or (_strike != null and _strike.powered(l.spec.id))
+		if _is_shut(l):
+			_needle(l["needle"], 0.0)
+			continue
 		_needle(l["needle"], l["cycle"].gauge() if powered else 0.0)
 		if not wants.is_empty():
 			l.ring.visible = powered
@@ -1046,7 +1070,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		if car != null:
 			car.listen(_ctx_field("deep_beat"))
 			car.step(delta, ball, velocity, hooked_cable or (touch_ride and not riding))
-		if riding or c["rest"] > 0.0 or not (touch_ride or grapple_auto or grapple_release):
+		if riding or c["still"] or c["rest"] > 0.0 or not (touch_ride or grapple_auto or grapple_release):
 			continue
 		if hooked_cable and kit.has_method("drop_line"):
 			kit.drop_line("ride")
@@ -1606,6 +1630,7 @@ static func _skin_views(spec: Dictionary, recipe: String, parent: Node3D, xform:
 			# Tall launcher gauges sit right beside the rolling line.
 			if recipe == "gauge":
 				view.add_to_group(HordeCover.HULL_GROUP)
+				HordeCover.NearLens.stand(view)
 			view.set_meta(SKIN_META, recipe)
 			view.set_meta(SKIN_ID_META, String(spec.get("id", "")))
 			view.set_meta(RecipeProps.META_FADE, true)
@@ -1854,6 +1879,11 @@ func aim_lift(id: String, to: Vector3, heading: Vector3) -> Vector3:
 	return Vector3.INF
 
 
+# A cloud of the machines' own steam, for a neighbour of theirs that blows.
+func steam_cloud(at: Vector3, size: float) -> void:
+	_puff(at, size)
+
+
 func lift_top(index: int) -> float:
 	return lifts[index]["body"].global_position.y + 0.5
 
@@ -1960,10 +1990,46 @@ func _build_launcher(spec: Dictionary) -> Dictionary:
 	var bite_body := _make_bite_body(String(spec["id"]) + "_bite", mouth + Vector3.UP * LAUNCHER_BITE_LIFT, LAUNCHER_BITE_R, self)
 	var collar := _attach_bite_collar(bite_body, 1.35)
 	var ride = RideRail.arc(String(spec["style"]), mouth, target, float(spec["floor"]), float(spec["floor"]), float(spec["min_flight"]), gravity)
+	var guide: Node3D
 	if guide_marks != null and is_instance_valid(guide_marks):
-		guide_marks.flight(String(spec["id"]), mouth, ride, target, float(spec["radius"]), spec)
-	return {"spec": spec, "root": root, "mouth": mouth, "aim": aim, "cradle": cradle, "ring": ring, "needle": needle, "arm": arm, "cycle": null,
+		guide = guide_marks.flight(String(spec["id"]), mouth, ride, target, float(spec["radius"]), spec)
+	return {"spec": spec, "guide": guide, "lid": null, "root": root, "mouth": mouth, "aim": aim, "cradle": cradle, "ring": ring, "needle": needle, "arm": arm, "cycle": null,
 		"bite_body": bite_body, "bite_collar": collar}
+
+
+# A shut launcher wears a lid and throws nobody. Its steam, its ring and its painted landing are gone meanwhile.
+func shut_launcher(id: String, shut: bool) -> void:
+	for l in launchers:
+		if l.spec.id != id or _is_shut(l) == shut:
+			continue
+		if l.lid == null:
+			l.lid = _build_lid(l)
+		l.lid.visible = shut
+		l.ring.visible = not shut
+		if l.arm != null:
+			l.arm.visible = not shut
+		if is_instance_valid(l.guide):
+			l.guide.visible = not shut
+		_set_bite_enabled(l.get("bite_body"), not shut)
+
+
+func _is_shut(l: Dictionary) -> bool:
+	return l.lid != null and l.lid.visible
+
+
+# Only a launcher that is shut at some time has a lid.
+func _build_lid(l: Dictionary) -> MeshInstance3D:
+	var radius := float(l.spec.radius)
+	var plate := CylinderMesh.new()
+	plate.top_radius = radius * 0.8
+	plate.bottom_radius = radius
+	plate.height = LID_M
+	var lid := MeshInstance3D.new()
+	lid.mesh = plate
+	lid.material_override = _rust_mat
+	lid.position = l.mouth + Vector3.DOWN * (1.0 - LID_M * 0.5)
+	l.root.add_child(lid)
+	return lid
 
 
 func _launcher_pose(l: Dictionary) -> void:
@@ -1998,8 +2064,10 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 	var flat_from_dir := Vector3(from_dir.x, 0.0, from_dir.z)
 	if _zip_ring_scene == null and ResourceLoader.exists(ZIP_RING_MODEL):
 		_zip_ring_scene = load(ZIP_RING_MODEL) as PackedScene
+	var ring: Node3D
 	if _zip_ring_scene != null:
 		var ring_node := _zip_ring_scene.instantiate() as Node3D
+		ring = ring_node
 		ring_node.name = String(spec["id"]) + "_ShackleRing"
 		_dress_grapple_glb(ring_node)
 		ClearViewProps.mark(ring_node, _clear_paints)
@@ -2034,16 +2102,21 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 	if not spec.get("hung", false):
 		_build_cable_mast(String(spec["id"]) + "_MastFrom", from, float(spec["radius"]), to - from, false)
 	_build_cable_mast(String(spec["id"]) + "_MastTo", to, 1.2, from - to, true)
+	var lamps: Node3D
 	if not roped and guide_marks != null and is_instance_valid(guide_marks):
-		guide_marks.cable(String(spec["id"]), from, to, spec)
+		lamps = guide_marks.cable(String(spec["id"]), from, to, spec)
 	var car: TramCar = null
 	if spec.has("car"):
 		car = TramCar.new()
 		car.name = String(spec["id"]) + "_Car"
 		car.setup(from, to, spec["car"])
 		add_child(car)
-	return {"spec": spec, "from": from, "to": to, "rest": 0.0, "bite_body": bite_body, "bite_collar": collar,
+	return {"spec": spec, "still": false, "lamps": lamps, "ring": ring, "from": from, "to": to, "rest": 0.0, "bite_body": bite_body, "bite_collar": collar,
 		"bite_was_hooked": false, "car": car}
+
+
+func valve_open(id: String) -> bool:
+	return valves.any(func(v): return v["spec"]["id"] == id and v["open"])
 
 
 func _build_valve(spec: Dictionary) -> Dictionary:
@@ -2730,6 +2803,13 @@ func _step_wall(w: Dictionary, ball: Vector3, velocity: Vector3, kit, facts: Arr
 func _build_thermal(spec: Dictionary) -> Dictionary:
 	var at: Vector2 = spec["at"]
 	var base: Vector3 = ground.call(at.x, at.y, 0.0)
+	if _recipe_of(spec) == "dust_devil":
+		var devil := DustDevil.new()
+		devil.name = "DustDevil"
+		devil.position = base
+		devil.build(float(spec["radius"]), float(spec["height"]), FxLibrary.erosion_atlas())
+		add_child(devil)
+		return {"spec": spec, "base": base}
 	var column := MeshInstance3D.new()
 	var th := float(spec["height"])
 	column.mesh = PropMeshes.fluted_plume_column(float(spec["radius"]) * 0.5, float(spec["radius"]) * 1.3, th)
@@ -2817,11 +2897,8 @@ static func _needle(needle: MeshInstance3D, g: float) -> void:
 
 
 func _puff(at: Vector3, size: float) -> void:
-	var node := MeshInstance3D.new()
-	node.mesh = PropMeshes.steam_puff_cloud()
 	var puff_mat: StandardMaterial3D = (_steam_mat as StandardMaterial3D).duplicate() as StandardMaterial3D if _steam_mat is StandardMaterial3D else null
-	node.material_override = puff_mat if puff_mat != null else _steam_mat
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var node := steam_view(puff_mat if puff_mat != null else _steam_mat)
 	node.position = to_local(at) if is_inside_tree() else at
 	add_child(node)
 	_puffs.append({"node": node, "mat": puff_mat, "alpha": puff_mat.albedo_color.a if puff_mat != null else 0.55, "left": PUFF_SECONDS, "size": size})
@@ -2850,6 +2927,35 @@ func bite_bodies() -> Array[Node3D]:
 			if b != null and is_instance_valid(b):
 				out.append(b)
 	return out
+
+
+# A cable that stands still takes nobody, by touch or by hook, and its lamps are out.
+func stand_still(id: String, still: bool) -> void:
+	for c in cables:
+		if String(c["spec"]["id"]) == id and bool(c["still"]) != still:
+			c["still"] = still
+			_set_bite_enabled(c["bite_body"], not still)
+			if guide_marks != null and is_instance_valid(guide_marks):
+				guide_marks.stand_still(c["lamps"], still)
+
+
+# A slow bright pulse on the ring where this cable takes the ball, for whoever looks for a way up.
+func beckon(id: String, on: bool) -> void:
+	for c in cables:
+		if String(c["spec"]["id"]) != id or c["ring"] == null:
+			continue
+		if on and _beckon == null:
+			_beckon = ShaderMaterial.new()
+			_beckon.shader = RingBeckon
+		if on:
+			_beckon.set_shader_parameter("beat", 0.0 if MotionPrefs.reduced_motion else 1.0)
+			_beckon.set_shader_parameter("strength", FlashGuard.info(1.6) if FlashGuard.on else 1.6)
+		for view: MeshInstance3D in c["ring"].find_children("*", "MeshInstance3D", true, false):
+			view.material_overlay = _beckon if on else null
+
+
+func has_cable(id: String) -> bool:
+	return cables.any(func(c: Dictionary) -> bool: return String(c["spec"]["id"]) == id)
 
 
 func grapple_targets() -> Array[Dictionary]:
@@ -2977,6 +3083,7 @@ func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_d
 		_dress_grapple_glb(mast_node)
 		ClearViewProps.mark(mast_node, _clear_paints)
 		HordeCover.register_hull(mast_node)
+		HordeCover.NearLens.stand(mast_node)
 		var sy := total_h / ZIP_MAST_SOCKET_Y
 		var sxz := clampf(maxf(sy, ring_r * 0.30), 1.0, 2.05)
 		mast_node.position = Vector3(anchor.x, base_y, anchor.z)
@@ -2997,6 +3104,7 @@ func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_d
 		mast.basis = Basis.looking_at(flat_dir.normalized(), Vector3.UP)
 	_range_part(mast, PART_VIEW_END_M)
 	mast.add_to_group(HordeCover.HULL_GROUP)
+	HordeCover.NearLens.stand(mast)
 	add_child(mast)
 
 

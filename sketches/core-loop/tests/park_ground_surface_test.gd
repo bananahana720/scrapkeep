@@ -539,9 +539,9 @@ func _check_boundaries(id: String, render: Node3D, surface: PackedByteArray, rng
 		return
 	var found: Array[int] = []
 	for k in surface.size():
-		if surface[k] == pick and k % CELLS > 30 and k % CELLS < CELLS - 30 and k / CELLS > 30 and k / CELLS < CELLS - 30 and surface[k + 1] != pick:
+		if k % CELLS > 30 and k % CELLS < CELLS - 30 and k / CELLS > 30 and k / CELLS < CELLS - 30 and (surface[k] == pick) != (surface[k + 1] == pick):
 			found.append(k)
-	if not t.check("%s has a slot %d cell with another slot to its +x side" % [id, pick], not found.is_empty()):
+	if not t.check("%s has a slot %d cell with another slot beside it" % [id, pick], not found.is_empty()):
 		return
 	var read := func(x: int, z: int) -> Color: return _vertex(render, x, z)[1]
 	var worst := [0.0, 0.0, 0.0]

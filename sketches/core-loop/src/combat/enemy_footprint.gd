@@ -66,7 +66,7 @@ static func attach(body: CharacterBody3D, kind: String, height: float, factor :=
 				var drum := CylinderShape3D.new()
 				drum.radius = part[1].x * factor
 				drum.height = part[1].y * factor
-				owners.append(_mount(body, at, drum))
+				owners.append(mount(body, at, drum))
 			else:
 				owners.append(box(body, at, part[1] * factor))
 	return owners
@@ -75,10 +75,10 @@ static func attach(body: CharacterBody3D, kind: String, height: float, factor :=
 static func box(body: CharacterBody3D, at: Vector3, size: Vector3) -> int:
 	var shape := BoxShape3D.new()
 	shape.size = size
-	return _mount(body, at, shape)
+	return mount(body, at, shape)
 
 
-static func _mount(body: CharacterBody3D, at: Vector3, shape: Shape3D) -> int:
+static func mount(body: CharacterBody3D, at: Vector3, shape: Shape3D) -> int:
 	var id := body.create_shape_owner(body)
 	body.shape_owner_add_shape(id, shape)
 	body.shape_owner_set_transform(id, Transform3D(Basis.IDENTITY, at))

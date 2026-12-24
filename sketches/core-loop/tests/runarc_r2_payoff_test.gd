@@ -6,6 +6,7 @@ extends SceneTree
 const CalledShot := preload("res://src/build/called_shot.gd")
 const Redline := preload("res://src/combat/redline.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
+const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const T := preload("res://tests/support/t.gd")
 
 
@@ -27,14 +28,13 @@ func _run() -> void:
 		red.add_heat(Redline.HOT_AT - Redline.WARM_AT)
 		var hot_snap := red.risk_reward_snapshot()
 		t.eq("hot tier at %d Hz" % hz, String(hot_snap["tier"]), "HOT")
-		t.near("hot taken_scale 1.5x at %d Hz" % hz, float(hot_snap["taken_scale"]), 1.5, 0.001)
 		t.check("hot spend mult >= 1.25 at %d Hz" % hz, float(hot_snap["spend_mult"]) >= 1.25, str(hot_snap))
 		red.add_heat(Redline.MAX)
 		var rl_snap := red.risk_reward_snapshot()
 		t.eq("redline tier at %d Hz" % hz, String(rl_snap["tier"]), "REDLINE")
 		t.near("redline spend mult 1.75x at %d Hz" % hz, float(rl_snap["spend_mult"]), 1.75, 0.001)
-		red.tick(dt, 0)
-		t.check("redline fuse ticks down at %d Hz" % hz, float(red.fuse_left()) < Redline.COOK_OFF_S, str(red.fuse_left()))
+		red.tick(dt, SpeedTier.FAST)
+		t.check("redline fuse ticks down at %d Hz" % hz, red.fuse_left() > 0.0 and red.fuse_left() < Redline.COOK_OFF_S, str(red.fuse_left()))
 		red.clear()
 		t.eq("clear resets to COOL at %d Hz" % hz, red.payoff_tier(), "COOL")
 

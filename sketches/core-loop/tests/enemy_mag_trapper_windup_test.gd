@@ -177,7 +177,8 @@ func _trace(enabled: bool) -> Array:
 			var disc := tele.get_node_or_null("DeployedDisc") as MeshInstance3D if tele != null else null
 			if enemy.phase == 2:
 				live_shorter = live_shorter and not parts[1].visible and enemy._stack.visible and enemy.find_child("MagDiscs", true, false).visible
-				if disc != null:
+				# The reversal lifts the disc and turns it over: its seat is read while it gathers.
+				if disc != null and enemy.polarity_flips == 0:
 					if deployed == null:
 						deployed = weakref(disc)
 						if "--plant-deployed" in OS.get_cmdline_user_args():
@@ -213,7 +214,7 @@ func _trace(enabled: bool) -> Array:
 			"strike frames %s; full frames %s; difference %d physics frames" % [_strike_frames, full_frames, delta])
 		_test.check("WG-4 completed cycle", rest_after and _rest(enemy), "exact rest on first ROAM frame after LIVE")
 		_test.check("WG-4 one disc leaves", live_shorter and not _strike_frames.is_empty(), "only top disc hidden throughout LIVE")
-		_test.check("W1-126 one disc seats at the committed centre", seated and centred and worst_gap < SEAT_TOLERANCE and deployed_frames >= 250,
+		_test.check("W1-126 one disc seats at the committed centre", seated and centred and worst_gap < SEAT_TOLERANCE and deployed_frames >= 165,
 			"%d live frames with the original mesh, no collider; lowest point at most %.4f m from the terrain" % [deployed_frames, worst_gap])
 		_test.check("W1-126 the disc top shows above the pit paint", capped and deployed_frames > 0)
 		_test.check("W1-126 the taller casing keeps its horizontal footprint", profile_kept and deployed_frames > 0)

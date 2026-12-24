@@ -1,0 +1,94 @@
+# PLANT --plant-no-glide -> [and never across the picture]
+# PLANT --plant-no-corner -> [the lamp is never on the gauge or the tools]
+extends SceneTree
+
+const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
+const T := preload("res://tests/support/t.gd")
+
+# A mark at the edge goes round the gauge and the tools in the corner: never on them, and without a
+# jump while the player turns, on every shape of screen. The canvas is 1600 by 900 and grows with the shape.
+
+# The gauge and the tool row as the HUD places them at 1600 by 900.
+const GAUGE := Rect2(16.0, 696.0, 188.0, 188.0)
+const TOOLS := Rect2(216.0, 772.0, 270.0, 100.0)
+const SHAPES := {"16:9": Vector2(1600, 900), "16:10": Vector2(1600, 1000), "4:3": Vector2(1600, 1200),
+	"21:9": Vector2(2133, 900), "32:9": Vector2(3200, 900)}
+const TURN_DEG := 0.02
+# A turn this small moves the point by at most about 4 px along the longest edge. More is a jump.
+const STEP_PX := 6.0
+
+
+func _initialize() -> void:
+	var t := T.new("edge_corner_test")
+	var plant := "--plant-no-corner" in OS.get_cmdline_user_args()
+	for shape: String in SHAPES:
+		var size: Vector2 = SHAPES[shape]
+		var down := Vector2(0.0, size.y - 900.0)
+		var pieces: Array[Rect2] = [Rect2(GAUGE.position + down, GAUGE.size), Rect2(TOOLS.position + down, TOOLS.size)]
+		var corner: Array[Rect2] = []
+		if not plant:
+			corner.assign(pieces)
+		var view := EdgeMarkers.view_rect(size)
+		var worst := 0.0
+		var hidden := 0
+		var heads := 0
+		var before := Vector2.INF
+		for i in roundi(360.0 / TURN_DEG) + 1:
+			var dir := Vector2.from_angle(deg_to_rad(i * TURN_DEG))
+			var tip := EdgeMarkers.edge_point(view, size * 0.5, dir, corner)
+			var lamp := EdgeMarkers.LAMP_SIZE * EdgeMarkers.LAMP_FAR
+			var body := Rect2(tip - dir * EdgeMarkers.LAMP_POINT * EdgeMarkers.LAMP_FAR - lamp * 0.5, lamp).expand(tip)
+			hidden += int(body.intersects(pieces[0]) or body.intersects(pieces[1]))
+			var disc := Rect2(tip - dir * (EdgeMarkers.HEAD_DISC + EdgeMarkers.HEAD_POINT), Vector2.ZERO).grow(EdgeMarkers.HEAD_DISC).expand(tip)
+			heads += int(pieces.any(func(piece: Rect2): return disc.intersects(piece.grow(EdgeMarkers.CORNER_ROOM))))
+			if before.is_finite():
+				worst = maxf(worst, before.distance_to(tip))
+			before = tip
+		t.eq("%s: the lamp is never on the gauge or the tools" % shape, hidden, 0)
+		t.eq("%s: a machine's head keeps %d px of air from them" % [shape, EdgeMarkers.CORNER_ROOM], heads, 0)
+		t.check("%s: and never jumps" % shape, worst < STEP_PX, "%.2f px in one step of the turn" % worst)
+	var middle := Vector2(800, 450)
+	var wide := EdgeMarkers.view_rect(middle * 2.0)
+	var both: Array[Rect2] = [GAUGE, TOOLS]
+	var none: Array[Rect2] = []
+	for dir: Vector2 in [Vector2.UP, Vector2.RIGHT, Vector2.LEFT, Vector2(1, 1).normalized()]:
+		t.eq("away from the corner the edge is the edge, %s" % dir, EdgeMarkers.edge_point(wide, middle, dir, both), EdgeMarkers.edge_point(wide, middle, dir, none))
+	for hz: int in [60, 90, 120]:
+		_behind(t, hz, both)
+	quit(t.verdict())
+
+
+# The goal passes behind the ball: its way flips from one side of the picture to the other.
+func _behind(t: T, hz: int, corner: Array[Rect2]) -> void:
+	var marks := EdgeMarkers.new()
+	marks.corner_rects = corner
+	var size := Vector2(1600, 900)
+	var view := EdgeMarkers.view_rect(size)
+	var row := func(dir: Vector2) -> Array[Dictionary]:
+		return [{"at": EdgeMarkers.edge_point(view, size * 0.5, dir, corner), "dir": dir, "size": 20.0}] as Array[Dictionary]
+	var right := Vector2(1.0, 0.05).normalized()
+	var left := Vector2(-1.0, 0.06).normalized()
+	var first: Vector2 = marks.glided(row.call(right), size, 1.0 / hz)[0].at
+	t.eq("%d Hz: a lamp that was not there stands where it belongs at once" % hz, first, row.call(right)[0].at)
+	var at := first
+	var longest := 0.0
+	var inside := 0
+	var took := 0
+	while took < hz and at.distance_to(row.call(left)[0].at) > 0.01:
+		var now: Vector2 = marks.glided(row.call(left), size, 9.0 if "--plant-no-glide" in OS.get_cmdline_user_args() else 1.0 / hz)[0].at
+		longest = maxf(longest, at.distance_to(now) * hz / 60.0)
+		inside += int(view.grow(-1.0).has_point(now) and not corner.any(func(piece: Rect2): return piece.grow(EdgeMarkers.CORNER_AIR + 1.0).has_point(now)))
+		at = now
+		took += 1
+	t.near("%d Hz: it is over in a quarter of a second" % hz, float(took) / hz, 0.25, 1.5 / hz)
+	t.eq("%d Hz: along the edge all the way" % hz, inside, 0)
+	t.check("%d Hz: and never across the picture" % hz, longest < 520.0, "%.0f px in a sixtieth of a second" % longest)
+	marks.glided([] as Array[Dictionary], size, 1.0 / hz)
+	t.eq("%d Hz: after the goal was in the picture it starts anew" % hz, marks.glided(row.call(right), size, 1.0 / hz)[0].at, first)
+	# A player who turns as fast as they can never waits for it.
+	var behind := 0.0
+	for i in hz:
+		var dir := right.rotated(deg_to_rad(240.0) * i / hz)
+		behind = maxf(behind, dir.angle_to(marks.glided(row.call(dir), size, 1.0 / hz)[0].dir))
+	t.near("%d Hz: in an ordinary turn it is where the goal is" % hz, behind, 0.0, 0.001)
+	marks.free()

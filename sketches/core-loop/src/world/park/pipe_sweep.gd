@@ -28,6 +28,7 @@ const PIER_LONG_M := 2.4
 const GRAVITY := 26.0
 const BALL_MPS := 50.0
 const WATER_MPS := 17.0
+const SHEET_RIM_M := 1.0
 
 
 class Frame:
@@ -241,7 +242,9 @@ static func flat(f: Frame, side: float) -> float:
 
 ## Where a ball at speed settles across the channel at each step, and where slow water does: x is the place, y the
 ## half width, then the same for the water. Both ride up the outside of a bend, as far as their speed carries them.
-static func lanes(path: Array[Frame]) -> Array[Vector4]:
+## A `sheet` of water covers the plate instead, up to SHEET_RIM_M under a wall's lip. What is drawn and what pushes
+## both come from here.
+static func lanes(path: Array[Frame], sheet := false) -> Array[Vector4]:
 	var raw: Array[Vector4] = []
 	for i in path.size():
 		var f := path[i]
@@ -249,7 +252,7 @@ static func lanes(path: Array[Frame]) -> Array[Vector4]:
 		var b := path[mini(path.size() - 1, i + 2)]
 		var bend := (b.forward - a.forward) / maxf(0.1, b.run - a.run)
 		var ball := _settle(f, bend, BALL_MPS)
-		var water := _settle(f, bend, WATER_MPS)
+		var water := _sheet(f) if sheet else _settle(f, bend, WATER_MPS)
 		raw.append(Vector4(ball.x, ball.y, water.x, water.y))
 	var out: Array[Vector4] = []
 	for i in raw.size():
@@ -260,6 +263,12 @@ static func lanes(path: Array[Frame]) -> Array[Vector4]:
 			n += 1
 		out.append(sum / n)
 	return out
+
+
+static func _sheet(f: Frame) -> Vector2:
+	var left := minf(-f.half * 0.5, along_plate(f, -f.half) + SHEET_RIM_M)
+	var right := maxf(f.half * 0.5, along_plate(f, f.half) - SHEET_RIM_M)
+	return Vector2((left + right) * 0.5, (right - left) * 0.5)
 
 
 static func _settle(f: Frame, bend: Vector3, mps: float) -> Vector2:

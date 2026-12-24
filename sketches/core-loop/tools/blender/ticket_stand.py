@@ -128,12 +128,12 @@ b.lathe(HEART + axis * (DOME - 0.02), axis, [(0.0, 0.0), (0.10, 0.0), (0.06, 0.0
 peak = HEART + axis * (DOME + 0.09)
 foot = v3((0.0, -3.05, 0.0))
 b.tube([foot, peak + (peak - foot) * 0.05], 0.036, 10, DARKWOOD)
-b.block(foot + v3((0, 0, 0.05)), (0.40, 0.40, 0.14), IRON, bevel=0.02)
+b.block(foot + v3((0, 0, 0.06)), (0.40, 0.40, 0.12), IRON, bevel=0.02)
 for s in (1, -1):
     start = shell(0.985, math.pi - s * 2.5 * STEP, 0.0)
     peg = v3((s * 2.55, -3.10, 0.0))
     b.tube([start, (start + peg) / 2 + v3((0, 0, -0.05)), peg + v3((0, 0, 0.10))], 0.011, 5, ROPE)
-    b.tube([peg + v3((-s * 0.05, 0.05, 0.18)), peg + v3((s * 0.02, -0.02, -0.05))], 0.020, 7, DARKWOOD)
+    b.tube([peg + v3((-s * 0.05, 0.05, 0.18)), peg], 0.020, 7, DARKWOOD)
 
 # ---------------------------------------------------------------- light and paint
 

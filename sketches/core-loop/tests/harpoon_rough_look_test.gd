@@ -273,6 +273,39 @@ func _choice() -> void:
 			missed += int(aim.get("body") != pack[column])
 		_game.aim_along(over, Vector3.BACK)
 	_check("a quick look into the crowd means the enemy under the dot at once", missed == 0, "%d of 16 looks took another" % missed)
+	missed = 0
+	for turn in 16:
+		var column: int = [0, 7, 1, 8, 2, 9, 3, 6][turn % 8]
+		var aim: Dictionary = _game.aim_along(over, over.direction_to(pack[column].global_position))
+		missed += int(aim.get("body") != pack[column])
+	_check("so does a jump from one side of the crowd to the other", missed == 0, "%d of 16 looks took another" % missed)
+	missed = 0
+	var covered := 0
+	for step in 121:
+		var look := over.direction_to(pack[5].global_position).rotated(Vector3.UP, deg_to_rad(12.0 - 0.2 * step))
+		_game.aim_along(over, look)
+		var body = _game.aim_along(over, look).get("body")
+		var first := _first_along(pack + [meant], over, look, 0.0)
+		if first != null:
+			covered += 1
+			missed += int(body != first and (body == null or _first_along([body], over, look, Harpoon.ENEMY_HOLD_DEG) == null))
+	_check("the first one along the dot is meant all across the crowd", missed == 0 and covered > 60, "%d of %d looks took another" % [missed, covered])
+	await _clear()
+	var before := _foe(18.0)
+	var behind := _foe(25.0, 1.6)
+	_ball.reset_to(_on_shelf(0, 0, 1.05))
+	await physics_frame
+	over = _ball.ball_position() + EYE
+	var rim := over.direction_to(before.global_position).rotated(Vector3.UP, -atan(0.8 / over.distance_to(before.global_position)))
+	_check("the other one shows past the rim", _first_along([behind], over, rim, 0.0) == behind, "%s" % behind)
+	for tremble: float in [0.1, 0.4]:
+		var flips := 0
+		var was = null
+		for tick in 60:
+			var body = _game.aim_along(over, rim.rotated(Vector3.UP, deg_to_rad(tremble if tick % 2 == 0 else -tremble))).get("body")
+			flips += int(was != null and body != was)
+			was = body
+		_check("the choice does not flicker on the rim of the front one", flips <= 1, "%d changes in 60 looks at %.1f degrees" % [flips, tremble])
 	await _clear()
 	var left := _foe(20.0, -1.2)
 	var right := _foe(20.0, 1.2)
@@ -316,6 +349,17 @@ func _choice() -> void:
 		last = aim.get("body")
 	_check("the choice does not flicker between two", changes == 0 and last in pair, "%d changes in 60 ticks" % changes)
 	await _clear()
+
+
+# The body nearest to the eye that covers the look, or lies this close beside it.
+func _first_along(bodies: Array, eye: Vector3, look: Vector3, beside_deg: float) -> Node3D:
+	var first: Node3D = null
+	for body: Node3D in bodies:
+		var away := eye.distance_to(body.global_position)
+		var off := look.angle_to(body.global_position - eye) - atan(maxf(body.get("radius"), 0.8) / away)
+		if off <= deg_to_rad(beside_deg) and (first == null or away < eye.distance_to(first.global_position)):
+			first = body
+	return first
 
 
 func _too_far() -> void:

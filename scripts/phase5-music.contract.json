@@ -58,7 +58,7 @@
         "sketches/core-loop/src/world/ambush_altar.gd",
         "sketches/core-loop/src/world/trade_pockets.gd",
         "sketches/core-loop/src/world/interact.gd",
-        "sketches/core-loop/src/build/stations.gd",
+        "sketches/core-loop/src/build/hook_racks.gd",
         "sketches/core-loop/src/ui/screens.gd",
         "sketches/core-loop/src/ui/camp_menu.gd"
       ],

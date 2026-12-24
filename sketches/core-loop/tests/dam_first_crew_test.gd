@@ -90,6 +90,8 @@ func _roll(row: Dictionary, throw_m: float, aimed_as := {}) -> Dictionary:
 		if machine.body() != null:
 			machine.body().queue_free()
 	_crew.free()
+	# Each roll is a new visit: nobody has been beaten yet.
+	_game.ctx.given.begin()
 	_crew = WorkCrew.new()
 	host.add_child(_crew)
 	_crew.setup(_game.ctx, row, false)

@@ -8,7 +8,7 @@ Axis convention:
 Material convention:
   Slot names pick Camp's world-space tiled surfaces in camp_kit.gd:
     camp_iron, camp_plate, camp_worn, camp_timber, camp_plank, camp_new_plank,
-    camp_concrete, camp_canvas, camp_leather, camp_denim, camp_brass,
+    camp_concrete, camp_canvas, camp_leather, camp_denim, camp_copper, camp_brass,
     camp_bulb, camp_lamp, camp_window, camp_ember.
   Exactly one vertex colour layer ("Color", exported as COLOR_0):
     R = red canyon dust, G = wet / oil, B = rust / soot (linear 0..1).
@@ -48,6 +48,7 @@ CAMP_SLOTS = {
     "camp_canvas":    {"rgb": (0.58, 0.52, 0.41), "rough": 0.92, "metal": 0.00},
     "camp_leather":   {"rgb": (0.32, 0.19, 0.11), "rough": 0.72, "metal": 0.00},
     "camp_denim":     {"rgb": (0.21, 0.27, 0.36), "rough": 0.90, "metal": 0.00},
+    "camp_copper":    {"rgb": (0.78, 0.43, 0.26), "rough": 0.36, "metal": 0.90},
     "camp_brass":     {"rgb": (0.68, 0.52, 0.24), "rough": 0.34, "metal": 0.90},
     "camp_bulb":      {"rgb": (1.00, 0.84, 0.54), "rough": 0.18, "metal": 0.00, "emit": 2.4},
     "camp_lamp":      {"rgb": (1.00, 0.76, 0.42), "rough": 0.22, "metal": 0.00, "emit": 2.0},

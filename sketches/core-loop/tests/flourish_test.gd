@@ -2,6 +2,8 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const Palette := preload("res://src/core/palette.gd")
+const WordBudget := preload("res://src/core/word_budget.gd")
 const Rows := preload("res://src/presentation/flourish_rows.gd")
 const FlourishPlayer := preload("res://src/presentation/flourish_player.gd")
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
@@ -15,7 +17,7 @@ const TitleIntros := preload("res://src/presentation/title_intros.gd")
 #            slots are known; every line keeps the word cap and lore lines carry no exclamation mark
 #   seeds    the same seed resolves the same words; across seeds the variant lines do vary
 #   budget   the repeat run's short forms of world 1's rows add to 10 s or less (ledger: 30 s for all)
-#   live     in a park Game: a fresh run's stage 1 entry plays cold_open in full, held at 0 s; it
+#   live     in a park Game: a returning player's stage 1 entry plays cold_open in full, held at 0 s; it
 #            stays out of the top, toast, prompts and bottom bands; a fresh press before SKIP_GRACE does
 #            nothing, one after ends it and is not consumed; a paused tree hides it and stops its
 #            clock; the run's "flourishes" meta records it; a second run plays the short form
@@ -28,7 +30,20 @@ const TitleIntros := preload("res://src/presentation/title_intros.gd")
 # Evidence limit: headless rules and layout rectangles, not how it reads at the sitting.
 
 const SEED := 23
-const WORLD_ONE := ["cold_open", "rivet_freed", "flume_warden_reveal", "bowl_handoff", "spillway_clear", "brindle_chase"]
+const WORLD_ONE := ["cold_open", "rivet_freed", "flume_warden_reveal", "spillway_clear", "brindle_chase"]
+
+# One place to roll to before the Warden, as the park's layout file writes it.
+const STOP := {"at": [40, -300], "until": [35, -305, 45, -295]}
+
+
+# The words of the finds at the gates.
+class GateWords:
+	extends Node
+	var words := Rect2()
+
+	func keep_clear_rects() -> Array[Rect2]:
+		return [words]
+
 
 var _t := T.new("flourish_test")
 var _game
@@ -47,6 +62,7 @@ func _run() -> void:
 	_rows()
 	_named_once()
 	_seeds()
+	_last_lines()
 	_budget()
 	_game = Game.new()
 	_game.test_mode = true
@@ -60,7 +76,7 @@ func _run() -> void:
 	_t.check("10 presentation builds the player", player is FlourishPlayer, str(player))
 	_stage_name_once()
 	await _live(player)
-	await _held_handoff(player)
+	await _held_stamp(player)
 	_ticket_timing(player)
 	await _sweep(player)
 	await _order(player)
@@ -70,7 +86,7 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-func _held_handoff(player) -> void:
+func _held_stamp(player) -> void:
 	var previous: Callable = player.hold_intro
 	player.hold_intro = func(): return true
 	player.play("cold_open", SEED, {}, "full")
@@ -79,7 +95,7 @@ func _held_handoff(player) -> void:
 	await _frames(2)
 	_t.check("a held ticket has its full reading time left", player.clock == 0.0 and not waiting.is_visible_in_tree())
 	player.stop_all()
-	player.play("bowl_handoff", SEED, {}, "short")
+	player.play("spillway_clear", SEED, {}, "short")
 	var stamp: Control = player.live_nodes()[0]
 	_t.check("the next stamp appears immediately without flashing the held ticket",
 		stamp.is_visible_in_tree() and not waiting.is_visible_in_tree())
@@ -134,7 +150,7 @@ func _rows() -> void:
 		var loud: Array = []
 		for form in ["full", "short"]:
 			for piece in Rows.pieces(id, form == "short"):
-				if piece.kind in ["caption", "panels", "card"]:
+				if piece.kind in ["caption", "card"]:
 					for line in Rows.lines(id):
 						if line.contains("!") and not line in loud and _in_piece(piece, line):
 							loud.append(line)
@@ -143,7 +159,7 @@ func _rows() -> void:
 
 
 func _in_piece(piece: Dictionary, line: String) -> bool:
-	return str(piece.get("text", "")).contains(line) or str(piece.get("texts", "")).contains(line) or str(piece.get("card", "")).contains(line)
+	return str(piece.get("text", "")).contains(line) or str(piece.get("card", "")).contains(line)
 
 
 # The stage card owns the stage's name, so the cold open's captions do not open with it.
@@ -175,13 +191,38 @@ func _named_once() -> void:
 
 
 func _seeds() -> void:
-	_t.eq("20 the same seed gives the same words", Rows.resolve("rivet_freed", false, 7), Rows.resolve("rivet_freed", false, 7))
+	_t.eq("20 the same seed gives the same words", Rows.resolve("dig_cold_open", false, 7), Rows.resolve("dig_cold_open", false, 7))
 	var seen := {}
 	for s in 16:
-		seen[Rows.resolve("rivet_freed", false, s)[0].texts[1]] = true
-	_t.check("21 sixteen seeds show more than one panel line", seen.size() > 1, "%d distinct" % seen.size())
-	var piece: Dictionary = Rows.resolve("rivet_freed", false, 3)[0]
-	_t.check("22 every panel resolves to a line", piece.texts.size() == 3 and piece.texts.all(func(x): return x is String and x != ""), str(piece.texts))
+		seen[Rows.resolve("dig_cold_open", false, s)[0].text] = true
+	_t.check("21 sixteen seeds show more than one cold-open line", seen.size() > 1, "%d distinct" % seen.size())
+	var plain := []
+	var rammed := []
+	for id in ["rivet_freed", "kest_freed", "tally_freed"]:
+		for short in [false, true]:
+			plain.append_array(Rows.resolve(id, short, SEED))
+			rammed.append(Rows.resolve(id, short, SEED, "rammed").map(func(p): return [p.kind, p.get("text", ""), float(p.at) + float(p["for"])]))
+	_t.eq("22 a freeing writes nothing: the freed one comes out and shows it", plain, [])
+	var told := [["caption", "Opened from outside.", 2.0]]
+	_t.eq("22b a rammed cage is told in one two-second line, the same for all three pilots", rammed, [told, told, told, told, told, told])
+
+
+# A line after a boss has fallen stands on the boss's own dark plate, over any ground.
+func _last_lines() -> void:
+	for id in ["brindle_rout", "mind_hired"]:
+		var line: Dictionary = Rows.pieces(id, false).filter(func(p): return p.kind == "caption")[0]
+		var player := FlourishPlayer.new()
+		root.add_child(player)
+		player.setup(null)
+		player.play(id, 1, {}, "full")
+		player.advance(float(line.at) + 0.05)
+		var plates := player.live_nodes().filter(func(node): return node.get_meta("flourish_kind", "") == "caption")
+		var plate = plates[0] if plates.size() == 1 else null
+		_t.check("31 %s's line is on the dark plate" % id, plate is PanelContainer and (plate.get_theme_stylebox("panel") as StyleBoxFlat).bg_color == Palette.STEEL_PLATE, str(plates))
+		if plate != null:
+			var label: Label = plate.find_children("*", "Label", true, false)[0]
+			_t.check("32 with its words whole and large enough", label.text == line.text and label.get_theme_font_size("font_size") >= WordBudget.CAPTION_MIN_PX, "%s %d" % [label.text, label.get_theme_font_size("font_size")])
+		player.free()
 
 
 func _budget() -> void:
@@ -191,7 +232,10 @@ func _budget() -> void:
 	_t.check("30 world 1's repeat-run beats are 10 s or less on screen", total <= 10.0, "%.2f s" % total)
 
 
-func _caption_arrow(player, size: Vector2) -> void:
+# The goal's lamp stands at the edge where the note lies: `stop`: for a stop on the way, else for the Warden.
+func _caption_arrow(player, size: Vector2, stop: bool) -> void:
+	var what := "stop on the way" if stop else "Warden"
+	_t.check("the goal is the %s" % what, _game.flow.goal_stop().is_finite() == stop)
 	var caption := Rect2()
 	for node in player.live_nodes():
 		if node is Control and node.get_meta("flourish_kind", "") == "caption":
@@ -203,24 +247,57 @@ func _caption_arrow(player, size: Vector2) -> void:
 	var home := Vector2(view.position.x, caption.get_center().y)
 	var cam: Camera3D = _game.camera.cam
 	var target := cam.project_position(centre + (home - centre) * 1.5, 20.0)
-	# One lamp stands at the edge, and it is the goal's: so the goal itself is put there.
+	# One lamp stands at the edge, and it is the goal's: a stop, or the place the Warden sends the player to.
+	# Neither can be moved, so the camera turns.
 	var warden: Node3D = _game.flow.warden
-	var stood := warden.global_position
-	warden.global_position = target
+	var place = warden.where_now() if warden.has_method("where_now") else null
+	var goal: Vector3 = _game.flow.goal_stop() if stop else (place if place != null else warden.global_position)
+	var looked := cam.global_basis
+	var smooth := cam.physics_interpolation_mode
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	var eye := cam.global_position
+	cam.global_basis = Basis(Quaternion(eye.direction_to(target), eye.direction_to(goal))) * looked
 	var heading := (home - centre).normalized()
 	var arrows: Array = marks.markers(size).filter(func(row):
 		return row.has("dir") and row.dir.dot(heading) > 0.999999)
-	warden.global_position = stood
-	if not _t.eq("The goal's lamp aimed through a shift note remains on the edge", arrows.size(), 1):
+	cam.global_basis = looked
+	cam.physics_interpolation_mode = smooth
+	if not _t.eq("The lamp for the %s, aimed through a shift note, remains on the edge" % what, arrows.size(), 1):
 		return
 	var arrow: Dictionary = arrows.front()
 	var home_box := EdgeMarkers.edge_footprint(home, arrow.dir, arrow.size)
 	var actual := EdgeMarkers.edge_footprint(arrow.at, arrow.dir, arrow.size)
-	_t.check("The goal's lamp clears the visible shift note", home_box.intersects(caption) and not actual.intersects(caption),
+	_t.check("The lamp for the %s clears the visible shift note" % what, home_box.intersects(caption) and not actual.intersects(caption),
 		"note %s, home %s, drawn %s" % [caption, home_box, actual])
 
 
+# The player chooses by the gates' own words: a crew line over them waits, and stays away until they are clear of it.
+func _at_the_gates(player, line: Control) -> void:
+	var gates := GateWords.new()
+	gates.add_to_group(FlourishPlayer.SPEECH_KEEP_CLEAR_GROUP)
+	gates.words = Rect2(line.get_global_rect().end + Vector2(6.0, 0.0), Vector2(200.0, 60.0))
+	root.add_child(gates)
+	await _frames(2)
+	_t.check("44c a crew line beside a gate's words stays", line.is_visible_in_tree())
+	var beside := gates.words
+	gates.words = line.get_global_rect()
+	await _frames(2)
+	var held: float = player.clock
+	await _frames(2)
+	_t.check("44d over a gate's words it waits, and its clock with it", not line.is_visible_in_tree() and player.clock == held)
+	gates.words = beside
+	await _frames(2)
+	_t.check("44e it does not come back while they are close by", not line.is_visible_in_tree())
+	gates.free()
+	await _frames(2)
+	_t.check("44f it is back when they are gone", line.is_visible_in_tree())
+
+
 func _live(player) -> void:
+	# The first time a player meets the cold open it draws no ticket (first_minute_test). These checks
+	# are about the ticket, so that time is behind them.
+	_game.ctx.profile.mark_seen(Rows.SEEN_PREFIX + "cold_open" + FlourishPlayer.NO_TICKET)
+	_game.ctx.terrain.map_for(1).goal_stops = [STOP]
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
 	# A run opens with the ball falling in, and nothing new comes up in flight: these checks are about
@@ -230,7 +307,7 @@ func _live(player) -> void:
 	_game.player.state.grounded = true
 	_game.player.state.velocity = Vector3.ZERO
 	await _frames(3)
-	_t.check("40 a fresh run's stage 1 entry plays cold_open", player.playing and player.id == "cold_open", "%s %s" % [player.playing, player.id])
+	_t.check("40 a run's stage 1 entry plays cold_open", player.playing and player.id == "cold_open", "%s %s" % [player.playing, player.id])
 	_t.check("41 first play is the full form", not player.short, "short %s" % player.short)
 	_t.check("42 the profile is not marked until the row has shown", not _game.ctx.profile.is_seen(Rows.SEEN_PREFIX + "cold_open"), "")
 	var lessons = _game.hud.first_steps
@@ -247,7 +324,15 @@ func _live(player) -> void:
 	player.advance(1.6)
 	await _frames(1)
 	var size: Vector2 = root.get_visible_rect().size
-	_caption_arrow(player, size)
+	_caption_arrow(player, size, true)
+	# Past the stop the Warden is the goal.
+	var began: Vector3 = _game.player.ball_position()
+	_game.player.reset_to(Vector3(STOP.at[0], began.y, STOP.at[1]))
+	for i in 3:
+		await physics_frame
+	_game.player.reset_to(began)
+	await _frames(1)
+	_caption_arrow(player, size, false)
 	_t.check("a visible crew line holds discoveries", gate.opening_line.call())
 	var ticket := Rect2()
 	var lines := []
@@ -282,6 +367,7 @@ func _live(player) -> void:
 	_t.check("44b after a pause only the crew helmet returns", resumed.is_visible_in_tree()
 		and resumed.size.x == resumed.badge_rect().size.x and resumed.size.x < ticket.size.x
 		and not resumed.find_children("*", "Label", true, false).any(func(label): return label.is_visible_in_tree()))
+	await _at_the_gates(player, resumed)
 	player.stop_all()
 	_t.check("42b a full row cut before SEEN_SHARE stays unseen", not _game.ctx.profile.is_seen(Rows.SEEN_PREFIX + "cold_open"), "")
 	_game.run.set_meta("flourishes", [])
@@ -370,12 +456,12 @@ func _order(player) -> void:
 	_t.check("64 stop_all ends it and empties the queue", not player.playing and player.queued().is_empty(), "")
 	var chain := func(done: String, _skipped: bool):
 		if done == "cold_open":
-			player.play("bowl_handoff")
+			player.play("spillway_clear")
 	player.finished.connect(chain)
 	player.play("cold_open")
 	player.play("rivet_freed")
 	_t.check("65 a row a finished listener starts during a preempt keeps playing; the preempting row waits",
-		player.id == "bowl_handoff" and player.queued() == ["rivet_freed"] and player.live_kinds().all(func(k): return k in ["stamp", "caption", "sfx_word"]),
+		player.id == "spillway_clear" and player.queued() == ["rivet_freed"] and player.live_kinds().all(func(k): return k in ["stamp", "caption", "sfx_word"]),
 		"%s %s %s" % [player.id, player.queued(), player.live_kinds()])
 	player.finished.disconnect(chain)
 	player.stop_all()
@@ -430,15 +516,13 @@ func _hooks(player) -> void:
 	while not _game.ctx.stages.is_world_last(last):
 		last += 1
 	events.beacon_unsealed.emit(last)
-	_t.eq("72 world 1's last unseal plays bowl_handoff", player.id, "bowl_handoff")
-	player.advance(1.0)
-	player.stop_all()
+	_t.check("72 world 1's last unseal names no next place", not player.playing, player.id)
 	events.beacon_unsealed.emit(1 if last != 1 else 0)
 	_t.check("73 another stage's unseal plays nothing", not player.playing, player.id)
 	_game.flow.warden = VariantStub.new("meltdown")
 	root.add_child(_game.flow.warden)
 	events.warden_sighted.emit(last)
-	_t.eq("74 the meltdown Warden's sighting plays flume_warden_reveal", player.id, "flume_warden_reveal")
+	_t.eq("74 the Pump Warden's sighting plays flume_warden_reveal", player.id, "flume_warden_reveal")
 	player.advance(1.0)
 	events.warden_engaged.emit(last)
 	_t.check("74b the Warden's engagement ends the reveal: no card inside a fight", not player.playing and player.played.back().id == "flume_warden_reveal"
@@ -457,6 +541,8 @@ func _hooks(player) -> void:
 	_t.check("75c a queued row whose anchor is gone is dropped and logged expired",
 		not player.playing and player.played.back().id == "flume_warden_reveal" and player.played.back().cut == "expired", str(player.played.back()))
 	events.beacon_unsealed.emit(last)
+	for i in 2:
+		await process_frame
 	_t.check("75b the hand-off plays once per run", not player.playing, player.id)
 	events.world_entered.emit(2)
 	_t.check("76a world 2's entry without Brindle beaten plays nothing (a Continue)", not player.playing, player.id)
@@ -494,6 +580,7 @@ func _hooks(player) -> void:
 
 
 class VariantStub extends Node3D:
+	var family := "reactor"
 	var variant := ""
 
 	func _init(value: String) -> void:

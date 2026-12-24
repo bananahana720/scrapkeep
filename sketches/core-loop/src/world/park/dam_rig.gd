@@ -15,6 +15,17 @@ const REACTOR := "res://src/combat/warden_reactor.gd"
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
+const RIVER := preload("res://src/world/park/river.gdshader")
+const POUR := preload("res://src/world/trough_fall.gdshader")
+# How deep the race up the dam runs, where no ground lies under it, and how many metres of bank a metre of depth takes.
+const RACE_DEEP_M := 1.4
+const BANK_M_PER_M := 2.5
+# The housing over the gates lets the water of a channel down behind the leaves, this far past their hinges. From there it
+# spreads to the banks, this much wider on each side for every metre it runs.
+const POUR_PAST_M := 1.6
+const SPREADS := 0.7
+# Its foam boils this far round the place where it lands.
+const BOILS_M := 9.0
 const QUIET := 0.8
 # The leaves swing open behind the falling Warden. The water waits until the ride does.
 const BREAKTHROUGH := preload("res://src/world/park/dam_ride.gd").STILL
@@ -24,11 +35,12 @@ const STAGGER := 0.32
 const SPAN := "res://assets/models/park/flume_span.glb"
 
 var props
-var _edge: ShaderMaterial
 
 var _elapsed := 0.0
 var _water: MeshInstance3D
+var _pour: MeshInstance3D
 var _reflection: Decal
+var _edge: ShaderMaterial
 var _surface: ShaderMaterial
 var _lake: MeshInstance3D
 var _spans: Node3D
@@ -69,7 +81,7 @@ static func attach(node: Node3D, recipe_props) -> Node:
 func _ready() -> void:
 	if AppShell.headless():
 		return
-	_surface = preload("res://src/world/park/dam_water.gd").river_material()
+	_surface = _water_material()
 	_edge = load(REACTOR).sheet_material()
 	_reservoir()
 	for i in 3:
@@ -95,17 +107,16 @@ func release_gates(ride, heading: Vector3) -> void:
 		_swell = AudioEffectAmplify.new()
 		_swell.volume_db = -55.0
 		AudioServer.add_bus_effect(music, _swell)
-	_surface.set_shader_parameter("breadth", ride.width)
+	if not _channel_mode:
+		_surface = preload("res://src/world/park/dam_water.gd").river_material()
+		_surface.set_shader_parameter("breadth", ride.width)
 	_surface.set_shader_parameter("roll_over", ride.run + 40.0 if _channel_mode else ride.bend + 30.0)
 	_surface.set_shader_parameter("keep_center", 1.0 if _channel_mode else 0.0)
 	_water = _channel_sheet(ride) if _channel_mode else _river_sheet(ride)
 	_water.visible = false
 	if _channel_mode:
-		var path: PackedVector2Array = ride.sample_path()
-		var marks := [30.0, 95.0, maxf(ride.run - 10.0, 0.0)]
-		for i in _races.size():
-			var s: float = marks[i]
-			_races[i].global_position = ride.foot + Vector3(s, _path_y(path, s) + 0.5, 0.0)
+		var foot := _pours_at(ride)
+		_races[0].global_position = ride.foot + Vector3(foot, _path_y(ride.sample_path(foot), foot) + 0.5, 0.0)
 		return
 	# Project reflected foam onto the actual sloping yard. No stage-owned
 	# runtime lights can survive the Forward+ terrain handoff.
@@ -190,8 +201,9 @@ func reset_gates() -> void:
 	if is_instance_valid(_curtain):
 		_curtain.visible = false
 	_restore_music()
-	if is_instance_valid(_water):
-		_water.queue_free()
+	for view in [_water, _pour]:
+		if is_instance_valid(view):
+			view.queue_free()
 	for falls in _races:
 		falls.visible = false
 	if is_instance_valid(_lake):
@@ -227,8 +239,10 @@ func _open_river(delta: float) -> void:
 			openness = 1.0
 			if is_instance_valid(sound):
 				sound.play_at("ride_sheet", _water.global_position if is_instance_valid(_water) else leaves[0].global_position, 5.0, 1.0, "SFX", "sluice_gush_roar")
-			for falls in _races:
-				falls.visible = true
+			if not _races.is_empty():
+				_races[0].visible = true
+		if is_instance_valid(_pour):
+			_pour.material_override.set_shader_parameter("flow", smoothstep(QUIET, QUIET + 1.2, _elapsed))
 		if _swell != null:
 			_swell.volume_db = lerpf(-55.0, 0.0, smoothstep(QUIET, QUIET + 0.7, _elapsed))
 			if _elapsed >= QUIET + 0.7:
@@ -382,6 +396,107 @@ func _river_sheet(ride) -> MeshInstance3D:
 	return view
 
 
+func _channel_sheet(ride) -> MeshInstance3D:
+	var foot := _pours_at(ride)
+	var path: PackedVector2Array = ride.sample_path(foot)
+	_surface.set_shader_parameter("lands", Vector3(foot, 0.0, BOILS_M))
+	_pour = _pour_sheet(ride, foot, _path_y(path, foot))
+	return _sheet("ExitRiver", ride, path, path[0].x, _gate_half())
+
+
+# How far downstream of the ride's foot the water comes down.
+func _pours_at(ride) -> float:
+	var hinges := (landmark.global_transform * rests[0]).origin.lerp((landmark.global_transform * rests[1]).origin, 0.5)
+	return maxf((hinges.x if ride.axis == "x" else hinges.z) - (ride.foot.x if ride.axis == "x" else ride.foot.z), 0.0) + POUR_PAST_M
+
+
+func _gate_half() -> float:
+	return rests[0].origin.distance_to(rests[1].origin) * landmark.global_basis.get_scale().x * 0.5
+
+
+# The water that falls from the housing across the open gates. trough_fall.gdshader explains what its vertices carry.
+func _pour_sheet(ride, foot: float, lands_m: float) -> MeshInstance3D:
+	const ACROSS := 12
+	const DOWN := 10
+	const THROWN_M := 0.9
+	var top: float = rests[0].origin.y + leaves[0].get_aabb().end.y + landmark.global_position.y - ride.foot.y
+	var half := _gate_half()
+	var downstream: Vector3 = Vector3.RIGHT if ride.axis == "x" else Vector3.BACK
+	var side := downstream.cross(Vector3.UP)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in DOWN + 1:
+		var share := float(i) / DOWN
+		var fell: float = (top - lands_m) * share
+		for j in ACROSS + 1:
+			var x := lerpf(-1.0, 1.0, float(j) / ACROSS)
+			st.set_uv(Vector2(x, fell))
+			st.set_uv2(Vector2.ZERO)
+			st.set_normal(downstream)
+			st.add_vertex(downstream * (foot + THROWN_M * sqrt(share)) + side * x * half + Vector3.UP * (top - fell))
+			if i > 0 and j > 0:
+				var b := i * (ACROSS + 1) + j
+				var a := b - ACROSS - 1
+				for index in [a - 1, a, b, b, b - 1, a - 1]:
+					st.add_index(index)
+	var look := ShaderMaterial.new()
+	look.shader = POUR
+	look.set_shader_parameter("half_m", half)
+	look.set_shader_parameter("stirred", 0.0)
+	var view := MeshInstance3D.new()
+	view.name = "GatePour"
+	view.mesh = st.commit()
+	view.material_override = look
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	landmark.add_child(view)
+	view.global_transform = Transform3D(Basis.IDENTITY, ride.foot)
+	return view
+
+
+# One strip of water along `path`, `mouth` wide on each side where it starts. river.gdshader explains what its vertices carry.
+func _sheet(title: String, ride, path: PackedVector2Array, from: float, mouth := INF) -> MeshInstance3D:
+	const ACROSS := 28
+	const ROW_M := 2.0
+	var middle := Curve2D.new()
+	for p in path:
+		middle.add_point(p)
+	var length := middle.get_baked_length()
+	var rows := ceili(length / ROW_M)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var downstream: Vector3 = Vector3.RIGHT if ride.axis == "x" else Vector3.BACK
+	for i in rows + 1:
+		var s := length * i / rows
+		var at := middle.sample_baked(s)
+		var way := (middle.sample_baked(minf(s + 1.0, length)) - middle.sample_baked(maxf(s - 1.0, 0.0))).normalized()
+		var along := downstream * way.x + Vector3.UP * way.y
+		var side := downstream.cross(Vector3.UP)
+		var up := side.cross(along)
+		var half := minf(ride.half_width_at(at.x), mouth + (at.x - path[0].x) * SPREADS)
+		for j in ACROSS + 1:
+			var x := lerpf(-half, half, float(j) / ACROSS)
+			var place := downstream * at.x + Vector3.UP * at.y + side * x
+			var deep: float = at.y - ride.bed(at.x, side.dot(Vector3(1, 0, 1)) * x, at.y - RACE_DEEP_M)
+			st.set_uv(Vector2(from + s, x))
+			st.set_uv2(Vector2(deep, minf(half - absf(x), maxf(deep, 0.0) * BANK_M_PER_M)))
+			st.set_normal(up)
+			st.set_tangent(Plane(along, 1.0))
+			st.add_vertex(place)
+			if i > 0 and j > 0:
+				var b := i * (ACROSS + 1) + j
+				var a := b - ACROSS - 1
+				for index in [a - 1, a, b, b, b - 1, a - 1]:
+					st.add_index(index)
+	st.set_material(_surface)
+	var view := MeshInstance3D.new()
+	view.mesh = st.commit()
+	view.name = title
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	landmark.add_child(view)
+	view.global_transform = Transform3D(Basis.IDENTITY, ride.foot)
+	return view
+
+
 func _path_y(path: PackedVector2Array, s: float) -> float:
 	if path.is_empty():
 		return 0.0
@@ -392,40 +507,11 @@ func _path_y(path: PackedVector2Array, s: float) -> float:
 	return path[path.size() - 1].y
 
 
-func _channel_sheet(ride) -> MeshInstance3D:
-	var path: PackedVector2Array = ride.sample_path()
-	var mesh := ArrayMesh.new()
-	for edge in [false, true]:
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var distance := 0.0
-		for i in path.size():
-			if i > 0:
-				distance += path[i].distance_to(path[i - 1])
-			var half: float = ride.half_width_at(path[i].x)
-			var w: float = maxf(half * 2.0, 0.001)
-			var lip := minf(1.4, half * 0.4)
-			var zs := PackedFloat32Array([-half + lip, half - lip])
-			if edge:
-				zs = PackedFloat32Array([-half, -half + lip, half - lip, half])
-			for j in zs.size():
-				st.set_uv(Vector2(zs[j] / w + 0.5, distance))
-				st.set_color(Color(0.1, 0.25, 0.6))
-				st.add_vertex(Vector3(path[i].x, path[i].y, zs[j]))
-				if i > 0 and j % 2 == 1:
-					var n := i * zs.size() + j
-					var prev := n - zs.size()
-					for index in [prev - 1, prev, n, n, n - 1, prev - 1]:
-						st.add_index(index)
-		st.set_material(_edge if edge else _surface)
-		st.commit(mesh)
-	var view := MeshInstance3D.new()
-	view.mesh = mesh
-	view.name = "ExitRiver"
-	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	landmark.add_child(view)
-	view.global_transform = Transform3D(Basis.IDENTITY, ride.foot)
-	return view
+func _water_material() -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = RIVER
+	mat.set_shader_parameter("motion", 0.0 if MotionPrefs.reduced_motion or FlashGuard.on else 1.0)
+	return mat
 
 
 # Beyond the crown only the timber deck is visible. Reuse the Flume's

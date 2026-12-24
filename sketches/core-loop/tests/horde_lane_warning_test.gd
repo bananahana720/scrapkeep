@@ -1,5 +1,6 @@
 extends SceneTree
 
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 const T := preload("res://tests/support/t.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
@@ -8,6 +9,7 @@ const Swarm := preload("res://src/combat/swarm.gd")
 const SwarmRemnant := preload("res://src/combat/swarm_remnant.gd")
 const Lobber := preload("res://src/combat/lobber.gd")
 const HordeSkin := preload("res://src/combat/horde_skin.gd")
+const GroundLight := preload("res://src/combat/ground_light.gd")
 const Density := preload("res://src/presentation/density.gd")
 
 var _t := T.new("horde_lane_warning_test")
@@ -34,6 +36,13 @@ func _lane(seconds: float) -> Node3D:
 		11.0, 2.8, 3.5, seconds)
 	lane.lands_on_live = false
 	return lane
+
+
+# Is the mark on the floor, and painted as this kind?
+func _lit(mark: Node3D, kind: int) -> bool:
+	var light: MeshInstance3D = mark.light()
+	return light != null and light.visible \
+		and int((light.get_instance_shader_parameter("fill") as Vector4).y) == kind
 
 
 func _fan(flight: float) -> Node3D:
@@ -78,7 +87,7 @@ func _run() -> void:
 	Density.publish_fill_scale(Density.FILL_FLOOR)
 	root.set_meta("horde_active", false)
 	var solo := _lane(Chaser.WINDUP)
-	_t.check("An isolated attacker keeps its ordinary outlined lane", solo.painter().vertex_count("base") > 0)
+	_t.check("An isolated attacker keeps its ordinary outlined lane", _lit(solo, GroundLight.LANE))
 	solo.free()
 	root.set_meta("horde_active", true)
 	for i in 25:
@@ -86,10 +95,10 @@ func _run() -> void:
 		_stage.add_child(actor)
 		actor.add_to_group("enemy")
 	var ordinary := _lane(0.0)
-	_t.check("Other lane attacks keep their own marks in a horde", ordinary.painter().vertex_count("base") > 0)
+	_t.check("Other lane attacks keep their own marks in a horde", _lit(ordinary, GroundLight.LANE))
 	ordinary.free()
 	var sweep := _fan(0.0)
-	_t.check("A contact sweep keeps its own impact and border", sweep.lands_on_live and sweep.painter().vertex_count("base") > 0)
+	_t.check("A contact sweep keeps its own impact and border", sweep.lands_on_live and _lit(sweep, GroundLight.AREA))
 	sweep.free()
 	Threat.Painter.warm_env(_stage)
 	var built := Threat.Painter.materials_built
@@ -252,8 +261,11 @@ func _ledge_read() -> void:
 
 
 func _chaser_read() -> void:
+	# The pack rat and the owl still stand behind the "machines off" switch. This is their test.
+	MachineBody.enabled = false
 	var unit := Chaser.new()
 	unit.setup(null, null, null, Callable(), 1.0)
+	MachineBody.enabled = true
 	_stage.add_child(unit)
 	unit.rotation.y = PI
 	var body := unit.visual_root().get_node("ChaserBody/ChaserBody") as MeshInstance3D

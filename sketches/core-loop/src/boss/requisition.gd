@@ -82,6 +82,7 @@ var _deck: Node3D
 var _guide_frame := Transform3D.IDENTITY
 var _counterweight := Vector3.ZERO
 var _buckle := 0.0
+var _jolt := INF
 var _carriage: MeshInstance3D
 var _rollers := []
 var _struts: Array[MeshInstance3D] = []
@@ -109,6 +110,7 @@ var _model_bow_ram: MeshInstance3D
 var _model_hull: MeshInstance3D
 var _model_shield: Node3D
 var _bracing := false
+var _revving := false
 var _strike_flash_left := 0.0
 var _strike_flash_duration := 0.22
 var _strike_flash_color := FIRE
@@ -143,6 +145,8 @@ var _exposed_core_mat: StandardMaterial3D
 var _shutter_deg := 8.0
 var _cadence_scale := 1.0
 const IGNITION_LIFE := 1.45
+const RADIATOR_SECONDS := 0.54
+const TURN_CLIPS := ["idle_roll", "enter_furnace", "enter_scuttle"]
 
 var _ignition_root: Node3D
 var _ignition_col: MeshInstance3D
@@ -152,6 +156,9 @@ var _ignition_ring_mat: ShaderMaterial
 var _ignition_sparks: MeshInstance3D
 var _ignition_sparks_mat: ShaderMaterial
 var _ignition_t := -1.0
+# What is left of his change into the next phase: the clip, in its own seconds, and the fire or the chimneys.
+var _turn_clip := 0.0
+var _turn_fire := 0.0
 var _cutaway_warmed := false
 var _geometry_step := 0
 
@@ -601,7 +608,24 @@ func pivot(i: int) -> Vector3:
 	return _drive.axle(i) if _drive != null else _deck.to_global(CRANE_PIVOTS[i])
 
 
+# A load has gone home in his furnace: one hard knock through hull and cranes.
+func jolt() -> void:
+	_jolt = 0.0
+
+
+func knocked() -> bool:
+	return _jolt < JOLT_S
+
+
+func _knock() -> float:
+	if _jolt >= JOLT_S or _reduced_motion():
+		return 0.0
+	return sin(TAU * _jolt / JOLT_BEAT) * pow(1.0 - _jolt / JOLT_S, 2.0)
+
+
 func brace_cranes(port, starboard, delta: float) -> void:
+	_jolt += delta
+	var knock := _knock()
 	var reduced := _reduced_motion()
 	_scorches[0].trace(port, delta, reduced)
 	_scorches[1].trace(starboard, delta, reduced)
@@ -621,7 +645,7 @@ func brace_cranes(port, starboard, delta: float) -> void:
 		tilt *= 1.0 - 0.45 * maxf(compression, 0.0)
 	var port_load := 0.0 if reduced else CraneBoom.touchdown(port)
 	var landing := 0.0 if reduced else CraneBoom.touchdown(starboard) - port_load
-	if tilt == 0.0 and compression == 0.0 and landing == 0.0 and bowed == 0.0 and _buckle == 0.0 and _deck.transform == Transform3D.IDENTITY:
+	if tilt == 0.0 and compression == 0.0 and landing == 0.0 and bowed == 0.0 and _buckle == 0.0 and knock == 0.0 and _deck.transform == Transform3D.IDENTITY:
 		return
 	var lean := Basis.from_euler(Vector3(0.28, -0.165, -0.145) * tilt)
 	# Pivot at the drums on the compressed end of the carriage.
@@ -647,6 +671,10 @@ func brace_cranes(port, starboard, delta: float) -> void:
 		var heel := Vector3(3.65, 0.8, 4.7)
 		var kick := Basis.from_euler(Vector3(0.42, 0.11, -0.17))
 		sprung = sprung.interpolate_with(Transform3D(kick, heel - kick * heel - Vector3.UP * 0.28), _buckle)
+	if knock != 0.0:
+		var stern := Vector3(0.0, 0.8, 4.7)
+		var nod := Basis(Vector3.RIGHT, -JOLT_NOD * knock)
+		sprung *= Transform3D(nod, stern - nod * stern + Vector3.DOWN * JOLT_DROP * knock)
 	_deck.transform = sprung
 	_follow_suspension()
 
@@ -896,6 +924,10 @@ func cue(clip: String, token := 0) -> void:
 
 const BRACE_DROP := 0.35
 const BRACE_PITCH := -0.075
+const JOLT_S := 0.5
+const JOLT_BEAT := 0.24
+const JOLT_NOD := 0.11
+const JOLT_DROP := 0.4
 
 
 func set_hook_brace(on: bool, token := 0) -> void:
@@ -910,6 +942,15 @@ func set_hook_brace(on: bool, token := 0) -> void:
 
 func bracing() -> bool:
 	return _bracing
+
+
+# He rocks on his keel with the furnace up while a charge is held back.
+func rev(on: bool) -> void:
+	_revving = on
+
+
+func revving() -> bool:
+	return _revving
 
 
 func trigger_strike_flash(color := FIRE, duration := 0.22) -> void:
@@ -976,8 +1017,27 @@ func cue_phase(phase: int) -> void:
 	elif _phase == 1:
 		_ignition_t = -1.0
 	_pressure.follow(null, false)
-	_cue(["idle_roll", "enter_furnace", "enter_scuttle"][_phase - 1], phase)
+	var clip: String = TURN_CLIPS[_phase - 1]
+	_turn_clip = _anim.get_animation(clip).length / BossModel.pace_for(clip) if _phase > 1 and _anim != null and _anim.has_animation(clip) else 0.0
+	_turn_fire = 0.0
+	if not _reduced_motion():
+		if _phase == 2 and prev == 1 and _ignition_root != null:
+			_turn_fire = IGNITION_LIFE
+		elif _phase == 3:
+			_turn_fire = _radiator_travel * RADIATOR_SECONDS
+	_cue(clip, phase)
 	_apply_phase_visuals(0.0)
+
+
+# On the fight's clock, so the change ends on the same tick at every frame rate.
+func step_turn(delta: float) -> void:
+	_turn_clip = maxf(_turn_clip - delta * _cadence_scale, 0.0)
+	_turn_fire = maxf(_turn_fire - delta, 0.0)
+
+
+# His body is still changing, or the fire of it still burns on him.
+func turning() -> bool:
+	return maxf(_turn_clip, _turn_fire) > 0.0
 
 
 func flash_warm_materials() -> Array:
@@ -1442,7 +1502,7 @@ func step_radiators(delta: float) -> void:
 		return
 	_stack_pitch = pitch
 	_radiator_lift = lift
-	_radiator_travel = target if _reduced_motion() else move_toward(_radiator_travel, target, delta / 0.54)
+	_radiator_travel = target if _reduced_motion() else move_toward(_radiator_travel, target, delta / RADIATOR_SECONDS)
 	var spread := smoothstep(0.0, 1.0, _radiator_travel)
 	if _drive != null:
 		_drive.stow(spread)
@@ -1514,6 +1574,9 @@ func _apply_phase_visuals(delta: float) -> void:
 		if _staggered and _phase != 1:
 			model.position.y = -0.52
 			model.rotation.x = -0.11
+		elif _revving:
+			model.position.y = -BRACE_DROP
+			model.rotation.x = BRACE_PITCH * (1.0 if calm else 0.5 + 0.5 * sin(_phase_clock * 34.0))
 		elif _phase >= 3 and not calm:
 			model.position.y = sin(_phase_clock * 22.0) * 0.04
 			model.rotation.x = 0.0

@@ -27,6 +27,9 @@ var last_s := -REST_S
 var some_s := -REST_S
 var _fight := false
 var owed_s := {}
+# What this player has seen in any run is kept outside the world: `seen_before(key)` tells, `saw(key)` keeps it.
+var seen_before := func(_key: String) -> bool: return true
+var saw := func(_key: String) -> void: pass
 
 
 func setup(ctx_ref) -> void:
@@ -37,6 +40,7 @@ func setup(ctx_ref) -> void:
 	ctx.events.warden_engaged.connect(func(_stage: int): _fight = true)
 	ctx.events.beacon_unsealed.connect(func(_stage: int): _fight = false)
 	ctx.deep_beat.freed.connect(_on_freed)
+	ctx.deep_beat.struck.connect(_on_struck)
 
 
 func _notification(what: int) -> void:
@@ -131,16 +135,20 @@ func sure(row: Dictionary) -> bool:
 
 # Whether this player has yet to see the beat free something here.
 func owed(row: Dictionary) -> bool:
-	return row.get("until_seen", false) and ctx.profile != null and not ctx.profile.is_seen(SEEN_KEY + String(row["id"]))
+	return row.get("until_seen", false) and not seen_before.call(SEEN_KEY + String(row["id"]))
+
+
+# The player has felt it only once both blows have landed.
+func _on_struck(blow: int, _beat: Dictionary) -> void:
+	if blow == 2:
+		ctx.events.moment_seen.emit("beat_felt", {})
 
 
 # What came loose gets no second beat in this stage, seen or not. It stays owed until the player saw it.
 func _on_freed(place: String, at: Vector3) -> void:
 	rows = rows.filter(func(row: Dictionary): return row["id"] != place)
-	if ctx.profile == null or not in_full_view(get_viewport().get_camera_3d(), at) or not ctx.profile.mark_seen(SEEN_KEY + place):
-		return
-	if ctx.profile.can_save and not ctx.profile.save():
-		push_warning("beat_watch: profile not saved: %s" % ctx.profile.last_error)
+	if in_full_view(get_viewport().get_camera_3d(), at):
+		saw.call(SEEN_KEY + place)
 
 
 # Near enough, well inside the picture, and nothing between the eye and the place but the place itself.

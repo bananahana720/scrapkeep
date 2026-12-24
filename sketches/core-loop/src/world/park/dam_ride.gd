@@ -3,7 +3,8 @@ extends RefCounted
 # A current, in metres relative to the foot of the spillway. Leave either
 # bank and gravity takes over. Only the idle pickup reaches beyond the banks.
 const APRON := -38.0
-var reveal_in := 0.8
+# The wreck comes down alone in the picture. Only then the next choice shows.
+var reveal_in := 1.5
 # Over a crest the yard first lies still: the wreck comes down, then the river. A channel fills at once.
 const STILL := 2.6
 var still := 0.0
@@ -31,6 +32,14 @@ var _run_up := false
 var _carrying := false
 var _rig
 var _spray: ColorRect
+# How deep the water stands over its bed: on the crest at the gates, this far behind it, and in the pool at its end. A ball
+# lies half in it and is never hidden.
+const SILL_DEEP_M := 0.35
+const STREAM_DEEP_M := 0.75
+const POOL_DEEP_M := 0.9
+const SILL_M := 14.0
+# The pool is looked for this far past the point where the ball leaves.
+const SHORE_REACH_M := 60.0
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -70,24 +79,42 @@ func half_width_at(along: float) -> float:
 	return lerpf(gate_width, width, k) * 0.5
 
 
-func sample_path(step_m := 10.0) -> PackedVector2Array:
+# The middle of the water's surface, in metres downstream of the foot and up from it. It starts `from_m` downstream, or on
+# the crest of its bed if that lies further on, falls with its bed and never climbs, and where the bed climbs again it lies
+# level behind it as a pool.
+func sample_path(from_m := 0.0, step_m := 2.0) -> PackedVector2Array:
 	var path := PackedVector2Array()
-	var end_s := run + 10.0
-	var s := 0.0
-	while s <= end_s + 0.01:
-		var clamped := minf(s, end_s)
-		var y: float
-		if _ground.is_valid():
-			var wx := foot.x + (clamped if axis == "x" else 0.0)
-			var wz := foot.z + (0.0 if axis == "x" else clamped)
-			y = float(_ground.call(wx, wz)) - foot.y + 0.45
-		else:
-			y = -fall * clampf(clamped / maxf(run, 1.0), 0.0, 1.0) + 0.45
-		path.append(Vector2(clamped, y))
-		if clamped >= end_s:
+	if not _ground.is_valid():
+		path.append(Vector2(0.0, STREAM_DEEP_M))
+		path.append(Vector2(run + 10.0, STREAM_DEEP_M - fall))
+		return path
+	var beds := PackedFloat32Array()
+	var crest := 0
+	for i in ceili((run + SHORE_REACH_M) / step_m) + 1:
+		beds.append(bed(i * step_m, 0.0, 0.0))
+		if i * step_m < run * 0.5 and beds[i] > beds[crest] + 0.05:
+			crest = i
+	crest = maxi(crest, ceili(from_m / step_m))
+	var low := crest
+	for i in range(crest, beds.size()):
+		if beds[i] < beds[low]:
+			low = i
+	var pool := beds[low] + POOL_DEEP_M
+	for i in range(crest, beds.size()):
+		var deep := lerpf(SILL_DEEP_M, STREAM_DEEP_M, clampf((i - crest) * step_m / SILL_M, 0.0, 1.0))
+		if i > low and beds[i] >= pool:
 			break
-		s += step_m
+		path.append(Vector2(i * step_m, maxf(beds[i] + deep, pool) if i <= low else pool))
+	for i in range(path.size() - 2, -1, -1):
+		path[i].y = maxf(path[i].y, path[i + 1].y)
 	return path
+
+
+# How high the bed lies over the foot, this far downstream and to the side, or `dry` where nobody knows the ground.
+func bed(along: float, side: float, dry: float) -> float:
+	if profile != "channel" or not _ground.is_valid():
+		return dry
+	return float(_ground.call(foot.x + (along if axis == "x" else side), foot.z + (side if axis == "x" else along))) - foot.y
 
 
 func clear() -> void:
@@ -132,8 +159,13 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 	if _idle >= pickup:
 		_collecting = true
 	# The submerged apron starts on the yard side of the arches. Even a missed arch,
-	# a side entry or a dive under the bend is in the same current.
-	var wet: bool = profile != "channel" and pos.z >= APRON and absf(pos.x) <= width * 0.5 + player.tuning.RADIUS
+	# a side entry or a dive under the bend is in the same current, but a ball that has
+	# not chosen is carried only up to the arches: past them it rolls back for another go.
+	var over: bool = profile != "channel" and pos.z >= APRON and absf(pos.x) <= width * 0.5 + player.tuning.RADIUS
+	var wet: bool = over and (chosen or offers.is_empty() or pos.z < _arch_line(offers))
+	# Off the side before the crest and back on the dry yard: the water has let go of this ball.
+	if profile != "channel" and not _climbed and not over and pos.z < 0.0:
+		_entered = false
 	if not chosen and not wet and not _entered:
 		if _collecting and not offers.is_empty():
 			var gate: Dictionary = offers[offers.size() >> 1]
@@ -186,6 +218,13 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 		force.x = -signf(pos.x) * clampf(signf(pos.x) * v.x * 12.0 + 6.0, 0.0, 120.0)
 	player.add_external_accel(force)
 	return false
+
+
+func _arch_line(offers: Array) -> float:
+	var line := -INF
+	for offer in offers:
+		line = maxf(line, (offer.at - foot).z)
+	return line
 
 
 func _trace(event: String, velocity: Vector3) -> void:

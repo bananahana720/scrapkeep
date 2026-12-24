@@ -33,21 +33,11 @@
     "id": "weir_pond_derrick",
     "kind": "derrick",
     "at": [
-     -520.0,
-     -700.0
+     -508.0,
+     -684.0
     ],
     "yaw_deg": 90.0,
     "phase_s": 11.0
-   },
-   {
-    "id": "rim_road_sluice",
-    "kind": "sluice",
-    "at": [
-     -140.0,
-     -80.0
-    ],
-    "yaw_deg": 0.0,
-    "phase_s": 17.0
    },
    {
     "id": "bench_batch_conveyor",

@@ -271,6 +271,17 @@ test("a changed script is handed to the load check, and a failure there stops th
   assert.deepEqual(ran[0].slice(1), ["sketches/core-loop/src/a.gd"]);
 });
 
+test("a load check that could not read everything is named and does not hold the push back", () => {
+  const result = executeHookPlan(
+    { jsFiles: [], scripts: ["sketches/core-loop/src/a.gd"] },
+    { cwd: "/repo", spawn: () => ({ status: 3, stdout: "7 scripts NOT reached\n" }) },
+  );
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.ranLabels, [
+    "load(1, 7 scripts NOT reached: npm run sketch:load -- --all)",
+  ]);
+});
+
 test("a merged trunk is not loaded again, but what the merge itself changed is", () => {
   const cwd = mkdtempSync(path.join(os.tmpdir(), "pre-push-merge-"));
   try {

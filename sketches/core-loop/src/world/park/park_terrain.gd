@@ -65,6 +65,10 @@ const MESH_LODS := 7
 const MESH_SIZE := 48
 const MAP_TYPES := [2, 0, 1]
 const MAP_GAP_FRAMES := 10
+# Nobody rolls behind a held picture, so an upload may follow the last one sooner.
+const HELD_MAP_GAP_FRAMES := 2
+# And one frame may put several pieces in place.
+const HELD_ATTACH_USEC := 14000
 static var build_tasks := maxi(1, OS.get_processor_count() / 2)
 
 
@@ -91,6 +95,8 @@ var terrain3d: Node3D
 # Id of the camera terrain3d follows. Its get_camera() crashes once that camera is freed.
 var _followed := 0
 var tiles: Array[StaticBody3D] = []
+# The height map of each tile, also after its shape has moved into a neighbour's body.
+var _floors: Array[HeightMapShape3D] = []
 var worker_pieces := 0
 var phase := Phase.IDLE
 var slowest_usec := 0
@@ -166,6 +172,8 @@ var _group := -1
 var _next_region := 0
 var _next_map := 0
 var _map_wait := 0
+var _map_gap := MAP_GAP_FRAMES
+var _held := false
 var _next_tile := 0
 var _tiles_root: Node3D
 var _holders: Array = []
@@ -383,6 +391,10 @@ const SLICKROCK := preload("res://assets/park/spillway_slickrock.gdshaderinc")
 const EROSION_TILE := preload("res://assets/park/spillway_erosion.png")
 const PATCH_NOISE_PX := 256
 const WORLD_PAINT := "res://assets/shaders/world_surface.gdshaderinc"
+const SUN_FLOOR := "res://assets/shaders/sun_floor.gdshaderinc"
+# The line of Terrain3D's own vertex() after which the floor stands where it is drawn.
+const FLOOR_PLACED := "VERTEX = (VIEW_MATRIX * vec4(v_vertex, 1.0)).xyz;"
+const SUN_FLOOR_LINE := "\n\tif (IN_SHADOW_PASS) VERTEX.z -= sun_floor_drop(PROJECTION_MATRIX, INV_VIEW_MATRIX);"
 static var _patch_noise: Texture2D
 static var _generated_shader_code := ""
 static var _override_shaders: Dictionary = {}
@@ -480,11 +492,13 @@ static func _override_shader(material: Object, banks: ShaderInclude, keep_enable
 	# A concave bank can rise between a legal lens position and the pod,
 	# especially when looking up from below. Cut only rays through the
 	# sphere, only before the closest approach. Keep its floor and shadow.
-	code = code.insert(code.find("void vertex()"), "global uniform vec4 horde_sight_ball;\nuniform sampler2D cliff_mask : filter_linear, repeat_disable, hint_default_black;\n")
+	code = code.insert(code.find("void vertex()"), "global uniform vec4 horde_sight_ball;\nuniform sampler2D cliff_mask : filter_linear_mipmap, repeat_disable, hint_default_black;\n")
 	var fragment := code.find("{", code.find("void fragment()"))
 	code = code.insert(fragment + 1, """
 	// Steep rock is drawn by cliff_skin.gd, see CliffShape.Ground.mask().
-	if (texture(cliff_mask, (v_vertex.xz + 801.0) / 1602.0).r * 255.0 > 220.0) { discard; }
+	vec2 on_mask = (v_vertex.xz + 801.0) / 1602.0;
+	if (textureLod(cliff_mask, on_mask, 0.0).r * 255.0 > 220.0) { discard; }
+
 	if (!IN_SHADOW_PASS && horde_sight_ball.w > 0.0) {
 		vec3 ray_to_bank = v_vertex - CAMERA_POSITION_WORLD;
 		vec3 ray_to_ball = horde_sight_ball.xyz - CAMERA_POSITION_WORLD;
@@ -495,9 +509,20 @@ static func _override_shader(material: Object, banks: ShaderInclude, keep_enable
 		}
 	}
 """)
+	# A park whose wall a model draws names on the first line the include that draws its floor back behind it.
+	if banks.code.begins_with("// Behind: "):
+		var behind := banks.code.get_slice("\n", 0).trim_prefix("// Behind: ")
+		var at_line := code.find("VERTEX = (VIEW_MATRIX * vec4(v_vertex, 1.0)).xyz;")
+		assert(at_line >= 0, "the floor shader no longer places its points as it did")
+		code = code.insert(at_line, "v_vertex = behind_walls(v_vertex);\n\t")
+		code = code.insert(code.find("void vertex()"), '#include "%s"\n' % behind)
 	# A park with a stone of its own brings its functions in a second include, named on the first line.
 	var paint := WORLD_PAINT if not banks.code.begins_with("// Paint: ") else banks.code.get_slice("\n", 0).trim_prefix("// Paint: ")
 	code = code.insert(code.find("void vertex()"), '#include "%s"\n' % paint)
+	code = code.insert(code.find("void vertex()"), '#include "%s"\n' % SUN_FLOOR)
+	var placed := code.find(FLOOR_PLACED)
+	assert(placed >= 0, "Terrain3D no longer places its floor with that line")
+	code = code.insert(placed + FLOOR_PLACED.length(), SUN_FLOOR_LINE)
 	shader.code = code.insert(code.rfind("}"), banks.code)
 	shader.set_meta(&"generated", _generated_shader_code)
 	shader.set_meta(&"banks", banks)
@@ -644,6 +669,18 @@ func _start_build(tasks: int) -> void:
 	_group = WorkerThreadPool.add_group_task(_build_piece_state.bind(_build), PIECES, workers, tasks < 0, "park_terrain build %s" % map_id)
 
 
+# The game stands still behind a picture: this ground goes on building, and faster than beside a rolling ball.
+func build_while_held() -> void:
+	if phase == Phase.READY:
+		return
+	_map_gap = HELD_MAP_GAP_FRAMES
+	_held = true
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	built.connect(func():
+		_held = false
+		process_mode = Node.PROCESS_MODE_INHERIT, CONNECT_ONE_SHOT)
+
+
 func hang_rock(map_id: String, threaded: bool) -> CliffSkin:
 	_skin = CliffSkin.new()
 	add_child(_skin)
@@ -768,7 +805,10 @@ func _pump(block := false) -> void:
 				_adopt_build(_build)
 				phase = Phase.ATTACHING
 		Phase.ATTACHING:
+			var until := Time.get_ticks_usec() + HELD_ATTACH_USEC
 			_attach_step(-1 if block else Time.get_ticks_usec() + ATTACH_BUDGET_USEC)
+			while _held and not block and phase == Phase.ATTACHING and not _shapes_on_their_way() and Time.get_ticks_usec() < until:
+				_attach_step(Time.get_ticks_usec() + ATTACH_BUDGET_USEC)
 
 
 static func hole_floor(hole_bytes: PackedByteArray, floors: PackedFloat32Array, x: float, z: float) -> float:
@@ -790,8 +830,9 @@ static func _load_state(state: BuildState) -> void:
 	if state.cancel.is_stopped():
 		return
 	if state.surface != null:
-		var rows: Array = state.map.park.get("park_rows", []) if state.map != null and "park" in state.map else []
-		state.surface.load_park(state.map_id, rows)
+		var park: Dictionary = state.map.park if state.map != null and "park" in state.map else {}
+		var tracks: Array = park.get("trace_rows", []).filter(func(row: Dictionary) -> bool: return row["kind"] == "track").map(func(row: Dictionary) -> Array: return row["points"])
+		state.surface.load_park(state.map_id, park.get("park_rows", []), tracks)
 	var dir := bake_dir(state.map_id)
 	if state.baked:
 		state.heights = _read_zstd(dir + "/ground.bin", SIDE * SIDE * 4).to_float32_array()
@@ -845,7 +886,7 @@ static func _load_state(state: BuildState) -> void:
 
 # Presentation can read the baker's surface without changing gameplay materials.
 func finish_at(point: Vector3, fallback: String) -> String:
-	if not is_ready() or _surface_slots.is_empty():
+	if _surface_slots.is_empty():
 		return fallback
 	var x := floori((point.x + HALF) / STEP)
 	var z := floori((point.z + HALF) / STEP)
@@ -1477,7 +1518,7 @@ func _attach_step(deadline: int) -> void:
 	if _next_region < _regions.size():
 		return
 	if _next_map < MAP_TYPES.size():
-		if deadline >= 0 and _map_wait < MAP_GAP_FRAMES:
+		if deadline >= 0 and _map_wait < _map_gap:
 			_map_wait += 1
 			_shapes_ahead(deadline)
 			return
@@ -1510,6 +1551,10 @@ func _attach_step(deadline: int) -> void:
 
 static func tile_fits(added: int, now: int, deadline: int, last_usec: int) -> bool:
 	return added < TILES_PER_FRAME and now <= deadline and (added == 0 or now + last_usec <= deadline)
+
+
+func _shapes_on_their_way() -> bool:
+	return _shape_group != -1 and not WorkerThreadPool.is_group_task_completed(_shape_group)
 
 
 func _shapes_ahead(deadline: int) -> bool:
@@ -1599,6 +1644,22 @@ func _add_tile(t: int) -> void:
 		ShapeBounds.remember(group[1].shape, tile.collar_bounds)
 	ShapeBounds.seal_static(body)
 	tiles.append(body)
+	_floors.append(group[0].shape)
+
+
+# Makes one body of all ground tiles this circle touches. Where two bodies meet on level ground, a fast ball also hits the
+# hidden edge of the next one and hops. Within one body the engine takes such inner edges out.
+func join_tiles(at: Vector2, radius_m: float) -> void:
+	assert(tiles.size() == TILE_COUNT, "park terrain: tiles joined before all of them stand")
+	var low := Vector2i(((at - Vector2.ONE * radius_m + Vector2.ONE * HALF) / TILE_M).floor()).clampi(0, TILES_PER_SIDE - 1)
+	var high := Vector2i(((at + Vector2.ONE * radius_m + Vector2.ONE * HALF) / TILE_M).floor()).clampi(0, TILES_PER_SIDE - 1)
+	var one := tiles[low.y * TILES_PER_SIDE + low.x]
+	for ty in range(low.y, high.y + 1):
+		for tx in range(low.x, high.x + 1):
+			var body := tiles[ty * TILES_PER_SIDE + tx]
+			if body != one:
+				for shape in body.get_children():
+					shape.reparent(one)
 
 
 func carve_heights(center: Vector2, radius_m: float, depth_m: float) -> Dictionary:
@@ -1639,7 +1700,7 @@ func carve_heights(center: Vector2, radius_m: float, depth_m: float) -> Dictiona
 			var ti0 := tx * TILE_CELLS
 			var li_lo := maxi(0, i0 - ti0)
 			var li_hi := mini(TILE_CELLS, i1 - ti0)
-			var hm := (tiles[ty * TILES_PER_SIDE + tx].get_child(0) as CollisionShape3D).shape as HeightMapShape3D
+			var hm := _floors[ty * TILES_PER_SIDE + tx]
 			var old_bounds := ShapeBounds.of(hm)
 			var min_y := old_bounds.position.y
 			var max_y := old_bounds.end.y

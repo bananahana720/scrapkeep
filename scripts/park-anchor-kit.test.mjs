@@ -3,7 +3,7 @@ import test from "node:test";
 import { kitFor, swap } from "./park-anchor-kit.mjs";
 
 test("kitFor reads the row id before the landform", () => {
-  assert.equal(kitFor({ id: "lookout_cairn_1", landform: "mesa_rim" }), "anchor_cairn");
+  assert.equal(kitFor({ id: "spur_cairn_1", landform: "mesa_rim" }), "anchor_cairn");
   assert.equal(kitFor({ id: "net_posts_3", landform: "sky_island" }), "anchor_timber");
   assert.equal(kitFor({ id: "east_plateau_spatter", landform: "hoodoo_field" }), "anchor_basalt");
   assert.equal(kitFor({ id: "sentinel_4", landform: "hoodoo_field" }), "anchor_hoodoo");

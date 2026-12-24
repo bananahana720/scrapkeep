@@ -15,9 +15,9 @@ const NAME_WORDS := 3
 const TEXT_WORDS := 12
 
 const ROWS := {
-	"spare_reroll": {"name": "Spare Reroll", "text": "One extra reroll at each shelf.",
+	"spare_reroll": {"name": "Spare Hook", "text": "Your second buy at a rack costs no more than the first.",
 		"kind": "option", "effect": "extra_reroll", "grant": "ach_meta_spare_reroll"},
-	"shelf_preview": {"name": "Shelf Preview", "text": "See the next shelf's offers before you reach it.",
+	"shelf_preview": {"name": "Long Look", "text": "Parts racks come into sight from twice as far.",
 		"kind": "option", "effect": "shelf_preview", "grant": "ach_meta_shelf_preview"},
 	"pocket_key": {"name": "Pocket Key", "text": "Sealed pockets open for you on later runs.",
 		"kind": "pocket_key", "effect": "pocket_key", "grant": "ach_meta_pocket_key"},
@@ -36,7 +36,7 @@ const OVERRIDE_CODES := {
 	},
 	"code_single_docket": {
 		"name": "Single Docket",
-		"text": "Shelves roll your pinned maker. Foreman kindness kiosks stay shut.",
+		"text": "Racks hang your pinned maker. Foreman kindness kiosks stay shut.",
 		"upside": "maker_focused_shelves",
 		"downside": "kindness_sealed",
 		"downside_text": "Foreman kindness kiosks stay shut.",
@@ -60,10 +60,10 @@ const OVERRIDE_CODES := {
 	},
 	"code_open_manifest": {
 		"name": "Open Manifest",
-		"text": "Downed machines and walls drop parts. Shops and crates shut.",
+		"text": "Downed machines and walls drop parts. Racks and crates shut.",
 		"upside": "drops_from_wrecks",
 		"downside": "shops_and_crates_shut",
-		"downside_text": "Shops and crates shut.",
+		"downside_text": "Racks and crates shut.",
 		"unlock": {"order": "wo_tally_3"},
 	},
 	"code_double_shift": {

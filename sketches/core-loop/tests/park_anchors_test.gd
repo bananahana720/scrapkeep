@@ -2,12 +2,12 @@ extends SceneTree
 # Placeholder burndown: the anchors family (tools/blender/park/anchors.py), the harpoon anchor posts an anchor field row
 # with an anchors kit recipe (park_recipes.gd ANCHOR_KITS) draws through one MultiMesh instead of grey boxes.
 # (a) Each of the 15 recipe GLBs (5 families x 3 variants) exists and loads.
-# (b) Its render mesh is one mesh with one surface and at most 1,000 triangles (the instanced-post cap; 700 before the 19 Oct ruling on #149, 400 before the soft-toy pass)
+# (b) Its render mesh is one mesh with one surface and at most 1,000 triangles, a hoodoo 3,000 (22 of them stand in the Crown)
 #     and carries vertex colour (not near-white) and normals, which the soft-toy bake and smooth shading write.
-# (c) The render mesh's AABB stays inside the authoring contract: x and z in [-4.05, 4.05], y in [-1.05, 9.05].
+# (c) The render mesh's AABB stays inside the authoring contract: x and z in [-4.05, 4.05], y in [-1.05, 9.05]. A hoodoo's foot goes to -3.05, its posts stand on slopes.
 # (d) It carries the <id>-col collision mesh (ledges.py convention; never drawn).
 # (e) A kit row places through place_row: the same posts and box colliders as greybox:anchor_field and one Posts view
-#     (one draw) holding the row's variant mesh in the enamel slot, every post drawn once over its collider, stretched
+#     (one draw) holding the row's variant mesh in its own material, every post drawn once over its collider, stretched
 #     along Y only by tall / 10 with authored y -1 on the collider's bottom, and square to its collider (quarter turns in
 #     the row's space, on a row with a yaw of 30 degrees).
 # (f) A kit row does not stand in, and its preload list is its three variants.
@@ -27,7 +27,9 @@ const T := preload("res://tests/support/t.gd")
 const DIR := "res://assets/models/park/"
 const FAMILIES := ["hoodoo", "basalt", "timber", "saguaro", "cairn"]
 const VARIANTS := ["a", "b", "c"]
-const MAX_TRIS := 1000
+const MAX_TRIS := {"hoodoo": 3000}
+const FOOT := {"hoodoo": -3.05}
+const FINISH := {"anchor_cairn": "anchor_cairn_granite", "anchor_hoodoo": "world_rock_post"}
 # How far a hull's XZ extent may exceed its table box (measured over every listed row, printed by (g); the box was fit to the mesh).
 const HULL_IN_BOX_M := 0.06
 const XZ_LIMIT := 4.05
@@ -46,8 +48,9 @@ func _initialize() -> void:
 func _run() -> void:
 	for fam: String in FAMILIES:
 		for v: String in VARIANTS:
-			_check("anchor_%s_%s" % [fam, v])
+			_check("anchor_%s_%s" % [fam, v], MAX_TRIS.get(fam, 1000), FOOT.get(fam, Y_MIN))
 		_place("anchor_" + fam)
+	_planted()
 	_fitted()
 	_stale()
 	_probe()
@@ -68,6 +71,10 @@ func _place(recipe: String) -> void:
 	_t.check("(e) %s keeps greybox's posts and colliders" % recipe, posts > 1 and posts == int(plain.get_meta("anchor_posts", -1))
 		and shapes.size() == posts * maxi(1, ParkRecipes.anchor_fit_boxes(row).size()) and ParkRecipes.collider_shapes(plain).size() == posts, "posts %d shapes %d" % [posts, shapes.size()])
 	_t.check("(e) %s draws the kit, not grey posts" % recipe, node.get_meta("anchor_kit", false) and not plain.get_meta("anchor_kit", true))
+	if node.has_node("Flora"):		# drawn as its plants: see _planted
+		_t.check("(f) %s does not stand in and preloads its three variants" % recipe, not ParkRecipes.stands_in(row) and ParkRecipes.row_paths(row) == ParkRecipes.anchor_paths(recipe))
+		parent.free()
+		return
 	var tall := 14.0 + ParkRecipes.ANCHOR_SINK_M
 	var bad := []
 	var view := node.get_node_or_null("Posts") as MultiMeshInstance3D
@@ -77,7 +84,8 @@ func _place(recipe: String) -> void:
 		if not String(m.name).ends_with(ParkRecipes.COL_SUFFIX):
 			want = m.mesh
 	scene.free()
-	if view == null or view.multimesh.mesh != want or view.material_override == null or view.material_override.resource_name != "enamel":
+	var finish: String = FINISH.get(recipe, "enamel")
+	if view == null or view.multimesh.mesh != want or view.material_override == null or view.material_override.resource_name != finish:
 		bad.append("Posts view, mesh or material")
 	# The headless renderer keeps no MultiMesh instance data, so the transforms come from the one function that fills them.
 	var draws := ParkRecipes.anchor_draws(row, ParkRecipes.anchor_posts(row), flat, node.transform, true)
@@ -102,6 +110,31 @@ func _place(recipe: String) -> void:
 	_t.check("(e) %s draws every post once in its variant, stretched on Y over its collider" % recipe, draws.size() == posts and bad.is_empty(), "drawn %d of %d; %s" % [draws.size(), posts, str(bad.slice(0, 3))])
 	_t.check("(f) %s does not stand in and preloads its three variants" % recipe, not ParkRecipes.stands_in(row) and ParkRecipes.row_paths(row) == ParkRecipes.anchor_paths(recipe))
 	parent.free()
+
+
+# A few saguaro posts are drawn as the planted saguaro: one where each collider is,
+# and a fast ball finds it there.
+func _planted() -> void:
+	var row := {"id": "lone", "element": "anchor_field", "at": [40, -20], "y": null, "size": [30, 10, 30],
+		"yaw_deg": 90, "ride_fact": "", "recipe": "anchor_saguaro", "stamp": "", "budget": "detail", "landform": "saguaro_stand"}
+	var holder := Node3D.new()
+	root.add_child(holder)
+	var node: Node3D = ParkRecipes.place_row(row, holder, func(_x: float, _z: float) -> float: return 0.0)
+	var posts := ParkRecipes.anchor_posts(row)
+	var plants := node.get_node_or_null("Flora") as Node3D
+	_t.check("(p) a small saguaro stand is drawn as plants, not posts", posts.size() > 1 and posts.size() <= 24
+		and plants != null and not node.has_node("Posts"), "posts %d" % posts.size())
+	var found := 0
+	for p in posts:
+		if plants != null:
+			found += plants.roll_through(Vector3(p.x, 1.0, p.y), 1.0, Vector3(14.0, 0.0, 0.0)).size()
+	_t.eq("(p) a fast ball finds a plant at every post", found, posts.size())
+	var shapes := ParkRecipes.collider_shapes(node)
+	var bare := Array(posts).filter(func(p: Vector2) -> bool: return not shapes.any(func(shape: Dictionary) -> bool:
+		var at: Vector3 = node.transform * (shape.position as Vector3)
+		return Vector2(at.x, at.z).distance_to(p) < 3.0))
+	_t.check("(p) and every post keeps its collider", bare.is_empty(), "without one: %s" % [bare])
+	holder.free()
 
 
 func _scene(path: String) -> Node:
@@ -133,7 +166,7 @@ func _local_to_root(node: Node3D, scene: Node) -> Transform3D:
 	return xf
 
 
-func _check(id: String) -> void:
+func _check(id: String, max_tris: int, y_min: float) -> void:
 	var scene := _scene(DIR + id + ".glb")
 	if not _t.check("(a) %s.glb exists and loads" % id, scene != null):
 		return
@@ -172,11 +205,11 @@ func _check(id: String) -> void:
 				normals += 1
 	_t.check("(b) %s render mesh has ARRAY_COLOR, not uniformly near-white" % id, colours == surfaces and total > 0 and bright * 2 < total, "colour surfaces %d of %d, near-white %d of %d" % [colours, surfaces, bright, total])
 	_t.check("(b) %s render mesh has ARRAY_NORMAL" % id, normals == surfaces and surfaces > 0, "normal surfaces %d of %d" % [normals, surfaces])
-	_t.check("(b) %s render mesh is at most %d triangles" % [id, MAX_TRIS], tris > 0 and tris <= MAX_TRIS, "tris %d" % tris)
+	_t.check("(b) %s render mesh is at most %d triangles" % [id, max_tris], tris > 0 and tris <= max_tris, "tris %d" % tris)
 	var lo := box.position
 	var hi := box.end
-	_t.check("(c) %s AABB inside x,z [-%.2f, %.2f] and y [%.2f, %.2f]" % [id, XZ_LIMIT, XZ_LIMIT, Y_MIN, Y_MAX],
-		not render.is_empty() and lo.x >= -XZ_LIMIT and hi.x <= XZ_LIMIT and lo.z >= -XZ_LIMIT and hi.z <= XZ_LIMIT and lo.y >= Y_MIN and hi.y <= Y_MAX,
+	_t.check("(c) %s AABB inside x,z [-%.2f, %.2f] and y [%.2f, %.2f]" % [id, XZ_LIMIT, XZ_LIMIT, y_min, Y_MAX],
+		not render.is_empty() and lo.x >= -XZ_LIMIT and hi.x <= XZ_LIMIT and lo.z >= -XZ_LIMIT and hi.z <= XZ_LIMIT and lo.y >= y_min and hi.y <= Y_MAX,
 		"%s to %s" % [lo, hi])
 	_t.check("(d) %s has a -col mesh named %s-col" % [id, id], scene.find_child(id + "-col", true, false) != null and not col.is_empty())
 	scene.free()
@@ -202,10 +235,10 @@ func _fitted() -> void:
 		for entry: Dictionary in table["fits"][key]:
 			for b: Dictionary in entry["boxes"]:
 				inside = inside and b["x"][0] >= -4.0 and b["x"][1] <= 4.0 and b["z"][0] >= -4.0 and b["z"][1] <= 4.0
-	_t.check("(h) every fitted box lies inside the old 8 m footprint", inside and table["fits"].size() == 12)
+	_t.check("(h) every fitted box lies inside the old 8 m footprint", inside and table["fits"].size() == 15)
 	for fam: String in FAMILIES:
 		var recipe := "anchor_" + fam
-		for entry_size in [2.0, 6.0, 10.0, 14.0, 18.0, 4.0]:
+		for entry_size: float in table["measured"][recipe]:
 			var row := _fit_row(recipe, entry_size, true)
 			if row.is_empty():
 				continue
@@ -302,18 +335,18 @@ func _stale() -> void:
 		_t.check("(j) %s matches the table's sha256" % id, FileAccess.get_sha256(path) == String(glbs[id]), "GLB rebuilt without rebuilding anchor_fit.json")
 
 
-# (k) A radius 1 sphere at h 2 is cast at a placed fitted hoodoo post along each corner diagonal of its table boxes (from 10 m out,
+# (k) A radius 1 sphere at h 2 is cast at a placed fitted hoodoo post along each corner diagonal of its table boxes (from 10 m out to the post's middle,
 # the rolling-ball case the probe in park_anchor_corner_probe_test.gd forces). It must stop, and its surface must end within
 # 0.5 m of the drawn mesh (the box head stopped 1.5 to 2.5 m short of it at such corners).
 func _probe() -> void:
-	var row := _fit_row("anchor_hoodoo", 10.0, true)
+	var row := _fit_row("anchor_hoodoo", 9.0, true)
 	var boxes := ParkRecipes.anchor_fit_boxes(row)
 	var flat := func(_x: float, _z: float) -> float: return 0.0
 	var holder := Node3D.new()
 	root.add_child(holder)
 	var node: Node3D = ParkRecipes.place_row(row, holder, flat)
 	var posts := ParkRecipes.anchor_posts(row)
-	_t.check("(k) the fitted hoodoo size 10 places posts", posts.size() > 0 and not boxes.is_empty())
+	_t.check("(k) the fitted hoodoo size 9 places posts", posts.size() > 0 and not boxes.is_empty())
 	var draws := ParkRecipes.anchor_draws(row, posts, flat, node.transform, true)
 	var mesh: Mesh = (node.get_node("Posts") as MultiMeshInstance3D).multimesh.mesh
 	var faces := mesh.get_faces()
@@ -343,7 +376,7 @@ func _probe() -> void:
 					query.shape = ball
 					# From 10 m out, clear of the field's next post (20 m pitch); a start inside another post is skipped.
 					query.transform = Transform3D(Basis.IDENTITY, Vector3(aim.x, 2.0, aim.z) + out * 10.0)
-					query.motion = -out * 11.0
+					query.motion = -out * (10.0 + Vector2(corner.x, corner.z).length())
 					if not space.intersect_shape(query, 1).is_empty():
 						continue
 					var rest := space.cast_motion(query)

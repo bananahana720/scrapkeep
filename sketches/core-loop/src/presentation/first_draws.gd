@@ -1,0 +1,145 @@
+extends Node
+
+# On a computer that has never run the game, the driver compiles every material at its first
+# draw, up to seconds each, and that draw waits. This renders an empty view of its own beside
+# the covered park. Any rendered view makes the engine ask for the pipelines of everything
+# standing in any world, so they compile together on all worker threads while nothing waits.
+# It renders only from the first mark on: loads and building use the same threads, and asked for
+# piece by piece the compiles would stand in front of every one of them.
+# A mesh is worse than that: loaded off the main thread, it holds its loader until its pipelines
+# are compiled, and scripts load one after another, so each new kind of mesh used to stop them all.
+# Asked for from the main thread nobody waits, and all kinds compile together (ask_meshes).
+# Physics uses those threads too: its jobs pile up behind the compiles until none is left, and
+# then the whole game waits. Nothing has to move under the cover, so physics rests from the first
+# mesh asked for until a mark has settled. Rays still find the ground that is laid meanwhile.
+
+const PROBE_US := 2000
+const MESHES_PATH := "res://assets/generated/first_meshes.tres"
+# A material's shader is read at its first mesh, so all at once would hold the picture for a second.
+const ASK_US := 4000
+
+# The title crew has been compiled, so other views may be drawn too.
+var title_open := false
+var _view: SubViewport
+var _lock := Mutex.new()
+var _freed := {}
+# Pipelines are asked for while a frame is drawn, so a mark counts from the next one.
+var _asked := false
+var _marked := false
+var _meshes: Array[RID] = []
+# Their materials keep the shaders, and those keep the pipelines, until the real models are here.
+var _first: Resource
+var _probes: Array[int] = []
+var _leaving := false
+
+
+func _ready() -> void:
+	name = "FirstDraws"
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_view = SubViewport.new()
+	_view.own_world_3d = true
+	_view.size = Vector2i(64, 64)
+	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	var camera := Camera3D.new()
+	camera.cull_mask = 0
+	# Ambient occlusion decides which depth passes the pipelines are asked for.
+	camera.environment = Environment.new()
+	camera.environment.ssao_enabled = true
+	_view.add_child(camera)
+	add_child(_view)
+	set_process(false)
+	RenderingServer.frame_post_draw.connect(func(): _asked = true)
+
+
+func ask_meshes(first: Resource) -> void:
+	_first = first
+	PhysicsServer3D.set_active(false)
+	set_process(true)
+
+
+func asking() -> bool:
+	return _first != null and _meshes.size() < _first.surfaces.size()
+
+
+func _ask_some() -> void:
+	var from := Time.get_ticks_usec()
+	while asking() and Time.get_ticks_usec() - from < ASK_US:
+		var surface: Dictionary = _first.surfaces[_meshes.size()].duplicate()
+		surface.material = _first.materials[_meshes.size()].get_rid()
+		_meshes.append(RenderingServer.mesh_create_from_surfaces([surface]))
+
+
+# For a view the player meets later. It is never drawn. Whoever built it has to keep its materials.
+func stand(view: Node3D) -> void:
+	_view.add_child(view)
+
+
+# Everything standing now counts for the next settled().
+func mark() -> void:
+	_marked = true
+	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_asked = false
+	_freed = {}
+	PhysicsServer3D.set_active(false)
+	set_process(true)
+
+
+# The engine does not say when a pipeline is done. Its queue is first in, first out, so once
+# every worker thread has answered a probe queued behind the pipelines, none still compiles one.
+func settled() -> bool:
+	if not _asked:
+		return false
+	_lock.lock()
+	var freed := _freed.size()
+	_lock.unlock()
+	if freed >= OS.get_processor_count():
+		_collect()
+		_marked = false
+		PhysicsServer3D.set_active(true)
+		return true
+	if _probes.all(WorkerThreadPool.is_task_completed):
+		_collect()
+		for i in OS.get_processor_count():
+			_probes.append(WorkerThreadPool.add_task(_answer.bind(_lock, _freed), true, "FirstDraws"))
+	return false
+
+
+static func _answer(lock: Mutex, freed: Dictionary) -> void:
+	lock.lock()
+	freed[OS.get_thread_caller_id()] = true
+	lock.unlock()
+	OS.delay_usec(PROBE_US)
+
+
+func _collect() -> void:
+	for id in _probes:
+		WorkerThreadPool.wait_for_task_completion(id)
+	_probes.clear()
+
+
+# A probe can still stand behind a long compile. Leave once it has answered.
+func finish() -> void:
+	_leaving = true
+	PhysicsServer3D.set_active(true)
+	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	set_process(true)
+
+
+func _process(_delta: float) -> void:
+	if asking() and not _leaving:
+		_ask_some()
+	if _leaving:
+		if _probes.all(WorkerThreadPool.is_task_completed):
+			_collect()
+			queue_free()
+	elif _marked:
+		# Whoever set the mark may be gone, and physics must not stay off with it.
+		settled()
+	set_process(_leaving or _marked or asking())
+
+
+func _exit_tree() -> void:
+	PhysicsServer3D.set_active(true)
+	_collect()
+	for mesh in _meshes:
+		RenderingServer.free_rid(mesh)

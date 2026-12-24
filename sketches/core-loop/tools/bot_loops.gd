@@ -43,8 +43,8 @@ func _init(driver, game) -> void:
 
 func step(delta: float) -> void:
 	_called_shot(delta)
-	if hands["carry"] and _game.run.can_stow_core():
-		_game.build.economy.take("carry")
+	if hands["carry"]:
+		_game.run.stow_core()
 
 
 func _called_shot(delta: float) -> void:

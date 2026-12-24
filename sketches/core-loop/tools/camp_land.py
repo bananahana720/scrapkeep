@@ -220,6 +220,35 @@ def save_gcpf(path, array, mode=2, block=4096):
     print(f"  {path.name} {path.stat().st_size / 1e6:.2f} MB")
 
 
+def under_rock(x, z):
+    """How surely the drawn rock covers the ground, 0 to 1, as far as tools/camp_cliff_bake.gd has said."""
+    path = OUT / "cliff_mask.bin"
+    if not path.exists():
+        return np.zeros(x.shape, np.float32)
+    raw = path.read_bytes()
+    _, block, size = struct.unpack_from("<III", raw, 4)
+    count = size // block + 1
+    at, out = 16 + 4 * count, b""
+    for length in struct.unpack_from(f"<{count}I", raw, 16):
+        out += zstandard.ZstdDecompressor().decompress(raw[at:at + length], max_output_size=block)
+        at += length
+    mask = np.frombuffer(out[:size], np.uint8).reshape(801, 801).astype(np.float32)
+    mask = ndimage.minimum_filter(mask, 3)
+    return smooth(236, 250, ndimage.map_coordinates(mask, [(z + HALF) / 2, (x + HALF) / 2], order=1))
+
+
+def care(x, z, rolled=1.0, rim=0.25):
+    """How much an error in the drawn ground counts: most where the ball rolls, less over the rim, least behind the rock."""
+    into, solid = outside(x, z), np.maximum(np.abs(x), np.abs(z)) <= SOLID
+    out = np.where(solid & (into < 25), rolled, np.where(into > 20, rim, 1.0))
+    return (out * (1 - 0.9 * under_rock(x, z))).astype(np.float32)
+
+
+def joined(a, b):
+    """Two pieces of land in one draw."""
+    return np.concatenate([a[0], b[0]]), np.concatenate([a[1], b[1]]), np.concatenate([a[2], b[2] + len(a[0])]).astype(np.uint32)
+
+
 def dress_far(ground, path):
     world, kept = far_land.Plateau(), np.load(path)
     s = np.arange(2048) - 1024.0
@@ -262,12 +291,15 @@ def main(args):
     save_gcpf(OUT / "solid.bin", solid.astype(np.float32))
     k = int(2 * (SOLID - FLOOR))
     inner = fine[k:-k, k:-k].astype(np.float32)
-    near = net(inner, FLOOR, -1.0, 1, 2, 90000, 0, 1.2e-5, eye=0.0)
+    near = net(inner, FLOOR, -1.0, 1, 2, 70500, 0, 1.2e-5, eye=0.0, care=care(fx[k:-k, k:-k], fz[k:-k, k:-k]))
     outer = ground.copy()
+    # As far as the ball can roll, the coarse ground is drawn where it is solid.
+    rolled = np.abs(c) <= SOLID
+    outer[np.ix_(rolled, rolled)] = solid[::2, ::2]
     at = np.abs(c) <= FLOOR
     outer[np.ix_(at, at)] = inner[::4, ::4]
-    rest = net(outer, HALF, FLOOR, 2, 8, 34000, 0, 1e-4, eye=0.0)
-    write_glb(MODELS / "camp_ground.glb", {"Floor": near, "Rest": rest})
+    rest = net(outer, HALF, FLOOR, 2, 8, 20000, 0, 1e-9, eye=0.0, care=care(x, z, 6.0, 1.2))
+    write_glb(MODELS / "camp_ground.glb", {"Ground": joined(near, rest)})
 
     # Marks at an eighth of a metre: packed by rolling, gravel, damp, and the ruts' own relief.
     m = (np.arange(2048) + 0.5) / 2048 * 2 * FLOOR - FLOOR

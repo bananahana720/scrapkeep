@@ -13,7 +13,6 @@ uniform float heat = 0.0;
 // 0 = UV-inked tapered comic spoke/ribbon (hit burst, star, cross, arc)
 // 1 = Fresnel-inked 3D silhouette (ring, wave, diamond, chevron, pip)
 // 2 = Alpha-erosion illustrated burst/mask (dissolves along erosion_mask with stepped two-tone ink rim)
-// 3 = White weld at the seam between two touching hulls
 uniform int mode = 0;
 // Optional alpha-erosion hooks (backwards-compatible: unbound white texture + cutoff 0.0 keeps modes 0/1 identical).
 uniform sampler2D erosion_mask : filter_linear_mipmap, repeat_enable, hint_default_white;
@@ -43,43 +42,13 @@ varying vec3 glyph_view;
 
 void vertex() {
 	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
-	if (mode == 3) {
-		// Pull the quad through the front skin along the eye ray. Scaling its
-		// axes with depth keeps the contact at exactly the same screen point.
-		float scale = 1.0 - min(0.25, 1.15 / max(0.01, -MODELVIEW_MATRIX[3].z));
-		MODELVIEW_MATRIX[0].xyz *= scale;
-		MODELVIEW_MATRIX[1].xyz *= scale;
-		MODELVIEW_MATRIX[3].xyz *= scale;
-	}
 	glyph_view = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
 	vec3 body = tint.rgb;
 	float ink = 0.0;
-	if (mode == 3) {
-		vec2 p = UV * 2.0 - 1.0;
-		vec2 q = abs(vec2(p.x + 0.18 * p.y, p.y - 0.18 * p.x));
-		vec2 bevel = abs(vec2(q.x + q.y, q.x - q.y)) * 0.7071;
-		float r = length(p);
-		// Concentrated white-hot starburst core with chunky cardinal & diagonal
-		// lobes (reads clearly at rolling speed instead of thin pale needles).
-		float cardinal = min(q.x * 1.18 + 2.35 * q.y, q.y * 1.15 + 2.15 * q.x);
-		float diagonal = min(bevel.x * 1.25 + 2.85 * bevel.y, bevel.y * 1.25 + 2.85 * bevel.x);
-		float disc = 1.48 * r;
-		float d = min(disc, min(cardinal, diagonal));
-		if (d > 1.0) { discard; }
-		float inner = 1.0 - smoothstep(0.38, 0.64, d);
-		float flare = 1.0 - smoothstep(0.60, 0.86, d);
-		// Electric cyan-ice corona + incandescent white core separates instantly
-		// from warm orange-red sandstone and orange hatched ground attack strips.
-		vec3 corona = mix(vec3(0.14, 1.55, 2.75), tint.rgb * 1.4, 0.22);
-		vec3 rim_hot = mix(corona, vec3(2.2, 4.2, 5.2), heat * 0.78);
-		vec3 weld = mix(vec3(1.1, 2.2, 3.0), vec3(5.8, 6.0, 6.4), heat);
-		body = mix(corona, rim_hot, flare);
-		body = mix(body, weld, inner);
-		ink = smoothstep(0.85, 0.96, d);
-	} else if (mode == 0) {
+	if (mode == 0) {
 		float across = abs(UV.x * 2.0 - 1.0);
 		float along = abs(UV.y * 2.0 - 1.0);
 		// Taper each spoke into a razor kinetic spearhead wedge toward both tips.

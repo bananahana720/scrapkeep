@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Harmony := preload("res://src/presentation/harmony.gd")
+const VoiceBank := preload("res://src/presentation/voice_bank.gd")
 const Synth := preload("res://src/presentation/synth.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 const SetDirector := preload("res://src/presentation/set_director.gd")
@@ -12,7 +13,7 @@ const EVENT_DIR := "res://assets/audio/event_set/"
 const FILE_RATE := 48000
 const EVENT_CUES := [
 	"achievement_chime", "armor_shed", "boost_whoosh", "boss_arena_in", "boss_phase", "boss_weak_hit",
-	"callout_chime", "crit_ping", "dash_whoosh", "death", "found_chime", "hit_thwack", "hop", "hurt",
+	"callout_chime", "crit_ping", "dash_whoosh", "death", "found_chime", "hit_thwack", "hop",
 	"kill_chain_tier_1", "kill_chain_tier_2", "kill_chain_tier_3", "kill_chain_tier_4", "kill_chain_tier_5",
 	"kill_pop", "land_thud", "lore_found", "near_whoosh", "part_get", "pickup_fountain", "pilot_unlocked",
 	"rarity_bell_common", "rarity_bell_epic", "rarity_bell_rare", "rescue_fanfare", "scrap_tick_1",
@@ -107,7 +108,7 @@ const TRIM_DB := {
 	"grown_sub": -4.0, "grown_crack": -7.0, "grown_tail": -10.0, "grown_rattle": -11.0,
 	"pylon_plant": -3.0, "pylon_eject": -4.0, "enemy_arrive": -9.0, "hit_thwack": -1.0,
 	"weapon_zap": -9.0, "special_fire": -4.0, "kill_pop": -5.0, "hurt": -3.0,
-	"death": 0.0, "scrap_tick": -10.0, "cog_tick": -10.0, "part_get": -3.0, "beacon_hum": -12.0,
+	"death": -3.0, "scrap_tick": -10.0, "cog_tick": -10.0, "part_get": -3.0, "beacon_hum": -12.0,
 	"gate_through": -3.0, "launch_roar": -2.0, "event_start": -3.0, "event_end": -6.0,
 	"klaxon": -3.0, "stinger_run": -3.0, "stinger_stage": -4.0, "stinger_clear": -2.0,
 	"stinger_run_end": -2.0, "stinger_milestone": -2.0, "gates_open": -4.0,
@@ -136,7 +137,7 @@ const TRIM_DB := {
 	"active_glass_lance": -7.0, "active_magnet_sling": -7.0, "active_slag_mortar": -6.0,
 	"hold_pit": -13.0, "hold_bola": -14.5, "hold_tether": -13.0, "hold_net": -9.0, "hold_riser": -9.0, "tenacity_choke": -4.0,
 	"callout_chime": -8.0, "shop_bell": -6.0, "bench_clank": -7.0, "babble": -8.0,
-	"near_whoosh": -6.0, "crit_ping": -5.0, "kest_kick_thump": 0.0,
+	"near_whoosh": -6.0, "crit_ping": -5.0, "bomb_blast_1": 0.0, "bomb_blast_2": 0.0, "bomb_blast_3": 0.0, "blow_taken_1": -2.0, "blow_taken_2": -2.0, "hoist_nudge": -7.0, "hoist_prop_out": 0.0,
 	"rarity_tick": -9.0, "rarity_bell": -5.0, "reveal_clank": -4.0, "ceremony_build": -3.0, "ceremony_resolve": -1.0,
 	"rung_coil": -9.0,
 	"panel_ratchet": -9.0, "panel_note": -8.0, "panel_jackpot": -5.0, "panel_cache": -16.0,
@@ -154,15 +155,15 @@ const TRIM_DB := {
 	"dam_leaf_clunk": -10.0, "call_success": -3.0,
 	"call_ink": -6.0, "call_drop": -8.0, "heat_kettle": -9.0,
 	"overtime_offer": -8.0, "overtime_ring": -5.0, "overtime_pay": -6.0,
-	"heat_rise": -8.0, "heat_cool": -10.0, "heat_hot_hit": -6.0,
+	"heat_rise": -8.0, "heat_cool": -10.0,
 	"tele_crane_sweep": -4.0, "tele_slag_ring": -4.0, "tele_charge": -4.0, "tele_charge_wall": -4.0, "tele_eject": -4.0,
 	"sluice_siren_two_tone": -6.0, "ride_rolling_metal": -9.0, "ride_bowl_carve": -9.0, "ride_drop_swoop": -8.0,
 	"ride_ledge_scuff": -10.0, "ride_hop_lift": -10.0, "ride_cable_clink": -9.0, "ride_sheet_swell": -9.0,
 	"steam_whistle_rise": -8.0, "reactor_vent_sine_plume": -7.0, "cannon_bang_rail_whoosh": -3.0, "sluice_gush_roar": -5.0,
-	"lounge_flip": -7.0, "bay_bell_ring": -6.0, "hour_bell": 5.0, "hour_bell_tap": -1.0, "hour_bell_cracked": -6.0, "below_long": 2.0, "below_short": 0.0, "marble_tick_ladder": -10.0, "lap_start_tick": -8.0, "lap_done_beeps": -8.0, "pins_crash": -5.0,
+	"lounge_flip": -7.0, "bay_bell_ring": -6.0, "hour_bell": -1.0, "hour_bell_tap": -1.0, "hour_bell_cracked": -6.0, "below_long": 2.0, "below_short": 0.0, "marble_tick_ladder": -10.0, "lap_start_tick": -8.0, "lap_done_beeps": -8.0, "pins_crash": -5.0,
 	"menu_move": -13.0, "menu_confirm": -10.0, "menu_back": -10.0, "ultimate_ready": -5.0,
 	"found_twinkle": -8.0, "verb_fail": -9.0, "gauge_dry_click": -10.0,
-	"drop_thud": -7.0, "drop_whiff": -11.0, "guard_creak": -6.0, "beacon_open_chime": -9.0, "callout_warden_chime": -8.0,
+	"drop_thud": -7.0, "fender_skin": -3.0, "drop_whiff": -11.0, "guard_creak": -6.0, "beacon_open_chime": -9.0, "callout_warden_chime": -8.0,
 	"flood_falling_pure": -8.0, "fleet_falling_pure": -8.0, "boiler_falling_pure": -8.0, "lightning_falling_pure": -8.0,
 	"ancient_falling_pure": -8.0, "rock_grind_dust_hiss": -7.0,
 	"flood_drop": -3.0, "fleet_anvil_brass_drop": -3.0, "lightning_strike": -4.0, "rockfall_boom": -3.0,
@@ -211,7 +212,12 @@ const TRIM_DB := {
 	"destructible_wood": -6.0, "destructible_scrap": -5.0, "destructible_masonry": -3.0, "destructible_steel": -3.5,
 	"destructible_timber": -5.5, "destructible_brick": -3.0, "destructible_glass": -5.5, "destructible_rock": -2.0,
 	"ballast_brace_tell": -4.0, "ballast_brace_slam": -2.0, "gap_net_charge_tell": -6.0, "gap_net_charge_live": -4.0,
-	"ring_out_fall": -8.0,
+	"ring_out_fall": -8.0, "warden_wrong_way": 0.0, "armor_holds": 0.0, "armor_gives": -3.0,
+	"deep_beat": 4.0,
+	"beat_shake_w1_1": -8.0, "beat_shake_w1_2": -6.0,
+	"beat_shake_w2_1": -8.0, "beat_shake_w2_2": -6.0,
+	"beat_shake_w3_1": -8.0, "beat_shake_w3_2": -6.0,
+	"beat_shake_w4_1": -8.0, "beat_shake_w4_2": -6.0,
 	"stinger_world": -5.0, "stinger_world_down5": -5.0, "stinger_world_up5": -5.0,
 	"kindness_chime": -6.0, "sluice_valve_warning": -8.0, "sluice_valve_open": -3.0,
 	"quick_sync_horn": -5.0, "shift_over_sigh": -5.0,
@@ -256,6 +262,8 @@ const BABBLE_LEVEL := 0
 const BABBLE_RELENT := -1
 const VOWELS := ["a", "e", "i", "o", "u"]
 const SAY := "say|"
+# Marks a caller who talks to a rolling ball and keeps it short.
+const ROLLING := "~r"
 const MOSS := "moss"
 const PURE := "pure"
 const CALLERS := {
@@ -403,7 +411,15 @@ static func plays_own(id: String) -> bool:
 	return has_recipe(id)
 
 
+# A quiet or far warning is not pressed down by the effects bus, so it needs this to stay over the music.
+const WARNING_LIFT_DB := 3.0
+
+
 static func trim_db(id: String) -> float:
+	return _own_trim_db(id) + (WARNING_LIFT_DB if id in DANGER_SOUNDS or id.ends_with("_tell") else 0.0)
+
+
+static func _own_trim_db(id: String) -> float:
 	if id.begins_with(CAUSE_NOTE):
 		return CAUSE_NOTE_DB
 	if id.begins_with(GRID_NOTE):
@@ -413,9 +429,9 @@ static func trim_db(id: String) -> float:
 	if id.begins_with(SET_ANSWER):
 		return SET_ANSWER_DB
 	if id.begins_with(SAY):
-		return TRIM_DB["babble"] + float(_caller(_said(id)[0]).get("db", 0.0))
+		return TRIM_DB["babble"] + _voice_db(_said(id)[0])
 	if id == "babble":
-		return TRIM_DB["babble"] + float(CALLERS[MOSS].get("db", 0.0))
+		return TRIM_DB["babble"] + _voice_db(MOSS)
 	if id.begins_with(ASSIST_STING):
 		return ASSIST_STING_DB
 	var motif_cue := _motif_cue_parts(id)
@@ -669,7 +685,15 @@ const FILE_SOUNDS := {
 	"prop_crew_strain": "foley/prop_crew_strain.wav", "prop_crew_collapse": "foley/prop_crew_collapse.wav",
 	"ballast_brace_tell": "foley/ballast_brace_tell.wav", "ballast_brace_slam": "foley/ballast_brace_slam.wav",
 	"gap_net_charge_tell": "foley/gap_net_charge_tell.wav", "gap_net_charge_live": "foley/gap_net_charge_live.wav",
-	"ring_out_fall": "foley/ring_out_fall.wav",
+	"ring_out_fall": "foley/ring_out_fall.wav", "hurt": "foley/hurt.wav", "warden_wrong_way": "foley/warden_wrong_way.wav",
+	"bomb_blast_1": "foley/bomb_blast_1.wav", "bomb_blast_2": "foley/bomb_blast_2.wav", "bomb_blast_3": "foley/bomb_blast_3.wav",
+	"blow_taken_1": "foley/blow_taken_1.wav", "blow_taken_2": "foley/blow_taken_2.wav",
+	"hoist_nudge": "foley/hoist_nudge.wav", "hoist_prop_out": "foley/hoist_prop_out.wav",
+	"armor_holds": "foley/armor_holds.wav", "armor_gives": "foley/armor_gives.wav",
+	"deep_beat": "beat/deep_beat.wav", "beat_shake_w1_1": "beat/beat_shake_w1_1.wav", "beat_shake_w1_2": "beat/beat_shake_w1_2.wav",
+	"beat_shake_w2_1": "beat/beat_shake_w2_1.wav", "beat_shake_w2_2": "beat/beat_shake_w2_2.wav",
+	"beat_shake_w3_1": "beat/beat_shake_w3_1.wav", "beat_shake_w3_2": "beat/beat_shake_w3_2.wav",
+	"beat_shake_w4_1": "beat/beat_shake_w4_1.wav", "beat_shake_w4_2": "beat/beat_shake_w4_2.wav",
 }
 const HYPE_DROP_LEAD_SECONDS := 2.0
 
@@ -1121,10 +1145,6 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _special()
 		"kill_pop":
 			return _mix([[_tone(0.05, 500.0, 1300.0, "sine", 50.0), 0, 0.6], [_n("bell", 81), 0, 0.8]])
-		"hurt":
-			return _mix([[_tone(0.13, _hz(53), _hz(53), "square_dark", 8.0), 0, 1.0],
-				[_tone(0.2, _hz(50), _hz(48), "square_dark", 9.0), Synth.seconds(0.11), 1.0],
-				[_noise(0.1, 900.0, 300.0, 30.0), 0, 0.5]], true)
 		"armor_shed_small":
 			return _shed(2)
 		"armor_shed":
@@ -1290,9 +1310,6 @@ static func _bake(id: String) -> PackedFloat32Array:
 		"near_whoosh":
 			return _mix([[_noise(0.22, 700.0, 4800.0, 9.0, 0.04), 0, 0.9], [_noise(0.16, 4200.0, 1500.0, 14.0), Synth.seconds(0.1), 0.5],
 				[_cut(_n("bell", 81), 0.35), Synth.seconds(0.09), 0.7]])
-		"kest_kick_thump":
-			return _mix([[Synth.kick(), 0, 1.0], [_n("tom", 50), 0, 0.85], [_noise(0.06, 5600.0, 2000.0, 60.0), 0, 0.75],
-				[_noise(0.35, 900.0, 200.0, 9.0), Synth.seconds(0.02), 0.35], [_tone(0.55, 72.0, 33.0, "sine", 5.5), 0, 0.9]], true)
 		"crit_ping":
 			return _mix([[_fm(0.2, _hz(86), 3.0, 2.2, 20.0), 0, 0.9], [_noise(0.02, 7000.0, 5000.0, 200.0), 0, 0.45]])
 		"threat_whoosh":
@@ -1475,8 +1492,6 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _heat_rise()
 		"heat_cool":
 			return _heat_cool()
-		"heat_hot_hit":
-			return _heat_hot_hit()
 		"tele_crane_sweep":
 			return _tele_crane_sweep()
 		"tele_slag_ring":
@@ -1551,6 +1566,8 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _gauge_dry_click()
 		"drop_thud":
 			return _drop_thud()
+		"fender_skin":
+			return _fender_skin()
 		"drop_whiff":
 			return _drop_whiff()
 		"guard_creak":
@@ -2972,11 +2989,6 @@ static func _heat_cool() -> PackedFloat32Array:
 	return _mix([[sweep, 0, 0.6], [_noise(0.5, 4200.0, 900.0, 5.0, 0.01), 0, 0.3]])
 
 
-static func _heat_hot_hit() -> PackedFloat32Array:
-	return _mix([[_fm(0.3, _hz(60), 1.41, 5.0, 12.0), 0, 0.9], [_noise(0.3, 6200.0, 2600.0, 10.0, 0.002), 0, 0.5],
-		[_tone(0.14, _hz(40), _hz(36), "sine", 20.0), 0, 0.7]])
-
-
 static func _arch(buf: PackedFloat32Array, peak := 0.5) -> PackedFloat32Array:
 	var n := buf.size()
 	for i in n:
@@ -3181,6 +3193,12 @@ static func _drop_thud() -> PackedFloat32Array:
 		[_cut(_n("mallet", 62), 0.12), Synth.seconds(0.02), 0.3]])
 
 
+# A big slack drum skin struck by a ball: the deep note falls as the skin goes slack, over its first overtone and the slap.
+static func _fender_skin() -> PackedFloat32Array:
+	return _mix([[_tone(0.18, 190.0, 92.0, "sine", 11.0), 0, 1.0], [_tone(0.09, 302.0, 170.0, "sine", 26.0), 0, 0.35],
+		[_noise(0.03, 900.0, 300.0, 90.0, 0.001), 0, 0.3]], true)
+
+
 static func _drop_whiff() -> PackedFloat32Array:
 	return _mix([[_noise(0.22, 3200.0, 900.0, 14.0, 0.02), 0, 0.5], [_tone(0.2, _hz(67), _hz(60), "sine", 14.0), Synth.seconds(0.03), 0.5]])
 
@@ -3306,12 +3324,12 @@ static func _grumble(midi: int) -> PackedFloat32Array:
 	return _tone(0.2, Harmony.hz(midi), Harmony.hz(midi - 1), "saw_dark", 6.0)
 
 
-static func say_id(speaker: String, text: String) -> String:
+static func say_id(speaker: String, text: String, rolling := false) -> String:
 	var key := _pilot_key(speaker)
 	if not CALLERS.has(key) and not unknown_callers.has(speaker):
 		unknown_callers[speaker] = true
 		push_warning("sfx_bank: no caller row for '%s'; the line uses Moss's voice" % speaker)
-	return "%s%s|%s" % [SAY, key, text]
+	return "%s%s%s|%s" % [SAY, key, ROLLING if rolling else "", text]
 
 
 static func _said(id: String) -> Array:
@@ -3328,7 +3346,21 @@ static func keep_said(id: String) -> void:
 
 
 static func _caller(speaker: String) -> Dictionary:
-	return CALLERS.get(_pilot_key(speaker), CALLERS[MOSS])
+	return CALLERS.get(_caller_key(speaker), CALLERS[MOSS])
+
+
+static func _caller_key(speaker: String) -> String:
+	var key := _pilot_key(speaker.trim_suffix(ROLLING))
+	return key if CALLERS.has(key) else MOSS
+
+
+static func _voice_db(speaker: String) -> float:
+	var key := _caller_key(speaker)
+	return VoiceBank.db(key) if VoiceBank.has(key) else float(CALLERS[key].get("db", 0.0))
+
+
+static func _say_limit(speaker: String) -> float:
+	return VoiceBank.ROLL_LIMIT_S if speaker.ends_with(ROLLING) else VoiceBank.REST_LIMIT_S
 
 
 static func caller_on_grid(speaker: String) -> bool:
@@ -3359,12 +3391,15 @@ static func _caller_voice(speaker: String) -> String:
 	return row.get("voice", fallback)
 
 
-static func say_seconds(speaker: String, text: String, step := Harmony.STEP) -> float:
+static func say_seconds(speaker: String, text: String, step := Harmony.STEP, rolling := false) -> float:
 	var clip := voice_clip_path(speaker, text)
 	if clip != "":
 		var info := _read_wav_info(clip)
 		if not info.is_empty():
 			return float(info["data"].size()) / (2.0 * Harmony.RATE)
+	var key := _caller_key(speaker)
+	if VoiceBank.has(key):
+		return VoiceBank.seconds(key, text, VoiceBank.ROLL_LIMIT_S if rolling else VoiceBank.REST_LIMIT_S)
 	return float(_say_plan(speaker, text, step)[1]) + 0.3
 
 
@@ -3497,11 +3532,14 @@ static func _moss_call(text: String) -> Array:
 
 
 static func _say(speaker: String, text: String) -> PackedFloat32Array:
-	var clip := voice_clip_path(speaker, text)
+	var clip := voice_clip_path(speaker.trim_suffix(ROLLING), text)
 	if clip != "":
 		var loaded := load_voice_wav(clip)
 		if not loaded.is_empty():
 			return loaded
+	var key := _caller_key(speaker)
+	if VoiceBank.has(key):
+		return VoiceBank.say(key, text, _ctx_shift(), _say_limit(speaker))
 	var plan := _say_plan(speaker, text, _ctx_step())
 	var row := _caller(speaker)
 	var buf := Synth.buffer(roundi((float(plan[1]) + 0.3) * Harmony.RATE))

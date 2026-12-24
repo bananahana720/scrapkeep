@@ -152,10 +152,11 @@ func _overflow() -> void:
 
 
 func _relay() -> void:
-	_game.flow.enter_stage(1, Vector3.ZERO, false)
+	# The Dam has no relay; the Pit does.
+	_game.flow.enter_stage(3, Vector3.ZERO, false)
 	await _frames(4)
 	var s = _game.world.activities.site("hold_the_relay")
-	_t.check("50 the dam builds a relay site", s != null and s.relay != null, "no site")
+	_t.check("50 the Pit builds a relay site", s != null and s.relay != null, "no site")
 	if s == null:
 		return
 	var seen := []

@@ -469,6 +469,114 @@
    }
   },
   {
+   "id": "basalt_cliff_a",
+   "path": "res://assets/models/park/basalt_cliff_a.glb",
+   "class": "landform",
+   "origin": "cliff_foot",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (BASALT_CLIFFS via _place_basalt_cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/park/basalt_cliff.py",
+    "notes": "Cliff of about 185 single basalt columns (22 m x 17 m, 6.9k triangles near, 2.2k far), each with its own height, break and cross joints, a stair of stumps at the foot and thin broken pieces on the tops. Convex solids of the rolling line. Procedural, no texture of its own."
+   },
+   "exception": {
+    "tris": 9500,
+    "verts": 24000,
+    "draws": 11
+   },
+   "exception_why": "The file holds the near mesh, the far mesh and 9 convex solids. The solids are never drawn, and near and far take turns, so one draw at a time of at most 6.9k triangles."
+  },
+  {
+   "id": "basalt_cliff_b",
+   "path": "res://assets/models/park/basalt_cliff_b.glb",
+   "class": "landform",
+   "origin": "cliff_foot",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (BASALT_CLIFFS via _place_basalt_cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/park/basalt_cliff.py",
+    "notes": "Cliff of 95 single basalt columns (24 m x 14 m, 2.2k triangles near, 1.5k far), thicker than those of basalt_cliff_a and falling to the other side, with a stair of stumps and a few broken drums at the foot. Convex solids of the rolling line. Procedural, no texture of its own."
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 9000,
+    "draws": 11
+   },
+   "exception_why": "The file holds the near mesh, the far mesh and 9 convex solids. The solids are never drawn, and near and far take turns, so one draw at a time of at most 2.2k triangles."
+  },
+  {
+   "id": "basalt_stand_a",
+   "path": "res://assets/models/park/basalt_stand_a.glb",
+   "class": "landform",
+   "origin": "cliff_foot",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (BASALT_CLIFFS via _place_basalt_cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/park/basalt_cliff.py",
+    "notes": "Free stand of about 310 single basalt columns (22 m x 12 m, 15 m high, 10.1k triangles near, 2.5k far): the columns of basalt_cliff_a without the rock behind, and the same half turned round behind it, a third lower. One convex solid for the foot all round. Procedural, no texture of its own."
+   },
+   "exception": {
+    "tris": 13000,
+    "verts": 29000,
+    "draws": 21
+   },
+   "exception_why": "The file holds the near mesh and the far mesh, each as two halves, and 17 convex solids. The solids are never drawn, and near and far take turns, so two draws at a time of at most 9.9k triangles together."
+  },
+  {
+   "id": "crust_wall",
+   "path": "res://assets/models/world_two/crust_wall.glb",
+   "class": "landform",
+   "origin": "foot_centre",
+   "ships": true,
+   "loader": "src/world/smash_kits.gd (KITS)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/crust_wall.py",
+    "notes": "The breaking wall of the short cut and of the crust alcoves, 10 m x 8 m x 1 m: thick basalt columns at the sides, one row of thin broken ones in the middle with cracks light comes through. Both faces finished, columns reach 1 m below the foot. Procedural, no texture of its own."
+   }
+  },
+  {
+   "id": "crust_wall_plates",
+   "path": "res://assets/models/world_two/crust_wall_plates.glb",
+   "class": "landform",
+   "origin": "foot_centre",
+   "ships": true,
+   "loader": "src/world/smash_kits.gd (KITS)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/crust_wall.py",
+    "notes": "The same columns in 22 pieces that fly, Plate_1 to Plate_22, each with its node in its own middle. Both faces finished, columns reach 1 m below the foot. Procedural, no texture of its own."
+   },
+   "exception": {
+    "tris": 1500,
+    "verts": 3600,
+    "draws": 22
+   },
+   "exception_why": "22 separate nodes, because each piece flies on its own; they show for about two seconds."
+  },
+  {
+   "id": "crust_wall_ring",
+   "path": "res://assets/models/world_two/crust_wall_ring.glb",
+   "class": "landform",
+   "origin": "foot_centre",
+   "ships": true,
+   "loader": "src/world/smash_kits.gd (KITS)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/crust_wall.py",
+    "notes": "What stays of the wall: the columns at both ends and low stubs, the way between is 8 m wide. Both faces finished, columns reach 1 m below the foot. Procedural, no texture of its own."
+   }
+  },
+  {
+   "id": "crust_jamb",
+   "path": "res://assets/models/world_two/crust_jamb.glb",
+   "class": "landform",
+   "origin": "foot_centre",
+   "ships": true,
+   "loader": "src/world/smash_kits.gd (KITS)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/crust_wall.py",
+    "notes": "The closed rock beside a breaking wall: thick basalt columns only. Both faces finished, columns reach 1 m below the foot. Procedural, no texture of its own."
+   }
+  },
+  {
    "id": "sk_columns_wall_a",
    "path": "res://assets/models/park/sk_columns_wall_a.glb",
    "class": "landform",

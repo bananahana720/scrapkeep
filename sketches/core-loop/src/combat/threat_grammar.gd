@@ -314,6 +314,11 @@ static func lob_bump(gravity: float, seconds: float) -> float:
 	return 0.5 * gravity * seconds * seconds
 
 
+# Whether any mark still warns. One that burns already has said its piece.
+static func warning_up(tree: SceneTree) -> bool:
+	return tree.get_nodes_in_group(GROUP).any(func(mark): return not mark.has_method("is_live") or not mark.is_live())
+
+
 # Choose the stroke once at commitment so a moving camera cannot change a live tell.
 static func close_crowd(tree: SceneTree, centre: Vector3) -> bool:
 	if tree.get_node_count_in_group("enemy") <= 2 * Density.ENEMY_SCALE and tree.get_node_count_in_group(GROUP) < Density.THREAT_SCALE:
@@ -651,6 +656,9 @@ static func _driven_wave(d: Dictionary, out: Array) -> void:
 		m["c0"] = c0
 		m["c1"] = Vector4(Drive.CHEVRON, 0.0 if grow > 0.0 else 1.0, r_out, 0.0)
 		return m)
+	# The shipped look stands nothing up from the floor.
+	if Painter.lamp_on():
+		return
 	var wall := PackedVector3Array()
 	var top := PackedVector3Array()
 	var fine := d.has("fine_lines")
@@ -864,7 +872,7 @@ static func crowd_marks(d: Dictionary) -> Array:
 	var tone := Color(d["tone"], EDGES_FILL if look() == "edges" else 1.0)
 	var out := [_mark("area", "stripe", tone, _footprint(d))]
 	var h: float = d["reach"]
-	if h <= 0.05 or d["form"] != "lane":
+	if h <= 0.05 or d["form"] != "lane" or Painter.lamp_on():
 		return out
 	# Keep the jump height at the attacking end, clear of the rolling ball.
 	var posts := PackedVector3Array()
@@ -1130,6 +1138,8 @@ static func _lined(d: Dictionary, out: Array, role: String, motion: bool, tone: 
 
 
 static func _band(out: Array, line: Array, reach: float, hot: Color, fine := false) -> void:
+	if Painter.lamp_on():
+		return
 	var wall := PackedVector3Array()
 	var top := PackedVector3Array()
 	var half := FINE_RAIL_HALF if fine else rail_half()
@@ -1610,6 +1620,16 @@ class Painter:
 
 	static func soft_on() -> bool:
 		return look_now() in ["clear", "edges", "tape", "lamp"]
+
+	# Paint goes no further up a wall than the blow whose floor `reach` laid.
+	func hold(reach, raw: Callable, many := Callable()) -> void:
+		ground = func(point: Vector3) -> float: return reach.held(point, float(raw.call(point)), raw)
+		if many.is_valid():
+			ground_many = func(points: PackedVector2Array) -> PackedFloat64Array:
+				var heights: PackedFloat64Array = many.call(points)
+				for i in heights.size():
+					heights[i] = reach.held(Vector3(points[i].x, 0.0, points[i].y), heights[i], raw)
+				return heights
 
 	static func lamp_on() -> bool:
 		return look_now() == "lamp"

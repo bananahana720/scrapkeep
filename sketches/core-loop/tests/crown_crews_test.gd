@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
+const WorkTick := preload("res://src/core/work_tick.gd")
 const T := preload("res://tests/support/t.gd")
 
 var t := T.new("crown_crews_test")
@@ -205,17 +206,48 @@ func _groups() -> void:
 		t.eq("peg %d" % (i + 1), works.ledge_open(), i == 3)
 
 
+# Counted from a beat over 24 seconds: a needle strikes on the park's tick, every fourth beat once the
+# kites are free and every sixth while they are held. The warning before it is as long either way.
 func _cadence(carry, freed: bool) -> void:
+	var every := 4 if freed else 6
+	var parks_tick = g.ctx.work_tick
 	for hz in [60, 90, 120]:
+		var tick := _steady_tick()
+		g.ctx.work_tick = tick
 		carry.reset()
-		var strikes := 0
-		for i in 8 * hz:
+		var step := 1.0 / float(hz)
+		var beats: Array[int] = []
+		var seconds: Array[String] = []
+		var off_beat := 0.0
+		for i in 24 * hz:
 			var was_live: bool = carry.live()
-			carry.step(1.0 / hz, Vector3(5, 30, -560), Vector3.BACK)
+			var warns: bool = carry.needle().is_finite() and not was_live
+			tick.step(step)
+			var lost: bool = _plant("lost") and beats.size() == 4 and tick.work() < beats[3] + every - 1.0 / tick.PERIOD_S + 0.1
+			carry.step(step * (2.0 if freed and warns and _plant("short") else 1.0), Vector3(5, 30, -560), Vector3.BACK, lost)
 			if not was_live and carry.live():
-				strikes += 1
-		t.eq("strikes over eight seconds at %d Hz" % hz, strikes, 4 if freed else 2)
+				beats.append(roundi(tick.work()))
+				seconds.append("%.2f" % ((i + 1) * step))
+				off_beat = maxf(off_beat, absf(tick.work() - beats[-1]) * tick.PERIOD_S)
+		var gaps := range(1, beats.size()).map(func(n): return beats[n] - beats[n - 1])
+		var crew := "%s kites at %d Hz" % ["free" if freed else "held", hz]
+		print("  %s strike at %s s" % [crew, ", ".join(seconds)])
+		t.eq("strikes over 24 seconds, " + crew, beats.size(), 9 if freed else 6)
+		t.check("%d beats from strike to strike, %s" % [every, crew], gaps.size() > 1 and gaps.all(func(gap): return gap == every), str(gaps))
+		t.check("every strike falls on a beat, " + crew, off_beat <= step * 2.0 + 0.001, "%.3f s off" % off_beat)
+	g.ctx.work_tick = parks_tick
 	carry.reset()
+
+
+# A park's tick of its own, of a run whose first late beat comes after the count.
+func _steady_tick() -> WorkTick:
+	var tick := WorkTick.new()
+	for run_seed in 100:
+		tick.start(run_seed, 6)
+		if range(1, 38).all(func(turn): return is_equal_approx(tick.until((turn - 0.5) * tick.PERIOD_S), turn * tick.PERIOD_S)):
+			return tick
+	t.check("a run without a late beat in the first 25 seconds", false)
+	return tick
 
 
 # Repeat each live collider above the park. Measure forward speed in Jolt

@@ -1,13 +1,10 @@
 extends RefCounted
 
-# Prices of the drive-through rings by stage. Their places are the ring_rows of each park file.
-# Stations read repair and part rates here so no key-press undercuts a ring.
+# Prices of what hangs on the racks, by stage. Their places are the ring_rows of each park file.
 
 const REPAIR_SHARE := 1.0 / 3.0
-const STATION_REPAIR_SHARE := 0.35
 const LINE_REPEAT_GROWTH := 1.6
 const PART_TIER_MULT := {1: 1.0, 2: 1.6, 3: 2.6}
-const RECAST_CREDIT_SHARE := 0.5
 const DEAR_SIDE_OFFSET := 13.0
 const DEAR_NONE_PRICE := 0
 
@@ -28,24 +25,19 @@ static func base_price(stage: int, kind: String) -> int:
 	return int(stage_prices(stage).get(kind, 0))
 
 
+# Stages so dark that the parts on a rack need a work lamp hung over them: the Sinkhole and the Crown.
+const LAMP_STAGES := [4, 6]
+
+
 static func part_price(stage: int, tier := 1, purchases := 0) -> int:
 	var base := base_price(stage, "line")
 	var mult := float(PART_TIER_MULT.get(tier, 1.0))
 	return int(round(float(base) * mult * pow(LINE_REPEAT_GROWTH, float(maxi(0, purchases)))))
 
 
-static func repair_price(stage: int, share := REPAIR_SHARE) -> int:
-	var base := base_price(stage, "repair")
-	return int(round(float(base) * (share / REPAIR_SHARE)))
+static func repair_price(stage: int, purchases := 0) -> int:
+	return int(round(float(base_price(stage, "repair")) * pow(LINE_REPEAT_GROWTH, float(maxi(0, purchases)))))
 
 
 static func dear_price(stage: int) -> int:
 	return base_price(stage, "dear")
-
-
-static func recast_price(stage: int, tier := 1) -> int:
-	return part_price(stage, tier, 0)
-
-
-static func scrap_credit(stage: int, tier := 1) -> int:
-	return int(round(float(part_price(stage, tier, 0)) * RECAST_CREDIT_SHARE))

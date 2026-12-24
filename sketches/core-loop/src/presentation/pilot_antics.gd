@@ -116,15 +116,12 @@ func apply(t: float) -> void:
 	var pose := pose_at(class_id, t, rate)
 	if calm:
 		pose.spin = 0.0
-		pose.squash = 1.0
 		pose.shake = Vector3.ZERO
 	var basis := Basis.from_euler(Vector3(pose.pitch, pose.yaw, pose.roll)).scaled(_scale)
 	pilot.transform = Transform3D(basis, pose.at)
 	if core != null:
-		var squash: float = pose.squash
 		var spun := Basis(Vector3.RIGHT, pose.spin) * _core_rest.basis
-		core.transform = Transform3D(spun.scaled(Vector3(1.0 + (1.0 - squash) * 0.5, squash, 1.0 + (1.0 - squash) * 0.5)),
-			_core_rest.origin + pose.shake)
+		core.transform = Transform3D(spun, _core_rest.origin + pose.shake)
 	_play(qt)
 
 
@@ -370,7 +367,7 @@ static func clip_for(player: AnimationPlayer, wanted: String) -> String:
 static func pose_at(id: String, t: float, rate := STEP_HZ) -> Dictionary:
 	t = step_time(t, rate)
 	var pose := {"at": SEAT, "yaw": 0.0, "pitch": 0.0, "roll": 0.0,
-		"spin": 0.0, "squash": 1.0, "shake": Vector3.ZERO}
+		"spin": 0.0, "shake": Vector3.ZERO}
 	var leave := _span(t, 0.0, 0.16)
 	var back := _span(t, 0.86, 0.99)
 	var motion := 0.0 if (reduced_motion or MotionPrefs.reduced_motion) else 1.0
@@ -384,7 +381,6 @@ static func pose_at(id: String, t: float, rate := STEP_HZ) -> Dictionary:
 			pose.spin = balance * TAU * 1.5
 			pose.roll = sin(t * 34.0) * 0.34 * balance
 			pose.pitch = (-0.18 * takeoff_coil + cos(t * 17.0) * 0.11 * balance + 0.08 * settle_bounce) * motion
-			pose.squash = 1.0 - 0.13 * takeoff_coil - 0.08 * settle_bounce
 			pose.at.x += sin(t * 17.0) * 0.09 * balance
 		Act.LEAN:
 			var side := Vector3(1.2, GROUND + FEET, 0.35)
@@ -393,7 +389,6 @@ static func pose_at(id: String, t: float, rate := STEP_HZ) -> Dictionary:
 			pose.yaw = lerpf(PI * 0.82, -0.25, _ease_out(turn))
 			pose.roll = -0.26 * (1.0 - turn) * _span(t, 0.16, 0.24)
 			pose.pitch = (0.18 * sin(turn * PI) - 0.15 * takeoff_coil + 0.07 * settle_bounce) * motion
-			pose.squash = 1.0 - 0.12 * takeoff_coil - 0.07 * settle_bounce
 		Act.HOVER:
 			var high := Vector3(0.0, TOP + FEET + 0.64, 0.15)
 			var hover := _span(t, 0.16, 0.74)
@@ -404,13 +399,6 @@ static func pose_at(id: String, t: float, rate := STEP_HZ) -> Dictionary:
 			var drop := _span(t, 0.74, 0.8)
 			if drop > 0.0:
 				pose.at = high.lerp(Vector3(0.0, TOP + FEET, 0.15), _ease_in(drop))
-			var impact := _span(t, 0.8, 0.9)
-			if impact > 0.0 and impact < 1.0:
-				pose.squash = 1.0 - 0.28 * sin(impact * PI) * motion
-			elif takeoff_coil > 0.0:
-				pose.squash = 1.0 - 0.14 * takeoff_coil
-			elif settle_bounce > 0.0:
-				pose.squash = 1.0 - 0.07 * settle_bounce
 			pose.at = pose.at.lerp(SEAT, _ease_in(back))
 		Act.GROWL:
 			var perch := Vector3(0.0, TOP + 0.14, 0.0)
@@ -418,17 +406,14 @@ static func pose_at(id: String, t: float, rate := STEP_HZ) -> Dictionary:
 			var growl := _span(t, 0.22, 0.56) * (1.0 - _span(t, 0.56, 0.6))
 			pose.shake = Vector3(sin(t * 160.0), sin(t * 210.0) * 0.5, cos(t * 140.0)) * 0.035 * growl * (0.0 if reduced_motion else 1.0) * (0.0 if MotionPrefs.reduced_motion else 1.0)
 			pose.pitch = (0.19 * growl - 0.16 * takeoff_coil + 0.08 * settle_bounce) * motion
-			pose.squash = 1.0 - (0.12 * growl + 0.11 * takeoff_coil + 0.07 * settle_bounce) * motion
 			pose.yaw = 0.15
 		Act.REWIRE:
 			var side := Vector3(-1.35, GROUND + FEET, 0.3)
 			pose.at = _hop(SEAT, side, leave, 0.84).lerp(SEAT, _ease_in(back))
 			pose.yaw = PI * 0.5 - 0.35
-			pose.squash = 1.0 - 0.11 * takeoff_coil - 0.06 * settle_bounce
 			for stamp in [0.2, 0.42, 0.64]:
 				var hit := _span(t, stamp + 0.08, stamp + 0.14)
 				if hit > 0.0 and hit < 1.0:
-					pose.squash = 1.0 - 0.14 * sin(hit * PI) * motion
 					pose.pitch = 0.16 * sin(hit * PI) * motion
 		Act.RISE:
 			var rise := _ease_out(_span(t, 0.0, 0.78))
@@ -436,7 +421,6 @@ static func pose_at(id: String, t: float, rate := STEP_HZ) -> Dictionary:
 			pose.at = pose.at.lerp(SEAT, _ease_in(_span(t, 0.90, 0.99)))
 			pose.yaw = 0.1 * sin(t * 3.0)
 			pose.pitch = (-0.11 * sin(rise * PI) + 0.06 * settle_bounce) * motion
-			pose.squash = 1.0 - 0.09 * takeoff_coil - 0.05 * settle_bounce
 		Act.SPLICE:
 			var edge := Vector3(0.68, TOP + 0.34, 0.1)
 			pose.at = _hop(SEAT, edge, leave, 0.52).lerp(SEAT, _ease_in(back))
@@ -446,7 +430,6 @@ static func pose_at(id: String, t: float, rate := STEP_HZ) -> Dictionary:
 			pose.yaw = 0.68 * sin(_span(t, 0.0, 0.99) * PI)
 			pose.roll = (-0.36 * pull + 0.26 * snap) * motion
 			pose.pitch = (0.17 * pull - 0.21 * snap) * motion
-			pose.squash = 1.0 - 0.12 * takeoff_coil - (0.10 * pull + 0.13 * snap) * motion - 0.06 * settle_bounce
 		_:
 			var hop := _span(t, 0.0, 0.24)
 			pose.at = _hop(SEAT, Vector3(0.0, TOP + 0.14, 0.0), hop, 0.38 * motion)
@@ -454,7 +437,6 @@ static func pose_at(id: String, t: float, rate := STEP_HZ) -> Dictionary:
 				pose.at = _hop(Vector3(0.0, TOP + 0.14, 0.0), SEAT, _span(t, 0.86, 1.0), 0.24 * motion)
 			pose.yaw = 0.34 * sin(t * TAU) * motion
 			pose.pitch = (-0.14 * sin(_span(t, 0.24, 0.66) * PI) + 0.07 * settle_bounce) * motion
-			pose.squash = 1.0 - 0.12 * takeoff_coil - 0.06 * settle_bounce
 	return pose
 
 

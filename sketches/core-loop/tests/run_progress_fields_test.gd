@@ -21,7 +21,7 @@ const NOT_KEPT := {
 	"mitigation": "worked out from the parts",
 	"armour_share": "worked out from the parts; run_continue_warden_test takes the shell that changes it",
 	"brace_hook": "wiring", "deflect_hook": "wiring", "ward_hook": "wiring", "death_save_hook": "wiring", "defend_hook": "wiring",
-	"ride_hook": "wiring", "ride_out_hook": "wiring", "fight_scale_hook": "wiring", "fight_body_hook": "wiring", "taken_hook": "wiring", "won_hook": "wiring",
+	"ride_hook": "wiring", "ride_out_hook": "wiring", "fight_scale_hook": "wiring", "fight_body_hook": "wiring", "won_hook": "wiring",
 	"_parts_ref": "wiring", "_id_rng": "names new runs, never this one",
 	"consumable_grace_left": "seconds of cover, over long before the game is back",
 	"escape_window_left": "seconds of an escape, over with the danger it was for",
@@ -63,7 +63,7 @@ func _samples() -> Dictionary:
 		"companion": {"chassis": Companion.CHASSIS, "owned": [piece], "sockets": [piece], "escape_ready": true, "escape_spent": false},
 		"start_pick": {"options": StartPicks.draw("rivet", 9001, 0), "rerolls_left": 1, "taken": ""}, "run_tier": 1, "event_core_grants": 2, "carried_core": 1, "brew": 2, "brew_stage": 1, "core_seat": "roof",
 		"arrived_core": 1, "pick_opened": true, "_tier_closed": true, "settled": ["a_mark"], "retries_spent": {1: 1}, "extra": {"freed": ["rivet"]},
-		"tree_picks": ["a1"], "tree_allowed": 2, "tree_late_skipped": true, "_heft_class": 2, "class_rewarded": 2,
+		"tree_picks": ["a1"], "craft_turns": ["a_turn"], "tree_allowed": 2, "tree_late_skipped": true, "_heft_class": 2, "class_rewarded": 2,
 	}
 
 

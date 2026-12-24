@@ -4,7 +4,8 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
 # Menus take the mouse (playtest entry 7). Real mouse events pushed into the viewport:
-#   - hovering the title's start button lights it, and clicking it opens class select;
+#   - hovering the title's start button lights it, and clicking it starts the run;
+#   - back on the title, clicking Choose pilot opens class select;
 #   - class select shows one card per class, and clicking the second starts that class;
 #   - the death screen ignores a click in its first beat (a held fire button), then a
 #     click on retry puts the ball back in the stage;
@@ -47,8 +48,15 @@ func _process(delta: float) -> bool:
 				_hover(start)
 				var lit: bool = start != null and start.is_hovered()
 				_click(start)
-				_report("title start", lit and _game.flow.state_name() == "class_select",
+				_report("title start", lit and _game.flow.in_play(),
 					"hovered %s; after the click the flow is %s" % [lit, _game.flow.state_name()])
+				_game.flow.show_title()
+				_phase = "pilot"
+				_wait = 0
+		"pilot":
+			if _wait == 30:
+				_click(_game.screens.button_for("pilot"))
+				_report("title pilot", _game.flow.state_name() == "class_select", "after the click the flow is %s" % _game.flow.state_name())
 				_phase = "class"
 				_wait = 0
 		"class":

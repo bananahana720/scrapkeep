@@ -1,0 +1,26 @@
+shader_type spatial;
+render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
+#include "res://assets/shaders/world_surface.gdshaderinc"
+
+// The strip of shore where the still lake ends: stone that has drunk water, dark, and one thin line where the water
+// touches it. UV.x is how many metres the place lies up the bank.
+uniform sampler2D lamp_map : repeat_disable, filter_linear_mipmap;
+uniform vec4 lamp_place;
+varying vec3 place;
+
+void vertex() {
+	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	// A hair nearer to the eye, so the coarse ground far away does not swallow it.
+	POSITION = PROJECTION_MATRIX * vec4((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz * 0.996, 1.0);
+}
+
+void fragment() {
+	float up = UV.x;
+	float pixel = fwidth(up);
+	float soaked = 1.0 - smoothstep(0.25, 1.25, up + 0.7 * (world_patch(place.xz / 0.9) - 0.5));
+	float wide = max(0.05 + 0.05 * world_patch(place.xz / 0.6), pixel * 1.1);
+	float line = smoothstep(-pixel - 0.02, 0.0, up) * (1.0 - smoothstep(wide * 0.5, wide, up)) * (0.45 + 0.55 * world_patch(place.xz / 2.3));
+	float lamplight = textureLod(lamp_map, (place.xz - lamp_place.xy) * lamp_place.zw, 4.0).r;
+	ALBEDO = mix(vec3(0.0035, 0.0032, 0.0026), vec3(0.115, 0.098, 0.076) * (0.45 + 2.0 * lamplight), line);
+	ALPHA = max(soaked * step(0.0, up) * 0.62, line * 0.85);
+}
