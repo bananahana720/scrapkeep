@@ -729,6 +729,7 @@ func _game_part() -> void:
 	for _i in 3:
 		await process_frame
 	_t.check("G. the names stay while something carries the ball", showing > 0 and game.ctx.screen_busy.riding() and _named(gates).size() == showing, "%d named" % _named(gates).size())
+	game.ctx.carry.ride("test", false)
 	game.ctx.screen_busy.drop_all()
 	var trophy: bool = game.ctx.screen_busy.claim("test", game.ctx.screen_busy.Rank.VICTORY)
 	for _i in 3:

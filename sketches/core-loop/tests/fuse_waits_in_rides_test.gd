@@ -233,11 +233,11 @@ func _tube() -> void:
 		Engine.physics_ticks_per_second = hz
 		for left: float in [0.5, 3.5]:
 			await _round(stage, hz, left)
-	Engine.physics_ticks_per_second = 90
+	Engine.physics_ticks_per_second = RATES[1]
 	var told = _game.player.get("carried_by")
 	if told != null:
 		_game.player.carried_by = Callable()
-		var lost := await _ride(stage, 90, 3.5)
+		var lost := await _ride(stage, RATES[1], 3.5)
 		_t.check("PLANTED: untold, the ball loses a tenth of its hull in the tube", lost > 0.0, "%.1f of %.1f" % [lost, _game.run.max_hp])
 		_game.player.carried_by = told
 		_game.world.launch.fire(_game.player.ball_position(), Vector3(0.0, 8.0, FAST_MPS))
