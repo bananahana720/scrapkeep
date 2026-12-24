@@ -4,7 +4,7 @@ extends SceneTree
 # list, player_fx; the HUD, the flourish player and the screens join the group word_keep_clear and
 # answer keep_clear_rects(). Checks:
 #   b  the list of what must stay readable is read again when a member says so, and survives a bad member
-#   c  a node in the group around (0.70, 0.32): bowl_handoff's HONK is not visible over it
+#   c  a node in the group around (0.70, 0.32): spillway_clear's HONK is not visible over it
 #   d  a flourish word aimed at the victory title is not drawn over it
 #   e  a stamped read word then a paused tree: after 2 frames it does not show
 #   f  three damage numbers on one point: their start rects meet neither each other, nor the
@@ -58,10 +58,10 @@ func _reset() -> void:
 
 # Runs `pieces` as a row so several start in one frame (the rows' own times are fixed constants).
 func _force_row(pieces: Array, anchors := {}) -> void:
-	_fl.play("bowl_handoff", 1, {}, "short")
+	_fl.play("spillway_clear", 1, {}, "short")
 	_fl.stop_all()
 	_fl.playing = true
-	_fl.id = "bowl_handoff"
+	_fl.id = "spillway_clear"
 	_fl.short = true
 	_fl.clock = 0.0
 	_fl._pieces = pieces
@@ -147,9 +147,9 @@ func _run() -> void:
 	plate.add_to_group("word_keep_clear")
 	root.add_child(plate)
 	await _frames(2)
-	var played: bool = _fl.play("bowl_handoff", 1, {}, "short")
+	var played: bool = _fl.play("spillway_clear", 1, {}, "short")
 	_fl.advance(0.7)
-	var handoff_kinds: PackedStringArray = _fl.live_kinds()
+	var stamp_kinds: PackedStringArray = _fl.live_kinds()
 	_fl.stop_all()
 	_force_row([SHOUT])
 	_fl.advance(0.1)
@@ -158,7 +158,7 @@ func _run() -> void:
 	for w in words:
 		if w.is_visible_in_tree() and Rect2(w.position, w.size).intersects(plate.rects[0]):
 			over += 1
-	t.check("c: bowl_handoff played and its stamp shows (played %s, kinds %s)" % [played, handoff_kinds], played and "stamp" in handoff_kinds)
+	t.check("c: spillway_clear played and its stamp shows (played %s, kinds %s)" % [played, stamp_kinds], played and "stamp" in stamp_kinds)
 	t.check("c: the HONK is not visible over a member's rect (%d over it)" % over, over == 0)
 	print("c: HONK ", "dropped" if words.is_empty() else "drawn at %s" % [words[0].position])
 	plate.remove_from_group("word_keep_clear")
@@ -419,7 +419,7 @@ func _run() -> void:
 	Density.live().hold = false
 	Density.live().update(1.0, 1.0)
 	Density.live().hold = true
-	var fl_dense: bool = _fl.play("bowl_handoff", 1, {}, "short")
+	var fl_dense: bool = _fl.play("spillway_clear", 1, {}, "short")
 	_fl.advance(0.7)
 	var fw_dense: Array = _fl.live_nodes().filter(func(n): return n.name == "FlourishWord" and n.is_visible_in_tree())
 	Density.reset_for_tests()

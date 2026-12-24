@@ -136,7 +136,7 @@ func _hush() -> void:
 
 
 func busy() -> bool:
-	if fighting() or held_back():
+	if fighting() or held_back() or _flow != null and _flow.has_method("plays_out") and _flow.plays_out():
 		return true
 	for source in _sources:
 		if source.is_valid() and source.call():
@@ -197,14 +197,12 @@ func claim_note(key: String) -> bool:
 
 # Signs and labels in the world wait with the cards, and behind the boss's trophy.
 func signs_wait() -> bool:
-	return held_back() or _holder != "" and _rank == Rank.VICTORY
+	return held_back() or trophy_up()
 
 
-# A crew line: it takes an empty screen and nothing else, and no fight.
-func claim_line(key: String) -> bool:
-	if _holder == key:
-		return true
-	return _holder == "" and not fighting() and claim(key, Rank.LINE)
+# The finds' names at the gates make way for this alone: the choice is made while the water carries the ball.
+func trophy_up() -> bool:
+	return _holder != "" and _rank == Rank.VICTORY
 
 
 # Whether a claim at this rank would be given the card now.
@@ -214,6 +212,11 @@ func open_to(key: String, rank: Rank) -> bool:
 
 func holds(key: String) -> bool:
 	return _holder == key
+
+
+# Something asked for the screen lately and has not had it.
+func card_waiting() -> bool:
+	return _waiting.any(func(key): return _clock - float(_asked.get(key, -1000.0)) <= ASK_WINDOW)
 
 
 func may_show(key: String, hold := SETTLE, rank := Rank.FIND) -> bool:

@@ -154,8 +154,6 @@ func _build_tool() -> void:
 		_material.albedo_color = _base_color
 		_material.vertex_color_use_as_albedo = true
 		for part in parts:
-			if part.mesh != null and part.mesh.has_meta("bake_safe"):
-				part.mesh.remove_meta("bake_safe")
 			if part.name == "GapNetSpan":
 				continue
 			var mi := MeshInstance3D.new()

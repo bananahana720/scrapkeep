@@ -244,7 +244,7 @@ func _roll(rows: Array, slow: bool) -> void:
 			r.last = ball.shown_position()
 			if r.has("draft"):
 				ball.add_external_accel(r.draft.step(1.0 / hz, r.last, ball.body().linear_velocity, GRAVITY))
-			r.gates.step(r.last, Vector3.FORWARD)
+			r.gates.step(r.last)
 			if r.hit >= 0:
 				ball.queue_free()
 				r.gates.queue_free()

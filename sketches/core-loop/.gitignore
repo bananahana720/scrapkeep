@@ -39,10 +39,9 @@ assets/music_ace/.gdignore
 !assets/ui/signs/heads/*.import
 !assets/ui/signs/foes/*.import
 !assets/ui/signs/foes/small/*.import
+!assets/ui/signs/ways/*.import
 # The title's view of Camp: light close to the original, and distances that must never be compressed.
 !assets/ui/title/*.import
-# Signs drawn small and large need their smaller steps (mipmaps).
-!assets/ui/signs/ways/*.import
 # Local evidence (tools write here; the repo-root artifacts/local/ rule does not reach this folder).
 artifacts/local/
 .mcp/

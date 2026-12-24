@@ -7,6 +7,9 @@ const LockRows := preload("res://src/world/lock_rows.gd")
 const Director := preload("res://src/world/event_director.gd")
 const Redline := preload("res://src/combat/redline.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
+const Crane := preload("res://src/combat/rogue_fisher.gd")
+const WindupRows := preload("res://src/presentation/windup_rows.gd")
+const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const WaveCross := preload("res://src/world/wave_cross.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -55,6 +58,7 @@ func _run() -> void:
 	_stirring_and_siren(game)
 	await _kettle_drawn(game)
 	_rogue_cue(game)
+	_crane_warns(game)
 	await _whistle(game)
 	await _held_cross(game)
 	game.free()
@@ -162,7 +166,8 @@ func _stirring_and_siren(game) -> void:
 # --- the rogue's cue ----------------------------------------------------------------------
 func _rogue_cue(game) -> void:
 	game.ctx.calm = true
-	var kind: String = Rogue.ROWS.keys()[0]
+	# The gate crane has no blow that follows on another without a mark; see _crane_warns.
+	var kind := "rogue_skip"
 	var rogue = game.ctx.spawner.spawn_enemy(kind, Vector3(0, 40, 0))
 	rogue.set_physics_process(false)
 	rogue.live = func(): return true
@@ -185,6 +190,29 @@ func _rogue_cue(game) -> void:
 	_t.check("rogue: a vented window after the second attack is not the cue", rogue.state == Rogue.State.WEAK and not (rogue.has_method("cue_showing") and rogue.call("cue_showing")))
 	rogue._clear_telegraph()
 	rogue.free()
+
+
+# Each blow of the gate crane starts with its own mark, in both phases: its winch sounds from its body
+# and its lamp stands up on the mast from the same call.
+func _crane_warns(game) -> void:
+	for phase in [1, 2]:
+		for act in [Crane.Act.CAST, Crane.Act.LIFT]:
+			var crane = game.ctx.spawner.spawn_enemy("rogue_crane", Vector3(0, 40, 0))
+			crane.set_physics_process(false)
+			if phase == 2:
+				crane.enter_phase(2)
+			var told := []
+			# What presentation.gd looks up for the sound, at the moment it is told.
+			crane.attack_phase.connect(func(facts: Dictionary):
+				var cue: Dictionary = WindupRows.row(crane.kind, crane, String(facts.row))
+				told.append({"phase": facts.phase, "row": facts.row, "from_body": cue.get("heard_from_body", false),
+					"heard": SfxBank.has_recipe(cue.get("sound", "")) and WindupRows.remaining_seconds(cue, float(facts.get("progress", 0.0))) > 0.0}))
+			crane.begin_act(act)
+			_t.check("crane: phase %d, %s is announced and its lamp burns" % [phase, Crane.Act.keys()[act]],
+				told.size() == 1 and told[0].phase == crane.PHASE_WINDUP and told[0].heard and told[0].from_body and crane.lamp_burns(),
+				"%s, lamp %s" % [told, crane.lamp_burns()])
+			crane.finish_attack_cleanup()
+			crane.free()
 
 
 # --- the yard's wave whistle --------------------------------------------------------------

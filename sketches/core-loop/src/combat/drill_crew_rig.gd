@@ -4,6 +4,7 @@ const Forge := preload("res://src/combat/creature_forge.gd")
 const Geo := preload("res://src/combat/projectile.gd")
 const Kit := preload("res://src/combat/enemy_model_kit.gd")
 const Paint := preload("res://src/core/palette.gd")
+const PaintKeep := preload("res://src/core/paint_keep.gd")
 
 var _shoulders: Forge.Assembly
 var _cutters: Forge.Assembly
@@ -32,6 +33,7 @@ func _init(actor: Node3D, body: Node3D, cutters: Forge.Assembly, height: float) 
 	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	ink.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	ink.vertex_color_use_as_albedo = true
+	PaintKeep.hold(ink)
 	shade.material_override = ink
 	for index in 2:
 		shade.place(index, Transform3D(Basis.IDENTITY, Vector3(0.57 - 1.14 * index, 0.022 - height, 0.0)))
