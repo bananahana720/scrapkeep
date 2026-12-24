@@ -168,7 +168,10 @@ func _keeps_its_paint() -> void:
 	var warden: Node3D = _game.ctx.spawner.spawn_enemy("warden", _game.player.shown_position() + Vector3(0.0, 0.0, 14.0))
 	warden.collision_layer = 0
 	warden.collision_mask = 0
-	await physics_frame
+	# Its painted body takes its own colour a few frames after it stands.
+	for i in Engine.physics_ticks_per_second / 2:
+		await physics_frame
+	await process_frame
 	var rest := _paint_of(warden)
 	warden.flash()
 	# Its painted body follows the flash a frame later.

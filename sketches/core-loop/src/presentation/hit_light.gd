@@ -3,8 +3,8 @@ extends Node3D
 # glow at its heart. Nothing is drawn round the machine. A harder blow's light reaches further and is stronger.
 # One light at a time, and a new one at most three times a second. A harder blow, or one on the beat, takes over the
 # light already burning and leaves its timing alone.
-# From a shot's distance the soft light hardly shows that it hit, nor where: there a small hard mark sits on the
-# plate struck too.
+# From a shot's distance the soft light hardly shows that it hit, nor where: there sparks fly off the plate struck
+# too, hard-edged, so they read apart from the soft puff of a blow that does nothing.
 
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -24,10 +24,10 @@ const ROWS := [
 ]
 const PEAK_ALPHA := 0.85
 ## A place struck further from the ball than this gets the mark: its width on the plate, and the least share of
-## the screen's height it is ever drawn with (13 of 720 pixels).
+## the screen's height it is ever drawn with (36 of 720 pixels).
 const MARK_FAR_M := 6.0
-const MARK_M := 0.45
-const MARK_LEAST := 0.018
+const MARK_M := 1.1
+const MARK_LEAST := 0.05
 const BALL_CLEAR_M := Tuning.RADIUS * 1.32
 
 const _MARK_SHADER := """
@@ -35,8 +35,8 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, shadows_disabled;
 uniform vec4 tint : source_color = vec4(1.0);
 uniform float alpha = 1.0;
-uniform float size_m = 0.45;
-uniform float least = 0.018;
+uniform float size_m = 1.1;
+uniform float least = 0.05;
 uniform float pull = 3.0;
 uniform vec3 ball_world = vec3(0.0, -1000000.0, 0.0);
 uniform float ball_m = 1.32;
@@ -60,12 +60,25 @@ void vertex() {
 	POSITION = PROJECTION_MATRIX * vec4((centre + vec3(VERTEX.xy * 2.0 * half_m, 0.0)) * near, 1.0);
 }
 
+// Five streaks of unlike length at unlike angles: sparks, not a drawn star.
+const vec2 STREAK[5] = vec2[](vec2(0.35, 1.0), vec2(1.45, 0.68), vec2(2.55, 0.94), vec2(3.85, 0.6), vec2(5.3, 0.82));
+
 void fragment() {
-	float r = length(UV * 2.0 - 1.0);
-	if (r > 1.0) {
+	vec2 p = UV * 2.0 - 1.0;
+	float r = length(p);
+	bool lit = r < 0.3;
+	// The streaks leave the core as the mark fades.
+	float fly = 0.5 * (1.0 - alpha);
+	for (int i = 0; i < 5; i++) {
+		vec2 along = vec2(cos(STREAK[i].x), sin(STREAK[i].x));
+		float at = dot(p, along);
+		float side = abs(p.x * along.y - p.y * along.x);
+		lit = lit || (at > fly && at < STREAK[i].y && side < 0.03 + 0.14 * (1.0 - at / STREAK[i].y));
+	}
+	if (!lit) {
 		discard;
 	}
-	ALBEDO = tint.rgb * (r < 0.62 ? 2.2 : 1.0);
+	ALBEDO = tint.rgb * (r < 0.45 ? 2.2 : 1.3);
 	ALPHA = alpha;
 }
 """
