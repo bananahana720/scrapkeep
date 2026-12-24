@@ -51,9 +51,9 @@ const W3_DRUMS := {"pack": "boss_mind", "clip": "build", "stem": "drums", "volum
 const W3_TUNE := {"pack": "roam_highdraft", "clip": "calm", "stem": "other", "volume_db": 6.0, "lowpass_hz": null, "swell": [-12.0, 0.0, 0.0, 1.5], "open_hz": 900.0, "open_bars": 2.0}
 # After the fall the same tune lies under the relief, 4 to 5 dB under the level the park is rolled at, over four even
 # bars. Each lifts its quiet end, World 2's most, so the bed never sinks into a hole before the tune is back.
-const W1_BED := {"pack": "roam_spillway", "clip": "travel", "stem": "other", "volume_db": -7.7, "lowpass_hz": null, "start_bar": 4.0, "swell": [0.0, 1.0, 1.5, 0.5], "open_hz": 1800.0, "open_bars": 1.0}
-const W2_BED := {"pack": "roam_dig", "clip": "travel", "stem": "other", "volume_db": -9.5, "lowpass_hz": null, "start_bar": 0.0, "swell": [0.0, 4.0, 2.0, 1.0], "open_hz": 1800.0, "open_bars": 1.0}
-const W3_BED := {"pack": "roam_highdraft", "clip": "travel", "stem": "other", "volume_db": -10.4, "lowpass_hz": null, "start_bar": 12.0, "swell": [0.0, 1.0, 3.0, 1.0], "open_hz": 1800.0, "open_bars": 1.0}
+const W1_BED := {"pack": "roam_spillway", "clip": "travel", "stem": "other", "volume_db": -7.7, "lowpass_hz": null, "start_bar": 4.0, "swell": [0.0, 1.0, 1.5, 0.5]}
+const W2_BED := {"pack": "roam_dig", "clip": "travel", "stem": "other", "volume_db": -9.5, "lowpass_hz": null, "start_bar": 0.0, "swell": [0.0, 4.0, 2.0, 1.0]}
+const W3_BED := {"pack": "roam_highdraft", "clip": "travel", "stem": "other", "volume_db": -10.4, "lowpass_hz": null, "start_bar": 12.0, "swell": [0.0, 1.0, 3.0, 1.0]}
 const DROP_HIT := {"pack": "mind", "clip": "pivot", "stem": "drums", "volume_db": 6.0, "lowpass_hz": null, "on_entry": true, "swell": [0.0, SILENT_DB, 0.25, 0.5]}
 # The flume's own drop is written without a bass, so the bass of its bars before the drop plays on through it.
 const FLUME_BASS := {"pack": "cable_reach", "clip": "open", "stem": "bass", "volume_db": 4.0, "lowpass_hz": null}
@@ -101,6 +101,11 @@ const ROWS := {
 		"fill": {"pack": "boss_brindle", "clip": "pivot", "stem": "drums", "volume_db": -1.0, "lowpass_hz": null, "end_bar": 0.5},
 	},
 }
+
+# A hard blow of the ball takes a phase off the Warden: it stands alone, the band is silent, and the drop
+# comes on the first beat this long after it. A half bar could put it on the warning a Warden gives 1.5 s after the
+# blow. The blow that beats the Warden is not one of these.
+const PHASE_RETURN := {"wait_s": 0.6, "per_bar": 4}
 
 # A test's rows, in place of ROWS.
 static var stand_in := {}
