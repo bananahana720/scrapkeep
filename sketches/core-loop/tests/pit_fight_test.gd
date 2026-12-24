@@ -52,6 +52,7 @@ const CREW_OUT := 85.0
 # A ball far out, and one that stands near the hoist and beside its ramps.
 const FAR := 160.0
 const NEAR := 30.0
+const SEEN := 125.0
 const KEPT := 0.9
 const SLOWEST_OUT := 15.0
 
@@ -277,10 +278,9 @@ func _wakes() -> void:
 	locks.lock_state = "fighting"
 	var crew: Array = locks.crew_alive()
 	var before := crew.map(func(e): return Vector2(e.global_position.x - rig.global_position.x, e.global_position.z - rig.global_position.z).length())
-	# Up the other ramp, clear of the crew.
-	var up: Vector3 = rig.global_position + rig.bearings[1] * Rig.FLARE_FROM
+	var up: Vector3 = rig.global_position + out * Rig.FLARE_FROM
 	up.y = rig.ground.height(up.x, up.z) + 1.05
-	player.reset_to(up, -rig.bearings[1] * SPEEDS[0])
+	player.reset_to(up, -out * SPEEDS[0])
 	for i in 4:
 		await physics_frame
 	t.check("the Warden wakes when the job is first said",
@@ -288,6 +288,10 @@ func _wakes() -> void:
 		"asleep before %s, awake %s, job %s" % [asleep, game.flow.engaged(), pit.job(warden)])
 	t.check("the crew stands down and is still there", not crew.is_empty() and not locks.yard_ahead() and locks.leaving().size() == crew.size(),
 		"%d landed, %d leaving, lock %s" % [crew.size(), locks.leaving().size(), locks.lock_state])
+	# From where the crew stays in sight.
+	var seen: Vector3 = rig.global_position + out * SEEN
+	seen.y = game.ctx.terrain.height(seen.x, seen.z) + 1.05
+	player.reset_to(seen)
 	for i in 2 * Engine.physics_ticks_per_second:
 		await physics_frame
 	var gained := []

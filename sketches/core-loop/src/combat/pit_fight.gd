@@ -58,6 +58,8 @@ const RAISED_FROM := 1.0
 const REFUSE_EVERY := 2.0
 # Shots at the sleeping Warden are answered no oftener than this.
 const ASLEEP_EVERY := 5.0
+# A ball that comes to his cage slower than this has only rolled down the dish: it stood near and wants nothing of him.
+const RAM_SPEED := 8.0
 # One pass has one answer, however often the ball bounces on the skip. Only one that counts still comes after it.
 const ONE_PASS := 1.5
 const RAM := "ram"
@@ -146,8 +148,11 @@ func step(warden, delta: float) -> void:
 	_show_height(warden)
 	var target = warden.target
 	var away := Vector2(target.ball_position().x - rig.global_position.x, target.ball_position().z - rig.global_position.z).length()
-	if not _awake and (_engaged(warden) or _woken_before(warden) or meant(warden)):
-		wake(warden)
+	if not _awake:
+		if _engaged(warden) or _woken_before(warden) or meant(warden):
+			wake(warden)
+		elif rig.in_cage(target.ball_position()):
+			_sleep_on(warden)
 	# The fight is on from the moment the job is first said, so no other job arrives in the middle of it.
 	if _awake:
 		_open_fight(warden)
@@ -188,11 +193,12 @@ func _woken_before(warden) -> bool:
 	return warden.fleet != null and warden.fleet.ctx.get("given") != null and warden.fleet.ctx.given.taken(WOKEN)
 
 
-# Whether the ball goes to him on purpose: up a ramp, onto a skip or in between the bars of his cage. A ball that rolls
-# by over the floor, past the tower or under it, wants nothing of him, however near it comes.
+# Whether the ball goes to him on purpose: up a ramp, onto a skip or with a will in between the bars of his cage. A ball
+# that rolls by over the floor, past the tower or under it, wants nothing of him, however near it comes.
 func meant(warden) -> bool:
 	var ball: Vector3 = warden.target.ball_position()
-	return rig.climbs(ball, warden.target.body().linear_velocity) or rig.in_cage(ball) \
+	var velocity: Vector3 = warden.target.body().linear_velocity
+	return rig.climbs(ball, velocity) or (rig.in_cage(ball) and velocity.length() >= RAM_SPEED) \
 		or range(rig.skips.size()).any(func(i: int) -> bool: return rig.touches(i, ball))
 
 
@@ -400,7 +406,7 @@ func _judge_try(warden, delta: float) -> void:
 		_tried = {}
 
 
-# A shot does nothing to him while he sleeps. His cage shakes it off, and the arrow over the nearer skip says where to go.
+# A shot or a push does nothing to him while he sleeps. His cage shakes it off, and the arrow over the nearer skip says where to go.
 func _sleep_on(warden) -> void:
 	if _held(warden) or _since_refused < ASLEEP_EVERY:
 		return
