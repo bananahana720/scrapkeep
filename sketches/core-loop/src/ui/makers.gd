@@ -2,7 +2,7 @@ extends RefCounted
 
 # What the four makers build their signs from: the lit pieces tools/makers/bake_pieces.py renders, their type
 # and their inks. Every panel outside the rolling display is put together here, so a sign tells who made it.
-#   workshop  rubbed card, wood type, rivets        shop     riveted oxide ledger plate, brass tag
+#   workshop  rubbed card, wood type, one spot ink   shop     riveted blued steel, brass tag
 #   company   green enamel under glass, dead true   camp     split flaps, punched time cards
 
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
@@ -23,6 +23,9 @@ const PIECES := {
 	"glass": {"corner": 34.0, "pad": PAD}, "plate": {"corner": 26.0, "pad": PAD},
 	"switch": {"corner": 26.0, "pad": PAD}, "board": {"corner": 40.0, "pad": PAD},
 	"arrow": {"corner": 0.0, "pad": PAD}, "name": {"corner": 0.0, "pad": PAD}, "post": {"corner": 0.0, "pad": 0.0},
+	"plate_b": {"corner": 26.0, "pad": PAD}, "plate_c": {"corner": 26.0, "pad": PAD},
+	"lamp": {"corner": 0.0, "pad": PAD}, "shade": {"corner": 0.0, "pad": PAD},
+	"clip": {"corner": 0.0, "pad": PAD}, "nail": {"corner": 0.0, "pad": PAD},
 }
 
 # 720 lines show 0.8 of a panel pixel, so 19 here is the 15 px that a caption never goes below.
@@ -33,8 +36,19 @@ const NUMBER := 84
 
 const PRINT := Color("241a14")
 const PRINT_SOFT := Color("4a382a")
-const PRINT_RED := Color("8a2a18")
-const STAMP := Color("7a1f14")
+# Stamp pads and grease pencils. Red stands for danger alone, amber for the goal.
+const STAMP := Color("37306b")
+# The same stamp where it lands on dark steel.
+const STAMP_PAINT := Color("d9d3f2")
+const PENCIL := Color("2b2f52")
+# A poster's one spot ink says what the part belongs to, and so does the shape that is printed in it.
+const FAMILIES := {
+	"weapon": {"ink": Color("2c4488"), "shape": "square"},
+	"movement": {"ink": Color("3c6b2c"), "shape": "arrow"},
+	"special": {"ink": Color("6b3276"), "shape": "diamond"},
+	"smash": {"ink": Color("6d431d"), "shape": "hexagon"},
+	"line": {"ink": Color("44525f"), "shape": "circle"},
+}
 const FLAP_INK := Color("f3ead3")
 const LAMP := Color("ffb347")
 const FOCUS := Color("fff3d6")
@@ -45,7 +59,7 @@ const COMPANY_PATH := "res://assets/fonts/IBMPlexSans-SemiBold.ttf"
 const INK_SHADER := preload("res://assets/ui/makers/ink.gdshader")
 
 # Which drawing of a panel stands: "" is the old one. Set by --makers-title= and --makers-cards= for comparing.
-static var title := "flaps"
+static var title := "post"
 static var cards := "poster"
 static var pages := "made"
 
@@ -64,7 +78,7 @@ static func reset_for_tests() -> void:
 	_pictures.clear()
 	_parts.clear()
 	_inks.clear()
-	title = "flaps"
+	title = "post"
 	cards = "poster"
 	pages = "made"
 
@@ -136,6 +150,10 @@ static func dress_box(box: StyleBoxTexture, piece: String) -> bool:
 	return true
 
 
+static func family(id: String) -> Dictionary:
+	return FAMILIES.get(id, FAMILIES.line)
+
+
 static func baseline(font: Font, px: int, middle: float) -> float:
 	return middle + (font.get_ascent(px) - font.get_descent(px)) * 0.5
 
@@ -194,12 +212,22 @@ static func paint_words(canvas: CanvasItem, font: Font, at: Vector2, words: Stri
 
 
 # Uneven ink for a node of its own: a stamp ("wear" near 0.5) or a print on card (0.2).
-static func ink(wear: float, tone := Color(0, 0, 0, 0), block := Vector2.ZERO) -> ShaderMaterial:
-	var key := [wear, tone, block]
+static func ink(wear: float, block := Vector2.ZERO) -> ShaderMaterial:
+	return _ink(wear, block, false, Color.BLACK)
+
+
+# A mark cut into wood and printed in one ink.
+static func woodcut(tone: Color) -> ShaderMaterial:
+	return _ink(0.16, Vector2.ZERO, true, tone)
+
+
+static func _ink(wear: float, block: Vector2, cut: bool, tone: Color) -> ShaderMaterial:
+	var key := [wear, block, cut, tone]
 	if not _inks.has(key):
 		var mat := ShaderMaterial.new()
 		mat.shader = INK_SHADER
 		mat.set_shader_parameter("wear", wear)
+		mat.set_shader_parameter("cut", cut)
 		mat.set_shader_parameter("tone", tone)
 		mat.set_shader_parameter("block", block)
 		_inks[key] = mat

@@ -31,6 +31,7 @@ const TAKEN_TOAST := "%s taken"
 
 var depth := 0
 var _veil: Control
+var _line: _Line
 var _column: VBoxContainer
 var _arrival := KitArrival.new()
 var _dealing: Array = []
@@ -60,11 +61,8 @@ class _Backdrop:
 
 	func _draw() -> void:
 		if Makers.cards != "":
-			# The place stays in sight, only darker: the cards are the lit thing in it.
-			draw_rect(Rect2(Vector2.ZERO, size), Color(0.035, 0.026, 0.022, 0.70))
-			if glow_tex != null:
-				var pool := Vector2(size.x * 1.1, size.y * 1.3)
-				draw_texture_rect(glow_tex, Rect2(size * Vector2(0.5, 0.42) - pool * 0.5, pool), false, Color(Makers.LAMP, 0.20))
+			# The place stays in sight: evening falls over it, and one lamp burns over the line.
+			draw_rect(Rect2(Vector2.ZERO, size), Color(0.040, 0.030, 0.045, 0.46))
 			return
 		# Warm workshop shade letting the sunlit canyon read through around the edges.
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.06, 0.075, 0.085, 0.78))
@@ -111,6 +109,50 @@ class _Backdrop:
 		]), Color(Palette.SODIUM, 0.16))
 
 
+# The line the posters hang from, and the lamp over it.
+class _Line:
+	extends Control
+
+	const SHADE := Vector2(168.0, 94.0)
+	const SAG := 16.0
+
+	var hung: Callable
+	var glow_tex: Texture2D
+
+	func _process(_delta: float) -> void:
+		if is_visible_in_tree():
+			queue_redraw()
+
+	func _draw() -> void:
+		if Makers.cards == "":
+			return
+		var tops: Array = hung.call()
+		if tops.is_empty():
+			return
+		var middle := size.x * 0.5
+		var lamp := Vector2(middle, maxf(40.0, tops[0].y - 104.0))
+		if glow_tex != null:
+			var pool := Vector2(size.x * 0.86, size.y * 1.15)
+			draw_texture_rect(glow_tex, Rect2(lamp + Vector2(-pool.x * 0.5, 20.0 - pool.y * 0.36), pool), false, Color(Makers.LAMP, 0.34))
+		draw_line(Vector2(middle, 0.0), lamp, Color("15110e"), 4.0, true)
+		var rope := PackedVector2Array([Vector2(-10.0, tops[0].y - 54.0)])
+		for i in tops.size():
+			var next: Vector2 = tops[i]
+			var last := rope[-1]
+			for step in range(1, 9):
+				var t := step / 8.0
+				rope.append(last.lerp(next, t) + Vector2(0.0, SAG * 4.0 * t * (1.0 - t)))
+		var end := Vector2(size.x + 10.0, tops[-1].y - 54.0)
+		var from := rope[-1]
+		for step in range(1, 9):
+			var t := step / 8.0
+			rope.append(from.lerp(end, t) + Vector2(0.0, SAG * 4.0 * t * (1.0 - t)))
+		draw_polyline(rope * Transform2D(0.0, Vector2(0.0, -3.0)), Color(0.0, 0.0, 0.0, 0.45), 7.0, true)
+		draw_polyline(rope, Color("5a4630"), 6.0, true)
+		draw_polyline(rope * Transform2D(0.0, Vector2(0.0, 1.4)), Color("a98a5c"), 2.0, true)
+		Makers.draw(self, "shade", Rect2(lamp - Vector2(SHADE.x * 0.5, SHADE.y * 0.55), SHADE))
+
+
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -120,6 +162,11 @@ func _init() -> void:
 	_veil.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_veil)
+	_line = _Line.new()
+	_line.hung = _clip_points
+	_line.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_line)
 	_column = VBoxContainer.new()
 	_column.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_column.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -158,6 +205,8 @@ func _init() -> void:
 	_later.mouse_entered.connect(func():
 		if not _later.disabled:
 			_later.grab_focus())
+	if Makers.cards != "":
+		_later.made_of("tag")
 	_foot.add_child(_later)
 	add_child(_transfer)
 
@@ -190,6 +239,19 @@ func _process(delta: float) -> void:
 
 func is_open() -> bool:
 	return _open
+
+
+# Where the clips bite, from left to right, in this control's own space.
+func _clip_points() -> Array:
+	var out := []
+	var mine := get_global_transform().affine_inverse()
+	for card in cards():
+		if card.get("hang") == null or card.size.x <= 1.0:
+			continue
+		var seat: Transform2D = mine * card.get_global_transform()
+		for x: float in [TreeCard.JobCard.CLIP_IN, card.size.x - TreeCard.JobCard.CLIP_IN]:
+			out.append(seat * (Vector2(x, -18.0) + Vector2(card.hang.x, card.hang.y)))
+	return out
 
 
 func prize() -> KitArrival:
@@ -436,6 +498,8 @@ func _play_in(list: Array) -> void:
 		_veil.anchor = _arrival.origin
 		_veil.glow_tex = load("res://assets/ui/kit_glow.svg")
 		_veil.queue_redraw()
+		_line.glow_tex = _veil.glow_tex
+		_line.modulate.a = 1.0
 	set_process_input(_arrival.opening())
 	_deal(0.0)
 
@@ -456,6 +520,9 @@ func _deal(delta: float) -> void:
 	_veil.modulate.a = lerpf(0.28, 1.0, smoothstep(0.0, KitArrival.SPLIT, _arrival.elapsed))
 	var t := _arrival.spread()
 	_foot.modulate.a = smoothstep(0.28, 1.0, t)
+	if Makers.cards != "":
+		_let_down(_arrival.elapsed / KitArrival.SETTLE)
+		return
 	for i in _dealing.size():
 		var card: Control = _dealing[i]
 		# Stagger reveal slightly so cards fan out in crisp sequence while staying anchored on the seam.
@@ -472,6 +539,20 @@ func _deal(delta: float) -> void:
 		var spread := 1.0 - pow(1.0 - local_t, 3.0) + 0.06 * sin(local_t * PI)
 		card.scale = Vector2(0.12, 0.32).lerp(Vector2.ONE, spread)
 		card.rotation = signf(hinge) * 0.13 * (1.0 - spread)
+	if not _arrival.opening():
+		_dealing = []
+		set_process_input(false)
+
+
+# The line comes down with its posters, passes its place a little and swings out.
+func _let_down(t: float) -> void:
+	for i in _dealing.size():
+		var card = _dealing[i]
+		card.modulate.a = 1.0
+		var u := clampf(t * 1.12 - i * 0.12, 0.0, 1.0)
+		var back := 1.0 + 2.2 * pow(u - 1.0, 3.0) + 1.2 * pow(u - 1.0, 2.0)
+		var swing := 0.05 * sin(u * 9.0 + i) * (1.0 - u)
+		card.hang = Vector3.ZERO if t >= 1.0 else Vector3(0.0, -(card.size.y + 260.0) * (1.0 - back), swing)
 	if not _arrival.opening():
 		_dealing = []
 		set_process_input(false)
@@ -513,13 +594,20 @@ func _play_out(chosen_index: int) -> void:
 		if i == chosen_index:
 			if not UiTokens.reduced_motion:
 				_send_to_bar(card)
+				if Makers.cards != "":
+					_tween.tween_method(card.tear, 0.0, 1.0, FADE_OUT * 1.45)
+					continue
 			var pop := 1.0 if UiTokens.reduced_motion else POP
 			_tween.tween_property(card, "scale", Vector2.ONE * pop, FADE_OUT * 0.45).set_trans(UiTokens.hand(UiTokens.Hand.KEEPER).trans).set_ease(Tween.EASE_OUT)
 			var dissolve := FADE_OUT if UiTokens.reduced_motion else 0.085
 			_tween.tween_property(card, "modulate:a", 0.0, dissolve).set_delay(FADE_OUT * 0.45).set_ease(Tween.EASE_IN)
 		else:
+			if Makers.cards != "" and not UiTokens.reduced_motion:
+				_tween.tween_property(card, "hang", Vector3(0.0, -card.size.y - 260.0, 0.10), FADE_OUT * 1.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+				continue
 			_tween.tween_property(card, "modulate:a", 0.0, FADE_OUT).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	_tween.tween_property(_veil, "modulate:a", 0.0, FADE_OUT * 1.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	_tween.tween_property(_line, "modulate:a", 0.0, FADE_OUT * 1.45).set_ease(Tween.EASE_IN)
 	_tween.tween_property(_arrival, "modulate:a", 0.0, FADE_OUT).set_ease(Tween.EASE_IN)
 	_tween.tween_property(_foot, "modulate:a", 0.0, FADE_OUT).set_ease(Tween.EASE_IN)
 	_tween.chain().tween_callback(func():

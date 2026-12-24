@@ -6,6 +6,7 @@
   uv run tools/makers/pack_pieces.py BAKE_DIR sketches/core-loop/assets/ui/makers
 """
 
+import json
 import sys
 from pathlib import Path
 
@@ -31,3 +32,12 @@ for path in sorted(Path(sys.argv[1]).glob("*.png")):
         half = out.resize((out.width // 2, out.height // 2), Image.LANCZOS)
         half.save(Path(sys.argv[2]) / (path.stem + "_box.webp"), quality=92, method=6, exact=False)
     print(path.stem, out.size)
+
+ART = Path(sys.argv[2]).resolve()
+if ART.name == "makers":
+    rows = [{
+        "id": "makers_" + f.name, "path": "res://assets/ui/makers/" + f.name, "class": "texture", "ships": True,
+        "loader": "res://src/ui/makers.gd",
+        "provenance": {"recipe": "tools/makers/bake_pieces.py, tools/makers/pack_pieces.py", "note": "A lit piece the signs, cards and pages are put together from"},
+    } for f in sorted(ART.glob("*.webp"))]
+    (ART.parents[1] / "registry.d" / "makers.json").write_text(json.dumps({"assets": rows}, indent=2) + "\n")

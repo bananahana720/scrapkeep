@@ -450,7 +450,10 @@ func _refuse(hook: Hook) -> void:
 func ahead() -> Dictionary:
 	if not is_instance_valid(_ahead) or not _ahead.open or not _ahead.visible:
 		return {}
-	return {"row": _ahead.row}.merged(_deal(_rack_of(_ahead), _ahead)).merged(_name_points(_rack_of(_ahead), _ahead))
+	var rack := _rack_of(_ahead)
+	var deal := _deal(rack, _ahead)
+	deal["covered"] = ctx.run.cogs >= int(deal["price"])
+	return {"row": _ahead.row}.merged(deal).merged(_name_points(rack, _ahead))
 
 
 # On the beam, and right under the price lights.

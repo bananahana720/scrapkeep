@@ -1,9 +1,11 @@
 extends Control
 
-# The title's menu as a thing that stands in Camp: a split-flap board on two pipes ("flaps"), or plates and a
-# lamp arrow on one post ("post"). The choices stay the screen's own buttons; this draws what carries them
+# The title's menu as a thing that stands in Camp: plates nailed to one post, with a lamp arrow that moves to
+# the chosen one ("post"), or a split-flap board on two pipes ("flaps"). The choices stay the screen's own buttons; this draws what carries them
 # and dresses each button as its row.
 
+const FlashGuard := preload("res://src/core/flash_guard.gd")
+const GLOW := preload("res://assets/ui/kit_glow.svg")
 const Makers := preload("res://src/ui/makers.gd")
 const Flaps := preload("res://src/ui/flaps.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
@@ -22,6 +24,21 @@ const PLAY_CELLS := 8
 const ROW_CELLS := 12
 const FRAME := 30.0
 # Evening light from the lamp over the ball: what stands in Camp takes its warmth.
+# Signs collected over the years: another tin, another length, never quite level.
+const PLAY_W := 416.0
+const PLATES := [
+	{"piece": "plate", "width": 416.0, "tilt": 0.5}, {"piece": "plate_c", "width": 372.0, "tilt": -0.9},
+	{"piece": "plate_b", "width": 398.0, "tilt": 0.6}, {"piece": "plate", "width": 350.0, "tilt": 1.1},
+	{"piece": "plate_c", "width": 410.0, "tilt": -0.5}, {"piece": "plate_b", "width": 362.0, "tilt": -1.2},
+	{"piece": "plate", "width": 384.0, "tilt": 0.8},
+]
+const POST_PLAY_H := 66.0
+const POST_ROW_GAP := 11
+const ARROW := Vector2(560.0, 136.0)
+const ARROW_S := 0.16
+const LAMPS := 42
+const WEAK_LAMP := 11
+const RUN_S := 1.5
 const DUSK := Color(1.0, 0.83, 0.68)
 
 var _rows: Array[Button] = []
@@ -47,8 +64,34 @@ static func fit(column: VBoxContainer, title: Control) -> void:
 	column.add_theme_constant_override("separation", int(FRAME) + 14)
 
 
+# The lamps along the arrow's edge, from its middle in parts of its size.
+static func lamp_line() -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var w := ARROW.x
+	var h := ARROW.y
+	var tip := h * 0.62
+	var line := [Vector2(-w * 0.5, -h * 0.32), Vector2(w * 0.5 - tip, -h * 0.32), Vector2(w * 0.5 - tip, -h * 0.5), Vector2(w * 0.5, 0.0),
+		Vector2(w * 0.5 - tip, h * 0.5), Vector2(w * 0.5 - tip, h * 0.32), Vector2(-w * 0.5, h * 0.32)]
+	var around := 0.0
+	for i in line.size():
+		around += line[i].distance_to(line[(i + 1) % line.size()])
+	var pitch := around / LAMPS
+	var ahead := pitch * 0.5
+	for i in line.size():
+		var a: Vector2 = line[i]
+		var b: Vector2 = line[(i + 1) % line.size()]
+		var length := a.distance_to(b)
+		while ahead < length and out.size() < LAMPS:
+			var at := a.lerp(b, ahead / length)
+			out.append(Vector2(at.x * (1.0 - 19.0 / w) - (5.0 if at.x > w * 0.3 else 0.0), at.y * (1.0 - 19.0 / h)) / ARROW)
+			ahead += pitch
+		ahead -= length
+	return out
+
+
 static func dress(button: Button, primary: bool) -> void:
 	var row := Row.new(button, primary)
+	row.lamps = lamp_line()
 	button.set_meta(&"sign_row", row)
 	button.add_child(row)
 
@@ -90,7 +133,10 @@ func _draw() -> void:
 		_draw_board(body)
 	if _note != null and _note.visible and _note.text != "":
 		var paper := get_global_transform().affine_inverse() * _note.get_global_rect()
-		Makers.draw(self, "note", paper.grow_individual(20.0, 12.0, 20.0, 12.0))
+		var sheet := paper.grow_individual(20.0, 14.0, 20.0, 12.0)
+		Makers.draw(self, "note", sheet)
+		if Makers.title == "post":
+			Makers.draw(self, "nail", Rect2(sheet.get_center().x - 6.0, sheet.position.y + 3.0, 12.0, 12.0))
 
 
 func _draw_board(body: Rect2) -> void:
@@ -122,6 +168,11 @@ class Row extends Control:
 	var _said := ""
 	var _lit := false
 	var _down := 0.0
+	var _since := 9.0
+	var _arrow := 0.0
+	var _arrow_off := 0.0
+	var _clock := 0.0
+	var lamps: PackedVector2Array
 
 	func _init(button: Button, first: bool) -> void:
 		host = button
@@ -130,7 +181,7 @@ class Row extends Control:
 		mouse_filter = MOUSE_FILTER_IGNORE
 		set_anchors_preset(PRESET_FULL_RECT)
 		_line = Flaps.new(PLAY_CELLS if first else ROW_CELLS)
-		host.custom_minimum_size = Vector2(WIDTH, PLAY_H if first else ROW_H)
+		host.custom_minimum_size = Vector2(WIDTH, (POST_PLAY_H if Makers.title == "post" else PLAY_H) if first else ROW_H)
 		host.mouse_entered.connect(func():
 			if not host.disabled:
 				host.grab_focus())
@@ -149,6 +200,10 @@ class Row extends Control:
 			return
 		var lit := (host.has_focus() or host.is_hovered()) and not host.disabled
 		var moved := lit != _lit
+		_since = 0.0 if lit and not _lit else _since + delta
+		moved = moved or (lit and _since < 1.4 and not UiTokens.reduced_motion)
+		if Makers.title == "post":
+			moved = _move_arrow(lit, delta) or moved
 		_lit = lit
 		if host.text != _said:
 			_said = host.text
@@ -162,6 +217,36 @@ class Row extends Control:
 		_down = maxf(0.0, _down - delta * 6.0)
 		if moved:
 			queue_redraw()
+
+	# One arrow for the whole post: it slides from the plate it stood on to the one that is chosen now, and stays
+	# at the last one while nothing is.
+	func _move_arrow(lit: bool, delta: float) -> bool:
+		var post := host.get_parent()
+		if lit or (primary and not is_instance_valid(post.get_meta(&"arrow_row", null))):
+			var last = post.get_meta(&"arrow_row", null)
+			if last != self and is_instance_valid(last):
+				last.let_go()
+			post.set_meta(&"arrow_row", self)
+		var here: bool = post.get_meta(&"arrow_row", null) == self
+		z_index = 1 if here else 0
+		host.z_index = z_index
+		if not here:
+			return false
+		var home := host.position.y + size.y * 0.5
+		var was: float = post.get_meta(&"arrow_y", home)
+		var now := home if UiTokens.reduced_motion else lerpf(home, was, exp(-delta / ARROW_S * 3.0))
+		if absf(now - home) < 0.3:
+			now = home
+		post.set_meta(&"arrow_y", now)
+		_arrow_off = now - home
+		var first := _arrow == 0.0
+		_arrow = 1.0
+		_clock += delta
+		return first or was != now or not (UiTokens.reduced_motion or FlashGuard.on)
+
+	func let_go() -> void:
+		_arrow = 0.0
+		queue_redraw()
 
 	func _draw() -> void:
 		if Makers.title == "post":
@@ -181,40 +266,44 @@ class Row extends Control:
 			Makers.draw_focus(self, Rect2(Vector2.ZERO, size).grow(-2.0), 6.0, _lift)
 
 	func _plate() -> void:
-		var tilt := 0.0 if UiTokens.reduced_motion else deg_to_rad([0.7, -0.5, 0.35, -0.9, 0.5, -0.3, 0.8][host.get_index() % 7]) * (1.0 - _lift)
-		var push := Vector2(14.0 * _lift, 0.0)
-		draw_set_transform(push, tilt, Vector2.ONE)
-		var light := lerpf(0.80, 1.08, _lift)
+		var light := lerpf(0.86, 1.08, _lift)
+		var mine: Dictionary = PLATES[host.get_index() % PLATES.size()]
+		var body := Rect2(0.0, 0.0, PLAY_W if primary else mine.width, size.y)
+		if _arrow > 0.0:
+			var tall := minf(ARROW.y, size.y + 66.0)
+			_draw_arrow(Rect2(-22.0, (size.y - tall) * 0.5 + _arrow_off, ARROW.x, tall))
+		var nail := Vector2(body.size.x * 0.5, 8.0)
+		var turn: float = 0.0 if UiTokens.reduced_motion else deg_to_rad(mine.tilt) * (1.0 - _lift) + _swing()
+		draw_set_transform_matrix(Transform2D(turn, nail) * Transform2D(0.0, -nail))
 		var tone := Color(light * 1.04, light * 0.90, light * 0.74)
+		Makers.draw(self, mine.piece, body, tone)
+		Makers.draw(self, "nail", Rect2(nail - Vector2(6.0, 6.0), Vector2(12.0, 12.0)), tone)
 		var font := Makers.poster_face()
-		if primary:
-			Makers.draw(self, "arrow", Rect2(-10.0, -14.0, size.x, size.y + 34.0), Color(light + 0.1, light + 0.1, light + 0.1))
-			if _lift > 0.0:
-				_outline_arrow(Rect2(-10.0, -14.0, size.x, size.y + 34.0))
-			_key(Vector2(62.0, size.y * 0.5 + 3.0), 32.0, light)
-			var big := Makers.fit(font, host.text, 250.0, 50)
-			Makers.print_words(self, font, Vector2(120.0, Makers.baseline(font, big, size.y * 0.5 + 3.0)), host.text, big, Makers.PRINT)
-		else:
-			var body := Rect2(0.0, 0.0, 380.0, size.y)
-			Makers.draw(self, "plate", body, tone)
-			_key(Vector2(58.0, size.y * 0.5), 26.0, light)
-			var px := Makers.fit(font, host.text, 250.0, 25)
-			Makers.print_words(self, font, Vector2(110.0, Makers.baseline(font, px, size.y * 0.5)), host.text, px, Makers.PRINT)
-			if _lift > 0.0:
-				Makers.draw_focus(self, body, 7.0, _lift)
-		draw_set_transform(Vector2.ZERO)
+		_key(Vector2(54.0, size.y * 0.5), 32.0 if primary else 26.0, light)
+		var px := Makers.fit(font, host.text, body.size.x - 124.0, 42 if primary else 25)
+		Makers.print_words(self, font, Vector2(104.0, Makers.baseline(font, px, size.y * 0.5 + 1.0)), host.text, px, Makers.PRINT)
+		if _lift > 0.0:
+			Makers.draw_focus(self, body.grow(-3.0), 6.0, _lift)
+		draw_set_transform_matrix(Transform2D.IDENTITY)
 
-	func _outline_arrow(body: Rect2) -> void:
-		var tip := body.size.y * 0.62
-		var neck := body.end.x - tip
-		var middle := body.get_center().y
-		var half := body.size.y * 0.32
-		var line := PackedVector2Array([Vector2(body.position.x, middle - half), Vector2(neck, middle - half), Vector2(neck, body.position.y),
-			Vector2(body.end.x, middle), Vector2(neck, body.end.y), Vector2(neck, middle + half), Vector2(body.position.x, middle + half)])
-		for outer: PackedVector2Array in Geometry2D.offset_polygon(line, 6.0, Geometry2D.JOIN_ROUND):
-			outer.append(outer[0])
-			draw_polyline(outer, Color(Makers.LAMP, 0.35 * _lift), 12.0, true)
-			draw_polyline(outer, Color(Makers.FOCUS, _lift), 4.0, true)
+	# A plate that is chosen gets a knock and swings out on its nail.
+	func _swing() -> float:
+		return 0.055 * exp(-_since * 3.6) * sin(_since * 13.0) if _lit else 0.0
+
+	func _draw_arrow(body: Rect2) -> void:
+		Makers.draw(self, "arrow", body, Color(1.0, 0.96, 0.90, _arrow))
+		var steady := UiTokens.reduced_motion or FlashGuard.on
+		for i in LAMPS:
+			var at := lamps[i]
+			# The light runs from the tail to the tip and starts again; one lamp has never been right.
+			var run := fposmod(_clock / RUN_S - (at.x + 0.5) * 0.72, 1.0)
+			var burn := 1.0 if steady else 0.42 + 0.72 * smoothstep(0.66, 0.96, run) * (1.0 - smoothstep(0.96, 1.0, run))
+			if i == WEAK_LAMP:
+				burn = 0.30 if steady else 0.18 + 0.30 * absf(sin(_clock * 7.3) * sin(_clock * 3.1))
+			var seat := body.get_center() + at * body.size
+			var reach := 26.0 * burn
+			draw_texture_rect(GLOW, Rect2(seat - Vector2.ONE * reach, Vector2.ONE * reach * 2.0), false, Color(Makers.LAMP, 0.75 * burn * _arrow))
+			Makers.draw(self, "lamp", Rect2(seat - Vector2.ONE * 9.0, Vector2.ONE * 18.0), Color(burn + 0.12, burn + 0.10, burn + 0.04, _arrow))
 
 	func _key(at: Vector2, height: float, light: float) -> void:
 		var face: String = host.get("key")

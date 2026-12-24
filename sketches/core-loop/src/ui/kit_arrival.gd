@@ -61,6 +61,8 @@ func spread() -> float:
 
 
 func _draw() -> void:
+	if Makers.cards != "":
+		return
 	var seat := size * 0.5
 	var at := seat
 	var side := SEAL
@@ -76,9 +78,6 @@ func _draw() -> void:
 		if 1.0 - deal >= MIN_LIGHT:
 			_burst(start, at, side, deal)
 	var rect := Rect2(at - Vector2.ONE * side * 0.5, Vector2.ONE * side)
-	if Makers.cards != "":
-		_brass(rect)
-		return
 	if spread() > 0.3:
 		_rails(seat, smoothstep(0.3, 1.0, spread()))
 	# Keep a subtle warm workshop beacon glow behind the settled prize medallion.
@@ -163,19 +162,6 @@ func _burst(start: Vector2, at: Vector2, side: float, deal: float) -> void:
 		var tail := tip - aim * (12.0 + 55.0 * (impact + deal)) * (0.5 + offset)
 		var ink := Palette.LEDGER_CREAM if i % 3 == 0 else Palette.SODIUM if i % 3 == 1 else MINT
 		draw_colored_polygon(PackedVector2Array([tail, tip - wing, tip + aim * 12.0, tip + wing]), Color(ink, FlashGuard.info(fade)))
-
-
-# The prize as the workshop hands it out: a brass tag with the step up struck into it.
-func _brass(rect: Rect2) -> void:
-	var tag := Rect2(rect.position + rect.size * Vector2(0.0, 0.13), rect.size * Vector2(1.0, 0.74))
-	Makers.draw(self, "tag", tag)
-	var middle := tag.get_center()
-	var wide := tag.size.x * 0.20
-	for row: float in [-0.10, 0.14]:
-		var peak := middle + Vector2(0.0, tag.size.y * (row - 0.10))
-		var line := PackedVector2Array([peak + Vector2(-wide, wide * 0.72), peak, peak + Vector2(wide, wide * 0.72)])
-		draw_polyline(line * Transform2D(0.0, Vector2(0.0, -1.5)), Color(1.0, 0.93, 0.70, 0.6), tag.size.y * 0.10, true)
-		draw_polyline(line, Makers.PRINT, tag.size.y * 0.10, true)
 
 
 func _rails(at: Vector2, t: float) -> void:

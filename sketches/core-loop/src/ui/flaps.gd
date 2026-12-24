@@ -88,7 +88,7 @@ func _passing(cell: int, flip: int) -> String:
 		return _old[cell]
 	if flip >= FLIPS:
 		return _new[cell]
-	return PASSING[(cell * 5 + flip * 3) % PASSING.length()]
+	return PASSING[(cell * 5 + flip * 3 + _new.hash()) % PASSING.length()]
 
 
 func _leaf(canvas: CanvasItem, cell: Rect2, tex: Texture2D, top: bool, open: float, tint: Color) -> void:

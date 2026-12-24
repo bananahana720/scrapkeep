@@ -1,89 +1,115 @@
 extends RefCounted
 
-# One reward as a thing from the workshop: a poster on rubbed card ("poster"), or the part itself lying in its
-# stores tray with a brass count tag ("tray"). Three things in this order: what it is, what it does with the
-# number large, which key takes it. The tree card, the start picks and the shop's offers all come through here.
+# One reward as a poster the workshop printed: black, and one spot ink that tells the part's family, always with
+# the family's own shape. It hangs from two clips on a line ("poster"), or lies in a stores tray ("tray").
+# What it is, what it does with the number large, which key takes it.
 
 const Makers := preload("res://src/ui/makers.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
-const TILT := 0.021
 const MARGIN := 28.0
+const TILT := 0.016
+const CLIP := Vector2(44.0, 46.0)
+# Where the clips sit from the poster's sides.
+const CLIP_IN := 74.0
+const FALL := 620.0
 
-# {"id", "name", "rows": [[number, words] | [words] | [press, number, words]], "key", "print", "mark", "sign"}
+# A job is {"id", "name", "family", "rows": [[number, words] | [words] | [press, number, words]], "key", "mark", "sign"}
 
 
-static func pose(size: Vector2, side: float, lift: float) -> Transform2D:
+# Hung by its top edge. `hang` is what the line does: how far up it still is, and how it swings.
+static func pose(size: Vector2, side: float, lift: float, hang := Vector3.ZERO) -> Transform2D:
 	var still := UiTokens.reduced_motion
-	var s := lerpf(0.965, 1.02, lift)
-	var turn := 0.0 if still else TILT * side * (1.0 - lift)
-	var pivot := size * 0.5
-	return Transform2D(turn, Vector2.ONE * s, 0.0, pivot + Vector2(0.0, 0.0 if still else -6.0 * lift)) * Transform2D(0.0, -pivot)
+	var s := lerpf(1.0, 1.035, lift)
+	var turn := 0.0 if still else TILT * side * (1.0 - lift) + hang.z
+	var nail := Vector2(size.x * 0.5, -10.0)
+	return Transform2D(turn, Vector2.ONE * s, 0.0, nail + Vector2(hang.x, hang.y)) * Transform2D(0.0, -nail)
 
 
-static func draw(canvas: Control, size: Vector2, job: Dictionary, side: float, lift: float, taken := 0.0) -> void:
-	var base := pose(size, side, lift)
+static func draw(canvas: Control, size: Vector2, job: Dictionary, base: Transform2D, lift: float) -> void:
 	canvas.draw_set_transform_matrix(base)
-	var light := lerpf(0.74, 1.04, lift)
+	var light := lerpf(0.93, 1.06, lift)
 	var tone := Color(light, light, light)
 	var body := Rect2(Vector2.ZERO, size)
 	var tray := Makers.cards == "tray"
+	var family: Dictionary = Makers.family(job.get("family", ""))
 	Makers.draw(canvas, "ledger" if tray else "poster", body, tone)
 	if lift > 0.0:
 		Makers.draw_focus(canvas, body, 9.0, lift)
-	var ink := Color(Makers.FLAP_INK.r * light, Makers.FLAP_INK.g * light, Makers.FLAP_INK.b * light) if tray else Makers.PRINT
-	var small := size.y < 440.0
-	var room := size.x - MARGIN * 2.0
+	var ink: Color = Makers.FLAP_INK if tray else Makers.PRINT
+	var plan := layout(size, job)
 	var words := Makers.poster_face()
-	var foot := size.y - (30.0 if small else 36.0)
-	var rows: Array = job.rows
-	var lines_h := (62.0 if small else 92.0) + maxf(0.0, rows.size() - 1) * 36.0
-	var effect_top := foot - 26.0 - lines_h
-	var name_box := Rect2(MARGIN + 14.0, 22.0, room - 28.0, 46.0 if small else 58.0)
-	var picture := Rect2(MARGIN, name_box.end.y + 4.0, room, effect_top - name_box.end.y - 10.0)
+	var name_box: Rect2 = plan.name
 	if tray:
-		picture = Rect2(MARGIN, 30.0, room, effect_top - name_box.size.y - 42.0)
-		name_box.position.y = picture.end.y + 8.0
-		Makers.draw(canvas, "well", picture, tone)
-	_picture(canvas, picture, job, tray, tone)
-	var name_px := Makers.fit(words, job.name, name_box.size.x, 32 if small else Makers.NAME)
+		Makers.draw(canvas, "well", plan.picture, tone)
+	else:
+		# The spot ink runs once along the foot of the name, broken by the family's shape.
+		var y := name_box.end.y + 1.0
+		var mid := size.x * 0.5
+		for way: float in [-1.0, 1.0]:
+			canvas.draw_line(Vector2(mid + way * 20.0, y), Vector2(mid + way * (size.x * 0.5 - MARGIN), y), family.ink, 4.0)
+		canvas.draw_colored_polygon(shape(family.shape, Vector2(mid, y), 10.0), family.ink)
+	var name_px := Makers.fit(words, job.name, name_box.size.x, plan.name_px)
 	var at := Vector2(name_box.position.x, Makers.baseline(words, name_px, name_box.get_center().y))
 	if tray:
 		Makers.paint_words(canvas, words, at, job.name, name_px, ink, HORIZONTAL_ALIGNMENT_CENTER, name_box.size.x)
 	else:
 		Makers.print_words(canvas, words, at, job.name, name_px, ink, HORIZONTAL_ALIGNMENT_CENTER, name_box.size.x)
+	var rows: Array = job.rows
 	for i in rows.size():
 		if i == 0:
-			_effect(canvas, Rect2(MARGIN, effect_top, room, lines_h - (rows.size() - 1) * 36.0), rows[0], tray, ink, tone)
+			_effect(canvas, plan.effect, rows[0], tray, ink, family.ink, tone)
 		else:
-			_more(canvas, Rect2(MARGIN, foot - 26.0 - 36.0 * (rows.size() - i), room, 34.0), rows[i], tray, ink)
+			_more(canvas, Rect2(MARGIN, plan.foot - 26.0 - 36.0 * (rows.size() - i), size.x - MARGIN * 2.0, 34.0), rows[i], tray, ink)
 	if job.get("sign") != null:
-		canvas.draw_texture_rect(job.sign, Rect2(picture.end.x - 52.0, picture.position.y + 8.0, 42.0, 42.0), false, ink)
-	Keycap.draw(canvas, Vector2(size.x * 0.5, foot), job.key, Color("241a14") if lift > 0.5 else Makers.FLAP_INK, 34.0,
+		var corner: Rect2 = plan.picture
+		canvas.draw_texture_rect(job.sign, Rect2(corner.end.x - 46.0, corner.position.y + 6.0, 42.0, 42.0), false, ink)
+	var key := Vector2(size.x * 0.5, plan.foot)
+	Keycap.draw(canvas, key, job.key, Color("241a14") if lift > 0.5 else Makers.FLAP_INK, 34.0,
 		Makers.FOCUS if lift > 0.5 else Color("2a211b"), Color("8d7a5c"))
-	if taken > 0.0:
-		_tick(canvas, Vector2(size.x - 78.0, size.y - 86.0), taken)
+	if lift > 0.0:
+		pencil_ring(canvas, key, Vector2(46.0, 27.0), lift, Makers.PENCIL if not tray else Makers.FLAP_INK)
 	canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
-static func _picture(canvas: CanvasItem, room: Rect2, job: Dictionary, tray: bool, tone: Color) -> void:
-	var real := Makers.part(job.id)
-	if real == null:
-		if tray:
-			Makers.draw(canvas, "note", room.grow(-9.0), tone)
+static func draw_clips(canvas: Control, size: Vector2, base: Transform2D) -> void:
+	if Makers.cards == "tray":
 		return
-	var side := minf(room.size.x, room.size.y) * 1.16
-	var box := Rect2(room.get_center() - Vector2.ONE * side * 0.5, Vector2.ONE * side)
-	var fall := Vector2(-7.0, 9.0) if not tray else Vector2(-11.0, 15.0)
-	canvas.draw_texture_rect(real, Rect2(box.position + fall, box.size), false, Color(0.05, 0.02, 0.0, 0.42))
-	canvas.draw_texture_rect(real, Rect2(box.position + fall * 0.4, box.size), false, Color(0.05, 0.02, 0.0, 0.45))
-	canvas.draw_texture_rect(real, box, false, tone)
+	canvas.draw_set_transform_matrix(base)
+	for x: float in [CLIP_IN, size.x - CLIP_IN]:
+		Makers.draw(canvas, "clip", Rect2(Vector2(x - CLIP.x * 0.5, -CLIP.y * 0.62), CLIP))
+	canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+# What stays in the clips when a poster is torn off.
+static func draw_scraps(canvas: Control, size: Vector2, base: Transform2D) -> void:
+	canvas.draw_set_transform_matrix(base)
+	for i in 2:
+		var x := CLIP_IN if i == 0 else size.x - CLIP_IN
+		var scrap := PackedVector2Array([Vector2(x - 30, 0), Vector2(x + 28, 0), Vector2(x + 21, 13), Vector2(x + 12, 9), Vector2(x + 4, 24), Vector2(x - 7, 15), Vector2(x - 15, 21), Vector2(x - 24, 8)])
+		canvas.draw_colored_polygon(scrap, Color("cbb288"))
+	canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+static func layout(size: Vector2, job: Dictionary) -> Dictionary:
+	var small := size.y < 440.0
+	var room := size.x - MARGIN * 2.0
+	var foot := size.y - (30.0 if small else 38.0)
+	var lines_h := 62.0 if small else 92.0
+	var effect_top: float = foot - 26.0 - lines_h - maxf(0.0, job.rows.size() - 1) * 36.0
+	var name_box := Rect2(MARGIN + 8.0, 20.0, room - 16.0, 46.0 if small else 56.0)
+	var picture := Rect2(MARGIN, name_box.end.y + 14.0, room, effect_top - name_box.end.y - 18.0)
+	if Makers.cards == "tray":
+		picture = Rect2(MARGIN, 30.0, room, effect_top - name_box.size.y - 42.0)
+		name_box.position.y = picture.end.y + 8.0
+	return {"name": name_box, "name_px": 32 if small else Makers.NAME, "picture": picture, "foot": foot,
+		"effect": Rect2(MARGIN, effect_top, room, lines_h)}
 
 
 # The number stands as large as wood type goes, its words right behind it.
-static func _effect(canvas: CanvasItem, box: Rect2, row: Array, tray: bool, ink: Color, tone: Color) -> void:
+static func _effect(canvas: CanvasItem, box: Rect2, row: Array, tray: bool, ink: Color, spot: Color, tone: Color) -> void:
 	var number: String = row[row.size() - 2] if row.size() >= 2 else ""
 	var words: String = row[-1]
 	var press: String = row[0] if row.size() == 3 else ""
@@ -106,9 +132,7 @@ static func _effect(canvas: CanvasItem, box: Rect2, row: Array, tray: bool, ink:
 	var x := box.get_center().x - (left + 16.0 + widest) * 0.5
 	if tray:
 		Makers.draw(canvas, "tag", Rect2(x, box.position.y + 4.0, left, box.size.y - 8.0), tone)
-		Makers.print_words(canvas, figures, Vector2(x, Makers.baseline(figures, px, middle)), number, px, Makers.PRINT, HORIZONTAL_ALIGNMENT_CENTER, left)
-	else:
-		Makers.print_words(canvas, figures, Vector2(x, Makers.baseline(figures, px, middle)), number, px, Makers.PRINT_RED, HORIZONTAL_ALIGNMENT_CENTER, left)
+	Makers.print_words(canvas, figures, Vector2(x, Makers.baseline(figures, px, middle)), number, px, Makers.PRINT if tray else spot, HORIZONTAL_ALIGNMENT_CENTER, left)
 	_block(canvas, text, set_words, Vector2(x + left + 16.0, middle), -1.0, HORIZONTAL_ALIGNMENT_LEFT, ink)
 
 
@@ -132,28 +156,69 @@ static func _block(canvas: CanvasItem, font: Font, words: Dictionary, at: Vector
 		canvas.draw_string(font, Vector2(at.x, Makers.baseline(font, px, y)), words.lines[i], align, width, px, ink)
 
 
-static func _tick(canvas: CanvasItem, at: Vector2, amount: float) -> void:
-	var r := lerpf(52.0, 40.0, amount)
-	var red := Color(Makers.STAMP, clampf(amount * 2.0, 0.0, 0.9))
-	canvas.draw_arc(at, r, 0.0, TAU, 40, red, 5.0, true)
-	canvas.draw_polyline(PackedVector2Array([at + Vector2(-17, 1), at + Vector2(-5, 14), at + Vector2(19, -14)]), red, 9.0, true)
+# The ring somebody draws round what they want, not quite closed.
+static func pencil_ring(canvas: CanvasItem, at: Vector2, reach: Vector2, amount: float, ink: Color) -> void:
+	var points := PackedVector2Array()
+	var count := maxi(2, int(44 * amount))
+	for i in count:
+		var t := i / 43.0
+		var a := -2.2 + t * TAU * 1.08
+		var r := 1.0 + 0.05 * sin(a * 3.0 + 0.7) + 0.10 * t
+		points.append(at + Vector2(cos(a) * reach.x, sin(a) * reach.y) * r)
+	canvas.draw_polyline(points, Color(ink, 0.85), 3.6, true)
+	canvas.draw_polyline(points * Transform2D(0.0, Vector2(0.8, -0.9)), Color(ink, 0.45), 2.0, true)
 
 
-# A part nobody has photographed yet is printed: its old picture in one ink, so no colour of another game is left.
-static func print_picture(host: Control, size: Vector2, job: Dictionary) -> TextureRect:
-	if Makers.part(job.id) != null or job.get("print") == null:
-		return null
-	var small := size.y < 440.0
+static func shape(kind: String, at: Vector2, r: float) -> PackedVector2Array:
+	var sides: int = {"diamond": 4, "square": 4, "hexagon": 6, "arrow": 3}.get(kind, 40)
+	var from: float = {"diamond": -PI * 0.5, "square": -PI * 0.25, "arrow": -PI * 0.5}.get(kind, 0.0)
+	var reach := r * (1.18 if kind in ["square", "diamond", "arrow"] else 1.0)
+	var out := PackedVector2Array()
+	for i in sides:
+		out.append(at + Vector2.from_angle(from + TAU * i / sides) * reach)
+	return out
+
+
+# The printed picture: the family's shape in its ink, and on it the real part, or a woodcut of its mark while the
+# part has no picture. A node of its own because ink takes a shader.
+static func print_picture(host: Control, size: Vector2, job: Dictionary) -> Control:
+	var box: Rect2 = layout(size, job).picture
+	var family: Dictionary = Makers.family(job.get("family", ""))
+	var out := Control.new()
+	out.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	out.size = box.size
+	out.set_meta(&"at", box.position)
+	if Makers.cards != "tray":
+		var ground := Control.new()
+		ground.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ground.material = Makers.ink(0.24)
+		ground.draw.connect(func():
+			var middle := box.size * 0.5
+			var arrow: bool = family.shape == "arrow"
+			ground.draw_colored_polygon(shape(family.shape, middle + (Vector2(0.0, box.size.y * 0.13) if arrow else Vector2.ZERO), box.size.y * (0.56 if arrow else 0.47)), family.ink))
+		out.add_child(ground)
+	var real := Makers.part(job.id)
+	if real != null:
+		var side := box.size.y * 1.16
+		var seat := Rect2((box.size - Vector2.ONE * side) * 0.5, Vector2.ONE * side)
+		for fall: Vector2 in [Vector2(-8.0, 10.0), Vector2(-3.0, 4.0)]:
+			out.add_child(_sheet(real, Rect2(seat.position + fall, seat.size), Color(0.05, 0.02, 0.0, 0.40)))
+		out.add_child(_sheet(real, seat, Color.WHITE))
+	elif job.get("mark") != null:
+		var side := box.size.y * 0.80
+		var cut := _sheet(job.mark, Rect2((box.size - Vector2.ONE * side) * 0.5, Vector2.ONE * side), Color.WHITE)
+		cut.material = Makers.woodcut(Makers.FLAP_INK)
+		out.add_child(cut)
+	host.add_child(out)
+	return out
+
+
+static func _sheet(tex: Texture2D, seat: Rect2, tone: Color) -> TextureRect:
 	var rect := TextureRect.new()
-	rect.texture = job.print
+	rect.texture = tex
 	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var top := 34.0 if Makers.cards == "tray" else (74.0 if small else 86.0)
-	var rows: Array = job.rows
-	var bottom := (128.0 if small else 162.0) + maxf(0.0, rows.size() - 1) * 36.0 + (56.0 if Makers.cards == "tray" else 0.0)
-	rect.position = Vector2(MARGIN + 8.0, top)
-	rect.size = Vector2(size.x - MARGIN * 2.0 - 16.0, size.y - top - bottom)
-	rect.material = Makers.ink(0.14, Makers.PRINT, rect.size)
-	host.add_child(rect)
+	rect.position = seat.position
+	rect.size = seat.size
+	rect.modulate = tone
 	return rect

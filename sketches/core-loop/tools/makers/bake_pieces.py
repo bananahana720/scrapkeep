@@ -129,6 +129,9 @@ def materials():
         "amber": material("amber", (0.72, 0.265, 0.022), 0.0, 0.40, (0.12, 0.045, 0.02), 0.030, (0.30, 0.080, 0.014), 0.45, 0.06, 7.0, coat=0.3),
         "card": material("card", (0.60, 0.47, 0.285), 0.0, 0.93, (0.72, 0.62, 0.44), 0.02, (0.36, 0.235, 0.11), 0.42, 0.12, 6.0),
         "manila": material("manila", (0.57, 0.405, 0.205), 0.0, 0.93, (0.66, 0.52, 0.32), 0.016, (0.33, 0.205, 0.09), 0.38, 0.10, 6.0),
+        "blued": material("blued", (0.030, 0.050, 0.082), 0.0, 0.50, (0.42, 0.40, 0.36), 0.022, (0.060, 0.038, 0.028), 0.50, 0.12, 9.0),
+        "cream_b": material("cream_b", (0.47, 0.47, 0.38), 0.0, 0.42, (0.10, 0.035, 0.016), 0.040, (0.24, 0.12, 0.055), 0.62, 0.05, 5.0, coat=0.2),
+        "cream_c": material("cream_c", (0.66, 0.49, 0.27), 0.0, 0.40, (0.10, 0.035, 0.016), 0.026, (0.26, 0.11, 0.04), 0.52, 0.05, 11.0, coat=0.2),
         "bulb": material("bulb", (1.0, 0.50, 0.14), 0.0, 0.3, glow=1.5),
     }
 
@@ -292,7 +295,6 @@ def remesh(o, cell):
 
 def poster(w, h):
     paper("card", w, h)
-    corners(w, h, 20, z=6, r=6.5)
 
 
 def note(w, h):
@@ -313,8 +315,8 @@ def pocket(w, h):
 
 
 def ledger(w, h):
-    slab("oxide", [rounded(w, h, 9)], 9, 0, 2.6)
-    slab("oxide", [rounded(w - 10, h - 10, 7), rounded(w - 50, h - 50, 5)[::-1]], 4, 8, 1.6)
+    slab("blued", [rounded(w, h, 9)], 9, 0, 2.6)
+    slab("blued", [rounded(w - 10, h - 10, 7), rounded(w - 50, h - 50, 5)[::-1]], 4, 8, 1.6)
     corners(w, h, 15, z=11.5, r=5.4)
 
 
@@ -331,7 +333,6 @@ def glass(w, h):
 
 def plate(w, h):
     slab("cream", [rounded(w, h, 7)], 6, 0, 2.4)
-    corners(w, h, 13, z=6, r=4.6, slot=True)
 
 
 def switch(w, h):
@@ -344,32 +345,67 @@ def switch(w, h):
 def board(w, h):
     # A panel to read from: a rolled steel sheet in a riveted frame.
     slab("black", [rounded(w, h, 10)], 8, 0, 2.6)
-    slab("oxide", [rounded(w, h, 10), rounded(w - 30, h - 30, 5)[::-1]], 7, 7, 2.2)
+    slab("blued", [rounded(w, h, 10), rounded(w - 30, h - 30, 5)[::-1]], 7, 7, 2.2)
     corners(w, h, 19, z=14, r=5.0)
 
 
-def arrow(w, h):
+def plate_b(w, h):
+    slab("cream_b", [rounded(w, h, 7)], 6, 0, 2.4)
+
+
+def plate_c(w, h):
+    slab("cream_c", [rounded(w, h, 7)], 6, 0, 2.4)
+
+
+def arrow_line(w, h):
     tip = h * 0.62
-    pts = [(-w / 2, h * 0.32), (w / 2 - tip, h * 0.32), (w / 2 - tip, h / 2), (w / 2, 0), (w / 2 - tip, -h / 2),
-           (w / 2 - tip, -h * 0.32), (-w / 2, -h * 0.32)]
+    return [(-w / 2, h * 0.32), (w / 2 - tip, h * 0.32), (w / 2 - tip, h / 2), (w / 2, 0), (w / 2 - tip, -h / 2),
+            (w / 2 - tip, -h * 0.32), (-w / 2, -h * 0.32)]
+
+
+def arrow(w, h):
+    # The sockets stand empty: the game screws the lamps in (lamp_at in title_sign.gd has the same spacing).
+    pts = arrow_line(w, h)
     slab("black", [pts[::-1]], 16, 0, 2)
     inner = [(x * (1 - 9 / w) - (4 if x > 0 else -2), y * (1 - 14 / h)) for x, y in pts]
     slab("amber", [inner[::-1]], 5, 15, 1.6)
-    step = 0.0
-    loop = pts + [pts[0]]
-    for (ax, ay), (bx, by) in zip(loop, loop[1:]):
-        run = math.hypot(bx - ax, by - ay)
-        count = max(1, round(run / 32))
-        for i in range(count):
-            t = i / count
-            x, y = ax + (bx - ax) * t, ay + (by - ay) * t
-            x, y = x * (1 - 17 / w), y * (1 - 20 / h)
-            bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=12, radius=u(5.2), location=(u(x), u(y), u(24)))
-            bpy.ops.object.shade_smooth()
-            bpy.context.object.data.materials.append(M["bulb"])
-            bpy.ops.mesh.primitive_torus_add(major_radius=u(6.2), minor_radius=u(1.7), location=(u(x), u(y), u(20)))
-            bpy.context.object.data.materials.append(M["steel"])
-        step += run
+
+
+def lamp(w, h):
+    # A lamp screwed into its steel ring, burning.
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=28, ring_count=16, radius=u(w * 0.36), location=(0, 0, u(10)))
+    bpy.ops.object.shade_smooth()
+    bpy.context.object.data.materials.append(M["bulb"])
+    bpy.ops.mesh.primitive_torus_add(major_radius=u(w * 0.42), minor_radius=u(w * 0.09), location=(0, 0, u(5)))
+    bpy.ops.object.shade_smooth()
+    bpy.context.object.data.materials.append(M["steel"])
+
+
+def shade(w, h):
+    # The workshop lamp over a line of posters, seen from the front.
+    bpy.ops.mesh.primitive_cone_add(vertices=64, radius1=u(w / 2), radius2=u(w * 0.13), depth=u(h * 0.52),
+                                    location=(0, u(h * 0.02), 0), rotation=(-math.pi / 2, 0, 0))
+    bpy.ops.object.shade_smooth()
+    bpy.context.object.data.materials.append(M["black"])
+    bpy.ops.mesh.primitive_cylinder_add(vertices=40, radius=u(w * 0.12), depth=u(h * 0.24), location=(0, u(h * 0.38), 0), rotation=(math.pi / 2, 0, 0))
+    bpy.ops.object.shade_smooth()
+    bpy.context.object.data.materials.append(M["steel"])
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=28, ring_count=16, radius=u(h * 0.17), location=(0, u(-h * 0.30), 0))
+    bpy.ops.object.shade_smooth()
+    bpy.context.object.data.materials.append(M["bulb"])
+
+
+def clip(w, h):
+    slab("steel", [[(-w * 0.32, h * 0.18), (w * 0.32, h * 0.18), (w / 2, -h / 2), (-w / 2, -h / 2)][::-1]], 9, 0, 2.2)
+    slab("steel", [rounded(w, h * 0.16, 3, 0, -h * 0.42)], 13, 0, 2)
+    for x in (-1, 1):
+        bpy.ops.mesh.primitive_torus_add(major_radius=u(w * 0.17), minor_radius=u(1.6), location=(u(x * w * 0.13), u(h * 0.30), u(6)))
+        bpy.ops.object.shade_smooth()
+        bpy.context.object.data.materials.append(M["steel"])
+
+
+def nail(w, h):
+    rivet(0, 0, r=w * 0.42, z=0)
 
 
 def name_letters(w, h):
@@ -401,7 +437,8 @@ PIECES = {
     "poster": (448, 524, poster), "note": (300, 200, note), "timecard": (240, 400, timecard), "pocket": (280, 130, pocket),
     "ledger": (320, 120, ledger), "tag": (150, 110, tag), "glass": (420, 180, glass), "plate": (380, 60, plate),
     "switch": (260, 64, switch), "board": (300, 260, board),
-    "arrow": (430, 104, arrow), "name": (760, 122, name_letters),
+    "plate_b": (380, 60, plate_b), "plate_c": (380, 60, plate_c),
+    "arrow": (560, 136, arrow), "lamp": (18, 18, lamp), "shade": (150, 84, shade), "clip": (44, 46, clip), "nail": (16, 16, nail), "name": (760, 122, name_letters),
 }
 
 

@@ -3,6 +3,8 @@ extends Control
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
+const Makers := preload("res://src/ui/makers.gd")
+const JobCard := preload("res://src/ui/job_card.gd")
 const KitArt := preload("res://src/ui/kit_art.gd")
 
 
@@ -26,6 +28,8 @@ var _picture: Texture2D
 var _mark: Texture2D
 var _ink := Color.WHITE
 var _t := 0.0
+var _part: Texture2D
+var _family := {}
 
 
 func _init() -> void:
@@ -48,6 +52,10 @@ func launch(card: Control, emblem: Dictionary, destination: Rect2, ball := Vecto
 	_picture = emblem.get("picture")
 	_mark = emblem.texture
 	_ink = emblem.ink
+	_part = emblem.get("part")
+	_family = emblem.get("family", {})
+	if card.has_method("picture_rect") and Makers.cards != "":
+		_socket = from * card.picture_rect()
 	show()
 	advance(0.0)
 	# Before the HUD has sockets, the next deal follows the shards directly.
@@ -63,6 +71,9 @@ func advance(progress: float) -> void:
 
 
 func _draw() -> void:
+	if Makers.cards != "" and not _family.is_empty():
+		_drop_part()
+		return
 	var pop := clampf(_t / 0.14, 0.0, 1.0)
 	var centre := _source.get_center()
 	var light := sin(PI * clampf(_t / 0.24, 0.0, 1.0))
@@ -87,6 +98,38 @@ func _draw() -> void:
 	else:
 		draw_texture_rect(_mark, _target.grow(-1.5), false)
 		_burst(end, (_t - LAND) / (1.0 - LAND), _target.size.x * 1.38)
+
+
+# The part leaves its poster, drops into the ball, and turns up at its place in the display.
+func _drop_part() -> void:
+	const IN_BALL := 0.52
+	var from := _socket.get_center()
+	var ball := _ball if _ball.is_finite() else Vector2(size.x * 0.5, size.y * 0.72)
+	var side := _socket.size.y
+	if _t < IN_BALL:
+		var u := _t / IN_BALL
+		var fall := u * u * (2.2 - 1.2 * u)
+		var hop := Vector2.UP * 70.0 * sin(minf(1.0, u * 1.6) * PI) * (1.0 - u)
+		_thing(from.lerp(ball, fall) + hop, lerpf(side, 56.0, fall), 0.9 * u * signf(ball.x - from.x))
+		return
+	var ring := (_t - IN_BALL) / (1.0 - IN_BALL)
+	if ring < 1.0:
+		draw_arc(ball, 34.0 + 90.0 * ring, 0.0, TAU, 48, Color(Makers.FLAP_INK, FlashGuard.info(0.8 * (1.0 - ring))), 5.0 * (1.0 - ring) + 1.0, true)
+	if _target.has_area():
+		var u := smoothstep(0.0, 1.0, ring)
+		var to := _target.get_center()
+		_thing(ball.bezier_interpolate(ball + Vector2(0.0, -120.0), to + Vector2(0.0, -120.0), to, u), lerpf(56.0, _target.size.y, u), 0.0)
+
+
+func _thing(at: Vector2, side: float, turn: float) -> void:
+	draw_set_transform(at, turn, Vector2.ONE)
+	var seat := Rect2(-Vector2.ONE * side * 0.5, Vector2.ONE * side)
+	if _part != null:
+		draw_texture_rect(_part, seat.grow(side * 0.08), false)
+	else:
+		draw_colored_polygon(JobCard.shape(_family.shape, Vector2.ZERO, side * 0.46), _family.ink)
+		draw_texture_rect(_mark, seat.grow(-side * 0.14), false)
+	draw_set_transform(Vector2.ZERO)
 
 
 func _return_to_ball(from: Vector2) -> void:
