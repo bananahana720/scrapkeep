@@ -507,14 +507,15 @@ func build_tools() -> void:
 			var rise := at.y + 0.4
 			_box(_ramp, Vector3(1.2, rise, 4.5), at - Vector3.UP * rise * 0.5, _iron_vc).rotation.y = middle
 	faces.append_array(_curl())
-	var foot := _foot_faces()
+	var foot := foot_faces()
 	faces.append_array(foot)
-	_mesh(_ramp, _foot_mesh(foot), Vector3.ZERO, _iron)
+	_mesh(_ramp, _foot_mesh(foot), Vector3.ZERO, _iron).name = "FootWalls"
 	var shape := ConcavePolygonShape3D.new()
 	shape.set_faces(faces)
 	shape.backface_collision = true
 	var collision := CollisionShape3D.new()
 	collision.shape = shape
+	collision.name = "ClimbFaces"
 	_ramp.add_child(collision)
 	var end := _edge(Floors.RAMP_ARC, 0)
 	_ring(_ramp, 1.6, end, _iron_vc)
@@ -711,7 +712,7 @@ static func _spot_mesh(bounds: AABB) -> Mesh:
 
 # The low end of the climb is closed down to the deck. A ball that rolls under
 # the planks meets the prow and leaves to the side instead of being pinned.
-static func _foot_faces() -> PackedVector3Array:
+static func foot_faces() -> PackedVector3Array:
 	var faces := PackedVector3Array()
 	var steps := 12
 	for side: float in [-1.0, 1.0]:
@@ -725,7 +726,8 @@ static func _foot_faces() -> PackedVector3Array:
 			var b: Vector3 = tops[1]
 			var low_a := Vector3(a.x, 0.0, a.z)
 			var low_b := Vector3(b.x, 0.0, b.z)
-			if side > 0.0:
+			# They face outwards, to the ball and to the eye.
+			if side < 0.0:
 				faces.append_array([a, low_a, b, b, low_a, low_b])
 			else:
 				faces.append_array([a, b, low_a, b, low_b, low_a])

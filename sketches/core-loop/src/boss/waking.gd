@@ -31,6 +31,12 @@ const BREATH := 1.8
 const LOST_AT := 0.96
 const FOUND_AT := 0.79
 const KNOCK_PLACE := "waking_bolts"
+# Where a ball that left the arena may come back: turns from the place it left by, nearest first.
+const BACK_TURNS := [0.0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2, 1.5, -1.5, 1.8, -1.8, 2.1, -2.1, 2.5, -2.5, PI]
+const BACK_TURNS_LANE := [0.0, 0.2, -0.2]
+const BEFORE_FOOT := 0.5
+const BACK_OFF_MACHINE := 9.0
+const BACK_OFF_CART := 4.0
 const BANK_IN := Rim.BANK_IN
 # The cut of the rim is in waking_rim.gd.
 const BANK_BEND := Rim.BANK_BEND
@@ -900,6 +906,39 @@ func ground_height_at(point: Vector3) -> float:
 	if phase == 4 and floors != null and not _finale.running():
 		return _top() + maxf(floors.ramp_surface(point - _center), _bank_rise_at(point))
 	return _top() + _bank_rise_at(point)
+
+
+# Where a ball that left the arena is set down. On the last floor always in the open lane before the foot: in the
+# direction it fell, the closed foot of the climb may stand. On the other floors as near to where it left as there is
+# room beside the machine, its carts, an open plate and every mark that is lit.
+func rescue_point(near = null) -> Vector3:
+	var plain: Vector3 = super(near)
+	if floors == null or not is_instance_valid(pad):
+		return plain
+	var on_deck := Vector3(plain.x - _center.x, 0.0, plain.z - _center.z)
+	var turns := BACK_TURNS
+	if phase == 4:
+		on_deck = floors.ramp_line.rotated(Vector3.UP, -BEFORE_FOOT) * WakingFloors.ENTRY
+		turns = BACK_TURNS_LANE
+	for turn: float in turns:
+		var at := on_deck.rotated(Vector3.UP, turn)
+		if _room_at(at):
+			return Vector3(_center.x + at.x, plain.y, _center.z + at.z)
+	return Vector3(_center.x + on_deck.x, plain.y, _center.z + on_deck.z)
+
+
+func _room_at(at: Vector3) -> bool:
+	if floors.opening >= 0 and WakingFloors.sector(at) == floors.opening:
+		return false
+	if phase < 3 and at.distance_to(floors.hump) < BACK_OFF_MACHINE:
+		return false
+	if phase == 2 and floors.brood.any(func(cart: Vector3) -> bool: return at.distance_to(cart) < BACK_OFF_CART):
+		return false
+	for mark in active_hazards():
+		for beside: Vector3 in [Vector3.ZERO, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+			if mark.contains(_deck() + at + beside * 1.5 + Vector3.UP):
+				return false
+	return true
 
 
 # A ball that left over the rim comes back rolling inward with the speed it

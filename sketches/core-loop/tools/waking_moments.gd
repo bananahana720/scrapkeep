@@ -1,7 +1,7 @@
 extends SceneTree
 
 # Moments of the Waking, drawn without a hand on the controls: ramp, field, machine, arrival,
-# ending, marks, open, win, rim and leave. scripts/waking-moments.mjs starts it. Every picture is named on one line, with the
+# ending, marks, open, win, rim, foot and leave. scripts/waking-moments.mjs starts it. Every picture is named on one line, with the
 # numbers that belong to it.
 # Evidence limit: ball and view are placed, and the player cannot be hurt. It shows what a moment
 # looks like, not how often a player meets it.
@@ -28,7 +28,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var play := {"ramp": _ramp, "field": _field, "machine": _machine, "arrival": _arrival, "ending": _ending, "marks": _marks, "open": _open, "cracked": _cracked, "rings": _rings, "cost": _cost, "rim": _rim, "bank": _bank, "win": _win, "leave": _leave}
+	var play := {"ramp": _ramp, "field": _field, "machine": _machine, "arrival": _arrival, "ending": _ending, "marks": _marks, "open": _open, "cracked": _cracked, "rings": _rings, "cost": _cost, "rim": _rim, "bank": _bank, "win": _win, "leave": _leave, "foot": _foot}
 	if DisplayServer.get_name() == "headless" or out.is_empty() or not play.has(moment):
 		printerr("waking_moments: needs a drawn run, --out= and --moment=")
 		quit(2)
@@ -297,6 +297,31 @@ func _rim() -> void:
 			await _ticks(12)
 			await _shoot("rim-floor%d-%d" % [floor_number, i], "%.1f m from the middle, %.1f m/s" % [
 				((game.player.shown_position() - boss.arena_center()) * Vector3(1, 0, 1)).length(), game.player.planar_velocity().length()])
+
+
+# The closed foot of the climb at the height of the ball: from inside, from outside and from the front. Each once more with
+# only the back of its walls drawn, which is what a wall wound the wrong way would show.
+func _foot() -> void:
+	_again(4)
+	await _ticks(120)
+	var f := boss.floors
+	f.next_attack = INF
+	var walls: MeshInstance3D = root.find_children("FootWalls", "MeshInstance3D", true, false)[0]
+	var turned: StandardMaterial3D = walls.material_override.duplicate()
+	turned.cull_mode = BaseMaterial3D.CULL_FRONT
+	var plain := walls.material_override
+	for view: Array in [["inside", 0.95, 6.0], ["outside", 0.95, 30.0], ["front", -0.3, Floors.ENTRY]]:
+		var at: Vector3 = f.ramp_line.rotated(Vector3.UP, view[1]) * view[2]
+		var to: Vector3 = f.ramp_line.rotated(Vector3.UP, 0.8) * Floors.ENTRY - at
+		hands.hold = {}
+		game.player.reset_to(_on_deck(at), Vector3.ZERO)
+		game.ctx.camera.snap(to.normalized())
+		await _ticks(30)
+		walls.material_override = plain
+		await _shoot("foot-%s" % view[0])
+		walls.material_override = turned
+		await _shoot("foot-%s-backs-only" % view[0])
+		walls.material_override = plain
 
 
 # The painted rings from the ball's own camera: whole and cracked, still and while it rolls past.

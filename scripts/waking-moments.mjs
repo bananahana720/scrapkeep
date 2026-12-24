@@ -22,6 +22,7 @@ const MOMENTS = [
   "bank",
   "win",
   "leave",
+  "foot",
 ];
 const usage = `node scripts/waking-moments.mjs <${MOMENTS.join("|")}> <new folder>
 Draws one moment of the Waking with nobody at the controls: pictures and film.avi in the folder, and a line of numbers for every picture.`;
