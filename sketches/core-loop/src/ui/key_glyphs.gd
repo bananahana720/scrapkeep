@@ -60,6 +60,8 @@ const PULL_RING := 9.0
 # The key in the ring is drawn this much larger than its measures below say.
 const PULL_ZOOM := 1.3
 const PULL_DASHES := 12
+# About two pixels of the ring each.
+const PULL_STEPS := 120.0
 const PULL_KEY_H := 24.0
 const PULL_DONE_S := 0.6
 const PULL_LOST_S := 0.9
@@ -644,6 +646,10 @@ func _hump_ahead() -> Vector3:
 func pull_mark() -> Dictionary:
 	if not visible or not shown.any(func(prompt): return prompt["verb"] == PULL and _seen(prompt)):
 		return {}
+	return _pull_face()
+
+
+func _pull_face() -> Dictionary:
 	return {"ring": _pull_ring, "done": _pull_done > 0.0, "lost": _pull_done <= 0.0 and not _pull.get("on", false),
 			"let_go": _pull_done <= 0.0 and _pull.get("let_go", false), "dark": _pull_done <= 0.0 and _pull.get("dark", false),
 			"turn": _pull_turn if _pull_done <= 0.0 else 0.0}
@@ -768,7 +774,7 @@ static func _bounds(item: Dictionary) -> Rect2:
 		var round_it := Rect2(at, Vector2.ZERO).grow(PULL_R + PULL_RING * 0.5)
 		if item["word"] != "":
 			round_it.size.x += 5.0 + UiDraw.width(item["word"], WORD_SIZE)
-		elif item["turn"] != 0.0:
+		elif item["face"]["turn"] != 0.0:
 			round_it.size.x += 7.0 + TURN_SIZE.x
 		return round_it
 	var size := Keycap.size_of(item["glyph"], KEY_H)
@@ -1054,7 +1060,7 @@ func _placements() -> Array:
 			at += PULL_OFFSET if verb == PULL else THING_OFFSET
 		var alone := on_thing(verb)
 		out.append({"verb": verb, "at": at, "anchor_x": anchor_x, "word": prompt["word"] if verb in WORDED else "",
-			"glyph": _glyph(verb), "hold": _holds(verb), "turn": _pull_turn if verb == PULL and _pull_done <= 0.0 else 0.0, "icon": "" if alone and verb != "interact" or PICTURES.has(verb) else (_lessons[verb].icon if _lessons.has(verb) else icon_of(verb, _line))})
+			"glyph": _glyph(verb), "hold": _holds(verb), "face": _drawn_face() if verb == PULL else {}, "icon": "" if alone and verb != "interact" or PICTURES.has(verb) else (_lessons[verb].icon if _lessons.has(verb) else icon_of(verb, _line))})
 	if not out.is_empty():
 		_clear_sight(cam, ball, out)
 	return out.filter(func(item: Dictionary): return not item.get("off", false))
@@ -1100,8 +1106,16 @@ func _process(_delta: float) -> void:
 		label.position = item.at
 		label.scale = Vector2.ONE * (URGENT_SCALE if item.verb == urgent else 1.0)
 		if i >= previous.size() or item.glyph != previous[i].glyph or item.word != previous[i].word \
-				or item.icon != previous[i].icon or item.verb != previous[i].verb or item.get("hold", false):
+				or item.icon != previous[i].icon or item.verb != previous[i].verb \
+				or (item.face != previous[i].face if item.verb == PULL else item.get("hold", false)):
 			label.queue_redraw()
+
+
+# What the mark's drawing shows. The ring grows in steps too small to see, so that it is drawn again only when it changes.
+func _drawn_face() -> Dictionary:
+	var face := _pull_face()
+	face["ring"] = ceilf(_pull_ring * PULL_STEPS) / PULL_STEPS
+	return face
 
 
 # The track under a key says: hold it.
@@ -1147,6 +1161,17 @@ func _draw_hint(canvas: Node2D, index: int) -> void:
 		UiDraw.text(canvas, edge, 0.0, placed.word, WORD_SIZE, cream)
 
 
+static func _dashes() -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var part := TAU / PULL_DASHES / 4.0
+	for i in PULL_DASHES:
+		for j in 2:
+			var a := (i * 4 + 1 + j) * part - PI * 0.5
+			out.append(Vector2.from_angle(a) * PULL_R)
+			out.append(Vector2.from_angle(a + part) * PULL_R)
+	return out
+
+
 # An open ring of dashes is not done, a closed one is. The arrow says what the finger does: it presses the key down onto its
 # bar and keeps it there, or lets it up.
 func _draw_pull(canvas: Node2D, placed: Dictionary) -> void:
@@ -1154,22 +1179,21 @@ func _draw_pull(canvas: Node2D, placed: Dictionary) -> void:
 	var bounds := _bounds(placed)
 	bounds.position -= placed.at
 	UiDraw.steel_plate(canvas, bounds.grow_individual(PLATE_PAD * 0.7, PLATE_PAD * 0.7, PLATE_PAD if placed.word == "" else PLATE_PAD + 3.0, PLATE_PAD * 0.7))
-	var mark := pull_mark()
-	var step_a := TAU / PULL_DASHES
-	var dark: bool = mark.get("dark", false)
+	var mark: Dictionary = placed.face
+	var ring: float = mark["ring"]
+	var dark: bool = mark["dark"]
 	# Before the hook is in, the wheel wears the only ring, and a dark wheel has none.
-	for i in PULL_DASHES if _pull.get("on", false) or _pull_ring > 0.0 or dark else 0:
-		canvas.draw_arc(Vector2.ZERO, PULL_R, i * step_a - PI * 0.5 + step_a * 0.25, i * step_a - PI * 0.5 + step_a * 0.75, 4,
-				EventKinds.line_color("dry_fire") if dark else Color(cream, 0.6), 3.0, true)
+	if not mark["lost"] or ring > 0.0 or dark:
+		canvas.draw_multiline(_dashes(), EventKinds.line_color("dry_fire") if dark else Color(cream, 0.6), 3.0, true)
 	var key_color := Color(cream, PULL_DIM) if dark else cream
-	if _pull_ring > 0.0:
-		canvas.draw_arc(Vector2.ZERO, PULL_R, -PI * 0.5, -PI * 0.5 + TAU * _pull_ring, 48,
-				EventKinds.line_color("dry_fire") if dark or mark.get("lost", false) else EventKinds.role_color("amber"), PULL_RING, true)
+	if ring > 0.0:
+		canvas.draw_arc(Vector2.ZERO, PULL_R, -PI * 0.5, -PI * 0.5 + TAU * ring, maxi(4, ceili(32.0 * ring)),
+				EventKinds.line_color("dry_fire") if dark or mark["lost"] else EventKinds.role_color("amber"), PULL_RING, true)
 	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * PULL_ZOOM)
-	if mark.get("done", false):
+	if mark["done"]:
 		canvas.draw_polyline(PackedVector2Array([Vector2(-12.0, 1.0), Vector2(-4.0, 9.0), Vector2(12.0, -9.0)]), cream, 5.0, true)
 	else:
-		var up: bool = mark.get("let_go", false)
+		var up: bool = mark["let_go"]
 		var fit := minf(1.0, 34.0 / Keycap.size_of(placed.glyph, PULL_KEY_H).x)
 		canvas.draw_set_transform(Vector2(0.0, 1.0 if up else 5.0) * PULL_ZOOM, 0.0, Vector2.ONE * fit * PULL_ZOOM)
 		Keycap.draw(canvas, Vector2.ZERO, placed.glyph, key_color if Keycap.is_mouse(placed.glyph) else UiTokens.INK, PULL_KEY_H, key_color, Color(cream.darkened(0.35), key_color.a))
@@ -1181,8 +1205,8 @@ func _draw_pull(canvas: Node2D, placed: Dictionary) -> void:
 	canvas.draw_set_transform(Vector2.ZERO)
 	if placed.word != "":
 		UiDraw.text(canvas, PULL_R + PULL_RING * 0.5 + 5.0, 0.0, placed.word, WORD_SIZE, cream)
-	elif placed.turn != 0.0:
-		_draw_turn(canvas, Rect2(Vector2(PULL_R + PULL_RING * 0.5 + 7.0, -TURN_SIZE.y * 0.5), TURN_SIZE), placed.turn)
+	elif mark["turn"] != 0.0:
+		_draw_turn(canvas, Rect2(Vector2(PULL_R + PULL_RING * 0.5 + 7.0, -TURN_SIZE.y * 0.5), TURN_SIZE), mark["turn"])
 
 
 # Out on one side, round, and back past where it began: turn round and swing this way.
@@ -1191,8 +1215,8 @@ func _draw_turn(canvas: Node2D, box: Rect2, side: float) -> void:
 	var half := box.size * 0.5
 	var bend := half.y * 0.55
 	var line := PackedVector2Array([Vector2(half.x * 0.35, -bend)])
-	for i in 13:
-		var a := -PI * 0.5 - PI * i / 12.0
+	for i in 9:
+		var a := -PI * 0.5 - PI * i / 8.0
 		line.append(Vector2(-half.x + bend + 4.0, 0.0) + Vector2(cos(a), sin(a)) * bend)
 	line.append(Vector2(half.x - 15.0, bend))
 	var head := PackedVector2Array([Vector2(half.x - 16.0, bend - 12.0), Vector2(half.x, bend), Vector2(half.x - 16.0, bend + 12.0)])
