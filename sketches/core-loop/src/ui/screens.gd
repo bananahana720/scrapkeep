@@ -412,14 +412,19 @@ func sync_play_waiting(waiting: bool, progress: float, label := "") -> void:
 		_play_status_label.text = label if label != "" else "Loading"
 		_play_status_bar.value = clampf(progress, 0.0, 1.0) * 100.0
 	var primary := _primary_title_button()
+	if waiting:
+		say_starting()
+		return
+	if primary != null and _primary_action_text != "":
+		primary.text = _primary_action_text
+	_update_enabled()
+
+
+func say_starting() -> void:
+	var primary := _primary_title_button()
 	if primary != null:
-		if waiting:
-			primary.text = "Starting"
-			primary.disabled = true
-		elif _primary_action_text != "":
-			primary.text = _primary_action_text
-	if not waiting:
-		_update_enabled()
+		primary.text = "Starting"
+		primary.disabled = true
 
 
 func _primary_title_button() -> Button:

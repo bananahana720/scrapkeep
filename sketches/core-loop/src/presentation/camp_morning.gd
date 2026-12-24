@@ -598,7 +598,11 @@ func _end() -> void:
 	if _ended:
 		return
 	_ended = true
-	_game.screens.ui_profile.mark_seen(SEEN)
+	if _was_shown:
+		_game.screens.ui_profile.mark_seen(SEEN)
+	else:
+		# The computer stood still for longer than the scene may take, before anybody saw it.
+		_game.owe_day()
 	ended.emit()
 	var then := _then
 	_then = Callable()

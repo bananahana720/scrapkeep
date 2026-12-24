@@ -3,7 +3,9 @@ extends SceneTree
 
 # Play as a player presses it: the game starts in steps behind its card, nothing is switched to a test, and every key
 # goes in at the window and comes up again. Only the question whether somebody watches is answered with yes.
-#   - Play pressed while the game still loads waits, and the settings opened meanwhile take it back;
+#   - Play pressed while the game still loads waits, and the settings opened meanwhile take it back, also when they are
+#     closed again before the game is ready;
+#   - whoever looks away while it loads finds the run in the pause menu;
 #   - so does Camp: the walk begins, no run does;
 #   - pressed again it opens the day in Camp with the whole scene, whose first picture no early key prevents;
 #   - the launch covers the picture, and one run begins in the first park;
@@ -71,12 +73,12 @@ func _folder(what: String) -> String:
 
 func _boot(folder: String, first_start := false) -> void:
 	_game = Watched.new()
-	if first_start:
-		_game.be_a_first_start()
 	_game.staged_boot_override = true
 	_game.storage_dir = folder
 	_game.set_meta(&"intro_hold", true)
 	root.add_child(_game)
+	if first_start:
+		_game.be_a_first_start()
 	await _game.prepare()
 	await _until(func(): return _game.screens.button_for("start") != null)
 
@@ -133,6 +135,21 @@ func _first_start() -> void:
 	_game.free()
 
 
+func _looks_away() -> void:
+	await _boot(_folder("away"), true)
+	_game.screens.button_for("start").grab_focus()
+	await _key(KEY_SPACE)
+	_t.check("somebody looks away while the game loads", _game.play_pending() and _game.get_node_or_null("AutoPause") == null)
+	root.propagate_notification(MainLoop.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	await _until(_game.flow.in_stage)
+	var menu = _game.get_node("PauseMenu")
+	await _until(menu.is_open)
+	_t.check("and finds the run in the pause menu", menu.is_open() and paused and _game.run.stage == 1)
+	menu.close()
+	root.propagate_notification(MainLoop.NOTIFICATION_APPLICATION_FOCUS_IN)
+	_game.free()
+
+
 func _older(last: Resource, by_card: bool) -> void:
 	var folder := _folder(last.id)
 	var profile := Profile.new(folder.path_join("profile.json"))
@@ -170,17 +187,18 @@ func _older(last: Resource, by_card: bool) -> void:
 
 func _run() -> void:
 	await _boot(_folder("new"))
+	_game.events.run_started.connect(func(_class_id: String): _runs[0] += 1)
 	_game.screens.button_for("start").grab_focus()
 	await _key(KEY_SPACE)
 	_t.check("Play waits while the game loads", _game.play_pending() and not _game.gameplay_ready())
 	await _key(KEY_G)
-	_t.check("the settings open meanwhile", _game.screens.settings_open())
-	await _until(_game.gameplay_ready)
-	_game.events.run_started.connect(func(_class_id: String): _runs[0] += 1)
-	await _frames(30)
-	_t.check("and take Play back", _game.screens.settings_open() and not _game.play_pending() and not _game.morning_playing() and _runs[0] == 0)
+	_t.check("the settings open meanwhile and take Play back", _game.screens.settings_open() and not _game.play_pending())
 	await _key(KEY_ESCAPE)
-	_t.check("they close again", not _game.screens.page_open())
+	_t.check("they close again before the game is ready", not _game.screens.page_open() and not _game.gameplay_ready())
+	_t.check("and Play can be pressed", _game.screens.button_for("start").text == "Play" and not _game.screens.button_for("start").disabled)
+	await _until(_game.gameplay_ready)
+	await _frames(30)
+	_t.check("nothing starts by itself", _game.flow.state_name() == "title" and not _game.play_pending() and _runs[0] == 0)
 
 	_game.screens.button_for("start").grab_focus()
 	await _key(KEY_SPACE)
@@ -197,9 +215,11 @@ func _run() -> void:
 	_game.screens.button_for("start").grab_focus()
 	await _key(KEY_SPACE)
 	await _until(_game.morning_playing)
-	for i in 3:
+	var early := 0
+	while _game.morning_playing() and not _game.camp_morning.stands():
 		await _key(KEY_F)
-	_t.check("keys in the dark do not end the scene", _game.morning_playing() and not _game.camp_morning.seen())
+		early += 1
+	_t.check("keys in the dark do not end the scene", early > 10 and _game.morning_playing() and not _game.camp_morning.seen(), "%d keys" % early)
 	_t.eq("the whole scene plays", await _pictures(), ["cup", "clock", "ball"])
 	_t.check("the launch covers its end", _game.launch_take.busy() and _game.launch_take.live)
 	await _until(func(): return _game.flow.in_stage())
@@ -207,6 +227,7 @@ func _run() -> void:
 	_t.check("the day counts", _game.camp_morning.seen())
 	_game.free()
 
+	await _looks_away()
 	await _first_start()
 	var waiting := ClassDef.all().filter(func(def): return not def.body_ready)
 	for def: Resource in waiting:
