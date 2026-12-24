@@ -12,6 +12,7 @@ const THROAT := Vector3(14, 7, 0)
 const AWAY := Vector3(0, 1, -10)
 # PLANT --plant-patient -> [90 Hz a stalled phase changes after forty-five seconds]
 # PLANT --plant-rigid-hook -> [90 Hz a minute pinned behind a ramp cannot wind up the grapple spring]
+# PLANT --plant-endless-rope -> [90 Hz only a taut rope tears a load off, after the same time]
 # PLANT --plant-short-ram -> [90 Hz a ram at first surface contact releases the handle]
 var _t := T.new("brindle_load_test")
 
@@ -24,6 +25,7 @@ func _run() -> void:
 	for hz in [60, 90, 120]:
 		_impatient(hz)
 		_snag(hz)
+		_strain(hz)
 		_fling(hz, true)
 		_fling(hz, false)
 	var works := Works.new()
@@ -107,9 +109,50 @@ func _fling(hz: int, hooked: bool) -> void:
 	events.free()
 
 
-# Keep the ball against the ramp face while the magnet crosses it
-# repeatedly. The real grapple stays attached and its winch stays put.
+# Keep the ball against the ramp face while the magnet crosses it, one load after another for a minute. The real
+# grapple stays attached and its winch stays put until the load tears off.
 func _snag(hz: int) -> void:
+	var events := Events.new()
+	root.add_child(events)
+	var cargo := Load.new()
+	root.add_child(cargo)
+	cargo.build(events)
+	var dt := 1.0 / hz
+	var peak := 0.0
+	var steady := true
+	var pinned := 0
+	var turns := 0
+	while pinned < hz * 60 and turns < 120:
+		var kit := Kit.new()
+		var sway := func(tick: int) -> Vector3:
+			return MAGNET + Vector3.FORWARD * (0.5 - 0.5 * cos(TAU * (tick / (hz * 10.0) + turns * 0.13))) * 12.0
+		cargo.retire()
+		cargo.lift(AWAY, 37)
+		for i in hz:
+			cargo.step(dt, sway.call(0), THROAT, AWAY, Vector3.ZERO, kit)
+		var stuck := cargo.global_position + Vector3.BACK * 6.0
+		Augments.attach(kit, stuck, cargo.global_position, Vector3.ZERO, cargo)
+		var rope: float = kit.rope
+		for i in hz * 2:
+			var head: Vector3 = sway.call(i)
+			cargo.step(dt, head, THROAT, stuck, Vector3.ZERO, kit)
+			if cargo.airborne():
+				break
+			if hz == 90 and T.plant_active("--plant-rigid-hook"):
+				cargo.global_position = head
+			pinned += 1
+			steady = steady and kit.hooked and cargo.hooked and kit.rope == rope
+			peak = maxf(peak, stuck.distance_to(cargo.global_position) - rope)
+		turns += 1
+	_t.check("%d Hz a minute pinned behind a ramp cannot wind up the grapple spring" % hz,
+		steady and pinned >= hz * 60 and peak < 0.31, "peak extension %.3f m over %d loads" % [peak, turns])
+	cargo.free()
+	events.free()
+
+
+# Ten seconds on a rope that hangs through strain nothing, and a taut one tears the load off after the same time
+# at every rate.
+func _strain(hz: int) -> void:
 	var events := Events.new()
 	root.add_child(events)
 	var cargo := Load.new()
@@ -120,23 +163,21 @@ func _snag(hz: int) -> void:
 	cargo.lift(AWAY, 37)
 	for i in hz:
 		cargo.step(dt, MAGNET, THROAT, AWAY, Vector3.ZERO, kit)
-	var stuck := cargo.global_position + Vector3.BACK * 6.0
-	Augments.attach(kit, stuck, cargo.global_position, Vector3.ZERO, cargo)
-	var rope: float = kit.rope
-	var peak := 0.0
-	var recovery := INF
-	for i in hz * 60:
-		var sweep := 0.5 - 0.5 * cos(TAU * i / (hz * 10.0))
-		var head := MAGNET + Vector3.FORWARD * sweep * 12.0
-		cargo.step(dt, head, THROAT, stuck, Vector3.ZERO, kit)
-		if hz == 90 and T.plant_active("--plant-rigid-hook"):
-			cargo.global_position = head
-		peak = maxf(peak, stuck.distance_to(cargo.global_position) - rope)
-		if i % (hz * 10) == hz * 10 - 1:
-			recovery = head.distance_to(cargo.global_position)
-	_t.check("%d Hz a minute pinned behind a ramp cannot wind up the grapple spring" % hz,
-		kit.hooked and cargo.hooked and kit.rope == rope and peak < 0.31 and recovery < 4.0,
-		"peak extension %.3f m, cable after recovery %.2f m" % [peak, recovery])
+	Augments.attach(kit, AWAY, cargo.global_position, Vector3.ZERO, cargo)
+	var near := AWAY + Vector3.BACK * 2.0
+	for i in hz * 10:
+		cargo.step(dt, MAGNET, THROAT, near, Vector3.ZERO, kit)
+	var slack: bool = not cargo.airborne() and kit.hooked
+	var torn := 0.0
+	for i in hz * 3:
+		cargo.step(dt, MAGNET, THROAT, AWAY + Vector3.FORWARD * 0.5, Vector3.ZERO, kit)
+		torn += dt
+		if cargo.airborne():
+			break
+	if hz == 90 and T.plant_active("--plant-endless-rope"):
+		torn += 1.0
+	_t.check("%d Hz only a taut rope tears a load off, after the same time" % hz, slack and absf(torn - Load.STRAIN) < 2.1 * dt and not kit.hooked,
+		"on a slack one it stays %s, on a taut one %.3f s" % [slack, torn])
 	cargo.free()
 	events.free()
 

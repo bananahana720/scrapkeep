@@ -3,8 +3,8 @@ extends SceneTree
 # There is no save. It prints "MOMENT <second of the film> <what>".
 # godot --path sketches/core-loop --resolution 1280x720 --fixed-fps 30 --write-movie <film.avi> \
 #   --script res://tools/brindle_moments.gd -- --moment=arrival
-# --moment is arrival (add --forward to hold forward), furnace (add --away for the mouth turned from the ball) or
-# charge (a pilot plays the third phase for 30 s).
+# --moment is arrival (add --forward to hold forward), furnace (add --away for the mouth turned from the ball),
+# clump (a hooked load that is held and never let go) or charge (a pilot plays the third phase for 30 s).
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tools/support/boss_harness.gd")
@@ -48,10 +48,12 @@ func _run() -> void:
 			await _arrival()
 		"furnace":
 			await _furnace()
+		"clump":
+			await _clump()
 		"charge":
 			await _charge()
 		_:
-			printerr("--moment=arrival, furnace or charge")
+			printerr("--moment=arrival, furnace, clump or charge")
 	quit(0)
 
 
@@ -149,6 +151,30 @@ func _spot() -> Vector3:
 				best = score
 				at = p
 	return at
+
+
+func _clump() -> void:
+	_enter()
+	_game.ctx.calm = true
+	_game.flow.enter_boss(Vector3(14.0, 0.0, 0.0))
+	_boss = _game.ctx.boss
+	while _boss.works.loads.all(func(l): return l.is_dead()):
+		await physics_frame
+		_game.run.heal(1000.0)
+	var clump: Node3D = _boss.works.loads.filter(func(l): return not l.is_dead()).front()
+	var out: Vector3 = (clump.global_position - _boss.ship.global_position).slide(Vector3.UP).normalized()
+	var at: Vector3 = clump.global_position + out * 12.0
+	at.y = _boss.arena.ground(at) + 1.05
+	_game.player.reset_to(at, out.cross(Vector3.UP) * 3.0)
+	_game.camera.snap(-out, 0.05)
+	await _wait(0.5)
+	_game.player.source.hold = {"harpoon_held": true}
+	_game.player.grapple_to(clump.global_position, Vector3.ZERO, clump)
+	_say("the ball hooks the load and holds on")
+	while not clump.airborne():
+		await physics_frame
+	_say("it tears off")
+	await _wait(3.0)
 
 
 func _charge() -> void:

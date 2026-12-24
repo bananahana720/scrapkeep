@@ -120,6 +120,7 @@ func build(arena, ship, ctx, burst: Callable) -> void:
 		var bundle := Load.new()
 		add_child(bundle)
 		bundle.build(ctx.events, _river.dress_part if _river != null else Callable())
+		bundle.strained.connect(_load_strains)
 		loads.append(bundle)
 	_hull = ship.hull
 	add_child(toss)
@@ -256,6 +257,14 @@ func rattle_load(ball: Vector3) -> void:
 	bundle.rattle()
 	if _audio != null:
 		_audio.play_at("slammed", bundle.global_position, -5.0, 1.2, "SFX", "womp")
+
+
+# The load works itself loose on a taut rope: scrap falls off it and its hook groans higher and higher.
+func _load_strains(at: Vector3, share: float) -> void:
+	_burst.call(self, "crack_debris", at, 6 + roundi(6.0 * share))
+	_burst.call(self, "brass_spark", at, 6)
+	if _audio != null:
+		_audio.play_at("slammed", at, -7.0 + 3.0 * share, 1.0 + 0.5 * share, "SFX", "womp")
 
 
 func shake_loose(ball: Vector3) -> int:
