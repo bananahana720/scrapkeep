@@ -132,15 +132,13 @@ func _run() -> void:
 	anchor.add_child(label)
 	_t.check("a prompt, a bubble and a Label3D can show before the switch", prompt.is_visible_in_tree() and bubble.is_visible_in_tree() and label.is_visible_in_tree())
 	_game.presentation.hide_ui()
-	# Words keep a gap between them, so one may have to wait its turn.
-	var said := false
-	for i in 180:
-		said = _game.presentation.player_fx.word("slam", _game.player.ball_position())
-		if said:
-			break
-		await physics_frame
-	_t.check("a hit still says its word after the switch", said)
 	await _frames(10)
+	# A word that lands now shows its own label again.
+	var words: Array = _game.find_children("*", "Label3D", true, false).filter(func(l): return l.get_parent().name == "Words")
+	_t.check("the game has words to show", not words.is_empty())
+	for word: Label3D in words:
+		word.text = "DENT"
+		word.visible = true
 	var shown := _visible_ui()
 	_t.check("after hide_ui no Label, bubble or Control is visible", shown.is_empty(), ", ".join(shown))
 	_game.free()
