@@ -524,9 +524,10 @@ func _step_blow(delta: float, flat: Vector3) -> void:
 	if _blow.is_live():
 		_catch(flat)
 	if is_instance_valid(_blow) and _blow.is_done():
-		if not _blow_spent:
-			_tell("missed")
+		var missed := not _blow_spent
 		_clear_blow()
+		if missed:
+			_tell("missed")
 
 
 # The broom's own warning: the shared sweep, one strip ahead of the arm and always
@@ -652,9 +653,10 @@ func _set_difficulty() -> void:
 	floors.patch_holds = not _weak_dial_on()
 
 
-# Something the crew may have a word for. The chooser spaces them. Nothing in the last scene.
+# Something the crew may have a word for. The chooser spaces them. Nothing in the last scene, and nothing over a blow
+# that is on its way.
 func _tell(what: String) -> void:
-	if not _finale.running():
+	if not _finale.running() and coming_blow().is_empty():
 		ctx.events.moment_seen.emit("boss_cue", {"who": BOSS_ID, "what": what})
 
 
