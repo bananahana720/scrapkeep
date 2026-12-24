@@ -216,6 +216,16 @@ void fragment() {
 			vec2 torn = torn_water(vec2(p.x * 1.15, p.y), vec2(0.03, 0.11), v_seed, v_life);
 			a = torn.x;
 			col *= mix(vec3(0.58, 0.56, 0.53), vec3(1.0), torn.y);
+		} else if (style == 10) {
+			// Drops torn off the water, a few to a quad, drawn out along their flight. They shrink as they fall apart.
+			for (int i = 0; i < 4; i++) {
+				vec3 luck = fract(sin((v_seed * 61.0 + float(i)) * vec3(12.9898, 78.233, 37.719)) * 43758.5453);
+				float reach = mix(0.10, 0.34, luck.z * luck.z);
+				vec2 off = (p - vec2(luck.x - 0.5, (luck.y - 0.5) * 1.2)) / vec2(reach * 0.42, reach);
+				off.x *= 1.0 + 0.6 * off.y;
+				a = max(a, 1.0 - smoothstep(0.55, 1.0, length(off) + 0.7 * v_life * v_life));
+			}
+			col *= mix(0.72, 1.08, smoothstep(0.5, -0.5, p.x));
 		} else if (style == 3) {
 			// Dig drill sparks & relay bursts: true-linear incandescent #D96E2C -> #F4C155 -> #FDEF98 needle spears!
 			float spark = texture(radial_mask, uv_p).b;
@@ -360,7 +370,7 @@ static func style_of(id: String) -> int:
 		return 0
 	if id in ["spill_falls_mist", "lm_dam_foot_mist"]:
 		return 7
-	if id in ["spill_surge_veil", "spill_surge_mist"]:
+	if id in ["spill_surge_veil", "spill_surge_mist", "spill_surge_spray", "spill_surge_foot"]:
 		return 10
 	if id == "weather_dust_streaks":
 		return 6
