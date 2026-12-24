@@ -350,6 +350,22 @@ func span_distance(i: int, ball: Vector3) -> float:
 	return best - trough.radius - trough.flat * 0.5
 
 
+# How far along the trough has come down, from its first span on. No water runs through the air there. The
+# breaking span is not one of them while the one before it stands: over that gap the water falls.
+func gone_until() -> float:
+	var to := trough.spans[0].x
+	for i in trough.spans.size():
+		if fallen[i] == 0:
+			break
+		to = trough.spans[i].y
+	return to
+
+
+# Whether a ball on the trough's line is over that stretch here, where there is no water to wet or push it.
+func over_a_hole(d: float) -> bool:
+	return not on_ground_line and d > trough.spans[0].x and d < gone_until()
+
+
 func depth_at(d: float) -> float:
 	if phase != RUNNING:
 		return 0.0
@@ -360,7 +376,7 @@ func depth_at(d: float) -> float:
 # tilted up the outside wall behind its front, or spread out on the ground.
 func _in_water(at: Vector3) -> bool:
 	var deep := depth_at(at.x)
-	if deep <= WET_DEEP_M:
+	if deep <= WET_DEEP_M or over_a_hole(at.x):
 		return false
 	var closed_m := trough.mouth_m + trough.mouth_len_m
 	var wide := 1.0 if on_ground_line else 1.0 - smoothstep(closed_m - WIDE_ENDS_M, closed_m, at.x)
@@ -395,7 +411,7 @@ func push(ball: Vector3, velocity: Vector3) -> Vector3:
 		half = trough.half_width(at.x)
 	elif on_ground_line:
 		half = GROUND_HALF_M
-	if absf(at.y) > half or at.z < -2.0 or at.z > RIDE_HEADROOM_M:
+	if absf(at.y) > half or at.z < -2.0 or at.z > RIDE_HEADROOM_M or over_a_hole(at.x):
 		return Vector3.ZERO
 	var along := over.tangent(at.x)
 	var back := front - at.x

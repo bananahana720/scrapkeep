@@ -4,7 +4,7 @@ const Dam := preload("res://src/combat/warden_dam.gd")
 const Count := preload("res://src/combat/dam_count.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
-var t := T.new("park_reactor_ride_clamp_test")
+var t := T.new("dam_ride_clamp_test")
 
 
 # The water lifts a fast ball onto the drum, not over it. The powerhouse can throw one in at 47 m/s.

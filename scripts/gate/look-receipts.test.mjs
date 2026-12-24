@@ -402,8 +402,8 @@ describe("display-run timeouts and signals", { concurrency: CONCURRENCY }, () =>
     });
   });
 
-  test("display-run: SIGTERM to the node process kills the run's group", async () => {
-    await withRepo(async ({ dir }) => {
+  const interruptedRun = (when, prelude, interrupt) =>
+    withRepo(async ({ dir }) => {
       const pids = path.join(dir, "pids");
       const fake = path.join(dir, "fake-group.sh");
       writeFileSync(fake, `#!/bin/sh\nsleep 30 &\necho $$ $! > "${pids}"\nwait\n`, { mode: 0o755 });
@@ -411,11 +411,13 @@ describe("display-run timeouts and signals", { concurrency: CONCURRENCY }, () =>
       writeFileSync(
         runner,
         `import { runWindowed } from ${JSON.stringify(path.join(here, "display-run.mjs"))};
+${prelude(pids)}
 await runWindowed({ platform: "linux", env: { DISPLAY: ":0" }, cwd: ${JSON.stringify(dir)}, script: "res://x.gd", binary: ${JSON.stringify(fake)}, timeoutMs: 20000, acquire: async () => ({ release() { console.error("released"); } }) });
 process.exit(1); // An interrupted receipt producer must never reach its next step.
 `,
       );
       const node = spawn(process.execPath, [runner], { stdio: "ignore" });
+      const exited = new Promise((r) => node.on("exit", (code) => r(code)));
       const until = async (ok, ms) => {
         const end = Date.now() + ms;
         while (!ok() && Date.now() < end) await new Promise((r) => setTimeout(r, 50));
@@ -429,9 +431,8 @@ process.exit(1); // An interrupted receipt producer must never reach its next st
         "the fake started",
       );
       const [shell, sleeper] = readFileSync(pids, "utf8").trim().split(" ").map(Number);
-      const exited = new Promise((r) => node.on("exit", (code) => r(code)));
-      node.kill("SIGTERM");
-      assert.equal(await exited, 143);
+      interrupt(node);
+      assert.equal(await exited, 143, when);
       const alive = (pid) => {
         try {
           process.kill(pid, 0);
@@ -442,10 +443,40 @@ process.exit(1); // An interrupted receipt producer must never reach its next st
       };
       assert.ok(
         await until(() => !alive(shell) && !alive(sleeper), 2000),
-        "the shell and its child are gone",
+        `${when}: the shell and its child are gone`,
       );
     });
-  });
+
+  test("display-run: SIGTERM to the node process kills the run's group", () =>
+    interruptedRun(
+      "while the run waits",
+      () => "",
+      (node) => node.kill("SIGTERM"),
+    ));
+
+  test("display-run: SIGTERM that lands before spawn returns still kills the run's group", () =>
+    interruptedRun(
+      "inside spawn",
+      (pids) => `import childProcess from "node:child_process";
+import { readFileSync } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
+const { spawn } = childProcess;
+const started = () => {
+  try {
+    return readFileSync(${JSON.stringify(pids)}, "utf8").endsWith("\\n");
+  } catch {
+    return false;
+  }
+};
+childProcess.spawn = (...args) => {
+  const child = spawn(...args);
+  while (!started()) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5);
+  process.kill(process.pid, "SIGTERM");
+  return child;
+};
+syncBuiltinESMExports();`,
+      () => {},
+    ));
 });
 
 test("display-run: no display on Linux, or another platform, is not supported and starts nothing", async () => {

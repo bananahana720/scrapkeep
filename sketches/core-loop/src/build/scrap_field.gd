@@ -477,7 +477,10 @@ func lying() -> Array:
 		if _panels.has(item):
 			out.append(["plate", at.x, at.y, at.z, _panels[item]["id"], bool(_panels[item]["jackpot"])])
 		elif _cogs.has(item):
-			out.append(["cogs", at.x, at.y, at.z, int(_cogs[item])])
+			# A laid gear is laid again, so only what has been folded into it since is its own to save.
+			var held: int = int(_cogs[item]) - (COG_LINE_VALUE if _laid.has(item) else 0)
+			if held > 0:
+				out.append(["cogs", at.x, at.y, at.z, held])
 		else:
 			var amount: int = int(_units.get(item, 0)) + (0 if _laid.has(item) else 1)
 			if amount > 0:

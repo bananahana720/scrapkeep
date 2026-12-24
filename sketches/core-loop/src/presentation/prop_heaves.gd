@@ -90,7 +90,7 @@ func adopt(node: Node3D, box: AABB) -> void:
 
 
 func _own(id: int, slot: Array, mesh: Mesh) -> void:
-	if id < 0 or mesh == null:
+	if id < 0 or not is_instance_valid(mesh):
 		return
 	var prop: Dictionary = _props[id]
 	# The first copy is the nearest and the most exact one.
