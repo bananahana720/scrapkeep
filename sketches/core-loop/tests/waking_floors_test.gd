@@ -2,6 +2,7 @@ extends SceneTree
 
 const Floors := preload("res://src/boss/waking_floors.gd")
 const Finale := preload("res://src/boss/waking_finale.gd")
+const Machine := preload("res://src/presentation/arena_waking_machine.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const Posture := preload("res://src/combat/boss_posture.gd")
 const T := preload("res://tests/support/t.gd")
@@ -34,6 +35,7 @@ func _initialize() -> void:
 		_marks(hz)
 		_far_drum(hz)
 		_finale(hz)
+		_goal_stands(hz)
 		_broom(hz)
 		_climb_slabs(hz)
 		_strips(hz)
@@ -238,6 +240,26 @@ func _sorter(hz: int) -> void:
 		_t.check("press drives into the fixed seat", f.bolt_at(1.0).is_equal_approx(f.ramp_at(Floors.RAMP_ARC)))
 
 
+# The ram over the last bolt is what the climb is about. It goes ahead of the ball at first and then stands
+# still for at least a second and a half before the fastest ball reaches it.
+func _goal_stands(hz: int) -> void:
+	var f := _at_ramp()
+	var at := 0.0
+	var still := 0.0
+	var nearest := INF
+	var last := Machine.ram_over(f)
+	while at < Floors.RAMP_ARC - Floors.STRIKE_ARC:
+		at += 30.0 / hz / Floors.radius_at(at)
+		f.ride_angle = at
+		f.built_angle = at
+		var now := Machine.ram_over(f)
+		still = still + 1.0 / hz if now.is_equal_approx(last) else 0.0
+		if still == 0.0:
+			nearest = minf(nearest, now.distance_to(f.ramp_at(at)))
+		last = now
+	_t.check("the goal stands still long before the ball reaches it", still >= 1.5 and nearest > 12.0, "%.2f s, while it moves never nearer than %.0f m" % [still, nearest])
+
+
 func _at_ramp() -> Floors:
 	var f := Floors.new()
 	f.ramp_line = Floors.spoke(2)
@@ -406,7 +428,7 @@ func _finale(hz: int) -> void:
 			else:
 				ups.short = maxf(ups.short, up)
 		_t.eq("each beat once and in order at %d Hz" % hz, beats,
-			["wind", "wind", "wind", "wind", "wind", "wind", "strike", "place", "knock", "speak", "over"])
+			["win", "go", "place", "knock", "speak", "over"])
 		if answered:
 			_t.check("two hops, the first high and the second low", ups.long > 0.9 and ups.short > 0.4 and ups.short < ups.long * 0.6, str(ups))
 		else:
@@ -417,8 +439,8 @@ func _finale(hz: int) -> void:
 		cut.tick(1.0 / hz)
 	var heard := [cut.blow(2), cut.blow(1), cut.blow(1), cut.blow(2), cut.blow(1), cut.blow(2)]
 	_t.eq("a knock cut off comes again from its long blow, and ends with one short", heard, [false, true, true, true, false, false])
-	_t.check("three seconds of nothing", Finale.KNOCK - Finale.PLACE >= 3.0)
-	_t.check("the hold before the strike is about two seconds", absf(Finale.STRIKE - 2.0) < 0.2 and Finale.drawn(1.9) > 0.95)
+	_t.check("nothing at all happens for a while before the knock, which comes about seven seconds after the hit",
+		Finale.KNOCK - Finale.PLACE >= 1.5 and absf(Finale.KNOCK - 7.0) < 0.5)
 
 
 # Rolling with the sweep is the way through. Whoever meets the arm otherwise is hit at any

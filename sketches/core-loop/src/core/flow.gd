@@ -72,6 +72,7 @@ const WIN_TELL_CAP := 12.0
 # How much longer the player keeps the ball after a win, while the boss falls.
 var play_out := 0.0
 var _victory_hold := 0.0
+var _win_roams := false
 var _engaged := false
 var _sighted := false
 const SIGHT_SHARE := 3.5
@@ -224,6 +225,20 @@ func hands_on() -> bool:
 # A win that is played through as a scene of its own: the ball stays the player's, and no card and no chime comes into it.
 func plays_out() -> bool:
 	return state == VICTORY and play_out > 0.0
+
+
+# Such a win on the ground of the fight: the player goes on rolling there, the trophy comes in while they do,
+# and they may leave before the scene is over.
+func roams() -> bool:
+	return plays_out() and _win_roams
+
+
+# The scene of the win is over, or the player leaves it. Who leaves waits for no card.
+func end_play_out(leaves := false) -> void:
+	if not plays_out():
+		return
+	play_out = 0.0
+	_victory_left = -INF if leaves else 0.0
 
 
 func calm() -> bool:
@@ -1502,7 +1517,9 @@ func physics_step(delta: float) -> void:
 			_prewarm_next_stage_events()
 		_victory_left -= delta
 		play_out = maxf(0.0, play_out - delta)
-		if _victory_left <= 0.0 and (_victory_left < -WIN_TELL_CAP or not win_still_telling()):
+		if roams():
+			_rescue_in_arena(ctx.player.ball_position())
+		if _victory_left <= 0.0 and not roams() and (_victory_left < -WIN_TELL_CAP or not win_still_telling()):
 			_advance_from(ctx.run.stage)
 		return
 	if state == LAP:
@@ -1651,12 +1668,15 @@ func _on_boss_defeated() -> void:
 	_victory_hold = 0.0
 	victory_veil = 0.0
 	play_out = 0.0
+	_win_roams = false
 	if victory_plan.is_valid():
 		var plan: Dictionary = victory_plan.call()
 		_victory_hold = maxf(0.0, float(plan.get("hold", 0.0)))
 		_victory_left += _victory_hold
 		victory_veil = maxf(0.0, float(plan.get("veil", 0.0)))
 		play_out = victory_veil if bool(plan.get("play_out", false)) else 0.0
+		_win_roams = float(plan.get("roams", 0.0)) > 0.0
+		play_out = maxf(play_out, float(plan.get("roams", 0.0)))
 	var boss := String(Worlds.row(ctx.stages.world_of(ctx.run.stage)).get("boss", ""))
 	if bool((load(SECRETS_PATH) as Script).call("note_rout", ctx.profile, boss, ctx.run.run_time)):
 		_save_profile("profile_door_save")
