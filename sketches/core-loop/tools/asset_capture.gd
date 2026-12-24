@@ -17,6 +17,11 @@ const EPS := 1.0e-4
 const SETTLE_PHYSICS_FRAMES := 120
 const DRAW_FRAMES := 12
 const SHEET_GAP := 4
+# --studio=<folder>: takes orders for the guide's photographs, see capture_studio.gd. Each order is a file
+# <folder>/orders/*.json with {"shots": [...], "tweak": {...}}; pictures and their facts land in <folder>.
+# It ends after --idle=<seconds> without an order. An order that lies there at the start is all a single run needs.
+const STUDIO := "res://tools/capture_studio.gd"
+const STUDIO_SIZE := Vector2i(1920, 1200)
 
 var out := ""
 var pair_mode := false
@@ -39,6 +44,9 @@ var isolate_path := ""
 var isolate_rest := false
 var base_dir := ""
 var head_dir := ""
+var studio_dir := ""
+var studio: Node = null
+var idle_s := 5.0
 var game
 var camera: Camera3D
 
@@ -88,12 +96,23 @@ func _initialize() -> void:
 			isolate_path = arg.trim_prefix("--isolate=")
 		elif arg == "--isolate-rest":
 			isolate_rest = true
+		elif arg.begins_with("--studio="):
+			studio_dir = arg.trim_prefix("--studio=")
+		elif arg.begins_with("--idle="):
+			idle_s = float(arg.trim_prefix("--idle="))
 	if pair_mode:
 		if base_dir.is_empty() or head_dir.is_empty() or out.is_empty():
 			printerr("pair needs --base, --head and --out")
 			quit(2)
 			return
 		quit(pair(base_dir, head_dir, out))
+		return
+	if not studio_dir.is_empty():
+		if DisplayServer.get_name() == "headless":
+			printerr("the studio needs a native display")
+			quit(2)
+			return
+		_serve_studio.call_deferred()
 		return
 	if out.is_empty() or subject_path.is_empty() or DisplayServer.get_name() == "headless":
 		printerr("capture needs --out, --subject and a native display")
@@ -124,11 +143,13 @@ static func _vec(text: String) -> Vector3:
 	return Vector3(float(p[0]), float(p[1]), float(p[2]))
 
 
-func _run() -> void:
+func _start_game() -> void:
 	seed(SEED)
 	game = Game.new()
 	game.name = "Game"
 	game.test_mode = true
+	if not studio_dir.is_empty():
+		game.table = Game.LAUNCH_TABLE
 	root.add_child(game)
 	await process_frame
 	game.ctx.calm = true
@@ -136,6 +157,10 @@ func _run() -> void:
 	game.flow.press_start()
 	game.flow.choose_class(class_index)
 	game.run.set_max_hp(999999.0)
+
+
+func _run() -> void:
+	await _start_game()
 	for spec: String in spawn_specs:
 		var kind := spec.get_slice("@", 0)
 		var enemy: Node3D = game.combat.spawn_enemy(kind, _vec(spec.get_slice("@", 1)))
@@ -284,6 +309,178 @@ func _run() -> void:
 		file.store_string(JSON.stringify(doc, "\t"))
 		file.close()
 	quit()
+
+
+func _serve_studio() -> void:
+	var orders := studio_dir.path_join("orders")
+	DirAccess.make_dir_recursive_absolute(orders)
+	print("STUDIO open ", orders)
+	var last := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - last < idle_s * 1000.0:
+		var files := Array(DirAccess.get_files_at(orders)).filter(func(file: String) -> bool: return file.ends_with(".json"))
+		files.sort()
+		for file: String in files:
+			var order = JSON.parse_string(FileAccess.get_file_as_string(orders.path_join(file)))
+			DirAccess.remove_absolute(orders.path_join(file))
+			if order is Dictionary:
+				await _fill_order(order)
+			print("STUDIO done ", file)
+			last = Time.get_ticks_msec()
+		await process_frame
+	quit()
+
+
+# "tweak" changes the studio's light for one order: {"fill", "ground", "lamps": {"Key" or "Rim": {"at", "size", "energy"}}}.
+func _fill_order(order: Dictionary) -> void:
+	var tweak: Dictionary = order.get("tweak", {})
+	for shot: Dictionary in order.get("shots", []):
+		var began := Time.get_ticks_msec()
+		var facts: Dictionary
+		if shot.has("place"):
+			facts = await _shoot_in_park(shot)
+		else:
+			if studio == null:
+				studio = load(STUDIO).new()
+				studio.process_mode = Node.PROCESS_MODE_ALWAYS
+				root.add_child(studio)
+				studio.open()
+			facts = await studio.shoot(shot, self, tweak)
+		var image: Image = facts.get("image")
+		if image != null:
+			image.save_png(studio_dir.path_join(String(shot["id"]) + ".png"))
+		facts.erase("image")
+		facts.merge({"shot": shot, "tweak": tweak, "seconds": (Time.get_ticks_msec() - began) / 1000.0})
+		var file := FileAccess.open(studio_dir.path_join(String(shot["id"]) + ".json"), FileAccess.WRITE)
+		file.store_string(JSON.stringify(facts, "\t"))
+		file.close()
+		print("STUDIO shot ", shot["id"], " ", facts.get("error", "ok"))
+
+
+func _open_park() -> void:
+	if game != null:
+		return
+	root.size = STUDIO_SIZE
+	root.content_scale_size = root.size
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+	await _start_game()
+	game.player.source = Intent.Scripted.new()
+	for i in SETTLE_PHYSICS_FRAMES * 2:
+		await physics_frame
+	game.presentation.work_machines.finish_build()
+	paused = true
+
+
+func studio_racks() -> Node:
+	await _open_park()
+	return _first_of(preload("res://src/build/hook_racks.gd"))
+
+
+func studio_enemy(kind: String) -> Node3D:
+	await _open_park()
+	paused = false
+	var enemy: Node3D = game.combat.spawn_enemy(kind, game.ctx.terrain.drop_point(128.0, -420.0, 0.0))
+	for i in 3:
+		await physics_frame
+	paused = true
+	return enemy.visual_root() if enemy.has_method("visual_root") else enemy
+
+
+func studio_warden() -> Node3D:
+	await _open_park()
+	var warden: Node3D = game.flow.warden
+	if warden == null:
+		return null
+	for part in ["GateWinch", "FlumePump"]:
+		if warden.has_node(part):
+			return warden.get_node(part)
+	return warden
+
+
+func studio_work(id: String) -> Node3D:
+	await _open_park()
+	for machine: Dictionary in game.presentation.work_machines.machines:
+		if machine.kind == id or machine.row.id == id:
+			return machine.root
+	return null
+
+
+func _first_of(script: Script) -> Node:
+	for node in root.find_children("*", "", true, false):
+		if node.get_script() == script:
+			return node
+	return null
+
+
+# A close look in the running game: its light, its ground and its machine, with the player's signs put away.
+# "place": {"spawn": kind, "on": [x, z], "ticks": n, "ball": [x, z], "parts": [...], "of": "work:<id>", "rack:<part id>",
+# "warden" or "ball"}. A rack without that part shows its first one, and the facts name what hangs there.
+# "eye": [side, up, front] metres from the subject's middle, "fov".
+func _shoot_in_park(shot: Dictionary) -> Dictionary:
+	await _open_park()
+	var place: Dictionary = shot["place"]
+	paused = false
+	var terrain = game.ctx.terrain
+	var on: Array = place.get("on", [128.0, -420.0])
+	var ball: Array = place.get("ball", [float(on[0]), float(on[1]) - 14.0])
+	game.player.reset_to(terrain.drop_point(ball[0], ball[1], 1.2))
+	for part: String in place.get("parts", []):
+		game.run.add_part(part, "studio")
+	var subject: Node3D = null
+	var spawned: Node3D = null
+	var hanging := []
+	var of := String(place.get("of", "ball"))
+	if place.has("spawn"):
+		game.ctx.calm = false
+		spawned = game.combat.spawn_enemy(place["spawn"], terrain.drop_point(on[0], on[1], 0.0))
+		subject = spawned
+	elif of == "warden":
+		subject = await studio_warden()
+	elif of.begins_with("rack:"):
+		var racks := await studio_racks()
+		paused = false
+		var stand: Vector3 = racks.wares()[0]["at"]
+		game.player.reset_to(terrain.drop_point(stand.x + 9.0, stand.z - 9.0, 1.2))
+		for i in 60:
+			await physics_frame
+		for rack in racks.racks:
+			for hook in rack.hooks:
+				hanging.append(hook.row.get("id", ""))
+				if hook.part != null and (subject == null or hook.row.get("id", "") == of.trim_prefix("rack:")):
+					subject = hook.part
+		if subject == null:
+			paused = true
+			return {"error": "nothing on the rack", "hanging": hanging}
+	elif of.begins_with("work:"):
+		subject = await studio_work(of.trim_prefix("work:"))
+	else:
+		subject = game.player.visual_root()
+	for i in int(place.get("ticks", 60)):
+		await physics_frame
+	paused = true
+	game.ctx.calm = true
+	if subject == null or not is_instance_valid(subject):
+		return {"error": "no subject in the park"}
+	for layer in root.find_children("*", "CanvasLayer", true, false):
+		layer.visible = false
+	for label in root.find_children("*", "Label3D", true, false):
+		label.visible = false
+	if camera == null:
+		camera = Camera3D.new()
+		game.add_child(camera)
+		camera.far = Cams.FAR
+		camera.near = Cams.NEAR
+	camera.make_current()
+	var middle := subject_centre([subject])
+	var eye: Array = shot.get("eye", [2.5, 1.0, 4.0])
+	var turn := Basis(Vector3.UP, subject.global_rotation.y + deg_to_rad(float(shot.get("yaw", 0.0))))
+	var at := middle + turn * Vector3(eye[0], eye[1], -float(eye[2]))
+	Cams.aim(camera, at, middle + Vector3.UP * float(shot.get("drop", 0.0)), float(shot.get("fov", 40.0)))
+	for i in DRAW_FRAMES * 2:
+		await RenderingServer.frame_post_draw
+	var facts := {"image": root.get_texture().get_image(), "eye": _arr(at), "middle": _arr(middle), "hanging": hanging, "map": game.ctx.terrain.stage}
+	if spawned != null and is_instance_valid(spawned):
+		spawned.queue_free()
+	return facts
 
 
 static func place_glb(parent: Node, spec: String) -> Node3D:

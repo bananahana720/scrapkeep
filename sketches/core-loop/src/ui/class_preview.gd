@@ -1418,5 +1418,16 @@ func pose_for_portrait() -> bool:
 	return true
 
 
+# The pilot in the finished ball without the card's own set, for a photograph taken elsewhere: {ball, pilot, animator}.
+# look is one of BallLooks.ids(), or empty for the one the player gets.
+func build_sitter(class_def: Resource, look := "") -> Dictionary:
+	def = class_def
+	_painter = HeroAssets.previewing()
+	if look != "":
+		_painter.ctx.tuning.set_option("ball_look", look)
+	_build_shell()
+	return {"ball": ball, "pilot": _pilot, "animator": _animator}
+
+
 func portrait_image() -> Image:
 	return _viewport.get_texture().get_image()

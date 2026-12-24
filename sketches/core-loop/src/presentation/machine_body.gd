@@ -180,6 +180,17 @@ static func _dress(part: MeshInstance3D) -> void:
 		part.set_surface_override_material(i, WornPaint.glass() if slot != null and slot.resource_name == "lamp_glass" else WornPaint.material())
 
 
+# Its loose parts side by side as parts_scene() holds them, in its own paint.
+static func dressed_parts(kind_name: String) -> Node3D:
+	var scene := parts_scene(kind_name)
+	if scene == null:
+		return null
+	var loose := scene.instantiate() as Node3D
+	for part: MeshInstance3D in loose.find_children("*", "MeshInstance3D", true, false):
+		_dress(part)
+	return loose
+
+
 # What every machine of a kind shares.
 static func stock(kind_name: String) -> Dictionary:
 	if _stock.has(kind_name):
@@ -327,6 +338,17 @@ func settle() -> void:
 	show_wear(0.0)
 	_write_sizes()
 	_write()
+
+
+# Stands in one of its poses at once, for a picture. False if its kind has no such pose.
+func strike_pose(pose_name: String) -> bool:
+	if not _row.poses.has(pose_name):
+		return false
+	_off = (_row.poses[pose_name][0] as PackedVector3Array).duplicate()
+	_rot = (_row.poses[pose_name][1] as Array[Quaternion]).duplicate()
+	_burn(1.0 if pose_name in RED else 0.0)
+	_write()
+	return true
 
 
 # Called by EnemyClips.seat(). Up to then the machine stands at rest.

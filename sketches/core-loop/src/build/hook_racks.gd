@@ -647,6 +647,11 @@ func hung_mesh(id: String) -> Mesh:
 	return _hung[look]
 
 
+# A piece as it hangs on a hook, in its true size.
+func hung_piece(id: String) -> Node3D:
+	return _shape({"kind": PART, "id": id})
+
+
 func _ware(id: String) -> Dictionary:
 	return {"kind": PART, "id": id, "tier": Fabricators.tier_of(id), "fits": _fit_of(id)}
 
