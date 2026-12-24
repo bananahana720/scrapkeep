@@ -190,7 +190,7 @@ const ACT := [
 	{"facts": ["site:fleet.gd:_lift:lift_cage_arrive"], "traced": false, "what": "the gantry where the cage lands",
 		"script": "res://src/world/events/fleet.gd", "fn": "_lift", "token": "FoleyAudio.one_shot(\"lift_cage_arrive\", self, state.cage.get_node(\"GantryTruss\").global_position)"},
 	{"facts": ["bank:seal_ratchet"], "cue": "seal_ratchet", "traced": true, "what": "the Waking's own sound from where it stands: its head at the edge of the picture while it is out of it",
-		"script": "res://src/ui/edge_markers.gd", "fn": "_foe_mark", "token": "\"head\": head_of(foe), \"swell\"",
+		"script": "res://src/ui/edge_markers.gd", "fn": "_foe_mark", "token": "\"head\": head_of(foe), \"swell\": 1.0}",
 		"also": [{"what": "the carts at the leaf they are mending", "script": "res://src/presentation/arena_waking_sieve.gd", "fn": "pose", "token": "bug.position = f.brood[i]"},
 			{"what": "the arrow that turns over the leaf the help points at", "script": "res://src/presentation/arena_waking_sieve.gd", "fn": "_working", "token": "_guide.want(f.guided"}]},
 	{"facts": ["site:projectile.gd:top:vault_rise"], "traced": true, "what": "the incoming shell's rim lights when the ball can bat it",
