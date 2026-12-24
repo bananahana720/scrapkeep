@@ -394,6 +394,9 @@ func advance(delta: float) -> void:
 	works.cooling(delta, phase, ball)
 	_step_vents(ball)
 	_step_hazards(delta, ball)
+	# A blow of theirs that ended the run took the arena down.
+	if not active():
+		return
 	works.step_lamps(delta)
 	_step_trail(ball)
 	_step_drones(delta)
@@ -2392,6 +2395,8 @@ func _step_hazards(delta: float, ball: Vector3) -> void:
 				if h.contains(ball) and not h.has_meta("struck"):
 					h.set_meta("struck", true)
 					_crate_hit(ball)
+					if not active():
+						return
 			elif h.contains(ball):
 				hot = h
 			elif _on_crust(h, ball):
