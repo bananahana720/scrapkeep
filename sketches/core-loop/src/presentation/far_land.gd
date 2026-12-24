@@ -573,6 +573,7 @@ func _dome() -> void:
 	_paints.append(paint)
 	for each in _paints:
 		each.set_shader_parameter("sky_light", _files.light)
+		each.set_shader_parameter("bank_strata", load("res://assets/textures/pbr/nb3_w2_basalt_strata_albedo.png"))
 
 
 # Guests join the tree once the land is unpacked. A place left before that still holds them.

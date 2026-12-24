@@ -22,7 +22,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (!IN_SHADOW_PASS && rock_opens(CAMERA_POSITION_WORLD, v_world, VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) {
+	if (!IN_SHADOW_PASS && rock_opens(CAMERA_POSITION_WORLD, v_world, VERTEX, VIEW_MATRIX, PROJECTION_MATRIX, SCREEN_UV, FRAGCOORD.xy)) {
 		discard;
 	}
 	vec3 n = normalize((INV_VIEW_MATRIX * vec4(rock_lie(VERTEX, NORMAL, VIEW), 0.0)).xyz);
