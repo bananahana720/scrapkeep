@@ -1,9 +1,9 @@
 # smoke: solo timeout=300s fixed-fps=90 (flies the ball into and past the pump's mouths and measures what darkens)
 # PLANT --plant-late-glass -> [28 m/s, 4.5 m aside, shut: the horn never darkens the picture for long]
-# PLANT --plant-never-given-back -> [... the hole opens round the ball in the horn]
-# PLANT --plant-never-given-back -> [... the hole opens round the ball in the pump]
+# PLANT --plant-never-given-back -> [... the ball is not behind the pump's edge]
+# PLANT --plant-glass-only-near -> [... the ball is not behind the horn]
 # PLANT --plant-never-taken -> [the horn is not painted twice]
-# PLANT --plant-never-taken -> [28 m/s, 4.5 m aside, shut: once it thins, the horn does not come back before the ball is past]
+# PLANT --plant-forgetful-horn -> [... once it thins, the horn does not come back before the ball is past]
 extends SceneTree
 
 # How much of the picture a horn covers while the ball flies through or past its mouth, read after the lens has its last
@@ -42,6 +42,21 @@ class NeverGivenBack extends View:
 	func _leave(part: MeshInstance3D, asked: bool) -> void:
 		if asked:
 			super(part, asked)
+
+
+class GlassOnlyNear extends View:
+	func _wanted_glass(part: MeshInstance3D, lens: Vector3, points: Array[Vector3]) -> float:
+		return super(part, lens, points) if lens.distance_to(part.global_position) < 12.0 else 0.0
+
+
+# It turns solid as soon as it hides nothing for one tick.
+class ForgetfulHorn extends LateGlass:
+	func _look_through(camera: Camera3D, dt: float) -> void:
+		for part in _veils:
+			_wants[part] = 0.0
+			_clear_for[part] = STAYS
+			_far_for[part] = STAYS
+		super(camera, dt)
 
 
 class Eye extends Node:
@@ -140,12 +155,18 @@ func _run() -> void:
 	quit(t.verdict())
 
 
+func _planted() -> View:
+	if T.plant_active("--plant-glass-only-near"):
+		return GlassOnlyNear.new()
+	return ForgetfulHorn.new() if T.plant_active("--plant-forgetful-horn") else View.new()
+
+
 func _pass(open: bool, speed: float, aside: float) -> void:
 	game.flow.enter_stage(2, Vector3.ZERO, false)
 	await _frames(6)
 	w = game.flow.warden
 	driver = w.mount_driver
-	view = NeverTaken.new() if T.plant_active("--plant-never-taken") else NeverGivenBack.new() if T.plant_active("--plant-never-given-back") else LateGlass.new() if T.plant_active("--plant-late-glass") else View.new()
+	view = NeverTaken.new() if T.plant_active("--plant-never-taken") else NeverGivenBack.new() if T.plant_active("--plant-never-given-back") else LateGlass.new() if T.plant_active("--plant-late-glass") else _planted()
 	w.add_child(view)
 	view.build(w)
 	driver.bind_pump(view)
@@ -199,31 +220,59 @@ func _pass(open: bool, speed: float, aside: float) -> void:
 	t.check(case + ": once it thins, the horn does not come back before the ball is past", back <= 0.001, "by %.2f" % back)
 
 
-# First the lens right at the horn or the pump, then far off with the ball behind it: there the clear hole opens round the ball.
+# First the lens right at the horn or the pump, then far off with the ball behind it. A horn turns to glass at any distance:
+# the hole that the game opens round the ball does not reach so far out. The pump is not drawn while all of the ball is
+# behind it, and at its edge the hole opens.
 func _from_afar() -> void:
-	var own: Array = view.find_children("*", "MeshInstance3D", true, false).filter(func(part: Node) -> bool: return part.get_meta(NearLens.OWN_RULE, false))
 	var foot: Vector3 = driver.pressure.origin
 	var mouth: Vector3 = (foot + driver.booms.horn_point(driver.booms.live)) * Vector3(1, 0, 1) + Vector3.UP * foot.y
-	var cam: Camera3D = game.camera.cam
+	var out := foot.direction_to(mouth)
 	game.player.source.hold = {}
 	game.camera.process_mode = Node.PROCESS_MODE_DISABLED
-	for what: Array in [["horn", mouth, foot.direction_to(mouth).cross(Vector3.UP), 7.0], ["pump", foot, foot.direction_to(mouth).rotated(Vector3.UP, PI / 3.0), 13.0]]:
-		var ball: Vector3 = what[1] + what[2] * float(what[3]) + Vector3.UP * 1.05
+	for what: Array in [["horn", mouth, out.cross(Vector3.UP), 7.0, 9.0], ["pump", foot, out.rotated(Vector3.UP, PI / 3.0), 13.0, 12.0], ["pump's edge", foot, out.rotated(Vector3.UP, PI / 3.0), 13.0, 12.0]]:
 		for far: float in [15.0, 20.0, 25.0]:
-			for place: Vector3 in [what[1] - what[2] * (float(what[3]) + 2.0) + Vector3.UP * 3.0, what[1] - what[2] * (far + 8.0) + Vector3.UP * 4.0]:
-				for tick in Engine.physics_ticks_per_second / 2:
-					game.player.reset_to(ball)
-					cam.global_position = place
-					cam.look_at(ball)
-					await _frames(1)
-			var before := own.filter(func(part: MeshInstance3D) -> bool: return part.is_visible_in_tree() and part.mesh != null and _between(part, cam.global_position, ball))
-			var shut := before.filter(func(part: MeshInstance3D) -> bool: return view.glass(part) > 0.0 or not game.combat.view_cover.covers(part))
-			var case := "lens %.0f m off" % far
-			t.check("%s: the %s does stand before the ball" % [case, what[0]], not before.is_empty())
-			t.check("%s: the hole opens round the ball in the %s" % [case, what[0]], shut.is_empty(), "shut: %s" % [shut.map(func(part: Node) -> String: return part.name)])
+			var ball: Vector3 = what[1] + what[2] * float(what[3]) + Vector3.UP * 1.05
+			var lens: Vector3 = what[1] - what[2] * (far + 8.0) + Vector3.UP * 4.0
+			var side: Vector3 = lens.direction_to(ball).cross(Vector3.UP).normalized()
+			if what[0] == "pump's edge":
+				# Out sideways until only the rim of the ball is behind it.
+				while _before(lens, ball).size() > 0:
+					ball += side * 0.1
+				await _look_from(what[1] - what[2] * float(what[4]) + Vector3.UP * 3.0, ball)
+				await _look_from(lens, ball)
+				_judge(what[0], far, _before(lens, ball - side * 0.4))
+				continue
+			await _look_from(what[1] - what[2] * float(what[4]) + Vector3.UP * 3.0, ball)
+			await _look_from(lens, ball)
+			_judge(what[0], far, _before(lens, ball))
 	game.camera.process_mode = Node.PROCESS_MODE_INHERIT
+
+
+func _look_from(lens: Vector3, ball: Vector3) -> void:
+	var cam: Camera3D = game.camera.cam
+	for tick in Engine.physics_ticks_per_second / 2:
+		game.player.reset_to(ball)
+		cam.global_position = lens
+		cam.look_at(ball)
+		await _frames(1)
+
+
+func _judge(what: String, far: float, before: Array) -> void:
+	var shut := before.filter(func(part: MeshInstance3D) -> bool: return part.layers != 0 and view.glass(part) < 0.9 and not game.combat.view_cover.covers(part))
+	var how := before.map(func(part: MeshInstance3D) -> String: return "%s %s" % [part.name, "not drawn" if part.layers == 0 else "hole" if game.combat.view_cover.covers(part) else "glass %.2f" % view.glass(part)])
+	t.check("lens %.0f m off: the %s does stand before the ball" % [far, what], not before.is_empty())
+	t.check("lens %.0f m off: the ball is not behind the %s" % [far, what], shut.is_empty(), ", ".join(how))
+
+
+# The solid parts between two places. The thin lines of a horn are no wall.
+func _before(from: Vector3, to: Vector3) -> Array:
+	return view.find_children("*", "MeshInstance3D", true, false).filter(func(part: MeshInstance3D) -> bool: return part.name != "Outline" and part.get_meta(NearLens.OWN_RULE, false) and part.is_visible_in_tree() and part.mesh != null and _between(part, from, to))
 
 
 func _between(part: MeshInstance3D, from: Vector3, to: Vector3) -> bool:
 	var into := part.global_transform.affine_inverse()
-	return part.get_aabb().intersects_segment(into * from, into * to) != null and not part.mesh.generate_triangle_mesh().intersect_segment(into * from, into * to).is_empty()
+	if not part.get_aabb().intersects_segment(into * from, into * to):
+		return false
+	if not shapes.has(part):
+		shapes[part] = part.mesh.generate_triangle_mesh()
+	return shapes[part] != null and not shapes[part].intersect_segment(into * from, into * to).is_empty()

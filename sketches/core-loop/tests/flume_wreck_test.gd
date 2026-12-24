@@ -52,10 +52,16 @@ const TURNS := deg_to_rad(120.0)
 var t := T.new("flume_wreck_test")
 
 
-# The shaft waits until it hides the ball itself.
+# The shaft waits until it hides the middle of the ball itself.
 class LateShaft extends View:
 	func _shaft_hides(_lens: Vector3, _points: Array[Vector3]) -> bool:
 		return false
+
+	func _touches(_part: MeshInstance3D, _lens: Vector3, _before: Array[Vector3]) -> bool:
+		return false
+
+	func _wanted_glass(part: MeshInstance3D, lens: Vector3, points: Array[Vector3]) -> float:
+		return super(part, lens, points.slice(0, 1))
 
 
 class NoThinning extends LateShaft:
@@ -64,7 +70,7 @@ class NoThinning extends LateShaft:
 
 
 # It turns solid as soon as it is out of the ball's way for one tick.
-class ForgetfulShaft extends View:
+class ForgetfulShaft extends LateShaft:
 	func _look_through(camera: Camera3D, dt: float) -> void:
 		for part in _veils:
 			_wants[part] = 0.0
@@ -270,7 +276,8 @@ func _look_past_foot(case: String, view: Node3D, wreck: Wreck, middle: Vector3) 
 	t.check("the fallen foot never hides the ball for long", longest <= roundi(hz * HIDES_S), "%s: %.2f s" % [case, float(longest) / hz])
 
 
-# The ball rolls along the fallen shaft, and the lens follows aslant through it: the rows of lamps stand between the two.
+# The ball rolls along the fallen shaft, and the lens follows: aslant through the shaft, so that the rows of lamps stand
+# between the two, and almost straight behind the ball, among the lamps of the ball's own side.
 func _look_past_lamps(case: String, view: Node3D, wreck: Wreck, middle: Vector3) -> void:
 	var side := wreck.way.cross(Vector3.UP)
 	var places := view.find_child("Fallen", true, false).find_children("Hood", "", true, false).map(func(hood: Node3D) -> float: return (hood.global_position - middle).dot(wreck.way))
@@ -285,33 +292,38 @@ func _look_past_lamps(case: String, view: Node3D, wreck: Wreck, middle: Vector3)
 	var back := 0.0
 	var inside := 0
 	var most_inside := 0
+	var among := 0
 	for along: float in [-1.0, 1.0]:
 		for beside: float in [-1.0, 1.0]:
-			var look := (wreck.way * along * 0.87 + side * beside * 0.5).normalized()
-			var hidden := 0
-			var thinnest := 1.0
-			var thinning := false
-			for tick in ticks:
-				game.player.reset_to(middle + wreck.way * lerpf(starts, ends, float(tick if along > 0.0 else ticks - tick) / ticks) + side * beside * 3.6 + Vector3.UP * 1.05)
-				game.camera.snap(look)
-				await _frames(1)
-				var hides := _hides(view, ["Hood", "Lens"])
-				if hides >= 0.0 and T.plant_active("--plant-solid-lamps"):
-					hides = 0.0
-				covered += int(hides >= 0.0)
-				hidden = hidden + 1 if hides >= 0.0 and hides < SEEN else 0
-				longest = maxi(longest, hidden)
-				var lens: Vector3 = root.get_camera_3d().global_position
-				var into := column.global_transform.affine_inverse()
-				var solid := 1.0 - minf(view.glass(column), view.glass(hood))
-				apart = maxf(apart, absf(view.glass(column) - view.glass(hood)))
-				# The lens in the shaft: its walls are all round.
-				inside = inside + 1 if LAMPS_ROOM.has_point(into * lens) and solid > 1.0 - SEEN else 0
-				most_inside = maxi(most_inside, inside)
-				if LAMPS_ROOM.intersects_segment(into * lens, into * game.player.shown_position()) != null:
-					thinning = thinning or solid < thinnest - 0.001
-					back = maxf(back, solid - thinnest) if thinning else back
-					thinnest = minf(thinnest, solid) if thinning else solid
+			for slant: float in [0.5, 0.2]:
+				var look := (wreck.way * along * sqrt(1.0 - slant * slant) + side * beside * slant).normalized()
+				var hidden := 0
+				var thinnest := 1.0
+				var thinning := false
+				inside = 0
+				for tick in ticks:
+					game.player.reset_to(middle + wreck.way * lerpf(starts, ends, float(tick if along > 0.0 else ticks - tick) / ticks) + side * beside * 3.6 + Vector3.UP * 1.05)
+					game.camera.snap(look)
+					await _frames(1)
+					var hides := _hides(view, ["Hood", "Lens"])
+					if hides >= 0.0 and T.plant_active("--plant-solid-lamps"):
+						hides = 0.0
+					covered += int(hides >= 0.0)
+					hidden = hidden + 1 if hides >= 0.0 and hides < SEEN else 0
+					longest = maxi(longest, hidden)
+					var lens: Vector3 = root.get_camera_3d().global_position
+					var into := column.global_transform.affine_inverse()
+					var solid := 1.0 - minf(view.glass(column), view.glass(hood))
+					apart = maxf(apart, absf(view.glass(column) - view.glass(hood)))
+					among += int(LAMPS_ROOM.has_point(into * lens))
+					# The lens in the shaft: its walls are all round.
+					inside = inside + 1 if LAMPS_ROOM.has_point(into * lens) and solid > 1.0 - SEEN else 0
+					most_inside = maxi(most_inside, inside)
+					if LAMPS_ROOM.intersects_segment(into * lens, into * game.player.shown_position()) != null:
+						thinning = thinning or solid < thinnest - 0.001
+						back = maxf(back, solid - thinnest) if thinning else back
+						thinnest = minf(thinnest, solid) if thinning else solid
+	t.check(case + ": the lens does get in among the lamps", among > hz / 4, "%d ticks" % among)
 	t.check("the shaft thins out with its lamps", apart <= 0.001 and most_inside <= roundi(hz * LAMPS_S), "%s: %.2f apart, solid round the lens for %.2f s" % [case, apart, float(most_inside) / hz])
 	t.check("once it thins, the tower does not come back before the ball is past", back <= 0.001, "%s: by %.2f" % [case, back])
 	t.check(case + ": the lamps do come between the lens and the ball", covered > hz / 4, "%d ticks, lamps %.0f to %.0f m out" % [covered, starts, ends])
@@ -328,9 +340,11 @@ func _see_from_afar(case: String, view: Node3D, wreck: Wreck, middle: Vector3) -
 	var bare := 1.0
 	game.player.source.hold = {}
 	game.camera.process_mode = Node.PROCESS_MODE_DISABLED
+	# Half way along the rows of lamps, on the axis of the shaft.
+	var shaft: Vector3 = (view.find_child("Column", true, false) as Node3D).to_global(LAMPS_ROOM.get_center())
 	for far: float in [15.0, 20.0, 25.0]:
-		var ball := middle + wreck.way * 24.0 + side * 5.0 + Vector3.UP * 1.05
-		var lens := ball - side * far + Vector3.UP * 3.0
+		var ball := shaft * Vector3(1, 0, 1) + side * 5.0 + Vector3.UP * (middle.y + 1.05)
+		var lens := ball + ball.direction_to(shaft) * far
 		for tick in roundi(hz * 0.6):
 			game.player.reset_to(ball)
 			cam.global_position = lens

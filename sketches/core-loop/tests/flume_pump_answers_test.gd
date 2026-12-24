@@ -475,9 +475,12 @@ func _throw_at_wheel(case: String, far: float, holds: bool, on_wheel: bool) -> v
 func _glass() -> void:
 	var bell := view.find_child("Bell", true, false) as MeshInstance3D
 	# Out in the open first: the thin lines of a horn round the ball come and go with the glass and are no part of it.
-	game.player.reset_to(_at(2.0, 12.0))
+	var clear := _at(2.0, 12.0)
+	game.player.reset_to(clear)
 	await _frames(2)
-	for n in 2:
+	game.camera.cam.global_position = _at(2.0, 17.0) + Vector3.UP * 3.0
+	game.camera.cam.look_at(clear)
+	for n in 3:
 		driver.clock += 1.0
 		view.pose(w, driver)
 	var whole := view.find_children("*", "MeshInstance3D", true, false).filter(func(part: Node3D) -> bool: return part.is_visible_in_tree())

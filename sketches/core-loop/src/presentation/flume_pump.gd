@@ -27,6 +27,7 @@ const GONE := 1.02
 const HOUSING_RATE := 20.0
 # This near its middle the shell never turns to glass before what it covers has gone, or comes back after it.
 const HOUSING_NEAR := 14.0
+const HOUSING_LEFT := 16.0
 const COVERS := 0.3
 const CLEARED := 0.9
 # The wheel holds the line, so it stays in the picture until the lens is as good as in it.
@@ -51,10 +52,6 @@ const STAYS := 0.3
 const CLEARS := 1.5
 # The fallen shaft and its lamps go as soon as that way comes this near to them, in metres.
 const SHAFT_NEAR := 1.0
-# From afar the usual clear hole opens round the ball in a part of the pump. This near the lens the part thins out instead,
-# and beyond the second distance it goes back to the hole.
-const OWN_NEAR := 10.0
-const OWN_LEFT := 12.0
 # Around the ball's middle: this much of it must be free to see.
 const PEEK := 0.75
 # Heights on the models, before they are drawn SIZE times as large.
@@ -190,6 +187,7 @@ var _veils: Dictionary[MeshInstance3D, Array] = {}
 var _housing: Dictionary[MeshInstance3D, bool] = {}
 # So long the lens has been out of the housing.
 var _outside := STAYS
+var _beside := false
 var _coats: Dictionary[MeshInstance3D, Dictionary] = {}
 var _glass: Dictionary[MeshInstance3D, float] = {}
 var _horn_of: Dictionary[MeshInstance3D, int] = {}
@@ -561,11 +559,12 @@ func _look_through(camera: Camera3D, dt: float) -> void:
 	# Once the tower has fallen, no housing stands round the foot.
 	_outside = 0.0 if _fallen == null and Driver.houses(lens - global_position) else _outside + dt
 	var inside := _outside < STAYS
-	var beside := _fallen == null and (lens - global_position).slide(Vector3.UP).length() < HOUSING_NEAR
+	var had := _beside
+	_beside = _fallen == null and (lens - global_position).slide(Vector3.UP).length() < (HOUSING_LEFT if had else HOUSING_NEAR)
 	var housing := GONE if inside else 0.0
 	var goes: Dictionary[MeshInstance3D, float] = {}
 	for part in _housing:
-		if beside and part.is_visible_in_tree() and wanted[part] > 0.0:
+		if _beside and part.is_visible_in_tree() and wanted[part] > 0.0:
 			housing = maxf(housing, THIN)
 	for lamp in _lamps:
 		lamp.visible = not inside
@@ -576,24 +575,25 @@ func _look_through(camera: Camera3D, dt: float) -> void:
 		# Once it has begun to thin it goes on, and comes back only when the ball has passed for good.
 		if want < _wants.get(part, 0.0) and _still_by(part, lens, ball):
 			want = _wants[part]
-		var changes := _hand_over(part, lens)
+		# The housing goes and comes back as one, by the rule for its shell and for what that covers.
+		var changes := _hand_over(part)
 		if not _own[part]:
 			want = 0.0
 			_clear_for[part] = STAYS
 			_far_for[part] = STAYS
 		_wants[part] = want
+		if _housing.has(part) and _own[part]:
+			want = maxf(want, housing)
 		if changes:
 			# In one picture: never solid between the two, and never both.
 			_set_glass(part, want)
-		if _housing.has(part) and _own[part]:
-			want = maxf(want, housing)
 		_clear_for[part] = 0.0 if want > 0.0 else _clear_for.get(part, STAYS) + dt
 		_far_for[part] = 0.0 if want >= THIN else _far_for.get(part, STAYS) + dt
 		if _far_for[part] < STAYS:
 			want = maxf(want, THIN)
 		elif _clear_for[part] < STAYS:
 			want = GLASS
-		if beside and _housing.has(part):
+		if _beside and _housing.has(part):
 			goes[part] = want
 			continue
 		_set_glass(part, move_toward(_glass[part], want, GLASS_RATE * dt))
@@ -608,7 +608,7 @@ func _look_through(camera: Camera3D, dt: float) -> void:
 # Whether the way from the lens to the ball still leads through a part or close by. A horn counts as a whole. The wheel is
 # what the player looks at, so it comes back at once.
 func _still_by(part: MeshInstance3D, lens: Vector3, ball: Vector3) -> bool:
-	if _handle.is_ancestor_of(part):
+	if _handle.is_ancestor_of(part) or _of_housing(part):
 		return false
 	var whole: Node3D = _horns[_horn_of[part]] if _horn_of.has(part) else part
 	var room := HORN_ROOM if _horn_of.has(part) else part.get_aabb()
@@ -616,19 +616,20 @@ func _still_by(part: MeshInstance3D, lens: Vector3, ball: Vector3) -> bool:
 	return room.grow(CLEARS).intersects_segment(into * lens, into * ball) != null
 
 
-# Whether this part has just gone from the hole that opens round the ball to a glass of its own, or back.
-func _hand_over(part: MeshInstance3D, lens: Vector3) -> bool:
+# Whether this part has just gone from the hole that opens round the ball to a glass of its own, or back. That hole reaches
+# only as far as the Warden's own body, not to what hangs out on the booms, and a Warden that has fallen has none. So only
+# the housing gives its glass back, when the lens is far from it.
+func _hand_over(part: MeshInstance3D) -> bool:
 	var had: bool = _own.get(part, false)
-	var whole: Node3D = _horns[_horn_of[part]] if _horn_of.has(part) else part
-	var room := HORN_ROOM if _horn_of.has(part) else part.get_aabb()
-	var at := whole.global_transform.affine_inverse() * lens
-	var far := (whole.global_basis * (at - at.clamp(room.position, room.end))).length()
-	# The wheel keeps both, and a Warden that has fallen has no such hole.
-	var own := _ended or _handle.is_ancestor_of(part) or far < (OWN_LEFT if had else OWN_NEAR)
-	_own[part] = own
-	if own != had and not _handle.is_ancestor_of(part):
-		_leave(part, own)
-	return own != had
+	_own[part] = _beside or not _of_housing(part)
+	# The wheel keeps both.
+	if _own[part] != had and not _handle.is_ancestor_of(part):
+		_leave(part, _own[part])
+	return _own[part] != had
+
+
+func _of_housing(part: MeshInstance3D) -> bool:
+	return _fallen == null and _housing.has(part)
 
 
 func _leave(part: MeshInstance3D, asked: bool) -> void:
