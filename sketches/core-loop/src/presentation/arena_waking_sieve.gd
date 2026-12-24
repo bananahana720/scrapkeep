@@ -7,12 +7,20 @@ const Palette := preload("res://src/core/palette.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 
+const Win := preload("res://src/presentation/arena_waking_win.gd")
 const Machine := preload("res://src/presentation/arena_waking_machine.gd")
+const HelpArrow := preload("res://src/presentation/help_arrow.gd")
+const Cracks := preload("res://src/presentation/arena_waking_cracks.gd")
 
 var _machine := Machine.new()
+var _cracks := Cracks.new()
+# What the shader of the deck draws round each strike point: where, whole or broken, how bright.
+var _rings: Array[Vector4] = []
+var _rings_on := 0
+var _dial := -1
 var _boards: Array[Node3D] = []
 var _board_frames: Array[Transform3D] = []
-var _crown := Node3D.new()
+var _crown: Node3D
 var leaves := {}
 var _tools: Node3D
 var _hump: Node3D
@@ -27,12 +35,10 @@ var _burst := Vector3.ZERO
 var _life := 0.0
 var _duration := 0.0
 var _iron := _metalwork("quarry_iron")
-# Worn cream paint is the one sign for what the player can use: the leaves' rings, the
-# ramp, the help. Lit, it says that this one can go now.
+# Worn cream paint is the one sign for what the player can use: the leaves' rings, which the
+# deck's own shader draws, the ramp, the help. Lit, it says that this one can go now.
 var _paint := _worn_cream(0.22)
 var _paint_lit := _worn_cream(0.95)
-var _ring_whole: ArrayMesh
-var _ring_cracked: ArrayMesh
 var _dark := _metalwork("basalt_stone")
 
 
@@ -59,6 +65,8 @@ const LOOSE := 42
 const CURLS := 8
 const CURL_STEPS := 8
 const DRUM_HEIGHT := 10.5
+# How far the last bolt goes in, down onto the planks.
+const BOLT_DRIVEN := 1.8
 var _curls: Array[MeshInstance3D] = []
 var _curl_mat: StandardMaterial3D
 var _line_mat: StandardMaterial3D
@@ -75,9 +83,9 @@ var _ember := 1.0
 # How far the whole floor shows that it can go, how hard it is shaken by that, and how long it still holds on.
 var _cart_was: Array[Vector3] = []
 var _cart_look: Array[float] = []
-var _open := 0.0
+var _open: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 var _beat := 0.0
-var _open_left := 0.0
+var _open_left: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 var _ore: Array[Node3D] = []
 var _bolts: Array[Node3D] = []
 var _teeth: Array[Node3D] = []
@@ -86,10 +94,10 @@ var _loose: MultiMeshInstance3D
 var _spots: MultiMeshInstance3D
 var _loose_at: Array[Transform3D] = []
 var _dust: Array[Node3D] = []
-var _guide: Node3D
+var _guide := HelpArrow.new()
 var _chute: Node3D
 var _deck_mesh: ArrayMesh
-var _shown := 0.0
+var _win := Win.new()
 var _hopped := 0.0
 var _puffs: Array[CPUParticles3D] = []
 var _puff := 0
@@ -103,30 +111,6 @@ static func _worn_cream(glow: float) -> StandardMaterial3D:
 	mat.metallic = 0.0
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return mat
-
-
-# A painted band on the deck, brushed on by hand: its edge wanders and a few flakes are
-# gone. The cracked one has fallen apart into three pieces, so it differs without colour.
-static func _painted_ring(cracked: bool) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_normal(Vector3.UP)
-	var steps := 96
-	for i in steps:
-		var u := fposmod(i * 3.0 / steps, 1.0)
-		if (cracked and u > 0.62) or (not cracked and i % 37 == 5):
-			continue
-		for side in [0, 1]:
-			var ring := []
-			for j in [i, i + 1]:
-				var a: float = TAU * j / steps
-				var out := Vector3(sin(a), 0, cos(a))
-				var rough := 0.05 * sin(a * 31.0) + 0.04 * sin(a * 53.0 + 1.0)
-				ring.append(out * (3.55 + rough))
-				ring.append(out * (4.1 - rough))
-			for k in ([0, 1, 2] if side == 0 else [1, 3, 2]):
-				st.add_vertex(ring[k])
-	return st.commit()
 
 
 static func _metalwork(slot: String) -> StandardMaterial3D:
@@ -161,6 +145,8 @@ func _surface(k: int) -> ShaderMaterial:
 	m.set_shader_parameter("gauge", data.gauge)
 	m.set_shader_parameter("tint", data.color)
 	m.set_shader_parameter("pattern", k)
+	m.set_shader_parameter("below", Cracks.PALE)
+	m.set_shader_parameter("paint", _paint_lit.albedo_color)
 	m.set_shader_parameter("open_colour", EventKinds.state_color("open"))
 	m.set_shader_parameter("strength", Guard.info(1.0))
 	return m
@@ -265,8 +251,6 @@ func _tool_detail() -> void:
 	var ck := broom_glb.find_child("Clutch", true, false) as Node3D
 	_clutch = ck if ck != null else Node3D.new()
 	_chute = _put_waking_glb("waking_chute", _tools, Vector3(0.0, 0.0, 32.6))
-	_guide = Node3D.new()
-	_guide.name = "HelpArrow"
 	add_child(_guide)
 	for side in [-1, 1]:
 		_box(_guide, Vector3(2.7, 0.38, 0.46), Vector3(side * 1.0, 0, 0), _paint_lit).rotation.z = side * 0.66
@@ -299,9 +283,20 @@ func _working(f: Floors, k: int) -> void:
 		_dust[i].position.y = 1.7 + 15.5 * lift * (1 - lift)
 	_chute.visible = k == 3
 	_broom.position.y = maxf(0, 2.0 - f.age) * 1.4 + sin(PI * f.reversing / Floors.REVERSE_TIME) * 2.5
-	_guide.visible = f.guided and not f.riding
-	_guide.position = f.guide_at() + Vector3.UP * (_tools.position.y + 3.4 + sin(t * 4.0) * 0.6)
+	var goal := f.guide_at() + Vector3.UP * _tools.position.y
+	_guide.want(f.guided and not f.riding, to_global(goal))
+	_guide.position = goal + Vector3.UP * (HelpArrow.OVER_M + sin(t * 4.0) * 0.6)
 	_guide.rotation.y = t * 1.8
+
+
+# The help stays off the ball that `ball` places.
+func help_minds(ball: Callable) -> void:
+	_guide.ball = ball
+
+
+# Where the help points while its V can not stand there, else INF.
+func help_lost_at() -> Vector3:
+	return _guide.lost_at()
 
 
 func _mesh(parent: Node3D, mesh: Mesh, at: Vector3, material: Material) -> MeshInstance3D:
@@ -350,8 +345,6 @@ func build_floor(body: StaticBody3D, k: int, y: float, radius: float) -> void:
 	wedge.points = volume
 	if _deck_mesh == null:
 		_deck_mesh = wedge_faces(points)
-		_ring_whole = _painted_ring(false)
-		_ring_cracked = _painted_ring(true)
 		_planks = _metalwork("timber_strut")
 	_ensure_vc_mats()
 	var rib_packed := _load_waking_glb("waking_steel_rib")
@@ -385,8 +378,6 @@ func build_floor(body: StaticBody3D, k: int, y: float, radius: float) -> void:
 		var center := Floors.spoke(i) * Floors.RING
 		var nut := _put_waking_glb("waking_leaf_fastener", leaf, center)
 		leaf.visible = k == 1
-		var ring := _mesh(leaf, _ring_whole, center + Vector3.UP * 0.07, _paint)
-		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var staple := _put_waking_glb("waking_patch", leaf)
 		staple.hide()
 		var jaws := Node3D.new()
@@ -394,7 +385,7 @@ func build_floor(body: StaticBody3D, k: int, y: float, radius: float) -> void:
 		for side in [-1, 1]:
 			_box(jaws, Vector3(2.4, 0.24, 0.56), Vector3(side * 0.92, 0, 0), _paint_lit).rotation.z = side * 0.62
 		jaws.hide()
-		rows.append({"leaf": leaf, "screen": screen, "ring": ring, "nut": nut,
+		rows.append({"leaf": leaf, "screen": screen, "nut": nut,
 			"skin": skin, "patch": staple, "jaws": jaws, "state": Floors.WHOLE})
 	leaves[k] = rows
 
@@ -459,6 +450,10 @@ func _build_brood() -> void:
 		_cart_look.append(0.0)
 
 
+func lay_walk(from: float, up: float) -> void:
+	_win.lay_walk(from, up)
+
+
 func light_machine(eye: OmniLight3D, furnace: OmniLight3D) -> void:
 	_machine.light(eye, furnace)
 
@@ -474,6 +469,8 @@ func build_tools() -> void:
 	_build_brood()
 	_tool_detail()
 	add_child(_machine)
+	_tools.add_child(_cracks)
+	add_child(_win)
 	_machine.build(_iron, _dark)
 	for i in ROW:
 		var fang := _teeth[i % _teeth.size()].duplicate() as Node3D
@@ -521,20 +518,26 @@ func build_tools() -> void:
 			var rise := at.y + 0.4
 			_box(_ramp, Vector3(1.2, rise, 4.5), at - Vector3.UP * rise * 0.5, _iron_vc).rotation.y = middle
 	faces.append_array(_curl())
-	var foot := _foot_faces()
+	var foot := foot_faces()
 	faces.append_array(foot)
-	_mesh(_ramp, _foot_mesh(foot), Vector3.ZERO, _iron)
+	_mesh(_ramp, _foot_mesh(foot), Vector3.ZERO, _iron).name = "FootWalls"
 	var shape := ConcavePolygonShape3D.new()
 	shape.set_faces(faces)
 	shape.backface_collision = true
 	var collision := CollisionShape3D.new()
 	collision.shape = shape
+	collision.name = "ClimbFaces"
 	_ramp.add_child(collision)
 	var end := _edge(Floors.RAMP_ARC, 0)
 	_ring(_ramp, 1.6, end, _iron_vc)
 	# High in the wall the eye hangs outside of it. Whatever of the climb is before the ball opens.
-	ClearViewProps.mark(_ramp)
+	# So does the bolt at its end, or it covers the ball just before the last hit.
 	_bolt = _put_waking_glb("waking_climb_bolt", _ramp, end + Vector3.UP * 1.8)
+	for view: MeshInstance3D in _bolt.find_children("*", "MeshInstance3D", true, false):
+		view.material_override = _paint
+	# It stands on a plate over the whole width of the planks. Wherever the ball comes up, it meets that.
+	_box(_bolt, Vector3(0.7, 1.0, Floors.RAMP_WIDTH - 0.6), Vector3.DOWN * 0.9, _paint).rotation.y = Floors.RAMP_ARC
+	ClearViewProps.mark(_ramp)
 
 
 # The outer wall of the climb: one smooth face to roll on, in eight lengths that come
@@ -613,18 +616,17 @@ func _fill_puffs() -> void:
 
 # Bolts of three broken floors lie about the last one. They look like litter
 # until the ground knocks.
+# Long bolts that lie on their side in plain iron. They must not look like the brass nuts of the floors above:
+# those ask for a slam, and here there is nothing to hit but the end of the climb.
 func _strew_bolts() -> void:
-	var packed := _load_waking_glb("waking_leaf_fastener")
-	var source := packed.instantiate() as Node3D
-	var mesh: Mesh = (source.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
-	source.free()
+	var mesh := _long_bolt()
 	_loose = MultiMeshInstance3D.new()
 	_loose.name = "LooseBolts"
 	_loose.multimesh = MultiMesh.new()
 	_loose.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	_loose.multimesh.mesh = mesh
 	_loose.multimesh.instance_count = LOOSE
-	_loose.material_override = _iron_vc
+	_loose.material_override = _iron
 	add_child(_loose)
 	# What stays on the deck when they jump. Without it nobody sees that they are in the air.
 	_spots = MultiMeshInstance3D.new()
@@ -638,17 +640,29 @@ func _strew_bolts() -> void:
 	for i in LOOSE:
 		var a := i * 2.399963
 		var r := 4.0 + 25.0 * sqrt((i + 0.5) / LOOSE)
-		var frame := Basis(Vector3.UP, i * 1.7).scaled(Vector3.ONE * (0.42 + 0.05 * (i % 4)))
+		var frame := Basis(Vector3.UP, i * 1.7).scaled(Vector3.ONE * (0.85 + 0.1 * (i % 4)))
 		_loose_at.append(Transform3D(frame, Vector3(sin(a) * r, 0.02, cos(a) * r)))
 	_place_bolts(0.0)
 	_loose.hide()
 
 
+static func _long_bolt() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	var lying := Basis(Vector3.RIGHT, PI * 0.5)
+	for piece: Array in [[0.2, 1.9, 12, 0.0], [0.4, 0.34, 6, 1.0]]:
+		var rod := CylinderMesh.new()
+		rod.top_radius = piece[0]
+		rod.bottom_radius = piece[0]
+		rod.height = piece[1]
+		rod.radial_segments = piece[2]
+		rod.rings = 1
+		st.append_from(rod, 0, Transform3D(lying, Vector3(0, 0.34, piece[3])))
+	return st.commit()
+
+
 # Whether this part of the last scene is before the player's eyes: a few of the loose bolts for
 # the knock, machine and hammer for everything else.
-func finale_seen(what: String, eye: Camera3D, since: float) -> bool:
-	if what == "strike" and not _machine.stands(since):
-		return false
+func finale_seen(what: String, eye: Camera3D) -> bool:
 	if eye == null:
 		return true
 	var view := eye.global_transform
@@ -668,8 +682,8 @@ func loose_bolts() -> Array[Vector3]:
 	return out
 
 
-func take_stage(ball: Vector3, travel: Vector3, eye: Camera3D, since: float) -> void:
-	_machine.take_stage(ball, travel, eye, since)
+func take_stage(ball: Vector3, travel: Vector3, eye: Camera3D) -> void:
+	_machine.take_stage(ball, travel, eye)
 
 
 func set_stage(at: Vector3) -> void:
@@ -709,7 +723,7 @@ static func _spot_mesh(bounds: AABB) -> Mesh:
 
 # The low end of the climb is closed down to the deck. A ball that rolls under
 # the planks meets the prow and leaves to the side instead of being pinned.
-static func _foot_faces() -> PackedVector3Array:
+static func foot_faces() -> PackedVector3Array:
 	var faces := PackedVector3Array()
 	var steps := 12
 	for side: float in [-1.0, 1.0]:
@@ -723,7 +737,8 @@ static func _foot_faces() -> PackedVector3Array:
 			var b: Vector3 = tops[1]
 			var low_a := Vector3(a.x, 0.0, a.z)
 			var low_b := Vector3(b.x, 0.0, b.z)
-			if side > 0.0:
+			# They face outwards, to the ball and to the eye.
+			if side < 0.0:
 				faces.append_array([a, low_a, b, b, low_a, low_b])
 			else:
 				faces.append_array([a, b, low_a, b, low_b, low_a])
@@ -752,32 +767,59 @@ func raise_ramp(line: Vector3) -> void:
 	_ramp.show()
 
 
-# The whole last scene for one clock. The machine comes to the player's view and
-# brings the bolt along. The ramp goes, so the ball falls free of it.
-func play_finale(f: Floors, scene: Finale, since: float) -> void:
-	var t := scene.clock
+# The last bolt goes in, in the tick of the blow. Light runs out from its foot along the floor.
+func drive_home(f: Floors) -> void:
+	_bolt.position = _ramp.basis.inverse() * (Machine.seat(f) + Vector3.DOWN * BOLT_DRIVEN)
+	_guide.want(false, Vector3.ZERO)
+	_slab.hide()
+	_machine.drive_home(f)
+	_win.run_light(Machine.seat(f))
+	scatter(Machine.seat(f), 0.0, true)
+
+
+# Everything after the blow, for one clock. The ramp goes, so the ball falls free of it.
+func play_finale(f: Floors, scene: Finale) -> void:
 	# Retire the collision before lowering it, so neither the run-out nor its
 	# camera catches a beam.
-	var gone := t / 0.85
+	var gone := scene.clock / 0.85
 	if gone >= 0.5:
 		_ramp.collision_layer = 0
 	_ramp.position.y = -(Floors.RAMP_HEIGHT + 8.0) * smoothstep(0.5, 1.0, gone)
 	_ramp.visible = gone < 1.0
-	_guide.hide()
-	_slab.hide()
-	_bolt.hide()
-	_machine.play_finale(f, scene, since)
-	if t >= Finale.STRIKE and _shown < Finale.STRIKE:
-		scatter(_machine.finale_at(), 0.0, true)
-	_shown = t
+	_machine.play_finale(f, scene)
 	var up := scene.hop()
 	if up != _hopped:
 		_hopped = up
 		_place_bolts(up)
 
 
+# The way out, open with the win.
+func open_way_out(ball: Vector3, travel: Vector3, gaze: Vector3, far: float) -> void:
+	_win.open_door(Win.door_place(ball, travel, gaze, _machine.finale_at(), far))
+
+
+func way_out_at() -> Vector3:
+	return _win.door_at()
+
+
+func ball_left(ball: Vector3, travel: Vector3) -> bool:
+	return _win.passed(ball, travel)
+
+
+func floor_light() -> float:
+	return _win.light_reach()
+
+
 func face_at() -> Vector3:
 	return _machine.face_at()
+
+
+func machine_bows() -> float:
+	return _machine.bows()
+
+
+func goal_lit() -> bool:
+	return _machine.goal_lit()
 
 
 func finale_props() -> Array[Vector3]:
@@ -877,23 +919,78 @@ func _press_drum(f: Floors) -> void:
 	_machine.bank_fire(_ember)
 
 
-# Ready to go: every seam of the floor turns to the colour of open, all at once and wherever one
-# looks, and the whole grid jumps in one beat. It stays until the floor goes or a leaf is mended.
+# Ready to go: the seams of that one plate turn to the colour of open, and the whole grid jumps in
+# one beat. The others stay dark, so the light says which one. It stays until the floor goes or the
+# plate is mended.
 func _show_open(f: Floors, k: int) -> void:
 	var delta := get_physics_process_delta_time()
-	# On the first floor the machine wanders in and out of reach of its leaf. The floor does not flicker with it.
-	_open_left = OPEN_HOLDS if f.open_now() else _open_left - delta
-	var on := _open_left > 0.0 and f.opening < 0
-	if on and _open == 0.0:
+	var was := says_open()
+	for i in Floors.LEAVES:
+		# On the first floor the machine wanders in and out of reach of its plate. The light does not flicker with it.
+		_open_left[i] = OPEN_HOLDS if f.opening < 0 and f.ready(i) else _open_left[i] - delta
+		_open[i] = move_toward(_open[i], float(_open_left[i] > 0.0 and f.opening < 0), delta * 6.0)
+	if says_open() and not was:
 		_beat = 1.0
-	_open = move_toward(_open, float(on), delta * 6.0)
 	_beat = move_toward(_beat, 0.0, delta / BEAT)
 	var shake := 0.0 if Motion.reduced_motion else 0.35 * _beat * sin(_beat * 24.0)
 	for i in Floors.LEAVES:
 		var skin: ShaderMaterial = leaves[k][i].skin
-		skin.set_shader_parameter("open", _open * lerpf(0.45, 1.0, _ember))
+		skin.set_shader_parameter("open", _open[i] * lerpf(0.45, 1.0, _ember))
 		skin.set_shader_parameter("beat", _beat * _beat)
 		skin.set_shader_parameter("shake", shake)
+
+
+# On the floors where a cracked plate waits for a second blow. On the third the broom does the rest.
+func _show_cracks(f: Floors, k: int) -> void:
+	for i in Floors.LEAVES:
+		_cracks.step(i, k < 3 and f.leaves[i] == Floors.CRACK, f.target(i), _open[i], get_physics_process_delta_time())
+		leaves[k][i].skin.set_shader_parameter("lit", _cracks.lit(i))
+		leaves[k][i].skin.set_shader_parameter("sag", _cracks.sag(i))
+
+
+# 0 no ring, 1 whole, 2 broken in three. A torn plate is done: its ring comes back when it can go.
+static func ring_kind(f: Floors, i: int) -> int:
+	match f.leaves[i]:
+		Floors.OPEN:
+			return 0
+		Floors.TORN:
+			return int(f.ready(i))
+		Floors.CRACK:
+			return 2
+	return 1
+
+
+func ring_lit(i: int) -> bool:
+	return _rings.size() > i and _rings[i].w > 0.5
+
+
+# How many plates lie open and how many are missing, painted round the middle of the second floor.
+func _show_dial(f: Floors, k: int) -> void:
+	if k != 2 or f.lamps() == _dial:
+		return
+	_dial = f.lamps()
+	for row: Dictionary in leaves[k]:
+		row.skin.set_shader_parameter("dial_of", Floors.TEARS)
+		row.skin.set_shader_parameter("dial_done", _dial)
+
+
+# A ring may reach over a seam, so every plate knows all six.
+func _show_rings(f: Floors, k: int) -> void:
+	var now: Array[Vector4] = []
+	for i in Floors.LEAVES:
+		var at := f.target(i)
+		var bright := f.ready(i) or (i == _answer and _answer_left > 0.0)
+		now.append(Vector4(at.x, at.z, ring_kind(f, i), float(bright)))
+	if now == _rings and k == _rings_on:
+		return
+	_rings = now
+	_rings_on = k
+	for i in Floors.LEAVES:
+		var mine: Array[Vector4] = []
+		for ring in now:
+			var at := Vector3(ring.x, 0.0, ring.y).rotated(Vector3.UP, -i * Floors.ARC)
+			mine.append(Vector4(at.x, at.z, ring.z, ring.w))
+		leaves[k][i].skin.set_shader_parameter("rings", mine)
 
 
 # A cart looks where it drives. The one that stands keeps its look.
@@ -906,7 +1003,7 @@ func _cart_heading(i: int, at: Vector3) -> float:
 
 
 func says_open() -> bool:
-	return _open > 0.0
+	return _open.max() > 0.0
 
 
 # How far the bars stand above the deck there while they are pressed flat.
@@ -932,6 +1029,7 @@ func _seat_drum(f: Floors, k: int) -> void:
 func pose(f: Floors, y: float, gaze := Vector3.FORWARD) -> void:
 	_answer_left -= get_physics_process_delta_time()
 	_machine.work(f, y, gaze)
+	_win.seat_walk(y)
 	_tools.position.y = y
 	var k := f.current_floor()
 	_working(f, k)
@@ -942,11 +1040,14 @@ func pose(f: Floors, y: float, gaze := Vector3.FORWARD) -> void:
 	_tools.visible = k > 0
 	if k == 0:
 		_lay_planks(f)
-		_bolt.position = _ramp.basis.inverse() * f.bolt_at()
+		_bolt.position = _ramp.basis.inverse() * Machine.seat(f)
 		return
 	_press_drum(f)
 	_show_open(f, k)
 	_seat_drum(f, k)
+	_show_cracks(f, k)
+	_show_rings(f, k)
+	_show_dial(f, k)
 	_broom.visible = k == 3
 	_broom.rotation.y = f.broom
 	if k == 3:
@@ -975,8 +1076,6 @@ func pose(f: Floors, y: float, gaze := Vector3.FORWARD) -> void:
 			row.patch.position = at + Vector3.UP * 0.11
 			row.patch.rotation.y = i * Floors.ARC
 			row.nut.visible = state != Floors.TORN
-			row.ring.position = at + Vector3.UP * 0.07
-			row.ring.mesh = _ring_cracked if state == Floors.CRACK else _ring_whole
 		var fixing: bool = k == 2 and not f.repairs.is_empty() and f.repairs.front() == i
 		row.patch.visible = state == Floors.PATCH or fixing
 		if fixing:
@@ -987,7 +1086,7 @@ func pose(f: Floors, y: float, gaze := Vector3.FORWARD) -> void:
 			row.leaf.get_parent().get_node("CatchTray").hide()
 		var bump := maxf(0.0, 1.0 - at.distance_to(f.hump) / 14.0) if k < 3 else 0.0
 		var knock := absf(sin(f.age * 32.0)) if f.bite_left > 0 and not Motion.reduced_motion else 0.0
-		row.nut.position = at + Vector3.UP * bump * (0.4 + knock) * (1.0 - _pressed)
+		row.nut.position = at + Vector3.UP * (bump * (0.4 + knock) * (1.0 - _pressed) + _cracks.hop(i, f.age) - _cracks.sag(i))
 		row.screen.rotation.x = -bump * 0.009
 		if state == Floors.OPEN:
 			# The chosen casting tears off first and drops ahead of the ball.
@@ -997,11 +1096,9 @@ func pose(f: Floors, y: float, gaze := Vector3.FORWARD) -> void:
 			row.nut.hide()
 			row.patch.hide()
 		# An open leaf is done. Its ring goes, and comes back when the floor can go.
-		row.ring.visible = state != Floors.OPEN and (state != Floors.TORN or work)
 		row.jaws.visible = work
 		row.jaws.position = at + Vector3.UP * (2.6 + sin(f.age * 5.0) * 0.32)
 		row.jaws.rotation.y = f.age * 1.4
-		row.ring.material_override = _paint_lit if work or (i == _answer and _answer_left > 0.0) else _paint
 		var bug := _brood[i]
 		bug.visible = i < f.brood.size() and f.brood[i] != Vector3.ZERO
 		if k == 3 and _flung.has(i):

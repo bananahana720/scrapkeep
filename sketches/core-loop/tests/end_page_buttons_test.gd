@@ -8,7 +8,8 @@ const T := preload("res://tests/support/t.gd")
 # The page after a run keeps every button whole inside the picture, with no part, one part and twenty
 # parts of the longest names, with the comic page and without it. A won run's page also keeps 24 px
 # clear under its buttons on a 720 high window, and its comic page stays tall enough for its captions.
-# A wide screen of any size scales the same 1600 x 900 page; all three common sizes are set all the
+# An unlock card that comes up on a won page lies in the corner, over neither the comic page nor a
+# button. A wide screen of any size scales the same 1600 x 900 page; all three common sizes are set all the
 # same.
 
 const SIZES := [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(2560, 1440)]
@@ -73,11 +74,33 @@ func _page(won: bool, held: int, size: Vector2i, supper: bool) -> void:
 		_t.check("%s: the comic page keeps its captions" % name, comic.size.y >= COMIC_CAPTIONS, "%.0f high" % comic.size.y)
 	_t.check("%s, %s: every button is whole on the screen" % [name, "with the comic page" if comic != null else "no comic page came"],
 		cut.is_empty(), str(cut))
+	if won and held == 20 and comic != null:
+		await _card_keeps_clear(screens, name)
 	if comic != null:
 		comic.visible = false
 		await _frames(6)
 		cut = _cut_off(screens, foot)
 		_t.check("%s, without the comic page: every button is whole on the screen" % name, cut.is_empty(), str(cut))
+
+
+func _card_keeps_clear(screens, name: String) -> void:
+	_game.events.achievement_earned.emit("first_win")
+	var card: Control = _game.hud.card_nodes()["unlock note"]
+	for i in 1200:
+		if card.is_visible_in_tree() and card.modulate.a > 0.9:
+			break
+		await process_frame
+	await _frames(30)
+	if not _t.check("%s: an unlock card comes up on the page" % name, card.is_visible_in_tree(), ""):
+		return
+	var rect := card.get_global_rect()
+	var under := []
+	if rect.intersects(screens.comic_page().get_global_rect()):
+		under.append("the comic page %s" % screens.comic_page().get_global_rect())
+	for button: Button in screens.find_children("*", "Button", true, false):
+		if button.is_visible_in_tree() and rect.intersects(button.get_global_rect()):
+			under.append(button.text)
+	_t.check("%s: the unlock card covers neither the comic page nor a button" % name, under.is_empty(), "card %s over %s" % [rect, under])
 
 
 func _run() -> void:

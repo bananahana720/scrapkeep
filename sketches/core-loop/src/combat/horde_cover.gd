@@ -85,7 +85,7 @@ func present(bodies: Array, eye: Vector3, ball: Vector3, radius: float, hulls: A
 
 func _consider(part: GeometryInstance3D, eye: Vector3, ball: Vector3, toward: Vector3, distance: float,
 		radius: float, seen: Dictionary[int, bool], at_lens := 0.0, always := false) -> void:
-	if seen.has(part.get_instance_id()):
+	if seen.has(part.get_instance_id()) or NearLens.left_to_itself(part):
 		return
 	if part.layers == 0 or not part.is_visible_in_tree() or (part is MeshInstance3D and part.mesh == null):
 		return
