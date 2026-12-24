@@ -17,6 +17,9 @@ const REST_S := 3.6
 # It touches the ground over this much of its own width at least.
 const RESTS_M := 0.7
 const TOUCHES_M := 0.05
+# What it stood on while it was upright: this much of it from below. None of that hangs higher than HANGS_M.
+const SOLES_M := 0.3
+const HANGS_M := 0.7
 # The way down into the channel.
 const SLOPE := Vector2(128.0, -430.0)
 
@@ -169,10 +172,25 @@ func _rests(body: Node3D, kind: String) -> void:
 	var drawn := _drawn(body, body.slack())
 	var wide := _touching(drawn)
 	t.check("%s does not stand on one corner" % kind, wide > RESTS_M, "it touches the ground over %.2f m" % wide)
+	var soles := _soles(body, drawn)
+	var hangs: float = _heights(soles)[-1]
+	t.check("%s: its raised side is not up in the air" % kind, soles.size() > 3 and hangs < HANGS_M, "%.2f m at the most" % hangs)
 	if kind == "plated_brute":
 		for i in drawn.size():
 			drawn[i].y += 0.5
 		t.check("a body that hangs in the air is found out", _touching(drawn) < RESTS_M, "%.2f m" % _touching(drawn))
+
+
+func _soles(body: Node3D, points: PackedVector3Array) -> PackedVector3Array:
+	var into := (body.get_node("Tilt") as Node3D).global_transform.affine_inverse()
+	var lowest := INF
+	for at in points:
+		lowest = minf(lowest, (into * at).y)
+	var out := PackedVector3Array()
+	for at in points:
+		if (into * at).y < lowest + SOLES_M:
+			out.append(at)
+	return out
 
 
 # How far apart the farthest two of its points on the ground are, seen from above.

@@ -51,11 +51,13 @@ const SLACK_DAMP := 1.9
 const LOOKS := 9
 const POINTS_ASKED := 3000
 const POINTS_META := &"off_shift_points"
-# The side that gives way is crushed: the body sinks in by this share of what
-# its high side hangs over the ground. A wide one goes over less far, so that
-# its middle is never lifted by more than this.
-const CRUSHED := 0.6
-const LIFT_MOST_M := 0.75
+# The side that gives way is crushed, so that the other side is not left up in
+# the air: the body sinks in as far as its middle was lifted, and no deeper than
+# CRUSHED_MOST_M. A wide one goes over less far, so that its middle is lifted no
+# more than LIFT_MOST_M, but never so little that it could be taken for upright.
+const CRUSHED_MOST_M := 0.6
+const LIFT_MOST_M := 0.38
+const LEAN_LEAST := 0.28
 # It lies on its own points once its last pose is reached, and gets there softly.
 const RESEAT_S := 0.15
 const BOUNCE_S := 0.24
@@ -511,7 +513,7 @@ func _lie(gone: float, delta := 0.0) -> void:
 	_tilt.basis = Basis(Quaternion(Vector3.UP, ground)) * Basis(_rock_axis, rock) * _gives_way(gone) * Basis(_own.x, nod)
 	if _aloft() or _feet.is_empty():
 		return
-	var low := _lowest(_tilt.basis, ground) / ground.y + float(_row.bed) + CRUSHED * _lift
+	var low := _lowest(_tilt.basis, ground) / ground.y + float(_row.bed) + minf(_lift, CRUSHED_MOST_M)
 	_tilt.position.y = -low * clampf(gone * 2.0, 0.0, 1.0) + _reseat * _reseat_left / RESEAT_S
 
 
@@ -535,8 +537,9 @@ func _weigh() -> void:
 		return
 	var flat := _lowest(Basis.IDENTITY, Vector3.UP)
 	var lift := maxf(0.0, flat - _lowest(_gives_way(1.0), Vector3.UP))
-	_share = minf(1.0, LIFT_MOST_M / maxf(lift, 0.001))
-	_lift = lift * _share
+	var lean := Quaternion(_gives_way(1.0)).get_angle()
+	_share = minf(1.0, maxf(LIFT_MOST_M / maxf(lift, 0.001), LEAN_LEAST / maxf(lean, 0.001)))
+	_lift = maxf(0.0, flat - _lowest(_gives_way(1.0), Vector3.UP))
 
 
 # Struck on its flank it would roll one way and pitch back the other: then the
