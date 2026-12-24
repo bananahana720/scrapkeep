@@ -1,8 +1,8 @@
 extends Node3D
 
 # What a landed mountain does to the ground round it, so that a pilot who looks elsewhere knows of it too: dust shoots out
-# at its foot and stands there for seconds, a closed front of it rolls outward past the ball, and small stones jump where
-# it passes. It is a picture only: it has no body, it takes no health, and wherever the ball is, it lies thin between the
+# at its foot and stands there for seconds, a closed front of it rolls out over the bowl and comes to rest, and the blow
+# runs on under the ground: small stones jump where it passes the ball. It is a picture only: it has no body, it takes no health, and wherever the ball is, it lies thin between the
 # ball and the way out.
 
 const Dust := preload("res://assets/shaders/break_dust.gdshader")
@@ -16,14 +16,21 @@ const REACH_M := 320.0
 const FROM_M := 9.0
 # It starts fast and rolls out.
 const SLOWS_S := 2.2
-const ROLLS_S := 5.0
+const RISES_S := 0.15
+# So long the dust runs with the blow. Then it slows down, comes to rest here and is gone.
+const RUNS_S := 0.5
+const END_M := 110.0
+const FADES_S := Vector2(0.6, 1.7)
 const LIFE_S := 9.0
 # Each cloud of the front is so many times as wide as the next one is away, so that it has no gaps, and never narrower.
-const OVERLAP := 2.2
+const OVERLAP := 1.7
 const NARROWEST_M := 11.0
 # High near the foot. Farther out it is so low that a pilot looks over it.
 const HIGH_M := Vector2(14.0, 5.0)
 const LOW_FROM_M := 110.0
+# From here on a cloud is so many times as high as it is wide: a flat one looks like a stripe from above.
+const ROUND := 0.7
+const ROUND_FROM_M := Vector2(72.0, 88.0)
 const THICK := 0.62
 # The dust at the foot: how many clouds, how far they shoot out and up, how wide they swell, and how long they stand.
 const FOOT_CLOUDS := 54
@@ -101,13 +108,22 @@ func roll(pilot) -> void:
 	set_process(true)
 
 
-# How far from its middle the ring is.
+# How far from its middle the blow is.
 func radius() -> float:
 	return radius_at(_age)
 
 
 static func radius_at(age: float) -> float:
 	return 0.0 if age < 0.0 else FROM_M + (REACH_M - FROM_M) * (1.0 - exp(-age / SLOWS_S))
+
+
+# How far out the front of dust is.
+static func front_at(age: float) -> float:
+	if age <= RUNS_S:
+		return radius_at(age)
+	var left := END_M - radius_at(RUNS_S)
+	var speed := (REACH_M - radius_at(RUNS_S)) / SLOWS_S
+	return END_M - left * exp(-(age - RUNS_S) * speed / left)
 
 
 # How many stones are off the ground.
@@ -132,15 +148,16 @@ func _rolling(i: int) -> Dictionary:
 	var row := i / RAYS
 	var odd := _odd(i)
 	var angle := TAU * (ray + 0.5 * row + 0.2 * (odd - 0.5)) / RAYS
-	var share := clampf(_age / ROLLS_S, 0.0, 1.0)
-	var wide := maxf(NARROWEST_M, TAU * radius() / RAYS * OVERLAP) * lerpf(0.9, 1.15, odd)
-	var away := maxf(0.0, radius() - wide * (0.4 * row + 0.12 * odd))
+	var front := front_at(_age)
+	var wide := maxf(NARROWEST_M, TAU * front / RAYS * OVERLAP) * lerpf(0.9, 1.15, odd)
+	var away := maxf(0.0, front - wide * (0.4 * row + 0.12 * odd))
 	var line := ray * LINES / RAYS
 	var ground := _height_on(line, away)
-	var thick := THICK * smoothstep(0.0, 0.03, share) * (1.0 - smoothstep(0.45, 1.0, share))
+	var thick := THICK * smoothstep(0.0, RISES_S, _age) * (1.0 - smoothstep(FADES_S.x, FADES_S.y, _age))
 	thick *= 1.0 - smoothstep(_ends[line] - FADES_M, _ends[line], away)
 	thick *= lerpf(HAZE, 1.0, smoothstep(CLEAR_RAD, CLEAR_RAD * 1.8, absf(angle_difference(angle, _out))))
 	var high := lerpf(HIGH_M.x, HIGH_M.y, smoothstep(FROM_M, LOW_FROM_M, away)) * lerpf(0.8, 1.0, odd)
+	high = lerpf(high, wide * ROUND, smoothstep(ROUND_FROM_M.x, ROUND_FROM_M.y, away))
 	var at := Vector3(_middle.x + cos(angle) * away, ground + high * 0.3, _middle.z + sin(angle) * away)
 	return {"at": at, "size": Vector2(wide, high), "thick": thick, "ground": ground}
 
