@@ -325,6 +325,8 @@ func _check_plate() -> void:
 	for id in hud.edge_markers.held_ids():
 		hud.edge_markers.note_incoming(id, 0.0, Vector3.INF)
 	hud.clear_toasts()
+	# A crew line still due would take the slot the covered plate gives up, and the plate would wait for it.
+	_game.get_node("Workshop").bubble.stand_down()
 	_busy().drop_all()
 	flourish.play("flume_warden_reveal")
 	# A few frames each: a held plate gives up after QUEUE_WAIT seconds, and a slow machine's frames are long.

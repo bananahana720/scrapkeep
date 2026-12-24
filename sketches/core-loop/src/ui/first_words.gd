@@ -3,7 +3,7 @@ extends RefCounted
 # When a park may write something on the screen. Its row in world/lock_rows.gd (`quiet_start`) gives the times; a
 # place without one is not ruled by this.
 # Before the first smash nothing is written, and one voice speaks. After it comes the park's name, then the goal, then the
-# foreman's note, each once the one before is gone. A fight holds the goal back until `fight_goal_s` after the smash at
+# foreman's note, each once the one before is gone. A named fight holds the goal back until `fight_goal_s` after the smash at
 # most. Who smashes nothing gets the goal after `goal_s` all the same.
 # Orders, which are the goal line and the note, start at least `order_gap_s` apart for the whole stay in the park.
 # The card slot itself belongs to screen_busy.gd. This only says what is due.

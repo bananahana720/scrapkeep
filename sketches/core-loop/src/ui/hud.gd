@@ -226,8 +226,11 @@ var edge_markers
 var part_name
 # Field tools fitted whose name has not yet stood its whole time at the ball, in the order they were fitted.
 var _tools_unsaid: Array[String] = []
-# Parts gained while no name could come up, in the order they were gained.
+# Parts gained whose name has not yet stood its whole time, in the order they were gained.
 var _parts_unsaid: Array[String] = []
+# Names that waited are not read out in a long row over the driving. A tool's name is never dropped
+# for it, the oldest part's is.
+const NAMES_WAITING_MAX := 3
 var rack_name: RackName
 var danger_mark
 var hurt_mark
@@ -712,10 +715,11 @@ func setup(game_ref, menu_profile = null) -> void:
 	game.opening.turned.connect(_on_turned)
 	_connect_toasts(game.events)
 	# A name still waiting goes with the run, or with the stage a retry starts over.
-	game.events.run_started.connect(func(_class_id: String): _parts_unsaid.clear())
+	game.events.run_started.connect(func(_class_id: String): _drop_waiting_names())
 	game.events.stage_entered.connect(func(_stage: int, retry: bool):
 		if retry:
-			_parts_unsaid.clear())
+			_drop_waiting_names())
+	part_name.said.connect(func(id: String): _parts_unsaid.erase(id))
 	game.events.part_gained.connect(func(part_id: String, source: String):
 		if not source in EventKinds.CHOSEN_SOURCES:
 			if Hunts.pair_of(part_id) == "":
@@ -726,6 +730,7 @@ func setup(game_ref, menu_profile = null) -> void:
 		if phase == "fit":
 			if not id in _tools_unsaid:
 				_tools_unsaid.append(id)
+				_trim_waiting_names()
 			part_name.beside_tool = true)
 	game.events.warden_engaged.connect(func(_stage: int): _begin_engagement(true))
 	game.events.boss_arena_entered.connect(_seat_boss_plate)
@@ -1538,22 +1543,17 @@ func toast_texts() -> Array[String]:
 
 
 # The stage card and the part name at the ball each hold the one card slot while they are up.
-# A part's name that had to wait comes up once the screen is quiet again.
-func _name_waiting_part() -> void:
-	if _parts_unsaid.is_empty() or part_name.visible or _busy.fighting() or kit_confirming() or not game.flow.in_play():
-		return
-	if _busy.may_show(PART_KEY, ScreenBusy.SETTLE, ScreenBusy.Rank.EVENT):
-		part_name.show_part(_parts_unsaid.pop_front())
-
-
 func _step_cards() -> void:
 	if _busy == null:
 		return
-	_name_waiting_part()
 	# The first driving lesson has the screen: crew lines, finds and messages wait for it.
 	if first_steps != null and first_steps.drive_leads():
-		_busy.claim(TEACH_KEY, ScreenBusy.Rank.TEACH)
+		var mine: bool = _busy.claim(TEACH_KEY, ScreenBusy.Rank.TEACH)
+		# The stage's title shares the drop with the driving keys.
+		first_steps.hold_back(not mine and _busy.showing() != LAUNCH_KEY)
 	else:
+		if first_steps != null:
+			first_steps.hold_back(false)
 		_busy.done(TEACH_KEY)
 	if launch_card.visible:
 		launch_card.wait(not _busy.claim(LAUNCH_KEY, ScreenBusy.Rank.STAGE))
@@ -1568,7 +1568,28 @@ func _step_cards() -> void:
 	elif part_name.visible and not _busy.holds(PART_KEY):
 		part_name.clear()
 	elif not part_name.visible:
+		_name_next()
+
+
+# The one place that hands a waiting name to the ball: one at a time once the screen is quiet after
+# the fight, tools before parts.
+func _name_next() -> void:
+	if not _tools_unsaid.is_empty() or _parts_unsaid.is_empty():
 		_name_next_tool()
+	elif kit_confirming() or not game.flow.in_play() or _busy.fighting():
+		_busy.done(PART_KEY)
+	elif _busy.may_show(PART_KEY, ScreenBusy.SETTLE, ScreenBusy.Rank.EVENT):
+		part_name.show_part(_parts_unsaid[0])
+
+
+func _trim_waiting_names() -> void:
+	while not _parts_unsaid.is_empty() and _tools_unsaid.size() + _parts_unsaid.size() > NAMES_WAITING_MAX:
+		_parts_unsaid.pop_front()
+
+
+func _drop_waiting_names() -> void:
+	_tools_unsaid.clear()
+	_parts_unsaid.clear()
 
 
 # A fitted tool's name asks for the card like any other and waits its turn. One taken down early asks again.
@@ -1584,6 +1605,9 @@ func _name_next_tool() -> void:
 
 func _on_card_lost(key: String) -> void:
 	match key:
+		TEACH_KEY:
+			if _busy.showing() != LAUNCH_KEY:
+				first_steps.take_down()
 		TOAST_KEY:
 			_toast_row.visible = false
 		LAUNCH_KEY:
@@ -1630,10 +1654,11 @@ func _name_part(part_id: String) -> void:
 	# A find's card says its name.
 	if presentation != null and presentation.has_find_card(part_id):
 		return
-	if _busy == null or not _busy.fighting() and _busy.claim(PART_KEY, ScreenBusy.Rank.EVENT):
+	if _busy == null:
 		part_name.show_part(part_id)
-	else:
-		_parts_unsaid.append(part_id)
+		return
+	_parts_unsaid.append(part_id)
+	_trim_waiting_names()
 
 
 func _on_launched(_velocity: Vector3) -> void:
@@ -1735,7 +1760,7 @@ func _step_first_words(delta: float) -> void:
 	if first_words.name_due():
 		first_words.name_given()
 		launch_card.show_card("obj_beacon", game.ctx.stages.of(game.run.stage).name, EventKinds.color("stage_entered"))
-	elif first_words.note_due() and not reading and not _busy.fighting():
+	elif first_words.note_due() and not reading and not _busy.named_fight():
 		first_words.note_given()
 		show_stage_note(game.run.stage)
 
@@ -1768,11 +1793,12 @@ func voice_free() -> bool:
 # that lies still, so once read it makes room for them.
 func words_wait() -> bool:
 	var goal_waits: bool = _goal_wanted and not _goal_up and first_words.goal_due() and not _fight_holds_goal()
-	return _first_words_rule() and (goal_waits or first_words.name_due() or first_words.note_due() and not _busy.fighting())
+	return _first_words_rule() and (goal_waits or first_words.name_due() or first_words.note_due() and not _busy.named_fight())
 
 
+# Like the big cards, the goal and the note wait for a named fight. Ordinary machines about the ball hold neither.
 func _fight_holds_goal() -> bool:
-	return _busy.fighting() and not first_words.goal_overdue()
+	return _busy.named_fight() and not first_words.goal_overdue()
 
 
 func _goal_may_come() -> bool:
@@ -2751,7 +2777,8 @@ func _physics_process(delta: float) -> void:
 		if slow_phys or _hud_done_words == "":
 			_hud_done_words = String(objective_reading()["words"])
 		_done.step(delta, _hud_done_words)
-	if part_name.bought or not kit_confirming():
+	# A name the screen hides keeps its time: one still to be read is not used up unseen.
+	if part_name.bought or (part_name.visible and not kit_confirming()):
 		part_name.step(delta)
 	if (_hud_phys_tick % 3) == 0:
 		_step_fight_hint()

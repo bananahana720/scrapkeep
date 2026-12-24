@@ -129,8 +129,17 @@ func _enemy_fighting() -> bool:
 
 
 func fighting() -> bool:
-	return _combat and _clear_for < CLEAR_S or not _fights.is_empty() or _enemy_fighting() \
-		or WhyCallout.warden_fight_live(_flow)
+	return _combat and _clear_for < CLEAR_S or named_fight()
+
+
+# A mini-boss, a rogue, a Warden or a boss. Ordinary machines about the ball are not one.
+func named_fight() -> bool:
+	return not _fights.is_empty() or _enemy_fighting() or WhyCallout.warden_fight_live(_flow)
+
+
+# A fight met on the way: not a boss's arena or a Warden's fight, which keep their own rules.
+func field_fight() -> bool:
+	return named_fight() and not (_fights.has("boss") or _fights.has("warden") or WhyCallout.warden_fight_live(_flow))
 
 
 func _machine_near() -> bool:

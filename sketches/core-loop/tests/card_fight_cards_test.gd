@@ -1,3 +1,4 @@
+# smoke: fixed-fps=60
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -23,6 +24,8 @@ var _clock := 0.0
 
 
 func _initialize() -> void:
+	if _t.refused:
+		return
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)

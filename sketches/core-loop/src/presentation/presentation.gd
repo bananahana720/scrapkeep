@@ -172,7 +172,9 @@ func setup(ctx_ref, staged := false) -> void:
 	if ctx.events != null and ctx.events.has_signal("stage_entered"):
 		ctx.events.stage_entered.connect(func(stage: int, _retry: bool) -> void:
 			var w := int(ctx.stages.world_of(stage)) if ctx.stages != null and ctx.stages.has_method("world_of") else 1
-			CampSurfaces.prewarm(w))
+			CampSurfaces.prewarm(w)
+			# Whatever park this is, it stands now, with the plates or without them.
+			drop_raised.call_deferred())
 		var heat_view := HeatView.new()
 		add_child(heat_view)
 		ctx.events.heat_laid.connect(func(works: Node3D) -> void: heat_view.show_works(ctx.player, works))
@@ -424,13 +426,39 @@ func _exit_tree() -> void:
 		RenderingServer.global_shader_parameter_set(&"cliff_heights", null)
 	if get_tree().node_added.is_connected(_on_node_added):
 		get_tree().node_added.disconnect(_on_node_added)
+	drop_raised()
 
 
 func _on_node_added(node: Node) -> void:
 	if node.has_signal("attack_phase"):
 		_read_windups.call_deferred(node)
 	if node.get_script() == PipeWorks:
-		node.built.connect(func(rows: Array, ground: Callable) -> void: PipeLook.dress(node, rows, ground))
+		node.built.connect(func(rows: Array, ground: Callable) -> void: PipeLook.dress(node, rows, ground, _take_raised(rows)))
+
+
+# The plates of the first park, made while something else is on the screen. Whoever builds that park takes them.
+var raised_pipe_works: PipeLook.Raised
+
+
+func raise_pipe_works(rows: Array, ground: Callable) -> void:
+	if rows.is_empty() or not ground.is_valid() or raised_pipe_works != null and raised_pipe_works.rows == rows:
+		return
+	drop_raised()
+	raised_pipe_works = PipeLook.raise(rows, ground, true)
+
+
+func _take_raised(rows: Array) -> PipeLook.Raised:
+	var taken := raised_pipe_works
+	if taken == null or taken.rows != rows:
+		return null
+	raised_pipe_works = null
+	return taken
+
+
+func drop_raised() -> void:
+	if raised_pipe_works != null:
+		raised_pipe_works.drop()
+		raised_pipe_works = null
 
 
 var _boils_wired := false

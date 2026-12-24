@@ -18,6 +18,9 @@ const SPEEDS := [12.0, 30.0, 50.0]
 const HEADINGS := [0.0, 130.0, 250.0]
 # High enough over the rim to see past it to the parks.
 const APEX_OVER_RIM := 40.0
+# From the win to the ride, at every rate. The win is told in full first, about 15 seconds.
+const HOLE_WAIT_S := 20.0
+const SKIP_AFTER_S := 2.5
 
 var _game
 var _t := T.new("old_hole_test")
@@ -53,11 +56,12 @@ func _to_the_hole() -> void:
 	_game.flow.enter_boss(Vector3(15.0, 0.0, 0.0))
 	await _frames(30)
 	_game.events.boss_defeated.emit()
-	for i in 1200:
+	var hz := Engine.physics_ticks_per_second
+	for i in int(HOLE_WAIT_S * hz):
 		if _game.flow.state_name() == "lap":
 			break
 		var seq = _game.screens.ending_sequence
-		if is_instance_valid(seq) and i > 150:
+		if is_instance_valid(seq) and i > int(SKIP_AFTER_S * hz):
 			seq.skip()
 		await physics_frame
 
