@@ -261,7 +261,7 @@ func _marks(player: Player, hand: Warden, driver) -> void:
 	await physics_frame
 	var asked: Array = driver.plate_targets(hand)
 	t.eq("one mark in the air", asked.map(func(row): return row.what), ["rope"])
-	t.check("it lies on the rope ahead", asked[0].at.distance_to(Islands.slice_at(0, player.shown_position().y)) < 1.0)
+	t.check("it lies on the rope ahead", asked[0].at.distance_to(driver.rope_middle(0, player.shown_position().y)) < 1.0)
 	player.reset_to(Vector3(40, 47, 600), Vector3.BACK * 5.0)
 	await physics_frame
 	await physics_frame
@@ -281,16 +281,18 @@ func _marks(player: Player, hand: Warden, driver) -> void:
 
 
 # The ball sails through the rope, falls, rolls on and meets the Warden with no key touched.
-func _cut(i: int, before: int, player: Player, hand: Warden, driver, rig, hz: int) -> void:
+func _cut(i: int, before: int, player: Player, hand: Warden, driver, rig, hz: int, height := 84.0) -> void:
 	var way := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(HEADINGS[i]))
-	player.reset_to(Islands.slice_at(i, 84.0) - way * 30.0, way * SPEED + Vector3.UP * 14.0)
+	player.reset_to(Islands.slice_at(i, height) - way * 30.0, way * SPEED + Vector3.UP * 14.0)
 	var tick := 0
 	var struck := []
 	var snapped: Array[Vector3] = []
+	var middles: Array[Vector3] = []
 	var on_struck := func(_enemy: Node3D, kind: String, _force: float) -> void: struck.append(kind)
 	var on_fact := func(kind: String, at: Vector3) -> void:
 		if kind == Islands.ROPE_SNAPS:
 			snapped.append(at)
+			middles.append(driver.rope_middle(i, at.y))
 	hand.fleet.heard.enemy_struck.connect(on_struck)
 	hand.fleet.heard.world_fact.connect(on_fact)
 	var begun: int = hand.fleet.ctx.flow.begun
@@ -302,7 +304,7 @@ func _cut(i: int, before: int, player: Player, hand: Warden, driver, rig, hz: in
 	hand.fleet.heard.enemy_struck.disconnect(on_struck)
 	hand.fleet.heard.world_fact.disconnect(on_fact)
 	t.eq("a cut rope is no blow on the Warden", struck, [])
-	t.check("it is told once, at the rope", snapped.size() == 1 and snapped[0].distance_to(Islands.slice_at(i, snapped[0].y)) < 0.1, str(snapped))
+	t.check("it is told once, at the rope", snapped.size() == 1 and snapped[0].distance_to(middles[0]) < 0.1, str(snapped))
 	t.eq("and the fight has begun with it", hand.fleet.ctx.flow.begun, begun + 1)
 	var gone: Array = driver.gone
 	if not t.check("rope %d parts for a ball that flies through it" % (i + 1), driver.cuts() == before + 1 and gone[i], str(gone)):
@@ -535,7 +537,7 @@ func _aboard(player: Player, hand: Warden, driver, game_world: World) -> void:
 	await physics_frame
 	game_world.ride = null
 	var asked: Array = driver.plate_targets(hand)
-	t.eq("on the west wheel the mark goes to its rope", asked.map(func(row): return [row.what, row.at.distance_to(Islands.slice_at(2, player.shown_position().y)) < 1.0]), [["rope", true]])
+	t.eq("on the west wheel the mark goes to its rope", asked.map(func(row): return [row.what, row.at.distance_to(driver.rope_middle(2, player.shown_position().y)) < 1.0]), [["rope", true]])
 	player.reset_to(Vector3(40, 47, 600), Vector3.BACK * 5.0)
 	await physics_frame
 	await physics_frame
