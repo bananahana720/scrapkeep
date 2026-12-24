@@ -170,11 +170,14 @@ const PLAIN := {
 func _says() -> Array:
 	if PLAIN.has(node_id()) and _piece.is_empty():
 		return PLAIN[node_id()]
-	var small: Array = _comparisons[1] if _comparisons.size() > 1 else []
 	var plain := _effect.strip_edges()
+	var small: Array = _comparisons[1] if _comparisons.size() > 1 else []
 	if plain.split(" ").size() > LONG_LINE:
 		# The strip already tells the first thing in fewer words.
 		plain = " ".join(_comparisons[0])
+	elif small.size() == 1 and _piece.is_empty():
+		# Words without a press or a number tell the plain line again.
+		small = []
 	return [plain, " ".join(small)]
 
 

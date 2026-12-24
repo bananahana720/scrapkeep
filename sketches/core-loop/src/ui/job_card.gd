@@ -116,12 +116,12 @@ static func layout(size: Vector2, job: Dictionary) -> Dictionary:
 static func _says(canvas: CanvasItem, box: Rect2, says: Array, ink: Color) -> void:
 	var text := UiFonts.bold()
 	var small: String = says[1]
-	var foot := 30.0 if small != "" else 0.0
+	var foot := 40.0 if small != "" else 0.0
 	var plain := Makers.set_lines(text, says[0], box.size.x - 8.0, 30)
 	_block(canvas, text, plain, Vector2(box.position.x, box.position.y + (box.size.y - foot) * 0.5), box.size.x, HORIZONTAL_ALIGNMENT_CENTER, ink)
 	if small != "":
 		var px := Makers.fit(text, small, box.size.x - 8.0, Makers.CAPTION + 1)
-		canvas.draw_string(text, Vector2(box.position.x, Makers.baseline(text, px, box.end.y - 14.0)), small, HORIZONTAL_ALIGNMENT_CENTER, box.size.x, px, Makers.PRINT_SOFT)
+		canvas.draw_string(text, Vector2(box.position.x, Makers.baseline(text, px, box.end.y - 24.0)), small, HORIZONTAL_ALIGNMENT_CENTER, box.size.x, px, Makers.PRINT_SOFT)
 
 
 # The number stands as large as wood type goes, its words right behind it.
