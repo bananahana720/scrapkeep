@@ -73,6 +73,17 @@ const TROUGH_SIDE := 4
 const PUSH := 16.0
 const PUSH_UNTIL := 0.5
 const PUSH_REACH := 1.6
+# The water also draws at a ball that stands or creeps on the shaped ground before a mouth, where a
+# wall and the slope can hold one that the player drives into them. It takes full hold below
+# MOUTH_STILL and none from MOUTH_ROLLING up, toward a point MOUTH_IN_M past the rim and no further
+# to a side than MOUTH_AIM of the mouth's half width.
+const MOUTH_STILL := 1.5
+const MOUTH_ROLLING := 4.5
+const MOUTH_IN_M := 8.0
+const MOUTH_AIM := 0.35
+# How far under and over the mouth's floor a ball still counts as standing before it.
+const MOUTH_UNDER_M := 2.0
+const MOUTH_OVER_M := 9.0
 # How hard a return tube's current takes hold for each metre a second a ball is behind it, and
 # the most it gives. Full back pressure on a climb is 60 m/s², met at over 10 m/s.
 const CURRENT_DRAG := 9.0
@@ -501,6 +512,8 @@ var _bore: ShaderMaterial
 var _find: TubeFind
 var _lit := 0.0
 var _lit_to := -INF
+# Planted by the test that guards the pull before the mouth, to prove it can fail.
+var pull_off := false
 
 
 # Starts the heavy part on a worker. `ground` is read here, on the caller's thread.
@@ -858,7 +871,7 @@ func leaves(from: Vector3, to: Vector3) -> bool:
 # against a braking player a return tube's current only carries them through.
 func push(ball: Vector3, velocity: Vector3, held := Vector3.ZERO) -> Vector3:
 	if not course.contains(ball):
-		return Vector3.ZERO
+		return _mouth_pull(ball, velocity, held)
 	var s := course.locate(ball).x
 	var way := course.frame(s).basis.z
 	# Past the flare of a return tube the water is a current that holds its own pace: up the bend,
@@ -874,6 +887,27 @@ func push(ball: Vector3, velocity: Vector3, held := Vector3.ZERO) -> Vector3:
 	var along := velocity.dot(way)
 	var want := course.water * PUSH_UNTIL
 	return way * PUSH * (1.0 - maxf(along, 0.0) / want) if along > -1.0 and along < want else Vector3.ZERO
+
+
+# The draw before the way in. It never slows a ball and never works on one that rolls or on a player
+# who holds back from the mouth.
+func _mouth_pull(ball: Vector3, velocity: Vector3, held: Vector3) -> Vector3:
+	var speed := velocity.length()
+	if pull_off or course.apron_m <= 0.0 or speed >= MOUTH_ROLLING or held.dot(course.first.z) < -BRAKING:
+		return Vector3.ZERO
+	var from := ball - course.start
+	var before := -course.mouth_m - from.dot(course.first.z)
+	var floor_y := course.start.y - course.bore.y - course.bank_rise
+	if before < 0.0 or before > course.apron_m or absf(from.dot(course.first.x)) > course.mouth.x + APRON_FLANK_M \
+			or ball.y < floor_y - MOUTH_UNDER_M or ball.y > floor_y + MOUTH_OVER_M:
+		return Vector3.ZERO
+	var side := course.mouth.x * MOUTH_AIM
+	var aim := course.start + course.first.z * (MOUTH_IN_M - course.mouth_m) \
+		+ course.first.x * clampf(from.dot(course.first.x), -side, side)
+	var way := Vector3(aim.x - ball.x, 0.0, aim.z - ball.z).normalized()
+	if speed > MOUTH_STILL and velocity.dot(way) < 0.0:
+		return Vector3.ZERO
+	return way * PUSH * (1.0 - smoothstep(MOUTH_STILL, MOUTH_ROLLING, speed))
 
 
 # Lets a player carve round the bore: holding to one side runs the ball up that wall and on over the
