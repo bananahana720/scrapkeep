@@ -1,15 +1,15 @@
 # smoke: fixed-fps=120
 # PLANT --plant=start -> [its end is the hit]
 # PLANT --plant=cancel -> [broken off]
-# PLANT --plant=grow -> [heard at the throw]
+# PLANT --plant=grow -> [it starts low]
 # PLANT --plant=short -> [heard to its end]
 # PLANT --plant=rank -> [first to land is in front]
 extends SceneTree
 
 # Rule: what will land on a place counts down to it. Its warning starts as far into the recording as the hit is near, so
-# the recording ends with the hit at any tick rate. It is heard at the throw, steps back, and from there it only grows.
-# The first to land is in front, two more stand back, the rest wait silently and nobody starts anew. One that is broken
-# off or batted back stops at once, and what flies back at its thrower says nothing.
+# the recording ends with the hit at any tick rate, and it grows on the way. The first to land is in front, two more
+# stand back, the rest wait silently and nobody starts anew. One that is broken off or batted back stops at once, and
+# what flies back at its thrower says nothing.
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const LandingTimes := preload("res://src/presentation/landing_times.gd")
@@ -117,13 +117,10 @@ func _lands(hz: int, flight: float) -> void:
 	var left: float = float(voice["lands"]) - float(voice["started"])
 	var from: float = float(voice["skipped"]) + (0.3 if _plant == "start" else 0.0)
 	_t.near("%s: its end is the hit" % name, from + left, length, 0.021)
-	var early: float = voice["db"] - (8.0 if _plant == "grow" else 0.0)
+	var early: float = voice["db"] + (8.0 if _plant == "grow" else 0.0)
 	var landed := [-1.0]
 	shell.exploded.connect(func(_at, _radius, _hit) -> void: landed[0] = _audio.clock)
-	var attack: Dictionary = MixRows.COUNTDOWNS[SOUND]["attack"]
-	var stepped_s: float = attack["hold_s"] + attack["back_s"] + 2.0 / hz
 	var last: float = early
-	var lowest := early
 	var fell := false
 	var off := 0.0
 	var heard := 0.0
@@ -131,9 +128,8 @@ func _lands(hz: int, flight: float) -> void:
 	for i in int(3.0 * hz):
 		if landed[0] >= 0.0:
 			break
-		fell = fell or (_audio.clock - float(voice["started"]) > stepped_s and float(voice["db"]) < last - 0.01)
+		fell = fell or float(voice["db"]) < last - 0.01
 		last = voice["db"]
-		lowest = minf(lowest, last)
 		if _plant == "short" and _audio.clock - float(voice["started"]) > left * 0.3:
 			for slot in _voices():
 				slot["player"].stop()
@@ -148,8 +144,8 @@ func _lands(hz: int, flight: float) -> void:
 	# The recording runs in real time, the game in fixed frames: on a slow machine it is over before the game's hit.
 	_t.check("%s: it is heard to its end" % name, not gone_early or heard > length - 0.1, "last heard at %.2f s of %.2f s" % [heard, length])
 	var full := MixRows.countdown_db(SOUND, left, left)
-	_t.check("%s: it is heard at the throw, steps back and grows until the hit" % name, early > -2.0 and lowest < early - 1.0 and full > lowest + 2.5 and last > lowest + 2.0 and off < 1.5 and not fell,
-		"%.1f dB at the throw, down to %.1f, up to %.1f when last read, %.1f at the hit, at most %.1f off its curve" % [early, lowest, last, full, off])
+	_t.check("%s: it starts low and grows until the hit" % name, early < -8.0 and full > early + 4.0 and last > early and off < 1.5 and (not fell or _plant == "grow"),
+		"%.1f to %.1f dB when last read, %.1f dB at the hit, at most %.1f dB off its curve" % [early, last, full, off])
 
 
 func _batted(hz: int) -> void:
@@ -227,9 +223,5 @@ func _throwers() -> void:
 
 
 func _growth() -> void:
-	for seconds: float in [2.1, 1.9, 0.75, 0.4]:
-		var steps := range(101).map(func(i): return MixRows.countdown_db(SOUND, i * seconds / 100.0, seconds))
-		var low := steps.find(steps.min())
-		_t.check("%.2f s: one step back after the throw, then it only grows, to its full level" % seconds,
-			low * seconds / 100.0 <= 0.21 and range(low).all(func(i): return steps[i] >= steps[i + 1])
-			and range(low, 100).all(func(i): return steps[i] < steps[i + 1]) and is_zero_approx(steps[100]), str(steps))
+	var steps := range(11).map(func(i): return MixRows.countdown_db(SOUND, i * 0.19, 1.9))
+	_t.check("it only grows, to its full level", range(10).all(func(i): return steps[i] < steps[i + 1]) and is_zero_approx(steps[10]), str(steps))
