@@ -576,7 +576,7 @@ static func _bench_face_foot(terrain, geometry: Dictionary) -> float:
 static func _at(terrain, site: Dictionary) -> Vector3:
 	var x := float(site.at[0])
 	var z := float(site.at[1])
-	return Vector3(x, float(site.y) if site.y != null else terrain.height(x, z), z)
+	return Vector3(x, float(site.y) if typeof(site.y) != TYPE_NIL else terrain.height(x, z), z)
 
 
 func _make_water(entry: Dictionary) -> WaterView:
