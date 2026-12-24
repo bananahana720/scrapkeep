@@ -103,6 +103,9 @@ class FakeRun extends RefCounted:
 	func class_id() -> String:
 		return String(class_def.id)
 
+	func start_pick_pending() -> bool:
+		return String(start_pick.get("taken", "")) == "" and (stage == 1 or start_pick.get("deferred", false))
+
 	func start_pick_options() -> Array:
 		return StartPicks.ids_for(String(class_def.id)).slice(0, StartPicks.OFFERED)
 
