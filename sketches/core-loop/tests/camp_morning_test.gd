@@ -9,6 +9,7 @@ extends SceneTree
 #   - any key or button ends it, a held one, one pressed for the menu and one while it is still dark do not;
 #   - with reduced motion the cup stands still;
 #   - while the title's picture stands it gets ready behind it, and the dark between the two is short;
+#   - while the park is not there the ball waits by the fire, also after a key, and the run begins once it is;
 #   - five pictures a second make it no longer than its limit;
 #   - afterwards everything it moved is back, the player's lens sees again and the mouse is free.
 
@@ -255,6 +256,36 @@ func _run() -> void:
 		_day.leave()
 		_game.presentation.title_stage = had
 		title.free()
+		await process_frame
+
+	var step_s := 1.0 / Engine.physics_ticks_per_second
+	for pressed: bool in [false, true]:
+		var way := "after a key" if pressed else "at the end"
+		var ready := [false]
+		_calls = 0
+		_day.play(3, _game.flow.classes[0], func(): _calls += 1, false, func() -> bool: return not ready[0])
+		_day.set_process(false)
+		while not _day.stands():
+			_day.step(step_s)
+		if pressed:
+			_day.skip()
+		for i in int(40.0 / step_s):
+			_day.step(step_s)
+		var ball: Node3D = _hub.root.get_node("MorningBall")
+		var stood := ball.global_position
+		_t.check("while the park is not there the ball waits in Camp (%s)" % way, _calls == 0 and _day.shot() == "ball" and _day.playing())
+		_t.check("with the line that says why (%s)" % way, _day.get_node("CampMorningDark/WaitLine").visible)
+		for i in 30:
+			_day.step(step_s)
+		_t.check("and does not move (%s)" % way, stood.is_equal_approx(ball.global_position))
+		ready[0] = true
+		var s := 0.0
+		while _calls == 0 and s < 5.0:
+			_day.step(step_s)
+			s += step_s
+		_t.check("then the run begins (%s)" % way, _calls == 1 and s < (0.1 if pressed else 1.4), "%.2f s" % s)
+		_t.check("%s (%s)" % ["at once" if pressed else "with the ball rolling off", way], pressed or ball.global_position.distance_to(stood) > 1.0)
+		_day.leave()
 		await process_frame
 
 	Wishes.bring_home(_game.ctx.profile, "pylon_engineer")

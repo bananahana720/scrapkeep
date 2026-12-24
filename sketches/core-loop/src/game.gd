@@ -2377,7 +2377,7 @@ func _step_morning() -> void:
 	else:
 		up = _raise_camp()
 	# On a first start the title lives on for as long as the driver compiles. Whoever goes dark before gets the rest of it in the dark.
-	var compiles := _first_start and _driver_busy() and first_park().state == &"coming"
+	var compiles: bool = _first_start and _driver_busy() and first_park().state == &"coming"
 	if (waited <= patience or compiles) and (up or _first_start or _camp_comes_in_time(waited, patience)) and not (up and _driver_knows_camp()):
 		if not from_title:
 			screens.wait_for_park(index)
