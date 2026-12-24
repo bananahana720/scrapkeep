@@ -6,6 +6,7 @@ import {
   existsSync,
   mkdtempSync,
   readFileSync,
+  mkdirSync,
   readdirSync,
   rmSync,
   utimesSync,
@@ -375,29 +376,33 @@ test("processAlive detects a live child on both Linux and macOS and clears once 
 test("cold launch: menu-ready line passes on a fresh XDG profile, and the profile and the game's process group go away", async () => {
   const dir = tmp();
   const pidFile = path.join(dir, "pid");
-  const before = readdirSync(os.tmpdir()).filter((n) => n.startsWith("scrapkeep-rc-home-")).length;
+  const homes = path.join(dir, "homes");
+  mkdirSync(homes);
   const ready = fake(
     dir,
     "ready.sh",
     `sleep 30 & echo $! > ${pidFile}; echo "home=$HOME cfg=$XDG_CONFIG_HOME data=$XDG_DATA_HOME godot=$GODOT_BIN"; echo "${TITLE_INTERACTIVE} ms=700"; sleep 0.2; echo "${MENU_READY} ms=2500"; wait`,
   );
+  const shared = process.env.TMPDIR;
+  process.env.TMPDIR = homes;
   const result = await launchAppImage(ready, {
     seconds: 5,
     env: { ...process.env, GODOT_BIN: "/opt/godot" },
+  }).finally(() => {
+    if (shared === undefined) delete process.env.TMPDIR;
+    else process.env.TMPDIR = shared;
   });
   assert.equal(result.status, "pass");
   assert.match(result.note, /interactive title in \d\.\d s \(budget 5 s\), 3D title in \d\.\d s/);
   assert.ok(result.titleMs !== null && result.menuMs >= result.titleMs);
   const home = result.output.match(/home=(\S+)/)[1];
+  assert.equal(path.dirname(home), homes);
   assert.match(home, /scrapkeep-rc-home-/);
   assert.equal(result.output.match(/cfg=(\S+)/)[1], path.join(home, ".config"));
   assert.equal(result.output.match(/data=(\S+)/)[1], path.join(home, ".local/share"));
   assert.match(result.output, /godot=\n/);
   assert.equal(existsSync(home), false);
-  assert.equal(
-    readdirSync(os.tmpdir()).filter((n) => n.startsWith("scrapkeep-rc-home-")).length,
-    before,
-  );
+  assert.deepEqual(readdirSync(homes), []);
   assert.equal(alive(Number(readFileSync(pidFile, "utf8"))), false);
 });
 
