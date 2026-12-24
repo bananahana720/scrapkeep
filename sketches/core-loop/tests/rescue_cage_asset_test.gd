@@ -34,6 +34,15 @@ func _coloured(node: Node) -> int:
 	return count
 
 
+# A hand-built figure wears painted surfaces of its own: each fur and gear surface needs its picture.
+func _painted(pilot: Node3D) -> int:
+	var count := 0
+	for mat: ShaderMaterial in pilot.get_meta("worn_materials", []):
+		if mat.get_shader_parameter("fur_colour") is Texture2D or mat.get_shader_parameter("gear_colour") is Texture2D:
+			count += 1
+	return count
+
+
 func _cage_check(cage, pilot_file: String) -> void:
 	_check(cage != null, "real stage builds rescue cage")
 	if cage == null:
@@ -64,7 +73,9 @@ func _cage_check(cage, pilot_file: String) -> void:
 	var pilot := cage.find_child("AnimatedPilot", true, false) as Node3D
 	_check(pilot != null and pilot.scene_file_path.ends_with(pilot_file), "correct existing pilot is seated")
 	if pilot != null:
-		_check(_coloured(pilot) > 0, "pilot consumes vertex-colour materials")
+		var built := pilot.has_meta("worn_materials")
+		_check(built == pilot_file.ends_with("_craft.glb"), "only a hand-built figure wears painted surfaces")
+		_check((_painted(pilot) if built else _coloured(pilot)) > 0, "pilot wears its own colours")
 		_check(is_equal_approx(cage._pilot.rotation.y, PI), "pilot faces the gate opening")
 	_check(cage.family == "ally" and cage._signal.emission.is_equal_approx(Interactables.color("ally")), "ally role is retained")
 	_check(not cage.spent and not cage.breaking and cage._bars.visible, "locked gate is visible")
@@ -109,7 +120,7 @@ func _run() -> void:
 	game.events.rescue_completed.connect(func(quest: String): rescued.append(quest))
 	game.flow.press_start()
 	game.flow.choose_class(0)
-	for row in [[1, "rivet", "pilot_rivet_anim.glb"], [3, "dig", "pilot_kest_anim.glb"]]:
+	for row in [[1, "rivet", "pilot_rivet_craft.glb"], [3, "dig", "pilot_kest_anim.glb"]]:
 		game.world.rescue._done.clear()
 		game.flow.enter_stage(row[0], Vector3.ZERO, false)
 		await process_frame

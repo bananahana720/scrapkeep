@@ -5,6 +5,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const Accretion := preload("res://src/build/accretion.gd")
 
 # Compaction (DEMO-SPEC, reconciled.json owner B): the shell is drawn from mass and
 # parts, not the scrap wallet. After add_scrap(120) and a 40-scrap purchase, the chunk
@@ -129,8 +130,10 @@ func _check_shell() -> void:
 		if child is CollisionShape3D:
 			shape = child
 	var radius: float = (shape.shape as SphereShape3D).radius
-	_report("Hoberman shell grows, collider stays fixed", is_equal_approx(small, 1.0) and is_equal_approx(big, 1.09)
-		and run.heft_class() == 3 and is_equal_approx(radius, Tuning.RADIUS),
+	# A hand-built ball keeps its size: its ring and arms are built to the shell. Every other shell grows.
+	var grown: float = 1.0 if _build.accretion.on_ring() else 1.09
+	_report("Hoberman shell grows, collider stays fixed", is_equal_approx(small, 1.0) and is_equal_approx(big, grown)
+		and is_equal_approx(Accretion.shell_scale(3, true), 1.09) and run.heft_class() == 3 and is_equal_approx(radius, Tuning.RADIUS),
 		"heft class %d: shell scale %.2f -> %.2f; collider radius %.2f m" % [run.heft_class(), small, big, radius])
 
 
