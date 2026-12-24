@@ -193,8 +193,8 @@ func _glance() -> void:
 			if not normals.is_empty():
 				break
 		var speed: float = player.state.velocity.z
-		t.check("gate glance at %d Hz keeps travel along its edge" % hz,
-			normals.size() == 1 and normals[0].x > 0.99 and speed >= 19.99, "%s, %.3f m/s" % [normals, speed])
+		t.check("the crane's hanging leaf is no wall to a ball that glances it at %d Hz" % hz,
+			normals.is_empty() and speed >= 19.99, "%s, %.3f m/s" % [normals, speed])
 		world.free()
 	crane.free()
 	Engine.physics_ticks_per_second = hz_before

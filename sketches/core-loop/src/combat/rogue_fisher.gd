@@ -9,6 +9,8 @@ extends "res://src/combat/rival.gd"
 const Rope := preload("res://src/combat/rival_rope.gd")
 const View := preload("res://src/combat/rival_view.gd")
 const Aim := preload("res://src/combat/rival_aim.gd")
+const Leaf := preload("res://src/combat/rival_leaf.gd")
+const SpeedTier := preload("res://src/movement/speed_tier.gd")
 
 const FISH := {
 	"leap_beats": 4.0, "beside": 15.0, "level": 5.0, "tries": 8, "looks": 3, "gave_up_beats": 1.5, "ahead": 12.0, "ahead_s": 1.2, "ahead_max": 34.0, "leap_max": 62.0, "leap_long": 78.0, "leap_speed": 37.0, "clears": 3.0, "comes_in_low": 0.6, "leap_longest": 3.6,
@@ -26,9 +28,13 @@ const FISH := {
 	"leave_beats": 3.0, "leave_metres": 70.0, "leave_seconds": 2.2, "gone_metres": 120.0, "leave_leaps": 4,
 }
 const HOOK_REST := Vector3(0.0, 0.6, -6.9)
+const LEAF_REST := Vector3(0.0, -1.06, -6.9)
 const JIB_TIP := Vector3(0.0, 3.1, -6.9)
 const TILT := 1.15
 const REEL := 0.5
+# Its hanging leaf rammed: a real hit, and it takes that long to find its balance. As long the ball rolls on past it.
+const TUGGED_S := 0.8
+const SWAYS_AT := 14.0
 # Its lamp sits in its back between two plates, where the ball mostly does not see it. While it warns
 # the lamp stands up here on the mast, over everything else, and is seen from every side.
 const LAMP_UP := Vector3(0.0, 4.95, 0.4)
@@ -69,6 +75,10 @@ var off_by := INF
 var walls_hit := 0
 var friends_hit := 0
 
+var _leaf := Leaf.new()
+var _passes := false
+var _by_the_leaf := false
+var _past_left := 0.0
 var _beats_open := 6.0
 var _airborne := false
 var _leaps := 0
@@ -562,6 +572,7 @@ func _fly_body(delta: float, seconds: float) -> bool:
 
 
 func _pass_through(on: bool) -> void:
+	_passes = on
 	for id in _feet:
 		shape_owner_set_disabled(id, on)
 	if target.get("exceptions") == null:
@@ -1019,8 +1030,53 @@ func _show_core() -> void:
 		_core.material_override = _wind_material(1.0)
 
 
+func hanging_leaf() -> Leaf:
+	return _leaf
+
+
+# The ball rolled into the leaf. The leaf takes no speed from it; its weight tugs at the machine.
+func _swing_leaf(delta: float) -> void:
+	var at := Transform3D(Basis(Vector3.UP, rotation.y), global_position)
+	if is_instance_valid(target) and _in_play():
+		_let_past(delta)
+		if _leaf.step(delta, at, site_scale, _lift, _ball(), target.planar_velocity(), Tuning.RADIUS, not _passes and not is_dead()):
+			_tug(target.planar_velocity().length())
+	var turn := _leaf.turned(at)
+	_bone("Leaf", Vector3(0.0, _lift, 0.0) + turn * (LEAF_REST + Vector3(0.0, _lift, 0.0) - Leaf.TIP) - (LEAF_REST + Vector3(0.0, _lift, 0.0) - Leaf.TIP), turn)
+	if hook_hangs():
+		_bone("Hook", turn * (HOOK_REST - Leaf.TIP) - (HOOK_REST - Leaf.TIP), turn)
+
+
+func _tug(speed: float) -> void:
+	_past_left = TUGGED_S
+	if target.get("exceptions") != null:
+		target.exceptions.hold(self)
+	if speed >= SpeedTier.MULTIPLES[SpeedTier.CRUISE] * target.tuning.tier_cruise():
+		_by_the_leaf = true
+		target.struck.emit(self, "ram", speed)
+		_by_the_leaf = false
+	else:
+		clanked.emit(global_position)
+	_lean_way = _leaf.way()
+	_lean = maxf(_lean, minf(1.0, speed / SWAYS_AT))
+
+
+func _let_past(delta: float) -> void:
+	if _past_left <= 0.0:
+		return
+	_past_left -= delta
+	if _past_left <= 0.0 and not _passes and target.get("exceptions") != null:
+		target.exceptions.release(self)
+
+
+# A ram into the leaf pulls it off its balance, so it counts as one into an open machine.
+func hit_mult(hit_kind: String, part: String) -> float:
+	return SHARE_OPEN if _by_the_leaf and _is_good_ram(hit_kind) else super.hit_mult(hit_kind, part)
+
+
 func _pose_model(delta: float, blend: float) -> void:
 	super._pose_model(delta, blend)
+	_swing_leaf(delta)
 	_lamp_up = move_toward(_lamp_up, 1.0 if lamp_burns() else 0.0, LAMP_RISES * delta)
 	if _hook_at.is_finite():
 		_bone("Hook", _rig.global_transform.affine_inverse() * _hook_at - HOOK_REST)
