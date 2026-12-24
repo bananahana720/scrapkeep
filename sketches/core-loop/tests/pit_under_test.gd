@@ -5,7 +5,8 @@ extends SceneTree
 # footprint and a metre round it, on the iron or on the ground beside it, lying or rolling, with no key and with each key.
 # So does one put on the ground where the iron stands. The ball is never pushed into the ground, so the park's net is
 # never needed, never pinched by the rising iron, not hit by it, and in the open soon.
-# After `--`: a rate, `skip0` or `skip1`, any of WAYS with _ for a blank, and `lies`, `keys` or `rolls`, or `roll_in` with a way up; `ramp` for the ramps alone.
+# After `--`: a rate, `skip0` or `skip1`, any of WAYS with _ for a blank, and `lies`, `keys` or `rolls`, or `roll_in` with a way up, or `seam`
+# for the crest where a skip meets its ramp; `ramp` for the ramps alone.
 # What is not named runs in full. With nothing named it is the short form, UNNAMED.
 
 const T := preload("res://tests/support/t.gd")
@@ -18,6 +19,9 @@ const Hoist := preload("res://src/combat/pit_hoist.gd")
 const RATES := [60, 90, 120]
 const EVERY := 2
 const ROUND := 1.0
+# From here to there, metres out: the skip's place, and the crest where the skip's filling goes on under its ramp.
+const PLACE := [Rig.LIP - ROUND, Rig.CREST + ROUND, EVERY]
+const SEAM := [Rig.CREST - 2.0, Rig.CREST + 8.0, 1]
 const ROLL := 10.0
 const REST := 1.05
 # The blow comes this long after the ball is there, and the skip is down in as long as a hard blow takes.
@@ -89,8 +93,11 @@ func _initialize() -> void:
 					if "roll_in" in _parts():
 						await _roll_in(int(name.right(1)), way, hz)
 						continue
+					if "seam" in _parts():
+						await _all(int(name.right(1)), way, "lies", hz, SEAM)
+						continue
 					for how: String in _named(HOWS):
-						await _all(int(name.right(1)), way, how, hz)
+						await _all(int(name.right(1)), way, how, hz, PLACE)
 		Engine.physics_ticks_per_second = rate
 	quit(t.verdict())
 
@@ -105,11 +112,11 @@ static func _named(all: Array) -> Array:
 	return all if named.is_empty() else named
 
 
-func _all(skip: int, move: String, how: String, hz: int) -> void:
+func _all(skip: int, move: String, how: String, hz: int, places: Array) -> void:
 	var out: Vector3 = pit.rig.bearings[skip]
 	var side: Vector3 = out.cross(Vector3.UP)
 	var told := Told.new()
-	for r in range(int(Rig.LIP - ROUND), int(Rig.CREST + ROUND) + 1, EVERY):
+	for r in range(int(places[0]), int(places[1]) + 1, int(places[2])):
 		var reach := int(Rig.HALF_WIDTH + 7.0 + ROUND)
 		for off in range(-reach, reach + 1, EVERY):
 			var key: String = KEYS[told.tried % KEYS.size()] if how == "keys" else "none"
@@ -118,7 +125,7 @@ func _all(skip: int, move: String, how: String, hz: int) -> void:
 			await _set(skip, WAYS[move][0])
 			at.y = (game.ctx.terrain.height(at.x, at.z) if move == "set in" else pit.rig.ground.height(at.x, at.z)) + REST
 			await _one(skip, move, BLOW, at, way, ROLL if how == "rolls" else 0.0, key, told, "%d out %+d beside, key %s" % [r, off, key])
-	_judge(told, "skip %d %s, %s, at %d Hz" % [skip, move, how, hz])
+	_judge(told, "skip %d %s, %s%s, at %d Hz" % [skip, move, how, " at the crest" if places == SEAM else "", hz])
 
 
 # Balls rolled in over the lowered skip's edge, there shortly before it starts to rise, as it starts and shortly after.
