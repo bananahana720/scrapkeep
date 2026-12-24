@@ -298,7 +298,7 @@ func step(warden, delta: float) -> void:
 # The way to the open Warden is free: what was about to fall or to spout there is called off, and no machine of his bowl
 # strikes or begins to. It holds from just before the ball leaves the lit tube, so nobody is hit for being early.
 func _clear_way(warden) -> void:
-	if not clears_open or not (warden.staggered() or (riding >= 0 and way_out)):
+	if not clears_open or warden.is_dead() or not (warden.staggered() or (riding >= 0 and way_out)):
 		return
 	rig.call_off()
 	AttackBudget.hold_new(QUIET_S)
