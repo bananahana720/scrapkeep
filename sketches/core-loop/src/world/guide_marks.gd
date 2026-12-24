@@ -37,8 +37,6 @@ const WORLD_LOOKS := {
 		"scuff": Color("2a221c"),
 		"lamp_bulb": Color("ffd27d"),
 		"lamp_steel": Color("2d3439"),
-		"launch_paint": Color("efe4c4"),
-		"launch_rim": Color("2a221c"),
 		"plain_iron": Color("7a7a74"),
 		"cache_iron": Color("68696a"),
 	},

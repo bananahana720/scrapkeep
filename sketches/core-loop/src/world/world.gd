@@ -530,7 +530,6 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_park_warden_chunks = _warden_total
 	_warden_phase = 0
 	launch.stop()
-	launch.set_world(ctx.stages.world_of(stage))
 	ride = null
 	_show_ride()
 	terrain.use(stage)

@@ -6,7 +6,6 @@ const BallRules := preload("res://src/movement/ball_rules.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
-const GuideMarks := preload("res://src/world/guide_marks.gd")
 
 
 const LIFT := 24.0
@@ -33,7 +32,6 @@ var _time := 0.0
 var _rings: Array[MeshInstance3D] = []
 var _landing: Array[MeshInstance3D] = []
 var _pad: MeshInstance3D
-var _paint: ShaderMaterial
 var _pad_time := 0.0
 var _turn_to := Vector3.ZERO
 var _camera = null
@@ -72,7 +70,6 @@ func setup() -> void:
 shader_type spatial;
 render_mode unshaded, shadows_disabled;
 uniform vec3 tint : source_color;
-uniform vec3 rim_tint : source_color;
 uniform float radius;
 varying vec2 plate;
 void vertex() {
@@ -86,28 +83,14 @@ void fragment() {
 	float rail = max(abs(abs(p.x) - 0.84) - 0.045, abs(p.y) - 0.65);
 	float mark = min(rail, chevron);
 	if (mark > 0.045) { discard; }
-	ALBEDO = mix(tint, rim_tint, smoothstep(0.0, 0.02, mark));
+	ALBEDO = mix(tint, vec3(0.035), smoothstep(0.0, 0.02, mark));
 }
 """
 	paint.set_shader_parameter("tint", Palette.AMBER)
-	paint.set_shader_parameter("rim_tint", Color(0.035, 0.035, 0.035))
 	paint.set_shader_parameter("radius", PAD_RADIUS)
-	_paint = paint
 	_pad.material_override = paint
 	_pad.visible = false
 	add_child(_pad)
-
-
-func set_world(world_id: int) -> void:
-	if _paint == null:
-		return
-	var look: Dictionary = GuideMarks.WORLD_LOOKS.get(world_id, {})
-	if look.has("launch_paint"):
-		_paint.set_shader_parameter("tint", look["launch_paint"])
-		_paint.set_shader_parameter("rim_tint", look.get("launch_rim", Color(0.035, 0.035, 0.035)))
-	else:
-		_paint.set_shader_parameter("tint", Palette.AMBER)
-		_paint.set_shader_parameter("rim_tint", Color(0.035, 0.035, 0.035))
 
 
 func _ring(mat: Material, radius: float) -> MeshInstance3D:
