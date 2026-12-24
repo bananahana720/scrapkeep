@@ -67,7 +67,7 @@ func _run() -> void:
 		var level := await _stand(0.0, look, top)
 		for slope: float in SLOPES:
 			var there := await _stand(slope, look, top)
-			for kind: String in there.keys().filter(level.has):
+			for kind: String in there.keys().filter(func(standing: String) -> bool: return level.has(standing)):
 				_compare("%s on %d degrees, looking %s" % [kind, slope, look], level[kind], there[kind])
 	game.free()
 	quit(t.verdict())
