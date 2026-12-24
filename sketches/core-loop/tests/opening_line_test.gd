@@ -4,11 +4,16 @@ extends SceneTree
 # A pilot's first words, in a real start through the menu and the launch take, in the parks a player gets, with a
 # ball that never stops. Sable starts from an empty save. The others join later, so their save has one run in it.
 #   --only=sable   plays one of them
-#   --part=ride    plays only the plain ride below, --part=find only the find's card, --part=staged everything else
-#   --words=owed   with --part=find, only the ride with the first words still to come, --words=heard only the other
+#   --part=ride    plays only the plain ride below, --part=find only the find's card, --part=crew only the crew's line
+#                  behind it, --part=staged everything but the plain ride
+#   --words=owed   with --part=find, only the ride with the first words still to come, --words=heard only the one in which
+#                  they were heard, --words=same only the one in which they and the find fall due in the same frame
 #   --card=found   with --part=find, only the card of a part picked up, --card=told only the one that is told of
 #   - A find made in a fight shows its card after it. With the first words still owed it comes behind them by itself, once,
 #     for its full time, and at most 6 seconds later than for a player who has heard them, whose card comes in the first calm.
+#     The same for one made in the very frame in which the words go up: they stand to the end, and the card follows.
+#   - Nobody else's line has that right. With the first words owed but still resting, a crew that has waited long enough
+#     to go before them has its line after the find's card.
 #   - A plain ride, with the park's own machines and nothing staged: the stick is held forward from the drop. The first
 #     words are up by second 25 in a new game and by second 40 for the others, or 5 seconds after the fight on then.
 #   - Once they are up they stay for their whole time, though a fight begins 0.3 s later, a Warden is sighted whose
@@ -24,6 +29,7 @@ extends SceneTree
 # PLANT --plant-no-fight -> [Sable waits while the fight is on]
 # PLANT --plant-find-lost -> [Sable: the find's card comes behind the first words]
 # PLANT --plant-find-cut -> [Sable: and has its full time]
+# PLANT --plant-anybody-first -> [Sable: a crew's line waits behind the find, though the first words are owed]
 # PLANT --plant-old-rest -> [Sable: the first words of a plain ride are up in time]
 # PLANT --plant-old-rest -> [Rivet: the first words of a plain ride are up in time]
 # PLANT --plant-old-rest -> [Cannon: the first words of a plain ride are up in time]
@@ -66,6 +72,13 @@ const FIND_WATCHED_S := 18.0
 const FIND_GONE_S := 2.0
 const FIND_LATER_S := 6.0
 const FOUND_PART := "load_dividend"
+# The crew's line and the first words in the ride in which both wait: longer than a crew's patience with the opening, a
+# rest that outlasts the crew's own gap and the calm a card asks for, and time for all three.
+const CREW_FIGHT_S := 70.0
+const CREW_REST_S := 20.0
+const REST_FROM_S := 10.0
+const CREW_WATCHED_S := 60.0
+const CREW_MOMENT := "crew_brought_down"
 var FIND_FULL_S := {"told": CodexBanner.IN_TIME + CodexBanner.HOLD + CodexBanner.OUT_TIME, "found": _shown_for(EventKinds.reward_row("reveal"))}
 const MESSAGE := "A message in the meantime"
 const LESSER := "A lesser message"
@@ -89,6 +102,12 @@ var _find_asks := false
 
 
 func _initialize() -> void:
+	if T.plant_active("--plant-anybody-first"):
+		var script: GDScript = MossBubble
+		var rule := "(urgent or not _card_waiting()) and "
+		_t.check("the plant finds its place", script.source_code.contains(rule))
+		script.source_code = script.source_code.replace(rule, "")
+		script.reload()
 	Engine.max_physics_steps_per_frame = 1
 	_run.call_deferred()
 
@@ -248,6 +267,10 @@ func _run() -> void:
 		for index in pilots:
 			for card in cards:
 				await _find_behind_the_words(index, pilots[index], card, words)
+	if part == "crew":
+		for index in pilots:
+			await _crew_behind_the_find(index, pilots[index])
+	if part in ["find", "crew"]:
 		quit(_t.verdict())
 		return
 	_game = Game.new()
@@ -274,6 +297,7 @@ func _run() -> void:
 		for index in pilots:
 			for card in cards:
 				await _find_behind_the_words(index, pilots[index], card, "")
+			await _crew_behind_the_find(index, pilots[index])
 	if part == "ride":
 		quit(_t.verdict())
 		return
@@ -317,7 +341,14 @@ func _plain_ride(index: int, who: String) -> void:
 
 
 func _find_behind_the_words(index: int, who: String, kind: String, words: String) -> void:
-	if words != "heard":
+	if words in ["", "same"]:
+		var same := await _find_after_a_fight(index, kind, false, true)
+		var told := "%s, words %s, card %s" % [kind, same.words, same.card]
+		print("FIND %s, due together: %s" % [who, told])
+		_t.check("%s: a find made as the first words go up has its card behind them, both for their full time" % who,
+			same.words.size() == 1 and same.words[0][1] - same.words[0][0] >= same.whole - 3.0 * FRAME_S and same.card.size() == 1
+			and same.card[0][0] >= same.words[0][1] - FRAME_S and _full_time(kind, same.card[0]), told)
+	if words in ["", "owed"]:
 		var owed := await _find_after_a_fight(index, kind, false)
 		var told := "%s, words %s, card %s" % [kind, owed.words, owed.card]
 		print("FIND %s, words owed: %s" % [who, told])
@@ -325,7 +356,7 @@ func _find_behind_the_words(index: int, who: String, kind: String, words: String
 				and owed.card[0][0] >= owed.words[0][1] - FRAME_S, told):
 			_t.check("%s: and has its full time" % who, _full_time(kind, owed.card[0]), told)
 			_t.check("%s: and is not long after them" % who, owed.card[0][0] <= WhyCallout.CALM_SECONDS + FIND_LATER_S, told)
-	if words != "owed":
+	if words in ["", "heard"]:
 		var heard := await _find_after_a_fight(index, kind, true)
 		print("FIND %s, words heard: %s, card %s" % [who, kind, heard.card])
 		_t.check("%s: for a player who has heard them the card comes in the first calm, for its full time" % who, heard.card.size() == 1
@@ -340,8 +371,8 @@ func _full_time(kind: String, card: Array) -> bool:
 	return card[1] - card[0] >= FIND_FULL_S[kind] - 3.0 * FRAME_S
 
 
-# A part is found in the last second of a fight. When the words and its card are up, from and to, in seconds after it.
-func _find_after_a_fight(index: int, kind: String, heard: bool) -> Dictionary:
+# A part is found in the last second of a fight, or in the frame in which the first words go up after it. When the words and its card are up, from and to, in seconds after it.
+func _find_after_a_fight(index: int, kind: String, heard: bool, as_they_go_up := false) -> Dictionary:
 	await _start(index)
 	if heard:
 		ClearScreen.openings_heard(_game)
@@ -353,17 +384,22 @@ func _find_after_a_fight(index: int, kind: String, heard: bool) -> Dictionary:
 		await _play_frame()
 	var banner = _game.presentation.banner
 	var finds = _game.presentation.ceremony
-	if kind == "found":
-		_game.run.add_part(FOUND_PART, "cache")
+	# This card counts real time, and the ride is played frame by frame.
+	banner.now_ms = func() -> int: return int(_clock * 1000.0)
+	var find := func():
+		if kind == "found":
+			_game.run.add_part(FOUND_PART, "cache")
+		else:
+			banner.show_discovery("Magnet Spool", "part", "", "Found", "part:magnet_spool", "part_gained")
+	if as_they_go_up:
+		_bubble.said.connect(func(_mood: String): find.call(), CONNECT_ONE_SHOT)
 	else:
-		# This card counts real time, and the ride is played frame by frame.
-		banner.now_ms = func() -> int: return int(_clock * 1000.0)
-		banner.show_discovery("Magnet Spool", "part", "", "Found", "part:magnet_spool", "part_gained")
+		find.call()
 	while _clock < FIND_FIGHT_S:
 		await _play_frame()
 	_fight(false)
 	var from := _clock
-	var out := {"words": [], "card": []}
+	var out := {"words": [], "card": [], "whole": 0.0}
 	var until := from + FIND_WATCHED_S
 	while _clock < until:
 		await _play_frame()
@@ -384,8 +420,47 @@ func _find_after_a_fight(index: int, kind: String, heard: bool) -> Dictionary:
 					until = _clock + FIND_GONE_S
 			if each[1]:
 				spans.back()[1] = snappedf(_clock - from, 0.01)
+		if not _picked.is_empty() and out.whole == 0.0:
+			out.whole = MossBubble.HOLD_BASE + MossBubble.HOLD_PER_WORD * _bubble.text.split(" ").size()
 	await _end()
 	return out
+
+
+# A crew's word has waited through a long fight for the opening, which rests after somebody else's line when the fight
+# ends. A part was found in the last second.
+func _crew_behind_the_find(index: int, who: String) -> void:
+	await _start(index)
+	var lines = _game.ctx.lines
+	var order: Array = []
+	lines.director.picked.connect(func(id: String, moment: String): order.append([moment, snappedf(_clock, 0.01), id]))
+	_fight(true)
+	while _clock < LANDED_S:
+		await _play_frame()
+	_home = _game.player.shown_position()
+	while _clock < REST_FROM_S + CREW_REST_S:
+		await _play_frame()
+	lines.notice(CREW_MOMENT)
+	while _clock < REST_FROM_S + CREW_FIGHT_S:
+		await _play_frame()
+	lines.director.spoke(1, CREW_REST_S)
+	while _clock < REST_FROM_S + CREW_FIGHT_S + CREW_REST_S * 0.5:
+		await _play_frame()
+	_game.run.add_part(FOUND_PART, "cache")
+	_fight(false)
+	order.clear()
+	var from := _clock
+	var card_at := INF
+	while _clock < from + CREW_WATCHED_S:
+		await _play_frame()
+		if card_at == INF and _game.presentation.ceremony.view.card.get("part", "") == FOUND_PART:
+			card_at = _clock
+	var crew := order.filter(func(said): return said[0] == CREW_MOMENT)
+	var told := "%s, fight over at %.2f, card at %.2f" % [order.map(func(said): return said.slice(0, 2)), from, card_at]
+	print("CREW %s: %s" % [who, told])
+	_t.check("%s: a crew's line waits behind the find, though the first words are owed" % who,
+		card_at < INF and crew.size() == 1 and crew[0][1] > card_at, told)
+	_t.check("%s: and the first words come too" % who, order.any(func(said): return said[0] == "opening"), told)
+	await _end()
 
 
 func _under_attack(index: int, who: String) -> void:
