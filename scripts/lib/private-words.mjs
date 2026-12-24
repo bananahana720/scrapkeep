@@ -153,7 +153,7 @@ function untrackedFiles(cwd) {
     .filter(Boolean);
 }
 
-export function scanChanges(root, { base, head = null, words }) {
+export function scanChanges(root, { base, head = null, words, messages = true }) {
   const range = head ? [base, head] : [base];
   const flags = ["-M", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/"];
   const files = parseDiff(
@@ -197,6 +197,7 @@ export function scanChanges(root, { base, head = null, words }) {
   for (const { file, why } of findPathLeaks(addedPaths, words, baseHasFolder)) {
     leaks.push({ where: file, why });
   }
+  if (!messages) return leaks;
   const log = gitExec(["log", "--format=%h%x00%B%x01", `${base}..${head ?? "HEAD"}`], {
     cwd: root,
     trim: false,
@@ -212,6 +213,14 @@ export function scanChanges(root, { base, head = null, words }) {
   return leaks;
 }
 
+// quirk: what a merge takes from one of its parents is that parent's, so only a leak against every parent counts.
+function leaksInAll(sides) {
+  const keyed = sides.map(
+    (leaks) => new Map(leaks.map((leak) => [`${leak.where} ${leak.why}`, leak])),
+  );
+  return [...(keyed[0] ?? [])].filter(([key]) => keyed.every((side) => side.has(key)));
+}
+
 // quirk: a line added in one commit and removed in the next is still published, so each commit is read.
 export function scanCommits(root, { commits, words }) {
   const found = new Map();
@@ -219,18 +228,25 @@ export function scanCommits(root, { commits, words }) {
     const [, ...parents] = gitExec(["rev-list", "--parents", "-n1", commit], { cwd: root }).split(
       " ",
     );
-    const sides = parents.map(
-      (base) =>
-        new Map(
-          scanChanges(root, { base, head: commit, words }).map((leak) => [
-            `${leak.where} ${leak.why}`,
-            leak,
-          ]),
-        ),
-    );
-    for (const [key, leak] of sides[0] ?? []) {
-      if (sides.every((side) => side.has(key))) found.set(key, leak);
-    }
+    const sides = parents.map((base) => scanChanges(root, { base, head: commit, words }));
+    for (const [key, leak] of leaksInAll(sides)) found.set(key, leak);
   }
   return [...found.values()];
+}
+
+// quirk: while git runs pre-merge-commit there is no MERGE_HEAD yet; the other side stands in the name of GITHEAD_<sha>.
+export function scanStaged(root, { words, env = process.env }) {
+  const head = gitExec(["write-tree"], { cwd: root });
+  const merged = path.resolve(
+    root,
+    gitExec(["rev-parse", "--git-path", "MERGE_HEAD"], { cwd: root }),
+  );
+  const parents = [
+    ...(gitOptional(["rev-parse", "--verify", "-q", "HEAD"], { cwd: root }) ? ["HEAD"] : []),
+    ...(existsSync(merged)
+      ? readFileSync(merged, "utf8").split("\n").filter(Boolean)
+      : Object.keys(env).flatMap((name) => /^GITHEAD_([0-9a-f]{40,})$/.exec(name)?.[1] ?? [])),
+  ];
+  const sides = parents.map((base) => scanChanges(root, { base, head, words, messages: false }));
+  return leaksInAll(sides).map(([, leak]) => leak);
 }

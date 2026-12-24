@@ -21,6 +21,7 @@ const EMIT := GPUParticles3D.EMIT_FLAG_POSITION | GPUParticles3D.EMIT_FLAG_VELOC
 var _ray := PhysicsRayQueryParameters3D.new()
 var _dust: GPUParticles3D
 var _on_lake := false
+var _tone := Color.TRANSPARENT
 var _min_speed: float
 var _rate: float
 var _air := 0.0
@@ -61,12 +62,35 @@ func _init(dust: GPUParticles3D) -> void:
 	_dust.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_dust.fixed_fps = 0
 	_dust.draw_order = GPUParticles3D.DRAW_ORDER_INDEX
+	_dust.material_override = _wake_material()
+	clear()
+
+
+static func _wake_material() -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = WAKE
 	mat.set_shader_parameter("sand", FxLibrary.colour("roll_dust", "rolling"))
 	mat.set_shader_parameter("erosion", FxLibrary.erosion_atlas())
-	_dust.material_override = mat
-	clear()
+	return mat
+
+
+# The dust as the ball raises it and as a landing throws it, drawn once before play.
+static func warm_views() -> Array[Node3D]:
+	var trail := FxLibrary.build("roll_dust")
+	trail.material_override = _wake_material()
+	trail.visible = true
+	trail.process_mode = Node.PROCESS_MODE_ALWAYS
+	trail.preprocess = 0.1
+	trail.emitting = true
+	var landing := CPUParticles3D.new()
+	landing.mesh = trail.draw_pass_1
+	landing.material_override = trail.material_override
+	landing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	landing.set_meta("no_shadow", true)
+	landing.amount = 1
+	landing.process_mode = Node.PROCESS_MODE_ALWAYS
+	landing.emitting = true
+	return [trail, landing]
 
 
 func clear() -> void:
@@ -142,18 +166,20 @@ func _finish_roll(roll: RollResponse) -> void:
 	if not is_equal_approx(_weight, roll.weight):
 		_weight = roll.weight
 		_settled = false
+	var tone := roll.spray_tone()
+	if tone != _tone:
+		_tone = tone
+		(_dust.material_override as ShaderMaterial).set_shader_parameter("sand", tone)
+		set_instance_shader_parameter("bounce", tone.srgb_to_linear())
 	if roll.kind == _finish and roll.on_lake == _on_lake:
 		return
 	_end_spray()
 	_finish = roll.kind
 	_on_lake = roll.on_lake
-	var tone := roll.spray_tone()
 	var mat := _dust.material_override as ShaderMaterial
-	mat.set_shader_parameter("sand", tone)
 	mat.set_shader_parameter("finish", _finish)
 	mat.set_shader_parameter("foamless", _on_lake)
 	mat.set_shader_parameter("glint", roll.glint())
-	set_instance_shader_parameter("bounce", tone.srgb_to_linear())
 
 
 func _shadow(point: Vector3, normal: Vector3, gap: float) -> void:

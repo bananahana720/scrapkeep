@@ -24,6 +24,12 @@ var _phases := []
 var _began := 0.0
 var _damage := {}
 var _entered := false
+# What the boss told the crew: before the last bolt was struck, and after it.
+var _cues := {}
+var _late := 0
+# What it said during the fight: the line and the second.
+var _said: Array = []
+var _said_late := 0
 var _report: Array = []
 # For the FIGHT line: one for each fight, with the seconds in all and on each floor, the lowest health, the
 # leaves mended and slabs dropped on floor two, the slabs on the ramp, the ticks the ball spent inside the
@@ -72,6 +78,10 @@ func _next() -> void:
 	_phases.clear()
 	_began = 0.0
 	_damage = {}
+	_cues = {}
+	_late = 0
+	_said = []
+	_said_late = 0
 	_entered = false
 	_low = 1.0
 	_mends = 0
@@ -96,6 +106,14 @@ func _physics_process(delta: float) -> bool:
 			if _entered and phase > 1:
 				_phases.append(_boss_seconds - _began)
 				_began = _boss_seconds)
+		_game.events.moment_seen.connect(func(moment: String, detail: Dictionary):
+			if moment == "boss_cue" and detail.who == "waking":
+				_cues[detail.what] = int(_cues.get(detail.what, 0)) + 1
+				_late += int(_game.ctx.boss.seating() > 0.0))
+		_game.ctx.lines.director.picked.connect(func(id: String, _moment: String):
+			if _entered and _game.ctx.boss.active() and id.begins_with("waking."):
+				_said.append([id, snappedf(_boss_seconds, 0.1)])
+				_said_late += int(_game.ctx.boss.seating() > 0.0))
 		_game.events.player_hit.connect(func(amount: float, source: String):
 			if _entered:
 				_damage[source] = snappedf(float(_damage.get(source, 0.0)) + amount, 0.1))
@@ -122,6 +140,12 @@ func _physics_process(delta: float) -> bool:
 		_report.append({"run": label, "state": flow.state_name(), "boss_s": _boss_seconds,
 			"phases": _phases.duplicate(), "damage": _damage})
 		_t.check("%s wins" % label, _entered and flow.state_name() == "victory", str(_report.back()))
+		_t.check("%s hears of a blow that hit big and of one that missed, and of none after the last bolt" % label,
+			_cues.get("hit_big", 0) > 0 and _cues.get("missed", 0) > 0 and _late == 0, "%s, %d late" % [_cues, _late])
+		_t.check("%s hears it speak as the fight begins" % label, not _said.is_empty() and String(_said[0][0]).begins_with("waking.boss_beat.1") and _said[0][1] < 15.0, str(_said))
+		_t.check("%s hears at most one remark in 20 s, no line twice and none in the last scene" % label,
+			_said.size() <= int(_boss_seconds / 20.0) + 1 and _said.map(func(said): return said[0]).all(func(id): return _said.filter(func(other): return other[0] == id).size() == 1) and _said_late == 0,
+			"%d in %.0f s, %d late: %s" % [_said.size(), _boss_seconds, _said_late, _said])
 		_t.check("%s plays four phases under 50 s each" % label, _phases.size() == 4 and _phases.min() > 0 and _phases.max() < 50.0, str(_phases))
 		_next()
 	return false

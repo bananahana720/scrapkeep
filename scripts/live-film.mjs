@@ -147,14 +147,15 @@ Omit --save in smooth mode for a fresh run. Save names come from agent-play reac
     const warning =
       "Smooth 60 fps. Loading times and hitches are not real. Judge them only in live mode.";
     console.log(warning);
-    const child = launch(out, {
+    let child;
+    const stop = () => process.kill(-child.pid, "SIGTERM");
+    process.once("SIGINT", stop);
+    process.once("SIGTERM", stop);
+    child = launch(out, {
       size,
       engine: ["--write-movie", film, "--fixed-fps", "60"],
       game: [...game, "--film-timeline=" + Math.ceil(seconds * 60)],
     });
-    const stop = () => process.kill(-child.pid, "SIGTERM");
-    process.once("SIGINT", stop);
-    process.once("SIGTERM", stop);
     const [code] = await once(child, "exit");
     checkRenderLog(logPath);
     if (code !== 0 || !existsSync(film))
