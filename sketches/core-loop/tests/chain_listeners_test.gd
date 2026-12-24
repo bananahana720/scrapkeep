@@ -63,8 +63,8 @@ func _run() -> void:
 	_player.chain.reset()
 	_player.kit.rewind_left = 0.5
 	_player._press_harpoon()
-	_t.check("c a press during the rewind is no chain miss", _player.chain.miss_left == 0.0 and _player.chain.misses == 0,
-		"miss_left %.2f, misses %d" % [_player.chain.miss_left, _player.chain.misses])
+	_t.check("c a press during the rewind is no chain miss", _player.chain.misses == 0 and _player.kit.empty_age < 0.0,
+		"misses %d, empty throw %.2f" % [_player.chain.misses, _player.kit.empty_age])
 	_player.kit.rewind_left = 0.0
 
 	events.slammed.connect(func(_at: Vector3, strength: float, _flat: float): _slammed.append(strength))

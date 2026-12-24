@@ -58,6 +58,9 @@ var _span := Vector2.ZERO
 var strength := 1.0
 # The edge alone, for a floor that shows its own heat.
 var hollow := false
+# Metres over the ground plane that take the light, for a mark at the foot of a wall that is about to fall
+# through it. Below 0 the light goes as high as the blow reaches.
+var low_m := -1.0
 var _out := -1.0
 var _lit := AABB()
 
@@ -210,7 +213,7 @@ func show_zone(d: Dictionary, ground := Callable()) -> void:
 	# One family for all the ball's own strikes, never near the red and orange of danger.
 	if d.has("own"):
 		tone = Palette.LEDGER_CREAM
-	set_instance_shader_parameter("band", Vector4(_span.x, _span.y, front, EDGE_M))
+	set_instance_shader_parameter("band", Vector4(_span.x, _span.y if low_m < 0.0 else minf(_span.y, low_m), front, EDGE_M))
 	set_instance_shader_parameter("tone", tone)
 	set_instance_shader_parameter("fill", Vector4(share, kind, front_half, strength))
 	var bits := Vector2i.ZERO

@@ -97,9 +97,10 @@ func _rules() -> void:
 	_t.check("every line fits one row, ends on a stop and never shouts", bad.is_empty(), " | ".join(bad))
 	var keyless := PackedStringArray()
 	for key in DeathTips.ROWS:
-		if not EventKinds.has_attack(key) and not (key in ["warden", "warden_caisson", "warden_counter", "silt_boil", "plated_brute"]):
+		if not EventKinds.has_attack(key) and not (key in ["warden", "warden_caisson", "warden_counter", "silt_boil", "plated_brute", "brindle_crate"]):
 			keyless.append(key)
 	_t.check("every row keys an attack row or a named source", keyless.is_empty(), ", ".join(keyless))
+	_t.eq("a death under a crate names who threw it", DeathCause.line("brindle_crate"), "Scrapped by Brindle's crate.")
 	var silent := PackedStringArray()
 	for pair in WORLD_ONE:
 		if DeathTips.line(pair[0], pair[1]) == "":

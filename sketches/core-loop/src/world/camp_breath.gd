@@ -6,6 +6,7 @@ const TURNS := 6
 const MOST := 14
 const STEAM := Color(0.56, 0.47, 0.42, 0.46)
 const DUST := Color(0.25, 0.135, 0.09, 0.62)
+const SOOT := Color(0.05, 0.045, 0.042, 0.8)
 
 var _emitters: Array[CPUParticles3D] = []
 var _next := 0

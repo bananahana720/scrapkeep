@@ -11,7 +11,6 @@ const LOOKS := {
 	"forged": "res://assets/models/world_one/ball_look_cutaway.glb",
 }
 
-const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const PLATED := ["cutaway", "forged"]
 const COCKPIT := "res://assets/models/world_one/ball_look_cutaway_cockpit.glb"
 const COCKPIT_NODE := "Cockpit"
@@ -174,9 +173,7 @@ static func furnish(look: String, pod: Node) -> void:
 static func dress(look: String, shell: Dictionary) -> void:
 	if shell.is_empty():
 		return
-	if CraftBall.worn(look, String(shell.get("pilot", ""))):
-		CraftBall.take_over(shell)
-	elif PLATED.has(look):
+	if PLATED.has(look):
 		_cut(shell.core)
 		_cut_kit(shell.pod, String(shell.get("pilot", "")))
 	elif look == "bell":
@@ -456,6 +453,7 @@ class RiderWindow extends RefCounted:
 	var pending: Array[Node] = []
 	var dirty := true
 	var centre := Vector3.ZERO
+	var clean := false
 
 	func move_to(at: Vector3) -> void:
 		if at == centre:
@@ -466,7 +464,27 @@ class RiderWindow extends RefCounted:
 
 	func track(mat: ShaderMaterial) -> void:
 		mat.set_shader_parameter("centre_at", centre)
+		if clean:
+			_unink(mat)
 		materials.append(mat)
+
+	func cut_clean() -> void:
+		if clean:
+			return
+		clean = true
+		for mat in materials:
+			_unink(mat)
+
+	func _unink(mat: ShaderMaterial) -> void:
+		mat.set_shader_parameter("ink_width", 0.0)
+		mat.set_shader_parameter("fringe", 0.0001)
+
+
+# Whatever rides this ball ends at the window without a black edge.
+static func cut_clean(roll: Node) -> void:
+	var state = roll.get_meta(RIDER_META) if roll != null and roll.has_meta(RIDER_META) else null
+	if state is RiderWindow:
+		state.cut_clean()
 
 
 static func rider_window(view: GeometryInstance3D) -> ShaderMaterial:

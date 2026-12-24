@@ -20,6 +20,7 @@ import {
   sweepSeed,
   waveSeed,
 } from "./lib.mjs";
+import { claimState, KEEP_SWITCH, settleState } from "../lib/run-state.mjs";
 
 const root = REPO_ROOT;
 const godot = configuredGodotBin();
@@ -46,6 +47,7 @@ for (const arg of process.argv.slice(2)) {
   else if (k === "sweep") opts.sweep = true;
   else if (k === "block") opts.block = Number(v);
   else if (k === "persona") opts.persona = v;
+  else if (arg === KEEP_SWITCH) continue;
   else die("unknown option " + arg);
 }
 if (!godot || !existsSync(godot))
@@ -96,6 +98,7 @@ function runProcess(
   { cwd = root, stateDir = path.join(outDir, "state"), env = {}, timeout = JOB_TIMEOUT, logFile },
 ) {
   return new Promise((resolve) => {
+    claimState(stateDir);
     const child = spawn(godot, args, {
       cwd,
       env: { ...godotStateEnv(stateDir, { baseEnv: process.env }), ...env },
@@ -111,6 +114,7 @@ function runProcess(
     child.on("close", (code, signal) => {
       clearTimeout(timer);
       if (logFile) writeFileSync(logFile, text);
+      settleState(stateDir, { ok: !timedOut && code === 0, text });
       resolve({ exit: code ?? (signal ? 128 : 1), signal, timedOut, text });
     });
   });

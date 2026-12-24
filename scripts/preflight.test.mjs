@@ -9,6 +9,7 @@ import { checkPushedPrivate } from "./hooks/pre-push.mjs";
 import { findPathLeaks, loadPrivateWords, scanChanges, wordHits } from "./lib/private-words.mjs";
 import {
   checkBase,
+  checkGroup,
   checkRoom,
   checkSaves,
   checkSound,
@@ -235,4 +236,33 @@ test("a note never fails the run and every failure shows its repair", () => {
   );
   assert.match(text, /repair: {3}npm run park:bake/);
   assert.match(text, /1 thing to repair \(1\.3 s\)/);
+});
+
+test("a file of yours that the group being joined also changed is named with its commit", () => {
+  repo(({ dir, git, commit }) => {
+    const now = 1_800_000_000;
+    commit("ring.gd", "ring", { date: now - 9000 });
+    git(["checkout", "-qb", "t3/join-1223"]);
+    const theirs = commit("ring.gd", "rack", { date: now - 600 }).slice(0, 7);
+    commit("other.gd", "other", { date: now - 500 });
+    git(["update-ref", "refs/remotes/origin/t3/morning-1223", "HEAD"]);
+    git(["checkout", "-qb", "work", "main"]);
+    assert.deepEqual(checkGroup(dir, { now }), []);
+
+    const [planned] = checkGroup(dir, { planned: ["ring.gd"], now });
+    assert.equal(planned.level, "note");
+    assert.match(planned.text, new RegExp(`ring.gd: ${theirs}\\w* in t3/join-1223`));
+    assert.equal(planned.text.match(/ring\.gd/g).length, 1);
+    assert.doesNotMatch(planned.text, /other\.gd/);
+    assert.match(planned.repair, /git log -p HEAD\.\.\S+ -- ring\.gd/);
+
+    writeFileSync(path.join(dir, "ring.gd"), "repaired");
+    assert.equal(checkGroup(dir, { now }).length, 1, "an uncommitted change counts");
+    commit("ring.gd", "repaired", { date: now - 100 });
+    assert.equal(checkGroup(dir, { now }).length, 1, "a committed change counts");
+    assert.deepEqual(checkGroup(dir, { now: now + 72 * HOUR }), [], "an old group is history");
+
+    git(["merge", "-q", "-X", "ours", "--no-edit", "t3/join-1223"]);
+    assert.deepEqual(checkGroup(dir, { now }), [], "a group you hold says nothing");
+  });
 });

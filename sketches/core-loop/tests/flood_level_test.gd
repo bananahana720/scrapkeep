@@ -3,7 +3,7 @@ extends SceneTree
 # Water lies level. Every flood that a park's events bring is laid over that park's baked ground, as deep as its row lets
 # it rise. (a) across its flow it has one height, and a basin has one height altogether; (b) along its flow it only falls;
 # (c) no piece of it is drawn where the ground stands higher; (d) what wets a ball ends where the drawn water ends;
-# (e) it reaches some ground, so none of this passes on an empty sheet.
+# (e) it reaches some ground, so none of this passes on an empty sheet; (f) its deepest place is as deep as its row asks.
 
 const Natural := preload("res://src/world/events/natural.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
@@ -84,6 +84,7 @@ func _flood(label: String, row: Dictionary, entry: Dictionary, ground: Ground) -
 	var low := {}
 	var high := {}
 	var dry := 0
+	var deepest := 0.0
 	var faces: PackedVector3Array = water.surface.vertices
 	for k in range(0, faces.size(), 3):
 		var wet := false
@@ -94,6 +95,7 @@ func _flood(label: String, row: Dictionary, entry: Dictionary, ground: Ground) -
 			low[strip] = minf(low.get(strip, INF), p.y)
 			high[strip] = maxf(high.get(strip, -INF), p.y)
 			wet = wet or ground.height(p.x, p.z) < p.y + deep
+			deepest = maxf(deepest, p.y + deep - ground.height(p.x, p.z))
 		dry += 0 if wet else 1
 	var strips := low.keys()
 	strips.sort()
@@ -123,4 +125,5 @@ func _flood(label: String, row: Dictionary, entry: Dictionary, ground: Ground) -
 			apart += int(drawn and not wet) + int(wet and level < ground.height(at.x, at.y) - 0.01)
 	t.eq("(d) %s wets a ball only where it is drawn" % label, apart, 0)
 	t.check("(e) %s covers some ground" % label, wets >= 10, str(wets))
+	t.near("(f) %s is as deep as its row asks" % label, deepest, deep, 0.01)
 	water.free()
