@@ -199,7 +199,7 @@ func _roll(s, from: Vector3, speed: float, seconds: float, turn_at := -INF) -> D
 			if not part.landed:
 				out.nearest = part.metres_to_go()
 				if _gained > 0:
-					out.worn_early = out.worn_early or _game.ctx.build.accretion.worn(_game.run.parts.back())
+					out.worn_early = out.worn_early or _worn()
 		if out.held_s < 0.0 and _gained > 0:
 			out.held_s = float(tick) / hz
 		if out.shown_s < 0.0 and _shown > 0:
@@ -207,10 +207,15 @@ func _roll(s, from: Vector3, speed: float, seconds: float, turn_at := -INF) -> D
 		out.z = ball.z
 	out.parts = _gained
 	out.shows = _shown
-	out.worn = not _game.run.parts.is_empty() and _game.ctx.build.accretion.worn(_game.run.parts.back())
+	out.worn = _worn()
 	out.speed = _game.player.planar_velocity().length()
 	_src.hold = {}
 	return out
+
+
+func _worn() -> bool:
+	var piece: Node3D = _game.ctx.build.accretion.piece_of(_game.run.parts.back()) if not _game.run.parts.is_empty() else null
+	return piece != null and piece.visible
 
 
 func _ticks(count: int) -> void:

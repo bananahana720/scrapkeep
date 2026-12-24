@@ -2,7 +2,8 @@ extends Node3D
 # A part on its way to the ball, taken in passing (an open cache, world/activities.gd). It is the player's already;
 # this is its picture: the piece the ball will wear, seen from its long side, with dashes along the way it came.
 # All of it is measured from the ball, so it keeps up at any speed and nothing is left behind to rush past the camera.
-# What answers at the ball waits for it (SignalWire.listen_part_shown), and so does the piece the ball wears.
+# What answers at the ball waits for it (SignalWire.listen_part_shown), and so does the piece the ball wears: it lands
+# where that piece will be by then, lying as it lies. A flight that ends before (pause, next park) puts it on at once.
 
 const Accretion := preload("res://src/build/accretion.gd")
 const Hunts := preload("res://src/build/hunts.gd")
@@ -16,7 +17,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const FLY_S := 0.22
 const DASH_FADE_S := 0.15
 const RISE := 1.8
-# Where it lands, in ball radii from the ball's middle: on the upper side it comes from, clear of the aim dot.
+# Where a part lands that has no place on the ball, in ball radii from its middle: on the upper side it comes from.
 const LAND_ASIDE := 0.75
 const LAND_UP := 0.85
 const SIZE_FROM := 1.0
@@ -25,6 +26,10 @@ const SIZE_TO := 1.25
 const LEAN := 0.6
 const ROLL := -PI * 0.5
 const RIM_M := 0.02
+# The last part of the way, in which it turns to lie as the ball wears it.
+const SETTLES := 0.6
+# How far it keeps from the ball's skin until it lands.
+const PASSES_M := 0.35
 const DASHES := 5
 const DASH_LONG_M := 0.4
 const DASH_STEP_M := 0.75
@@ -35,8 +40,13 @@ const CLEAR_OF_BALL := 1.4 * Tuning.RADIUS
 var landed := false
 var _ctx
 var _part_id := ""
+var _held := false
 var _seat := Vector3.ZERO
-var _away := Vector3.ZERO
+var _from := Vector3.ZERO
+var _lands := Transform3D.IDENTITY
+var _ball_was := Basis.IDENTITY
+var _spin := Vector3.ZERO
+var _shown_s := 0.0
 var _path: Array[Vector3] = []
 var _piece: Node3D
 var _reach := 0.0
@@ -44,12 +54,16 @@ var _long_way := Basis.IDENTITY
 var _dashes: Array[MeshInstance3D] = []
 
 
-static func send(parent: Node, part_id: String, at: Vector3, ctx) -> Node3D:
-	var flight = new()
-	flight.dress(part_id)
-	parent.add_child(flight)
-	flight._leave(at, ctx)
-	return flight
+# Call it just before the part is gained. The flight belongs to `parent` and goes with it.
+func fly(parent: Node, part_id: String, at: Vector3, ctx) -> void:
+	dress(part_id)
+	parent.add_child(self)
+	_leave(part_id, at, ctx)
+
+
+# Where the star of a landed part stands, from the ball's middle.
+static func star_at(part_id: String, ctx) -> Vector3:
+	return ctx.build.place_worn(part_id, Transform3D(Basis.IDENTITY, Vector3.UP * LAND_UP * Tuning.RADIUS)).origin
 
 
 # Builds the piece and its dashes, not yet on a way: a park's loading draws one to have it ready.
@@ -87,62 +101,88 @@ func dress(part_id: String) -> void:
 		_dashes.append(dash)
 
 
-# Where it lands, from the ball's middle.
-func lands_at() -> Vector3:
-	return _target() - _ctx.player.shown_position()
-
-
 func dashes_shown() -> int:
 	return _dashes.filter(func(dash) -> bool: return dash.visible).size()
 
 
+func piece_at() -> Vector3:
+	return _piece.global_position
+
+
 func metres_to_go() -> float:
-	return _path[-1].length()
+	return _path[-1].distance_to(_lands.origin)
 
 
-func _leave(at: Vector3, ctx) -> void:
+func _leave(part_id: String, at: Vector3, ctx) -> void:
 	_ctx = ctx
-	if Hunts.side_of(_part_id) < 0:
-		var aside: Vector3 = at - ctx.player.shown_position()
-		aside.y = 0.0
-		_seat = (aside.limit_length(1.0) * LAND_ASIDE + Vector3.UP * LAND_UP) * Tuning.RADIUS
-	_away = at - _target()
-	_ctx.build.accretion.wear(_part_id, false)
+	_from = at - ctx.player.shown_position()
+	var aside := Vector3(_from.x, 0.0, _from.z)
+	_seat = (aside.limit_length(1.0) * LAND_ASIDE + Vector3.UP * LAND_UP) * Tuning.RADIUS
+	_ball_was = ctx.player.roll_node().global_basis.orthonormalized()
+	_spin = Vector3.UP.cross(ctx.player.planar_velocity()) / Tuning.RADIUS
+	ctx.build.hold_back(part_id)
+	_held = true
 	_show(0.0)
 	var whole := FLY_S + DASH_FADE_S
-	var fly := create_tween()
-	fly.tween_method(_show, 0.0, whole, whole)
-	fly.tween_callback(queue_free)
+	var way := create_tween()
+	way.tween_method(_show, 0.0, whole, whole)
+	way.tween_callback(queue_free)
 
 
-func _exit_tree() -> void:
-	if _ctx != null and not landed:
-		_ctx.build.accretion.wear(_part_id, true)
+func put_on() -> void:
+	if _held and is_instance_valid(_ctx.build):
+		_ctx.build.put_on(_part_id, landed)
+	_held = false
 
 
-func _target() -> Vector3:
-	return _ctx.build.arrival_point(_part_id) + _seat
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_PAUSED, NOTIFICATION_DISABLED, NOTIFICATION_EXIT_TREE] and _held:
+		put_on()
+		hide()
+		queue_free()
 
 
 func _show(seconds: float) -> void:
-	global_transform = Transform3D(Basis.IDENTITY, _target())
 	var ball: Vector3 = _ctx.player.shown_position()
+	global_transform = Transform3D(Basis.IDENTITY, ball)
 	var camera := get_viewport().get_camera_3d()
 	var eye := camera.global_position if camera != null else ball + Vector3(0.0, 3.0, 8.0)
-	var t := minf(seconds / FLY_S, 1.0)
-	var near := smoothstep(0.0, 1.0, t)
 	if not landed:
-		_path.append(_away * (1.0 - near) + Vector3.UP * sin(t * PI) * RISE)
-		landed = t == 1.0
-		_piece.visible = not landed
-		if landed:
-			_ctx.build.accretion.wear(_part_id, true)
-		var back := eye - ball
-		back.y = 0.0
-		var facing := Basis.looking_at(-back if back.length() > 0.1 else Vector3.FORWARD, Vector3.UP)
-		_piece.transform = Transform3D((facing * Basis(Vector3.BACK, ROLL * (1.0 - near)) * Basis(Vector3.RIGHT, LEAN) * _long_way)
-			.scaled(Vector3.ONE * lerpf(SIZE_FROM, SIZE_TO, near)), _path[-1])
+		_follow_roll(seconds - _shown_s)
+		_shown_s = seconds
+		_move(minf(seconds / FLY_S, 1.0), eye - ball)
 	_lay_dashes(1.0 - clampf((seconds - FLY_S) / DASH_FADE_S, 0.0, 1.0), eye, ball)
+
+
+# How fast the drawn ball turns, so that the part meets its place on it.
+func _follow_roll(passed: float) -> void:
+	var now: Basis = _ctx.player.roll_node().global_basis.orthonormalized()
+	if passed > 0.0:
+		var turn := Quaternion(now * _ball_was.inverse())
+		_spin = _spin.lerp(turn.get_axis() * wrapf(turn.get_angle(), -PI, PI) / passed, 0.5) if turn.get_angle() > 0.001 else _spin * 0.5
+	_ball_was = now
+
+
+func _move(t: float, back: Vector3) -> void:
+	var near := smoothstep(0.0, 1.0, t)
+	var left := FLY_S * (1.0 - t)
+	var turn := Basis(_spin.normalized(), _spin.length() * left) if _spin.length() > 0.001 else Basis.IDENTITY
+	_lands = _ctx.build.place_worn(_part_id, Transform3D(Basis.IDENTITY, _seat), turn)
+	var at := _from.lerp(_lands.origin, near) + Vector3.UP * sin(t * PI) * RISE
+	# Round the ball, never through it.
+	var clear := _lands.origin.length() + PASSES_M * (1.0 - near)
+	if at.length() < clear:
+		at = at.normalized() * clear
+	_path.append(at)
+	landed = t == 1.0
+	_piece.visible = not landed
+	if landed:
+		put_on()
+	back.y = 0.0
+	var facing := Basis.looking_at(-back if back.length() > 0.1 else Vector3.FORWARD, Vector3.UP)
+	var seen := facing * Basis(Vector3.BACK, ROLL * (1.0 - near)) * Basis(Vector3.RIGHT, LEAN) * _long_way
+	_piece.transform = Transform3D(seen.orthonormalized().slerp(_lands.basis, smoothstep(1.0 - SETTLES, 1.0, t))
+		.scaled(Vector3.ONE * lerpf(SIZE_FROM, SIZE_TO, near)), at)
 
 
 # They go out from the far end once the part has landed.

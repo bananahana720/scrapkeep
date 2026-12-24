@@ -1175,6 +1175,31 @@ func _on_synergy_live(synergy_id: String) -> void:
 		ctx.events.cause_armed.emit(synergy_id)
 
 
+# A part that flies to the ball works at once, but the ball wears it only when it has landed. put_on() must follow.
+func hold_back(part_id: String) -> void:
+	accretion.hold_back(part_id)
+	pair_seat.hold_back(part_id)
+
+
+func put_on(part_id: String, pop := true) -> void:
+	if is_instance_valid(accretion):
+		accretion.put_on(part_id, pop)
+	if is_instance_valid(pair_seat):
+		pair_seat.put_on(part_id)
+
+
+# Where the ball wears a part, from the ball's middle, once the ball has rolled on by `turn`. `none` if it has no place.
+func place_worn(part_id: String, none: Transform3D, turn := Basis.IDENTITY) -> Transform3D:
+	var middle: Vector3 = ctx.player.shown_position()
+	var piece: Node3D = accretion.piece_of(part_id)
+	if piece != null:
+		var at := Transform3D(piece.global_basis.orthonormalized(), piece.global_position - middle)
+		return at if accretion.on_ring() else Transform3D(turn, Vector3.ZERO) * at
+	if Hunts.pair_of(part_id) != "" and pair_seat.pair_shown() == Hunts.pair_of(part_id):
+		return Transform3D(pair_seat.global_basis.orthonormalized(), pair_seat.global_position - middle)
+	return none
+
+
 # Where on the ball a part that flies in arrives.
 func arrival_point(part_id: String) -> Vector3:
 	return pair_seat.global_position if Hunts.pair_of(part_id) != "" else ctx.player.shown_position()

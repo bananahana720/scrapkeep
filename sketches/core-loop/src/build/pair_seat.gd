@@ -49,6 +49,7 @@ var _line: MeshInstance3D
 var _line_side := 1.0
 var _charged := false
 var _level: Node3D
+var _held_back := {}
 
 
 static func _reset() -> void:
@@ -140,6 +141,27 @@ func take_in(part_id: String, parts: Array) -> bool:
 	return true
 
 
+# Keeps a half off its seat while it still flies there. Every call is followed by one put_on().
+func hold_back(part_id: String) -> void:
+	_held_back[part_id] = int(_held_back.get(part_id, 0)) + 1
+
+
+func put_on(part_id: String) -> void:
+	_held_back[part_id] = int(_held_back.get(part_id, 0)) - 1
+	if _held_back[part_id] <= 0:
+		_held_back.erase(part_id)
+	_show_halves()
+
+
+func halves_shown() -> int:
+	return _halves.filter(func(half) -> bool: return half.visible).size()
+
+
+func _show_halves() -> void:
+	for half in _halves:
+		half.visible = not _held_back.has(half.get_meta("part"))
+
+
 # Burning steadily: the next hit is the big one.
 func charge(on: bool) -> void:
 	if _halves.size() < 2:
@@ -182,8 +204,10 @@ func _rebuild() -> void:
 			_add(PairShapes.hole(outline, side), _dark())
 		else:
 			_halves.append(_add(PairShapes.half(outline, side), _metal(str(side))))
+			_halves[-1].set_meta("part", Hunts.halves(_pair)[side])
 	if _missing < 0:
 		_halves[0].rotation.y = PI * 0.5
+	_show_halves()
 
 
 func _add(mesh: Mesh, material: Material) -> MeshInstance3D:

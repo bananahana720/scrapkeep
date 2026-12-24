@@ -5,6 +5,7 @@ const Parts := preload("res://src/build/parts.gd")
 const MakerSets := preload("res://src/build/maker_sets.gd")
 const Relics := preload("res://src/build/relics.gd")
 const Synergies := preload("res://src/build/synergies.gd")
+const PartFlight := preload("res://src/build/part_flight.gd")
 const Hunts := preload("res://src/build/hunts.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
@@ -113,7 +114,7 @@ func setup(ctx_ref, audio_ref, juice_ref, vfx_ref) -> void:
 	view.add_child(_embers)
 	var events = ctx.events
 	SignalWire.listen_part_shown(events, _on_part_gained, func() -> Dictionary:
-		return {"held": ctx.run.parts.duplicate(), "flew": events.part_on_its_way_s > 0.0, "at": events.part_lands_at})
+		return {"held": ctx.run.parts.duplicate(), "flew": events.part_on_its_way_s > 0.0})
 	if events.has_signal("maker_set_completed"):
 		events.maker_set_completed.connect(_on_maker_set)
 	events.run_started.connect(func(_class_id: String): _reset(true))
@@ -228,7 +229,7 @@ func _on_part_gained(part_id: String, source: String, gain: Dictionary) -> void:
 		return
 	var find := find_with(part_id, source, gain.held)
 	if gain.flew:
-		find["landed_at"] = gain.at
+		find["landed_at"] = PartFlight.star_at(part_id, ctx)
 	# The half that opens the hole is heard; the hole on the ball says the rest.
 	if Hunts.pair_of(part_id) != "":
 		find["tier"] = "common"

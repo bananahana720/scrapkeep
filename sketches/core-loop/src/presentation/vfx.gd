@@ -18,6 +18,7 @@ const Density := preload("res://src/presentation/density.gd")
 const DullHit := preload("res://src/presentation/dull_hit.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Synergies := preload("res://src/build/synergies.gd")
+const PartFlight := preload("res://src/build/part_flight.gd")
 const Hunts := preload("res://src/build/hunts.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -289,11 +290,12 @@ func setup(ctx_ref, staged := false) -> void:
 	SignalWire.listen_part_shown(events, func(id: String, source: String, gain: Dictionary):
 		if source != StartPicks.SOURCE and not Hunts.closes(id, gain.held):
 			# A part that flew here is answered where it landed, no wider than the ball.
-			var star := glyph("part_gained", player.shown_position() + (gain.at if gain.flew else Vector3.UP * 2.2), 0.4, 0.8 if gain.flew else 1.1, 0.5)
+			var at: Vector3 = PartFlight.star_at(id, ctx) if gain.flew else Vector3.UP * 2.2
+			var star := glyph("part_gained", player.shown_position() + at, 0.4, 0.8 if gain.flew else 1.1, 0.5)
 			if gain.flew:
-				ride_ball(star, gain.at),
+				ride_ball(star, at),
 		func() -> Dictionary: return {"held": ctx.run.parts.duplicate() if ctx.get("run") != null else [],
-			"flew": events.part_on_its_way_s > 0.0, "at": events.part_lands_at})
+			"flew": events.part_on_its_way_s > 0.0})
 	events.milestone_won.connect(func(_id: String): glyph("milestone_won", player.shown_position() + Vector3.UP * 2.5, 0.5, 1.6, 0.7))
 	events.launched.connect(func(v: Vector3):
 		_launch_boost = 1.2

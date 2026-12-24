@@ -21,8 +21,6 @@ signal part_gained(part_id: String, source: String)
 # Set while part_gained is told of a part still flying to the ball: what shows or sounds at the ball waits this long
 # (SignalWire.listen_part_shown). The part itself works at once.
 var part_on_its_way_s := 0.0
-# Where on the ball that part lands, from the ball's middle.
-var part_lands_at := Vector3.ZERO
 signal panel_gained(panel_id: String, count: int, at: Vector3, jackpot: bool)
 signal evolution_fired(part_id: String)
 # A hunted pair (build/hunts.gd): one half is held, its guard is behind, both halves are held.
