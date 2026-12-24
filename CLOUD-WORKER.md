@@ -2,11 +2,23 @@
 
 You work alone in a cloud VM on this repository (Godot 4.7.2 game in `sketches/core-loop`). Read `AGENTS.md` first and follow it. Do the work yourself and finish it without asking: nobody watches this session. Decide small questions and name them in the report.
 
+## Commands that would stop you for good
+
+A safety hook ASKS a person before some commands. Nobody is here to answer, so one such question ends your session with everything not pushed lost. Never run any of these, and do not look for another way to the same effect, there is always a harmless choice:
+
+- `git commit --amend`, `git rebase`, `git reset --hard`, forced push, deleting or overwriting a branch (`branch -D/-f/-M`, `checkout -B`). A wrong commit gets a second commit on top.
+- `git push` without naming the branch. Always `git push -u origin claude/YOUR-BRANCH`. Never `main`.
+- Starting Godot without its own `XDG_DATA_HOME="$PWD/artifacts/local/..."` in front of the same command.
+- Writing files outside this repository, except in your scratchpad under /tmp.
+- `npm install`, changing `package-lock.json`, dependencies in `package.json`, the engine set-up or the physics settings in `project.godot`; `gh repo`, `gh api`.
+
+If a job cannot be done without one of them, leave that part out and say so in the report. Before the first commit run `npm run -s sketch:lint` and `npm run -s check:node-arch`, so the push hook does not turn you back.
+
 ## Set up
 
 - Fetch origin (can take minutes). Start your branch from the commit your job names, else from `origin/t3/trunk`. If your job names an existing branch, continue on it.
 - The session hook installs Godot at `/opt/scrapkeep-toolchain/Godot_v4.7.2-stable_linux.x86_64` (`GODOT_BIN`). If it did not: `SCRAPKEEP_SETUP_STRICT=1 bash tools/cloud/setup.sh`.
-- Import once: `node scripts/import-stamp.mjs import`.
+- Import once: `node scripts/import-stamp.mjs import`. It takes 15 to 20 minutes here: run it in the background and read code meanwhile.
 - Give every engine start its own absolute `XDG_DATA_HOME` inside `artifacts/local`.
 
 ## Tests
