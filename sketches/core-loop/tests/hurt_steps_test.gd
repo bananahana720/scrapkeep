@@ -174,7 +174,7 @@ func _real_blows() -> void:
 
 # How far the music's lows are down after a blow.
 func _kick_after(blow: Callable) -> float:
-	_audio.music_dsp.step_kick(10.0)
+	_audio.music_dsp.step_moments(10.0)
 	blow.call()
 	return _audio.music_dsp.snapshot()["kick_db"]
 
