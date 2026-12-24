@@ -2,12 +2,14 @@
 // ragged stretches along the edges, corners and rims, and in a few larger flakes on a face. Bolts, teeth and dark joints
 // are bare steel. No alpha, no enamel.
 uniform vec4 enamel : source_color = vec4(0.0);
-// The widest stretch of bare steel along an edge, in metres, and how many of the faces' flakes are gone.
-uniform float broken_m = 0.11;
+// How deep the paint is gone where an edge was hit hard, in metres, how much of the edges was spared (0 to 1), and how
+// many of the faces' flakes are gone.
+uniform float broken_m = 0.075;
+uniform float spared = 0.55;
 uniform float flakes_gone = 0.14;
 // A painted piece is lifted out of the shade by its own colours, and the enamel of a laid one shines.
 uniform float painted_lift = 0.5;
-uniform float painted_shine = 0.35;
+uniform float painted_shine = 1.0;
 // Metres to the sharp edges round this place (scrap_edges.gd).
 varying vec4 edges;
 
@@ -47,17 +49,19 @@ vec2 scrap_enamel(vec3 paint, vec2 uv) {
 	// Two edges that meet wear a corner off sooner than one alone.
 	float edge = pow(dot(pow(edges + 0.004, vec4(-3.0)), vec4(1.0)), -1.0 / 3.0);
 	// Some stretches are hit hard, others hardly at all.
-	float reach = broken_m * smoothstep(0.32, 0.78, scrap_grain(uv * 2.6 + 7.3)) + 0.012;
+	float hit = smoothstep(spared, spared + 0.22, scrap_grain(uv * 3.4 + 7.3));
+	float reach = broken_m * hit + 0.004;
+	float ragged = broken_m * 0.6 * hit + 0.006;
 	vec3 chip = scrap_splinter(uv * 15.0);
 	float pixel = max(fwidth(uv.x), fwidth(uv.y)) * 0.7;
 	float soft = max(pixel, 0.0015);
-	vec2 left = smoothstep(vec2(-soft), vec2(soft), vec2(edge - reach) + (chip.xy - 0.5) * 0.06);
+	vec2 left = smoothstep(vec2(-soft), vec2(soft), vec2(edge - reach) + (chip.xy - 0.5) * ragged);
 	float coat = mix(0.5 * (left.x + left.y), left.x, clamp(chip.z / max(pixel * 22.0, 0.03), 0.0, 1.0));
 	// A few larger flakes in the middle of a face.
 	vec3 flake = scrap_splinter(uv * 4.2 + 3.7);
 	float hole = step(flake.x, flakes_gone) * smoothstep(-soft * 6.0, soft * 6.0, flake.z - 0.16 - 0.16 * chip.x);
 	coat *= 1.0 - hole;
-	float rust = (1.0 - smoothstep(0.0, 0.016, abs(edge - reach + (chip.x - 0.5) * 0.06))) * (1.0 - smoothstep(0.004, 0.012, pixel));
+	float rust = (1.0 - smoothstep(0.0, 0.016, abs(edge - reach + (chip.x - 0.5) * ragged))) * (1.0 - smoothstep(0.004, 0.012, pixel));
 	return vec2(broad * coat, broad * (1.0 - coat) * rust);
 }
 
@@ -65,4 +69,9 @@ vec2 scrap_enamel(vec3 paint, vec2 uv) {
 float scrap_scratches(vec2 uv) {
 	float near = 1.0 - smoothstep(0.2, 0.6, fwidth(uv.y) * 95.0);
 	return mix(0.8, 1.2, mix(0.5, scrap_grain(uv * vec2(6.0, 95.0)), near)) * mix(0.75, 1.1, scrap_grain(uv * 5.0 + 1.7));
+}
+
+// The steel under the enamel: the same worn metal on every part, a little darker in the joints and paler on the bolts.
+vec3 scrap_steel(float pale, vec2 uv) {
+	return vec3(0.25, 0.255, 0.26) * mix(0.7, 1.3, pale) * scrap_scratches(uv);
 }

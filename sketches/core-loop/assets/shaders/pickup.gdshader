@@ -69,12 +69,15 @@ void fragment() {
 	vec3 cool_tint = mix(vec3(1.0), vec3(0.84, 0.90, 0.96), clamp(metal_boost, 0.0, 1.0));
 	vec3 base_col = ALBEDO * body_tone * cool_tint * mix(0.40, 1.04, hemi);
 	float pale = min(dot(COLOR.rgb, vec3(0.3, 0.6, 0.1)) * 1.5, 1.0);
+	if (painted) {
+		base_col = scrap_steel(pale, UV) * mix(0.55, 1.04, hemi);
+	}
 	base_col = mix(base_col, clean_color.rgb * mix(clean_dark, 1.0, pale) * mix(0.75, 1.0, hemi), clean);
 	float coat = 0.0;
 	if (painted) {
 		vec2 left = scrap_enamel(COLOR.rgb, UV);
 		coat = left.x;
-		base_col = mix(base_col * scrap_scratches(UV), vec3(0.055, 0.027, 0.017), 0.75 * left.y);
+		base_col = mix(base_col, vec3(0.055, 0.027, 0.017), 0.75 * left.y);
 		base_col = mix(base_col, enamel.rgb * mix(0.85, 1.08, scrap_grain(UV * 2.0 + 3.1)) * mix(0.5, 1.0, hemi) * (1.0 + 0.3 * clean), coat);
 	}
 	ALBEDO = mix(base_col, vec3(0.045, 0.055, 0.052), direct_ink);
