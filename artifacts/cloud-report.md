@@ -7,6 +7,8 @@ The native library horde_stepper did not load here (needs GLIBC_2.43); the scrip
 tube_skirt_test prints at most 12 HELD lines per tube; the count in its UNDER line is the total.
 
 PASS lines longer than 300 characters are cut in the middle; FAIL lines are whole.
+FITS lines are left out; each ROOM line has the count and the first four places.
+water_tube.gd was swapped for runs 3 only and is back at the commit's state.
 
 | run | exit | result |
 | --- | --- | --- |
@@ -19,8 +21,8 @@ PASS lines longer than 300 characters are cut in the middle; FAIL lines are whol
 | tube_mouth | 1 | as expected (only the known red line) |
 | caisson_ride | 1 | not as expected |
 | park_sinkhole_hole_walls | 0 | as expected |
-| red_ring_tube_3 | - | not finished |
-| red_ring_tube_1 | - | not finished |
+| red_ring_tube_3 | 1 | as expected |
+| red_ring_tube_1 | 1 | as expected |
 
 ## ring_tube_3
 
@@ -441,4 +443,107 @@ caisson_ride_test: FAIL (7 of 176 checks)
 [tube 2: no drawn rock in the bore] 0 places, the first [] -> PASS
 [PLANTED: tube 2, a slab across it is found]  -> PASS
 park_sinkhole_hole_walls_test: PASS (16 checks)
+```
+
+## red_ring_tube_3
+
+3. must be red, water_tube.gd from 46f2228f. Exit 1, 2 FAIL lines, 0 SCRIPT ERROR lines: as expected.
+
+```
+ROOM ring_tube_3: 168 places under a bank or low pipe where a ball fits ["(-113.7, -97.1, 231.2)", "(-112.9, -97.1, 231.2)", "(-114.4, -97.1, 232.0)", "(-114.4, -97.1, 232.7)"]
+[ring_tube_3: no room for a ball under its bank or low pipe] 168, ["(-113.7, -97.1, 231.2)", "(-112.9, -97.1, 231.2)", "(-114.4, -97.1, 232.0)", "(-114.4, -97.1, 232.7)"] -> FAIL
+ROADS 1499 places tried, 0 shut by the fill []
+[no road runs into the fill] [] -> PASS
+[ring_tube_3: nothing solid in the bore] [] -> PASS
+UNDER ring_tube_3: 510 balls, 258 with no room, 75 still under
+HELD ring_tube_3 s -9 side -1 at 0 m/s, hands, ends (-30.9, -99.0, 306.1)
+HELD ring_tube_3 s -9 side -1 at 0 m/s, keys, ends (-28.5, -99.0, 303.7)
+HELD ring_tube_3 s -9 side +1 at 0 m/s, hands, ends (-42.8, -99.0, 317.6)
+HELD ring_tube_3 s -9 side +1 at 0 m/s, keys, ends (-45.2, -99.0, 319.9)
+HELD ring_tube_3 s -7 side -1 at 0 m/s, hands, ends (-31.7, -99.0, 304.2)
+HELD ring_tube_3 s -7 side -1 at 0 m/s, keys, ends (-28.7, -99.0, 303.6)
+HELD ring_tube_3 s -7 side +1 at 0 m/s, hands, ends (-44.7, -99.0, 316.7)
+HELD ring_tube_3 s -7 side +1 at 0 m/s, keys, ends (-45.1, -99.0, 320.0)
+HELD ring_tube_3 s -3 side -1 at 0 m/s, hands, ends (-37.9, -99.0, 304.6)
+HELD ring_tube_3 s -3 side -1 at 5 m/s, hands, ends (-43.7, -99.0, 300.1)
+HELD ring_tube_3 s -3 side +1 at 0 m/s, hands, ends (-44.0, -99.0, 310.5)
+HELD ring_tube_3 s -1 side -1 at 0 m/s, hands, ends (-40.0, -99.0, 303.9)
+[ring_tube_3: balls were tried] 510 -> PASS
+[ring_tube_3: no ball stays under the tube] 75 of 510, ["s -9 side -1 at 0 m/s, hands, ends (-30.9, -99.0, 306.1)", "s -9 side -1 at 0 m/s, keys, ends (-28.5, -99.0, 303.7)", "s -9 side +1 at 0 m/s, hands, ends (-42.8, -99.0, 317.6)", "s -9 side +1 at 0 m/s, keys, ends (-45.2, -99.0, 319.9)"] -> FAIL
+ROLLED (-45.0, 318.0): 3 balls reached it, 0 caught
+[no ball that rolls to (-45.0, 318.0) is caught] (3, 0) -> PASS
+PLACE (-45.0, 318.0): no room for a ball there, rock or bore fills it
+ROLLED (-43.0, 318.0): 0 balls reached it, 0 caught
+[no ball that rolls to (-43.0, 318.0) is caught] (0, 0) -> PASS
+PLACE (-43.0, 318.0): no room for a ball there, rock or bore fills it
+ROLLED (-43.0, 320.0): 3 balls reached it, 0 caught
+[no ball that rolls to (-43.0, 320.0) is caught] (3, 0) -> PASS
+[the place (-43.0, 320.0) is not a closed room a ball fits in] (-43.0, -96.8, 320.0) -> PASS
+PLACE (-43.0, 320.0): 8 of 8 pushed balls got away, set 2.2 m over the ground
+[the place (-43.0, 320.0) lets a ball out] 8 of 8 -> PASS
+ROLLED (-41.0, 320.0): 4 balls reached it, 0 caught
+[no ball that rolls to (-41.0, 320.0) is caught] (4, 0) -> PASS
+PLACE (-41.0, 320.0): no room for a ball there, rock or bore fills it
+ROLLED (-46.0, 304.0): 6 balls reached it, 0 caught
+[no ball that rolls to (-46.0, 304.0) is caught] (6, 0) -> PASS
+PLACE (-46.0, 304.0): no room for a ball there, rock or bore fills it
+ROLLED (-37.0, 328.0): 5 balls reached it, 0 caught
+[no ball that rolls to (-37.0, 328.0) is caught] (5, 0) -> PASS
+[the place (-37.0, 328.0) is not a closed room a ball fits in] (-37.0, -96.7, 328.0) -> PASS
+PLACE (-37.0, 328.0): 8 of 8 pushed balls got away, set 2.3 m over the ground
+[the place (-37.0, 328.0) lets a ball out] 8 of 8 -> PASS
+ROLLED (-44.9, 367.4): 16 balls reached it, 0 caught
+[no ball that rolls to (-44.9, 367.4) is caught] (16, 0) -> PASS
+[the place (-44.9, 367.4) is not a closed room a ball fits in] (-44.9, -98.9, 367.4) -> PASS
+PLACE (-44.9, 367.4): 8 of 8 pushed balls got away, set 0.1 m over the ground
+[the place (-44.9, 367.4) lets a ball out] 8 of 8 -> PASS
+ROLLED (-36.61, 366.39): 12 balls reached it, 0 caught
+[no ball that rolls to (-36.61, 366.39) is caught] (12, 0) -> PASS
+[the place (-36.61, 366.39) is not a closed room a ball fits in] (-36.6, -99.0, 366.4) -> PASS
+PLACE (-36.61, 366.39): 8 of 8 pushed balls got away, set 0.1 m over the ground
+[the place (-36.61, 366.39) lets a ball out] 8 of 8 -> PASS
+ROLLED (-39.0, 344.0): 12 balls reached it, 0 caught
+[no ball that rolls to (-39.0, 344.0) is caught] (12, 0) -> PASS
+[the place (-39.0, 344.0) is not a closed room a ball fits in] (-39.0, -99.1, 344.0) -> PASS
+PLACE (-39.0, 344.0): 8 of 8 pushed balls got away, set 0.1 m over the ground
+[the place (-39.0, 344.0) lets a ball out] 8 of 8 -> PASS
+ROLLED (-39.0, 346.0): 11 balls reached it, 0 caught
+[no ball that rolls to (-39.0, 346.0) is caught] (11, 0) -> PASS
+[the place (-39.0, 346.0) is not a closed room a ball fits in] (-39.0, -99.1, 346.0) -> PASS
+PLACE (-39.0, 346.0): 8 of 8 pushed balls got away, set 0.0 m over the ground
+[the place (-39.0, 346.0) lets a ball out] 8 of 8 -> PASS
+ROLLED (-39.0, 348.0): 11 balls reached it, 0 caught
+[no ball that rolls to (-39.0, 348.0) is caught] (11, 0) -> PASS
+[the place (-39.0, 348.0) is not a closed room a ball fits in] (-39.0, -99.1, 348.0) -> PASS
+PLACE (-39.0, 348.0): 8 of 8 pushed balls got away, set 0.1 m over the ground
+[the place (-39.0, 348.0) lets a ball out] 8 of 8 -> PASS
+tube_skirt_test: FAIL (2 of 30 checks)
+```
+
+## red_ring_tube_1
+
+3. must be red, water_tube.gd from 46f2228f. Exit 1, 2 FAIL lines, 0 SCRIPT ERROR lines: as expected.
+
+```
+ROOM ring_tube_1: 88 places under a bank or low pipe where a ball fits ["(-38.3, -99.2, 344.1)", "(-37.6, -99.3, 344.1)", "(-39.1, -99.1, 344.9)", "(-38.3, -99.2, 344.9)"]
+[ring_tube_1: no room for a ball under its bank or low pipe] 88, ["(-38.3, -99.2, 344.1)", "(-37.6, -99.3, 344.1)", "(-39.1, -99.1, 344.9)", "(-38.3, -99.2, 344.9)"] -> FAIL
+ROADS 1499 places tried, 0 shut by the fill []
+[no road runs into the fill] [] -> PASS
+[ring_tube_1: nothing solid in the bore] [] -> PASS
+UNDER ring_tube_1: 712 balls, 0 with no room, 117 still under
+HELD ring_tube_1 s -3 side -1 at 0 m/s, hands, ends (-57.0, -99.0, 353.6)
+HELD ring_tube_1 s -3 side -1 at 5 m/s, hands, ends (-61.4, -99.0, 356.5)
+HELD ring_tube_1 s -3 side +1 at 0 m/s, hands, ends (-53.1, -99.0, 366.8)
+HELD ring_tube_1 s -3 side +1 at 5 m/s, hands, ends (-60.0, -99.0, 365.2)
+HELD ring_tube_1 s -1 side -1 at 0 m/s, hands, ends (-57.2, -99.0, 354.0)
+HELD ring_tube_1 s -1 side -1 at 5 m/s, hands, ends (-63.6, -99.0, 358.2)
+HELD ring_tube_1 s -1 side +1 at 0 m/s, hands, ends (-55.1, -99.0, 365.8)
+HELD ring_tube_1 s -1 side +1 at 5 m/s, hands, ends (-62.7, -99.0, 364.0)
+HELD ring_tube_1 s 1 side -1 at 0 m/s, hands, ends (-58.9, -99.0, 355.6)
+HELD ring_tube_1 s 1 side -1 at 5 m/s, hands, ends (-67.8, -99.0, 359.1)
+HELD ring_tube_1 s 1 side +1 at 0 m/s, hands, ends (-57.3, -99.0, 364.9)
+HELD ring_tube_1 s 1 side +1 at 5 m/s, hands, ends (-66.8, -99.0, 365.1)
+[ring_tube_1: balls were tried] 712 -> PASS
+[ring_tube_1: no ball stays under the tube] 117 of 712, ["s -3 side -1 at 0 m/s, hands, ends (-57.0, -99.0, 353.6)", "s -3 side -1 at 5 m/s, hands, ends (-61.4, -99.0, 356.5)", "s -3 side +1 at 0 m/s, hands, ends (-53.1, -99.0, 366.8)", "s -3 side +1 at 5 m/s, hands, ends (-60.0, -99.0, 365.2)"] -> FAIL
+tube_skirt_test: FAIL (2 of 5 checks)
 ```
