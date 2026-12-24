@@ -201,7 +201,8 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 	# Off the side before the crest and back on the dry yard: the water has let go of this ball.
 	if profile != "channel" and not _climbed and not over and pos.z < 0.0:
 		_entered = false
-	gives = -1 if chosen or offers.is_empty() else _give(delta, pos, offers, player)
+	# Nobody chooses before the arches show, so no time runs until then.
+	gives = -1 if chosen or offers.is_empty() or reveal_in > 0.0 else _give(delta, pos, offers, player)
 	if chosen and _leaves_dry(delta, pos, player):
 		return true
 	if not chosen and not wet and not _entered:
