@@ -1,8 +1,8 @@
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_back;
 
-// A slow warm pulse on the ring of a cable that runs, to be read from the far side of a bowl.
-uniform vec4 light : source_color = vec4(1.0, 0.86, 0.56, 1.0);
+// A slow cream pulse on the ring of a cable that runs, to be read from the far side of a bowl.
+uniform vec4 light : source_color;
 uniform float strength = 1.6;
 uniform float seconds = 2.4;
 // Reduced motion: the ring just stays lit.

@@ -2901,6 +2901,7 @@ func beckon(id: String, on: bool) -> void:
 		if on and _beckon == null:
 			_beckon = ShaderMaterial.new()
 			_beckon.shader = RingBeckon
+			_beckon.set_shader_parameter("light", Palette.LEDGER_CREAM)
 		if on:
 			_beckon.set_shader_parameter("beat", 0.0 if MotionPrefs.reduced_motion else 1.0)
 			_beckon.set_shader_parameter("strength", FlashGuard.info(1.6) if FlashGuard.on else 1.6)
