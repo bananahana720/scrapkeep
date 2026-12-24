@@ -35,6 +35,8 @@ const FAR := 40.0
 # The open is wider than the gap at the edge of a plate: the sky has to stand over the ball and three of four points this
 # far beside it.
 const OPEN_M := 3.0
+# A ball that falls past the floor travels too. It is away only with something to stand on this close under it.
+const STANDS_M := 4.0
 
 var tree: SceneTree
 var space: PhysicsDirectSpaceState3D
@@ -43,6 +45,8 @@ var radius := 0.0
 var spots: Array[Vector3] = []
 # How many columns of the last scan hold no spot, by what lies on top there.
 var bare := {}
+# Where the ground has a height of its own: says of a place whether it lies under that ground.
+var sunk := Callable()
 var _cells := {}
 var _query := PhysicsShapeQueryParameters3D.new()
 var _ball := SphereShape3D.new()
@@ -86,7 +90,9 @@ func has_room(at: Vector3, r := R - SLACK) -> bool:
 
 
 func got_away(gone: float, enough: float, now_at: Vector3) -> bool:
-	return gone >= FAR or gone >= enough and in_the_open(now_at)
+	if gone < enough or sunk.is_valid() and sunk.call(now_at) or not under(now_at, STANDS_M).is_finite():
+		return false
+	return gone >= FAR or in_the_open(now_at)
 
 
 func in_the_open(at: Vector3) -> bool:
@@ -98,9 +104,15 @@ func in_the_open(at: Vector3) -> bool:
 
 # Whether something solid hangs over a ball there.
 func covered(at: Vector3) -> bool:
+	return over(at) != null
+
+
+# The body that hangs over a ball there, or null.
+func over(at: Vector3) -> Object:
 	_ray.from = at
 	_ray.to = at + Vector3.UP * HOLLOW_M
-	return not space.intersect_ray(_ray).is_empty()
+	var hit := space.intersect_ray(_ray)
+	return hit["collider"] if not hit.is_empty() else null
 
 
 func names_at(at: Vector3, r := R + 0.15) -> Array:
