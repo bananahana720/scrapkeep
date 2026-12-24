@@ -5984,8 +5984,8 @@
    "id": "people_low_stool",
    "path": "res://assets/models/camp/people/low_stool.glb",
    "class": "prop",
-   "ships": false,
-   "loader": "none (nothing in the game loads it yet)",
+   "ships": true,
+   "loader": "src/world/camp_yard.gd",
    "provenance": {
     "recipe": "tools/blender/camp/people_stool.py",
     "note": "Low wide stool (0.30 m high) worn smooth on four stubby flared pegged legs."
@@ -6645,22 +6645,103 @@
    "id": "story_cup",
    "path": "res://assets/models/camp/story/story_cup.glb",
    "class": "prop",
-   "ships": false,
-   "loader": "none (nothing in the game loads it yet)",
+   "ships": true,
+   "loader": "src/world/camp_yard.gd",
    "provenance": {
     "recipe": "tools/blender/camp/story/story_cup.py",
     "note": "Enamel mug (~10x11 cm) with chipped dark rolled rim, D-handle, separate tea node surface."
    }
   },
   {
+   "id": "story_cup_palette",
+   "path": "res://assets/models/camp/story/story_cup_palette.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/camp_yard.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/story_cup.py",
+    "note": "A picture inside story_cup.glb as Godot writes it out beside the model."
+   }
+  },
+  {
+   "id": "story_cup_palette_orm",
+   "path": "res://assets/models/camp/story/story_cup_palette_orm.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/camp_yard.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/story_cup.py",
+    "note": "A picture inside story_cup.glb as Godot writes it out beside the model."
+   }
+  },
+  {
    "id": "time_clock",
    "path": "res://assets/models/camp/story/time_clock.glb",
-   "class": "prop",
-   "ships": false,
-   "loader": "none (nothing in the game loads it yet)",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/camp_yard.gd",
    "provenance": {
     "recipe": "tools/blender/camp/story/time_clock.py",
     "note": "Oak-case wall time clock with bell, card rack, tick dial, movable nodes Lever/HandHour/HandMinute/Punch."
+   },
+   "exception": {
+    "draws": 10
+   },
+   "exception_why": "Lever, hands and punch each move by themselves, and case, dial and cards wear pictures of their own."
+  },
+  {
+   "id": "time_clock_oak_wood",
+   "path": "res://assets/models/camp/story/time_clock_oak_wood.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/camp_yard.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/time_clock.py",
+    "note": "A picture inside time_clock.glb as Godot writes it out beside the model."
+   }
+  },
+  {
+   "id": "time_clock_palette",
+   "path": "res://assets/models/camp/story/time_clock_palette.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/camp_yard.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/time_clock.py",
+    "note": "A picture inside time_clock.glb as Godot writes it out beside the model."
+   }
+  },
+  {
+   "id": "time_clock_palette_orm",
+   "path": "res://assets/models/camp/story/time_clock_palette_orm.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/camp_yard.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/time_clock.py",
+    "note": "A picture inside time_clock.glb as Godot writes it out beside the model."
+   }
+  },
+  {
+   "id": "time_clock_punch_card",
+   "path": "res://assets/models/camp/story/time_clock_punch_card.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/camp_yard.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/time_clock.py",
+    "note": "A picture inside time_clock.glb as Godot writes it out beside the model."
+   }
+  },
+  {
+   "id": "time_clock_time_clock_dial",
+   "path": "res://assets/models/camp/story/time_clock_time_clock_dial.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/camp_yard.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/time_clock.py",
+    "note": "A picture inside time_clock.glb as Godot writes it out beside the model."
    }
   },
   {
@@ -63608,8 +63689,8 @@
    "id": "gate_gauge_face",
    "path": "res://assets/textures/camp/gate_gauge_face.png",
    "class": "texture",
-   "ships": true,
-   "loader": "gate_gauge.glb dial face",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/gate_pylon.py",
     "note": "Procedural 1K aged cream enamel gauge face with plain ticks and red last-sixth zone (no text)."
@@ -63663,8 +63744,8 @@
    "id": "oak_wood",
    "path": "res://assets/textures/camp/story/oak_wood.png",
    "class": "texture",
-   "ships": true,
-   "loader": "Story prop oak surfaces",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/story/time_clock.py",
     "note": "Procedural 512px aged oak wood grain."
@@ -63697,7 +63778,7 @@
    "path": "res://assets/textures/camp/story/punch_card.png",
    "class": "texture",
    "ships": true,
-   "loader": "time_clock.glb card rack stock",
+   "loader": "src/world/camp_yard.gd",
    "provenance": {
     "recipe": "tools/blender/camp/story/time_clock.py",
     "note": "Procedural 512px ruled manila card stock."
@@ -63707,8 +63788,8 @@
    "id": "rota_slate",
    "path": "res://assets/textures/camp/story/rota_slate.png",
    "class": "texture",
-   "ships": true,
-   "loader": "rota_board.glb slate face",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/story/rota_board.py",
     "note": "Procedural 1K dusty chalk-ruled slate surface (no text)."
@@ -63718,8 +63799,8 @@
    "id": "story_brick",
    "path": "res://assets/textures/camp/story/story_brick.png",
    "class": "texture",
-   "ships": true,
-   "loader": "hole_brick.glb clay surface",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/story/round_holes.py",
     "note": "Procedural 512px kiln-fired clay brick surface."
@@ -63729,19 +63810,41 @@
    "id": "story_canvas",
    "path": "res://assets/textures/camp/story/story_canvas.png",
    "class": "texture",
-   "ships": true,
-   "loader": "hole_canvas.glb weave surface",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/story/round_holes.py",
     "note": "Procedural 512px heavy woven canvas swatch."
    }
   },
   {
+   "id": "story_sheet",
+   "path": "res://assets/textures/camp/story/story_sheet.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "the models of assets/models/camp/story and glove_bench_a.glb",
+   "provenance": {
+    "recipe": "tools/story_sheet.py",
+    "note": "The woods, leathers, enamel, card and plain colours of the story things and ground traces on one 2048px sheet."
+   }
+  },
+  {
+   "id": "story_sheet_orm",
+   "path": "res://assets/textures/camp/story/story_sheet_orm.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "the models of assets/models/camp/story and glove_bench_a.glb",
+   "provenance": {
+    "recipe": "tools/story_sheet.py",
+    "note": "Occlusion, roughness and metal for story_sheet.png."
+   }
+  },
+  {
    "id": "time_clock_dial",
    "path": "res://assets/textures/camp/story/time_clock_dial.png",
    "class": "texture",
-   "ships": true,
-   "loader": "time_clock.glb dial face",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/story/time_clock.py",
     "note": "Procedural 1K aged cream clock dial with plain ticks (no text/numbers)."
@@ -63751,8 +63854,8 @@
    "id": "tin_enamel",
    "path": "res://assets/textures/camp/story/tin_enamel.png",
    "class": "texture",
-   "ships": true,
-   "loader": "Story prop enamel tin surfaces",
+   "ships": false,
+   "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/story/lunch_tin.py",
     "note": "Procedural 512px speckled weathered enamel tin."
@@ -70840,6 +70943,10 @@
   "story_brick",
   "story_canvas",
   "story_cup",
+  "story_cup_palette",
+  "story_cup_palette_orm",
+  "story_sheet",
+  "story_sheet_orm",
   "stove_things_stove_things",
   "stove_things_stove_things_orm",
   "strut_bent",
@@ -70884,6 +70991,11 @@
   "timber_portal_detail2",
   "time_clock",
   "time_clock_dial",
+  "time_clock_oak_wood",
+  "time_clock_palette",
+  "time_clock_palette_orm",
+  "time_clock_punch_card",
+  "time_clock_time_clock_dial",
   "tin_enamel",
   "title_view_base.webp",
   "title_view_card.webp",

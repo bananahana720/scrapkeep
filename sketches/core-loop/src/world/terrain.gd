@@ -630,6 +630,27 @@ func height(x: float, z: float) -> float:
 	return h
 
 
+## `height` of a built stage as it is before anything lies on its ground, for threads: it reads copies of its own.
+## Nothing where the stage does not stand yet, or where a roof or a cover makes the height more than that.
+func still_height(index: int) -> Callable:
+	var i := index - 1
+	if not is_built(index) or _heights[i].is_empty() or not _cave_roofs.get(i, {}).is_empty() \
+			or not (maps[i].get("start_overlays") if "start_overlays" in maps[i] else []).is_empty():
+		return Callable()
+	var open := _open_grid.bind(_heights[i], _holes[i] if _holes[i].has(1) else PackedByteArray(), _under[i])
+	var tubes: Array = _tubes.get(i, [])
+	return func(x: float, z: float) -> float:
+		var ground: float = open.call(x, z)
+		for tube in tubes:
+			if tube[2].has_point(Vector2(x, z)):
+				ground = maxf(ground, tube[0].cover(x, z, tube[1], open))
+		return ground
+
+
+static func _open_grid(x: float, z: float, grid: PackedFloat32Array, holes: PackedByteArray, under: PackedFloat32Array) -> float:
+	return grid_height(grid, x, z, holes, under)
+
+
 # The rock over a closed tube is ground to anything set down there. The hollow cut for the tube
 # lies under it, and nothing that lands in that could ever get out.
 func _under_rock(x: float, z: float, ground: float) -> float:
