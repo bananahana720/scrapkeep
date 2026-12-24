@@ -90,7 +90,7 @@ const HEAD_RATE := 7.0
 const IDLE_LOOK_S := 2.3
 const IDLE_LOOK := 0.85
 # It stands on the slope under it, up to this steep, and gets there in about 0.15 s.
-const TILT_MAX := deg_to_rad(20.0)
+const TILT_MAX := 0.6
 const TILT_RATE := 16.0
 
 static var enabled := true
