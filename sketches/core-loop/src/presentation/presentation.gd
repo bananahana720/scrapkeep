@@ -40,6 +40,7 @@ const BrindleAtWork := preload("res://src/presentation/brindle_at_work.gd")
 const WorkMachines := preload("res://src/presentation/work_machines.gd")
 const GroundTraces := preload("res://src/presentation/ground_traces.gd")
 const StoneMarks := preload("res://src/presentation/stone_marks.gd")
+const HeavyKnock := preload("res://src/presentation/heavy_knock.gd")
 const TraceSight := preload("res://src/presentation/trace_sight.gd")
 const TraceThings := preload("res://src/presentation/trace_things.gd")
 const SiteMarkers := preload("res://src/presentation/site_markers.gd")
@@ -99,6 +100,7 @@ var park_props: Node3D
 var ambient_life: Node3D
 var neighbours: Node3D
 var stone_marks: StoneMarks
+var heavy_knock: HeavyKnock
 var brindle_at_work: Node3D
 var work_machines: Node3D
 var site_markers: Node3D
@@ -174,7 +176,9 @@ func setup(ctx_ref, staged := false) -> void:
 	if ctx.events != null and ctx.events.has_signal("stage_entered"):
 		ctx.events.stage_entered.connect(func(stage: int, _retry: bool) -> void:
 			var w := int(ctx.stages.world_of(stage)) if ctx.stages != null and ctx.stages.has_method("world_of") else 1
-			CampSurfaces.prewarm(w))
+			CampSurfaces.prewarm(w)
+			# Whatever park this is, it stands now, with the plates or without them.
+			drop_raised.call_deferred())
 		var heat_view := HeatView.new()
 		add_child(heat_view)
 		ctx.events.heat_laid.connect(func(works: Node3D) -> void: heat_view.show_works(ctx.player, works))
@@ -363,7 +367,7 @@ func names_boss() -> bool:
 func _process(_delta: float) -> void:
 	var previous := _cliff_cut
 	_cliff_cut = Vector4.ZERO
-	if ctx != null and ctx.camera != null and ctx.flow != null and ctx.flow.in_play():
+	if ctx != null and ctx.camera != null and ctx.flow != null and (ctx.flow.in_play() or ctx.flow.roams()):
 		var stage: bool = ctx.flow.in_stage()
 		ctx.camera.frame_pod(ctx.terrain.floor_height if stage else Callable(), _cut_rock, _last_eye)
 		ctx.camera.stay_in_channel()
@@ -431,13 +435,39 @@ func _exit_tree() -> void:
 		RenderingServer.global_shader_parameter_set(&"cliff_heights", null)
 	if get_tree().node_added.is_connected(_on_node_added):
 		get_tree().node_added.disconnect(_on_node_added)
+	drop_raised()
 
 
 func _on_node_added(node: Node) -> void:
 	if node.has_signal("attack_phase"):
 		_read_windups.call_deferred(node)
 	if node.get_script() == PipeWorks:
-		node.built.connect(func(rows: Array, ground: Callable) -> void: PipeLook.dress(node, rows, ground))
+		node.built.connect(func(rows: Array, ground: Callable) -> void: PipeLook.dress(node, rows, ground, _take_raised(rows)))
+
+
+# The plates of the first park, made while something else is on the screen. Whoever builds that park takes them.
+var raised_pipe_works: PipeLook.Raised
+
+
+func raise_pipe_works(rows: Array, ground: Callable) -> void:
+	if rows.is_empty() or not ground.is_valid() or raised_pipe_works != null and raised_pipe_works.rows == rows:
+		return
+	drop_raised()
+	raised_pipe_works = PipeLook.raise(rows, ground, true)
+
+
+func _take_raised(rows: Array) -> PipeLook.Raised:
+	var taken := raised_pipe_works
+	if taken == null or taken.rows != rows:
+		return null
+	raised_pipe_works = null
+	return taken
+
+
+func drop_raised() -> void:
+	if raised_pipe_works != null:
+		raised_pipe_works.drop()
+		raised_pipe_works = null
 
 
 var _boils_wired := false
@@ -744,6 +774,10 @@ func _sync_dressing() -> void:
 		stone_marks = StoneMarks.new()
 		add_child(stone_marks)
 		stone_marks.setup(ctx, vfx, audio)
+	if not is_instance_valid(heavy_knock):
+		heavy_knock = HeavyKnock.new()
+		add_child(heavy_knock)
+		heavy_knock.setup(ctx, audio)
 	if not is_instance_valid(brindle_at_work):
 		brindle_at_work = BrindleAtWork.new()
 		add_child(brindle_at_work)

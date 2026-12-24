@@ -3,10 +3,14 @@ extends SceneTree
 # A beaten heavy machine can be told from a living one by its shape alone: one
 # side gives way, it lies on the ground, something hangs from it, nothing on it
 # is lit, and it keeps its shadow. The same for every kind that stays.
+# Rammed right before the lens, where it is hidden, each of them is drawn again.
+# PLANT --plant=lists -> [and all of its body is drawn] (only what the machine still lists is given back).
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 const Roster := preload("res://src/combat/roster.gd")
+const NearLens := preload("res://src/combat/near_lens.gd")
+const NearLensWreck := preload("res://tests/near_lens_wreck_test.gd")
 const OffShift := preload("res://src/combat/off_shift.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
@@ -66,6 +70,8 @@ func _run() -> void:
 			heavy = Array(arg.trim_prefix("--kinds=").split(","))
 	for kind: String in heavy:
 		await _goes_down(kind)
+	for kind: String in heavy:
+		await _drawn_again(kind)
 	await _same_at_every_rate()
 	await _boom_comes_down()
 	await _nearest_cast_shadows()
@@ -87,6 +93,37 @@ func _beat(kind: String, off := Vector3(12.0, 0.0, 0.0)) -> Node3D:
 			if not before.has(node):
 				return node
 	return null
+
+
+# near_lens_wreck_test.gd moves the models by itself. Here the machine goes the way it goes in the game: it is freed by the
+# blow, and off_shift.gd has taken its model over by then.
+func _drawn_again(kind: String) -> void:
+	OffShift.clear(self)
+	await _frames(0.05)
+	var before = game.combat.near_lens
+	var lens := NearLensWreck.Watch.new()
+	before.clear()
+	game.combat.near_lens = lens
+	game.player.reset_to(ball)
+	var enemy = game.combat.spawn_enemy(kind, game.ctx.terrain.drop_point(ball.x + 12.0, ball.z, 1.5))
+	lens.near_at = Vector2(200.0, 201.0)
+	await _frames(0.9)
+	var hidden: Array = enemy.drawn_parts().filter(func(part) -> bool: return lens.hides(part)).map(func(part: Node) -> int: return part.get_instance_id())
+	t.check("%s: before the lens it is gone" % kind, lens.gone(enemy) and not hidden.is_empty(), "%d parts" % hidden.size())
+	enemy.take_damage(enemy.hp + 99999.0)
+	lens.near_at = NearLens.NEAR
+	await _frames(1.5)
+	var left := OffShift.standing(self)
+	t.check("%s: beaten there it stays" % kind, left.size() == 1)
+	if left.size() == 1:
+		var undrawn := _skin(left[0]).filter(func(view: GeometryInstance3D) -> bool:
+			var id := view.get_instance_id()
+			var kept: Variant = view.get_instance_shader_parameter(NearLens.VALUE)
+			return lens.hides(view) or (hidden.has(id) and not lens.drawn.has(id)) or (kept != null and kept != Vector2(1.0, 0.0)))
+		t.eq("%s: and all of its body is drawn" % kind, undrawn.map(func(view: Node) -> String: return view.name), [])
+	lens.clear()
+	lens.drawn.clear()
+	game.combat.near_lens = before
 
 
 func _goes_down(kind: String) -> void:

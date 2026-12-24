@@ -214,6 +214,8 @@ func _waking_live(player) -> void:
 		"id=%s hold=%.2f veil=%.2f" % [player.id, _game.flow._victory_hold, _game.flow.victory_veil])
 	player.stop_all()
 	_game.hud.clear_achievement_toasts()
+	# The player rolls on in the hall until its scene is over.
+	_game.flow.end_play_out()
 	_game.flow.physics_step(Flow.VICTORY_SECONDS + 0.1)
 	var waited := 0.0
 	while player.id != "dig_clear" and waited < 20.0:

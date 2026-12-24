@@ -28,7 +28,8 @@ const DOC := "res://design-v3/research/attack-reads/ATTACK-READS.md"
 # when every danger became one signal red (Palette.HAZARD, 2026-12-22); ROWS with it for five new facts
 # (hung_machine_ended, moment_seen, player_blow, blow_glanced, rail_fell), the bomb's own sound and the blow taken's.
 # ROWS once more for three new facts (hook_thrown_empty, pack_idle, pack_work) and two new sounds (pack_offshift, blow_glanced).
-const THREAT_ROWS_HASH := 1982378647
+# THREAT_ROWS: a shot on its way counts down to the hit, so threat_projectile sounds as leave_spot.
+const THREAT_ROWS_HASH := 3044848514
 const FIELDS_HASH := 4081964357
 const ROWS_HASH := 2588944647
 # E04 is the one enemy row whose committed lane differs from its roster row's telegraph
