@@ -652,6 +652,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	boss_spot = BossSpot.new()
 	boss_spot.find_words = func() -> Array[Rect2]: return game.build.gates.keep_clear_rects()
 	edge_markers.find_words = boss_spot.find_words
+	edge_markers.before_marks = before_marks
 	boss_spot.place = _place_boss_spot
 	add_child(boss_spot)
 	danger_mark = DangerMark.new()
@@ -1892,6 +1893,13 @@ func _ball_readouts() -> Array[Rect2]:
 	return out
 
 
+# What the marks at the edge make way for: over all the ball, then what hit it, then the gauge, the tools and the
+# count while it is there. The marks come next, and the names over machines last (edge_markers.gd).
+func before_marks() -> Dictionary:
+	return {"over": [ball_rect(), hurt_mark.rect()],
+		"corner": [_rect_of(_health), _rect_of(ability_bar)] + ([_rect_of(_cogs)] if _cogs.modulate.a > 0.0 else [])}
+
+
 func keep_clear_rects() -> Array[Rect2]:
 	var out: Array[Rect2] = [reticle.rect(), ball_rect()]
 	out.append_array(edge_markers.drawn_rects())
@@ -2384,7 +2392,6 @@ func _process(delta: float) -> void:
 		edge_markers.foe_open = boss_spot.open()
 		edge_markers.yard_locked = reading["id"] == "break_yard_crew"
 		edge_markers.keep_clear = _ball_readouts()
-		edge_markers.corner_rects.assign([_rect_of(_health), _rect_of(ability_bar)])
 		var signs: Array[Rect2] = []
 		for panel in corner_rects():
 			signs.append(panel.rect)

@@ -16,6 +16,7 @@ const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const Interactables := preload("res://src/world/interactables.gd")
+const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const BossSpot := preload("res://src/ui/boss_spot.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -85,6 +86,8 @@ const CORNER_ROOM := 12.0
 const GLIDE_RAD_S := PI / 0.25
 const GLIDE_LANDS := 0.35
 const CREW_GAIN_M := 4.0
+# How fast a mark steps aside, in pixels a second.
+const ASIDE_PXS := 1200.0
 # In a fight the lamp is out: the way to go is the machine. While that is out of the picture, its
 # own head stands at the edge. A fight that sends the player to its water first has a wave there instead.
 const WAVE := "wave"
@@ -167,6 +170,11 @@ var _to_water := false
 var _water_runs := false
 var _called_at := -INF
 var _hangs_over := false
+# What comes before the marks, as the HUD ranks it: {over, corner}, see hud.gd before_marks().
+var before_marks := Callable()
+var _over_marks: Array[Rect2] = []
+var _aside_side := 0.0
+var _aside := Vector2.INF
 var _beside_side := Vector2.ZERO
 var _by_warden := false
 var _left_behind := {}
@@ -642,6 +650,12 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	var groups: Array[Dictionary] = []
 	var next_latched := {}
 	var ball_at: Vector3 = game.player.shown_position()
+	if before_marks.is_valid():
+		var first: Dictionary = before_marks.call()
+		_over_marks.assign(first.over)
+		corner_rects.assign(first.corner)
+	else:
+		_over_marks.assign([ScreenRegions.ball_box(cam, ball_at)])
 	var lit := {}
 	var all := targets()
 	if fighting():
@@ -735,8 +749,9 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		if strength > 0.0:
 			# In whole pixels: a lamp that hangs still is not drawn again.
 			var scaled := lamp_scale(far)
-			out.append({"lamp": Vector2(clampf(lit.lamp.x, view.position.x, view.end.x), view.position.y + LAMP_SIZE.y * scaled * 0.5).round(),
-				"strength": snappedf(strength, 0.02), "scale": scaled})
+			var hangs := Vector2(clampf(lit.lamp.x, view.position.x, view.end.x), view.position.y + LAMP_SIZE.y * scaled * 0.5)
+			var aside := _step_aside(view, hangs, lamp_box(hangs, scaled), taken)
+			out.append({"lamp": (hangs + aside).round(), "aside": aside, "strength": snappedf(strength, 0.02), "scale": scaled})
 		away.clear()
 	elif not away.is_empty():
 		away = [_one_lead(away, ball_at)]
@@ -763,9 +778,13 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		tip += _edge_tangent(view, tip) * offset
 		if offset != 0.0:
 			slid_now[key] = tip
+		var scaled := lamp_scale(ball.distance_to(at))
+		var body := edge_footprint(tip, dir, span, true) if target.has("head") else lamp_box(tip - dir * LAMP_POINT * scaled, scaled).expand(tip)
+		var aside := _step_aside(view, tip, body, taken)
+		tip += aside
 		taken.append(edge_footprint(tip, dir, span, target.has("head")))
 		out.append({"at": tip, "dir": dir, "size": span,
-			"color": marker_color(target), "icon": target["icon"], "scale": lamp_scale(ball.distance_to(at))})
+			"color": marker_color(target), "icon": target["icon"], "scale": scaled, "aside": aside})
 		if target.has("job_step"):
 			out.back()["job_step"] = target.job_step
 		if target.has("head"):
@@ -998,6 +1017,29 @@ static func _edge_skip(box: Rect2, signs: Array[Rect2], along: Vector2) -> float
 	return jump
 
 
+static func lamp_box(middle: Vector2, scaled: float) -> Rect2:
+	return Rect2(middle - LAMP_SIZE * scaled * 0.5, LAMP_SIZE * scaled)
+
+
+# How far along the edge a mark makes way for what comes before it. The gauge, the tools or a sign on one side send
+# it to the other.
+func _step_aside(view: Rect2, tip: Vector2, body: Rect2, taken: Array[Rect2]) -> Vector2:
+	var axis := _edge_tangent(view, tip)
+	var way := ScreenRegions.make_way(body, _over_marks, axis, _aside_side, func(there: Rect2) -> bool:
+		return view.grow(1.0).has_point(tip + there.position - body.position) and not taken.any(func(other: Rect2): return other.intersects(there)))
+	_aside_side = way.side
+	return axis * way.push
+
+
+# Where a mark at the edge or the hanging lamp is drawn.
+static func mark_body(mark: Dictionary) -> Rect2:
+	if mark.has("lamp"):
+		return lamp_box(mark.lamp, mark.scale)
+	if mark.has("head"):
+		return edge_footprint(mark.at, mark.dir, mark.size, true)
+	return lamp_box(mark.at - mark.dir * LAMP_POINT * mark.scale, mark.scale).expand(mark.at)
+
+
 static func edge_footprint(tip: Vector2, dir: Vector2, span: float, head := false) -> Rect2:
 	if head:
 		return Rect2(tip - dir * (HEAD_DISC + HEAD_POINT), Vector2.ZERO).grow(HEAD_DISC).expand(tip)
@@ -1140,6 +1182,12 @@ static func marker_color(target: Dictionary) -> Color:
 # where it belongs from the start.
 func glided(marks: Array[Dictionary], size: Vector2, delta: float) -> Array[Dictionary]:
 	var way := Vector2.ZERO
+	var stands := marks.filter(func(mark): return mark.has("aside"))
+	if stands.is_empty():
+		_aside = Vector2.INF
+	for mark in stands:
+		_aside = _aside.move_toward(mark.aside, ASIDE_PXS * delta) if _aside.is_finite() else mark.aside
+		mark["lamp" if mark.has("lamp") else "at"] += _aside - mark.aside
 	for mark in marks:
 		if not mark.has("at") or mark.has("head"):
 			continue
@@ -1248,10 +1296,25 @@ func _process(delta: float) -> void:
 			breathing = true
 			break
 	var breath_bucket := int(SimClock.display_msec() / 80) if breathing else -1
+	names_make_way(now)
 	if (breathing and breath_bucket != _breath_bucket) or now != _shown:
 		_breath_bucket = breath_bucket
 		_shown = now
 		queue_redraw()
+
+
+# The names over machines come last: they make way for everything the marks do, and for the marks.
+func names_make_way(marks: Array[Dictionary]) -> void:
+	var first := _over_marks + corner_rects
+	for mark in marks:
+		if mark.has("lamp") or mark.has("at"):
+			first.append(mark_body(mark))
+	var screen := get_viewport_rect()
+	for rig in get_tree().get_nodes_in_group(EliteAffixes.RIGS):
+		var cam := _projection_camera()
+		var words := EliteAffixes.name_rect(rig, cam)
+		var way := ScreenRegions.make_way(words, first, Vector2.RIGHT, signf(EliteAffixes.name_shift(rig, cam)), screen.encloses)
+		EliteAffixes.shift_name(rig, way.push, cam)
 
 
 # The marks of the last drawn frame.

@@ -57,12 +57,23 @@ func _physics_process(_delta: float) -> bool:
 	var driving: Dictionary = view.duplicate(true)
 	driving.ready.interact = true
 	driving.learning_drive = true
+	var first: Dictionary = _game.hud.before_marks()
+	_game.run.cogs += 5
+	_game.hud._process(0.016)
+	_game.hud._process(0.016)
+	var counted: Dictionary = _game.hud.before_marks()
+	_report("marks make way for the ball, then the gauge and the tools", first.over[0] == _game.hud.ball_rect() and first.corner.size() == 2, str(first))
+	_report("and for the count of cogs while it is there", counted.corner.size() == 3 and counted.corner[2].has_area(), str(counted))
 	glyphs.new_run()
 	glyphs.step(0.016, driving)
 	_report("drive gets the ball before hook or mount", glyphs.shown_verbs().is_empty(), str(glyphs.shown_verbs()))
 	driving.learning_drive = false
 	glyphs.step(0.016, driving)
 	_report("mount gets its first turn", glyphs.shown_verbs() == ["interact"], str(glyphs.shown_verbs()))
+	driving.face = Vector3.INF
+	glyphs.step(0.016, driving)
+	_report("no mount key where the ball only rolls on a bank", not "interact" in glyphs.shown_verbs(), str(glyphs.shown_verbs()))
+	driving.erase("face")
 	driving.fight = true
 	glyphs.step(0.016, driving)
 	_report("no mount key while a Warden's fight runs", not "interact" in glyphs.shown_verbs(), str(glyphs.shown_verbs()))
