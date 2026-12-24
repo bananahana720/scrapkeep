@@ -178,6 +178,11 @@ func press(moment: String, after: float, within: float) -> void:
 		_waiting[moment].wait = float(_waiting[moment].press_at) + within
 
 
+# Whether a pressed line's time has come and it has not started.
+func due(moment: String) -> bool:
+	return _waiting.has(moment) and _due(moment)
+
+
 func _due(moment: String) -> bool:
 	return _waiting[moment].has("press_at") and float(_waiting[moment].age) >= float(_waiting[moment].press_at)
 

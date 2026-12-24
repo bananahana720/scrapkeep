@@ -283,6 +283,9 @@ func step(delta: float) -> void:
 	var boss = _game.ctx.boss if "boss" in _game.ctx else null
 	if is_instance_valid(boss) and boss.has_method("seating") and boss.seating() > 0.0:
 		_end_fight_lines()
+	# First words that have waited their longest end whatever is being said.
+	if _boss_phase == 1 and director.due("boss_beat") and _drawer.showing():
+		_drawer.stand_down()
 	var row := director.step(delta, _scene() if director.waiting() else {})
 	if row.is_empty():
 		return
