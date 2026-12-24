@@ -19990,7 +19990,7 @@
    "loader": "src/world/park/park_recipes.gd",
    "provenance": {
     "recipe": "tools/blender/park/flume_works.py",
-    "note": "Decoration only, conformed to the park_flume bake; rebuild after a re-bake. Procedural, authored in this repository from Blender bmesh sheets; no external mesh. No -col mesh: the stamped terrain stays the only collider. Ships a canal lining with a lip band, earth batter and colour bands: the lip is capped to the 0.12 m band inside every ride row's footprint, not removed, and keeps its full relief outside. Flush lane: measured exactly against the game's ground mesh, the drawn surface stands 0.03 to 0.12 m above it inside any ride row's footprint and at least 0.03 m above it everywhere; walls, lips and verges outside a footprint may stand higher. The sheet ships no rim props (no rocks, no tufts) and no detail shells."
+    "note": "Decoration only, conformed to the park_flume bake; rebuild after a re-bake. Procedural, authored in this repository from Blender bmesh sheets; no external mesh. No -col mesh: the stamped terrain stays the only collider. Ships a canal lining with a lip band, earth batter and colour bands: the lip is capped to the 0.12 m band, not removed. Flush lane: measured exactly against the game's ground mesh, the drawn surface stands 0.03 to 0.12 m above it everywhere. The sheet ships no rim props (no rocks, no tufts) and no detail shells."
    }
   },
   {
@@ -20182,7 +20182,7 @@
    "loader": "src/world/park/park_recipes.gd",
    "provenance": {
     "recipe": "tools/blender/park/flume_works.py",
-    "note": "Decoration only, conformed to the park_flume bake; rebuild after a re-bake. Procedural, authored in this repository from Blender bmesh sheets; no external mesh. No -col mesh: the stamped terrain stays the only collider. Ships a canal lining with a lip band, earth batter and colour bands: the lip is capped to the 0.12 m band inside every ride row's footprint, not removed, and keeps its full relief outside. Flush lane: measured exactly against the game's ground mesh, the drawn surface stands 0.03 to 0.12 m above it inside any ride row's footprint and at least 0.03 m above it everywhere; walls, lips and verges outside a footprint may stand higher. The sheet ships no rim props (no rocks, no tufts) and no detail shells. Registry class park_large (16000 triangles): cutting it to the ground mesh within that band needs more than the 8,000 triangles of landform; the park row's budget stays landform."
+    "note": "Decoration only, conformed to the park_flume bake; rebuild after a re-bake. Procedural, authored in this repository from Blender bmesh sheets; no external mesh. No -col mesh: the stamped terrain stays the only collider. Ships a canal lining with a lip band, earth batter and colour bands: the lip is capped to the 0.12 m band, not removed. Flush lane: measured exactly against the game's ground mesh, the drawn surface stands 0.03 to 0.12 m above it everywhere. The sheet ships no rim props (no rocks, no tufts) and no detail shells. Registry class park_large (16000 triangles): cutting it to the ground mesh within that band needs more than the 8,000 triangles of landform; the park row's budget stays landform."
    }
   },
   {
@@ -20314,7 +20314,7 @@
    "loader": "src/world/park/park_recipes.gd",
    "provenance": {
     "recipe": "tools/blender/park/flume_works.py",
-    "note": "Decoration only, conformed to the park_flume bake; rebuild after a re-bake. Procedural, authored in this repository from Blender bmesh sheets; no external mesh. No -col mesh: the stamped terrain stays the only collider. Ships a flush sandstone sheet: banded strata relief of at most 0.06 m with colour bands and varnish streaks inside the lane. Flush lane: measured exactly against the game's ground mesh, the drawn surface stands 0.03 to 0.12 m above it inside any ride row's footprint and at least 0.03 m above it everywhere; walls, lips and verges outside a footprint may stand higher. The sheet ships no rim props (no rocks, no tufts) and no detail shells. Registry class park_large (16000 triangles): cutting it to the ground mesh within that band needs more than the 8,000 triangles of landform; the park row's budget stays landform."
+    "note": "Decoration only, conformed to the park_flume bake; rebuild after a re-bake. Procedural, authored in this repository from Blender bmesh sheets; no external mesh. No -col mesh: the stamped terrain stays the only collider. Ships a flush sandstone sheet: banded strata relief of at most 0.06 m with colour bands and varnish streaks inside the lane. Flush lane: measured exactly against the game's ground mesh, the drawn surface stands 0.03 to 0.12 m above it everywhere. The sheet ships no rim props (no rocks, no tufts) and no detail shells. Registry class park_large (16000 triangles): cutting it to the ground mesh within that band needs more than the 8,000 triangles of landform; the park row's budget stays landform."
    }
   },
   {
@@ -20326,7 +20326,7 @@
    "loader": "src/world/park/park_recipes.gd",
    "provenance": {
     "recipe": "tools/blender/park/flume_works.py",
-    "note": "Decoration only, conformed to the park_flume bake; rebuild after a re-bake. Procedural, authored in this repository from Blender bmesh sheets; no external mesh. No -col mesh: the stamped terrain stays the only collider. Ships a board-formed concrete chute with form joints, coping bands, wall relief and the painted gauge staff: the joints, the wall and the gauge are capped to the 0.12 m band inside every ride row's footprint, not removed, and keep their full relief outside. Flush lane: measured exactly against the game's ground mesh, the drawn surface stands 0.03 to 0.12 m above it inside any ride row's footprint and at least 0.03 m above it everywhere; walls, lips and verges outside a footprint may stand higher. The sheet ships no rim props (no rocks, no tufts) and no detail shells. Registry class hero_landmark (24000 triangles): cutting it to the ground mesh within that band needs more than the 8,000 triangles of landform; the park row's budget stays landform."
+    "note": "Decoration only, conformed to the park_flume bake; rebuild after a re-bake. Procedural, authored in this repository from Blender bmesh sheets; no external mesh. No -col mesh: the stamped terrain stays the only collider. Ships a board-formed concrete chute with form joints, coping bands, wall relief and the painted gauge staff: the joints, the wall and the gauge are capped to the 0.12 m band, not removed. Flush lane: measured exactly against the game's ground mesh, the drawn surface stands 0.03 to 0.12 m above it everywhere. The sheet ships no rim props (no rocks, no tufts) and no detail shells. Registry class hero_landmark (24000 triangles): cutting it to the ground mesh within that band needs more than the 8,000 triangles of landform; the park row's budget stays landform."
    }
   },
   {
@@ -20374,7 +20374,7 @@
    "loader": "src/world/park/park_recipes.gd",
    "provenance": {
     "recipe": "tools/blender/park/flume_works.py",
-    "note": "Decoration only, conformed to the park_flume bake; rebuild after a re-bake. Procedural, authored in this repository from Blender bmesh sheets; no external mesh. No -col mesh: the stamped terrain stays the only collider. Ships a board-formed concrete chute with form joints, coping bands, wall relief and the painted gauge staff: the joints, the wall and the gauge are capped to the 0.12 m band inside every ride row's footprint, not removed, and keep their full relief outside. Flush lane: measured exactly against the game's ground mesh, the drawn surface stands 0.03 to 0.12 m above it inside any ride row's footprint and at least 0.03 m above it everywhere; walls, lips and verges outside a footprint may stand higher. The sheet ships no rim props (no rocks, no tufts) and no detail shells."
+    "note": "Decoration only, conformed to the park_flume bake; rebuild after a re-bake. Procedural, authored in this repository from Blender bmesh sheets; no external mesh. No -col mesh: the stamped terrain stays the only collider. Ships a board-formed concrete chute with form joints, coping bands, wall relief and the painted gauge staff: the joints, the wall and the gauge are capped to the 0.12 m band, not removed. Flush lane: measured exactly against the game's ground mesh, the drawn surface stands 0.03 to 0.12 m above it everywhere. The sheet ships no rim props (no rocks, no tufts) and no detail shells."
    }
   },
   {
@@ -20386,7 +20386,7 @@
    "loader": "src/world/park/park_recipes.gd",
    "provenance": {
     "recipe": "tools/blender/park/flume_works.py",
-    "note": "Decoration only, conformed to the park_flume bake; rebuild after a re-bake. Procedural, authored in this repository from Blender bmesh sheets; no external mesh. No -col mesh: the stamped terrain stays the only collider. Ships a stone-pitched pond lining with a concrete rim ring and a flush floor: the rim ring and the pitching are capped to the 0.12 m band inside every ride row's footprint, not removed, and keep their full relief outside. Flush lane: measured exactly against the game's ground mesh, the drawn surface stands 0.03 to 0.12 m above it inside any ride row's footprint and at least 0.03 m above it everywhere; walls, lips and verges outside a footprint may stand higher. The sheet ships no rim props (no rocks, no tufts) and no detail shells."
+    "note": "Decoration only, conformed to the park_flume bake; rebuild after a re-bake. Procedural, authored in this repository from Blender bmesh sheets; no external mesh. No -col mesh: the stamped terrain stays the only collider. Ships a stone-pitched pond lining with a concrete rim ring and a flush floor: the rim ring and the pitching are capped to the 0.12 m band, not removed. Flush lane: measured exactly against the game's ground mesh, the drawn surface stands 0.03 to 0.12 m above it everywhere. The sheet ships no rim props (no rocks, no tufts) and no detail shells."
    }
   },
   {
@@ -49200,6 +49200,10 @@
     "recipe": "tools/blender/park/ledges.py",
     "notes": "design-v3/PARK.md section 4 (Elevated lines and ledges); build log with sha256: artifacts/local/alpha/push/w13/park-recipes/ledges/build_log.json (local evidence)"
    },
+   "exception": {
+    "draws": 5
+   },
+   "exception_why": "The wind harvester: frame + stone crib + three sailwheels that turn at their own pace = 5 draws. One stands in the whole game.",
    "bounds": {
     "min": [
      -12,
@@ -59642,9 +59646,9 @@
    "exception": {
     "tris": 2000,
     "verts": 4600,
-    "draws": 5
+    "draws": 4
    },
-   "exception_why": "Canvas wings, ash_beam spars, cast_bronze wire, scorch tip, and tarred_rope tail (5 draws)."
+   "exception_why": "Canvas wings, ash_beam spars, cast_bronze wire, and tarred_rope tail (4 draws)."
   },
   {
    "id": "crown_storm_kite_broken",
@@ -59663,9 +59667,9 @@
    "exception": {
     "tris": 2000,
     "verts": 4600,
-    "draws": 4
+    "draws": 3
    },
-   "exception_why": "Folded canvas wings, ash_beam spars, cast_bronze wire, and scorch tip (4 draws)."
+   "exception_why": "Folded canvas wings, ash_beam spars, and cast_bronze wire (3 draws)."
   },
   {
    "id": "enemy_anchor_crew",
@@ -61808,14 +61812,14 @@
    "loader": "src/presentation/world3_scenes.gd",
    "provenance": {
     "recipe": "tools/blender/world_three/scene_rope_walk.py",
-    "note": "24 m open ropewalk shed with 7 m hemp-drying poles, Hit_wheel, and Hit_strands nodes."
+    "note": "24 m open ropewalk shed with 7 m hemp-drying poles, Hit_spool, and Hit_strands nodes."
    },
    "exception": {
     "tris": 16000,
     "verts": 48000,
     "draws": 5
    },
-   "exception_why": "Base (ash_spar, ash_beam, canvas) + Hit_wheel (iron) + Hit_strands (blond hemp) = 5 draws to preserve vertical/horizontal grain direction (L36)."
+   "exception_why": "Base (ash_spar, ash_beam, canvas) + Hit_spool (iron) + Hit_strands (blond hemp) = 5 draws to preserve vertical/horizontal grain direction (L36)."
   },
   {
    "id": "w3_rope_walk_lod1",
@@ -61832,7 +61836,7 @@
     "verts": 48000,
     "draws": 5
    },
-   "exception_why": "Base (ash_spar, ash_beam, canvas) + Hit_wheel (iron) + Hit_strands (blond hemp) = 5 draws to preserve vertical/horizontal grain direction (L36)."
+   "exception_why": "Base (ash_spar, ash_beam, canvas) + Hit_spool (iron) + Hit_strands (blond hemp) = 5 draws to preserve vertical/horizontal grain direction (L36)."
   },
   {
    "id": "w3_rope_walk_lod2",
@@ -61849,7 +61853,7 @@
     "verts": 48000,
     "draws": 5
    },
-   "exception_why": "Base (ash_spar, ash_beam, canvas) + Hit_wheel (iron) + Hit_strands (blond hemp) = 5 draws to preserve vertical/horizontal grain direction (L36)."
+   "exception_why": "Base (ash_spar, ash_beam, canvas) + Hit_spool (iron) + Hit_strands (blond hemp) = 5 draws to preserve vertical/horizontal grain direction (L36)."
   },
   {
    "id": "bc_floor_bulged",
