@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "8714f27d1b33f14be9bc175a4e5d6fad6655c4198b339de70cf11fadecd2c65d",
+  "bake_sha256": "cce842ed4980c9a766cbf20adba9c29ee581ba739319aac1d0aff8ee57b46428",
   "beacon_ok": true,
   "breaches": [],
   "bytes": 844981,
@@ -16,26 +16,26 @@
     "sight_ok": 6128,
     "under": 0
   },
-  "full_visit_m": 2050,
-  "full_visit_ratio": "2.239",
+  "full_visit_m": 1761,
+  "full_visit_ratio": "1.923",
   "graph_sha256": "c54dd9ee2ef57d041c1c0a61e5a38da68372687854cb3f3cbc7dd9bd01236050",
   "line_errors": [],
   "line_path_nodes": 109,
   "longest_est_m": 3270,
   "map": "park_pit",
   "nodes": 40433,
-  "park_sha256": "d2803ffd2a297647671960716302e1fa4463ffdb98719dcaf48a4bda2051968f",
+  "park_sha256": "a8f70ee84704602134bc60264a69a903dab5ce0e85e5a2836d6dc91821507232",
   "pockets": [
     {
       "clear_ring": [],
-      "d_landmark": 640,
-      "d_spawn": 550,
-      "detour_m": 224,
+      "d_landmark": 323,
+      "d_spawn": 844,
+      "detour_m": 349,
       "door_at": [
-        -232,
-        -248
+        240,
+        112
       ],
-      "door_m": 224,
+      "door_m": 349,
       "flags": [
         "open",
         "door_ok",
@@ -43,8 +43,8 @@
       ],
       "id": "cache_lip",
       "kind": "cracked_cache",
-      "nearest_door": 278,
-      "nearest_door_id": "bench3_altar",
+      "nearest_door": 217,
+      "nearest_door_id": "adit_valve",
       "pay_named": "",
       "pay_rarities": [
         "rare"
@@ -97,8 +97,8 @@
       ],
       "id": "bench3_altar",
       "kind": "ambush_altar",
-      "nearest_door": 278,
-      "nearest_door_id": "cache_lip",
+      "nearest_door": 442,
+      "nearest_door_id": "adit_valve",
       "pay_named": "",
       "pay_rarities": [
         "common",
@@ -180,8 +180,8 @@
       ],
       "id": "adit_valve",
       "kind": "valve",
-      "nearest_door": 442,
-      "nearest_door_id": "bench3_altar",
+      "nearest_door": 217,
+      "nearest_door_id": "cache_lip",
       "pay_named": "",
       "pay_rarities": [],
       "role": "hidden",
@@ -189,7 +189,7 @@
       "site": "pit"
     }
   ],
-  "reward_ratio": "0.690",
+  "reward_ratio": "0.784",
   "ride_edges": 6,
   "routes": {
     "barge_ramp": [],
@@ -221,7 +221,7 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 2.239
+      "value": 1.923
     }
   ],
   "tool_sha256": "dafb5ecb1785fe25f40e98cdc3fe50db767e227d9533d16114603088bdebcabb",
