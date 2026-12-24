@@ -902,6 +902,9 @@ func _apply_tree_picks() -> void:
 	tree.restore_turns(ctx.run.craft_turns)
 	tree.replaying = true
 	for id in saved:
+		# Continuing inside a park comes here twice, from the entrance and from the park's own page.
+		if id in tree.picks:
+			continue
 		var picked_ok: bool = tree.pick(id)
 		if not picked_ok and ctx.tuning.world_one() and not tree.world_one and tree.picks.size() < int(upgrade_tree.call("depth_cap", 1)):
 			tree.world_one = true
