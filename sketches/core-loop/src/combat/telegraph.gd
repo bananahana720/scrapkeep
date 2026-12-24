@@ -52,6 +52,8 @@ var lands_on_live := true
 var _body_m := 0.0
 var _body_reach := -1.0
 var _driven := false
+var _lamplit := false
+var _dark := false
 var _fine_lines := false
 var _ground_strike := false
 var _crowd_warning := false
@@ -179,9 +181,8 @@ func contains(point: Vector3) -> bool:
 	if not _covers(point):
 		return false
 	if not aerial and not tall and terrain != null:
-		var height := func(at: Vector3) -> float: return ground_under(terrain, at)
-		_reach.lay(descriptor(), height)
-		if not _reach.reaches(point, height):
+		_reach.lay_for([center, dir, radius, length, width, half_angle], descriptor, _ground)
+		if not _reach.reaches(point, _ground):
 			return false
 	var ground: float = center.y if aerial else (ground_under(terrain, point) if terrain != null else center.y)
 	var above := point.y - ground
@@ -299,7 +300,7 @@ func land() -> void:
 		d["type"] = Threat.Type.PROJECTILE
 	var flash := Threat.flash(get_parent(), d, center.y, _painter.lift if floor else LIFT, _painter.ground if floor else Callable(), _painter.ground_many if floor else Callable())
 	if lit and flash != null:
-		GroundLight.strike(flash, zone, _ground if floor else Callable())
+		GroundLight.strike(flash, zone, _ground, _light)
 
 
 func run_body(along: float, reach: float) -> void:
@@ -318,6 +319,8 @@ func descriptor() -> Dictionary:
 		d["fine_lines"] = true
 	if tall:
 		d["tall"] = true
+	if _lamplit:
+		d["lamplit"] = true
 	match shape:
 		Shape.RING:
 			d["form"] = "radial"
@@ -372,6 +375,18 @@ func painter():
 
 func light():
 	return _light
+
+
+# While live, this strip is lit as lamp light on the ground.
+func set_lamplit() -> void:
+	_lamplit = true
+	_shine()
+
+
+# The strip has no harm left in it: its light goes out. contains() still answers.
+func put_out() -> void:
+	_dark = true
+	_shine()
 
 
 # A lesser blow shows a lesser light.
@@ -442,6 +457,7 @@ func _build() -> void:
 	# the ground a runner has left, which one light to a mark cannot do.
 	if not aerial and not _crowd_warning and GroundLight.floor_light:
 		_light = GroundLight.new()
+		_light.share_floor(_reach)
 		add_child(_light)
 	if _crowd_warning:
 		_painter.paint_crowd(Threat.crowd_marks(d), half_angle)
@@ -463,7 +479,7 @@ func _meshed(marks: Array) -> Array:
 func _shine() -> void:
 	if _light == null:
 		return
-	_light.visible = not _ground_strike or progress < 1.0
+	_light.visible = not _dark and (not _ground_strike or progress < 1.0)
 	_light.show_zone(descriptor(), _ground)
 
 

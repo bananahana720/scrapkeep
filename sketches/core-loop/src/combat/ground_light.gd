@@ -7,6 +7,7 @@ extends MeshInstance3D
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Reach := preload("res://src/combat/reach.gd")
 const SHADER_PATH := "res://assets/shaders/ground_light.gdshader"
 
@@ -16,6 +17,8 @@ const AREA := 1
 const SHOT := 2
 const LANE := 3
 const SHOVE := 4
+# A live strip that a lamp burns: warm flickering pools of light (the lamp swarm's beam).
+const LAMPLIT := 10
 const RING_FRONT := 5
 const SWEEP := 6
 const DASHED := 7
@@ -25,6 +28,8 @@ const GATHER := 8
 const HATCH := 9
 
 const EDGE_M := 0.2
+# Flicker of a lamplit strip, beats a second.
+const LAMP_HZ := 2.4
 # How far under and over the sampled ground a surface still takes the light.
 const BELOW_M := 0.8
 const ABOVE_M := 1.2
@@ -41,6 +46,9 @@ static var floor_light := true
 static var _box: BoxMesh
 static var _drum: CylinderMesh
 static var _material: ShaderMaterial
+
+# What `_shape` works out, for a second light on the same zone to take over.
+const SHAPE_PARAMETERS := [&"middle", &"floor_near", &"floor_far", &"origin", &"extent", &"slope", &"ceiling"]
 
 var _key := []
 var _reach := Reach.new()
@@ -92,12 +100,20 @@ static func standing(marks: Array) -> Array:
 	return marks.filter(func(m: Dictionary) -> bool: return m["role"] in STANDING_ROLES)
 
 
+# The floor is walked once for a mark: its owner, which asks whom the blow hits, hands its own here.
+func share_floor(reach: Reach) -> void:
+	_reach = reach
+
+
 # The blow has landed: the whole zone is lit for the frame it hits and is gone OUT_S later.
-static func strike(parent: Node, d: Dictionary, ground := Callable()) -> Node3D:
+# `warned` is the light that warned of it, already fitted to the ground.
+static func strike(parent: Node, d: Dictionary, ground := Callable(), warned: MeshInstance3D = null) -> Node3D:
 	var light: MeshInstance3D = load("res://src/combat/ground_light.gd").new()
 	light._out = 0.0
 	light.strength = FlashGuard.info(1.0)
 	parent.add_child(light)
+	if warned != null:
+		light._take_shape(warned)
 	var full := d.duplicate()
 	full["live"] = true
 	light.show_zone(full, ground)
@@ -144,6 +160,8 @@ static func kind_of(d: Dictionary) -> int:
 	if type == Threat.Type.PROJECTILE:
 		return SHOT
 	if d["form"] == "lane":
+		if d.has("lamplit") and d.get("live", false):
+			return LAMPLIT
 		# A body comes down the street, or everything in it is hit at once.
 		return SHOVE if Threat.travels(d) else LANE
 	return GATHER if d.has("gathers") else AREA
@@ -174,6 +192,10 @@ func show_zone(d: Dictionary, ground := Callable()) -> void:
 	elif kind in [SWEEP, HATCH]:
 		front = float(d["front"])
 		front_half = 0.35
+	elif kind == LAMPLIT:
+		# The flicker's speed, and how deep it goes.
+		front = FlashGuard.rate(LAMP_HZ)
+		front_half = 0.0 if MotionPrefs.reduced_motion else 1.0
 	if d.has("outline_only") or hollow:
 		share = 0.0
 	# A zone that stays dangerous stays full and its bars creep.
@@ -196,6 +218,17 @@ func show_zone(d: Dictionary, ground := Callable()) -> void:
 			else:
 				bits.y |= 1 << (i - 24)
 	set_instance_shader_parameter("open_bits", bits)
+
+
+func _take_shape(other: MeshInstance3D) -> void:
+	_key = other._key
+	_reach = other._reach
+	_span = other._span
+	_lit = other._lit
+	mesh = other.mesh
+	transform = other.transform
+	for parameter: StringName in SHAPE_PARAMETERS:
+		set_instance_shader_parameter(parameter, other.get_instance_shader_parameter(parameter))
 
 
 # The volume the shader runs in: hugging the zone's outline, tilted with the ground under it.

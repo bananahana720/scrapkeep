@@ -7,6 +7,12 @@ uniform vec4 enamel : source_color = vec4(0.22, 0.98, 0.83, 1.0);
 uniform vec4 pilot_ink : source_color = vec4(1.0);
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 uniform int stamp = -1;
+// How much of the rolling paint also covers the far wall behind the pilot. The rim always has all of it.
+uniform float far_paint : hint_range(0.0, 1.0) = 1.0;
+// 1 on a hand-built ball: the plain skin carries roll_paint, and this coat draws the same.
+uniform float marked = 0.0;
+// The pilot's own colour for the pale stripe. At alpha 0 the stripe takes the colour of the ground, as on every other ball.
+uniform vec4 stripe : source_color = vec4(0.0);
 instance uniform float strength;
 instance uniform vec4 airflow; // Slipstream, travel phase, compression, drift.
 instance uniform vec3 pressure_axis = vec3(0.0, 1.0, 0.0);
@@ -110,6 +116,10 @@ void fragment() {
 		float cutout = 1.0 - smoothstep(-0.13, 0.13, edge);
 		paint = mix(paint, mix(pilot_ink.rgb, vec3(1.0), 0.28), shoulder * cutout);
 	}
+	if (marked > 0.0) {
+		paint = mix(paint, roll_paint(sn, mix(enamel.rgb, stripe.rgb, stripe.a)), marked);
+		paint = mix(paint, brass, lip * marked);
+	}
 	// Slipstream glint & landing-load brass accent ride the shell shoulders.
 	float sweep = shoulder_data.z + 2.75 * airflow.y - 1.28;
 	float wind = (1.0 - smoothstep(0.025, 0.16, abs(sweep))) + 0.56 * (1.0 - smoothstep(0.0, 0.07, abs(sweep - 0.25)));
@@ -123,10 +133,10 @@ void fragment() {
 	float fresnel = pow(1.0 - smoothstep(0.0, 0.34, facing), 1.5);
 	vec3 sky = vec3(0.90, 0.97, 0.96);
 	paint *= light_scale;
-	paint = mix(paint, sky, fresnel * (0.20 + 0.28 * sun));
+	paint = mix(paint, sky, fresnel * (0.20 + 0.28 * sun) * (1.0 - 0.65 * marked));
 	ALBEDO = mix(paint, sky, 0.70 * smoothstep(0.96, 1.0, sun));
 	float glaze = mix(0.96, 0.94, panel) + max(meridian, crown_belt) * 0.04;
 	float rim = shoulder * min(0.99, glaze + fresnel * 0.08 + rail * 0.12);
-	float pane = lining * (0.82 + rail * 0.16);
+	float pane = far_paint * lining * (0.82 + rail * 0.16);
 	ALPHA = strength * max(rim, pane);
 }

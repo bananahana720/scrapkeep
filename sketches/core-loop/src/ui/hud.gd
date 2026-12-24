@@ -652,6 +652,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	boss_spot = BossSpot.new()
 	boss_spot.find_words = func() -> Array[Rect2]: return game.build.gates.keep_clear_rects()
 	edge_markers.find_words = boss_spot.find_words
+	boss_spot.place = _place_boss_spot
 	add_child(boss_spot)
 	danger_mark = DangerMark.new()
 	add_child(danger_mark)
@@ -661,7 +662,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	hurt_mark.in_sight = edge_markers.in_sight
 	way_picture = WayPicture.new()
 	add_child(way_picture)
-	_play_pieces.assign([_heading, _toasts, ability_bar, _health, _cogs, reticle, edge_markers, why_callout, damage_numbers, pickup_lines])
+	_play_pieces.assign([_heading, _toasts, ability_bar, _health, _cogs, reticle, edge_markers, boss_spot, why_callout, damage_numbers, pickup_lines])
 	_strike_ring = StrikeRing.new()
 	add_child(_strike_ring)
 	_quiet_pieces.assign([_heading, _toasts, why_callout, damage_numbers, part_name])
@@ -876,9 +877,12 @@ func _moss_speaking() -> bool:
 	return shop != null and shop.bubble.greeting()
 
 
-# A new place is still showing its name, or the first driving lesson has not had its time yet.
+# A new place is still showing its name, still owes the stamp for the one before it, or the first driving
+# lesson has not had its time yet. The stamp goes first: a talk has no end for a ball that does not move.
 func arriving() -> bool:
-	return (launch_card != null and launch_card.visible) or (first_steps != null and first_steps.drive_leads())
+	var presentation = game.get("presentation")
+	return (launch_card != null and launch_card.visible) or (first_steps != null and first_steps.drive_leads()) \
+		or (presentation != null and presentation.clear_pending())
 
 
 func _hold_crew() -> bool:
@@ -1964,6 +1968,15 @@ func plate_in_the_way(plates: Array, waiting: bool) -> bool:
 	return plates.any(func(plate): return play.any(func(thing): return thing.has_area() and plate.grow(room).intersects(thing)))
 
 
+func _place_boss_spot(delta: float) -> void:
+	if game == null or game.flow == null or not game.flow.in_play():
+		return
+	if boss_plate != null:
+		boss_spot.step(delta, boss_plate.body(), game.camera.cam, boss_plate.guard(), boss_plate.open_left(), ball_rect(), game.player.shown_position())
+	else:
+		boss_spot.step(delta, null, null, 0.0, 0.0)
+
+
 # Where the ball is drawn, in screen pixels; empty when it is behind the camera.
 func ball_rect() -> Rect2:
 	var cam: Camera3D = game.camera.cam
@@ -2314,10 +2327,6 @@ func _process(delta: float) -> void:
 	way_picture.visible = playing
 	if playing:
 		_health.follow(game.camera.cam, game.player.shown_position(), Tuning.RADIUS)
-		if boss_plate != null:
-			boss_spot.step(delta, boss_plate.body(), game.camera.cam, boss_plate.guard(), boss_plate.open_left(), ball_rect(), game.player.shown_position())
-		else:
-			boss_spot.step(delta, null, null, 0.0, 0.0)
 		_step_way_picture(delta)
 	if hud_mid or not playing:
 		danger_mark.show_run(game.combat.near_miss.standing_in() if playing else -1.0)

@@ -15,6 +15,7 @@ import {
   winProofLine,
   winProofTimeoutMs,
 } from "../sketch-export.mjs";
+import { claimState, settleState } from "../lib/run-state.mjs";
 
 const root = REPO_ROOT;
 const project = path.join(root, "sketches/core-loop");
@@ -52,8 +53,12 @@ const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\..*/, "");
 const outDir = path.join(root, "artifacts/local/cloud-export", stamp);
 await mkdir(outDir, { recursive: true });
 
-const scratchEnv = (stateDir, options = {}) =>
-  godotStateEnv(stateDir, { baseEnv: process.env, ...options });
+const claimed = new Set();
+const scratchEnv = (stateDir, options = {}) => {
+  if (!claimed.has(stateDir)) claimState(stateDir);
+  claimed.add(stateDir);
+  return godotStateEnv(stateDir, { baseEnv: process.env, ...options });
+};
 
 const buildStateEnv = scratchEnv(path.join(outDir, "state-build"), { linkTemplates: true });
 
@@ -174,3 +179,4 @@ await writeFile(
   ].join("\n"),
 );
 console.log("executable: " + exe);
+for (const stateDir of claimed) settleState(stateDir);
