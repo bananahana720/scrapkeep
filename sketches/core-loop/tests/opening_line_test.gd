@@ -7,7 +7,8 @@ extends SceneTree
 #   - Once they are up they stay for their whole time, though a fight begins 0.3 s later, a Warden is sighted whose
 #     crew has something to say, messages come in, of which the needed one then waits, and a warning asks for the
 #     screen on every frame.
-#   - With a fight on from the start they wait for it, and come in the calm after it.
+#   - With a fight on from the start they wait for it, and come in the calm after it. That is played round one spot with
+#     no other machine about: the way down the park ends at its edge, where the test's own machine has no ground.
 #   - A save whose first run ended after 5 seconds, or under the first line, hears that line in the next.
 #   - They are said once. Only when a scene that wants everybody quiet took them down do they come again.
 #
@@ -33,6 +34,8 @@ const LOST_AFTER_S := 150.0
 const FIGHT_AFTER_S := 0.3
 const FIGHT_S := 75.0
 const CALM_WITHIN_S := 20.0
+const LANDED_S := 3.0
+const ROUND_M := 25.0
 const AGAIN_S := 45.0
 const FRAME_S := 0.05
 const MESSAGE := "A message in the meantime"
@@ -49,6 +52,8 @@ var _fighting := false
 # The messages still due when the line has gone.
 var _messages: Array[String] = []
 var _machine: Node3D
+# The spot the ball is kept round, once there is one.
+var _home := Vector3.INF
 
 
 func _initialize() -> void:
@@ -80,6 +85,7 @@ func _start(index: int) -> void:
 	_bubble = _game.get_node("Workshop").bubble
 	_picked = []
 	_fighting = false
+	_home = Vector3.INF
 	_game.ctx.lines.director.picked.connect(func(id: String, moment: String):
 		if moment == "opening":
 			_picked.append({"at": _clock, "id": id}))
@@ -128,11 +134,23 @@ func _play_frame() -> void:
 	var ball = _game.player
 	if ball.state.velocity.length() < SLOW:
 		ball.set_velocity_now(Vector3(cos(_clock * 0.5), 0.0, sin(_clock * 0.5)) * PUSH)
+	if _home.is_finite():
+		_stay_round_home()
 	_game.events.pressure_changed.emit(0.85 if _fighting else 0.0)
 	if _fighting and is_instance_valid(_machine):
 		_machine.global_position = ball.shown_position() + Vector3(20.0, 2.0, 0.0)
 	await process_frame
 	_clock += _game.get_process_delta_time()
+
+
+func _stay_round_home() -> void:
+	for enemy in get_nodes_in_group("enemy"):
+		if enemy != _machine and enemy != _game.flow.warden:
+			enemy.remove_from_group("enemy")
+			enemy.queue_free()
+	var ball = _game.player
+	if ball.shown_position().distance_to(_home) > ROUND_M:
+		ball.reset_to(_home, ball.state.velocity.limit_length(PUSH))
 
 
 func _until_opening(within: float) -> bool:
@@ -229,9 +247,13 @@ func _under_attack(index: int, who: String) -> void:
 func _after_the_fight(index: int, who: String) -> void:
 	await _start(index)
 	_fight(not T.plant_active("--plant-no-fight"))
+	while _clock < LANDED_S:
+		await _play_frame()
+	_home = _game.player.shown_position()
 	while _clock < FIGHT_S:
 		await _play_frame()
 	_t.eq("%s waits while the fight is on" % who, _picked, [])
+	_t.check("%s: and the machine was there all the while" % who, T.plant_active("--plant-no-fight") or _machine.is_in_group("enemy"))
 	_fight(false)
 	var from := _clock
 	var came := await _until_opening(CALM_WITHIN_S)
