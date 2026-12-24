@@ -95,7 +95,7 @@ static func _block(stone: Iron, iron: Iron, foot: Vector3, along: Vector3, thick
 		var a := corner + along * wide * k / steps + Vector3.UP * (heights[k] - low)
 		var b := corner + along * wide * (k + 1) / steps + Vector3.UP * (heights[k + 1] - low)
 		_sheet(stone, [a, b, b + thick, a + thick], Vector3.UP, (b - a).normalized(), thick.normalized(), corner, rough)
-	if iron == null:
+	if not is_instance_valid(iron):
 		return
 	for k in steps:
 		for side: float in [0.22, 0.78]:
@@ -111,9 +111,10 @@ static func _block(stone: Iron, iron: Iron, foot: Vector3, along: Vector3, thick
 ## Four points in order round their edge, all in one plane, without a seam of their own.
 static func _sheet(stone: Iron, ring: Array, out: Vector3, x: Vector3, y: Vector3, from: Vector3, look: Color) -> void:
 	var points := PackedInt32Array()
-	var n := (ring[1] - ring[0]).cross(ring[3] - ring[0]) as Vector3
+	var edge := PackedVector3Array(ring)
+	var n := (edge[1] - edge[0]).cross(edge[3] - edge[0])
 	if n.length() < 0.0001:
-		n = (ring[2] - ring[1]).cross(ring[2] - ring[0])
+		n = (edge[2] - edge[1]).cross(edge[2] - edge[0])
 	if n.length() < 0.0001:
 		return
 	n = n.normalized() * (1.0 if n.dot(out) > 0.0 else -1.0)
