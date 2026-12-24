@@ -73,6 +73,7 @@ func _process(_delta: float) -> bool:
 	_level()
 	_hurt()
 	_order()
+	_last_kill()
 	_in_time()
 	_unbroken()
 	_twice()
@@ -227,6 +228,18 @@ func _after(seconds: float) -> Array:
 	_audio.clock += seconds
 	_audio.tend_blow()
 	return _heard()
+
+
+# The kill that ends a fight is answered by the same crack as any other, although the fight is over by then.
+func _last_kill() -> void:
+	_audio.reset_room_for_tests()
+	_hit(HARD)
+	_audio.play("enemy_killed", 0.0, 1.0, "SFX", "kill_pop")
+	_game.ctx.events.pressure_changed.emit(0.0)
+	_t.check("the kill has ended the fight", not _audio.mix_state() in MixRows.FIGHT_STATES, _audio.mix_state())
+	_heard()
+	_t.eq("its answer is still the crack", _after(MixRows.HARD_BLOW["answer_s"] + 0.01), ["kill_crack"])
+	_game.ctx.events.pressure_changed.emit(0.5)
 
 
 func _order() -> void:
