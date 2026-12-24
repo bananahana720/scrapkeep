@@ -387,6 +387,8 @@ func _rolled_over(places: Array) -> Array:
 					continue
 				var ball: Vector3 = player.ball_position()
 				var back: Vector3 = game.ctx.terrain.way_back(ball, player.body().linear_velocity)["at"]
+				if T.plant_active("--plant-net"):
+					back = game.ctx.terrain.drop_point(ball.x, ball.z)
 				if ground.fits(back) or kept.any(func(other): return other["at"].distance_to(back) < 1.0):
 					continue
 				kept.append({"at": back, "by": "the park's net, kept while the ball rolled at (%.1f, %.1f, %.1f)" % [ball.x, ball.y, ball.z]})
