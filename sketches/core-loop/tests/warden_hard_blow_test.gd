@@ -27,6 +27,7 @@ var _audio
 var _band
 var _guard: Guard
 var _waits: Array[float] = []
+var _told: Array[float] = []
 
 
 func _initialize() -> void:
@@ -47,6 +48,7 @@ func _run() -> void:
 	_audio = _game.presentation.audio
 	_audio.bake_now()
 	_audio.set_process(false)
+	_audio.band_returns.connect(func(in_s: float): _told.append(in_s))
 	_audio.advance_music(4096)
 	_guard = Guard.new()
 	root.add_child(_guard)
@@ -84,6 +86,7 @@ func _staggered(chunks: int, into: int) -> void:
 	_audio.advance_music(_band.next_bar() - _band.clock + into)
 	_audio.clock += 1.0
 	_audio.cue_log.clear()
+	_told.clear()
 
 
 func _tell(posture: float, staggered: bool) -> void:
@@ -117,6 +120,7 @@ func _phase(ninth: int, hard: bool) -> void:
 	if not t.eq("the blow lands one drop", places.size(), 1):
 		return
 	var wait: int = places[0] - blow
+	t.check("and tells once when it is heard", _told.size() == 1 and absf(_told[0] - float(wait) / Harmony.RATE) < 0.001, "%s for %.3f s" % [_told, float(wait) / Harmony.RATE])
 	if not hard:
 		t.check("a soft blow has its drop on the next beat", wait > 0 and wait <= _band.grid_beat * 1.1, "%.2f s" % (float(wait) / Harmony.RATE))
 		return
@@ -142,6 +146,7 @@ func _last() -> void:
 	var bar: int = _band.next_bar()
 	_blow(MixRows.HARD_BLOW_FORCE * 2.0)
 	t.eq("the blow that beats the Warden lands no drop", _places("warden_form"), [])
+	t.eq("and tells of none", _told.size(), 0)
 	_game.events.beacon_unsealed.emit(1)
 	_audio.advance_music(1)
 	t.eq("its break has the next bar, not the wait", [_band.pending.get("section", ""), _band.pending.get("at", -1)], ["break", bar])

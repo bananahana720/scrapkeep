@@ -96,6 +96,8 @@ const VOICE_LIMIT := SfxBank.VOICE_LIMIT
 const MIN_GAP_MS := SfxBank.MIN_GAP_MS
 const PRIORITY_DB := [-6.0, -3.0, 0.0, 0.0]
 signal hit_on_beat(enemy: Node3D, kind: String)
+# A blow took a phase off a Warden and the band drops again: how many seconds from now its first beat is heard.
+signal band_returns(in_s: float)
 const ONBEAT_WINDOW_S := 0.08
 const ONBEAT_SOUND := "onbeat_clap"
 const ONBEAT_DB := -8.0
@@ -6612,6 +6614,7 @@ func _follow_warden_form(posture: float, staggered: bool, landed: bool) -> void:
 		ace_at = ace.follow_guard(posture, staggered, landed, from, int(after["per_bar"]))
 		if ace_at >= 0:
 			_log_cue(["warden_form", "drop", "beat", ace_at, 1.0, 0.0])
+			band_returns.emit(float(ace_at - _heard_sample(ace.clock)) / Harmony.RATE)
 			_make_drop_room(ace_at)
 			_tend_deck()
 			deck_moves.on_drop(ace, ace_at, deck_style())
@@ -6619,6 +6622,7 @@ func _follow_warden_form(posture: float, staggered: bool, landed: bool) -> void:
 		var synth_at := _follow_synth_form(posture, staggered, landed)
 		if synth_at >= 0 and ace_at < 0:
 			_log_cue(["warden_form", "drop", "beat", synth_at, 1.0, 0.0])
+			band_returns.emit(float(synth_at - _heard_sample(engine.clock)) / Harmony.RATE)
 			_make_drop_room(synth_at, engine)
 
 
