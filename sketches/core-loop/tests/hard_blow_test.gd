@@ -8,6 +8,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 const Rows := preload("res://src/presentation/rows.gd")
+const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -149,16 +150,10 @@ func _loud(force: float, sound: String) -> float:
 
 
 func _weight() -> void:
-	var step: float = MixRows.blow_db(HARD) - MixRows.blow_db(HARD - 1.0)
-	_t.near("the thud of a hard blow is 3 dB heavier than its row says", _loud(HARD, "ball_blow") - _loud(HARD - 1.0, "ball_blow"), step + 3.0, 0.01)
-	_audio.clock += 10.0
-	_audio.reset_room_for_tests()
-	_audio.cue_log.clear()
-	_audio.play("slammed", 0.0, 1.0, "SFX", "womp")
-	var plain: float = _audio.cue_log.filter(func(c): return c[1] == "womp" and c[2] == "now")[0][5]
-	var rank: float = _audio.PRIORITY_DB[Rows.priority("enemy_struck")] - _audio.PRIORITY_DB[Rows.priority("slammed")]
-	_t.near("and so is its deep body", _loud(HARD, "womp"), plain + rank + 3.0, 0.01)
-	_t.near("the low hit of a broken guard is not", _loud(HARD, "chunk_low"), _loud(HARD - 1.0, "chunk_low"), 0.01)
+	var said := func(sound: String): return SfxBank.trim_db(sound) + _audio.PRIORITY_DB[Rows.priority("enemy_struck")]
+	_t.near("the thud of a hard blow is 1.5 dB heavier than its row says", _loud(HARD, "ball_blow"), said.call("ball_blow") + MixRows.blow_db(HARD) + 1.5, 0.01)
+	_t.near("and so is its deep body", _loud(HARD, "womp"), said.call("womp") + 1.5, 0.01)
+	_t.near("the low hit of a broken guard is not", _loud(HARD, "chunk_low"), said.call("chunk_low"), 0.01)
 
 
 # The headless audio driver starts no effect voices, so a real polyphonic player stands in.

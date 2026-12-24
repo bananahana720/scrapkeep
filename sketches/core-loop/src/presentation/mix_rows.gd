@@ -277,7 +277,7 @@ const HARD_BLOW_S := 0.1
 #                beat at least `from_s` after the blow (`on` "beat"), or on the first such half bar ("half_bar"), and on
 #                that beat when the half bar is later than `until_s`. The open beacon's chime is seen, not heard, and a
 #                new weight class is heard after `until_s`
-const HARD_BLOW := {"own_pitch": true, "keeps_level": ["ball_blow", "womp", "chunk_low"], "body_db": {"ball_blow": 3.0, "womp": 3.0},
+const HARD_BLOW := {"own_pitch": true, "keeps_level": ["ball_blow", "womp", "chunk_low"], "body_db": {"ball_blow": 1.5, "womp": 1.5},
 	"answers": ["shatter", "kill_crack", "armor_crack", "timber_crack"], "answer_s": 0.09, "answer_db": 1.5,
 	"unbroken": ["enemy_struck/shatter"],
 	"said": ["crit_ping", "beacon_charge_changed/beacon_hum", "posture_changed/chunk_low"], "cuts": ["boss_weak_hit"],
