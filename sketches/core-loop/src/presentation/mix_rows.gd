@@ -177,7 +177,7 @@ const MAKE_ROOM := {
 	"threat_tick": {"db": -6.0, "hold_s": 0.35},
 	"threat_whoosh": {"db": -6.0, "hold_s": 0.35},
 	"threat_whistle": {"db": -6.0, "hold_s": 0.35},
-	"leave_spot": {"db": -6.0, "hold_s": 0.35},
+	"leave_spot": {"db": -6.0, "hold_s": 0.35, "blow_keeps": true},
 	"threat_hum": {"db": -6.0, "hold_s": 0.35},
 	"warn_burrow": {"db": -6.0, "hold_s": 0.38},
 	"warn_bore": {"db": -6.0, "hold_s": 0.38},
@@ -309,8 +309,11 @@ const WARNING_FREE_S := 0.12
 # hit. It grows from `start_db` along `curve`. Of several the first to land is in front, `behind` more stand back, the
 # rest are silent until their turn. One that is broken off fades and never reaches its end. A row taken out is an
 # ordinary warning again. What it sounds like is its row in SfxBank.FILE_SOUNDS.
+# With `room_until_hit` the band (FOCUS) and the small effects (MAKE_ROOM) stay back until the last of them has landed or
+# was broken off, as far as for one. Without it they come back after their own hold, long before a slow hit.
+# The room ends with the recording, which runs in real time: a game slower than that closes it before the hit.
 const COUNTDOWNS := {
-	"leave_spot": {"front": 1, "behind": 2, "start_db": -16.0, "curve": 1.4},
+	"leave_spot": {"front": 1, "behind": 2, "start_db": -16.0, "curve": 1.4, "room_until_hit": true},
 }
 const COUNTDOWN_SILENT_DB := -60.0
 

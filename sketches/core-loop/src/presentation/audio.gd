@@ -892,6 +892,7 @@ func _exit_tree() -> void:
 	_spatial_roomed.clear()
 	_last_spatial_handle.clear()
 	_warnings.clear()
+	_countdown_room = ""
 	_releasing.clear()
 	_sfx = null
 	_hum_lane = null
@@ -1146,7 +1147,7 @@ func _tend_mix(delta: float) -> void:
 	tend_fight_mix()
 	var state := mix_state()
 	tend_fight_room(state, delta)
-	var focus := clock < _focus_until or _slowed
+	var focus := _warning_focus() or _slowed
 	var room := _drop_room_now()
 	var arrival := ace.arrival if ace_playing() else 0.0
 	var boss := _active_boss_track() if _flow_state == "boss" else ""
@@ -1176,7 +1177,7 @@ func _dsp_state() -> Dictionary:
 	elif ace_playing() and ace.mode == "warden" and ace.section == "telegraph":
 		tension = 0.65
 	return {
-		"focus": clock < _focus_until,
+		"focus": _warning_focus(),
 		"slowed": _slowed,
 		"low_hull": _low_health,
 		"closed": closed_in,
@@ -1266,6 +1267,11 @@ func _is_telegraph(kind: String, sound: String) -> bool:
 	# The caisson answer must carry across the bowl. Keep the music
 	# stinger that uses the same anvil on its ordinary mix.
 	return sound in DANGER_SOUNDS or EventKinds.THREAT_ROWS.has(kind) or (kind == "world_fact" and sound == "fleet_anvil")
+
+
+# Whether the band stands back for a warning.
+func _warning_focus() -> bool:
+	return clock < _focus_until or _countdown_room != ""
 
 
 func _focus() -> void:
@@ -3022,6 +3028,28 @@ func _on_enemy_attack_phase(facts: Dictionary) -> void:
 		_make_room("enemy_windup", "threat_window")
 
 
+# The sound whose countdown holds the room open, or "".
+var _countdown_room := ""
+# Longer than a slow frame, so that the room never closes between two of them.
+const COUNTDOWN_ROOM_MS := 100
+
+
+# Told every frame. A deeper room, or one just as deep that came later, runs its own time first.
+func _hold_countdown_room(sound: String) -> void:
+	var now_ms := SimClock.display_msec()
+	if sound == "":
+		if _countdown_room != "" and _room_for == _countdown_room:
+			_room_until_ms = mini(_room_until_ms, now_ms)
+			_restore_roomed()
+		_countdown_room = ""
+		return
+	_countdown_room = sound
+	if now_ms >= _room_until_ms:
+		_make_room("countdown", sound)
+	if _room_for == sound:
+		_room_until_ms = maxi(_room_until_ms, now_ms + COUNTDOWN_ROOM_MS)
+
+
 func room_state() -> Dictionary:
 	return {"for": _room_for, "until_ms": _room_until_ms}
 
@@ -3932,8 +3960,10 @@ func warning_voices() -> Array[Dictionary]:
 func advance_warnings(delta: float) -> void:
 	_step_releases(delta)
 	if _warnings.voices().is_empty():
+		_hold_countdown_room("")
 		return
 	_order_warnings()
+	_hold_countdown_room(_warnings.holds_room(clock))
 	for voice in _warnings.voices():
 		var next := move_toward(float(voice["db"]), _warning_level(voice), float(MixRows.WARNINGS["step_db_s"]) * delta)
 		_shift_voice(voice["handle"], next - float(voice["db"]))

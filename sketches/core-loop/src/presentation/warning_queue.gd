@@ -86,6 +86,14 @@ func voices() -> Array[Dictionary]:
 	return _voices
 
 
+# The sound of a countdown that keeps its room until the hit and still has an attack on its way, or "".
+func holds_room(now: float) -> String:
+	for voice in _voices:
+		if now < float(voice["lands"]) and not voice["attacks"].is_empty() and MixRows.COUNTDOWNS[voice["sound"]].get("room_until_hit", false):
+			return voice["sound"]
+	return ""
+
+
 # Forgets what has struck, then says who stands in front. `sounding` tells whether a voice is still heard. Returns the
 # countdowns whose attack was broken off.
 func order(now: float, ball: Vector3, velocity: Vector3, sounding: Callable) -> Array[Dictionary]:
