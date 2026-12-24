@@ -3,7 +3,8 @@ extends SceneTree
 
 # After the last blow the tower and the housing come down beside the ball's way: neither takes speed from it, and once they
 # lie still everything drawn is solid and nothing else is.
-# `-- --from=0..3` runs one direction alone.
+# `-- --from=0..3` runs one direction alone. `-- --plant-no-hand` leaves the stick alone before the core: then the river has
+# the ball, and the run ends as DID NOT RUN.
 # PLANT --plant-hollow-wreck -> [what is drawn is solid]
 # PLANT --plant-raised-pipe -> [the pipe that sank stays out of sight]
 # PLANT --plant-hung-tower -> [the tower rests on the floor at both ends]
@@ -94,6 +95,22 @@ class ForgetfulShaft extends View:
 		super(camera, dt)
 
 
+# The last node before the physics step, so it reads all that pushes the ball from outside.
+class Pushes extends Node:
+	var ball: Node
+	var on := false
+	var most := 0.0
+
+	func _init() -> void:
+		process_physics_priority = 4096
+
+	func _physics_process(_dt: float) -> void:
+		if on:
+			most = maxf(most, (ball.body().external_accel as Vector3).length())
+
+
+var pushes := Pushes.new()
+var undone := false
 var game
 var hz := Engine.physics_ticks_per_second
 var _shapes: Dictionary[Mesh, TriangleMesh] = {}
@@ -119,6 +136,8 @@ func _run() -> void:
 	game.player.source = Intent.Scripted.new()
 	game.flow.press_start()
 	game.flow.choose_class(0)
+	pushes.ball = game.player
+	root.add_child(pushes)
 	await _frames(3)
 	var only := -1
 	for arg in OS.get_cmdline_user_args():
@@ -128,8 +147,10 @@ func _run() -> void:
 		if only >= 0 and n != only:
 			continue
 		await _win([21.0, 26.0, 33.0][n % 3], n * PI * 0.5)
+	pushes.free()
 	game.free()
 	await physics_frame
+	t.refused = undone and t.failures == 0
 	quit(t.verdict())
 
 
@@ -400,11 +421,22 @@ func _hides(view: Node3D, only: Array[String] = []) -> float:
 	return least
 
 
+# A short push on the stick. Once the Warden is down, the river carries a ball that nobody steers for long to the gate, and
+# lets go of it at the first touch.
+func _steer() -> void:
+	if T.plant_active("--plant-no-hand"):
+		return
+	game.player.source.hold = {"move": Vector2(0, 1)}
+	await _frames(3)
+	game.player.source.hold = {}
+
+
 # A slow ball is stopped by the core. A fast one goes through it with its speed, and then the core is gone, drawn and solid.
 func _meet_core(case: String, view: Node3D, wreck: Wreck, middle: Vector3) -> void:
 	var core := view.find_child("Core", true, false) as MeshInstance3D
 	var from := -wreck.way.rotated(Vector3.UP, 0.6)
 	t.check(case + ": the core stands until a ball meets it", core.is_visible_in_tree())
+	await _steer()
 	game.player.reset_to(middle + from * 8.0 + Vector3.UP * 1.05, -from * SLOW)
 	await _frames(hz * 2)
 	var stands := core.is_visible_in_tree() and wreck.find_children("*", "StaticBody3D", false, false).size() == 3
@@ -415,9 +447,11 @@ func _meet_core(case: String, view: Node3D, wreck: Wreck, middle: Vector3) -> vo
 		game.ctx.destructibles.settle_broken(Wreck.HEART_ID)
 	# At rest first: a fast ball that is put here would count as one that flew here, through the core.
 	game.player.reset_to(middle + from * 16.0 + Vector3.UP * 1.05)
-	await _frames(3)
+	await _steer()
 	game.player.reset_to(middle + from * 16.0 + Vector3.UP * 1.05, -from * FAST)
 	game.camera.snap(-from)
+	pushes.most = 0.0
+	pushes.on = true
 	var least := FAST
 	var most := 0.0
 	var plates := 0
@@ -428,6 +462,7 @@ func _meet_core(case: String, view: Node3D, wreck: Wreck, middle: Vector3) -> vo
 	for tick in hz * 2:
 		await _frames(1)
 		# The core lies within this time. After it the ball only rolls out.
+		pushes.on = tick < hz * 1.2
 		if tick < hz * 1.2:
 			least = minf(least, game.player.planar_velocity().length())
 		var staves := _staves(view)
@@ -451,6 +486,12 @@ func _meet_core(case: String, view: Node3D, wreck: Wreck, middle: Vector3) -> vo
 	rel = (game.player.shown_position() - middle).slide(Vector3.UP)
 	var left := _staves(view).filter(func(stave: Node3D) -> bool: return stave.visible).size()
 	t.check("most plates of the core stay to be seen", T.plant_active("--plant-hard-core") or left >= STAY, "%s: %d" % [case, left])
+	print("PUSHED %s: at most %.1f m/s2 from outside" % [case, pushes.most])
+	if pushes.most > 0.0:
+		# Nothing can be said about the core when something else had the ball.
+		print("flume_wreck_test: DID NOT RUN, something pushed the ball on its way to the core")
+		undone = true
+		return
 	t.check("a fast ball goes through the core", least > FAST * 0.85 and rel.dot(-from) > 3.0, "%s: slowest %.1f of %.0f m/s, %.1f m past the middle" % [case, least, FAST, rel.dot(-from)])
 	t.check(case + ": the broken core is gone", T.plant_active("--plant-hard-core") or (not core.is_visible_in_tree() and wreck.find_children("*", "StaticBody3D", false, false).size() == 2))
 

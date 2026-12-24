@@ -1,7 +1,8 @@
 # smoke: solo timeout=300s fixed-fps=90 (hooks, circles and rams the pump and listens for its answers)
-# `-- --only-lens` runs the part about the lens alone.
+# `-- --only-lens` runs the part about the lens alone, `-- --only-glass` the one about parts that turn to glass.
 # PLANT --plant=marks -> [... right before the lens ...: not hidden as well]
 # PLANT --plant=lost-part -> [no part is gone]
+# PLANT --plant=lost-horn -> [no part is gone]
 # PLANT --plant=thick-lines -> [... a horn hides the ball for a blink at most]
 # PLANT --plant=solid-horn -> [... a horn hides the ball for a blink at most]
 # PLANT --plant=nervous-glass -> [glass does not flicker]
@@ -68,8 +69,12 @@ func _run() -> void:
 	w.add_child(view)
 	view.build(w)
 	driver.bind_pump(view)
-	if OS.get_cmdline_user_args().has("--only-lens"):
-		await _one_rule_at_the_lens()
+	var args := OS.get_cmdline_user_args()
+	if args.has("--only-lens") or args.has("--only-glass"):
+		if args.has("--only-glass"):
+			await _glass()
+		else:
+			await _one_rule_at_the_lens()
 		game.free()
 		await physics_frame
 		quit(t.verdict())
@@ -500,7 +505,10 @@ func _glass() -> void:
 			t.eq("the skirt behind the ball is solid", view.glass(bell), 0.0)
 		if T.plant_active("--plant=lost-part"):
 			bell.hide()
-		var lost := whole.filter(func(part: Node3D) -> bool: return not part.is_visible_in_tree()).map(func(part: Node3D) -> String: return str(view.get_path_to(part)))
+		if T.plant_active("--plant=lost-horn"):
+			for horn: Node3D in view.find_children("Horn", "MeshInstance3D", true, false):
+				horn.hide()
+		var lost := whole.filter(func(part: Node3D) -> bool: return not part.is_visible_in_tree() and not _back_to_solid(part)).map(func(part: Node3D) -> String: return str(view.get_path_to(part)))
 		t.check("no part is gone", lost.is_empty(), ", ".join(lost))
 	# A horn the lens has got into does not darken the picture.
 	var horn: Node3D = view.find_child("Horn", true, false)
@@ -583,6 +591,12 @@ func _one_rule_at_the_lens() -> void:
 		if spot[0] == "dark wheel":
 			t.check("the dark wheel wears a paint over all of it", part.material_override != null)
 	w.set_harpoon_anchor(true)
+
+
+# The thin lines stand in for a horn while it is glass. They may go once the horn itself is there again and solid.
+func _back_to_solid(part: Node3D) -> bool:
+	var horn := part.get_parent().find_child("Horn", true, false) as MeshInstance3D if part.name == "Outline" else null
+	return horn != null and horn.is_visible_in_tree() and view.glass(horn) == 0.0
 
 
 # How much of a part is see-through in the paint that is drawn.
