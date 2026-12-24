@@ -549,6 +549,7 @@ func _line_ends() -> void:
 				t.eq("(i) another part: it is the one worn part", [made[0].part_id, String(worn.name), guard.pivot.get_child_count()], [_first, "WornPart", 1])
 			"its node gone":
 				root.remove_child(made[0])
+				t.eq("(i) its node gone: the guard that outlives it shows no back any more", guard.looks_on, 0.0)
 		t.eq("(i) %s: no line in the same tick" % how, _lines(), 0)
 		var next := _showing()
 		t.eq("(i) %s: the next guard's line comes" % how, _lines(), 1)

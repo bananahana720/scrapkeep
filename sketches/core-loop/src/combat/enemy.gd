@@ -3572,7 +3572,7 @@ func _sync_diegetic_statuses(dt: float) -> void:
 		merged[k] = true
 	_status_active = merged
 	var line_held := not is_zero_approx(_line_lean)
-	var want_droop := 1.0 if (bool(_status_active.get("stagger", false)) and not line_held) else _hang_share()
+	var want_droop := 0.0 if line_held else (1.0 if bool(_status_active.get("stagger", false)) else _hang_share())
 	if line_held or dt <= 0.0:
 		_status_droop = want_droop
 		if dt > 0.0:

@@ -152,9 +152,11 @@ func _dress() -> void:
 		_loop.trace(Hunts.outline(Hunts.pair_of(part_id)), Hunts.side_of(part_id))
 
 
-# The line hangs on the guard, which can outlive this node.
+# The guard can outlive this node: its line and its open back go with it.
 func _exit_tree() -> void:
 	_end_line()
+	if state == WORN and is_instance_valid(guard):
+		guard.look_on_after_miss(0.0)
 
 
 func _end_line() -> void:

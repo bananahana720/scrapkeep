@@ -87,6 +87,7 @@ var recovery_seconds := TelegraphRecord.RECOVERY
 var recover_left := 0.0
 var _look_on := 0.0
 var _look_on_left := 0.0
+var _keeps_to_mark := false
 
 var bounty_home := Vector3.INF
 var bounty_wake := 30.0
@@ -268,9 +269,10 @@ func _look_along_miss() -> bool:
 	return _look_on > 0.0
 
 
-# The body turns to its mark during the warning. The model of one that looked on is there from the start.
+# The body turns to its mark during the warning. The model of one that may have looked on goes there ahead of it, to the
+# end of the warning, whatever becomes of its part meanwhile.
 func _look_at_mark() -> void:
-	if _look_on > 0.0 and _gait != null and is_finite(_aim_yaw):
+	if _keeps_to_mark and _gait != null and is_finite(_aim_yaw):
 		_gait.aim(_aim_yaw)
 
 
@@ -308,6 +310,11 @@ func windup_run() -> float:
 
 func _live(_delta: float) -> bool:
 	return true
+
+
+# A strike that nothing broke off, just before it ends.
+func _ran_its_course() -> void:
+	pass
 
 
 func _on_end() -> void:
@@ -523,7 +530,10 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 				asks.append(BREAK_PRIORITY)
 			if _knocked_speed() >= interrupt_speed():
 				asks.append(KNOCK_PRIORITY)
-			if resolve_interrupt(asks) >= 0 or not _live(delta) or _t >= live_seconds:
+			if resolve_interrupt(asks) >= 0:
+				_end()
+			elif not _live(delta) or _t >= live_seconds:
+				_ran_its_course()
 				_end()
 	_pose()
 	if _eye != null:
@@ -596,6 +606,7 @@ func _warn(to_ball: Vector3) -> void:
 	if _gait != null:
 		_gait.hold()
 	_look_on_left = 0.0
+	_keeps_to_mark = _look_on > 0.0
 	_look_at_mark()
 	_t = 0.0
 
