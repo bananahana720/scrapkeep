@@ -1,4 +1,5 @@
 # smoke: solo timeout=300s fixed-fps=90 (flies the ball into and past the pump's mouths and measures what darkens)
+# `-- --only-afar` runs one pass and the looks from afar.
 # PLANT --plant-late-glass -> [28 m/s, 4.5 m aside, shut: the horn never darkens the picture for long]
 # PLANT --plant-never-given-back -> [... the ball is not behind the pump's edge]
 # PLANT --plant-glass-only-near -> [... the ball is not behind the horn]
@@ -140,9 +141,10 @@ func _run() -> void:
 	await _frames(3)
 	eye = Eye.new()
 	root.add_child(eye)
-	for speed: float in [14.0, 20.0, 28.0, 40.0]:
-		for aside: float in [0.0, 2.5, 4.5]:
-			await _pass(false, speed, aside)
+	if not OS.get_cmdline_user_args().has("--only-afar"):
+		for speed: float in [14.0, 20.0, 28.0, 40.0]:
+			for aside: float in [0.0, 2.5, 4.5]:
+				await _pass(false, speed, aside)
 	await _pass(true, 20.0, 0.0)
 	await _from_afar()
 	game.free()
@@ -232,12 +234,15 @@ func _from_afar() -> void:
 			var rim := Vector3.ZERO
 			if what[0] == "pump's edge":
 				# Out sideways until what is solid lets the middle of the ball be seen, and its rim is still behind the drawn pump.
-				for step in 160:
+				var found := false
+				for step in 280:
 					var aside := side * (step / 2 * 0.1) * (1.0 if step % 2 == 0 else -1.0)
 					rim = -aside.normalized() * 0.8
 					if step > 1 and _solid_free(lens, ball + aside) and not _before(lens, ball + aside + rim).is_empty():
 						ball += aside
+						found = true
 						break
+				t.check("lens %.0f m off: the ball gets to the pump's edge" % far, found)
 			await _look_from(what[1] - what[2] * float(what[4]) + Vector3.UP * 3.0, ball)
 			await _look_from(lens, ball)
 			_judge(what[0], far, _before(lens, ball + rim))
