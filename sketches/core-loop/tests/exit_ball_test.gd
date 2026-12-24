@@ -11,6 +11,7 @@ extends SceneTree
 # Planted: --plant-by-speed, still by the ball's speed: the shaken ball turns red.
 # Planted: --plant-nailed, a ball nailed under the wall with the net off: every ride hangs.
 # Planted: --plant-neighbour, an arch gives the next one's card. --plant-lost, a ball out in the open park never gets on.
+# Planted: --plant-both-ways, the Dam's one-way arches also give their card to a ball that rolls back through them.
 # Planted: --plant-dry, no bar ever lifts and the water never takes a ball. --plant-twice, the gate gives its part twice.
 
 const Game := preload("res://src/game.gd")
@@ -99,6 +100,8 @@ func _run() -> void:
 		_plant("res://src/world/park/exit_net.gd", "const STILL_S := 4.0", "const STILL_S := 1.0e9")
 	if T.plant_active("--plant-neighbour"):
 		_plant("res://src/build/reward_gates.gd", "var id: String = offers[index][\"part_id\"]", "var id: String = offers[(index + 1) % offers.size()][\"part_id\"]")
+	if T.plant_active("--plant-both-ways"):
+		_plant("res://src/build/reward_gates.gd", "_one_way = plan.get(\"one_way\", false)", "_one_way = false")
 	if T.plant_active("--plant-by-speed"):
 		_plant("res://src/world/park/exit_net.gd", "	if at.distance_to(_spot) > SPOT_M:", "	if player.state.velocity.length() >= 1.0:")
 	game = Game.new()
@@ -189,6 +192,14 @@ func _plant(path: String, line: String, instead: String) -> void:
 
 func _way(offer: Dictionary) -> Vector3:
 	return Vector3(offer.facing.x, 0.0, offer.facing.z).normalized()
+
+
+# Whether the map lets a ball take this arch only on its way out.
+func _one_way(offer: Dictionary) -> bool:
+	for slot: Dictionary in game.ctx.terrain.map().gate_slots:
+		if Vector2(offer.at.x, offer.at.z).distance_to(slot.at) < 1.0:
+			return slot.one_way
+	return false
 
 
 # The stick that pushes the ball along `way`, whichever way the camera looks.
@@ -301,14 +312,15 @@ func _ride(park: String, start_name: String, arch: int, start: Array, mps: float
 		before_mps = player.state.velocity.length()
 		await physics_frame
 		ticks += 1
-		# Steering back: the first arch whose line the ball crosses inside its mouth, from the ball's own way alone.
+		# Steering back: the first arch whose line the ball crosses inside its mouth, from the ball's own way alone. The map
+		# says which arches give a card only on the way out; a ball that rolls back through one of those goes on looking.
 		if rolled.is_empty() and steer == "back":
 			var was_past: float = (p - shown[0].at).dot(way)
 			var is_past: float = (player.shown_position() - shown[0].at).dot(way)
 			if (was_past >= 0.0) != (is_past >= 0.0):
 				var crossed: Vector3 = p.lerp(player.shown_position(), was_past / (was_past - is_past))
 				for offer: Dictionary in shown:
-					if absf((crossed - offer.at).dot(side)) < MOUTH_HALF_M:
+					if absf((crossed - offer.at).dot(side)) < MOUTH_HALF_M and (is_past >= 0.0 or not _one_way(offer)):
 						rolled = offer
 		if line_s < 0.0 and (player.shown_position() - shown[0].at).dot(way) >= 0.0:
 			line_s = float(ticks) / hz
