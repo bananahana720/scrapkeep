@@ -33,6 +33,8 @@ const SLOT := "flourish"
 const NO_TICKET := ".no_ticket"
 # A win's beats move on at any key, driving keys included.
 const WIN_BEATS := ["rout", "sign_on"]
+# With the win's beats, the rows that belong to a fight and are not held back by one.
+const FIGHT_BEATS := ["warden_reveal", "arrival", "phase"]
 const INK := Color("17141a")
 const PAPER := Color("f3ecdc")
 const SFX_FILL := Color("ffd23f")
@@ -63,6 +65,10 @@ var hold_intro := Callable()
 # Told the plate's rects and whether it is already waiting: true while play is behind them.
 var in_the_way := Callable()
 var _card_waiting := false
+# The plate gave the card slot up for the view and has not had it back; `_behind_card` says that
+# only another card stands in its way now.
+var _gave_way := false
+var _behind_card := false
 var _waited := 0.0
 
 var _pieces: Array = []
@@ -70,6 +76,7 @@ var _started: Array[bool] = []
 var _live: Array = []
 var _anchors := {}
 var _queue: Array = []
+var _form := ""
 var _seen_key := ""
 var _wait := 0.0
 # This playing draws no ticket: see `no_ticket_first_time` in flourish_rows.gd.
@@ -124,10 +131,14 @@ func play(row_id: String, seed_value := -1, anchors := {}, form := "") -> bool:
 				return false
 			_queue.append([row_id, seed_value, anchors, form, 0.0])
 			return true
-		_finish("preempted", false)
-		if playing:
-			_queue.push_front([row_id, seed_value, anchors, form, 0.0])
-			return true
+		# A card that gives something and was held back the whole time is not cut: it follows.
+		if _card_waiting and clock <= 0.0 and _gives(id):
+			_queue.push_front([id, run_seed, _anchors, _form, 0.0])
+		else:
+			_finish("preempted", false)
+			if playing:
+				_queue.push_front([row_id, seed_value, anchors, form, 0.0])
+				return true
 	_start(row_id, seed_value, anchors, form)
 	return true
 
@@ -191,6 +202,7 @@ func live_nodes() -> Array:
 
 func _start(row_id: String, seed_value: int, anchors: Dictionary, form: String) -> void:
 	id = row_id
+	_form = form
 	run_seed = seed_value if seed_value >= 0 else _run_seed()
 	var profile = _profile() if form == "" else null
 	var key: String = Rows.SEEN_PREFIX + row_id
@@ -215,6 +227,8 @@ func _start(row_id: String, seed_value: int, anchors: Dictionary, form: String) 
 	_wall = 0.0
 	_wait = Rows.wait(row_id)
 	_waited = 0.0
+	_gave_way = false
+	_behind_card = false
 	_free_card()
 	playing = true
 	set_process(true)
@@ -238,7 +252,7 @@ func _process(delta: float) -> void:
 	if _sync_layer():
 		_waited = 0.0
 		_advance(delta)
-	elif _card_waiting:
+	elif _card_waiting and not _behind_card and not _gives(id):
 		# Words held back this long are about a moment that has passed.
 		_waited += delta
 		if _waited > QUEUE_WAIT:
@@ -256,6 +270,9 @@ func _has_card() -> bool:
 		return true
 	var row := Rows.row(id)
 	var on := String(row.get("on", ""))
+	# A card already up stays when a fight begins; one not yet up waits it out.
+	if not busy.holds(SLOT) and busy.fighting() and not (on in WIN_BEATS or on in FIGHT_BEATS):
+		return false
 	# STAGE, STORY, BOSS and VICTORY in ScreenBusy.Rank; a crew line or a phase line is a LINE.
 	var rank: int = busy.Rank.LINE
 	if on == "rout":
@@ -267,6 +284,16 @@ func _has_card() -> bool:
 	elif on in ["warden_reveal", "stage_clear", "world_clear"]:
 		rank = busy.Rank.STAGE
 	return busy.claim(SLOT, rank)
+
+
+# A crew member's card is what the player gets for the deed: it is never let go unseen.
+static func _gives(row_id: String) -> bool:
+	return Rows.row(row_id).has("pilot")
+
+
+func _slot_free() -> bool:
+	var busy = _busy()
+	return busy == null or busy.showing() in ["", SLOT]
 
 
 func _free_card() -> void:
@@ -317,7 +344,16 @@ func _covers_gates() -> bool:
 
 func _sync_layer() -> bool:
 	var paused := (is_inside_tree() and get_tree().paused) or (id == "cold_open" and hold_intro.is_valid() and bool(hold_intro.call()))
-	_card_waiting = not paused and (not _has_card() or _covers_play() or _covers_gates())
+	# A plate nobody sees holds no card slot. Once the view is clear it waits for the slot to be free:
+	# taking it by rank would cut off the card that came up meanwhile.
+	var covering := not paused and (_covers_play() or _covers_gates())
+	if covering:
+		_free_card()
+		_gave_way = true
+	_behind_card = not paused and not covering and _gave_way and not _slot_free()
+	_card_waiting = covering or _behind_card or (not paused and not _has_card())
+	if not paused and not _card_waiting:
+		_gave_way = false
 	paused = paused or _card_waiting
 	if _layer.visible == paused:
 		_layer.visible = not paused
@@ -442,7 +478,7 @@ func _finish(cut: String, next := true) -> void:
 
 func _expire_queue() -> void:
 	for entry in _queue.duplicate():
-		if float(entry[4]) > QUEUE_WAIT or not _anchors_alive(entry[2]):
+		if float(entry[4]) > QUEUE_WAIT and not _gives(entry[0]) or not _anchors_alive(entry[2]):
 			_queue.erase(entry)
 			var record := {"id": entry[0], "s": 0.0, "full": false, "skipped": true, "held": 0.0, "cut": "expired"}
 			played.append(record)

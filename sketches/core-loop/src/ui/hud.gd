@@ -218,6 +218,8 @@ var stop_warning
 var first_steps
 var edge_markers
 var part_name
+# Parts gained while no name could come up, in the order they were gained.
+var _parts_unsaid: Array[String] = []
 var rack_name: RackName
 var danger_mark
 var hurt_mark
@@ -695,6 +697,11 @@ func setup(game_ref, menu_profile = null) -> void:
 			progress.story_chapter_punched.connect(_on_story_chapter_punched)
 	game.opening.turned.connect(_on_turned)
 	_connect_toasts(game.events)
+	# A name still waiting goes with the run, or with the stage a retry starts over.
+	game.events.run_started.connect(func(_class_id: String): _parts_unsaid.clear())
+	game.events.stage_entered.connect(func(_stage: int, retry: bool):
+		if retry:
+			_parts_unsaid.clear())
 	game.events.part_gained.connect(func(part_id: String, source: String):
 		if not source in EventKinds.CHOSEN_SOURCES:
 			if Hunts.pair_of(part_id) == "":
@@ -1510,9 +1517,18 @@ func toast_texts() -> Array[String]:
 
 
 # The stage card and the part name at the ball each hold the one card slot while they are up.
+# A part's name that had to wait comes up once the screen is quiet again.
+func _name_waiting_part() -> void:
+	if _parts_unsaid.is_empty() or part_name.visible or _busy.fighting() or kit_confirming() or not game.flow.in_play():
+		return
+	if _busy.may_show(PART_KEY, ScreenBusy.SETTLE, ScreenBusy.Rank.EVENT):
+		part_name.show_part(_parts_unsaid.pop_front())
+
+
 func _step_cards() -> void:
 	if _busy == null:
 		return
+	_name_waiting_part()
 	# The first driving lesson has the screen: crew lines, finds and messages wait for it.
 	if first_steps != null and first_steps.drive_leads():
 		_busy.claim(TEACH_KEY, ScreenBusy.Rank.TEACH)
@@ -1576,11 +1592,13 @@ func _toast_top() -> float:
 
 func _name_part(part_id: String) -> void:
 	var presentation = game.get("presentation")
-	# A find's card says its name; in a fight that card is held, so the ball says it now.
-	if presentation != null and presentation.has_find_card(part_id) and not (_busy != null and _busy.fighting()):
+	# A find's card says its name.
+	if presentation != null and presentation.has_find_card(part_id):
 		return
-	if _busy == null or _busy.claim(PART_KEY, ScreenBusy.Rank.EVENT):
+	if _busy == null or not _busy.fighting() and _busy.claim(PART_KEY, ScreenBusy.Rank.EVENT):
 		part_name.show_part(part_id)
+	else:
+		_parts_unsaid.append(part_id)
 
 
 func _on_launched(_velocity: Vector3) -> void:

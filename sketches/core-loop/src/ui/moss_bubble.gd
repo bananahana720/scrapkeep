@@ -234,7 +234,7 @@ func _begin_exchange(stage: int, retry := false) -> void:
 		return
 	if stage != _game.run.stage or not _game.flow.in_stage() or _game.flow.engaged():
 		return
-	if _waits() or _reading() or _call_up():
+	if _waits() or _screen_fighting() or _reading() or _call_up():
 		_hello_due = stage
 		_hello_retry = retry
 		return
@@ -506,6 +506,8 @@ func _advance_exchange() -> void:
 	_exchange_index += 1
 	if _exchange_index >= _exchange.size():
 		_end_exchange()
+	elif _screen_fighting():
+		_set_aside()
 	else:
 		_show_exchange_line()
 
@@ -1077,7 +1079,7 @@ func _tick_turn() -> void:
 	if _exchange_held:
 		if _rolled_off():
 			_end_exchange()
-		elif not _reading() and not _waits():
+		elif not _reading() and not _waits() and not _screen_fighting():
 			_exchange_held = false
 			_show_exchange_line()
 		return
@@ -1108,7 +1110,7 @@ func _process(delta: float) -> void:
 	_tick_call(delta)
 	_tick_talk(delta)
 	_tick_turn()
-	if _hello_due > 0 and not _waits():
+	if _hello_due > 0 and not _waits() and not _screen_fighting():
 		_begin_exchange(_hello_due, _hello_retry)
 	if not _intro_queue.is_empty() and not visible:
 		_age_intro(delta)
