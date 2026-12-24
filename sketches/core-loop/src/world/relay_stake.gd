@@ -22,7 +22,25 @@ var _dressed_mats := {}
 var _needle: Node3D
 var _beacon_rotor: Node3D
 var _beacon_mat: StandardMaterial3D
+var _style: Dictionary = {}
 var _clock := 0.0
+
+static func _linen_wrap_texture() -> ImageTexture:
+	var size := 128
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	for y in size:
+		# Horizontal overlapping cloth-wrap bands with dark tucked seams.
+		var band_pos := fmod(float(y) / 32.0, 1.0)
+		var seam := smoothstep(0.0, 0.09, band_pos) * smoothstep(1.0, 0.90, band_pos)
+		var fold := 0.72 + 0.28 * sin(float(y) * TAU / 32.0)
+		for x in size:
+			# Crisp cross-weave warp/weft plus gentle vertical crease folds.
+			var warp := 0.88 + 0.12 * sin(float(x) * TAU / 4.0)
+			var weft := 0.90 + 0.10 * sin(float(y) * TAU / 4.0 + (1.57 if (x / 2) % 2 == 0 else 0.0))
+			var crease := 0.80 + 0.20 * sin(float(x) * TAU / 21.3 + float(y) * 0.06)
+			var v := clampf(seam * fold * warp * weft * crease, 0.18, 1.0)
+			img.set_pixel(x, y, Color(v, v, v, 1.0))
+	return ImageTexture.create_from_image(img)
 
 
 static func _painted_solid(color: Color, emit := 0.0, tile_m := 1.4) -> StandardMaterial3D:
@@ -66,6 +84,10 @@ func _init() -> void:
 func build() -> void:
 	_ring_mats.clear()
 	var kit_row: Dictionary = AlphaDefs.ACTIVITY_KITS[stage_world()]
+	_style = AlphaDefs.RELAY_STYLES.get(String(kit_row.finish), {})
+	if not _style.is_empty():
+		_build_timber_post()
+		return
 	if kit_row.finish == "sluice" and ResourceLoader.exists(MODEL):
 		var model := (load(MODEL) as PackedScene).instantiate() as Node3D
 		var rings: Array[MeshInstance3D] = []
@@ -123,6 +145,167 @@ func build() -> void:
 	_show_stakes(0)
 
 
+static func _leg_point(corner: Vector2, y: float) -> Vector3:
+	var t := clampf(y / (MAST_HEIGHT - 1.2), 0.0, 1.0)
+	var half := lerpf(1.48, 0.68, t)
+	return Vector3(corner.x * half, y, corner.y * half)
+
+
+func _build_timber_post() -> void:
+	var timber_col: Color = _style["timber"]
+	var iron_col: Color = _style["iron"]
+	var cord_col: Color = _style["cord"]
+	var linen_col: Color = _style["linen"]
+
+	var wood := SurfaceTool.new()
+	wood.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hardware := SurfaceTool.new()
+	hardware.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var corners: Array[Vector2] = [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
+	var girts := [3.2, 5.6, 8.0, 10.4, 13.0, 14.8]
+
+	# Central timber core pole (supports the stake rings and dial needle cleanly).
+	IndustrialKit.beam(wood, Vector3(0.0, -0.2, 0.0), Vector3(0.0, MAST_HEIGHT - 0.2, 0.0), 0.62)
+
+	# Four splayed pale weathered timber legs + iron shoes seated at ground + tarred cord lashings.
+	for c in corners:
+		var foot := _leg_point(c, -0.2)
+		var top := _leg_point(c, MAST_HEIGHT - 1.2)
+		IndustrialKit.beam(wood, foot, top, 0.34)
+		# Dark forged iron shoe wrapping bottom of each leg + broad foot plate.
+		hardware.set_color(iron_col)
+		IndustrialKit.beam(hardware, _leg_point(c, -0.2), _leg_point(c, 0.58), 0.44)
+		var pad_xf := Transform3D(Basis.IDENTITY, Vector3(foot.x, 0.06, foot.z))
+		PropMeshes.bevel_box(hardware, Vector3.ZERO, Vector3(0.76, 0.16, 0.76), 0.03, 0.4, pad_xf)
+		# Tarred cord lashing wraps at every girt joint.
+		hardware.set_color(cord_col)
+		for gy in girts:
+			var jp := _leg_point(c, gy)
+			IndustrialKit.beam(hardware, jp + Vector3.DOWN * 0.16, jp + Vector3.UP * 0.16, 0.45)
+
+	# Horizontal timber cross-girts and lower diagonal X-braces.
+	for gy in girts:
+		for i in 4:
+			var a := _leg_point(corners[i], gy)
+			var b := _leg_point(corners[(i + 1) % 4], gy)
+			IndustrialKit.beam(wood, a, b, 0.22)
+	for band in [[0.55, 3.2], [3.2, 5.6], [5.6, 8.0]]:
+		var y0: float = band[0]
+		var y1: float = band[1]
+		for i in 4:
+			var a := _leg_point(corners[i], y0)
+			var b := _leg_point(corners[(i + 1) % 4], y1)
+			IndustrialKit.beam(wood, a, b, 0.14)
+
+	# Dark forged iron cage enclosing the raw linen coil cap (y = 15.65..18.35).
+	hardware.set_color(iron_col)
+	var cap_bot := MAST_HEIGHT - 0.35
+	var cap_mid := MAST_HEIGHT + 0.95
+	var cap_top := MAST_HEIGHT + 2.28
+	var r_bot := COIL_RADIUS * 0.94
+	var r_mid := COIL_RADIUS * 0.98
+	var r_top := COIL_RADIUS * 0.78
+	var cage_rings := [[cap_bot, r_bot], [cap_mid, r_mid], [cap_top, r_top]]
+	var ribs := 6
+	for ri in ribs:
+		var ang := TAU * float(ri) / float(ribs)
+		var dir := Vector3(cos(ang), 0.0, sin(ang))
+		var p0 := dir * r_bot + Vector3.UP * cap_bot
+		var p1 := dir * r_mid + Vector3.UP * cap_mid
+		var p2 := dir * r_top + Vector3.UP * cap_top
+		var apex := Vector3.UP * (cap_top + 0.42)
+		IndustrialKit.beam(hardware, p0, p1, 0.15)
+		IndustrialKit.beam(hardware, p1, p2, 0.15)
+		IndustrialKit.beam(hardware, p2, apex, 0.13)
+	for ring_spec in cage_rings:
+		var ry: float = ring_spec[0]
+		var rr: float = ring_spec[1]
+		for ri in ribs:
+			var a0 := TAU * float(ri) / float(ribs)
+			var a1 := TAU * float(ri + 1) / float(ribs)
+			var pa := Vector3(cos(a0) * rr, ry, sin(a0) * rr)
+			var pb := Vector3(cos(a1) * rr, ry, sin(a1) * rr)
+			IndustrialKit.beam(hardware, pa, pb, 0.16)
+	# Small forged finial collar capping the cage apex.
+	PropMeshes.bevel_box(hardware, Vector3(0.0, cap_top + 0.48, 0.0), Vector3(0.42, 0.24, 0.42), 0.04, 0.4)
+
+	var frame_mesh := ArrayMesh.new()
+	wood.set_material(PropMeshes.weathered_material(timber_col, 0.90, 0.0, 0.0, "relay_timber"))
+	var hw_mat := PropMeshes.weathered_material(Color.WHITE, 0.58, 0.55, 0.0, "relay_iron_cord")
+	hw_mat.vertex_color_use_as_albedo = true
+	hardware.set_material(hw_mat)
+	wood.commit(frame_mesh)
+	hardware.commit(frame_mesh)
+	var frame := MeshInstance3D.new()
+	frame.name = "RelayTimberFrame"
+	frame.mesh = frame_mesh
+	add_child(frame)
+
+	# Four stake rings at identical heights (unlit = dark iron, lit = mint Palette.ARC).
+	for i in STAKE_RINGS.size():
+		var ring_node := MeshInstance3D.new()
+		ring_node.name = STAKE_RINGS[i]
+		ring_node.mesh = PropMeshes.mend_ward_ring(1.25, 0.26)
+		var rmat := _painted_solid(iron_col, 0.0)
+		rmat.roughness = 0.52
+		rmat.metallic = 0.62
+		ring_node.material_override = rmat
+		ring_node.position = Vector3.UP * (3.2 + float(i) * 2.4)
+		add_child(ring_node)
+		_ring_mats.append(rmat)
+
+	_needle = Node3D.new()
+	_needle.name = "StakeNeedle"
+	_needle.position = Vector3(0.0, 2.2, 1.25)
+	add_child(_needle)
+	var pointer := MeshInstance3D.new()
+	pointer.mesh = PropMeshes.dial_needle()
+	var needle_mat := PropMeshes.weathered_material(iron_col, 0.52, 0.62, 0.0, "relay_needle")
+	pointer.material_override = needle_mat
+	_needle.add_child(pointer)
+
+	# Raw linen wrapped round the coil inside the iron cage (zero mint when unlit!).
+	var coil := MeshInstance3D.new()
+	coil.name = "LinenCap"
+	coil.mesh = PropMeshes.beacon_cap_dome(COIL_RADIUS * 0.80, 1.48, 2.25)
+	var wrap_tex := _linen_wrap_texture()
+	_coil_mat = _painted_solid(linen_col, 0.0)
+	_coil_mat.albedo_texture = wrap_tex
+	_coil_mat.uv1_scale = Vector3(1.0 / 1.8, 1.0 / 1.8, 1.0 / 1.8)
+	_coil_mat.emission_texture = wrap_tex
+	_coil_mat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	_coil_mat.roughness = 0.94
+	_coil_mat.metallic = 0.0
+	_coil_mat.emission_enabled = false
+	coil.material_override = _coil_mat
+	coil.position = Vector3.UP * (MAST_HEIGHT + 0.95)
+	add_child(coil)
+
+	_attach_merged_beacon_collar(MAST_HEIGHT - 0.8, iron_col)
+	_show_stakes(0)
+
+
+func _attach_merged_beacon_collar(height_y: float, iron_col: Color) -> void:
+	_beacon_rotor = Node3D.new()
+	_beacon_rotor.name = "RelayBeaconRotor"
+	_beacon_rotor.position = Vector3.UP * height_y
+	add_child(_beacon_rotor)
+	_beacon_mat = _painted_solid(iron_col, 0.0)
+	_beacon_mat.roughness = 0.52
+	_beacon_mat.metallic = 0.62
+	_beacon_mat.emission_enabled = false
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.append_from(PropMeshes.relay_beacon_collar(), 0, Transform3D.IDENTITY)
+	for s in [-1.0, 1.0]:
+		var wing_xf := Transform3D(Basis.IDENTITY, Vector3(s * 1.9, 0.0, 0.0))
+		PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.8, 0.22, 0.16), 0.03, 0.4, wing_xf)
+	var collar := MeshInstance3D.new()
+	collar.mesh = st.commit()
+	collar.material_override = _beacon_mat
+	_beacon_rotor.add_child(collar)
+
+
 func _attach_beacon_collar(height_y: float) -> void:
 	_beacon_rotor = Node3D.new()
 	_beacon_rotor.name = "RelayBeaconRotor"
@@ -173,9 +356,14 @@ func fire() -> bool:
 
 
 func _show_stakes(k: int) -> void:
+	var dark_unlit: bool = bool(_style.get("unlit_dark", false))
+	var unlit_col: Color = _style.get("iron", Palette.ARC.darkened(0.6)) if dark_unlit else Palette.ARC.darkened(0.6)
 	for i in _ring_mats.size():
-		_ring_mats[i].emission_enabled = i < k
-		_ring_mats[i].albedo_color = Palette.ARC if i < k else Palette.ARC.darkened(0.6)
+		var lit := i < k
+		_ring_mats[i].emission_enabled = lit
+		_ring_mats[i].emission = Palette.ARC
+		_ring_mats[i].emission_energy_multiplier = FlashGuard.emit(RING_LIT) if lit else 0.0
+		_ring_mats[i].albedo_color = Palette.ARC if lit else unlit_col
 	if _needle != null:
 		_needle.rotation.z = -STAKE_SWEEP * float(k)
 
@@ -184,11 +372,20 @@ func tick(delta: float) -> void:
 	_clock += delta
 	if relay == null or _coil_mat == null:
 		return
-	_show_stakes(int(relay.stakes))
+	var stakes := int(relay.stakes)
+	_show_stakes(stakes)
 	var glow: float = 0.3 + 0.5 * float(relay.stakes)
 	var charging: bool = relay.charging()
 	if charging:
 		glow += 1.5 * relay.progress()
+	var dark_unlit: bool = bool(_style.get("unlit_dark", false))
+	if dark_unlit:
+		var linen_col: Color = _style["linen"]
+		var cap_lit := not spent and (stakes > 0 or charging)
+		_coil_mat.emission_enabled = cap_lit
+		# Dim ~25% and let the woven linen folds & wrap seams filter the inner glow.
+		_coil_mat.emission = Palette.ARC.darkened(0.25)
+		_coil_mat.albedo_color = linen_col.lerp(Palette.ARC, clampf(0.18 + 0.10 * float(stakes), 0.0, 0.50)) if cap_lit else linen_col
 	_coil_mat.emission_energy_multiplier = FlashGuard.spike(0.3 + 0.5 * float(relay.stakes), glow)
 	var calm := MotionPrefs.reduced_motion
 	var prog := float(relay.progress())
@@ -206,6 +403,9 @@ func tick(delta: float) -> void:
 			_beacon_mat.emission_enabled = true
 			_beacon_mat.emission = Palette.AMBER
 			_beacon_mat.emission_energy_multiplier = FlashGuard.spike((1.5 + 1.1 * prog) * 0.7, peak)
+		elif dark_unlit and stakes == 0:
+			_beacon_mat.albedo_color = _style["iron"]
+			_beacon_mat.emission_enabled = false
 		else:
 			_beacon_mat.albedo_color = Palette.ARC
 			_beacon_mat.emission_enabled = true

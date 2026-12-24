@@ -9,6 +9,16 @@ const ACTIVITY_KITS := {
 	2: {"finish": "bore", "relay_height": 5.0},
 	3: {"finish": "wind", "relay_height": 11.0},
 }
+# Per-finish relay post dressing. Unlisted finishes keep the existing braced steel tower.
+const RELAY_STYLES := {
+	"wind": {
+		"timber": Color("bfa883"),
+		"iron": Color("323438"),
+		"cord": Color("2a221b"),
+		"linen": Color("dfd4b8"),
+		"unlit_dark": true,
+	},
+}
 const STATION_NAMES := {
 	"spillway": "Top Shelf",
 	"reach": "The Cable Reach",
