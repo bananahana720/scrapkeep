@@ -1,0 +1,653 @@
+{
+ "assets": [
+  {
+   "id": "part_hot_rivets",
+   "path": "res://assets/models/made_parts/part_hot_rivets.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "One rivet as thick as an arm, pale with heat, and the air hammer that heads it. This one is drawn on the ball."
+   }
+  },
+  {
+   "id": "part_hot_rivets_rack",
+   "path": "res://assets/models/made_parts/part_hot_rivets_rack.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "One rivet as thick as an arm, pale with heat, and the air hammer that heads it. This one is drawn on the road rack, turned finer."
+   }
+  },
+  {
+   "id": "part_loose_trigger",
+   "path": "res://assets/models/made_parts/part_loose_trigger.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "A gun lock, open, lying in a cradle: cocked hammer, leaf spring, trigger and guard. This one is drawn on the ball."
+   }
+  },
+  {
+   "id": "part_loose_trigger_rack",
+   "path": "res://assets/models/made_parts/part_loose_trigger_rack.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "A gun lock, open, lying in a cradle: cocked hammer, leaf spring, trigger and guard. This one is drawn on the road rack, turned finer."
+   }
+  },
+  {
+   "id": "part_long_barrel",
+   "path": "res://assets/models/made_parts/part_long_barrel.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "A quick-firing gun's long tube on its trunnion, pointing up and away. This one is drawn on the ball."
+   }
+  },
+  {
+   "id": "part_long_barrel_rack",
+   "path": "res://assets/models/made_parts/part_long_barrel_rack.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "A quick-firing gun's long tube on its trunnion, pointing up and away. This one is drawn on the road rack, turned finer."
+   }
+  },
+  {
+   "id": "part_load_dividend",
+   "path": "res://assets/models/made_parts/part_load_dividend.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "Cast weights in steps with a lifting eye, as on a weighbridge. This one is drawn on the ball."
+   }
+  },
+  {
+   "id": "part_load_dividend_rack",
+   "path": "res://assets/models/made_parts/part_load_dividend_rack.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "Cast weights in steps with a lifting eye, as on a weighbridge. This one is drawn on the road rack, turned finer."
+   }
+  },
+  {
+   "id": "part_slag_rounds",
+   "path": "res://assets/models/made_parts/part_slag_rounds.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "A fat shell in its hoist: hoops and posts round it, the lifting wheel on top. This one is drawn on the ball."
+   }
+  },
+  {
+   "id": "part_slag_rounds_rack",
+   "path": "res://assets/models/made_parts/part_slag_rounds_rack.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "A fat shell in its hoist: hoops and posts round it, the lifting wheel on top. This one is drawn on the road rack, turned finer."
+   }
+  },
+  {
+   "id": "part_double_feed",
+   "path": "res://assets/models/made_parts/part_double_feed.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "Open gravity magazines on one brass receiver, as on a Gardner gun: more shells for one barrel. This one is drawn on the ball."
+   }
+  },
+  {
+   "id": "part_double_feed_rack",
+   "path": "res://assets/models/made_parts/part_double_feed_rack.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "Open gravity magazines on one brass receiver, as on a Gardner gun: more shells for one barrel. This one is drawn on the road rack, turned finer."
+   }
+  },
+  {
+   "id": "part_focus_lens",
+   "path": "res://assets/models/made_parts/part_focus_lens.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "A lighthouse glass in a brass hoop. This one is drawn on the ball."
+   }
+  },
+  {
+   "id": "part_focus_lens_rack",
+   "path": "res://assets/models/made_parts/part_focus_lens_rack.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "A lighthouse glass in a brass hoop. This one is drawn on the road rack, turned finer."
+   }
+  },
+  {
+   "id": "part_horizon_optic",
+   "path": "res://assets/models/made_parts/part_horizon_optic.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "A ship's rangefinder: one long tube, an eye at each end. This one is drawn on the ball."
+   }
+  },
+  {
+   "id": "part_horizon_optic_rack",
+   "path": "res://assets/models/made_parts/part_horizon_optic_rack.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "A ship's rangefinder: one long tube, an eye at each end. This one is drawn on the road rack, turned finer."
+   }
+  },
+  {
+   "id": "part_sunforged_core",
+   "path": "res://assets/models/made_parts/part_sunforged_core.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "A forge's trip hammer: a cam wheel lifts the great head and lets it fall on a white-hot block. This one is drawn on the ball."
+   }
+  },
+  {
+   "id": "part_sunforged_core_rack",
+   "path": "res://assets/models/made_parts/part_sunforged_core_rack.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "A forge's trip hammer: a cam wheel lifts the great head and lets it fall on a white-hot block. This one is drawn on the road rack, turned finer."
+   }
+  },
+  {
+   "id": "part_gatling_heart",
+   "path": "res://assets/models/made_parts/part_gatling_heart.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "Six barrels in a bundle, pointing up, with the crank at the side. This one is drawn on the ball."
+   }
+  },
+  {
+   "id": "part_gatling_heart_rack",
+   "path": "res://assets/models/made_parts/part_gatling_heart_rack.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "Six barrels in a bundle, pointing up, with the crank at the side. This one is drawn on the road rack, turned finer."
+   }
+  },
+  {
+   "id": "part_rime_rounds",
+   "path": "res://assets/models/made_parts/part_rime_rounds.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "An ice plant's compressor and its cold coil: frost lies thick on the pipe, with bare copper in between. This one is drawn on the ball."
+   }
+  },
+  {
+   "id": "part_rime_rounds_rack",
+   "path": "res://assets/models/made_parts/part_rime_rounds_rack.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "An ice plant's compressor and its cold coil: frost lies thick on the pipe, with bare copper in between. This one is drawn on the road rack, turned finer."
+   }
+  },
+  {
+   "id": "part_galvanic_rounds",
+   "path": "res://assets/models/made_parts/part_galvanic_rounds.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "A shell clamped between the two horns of a lightning arrester, wired to both. This one is drawn on the ball."
+   }
+  },
+  {
+   "id": "part_galvanic_rounds_rack",
+   "path": "res://assets/models/made_parts/part_galvanic_rounds_rack.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "A shell clamped between the two horns of a lightning arrester, wired to both. This one is drawn on the road rack, turned finer."
+   }
+  },
+  {
+   "id": "part_cross_split",
+   "path": "res://assets/models/made_parts/part_cross_split.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "A four-way pipe piece, a nozzle on every arm. This one is drawn on the ball."
+   }
+  },
+  {
+   "id": "part_cross_split_rack",
+   "path": "res://assets/models/made_parts/part_cross_split_rack.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "A four-way pipe piece, a nozzle on every arm. This one is drawn on the road rack, turned finer."
+   }
+  },
+  {
+   "id": "part_spiral_wave",
+   "path": "res://assets/models/made_parts/part_spiral_wave.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "An auger in an open trough that screws every shell on its way out. This one is drawn on the ball."
+   }
+  },
+  {
+   "id": "part_spiral_wave_rack",
+   "path": "res://assets/models/made_parts/part_spiral_wave_rack.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "An auger in an open trough that screws every shell on its way out. This one is drawn on the road rack, turned finer."
+   }
+  },
+  {
+   "id": "part_chain_arc",
+   "path": "res://assets/models/made_parts/part_chain_arc.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "A surge generator: three capacitors on a leaning ladder, and the spark that leaps from ball to ball. This one is drawn on the ball."
+   }
+  },
+  {
+   "id": "part_chain_arc_rack",
+   "path": "res://assets/models/made_parts/part_chain_arc_rack.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "A surge generator: three capacitors on a leaning ladder, and the spark that leaps from ball to ball. This one is drawn on the road rack, turned finer."
+   }
+  },
+  {
+   "id": "part_grip_tread",
+   "path": "res://assets/models/made_parts/part_grip_tread.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "A length of crawler track round two wheels. This one is drawn on the ball."
+   }
+  },
+  {
+   "id": "part_grip_tread_rack",
+   "path": "res://assets/models/made_parts/part_grip_tread_rack.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "A length of crawler track round two wheels. This one is drawn on the road rack, turned finer."
+   }
+  },
+  {
+   "id": "part_vent_baffle",
+   "path": "res://assets/models/made_parts/part_vent_baffle.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "A ship's ventilator: a bent cowl with a wide mouth and a fan in it. This one is drawn on the ball."
+   }
+  },
+  {
+   "id": "part_vent_baffle_rack",
+   "path": "res://assets/models/made_parts/part_vent_baffle_rack.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "A ship's ventilator: a bent cowl with a wide mouth and a fan in it. This one is drawn on the road rack, turned finer."
+   }
+  },
+  {
+   "id": "part_spring_shims",
+   "path": "res://assets/models/made_parts/part_spring_shims.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "A buffer spring under a stack of round plates. This one is drawn on the ball."
+   }
+  },
+  {
+   "id": "part_spring_shims_rack",
+   "path": "res://assets/models/made_parts/part_spring_shims_rack.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "A buffer spring under a stack of round plates. This one is drawn on the road rack, turned finer."
+   }
+  },
+  {
+   "id": "part_runner_overclock",
+   "path": "res://assets/models/made_parts/part_runner_overclock.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "A steam engine's governor: two balls that swing out as it runs faster. This one is drawn on the ball."
+   }
+  },
+  {
+   "id": "part_runner_overclock_rack",
+   "path": "res://assets/models/made_parts/part_runner_overclock_rack.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "A steam engine's governor: two balls that swing out as it runs faster. This one is drawn on the road rack, turned finer."
+   }
+  },
+  {
+   "id": "part_pylon_capacitor",
+   "path": "res://assets/models/made_parts/part_pylon_capacitor.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "The pilot's own wall pylon, small: anchor plate, finned mast and four dark insulators, on a launching spring. This one is drawn on the ball."
+   }
+  },
+  {
+   "id": "part_pylon_capacitor_rack",
+   "path": "res://assets/models/made_parts/part_pylon_capacitor_rack.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "The pilot's own wall pylon, small: anchor plate, finned mast and four dark insulators, on a launching spring. This one is drawn on the road rack, turned finer."
+   }
+  },
+  {
+   "id": "part_live_line",
+   "path": "res://assets/models/made_parts/part_live_line.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "A short harpoon gun over the drum that holds its line. This one is drawn on the ball."
+   }
+  },
+  {
+   "id": "part_live_line_rack",
+   "path": "res://assets/models/made_parts/part_live_line_rack.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "A short harpoon gun over the drum that holds its line. This one is drawn on the road rack, turned finer."
+   }
+  },
+  {
+   "id": "part_winch_pawl",
+   "path": "res://assets/models/made_parts/part_winch_pawl.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "A hand winch seen from the rope's side: drum, falling rope and hook, and the toothed wheel its pawl holds. This one is drawn on the ball."
+   }
+  },
+  {
+   "id": "part_winch_pawl_rack",
+   "path": "res://assets/models/made_parts/part_winch_pawl_rack.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "A hand winch seen from the rope's side: drum, falling rope and hook, and the toothed wheel its pawl holds. This one is drawn on the road rack, turned finer."
+   }
+  },
+  {
+   "id": "part_magnet_spool",
+   "path": "res://assets/models/made_parts/part_magnet_spool.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "An electromagnet: a blue iron yoke, open end up, a copper winding and its cable on each leg. This one is drawn on the ball."
+   }
+  },
+  {
+   "id": "part_magnet_spool_rack",
+   "path": "res://assets/models/made_parts/part_magnet_spool_rack.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "An electromagnet: a blue iron yoke, open end up, a copper winding and its cable on each leg. This one is drawn on the road rack, turned finer."
+   }
+  },
+  {
+   "id": "part_drop_weight",
+   "path": "res://assets/models/made_parts/part_drop_weight.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "A drop hammer: a cast block held high between two rails by a rope over a pulley. This one is drawn on the ball."
+   }
+  },
+  {
+   "id": "part_drop_weight_rack",
+   "path": "res://assets/models/made_parts/part_drop_weight_rack.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "A drop hammer: a cast block held high between two rails by a rope over a pulley. This one is drawn on the road rack, turned finer."
+   }
+  },
+  {
+   "id": "part_arc_coil",
+   "path": "res://assets/models/made_parts/part_arc_coil.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "A Ruhmkorff spark coil: copper turns between two flanges, and two brass balls a spark apart. This one is drawn on the ball."
+   }
+  },
+  {
+   "id": "part_arc_coil_rack",
+   "path": "res://assets/models/made_parts/part_arc_coil_rack.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "A Ruhmkorff spark coil: copper turns between two flanges, and two brass balls a spark apart. This one is drawn on the road rack, turned finer."
+   }
+  },
+  {
+   "id": "part_rivet_plating",
+   "path": "res://assets/models/made_parts/part_rivet_plating.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "Armour from boiler plate: three bent courses that overlap, riveted, with the dents of what it stopped. This one is drawn on the ball."
+   }
+  },
+  {
+   "id": "part_rivet_plating_rack",
+   "path": "res://assets/models/made_parts/part_rivet_plating_rack.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "Armour from boiler plate: three bent courses that overlap, riveted, with the dents of what it stopped. This one is drawn on the road rack, turned finer."
+   }
+  },
+  {
+   "id": "part_ram_plow",
+   "path": "res://assets/models/made_parts/part_ram_plow.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "A track plough: two blades that meet in a prow and rise to the sides. This one is drawn on the ball."
+   }
+  },
+  {
+   "id": "part_ram_plow_rack",
+   "path": "res://assets/models/made_parts/part_ram_plow_rack.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "A track plough: two blades that meet in a prow and rise to the sides. This one is drawn on the road rack, turned finer."
+   }
+  },
+  {
+   "id": "part_spare_cell",
+   "path": "res://assets/models/made_parts/part_spare_cell.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "A wet cell in a black case with two tall poles. This one is drawn on the ball."
+   }
+  },
+  {
+   "id": "part_spare_cell_rack",
+   "path": "res://assets/models/made_parts/part_spare_cell_rack.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/parts_made.py",
+    "note": "A wet cell in a black case with two tall poles. This one is drawn on the road rack, turned finer."
+   }
+  },
+  {
+   "id": "made_parts_albedo.png",
+   "path": "res://assets/textures/made_parts/made_parts_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/atlas.py",
+    "source": "The project's own surfaces under assets/textures/pbr, see materials.LICENSE.txt"
+   }
+  },
+  {
+   "id": "made_parts_normal.png",
+   "path": "res://assets/textures/made_parts/made_parts_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/atlas.py",
+    "source": "The project's own surfaces under assets/textures/pbr, see materials.LICENSE.txt"
+   }
+  },
+  {
+   "id": "made_parts_orm.png",
+   "path": "res://assets/textures/made_parts/made_parts_orm.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/build/made_parts.gd",
+   "provenance": {
+    "recipe": "tools/blender/parts_made/atlas.py",
+    "source": "The project's own surfaces under assets/textures/pbr, see materials.LICENSE.txt"
+   }
+  }
+ ]
+}
