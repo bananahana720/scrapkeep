@@ -2115,7 +2115,7 @@ func _paint_flash() -> void:
 
 
 func hit_cream_reach() -> float:
-	return clampf(radius * 0.9, HIT_CREAM_M, HIT_CREAM_MOST_M)
+	return clampf(radius * 1.3, HIT_CREAM_M, HIT_CREAM_MOST_M) if _too_big_to_repaint() else HIT_CREAM_M
 
 
 # A body wider than the cream's reach takes it on the struck part only, and its own paint, which need
