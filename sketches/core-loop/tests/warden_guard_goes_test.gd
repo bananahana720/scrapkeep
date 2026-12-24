@@ -23,6 +23,7 @@ const PACK_M := 9.0
 const MOVES_M := 1.0
 # More than this in one tick, beyond a bump, is a knock.
 const KNOCK_MPS := 3.0
+const IN_RING_M := 5.0
 const STRAYS_M := 3.0
 const BESIDE := Vector3(12.0, 0.0, 0.0)
 
@@ -35,6 +36,7 @@ const PEACE_S := 8.0
 var t := T.new("warden_guard_goes_test")
 var _game
 var _combat
+var _level := Vector3.ZERO
 var _ball := Vector3.ZERO
 var _warnings := {}
 
@@ -63,7 +65,7 @@ func _run() -> void:
 	_ball = LevelGround.near_spawn(_game.ctx.terrain)
 	_game.player.reset_to(_ball, Vector3.ZERO)
 	await _pass(1.0)
-	_ball = _game.player.ball_position()
+	_level = _game.player.ball_position()
 	var audio = _game.presentation.audio
 	audio.bake_now()
 	audio.allow_spatial_without_live_output = true
@@ -89,12 +91,18 @@ func _falls(label: String, attack: String, his: bool) -> void:
 	for foe in get_nodes_in_group("enemy"):
 		if foe.kind != "warden":
 			foe.withdraw()
+	_ball = _level
 	_game.player.reset_to(_ball, Vector3.ZERO)
 	await _pass(0.2)
 	var warden := _stand(AWAY)
 	var lamps := _lamps(warden, his)
 	if attack != "":
 		lamps.next_attack = attack
+		if attack == "bloom" and await _until(BEGINS_S, func() -> bool: return lamps.telegraph() != null):
+			# The lamps keep their distance, so the ball comes to rest inside the ring they have marked.
+			var off: Vector3 = (_level - lamps.global_position).slide(Vector3.UP).limit_length(IN_RING_M)
+			_ball = _game.ctx.terrain.drop_point(lamps.global_position.x + off.x, lamps.global_position.z + off.z, 1.05)
+			_game.player.reset_to(_ball, Vector3.ZERO)
 		var began: bool = await _until(BEGINS_S, func() -> bool:
 			return is_instance_valid(lamps) and (lamps.lured_ticks > 0 if attack == "bloom" else lamps.telegraph() != null))
 		if not t.check(label + ": it has begun", began, _state(lamps)):
@@ -126,6 +134,7 @@ func _pressed(label: String) -> void:
 	for foe in get_nodes_in_group("enemy"):
 		if foe.kind != "warden":
 			foe.withdraw()
+	_ball = _level
 	_game.player.reset_to(_ball, Vector3.ZERO)
 	await _pass(0.2)
 	var warden := _stand(BESIDE)

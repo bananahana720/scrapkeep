@@ -90,6 +90,9 @@ func _meets(kind: String, stopped_in: String) -> void:
 	var shown := false
 	for rolls: bool in [false, true]:
 		_clear()
+		# The Mind's hand braces against a habit and strikes at nobody who has none.
+		_game.combat.fleet.habits.reset()
+		_game.combat.fleet.habits.add("ram", 8.0)
 		_rolls = rolls
 		_set_ball()
 		await _pass(0.2)
