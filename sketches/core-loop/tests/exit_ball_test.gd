@@ -10,6 +10,7 @@ extends SceneTree
 # Planted: --plant-no-net, without the net: the Flume's spots turn red, and so does every ball that lies still.
 # Planted: --plant-by-speed, still by the ball's speed: the shaken ball turns red.
 # Planted: --plant-nailed, a ball nailed under the wall with the net off: every ride hangs.
+# Planted: --plant-neighbour, an arch gives the next one's card. --plant-lost, a ball out in the open park never gets on.
 # Planted: --plant-dry, no bar ever lifts and the water never takes a ball. --plant-twice, the gate gives its part twice.
 
 const Game := preload("res://src/game.gd")
@@ -32,9 +33,9 @@ const WAITS_S := 7.0
 # The exit line (DamRide.EXIT_LINE_M), metres past the arches, and where a ball turns round before it.
 const LINE_M := 19.0
 const TURNS_M := 4.0
-# How far past either bank the line reaches (DamRide.BESIDE_M), and half the way from one arch to the next.
+# How far past either bank the line reaches (DamRide.BESIDE_M), and half an arch's mouth with the ball's radius.
 const REACH_M := 60.0
-const ARCH_HALF_M := 7.0
+const MOUTH_HALF_M := 5.0
 const OUT_S := 45.0
 const SLANT := PI / 5.0
 # A player who pulls against the water does it this long after the card, then lets go and is out this soon.
@@ -96,6 +97,8 @@ func _run() -> void:
 	Engine.physics_ticks_per_second = hz
 	if T.plant_active("--plant-no-net") or T.plant_active("--plant-nailed"):
 		_plant("res://src/world/park/exit_net.gd", "const STILL_S := 4.0", "const STILL_S := 1.0e9")
+	if T.plant_active("--plant-neighbour"):
+		_plant("res://src/build/reward_gates.gd", "var id: String = offers[index][\"part_id\"]", "var id: String = offers[(index + 1) % offers.size()][\"part_id\"]")
 	if T.plant_active("--plant-by-speed"):
 		_plant("res://src/world/park/exit_net.gd", "	if at.distance_to(_spot) > SPOT_M:", "	if player.state.velocity.length() >= 1.0:")
 	game = Game.new()
@@ -259,6 +262,7 @@ func _ride(park: String, start_name: String, arch: int, start: Array, mps: float
 	from_gates = []
 	spares = []
 	var spare_due: bool = game.build.makers.has("packed_a_spare")
+	var rolled := {}
 	var line_s := -1.0
 	var card_s := -1.0
 	var card_at := Vector3.ZERO
@@ -297,6 +301,15 @@ func _ride(park: String, start_name: String, arch: int, start: Array, mps: float
 		before_mps = player.state.velocity.length()
 		await physics_frame
 		ticks += 1
+		# Steering back: the first arch whose line the ball crosses inside its mouth, from the ball's own way alone.
+		if rolled.is_empty() and steer == "back":
+			var was_past: float = (p - shown[0].at).dot(way)
+			var is_past: float = (player.shown_position() - shown[0].at).dot(way)
+			if (was_past >= 0.0) != (is_past >= 0.0):
+				var crossed: Vector3 = p.lerp(player.shown_position(), was_past / (was_past - is_past))
+				for offer: Dictionary in shown:
+					if absf((crossed - offer.at).dot(side)) < MOUTH_HALF_M:
+						rolled = offer
 		if line_s < 0.0 and (player.shown_position() - shown[0].at).dot(way) >= 0.0:
 			line_s = float(ticks) / hz
 		if card_s < 0.0 and not cards.is_empty():
@@ -340,12 +353,8 @@ func _ride(park: String, start_name: String, arch: int, start: Array, mps: float
 	elif stick == "back" or turned:
 		t.check(label + " has no card before the line while it steers back", past < 2.0, "%.1f m past the arches" % past)
 		# On its way to the outer arch it may roll through another one first. Then it has that arch's card.
-		var rolled: Dictionary = shown[0]
-		for offer: Dictionary in shown:
-			if absf((offer.at - card_at).dot(side)) < absf((rolled.at - card_at).dot(side)):
-				rolled = offer
-		t.check(label + " gets the card of the arch it rolls through", cards[0] == rolled.part_id and absf((rolled.at - card_at).dot(side)) < ARCH_HALF_M,
-			"%s at %.0v, wanted %s" % [cards[0], card_at, rolled.part_id])
+		t.check(label + " gets the card of the arch it rolls through", not rolled.is_empty() and cards[0] == rolled.part_id,
+			"%s at %.0v, rolls through the arch of %s" % [cards[0], card_at, rolled.get("part_id", "none")])
 	elif past > 2.0:
 		var near: Dictionary = shown[0]
 		for offer: Dictionary in shown:
@@ -371,7 +380,10 @@ func _finds_an_arch(shown: Array, way: Vector3) -> float:
 		if offer.at.distance_to(player.shown_position()) < goal.distance_to(player.shown_position()):
 			goal = offer.at
 	var through := false
+	var lost: Vector3 = player.shown_position()
 	for i in 30 * hz:
+		if T.plant_active("--plant-lost"):
+			player.reset_to(lost)
 		if game.flow.state != game.flow.GATES:
 			player.source.hold = {}
 			return float(i) / hz
