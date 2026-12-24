@@ -8,6 +8,7 @@ const T := preload("res://tests/support/t.gd")
 const PIECE_S := 0.01
 const CHORD := {"bass": [100, 200], "tune": [500, 1100], "edge": [2300, 3700, 5300, 7900]}
 const TONE := 0.03
+const CHORD_S := 40.0
 # The glides run this much slower than in the game: within two pieces they move the level less than 0.1 dB.
 const SLOWER := {"before": 1.0, "comes": 0.1, "goes": 0.5}
 const GLIDE_S := {"before": 0.0, "comes": MusicDsp.GLIDE_DOWN_S, "goes": MusicDsp.GLIDE_UP_S}
@@ -70,22 +71,23 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+# Long enough for the whole check and never looped: the player's loop point is itself a click of up to 0.9 dB in one piece.
 func _chord() -> AudioStreamWAV:
 	var wav := AudioStreamWAV.new()
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
 	wav.mix_rate = _rate
-	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	wav.loop_end = _rate
-	var data := PackedByteArray()
-	data.resize(_rate * 2)
 	var piece := roundi(_rate * PIECE_S)
+	var once := PackedByteArray()
+	once.resize(piece * 2)
 	for i in piece:
 		var v := 0.0
 		for tones: Array in CHORD.values():
 			for hz: int in tones:
 				v += TONE * sin(TAU * hz * i / _rate + hz)
-		for again in range(i, _rate, piece):
-			data.encode_s16(again * 2, roundi(v * 32767.0))
+		once.encode_s16(i * 2, roundi(v * 32767.0))
+	var data := PackedByteArray()
+	for again in ceili(CHORD_S / PIECE_S):
+		data.append_array(once)
 	wav.data = data
 	return wav
 
