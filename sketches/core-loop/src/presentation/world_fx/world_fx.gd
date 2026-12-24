@@ -47,6 +47,8 @@ var _rank_wait := 0.0
 var _relay: Node3D
 var _relay_quarters := 0
 var wake: Array[GPUParticles3D] = []
+# Water that is drawn and changes nothing about the ground: a node in this group says where with water_y(at).
+const WATERS := "drawn_water"
 var wet := false
 var _shallows: Node3D
 var _shallows_host: Node3D
@@ -83,6 +85,15 @@ static func hook(ctx) -> Node3D:
 static func lay_overlay(kind: String) -> void:
 	if is_instance_valid(current):
 		current.set_overlay(kind)
+
+
+# How high the water of any node in the group WATERS stands under `at`, NAN where all of them are dry there.
+func _laid_water(at: Vector3) -> float:
+	for body in get_tree().get_nodes_in_group(WATERS):
+		var high: float = body.water_y(at)
+		if not is_nan(high):
+			return high
+	return NAN
 
 
 static func on_water() -> bool:
@@ -510,6 +521,8 @@ func _step_wake(delta: float) -> void:
 	var ball := _ball_place()
 	var under: Dictionary = _ctx.terrain.material_at(ball)
 	var flood: bool = under.get("material", "") == "water"
+	if is_nan(shallow_y) and not flood:
+		shallow_y = _laid_water(ball)
 	var water := float(under["surface_y"]) if flood else shallow_y
 	var velocity := Vector3.ZERO
 	if _last_ball != Vector3.INF and dt > 0.0 and ball.distance_to(_last_ball) < 30.0:

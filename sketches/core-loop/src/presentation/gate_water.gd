@@ -305,6 +305,17 @@ static func flow(water: ShaderMaterial, count: Count, now: Pour, foot: Vector3, 
 	return stands or soaks > 0.0 or now.dry < YARD_DRIES_S + DAMP_S
 
 
+# Whether water runs over this place now, as `flow` last set it: metres across, and metres from the head of the yard.
+static func covers(water: ShaderMaterial, across: float, down_m: float) -> bool:
+	if down_m > float(water.get_shader_parameter("front")):
+		return false
+	var tail: float = water.get_shader_parameter("tail")
+	if tail <= -1e4:
+		return true
+	var lane: Vector4 = water.get_shader_parameter("lane")
+	return down_m > tail + THINS_M * 0.5 and absf(across - lane.x) < lane.y + lane.z * maxf(down_m - lane.w, 0.0)
+
+
 # Upstream of here the yard has run out, `u` from 0 to 1 over `long_m`.
 static func tail_m(u: float, long_m: float) -> float:
 	return lerpf(-THINS_M, long_m, u)

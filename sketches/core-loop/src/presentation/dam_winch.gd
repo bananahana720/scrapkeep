@@ -203,7 +203,6 @@ var _beat := 0
 var _bulbs: Array[MeshInstance3D] = []
 var _chutes: Array[MeshInstance3D] = []
 var _poured := 0
-var _spray := 0.0
 var _live := false
 var _rigid: Array[MeshInstance3D] = []
 var _terrain
@@ -577,17 +576,6 @@ func pose(w, driver) -> void:
 			var edge := 40.0 if c.jammed else Count.SPAN
 			_splash(driver.foot(w) + Vector3(side * edge, 0.5, 2.0), side)
 	_live = open
-	if c.phase > 1 and w.fleet != null:
-		var p = w.fleet.ctx.player
-		var ball: Vector3 = p.shown_position()
-		var velocity: Vector3 = p.planar_velocity()
-		if velocity.length() > 8.0 and ball.y < 1.25 and ball.z > 512.0 and _ground.wets(ball - w.home):
-			_spray += velocity.length() * dt
-			if _spray > 4.0:
-				_spray = 0.0
-				var trail := ball - velocity.normalized() * 2.1 + Vector3.DOWN * 0.7
-				for side in [-1, 1]:
-					_splash(trail + velocity.normalized().cross(Vector3.UP) * side * 1.4, side)
 
 
 func _play(sound_id: String, at: Vector3, pitch := 1.0, db := 3.0) -> void:
