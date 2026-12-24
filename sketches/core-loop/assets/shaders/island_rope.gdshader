@@ -10,6 +10,8 @@ uniform vec3 pluck;
 uniform vec3 carried;
 // One shiver that runs along it: which way and how far it throws the rope, and how far up the rope it is.
 uniform vec4 shiver;
+// A stretch of warm light on the rope that is to be cut: where its middle is up the rope, half its length, how strong.
+uniform vec3 call;
 // Where it parted, how far the two ends have whipped away, how far the upper one has settled, and how it sways.
 uniform float cut_m;
 uniform float open : hint_range(0.0, 1.0);
@@ -204,4 +206,5 @@ void fragment() {
 	SPECULAR = 0.3;
 	NORMAL_MAP = texture(relief, UV).rgb;
 	NORMAL_MAP_DEPTH = 1.2;
+	EMISSION = fibre * vec3(1.0, 0.80, 0.46) * call.z * (1.0 - smoothstep(0.35, 1.0, abs(along - call.x) / max(call.y, 0.01)));
 }

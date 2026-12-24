@@ -284,6 +284,7 @@ func step(w, delta: float) -> void:
 		_attack(w, at, v, delta)
 	_step_marks(w, at, v, delta)
 	_find_way(w, at, v, delta)
+	_view.call_rope(rope_to_cut())
 	_view.advance(delta)
 	_view.pose(w.global_position + Vector3.UP * RING_RISE * _held, at, gone, hits, open(), _rig)
 	if open() and _flung < 0.0 and rams(w, at, v):
@@ -601,6 +602,16 @@ func _find_way(w, at: Vector3, v: Vector3, delta: float) -> void:
 		if _leads(WHEELS[i]) and away < nearest:
 			nearest = away
 			_wheel = i
+
+
+# The rope that is to be cut next, from wherever the ball is: the one it flies or rides to, else the one the marked wheel
+# leads to. None while he is down to be hit.
+func rope_to_cut() -> int:
+	if not _near or _fall > 0.0 or open():
+		return -1
+	if _aloft:
+		return _rope
+	return WHEELS[_wheel].ropes.filter(func(i: int) -> bool: return not gone[i])[0] if _wheel >= 0 and _leads(WHEELS[_wheel]) else -1
 
 
 # The uncut rope this flight can meet if nobody steers, or -1. Honest or not at all: a rope is never shown to a ball

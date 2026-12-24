@@ -245,6 +245,12 @@ func hang_hoops(wheels: Array) -> void:
 			_hoops[wheel.ropes[k]] = {"hoop": hoop, "turning": turning, "at": hoop.position, "falls": -1.0}
 
 
+# The rope to go for now, or -1 for none.
+func call_rope(index: int) -> void:
+	for i in _strands.size():
+		_strands[i].beckon(i == index)
+
+
 # Whether the hoop of this rope still hangs at its wheel.
 func hoop_hangs(index: int) -> bool:
 	return _hoops.has(index) and _hoops[index].falls < 0.0

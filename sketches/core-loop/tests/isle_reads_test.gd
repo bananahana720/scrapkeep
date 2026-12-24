@@ -7,6 +7,7 @@ extends SceneTree
 # PLANT --plant-touchy -> [a ball that rolls by has not hit it]
 # PLANT --plant-kept -> [each wheel has a hoop for each rope it leads to]
 # PLANT --plant-bright -> [a wheel that takes nobody is dark]
+# PLANT --plant-dumb -> [the rope that is to be cut lights up]
 # PLANT --plant-aside -> [the hoops hang on the park's own rings]
 
 const T := preload("res://tests/support/t.gd")
@@ -48,6 +49,7 @@ func _go() -> void:
 		Engine.physics_ticks_per_second = hz
 		await _drum(hz)
 	Engine.physics_ticks_per_second = rate
+	_calls()
 	_wheels()
 	quit(t.verdict())
 
@@ -84,6 +86,30 @@ func _drum(hz: int) -> void:
 	ball.free()
 	events.free()
 	winch.free()
+
+
+# Light runs up the one rope that is to be cut, from the first second, and never up another or up one that is gone.
+func _calls() -> void:
+	var ropes := Moorings.new()
+	world.add_child(ropes)
+	ropes.build(Floor.new(), Islands.FEET, Islands.TOPS)
+	var lit := func(index: int) -> bool:
+		var cords = ropes.get_node("Braid%d/Cords" % (index + 1))
+		return cords.call_light().z > 0.5 and not T.plant_active("--plant-dumb")
+	for called in [1, 2, -1]:
+		ropes.call_rope(called)
+		var seen := [false, false, false]
+		for k in 10:
+			ropes.advance(0.1)
+			for i in 3:
+				seen[i] = seen[i] or lit.call(i)
+		t.eq("the rope that is to be cut lights up within a second, and no other (%d)" % called, seen, [called == 0, called == 1, called == 2])
+	ropes.call_rope(1)
+	ropes.part_braid(1, Islands.slice_at(1, 90.0), Vector3.RIGHT)
+	for k in 10:
+		ropes.advance(0.1)
+	t.check("a rope that is gone calls nobody", ropes.get_node("Braid2/Cords").call_light() == Vector3.ZERO)
+	ropes.free()
 
 
 func _wheels() -> void:

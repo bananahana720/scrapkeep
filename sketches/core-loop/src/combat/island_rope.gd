@@ -23,6 +23,12 @@ const SWAY_M := 9.0
 const SHIVER_M := 1.5
 const SHIVER_MPS := 95.0
 const SHIVER_S := 1.1
+# The rope to cut calls: light runs up it from the winch to where it can be parted, stays there and goes out.
+const CALL_EVERY_S := 2.4
+const CALL_RUNS_S := 1.0
+const CALL_STAYS_S := 0.7
+const CALL_HALF_M := 22.0
+const CALL_LIGHT := 1.5
 # Over a winch the strands draw together and go down through the hole in its lid, which is 4.35 m to its rim. So high over
 # the foot are the lid, the place from where the rope is as thick as ever, and the one from where it runs straight.
 const LID_M := 4.6
@@ -48,6 +54,8 @@ var _pluck := Vector3.ZERO
 var _shiver := Vector3.ZERO
 var _shivers := INF
 var _knocked_m := 0.0
+var _calls := false
+var _call_s := 0.0
 
 
 # `wound`: a winch stands at its foot. `down_to`: without one it runs on along its line to this height, out of sight.
@@ -169,6 +177,24 @@ func shiver(at: Vector3, way: Vector3) -> void:
 	_knocked_m = clampf(inverse_lerp(_foot.y, _head.y, at.y), 0.0, 1.0) * _length
 
 
+# Whether this is the rope to go for now.
+func beckon(on: bool) -> void:
+	if on != _calls:
+		_calls = on
+		_call_s = 0.0
+
+
+# Where the light is up the rope, half its length and its strength. Reduced motion: it stays where the rope can be parted.
+func call_light() -> Vector3:
+	var goal := _length * 0.5
+	if not _calls or parted:
+		return Vector3.ZERO
+	if MotionPrefs.reduced_motion:
+		return Vector3(goal, CALL_HALF_M, CALL_LIGHT * 0.6)
+	var on := smoothstep(0.0, 0.25, _call_s) * (1.0 - smoothstep(CALL_RUNS_S + 0.3, CALL_RUNS_S + CALL_STAYS_S, _call_s))
+	return Vector3(goal * smoothstep(0.0, CALL_RUNS_S, _call_s), CALL_HALF_M, CALL_LIGHT * on)
+
+
 # How far up the rope the shiver is, or -1.
 func shiver_at() -> float:
 	return _knocked_m + SHIVER_MPS * _shivers if _shivers < SHIVER_S else -1.0
@@ -194,6 +220,8 @@ func advance(delta: float) -> void:
 		_ringing += delta
 		ring = _ring * sin(TAU * RING_HZ * _ringing) * exp(-RING_DIES * _ringing)
 	_paint.set_shader_parameter("pluck", _pluck + ring)
+	_call_s = fmod(_call_s + delta, CALL_EVERY_S)
+	_paint.set_shader_parameter("call", call_light())
 	if _shivers < SHIVER_S:
 		_shivers += delta
 		var throw := _shiver * smoothstep(0.0, 0.08, _shivers) * (1.0 - smoothstep(0.5 * SHIVER_S, SHIVER_S, _shivers))
