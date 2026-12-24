@@ -106,11 +106,20 @@ func _no_red_at_rest() -> void:
 		var body := Node3D.new()
 		root.add_child(body)
 		var rig := Affixes.attach_affix_rig(body, id)
-		var crest := (rig.get_node("AffixCrown") as MeshInstance3D).material_override as StandardMaterial3D
+		var crown_mat := (rig.get_node("AffixCrown") as MeshInstance3D).material_override
+		var crest_tone: Color
+		if crown_mat is ShaderMaterial:
+			var sm := crown_mat as ShaderMaterial
+			if id == "stamp" and T.plant_active("--plant-red-crest"):
+				sm.set_shader_parameter("crest_color", Palette.HAZARD)
+			crest_tone = sm.get_shader_parameter("crest_color")
+		else:
+			var crest := crown_mat as StandardMaterial3D
+			if id == "stamp" and T.plant_active("--plant-red-crest"):
+				crest.emission = Palette.HAZARD
+			crest_tone = crest.emission
 		var ring := (rig.get_node("AffixAura") as MeshInstance3D).material_override as StandardMaterial3D
-		if id == "stamp" and T.plant_active("--plant-red-crest"):
-			crest.emission = Palette.HAZARD
-		var worn := [Affixes.cue_color(id), crest.emission, Color(ring.albedo_color, 1.0), ring.emission]
+		var worn := [Affixes.cue_color(id), crest_tone, Color(ring.albedo_color, 1.0), ring.emission]
 		t.check("%s: neither its crest nor its ring wears the red of a warning" % id,
 			worn.all(func(tone: Color) -> bool: return not tone.is_equal_approx(Palette.HAZARD) and Threat.stance(tone) != Threat.STANCE_HOSTILE), str(worn))
 		body.free()

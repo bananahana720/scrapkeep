@@ -3,6 +3,7 @@ extends RefCounted
 # A mesh from tools/blender/machines says what each face is made of; this says what that looks like here.
 
 const SHADER := preload("res://assets/shaders/worn_surface.gdshader")
+const CREST_SHADER := preload("res://assets/shaders/worn_crest.gdshader")
 const LAMP := preload("res://assets/shaders/machine_lamp.gdshader")
 const LAMP_WARM := Color("ffe2a6")
 const LAMP_RED := Color("ff3420")

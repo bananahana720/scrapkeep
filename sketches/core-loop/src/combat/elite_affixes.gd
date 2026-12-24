@@ -5,6 +5,7 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
+const WornPaint := preload("res://src/core/worn_paint.gd")
 const WordBudget := preload("res://src/core/word_budget.gd")
 
 const FLASH_ALPHA_SHARE := 0.35
@@ -330,12 +331,14 @@ static func attach_affix_rig(parent: Node3D, affix_id: String, tier := 1, radius
 	crown.position.y = half_height
 	crown.scale = Vector3.ONE * _crown_scale(t)
 	var energy := _rest_energy(t, col)
-	var paint := Palette.solid(Color.WHITE, _spike(energy * 0.65, energy, flash_guarded), false)
-	paint.emission = col
-	paint.vertex_color_use_as_albedo = true
-	paint.metallic = 0.31
-	paint.roughness = 0.49
-	crown.material_override = EnemyModelKit.dress_painted(paint, 1.4, false)
+	var crest_mat := ShaderMaterial.new()
+	crest_mat.shader = WornPaint.CREST_SHADER
+	crest_mat.set_shader_parameter("surface_ah", WornPaint.material().get_shader_parameter("surface_ah"))
+	crest_mat.set_shader_parameter("surface_nr", WornPaint.material().get_shader_parameter("surface_nr"))
+	crest_mat.set_shader_parameter("crest_color", col)
+	crest_mat.set_shader_parameter("emit_energy", _spike(energy * 0.65, energy, flash_guarded))
+	crest_mat.set_shader_parameter("lens_fade", EnemyModelKit.LENS_FADE)
+	crown.material_override = crest_mat
 	crown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	rig.add_child(crown)
 	var aura := MeshInstance3D.new()
@@ -463,9 +466,17 @@ static func step_affix_rig(rig: Node3D, delta: float, warn_progress := 0.0, calm
 	var scale := _crown_scale(tier) * (1.0 + (0.14 if reduced else 0.24) * u)
 	stand.scale = Vector3.ONE * scale
 	stand.force_update_transform()
-	var paint := crown.material_override as StandardMaterial3D
-	var energy := _rest_energy(tier, paint.emission)
-	var peak := energy + rank_energy(tier) * 0.30 * u
-	paint.emission_energy_multiplier = _spike(energy * 0.65, peak, true) if flash_guarded else FlashGuard.spike(energy * 0.65, peak)
+	var crest_mat := crown.material_override
+	if crest_mat is ShaderMaterial:
+		var sm := crest_mat as ShaderMaterial
+		var col: Color = sm.get_shader_parameter("crest_color")
+		var energy := _rest_energy(tier, col)
+		var peak := energy + rank_energy(tier) * 0.30 * u
+		sm.set_shader_parameter("emit_energy", _spike(energy * 0.65, peak, true) if flash_guarded else FlashGuard.spike(energy * 0.65, peak))
+	else:
+		var paint := crest_mat as StandardMaterial3D
+		var energy := _rest_energy(tier, paint.emission)
+		var peak := energy + rank_energy(tier) * 0.30 * u
+		paint.emission_energy_multiplier = _spike(energy * 0.65, peak, true) if flash_guarded else FlashGuard.spike(energy * 0.65, peak)
 	var ring_scale := 1.0 + (0.08 if reduced else 0.18) * u
 	aura.scale = Vector3(ring_scale, 1.0, ring_scale)
