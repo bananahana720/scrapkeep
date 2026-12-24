@@ -25,8 +25,9 @@ func step(ball: Vector3, velocity: Vector3, grounded: bool, own_flight: bool, of
 		_caught = false
 		return -1
 	if grounded:
-		_rolled = ball
-		_caught = false
+		# A deep fall touches the ground under the net before it is stopped. That is no deck.
+		if not _caught:
+			_rolled = ball
 	elif own_flight:
 		_rolled = Vector3.INF
 	if not _caught or velocity.y < -HELD_MPS:
