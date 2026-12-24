@@ -7,10 +7,11 @@ extends RefCounted
 # Stage 1 to 6: warning before a hit, least time between two hits, attackers at
 # once, small machines that may attack at once while a Warden or boss is awake,
 # the width of the arc the pack leaves open, and the share of the standard hull
-# (core/damage_rule.gd) an ordinary hit costs (rolling or stopped).
+# (core/damage_rule.gd) an ordinary hit costs (rolling or stopped). "slow_gap" books
+# blows on a slow ball further apart than any two hits have to be.
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const STAGES := [
-	{"warn": 1.5, "gap": 0.6, "attackers": 3, "in_fight": 3, "exit_deg": 90.0, "hit": 0.10},
+	{"warn": 1.5, "gap": 0.6, "slow_gap": 2.0, "attackers": 3, "in_fight": 3, "exit_deg": 90.0, "hit": 0.10},
 	{"warn": 1.4, "gap": 0.55, "attackers": 3, "in_fight": 3, "exit_deg": 84.0, "hit": 0.12},
 	{"warn": 1.3, "gap": 0.45, "attackers": 3, "in_fight": 3, "exit_deg": 78.0, "hit": 0.13},
 	{"warn": 1.2, "gap": 0.45, "attackers": 3, "in_fight": 3, "exit_deg": 72.0, "hit": 0.14},
@@ -93,7 +94,7 @@ static func row() -> Dictionary:
 
 
 static func _booked_gap() -> float:
-	return float(row().gap)
+	return float(row().get("slow_gap", row().gap))
 
 
 static func hit_share(stage: int) -> float:
@@ -330,7 +331,7 @@ static func next_striker() -> Node3D:
 
 
 static func _prune() -> void:
-	var cutoff := now() - ticks(row().gap)
+	var cutoff := now() - ticks(_booked_gap())
 	for id in _entries.keys():
 		var entry: Dictionary = _entries[id]
 		if entry.tick < cutoff or (not entry.loose and not is_instance_valid(entry.unit)):
