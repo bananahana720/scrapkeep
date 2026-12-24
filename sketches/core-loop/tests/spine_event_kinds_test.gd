@@ -8,6 +8,13 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 # without a colour, shape, sound and wording.
 
 
+# Silent on purpose: each of these makes its own sound or takes sound away.
+const SILENT := {
+	"boss_spoke": "the caller's bubble speaks the line in its own voice (moss_bubble.gd)",
+	"quiet_scene": "it takes music and room tone away for a scene (audio.gd set_stillness)",
+}
+
+
 func _initialize() -> void:
 	var failures := 0
 	var names := GameEvents.signal_names()
@@ -24,7 +31,7 @@ func _initialize() -> void:
 		ok = ok and row.get("group", "") in EventKinds.GROUPS
 		ok = ok and row.get("shape", "") in EventKinds.SHAPES
 		ok = ok and row.get("color") is Color
-		ok = ok and String(row.get("sound", "")) != ""
+		ok = ok and (String(row.get("sound", "")) == "") == SILENT.has(kind)
 		ok = ok and int(row.get("priority", -1)) >= 0 and int(row.get("priority", -1)) <= 3
 		if not ok:
 			malformed.append(kind)
