@@ -1168,8 +1168,7 @@ func _read_grammar(delta := 0.0) -> void:
 	if intent.harpoon_pressed and _charging():
 		intent.harpoon_pressed = false
 		intent.cancel_pressed = true
-		kit.harpoon_buffer = 0.0
-		kit.harpoon_buffer_reason = ""
+		kit.forget_press()
 		snap_slots("cancel")
 	if not _frozen and kit.on(Augments.GRAPPLE) and intent.harpoon_released and kit.hooked:
 		_fling()
@@ -1177,10 +1176,10 @@ func _read_grammar(delta := 0.0) -> void:
 		release_grapple()
 	_read_ctrl(delta)
 	if _frozen or not kit.on(Augments.GRAPPLE):
-		kit.harpoon_buffer = 0.0
-		kit.harpoon_buffer_reason = ""
+		kit.forget_press()
 		return
 	_step_harpoon_buffer(delta)
+	step_empty_throw(delta)
 	if intent.harpoon_pressed and not kit.hooked:
 		_press_harpoon()
 	if tree.knob("winch_mount") and kit.hooked and kit.winching and not kit.mounted \
@@ -1233,7 +1232,7 @@ func verb_ready(verb: String) -> bool:
 	match verb:
 		"harpoon":
 			return not _frozen and kit.on(Augments.GRAPPLE) and not kit.hooked and not _charging() \
-					and not kit.mounted and _harpoon_refusal() == "" and chain.miss_left <= 0.0
+					and not kit.mounted and _harpoon_refusal() == ""
 		"interact":
 			if _frozen or kit.mounted:
 				return false
@@ -1277,15 +1276,16 @@ func _harpoon_refusal() -> String:
 func _harpoon_wait() -> float:
 	if kit.mounted:
 		return INF
-	return maxf(kit.rewind_left, chain.miss_left)
+	return kit.rewind_left
 
 
-func _emit_harpoon_refusal() -> void:
-	if chain.miss_left > 0.0:
-		_fail("harpoon", "cooldown")
-		return
+func _refuse_harpoon() -> void:
 	var reason := _harpoon_refusal()
 	if reason == "":
+		return
+	if reason == "no_aim" and not kit.hooked and not kit.mounted and not storming():
+		Harpoon.throw_empty(kit, tuning, get_world_3d().direct_space_state, ball_position(), intent.harpoon_held)
+		events.hook_thrown_empty.emit()
 		return
 	if not kit.hooked:
 		_emit_line("dry_fire", null, ball_position(), "", DRY_FIRE_HOLD)
@@ -1294,31 +1294,49 @@ func _emit_harpoon_refusal() -> void:
 	_fail("harpoon", reason)
 
 
+func _hook_aimed() -> void:
+	kit.forget_press()
+	grapple_to(kit.aim["point"], kit.aim["normal"], kit.aim.get("body"))
+
+
 func _try_buffered_harpoon() -> bool:
 	if kit.harpoon_buffer <= 0.0 or _frozen or kit.hooked or not kit.on(Augments.GRAPPLE) or _charging():
 		return false
-	if chain.miss_left > 0.0 or _harpoon_refusal() != "":
+	if _harpoon_refusal() != "":
 		return false
-	kit.harpoon_buffer = 0.0
-	kit.harpoon_buffer_reason = ""
-	grapple_to(kit.aim["point"], kit.aim["normal"], kit.aim.get("body"))
+	_hook_aimed()
 	return true
 
 
 func _step_harpoon_buffer(delta: float) -> void:
 	if intent.harpoon_released or intent.cancel_pressed or kit.hooked or _charging():
 		kit.harpoon_buffer = 0.0
-		kit.harpoon_buffer_reason = ""
 		return
 	if kit.harpoon_buffer <= 0.0:
 		return
 	if _try_buffered_harpoon():
 		return
 	kit.harpoon_buffer = maxf(0.0, kit.harpoon_buffer - delta)
-	if kit.harpoon_buffer <= 0.0:
-		kit.harpoon_buffer_reason = ""
-		if not intent.harpoon_pressed:
-			_emit_harpoon_refusal()
+	if kit.harpoon_buffer <= 0.0 and not intent.harpoon_pressed:
+		_refuse_harpoon()
+
+
+# An empty throw flies out and comes home. Only once it is home it counts as empty and is heard.
+func step_empty_throw(delta: float) -> void:
+	if kit.empty_age < 0.0:
+		return
+	if intent.cancel_pressed or kit.hooked or kit.mounted or _charging():
+		kit.forget_press()
+		return
+	kit.empty_held = kit.empty_held and intent.harpoon_held and not intent.harpoon_released
+	kit.empty_age += delta
+	if kit.empty_age >= Tuning.HOOK_TAP_S and _harpoon_refusal() == "" and Harpoon.empty_takes(kit, ball_position()):
+		_hook_aimed()
+	elif kit.empty_age >= Tuning.EMPTY_THROW_S - 0.0001:
+		kit.forget_press()
+		_emit_line("dry_fire", null, ball_position(), "home", DRY_FIRE_HOLD)
+		_publish_chain(chain.dry_fire(), null, ball_position())
+		_fail("harpoon", "no_aim")
 
 
 # A quick turn can pass another target between the last picture and the press. The player meant the one they saw.
@@ -1330,17 +1348,14 @@ func _aim_as_shown() -> void:
 
 func _press_harpoon() -> void:
 	_aim_as_shown()
-	if chain.miss_left <= 0.0 and _harpoon_refusal() == "":
-		kit.harpoon_buffer = 0.0
-		kit.harpoon_buffer_reason = ""
-		grapple_to(kit.aim["point"], kit.aim["normal"], kit.aim.get("body"))
+	if _harpoon_refusal() == "":
+		_hook_aimed()
 		return
 	var wait := _harpoon_wait()
 	if wait > 0.0 and wait <= Tuning.ACTION_BUFFER_S + 0.0001:
 		kit.harpoon_buffer = Tuning.ACTION_BUFFER_S
-		kit.harpoon_buffer_reason = "cooldown" if chain.miss_left > 0.0 else "rewinding"
 		return
-	_emit_harpoon_refusal()
+	_refuse_harpoon()
 
 
 func _haul_refusal() -> String:

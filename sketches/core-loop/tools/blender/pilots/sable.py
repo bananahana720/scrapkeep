@@ -11,6 +11,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import bmesh
 import bpy
 import numpy as np
 
@@ -35,21 +36,23 @@ def say(*a):
 
 # ---------------------------------------------------------------- the solid shapes
 
-EYE, EYE_R = (0.080, 0.112, 0.214), 0.045
-EYE_TURN = rot(z=-14, y=0) @ rot(x=2)
+EYE, EYE_R = (0.084, 0.099, 0.214), 0.056
+EYE_TURN = rot(z=-8, y=0) @ rot(x=2)
 
 
 def head_clay():
     c = Clay()
-    c.add(egg((0, -0.01, 0.225), (0.160, 0.172, 0.148)))
+    c.add(egg((0, -0.01, 0.222), (0.146, 0.168, 0.136)))
     c.add(egg((0.095, 0.030, 0.150), (0.080, 0.112, 0.080)), 0.06)
-    c.add(egg((0.146, -0.030, 0.122), (0.058, 0.078, 0.090), rot(y=-16)), 0.05)
+    c.add(egg((0.126, -0.010, 0.124), (0.054, 0.076, 0.084), rot(y=-16)), 0.05)
     c.add(limb((0, 0.10, 0.158), (0, 0.325, 0.122), 0.074, 0.033), 0.07, "muzzle")
     c.add(limb((0, 0.09, 0.235), (0, 0.310, 0.148), 0.036, 0.019), 0.045, "muzzle")
     c.add(egg((0.025, 0.290, 0.112), (0.027, 0.050, 0.026)), 0.02, "muzzle")
-    c.add(limb((0.032, 0.142, 0.262), (0.125, 0.092, 0.290), 0.024, 0.018), 0.03)
+    # A low edge over the eye, the hair of the brow lies on it as a strip of its own; the cheek comes up to the lower lid: nothing of the eyeball bulges between.
+    c.add(path([(0.034, 0.158, 0.251), (0.084, 0.143, 0.263), (0.128, 0.108, 0.269)], [0.012, 0.0105, 0.004]), 0.022)
+    c.add(path([(0.040, 0.158, 0.186), (0.084, 0.160, 0.178), (0.132, 0.114, 0.186)], [0.015, 0.018, 0.017]), 0.018)
     c.add(limb((0, -0.045, 0.10), (0, -0.03, -0.05), 0.105, 0.115), 0.06, "neck")
-    c.cut(egg(EYE, (0.047, 0.047, 0.043)), 0.016)
+    c.cut(egg(EYE, (0.0575, 0.0575, 0.0575)), 0.004)
     return c
 
 
@@ -102,7 +105,7 @@ def glove_clay():
 def ear(side):
     """A cupped leaf: a black back, a pale inside, a rolled rim."""
     s = side
-    base, tip = v3((0.098, -0.012, 0.318)), v3((0.172, -0.045, 0.588))
+    base, tip = v3((0.088, -0.018, 0.292)), v3((0.203, -0.050, 0.518))
     up = tip - base
     up = up / np.linalg.norm(up)
     look = v3((0.40, 0.90, 0.10))
@@ -113,7 +116,7 @@ def ear(side):
     back, front = [], []
     for i in range(rows):
         v = i / (rows - 1)
-        half = 0.074 * (1 - v ** 2.1) ** 0.80 * (0.90 + 0.35 * math.sin(math.pi * min(1, v * 1.3))) + 0.0015
+        half = 0.064 * (1 - v) ** 0.72 * (1 + 0.42 * math.sin(math.pi * min(1, v * 1.4))) + 0.0015
         bow = 0.018 * math.sin(math.pi * v)
         mid = base + (tip - base) * v - look * bow
         for j in range(cols):
@@ -142,13 +145,14 @@ def ear(side):
     ob = body.obj("ear", pts, f)
     body.outward(ob)
     inside = ob.data.attributes.new("inside", "FLOAT", "POINT")
-    inside.data.foreach_set("value", np.array([0.0] * n + [1.0] * n, F))
+    inside.data.foreach_set("value", np.concatenate([np.zeros(n, F), [
+        float((1 - ramp(np.array([abs(j / (cols - 1) * 2 - 1)]), 0.45, 0.75)[0]) * (1 - ramp(np.array([i / (rows - 1)]), 0.58, 0.70)[0])) for i in range(rows) for j in range(cols)]]))
     return ob
 
 
-TAIL = [(0.0, -0.13, -0.335), (-0.10, -0.27, -0.375), (-0.27, -0.36, -0.345), (-0.43, -0.37, -0.215), (-0.515, -0.32, -0.035),
-        (-0.530, -0.27, 0.125), (-0.490, -0.24, 0.245)]
-TAIL_R = [0.040, 0.066, 0.092, 0.106, 0.100, 0.070, 0.014]
+TAIL = [(-0.02, -0.14, -0.290), (-0.18, -0.25, -0.265), (-0.34, -0.315, -0.175), (-0.490, -0.300, -0.050), (-0.550, -0.260, 0.095),
+        (-0.570, -0.225, 0.225), (-0.580, -0.190, 0.335), (-0.600, -0.160, 0.430)]
+TAIL_R = [0.050, 0.078, 0.108, 0.124, 0.122, 0.107, 0.082, 0.010]
 
 
 def tail_mesh():
@@ -176,20 +180,32 @@ def collar_mesh():
 
 # ---------------------------------------------------------------- building
 
+# The edge of the upper lid open, shut and squinting: degrees above the eye's middle, from the nose outward.
+LID_EDGES = [lambda u, up=up, bow=bow, slant=slant: up + bow * (1 - abs(u) ** 2.2) + slant * u for up, bow, slant in ((2, 28, 12), (-3, -8, 7), (0, 12, 8))]
+
+
+LOW_EDGE = lambda u: -3 - 9 * (1 - abs(u) ** 2.2) + 7 * u
+LID_TURN = EYE_TURN @ rot(y=-13)
+
+
+def lid_angles(q):
+    """Where on the eyeball a point of the right half lies: u from the nose (-1) outward (1), and degrees above the middle."""
+    d = (q - v3(EYE)) @ np.asarray(LID_TURN, F)
+    d = d / np.maximum(length(d), 1e-6)[:, None]
+    return np.clip(np.degrees(np.arctan2(d[:, 0], d[:, 1])) / 82, -1, 1), np.degrees(np.arcsin(np.clip(d[:, 2], -1, 1)))
+
+
 def lids(side):
     """Upper and lower lid with their open and shut places: (mesh, shut offsets, squint offsets)."""
     s = side
-    turn = EYE_TURN @ rot(y=-13)
+    turn = LID_TURN
     at = v3(EYE)
     arch = lambda u: 1 - abs(u) ** 2.2
-    outer = 118
-    open_up = lambda u: -4 + 25 * arch(u) + 4 * u
-    open_low = lambda u: -4 - 21 * arch(u) + 4 * u
-    shut = lambda u: -4 - 12 * arch(u) + 5 * u
-    half_up, half_low = (lambda u: -4 + 8 * arch(u) + 5 * u), (lambda u: -4 - 9 * arch(u) + 5 * u)
-    grow = lambda t: EYE_R + 0.0022 + 0.0035 * math.sin(min(t * 3, 1) * math.pi * 0.5) + 0.004 * t
+    open_up, shut, half_up = LID_EDGES
+    half_low = lambda u: -2 - 5 * arch(u) + 6 * u
+    grow = lambda t: EYE_R + 0.0015  # thinner than the socket, so that brow and cheek hide what is not the edge
     obs, shuts, squints = [], [], []
-    for edge, closed, half, far in ((open_up, shut, half_up, 84), (open_low, lambda u: shut(u) - 1.0, half_low, -72)):
+    for edge, closed, half, far in ((open_up, shut, half_up, 84), (LOW_EDGE, lambda u: shut(u) - 1.0, half_low, -72)):
         made = []
         for e in (edge, closed, half):
             v, f = body.ball_patch("lid", at, grow, turn, 82, e, lambda u: far, cols=15, rows=7)
@@ -208,13 +224,69 @@ def lids(side):
     return obs, shuts, squints
 
 
+def lash(side):
+    """One clean dark edge on the upper lid, with the lid's own shut and squint offsets."""
+    s, at, turn = side, v3(EYE), LID_TURN
+    arch = lambda u: 1 - abs(u) ** 2.2
+    made = []
+    for edge in LID_EDGES:
+        line = body.ball_patch("lash", at, EYE_R + 0.0028, turn, 80, edge, edge, cols=19, rows=2)[0][:19]
+        ob = body.tube("lash", line, [0.0012 + 0.0030 * arch(u) ** 0.6 for u in np.linspace(-1, 1, 19)], 7)
+        made.append(clay.points(ob.data) * v3((s, 1, 1)))
+        if len(made) == 1:
+            kept = ob
+        else:
+            bpy.data.objects.remove(ob)
+    put(kept.data, made[0])
+    return body.outward(kept), made[1] - made[0], made[2] - made[0]
+
+
+# The height of each brow at the nose, over the middle of the eye and outside, for every face: (right, left).
+BROWS = {"rest": ((0.2550, 0.2655, 0.2615), (0.2630, 0.2850, 0.2790)),
+         "blink": ((0.2530, 0.2625, 0.2585), (0.2610, 0.2820, 0.2760)),
+         "wince_squint": ((0.2480, 0.2580, 0.2570), (0.2490, 0.2620, 0.2630)),
+         "cheer_grin": ((0.2590, 0.2740, 0.2690), (0.2680, 0.2910, 0.2840)),
+         "brace_grimace": ((0.2400, 0.2600, 0.2760), (0.2400, 0.2600, 0.2760)),
+         "shout_open": ((0.2650, 0.2790, 0.2740), (0.2690, 0.2900, 0.2840)),
+         "species_quirk": ((0.2530, 0.2625, 0.2595), (0.2660, 0.2900, 0.2830))}
+
+
+def brow_strip(side, heights):
+    """A tapering strip of dark hair flat on the forehead. Every face has its own places, all laid on the same skull."""
+    cols, t = 17, np.linspace(0, 1, 17)
+    bend = np.polyfit((0.0, 0.55, 1.0), heights, 2)
+    x, z, slope = 0.031 + 0.092 * t, np.polyval(bend, t), np.polyval(np.polyder(bend), t) / 0.092
+    half = 0.0080 * (1 - 0.88 * t ** 2.0) * np.sqrt(np.clip(t / 0.09 + 0.25, 0, 1))
+    across = np.stack([-slope, np.ones(cols)], 1) / np.sqrt(1 + slope ** 2)[:, None]
+    rows, deep = [], np.arange(0.24, -0.06, -0.001)
+    for a, h in ((-1.0, -0.0010), (-0.72, 0.0056), (0.0, 0.0076), (0.72, 0.0056), (1.0, -0.0010)):
+        px, pz = x + across[:, 0] * a * half, z + across[:, 1] * a * half
+        ask = np.stack([np.repeat(px, len(deep)), np.tile(deep, cols), np.repeat(pz, len(deep))], 1).astype(F)
+        y = deep[np.argmax(HEAD.dist(ask).reshape(cols, -1) < 0, 1)]
+        soft = np.polyval(np.polyfit(t, y, 3), t)  # it bridges the hollow over the eye and never dips into it
+        at = np.stack([px, np.maximum(y, soft), pz], 1).astype(F)
+        rows.append(at + HEAD.grad(at, 0.006)[0] * h)
+    pts = np.stack(rows, 1).reshape(-1, 3)
+    pts[:, 0] *= side
+    return pts, body.net((cols, 5))
+
+
+def brow_hair(side):
+    k = 0 if side > 0 else 1
+    pts, faces = brow_strip(side, BROWS["rest"][k])
+    ob = body.obj("brow", pts, faces)
+    if np.mean([f.normal[1] for f in ob.data.polygons]) < 0:
+        ob.data.flip_normals()
+    return ob, {face: brow_strip(side, BROWS[face][k])[0] - pts for face in FACES}
+
+
 def eyeball(side):
     at = v3((EYE[0] * side, EYE[1], EYE[2]))
     turn = EYE_TURN if side > 0 else np.diag(v3((-1, 1, 1))) @ EYE_TURN @ np.diag(v3((-1, 1, 1)))
     rows, uv = [], []
     rings, sides = 11, 26
     for i in range(rings):
-        a = math.radians(100) * i / (rings - 1)
+        a = math.radians(82) * i / (rings - 1)
         for k in range(sides):
             b = math.tau * k / sides
             d = v3((math.sin(a) * math.cos(b), math.cos(a), math.sin(a) * math.sin(b)))
@@ -274,6 +346,8 @@ if SEW == "trousers":
     sys.exit(0)
 RIG = body.Rig(OLD)
 AT = RIG.at
+RIG.add("neckwear", "spine_02", (0.0, 0.12, -0.05))
+WORN = {"goggles": "WornGoggles", "neckwear": "WornTags"}  # parts of their own, each on its own bone
 J_PIVOT = v3((0, 0.045, 0.105))
 
 LEFT_RIGHT = lambda k, side: k + (".R" if side > 0 else ".L")
@@ -304,37 +378,33 @@ def jacket_weights(p):
     return w
 
 
-# material numbers of the clothes and hard parts
-CANVAS, WOOLSHOW, STRAP, GLOVE, TROUSER, BOOT, SOLE, BRASS, STEEL, SKIN, NOSE, LINER, PATCH, TONGUE = range(1, 15)
+MUZZLE = 0.62
+HEAD_SIZE = 1.60  # the face has to read from behind the ball at 12 m
 
-LID, LOCK = 6, 7  # among the furred parts: 1 head, 2 jaw, 3 ears, 4 tail, 5 wool
+# material numbers of the clothes and hard parts
+CANVAS, WOOLSHOW, STRAP, GLOVE, TROUSER, BOOT, SOLE, BRASS, STEEL, SKIN, NOSE, LINER, PATCH, TONGUE, TOOTH = range(1, 16)
+
+LID, LOCK, BROW = 6, 7, 8  # among the furred parts: 1 head, 2 jaw, 3 ears, 4 tail, 5 wool
 fur, gear, eyes, glass = [], [], [], []
 
 
-def keep(kind, ob, weights, part=0, moves=None):
+def keep(kind, ob, weights, part=0, moves=None, lid=False):
     RIG.bind(ob, weights)
     if part:
         body.tag(ob, part)
+    body.tag(ob, next((i + 1 for i, bone in enumerate(WORN) if bone in weights), 0), "worn")
     p = clay.points(ob.data)
     for k in FACES:
         d = moves[k](p) if moves and k in moves else np.zeros_like(p)
         a = ob.data.attributes.new("m_" + k, "FLOAT_VECTOR", "POINT")
         a.data.foreach_set("vector", np.asarray(d, F).ravel())
     a = ob.data.attributes.new("lid", "FLOAT", "POINT")
-    a.data.foreach_set("value", np.full(len(p), float(part == LID and kind is fur), F))
+    a.data.foreach_set("value", np.full(len(p), float(lid), F))
     kind.append(ob)
     return ob
 
 
-# Face moves on the skull: cheeks lift, brows drop, lips curl. All offsets in metres.
-def brow(p, lift, inner):
-    s = np.sign(p[:, 0]) * 1.0
-    q = np.stack([np.abs(p[:, 0]), p[:, 1], p[:, 2]], 1)
-    out = np.zeros_like(p)
-    out[:, 2] = near(q, (0.095, 0.115, 0.290), 0.075, 0.8) * lift + near(q, (0.040, 0.145, 0.262), 0.055, 0.8) * inner
-    return out
-
-
+# Face moves on the skull: cheeks lift, lips curl. The brows move by themselves. All offsets in metres.
 def lips(p, back, up):
     q = np.stack([np.abs(p[:, 0]), p[:, 1], p[:, 2]], 1)
     k = near(q, (0.052, 0.200, 0.100), 0.075, 0.85)
@@ -352,19 +422,26 @@ def cheeks(p, up):
     return out
 
 
-def one_brow(p):
+def smile_at(p):
+    """At rest the mouth is shut and its corners are up, the right one a little more."""
+    return (lips(p, 0.012, 0.027) + cheeks(p, 0.008)) * (0.70 + 0.35 * ramp(p[:, 0], -0.03, 0.03))[:, None] + smirk(p, 0.007)
+
+
+def smirk(p, up):
+    """The front of the right lip goes up and out."""
+    k = near(p, (0.040, 0.280, 0.096), 0.085, 0.95) * ramp(p[:, 0], 0.000, 0.034)
     out = np.zeros_like(p)
-    out[:, 2] = near(p, (0.095, 0.115, 0.290), 0.080, 0.8) * 0.016 - near(p, (-0.085, 0.120, 0.285), 0.075, 0.8) * 0.006
-    return out + lips(p, 0.006, 0.010) * (p[:, 0] > 0)[:, None]
+    out[:, 0], out[:, 2] = k * up * 0.15, k * up
+    return out
 
 
 FACE = {
-    "blink": lambda p: brow(p, -0.004, -0.003),
-    "wince_squint": lambda p: brow(p, -0.012, -0.012) + cheeks(p, 0.012),
-    "cheer_grin": lambda p: lips(p, 0.014, 0.016) + cheeks(p, 0.010) + brow(p, 0.006, 0.0),
-    "brace_grimace": lambda p: lips(p, 0.010, 0.012) + brow(p, -0.010, -0.014),
-    "shout_open": lambda p: brow(p, 0.012, 0.006) + lips(p, 0.004, 0.008),
-    "species_quirk": one_brow,
+    "blink": lambda p: np.zeros_like(p),
+    "wince_squint": lambda p: cheeks(p, 0.012),
+    "cheer_grin": lambda p: lips(p, 0.005, 0.010) + smirk(p, 0.028) + cheeks(p, 0.010),
+    "brace_grimace": lambda p: lips(p, 0.010, 0.012),
+    "shout_open": lambda p: lips(p, 0.004, 0.008),
+    "species_quirk": lambda p: smirk(p, 0.008),
 }
 
 
@@ -372,7 +449,7 @@ def jaw_move(deg):
     return lambda p: body.turn_about(p, J_PIVOT, (1, 0, 0), -deg, ramp(p[:, 1], 0.03, 0.11))
 
 
-JAWS = {"shout_open": jaw_move(24), "cheer_grin": jaw_move(6), "brace_grimace": jaw_move(3)}
+JAWS = {"shout_open": jaw_move(24), "cheer_grin": jaw_move(2.5), "brace_grimace": jaw_move(3)}
 
 say("solids")
 head = HEAD.mesh("head", (-0.24, -0.23, -0.10), (0.24, 0.40, 0.42), 0.0045, 2300)
@@ -393,7 +470,7 @@ def lock(root, way, long_, wide, bend, weights):
     """A pointed lock of hair: a flat tapering body that carries short fur of its own."""
     way = v3(way) / np.linalg.norm(way)
     line = np.array([v3(root) + way * long_ * t + v3(bend) * long_ * t * t for t in (-0.12, 0.18, 0.48, 0.76, 1.0)], F)
-    ob = body.tube("lock", line, [wide * k for k in (0.70, 1.0, 0.92, 0.62, 0.05)], 6, flat=0.30)
+    ob = body.tube("lock", line, [wide * k for k in (0.70, 1.0, 0.78, 0.42, 0.03)], 6, flat=0.34)
     run_ = np.gradient(line, axis=0)
     a = ob.data.attributes.new("way", "FLOAT_VECTOR", "POINT")
     a.data.foreach_set("vector", np.repeat(run_ / length(run_)[:, None], 6, 0).astype(F).ravel())
@@ -402,26 +479,28 @@ def lock(root, way, long_, wide, bend, weights):
 
 dice = np.random.default_rng(11)
 for s in (1, -1):
-    # the ruff: three rows from under the ear down to the jaw, the hind row longest
-    for row, (reach, y) in enumerate(((0.048, 0.020), (0.060, -0.022), (0.068, -0.066))):
-        for i in range(9):
-            t = (i + 0.5 * (row % 2)) / 8.5
-            want = v3((s * 0.24, y - 0.012 * t, 0.232 - 0.185 * t))[None]
+    # the ruff: a few broad points a side, so the cheek has one clear jagged edge
+    for reach, y, top, count in ((0.080, 0.020, 0.196, 4),):
+        for i in range(count):
+            t = (i + 0.35) / count
+            want = v3((s * 0.24, y - 0.020 * t, top - 0.165 * t))[None]
             for _ in range(10):
                 n, slope = HEAD.grad(want)
                 want = want - n * np.clip(HEAD.dist(want) / np.maximum(slope, 0.3), -0.05, 0.05)[:, None]
             j = dice.uniform(-1, 1, 3)
-            lock(want[0] - n[0] * 0.004, v3((s * (0.62 + 0.12 * j[0]), -0.72, -0.10 - 0.62 * t + 0.10 * j[1])), reach * (1 + 0.18 * j[2]) * (1.0 - 0.35 * abs(t - 0.55)), 0.027,
-                 (s * -0.10, -0.12, -0.22), {"head": 1.0})
-    # pale hair standing in the mouth of the ear
-    for i in range(9):
-        t = i / 8
-        j = dice.uniform(-1, 1, 3)
-        root = v3((s * (0.082 + 0.064 * t), 0.012 + 0.012 * math.sin(math.pi * t), 0.338 + 0.022 * math.sin(math.pi * t)))
-        lock(root, v3((s * (0.16 + 0.30 * (t - 0.35)) + 0.05 * j[0], 0.12, 1.0)), 0.092 + 0.045 * math.sin(math.pi * t) + 0.012 * j[1], 0.019, (s * 0.10, 0.06, 0.0), {LEFT_RIGHT("ear", s): 1.0})
-    # and longer tips on the brow line in front of it
-    for i in range(4):
-        lock(v3((s * (0.060 + 0.022 * i), 0.060 - 0.012 * i, 0.345 - 0.004 * i)), v3((s * 0.35, -0.60, 0.75)), 0.045, 0.010, (0, -0.2, -0.1), {"head": 1.0})
+            lock(want[0] - n[0] * 0.022, v3((s * (0.80 + 0.22 * j[0]), -0.62 + 0.18 * j[2], 0.10 - 0.95 * t + 0.16 * j[1])),
+                 reach * (1 + 0.22 * j[2]) * (1.0 - 0.45 * abs(t - 0.45)), 0.050 + 0.004 * j[0], (s * -0.16, -0.18, -0.30), {"head": 1.0})
+# the nape: tufts that fall over the collar, so the back of the head ends in hair
+for x in (-0.115, -0.045, 0.030, 0.105):
+    want = v3((x, -0.24, 0.105))[None]
+    for _ in range(10):
+        n, slope = HEAD.grad(want)
+        want = want - n * np.clip(HEAD.dist(want) / np.maximum(slope, 0.3), -0.05, 0.05)[:, None]
+    j = dice.uniform(-1, 1, 2)
+    lock(want[0] - n[0] * 0.018, v3((x * 1.6, -0.42, -1.0)), 0.075 * (1 + 0.2 * j[0]), 0.044, (0.1 * j[1], 0.10, 0.0), {"head": 1.0})
+# a cowlick that will not lie down
+for x, y, tall, tip_ in ((-0.030, -0.045, 0.085, (-0.35, -0.55)), (0.004, -0.030, 0.115, (0.10, -0.60)), (0.034, -0.050, 0.080, (0.55, -0.50))):
+    lock((x, y, 0.340), (tip_[0] * 0.5, tip_[1] * 0.4, 1.0), tall, 0.034, (tip_[0] * 0.4, tip_[1] * 0.5, -0.10), {"head": 1.0})
 collar, COLLAR_LINE = collar_mesh()
 keep(fur, collar, {"spine_02": 1.0}, 5)
 say("fur bodies")
@@ -465,7 +544,7 @@ def torso_weights(ob):
 
 
 for line in STRAPS:
-    st = body.strap("strap", JACKET, line, 0.034, 0.0105)
+    st = body.strap("strap", JACKET, line, 0.046, 0.0120)
     keep(gear, st, torso_weights(st), STRAP)
 chest = body.strap("chest", JACKET, [(-0.108, 0.13, -0.145), (-0.05, 0.16, -0.155), (0.05, 0.16, -0.155), (0.108, 0.13, -0.145)], 0.026, 0.006)
 keep(gear, chest, torso_weights(chest), STRAP)
@@ -514,14 +593,15 @@ for s in (1, -1):
         block(q + n * 0.010 + v3((0, 0, 0.020)), (0.026, 0.043, 0.018), 0.008, body.frame(n)[:, [2, 0, 1]]), 0.003)
     keep(gear, pouch.mesh("pouch", q - 0.07, q + 0.07, 0.004, 220), {"pelvis": 0.7, "spine_01": 0.3}, STRAP)
 
+TAGS = {"neckwear": 1.0}
 # Two shift tags on one cord. Hers is square-cut and bright; the older one behind it is worn smooth.
 cord = [on_jacket((s * x, y, z), 0.004)[0] for s, x, y, z in ((1, 0.085, 0.12, -0.045), (1, 0.050, 0.15, -0.090), (1, 0.018, 0.16, -0.118))]
 cord += [q * v3((-1, 1, 1)) for q in cord[::-1]]
-keep(gear, body.tube("cord", body.curve(cord, 3), [0.0028] * (3 * (len(cord) - 1) + 1), 6), SPINE, LINER)
+keep(gear, body.tube("cord", body.curve(cord, 3), [0.0028] * (3 * (len(cord) - 1) + 1), 6), TAGS, LINER)
 for x, z, r_, thick, part, lean in ((-0.013, -0.142, 0.0200, 0.0030, STEEL, -9), (0.011, -0.138, 0.0215, 0.0036, BRASS, 7)):
     q, n = on_jacket((x, 0.17, z), 0.007 if part == STEEL else 0.0115)
     keep(gear, body.lathe("tag", q, n, [(0.0, 0.0), (r_ * 0.93, 0.0), (r_, thick * 0.3), (r_, thick * 0.7), (r_ * 0.93, thick), (r_ * 0.80, thick), (r_ * 0.76, thick * 0.72), (0.0, thick * 0.72)],
-                          26 if part == STEEL else 8), SPINE, part)
+                          26 if part == STEEL else 8), TAGS, part)
 
 # goggles, pushed up on the brow
 GOG = {"goggles": 1.0}
@@ -530,7 +610,7 @@ gway = v3((0.10, 0.80, 0.62))
 for s in (1, -1):
     w = v3((gway[0] * s, gway[1], gway[2]))
     w /= np.linalg.norm(w)
-    c = v3((s * 0.068, 0.112, 0.343))
+    c = v3((s * 0.068, 0.098, 0.350))
     keep(gear, body.lathe("cup", c - w * 0.030, w, [(r_ * G, h * G) for r_, h in ((0.036, 0.0), (0.055, 0.004), (0.058, 0.020), (0.055, 0.026))], 26), GOG, STRAP)
     keep(gear, body.lathe("rim", c - w * 0.006, w, [(r_ * G, h * G) for r_, h in ((0.050, 0.0), (0.0575, 0.001), (0.0600, 0.006), (0.0600, 0.018), (0.0570, 0.024), (0.0500, 0.024), (0.0465, 0.020), (0.0465, 0.004))], 28), GOG, BRASS)
     for k in range(6):
@@ -540,11 +620,35 @@ for s in (1, -1):
     lens = body.lathe("lens", c, w, [(r_ * G, h * G) for r_, h in ((0.0465, 0.010), (0.040, 0.0145), (0.026, 0.0185), (0.012, 0.0200), (0.0005, 0.0203))], 24)
     keep(glass, lens, GOG)
     pit = body.lathe("pit", c, w, [(r_ * G, h * G) for r_, h in ((0.0465, 0.006), (0.030, -0.004), (0.0005, -0.008))], 18)
-    keep(gear, pit, GOG, LINER)
-keep(gear, body.tube("bridge", [(-0.026, 0.146, 0.350), (0, 0.155, 0.354), (0.026, 0.146, 0.350)], [0.0065] * 3, 8), GOG, BRASS)
-band = body.strap("band", HEAD, [(0.118, 0.085, 0.330), (0.158, 0.02, 0.290), (0.150, -0.08, 0.262), (0.085, -0.165, 0.245), (0.0, -0.185, 0.240),
-                                 (-0.085, -0.165, 0.245), (-0.150, -0.08, 0.262), (-0.158, 0.02, 0.290), (-0.118, 0.085, 0.330)], 0.034, 0.016, 5)
-keep(gear, band, {"goggles": 0.5, "head": 0.5}, STRAP)
+    keep(gear, pit, GOG, SKIN)
+keep(gear, body.tube("bridge", [(-0.026, 0.132, 0.357), (0, 0.141, 0.361), (0.026, 0.132, 0.357)], [0.0065] * 3, 8), GOG, BRASS)
+BAND = body.curve([(0.128, 0.060, 0.306), (0.158, 0.02, 0.290), (0.150, -0.08, 0.262), (0.085, -0.165, 0.245), (0.0, -0.185, 0.240),
+                   (-0.085, -0.165, 0.245), (-0.150, -0.08, 0.262), (-0.158, 0.02, 0.290), (-0.128, 0.060, 0.306)], 5)
+for _ in range(6):
+    off, slope = HEAD.grad(BAND)
+    BAND = BAND - off * np.clip(HEAD.dist(BAND) / np.maximum(slope, 0.3), -0.05, 0.05)[:, None]
+off = HEAD.grad(BAND, 0.006)[0]
+sides = []
+for s in (1, -1):
+    w = v3((gway[0] * s, gway[1], gway[2]))
+    w /= np.linalg.norm(w)
+    c = v3((s * 0.068, 0.098, 0.350))
+    out = v3((s, 0, 0)) - w * float(w[0] * s)
+    out = (out - v3((0, 0, 0.35))) / np.linalg.norm(out - v3((0, 0, 0.35)))
+    sides.append((c + out * 0.040 - w * 0.012, out))
+line = body.curve([sides[0][0], *(BAND + off * 0.006)[1::2], sides[1][0]], 3)
+ways = np.gradient(line, axis=0)
+ways /= length(ways)[:, None]
+face_ = np.concatenate([[sides[0][1]], off[1::2], [sides[1][1]]])
+face_ = np.stack([np.interp(np.linspace(0, len(face_) - 1, len(line)), range(len(face_)), face_[:, i]) for i in range(3)], 1)
+face_ -= ways * np.einsum("ij,ij->i", face_, ways)[:, None]
+face_ /= length(face_)[:, None]
+wide = np.cross(face_, ways)
+rows = np.stack([line + wide * a * 0.0165 + face_ * h for a, h in ((-1, -0.007), (-1, 0.004), (-0.84, 0.007), (0.84, 0.007), (1, 0.004), (1, -0.007))], 1).reshape(-1, 3)
+band = body.outward(body.obj("band", rows, body.net((len(line), 6), close_u=True) + [tuple(range(6))[::-1], tuple((len(line) - 1) * 6 + j for j in range(6))]))
+keep(gear, band, GOG, STRAP)
+BAND = line
+buckle((0.0, -0.193, 0.240), (0, -1, 0.15), 0.060, 0.056, GOG, 0.0058)
 
 # nose, lids, mouth, whiskers
 nose = Clay().add(egg((0, 0.348, 0.136), (0.026, 0.022, 0.019))).add(egg((0, 0.352, 0.124), (0.013, 0.015, 0.016)), 0.012).cut(
@@ -552,28 +656,41 @@ nose = Clay().add(egg((0, 0.348, 0.136), (0.026, 0.022, 0.019))).add(egg((0, 0.3
 keep(gear, nose.mesh("nose", (-0.05, 0.30, 0.09), (0.05, 0.39, 0.17), 0.0022, 420), {"snout": 1.0}, NOSE, {k: FACE[k] for k in ("brace_grimace",)})
 for s in (1, -1):
     obs, shuts, squints = lids(s)
-    for ob, shut, sq in zip(obs, shuts, squints):
-        keep(fur, ob, {"head": 1.0}, LID, {"blink": lambda p, d=shut: d, "wince_squint": lambda p, d=sq: d,
-                                              "cheer_grin": lambda p, d=sq: d * 0.45, "brace_grimace": lambda p, d=sq: d * 0.6,
-                                              "species_quirk": lambda p, d=sq, k=s: d * (-0.15 if k > 0 else 0.55)})
-    keep(eyes, eyeball(s), {"head": 1.0})
+    line, line_shut, line_squint = lash(s)
+    for kind, part, ob, shut, sq in (*((fur, LID, *row) for row in zip(obs, shuts, squints)), (gear, LINER, line, line_shut, line_squint)):
+        keep(kind, ob, {"head": 1.0}, part, {"blink": lambda p, d=shut: d, "wince_squint": lambda p, d=sq: d,
+                                             "cheer_grin": lambda p, d=sq: d * 0.45, "brace_grimace": lambda p, d=sq: d * 0.6,
+                                             "species_quirk": lambda p, d=sq, k=s: d * (-0.15 if k < 0 else 0.55)}, lid=True)
+    # Halfway down a lid takes the straight way and would cut through the eyeball: the ball draws in under it.
+    draw_in = lambda by, m=v3((EYE[0] * s, EYE[1], EYE[2])): lambda p: (m - p) * (by / EYE_R)
+    keep(eyes, eyeball(s), {"head": 1.0}, 0, {"blink": draw_in(0.0090), "wince_squint": draw_in(0.0018), "cheer_grin": draw_in(0.0008),
+                                              "brace_grimace": draw_in(0.0011), "species_quirk": draw_in(0.0010)}, lid=True)
+    hair, moved = brow_hair(s)
+    keep(fur, hair, {"head": 1.0}, BROW, {k: (lambda p, d=d: d) for k, d in moved.items()}, lid=0.5)
     for i in range(5):
         root = v3((s * (0.036 + 0.004 * (i % 2)), 0.300 - 0.012 * i, 0.112 + 0.007 * (i % 3)))
         way = v3((s * 1.0, -0.10 - 0.10 * i, 0.10 - 0.10 * (i % 3)))
         way /= np.linalg.norm(way)
         ln = 0.115 + 0.012 * i
-        keep(gear, body.tube("whisker", [root + way * ln * t + v3((0, -0.02, -0.022)) * t * t for t in (0, 0.33, 0.66, 1.0)], [0.0011, 0.0009, 0.0007, 0.0003], 3, cap=False),
-             {"snout": 1.0}, LINER)
-    fang = body.tube("fang", [(s * 0.021, 0.292, 0.104), (s * 0.0215, 0.294, 0.092), (s * 0.021, 0.292, 0.080)], [0.0042, 0.0032, 0.0006], 6)
-    keep(gear, fang, {"head": 1.0}, PATCH)
+        root = root + smile_at(root[None])[0]  # the smile below bends skin; a whisker only moves with its root
+        keep(gear, body.tube("whisker", [root + way * ln * t + v3((0, -0.02, -0.022)) * t * t for t in np.linspace(0, 1, 12)], np.linspace(0.0008, 0.0002, 12), 3, cap=False),
+             {"snout": 1.0}, PATCH, lid=True)
+    fang = body.tube("fang", [(s * 0.021, 0.288, 0.118), (s * 0.0215, 0.290, 0.108), (s * 0.021, 0.288, 0.099)], [0.0042, 0.0032, 0.0006], 6)
+    keep(gear, fang, {"head": 1.0}, TOOTH)
+# One clean tooth on the side that grins. At rest it is up behind the lip.
+# It grows out from behind the lip where the grin has lifted it, so the lip's line runs on in front of it.
+lip_at = clay.points(head.data)
+lip_at = lip_at + smile_at(lip_at) + FACE["cheer_grin"](lip_at)
+lip_at = lip_at[(np.abs(lip_at[:, 0] - 0.032) < 0.008) & (lip_at[:, 1] > 0.285)]
+lip_at = lip_at[np.argmin(lip_at[:, 2])]
+say("lip over the tooth", lip_at.round(4))
+tooth = [v3((0.0300, lip_at[1] - 0.008, lip_at[2] + 0.012)), v3((0.0308, lip_at[1] - 0.005, lip_at[2] - 0.001)), v3((0.0314, lip_at[1] - 0.005, lip_at[2] - 0.0135))]
+hidden = v3((-0.004, -0.014, 0.018))
+keep(gear, body.tube("tooth", [q + hidden for q in tooth], [0.0070, 0.0064, 0.0012], 10), {"head": 1.0}, TOOTH,
+     {"cheer_grin": lambda p: np.tile(-hidden, (len(p), 1))}, lid=True)
 tongue = Clay().add(limb((0, 0.08, 0.108), (0, 0.255, 0.100), 0.030, 0.017, flat=0.35))
 keep(gear, tongue.mesh("tongue", (-0.05, 0.03, 0.07), (0.05, 0.29, 0.14), 0.004, 120), {"jaw": 1.0}, TONGUE, JAWS)
 
-# lineman's spanner in the right hand
-sp = [(0.300, 0.440, -0.030), (0.302, 0.438, 0.060), (0.306, 0.434, 0.160), (0.308, 0.432, 0.215)]
-keep(gear, body.tube("shank", sp, [0.0095, 0.0095, 0.0085, 0.0100], 10, flat=0.6), {"tool.R": 1.0}, STEEL)
-jawring = [(0.308 + 0.026 * math.sin(a), 0.432, 0.243 - 0.026 * math.cos(a)) for a in np.linspace(math.radians(38), math.radians(322), 12)]
-keep(gear, body.tube("jaws", [(x, y, z) for x, y, z in [(q[0], q[1], 0.486 - q[2]) for q in jawring]], [0.0085] + [0.0105] * 10 + [0.0085], 8, flat=0.8), {"tool.R": 1.0}, STEEL)
 say("hard parts")
 
 # ---------------------------------------------------------------- joining, light, paint
@@ -592,15 +709,44 @@ body.unwrap(GEAR, 0.003, 66, "big")
 size = FUR.data.attributes.new("big", "FLOAT", "FACE")
 size.data.foreach_set("value", np.ones(len(FUR.data.polygons), F))
 body.unwrap(FUR, 0.004, 75, "big")
+# The rim of an ear is a strip without width: it takes the paint of the ear's back, or a stray pale line runs round it.
+me, at_rim, owner = FUR.data, clay.points(FUR.data).round(6), {}
+flat = [f for f in me.polygons if f.area < 1e-10]
+thin = {tuple(at_rim[v]) for f in flat for v in f.vertices}
+for f in me.polygons:
+    if f.area >= 1e-10:
+        for l, v in zip(f.loop_indices, f.vertices):
+            k = tuple(at_rim[v])
+            if k in thin and v < owner.get(k, (1 << 30,))[0]:
+                owner[k] = (v, me.uv_layers.active.data[l].uv.copy())
+for f in flat:
+    for l, v in zip(f.loop_indices, f.vertices):
+        me.uv_layers.active.data[l].uv = owner[tuple(at_rim[v])][1]
+say(f"{len(flat)} rim faces")
 say("unwrapped")
 
 fp, fn = clay.points(FUR.data), clay.normals(FUR.data)
 gp, gn = clay.points(GEAR.data), clay.normals(GEAR.data)
-fur_ao = clay.shade([FUR, GEAR], fp, fn, 28, 0.20)
-gear_ao = clay.shade([FUR, GEAR], gp, gn, 28, 0.20)
+# The brows move, so they throw no baked shade: it would stay on the forehead as a crumpled patch when they come down.
+still = FUR.copy()
+still.data = FUR.data.copy()
+hairy = np.empty(len(still.data.polygons), np.int32)
+still.data.attributes["part"].data.foreach_get("value", hairy)
+bm = bmesh.new()
+bm.from_mesh(still.data)
+bm.faces.ensure_lookup_table()
+bmesh.ops.delete(bm, geom=[bm.faces[i] for i in np.flatnonzero(hairy == BROW)], context="FACES")
+bm.to_mesh(still.data)
+bm.free()
+fur_ao = clay.shade([still, GEAR], fp, fn, 28, 0.20)
+gear_ao = clay.shade([still, GEAR], gp, gn, 28, 0.20)
+bpy.data.objects.remove(still)
 say("light")
 
-RED, DEEP, SOOT, WHITE, CREAM, GREY = [srgb(h) for h in ("bb7a48", "8a4c29", "2a211d", "eee6d8", "dcc09a", "a08b76")]
+# A red fox. From behind the coat hangs in the shade and turns dark red there, close to the colour of danger: BACK, a lighter orange, lies on nape, ear backs and tail, so that it looks like the face.
+BACK = srgb("dc6322")
+RED, DEEP, DUSK, SOOT, WHITE, CREAM, GREY = [srgb(h) for h in ("c74f1c", "a83c12", "7c2a10", "2a1d18", "fffcf4", "dcc09a", "b8966c")]
+FACE_WHITE = srgb("fff0d6")  # under the blue sky a pure white turns violet and looks like plastic
 sheet = bake.Sheet(FUR, SIZE, "part")
 p, n = sheet.p, sheet.n
 inside = np.zeros(len(FUR.data.vertices), F)
@@ -608,72 +754,94 @@ FUR.data.attributes["inside"].data.foreach_get("value", inside)
 run = np.zeros(len(FUR.data.vertices), F)
 FUR.data.attributes["run"].data.foreach_get("value", run)
 inside, run, ao = sheet.vertex(inside), sheet.vertex(run), sheet.vertex(fur_ao)
+ao = np.where(sheet.tag == 4, 0.75 + 0.25 * ao, ao)
+ao = np.where(np.isin(sheet.tag, (1, 2)) & (sheet.p[:, 2] < 0.20), 0.45 + 0.55 * ao, ao)  # the cheeks hang in the shade of the head as it is
 q = p.copy()
 q[:, 0] = np.abs(q[:, 0])
 rough_edge = (noise(p, 0.012) - 0.5) * 0.020 + (noise(p, 0.035) - 0.5) * 0.022
 col = np.tile(RED, (len(p), 1)).astype(F)
 ln = np.full(len(p), 0.020, F)
-is_head, is_jaw, is_ear, is_tail, is_wool, is_lid, is_lock = [sheet.tag == k for k in (1, 2, 3, 4, 5, LID, LOCK)]
+is_head, is_jaw, is_ear, is_tail, is_wool, is_lid, is_lock, is_brow = [sheet.tag == k for k in (1, 2, 3, 4, 5, LID, LOCK, BROW)]
 way_of = np.zeros(len(FUR.data.vertices) * 3, F)
 FUR.data.attributes["way"].data.foreach_get("vector", way_of)
 way_of = sheet.vertex(way_of.reshape(-1, 3))
 
 # the mask of a red fox: rust brow and nose bridge, white cheeks and lips, a dark tear line
-mix = lay(col, DEEP, ramp(p[:, 2] + rough_edge, 0.24, 0.34) * 0.45 + near(q, (0, 0.23, 0.20), 0.085, 0.8) * 0.45)
-low = 0.150 + ramp(p[:, 1], 0.12, 0.30) * -0.022 + ramp(q[:, 0], 0.05, 0.15) * 0.020
+mix = lay(col, DEEP, ramp(p[:, 2] + rough_edge, 0.24, 0.34) * ramp(p[:, 1], -0.06, 0.06) * 0.45 + near(q, (0, 0.23, 0.20), 0.085, 0.8) * 0.45)
+mix = lay(mix, BACK, ramp(-p[:, 1] + rough_edge, -0.04, 0.10) * 0.90)
+rough_edge = rough_edge * 0.45  # clean borders: the mask has to read at forty pixels
+low = 0.158 + ramp(p[:, 1], 0.12, 0.30) * -0.018 + ramp(q[:, 0], 0.05, 0.13) * 0.026
 white = ramp(p[:, 2] + rough_edge, low + 0.012, low - 0.012)
-white = np.maximum(white, near(q, (0.112, 0.105, 0.150), 0.050, 0.6))
+white = np.maximum(white, near(q, (0.125, 0.085, 0.140), 0.072, 0.4))
 white *= 1 - ramp(-p[:, 1] + rough_edge, 0.055, 0.085)
-mix = lay(mix, WHITE, white)
-tear = np.minimum(1.0, near(q, (0.050, 0.200, 0.160), 0.032, 0.7) + near(q, (0.055, 0.165, 0.185), 0.024, 0.7))
-mix = lay(mix, SOOT, tear * 0.62)
-mix = lay(mix, WHITE, near(q, (0.050, 0.140, 0.272), 0.030, 0.8) * 0.75)
-rim = near(q, EYE, EYE_R + 0.013, 0.22)
-mix = lay(mix, SOOT, rim * 0.9)
+mix = lay(mix, FACE_WHITE, white)
+lifted = p[:, 0] > 0
+# the mouth on the front of the muzzle: a short line under the nose and a curve to each corner. It ends on the muzzle: on the cheek a dark line looks like a crack
+on_muzzle = ramp(p[:, 1], 0.200, 0.222)
+ends = np.where(lifted, 0.054, 0.048)
+at_mouth = np.interp(q[:, 0], (0.0, 0.016, 0.034, 0.052, 0.068, 0.084, 0.102, 0.118), (0.104, 0.097, 0.101, 0.112, 0.124, 0.137, 0.156, 0.180))
+off_mouth = np.minimum(np.hypot(q[:, 2] - at_mouth, np.maximum(q[:, 0] - ends, 0)), np.hypot(q[:, 0], np.maximum(np.maximum(0.104 - q[:, 2], q[:, 2] - 0.120), 0)))
+thin = 0.0025 * ramp(q[:, 0], 0.03, 0.06)
+mix = lay(mix, SOOT, ramp(off_mouth, 0.0088 - thin, 0.0058 - thin) * on_muzzle * 0.95)
+mix = lay(mix, SOOT, ramp(p[:, 2], 0.095, 0.088) * ramp(p[:, 1], 0.17, 0.20) * 0.5)  # the shadow line under the muzzle
+skin = mix.copy()
+rim = near(q, EYE, EYE_R + 0.008, 0.10)
+mix = lay(mix, SOOT, rim * 0.25)  # the dark edge belongs to the lids: on the socket it looks like a crack above them
 lip = np.abs(JAW.dist(p))
-mix = lay(mix, SOOT, ramp(lip, 0.0052, 0.0025) * (p[:, 1] > 0.09) * 0.95)
-mix = lay(mix, SOOT, ramp(JAW.dist(p), 0.0, -0.004))
+mix = lay(mix, SOOT, ramp(lip, 0.0075, 0.0040) * ramp(p[:, 1], 0.14, 0.17) * ramp(q[:, 0], 0.056, 0.046) * 0.95)
+mix = lay(mix, SOOT, ramp(JAW.dist(p), 0.0, -0.004) * on_muzzle)
 throat = ramp(p[:, 2], 0.07, 0.03)
-mix = lay(mix, WHITE, throat * ramp(p[:, 1], -0.05, 0.02))
+mix = lay(mix, FACE_WHITE, throat * ramp(p[:, 1], -0.05, 0.02))
 col[is_head] = mix[is_head]
 in_ear = is_lock & (p[:, 2] > 0.325) & (p[:, 1] > -0.02) & (q[:, 0] > 0.07) & (way_of[:, 2] > 0.8)
-ruff = lay(np.tile(RED, (len(p), 1)).astype(F), DEEP, noise(p, 0.02) * 0.5)
-ruff = lay(ruff, WHITE, ramp(p[:, 2] + rough_edge, 0.175, 0.135))
+ruff = lay(np.tile(RED, (len(p), 1)).astype(F), BACK, ramp(-p[:, 1], -0.04, 0.10) * 0.90)
+ruff = lay(ruff, FACE_WHITE, ramp(p[:, 2] + rough_edge * 0.5, 0.245, 0.220) * ramp(p[:, 1], -0.15, -0.12) * ramp(q[:, 0], 0.11, 0.14))
 col[is_lock] = ruff[is_lock]
 col[in_ear] = lay(np.tile(WHITE, (len(p), 1)).astype(F), CREAM, noise(p, 0.012) * 0.6)[in_ear]
-ln[is_lock] = 0.013
+ln[is_lock] = 0.034
 L = 0.017 + 0.036 * near(q, (0.155, -0.040, 0.105), 0.120, 0.8) + 0.012 * throat + 0.006 * ramp(-p[:, 1], 0.02, 0.12)
-L *= 1 - 0.72 * ramp(p[:, 1], 0.10, 0.20)
-L *= 1 - near(q, EYE, EYE_R + 0.020, 0.40)
+L *= 1 - (0.50 + 0.30 * ramp(p[:, 1], 0.150, 0.210)) * ramp(p[:, 1], 0.00, 0.09) * ramp(p[:, 2], 0.06, 0.11)
+cheek = near(q, (0.105, 0.105, 0.140), 0.125, 0.85)
+L = np.maximum(L, 0.0138 * cheek)  # fur right up to the eye, long enough to be seen as fur
+L *= 1 - 0.70 * near(q, EYE, EYE_R + 0.007, 0.15)
 L *= 1 - near(q, (0, 0.350, 0.135), 0.045, 0.45)
 L *= ramp(lip, 0.0015, 0.009) * 0.85 + 0.15
 L *= 1 - ramp(JAW.dist(p), 0.0, -0.004)
+from_band = np.full(len(p), 1.0, F)
+for a in BAND:
+    from_band = np.minimum(from_band, length(p - a))
+L *= 0.15 + 0.85 * ramp(from_band, 0.018, 0.034)  # the strap presses the fur down
 ln[is_head] = L[is_head]
+col[is_brow] = SOOT
+ln[is_brow] = 0.006
 
-jawc = lay(np.tile(WHITE, (len(p), 1)).astype(F), SOOT, ramp(HEAD.dist(p), 0.0045, 0.0015))
+jawc = lay(np.tile(FACE_WHITE, (len(p), 1)).astype(F), SOOT, ramp(HEAD.dist(p), 0.0045, 0.0015) * on_muzzle)
 ln[is_jaw] = (0.012 * ramp(HEAD.dist(p), 0.0, 0.010) * (1 - 0.5 * ramp(p[:, 1], 0.12, 0.24)))[is_jaw]
 col[is_jaw] = jawc[is_jaw]
 
-up = ramp(p[:, 2] + rough_edge, 0.36, 0.45)
-back = lay(np.tile(RED, (len(p), 1)).astype(F), SOOT, up)
+up = ramp(p[:, 2] + rough_edge * 0.6, 0.440, 0.454)
+back = lay(lay(np.tile(RED, (len(p), 1)).astype(F), BACK, np.full(len(p), 0.85)), SOOT, up)
 front = lay(np.tile(CREAM, (len(p), 1)).astype(F), WHITE, noise(p, 0.02) * 0.7)
-front = lay(front, SOOT, ramp(p[:, 2], 0.50, 0.57) * 0.85)
-front = lay(front, srgb("b98a74"), ramp(p[:, 2], 0.37, 0.42) * ramp(p[:, 2], 0.52, 0.45) * 0.45)
+front = lay(front, srgb("4a261c"), ramp(p[:, 2], 0.335, 0.385))
 col[is_ear] = (back + (front - back) * inside[:, None])[is_ear]
 ln[is_ear] = ((0.010 + 0.004 * ramp(p[:, 2], 0.40, 0.33)) * (1 - inside) + inside * (0.022 + 0.034 * ramp(p[:, 2], 0.50, 0.37)))[is_ear]
 
-t = lay(np.tile(RED, (len(p), 1)).astype(F), DEEP, noise(p, 0.05) * 0.6)
-t = lay(t, SOOT, ramp(run + rough_edge * 2.0, 0.55, 0.70) * 0.75)
-t = lay(t, WHITE, ramp(run + rough_edge * 2.4, 0.77, 0.81))
+t = lay(np.tile(RED, (len(p), 1)).astype(F), BACK, 0.80 + 0.20 * noise(p, 0.05))
+ridge = ramp(n @ (v3((-0.25, -0.45, 0.86)) / 1.002), 0.30, 0.85)
+t = lay(t, DEEP, ridge * 0.22)
+t = lay(t, WHITE, ramp(run + rough_edge * 1.6, 0.555, 0.585))
 col[is_tail] = t[is_tail]
-ln[is_tail] = (0.020 + 0.040 * ramp(run, 0.05, 0.45))[is_tail]
+ln[is_tail] = (0.018 + 0.028 * ramp(run, 0.05, 0.45))[is_tail]
 
 off_eye = length(q - v3(EYE)) - EYE_R
-lid = lay(np.tile(DEEP, (len(p), 1)).astype(F), SOOT, ramp(off_eye, 0.0068, 0.0052))
+# The lower lid wears the coat behind a narrow dark edge, or it looks like a black wedge. The upper one is coat too: seen when she blinks, not at rest.
+along, high = lid_angles(q)
+lower = (high < (LOW_EDGE(along) + LID_EDGES[0](along)) / 2)[:, None]
+lid = np.where(lower, lay(skin, SOOT, ramp(high, LOW_EDGE(along) - 9, LOW_EDGE(along) - 6)), lay(skin, DUSK, np.full(len(p), 0.35))).astype(F)
 col[is_lid] = lid[is_lid]
-ln[is_lid] = (0.0065 * ramp(off_eye, 0.0052, 0.0075))[is_lid]
+ln[is_lid] = (0.0020 * ramp(off_eye, 0.0056, 0.0074))[is_lid]
 
-wool = lay(np.tile(srgb("efe2c6"), (len(p), 1)).astype(F), srgb("bda67e"), noise(p, 0.022) * 0.8)
+wool = lay(np.tile(srgb("f8eed8"), (len(p), 1)).astype(F), srgb("d8c39a"), noise(p, 0.022) * 0.7)
 col[is_wool] = wool[is_wool]
 ln[is_wool] = 0.016
 
@@ -706,10 +874,15 @@ for k in range(-5, 6):
     streak += noise(p + comb * k * 0.0035, 0.0045) / 11
     broad += noise(p + comb * k * 0.010, 0.013) / 11
 streak = np.where(is_wool, 0.5 + (noise(p, 0.010) - 0.5) * 1.2, (streak - 0.5) * 2.6 + (broad - 0.5) * 1.5 + 0.5)
-col = col * np.clip(0.78 + 0.62 * streak, 0.45, 1.6)[:, None]
+col = col * np.clip(0.95 + 0.14 * streak, 0.86, 1.14)[:, None]
 red = is_head | is_tail
-col = lay(col, col.mean(1)[:, None] * v3((1.30, 1.02, 0.72)), np.clip((streak - 0.55) * 1.1, 0, 0.5) * red)
-col *= (0.62 + 0.38 * ao)[:, None]
+ln[is_head] *= np.clip(1 + (broad - 0.5) * 1.8, 0.65, 1.30)[is_head]  # locks, not a lawn
+col = lay(col, GREY, np.clip((streak - 0.54) * 1.0, 0, 0.08) * is_head * white)  # single hairs in the white, or it looks like plastic
+col = lay(col, col.mean(1)[:, None] * v3((1.30, 1.02, 0.72)), np.clip((streak - 0.60) * 0.4, 0, 0.10) * red)
+# The cream of cheeks, ruff and collar hangs in the shade of the head already. Shaded twice it looks dusty beside the tail tip.
+pale = ramp(col[:, 2], 0.22, 0.45) * (is_head | is_jaw | is_lock | is_wool)
+ao = ao + (1 - ao) * 0.65 * pale
+col *= (0.80 + 0.20 * ao)[:, None]
 flow = np.stack([np.einsum("ij,ij->i", comb, sheet.t) * 0.5 + 0.5, np.einsum("ij,ij->i", comb, sheet.b) * 0.5 + 0.5, np.clip(ln / 0.064, 0, 1), ao], 1)
 stem = STEM
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
@@ -780,6 +953,8 @@ for part_id, colour, worn, wear, gloss in ((STRAP, "4a2c19", "9c6f45", 0.9, 0.50
     col[k], rgh[k] = c[k], r[k]
 k = S(SOLE, LINER)
 col[k], rgh[k] = np.outer(0.6 + 0.6 * grime, srgb("1d1a18"))[k], 0.85
+k = S(SKIN)  # what shows behind the goggles' glass
+col[k], rgh[k] = srgb("58b7a4"), 0.30
 k = S(BRASS)
 c = lay(np.outer(0.75 + 0.5 * grime, srgb("a9803a")), srgb("e0bf78"), edge * 0.8)
 c = lay(c, srgb("4a3a22"), ramp(ao, 0.75, 0.35) * 0.8 + ramp(grime, 0.55, 0.8) * 0.45)
@@ -791,6 +966,8 @@ k = S(NOSE)
 col[k], rgh[k] = np.outer(0.7 + 0.6 * noise(p, 0.004), srgb("1b1516"))[k], (0.30 + 0.22 * noise(p, 0.006))[k]
 k = S(PATCH)
 col[k], rgh[k] = srgb("e8dcc0"), 0.25
+k = S(TOOTH)
+col[k], rgh[k], ao[k] = srgb("fffaf0"), 0.60, 1.0
 k = S(TONGUE)
 col[k], rgh[k] = srgb("a4524c"), 0.35
 col *= (0.45 + 0.55 * ao)[:, None]
@@ -840,24 +1017,41 @@ for ob, name in ((FUR, "fur"), (GEAR, "gear"), (EYES, "eye"), (GLASS, "lens")):
             ob.data.uv_layers.new(name="UVMap")
         else:
             lay_.name = "UVMap"
-PILOT = body.join([GEAR, FUR, EYES, GLASS], "Pilot")
+PILOT, *OFF = body.split(body.join([GEAR, FUR, EYES, GLASS], "Pilot"), "worn", WORN.values())
 co = clay.points(PILOT.data)
 lidded = np.zeros(len(co), F)
 PILOT.data.attributes["lid"].data.foreach_get("value", lidded)
-REST = 1 - 0.8 * lidded
-grin = np.empty(len(co) * 3, F)
-PILOT.data.attributes["m_cheer_grin"].data.foreach_get("vector", grin)
-co = co + grin.reshape(-1, 3) * (0.22 + 0.26 * ramp(co[:, 0], -0.03, 0.03))[:, None] * REST[:, None]
+REST = (lidded == 0).astype(F)  # 1 is a part of the eye, a tooth or a whisker, 0.5 the hair of a brow: both have their own places
+# Lips and jaw move as one. Lids and eyeballs stay round.
+co = co + smile_at(co) * REST[:, None]
+# Both eyes are awake. One brow stays low over its eye, the other goes up: cocky, not angry.
+narrow = np.empty(len(co) * 3, F)
+PILOT.data.attributes["m_wince_squint"].data.foreach_get("vector", narrow)
+narrow = narrow.reshape(-1, 3) * ((lidded == 1) * np.where(co[:, 0] > 0, 0.0, -0.22))[:, None]
+co = co + narrow
+# A cub's muzzle: everything ahead of the eyes stands closer. Hands and spanner are further out to the side.
+face = (np.abs(co[:, 0]) < 0.26) & (co[:, 2] > 0.02)
+co[:, 1] -= np.maximum(co[:, 1] - 0.150, 0) * (1 - MUZZLE) * ramp(co[:, 2], 0.275, 0.235) * face
+# Legs drawn up, so the boots stand on the deck and not in the hull.
+leg = ramp(co[:, 1], 0.18, 0.28) * (np.abs(co[:, 0]) < 0.24) * (co[:, 2] < -0.25)
+shin, boot = np.clip(-0.36 - co[:, 2], 0, 0.14), np.maximum(-0.50 - co[:, 2], 0)
+co[:, 2] += leg * (shin * 0.90 + boot * 0.30)
+co[:, 1] -= leg * np.maximum(co[:, 1] - 0.20, 0) * 0.45
 put(PILOT.data, co)
 PILOT.shape_key_add(name="Basis")
 for k in FACES:
     d = np.empty(len(co) * 3, F)
     PILOT.data.attributes["m_" + k].data.foreach_get("vector", d)
+    if k in ("blink", "wince_squint"):
+        d -= narrow.ravel()  # both close the lid all the way from where it rests
     key = PILOT.shape_key_add(name=k)
+    key.value = 0.0  # Blender starts a new one at 1 and the exporter writes that down
     key.data.foreach_set("co", (co + d.reshape(-1, 3)).ravel())
-for a in list(PILOT.data.attributes):
-    if a.name.startswith("m_") or a.name in ("part", "big", "inside", "run", "lid", "way"):
-        PILOT.data.attributes.remove(a)
-RIG.finish(PILOT)
+for ob in (PILOT, *OFF):
+    for a in list(ob.data.attributes):
+        if a.name.startswith("m_") or a.name in ("part", "worn", "big", "inside", "run", "lid", "way"):
+            ob.data.attributes.remove(a)
+    RIG.finish(ob)
+RIG.enlarge("head", HEAD_SIZE)
 body.export(OUT)
 say("done")

@@ -1,12 +1,14 @@
 extends RefCounted
 
-# Dresses a model whose surfaces are named fur, gear, eye and lens with the shared character shaders.
+# Dresses a model whose surfaces are named fur, gear, eye, glow and lens with the shared character shaders.
 # Fur is grown here from the skin the model carries: one surface with LAYERS copies, layer height in UV2.
 
 const FUR := preload("res://assets/shaders/character_fur.gdshader")
 const GEAR := preload("res://assets/shaders/character_gear.gdshader")
 const EYE := preload("res://assets/shaders/character_eye.gdshader")
 const LENS := preload("res://assets/shaders/character_lens.gdshader")
+const GLOW := preload("res://assets/shaders/character_glow.gdshader")
+const SHADERS: Array[Shader] = [FUR, GEAR, EYE, LENS, GLOW]
 const LAYERS := 15
 
 static var _grown := {}
@@ -57,6 +59,8 @@ static func _material(kind: String, art: Dictionary, look: Dictionary, metres: f
 			mat.set_shader_parameter("gear_orm", art.gear_m)
 		"eye":
 			mat.shader = EYE
+		"glow":
+			mat.shader = GLOW
 		_:
 			mat.shader = LENS
 	for key in look.get(kind, {}):
@@ -64,7 +68,7 @@ static func _material(kind: String, art: Dictionary, look: Dictionary, metres: f
 	return mat
 
 
-static func _grow(mesh: ArrayMesh, names: Array) -> Dictionary:
+static func _grow(mesh: ArrayMesh, names: Array, layers := LAYERS) -> Dictionary:
 	var out := ArrayMesh.new()
 	out.blend_shape_mode = mesh.blend_shape_mode
 	for i in mesh.get_blend_shape_count():
@@ -75,7 +79,7 @@ static func _grow(mesh: ArrayMesh, names: Array) -> Dictionary:
 		var shapes: Array[Array] = mesh.surface_get_blend_shape_arrays(i)
 		if names[i] == "fur":
 			metres = _metres_per_uv(arrays)
-			var stacked := _stack(arrays, shapes)
+			var stacked := _stack(arrays, shapes, layers)
 			arrays = stacked[0]
 			shapes = stacked[1]
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, shapes)
@@ -97,36 +101,36 @@ static func _metres_per_uv(arrays: Array) -> float:
 	return sqrt(real / maxf(flat, 1e-9))
 
 
-static func _stack(arrays: Array, shapes: Array[Array]) -> Array:
+static func _stack(arrays: Array, shapes: Array[Array], layers: int) -> Array:
 	var count: int = arrays[Mesh.ARRAY_VERTEX].size()
-	var out := _repeat(arrays)
+	var out := _repeat(arrays, layers)
 	var heights := PackedVector2Array()
-	heights.resize(count * (LAYERS + 1))
+	heights.resize(count * (layers + 1))
 	var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 	var all := PackedInt32Array()
-	all.resize(index.size() * (LAYERS + 1))
+	all.resize(index.size() * (layers + 1))
 	# Outer hair first: what it hides is then never shaded.
-	for k in LAYERS + 1:
-		var layer := LAYERS - k
+	for k in layers + 1:
+		var layer := layers - k
 		for v in count:
-			heights[k * count + v] = Vector2(float(layer) / LAYERS, 0.0)
+			heights[k * count + v] = Vector2(float(layer) / layers, 0.0)
 		for j in index.size():
 			all[k * index.size() + j] = index[j] + k * count
 	out[Mesh.ARRAY_TEX_UV2] = heights
 	out[Mesh.ARRAY_INDEX] = all
 	var tall: Array[Array] = []
 	for shape in shapes:
-		tall.append(_repeat(shape))
+		tall.append(_repeat(shape, layers))
 	return [out, tall]
 
 
-static func _repeat(arrays: Array) -> Array:
+static func _repeat(arrays: Array, layers: int) -> Array:
 	var out := arrays.duplicate()
 	for slot in arrays.size():
 		if arrays[slot] == null or slot == Mesh.ARRAY_INDEX:
 			continue
 		var all = arrays[slot].duplicate()
-		for k in LAYERS:
+		for k in layers:
 			all.append_array(arrays[slot])
 		out[slot] = all
 	return out
