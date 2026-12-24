@@ -6,6 +6,7 @@ extends SceneTree
 #   --only=sable   plays one of them
 #   --part=ride    plays only the plain ride below, --part=find only the find's card, --part=staged everything else
 #   --words=owed   with --part=find, only the ride with the first words still to come, --words=heard only the other
+#   --card=found   with --part=find, only the card of a part picked up, --card=told only the one that is told of
 #   - A find made in a fight shows its card after it. With the first words still owed it comes behind them by itself, once,
 #     for its full time, and at most 6 seconds later than for a player who has heard them, whose card comes in the first calm.
 #   - A plain ride, with the park's own machines and nothing staged: the stick is held forward from the drop. The first
@@ -34,6 +35,7 @@ const MossBubble := preload("res://src/ui/moss_bubble.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const LineMemory := preload("res://src/core/line_memory.gd")
 const LineRows := preload("res://src/core/line_rows.gd")
+const EventKinds := preload("res://src/core/event_kinds.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const CodexBanner := preload("res://src/presentation/codex_banner.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
@@ -63,7 +65,8 @@ const FIND_FIGHT_S := 20.0
 const FIND_WATCHED_S := 18.0
 const FIND_GONE_S := 2.0
 const FIND_LATER_S := 6.0
-const FIND_FULL_S := CodexBanner.IN_TIME + CodexBanner.HOLD + CodexBanner.OUT_TIME
+const FOUND_PART := "load_dividend"
+var FIND_FULL_S := {"told": CodexBanner.IN_TIME + CodexBanner.HOLD + CodexBanner.OUT_TIME, "found": _shown_for(EventKinds.reward_row("reveal"))}
 const MESSAGE := "A message in the meantime"
 const LESSER := "A lesser message"
 const FIND := "find:test"
@@ -225,6 +228,7 @@ func _run() -> void:
 	var only := ""
 	var part := ""
 	var words := ""
+	var cards: Array = FIND_FULL_S.keys()
 	for word in OS.get_cmdline_user_args():
 		if word.begins_with("--part="):
 			part = word.trim_prefix("--part=")
@@ -232,6 +236,8 @@ func _run() -> void:
 			only = word.trim_prefix("--only=")
 		if word.begins_with("--words="):
 			words = word.trim_prefix("--words=")
+		if word.begins_with("--card="):
+			cards = [word.trim_prefix("--card=")]
 	var pilots := {}
 	var classes := ClassDef.all()
 	for i in classes.size():
@@ -240,7 +246,8 @@ func _run() -> void:
 			pilots[i] = who
 	if part == "find":
 		for index in pilots:
-			await _find_behind_the_words(index, pilots[index], words)
+			for card in cards:
+				await _find_behind_the_words(index, pilots[index], card, words)
 		quit(_t.verdict())
 		return
 	_game = Game.new()
@@ -265,7 +272,8 @@ func _run() -> void:
 			await _plain_ride(index, pilots[index])
 	if part != "ride":
 		for index in pilots:
-			await _find_behind_the_words(index, pilots[index], "")
+			for card in cards:
+				await _find_behind_the_words(index, pilots[index], card, "")
 	if part == "ride":
 		quit(_t.verdict())
 		return
@@ -308,28 +316,32 @@ func _plain_ride(index: int, who: String) -> void:
 	await _end()
 
 
-func _find_behind_the_words(index: int, who: String, words: String) -> void:
+func _find_behind_the_words(index: int, who: String, kind: String, words: String) -> void:
 	if words != "heard":
-		var owed := await _find_after_a_fight(index, false)
-		var told := "words %s, card %s" % [owed.words, owed.card]
+		var owed := await _find_after_a_fight(index, kind, false)
+		var told := "%s, words %s, card %s" % [kind, owed.words, owed.card]
 		print("FIND %s, words owed: %s" % [who, told])
 		if _t.check("%s: the find's card comes behind the first words" % who, owed.words.size() == 1 and owed.card.size() == 1
 				and owed.card[0][0] >= owed.words[0][1] - FRAME_S, told):
-			_t.check("%s: and has its full time" % who, _full_time(owed.card[0]), told)
+			_t.check("%s: and has its full time" % who, _full_time(kind, owed.card[0]), told)
 			_t.check("%s: and is not long after them" % who, owed.card[0][0] <= WhyCallout.CALM_SECONDS + FIND_LATER_S, told)
 	if words != "owed":
-		var heard := await _find_after_a_fight(index, true)
-		print("FIND %s, words heard: card %s" % [who, heard.card])
+		var heard := await _find_after_a_fight(index, kind, true)
+		print("FIND %s, words heard: %s, card %s" % [who, kind, heard.card])
 		_t.check("%s: for a player who has heard them the card comes in the first calm, for its full time" % who, heard.card.size() == 1
-			and heard.card[0][0] <= WhyCallout.CALM_SECONDS + 3.0 * FRAME_S and _full_time(heard.card[0]), str(heard.card))
+			and heard.card[0][0] <= WhyCallout.CALM_SECONDS + 3.0 * FRAME_S and _full_time(kind, heard.card[0]), "%s, %s" % [kind, heard.card])
 
 
-func _full_time(card: Array) -> bool:
-	return card[1] - card[0] >= FIND_FULL_S - 3.0 * FRAME_S
+static func _shown_for(row: Dictionary) -> float:
+	return row["in_s"] + row["hold_s"] + row["out_s"]
+
+
+func _full_time(kind: String, card: Array) -> bool:
+	return card[1] - card[0] >= FIND_FULL_S[kind] - 3.0 * FRAME_S
 
 
 # A part is found in the last second of a fight. When the words and its card are up, from and to, in seconds after it.
-func _find_after_a_fight(index: int, heard: bool) -> Dictionary:
+func _find_after_a_fight(index: int, kind: String, heard: bool) -> Dictionary:
 	await _start(index)
 	if heard:
 		ClearScreen.openings_heard(_game)
@@ -340,9 +352,13 @@ func _find_after_a_fight(index: int, heard: bool) -> Dictionary:
 	while _clock < FIND_FIGHT_S - 1.0:
 		await _play_frame()
 	var banner = _game.presentation.banner
-	# The card counts real time, and this ride is played frame by frame.
-	banner.now_ms = func() -> int: return int(_clock * 1000.0)
-	banner.show_discovery("Magnet Spool", "part", "", "Found", "part:magnet_spool", "part_gained")
+	var finds = _game.presentation.ceremony
+	if kind == "found":
+		_game.run.add_part(FOUND_PART, "cache")
+	else:
+		# This card counts real time, and the ride is played frame by frame.
+		banner.now_ms = func() -> int: return int(_clock * 1000.0)
+		banner.show_discovery("Magnet Spool", "part", "", "Found", "part:magnet_spool", "part_gained")
 	while _clock < FIND_FIGHT_S:
 		await _play_frame()
 	_fight(false)
@@ -353,9 +369,12 @@ func _find_after_a_fight(index: int, heard: bool) -> Dictionary:
 		await _play_frame()
 		if T.plant_active("--plant-find-lost") and not heard and _bubble.showing():
 			banner.dismiss()
+			finds.set_process(false)
 		if T.plant_active("--plant-find-cut") and not heard and not out.card.is_empty() and _clock - from > out.card[0][0] + 1.0:
 			banner.dismiss()
-		for each in [["words", not _picked.is_empty() and _bubble.still_up(_words())], ["card", banner.showing()]]:
+			finds.view.card = {}
+		var shown: bool = finds.view.card.get("part", "") == FOUND_PART if kind == "found" else banner.showing()
+		for each in [["words", not _picked.is_empty() and _bubble.still_up(_words())], ["card", shown]]:
 			var spans: Array = out[each[0]]
 			if each[1] and (spans.is_empty() or spans.back().size() == 3):
 				spans.append([snappedf(_clock - from, 0.01), 0.0])
