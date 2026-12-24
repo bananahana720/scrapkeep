@@ -30,10 +30,6 @@ func _initialize() -> void:
 		if arg.contains("="): told[arg.get_slice("=", 0).trim_prefix("--")] = arg.substr(arg.find("=") + 1)
 	_run.call_deferred()
 func _run() -> void:
-	if told.place == "sheet":
-		_sheet()
-		quit()
-		return
 	DirAccess.make_dir_recursive_absolute(told.out)
 	root.add_child(last)
 	await call("_" + told.place)
