@@ -282,6 +282,8 @@ func _physics_process(_delta: float) -> bool:
 			_check_unlocks()
 			_ceremony.set_process(false)
 			_ceremony.now_ms = func() -> int: return int(_clock_ms)
+			# The found-part banner takes turns with the reveal cards, so it reads the same clock.
+			_game.presentation.banner.now_ms = _ceremony.now_ms
 			_ceremony.crest_armed = true
 			_ceremony.started.connect(func(part: String): _on_started(part))
 			_ceremony.revealed.connect(func(part: String): _revealed = part)
