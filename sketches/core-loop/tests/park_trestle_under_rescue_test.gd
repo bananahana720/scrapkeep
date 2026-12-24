@@ -17,8 +17,8 @@ const RESCUE_DEPTH := 14.0
 # Long enough for the water to run the whole trough.
 const FALL_S := 48.0
 const DOWN_BEHIND := 2
-# The Warden's yard, beside the canyon.
-const AWAY := Vector3(230.0, 1.05, 480.0)
+# On the rock this far beside the trough, where a ball has left the canyon.
+const AWAY_M := 160.0
 const AWAY_S := 12.0
 
 var t := T.new("park_trestle_under_rescue_test")
@@ -60,12 +60,15 @@ func _run() -> void:
 	t.check("while the ball lies in the hollow its ride goes on", site.surge_live)
 	t.eq("the spans behind it are down and none over it or ahead of it", range(fallen.size()).filter(func(i: int) -> bool: return fallen[i] == 1), range(DOWN_BEHIND))
 	t.check("the last of them ended clear behind the ball", course.trough.spans[DOWN_BEHIND - 1].y < SPOT_M, str(course.trough.spans[DOWN_BEHIND - 1]))
-	t.check("the yard lies out of the canyon", absf(course.trough.ground_line.locate(AWAY).y) > course.model.GROUND_OUT_M)
+	var away: Vector3 = line.at(SPOT_M) + line.side(SPOT_M) * AWAY_M
+	away.y = game.ctx.terrain.floor_height(away.x, away.z) + Tuning.RADIUS + 0.2
+	var beside: float = absf(course.trough.ground_line.locate(away).y)
+	t.check("that place lies out of the canyon", beside > course.model.GROUND_OUT_M, "%.0f m" % beside)
 	for i in int(AWAY_S * Engine.physics_ticks_per_second):
-		game.player.reset_to(AWAY, Vector3.ZERO)
+		game.player.reset_to(away, Vector3.ZERO)
 		await physics_frame
 	fallen = course.model.fallen
-	t.check("the ball left the canyon and its ride is lost", not site.surge_live)
+	t.check("the ball left the canyon and its ride is lost, not won", not site.surge_live and course.model.finished() and course.model.progress() < 1.0, "%.2f" % course.model.progress())
 	t.check("then the flood took every span but the held ones", course.model.standing() == 0 and course.model.held_standing() == course.trough.held_spans and course.trough.held_spans > 0, str(fallen))
 	var spot: Vector3 = line.at(SPOT_M)
 	var floor_y: float = game.ctx.terrain.floor_height(spot.x, spot.z)
