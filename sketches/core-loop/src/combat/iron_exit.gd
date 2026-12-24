@@ -10,8 +10,8 @@ const Tuning := preload("res://src/movement/tuning.gd")
 
 const PACE_MPS := 8.0
 # Any machine that lands, or brushes a ledge, is set right by a hand's breadth in one step, and that is no way out of
-# iron. Later than its first step near the ball only a push this fast counts. With a machine's own pace it stays under
-# what the ball bears (SolidWatch.LIMIT_MPS).
+# iron: 18 to 39 m/s, measured in one fight in each of four parks. So later than its first step near the ball only a
+# push over 45 counts, still under what the ball bears (SolidWatch.LIMIT_MPS).
 const SHOVE_MPS := 45.0
 # Pushed to and fro between two pieces of iron, or still in it after this long, it goes up instead. At the last it takes
 # the engine's push whole.

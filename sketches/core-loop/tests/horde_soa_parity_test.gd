@@ -355,6 +355,7 @@ func _test_clocks_60_90_120_hz(ball: Vector3) -> void:
 
 func _test_lobber_wake_from_manual_tick(ball: Vector3) -> void:
 	var lob = _game.combat.spawn_enemy("lobber", _game.ctx.terrain.drop_point(ball.x + 65.0, ball.z, 1.5))
+	OnGround.lift(lob)
 	lob.hp = 1000.0
 	for _i in 6:
 		await physics_frame

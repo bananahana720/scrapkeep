@@ -49,10 +49,12 @@ func _boot() -> void:
 
 
 func _spawn(kind: String, index: int, enabled := true):
-	var enemy = _game.combat.spawn_enemy(kind, Vector3(-100.0 + 12.0 * index, 38.0, -90.0))
+	# A ram throws the drone 20 m along the row. It stands beside the row, or it may hit the next machine.
+	var aside := 6.0 if kind == "winch_drone" else 0.0
+	var enemy = _game.combat.spawn_enemy(kind, Vector3(-100.0 + 12.0 * index, 38.0, -90.0 + aside))
 	# 38 m is inside the hill for some of these places. The game never sets a machine down in a hill.
 	if enemy is CharacterBody3D:
-		OnGround.lift(enemy)
+		OnGround.stand(enemy, _game.ctx.terrain)
 	enemy.hp = 100000.0
 	enemy.reactions_enabled = enabled
 	# Counter's handedness comes from instance-id parity, not the run's seed.

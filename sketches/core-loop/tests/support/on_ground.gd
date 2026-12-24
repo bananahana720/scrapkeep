@@ -7,9 +7,10 @@ const STEP_M := 0.05
 const HIGHEST_M := 20.0
 
 
-static func stand(machine: CharacterBody3D, terrain, over_m := 0.0) -> void:
+# At the ground's own height first: a machine under a hill touches nothing there and would read as free.
+static func stand(machine: CharacterBody3D, terrain) -> void:
 	var at := machine.global_position
-	at.y = terrain.height(at.x, at.z) + machine.half_height + over_m
+	at.y = terrain.height(at.x, at.z) + machine.half_height
 	machine.global_position = at
 	lift(machine)
 
