@@ -19,6 +19,18 @@ const STOVE := "res://assets/models/camp/people/moss_place.glb"
 const STOVE_THINGS := "res://assets/models/camp/people/stove_things.glb"
 const TINS: Array[String] = ["res://assets/models/camp/story/lunch_tin_string.glb", "res://assets/models/camp/story/lunch_tin_closed.glb"]
 const STOVE_SIZE := 1.6
+const CUP := "res://assets/models/camp/story/story_cup.glb"
+const CLOCK := "res://assets/models/camp/story/time_clock.glb"
+const LOW_STOOL := "res://assets/models/camp/people/low_stool.glb"
+const CARD := "res://assets/textures/camp/story/punch_card.png"
+# How much higher than its model the tea stands, so that it shows over the rim.
+const TEA_UP := 0.018
+# In the metres of the stove's model: the cup on the bench, the clock on its shelf, and in the clock's own metres
+# the middle and size of the card in its slot.
+const CUP_AT := Vector3(0.76, 0.90, 0.288)
+const CLOCK_AT := Vector3(1.66, 0.80, -0.08)
+const CARD_AT := Vector3(0.0, 0.365, 0.176)
+const CARD_SIZE := Vector2(0.11, 0.13)
 const PYLON_X := 6.3
 const PYLON_BAYS := [1.0, 3.3, 5.5, 7.5, 9.3, 10.9]
 const CRADLE_R := 3.0
@@ -44,6 +56,10 @@ var trophies: Array[Node3D] = []
 var stove_door: Node3D
 # The fire's light: on the ground before the door, and in the firebox.
 var stove_glows: Array[Decal] = []
+var tins: Array[Node3D] = []
+var cup: Node3D
+var clock: Node3D
+var card: MeshInstance3D
 
 
 # The yard is made in the pieces handed back, each short enough for one frame.
@@ -66,7 +82,7 @@ func pieces(under: Node3D, land) -> Array[Callable]:
 
 # The files the plants are made of, for whoever reads them in beforehand.
 static func files() -> Array[String]:
-	var out: Array[String] = [STOVE, STOVE_THINGS]
+	var out: Array[String] = [STOVE, STOVE_THINGS, CUP, CLOCK, LOW_STOOL]
 	out.append_array(TINS)
 	for stand: Array in Layout.TREES + JSON.parse_string(FileAccess.get_file_as_string(BRUSH)):
 		var model: String = Flora.Rows.SPECIES[stand[0]].model
@@ -425,6 +441,11 @@ func _table() -> void:
 		cup.arc(Vector3(0.1, 0.11, 0.0), Vector3.RIGHT, Vector3.UP, 0.06, -90.0, 90.0, 0.025, 0.02, "iron", false, 6)
 		cups.append(cup.finish(body, "Cup%d" % k, Transform3D(Basis(Vector3.UP, k * 2.1), points["cup_%d" % k] * TABLE_SIZE), true, TABLE_SIZE))
 	_solid_box(body, Vector3(12.4, 1.5, 1.7) * TABLE_SIZE, Vector3(0.0, 0.75, 0.0) * TABLE_SIZE)
+	# One seat more, at the end towards the road.
+	var stool := Vector3(7.5, 0.0, 0.05) * TABLE_SIZE
+	stool.y = _drop("table", 7.5, 0.05, TABLE_SIZE) * TABLE_SIZE
+	_model(LOW_STOOL, body, Transform3D(Basis(Vector3.UP, 1.63).scaled(Vector3.ONE * STOVE_SIZE), stool))
+	_solid_box(body, Vector3(0.56, 0.30, 0.72) * STOVE_SIZE, stool + Vector3(0.0, 0.15 * STOVE_SIZE, 0.0))
 
 
 func _solid_box(holder: Node3D, size: Vector3, at: Vector3) -> void:
@@ -483,7 +504,7 @@ func _fire() -> void:
 
 
 # A thread of steam or smoke that stands over `foot`.
-func _smoke(holder: Node3D, foot: Vector3, size: Vector2, tint := Color(0.86, 0.72, 0.64), thick := 0.42) -> void:
+func _smoke(holder: Node3D, foot: Vector3, size: Vector2, tint := Color(0.86, 0.72, 0.64), thick := 0.42, blown_m := 0.55, curls := 1.0) -> void:
 	var steam := MeshInstance3D.new()
 	steam.name = "Steam"
 	var card := QuadMesh.new()
@@ -496,6 +517,8 @@ func _smoke(holder: Node3D, foot: Vector3, size: Vector2, tint := Color(0.86, 0.
 	wisp.shader = load("res://assets/park/camp/camp_steam.gdshader")
 	wisp.set_shader_parameter("tint", tint)
 	wisp.set_shader_parameter("thick", thick)
+	wisp.set_shader_parameter("blown_m", blown_m)
+	wisp.set_shader_parameter("curls", curls)
 	steam.material_override = wisp
 	holder.add_child(steam)
 
@@ -726,18 +749,51 @@ func _stove() -> void:
 		kit.rod(mid - way, mid + way, log[4], "timber", 7)
 		for end: float in [-1.0, 1.0]:
 			kit.rod(mid + way * end, mid + way * end * 1.012, log[4] * 0.86, "new_plank", 7)
+	_clock_post(kit)
 	var holder := _hold(kit, "stove", {"door": Vector3(-0.78, 0.58, 0.3), "pipe": Vector3(-0.60, 1.77, -0.22), "tins": Vector3(0.63, 1.07, -0.09)}, STOVE_SIZE)
 	var made := _model(STOVE, holder, Transform3D(Basis.from_scale(Vector3.ONE * STOVE_SIZE), Vector3.ZERO))
 	stove_door = made.find_child("Door", true, false)
+	# The bench is looked at from an arm's length: its boards wear a finer cut of the same wood.
+	for view: MeshInstance3D in made.find_children("*", "MeshInstance3D", true, false):
+		for k in view.mesh.get_surface_count():
+			if view.get_surface_override_material(k) == Kit.material("new_plank"):
+				view.set_surface_override_material(k, Kit.material("bench_plank"))
 	# Loaf, string, pencil and the rest are small: from further off nobody can tell them apart.
 	for view: MeshInstance3D in _model(STOVE_THINGS, made, Transform3D.IDENTITY).find_children("*", "MeshInstance3D", true, false):
 		view.visibility_range_end = 45.0
 		view.visibility_range_end_margin = 3.0
 	# Two tins on the bench.
 	for tin: Array in [["tin_a", TINS[0], 78.0], ["tin_b", TINS[1], 97.0]]:
-		_model(tin[1], made, Transform3D(Basis(Vector3.UP, deg_to_rad(tin[2])), made.find_child(tin[0], true, false).position))
+		tins.append(_model(tin[1], made, Transform3D(Basis(Vector3.UP, deg_to_rad(tin[2])), made.find_child(tin[0], true, false).position)))
+	cup = _model(CUP, made, Transform3D(Basis(Vector3.UP, -0.5), CUP_AT))
+	var tea := ShaderMaterial.new()
+	tea.shader = load("res://assets/park/camp/camp_tea.gdshader")
+	var level := cup.find_child("tea", true, false) as MeshInstance3D
+	level.material_override = tea
+	level.position.y += TEA_UP
+	clock = _model(CLOCK, made, Transform3D(Basis(Vector3.UP, -0.10), CLOCK_AT))
+	for view: MeshInstance3D in clock.find_children("*", "MeshInstance3D", true, false):
+		for k in view.mesh.get_surface_count():
+			var wood: String = {"oak_wood": "oak", "oak_dark": "oak_dark"}.get(view.mesh.surface_get_material(k).resource_name, "")
+			if wood != "":
+				view.set_surface_override_material(k, Kit.material(wood))
+	card = MeshInstance3D.new()
+	card.name = "Card"
+	card.mesh = QuadMesh.new()
+	card.mesh.size = CARD_SIZE
+	card.position = CARD_AT
+	var paper := ShaderMaterial.new()
+	paper.shader = load("res://assets/park/camp/camp_card.gdshader")
+	paper.set_shader_parameter("paper", load(CARD))
+	paper.set_shader_parameter("card_m", CARD_SIZE)
+	paper.set_shader_parameter("holes", 0)
+	card.material_override = paper
+	clock.add_child(card)
+	for view: GeometryInstance3D in cup.find_children("*", "MeshInstance3D", true, false) + [card]:
+		view.visibility_range_end = 45.0
+		view.visibility_range_end_margin = 3.0
 	_smoke(holder, Vector3(-0.60, 1.74, -0.22) * STOVE_SIZE, Vector2(1.7, 3.4))
-	_smoke(holder, Vector3(0.63, 1.03, -0.09) * STOVE_SIZE, Vector2(0.55, 1.1), Color(0.86, 0.78, 0.72), 0.30)
+	_smoke(holder, (CUP_AT + Vector3.UP * 0.095) * STOVE_SIZE, Vector2(0.20, 0.44), Color(0.86, 0.78, 0.72), 0.34, 0.07, 2.4)
 	# Camp has its six lamps. What the fire throws past the door lies on the ground as a glow, and never on the stove's own iron.
 	for row: Array in [["Glow", Vector3(3.4, 1.6, 3.2), Vector3(-0.62, 0.0, 1.1), ground.LAND_LAYER], ["Firebox", Vector3(0.74, 0.50, 0.62), Vector3(-0.78, 0.55, 0.02), 1]]:
 		var glow := Decal.new()
@@ -753,6 +809,36 @@ func _stove() -> void:
 		glow.distance_fade_length = 20.0
 		holder.add_child(glow)
 		stove_glows.append(glow)
+
+
+# What the clock hangs on at the end of the bench: a post, a shelf under it, a lid of tin against the rain and a lantern.
+func _clock_post(kit: Kit) -> void:
+	var x := CLOCK_AT.x
+	var z := CLOCK_AT.z - 0.20
+	var foot := _drop("stove", x, z, STOVE_SIZE)
+	kit.box(Vector3(0.15, 2.12 - foot, 0.13), Transform3D(Basis(Vector3.BACK, 0.012), Vector3(x, (2.02 + foot) * 0.5, z)), "timber_v")
+	kit.box(Vector3(0.62, 0.035, 0.36), Transform3D(Basis(Vector3.UP, -0.10), Vector3(x, CLOCK_AT.y - 0.018, CLOCK_AT.z + 0.01)), "plank")
+	for side: float in [-0.20, 0.20]:
+		kit.bar(Vector3(x + side * 0.3, CLOCK_AT.y - 0.34, z + 0.05), Vector3(x + side, CLOCK_AT.y - 0.04, CLOCK_AT.z + 0.13), 0.035, 0.05, "timber")
+	var rows := []
+	for j in 2:
+		var line := []
+		for i in 15:
+			line.append(Vector3(x - 0.52 + i * 0.075, 2.10 - 0.14 * j + 0.012 * (i % 2) - 0.02 * i / 14.0, z - 0.16 + 0.66 * j))
+		rows.append(line)
+	kit.sheet(rows, "plate")
+	kit.bar(Vector3(x - 0.46, 2.03, z + 0.06), Vector3(x + 0.46, 2.01, z + 0.06), 0.05, 0.06, "timber")
+	for side: float in [-1.0, 1.0]:
+		kit.bar(Vector3(x, 1.80, z + 0.06), Vector3(x + side * 0.36, 2.0, z + 0.06), 0.04, 0.045, "timber")
+	var hook := Vector3(x - 0.42, 1.99, z + 0.12)
+	kit.rod(hook, hook - Vector3.UP * 0.12, 0.007, "iron", 5)
+	kit.rod(hook - Vector3.UP * 0.12, hook - Vector3.UP * 0.17, 0.03, "iron", 12, 0.075)
+	kit.rod(hook - Vector3.UP * 0.17, hook - Vector3.UP * 0.31, 0.042, "bulb", 12, 0.05)
+	kit.rod(hook - Vector3.UP * 0.31, hook - Vector3.UP * 0.36, 0.075, "iron", 12)
+	for k in 4:
+		var side := Vector3(cos(k * PI * 0.5 + 0.4), 0.0, sin(k * PI * 0.5 + 0.4)) * 0.066
+		kit.rod(hook + side - Vector3.UP * 0.16, hook + side - Vector3.UP * 0.32, 0.006, "iron", 5)
+	kit.solid_box(Vector3(0.62, 2.1, 0.42), Transform3D(Basis.IDENTITY, Vector3(x, 1.05, CLOCK_AT.z - 0.05)))
 
 
 # A round pool of light, brightest a little before the middle.

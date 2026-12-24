@@ -3,8 +3,7 @@ extends SceneTree
 # W1-05 (PF-16, the telegraph half): a warning showed where the hit lands and not where to go. While
 # the ball stands in a warning the dodge watch publishes the way out of it (near_miss.gd escape:
 # the flat way to the nearest edge and how far it is), and the floor paint (way_out_paint.gd) lays
-# bone chevrons from the ball to that edge, marching outward, and a bone bar just past it on the
-# safe side. Brindle's ram keeps it up while the hull is still on its way (its lane is live before
+# one bone chevron just past that edge, on the safe side, and nothing on the red. Brindle's ram keeps it up while the hull is still on its way (its lane is live before
 # the nose arrives), and an air-only mark raises none, since its answer is to stay down.
 
 const Hazard := preload("res://src/boss/hazard.gd")
@@ -12,6 +11,9 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const NearMiss := preload("res://src/combat/near_miss.gd")
 const WayOutPaint := preload("res://src/presentation/way_out_paint.gd")
 const T := preload("res://tests/support/t.gd")
+
+# The outline of a warning lies this far past its edge (ground_light.gd).
+const EDGE_LINE_M := 0.3
 
 var _t := T.new("way_out_paint_test")
 
@@ -61,26 +63,34 @@ func _reach() -> void:
 
 func _strokes() -> void:
 	var at := Vector3(5.0, 2.0, 5.0)
-	var metres := 6.0
-	var strokes := WayOutPaint.strokes_for(at, Vector3.RIGHT, metres, 0.0)
-	var bar: Dictionary = strokes[-1]
-	var bar_mid: Vector3 = (bar["from"] + bar["to"]) * 0.5
-	_t.near("the bar lies just past the edge, on the safe side", bar_mid.x - at.x, metres + WayOutPaint.BAR_PAST_M)
-	_t.check("across the way", absf(bar["from"].x - bar["to"].x) < 0.001 and absf(bar["from"].z - bar["to"].z) > 3.0, str(bar))
-	var tips := _tips(strokes, at)
-	_t.check("chevrons run from the ball to the edge", tips.size() >= 2 and tips.all(func(x): return x > 0.5 and x <= metres + 0.001), str(tips))
-	var arms_back := strokes.slice(0, strokes.size() - 1).all(func(s): return s["from"].x < s["to"].x)
-	_t.check("every chevron points along the way (its arms trail behind its tip)", arms_back)
-	var clear := true
-	for step in 40:
-		for stroke in WayOutPaint.strokes_for(at, Vector3.RIGHT, metres, step * 0.03).slice(0, -1):
-			clear = clear and Vector2(stroke["from"].x - at.x, stroke["from"].z - at.z).length() > 1.0 + WayOutPaint.STROKE_M
-	_t.check("all through the march no chevron is drawn over the ball", clear)
-	var later := _tips(WayOutPaint.strokes_for(at, Vector3.RIGHT, metres, 0.1), at)
-	var moved: float = tips[0] + WayOutPaint.MARCH_MPS * 0.1 if tips.size() > 0 else -1.0
-	_t.check("they march outward", later.any(func(x): return absf(x - moved) < 0.01), "%s then %s" % [tips, later])
-	var short := WayOutPaint.strokes_for(at, Vector3.RIGHT, 1.2, 0.0)
-	_t.check("an edge right by the ball: the bar alone", short.size() == 1, str(short.size()))
+	var on_red := []
+	var on_ball := []
+	var headless := []
+	var jumps := []
+	for way: Vector3 in [Vector3.RIGHT, Vector3.BACK, Vector3(-0.6, 0.0, 0.8)]:
+		var last := -1.0
+		for i in range(2, 201):
+			var metres := i * 0.1
+			for crowded in [false, true]:
+				var strokes := WayOutPaint.strokes_for(at, way, metres, crowded)
+				var arms := strokes.filter(func(s: Dictionary) -> bool: return s["alpha"] >= 0.9 and (s["to"] - s["from"]).dot(way) > 0.2)
+				if arms.size() < 2 or arms.size() % 2 != 0 or strokes.any(func(s: Dictionary) -> bool: return (s["to"] - s["from"]).dot(way) <= 0.2):
+					headless.append([metres, crowded])
+				for stroke: Dictionary in strokes:
+					for corner: Vector3 in WayOutPaint.outline(stroke):
+						var off := Vector3(corner.x - at.x, 0.0, corner.z - at.z)
+						if not stroke.get("rim", false) and off.dot(way) < metres + EDGE_LINE_M:
+							on_red.append([metres, crowded, off.dot(way)])
+						if off.length() < 1.2:
+							on_ball.append([metres, crowded])
+			var tip: float = (WayOutPaint.strokes_for(at, way, metres)[0]["to"] - at).dot(way)
+			if last > 0.0 and absf(tip - last) > 0.11:
+				jumps.append(metres)
+			last = tip
+	_t.check("0.2 to 20 m: a full chevron always points the way, and nothing lies across it", headless.is_empty(), str(headless.slice(0, 4)))
+	_t.check("nothing on the floor lies on the red or its edge line", on_red.is_empty(), "%d corners, first %s" % [on_red.size(), on_red.slice(0, 3)])
+	_t.check("nothing lies on the ball", on_ball.is_empty(), str(on_ball.slice(0, 4)))
+	_t.check("the chevron never jumps while the way grows", jumps.is_empty(), str(jumps.slice(0, 4)))
 	var paint = WayOutPaint.new()
 	paint.paint({"dir": Vector3.BACK, "metres": 3.0}, at)
 	_t.check("painted: shown, with a mesh", paint.visible and paint.mesh.get_surface_count() == 1)
@@ -93,13 +103,6 @@ func _strokes() -> void:
 	paint._process(0.016)
 	_t.check("the ball gone while it shows: the paint goes too", not paint.visible)
 	paint.free()
-
-
-static func _tips(strokes: Array, at: Vector3) -> Array:
-	var out := []
-	for i in range(0, strokes.size() - 1, 2):
-		out.append(snappedf(strokes[i]["to"].x - at.x, 0.001))
-	return out
 
 
 # The dodge watch reads threats in the tree, which takes them only once _initialize returns.
