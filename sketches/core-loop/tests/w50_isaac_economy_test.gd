@@ -193,10 +193,10 @@ func _check_challenge_stakes_and_quick_breaks() -> void:
 		clock.stage_seconds = 10.0 + lim + 1.0
 		clock.warden_broken()
 		_t.check("planted: stage %d slow break over %.0fs limit does not pay" % [s, lim], not clock.quick_break())
-	clock.enter_stage(7)
+	clock.enter_stage(0)
 	clock.warden_engaged()
 	clock.warden_broken()
-	_t.check("planted: out-of-range stage 7 never pays quick break", not clock.quick_break())
+	_t.check("planted: out-of-range stage 0 never pays quick break", not clock.quick_break())
 
 
 # ---- 3. 4-Element Chemistry ("heat") --------------------------------------------------

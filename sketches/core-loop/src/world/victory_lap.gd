@@ -43,6 +43,8 @@ const LOG := [
 	"Crew log: told the lap does not count. Counting it anyway.",
 ]
 const BANNER := "VICTORY LAP"
+# Asked again on every step of a ride without lines, so the quiet ends this soon after it.
+const HUSH_S := 1.0
 
 var ctx
 var crater: Node3D
@@ -52,7 +54,7 @@ var best_air := 0.0
 var rim_laps := 0
 var records: Array = []
 var captions: Array = []
-# Set where the world has an empty "ending_log": the ride shows no lines.
+# Set where the world has an empty "ending_log": the ride shows no lines, and nobody speaks.
 var _untold := false
 var rescues := 0
 var vent_shots := 0
@@ -179,6 +181,8 @@ func step(delta: float) -> bool:
 	if _done:
 		return true
 	clock += delta
+	if _untold and ctx.lines != null:
+		ctx.lines.hush(HUSH_S)
 	crater.animate(delta)
 	var ball: Vector3 = ctx.player.ball_position()
 	var at := ball - centre()

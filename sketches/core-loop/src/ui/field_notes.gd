@@ -19,7 +19,7 @@ const Glyphs := preload("res://src/ui/glyphs.gd")
 const OBJECTIVE := "A machine runs your world \"perfectly\". Take it back. Get heavy, break the Wardens, smash their cores."
 
 const TESTING := [
-	"A run goes from the title and a pilot through two stages in each of three worlds, each sealed by a Warden at its beacon. Grow, crack its guard, smash its open core, then roll through a reward gate and launch into the next stage. Each world's last stage launches you into its boss arena, where you rout Admiral Brindle, still the Waking and quiet the Mind. Quieting the Mind ends the run.",
+	"A run goes from the title and a pilot through two stages in each world, each sealed by a Warden at its beacon. Grow, crack its guard, smash its open core, then roll through a reward gate and launch into the next stage. Each world's last stage launches you into its boss arena, where you rout Admiral Brindle, still the Waking and quiet the Mind.",
 	"Scrap you roll up becomes heft, parts add more, and heft multiplies your punch. The plate at the top of the screen is the Warden's guard. Every Warden opens its own way. Watch what it does, find the way in, then hit the open core before it seals. Each good hit breaks off one of its chunks.",
 	"Outweigh fodder and you roll straight through it with no speed lost. Events and vaults drop bonus cores (the diamonds beside the objective) that raise the gate tiers.",
 	"Sable's pylon banks the speed you plant with. While mounted, jump slingshots you off along the face with a boost added, and use drops you off where you are. The camera goes to the shoulder while mounted.",

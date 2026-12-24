@@ -5,7 +5,7 @@ const Cosmetics := preload("res://src/core/cosmetics.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const RowCheck := preload("res://src/core/row_check.gd")
 
-const FIELDS := ["name", "text", "on", "where", "at_least", "sum", "count", "need", "min", "max", "hidden", "beat", "pilot", "reward"]
+const FIELDS := ["name", "text", "on", "where", "at_least", "sum", "count", "need", "min", "max", "hidden", "beat", "pilot", "with", "reward"]
 const SUMMARY_KEYS := ["class", "stages", "scrap", "mass", "heft", "parts", "kills", "events_won", "time", "retries", "save_used"]
 const EVALUATOR_KEYS := ["class", "won", "world"]
 const MASTERY_EVALUATOR_KEYS := ["class", "won", "world", "run_tier"]
@@ -34,8 +34,9 @@ const ROWS := {
 		"count": 100, "reward": {"cosmetic": "paint_rivet_forge"}},
 	"kills_1000": {"name": "Thousand Down", "text": "Break 1000 machines across all your runs.", "on": "enemy_killed",
 		"count": 1000, "reward": {"cosmetic": "paint_sable_violet"}},
-	"first_win": {"name": "Run Won", "text": "Win a run.", "on": "run_ended",
-		"where": {"won": true}, "count": 1, "reward": {"cosmetic": "paint_kest_dusk"}},
+	# "with": earned together with that other row, if not before.
+	"first_win": {"name": "First Win", "text": "Quiet the Mind, or win a run.", "on": "run_ended",
+		"where": {"won": true}, "count": 1, "with": "mind_quieted", "reward": {"cosmetic": "paint_kest_dusk"}},
 	"clean_win": {"name": "Clean Run", "text": "Win a run without using the earned save.", "on": "run_ended",
 		"where": {"won": true}, "count": 1, "need": "save_used", "max": 0, "hidden": true, "reward": {"cosmetic": "paint_any_ink"}},
 	"first_event": {"name": "Event Won", "text": "Win a world event.", "on": "milestone_won",
@@ -256,6 +257,11 @@ static func row(id: String) -> Dictionary:
 	return MASTERY_ROWS.get(id, {})
 
 
+# The rows that are earned together with this one.
+static func with(id: String) -> Array:
+	return all_rows().keys().filter(func(other: String) -> bool: return row(other).get("with", "") == id)
+
+
 static func reward_of(id: String) -> Dictionary:
 	return row(id).get("reward", {})
 
@@ -354,6 +360,8 @@ static func _validate_row_common(id: String, r: Dictionary, signals: Dictionary,
 				problems.append("%s: %s needs a need key to compare" % [id, bound])
 	if r.has("pilot") and not pilots.has(str(r["pilot"])):
 		problems.append("%s: pilot %s is not a ClassDef id" % [id, r["pilot"]])
+	if r.has("with") and row(str(r["with"])).is_empty():
+		problems.append("%s: with %s is no row" % [id, r["with"]])
 	if r.has("hidden") and not (r["hidden"] is bool):
 		problems.append("%s: hidden must be a bool" % id)
 	return problems

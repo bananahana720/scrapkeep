@@ -33,6 +33,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var t := T.new("heat_view_test")
+	var strays := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
 	var ball := Ball.new()
 	var works := Works.new()
 	root.add_child(works)
@@ -55,6 +56,16 @@ func _run() -> void:
 	go.call(0.1)
 	t.check("cold, all of it stands", pictures[0].visible and pictures[2].visible and pictures[3].get_child(0).visible)
 	t.check("and the fuse is wax", View.burnt_bits(works.rows[1]) == 0)
+	t.check("everything made for the picture is in it", Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) == strays)
+	var wall: MeshInstance3D = pictures[3].get_child(0)
+	var brick := wall.material_override
+	t.check("a kiln's belts bar no door", not wall.get_child(0).visible and wall.get_child(View.FIRST_BELT).visible)
+	ball.at = Vector3(100, 1, 0)
+	go.call(0.1)
+	t.check("whoever is inside a kiln sees out", wall.material_override != brick and not wall.get_child(View.FIRST_BELT).visible)
+	ball.at = Vector3(0, 1, -40)
+	go.call(0.1)
+	t.check("and from outside it stands again", wall.material_override == brick and wall.get_child(View.FIRST_BELT).visible and not wall.get_child(0).visible)
 	works.glow.value = 1.0
 	go.call(0.1)
 	t.check("a lit fuse is black behind the spark", View.burnt_bits(works.rows[1]) == 1)

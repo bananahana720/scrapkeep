@@ -7,6 +7,7 @@ extends SceneTree
 # PLANT --plant-safe -> [machines outside reach whoever stays in there]
 # PLANT --plant-no-door -> [90 Hz: from behind they find the door once it is open]
 # PLANT --plant-crowd -> [90 Hz: two are in and the others wait beside the door]
+# PLANT --plant-shut-in -> [the ball always has a way out one and a half times as wide as it is]
 # PLANT --plant-lost -> [behind the wall they come round and in at the door, and strike]
 
 # Round places packs stay out of (world/keep_out.gd), first with stand-ins, then with real machines after a ball in a kiln.
@@ -21,14 +22,21 @@ const MIDDLE := Vector3(10, 0, 0)
 const STAGE := 7
 const FOOT := Vector3(58, 0, 40)
 const SECONDS := 6
-const ALONE_S := 20.0
+const ALONE_S := 30.0
+# Nobody begins an attack before the player has had them in view (enemy.gd _step_arrival), so the one who hides looks round.
+const LOOK_ROUND_S := 10.0
 const IN_AND_AT_THEM_S := 20.0
 const WALL_M := 11.0
 const DOOR_HALF := PI / 10.0
+# A way out is looked for in steps of this.
+const GRID_M := 0.5
 var t := T.new("keep_out_test")
-# While the ball is held: the most machines inside the wall at once, and the narrowest that its way out has been.
+# While the ball is held: the most machines inside the wall at once, and how often it had no way out, looked at ten times a second.
 var _most_in := 0
-var _least_free := INF
+var _looked := 0
+var _straight := 0
+var _stuck := 0
+var _stuck_by := ""
 
 
 class Unit:
@@ -172,7 +180,7 @@ func _door(rate: int) -> void:
 	var keeper := KeepOut.new()
 	root.add_child(keeper)
 	keeper.set_physics_process(false)
-	keeper.setup([PLACE], hand, Callable() if T.plant_active("--plant-no-door") else func(_at: Vector2) -> Dictionary: return {"way": way, "wall_m": WALL_M})
+	keeper.setup([PLACE], hand, Callable() if T.plant_active("--plant-no-door") else func(_at: Vector2) -> Dictionary: return {"way": way, "wall_m": WALL_M, "half_m": WALL_M * sin(DOOR_HALF)})
 	if T.plant_active("--plant-crowd"):
 		keeper.most_in = 12
 	var runners: Array[Runner] = []
@@ -255,7 +263,7 @@ func _kilns() -> void:
 	# The machines of the place itself, with nobody sent for the test. Slingers within 28 m scatter low and hit the wall.
 	var hits: Array[String] = []
 	game.events.player_blow.connect(func(blow: Dictionary) -> void: hits.append(blow.source))
-	await _stand(game, foot + Vector3.UP * (70.0 if T.plant_active("--plant-safe") else 0.0), [], ALONE_S)
+	await _stand(game, foot + Vector3.UP * (70.0 if T.plant_active("--plant-safe") else 0.0), [], ALONE_S, TAU / LOOK_ROUND_S)
 	t.check("machines outside reach whoever stays in there", not hits.is_empty(), str(hits))
 	game.free()
 
@@ -273,20 +281,24 @@ func _in_at_the_door(game: Game, foot: Vector3, keeper: KeepOut) -> void:
 	game.events.near_miss.connect(count)
 	var before := INF
 	while not keeper.open("second bottle"):
-		before = minf(before, await _stand(game, foot, pack, 0.5))
+		before = minf(before, await _stand(game, foot, pack, 0.5, TAU / LOOK_ROUND_S))
 	struck[0] = 0
 	_most_in = 0
-	_least_free = INF
+	_looked = 0
+	_straight = 0
+	_stuck = 0
+	_stuck_by = ""
 	var after := INF
 	var waited := 0.0
 	while waited < IN_AND_AT_THEM_S and struck[0] == 0:
-		after = minf(after, await _stand(game, foot, pack, 0.5))
+		after = minf(after, await _stand(game, foot, pack, 0.5, TAU / LOOK_ROUND_S))
 		waited += 0.5
 	t.check("they wait outside until it opens", before > WALL_M + 0.5, "%.1f m" % before)
 	t.check("behind the wall they come round and in at the door, and strike", after < WALL_M and struck[0] > 0, "%.1f m, %.1f s" % [after, waited])
 	await _stand(game, foot, pack, 5.0)
 	t.check("never more than two are in", _most_in <= 2, "%d" % _most_in)
-	t.check("the ball always has a way out one and a half times as wide as it is", _least_free > Tuning.RADIUS * 3.0, "%.1f m" % _least_free)
+	t.check("the ball always has a way out one and a half times as wide as it is", _looked > 50 and _stuck == 0,
+		"%d of %d looks without one %s, %d with a straight one" % [_stuck, _looked, _stuck_by, _straight])
 	game.events.player_blow.disconnect(count)
 	game.events.near_miss.disconnect(count)
 	for unit in pack:
@@ -295,37 +307,82 @@ func _in_at_the_door(game: Game, foot: Vector3, keeper: KeepOut) -> void:
 
 
 # Holds the ball there, unhurt, and gives how near one of them came to it.
-func _stand(game: Game, foot: Vector3, pack: Array[Node3D], seconds: float) -> float:
+func _stand(game: Game, foot: Vector3, pack: Array[Node3D], seconds: float, turn := 0.0) -> float:
 	var nearest := INF
 	for i in roundi(seconds * Engine.physics_ticks_per_second):
 		if game.player.ball_position().distance_to(foot) > 1.5:
 			game.player.reset_to(foot, Vector3.ZERO)
 		game.run.hp = game.run.max_hp
+		game.camera.yaw += turn / Engine.physics_ticks_per_second
 		if i % Engine.physics_ticks_per_second == 0:
 			game.run.advance(1.0)
 		await physics_frame
-		_look(foot)
+		_look(foot, i % (Engine.physics_ticks_per_second / 10) == 0)
 		for unit in pack:
 			if is_instance_valid(unit):
 				nearest = minf(nearest, Vector2(unit.global_position.x - foot.x, unit.global_position.z - foot.z).length())
 	return nearest
 
 
-# The door of this bottle looks along -z. A way out is a straight line from the ball through the door and five metres on.
-func _look(foot: Vector3) -> void:
+# The door of this bottle looks along -z.
+func _look(foot: Vector3, way_too: bool) -> void:
 	var spots: Array[Vector3] = []
 	for unit: Node3D in get_nodes_in_group("enemy"):
 		var off := Vector3(unit.global_position.x - foot.x, 0.0, unit.global_position.z - foot.z)
 		if off.length() < WALL_M + 8.0 and absf(unit.global_position.y - foot.y) < 8.0:
 			spots.append(Vector3(off.x, float(unit.get("radius")), off.z))
 	_most_in = maxi(_most_in, spots.filter(func(spot: Vector3) -> bool: return Vector2(spot.x, spot.z).length() < WALL_M).size())
-	var widest := 0.0
-	var half := WALL_M * sin(DOOR_HALF)
-	for k in range(-8, 9):
-		var end := Vector2(half * k / 8.0, -WALL_M) * (WALL_M + 5.0) / WALL_M
-		var room := half - absf(half * k / 8.0)
-		for spot in spots:
-			var at := Vector2(spot.x, spot.z)
-			room = minf(room, at.distance_to(Geometry2D.get_closest_point_to_segment(at, Vector2.ZERO, end)) - spot.y)
-		widest = maxf(widest, room * 2.0)
-	_least_free = minf(_least_free, widest)
+	if T.plant_active("--plant-shut-in"):
+		spots.append_array([Vector3(-1.7, 1.0, -WALL_M), Vector3(1.7, 1.0, -WALL_M)])
+	if way_too:
+		_looked += 1
+		_straight += int(_free(spots, Vector2.ZERO, Vector2(0.0, -WALL_M - 5.0), Tuning.RADIUS * 1.5))
+		if not _way_out(spots):
+			_stuck += 1
+			_stuck_by = str(spots.map(func(spot: Vector3) -> Vector2: return Vector2(spot.x, spot.z).snappedf(0.1)))
+
+
+# Whether something of that half width gets from `a` to `b` past all of them.
+func _free(spots: Array[Vector3], a: Vector2, b: Vector2, half: float) -> bool:
+	return spots.all(func(spot: Vector3) -> bool:
+		var at := Vector2(spot.x, spot.z)
+		return at.distance_to(Geometry2D.get_closest_point_to_segment(at, a, b)) > half + spot.y)
+
+
+# Rolls something one and a half times as wide as the ball from the middle out at the door, round whoever stands about, on a grid.
+# Only its first metres, off whoever is right at the ball, are as narrow as the ball itself.
+func _way_out(spots: Array[Vector3]) -> bool:
+	var half := Tuning.RADIUS * 1.5
+	var open: Array[Vector2i] = []
+	var seen := {}
+	for x in range(-8, 9):
+		for z in range(-8, 9):
+			var to := Vector2(x, z) * GRID_M
+			if to.length() < 4.0 and _stands(spots, to, half) and _free(_away_from(spots, to), Vector2.ZERO, to, Tuning.RADIUS):
+				open.append(Vector2i(x, z))
+				seen[Vector2i(x, z)] = true
+	while not open.is_empty():
+		var here: Vector2i = open.pop_back()
+		if here.y * GRID_M < -WALL_M - 5.0:
+			return true
+		for step: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			var next := here + step
+			if not seen.has(next) and _stands(spots, Vector2(next) * GRID_M, half):
+				seen[next] = true
+				open.append(next)
+	return false
+
+
+# Whoever touches the ball stops it only where it rolls at them.
+func _away_from(spots: Array[Vector3], to: Vector2) -> Array[Vector3]:
+	return spots.filter(func(spot: Vector3) -> bool:
+		var at := Vector2(spot.x, spot.z)
+		return at.length() > Tuning.RADIUS + spot.y + 0.3 or at.dot(to) > 0.0)
+
+
+# Inside the wall, in its door or outside on the door's side, and clear of everybody.
+func _stands(spots: Array[Vector3], at: Vector2, half: float) -> bool:
+	var room := at.length() < WALL_M - half
+	var gate := absf(at.x) < WALL_M * sin(DOOR_HALF) - half and at.y < 0.0
+	var outside := at.length() > WALL_M + 3.0 and at.y < 0.0
+	return (room or gate or outside) and at.length() < WALL_M + 9.0 and _free(spots, at, at, half)
