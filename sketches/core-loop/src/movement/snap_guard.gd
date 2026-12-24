@@ -67,13 +67,18 @@ func _tell(body: PhysicsBody3D, side: Vector3) -> void:
 
 # The contact normal the ball would have had on its way, had the body stayed where it stood. The engine still has it
 # there. A ball whose way led past it leaves the way it came.
+# The ball may be in the body already, by less than its last step, and a cast does not see a body it starts in: so it
+# starts one step back. The engine tells of a contact once the ball has bounced off for a step: so the normal is
+# taken from there.
 func _side(body: PhysicsBody3D, stood: Vector3) -> Vector3:
 	var way: Vector3 = get_parent().pre_contact_velocity()
 	var query := PhysicsShapeQueryParameters3D.new()
 	var sphere := SphereShape3D.new()
 	sphere.radius = Tuning.RADIUS
 	query.shape = sphere
-	query.transform = Transform3D(Basis.IDENTITY, _ball.global_position)
+	var step := way * get_physics_process_delta_time()
+	var from := _ball.global_position - step
+	query.transform = Transform3D(Basis.IDENTITY, from)
 	query.motion = way.normalized() * REACH
 	query.collision_mask = body.collision_layer
 	var others: Array[RID] = [_ball.get_rid()]
@@ -84,7 +89,7 @@ func _side(body: PhysicsBody3D, stood: Vector3) -> Vector3:
 	var free: PackedFloat32Array = _ball.get_world_3d().direct_space_state.cast_motion(query)
 	if free.is_empty() or free[1] >= 1.0:
 		return -way
-	return Contact.normal_between(_ball.global_position + query.motion * free[1], stood)
+	return Contact.normal_between(from + query.motion * free[1] - step * _ball.physics_material_override.bounce, stood)
 
 
 # How far the far end of the body's widest part travels in this turn. A round shape on the body's
