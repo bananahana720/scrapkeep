@@ -57,6 +57,7 @@ const RIDE_LOST_S := 150.0
 const STUCK_S := 1.0
 const FIND_FIGHT_S := 20.0
 const FIND_WATCHED_S := 18.0
+const FIND_GONE_S := 2.0
 const FIND_LATER_S := 6.0
 const MESSAGE := "A message in the meantime"
 const LESSER := "A lesser message"
@@ -316,13 +317,16 @@ func _find_after_a_fight(index: int, heard: bool) -> Dictionary:
 	while _clock < FIND_FIGHT_S - 1.0:
 		await _play_frame()
 	var banner = _game.presentation.banner
+	# The card counts real time, and this ride is played frame by frame.
+	banner.now_ms = func() -> int: return int(_clock * 1000.0)
 	banner.show_discovery("Magnet Spool", "part", "", "Found", "part:magnet_spool", "part_gained")
 	while _clock < FIND_FIGHT_S:
 		await _play_frame()
 	_fight(false)
 	var from := _clock
 	var out := {"words": [], "card": []}
-	while _clock < from + FIND_WATCHED_S:
+	var until := from + FIND_WATCHED_S
+	while _clock < until:
 		await _play_frame()
 		if T.plant_active("--plant-find-lost") and not heard and _bubble.showing():
 			banner.dismiss()
@@ -334,6 +338,8 @@ func _find_after_a_fight(index: int, heard: bool) -> Dictionary:
 				spans.append([snappedf(_clock - from, 0.01), 0.0])
 			elif not each[1] and not spans.is_empty() and spans.back().size() == 2:
 				spans.back().append("gone")
+				if each[0] == "card":
+					until = _clock + FIND_GONE_S
 			if each[1]:
 				spans.back()[1] = snappedf(_clock - from, 0.01)
 	await _end()
