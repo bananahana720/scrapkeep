@@ -3187,8 +3187,14 @@ func _bounty_died(s: Site, where: Vector3) -> void:
 
 
 func _finish_on_surface(s: Site, at: Vector3) -> void:
-	# The crate falls from its carrier, even on a ramp beneath another deck.
-	var from_y := at.y if s.rule.pay.where == "fall" else INF
+	# The crate falls from its carrier, even on a ramp beneath another deck. Over open sky it lands on the nearest deck.
+	var from_y := INF
+	if s.rule.pay.where == "fall":
+		if ctx.terrain.has_method("loot_point"):
+			var deck: Vector3 = ctx.terrain.loot_point(at, ctx.player.ball_position())
+			if deck != at:
+				at = deck + Vector3.UP
+		from_y = at.y
 	var seat: Dictionary = ctx.terrain.top_surface(at.x, at.z, 0.0, from_y)
 	if seat.is_empty():
 		# The collision rows are still settling. Keep the winning position until the floor is ready.
