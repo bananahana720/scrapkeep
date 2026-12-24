@@ -25,6 +25,7 @@ signal back_requested
 const TABS := {"contracts": "Next run", "orders": "Orders", "licenses": "Licenses", "overrides": "Run rules"}
 const WIDTH := 980.0
 const HEADER_SERIAL := 57
+const SLIP_CLIP := Vector2(38.0, 40.0)
 const OPEN_FADE := 0.12
 const HINT_PARTS_TOGGLE := [
 	{"cap": "key_q", "say": "Q"},
@@ -343,6 +344,8 @@ func _build_pinned_strip() -> void:
 
 
 func _clip_card(slot_name: String, order_id: String, _serial: int) -> PanelContainer:
+	if Makers.pages != "" and order_id != "":
+		return _order_slip(slot_name, order_id)
 	var card := PanelContainer.new()
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var card_w := (WIDTH - UiTokens.GAP_M) * 0.5
@@ -367,6 +370,33 @@ func _clip_card(slot_name: String, order_id: String, _serial: int) -> PanelConta
 	line.custom_minimum_size = Vector2(card_w - UiTokens.GAP_S * 4.0, 0.0)
 	col.add_child(line)
 	return card
+
+
+# An order that is clipped on: the crew's own paper under the clip, with who asked at its head.
+func _order_slip(slot_name: String, order_id: String) -> PanelContainer:
+	var slip := PanelContainer.new()
+	slip.custom_minimum_size = Vector2((WIDTH - UiTokens.GAP_M) * 0.5, 0.0)
+	slip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var room := StyleBoxEmpty.new()
+	room.content_margin_left = UiTokens.GAP_L + SLIP_CLIP.x
+	room.content_margin_right = UiTokens.GAP_L
+	room.content_margin_top = UiTokens.GAP_M
+	room.content_margin_bottom = UiTokens.GAP_M
+	slip.add_theme_stylebox_override("panel", room)
+	slip.draw.connect(func():
+		Makers.draw(slip, "note", Rect2(Vector2.ZERO, slip.size))
+		Makers.draw(slip, "clip", Rect2(Vector2(UiTokens.GAP_M, -SLIP_CLIP.y * 0.3), SLIP_CLIP)))
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", UiTokens.GAP_XS)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slip.add_child(col)
+	var row: Dictionary = WorkOrders.order(order_id)
+	col.add_child(UiDraw.label(Makers.CAPTION, Makers.PRINT_SOFT, "%s   %s" % [slot_name, WorkOrders.issuer_label(order_id, _profile)], HORIZONTAL_ALIGNMENT_LEFT))
+	col.add_child(UiDraw.label(UiTokens.BODY, Makers.PRINT, String(row.get("name", order_id)), HORIZONTAL_ALIGNMENT_LEFT))
+	var line := UiDraw.label(Makers.CAPTION, Makers.PRINT_SOFT, String(row.get("text", "")), HORIZONTAL_ALIGNMENT_LEFT)
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(line)
+	return slip
 
 
 func _build_orders_body() -> void:
