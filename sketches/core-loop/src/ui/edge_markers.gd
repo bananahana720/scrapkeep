@@ -1338,6 +1338,14 @@ func shown() -> Array:
 	return _shown
 
 
+# How far down the picture the hanging lamp reaches, 0 while none hangs there.
+func lamp_foot() -> float:
+	for marker in _shown:
+		if marker.has("lamp"):
+			return mark_body(marker).end.y
+	return 0.0
+
+
 func _draw() -> void:
 	for marker in _shown:
 		if marker.has("lamp"):

@@ -147,6 +147,7 @@ const TAKE_MARKS := {"b-side": {"id": TAKE_ICON, "tint": Palette.SLATE, "word": 
 	"legend": {"id": TAKE_ICON, "tint": Palette.BRASS, "word": ""}}
 const ACHIEVEMENT_MARK := {"shape": "star", "tint": Palette.AMBER, "word": ""}
 const LORE_TOTAL := 3.0
+const NAMES_PXS := 600.0
 const LORE_TOP := 66.0
 const CORNER_GAP := float(UiTokens.GAP_S)
 const PROMPT_HOLD_S := 0.25
@@ -1946,6 +1947,12 @@ func open_core_rect() -> Rect2:
 	return Rect2(size.x / 3.0, 0.0, size.x / 3.0, size.y) if open else Rect2()
 
 
+# The gates' names stay under the hanging lamp, wherever it hangs, and go up and down at a pace the eye can follow.
+func _hang_names(delta: float) -> void:
+	var foot := edge_markers.lamp_foot()
+	game.build.gates.names_below = move_toward(game.build.gates.names_below, foot + UiTokens.GAP_S if foot > 0.0 else 0.0, NAMES_PXS * delta)
+
+
 # The keys the player is shown now, wherever each of them stands.
 func _key_rects() -> Array[Rect2]:
 	var out: Array[Rect2] = key_glyphs.last_rects()
@@ -2421,6 +2428,7 @@ func _process(delta: float) -> void:
 		if crew != null:
 			signs.append_array(crew.bubble.card_rects())
 		edge_markers.sign_rects = signs
+		_hang_names(mid_delta)
 		var tbl = game.ctx.stages
 		var world: int = tbl.world_of(run.stage)
 		var world_stages: int = tbl.last_of(world) - tbl.first_of(world) + 1
