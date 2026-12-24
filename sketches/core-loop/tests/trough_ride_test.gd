@@ -24,7 +24,8 @@ extends SceneTree
 # (l) the lens behind a ball on the outside wall of a bend stays between the walls, riding, sagging and tipping, and
 #     moves smoothly; looking across the trough, over the rim, or from the canyon floor it is left alone;
 # (r) the flood soaks a ball where water is drawn and nowhere else: not on the rock beside it, not under the trough, not
-#     through its wall, not over the surface, and not in the air where a span has come down, at 60, 90 and 120 Hz;
+#     through its wall, not over the surface, and not in the air where a span has come down, at 60, 90 and 120 Hz.
+#     Nor does it push one there;
 # (j) the last three spans are kept from the flood and come down one a call, never one the player is near.
 
 const Trough := preload("res://src/world/trough.gd")
@@ -369,6 +370,8 @@ func _over_a_hole(hz: int) -> void:
 		var fell := 0.0
 		var on_deck := 0
 		var in_air := 0
+		var pushed_on_deck := 0
+		var pushed_in_air := 0
 		var ticks := 0
 		while up > -OVER_A_HOLE.y and not ride.on_ground_line:
 			d -= OVER_A_HOLE.x / hz
@@ -377,12 +380,17 @@ func _over_a_hole(hz: int) -> void:
 				up -= fell / hz
 				ticks += 1
 			ride.step(1.0 / hz, _at(ride, d, up), ride.trough.line.tangent(d) * -OVER_A_HOLE.x)
+			var pushed := [-1.0, 0.0, 1.0].any(func(way: float) -> bool: return ride.push(_at(ride, d, up), ride.trough.line.tangent(d) * OVER_A_HOLE.x * way) != Vector3.ZERO)
 			if d >= edge:
 				on_deck += int(ride.caught)
+				pushed_on_deck += int(pushed)
 			else:
 				in_air += int(ride.caught)
+				pushed_in_air += int(pushed)
 		t.check("(r) %d down at %d Hz: a ball that rolls back off the edge is wet on the deck and dry over the hole" % [down, hz],
 			on_deck > 0 and ticks > hz / 5 and in_air == 0, "wet for %d ticks on it, %.2f s over the hole" % [on_deck, float(in_air) / hz])
+		t.check("(r) %d down at %d Hz: and the water pushes it on the deck and lets go of it over the hole" % [down, hz],
+			pushed_on_deck > 0 and pushed_in_air == 0, "pushed for %d ticks on it, %.2f s over the hole" % [pushed_on_deck, float(pushed_in_air) / hz])
 	var ride := _ride()
 	ride.begin()
 	ride.fallen[ride.trough.break_span] = 1
