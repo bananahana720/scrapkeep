@@ -81,8 +81,8 @@ const vec3 COOLS = vec3(0.70, 0.88, 1.22);
 // At a flat angle this water mirrors the sky and the sun more than still water would, as its small waves turn to them.
 const float SKY = 1.25;
 // Its closed foam is gone this far behind the crest, and the strings that are left are this full.
-const float TEARS_M = 7.0;
-const float STRINGS = 0.85;
+const float TEARS_M = 4.0;
+const float STRINGS = 0.55;
 
 varying float back_m;
 varying vec2 at_m;
