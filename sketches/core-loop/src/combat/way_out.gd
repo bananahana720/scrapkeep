@@ -28,6 +28,8 @@ const STEERS_OFF := 0.3
 const SAME_WAY := PI / 3.0
 const SWING_RAD_S := PI / 2.0
 const SWING_FOR_S := 0.05
+# How much a push has to point over the edge that it brings the ball out of.
+const OWN_EDGE := 0.5
 # The push of a ball nobody asks about, in m/s2.
 const PLAIN_PUSH := 30.0
 const WORLD_LAYER := 1
@@ -61,7 +63,7 @@ func pick(d: Dictionary, at: Vector3, velocity: Vector3, seconds: float, clock: 
 		hand := Vector3.ZERO, rolls := Callable()) -> Dictionary:
 	var p := _local(d, at)
 	if clock - _reckoned >= EVERY_S - 0.0001:
-		var ways := _ways(d, p, Vector3(velocity.x, 0.0, velocity.z), push)
+		var ways := _own_edges(_ways(d, p, Vector3(velocity.x, 0.0, velocity.z), push))
 		if ways.is_empty():
 			return NONE
 		var passed := minf(clock - _reckoned, EVERY_S * 2.0)
@@ -102,6 +104,13 @@ func _weigh(ways: Array, held: Dictionary, seconds: float, clock: float, passed:
 		return way["out"].angle_to(_out) <= SAME_WAY and held["s"] - way["s"] > SWING_FOR_S))
 	if not near.is_empty():
 		_out = _out.rotated(Vector3.UP, clampf(_out.signed_angle_to(near["out"], Vector3.UP), -SWING_RAD_S * passed, SWING_RAD_S * passed))
+
+
+# A fast ball leaves over the edge ahead wherever it is pushed. A push that does not bring it out over an edge on that
+# side is no way out there: the arrow would point where the ball never goes.
+static func _own_edges(ways: Array) -> Array:
+	var own := ways.filter(func(way: Dictionary) -> bool: return way["out"].dot(way["over"]) >= OWN_EDGE)
+	return ways if own.is_empty() else own
 
 
 # The ways to compare, as {out, s, spot, over}: pushed `out` from now on, the ball leaves the shape after `s` seconds

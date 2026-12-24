@@ -1,5 +1,6 @@
 # smoke: timeout=200s
 # PLANT --plant-nearest-edge -> [whoever follows the arrow is out in time wherever that is possible]
+# PLANT --plant-aside -> [the arrow points over the edge the ball then crosses]
 # PLANT --plant-deaf -> [steered the other way before the ball answers: the arrow follows after a quarter second]
 extends SceneTree
 
@@ -31,6 +32,7 @@ var _t := T.new("way_out_soonest_test")
 var _tuning := Tuning.new()
 var _nearest := OS.get_cmdline_user_args().has("--plant-nearest-edge")
 var _deaf := OS.get_cmdline_user_args().has("--plant-deaf")
+var _aside := OS.get_cmdline_user_args().has("--plant-aside")
 var _at := Vector3.ZERO
 var _hand := Vector3.ZERO
 var _state := BallState.new()
@@ -62,6 +64,7 @@ func _rows() -> Array:
 		["lane, straight along", lane, Vector3(1.0, 0.0, -20.0), Vector3.FORWARD],
 		["lane, slanted", lane, Vector3(-2.0, 0.0, -20.0), Vector3(1.0, 0.0, -1.0).normalized()],
 		["lane, against the nearest edge", lane, Vector3(3.0, 0.0, -20.0), Vector3.LEFT],
+		["lane, straight across", {"kind": "lane", "size": 6.0}, Vector3(5.0, 0.0, -20.0), Vector3.LEFT],
 		["circle, straight through", circle, Vector3(0.0, 0.0, -15.0), Vector3.FORWARD],
 		["circle, slanted", circle, Vector3(3.0, 0.0, -16.0), Vector3(1.0, 0.0, -1.0).normalized()],
 		["circle, against the nearest edge", circle, Vector3(5.5, 0.0, -20.0), Vector3.LEFT],
@@ -109,6 +112,15 @@ func _push(way: Vector3, dt: float) -> void:
 	_at += _state.velocity * dt
 
 
+# Which way the edge faces that the ball has just crossed, out of a shape of _rows.
+func _facing(shape: Dictionary) -> Vector3:
+	if shape.kind == "circle":
+		return (_at - Vector3(0.0, 0.0, -20.0)).normalized()
+	if absf(_at.x) >= shape.size:
+		return Vector3(signf(_at.x), 0.0, 0.0)
+	return Vector3.FORWARD if _at.z < -20.0 else Vector3.BACK
+
+
 # The seconds until the ball is out when it pushes one way all the time, for the best such way.
 func _possible(mark: Hazard, at: Vector3, velocity: Vector3) -> float:
 	var best := INF
@@ -129,6 +141,7 @@ func _follows(hz: int) -> void:
 	var late := []
 	var slow := []
 	var turns := []
+	var astray := []
 	var blind := []
 	var could := 0
 	for row: Array in _rows():
@@ -155,6 +168,8 @@ func _follows(hz: int) -> void:
 					_push(way, 1.0 / hz)
 					if not mark.contains(_at):
 						out = float(tick + 1) / hz
+						if (way if not _aside else way.cross(Vector3.UP)).dot(_facing(row[1])) < 0.45:
+							astray.append([row[0], speed, warn, way, _facing(row[1])])
 						break
 				var name := "%s, %d m/s, %.1f s: out after %.2f, possible %.2f" % [row[0], speed, warn, out, best]
 				if best <= warn - SPARE:
@@ -168,8 +183,9 @@ func _follows(hz: int) -> void:
 				watch.free()
 				mark.free()
 	_t.check("%d Hz: the arrow always shows a way" % hz, blind.is_empty(), str(blind))
-	_t.check("%d Hz: whoever follows the arrow is out in time wherever that is possible" % hz, late.is_empty() and could > 30, "%d of 72 possible, late: %s" % [could, late])
+	_t.check("%d Hz: whoever follows the arrow is out in time wherever that is possible" % hz, late.is_empty() and could > 30, "%d of 84 possible, late: %s" % [could, late])
 	_t.check("%d Hz: and where it is not, is out about as soon as can be" % hz, slow.is_empty(), str(slow))
+	_t.check("%d Hz: the arrow points over the edge the ball then crosses" % hz, astray.is_empty(), str(astray))
 	_t.check("%d Hz: it changes side at most once" % hz, turns.is_empty(), str(turns))
 
 
