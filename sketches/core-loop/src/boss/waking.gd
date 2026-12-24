@@ -142,6 +142,8 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	if _arena_dress != null:
 		_sieve.light_machine(_arena_dress.get_node("Eye"), _arena_dress.get_node("Furnace"))
 	_trace("start")
+	# The first phase is announced like the later ones, so whoever waits for a phase hears of it.
+	ctx.events.boss_phase_changed.emit(phase, floors.phase_name())
 
 
 func exit_arena() -> void:
@@ -232,9 +234,9 @@ func _physics_process(delta: float) -> void:
 				var at := Vector3(_slam.x - _center.x, 0, _slam.z - _center.z) if slam else flat
 				if floors.strike(at, slam or burst, ctx.player.planar_velocity().length()):
 					_struck(at)
+					_tell("hit_big")
 					if slam or burst:
 						_slammed(_deck() + at)
-						_tell("hit_big")
 				elif slam and clock - _struck_at > DULL_AFTER:
 					_dull(at)
 	_watch_rolls(flat, clearance)
