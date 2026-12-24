@@ -24,6 +24,7 @@ const WaterTube := preload("res://src/world/water_tube.gd")
 const CatchWall := preload("res://src/world/catch_wall.gd")
 const Activities := preload("res://src/world/activities.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
+const DeckGround := preload("res://src/world/park/deck_ground.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
 const CrackedCache := preload("res://src/world/cracked_cache.gd")
@@ -1261,7 +1262,7 @@ func _build_glaze(spec: Dictionary, incremental := false) -> Dictionary:
 	if bool(spec.get("sheen", false)) and not strips.is_empty() and GLAZE_FINISHES.has(finish):
 		if not _glaze_job.is_empty():
 			_step_glaze_job(-1)
-		_start_glaze_sheen(strips, finish)
+		_start_glaze_sheen(strips, finish, bool(spec.get("ends_at_walls", false)))
 		_step_glaze_job(Time.get_ticks_usec() + GLAZE_SLICE_USEC if incremental else -1)
 	return {"spec": spec, "strips": strips}
 
@@ -1275,6 +1276,8 @@ const GLAZE_FINISHES := {
 const SHEEN_STEP_M := 2.0
 const SHEEN_COLS := 4
 const SHEEN_LIFT := 0.16
+# A piece that is lifted unevenly by more than this lies against a terrace's wall.
+const SHEEN_WALL_M := 0.5
 
 
 static func glaze_material_for(finish: String) -> Material:
@@ -1353,8 +1356,9 @@ static func _sample_glaze_chain(chain_strips: Array) -> Dictionary:
 	return {"pts": pts, "ins": ins, "outs": outs, "arcs": arcs, "total": total}
 
 
-func _start_glaze_sheen(strips: Array, finish: String) -> void:
+func _start_glaze_sheen(strips: Array, finish: String, ends_at_walls := false) -> void:
 	_glaze_job = {
+		"deck": DeckGround.without_terraces(map.park["park_rows"], ground) if ends_at_walls else Callable(),
 		"child_index": get_child_count(),
 		"chains": _group_glaze_chains(strips),
 		"finish": finish,
@@ -1371,6 +1375,17 @@ func _start_glaze_sheen(strips: Array, finish: String) -> void:
 	}
 
 
+# Whether this piece of canvas hangs on the wall of a terrace, or is cut by it.
+static func _climbs_wall(corners: Array[Vector3], deck: Callable) -> bool:
+	var least := INF
+	var most := -INF
+	for at in corners:
+		var up: float = at.y - (deck.call(at.x, at.z, SHEEN_LIFT) as Vector3).y
+		least = minf(least, up)
+		most = maxf(most, up)
+	return most - least > SHEEN_WALL_M
+
+
 func _step_glaze_job(deadline: int) -> void:
 	if _glaze_job.is_empty():
 		return
@@ -1380,6 +1395,7 @@ func _step_glaze_job(deadline: int) -> void:
 	var uvs: PackedVector2Array = _glaze_job["uvs"]
 	var uv2s: PackedVector2Array = _glaze_job["uv2s"]
 	var indices: PackedInt32Array = _glaze_job["indices"]
+	var deck: Callable = _glaze_job["deck"]
 	if String(_glaze_job.get("phase", "build")) == "build":
 		var cols := SHEEN_COLS
 		var stride := cols + 1
@@ -1424,6 +1440,17 @@ func _step_glaze_job(deadline: int) -> void:
 								var b := prev_base + c + 1
 								var d := row_base + c
 								var e := row_base + c + 1
+								if deck.is_valid() and _climbs_wall([verts[a], verts[b], verts[d], verts[e]], deck):
+									var first := verts.size()
+									for corner: int in [a, b, d, e]:
+										verts.append(deck.call(verts[corner].x, verts[corner].z, SHEEN_LIFT) as Vector3)
+										normals.append(Vector3.UP)
+										uvs.append(uvs[corner])
+										uv2s.append(uv2s[corner])
+									a = first
+									b = first + 1
+									d = first + 2
+									e = first + 3
 								for tri in [[a, b, d], [b, e, d]]:
 									var i0: int = tri[0]
 									var i1: int = tri[1]
