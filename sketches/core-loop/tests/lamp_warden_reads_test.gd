@@ -156,10 +156,37 @@ func _one_mark(hz: int, left: int) -> void:
 		seen.append(_marked())
 	var jumps := range(1, seen.size()).filter(func(i: int) -> bool: return seen[i] != seen[i - 1]).size()
 	t.eq(label + ": the mark stays on its tube while the ball swings", jumps, 0)
+	# Rolling to and fro over the middle it never changes; from mouth to mouth it changes once for each way at most.
+	var near := []
+	var far := []
+	for way in 6:
+		near.append(await _changes(middle, across * (1.0 if way % 2 == 0 else -1.0), 6.0))
+	for way in 6:
+		far.append(await _changes(middle, across * (1.0 if way % 2 == 0 else -1.0), here.distance_to(there) * 0.5 - 5.0))
+	t.check(label + ": nor while it rolls to and fro over the middle", near.all(func(n: int) -> bool: return n == 0), str(near))
+	t.check(label + ": from mouth to mouth it changes no more than once a way", far.all(func(n: int) -> bool: return n == 0 or n == 1), str(far))
 	var other: int = _fight.alternate if _marked() == _fight.lit else _fight.lit
 	_at_rest(_over(_fight.mouth(other).lerp(_fight.centre, 0.35)))
 	await _pass(0.15)
 	t.eq(label + ": a ball clearly at the other one moves it", _marked(), other)
+
+
+# How often the mark changes, tick by tick, while the ball rolls once over the middle, `reach` to either side of it.
+# -1 for a ball that never got across.
+func _changes(middle: Vector3, way: Vector3, reach: float) -> int:
+	_game.player.reset_to(_over(middle - way * reach), way * 18.0)
+	await physics_frame
+	await physics_frame
+	var last: int = _fight.pointed
+	var changes := 0
+	for i in 4 * Engine.physics_ticks_per_second:
+		_game.run.hp = 100000.0
+		await physics_frame
+		changes += int(_fight.pointed != last)
+		last = _fight.pointed
+		if (_game.player.shown_position() - middle).dot(way) >= reach:
+			return changes
+	return -1
 
 
 # The tube the one mark is at.
