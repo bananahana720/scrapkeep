@@ -12,7 +12,9 @@ Lint, load check and node-arch pass.
 
 **Already red, same on trunk**
 - `spine_run_test`: `[timeout] run stalled in flow state gates, phase approach -> FAIL`
-- `bot_stub_boss_test` 1 of 4, `stub_boss_phase_test` 5 of 11, `spine_worlds_test` 7 of 23
+- `bot_stub_boss_test`: `[victory through driver contacts] state victory, 0 contacts … -> FAIL`
+- `stub_boss_phase_test`: `[world 2 posture published] 0 posture_changed -> FAIL`
+- `spine_worlds_test`: `[timeout] scenario 2 stalled in boss at stage 2 -> FAIL`
 
 Red, not compared with trunk: `boss_solid_motion_test` 6 of 37, `[waking built solid parts] -> FAIL`.
 
