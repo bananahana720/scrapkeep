@@ -1,9 +1,9 @@
 extends SceneTree
 
 # A push off a wall answers with the ball's own arrow (player_ball.gd show_kick): in the pilot's colour, from outside
-# the ball and its tools along the flight, soon gone, and no ring stays behind. It is the same for every pilot and for
-# both ways to push: Space beside a wall in the air, and Space on a wall the ball holds on to. The first one of a run is
-# larger. `--plant-no-kick` keeps the arrow away, `--plant-into-wall` turns it round, `--plant-long` lets it stay: each
+# the ball and its tools along the flight, soon gone, and no ring stays behind. It is the same for the three pilots
+# who can push and for both ways to do it: Space beside a wall in the air, and Space on a wall the ball holds on to. The
+# first one of a run is larger. `--plant-no-kick` keeps the arrow away, `--plant-into-wall` turns it round, `--plant-long` lets it stay: each
 # must turn its check red.
 
 const Game := preload("res://src/game.gd")
@@ -14,6 +14,8 @@ const T := preload("res://tests/support/t.gd")
 
 const SHELF := Vector3(-45.0, 15.0, 6.0)
 const WALL_X := -52.0
+# Only their tools hold on to a wall or kick off it.
+const PUSHERS := ["pylon_engineer", "demolitions_caster", "line_splicer"]
 
 var _t := T.new("wall_kick_mark_test")
 var _game
@@ -64,10 +66,10 @@ func _run() -> void:
 		_player.fit_class(def)
 		for hold in [false, true]:
 			var seen := await _push(hold)
-			if seen["pushes"] == 0 and not hold:
-				print("%s has no kick from the air" % def.display_name)
-				continue
 			var name := "%s, %s" % [def.display_name, "off a hold" if hold else "from the air"]
+			if not String(def.id) in PUSHERS:
+				_t.check(name + ": no push and no arrow", seen["pushes"] == 0 and seen["frames"] == 0, "%d pushes, %d frames" % [seen["pushes"], seen["frames"]])
+				continue
 			_t.check(name + ": one arrow along the flight, away from the wall", seen["pushes"] == 1 and seen["frames"] > 3 and seen["along"] > 0.9 and seen["out"] > 0.2,
 				"%d pushes, %d frames, along %.2f, out %.2f" % [seen["pushes"], seen["frames"], seen["along"], seen["out"]])
 			_t.check(name + ": it stays outside the ball and its tools", seen["near"] >= Indicator.TOOLS - 0.06, "%.2f m" % seen["near"])
@@ -78,7 +80,7 @@ func _run() -> void:
 			else:
 				_t.check(name + ": it is smaller than the first of the run", seen["far"] < first["far"] and seen["seconds"] < first["seconds"],
 					"%.1f m and %.2f s, first %.1f m and %.2f s" % [seen["far"], seen["seconds"], first["far"], first["seconds"]])
-	_t.check("every pilot was asked", ClassDef.all().size() == 7)
+	_t.check("every pilot was asked", ClassDef.all().size() == 7 and PUSHERS.all(func(id: String): return ClassDef.by_id(id) != null))
 	_game.events.run_started.emit("pylon_engineer")
 	await _sim(0.2)
 	var again := await _push(true)

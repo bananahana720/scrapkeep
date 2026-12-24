@@ -477,7 +477,7 @@ func bank_geometry() -> Dictionary:
 
 func _aim_cone(at: Vector3, dir: Vector3, length: float, more := {}) -> Dictionary:
 	var shape := {"kind": "cone", "aim": true, "apex": at, "dir": dir, "length": length, "half_angle": AIM_CONE_HALF, "clear": AIM_CONE_CLEAR}
-	shape.merge(more)
+	shape.merge(more, true)
 	return yours(shape)
 
 
