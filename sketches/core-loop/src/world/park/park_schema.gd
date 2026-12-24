@@ -383,7 +383,7 @@ static var _checking := Mutex.new()
 
 static func load_park(path: String, ctx: Dictionary = {}) -> Dictionary:
 	var read := read_file(path)
-	if not read["errors"].is_empty():
+	if not (read["errors"] as Array).is_empty():
 		return read
 	_checking.lock()
 	var errors := validate(read["data"], ctx)
