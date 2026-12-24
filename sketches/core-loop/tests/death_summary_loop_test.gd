@@ -86,6 +86,10 @@ func _rules() -> void:
 		"Punch 60 met Admiral Brindle's plating 110. Roll up more scrap for more punch.")
 	_t.eq("the brute reads its own row, slam or hurl", DeathTips.line("plated_brute"), DeathTips.ROWS["plated_brute"])
 	_t.eq("a build at the ratio reads the killing hit", DeathTips.line("warden", "", {"punch": 77.0, "plating": 110.0}), DeathTips.ROWS["warden"])
+	_t.eq("a Warden's aimed circle reads its own row", DeathTips.line("warden", "pulse"), DeathTips.ROWS["warden_pulse"])
+	_t.eq("a Warden's other blows keep the general row", DeathTips.line("warden", "tilt"), DeathTips.ROWS["warden"])
+	_t.eq("a bolt that burns out on the ball reads its row", DeathTips.line("lightning"), DeathTips.ROWS["lightning"])
+	_t.eq("a bolt that burns out is named", DeathCause.line("lightning"), "Scrapped by a bolt that burned out.")
 	_t.check("no plating is no gap", not DeathTips.short_build({"punch": 0.0, "plating": 0.0}) and not DeathTips.short_build({}))
 	_t.eq("the note as one line", DeathTips.shown(DeathTips.ROWS["E01"]), "Next shift: Ram a chaser while it crouches to lunge. The lunge never comes.")
 	_t.eq("nothing to say shows nothing", DeathTips.shown(""), "")
@@ -97,7 +101,7 @@ func _rules() -> void:
 	_t.check("every line fits one row, ends on a stop and never shouts", bad.is_empty(), " | ".join(bad))
 	var keyless := PackedStringArray()
 	for key in DeathTips.ROWS:
-		if not EventKinds.has_attack(key) and not (key in ["warden", "warden_caisson", "warden_counter", "silt_boil", "plated_brute", "brindle_crate"]):
+		if not EventKinds.has_attack(key) and not (key in ["warden", "warden_caisson", "warden_pulse", "warden_counter", "silt_boil", "plated_brute", "brindle_crate", "lightning"]):
 			keyless.append(key)
 	_t.check("every row keys an attack row or a named source", keyless.is_empty(), ", ".join(keyless))
 	_t.eq("a death under a crate names who threw it", DeathCause.line("brindle_crate"), "Scrapped by Brindle's crate.")
