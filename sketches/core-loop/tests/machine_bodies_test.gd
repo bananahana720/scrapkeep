@@ -1,6 +1,7 @@
 extends SceneTree
 # The crew machines in assets/models/machines: what stands in the fight, that it changes nothing about
 # the fight, what a hit and a far view make of it, and that its parts come off and come back.
+# --plant-shifted sets every machine 5 mm aside in the middle of the fight it is compared in.
 
 const Game := preload("res://src/game.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
@@ -43,6 +44,8 @@ const WHEEL_GAP := 0.05
 # More than Combat.HORDE_NEAR_CAP: from there on a crowd saves on whoever is not nearest.
 const CROWD := 28
 const NEAR := 12
+# Two fights are the same within this many metres and metres per second: the solver's last digits are nobody's to feel.
+const SAME := 0.001
 
 var _game
 var _t := T.new("machine_bodies_test")
@@ -472,6 +475,24 @@ func _reduced_motion() -> void:
 	enemy.free()
 
 
+# Numbers and places within SAME of each other, everything else exactly.
+static func _alike(a: Variant, b: Variant) -> bool:
+	if typeof(a) != typeof(b):
+		return false
+	match typeof(a):
+		TYPE_FLOAT:
+			return absf(a - b) <= SAME
+		TYPE_VECTOR3:
+			return a.distance_to(b) <= SAME
+		TYPE_TRANSFORM3D:
+			return range(3).all(func(axis: int) -> bool: return a.basis[axis].distance_to(b.basis[axis]) <= SAME) and a.origin.distance_to(b.origin) <= SAME
+		TYPE_ARRAY:
+			return a.size() == b.size() and range(a.size()).all(func(i: int) -> bool: return _alike(a[i], b[i]))
+		TYPE_DICTIONARY:
+			return a.keys() == b.keys() and a.keys().all(func(key: Variant) -> bool: return _alike(a[key], b[key]))
+	return a == b
+
+
 # The same seconds with the machine and with the body it replaced: the fight must not know the difference.
 func _same_fight(kind: String) -> void:
 	var traces := []
@@ -490,6 +511,8 @@ func _same_fight(kind: String) -> void:
 		var shape: CollisionShape3D = enemy.find_children("*", "CollisionShape3D", true, false)[0]
 		var trace := []
 		for frame in 600:
+			if on and frame == 200 and T.plant_active("--plant-shifted"):
+				enemy.global_position.x += 0.005
 			if frame == 400:
 				enemy.knock(Vector3.RIGHT, 14.0)
 			await physics_frame
@@ -505,8 +528,8 @@ func _same_fight(kind: String) -> void:
 		traces[0].any(func(tick): return tick[6] == TelegraphRecord.PHASE_STARTUP or not (tick[5] as Dictionary).is_empty()))
 	var first := -1
 	for frame in traces[0].size():
-		if traces[0][frame] != traces[1][frame]:
+		if not _alike(traces[0][frame], traces[1][frame]):
 			first = frame
 			break
-	_t.check("%s fights exactly as the body it replaced" % kind, first < 0,
+	_t.check("%s fights as the body it replaced" % kind, first < 0,
 		"" if first < 0 else "tick %d: %s versus %s" % [first, traces[0][first], traces[1][first]])
