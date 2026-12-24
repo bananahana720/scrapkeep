@@ -149,6 +149,10 @@ var _steady := 0.0
 # Its feet as a part of their own, and the hull with them on it.
 var _lens_feet: MeshInstance3D
 var _whole: ArrayMesh
+# It was about to cast and the ball was in the air: it casts when that is down.
+var _holds_cast := false
+# How far the flying hook has gone from its mark after the ball.
+var _swerve := Vector3.ZERO
 var _heading := Vector3.ZERO
 var _rope: Node3D
 # The spot it has found for its next throw or cast, and how long that winds up.
@@ -174,6 +178,7 @@ func _begin(next: int) -> void:
 	_swept.clear()
 	_down.clear()
 	_no_way_down = false
+	_holds_cast = false
 	if next in [Act.CAST, Act.LIFT, Act.OPEN, Act.SLUMP]:
 		_went = false
 	_enter(int(READS[next]))
@@ -193,6 +198,11 @@ func begin_act(next: int) -> void:
 
 func lay_hook(at: Vector3) -> void:
 	_hook_at = at
+
+
+# Where the hook is just now. INF while it hangs on its crane.
+func hook_at() -> Vector3:
+	return _hook_at
 
 
 func hook_hangs() -> bool:
@@ -560,6 +570,9 @@ func _step_leap(delta: float) -> void:
 			_throws = 0
 			if is_left_behind():
 				_slump()
+			elif not target.state.grounded:
+				_begin(Act.AIM)
+				_holds_cast = true
 			elif _finds_a_spot(Act.CAST):
 				begin_act(Act.CAST)
 			else:
@@ -651,8 +664,17 @@ func _step_aim(delta: float) -> void:
 	if not ball_in_reach() and not can_throw_after():
 		_hook_at = Vector3.INF
 		_begin(Act.LEAP)
+	elif _holds_cast:
+		if target.state.grounded:
+			_holds_cast = false
+			if _finds_a_spot(Act.CAST):
+				begin_act(Act.CAST)
 	elif _steady >= float(FISH.steady_s) or _clock >= float(FISH.aim_longest):
 		if _goes_in_front():
+			return
+		# No throw at a ball in the air: the mark could lie where it comes down. It asks on the first tick it is down.
+		if not target.state.grounded:
+			_look_in = 0.0
 			return
 		_look_in -= delta
 		if _look_in > 0.0:
@@ -952,6 +974,7 @@ func _commit() -> void:
 	var seconds := float(_aimed.seconds)
 	var at: Vector3 = _aimed.at
 	_aimed = {}
+	_swerve = Vector3.ZERO
 	_winds = seconds - _beat_of(FISH.fly_beats if casting else FISH.throw_beats)
 	AttackBudget.claim(self, seconds)
 	var ring := _commit_ring(Threat.Type.PROJECTILE, at, FISH.cast_radius if casting else FISH.throw_radius, 5.0,
@@ -1006,9 +1029,12 @@ func _step_fly(delta: float) -> void:
 	var t := clampf(_clock / _beat_of(FISH.fly_beats), 0.0, 1.0)
 	_fill((_winds + _clock) / (_winds + _beat_of(FISH.fly_beats)))
 	# In the air it swerves after a ball that turned off a little. It costs the ball nothing.
-	var off := _ball() - _mark
-	off.y = 0.0
-	var lands := _mark + off.limit_length(float(FISH.swerve))
+	# After a ball in the air it goes no further: that one can no longer change where it comes down.
+	if target.state.grounded:
+		var off := _ball() - _mark
+		off.y = 0.0
+		_swerve = off.limit_length(float(FISH.swerve))
+	var lands := _mark + _swerve
 	# Near the ball it comes down at the ball's own height, be that a ledge or a hop.
 	var beside := Vector2(_ball().x - lands.x, _ball().z - lands.z).length() <= float(FISH.grab)
 	lands.y = _ball().y if beside else _on_ground(lands).y - half_height
