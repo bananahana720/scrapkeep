@@ -220,7 +220,9 @@ func _test_hurt_leaves_the_music_open() -> void:
 	var audio: Audio = rig["audio"]
 	audio.clock = 100.0
 	(rig["events"] as GameEvents).player_hit.emit(60.0, "test")
-	var hz := _hz_after(audio, 0.07, {})
+	audio._tend_mix(0.05)
+	audio.music_dsp.step_moments(0.07)
+	var hz := float(audio.music_dsp.snapshot()["lpf_hz"])
 	_t.check("being hurt a lot leaves the filter open", hz >= 20000.0, str(hz))
 	_free_audio(rig)
 
