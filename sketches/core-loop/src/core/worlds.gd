@@ -34,7 +34,7 @@ const BOSSES := {
 	"mind": {"name": "The Mind", "title": "THE MIND QUIETED", "script": "res://src/boss/mind.gd", "big_hit": 1.6, "kind": "mind", "music": "mind",
 		"built": true, "card_icon": "obj_warden", "card_event_tint": false,
 		"bar": {"closed": true}, "obj_closed": "Break the Mind's guard", "obj_open": "Smash the Mind's core",
-		"victory": "The Mind is quiet.", "stays": true, "stamp": "HIRED", "quiet_hits": true, "finale_lift_semitones": 2, "quiet_phase": 4,
+		"victory": "The Mind is quiet.", "stays": true, "launches": true, "stamp": "HIRED", "quiet_hits": true, "finale_lift_semitones": 2, "quiet_phase": 4,
 		"epitaph": "Quarter past nothing by the big clock, second pot on."},
 }
 

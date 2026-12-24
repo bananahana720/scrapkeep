@@ -68,6 +68,7 @@ var _last_hit_source := ""
 # Names the picture of what dealt a blow: (source, body) to an id. Set by whoever draws it.
 var foe_of := Callable()
 var _victory_left := 0.0
+var _leaving_won := false
 var victory_plan := Callable()
 var victory_veil := 0.0
 # True while the win is still being told (hit, trophy, crew); the stage does not move on under it.
@@ -1565,7 +1566,7 @@ func physics_step(delta: float) -> void:
 		if roams():
 			_rescue_in_arena(ctx.player.ball_position())
 		if _victory_left <= 0.0 and not roams() and (_victory_left < -WIN_TELL_CAP or not win_still_telling()):
-			_advance_from(ctx.run.stage)
+			_leave_won_arena()
 		return
 	if state == LAP:
 		if not is_instance_valid(lap) or lap.step(delta):
@@ -1666,6 +1667,24 @@ func _advance_from(cleared: int, velocity = null) -> void:
 		return
 	_settle_brindle_cobalt_pick()
 	enter_stage(cleared + 1, ctx.player.state.velocity if velocity == null else velocity, false)
+
+
+# Out of a boss's arena into the next park. A boss whose row "launches" lets go under the launch take, as a gate does.
+func _leave_won_arena() -> void:
+	if _leaving_won:
+		return
+	var root = ctx.root
+	var launches := bool(boss_row(ctx.stages.world_of(ctx.run.stage)).get("launches", false))
+	if launches and not run_ends_after(ctx.run.stage) and root != null and root.has_method("play_launch_take"):
+		_leaving_won = root.play_launch_take(_leave_won_under_cover, Callable(), _next_drawn, 0.0)
+	if not _leaving_won:
+		_advance_from(ctx.run.stage)
+
+
+func _leave_won_under_cover() -> void:
+	_leaving_won = false
+	if state == VICTORY:
+		_advance_from(ctx.run.stage)
 
 
 func _settle_brindle_cobalt_pick() -> void:

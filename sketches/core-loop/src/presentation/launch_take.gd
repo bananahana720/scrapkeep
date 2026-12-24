@@ -52,6 +52,8 @@ var first_start := false
 var live := false
 var force_live := false
 var reduced_motion := false
+# The park or the boss it leads to.
+var bound_for := ""
 var phase := IDLE
 var shown_ms := 0
 var _t := 0.0
@@ -133,6 +135,7 @@ func busy() -> bool:
 
 func destination(row: Dictionary) -> void:
 	var key := String(row.get("map", row.get("kind", "")))
+	bound_for = key
 	var path := "res://assets/arrival/%s.jpg" % key
 	var picture := load(path) as Texture2D if live and key != "" and ResourceLoader.exists(path) else null
 	_material.set_shader_parameter("destination", picture)
