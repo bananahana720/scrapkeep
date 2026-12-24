@@ -3,10 +3,10 @@ extends SceneTree
 
 # While the lamps count, the gate that opens next is the mark of the whole yard: its own lamps, the river pressed through
 # its gaps, a stream in the lane before it and the way's sign on it. The drum before it goes dim and the gun's sign on it is
-# quiet. No picture card explains the ride. The slope behind the gates has its lamps out and no sign asks for a hook there until the
+# quiet until the fight is over. No picture card explains the ride. The slope behind the gates has its lamps out and no sign asks for a hook there until the
 # Warden has fallen, the yard was left or the run is lost. A hook thrown at the drum keeps its sign, whatever stands behind.
 # Plants, each must turn this red: --plant-dark-gate, --plant-no-leak, --plant-dry-lane, --plant-bright-drum, --plant-mark-at-foot,
-# --plant-gun-sign, --plant-gun-blinks, --plant-card, --plant-lit-ramp, --plant-hook-sign, --plant-no-throw-sign,
+# --plant-gun-sign, --plant-gun-blinks, --plant-gun-mute, --plant-card, --plant-lit-ramp, --plant-hook-sign, --plant-no-throw-sign,
 # --plant-stays-dark, --plant-old-front, --plant-one-width.
 const Game := preload("res://src/game.gd")
 const Count := preload("res://src/combat/dam_count.gd")
@@ -85,31 +85,38 @@ func _to_yard() -> void:
 
 
 # In line with the gate, where a run-up begins. The player has not fired yet, so the gun has its sign on the drum, but
-# not while the lamps count. No picture card comes.
+# not from the first lamp of the fight until its end. No picture card comes.
 func _gun_sign() -> void:
 	var foot: Vector3 = d.foot(w)
 	var stand: Vector3 = game.ctx.terrain.drop_point(foot.x, foot.z - 24.0, 1.05)
 	game.player.reset_to(stand, Vector3.ZERO)
 	game.camera.snap(Vector3.BACK, 0.0)
 	var card := false
-	# The fight's clock whenever the sign comes or goes, over one whole count.
-	var turns := []
-	d.count.time = -1.0
-	for i in hz / 2:
-		game.player.reset_to(stand, Vector3.ZERO)
-		await physics_frame
-	var stood := _signs_gun()
-	t.check("%d Hz: before the count the gun has its sign" % hz, stood)
-	while d.count.time < Count.COUNT + 1.0:
+	var stays := func() -> void:
 		game.player.reset_to(stand, Vector3.ZERO)
 		await physics_frame
 		await process_frame
+	var hp: float = w.hp
+	d.count.time = -1.0
+	for i in hz / 2:
+		await stays.call()
+	t.check("%d Hz: before the first count the gun has its sign" % hz, _signs_gun())
+	# The fight's clock whenever the sign comes or goes: a count, its wave, the dark after it and the next count.
+	var turns := []
+	var stood := true
+	var turned: int = d.count.turns
+	while d.count.turns == turned or d.count.time < 1.0:
+		await stays.call()
 		card = card or game.hud.way_picture.shown()
 		if _signs_gun() != stood:
 			stood = not stood
 			turns.append(d.count.time)
-	t.check("%d Hz: it goes once with the first lamp and comes back once, a moment after the last" % hz, turns.size() == 2
-		and absf(turns[0]) < 0.1 and turns[1] > Count.COUNT + 0.25 and turns[1] < Count.COUNT + 0.45, str(turns))
+	t.check("%d Hz: it goes with the first lamp and stays away in the fight" % hz, turns.size() == 1 and absf(turns[0]) < 0.1, str(turns))
+	w.hp = 0.0
+	for i in hz:
+		await stays.call()
+	t.check("%d Hz: after the fight it is there again for who has not fired" % hz, _signs_gun() and not T.plant_active("--plant-gun-mute"))
+	w.hp = hp
 	t.check("%d Hz: no picture card comes" % hz, not card and not T.plant_active("--plant-card"))
 
 
@@ -117,7 +124,7 @@ func _signs_gun() -> bool:
 	if T.plant_active("--plant-gun-sign"):
 		return true
 	if T.plant_active("--plant-gun-blinks"):
-		return not d.count.counting()
+		return w.hp <= 0.0 or not d.count.counting()
 	return game.hud.key_glyphs.shown.any(func(sign: Dictionary) -> bool: return sign["verb"] == "fire")
 
 

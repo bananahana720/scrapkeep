@@ -7,6 +7,7 @@ extends SceneTree
 # PLANT --plant-long-shut -> [a gate that shuts on its own leaves no ramp]
 # PLANT --plant-straight -> [the yard's water ends in no straight line]
 # PLANT --plant-short-shore -> [where a breaking wave hurts there is water]
+# PLANT --plant-old-water -> [the stream is drawn from the gate to the run-up in every count]
 
 # The water out of the first Warden's gate is drawn as it plays: it reaches the foot with the moment it carries, is brown
 # only while the breakout hurts, and its face is the slope the ball rides on.
@@ -19,6 +20,32 @@ const T := preload("res://tests/support/t.gd")
 const RATES := [60, 90, 120]
 
 
+# On dry ground the stream is drawn in every count, also when waves have gone over the yard before. What the shader draws
+# lies between where the water ends and where it has run out. Without its own start the stream would be taken for that
+# old water, which has left: --plant-old-water.
+func _every_stream(t, rate: int) -> void:
+	var water := ShaderMaterial.new()
+	var count := Count.new()
+	var now := Water.Pour.new()
+	var foot := Vector3(0.0, 0.0, -Count.RUN - 12.0)
+	var out := Ground.YARD.end.y - foot.z
+	var drawn := func(x: float) -> bool:
+		return water.get_shader_parameter("front") > x and water.get_shader_parameter("tail") + Water.THINS_M <= x
+	var seen := {}
+	var too_soon := 0
+	for i in 36 * rate:
+		count.advance(1.0 / rate, 0.0)
+		now.step(count.time, Water.runs(count), count.phase, 1.0 / rate)
+		if "--plant-old-water" in OS.get_cmdline_user_args() and count.turns > 0:
+			now.flowed = 0.0
+		var there: bool = Water.flow(water, count, now, foot, Ground.YARD.end.y, false)
+		if count.time > 2.1 and count.time < 2.2:
+			seen[count.turns] = seen.get(count.turns, true) and there and drawn.call(1.0) and drawn.call(out) and drawn.call(out + Water.STREAM_M - 2.0)
+		too_soon += int(count.time < 0.0 and now.dry >= Water.YARD_DRIES_S and drawn.call(out))
+	t.check("the stream is drawn from the gate to the run-up in every count, at %d Hz" % rate, seen.size() >= 4 and seen.values().all(func(one): return one), str(seen))
+	t.eq("and none lies there between the counts, at %d Hz" % rate, too_soon, 0)
+
+
 func _initialize() -> void:
 	var t := T.new("gate_water_test")
 	var args := OS.get_cmdline_user_args()
@@ -28,6 +55,7 @@ func _initialize() -> void:
 	t.check("the gate has cracked open before the front comes", Water.gate_open(Count.COUNT - Water.RUNS_S + 0.1) > 0.1)
 	t.near("the gate is all the way down soon after", Water.gate_open(Count.COUNT + 0.4), 1.0, 0.01)
 	for rate: int in RATES:
+		_every_stream(t, rate)
 		var count := Count.new()
 		count.phase = 1 + brown
 		var worst := 0.0

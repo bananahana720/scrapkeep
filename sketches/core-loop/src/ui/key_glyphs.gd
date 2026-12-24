@@ -876,7 +876,8 @@ func _physics_process(delta: float) -> void:
 	var prey := _far_machine(delta)
 	if prey.is_finite():
 		view["prey"] = prey
-		view["prey_hushed"] = _prey.has_method("hushes_shoot_sign") and _prey.hushes_shoot_sign()
+		var foe = game.flow.get("warden")
+		view["prey_hushed"] = is_instance_valid(foe) and foe.has_method("hushes_shoot_sign") and foe.hushes_shoot_sign(game.player.shown_position())
 	view["hump"] = _hump_ahead()
 	if view["ready"]["interact"]:
 		view["face"] = game.player.mount_spot()

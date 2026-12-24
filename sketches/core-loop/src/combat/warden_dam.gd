@@ -19,6 +19,8 @@ const GATE_MARK := 5.0
 # The yard before the gates, and how low a ball has to be to have rolled into it.
 const YARD_WIDE := 48.0
 const YARD_LOW := 4.0
+# So far from its home its fight is what the player looks at.
+const QUIET_M := 110.0
 # The last blow throws its helpers this far off and keeps them down until the river has come.
 const CLEARS := 70.0
 const CLEAR_FORCE := 46.0
@@ -85,6 +87,8 @@ var _broken_timbers := 0
 var _beyond := false
 # It rolls at the gate, or is on its water.
 var _coming := false
+# A lamp has counted in this fight.
+var _tolled := false
 var _running := false
 var _struck := false
 var _entry_speed := 0.0
@@ -123,7 +127,7 @@ func install(w) -> void:
 	# The beacon stands between the yard and the gates, right in front of its face.
 	w.set_meta("hides_beacon", true)
 	# A rack of wares this near its home is gone while it fights: one stands at the run-up, on the way to the water.
-	w.set_meta("shuts_racks_m", 110.0)
+	w.set_meta("shuts_racks_m", QUIET_M)
 	# An open crew job in the yard does not keep it asleep before a ball that looks at it.
 	w.set_meta("starts_on_sight", true)
 	# Its line waits for the ball to be past the yard before its own floor.
@@ -247,9 +251,9 @@ func gate(w) -> Vector3:
 	return at
 
 
-# While the lamps count the eye belongs to the gate and its stream.
-func hushes_shoot_sign(_w) -> bool:
-	return count.counting()
+# From the first lamp of the fight until its end the eye belongs to the gates and their stream, all over the yard.
+func hushes_shoot_sign(w, at: Vector3) -> bool:
+	return _tolled and w.hp > 0.0 and at.distance_to(w.home) < QUIET_M
 
 
 # A hook thrown at the gates or the slope behind them takes the ball out of the fight: no sign asks for it there. One
@@ -288,8 +292,10 @@ func step(w, delta: float) -> void:
 	ctx.root.world.shut_launcher(YARD_VENT, w.hp > 0.0)
 	var before := count.lamps()
 	var asleep: bool = not ctx.flow.engaged()
+	_tolled = _tolled or count.counting()
 	if asleep and not in_picture(w):
 		count.rest()
+		_tolled = false
 	elif ball.y - w.terrain.height(ball.x, ball.z) <= YARD_LOW:
 		# A ball in the air goes for the drum, not for the ramp.
 		count.approach(crest(w).z - Count.RUN - ball.z, ball.x - w.home.x, v)
