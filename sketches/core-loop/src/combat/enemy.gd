@@ -195,8 +195,10 @@ var _rally_target := Vector3.ZERO
 # Duration, paint mix and time to peak in seconds. All hits respond on
 # contact. A sweep rolls the highlights along the line without delaying damage.
 const SOLO_HIT := Vector3(DEFAULT_HIT_FLASH_SECONDS, 1.0, 0.0)
-# Metres round the place struck that a hit turns cream.
+# Metres round the place struck that a hit turns cream: at least this, and more on a big body, or the ball that
+# struck it stands in front of the whole patch.
 const HIT_CREAM_M := 1.6
+const HIT_CREAM_MOST_M := 3.1
 const CROWD_HITS := [
 	Vector3(0.15, 0.38, 0.046), Vector3(0.085, 0.52, 0.0),
 	Vector3(0.125, 0.42, 0.032), Vector3(0.105, 0.48, 0.016),
@@ -2168,19 +2170,25 @@ func _paint_flash() -> void:
 	var energy := FlashGuard.spike(0.0, light * 2.0 * _hit_profile.y)
 	var emit_c := EventKinds.role_color("neutral")
 	var spot := to_global(_flash_spot) if is_inside_tree() else _flash_spot
-	_push_instance_shader(Color(1.0, 1.0, 0.85), w, emit_c, energy, Vector4(spot.x, spot.y, spot.z, HIT_CREAM_M))
-	# A body wider than the cream's reach takes it on the struck part only; its own paint stays.
-	var in_part := radius > HIT_CREAM_M
-	if in_part:
-		_struck_cream.paint(self, spot, HIT_CREAM_M, Color(1.0, 1.0, 0.85), w, emit_c, energy)
-	if _material != null:
-		_material.albedo_color = _base_color if in_part else _base_color.lerp(Color(1.0, 1.0, 0.85), w)
+	var reach_m := hit_cream_reach()
+	_push_instance_shader(Color(1.0, 1.0, 0.85), w, emit_c, energy, Vector4(spot.x, spot.y, spot.z, reach_m))
+	if _too_big_to_repaint():
+		_struck_cream.paint(self, spot, reach_m, Color(1.0, 1.0, 0.85), w, emit_c, energy)
+	elif _material != null:
+		_material.albedo_color = _base_color.lerp(Color(1.0, 1.0, 0.85), w)
 		_material.emission_enabled = true
 		_material.emission = emit_c
-		if in_part:
-			_material.emission_energy_multiplier = 0.0
-		else:
-			_material.emission_energy_multiplier = energy
+		_material.emission_energy_multiplier = energy
+
+
+func hit_cream_reach() -> float:
+	return clampf(radius * 1.3, HIT_CREAM_M, HIT_CREAM_MOST_M) if _too_big_to_repaint() else HIT_CREAM_M
+
+
+# A body wider than the cream's reach takes it on the struck part only, and its own paint, which need
+# not be its plain base colour, is never written: not by the hit and not on the way back to rest.
+func _too_big_to_repaint() -> bool:
+	return radius > HIT_CREAM_M
 
 
 func _update_flash(delta: float) -> void:
@@ -2268,6 +2276,11 @@ func flash_amount() -> float:
 	return _flash
 
 
+# The flash a whole body may be washed with: none on one that takes its cream on the struck part only.
+func whole_flash_amount() -> float:
+	return 0.0 if _too_big_to_repaint() else _flash
+
+
 func strike_flashing() -> bool:
 	return _flash <= 0.0 and (_strike_held > 0.0 or _strike_frames == STRIKE_DONE or (_strike_frames > 0 and _strike_frames < STRIKE_FRAMES))
 
@@ -2288,7 +2301,7 @@ func _settle_look() -> void:
 func _apply_rest_look() -> void:
 	_push_instance_shader(Color(1.0, 1.0, 0.85), 0.0, Color.BLACK, 0.0)
 	_struck_cream.lift()
-	if _material == null:
+	if _material == null or _too_big_to_repaint():
 		return
 	_material.albedo_color = _base_color
 	_material.emission_enabled = false

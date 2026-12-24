@@ -1,14 +1,14 @@
 extends Node
 
-# A hit that changes nothing at all answers "no", once: a puff and a scuff where it struck (no_marks.gd) and the dull
+# A hit that changes nothing at all answers "no", once: a puff and a scrape where it struck (no_marks.gd) and the dull
 # sound of every deflected hit. A heavy blow adds one weak bump, because it did hit something heavy.
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const ImpactLook := preload("res://src/combat/impact_look.gd")
 const NoMarks := preload("res://src/presentation/no_marks.gd")
 
-# A shot's answer is smaller than a ball's.
-const SHOT_SHARE := 0.65
+# A shot's puff is half as wide as a ball's.
+const SHOT_SHARE := 0.5
 # Of the full kick of its kind. A blow that counts gives about two thirds of that, so this stays under a third of it.
 const BUMP := 0.2
 
@@ -29,6 +29,7 @@ static func futile(ctx, enemy) -> bool:
 func setup(ctx, juice) -> void:
 	_ctx = ctx
 	_juice = juice
+	marks.ball_at = func() -> Vector3: return ctx.player.shown_position()
 	add_child(marks)
 	ctx.events.strike_deflected.connect(_on_deflected)
 

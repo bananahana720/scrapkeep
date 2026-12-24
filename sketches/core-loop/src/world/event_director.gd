@@ -12,6 +12,7 @@ const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const NaturalFootprint := preload("res://src/world/events/natural_footprint.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
 
 
 signal site_changed(action: String, state: Dictionary, at: Vector3)
@@ -316,14 +317,7 @@ func push(ball: Vector3, velocity: Vector3) -> Vector3:
 
 
 static func never_brake(push_accel: Vector3, velocity: Vector3) -> Vector3:
-	var flat := Vector3(velocity.x, 0.0, velocity.z)
-	if flat.length() < 0.5:
-		return push_accel
-	var along := flat.normalized()
-	var against := push_accel.dot(along)
-	if against < 0.0:
-		push_accel -= along * against
-	return push_accel
+	return DamageRule.never_brake(push_accel, velocity)
 
 
 func spike() -> bool:
@@ -718,7 +712,7 @@ func _park_weight(state: Dictionary) -> float:
 
 
 static func _park_ground(row: Dictionary) -> bool:
-	return row.kind in ParkSchema.GROUND_KINDS or row.family in ParkSchema.ARRIVAL_FAMILIES or str(row.effect.get("swap", "")) != ""
+	return String(row.kind) in ParkSchema.GROUND_KINDS or String(row.family) in ParkSchema.ARRIVAL_FAMILIES or str(row.effect.get("swap", "")) != ""
 
 
 # An all-stage sky sets the background. Only passing fronts compete for the weather slot.
@@ -885,6 +879,11 @@ func _park_world(state: Dictionary, form: String, phase: String) -> Dictionary:
 	fact.phase = phase
 	fact.music_cue = state.row.music_cue[phase]
 	return fact
+
+
+# True while the park or the weather has announced something that has not come yet.
+func warning() -> bool:
+	return squall_warning() > 0.0 or _park_states.any(func(state: Dictionary) -> bool: return state.phase == ANNOUNCED)
 
 
 func park_states() -> Array[Dictionary]:

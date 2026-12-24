@@ -1020,13 +1020,8 @@ func _steer_pod(rec: Dictionary, player, delta: float) -> void:
 		rec["fairlead"] = carriage
 	var craft := pod.get_node_or_null(CraftBall.NODE_NAME)
 	if craft != null:
-		craft.held_at = kit.anchor if kit.get("hooked") == true else Vector3.INF
-	if kit.get("hooked") == true:
-		steer_fairlead(pod, kit.anchor, delta, carriage)
-	else:
-		var view = get_parent().get("line_view") if get_parent() != null else null
-		if view != null and view.hanger.visible:
-			steer_fairlead(pod, view.hanger_to, INF if view.hanger_fresh else delta, carriage)
+		craft.lookout = ctx.get("spawner") if ctx != null else null
+	steer_hook(pod, kit, get_parent().get("line_view") if get_parent() != null else null, delta, carriage)
 	var face: Vector3 = player.state.get("contact_normal") if player.state.get("grounded") == true else Vector3.UP
 	player.set_meta("carrier_bank", update_carrier_bank(pod, face, delta))
 
@@ -1222,6 +1217,21 @@ static func add_fairlead(pod: Node3D) -> Node3D:
 		collar.position = collar_at
 		carriage.add_child(collar)
 	return carriage
+
+
+# The carriage and the arm on it point where the rope goes, whether the hook holds something, flies or comes home.
+func steer_hook(pod: Node3D, kit, view, delta: float, carriage: Node3D = null) -> void:
+	var hooked: bool = kit.get("hooked") == true
+	var loose: Vector3 = view.loose_hook() if view != null and not hooked else Vector3.INF
+	var craft := pod.get_node_or_null(CraftBall.NODE_NAME)
+	if craft != null:
+		craft.held_at = kit.anchor if hooked else loose
+	if hooked:
+		steer_fairlead(pod, kit.anchor, delta, carriage)
+	elif loose.is_finite():
+		steer_fairlead(pod, pod.global_position + view.rope_way(), INF, carriage)
+	elif view != null and view.hanger.visible:
+		steer_fairlead(pod, view.hanger_to, INF if view.hanger_fresh else delta, carriage)
 
 
 func steer_fairlead(pod: Node3D, anchor: Vector3, delta: float, carriage_ref: Node3D = null) -> void:
@@ -1680,7 +1690,7 @@ func warm_shell_step_for(pilot: String = "runner_gunner", step_index := 0, part_
 			BallLooks.replate(look, core)
 			paint(core, {})
 			var rec := {"core": core, "pod": pod, "layers": {}, "pilot": pilot, "variant": "", "heft": 1, "shown": {}, "tints": {}}
-			BallLooks.dress(look, rec)
+			_dress_ball(look, rec)
 			InkOutline.apply(core, "pilot")
 			pod.free()
 			keep = [core]
@@ -1689,7 +1699,7 @@ func warm_shell_step_for(pilot: String = "runner_gunner", step_index := 0, part_
 			mount_weapon(pod, pilot)
 			paint(pod, {})
 			var rec := {"core": core, "pod": pod, "layers": {}, "pilot": pilot, "variant": "", "heft": 1, "shown": {}, "tints": {}}
-			BallLooks.dress(look, rec)
+			_dress_ball(look, rec)
 			InkOutline.apply(pod, "pilot")
 			core.free()
 			keep = [pod]
@@ -1700,7 +1710,7 @@ func warm_shell_step_for(pilot: String = "runner_gunner", step_index := 0, part_
 			paint(core, {})
 			paint(pod, {})
 			var rec := {"core": core, "pod": pod, "layers": {}, "pilot": pilot, "variant": "", "heft": 1, "shown": {}, "tints": {}}
-			BallLooks.dress(look, rec)
+			_dress_ball(look, rec)
 			if BallLooks.PLATED.has(look):
 				PilotGearKit.mount_cockpit_rig(pod, Palette.ARC)
 			InkOutline.apply(core, "pilot")
@@ -1850,9 +1860,15 @@ func start_shell(ball: Node3D, pilot: String, variant: String, heft_class: int, 
 	return rec
 
 
+static func _dress_ball(look: String, rec: Dictionary) -> void:
+	BallLooks.dress(look, rec)
+	if CraftBall.worn(look, String(rec.get("pilot", ""))):
+		CraftBall.take_over(rec)
+
+
 func _dress_hull(rec: Dictionary) -> void:
 	var pod: Node3D = rec.pod
-	BallLooks.dress(ball_look(), rec)
+	_dress_ball(ball_look(), rec)
 	if BallLooks.PLATED.has(ball_look()):
 		PilotGearKit.mount_cockpit_rig(pod, rec.tints.get("class", Palette.ARC))
 		if CraftBall.worn(ball_look(), rec.pilot):
@@ -1876,7 +1892,7 @@ func repaint_shell(rec: Dictionary, tints: Dictionary) -> void:
 	rec["tints"] = tints
 	paint(rec.core, tints)
 	paint(rec.pod, tints)
-	BallLooks.dress(ball_look(), rec)
+	_dress_ball(ball_look(), rec)
 	InkOutline.apply(rec.core, "pilot")
 	InkOutline.apply(rec.pod, "pilot")
 
@@ -2375,6 +2391,10 @@ func _dress_live_pilot(rec: Dictionary) -> SkeletonModifier3D:
 static func bind_cockpit(live: SkeletonModifier3D, pod: Node3D) -> void:
 	if live == null or pod == null:
 		return
+	var craft := pod.get_node_or_null(CraftBall.NODE_NAME)
+	if craft != null:
+		live.bind_cockpit_controls({"yoke": craft.grips})
+		return
 	var rig := pod.get_node_or_null(BallLooks.COCKPIT_RIG_NODE)
 	if rig == null:
 		return
@@ -2801,7 +2821,7 @@ func _mecha_facts(rec: Dictionary, player) -> Dictionary:
 
 
 static func chunk_index(chunk: Node3D) -> int:
-	var y := clampf(chunk.position.y / 1.02, -1.0, 1.0)
+	var y := clampf(chunk.position.y / maxf(Accretion.CHUNK_SEAT, chunk.position.length()), -1.0, 1.0)
 	return clampi(roundi((1.0 - y) * Accretion.MAX_CHUNKS / 2.0 - 0.5), 0, Accretion.MAX_CHUNKS - 1)
 
 
@@ -2847,7 +2867,7 @@ func dress_chunk(chunk: MeshInstance3D) -> void:
 		batch.multimesh = MultiMesh.new()
 		batch.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		# The rolling batch gets a windowed copy. Detached scrap uses the intact template.
-		batch.loose_mesh = _chunk_batch_template(key, mesh)
+		batch.loose_mesh = _chunk_batch_template(key, mesh, shell.get_script() != Accretion or not shell.on_ring())
 		batch.multimesh.mesh = batch.loose_mesh
 		InstanceBuffer.reserve(batch.multimesh, Accretion.MAX_CHUNKS / CHUNK_BANDS.size())
 		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -2898,20 +2918,22 @@ func warm_chunk_batch_views() -> Array[MultiMeshInstance3D]:
 	return out
 
 
-func _chunk_batch_template(key: String, source_mesh: Mesh) -> Mesh:
-	if _chunk_batch_templates.has(key):
-		return _chunk_batch_templates[key]
+func _chunk_batch_template(key: String, source_mesh: Mesh, inked := true) -> Mesh:
+	var slot := key if inked else key + "_plain"
+	if _chunk_batch_templates.has(slot):
+		return _chunk_batch_templates[slot]
 	var temp := MeshInstance3D.new()
 	temp.mesh = source_mesh
 	paint(temp, {})
-	InkOutline.apply(temp, "pilot")
+	if inked:
+		InkOutline.apply(temp, "pilot")
 	var baked := temp.mesh.duplicate() as Mesh
 	for i in baked.get_surface_count():
 		var mat := temp.get_surface_override_material(i)
 		if mat != null:
 			baked.surface_set_material(i, mat)
 	temp.free()
-	_chunk_batch_templates[key] = baked
+	_chunk_batch_templates[slot] = baked
 	return baked
 
 
@@ -3436,7 +3458,7 @@ func _update_warden_body(rec: Dictionary) -> void:
 				(rec.materials[key] as StandardMaterial3D).emission_energy_multiplier = 0.0 if key in rec.dark else FlashGuard.emit(seam)
 	var enamel := rec.materials.get("ancient_enamel") as StandardMaterial3D
 	if enamel != null:
-		var flash: float = float(warden.flash_amount())
+		var flash: float = float(warden.whole_flash_amount())
 		var body_col: Color = look_node.body_material.albedo_color
 		if absf(flash - float(rec.get("last_body_flash", -1.0))) > 0.002 or rec.get("last_body_albedo") != body_col:
 			rec["last_body_flash"] = flash
@@ -4056,7 +4078,7 @@ func _update_warden(rec: Dictionary) -> void:
 	var warden = rec.warden
 	var look_node = warden.look_node()
 	var kit_node = warden.kit_node()
-	var flash: float = warden.flash_amount()
+	var flash: float = warden.whole_flash_amount()
 	rec.base.rotation.y = look_node.jaws_node().rotation.y
 	rec.weak.scale = kit_node.open_node().scale
 	if rec.queen_hatch != null:

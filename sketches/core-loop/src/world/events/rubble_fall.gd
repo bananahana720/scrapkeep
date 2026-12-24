@@ -129,7 +129,7 @@ func _commit() -> void:
 	if hazard.is_hostile():
 		WarningGap.stamp(get_tree(), self)
 	if warn_sound != "":
-		FoleyAudio.one_shot(warn_sound, get_parent(), centre)
+		FoleyAudio.one_shot(warn_sound, get_parent(), centre, hazard.is_hostile())
 	if _slab != null:
 		_slab_from = _slab.global_position.y
 

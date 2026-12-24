@@ -467,7 +467,7 @@ func _step_carve() -> void:
 	row["landing_ms"] = snappedf((Time.get_ticks_usec() - begin) / 1000.0, 0.001)
 	row["ms"] = row["landing_ms"]
 	row["builds"] = kit.terrain.builds - built
-	row["parts"] = ((kit.volume_indicator.shapes.get("rivet_scar", {}) as Dictionary).get("cells", []) as Array).size()
+	row["parts"] = ((kit.blade.shapes.get("rivet_scar", {}) as Dictionary).get("cells", []) as Array).size()
 	_carves.append(row)
 
 
@@ -977,7 +977,7 @@ func _apply_ablations() -> void:
 		effects.visible = false
 		for line in [vfx._trail, vfx._lines]:
 			line.visible = false
-		vfx.edge.get_parent().visible = false
+		vfx.scrape.get_parent().visible = false
 		presentation.juice.vfx = null
 		_ablation_notes["no-vfx"] = {"listeners_cut": _cut_listeners(vfx)}
 	if _off.has("no-machine-fx") and presentation.machine_fx != null:
@@ -1321,7 +1321,7 @@ func _site_landing(kit, at: Vector3, heading: Vector3, budget: int) -> Dictionar
 	var done: bool = kit._shade_late(late, budget)
 	var t2 := Time.get_ticks_usec()
 	if done:
-		kit._breach(kit._late_shape(late), at, aimed, reach, 1.0, 0.0)
+		kit._breach(late["id"], kit._late_shape(late), at, aimed, reach, 1.0, 0.0)
 	var t3 := Time.get_ticks_usec()
 	kit.selected_shapes.clear()
 	row["carve_ms"] = snappedf((t1 - t0) / 1000.0, 0.001)

@@ -72,6 +72,7 @@ const KillMark := preload("res://src/presentation/kill_mark.gd")
 const HitLight := preload("res://src/presentation/hit_light.gd")
 const NoMarks := preload("res://src/presentation/no_marks.gd")
 const StruckCream := preload("res://src/combat/struck_cream.gd")
+const Indicator := preload("res://src/movement/indicator.gd")
 const WOG_SIGNAL_SHADER := preload("res://assets/materials/wog_signal.gdshader")
 const CINDER_SHADER := preload("res://assets/materials/dig_stone/cinder.gdshader")
 const CATCH_FLOOR_SHADER := preload("res://assets/materials/highdraft/catch_floor.gdshader")
@@ -494,7 +495,7 @@ func _queue_stage_extras(world: int, family: String = "", boss: String = "", map
 			"fx_armour", "fx_consumables", "fx_player_0", "fx_player_1", "fx_player_2", "fx_player_3", "fx_vfx",
 			"fx_accretion", "fx_scrap", "fx_machine_glyphs_0", "fx_machine_glyphs_1", "fx_machine_wave",
 			"crafted_chunks_0", "crafted_chunks_1", "crafted_chunks_2", "crafted_chunks_3",
-			"hero_chunks_hull", "misc_harpoon", "misc_word_ring", "misc_canvas",
+			"hero_chunks_hull", "misc_harpoon", "misc_word_ring",
 		]:
 			_extra_queue.append({"kind": "combat_group", "id": group_id})
 
@@ -967,12 +968,6 @@ func _step_combat_group(group_id: String) -> Node3D:
 			pool_mi.mesh = EnemyBossCraft.swarm_pool_disc(WardenSwarm.POOL_RADIUS, WardenSwarm.POOL_THICKNESS)
 			pool_mi.material_override = EnemyBossCraft.swarm_pool_material()
 			holder.add_child(pool_mi)
-		"misc_canvas":
-			var pres: Node = ctx.root.get_node_or_null("Presentation") if ctx != null and ctx.root != null else null
-			if pres != null:
-				var pfx: Variant = pres.get("player_fx")
-				if pfx != null and pfx.has_method("warm_canvas"):
-					pfx.warm_canvas()
 	_uncull(holder)
 	return holder
 
@@ -1008,6 +1003,7 @@ static func _collect_wave_materials(all_worlds: bool = true) -> Array:
 	var signal_mat := ShaderMaterial.new()
 	signal_mat.shader = WOG_SIGNAL_SHADER
 	out.append({"mat": signal_mat, "box": false})
+	out.append({"mat": Indicator.mark_material(false), "box": false})
 	for mat in Flood.warm_materials():
 		out.append({"mat": mat, "box": false})
 	var brick_mat := CampSurfaces.w1_extra_material("brick")

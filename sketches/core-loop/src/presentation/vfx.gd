@@ -10,7 +10,6 @@ const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Augments := preload("res://src/movement/augments.gd")
-const EdgeFlash := preload("res://src/presentation/edge_flash.gd")
 const HitScrape := preload("res://src/presentation/hit_scrape.gd")
 const Interactables := preload("res://src/world/interactables.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -64,6 +63,7 @@ const PIP_HEIGHT := 2.5
 const KILL_MARK_M := 3.0
 ## The combo ring stands about two machines wide, so the machine inside it stays in sight.
 const FUSION_MARK_MAX_M := 3.2
+const BREAK_RING := "break_ring"
 const SHOCKWAVE_MIN_SPEED := 14.0
 const SHOCKWAVE_FULL_SPEED := 36.0
 const FUSION_SIGNATURES := {
@@ -126,7 +126,6 @@ var _pip_mat: Material
 var _chain := 0
 var _chain_rung := 0
 var _pip_pop := 0.0
-var edge: Control
 var scrape: HitScrape
 var _root_cached: Node = null
 var might := 0.0
@@ -250,12 +249,10 @@ func setup(ctx_ref, staged := false) -> void:
 		await get_tree().process_frame
 	_build_pips()
 	var layer := CanvasLayer.new()
-	layer.name = "EdgeFlashLayer"
+	layer.name = "HitScrapeLayer"
 	# Under the instruments: a hit must not hide how much health is left.
 	layer.layer = 0
 	add_child(layer)
-	edge = EdgeFlash.new()
-	layer.add_child(edge)
 	scrape = HitScrape.new()
 	scrape.setup(ctx.camera, player)
 	layer.add_child(scrape)
@@ -538,8 +535,11 @@ func impact_shockwave(at: Vector3, speed: float, normal := Vector3.UP, tint := C
 		kill_mark.reduced_motion = camera != null and camera.get("reduced_motion") == true
 		kill_mark.shockwave(at + axis * 0.25, radius, primary, accent, governed)
 	glyph("shockwave_glyph", at + axis * 0.14, 0.9, radius * 1.18, lerpf(0.24, 0.36, intensity), axis, "ring", primary)
-	glyph("shockwave_glyph", at + axis * 0.65, 0.55, radius * 0.72, lerpf(0.18, 0.28, intensity), Vector3.ZERO, "star", accent)
-	if intensity >= 0.45 and not (camera != null and camera.get("reduced_motion") == true):
+	# What breaks flies as pieces of itself. A star of steel and sparks over it would say metal.
+	var bare := kind == BREAK_RING
+	if not bare:
+		glyph("shockwave_glyph", at + axis * 0.65, 0.55, radius * 0.72, lerpf(0.18, 0.28, intensity), Vector3.ZERO, "star", accent)
+	if not bare and intensity >= 0.45 and not (camera != null and camera.get("reduced_motion") == true):
 		var arc_tint := Palette.ARC.lerp(primary, 0.28)
 		var base_right := Vector3.RIGHT if absf(axis.dot(Vector3.RIGHT)) < 0.9 else Vector3.FORWARD
 		base_right = (base_right - axis * base_right.dot(axis)).normalized()
@@ -745,6 +745,7 @@ func _build_glyphs() -> void:
 	root.add_child(kill_mark)
 	hit_light = HitLight.new()
 	root.add_child(hit_light)
+	hit_light.ball_at = func() -> Vector3: return player.shown_position()
 
 
 const _GLYPH_RING_SHADER := """
@@ -1893,7 +1894,7 @@ func _on_world_fact_fx(kind: String, at: Vector3) -> void:
 	if not FxLibrary.effects(kind).is_empty() and kind != "breach_opened":
 		play_fx(kind, at)
 	if kind in ["wall_crumbled", "piece_shattered"]:
-		impact_shockwave(at, 26.0, Vector3.UP, Palette.COPPER, "shatter_shockwave")
+		impact_shockwave(at, 26.0, Vector3.UP, Palette.COPPER, BREAK_RING)
 
 
 func stop_embers() -> void:
@@ -2084,6 +2085,7 @@ static func warm_views() -> Array[Node3D]:
 	var glass := RollGlass.new()
 	glass.show_speed(12.0, false)
 	out.append(glass)
+	out.append_array(RollContact.warm_views())
 	for kind in BURSTS:
 		var spec: Dictionary = BURSTS[kind]
 		var look: String = BURST_LOOKS[kind]
@@ -2303,8 +2305,8 @@ func _draw_pips(delta: float) -> void:
 
 
 # On the ball, toward where a blow came from. True when this blow is the one shown.
-func hit_scrape(way: Vector3, amount: float, big: bool) -> bool:
-	if scrape == null or not scrape.strike(way, amount, big):
+func hit_scrape(way: Vector3, amount: float, big: bool, level: int) -> bool:
+	if scrape == null or not scrape.strike(way, amount, big, level):
 		return false
 	spawned["hit_scrape"] = spawned.get("hit_scrape", 0) + 1
 	return true

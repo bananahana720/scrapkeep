@@ -52,6 +52,7 @@ import {
   failedRunLogName,
   receiptBaseName,
   signalReason,
+  testLine,
   checkLabels,
   removedChecks,
   checksRemoved,
@@ -1360,13 +1361,32 @@ test("takeBatchPacked preserves full warm batches under --shuffle without starvi
   assert.equal(solos.length, 8, "all 8 non-batchable tests still run alone");
 });
 
+test("a test the lane stopped reads as stopped, a timed out one as no verdict", () => {
+  const cut = { test: "tests/a_test.gd", ok: false, exit: null, ms: 1200 };
+  assert.match(
+    testLine({ ...cut, killed: true, timedOut: false }),
+    /^STOPPED .* 1\.2s: no verdict/,
+  );
+  assert.match(
+    testLine({ ...cut, killed: false, timedOut: true }),
+    /^NO VERDICT tests\/a_test\.gd, stopped after 1 s/,
+  );
+  assert.equal(
+    testLine({ ...cut, killed: false, timedOut: false }, true),
+    "FAIL tests/a_test.gd exit=null 1.2s (quarantined)",
+  );
+  assert.match(testLine({ ...cut, ok: true, exit: 0, killed: true }), /^PASS /);
+});
+
 test("an ordinary red is compared with a fresh merge base and a script error ends the lane at once", () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "fast-clean-base-"));
   try {
     const sketch = path.join(dir, "sketches/core-loop");
     const testRel = "tests/isolated_test.gd";
+    const slowRel = "tests/slow_test.gd";
     mkdirSync(path.join(sketch, "tests"), { recursive: true });
-    writeFileSync(path.join(sketch, testRel), "extends SceneTree\n");
+    for (const rel of [testRel, slowRel])
+      writeFileSync(path.join(sketch, rel), "extends SceneTree\n");
     const git = (...args) => execFileSync("git", args, { cwd: dir, encoding: "utf8" }).trim();
     git("init", "-q");
     git("add", "sketches");
@@ -1394,6 +1414,7 @@ if (process.argv.includes("--import")) {
   writeFileSync(cache + "/imported", "");
   process.exit(0);
 }
+if (process.argv.includes("res://${slowRel}")) await new Promise((done) => setTimeout(done, 60000));
 if (existsSync(cache + "/script-error")) {
   console.error("SCRIPT ERROR: Invalid access to property 'at'");
   await new Promise((done) => setTimeout(done, 60000));
@@ -1401,6 +1422,7 @@ if (existsSync(cache + "/script-error")) {
 const bad = existsSync(cache + "/head-only") || !existsSync(cache + "/imported");
 console.log("[isolated] -> " + (bad ? "FAIL" : "PASS"));
 console.log("isolated_test: " + (bad ? "FAIL" : "PASS") + " (1 checks)");
+console.log("WARNING: 4 ObjectDB instances were leaked at exit.");
 process.exit(bad ? 1 : 0);
 `,
       { mode: 0o755 },
@@ -1417,7 +1439,7 @@ process.exit(bad ? 1 : 0);
       JSON.stringify({ binary, tree, tests }),
     );
 
-    const runLane = () =>
+    const runLane = (...named) =>
       spawnSync(
         process.execPath,
         [
@@ -1426,8 +1448,10 @@ process.exit(bad ? 1 : 0);
           "scripts/sketch-fast.mjs",
           "--base",
           "HEAD",
-          "--test",
-          testRel,
+          ...[testRel, ...named].flatMap((rel) => ["--test", rel]),
+          "--no-batch",
+          "--width",
+          "2",
           "--base-check",
         ],
         {
@@ -1448,12 +1472,15 @@ process.exit(bad ? 1 : 0);
       assert.equal(run.status, 1, run.stdout + run.stderr);
       assert.match(run.stdout, expected);
       assert.match(run.stdout, /isolated_test.gd: pr-red/);
+      assert.match(run.stdout, /a warning, not red\): isolated_test$/m);
     }
     writeFileSync(path.join(sketch, ".godot/script-error"), "");
-    const broken = runLane();
+    const broken = runLane(slowRel);
     assert.equal(broken.status, 1, broken.stdout + broken.stderr);
     assert.match(broken.stdout, /isolated_test.gd is the PR's red: GDScript error/);
     assert.doesNotMatch(broken.stdout, /on the merge base/);
+    assert.match(broken.stdout, /STOPPED tests\/slow_test.gd after .*no verdict/);
+    assert.doesNotMatch(broken.stdout, /FAIL tests\/slow_test.gd/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -2106,4 +2133,17 @@ test("--help prints how to call it and starts nothing", () => {
     assert.match(ran.stdout, /^Usage: npm run sketch:fast/);
     assert.equal(ran.stderr, "");
   }
+});
+
+test("a changed model runs the test that compares it with its solid shape", () => {
+  const index = files({
+    "tests/park_anchors_test.gd": "",
+    "tests/isle_tip_solid_test.gd": "",
+  });
+  const runs = (rel) => [...selectTests(index, [rel]).picked.keys()].sort();
+  assert.ok(runs("assets/models/park/anchor_cairn_a.glb").includes("tests/park_anchors_test.gd"));
+  assert.ok(runs("src/world/park/anchors/anchor_fit.json").includes("tests/park_anchors_test.gd"));
+  for (const rel of ["landmark_sky_island", "landmark_sky_island_tip"])
+    assert.ok(runs(`assets/models/park/${rel}.glb`).includes("tests/isle_tip_solid_test.gd"), rel);
+  assert.deepEqual(runs("assets/models/park/landmark_spire.glb"), []);
 });

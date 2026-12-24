@@ -7,6 +7,7 @@ extends MeshInstance3D
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Reach := preload("res://src/combat/reach.gd")
 const SHADER_PATH := "res://assets/shaders/ground_light.gdshader"
 
@@ -16,6 +17,8 @@ const AREA := 1
 const SHOT := 2
 const LANE := 3
 const SHOVE := 4
+# A live strip that a lamp burns: warm flickering pools of light (the lamp swarm's beam).
+const LAMPLIT := 10
 const RING_FRONT := 5
 const SWEEP := 6
 const DASHED := 7
@@ -25,6 +28,8 @@ const GATHER := 8
 const HATCH := 9
 
 const EDGE_M := 0.2
+# Flicker of a lamplit strip, beats a second.
+const LAMP_HZ := 2.4
 # How far under and over the sampled ground a surface still takes the light.
 const BELOW_M := 0.8
 const ABOVE_M := 1.2
@@ -53,6 +58,9 @@ var _span := Vector2.ZERO
 var strength := 1.0
 # The edge alone, for a floor that shows its own heat.
 var hollow := false
+# Metres over the ground plane that take the light, for a mark at the foot of a wall that is about to fall
+# through it. Below 0 the light goes as high as the blow reaches.
+var low_m := -1.0
 var _out := -1.0
 var _lit := AABB()
 
@@ -155,6 +163,8 @@ static func kind_of(d: Dictionary) -> int:
 	if type == Threat.Type.PROJECTILE:
 		return SHOT
 	if d["form"] == "lane":
+		if d.has("lamplit") and d.get("live", false):
+			return LAMPLIT
 		# A body comes down the street, or everything in it is hit at once.
 		return SHOVE if Threat.travels(d) else LANE
 	return GATHER if d.has("gathers") else AREA
@@ -185,6 +195,11 @@ func show_zone(d: Dictionary, ground := Callable()) -> void:
 	elif kind in [SWEEP, HATCH]:
 		front = float(d["front"])
 		front_half = 0.35
+	elif kind == LAMPLIT:
+		# The flicker's speed, and how deep it goes.
+		front = FlashGuard.rate(LAMP_HZ)
+		front_half = 0.0 if MotionPrefs.reduced_motion else 1.0
+	set_instance_shader_parameter("own_ground", d.has("own"))
 	if d.has("outline_only") or hollow:
 		share = 0.0
 	# A zone that stays dangerous stays full and its bars creep.
@@ -195,7 +210,10 @@ func show_zone(d: Dictionary, ground := Callable()) -> void:
 		tone = Palette.HAZARD
 	elif Threat.stance(tone) == Threat.STANCE_NEUTRAL:
 		tone = Palette.SAND
-	set_instance_shader_parameter("band", Vector4(_span.x, _span.y, front, EDGE_M))
+	# One family for all the ball's own strikes, never near the red and orange of danger.
+	if d.has("own"):
+		tone = Palette.LEDGER_CREAM
+	set_instance_shader_parameter("band", Vector4(_span.x, _span.y if low_m < 0.0 else minf(_span.y, low_m), front, EDGE_M))
 	set_instance_shader_parameter("tone", tone)
 	set_instance_shader_parameter("fill", Vector4(share, kind, front_half, strength))
 	var bits := Vector2i.ZERO

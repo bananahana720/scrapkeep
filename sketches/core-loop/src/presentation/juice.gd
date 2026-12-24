@@ -19,10 +19,11 @@ const Augments := preload("res://src/movement/augments.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const HitScrape := preload("res://src/presentation/hit_scrape.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
 
 
 const SettingsStore := preload("res://src/ui/settings_store.gd")
-const REDUCED_FLASH: float = SettingsStore.REDUCED_FLASH
 const SPINE_CAP_MS := 60.0
 const SHAKE_CAP := 0.5
 const IMPACT_ZOOM_FRAMES := 2
@@ -48,21 +49,21 @@ const PUNCH_PRESETS := {
 		"shot_kick": 1.35, "shot_recoil": 1.45, "shot_rumble": 0.90, "shot_cooldown_ms": 75,
 		"move_fov": 1.10, "move_squash": 1.30, "carve_bank": 0.11, "carve_kick": 0.16,
 		"bump_squash": 1.30, "bump_kick": 1.25,
-		"heavy_stop_mult": 1.22, "impact_zoom_mult": 1.35, "rim_alpha": 0.42, "rim_s": 0.24,
+		"heavy_stop_mult": 1.22, "impact_zoom_mult": 1.35,
 		"spring": 340.0, "damping": 12.5, "speed_couple": 0.0, "fov_snap_s": 0.28,
 	},
 	"snap": {
 		"shot_kick": 1.00, "shot_recoil": 1.00, "shot_rumble": 0.75, "shot_cooldown_ms": 70,
 		"move_fov": 1.00, "move_squash": 1.05, "carve_bank": 0.08, "carve_kick": 0.12,
 		"bump_squash": 1.10, "bump_kick": 1.10,
-		"heavy_stop_mult": 1.08, "impact_zoom_mult": 1.15, "rim_alpha": 0.30, "rim_s": 0.18,
+		"heavy_stop_mult": 1.08, "impact_zoom_mult": 1.15,
 		"spring": 460.0, "damping": 19.0, "speed_couple": 0.0, "fov_snap_s": 0.22,
 	},
 	"overdrive": {
 		"shot_kick": 1.20, "shot_recoil": 1.15, "shot_rumble": 1.00, "shot_cooldown_ms": 65,
 		"move_fov": 1.35, "move_squash": 1.20, "carve_bank": 0.14, "carve_kick": 0.22,
 		"bump_squash": 1.20, "bump_kick": 1.35,
-		"heavy_stop_mult": 0.96, "impact_zoom_mult": 1.28, "rim_alpha": 0.38, "rim_s": 0.15,
+		"heavy_stop_mult": 0.96, "impact_zoom_mult": 1.28,
 		"spring": 560.0, "damping": 20.0, "speed_couple": 0.35, "fov_snap_s": 0.19,
 	},
 }
@@ -118,6 +119,8 @@ const RUMBLE := {
 const RUMBLE_FLOOR := 0.05
 const CARVE_PITCH_SPEED := 14.0
 
+const ANSWERED_DB := -10.0
+
 var ctx
 var player
 var camera
@@ -132,6 +135,8 @@ var resolve_of: Callable
 var plating_of: Callable
 var heft_of: Callable
 var number_sink: Callable
+# Whether the thing the ball hit there speaks for itself. The plain thud then stays under it.
+var bump_answered: Callable
 var shell := 1.0
 var stop_scale := 1.0
 var shake_scale := 1.0
@@ -285,7 +290,8 @@ func _on_bumped(at: Vector3, normal: Vector3, speed: float) -> void:
 	squash(lerpf(0.16, float(row["squash"]), share) * float(preset["bump_squash"]), normal)
 	_camera("kick", "bumped", -normal, maxf(0.10, float(row["kick"]) * share) * float(preset["bump_kick"]) * couple)
 	if audio != null:
-		audio.play("bumped", _span(row["db"], share), _span(row["pitch"], share))
+		var spoken := bump_answered.is_valid() and bool(bump_answered.call(at))
+		audio.play("bumped", _span(row["db"], share) + (ANSWERED_DB if spoken else 0.0), _span(row["pitch"], share))
 	if vfx != null:
 		vfx.play_fx("bumped", at, Color.TRANSPARENT, "", normal)
 	if share >= float(row["shake_from"]):
@@ -324,6 +330,21 @@ func on_prop_kicked(at: Vector3, mode: String, speed: float, tags: Array) -> voi
 		audio.play("prop_kicked", float(row["db"]) + 4.0 * share, _span(row["pitch"], share), "SFX", sound)
 	if vfx != null and vfx.has_method("burst"):
 		vfx.burst("dust", at - Vector3.UP * 0.4, EventKinds.color("landed"), int(row["dust"]))
+
+
+# A truck, a hut or an engine goes up under the ball, and comes down behind it.
+func on_prop_heaved(at: Vector3, what: String, speed: float, tags: Array) -> void:
+	var all: Dictionary = EventKinds.juice("prop_heaved")
+	var row: Dictionary = all[what]
+	var share := clampf(speed / float(all["full_speed"]), 0.0, 1.0)
+	var stuff := "machine" if "machine" in tags else ("soft" if "soft" in tags else "other")
+	if audio != null:
+		audio.play("prop_heaved", _span(row["db"], share), _span(row["pitch"], share), "SFX", String(row[stuff]))
+	if vfx != null:
+		vfx.play_fx("prop_heaved", at, Color.TRANSPARENT, what)
+	var player = ctx.get("player")
+	if player != null and at.distance_to(player.shown_position()) <= float(all["near_m"]):
+		request_shake(float(row["shake"]) * share, 0.15, "prop_heaved")
 
 
 func _reset() -> void:
@@ -369,8 +390,6 @@ func set_reduced_motion(on: bool) -> void:
 	_reduced_motion = on
 	if camera != null:
 		camera.reduced_motion = on
-	if vfx != null and vfx.edge != null:
-		vfx.edge.flash_scale = REDUCED_FLASH if on else 1.0
 
 
 func comfort(id: String) -> float:
@@ -402,18 +421,6 @@ func _speed_boost_mult() -> float:
 func _escalate_heavy_stop(base_ms: float) -> float:
 	var mult := float(punch_preset()["heavy_stop_mult"])
 	return clampf(maxf(base_ms, HEAVY_STOP_FLOOR_MS) * mult, HEAVY_STOP_FLOOR_MS, HEAVY_STOP_CAP_MS)
-
-
-func _rim_flash(tint: Color, scale := 1.0) -> void:
-	if _reduced_motion or shake_scale <= 0.0:
-		return
-	var preset := punch_preset()
-	var strength := clampf(float(preset["rim_alpha"]) * scale * shake_scale, 0.0, 0.55)
-	if strength <= 0.01:
-		return
-	_log_push(hook_log, ["rim_flash", punch_mode()])
-	if vfx != null and vfx.edge != null and vfx.edge.has_method("pulse_rim"):
-		vfx.edge.pulse_rim(tint, strength, float(preset["rim_s"]))
 
 
 # Loads the springs and throws the pilot in the seat. The shell is steel and keeps its shape.
@@ -464,7 +471,6 @@ func _on_slammed(_at: Vector3, strength: float, _flatness: float) -> void:
 	rumble("slammed", minf(strength, 1.0))
 	_camera("kick", "slammed", Vector3.DOWN, (0.38 + 0.38 * minf(strength, 1.5)) * float(preset["bump_kick"]) * couple)
 	_camera("punch_fov", "slammed", Vector3.ZERO, -4.6 * minf(strength, 1.5) * float(preset["impact_zoom_mult"]), float(preset["fov_snap_s"]))
-	_rim_flash(Palette.AMBER, clampf(strength, 0.5, 1.2))
 
 
 func _process(delta: float) -> void:
@@ -753,8 +759,6 @@ func _flush_weighed() -> Dictionary:
 	if float(out["stop"]) >= 25.0:
 		if float(out["stop"]) < 55.0:
 			out["stop"] = _escalate_heavy_stop(float(out["stop"]))
-		var rim_tint: Color = Palette.BRASS if String(out["fact"]) in ["posture_break", "boss_defeated"] else Palette.AMBER
-		_rim_flash(rim_tint, 1.0)
 	_weighed.clear()
 	return out
 
@@ -850,7 +854,6 @@ func _thump(at: Vector3, kick: float, dust: int, fact: String) -> void:
 	_camera("kick", fact, along, kick * float(preset["bump_kick"]) * couple)
 	impact_zoom("enemy_rebounded" if fact == "enemy_rebounded" else "heavy")
 	squash(0.28 * float(preset["move_squash"]), along)
-	_rim_flash(Palette.AMBER, 0.85)
 	if vfx != null and vfx.has_method("burst"):
 		vfx.burst("dust", at - Vector3.UP * 0.5, EventKinds.color("landed"), dust)
 
@@ -867,7 +870,6 @@ func _on_weak_point(_point_id: String) -> void:
 	_camera("kick", "boss_weak_point_hit", Vector3.DOWN, 0.28 * float(punch_preset()["bump_kick"]))
 	impact_zoom("boss_weak_point_hit")
 	rumble("boss_weak_point_hit")
-	_rim_flash(Palette.BRASS, 0.95)
 	request_hit_stop(_escalate_heavy_stop(stop_ms_for(30.0, true)) / 1000.0, "boss_weak_point_hit")
 
 
@@ -992,7 +994,6 @@ func _on_core(_source: String, at: Vector3, _count: int) -> void:
 	pulse(0.16)
 	impact_zoom("core_gained")
 	rumble("piece_shattered", 0.8)
-	_rim_flash(EventKinds.color("core_gained"), 0.85)
 	if vfx != null and vfx.has_method("burst"):
 		vfx.burst("fountain", at + Vector3.UP * 0.6, EventKinds.color("core_gained"), int(EventKinds.juice("core_gained")["fountain"]))
 
@@ -1041,9 +1042,12 @@ func _on_player_hit(blow: Dictionary) -> void:
 	var from = blow["from"] if (blow["from"] as Vector3).is_finite() else null
 	var ball: Vector3 = player.shown_position()
 	var by = blow["by"]
-	if (blow["side"] as Vector3).is_finite() and vfx.hit_scrape(blow["side"] - ball, amount, big) \
-			and is_instance_valid(by) and by.has_method("hold_strike_light"):
-		by.hold_strike_light(HitScrape.SECONDS)
+	var level := LandingBook.hurt_of(ctx.run, blow)
+	# Turned away whole, it leaves nothing on the ball. What the armour paid alone leaves no red.
+	var paid: bool = level != DamageRule.Hurt.NONE or float(blow["armoured"]) > 0.0
+	if paid and (blow["side"] as Vector3).is_finite() and vfx.hit_scrape(blow["side"] - ball, float(blow["hull"]), big, level) \
+			and level != DamageRule.Hurt.NONE and is_instance_valid(by) and by.has_method("hold_strike_light"):
+		by.hold_strike_light(HitScrape.seconds_of(level))
 	if not big:
 		return
 	var side := Vector3.ZERO if from == null else Vector3(from.x - ball.x, 0.0, from.z - ball.z).normalized()
@@ -1194,7 +1198,6 @@ func _on_redline_blast(_at: Vector3, force: float) -> void:
 	_camera("kick", "heat_blast", Vector3.DOWN, 0.42 * clampf(force / 20.0, 0.8, 1.4) * float(preset["bump_kick"]))
 	impact_zoom("heat_blast")
 	squash(0.32 * float(preset["move_squash"]), Vector3.UP)
-	_rim_flash(Palette.HAZARD, 1.0)
 
 
 func _wire_loop_rumble(events) -> void:

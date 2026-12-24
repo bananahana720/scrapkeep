@@ -35,6 +35,20 @@ func _run() -> void:
 	t.check("a harder hit's light is stronger, step by step",
 		range(1, 4).all(func(i): return strengths[i] > strengths[i - 1] and strengths[i - 1] > 0.0), str(strengths))
 	t.check("it stands over the place struck", light.centre().is_equal_approx(struck + lift), str(light.centre()))
+	t.check("with no ball to keep clear of, no hard mark", not light.marked())
+	for off: float in [5.0, 20.0]:
+		light.ball_at = func() -> Vector3: return struck + Vector3(0.0, 0.0, off)
+		light.clear()
+		light.show_on(machine, ImpactLook.CONTACT.none, cream, 1.0, struck)
+		var far := off > 10.0
+		t.check("a shot from %.0f m %s the hard mark on the place struck" % [off, "gets" if far else "needs not"],
+			light.marked() == far and (not far or light.mark_centre().is_equal_approx(struck)),
+			"%s %s" % [light.marked(), light.mark_centre()])
+	light.step(HitLight.GONE_S)
+	t.check("and the mark goes out with the light", not light.marked())
+	light.ball_at = Callable()
+	light.clear()
+	light.show_on(machine, ImpactLook.CONTACT.wreck, cream, 1.0, struck)
 	machine.global_position += Vector3(1.0, 0.0, 0.0)
 	light.step(0.02)
 	t.check("and rides the machine from there", light.centre().is_equal_approx(struck + lift + Vector3(1.0, 0.0, 0.0)))

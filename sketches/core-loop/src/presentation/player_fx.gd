@@ -5,6 +5,7 @@ const Relay := preload("res://src/presentation/active_fx_relay.gd")
 const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
 const Palette := preload("res://src/core/palette.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
+const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const Parts := preload("res://src/build/parts.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Density := preload("res://src/presentation/density.gd")
@@ -42,7 +43,6 @@ const STACK_HALF := 1.8
 const WORD_FONT_PATH := "res://assets/fonts/NotoSans-Bold.ttf"
 const WORD_SCREEN := 0.042
 const WORD_SAFE := Vector2(0.78, 0.7)
-const LAUNCH_KINDS := ["ram", "slam"]
 const CONTACT_KINDS := ["ram", "slam", "stomp"]
 const STRIKE_PINS := 3
 const STRIKE_WINDOW_S := 0.6
@@ -70,9 +70,6 @@ static func reset_for_tests() -> void:
 const WORD_LIFE := 0.6
 const WORD_STAMP_S := 0.1
 const WORD_EXIT_S := 0.2
-const SMASH_FRAME_MPS := [32.0, 18.0]
-const FRAME_FRAMES := 3
-const FRAME_GAP_S := 0.6
 const NEAR_EPSILON := 0.01
 
 const FLECKS := 96
@@ -123,8 +120,6 @@ var _column_next := 0
 var _boons: Array = []
 var _boon_next := 0
 var _last_boon := -1.0e9
-var _frame: Control
-var _last_frame := -1.0e9
 const MIGHT_REFRESH_S := 0.25
 var _might_wait := 0.0
 var _pin_times: Array = []
@@ -181,14 +176,6 @@ func setup(ctx_ref, vfx_ref = null, staged := false) -> void:
 		var b := _emitter(_boon_material(), _box(Vector3.ONE * 0.16), BOON, 0.3, "add", true)
 		b.name = "BoonSparks_%d" % i
 		_boons.append(b)
-	var layer := CanvasLayer.new()
-	layer.name = "ImpactFrameLayer"
-	layer.layer = 3
-	add_child(layer)
-	_frame = ImpactFrame.new()
-	_frame.rect_source = func() -> Array[Rect2]:
-		return warning_rects(get_tree(), camera.cam if camera != null else null, 0.0)
-	layer.add_child(_frame)
 	_wire()
 
 
@@ -397,19 +384,13 @@ func _wire() -> void:
 	SignalWire.listen(events, "synergy_discovered", func(_id: String, _cat: String, _first: bool): refresh_might.call_deferred())
 	SignalWire.listen(events, "evolution_fired", _on_evolution)
 	events.enemy_struck.connect(_on_struck)
-	events.harpoon_smashed.connect(_on_smashed)
 	events.slammed.connect(_on_slammed)
-	SignalWire.listen(events, "ultimate_landed", func(_id: String, at: Vector3, hits: int, _dmg: float):
-		if hits > 0:
-			impact_frame(at, 1.0))
 	SignalWire.listen(events, "enemy_pinned", _on_pinned)
 	events.stage_entered.connect(func(_stage: int, _retry: bool): clear())
 	_wire_weapon()
 	_wire_redline()
 	events.world_fact.connect(func(kind: String, at: Vector3):
-		if kind == "call_met":
-			impact_frame(at, 1.0)
-		elif kind == "timber_dust":
+		if kind == "timber_dust":
 			FxLibrary.burst(ctx.root, "slam_dust", at, 8))
 
 
@@ -438,10 +419,6 @@ func _on_struck(enemy: Node3D, kind: String, _force: float) -> void:
 	if DullHit.futile(ctx, enemy):
 		return
 	_mote_flare = 1.0
-	if kind in LAUNCH_KINDS and _tier() >= SpeedTier.BLAZING and is_instance_valid(enemy) and enemy.is_inside_tree():
-		impact_frame(enemy.global_position, clampf(0.6 + 0.4 * might, 0.0, 1.0))
-	elif kind in CONTACT_KINDS and might_tier(might) >= 2 and is_instance_valid(enemy) and enemy.is_inside_tree():
-		impact_frame(enemy.global_position, 0.4 + 0.4 * might)
 	if _mote_colors.is_empty() or might < 0.25 or _clock - _last_boon < 0.06:
 		return
 	if not is_instance_valid(enemy) or not enemy.is_inside_tree():
@@ -467,18 +444,8 @@ func _on_slammed(at: Vector3, strength: float, _flatness: float) -> void:
 		return
 	if might >= 0.25 and not _mote_colors.is_empty():
 		_boon(at + Vector3.UP * 0.4)
-	# A harpoon smash slams the ground on its way into its target.
-	if might_tier(might) >= 2 and not DullHit.futile(ctx, player.get("smash_landing")):
-		impact_frame(at, clampf(0.5 + 0.5 * might, 0.0, 1.0))
-
-
 static func boon_count(value: float) -> int:
 	return int(round(BOON * clampf(value, 0.0, 1.0)))
-
-
-func _on_smashed(enemy: Node3D, at: Vector3, speed: float) -> void:
-	if speed >= lerpf(SMASH_FRAME_MPS[0], SMASH_FRAME_MPS[1], might) and not DullHit.futile(ctx, enemy):
-		impact_frame(at, clampf(0.6 + might * 0.4, 0.0, 1.0))
 
 
 func _on_pinned(victim: Node3D, _damage: float) -> void:
@@ -488,7 +455,6 @@ func _on_pinned(victim: Node3D, _damage: float) -> void:
 	if _pin_times.size() == STRIKE_PINS and is_instance_valid(victim) and victim.is_inside_tree() and not DullHit.futile(ctx, victim):
 		if vfx != null:
 			vfx.beat_light(victim, Palette.BRASS)
-		impact_frame(victim.global_position, 0.8)
 
 
 func on_beat_hit(enemy: Node3D, kind: String) -> void:
@@ -517,10 +483,6 @@ func clear() -> void:
 	overdrive = false
 	heat = 0.0
 	_pin_times.clear()
-	if _frame != null:
-		_frame.hide_now()
-		if not _frame._warmed:
-			_frame.warm_now()
 	if _halo != null:
 		_halo.stop()
 	_halo_spent = false
@@ -922,21 +884,6 @@ func _draw_word(slot: Dictionary) -> void:
 	label.outline_modulate = Color(INK.r, INK.g, INK.b, alpha)
 
 
-func impact_frame(at: Vector3, strength: float) -> bool:
-	if reduced_motion or _frame == null or _clock - _last_frame < FRAME_GAP_S:
-		return false
-	if camera == null or camera.cam == null or camera.cam.is_position_behind(at):
-		return false
-	# A blow that bounced off a boss does not flash like one that counted.
-	var boss = ctx.get("boss") if ctx != null else null
-	if boss != null and boss.has_method("holds_flash") and boss.holds_flash(at):
-		return false
-	_last_frame = _clock
-	_frame.fire(camera.cam.unproject_position(at), strength, _rng.randi(), heat_k(might))
-	spawned["impact_frame"] = spawned.get("impact_frame", 0) + 1
-	return true
-
-
 static func warning_rects(tree: SceneTree, cam: Camera3D, margin: float, use_bounds := true) -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	if tree == null or cam == null:
@@ -1033,278 +980,6 @@ static func _view_rect(points: PackedVector2Array, cam: Camera3D) -> Rect2:
 static func _grow_span(span: Array, at: Vector2) -> void:
 	span[0] = span[0].min(at)
 	span[1] = span[1].max(at)
-
-
-class ImpactFrame:
-	extends Control
-
-	const LINES := 56
-	const BAND := 0.2
-	const WEDGE_WIDTH_MIN := 5.0
-	const WEDGE_WIDTH_MAX := 16.0
-	const YIELD_MARGIN_PX := WEDGE_WIDTH_MAX
-	const MAX_RECTS := 64
-	# Godot FRAGCOORD varies with window origin/scale under canvas_items; varying VERTEX stays in Control px.
-	const YIELD_SHADER := """
-shader_type canvas_item;
-uniform vec4 rects[64];
-uniform int rect_count = 0;
-uniform float margin = 0.0;
-varying vec2 local;
-
-void vertex() {
-	local = VERTEX;
-}
-
-void fragment() {
-	for (int i = 0; i < rect_count; i++) {
-		vec4 r = rects[i];
-		if (local.x > r.x - margin && local.x < r.x + r.z + margin && local.y > r.y - margin && local.y < r.y + r.w + margin) {
-			discard;
-		}
-	}
-}
-"""
-	var _focus := Vector2.ZERO
-	var _strength := 0.0
-	var _heat := 0.0
-	var _left := 0
-	var _warm_left := 0
-	var _seed := 0
-	var rect_source := Callable()
-	var _rects: Array[Rect2] = []
-	var _uniform_rects := PackedVector4Array()
-	var _material: ShaderMaterial
-	var drawn := 0
-	var overflow_hides := 0
-	var _overflowed := false
-	var rect_calls := 0
-	var rect_usec := 0
-	var rect_usec_max := 0
-	var shape_calls := 0
-	var shape_usec := 0
-	var shape_usec_max := 0
-	var _drawn_size := Vector2.ZERO
-	var _warmed := false
-
-	func warm_now() -> void:
-		_ensure_material()
-		if not AppShell.headless():
-			_warm_left = maxi(_warm_left, 4)
-			size = Vector2(4.0, 4.0)
-			visible = true
-			queue_redraw()
-
-	func _ready() -> void:
-		set_anchors_preset(Control.PRESET_TOP_LEFT)
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		visible = false
-		warm_now()
-
-	func _ensure_material() -> void:
-		if _material != null:
-			return
-		var shader := Shader.new()
-		shader.code = YIELD_SHADER
-		_uniform_rects.resize(MAX_RECTS)
-		_material = ShaderMaterial.new()
-		_material.shader = shader
-		_material.set_shader_parameter("margin", YIELD_MARGIN_PX)
-		_material.set_shader_parameter("rect_count", 0)
-		_material.set_shader_parameter("rects", _uniform_rects)
-		material = _material
-
-	func fire(focus: Vector2, strength: float, seed_value: int, heat_value := 0.0) -> void:
-		_warm_left = 0
-		_focus = focus
-		_strength = strength
-		_heat = heat_value
-		_left = FRAME_FRAMES
-		_seed = seed_value
-		position = Vector2.ZERO
-		size = get_viewport_rect().size
-		visible = true
-		_refresh_rects()
-		queue_redraw()
-
-	func hide_now() -> void:
-		_left = 0
-		visible = _warm_left > 0
-
-	func active() -> bool:
-		return _left > 0
-
-	func _process(_delta: float) -> void:
-		if _warm_left > 0:
-			_warm_left -= 1
-			if _warm_left == 0 and _left <= 0:
-				visible = false
-		if _left <= 0:
-			return
-		_left -= 1
-		if _left <= 0:
-			visible = false
-		else:
-			_refresh_rects()
-			if get_viewport_rect().size != _drawn_size:
-				size = get_viewport_rect().size
-				queue_redraw()
-
-	func _refresh_rects() -> void:
-		var began := Time.get_ticks_usec()
-		apply_rects(rect_source.call() if rect_source.is_valid() and is_inside_tree() else ([] as Array[Rect2]))
-		var cost := Time.get_ticks_usec() - began
-		rect_calls += 1
-		rect_usec += cost
-		rect_usec_max = maxi(rect_usec_max, cost)
-
-	func apply_rects(found: Array) -> void:
-		_ensure_material()
-		var was_overflowed := _overflowed
-		_overflowed = found.size() > MAX_RECTS
-		if _overflowed:
-			drawn = 0
-			overflow_hides += 1
-			_rects = []
-			_material.set_shader_parameter("rect_count", 0)
-			visible = false
-			return
-		if _left > 0:
-			visible = true
-			if was_overflowed:
-				queue_redraw()
-		_rects.assign(found)
-		for k in found.size():
-			var r: Rect2 = found[k]
-			_uniform_rects[k] = Vector4(r.position.x, r.position.y, r.size.x, r.size.y)
-		_material.set_shader_parameter("rects", _uniform_rects)
-		_material.set_shader_parameter("rect_count", found.size())
-
-	static func _yields(point: Vector2, rects: Array, count: int, margin: float) -> bool:
-		for k in mini(count, rects.size()):
-			var r: Rect2 = rects[k]
-			if point.x > r.position.x - margin and point.x < r.end.x + margin and point.y > r.position.y - margin and point.y < r.end.y + margin:
-				return true
-		return false
-
-	func _draw() -> void:
-		drawn = 0
-		if _overflowed:
-			return
-		var began := Time.get_ticks_usec()
-		_drawn_size = get_viewport_rect().size
-		_warmed = true
-		if _warm_left > 0 and _left <= 0:
-			var tri := PackedVector2Array([Vector2.ZERO, Vector2(2.0, 0.0), Vector2(0.0, 2.0)])
-			# A faded CanvasItem can be culled before its shader sees either vertex format.
-			draw_colored_polygon(tri, Color.TRANSPARENT)
-			draw_polygon(tri, PackedColorArray([Color.TRANSPARENT, Color.TRANSPARENT, Color.TRANSPARENT]))
-			return
-		for shape in _shapes(_drawn_size):
-			drawn += 1
-			if shape.has("colors"):
-				draw_polygon(shape["poly"], shape["colors"])
-			else:
-				draw_colored_polygon(shape["poly"], shape["color"])
-		if _strength >= 0.72 and _warm_left <= 0:
-			_draw_heavy_comic_accents(_drawn_size)
-		var cost := Time.get_ticks_usec() - began
-		shape_calls += 1
-		shape_usec += cost
-		shape_usec_max = maxi(shape_usec_max, cost)
-
-	func _draw_heavy_comic_accents(rect: Vector2) -> void:
-		var m := minf(rect.x, rect.y)
-		if m < 32.0:
-			return
-		var notch := m * 0.115
-		var ink := Color(INK.r, INK.g, INK.b, 0.90)
-		var corners := [
-			PackedVector2Array([Vector2.ZERO, Vector2(notch * 1.45, 0.0), Vector2(0.0, notch)]),
-			PackedVector2Array([Vector2(rect.x, 0.0), Vector2(rect.x - notch * 1.45, 0.0), Vector2(rect.x, notch)]),
-			PackedVector2Array([rect, Vector2(rect.x - notch * 1.45, rect.y), Vector2(rect.x, rect.y - notch)]),
-			PackedVector2Array([Vector2(0.0, rect.y), Vector2(notch * 1.45, rect.y), Vector2(0.0, rect.y - notch)]),
-		]
-		for poly in corners:
-			drawn += 1
-			draw_colored_polygon(poly, ink)
-		var focus := _focus.clamp(Vector2.ZERO, rect)
-		var cream := Color(Palette.LEDGER_CREAM.r, Palette.LEDGER_CREAM.g, Palette.LEDGER_CREAM.b, FlashGuard.alpha(0.90))
-		var cyan := Color(Palette.ARC.r, Palette.ARC.g, Palette.ARC.b, FlashGuard.alpha(0.84))
-		var deep_band := m * 0.255
-		var phase := float(_seed & 31) * 0.03
-		for k in 8:
-			var angle := phase + TAU * float(k) / 8.0 + 0.21
-			var dir := Vector2(cos(angle), sin(angle))
-			var exit := INF
-			if dir.x > 0.001:
-				exit = minf(exit, (rect.x - focus.x) / dir.x)
-			elif dir.x < -0.001:
-				exit = minf(exit, -focus.x / dir.x)
-			if dir.y > 0.001:
-				exit = minf(exit, (rect.y - focus.y) / dir.y)
-			elif dir.y < -0.001:
-				exit = minf(exit, -focus.y / dir.y)
-			if exit == INF or exit < 1.0:
-				continue
-			var inner := maxf(0.0, exit - deep_band * (0.92 if k % 2 == 0 else 0.78))
-			var half_w := (14.0 if k % 2 == 0 else 10.5) * clampf(_strength, 0.72, 1.15)
-			var side := Vector2(-dir.y, dir.x) * half_w
-			var tip := focus + dir * inner
-			var outer := focus + dir * (exit + half_w * 2.0)
-			drawn += 1
-			draw_colored_polygon(PackedVector2Array([tip, outer + side, outer - side]), cream if k % 2 == 0 else cyan)
-
-	func _shapes(rect: Vector2) -> Array:
-		var out := []
-		var band := minf(rect.x, rect.y) * BAND
-		var focus := _focus.clamp(Vector2.ZERO, rect)
-		var rng := RandomNumberGenerator.new()
-		rng.seed = _seed
-		if _heat > 0.0:
-			_wash_shapes(out, rect, band)
-		for i in int(LINES * _strength):
-			var angle := TAU * (float(i) + rng.randf() * 0.8) / float(LINES * _strength)
-			var dir := Vector2(cos(angle), sin(angle))
-			var exit := INF
-			if dir.x > 0.001:
-				exit = minf(exit, (rect.x - focus.x) / dir.x)
-			elif dir.x < -0.001:
-				exit = minf(exit, -focus.x / dir.x)
-			if dir.y > 0.001:
-				exit = minf(exit, (rect.y - focus.y) / dir.y)
-			elif dir.y < -0.001:
-				exit = minf(exit, -focus.y / dir.y)
-			if exit == INF or exit < 1.0:
-				continue
-			var inner := maxf(0.0, exit - band * rng.randf_range(0.5, 1.0))
-			var width := rng.randf_range(WEDGE_WIDTH_MIN, WEDGE_WIDTH_MAX) * (0.6 + 0.4 * _strength)
-			var side := Vector2(-dir.y, dir.x) * width
-			var tip := focus + dir * inner
-			var outer := focus + dir * (exit + width * 2.0)
-			var accent := i % (3 if _heat > 0.0 else 7) == 0
-			var ink := INK
-			ink.a = 0.75 + 0.2 * _heat
-			if accent:
-				ink = Color(1, 1, 1, 0.5).lerp(Color(HEAT_COLOR.r, HEAT_COLOR.g, HEAT_COLOR.b, 0.9), _heat)
-				ink.a = FlashGuard.alpha(ink.a)
-			out.append({"poly": PackedVector2Array([tip, outer + side, outer - side]), "color": ink})
-		return out
-
-	func _wash_shapes(out: Array, rect: Vector2, band: float) -> void:
-		var dark := Color(INK.r, INK.g, INK.b, 0.8 * _heat)
-		var hot := Color(HEAT_COLOR.r, HEAT_COLOR.g, HEAT_COLOR.b, FlashGuard.alpha(0.4 * _heat))
-		var clear := Color(hot.r, hot.g, hot.b, 0.0)
-		_ring_shapes(out, rect, 0.0, band * 0.6, dark, hot)
-		_ring_shapes(out, rect, band * 0.6, band, hot, clear)
-
-	func _ring_shapes(out: Array, rect: Vector2, outer: float, inner: float, from: Color, to: Color) -> void:
-		var o := [Vector2(outer, outer), Vector2(rect.x - outer, outer), rect - Vector2(outer, outer), Vector2(outer, rect.y - outer)]
-		var i := [Vector2(inner, inner), Vector2(rect.x - inner, inner), rect - Vector2(inner, inner), Vector2(inner, rect.y - inner)]
-		var colors := PackedColorArray([from, from, to, to])
-		for k in 4:
-			var n := (k + 1) % 4
-			out.append({"poly": PackedVector2Array([o[k], o[n], i[n], i[k]]), "colors": colors})
 
 
 const _AURA_SHADER := """
@@ -1413,10 +1088,12 @@ render_mode unshaded, blend_add, depth_draw_never, cull_back;
 uniform vec4 rim : source_color = vec4(1.0, 0.62, 0.24, 1.0);
 uniform vec4 pilot : source_color = vec4(1.0);
 uniform float heat = 0.0;
+// 1 on a hand-built ball: a thin line of the heat colour on the edge, and no veil over the dark wall behind the pilot.
+uniform float tight = 0.0;
 void fragment() {
-	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.65);
-	vec3 hot = mix(rim.rgb, vec3(1.0, 0.98, 0.94), f * f);
-	ALBEDO = mix(hot, pilot.rgb, 0.22 * (1.0 - f)) * (f * 2.45 + 0.06) * heat;
+	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), mix(2.65, 8.0, tight));
+	vec3 hot = mix(rim.rgb, vec3(1.0, 0.98, 0.94), f * f * (1.0 - tight));
+	ALBEDO = mix(hot, pilot.rgb, 0.22 * (1.0 - f)) * (f * mix(2.45, 1.1, tight) + 0.06 * (1.0 - tight)) * heat;
 }
 """
 
@@ -1473,7 +1150,6 @@ func _draw_overdrive(delta: float) -> void:
 	if overdrive_step(speed, delta):
 		spawned["ignite"] = spawned.get("ignite", 0) + 1
 		var back: Vector3 = player.shown_position() - v.normalized() * 1.5
-		impact_frame(player.shown_position(), 0.6)
 		if vfx != null:
 			vfx.glyph("overdrive", back, 0.8, 4.0, 0.3, v, "ring", HEAT_COLOR)
 	var on := heat > 0.01
@@ -1482,6 +1158,9 @@ func _draw_overdrive(delta: float) -> void:
 	var show_rim := lit > 0.01
 	if _rim.visible != show_rim:
 		_rim.visible = show_rim
+		var tight := CraftBall.worn_in(ctx)
+		_rim_mat.set_shader_parameter("tight", 1.0 if tight else 0.0)
+		_rim.scale = Vector3.ONE * (RIM_TIGHT_SCALE if tight else 1.0)
 	var ball: Vector3 = player.shown_position()
 	if show_rim:
 		_rim.global_position = ball
@@ -1520,6 +1199,7 @@ func _draw_overdrive(delta: float) -> void:
 
 
 const OVERDRIVE_RIM := Color(1.0, 0.62, 0.24)
+const RIM_TIGHT_SCALE := 0.96
 const SHELL_COLORS := [Color(0.45, 1.0, 0.75), Color(1.0, 0.72, 0.25), Color(1.0, 0.98, 0.92)]
 const SHELL_RIM := 0.7
 const BLAST_RING := Color(1.0, 0.97, 0.9)
@@ -1548,7 +1228,6 @@ func _wire_redline() -> void:
 
 func _on_redline_blast(at: Vector3, _force: float) -> void:
 	spawned["redline_blast"] = spawned.get("redline_blast", 0) + 1
-	impact_frame(at, 1.0)
 	if vfx != null:
 		vfx.glyph("redline_blast", at + Vector3.UP * 0.3, 1.0, Redline.BLAST_RADIUS, 0.35, Vector3.UP, "ring", BLAST_RING)
 
@@ -1778,11 +1457,6 @@ static func _make_warm_emitter(pm: ParticleProcessMaterial, shape: PrimitiveMesh
 	p.set_instance_shader_parameter("fx_style", 0.0)
 	FxLibrary.set_heat(p, look)
 	return p
-
-
-func warm_canvas() -> void:
-	if is_instance_valid(_frame):
-		_frame.warm_now()
 
 
 static func warm_views_part(part: int) -> Array[Node3D]:
