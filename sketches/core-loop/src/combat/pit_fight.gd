@@ -8,6 +8,7 @@ const Hoist := preload("res://src/combat/pit_hoist.gd")
 const Rig := preload("res://src/combat/pit_hoist_rig.gd")
 const OreFall := preload("res://src/combat/pit_ore_fall.gd")
 const Perch := preload("res://src/combat/skip_perch.gd")
+const Mark := preload("res://src/combat/pit_mark.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 
 const DECK_LIFT := 0.05
@@ -32,7 +33,6 @@ const DUST_THROW := 3.0
 const DUST_REACH := 7.0
 
 const FACTS := {
-	Hoist.STRUCK: "hoist_struck",
 	Hoist.ARRIVED: "hoist_level",
 	Hoist.NUDGED: "hoist_nudge",
 	Hoist.SNAPPED: "hoist_snap",
@@ -42,17 +42,45 @@ const FACTS := {
 }
 
 const MISS_FACT := "hoist_miss"
+# Every pass at a skip is answered at its gantry: a deep stroke, a dull one, or a tap.
+const ANSWERS := {
+	Hoist.COUNTED: "hoist_struck",
+	Hoist.WEAK: "hoist_weak",
+	Hoist.NOTHING: "hoist_tap",
+}
+# A weak answer waits this long for the slam that a ball's contact may be the start of.
+const SLAM_MAY_COME := 0.05
+# From this height on the machine is up to be struck. A ram or a shot that takes no piece of it is answered: the first of
+# each in every lift, later rams once in so many seconds, later shots not at all.
+const RAISED_FROM := 1.0
+const REFUSE_EVERY := 2.0
+# One pass has one answer, however often the ball bounces on the skip. Only a better one still comes after it.
+const ONE_PASS := 1.5
+const WORTH := {Hoist.NOTHING: 0, Hoist.WEAK: 1, Hoist.COUNTED: 2}
+const RAM := "ram"
+const SHOT := "shot"
+const CONTACT := ["ram", "slam", "stomp"]
 
 var hoist: Hoist
 var rig: Rig
 var ore: OreFall
 var perches: Array = []
+var mark_on := Mark.new()
 
 var arrivals := 0
 var slams := 0
 var last_punch := 0.0
 var _called := false
 var _since_blow := INF
+var _owed := {}
+var _since_said := INF
+var _said := {}
+var _since_taken := INF
+# A blow on the raised machine that has yet to show whether it took a piece, and what this lift has answered so far.
+var _tried := {}
+var _refused := {}
+var _since_refused := INF
+var _cage_chunks := -1
 var _crews_held := false
 var _clear_wait := 0.0
 
@@ -80,6 +108,7 @@ func open(warden) -> void:
 	warden.weight = BALL_WEIGHT_UNDER
 	if warden.fleet != null:
 		SignalLifetime.listen(rig, warden.fleet.events().slammed, _on_slammed.bind(warden))
+		SignalLifetime.listen(rig, warden.fleet.events().enemy_struck, _on_struck.bind(warden))
 		rig.watch(warden.fleet.ctx.camera)
 	SignalLifetime.listen(rig, warden.tree_exiting, _hold_crews.bind(warden, false))
 	SignalLifetime.listen(rig, warden.tree_exiting, _on_warden_gone.bind(warden))
@@ -95,7 +124,13 @@ func offset(warden, delta: float) -> Vector3:
 
 func step(warden, delta: float) -> void:
 	_since_blow += delta
+	_since_said += delta
+	_since_taken += delta
 	_read_ball(warden, delta)
+	_read_pass(warden, delta)
+	_judge_try(warden, delta)
+	_hold_mark(warden, delta)
+	_send_crew_home()
 	_hold_window(warden)
 	_show_height(warden)
 	var target = warden.target
@@ -110,6 +145,7 @@ func step(warden, delta: float) -> void:
 
 
 func on_chunk_lost(warden, left: int) -> void:
+	_since_taken = 0.0
 	hoist.lose_chunk(left)
 	if left == 3:
 		_seat(warden, hoist.last_skip)
@@ -142,9 +178,26 @@ func targets(warden) -> Array:
 		return [{"what": "ram", "at": warden.global_position}]
 	var out := []
 	for i in rig.skips.size():
-		if not guarded(i) or _all_guarded():
+		if i == mark_on.held or (mark_on.held < 0 and _worth(i)):
 			out.append({"what": "skip", "at": rig.crest_mark(i)})
 	return out
+
+
+func _worth(i: int) -> bool:
+	return not guarded(i) or _all_guarded()
+
+
+# The skip a ball is on its way to is the only one offered until the ball has struck it or gone.
+func _hold_mark(warden, delta: float) -> void:
+	if hoist.phase > Hoist.Phase.SWARM or warden.staggered():
+		mark_on.drop()
+		return
+	var marks: Array[Vector3] = []
+	var open: Array[bool] = []
+	for i in rig.skips.size():
+		marks.append(rig.crest_mark(i))
+		open.append(_worth(i))
+	mark_on.step(delta, warden.target.ball_position(), warden.target.body().linear_velocity, marks, rig.bearings, open)
 
 
 # The skip a ball here should go for: a free one before a guarded one, then the nearer run-up.
@@ -198,6 +251,93 @@ func _read_ball(warden, delta: float) -> void:
 		hoist.hit_prop(Vector2(velocity.x, velocity.z).length(), target.heft())
 
 
+# A ball that went through the gantry, beside a post or over the bar and never met the skip.
+func _read_pass(warden, delta: float) -> void:
+	if not _owed.is_empty():
+		_owed["left"] -= delta
+		if _owed["left"] <= 0.0:
+			_say(warden, _owed)
+	var ball: Vector3 = warden.target.ball_position()
+	var i := rig.read_pass(ball, delta, mark_on.held)
+	if i >= 0 and hoist.phase <= Hoist.Phase.SWARM and not hoist.is_open():
+		if rig.beside_gantry(i, ball):
+			rig.puff(ball)
+		_say(warden, {"skip": i, "answer": Hoist.NOTHING, "reach": 0.0, "at": ball})
+
+
+# One answer to a pass, seen at the skip and at the platform and heard at the skip.
+func _say(warden, event: Dictionary) -> void:
+	_owed = {}
+	var i: int = event["skip"]
+	if _since_said <= ONE_PASS and _said["skip"] == i and WORTH[event["answer"]] <= WORTH[_said["answer"]]:
+		return
+	_said = event
+	_since_said = 0.0
+	rig.answer(i, event["answer"], event["reach"])
+	if event["answer"] != Hoist.NOTHING:
+		mark_on.struck(i)
+	elif guarded(i):
+		perches[i].flare()
+	if warden.fleet != null:
+		warden.fleet.events().world_fact.emit(ANSWERS[event["answer"]], event.get("at", rig.skip_mark(i)))
+
+
+func _raised() -> bool:
+	return hoist.phase <= Hoist.Phase.SWARM and hoist.height >= RAISED_FROM
+
+
+# Told before the blow is judged, so what it took shows a moment later.
+func _on_struck(enemy: Node3D, kind: String, _force: float, warden) -> void:
+	if enemy != warden or not is_instance_valid(warden) or not _raised() or warden.lined_hardpoint() >= 0:
+		return
+	var how := RAM if kind in CONTACT else SHOT
+	if _tried.is_empty() or (how == RAM and _tried["how"] == SHOT):
+		_tried = {"how": how, "chunks": warden.chunks_left(), "left": SLAM_MAY_COME}
+
+
+# A ram or a shot at the raised machine that took nothing says so, also a ball that only went through its bars.
+func _judge_try(warden, delta: float) -> void:
+	_since_refused += delta
+	if not _raised():
+		_tried = {}
+		_refused = {}
+		_cage_chunks = -1
+		return
+	var inside: bool = rig.in_cage(warden.target.ball_position())
+	if inside and _cage_chunks < 0:
+		_cage_chunks = warden.chunks_left()
+	elif not inside and _cage_chunks >= 0:
+		if _cage_chunks == warden.chunks_left():
+			_refuse(warden, RAM)
+		_cage_chunks = -1
+	if _tried.is_empty():
+		return
+	_tried["left"] -= delta
+	if _tried["left"] <= 0.0:
+		if _tried["chunks"] == warden.chunks_left():
+			_refuse(warden, _tried["how"])
+		_tried = {}
+
+
+func _refuse(warden, how: String) -> void:
+	if _since_taken < REFUSE_EVERY or _refused.has(how) and (how == SHOT or _since_refused < REFUSE_EVERY):
+		return
+	_refused[how] = true
+	_since_refused = 0.0
+	# Too early is not the wrong way: while the machine still rises nothing points at another one.
+	rig.refuse(warden.target.ball_position(), warden.harpoon_anchor and hoist.speed <= 0.0)
+	if warden.fleet != null:
+		warden.fleet.events().world_fact.emit(ANSWERS[Hoist.NOTHING], warden.global_position)
+
+
+# While the harpoon can take the machine, the small ones thrown off the skips keep out of its way.
+func _send_crew_home() -> void:
+	if hoist.phase == Hoist.Phase.SWARM and hoist.height >= GRAB_HEIGHT:
+		for perch in perches:
+			if perch != null:
+				perch.go_home()
+
+
 # A slam counts anywhere on a skip or the upper half of its ramp, at whatever speed it came in.
 # One that does not count says so where it landed.
 func _on_slammed(at: Vector3, _strength: float, _flatness: float, warden) -> void:
@@ -212,7 +352,7 @@ func _on_slammed(at: Vector3, _strength: float, _flatness: float, warden) -> voi
 	var fresh := _since_blow > ONE_BLOW
 	_since_blow = 0.0
 	if not fresh:
-		hoist.speed = maxf(hoist.speed, hoist.slam_speed())
+		hoist.raise(hoist.slam_speed())
 		return
 	hoist.strike(i, 0.0, warden.target.heft(), false, hoist.slam_speed())
 	slams += 1
@@ -285,6 +425,14 @@ func _on_event(warden, event: Dictionary) -> void:
 			warden.open_guard(event["open"])
 		Hoist.STRUCK:
 			_raise_dust(warden, event["thrown"])
+			if event["answer"] == Hoist.WEAK:
+				_owed = event.merged({"left": SLAM_MAY_COME})
+			else:
+				_say(warden, event)
+			if warden.fleet != null:
+				warden.fleet.events().world_fact.emit(OreFall.CREAK, _event_at(warden, event))
+		Hoist.RAISED:
+			_say(warden, event)
 		Hoist.NUDGED:
 			for perch in perches:
 				if perch != null:
@@ -297,8 +445,6 @@ func _on_event(warden, event: Dictionary) -> void:
 	rig.show_event(event)
 	if FACTS.has(event["kind"]) and warden.fleet != null:
 		warden.fleet.events().world_fact.emit(FACTS[event["kind"]], _event_at(warden, event))
-		if event["kind"] == Hoist.STRUCK:
-			warden.fleet.events().world_fact.emit(OreFall.CREAK, _event_at(warden, event))
 
 
 func _event_at(warden, event: Dictionary) -> Vector3:

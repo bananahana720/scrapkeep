@@ -64,6 +64,13 @@ func cream() -> StandardMaterial3D:
 	return _plain("cream", Palette.LEDGER_CREAM.darkened(0.06), 0.0)
 
 
+# Cream that shows its own shape at night: the light that runs when a skip is struck.
+static func lit_cream() -> StandardMaterial3D:
+	var mat := Palette.unshaded(Palette.LEDGER_CREAM)
+	mat.resource_name = "pit_hoist_lit_cream"
+	return mat
+
+
 func _surface(id: String, tint: Color, metres: float, world: bool) -> StandardMaterial3D:
 	var key := id + ("_laid" if world else "")
 	if _paint.has(key):
@@ -223,6 +230,53 @@ static func ore_warning() -> ArrayMesh:
 		for p in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 			st.add_vertex(Vector3(p.x * 0.08, y + p.y * half, 0.07))
 	return st.commit()
+
+
+# A thick arrow pointing down, its middle at the origin, 3.4 m tall.
+static func arrow_down() -> ArrayMesh:
+	var outline := [Vector2(-0.55, 1.7), Vector2(0.55, 1.7), Vector2(0.55, 0.0), Vector2(1.5, 0.0), Vector2(0.0, -1.7),
+		Vector2(-1.5, 0.0), Vector2(-0.55, 0.0)]
+	var faces := PackedVector3Array()
+	for z in [-0.18, 0.18]:
+		for tri: Array in [[0, 1, 2], [0, 2, 6], [3, 4, 5]]:
+			for k: int in tri:
+				faces.append(Vector3(outline[k].x, outline[k].y, z))
+	for k in outline.size():
+		var a: Vector2 = outline[k]
+		var b: Vector2 = outline[(k + 1) % outline.size()]
+		var quad := [Vector3(a.x, a.y, -0.18), Vector3(b.x, b.y, -0.18), Vector3(b.x, b.y, 0.18), Vector3(a.x, a.y, 0.18)]
+		faces.append_array([quad[0], quad[1], quad[2], quad[0], quad[2], quad[3]])
+	return skin(faces, true)
+
+
+# A cargo hook with its eye, 4 m tall, that turns to the lens and is gone right before it: this takes the harpoon.
+static func hook_sign() -> ArrayMesh:
+	var faces := PackedVector3Array()
+	var spine := [Vector3(-0.5, 1.5, 0.0), Vector3(-0.5, 0.6, 0.0)]
+	for k in 12:
+		var turn := lerpf(PI, TAU + 0.6, k / 11.0)
+		spine.append(Vector3(0.4 + 0.9 * cos(turn), -0.4 + 0.9 * sin(turn), 0.0))
+	beam(faces, spine, 0.5, 0.3, Vector3.BACK)
+	var eye := range(13).map(func(k: int) -> Vector3: return Vector3(-0.5 + 0.5 * sin(TAU * k / 12.0), 2.0 + 0.5 * cos(TAU * k / 12.0), 0.0))
+	beam(faces, eye, 0.28, 0.3, Vector3.BACK)
+	var mesh := skin(faces, true)
+	var paint := lit_cream()
+	paint.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+	paint.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+	paint.distance_fade_min_distance = 4.0
+	paint.distance_fade_max_distance = 8.0
+	mesh.surface_set_material(0, paint)
+	return mesh
+
+
+# A low flat ring from `inner` to `outer`.
+static func hoop(inner: float, outer: float) -> TorusMesh:
+	var mesh := TorusMesh.new()
+	mesh.inner_radius = inner
+	mesh.outer_radius = outer
+	mesh.rings = 40
+	mesh.ring_segments = 6
+	return mesh
 
 
 # A broken piece of rock, `radius` across its widest: two rough rings and two points, every face flat

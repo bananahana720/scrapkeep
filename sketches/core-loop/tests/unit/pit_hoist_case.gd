@@ -5,6 +5,8 @@ extends RefCounted
 
 const Hoist := preload("res://src/combat/pit_hoist.gd")
 const Look := preload("res://src/combat/pit_hoist_look.gd")
+const Mark := preload("res://src/combat/pit_mark.gd")
+const Perch := preload("res://src/combat/skip_perch.gd")
 
 const RATES := [60, 90, 120]
 const HEFT := 3.0
@@ -20,6 +22,10 @@ func run(t) -> void:
 	_phases(t)
 	_nudge(t)
 	_window(t)
+	_first_window(t)
+	_answers(t)
+	_mark_stays(t)
+	_flies_round(t)
 	_rates(t)
 	_sign(t)
 
@@ -128,24 +134,130 @@ func _nudge(t) -> void:
 	t.check("and the player sees it rise", hoist.height > 2.0, "%.2f m" % hoist.height)
 
 
-# The window's clock waits for the ball to move, three seconds after the blow at most.
+# The window's clock waits for the ball to move, three seconds after the blow at most. The first piece is the longest.
 func _window(t) -> void:
 	for hz: int in RATES:
 		var still := Hoist.new(2)
 		still.strike(0, SLAM, HEFT)
-		var seen := _run(still, 12.0, hz)
+		var seen := _run(still, 15.0, hz)
 		var away := Hoist.new(2)
 		away.strike(0, SLAM, HEFT)
 		var opened := _run(away, 1.5, hz)
 		var open: float = away.open_left
 		away.release()
-		var after := _run(away, 9.0, hz)
+		var after := _run(away, 12.0, hz)
 		var sank := float(seen.filter(func(e): return e[0] == Hoist.SANK)[0][1])
 		var released := float(after.filter(func(e): return e[0] == Hoist.SANK)[0][1])
 		t.check("a ball that has not moved gets the whole window three seconds after the blow, at %d Hz" % hz,
 			absf(sank - (Hoist.HOLD_MOST + open)) <= 0.05, "shut %.3f s after the blow, window %.2f s" % [sank, open])
 		t.check("a moving ball starts the window at once, at %d Hz" % hz,
 			opened.any(func(e): return e[0] == Hoist.ARRIVED) and absf(released - open) <= 0.05, "shut %.3f s after release" % released)
+
+
+# The first piece stays up for about nine seconds. Every later one as long as it always did.
+func _first_window(t) -> void:
+	for hz: int in RATES:
+		var up := []
+		for left in [4, 3, 2]:
+			var hoist := Hoist.new(2)
+			if left < 4:
+				hoist.lose_chunk(left)
+			hoist.strike(0, SLAM, HEFT)
+			_run(hoist, 1.5, hz)
+			hoist.release()
+			var opened := hoist.is_open()
+			var sank := _run(hoist, 12.0, hz).filter(func(e): return e[0] == Hoist.SANK)
+			up.append(float(sank[0][1]) if opened and not sank.is_empty() else -1.0)
+		t.check("the first piece stays up about nine seconds and later ones no longer than before, at %d Hz" % hz,
+			absf(up[0] - 9.0) <= 0.05 and up[1] >= Hoist.OPEN_SECONDS - 0.05 and up[1] <= Hoist.OPEN_MAX + 0.05
+			and absf(up[2] - up[1]) <= 0.001, "up for %s s" % str(up))
+
+
+func _answers(t) -> void:
+	var told := func(punch: float, guard: bool, at_least: float) -> String:
+		var hoist := Hoist.new(2)
+		hoist.strike(0, punch, HEFT, guard, at_least)
+		return hoist.drain()[0]["answer"]
+	t.eq("a pass that brings the cage level counts, a soft one is weak, a guarded one is nothing and a slam always counts",
+		[told.call(SLAM, false, 0.0), told.call(8.0, false, 0.0), told.call(SLAM, true, 0.0), told.call(0.0, false, 6.0)],
+		[Hoist.COUNTED, Hoist.WEAK, Hoist.NOTHING, Hoist.COUNTED])
+	var wrong := []
+	for punch in range(2, 60, 2):
+		var hoist := Hoist.new(2)
+		hoist.strike(0, punch, HEFT)
+		var event: Dictionary = hoist.drain()[0]
+		var top := 0.0
+		for i in 180:
+			hoist.step(1.0 / 90.0)
+			top = maxf(top, hoist.height)
+		if (event["answer"] == Hoist.COUNTED) != (top >= Hoist.LEVEL) or (top < Hoist.LEVEL and absf(event["reach"] * Hoist.LEVEL - top) > 0.05):
+			wrong.append(punch)
+	t.eq("the answer given at the blow is what the cage then does", wrong, [])
+
+
+# One ball's way in and out, and what the mark stands on at each step.
+func _marked(hz: int, points: Array, open_at := Callable()) -> Array:
+	var mark := Mark.new()
+	var outs: Array[Vector3] = [Vector3.FORWARD, Vector3.RIGHT]
+	var marks: Array[Vector3] = [Vector3.FORWARD * 40.0, Vector3.RIGHT * 40.0]
+	var seen := []
+	var clock := 0.0
+	for k in points.size() - 1:
+		var from: Vector3 = points[k][0]
+		var to: Vector3 = points[k + 1][0]
+		var seconds: float = points[k][1]
+		for i in roundi(seconds * hz):
+			var open: Array[bool] = [true, true]
+			if open_at.is_valid():
+				open.assign(open_at.call(clock))
+			mark.step(1.0 / hz, from.lerp(to, (i + 1.0) / (seconds * hz)), (to - from) / seconds, marks, outs, open)
+			clock += 1.0 / hz
+			seen.append([clock, mark.held])
+	return seen
+
+
+func _mark_stays(t) -> void:
+	for hz: int in RATES:
+		# In up the first ramp, thrown off the hollow to the side, over the shaft and well away.
+		var in_and_out := _marked(hz, [[Vector3(0, 0, -130), 2.0], [Vector3(4, 0, -62), 1.0], [Vector3(14, 0, -42), 1.0], [Vector3(6, 0, -10), 1.0],
+			[Vector3(0, 0, 30), 1.0], [Vector3(0, 0, 60), 4.0], [Vector3(0, 0, 64), 0.0]])
+		var taken := in_and_out.filter(func(row): return row[1] >= 0)
+		t.check("the mark is taken on the way in, never leaves that skip and lets go only when the ball has gone, at %d Hz" % hz,
+			taken.size() > 0 and taken.all(func(row): return row[1] == 0) and absf(taken[0][0] - 1.0) < 0.35
+			and in_and_out[-1][1] == -1 and taken[-1][0] - taken[0][0] > 5.0, "held %.2f to %.2f s" % [taken[0][0], taken[-1][0]] if not taken.is_empty() else "never")
+		# Out past the edge for less than half a second and back, but not so near that it would be taken anew.
+		var brief := _marked(hz, [[Vector3(0, 0, -120), 1.0], [Vector3(0, 0, -80), 1.0], [Vector3(0, 0, -135), 0.5], [Vector3(0, 0, -112), 0.0]])
+		t.eq("a ball gone for a moment keeps its mark, at %d Hz" % hz, brief[-1][1], 0)
+		# The crew comes back onto the skip while the ball is on its ramp.
+		var crew := _marked(hz, [[Vector3(0, 0, -90), 1.0], [Vector3(0, 0, -60), 1.0], [Vector3(0, 0, -44), 0.0]], func(clock): return [clock < 1.2, true])
+		t.eq("and a crew landing on the skip does not take the mark off a ball on its ramp, at %d Hz" % hz, crew[-1][1], 0)
+	var mark := Mark.new()
+	var outs: Array[Vector3] = [Vector3.FORWARD, Vector3.RIGHT]
+	var marks: Array[Vector3] = [Vector3.FORWARD * 40.0, Vector3.RIGHT * 40.0]
+	var open: Array[bool] = [true, true]
+	mark.step(0.01, Vector3(0, 0, -60), Vector3(0, 0, 20), marks, outs, open)
+	mark.struck(0)
+	mark.step(0.5, Vector3(0, 0, -20), Vector3(0, 0, 20), marks, outs, open)
+	var while_answered := mark.held
+	mark.step(1.0, Vector3(0, 0, 5), Vector3(0, 0, 20), marks, outs, open)
+	t.eq("a struck skip keeps the mark while it answers and then lets go", [while_answered, mark.held], [0, -1])
+
+
+# A small machine on its way back to its skip passes the ball at a distance, however the ball lies, and arrives.
+func _flies_round(t) -> void:
+	for hz: int in RATES:
+		var nearest := INF
+		var late := 0
+		for aside in range(-7, 8):
+			var at := Vector3.ZERO
+			var home := Vector3(0.0, 0.0, 33.0)
+			var ball := Vector3(aside, 0.0, 15.0)
+			for i in 4 * hz:
+				var to := Perch.way_round(at, home, ball)
+				at = at.move_toward(to, 26.0 / hz)
+				nearest = minf(nearest, at.distance_to(ball))
+			late += int(at.distance_to(home) > 0.5)
+		t.check("a small machine going home flies round the ball, at %d Hz" % hz, nearest >= 5.0 and late == 0, "nearest %.1f m, %d late" % [nearest, late])
 
 
 func _rates(t) -> void:
