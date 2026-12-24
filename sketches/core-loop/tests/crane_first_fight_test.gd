@@ -103,7 +103,13 @@ func _look(near_lens: NearLens, boiler: Node3D, ball: Vector3, metres: float) ->
 	return near_lens.hides(boiler)
 
 
+func _clear_boilers() -> void:
+	for boiler in _boilers():
+		boiler.free()
+
+
 func _boiler_in_flight(hz: int) -> void:
+	_clear_boilers()
 	var rogue := _crane()
 	_ball(rogue, 22.0, 0.0)
 	rogue.begin_act(rogue.Act.LIFT)
@@ -144,6 +150,7 @@ func _boiler_in_flight(hz: int) -> void:
 
 
 func _boiler_lying(hz: int) -> void:
+	_clear_boilers()
 	var rogue := _crane()
 	_ball(rogue, 22.0, 0.0)
 	rogue.begin_act(rogue.Act.LIFT)
@@ -206,7 +213,7 @@ func _ring_needs_a_way_there(hz: int) -> void:
 			game.player.reset_to(spot, way.normalized() * 19.0)
 			rogue.step_sim(1.0 / hz)
 			shown = shown or rogue.ram_breaks()
-		_check(not rogue.ball_can_come(rogue.global_position, spot), "%d Hz: (control) no ball gets up to it" % hz)
+		_check(not rogue.ball_can_come(rogue.global_position, spot), "%d Hz: (control) no ball gets up to it: %s from %s on %s" % [hz, rogue.global_position.round(), spot.round(), game.ctx.terrain.map().park.map])
 		_check(not shown, "%d Hz: %s out of the ball's reach: mark off" % [hz, act.to_lower()])
 		rogue.free()
 
@@ -255,6 +262,8 @@ func _a_ram_under_the_ring_breaks_it(hz: int, act: String, speed: float, metres:
 		on += int(rogue.ram_breaks())
 		ticks += 1
 	var broke: bool = rogue.act == rogue.Act.OPEN and rogue.good_rams > 0
+	print("  ends %s, good rams %d, ball %s at %.0f m/s, crane %s, after %.2f s" % [rogue.Act.keys()[rogue.act], rogue.good_rams,
+		game.player.ball_position().round(), game.player.state.velocity.length(), rogue.global_position.round(), ticks / float(hz)])
 	if speed >= Rival.GOOD_RAM:
 		_check(broke and on >= hz * 0.3, "%d Hz: %s, ball rolling in at %.0f m/s: mark up %.2f s and the ram broke it off" % [hz, act.to_lower(), speed, on / float(hz)])
 	else:
@@ -295,7 +304,7 @@ func _numbers_stay() -> void:
 	var with: Array = read.call()
 	_claims(rogue, false)
 	var without: Array = read.call()
-	_check(with == without, "health, guard, weight and damage are the same with and without the mark: %s" % [with])
+	_check(with == without, "health, guard, weight and damage are the same with and without the mark: %s and %s" % [with, without])
 	var hurt := []
 	for claim in [true, false]:
 		var other := _crane()
