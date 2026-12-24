@@ -9,6 +9,7 @@ const Roster := preload("res://src/combat/roster.gd")
 enum Beat { IDLE, WIND, PULSE, OPEN, BREAK }
 const DURATION := {Beat.PULSE: 0.46, Beat.OPEN: 0.56, Beat.BREAK: 0.78}
 const FILL := Color("8cb5c1")
+const MASK_GLOW := 2.4
 # Bundles, curl, vertical spread. The vents, hive, lens and stamp draw different paths.
 const STREAMS := {
 	Roster.REACTOR: Vector3(6.0, 0.20, 1.0),
@@ -19,6 +20,8 @@ const STREAMS := {
 
 var _mat := ShaderMaterial.new()
 var _armour: StandardMaterial3D
+# Armour that brings a mask of its own lights only where the mask lets it. The rest of it stays dark.
+var _masked := false
 var _beat := Beat.IDLE
 var _age := 0.0
 
@@ -49,12 +52,18 @@ func bind_armour(enamel: StandardMaterial3D) -> void:
 		return
 	_armour = enamel
 	_armour.emission_enabled = true
-	_armour.emission_texture = _armour.albedo_texture
+	_masked = _armour.emission_texture != null
+	if not _masked:
+		_armour.emission_texture = _armour.albedo_texture
 	_armour.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
 	_fill(FILL, 0.0)
 
 
 func _fill(color: Color, heat: float) -> void:
+	if _masked:
+		_armour.emission = color
+		_armour.emission_energy_multiplier = FlashGuard.spike(0.0, MASK_GLOW * heat)
+		return
 	_armour.emission = FILL.lerp(color, heat * 0.68)
 	_armour.emission_energy_multiplier = FlashGuard.spike(0.08, lerpf(0.08, 0.84, heat))
 

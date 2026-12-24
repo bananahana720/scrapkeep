@@ -1,0 +1,206 @@
+extends RefCounted
+
+# Riveted iron for a Warden's authored body, chosen by HeroAssets.WARDEN_FINISHES. The shape is the model's own:
+# its vertex paint says what is a cell's rim and what is plate, and this lays iron, bare steel, rust and rivets by it.
+# Only the rims can light, by a mask on the second UV, so an open Warden shows thin lines and not a lit lump.
+
+const Palette := preload("res://src/core/palette.gd")
+
+const NAME := "iron"
+const SLOT := "ancient_enamel"
+const LOOK := "w2_quarry_iron"
+const TILE_M := 3.2
+const WRAP_M := 3.0
+# Linear light. The plate picture they multiply is about half white.
+const PLATE := Color(0.19, 0.17, 0.155)
+const STEEL := Color(0.62, 0.57, 0.52)
+const RUST := Color(0.36, 0.12, 0.045)
+const STRUCK := Color(4.2, 3.7, 3.0)
+const RIVET_M := 0.055
+const RIVET_SIDES := 6
+const PLAIN := Vector2(0.3, 0.45)
+const FACE := 0.6
+const MASK := 64
+# The mask is laid in half its height, so sliding it by the other half never wraps.
+const LOW := 0.02
+const HIGH := 0.48
+
+static var _mask: ImageTexture
+static var _made := {}
+
+
+static func reset_for_tests() -> void:
+	_mask = null
+	_made.clear()
+
+
+static func paint(mat: StandardMaterial3D) -> void:
+	mat.albedo_color = Color.WHITE
+	mat.albedo_texture = load("res://assets/textures/pbr/nb3_%s_albedo.png" % LOOK)
+	mat.normal_enabled = true
+	mat.normal_texture = Palette.look_normal(LOOK)
+	mat.normal_scale = 1.0
+	mat.roughness = 0.85
+	mat.roughness_texture = Palette.look_roughness(LOOK)
+	mat.metallic = 0.45
+	mat.detail_enabled = false
+	mat.uv1_triplanar = false
+	mat.uv1_scale = Vector3.ONE
+	mat.emission_enabled = true
+	mat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	mat.emission_on_uv2 = true
+	# The engine moves the second UV only for a material whose detail lies on it, also with the detail off.
+	mat.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
+	mat.emission_texture = _rim_mask()
+	mat.emission_energy_multiplier = 0.0
+	light_to(mat, 1.0)
+
+
+# The rims burn from the crown down to `share` of the body's height.
+static func light_to(mat: StandardMaterial3D, share: float) -> void:
+	mat.uv2_offset.y = (HIGH - LOW) * clampf(share, 0.0, 1.0) + 0.5 - HIGH
+
+
+# The iron copy of a body mesh, made once. `lit` is whether its rims may light.
+static func mesh_of(source: Mesh, lit: bool) -> Mesh:
+	if not source is ArrayMesh:
+		return source
+	var key := "%s:%d:%s" % [source.resource_path, source.get_instance_id(), lit]
+	if not _made.has(key):
+		_made[key] = _forge(source, lit)
+	return _made[key]
+
+
+static func _rim_mask() -> ImageTexture:
+	if _mask == null:
+		var image := Image.create_empty(MASK, MASK, false, Image.FORMAT_RGB8)
+		for y in MASK:
+			for x in MASK:
+				image.set_pixel(x, y, Color.WHITE if x >= MASK / 2 and y >= MASK / 2 else Color.BLACK)
+		_mask = ImageTexture.create_from_image(image)
+	return _mask
+
+
+static func _forge(source: ArrayMesh, lit: bool) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	out.resource_name = source.resource_name
+	for i in source.get_surface_count():
+		var mat := source.surface_get_material(i)
+		var arrays := source.surface_get_arrays(i)
+		if mat != null and mat.resource_name == SLOT and arrays[Mesh.ARRAY_COLOR] != null:
+			_iron(arrays, lit)
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, source.surface_get_format(i) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+		out.surface_set_name(i, source.surface_get_name(i))
+		out.surface_set_material(i, mat)
+	out.custom_aabb = source.custom_aabb
+	return out
+
+
+static func _iron(arrays: Array, lit: bool) -> void:
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var rims := PackedFloat32Array()
+	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
+	var tangents := PackedFloat32Array()
+	var low := INF
+	var high := -INF
+	for at in points:
+		low = minf(low, at.y)
+		high = maxf(high, at.y)
+	var middle := Vector3(0.0, (low + high) * 0.5, 0.0)
+	var patches := FastNoiseLite.new()
+	patches.seed = 7
+	patches.frequency = 0.55
+	patches.fractal_octaves = 3
+	for v in points.size():
+		var at := points[v]
+		var n := normals[v].normalized()
+		var was := colours[v]
+		var rim := smoothstep(0.55, 0.7, was.r / maxf(was.g, 0.001)) * smoothstep(0.07, 0.12, was.g)
+		rims.append(rim)
+		var share := (at.y - low) / maxf(high - low, 0.01)
+		# Only the face of a rim lights, not the sides of its cell.
+		var outward := n.dot((at - middle).normalized())
+		uv2.append(Vector2(0.9 if lit and rim > 0.5 and outward > FACE else 0.1, lerpf(HIGH, LOW, 1.0 - share)))
+		var side := Vector3.UP.cross(n)
+		if side.length() > 0.35:
+			side = side.normalized()
+			uv.append(Vector2(-atan2(at.z, at.x) * WRAP_M, -at.y) / TILE_M)
+		else:
+			side = Vector3.RIGHT
+			uv.append(Vector2(at.x, at.z) / TILE_M)
+		tangents.append_array([side.x, side.y, side.z, 1.0])
+		# The old paint keeps its depth: what lay in a crease stays dark.
+		var tone := clampf(was.g / 0.09, 0.45, 1.5)
+		var rusty := smoothstep(0.0, 0.35, patches.get_noise_3dv(at)) * lerpf(0.85, 0.35, clampf(n.y * 0.5 + 0.5, 0.0, 1.0))
+		var plate := (PLATE * tone).lerp(RUST * minf(tone, 1.0), rusty)
+		var steel := STEEL.lerp(RUST, smoothstep(0.05, 0.4, patches.get_noise_3dv(at * 1.7 + Vector3.ONE * 40.0)) * 0.8)
+		var here := plate.lerp(steel, rim)
+		here.a = was.a
+		colours[v] = here
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_COLOR] = colours
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	arrays[Mesh.ARRAY_TEX_UV2] = uv2
+	arrays[Mesh.ARRAY_TANGENT] = tangents
+	_rivets(arrays, rims)
+
+
+# One rivet head in the middle of every flat of a cell's rim. A flat is two triangles, and its middle is the middle
+# of the edge they share, their longest.
+static func _rivets(arrays: Array, rims: PackedFloat32Array) -> void:
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var uv2: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+	var tangents: PackedFloat32Array = arrays[Mesh.ARRAY_TANGENT]
+	var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var bones = arrays[Mesh.ARRAY_BONES]
+	var weights = arrays[Mesh.ARRAY_WEIGHTS]
+	var each: int = bones.size() / points.size() if bones != null else 0
+	var known := {}
+	for t in range(0, index.size(), 3):
+		var corner := [index[t], index[t + 1], index[t + 2]]
+		if corner.any(func(v: int) -> bool: return rims[v] < 0.5):
+			continue
+		var from: int = corner[0]
+		var to: int = corner[1]
+		for pair: Array in [[1, 2], [2, 0]]:
+			if points[corner[pair[0]]].distance_squared_to(points[corner[pair[1]]]) > points[from].distance_squared_to(points[to]):
+				from = corner[pair[0]]
+				to = corner[pair[1]]
+		var middle := (points[from] + points[to]) * 0.5
+		var spot := middle.snappedf(0.01)
+		if known.has(spot):
+			continue
+		known[spot] = true
+		var n := (points[corner[2]] - points[corner[0]]).cross(points[corner[1]] - points[corner[0]]).normalized()
+		var across := (points[to] - points[from]).normalized()
+		var first := points.size()
+		for k in RIVET_SIDES + 1:
+			var way := across.rotated(n, TAU * k / RIVET_SIDES) if k < RIVET_SIDES else Vector3.ZERO
+			points.append(middle + way * RIVET_M + n * (RIVET_M * 0.8 if k == RIVET_SIDES else -0.01))
+			normals.append((n + way).normalized())
+			colours.append(PLATE * 2.2)
+			uv.append(PLAIN)
+			uv2.append(Vector2(0.1, 0.1))
+			tangents.append_array([across.x, across.y, across.z, 1.0])
+			for b in each:
+				bones.append(bones[from * each + b])
+				weights.append(weights[from * each + b])
+		for k in RIVET_SIDES:
+			index.append_array([first + RIVET_SIDES, first + (k + 1) % RIVET_SIDES, first + k])
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colours
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	arrays[Mesh.ARRAY_TEX_UV2] = uv2
+	arrays[Mesh.ARRAY_TANGENT] = tangents
+	arrays[Mesh.ARRAY_INDEX] = index
+	arrays[Mesh.ARRAY_BONES] = bones
+	arrays[Mesh.ARRAY_WEIGHTS] = weights
+	for custom in [Mesh.ARRAY_CUSTOM0, Mesh.ARRAY_CUSTOM1, Mesh.ARRAY_CUSTOM2, Mesh.ARRAY_CUSTOM3]:
+		arrays[custom] = null

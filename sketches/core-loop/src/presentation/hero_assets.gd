@@ -21,7 +21,10 @@ const WARDEN_MANTLES := {
 }
 const HordeCover := preload("res://src/combat/horde_cover.gd")
 const PaintKeep := preload("res://src/core/paint_keep.gd")
+const WardenIron := preload("res://src/presentation/warden_iron.gd")
 const WARDEN_ENAMEL := Color("a4b2bc")
+# What an authored body is made of, by where he hangs. Its own enamel without a row.
+const WARDEN_FINISHES := {"headframe": WardenIron.NAME}
 const WARDEN_GLOW := {"meltdown": Color("ff5620"), "brood": Color("39ffc6")}
 const WARDEN_PORCELAIN := {"mind": Color("fff1d0")}
 const WARDEN_BODIES := {
@@ -3248,7 +3251,13 @@ func _dress_warden_body(warden) -> void:
 		"seen": {"charging": false, "pulses": warden.pulses, "staggered": warden.staggered(),
 			"chunks": warden.chunks_left(), "rides": _driver_count(warden, "rides")}}
 	rec.skeleton = body.find_child("Skeleton3D", true, false) as Skeleton3D
+	rec.iron = WARDEN_FINISHES.get(warden.mounting, "") == WardenIron.NAME
+	if rec.iron:
+		for view: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+			view.mesh = WardenIron.mesh_of(view.mesh, view.get_parent() == rec.skeleton)
 	_paint_body(body, rec)
+	if rec.iron:
+		WardenIron.paint(rec.materials.ancient_enamel)
 	if WARDEN_GLOW.has(warden.variant):
 		var vents: StandardMaterial3D = rec.materials.ancient_light
 		vents.albedo_color = WARDEN_GLOW[warden.variant]
@@ -3489,10 +3498,31 @@ func _update_warden_body(rec: Dictionary) -> void:
 		if absf(flash - float(rec.get("last_body_flash", -1.0))) > 0.002 or rec.get("last_body_albedo") != body_col:
 			rec["last_body_flash"] = flash
 			rec["last_body_albedo"] = body_col
-			var rest: Color = WARDEN_PORCELAIN.get(warden.family, WARDEN_ENAMEL)
-			enamel.albedo_color = rest.lerp(body_col, flash)
+			if rec.iron:
+				enamel.albedo_color = Color.WHITE.lerp(WardenIron.STRUCK, FlashGuard.whiten(flash))
+			else:
+				var rest: Color = WARDEN_PORCELAIN.get(warden.family, WARDEN_ENAMEL)
+				enamel.albedo_color = rest.lerp(body_col, flash)
+		if rec.iron:
+			_light_iron(rec, enamel)
 	_drive_body(rec)
 	_hold_body(warden.get_instance_id())
+
+
+# An iron Warden's lamps are pale at rest and turn to the open colour with his guard. The lit rims show the time that
+# is left: they go out from the foot up to the crown.
+func _light_iron(rec: Dictionary, enamel: StandardMaterial3D) -> void:
+	var open: bool = rec.warden.staggered()
+	var left: float = rec.warden.stagger_left()
+	if open != rec.get("iron_open"):
+		rec.iron_open = open
+		rec.iron_open_s = 0.0
+		var lamp := EventKinds.state_color("open") if open else EventKinds.role_color("neutral")
+		rec.materials.ancient_light.albedo_color = lamp
+		rec.materials.ancient_light.emission = lamp
+	if open:
+		rec.iron_open_s = maxf(rec.iron_open_s, left)
+		WardenIron.light_to(enamel, left / maxf(rec.iron_open_s, 0.01))
 
 
 func _drive_body(rec: Dictionary) -> void:
