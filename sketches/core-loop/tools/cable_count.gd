@@ -1,7 +1,7 @@
 extends SceneTree
 
 # Rides every cable of one park with the real ball in the real game and counts which balls the cable takes. Run headless with
-# --fixed-fps equal to --hz: -- --stage=3 --hz=90 [--only=skip_cable] [--parts=around,wants,aside,chain].
+# --fixed-fps equal to --hz: -- --stage=3 --hz=90 [--only=skip_cable,floor_zip] [--parts=around,wants,aside,chain].
 #   around  from every side: the ball starts on the ground 18 m from the hoop, 16 ways round, and is steered at its middle;
 #           once more past it, steered at a point beside the middle. 0 degrees is a ball that rolls the way the cable runs;
 #   wants   lined up behind the hoop: slow to fast, in the middle and to both sides, straight and at 45 degrees. The straight
@@ -9,6 +9,9 @@ extends SceneTree
 #   aside   on the cable: Space, the stick aside, back, for a moment, wobbling, and forward with the camera turned. Told with the
 #           place where the ball rests ten seconds later, and whether the park goes on from there;
 #   chain   from one hoop to the next: rides the first cable to its end and steers for the hoop that is nearest from there.
+# --out=x,y,z;x,y,z rides nothing: from each of these places the ball is pushed 8 ways for 30 s. Told with the seconds until it is where
+# the park goes on, or null, where it ended, and how far it came at most.
+# A cable's row ends with how far the ground lies below the hoop's middle.
 # The last thing in a wants or chain row is how the ball first came past the hoop's plane, null if it never did: metres to the side of
 # the hoop's middle and above it, and degrees off the cable's way, on the level and with the fall in it.
 # The same file runs on a commit from before the change, so that the two counts can be laid side by side.
@@ -35,6 +38,8 @@ const TOUCH_S := 0.2
 const REST_S := 10.0
 const CHAIN_M := 60.0
 const CHAIN_S := 8.0
+const OUT_WAYS := 8
+const OUT_S := 30.0
 
 var _g
 var _hz := 90
@@ -42,6 +47,7 @@ var _stage := 1
 var _only := ""
 var _parts := ["around", "wants", "aside", "chain"]
 var _graph
+var _outs: Array[Vector3] = []
 var _past = null
 
 
@@ -53,6 +59,10 @@ func _initialize() -> void:
 			_stage = int(arg.trim_prefix("--stage="))
 		elif arg.begins_with("--only="):
 			_only = arg.trim_prefix("--only=")
+		elif arg.begins_with("--out="):
+			for place in arg.trim_prefix("--out=").split(";"):
+				var at := place.split_floats(",")
+				_outs.append(Vector3(at[0], at[1], at[2]))
 		elif arg.begins_with("--parts="):
 			_parts = Array(arg.trim_prefix("--parts=").split(","))
 	_run.call_deferred()
@@ -78,11 +88,14 @@ func _run() -> void:
 	_g.run.set_max_hp(99999.0)
 	var park: String = _g.ctx.terrain.map().park["map"]
 	_graph = Activities.shared_graph("res://assets/park/%s/graph.bin" % park)
-	for c: Dictionary in _machines().cables:
+	for at in _outs:
+		await _out(at)
+	for c: Dictionary in _machines().cables if _outs.is_empty() else []:
 		var id := String(c["spec"]["id"])
-		if _only != "" and id != _only:
+		if _only != "" and id not in _only.split(","):
 			continue
-		print("CABLE ", JSON.stringify([park, id, _row(c["from"]), _row(c["to"]), c["spec"]["radius"], rad_to_deg(atan2(_way(c).x, _way(c).z))]))
+		print("CABLE ", JSON.stringify([park, id, _row(c["from"]), _row(c["to"]), c["spec"]["radius"], rad_to_deg(atan2(_way(c).x, _way(c).z)),
+			snappedf(c["from"].y - _g.ctx.terrain.height(c["from"].x, c["from"].z), 0.1)]))
 		if "around" in _parts:
 			await _around(id, c)
 		if "wants" in _parts:
@@ -151,7 +164,7 @@ func _aside(id: String, c: Dictionary) -> void:
 			if off and how != "look":
 				for i in int(REST_S * _hz):
 					await physics_frame
-				rest = [_row(_ball()), _leads_on(_ball()), _g.player.state.grounded]
+				rest = [_row(_ball()), _leads_on(_ball()), _g.player.state.on_floor()]
 			print("ASIDE ", JSON.stringify([id, share, how, "off" if off else "on", snappedf(speed, 0.1), snappedf(kept, 0.1), rest]))
 
 
@@ -208,6 +221,23 @@ func _chain(id: String, c: Dictionary) -> void:
 				if took:
 					arrived = await _rides_out(next)
 			print("CHAIN ", JSON.stringify([id, next["spec"]["id"], speed, lean, boarded, took, arrived, _past]))
+
+
+func _out(at: Vector3) -> void:
+	for part in OUT_WAYS:
+		var way := Vector3.BACK.rotated(Vector3.UP, TAU * part / OUT_WAYS)
+		await _put(at + Vector3.UP * 0.2, Vector3.ZERO)
+		var after = null
+		var most := 0.0
+		for i in int(OUT_S * _hz):
+			_g.camera.snap(way)
+			_g.player.source.hold = {"move": Vector2(0.0, 1.0)}
+			await physics_frame
+			most = maxf(most, _ball().distance_to(at))
+			if _g.player.state.on_floor() and _leads_on(_ball()):
+				after = snappedf(float(i) / _hz, 0.1)
+				break
+		print("OUT ", JSON.stringify([_row(at), 45 * part, after, _row(_ball()), snappedf(most, 0.1)]))
 
 
 # Puts the ball right behind the hoop on its way through.

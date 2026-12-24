@@ -64,9 +64,9 @@ func _run() -> void:
 				_t.check("across the hoop at %.0f degrees, %s" % [turn, at], not _rolls(turn, 0.0, speed), "left alone")
 			for aside: float in [-1.2, 1.2]:
 				_t.check("beside the hoop, %.1f of the rim aside, %s" % [aside, at], not _rolls(0.0, aside, speed), "left alone")
-			for row: Array in [[0.0, 0.0, true], [45.0, 0.0, true], [90.0, 0.0, false], [180.0, 0.0, false], [0.0, 1.2, false], [0.0, -1.2, false]]:
-				var took := _rolls(row[0], 0.0, speed, speed * FALLS, row[1])
-				_t.check("falling, at %.0f degrees, %.1f of the rim above the middle, %s" % [row[0], row[1], at], took == row[2], "taken" if took else "left alone")
+			for fall: Array in [[0.0, 0.0, true], [45.0, 0.0, true], [90.0, 0.0, false], [180.0, 0.0, false], [0.0, 1.2, false], [0.0, -1.2, false]]:
+				var took := _rolls(fall[0], 0.0, speed, speed * FALLS, fall[1])
+				_t.check("falling, at %.0f degrees, %.1f of the rim above the middle, %s" % [fall[0], fall[1], at], took == fall[2], "taken" if took else "left alone")
 		_stands(hz)
 		_starts_at_speed(hz)
 		_hands_on(hz)

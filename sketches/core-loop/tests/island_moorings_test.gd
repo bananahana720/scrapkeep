@@ -595,12 +595,19 @@ func _takes(machines: Contraptions, mouth: Vector3) -> bool:
 	return _ride_from(machines, mouth) != null
 
 
+# Rolls a ball through the hoop of each cable that starts here, the way that cable runs, until one takes it.
 func _ride_from(machines: Contraptions, mouth: Vector3):
-	for k in 8:
-		machines.step(1.0, Vector3(0, 900, 0), Vector3.ZERO, null, false)
-	for row: Dictionary in machines.step(0.01, mouth, Vector3.BACK * 20.0, null, false):
-		if row.kind == "ride":
-			return row.ride
+	for cable: Dictionary in machines.cables:
+		var from: Vector3 = cable["from"]
+		if from.distance_to(mouth) > float(cable["spec"]["radius"]):
+			continue
+		var way := ((cable["to"] as Vector3) - from).slide(Vector3.UP).normalized()
+		for k in 8:
+			machines.step(1.0, Vector3(0, 900, 0), Vector3.ZERO, null, false)
+		for along: float in [-0.1, 0.1]:
+			for row: Dictionary in machines.step(0.01, from + way * along, way * 20.0, null, false):
+				if row.kind == "ride":
+					return row.ride
 	return null
 
 
