@@ -172,25 +172,33 @@ func _rests(body: Node3D, kind: String) -> void:
 	var drawn := _drawn(body, body.slack())
 	var wide := _touching(drawn)
 	t.check("%s does not stand on one corner" % kind, wide > RESTS_M, "it touches the ground over %.2f m" % wide)
-	var soles := _soles(body, drawn)
-	var hangs: float = _heights(soles)[-1]
-	t.check("%s: its raised side is not up in the air" % kind, soles.size() > 3 and hangs < HANGS_M, "%.2f m at the most" % hangs)
+	var hangs := _hangs(body, drawn)
+	t.check("%s: its raised side is not up in the air" % kind, hangs < HANGS_M, "%.2f m at the most" % hangs)
 	if kind == "plated_brute":
 		for i in drawn.size():
 			drawn[i].y += 0.5
 		t.check("a body that hangs in the air is found out", _touching(drawn) < RESTS_M, "%.2f m" % _touching(drawn))
+		var tilt := body.get_node("Tilt") as Node3D
+		var lies := tilt.transform
+		tilt.position.y += 0.5
+		hangs = _hangs(body, _drawn(body, body.slack()))
+		tilt.transform = lies
+		t.check("and so is a side that is up in the air", hangs > HANGS_M, "%.2f m" % hangs)
 
 
-func _soles(body: Node3D, points: PackedVector3Array) -> PackedVector3Array:
+# How much air there is at the most under what it stood on. A point that was a
+# little higher than its soles while it was upright has that much less under it.
+func _hangs(body: Node3D, points: PackedVector3Array) -> float:
 	var into := (body.get_node("Tilt") as Node3D).global_transform.affine_inverse()
 	var lowest := INF
 	for at in points:
 		lowest = minf(lowest, (into * at).y)
-	var out := PackedVector3Array()
+	var most := -INF
 	for at in points:
-		if (into * at).y < lowest + SOLES_M:
-			out.append(at)
-	return out
+		var own := (into * at).y - lowest
+		if own < SOLES_M:
+			most = maxf(most, at.y - float(game.ctx.terrain.height(at.x, at.z)) - own)
+	return most
 
 
 # How far apart the farthest two of its points on the ground are, seen from above.
