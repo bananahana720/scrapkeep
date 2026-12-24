@@ -181,8 +181,9 @@ const MAKE_ROOM := {
 }
 
 
-# `only` names who steps back, `spare` who does not. With `blow_keeps` a hard blow of the ball that already sounds keeps its
-# level too (HARD_BLOW, `keeps_level`). One that starts during the hold keeps its level, unless the row says `late`.
+# `only` names who steps back, `spare` who does not. With `blow_keeps` a hard blow of the ball that already sounds
+# (HARD_BLOW, `keeps_level`) keeps its level too, and so does its answer whenever it comes. One that starts during the
+# hold keeps its level, unless the row says `late`.
 static func room_db(room_for: String, sound: String, warning: bool, sounding := true) -> float:
 	if sound == room_for or not MAKE_ROOM.has(room_for):
 		return 0.0

@@ -154,12 +154,38 @@ func _hurt() -> void:
 	_audio.play("slammed", 0.0, 1.0, "SFX", "smash_crack")
 	_is_hurt(0.1)
 	_t.eq("a hurt that begins after a hard blow leaves it whole and turns the rest down", _turned_down(["ball_blow", "womp", "smash_crack"]), {"smash_crack": step})
+	_answer_after_a_hurt(step)
 	_is_hurt()
 	_hit(HARD - 1.0, 0.0, 0.2)
 	_t.eq("a softer hit steps back too", _turned_down(["ball_blow"]), {"ball_blow": step})
 	_audio.reset_room_for_tests()
 	_audio.set_voices_for_tests(null)
 	player.free()
+
+
+# What breaks under the ball's own blow belongs to the blow.
+func _answer_after_a_hurt(step: float) -> void:
+	var broken := func(sound: String): _audio.play("enemy_killed", 0.0, 1.0, "SFX", sound)
+	_is_hurt()
+	_hit(HARD, 0.0, 0.2)
+	broken.call("kill_crack")
+	_audio.play("slammed", 0.0, 1.0, "SFX", "smash_crack")
+	_audio.clock += float(MixRows.HARD_BLOW["answer_s"])
+	_audio.tend_blow()
+	_t.check("the crack that answers your blow is heard after a hurt", _audio.cue_log.any(func(c): return c[1] == "kill_crack" and c[2] == "now"))
+	_t.eq("it keeps its level, and another effect at the same time steps back", _turned_down(["kill_crack", "smash_crack"]), {"smash_crack": step})
+	_is_hurt()
+	_hit(HARD - 1.0, 0.0, 0.2)
+	broken.call("kill_crack")
+	_t.eq("a crack that answers no hard blow steps back", _turned_down(["kill_crack"]), {"kill_crack": step})
+	_audio.reset_room_for_tests()
+	_audio.play("threat_instant", 0.0, 1.0, "SFX", "threat_whistle")
+	_hit(HARD, 0.0, 0.3)
+	broken.call("kill_crack")
+	_audio.clock += float(MixRows.HARD_BLOW["answer_s"])
+	_audio.tend_blow()
+	_t.eq("under a warning the answer still gives way", _turned_down(["kill_crack"]), {"kill_crack": float(MixRows.MAKE_ROOM["threat_whistle"]["db"])})
+	_audio.reset_room_for_tests()
 
 
 func _is_hurt(after_s := 10.0) -> void:
