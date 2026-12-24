@@ -5,7 +5,11 @@ import not clean: the second import pass crashed (SIGABRT), no stamp written, 49
 Start commit accca08cc2be6d291ac7defe0474e8c4c7a13ea2. No game file changed, nothing repaired.
 The native horde_stepper library did not load (needs GLIBC_2.43), so crowd tests ran the slower script path.
 
-So far: 21 green, 8 red, 0 not run yet.
+Result: 21 green, 8 red, 0 not run yet.
+
+- machine_bodies: exit 124 is the 400 s limit (four tests were running at once). No failing check up to the cut (3 PASS lines). Not run again.
+- ink_outline: its own last line says PASS (74 checks); red only for the SCRIPT ERROR (at res://tests/ink_outline_test.gd:494, in _mounted).
+- The import wrote three untracked .uid files under tests/; they were deleted, not committed.
 
 | group | test | result | exit | seconds |
 |---|---|---|---|---|
