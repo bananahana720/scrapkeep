@@ -32,6 +32,9 @@ const WAITS_S := 7.0
 # The exit line (DamRide.EXIT_LINE_M), metres past the arches, and where a ball turns round before it.
 const LINE_M := 19.0
 const TURNS_M := 4.0
+# How far past either bank the line reaches (DamRide.BESIDE_M), and half the way from one arch to the next.
+const REACH_M := 60.0
+const ARCH_HALF_M := 7.0
 const OUT_S := 45.0
 const SLANT := PI / 5.0
 # A player who pulls against the water does it this long after the card, then lets go and is out this soon.
@@ -306,10 +309,11 @@ func _ride(park: String, start_name: String, arch: int, start: Array, mps: float
 	var out_s := float(ticks) / hz
 	var past: float = (card_at - shown[0].at).dot(way)
 	print("EXIT %s: line %.1f s, card %.1f s at %.0v, %.0f m past the arches, %.1f m/s, out after %.1f s in %s" % [label, line_s, card_s, card_at, past, taken_mps, float(ticks) / hz, game.flow.state_name()])
-	# Back before the arches with no key, or over a bank before the exit line, or over it still steering back: that is the
-	# open park, and from there an arch must be in reach.
+	# Back before the arches with no key, or over a bank before the exit line, or over it still steering back, or further out
+	# than the line reaches: that is the open park, and from there an arch must be in reach.
 	var rel_end: Vector3 = player.shown_position() - (shown[0].at + shown[-1].at) * 0.5
-	var over_bank: bool = not stick in ["forward", "slant"] and absf(rel_end.dot(side)) > PARKS[park].half and (rel_end.dot(way) < LINE_M or stick == "turn")
+	var beside: float = absf(rel_end.dot(side)) - PARKS[park].half
+	var over_bank: bool = not stick in ["forward", "slant"] and beside > 0.0 and (rel_end.dot(way) < LINE_M or stick == "turn" or beside > REACH_M)
 	if game.flow.state == game.flow.GATES and game.run.stage == stage and (over_bank or stick == "letgo" and rel_end.dot(way) < 0.0):
 		var ends: Vector3 = player.shown_position()
 		var back_s: float = await _finds_an_arch(shown, way)
@@ -335,7 +339,13 @@ func _ride(park: String, start_name: String, arch: int, start: Array, mps: float
 		t.check(label + " has its card on the line", past < LINE_M + 2.0, "%.1f m past the arches" % past)
 	elif stick == "back" or turned:
 		t.check(label + " has no card before the line while it steers back", past < 2.0, "%.1f m past the arches" % past)
-		t.check(label + " gets the card it turned back for", cards[0] == goal.part_id, "%s, wanted %s" % [cards[0], goal.part_id])
+		# On its way to the outer arch it may roll through another one first. Then it has that arch's card.
+		var rolled: Dictionary = shown[0]
+		for offer: Dictionary in shown:
+			if absf((offer.at - card_at).dot(side)) < absf((rolled.at - card_at).dot(side)):
+				rolled = offer
+		t.check(label + " gets the card of the arch it rolls through", cards[0] == rolled.part_id and absf((rolled.at - card_at).dot(side)) < ARCH_HALF_M,
+			"%s at %.0v, wanted %s" % [cards[0], card_at, rolled.part_id])
 	elif past > 2.0:
 		var near: Dictionary = shown[0]
 		for offer: Dictionary in shown:
