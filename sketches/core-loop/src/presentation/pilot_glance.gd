@@ -3,6 +3,7 @@ extends SkeletonModifier3D
 
 const PilotLiveliness := preload("res://src/presentation/pilot_liveliness.gd")
 const Reactions := preload("res://src/presentation/pilot_reactions.gd")
+const Motion := preload("res://src/presentation/pilot_motion.gd")
 
 const SHARES := {"spine_02": 0.2, "neck": 0.3, "head": 0.5}
 const REACH := deg_to_rad(120.0)
@@ -114,3 +115,5 @@ func _process_modification() -> void:
 			var axes := skeleton.get_bone_global_rest(bone).basis.get_rotation_quaternion()
 			pose *= axes.inverse() * Quaternion.from_euler(tilt) * axes
 		skeleton.set_bone_pose_rotation(bone, pose)
+	# The peek lifts the chin on top of what the cockpit already does.
+	Motion.hold_head(skeleton)

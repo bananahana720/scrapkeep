@@ -2,7 +2,8 @@ class_name PilotLiveliness
 extends SkeletonModifier3D
 
 
-const SPECIES_PROFILES := preload("res://src/presentation/pilot_motion.gd").SEATS
+const Motion := preload("res://src/presentation/pilot_motion.gd")
+const SPECIES_PROFILES := Motion.SEATS
 const PilotAntics := preload("res://src/presentation/pilot_antics.gd")
 const PilotGearKit := preload("res://src/presentation/pilot_gear_kit.gd")
 const PilotGestures := preload("res://src/presentation/pilot_gestures.gd")
@@ -89,6 +90,8 @@ var _prev_vel := Vector3.ZERO
 var _animator: AnimationPlayer
 var _vault: PilotVault
 var _cable_side := 0.0
+# How firmly each hand holds the yoke, from the pose of the body.
+var _grip := Vector2.ONE
 var _handles: Dictionary[StringName, Dictionary] = {}
 var _controls := {}
 var _control_rest := {}
@@ -727,20 +730,31 @@ func _hold_handle(skel: Skeleton3D) -> void:
 
 func _process_modification() -> void:
 	var skel := get_skeleton()
-	if skel == null or liveliness_weight <= 0.001:
+	if skel == null:
 		return
+	var w := _pose_body(skel)
+	# The clip, the gesture, the tuck and the gun's kick each lift the chin. Only their sum is limited, and always.
+	Motion.hold_head(skel, Motion.CHIN_AS_MADE if liveliness_weight <= 0.001 or is_reduced_motion() else Motion.CHIN)
+	if w > 0.001:
+		_pose_hands_and_tails(skel, w)
+
+
+# Answers how much of the driving layer is on.
+func _pose_body(skel: Skeleton3D) -> float:
+	if liveliness_weight <= 0.001:
+		return 0.0
 	_hold_handle(skel)
 	if is_reduced_motion():
-		return
+		return 0.0
 	var w := liveliness_weight * driving_weight()
-	var grip := Vector2.ONE
+	_grip = Vector2.ONE
 	if _vault != null:
 		var cheering := is_instance_valid(_animator) and _animator.current_animation == "big_cheer"
-		grip = _vault.pose(skel, liveliness_weight if cheering else w, cheering)
+		_grip = _vault.pose(skel, liveliness_weight if cheering else w, cheering)
 		if is_instance_valid(_animator) and _animator.current_animation != PilotReactions.BASES.idle.clip:
 			PilotGestures.pose(skel, _animator, profile(), liveliness_weight, _cable_side)
 	if w <= 0.001:
-		return
+		return 0.0
 	var breath := _breath_signal() * w
 	var sway := sin(_phase * 0.5 + 0.9) * deg_to_rad(1.6) * w
 
@@ -765,15 +779,18 @@ func _process_modification() -> void:
 	_apply_world_axis_rotation(skel, "head", Vector3.UP, head_yaw)
 	_apply_world_axis_rotation(skel, "head", Vector3.RIGHT, head_pitch)
 	_apply_world_axis_rotation(skel, "head", Vector3.BACK, head_roll)
+	return w
 
-	var sh_lift := (breath * deg_to_rad(2.2) + _recoil * 0.35) * w
+
+func _pose_hands_and_tails(skel: Skeleton3D, w: float) -> void:
+	var sh_lift := (_breath_signal() * w * deg_to_rad(2.2) + _recoil * 0.35) * w
 	_apply_world_axis_rotation(skel, "shoulder.L", Vector3.BACK, sh_lift)
 	_apply_world_axis_rotation(skel, "shoulder.R", Vector3.BACK, -sh_lift)
 	var yoke_node = _controls.get("yoke")
 	if yoke_node is Node3D and is_instance_valid(yoke_node) and (yoke_node as Node3D).is_inside_tree():
 		var yxf := (yoke_node as Node3D).global_transform
-		_couple_arm_to_grip(skel, "upper_arm.L", "lower_arm.L", "hand.L", yxf * PilotGearKit.YOKE_GRIP_LOCAL_L, 0.98 * w * grip.x)
-		_couple_arm_to_grip(skel, "upper_arm.R", "lower_arm.R", "hand.R", yxf * PilotGearKit.YOKE_GRIP_LOCAL_R, 0.98 * w * grip.y)
+		_couple_arm_to_grip(skel, "upper_arm.L", "lower_arm.L", "hand.L", yxf * PilotGearKit.YOKE_GRIP_LOCAL_L, 0.98 * w * _grip.x)
+		_couple_arm_to_grip(skel, "upper_arm.R", "lower_arm.R", "hand.R", yxf * PilotGearKit.YOKE_GRIP_LOCAL_R, 0.98 * w * _grip.y)
 	else:
 		_apply_world_axis_rotation(skel, "upper_arm.L", Vector3.RIGHT, (-_recoil * 0.35) * w)
 		_apply_world_axis_rotation(skel, "upper_arm.R", Vector3.RIGHT, (-_recoil * 0.35) * w)

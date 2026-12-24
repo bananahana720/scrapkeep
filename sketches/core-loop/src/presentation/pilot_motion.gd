@@ -195,6 +195,57 @@ static func rotate(skel: Skeleton3D, bone: StringName, angles: Vector3) -> void:
 	skel.set_bone_pose_rotation(index, q * skel.get_bone_pose_rotation(index))
 
 
+# Back and neck may lean as far as they like. The head follows freely up to the first angle, gives way beyond it and never
+# passes the second. At 28 degrees of chin the ears of a level-headed fox would hang below the snout for the play camera,
+# which looks down by 17; a head tilted far to one shoulder and turned aside gets there too.
+const CHIN := Vector2(deg_to_rad(14.0), deg_to_rad(22.0))
+const SHOULDER := Vector2(deg_to_rad(20.0), deg_to_rad(30.0))
+# A clip without any motion added to it stays as it was made, short of that point.
+const CHIN_AS_MADE := Vector2(deg_to_rad(25.0), deg_to_rad(27.0))
+
+
+static func hold_head(skel: Skeleton3D, chin := CHIN) -> void:
+	var index := skel.find_bone(&"head")
+	if index < 0:
+		return
+	var rest := skel.get_bone_global_rest(index).basis.get_rotation_quaternion()
+	var side := _side_look(skel, index, rest)
+	var lean := _lean(skel, index, rest, side)
+	if lean.x <= chin.x and absf(lean.z) <= SHOULDER.x:
+		return
+	var want := Vector3(_give_way(lean.x, chin), 0.0, signf(lean.z) * _give_way(absf(lean.z), SHOULDER))
+	lean = want
+	# A clip that squashes the body skews every turn below it, so the head is read again and set right.
+	for i in 3:
+		var parent := skel.get_bone_global_pose(skel.get_bone_parent(index)).basis.get_rotation_quaternion()
+		skel.set_bone_pose_rotation(index, parent.inverse() * side * Quaternion(lean.normalized(), lean.length()) * rest)
+		var over := _lean(skel, index, rest, side) - want
+		over.y = 0.0
+		if over.length() < 0.01:
+			return
+		lean -= over
+
+
+static func _give_way(angle: float, room: Vector2) -> float:
+	var give := room.y - room.x
+	return angle if angle <= room.x else room.x + give * (1.0 - exp((room.x - angle) / give))
+
+
+# The turn to the side alone. It comes off before the chin is measured, so the chin counts the same wherever the pilot looks.
+static func _side_look(skel: Skeleton3D, head: int, rest: Quaternion) -> Quaternion:
+	var turned := skel.get_bone_global_pose(head).basis.get_rotation_quaternion() * rest.inverse()
+	var side := Quaternion(0.0, turned.y, 0.0, turned.w)
+	return side.normalized() if side.length_squared() > 0.000001 else Quaternion.IDENTITY
+
+
+# What is left of the head's turn: x lifts the chin, z tilts it to a shoulder.
+static func _lean(skel: Skeleton3D, head: int, rest: Quaternion, side: Quaternion) -> Vector3:
+	var tilt := side.inverse() * skel.get_bone_global_pose(head).basis.get_rotation_quaternion() * rest.inverse()
+	if tilt.w < 0.0:
+		tilt = -tilt
+	return tilt.get_axis() * tilt.get_angle()
+
+
 static func rise(skel: Skeleton3D, bone: StringName, height: float) -> void:
 	if absf(height) < 0.001:
 		return
