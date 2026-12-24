@@ -354,7 +354,9 @@ func step(delta: float) -> void:
 	if holds:
 		_first_ms += now - _last_ms
 	_last_ms = now
-	if _enough and not holds or now - _first_ms > (SHORT_LIMIT_MS if _short else LIMIT_MS):
+	# Shown only for as long as the park was not there, it does not keep the run a moment longer. Out of its rest the ball rolls off.
+	var over := _waits.is_valid() and not holds and (_held_s == 0.0 or _enough) and not _must_wait()
+	if over or now - _first_ms > (SHORT_LIMIT_MS if _short else LIMIT_MS):
 		_end()
 
 

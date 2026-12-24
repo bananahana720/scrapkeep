@@ -288,6 +288,18 @@ func _run() -> void:
 		_day.leave()
 		await process_frame
 
+	var there := [false]
+	_calls = 0
+	_day.play(3, _game.flow.classes[0], func(): _calls += 1, false, func() -> bool: return not there[0])
+	_day.set_process(false)
+	while not _day.stands():
+		_day.step(step_s)
+	there[0] = true
+	_day.step(step_s)
+	_t.check("a park that is there before the scene is over is not kept waiting", _calls == 1)
+	_day.leave()
+	await process_frame
+
 	Wishes.bring_home(_game.ctx.profile, "pylon_engineer")
 	var stands = _hub.root.get_node("Wishes")
 	stands.settle()

@@ -10,8 +10,8 @@ extends SceneTree
 #   - it waits six seconds for a Camp that does not come;
 #   - a focus that is lost during the scene pauses the run as soon as there is one;
 #   - where Camp cannot show it, the run starts without it, and a save that had no run before gets the whole one next time;
-#   - on a computer's first start, when the driver still works behind a covered view, the scene is drawn all the same,
-#     and it waits for the driver on a title that goes on moving.
+#   - on a computer's first start nothing but the park is waited for, whatever the driver does: Camp is shown while the
+#     park still loads, if it can be drawn by then, and the run begins as soon as the park is there.
 #
 # PLANT --plant-seen -> [the first run of a save opens with the whole scene]
 
@@ -51,6 +51,14 @@ class SlowCamp extends Node:
 		return minf(0.2 + a_second * (SimClock.msec() - _from) / 1000.0, 1.0 if far_land else 0.92)
 
 
+# A game whose first park is there when the test says so.
+class Loading extends Game:
+	var comes := false
+
+	func first_park() -> Dictionary:
+		return {"state": &"coming", "share": 0.5} if comes else super()
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -69,10 +77,10 @@ func _until(done: Callable, seconds: int) -> bool:
 
 
 # The game's patience with Camp runs on the wall clock, so the scene is asked for with Camp up already.
-func _boot(camp_stands := true) -> void:
+func _boot(camp_stands := true, game: Node = null) -> void:
 	if _game != null:
 		_game.free()
-	_game = Game.new()
+	_game = game if game != null else Game.new()
 	_game.test_mode = true
 	root.add_child(_game)
 	while _game.flow == null or not _game.gameplay_ready():
@@ -177,34 +185,7 @@ func _run() -> void:
 	await _has_patience()
 	await _pauses_when_nobody_looks()
 
-	await _boot()
-	_game.first_draws = FirstDraws.new()
-	_game.add_child(_game.first_draws)
-	_game.cover_park(true)
-	_t.check("first start: the view is covered on the title", root.disable_3d)
-	var driver := Semaphore.new()
-	var compile := WorkerThreadPool.add_task(driver.wait, true)
-	_game.screen_key(KEY_SPACE)
-	await _frames(60)
-	RenderingServer.frame_post_draw.emit()
-	await _frames(60)
-	_t.check("first start: while the driver compiles Play waits on the title", _game.play_pending() and not _playing()
-		and _game.flow.state_name() == "title" and not _in_park())
-	driver.post()
-	await _until(func(): return _shot() == "cup", SCENE_S)
-	WorkerThreadPool.wait_for_task_completion(compile)
-	_t.check("first start: the scene is drawn", _shot() == "cup" and not root.disable_3d and _game.camp_hub.root.visible)
-	await _until(_game.camp_morning.stands, SCENE_S)
-	# In test mode the launch is over within the key, and the first start with it, so the look is taken as the run begins.
-	# A quick player is here before the title's stage, so nothing but the scene covers the view again.
-	var title = _game.presentation.title_stage
-	_game.presentation.title_stage = null
-	var behind := [false]
-	_game.events.run_started.connect(func(_class_id: String): behind[0] = not _playing() and root.disable_3d and _game.first_draws != null)
-	_key(KEY_F)
-	_game.presentation.title_stage = title
-	_t.check("first start: the view is covered again behind it", behind[0])
-	_t.check("first start: and open in the park", _in_park() and not root.disable_3d and _game.first_draws == null)
+	await _first_start_waits_for_the_park_alone()
 
 	await _boot()
 	_game.camp_hub.walking = true
@@ -308,6 +289,56 @@ func _waits_for(a_second: float, far_land := true) -> Array:
 	_game.camp_hub = hub
 	slow.free()
 	return [float(ticks) / Engine.physics_ticks_per_second, scene]
+
+
+# The driver never becomes free in the first half: nobody may wait for it.
+func _first_start_waits_for_the_park_alone() -> void:
+	var driver := Semaphore.new()
+	await _covered(false)
+	var compile := WorkerThreadPool.add_task(driver.wait, true)
+	_t.check("first start: the view is covered on the title", root.disable_3d)
+	_game.screen_key(KEY_SPACE)
+	await _until(_in_park, 2)
+	_t.check("first start: a driver that never becomes free keeps nobody from the run", _in_park() and _runs[0] == 1 and not _playing(), _game.flow.state_name())
+	_t.check("first start: and the park is seen", not root.disable_3d)
+	driver.post()
+	WorkerThreadPool.wait_for_task_completion(compile)
+
+	await _covered(true)
+	compile = WorkerThreadPool.add_task(driver.wait, true)
+	_game.screen_key(KEY_SPACE)
+	await _frames(60)
+	RenderingServer.frame_post_draw.emit()
+	await _frames(60)
+	_t.check("first start: while the park loads and Camp cannot be drawn yet, the title lives on", _game.play_pending() and not _playing()
+		and _game.flow.state_name() == "title" and not _in_park())
+	_game.comes = false
+	await _until(_in_park, 2)
+	_t.check("first start: and once the park is there the run begins without Camp", _in_park() and _runs[0] == 1 and not _playing())
+	driver.post()
+	WorkerThreadPool.wait_for_task_completion(compile)
+
+	await _covered(true)
+	_game.screen_key(KEY_SPACE)
+	await _frames(3)
+	RenderingServer.frame_post_draw.emit()
+	await _until(func(): return _shot() == "cup", SCENE_S)
+	_t.check("first start: Camp is shown when it can be drawn before the park is there", _shot() == "cup" and not root.disable_3d and _game.camp_hub.root.visible)
+	await _until(_game.camp_morning.stands, SCENE_S)
+	_key(KEY_F)
+	await _frames(30)
+	_t.check("first start: a key ends the telling, and the ball waits by the fire", _shot() == "ball" and _runs[0] == 0)
+	_game.comes = false
+	await _until(_in_park, 2)
+	_t.check("first start: the park is there and the run begins", _in_park() and _runs[0] == 1 and not root.disable_3d)
+
+
+func _covered(comes: bool) -> void:
+	await _boot(true, Loading.new())
+	_game.comes = comes
+	_game.first_draws = FirstDraws.new()
+	_game.add_child(_game.first_draws)
+	_game.cover_park(true)
 
 
 func _has_patience() -> void:

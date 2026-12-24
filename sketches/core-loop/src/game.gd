@@ -251,6 +251,8 @@ var camp_hub:
 		if _camp == null:
 			menu_modules()
 		return _camp
+	set(value):
+		_camp = value
 var _menu_step := 0
 var _menu_wait := -1
 var _bg_queue: Array[String] = []
@@ -319,6 +321,8 @@ var _camp_asked := false
 # How far Camp was when the wait for it was first looked at, and since when only its far land is missing.
 var _camp_seen := 0.0
 var _camp_seen_ms := -1
+# Since when everything of the game is there, for the safety net of a first start.
+var _ready_since_ms := -1
 var _camp_all_up_ms := -1
 var _gameplay_bg_queue: Array[String] = []
 var _park_scripts_total := 0
@@ -755,10 +759,13 @@ func _begin_gameplay_bg_load() -> void:
 		if SCENERY_PATHS.has(key):
 			_gameplay_bg_queue.append(SCENERY_PATHS[key])
 	_park_scripts_total = _gameplay_bg_queue.size()
-	if _camp_first():
+	var camp := AppShell.flag_value("--dawn=") if _started_cold else ""
+	if camp == "on":
 		_gameplay_bg_queue.append_array([MENU_PATHS[2], CAMP_MORNING_PATH, CAMP_ANSWERS])
 	for path in GAMEPLAY_BG_PATHS:
 		_gameplay_bg_queue.append(path)
+	if camp == "after":
+		_gameplay_bg_queue.append_array([MENU_PATHS[2], CAMP_MORNING_PATH, CAMP_ANSWERS])
 	# The lantern is the first thing to use these shader and texture sets.
 	for role in ["steel", "enamel", "glass"]:
 		_gameplay_bg_queue.append(preload("res://src/presentation/material_slots.gd").row(role).path)
@@ -2297,7 +2304,7 @@ func pick_pilot(index: int) -> void:
 func _opens_day() -> bool:
 	var asked := AppShell.flag_value("--dawn=")
 	if asked != "":
-		return asked == "on"
+		return asked in ["on", "after"]
 	return force_morning or (_take_live() and not launch_take.force_live and not _started_cold)
 
 
@@ -2307,13 +2314,17 @@ func owe_day() -> void:
 		screens.ui_profile.mark_seen(DAY_OWED)
 
 
-# On a computer's first start Camp goes up as soon as there is ground, before the fights and the title's stage.
-func _camp_first() -> bool:
-	return _started_cold and AppShell.flag_value("--dawn=") == "on"
-
-
+# On a computer's first start Camp goes up while the park loads. --dawn=on: as soon as there is ground, before the
+# fights and the title's stage. --dawn=after: once every script is read, beside the title's stage.
 func _camp_stands_first() -> bool:
-	return _camp_first() and _gameplay_setup_step >= 2 and not _building_module or _camp != null and not _gameplay_ready
+	if _camp != null:
+		return not _gameplay_ready
+	match AppShell.flag_value("--dawn=") if _started_cold else "":
+		"on":
+			return _gameplay_setup_step >= 2 and not _building_module
+		"after":
+			return _gameplay_setup_step >= 4
+	return false
 
 
 func _build_camp_first() -> void:
@@ -2356,10 +2367,10 @@ func run_is_coming() -> bool:
 
 # The day starts in Camp and goes on to the run. Whoever picks a pilot before Camp stands waits for the rest of
 # it, but not for long, and no longer once it is clear that Camp comes too late: then the run starts by itself.
-# A computer's first start takes longer, and the title moves on.
+# On a computer's first start nothing waits for Camp: it is shown while the park still loads, if it can be drawn by
+# then, and the run begins as soon as the park is there.
 func _step_morning() -> void:
 	const PATIENCE_MS := 6000
-	const FIRST_PATIENCE_MS := 20000
 	var index := _pending_pilot
 	var from_title := _pending_on == "title"
 	# Whoever opens a page or goes for a walk meanwhile takes Play back.
@@ -2369,16 +2380,16 @@ func _step_morning() -> void:
 			screens.sync_play_waiting(false, 1.0)
 		return
 	var waited := SimClock.display_msec() - _pending_since_ms
-	var patience := FIRST_PATIENCE_MS if _first_start else PATIENCE_MS
+	var cold := _first_start or first_draws != null
+	var comes := cold and _park_still_comes()
 	var up := false
 	if _camp == null:
 		if _bg_loaded.has(MENU_PATHS[_menu_step]) or _bg_queue.is_empty() and _bg_inflight.is_empty():
 			_menu_step_once()
 	else:
 		up = _raise_camp()
-	# On a first start the title lives on for as long as the driver compiles. Whoever goes dark before gets the rest of it in the dark.
-	var compiles: bool = _first_start and _driver_busy() and first_park().state == &"coming"
-	if (waited <= patience or compiles) and (up or _first_start or _camp_comes_in_time(waited, patience)) and not (up and _driver_knows_camp()):
+	var patient := comes if cold else waited <= PATIENCE_MS and (up or _camp_comes_in_time(waited, PATIENCE_MS))
+	if patient and not (up and _driver_knows_camp()):
 		if not from_title:
 			screens.wait_for_park(index)
 		screens.sync_play_waiting(true, camp_hub.how_built() if _camp != null else 0.0, CAMP_WAIT)
@@ -2386,12 +2397,12 @@ func _step_morning() -> void:
 	_pending_pilot = -1
 	var go := _launch_known.bind(_leave_menu.bind(flow.classes[index].id)) if from_title else _take_off.bind(index)
 	var waits := Callable()
-	if not _gameplay_ready:
+	if comes:
 		var ready_go := go
 		go = func(): _go_when_ready(ready_go)
-		waits = func() -> bool: return first_park().state == &"coming"
-	if not up or not camp_morning.play(camp_morning.days() + 1, flow.classes[index], go, camp_morning.seen(), waits):
-		_boot("dawn_left_out " + _what_camp_lacked(up))
+		waits = _park_still_comes
+	if not up or cold and not comes or not camp_morning.play(camp_morning.days() + 1, flow.classes[index], go, camp_morning.seen(), waits):
+		_boot("dawn_left_out " + ("why=park" if cold and not comes else _what_camp_lacked(up)))
 		screens.sync_play_waiting(false, 1.0)
 		owe_day()
 		go.call()
@@ -2399,8 +2410,19 @@ func _step_morning() -> void:
 		screens.say_starting()
 
 
+# Whether the first park is still on its way. Once everything is loaded, three minutes end it whatever is missing:
+# a safety net for a driver that never becomes free, not a time anybody is meant to wait.
+func _park_still_comes() -> bool:
+	const NET_MS := 180000
+	if first_park().state != &"coming":
+		return false
+	if _gameplay_ready and _ready_since_ms < 0:
+		_ready_since_ms = SimClock.display_msec()
+	return _ready_since_ms < 0 or SimClock.display_msec() - _ready_since_ms <= NET_MS
+
+
 func _go_when_ready(go: Callable) -> void:
-	while first_park().state == &"coming":
+	while _park_still_comes():
 		await get_tree().process_frame
 	_boot("camp_first_goes %s" % first_park().state)
 	_listen_for_progress()
