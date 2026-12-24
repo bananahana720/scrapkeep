@@ -12,12 +12,7 @@ test("a file a sparse checkout leaves out is known; a deleted one is not excused
     git("init", "-q");
     for (const dir of ["models", "src"])
       mkdirSync(path.join(cwd, "game", dir), { recursive: true });
-    for (const file of [
-      "models/a.glb",
-      "models/manifest.json",
-      "src/gone.gd",
-      "src/kept.gd",
-    ])
+    for (const file of ["models/a.glb", "models/manifest.json", "src/gone.gd", "src/kept.gd"])
       writeFileSync(path.join(cwd, "game", file), file);
     git("add", ".");
     git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "files");
@@ -31,10 +26,7 @@ test("a file a sparse checkout leaves out is known; a deleted one is not excused
       "/game/models/**/manifest.json",
     );
     rmSync(path.join(cwd, "game/src/gone.gd"));
-    assert.deepEqual(
-      [...sparseOmitted(path.join(cwd, "game"))],
-      ["models/a.glb"],
-    );
+    assert.deepEqual([...sparseOmitted(path.join(cwd, "game"))], ["models/a.glb"]);
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }

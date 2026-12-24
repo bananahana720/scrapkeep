@@ -21,9 +21,7 @@ export function startSideChecks(directory, relative) {
     if (!result) {
       Atomics.wait(done, 0, 0, LONGEST_WAIT_MS);
       result = receiveMessageOnPort(port1)?.message ?? {
-        error: new Error(
-          `sketch-lint: the second thread gave no answer in ${LONGEST_WAIT_MS} ms`,
-        ),
+        error: new Error(`sketch-lint: the second thread gave no answer in ${LONGEST_WAIT_MS} ms`),
       };
       port1.close();
     }
