@@ -146,6 +146,7 @@ const LOADED_SHARE := 0.7
 # The longest step of the loading took 68 s, measured with four threads on a busy computer.
 const PARK_PATIENCE_MS := 120000
 const PARK_FRAME_MS := 100
+const PARK_FREE_MS := 180000
 const GAMEPLAY_STAGE_LABELS := [
 	"Waking the crew",
 	"Building the park",
@@ -291,6 +292,7 @@ var _gameplay_ready := false
 var _park_share := 0.0
 var _park_loaded := -1.0
 var _park_still_ms := 0
+var _park_free_ms := 0
 var _park_asked_ms := 0
 var _pending_play_action := ""
 var _camp_wanted := false
@@ -367,11 +369,16 @@ func first_park() -> Dictionary:
 	var stands: bool = _gameplay_ready and ctx.terrain.is_ready(1) and _first_ground_ready()
 	var now := SimClock.display_msec()
 	var loaded := gameplay_load_progress()
-	# A frame that stood still for long counts as a short one: nothing could move in it.
-	_park_still_ms = 0 if loaded != _park_loaded or _driver_busy() else _park_still_ms + mini(now - _park_asked_ms, PARK_FRAME_MS)
+	if loaded != _park_loaded or _driver_busy():
+		_park_still_ms = 0
+		_park_free_ms = 0
+	else:
+		# A frame that stood still for long counts as a short one: nothing could move in it.
+		_park_still_ms += mini(now - _park_asked_ms, PARK_FRAME_MS)
+		_park_free_ms += now - _park_asked_ms
 	_park_loaded = loaded
 	_park_asked_ms = now
-	var answer := park_answer(loaded, stands, _first_start, _park_still_ms)
+	var answer := park_answer(loaded, stands, _first_start, park_gives_up(_park_still_ms, _park_free_ms))
 	_park_share = maxf(_park_share, answer.share)
 	answer.share = _park_share
 	return answer
@@ -382,11 +389,16 @@ func _driver_busy() -> bool:
 	return first_draws != null and first_draws.holds_workers()
 
 
-static func park_answer(loaded: float, stands: bool, compiles: bool, still_ms: int) -> Dictionary:
+# With a few frames a second the short frames add up too slowly, so real time ends the waiting too.
+static func park_gives_up(still_ms: int, free_ms: int) -> bool:
+	return still_ms >= PARK_PATIENCE_MS or free_ms >= PARK_FREE_MS
+
+
+static func park_answer(loaded: float, stands: bool, compiles: bool, gives_up: bool) -> Dictionary:
 	if stands and not compiles:
 		return {"state": &"ready", "share": 1.0}
 	var share := minf(loaded, 0.99) * (LOADED_SHARE if compiles else 1.0)
-	return {"state": &"launch_anyway" if stands or still_ms >= PARK_PATIENCE_MS else &"coming", "share": share}
+	return {"state": &"launch_anyway" if stands or gives_up else &"coming", "share": share}
 
 
 func _gameplay_stage_label() -> String:

@@ -144,10 +144,23 @@ func _run() -> void:
 	_take.advance(LaunchTake.SETTLE_MAX_S * 3.0)
 	_t.check("it never lets go while shaders compile", _take.covering() and paused)
 	_take.driver_busy = Callable()
-	_take.advance(LaunchTake.SETTLE_MAX_S + 10.0)
+	_take.advance(LaunchTake.SETTLE_MAX_S * 0.8)
 	_t.check("one frame that stands for long does not use up the patience", _take.covering() and paused)
 	_wait(LaunchTake.SETTLE_MAX_S)
 	_t.check("a scene that never gets ready cannot hold the player for good", _take.phase == LaunchTake.REVEAL and not paused)
+	_take.advance(1.0)
+
+	# The same with three frames a second.
+	_take.play(func(): pass, Callable(), func(): return false)
+	_take.set_process(false)
+	_take.advance(1.0)
+	_take.advance(1.0)
+	_take.observe_draw(4, LaunchTake.COLD_DRAW_US + 1)
+	var held := 0.0
+	while _take.covering() and held < LaunchTake.FREE_MAX_S * 2.0:
+		_take.advance(1.0 / 3.0)
+		held += 1.0 / 3.0
+	_t.check("a slow PC does not hold the player for longer than the real time allowed", held > LaunchTake.SETTLE_MAX_S and held <= LaunchTake.FREE_MAX_S + 1.0, str(held))
 	_take.advance(1.0)
 
 	# Pilot select, live.

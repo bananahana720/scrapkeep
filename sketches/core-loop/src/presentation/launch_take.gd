@@ -31,9 +31,12 @@ const QUIET_DRAWS := 4
 const SETTLE_MAX_S := 120.0
 # Nothing can get ready in a frame that stands still, so a long one counts as a short one.
 const LONGEST_FRAME_S := 0.1
+# With a few frames a second every frame is longer than that. There this much real time with a free driver is the end.
+const FREE_MAX_S := 180.0
 var settling := false
 var driver_busy := Callable()
 var _patience := 0.0
+var _free_s := 0.0
 var _draw_started := 0
 var _draw_total := 0
 var _quiet := 0
@@ -169,6 +172,7 @@ func _begin(on_cover: Callable, wind: Callable, ready_check: Callable, cover_gat
 		_calm_down()
 	_t = 0.0
 	_patience = 0.0
+	_free_s = 0.0
 	_layer.visible = true
 	_set_progress(0.0)
 	phase = WIND if wind_s > 0.0 else COVER
@@ -300,6 +304,7 @@ func advance(delta: float) -> void:
 	_t += delta
 	if not (driver_busy.is_valid() and bool(driver_busy.call())):
 		_patience += minf(delta, LONGEST_FRAME_S)
+		_free_s += delta
 	var vp_size := _layer.get_viewport().get_visible_rect().size if _layer.is_inside_tree() else Vector2(16.0, 9.0)
 	_material.set_shader_parameter("aspect", vp_size.x / maxf(1.0, vp_size.y))
 	if not reduced_motion:
@@ -327,7 +332,7 @@ func advance(delta: float) -> void:
 			if settling:
 				if not drawn:
 					_quiet = 0
-				if _quiet < QUIET_DRAWS and _patience < SETTLE_MAX_S:
+				if _quiet < QUIET_DRAWS and not _gives_up():
 					return
 			if (_t >= HOLD_MIN_S and drawn) or _t >= HOLD_MAX_S:
 				_stop_monitoring()
@@ -342,6 +347,11 @@ func _next(next: int) -> void:
 	phase = next
 	_t = 0.0
 	_patience = 0.0
+	_free_s = 0.0
+
+
+func _gives_up() -> bool:
+	return _patience >= SETTLE_MAX_S or _free_s >= FREE_MAX_S
 
 
 func _cover() -> void:
