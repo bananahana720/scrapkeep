@@ -942,3 +942,50 @@ PASS sketches/core-loop res://tests/parts_pool_movement_test.gd exit=0 1.9s
 PASS sketches/core-loop res://tests/tree_data_test.gd exit=0 2.4s
 PASS sketches/core-loop res://tests/warden_mantle_surface_test.gd exit=0 11.5s
 === end of batch 6 ===
+=== direct run again: 1 names, engine stock ===
+FAIL sketches/core-loop res://tests/bot_skill_bar_test.gd exit=null 136.3s
+failing lines:
+  >> the test was killed at the time limit or by a signal
+  >> ended by signal SIGKILL
+last 40 lines:
+         [2] _flush_flow (res://src/presentation/audio.gd:7021)
+         [3] _process (res://src/presentation/audio.gd:1434)
+[silent] near_miss nofit
+panels: stage 1 has no cell data, rib drops pay 1.0
+[a skipper run's keys never name special_*, line_* or bay_pick] 1800 ticks scanned, outcome '', bad keys [] -> PASS
+[01 _cast(2) on a ready slot sends slot_pick 1 and fire_pressed on one tick, click down] cast true press { "slot_pick": 1, "fire_pressed": true } hold { "fire_held": true } -> PASS
+[02 the router turns the pick and click into special_pressed and keeps it off the weapon] special_pressed true fire_pressed false selected special -> PASS
+[03 a cast that did not commit sends 1 and lets the click up on the release tick] press { "slot_pick": 0 } hold {  } phase '' -> PASS
+[04 the 1 sends the pick home]  -> PASS
+[05 a picked slot gets the click and no second pick (the undo)] press { "fire_pressed": true } -> PASS
+[06 a cooling slot 3 is not cast] state cooling -> PASS
+[07 a held cast picks 3, holds the click for its seconds, then lets it up] held first true, after true, press { "slot_pick": 2, "fire_pressed": true }, hold {  } -> PASS
+[08 the traversal pilot's cast sends the pick alone] press { "slot_pick": 1 } phase 'sent' -> PASS
+[09 the press gate keeps slot_pick's int] press { "slot_pick": 1 } -> PASS
+[10 the click follows the pick by CAST_GAP, outside the gate, one verb] early false press { "fire_pressed": true } press_ticks [1000] gap 9 ticks -> PASS
+[11 slot_pick 0 (slot 1) passes the gate as a press] press { "slot_pick": 0 } -> PASS
+[c1 rapid_laser control: a skipper tick turns held fire into a press] trigger press press { "fire_pressed": true } -> PASS
+[c2 rapid_laser: a traversal drive tick sends no fire_pressed or fire_released] press {  } hold { "fire_held": true, "move": (-0.516351, -0.856377) } -> PASS
+[c3 rapid_laser: the completionist's chain move sends no fire] press {  } hold {  } -> PASS
+[c1 arc_caster control: a skipper tick turns held fire into a press] trigger tap_charge press { "fire_pressed": true } -> PASS
+[c2 arc_caster: a traversal drive tick sends no fire_pressed or fire_released] press {  } hold { "fire_held": true, "move": (-0.563106, -0.826385) } -> PASS
+[c3 arc_caster: the completionist's chain move sends no fire] press {  } hold {  } -> PASS
+[c4 a chain takeoff keeps the slot-3 cast's pick and click on one tick] cast true press { "slot_pick": 2, "fire_pressed": true } hold {  } -> PASS
+[c5 Tally's card press goes out on a chain-move tick, with the held button off] press { "fire_pressed": true } hold {  } -> PASS
+[turning toward a climb keeps moving without a backward Blink]  -> PASS
+[a lined-up climb permits Blink immediately]  -> PASS
+[a spent Blink stays off even with a fresh bot clock]  -> PASS
+[the held trigger approaches without attacking and takes the starter pick]  -> PASS
+[at range the camper brakes and presses primary]  -> PASS
+[a continuous hold never re-presses or drops the brake after knockback]  -> PASS
+[at 60 Hz tap_fire repeats primary attacks on every base weapon without mastery or dodges] pure true counts { "forked_lead": 9, "rapid_laser": 9, "arc_caster": 9, "pylon_turret": 9, "sticky_charge": 4, "claw_sweep": 6, "ledger_reader": 7, "cannon_lane": 4 } low {  } mastery [] tail_drops 0 -> PASS
+[at 90 Hz tap_fire repeats primary attacks on every base weapon without mastery or dodges] pure true counts { "forked_lead": 9, "rapid_laser": 9, "arc_caster": 9, "pylon_turret": 9, "sticky_charge": 4, "claw_sweep": 6, "ledger_reader": 7, "cannon_lane": 4 } low {  } mastery [] tail_drops 0 -> PASS
+[at 120 Hz tap_fire repeats primary attacks on every base weapon without mastery or dodges] pure true counts { "forked_lead": 9, "rapid_laser": 9, "arc_caster": 9, "pylon_turret": 9, "sticky_charge": 4, "claw_sweep": 6, "ledger_reader": 7, "cannon_lane": 4 } low {  } mastery [] tail_drops 0 -> PASS
+[planted: _held_attempt accepts repeated primary and pressure-capped Tally]  -> PASS
+[planted: _held_attempt rejects 0..1 shots, missing starter, cadence mastery and non-primary kit use]  -> PASS
+[the ultimate waits for the winch press]  -> PASS
+[the ultimate leaves the haul intact]  -> PASS
+[12 Q goes at a full meter with ULT_CROWD enemies near, not with one fewer] state ready, short crowd false, press { "ultimate_pressed": true } -> PASS
+[13 while the set piece runs the hands send neither Space nor Q and cast nothing] Q refusal '', phase windup, press {  }, cast false -> PASS
+
+=== end of again ===
