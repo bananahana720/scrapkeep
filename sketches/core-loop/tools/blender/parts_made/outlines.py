@@ -10,6 +10,8 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 FINE, SPAN = 480, 23.4
+# A working limit that says which pairs to look at, not a rule for the player. rivet_plating reaches 0.75 with focus_lens and
+# 0.73 with spare_cell, and strangers who were shown all three named each of them.
 SAME = 0.72
 
 

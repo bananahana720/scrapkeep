@@ -8,7 +8,7 @@
    "loader": "src/build/made_parts.gd",
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
-    "note": "One rivet as thick as an arm, pale with heat, and the air hammer that heads it. This one is drawn on the ball."
+    "note": "One rivet as thick as an arm at welding heat, and the air hammer about to strike it. This one is drawn on the ball."
    }
   },
   {
@@ -19,7 +19,7 @@
    "loader": "src/build/made_parts.gd",
    "provenance": {
     "recipe": "tools/blender/parts_made/parts_made.py",
-    "note": "One rivet as thick as an arm, pale with heat, and the air hammer that heads it. This one is drawn on the road rack, turned finer."
+    "note": "One rivet as thick as an arm at welding heat, and the air hammer about to strike it. This one is drawn on the road rack, turned finer."
    }
   },
   {

@@ -6,7 +6,7 @@ import math
 
 from mathutils import Matrix, Vector
 
-from kit import FACING, GLARE, along, at, circle, cut_corners, turn
+from kit import CLEAN, FACING, GLARE, along, at, circle, cut_corners, turn
 
 
 def forward(x, y, z):
@@ -101,27 +101,30 @@ def double_feed(b):
 
 
 def hot_rivets(b):
-    """One rivet as thick as an arm, pale with heat, and the air hammer that heads it."""
+    """One rivet as thick as an arm at welding heat, and the air hammer about to strike it."""
     foot(b, "iron", 8.6, 7.4)
-    b.box(at(0, 0, 5.6), (22.4, 9.4, 2.0), "green", 0.4)
-    b.box(at(1.6, 0, 7.4), (15.0, 8.4, 1.6), "gunmetal", 0.3)
+    b.box(at(0, 0, 3.8), (22.4, 9.4, 1.6), "green", 0.35)
+    b.box(at(-0.6, 0, 5.3), (17.0, 13.2, 1.4), "gunmetal", 0.3)
+    b.number(at(4.9, -4.5, 6.0), 4.4, 2)
     for sx in (-1, 1):
-        b.box(at(sx * 7.4, 0, 3.0), (2.2, 7.0, 3.4), "iron", 0.3)
-        b.nut(at(sx * 9.4, 0, 6.6), 1.4, 1.3)
-    b.number(forward(0, -7.32, 0.65), 3.4, 2)
-    b.lathe(at(-1.4, 0, 1.6), [(2.7, 0, None, True), (3.1, 0.4), (3.1, 3.0)], "ceramic", b.segs(10, 20))
-    b.lathe(at(-1.4, 0, 8.2), [(4.4, 0, None, GLARE), (5.0, 0.6, None, GLARE), (4.7, 2.2, None, GLARE), (3.5, 3.8, None, GLARE), (1.9, 4.6, None, GLARE), (0, 4.8, None, GLARE)], "ceramic", b.segs(14, 28))
-    lean = along((-1.0, 0, 12.6), (4.6, 0, 22.4))
+        b.nut(at(sx * 9.9, 0, 4.6), 1.3, 1.2)
+    n, x = b.segs(16, 30), -1.6
+    # The plate took the heat: straw next to the rivet, then purple and blue, then its own black.
+    b.lathe(at(x, 0, 6.0), [(6.6, 0), (6.5, 0.06), (5.9, 0.08), (5.2, 0.1), (4.7, 0.11), (4.0, 0.12)], "dark", n, tints=["43474b", "43474b", "3f5f92", "54486a", "b09a62", "e8d596"])
+    b.lathe(at(x, 0, 6.05), [(3.9, 0), (4.5, 0.4), (4.55, 1.0), (4.3, 1.8), (3.7, 2.7), (2.7, 3.5), (1.4, 4.0), (0, 4.15)], "dark", n,
+            tints=["231f1d", "2a2320", "4a3828", "a58f52", "efd478", "fff0b0", "fffbe2", "fffdf2"])
+    lean = along((x + 0.2, 0, 13.0), (4.2, 0, 22.3))
     b.node("Move", lean @ Vector((0, 0, 0)))
-    b.lathe(lean, [(2.4, 0.0, None, True), (2.6, 0.4), (1.7, 1.4), (1.1, 1.7), (1.1, 2.4), (2.6, 2.6, "cream", True), (2.9, 3.0, "cream"), (2.9, 8.2, "cream", True), (2.5, 8.6, "gunmetal"), (2.5, 9.8, "gunmetal", True), (1.8, 10.2)], "steel", b.segs(10, 20))
-    b.tube([lean @ Vector(p) for p in ((1.8, 0, 9.4), (4.8, 0, 9.8), (5.8, 0, 7.4), (4.8, 0, 5.0), (2.4, 0, 4.8))], 0.95, "gunmetal", b.segs(5, 10))
+    b.lathe(lean, [(2.2, 0.0, "steel", True), (2.6, 0.35, "steel"), (2.6, 1.2, "steel", True), (1.5, 1.8, "steel"), (1.3, 2.8, "steel"), (2.8, 3.0, None, True), (3.0, 3.4), (3.0, 7.0, "brass", True),
+                   (3.0, 7.8, "brass"), (2.7, 8.0), (2.7, 9.3, None, True), (1.9, 9.8)], "gunmetal", b.segs(10, 20), tints=["f2ead2", "e2ddcc", "a9aaa6"])
+    b.tube([lean @ Vector(p) for p in ((1.8, 0, 8.8), (5.0, 0, 9.0), (6.0, 0, 6.8), (5.0, 0, 4.8), (2.6, 0, 4.6))], 0.95, "gunmetal", b.segs(5, 10))
     b.node("Body")
-    b.tube([(4.4, 1.6, 20.8), (1.0, 4.6, 21.4), (-6.0, 5.6, 17.0), (-9.4, 5.8, 9.0), (-8.4, 5.4, 1.4)], 0.8, "rubber", b.segs(5, 10))
+    b.tube([(3.8, 1.6, 21.0), (0.6, 4.6, 21.6), (-6.4, 5.6, 17.0), (-9.8, 5.8, 9.0), (-8.6, 5.4, 1.4)], 0.8, "rubber", b.segs(5, 10))
     b.node("Grow1")
-    b.lathe(at(9.2, 3.4, 6.6), [(2.0, 0), (2.0, 9.4, None, True), (0.9, 11.4, "brass"), (0.9, 13.2, "brass", True), (0.6, 13.4)], "blue", b.segs(8, 18))
+    b.lathe(at(9.2, 3.4, 4.6), [(2.0, 0), (2.0, 11.4, None, True), (0.9, 13.4, "brass"), (0.9, 15.2, "brass", True), (0.6, 15.4)], "blue", b.segs(8, 18))
     b.node("Grow2")
-    left = along((-7.6, 0, 9.0), (-9.4, 0, 20.4))
-    b.lathe(left, [(1.7, 0.0, None, True), (1.9, 0.4), (1.1, 1.8), (1.1, 3.4), (2.2, 3.6, "cream"), (2.2, 9.0, "cream", True), (1.7, 9.6)], "steel", b.segs(8, 18))
+    left = along((-7.8, 0, 9.4), (-9.4, 0, 20.4))
+    b.lathe(left, [(1.7, 0.0, "steel", True), (1.9, 0.4, "steel"), (1.1, 1.8, "steel"), (1.1, 3.4, "steel"), (2.2, 3.6), (2.2, 9.0, None, True), (1.7, 9.6)], "gunmetal", b.segs(8, 18))
 
 
 def loose_trigger(b):
@@ -154,7 +157,7 @@ def long_barrel(b):
     ring(b, forward(-1.6, -5.4, 8.0), 3.4, 0.55, "steel", b.segs(12, 22), b.segs(4, 8))
     for k in range(2):
         bar(b, at(-1.6, -5.4, 8.0) @ turn("Y", 90 * k + 45) @ Vector((-3.4, 0, 0)), at(-1.6, -5.4, 8.0) @ turn("Y", 90 * k + 45) @ Vector((3.4, 0, 0)), 0.45, "steel", 4)
-    b.number(at(4.8, -4.2, 1.5), 5.0, 2)
+    b.number(at(3.4, -5.6, 1.5), 4.6, 2)
     for sy in (-1, 1):
         b.plate(at(0, sy * 3.4, 0) @ FACING, [(-6.4, 1.4), (2.4, 1.4), (0.4, 8.8), (-1.6, 10.2), (-3.6, 8.8)], -0.7, 0.7, "iron", 0.25)
     b.lathe(forward(-1.6, 4.6, 8.0), [(1.3, 0), (1.3, 9.2, None, True), (1.0, 9.5)], "brass", b.segs(8, 14))
@@ -173,8 +176,10 @@ def long_barrel(b):
 def load_dividend(b):
     """Cast weights in steps with a lifting eye, as on a weighbridge."""
     foot(b, "iron", 8.6, 7.4)
-    b.number(forward(0, -9.0, 4.0), 6.4, 7)
-    b.number(forward(0, -7.7, 8.4), 4.4, 1)
+    b.box(at(0, -8.2, 3.9), (7.2, 1.9, 3.8), "iron", 0.2)
+    b.number(forward(0, -9.15, 3.9), 6.4, 7)
+    b.box(at(0, -7.0, 8.4), (5.2, 1.8, 2.8), "cream", 0.2)
+    b.number(forward(0, -7.9, 8.4), 4.4, 1)
     n = b.segs(12, 26)
     b.turned(Matrix.Diagonal((1, 0.86, 1, 1)), 10.6, 1.6, 6.2, "iron", n, 0.4)
     b.turned(at(), 7.8, 6.3, 10.4, "cream", n, 0.4)
@@ -294,7 +299,8 @@ def sunforged_core(b):
 def gatling_heart(b):
     """Six barrels in a bundle, pointing up, with the crank at the side."""
     foot(b, "iron", 8.6, 7.4)
-    b.number(forward(0, -6.4, 5.0), 5.0, 7)
+    b.box(at(0, -5.4, 4.8), (6.6, 3.6, 4.0), "green", 0.25)
+    b.number(forward(0, -7.2, 4.8), 5.2, 7)
     b.lathe(at(), [(6.0, 1.5), (6.4, 2.0), (6.4, 7.4, None, True), (5.6, 8.2)], "green", b.segs(12, 24))
     b.node("Move", (0, 0, 8.0))
     for i in range(6):
@@ -337,7 +343,7 @@ def rime_rounds(b):
             start = i
     for k, (a, z, long) in enumerate(((-100, 17.2, 4.4), (-60, 16.6, 3.0), (-130, 13.2, 3.4), (-75, 12.8, 4.2), (-20, 15.6, 3.4), (-95, 9.4, 3.6), (-45, 8.8, 3.0))):
         x, y = mid.x + r * math.cos(math.radians(a)), mid.y + r * math.sin(math.radians(a))
-        b.lathe(along((x, y, z), (x, y, z - long)), [(0.9, 0), (0.5, long * 0.5), (0, long)], "glass", b.segs(5, 8))
+        b.lathe(along((x, y, z), (x, y, z - long)), [(0.9, 0), (0.5, long * 0.5), (0, long)], "glass", b.segs(5, 7))
     b.lathe(at(mid.x, mid.y, 0), [(3.4, 1.5), (3.0, 2.2), (1.6, 2.7), (0, 2.9)], "glass", b.segs(8, 14))
     b.node("Move", (-6.8, 0, 11.0))
     b.lathe(forward(-6.8, -4.4, 11.0), [(1.0, -0.4), (1.0, 1.6), (0.6, 2.2)], "brass", b.segs(6, 12))
@@ -500,8 +506,8 @@ def grip_tread(b):
     b.node("Body")
     b.turned(forward(half, 0, z), 3.8, -4.0, 4.0, "cream", b.segs(10, 20), 0.4)
     b.lathe(forward(half, 4.0, z), [(1.3, 0), (1.3, 8.6, None, True), (0.9, 9.0)], "brass", 6)
-    b.box(at(0, 0, z), (6.0, 6.4, 2.4), "green", 0.3)
-    b.number(forward(0, -6.62, 0.6), 3.6, 0)
+    b.box(at(0, -4.7, z), (12.4, 1.0, 3.0), "green", 0.25)
+    b.number(forward(0, -5.2, z), 5.0, 0)
     b.node("Grow1")
     b.plate(FACING, [(-11.4, 14.0), (11.4, 14.0), (9.0, 16.2), (-9.0, 16.2)], -4.8, 4.8, "green", 0.3)
     b.node("Grow2")
@@ -514,7 +520,7 @@ def vent_baffle(b):
     foot(b, "iron", 7.6, 7.0)
     b.tube([(5.8, -1.4, 6.4), (8.4, -3.4, 8.4), (9.0, -3.8, 11.4)], 0.55, "steel", b.segs(4, 8))
     b.ball(at(9.0, -3.8, 11.8), 1.1, "brass", b.segs(6, 12), b.segs(4, 8))
-    b.number(at(-3.4, -4.4, 1.5), 5.0, 6)
+    b.number(at(-1.4, -5.2, 1.5), 5.0, 6)
 
     def cowl(turned, x, y, size):
         frame = at(x, y, 0) @ turn("Z", turned) @ Matrix.Scale(size, 4)
@@ -538,10 +544,15 @@ def vent_baffle(b):
 def spring_shims(b):
     """A buffer spring under a stack of round plates."""
     foot(b, "iron", 8.6, 7.4)
-    b.number(at(-5.4, -5.4, 1.5), 4.4, 4)
+    b.box(at(0, -6.4, 2.9), (5.8, 2.0, 3.0), "gunmetal", 0.2)
+    b.number(forward(0, -7.4, 2.9), 5.0, 4)
     b.turned(at(), 7.2, 1.5, 2.8, "gunmetal", b.segs(12, 22), 0.25)
     turns, steps = 3.0, b.segs(30, 60)
-    b.tube([(5.4 * math.cos(math.tau * turns * i / steps), 5.4 * math.sin(math.tau * turns * i / steps), 3.6 + 9.6 * i / steps) for i in range(steps + 1)], 1.35, "blue", b.segs(6, 10))
+    start = len(b.bm.verts)
+    b.tube([(5.4 * math.cos(math.tau * turns * i / steps), 5.4 * math.sin(math.tau * turns * i / steps), 3.6 + 9.6 * i / steps) for i in range(steps + 1)], 1.35, "blue", b.segs(6, 10), worn=CLEAN)
+    # Bare on the outside of each turn, where things rub it.
+    for v in list(b.bm.verts)[start:]:
+        v[b.edge] = int(v.co.xy.length > 5.4 + 1.35 * 0.93)
     bar(b, (0, 0, 2.0), (0, 0, 14.0), 1.5, "steel", b.segs(6, 12))
     b.node("Move", (0, 0, 14.4))
     b.turned(at(), 7.6, 14.2, 16.2, "brass", b.segs(12, 24), 0.3)
@@ -558,7 +569,8 @@ def runner_overclock(b):
     foot(b)
     b.tube([(4.6, -2.0, 3.0), (8.4, -4.0, 4.0), (9.6, -4.4, 6.4)], 0.55, "steel", b.segs(4, 8))
     b.ball(at(9.7, -4.4, 6.8), 1.0, "rubber", b.segs(6, 12), b.segs(4, 8))
-    b.number(at(-0.4, -5.6, 1.5), 4.6, 3)
+    b.box(at(0, -5.2, 2.9), (5.6, 2.6, 2.8), "gunmetal", 0.2)
+    b.number(forward(0, -6.5, 2.9), 4.8, 3)
     b.lathe(at(), [(5.4, 1.5), (5.4, 3.6, None, True), (2.6, 5.0), (2.2, 6.0)], "cream", b.segs(10, 20))
     b.node("Move", (0, 0, 6.0))
     b.lathe(at(), [(1.0, 5.0), (1.0, 20.4), (2.0, 20.6, "brass"), (2.0, 22.0, "brass", True), (1.0, 22.8, "brass")], "steel", b.segs(6, 12))
@@ -662,10 +674,14 @@ def arc_coil(b):
     chipped = [(x * (0.94 if i in (3, 4, 11) else 1.0), y * (0.94 if i in (3, 4, 11) else 1.0)) for i, (x, y) in enumerate(cut_corners(2.7, 2.3, 0.5) if not b.fine else circle(2.7, 16))]
     face = forward(0, -4.9, z)
     b.plate(face, [(x * 1.1, y * 1.1) for x, y in (cut_corners(2.7, 2.3, 0.5) if not b.fine else circle(2.7, 16))], 0, 0.35, "iron", 0.1)
-    b.plate(face, chipped, 0.3, 0.6, "cream", 0.1)
-    b.plate(face, [(x * 1.7, y * 1.7) for x, y in ((0.25, 1.0), (-0.62, -0.12), (-0.08, -0.12), (-0.32, -1.0), (0.62, 0.22), (0.06, 0.22), (0.62, 1.0))], 0.55, 0.68, "dark", 0.03)
-    for sx in (-1, 1):
-        b.lathe(face @ at(sx * 2.1, 0, 0.55), [(0.4, 0), (0.3, 0.25)], "steel", b.segs(4, 8))
+
+    def badge():
+        b.plate(face, chipped, 0.3, 0.6, "cream", 0.1)
+        b.plate(face, [(x * 1.7, y * 1.7) for x, y in ((0.25, 1.0), (-0.62, -0.12), (-0.08, -0.12), (-0.32, -1.0), (0.62, 0.22), (0.06, 0.22), (0.62, 1.0))], 0.55, 0.68, "dark", 0.03)
+        for sx in (-1, 1):
+            b.lathe(face @ at(sx * 2.1, 0, 0.55), [(0.4, 0), (0.3, 0.25)], "steel", b.segs(4, 8))
+
+    b.mark("badge", face, chipped, 0.6, badge)
     b.node("Spark", (0, 0, top))
     b.tube([(-1.4, 0, top), (-0.5, 0, top + 0.9), (0.4, 0, top - 0.8), (1.4, 0, top)], 0.32, "glass", 4)
     b.node("Grow1")
@@ -792,8 +808,9 @@ def ram_plow(b):
         outline = [(0.0, 0.2), (sx * 12.2, 1.4), (sx * 12.2, 13.8), (sx * 9.6, 13.0), (0.0, 7.6)]
         b.plate(frame @ FACING, outline, 0.0, 1.6, "cream", 0.4)
         for k in range(3):
-            x = sx * (2.2 + k * 3.4)
-            b.plate(frame @ at(0, -0.12, 0) @ FACING, [(x, 1.4), (x + sx * 1.5, 1.4), (x + sx * 2.9, 7.8 + k * 1.6), (x + sx * 1.4, 7.0 + k * 1.6)], 0.0, 0.3, "dark", 0.05)
+            x = sx * (2.7 + k * 3.0)
+            stripe = [(x, 2.0 + k * 0.2), (x + sx * 1.5, 2.0 + k * 0.2), (x + sx * 2.9, 7.8 + k * 1.6), (x + sx * 1.4, 7.0 + k * 1.6)]
+            b.mark("stripe", frame @ forward(0, 0, 0), stripe, 0.12, lambda: b.plate(frame @ at(0, -0.12, 0) @ FACING, stripe, 0.0, 0.3, "dark", 0.05))
         b.box(at(sx * 5.0, 0.4, 5.0), (1.6, 9.0, 2.0), "iron", 0.3)
     b.lathe(at(0, -8.0, 0), [(1.4, 0.0), (1.4, 8.6, None, True), (0.8, 9.4)], "steel", b.segs(6, 12))
     b.node("Move", (0, 3.0, 5.0))
@@ -812,7 +829,9 @@ def spare_cell(b):
     for y in (-5.4, 5.4):
         b.box(at(0, y, 7.0), (13.4, 0.6, 7.6), "cream", 0.15)
         for k in range(3):
-            b.box(at(-4.2 + k * 4.2, y * 1.05, 7.0), (1.2, 0.6, 5.4), "gunmetal", 0.1)
+            bar_at = at(-4.2 + k * 4.2, y * 1.05, 7.0)
+            face = forward(-4.2 + k * 4.2, 0, 7.0) if y < 0 else turn("Z", 180) @ forward(4.2 - k * 4.2, 0, 7.0)
+            b.mark("stripe", face @ at(0, 0, 5.7), [(-0.6, -2.7), (0.6, -2.7), (0.6, 2.7), (-0.6, 2.7)], 0.27, lambda: b.box(bar_at, (1.2, 0.6, 5.4), "gunmetal", 0.1))
     b.box(at(0, 0, 13.9), (18.6, 11.4, 1.4), "gunmetal", 0.3)
     b.tube([(-6.0, -1.6, 17.0), (-7.6, -5.0, 17.4), (-10.2, -6.2, 13.0), (-10.0, -6.4, 5.0), (-8.0, -6.2, 2.0)], 0.7, "rubber", b.segs(5, 10))
     for sx in (-1, 1):

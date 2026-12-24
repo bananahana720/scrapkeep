@@ -27,6 +27,7 @@ WIDE, HIGH, DEEP, CLAMP = 0.3705, 0.3705, 0.301, -0.022
 def make(name, fine, shaded=True):
     body = kit.Body(fine)
     PARTS[name](body)
+    broken = body.broken_marks()
     made = body.finish(UNIT, shaded, fine)
     count, low, high = {}, [9.0] * 3, [-9.0] * 3
     for node, obj in made.items():
@@ -39,7 +40,7 @@ def make(name, fine, shaded=True):
     grown = max([n for node, n in count.items() if node.startswith("Grow")] or [0])
     faults = [word for word, bad in (
         ("TRIANGLES", new > (RACK_TRIS if fine else BALL_TRIS)), ("GROWTH TRIANGLES", grown > GROW_TRIS), ("WIDE", max(-low[0], high[0]) > WIDE / 2),
-        ("HIGH", high[2] > HIGH), ("DEEP", max(-low[1], high[1]) > DEEP / 2), ("CLAMP", low[2] < CLAMP)) if bad]
+        ("HIGH", high[2] > HIGH), ("DEEP", max(-low[1], high[1]) > DEEP / 2), ("CLAMP", low[2] < CLAMP)) if bad] + broken
     print("MADE %-17s %s %4d triangles, growth %3d, x %.3f..%.3f y %.3f..%.3f z %.3f..%.3f %s" % (
         name, "rack" if fine else "ball", new, grown, low[0], high[0], low[1], high[1], low[2], high[2], "FAULT " + ", ".join(faults) if faults else ""))
     return made
