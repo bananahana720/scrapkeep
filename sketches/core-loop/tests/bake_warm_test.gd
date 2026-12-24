@@ -10,6 +10,7 @@ const T := preload("res://tests/support/t.gd")
 const Accretion := preload("res://src/build/accretion.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
 const BakeWarm := preload("res://src/presentation/bake_warm.gd")
+const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const Beacon := preload("res://src/core/beacon.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
@@ -314,6 +315,8 @@ func _check_stage_extras(warmer: BakeWarm) -> void:
 		tags.has("threat_env") and tags.has("stage_props") and tags.has("wave_holds")
 		and tags.has("wave_mats") and tags.has("wave_fx")
 		and tags.any(func(tag): return tag.begins_with("w50_prop:")))
+	t.check("every weapon's dressed pod is drawn ahead of the park's effects",
+		ActiveDefs.ROWS.keys().all(func(id: String): return tags.has("active:" + id)))
 	t.check("the dam prepares shared combat views and the reactor without Brindle or swarm",
 		tags.has("combat_group:enemy_status") and tags.has("combat_group:fx_horde") and tags.has("combat_group:fx_steam")
 		and tags.has("combat_group:misc_reactor_sheet") and not tags.has("combat_group:brindle_status")

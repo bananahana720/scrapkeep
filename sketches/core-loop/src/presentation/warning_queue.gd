@@ -61,6 +61,17 @@ func open(sound: String, from: Vector3, one: Dictionary, now: float, under := fa
 	return voice
 
 
+# This attack has struck or was broken off. Returns the voice that has no attack left to speak for, or an empty one.
+func leave(one: Dictionary) -> Dictionary:
+	for voice in _voices:
+		var attacks: Array = voice["attacks"]
+		for i in attacks.size():
+			if is_same(attacks[i], one):
+				attacks.remove_at(i)
+				return voice if attacks.is_empty() else {}
+	return {}
+
+
 func close(voice: Dictionary) -> void:
 	_voices.erase(voice)
 

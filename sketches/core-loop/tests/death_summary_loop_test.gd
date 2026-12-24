@@ -36,6 +36,9 @@ const WORLD_ONE := [["chaser", ""], ["lobber", ""], ["miniboss", "E03"], ["minib
 	["plated_brute", ""], ["dispatcher", ""], ["boom_tender", ""], ["rogue_crane", "E34"], ["rogue_crane", "E35"],
 	["warden", ""], ["warden_counter", ""], ["silt_boil", ""], ["brindle_charge", ""], ["brindle_slag", ""]]
 
+const WAKING_PAGE := {"waking_bite": "Scrapped by the Waking's bite.", "waking_fall": "Scrapped by the Waking's falling slab.",
+	"waking_broom": "Scrapped by the Waking's broom."}
+
 var _t := T.new("death_summary_loop_test")
 var _game
 var _quits := 0
@@ -101,7 +104,7 @@ func _rules() -> void:
 	_t.check("every line fits one row, ends on a stop and never shouts", bad.is_empty(), " | ".join(bad))
 	var keyless := PackedStringArray()
 	for key in DeathTips.ROWS:
-		if not EventKinds.has_attack(key) and not (key in ["warden", "warden_caisson", "warden_pulse", "warden_counter", "silt_boil", "plated_brute", "brindle_crate", "lightning"]):
+		if not EventKinds.has_attack(key) and not (key in ["warden", "warden_caisson", "warden_pulse", "warden_counter", "silt_boil", "plated_brute", "brindle_crate", "lightning", "waking_bite", "waking_fall", "waking_broom"]):
 			keyless.append(key)
 	_t.check("every row keys an attack row or a named source", keyless.is_empty(), ", ".join(keyless))
 	_t.eq("a death under a crate names who threw it", DeathCause.line("brindle_crate"), "Scrapped by Brindle's crate.")
@@ -238,6 +241,17 @@ func _tag_on_summary() -> void:
 	_t.check("a death with no crew note carries no Foreman memo", _game.flow.state_name() == "summary" and _game.flow.death_tip == ""
 			and _game.screens.body_text().contains(_game.flow.death_cause) and not _game.screens.body_text().contains("The Foreman: "),
 		"%s | cause '%s' | %s" % [_game.flow.state_name(), _game.flow.death_cause, _game.screens.body_text()])
+	# The page names the blow the pilot fell to and says how to answer it.
+	# --plant-nameless-blow lets another hit land in its place.
+	var read := {}
+	for source in WAKING_PAGE:
+		_game.flow.new_run()
+		await _frames(5)
+		_game.run.damage(9999.0, "pocket_veil" if T.plant_active("--plant-nameless-blow") else source)
+		await _frames(3)
+		var page: PackedStringArray = _game.screens.body_text().split("\n")
+		read[source] = page[1] if page.size() > 1 and page.has("Next shift: " + DeathTips.ROWS[source]) else " | ".join(page)
+	_t.eq("the page after a death to the Waking names each blow, with its own note", read, WAKING_PAGE)
 	await _stripped_by_the_fight()
 	await _die_to_the_boss()
 	_game.flow.new_run()
