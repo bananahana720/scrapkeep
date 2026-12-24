@@ -63,11 +63,20 @@ func _boot() -> void:
 			hurt.append(source))
 
 
+# A ball that lay still counts as lying until it has really rolled off.
+func _gets_going() -> void:
+	for tick in 3 * Engine.physics_ticks_per_second:
+		if not LandingBook.slow():
+			return
+		_roll_on()
+		await physics_frame
+
+
 # In a circle about the start, so it stays in reach of the machine and on the floor.
 func _roll_on(speed := SPEED) -> void:
 	var out: Vector3 = game.player.ball_position() - Vector3(START.x, 0.0, START.y)
 	out.y = 0.0
-	out = out.normalized()
+	out = Vector3.RIGHT if out.is_zero_approx() else out.normalized()
 	var way := out.cross(Vector3.UP)
 	var off: float = Vector2(game.player.ball_position().x - START.x, game.player.ball_position().z - START.y).length() - ROUND
 	game.player.set_velocity_now((way - out * clampf(off * 0.3, -0.6, 0.6)).normalized() * speed)
@@ -195,7 +204,8 @@ func _crawls(hz: int, turns: bool) -> void:
 			break
 	t.check("%s: a ball in the air gets the throw at its line first" % label, first_aim == "line" and cutter.throws == 1 and cutter.follow_up_due,
 		"aim %s, line throws %d" % [first_aim, cutter.throws])
-	game.player.reset_to(game.ctx.terrain.drop_point(START.x - 7.0, START.y, 1.05))
+	await _gets_going()
+	game.player.reset_to(game.ctx.terrain.drop_point(START.x - 7.0, START.y, 1.05), Vector3.RIGHT * CRAWL)
 	for tick in hz / 4:
 		game.player.set_velocity_now(Vector3.RIGHT * CRAWL)
 		await physics_frame
@@ -228,13 +238,15 @@ func _crawls(hz: int, turns: bool) -> void:
 	t.check("%s: the ring comes down on it" % label, cutter.ground_throws == 1 and cutter.landing_hits == 1 and hurt == ["line_cutter"], facts)
 	if plant:
 		cutter.follow_up_due = true
+	await _gets_going()
 	cutter.prime_attack()
-	var again := false
+	var again := ""
 	for tick in 3 * hz:
 		_roll_on(CRAWL)
 		await physics_frame
-		again = again or cutter.phase != cutter.Phase.ROAM
-	t.check("%s: and not once more" % label, not again, "slow %s, %.1f m/s" % [LandingBook.slow(), game.player.planar_velocity().length()])
+		if again == "" and cutter.phase != cutter.Phase.ROAM:
+			again = "after %d ticks, ball on the floor %s, idle %s, another one due %s, aim %s" % [tick, game.player.state.on_floor(), LandingBook.slow_for(0.5), cutter.follow_up_due, cutter.aim]
+	t.check("%s: and not once more" % label, again == "", again)
 
 
 # The ball hangs on its line in the middle of the lane, or is out of it from before the ring comes until it has gone by.

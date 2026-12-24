@@ -1,6 +1,5 @@
 extends SceneTree
 
-const Coat := preload("res://src/combat/salvage_cast.gd")
 const HordeSkin := preload("res://src/combat/horde_skin.gd")
 const Cover := preload("res://src/combat/horde_cover.gd")
 const Game := preload("res://src/game.gd")
@@ -119,17 +118,13 @@ func _roster() -> void:
 	_t.check("Every other rig hands off to one distance batch", missing.is_empty(), str(missing))
 	var baked := {}
 	var bland := []
-	var enamel := {}
-	var lobber: Mesh
+	var shells := {}
 	for batch in _game.find_children("HordeFarProxy*", "MultiMeshInstance3D", true, false):
 		var mm: MultiMesh = batch.multimesh
 		var shell := mm.mesh
 		var name := shell.resource_name
 		var paint: PackedColorArray = shell.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
-		if name == "plated_brute":
-			enamel[name] = paint
-		elif name == "lobber":
-			lobber = shell
+		shells[name] = shell
 		var varied := false
 		for color in paint:
 			if color != paint[0]:
@@ -141,8 +136,8 @@ func _roster() -> void:
 	_t.check("The foreground opens around the ball and returns behind it", blocked.is_empty(), str(blocked))
 	_t.check("The three worlds keep their own painted silhouettes", baked == silhouettes and bland.is_empty(), str(bland))
 
-	_t.check("The distant lobber keeps its lamp, its cream bucket and its stones", _is_made_of(lobber, [[8, 0], [0, 3], [12, -1]]))
-	_t.check("The distant boar keeps the eyes in its mask", _has_dye(enamel.get("plated_brute", PackedColorArray()), Coat.GLASS))
+	_t.check("The distant lobber keeps its lamp, its cream bucket and its stones", _is_made_of(shells.get("lobber"), [[8, 0], [0, 3], [12, -1]]))
+	_t.check("The distant boar keeps the eyes in its mask", _is_made_of(shells.get("plated_brute"), [[8, 0]]))
 
 
 func _carries_hit(body: Enemy, leader: bool) -> bool:
@@ -184,22 +179,6 @@ func _is_made_of(shell: Mesh, wanted: Array) -> bool:
 		found[[int(at.x * 16.0), int(at.y * 16.0)]] = true
 		found[[int(at.x * 16.0), -1]] = true
 	return wanted.all(func(row): return found.has(row))
-
-
-func _has_dye(paint: PackedColorArray, finish: int) -> bool:
-	var row: Dictionary = Coat.FINISHES[finish]
-	var sample: Color = row.dye.srgb_to_linear()
-	if finish == Coat.IRON:
-		# Enamel varies across a bevel. Look for the cold steel in shadow.
-		for color in paint:
-			if color.r < 0.12 and color.b > color.r * 1.7 and color.g > color.r:
-				return true
-		return false
-	var expected := (sample * float(row.get("gain", 1.0))).clamp()
-	for color in paint:
-		if Vector3(color.r - expected.r, color.g - expected.g, color.b - expected.b).length_squared() <= 0.0004:
-			return true
-	return false
 
 
 func _tools() -> void:
