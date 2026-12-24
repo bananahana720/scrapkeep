@@ -436,7 +436,6 @@ static func water_ground(world, point: Vector2) -> float:
 static func cave_roof(heights: PackedFloat32Array, holes: PackedByteArray, site: Dictionary, owner: Node, look: Material, depth_m: float) -> Dictionary:
 	var surface := Surface.new()
 	var retained := {}
-	var normals := PackedVector3Array()
 	var half := ParkMap.footprint_half_extents(site).length() + ParkTerrain.STEP
 	var centre := Vector2(float(site.at[0]), float(site.at[1]))
 	var low := Vector2i((centre - Vector2.ONE * half + Vector2.ONE * ParkTerrain.HALF) / ParkTerrain.STEP)
@@ -454,33 +453,121 @@ static func cave_roof(heights: PackedFloat32Array, holes: PackedByteArray, site:
 			surface.cells[Vector2i(floori(at.x / ParkTerrain.STEP), floori(at.y / ParkTerrain.STEP))] = [surface.vertices.size(), surface.vertices.size() + 3]
 			for face in [[a, b, c], [b, d, c]]:
 				surface.vertices.append_array(PackedVector3Array(face))
-				for corner: Vector3 in face:
-					normals.append(_grid_normal(heights, corner))
 			for delta in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN, Vector2i(-1, -1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(1, 1)]:
 				var cell: Vector2i = Vector2i(i, j) + delta
 				if cell.x < 0 or cell.y < 0 or cell.x >= ParkTerrain.CELLS or cell.y >= ParkTerrain.CELLS:
 					continue
 				if holes[cell.y * ParkTerrain.CELLS + cell.x] == 0:
 					retained[cell] = true
-	var roof := roof_body(owner, mesh_surface(surface, normals), look, false)
+	# The cells and their corners are wanted at once. All that is drawn or solid may follow, a piece at a time.
+	var bare := StaticBody3D.new()
+	var view := MeshInstance3D.new()
+	view.material_override = look
+	bare.add_child(view)
+	var roof := {"body": bare, "baseline": surface, "surface": surface}
+	var steps: Array[Callable] = [func() -> void:
+		var normals := PackedVector3Array()
+		for corner: Vector3 in surface.vertices:
+			normals.append(_grid_normal(heights, corner))
+		view.mesh = mesh_surface(surface, normals).mesh]
 	for k in range(0, surface.vertices.size(), 6):
-		roof.body.add_child(_roof_cell_collider(surface.vertices.slice(k, k + 6)))
+		steps.append(func() -> void: bare.add_child(_roof_cell_collider(surface.vertices.slice(k, k + 6))))
 	var rim := PackedVector3Array()
 	for cell: Vector2i in retained:
-		var at := Vector2(cell) * ParkTerrain.STEP - Vector2.ONE * ParkTerrain.HALF
-		var k := cell.y * ParkTerrain.SIDE + cell.x
-		var a := Vector3(at.x, heights[k], at.y)
-		var b := Vector3(at.x + ParkTerrain.STEP, heights[k + 1], at.y)
-		var c := Vector3(at.x, heights[k + ParkTerrain.SIDE], at.y + ParkTerrain.STEP)
-		var d := Vector3(b.x, heights[k + ParkTerrain.SIDE + 1], c.z)
-		var collider := _roof_cell_collider(PackedVector3Array([a, b, c, b, d, c]))
-		collider.set_meta("retained", true)
-		roof.body.add_child(collider)
-		rim.append_array([a, b, c, b, d, c])
-	roof.body.add_child(_roof_rim(heights, rim, surface.vertices, look))
-	roof["sides"] = CaveSides.build(surface, heights, depth_m, look)
-	roof.body.add_child(roof.sides)
+		steps.append(func() -> void:
+			var at := Vector2(cell) * ParkTerrain.STEP - Vector2.ONE * ParkTerrain.HALF
+			var k := cell.y * ParkTerrain.SIDE + cell.x
+			var a := Vector3(at.x, heights[k], at.y)
+			var b := Vector3(at.x + ParkTerrain.STEP, heights[k + 1], at.y)
+			var c := Vector3(at.x, heights[k + ParkTerrain.SIDE], at.y + ParkTerrain.STEP)
+			var d := Vector3(b.x, heights[k + ParkTerrain.SIDE + 1], c.z)
+			var collider := _roof_cell_collider(PackedVector3Array([a, b, c, b, d, c]))
+			collider.set_meta("retained", true)
+			bare.add_child(collider)
+			rim.append_array([a, b, c, b, d, c]))
+	steps.append(func() -> void: bare.add_child(_roof_rim(heights, rim, surface.vertices, look)))
+	var sides := CaveSides.begin(surface, heights, depth_m, look)
+	for cell: Vector2i in sides.cells:
+		steps.append(func() -> void: sides.side.call(cell))
+	steps.append(func() -> void:
+		roof["sides"] = sides.body.call()
+		bare.add_child(roof.sides))
+	# Into the tree last: a body that stands in it is built anew for every shape it is given.
+	steps.append(func() -> void: owner.add_child(bare))
+	roof["steps"] = RoofSteps.run(owner, steps, bare)
 	return roof
+
+
+## Does one piece of a roof that is not finished yet, and says whether more are left. From the first call on, the
+## caller sets the pace; the roof still finishes by itself the moment its stage is shown.
+static func roof_step(roof: Dictionary) -> bool:
+	var steps: Variant = roof.get("steps")
+	return is_instance_valid(steps) and steps.one()
+
+
+## The whole roof now, for whoever needs it solid and drawn at once.
+static func roof_finish(roof: Dictionary) -> void:
+	var steps: Variant = roof.get("steps")
+	if is_instance_valid(steps):
+		steps.finish()
+
+
+# What is left of a roof for a stage that is not shown yet: a little each frame, and all of it the moment it is shown.
+class RoofSteps extends Node3D:
+	const FRAME_USEC := 1500
+	var steps: Array[Callable] = []
+	var next := 0
+
+	var body: Node
+
+	static func run(owner: Node, work: Array[Callable], roof_body: Node) -> RoofSteps:
+		var node := RoofSteps.new()
+		node.body = roof_body
+		node.name = "RoofSteps"
+		node.steps = work
+		node.process_mode = Node.PROCESS_MODE_ALWAYS
+		var seen := not (owner is Node3D and owner.is_inside_tree()) or (owner as Node3D).is_visible_in_tree()
+		owner.add_child(node)
+		if seen:
+			node.finish()
+		return node
+
+	func one() -> bool:
+		set_process(false)
+		if next < steps.size():
+			_step()
+		if next < steps.size():
+			return true
+		_done()
+		return false
+
+	func _notification(what: int) -> void:
+		# A stage let go before its roof was done: the body never reached the tree, so nothing else frees it.
+		if what == NOTIFICATION_PREDELETE and is_instance_valid(body) and body.get_parent() == null:
+			body.free()
+		if what == NOTIFICATION_VISIBILITY_CHANGED and is_inside_tree() and is_visible_in_tree():
+			finish()
+
+	func _process(_delta: float) -> void:
+		var until := Time.get_ticks_usec() + FRAME_USEC
+		while next < steps.size() and Time.get_ticks_usec() < until:
+			_step()
+		if next >= steps.size():
+			_done()
+
+	func finish() -> void:
+		while next < steps.size():
+			_step()
+		_done()
+
+	func _step() -> void:
+		steps[next].call()
+		next += 1
+
+	func _done() -> void:
+		steps.clear()
+		set_process(false)
+		queue_free()
 
 
 # The drawn ground ends up to two metres short of a hole, wherever one corner of its mesh lies in it. The ring round the
