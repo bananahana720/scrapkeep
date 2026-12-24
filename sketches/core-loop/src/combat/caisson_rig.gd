@@ -19,6 +19,8 @@ const DANGER := 8.0
 const WARM := Color(1.0, 0.52, 0.12)
 const LINE_M := 6.0
 const LINE_SLACK_M := 1.5
+# What clear_view() hid is given back when nobody has asked for it this long, however the fight ended.
+const UNASKED_S := 0.1
 # Warm lamps round the plate say "here" for as long as it waits to be knocked.
 const PLATE_LAMPS := 8
 const PLATE_RING := 9.6
@@ -66,6 +68,9 @@ var full := 0.0
 var _seen_through := {}
 var dark := -1.0
 var falls := []
+# The layers of each part that clear_view() hides now, by its id, and since when nobody has asked.
+var _cleared: Dictionary[int, int] = {}
+var _unasked := 0.0
 var _box := BoxMesh.new()
 var _glow: StandardMaterial3D
 var _iron: StandardMaterial3D
@@ -477,6 +482,9 @@ func drain(left: int) -> void:
 # The last break: every light that was on goes out, one after another, tube by tube and then
 # down the line of lamps, and the seventh stays. It runs on its own, the fight being over.
 func _process(delta: float) -> void:
+	_unasked += delta
+	if _unasked > UNASKED_S:
+		leave_view()
 	if dark < 0.0:
 		return
 	dark += delta
@@ -502,6 +510,7 @@ func _process(delta: float) -> void:
 # from the lens to the ball is not drawn, and comes back once it is well clear of it. Only its layers
 # change, so whatever the Warden itself shows or hides stays its own.
 func clear_view(body: Node3D, ball: Vector3) -> void:
+	_unasked = 0.0
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return
@@ -509,16 +518,34 @@ func clear_view(body: Node3D, ball: Vector3) -> void:
 	# The reach around the line ends at the ball, so what stands behind the ball stays whole.
 	var end := ball.move_toward(lens, LINE_M)
 	for part: GeometryInstance3D in body.find_children("*", "GeometryInstance3D", true, false):
-		var gone := part.has_meta("clear_layers")
+		var id := part.get_instance_id()
+		var gone := _cleared.has(id)
 		var reach := LINE_M + (LINE_SLACK_M if gone else 0.0)
 		var box := (part.global_transform * part.get_aabb()).grow(reach)
 		var hides := box.has_point(lens) or box.intersects_segment(lens, end) != null
 		if hides and not gone:
-			part.set_meta("clear_layers", part.layers)
+			_cleared[id] = part.layers
 			part.layers = 0
 		elif gone and not hides:
-			part.layers = part.get_meta("clear_layers")
-			part.remove_meta("clear_layers")
+			_give_back(id)
+
+
+# He is beaten, left or set aside: all that clear_view() hid is drawn again.
+func leave_view() -> void:
+	for id: int in _cleared.keys():
+		_give_back(id)
+
+
+func _give_back(id: int) -> void:
+	var part := instance_from_id(id) as GeometryInstance3D if is_instance_id_valid(id) else null
+	# Whoever gave it other layers since wants it so.
+	if part != null and part.layers == 0:
+		part.layers = _cleared[id]
+	_cleared.erase(id)
+
+
+func _exit_tree() -> void:
+	leave_view()
 
 
 func beckon(on: bool) -> void:
