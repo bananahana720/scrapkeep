@@ -36,6 +36,10 @@ const FREE_SPIN := 9.0
 const LOOSE_WHEEL := {"open": "WheelFL", "lean": "WheelFL"}
 # Foot-mounted machines shuffle foot to foot while walking, dragging this part behind.
 const SHUFFLE_SWAY := {"hooker": "HookerDavit"}
+# What lies on the ground after the blow, however the body rocks: the length that slopes down to it, and the first
+# one that lies. LET_GO seconds after it is picked up again, it goes with the body.
+const LYING := {"boom_tender": ["Boom", "Link2"]}
+const LET_GO := 0.3
 const SHUFFLE_RATE := 4.4
 const SHUFFLE_ROLL := 0.13
 const SHUFFLE_YAW := 0.14
@@ -113,6 +117,10 @@ var _head := Vector2.ZERO
 var _head_bone := -1
 var _sprung_bone := -1
 var _sway_bone := -1
+var _slope_bone := -1
+var _lying_bone := -1
+# 1 while it lies, down to 0 as it is picked up.
+var _lies := 0.0
 var _clock := 0.0
 var _last_at := Vector3.INF
 var _speed := 0.0
@@ -175,6 +183,9 @@ static func stand(kind_name: String, parent: Node3D, feet: float, yaw := 0.0) ->
 	body._head_bone = body.skeleton.find_bone(HEAD)
 	body._sprung_bone = body.skeleton.find_bone(String(row.table.get("sprung", "")))
 	body._sway_bone = body.skeleton.find_bone(String(SHUFFLE_SWAY.get(kind_name, "")))
+	if LYING.has(kind_name):
+		body._slope_bone = body.skeleton.find_bone(LYING[kind_name][0])
+		body._lying_bone = body.skeleton.find_bone(LYING[kind_name][1])
 	body._add_sockets()
 	parent.add_child(body)
 	body.settle()
@@ -326,6 +337,7 @@ func settle() -> void:
 	_speed = 0.0
 	_lean = Vector2.ZERO
 	_lean_speed = Vector2.ZERO
+	_lies = 0.0
 	_load = 1.0
 	_burn(0.0)
 	_gone.clear()
@@ -436,6 +448,8 @@ func _physics_process(delta: float) -> void:
 	_reach = minf(1.0, _reach + delta / float(REACH[_pose.trim_suffix(LEFT)]))
 	_aim(_pull())
 	_turn_head(delta)
+	if _lying_bone >= 0:
+		_lies = 1.0 if _pose in LANDED or _pose == "spent" else move_toward(_lies, 0.0, delta / LET_GO)
 	var red := 1.0 if _pose in RED else 0.0
 	_burn(move_toward(_lamp, red, (LAMP_RATE.x if red > _lamp else LAMP_RATE.y) * delta))
 	show_wear(snappedf(1.0 - clampf(enemy.hp / maxf(enemy.max_hp, 0.001), 0.0, 1.0), 0.05))
@@ -648,6 +662,28 @@ func _write() -> void:
 			rot *= Quaternion(Vector3.RIGHT, _wheels[i])
 		skeleton.set_bone_pose_position(i, _row.origins[i] + _row.into[i] * off)
 		skeleton.set_bone_pose_rotation(i, _row.into[i] * rot * _row.own[i])
+	if _lies > 0.0:
+		_keep_down()
+
+
+# The rocking body takes only the near end of the sloping length with it. From there on everything stays where the
+# pose alone puts it, on the ground.
+func _keep_down() -> void:
+	var pin := skeleton.get_bone_global_pose(_slope_bone)
+	var rocked := skeleton.get_bone_global_pose(_lying_bone)
+	var down := rocked.interpolate_with(_posed(_lying_bone), _lies)
+	var turn := Quaternion(pin.origin.direction_to(rocked.origin), pin.origin.direction_to(down.origin))
+	skeleton.set_bone_global_pose(_slope_bone, Transform3D(Basis(turn) * pin.basis, pin.origin))
+	skeleton.set_bone_global_pose(_lying_bone, down)
+
+
+# A bone in the space of the skeleton as the pose alone has it, without lean, tremble or a turned head.
+func _posed(bone: int) -> Transform3D:
+	var at := Transform3D.IDENTITY
+	while bone >= 0:
+		at = Transform3D(Basis(_row.into[bone] * _rot[bone] * _row.own[bone]), _row.origins[bone] + _row.into[bone] * _off[bone]) * at
+		bone = skeleton.get_bone_parent(bone)
+	return at
 
 
 # Draws one part by itself in this finish until it comes off. Loose, it wears the machine's paint again.
