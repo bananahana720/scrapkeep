@@ -31,11 +31,14 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 #          that was due begins when the plates are past, and one already up is not taken down
 #   G1-G3  no quiet line begins in the gap between two attacks: it waits for a breath after a fight
 #          and after a warning on the ground, a danger call excepted
+#   F1-F2  a find that waits for the screen has it before any line, a danger call and a pilot's first
+#          words excepted
 #   B1     a boss's name card introduces them: no written line beside it, and the line after it
 #   B2     an intro waits behind a hello that is waiting its own turn
 
 # PLANT --plant-no-line -> [W3b the Warden's line follows the hello]
 # PLANT --plant-no-shot -> [W7 a shot under the title ends it]
+# PLANT --plant-passes-finds -> [F1 a line waits behind a find that waits, also with a pilot's first words owed]
 # PLANT --plant-hello-dropped -> [H11 and comes back when the title has gone]
 
 const SETTLE_FRAMES := 12
@@ -117,6 +120,7 @@ func _physics_process(_delta: float) -> bool:
 			_hellos()
 			_plates()
 			_gap_between_attacks()
+			_waiting_find()
 			_boss_line()
 			print("bubble_gives_way_test: %s" % ("PASS" if _t.verdict() == 0 else "FAIL"))
 			quit(_t.verdict())
@@ -363,6 +367,23 @@ func _gap_between_attacks() -> void:
 		"a breath after the fight %s, plain %s" % [after, _bubble.open_for_line(false)])
 	_breathe()
 	_t.check("G3 a breath later it may", _bubble.open_for_line(false), "")
+
+
+func _waiting_find() -> void:
+	_bubble.stand_down()
+	_game.ctx.screen_busy.drop_all()
+	ClearScreen.now(_game)
+	_breathe()
+	var lines = _game.ctx.lines
+	lines.notice("opening")
+	var before: bool = _bubble.open_for_line(false) and _bubble.open_for_first_words()
+	_game.ctx.screen_busy.may_show("find:test")
+	var owed: bool = lines.director.is_waiting("opening") and lines.director.told_of("opening", "sable") == 0
+	var plain: bool = _bubble.open_for_first_words() if T.plant_active("--plant-passes-finds") else _bubble.open_for_line(false)
+	_t.check("F1 a line waits behind a find that waits, also with a pilot's first words owed",
+		before and owed and _game.ctx.screen_busy.card_waiting() and not plain, "before %s, owed %s, plain %s" % [before, owed, plain])
+	_t.check("F2 those first words and a danger call do not", _bubble.open_for_first_words() and _bubble.open_for_line(true))
+	_game.ctx.screen_busy.drop_all()
 
 
 # No fight is on, and for a good second none has been.
