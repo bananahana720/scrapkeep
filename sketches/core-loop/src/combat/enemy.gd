@@ -298,6 +298,7 @@ var _clips_tried := false
 var _spec_armour := ""
 var _gait: EnemyGait
 var _work: CampWork
+var _turns_back := false
 var _arrival_ready := true
 var _arrival_seen_s := 0.0
 var _arrival_was_visible := false
@@ -1680,6 +1681,7 @@ const WORK_TURN_RATE := 14.0
 
 func end_work() -> void:
 	_work = null
+	_turns_back = true
 	velocity = Vector3.ZERO
 	_refresh_priority()
 	_sync_step_rate()
@@ -1689,6 +1691,7 @@ func _leave_work() -> void:
 	if is_instance_valid(_work):
 		_work.leave(self)
 	_work = null
+	_turns_back = false
 	rotation = Vector3.ZERO
 
 
@@ -1734,6 +1737,9 @@ func _rally_velocity(delta: float, desired: Vector3) -> Vector3:
 # Jolt assigns the whole change of basis to one physics tick, even
 # when the steering decision covers several ticks at a distance.
 func _turn_body(yaw: float, half_turn_seconds: float) -> void:
+	if _turns_back:
+		_turns_back = false
+		rotation = Vector3(0.0, rotation.y, 0.0)
 	var step := get_physics_process_delta_time()
 	rotation.y = rotate_toward(rotation.y, yaw, PI * step / half_turn_seconds)
 
@@ -2450,9 +2456,10 @@ func _lod_base_step(dt: float) -> void:
 		if is_instance_valid(_work):
 			return
 		end_work()
-	if rotation != Vector3.ZERO and not _dead:
+	if _turns_back and not _dead:
 		rotation.y = lerp_angle(rotation.y, 0.0, 1.0 - exp(-WORK_TURN_RATE * dt))
 		if absf(rotation.y) < 0.01:
+			_turns_back = false
 			rotation = Vector3.ZERO
 	if lod_tier == LodTier.FAR:
 		return

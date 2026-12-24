@@ -77,6 +77,7 @@ func _run() -> void:
 	await _quiet_gets_closer()
 	await _sent_ones_come()
 	await _dead_hands_leave()
+	await _who_never_worked_keeps_its_turn()
 	await _too_near()
 	await _barrel_race()
 	await _the_canal_crew()
@@ -312,6 +313,19 @@ func _dead_hands_leave() -> void:
 	made[1][0].take_damage(99999.0)
 	await _frames(1.6)
 	t.check("the other one is not left at work beside it", not is_instance_valid(made[1][1]) or not made[1][1].is_at_work())
+
+
+# Only somebody who comes from work is turned back. What turns or leans a machine
+# in a fight or on a hook is left alone.
+func _who_never_worked_keeps_its_turn() -> void:
+	_start_over()
+	var way := Vector3(0.2, 1.2, 0.3)
+	var at: Vector3 = game.ctx.terrain.drop_point(ball.x + 30.0, ball.z, 1.5)
+	var enemy = game.combat.spawn_enemy("chaser", at)
+	await _frames(0.5)
+	enemy.rotation = way
+	await _frames(0.5)
+	t.check("a machine that never worked keeps the way it is turned", enemy.rotation.is_equal_approx(way), str(enemy.rotation))
 
 
 func _too_near() -> void:
