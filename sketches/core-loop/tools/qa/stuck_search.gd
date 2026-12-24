@@ -10,7 +10,7 @@ extends SceneTree
 #       One ride with the real player ball in the running park. dir 0 is east (+x), 2 south (+z), 4 west, 6 north.
 #   --merge=a.json,b.json --out=groups.json [--starts=starts.tsv]
 #       Puts the finds of all parts into groups of 6 m. With the starts it also names those that no ride left.
-#   --map=park_dam --replay=groups.json --out=real.json [--shard=0/4] [--top=60]
+#   --map=park_dam --replay=groups.json --out=real.json [--shard=0/4] [--top=60] [--only=g1,g2]
 #       Repeats each group with the real player ball and keeps the ride that shows it.
 #   --map=park_dam --same=24
 #       Rides the same starts with the real player ball and with a crowd ball and says how far apart they are.
@@ -425,7 +425,7 @@ func _step(r: Rider) -> void:
 	if _real:
 		_hold(r, r.way)
 		_game.player.grant_immunity(1.0)
-		if not _in_park():
+		if _game.flow.stage() != _stage or _game.flow.state_name() == "launch":
 			_end(r, "out of the park by its exit")
 			return
 	if r.ticks <= 3:
@@ -713,9 +713,9 @@ func _replay() -> int:
 	var rows := []
 	var groups: Array = read["groups"]
 	for i in mini(groups.size(), int(_set.get("top", "60"))):
-		if i % int(shard[1]) != int(shard[0]):
-			continue
 		var g: Dictionary = groups[i]
+		if i % int(shard[1]) != int(shard[0]) or (_set.has("only") and g["id"] not in String(_set["only"]).split(",")):
+			continue
 		var row := {"group": g["id"], "tried": 0, "shown": false}
 		# First the rides from the grid, then from close by with the speed the ball had there.
 		var jobs := []
