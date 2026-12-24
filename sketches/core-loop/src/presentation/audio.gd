@@ -5128,10 +5128,10 @@ func _ordinary_hit() -> float:
 	return DamageRule.ordinary(LandingBook.hit_share(int(run.stage) if run != null else 1))
 
 
-# Being hurt a lot opens the music's lows as a hard blow does, but blows in a row must not hold them open.
+# Being hurt a lot makes a wider hole in the music than a blow of the player's own, but blows in a row must not hold it open.
 func _kick_for_hurt() -> void:
-	var row: Dictionary = fight_mix().get("kick", {})
-	if row.is_empty() or clock - _hurt_kick_at < float(row["hurt_gap_s"]):
+	var row: Dictionary = fight_mix().get("hurt_kick", {})
+	if row.is_empty() or clock - _hurt_kick_at < float(row["gap_s"]):
 		return
 	_hurt_kick_at = clock
 	music_dsp.kick(row)

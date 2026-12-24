@@ -181,11 +181,32 @@ func _kick_after(blow: Callable) -> float:
 
 func _music() -> void:
 	var full: float = DamageRule.ordinary(LandingBook.hit_share(1))
-	var kick: Dictionary = MixRows.FIGHT_MIXES["room"]["kick"]
-	var gap: float = kick["hurt_gap_s"]
-	_t.near("a lot opens the music's lows as a hard blow does", _kick_after(func(): _blow(full, {})), kick["db"], 0.01)
-	_t.eq("not again within %.0f s" % gap, _kick_after(func(): _blow(full, {}, gap - 0.5)), 0.0)
-	_t.near("and again after them, counted from the one that did", _kick_after(func(): _blow(full, {}, 0.6)), kick["db"], 0.01)
+	var own: Dictionary = MixRows.FIGHT_MIXES["room"]["kick"]
+	var kick: Dictionary = MixRows.FIGHT_MIXES["room"]["hurt_kick"]
+	var gap: float = kick["gap_s"]
+	var dsp = _audio.music_dsp
+	var hole := func() -> Array:
+		var at: Dictionary = dsp.snapshot()
+		return [at["kick_hz"], snappedf(at["kick_db"], 0.01)]
+	_t.near("a lot opens the music", _kick_after(func(): _blow(full, {})), kick["db"], 0.01)
+	_t.eq("up into the tune, where the hurt lies", hole.call(), [900.0, -6.0])
+	_t.eq("not again within %.1f s" % gap, _kick_after(func(): _blow(full, {}, gap - 0.1)), 0.0)
+	_t.near("and again after them, counted from the one that did", _kick_after(func(): _blow(full, {}, 0.2)), kick["db"], 0.01)
+	dsp.step_moments(0.13)
+	_t.near("it holds for the body of the blow", dsp.snapshot()["kick_db"], kick["db"], 0.01)
+	dsp.step_moments(0.09)
+	var closing: Array = hole.call()
+	var cut: bool = dsp.kick(own)
+	_t.check("a blow of the player's own does not cut it short", not cut and closing[1] < -1.0 and hole.call() == closing, "%s, %s" % [closing, hole.call()])
+	dsp.step_moments(0.05)
+	_t.near("the music is whole again before the next can come", dsp.snapshot()["kick_db"], 0.0, 0.01)
+	_t.check("and blows in a row get theirs", gap <= 0.6, str(gap))
+	dsp.step_moments(10.0)
+	_game.ctx.events.slammed.emit(Vector3.ZERO, 1.0, 1.0)
+	_t.eq("a blow of the player's own stays under the tune", hole.call(), [300.0, -6.0])
+	dsp.step_moments(0.05)
+	_blow(full, {})
+	_t.eq("being hurt right after it still opens the wider one", hole.call(), [900.0, -6.0])
 	_t.eq("a little never does", _kick_after(func(): _blow(full, {"lost": full * 0.3})), 0.0)
 	_audio.clock += 20.0
 	_t.eq("nor does one that slides off", _kick_after(func(): _game.ctx.events.blow_glanced.emit(Vector3.INF)), 0.0)
