@@ -16,7 +16,7 @@ const FLAP_H := 54.0
 const LETTER := 38
 const FOOT := 72.0
 const SLIP_W := 330.0
-const SHUT_FOOT := 32.0
+const SHUT_FOOT := 44.0
 
 var host: Button
 var open := true

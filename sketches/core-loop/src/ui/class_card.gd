@@ -325,7 +325,7 @@ func _draw_stock() -> void:
 	if locked:
 		Makers.draw(self, "well", body, Color(1.15, 1.15, 1.15) if is_open() else Color.WHITE)
 		if trace() != "":
-			Traces.draw(self, Vector2(size.x * 0.5, PREVIEW_TOP + _preview_h * 0.5), minf(size.x * 0.27, _preview_h * 0.32), trace())
+			Traces.draw(self, Vector2(size.x * 0.5, PREVIEW_TOP + _preview_h * 0.5), minf(size.x * 0.30, _preview_h * 0.42), trace())
 	else:
 		Makers.draw(self, "note", body, STOCK)
 		draw_rect(Rect2(_window.position, Vector2(_window.size.x, _preview_h)).grow(5.0), Color("f2ead8"))

@@ -32,12 +32,14 @@ static func draw(canvas: CanvasItem, at: Vector2, r: float, kind: String) -> voi
 				canvas.draw_colored_polygon(_oval(toe, Vector2(0.15, 0.22)), CHALK)
 		"digger":
 			# A broad palm with five long claws, pressed in dust.
-			canvas.draw_colored_polygon(_oval(Vector2(0.0, 0.38), Vector2(0.58, 0.40)), CHALK)
+			canvas.draw_colored_polygon(_oval(Vector2(0.0, 0.52), Vector2(0.52, 0.36)), CHALK)
 			for i in 5:
-				var way := Vector2.from_angle(deg_to_rad(-90.0 + (i - 2) * 25.0))
-				var root := Vector2(0.0, 0.38) + way * Vector2(0.66, 0.50)
-				var side := way.orthogonal() * 0.095
-				canvas.draw_colored_polygon(PackedVector2Array([root - side, root + side, root + way * 0.62]), CHALK)
+				var way := Vector2.from_angle(deg_to_rad(-90.0 + (i - 2) * 24.0))
+				var toe := Vector2(0.0, 0.52) + way * Vector2(0.72, 0.56)
+				canvas.draw_colored_polygon(_oval(toe, Vector2(0.115, 0.115)), CHALK)
+				var side := way.orthogonal() * 0.06
+				var root := toe + way * 0.17
+				canvas.draw_colored_polygon(PackedVector2Array([root - side, root + side, root + way * 0.30 + side * 0.5, root + way * 0.62 - side * 0.9]), CHALK)
 		"feather":
 			canvas.draw_polyline(PackedVector2Array([Vector2(-0.5, 0.95), Vector2(-0.12, 0.25), Vector2(0.42, -0.9)]), STEEL, 0.05, true)
 			canvas.draw_colored_polygon(PackedVector2Array([Vector2(-0.2, 0.45), Vector2(-0.42, 0.0), Vector2(-0.16, -0.5), Vector2(0.42, -0.95), Vector2(0.48, -0.3), Vector2(0.22, 0.2)]), CHALK)
@@ -48,8 +50,10 @@ static func draw(canvas: CanvasItem, at: Vector2, r: float, kind: String) -> voi
 				canvas.draw_colored_polygon(cut, SOOT)
 				canvas.draw_polyline(PackedVector2Array([cut[0], cut[1], cut[2]]), CHALK, 0.035, true)
 		"burn":
+			# Ash round the scorch, so black shows on a dark slot.
+			canvas.draw_colored_polygon(_rough(1.12), Color(CHALK, 0.13))
 			for ring in 5:
-				canvas.draw_colored_polygon(_rough(1.0 - ring * 0.15), Color(SOOT, 0.22))
+				canvas.draw_colored_polygon(_rough(1.0 - ring * 0.15), Color(SOOT, 0.24))
 			for i in 9:
 				var way := Vector2.from_angle(i * TAU / 9.0 + 0.3)
 				canvas.draw_line(way * 0.9, way * (1.12 + 0.14 * (i % 3)), Color(SOOT, 0.4), 0.06, true)
