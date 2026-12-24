@@ -8,11 +8,11 @@ import {
 
 const LONGEST_WAIT_MS = 120_000;
 
-export function startSideChecks(directory, relative) {
+export function startSideChecks(group, directory, relative) {
   const { port1, port2 } = new MessageChannel();
   const done = new Int32Array(new SharedArrayBuffer(4));
   const worker = new Worker(new URL(import.meta.url), {
-    workerData: { sideChecks: { directory, relative, port: port2, done } },
+    workerData: { sideChecks: { group, directory, relative, port: port2, done } },
     transferList: [port2],
   });
   worker.unref();
@@ -21,7 +21,9 @@ export function startSideChecks(directory, relative) {
     if (!result) {
       Atomics.wait(done, 0, 0, LONGEST_WAIT_MS);
       result = receiveMessageOnPort(port1)?.message ?? {
-        error: new Error(`sketch-lint: the second thread gave no answer in ${LONGEST_WAIT_MS} ms`),
+        error: new Error(
+          `sketch-lint: the ${group} thread gave no answer in ${LONGEST_WAIT_MS} ms`,
+        ),
       };
       port1.close();
     }
@@ -30,10 +32,10 @@ export function startSideChecks(directory, relative) {
   };
 }
 
-function answer({ directory, relative, port, done }) {
+function answer({ group, directory, relative, port, done }) {
   // quirk: sketch-lint.mjs imports this file, so a top-level await here would wait for itself.
   import("./sketch-lint.mjs")
-    .then(({ sideChecks }) => ({ checks: sideChecks(directory, relative) }))
+    .then(({ SIDE_CHECKS }) => ({ checks: SIDE_CHECKS[group](directory, relative) }))
     .catch((error) => ({ error }))
     .then((message) => {
       port.postMessage(message);

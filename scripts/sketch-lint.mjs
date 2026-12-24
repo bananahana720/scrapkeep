@@ -2127,7 +2127,10 @@ const nameBefore = (code, at) =>
   /([\w.]*?)(\w+)[ \t]*$/.exec(code.slice(Math.max(0, at - 200), at));
 
 export function lintL40(file, text) {
+  if (!/\.new\b(?!\()/.test(text)) return [];
   const code = maskGdStringsAndComments(text);
+  const candidates = [...code.matchAll(newWithoutCall)];
+  if (!candidates.length) return [];
   const scripts = new Set(
     boundToScript.flatMap((pattern) => [...code.matchAll(pattern)].map((match) => match[1])),
   );
@@ -2151,7 +2154,7 @@ export function lintL40(file, text) {
     if (callee?.[2] === "get") return tables.has(callee[1].split(".").at(-2));
     return /\bas[ \t]+(?:GD)?Script[ \t]*$/.test(code.slice(open + 1, at - 1));
   };
-  return [...code.matchAll(newWithoutCall)]
+  return candidates
     .filter((match) => isScript(match.index))
     .map((match) =>
       finding(
@@ -2703,23 +2706,58 @@ function parkFiles(directory) {
     .map((name) => `${PARK_FOLDER}/${name}`);
 }
 
-export function sideChecks(directory, relative) {
-  const contextFile = path.join(directory, CONTEXT_FILE);
-  const declared = existsSync(contextFile) ? contextNames(readFileSync(contextFile, "utf8")) : null;
-  const readers = declared
-    ? ["tools", "src"].flatMap((folder) => sources(path.join(directory, folder), new Set([".gd"])))
-    : [];
-  const godotFiles = sketchSources(directory);
-  const read = (rel) => readFileSync(path.join(directory, rel), "utf8");
-  return {
-    context: readers.flatMap((file) => lintL53(file.path, file.text, declared)),
-    exports: lintL21(directory, relative),
-    names: lintNames(godotFiles, read),
-    oldLook: lintOldLook(godotFiles, read),
-    promises: runPromiseCheck({ sketchDir: directory }),
-    bakes: lintL32(directory, relative),
-  };
+function archFindings(directory, relative, scripts) {
+  const files = [...scripts, ...sources(path.join(directory, "src"), new Set([".tscn"]))].map(
+    (file) => ({ ...file, rel: file.path.slice(relative.length + 1) }),
+  );
+  const mainTscn = path.join(directory, "main.tscn");
+  if (existsSync(mainTscn))
+    files.push({
+      rel: "main.tscn",
+      path: `${relative}/main.tscn`,
+      text: readFileSync(mainTscn, "utf8"),
+    });
+  return lintArch({ sketchDir: directory, prefix: relative, preloadedFiles: files }).findings;
 }
+
+function wordFindings(directory, relative) {
+  const namesPath = existsSync(NAMES_DATA_FILE)
+    ? NAMES_DATA_FILE
+    : path.join(directory, "design-v3", "NAMES.md");
+  return lintWords({
+    sketchDir: directory,
+    prefix: relative,
+    names: readFileSync(namesPath, "utf8"),
+    bindings: readFileSync(path.join(directory, "src", "core", "bindings.gd"), "utf8"),
+  });
+}
+
+export const SIDE_CHECKS = {
+  promises: (directory, relative) => ({
+    promises: runPromiseCheck({ sketchDir: directory }),
+    exports: lintL21(directory, relative),
+    bakes: lintL32(directory, relative),
+  }),
+  scripts: (directory, relative) => {
+    const contextFile = path.join(directory, CONTEXT_FILE);
+    const declared = existsSync(contextFile)
+      ? contextNames(readFileSync(contextFile, "utf8"))
+      : null;
+    const scripts = ["src", "tools"].flatMap((folder) =>
+      sources(path.join(directory, folder), new Set([".gd"])),
+    );
+    const godotFiles = sketchSources(directory);
+    const read = (rel) => readFileSync(path.join(directory, rel), "utf8");
+    return {
+      arch: archFindings(directory, relative, scripts),
+      context: declared ? scripts.flatMap((file) => lintL53(file.path, file.text, declared)) : [],
+      names: lintNames(godotFiles, read),
+      oldLook: lintOldLook(godotFiles, read),
+      solid: solidShapeFindings(directory),
+      words: wordFindings(directory, relative),
+    };
+  },
+};
 
 export function lintSketch(sketch) {
   const directory = path.join(root, "sketches", sketch);
@@ -2727,7 +2765,11 @@ export function lintSketch(sketch) {
   const tuning = parseTuning(
     readFileSync(path.join(directory, "src", "movement", "tuning.gd"), "utf8"),
   );
-  const side = sketch === "core-loop" ? startSideChecks(directory, relative) : null;
+  const sideThreads =
+    sketch === "core-loop"
+      ? Object.keys(SIDE_CHECKS).map((group) => startSideChecks(group, directory, relative))
+      : [];
+  const side = () => Object.assign({}, ...sideThreads.map((answer) => answer()));
   const omitted = sparseOmitted(directory);
   const findings = [];
   const testFiles = sources(path.join(directory, "tests"), new Set([".gd"]));
@@ -2830,7 +2872,7 @@ export function lintSketch(sketch) {
     const read = (rel) => readFileSync(path.join(directory, rel), "utf8");
     for (const file of unlisted(trackedAssets(root), read("assets/registry.json")))
       findings.push(finding("L54", file, 1, `this picture or model ${NO_ROW}`));
-    for (const { file, line, message } of solidShapeFindings(directory))
+    for (const { file, line, message } of side().solid)
       findings.push(finding("L56", `${relative}/${file}`, line, message, { unconditional: true }));
     const godotFiles = sketchSources(directory);
     for (const { rule, rel, line, message, unconditional } of [
@@ -2847,47 +2889,10 @@ export function lintSketch(sketch) {
   }
   const toolFiles = sources(path.join(directory, "tools"), SOURCE_EXTENSIONS);
   if (sketch === "core-loop") {
-    const preloadedFiles = [
-      ...srcFiles.map((file) => ({
-        ...file,
-        rel: file.path.slice(relative.length + 1),
-      })),
-      ...toolFiles
-        .filter((file) => file.path.endsWith(".gd"))
-        .map((file) => ({
-          ...file,
-          rel: file.path.slice(relative.length + 1),
-        })),
-      ...sources(path.join(directory, "src"), new Set([".tscn"])).map((file) => ({
-        ...file,
-        rel: file.path.slice(relative.length + 1),
-      })),
-    ];
-    const mainTscn = path.join(directory, "main.tscn");
-    if (existsSync(mainTscn)) {
-      preloadedFiles.push({
-        rel: "main.tscn",
-        path: `${relative}/main.tscn`,
-        text: readFileSync(mainTscn, "utf8"),
-      });
-    }
-    const arch = lintArch({
-      sketchDir: directory,
-      prefix: relative,
-      preloadedFiles,
-    });
-    findings.push(...arch.findings);
+    findings.push(...side().arch);
   }
   if (sketch === "core-loop") {
-    const namesPath = existsSync(NAMES_DATA_FILE)
-      ? NAMES_DATA_FILE
-      : path.join(directory, "design-v3", "NAMES.md");
-    const words = lintWords({
-      sketchDir: directory,
-      prefix: relative,
-      names: readFileSync(namesPath, "utf8"),
-      bindings: readFileSync(path.join(directory, "src", "core", "bindings.gd"), "utf8"),
-    });
+    const { words } = side();
     findings.push(...words.findings);
     findings.words = { read: words.read, total: words.total };
     const { promises } = side();
