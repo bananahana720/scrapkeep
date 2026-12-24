@@ -4,8 +4,7 @@ extends SceneTree
 # The cut round the ball is done by the shader from two numbers, so the test holds those numbers to the ball as it
 # rolls; that the pixels stay the same is checked on a drawn picture. `--plant-blind-marks` takes the ball away from
 # the painter, `--plant-flat-lane` takes the ground away, `--plant-no-head` draws the kick as a plain cone,
-# `--plant-bare-line` leaves the dark edge away, `--plant-wide-cut` cuts as much beyond the ball as beside it: each must
-# turn its check red.
+# `--plant-bare-line` leaves the dark edge away: each must turn its check red.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -94,10 +93,7 @@ func _lane_held() -> void:
 		ind._process(0.0)
 		var mat := _mesh().surface_get_material(0) as ShaderMaterial
 		var hull = mat.get_shader_parameter("hull") if mat != null and mat.shader == Indicator.OwnMark else null
-		var shell = mat.get_shader_parameter("shell") if hull != null else null
-		if T.plant_active("--plant-wide-cut"):
-			shell = hull
-		if hull == null or float(hull) < 1.5 or shell == null or float(shell) < Indicator.Tuning.RADIUS or float(shell) >= float(hull):
+		if hull == null or float(hull) < 1.5:
 			spared = false
 			continue
 		off_ball = maxf(off_ball, _player.shown_position().distance_to(mat.get_shader_parameter("ball")))

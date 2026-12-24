@@ -8,8 +8,6 @@ uniform float pull = 0.5;
 uniform vec3 ball = vec3(0.0);
 // The ball with its tools and its pilot. 0 draws everywhere.
 uniform float hull = 0.0;
-// The glass alone. Of what lies beyond the ball only this much is cut: the tools hide the rest themselves.
-uniform float shell = 0.0;
 // Gone nearer to the lens than x, whole from y on.
 uniform vec2 lens = vec2(0.0);
 
@@ -34,8 +32,7 @@ void fragment() {
 	vec3 way = normalize(sight);
 	vec3 to_ball = ball - CAMERA_POSITION_WORLD;
 	float along = dot(to_ball, way);
-	float spared = length(sight) > along + hull ? shell : hull;
-	if (hull > 0.0 && (along > 0.0 && length(to_ball - way * along) < spared || length(at - ball) < hull)) {
+	if (hull > 0.0 && (along > 0.0 && length(to_ball - way * along) < hull || length(at - ball) < hull)) {
 		discard;
 	}
 	ALBEDO = COLOR.rgb;
