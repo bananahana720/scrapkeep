@@ -252,6 +252,7 @@ func _process(delta: float) -> bool:
 			_next("rows")
 		"rows":
 			_check_row_keys()
+			_check_lap_rows()
 			_check_quit_key()
 			print("ui_pause_menu_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 			quit(0 if _failures == 0 else 1)
@@ -298,6 +299,42 @@ func _check_row_keys() -> void:
 	_game.dev = dev
 	_game.tuning.set_option(Tuning.MUSIC_KEY, music)
 	_report("every row's key does something", dead.is_empty(), "%d rows, dead: %s" % [_menu.ROWS.size(), dead])
+
+
+# On the ride after the win a saved run cannot be scrapped, so the menu does not offer it.
+func _check_lap_rows() -> void:
+	var flow = _game.flow
+	var state = flow.state
+	var store = flow.store
+	var was_lap = flow.lap
+	var lap := Lap.new()
+	var seen := {}
+	for saved: bool in [true, false]:
+		flow.lap = lap
+		flow.state = flow.LAP
+		flow.store = lap if saved else null
+		_menu.open()
+		var shown: Array[String] = []
+		for id: String in ["head_home", "restart"]:
+			if _menu.row(id).visible:
+				shown.append(id)
+		_menu.press("settings")
+		Push.key(root, KEY_ESCAPE)
+		for id: String in ["head_home", "restart"]:
+			if _menu.row(id).visible:
+				shown.append(id)
+		seen[saved] = shown
+		_menu.close()
+	flow.state = state
+	flow.store = store
+	flow.lap = was_lap
+	lap.free()
+	_menu.open()
+	var in_play: bool = _menu.row("restart").visible and not _menu.row("head_home").visible
+	_menu.close()
+	_report("the ride after the win offers New run only without a save, also back from the settings",
+		seen[true] == ["head_home", "head_home"] and seen[false] == ["head_home", "restart", "head_home", "restart"] and in_play,
+		"with a save %s, without %s, in play %s" % [seen[true], seen[false], in_play])
 
 
 func _check_quit_key() -> void:

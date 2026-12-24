@@ -148,7 +148,7 @@ void fragment() {
 	float over = ray.y > sin(radians(HIGH)) ? smoothstep(HIGH, HIGH + 5.0, degrees(asin(min(ray.y, 1.0)))) : 0.0;
 	vec3 one = scan(mix(ray, drifted(ray, (a - 0.5) * CYCLE_S), low), over);
 	vec3 two = scan(mix(ray, drifted(ray, (b - 0.5) * CYCLE_S), low), over);
-	vec3 c = mix(one, two, smoothstep(0.0, 1.0, mix_b)) * sky_level;
+	vec3 c = own_look(mix(one, two, smoothstep(0.0, 1.0, mix_b)), ray.y) * sky_level;
 	float haze = 1.0 - smoothstep(0.0, 0.085, ray.y);
 	vec3 ground = vec3(0.17, 0.095, 0.062) * (0.25 + sky_colour * sky_energy);
 	c = mix(mix(c, air_light(ray), haze), ground, earth * smoothstep(-0.012, -0.10, ray.y));

@@ -238,8 +238,7 @@ func open() -> void:
 	game.flow.keep_soon()
 	game.capture_mouse(false)
 	sync_glyphs(true)
-	_show_head_home()
-	_show_way_back()
+	_show_run_rows()
 	_show_build()
 	_show_radio()
 	_show_breath()
@@ -374,12 +373,10 @@ func step_arm(delta: float) -> void:
 		_disarm()
 
 
-# Only the ride after the win has a way home to offer.
-func _show_head_home() -> void:
+# Only the ride after the win has a way home to offer. A saved run is over there, so nothing is left to scrap.
+func _show_run_rows() -> void:
 	_rows["head_home"].visible = game.flow.state == game.flow.LAP
-
-
-func _show_way_back() -> void:
+	_rows["restart"].visible = not _restart_shut()
 	_rows["entrance"].visible = game.flow.can_go_back()
 	_rows["entrance"].text = _row_words("entrance")
 
@@ -406,8 +403,7 @@ func _leave_settings(focus_settings: bool) -> void:
 	for id in _order:
 		_rows[id].visible = true
 	build_read.visible = true
-	_show_head_home()
-	_show_way_back()
+	_show_run_rows()
 	_show_breath()
 	if focus_settings:
 		_rows["settings"].grab_focus()

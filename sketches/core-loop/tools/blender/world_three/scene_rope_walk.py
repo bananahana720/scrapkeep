@@ -15,7 +15,7 @@ Budgets (near / lod1 / lod2):
 
 Node contract:
   - Base         (ash_spar, ash_beam, canvas) -> 3 draws
-  - Hit_wheel    (cast_bronze, iron-tinted)   -> 1 draw, pivot (-0.54, 1.38, -11.20), axis X
+  - Hit_spool    (cast_bronze, iron-tinted)   -> 1 draw, pivot (-0.54, 1.38, -11.20), axis X
   - Hit_strands  (tarred_rope, blond hemp)    -> 1 draw, pivot (0.0, 1.05, -10.85), axis X
 
 Outputs:
@@ -194,7 +194,7 @@ def _add_jack_frame(p):
         _timber_beam(p, (sx, 0.12, jz + 0.32), (sx, 1.78, jz + 0.08), 0.095, w3.C_HD_WOOD)
     cbox(p, "ash_beam", (0.98, 0.52, 0.34), (0.0, 1.10, jz), w3.C_HD_WOOD_LT, ch=0.02)
     cbox(p, "ash_beam", (0.94, 0.16, 0.28), (0.0, 1.74, jz), w3.C_HD_WOOD_DK, ch=0.015)
-    # Axle sleeve projecting out to -X for Hit_wheel
+    # Axle sleeve projecting out to -X for Hit_spool
     gcyl(p, "ash_beam", 0.085, 0.085, 0.28, segs=8, at=(-0.44, 1.38, jz),
          rot=(0, math.pi / 2, 0), color=C_IRON_DARK)
     # Three short iron hook spindles facing +Z at HOOK_ORIGIN offsets
@@ -353,7 +353,7 @@ def _add_human_signs(p, detail=True):
 
 def _add_hit_wheel(parent):
     """Dark weathered iron flywheel with worn bright steel rim and crank grip, pivoted on X."""
-    wh = Part("Hit_wheel")
+    wh = Part("Hit_spool")
     cx, cy, cz = WHEEL_HUB
     r_out = 0.78
     # Dark forged rim web
@@ -438,7 +438,7 @@ def build(detail=True, strand_a=18, strand_b=54, tube_a=6, tube_b=5):
 
 def _export_lod1(root):
     for o in list(common.tree(root)):
-        if o.type != "MESH" or o.name == "Hit_wheel":
+        if o.type != "MESH" or o.name == "Hit_spool":
             continue
         mod = o.modifiers.new("LODDec", "DECIMATE")
         mod.ratio = 0.50
@@ -454,7 +454,7 @@ def _export_lod1(root):
 
 
 def _export_lod2(root):
-    # Collapse only redundant bevels on Base while keeping Hit_wheel and Hit_strands clean.
+    # Collapse only redundant bevels on Base while keeping Hit_spool and Hit_strands clean.
     for o in list(common.tree(root)):
         if o.type != "MESH" or o.name != "Base":
             continue
