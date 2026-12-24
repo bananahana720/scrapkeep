@@ -61,6 +61,8 @@ const LANDS_SLOW := 15.0
 const ROOM_FOR_ARC := 60.0
 # The longest flight, less the time the ball already hung in the net.
 const FLIGHT_MOST_S := 7.0
+# So long after it left the ground the ball should be back on it: after a deep fall the flight gets shorter, if it can.
+const BACK_S := 9.6
 const SLOPE_M := 4.0
 const SOLVE_ROUNDS := 8
 const SOLVE_GAIN := 1.25
@@ -91,8 +93,10 @@ const ROLL_SPEED := 50.0
 const ROLL_ACCEL := 250.0
 const SIDES := 12
 const SIDE_LOOKS_M: Array[float] = [4.0, 12.0, 24.0, 40.0]
-# A ball too far out for any throw is first carried in along the net, toward the nearest deck, until an arc can reach it.
+# Further than this no arc is tried, and further than SURE_M the air stops many of them short.
 const REACH_M := ALONG_MOST * 6.0
+const SURE_M := 380.0
+# A ball further out than that is first carried in along the net, toward the nearest deck, until an arc can reach it.
 const CARRY_S := 2.0
 const CARRY_LEAST := 60.0
 const CARRY_MOST := 220.0
@@ -163,6 +167,7 @@ var _ahead := 0
 var _hidden_ahead := false
 # How many of the ranked places come before those on a deck the ball has already passed.
 var _onward_left := 0
+var _onward_near := false
 # How many come before those on the landmark's deck, if that goes last of all.
 var _spared_left := 0
 var _others_near := false
@@ -172,6 +177,8 @@ var _second_lands := 0.0
 # The deck the ball rolls away from to make room, if it does.
 var _too_close := Vector3.INF
 var _hung := 0.0
+# How long the ball has been in the air on nothing of its own.
+var _aloft := 0.0
 var _in_shaft := false
 var _rest := Vector3.ZERO
 var _across := Vector3.ZERO
@@ -180,6 +187,8 @@ var _reaches := false
 var _to_nearest := Vector2.ZERO
 # From here to the nearest place that a fall may lead to.
 var _to_deck := Vector2.INF
+var _nearest_tried := INF
+var _carried := false
 var _thrown := false
 var _rolls := 0
 var _roll_left := 0.0
@@ -237,6 +246,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3, facing: Vector3, own_f
 	if state != IDLE and ball.distance_to(_last) > MOVED_M:
 		state = IDLE
 	_last = ball
+	_aloft = 0.0 if own_flight else _aloft + delta
 	if state not in [FALLING, HANGING, THROWING] and ball.y < _net_y and velocity.y <= 0.0 and _ground(ball) < _net_y:
 		state = FALLING
 		_brought = Vector3(velocity.x, 0.0, velocity.z)
@@ -247,6 +257,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3, facing: Vector3, own_f
 		var deck := _ground(ball)
 		if deck > _net_y and ball.y < deck + TOUCH_M:
 			_rolled = ball
+			_aloft = 0.0
 			_know_deck(ball)
 	match state:
 		IDLE:
@@ -263,6 +274,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3, facing: Vector3, own_f
 			_hung = 0.0
 			_in_shaft = false
 			_too_close = Vector3.INF
+			_carried = false
 			_rank(ball, velocity, facing)
 			return _hang(delta, ball, velocity, facing)
 		HANGING:
@@ -404,6 +416,7 @@ func _rank(ball: Vector3, velocity: Vector3, facing: Vector3) -> void:
 	var keeps_order := slow or from_landmark and _fight_on
 	var nearest := INF
 	_to_deck = Vector2.INF
+	_nearest_tried = INF
 	_reaches = false
 	for i in _places.size():
 		var place := _places[i]
@@ -419,6 +432,7 @@ func _rank(ball: Vector3, velocity: Vector3, facing: Vector3) -> void:
 		var times := _times(place.y - from, far)
 		if times.x > times.y:
 			continue
+		_nearest_tried = minf(_nearest_tried, far)
 		var seconds := clampf(far / _want, times.x, times.y)
 		var dot := _way.dot(to) / far
 		var cost := acos(clampf(dot, -1.0, 1.0)) * TURN_COST + absf(far / seconds - _want) * SPEED_COST + seconds * TIME_COST
@@ -444,6 +458,7 @@ func _rank(ball: Vector3, velocity: Vector3, facing: Vector3) -> void:
 	_hidden_ahead = _ahead > 0
 	_ranked.append_array(_spread(behind))
 	_onward_left = _ranked.size()
+	_onward_near = _onward_left > 0
 	_ranked.append_array(_spread(passed))
 	_spared_left = _ranked.size()
 	_others_near = _spared_left > 0
@@ -478,8 +493,9 @@ func _look(ball: Vector3, velocity: Vector3) -> bool:
 			if _hidden_ahead and _rolls == 0:
 				_ranked.clear()
 				return false
-		# Only decks it has already passed are left: first roll out from under this one, as often as there is a roll.
-		if k == _onward_left and _onward_left < _spared_left and _rolls < ROLLS:
+		# Only decks it has already passed are left: first roll out from under this one, as often as there is a roll. With no
+		# other deck near there is nothing to roll out for.
+		if k == _onward_left and _onward_near and _onward_left < _spared_left and _rolls < ROLLS:
 			_ranked.clear()
 			return false
 		# Only the landmark's deck is left. A slow way to another one goes before it, and so does one roll if another is
@@ -516,7 +532,7 @@ func _makes_room() -> bool:
 # Looks for a place. Where a wall stands in every way, the net first stops the ball and rolls it out from under the wall.
 func _hang(delta: float, ball: Vector3, velocity: Vector3, facing: Vector3) -> Vector3:
 	_hung += delta
-	if _rolls == 0 and _roll_left <= 0.0 and _ranked.is_empty() and _to_deck.is_finite() and _to_deck.length() > REACH_M:
+	if _rolls == 0 and not _carried and _nearest_tried > SURE_M and _to_deck.is_finite():
 		_carry()
 	if _roll_left > 0.0:
 		_roll_left -= delta
@@ -544,8 +560,9 @@ func _hang(delta: float, ball: Vector3, velocity: Vector3, facing: Vector3) -> V
 	return Vector3.UP * (_gravity - velocity.y / delta) + _held_in(ball, velocity)
 
 
-# No place is near enough for an arc.
+# No place is near enough for a sure arc.
 func _carry() -> void:
+	_carried = true
 	var over := _to_deck.length() - REACH_M + CARRY_SPARE_M
 	_roll_way = Vector3(_to_deck.x, 0.0, _to_deck.y).normalized() * clampf(over * CARRY_RAMP / CARRY_S, CARRY_LEAST, CARRY_MOST)
 	_roll_left = CARRY_S
@@ -619,7 +636,11 @@ func _try(ball: Vector3, velocity: Vector3, place: Vector3, least: float) -> boo
 	var far := Vector2(place.x - ball.x, place.z - ball.z).length()
 	var times := _times(place.y - from, far)
 	var wanted := clampf(far / _want, times.x, times.y)
-	for seconds: float in [wanted, times.y]:
+	var tried := 0.0
+	for seconds: float in [wanted, times.y, _longest(place.y - from, far)]:
+		if seconds <= tried or is_equal_approx(seconds, tried):
+			continue
+		tried = seconds
 		_goal = place + Vector3.UP * Tuning.RADIUS
 		_seconds = seconds
 		var first := (_goal - ball) / seconds
@@ -632,18 +653,21 @@ func _try(ball: Vector3, velocity: Vector3, place: Vector3, least: float) -> boo
 			if not _second_best.is_finite():
 				_second_best = place
 				_second_lands = _lands_along()
-		if is_equal_approx(wanted, times.y):
-			break
 	return false
 
 
-# The shortest and the longest flight to a place this much higher and this far off.
+# The shortest flight to a place this much higher and this far off, and the longest that still has the ball back in time.
 func _times(rise: float, far: float) -> Vector2:
 	var most := _up * THROW_MOST
 	var least := sqrt(2.0 * _gravity * maxf(rise + OVER_THE_DECK_M, OVER_THE_DECK_M))
 	if least > most:
 		return Vector2(1.0, 0.0)
-	return Vector2(maxf(_flight(least, rise), far / ALONG_MOST), minf(minf(_flight(most, rise), far / ALONG_LEAST), FLIGHT_MOST_S - _hung))
+	var shortest := maxf(_flight(least, rise), far / ALONG_MOST)
+	return Vector2(shortest, minf(_longest(rise, far), maxf(shortest, BACK_S - _aloft)))
+
+
+func _longest(rise: float, far: float) -> float:
+	return minf(minf(_flight(_up * THROW_MOST, rise), far / ALONG_LEAST), FLIGHT_MOST_S - _hung)
 
 
 func _flight(up: float, rise: float) -> float:
