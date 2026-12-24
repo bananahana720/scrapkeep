@@ -47,7 +47,7 @@ const ROWS := [
 	{"id": "islands", "stage": 5, "at": Vector2(0, 530), "radius": 80.0, "above": 24.0, "below": 24.0, "tells": []},
 	{"id": "crown", "stage": 6, "at": Vector2(0, 470), "radius": 58.0, "above": 24.0, "below": 24.0, "tells": []},
 ]
-const PARTS := ["landing", "pockets", "silence", "rim", "net", "known", "falls", "doors", "strips"]
+const PARTS := ["landing", "pockets", "silence", "rim", "net", "known", "falls", "doors", "strips", "climb"]
 const SHORT_PARTS := ["landing"]
 const DIRECTIONS := 36
 # A lane of the Pit's hoist, plate and ramp with their banks, measured from the hoist.
@@ -87,6 +87,8 @@ var source := Intent.Scripted.new()
 var ground: Ground
 var heard := ""
 var findings := {}
+var _hung: Array[RigidBody3D] = []
+var _hung_at := []
 # The hoist, which of its skips, and "up", "down" or "moving": how a known place wants the plate over it.
 var _hold_skip := []
 
@@ -196,6 +198,9 @@ func _row(row: Dictionary, parts: Array, only: Array) -> void:
 	for phase in range(1, phases + 1):
 		var wanted: bool = only.is_empty() or str(phase) in only
 		if phase > 1:
+			if row["id"] == "waking" and phase == 4 and "climb" in parts:
+				ground = Ground.new(self, _fight(row).arena_center(), row["radius"])
+				_hang(row)
 			await _next_phase(row, phase)
 		# Parts of the new phase are still coming down, and in the first one a park's gates still close: a place can be
 		# free now and taken a second later.
@@ -312,6 +317,8 @@ func _look(row: Dictionary, phase: int, parts: Array, arrival: Vector3, when := 
 		await _pockets(row, where, middle)
 	if "silence" in parts:
 		await _silence(row, where, middle)
+	if "climb" in parts and row["id"] == "waking" and phase == 4:
+		await _climb(row, where)
 	if "known" in parts and row.has("known"):
 		await _known(row, where)
 	if "falls" in parts and row.has("known"):
@@ -916,6 +923,7 @@ func _strip(id: String, named: String) -> void:
 	var box := _box_of(tube).grow(4.0)
 	ground = Ground.new(self, box.get_center(), Vector2(box.size.x, box.size.z).length() * 0.5)
 	ground.sunk = _under_ground
+	ground.ignore([player.body().get_rid()] as Array[RID])
 	ground.scan(box.end.y, box.position.y - 6.0)
 	var spots: Array = Array(ground.spots).filter(func(at): return at.x > box.position.x and at.x < box.end.x and at.z > box.position.z and at.z < box.end.z)
 	var open := []
@@ -926,6 +934,11 @@ func _strip(id: String, named: String) -> void:
 				open.append(at)
 			break
 	t.check("%s: the player's ball can be steered now" % where, not open.is_empty(), "%d spots, box %s" % [spots.size(), box])
+	await _keepers(where, spots)
+
+
+# Every spot from which no loose ball comes into the open, and the player's own ball at one of each group of them.
+func _keepers(where: String, spots: Array) -> void:
 	var out := await ground.can_leave(spots, 4.0)
 	var free := {}
 	var cells := {}
@@ -963,7 +976,57 @@ func _strip(id: String, named: String) -> void:
 		if not tries["out"]:
 			kept += 1
 			_find("strip", where, at, "STAYS CAUGHT, the player's ball moves %.1f m at most, %s, beside %s" % [tries["best"], tries["by"], ground.bodies_at(at, Ground.R + 0.15)])
-	t.check("%s: no spot of the tube keeps the ball" % where, kept == 0 and not spots.is_empty(), "%d groups keep loose balls, %d keep the player's" % [rooms.size(), kept])
+	t.check("%s: no spot keeps the ball" % where, kept == 0 and not spots.is_empty(), "%d groups keep loose balls, %d keep the player's" % [rooms.size(), kept])
+
+
+# --- iron that appears round a ball ---
+
+
+# The last floor of the Waking: its climb turns solid in one tick while the ball still falls from the floor above. Balls
+# lie and hang everywhere as it does. None may be shut in or go through the floor, and none may stay under the climb.
+func _climb(row: Dictionary, where: String) -> void:
+	if T.plant_active("--plant-pocket"):
+		_plant_pocket(_floor_middle(row))
+	var fell := {}
+	for i in _hung.size():
+		var ball: RigidBody3D = _hung[i]
+		var low := ground.under(ball.global_position, 6.0)
+		var over := ground.over(ball.global_position)
+		if not low.is_finite():
+			fell[i] = ball.global_position
+		elif over != null and ball.linear_velocity.length() < 1.0:
+			_hung_at.append(ball.global_position)
+	var lie := _hung_at.duplicate()
+	var many := _hung.size()
+	for ball in _hung:
+		ball.free()
+	_hung.clear()
+	_hung_at.clear()
+	var middle := _floor_middle(row)
+	var inside: Array = fell.values().filter(func(at): return Vector2(at.x - middle.x, at.z - middle.z).length() < row["radius"])
+	print("[climb] %s | %d balls hung there as the climb appeared | %d lie still under something, %d have no floor under them, %d of these inside the hall: %s" % [where, many,
+		lie.size(), fell.size(), inside.size(), inside.slice(0, 6)])
+	t.check("%s: the new climb pushes no ball through the floor" % where, inside.is_empty() and many > 0, "%d of %d" % [inside.size(), many])
+	_scan(row, _floor_middle(row))
+	var spots: Array = Array(ground.spots).filter(func(at): return ground.covered(at))
+	print("[climb] %s | %d of %d spots have something over them" % [where, spots.size(), ground.spots.size()])
+	await _keepers(where + ", as it stands", spots)
+	if not lie.is_empty():
+		await _keepers(where + ", where balls came to lie", lie)
+
+
+# Before the last floor breaks: a ball every 2 m, on the ground and above it.
+func _hang(row: Dictionary) -> void:
+	var middle := _floor_middle(row)
+	for x in range(-32, 33, 2):
+		for z in range(-32, 33, 2):
+			var far := Vector2(x, z).length()
+			if far < 12.0 or far > 32.0:
+				continue
+			for up in [1.2, 5.0, 9.0]:
+				var at := middle + Vector3(x, up, z)
+				if ground.fits(at):
+					_hung.append(ground.loose_ball(at))
 
 
 func _spots_by(trail: Array, spots: Array, cells: Dictionary) -> Array:
