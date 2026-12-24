@@ -14,6 +14,7 @@ import {
   evaluateHookOutcome,
   executeHookPlan,
   isHighLoad,
+  onlyCloudTrials,
   parseHookArgs,
   parsePushStdin,
   writtenFiles,
@@ -385,4 +386,17 @@ test("the quiet file does not follow a redirected cache folder", () => {
     path.join("/home/somebody", ".cache", "scrapkeep-engine", "quiet-until"),
   );
   assert.equal(quietFile({ SCRAPKEEP_QUIET_FILE: "/a/b" }, "/home/somebody"), "/a/b");
+});
+
+test("only a push that goes to cloud trial branches alone skips lint and load check", () => {
+  const a = "a".repeat(40);
+  const zero = "0".repeat(40);
+  const to = (ref, sha = a) => `x ${sha} ${ref} ${zero}`;
+  const trial = to("refs/heads/scratch/cloud-aaaaaaaaaa");
+  assert.equal(onlyCloudTrials(trial), true);
+  assert.equal(onlyCloudTrials([trial, to("refs/heads/t3/trunk")].join("\n")), false);
+  assert.equal(onlyCloudTrials(to("refs/heads/scratch/other")), false);
+  assert.equal(onlyCloudTrials(to("refs/heads/t3/scratch/cloud-a")), false);
+  assert.equal(onlyCloudTrials(""), false);
+  assert.equal(onlyCloudTrials(to("refs/heads/scratch/cloud-a", zero)), false);
 });

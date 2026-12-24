@@ -11,6 +11,7 @@ import { REPO_ROOT, isMain } from "../lib/cli.mjs";
 import { gitLines } from "../lib/git.mjs";
 import { holdsNeverPublic } from "../lib/never-public.mjs";
 import { loadPrivateWords, scanCommits } from "../lib/private-words.mjs";
+import { takePlace } from "../lib/push-places.mjs";
 import { NOT_COMPLETE } from "../load-check.mjs";
 import { lostAssets } from "../merge-lost-assets.mjs";
 
@@ -55,6 +56,16 @@ export function parsePushStdin(text) {
     ranges.push({ localSha, remoteSha: remoteSha && remoteSha !== ZERO_SHA ? remoteSha : null });
   }
   return ranges;
+}
+
+// quirk: such a branch only carries a commit to the machines that test it, lint and load check run there.
+export function onlyCloudTrials(text) {
+  const targets = (text || "")
+    .split("\n")
+    .map((line) => line.trim().split(/\s+/))
+    .filter(([, localSha]) => localSha && localSha !== ZERO_SHA)
+    .map(([, , remoteRef]) => remoteRef);
+  return targets.length > 0 && targets.every((ref) => ref?.startsWith("refs/heads/scratch/cloud-"));
 }
 
 export function changedFilesForRange(
@@ -370,24 +381,26 @@ export function parseHookArgs(argv) {
   return opts;
 }
 
+function refuseWhileMeasuring() {
+  const quiet = quietUntil(quietFile());
+  if (!quiet) return;
+  const time = quiet.toTimeString().slice(0, 5);
+  console.error(`pre-push: REFUSED, this computer is measuring until ${time}. Nothing was checked`);
+  console.error("or sent. Push again after that time.");
+  process.exit(1);
+}
+
 if (isMain(import.meta.url)) {
   const started = performance.now();
   const loadStart = os.loadavg()[0];
   const cpus = os.cpus().length;
-  const quiet = quietUntil(quietFile());
-  if (quiet) {
-    const time = quiet.toTimeString().slice(0, 5);
-    console.error(
-      `pre-push: REFUSED, this computer is measuring until ${time}. Nothing was checked`,
-    );
-    console.error("or sent. Push again after that time.");
-    process.exit(1);
-  }
+  refuseWhileMeasuring();
   try {
     const opts = parseHookArgs(process.argv.slice(2));
     let files = [];
     let unpublished = [];
     let tips = [];
+    let trial = false;
     if (opts.base) {
       files = gitLines(["diff", "--no-renames", "--name-only", `${opts.base}...HEAD`]);
       unpublished = [`${opts.base}..HEAD`];
@@ -395,6 +408,7 @@ if (isMain(import.meta.url)) {
     } else {
       const stdin = process.stdin.isTTY ? "" : readFileSync(0, "utf8");
       const ranges = parsePushStdin(stdin);
+      trial = onlyCloudTrials(stdin);
       tips = ranges.map((range) => range.localSha);
       files = [...new Set(ranges.flatMap((range) => changedFilesForRange(range)))];
       if (ranges.length) {
@@ -403,6 +417,20 @@ if (isMain(import.meta.url)) {
     }
 
     if (!checkNeverPublic(tips)) process.exit(1);
+    if (trial) {
+      const sent = checkPushedIdentity(unpublished) && checkPushedPrivate(unpublished);
+      console.error(`pre-push: ${sent ? "PASS" : "FAIL"} (cloud trial: private and identity only)`);
+      process.exit(sent ? 0 : 1);
+    }
+    let waitedMs = 0;
+    if (files.length) {
+      const held = takePlace(path.join(path.dirname(quietFile()), "push-places"));
+      process.on("exit", held.release);
+      for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"])
+        process.on(signal, () => process.exit(1));
+      waitedMs = held.waitedMs;
+      refuseWhileMeasuring();
+    }
 
     const plan = planHookChecks(files);
     // quirk: a merge of the trunk changes hundreds of scripts that were loaded when they were
@@ -422,7 +450,7 @@ if (isMain(import.meta.url)) {
     const ranLabels = [...(unpublished.length ? ["private"] : []), ...checked.ranLabels];
     const { loadMs } = checked;
     const loadEnd = os.loadavg()[0];
-    const elapsedS = (performance.now() - started - loadMs) / 1000;
+    const elapsedS = (performance.now() - started - loadMs - waitedMs) / 1000;
     const outcome = evaluateHookOutcome({
       ok,
       elapsedS,
