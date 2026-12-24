@@ -4,6 +4,7 @@ const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const TreeCard := preload("res://src/ui/tree_card.gd")
+const Makers := preload("res://src/ui/makers.gd")
 const CraftTurns := preload("res://src/core/craft_turns.gd")
 const KitArrival := preload("res://src/ui/kit_arrival.gd")
 const EquipmentMarks := preload("res://src/ui/equipment_marks.gd")
@@ -58,6 +59,13 @@ class _Backdrop:
 	var glow_tex: Texture2D = null
 
 	func _draw() -> void:
+		if Makers.cards != "":
+			# The place stays in sight, only darker: the cards are the lit thing in it.
+			draw_rect(Rect2(Vector2.ZERO, size), Color(0.035, 0.026, 0.022, 0.70))
+			if glow_tex != null:
+				var pool := Vector2(size.x * 1.1, size.y * 1.3)
+				draw_texture_rect(glow_tex, Rect2(size * Vector2(0.5, 0.42) - pool * 0.5, pool), false, Color(Makers.LAMP, 0.20))
+			return
 		# Warm workshop shade letting the sunlit canyon read through around the edges.
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.06, 0.075, 0.085, 0.78))
 		var focus := size * Vector2(0.5, 0.50)
