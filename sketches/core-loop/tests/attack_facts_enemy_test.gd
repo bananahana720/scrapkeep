@@ -5,6 +5,8 @@ const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Lobber := preload("res://src/combat/lobber.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
+const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
+const T := preload("res://tests/support/t.gd")
 
 # Attack facts, packet 1 (DESIGN-NOTES, "Attack facts, enemies"): a mapped enemy's attack
 # publishes attack_phase with a unique instance id, its ATTACK_ROWS id, its phase and the
@@ -53,9 +55,15 @@ var _charge_ticks := 0
 var _charge_bad: Array = []
 var _glow_bad: Array = []
 var _glow_ticks := 0
+var _lobber_uses_machine := false
+var _lobber_machine_charged := false
+var _lobber_arm_peak_rad := 0.0
+var _lobber_arm_rest := Quaternion.IDENTITY
+var _lobber_arm_bone := -1
 
 
 func _initialize() -> void:
+	EnemyClips.headless = true
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)
@@ -231,7 +239,8 @@ func _observe() -> void:
 			if first.shots > 0:
 				_stage_done = true
 		4:
-			if first._muzzle_material.emission_energy_multiplier > 1.5:
+			var lit: bool = (first.charge > 0.14 and first.machine.clip == "windup") if first.machine != null else first._muzzle_material.emission_energy_multiplier > 1.5
+			if lit:
 				first.take_damage(100000.0)
 				_stage_done = true
 		5:
@@ -249,7 +258,8 @@ func _observe() -> void:
 
 
 # Each tick of the wind-up, the fact's progress must be the lobber's public charge, and
-# moving the muzzle glow away from its formula must not move the fact.
+# moving the visual glow/load away from its formula must not move the fact. On the machine
+# body path, also confirm the body really enters wind-up and swings LobberArm.
 func _observe_charge(lobber) -> void:
 	var facts: Dictionary = lobber.attack_facts()
 	if facts.is_empty() or facts["phase"] != "windup":
@@ -257,9 +267,27 @@ func _observe_charge(lobber) -> void:
 	_charge_ticks += 1
 	if not is_equal_approx(float(facts["progress"]), lobber.charge):
 		_charge_bad.append("tick %d: progress %.4f vs charge %.4f" % [_ticks, facts["progress"], lobber.charge])
-	# Force the glow off its formula and poll again in this same tick, so a fact that read the
-	# glow would pick the forced value up; the fact must still equal the charge.
-	lobber._muzzle_material.emission_energy_multiplier = 77.0
+	# Force the visual cue off its formula and poll again in this same tick, so a fact that read the
+	# glow/lamp/load would pick the forced value up; the fact must still equal the charge.
+	if lobber.machine == null:
+		lobber._muzzle_material.emission_energy_multiplier = 77.0
+	else:
+		_lobber_uses_machine = true
+		var skel: Skeleton3D = lobber.machine.skeleton
+		if _lobber_arm_bone < 0 and skel != null:
+			_lobber_arm_bone = skel.find_bone("LobberArm")
+			if _lobber_arm_bone >= 0:
+				_lobber_arm_rest = skel.get_bone_pose_rotation(_lobber_arm_bone)
+		if _lobber_arm_bone >= 0 and skel != null:
+			var angle := _lobber_arm_rest.angle_to(skel.get_bone_pose_rotation(_lobber_arm_bone))
+			_lobber_arm_peak_rad = maxf(_lobber_arm_peak_rad, angle)
+		if T.plant_active("--plant-lobber-charge"):
+			_lobber_arm_peak_rad = 0.0
+		if lobber.machine.clip == "windup" and _lobber_arm_peak_rad > 0.25:
+			_lobber_machine_charged = true
+		if lobber.machine.skin != null:
+			lobber.machine.skin.set_instance_shader_parameter("inst_lamp", 77.0)
+		lobber.machine.show_load(0.0)
 	lobber._facts_poll()
 	_glow_ticks += 1
 	var forced: Dictionary = lobber.attack_facts()
@@ -395,7 +423,10 @@ func _judge_lobber() -> void:
 	_report("lobber_progress_is_charge", _charge_ticks >= 5 and _charge_bad.is_empty(),
 		"wind-up progress equals the public charge on %d ticks %s" % [_charge_ticks, _charge_bad.slice(0, 3)])
 	_report("lobber_glow_independent", _glow_ticks >= 5 and _glow_bad.is_empty(),
-		"the glow was forced to 77 and the fact re-polled in the same tick on %d wind-up ticks; progress still equalled the charge %s" % [_glow_ticks, _glow_bad.slice(0, 3)])
+		"the glow/lamp was forced to 77 and the fact re-polled in the same tick on %d wind-up ticks; progress still equalled the charge %s" % [_glow_ticks, _glow_bad.slice(0, 3)])
+	if _lobber_uses_machine:
+		_report("lobber_machine_shows_charge", _lobber_machine_charged,
+			"machine body entered windup and swung LobberArm %.3f rad from rest" % _lobber_arm_peak_rad)
 	var src := FileAccess.get_file_as_string("res://src/combat/enemy.gd")
 	_report("lobber_no_glow_inversion", not src.contains("_muzzle") \
 			and not src.contains("LOBBER_GLOW") and not src.contains("LOBBER_MIN_CHARGE"),

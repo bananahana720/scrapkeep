@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, symlinkSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readSync, symlinkSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { scratchHomeEnv, userDataEnv } from "../godot-home.mjs";
@@ -55,6 +55,21 @@ export function requireGodotBinary({
   return binary;
 }
 
+// quirk: On machines where agents work GODOT_BIN names scripts/engine-starter/godot, whose second line names the engine.
+export function engineBehind(binary) {
+  let file;
+  try {
+    file = openSync(binary, "r");
+    const start = Buffer.alloc(4096);
+    const text = start.toString("utf8", 0, readSync(file, start, 0, start.length, 0));
+    return /^#!\/bin\/sh\nengine='([^'\n]+)'\n/.exec(text)?.[1] ?? binary;
+  } catch {
+    return binary;
+  } finally {
+    if (file !== undefined) closeSync(file);
+  }
+}
+
 // quirk: Headless tests and the load check run on the engine from scripts/test-engine/build.sh where it is installed. It
 // quirk: starts the game in less time and reports the same. Deleting that file, or SCRAPKEEP_TEST_GODOT=stock, goes back.
 // quirk: Imports, exports and drawn runs stay on the stock engine, and so does any GODOT_BIN that is not a stock install.
@@ -64,8 +79,9 @@ export function testGodot(
 ) {
   const installs = ["/usr/bin/godot", RECORDED_LINUX_GODOT, CLOUD_LINUX_GODOT, macAppGodot(home)];
   const named = env.SCRAPKEEP_TEST_GODOT;
+  const engine = engineBehind(stock);
   const installed = path.join(home, ".cache/scrapkeep-engine/godot-tests");
-  const fast = named ?? (installs.includes(stock) && exists(installed) && installed);
+  const fast = named ?? (installs.includes(engine) && exists(installed) && installed);
   return fast && fast !== "stock"
     ? { binary: fast, env: { SCRAPKEEP_KEEP_PARSERS: "2" } }
     : { binary: stock, env: {} };
@@ -96,10 +112,10 @@ export function isolatedHomeAndDataEnv(homeDir, baseEnv = {}) {
   return { ...baseEnv, HOME: homeDir, XDG_DATA_HOME: homeDir };
 }
 
-export function isolatedXdgStateEnv(baseEnv, stateDir) {
+export function isolatedXdgStateEnv(baseEnv, stateDir, platform = process.platform) {
   return {
     ...baseEnv,
-    XDG_DATA_HOME: path.join(stateDir, "data"),
+    ...userDataEnv(path.join(stateDir, "data"), platform, {}),
     XDG_CONFIG_HOME: path.join(stateDir, "config"),
     XDG_CACHE_HOME: path.join(stateDir, "cache"),
   };

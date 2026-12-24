@@ -6,6 +6,9 @@ render_mode cull_disabled, specular_disabled, diffuse_lambert_wrap;
 uniform float radius = 20.0;
 uniform float height = 26.0;
 uniform float rate = 1.0;
+// Tiring air (src/world/rising_air.gd): smaller scraps, and this many seconds behind.
+uniform float shown = 1.0;
+uniform float lag_s = 0.0;
 
 mat3 turned(vec3 a) {
 	vec3 s = sin(a);
@@ -16,7 +19,7 @@ mat3 turned(vec3 a) {
 }
 
 void vertex() {
-	float t = TIME * rate;
+	float t = (TIME - lag_s) * rate;
 	float seed = UV2.x;
 	float h = fract(VERTEX.y + t * 0.035);
 	float angle = seed + t * (0.7 + 0.35 * UV2.y) + h * 3.0;
@@ -24,7 +27,7 @@ void vertex() {
 	mat3 turn = turned(vec3(seed * 7.0 + t * 2.1, seed * 3.0 + t * 1.3, seed * 5.0 + t * 0.9));
 	// The sheet bellies in the wind, and it grows and shrinks at the ends of its climb.
 	vec3 sheet = vec3(VERTEX.x, 0.22 * sin(VERTEX.x * 3.2 + t * 5.0 + seed), VERTEX.z);
-	float size = smoothstep(0.0, 0.04, h) * (1.0 - smoothstep(0.9, 1.0, h));
+	float size = smoothstep(0.0, 0.04, h) * (1.0 - smoothstep(0.9, 1.0, h)) * shown;
 	NORMAL = turn * normalize(vec3(-0.7 * cos(VERTEX.x * 3.2 + t * 5.0 + seed), 1.0, 0.0));
 	VERTEX = vec3(cos(angle) * ring, 1.2 + h * height, sin(angle) * ring) + turn * sheet * size;
 }

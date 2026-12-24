@@ -162,6 +162,7 @@ func _impact(enemy, rate: int) -> void:
 	var plates: MeshInstance3D = enemy.get_node("ReactionPivot/BrutePlates")
 	var fans := {}
 	var rim := INF
+	var flash_light_ok := false
 	for node in enemy.world_root.get_children():
 		if node is GPUParticles3D and node.emitting:
 			var point := plates.to_local(node.global_position)
@@ -174,9 +175,16 @@ func _impact(enemy, rate: int) -> void:
 			for point in fill.get("vertices", PackedVector3Array()):
 				var offset: Vector3 = point - center
 				rim = minf(rim, Vector2(offset.x, offset.z).length())
+		elif node.has_method("lit_box") and node.is_processing():
+			var extent = node.get_instance_shader_parameter(&"extent")
+			var origin = node.get_instance_shader_parameter(&"origin")
+			if extent is Vector4 and origin is Vector4:
+				var off_c := Vector2(origin.x - center.x, origin.z - center.z).length()
+				flash_light_ok = is_equal_approx(extent.y, ring.radius) and off_c < 0.05
+				rim = extent.y
 	_t.check("%d Hz outward spray at both fists" % rate, fans.size() == 2, str(fans))
-	_t.check("%d Hz stripes clear the fists at contact, outer flash remains" % rate,
-		not ring.painter().visible and rim > 5.0 and rim < 5.3, str(rim))
+	var flash_ok: bool = (not ring.painter().visible and rim > 5.0 and rim < 5.3) if not flash_light_ok else (not ring.painter().visible and flash_light_ok)
+	_t.check("%d Hz stripes clear the fists at contact, outer flash remains" % rate, flash_ok, str(rim))
 
 
 func _exhaust(plate: MeshInstance3D, rig: Skeleton3D, exhale: bool) -> bool:
@@ -538,6 +546,78 @@ func _invariance() -> void:
 		"seed 11; 160 physics frames; position, velocity, collider, telegraph, attack frame/phase/clock exact; largest difference %.9f" % largest)
 
 
+func _machine_pad_y(enemy, index: int) -> float:
+	var rig: Skeleton3D = enemy.machine.skeleton
+	var bone := rig.find_bone(PADS[index])
+	rig.force_update_all_bone_transforms()
+	return rig.get_bone_global_pose(bone).origin.y - rig.get_bone_global_rest(bone).origin.y
+
+
+func _machine_windup(rate: int) -> void:
+	var prev_clips := EnemyClips.headless
+	var prev_rate := Engine.physics_ticks_per_second
+	EnemyClips.headless = true
+	Engine.physics_ticks_per_second = rate
+	MachineBody.enabled = true
+	var enemy = _spawn()
+	var has_machine: bool = enemy.machine != null
+	_t.check("%d Hz machine brute spawned" % rate, has_machine)
+	if not has_machine:
+		enemy.free()
+		Engine.physics_ticks_per_second = prev_rate
+		MachineBody.enabled = false
+		EnemyClips.headless = prev_clips
+		return
+	await physics_frame
+	_warn(enemy)
+	if T.plant_active("--plant-brute-windup"):
+		enemy.warn_seconds += 0.25
+	var ring = enemy.telegraph()
+	var center: Vector3 = ring.center
+	var want_r: float = enemy.grown(enemy.SLAM_RADIUS)
+	var inside_edge := center + Vector3.RIGHT * (want_r - 0.01)
+	var outside_edge := center + Vector3.RIGHT * (want_r + 0.02)
+	inside_edge.y = ring.terrain.height_at(inside_edge)
+	outside_edge.y = ring.terrain.height_at(outside_edge)
+	_t.check("%d Hz machine slam mark matches real radius" % rate,
+		is_equal_approx(ring.radius, want_r) and ring.contains(center)
+		and ring.contains(inside_edge) and not ring.contains(outside_edge),
+		"radius %.3f vs %.3f" % [ring.radius, want_r])
+	var flashes := []
+	ring.went_live.connect(func(): flashes.append(true))
+	var delta := 1.0 / float(rate)
+	var peak := Vector2(-INF, -INF)
+	var struck_pad := Vector2(INF, INF)
+	var contact := -1
+	var saw_strike := false
+	for tick in range(1, ceili(rate * 3.5)):
+		await physics_frame
+		if enemy.slams == 0:
+			peak.x = maxf(peak.x, _machine_pad_y(enemy, 0))
+			peak.y = maxf(peak.y, _machine_pad_y(enemy, 1))
+			continue
+		if contact < 0:
+			contact = tick
+		var elapsed := (tick - contact) * delta
+		if elapsed <= 0.16:
+			saw_strike = saw_strike or enemy.machine.clip == "strike"
+			struck_pad.x = minf(struck_pad.x, _machine_pad_y(enemy, 0))
+			struck_pad.y = minf(struck_pad.y, _machine_pad_y(enemy, 1))
+	var timing_ok := contact >= 0 and flashes.size() == 1 and absf(contact * delta - enemy.SLAM_WARN) <= delta + 0.0001
+	var pads_ok := peak.x >= 1.0 and peak.y >= 1.0 and saw_strike and struck_pad.x <= -0.15 and struck_pad.y <= -0.15
+	var rest_ok: bool = enemy.machine.clip == "rest" and absf(_machine_pad_y(enemy, 0)) < 0.05 and absf(_machine_pad_y(enemy, 1)) < 0.05
+	_t.check("%d Hz machine slam timing matches real blow" % rate, timing_ok,
+		"contact %.3fs vs %.3fs, flashes %d" % [contact * delta, enemy.SLAM_WARN, flashes.size()])
+	_t.check("%d Hz machine fists raise, slam and settle" % rate, pads_ok and rest_ok,
+		"peak=(%.3f, %.3f) strike=(%.3f, %.3f) saw_strike=%s end_clip=%s end_y=(%.3f, %.3f)" % [
+			peak.x, peak.y, struck_pad.x, struck_pad.y, saw_strike, enemy.machine.clip,
+			_machine_pad_y(enemy, 0), _machine_pad_y(enemy, 1)])
+	enemy.free()
+	Engine.physics_ticks_per_second = prev_rate
+	MachineBody.enabled = false
+	EnemyClips.headless = prev_clips
+
+
 func _run() -> void:
 	_t.eq("E09 pose name", EventKinds.ATTACK_ROWS["E09"]["pose"], "e09_pads_raise")
 	await _boot()
@@ -546,6 +626,7 @@ func _run() -> void:
 		_contact(rate)
 		_stride(rate)
 		await _turn(rate)
+		await _machine_windup(rate)
 	await _cycle()
 	await _cuts()
 	await _invariance()

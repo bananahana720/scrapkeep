@@ -137,7 +137,7 @@ func _roster() -> void:
 	_t.check("The three worlds keep their own painted silhouettes", baked == silhouettes and bland.is_empty(), str(bland))
 
 	_t.check("The distant lobber keeps its lamp, its cream bucket and its stones", _is_made_of(shells.get("lobber"), [[8, 0], [0, 3], [12, -1]]))
-	_t.check("The distant boar keeps the eyes in its mask", _is_made_of(shells.get("plated_brute"), [[8, 0]]))
+	_t.check("The distant plated brute keeps its lamp, its cream gantry and its steel plates", _is_made_of(shells.get("plated_brute"), [[8, 0], [0, 3], [1, 0]]))
 
 
 func _carries_hit(body: Enemy, leader: bool) -> bool:
