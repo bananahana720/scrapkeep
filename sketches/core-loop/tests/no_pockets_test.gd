@@ -43,14 +43,15 @@ const ROWS := [
 	{"id": "pit", "stage": 3, "at": Vector2(0, 255), "radius": 60.0, "above": 20.0, "below": 20.0, "tells": [],
 		"known": [Vector3(0.0, -99.0, 217.0), Vector3(12.5, -98.2, 216.1), Vector3(-13.0, -98.2, 216.3)]},
 	{"id": "sinkhole", "stage": 4, "at": Vector2(0, 388), "radius": 46.0, "above": 20.0, "below": 20.0, "tells": [],
-		"asked": [Vector2(-44.9, 367.4), Vector2(-36.6, 366.4)]},
+		"strips": ["ring_tube_1", "ring_tube_2", "ring_tube_3", "corkscrew_1"], "asked": [Vector2(-44.9, 367.4), Vector2(-36.6, 366.4)]},
 	{"id": "islands", "stage": 5, "at": Vector2(0, 530), "radius": 80.0, "above": 24.0, "below": 24.0, "tells": []},
 	{"id": "crown", "stage": 6, "at": Vector2(0, 470), "radius": 58.0, "above": 24.0, "below": 24.0, "tells": []},
 ]
-const PARTS := ["landing", "pockets", "silence", "rim", "net", "known", "falls", "doors"]
+const PARTS := ["landing", "pockets", "silence", "rim", "net", "known", "falls", "doors", "strips"]
 const SHORT_PARTS := ["landing"]
 const DIRECTIONS := 36
 # A lane of the Pit's hoist, plate and ramp with their banks, measured from the hoist.
+const STRIP_APART_M := 5.0
 const DOOR_SPEEDS := [5.0, 15.0, 30.0, 50.0, 70.0]
 const LANE_FROM_M := 24.0
 const LANE_TO_M := 80.0
@@ -209,6 +210,22 @@ func _row(row: Dictionary, parts: Array, only: Array) -> void:
 		else:
 			t.eq("%s has lost %d pieces" % [row["id"], phase - 1], phases - game.flow.warden.chunks_left(), phase - 1)
 		await _look(row, phase, parts, arrival)
+	if "strips" in parts and row.has("strips"):
+		await _win(row)
+		for named: String in _list(OS.get_cmdline_user_args(), "--strips=", row["strips"]):
+			await _strip(row["id"], named)
+
+
+# The last piece off a park's Warden, and what falls after it has come down.
+func _win(row: Dictionary) -> void:
+	for blow in 40:
+		if not is_instance_valid(game.flow.warden) or game.flow.warden.is_dead():
+			break
+		if not game.flow.warden.receive_strike():
+			_take_piece(game.flow.warden)
+		await _seconds(1.0)
+	t.check("%s is won" % row["id"], not is_instance_valid(game.flow.warden) or game.flow.warden.is_dead())
+	await _seconds(10.0)
 
 
 func _fight(row: Dictionary) -> Node:
@@ -879,6 +896,91 @@ func _drive_skip() -> void:
 	hoist.height = hoist.LEVEL * 0.99 * share
 	hoist.speed = 0.0
 	hoist.idle = 0.0
+
+
+# --- the whole length of a tube, once the fight is won ---
+
+
+# Balls pushed from every spot on, in and under a tube and 4 m around it. One is free when it comes into the open, or to
+# a spot from which another one does: that way a bent tube with an open end is no trap.
+func _strip(id: String, named: String) -> void:
+	var where := "%s won, %s" % [id, named]
+	var tube: Node = game.find_child(named, true, false)
+	if not t.check("%s: the tube stands" % where, tube != null):
+		return
+	var box := _box_of(tube).grow(4.0)
+	ground = Ground.new(self, box.get_center(), Vector2(box.size.x, box.size.z).length() * 0.5)
+	ground.sunk = _under_ground
+	ground.scan(box.end.y, box.position.y - 6.0)
+	var spots: Array = Array(ground.spots).filter(func(at): return at.x > box.position.x and at.x < box.end.x and at.z > box.position.z and at.z < box.end.z)
+	var open := []
+	for at: Vector3 in spots:
+		if open.is_empty() and ground.in_the_open(at) and not _under_ground(at):
+			var tries: Dictionary = await _player_leaves(at)
+			if tries["out"]:
+				open.append(at)
+			break
+	t.check("%s: the player's ball can be steered now" % where, not open.is_empty(), "%d spots, box %s" % [spots.size(), box])
+	var out := await ground.can_leave(spots, 4.0)
+	var free := {}
+	var cells := {}
+	for i in spots.size():
+		cells.get_or_add(Vector3i((spots[i] / 1.5).round()), []).append(i)
+		if out[i]["ways"] > 0:
+			free[i] = true
+	var leads := out.map(func(one): return _spots_by(one["trail"], spots, cells))
+	var grown := true
+	while grown:
+		grown = false
+		for i in spots.size():
+			if not free.has(i) and leads[i].any(func(k): return free.has(k)):
+				free[i] = true
+				grown = true
+	var held := range(spots.size()).filter(func(i): return not free.has(i) and not _under_ground(spots[i]))
+	var rooms := []
+	for i in held:
+		var room := rooms.filter(func(one): return spots[one[0]].distance_to(spots[i]) < STRIP_APART_M)
+		if room.is_empty():
+			rooms.append([i])
+		else:
+			room[0].append(i)
+	print("[strip] %s | %d spots, %d keep every loose ball, in %d groups" % [where, spots.size(), held.size(), rooms.size()])
+	for room in rooms:
+		print("[strip room] %s | %s and %d spots within %.0f m | a ball moves %.1f m at most | beside %s" % [where, spots[room[0]], room.size() - 1, STRIP_APART_M,
+			out[room[0]]["best"], ground.bodies_at(spots[room[0]], Ground.R + 0.15)])
+	var share: PackedStringArray = _list(OS.get_cmdline_user_args(), "--share=", ["0/1"])[0].split("/")
+	var kept := 0
+	for k in rooms.size():
+		if k % int(share[1]) != int(share[0]):
+			continue
+		var at: Vector3 = spots[rooms[k][0]]
+		var tries: Dictionary = await _player_leaves(at)
+		if not tries["out"]:
+			kept += 1
+			_find("strip", where, at, "STAYS CAUGHT, the player's ball moves %.1f m at most, %s, beside %s" % [tries["best"], tries["by"], ground.bodies_at(at, Ground.R + 0.15)])
+	t.check("%s: no spot of the tube keeps the ball" % where, kept == 0 and not spots.is_empty(), "%d groups keep loose balls, %d keep the player's" % [rooms.size(), kept])
+
+
+func _spots_by(trail: Array, spots: Array, cells: Dictionary) -> Array:
+	var out := {}
+	for at: Vector3 in trail:
+		for k: int in cells.get(Vector3i((at / 1.5).round()), []):
+			if spots[k].distance_to(at) < 1.0:
+				out[k] = true
+	return out.keys()
+
+
+func _box_of(node: Node) -> AABB:
+	var box := AABB()
+	var first := true
+	for shape: CollisionShape3D in node.find_children("*", "CollisionShape3D", true, false):
+		if not shape.shape is ConcavePolygonShape3D:
+			continue
+		for corner: Vector3 in shape.shape.get_faces():
+			var at := shape.global_transform * corner
+			box = AABB(at, Vector3.ZERO) if first else box.expand(at)
+			first = false
+	return box
 
 
 # --- at the rim ---

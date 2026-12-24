@@ -318,6 +318,7 @@ func _leave(places: Array, seconds: float, goal: Callable) -> Array[Dictionary]:
 	best.resize(balls.size())
 	var left := PackedByteArray()
 	left.resize(balls.size())
+	var trails := balls.map(func(_ball): return [])
 	for tick in int(seconds * rate):
 		for i in balls.size():
 			var way := Vector3.RIGHT.rotated(Vector3.UP, (i % WAYS) * TAU / WAYS)
@@ -331,13 +332,16 @@ func _leave(places: Array, seconds: float, goal: Callable) -> Array[Dictionary]:
 			best[i] = maxf(best[i], gone)
 			if left[i] == 0 and (goal.call(ball.global_position) if goal.is_valid() else got_away(gone, AWAY, ball.global_position)):
 				left[i] = 1
+			if tick % maxi(1, rate / 3) == 0 and not (sunk.is_valid() and sunk.call(ball.global_position)):
+				trails[i].append(ball.global_position)
 		await tree.physics_frame
 	var out: Array[Dictionary] = []
 	for p in places.size():
-		var row := {"ways": 0, "best": 0.0, "rest": from[p * WAYS]}
+		var row := {"ways": 0, "best": 0.0, "rest": from[p * WAYS], "trail": []}
 		for k in WAYS:
 			var far := best[p * WAYS + k]
 			row["ways"] += left[p * WAYS + k]
+			row["trail"].append_array(trails[p * WAYS + k])
 			row["best"] = maxf(row["best"], far)
 		out.append(row)
 	for ball in balls:
