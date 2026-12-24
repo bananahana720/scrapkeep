@@ -58,6 +58,19 @@ const KEEP_SIDE := 0.3
 const KEEP_LIFT := 4.0
 
 
+# A force of the world on a ball moving at `velocity`, without the part that
+# would slow it along the ground. A ball that hardly moves takes all of it.
+static func never_brake(accel: Vector3, velocity: Vector3) -> Vector3:
+	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	if flat.length() < 0.5:
+		return accel
+	var along := flat.normalized()
+	var against := accel.dot(along)
+	if against < 0.0:
+		accel -= along * against
+	return accel
+
+
 # What a big hit's push may do to a ball moving at `velocity`.
 static func shove(velocity: Vector3, push: Vector3) -> Vector3:
 	var motion := Vector3(velocity.x, 0.0, velocity.z)
