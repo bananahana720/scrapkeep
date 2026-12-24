@@ -225,7 +225,8 @@ func _is_out(row: Dictionary) -> bool:
 	return game.run.over and flow.run_won or not flow.state in [flow.BOSS, flow.VICTORY]
 
 
-# A player who looks for the way out: to a spot in front of the nearest arch, then through it.
+# A player who looks for the way out: to a spot in front of the nearest arch, then through it. Where a wall holds the ball
+# for a second they roll along it, first the way out's way, then back, each time a second longer.
 func _finds_an_arch(row: Dictionary, hz: int, way: Vector3, lies: Vector3) -> bool:
 	if offers.is_empty():
 		return false
@@ -235,6 +236,10 @@ func _finds_an_arch(row: Dictionary, hz: int, way: Vector3, lies: Vector3) -> bo
 		if offer.at.distance_to(player.shown_position()) < goal.distance_to(player.shown_position()):
 			goal = offer.at
 	var through := false
+	var was: Vector3 = player.shown_position()
+	var round_until := 0
+	var rounds := 0
+	var along := Vector3.ZERO
 	for i in int(BACK_S * hz):
 		if _is_out(row) or not game.flow.state == game.flow.GATES:
 			player.source.hold = {}
@@ -247,6 +252,15 @@ func _finds_an_arch(row: Dictionary, hz: int, way: Vector3, lies: Vector3) -> bo
 		through = rel.dot(way) < -3.0 and absf(rel.dot(way.cross(Vector3.UP))) < 3.0 or through and rel.dot(way) < 6.0
 		var to: Vector3 = way if through else goal - way * 9.0 - player.shown_position()
 		to = Vector3(to.x, 0.0, to.z).normalized()
+		if i >= round_until and i % hz == 0 and i > 0:
+			if was.distance_to(player.shown_position()) < 1.0:
+				rounds += 1
+				round_until = i + (1 + rounds) * hz
+				along = to.cross(Vector3.UP)
+				along *= signf(along.dot(way) + 0.001) * (1.0 if rounds % 2 == 1 else -1.0)
+			was = player.shown_position()
+		if i < round_until:
+			to = along
 		var yaw: float = game.camera.yaw
 		player.source.hold = {"move": Vector2(to.dot(Vector3(cos(yaw), 0.0, -sin(yaw))), to.dot(Vector3(-sin(yaw), 0.0, -cos(yaw)))).limit_length(1.0)}
 		await physics_frame
