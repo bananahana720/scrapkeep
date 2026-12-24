@@ -1,12 +1,12 @@
 extends RefCounted
 
-# Riveted iron for a Warden's authored body, chosen by HeroAssets.WARDEN_FINISHES. The shape is the model's own:
+# Riveted iron for the body of the Wardens that hang at MOUNTINGS. The shape is the model's own:
 # its vertex paint says what is a cell's rim and what is plate, and this lays iron, bare steel, rust and rivets by it.
 # Only the rims can light, by a mask on the second UV, so an open Warden shows thin lines and not a lit lump.
 
 const Palette := preload("res://src/core/palette.gd")
 
-const NAME := "iron"
+const MOUNTINGS := ["headframe"]
 const SLOT := "ancient_enamel"
 const LOOK := "w2_quarry_iron"
 const TILE_M := 3.2
@@ -16,11 +16,21 @@ const PLATE := Color(0.19, 0.17, 0.155)
 const STEEL := Color(0.62, 0.57, 0.52)
 const RUST := Color(0.36, 0.12, 0.045)
 const STRUCK := Color(4.2, 3.7, 3.0)
+# What flies off him when he is struck.
+const SHED := Color("6b4a38")
 const RIVET_M := 0.055
 const RIVET_SIDES := 6
 const PLAIN := Vector2(0.3, 0.45)
 const FACE := 0.6
 const MASK := 64
+# How the mask runs along the second UV: nothing at DARK, GLOW_NEAR of the light at SOFT, all of it at FULL. The faces
+# of the rims lie at SOFT and their sides at DARK. Slid by the way between them, the sides light too and the faces burn
+# at full strength, so from far off the lines are broader and brighter and stay lines.
+const DARK := 0.35
+const SOFT := 0.55
+const FULL := 0.75
+const GLOW_NEAR := 0.45
+const FAR_M := Vector2(18.0, 45.0)
 # The mask is laid in half its height, so sliding it by the other half never wraps.
 const LOW := 0.02
 const HIGH := 0.48
@@ -32,6 +42,11 @@ static var _made := {}
 static func reset_for_tests() -> void:
 	_mask = null
 	_made.clear()
+
+
+# Whether this enemy is one of the iron Wardens.
+static func worn_by(enemy: Object) -> bool:
+	return is_instance_valid(enemy) and enemy.get("mounting") in MOUNTINGS
 
 
 static func paint(mat: StandardMaterial3D) -> void:
@@ -56,8 +71,9 @@ static func paint(mat: StandardMaterial3D) -> void:
 	light_to(mat, 1.0)
 
 
-# The rims burn from the crown down to `share` of the body's height.
-static func light_to(mat: StandardMaterial3D, share: float) -> void:
+# The rims burn from the crown down to `share` of the body's height, seen from `metres` away.
+static func light_to(mat: StandardMaterial3D, share: float, metres := 0.0) -> void:
+	mat.uv2_offset.x = (SOFT - DARK) * smoothstep(FAR_M.x, FAR_M.y, metres)
 	mat.uv2_offset.y = (HIGH - LOW) * clampf(share, 0.0, 1.0) + 0.5 - HIGH
 
 
@@ -76,7 +92,9 @@ static func _rim_mask() -> ImageTexture:
 		var image := Image.create_empty(MASK, MASK, false, Image.FORMAT_RGB8)
 		for y in MASK:
 			for x in MASK:
-				image.set_pixel(x, y, Color.WHITE if x >= MASK / 2 and y >= MASK / 2 else Color.BLACK)
+				var u := (x + 0.5) / MASK
+				var light := remap(clampf(u, DARK, SOFT), DARK, SOFT, 0.0, GLOW_NEAR) + remap(clampf(u, SOFT, FULL), SOFT, FULL, 0.0, 1.0 - GLOW_NEAR)
+				image.set_pixel(x, y, Color(light, light, light).linear_to_srgb() if y >= MASK / 2 else Color.BLACK)
 		_mask = ImageTexture.create_from_image(image)
 	return _mask
 
@@ -121,9 +139,8 @@ static func _iron(arrays: Array, lit: bool) -> void:
 		var rim := smoothstep(0.55, 0.7, was.r / maxf(was.g, 0.001)) * smoothstep(0.07, 0.12, was.g)
 		rims.append(rim)
 		var share := (at.y - low) / maxf(high - low, 0.01)
-		# Only the face of a rim lights, not the sides of its cell.
 		var outward := n.dot((at - middle).normalized())
-		uv2.append(Vector2(0.9 if lit and rim > 0.5 and outward > FACE else 0.1, lerpf(HIGH, LOW, 1.0 - share)))
+		uv2.append(Vector2(0.05 if not lit or rim <= 0.5 else SOFT if outward > FACE else DARK, lerpf(HIGH, LOW, 1.0 - share)))
 		var side := Vector3.UP.cross(n)
 		if side.length() > 0.35:
 			side = side.normalized()
@@ -186,7 +203,7 @@ static func _rivets(arrays: Array, rims: PackedFloat32Array) -> void:
 			normals.append((n + way).normalized())
 			colours.append(PLATE * 2.2)
 			uv.append(PLAIN)
-			uv2.append(Vector2(0.1, 0.1))
+			uv2.append(Vector2(0.05, 0.1))
 			tangents.append_array([across.x, across.y, across.z, 1.0])
 			for b in each:
 				bones.append(bones[from * each + b])

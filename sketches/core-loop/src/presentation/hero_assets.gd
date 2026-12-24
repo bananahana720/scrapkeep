@@ -23,8 +23,6 @@ const HordeCover := preload("res://src/combat/horde_cover.gd")
 const PaintKeep := preload("res://src/core/paint_keep.gd")
 const WardenIron := preload("res://src/presentation/warden_iron.gd")
 const WARDEN_ENAMEL := Color("a4b2bc")
-# What an authored body is made of, by where he hangs. Its own enamel without a row.
-const WARDEN_FINISHES := {"headframe": WardenIron.NAME}
 const WARDEN_GLOW := {"meltdown": Color("ff5620"), "brood": Color("39ffc6")}
 const WARDEN_PORCELAIN := {"mind": Color("fff1d0")}
 const WARDEN_BODIES := {
@@ -3251,7 +3249,7 @@ func _dress_warden_body(warden) -> void:
 		"seen": {"charging": false, "pulses": warden.pulses, "staggered": warden.staggered(),
 			"chunks": warden.chunks_left(), "rides": _driver_count(warden, "rides")}}
 	rec.skeleton = body.find_child("Skeleton3D", true, false) as Skeleton3D
-	rec.iron = WARDEN_FINISHES.get(warden.mounting, "") == WardenIron.NAME
+	rec.iron = WardenIron.worn_by(warden)
 	if rec.iron:
 		for view: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
 			view.mesh = WardenIron.mesh_of(view.mesh, view.get_parent() == rec.skeleton)
@@ -3293,7 +3291,7 @@ func _dress_warden_body(warden) -> void:
 	if kind == "swarm":
 		# His burst paint is ready before the last hit, so that hit does not wait for a shader.
 		var wreck := rec.materials.ancient_enamel.duplicate() as StandardMaterial3D
-		_burst_paint(wreck)
+		burst_paint(wreck)
 		PaintKeep.hold(wreck)
 		PaintKeep.hold(_lens_faded(wreck))
 	warden.died.connect(_warden_died.bind(id), CONNECT_ONE_SHOT)
@@ -3522,7 +3520,9 @@ func _light_iron(rec: Dictionary, enamel: StandardMaterial3D) -> void:
 		rec.materials.ancient_light.emission = lamp
 	if open:
 		rec.iron_open_s = maxf(rec.iron_open_s, left)
-		WardenIron.light_to(enamel, left / maxf(rec.iron_open_s, 0.01))
+		var lens := get_viewport().get_camera_3d()
+		var metres: float = lens.global_position.distance_to(rec.warden.global_position) if lens != null else 0.0
+		WardenIron.light_to(enamel, left / maxf(rec.iron_open_s, 0.01), metres)
 
 
 func _drive_body(rec: Dictionary) -> void:
@@ -4456,14 +4456,14 @@ func _burst_hive(rec: Dictionary, away: Vector3) -> void:
 	lamps.sort_custom(func(a, b): return skel.get_bone_global_rest(a).origin.y > skel.get_bone_global_rest(b).origin.y)
 	rec.lamps = lamps
 	rec.tip_axis = away.normalized() if away.length() > 0.1 else Vector3.RIGHT
-	_burst_paint(rec.materials.ancient_enamel)
+	burst_paint(rec.materials.ancient_enamel)
 	rec.heat = rec.materials.ancient_enamel.emission_energy_multiplier
 	# The crown's pods share one glowing material. Each goes dark in its turn.
 	rec.pods = rec.body.find_children("*", "MeshInstance3D", true, false).filter(func(part): return part.material_override is StandardMaterial3D and part.material_override.emission_enabled)
 	rec.stood = rec.body.global_basis
 
 
-static func _burst_paint(enamel: StandardMaterial3D) -> void:
+static func burst_paint(enamel: StandardMaterial3D) -> void:
 	enamel.vertex_color_use_as_albedo = false
 	enamel.albedo_color = HIVE_ASH
 

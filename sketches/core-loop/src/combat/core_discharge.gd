@@ -9,7 +9,7 @@ const Roster := preload("res://src/combat/roster.gd")
 enum Beat { IDLE, WIND, PULSE, OPEN, BREAK }
 const DURATION := {Beat.PULSE: 0.46, Beat.OPEN: 0.56, Beat.BREAK: 0.78}
 const FILL := Color("8cb5c1")
-const MASK_GLOW := 2.4
+const MASK_GLOW := 5.4
 # Bundles, curl, vertical spread. The vents, hive, lens and stamp draw different paths.
 const STREAMS := {
 	Roster.REACTOR: Vector3(6.0, 0.20, 1.0),
