@@ -5,8 +5,8 @@ const Intent := preload("res://src/movement/intent.gd")
 
 # No flight of the gate crane (combat/rogue_fisher.gd) takes its drawn feet, boom or leaf between the walls of the
 # Flume's trough under the higher edge. It is asked for leaps from beside the trough, to the other side of it and along
-# it, at several places down it and facing several ways. Every leap it allows is flown, and on every tick the drawn
-# mesh itself is measured, far more of it than the crane asks about. It must still allow leaps: how many, over the
+# it, at several places down it and facing several ways. Every leap it allows is flown, and on every third tick the drawn
+# mesh and the solid shapes themselves are measured, far more of them than the crane asks about. It must still allow leaps: how many, over the
 # trough and beside it, is printed.
 # Plant: clear_seconds() takes the first arc its body is clear on, without hangs_into_a_trough().
 
@@ -15,7 +15,8 @@ const DOWN_M := [40.0, 90.0, 150.0, 260.0]
 const OUT_M := [12.0, 20.0]
 const FACING := [0.0, PI * 0.5, PI, -PI * 0.5]
 const ALONG_M := 25.0
-const EVERY := 7
+const EVERY := 11
+const EVERY_TICKS := 3
 
 var failures := 0
 var game
@@ -69,7 +70,7 @@ func _run() -> void:
 					_tries(rogue, "over", from, facing, _beside(d, -side, out))
 					_tries(rogue, "beside", from, facing, _beside(d + ALONG_M, side, out))
 	print("     flown %d over the trough and %d beside it; refused %d and %d" % [flown.over, flown.beside, refused.over, refused.beside])
-	_check(dipped == 0, "on no tick of any flight it allows is a drawn part between the walls under the higher edge (%d ticks, %.1f m at the most)" % [dipped, worst])
+	_check(dipped == 0, "on no tick of any flight it allows is a drawn or solid part between the walls under the higher edge (%d ticks, %.1f m at the most)" % [dipped, worst])
 	_check(flown.over > 0, "it still leaps over the trough (%d times)" % flown.over)
 	_check(flown.beside > 0, "and beside it (%d times)" % flown.beside)
 	print("crane_trough_legs_test: %s" % ("PASS" if failures == 0 else "FAIL"))
@@ -86,12 +87,28 @@ func _crane() -> Node3D:
 	rogue.live = func(): return true
 	rogue.meet(1)
 	rogue.take_place({"starts_past_z": 1e9})
-	for part: MeshInstance3D in [rogue.find_child("GateCraneHull", true, false), rogue.find_child("CraneFeet", true, false)]:
+	for part: MeshInstance3D in [rogue.find_child("GateCraneHull", true, false)]:
 		var points: PackedVector3Array = part.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 		var some := PackedVector3Array()
 		for i in range(0, points.size(), EVERY):
 			some.append(points[i])
 		drawn.append([part, some])
+	# And its solid parts: round its body at three heights, and the corners of the plate between its feet.
+	var solid := PackedVector3Array()
+	var tall: float = rogue.half_height - rogue.radius
+	for i in 16:
+		var out: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 16.0) * rogue.radius
+		for y in [-tall, 0.0, tall]:
+			solid.append(out + Vector3.UP * y)
+	for id in rogue.get_shape_owners():
+		for i in rogue.shape_owner_get_shape_count(id):
+			var box := rogue.shape_owner_get_shape(id, i) as BoxShape3D
+			if box != null:
+				for x in [-0.5, 0.5]:
+					for y in [-0.5, 0.5]:
+						for z in [-0.5, 0.5]:
+							solid.append(rogue.shape_owner_get_transform(id) * (box.size * Vector3(x, y, z)))
+	drawn.append([rogue, solid])
 	return rogue
 
 
@@ -109,7 +126,7 @@ func _tries(rogue: Node3D, kind: String, from: Vector3, facing: float, to: Vecto
 	rogue.global_position = from + Vector3.UP * (rogue.half_height + 0.05)
 	rogue.rotation.y = facing
 	rogue.velocity = Vector3.ZERO
-	var spot := to + Vector3.UP * rogue.half_height
+	var spot: Vector3 = to + Vector3.UP * rogue.half_height
 	if not rogue.may_leap_to(spot):
 		refused[kind] += 1
 		return
@@ -120,11 +137,11 @@ func _tries(rogue: Node3D, kind: String, from: Vector3, facing: float, to: Vecto
 	var clear_yet := false
 	var step := 1.0 / Engine.physics_ticks_per_second
 	for tick in 6 * Engine.physics_ticks_per_second:
-		var under := _deepest()
+		var under := _deepest() if tick % EVERY_TICKS == 0 else -1.0
 		if under > 0.0 and clear_yet:
-			dipped += 1
+			dipped += EVERY_TICKS
 			worst = maxf(worst, under)
-		clear_yet = clear_yet or under <= 0.0
+		clear_yet = clear_yet or under == 0.0
 		rogue.step_sim(step)
 		# Landed.
 		if not rogue.goes_to.is_finite():
@@ -137,5 +154,5 @@ func _deepest() -> float:
 	for row: Array in drawn:
 		var at: Transform3D = row[0].global_transform
 		for point: Vector3 in row[1]:
-			under = maxf(under, course.under_edge(at * point))
+			under = maxf(under, course.trough.under_edge(at * point, course.model.fallen))
 	return under

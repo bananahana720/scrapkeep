@@ -94,6 +94,8 @@ func _feet_box(rogue: Node3D) -> AABB:
 
 func _cut() -> void:
 	var rogue := _crane()
+	_check(_part(rogue, "CraneFeet") == null, "far from the lens its hull is one mesh, and one draw")
+	rogue.by_the_lens(1.0)
 	var feet := _part(rogue, "CraneFeet")
 	var rest := _part(rogue, "GateCraneHull")
 	var whole: Node3D = load("res://assets/models/rogues/gate_crane.glb").instantiate()
@@ -105,6 +107,8 @@ func _cut() -> void:
 	_check(own.end.y <= float(rogue.FOOT_TOP) + 0.001 and own.size.x > 3.0 and own.size.z > 3.0,
 		"the feet are the base it stands on: %.2f wide, %.2f long, up to %.2f" % [own.size.x, own.size.z, own.end.y])
 	_check(feet.skin == rest.skin and feet.material_override == rest.material_override, "they are painted and moved as before")
+	rogue.by_the_lens(100.0)
+	_check(not feet.visible and _triangles(rest) == before, "far off again it is whole")
 	rogue.free()
 
 
@@ -123,7 +127,9 @@ func _goes_but_for_its_feet(hz: int) -> void:
 	rogue.step_sim(1.0 / hz)
 	var lens := _look_from_beside(rogue, hz)
 	_check(rogue.gone_at_lens and lens.hides(_part(rogue, "GateCraneHull")), "%d Hz: near the lens its body goes" % hz)
-	_check(not lens.hides(_part(rogue, "CraneFeet")), "%d Hz: its feet stay drawn" % hz)
+	var feet := _part(rogue, "CraneFeet")
+	_check(feet != null and feet.visible and not lens.hides(feet), "%d Hz: its feet stay drawn" % hz)
+	_check(feet != null and bool(feet.get_meta(NearLens.SOLID, false)), "%d Hz: marked to stay however near they are" % hz)
 	var pads := rogue.find_children("*", "MeshInstance3D", true, false).filter(
 		func(node): return node.get_meta(NearLens.OWN_RULE, false) and node.name != "CraneFeet")
 	_check(pads.size() == 4 and pads.all(func(pad): return not lens.hides(pad)), "%d Hz: so do the four plates on them (%d)" % [hz, pads.size()])

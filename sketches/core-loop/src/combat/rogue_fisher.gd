@@ -51,10 +51,14 @@ const FOOT_REACH := 2.3
 const CUT := &"cut_at_feet"
 # Its outline as it is drawn, in its own space at full size: the corners of its feet first, its boom's tip and the leaf
 # on its hook. The boxes of its feet are off while it flies, so the sweep of its body does not see them.
-const OUTLINE: Array[Vector3] = [Vector3(-1.9, -3.6, -2.2), Vector3(1.9, -3.6, -2.2), Vector3(-1.9, -3.6, 2.2),
-	Vector3(1.9, -3.6, 2.2), Vector3(0.0, 3.1, -7.2), Vector3(0.0, -3.46, -7.07)]
+# The corners of its feet, the lowest it has; the sides of its solid body, the boom and both sides of the leaf.
+const OUTLINE: Array[Vector3] = [Vector3(-1.9, -3.6, -2.2), Vector3(1.9, -3.6, -2.2), Vector3(-1.9, -3.6, 2.2), Vector3(1.9, -3.6, 2.2),
+	Vector3(-2.4, 0.0, 0.0), Vector3(2.4, 0.0, 0.0), Vector3(0.0, 0.0, -2.4), Vector3(0.0, 0.0, 2.4),
+	Vector3(0.0, 3.1, -4.7), Vector3(0.0, 3.1, -7.2), Vector3(-1.3, -3.46, -7.07), Vector3(1.3, -3.46, -7.07)]
 # In flight none of it comes between a trough's walls lower than this over the higher edge, asked every so far.
 const OVER_EDGE_M := 0.5
+# Within this much over its own reach of the lens its feet are a part apart, and whole again beyond the second.
+const APART_M := Vector2(6.0, 8.0)
 const OUTLINE_EVERY_M := 2.0
 const TILT := 1.15
 const REEL := 0.5
@@ -142,6 +146,9 @@ var _throws := 0
 # It came down on a stand ahead of the ball and lets it come.
 var _is_ahead := false
 var _steady := 0.0
+# Its feet as a part of their own, and the hull with them on it.
+var _lens_feet: MeshInstance3D
+var _whole: ArrayMesh
 var _heading := Vector3.ZERO
 var _rope: Node3D
 # The spot it has found for its next throw or cast, and how long that winds up.
@@ -312,7 +319,8 @@ func _outline_in(troughs: Array, at: Vector3, turned: Basis) -> bool:
 	for part in OUTLINE:
 		var place := at + turned * part
 		for trough in troughs:
-			if trough.under_edge(Vector3(place.x, low, place.z)) > 0.0 or trough.under_edge(place) > 0.0:
+			# A part well above the lowest is asked about where it is too: the lowest may be under the trough's floor.
+			if trough.under_edge(Vector3(place.x, low, place.z)) > 0.0 or place.y - low > 2.0 * OVER_EDGE_M and trough.under_edge(place) > 0.0:
 				return true
 	return false
 
@@ -1422,7 +1430,6 @@ func _tell(moment: String) -> void:
 
 func _build_body() -> void:
 	super._build_body()
-	_stand_its_feet()
 	_build_lamp()
 	for wear in WEARS:
 		var piece := _box(wear.size, wear.at, _dress_painted(Palette.solid(wear.tint), 1.6))
@@ -1432,23 +1439,29 @@ func _build_body() -> void:
 		_loose.append(piece)
 
 
-# Its hull comes as one mesh. The feet are cut off it, to have a rule of their own near the lens.
-func _stand_its_feet() -> void:
-	if _rig == null:
+# Its hull comes as one mesh. Only near the lens are the feet cut off it, to have a rule of their own there: further
+# off it costs one draw.
+func by_the_lens(metres: float) -> void:
+	var apart := _lens_feet != null and _lens_feet.visible
+	var wants := metres < hull_reach() + (APART_M.y if apart else APART_M.x)
+	if _rig == null or wants == apart:
 		return
 	var hull := _body.find_child(String(MODELS[kind].prefix) + "Hull", true, false) as MeshInstance3D
-	var mesh := hull.mesh as ArrayMesh
-	# Kept on the mesh it was cut from: every crane wears the same one.
-	if not mesh.has_meta(CUT):
-		mesh.set_meta(CUT, _cut_at_feet(mesh))
-	var halves: Array = mesh.get_meta(CUT)
-	var feet := hull.duplicate() as MeshInstance3D
-	feet.name = "CraneFeet"
-	feet.mesh = halves[0]
-	hull.mesh = halves[1]
-	feet.set_meta(NearLens.OWN_RULE, true)
-	feet.set_meta(NearLens.SOLID, true)
-	hull.add_sibling(feet)
+	if _lens_feet == null:
+		_whole = hull.mesh as ArrayMesh
+		# Kept on the mesh it was cut from: every crane wears the same one.
+		if not _whole.has_meta(CUT):
+			_whole.set_meta(CUT, _cut_at_feet(_whole))
+		_lens_feet = hull.duplicate() as MeshInstance3D
+		_lens_feet.name = "CraneFeet"
+		_lens_feet.mesh = _whole.get_meta(CUT)[0]
+		_lens_feet.set_meta(NearLens.OWN_RULE, true)
+		_lens_feet.set_meta(NearLens.SOLID, true)
+		hull.add_sibling(_lens_feet)
+		# It is one more of its drawn parts.
+		_lod_geo_cached = false
+	_lens_feet.visible = wants
+	hull.mesh = _whole.get_meta(CUT)[1] if wants else _whole
 
 
 # [the solid parts that are wholly feet, all the others]

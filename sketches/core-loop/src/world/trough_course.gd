@@ -845,8 +845,8 @@ func shuts(place: Vector3, body: float) -> bool:
 func under_edge(place: Vector3) -> float:
 	if _near.is_empty():
 		var d := 0.0
-		while d < trough.total:
-			var next := minf(trough.total, d + PLAN_EVERY_M)
+		while d < trough.line.total:
+			var next := minf(trough.line.total, d + PLAN_EVERY_M)
 			var from := trough.line.at(d)
 			var to := trough.line.at(next)
 			_near.append(Rect2(from.x, from.z, 0.0, 0.0).expand(Vector2(to.x, to.z)).grow(PLAN_PAD_M))

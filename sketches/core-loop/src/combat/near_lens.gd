@@ -80,6 +80,7 @@ func step(bodies: Array, view: Camera3D, ball: Vector3, delta: float, stands: Ar
 		var body := candidate as Enemy if is_instance_valid(candidate) else null
 		if body == null or body.is_proxy_rendered() or body.is_dead():
 			continue
+		body.by_the_lens(body.global_position.distance_to(eye))
 		var reach := body.hull_reach() + near_at.y
 		var along := clampf((body.global_position - ball).dot(toward) / maxf(far * far, 0.01), 0.0, 1.0)
 		if not _states.has(body.get_instance_id()) and body.global_position.distance_squared_to(ball + toward * along) > reach * reach:

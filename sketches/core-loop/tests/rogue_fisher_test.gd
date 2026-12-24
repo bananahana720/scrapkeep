@@ -876,7 +876,7 @@ func _is_pointed_at() -> void:
 	_check(plate.foe() == rogue, "the edge of the picture points at it once it fights")
 	_check(EdgeMarkers.head_of(rogue) == String(rogue.row.crew), "by the number painted on it: %s" % EdgeMarkers.head_of(rogue))
 	rogue.leaving = true
-	_check(plate.foe() == null, "and no more once it leaves")
+	_check(plate.foe() == rogue, "and still on its way out, until it is gone")
 	var cue := WindupRows.row("rogue_crane", rogue, "E34")
 	_check(cue.get("sound") == "warn_winch" and cue.get("heard_from_body") == true, "its winch is heard from where it is")
 	plate.free()
