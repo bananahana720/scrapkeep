@@ -34,6 +34,11 @@ const FLAIL := 0.24
 const FREE_SPIN := 9.0
 # Off balance, this wheel turns in the air.
 const LOOSE_WHEEL := {"open": "WheelFL", "lean": "WheelFL"}
+# Wheeled machines whose chassis bobs on its springs while these stay planted on the ground.
+const GROUNDED_BONES := {
+	"chaser": ["ChaserLegRL", "ChaserLegFL", "ChaserLegRR", "ChaserLegFR"],
+	"ramp_flipper": ["WheelFL", "WheelFR", "WheelRL", "WheelRR", "RampPlate"],
+}
 # Foot-mounted machines shuffle foot to foot while walking, dragging this part behind.
 const SHUFFLE_SWAY := {"hooker": "HookerDavit"}
 const SHUFFLE_RATE := 4.4
@@ -77,10 +82,14 @@ const HEAD_RATE := 7.0
 const IDLE_LOOK_S := 2.3
 const IDLE_LOOK := 0.85
 # It stands on the slope under it, up to this steep, and gets there in about 0.15 s.
-const TILT_MAX := deg_to_rad(20.0)
+const TILT_MAX := 0.6
 const TILT_RATE := 16.0
+# How far the slope under it turns before its hull is measured against it again: under half a centimetre at its edge.
+const GAP_STEP := 0.002
 
 static var enabled := true
+static var plant_wheel_bob := false
+static var plant_rock_sink := false
 static var _stock := {}
 
 var kind := ""
@@ -130,9 +139,12 @@ var _apart := {}
 var _lent := {}
 var _feet := 0.0
 var _yaw := 0.0
-# The ground's normal as it stands on it now, and what of the enemy touches the ground.
+# The ground's normal as it stands on it now.
 var _up := Vector3.UP
-var _hull: Shape3D
+# How far down its hull reaches on level ground, or NAN before it is measured, and the last slope it was measured on.
+var _level_reach := NAN
+var _gap_slope := Vector3.UP
+var _gap_there := 0.0
 # Seconds since a blow pinned what is drawn to `_struck_at`, or -1.
 var _held_age := -1.0
 var _hold := 0.0
@@ -142,10 +154,16 @@ var _struck_at := Vector3.ZERO
 static func reset_for_tests() -> void:
 	_stock.clear()
 	enabled = true
+	plant_wheel_bob = false
+	plant_rock_sink = false
 
 
 static func built(kind_name: String) -> bool:
 	return enabled and kind_name in BUILT
+
+
+func grounded_idle() -> bool:
+	return GROUNDED_BONES.has(kind)
 
 
 # What a machine of this kind falls into: a scene with one named mesh for each part. Null if it stands in
@@ -222,6 +240,8 @@ static func stock(kind_name: String) -> Dictionary:
 		row.poses["hang"] = _flailing(row, 1.0)
 		row.poses["hang" + LEFT] = _flailing(row, -1.0)
 	row["mouth"] = _spot_in(row, bones, "release" if row.poses.has("release") else REST, "Muzzle")
+	var skin_node := built_scene.find_child("Machine*", true, false) as MeshInstance3D
+	row["base"] = _base_points(skin_node.mesh) if skin_node != null and skin_node.mesh != null else PackedVector3Array()
 	built_scene.free()
 	var parts_file := parts_scene(kind_name)
 	if parts_file != null:
@@ -265,6 +285,35 @@ static func _mirrored(names: PackedStringArray, off: PackedVector3Array, rot: Ar
 		other[i] = Vector3(-off[from].x, off[from].y, off[from].z)
 		turned[i] = Quaternion(rot[from].x, -rot[from].y, -rot[from].z, rot[from].w)
 	return [other, turned]
+
+
+# Extremal low vertices in rest pose (up to 16 radial sectors), so a tipped reaction pivot
+# rocks on its ground edge instead of swinging the base through the floor.
+static func _base_points(mesh: Mesh) -> PackedVector3Array:
+	var best_score := PackedFloat32Array()
+	var best_pt := PackedVector3Array()
+	var used := PackedByteArray()
+	best_score.resize(16)
+	best_pt.resize(16)
+	used.resize(16)
+	used.fill(0)
+	for s in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(s)
+		var pts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		for v in pts:
+			if v.y > 0.35:
+				continue
+			var sector := clampi(int(((atan2(v.z, v.x) + PI) / TAU) * 16.0), 0, 15)
+			var score := Vector2(v.x, v.z).length() - 1.5 * v.y
+			if used[sector] == 0 or score > best_score[sector]:
+				used[sector] = 1
+				best_score[sector] = score
+				best_pt[sector] = v
+	var out := PackedVector3Array()
+	for i in 16:
+		if used[i] != 0:
+			out.append(best_pt[i])
+	return out
 
 
 # One surface at rest, in the space of `pivot`, for a crowd's batch.
@@ -331,6 +380,7 @@ func settle() -> void:
 	_gone.clear()
 	_lent.clear()
 	_up = Vector3.UP
+	_level_reach = NAN
 	transform = _upright()
 	show_wear(0.0)
 	_write_sizes()
@@ -341,7 +391,6 @@ func settle() -> void:
 func seat(body: Node3D) -> void:
 	enemy = body
 	_clock = float(absi(hash(Vector3i(body.global_position.round()))) % 97) * 0.07
-	_hull = (body.find_children("*", "CollisionShape3D", false, false)[0] as CollisionShape3D).shape
 	if body.has_signal("attack_phase"):
 		body.connect("attack_phase", _on_attack_phase)
 	set_physics_process(true)
@@ -447,8 +496,9 @@ func _upright() -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, _yaw), Vector3(0.0, _feet, 0.0))
 
 
-# Only what is drawn tilts. The collision body stays upright, rests on a slope with its uphill edge
-# and hangs over the ground in the middle, so the machine goes down by that gap too.
+# Only what is drawn tilts, and only here: the enemy's walk leaves the slope alone for a machine. The collision body stays
+# upright, rests on a slope with its uphill edge and hangs over the ground in the middle, so the machine goes down by that
+# gap too.
 func _stand_on_ground(delta: float) -> void:
 	var want := Vector3.UP
 	if enemy.is_on_floor() and not enemy.hangs:
@@ -467,11 +517,41 @@ func _stand_on_ground(delta: float) -> void:
 	transform = Transform3D(Basis(Quaternion(Vector3.UP, up)) * Basis(Vector3.UP, _yaw), Vector3(0.0, _feet - _gap(), 0.0))
 
 
+# How much deeper its hull reaches down to this slope than to level ground, measured under its middle. Its hull changes only with
+# a part it lends.
 func _gap() -> float:
-	if _hull is BoxShape3D:
-		var across := enemy.global_basis.orthonormalized().inverse() * _up
-		return (absf(across.x) * _hull.size.x + absf(across.z) * _hull.size.z) * 0.5 / _up.y
-	return _hull.radius * (1.0 / _up.y - 1.0) if _hull is CapsuleShape3D else 0.0
+	var slope: Vector3 = enemy.global_basis.orthonormalized().inverse() * _up
+	if is_nan(_level_reach):
+		_level_reach = _hull_reach(Vector3.UP)
+		_gap_slope = Vector3.UP
+		_gap_there = 0.0
+	if slope.distance_squared_to(_gap_slope) > GAP_STEP * GAP_STEP:
+		_gap_slope = slope
+		_gap_there = _hull_reach(slope) / _up.y - _level_reach
+	return _gap_there
+
+
+# From the middle of the enemy down to the plane its hull rests on, for a plane with this normal. A wide part high over
+# the wheels touches a steep slope before they do.
+func _hull_reach(normal: Vector3) -> float:
+	var deep := 0.0
+	for part in enemy.get_shape_owners():
+		# What it has laid down does not carry it. Far away its own shape node is switched off as well, and that one still counts.
+		if enemy.is_shape_owner_disabled(part) and enemy.shape_owner_get_owner(part) == enemy:
+			continue
+		var at: Transform3D = enemy.shape_owner_get_transform(part)
+		var down := -(at.basis.inverse() * normal)
+		for i in enemy.shape_owner_get_shape_count(part):
+			var shape: Shape3D = enemy.shape_owner_get_shape(part, i)
+			var reach := -at.origin.dot(normal)
+			if shape is BoxShape3D:
+				reach += down.abs().dot(shape.size) * 0.5
+			elif shape is CapsuleShape3D:
+				reach += shape.radius + absf(down.y) * (shape.height * 0.5 - shape.radius)
+			elif shape is CylinderShape3D:
+				reach += absf(down.y) * shape.height * 0.5 + Vector2(down.x, down.z).length() * shape.radius
+			deep = maxf(deep, reach)
+	return deep
 
 
 func _turn_head(delta: float) -> void:
@@ -599,6 +679,10 @@ func _write() -> void:
 	var roof_lag := sin(maxf(0.0, shove_phase - 0.14) * TAU) * deg_to_rad(5.0) * flat_gait if prop_walk else 0.0
 	# Lamp swarm: lamp nods & 3-phase turn-taking sway (arms/heads 120 deg apart; feet stay grounded).
 	var lamp_cycle := _clock * 5.2
+	var pin_skel := Vector3.ZERO
+	if not plant_wheel_bob and enemy != null and enemy.is_on_floor() and not enemy.hangs and _answer != "hang" and GROUNDED_BONES.has(kind) and absf(enemy.idle_offset.y) > 0.0001:
+		pin_skel = skeleton.global_basis.inverse() * ((get_parent() as Node3D).global_basis * Vector3(0.0, -enemy.idle_offset.y, 0.0))
+	var root_rot := Quaternion.IDENTITY
 	for i in _off.size():
 		var off := _off[i]
 		var rot := _rot[i]
@@ -625,6 +709,10 @@ func _write() -> void:
 			else:
 				rot = Quaternion(Vector3.RIGHT, _lean.x + jolt) * Quaternion(Vector3.BACK, _lean.y + shake) * rot
 				off.y += absf(jolt) * 1.5
+			var lift := _rock_lift(rot, off)
+			if lift > 0.0:
+				off += skeleton.global_basis.inverse() * (_up * lift)
+			root_rot = rot
 		elif prop_walk and bone_name == "PropCanopy":
 			rot = Quaternion(Vector3.RIGHT, roof_lag) * Quaternion(Vector3.BACK, sin(shove_phase * TAU - 0.6) * deg_to_rad(2.2) * flat_gait) * rot
 		elif lamp_walk and bone_name == "Look":
@@ -648,6 +736,38 @@ func _write() -> void:
 			rot *= Quaternion(Vector3.RIGHT, _wheels[i])
 		skeleton.set_bone_pose_position(i, _row.origins[i] + _row.into[i] * off)
 		skeleton.set_bone_pose_rotation(i, _row.into[i] * rot * _row.own[i])
+	if pin_skel != Vector3.ZERO:
+		var pin_off := root_rot.inverse() * pin_skel
+		for bn: String in GROUNDED_BONES[kind]:
+			var bi := skeleton.find_bone(bn)
+			if bi >= 0:
+				skeleton.set_bone_pose_position(bi, _row.origins[bi] + _row.into[bi] * (_off[bi] + pin_off))
+
+
+# Distance (along the floor normal) the base drops below the floor plane when the parent
+# reaction pivot tilts around the capsule centre (plus any root lean on top of it).
+func _rock_lift(root_rot := Quaternion.IDENTITY, root_off := Vector3.ZERO) -> float:
+	if plant_rock_sink or enemy == null or enemy.hangs or _answer == "hang":
+		return 0.0
+	if not enemy.is_on_floor() and absf(enemy.velocity.y) > 4.0:
+		return 0.0
+	var parent := get_parent() as Node3D
+	if parent == null or parent.transform.basis.y.y > 0.99999:
+		return 0.0
+	var base: PackedVector3Array = _row.get("base", PackedVector3Array())
+	if base.is_empty():
+		return 0.0
+	var up_enemy := enemy.global_basis.orthonormalized().inverse() * _up
+	var root_origin: Vector3 = _row.origins[_row.root]
+	var rock_xf := parent.transform * transform
+	var floor_dot := Vector3(0.0, _feet, 0.0).dot(up_enemy)
+	var deep_rock := 0.0
+	var rest_dip := 0.0
+	for pt in base:
+		var posed := root_origin + root_off + root_rot * (pt - root_origin)
+		deep_rock = maxf(deep_rock, floor_dot - (rock_xf * posed).dot(up_enemy))
+		rest_dip = maxf(rest_dip, -pt.y)
+	return maxf(0.0, deep_rock - rest_dip)
 
 
 # Draws one part by itself in this finish until it comes off. Loose, it wears the machine's paint again.
@@ -685,6 +805,8 @@ func lend(part_name: String, away: bool) -> void:
 		_lent[part_name] = true
 	else:
 		_lent.erase(part_name)
+	# What it lays down may be part of its hull.
+	_level_reach = NAN
 	_write_sizes()
 
 
