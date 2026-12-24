@@ -2,12 +2,15 @@ extends SceneTree
 
 # Checks that tailwater_window's drawn rock and its -col collision agree within 0.3 m
 # in both directions in the band a ball can reach ([ground - 0.1, ground + 6.0]),
-# and that a ball rolled through the arch at 14, 30, and 45 m/s clears it without
-# getting stuck or thrown.
+# rolls balls down the arch lane at 14, 30, and 45 m/s, and rolls balls INTO and ALONG
+# the changed shelves on both abutments (east: (24,450), (24,456), (18,444); west:
+# (-30,462), (-30,468), (-30,492)) at 14, 30, and 45 m/s, printing per ball:
+# deepest penetration behind the drawn face, stuck yes/no (< 1 m/s for 2 s while
+# steering out), and speed kept.
 #
 # Env:
-#   ARCH_OLD_GLB=/abs/path/to/old_tailwater_window.glb  (planted fault: checks old GLB instead)
-#   ARCH_BALLS_ONLY=1                                    (skip mesh check, only run the 3 ball rolls)
+#   ARCH_OLD_GLB=/abs/path/to/old_tailwater_window.glb  (planted fault when alone)
+#   ARCH_BALLS_ONLY=1                                    (skip mesh check; with ARCH_OLD_GLB runs BEFORE rolls)
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -20,6 +23,16 @@ const SPEEDS: Array[float] = [14.0, 30.0, 45.0]
 const START_XZ := Vector2(-12.0, 442.0)
 const GOAL_XZ := Vector2(0.0, 496.0)
 const EXIT_Z := 490.0
+
+# [label, hit_xz (on drawn face at ground+1.05), outward_xz]
+const SHELF_SPOTS: Array = [
+	["east_24_450", Vector2(24.8, 450.0), Vector2(1.0, 0.0)],
+	["east_24_456", Vector2(24.0, 456.0), Vector2(1.0, 0.0)],
+	["east_18_444", Vector2(18.0, 446.8), Vector2(0.0, -1.0)],
+	["west_-30_462", Vector2(-29.8, 462.4), Vector2(-0.44, -0.90)],
+	["west_-30_468", Vector2(-33.4, 468.0), Vector2(-1.0, 0.0)],
+	["west_-30_492", Vector2(-30.0, 490.2), Vector2(0.0, 1.0)],
+]
 
 var _t := T.new("arch_solid_test")
 
@@ -120,6 +133,40 @@ static func _min_dist(p: Vector3, tris: Array, grid: Dictionary, cell := 3.0) ->
 	return sqrt(best2)
 
 
+static func _ray_parity(orig: Vector3, dir: Vector3, tris: Array) -> int:
+	var hits := 0
+	for tri in tris:
+		var a: Vector3 = tri[0]
+		var b: Vector3 = tri[1]
+		var c: Vector3 = tri[2]
+		var e1 := b - a
+		var e2 := c - a
+		var hvec := dir.cross(e2)
+		var det := e1.dot(hvec)
+		if absf(det) < 0.000001:
+			continue
+		var inv := 1.0 / det
+		var svec := orig - a
+		var u := inv * svec.dot(hvec)
+		if u < 0.0 or u > 1.0:
+			continue
+		var q := svec.cross(e1)
+		var v := inv * dir.dot(q)
+		if v < 0.0 or u + v > 1.0:
+			continue
+		var tv := inv * e2.dot(q)
+		if tv > 0.0001:
+			hits += 1
+	return hits
+
+
+static func _inside_mesh(p: Vector3, tris: Array) -> bool:
+	var odd := (_ray_parity(p, Vector3.RIGHT, tris) % 2)
+	odd += (_ray_parity(p, Vector3.UP, tris) % 2)
+	odd += (_ray_parity(p, Vector3.BACK, tris) % 2)
+	return odd >= 2
+
+
 static func _tris_from_mesh_node(node: Node, xf: Transform3D) -> Array:
 	var out: Array = []
 	var mi := node as MeshInstance3D
@@ -172,6 +219,14 @@ func _load_alt_scene(path: String) -> Node3D:
 	return doc.generate_scene(state) as Node3D
 
 
+func _steer(stick, player, way: Vector3) -> void:
+	var look: Basis = player.drive_basis
+	stick.hold.move = Vector2(
+		way.x * look.x.x + way.z * look.x.z,
+		-(way.x * look.z.x + way.z * look.z.z)
+	).limit_length()
+
+
 func _run() -> void:
 	var game = Game.new()
 	game.test_mode = true
@@ -203,25 +258,24 @@ func _run() -> void:
 
 	var balls_only := OS.get_environment("ARCH_BALLS_ONLY") == "1"
 	var old_glb := OS.get_environment("ARCH_OLD_GLB")
+	var xf := arch.global_transform
+	var packed: PackedScene = load("res://assets/models/park/tailwater_window.glb") as PackedScene
+	var cur_root: Node3D = packed.instantiate() as Node3D
+	var cur_drawn_tris := _tris_from_mesh_node(cur_root.find_child("tailwater_window", true, false), xf)
+	var cur_col_tris := _tris_from_mesh_node(cur_root.find_child("tailwater_window-col", true, false), xf)
+	cur_root.free()
+
 	if not balls_only:
-		var drawn_node: Node = null
-		var col_node: Node = null
-		var alt_root: Node3D = null
-		var xf := arch.global_transform
+		var drawn_tris := cur_drawn_tris
+		var col_tris := cur_col_tris
 		if old_glb != "":
-			alt_root = _load_alt_scene(old_glb)
+			var alt_root := _load_alt_scene(old_glb)
 			if not _t.check("planted old GLB loads", alt_root != null, old_glb):
 				quit(_t.verdict())
 				return
-			drawn_node = alt_root.find_child("tailwater_window", true, false)
-			col_node = alt_root.find_child("tailwater_window-col", true, false)
-		else:
-			var packed: PackedScene = load("res://assets/models/park/tailwater_window.glb") as PackedScene
-			alt_root = packed.instantiate() as Node3D
-			drawn_node = alt_root.find_child("tailwater_window", true, false)
-			col_node = alt_root.find_child("tailwater_window-col", true, false)
-		var drawn_tris := _tris_from_mesh_node(drawn_node, xf)
-		var col_tris := _tris_from_mesh_node(col_node, xf)
+			drawn_tris = _tris_from_mesh_node(alt_root.find_child("tailwater_window", true, false), xf)
+			col_tris = _tris_from_mesh_node(alt_root.find_child("tailwater_window-col", true, false), xf)
+			alt_root.free()
 		_t.check("tailwater_window has drawn and -col meshes", drawn_tris.size() > 0 and col_tris.size() > 0,
 			"drawn=%d col=%d" % [drawn_tris.size(), col_tris.size()])
 		var d2c := _max_gap(drawn_tris, col_tris, game.ctx.terrain)
@@ -230,12 +284,12 @@ func _run() -> void:
 			"reach=%d over=%d max=%.3f m at=%s" % [int(d2c["count"]), int(d2c["over"]), float(d2c["max"]), str(d2c["at"])])
 		_t.check("drawn and solid agree on the arch (col->drawn <= %.1f m)" % BAR_M, int(c2d["over"]) == 0,
 			"reach=%d over=%d max=%.3f m at=%s" % [int(c2d["count"]), int(c2d["over"]), float(c2d["max"]), str(c2d["at"])])
-		if alt_root != null:
-			alt_root.free()
 
 	if old_glb == "" or balls_only:
 		var swap_root: Node3D = null
+		var tag := "AFTER"
 		if old_glb != "" and balls_only:
+			tag = "BEFORE"
 			swap_root = _load_alt_scene(old_glb)
 			var old_col := swap_root.find_child("tailwater_window-col", true, false) as MeshInstance3D if swap_root != null else null
 			var body := arch.find_child("Collider", true, false) as StaticBody3D
@@ -243,23 +297,19 @@ func _run() -> void:
 				for cs: CollisionShape3D in body.find_children("*", "CollisionShape3D", true, false):
 					cs.shape = old_col.mesh.create_trimesh_shape()
 			await _frames(4)
-		var dir2 := (GOAL_XZ - START_XZ).normalized()
-		var dir3 := Vector3(dir2.x, 0.0, dir2.y)
-		var tag := "BEFORE" if (old_glb != "" and balls_only) else "AFTER"
+
+		# 1) Lane rolls through the arch at 14, 30, 45 m/s.
+		var lane2 := (GOAL_XZ - START_XZ).normalized()
+		var lane3 := Vector3(lane2.x, 0.0, lane2.y)
 		for speed: float in SPEEDS:
 			var sy := float(game.ctx.terrain.height(START_XZ.x, START_XZ.y)) + 1.05
-			game.player.reset_to(Vector3(START_XZ.x, sy, START_XZ.y), dir3 * speed)
+			game.player.reset_to(Vector3(START_XZ.x, sy, START_XZ.y), lane3 * speed)
 			var passed := false
 			var max_above := -INF
 			var min_speed := INF
 			var end_pos := Vector3.ZERO
-			var ticks := int(ceilf(60.0 * 6.0))
-			for tick in ticks:
-				var look: Basis = game.player.drive_basis
-				stick.hold.move = Vector2(
-					dir3.x * look.x.x + dir3.z * look.x.z,
-					-(dir3.x * look.z.x + dir3.z * look.z.z)
-				).limit_length()
+			for tick in 360:
+				_steer(stick, game.player, lane3)
 				await physics_frame
 				var p: Vector3 = game.player.shown_position()
 				var g := float(game.ctx.terrain.height(p.x, p.z))
@@ -270,12 +320,60 @@ func _run() -> void:
 					passed = true
 					break
 			stick.hold.move = Vector2.ZERO
-			_t.check("%s ball clears arch at %.0f m/s without sticking" % [tag, speed], passed,
+			_t.check("%s lane ball clears arch at %.0f m/s" % [tag, speed], passed,
 				"end=%s min_v=%.1f max_above=%.2f" % [str(end_pos.snapped(Vector3.ONE * 0.1)), min_speed, max_above])
-			_t.check("%s ball is not thrown above 6 m at %.0f m/s" % [tag, speed], max_above <= 6.0,
+			_t.check("%s lane ball not thrown above 6 m at %.0f m/s" % [tag, speed], max_above <= 6.0,
 				"max_above=%.2f m" % max_above)
 			print("ARCH_ROLL %s v=%.0f passed=%s end=%s min_v=%.1f max_above=%.2f" % [
 				tag, speed, passed, str(end_pos.snapped(Vector3.ONE * 0.1)), min_speed, max_above])
+
+		# 2) Shelf rolls INTO and ALONG both abutments (6 spots x 2 dirs x 3 speeds = 36 rolls).
+		var drawn_grid := _make_grid(cur_drawn_tris)
+		for entry in SHELF_SPOTS:
+			var spot_name: String = String(entry[0])
+			var hit_xz: Vector2 = entry[1]
+			var out2: Vector2 = (entry[2] as Vector2).normalized()
+			var tang2 := Vector2(-out2.y, out2.x)
+			var out3 := Vector3(out2.x, 0.0, out2.y)
+			for mode: String in ["into", "along"]:
+				var start2: Vector2 = hit_xz + out2 * 9.0 if mode == "into" else hit_xz + out2 * 1.4 - tang2 * 9.0
+				var drive2: Vector2 = -out2 if mode == "into" else tang2
+				var drive3 := Vector3(drive2.x, 0.0, drive2.y)
+				for speed: float in SPEEDS:
+					var sy := float(game.ctx.terrain.height(start2.x, start2.y)) + 1.05
+					game.player.reset_to(Vector3(start2.x, sy, start2.y), drive3 * speed)
+					var deepest := 0.0
+					var slow_run := 0
+					var max_slow_run := 0
+					var end_v := 0.0
+					for tick in 222: # 1.2 s approach + 2.5 s steer out
+						_steer(stick, game.player, drive3 if tick < 72 else out3)
+						await physics_frame
+						var p: Vector3 = game.player.shown_position()
+						var spd := float(game.player.state.velocity.length())
+						end_v = spd
+						if tick >= 72:
+							if spd < 1.0:
+								slow_run += 1
+								if slow_run > max_slow_run:
+									max_slow_run = slow_run
+							else:
+								slow_run = 0
+						# Sample deepest penetration inside the closed drawn mesh.
+						if p.distance_to(Vector3(hit_xz.x, p.y, hit_xz.y)) <= 16.0 and (tick % 3 == 0):
+							var d_face := _min_dist(p, cur_drawn_tris, drawn_grid)
+							if d_face <= 4.5 and _inside_mesh(p, cur_drawn_tris):
+								deepest = maxf(deepest, d_face)
+					stick.hold.move = Vector2.ZERO
+					var stuck := max_slow_run >= 120
+					var kept_pct := int(roundf(100.0 * end_v / maxf(speed, 0.1)))
+					print("ARCH_SHELF %s spot=%s dir=%s v=%.0f deepest=%.2f stuck=%s kept=%d%% end_v=%.1f" % [
+						tag, spot_name, mode, speed, deepest, "yes" if stuck else "no", kept_pct, end_v])
+					if tag == "AFTER":
+						_t.check("AFTER %s %s %.0f m/s stays outside drawn face (<= 0.3 m)" % [spot_name, mode, speed],
+							deepest <= BAR_M, "deepest=%.2f m" % deepest)
+						_t.check("AFTER %s %s %.0f m/s is not stuck" % [spot_name, mode, speed],
+							not stuck, "max_slow_ticks=%d" % max_slow_run)
 		if swap_root != null:
 			swap_root.free()
 

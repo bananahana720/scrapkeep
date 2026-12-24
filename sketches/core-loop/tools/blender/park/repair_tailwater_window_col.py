@@ -345,6 +345,7 @@ out_me = ev.to_mesh()
 bm = bmesh.new()
 bm.from_mesh(out_me)
 bmesh.ops.triangulate(bm, faces=bm.faces[:])
+bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
 bm.verts.ensure_lookup_table()
 bm.faces.ensure_lookup_table()
 out_verts = [[v.co.x, v.co.y, v.co.z] for v in bm.verts]
