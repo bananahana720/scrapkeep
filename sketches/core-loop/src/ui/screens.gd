@@ -2241,9 +2241,9 @@ func _announce_ready() -> void:
 
 
 func ready_line(ms: int) -> String:
-	var open: int = game.flow.classes.filter(func(def): return game.pilot_unlocked(def)).size()
+	var open: int = game.flow.roster().filter(game.pilot_choosable).size()
 	var launch_set: String = game.tuning.option("profile") if game.tuning != null else "default"
-	return "SCRAPKEEP_MENU_READY ms=%d profile=%s pilots=%d/%d stages=%d" % [ms, launch_set, open, game.flow.classes.size(), game.flow.run_stage_count()]
+	return "SCRAPKEEP_MENU_READY ms=%d profile=%s pilots=%d/%d stages=%d" % [ms, launch_set, open, game.flow.roster().size(), game.flow.run_stage_count()]
 
 
 func _unstamp() -> void:
@@ -2540,7 +2540,7 @@ func _card_width(count: int) -> float:
 
 
 func roster_ready() -> bool:
-	return not _deck.is_empty() and _deck.size() == game.flow.classes.size()
+	return not _deck.is_empty() and _deck.size() == game.flow.roster().size()
 
 
 func roster_visible() -> bool:
@@ -2587,16 +2587,19 @@ func release_cockpit() -> Control:
 
 
 func wait_for_park(index: int) -> void:
-	if _boarding == index:
+	var def: Resource = game.flow.classes[index]
+	var seat := _deck.find_custom(func(card): return card.def == def)
+	if _shot != null and _boarding == seat:
 		return
-	_boarding = index
+	_boarding = seat
 	end_prologue()
 	_choices.hide()
 	_shot = Boarding.new()
 	_shot.name = "Boarding"
 	_shot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_shot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	_shot.texture = _deck[index].portrait_texture()
+	if _boarding >= 0:
+		_shot.texture = _deck[_boarding].portrait_texture()
 	_shot.custom_minimum_size = Vector2(760, 500)
 	_shot.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_shot.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2610,8 +2613,8 @@ func wait_for_park(index: int) -> void:
 
 
 func _deal_card() -> bool:
-	var classes: Array = game.flow.classes
-	var pilots: Array = classes.filter(game.pilot_unlocked)
+	var classes: Array = game.flow.roster()
+	var pilots: Array = classes.filter(game.pilot_choosable)
 	var waiting: Array = classes.filter(func(def): return def not in pilots)
 	var seats := ceili(waiting.size() * 0.5)
 	var columns := pilots.size() + seats
@@ -2649,7 +2652,7 @@ func _deal_card() -> bool:
 
 func _lock_card(card) -> void:
 	var class_card := load(CLASS_CARD_PATH) as Script
-	var lock := [not game.pilot_unlocked(card.def), String(class_card.call("unlock_hint", card.def, game.progress))]
+	var lock := [not game.pilot_choosable(card.def), String(class_card.call("unlock_hint", card.def, game.progress))]
 	if _deck_lock.get(card) != lock:
 		_deck_lock[card] = lock
 		card.set_locked(lock[0], lock[1])
@@ -2678,7 +2681,7 @@ func _deal_cards(delta: float) -> void:
 			stage.reset_intro_idle()
 	if _deal_wait > 0.0 or (stage != null and stage.intro_playing()):
 		return
-	if _deck.size() < game.flow.classes.size():
+	if _deck.size() < game.flow.roster().size():
 		_deal_card()
 
 

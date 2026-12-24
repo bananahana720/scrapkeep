@@ -88,10 +88,10 @@ const ROWS := {
 		]},
 	"tarn_sign_on": {"pilot": "tarn", "priority": 3, "on": "sign_on", "boss": "brindle", "earned": "brindle_routed",
 		"full": [
-			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["TARN", "New pilot, claw bruiser"]},
+			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["TARN", "Claw bruiser"]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.0, "for": 1.6, "slot": "left_top", "card": ["TARN", "New pilot"]},
+			{"kind": "card", "at": 0.0, "for": 1.6, "slot": "left_top", "card": ["TARN"]},
 		]},
 	"dig_cold_open": {"priority": 1, "on": "cold_open", "world_id": 2,
 		"full": [

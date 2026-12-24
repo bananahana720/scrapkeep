@@ -174,6 +174,11 @@ func shot() -> String:
 	return _shot if playing() else ""
 
 
+# Who sits in the ball.
+func pilot() -> Resource:
+	return _pilot if playing() else null
+
+
 # `day` counts the mornings from 1: as many holes has the card once the lever came down. `then` is called once,
 # when the ball rolls or somebody presses a key. False while Camp cannot show it.
 func play(day: int, pilot: Resource, then: Callable, short := false) -> bool:

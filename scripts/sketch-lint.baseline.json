@@ -927,7 +927,7 @@
     "sketches/core-loop/tests/signal_lifetime_test.gd": 20,
     "sketches/core-loop/tests/site_markers_test.gd": 4,
     "sketches/core-loop/tests/sitting_notes_test.gd": 2,
-    "sketches/core-loop/tests/sitting_profile_test.gd": 2,
+    "sketches/core-loop/tests/sitting_profile_test.gd": 1,
     "sketches/core-loop/tests/sitting_world_end_test.gd": 3,
     "sketches/core-loop/tests/skill_band_test.gd": 4,
     "sketches/core-loop/tests/skill_bar_select_test.gd": 10,

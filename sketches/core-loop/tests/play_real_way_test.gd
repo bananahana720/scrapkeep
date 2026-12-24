@@ -6,9 +6,13 @@ extends SceneTree
 #   - Play pressed while the game still loads waits, and the settings opened meanwhile take it back;
 #   - so does Camp: the walk begins, no run does;
 #   - pressed again it opens the day in Camp with the whole scene, whose first picture no early key prevents;
-#   - the launch covers the picture, and one run begins in the first park.
+#   - the launch covers the picture, and one run begins in the first park;
+#   - an older save whose last pilot nobody can choose now gets another one, the same on the title, in the scene and
+#     in the run, and a card of the pilot page starts its own pilot.
 
 const T := preload("res://tests/support/t.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
+const Profile := preload("res://src/core/profile.gd")
 
 const WAIT_S := 120
 
@@ -53,16 +57,59 @@ func _shot() -> String:
 	return _game.camp_morning.shot() if _game.morning_playing() else ""
 
 
-func _run() -> void:
+func _folder(what: String) -> String:
+	var folder := "user://play-real-way-%d-%s" % [OS.get_process_id(), what]
+	DirAccess.make_dir_recursive_absolute(folder)
+	return folder
+
+
+func _boot(folder: String) -> void:
 	_game = Watched.new()
 	_game.staged_boot_override = true
-	var folder := "user://play-real-way-%d" % OS.get_process_id()
-	DirAccess.make_dir_recursive_absolute(folder)
 	_game.storage_dir = folder
 	_game.set_meta(&"intro_hold", true)
 	root.add_child(_game)
 	await _game.prepare()
 	await _until(func(): return _game.screens.button_for("start") != null)
+
+
+func _older(last: Resource, by_card: bool) -> void:
+	var folder := _folder(last.id)
+	var profile := Profile.new(folder.path_join("profile.json"))
+	profile.load_profile()
+	for def in ClassDef.all():
+		profile.unlock_pilot(def.id)
+	profile.set_last_pilot(last.id)
+	_t.check("%s last: the older save is written" % last.display_name, profile.save(), profile.last_error)
+	await _boot(folder)
+	var wanted: Resource
+	if by_card:
+		await _until(_game.gameplay_ready)
+		await _key(KEY_P)
+		await _until(_game.screens.roster_ready)
+		var card = _game.screens.class_cards()[-1]
+		wanted = card.def
+		await _key(KEY_1 + _game.screens.class_cards().size() - 1)
+	else:
+		_game.screens.button_for("start").grab_focus()
+		await _key(KEY_SPACE)
+		_t.check("%s last: Play waits" % last.display_name, _game.play_pending())
+		await _until(_game.gameplay_ready)
+		wanted = _game.gate_pilot()
+		var stage = _game.presentation.title_stage
+		_t.check("%s last: the title shows who will roll" % last.display_name, stage == null or stage.hero_id == wanted.id)
+	_t.check("%s last: it is one who can be chosen" % last.display_name, wanted.body_ready, wanted.display_name)
+	await _until(_game.morning_playing)
+	var in_ball: Resource = _game.camp_morning.pilot() if _game.morning_playing() else null
+	_t.check("%s last: the same one sits in the scene" % last.display_name, in_ball != null and in_ball.id == wanted.id,
+		String(in_ball.id) if in_ball != null else "no scene")
+	await _until(_game.flow.in_stage)
+	_t.eq("%s last: and rolls into the park" % last.display_name, _game.run.class_id(), wanted.id)
+	_game.free()
+
+
+func _run() -> void:
+	await _boot(_folder("new"))
 	_game.screens.button_for("start").grab_focus()
 	await _key(KEY_SPACE)
 	_t.check("Play waits while the game loads", _game.play_pending() and not _game.gameplay_ready())
@@ -106,4 +153,9 @@ func _run() -> void:
 	_t.check("and one run begins in the first park", _runs[0] == 1 and _game.run.stage == 1 and _game.camera.cam.current, "%d runs" % _runs[0])
 	_t.check("the day counts", _game.camp_morning.seen())
 	_game.free()
+
+	var waiting := ClassDef.all().filter(func(def): return not def.body_ready)
+	for def: Resource in waiting:
+		await _older(def, false)
+	await _older(waiting[0], true)
 	quit(_t.verdict())
