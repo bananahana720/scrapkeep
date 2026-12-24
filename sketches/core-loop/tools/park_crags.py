@@ -647,6 +647,12 @@ def deck(heights, land, seed, net_y, slopes, way, sail=False, flush=0.0):
         pos = below(pos, tri, cloth)
     if flush:
         pos = pulled(pos, tri, lambda p: where(p, off) - most_out(where(p, top) - p[:, 1], net_y - p[:, 1], flush), off, xs, zs)
+
+        def under_ground(p):
+            return slope(p, outline[1]), 0.12 * np.clip((-where(p, off) - 2.2) / 1.6, 0, 1) * (1 - slope(p, slopes))
+
+        pos, tri = laid(pos, tri, under_ground)
+        h = np.where(where(pos, off) < -0.2, slope(pos, outline[1]), where(pos, top))
     n, shade = dress(field, xs, ys, zs, pos)
     # The engine draws the side from which a face runs clockwise.
     ways = np.cross(pos[tri[:, 2]] - pos[tri[:, 0]], pos[tri[:, 1]] - pos[tri[:, 0]])
@@ -701,6 +707,41 @@ def pulled(pos, tri, over, off, xs, zs):
         size = np.maximum(np.hypot(x, z), 1e-3)
         pos = pos - np.column_stack([x / size * back, 0 * back, z / size * back]).astype(np.float32)
     return pos
+
+
+def laid(pos, tri, ground):
+    """Thinning the faces leaves big ones that reach across the deck from rim to rim, in one plane with the ground that is
+    drawn there or through it. They are split until all of each lies as far under the ground as `ground` tells."""
+    parts = np.array([[a, b, 1 - a - b] for a in np.linspace(0, 1, 6) for b in np.linspace(0, 1 - a, 6)], np.float32)
+
+    def over(p):
+        high, sink = ground(p)
+        return np.where(sink > 0.03, p[:, 1] - high + 0.5 * sink, -1.0)
+
+    pos = np.where(((up := over(pos)) > 0)[:, None], pos - np.outer(up, (0, 1, 0)), pos).astype(np.float32)
+    for _ in range(14):
+        sides = np.linalg.norm(pos[tri] - pos[np.roll(tri, -1, 1)], axis=2)
+        bad = (over(np.einsum("kq,tqd->tkd", parts, pos[tri]).reshape(-1, 3)).reshape(len(tri), -1).max(1) > 0) & (sides.max(1) > 1.2)
+        if not bad.any():
+            break
+        ends = np.sort(np.stack([tri, np.roll(tri, -1, 1)], 2), 2)
+        keys = ends[..., 0].astype(np.int64) * len(pos) + ends[..., 1]
+        cut = np.unique(keys[bad, sides[bad].argmax(1)])
+        middle = (pos[cut // len(pos)] + pos[cut % len(pos)]) / 2
+        high, sink = ground(middle)
+        middle[:, 1] = np.where(sink > 0, np.minimum(middle[:, 1], high - sink), middle[:, 1])
+        spot = np.searchsorted(cut, keys).clip(max=len(cut) - 1)
+        new = np.where(cut[spot] == keys, len(pos) + spot, -1)
+        # A face is cut at its first split side. What is left of its other sides follows in the same way.
+        out = []
+        for corners, mids in zip(tri[(new >= 0).any(1)].tolist(), new[(new >= 0).any(1)].tolist()):
+            ring = [v for c, m in zip(corners, mids) for v in (c, m) if v >= 0]
+            first = next(k for k, v in enumerate(ring) if v >= len(pos))
+            ring = ring[first:] + ring[:first]
+            out += [(ring[0], ring[k], ring[k + 1]) for k in range(1, len(ring) - 1)]
+        tri = np.concatenate([tri[(new < 0).all(1)], np.array(out, tri.dtype)])
+        pos = np.concatenate([pos, middle.astype(np.float32)])
+    return pos, tri
 
 
 def pieces_of(land, least_m2):
