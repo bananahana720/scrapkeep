@@ -333,22 +333,37 @@ func _foot() -> void:
 		walls.mesh = plain
 
 
-# A ball at 20 m/s in the rim of the first floor while a carriage in the wall passes between it and the lens.
+# The rides of the rim's test on the first floor: every tick in which a carriage in the wall stands between the ball and the
+# lens is measured, and the worst of each ride is kept. A ride is watched on past the point where the test ends it.
 func _carriage() -> void:
 	_again(1)
 	await _ticks(200)
 	var f := boss.floors
-	f.next_attack = f.age + 1000.0
-	f.age = 1.0
-	game.ctx.camera.snap(Vector3.BACK)
-	game.player.reset_to(_on_deck(Vector3.FORWARD * 25.0), Vector3.FORWARD * 20.0)
-	for i in 80:
-		await physics_frame
-		if i < 48 or i % 4 != 0:
-			continue
-		var shot := _picture()
-		var at: Vector3 = game.player.shown_position() - _on_deck(Vector3.ZERO)
-		_keep(shot, "carriage-%d" % i, "ball %.1f m out, %.1f m up, %.0f %% of it seen" % [Vector2(at.x, at.z).length(), at.y, _ball_share(shot) * 100.0])
+	var bodies := root.find_children("CarriageBody", "MeshInstance3D", true, false)
+	for ride in 36:
+		var speed: float = [10.0, 20.0, 30.0][ride / 12]
+		var angle := (ride % 12) * TAU / 12.0
+		var out_way := Vector3(sin(angle), 0.0, cos(angle))
+		f.next_attack = f.age + 1000.0
+		f.age = minf(f.age, 1.0)
+		game.player.reset_to(_on_deck(out_way * 25.0), out_way * speed)
+		var least := INF
+		var worst: Image
+		var ticks := PackedInt32Array()
+		for i in 270:
+			await physics_frame
+			var at: Vector3 = game.player.shown_position()
+			var eye: Vector3 = game.ctx.camera.cam.global_position
+			if i <= 18 or not bodies.any(func(b): return (b.global_transform * b.get_aabb()).grow(1.0).intersects_segment(eye, at) != null):
+				continue
+			var shot := _picture()
+			var share := _ball_share(shot)
+			ticks.append(i)
+			if share < least:
+				least = share
+				worst = shot
+		if worst != null:
+			_keep(worst, "carriage-%d-%d" % [speed, roundi(rad_to_deg(angle))], "least %.0f %% of the ball seen, ticks %s" % [least * 100.0, ticks])
 
 
 # The painted rings from the ball's own camera: whole and cracked, still and while it rolls past.
