@@ -3033,9 +3033,26 @@ var _blow_answers := []
 var _blow_answering := false
 
 
+var _ball_blow_at := -100.0
+var _last_blow_at := -100.0
+
+
+# The Warden is beaten: when the ball's own blow did it, that blow gets the body only the last one has (MixRows.LAST_BLOW).
+func _land_last_blow() -> void:
+	if not _warden_fighting or clock - _ball_blow_at > MixRows.HARD_BLOW_S:
+		return
+	_last_blow_at = clock
+	for sound in MixRows.LAST_BLOW["instead_of"]:
+		stop(sound)
+	play("enemy_struck", float(MixRows.LAST_BLOW["db"]), 1.0, "SFX", MixRows.LAST_BLOW["sound"])
+
+
 # True when a hard blow of the ball that has just landed keeps this sound back, for later or for good.
 func _blow_takes(kind: String, sound: String, part: Dictionary, again: Callable) -> bool:
 	var row := MixRows.HARD_BLOW
+	if sound in MixRows.LAST_BLOW["instead_of"] and clock - _last_blow_at <= MixRows.HARD_BLOW_S:
+		_log_cue([kind, sound, "said", engine.clock, 1.0])
+		return true
 	if _blow_answering or clock - _hard_blow_at >= float(row["answer_s"]) or not _in_fight() or part.get("silent", false):
 		return false
 	var own := "%s/%s" % [kind, sound]
@@ -4129,6 +4146,7 @@ func wire_optional() -> void:
 	_wire_rail()
 	_listen_optional(events, "beacon_unsealed", func(_stage: int):
 		_broken_by_blow = by_hard_blow()
+		_land_last_blow()
 		_reward_until = clock + float(MixRows.HARD_BLOW["reward"]["until_s"]) if _broken_by_blow else -1.0
 		_warden_fighting = false
 		_flow_queue.append(["unseal"]))
@@ -6468,8 +6486,10 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 	_struck_by_shot = shot
 	if _is_futile(enemy):
 		return
-	if kind in ["stomp", "ram", "slam"] and force >= MixRows.HARD_BLOW_FORCE:
-		_land_hard_blow()
+	if kind in ["stomp", "ram", "slam"]:
+		_ball_blow_at = clock
+		if force >= MixRows.HARD_BLOW_FORCE:
+			_land_hard_blow()
 	_answer_armour(enemy, shot)
 	if kind == "synergy" or (_horde_on_cached and kind in ["arc", "pin", "fusion", "item_proc"]):
 		if _admit_horde_event("synergy_hit", 1):

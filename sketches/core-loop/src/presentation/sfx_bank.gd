@@ -102,7 +102,7 @@ const KEST_SOUNDS := ["cable_kest_fizz", "cable_kest_set", "cable_kest_blast", "
 
 const TRIM_DB := {
 	"hit_tick": -3.0, "reclaim_tick": -8.0, "shot_click": -9.0, "cable_click": -9.0, "near_air": -6.0, "land_tap": -7.0,
-	"boost_air": -6.0, "smash_breath": -9.0, "kill_crack": -2.0, "timber_crack": -1.0, "ball_blow": -5.0,
+	"boost_air": -6.0, "smash_breath": -9.0, "kill_crack": -2.0, "timber_crack": -1.0, "ball_blow": -5.0, "last_blow": -4.0,
 	"field_sign": -3.0, "field_withdraw": -3.0,
 	"ui_tick": -8.0, "hop": -10.0, "boost_whoosh": -6.0, "dash_whoosh": -5.0, "carve_release": -8.0,
 	"land_thud": -6.0, "slam_boom": -1.0, "grapple_clink": -7.0, "grapple_release": -11.0,
@@ -1076,6 +1076,8 @@ static func _bake(id: String) -> PackedFloat32Array:
 		"ball_blow":
 			return _mix([[_tone(0.08, 215.0, 150.0, "sine", 32.0), 0, 1.0], [_tone(0.07, 400.0, 290.0, "sine", 30.0), 0, 0.35],
 				[_noise(0.06, 1300.0, 700.0, 48.0, 0.0008), 0, 0.7]], true)
+		"last_blow":
+			return _last_blow()
 		"kill_crack":
 			return _mix([[_fm(0.09, 1250.0, 1.41, 2.2, 38.0), 0, 1.0], [_noise(0.07, 2200.0, 1300.0, 45.0, 0.0008), 0, 1.4],
 				[_tone(0.09, 330.0, 170.0, "sine", 30.0), 0, 0.5]], true)
@@ -1875,6 +1877,18 @@ static func _mix(parts: Array, saturate := false, target := 0.9) -> PackedFloat3
 static func _cut(buf: PackedFloat32Array, length_seconds: float, fade := 600) -> PackedFloat32Array:
 	var cut := buf.slice(0, mini(buf.size(), Synth.seconds(length_seconds)))
 	return Synth.declick(cut, 8, fade)
+
+
+# The body of the blow that ends a Warden: a full tone that falls from 92 to 46 Hz and rings out, and gravel at its front.
+static func _last_blow() -> PackedFloat32Array:
+	var n := Synth.seconds(0.75)
+	var fall := Synth.buffer(n)
+	var phase := 0.0
+	for i in n:
+		var t := i * Synth.INV_RATE
+		phase = fposmod(phase + (46.0 + 46.0 * exp(-t / 0.07)) * Synth.INV_RATE, 1.0)
+		fall[i] = tanh(1.5 * sin(TAU * phase)) / tanh(1.5) * minf(1.0, t / 0.005) * exp(-maxf(0.0, t - 0.2) / 0.2) * minf(1.0, (0.75 - t) / 0.12)
+	return _mix([[fall, 0, 1.0], [_noise(0.18, 420.0, 300.0, 17.0), 0, 1.0]])
 
 
 static func _tone(length: float, f0: float, f1: float, shape: String, decay: float) -> PackedFloat32Array:

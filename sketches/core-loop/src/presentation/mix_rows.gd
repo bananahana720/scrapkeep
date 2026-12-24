@@ -52,7 +52,7 @@ const LANES := {
 	"warn": {"bus": "SfxWarn"},
 	"shots": {"bus": "SfxShots"},
 	"hits": {"bus": "SfxHits", "prefixes": ["destructible_"], "sounds": [
-		"hit_thwack", "ball_blow", "crit_ping", "kill_pop", "kill_crack", "timber_crack", "shatter", "boss_weak_hit", "pin_double_thwack",
+		"hit_thwack", "ball_blow", "last_blow", "crit_ping", "kill_pop", "kill_crack", "timber_crack", "shatter", "boss_weak_hit", "pin_double_thwack",
 		"rebound_spring_snap", "shell_spring", "bat_return_clang", "zap_hum", "slag_sizzle",
 		"slam_boom", "core_slam", "smash_crack", "womp", "land_thud", "hop", "ride_ledge_scuff",
 		"armor_crack", "armor_deflect", "armor_holds", "armor_gives", "breach_crack", "cracked_wall_crumble",
@@ -258,12 +258,15 @@ const HARD_BLOW_S := 0.1
 #   reward       when it ends the Warden's fight, the unsealed beacon is its only reward sound. It comes on the first half
 #                bar at least `from_s` after the blow, or on the first beat when that half bar is later than `until_s`. The
 #                open beacon's chime is seen, not heard, and a new weight class is heard after `until_s`
-const HARD_BLOW := {"own_pitch": true, "keeps_level": ["ball_blow", "womp", "chunk_low"],
+const HARD_BLOW := {"own_pitch": true, "keeps_level": ["ball_blow", "last_blow", "womp", "chunk_low"],
 	"answers": ["shatter", "kill_crack", "armor_crack", "timber_crack"], "answer_s": 0.09, "answer_db": 1.5,
 	"unbroken": ["enemy_struck/shatter"],
 	"said": ["crit_ping", "beacon_charge_changed/beacon_hum", "posture_changed/chunk_low"], "cuts": ["boss_weak_hit"],
 	"hush": {"db": -10.0, "hold_s": 0.18, "back_s": 0.12}, "gun_s": 0.5, "chord_s": 0.15,
 	"reward": {"from_s": 0.8, "until_s": 1.6}}
+# The blow of the ball that ends a Warden's fight: `sound` falls away under its thud, `db` over its level in the bank.
+#   instead_of  the deep bodies of an ordinary blow, which it takes the place of
+const LAST_BLOW := {"sound": "last_blow", "db": 0.0, "instead_of": ["chunk_low", "womp"]}
 # The ball's own blow in a fight: soft to nearly hard, and the step up to a hard one.
 const BLOW_DB := {"soft": -5.0, "firm": -2.5, "hard": 1.0}
 
@@ -302,7 +305,7 @@ const VOICE_LIMIT := {"weapon_zap": 2, "scrap_tick": 3, "cog_tick": 3, "hit_thwa
 	"motif_accumulate_tally": 1, "motif_accumulate_cannon": 1, "motif_accumulate_patch": 1,
 	"bat_return_clang": 2,
 	"kindness_chime": 1, "quick_sync_horn": 1, "shift_over_sigh": 1,
-	"ball_blow": 3, "kill_crack": 3, "timber_crack": 2, "hit_tick": 1, "reclaim_tick": 1, "shot_click": 1, "cable_click": 1, "near_air": 1, "land_tap": 1, "boost_air": 1, "smash_breath": 1,
+	"ball_blow": 3, "last_blow": 3, "kill_crack": 3, "timber_crack": 2, "hit_tick": 1, "reclaim_tick": 1, "shot_click": 1, "cable_click": 1, "near_air": 1, "land_tap": 1, "boost_air": 1, "smash_breath": 1,
 	"rail_rise": 1, "rail_sink": 1}
 const MIN_GAP_MS := {"weapon_zap": 120, "scrap_tick": 115, "cog_tick": 135, "enemy_arrive": 200, "hit_thwack": 75, "land_thud": 80, "kill_pop": 45,
 	"synergy_hit": 380, "breach_crack": 160, "shell_spring": 220, "rebound_spring_snap": 220, "boss_weak_hit": 140,
