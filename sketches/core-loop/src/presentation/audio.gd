@@ -3208,6 +3208,8 @@ func play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound_override :=
 		return false
 	var tier := SfxBank.resolve(sound, pitch)
 	db += story_duck_db(kind)
+	if _of_hard_blow(kind, sound):
+		db += float(MixRows.HARD_BLOW["body_db"].get(sound, 0.0))
 	var priority := Rows.priority(kind) if priority_override < 0 else priority_override
 	_sound_priority[sound] = priority
 	_sound_by_shot[sound] = shot

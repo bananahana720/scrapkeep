@@ -7,6 +7,7 @@ extends SceneTree
 # opened guard give way to it.
 const Game := preload("res://src/game.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
+const Rows := preload("res://src/presentation/rows.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -71,6 +72,7 @@ func _process(_delta: float) -> bool:
 	_t.check("the pressure makes it a fight", _audio.mix_state() in MixRows.FIGHT_STATES, _audio.mix_state())
 	_pitch()
 	_level()
+	_weight()
 	_hurt()
 	_order()
 	_last_kill()
@@ -134,6 +136,29 @@ func _level() -> void:
 	_audio.play("threat_instant", 0.0, 1.0, "SFX", "threat_whistle")
 	_t.eq("a warning that begins after the blow turns down what still sounds of it", _audio.room_offset_of("ball_blow"), held)
 	_audio.reset_room_for_tests()
+
+
+# How loud a sound of a blow of this force starts, long after the last.
+func _loud(force: float, sound: String) -> float:
+	_audio.reset_room_for_tests()
+	_hit(force)
+	if sound != "ball_blow":
+		_audio.cue_log.clear()
+		_audio.play("enemy_struck", 0.0, 1.0, "SFX", sound)
+	return _audio.cue_log.filter(func(c): return c[1] == sound and c[2] == "now")[0][5]
+
+
+func _weight() -> void:
+	var step: float = MixRows.blow_db(HARD) - MixRows.blow_db(HARD - 1.0)
+	_t.near("the thud of a hard blow is 3 dB heavier than its row says", _loud(HARD, "ball_blow") - _loud(HARD - 1.0, "ball_blow"), step + 3.0, 0.01)
+	_audio.clock += 10.0
+	_audio.reset_room_for_tests()
+	_audio.cue_log.clear()
+	_audio.play("slammed", 0.0, 1.0, "SFX", "womp")
+	var plain: float = _audio.cue_log.filter(func(c): return c[1] == "womp" and c[2] == "now")[0][5]
+	var rank: float = _audio.PRIORITY_DB[Rows.priority("enemy_struck")] - _audio.PRIORITY_DB[Rows.priority("slammed")]
+	_t.near("and so is its deep body", _loud(HARD, "womp"), plain + rank + 3.0, 0.01)
+	_t.near("the low hit of a broken guard is not", _loud(HARD, "chunk_low"), _loud(HARD - 1.0, "chunk_low"), 0.01)
 
 
 # The headless audio driver starts no effect voices, so a real polyphonic player stands in.
