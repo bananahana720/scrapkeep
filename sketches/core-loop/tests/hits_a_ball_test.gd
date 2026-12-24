@@ -16,6 +16,7 @@ extends SceneTree
 # PLANT --plant-blind-to-speed -> [chaser: a ball that boosts is safe]
 # PLANT --plant-lets-fast-off -> [chaser: as fast as a boosted ball, but all the time, is no way out]
 # PLANT --plant-mark-stays -> [chaser: no red lies where a lunge cannot hit any more]
+# PLANT --plant-magnet-aims-short -> [mag_trapper: a ball that crawls is hit]
 
 const Game := preload("res://src/game.gd")
 const Yard := preload("res://src/dev/yard.gd")
@@ -61,6 +62,7 @@ func _run(game) -> void:
 	rig.blind_to_speed = T.plant_active("--plant-blind-to-speed")
 	rig.lets_fast_off = T.plant_active("--plant-lets-fast-off")
 	rig.marks_stay = T.plant_active("--plant-mark-stays")
+	rig.magnet_aims_short = T.plant_active("--plant-magnet-aims-short")
 	var ended := 0
 	for kind in Rig.KINDS:
 		if not _asked("--only=", kind):
@@ -141,8 +143,11 @@ func _rolling(rig, kind: String) -> void:
 
 func _slow(rig, kind: String) -> void:
 	for pace in [3.0, 0.0]:
-		var sum := Rig.count(await rig.roll(kind, "crawl", pace))
-		_t.check("%s: a ball that %s is hit" % [kind, "stands" if pace == 0.0 else "crawls"], sum.fell >= 2 and _met(sum) >= STEADY, _told(sum))
+		var straight := []
+		for i in (2 if kind == "mag_trapper" else 1):
+			straight.append_array(await rig.roll(kind, "crawl", pace))
+		var sum := Rig.count(straight)
+		_t.check("%s: a ball that %s is hit" % [kind, "stands" if pace == 0.0 else "crawls"], sum.fell >= (4 if kind == "mag_trapper" else 2) and _met(sum) >= STEADY, _told(sum))
 	if kind == "mag_trapper":
 		for answer in ["turns", "boosts"]:
 			var blows := []

@@ -63,6 +63,7 @@ const SIDE_META := "hit_rig_side"
 # From this part of an ordinary hit of the stage on, a blow counts as a lot and is heard as one.
 const LOT_FROM := 0.45
 const OVER_S := 0.4
+const SHORT_S := 0.7
 const LANE_STEP := 0.5
 # A ball that crawls meets one pack, near and for a while. It starts this far before the first station.
 const CRAWL_FROM_M := 24.0
@@ -75,12 +76,14 @@ const THROWN_S := 1.0
 const HEALTH := 9000.0
 
 # Planted faults for the test: nobody sees the ball turn, a mark that has appeared goes on aiming at the ball, a
-# lunge takes no notice of a ball that has sped up, it lets every fast ball off, or its mark stays when it is called off.
+# lunge takes no notice of a ball that has sped up, it lets every fast ball off, its mark stays when it is called off, or
+# the magnet's disc lands only as far ahead of the ball as it rolls in SHORT_S.
 var blind_to_turns := false
 var marks_follow := false
 var blind_to_speed := false
 var lets_fast_off := false
 var marks_stay := false
+var magnet_aims_short := false
 # One of the crew instead of a leader, which is bigger and draws a bigger mark.
 var crew := false
 # Which stage's rules the machines and the hits follow.
@@ -470,6 +473,9 @@ func _watch(unit: Dictionary, spec: Dictionary, turn: float, _pace: float) -> vo
 	var warns := state in ["windup", "warn"]
 	if warns and not unit.was in ["windup", "warn"] and body.telegraph() != null:
 		var tele: Node3D = body.telegraph()
+		if magnet_aims_short and body.kind == "mag_trapper":
+			var short: Vector3 = game.player.ball_position() + game.player.planar_velocity() * SHORT_S
+			tele.center = Vector3(short.x, tele.center.y, short.z)
 		var blow := _new_blow(body, turn)
 		blow.lane = tele.shape == Telegraph.Shape.LANE
 		blow.reach = tele.width * 0.5 if blow.lane else tele.radius
