@@ -12,6 +12,7 @@ import os from "node:os";
 import path from "node:path";
 import { buildGodotLaunchSpec, hardenGamescopeLaunch } from "../dev-console.mjs";
 import { buildGodotStateEnv, ensureGodotStateDirs, requireGodotBinary } from "./godot-runtime.mjs";
+import { claimState } from "./run-state.mjs";
 
 export const root = path.resolve(import.meta.dirname, "../..");
 export const local = path.join(root, "artifacts/local/first-player");
@@ -70,6 +71,7 @@ export function shareShaders(out, env, store = shaderStore) {
 
 export function launch(out, { size, game, engine = [], headless = false, sink, fps = 60 }) {
   mkdirSync(out, { recursive: true });
+  claimState(path.join(out, "state"));
   const env = buildGodotStateEnv(path.join(out, "state"));
   ensureGodotStateDirs(env);
   if (!headless) shareShaders(out, env);

@@ -13,6 +13,8 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const Crests := preload("res://src/presentation/pilot_crests.gd")
 const RollGlass := preload("res://src/presentation/roll_glass.gd")
+const ClassPreview := preload("res://src/ui/class_preview.gd")
+const Palette := preload("res://src/core/palette.gd")
 const Signature := preload("res://src/presentation/pilot_signature.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -57,6 +59,9 @@ func _run_all() -> void:
 			_plated(look)
 		else:
 			_look(look)
+	_stripes()
+	for pilot in CraftBall.KITS:
+		await _card(pilot)
 	for pilot in _pilot_ids:
 		_mounted_cockpit(pilot)
 	_riders()
@@ -324,7 +329,8 @@ func _crafted(painter: HeroAssets, shell: Dictionary, own: Dictionary, pilot: St
 
 # The wall behind every pilot is dark, and the skin carries marks that show the roll. A misspelt value would leave the wall pale and say nothing.
 func _wall(core: Node3D, pilot: String, when: String) -> void:
-	var row: Dictionary = CraftBall.wall_of(CraftBall.KITS[pilot]).merged({"marked": 1.0})
+	var stripe: Color = CraftBall.STRIPES.get(CraftBall.KITS[pilot], Color.TRANSPARENT)
+	var row: Dictionary = CraftBall.wall_of(CraftBall.KITS[pilot]).merged({"marked": 1.0, "stripe": stripe, "round_at": CraftBall.ROUND_AT})
 	var known := (BallLooks.CUTAWAY_SHADER_RES.get_shader_uniform_list() + RollGlass.GLASS.get_shader_uniform_list()).map(func(one): return String(one.name))
 	for key: String in row:
 		t.check("the shell has a %s for %s to set" % [key, pilot], key in known)
@@ -334,6 +340,52 @@ func _wall(core: Node3D, pilot: String, when: String) -> void:
 			for i in view.mesh.get_surface_count():
 				worn[(view.get_active_material(i) as ShaderMaterial).get_shader_parameter(key)] = true
 		t.eq("%s, %s: the whole shell wears their %s" % [pilot, when, key], worn.keys(), [row[key]])
+	var inked := _views(core).filter(func(view): return range(view.mesh.get_surface_count()).any(func(i): return _inked(view.get_active_material(i))))
+	t.eq("%s, %s: no line follows the corners of the plating" % [pilot, when], inked.map(func(view): return view.name), [])
+	var paint := (core as MeshInstance3D).mesh.surface_get_arrays(_slot(core, "paint"))
+	var points: PackedVector3Array = paint[Mesh.ARRAY_VERTEX]
+	var corners: PackedInt32Array = paint[Mesh.ARRAY_INDEX]
+	var nearest := INF
+	for i in range(0, corners.size(), 3):
+		for k in 3:
+			nearest = minf(nearest, ((points[corners[i + k]] + points[corners[i + (k + 1) % 3]]) * 0.5).length())
+	t.check("%s, %s: the round cut lies inside every flat side of the plating" % [pilot, when], CraftBall.ROUND_AT <= nearest and CraftBall.ROUND_AT > nearest - 0.02, "%.4f, nearest %.4f" % [CraftBall.ROUND_AT, nearest])
+
+
+# On the ground red and orange mean danger, and amber is the lamp over the goal.
+func _stripes() -> void:
+	var taken := [Palette.HAZARD, Palette.AMBER]
+	for stem: String in CraftBall.STRIPES:
+		var own: Color = CraftBall.STRIPES[stem]
+		t.check("%s is a pilot with a ball of their own" % stem, stem in CraftBall.KITS.values())
+		for other: Color in taken:
+			t.check("%s's stripe is no signal colour" % stem, absf(angle_difference(own.h * TAU, other.h * TAU)) > deg_to_rad(60.0), "hue %.2f against %.2f" % [own.h, other.h])
+		taken.append(own)
+
+
+# On the choice card the marks behind a pilot step back into the wall, and nowhere else.
+func _card(pilot: String) -> void:
+	var stem: String = CraftBall.KITS[pilot]
+	var card := ClassPreview.new(ClassDef.by_id(pilot), Vector2(320, 230), false, true)
+	card._painter = HeroAssets.previewing()
+	card._painter.ctx.tuning.set_option(Tuning.BALL_LOOK_KEY, CraftBall.LOOK)
+	root.add_child(card)
+	for i in 400:
+		if card.prepared():
+			break
+		card.prepare_next()
+		await process_frame
+	var wall := CraftBall.wall_of(stem)
+	var want: Color = wall.wall_mark.lerp(wall.lining, CraftBall.CARD_HUSH.get(stem, 0.0))
+	var worn := {}
+	for view in _views(card).filter(func(one): return one.layers != 0):  # the seat that gave way is on no layer
+		for i in view.mesh.get_surface_count():
+			var mat := view.get_active_material(i) as ShaderMaterial
+			if mat != null and mat.shader == BallLooks.CUTAWAY_SHADER_RES:
+				worn[mat.get_shader_parameter("wall_mark")] = true
+	t.eq("%s's card sets how far the wall steps back" % pilot, worn.keys(), [want])
+	card.queue_free()
+	await process_frame
 
 
 # A misspelt value in a pilot's row would leave the eye as it was and say nothing.

@@ -186,6 +186,11 @@ func line_fuse() -> Swing:
 	return swing
 
 
+# How far the player has wound the live cap open, from 0 to 1. Without a line on the wheel it is 0.
+func build_share() -> float:
+	return clampf(swing.lift, 0.0, 1.0) if swing.hooked else 0.0
+
+
 func arm_extension() -> float:
 	return (OFFER_REACH - REST_REACH) * sin(PI * swing.help_left / 2.0)
 

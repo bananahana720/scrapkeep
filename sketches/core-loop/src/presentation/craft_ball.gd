@@ -5,8 +5,10 @@ extends Node3D
 # while its nodes stay where the game looks for them.
 
 const Surface := preload("res://src/presentation/character_surface.gd")
+const CarriedThing := preload("res://src/presentation/carried_thing.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const Mood := preload("res://src/presentation/craft_mood.gd")
+const Wind := preload("res://src/presentation/craft_wind.gd")
 const Crests := preload("res://src/presentation/pilot_crests.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const RollGlass := preload("res://src/presentation/roll_glass.gd")
@@ -35,6 +37,16 @@ const WALL := {"lining": Color(0.095, 0.180, 0.200), "lining_frame": Color(0.170
 const WALLS := {
 	"cannon": {"lining": Color(0.055, 0.095, 0.17), "lining_frame": Color(0.17, 0.27, 0.36), "wall_mark": Color(0.20, 0.31, 0.44)},
 }
+# The pale stripe in the rolling paint, by the same short name. Without a row it keeps the colour of the ground, as Sable's does.
+# Never signal red or orange, nor the amber of the goal lamp.
+const STRIPES := {
+	"cannon": Color("79c47c"),
+	"rivet": Color("b3a2e6"),
+}
+# On the choice card the wall stands still and large behind the pilot: how far its marks step back into it there.
+const CARD_HUSH := {"cannon": 1.0 / 3.0}
+# The plating is made of flat sides that reach this far at their nearest. Cut there, its outline is a circle.
+const ROUND_AT := 0.939
 const BALL := "res://assets/models/ball_%s.glb"
 const PILOT := "res://assets/models/pilot_%s_craft.glb"
 const ART := "res://assets/textures/characters/%s_%s.webp"
@@ -70,7 +82,9 @@ var lookout: Object = null
 var grips := Node3D.new()
 
 var _rolling: Node3D
+var _stem := ""
 var _wall := {}
+var _stripe := Color.TRANSPARENT
 var _outside: Array[ShaderMaterial] = []
 var _pilot: Array[ShaderMaterial] = []
 var _forged := {}
@@ -102,9 +116,11 @@ static func take_over(shell: Dictionary) -> Node3D:
 		if not _kept(view, pod):
 			_retire(view)
 	_retire(pod)
-	_paint_wall(shell.core, wall_of(KITS[shell.pilot]))
+	for view in shell.core.find_children("*", "MeshInstance3D", true, false) + [shell.core]:
+		view.set_meta("no_ink", true)  # the line would keep the plating's corners round the circle
 	var ball: Node3D = pod.get_node_or_null(NODE_NAME)
 	if ball != null:
+		ball.paint_shell()
 		return ball
 	ball = new()
 	ball.name = NODE_NAME
@@ -122,6 +138,7 @@ static func seat_pilot(pilot: String) -> Node3D:
 	model.set_meta(Crests.HAND_BUILT_META, true)
 	var worn_by := Surface.dress(model, art, {"fur": lamps(), "gear": lamps(), "eye": lamps().merged(EYES.get(stem, {}))})
 	Mood.seat(model, worn_by.get("glow"))
+	Wind.seat(model, stem, worn_by.get("fur"))
 	seat_in_shell(model)
 	for view in model.find_children("*", "MeshInstance3D", true, false):
 		view.set_meta("no_ink", true)
@@ -150,18 +167,29 @@ static func wall_of(stem: String) -> Dictionary:
 	return WALL.merged(WALLS.get(stem, {}), true)
 
 
-static func _paint_wall(core: Node3D, wall: Dictionary) -> void:
+# The plating's own share of the look: the wall behind the pilot, the stripe and the round outline.
+func paint_shell() -> void:
+	var core := _rolling
 	for view: MeshInstance3D in core.find_children("*", "MeshInstance3D", true, false) + ([core] if core is MeshInstance3D else []):
 		for i in view.get_surface_override_material_count():
 			var mat := view.get_active_material(i) as ShaderMaterial
 			if mat != null and mat.shader == BallLooks.CUTAWAY_SHADER_RES:
 				mat.set_shader_parameter("marked", 1.0)
-				for colour in wall:
-					mat.set_shader_parameter(colour, wall[colour])
+				mat.set_shader_parameter("stripe", _stripe)
+				mat.set_shader_parameter("round_at", ROUND_AT)
+				for colour in _wall:
+					mat.set_shader_parameter(colour, _wall[colour])
+
+
+# For the choice card only.
+func hush_wall() -> void:
+	_wall = wall_of(_stem)
+	_wall.wall_mark = _wall.wall_mark.lerp(_wall.lining, CARD_HUSH.get(_stem, 0.0))
+	paint_shell()
 
 
 static func _kept(view: Node, pod: Node) -> bool:
-	for path in [NODE_NAME, BallLooks.PILOT_NODE]:
+	for path in [NODE_NAME, BallLooks.PILOT_NODE, CarriedThing.NODE]:
 		var root := pod.get_node_or_null(path)
 		if root != null and root != view and root.is_ancestor_of(view):
 			return true
@@ -176,8 +204,11 @@ static func _retire(root: Node) -> void:
 
 
 func build(stem: String, core: Node3D) -> void:
+	_stem = stem
 	_rolling = core
 	_wall = wall_of(stem)
+	_stripe = STRIPES.get(stem, Color.TRANSPARENT)
+	paint_shell()
 	_pod = get_parent() as Node3D
 	var model := (load(BALL % stem) as PackedScene).instantiate() as Node3D
 	add_child(model)
@@ -327,11 +358,12 @@ func forged(was: Material) -> Material:
 func _quiet_latecomers() -> void:
 	var mount := _rolling.get_parent() if is_instance_valid(_rolling) else null
 	if mount != null:
-		_paint_wall(_rolling, _wall)
+		paint_shell()
 		for child in mount.get_children():
 			if child is RollGlass:
 				child.coat.set_shader_parameter("far_paint", 0.0)
 				child.coat.set_shader_parameter("marked", 1.0)
+				child.coat.set_shader_parameter("stripe", _stripe)
 				child.shows_between = COAT_SHOWS
 			# On the choice card the seat hangs on the same node as the rolling shell.
 			if child != _rolling and child != _pod and not child.is_ancestor_of(_pod):

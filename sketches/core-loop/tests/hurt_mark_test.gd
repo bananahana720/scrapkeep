@@ -6,6 +6,7 @@ const T := preload("res://tests/support/t.gd")
 # What hurt you, from where: the red arc round the ball (ui/hurt_mark.gd). The camera looks
 # along -Z, so +Z is behind the ball.
 # PLANT --plant-turned -> [a blow from behind stands under the ball]
+# PLANT --plant-one-size -> [a quarter of a hit is short and thin]
 # PLANT --plant-bare -> [the picture stands clear of the ball]: the mark hears nothing of the ball's armour
 
 const VIEW := Vector2i(1600, 900)
@@ -35,6 +36,15 @@ class Eye extends RefCounted:
 	var cam: Camera3D
 
 
+# A run at the first stage, where an ordinary hit costs 10.
+class Run extends RefCounted:
+	var stage := 1
+	var last := false
+
+	func took_last_health() -> bool:
+		return last or "--plant-one-size" in OS.get_cmdline_user_args()
+
+
 class Build extends RefCounted:
 	var reach := 1.0
 
@@ -43,6 +53,7 @@ class Build extends RefCounted:
 
 
 class World extends RefCounted:
+	var run := Run.new()
 	var build := Build.new()
 	var events := Bus.new()
 	var flow := Flow.new()
@@ -73,6 +84,7 @@ func _run() -> void:
 	mark.size = Vector2(VIEW)
 	_sides(world, mark)
 	_one_at_a_time(world, mark)
+	_by_cost(world, mark)
 	_clear_of_the_ball(world, mark)
 	view.free()
 	quit(_t.verdict())
@@ -179,6 +191,49 @@ func _one_at_a_time(world: World, mark) -> void:
 	mark.clear()
 
 
+# A little blow's mark is shorter, thinner and sooner gone than a lot; one that took no health has none.
+func _by_cost(world: World, mark) -> void:
+	# [health it took, whether it took the last, whether it is a little one, what it is]
+	for row in [[10.0, false, false, "a full hit"], [30.0, false, false, "three hits' worth"],
+			[4.6, false, false, "0.46 of a hit"], [4.4, false, true, "0.44 of a hit"],
+			[2.5, false, true, "a quarter of a hit"], [0.2, false, true, "a scratch"],
+			[2.0, true, false, "one that took the last health"]]:
+		mark.clear()
+		world.run.last = row[1]
+		_emit(world, "chaser", BEHIND, row[0])
+		world.run.last = false
+		var little: bool = row[2]
+		var at: Dictionary = mark.shape()
+		var length: float = at.get("half", 0.0) / HurtMark.HALF.x
+		var thick: float = at.get("stroke", 0.0) / HurtMark.STROKE
+		var stood := _time_left(mark) / HurtMark.SECONDS
+		_t.check("%s is %s" % [row[3], "short and thin" if little else "full"],
+			is_equal_approx(length, HurtMark.LITTLE_LENGTH if little else 1.0)
+				and is_equal_approx(thick, HurtMark.LITTLE_THICKNESS if little else 1.0), "length %.2f, thickness %.2f" % [length, thick])
+		_t.check("%s stays %s" % [row[3], "a shorter time" if little else "the full time"],
+			absf(stood - (HurtMark.LITTLE_SECONDS if little else 1.0)) <= STEP * 1.5 / HurtMark.SECONDS, "%.2f" % stood)
+	mark.clear()
+	_emit(world, "chaser", BEHIND, 0.0, 5.0)
+	_t.check("a blow the armour paid alone leaves no red", not mark.shown())
+	_emit(world, "chaser", BEHIND, 0.0)
+	_t.check("nor does one turned away", not mark.shown())
+	_emit(world, "chaser", BEHIND, 2.5)
+	_emit(world, "lobber", RIGHT, 10.0)
+	_t.check("after a little one a lot takes over at its own size", mark.id == "lobber" and is_equal_approx(mark.shape().half, HurtMark.HALF.x))
+	for i in 6:
+		_emit(world, "chaser", BEHIND, 2.5)
+		mark._process(STEP)
+	_t.check("little ones after it neither take over nor shrink it", mark.id == "lobber" and is_equal_approx(mark.shape().half, HurtMark.HALF.x))
+	_emit(world, "lobber", RIGHT, 2.5)
+	_t.check("nor does a little one from the same machine", is_equal_approx(mark.shape().half, HurtMark.HALF.x))
+	mark.clear()
+
+
+func _emit(world: World, source: String, side: Vector3, hull: float, armoured := 0.0, marked := false) -> void:
+	world.events.player_blow.emit({"amount": 10.0, "lost": hull + armoured, "hull": hull, "armoured": armoured,
+		"source": source, "from": side, "side": side, "by": null, "marked": marked})
+
+
 func _time_left(mark) -> float:
 	var out := 0.0
 	while mark.shown() and out < 5.0:
@@ -190,4 +245,5 @@ func _time_left(mark) -> float:
 func _hit(world: World, source: String, side: Vector3, lost := 5.0, marked := false) -> void:
 	if "--plant-turned" in OS.get_cmdline_user_args() and side.is_finite():
 		side.z = -side.z
-	world.events.player_blow.emit({"amount": 5.0, "lost": lost, "source": source, "from": side, "side": side, "by": null, "marked": marked})
+	# Raised past the start of a lot, so these blows differ only in what they took.
+	_emit(world, source, side, lost + 5.0 if lost > 0.0 else 0.0, 0.0, marked)
