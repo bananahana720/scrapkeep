@@ -11,6 +11,10 @@ const QUALITY := 0.88
 # Marks that lead the player. They stand in the park, but they are not the park.
 const MARKS := ["AncientBeam", "GoalMast", "SiteMarkers"]
 const BOSS_WAKES := 90
+# The ball's shadow, its lamp, its helper and the marks round it all go where it goes: out of the picture.
+const BALL_AWAY := Vector3.UP * 60.0
+const BALL_GONE := 45
+const LONGEST_FALL := 900
 # A picture whose brightness hardly varies shows a wall, the sky or nothing.
 const LEAST_SPREAD := 0.04
 
@@ -59,30 +63,47 @@ func _run() -> void:
 	quit()
 
 
+# The ball drops in where the fight begins, and the lens turns to the middle, where the boss stands.
 func _meet_boss() -> void:
 	_go_on()
 	game.flow.enter_boss(Vector3.ZERO)
-	await _frames(2)
+	for tick in LONGEST_FALL:
+		await physics_frame
+		if tick > 2 and game.player.state.grounded:
+			break
 	game.player.body().freeze = true
+	var boss = game.ctx.boss
+	var middle: Node3D = boss.get("pad") if boss.get("pad") != null else boss.get("arena")
+	game.camera.snap(middle.global_position - game.player.shown_position())
 	await _frames(BOSS_WAKES)
 
 
 func _shoot(name: String) -> bool:
+	var lens: Camera3D = game.camera.cam
+	var seen := lens.global_transform
+	game.camera.process_mode = Node.PROCESS_MODE_DISABLED
+	game.player.visible = false
+	game.player.reset_to(game.player.shown_position() + BALL_AWAY)
+	await _frames(BALL_GONE)
+	paused = true
 	_hide_overlay()
 	for mark: String in MARKS:
 		for node in root.find_children(mark, "", true, false):
 			node.visible = false
 	if game.flow.beacon != null:
 		game.flow.beacon.visible = false
-	game.player.visible = false
 	for i in 3:
 		await RenderingServer.frame_post_draw
 	var picture := root.get_texture().get_image()
+	var moved := lens.global_position.distance_to(seen.origin)
+	paused = false
+	game.camera.process_mode = Node.PROCESS_MODE_INHERIT
 	picture.resize(SAVED.x, SAVED.y, Image.INTERPOLATE_LANCZOS)
 	var spread := _spread(picture)
-	print("arrival_pictures: %s stage %d camera %s brightness spread %.3f" % [name, game.run.stage, game.camera.cam.global_position, spread])
-	if spread < LEAST_SPREAD:
-		_fail("%s shows nothing" % name)
+	print("arrival_pictures: %s stage %d camera %s brightness spread %.3f" % [name, game.run.stage, seen.origin, spread])
+	if spread < LEAST_SPREAD or moved > 0.01:
+		picture.save_jpg(out.path_join("refused-%s.jpg" % name), QUALITY)
+		_fail("%s: %s" % [name, "the lens went with the ball" if moved > 0.01 else "the picture shows nothing"])
 		return false
 	picture.save_jpg(out.path_join(name + ".jpg"), QUALITY)
 	return true

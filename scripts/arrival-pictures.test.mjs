@@ -8,7 +8,10 @@ test("without names every picture is drawn, the parks in one game and each boss 
 });
 
 test("named pictures are drawn alone, parks in the order of the run", () => {
-  assert.deepEqual(sessions(["mind", "park_pit", "park_dam"]), [["park_dam", "park_pit"], ["mind"]]);
+  assert.deepEqual(sessions(["mind", "park_pit", "park_dam"]), [
+    ["park_dam", "park_pit"],
+    ["mind"],
+  ]);
 });
 
 test("an unknown name stops the command before it draws", () => {

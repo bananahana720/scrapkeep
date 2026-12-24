@@ -84,9 +84,11 @@ async function main(argv) {
   if (existsSync(out)) throw new Error(`${out} exists already`);
   mkdirSync(out, { recursive: true });
   const drawn = {};
+  const failed = [];
   for (const names of groups) {
     const folder = path.join(out, names[0]);
-    const shown = await draw(names, folder);
+    const shown = await draw(names, folder).catch((error) => void failed.push(error.message));
+    if (!shown) continue;
     for (const name of names) {
       const picture = readFileSync(path.join(folder, `${name}.jpg`));
       shown[name].picture = createHash("sha256").update(picture).digest("hex");
@@ -94,6 +96,7 @@ async function main(argv) {
     }
     Object.assign(drawn, shown);
   }
+  if (failed.length > 0) throw new Error(failed.join("\n"));
   if (values.out) return console.log(`arrival-pictures: ${Object.keys(drawn).length} in ${out}`);
   // Nothing is replaced before every picture is there.
   for (const name of Object.keys(drawn))
