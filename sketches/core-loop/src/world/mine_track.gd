@@ -4,6 +4,9 @@ extends RefCounted
 ## From rail to rail: the distance between the wheels of the carts (WHEEL_X in pit_ore_cart.py).
 const GAUGE_M := 1.44
 const RUN_M := 4.0
+## Where the ground leaves a run of rail by more than this, the run is halved, down to the shortest one.
+const BEND_M := 0.05
+const SHORTEST_RUN_M := 0.25
 const RUST := Color(0.62, 0.38, 0.25)
 const RAIL_SIDE := Color(0.44, 0.31, 0.24)
 const RAIL_TOP := Color(0.76, 0.78, 0.81)
@@ -76,12 +79,9 @@ static func lay(parent: Node3D, place: Callable, from_m: float, to_m: float, see
 		var a: Vector3 = place.call(along).origin
 		line.append(Vector2(a.x, a.z))
 		var b: Vector3 = place.call(minf(along + RUN_M, to_m)).origin
-		var run := Transform3D(Basis.looking_at(b - a, Vector3.UP), (a + b) * 0.5)
+		if _aside((a + b) * 0.5, older).length() >= ONE_LINE_M:
+			_run(place, along, minf(along + RUN_M, to_m), rails)
 		along += RUN_M
-		if _aside(run.origin, older).length() < ONE_LINE_M:
-			continue
-		for side: float in [-0.5, 0.5]:
-			rails.append(run * Transform3D(Basis.from_scale(Vector3(1.0, 1.0, a.distance_to(b))), Vector3(side * GAUGE_M, 0.0, 0.0)))
 	var end: Vector3 = place.call(to_m).origin
 	line.append(Vector2(end.x, end.z))
 	_draw(parent, "Rails", _rail_mesh(), _material("nb3_w2_quarry_iron", Color.WHITE), rails, [])
@@ -108,6 +108,20 @@ static func lay(parent: Node3D, place: Callable, from_m: float, to_m: float, see
 	timber.size = SLEEPER_SIZE
 	_draw(parent, "Sleepers", timber, _material("w2_timber_beam", WORN), sleepers, tints)
 	return line
+
+
+# Both rails from one distance to another, in pieces short enough to follow the ground over an edge.
+static func _run(place: Callable, from_m: float, to_m: float, rails: Array[Transform3D]) -> void:
+	var a: Vector3 = place.call(from_m).origin
+	var b: Vector3 = place.call(to_m).origin
+	var half := (from_m + to_m) * 0.5
+	if to_m - from_m > SHORTEST_RUN_M and absf(place.call(half).origin.y - (a.y + b.y) * 0.5) > BEND_M:
+		_run(place, from_m, half, rails)
+		_run(place, half, to_m, rails)
+		return
+	var run := Transform3D(Basis.looking_at(b - a, Vector3.UP), (a + b) * 0.5)
+	for side: float in [-0.5, 0.5]:
+		rails.append(run * Transform3D(Basis.from_scale(Vector3(1.0, 1.0, a.distance_to(b))), Vector3(side * GAUGE_M, 0.0, 0.0)))
 
 
 ## Draws the sleepers of the track under `older` out until each carries the track that runs along `line` too. That is

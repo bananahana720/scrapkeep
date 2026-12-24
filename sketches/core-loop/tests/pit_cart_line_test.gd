@@ -6,7 +6,7 @@ extends SceneTree
 #    has without the cart, is not thrown up and does not stop. The cart leaves and runs ahead of it.
 # 2. Its rails stop no ball, straight or aslant, and nowhere hang over the ground.
 # 3. It always breaks up at the same place, short of the Warden's ground.
-# 4. A slow ball that comes past beside it is not held up.
+# 4. A slow ball that comes past beside it is not held up, and one that rolls into it sends it off.
 # PLANT --plant-wall -> (1) a solid stays where the cart stood
 
 const Game := preload("res://src/game.gd")
@@ -16,10 +16,10 @@ const T := preload("res://tests/support/t.gd")
 const STAGE := 3
 const CART := "moab_bench_cart"
 const KEEP := 0.95
-const RUN_UP_M := 9.0
+const RUN_UP_M := 6.5
 # Seconds after the hit in which the ball is watched.
 const WATCH_S := 1.2
-const HANG_M := 0.35
+const HANG_M := 0.15
 
 var _t := T.new("pit_cart_line_test")
 var _game
@@ -153,47 +153,65 @@ func _check_end(ends: Array[Vector3], landmark: Dictionary) -> void:
 	_t.check("that is short of the Warden's ground", room > 20.0, "%.0f m" % room)
 
 
-# A rail is a straight piece between two points of the ground.
+# Each piece of rail as it is laid: its line against the ground under it.
 func _check_rails() -> void:
-	var rails := _game.world.falls.get_node("Load_" + CART) as Node3D
-	var solid: Array = rails.find_children("*", "CollisionObject3D", true, false).filter(func(body: Node) -> bool: return body.collision_layer != 0)
+	var laid := _game.world.falls.get_node("Load_" + CART) as Node3D
+	var solid: Array = laid.find_children("*", "CollisionObject3D", true, false).filter(func(body: Node) -> bool: return body.collision_layer != 0)
 	_t.check("nothing of the track or the wreck is solid", solid.is_empty(), str(solid))
-	var x := float(_row.at[0])
-	var worst := 0.0
-	var where := 0.0
-	var along := -8.0
-	while along < float(_row.roll_m):
-		var a := float(_row.at[1]) + along
-		var long := minf(4.0, float(_row.roll_m) - along)
+	var pieces: Array[Transform3D] = laid.get_node("Rails").get_meta("placements")
+	var over := -INF
+	var under := INF
+	var where := Vector2.ZERO
+	for piece in pieces:
 		for i in 9:
-			for side: float in [-0.72, 0.72]:
-				var share := i / 8.0
-				var gap := lerpf(_height(x, a), _height(x, a + long), share) - _height(x + side, a + long * share)
-				if absf(gap) > absf(worst):
-					worst = gap
-					where = a + long * share
-		along += 4.0
-	print("MEASURE rails: %.2f m off the ground at most, at z %.0f" % [worst, where])
-	_t.check("no rail hangs over the ground or is lost in it", absf(worst) < HANG_M, "%.2f m at z %.0f" % [worst, where])
+			var at := piece * Vector3(0.0, 0.0, i / 8.0 - 0.5)
+			var gap := at.y - _height(at.x, at.z)
+			if gap > over:
+				over = gap
+				where.x = at.z
+			if gap < under:
+				under = gap
+				where.y = at.z
+	print("MEASURE %d pieces of rail: %.2f m over the ground at z %.0f, %.2f m under it at z %.0f" % [pieces.size(), over, where.x, -under, where.y])
+	_t.check("no rail hangs over the ground or is lost in it", maxf(over, -under) < HANG_M, "%.2f over, %.2f under" % [over, -under])
 
 
-# Over the bare track, aslant, against the same line on ground without one.
-func _check_aslant() -> void:
+# The stage as it is without the cart and its track.
+func _fresh_bare() -> void:
+	var rows: Array = _game.ctx.terrain.map_for(STAGE).park.fall_rows
+	var place := rows.find(_row)
+	rows.remove_at(place)
 	await _fresh()
-	for degrees: float in [0.0, 20.0, 60.0]:
-		var way := Vector2(0.0, 1.0).rotated(deg_to_rad(degrees))
-		var got := await _roll(Vector2(0.0, -142.0) - way * 6.0 + Vector2(0.0, 6.0), way, 16.0, 0.8)
-		var jolt := 0.0
-		for i in range(1, got.up.size()):
-			jolt = maxf(jolt, absf(got.up[i] - got.up[i - 1]))
-		print("MEASURE rails at %d degrees: %.2f to %.2f m/s, jolt %.2f m/s" % [int(degrees), got.flat[0], got.flat[-1], jolt])
-		_t.check("the ball rolls over the rails at %d degrees without a jolt" % int(degrees), jolt < 0.6 and got.flat[-1] > 14.0,
-			"jolt %.2f, end %.1f" % [jolt, got.flat[-1]])
+	rows.insert(place, _row)
+	_t.check("the bare stage has no cart", _game.world.falls.get_node_or_null("Load_" + CART) == null)
+
+
+# Over the track, straight and aslant, against the same line on the bare ground.
+func _check_aslant() -> void:
+	var bare := {}
+	for with_track: bool in [false, true]:
+		await (_fresh() if with_track else _fresh_bare())
+		for degrees: float in [0.0, 20.0, 60.0]:
+			var way := Vector2(0.0, 1.0).rotated(deg_to_rad(degrees))
+			var got := await _roll(Vector2(0.0, -136.0) - way * 6.0, way, 16.0, 0.8)
+			if not with_track:
+				bare[degrees] = got
+				continue
+			var off := 0.0
+			for i in got.up.size():
+				off = maxf(off, maxf(absf(got.up[i] - bare[degrees].up[i]), absf(got.flat[i] - bare[degrees].flat[i])))
+			print("MEASURE rails at %d degrees: %.2f to %.2f m/s, %.3f m/s from the bare ground at most" % [int(degrees), got.flat[0], got.flat[-1], off])
+			_t.check("the ball rolls over the rails at %d degrees as over bare ground" % int(degrees), off < 0.05, "%.3f m/s" % off)
 
 
 func _check_past() -> void:
 	await _fresh()
-	var got := await _roll(Vector2(3.2, -158.0), Vector2(0.0, 1.0), 4.0, 3.5)
-	_t.check("a slow ball gets past beside the cart", got.at.z > -147.0 and _game.world.falls.state_of(CART) == "held", str(got.at))
-	got = await _roll(Vector2(0.0, -157.0), Vector2(0.0, 1.0), 4.0, 3.0)
-	print("MEASURE a ball at 4 m/s in the middle: cart %s, ball at %s" % [_game.world.falls.state_of(CART), str(got.at)])
+	var past := await _roll(Vector2(3.2, -158.0), Vector2(0.0, 1.0), 4.0, 3.5)
+	_t.check("a slow ball gets past beside the cart", past.at.z > -148.0 and _game.world.falls.state_of(CART) == "held", str(past.at))
+	for speed: float in [2.0, 4.0, 8.0]:
+		await _fresh_bare()
+		var bare := await _roll(Vector2(0.0, -156.5), Vector2(0.0, 1.0), speed, 2.0)
+		await _fresh()
+		var got := await _roll(Vector2(0.0, -156.5), Vector2(0.0, 1.0), speed, 2.0)
+		print("MEASURE a slow ball in the middle at %d m/s: the cart goes at tick %d, ball at z %.2f, without the cart %.2f" % [int(speed), got.hit, got.at.z, bare.at.z])
+		_t.check("a ball at %d m/s sends the cart off and rolls on" % int(speed), got.hit >= 0 and absf(got.at.z - bare.at.z) < 0.2, "%.2f m apart" % (got.at.z - bare.at.z))

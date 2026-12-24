@@ -333,13 +333,14 @@ func _make(row: Dictionary) -> Load:
 func _make_cart(l: Load) -> void:
 	var cart := _model("pit_ore_cart", l.origin, l.basis, l.root)
 	l.whole = cart
-	# Whichever part the ball meets first pays: the others go with it and pay nothing.
-	var give := {"scrap_reward": int(l.row.get("scrap_reward", 0))}
+	# On rails it leaves at the ball's first touch, however slow, and holds up nothing that rolls.
+	var on_rails := l.kind == "rail_cart"
+	var give := {"passable": true} if on_rails else {}
 	for side in [-1.0, 1.0]:
 		var chock := _model("pit_ore_chock", l.world(Vector3(side * 1.1, 0.0, 2.35)), l.basis, l.root)
 		l.data["chock%d" % int(side)] = chock
-		_part(l, "chock%d" % int(side), Vector3(side * 1.1, 0.25, 2.35), Vector3(0.6, 0.5, 0.9), 10.0, give)
-	_part(l, "cart", Vector3(0.0, CART_SIZE.y * 0.5, 0.0), CART_SIZE, 40.0, give)
+		_part(l, "chock%d" % int(side), Vector3(side * 1.1, 0.25, 2.35), Vector3(0.6, 0.5, 0.9), 0.0 if on_rails else 10.0, give)
+	_part(l, "cart", Vector3(0.0, CART_SIZE.y * 0.5, 0.0), CART_SIZE, 0.0 if on_rails else 40.0, give)
 
 
 func _lay_rails(l: Load) -> void:
