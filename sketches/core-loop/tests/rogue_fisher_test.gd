@@ -14,6 +14,7 @@ const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const Brute := preload("res://src/combat/plated_brute.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
+const T := preload("res://tests/support/t.gd")
 
 # The gate crane's first meeting (combat/rogue_fisher.gd on combat/rival.gd), stepped by hand
 # at 60, 90 and 120 Hz: it waits for its place's line, warns at least 1.2 s, opens only for a
@@ -25,8 +26,12 @@ const DamageRule := preload("res://src/core/damage_rule.gd")
 # crane lying open ahead of the ball, its hull turns and climbs slowly enough for SolidWatch, and it leaps over
 # what stands between. It lands where the player's camera shows it, never behind the view, the
 # edge of the picture points at it while it fights, and its winch is heard from where it is.
+# --plant-lamp-stays-out keeps the glass of its lamp dark, --plant-lamp-always-on keeps it red, --plant-red-core lights the
+# core in its back while it warns.
 
 const LEAST_WARNING := 1.2
+# Its lamp has this long to turn red.
+const LAMP_WITHIN_S := 0.15
 # Open, even floor down the canal, for whatever rolls straight and has to be seen: nothing stands on it for 60 m.
 const CANAL := Vector3(128.0, 0.0, 34.0)
 
@@ -730,29 +735,66 @@ func _rolls_at_a_gate(rogue: Node3D, wall: StaticBody3D, metres: float) -> void:
 		rogue.global_position = game.ctx.terrain.drop_point(CANAL.x - 14.0, CANAL.z + 10.0, rogue.half_height + 0.1)
 
 
-# Whichever side the ball sees it from: while it warns, its lamp burns above everything else on it.
+# Whichever side the ball sees it from: while it warns, its lamp burns above everything else on it, and at no other time.
 func _burns_its_lamp(hz: int) -> void:
 	var rogue := _crane()
 	rogue.started = true
 	_ball_at(rogue, 20.0)
-	rogue.step_sim(1.0 / hz)
-	var before: bool = rogue.lamp_burns()
+	for _i in hz / 2:
+		rogue.step_sim(1.0 / hz)
+	var before := _glass(rogue)
 	rogue.begin_act(rogue.Act.LIFT)
 	var dark := 0
-	var low := 0
+	var red_core := 0
 	var ticks := 0
 	while rogue.act in [rogue.Act.LIFT, rogue.Act.THROW] and ticks < hz * 6:
 		rogue.step_sim(1.0 / hz)
 		ticks += 1
 		if not rogue.act in [rogue.Act.LIFT, rogue.Act.THROW]:
 			break
-		var lamp := rogue.find_child("GateCraneCore", true, false) as MeshInstance3D
-		dark += 0 if (lamp.material_override as StandardMaterial3D).emission.is_equal_approx(Palette.HAZARD) else 1
-		if ticks > hz / 4 and lamp.global_position.y - rogue.global_position.y < rogue.half_height + 0.9:
-			low += 1
-	_check(not before and dark == 0 and low == 0, "%d Hz: its lamp burns from the mark to the blow, on top of its mast (%d ticks dark, %d low)" % [hz, dark, low])
-	_check(not rogue.lamp_burns(), "%d Hz: and goes out when the throw is down" % hz)
+		if ticks > hz * LAMP_WITHIN_S and _glass(rogue) < 1.0:
+			dark += 1
+		var heart := rogue.find_child("GateCraneCore", true, false) as MeshInstance3D
+		if T.plant_active("--plant-red-core"):
+			heart.material_override = Palette.solid(Palette.HAZARD, 1.0)
+		var core := heart.material_override as StandardMaterial3D
+		if core.emission_enabled and core.emission.is_equal_approx(Palette.HAZARD):
+			red_core += 1
+	_check(before == 0.0 and dark == 0 and ticks > hz, "%d Hz: its lamp is out at first and burns from the mark to the blow (%.2f before, %d of %d ticks dark)" % [hz, before, dark, ticks])
+	_check(red_core == 0, "%d Hz: nothing but the lamp turns red (%d ticks)" % [hz, red_core])
+	for _i in hz:
+		rogue.step_sim(1.0 / hz)
+	_check(not rogue.lamp_burns() and _glass(rogue) == 0.0, "%d Hz: and goes out when the throw is down" % hz)
+	var top := -INF
+	var lamp := rogue.find_child("CraneLamp", true, false) as MeshInstance3D
+	for part: MeshInstance3D in rogue.find_children("*", "MeshInstance3D", true, false):
+		if part != lamp and part.is_visible_in_tree() and lamp.get_parent().is_ancestor_of(part):
+			top = maxf(top, (rogue.global_transform.affine_inverse() * part.global_transform * part.get_aabb()).end.y)
+	var glass := _glass_box(lamp)
+	_check(glass.get_center().y > top and glass.size.y > 0.6, "%d Hz: its glass stands over everything else on it (%.2f m over %.2f m)" % [hz, glass.get_center().y, top])
 	rogue.free()
+
+
+# What the glass of its lamp is told to show: 0 is out, 1 is red.
+func _glass(rogue: Node3D) -> float:
+	if T.plant_active("--plant-lamp-stays-out"):
+		return 0.0
+	if T.plant_active("--plant-lamp-always-on"):
+		return 1.0
+	var lamp := rogue.find_child("CraneLamp", true, false) as MeshInstance3D
+	return float(lamp.get_instance_shader_parameter("inst_lamp"))
+
+
+func _glass_box(lamp: MeshInstance3D) -> AABB:
+	for i in lamp.mesh.get_surface_count():
+		var paint := lamp.get_surface_override_material(i) as ShaderMaterial
+		if lamp.mesh.surface_get_material(i).resource_name == "lamp_glass" and Color(paint.get_shader_parameter("warning")).is_equal_approx(Palette.HAZARD):
+			var points: PackedVector3Array = lamp.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+			var box := AABB(points[0], Vector3.ZERO)
+			for point in points:
+				box = box.expand(point)
+			return box
+	return AABB()
 
 
 # With no place in sight it does not whirl its hook for ever.

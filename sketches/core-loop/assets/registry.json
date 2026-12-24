@@ -49412,6 +49412,18 @@
    }
   },
   {
+   "id": "rogue_crane_lamp",
+   "path": "res://assets/models/rogues/crane_lamp.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/combat/rogue_fisher.gd",
+   "provenance": {
+    "recipe": "tools/blender/rogues/crane_lamp.py",
+    "source": "original",
+    "note": "the gate crane's warning lamp: worn paint, and glass drawn by assets/shaders/beacon_glass.gdshader"
+   }
+  },
+  {
    "id": "rogue_gate_crane",
    "path": "res://assets/models/rogues/gate_crane.glb",
    "class": "enemy",
@@ -70578,6 +70590,7 @@
   "rivet_gear_m.webp",
   "rivet_gear_n.webp",
   "rogue_cable_tender",
+  "rogue_crane_lamp",
   "rogue_gate_crane",
   "rogue_haul_skip",
   "rota_board",
