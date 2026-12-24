@@ -3672,3 +3672,5 @@ skipped 2 (passed without running every check; not a failure):
 1 tests lack a verdict line (pack_pressure_test.gd)
 sketch:smoke fail: 1 sketches, 21 runs, 4 at a time, 0 solo (0s), 399s. Headless boot and sketch tests only; feel needs Andrew's play.
 receipt /home/user/scrapkeep/artifacts/local/receipts/named-49275bdbf159-2026-12-24T19-32-04-444Z.json
+sketch:smoke waited 0s for the machine
+PASS sketches/core-loop import exit=0 0.0s (cached)
