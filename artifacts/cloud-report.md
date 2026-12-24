@@ -23,4 +23,4 @@ Every repair has a planted fault that turns it red. Also PASS: machine_bodies 22
 - The fast native crowd library did not load here; the slower script path ran.
 - Other tests that mention the magnet cart were not run.
 - The import's last pass crashed after importing everything.
-- Three trunk tests lack their `.uid` file: cave_vault_leave, convex_faces_repeats, waking_first_words.
+- Three trunk tests lacked their `.uid` file; the generated ones are added: cave_vault_leave, convex_faces_repeats, waking_first_words.
