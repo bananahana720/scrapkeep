@@ -58,7 +58,8 @@ func _initialize() -> void:
 		_waits(row)
 		_on_the_way(row)
 		_never_quiet(row)
-		_free_side(row)
+		if Rows.row(row.map).has("free"):
+			_free_side(row)
 	quit(_t.verdict())
 
 
