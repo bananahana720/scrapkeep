@@ -487,17 +487,34 @@ func _process(delta: float) -> void:
 		Vector3(middle.x, _ctx.terrain.height(middle.x, middle.y) + Flood.CREST_M, middle.y))
 
 
-# A read-only snapshot of every half timber's world position in fixed view/slot order.
-# Halves not currently in flight or resting on the floor report Vector3.INF.
-func half_places() -> PackedVector3Array:
+# A read-only snapshot of every half timber in fixed view/slot order, as it stands in the world.
+# A half not in flight or resting on the floor has its origin at Vector3.INF.
+func half_poses() -> Array[Transform3D]:
 	var live := {}
 	for piece: Flying in _flying:
-		live[[piece.view, piece.slot]] = piece.at
-	var out := PackedVector3Array()
+		live[[piece.view, piece.slot]] = Transform3D(piece.turn, piece.at)
+	var out: Array[Transform3D] = []
 	for view: MultiMeshInstance3D in _halves:
 		var many: MultiMesh = view.multimesh
 		for slot in many.instance_count:
-			out.append(live.get([many, slot], Vector3.INF))
+			out.append(live.get([many, slot], Transform3D(Basis.IDENTITY, Vector3.INF)))
+	return out
+
+
+# The box of each half timber's model, in the same order.
+func half_boxes() -> Array[AABB]:
+	var out: Array[AABB] = []
+	for view: MultiMeshInstance3D in _halves:
+		for slot in view.multimesh.instance_count:
+			out.append(view.multimesh.mesh.get_aabb())
+	return out
+
+
+# The origins of half_poses().
+func half_places() -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for pose in half_poses():
+		out.append(pose.origin)
 	return out
 
 
@@ -560,10 +577,19 @@ func _keep_line_free(piece: Flying) -> void:
 		piece.velocity += _line_across * (piece.line_side * toward)
 
 
-# How much the ground rises per metre along x and along z.
+# How much the ground rises per metre along x and along z, right here.
 func _uphill(at: Vector3, ground: float) -> Vector2:
-	return Vector2(_ctx.terrain.height(at.x + SLOPE_SAMPLE_M, at.z) - ground,
-		_ctx.terrain.height(at.x, at.z + SLOPE_SAMPLE_M) - ground) / SLOPE_SAMPLE_M
+	return Vector2(
+		_gentler(_ctx.terrain.height(at.x + SLOPE_SAMPLE_M, at.z) - ground, ground - _ctx.terrain.height(at.x - SLOPE_SAMPLE_M, at.z)),
+		_gentler(_ctx.terrain.height(at.x, at.z + SLOPE_SAMPLE_M) - ground, ground - _ctx.terrain.height(at.x, at.z - SLOPE_SAMPLE_M))) / SLOPE_SAMPLE_M
+
+
+# Of the rise ahead and the rise behind, the smaller, and none where they disagree: at the foot of
+# a bank the floor is still level.
+static func _gentler(ahead: float, behind: float) -> float:
+	if ahead * behind <= 0.0:
+		return 0.0
+	return ahead if absf(ahead) < absf(behind) else behind
 
 
 # A bank too steep or too high to lie on does not lift a timber: it is put out from the face, loses its speed

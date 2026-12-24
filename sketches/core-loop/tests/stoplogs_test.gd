@@ -456,28 +456,28 @@ func _burst(hz: int, pace: float, offset: float) -> void:
 	ctx.player.at = Vector3(offset, 1, 97)
 	ctx.player.state.velocity = Vector3(0, 0, pace)
 	pieces.on_ball(ctx.player.at, ctx.player.state.velocity, 1, 1.0 / hz)
-	# Where each half is on each tick from the one that lets it go.
+	# Where each half is on each tick from the one that lets it go. Read from the wall and not from
+	# its drawings: with no screen the renderer keeps no instance's place.
 	var paths := {}
-	var views: Array = wall.find_children("StoplogHalf*", "MultiMeshInstance3D", true, false)
+	var boxes := wall.half_boxes()
 	var nearest := INF
 	for i in hz * 3:
 		ctx.player.at += ctx.player.state.velocity / hz
 		wall._physics_process(1.0 / hz)
 		wall._process(1.0 / hz)
-		for view: MultiMeshInstance3D in views:
-			var box: AABB = view.multimesh.mesh.get_aabb()
-			for slot in view.multimesh.instance_count:
-				var place := view.multimesh.get_instance_transform(slot)
-				if absf(place.basis.determinant()) < 0.001:
-					continue
-				var key := [view.get_instance_id(), slot]
-				if not paths.has(key):
-					paths[key] = PackedVector3Array()
-				paths[key].append(place.origin)
-				# The ball is in the wall for the first moments; after those no timber may reach it.
-				if i >= hz / 4:
-					var near: Vector3 = place * (place.affine_inverse() * ctx.player.at).clamp(box.position, box.end)
-					nearest = minf(nearest, near.distance_to(ctx.player.at))
+		var poses := wall.half_poses()
+		for n in poses.size():
+			var place := poses[n]
+			if not place.origin.is_finite():
+				continue
+			if not paths.has(n):
+				paths[n] = PackedVector3Array()
+			paths[n].append(place.origin)
+			# The ball is in the wall for the first moments; after those no timber may reach it.
+			if i >= hz / 4:
+				var box := boxes[n]
+				var near: Vector3 = place * (place.affine_inverse() * ctx.player.at).clamp(box.position, box.end)
+				nearest = minf(nearest, near.distance_to(ctx.player.at))
 	var held := 0
 	var hanging := 0
 	var wrong_way := 0
@@ -498,6 +498,7 @@ func _burst(hz: int, pace: float, offset: float) -> void:
 		launch += Vector2(gone.x, gone.z).length() * hz / early / paths.size()
 	var where := "%d Hz, %.0f m/s at %+.0f" % [hz, pace, offset]
 	t.eq("(l) %s: all 48 halves fly" % where, paths.size(), 48)
+	t.check("(l) %s: their boxes are timbers" % where, boxes.all(func(box: AABB) -> bool: return box.size.x > 4.0))
 	t.eq("(l) %s: none waits in the air" % where, held, 0)
 	t.eq("(l) %s: none stands in the air half a second on" % where, hanging, 0)
 	t.eq("(l) %s: each parts from the ball's line, more out than ahead" % where, wrong_way, 0)
