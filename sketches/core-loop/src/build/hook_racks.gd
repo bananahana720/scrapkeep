@@ -87,6 +87,8 @@ const NAG_S := 0.9
 const HOLE_EMPTY := Vector3(0.4, 1.0, 0.4)
 const HOIST_M := 3.0
 const HOIST_S := 0.45
+# While a Warden that wants the ground fights, the rack is down in it, posts, lamps and all.
+const SINK_S := 0.9
 # The part that makes room is thrown ahead of the ball, in sight, and comes back to the empty hook.
 const OLD_FLY_S := 1.0
 const OLD_AHEAD_S := 1.1
@@ -175,6 +177,14 @@ class Rack extends Node3D:
 	var lift := 0.0
 	var shake := 0.0
 	var clock := 0.0
+	# Where it stands when it is up, and how far it is down, 0 to 1.
+	var seat := Vector3.ZERO
+	var down := 0.0
+
+	func sink(share: float) -> void:
+		down = share
+		global_position = seat + Vector3.DOWN * (BEAM_Y + lift + HOIST_M + LAMP_AT.y + 1.0) * smoothstep(0.0, 1.0, down)
+		visible = down < 1.0
 
 	func price(row: Dictionary) -> int:
 		match String(row["kind"]):
@@ -300,7 +310,7 @@ func as_it_stands() -> Variant:
 		return null
 	return {"known": _known, "racks": racks.map(func(rack: Rack) -> Dictionary:
 		return {"kind": rack.kind, "spot": rack.spot, "stage": rack.stage, "purchases": rack.purchases, "sells_next": rack.sells_next,
-			"at": ParkGiven.spot(rack.global_position), "facing": ParkGiven.spot(-rack.global_basis.z),
+			"at": ParkGiven.spot(rack.seat), "facing": ParkGiven.spot(-rack.global_basis.z),
 			"hooks": rack.hooks.map(func(hook: Hook) -> Dictionary:
 				return {"row": hook.row.duplicate(), "sold": hook.part == null or hook.spent, "old": hook.old if hook.spent else ""})})}
 
@@ -487,12 +497,13 @@ func step(ball: Vector3, velocity: Vector3, delta: float) -> void:
 	var from := ball if _last == Vector3.INF or _last.distance_to(ball) > SWEEP_MAX_M else _last
 	_last = ball
 	for rack: Rack in racks.duplicate():
-		if rack.global_position.distance_squared_to(ball) > BUILD_M * BUILD_M:
+		_make_way(rack, delta)
+		if rack.seat.distance_squared_to(ball) > BUILD_M * BUILD_M:
 			continue
 		if rack.sells_next and not ctx.run.start_pick_pending() and rack.hooks.all(func(hook: Hook) -> bool: return hook.hoist >= 1.0):
 			_turn_over(rack)
 			continue
-		if rack.kind == PART and rack.global_position.distance_to(ball) > CHANGE_M:
+		if rack.kind == PART and rack.seat.distance_to(ball) > CHANGE_M:
 			_change_last(rack)
 			_follow_hunts(rack)
 		_sync(rack)
@@ -503,6 +514,21 @@ func step(ball: Vector3, velocity: Vector3, delta: float) -> void:
 				_touch(rack, hook, from, ball, velocity)
 		_sway(rack, delta)
 	_look_ahead(ball, velocity, lens)
+
+
+# It sinks when the fight begins and comes up again with the win. One that is hung meanwhile starts down there.
+func _make_way(rack: Rack, delta: float) -> void:
+	var goal := 1.0 if _in_a_fight(rack.seat) else 0.0
+	if rack.down == goal:
+		return
+	rack.sink(move_toward(rack.down, goal, delta / SINK_S))
+	if rack.stage in RingRows.LAMP_STAGES:
+		_lamp.visible = rack.down == 0.0
+
+
+func _in_a_fight(at: Vector3) -> bool:
+	var body: Node3D = ctx.flow.fight_body() if ctx.flow.big_fight_on() else null
+	return body != null and body.has_meta("shuts_racks_m") and body.home.distance_to(at) < float(body.get_meta("shuts_racks_m"))
 
 
 func _raise_near(ball: Vector3) -> void:
@@ -545,7 +571,7 @@ func _change_last(rack: Rack) -> void:
 
 # The gift is gone from this selling rack: its hooks are wound up, and the paid ones come down in their place.
 func _turn_over(rack: Rack) -> void:
-	var fresh := hang_shop(rack.global_position, -rack.global_basis.z, rack.stage)
+	var fresh := hang_shop(rack.seat, -rack.global_basis.z, rack.stage)
 	for hook in fresh.hooks:
 		hook.hoist = 1.0
 	fresh.spot = rack.spot
@@ -689,10 +715,13 @@ func _raise(at: Vector3, facing: Vector3, rows: Array, kind: String, stage: int)
 	rack.spared = 1 if _progress() != null and _progress().has_extra_reroll() else 0
 	add_child(rack)
 	rack.global_position = at
+	rack.seat = at
 	rack.global_basis = Basis.looking_at(facing.normalized(), Vector3.UP)
 	_build(rack, rows)
 	if stage in RingRows.LAMP_STAGES:
 		_hang_lamp(rack)
+	if _in_a_fight(at):
+		rack.sink(1.0)
 	racks.append(rack)
 	return rack
 
@@ -968,6 +997,7 @@ func _sync(rack: Rack) -> void:
 			hook.open = hook.open and ctx.run.hp < ctx.run.max_hp - 0.01
 		elif hook.row["kind"] == GIFT:
 			hook.open = hook.open and ctx.run.start_pick_pending()
+		hook.open = hook.open and rack.down == 0.0
 		var cost := rack.price(hook.row)
 		# Nothing shines on what cannot be had.
 		var lit := 0 if not hook.open else HOLES if cost <= 0 else clampi(floori(float(HOLES) * ctx.run.cogs / cost), 0, HOLES)

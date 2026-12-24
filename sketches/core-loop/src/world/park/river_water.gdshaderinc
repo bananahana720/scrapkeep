@@ -46,12 +46,8 @@ uniform float spares : hint_range(0.0, 1.0) = 0.0;
 // The part of its bed it runs in: metres across to the middle, half its width where it starts, how much that grows with every
 // metre, and how far downstream it starts.
 uniform vec4 lane = vec4(0.0, 1e4, 0.0, 0.0);
-
-// The ground of the lane is dark and wet this many metres from the gate on, before any water runs over it. Its two sides
-// are runs of pale foam, exactly as far apart as what will carry, and they come first.
-uniform float soaks_m = 0.0;
-// Water pressed through a shut gate runs on through what stands here: metres across to its middle, half its width, how many
-// metres it has come, and how white it is, 0 to 1.
+// What a shut gate lets through, in a lane of its own or over what stands here: metres across to its middle, half its width,
+// how many metres it has come, and how white it is, 0 to 1. In a lane of its own its white edge is the edge of the water.
 uniform vec4 stream = vec4(0.0, 1.0, 0.0, 0.0);
 
 // Fast water full of air throws light back.
@@ -68,12 +64,8 @@ const float THINS_M = 18.0;
 const vec3 WET = vec3(0.060, 0.034, 0.020);
 const float WET_M = 1.6;
 const float SHELF_M = 9.0;
-const vec3 RUNNEL = vec3(0.66, 0.60, 0.47);
-const float RUNNEL_M = 1.9;
-const float RUNNEL_LEADS_M = 6.0;
-// How much of the sand the wet lane hides, and how smooth the puddles in it lie.
-const float SOAKED_COVERS = 0.92;
-const float PUDDLES_ROUGH = 0.30;
+// A stream in its own lane is a film over less of its width, so that it reads as water.
+const float STREAM_SHELF_M = 3.5;
 
 const float STANDING_M = 10.0;
 const float STANDING_HIGH_M = 0.30;
@@ -160,16 +152,9 @@ void fragment() {
 	float shore = min(bank.y, side_m);
 	if (shelves > 0.0) {
 		shore += (textureLod(water_foam, at_m / vec2(17.0, 13.0) + 0.44, 4.0).r - 0.5) * 3.0 + (textureLod(water_foam, at_m / 4.3, 2.0).g - 0.5) * 0.6;
-		thin = max(thin, 1.0 - smoothstep(0.0, SHELF_M, shore));
+		thin = max(thin, 1.0 - smoothstep(0.0, mix(SHELF_M, STREAM_SHELF_M, step(lane.y, 1e3) * step(0.001, stream.w)), shore));
 	}
-	// Dry is what no water has reached, and what the last one has left again.
-	float edge_m = lane.y - abs(at_m.y - lane.x);
-	float comes = soaks_m - at_m.x - RUNNEL_LEADS_M * smoothstep(0.0, lane.y * 0.6, edge_m);
-	float soaked = shelves * step(0.001, soaks_m) * max(step(back, 0.0), step(left, 0.0)) * step(0.0, comes) * step(0.0, edge_m);
-	shore = mix(shore, edge_m, soaked);
-	float dries = mix(mix(1.0, damp, step(left, 0.0)), 1.0, soaked);
-	float wet = shelves * max(max(step(left, 0.0) * damp, step(shore, 0.0)), soaked);
-	back = mix(back, comes, soaked);
+	float wet = shelves * max(step(left, 0.0) * damp, step(shore, 0.0));
 	shown *= mix(1.0, smoothstep(2.0, 4.5, distance(place, horde_sight_ball.xyz)), spares * step(0.001, horde_sight_ball.w));
 	if (back < 0.0 || shown <= 0.0 || (left < 0.0 || side_m < 0.0) && wet <= 0.0 || shore < -WET_M * shelves && shelves > 0.0) {
 		discard;
@@ -190,16 +175,9 @@ void fragment() {
 	if (wet > 0.0) {
 		ALBEDO = WET;
 		ROUGHNESS = 0.5;
-		SPECULAR = mix(0.35, 0.12, soaked);
+		SPECULAR = 0.35;
 		NORMAL = frame[2];
-		ALPHA = dries * smoothstep(-WET_M, 0.0, shore) * smoothstep(-0.02, 0.08, bank.x) * smoothstep(0.0, 3.0, back) * shown;
-		float flecks = texture(water_foam, run / vec2(13.0, 3.0) + 0.61).r;
-		float runnel = soaked * (1.0 - smoothstep(RUNNEL_M * 0.6, RUNNEL_M * 1.2, edge_m + (flecks - 0.5) * 0.8));
-		ALBEDO = mix(WET * mix(1.0, 0.6, soaked), RUNNEL * mix(0.7, 1.1, smoothstep(0.35, 0.7, flecks)), runnel);
-		ALPHA *= mix(mix(0.55, SOAKED_COVERS, soaked), 0.93, runnel);
-		float puddles = soaked * (1.0 - runnel) * smoothstep(0.60, 0.85, textureLod(water_foam, at_m / vec2(23.0, 11.0) + 0.27, 3.0).r);
-		ROUGHNESS = mix(ROUGHNESS, PUDDLES_ROUGH, puddles);
-		SPECULAR = mix(SPECULAR, 0.35, puddles);
+		ALPHA = 0.55 * mix(1.0, damp, step(left, 0.0)) * smoothstep(-WET_M, 0.0, shore) * smoothstep(-0.02, 0.08, bank.x) * smoothstep(0.0, 3.0, back) * shown;
 	} else if (falls_m > 0.0 && dot(VIEW, frame[2]) < -0.04) {
 		float streaks = texture(water_foam, run / vec2(38.0, 4.0) + 0.37).b * 0.6 + texture(water_foam, run / vec2(90.0, 9.0)).r * 0.4;
 		float shimmer = smoothstep(0.55, 0.80, streaks) * smoothstep(0.0, 0.5, back) * smoothstep(0.0, 1.5, left) * shown * water_near(VERTEX);
@@ -249,10 +227,11 @@ void fragment() {
 			w.cover += (fine - 0.5) * 0.7 * smoothstep(0.02, 0.2, w.cover) + rim * (0.30 + (fine - 0.5) * 0.5) + 0.35 * rim * (1.0 - smoothstep(0.0, 3.5, at_m.x));
 		}
 		if (stream.w > 0.0) {
-			float in_m = stream.y - abs(at_m.y - stream.x) + (drift - 0.5) * 0.6;
+			float own = step(lane.y, 1e3);
+			float in_m = mix(stream.y - abs(at_m.y - stream.x), shore - 0.8, own) + (drift - 0.5) * 0.6;
 			float flecks = smoothstep(0.50, 0.80, texture(water_foam, run / vec2(41.0, 5.0) + 0.23).r);
 			float rope = 1.0 - smoothstep(0.5, 1.7, abs(in_m));
-			w.cover = max(w.cover, stream.w * smoothstep(0.0, 8.0, stream.z - at_m.x) * max(0.80 * rope, 0.42 * flecks * step(0.0, in_m)));
+			w.cover = max(w.cover, stream.w * smoothstep(0.0, 8.0, stream.z - at_m.x) * max(0.80 * rope, mix(0.42, 0.75, own) * flecks * step(0.0, in_m)));
 		}
 		w.crest = smoothstep(-0.25, 0.45, swell.z + stands.x);
 		float shade = 1.0;

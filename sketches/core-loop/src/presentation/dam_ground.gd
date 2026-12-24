@@ -26,9 +26,10 @@ var _splash: Node3D
 var _on: Material
 var _off: Material
 var _last := Vector3.INF
-# The foam of the gate that opens next on standing water: metres across to its lane, and how white it is.
+# The foam of the gate that opens next: metres across to its lane, how far it is there, and how white the last lamp made it.
 var _stream_x := 0.0
 var _stream := 0.0
+var _white := 0.0
 
 
 func build(w, lamp: Material, iron: Material) -> void:
@@ -98,15 +99,18 @@ func pose(w, driver, base: Vector3) -> void:
 	_warn_splash(w, count, base)
 
 
-# Where water stands already, foam from the gate marks the lane that will carry. It fades before it moves to another one.
+# Foam from the gate marks the lane that will carry, on the stream there and where water stands already. It gets whiter
+# with every lamp and fades before it moves to another lane.
 # With all gates open there is no lane to mark.
 func _run_stream(count, base: Vector3, dt: float) -> void:
-	var wanted: bool = count.phase == 2 and not count.jammed and count.time > 0.0
+	var wanted: bool = not count.jammed and count.time > 0.0
 	if _stream == 0.0:
 		_stream_x = base.x
 	_stream = move_toward(_stream, 1.0 if wanted and is_equal_approx(_stream_x, base.x) else 0.0, dt * 2.5)
-	var come := GateWater.soaked_m(count, YARD.end.y - base.z) if wanted else 1e4
-	_pool.material_override.set_shader_parameter("stream", Vector4(_stream_x, Count.SPAN, come, _stream))
+	if wanted:
+		_white = GateWater.with_lamps(GateWater.STREAM_WHITE, count.time)
+	var come := GateWater.stream_m(pour, YARD.end.y - base.z) if wanted else 1e4
+	_pool.material_override.set_shader_parameter("stream", Vector4(_stream_x, Count.SPAN, come, _stream * _white))
 
 
 # The fight is won: the lamps and marks go, and the water leaves the yard from the gates on, `u` from 0 to 1.
@@ -114,7 +118,6 @@ func run_off(u: float) -> void:
 	for mark: Node3D in get_children():
 		mark.visible = mark == _pool and _pool.visible and u < 1.0
 	_pool.material_override.set_shader_parameter("lands", Vector3(-1e4, 0.0, 1.0))
-	_pool.material_override.set_shader_parameter("soaks_m", 0.0)
 	_pool.material_override.set_shader_parameter("stream", Vector4(0.0, 1.0, 0.0, 0.0))
 	_pool.material_override.set_shader_parameter("tail", GateWater.tail_m(u, YARD.size.y))
 

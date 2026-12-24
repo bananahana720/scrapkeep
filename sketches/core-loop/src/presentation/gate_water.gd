@@ -53,12 +53,15 @@ const HURTS_Z := Vector2(-94.0, -34.0)
 const OUTLET_M := 8.0
 const OUTLET_HALF_M := 16.0
 const ROW_M := 1.5
-# While the lamps count the river presses through the gaps of the gate, and the ground of its lane gets wet up to where a
-# run-up begins, in this many seconds.
-const SOAKS_S := 1.4
-# So far before the foot of the wave the wet lane and its edges of foam reach: past the ball of one who waits at the run-up.
-const SOAKS_M := 32.0
+# From the first lamp on the river comes through the gaps of the gate and runs down its lane, in this many seconds to
+# where a run-up begins: so far before the foot of the wave, past the ball of one who waits there.
+const STREAM_S := 1.9
+const STREAM_M := 32.0
+# Half as wide as this in its lane, and as white as this, from each lamp on. With the last it is as wide as the wave.
 const LANE_HALF_M := 12.0
+const STREAM_HALF_M := [7.0, 9.5, LANE_HALF_M]
+const STREAM_WHITE := [0.45, 0.7, 1.0]
+const BEAT_S := 0.3
 # Each jet: where it leaves the leaf, half its width, and the press it needs. They leave the lit slats free.
 const LEAKS := [
 	[Vector2(0.0, 0.7), 3.4, 0.0], [Vector2(-6.2, 0.9), 1.7, 0.1], [Vector2(6.2, 0.9), 1.7, 0.16],
@@ -148,9 +151,14 @@ static func press(count: Count) -> float:
 	return clampf(count.time / Count.COUNT, 0.0, 1.0) if count.counting() else 0.0
 
 
-# How far from the head of the yard the lane is wet or white, `out` metres from the foot of the wave.
-static func soaked_m(count: Count, out: float) -> float:
-	return (out + SOAKS_M) * smoothstep(0.0, SOAKS_S, count.time) if count.time > 0.0 else 0.0
+# How far the stream has come from the head of the yard, `out` metres from the foot of the wave.
+static func stream_m(now: Pour, out: float) -> float:
+	return (out + STREAM_M) * sin(clampf(now.flowed / STREAM_S, 0.0, 1.0) * PI * 0.5)
+
+
+# What a row of three says at this moment of the count: a new value with each lamp.
+static func with_lamps(row: Array, time: float) -> float:
+	return row[0] + (row[1] - row[0]) * smoothstep(1.0, 1.0 + BEAT_S, time) + (row[2] - row[1]) * smoothstep(2.0, 2.0 + BEAT_S, time)
 
 
 static func _face(rise: float, run: float) -> float:
@@ -259,9 +267,21 @@ class Pour:
 	var ran := -INF
 	var dry := INF
 	var struck := false
+	# Seconds the stream before the next wave has run. It leaves the yard with that wave.
+	var flowed := 0.0
 	var _phase := 1
 
+	func drains() -> bool:
+		return dry > 0.0 and dry < YARD_DRIES_S
+
 	func step(time: float, running: bool, phase: int, dt: float) -> void:
+		var drained := drains()
+		_step_wave(time, running, phase, dt)
+		if drains():
+			return
+		flowed = (0.0 if drained else flowed) + dt if time > 0.0 else 0.0
+
+	func _step_wave(time: float, running: bool, phase: int, dt: float) -> void:
 		if running:
 			ran = time
 			dry = 0.0
@@ -299,19 +319,21 @@ static func flow(water: ShaderMaterial, count: Count, now: Pour, foot: Vector3, 
 	var out := starts_z - foot.z
 	var past := front_m(now.ran) - Count.RUN
 	var running := now.dry < YARD_DRIES_S
+	# On dry ground the stream runs in the lane, shallow and with no wave of its own.
+	var stream := 0.0 if stands else stream_m(now, out)
+	var alone := stream > 0.0 and not running
 	# Over standing water the wave runs on until it has left the yard.
-	water.set_shader_parameter("wave", out + past + (6.0 * maxf(0.0, now.ran - Count.COUNT) if stands else 0.0) if now.dry < INF else -9e2)
-	water.set_shader_parameter("front", 1e4 if stands else maxf(-1e3, out + past))
+	water.set_shader_parameter("wave", out + past + (6.0 * maxf(0.0, now.ran - Count.COUNT) if stands else 0.0) if now.dry < INF and not alone else -9e2)
+	water.set_shader_parameter("front", 1e4 if stands else stream if alone else maxf(stream, out + past))
 	water.set_shader_parameter("hurts", hurts(count) if running else 0.0)
-	water.set_shader_parameter("tail", -1e4 if stands else tail_m(minf(3.0, now.dry / YARD_DRIES_S), out + YARD_M))
+	water.set_shader_parameter("tail", -1e4 if stands else tail_m(0.0 if alone else minf(3.0, now.dry / YARD_DRIES_S), out + YARD_M))
 	water.set_shader_parameter("damp", 0.0 if stands else 1.0 - smoothstep(YARD_DRIES_S, YARD_DRIES_S + DAMP_S, now.dry))
 	# Where the sheet comes down on it, and along its sides, it boils.
 	water.set_shader_parameter("beside_m", 42.0 if count.jammed else Count.SPAN if count.phase > 1 else LANE_HALF_M)
 	water.set_shader_parameter("lands", Vector3(out + 1.0, foot.x, 13.0) if count.live() else Vector3(-1e4, 0.0, 1.0))
-	water.set_shader_parameter("lane", Vector4(foot.x, 1e4, 0.0, 0.0) if stands else Vector4(foot.x, LANE_HALF_M, 0.12, out))
-	var soaks := 0.0 if stands else soaked_m(count, out)
-	water.set_shader_parameter("soaks_m", soaks)
-	return stands or soaks > 0.0 or now.dry < YARD_DRIES_S + DAMP_S
+	var half := with_lamps(STREAM_HALF_M, count.time) if alone else LANE_HALF_M
+	water.set_shader_parameter("lane", Vector4(foot.x, 1e4, 0.0, 0.0) if stands else Vector4(foot.x, half, 0.12, out))
+	return stands or stream > 0.0 or now.dry < YARD_DRIES_S + DAMP_S
 
 
 # Upstream of here the yard has run out, `u` from 0 to 1 over `long_m`.

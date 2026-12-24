@@ -122,6 +122,8 @@ func install(w) -> void:
 	w.set_meta("sight_limit", 200.0)
 	# The beacon stands between the yard and the gates, right in front of its face.
 	w.set_meta("hides_beacon", true)
+	# A rack of wares this near its home is gone while it fights: one stands at the run-up, on the way to the water.
+	w.set_meta("shuts_racks_m", 110.0)
 	# An open crew job in the yard does not keep it asleep before a ball that looks at it.
 	w.set_meta("starts_on_sight", true)
 	# Its line waits for the ball to be past the yard before its own floor.

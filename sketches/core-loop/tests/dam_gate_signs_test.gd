@@ -2,12 +2,12 @@
 extends SceneTree
 
 # While the lamps count, the gate that opens next is the mark of the whole yard: its own lamps, the river pressed through
-# its gaps, a wet lane before it and the way's sign on it. The drum before it goes dim, and the picture of the ride comes
+# its gaps, a stream in the lane before it and the way's sign on it. The drum before it goes dim, and the picture of the ride comes
 # with the very first count. The slope behind the gates has its lamps out and no sign asks for a hook there until the
 # Warden has fallen, the yard was left or the run is lost. A hook thrown at the drum keeps its sign, whatever stands behind.
 # Plants, each must turn this red: --plant-dark-gate, --plant-no-leak, --plant-dry-lane, --plant-bright-drum, --plant-mark-at-foot,
 # --plant-no-count-word, --plant-lit-ramp, --plant-hook-sign, --plant-no-throw-sign,
-# --plant-stays-dark.
+# --plant-stays-dark, --plant-old-front, --plant-one-width.
 const Game := preload("res://src/game.gd")
 const Count := preload("res://src/combat/dam_count.gd")
 const GateWater := preload("res://src/presentation/gate_water.gd")
@@ -48,6 +48,8 @@ func _run() -> void:
 		Engine.physics_ticks_per_second = hz
 		await _fight()
 		await _card()
+		await _one_count(1, 0)
+		# The yard has had its wave, and the next stream starts on ground that has run dry again.
 		await _one_count(1, 0)
 		await _one_count(2, 1)
 		await _one_count(2, -1)
@@ -131,7 +133,7 @@ func _drum_light() -> float:
 	return 1.0 if T.plant_active("--plant-bright-drum") else _energy(view.find_child("Headlamp_1", true, false).material_override)
 
 
-# How far before the foot of the wave the lane is marked on the ground, and its middle and half its width.
+# How far before the foot of the wave the stream has come, the middle of its lane and half its width.
 func _lane() -> Vector3:
 	var pool: MeshInstance3D = view.find_child("YardWater", true, false)
 	var water: ShaderMaterial = pool.material_override
@@ -141,9 +143,16 @@ func _lane() -> Vector3:
 	var out: float = 26.0 - foot.z
 	if d.count.phase == 1:
 		var lane: Vector4 = water.get_shader_parameter("lane")
-		return Vector3(float(water.get_shader_parameter("soaks_m")) - out, lane.x, lane.y)
+		var come: float = water.get_shader_parameter("front")
+		if T.plant_active("--plant-old-front"):
+			come = maxf(come, out + GateWater.YARD_M)
+		return Vector3(come - out if float(water.get_shader_parameter("tail")) <= 0.0 else -INF, lane.x, lane.y)
 	var stream: Vector4 = water.get_shader_parameter("stream")
 	return Vector3(stream.z - out if stream.w > 0.9 else -INF, stream.x, stream.y)
+
+
+func _white() -> float:
+	return (view.find_child("YardWater", true, false).material_override.get_shader_parameter("stream") as Vector4).w
 
 
 func _one_count(phase: int, lane: int) -> void:
@@ -152,10 +161,12 @@ func _one_count(phase: int, lane: int) -> void:
 	d.count.phase = phase
 	d.count.lane = lane
 	d.count.from_x = lane * Count.PITCH
-	d.count.time = -1.0
+	d.count.time = -2.0
 	var at := "%d Hz, part %d, gate %d" % [hz, phase, lane + 2]
-	for i in hz / 2:
+	for i in hz * 7 / 4:
 		await physics_frame
+	if phase == 1:
+		t.check(at + ": before the count no stream runs", _lane().x < -GateWater.STREAM_M, str(_lane()))
 	t.eq(at + ": before the count no gate is lit", _lit_gates(), [])
 	t.eq(at + ": and none leaks", _pressed(), {})
 	var bright := _drum_light()
@@ -166,11 +177,19 @@ func _one_count(phase: int, lane: int) -> void:
 	t.eq(at + ": the river comes through that one only", early.keys(), [lane + 1])
 	t.check(at + ": the drum's lamps are down, and still a landmark", _drum_light() > bright * 0.25 and _drum_light() < bright * 0.4, "%.2f of %.2f" % [_drum_light(), bright])
 	_check_mark(at)
-	while d.count.time < Count.COUNT - 0.1:
-		await physics_frame
+	var beats := []
+	for beat: float in [0.8, 1.6, Count.COUNT - 0.1]:
+		while d.count.time < beat:
+			await physics_frame
+		beats.append([_lane().z if not T.plant_active("--plant-one-width") else GateWater.LANE_HALF_M, _white()])
+		if beat < 1.0 and phase == 1:
+			t.check(at + ": the stream comes down the lane from the gate, it does not lie there at once", _lane().x < GateWater.STREAM_M - 5.0, str(_lane()))
+	t.check(at + ": with every lamp it is whiter", beats[0][1] < beats[1][1] - 0.1 and beats[1][1] < beats[2][1] - 0.1, str(beats))
+	if phase == 1:
+		t.check(at + ": and wider", beats[0][0] < beats[1][0] - 1.0 and beats[1][0] < beats[2][0] - 1.0, str(beats))
 	t.check(at + ": and harder the nearer the opening", _pressed().get(lane + 1, 0.0) > early.get(lane + 1, INF) + 0.4, str([early, _pressed()]))
 	var ground := _lane()
-	t.check(at + ": its lane is marked from the gate past the ball that waits at the run-up", ground.x >= 32.0 - 0.01, str(ground))
+	t.check(at + ": the stream reaches from the gate past the ball that waits at the run-up", ground.x >= 32.0 - 0.01, str(ground))
 	t.near(at + ": in the middle of the gate", ground.y, lane * Count.PITCH, 0.01)
 	t.near(at + ": as wide as what carries", ground.z, GateWater.LANE_HALF_M if phase == 1 else Count.SPAN, 0.01)
 	while d.count.time < Count.COUNT + 0.6:
