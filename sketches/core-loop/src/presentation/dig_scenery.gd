@@ -32,6 +32,7 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
 const WorldSurface := preload("res://src/presentation/world_surface.gd")
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 
 
 const STONE_DIR := "res://assets/models/dig_stone/"
@@ -110,6 +111,7 @@ static func _on_stage_built(stage: int, ctx) -> void:
 static func build_ahead(stage_root: Node3D, map, ground: Callable, stage: int, flow) -> Node3D:
 	var builder := new()
 	var scenery: Node3D = builder._begin_park(stage_root, map, ground, stage)
+	builder._ask_ahead()
 	var step := ParkBuild.new()
 	step.name = "ParkBuild"
 	step.builder = builder
@@ -123,14 +125,19 @@ class ParkBuild extends Node:
 	var flow
 
 	func _process(_delta: float) -> void:
-		if flow != null and not flow.calm():
+		if flow != null and not flow.calm() or builder.waits():
 			return
 		if not builder._park_step():
 			finish()
 
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_PREDELETE:
+			builder.let_go()
+
 	func finish() -> void:
 		while builder._park_step():
 			pass
+		builder.let_go()
 		queue_free()
 		set_process(false)
 
@@ -199,9 +206,15 @@ static func build_park(stage_root: Node3D, map, ground: Callable, stage: int, cl
 		builder._clear_spots = clear_spots
 	while builder._park_step():
 		pass
+	builder.let_go()
 	return scenery
 
 
+var _claims := {}
+# Pieces of the current part that are still to be done, one to a step, before the pass goes on.
+var _jobs: Array[Callable] = []
+var _models: Array[String] = []
+var _gallery: Node3D
 var _scenery: Node3D
 var _sites: ParkSites
 var _landmark_kind := ""
@@ -228,10 +241,6 @@ func _begin_park(stage_root: Node3D, map, ground: Callable, stage: int) -> Node3
 	_fx.prepare(stage_root, map)
 	_sites = ParkSites.new(map, ground, stage)
 	_clear_spots = SceneSet.clear_ground(String(map.park["map"]))
-	var stone: ShaderMaterial = MaterialSlots.row("ground").park_surface.rock_material(map.park["map"])
-	if stone != null:
-		_dir_cache["stone"] = stone
-		_dir_cache["basalt_stone"] = stone
 	_landmark_kind = String(map.park.get("landmark", {}).get("kind", ""))
 	_rng = RandomNumberGenerator.new()
 	_rng.seed = ("dig_scenery_" + String(map.park["map"])).hash()
@@ -251,10 +260,76 @@ func _begin_park(stage_root: Node3D, map, ground: Callable, stage: int) -> Node3
 	return _scenery
 
 
+# What the steps would otherwise read from disk in the middle of a frame: asked for when the pass begins. The models
+# among them are also taken apart one to a step, ahead of the row that would first need them.
+func _ask_ahead() -> void:
+	var map_id := String(_sites.map.park["map"])
+	var files: Array[String] = []
+	var rock := String(ParkDefs.SURFACES.get(map_id, {}).get("rock_shader", ""))
+	if rock != "":
+		files.append(rock)
+	var gallery: Dictionary = ParkDefs.FLOOR_PATCHES.get(map_id, {}).get("gallery", {})
+	if not gallery.is_empty():
+		files.append_array(MineGallery.files(gallery))
+	if _landmark_kind == "sinkhole":
+		for spec: Dictionary in malpais_basalt_specs():
+			files.append(BASALT_COLUMN_DIR + "sk_columns_" + String(spec["kind"]) + ".glb")
+			for fallen: Array in spec.get("fallen", []):
+				files.append(BASALT_COLUMN_DIR + "sk_columns_" + String(fallen[2]) + ".glb")
+		for row: Dictionary in BASALT_CLIFFS:
+			files.append(BASALT_COLUMN_DIR + String(row.kind) + ".glb")
+	for model: String in W2_BLOCKS + W2_SCREES:
+		_models.append(RUBBLE_DIR + model)
+	for stem: String in MINE_LEFTOVERS:
+		for level in ["", "_lod1", "_lod2"]:
+			_models.append(_mech(stem + level + ".glb"))
+	files.append_array(_models)
+	for path: String in files:
+		if ResourceLoader.exists(path):
+			BackgroundLoads.claim(_claims, path)
+
+
+# Which part of the pass the next step is, for whoever times it.
+func part() -> int:
+	return _phase
+
+
+# Whether the next step would only stand and wait: for a file, or for the cave roof's plan.
+func waits() -> bool:
+	for path: String in _claims:
+		if BackgroundLoads.status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return true
+	return at_roof() and _vault != null and _vault.planning()
+
+
+# Whether the next step is the cave roof's first piece or a later one.
+func at_roof() -> bool:
+	return _phase == 6 and _jobs.is_empty()
+
+
+# The files are the park's own nodes' to hold from here on.
+func let_go() -> void:
+	BackgroundLoads.drop_claims(_claims)
+	_jobs.clear()
+	# A park left while its gallery was being put together.
+	if is_instance_valid(_gallery) and _gallery.get_parent() == null:
+		_gallery.free()
+
+
 func _park_step() -> bool:
+	if not _jobs.is_empty():
+		(_jobs.pop_front() as Callable).call()
+		return _phase < 8 or not _jobs.is_empty()
 	match _phase:
 		0:
-			if _rim_rows.is_empty():
+			if not _dir_cache.has("stone"):
+				var stone: ShaderMaterial = MaterialSlots.row("ground").park_surface.rock_material(_sites.map.park["map"])
+				if stone != null:
+					_dir_cache["stone"] = stone
+					_dir_cache["basalt_stone"] = stone
+			if not _models.is_empty():
+				_parts(_models.pop_back())
+			elif _rim_rows.is_empty():
 				_phase = 1
 			else:
 				_park_rim_row(_batches, _sites, _rng, _rim_rows.pop_front())
@@ -263,7 +338,7 @@ func _park_step() -> bool:
 			_park_valley_canon(_batches, _sites, _landmark_kind)
 			var floor_patch: Dictionary = ParkDefs.FLOOR_PATCHES.get(_sites.map.title, {})
 			if floor_patch.has("cartway"):
-				_build_bank_hoist(_scenery, _sites, floor_patch.cartway)
+				_jobs.append(_build_bank_hoist.bind(_scenery, _sites, floor_patch.cartway))
 			_phase = 2
 		2:
 			_leave_clear(_batches)
@@ -281,9 +356,11 @@ func _park_step() -> bool:
 		5:
 			var patch: Dictionary = ParkDefs.FLOOR_PATCHES.get(_sites.map.title, {})
 			if patch.has("gallery"):
-				MineGallery.hang(_fx, patch.gallery, Transform3D.IDENTITY, _sites.height, _vault != null)
-			_fit_volumes(_scenery)
-			_fx.finish_build()
+				_gallery = MineGallery.new()
+				_jobs.append_array(MineGallery.hang_steps(_gallery, _fx, patch.gallery, Transform3D.IDENTITY, _sites.height, _vault != null))
+			_jobs.append(func() -> void:
+				_fit_volumes(_scenery)
+				_fx.finish_build())
 			_phase = 6
 		6:
 			if _vault == null or not _vault.build_next(_scenery):
@@ -298,10 +375,11 @@ func _park_step() -> bool:
 				# The lake asks for its ground as long as it lives, and `_sites` goes with this builder.
 				var ground := _sites.ground
 				view.setup(lake, func(at: Vector2) -> float: return (ground.call(at.x, at.y, 0.0) as Vector3).y, _vault.ceiling)
-				view.mirror_cave(_scenery)
-				_fx.lamp_centres.append_array(view.shore_lamps)
+				_jobs.append(func() -> void:
+					view.mirror_cave(_scenery)
+					_fx.lamp_centres.append_array(view.shore_lamps))
 			_phase = 8
-	return _phase < 8
+	return _phase < 8 or not _jobs.is_empty()
 
 
 const PARK_RIM_ROWS := {"bank": ["open_pit", "tailings_bench"], "terrace": ["open_pit", "tailings_bench"],
@@ -1081,7 +1159,7 @@ func _park_valley_canon(batches: Dictionary, sites: ParkSites, landmark_kind: St
 		_build_pit_secret_clues(_scenery, sites)
 	elif landmark_kind == "sinkhole":
 		_place_malpais_basalt(sites)
-		_build_lamp_string(_scenery, sites)
+		_jobs.append(_build_lamp_string.bind(_scenery, sites))
 
 
 # Build an additive Fresnel glow volume as an ArrayMesh (avoids SphereMesh in prim_census_test).
@@ -1755,21 +1833,22 @@ func _place_basalt_cliffs(sites: ParkSites) -> void:
 	_scenery.add_child(holder)
 	var rock := basalt_cliff_material()
 	for row: Dictionary in BASALT_CLIFFS:
-		var kind := String(row.kind)
-		var piece := basalt_cliff_piece(kind, float(row.scale))
-		piece.name = "BasaltCliff_%d_%s" % [holder.get_child_count(), kind]
-		piece.transform = Transform3D(Basis(Vector3.UP, float(row.yaw)), Vector3(row.at.x, sites.height(row.floor), row.at.y))
-		holder.add_child(piece)
-		for view: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false):
-			view.material_override = rock
-			view.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-			if String(view.name).ends_with("_far"):
-				view.visibility_range_begin = BASALT_CLIFF_NEAR_M
-				view.visibility_range_begin_margin = 6.0
-				GraphicsPreset.register_scenery(view)
-			else:
-				view.visibility_range_end = BASALT_CLIFF_NEAR_M
-				view.visibility_range_end_margin = 6.0
+		_jobs.append(func() -> void:
+			var kind := String(row.kind)
+			var piece := basalt_cliff_piece(kind, float(row.scale))
+			piece.name = "BasaltCliff_%d_%s" % [holder.get_child_count(), kind]
+			piece.transform = Transform3D(Basis(Vector3.UP, float(row.yaw)), Vector3(row.at.x, sites.height(row.floor), row.at.y))
+			holder.add_child(piece)
+			for view: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false):
+				view.material_override = rock
+				view.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+				if String(view.name).ends_with("_far"):
+					view.visibility_range_begin = BASALT_CLIFF_NEAR_M
+					view.visibility_range_begin_margin = 6.0
+					GraphicsPreset.register_scenery(view)
+				else:
+					view.visibility_range_end = BASALT_CLIFF_NEAR_M
+					view.visibility_range_end_margin = 6.0)
 
 
 static func basalt_cliff_material() -> ShaderMaterial:
@@ -1846,80 +1925,81 @@ func _place_malpais_basalt(sites: ParkSites) -> void:
 		return packed_cache[kind]
 
 	for i in specs.size():
-		var spec: Dictionary = specs[i]
-		var at: Vector2 = spec["at"]
-		var s: float = float(spec["scale"])
-		var kind := String(spec["kind"])
-		var gy: float = sites.height(at)
-		var xf := basalt_column_transform(spec, gy)
+		_jobs.append(func() -> void:
+			var spec: Dictionary = specs[i]
+			var at: Vector2 = spec["at"]
+			var s: float = float(spec["scale"])
+			var kind := String(spec["kind"])
+			var gy: float = sites.height(at)
+			var xf := basalt_column_transform(spec, gy)
 
-		var scene: PackedScene = load_col.call(kind)
-		if scene != null:
-			var inst := scene.instantiate() as Node3D
-			inst.name = "BasaltWall_%d_%s" % [i, kind]
-			inst.transform = xf
-			for mi: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false):
-				mi.material_override = col_mat
-				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				mi.visibility_range_end = 560.0
-				mi.visibility_range_end_margin = 40.0
-				mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-				GraphicsPreset.register_scenery(mi)
-			wall_holder.add_child(inst)
+			var scene: PackedScene = load_col.call(kind)
+			if scene != null:
+				var inst := scene.instantiate() as Node3D
+				inst.name = "BasaltWall_%d_%s" % [i, kind]
+				inst.transform = xf
+				for mi: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false):
+					mi.material_override = col_mat
+					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					mi.visibility_range_end = 560.0
+					mi.visibility_range_end_margin = 40.0
+					mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+					GraphicsPreset.register_scenery(mi)
+				wall_holder.add_child(inst)
 
-		# Fallen basalt prisms seated tightly at the wall foot (visual only, neutral basalt shader).
-		var fallen_list: Array = spec.get("fallen", [])
-		for fi in fallen_list.size():
-			var f_entry: Array = fallen_list[fi]
-			var off: Vector2 = f_entry[0]
-			var f_yaw: float = float(f_entry[1])
-			var f_kind := String(f_entry[2])
-			var f_scene: PackedScene = load_col.call(f_kind)
-			if f_scene == null:
-				continue
-			var f_at := at + off * s
-			var f_inst := f_scene.instantiate() as Node3D
-			f_inst.name = "BasaltFallen_%d_%d" % [i, fi]
-			f_inst.transform = Transform3D(Basis(Vector3.UP, f_yaw).scaled(Vector3.ONE * s), Vector3(f_at.x, sites.height(f_at) - 0.12, f_at.y))
-			for mi: MeshInstance3D in f_inst.find_children("*", "MeshInstance3D", true, false):
-				mi.material_override = fallen_mat
-				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				mi.visibility_range_end = 340.0
-				mi.visibility_range_end_margin = 25.0
-				mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-				GraphicsPreset.register_scenery(mi)
-			fallen_holder.add_child(f_inst)
+			# Fallen basalt prisms seated tightly at the wall foot (visual only, neutral basalt shader).
+			var fallen_list: Array = spec.get("fallen", [])
+			for fi in fallen_list.size():
+				var f_entry: Array = fallen_list[fi]
+				var off: Vector2 = f_entry[0]
+				var f_yaw: float = float(f_entry[1])
+				var f_kind := String(f_entry[2])
+				var f_scene: PackedScene = load_col.call(f_kind)
+				if f_scene == null:
+					continue
+				var f_at := at + off * s
+				var f_inst := f_scene.instantiate() as Node3D
+				f_inst.name = "BasaltFallen_%d_%d" % [i, fi]
+				f_inst.transform = Transform3D(Basis(Vector3.UP, f_yaw).scaled(Vector3.ONE * s), Vector3(f_at.x, sites.height(f_at) - 0.12, f_at.y))
+				for mi: MeshInstance3D in f_inst.find_children("*", "MeshInstance3D", true, false):
+					mi.material_override = fallen_mat
+					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					mi.visibility_range_end = 340.0
+					mi.visibility_range_end_margin = 25.0
+					mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+					GraphicsPreset.register_scenery(mi)
+				fallen_holder.add_child(f_inst)
 
-		# Closed box collider(s) matching the drawn column wall within 0.3 m (low friction/moderate bounce to glance cleanly).
-		var body := StaticBody3D.new()
-		body.name = "BasaltCol_%d" % i
-		body.collision_layer = 1
-		body.physics_material_override = glance_mat
-		var axis: Vector3 = (spec["lean_axis"] as Vector3).normalized()
-		var col_basis := Basis(axis, float(spec["lean_rad"])) * Basis(Vector3.UP, float(spec["yaw"]))
-		body.transform = Transform3D(col_basis, xf.origin)
-		if kind == "corner_a":
-			for arm in [
-				{"size": Vector3(16.0, 11.4, 5.8) * s, "pos": Vector3(-7.6, 4.1, -1.95) * s, "yaw": -0.329},
-				{"size": Vector3(16.0, 11.4, 5.8) * s, "pos": Vector3(7.6, 4.1, -1.95) * s, "yaw": 0.329},
-			]:
+			# Closed box collider(s) matching the drawn column wall within 0.3 m (low friction/moderate bounce to glance cleanly).
+			var body := StaticBody3D.new()
+			body.name = "BasaltCol_%d" % i
+			body.collision_layer = 1
+			body.physics_material_override = glance_mat
+			var axis: Vector3 = (spec["lean_axis"] as Vector3).normalized()
+			var col_basis := Basis(axis, float(spec["lean_rad"])) * Basis(Vector3.UP, float(spec["yaw"]))
+			body.transform = Transform3D(col_basis, xf.origin)
+			if kind == "corner_a":
+				for arm in [
+					{"size": Vector3(16.0, 11.4, 5.8) * s, "pos": Vector3(-7.6, 4.1, -1.95) * s, "yaw": -0.329},
+					{"size": Vector3(16.0, 11.4, 5.8) * s, "pos": Vector3(7.6, 4.1, -1.95) * s, "yaw": 0.329},
+				]:
+					var sh := CollisionShape3D.new()
+					var bx := BoxShape3D.new()
+					bx.size = arm["size"]
+					sh.shape = bx
+					sh.transform = Transform3D(Basis(Vector3.UP, float(arm["yaw"])), arm["pos"])
+					body.add_child(sh)
+			else:
+				var bounds := basalt_column_collider_spec(spec)
 				var sh := CollisionShape3D.new()
 				var bx := BoxShape3D.new()
-				bx.size = arm["size"]
+				# Slightly inset by 0.15 m so glancing never hits empty air between stepped ends.
+				var sz: Vector3 = bounds["size"]
+				bx.size = Vector3(maxf(1.0, sz.x - 0.3), sz.y, maxf(1.0, sz.z - 0.3)) * s
 				sh.shape = bx
-				sh.transform = Transform3D(Basis(Vector3.UP, float(arm["yaw"])), arm["pos"])
+				sh.position = (bounds["offset"] as Vector3) * s
 				body.add_child(sh)
-		else:
-			var bounds := basalt_column_collider_spec(spec)
-			var sh := CollisionShape3D.new()
-			var bx := BoxShape3D.new()
-			# Slightly inset by 0.15 m so glancing never hits empty air between stepped ends.
-			var sz: Vector3 = bounds["size"]
-			bx.size = Vector3(maxf(1.0, sz.x - 0.3), sz.y, maxf(1.0, sz.z - 0.3)) * s
-			sh.shape = bx
-			sh.position = (bounds["offset"] as Vector3) * s
-			body.add_child(sh)
-		col_holder.add_child(body)
+			col_holder.add_child(body))
 	_place_basalt_cliffs(sites)
 
 

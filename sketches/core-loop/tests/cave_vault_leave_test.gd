@@ -44,8 +44,10 @@ class Errors extends Logger:
 
 
 class Held extends RefCounted:
+	var open := false
+
 	func calm() -> bool:
-		return false
+		return open
 
 
 func _initialize() -> void:
@@ -98,13 +100,30 @@ func _run() -> void:
 	_looks[0] = 0
 	var back := _park(holder, map, ground)
 	vault = back.get_node("DigFx").vault
-	var stage_root := back.get_parent()
-	holder.remove_child(stage_root)
+	var kept := back.get_parent()
+	holder.remove_child(kept)
 	await process_frame
 	t.check("taken out of the tree: the plan goes on", vault.planning() or _looks[0] >= all)
-	holder.add_child(stage_root)
+	holder.add_child(kept)
 	back.get_node("ParkBuild").finish()
 	t.check("a park taken out and put back mid-plan gets the same roof", _roof(back) == roof)
+
+	# The pass of a park built ahead goes on while the player drives: no step of it may wait the plan out.
+	var flow := Held.new()
+	flow.open = true
+	var stage_root := Node3D.new()
+	holder.add_child(stage_root)
+	stage_root.visible = false
+	var driven := DigScenery.build_ahead(stage_root, map, ground, 1, flow)
+	var step := driven.get_node("ParkBuild")
+	step.set_process(false)
+	vault = driven.get_node("DigFx").vault
+	while not step.builder.at_roof():
+		step._process(0.0)
+		await process_frame
+	t.check("the pass comes to the roof while its plan still runs", vault.planning())
+	step._process(0.0)
+	t.check("a step taken then does not wait for the plan", vault.planning() and step.builder.at_roof())
 
 	var seen := _errors.seen()
 	t.check("no script error", seen[0] == 0, "%d, first %s" % seen)
