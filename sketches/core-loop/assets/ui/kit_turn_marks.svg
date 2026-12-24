@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="576" height="432" viewBox="0 0 288 216">
+<!-- three standing poles, the line hooked to one -->
+<g transform="translate(36 36)">
+<path d="M-4 27V-19" fill="none" stroke="#10152b" stroke-width="9"/><path d="M-4 27V-19" fill="none" stroke="#ffdb77" stroke-width="5"/><path d="M-11 -14V-24H3V-14Z" fill="#82ffdf" stroke="#10152b" stroke-width="2.5"/>
+<path d="M13 27V-7" fill="none" stroke="#10152b" stroke-width="9"/><path d="M13 27V-7" fill="none" stroke="#ffdb77" stroke-width="5"/><path d="M6 -2V-12H20V-2Z" fill="#82ffdf" stroke="#10152b" stroke-width="2.5"/>
+<path d="M27 27V3" fill="none" stroke="#10152b" stroke-width="9"/><path d="M27 27V3" fill="none" stroke="#ffdb77" stroke-width="5"/><path d="M20 8V-2H34V8Z" fill="#82ffdf" stroke="#10152b" stroke-width="2.5"/>
+<path d="M-24 6Q-20 -18 -8 -20" fill="none" stroke="#10152b" stroke-width="7"/><path d="M-24 6Q-20 -18 -8 -20" fill="none" stroke="#fffbd7" stroke-width="3"/>
+<circle cx="-23" cy="10" r="9" fill="#82ffdf" stroke="#10152b" stroke-width="3"/><circle cx="-23" cy="10" r="5.1" fill="#10152b"/><circle cx="-23" cy="10" r="2.8" fill="#fffbd7"/>
+</g>
+<!-- a touch on the wall and on, faster -->
+<g transform="translate(108 36)">
+<path d="M-32 -31H-16V31H-32Z" fill="#ffdb77" stroke="#10152b" stroke-width="2.5"/>
+<path d="M4 31Q0 12 -12 4L10 -8" fill="none" stroke="#10152b" stroke-width="10"/><path d="M4 31Q0 12 -12 4L10 -8" fill="none" stroke="#ffa77d" stroke-width="6"/>
+<circle cx="17" cy="-14" r="14" fill="#ffa77d" stroke="#10152b" stroke-width="3"/><circle cx="17" cy="-14" r="8" fill="#10152b"/><circle cx="17" cy="-14" r="4.3" fill="#fffbd7"/>
+<g transform="translate(-11 3)">
+<path d="M8.8 1.8 2.7 2.4 2.2 6.7 -0.7 3.5 -6.7 7.6 -3.4 1.1 -6.2 -1.3 -2.7 -2.4 -3 -9 0.7 -3.5 5.1 -5.7 3.4 -1.1Z" fill="#fffbd7" stroke="#10152b" stroke-width="2"/>
+</g>
+</g>
+<!-- a live wire between two poles, a machine caught on it -->
+<g transform="translate(180 36)">
+<path d="M-26 28V-20" fill="none" stroke="#10152b" stroke-width="9"/><path d="M-26 28V-20" fill="none" stroke="#ffdb77" stroke-width="5"/><path d="M-33 -15V-25H-19V-15Z" fill="#a5efff" stroke="#10152b" stroke-width="2.5"/>
+<path d="M26 28V-20" fill="none" stroke="#10152b" stroke-width="9"/><path d="M26 28V-20" fill="none" stroke="#ffdb77" stroke-width="5"/><path d="M19 -15V-25H33V-15Z" fill="#a5efff" stroke="#10152b" stroke-width="2.5"/>
+<path d="M-20 -20L-12 -11 -5 -19 4 -10 11 -19 20 -14" fill="none" stroke="#10152b" stroke-width="8"/><path d="M-20 -20L-12 -11 -5 -19 4 -10 11 -19 20 -14" fill="none" stroke="#fffbd7" stroke-width="4"/>
+<g transform="translate(0 9) rotate(0) scale(1)">
+<path d="M-15 16L-16 -1 -21 -19 -9 -11Q0 -18 9 -11L21 -19 16 -1 15 16H6V11H-6V16Z" fill="#a5efff" stroke="#10152b" stroke-width="2.5"/>
+<path d="M-15 3H15" fill="none" stroke="#10152b" stroke-width="4.5"/>
+</g>
+</g>
+<!-- a ball charged by rolling lets it all go at the first hit -->
+<g transform="translate(252 36)">
+<g transform="translate(12 1)">
+<path d="M22.9 2.3 9 4.3 12.5 12.8 4.1 9.1 1.9 25.7 -2.7 9.6 -9.4 13.1 -8.3 5.6 -23.4 6 -10 -1 -17.6 -8.5 -7 -7.2 -11.3 -25.2 -0.7 -10 4.6 -16.4 5.8 -8.1 19 -13 9.7 -2.5Z" fill="#ffc362" stroke="#10152b" stroke-width="2.5"/>
+</g>
+<circle cx="-9" cy="4" r="14" fill="#ffc362" stroke="#10152b" stroke-width="3"/><circle cx="-9" cy="4" r="8" fill="#10152b"/><circle cx="-9" cy="4" r="4.3" fill="#fffbd7"/>
+<path d="M-14 -20L-23 -17 -23 -8 -31 -3 -26 6 -31 14 -22 19 -20 28" fill="none" stroke="#10152b" stroke-width="7.5"/><path d="M-14 -20L-23 -17 -23 -8 -31 -3 -26 6 -31 14 -22 19 -20 28" fill="none" stroke="#fffbd7" stroke-width="3.5"/>
+<g transform="translate(20 -12) rotate(20) scale(0.75)">
+<path d="M-15 16L-16 -1 -21 -19 -9 -11Q0 -18 9 -11L21 -19 16 -1 15 16H6V11H-6V16Z" fill="#ffdb77" stroke="#10152b" stroke-width="3.3"/>
+<path d="M-15 3H15" fill="none" stroke="#10152b" stroke-width="4.5"/>
+</g>
+</g>
+<!-- the ball rolls along the wire -->
+<g transform="translate(36 108)">
+<path d="M-31 24L31 2" fill="none" stroke="#10152b" stroke-width="10"/><path d="M-31 24L31 2" fill="none" stroke="#fff48d" stroke-width="6"/>
+<path d="M-28 27V31M28 5V29" fill="none" stroke="#10152b" stroke-width="9"/><path d="M-28 27V31M28 5V29" fill="none" stroke="#ffdb77" stroke-width="5"/>
+<circle cx="0" cy="-7" r="15" fill="#fff48d" stroke="#10152b" stroke-width="3"/><circle cx="0" cy="-7" r="8.5" fill="#10152b"/><circle cx="0" cy="-7" r="4.7" fill="#fffbd7"/>
+<path d="M-31 -5L-20 -9M-31 6L-21 2" fill="none" stroke="#10152b" stroke-width="7"/><path d="M-31 -5L-20 -9M-31 6L-21 2" fill="none" stroke="#fffbd7" stroke-width="3"/>
+</g>
+<!-- a slam calls lightning from every standing place -->
+<g transform="translate(108 108)">
+<path d="M-29 -27L-19 -13 -27 -8 -13 9M29 -27L19 -13 27 -8 13 9" fill="none" stroke="#10152b" stroke-width="9.5"/><path d="M-29 -27L-19 -13 -27 -8 -13 9M29 -27L19 -13 27 -8 13 9" fill="none" stroke="#f3c3ff" stroke-width="5.5"/>
+<circle cx="0" cy="-13" r="12" fill="#f3c3ff" stroke="#10152b" stroke-width="3"/><circle cx="0" cy="-13" r="6.8" fill="#10152b"/><circle cx="0" cy="-13" r="3.7" fill="#fffbd7"/>
+<path d="M-29 22L-9 16 0 6 9 16 29 22 9 26 0 31 -9 26Z" fill="#ffdb77" stroke="#10152b" stroke-width="2.5"/>
+</g>
+<!-- every hook in the wall leaves a pole behind it -->
+<g transform="translate(180 108)">
+<path d="M17 -31H32V31H17Z" fill="#ffdb77" stroke="#10152b" stroke-width="2.5"/>
+<path d="M-31 27L-14 11" fill="none" stroke="#10152b" stroke-width="9"/><path d="M-31 27L-14 11" fill="none" stroke="#fffbd7" stroke-width="5"/>
+<path d="M-19 8L-6 -8 9 -12 20 -2 16 11 5 12 9 5 11 0 5 -3 0 -1 -12 15Z" fill="#dcff8c" stroke="#10152b" stroke-width="2.5"/>
+<path d="M-8 24H15" fill="none" stroke="#10152b" stroke-width="9"/><path d="M-8 24H15" fill="none" stroke="#ffdb77" stroke-width="5"/>
+<path d="M-15 16H-6V32H-15Z" fill="#dcff8c" stroke="#10152b" stroke-width="2.5"/>
+<path d="M-8 -25H15" fill="none" stroke="#10152b" stroke-width="9"/><path d="M-8 -25H15" fill="none" stroke="#ffdb77" stroke-width="5"/>
+<path d="M-15 -33H-6V-17H-15Z" fill="#dcff8c" stroke="#10152b" stroke-width="2.5"/>
+</g>
+<!-- at top speed the ball goes through machines -->
+<g transform="translate(252 108)">
+<circle cx="9" cy="0" r="16" fill="#ffaeed" stroke="#10152b" stroke-width="3"/><circle cx="9" cy="0" r="9.1" fill="#10152b"/><circle cx="9" cy="0" r="5" fill="#fffbd7"/>
+<path d="M-33 3L-18 -9 -19 -2 -7 -4 -20 11 -19 4Z" fill="#fffbd7" stroke="#10152b" stroke-width="2.5"/>
+<g transform="translate(-17 -21) rotate(-35) scale(0.6)">
+<path d="M-15 16L-16 -1 -21 -19 -9 -11Q0 -18 9 -11L21 -19 16 -1 15 16H6V11H-6V16Z" fill="#ffdb77" stroke="#10152b" stroke-width="4.2"/>
+<path d="M-15 3H15" fill="none" stroke="#10152b" stroke-width="4.5"/>
+</g>
+<g transform="translate(-17 22) rotate(-145) scale(0.6)">
+<path d="M-15 16L-16 -1 -21 -19 -9 -11Q0 -18 9 -11L21 -19 16 -1 15 16H6V11H-6V16Z" fill="#ffdb77" stroke="#10152b" stroke-width="4.2"/>
+<path d="M-15 3H15" fill="none" stroke="#10152b" stroke-width="4.5"/>
+</g>
+<path d="M19 -18L22 -27 29 -25M20 18L24 27 30 25" fill="none" stroke="#10152b" stroke-width="7"/><path d="M19 -18L22 -27 29 -25M20 18L24 27 30 25" fill="none" stroke="#ffaeed" stroke-width="3"/>
+</g>
+<!-- the horned ball sprints through machines -->
+<g transform="translate(36 180)">
+<path d="M-31 -28L-4 -22 -10 -8 -29 -12ZM-31 28L-4 22 -10 8 -29 12Z" fill="#ffdb77" stroke="#10152b" stroke-width="2.5"/>
+<path d="M4 -15Q22 -33 32 -13 20 -20 14 -8ZM4 15Q22 33 32 13 20 20 14 8Z" fill="#fffbd7" stroke="#10152b" stroke-width="2.5"/>
+<circle cx="3" cy="0" r="15" fill="#ffa77d" stroke="#10152b" stroke-width="3"/><circle cx="3" cy="0" r="8.5" fill="#10152b"/><circle cx="3" cy="0" r="4.7" fill="#fffbd7"/>
+<path d="M-31 0H-20" fill="none" stroke="#10152b" stroke-width="8"/><path d="M-31 0H-20" fill="none" stroke="#ffa77d" stroke-width="4"/>
+</g>
+<!-- laser hits keep the ball sprinting -->
+<g transform="translate(108 180)">
+<path d="M-31 10L-24 8M-31 21L-23 19" fill="none" stroke="#10152b" stroke-width="7.5"/><path d="M-31 10L-24 8M-31 21L-23 19" fill="none" stroke="#fffbd7" stroke-width="3.5"/>
+<circle cx="-10" cy="13" r="13" fill="#a5efff" stroke="#10152b" stroke-width="3"/><circle cx="-10" cy="13" r="7.4" fill="#10152b"/><circle cx="-10" cy="13" r="4" fill="#fffbd7"/>
+<path d="M0 -1L22 -14M7 9L25 -2" fill="none" stroke="#10152b" stroke-width="8.5"/><path d="M0 -1L22 -14M7 9L25 -2" fill="none" stroke="#a5efff" stroke-width="4.5"/>
+<g transform="translate(21 -13) rotate(12) scale(0.8)">
+<path d="M-15 16L-16 -1 -21 -19 -9 -11Q0 -18 9 -11L21 -19 16 -1 15 16H6V11H-6V16Z" fill="#ffdb77" stroke="#10152b" stroke-width="3.1"/>
+<path d="M-15 3H15" fill="none" stroke="#10152b" stroke-width="4.5"/>
+</g>
+<g transform="translate(15 -4)">
+<path d="M8.8 1.8 2.7 2.4 2.2 6.7 -0.7 3.5 -6.7 7.6 -3.4 1.1 -6.2 -1.3 -2.7 -2.4 -3 -9 0.7 -3.5 5.1 -5.7 3.4 -1.1Z" fill="#fffbd7" stroke="#10152b" stroke-width="2"/>
+</g>
+</g>
+<!-- every short shot throws the ball onward -->
+<g transform="translate(180 180)">
+<path d="M-32 -18L-18 0 -32 18H-22L-8 0 -22 -18Z" fill="#82ffdf" stroke="#10152b" stroke-width="2.5"/>
+<path d="M4 -9H19V-13H25V13H19V9H4Z" fill="#ffdb77" stroke="#10152b" stroke-width="2.5"/>
+<circle cx="-1" cy="0" r="13" fill="#82ffdf" stroke="#10152b" stroke-width="3"/><circle cx="-1" cy="0" r="7.4" fill="#10152b"/><circle cx="-1" cy="0" r="4" fill="#fffbd7"/>
+<g transform="translate(27 0)">
+<path d="M7.8 1.6 2.4 2.1 2 5.9 -0.6 3.1 -5.9 6.7 -3 1 -5.5 -1.1 -2.4 -2.1 -2.7 -8 0.6 -3.1 4.5 -5.1 3 -1Z" fill="#fffbd7" stroke="#10152b" stroke-width="2"/>
+</g>
+</g>
+<!-- one full shot clears a whole row -->
+<g transform="translate(252 180)">
+<path d="M-9 3L31 -33V9L-1 16Z" fill="#fffbd7" stroke="#10152b" stroke-width="2.5"/>
+<g transform="translate(8 -1) rotate(-30) scale(0.6)">
+<path d="M-15 16L-16 -1 -21 -19 -9 -11Q0 -18 9 -11L21 -19 16 -1 15 16H6V11H-6V16Z" fill="#ffc362" stroke="#10152b" stroke-width="4.2"/>
+<path d="M-15 3H15" fill="none" stroke="#10152b" stroke-width="4.5"/>
+</g>
+<g transform="translate(23 -10) rotate(-30) scale(0.45)">
+<path d="M-15 16L-16 -1 -21 -19 -9 -11Q0 -18 9 -11L21 -19 16 -1 15 16H6V11H-6V16Z" fill="#ffc362" stroke="#10152b" stroke-width="5.6"/>
+<path d="M-15 3H15" fill="none" stroke="#10152b" stroke-width="4.5"/>
+</g>
+<path d="M-34 17L-12 4 -9 1 -3 11 -7 13 -28 27Z" fill="#ffc362" stroke="#10152b" stroke-width="2.5"/>
+</g>
+</svg>

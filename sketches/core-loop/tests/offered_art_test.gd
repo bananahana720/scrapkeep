@@ -10,7 +10,8 @@ const TreeCard := preload("res://src/ui/tree_card.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const T := preload("res://tests/support/t.gd")
 
-const PLAYED := ["pylon_engineer", "runner_gunner", "remembered_cannon"]
+# Pairs that still look alike. Give one side another picture, then take it off this list.
+const KNOWN := {"tarn": ["Crusher / Snap Back"]}
 const WORLDS := 4
 const DEALS := 200
 
@@ -29,19 +30,18 @@ func _initialize() -> void:
 		_t.check("%s: the walk meets every craft turn and picks of every depth" % pilot,
 			turns.all(func(key): return _pairs.has(key)) and _depths() == range(1, UpgradeTree.DEPTHS + 1),
 			"%d pairs, depths %s" % [_pairs.size(), _depths()])
-		_report(pilot, "cards offered together differ in picture and emblem", _offered_twins())
-		_report(pilot, "no two craft turns share a picture or an emblem", _turn_twins(pilot))
-		_t.check("%s: the starters dealt together differ in picture and emblem" % pilot, _starter_twins(pilot).is_empty(),
-			str(_starter_twins(pilot)))
+		var twins := _offered_twins()
+		var known: Array = KNOWN.get(pilot, [])
+		_none("%s: cards offered together differ in picture and emblem" % pilot, twins.filter(func(pair): return not pair in known))
+		for pair: String in known:
+			_t.known_failure("%s: %s" % [pilot, pair], not pair in twins)
+		_none("%s: no two craft turns share a picture or an emblem" % pilot, _turn_twins(pilot))
+		_none("%s: the starters dealt together differ in picture and emblem" % pilot, _starter_twins(pilot))
 	quit(_t.verdict())
 
 
-func _report(pilot: String, label: String, twins: Array) -> void:
-	var line := "%s: %s" % [pilot, label]
-	if pilot in PLAYED:
-		_t.check(line, twins.is_empty(), "%d: %s" % [twins.size(), ", ".join(twins)])
-	else:
-		_t.known_failure(line, twins.is_empty(), "%d: %s" % [twins.size(), ", ".join(twins)])
+func _none(label: String, twins: Array) -> void:
+	_t.check(label, twins.is_empty(), "%d: %s" % [twins.size(), ", ".join(twins)])
 
 
 # Every choice that can be open in this world with these picks and turns, and what follows from each side.
