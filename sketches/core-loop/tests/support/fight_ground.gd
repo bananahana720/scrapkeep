@@ -15,6 +15,10 @@ const SLACK := 0.05
 const STEP := 0.75
 # What a plain hop climbs between two neighbouring spots.
 const HOP := 3.1
+# A height a ball rolls over between two neighbouring spots. Beyond it the two lie on either side of an edge, and a ball
+# beside an edge is a radius away from it: more than one column.
+const ROLLS := 0.4
+const LEDGE := 2
 const STEEPEST := 0.5
 const STOREYS := 6
 const PUSH := Tuning.STICK_ACCEL
@@ -200,12 +204,15 @@ func _walk(from: int, back: bool) -> Dictionary:
 	var open := [from]
 	while not open.is_empty():
 		var a: int = open.pop_back()
-		for dx in [-1, 0, 1]:
-			for dz in [-1, 0, 1]:
+		for dx in range(-LEDGE, LEDGE + 1):
+			for dz in range(-LEDGE, LEDGE + 1):
 				if dx == 0 and dz == 0:
 					continue
+				var beside := maxi(absi(dx), absi(dz)) == 1
 				for b in _cells.get(cell_of[a] + Vector2i(dx, dz), []):
-					if seen.has(b) or not (_passes(b, a) if back else _passes(a, b)):
+					if seen.has(b) or not (beside or absf(spots[a].y - spots[b].y) > ROLLS):
+						continue
+					if not (_passes(b, a) if back else _passes(a, b)):
 						continue
 					seen[b] = true
 					open.append(b)
@@ -218,7 +225,7 @@ func _passes(a: int, b: int) -> bool:
 	if pb.y - pa.y > HOP:
 		return false
 	var y := maxf(pa.y, pb.y) + 0.05
-	if absf(pa.y - pb.y) < 0.4:
+	if absf(pa.y - pb.y) < ROLLS:
 		return true
 	return fits(Vector3(pa.x, y, pa.z), R - 0.1) and fits(Vector3(pb.x, y, pb.z), R - 0.1)
 

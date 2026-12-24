@@ -55,6 +55,8 @@ const HELD_M := 3.0
 const PARK_LANDINGS := 160
 const GREAT_EVERY_S := 0.5
 const HEIGHTS_M := 3.0
+# No ball rolls this far in one step.
+const CARRIED_M := 2.0
 # A ball set this far into a slope is pushed out of it by the first step. Deeper counts as inside.
 const GRAZE_M := 0.25
 # A search that finds this share of its columns empty has looked past the floor and proves nothing.
@@ -396,6 +398,7 @@ func _pockets(row: Dictionary, where: String, middle: Vector3) -> void:
 	var columns := ground.columns()
 	t.check("%s: the search saw the floor" % where, ground.bare.get("nothing", 0) < columns * EMPTY_AT_MOST,
 		"%d of %d columns hold nothing at all" % [ground.bare.get("nothing", 0), columns])
+	await _shut_in(where, found)
 	var held: Array = await _roll_in(found)
 	var caught := 0
 	for one in held:
@@ -408,6 +411,18 @@ func _pockets(row: Dictionary, where: String, middle: Vector3) -> void:
 			% [one["why"], one["from"], one["speed"], ground.names_at(one["rest"]), tries["best"]])
 	t.check("%s: no ball stays caught" % where, caught == 0 and not ground.spots.is_empty(),
 		"%d suspects, %d held a loose ball, %d held the player" % [found.size(), held.size(), caught])
+
+
+# Ground no roll or hop leads to. A ball is laid there, and what keeps it is told but not failed: no way in is known.
+func _shut_in(where: String, found: Array[Dictionary]) -> void:
+	var shut := found.filter(func(one): return one["why"] == "shut")
+	var out := await ground.can_leave(shut.map(func(one): return one["at"]))
+	for i in shut.size():
+		if out[i]["ways"] > 0:
+			continue
+		var tries: Dictionary = await _player_leaves(shut[i]["at"])
+		if not tries["out"]:
+			print("[shut in] %s: %s keeps the player's ball, between %s; no way in is known" % [where, shut[i]["at"], ground.names_at(shut[i]["at"])])
 
 
 # Loose balls into each suspect from eight sides at each speed. Gives one row for each place where one stayed.
@@ -463,18 +478,24 @@ func _player_leaves(at: Vector3) -> Dictionary:
 		for k in Ground.WAYS:
 			player.reset_to(at)
 			await _seconds(0.2)
+			var last: Vector3 = player.ball_position()
+			var carried := ""
 			source.hold = {"move": Vector2.UP.rotated(k * TAU / Ground.WAYS)}
 			for key in keys:
 				source.press[key] = true
 				source.hold[key.replace("pressed", "held")] = true
 			for tick in roundi(1.6 * Engine.physics_ticks_per_second):
 				await physics_frame
-				best = maxf(best, player.ball_position().distance_to(at))
+				var here: Vector3 = player.ball_position()
+				if here.distance_to(last) > CARRIED_M:
+					carried = ", carried by the game from %s" % last
+				last = here
+				best = maxf(best, here.distance_to(at))
 				if best > HELD_M * 2.0:
 					break
 			source.hold = {}
 			if best > HELD_M * 2.0:
-				return {"out": true, "best": best, "by": "stick %d %s" % [k, keys]}
+				return {"out": true, "best": best, "by": "stick %d %s to %s%s" % [k, keys, last, carried]}
 	return {"out": false, "best": best, "by": ""}
 
 
@@ -579,6 +600,7 @@ func _block(at: Vector3) -> void:
 func _plant_pocket(middle: Vector3) -> void:
 	var at := middle + Vector3(-14.0, 0.0, 0.0)
 	for side in [Vector3.RIGHT, Vector3.LEFT]:
-		_solid(Vector3(3.0, 8.0, 10.0), at + side * 3.5)
-		_solid(Vector3(4.0, 8.0, 3.0), at + side.rotated(Vector3.UP, PI * 0.5) * 3.5)
-	_solid(Vector3(3.0, 4.0, 10.0), at + Vector3.LEFT * 6.5)
+		_solid(Vector3(3.0, 12.0, 10.0), at + side * 3.5)
+		_solid(Vector3(4.0, 12.0, 3.0), at + side.rotated(Vector3.UP, PI * 0.5) * 3.5)
+	_solid(Vector3(3.0, 8.0, 10.0), at + Vector3.LEFT * 6.5)
+	_solid(Vector3(3.0, 4.0, 10.0), at + Vector3.LEFT * 9.5)
