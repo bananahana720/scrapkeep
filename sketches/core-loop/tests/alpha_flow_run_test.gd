@@ -38,9 +38,6 @@ const GATE_APPROACH := 12.0
 const GATE_SPEED := 20.0
 const GATE_RETRY := 120
 const SLAM := 1.0e6
-# A win that offers a choice of gates waits for one: the ball is put this far in front of the first, rolling through.
-const CHOICE_RUN_UP_M := 4.0
-const CHOICE_RUN_UP_MS := 8.0
 
 var _t := T.new("alpha_flow_run_test")
 var _game
@@ -150,7 +147,7 @@ func _clear_stage(s: int) -> bool:
 	while flow.state_name() == "gates" and frames < STATE_FRAMES:
 		if frames - placed >= GATE_RETRY and game.build.gates.is_open():
 			placed = frames
-			_approach(game.build.gates.offers[0])
+			_approach(game.build.gates.offers[0], game.ctx.terrain)
 		frames += 1
 		await physics_frame
 	_source.hold = {}
@@ -173,17 +170,17 @@ func _clear_stage(s: int) -> bool:
 		"state %s on stage %d" % [flow.state_name(), game.run.stage])
 
 
-func _approach(offer: Dictionary) -> void:
+func _approach(offer: Dictionary, ground) -> void:
 	var facing: Vector3 = offer["facing"]
 	var start: Vector3 = offer["at"] - facing * GATE_APPROACH
-	var at: Vector3 = _game.ctx.terrain.drop_point(start.x, start.z, 1.05)
+	var at: Vector3 = ground.drop_point(start.x, start.z, 1.05)
 	_game.player.reset_to(at, facing * GATE_SPEED)
 	_game.player.body().global_position = at
 	_game.camera.snap(facing)
 	_source.hold = {"move": Vector2(0.0, 1.0)}
 
 
-# The first of the win's gates, rolled through from a short run-up once it has armed.
+# The first of the win's gates, once it has armed, rolled through the way a stage's gate is.
 func _take_choice_gate(label: String) -> bool:
 	var boss = _game.ctx.boss
 	await _until(func():
@@ -194,12 +191,19 @@ func _take_choice_gate(label: String) -> bool:
 			"gates %s" % ("open" if gates != null and gates.is_open() else "not open")):
 		return false
 	var offer: Dictionary = gates.offers[0]
-	var start: Vector3 = offer["at"] - offer["facing"] * CHOICE_RUN_UP_M
-	start.y = boss.arena.ground(start) + 1.0
-	Harness.put_ball(_game, start, offer["facing"] * CHOICE_RUN_UP_MS)
-	await _until(func(): return boss.brindle_cobalt_picked != "")
+	var placed := -GATE_RETRY
+	var frames := 0
+	while boss.brindle_cobalt_picked == "" and frames < STATE_FRAMES:
+		if frames - placed >= GATE_RETRY:
+			placed = frames
+			_approach(offer, boss.arena.ground_query())
+		frames += 1
+		await physics_frame
+	_source.hold = {}
+	var rel: Vector3 = _game.player.shown_position() - offer["at"]
 	return _t.check("%s: rolled through, the first gate gives its part" % label, boss.brindle_cobalt_picked == offer["part_id"],
-		"took '%s' of %s" % [boss.brindle_cobalt_picked, offer["part_id"]])
+		"took '%s' of %s after %d frames; ball %.1f m along the gate, %.1f m up" % [boss.brindle_cobalt_picked, offer["part_id"], frames,
+		rel.dot(offer["facing"]), rel.y])
 
 
 func _beat_boss(w: int) -> bool:
