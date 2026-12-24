@@ -212,8 +212,10 @@ func _music() -> void:
 	_audio.clock += 20.0
 	dsp.step_moments(10.0)
 	_blow(full, {})
-	dsp.step_moments(0.35)
-	_t.check("a blow of the player's own gets its hole when most of it is over", dsp.kick(own) and hole.call() == [300.0, -6.0], str(hole.call()))
+	dsp.step_moments(0.22)
+	_t.check("a blow of the player's own %.2f s after it does not take over" % 0.22, not dsp.kick(own) and hole.call()[0] == 900.0, str(hole.call()))
+	dsp.step_moments(0.04)
+	_t.check("one %.2f s after it, when it is less than half as deep as its own, does" % 0.26, dsp.kick(own) and hole.call() == [300.0, -6.0], str(hole.call()))
 	_t.check("and blows in a row get theirs", gap <= 0.6, str(gap))
 	dsp.step_moments(10.0)
 	_game.ctx.events.slammed.emit(Vector3.ZERO, 1.0, 1.0)
