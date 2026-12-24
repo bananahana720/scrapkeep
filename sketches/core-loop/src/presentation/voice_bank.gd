@@ -105,7 +105,7 @@ static func plan(speaker: String, text: String, limit_s := REST_LIMIT_S) -> Dict
 		if room > sentences.size():
 			room -= 1
 		else:
-			sentences.remove_at((sentences.size() - 1) / 2)
+			sentences.remove_at((sentences.size() - 1) >> 1)
 		laid = _plan(speaker, text, sentences, room)
 	return laid
 
@@ -146,7 +146,7 @@ static func _plan(speaker: String, text: String, sentences: Array, room: int) ->
 		for i in line.size():
 			var said: Array = line[i][0]
 			var last := i == line.size() - 1
-			var who := mini(int(row["voices"]) - 1, i * int(row["voices"]) / line.size())
+			var who := mini(int(row["voices"]) - 1, floori(float(i * int(row["voices"])) / line.size()))
 			if who != talker:
 				at = maxf(0.0, at - HANDOVER_S)
 				talker = who

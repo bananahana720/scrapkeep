@@ -185,6 +185,10 @@
     "recipe": "tools/blender/park/ledges.py",
     "notes": "design-v3/PARK.md section 4 (Elevated lines and ledges); build log with sha256: artifacts/local/alpha/push/w13/park-recipes/ledges/build_log.json (local evidence)"
    },
+   "exception": {
+    "draws": 5
+   },
+   "exception_why": "The wind harvester: frame + stone crib + three sailwheels that turn at their own pace = 5 draws. One stands in the whole game.",
    "bounds": {
     "min": [
      -12,

@@ -212,7 +212,7 @@ func _finish_roll(roll: RollResponse) -> void:
 	var mat := _dust.material_override as ShaderMaterial
 	mat.set_shader_parameter("finish", _finish)
 	mat.set_shader_parameter("foamless", _on_lake)
-	mat.set_shader_parameter("glint", RollResponse.LAKE_GLINT if _on_lake else RollResponse.SEA_GLINT)
+	mat.set_shader_parameter("glint", roll.glint())
 
 
 # The spot of a floor straight below the ball.

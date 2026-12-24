@@ -13,9 +13,14 @@ var t := T.new("dam_ride_test")
 var game
 var samples: Array = []
 var writes := 0
+# The ball never comes nearer than this to the flare pipe on the crest.
+const PIPE_GAP_M := 1.0
 var crest := Vector3.ZERO
 var crest_at := Vector3.ZERO
 var aim := Vector2.ZERO
+var flare
+var gap := INF
+var lens_gap := INF
 
 
 func _initialize() -> void:
@@ -44,7 +49,12 @@ func _run() -> void:
 			rates = [int(arg.trim_prefix("--rate="))]
 	for hz in rates:
 		Engine.physics_ticks_per_second = hz
-		if "--matrix" in args:
+		if "--lines" in args:
+			# The left, the middle and the right line over the crest, as fast as a ball comes. The rock on the left takes speed
+			# from it, so only the river's own pace is asked for.
+			for lane in [-38, 0, 38]:
+				await _ride(hz, lane, 34, false, false, 0)
+		elif "--matrix" in args:
 			await _ride(hz, 0, 8, false, true)
 			if hz == 90:
 				await _ride(hz, 0, 0, true)
@@ -56,7 +66,7 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-func _ride(hz: int, lane: int, speed: int, idle := false, matrix := false) -> void:
+func _ride(hz: int, lane: int, speed: int, idle := false, matrix := false, kept := speed) -> void:
 	var player = game.player
 	var terrain = game.ctx.terrain
 	if game.run.stage != 1:
@@ -66,6 +76,11 @@ func _ride(hz: int, lane: int, speed: int, idle := false, matrix := false) -> vo
 	var z := 540.0 if idle else (544.0 if matrix else 581.0)
 	var at: Vector3 = terrain.drop_point(lane, z, player.tuning.RADIUS + 0.05)
 	game.flow.unseal()
+	flare = terrain.geometry_root(1).get_node("WardenSmoke").flare
+	gap = INF
+	lens_gap = INF
+	var came := 0
+	var hangs := false
 	# Off it goes just before the water comes, or the water takes it from rest.
 	for i in floori(DamRide.STILL * hz) - 2:
 		player.reset_to(at)
@@ -95,6 +110,12 @@ func _ride(hz: int, lane: int, speed: int, idle := false, matrix := false) -> vo
 		ticks += 1
 		peak = maxf(peak, player.state.velocity.y)
 		high = maxf(high, player.shown_position().y)
+		if game.run.stage == 1:
+			_past_the_pipe(player.shown_position())
+			lens_gap = minf(lens_gap, _to_towers(game.camera.cam.global_position))
+			if came == 0 and player.shown_position().y > 100.0:
+				came = ticks
+				hangs = flare.turned == flare.HANG
 		if game.run.stage == 1 and player.shown_position().y > at.y + 10.0:
 			climbing += 1
 			held += int(game.flow.ride_carrying() and game.ctx.screen_busy.held_back())
@@ -124,14 +145,34 @@ func _ride(hz: int, lane: int, speed: int, idle := false, matrix := false) -> vo
 		arrived = player.state.velocity.length()
 	print("RIVER %d %d %d %.2f %.2f %.2f %.2f %s" % [hz, lane, speed, peak, crest.length(), arrived, float(ticks) / hz, crest_at])
 	t.check(label + " is a ride all the way up, so no card opens on it", climbing > 0 and held == climbing, "%d of %d ticks" % [held, climbing])
+	t.check(label + " finds the flare pipe out of its way", hangs and gap > PIPE_GAP_M,
+		"%.1f m, near it %.2f s after the water starts" % [gap, float(came) / hz])
+	print("LENS %s nearest to the hoist house and its towers %.1f m" % [label, lens_gap])
 	t.check(label + " force only", writes == 0, str(writes))
 	t.check(label + " clears the parapet", game.run.stage == 2 and high > 141.0 and crest_at.z >= 701.0 and peak >= 35.0,
 		str([player.shown_position(), high, peak, game.flow.state_name()]))
-	t.check(label + " carries speed", crest.length() >= maxf(17.0, speed - 2.0) and absf(arrived - crest.length()) <= 2.0, str([crest.length(), arrived]))
+	t.check(label + " carries speed", crest.length() >= maxf(17.0, kept - 2.0) and absf(arrived - crest.length()) <= 2.0, str([crest.length(), arrived]))
 	var turn := Vector3(crest.x, 0.0, crest.z).signed_angle_to(terrain.entry_heading(2), Vector3.UP)
 	var error := wrapf(game.camera.yaw - aim.x - turn, -PI, PI)
 	t.check(label + " keeps relative aim", absf(error) < 0.001 and is_equal_approx(aim.y, game.camera.pitch), str([aim, game.camera.yaw, game.camera.pitch]))
 	t.check(label + " still falling", player.shown_position().y > terrain.spawn_point(2).y + 24.0 and absf(player.state.velocity.y - crest.y) < 1.0)
+
+
+# How near the ball's skin comes to the pipe, over the whole length it hangs or stands.
+func _past_the_pipe(at: Vector3) -> void:
+	if absf(at.z - flare.global_position.z) > 40.0 or at.y < 60.0:
+		return
+	if T.plant_active("--plant-pipe"):
+		flare.mast.rotation = Vector3.ZERO
+	var from: Vector3 = flare.mast.global_position
+	var to: Vector3 = flare.mast.global_transform * Vector3(0.0, flare.tall - flare.BEND_M, 0.0)
+	gap = minf(gap, at.distance_to(Geometry3D.get_closest_point_to_segment(at, from, to)) - flare.CUP_M - game.player.tuning.RADIUS)
+
+
+# The hoist house and the two towers beside it, read off the model: 54 m wide, up to 141 m.
+func _to_towers(at: Vector3) -> float:
+	var box := AABB(Vector3(-27.0, 122.0, 635.0), Vector3(54.0, 19.0, 15.0))
+	return at.distance_to(at.clamp(box.position, box.end))
 
 
 # The balls share a single baked Dam and stage swap. Layer 2 never hits
@@ -159,6 +200,7 @@ func _step_lanes(hz: int) -> void:
 			continue
 		var ball = trial.ball
 		trial.peak = maxf(trial.peak, ball.state.velocity.y)
+		_past_the_pipe(ball.shown_position())
 		if trial.ride.step(1.0 / hz, ball, [], false):
 			trial.crest = ball.state.velocity
 			trial.at = ball.shown_position()

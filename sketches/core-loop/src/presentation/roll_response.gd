@@ -5,6 +5,7 @@ const SpillwayWake := preload("res://src/presentation/spillway_wake.gd")
 const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
+const MineWater := preload("res://src/presentation/mine_water.gd")
 const DustRows := preload("res://src/core/dust_rows.gd")
 const LakeRows := preload("res://src/core/lake_rows.gd")
 
@@ -29,6 +30,10 @@ const SPRAY := [Color("dca561"), Color("e5b675"), Color("bc7247"), Color("8f7f6e
 const LAKE_SPRAY := Color("6e5a42")
 const SEA_GLINT := Color(0.74, 0.97, 1.0)
 const LAKE_GLINT := Color(0.66, 0.50, 0.32)
+# Pit water under an open sky, and how long the ball drips once it is out of it.
+const POOL_SPRAY := Color("56646a")
+const POOL_GLINT := Color(0.70, 0.82, 0.90)
+const DRIP_S := 0.6
 
 var kind := SAND
 var point := Vector3.ZERO
@@ -36,6 +41,7 @@ var normal := Vector3.UP
 var contact := false
 var imprint := false
 var on_lake := false
+var in_pool := false
 var weight := 0.0
 var gear := 0
 var boost := 0.0
@@ -50,6 +56,7 @@ var compression := 0.0
 var _coat := Color.TRANSPARENT
 var _dust := DustRows.PLAIN
 var _elapsed := 0.0
+var _drips_until := 0.0
 var _terrain
 var _world
 var _player
@@ -124,8 +131,16 @@ func step(delta: float, at: Vector3, state: BallState) -> void:
 	_finish(delta, state)
 
 
+func glint() -> Color:
+	if in_pool:
+		return POOL_GLINT
+	return LAKE_GLINT if on_lake else SEA_GLINT
+
+
 # Water and live slag throw their own colour. Dry dust is the ground it comes from.
 func spray_tone() -> Color:
+	if in_pool:
+		return POOL_SPRAY
 	if on_lake:
 		return LAKE_SPRAY
 	return SPRAY[kind] if kind in [WATER, CINDER] else _dust
@@ -191,6 +206,7 @@ func sample_floor(at: Vector3, state: BallState) -> void:
 	if not state.grounded and (_terrain.get("flood") == null or not _terrain.flood.in_basin(at)):
 		return
 	on_lake = false
+	in_pool = false
 	var ground: Dictionary = _terrain.material_at(point)
 	if ground.is_empty():
 		kind = METAL if contact else kind
@@ -234,6 +250,14 @@ func sample_floor(at: Vector3, state: BallState) -> void:
 		var land = _terrain.park_ground(_terrain.stage)
 		if land != null and land.has_method("finish_at"):
 			surface = land.finish_at(point, surface)
+	# A pool of pit water is a film the ground's shader paints. The ball throws dark drops and leaves rings, no tread.
+	if state.on_floor() and MineWater.touch(at, state.planar_speed()):
+		_drips_until = _elapsed + DRIP_S
+	if _elapsed < _drips_until:
+		in_pool = true
+		kind = WATER
+		on_lake = true
+		return
 	kind = int(FINISH.get(surface, palette.get(surface, SAND)))
 	_dust = DustRows.of("" if map == null else str(map.get("title")), surface, Vector2(at.x, at.z))
 	# The sky parks count their rock and grass as cloud. Only the real cloud parts and closes behind the ball.

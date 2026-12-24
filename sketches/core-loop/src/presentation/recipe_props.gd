@@ -51,6 +51,8 @@ static func slot_material(slot_name: String, mesh_name := "") -> Material:
 			var mat := ShaderMaterial.new()
 			mat.shader = load("res://assets/park/basalt_rides.gdshader")
 			return mat)
+	if slot_name == "enamel" and mesh_name.begins_with("landmark_sinkhole"):
+		return load("res://assets/materials/dig_mechanical/wet_planks.tres") as Material
 	var source := load(String(MaterialSlots.row(slot_name)["path"])) as Material
 	if source is BaseMaterial3D and not mesh_name.is_empty():
 		for prefix in STONE_FINISHES:
@@ -281,7 +283,7 @@ static func place_landmark_effects(parent: Node3D, model: Node, origin: Vector3)
 static func relative_transform(node: Node3D, top: Node) -> Transform3D:
 	var xf := Transform3D.IDENTITY
 	var walk: Node = node
-	while walk != null and walk != top:
+	while is_instance_valid(walk) and not is_same(walk, top):
 		if walk is Node3D:
 			xf = (walk as Node3D).transform * xf
 		walk = walk.get_parent()
