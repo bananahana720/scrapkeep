@@ -13,7 +13,12 @@ extends SceneTree
 # --plant-pocket puts every ball into a pocket in front of the arches: three walls and a step no ball climbs. No way of
 # holding the stick leads out of it, so each of them is stuck too. --plant-yard is a yard of 12 by 30 m closed on all
 # sides: the ball may roll along its walls for ever and is as stuck.
+# --plant-lane is a lane 12 m wide with an arch behind its closed end; only 40 m back does it open. Whoever looks for the
+# arch does not think of turning round there, so each of them is stuck.
+# --plant-shut keeps every arch from taking a ball, so nobody gets out of a park that ends at its arches.
 # HELP is printed for a ball that finds no arch: how many of eight directions carry it FREE_M away. It never makes it free.
+# PLAYERS tells which searching player got a ball to an arch. The first one feels held where the ball hardly moves. Only if
+# it fails, the second looks from the same place for as long: it feels held where the ball comes no nearer.
 # WALL RULE tells how long the searching player looked and how much of that along walls; both count toward BACK_S. HARD TO FIND: longer than HARD_S.
 
 const Game := preload("res://src/game.gd")
@@ -50,6 +55,8 @@ const LEAVE_S := 20.0
 const LAND_S := 15.0
 const BACK_S := 30.0
 const HARD_S := 15.0
+const NEARER_M := 2.0
+const NEARER_S := 2
 const TRY_S := 3.0
 const FREE_M := 10.0
 # A ball that starts at most this far in front of the arches with forward held is aimed at one: it must get that card.
@@ -62,6 +69,7 @@ var game
 var offers: Array = []
 var pocket: StaticBody3D
 var missed := 0
+var looked_s := 0.0
 
 
 func _initialize() -> void:
@@ -119,6 +127,9 @@ func _leave(place: String, hz: int, start: Array, stick: String) -> void:
 	offers = []
 	if not t.check(label + " is won", await _win(row, hz, start, way), game.flow.state_name()):
 		return
+	# An arch opens only after it has stood in play for a second: set as soon as they stand, none ever does.
+	if T.plant_active("--plant-shut"):
+		game.build.gates.playing = func() -> bool: return false
 	if carded and not t.check(label + " has its card", await _through_an_arch(hz, way), game.flow.state_name()):
 		return
 	var middle := _middle(row)
@@ -126,8 +137,12 @@ func _leave(place: String, hz: int, start: Array, stick: String) -> void:
 	if is_instance_valid(pocket):
 		pocket.free()
 	var yard: bool = T.plant_active("--plant-yard")
-	var pocketed: bool = yard or T.plant_active("--plant-pocket")
-	if pocketed:
+	var lane: bool = T.plant_active("--plant-lane")
+	var pocketed: bool = yard or lane or T.plant_active("--plant-pocket")
+	if lane and not offers.is_empty():
+		at = _pocket(row, offers[0].at - way * 28.0, way, 6.0, 20.0, 0.0)
+		await physics_frame
+	elif pocketed:
 		at = _pocket(row, middle - way * 30.0, way, 15.0 if yard else 5.0, 6.0 if yard else 5.0, 6.0 if yard else 2.0)
 		await physics_frame
 	player.reset_to(at, Vector3.ZERO if pocketed else way * start[2])
@@ -169,8 +184,15 @@ func _leave(place: String, hz: int, start: Array, stick: String) -> void:
 	if open and past > 0.0 and stick == "forward":
 		missed += 1
 		print("MISSED %s: %.0f m past the arches without a card" % [label, past])
-	var back := open and await _finds_an_arch(row, hz, way, lies, label)
-	if open and not back and not (pocketed or T.plant_active("--plant-hold") or T.plant_active("--plant-marooned")):
+	var back := open and await _finds_an_arch(row, hz, way, lies, label, false)
+	if open:
+		var first := back
+		if not first:
+			player.reset_to(stands, Vector3.ZERO)
+			back = await _finds_an_arch(row, hz, way, lies, label, true)
+		print("PLAYERS %s: old player: %s, new player: %s" % [label, "yes in %.1f s" % looked_s if first else "no",
+			"not asked" if first else "yes in %.1f s" % looked_s if back else "no"])
+	if open and not back and not (pocketed and not lane or T.plant_active("--plant-hold") or T.plant_active("--plant-marooned") or T.plant_active("--plant-shut")):
 		await _tell_ways(hz, way, stands, label)
 	t.check(label + " gets out", back, "STUCK: after %.0f s at %.0v, %.0f m past the arches, %.1f m/s, %s%s" % [left_s, stands, past, mps, game.flow.state_name(),
 		", still in the air" if thrown else ", and no arch takes it from there" if open else ""] if not back else "in the open park at %.0v, from there an arch takes it" % stands)
@@ -261,8 +283,9 @@ func _is_out(row: Dictionary) -> bool:
 
 
 # A player who looks for the way out: to a spot in front of the nearest arch, then through it. Where a wall holds the ball
-# for a second they roll along it, first the way out's way, then back, each time a second longer.
-func _finds_an_arch(row: Dictionary, hz: int, way: Vector3, lies: Vector3, label: String) -> bool:
+# for a second they roll along it, first the way out's way, then back, each time a second longer. `nearer`: they already
+# do so where the ball came less than NEARER_M nearer in NEARER_S.
+func _finds_an_arch(row: Dictionary, hz: int, way: Vector3, lies: Vector3, label: String, nearer: bool) -> bool:
 	if offers.is_empty():
 		return false
 	var player = game.player
@@ -276,10 +299,12 @@ func _finds_an_arch(row: Dictionary, hz: int, way: Vector3, lies: Vector3, label
 	var rounds := 0
 	var along := Vector3.ZERO
 	var rolled := 0
+	var was_off := INF
 	for i in int(BACK_S * hz):
 		if _is_out(row) or not game.flow.state == game.flow.GATES:
 			player.source.hold = {}
-			_tell_walls(label, float(i) / hz, rounds, float(rolled) / hz)
+			looked_s = float(i) / hz
+			_tell_walls(label, looked_s, rounds, float(rolled) / hz)
 			return true
 		if T.plant_active("--plant-hold"):
 			player.reset_to(_spot(row, _middle(row) + way * 23.0))
@@ -288,14 +313,18 @@ func _finds_an_arch(row: Dictionary, hz: int, way: Vector3, lies: Vector3, label
 		var rel: Vector3 = player.shown_position() - goal
 		through = rel.dot(way) < -3.0 and absf(rel.dot(way.cross(Vector3.UP))) < 3.0 or through and rel.dot(way) < 6.0
 		var to: Vector3 = way if through else goal - way * 9.0 - player.shown_position()
+		var off := Vector2(to.x, to.z).length()
 		to = Vector3(to.x, 0.0, to.z).normalized()
-		if i >= round_until and i % hz == 0 and i > 0:
-			if was.distance_to(player.shown_position()) < 1.0:
+		var every := NEARER_S * hz if nearer else hz
+		if i >= round_until and i % every == 0 and i > 0:
+			if was_off - off < NEARER_M and not through if nearer else was.distance_to(player.shown_position()) < 1.0:
 				rounds += 1
+				off = INF
 				round_until = i + (1 + rounds) * hz
 				along = to.cross(Vector3.UP)
 				along *= signf(along.dot(way) + 0.001) * (1.0 if rounds % 2 == 1 else -1.0)
 			was = player.shown_position()
+			was_off = off
 		if i < round_until:
 			to = along
 			rolled += 1
@@ -344,6 +373,8 @@ func _pocket(row: Dictionary, at: Vector3, way: Vector3, half: float, deep: floa
 	for part: Array in [[Vector3(0.0, -1.5, 0.0), Vector3(half * 2.0, 3.0, deep * 2.0)], [Vector3(0.0, 3.0, 0.5 - deep), Vector3(half * 2.0, 6.0, 1.0)],
 			[Vector3(0.5 - half, 3.0, 0.0), Vector3(1.0, 6.0, deep * 2.0)], [Vector3(half - 0.5, 3.0, 0.0), Vector3(1.0, 6.0, deep * 2.0)],
 			[Vector3(0.0, step * 0.5, deep - 0.5), Vector3(half * 2.0, step, 1.0)]]:
+		if part[1].y <= 0.0:
+			continue
 		var shape := CollisionShape3D.new()
 		var box := BoxShape3D.new()
 		box.size = part[1]
