@@ -564,6 +564,13 @@ func yours(shape: Dictionary) -> Dictionary:
 	return shape
 
 
+# The mark of a strike that lies there. A strike is cream, as the pilot's own strike rings are: the pilot's colour is
+# for aiming.
+func my_strike(shape: Dictionary) -> Dictionary:
+	yours(shape)["color"] = Palette.LEDGER_CREAM
+	return shape
+
+
 func heft() -> float:
 	return float(heft_of.call()) if heft_of.is_valid() else 1.0
 

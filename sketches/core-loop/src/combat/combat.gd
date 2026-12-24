@@ -2676,9 +2676,7 @@ func _weapon_hit() -> float:
 
 func _lay_strip(item: String, from: Vector3, to: Vector3, width: float, damage: float, life: float, knock: float) -> Dictionary:
 	_verb_serial += 1
-	# A strike is cream, as the pilot's own strike rings are. The pilot's colour is for aiming.
-	var shape: Dictionary = ctx.player.yours({"kind": "line", "from": from, "to": to, "width": width})
-	shape["color"] = Palette.LEDGER_CREAM
+	var shape: Dictionary = ctx.player.my_strike({"kind": "line", "from": from, "to": to, "width": width})
 	if life < TICKED_LIFE_S:
 		shape.erase("ticks")
 	var strip := {"item": item, "layer": "verb_strip_%d" % _verb_serial, "damage": damage, "knock": knock,
