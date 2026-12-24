@@ -45,10 +45,13 @@ func _open_shape(s) -> float:
 
 
 func _visible_side_walls(s) -> int:
+	# Only the cache's own direct-child side-wall bodies (activities.gd:1555-1556), not interior terrain blocks.
 	var count := 0
-	for body: StaticBody3D in s.find_children("*", "StaticBody3D", true, false):
-		if body != s.wall and body != s.back_wall and body.visible and body.position.y > -100.0:
-			count += 1
+	for child: Node in s.get_children():
+		if child is StaticBody3D and child != s.wall and child != s.back_wall:
+			var body := child as StaticBody3D
+			if body.visible and body.position.y > -100.0:
+				count += 1
 	return count
 
 
@@ -66,14 +69,19 @@ func _world_to_stick(wish: Vector3) -> Vector2:
 
 
 func _post_positions(site) -> Dictionary:
+	# Entrance posts are drawn-only markers (activities.gd:1456-1470, no StaticBody3D); Godot auto-renames the second
+	# "PocketPost" sibling to @MeshInstance3D@<N>, so read direct children of Interior_<id> past the terrain blocks.
 	var posts: Array[Vector3] = []
 	var solid := false
-	for child: Node in site.find_children("*", "Node3D", true, false):
-		var nm := String(child.name)
-		if nm.contains("PocketPost") or nm.contains("Gatepost"):
-			posts.append((child as Node3D).global_position)
-			if not child.find_children("*", "StaticBody3D", true, false).is_empty():
-				solid = true
+	var interior_root: Node = site.get_node_or_null("Interior_" + String(site.interior.id))
+	if interior_root != null:
+		var skip: int = site.interior.terrain.size()
+		for i in range(skip, interior_root.get_child_count()):
+			var child: Node = interior_root.get_child(i)
+			if child is Node3D:
+				posts.append((child as Node3D).global_position)
+				if not child.find_children("*", "StaticBody3D", true, false).is_empty():
+					solid = true
 	return {"posts": posts, "solid": solid}
 
 
@@ -162,7 +170,7 @@ func _check_offset_lanes(row_id: String, blaze: float) -> void:
 			"yes" if front_broke else "no",
 			"yes" if back_broke else "no",
 			v_with, v_ctrl, ratio, past_back]
-		_t.check("%s lane %+.0f m passes posts and goes through" % [row_id, offset],
+		_t.check("%s lane %+.0f m clears drawn posts and goes through" % [row_id, offset],
 			front_broke and back_broke and past_back > 10.0 and ratio >= 0.85, detail)
 
 
@@ -174,10 +182,18 @@ func _check_through_cache(row_id: String, blaze: float) -> void:
 	var post_info := _post_positions(site)
 	var posts: Array = post_info["posts"]
 	var min_post_x := INF
+	var left_ok := false
+	var right_ok := false
 	for pp in posts:
-		min_post_x = minf(min_post_x, absf(site.to_local(pp).x))
+		var lx: float = site.to_local(pp).x
+		min_post_x = minf(min_post_x, absf(lx))
+		if lx <= -6.0:
+			left_ok = true
+		if lx >= 6.0:
+			right_ok = true
 	_t.check("%s: no entrance post stands less than 6 m from the middle line" % row_id,
-		posts.size() == 2 and min_post_x >= 6.0, "posts=%d min_abs_x=%.2f" % [posts.size(), min_post_x])
+		posts.size() == 2 and left_ok and right_ok and min_post_x >= 6.0,
+		"posts=%d min_abs_x=%.2f left=%s right=%s" % [posts.size(), min_post_x, str(left_ok), str(right_ok)])
 	_t.check("before break: %s front, back and shell are shut" % row_id,
 		site.wall.visible and site.back_wall.visible and site.back_wall.position.y > -100.0
 		and is_equal_approx(_open_shape(site), 0.0),
