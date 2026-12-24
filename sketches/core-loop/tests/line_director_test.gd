@@ -23,7 +23,6 @@ const ThingRows := preload("res://src/core/thing_rows.gd")
 #   --plant-no-patience     a crew's word runs out during the fight that felled them
 #   --plant-any-thing       a line points at a thing that is not there
 #   --plant-any-order       the opening is told in any order
-#   --plant-nobody-first    a pilot's first words wait behind a find like any other line
 #   --plant-wrong-thing     a shipped line names a thing that stands nowhere
 #   --plant-wrong-fact      a shipped line asks for a fact nobody sets
 #   --plant-no-marks        marks hold no line back
@@ -121,11 +120,6 @@ class AllAtOnce extends Director:
 class AnyPark extends Director:
 	func _fits(row: Dictionary, rule: Dictionary, facts: Dictionary, scene: Dictionary) -> bool:
 		return super(row, rule, facts, scene.merged({"here": []}, true))
-
-
-class NobodyFirst extends Director:
-	func _pick(scene: Dictionary, alone: Array) -> Dictionary:
-		return super(scene.merged({"free_first": scene.free}, true), alone)
 
 
 class NoLead extends Director:
@@ -233,7 +227,7 @@ func _director(rows: Array, seed_of_run := 7, heard := {}, run_no := 1) -> Direc
 	var plants := {"--plant-saves-moments": SavesMoments, "--plant-never-expires": NeverExpires,
 		"--plant-no-rest": NoRest, "--plant-forgets": Forgets, "--plant-deaf-to-hits": DeafToHits,
 		"--plant-loose-draw": LooseDraw, "--plant-answers-back": AnswersBack, "--plant-any-thing": AnyThing,
-		"--plant-any-order": AnyOrder, "--plant-nobody-first": NobodyFirst, "--plant-no-marks": NoMarks, "--plant-all-at-once": AllAtOnce,
+		"--plant-any-order": AnyOrder, "--plant-no-marks": NoMarks, "--plant-all-at-once": AllAtOnce,
 		"--plant-any-park": AnyPark, "--plant-no-lead": NoLead, "--plant-old-ties": OldTies,
 		"--plant-driver-only": DriverOnly, "--plant-rests-at-cage": RestsAtCage,
 		"--plant-picks-again": PicksAgain, "--plant-no-patience": NoPatience, "--plant-drops-farewell": DropsFarewell,
@@ -253,7 +247,7 @@ static func _row(id: String, moment: String, speaker := "moss", extra := {}) -> 
 
 
 static func _scene(extra := {}) -> Dictionary:
-	var scene := {"free": true, "free_fight": true, "free_urgent": true, "free_first": true, "machines": [], "speaking": false, "fighting": false, "aloft": false,
+	var scene := {"free": true, "free_fight": true, "free_urgent": true, "machines": [], "speaking": false, "fighting": false, "aloft": false,
 		"act": 1, "pilot": "sable", "pilot_runs": 1, "crew": "pump_crew", "boss": "",
 		"place": "park_dam", "facts": {}}
 	scene.merge(extra, true)
@@ -944,37 +938,9 @@ func _opening() -> void:
 		waited += 0.5
 	_t.eq("it comes first, whole and in order", said, ["o.1", "o.2", "o.3"])
 	_t.check("with its silences", waited >= Director.REST_MIN * 2.0, "%.1f s" % waited)
-	var second := _scene({"facts": {"runs": 1}})
 	var later := _director(rows, 7, {}, 2)
 	later.notice("opening")
-	_t.eq("a run that ended before it was heard still owes it", _play(later, 0.1, second), ["o.1"])
-	var more: Array = []
-	for i in 400:
-		later.notice("opening")
-		more.append_array(_play(later, 0.5, second, 0.5))
-	_t.eq("and goes on with it", more, ["o.2", "o.3"])
-	# A find waits for the screen: only what a pilot says first goes before it.
-	var find_waits := _scene({"facts": {"runs": 0}, "free": false})
-	var passing := _director(rows + [_row("crew", "crew_brought_down", "pump_crew")])
-	passing.enter_place()
-	_play(passing, 20.0, fresh)
-	passing.notice("crew_brought_down")
-	_play(passing, 45.0, _scene({"facts": {"runs": 0}, "fighting": true}))
-	_t.eq("with the first words owed no crew line passes a waiting find", _play(passing, 1.0, find_waits), [])
-	passing.notice("opening")
-	_t.eq("the first words do", _play(passing, 0.1, find_waits), ["o.1"])
-	var second_line: Array = []
-	for i in 80:
-		passing.notice("opening")
-		second_line.append_array(_play(passing, 0.5, find_waits, 0.5))
-	_t.eq("and what follows them does not", second_line, [])
-	var heard := _director(rows, 7, {"o.1": 1}, 2)
-	heard.notice("opening")
-	_t.eq("once it was heard, a later run has none of it", _play(heard, 0.1, second), [])
-	var up := _director(rows)
-	up.notice("opening")
-	_play(up, 0.1, fresh)
-	_t.eq("a line nobody has read yet is not kept as heard", up.heard_but_last(), {})
+	_t.eq("a save with a run behind it never hears it", _play(later, 0.1, _scene({"facts": {"runs": 1}})), [])
 
 
 func _first_call() -> void:

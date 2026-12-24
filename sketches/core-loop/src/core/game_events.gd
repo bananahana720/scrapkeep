@@ -152,6 +152,10 @@ signal line_state_changed(state: String, target: Node3D, at: Vector3, cause: Str
 signal verb_failed(verb: String, reason: String, at: Vector3)
 # A hook leaves the ball with nothing in reach. It is told as empty only once it is home (line_state_changed).
 signal hook_thrown_empty
+# The hook came off with its work not done. `reason` is "slipped" (it lost its hold) or "early" (let go before a held pull
+# was done). A release that was meant, after a catch or a swing, never sends it. It comes just before the line_state_changed
+# that ends the line, so whoever hears both knows by then which end it is.
+signal hook_went_slack(reason: String, at: Vector3)
 signal prompt_shown(verb: String)
 signal cause_armed(id: String)
 signal cause_fired(id: String, target: Node3D, at: Vector3)
