@@ -1,16 +1,21 @@
 extends RefCounted
-# The way of a machine that cannot see the ball round whatever hides it. It goes along a ring round the
-# ball, to the side where it sees the ball first, and a step further out where the ring itself is blocked.
-# With no way round it walks as it would have. It goes the whole way, past the first glimpse: a machine that turned
-# back to its own walk at the edge would step behind it again, and never see long enough to strike.
+# The way of a machine that cannot see the ball round whatever hides it, or round a loose thing it only pushes
+# against. It closes in on the ball as it goes round, to the side where it sees the ball first; where that is
+# blocked it keeps to a ring round the ball, or to one further out. With no way round it walks as it would have.
+# It goes the whole way, past the first glimpse: a machine that turned back to its own walk at the edge would step
+# behind it again, and never see long enough to strike.
 
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
 const OnTheHook := preload("res://src/combat/on_the_hook.gd")
 const WaitingPlaces := preload("res://src/combat/waiting_places.gd")
 
 const TURN := TAU / 16.0
 const TURNS := 8
-const OUT_M := [0.0, 3.0, 6.0]
+# How much further out than now a way runs, and how far it closes in with each turn.
+const WAYS := [[0.0, 2.4], [0.0, 0.0], [3.0, 0.0], [6.0, 0.0]]
+# It closes in no further than this, or than the machine likes to stand.
+const CLOSE_M := 6.0
 # A ring no nearer than this, so that a machine at the ball does not turn on the spot.
 const NEAREST_M := 4.0
 const THERE_M := 1.0
@@ -18,26 +23,40 @@ const THERE_M := 1.0
 const KEEP_S := 1.0
 # One that sees the ball again lets the rest of the way be when the ball has rolled this far since.
 const ROLLED_M := 3.0
+# Pushing against a loose thing this long, it goes round it.
+const PUSHES_S := 0.5
+# For this long after it was blind it does not wander back out of sight of a slow ball, and looks this far ahead.
+const WARY_S := 4.0
+const AHEAD_M := 1.5
 
 var _way: Array[Vector3] = []
 var _until := 0
 var _ball_then := Vector3.ZERO
+var _pushes_since := -1
+var _wary_until := 0
 
 
 # `desired`, or the way round at `pace` metres a second while the ball is hidden. A machine takes itself for
 # blind when the attack gate has refused it for that, or when it pushes against something on its way.
 func steer(unit: Node3D, ball: Vector3, desired: Vector3, pace: float) -> Vector3:
-	var stuck: bool = unit.is_on_wall() and desired != Vector3.ZERO
-	if _way.is_empty() and not stuck and not AttackBudget.blind(unit):
-		return desired
+	var frame := Engine.get_physics_frames()
+	var pushes := _pushes(unit, desired)
+	if not pushes:
+		_pushes_since = -1
+	elif _pushes_since < 0:
+		_pushes_since = frame
+	if AttackBudget.blind(unit):
+		_wary_until = frame + _ticks(WARY_S)
+	elif _way.is_empty() and not pushes:
+		return _in_sight(unit, ball, desired) if frame < _wary_until else desired
 	var sees := AttackBudget.has_view(unit)
-	if OnTheHook.holds(unit) or (sees and _flat(ball - _ball_then).length() > ROLLED_M):
+	if OnTheHook.holds(unit) or (sees and _flat(ball - _ball_then).length() > ROLLED_M and not _way.is_empty()):
 		_way.clear()
 		return desired
-	var frame := Engine.get_physics_frames()
-	if not sees and frame >= _until:
-		_until = frame + ceili(KEEP_S * Engine.physics_ticks_per_second)
-		_way = _find(unit, ball)
+	var held_up := pushes and _way.is_empty() and frame - _pushes_since >= _ticks(PUSHES_S)
+	if frame >= _until and (not sees or held_up):
+		_until = frame + _ticks(KEEP_S)
+		_way = _find(unit, ball, sees)
 		_ball_then = ball
 	while not _way.is_empty() and _flat(_way[0] - unit.global_position).length() <= THERE_M:
 		_way.pop_front()
@@ -46,16 +65,42 @@ func steer(unit: Node3D, ball: Vector3, desired: Vector3, pace: float) -> Vector
 	return _flat(_way[0] - unit.global_position).normalized() * pace
 
 
-static func _find(unit: Node3D, ball: Vector3) -> Array[Vector3]:
-	var off := _flat(unit.global_position - ball)
-	var own := atan2(off.x, off.z)
+# Against a wall or a loose thing, not against another machine or the ball.
+static func _pushes(unit: Node3D, desired: Vector3) -> bool:
+	if desired == Vector3.ZERO or not unit.is_on_wall():
+		return false
+	var heading := desired.normalized()
+	for i in unit.get_slide_collision_count():
+		var touch: KinematicCollision3D = unit.get_slide_collision(i)
+		var thing := touch.get_collider()
+		if thing is CharacterBody3D or thing == unit.get("target"):
+			continue
+		if touch.get_normal().y < 0.5 and touch.get_normal().dot(heading) < -0.3:
+			return true
+	return false
+
+
+# `desired`, or only its part towards a slow ball where the rest would lead out of sight of it.
+func _in_sight(unit: Node3D, ball: Vector3, desired: Vector3) -> Vector3:
+	if desired == Vector3.ZERO or not LandingBook.slow():
+		return desired
+	var at := unit.global_position
+	if AttackBudget.sees_from(unit, at + desired.normalized() * AHEAD_M) or not AttackBudget.sees_from(unit, at):
+		return desired
+	_wary_until = Engine.get_physics_frames() + _ticks(WARY_S)
+	var toward := _flat(ball - at).normalized()
+	return toward * maxf(0.0, desired.dot(toward))
+
+
+# One that `sees` the ball and is only held up needs a spot with a free walk to the ball.
+static func _find(unit: Node3D, ball: Vector3, sees: bool) -> Array[Vector3]:
 	# Two that are hidden by the same thing part to either side when both ways are as long.
 	var number: int = unit.lod_slot_id() if unit.has_method("lod_slot_id") else unit.get_index()
 	var first := 1.0 if number % 2 == 0 else -1.0
-	for out: float in OUT_M:
+	for out: Array in WAYS:
 		var best: Array[Vector3] = []
 		for side: float in [first, -first]:
-			var way := _along(unit, ball, own, maxf(off.length(), NEAREST_M) + out, side)
+			var way := _along(unit, ball, out[0], out[1], side, sees)
 			if not way.is_empty() and (best.is_empty() or way.size() < best.size()):
 				best = way
 		if not best.is_empty():
@@ -63,27 +108,46 @@ static func _find(unit: Node3D, ball: Vector3) -> Array[Vector3]:
 	return []
 
 
-# The points along the ring up to the first that sees the ball; empty when something blocks the way there.
-static func _along(unit: Node3D, ball: Vector3, own: float, far: float, side: float) -> Array[Vector3]:
+# The points on the way round up to the first that will do; empty when something blocks the way there.
+static func _along(unit: Node3D, ball: Vector3, out: float, closes: float, side: float, sees: bool) -> Array[Vector3]:
 	var way: Array[Vector3] = []
 	var at := unit.global_position
+	var off := _flat(at - ball)
+	var own := atan2(off.x, off.z)
+	var far := maxf(off.length(), NEAREST_M) + out
+	var likes = unit.get("keep_near")
+	var close := minf(far, maxf(CLOSE_M, float(likes) if likes != null else 0.0))
+	var spot := func(turns: float) -> Vector3:
+		var yaw := own + side * turns * TURN
+		var r := maxf(close, far - closes * turns) if closes > 0.0 else far
+		return Vector3(ball.x + sin(yaw) * r, at.y, ball.z + cos(yaw) * r)
 	for step in range(1, TURNS + 1):
-		var yaw := own + side * step * TURN
-		var next := Vector3(ball.x + sin(yaw) * far, at.y, ball.z + cos(yaw) * far)
+		var next: Vector3 = spot.call(step)
 		next.y = WaitingPlaces.walked(unit, at, next)
 		if next.y == INF:
 			return []
-		way.append(next)
-		if _open_from(unit, next, ball):
+		if _will_do(unit, next, ball, sees):
+			var sooner: Vector3 = spot.call(step - 0.5)
+			sooner.y = next.y
+			way.append(sooner if _will_do(unit, sooner, ball, sees) else next)
 			return way
+		way.append(next)
 		at = next
 	return []
 
 
 # Seen from both shoulders, so that the machine can also go for the ball from there.
-static func _open_from(unit: Node3D, at: Vector3, ball: Vector3) -> bool:
-	var across := _flat(ball - at).normalized().cross(Vector3.UP) * float(unit.radius)
-	return AttackBudget.sees_from(unit, at + across) and AttackBudget.sees_from(unit, at - across)
+static func _will_do(unit: Node3D, at: Vector3, ball: Vector3, sees: bool) -> bool:
+	var to_ball := _flat(ball - at)
+	var across := to_ball.normalized().cross(Vector3.UP) * float(unit.radius)
+	if not AttackBudget.sees_from(unit, at + across) or not AttackBudget.sees_from(unit, at - across):
+		return false
+	var walk := to_ball.normalized() * maxf(0.0, to_ball.length() - CLOSE_M)
+	return not sees or WaitingPlaces.walked(unit, at, at + walk) != INF
+
+
+static func _ticks(seconds: float) -> int:
+	return ceili(seconds * Engine.physics_ticks_per_second)
 
 
 static func _flat(v: Vector3) -> Vector3:
