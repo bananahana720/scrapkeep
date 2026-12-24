@@ -499,6 +499,17 @@ func _initialize() -> void:
 	with_new["planted:new_warning"] = "planted_cue"
 	plant.call("a new fact with no row", with_new, _data(), _plant_pins(), "planted:new_warning (cue planted_cue) is not classified")
 
+	# The Waking's two: a warning it gives from a new place, and either sound swapped for another.
+	var waking := FileAccess.get_file_as_string("res://src/boss/waking.gd")
+	var louder := facts.duplicate()
+	for id in scan_text("waking.gd", waking + "\nfunc planted():\n\tctx.events.boss_attack_telegraphed.emit(\"waking_planted\", 1.0)\n", Twins.RELAY, {}):
+		louder[id] = facts.get(id, "boss_telegraph")
+	plant.call("a warning of the Waking from a new place", louder, _data(), _plant_pins(), "tele@waking.gd:planted:waking_planted (cue boss_telegraph) is not classified")
+	for id in ["tele@waking.gd:_cue:waking_", "bank:seal_ratchet"]:
+		var wrong := facts.duplicate()
+		wrong[id] = "clank"
+		plant.call("a wrong sound at %s" % id, wrong, _data(), _plant_pins(), "%s now plays clank" % id)
+
 	var second_use := facts.duplicate()
 	second_use["planted:second_use"] = "klaxon"
 	plant.call("a second use of a cue that already has a row", second_use, _data(), _plant_pins(), "planted:second_use (cue klaxon) is not classified")
