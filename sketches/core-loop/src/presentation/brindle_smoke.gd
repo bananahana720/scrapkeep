@@ -16,7 +16,7 @@ const QUICK_S := 0.08
 const RUN_M := 1.5
 const DUST_EVERY := 2
 const SOOT := Color(0.05, 0.042, 0.04, 0.96)
-const DUST := Color(0.62, 0.56, 0.49, 0.75)
+const DUST := Color(0.62, 0.56, 0.49, 0.5)
 const SOOT_S := 3.2
 const DUST_S := 1.7
 ## Metres a puff climbs and half its width when grown. Over the ship the air is free in the picture from 8 to 14 m up,
@@ -24,7 +24,9 @@ const DUST_S := 1.7
 const REST := Vector2(9.0, 4.0)
 const BURST := Vector2(14.0, 5.6)
 const RUN := Vector2(7.0, 4.4)
-const GROUND := Vector2(2.4, 3.4)
+const GROUND := Vector2(2.2, 2.8)
+## The dust begins this far over the ground it is thrown up from.
+const DUST_LIFT := 0.8
 const WIND := Vector3(-3.4, 0.0, -0.7)
 const BREATH := "res://assets/audio/world/steam_breath.wav"
 const BREATH_DB := -9.0
@@ -126,7 +128,7 @@ func _trail(funnel: Vector3, tail: Vector3) -> void:
 		_last += step
 		_puff(_last, SOOT, SOOT_S, RUN)
 		if let_go % DUST_EVERY == 0:
-			_puff(tail - (funnel - _last), DUST, DUST_S, GROUND)
+			_puff(tail - (funnel - _last) + Vector3.UP * DUST_LIFT, DUST, DUST_S, GROUND)
 		if let_go % 6 == 0:
 			_say(funnel, 1.0)
 
