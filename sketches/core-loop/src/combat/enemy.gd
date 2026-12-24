@@ -1816,10 +1816,10 @@ func _sweep() -> void:
 	var before := velocity
 	move_and_slide()
 	var was_inside := iron_exit.inside
-	# A step shorter than the push's own pace holds no shove: nearly every step of every near machine ends here.
+	# A step no longer than its own speed and the push's pace holds no shove: nearly every step ends here.
 	if not was_inside and not _fresh_near:
-		var pace := IronExit.PACE_MPS * get_physics_process_delta_time()
-		if from.distance_squared_to(global_position) <= pace * pace:
+		var most := (before.length() + IronExit.PACE_MPS) * get_physics_process_delta_time()
+		if from.distance_squared_to(global_position) <= most * most:
 			return
 	iron_exit.settle(self, from, before.length(), _reaction_ball(), _fresh_near)
 	_fresh_near = false
