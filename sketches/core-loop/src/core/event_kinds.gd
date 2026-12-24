@@ -385,6 +385,7 @@ const WEIGHT_EXEMPT := {
 	"hunt_closed": "Reward and economy ladders own the cue; rewards never stop time.",
 	"part_gained": "Reward and economy ladders own the cue; rewards never stop time.",
 	"panel_gained": "Reward and economy ladders own the cue; rewards never stop time.",
+	"pack_offshift": "A beaten machine lets off its steam where it stands; nothing strikes, so nothing stops or shakes.",
 	"blow_glanced": "A strike slid off a ball at speed and cost nothing; its soft touch never stops time.",
 	"player_blow": "The scrape on the ball's rim toward the blow; the damage of the same hit is weighted through player_hit.",
 	"pressure_changed": "Run and stage lifecycle owns music and cleanup, not an impact.",
