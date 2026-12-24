@@ -23,6 +23,9 @@ const HIT_S := 1.0
 # go below its release line: with no machine within NEAR_M of the ball for CLEAR_S it is no fight.
 const NEAR_M := 60.0
 const CLEAR_S := 5.0
+# A card that is fading out holds the next one back no longer than this, in real time: a fade cut off
+# half way is never taken back, and nothing may wait on it for good.
+const LEAVE_MAX_S := 0.6
 
 # Told the moment a higher claim takes the card from `key`: its owner takes the words down then,
 # so no frame is ever drawn with both.
@@ -33,10 +36,11 @@ var opening_line := Callable()
 var _starter := ""
 var _combat := false
 var _clear_for := 0.0
+# Cards still fading, key to the seconds left.
+var _leaving := {}
 # Fights known by name alone. An enemy of this kind that is in the world is followed itself
 # (`_fighters`, instance id to kind): two of a kind each count, and one that goes without dying
 # takes its fight along.
-var _leaving := {}
 var _fights := {}
 var _fighters := {}
 var _quiet_for := INF
@@ -322,7 +326,7 @@ func showing() -> String:
 # A card that gave the slot up but is still fading out of the picture: a new one is not drawn over it.
 func leaving(key: String, on: bool) -> void:
 	if on:
-		_leaving[key] = true
+		_leaving[key] = LEAVE_MAX_S
 	else:
 		_leaving.erase(key)
 
@@ -341,6 +345,7 @@ func drop_all() -> void:
 	_flying = 0.0
 	_hit = 0.0
 	_holder = ""
+	_leaving.clear()
 
 
 var _busy_accum := 0.0
@@ -363,6 +368,10 @@ func _process(delta: float) -> void:
 
 func step(delta: float) -> void:
 	_clock += delta
+	for key in _leaving.keys():
+		_leaving[key] -= delta / maxf(Engine.time_scale, 0.001)
+		if _leaving[key] <= 0.0:
+			_leaving.erase(key)
 	_ride_tail = RIDE_TAIL if _carried() else maxf(0.0, _ride_tail - delta)
 	_hit = maxf(0.0, _hit - delta)
 	var player = _ctx.get("player") if _ctx != null else null

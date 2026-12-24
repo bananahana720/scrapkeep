@@ -57,6 +57,7 @@ func _run() -> void:
 	_bubble = _game.get_node("Workshop").bubble
 	await _card_over("the card takes the slot from the speech", false)
 	await _card_over("the speech was already fading", true)
+	await _card_after_a_lost_fade()
 	quit(_t.verdict())
 
 
@@ -87,3 +88,17 @@ func _card_over(what: String, hushed_first: bool) -> void:
 	_t.check("no frame draws the two together (%s)" % what, both == 0, "%d frames" % both)
 	_t.check("and the card comes once the speech is gone (%s)" % what, _card_seen() and not _speech_seen(),
 		"card %s, speech alpha %.2f, after %d frames" % [_card_seen(), _bubble.modulate.a if _bubble.visible else 0.0, frames])
+
+
+# A fade that is cut off is never taken back: the next card still comes.
+func _card_after_a_lost_fade() -> void:
+	_player.stop_all()
+	_bubble.stand_down()
+	ClearScreen.cards(_game)
+	await _settle(1.0)
+	_game.ctx.get("screen_busy").leaving("moss", true)
+	_player.play(CARD, 1, {}, "full")
+	await _settle(0.1)
+	_t.check("planted control: the card waits for the one leaving", not _card_seen())
+	await _settle(1.5)
+	_t.check("a fade never taken back does not keep the card away", _card_seen())

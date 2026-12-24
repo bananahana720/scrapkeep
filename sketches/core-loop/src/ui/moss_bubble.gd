@@ -1006,7 +1006,8 @@ func hush(spoken := false) -> void:
 	_mark_leaving(true)
 	if _tween != null:
 		_tween.kill()
-	_tween = create_tween()
+	# In real time, so slow motion does not keep a card that is leaving up beside the next.
+	_tween = create_tween().set_ignore_time_scale(true)
 	_tween.tween_property(self, "modulate:a", 0.0, FADE).set_ease(Tween.EASE_IN)
 	_tween.tween_callback(func():
 		_fading = false
