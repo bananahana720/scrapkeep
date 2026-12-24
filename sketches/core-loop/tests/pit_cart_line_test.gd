@@ -206,7 +206,10 @@ func _fresh_bare() -> void:
 func _check_aslant() -> void:
 	var bare := {}
 	for with_track: bool in [false, true]:
-		await (_fresh() if with_track else _fresh_bare())
+		if with_track:
+			await _fresh()
+		else:
+			await _fresh_bare()
 		for degrees: float in [0.0, 20.0, 60.0]:
 			var way := Vector2(0.0, 1.0).rotated(deg_to_rad(degrees))
 			var got := await _roll(Vector2(0.0, -136.0) - way * 6.0, way, 16.0, 0.8)
