@@ -37,13 +37,14 @@ static func basis_for(normal: Vector3, angle: float) -> Basis:
 	return Basis(axis.normalized(), angle)
 
 
-static func solve(ring: PackedVector3Array, yaw: float, brackets: PackedVector3Array, normal: Vector3, limit := LIMIT, steps := STEPS) -> Dictionary:
+# `most` is the steepest tilt it tries. What stands out on both sides digs in on the far side when it leans past the slope.
+static func solve(ring: PackedVector3Array, yaw: float, brackets: PackedVector3Array, normal: Vector3, limit := LIMIT, steps := STEPS, most := MAX_ANGLE) -> Dictionary:
 	var toward := -normal
 	var level := support(ring, yaw, brackets, Basis.IDENTITY, toward)
 	if UP.cross(normal).length() < FLAT or level <= limit:
 		return {"angle": 0.0, "reach": level, "clears": level <= limit}
 	var lo := 0.0
-	var hi := MAX_ANGLE
+	var hi := most
 	for i in steps:
 		var mid := (lo + hi) * 0.5
 		if support(ring, yaw, brackets, basis_for(normal, mid), toward) <= limit:

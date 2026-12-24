@@ -100,6 +100,8 @@ var _hook: Node3D
 var _arm: Node3D
 var _claw: Node3D
 var _gun: Node3D
+var _ring: Node3D
+var _seat: Node3D
 var _parts: Node3D
 var _turns: TurnRig
 
@@ -243,6 +245,8 @@ func build(stem: String, core: Node3D) -> void:
 	_arm = model.find_child("HookArm", true, false) as Node3D
 	_claw = model.find_child("HookClaw", true, false) as Node3D
 	_gun = model.find_child("Gun", true, false) as Node3D
+	_ring = model.find_child("Ring", true, false) as Node3D
+	_seat = model.find_child("Seat", true, false) as Node3D
 	for part in [_arm, _claw, model.find_child("HookDrum", true, false)]:
 		if part != null:
 			part.position -= _hook.position
@@ -268,13 +272,43 @@ func _process(delta: float) -> void:
 		_sweep = SWEEP_S
 		_quiet_latecomers()
 		_find_pilot()
+	# The ring and all it carries lean with a slope. The seat and its levers stay level with the pilot.
 	basis = _pod.get_meta("bank_local", Basis.IDENTITY)
+	var level := Transform3D(basis.inverse())
+	_seat.transform = level
+	grips.transform = level * GRIPS
 	if is_instance_valid(_parts):
 		_parts.hold_level(global_basis)
 	if is_instance_valid(_turns):
 		_turns.basis = basis
 	_follow_ball()
 	_run_carriages(delta)
+
+
+# What must clear the ground on a slope: the arms, which run round the ring with the aim.
+func arms() -> Node3D:
+	return _gun
+
+
+# The rest of it, which keeps its place on the ring. The parts of the turns come on later.
+func ring_and_turns() -> Array[Node3D]:
+	var out: Array[Node3D] = [_ring]
+	if is_instance_valid(_turns):
+		out.append(_turns)
+	return out
+
+
+func turns_fitted() -> int:
+	return _turns.fitted if is_instance_valid(_turns) else 0
+
+
+# Each horn of the ram and where it stands when it is swung out furthest.
+func horns_swung() -> Dictionary:
+	var out := {}
+	if is_instance_valid(_turns):
+		for horn in _turns.horns():
+			out[horn] = Transform3D(TurnRig.horn_swung(1.0), horn.position)
+	return out
 
 
 # For a still, where no frame runs: everything a frame sets, once.

@@ -1311,6 +1311,9 @@ static func _bank_key(pod: Node3D) -> String:
 		for child in scope.get_children():
 			if String(child.name).begins_with("HeftC") and child is Node3D:
 				key += "1" if (child as Node3D).visible else "0"
+	var craft := pod.get_node_or_null(CraftBall.NODE_NAME) as CraftBall
+	if craft != null:
+		key += " craft %d" % craft.turns_fitted()
 	return key
 
 
@@ -1318,15 +1321,25 @@ static func _bank_hull(pod: Node3D, visible_only := true) -> Dictionary:
 	var key := _bank_key(pod) if visible_only else "all"
 	if visible_only and pod.has_meta("bank_hull") and pod.get_meta("bank_hull")["key"] == key:
 		return pod.get_meta("bank_hull")
-	var ring := pod.get_node_or_null("WeaponRing") as Node3D
+	var turning := PackedVector3Array()
 	var brackets := PackedVector3Array()
-	for holder in _holders(pod, visible_only):
-		var frame := _frame_in(pod, holder)
-		for v in _points_under(holder, holder, true, visible_only):
-			brackets.append(frame * v)
-	var hull := {"key": key,
-		"ring": CarrierBank.hull(_points_under(ring, ring, false, visible_only)) if ring != null else PackedVector3Array(),
-		"brackets": CarrierBank.hull(brackets)}
+	var craft := pod.get_node_or_null(CraftBall.NODE_NAME) as CraftBall
+	if craft != null:
+		turning = Transform3D(Basis.IDENTITY, craft.arms().position) * _points_under(craft.arms(), craft.arms(), false, false)
+		for node in craft.ring_and_turns():
+			brackets.append_array(_points_under(node, node, false, false))
+		var horns: Dictionary = craft.horns_swung()
+		for horn: Node3D in horns:
+			brackets.append_array(horns[horn] * _points_under(horn, horn, false, false))
+	else:
+		var ring := pod.get_node_or_null("WeaponRing") as Node3D
+		if ring != null:
+			turning = _points_under(ring, ring, false, visible_only)
+		for holder in _holders(pod, visible_only):
+			var frame := _frame_in(pod, holder)
+			for v in _points_under(holder, holder, true, visible_only):
+				brackets.append(frame * v)
+	var hull := {"key": key, "ring": CarrierBank.hull(turning), "brackets": CarrierBank.hull(brackets)}
 	if visible_only:
 		pod.set_meta("bank_hull", hull)
 	return hull
@@ -1402,7 +1415,8 @@ static func update_carrier_bank(pod: Node3D, normal: Vector3, delta: float) -> B
 		var z := _level(pod, ring).z
 		yaw = atan2(z.x, z.z)
 	var hull := _bank_hull(pod)
-	var solved := CarrierBank.solve(hull["ring"], yaw, hull["brackets"], face)
+	var steepest := minf(CarrierBank.MAX_ANGLE, CarrierBank.UP.angle_to(face)) if pod.has_node(CraftBall.NODE_NAME) else CarrierBank.MAX_ANGLE
+	var solved := CarrierBank.solve(hull["ring"], yaw, hull["brackets"], face, CarrierBank.LIMIT, CarrierBank.STEPS, steepest)
 	var angle: float = solved["angle"]
 	var residual := 0.0 if solved["clears"] else maxf(0.0, float(solved["reach"]) - CarrierBank.LIMIT)
 	pod.set_meta("bank_residual", residual)

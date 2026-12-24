@@ -44,6 +44,8 @@ var _poles: Array[Node3D] = []
 var _shells: Array[Node3D] = []
 var _drum_rings: Array[Node3D] = []
 var _horns: Array[Node3D] = []
+# Counts how often the parts were put on anew.
+var fitted := 0
 var _horns_out := 0.0
 var _jet: Node3D
 var _jet_left := 0.0
@@ -172,6 +174,7 @@ func _show_turns() -> void:
 				_storm_fins()
 			"wall_spike":
 				_wall_spike()
+	fitted += 1
 	built.emit()
 
 
@@ -301,6 +304,11 @@ static func _half(side: float) -> String:
 	return "_l" if side < 0.0 else "_r"
 
 
+# From 0 at rest to 1 while the ram runs.
+static func horn_swung(out: float) -> Basis:
+	return Basis(Vector3.RIGHT, -0.35 * out).scaled_local(Vector3.ONE * lerpf(HORN_REST, HORN_OUT, out))
+
+
 # These horns grow out of the shell and swing about its middle; a horn from a kit swings about its own root, where its node stands.
 func _step_horns(delta: float) -> void:
 	if _horns.is_empty():
@@ -308,8 +316,7 @@ func _step_horns(delta: float) -> void:
 	_horns_out = move_toward(_horns_out, 1.0 if _ctx.player.gun_silent() else 0.0, delta * HORN_SWING)
 	for i in _horns.size():
 		var horn := _horns[i]
-		horn.scale = Vector3.ONE * lerpf(HORN_REST, HORN_OUT, _horns_out)
-		horn.rotation.x = -0.35 * _horns_out
+		horn.basis = horn_swung(_horns_out)
 
 
 func _on_rocket_jumped(_at: Vector3, _speed: float) -> void:
