@@ -75,6 +75,7 @@ static func reset_for_tests() -> void:
 var _age := 0.0
 var _shell_pivot: Node3D
 var _shell: MeshInstance3D
+var _stones := false
 var _trail: MeshInstance3D
 var _spin_angle := 0.0
 var _rim: MeshInstance3D
@@ -107,9 +108,14 @@ func setup(target_ref, terrain_ref, root_ref: Node, live_ref: Callable, from: Ve
 	_shell_pivot = Node3D.new()
 	_shell_pivot.name = "ShellPivot"
 	add_child(_shell_pivot)
-	_shell = MeshInstance3D.new()
+	# A built machine throws what lay in its tool.
+	var machine = lobber.get("machine") if is_instance_valid(lobber) else null
+	_shell = machine.shot() if machine != null else null
+	_stones = _shell != null
+	if not _stones:
+		_shell = MeshInstance3D.new()
+		_shell.mesh = _shell_mesh
 	_shell.name = "MortarShell"
-	_shell.mesh = _shell_mesh
 	_apply_shell_materials(false)
 	_shell_pivot.add_child(_shell)
 	_trail = MeshInstance3D.new()
@@ -178,6 +184,14 @@ func _physics_process(delta: float) -> void:
 		away = away.normalized() if away.length() > 0.1 else Vector3.ZERO
 		hit_player.emit(DAMAGE, away * SHOVE + Vector3.UP * 3.0)
 	exploded.emit(landing, BLAST_RADIUS, hit)
+	queue_free()
+
+
+# It bursts where it flies and hurts nobody. One the pilot has sent back flies on.
+func call_off() -> void:
+	if returned or is_queued_for_deletion():
+		return
+	exploded.emit(position, BLAST_RADIUS, false)
 	queue_free()
 
 
@@ -367,6 +381,9 @@ static func _ensure_visual_assets() -> void:
 
 func _apply_shell_materials(is_returned: bool) -> void:
 	if not is_instance_valid(_shell):
+		return
+	if _stones:
+		_shell.material_override = _returned_body_mat if is_returned else null
 		return
 	_shell.material_override = null
 	_shell.set_surface_override_material(0, _returned_body_mat if is_returned else _shell_body_mat)

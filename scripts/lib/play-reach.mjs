@@ -3,6 +3,7 @@ import { once } from "node:events";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { copySave, launch, local, userDir } from "./play-runtime.mjs";
+import { settleState } from "./run-state.mjs";
 
 export async function reach(stage, name) {
   const all = stage === "all";
@@ -61,6 +62,7 @@ export async function reach(stage, name) {
     capture();
     if ((await done)[0] !== 0 || found.size !== (all ? 9 : 1))
       throw new Error("Bot did not reach the entrance. See " + out + "/play.log");
+    settleState(path.join(out, "state"), { logs: [path.join(out, "play.log")] });
   } finally {
     process.off("SIGTERM", stop);
     process.off("SIGINT", stop);

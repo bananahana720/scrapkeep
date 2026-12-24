@@ -20,6 +20,8 @@ const CLIP_SPECIAL_WINDOWS := {
 	"splitter": {"startup": 0.4, "active": 0.0, "recovery": 0.0},
 	"vault": {"startup": 0.6, "active": 0.0, "recovery": 0.0},
 }
+# Clips whose length is not the attack's own. A longer attack clip is follow-through: the body still swings out when
+# the mark is gone and nothing hurts any more.
 const CLIP_TIMING_OVERRIDES := {
 	"lobber": {"windup": 1.3, "attack": 0.45},
 	"plated_brute": {"attack": 0.35},
@@ -28,6 +30,11 @@ const CLIP_TIMING_OVERRIDES := {
 	"dispatcher": {"attack": CLIP_ATTACK_CAP},
 	"splitter_pod": {"attack": 0.35},
 	"warden": {"attack": CLIP_ATTACK_CAP},
+	"winch_drone": {"attack": CLIP_ATTACK_CAP},
+	"hooker": {"attack": CLIP_ATTACK_CAP},
+	"boom_tender": {"attack": CLIP_ATTACK_CAP},
+	"pit_jaw": {"attack": CLIP_ATTACK_CAP},
+	"anchor_crew": {"attack": CLIP_ATTACK_CAP},
 }
 
 const RECOVERY := 0.75
@@ -48,7 +55,7 @@ const ROWS := {
 	"E02": {"kind": "lobber", "pre_shoot": 1.9, "cooldown": 2.3, "radius": 3.6, "length": 0.0, "marker": "circle", "band": "projectile",
 		"recovery_before": 0.0, "reason": "A mortar shell: the floor ring stands for the whole 1.9 s arc, after a 1.3 s charge on the body."},
 	"E05": {"kind": "mag_trapper", "pre_shoot": 1.1, "cooldown": 2.75, "radius": 4.5, "length": 0.0, "marker": "circle", "band": "area_burst",
-		"recovery_before": 0.0, "reason": HOLD_REASON},
+		"recovery_before": 0.0, "reason": "The disc flies for 1.1 s and gathers a pile for 1.9 s. Only the reversal hurts, after a warning of its own of 0.9 s."},
 	"E06": {"kind": "hooker", "pre_shoot": 1.0, "cooldown": 3.25, "radius": 1.2, "length": 24.0, "marker": "line", "band": "ray",
 		"recovery_before": 0.0, "reason": ""},
 	"E07": {"kind": "netcaster", "pre_shoot": 1.2, "cooldown": 2.75, "radius": 5.5, "length": 0.0, "marker": "circle", "band": "area_burst",
@@ -94,7 +101,7 @@ const ROWS := {
 	"E27": {"kind": "jolt_layer", "pre_shoot": 1.0, "cooldown": 3.25, "radius": 6.0, "length": 0.0, "marker": "circle", "band": "area_burst",
 		"recovery_before": 0.0, "reason": "A field, not a burst: the mat's first jolt lands a full pulse after it goes live, each pulse read over its own 0.5 s lead (FIELDS-AND-CASTS section 2.3)."},
 	"E30": {"kind": "pit_jaw", "pre_shoot": 1.0, "cooldown": 3.25, "radius": 2.4, "length": 0.0, "marker": "circle", "band": "area_burst",
-		"recovery_before": 0.0, "reason": HOLD_REASON},
+		"recovery_before": 0.0, "reason": "It digs to the mark and snaps once: a full second to roll on, jump, or stand still on purpose and be spat up."},
 	"E31": {"kind": "prop_crew", "pre_shoot": 1.0, "cooldown": 0.0, "radius": 3.3, "length": 0.0, "marker": "circle", "band": "area_burst",
 		"recovery_before": 0.0, "reason": "The player starts it: ramming the prop drops the roof, which warns 1.0 s before it lands. It never repeats, so it has no cooldown."},
 	"E32": {"kind": "ballast_heavy", "pre_shoot": 1.1, "cooldown": 2.45, "radius": 5.0, "length": 0.0, "marker": "circle", "band": "area_burst",
@@ -102,19 +109,19 @@ const ROWS := {
 	"E33": {"kind": "gap_net", "pre_shoot": 1.0, "cooldown": 1.25, "radius": 0.6, "length": 14.0, "marker": "line", "band": "ray",
 		"recovery_before": 0.0, "reason": "A net that charges for 1.0 s and holds 3.5 s, then hangs slack for 2.0 s: cross in the slack or faster than it holds."},
 	"E40": {"kind": "boom_tender", "pre_shoot": 1.1, "cooldown": 3.25, "radius": 1.5, "length": 8.4, "marker": "line", "band": "ray",
-		"recovery_before": 0.0, "reason": "The lamps light out along the boom for 1.1 s, then it swings through the lane for 0.6 s: leave the lane, or bowl through it at FAST tier and pop the floats."},
+		"recovery_before": 0.0, "reason": "The lamps light out along the boom for 1.1 s, then it comes down along the lane and sticks: roll on, or roll back through it and pop the floats."},
 }
 
 const ACTIVE_SECONDS := {
 	"E01": 0.34,
 	"E02": 0.45,
 	"E05": 3.0,
-	"E06": 2.2,
+	"E06": 0.4,
 	"E07": 2.6,
 	"E08": 2.6,
 	"E09": 0.15,
 	"E10": 2.6,
-	"E11": 1.9,
+	"E11": 0.4,
 	"E12": 3.0,
 	"E13": 0.4,
 	"E14": 0.4,
@@ -126,16 +133,16 @@ const ACTIVE_SECONDS := {
 	"E20": 0.2,
 	"E21": 3.0,
 	"E22": 1.3,
-	"E23": 2.1,
+	"E23": 0.4,
 	"E24": 1.0,
 	"E25": 0.05,
 	"E26": 0.05,
 	"E27": 3.7,
-	"E30": 2.0,
+	"E30": 0.5,
 	"E31": 0.0,
 	"E32": 0.2,
 	"E33": 3.5,
-	"E40": 0.6,
+	"E40": 0.35,
 }
 
 const SPECIAL_WINDOWS := {
@@ -153,6 +160,8 @@ const SPECIAL_WINDOWS := {
 	"W04": {"kind": "warden", "startup": 2.0, "active": 0.0, "recovery": 0.0, "cooldown": 6.0},
 	"W06": {"kind": "warden", "startup": 0.0, "active": 8.0, "recovery": 0.0, "cooldown": 8.0},
 	"W07": {"kind": "warden", "startup": 0.0, "active": 0.0, "recovery": 0.0, "cooldown": 0.0},
+	"W08": {"kind": "warden", "startup": 0.9, "active": 0.0, "recovery": 0.0, "cooldown": 2.5},
+	"W09": {"kind": "warden", "startup": 1.15, "active": 0.0, "recovery": 0.0, "cooldown": 2.5},
 }
 
 const PLAYER_STARTED := {
@@ -166,6 +175,8 @@ const WARDEN_EXCEPTIONS := {
 	"W04": "Mind Warden pulse: the posture chassis' own cycle (telegraph_timing_mind_test).",
 	"W06": "Mind Warden adaptation: a neutral field, no hit (telegraph_timing_mind_test).",
 	"W07": "Caught-pulse crater: the reactor pulse's own aftermath (telegraph_timing_reactor_test).",
+	"W08": "Whipping rope: the Islands' Warden's own rhythm, measured by island_moorings_test.",
+	"W09": "Ballast stone: the Islands' Warden's own rhythm, measured by island_moorings_test.",
 	"reactor:slag_lane": "Reactor slag lane: burns for its fill, reported by telegraph_timing_reactor_test.",
 	"swarm:hoist_drop": "Hive hoist drop: one per stagger, reported by telegraph_timing_swarm_test.",
 	"swarm:pool_swell": "Sinkhole pool swell: one per chunk lost, reported by telegraph_timing_swarm_test.",

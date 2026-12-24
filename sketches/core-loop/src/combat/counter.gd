@@ -6,6 +6,7 @@ const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const OnTheHook := preload("res://src/combat/on_the_hook.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
+const WaitingPlaces := preload("res://src/combat/waiting_places.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const CrewLamp := preload("res://src/presentation/crew_lamp.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
@@ -141,16 +142,21 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 		_crew_built = true
 		_build_crew()
 		_build_tool()
+		PaintKeep.hold(_material)
 		var parts := preload("res://src/combat/enemy_footprint.gd").attach(self, kind, half_height)
 		if kind in ["ballast_heavy", "gap_net"]:
 			_rim_parts = parts
 		EnemyModelKit.dress_enamel(kind, _material)
-		_eye = CrewLamp.fit(reaction_pivot, kind, world_root)
+		# A crew machine has its own lamp.
+		if machine == null:
+			_eye = CrewLamp.fit(reaction_pivot, kind, world_root)
 	else:
 		radius = CREW_RADIUS
 		half_height = CREW_HALF
 		if _crew != null and is_instance_valid(_crew):
 			_crew.visible = true
+		if machine != null:
+			machine.settle()
 		_reset_tool_for_pool()
 		if _eye != null and is_instance_valid(_eye):
 			_eye.visible = true
@@ -158,7 +164,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	if walk_speed > 0.0 and not kind in GAIT_SKIP:
 		if _gait == null:
 			_gait = EnemyGait.new()
-		_gait.steps = not EnemyClips.ROWS.has(kind) and Roster.CHASSIS.get(kind, {}).get("move_class", "") != "airborne"
+		_gait.steps = machine == null and not EnemyClips.ROWS.has(kind) and Roster.CHASSIS.get(kind, {}).get("move_class", "") != "airborne"
 		_sync_counter_reaction_bus()
 
 
@@ -338,11 +344,31 @@ func _roam(to_ball: Vector3) -> Vector3:
 	if distance < 0.1:
 		return Vector3.ZERO
 	var toward := to_ball / distance
-	if distance > keep_far:
-		return toward * walk_speed
-	if distance < keep_near:
-		return -toward * walk_speed
-	return toward.cross(Vector3.UP) * _strafe * walk_speed * 0.5
+	var far_side := minf(keep_far, PackPressure.HOLD_M) if LandingBook.fight_cap() > 0 else keep_far
+	var go := toward.cross(Vector3.UP) * _strafe * walk_speed * 0.5
+	if distance > far_side:
+		go = toward * walk_speed
+	elif distance < keep_near:
+		go = -toward * walk_speed
+	var room := _waiting_room()
+	if room >= PackPressure.WAIT_M:
+		var near := clampf(keep_near, PackPressure.WAIT_M + 0.5, PackPressure.HOLD_M)
+		if attack_range >= PackPressure.WAIT_M + 1.0:
+			near = minf(near, attack_range - 0.5)
+		var own := WaitingPlaces.toward(self, _ball(), near, walk_speed)
+		if own != Vector3.INF:
+			go = own
+	return PackPressure.elbow_room(go, global_position, target, walk_speed, room)
+
+
+# Zero outside a big fight. One that strikes from close up comes in only while
+# it could be let in.
+func _waiting_room() -> float:
+	if LandingBook.fight_cap() <= 0:
+		return 0.0
+	if attack_range > 0.0 and attack_range < PackPressure.WAIT_M and _rest <= 0.0 and AttackBudget.may_come_in(self):
+		return attack_range - 0.5
+	return PackPressure.WAIT_M
 
 
 func break_attack() -> void:
@@ -705,6 +731,9 @@ func reset_for_pool() -> void:
 	recover_left = 0.0
 	broken_by = ""
 	caught_live = 0
+	bounty_home = Vector3.INF
+	bounty_woken = false
+	bounty_met = false
 	_stride = Vector3.ZERO
 	_stride_goal = Vector3.ZERO
 	rotation = Vector3.ZERO

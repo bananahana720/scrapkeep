@@ -1,5 +1,10 @@
 extends "res://src/combat/creature_counter.gd"
 
+# It raises its boom of five floats and brings it down along a lane. A ball that stands under it is hurt and
+# shoved out to the side. A rolling ball is already past, and the boom sticks in the ground for two seconds:
+# a ball bursts the floats it rolls through, and one that comes from the tip rolls up the boom as up a beam
+# and over the tug. With two floats gone it throws its buoy.
+
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
@@ -13,15 +18,26 @@ const HULL_RADIUS := 1.3
 const LANE_LENGTH := 8.4
 const LANE_WIDTH := 3.0
 const SWING := 1.1
-const SWEEP := 0.6
-const POP_TIER := SpeedTier.FAST
+const LAND_S := 0.35
+const STUCK_S := 2.0
+# The boom is up for this share of the warning and falls in the rest.
+const UP_SHARE := 0.88
+const RAISED := 1.05
+# In the ground: the root stands on the tug, the tip lies on the floor.
+const BEAM_LIFT := 2.2
+const BEAM_PITCH := 0.27
+const BEAM_TOP := 3.0
+const BEAM_ROOT := 1.0
+const BEAM_HALF := 1.5
+const BEAM_FROM := 0.35
+const BEAM_FOLLOW := 8.0
+const BEHIND := 2.6
+const POP_TIER := SpeedTier.CRUISE
 const POP_REACH := 1.6
 const FLOAT_SCRAP := 1
-const PIN := 1.0
-const PIN_PULL := 6.0
-const PIN_DAMP := 2.5
-const STING_DAMAGE := 5.0
-const SHOVE := 6.0
+const BOOM_DAMAGE := 12.0
+const SHOVE_OUT := 11.0
+const SHOVE_UP := 4.0
 const HP := 60.0
 const LEAD_REACH := 10.0
 const FLOAT_OUT := [2.07, 3.37, 4.67, 5.97, 7.27]
@@ -30,7 +46,7 @@ const BOOM_DROP := 0.5
 const BUOY_OUT := 7.88
 const BUOY_SCALE := 0.5
 const PRIMARY_WARN := 1.1
-const PRIMARY_LIVE := SWEEP + PIN
+const PRIMARY_LIVE := LAND_S
 
 const BUOY_MIN_POPS := 2
 const BUOY_WARN := 0.9
@@ -45,7 +61,9 @@ const BUOY_SHOVE := 10.0
 const BUOY_THROW_SCALE := 1.35
 const BASE_SCRAP := 5
 
-var pinned := 0
+var struck := 0
+var stuck := 0
+var climbs := 0
 var pops := 0
 var strikes := 0
 var popped := [false, false, false, false, false]
@@ -62,12 +80,17 @@ var _floats: MultiMeshInstance3D
 var _reel: Node3D
 var _lamps: MultiMeshInstance3D
 var _buoy_rest_xform := Transform3D.IDENTITY
+var _thrown_buoy: MeshInstance3D
 var _buoy_throw := false
 var _buoy_returned := false
 var _buoy_hit_player := false
 var _buoy_pos := Vector3.ZERO
 var _buoy_return_from := Vector3.ZERO
 var _buoy_return_t := 0.0
+var _landed := false
+var _down := false
+var _on_beam := false
+
 
 func _configure(threat: float) -> void:
 	_set_health(HP * threat)
@@ -88,6 +111,11 @@ func _build_crew() -> void:
 
 
 func _build_tool() -> void:
+	if EnemyClips.has_machine(kind):
+		_crew.free()
+		_crew = null
+		machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height)
+		return
 	var parts := _parts()
 	var dress := Node3D.new()
 	dress.name = "BoomTenderBody"
@@ -133,7 +161,7 @@ func _lay_boom(mesh: Mesh, at: Vector3, turn: Basis) -> void:
 		_floats.multimesh.set_instance_transform(i, Transform3D(turn, Vector3(at.x, at.y, -float(FLOAT_OUT[i]))))
 	_buoy_rest_xform = Transform3D(turn.scaled(Vector3.ONE * BUOY_SCALE), Vector3(at.x, at.y, -BUOY_OUT))
 	_floats.multimesh.set_instance_transform(FLOAT_OUT.size(), _buoy_rest_xform)
-	var lamp := _crafted_lamp_mesh()
+	var lamp := EnemyModelKit.cached_mesh("boom_tender_lamp", _crafted_lamp_mesh)
 	_lamps = _multimesh("BoomLamps", lamp, FLOAT_OUT.size(), true)
 	_lamps.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in FLOAT_OUT.size():
@@ -201,6 +229,11 @@ func _multimesh(node_name: String, mesh: Mesh, count: int, colours: bool) -> Mul
 
 
 func _pop_float(i: int) -> void:
+	if machine != null:
+		var loose: Node3D = machine.take_off("Part_Float%d" % (i + 1))
+		if loose != null:
+			loose.queue_free()
+		return
 	for node in [_floats, _lamps]:
 		if node != null:
 			var mm: MultiMesh = (node as MultiMeshInstance3D).multimesh
@@ -242,9 +275,12 @@ func _commit(to_ball: Vector3) -> Node3D:
 	_buoy_return_t = 0.0
 	warn_seconds = BUOY_WARN if is_buoy else PRIMARY_WARN
 	live_seconds = BUOY_FLIGHT if is_buoy else PRIMARY_LIVE
-	var lead_t := (BUOY_WARN + BUOY_FLIGHT * 0.4) if is_buoy else (warn_seconds + SWEEP * 0.5)
+	var lead_t := (BUOY_WARN + BUOY_FLIGHT * 0.4) if is_buoy else warn_seconds
 	var lead_cap := BUOY_LEAD_REACH if is_buoy else LEAD_REACH
 	var aim := _ahead(lead_t, lead_cap) - global_position
+	# Where a rolling ball has just been.
+	if not is_buoy and _player().speed_tier() >= SpeedTier.CRUISE:
+		aim -= target.planar_velocity().normalized() * BEHIND
 	if Vector2(aim.x, aim.z).dot(Vector2(to_ball.x, to_ball.z)) <= 0.0 or Vector2(aim.x, aim.z).length() < 0.5:
 		aim = to_ball
 	_heading = Vector3(aim.x, 0.0, aim.z).normalized()
@@ -254,6 +290,9 @@ func _commit(to_ball: Vector3) -> Node3D:
 	_side = _strafe
 	_origin = global_position
 	_pops_live = 0
+	_landed = false
+	_down = false
+	_on_beam = false
 	if is_buoy:
 		_buoy_pos = global_position + _heading * 2.0 + Vector3.UP * 0.65
 		if world_root != null and is_inside_tree():
@@ -279,25 +318,78 @@ func _live(delta: float) -> bool:
 	if lane == null or player == null:
 		return false
 	var ball := _real_ball()
-	if _holding():
-		var to_hull := _origin - ball
-		to_hull.y = 0.0
-		_pull(to_hull.normalized() * PIN_PULL * minf(to_hull.length(), 6.0) - player.planar_velocity() * PIN_DAMP)
-		return true
-	if caught_live > 0 or _t > SWEEP:
-		return false
-	if not lane.contains(ball):
-		return true
-	if player.speed_tier() >= POP_TIER:
+	if not _landed:
+		_landed = true
+		_land()
+		if lane.contains(ball) and player.speed_tier() < SpeedTier.CRUISE:
+			_strike(player, ball)
+	if lane.contains(ball) and player.speed_tier() >= POP_TIER:
 		_bowl_through(ball)
-		return true
-	var shove := global_position - ball
-	shove.y = 0.0
-	shove = shove.normalized() * SHOVE
-	if _catch(PIN):
-		pinned += 1
-		hit_player.emit(STING_DAMAGE, shove)
 	return true
+
+
+func _land() -> void:
+	if world_root == null or not is_inside_tree():
+		return
+	for i in [1, 3, 4]:
+		FxLibrary.burst(world_root, "slam_dust", float_position(i), 8)
+
+
+func _strike(player, ball: Vector3) -> void:
+	struck += 1
+	hit_player.emit(BOOM_DAMAGE, Vector3.ZERO)
+	var across := _heading.cross(Vector3.UP)
+	var side := (ball - _origin).dot(across)
+	var out := across * (signf(side) if absf(side) > 0.2 else _side)
+	player.crowd_control(String(row["mechanic"]), (out * SHOVE_OUT + Vector3.UP * SHOVE_UP) / maxf(get_physics_process_delta_time(), 0.001), false)
+
+
+# The boom lies with its tip in the ground.
+func is_stuck() -> bool:
+	return _down
+
+
+func _step_counter(delta: float, tick_dt: float) -> void:
+	super(delta, tick_dt)
+	if not _down:
+		return
+	if not recovering():
+		_down = false
+		_on_beam = false
+		_lamp(-1)
+		return
+	var player = _player()
+	if player == null or player.speed_tier() < SpeedTier.CRUISE:
+		_on_beam = false
+		return
+	if player.state.on_floor() or _on_beam:
+		_bowl_through(_real_ball())
+	_climb(player)
+
+
+# The boom carries a ball that comes from its tip up and over the tug. Only its height follows the beam,
+# its speed over the ground stays its own.
+func _climb(player) -> void:
+	var off := _real_ball() - _origin
+	var along := off.dot(_heading)
+	var length := LANE_LENGTH * body_size
+	var motion: Vector3 = player.state.velocity
+	var inward := -motion.dot(_heading)
+	var share := 1.0 - (along - BEAM_ROOT) / (length - BEAM_ROOT)
+	if share < 0.0 or share > 1.0 or absf(off.dot(_heading.cross(Vector3.UP))) > BEAM_HALF or inward < 0.8 * player.planar_velocity().length() \
+			or (not _on_beam and share > BEAM_FROM):
+		_on_beam = false
+		return
+	var want: float = Telegraph.ground_under(terrain, _real_ball()) + 1.0 + BEAM_TOP * share
+	if _real_ball().y > want + 1.0:
+		_on_beam = false
+		return
+	if not _on_beam:
+		_on_beam = true
+		climbs += 1
+	var step := maxf(get_physics_process_delta_time(), 0.001)
+	var up := inward * BEAM_TOP / (length - BEAM_ROOT) + clampf((want - _real_ball().y) * BEAM_FOLLOW, -2.0, 6.0)
+	player.add_external_accel(Vector3.UP * ((up - motion.y) / step + player.tuning.f("gravity")))
 
 
 func _live_buoy(delta: float) -> bool:
@@ -351,11 +443,25 @@ func _live_buoy(delta: float) -> bool:
 
 
 func _place_buoy_visual(world_at: Vector3, spin: float) -> void:
+	if machine != null:
+		_roll_machine_buoy(world_at, spin)
+		return
 	if _floats == null or _boom == null or not _boom.is_inside_tree():
 		return
 	var local_at := _boom.to_local(world_at)
 	var rot := Basis(Vector3.RIGHT, spin * EnemyMotion.motion_scale) * Basis.from_scale(Vector3.ONE * (BUOY_SCALE * BUOY_THROW_SCALE))
 	_floats.multimesh.set_instance_transform(FLOAT_OUT.size(), Transform3D(rot, local_at))
+
+
+func _roll_machine_buoy(world_at: Vector3, spin: float) -> void:
+	if world_root == null or not world_root.is_inside_tree():
+		return
+	if not is_instance_valid(_thrown_buoy):
+		_thrown_buoy = machine.shot()
+		world_root.add_child(_thrown_buoy)
+		machine.show_load(0.0)
+	var across := Basis(Vector3.UP, atan2(-_heading.x, -_heading.z))
+	_thrown_buoy.global_transform = Transform3D(across * Basis(Vector3.RIGHT, -spin * EnemyMotion.motion_scale), world_at)
 
 
 func _bowl_through(ball: Vector3) -> void:
@@ -387,6 +493,8 @@ func _bowl_through(ball: Vector3) -> void:
 
 
 func _facing_yaw(to_ball: Vector3) -> float:
+	if _down:
+		to_ball = _heading
 	return atan2(-to_ball.x, -to_ball.z)
 
 
@@ -421,15 +529,38 @@ func _pay(at: Vector3) -> void:
 
 
 func _on_end() -> void:
-	_lamp(-1)
+	_down = _landed and phase == Phase.LIVE and not _buoy_throw and not is_dead()
+	if _down:
+		stuck += 1
+		recover_left = STUCK_S
+	else:
+		_lamp(-1)
 	_buoy_throw = false
 	_buoy_returned = false
 	_buoy_hit_player = false
 	_buoy_return_t = 0.0
 	warn_seconds = PRIMARY_WARN
 	live_seconds = PRIMARY_LIVE
+	if is_instance_valid(_thrown_buoy):
+		_thrown_buoy.queue_free()
+		_thrown_buoy = null
+		machine.show_load(1.0)
 	if _floats != null:
 		_floats.multimesh.set_instance_transform(FLOAT_OUT.size(), _buoy_rest_xform)
+
+
+func _reset_tool_for_pool() -> void:
+	if machine == null:
+		return
+	for i in popped.size():
+		if popped[i]:
+			_pop_float(i)
+
+
+func _exit_tree() -> void:
+	if is_instance_valid(_thrown_buoy):
+		_thrown_buoy.queue_free()
+	super()
 
 
 func _pose() -> void:
@@ -437,33 +568,49 @@ func _pose() -> void:
 		return
 	var swing := 0.0
 	var reel := 0.0
-	if _buoy_throw:
-		match phase:
-			Phase.WARN:
-				var t := clampf(_warn_progress(), 0.0, 1.0)
-				swing = -SWING * 0.4 * _side * t * t * (3.0 - 2.0 * t)
-				reel = TAU * 2.0 * t
-				_lamp(FLOAT_OUT.size() if int(floor(t * 6.0)) % 2 == 0 else 0)
-			Phase.LIVE:
-				swing = 0.0
-				reel = TAU * 3.0 * clampf(_t / BUOY_FLIGHT, 0.0, 1.0)
-				_lamp(FLOAT_OUT.size())
-		_boom.rotation.y = swing
-		if _reel != null:
-			_reel.rotation.x = reel
+	if not _buoy_throw:
+		_pose_boom()
 		return
 	match phase:
 		Phase.WARN:
 			var t := clampf(_warn_progress(), 0.0, 1.0)
-			swing = SWING * _side * t * t * (3.0 - 2.0 * t)
-			reel = -TAU * t
-			_lamp(int(floor(t * float(FLOAT_OUT.size()))))
+			swing = -SWING * 0.4 * _side * t * t * (3.0 - 2.0 * t)
+			reel = TAU * 2.0 * t
+			_lamp(FLOAT_OUT.size() if int(floor(t * 6.0)) % 2 == 0 else 0)
 		Phase.LIVE:
-			swing = SWING * _side * (1.0 - clampf(_t / SWEEP, 0.0, 1.0) * 2.0)
+			reel = TAU * 3.0 * clampf(_t / BUOY_FLIGHT, 0.0, 1.0)
 			_lamp(FLOAT_OUT.size())
-		_:
-			swing = lerpf(_boom.rotation.y, 0.0, 1.0 - exp(-6.0 * get_physics_process_delta_time()))
-	_boom.rotation.y = swing
+	_boom.rotation = Vector3(0.0, swing, 0.0)
+	_boom.position.y = -BOOM_DROP
+	if _reel != null:
+		_reel.rotation.x = reel
+
+
+func _pose_boom() -> void:
+	var pitch := 0.0
+	var lift := 0.0
+	var reel := 0.0
+	if phase == Phase.WARN:
+		var t := clampf(_warn_progress(), 0.0, 1.0)
+		var up := smoothstep(0.0, UP_SHARE * 0.8, t)
+		var fall := pow(clampf((t - UP_SHARE) / (1.0 - UP_SHARE), 0.0, 1.0), 2.0)
+		pitch = lerpf(RAISED * up, -BEAM_PITCH, fall)
+		lift = BEAM_LIFT * up
+		reel = -TAU * up
+		_lamp(int(floor(t * float(FLOAT_OUT.size()))))
+	elif phase == Phase.LIVE or _down:
+		# It tugs at the boom and cannot get it out.
+		var tug := sin(recover_left * 21.0) * absf(sin(recover_left * 2.6)) * _creature_motion() if _down else 0.0
+		pitch = -BEAM_PITCH + 0.012 * tug
+		lift = BEAM_LIFT + 0.05 * tug
+		reel = 0.35 * tug
+		_lamp(FLOAT_OUT.size() if phase == Phase.LIVE else 0)
+	else:
+		var ease := 1.0 - exp(-6.0 * get_physics_process_delta_time())
+		pitch = lerpf(_boom.rotation.x, 0.0, ease)
+		lift = lerpf(_boom.position.y + BOOM_DROP, 0.0, ease)
+	_boom.rotation = Vector3(pitch, 0.0, 0.0)
+	_boom.position.y = lift - BOOM_DROP
 	if _reel != null:
 		_reel.rotation.x = reel
 

@@ -19,6 +19,10 @@ const RIDE_TAIL := 1.0
 const FLIGHT_S := 0.35
 const FLIGHT_MPS := 8.0
 const HIT_S := 1.0
+# The crowd score also counts the stage's clock, running events and machines far off, and only lets
+# go below its release line: with no machine within NEAR_M of the ball for CLEAR_S it is no fight.
+const NEAR_M := 60.0
+const CLEAR_S := 5.0
 
 # Told the moment a higher claim takes the card from `key`: its owner takes the words down then,
 # so no frame is ever drawn with both.
@@ -28,6 +32,7 @@ var _sources: Array[Callable] = []
 var opening_line := Callable()
 var _starter := ""
 var _combat := false
+var _clear_for := 0.0
 var _fights := {}
 var _quiet_for := INF
 var _combat_quiet := INF
@@ -88,7 +93,19 @@ func fight_over() -> void:
 
 
 func fighting() -> bool:
-	return _combat or not _fights.is_empty() or WhyCallout.warden_fight_live(_flow)
+	return _combat and _clear_for < CLEAR_S or not _fights.is_empty() or WhyCallout.warden_fight_live(_flow)
+
+
+func _machine_near() -> bool:
+	var player = _ctx.get("player") if _ctx != null else null
+	if not is_instance_valid(player) or not is_inside_tree():
+		return true
+	var at: Vector3 = player.shown_position()
+	for node in get_tree().get_nodes_in_group("enemy"):
+		if node is Node3D and not (node.has_method("is_dead") and node.is_dead()) \
+				and Vector2(node.global_position.x - at.x, node.global_position.z - at.z).length() <= NEAR_M:
+			return true
+	return false
 
 
 func combat_quiet() -> float:
@@ -136,7 +153,7 @@ func _hush() -> void:
 
 
 func busy() -> bool:
-	if fighting() or held_back():
+	if fighting() or held_back() or _flow != null and _flow.has_method("plays_out") and _flow.plays_out():
 		return true
 	for source in _sources:
 		if source.is_valid() and source.call():
@@ -197,14 +214,12 @@ func claim_note(key: String) -> bool:
 
 # Signs and labels in the world wait with the cards, and behind the boss's trophy.
 func signs_wait() -> bool:
-	return held_back() or _holder != "" and _rank == Rank.VICTORY
+	return held_back() or trophy_up()
 
 
-# A crew line: it takes an empty screen and nothing else, and no fight.
-func claim_line(key: String) -> bool:
-	if _holder == key:
-		return true
-	return _holder == "" and not fighting() and claim(key, Rank.LINE)
+# The finds' names at the gates make way for this alone: the choice is made while the water carries the ball.
+func trophy_up() -> bool:
+	return _holder != "" and _rank == Rank.VICTORY
 
 
 # Whether a claim at this rank would be given the card now.
@@ -214,6 +229,11 @@ func open_to(key: String, rank: Rank) -> bool:
 
 func holds(key: String) -> bool:
 	return _holder == key
+
+
+# Something asked for the screen lately and has not had it.
+func card_waiting() -> bool:
+	return _waiting.any(func(key): return _clock - float(_asked.get(key, -1000.0)) <= ASK_WINDOW)
 
 
 func may_show(key: String, hold := SETTLE, rank := Rank.FIND) -> bool:
@@ -302,6 +322,7 @@ func step(delta: float) -> void:
 	var thrown: bool = _flow != null and _flow.has_method("in_play") and _flow.in_play() and is_instance_valid(player) \
 		and not player.state.grounded and player.state.velocity.length() >= FLIGHT_MPS
 	_flying = _flying + delta if thrown else 0.0
+	_clear_for = 0.0 if _machine_near() else _clear_for + delta
 	if held_back():
 		_hush()
 	var tree := get_tree() if is_inside_tree() else null

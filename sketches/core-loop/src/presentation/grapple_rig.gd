@@ -1,6 +1,7 @@
 extends Node3D
 
 const Augments := preload("res://src/movement/augments.gd")
+const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -104,6 +105,11 @@ const AIM_RING_SEGMENTS := 24
 const AIM_RING_RADIUS := 0.72
 const AIM_LINE_HALF := 0.045
 const LOCK_RING_RADIUS := 0.85
+# How much a flying head grows at least, and how wide it is at the rope's end on a screen 1080 high. The rope covers its
+# middle, so about a third of the pilot's head is left to see.
+const HEAD_SWELL := 1.65
+const HEAD_PX := 42.0
+const HEAD_MIN_M := 0.1
 
 const KEST_FLUKE_PHIS := [PI * 0.5, PI * 0.5 + TAU / 3.0, PI * 0.5 + 2.0 * TAU / 3.0]
 const TARN_TALON_PHIS := [deg_to_rad(48.0), deg_to_rad(132.0), deg_to_rad(270.0)]
@@ -124,6 +130,8 @@ var mount_node: Node3D
 var drive_node: Node3D
 var line_node: Node3D
 var head_node: Node3D
+var _head_width := HEAD_MIN_M
+var _head_upright := false
 var socket_drive: Node3D
 var socket_line: Node3D
 var socket_head: Node3D
@@ -442,7 +450,13 @@ func _shown_tip(fallback: Vector3) -> Vector3:
 	return line_view.cable_tip if line_view != null and line_view.cable.visible else fallback
 
 
-func _on_line_state(state: String, _target: Node3D, at: Vector3, _cause: String) -> void:
+func _empty_way() -> float:
+	return line_view.empty_way() if line_view != null else -1.0
+
+
+func _on_line_state(state: String, _target: Node3D, at: Vector3, cause: String) -> void:
+	if state == "dry_fire" and cause == "home":
+		return
 	if state == "smash_lands" and _was_hooked and line_view != null and line_view.cable.visible:
 		state = "let_go"
 	if state == "let_go" or state == "broke":
@@ -615,6 +629,9 @@ func _bind_skeletons() -> void:
 	_capture_rest(mount_skeleton, _mount_rest)
 	_capture_rest(drive_skeleton, _drive_rest)
 	_capture_rest(head_skeleton, _head_rest)
+	var size := size_of(head_node)
+	_head_width = maxf(HEAD_MIN_M, maxf(size.x, size.y))
+	_head_upright = size.y > size.x * 1.5
 
 
 static func _find_skeleton(root: Node, preferred: String) -> Skeleton3D:
@@ -861,8 +878,13 @@ func step(delta: float) -> void:
 		head_pos = _shown_tip(state.anchor)
 		line_active = true
 		_pose_head_world(head_pos, fairlead, state.get("anchor_normal", Vector3.ZERO) as Vector3)
-		if casting and head_node != null:
-			head_node.scale = Vector3.ONE * (1.0 + 1.65 * sin(PI * line_view.cast_progress))
+		if casting:
+			_swell_head(sin(PI * line_view.cast_progress))
+	elif _empty_way() >= 0.0:
+		head_pos = _shown_tip(fairlead)
+		line_active = true
+		_pose_head_world(head_pos, fairlead, Vector3.ZERO)
+		_swell_head(sin(PI * 0.5 * _empty_way()))
 	elif _dry_age >= 0.0:
 		var reach := DRY_DART_M * clampf(_dry_age / DRY_REACH_S, 0.0, 1.0)
 		var back := clampf((_dry_age - DRY_REACH_S) / maxf(0.01, DRY_TIME_S - DRY_REACH_S), 0.0, 1.0)
@@ -883,6 +905,9 @@ func step(delta: float) -> void:
 		if head_node != null and head_node.is_inside_tree():
 			head_node.global_transform = dock_xform
 
+	var built_in := CraftBall.worn_in(ctx)
+	rig_root.visible = not built_in
+	head_node.visible = line_active or not built_in
 	if _sockets != null:
 		var seated := hooked and not casting
 		_sockets.step(delta, state, player.grapple_range(), head_pos if seated else Vector3.INF, hooked and line_view != null and line_view.has_fixed_eye())
@@ -1004,6 +1029,32 @@ func _pose_head_world(head_pos: Vector3, fairlead: Vector3, normal: Vector3) -> 
 	head_node.global_transform = Transform3D(Basis.looking_at(forward, up), head_pos)
 
 
+# In flight the head grows, and far out as much as it takes to be seen at the rope's end. A hook that hangs down lies on
+# its side, or the rope would hide it. `share` is 0 at the ball.
+func _swell_head(share: float) -> void:
+	if head_node == null or not head_node.is_inside_tree():
+		return
+	var seen: float = HEAD_PX * line_view.metres_per_px(head_node.global_position) / _head_width
+	if _head_upright:
+		head_node.rotate_object_local(Vector3.FORWARD, PI * 0.5 * share)
+	head_node.scale = Vector3.ONE * (1.0 + maxf(HEAD_SWELL, seen - 1.0) * share)
+
+
+# How wide and how high the head is from behind, in metres.
+static func size_of(head: Node3D) -> Vector2:
+	var box := AABB()
+	for mesh: MeshInstance3D in head.find_children("*", "MeshInstance3D", true, false):
+		var pose := Transform3D.IDENTITY
+		var node: Node = mesh
+		while node != head:
+			if node is Node3D:
+				pose = node.transform * pose
+			node = node.get_parent()
+		var part := pose * mesh.get_aabb()
+		box = part if box.size == Vector3.ZERO else box.merge(part)
+	return Vector2(box.size.x, box.size.y)
+
+
 func _pose_line(from: Vector3, to: Vector3, show_line: bool, span_len: float) -> void:
 	if line_node == null or not line_node.is_inside_tree():
 		return
@@ -1037,8 +1088,9 @@ func _step_drive(delta: float, state: Dictionary, line_active: bool, fresh_hook:
 				target_omega = maxf(PAYOUT_BURST_OMEGA, delta_len / maxf(0.001, delta * DRIVE_RADIUS_M))
 			elif absf(delta_len) > 0.002:
 				target_omega = clampf(delta_len / maxf(0.001, delta * DRIVE_RADIUS_M), -28.0, 28.0)
-	elif _dry_age >= 0.0:
-		target_omega = PAYOUT_BURST_OMEGA if _dry_age <= DRY_REACH_S else RECOIL_OMEGA
+	elif _dry_age >= 0.0 or _empty_way() >= 0.0:
+		var out := _dry_age <= DRY_REACH_S if _empty_way() < 0.0 else _empty_way() < 1.0
+		target_omega = PAYOUT_BURST_OMEGA if out else RECOIL_OMEGA
 		_prev_length = span_len
 	elif _let_go_age >= 0.0 or _broke_age >= 0.0:
 		target_omega = RECOIL_OMEGA
@@ -1087,7 +1139,7 @@ func _step_actuators(state: Dictionary, line_active: bool, casting: bool) -> voi
 			summary["guide_m"] = guide_m
 			summary["toggle_deg"] = toggle_deg
 		"kest":
-			var in_flight := casting or _dry_age >= 0.0
+			var in_flight := casting or _dry_age >= 0.0 or _empty_way() >= 0.0
 			var fluke_deg := -50.0 if in_flight else 0.0
 			var trolley_m := 0.24 * skill_t if _skill_pulse_age >= 0.0 else (0.08 if hooked else 0.0)
 			_pose_bone_slide(mount_skeleton, _mount_rest, "trolley", Vector3(0.0, trolley_m, 0.0))

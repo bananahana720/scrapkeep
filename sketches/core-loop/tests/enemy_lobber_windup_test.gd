@@ -1,5 +1,6 @@
 extends SceneTree
 
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 const OwlSling := preload("res://src/combat/owl_sling.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -16,6 +17,8 @@ var _release_angles := []
 
 
 func _initialize() -> void:
+	# The pack rat and the owl still stand behind the "machines off" switch. This is their test.
+	MachineBody.enabled = false
 	_run.call_deferred()
 
 

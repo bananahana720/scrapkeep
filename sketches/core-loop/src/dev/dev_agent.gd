@@ -465,8 +465,6 @@ func _exec_sheet(step: String, words: Array[String], scripted: bool, shots: Arra
 	var reply: Variant = "!console cannot capture contact sheets"
 	if console.has_method("sheet_detailed"):
 		reply = await console.sheet_detailed(mode, sheet_name, scripted)
-	elif console.has_method("contact_sheet_mode"):
-		reply = await console.contact_sheet_mode(mode, sheet_name, scripted)
 	elif console.has_method("contact_sheet"):
 		var argc := _method_argc(console, "contact_sheet")
 		if argc >= 3:

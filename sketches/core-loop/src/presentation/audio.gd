@@ -5,6 +5,7 @@ const Activities := preload("res://src/world/activities.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Rows := preload("res://src/presentation/rows.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
+const Hunts := preload("res://src/build/hunts.gd")
 const Synth := preload("res://src/presentation/synth.gd")
 const FoleyAudio := preload("res://src/presentation/foley_audio.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
@@ -119,6 +120,8 @@ const HUM_DB := 0.0
 const THREAT_RELEASE := {"threat_lane": "threat_tear"}
 const REV_SOUND := "stop_rev"
 const LET_GO_SOUND := "anchor_clunk"
+const BLASTS := ["bomb_blast_1", "bomb_blast_2", "bomb_blast_3"]
+const BLOWS_TAKEN := ["blow_taken_1", "blow_taken_2"]
 const REV_SECONDS := SfxBank.REV_SECONDS
 const DANGER_SOUNDS := SfxBank.DANGER_SOUNDS
 const LANDING_FALLBACK_MS := 2000
@@ -249,6 +252,8 @@ var _weather_event_pool: Array[AudioStreamPlayer3D] = []
 var _weather_event_cursor := 0
 var _weather_bed_id := ""
 var _weather_base_bed := ""
+var _weather_share := 1.0
+var _weather_pitch := 1.0
 var _weather_bed_target := 0.0
 var _weather_bed_gain := 0.0
 var _weather_bake_tasks := {}
@@ -357,6 +362,7 @@ var _spin_replaced := false
 var radio_hold := ""
 var radio_pinned := false
 var radio_silenced := false
+var stillness := false
 var _radio_args := []
 var _radio_respin_due := false
 var radio_finale := false
@@ -1069,7 +1075,9 @@ func _live_sfx_voices() -> int:
 
 
 func _is_telegraph(kind: String, sound: String) -> bool:
-	return sound in DANGER_SOUNDS or EventKinds.THREAT_ROWS.has(kind)
+	# The caisson answer must carry across the bowl. Keep the music
+	# stinger that uses the same anvil on its ordinary mix.
+	return sound in DANGER_SOUNDS or EventKinds.THREAT_ROWS.has(kind) or (kind == "world_fact" and sound == "fleet_anvil")
 
 
 func _focus() -> void:
@@ -2099,16 +2107,18 @@ func _stage_theme(stage: int) -> int:
 	return MusicRows.stage_theme(stages.of(stage), stages)
 
 
-func _boss_track() -> String:
-	var track := "brindle"
+func _boss_row() -> Dictionary:
 	var stages = ctx.get("stages") if ctx != null else null
 	var run = ctx.get("run") if ctx != null else null
 	if stages == null or run == null:
-		return track
+		return {}
 	var world: int = stages.world_of(int(run.stage))
 	var flow = ctx.get("flow")
-	var row: Dictionary = flow.boss_row(world) if flow != null and flow.has_method("boss_row") else Worlds.boss_of(world)
-	track = str(row.get("music", "brindle"))
+	return flow.boss_row(world) if flow != null and flow.has_method("boss_row") else Worlds.boss_of(world)
+
+
+func _boss_track() -> String:
+	var track := str(_boss_row().get("music", "brindle"))
 	if not track in MusicEngine.BOSS_TRACKS:
 		_warn_music_once("boss_track_" + track, "music: boss track '%s' has no music yet; playing brindle" % track)
 		return "brindle"
@@ -2409,6 +2419,14 @@ func set_radio_silenced(on: bool) -> void:
 	if radio_silenced == on:
 		return
 	radio_silenced = on
+	_apply_volumes()
+
+
+# Holds music and room tone at nothing, whatever the radio plans, until it is let go.
+func set_stillness(on: bool) -> void:
+	if stillness == on:
+		return
+	stillness = on
 	_apply_volumes()
 
 
@@ -3093,7 +3111,7 @@ func distance_db(at: Vector3) -> float:
 # A mast of iron comes down flat: its body, and the ground under it.
 func _on_rail_fell(rail: Dictionary) -> void:
 	var middle: Vector3 = (rail["from"] + rail["to"]) * 0.5
-	play_at("rail_fell", middle, 3.0, 0.62, "SFX", "destructible_steel")
+	play_at("rail_fell", middle, 3.0, 0.62)
 	play_at("rail_fell", middle, 2.0, 0.7, "SFX", "drop_thud")
 
 
@@ -3575,7 +3593,8 @@ func _connect_all(events) -> void:
 			_story_until_ms = SimClock.display_msec() + STORY_HOLD_MS
 		play("rescue_completed")
 		_play_site_flip("cage:" + quest))
-	events.part_gained.connect(func(_part: String, _source: String): play("part_gained"))
+	events.part_gained.connect(_on_part_gained)
+	_listen_optional(events, "hunt_closed", func(_pair_id: String): play("hunt_closed"))
 	events.player_blow.connect(_on_player_blow)
 	events.player_hit.connect(_on_player_hit)
 	events.blow_glanced.connect(_on_blow_glanced)
@@ -3659,6 +3678,10 @@ func wire_optional() -> void:
 			_warden_charging = false
 		play("vent_erupted")
 		engine.set_reactor_pedal(false))
+	_listen_optional(events, "caisson_roof", func(at: Vector3):
+		play_at("world_fact", at, 0.0, 1.0, "SFX", "cave_in_rumble", 2))
+	_listen_optional(events, "caisson_knock", func(at: Vector3, speed: float):
+		play_at("world_fact", at, lerpf(-9.0, 4.0, clampf(speed / 35.0, 0.0, 1.0)), 1.0, "SFX", "fleet_anvil", 2))
 	_listen_optional(events, "rail_fell", _on_rail_fell)
 	_listen_optional(events, "hung_machine_ended", _on_hung_machine_ended)
 	_listen_optional(events, "world_fact", func(kind: String, at: Vector3):
@@ -3750,6 +3773,7 @@ func wire_optional() -> void:
 	else:
 		_listen_optional(events, "boss_phase_changed", _on_boss_phase, true)
 	_listen_optional(events, "boss_defeated", func(): _on_boss_defeated(), true)
+	_listen_optional(events, "quiet_scene", set_stillness)
 	_listen_optional(events, "boss_attack_telegraphed", _on_boss_telegraph)
 	_listen_optional(events, "attack_cued", _on_attack_cued)
 	_listen_optional(events, "fight_phase_changed", _on_fight_phase)
@@ -3783,6 +3807,8 @@ func wire_optional() -> void:
 			engine.parameters_attempt_armour(_armour_reading())
 			if ace != null:
 				ace.clear_release()
+				if ace.is_leaving():
+					ace.come_back(grid_unit(4))
 		if reason == "arena_retry" and sound_ready:
 			engine.cancel_pending()
 			engine.fill_into(engine.restart_boss(_boss_track()))
@@ -3803,6 +3829,8 @@ func wire_optional() -> void:
 			_character_wired[kind] = true
 			if kind == "vault_kicked":
 				events.connect(kind, _on_vault_kicked)
+			elif kind == "sticky_detonated":
+				events.connect(kind, _on_detonated)
 			elif kind in HORDE_GATED_ENEMY_KINDS:
 				events.connect(kind, _play_horde_gated.bind(kind).unbind(_argc(events, kind)))
 			else:
@@ -3817,6 +3845,23 @@ func _play_horde_gated(kind: String) -> void:
 static func motif_of(class_id: String) -> String:
 	var def: Resource = ClassDef.by_id(class_id)
 	return String(def.motif) if def != null else class_id
+
+
+
+
+# Never the same blast twice in a row.
+func _on_detonated(_at: Vector3, _crit: bool) -> void:
+	play("sticky_detonated", 0.0, 1.0, "SFX", _next_take(BLASTS))
+
+
+var _takes := {}
+
+
+# The next take of a sound that has several, so that none comes twice in a row.
+func _next_take(takes: Array) -> String:
+	var i := int(_takes.get(takes[0], -1)) + 1
+	_takes[takes[0]] = i
+	return takes[i % takes.size()]
 
 
 func _on_vault_kicked(_at: Vector3, speed: float) -> void:
@@ -3922,7 +3967,8 @@ func _on_line_state(state: String, _target: Node3D, _at: Vector3, cause: String)
 		return
 	match state:
 		"locked":
-			if not _gate("lock_tick", LOCK_TICK_GAP):
+			var flow = ctx.get("flow") if ctx != null else null
+			if flow != null and flow.has_method("plays_out") and flow.plays_out() or not _gate("lock_tick", LOCK_TICK_GAP):
 				return
 		"dry_fire":
 			if not _gate("dry_tick", DRY_TICK_GAP):
@@ -4315,6 +4361,9 @@ func _on_flow_changed(state: String) -> void:
 		title_theme("A")
 		set_weather("")
 	_flow_state = state
+	if state != "boss":
+		# A silent scene ends with the fight it belongs to, however the player left it.
+		set_stillness(false)
 	if engine != null:
 		engine.landmark_hum_held = state in ["boss", "victory"]
 	if state != "title" and radio_hold == "":
@@ -4350,6 +4399,7 @@ func set_weather(sound_id: String) -> void:
 	if sound_id == _weather_bed_id:
 		return
 	_weather_bed_id = sound_id
+	shape_weather(1.0, 1.0)
 	_weather_last_variant = -1
 	if sound_id == "" or not WeatherAudio.has_bed(sound_id) or not is_inside_tree():
 		_weather_pending_bed = ""
@@ -4423,6 +4473,12 @@ func _settle_weather_bakes() -> void:
 	_weather_bake_tasks.clear()
 
 
+# How much of the bed is heard, and at what pitch, until the next bed.
+func shape_weather(share: float, pitch: float) -> void:
+	_weather_share = share
+	_weather_pitch = pitch
+
+
 func clear_weather() -> void:
 	set_weather(_weather_base_bed)
 
@@ -4471,7 +4527,8 @@ func _tend_weather(delta: float) -> void:
 	if _weather_bed_player != null:
 		var bed_rate := delta / (WeatherAudio.FADE_IN_S if _weather_bed_target > _weather_bed_gain else WeatherAudio.FADE_OUT_S)
 		_weather_bed_gain = move_toward(_weather_bed_gain, _weather_bed_target, maxf(bed_rate, 0.0))
-		_weather_bed_player.volume_db = linear_to_db(maxf(_weather_bed_gain, 0.0001))
+		_weather_bed_player.volume_db = linear_to_db(maxf(_weather_bed_gain * _weather_share, 0.0001))
+		_weather_bed_player.pitch_scale = _weather_pitch
 		if _weather_bed_gain <= 0.0002 and _weather_bed_target <= 0.0 and _weather_bed_player.playing:
 			_weather_bed_player.stop()
 	if _weather_bed_id != "" and _weather_pending_bed == "" and _weather_event_timer > 0.0:
@@ -4613,12 +4670,12 @@ const BESIDE_M := 5.0
 var _blow_from := Vector3.INF
 
 
-# A marked blow cracks on top of whatever the hit sounds like.
+# A marked blow is felt in the shell under whatever the hit sounds like: dull and close, never the crack of our own.
 func _on_player_blow(blow: Dictionary) -> void:
 	# One the armour took whole has no side to show, but it is still heard from somewhere.
 	_blow_from = blow["side"] if blow["side"].is_finite() else blow["from"]
 	if blow["marked"]:
-		_side_play("slammed", 0.0, Harmony.ratio(-5.0), "SFX", "smash_crack")
+		_side_play("player_blow", 0.0, 1.0, "SFX", _next_take(BLOWS_TAKEN))
 
 
 # Where to put a sound so that it comes from the side of `from`, close by and whole: beside the
@@ -4655,7 +4712,7 @@ func wrong_way(at: Vector3, speed_mps: float) -> bool:
 
 func _on_blow_glanced(from: Vector3) -> void:
 	_blow_from = from
-	_side_play("armor_deflect", 0.0, 1.0, "SFX", "armor_deflect")
+	_side_play("blow_glanced")
 
 
 func _on_player_hit(amount: float, _source: String) -> void:
@@ -4701,7 +4758,7 @@ func _on_armor_hit(removed: float, _spill: int, _source: String) -> void:
 
 
 func _on_wear_patch(_at: Vector3) -> void:
-	play("wear_sputter")
+	play("wear_patch", 0.0, 1.0, "SFX", "wear_sputter")
 
 
 func _on_spill_recovered(value: int) -> void:
@@ -5085,6 +5142,9 @@ func _run_modifiers() -> Array:
 
 
 func _boss_entry(music: String) -> String:
+	var own := String(_boss_row().get("pack", ""))
+	if own != "" and pack_available.call(own):
+		return own
 	return TuneMoments.remixed(music, PhaseMusic.entry_track(music, pack_available), _remixes, tune_available)
 
 
@@ -5261,7 +5321,7 @@ func _on_boss_defeated() -> void:
 	_boss_arena_track = ""
 	_boss_phase = 1
 	_phase_music_done = 0
-	if _played_off:
+	if _played_off or bool(_boss_row().get("quiet_end", false)):
 		_played_off = false
 		return
 	on_beat("boss_defeated", 0.0, true)
@@ -5410,8 +5470,10 @@ func book(kind: String, sound: String, at: int, db := 0.0) -> void:
 	_log_cue([kind, sound, "grid", at, 1.0])
 
 
+# Takes back every booking of this sound. One that is heard already fades out.
 func unbook(sound: String) -> void:
-	engine.cancel_stinger(sound)
+	if engine != null:
+		engine.cancel_stinger(sound)
 
 
 func dip(amount: float, hold_s: float) -> void:
@@ -5970,14 +6032,15 @@ var _played_off := false
 
 
 # The band leaves a bar at a time: the drums, then the bass, then the rest over two bars. Nothing is cut short.
-func band_walks_out() -> void:
+# `leaves` is who goes first, second and last.
+func band_walks_out(leaves: Array[String] = ["drums", "bass", "other"]) -> void:
 	if not ace_playing():
 		return
 	var bar := _bar_len()
 	var at := engine.next_bar()
-	ace.trim_at(at, {"drums": 0.0}, bar / 8)
-	ace.trim_at(at + bar, {"drums": 0.0, "bass": 0.0}, bar / 2)
-	ace.trim_at(at + 2 * bar, {"drums": 0.0, "bass": 0.0, "other": 0.0}, 2 * bar)
+	ace.leave_at(at, {leaves[0]: 0.0}, bar / 8)
+	ace.leave_at(at + bar, {leaves[0]: 0.0, leaves[1]: 0.0}, bar / 2)
+	ace.leave_at(at + 2 * bar, {leaves[0]: 0.0, leaves[1]: 0.0, leaves[2]: 0.0}, 2 * bar)
 	_log_cue(["boss_phase_music", "walks_out", "bar", at, 1.0])
 
 
@@ -5992,9 +6055,9 @@ func band_plays_off() -> Array[float]:
 	var at := engine.next_bar() - 2 * half
 	while at < maxi(heard + roundi(PLAY_OFF_LEAD_S * Harmony.RATE), engine.clock + grid_unit(1)):
 		at += half
-	ace.invalidate_trims(grid_unit(4))
+	ace.come_back(grid_unit(4))
 	for left: Dictionary in PLAY_OFF:
-		ace.trim_at(at, left, grid_unit(2))
+		ace.leave_at(at, left, grid_unit(2))
 		stops.append(float(at - heard) / Harmony.RATE)
 		at += half
 	_played_off = true
@@ -6393,7 +6456,15 @@ func _on_core(_source: String, _at: Vector3, count: int) -> void:
 	engine.set_overcharge(count)
 
 
-func _on_synergy(_id: String, _category: String, first_time: bool) -> void:
+# The half that closes a hunted pair is heard once: when it locks.
+func _on_part_gained(part_id: String, _source: String) -> void:
+	if ctx.get("run") == null or not Hunts.closes(part_id, ctx.run.parts):
+		play("part_gained")
+
+
+func _on_synergy(id: String, _category: String, first_time: bool) -> void:
+	if Hunts.has(id):
+		return
 	on_beat("synergy_discovered", 0.0 if first_time else -6.0)
 
 
@@ -6673,7 +6744,7 @@ func _apply_volumes() -> void:
 			continue
 		var level := float(volumes.get(bus, volumes["SFX"]))
 		AudioServer.set_bus_volume_linear(index, level * db_to_linear(BUSES[bus] + float(mix_db.get(bus, 0.0))))
-		AudioServer.set_bus_mute(index, muted or (radio_silenced and bus == "Music"))
+		AudioServer.set_bus_mute(index, muted or (radio_silenced and bus == "Music") or (stillness and bus in ["Music", "Ambient"]))
 
 
 func set_muted(on: bool) -> void:
@@ -7041,13 +7112,13 @@ func deck_style() -> String:
 
 
 func _tend_deck() -> void:
-	var allow := ace_playing() and not ace.flat and _handover_at < 0 and bool(MusicArbiter.resolve(_arbiter_state())["allow_dj"])
+	var allow := ace_playing() and not ace.is_leaving() and not ace.flat and _handover_at < 0 and bool(MusicArbiter.resolve(_arbiter_state())["allow_dj"])
 	deck_moves.tend(ace, {"style": deck_style(), "allow": allow, "posture": _warden_posture, "staggered": _warden_staggered})
 
 
 func _tend_set() -> void:
 	_tend_deck()
-	if not ace_playing() or not ace.mode in ["level", "warden", "piece"] or ace.section == "" or not set_director_on():
+	if not ace_playing() or ace.is_leaving() or not ace.mode in ["level", "warden", "piece"] or ace.section == "" or not set_director_on():
 		_drop_set_answer()
 		if _set_bar_at >= 0:
 			_set_bar_at = -1

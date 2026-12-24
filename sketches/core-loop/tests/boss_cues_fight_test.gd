@@ -1,15 +1,14 @@
 extends SceneTree
 
-# PLANT --plant-dry-burrow -> [the first burrow winds the jaws and recoils on impact]
-# PLANT --plant-closed-claws -> [stagger opens the cutters and marks the exposed socket]
-# PLANT --plant-late-fracture -> [the deck cracks with the drop and the next deck arrives intact]
+# PLANT --plant-dry-bite -> [the first bite fills its mark, strikes when it is full and clears the floor]
+# PLANT --plant-closed-jaws -> [a leaf that can go opens its jaws and lights its ring]
+# PLANT --plant-cracked-below -> [the broken deck goes and the next one arrives whole]
 # PLANT --plant-stuck-debris -> [only the removed deck sheds plates and reduced motion hides them]
 # PLANT --plant-stuck-halo -> [the Mind draws its halo up and snaps it down on the live lane]
 # PLANT --plant-muted-slam -> [the miniboss draws in its slam and shows the weak window on landing]
 # PLANT --plant-close-works -> [the hanging machinery clears the full boss camera arm]
 # PLANT --plant-dark-hive -> [the Warden lights only its own enamel when stagger opens]
 # PLANT --plant-still-dial -> [the Foreman winds the dial at lens height and releases it on impact]
-# PLANT --plant-cracked-below -> [a lower deck stays intact throughout the warning above it]
 # PLANT --plant-orbiting-clock -> [the Foreman dial stays on the mast as the active socket moves]
 
 const Game := preload("res://src/game.gd")
@@ -119,73 +118,53 @@ func _camera_clearance(mod) -> void:
 		is_finite(nearest) and nearest > required, "nearest %.2f m, need >%.2f m" % [nearest, required])
 
 
+# The floor is the boss here: its drum, its marks and its leaves say what is coming.
 func _waking(mod) -> void:
-	var w = mod.warden
-	var cutters := w.get_node("WakingKit/WakingMantle/Cutters") as MultiMeshInstance3D
-	var skin := cutters.material_override as ShaderMaterial
-	var socket := w.get_node("CoreDischarge") as MultiMeshInstance3D
-	var light := socket.material_override as ShaderMaterial
-	var top: Node = mod.floor_bodies()[1]
-	var plate := top.get_node("PadDeckMesh").material_override as ShaderMaterial
-	var below := mod.floor_bodies()[2].get_node("PadDeckMesh").material_override as ShaderMaterial
+	var f = mod.floors
 	var pieces := mod.get_node("ArenaWakingDress/ShaftVents/FallingPlates") as MeshInstance3D
 	var original_y: float = mod.ground_height_at(mod.arena_center())
-	var socket_moves := false
-	var wound := false
-	var struck := false
-	for i in 8 * Engine.physics_ticks_per_second:
-		await physics_frame
-		if socket.visible and light.get_shader_parameter("beat") == Discharge.Beat.WIND:
-			socket_moves = socket.global_position.is_equal_approx(w.family_point_at())
-		if mod.attacks.is_empty() or mod.attacks.front().hazards.is_empty():
-			continue
-		var h = mod.attacks.front().hazards.front()
-		if T.plant_active("--plant-dry-burrow"):
-			skin.set_shader_parameter("stroke", Vector4.ZERO)
-		var stroke: Vector4 = skin.get_shader_parameter("stroke")
-		if not h.is_live():
-			var aim = mod.attack_motion()
-			var locked: bool = aim.family == "burrow" and aim.target.is_equal_approx(h.centre + h.heading * h.length)
-			wound = wound or (locked and stroke.x > 0.7 and h.warn_fraction() > 0.7)
-		elif h.live_fraction() < 0.2:
-			var pressure: Vector4 = plate.get_shader_parameter("pressure")
-			struck = h.has_node("AttackRupture") and stroke.y > 0.7 and pressure.y > 0.7
-			break
-	_t.check("the first burrow winds the jaws and recoils on impact", wound and struck and socket_moves)
-	w.apply_posture_hit({"gain": 100.0})
-	for i in ceili(0.36 * Engine.physics_ticks_per_second):
-		await physics_frame
-	if T.plant_active("--plant-closed-claws"):
-		skin.set_shader_parameter("stroke", Vector4.ZERO)
-	var spread: Vector4 = skin.get_shader_parameter("stroke")
-	_t.check("stagger opens the cutters and marks the exposed socket",
-		w.staggered() and spread.z > 0.95 and socket.visible and light.get_shader_parameter("beat") == Discharge.Beat.OPEN)
-	w.apply_posture_hit({"shatter": true, "take": 1, "dealt": 1.0})
-	var opening := false
-	var cracked := false
-	var released := false
 	var intact := not pieces.visible
-	var lower_intact := true
+	var leaf := f.sector(f.hump) as int
+	var row: Dictionary = mod.find_children("*", "Node3D", true, false).filter(func(n): return "leaves" in n)[0].leaves[1][leaf]
+	var plain: Material = row.ring.material_override
+	var wound := false
+	var full := false
+	var gone := false
+	# The first attack waits until the player has met it, nine seconds at the most.
+	for i in 14 * Engine.physics_ticks_per_second:
+		var was: float = f.bite_left
+		await physics_frame
+		var mark = mod.blow()
+		if mark != null and f.bite_left > 0.0:
+			wound = wound or (mark.warn_fraction() > 0.7 and mark.centre.distance_to(mod.arena_center() + f.hump) < 30.0)
+		if was > 0.0 and f.bite_left <= 0.0:
+			full = mark != null and mark.warn_fraction() >= 1.0 and mark.is_live() and f.bite_rise > 0.9
+			if T.plant_active("--plant-dry-bite"):
+				full = false
+			for tick in ceili(0.2 * Engine.physics_ticks_per_second):
+				await physics_frame
+			gone = mod.blow() == null
+			break
+	_t.check("the first bite fills its mark, strikes when it is full and clears the floor", wound and full and gone)
+	f.leaves[leaf] = f.CRACK
+	f.hump = f.target(leaf)
+	await physics_frame
+	await physics_frame
+	if T.plant_active("--plant-closed-jaws"):
+		row.jaws.hide()
+	_t.check("a leaf that can go opens its jaws and lights its ring", f.ready(leaf) and row.jaws.visible and row.ring.material_override != plain)
+	var at: Vector3 = mod.arena_center() + f.target(leaf)
+	at.y = original_y
+	mod.ctx.player.reset_to(at + Vector3.UP, Vector3.ZERO)
+	mod.ctx.events.slammed.emit(at, 1.0, 1.0)
 	for i in 3 * Engine.physics_ticks_per_second:
 		await physics_frame
-		if T.plant_active("--plant-late-fracture"):
-			plate.set_shader_parameter("pressure", Vector4.ZERO)
-		var deck: Vector4 = plate.get_shader_parameter("pressure")
-		if mod.dropping_floor() == 1:
-			intact = intact and not pieces.visible
-			if T.plant_active("--plant-cracked-below"):
-				below.set_shader_parameter("pressure", deck)
-			lower_intact = lower_intact and below.get_shader_parameter("pressure").z == 0.0
-			var synced := is_equal_approx(deck.z, mod.floor_warning_fraction())
-			if deck.z < 0.2:
-				opening = opening or (synced and socket.visible and light.get_shader_parameter("beat") == Discharge.Beat.BREAK)
-			if deck.z > 0.8:
-				cracked = cracked or synced
-		elif not mod.floor_bodies().has(1):
-			released = below.get_shader_parameter("pressure").z == 0.0 and mod.phase == 2
+		if mod.phase == 2:
 			break
-	_t.check("the deck cracks with the drop and the next deck arrives intact", opening and cracked and released)
-	_t.check("a lower deck stays intact throughout the warning above it", lower_intact)
+	if T.plant_active("--plant-cracked-below"):
+		f.leaves[0] = f.CRACK
+	_t.check("the broken deck goes and the next one arrives whole",
+		not mod.floor_bodies().has(1) and mod.floor_bodies().has(2) and f.leaves.all(func(state): return state == f.WHOLE))
 	var falling := pieces.visible and is_equal_approx(pieces.global_position.y, original_y)
 	var calm := MotionPrefs.reduced_motion
 	MotionPrefs.reduced_motion = true
@@ -208,7 +187,8 @@ func _mind(mod) -> void:
 	var centered := true
 	var rose := false
 	var struck := false
-	for i in 8 * Engine.physics_ticks_per_second:
+	# The first attack waits until the player has met it, nine seconds at the most.
+	for i in 16 * Engine.physics_ticks_per_second:
 		await physics_frame
 		if mod.attacks.is_empty() or mod.attacks.front().hazards.is_empty():
 			continue

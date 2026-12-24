@@ -6,6 +6,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Roster := preload("res://src/combat/roster.gd")
+const ShellBreak := preload("res://src/presentation/shell_break.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const WindupPoses := preload("res://src/presentation/windup_poses.gd")
@@ -197,13 +198,17 @@ func _death(kind: String, index: int, label: String) -> void:
 	var died_frame := [-1]
 	enemy.died.connect(func(_at: Vector3, _scrap: int): died_frame[0] = Engine.get_physics_frames())
 	var before := _scatter_of(parent).size()
+	# A crew machine breaks into its own parts, not into the row's kit.
+	var own: int = mini(EnemyMotion.MACHINE_PIECES, enemy.machine.parts().size()) if enemy.machine != null else 0
 	var kill_frame := Engine.get_physics_frames()
 	enemy.take_damage(enemy.hp + 1.0)
 	_t.check(label + " died tick", died_frame[0] == kill_frame and enemy.is_queued_for_deletion(), "died on frame %d, killed on %d; queued for deletion" % [died_frame[0], kill_frame])
 	var made := _scatter_of(parent)
 	var death: Dictionary = WindupRows.ROWS[kind].death
 	var scatter: Node = made[made.size() - 1] if made.size() > before else null
-	_t.check(label + " pieces " + kind, scatter != null and scatter.get_child_count() == int(death.parts), "%d pieces, row %d" % [0 if scatter == null else scatter.get_child_count(), death.parts])
+	var row := int(death.parts) + (ShellBreak.rolls(death.shell).size() if scatter != null and scatter.ground.is_valid() else 0)
+	row = own if own > 0 else row
+	_t.check(label + " pieces " + kind, scatter != null and scatter.get_child_count() == row, "%d pieces, row %d" % [0 if scatter == null else scatter.get_child_count(), row])
 	if scatter == null:
 		return
 	var ref: WeakRef = weakref(scatter)

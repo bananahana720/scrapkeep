@@ -23,6 +23,12 @@ const T := preload("res://tests/support/t.gd")
 # 4. With a slag ring live, a move that would roll the ball across it (the ram's run-up out from the
 #    hull, its charge back in) is held inside the ball's free band, and a ball whose speed would carry
 #    it onto the ring brakes. A ball already on the ring steers off it as asked.
+# 5. On its way to a hanging load the bot leaves a crane's lane it has had time to read, though the load
+#    hangs over that lane, and goes for the load again when the lane is gone.
+#    PLANT --plant-blind-pilot -> [the bot leaves the crane's lane once it has read it]
+#    It sees no more than its picture shows: a lane behind the camera is not left until the view turns to it,
+#    and its time to react starts then.
+#    PLANT --plant-eyes-behind -> [a lane out of the picture is not left]
 #
 # Evidence limit: 2 to 4 step the driver's own functions against a fake boss and a ball that does not
 # move; they show what the bot perceives and where it steers, not that it gets out in time. The fight
@@ -42,6 +48,10 @@ class FakeState:
 class FakeKit:
 	var hooked := false
 	var mounted := false
+	var aim := {}
+
+	func on(_id: String) -> bool:
+		return false
 
 
 class FakePlayer:
@@ -60,6 +70,8 @@ class FakePlayer:
 
 
 class FakeFlow:
+	var warden: Node3D = null
+
 	func state_name() -> String:
 		return "boss"
 
@@ -73,6 +85,11 @@ class FakeGame extends Node:
 	var player := FakePlayer.new()
 	var flow := FakeFlow.new()
 	var ctx := FakeCtx.new()
+	var camera = null
+
+
+class FakeView:
+	var cam: Camera3D
 
 
 class FakeArena extends Node3D:
@@ -112,6 +129,9 @@ class FakeWorks:
 	func nearest(_ball: Vector3, _phase: int) -> Node3D:
 		return vent
 
+	func returning() -> bool:
+		return false
+
 
 class FakeBoss:
 	var works := FakeWorks.new()
@@ -144,6 +164,7 @@ class Probe extends BotDriver:
 	var steered := Vector3.INF
 	var evaded := true
 	var rams := 0
+	var driven := Vector3.INF
 
 	func _init(game_ref) -> void:
 		super(game_ref, "skipper", 1)
@@ -153,8 +174,21 @@ class Probe extends BotDriver:
 		steered = steer
 		evaded = evade
 
-	func _drive(_point: Vector3, _aim, _delta: float, _cornering := false) -> void:
+	func _drive(point: Vector3, _aim, _delta: float, _cornering := false) -> void:
 		rams += 1
+		driven = point
+
+	func _threats() -> Array:
+		return [] if T.plant_active("--plant-blind-pilot") else super()
+
+	func play() -> void:
+		_fight_boss(DT)
+
+	func look_again() -> void:
+		_framed = {}
+
+	func _in_picture(h) -> bool:
+		return T.plant_active("--plant-eyes-behind") or super(h)
 
 	func _count(_key: String, _by: float = 1.0) -> void:
 		pass
@@ -209,6 +243,8 @@ func _start() -> void:
 	_check_cued_ring()
 	_check_pickups()
 	_check_band()
+	await process_frame
+	await _check_crane_lane()
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)
@@ -276,6 +312,70 @@ func _stage_clash() -> Dictionary:
 		Requisition.HULL.y + 0.5, 1.4, 70.0 / BossRules.CHARGE_SPEED + 0.2)
 	fake._charge = {"state": "brace", "hazard": h, "travelled": 0.0}
 	return {"boss": fake, "lane": h, "ball": from + Vector3.FORWARD * 40.0}
+
+
+# --- 5. the crane's lane on the way to a load --------------------------------------------
+
+func _check_crane_lane() -> void:
+	var game := FakeGame.new()
+	var boss := FakeBoss.new()
+	boss.phase = 1
+	boss.arena = FakeArena.new()
+	boss.ship.hull = FakeHull.new()
+	boss.works.vent = Node3D.new()
+	for node: Node3D in [boss.arena, boss.ship.hull, boss.works.vent]:
+		root.add_child(node)
+	boss.ship.hull.global_position = Vector3(0.0, 0.0, -25.0)
+	boss.works.vent.global_position = Vector3(16.0, 0.0, 0.0)
+	game.ctx.boss = boss
+	game.player.at = Vector3(12.0, 0.0, 0.0)
+	var bot := Probe.new(game)
+	bot.play()
+	_t.check("no lane: the bot goes for the load", bot.driven.distance_to(boss.works.vent.global_position) < 0.1, "%s" % bot.driven)
+	var h := Hazard.new()
+	h.commit_sector("crane_0", Hazard.Threat.Type.WAVE, Vector3.ZERO, BossRules.CRANE_BAND, -0.7, 0.7, BossRules.CRANE_REACH,
+		BossRules.CRANE_WARN, BossRules.CRANE_SWEEP)
+	root.add_child(h)
+	boss.hazards = [h]
+	var left := -1
+	for i in 60:
+		bot.ticks += 1
+		bot.play()
+		if left < 0 and not h.contains(bot.driven):
+			left = i
+	var wait := ceili(0.25 * Engine.physics_ticks_per_second)
+	_t.check("the bot leaves the crane's lane once it has read it", left >= wait - 1 and left <= wait + 2 and not h.contains(bot.driven),
+		"after %d ticks, reaction %d, to %s" % [left, wait, bot.driven])
+	boss.hazards = []
+	bot.ticks += 1
+	bot.play()
+	_t.check("the lane gone: the bot goes for the load again", bot.driven.distance_to(boss.works.vent.global_position) < 0.1, "%s" % bot.driven)
+	var view := FakeView.new()
+	view.cam = Camera3D.new()
+	root.add_child(view.cam)
+	view.cam.look_at_from_position(Vector3(26.0, 8.0, 0.0), Vector3(60.0, 0.0, 0.0))
+	view.cam.make_current()
+	await process_frame
+	game.camera = view
+	bot.look_again()
+	boss.hazards = [h]
+	left = -1
+	for i in 60:
+		bot.ticks += 1
+		bot.play()
+		if left < 0 and not h.contains(bot.driven):
+			left = i
+	_t.check("a lane out of the picture is not left", left < 0, "left after %d ticks" % left)
+	view.cam.look_at_from_position(Vector3(30.0, 8.0, 0.0), Vector3.ZERO)
+	await process_frame
+	for i in 60:
+		bot.ticks += 1
+		bot.play()
+		if left < 0 and not h.contains(bot.driven):
+			left = i
+	_t.check("and is left a reaction after the view turns to it", left >= wait - 1 and left <= wait + 2, "after %d ticks, reaction %d" % [left, wait])
+	for node: Node in [view.cam, h, boss.arena, boss.ship.hull, boss.works.vent, game]:
+		node.free()
 
 
 # --- 2. the cued close vent ring ---------------------------------------------------------

@@ -1,5 +1,6 @@
 extends RefCounted
 
+const WornPaint := preload("res://src/core/worn_paint.gd")
 const Palette := preload("res://src/core/palette.gd")
 
 # Inside the chase arm, dissolve foreground armour before it fills the lens.
@@ -19,6 +20,8 @@ static var _rigs: Dictionary = {}
 static var _sockets: Dictionary = {}
 static var _warned: Dictionary = {}
 static var _meshes: Dictionary = {}
+static var _opened: Dictionary = {}
+static var _opened_shaders: Dictionary = {}
 static var _archetype_mats: Dictionary = {}
 static var _shared_painted: Dictionary = {}
 static var _shared_charcoal: StandardMaterial3D
@@ -34,10 +37,14 @@ global uniform vec4 horde_sight_ball;
 global uniform bool horde_clear_effects;
 uniform bool loose_scrap = false;
 uniform float surface_opacity = 1.0;
+// How much stays of a machine that goes near the lens, and of its outline while it is about to strike.
+instance uniform vec2 near_kept : instance_index(8) = vec2(1.0, 0.0);
 varying flat vec3 ball_view;"""
 const SIGHT_VERTEX := "ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;"
 const SIGHT_FRAGMENT := """float view_dist = length(VERTEX);
-	float coverage = smoothstep(lens_fade.x, lens_fade.y, view_dist) * surface_opacity;
+	// A clear line, not a haze: a dot is on the outline or it is not.
+	float near_edge = near_kept.y * step(0.62, 1.0 - abs(dot(normalize(NORMAL), VIEW)));
+	float coverage = max(smoothstep(lens_fade.x, lens_fade.y, view_dist) * near_kept.x, near_edge) * surface_opacity;
 	// Armour opens in front. Flying scrap also shows through the cage from behind.
 	bool occludes = loose_scrap ? horde_clear_effects : VERTEX.z > ball_view.z;
 	if (horde_sight_ball.w > 0.0 && occludes) {
@@ -46,7 +53,8 @@ const SIGHT_FRAGMENT := """float view_dist = length(VERTEX);
 		float radius_sq = horde_sight_ball.w * horde_sight_ball.w;
 		coverage = min(coverage, smoothstep(radius_sq, 2.25 * radius_sq, dot(across, across)));
 	}
-	if (coverage < 1.0) {
+	// The light sees it whole: its shadow says that something stands there.
+	if (coverage < 1.0 && !IN_SHADOW_PASS) {
 		// A fixed screen-door pattern keeps the hull in the opaque pass.
 		float threshold = fract(52.982 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
 		if (coverage <= threshold) {
@@ -60,10 +68,15 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 uniform vec4 base_albedo : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 uniform bool use_vertex_color = false;
 uniform vec3 surface_glow = vec3(0.0);
+uniform bool use_glow_mask = false;
+uniform float glow_mask_adds = 0.0;
+uniform sampler2D glow_mask : source_color, hint_default_white, filter_nearest;
 uniform bool mask_reaction = false;
 %s
 uniform bool use_painted_tex = true;
 uniform bool use_uv_atlas = false;
+uniform bool use_own_uv = false;
+uniform vec4 own_uv = vec4(1.0, 1.0, 0.0, 0.0);
 uniform bool use_finish_rows = false;
 uniform sampler2D finish_rows : hint_default_white, filter_nearest;
 uniform sampler2D painted_tex : source_color, filter_linear_mipmap_anisotropic;
@@ -80,6 +93,12 @@ uniform float ink_fade_to = 70.0;
 instance uniform vec4 inst_flash_albedo = vec4(1.0, 1.0, 0.85, 0.0);
 instance uniform vec4 inst_emit_color = vec4(0.0, 0.0, 0.0, 0.0);
 instance uniform float inst_emit_energy = 0.0;
+// 0 is the paint as issued. Towards 1 it flakes off in patches down to worn steel,
+// from the blow outwards and never more than about half of it.
+instance uniform float inst_bare = 0.0;
+// Where the blow landed, in the space of the mesh, and how far the flaking goes.
+instance uniform vec4 inst_blow = vec4(0.0, 0.0, 0.0, 1.0);
+instance uniform float inst_dim = 0.0;
 
 varying vec3 v_local_pos;
 varying vec3 v_local_nrm;
@@ -106,30 +125,52 @@ void fragment() {
 		if (use_finish_rows) {
 			finish = texture(finish_rows, UV).gb;
 		}
-		if (use_painted_tex) {
+		if (use_own_uv) {
+			col *= texture(painted_tex, UV * own_uv.xy + own_uv.zw).rgb;
+		} else if (use_painted_tex) {
 			vec3 w = abs(v_local_nrm);
 			w = w / max(w.x + w.y + w.z, 0.0001);
 			vec3 p = v_local_pos * tex_scale;
-			float sx = texture(painted_tex, p.yz).r;
-			float sy = texture(painted_tex, p.xz).r;
-			float sz = texture(painted_tex, p.xy).r;
+			vec3 sx = texture(painted_tex, p.yz).rgb;
+			vec3 sy = texture(painted_tex, p.xz).rgb;
+			vec3 sz = texture(painted_tex, p.xy).rgb;
 			col *= (sx * w.x + sy * w.y + sz * w.z);
 		}
+	}
+	float gone = 0.0;
+	if (inst_bare > 0.0) {
+		vec3 q = v_local_pos * 4.4;
+		q += 0.6 * sin(q.yzx * 2.7);
+		float flake = 0.5 + 0.2 * (sin(q.x * 1.7 + 2.0 * sin(q.y * 1.3)) + sin(q.z * 2.1 + 2.0 * sin(q.x * 1.1 + q.y)))
+			+ 0.1 * sin(q.x * 7.3 + q.z * 5.1) * sin(q.y * 6.7 - q.z * 4.3);
+		float away = min(1.0, distance(v_local_pos, inst_blow.xyz) / inst_blow.w);
+		float loose = mix(0.68, 0.30, away) * smoothstep(0.0, 0.5, inst_bare * 2.0 - away * 1.5);
+		gone = smoothstep(-0.015, 0.015, loose - flake);
+		// Always darker than the paint around it. What is nearly black keeps its paint.
+		float light = dot(col, vec3(0.30, 0.59, 0.11));
+		gone *= smoothstep(0.03, 0.045, light);
+		col = mix(col, clamp(light * 0.5, 0.024, 0.15) * vec3(1.32, 0.93, 0.68), gone);
 	}
 	float reaction = mask_reaction ? COLOR.a : 1.0;
 	col = mix(col, inst_flash_albedo.rgb, clamp(inst_flash_albedo.a, 0.0, 1.0) * reaction);
 	if (single_pass_outline) {
 		float dist_fade = 1.0 - smoothstep(ink_fade_from, ink_fade_to, view_dist);
 		float ndv = clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0);
-		float contour = smoothstep(0.45, 0.78, pow(1.0 - ndv, ink_rim_power)) * dist_fade;
+		float contour = smoothstep(0.45, 0.78, pow(1.0 - ndv, ink_rim_power)) * dist_fade * (1.0 - 0.8 * gone);
 		col = mix(col, ink_color.rgb, contour * 0.92);
 	}
 	ALBEDO = col;
 	// Only the visor warns. A strike also catches the dimly reflective armour.
 	float light_mask = inst_flash_albedo.a > 0.0 ? reaction : step(0.5, reaction);
-	EMISSION = surface_glow + inst_emit_color.rgb * (inst_emit_energy * light_mask);
+	vec3 glow = surface_glow;
+	if (use_glow_mask) {
+		vec3 lit = texture(glow_mask, UV).rgb;
+		glow = glow_mask_adds > 0.0 ? glow + lit * glow_mask_adds : glow * lit;
+	}
+	EMISSION = (glow + inst_emit_color.rgb * (inst_emit_energy * light_mask)) * (1.0 - inst_dim);
 	ROUGHNESS = mat_roughness * finish.x;
-	METALLIC = mat_metallic * finish.y;
+	// Old dull metal takes light from the sky, so a wreck never turns into a black lump.
+	METALLIC = mat_metallic * finish.y * (1.0 - 0.85 * gone);
 	SPECULAR = mat_specular;
 }
 """
@@ -148,6 +189,8 @@ static func reset_for_tests() -> void:
 	_sockets.clear()
 	_warned.clear()
 	_meshes.clear()
+	_opened.clear()
+	_opened_shaders.clear()
 	_archetype_mats.clear()
 	_shared_painted.clear()
 	_shared_charcoal = null
@@ -219,7 +262,35 @@ static func _archetype_shader() -> Shader:
 
 
 static func uses_sightline(shader: Shader) -> bool:
-	return shader != null and shader == _archetype_shader_base
+	return shader != null and (shader == _archetype_shader_base or shader == WornPaint.SHADER)
+
+
+# A second pass, such as an ink line or a worn edge, for a body that is open round the ball.
+# It draws the same everywhere but in the hole.
+static func opened_pass(own: Material) -> Material:
+	var pass_paint := own as ShaderMaterial
+	if pass_paint == null or pass_paint.shader == null:
+		return null
+	var key := pass_paint.get_instance_id()
+	if _opened.has(key) and _opened[key][0] == pass_paint:
+		return _opened[key][1]
+	var cut := pass_paint.duplicate() as ShaderMaterial
+	cut.shader = _opened_shader(pass_paint.shader)
+	cut.set_shader_parameter("lens_fade", LENS_FADE)
+	cut.next_pass = opened_pass(pass_paint.next_pass)
+	_opened[key] = [pass_paint, cut]
+	return cut
+
+
+static func _opened_shader(own: Shader) -> Shader:
+	if own.code.contains("horde_sight_ball"):
+		return own
+	if not _opened_shaders.has(own):
+		var shader := Shader.new()
+		shader.code = own.code.replace("void vertex() {", SIGHT_UNIFORMS + "\nvoid vertex() {\n" + SIGHT_VERTEX) \
+			.replace("void fragment() {", "void fragment() {\n{\n" + SIGHT_FRAGMENT + "\n}")
+		_opened_shaders[own] = shader
+	return _opened_shaders[own]
 
 
 static func ball_silhouette() -> Vector4:
@@ -270,7 +341,8 @@ static func shared_archetype_material(key: String, opts := {}) -> ShaderMaterial
 	mat.set_shader_parameter("use_finish_rows", has_finish_rows)
 	if has_finish_rows and opts.has("finish_rows"):
 		mat.set_shader_parameter("finish_rows", opts["finish_rows"])
-	mat.set_shader_parameter("painted_tex", Palette.painted_texture())
+	mat.set_shader_parameter("use_uv_atlas", opts.has("atlas"))
+	mat.set_shader_parameter("painted_tex", opts.get("atlas", Palette.painted_texture()))
 	mat.set_shader_parameter("tex_scale", float(opts.get("tex_scale", 0.5)))
 	mat.set_shader_parameter("mat_roughness", float(opts.get("roughness", 0.8)))
 	mat.set_shader_parameter("mat_metallic", float(opts.get("metallic", 0.0)))
@@ -282,6 +354,32 @@ static func shared_archetype_material(key: String, opts := {}) -> ShaderMaterial
 		mat.set_meta("no_ink", true)
 	_archetype_mats[full_key] = mat
 	return mat
+
+
+# The same finish in the shared shader, where paint can flake, eyes can fade and
+# whatever hides the ball is cut away. What has a shader already keeps its own.
+static func wear(view: GeometryInstance3D) -> void:
+	if view.material_override != null:
+		view.material_override = _wearable(view.material_override)
+	elif view is MeshInstance3D and view.mesh != null:
+		for surface in view.mesh.get_surface_count():
+			view.set_surface_override_material(surface, _wearable(view.get_active_material(surface)))
+
+
+static func _wearable(mat: Material) -> Material:
+	var plain := mat as StandardMaterial3D
+	if plain == null or plain.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+		return mat
+	var opts := {"albedo": plain.albedo_color, "use_vertex_color": plain.vertex_color_use_as_albedo, "metallic": plain.metallic, "roughness": plain.roughness}
+	# Armour with pictures of its own keeps them: without them bare metal turns black.
+	var own := ""
+	if plain.albedo_texture != null and plain.albedo_texture != Palette.painted_texture() and not plain.uv1_triplanar:
+		opts.atlas = plain.albedo_texture
+		own = str(plain.albedo_texture.get_rid().get_id())
+		if plain.metallic_texture != null:
+			opts.use_finish_rows = true
+			opts.finish_rows = plain.metallic_texture
+	return shared_archetype_material("worn|%s|%s|%.2f|%.2f|%s" % [plain.albedo_color.to_html(false), plain.vertex_color_use_as_albedo, plain.metallic, plain.roughness, own], opts)
 
 
 static func local_transform(node: Node, root_node: Node) -> Transform3D:

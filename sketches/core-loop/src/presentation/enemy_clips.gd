@@ -3,8 +3,10 @@ extends Node
 const AppShell := preload("res://src/core/app_shell.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const ImpactLook := preload("res://src/combat/impact_look.gd")
+const OffShift := preload("res://src/combat/off_shift.gd")
 const WindupPoses := preload("res://src/presentation/windup_poses.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 
 
 const DIR := "res://assets/models/world_one/clips/"
@@ -216,6 +218,10 @@ var _hulk: Dictionary
 var _launch_from: Vector3
 var _launch_basis: Basis
 var _launch_height := 0.0
+var _stay := {}
+var _resting := -1.0
+var _off_shift: Node3D
+var _machine: Node3D
 
 
 static func active() -> bool:
@@ -323,11 +329,24 @@ static func library(kind_name: String) -> Dictionary:
 	return found
 
 
+# Kinds whose body is a crew machine stand one up in setup(), and it plays itself.
+static func has_machine(kind_name: String) -> bool:
+	return MachineBody.built(kind_name)
+
+
+static func stand_machine(kind_name: String, parent: Node3D, feet: float, yaw := 0.0) -> Node3D:
+	return MachineBody.stand(kind_name, parent, feet, yaw)
+
+
 static func seat(body: Node3D) -> Node:
 	var kind_name := String(body.get("kind"))
 	var pivot := body.get("reaction_pivot") as Node3D
 	if not active() or pivot == null:
 		return null
+	var machine = body.get("machine")
+	if machine != null:
+		machine.seat(body)
+		return machine
 	if has_clips(kind_name):
 		var found := library(kind_name)
 		var clip_ready := not found.is_empty()
@@ -485,6 +504,20 @@ func hold_contact(seconds: float) -> void:
 	_hit_age = 0.0
 
 
+# A crew machine plays itself while it lives. Its last second is played here.
+static func last_second(body: Node3D) -> Node:
+	var pivot := body.get("reaction_pivot") as Node3D
+	if not active() or pivot == null:
+		return null
+	var driver: Node = (load("res://src/presentation/enemy_clips.gd") as GDScript).new()
+	driver.name = "LastSecond"
+	driver.kind = String(body.get("kind"))
+	driver.enemy = body
+	driver._machine = body.machine
+	pivot.add_child(driver)
+	return driver
+
+
 var _land := Callable()
 
 
@@ -493,9 +526,10 @@ func die(direction: Vector3, land := Callable(), wreck := {}) -> bool:
 	_wreck = wreck
 	var pivot := get_parent() as Node3D
 	var world := enemy.get_parent() if enemy != null else null
-	var has_death: bool = _procedural or (not lib.is_empty() and lib.anims.has("death"))
+	var has_death: bool = _machine != null or _procedural or (not lib.is_empty() and lib.anims.has("death"))
 	if _dying or not has_death or pivot == null or world == null:
 		return false
+	_stay = enemy.off_shift_facts() if enemy.has_method("off_shift_facts") else {}
 	_detach_away_tools()
 	_holder = Node3D.new()
 	_holder.name = "DeathClip"
@@ -518,6 +552,84 @@ func die(direction: Vector3, land := Callable(), wreck := {}) -> bool:
 	_contact_hold = minf(ImpactLook.CONTACT.heavy.hold, _split_at * 0.68) if EnemyMotion.motion_scale > 0.0 else 0.0
 	_set_clip("death")
 	return true
+
+
+# An old job goes on at half speed. Everybody else eases into a rest pose once
+# and stops costing anything.
+const REST_RATE := 0.5
+const REST_EASE_S := 0.3
+
+
+func _go_off_shift(speed: float) -> bool:
+	_stay.velocity = _death_direction * clampf(speed * 0.4, 3.0, 9.0)
+	_off_shift = OffShift.take(_holder, _stay)
+	return _off_shift != null
+
+
+# Its own parts. One that stays only loses what it hit with.
+func _fall_into_parts(speed: float, tools := false) -> bool:
+	return EnemyMotion.break_machine(_machine, kind, _holder.get_parent(), _death_direction, _land, speed, _wreck, tools) != null
+
+
+const PAINT_OFF_S := 0.22
+
+
+func _rest(delta: float) -> void:
+	_resting += delta
+	if _machine != null:
+		if OffShift.manner_of(kind) == "old_job":
+			_machine.show_wear(minf(1.0, _resting / PAINT_OFF_S))
+		if _resting >= PAINT_OFF_S and _off_shift != null:
+			set_physics_process(false)
+		return
+	if _resting > REST_EASE_S:
+		if _off_shift == null or OffShift.manner_of(kind) != "old_job":
+			if _off_shift != null:
+				set_physics_process(false)
+			return
+		if not _off_shift.awake():
+			return
+	_set_clip("idle")
+	_idle_clock += delta * REST_RATE
+	if _procedural:
+		_sample_procedural("idle", fposmod(_idle_clock, PROCEDURAL_IDLE_LENGTH), 1.0)
+	elif lib.anims.has("idle"):
+		_sample("idle", fposmod(_idle_clock, float(lib.anims.idle.length)), 1.0)
+
+
+# Everything the rig names beside its body comes off as itself: the hook, the
+# fin, the disc. A model adds more by naming a node Loose_*.
+func loose_parts() -> Array[Node3D]:
+	var loose: Array[Node3D] = []
+	var parts: Dictionary = ROWS.get(kind, {}).get("parts", {})
+	for part_name in parts.keys().slice(1):
+		for path in parts[part_name]:
+			var node := _find_part(_holder, path)
+			if node != null:
+				loose.append(node)
+	for node in _holder.find_children("Loose_*", "Node3D", true, false):
+		loose.append(node)
+	return loose
+
+
+# A part by its row name here, or any node of the model by its own name.
+func part_named(part_name: String) -> Node3D:
+	var pivot := get_parent()
+	for path in ROWS.get(kind, {}).get("parts", {}).get(part_name, [part_name]):
+		var node := _find_part(pivot, path)
+		if node != null:
+			return node
+	return null
+
+
+# By node name alone, because a seated part no longer stands at the path of its
+# row. A list holds the places one part may have; the first one found counts.
+static func _find_part(under: Node, spec: Variant) -> Node3D:
+	for path in spec if spec is Array else [spec]:
+		var node := under.find_child(String(path).get_file(), true, false) as Node3D
+		if node != null:
+			return node
+	return null
 
 
 func follow_hulk(hulk: Dictionary) -> void:
@@ -543,8 +655,10 @@ func _recoil_time(age: float) -> float:
 
 
 func _roll_hulk(progress: float) -> void:
-	var lift := 4.0 * progress * (1.0 - progress) * _launch_height * EnemyMotion.motion_scale
-	var turn := Basis(Vector3.UP.cross(_death_direction), TAU * progress * EnemyMotion.motion_scale)
+	# A body that stays is too heavy to be tossed: it slides on its feet.
+	var toss := EnemyMotion.motion_scale if _stay.is_empty() else 0.0
+	var lift := 4.0 * progress * (1.0 - progress) * _launch_height * toss
+	var turn := Basis(Vector3.UP.cross(_death_direction), TAU * progress * toss)
 	var pivot := EnemyMotion.HULK_PIVOT
 	var at: Vector3 = _hulk["at"]
 	var release := minf(_split_at, 0.135)
@@ -573,23 +687,39 @@ var _horde_clip_accum := 0.0
 
 
 func _physics_process(delta: float) -> void:
+	if _off_shift != null:
+		_rest(delta)
+		return
 	if _dying:
-		var death_len := PROCEDURAL_DEATH_LENGTH if _procedural else float(lib.anims.death.length)
+		var speed := (_hulk["vel"] as Vector3).length() if not _hulk.is_empty() else 0.0
+		var death_len := PROCEDURAL_DEATH_LENGTH if _procedural or _machine != null else float(lib.anims.death.length)
 		_death_age += delta
 		var pose := _recoil_time(_death_age)
 		if not _split:
 			if _procedural:
 				_sample_procedural("death", pose, 1.0)
-			else:
+			elif _machine == null:
 				_sample("death", pose, 1.0)
 		if not _hulk.is_empty():
 			_roll_hulk(minf(pose / death_len, 1.0))
 		if not _split and _death_age >= _split_at:
 			_split = true
-			_holder.hide()
-			var speed := (_hulk["vel"] as Vector3).length() if not _hulk.is_empty() else 0.0
-			EnemyMotion.scatter(_holder, kind, _death_direction, _land, speed, _wreck)
-		if _death_age >= death_len or (_split and _hulk.is_empty()):
+			if _stay.is_empty():
+				if not _fall_into_parts(speed):
+					_wreck["loose"] = loose_parts()
+					EnemyMotion.scatter(_holder, kind, _death_direction, _land, speed, _wreck)
+				_holder.hide()
+			else:
+				_resting = 0.0
+				if not _fall_into_parts(0.0, true):
+					EnemyMotion.scatter(_holder, kind, _death_direction, _land, 0.0, _wreck.merged({"shed": OffShift.shed(kind)}))
+		if _split and not _stay.is_empty():
+			_rest(delta)
+		# A body that stays leaves the bowling line with its shell: off shift takes it aside.
+		if _death_age >= death_len or (_split and (_hulk.is_empty() or not _stay.is_empty())):
+			if not _stay.is_empty() and _go_off_shift(speed):
+				_resting = maxf(_resting, 0.0)
+				return
 			if not _split:
 				EnemyMotion.scatter(_holder, kind, _death_direction, _land, 0.0, _wreck)
 			_holder.queue_free()

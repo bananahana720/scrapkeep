@@ -8,6 +8,7 @@ const Requisition := preload("res://src/boss/requisition.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const Works := preload("res://src/boss/brindle_works.gd")
+const PackPressure := preload("res://src/combat/pack_pressure.gd")
 
 # The Scuttle's charge wind-up never flings the ball. A charge aims at the ball, and the hull
 # used to take that heading in one tick: a 14 m kinematic box that swings 90 degrees in a
@@ -118,13 +119,18 @@ func _watch(spot: Dictionary, cued: bool) -> Dictionary:
 				var ball: Vector3 = _game.player.ball_position()
 				var to_ball := Vector3(ball.x - lane.centre.x, 0.0, ball.z - lane.centre.z)
 				out["aimed"] = _yaw_between(to_ball, meant)
+				# A lane that swings past a mast still has the ball in the hull's path.
+				if to_ball.dot(meant) > 0.0 and absf(to_ball.dot(meant.cross(Vector3.UP))) <= Requisition.HULL.x * 0.5:
+					out["aimed"] = 0.0
 				if cued:
 					# A ball the turning hull has batted away is led along the line it left on.
 					for v: Vector3 in [last_v, _game.player.state.velocity]:
 						for from: Vector3 in [was, ball]:
 							var going := Works.cut_off(_boss.arena, from, v.slide(Vector3.UP), aim.from, lane.warn_seconds,
-								Requisition.HULL.z * 0.5 + 1.5, Requisition.HULL.z * 0.5 + Tuning.RADIUS)
-							out["aimed"] = minf(out["aimed"], _yaw_between((going - aim.from).slide(Vector3.UP), meant))
+								Requisition.HULL.z * 0.5 + 1.5, Requisition.HULL.z * 0.5 + Tuning.RADIUS, PackPressure.turn_rate())
+							var there: Vector3 = (going - aim.from).slide(Vector3.UP)
+							var inside: bool = there.dot(meant) > 0.0 and absf(there.dot(meant.cross(Vector3.UP))) <= Requisition.HULL.x * 0.5
+							out["aimed"] = minf(out["aimed"], 0.0 if inside else _yaw_between(there, meant))
 			elif not placed or state != hold or not cued:
 				last_v = _game.player.state.velocity
 				continue
@@ -191,7 +197,7 @@ func _run() -> void:
 
 
 # The hook turn: a lead charge that ends short of the rim is answered by a cued charge with the
-# short tell. The ball waits mid-bowl ahead of the hull so the lead overshoots it and stops
+# short tell. The ball waits behind a mast, where the lead has no lane to the wall and stops
 # short, then leans on the stopped hull's flank through the cue.
 func _hook_check() -> void:
 	if not await _reach_hook():
@@ -220,8 +226,16 @@ func _reach_hook() -> bool:
 	_boss.jump_to_phase(3)
 	var ship = _boss.ship
 	var centre: Vector3 = _boss.arena.global_position
-	var inward := Vector3(centre.x - ship.global_position.x, 0.0, centre.z - ship.global_position.z).normalized()
-	var bait: Vector3 = ship.global_position + inward * 12.0
+	# A mast stands between him and the ball, so no lane to the wall lies on it: the only run that stops short.
+	var out: Vector3 = _boss.arena.dir(deg_to_rad(_boss.arena.MAST_ANGLES[0]))
+	var stand: Vector3 = centre + out * (Rules.CHARGE_STOP_R - 1.0)
+	stand.y = _boss.arena.ground(stand)
+	# He is set down there with the ball high above, so the move touches nothing.
+	Harness.put_ball(_game, centre + Vector3.UP * 55.0)
+	await physics_frame
+	ship.move_to(stand, -out)
+	await physics_frame
+	var bait: Vector3 = stand - out * 28.0
 	bait.y = _boss.arena.ground(bait) + Tuning.RADIUS + 0.05
 	var lead := false
 	for i in 90 * 10:

@@ -6,6 +6,7 @@ const Enemy := preload("res://src/combat/enemy.gd")
 const HordeSkin := preload("res://src/combat/horde_skin.gd")
 const Weathered := preload("res://assets/shaders/craft_master_weathering.gdshader")
 const ModelKit := preload("res://src/combat/enemy_model_kit.gd")
+const NearLens := preload("res://src/combat/near_lens.gd")
 
 # Keep a small pool of the same opaque paint used for the far silhouettes.
 # Stock materials stay on the scene nodes so attack lamps and hit paints
@@ -44,7 +45,7 @@ func clear() -> void:
 	_open.clear()
 
 
-func present(bodies: Array, eye: Vector3, ball: Vector3, radius: float, hulls: Array = []) -> void:
+func present(bodies: Array, eye: Vector3, ball: Vector3, radius: float, hulls: Array = [], near: NearLens = null) -> void:
 	var distance := eye.distance_to(ball)
 	if distance <= radius:
 		clear()
@@ -56,18 +57,26 @@ func present(bodies: Array, eye: Vector3, ball: Vector3, radius: float, hulls: A
 		if not is_instance_valid(candidate):
 			continue
 		var body := candidate as Enemy
-		if body.is_proxy_rendered() or body.is_dead():
+		if body == null or body.is_proxy_rendered() or body.is_dead():
 			continue
 		var center: Vector3 = body.global_position - ball
 		var reach: float = body.hull_reach()
 		var ahead := clampf(center.dot(toward), 0.0, distance)
-		if center.distance_squared_to(toward * ahead) > reach * reach:
+		var thin := near != null and near.thins(body)
+		# The machine may be out of the way while what it laid down at the ball is not.
+		var apart := body.part_apart()
+		var aside := center.distance_squared_to(toward * ahead) > reach * reach
+		if aside and not thin and apart == null:
 			continue
 		for piece: Variant in body.hull_parts():
 			# A shed armour plate can disappear between two draws.
 			if not is_instance_valid(piece):
 				continue
-			_consider(piece, eye, ball, toward, distance, radius, seen)
+			var laid := NearLens.lies_apart(piece, apart)
+			if aside and not thin and not laid:
+				continue
+			# A laid down plate fades at the lens too, beside the line to the ball.
+			_consider(piece, eye, ball, toward, distance, radius, seen, ModelKit.LENS_FADE.y if laid else 0.0, thin and not laid)
 	for part in hulls:
 		_consider(part, eye, ball, toward, distance, radius, seen)
 	clear()
@@ -75,26 +84,31 @@ func present(bodies: Array, eye: Vector3, ball: Vector3, radius: float, hulls: A
 
 
 func _consider(part: GeometryInstance3D, eye: Vector3, ball: Vector3, toward: Vector3, distance: float,
-		radius: float, seen: Dictionary[int, bool]) -> void:
+		radius: float, seen: Dictionary[int, bool], at_lens := 0.0, always := false) -> void:
 	if seen.has(part.get_instance_id()):
 		return
 	if part.layers == 0 or not part.is_visible_in_tree() or (part is MeshInstance3D and part.mesh == null):
 		return
 	var box := part.global_transform * part.get_aabb()
-	var at := box.get_center() - ball
-	var depth := at.dot(toward)
-	var extent := box.size.dot(toward.abs()) * 0.5
-	if depth + extent <= 0.0 or depth - extent >= distance:
-		return
-	# Restore outside the outer rim, clear inside it. The shader makes
-	# the exact cut per pixel and keeps the rest of the shape solid.
-	var margin := radius * (2.0 if covers(part) else 1.6)
-	if not box.grow(margin).intersects_segment(ball, eye) is Vector3:
+	if not always and not (at_lens > 0.0 and box.grow(at_lens).has_point(eye)) and not _crosses(part, box, eye, ball, toward, distance, radius):
 		return
 	if _paint(part):
 		var id := part.get_instance_id()
 		_open.erase(id)
 		seen[id] = part.material_override != null or part is MultiMeshInstance3D
+
+
+# Does it lie on the line from the ball to the lens?
+func _crosses(part: GeometryInstance3D, box: AABB, eye: Vector3, ball: Vector3, toward: Vector3, distance: float, radius: float) -> bool:
+	var at := box.get_center() - ball
+	var depth := at.dot(toward)
+	var extent := box.size.dot(toward.abs()) * 0.5
+	if depth + extent <= 0.0 or depth - extent >= distance:
+		return false
+	# Restore outside the outer rim, clear inside it. The shader makes
+	# the exact cut per pixel and keeps the rest of the shape solid.
+	var margin := radius * (2.0 if covers(part) else 1.6)
+	return box.grow(margin).intersects_segment(ball, eye) is Vector3
 
 
 func _paint(part: GeometryInstance3D) -> bool:
@@ -131,14 +145,20 @@ func _coat(source: Material) -> RID:
 		_paints.append(ModelKit.shared_archetype_material("foreground").duplicate())
 	var paint := _paints[_used]
 	_used += 1
+	# Lines and worn edges are the machine's own: none is added and none is lost.
+	paint.set_shader_parameter("single_pass_outline", false)
+	var after := ModelKit.opened_pass(source.next_pass)
+	if paint.next_pass != after:
+		paint.next_pass = after
 	var atlas: bool = not weathered and HordeSkin.uses_atlas(source)
-	var tiled: bool = not weathered and source.uv1_triplanar and source.albedo_texture != null
+	var textured: bool = not weathered and source.albedo_texture != null
 	paint.set_shader_parameter("use_uv_atlas", atlas)
-	paint.set_shader_parameter("painted_tex", source.albedo_texture if atlas or tiled else Palette.painted_texture())
+	paint.set_shader_parameter("painted_tex", source.albedo_texture if textured else Palette.painted_texture())
 	paint.set_shader_parameter("finish_rows", source.metallic_texture if atlas else null)
 	if weathered:
 		# Painted metal with a wear mask stores the finish in shader fields.
 		paint.set_shader_parameter("base_albedo", source.get_shader_parameter("base_albedo"))
+		paint.set_shader_parameter("use_own_uv", false)
 		paint.set_shader_parameter("use_vertex_color", false)
 		paint.set_shader_parameter("use_painted_tex", true)
 		paint.set_shader_parameter("tex_scale", 0.5)
@@ -146,20 +166,32 @@ func _coat(source: Material) -> RID:
 		paint.set_shader_parameter("mat_metallic", source.get_shader_parameter("base_metallic"))
 		paint.set_shader_parameter("mat_specular", 0.5)
 		paint.set_shader_parameter("surface_glow", Vector3.ZERO)
+		paint.set_shader_parameter("use_glow_mask", false)
 		paint.set_shader_parameter("surface_opacity", 1.0)
 		return paint.get_rid()
-	_source_paint(paint, source)
+	copy_paint(paint, source)
 	return paint.get_rid()
 
 
-static func _source_paint(paint: ShaderMaterial, source: BaseMaterial3D) -> void:
+# The coat takes over what a machine's own paint shows now.
+static func copy_paint(paint: ShaderMaterial, source: BaseMaterial3D) -> void:
 	paint.set_shader_parameter("base_albedo", source.albedo_color)
 	paint.set_shader_parameter("use_vertex_color", source.vertex_color_use_as_albedo)
 	paint.set_shader_parameter("use_painted_tex", source.albedo_texture != null)
 	paint.set_shader_parameter("tex_scale", source.uv1_scale.x)
+	var by_uv := source.albedo_texture != null and not source.uv1_triplanar
+	paint.set_shader_parameter("use_own_uv", by_uv)
+	if by_uv:
+		paint.set_shader_parameter("own_uv", Vector4(source.uv1_scale.x, source.uv1_scale.y, source.uv1_offset.x, source.uv1_offset.y))
 	paint.set_shader_parameter("mat_roughness", source.roughness)
 	paint.set_shader_parameter("mat_metallic", source.metallic)
 	paint.set_shader_parameter("mat_specular", source.metallic_specular)
 	var glow := source.emission.srgb_to_linear() * source.emission_energy_multiplier if source.emission_enabled else Color.BLACK
 	paint.set_shader_parameter("surface_glow", Vector3(glow.r, glow.g, glow.b))
+	# A plate lights only its rim.
+	var masked := source.emission_enabled and source.emission_texture != null
+	paint.set_shader_parameter("use_glow_mask", masked)
+	if masked:
+		paint.set_shader_parameter("glow_mask", source.emission_texture)
+		paint.set_shader_parameter("glow_mask_adds", source.emission_energy_multiplier if source.emission_operator == BaseMaterial3D.EMISSION_OP_ADD else 0.0)
 	paint.set_shader_parameter("surface_opacity", source.albedo_color.a if source.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED else 1.0)

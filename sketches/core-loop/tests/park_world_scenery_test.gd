@@ -20,6 +20,8 @@ const NODES := {1: "SpillwayScenery", 2: "DigScenery", 3: "HighdraftScenery"}
 
 # A tree this close outside a clear view shows the strip is cut from a planted bank, not an empty one.
 const NEAR_STRIP_M := 25.0
+# The packed basalt wall sections that still stand in the Sinkhole. A piece of single columns takes the place of one or more.
+const BASALT_WALLS := 0
 
 var _t := T.new("park_world_scenery_test")
 
@@ -85,6 +87,8 @@ func _run() -> void:
 				var trees := stage_root.get_node_or_null("Cottonwoods")
 				if stage == 2 and trees != null:
 					_clear_view_checks(trees, terrain.map().park["park_rows"])
+				if trees != null:
+					_channel_checks(stage, trees, sites)
 				var planted: int = 0 if trees == null else trees.get_child(0).multimesh.instance_count
 				_t.check("stage %d plants cottonwoods by its water" % stage, planted >= 8 and planted <= Spillway.PARK_TREES_MAX, "%d trees" % planted)
 				_check_spray(stage, scenery.get_node_or_null("WaterMist"), sites)
@@ -150,7 +154,7 @@ func _check_basalt(scenery: Node3D, sites: ParkSites) -> int:
 	var bodies := scenery.get_node_or_null("BasaltColumnColliders")
 	var specs := DigScenery.malpais_basalt_specs()
 	var count := specs.size()
-	if not _t.check("each Sinkhole basalt wall has one body", count >= 12 and walls != null
+	if not _t.check("each Sinkhole basalt wall has one body", count == BASALT_WALLS and walls != null
 			and walls.get_child_count() == count and bodies != null and bodies.get_child_count() == count):
 		return 0
 	var collision_nodes := 0
@@ -168,7 +172,37 @@ func _check_basalt(scenery: Node3D, sites: ParkSites) -> int:
 		_t.check("basalt wall %d has matching closed box collider(s)" % i,
 			has_box and body.transform.is_equal_approx(drawn.orthonormalized()))
 		collision_nodes += 1 + shapes
-	return collision_nodes
+	return collision_nodes + _check_basalt_cliffs(scenery, sites)
+
+
+# A cliff piece or a free stand is on its floor and has closed solids, as wide as the drawn rock.
+func _check_basalt_cliffs(scenery: Node3D, sites: ParkSites) -> int:
+	var holder := scenery.get_node_or_null("BasaltCliffs")
+	var rows: Array = DigScenery.BASALT_CLIFFS
+	if not _t.check("each basalt cliff of the list is built", holder != null and holder.get_child_count() == rows.size()):
+		return 0
+	var nodes := 0
+	for i in rows.size():
+		var piece := holder.get_child(i) as Node3D
+		var solids := piece.find_children("*", "CollisionShape3D", true, false)
+		var views := piece.find_children("*", "MeshInstance3D", true, false)
+		_t.check("basalt cliff %d stands on the floor before it" % i, absf(piece.position.y - sites.height(rows[i].floor)) < 0.01)
+		var far := views.filter(func(view: Node) -> bool: return String(view.name).ends_with("_far")).size()
+		var fits: bool = solids.size() >= 1 and far >= 1 and views.size() == 2 * far
+		if fits:
+			var solid := AABB()
+			for hull: CollisionShape3D in solids:
+				fits = fits and hull.shape is ConvexPolygonShape3D and not hull.disabled
+				for point: Vector3 in (hull.shape as ConvexPolygonShape3D).points:
+					solid = solid.expand(point)
+			var drawn := AABB()
+			for view: MeshInstance3D in views:
+				if not String(view.name).ends_with("_far"):
+					drawn = drawn.merge(piece.global_transform.affine_inverse() * view.global_transform * view.mesh.get_aabb())
+			fits = fits and absf(solid.size.x - drawn.size.x) < 1.6 and absf(solid.end.z - drawn.end.z) < 1.2
+		_t.check("basalt cliff %d has closed solids the size of its rock" % i, fits)
+		nodes += 1 + solids.size()
+	return nodes
 
 
 # A park that lays marked stone or net decks draws them, each with its own finish. Returns how many it draws.
@@ -300,10 +334,27 @@ static func _at_foot(row: Dictionary, at: Vector3, sites) -> bool:
 		and at.y <= sites.height(foot) + 8.0
 
 
-func _clear_view_checks(trees: Node3D, rows: Array) -> void:
+func _tree_feet(trees: Node3D) -> Array[Vector2]:
 	var feet: Array[Vector2] = []
 	for shell: Node3D in trees.find_children("Cottonwood*", "Node3D", false, false):
 		feet.append(Vector2(shell.global_position.x, shell.global_position.z))
+	return feet
+
+
+func _channel_checks(stage: int, trees: Node3D, sites) -> void:
+	var feet := _tree_feet(trees)
+	var channels: Array = sites.rows(["half_pipe"])
+	var inside := []
+	for row: Dictionary in channels:
+		for foot in feet:
+			if ParkSites.ParkMap.footprint_contains(row, foot):
+				inside.append([String(row["id"]), foot])
+	_t.check("stage %d: no tree stands in a channel the ball rolls through" % stage,
+		inside.is_empty() and not feet.is_empty() and not channels.is_empty(), "%d trees, %d channels, inside %s" % [feet.size(), channels.size(), inside])
+
+
+func _clear_view_checks(trees: Node3D, rows: Array) -> void:
+	var feet := _tree_feet(trees)
 	var strips := 0
 	for row: Dictionary in rows:
 		if not row.has("clear_view"):

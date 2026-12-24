@@ -2,6 +2,7 @@ extends SceneTree
 
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
+const GroundLight := preload("res://src/combat/ground_light.gd")
 const Projectile := preload("res://src/combat/projectile.gd")
 const Lobber := preload("res://src/combat/lobber.gd")
 const SiltBoil := preload("res://src/combat/silt_boil.gd")
@@ -10,18 +11,20 @@ const Rules := preload("res://src/boss/boss_rules.gd")
 const Arena := preload("res://src/boss/arena.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const Palette := preload("res://src/core/palette.gd")
+const T := preload("res://tests/support/t.gd")
 
 # A first-timer can read when a ground hit will land (PF-16, PF-25; wave 36 unit danger). For
 # the four hits that landed unread (silt boil, lobber shell, Brindle's slag, Brindle's charge)
-# the pending fill is measured from what the painter holds: a driven telegraph's mesh tag and
-# the clip set on its instance, a boss hazard's fill mesh. The fill grows from the shape's
-# centre and its front meets the outline's inner face (read from the edge the painter drew) on
-# the tick the damage lands, not before, and never draws under the outline. The outline's
-# outer face is where contains() flips. A live ring, lane (its band's width and length too)
-# and slag draw exactly as before wave 36; a live shell's one-tick fill is new. The shell's
-# fill is centred on its landing and its trace is a thin dashed arc onto it, outlines are
-# capped at EDGE_MAX, and a shape narrower than its outline draws no reversed or outside fill.
+# the pending fill is read from the ground light that draws them (combat/ground_light.gd): its
+# share of the zone starts at 0, never falls, and reaches 1 on the tick the damage lands, not
+# before. The zone's edge is where contains() flips, and a live hit stays full. A live ring and
+# lane the mesh painter draws (in the air, or in a crowd) draw exactly as before wave 36; a live
+# shell's one-tick fill is new. The shell's fill is centred on its landing and its trace is a
+# thin dashed arc onto it, outlines are capped at EDGE_MAX, and a shape narrower than its
+# outline draws no reversed or outside fill.
 # Every check runs its own function on a broken copy, which must fail.
+# --plant-short-fill holds every lit fill 10 % short of its outline.
+# --plant-closed-shot-line takes the opening round the ball out of the flight dashes.
 
 const DT := 1.0 / 90.0
 const CM := 0.01
@@ -142,31 +145,13 @@ static func _outline(d: Dictionary) -> Dictionary:
 	return o
 
 
-# The share of the room inside the outline a drawn fill covers: a disc from r 0, a band from its
-# middle, a lane from its centre line along its whole length up to the cap. -1 when not so.
-static func _share(d: Dictionary, o: Dictionary, fill: Dictionary) -> float:
-	if not fill.has("hi"):
-		return 0.0
-	if d["form"] == "lane":
-		if fill["along_lo"] > -float(d["back"]) + CM or fill["along_hi"] > o["cap"] + 0.001 or fill["along_hi"] < o["cap"] - CM:
-			return -1.0
-		return fill["hi"] / o["hi"]
-	if o["lo"] <= 0.0:
-		return fill["hi"] / o["hi"] if fill["lo"] <= CM else -1.0
-	if absf((fill["lo"] + fill["hi"]) - (o["lo"] + o["hi"])) > 2.0 * CM:
-		return -1.0
-	return (fill["hi"] - fill["lo"]) / (o["hi"] - o["lo"])
-
-
-# What the same series would have read under the old mapping, a fill that ran to the footprint's
-# own edge: the planted control for the inner-face rule.
-static func _old_share(d: Dictionary, o: Dictionary) -> float:
-	var p := Threat.fill_share(d)
-	if d["form"] == "lane":
-		return p * float(d["half_width"]) / o["hi"]
-	if o["lo"] <= 0.0:
-		return p * float(d["r_out"]) / o["hi"]
-	return p * (float(d["r_out"]) - float(d["r_in"])) / (o["hi"] - o["lo"])
+# The share of the zone the ground light has filled.
+static func _lit(node: Node3D) -> float:
+	var light: GeometryInstance3D = node.light()
+	var fill: Vector4 = light.get_instance_shader_parameter("fill")
+	if T.plant_active("--plant-short-fill"):
+		return fill.x * 0.9
+	return fill.x
 
 
 # A driven telegraph's fill: the stripe_motion mesh must carry the drive tag the shader clips by
@@ -211,18 +196,6 @@ static func _tag_ok(tags: PackedFloat32Array, want: float) -> bool:
 	return true
 
 
-# The planted control for the tag: the node's own fill mesh with every tag zeroed (Drive.PASS,
-# which the shader never clips) must fail _tag_ok.
-static func _untagged_fails(node: Node3D) -> bool:
-	var info: Dictionary = node.painter().drawn_layers().get("stripe_motion", {})
-	if info.is_empty():
-		return false
-	var tags: PackedFloat32Array = info["custom1"]
-	var broken := PackedFloat32Array(tags)
-	broken.fill(0.0)
-	return _tag_ok(tags, _want_tag(node.descriptor())) and not _tag_ok(broken, _want_tag(node.descriptor()))
-
-
 # The range of a vertex list along the grow axis, and along a lane.
 static func _extent(d: Dictionary, verts: PackedVector3Array) -> Dictionary:
 	var c: Vector3 = d["centre"]
@@ -238,22 +211,6 @@ static func _extent(d: Dictionary, verts: PackedVector3Array) -> Dictionary:
 			var along := flat.dot(d["dir"])
 			e["along_lo"] = minf(e["along_lo"], along)
 			e["along_hi"] = maxf(e["along_hi"], along)
-	return e
-
-
-# A boss hazard's fill: driven hazards clip their stripe_motion mesh via the shader clip uniform
-# (same as Telegraph); non-driven hazards read the repainted stripe_motion vertices directly.
-static func _hazard_fill(h: Node3D) -> Dictionary:
-	var painter = h.painter()
-	if painter != null and painter.driven:
-		return _driven_fill(h)
-	var info: Dictionary = painter.drawn_layers().get("stripe_motion", {}) if painter != null else {}
-	if info.is_empty():
-		return {}
-	var d: Dictionary = h.descriptor()
-	var e := _extent(d, info["vertices"])
-	if d["form"] == "lane" and e["hi"] <= 0.0005:
-		return {}
 	return e
 
 
@@ -275,21 +232,15 @@ static func _footprint_ok(node: Node3D, o: Dictionary, shift := 0.0) -> bool:
 	return ok
 
 
-# Reports one hit: the rule on the drawn series, the old mapping as its planted control, and
-# the footprint with its planted shift. A driven telegraph also reports its drive tag on every
-# tick, with a zeroed copy of its own mesh as the planted control.
-func _report_hit(label: String, node: Node3D, o: Dictionary, series: Array, old: Array, hit: int, driven := false, tagged := false) -> void:
+# Reports one hit: the rule on the lit series, a series stopping short of the edge as its planted
+# control, and the footprint with its planted shift.
+func _report_hit(label: String, node: Node3D, o: Dictionary, series: Array, hit: int) -> void:
 	_report(label + " fill meets the outline on the hit tick", _fill_ok(series, hit),
-		"%s; %d ticks, %.3f two ticks before, %.3f on the hit; outline inner face %.2f m%s"
+		"%s; %d ticks, %.3f two ticks before, %.3f on the hit"
 			% [_why(series, hit) if _why(series, hit) != "" else "rule holds", series.size(),
-				series[hit - 2] if hit >= 2 else -9.0, series[hit] if hit >= 0 else -9.0, o["hi"],
-				(", band from %.2f m" % o["lo"]) if o["lo"] > 0.0 else ""])
-	if driven:
-		_report(label + " fill mesh carries its drive tag", tagged and _untagged_fails(node),
-			"every tick's stripe_motion mesh tagged %s %s; the same mesh with its tags zeroed fails" % [
-				"LANE" if node.descriptor()["form"] == "lane" else "RADIAL", tagged])
-	_report("planted: " + label + " under the old mapping fails", not _fill_ok(old, hit),
-		"a fill running to the footprint's edge: %s" % _why(old, hit))
+				series[hit - 2] if hit >= 2 else -9.0, series[hit] if hit >= 0 else -9.0])
+	var short := series.map(func(share: float) -> float: return share * 0.95)
+	_report("planted: " + label + " stopping short of the edge fails", not _fill_ok(short, hit), _why(short, hit))
 	_report(label + " outline is the damage footprint", _footprint_ok(node, o) and not _footprint_ok(node, o, 0.3),
 		"contains() flips at the outer face %.2f m; the planted face 0.3 m out does not" % o["out_hi"])
 
@@ -297,23 +248,17 @@ func _report_hit(label: String, node: Node3D, o: Dictionary, series: Array, old:
 func _check_silt_boil() -> void:
 	var ring: Node3D = Telegraph.ring(_world, _ground, Threat.Type.INSTANT, Vector3(0.0, 0.0, 0.0), SiltBoil.RADIUS)
 	var o := _outline(ring.descriptor())
-	var tagged := true
-	var f := _driven_fill(ring)
-	var series := [_share(ring.descriptor(), o, f)]
-	var old := [_old_share(ring.descriptor(), o)]
+	var series := [_lit(ring)]
 	var age := 0.0
 	var hit := -1
 	# silt_boil.gd: _ring_age += delta; set_progress(_ring_age / WARN); erupt once _ring_age >= WARN.
 	while hit < 0 and series.size() < 1000:
 		age += DT
 		ring.set_progress(age / SiltBoil.WARN)
-		f = _driven_fill(ring)
-		tagged = tagged and f["tag"]
-		series.append(_share(ring.descriptor(), o, f))
-		old.append(_old_share(ring.descriptor(), o))
+		series.append(_lit(ring))
 		if age >= SiltBoil.WARN:
 			hit = series.size() - 1
-	_report_hit("silt boil", ring, o, series, old, hit, true, tagged)
+	_report_hit("silt boil", ring, o, series, hit)
 	ring.free()
 
 
@@ -326,9 +271,7 @@ func _check_lobber() -> void:
 	var landed := [false]
 	shell.exploded.connect(func(_at: Vector3, _r: float, _hit: bool): landed[0] = true)
 	var o := _outline(ring.descriptor())
-	var tagged := true
-	var series := [_share(ring.descriptor(), o, _driven_fill(ring))]
-	var old := [_old_share(ring.descriptor(), o)]
+	var series := [_lit(ring)]
 	var hit := -1
 	var points := PackedVector3Array()
 	var tris := PackedVector3Array()
@@ -338,18 +281,17 @@ func _check_lobber() -> void:
 			tris = m["tris"]
 	while hit < 0 and series.size() < 1000:
 		shell._physics_process(DT)
-		var f := _driven_fill(ring)
-		tagged = tagged and f["tag"]
-		series.append(_share(ring.descriptor(), o, f))
-		old.append(_old_share(ring.descriptor(), o))
+		series.append(_lit(ring))
 		if landed[0]:
 			hit = series.size() - 1
-	_report_hit("lobber shell", ring, o, series, old, hit, true, tagged)
+	_report_hit("lobber shell", ring, o, series, hit)
 	_report("lobber shell fill centred on the landing", _centred(ring, ring.center) and not _centred(ring, ring.center + Vector3(1.0, 0.0, 0.0)),
-		"the fill's clip centre and its mesh's middle stand on the landing %s; checked against a landing 1 m off, they do not" % [ring.center])
+		"the light's zone stands on the landing %s; checked against a landing 1 m off, it does not" % [ring.center])
 	var end_gap := points[points.size() - 1].distance_to(ring.center) if not points.is_empty() else INF
 	_report("lobber trace is a dashed arc onto the landing", _thin(tris) and end_gap <= 0.5 and points.size() >= 6,
 		"%d dashes, thin ribbons %s, the last dash ends %.2f m from the landing centre" % [points.size(), _thin(tris), end_gap])
+	_report("lobber trace opens round the ball, behind it too", _opens_round_the_ball(ring),
+		"its dashes are flight dots, and the paint drops a flight dot inside the ball's outline")
 	var square := PackedVector3Array()
 	var s := Threat.DOT_SIZE
 	square.append_array([Vector3(-s, -s, 0.0), Vector3(s, -s, 0.0), Vector3(s, s, 0.0), Vector3(-s, -s, 0.0), Vector3(s, s, 0.0), Vector3(-s, s, 0.0)])
@@ -359,22 +301,10 @@ func _check_lobber() -> void:
 		shell.free()
 
 
-# A driven fill is centred on `landing`: the centre its shader clips about and the middle of its
-# mesh both stand there, within a centimetre.
+# A light's zone is centred on `landing`, within a centimetre.
 static func _centred(node: Node3D, landing: Vector3) -> bool:
-	var info: Dictionary = node.painter().drawn_layers().get("stripe_motion", {})
-	if info.is_empty():
-		return false
-	var centre: Vector3 = info["centre"]
-	var verts: PackedVector3Array = info["vertices"]
-	var lo := Vector2(INF, INF)
-	var hi := Vector2(-INF, -INF)
-	for v in verts:
-		lo = Vector2(minf(lo.x, v.x), minf(lo.y, v.z))
-		hi = Vector2(maxf(hi.x, v.x), maxf(hi.y, v.z))
-	var middle := (lo + hi) * 0.5
-	return Vector2(centre.x, centre.z).distance_to(Vector2(landing.x, landing.z)) <= CM \
-		and middle.distance_to(Vector2(landing.x, landing.z)) <= CM
+	var origin: Vector4 = node.light().get_instance_shader_parameter("origin")
+	return Vector2(origin.x, origin.z).distance_to(Vector2(landing.x, landing.z)) <= CM
 
 
 # Every quad (two triangles) in the trace is a thin ribbon: its long side at least three times
@@ -392,22 +322,19 @@ static func _thin(tris: PackedVector3Array) -> bool:
 
 func _hazard_run(label: String, h: Node3D) -> void:
 	var o := _outline(h.descriptor())
-	var series := [_share(h.descriptor(), o, _hazard_fill(h))]
-	var old := [_old_share(h.descriptor(), o)]
+	var series := [_lit(h)]
 	var hit := -1
 	while hit < 0 and series.size() < 2000:
 		h.step(DT)
-		series.append(_share(h.descriptor(), o, _hazard_fill(h)))
-		old.append(_old_share(h.descriptor(), o))
+		series.append(_lit(h))
 		if h.is_live():
 			hit = series.size() - 1
 	if int(h.descriptor()["type"]) == Threat.Type.LANE and hit > 0:
-		# A LANE turns to its live band (base's look, _check_live_band) on the hit tick, so its
+		# A LANE turns to its live band (_check_live_band) on the hit tick, so its
 		# pending fill is measured up to the tick before, where the warning stands at 0.99999.
 		hit -= 1
 		series.resize(hit + 1)
-		old.resize(hit + 1)
-	_report_hit(label, h, o, series, old, hit)
+	_report_hit(label, h, o, series, hit)
 
 
 func _check_slag() -> void:
@@ -449,9 +376,8 @@ static func _live_look(node: Node3D) -> Dictionary:
 
 
 # The base 501b2821a live look, per kind: a live ring stays in the "fill" class (1) at PRIORITY
-# under the scorch tint, a live lane moves to "live" (16) at LIVE_PRIORITY with the
-# LIVE_ALPHA / RUN_ALPHA scale, and a boss slag (now driven like ring) sits in the "fill" class (1)
-# at PRIORITY under the scorch tint. A live shell had no fill on base; its fill (new in wave 36)
+# under the scorch tint, and a live lane moves to "live" (16) at LIVE_PRIORITY with the
+# LIVE_ALPHA / RUN_ALPHA scale. A live shell had no fill on base; its fill (new in wave 36)
 # lives one tick (projectile.gd frees the shell on its landing tick) in the "fill" class at PRIORITY.
 static func _live_ok(kind: String, look: Dictionary) -> bool:
 	var scorch := Color(Palette.HAZARD.lerp(Palette.CHARCOAL, 0.4), 0.8)
@@ -462,8 +388,6 @@ static func _live_ok(kind: String, look: Dictionary) -> bool:
 			return look["stencil"] == 1 and look["priority"] == 40
 		"lane":
 			return look["stencil"] == 16 and look["priority"] == 41 and is_equal_approx(look["scale"], 0.8 / 0.35)
-		"slag":
-			return look["stencil"] == 1 and look["priority"] == 40 and look["tint"].is_equal_approx(scorch)
 	return false
 
 
@@ -471,6 +395,8 @@ func _check_live() -> void:
 	# The base live look is the haze look's; the soft looks lighten a live lane (telegraph_clear_look_test).
 	var was := Threat.look()
 	Threat.set_look("haze")
+	# The painter's live look, on marks it still draws; the boss's slag and charge keep the light.
+	GroundLight.floor_light = false
 	var ring: Node3D = Telegraph.ring(_world, _ground, Threat.Type.INSTANT, Vector3(0.0, 0.0, -100.0), 4.5)
 	var lane: Node3D = Telegraph.lane(_world, _ground, Threat.Type.LANE, Vector3(20.0, 0.0, -100.0), Vector3.FORWARD, 11.0, 3.0)
 	var shell: Node3D = Telegraph.ring(_world, _ground, Threat.Type.PROJECTILE, Vector3(40.0, 0.0, -100.0), 3.6)
@@ -482,12 +408,13 @@ func _check_live() -> void:
 	slag.color = Palette.BRASS
 	_world.add_child(slag)
 	slag.step(1.01)
-	var looks := {"ring": _live_look(ring), "lane": _live_look(lane), "slag": _live_look(slag)}
+	var looks := {"ring": _live_look(ring), "lane": _live_look(lane)}
 	var ok: bool = Threat.haze() and is_equal_approx(Threat.LIVE_ALPHA, 0.8) and is_equal_approx(Threat.LIVE_SCORCH_ALPHA, 0.8) \
 		and is_equal_approx(Threat.AIR_LIVE_ALPHA, 0.61) and slag.is_live()
 	for kind in looks:
 		ok = ok and _live_ok(kind, looks[kind])
-	_report("a live ring, lane and slag draw as base", ok, "haze %s, LIVE %.2f, scorch %.2f, air %.2f; %s" % [Threat.haze(), Threat.LIVE_ALPHA,
+	ok = ok and _lit(slag) == 1.0 and slag.light().visible
+	_report("a live ring and lane draw as base, and a live slag stays lit full", ok, "haze %s, LIVE %.2f, scorch %.2f, air %.2f; %s" % [Threat.haze(), Threat.LIVE_ALPHA,
 		Threat.LIVE_SCORCH_ALPHA, Threat.AIR_LIVE_ALPHA, looks])
 	Threat.set_look(was)
 	var shell_look := _live_look(shell)
@@ -502,6 +429,7 @@ func _check_live() -> void:
 	bad.painter().drive({"stripe_motion": entry})
 	var bad_look := _live_look(bad)
 	_report("planted: a live ring in the live class fails", not _live_ok("ring", bad_look), "%s" % [bad_look])
+	GroundLight.floor_light = true
 	for node in [ring, lane, shell, slag, bad]:
 		node.free()
 
@@ -528,13 +456,14 @@ func _check_live_band() -> void:
 	h.color = Palette.BRASS
 	_world.add_child(h)
 	h.step(1.01)
-	var charge_fill := _hazard_fill(h)
+	var extent: Vector4 = h.light().get_instance_shader_parameter("extent")
 	var d: Dictionary = h.descriptor()
 	var round_two := {"hi": half - Threat.RAIL, "along_lo": -float(d["back"]), "along_hi": float(d["length"]) - Threat.CAP}
-	_report("a live lane's band runs as base", lane_fill.get("tag", false) and _live_band_ok(lane.descriptor(), lane_fill) and h.is_live()
-			and _live_band_ok(d, charge_fill) and not _live_band_ok(d, round_two),
-		"pack lane %s, charge %s, against %.2f m either side and the full length; round 2's band %s fails"
-			% [lane_fill, charge_fill, half * 0.9, round_two])
+	_report("a live lane's band runs as base, and the charge is lit full to its edges", lane_fill.get("tag", false)
+			and _live_band_ok(lane.descriptor(), lane_fill) and not _live_band_ok(lane.descriptor(), round_two)
+			and h.is_live() and _lit(h) == 1.0 and is_equal_approx(extent.y, float(d["length"])) and is_equal_approx(extent.z, half),
+		"pack lane %s against %.2f m either side and the full length; charge lit %.2f over %s; round 2's band %s fails"
+			% [lane_fill, half * 0.9, _lit(h), extent, round_two])
 	lane.free()
 	h.free()
 
@@ -600,3 +529,14 @@ func _check_narrow() -> void:
 		"%s; a reversed span and a vertex 0.8 m out fail the same checks" % ", ".join(rows))
 	for node in nodes:
 		node.free()
+
+
+# Headless tests compile no shader, so this reads the two halves: the trace says it is flight dots, and the paint
+# opens flight dots round the ball.
+func _opens_round_the_ball(ring: Node3D) -> bool:
+	var traces := Threat.driven_marks(ring.descriptor()).filter(func(mark): return String(mark["role"]).begins_with("trace"))
+	var code: String = (load("res://assets/shaders/telegraph_mark.gdshaderinc") as ShaderInclude).code
+	if T.plant_active("--plant-closed-shot-line"):
+		code = code.replace("above = off_the_ball(VERTEX, VIEW_MATRIX);", "")
+	return traces.size() == 2 and traces.all(func(mark): return int(mark["c1"].x) == Threat.Drive.DOTS) \
+		and "if (drive == 3) {\n\t\tabove = off_the_ball(VERTEX, VIEW_MATRIX);" in code and "lens_fade * above;" in code

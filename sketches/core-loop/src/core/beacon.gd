@@ -66,6 +66,7 @@ var _collar: MeshInstance3D
 var _mast_proxy: MeshInstance3D
 var _signal_spire: MeshInstance3D
 var _state_views: Array[MeshInstance3D] = []
+var _frame_views: Array[MeshInstance3D] = []
 var _lens_centre := Vector3.ZERO
 var _clamp_seat: Node3D
 var _last_tint := Color(-1.0, -1.0, -1.0, -1.0)
@@ -332,12 +333,15 @@ func _lantern() -> bool:
 					_slot_materials[path] = load(path) if ResourceLoader.exists(path) else null
 				if _slot_materials[path] != null:
 					view.material_override = _slot_materials[path]
+			if root == frame:
+				_frame_views.append(view)
 			if slot == "steel":
 				_state_views.append(view)
 			if root == lens:
 				_lens_centre = lens.transform * RecipeProps.relative_transform(view, lens) * view.mesh.get_aabb().get_center()
 	for shell in RecipeProps.shells("lantern_beacon", self, Transform3D.IDENTITY):
 		var view := shell as MeshInstance3D
+		_frame_views.append(view)
 		if view.get_surface_override_material(0) == RecipeProps.slot_material("steel"):
 			_state_views.append(view)
 	return true
@@ -374,6 +378,7 @@ func _ground_ring(terrain) -> ArrayMesh:
 
 
 func place(at: Vector3, seconds: float, ring_radius: float, terrain = null) -> void:
+	show()
 	global_position = at
 	duration = seconds
 	radius = ring_radius
@@ -382,6 +387,11 @@ func place(at: Vector3, seconds: float, ring_radius: float, terrain = null) -> v
 	sealed = true
 	_last_tint = Color(-1.0, -1.0, -1.0, -1.0)
 	_last_f = -1.0
+	# The caisson occupies the beacon seat. Its lantern still lights, but
+	# its steel uprights would cut across every trip over the knock plate.
+	var plate: bool = terrain != null and terrain.has_method("return_courses") and not terrain.return_courses().is_empty()
+	for frame in _frame_views:
+		frame.visible = not plate
 	_ring_retired = false
 	_ring.scale = Vector3(radius, 1.0, radius)
 	_ring.position = Vector3.UP * 0.09
@@ -406,14 +416,15 @@ func fraction() -> float:
 	return clampf(progress / maxf(0.01, duration), 0.0, 1.0)
 
 
-func advance(delta: float, ball: Vector3, is_sealed := false) -> bool:
+# `low` is false for a ball that only passes far overhead: before the fight that is no arrival.
+func advance(delta: float, ball: Vector3, is_sealed := false, low := true) -> bool:
 	if phase == READY:
 		return false
 	var was_sealed := sealed
 	sealed = is_sealed
 	if was_sealed != sealed:
 		_refresh()
-	if not in_ring(ball):
+	if not in_ring(ball) or (is_sealed and not low):
 		return false
 	phase = CHARGING
 	if is_sealed:

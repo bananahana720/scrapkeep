@@ -132,16 +132,17 @@ func _check_patch_and_pilot_call_selection() -> void:
 	var locked_patch := PilotStory.pick_run_call("ultimate_landed", ult, 2, "pylon_engineer", 11, all_classes, profile, codex, {}, false)
 	_t.eq("Patch's call hidden before patch.ch2", locked_patch, {})
 
+	# The radio carries only the rows marked spoken: these causes bring no word, wire punched or not.
 	codex.mark("patch.wire.w1")
 	for world in [2, 3]:
 		var patch_call := PilotStory.pick_run_call("ultimate_landed", ult, world, "pylon_engineer", 17, all_classes, profile, codex, {}, false)
-		_t.eq("Patch's call fires in W%d once patch.ch2 is punched" % world, String(patch_call.get("speaker", "")), "patch")
+		_t.eq("W%d a landed ultimate brings no radio word" % world, patch_call, {})
 
-	var waking_call := PilotStory.pick_run_call("swarm_scattered", [Vector3.ZERO, 3], 2, "pylon_engineer", 7, all_classes, profile, codex, {}, false)
-	_t.eq("W2 swarm_scattered fires Waking call", String(waking_call.get("speaker", "")), "waking")
+	var scatter_call := PilotStory.pick_run_call("swarm_scattered", [Vector3.ZERO, 3], 2, "pylon_engineer", 7, all_classes, profile, codex, {}, false)
+	_t.eq("W2 swarm_scattered brings no radio word", scatter_call, {})
 
 	var ring_call := PilotStory.pick_run_call("enemy_ringed_out", ["ballast_heavy", Vector3.ZERO], 3, "pylon_engineer", 7, all_classes, profile, codex, {}, false)
-	_t.eq("W3 enemy_ringed_out fires roost_crew call", String(ring_call.get("speaker", "")), "roost_crew")
+	_t.eq("W3 enemy_ringed_out brings no radio word", ring_call, {})
 
 	var adapt_call := PilotStory.pick_run_call("mind_adapted", ["ram", "icon"], 3, "pylon_engineer", 7, all_classes, profile, codex, {}, false)
 	_t.eq("W3 mind_adapted fires mind call", String(adapt_call.get("speaker", "")), "mind")

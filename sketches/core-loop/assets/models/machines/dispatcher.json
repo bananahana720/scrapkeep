@@ -1,0 +1,266 @@
+{
+ "parts": {
+  "DispatcherBody": [
+   "",
+   0.0,
+   0.4,
+   -0.0
+  ],
+  "DispatcherNeck": [
+   "DispatcherBody",
+   0.0,
+   1.9,
+   0.15
+  ],
+  "DispatcherMouth": [
+   "DispatcherNeck",
+   0.0,
+   3.2,
+   -2.54
+  ],
+  "Look": [
+   "DispatcherBody",
+   0.0,
+   2.48,
+   -0.52
+  ],
+  "DispatcherRadar": [
+   "DispatcherBody",
+   0.85,
+   2.0,
+   0.55
+  ]
+ },
+ "poses": {
+  "rest": {},
+  "notice": {
+   "DispatcherNeck": [
+    0,
+    0,
+    0,
+    0.0,
+    0.12187,
+    -0.0,
+    0.99255
+   ],
+   "DispatcherRadar": [
+    0,
+    0,
+    0,
+    0.0,
+    0.0,
+    0.34202,
+    0.93969
+   ]
+  },
+  "windup": {
+   "DispatcherNeck": [
+    0,
+    0.1,
+    0,
+    0.14781,
+    0.0,
+    -0.0,
+    0.98902
+   ],
+   "DispatcherMouth": [
+    0,
+    0,
+    0,
+    0.29237,
+    0.0,
+    -0.0,
+    0.9563
+   ],
+   "DispatcherRadar": [
+    0,
+    0,
+    0,
+    0.0,
+    0.0,
+    0.40674,
+    0.91355
+   ]
+  },
+  "strike": {
+   "DispatcherNeck": [
+    0,
+    -0.12,
+    0,
+    -0.1132,
+    0.0,
+    -0.0,
+    0.99357
+   ],
+   "DispatcherMouth": [
+    0,
+    -0.1,
+    0,
+    -0.19081,
+    0.0,
+    -0.0,
+    0.98163
+   ]
+  },
+  "spent": {
+   "DispatcherNeck": [
+    0,
+    -0.16,
+    -0.08,
+    -0.24192,
+    0.0,
+    -0.0,
+    0.9703
+   ],
+   "DispatcherMouth": [
+    0,
+    -0.14,
+    0,
+    -0.32557,
+    0.0,
+    -0.0,
+    0.94552
+   ],
+   "DispatcherRadar": [
+    0,
+    0,
+    0,
+    0.0,
+    0.0,
+    -0.46947,
+    0.88295
+   ]
+  },
+  "work": {
+   "DispatcherNeck": [
+    0,
+    0,
+    0,
+    0.0,
+    -0.20791,
+    -0.0,
+    0.97815
+   ]
+  },
+  "off": {
+   "DispatcherNeck": [
+    0,
+    0,
+    0,
+    -0.05055,
+    0.25846,
+    0.01355,
+    0.9646
+   ],
+   "DispatcherMouth": [
+    0,
+    -0.1,
+    0,
+    -0.08716,
+    0.0,
+    -0.0,
+    0.99619
+   ],
+   "DispatcherRadar": [
+    0,
+    0,
+    0,
+    0.0,
+    0.0,
+    -0.42262,
+    0.90631
+   ]
+  }
+ },
+ "rolls": {},
+ "load": "",
+ "sprung": "",
+ "breaks": [
+  {
+   "name": "Part_Cabin",
+   "bone": "DispatcherBody",
+   "weight": 1.6,
+   "rolls": false,
+   "tool": false,
+   "heart": [
+    0.0,
+    0.93,
+    -0.0
+   ]
+  },
+  {
+   "name": "Part_Neck",
+   "bone": "DispatcherNeck",
+   "weight": 1.0,
+   "rolls": false,
+   "tool": true,
+   "heart": [
+    0.0,
+    1.5055,
+    -1.4191
+   ]
+  },
+  {
+   "name": "Part_Signal",
+   "bone": "DispatcherRadar",
+   "weight": 0.4,
+   "rolls": false,
+   "tool": false,
+   "heart": [
+    0.4525,
+    0.38,
+    -0.0
+   ]
+  },
+  {
+   "name": "look",
+   "bone": "Look",
+   "weight": 0.3,
+   "rolls": false,
+   "tool": false,
+   "heart": [
+    0.0,
+    0.1077,
+    0.1742
+   ]
+  }
+ ],
+ "sockets": {
+  "Exhaust": [
+   "DispatcherBody",
+   -0.72,
+   2.26,
+   0.52,
+   0.0,
+   1.0,
+   -0.0
+  ],
+  "WarningLamp": [
+   "Look",
+   0.0,
+   -0.0501,
+   -0.1253,
+   0.0,
+   -0.3714,
+   -0.9285
+  ],
+  "drop_mouth": [
+   "DispatcherMouth",
+   0.0,
+   -0.92,
+   -0.04,
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "Beacon": [
+   "DispatcherBody",
+   0.0,
+   2.08,
+   -0.52,
+   0.0,
+   0.0,
+   -1.0
+  ]
+ }
+}

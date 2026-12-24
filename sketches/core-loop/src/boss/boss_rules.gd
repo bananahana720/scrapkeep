@@ -1,7 +1,6 @@
 extends RefCounted
 
-# A target with this meta shows a hit by itself: no number and no sound word is written over it.
-const QUIET_HITS := &"quiet_hits"
+const QUIET_HITS := preload("res://src/core/hit_marks.gd").QUIET
 
 const POSTURE := {"curve": 2.0, "ram_shatters": false, "mult_max": 1.5}
 const MAX_HP := 4.0
@@ -48,6 +47,8 @@ const ABOVE := 1.2
 
 const CRANE_PERIOD := 3.4
 const CRANE_WARN := 1.4
+# From the moment one lane is clear until the other bar strikes.
+const CRANE_BREATH := 1.5
 const CRANE_SWEEP := 1.2
 const CRANE_SPAN := 1.3962634
 const CRANE_BAND := Vector2(3.0, 20.0)
@@ -99,6 +100,11 @@ const CHARGE_SPEED := 30.0
 const CHARGE_OVERSHOOT := 10.0
 const CHARGE_RECOVER := 1.0
 const CHARGE_REST := 1.4
+const CHARGE_HOLD := 0.8
+const CHARGE_SIDLE := 7.0
+const CHARGE_BRAKE := 25.0
+# Hull and ball together. With less room than this in front of the wall he stops dead at the ball.
+const CHARGE_PASS := 16.0
 const CHARGE_SHOVE_SIDE := 12.0
 const CHARGE_SHOVE_UP := 9.0
 const CHARGE_GRACE := 1.0

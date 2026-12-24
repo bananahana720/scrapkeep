@@ -211,7 +211,7 @@ func _run() -> void:
 	flow.show_title()
 	await _frames(2)
 
-	# A first run at the gate goes by pilot select, where the prologue plays.
+	# A first run at the gate rolls straight in too, and Moss says the note over the radio.
 	_game.screens.prologue_enabled = true
 	_game.hud.profile.callouts_seen.erase("lore.prologue")
 	if _game.screens.prologue_due():
@@ -222,13 +222,18 @@ func _run() -> void:
 		await _physics(4)
 		_game.screen_key(KEY_SPACE)
 		await _frames(2)
-		_t.check("a first run at the gate goes to pilot select with the prologue", flow.state_name() == "class_select"
-			and _game.screens.prologue_showing() and not _take.busy(), flow.state_name())
-		_game.screens.end_prologue()
+		_t.check("a first run at the gate starts the take, not the pilot page", flow.state_name() == "title" and _take.busy()
+			and not _game.screens.prologue_showing(), flow.state_name())
+		_take.set_process(false)
+		await _step_while(LaunchTake.WIND)
+		await _step_while(LaunchTake.COVER)
+		_t.check("and the run is on under the swipe", flow.in_stage(), flow.state_name())
+		await _step_while(LaunchTake.HOLD)
+		await _step_while(LaunchTake.REVEAL)
 		flow.show_title()
 		await _frames(2)
 	else:
-		_t.check("the prologue was due for the fallback check", false, "seen already")
+		_t.check("the note was due for the first-run check", false, "seen already")
 	_game.screens.prologue_enabled = false
 
 	# Reduced motion: no wind, still lines.

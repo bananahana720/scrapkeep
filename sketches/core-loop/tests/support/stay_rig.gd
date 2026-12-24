@@ -27,6 +27,8 @@ func _start(title: String) -> void:
 	g.flow.choose_class(0)
 	g.events.part_gained.connect(func(id: String, source: String): gained.append([id, source]))
 	await physics_frame
+	# Every script is loaded now: tools/stay_faults.mjs takes a planted fault out again at this line.
+	print("READY")
 
 
 func _enter(stage: int, retry: bool) -> void:

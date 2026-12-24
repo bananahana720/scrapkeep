@@ -185,8 +185,16 @@ const PARK_TABLE_ALIASES = {
   destructible_rows: ["destructible_rows", "destructibles", "DestructibleVisuals"],
   weather_rows: ["weather_rows", "weather"],
   event_rows: ["event_rows", "_park_states", "natural_footprint", "NaturalFootprint"],
-  park_rows: ["park_rows", "ParkSites", "in_clear_view", "LANDFORM_SURFACE", "talus_mesa"],
+  park_rows: [
+    "park_rows",
+    "ParkSites",
+    "in_clear_view",
+    "LANDFORM_SURFACE",
+    "talus_mesa",
+    "park_lay",
+  ],
   wear_rows: ["wear_rows"],
+  heat_rows: ["heat_rows", "heat_works", "HeatWorks"],
   sunk_rows: ["sunk_rows"],
   cable_rows: ["cable_rows"],
   chute_rows: ["chute_rows", "flume_chute", "trough"],
@@ -783,10 +791,18 @@ function checkParkAndAuxKeys(parkKeys, auxGroups, index, skipIds) {
       );
     }
   }
-  const AUX_META_SKIP = new Set(["schema", "ball_radius_m", "glbs", "limit_m", "split_h_m"]);
+  const AUX_META_SKIP = new Set([
+    "schema",
+    "ball_radius_m",
+    "glbs",
+    "limit_m",
+    "measured",
+    "split_h_m",
+  ]);
   for (const grp of auxGroups) {
     for (const entry of [...grp.keys.values()].sort((a, b) => a.path.localeCompare(b.path))) {
       if (NOTES_KEYS.has(entry.key) || AUX_META_SKIP.has(entry.key)) continue;
+      if (AUX_META_SKIP.has(entry.path.split(".")[0])) continue;
       if (grp.label.includes("props/") && (entry.key === "pin" || entry.path === "spots[].near"))
         continue;
       const res = classifyReaders({ key: entry.key, parentKey: "", aliases: grp.aliases, index });

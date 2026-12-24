@@ -7,25 +7,34 @@ const RunFacts := preload("res://src/core/run_facts.gd")
 # the yard. A row is a pilot's id and:
 #
 #   model    the thing, a scene file; it is drawn to fit the place it hangs in
-#   map, at  the park and the spot (x, z) where it hangs on a post, in the open beside the main road
-#   yard     {"at": (x, z), "yaw": degrees}, the post in Camp that stands empty until it is home; "tall" makes post and
+#   map, at  the park and the spot (x, z) where it hangs on a post, in the open beside the main road; "post" is how high
+#            that post is, in metres
+#   yard     {"at": (x, z), "yaw": degrees}, the post in Camp that stands empty until it is home, in sight of the start
+#            and off the ways the ball takes from there, for nothing on it is solid; "tall" makes post and
 #            thing so much larger there, "pole" is how high a bare pole is before that, in metres
 #   stands   true when it sits on top of a bare pole instead of hanging from an arm
-#   does     what it does in Camp every morning from then on, a name in camp_wish.gd
+#   face     where a seat on its pole looks, in degrees: 0 is along +z, 90 along +x
+#   glints   true when its metal catches the light while it hangs, in the park and in Camp
+#   does     what it does in Camp every morning from then on, a name in camp_wish.gd; "sit" puts it on a sprung arm there
+#            and the pilot on top, looking away from the arm's foot
 #   wish, thanks   what the pilot says while it is missing, and on the first morning it is there; "" says nothing
 #
 # A row without a model, or one with a part missing, waits until it is whole: nobody wishes for it yet. Nothing in the game needs a wish, and
 # whoever rolls past the thing loses nothing.
 const ROWS := {
-	"runner_gunner": {"wish": "Post. Wants a whistle.", "thanks": "Whistle. Half flat. Mine."},
-	"tarn": {"wish": "An iron seat might hold me, I sometimes think.", "thanks": ""},
+	"runner_gunner": {"model": "res://assets/models/camp/steam_whistle.glb", "map": "park_flume", "at": Vector2(122.0, 376.0), "post": 4.6,
+		"glints": true, "yard": {"at": Vector2(8.0, -5.0), "yaw": 0.0, "tall": 1.34, "pole": 3.6}, "does": "whistle",
+		"wish": "Post. Wants a whistle.", "thanks": "Whistle. Half flat. Mine."},
+	"tarn": {"model": "res://assets/models/camp/tractor_seat.glb", "map": "park_flume", "at": Vector2(111.0, 245.0), "post": 2.0, "stands": true,
+		"glints": true, "face": -95.0, "yard": {"at": Vector2(-6.5, -6.0), "yaw": 110.0, "tall": 1.5}, "does": "sit",
+		"wish": "An iron seat might hold me, I sometimes think.", "thanks": ""},
 	"demolitions_caster": {"wish": "Rain barrel. Half full. About half. I hate about.",
 		"thanks": "Forty one point two. Thank you. Point three."},
 	"tally": {"wish": "Nobody's told me who's home, post. You want a horn.", "thanks": "Good evening, horn. Who've we got."},
 	"remembered_cannon": {"wish": "People knock, I gather. I have no knuckles.",
 		"thanks": "I have rung it. I was already in. Sorry."},
 	"pylon_engineer": {"model": "res://assets/models/camp/needle_cap.glb", "map": "park_crown", "at": Vector2(9.0, -512.0), "stands": true,
-		"yard": {"at": Vector2(8.6, 15.0), "yaw": 0.0, "tall": 1.34, "pole": 4.3}, "does": "spin",
+		"yard": {"at": Vector2(10.0, 4.0), "yaw": 0.0, "tall": 1.34, "pole": 4.3}, "does": "spin",
 		"wish": "That pole's bald. Not my business.", "thanks": "Didn't ask for it. Don't move it."},
 	"line_splicer": {"wish": "Never wanted a coat peg. My blanket likes the floor.",
 		"thanks": "Never asked for that. Is it staying up."},
