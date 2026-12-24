@@ -1049,13 +1049,19 @@ func _boss_attacks_started() -> Dictionary:
 	return out
 
 
+func _doing() -> String:
+	var state = game.player.state
+	return BotFightLog.doing(game.player.planar_velocity(), _stick_to_world(source.hold.get("move", Vector2.ZERO)), state.grounded,
+		source.hold.get("brake_held", false), state.boost_cooldown > 0.0)
+
+
 func _on_player_hit(amount: float, source_id: String) -> void:
 	var hull: float = amount if _hull_seen < 0.0 else maxf(0.0, _hull_seen - float(game.run.hp))
 	_hull_seen = float(game.run.hp)
 	_count("hp_lost", amount)
 	_count("hull_lost", hull)
 	_count("hits")
-	_fight_log.landed(source_id + (":" + _blow_attack if _blow_attack != "" else ""), amount, hull, float(game.run.hp))
+	_fight_log.landed(source_id + (":" + _blow_attack if _blow_attack != "" else ""), amount, hull, float(game.run.hp), _doing())
 	_blow_attack = ""
 	_note_contact_hit(hull)
 	_fair.hit(source_id, hull)

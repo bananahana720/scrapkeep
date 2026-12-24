@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -10,6 +10,7 @@ import { findPathLeaks, loadPrivateWords, scanChanges, wordHits } from "./lib/pr
 import {
   checkBase,
   checkGroup,
+  checkPrivate,
   checkRoom,
   checkSaves,
   checkSound,
@@ -137,6 +138,78 @@ test("a push is refused for a private word in any commit it publishes, a merge o
     commit("tool.txt", "runs elsewhere\n", { message: "tidy" });
     assert.equal(clean([`${base}..HEAD`]), false);
     assert.match(said.join("\n"), /tool\.txt:1 adds .*Zyxqhost/);
+  });
+});
+
+test("preflight reads every commit you have not pushed, not only what is left of them", () => {
+  repo(({ dir, git, write, commit }) => {
+    write("words.txt", "Zyxqhost\n");
+    write(".gitignore", "words.txt\n");
+    const base = commit("readme.md", "hello\n");
+    const env = { SCRAPKEEP_PRIVATE_WORDS: path.join(dir, "words.txt") };
+    commit("tool.txt", `cd ${home("quentin")}/repo\n`);
+    const [now] = checkPrivate(dir, { base, env });
+    assert.equal(now.level, "FAIL");
+    assert.match(now.text, /your changes would publish this:\s+tool\.txt:1/);
+    commit("tool.txt", "cd repo\n", { message: "tidy" });
+    const found = checkPrivate(dir, { base, env });
+    assert.deepEqual(
+      found.map(({ level }) => level),
+      ["FAIL"],
+    );
+    assert.match(found[0].text, /still hold this:\s+commit \w{10}, tool\.txt:1 adds .*quentin/);
+    git(["update-ref", "refs/remotes/origin/side", "HEAD"]);
+    assert.equal(checkPrivate(dir, { base, env })[0].level, "ok");
+  });
+});
+
+test("a commit with a private word in a file or its message is stopped, a merge of clean work is not", () => {
+  repo(({ dir, git, write, commit }) => {
+    const root = path.resolve(import.meta.dirname, "..");
+    for (const file of ["lib", "private-commit.mjs"]) {
+      cpSync(path.join(root, "scripts", file), path.join(dir, "scripts", file), {
+        recursive: true,
+      });
+    }
+    write("words.txt", "Zyxqhost\n");
+    write(".gitignore", "words.txt\nscripts\nhooks\n");
+    commit("readme.md", "hello\n");
+    const call = 'exec node "$(git rev-parse --show-toplevel)/scripts/private-commit.mjs"';
+    for (const [hook, args] of [
+      ["pre-commit", "--staged"],
+      ["pre-merge-commit", "--staged"],
+      ["commit-msg", '--message "$1"'],
+    ]) {
+      writeFileSync(path.join(dir, ".git/hooks", hook), `#!/bin/sh\n${call} ${args}\n`, {
+        mode: 0o755,
+      });
+    }
+    const attempt = (...args) =>
+      spawnSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@t", ...args], {
+        encoding: "utf8",
+        env: { ...process.env, SCRAPKEEP_PRIVATE_WORDS: path.join(dir, "words.txt") },
+      });
+    const stopped = (ran, why) => {
+      assert.equal(ran.status, 1, ran.stderr);
+      assert.match(ran.stderr, why);
+    };
+    write("tool.txt", `cd ${home("quentin")}/repo\n`);
+    git(["add", "tool.txt"]);
+    stopped(attempt("commit", "-m", "tool"), /tool\.txt:1 adds .*quentin/);
+    write("tool.txt", "cd repo\n");
+    stopped(attempt("commit", "-m", "tool"), /tool\.txt:1 adds .*quentin/);
+    git(["add", "tool.txt"]);
+    stopped(attempt("commit", "-m", "runs on Zyxqhost"), /the message holds "Zyxqhost"/);
+    assert.equal(attempt("commit", "-m", "tool").status, 0);
+
+    git(["switch", "-qc", "side", "HEAD~1"]);
+    write("side.txt", "Zyxqhost, published long ago\n");
+    git(["add", "side.txt"]);
+    git(["commit", "-qnm", "side"]);
+    git(["switch", "-q", "main"]);
+    const merged = attempt("merge", "--no-edit", "side");
+    assert.equal(merged.status, 0, merged.stderr);
+    assert.equal(git(["rev-list", "--merges", "--count", "HEAD"]), "1");
   });
 });
 

@@ -65,6 +65,24 @@ func _run() -> void:
 	var played: bool = _take.play(func(): ran[0] = true)
 	_t.check("not live, on_cover runs at once and nothing shows", not played and ran[0] and not _take.busy() and not _take._layer.visible, "")
 
+	# The word stands on the bare panel only. A first start waits long, so it drops the rays as well.
+	_take.force_live = true
+	_take.live = true
+	var park := {"map": "park_dam"}
+	for row: Array in [["a swipe without a picture", {}, false], ["a swipe with a picture", park, false], ["a first start", park, true]]:
+		_take.destination(row[1])
+		_take.first_start = row[2]
+		_take.play(func(): pass, Callable(), func(): return false)
+		_take.set_process(false)
+		_take.advance(1.0)
+		_take.advance(1.0)
+		var on: Dictionary = _take.dressing()
+		_t.check("%s covers with the right things on it" % row[0],
+			_take.covering() and on.word == row[1].is_empty() and on.rays == (not row[2] and not _take.reduced_motion), str(on))
+		_take.advance(LaunchTake.HOLD_MAX_S)
+		_take.advance(1.0)
+	_t.check("the next take is an ordinary one again", not _take.busy() and not _take.first_start)
+
 	# A long draw with new pipelines must block the release even after the
 	# ordinary hold times out. Inject the draw without actually sleeping.
 	_take.force_live = true
@@ -83,6 +101,7 @@ func _run() -> void:
 	_take.observe_draw(1, LaunchTake.COLD_DRAW_US + 1)
 	_take.advance(3.0)
 	_t.check("cold cover suspends the simulation past the normal timeout", _take.covering() and paused)
+	_t.check("a wait that turns out long drops the word and the rays", _take.dressing() == {"word": false, "rays": false})
 	_take.show_preparation(4, 6)
 	_take.show_preparation(2, 6)
 	var mark = _take.find_child("FirstStartProgress", true, false)

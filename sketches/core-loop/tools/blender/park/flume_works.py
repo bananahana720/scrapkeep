@@ -45,16 +45,16 @@ C. Flume ride pieces (origin "entry_lip", +Z the ride): the trough cross-section
 D. Liners (section "D. liners" below; ids liner_<row>, one GLB each now that every liner is a flush lane, selected with --liners). Decoration only: no -col mesh, the
    stamped terrain stays the only collider. Registry origin "centre", no fit: park_recipes.gd places the GLB rigidly at the row's
    `at`, y = ground(at), turned by yaw_deg, never scaled, so every vertex is conformed to ground.bin (the bake): its local y is
-   ground(world x, z) - ground(at) + an offset (0.05 m base, raised features at most 0.25 m, the middle 40 % of the width flush) outside
-   any ride footprint; inside one the surface stands 0.03 to 0.12 m over the game's ground mesh (see FLUSH_MIN, FLUSH_LANE).
-   Rebuild after a re-bake. --check re-reads ground.bin and reports the vertical gap between the base mesh and the ground.
+   ground(world x, z) - ground(at) + an offset (0.05 m base): the whole surface, rims too, stands 0.03 to 0.12 m over the game's ground
+   mesh (see FLUSH_MIN, FLUSH_LANE), because a ball sinks into the stone by as much.
+   Rebuild after a re-bake (--liners, then --cover); scripts/lib/linings.mjs turns the lint red until that is done. --check re-reads ground.bin and reports the vertical gap between the base mesh and the ground.
 
 Conventions as grind.py: +Y up, one "enamel" vertex-colour slot, Southwest palette only (copper b77843, never brass),
 deterministic (no randomness, rebuilds are byte-identical), the collision mesh is the object "<id>-col-col" (the importer
 strips one "-col"), budgets from asset_budgets.json (landform 8000 tris, detail 1500 tris, one draw per mesh).
 
   prlimit (12 GiB address space) -- blender --background --threads 2 --python-exit-code 1 --python \
-      sketches/core-loop/tools/blender/park/flume_works.py -- [--out-dir DIR] [--only ID] [--liners] [--count-only] [--check] [--registry]
+      sketches/core-loop/tools/blender/park/flume_works.py -- [--out-dir DIR] [--only ID] [--liners] [--count-only] [--check] [--cover] [--registry]
   --check     rebuild nothing: verify the GLBs already in --out-dir (collider boxes / wedges, hugging, flume section, rails)
   --registry  print the registry.d fragment (assets/registry.d/park_flume_works.json) for these ids
   --isles     act on the islands liners (liner_run_turn_wash, liner_lookout_stair, liner_east_ribs, liner_net_post_run, liner_cloud_wash_east,
@@ -1677,19 +1677,27 @@ GRIT_MAX = 60
 CHECK_MIN, CHECK_MAX = -0.05, 0.30
 
 LINERS = {
-    "liner_trestle_hollow": {"style": "sandstone", "at": (-185.0, 10.0), "size": (289.0, 8.0, 40.0), "yaw": 14.0, "flush_lane": True},
+    "liner_trestle_hollow": {"style": "sandstone", "at": (-185.0, 10.0), "size": (289.0, 8.0, 40.0), "yaw": 14.0, "flush_lane": True, "open_end": -1},
     "liner_gap_wash": {"style": "sandstone", "at": (-255.0, -335.0), "size": (180.0, 4.0, 40.0), "yaw": -16.0, "flush_lane": True},
     "liner_mesa_spill": {"style": "sandstone", "at": (-570.0, -520.0), "size": (120.0, 4.0, 30.0), "yaw": 90.0, "flush_lane": True},
     "liner_bend_return_wash": {"style": "sandstone", "at": (75.0, 35.0), "size": (147.6, 4.0, 50.0), "yaw": -28.3, "flush_lane": True},
     "liner_bench_run_wash": {"style": "sandstone", "at": (-80.0, 305.0), "size": (190.0, 4.0, 30.0), "yaw": -15.0, "flush_lane": True},
-    "liner_wasteway_chute": {"style": "concrete", "at": (85.0, 335.0), "size": (214.0, 10.0, 30.0), "yaw": 37.4, "gauge": True, "flush_lane": True, "above_all_diags": True, "min_lift": 0.15},
+    "liner_wasteway_chute": {"style": "concrete", "at": (85.0, 335.0), "size": (214.0, 10.0, 30.0), "yaw": 37.4, "gauge": True, "flush_lane": True},
     "liner_weir_chute": {"style": "concrete", "at": (-299.0, -595.0), "size": (140.0, 40.0, 30.0), "yaw": 90.0, "flush_lane": True},
-    "liner_weir_pond": {"style": "pond", "at": (-650.0, -690.0), "size": (140.0, 3.0, 160.0), "yaw": 0.0, "flush_lane": True},
-    "liner_main_canal": {"style": "canal", "at": (-385.0, -275.0), "size": (177.2, 3.0, 40.0), "yaw": 73.6, "flush_lane": True},
+    "liner_weir_pond": {"style": "pond", "at": (-650.0, -690.0), "size": (140.0, 3.0, 160.0), "yaw": 0.0, "flush_lane": True, "open_end": 0},
+    "liner_main_canal": {"style": "canal", "at": (-385.0, -275.0), "size": (177.2, 3.0, 40.0), "yaw": 73.6, "flush_lane": True, "open_end": 1},
     "liner_butte_gap": {"style": "canal", "at": (-280.0, -230.0), "size": (80.0, 3.0, 24.0), "yaw": 30.0, "flush_lane": True},
     "liner_lateral_canal": {"style": "canal", "at": (-270.0, 15.0), "size": (286.5, 3.0, 40.0), "yaw": 29.2, "flush_lane": True},
 }
-LINER_IDS = list(LINERS)
+def drawn_liners(park):
+    """The linings that the park's own rows name as their recipe. An empty recipe there hides a lining: it is built and covered no
+    more, and takes no ground from another."""
+    rows = json.loads((kit.SKETCH / "src/world/park" / (park + ".json")).read_text())["park_rows"]
+    return {r["recipe"] for r in rows if str(r.get("recipe", "")).startswith("liner_")}
+
+
+DRAWN = {park: drawn_liners(park) for park in ("park_flume", "park_pit", "park_islands")}
+LINER_IDS = [rid for rid in LINERS if rid in DRAWN["park_flume"]]
 PIT_LINERS = {
     "liner_dump_wash_1": {"park": "park_pit", "style": "sandstone", "at": (-465.7, -531.2), "size": (67.8, 10.0, 36.0), "yaw": 74.8, "flush_lane": True},
     "liner_dump_wash_2": {"park": "park_pit", "style": "sandstone", "at": (-402.3, -519.4), "size": (61.7, 10.0, 36.0), "yaw": 84.6, "flush_lane": True},
@@ -1847,22 +1855,6 @@ SLIVER = 1e-6
 CAPV = FLUSH_LANE - 5e-5
 
 
-_FPQ = {}
-
-
-def fp_inside(park, x, z, reach=0.0):
-    q = _FPQ.get(park)
-    if q is None:
-        q = _FPQ[park] = [(at[0], at[1], (hl + hw + 1.0) ** 2, hl, hw, f, a) for rid, at, hl, hw, f, a in ride_footprints(park)]
-    for ax, az, r2, hl, hw, f, a in q:
-        dx, dz = x - ax, z - az
-        if dx * dx + dz * dz > r2:
-            continue
-        if abs(dx * f[0] + dz * f[1]) <= hl + reach + 1e-6 and abs(dx * a[0] + dz * a[1]) <= hw + reach + 1e-6:
-            return True
-    return False
-
-
 def _fp_edges(fp):
     """The four edge lines of a footprint as (nx, nz, c, other axis, half extent along it, at)."""
     rid, at, hl, hw, f, a = fp
@@ -1966,44 +1958,15 @@ def poly_area(poly):
     return 0.5 * sum(poly[i][0] * poly[(i + 1) % len(poly)][1] - poly[(i + 1) % len(poly)][0] * poly[i][1] for i in range(len(poly)))
 
 
-def _clip_keep(poly, nx, nz, c):
-    """The part of a convex polygon with nx x + nz z <= c."""
-    out = []
-    n = len(poly)
-    for i in range(n):
-        p, q = poly[i], poly[(i + 1) % n]
-        dp = nx * p[0] + nz * p[1] - c
-        dq = nx * q[0] + nz * q[1] - c
-        if dp <= 1e-12:
-            out.append(p)
-        if (dp < -1e-12 and dq > 1e-12) or (dp > 1e-12 and dq < -1e-12):
-            t = dp / (dp - dq)
-            out.append((p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t))
-    return out
-
-
-def clip_to_footprint(poly, fp):
-    rid, at, hl, hw, f, a = fp
-    cf = f[0] * at[0] + f[1] * at[1]
-    ca = a[0] * at[0] + a[1] * at[1]
-    e = 1e-6
-    for nx, nz, c in ((f[0], f[1], cf + hl + e), (-f[0], -f[1], -(cf - hl) + e), (a[0], a[1], ca + hw + e), (-a[0], -a[1], -(ca - hw) + e)):
-        if not poly:
-            break
-        poly = _clip_keep(poly, nx, nz, c)
-    return poly
-
-
 def tri_extremes(row, t):
     lo, hi = tri_extremes_at(row, t)[::2]
     return lo, hi
 
 
 def tri_extremes_at(row, t):
-    """Exact (lowest clearance over the whole triangle, highest clearance inside a ride footprint or None) of a triangle's surface
+    """Exact (lowest clearance over the whole triangle, its point, highest clearance, its point) of a triangle's surface
     above the game's ground mesh. t is three (world x, world z, local y). The difference is linear on every piece of the triangle that
-    lies in one ground mesh triangle, so its extremes sit at the vertices of the pieces: the triangle cut by the mesh's edges, and
-    its part inside each footprint (a convex clip) cut the same way."""
+    lies in one ground mesh triangle, so its extremes sit at the vertices of the pieces: the triangle cut by the mesh's edges."""
     (x0, z0, y0), (x1, z1, y1), (x2, z2, y2) = t
     d = (x1 - x0) * (z2 - z0) - (x2 - x0) * (z1 - z0)
     if abs(d) < 1e-12:
@@ -2028,17 +1991,9 @@ def tri_extremes_at(row, t):
             ps = [q for f in ps for q in split_poly(f, line)]
         return [p for f in ps for p in f]
     pts = points(poly)
-    plo = min(pts, key=clearance)
+    plo, top = min(pts, key=clearance), max(pts, key=clearance)
     lo = clearance(plo)
-    hi = phi = None
-    for fp in _fp_near(park, bx0, bx1, bz0, bz1):
-        cp = clip_to_footprint(poly, fp)
-        if cp:
-            q = max(points(cp), key=clearance)
-            h = clearance(q)
-            if hi is None or h > hi:
-                hi, phi = h, q
-    return lo, plo, hi, phi
+    return lo, plo, clearance(top), top
 
 
 def _bary(p, a, b, c):
@@ -2077,17 +2032,10 @@ class FlushCell:
         return u * o[0] + v * o[2] + w * o[3]
 
     def point(self, x, z):
-        """(world x, world z, local y) of the surface over the world point: the ground mesh plus the offset, held to the band
-        inside a footprint."""
+        """(world x, world z, local y) of the surface over the world point: the ground mesh plus the offset, held to the band."""
         row = self.row
         lx, lz = row.local(x, z)
-        if row.above_all_diags:
-            # Avoid Terrain3D vs ground_db diagonal flip z-fighting along steep curved lips.
-            off = max(self.off_at(lx, lz), row.min_lift)
-            return x, z, ground_at(x, z, row.park)[1] + off - row.g0
-        off = max(self.off_at(lx, lz), MINV)
-        if fp_inside(row.park, x, z):
-            off = min(off, CAPV)
+        off = min(max(self.off_at(lx, lz), MINV), CAPV)
         return x, z, ground_db(x, z, row.park) + off - row.g0
 
 
@@ -2112,7 +2060,7 @@ def emit_flush(row, V, cells):
     """All drawn triangles of a flush row, as (three (lx, y, lz), colour). A cell whose plain triangles keep the band exactly (against the
     game's ground mesh) stays plain, its corner offsets moved within the band when that makes it fit; the others are cut along the ground
     mesh's edges and the footprints' edges, each piece fan-triangulated with its vertices on the ground mesh plus the offset, clamped to
-    the band inside a footprint. A plain cell next to a cut one takes the neighbour's kink points on the shared edge, so no crack opens
+    the band. A plain cell next to a cut one takes the neighbour's kink points on the shared edge, so no crack opens
     (liner_check's crack_check verifies it)."""
     park = row.park
     ekey = lambda a, b: (a, b) if a <= b else (b, a)
@@ -2166,7 +2114,7 @@ def emit_flush(row, V, cells):
     MIN_T, MAX_T = FLUSH_MIN + 1e-5, FLUSH_LANE - 1e-6
 
     def extremes(cand):
-        """(lowest clearance, its point and triangle, highest clearance inside a footprint or None, its point and triangle)."""
+        """(lowest clearance, its point and triangle, highest clearance, its point and triangle)."""
         lo, plo, tlo, hi, phi, thi = float("inf"), None, None, None, None, None
         for ti, t in enumerate(cand):
             a, pa, b, pb = tri_extremes_at(row, t)
@@ -2178,8 +2126,8 @@ def emit_flush(row, V, cells):
 
     def plain_choice(ci, adjust=True):
         """Index of the first candidate triangulation whose triangles keep the band exactly (every point of the surface at least
-        FLUSH_MIN above the ground mesh, and at most FLUSH_LANE inside a footprint), or None. When none does, the cell's corner
-        offsets are moved together, up by the deficit at the lowest point or down by the excess at the highest, a few times, each held to [MINV, CAPV] inside a footprint, to see whether the chord can be made
+        FLUSH_MIN above the ground mesh, and at most FLUSH_LANE), or None. When none does, the cell's corner
+        offsets are moved together, up by the deficit at the lowest point or down by the excess at the highest, a few times, each held to [MINV, CAPV], to see whether the chord can be made
         to fit; a cell that cannot is restored and left to the cut."""
         c = cells[ci]
         n = len(c.keys)
@@ -2200,8 +2148,7 @@ def emit_flush(row, V, cells):
             weights = {j: 1.0 for j in range(n)}
             for j, wj in weights.items():
                 k = c.keys[j]
-                cap = CAPV if fp_inside(row.park, V[k][2], V[k][3]) else FEATURE_MAX - 0.03
-                V[k][4] = min(max(V[k][4] + delta * wj, MINV), cap)
+                V[k][4] = min(max(V[k][4] + delta * wj, MINV), CAPV)
         for k, v in saved.items():
             V[k][4] = v
         return None
@@ -2209,7 +2156,19 @@ def emit_flush(row, V, cells):
     choice = {}
     strict = set()
     queue = list(range(len(cells)))
-    while queue:
+    while True:
+        if not queue:
+            # A cell that moved its corners can have spoilt a neighbour that had passed.
+            for cj in range(len(cells)):
+                if mode[cj] == "plain":
+                    again = plain_choice(cj, adjust=False)
+                    if again is None:
+                        strict.add(cj)
+                        queue.append(cj)
+                    else:
+                        choice[cj] = again
+            if not queue:
+                break
         ci = queue.pop(0)
         if mode[ci] == "overlay":
             continue
@@ -2224,15 +2183,7 @@ def emit_flush(row, V, cells):
                         queue.append(o)
         else:
             choice[ci] = got
-        if not queue:
-            for cj in range(len(cells)):
-                if mode[cj] == "plain":
-                    again = plain_choice(cj, adjust=False)
-                    if again is None:
-                        strict.add(cj)
-                        queue.append(cj)
-                    else:
-                        choice[cj] = again
+
     def fragments(ci):
         c = cells[ci]
         x0, x1 = min(p[0] for p in c.world), max(p[0] for p in c.world)
@@ -2255,6 +2206,7 @@ def emit_flush(row, V, cells):
         return out
 
     cuts = flush_cuts(row)
+    field = burial(row)
     out = []
     for ci, c in enumerate(cells):
         if mode[ci] == "plain":
@@ -2263,10 +2215,125 @@ def emit_flush(row, V, cells):
             tris = []
             for f in fragments(ci):
                 tris += _fan([c.point(x, z) for x, z in f])
-        for t in tris:
+        for t in (k for whole in tris for k in (field.cut(whole) if field else (whole,))):
             for q in (flush_cut(row, t, cuts) if cuts else (t,)):
                 out.append(([(row.local(p[0], p[1])[0], p[2], row.local(p[0], p[1])[1]) for p in q], c.colour))
+    if field:
+        out = without_scraps(out)
     return {"tris": out, "overlay": sum(1 for m in mode if m == "overlay")}
+
+
+SCRAP_M2 = 6.0
+
+
+def without_scraps(tris):
+    """The triangles (points, colour) without the pieces smaller than SCRAP_M2 that the broken edge tore off."""
+    home = {}
+
+    def find(k):
+        while home.setdefault(k, k) != k:
+            home[k] = home[home[k]]
+            k = home[k]
+        return k
+    keys = [[(round(p[0], 3), round(p[2], 3)) for p in points] for points, _ in tris]
+    for a, b, c in keys:
+        home[find(a)] = find(c)
+        home[find(b)] = find(c)
+    area = {}
+    for (points, _), k in zip(tris, keys):
+        area[find(k[0])] = area.get(find(k[0]), 0.0) + abs(poly_area([(p[0], p[2]) for p in points]))
+    return [t for t, k in zip(tris, keys) if area[find(k[0])] >= SCRAP_M2]
+
+
+# No bank of a lining is steeper than 1.2; the canyon rock that slid over two of them is 1.4 and more.
+ROCK_SLOPE = 1.35
+# The stone breaks off somewhere between these distances from the foot of the rock.
+BROKEN_M = (0.8, 6.5)
+_BURIED = {}
+
+
+def burial(row):
+    """The Burial of a row with an "open_end" (the end of its lane along local z that no rock covers: -1 or 1, or 0 for its middle), else None."""
+    if LINERS[row.rid].get("open_end") is None:
+        return None
+    if row.rid not in _BURIED:
+        _BURIED[row.rid] = Burial(row, LINERS[row.rid]["open_end"])
+    return _BURIED[row.rid]
+
+
+class Burial:
+    """Where the canyon rock lies over a lining. Read from the ground on a 1 m grid: rock is steeper than ROCK_SLOPE, and what the
+    open end cannot reach without crossing rock is behind it. over(x, z) is above zero where no stone is drawn."""
+
+    def __init__(self, row, open_end):
+        self.row = row
+        self.nx, self.nz = int(math.ceil(row.ex)), int(math.ceil(row.ez))
+        w, h = 2 * self.nx + 1, 2 * self.nz + 1
+        self.w, self.h = w, h
+        rock = [[self._slope(i - self.nx, j - self.nz) > ROCK_SLOPE for i in range(w)] for j in range(h)]
+        free = [[False] * w for _ in range(h)]
+        j0 = {1: h - 1, 0: self.nz, -1: 0}[open_end]
+        todo = [(i, j0) for i in range(w) if not rock[j0][i]]
+        assert todo, row.rid + ": its open end is rock"
+        for i, j in todo:
+            free[j][i] = True
+        while todo:
+            i, j = todo.pop()
+            for a, b in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):
+                if 0 <= a < w and 0 <= b < h and not rock[b][a] and not free[b][a]:
+                    free[b][a] = True
+                    todo.append((a, b))
+        covered = [(i, j) for j in range(h) for i in range(w) if not free[j][i]]
+        edge = [(i, j) for i, j in covered if any(0 <= a < w and 0 <= b < h and free[b][a] for a, b in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)))]
+        reach = int(BROKEN_M[1]) + 3
+        self.far = [[float(reach) if free[j][i] else 0.0 for i in range(w)] for j in range(h)]
+        for i, j in edge:
+            for b in range(max(0, j - reach), min(h, j + reach + 1)):
+                for a in range(max(0, i - reach), min(w, i + reach + 1)):
+                    if free[b][a]:
+                        self.far[b][a] = min(self.far[b][a], math.hypot(a - i, b - j))
+
+    def _slope(self, lx, lz):
+        db = self.row.db
+        return math.hypot(db(lx + 1.0, lz) - db(lx - 1.0, lz), db(lx, lz + 1.0) - db(lx, lz - 1.0)) / 2.0
+
+    def distance(self, lx, lz):
+        """Metres from the foot of the rock, zero in or behind it, counted no further than a little past BROKEN_M."""
+        u = min(max(lx + self.nx, 0.0), self.w - 1.001)
+        v = min(max(lz + self.nz, 0.0), self.h - 1.001)
+        i, j = int(u), int(v)
+        u, v = u - i, v - j
+        f = self.far
+        return (f[j][i] * (1 - u) + f[j][i + 1] * u) * (1 - v) + (f[j + 1][i] * (1 - u) + f[j + 1][i + 1] * u) * v
+
+    def over(self, x, z):
+        lx, lz = self.row.local(x, z)
+        torn = 0.6 * patches(lx / 4.3, lz / 4.3, 1) + 0.4 * patches(lx / 1.7, lz / 1.7, 2)
+        return BROKEN_M[0] + (BROKEN_M[1] - BROKEN_M[0]) * torn - self.distance(lx, lz)
+
+    def cut(self, t):
+        """The part of a drawn triangle (three (world x, world z, y)) that is not under rock. A shared edge is cut at one point,
+        because the cut reads only the edge's two ends."""
+        d = [self.over(q[0], q[1]) for q in t]
+        if max(d) <= 0.0:
+            return [t]
+        poly = []
+        for k in range(3):
+            a, b, da, db = t[k], t[(k + 1) % 3], d[k], d[(k + 1) % 3]
+            if da <= 0.0:
+                poly.append(a)
+            if (da <= 0.0) != (db <= 0.0):
+                (a, da), (b, db) = sorted(((a, da), (b, db)))
+                s = da / (da - db)
+                poly.append(tuple(p + (q - p) * s for p, q in zip(a, b)))
+        return _fan(poly) if len(poly) >= 3 and abs(poly_area([(p[0], p[1]) for p in poly])) >= SLIVER else []
+
+
+def patches(x, z, k):
+    """Smooth noise in [0, 1): hh at whole numbers, eased between them."""
+    i, j = math.floor(x), math.floor(z)
+    u, v = ss(x - i), ss(z - j)
+    return (hh(i, j, k) * (1 - u) + hh(i + 1, j, k) * u) * (1 - v) + (hh(i, j + 1, k) * (1 - u) + hh(i + 1, j + 1, k) * u) * v
 
 
 _MESH = {}
@@ -2287,7 +2354,7 @@ def rect_mesh(row, xs, zs):
             bil = row.sample(lx, lz)[0]
             off = rect_off(row, lx, lz, bil)
             we = edge_weight(min((row.exr - lx) if lx >= 0 else (row.exl + lx), row.ez - abs(lz)))
-            off = min(EDGE_OFF + (off - EDGE_OFF) * we, FEATURE_MAX + 0.03)
+            off = min(EDGE_OFF + (off - EDGE_OFF) * we, CAPV)
             wx, wz = row.world(lx, lz)
             V[(j, i)] = [lx, lz, wx, wz, off, bil]
     cells = []
@@ -2314,7 +2381,7 @@ def pond_mesh(row, rings, ref, nang):
             rho = pond_rho(row, lx, lz)
             off = pond_off(row, rho, k)
             we = edge_weight((ref - rho) * min(a_rim, b_rim))
-            off = EDGE_OFF + (off - EDGE_OFF) * we
+            off = min(EDGE_OFF + (off - EDGE_OFF) * we, CAPV)
             wx, wz = row.world(lx, lz)
             V[(k, i)] = [lx, lz, wx, wz, off, bil, rho]
     cells = []
@@ -2386,7 +2453,7 @@ def flush_peers(rid):
     order = list(LINERS)
     out = []
     for oid, o in LINERS.items():
-        if oid == rid or not o.get("flush_lane") or o.get("park") != spec.get("park"):
+        if oid == rid or not o.get("flush_lane") or o.get("park") != spec.get("park") or oid not in DRAWN[o.get("park", "park_flume")]:
             continue
         if spec["yaw"] == 0.0 and o["yaw"] == 0.0:
             continue
@@ -2548,7 +2615,7 @@ def seam_overlap(row, pts, tris):
 
 def flush_cell_covered(row, x0, x1, z0, z1):
     """Whether a cell is wholly taken by other flush sheets: its centre and all four corners are covered. A cell only partly
-    covered stays, so a seam never leaves a sliver with no surface (both sheets are capped inside any footprint)."""
+    covered stays, so a seam never leaves a sliver with no surface."""
     pts = ((x0 + x1) / 2.0, (z0 + z1) / 2.0), (x0, z0), (x1, z0), (x1, z1), (x0, z1)
     return all(flush_covered(row, x, z) for x, z in pts)
 
@@ -2579,8 +2646,6 @@ class Row:
         self.gap = spec.get("gap")
         self.gauge = spec.get("gauge", False)
         self.flush = spec.get("flush_lane", False)
-        self.above_all_diags = spec.get("above_all_diags", False)
-        self.min_lift = float(spec.get("min_lift", 0.0))
         self.ax, self.az = spec["at"]
         self.L, self.H, self.W = spec["size"]
         yaw = math.radians(spec["yaw"])
@@ -3067,8 +3132,32 @@ def liner_build(rid, out_dir):
     return rows
 
 
+def cover_points(park):
+    """Indices (row * GROUND_N + column) of the ground points under stone that no broken edge comes near: park_terrain.gd does not
+    draw the floor there. The drawn floor halves its cells the other way than the solid one, so on a steep bank it would come
+    through a lining that lies on the solid ground."""
+    reach = 0.4
+    out = set()
+    for rid, spec in LINERS.items():
+        if spec.get("park", "park_flume") != park or rid not in DRAWN[park] or not spec.get("flush_lane") or spec["style"] == "pond" or "gap" in spec:
+            continue
+        row = plan_row(rid)
+        field = burial(row)
+        far = math.hypot(row.ex, row.ez)
+        for j in range(GROUND_N):
+            z = j * GROUND_STEP - GROUND_HALF
+            if abs(z - row.az) > far:
+                continue
+            for i in range(GROUND_N):
+                x = i * GROUND_STEP - GROUND_HALF
+                lx, lz = row.local(x, z)
+                if -row.exl + reach <= lx <= row.exr - reach and abs(lz) <= row.ez - reach and (not field or field.distance(lx, lz) > BROKEN_M[1] + 1.0):
+                    out.add(j * GROUND_N + i)
+    return sorted(out)
+
+
 def surface_extremes(row, pts, tris):
-    """Exact (lowest clearance anywhere, highest clearance inside a ride footprint) of a mesh's surface over the game's ground mesh."""
+    """Exact (lowest clearance anywhere, highest clearance) of a mesh's surface over the game's ground mesh."""
     world = [row.world(p[0], p[2]) + (p[1],) for p in pts]
     lo, hi = float("inf"), 0.0
     for t in tris:
@@ -3159,6 +3248,7 @@ def lane_coverage(row, pts, tris):
             if min(u, v, 1 - u - v) >= -1e-4:
                 return True
         return False
+    field = burial(row)
     total = missing = 0
     nx, nz = int(row.hw / 0.5), int(row.hl / 0.5)
     for i in range(-nx, nx):
@@ -3169,6 +3259,8 @@ def lane_coverage(row, pts, tris):
             if row.peers and flush_covered(row, x, z):
                 continue
             if row.gap is not None and gap_dropped(row.rid, x, z):
+                continue
+            if field and field.distance(x, z) < BROKEN_M[1] + 1.0:
                 continue
             total += 1
             if not covered(x, z):
@@ -3197,10 +3289,10 @@ def liner_check(rid, out_dir):
             tris = mesh_triangles(doc, binary, meshes[0])
             surf_min, surf_max = surface_extremes(row, pts, tris)
             ok_ = surf_max <= FLUSH_LANE + 1e-4 and surf_min >= FLUSH_MIN - 1e-4 and len(tris) <= liner_cap(rid)
-            print("FLUME_WORKS_FLUSH", name, "exact surface over the ground mesh: lowest %.4f m (min %.2f), highest inside any ride footprint %.4f m (limit %.2f), %d triangles (cap %d, %s)  %s" % (
+            print("FLUME_WORKS_FLUSH", name, "exact surface over the ground mesh: lowest %.4f m (min %.2f), highest %.4f m (limit %.2f), %d triangles (cap %d, %s)  %s" % (
                 surf_min, FLUSH_MIN, surf_max, FLUSH_LANE, len(tris), liner_cap(rid), liner_class(rid), "PASS" if ok_ else "FAIL"))
             if surf_max > FLUSH_LANE + 1e-4:
-                fails.append("%s: drawn surface %.4f m above the ground inside a ride row's footprint (limit %.2f)" % (name, surf_max, FLUSH_LANE))
+                fails.append("%s: drawn surface %.4f m above the ground (limit %.2f)" % (name, surf_max, FLUSH_LANE))
             if surf_min < FLUSH_MIN - 1e-4:
                 fails.append("%s: drawn surface %.4f m above the ground at its lowest (minimum %.2f)" % (name, surf_min, FLUSH_MIN))
             if len(tris) > liner_cap(rid):
@@ -3551,9 +3643,9 @@ FLUSH_NOTES = {
     "sandstone": "a flush sandstone sheet: banded strata relief of at most 0.06 m with colour bands and varnish streaks inside the lane",
     "haul": "a flush graded gravel sheet with two tyre-rut colour bands and a verge band of low cobble relief",
     "rails": "a flush light-rail bed: two rails 0.03 m proud of a gravel bed, flush colour bands for the tie sleepers and a verge band of low cobble relief",
-    "concrete": "a board-formed concrete chute with form joints, coping bands, wall relief and the painted gauge staff: the joints, the wall and the gauge are capped to the 0.12 m band inside every ride row's footprint, not removed, and keep their full relief outside",
-    "canal": "a canal lining with a lip band, earth batter and colour bands: the lip is capped to the 0.12 m band inside every ride row's footprint, not removed, and keeps its full relief outside",
-    "pond": "a stone-pitched pond lining with a concrete rim ring and a flush floor: the rim ring and the pitching are capped to the 0.12 m band inside every ride row's footprint, not removed, and keep their full relief outside",
+    "concrete": "a board-formed concrete chute with form joints, coping bands, wall relief and the painted gauge staff: the joints, the wall and the gauge are capped to the 0.12 m band, not removed",
+    "canal": "a canal lining with a lip band, earth batter and colour bands: the lip is capped to the 0.12 m band, not removed",
+    "pond": "a stone-pitched pond lining with a concrete rim ring and a flush floor: the rim ring and the pitching are capped to the 0.12 m band, not removed",
 }
 
 
@@ -3562,7 +3654,7 @@ def liner_registry(rid):
     if LINERS[rid].get("flush_lane"):
         text = ("Decoration only, conformed to the " + park + " bake; rebuild after a re-bake. Procedural, authored in this repository from Blender bmesh sheets; no external mesh. "
                 "No -col mesh: the stamped terrain stays the only collider. Ships " + FLUSH_NOTES[LINERS[rid]["style"]] + ". "
-                + "Flush lane: measured exactly against the game's ground mesh, the drawn surface stands 0.03 to 0.12 m above it inside any ride row's footprint and at least 0.03 m above it everywhere; walls, lips and verges outside a footprint may stand higher. The sheet ships no rim props (no rocks, no grit) and no detail shells."
+                + "Flush lane: measured exactly against the game's ground mesh, the drawn surface stands 0.03 to 0.12 m above it everywhere. The sheet ships no rim props (no rocks, no grit) and no detail shells."
                 + (" Registry class %s (%d triangles): cutting it to the ground mesh within that band needs more than the 8,000 triangles of landform; the park row's budget stays landform." % (liner_class(rid), liner_cap(rid)) if rid in LINER_CLASS else ""))
         return [{"id": rid, "path": "res://assets/models/park/%s.glb" % rid, "class": liner_class(rid), "origin": "centre",
                  "ships": True, "loader": "src/world/park/park_recipes.gd",
@@ -3632,12 +3724,19 @@ def main():
     parser.add_argument("--count-only", action="store_true", help="build into a scratch directory and print counts; ship nothing")
     parser.add_argument("--check", action="store_true", help="verify the GLBs in --out-dir instead of building")
     parser.add_argument("--liners", action="store_true", help="act on the liner ids only (default: the original pieces)")
+    parser.add_argument("--cover", action="store_true", help="write only lining_cover.bin of the park beside its ground.bin")
     parser.add_argument("--registry", action="store_true", help="print the registry.d fragment")
     parser.add_argument("--isles", action="store_true", help="the islands liners (assets/registry.d/park_islands_liners.json)")
     parser.add_argument("--pit", action="store_true", help="the pit liners (assets/registry.d/park_pit_liners.json) instead of the flume's")
     args = parser.parse_args(argv)
     if args.registry:
         print(json.dumps(registry_doc(args.pit, args.isles), indent=1))
+        return
+    if args.cover:
+        park = "park_islands" if args.isles else "park_pit" if args.pit else "park_flume"
+        points = cover_points(park)
+        GROUND_BINS[park].with_name("lining_cover.bin").write_bytes(struct.pack("<%di" % len(points), *points))
+        print("FLUME_WORKS_COVER", park, len(points), "ground points")
         return
     ids = [rid for rid in (ISLES_LINER_IDS if args.isles else PIT_LINER_IDS if args.pit else LINER_IDS if args.liners else IDS) + ([args.only] if args.only else []) if not args.only or rid == args.only]
     ids = list(dict.fromkeys(ids))

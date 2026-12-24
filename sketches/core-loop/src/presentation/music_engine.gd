@@ -755,6 +755,13 @@ func parameters_run_started() -> void:
 	parameters.erase("armour")
 
 
+# Play that is no fight starts on reading alone: nothing the last fight committed shapes its band.
+func parameters_ride_started(reading: Dictionary) -> void:
+	parameters_run_started()
+	parameters = reading.duplicate()
+	parameter_committed_values = reading.duplicate()
+
+
 func parameters_arena_entered() -> void:
 	parameters_stage_entered()
 	parameter_committed_released = false
@@ -1572,7 +1579,7 @@ static func _render_park(row: Dictionary, cell: int, length: int, progress: floa
 	else:
 		var n: int = length
 		var midi: int = row.notes[cell] + live_key
-		match row.voice:
+		match String(row.voice):
 			"lead": buf = Synth.lead(midi, n)
 			"brass": buf = Synth.brass(midi, n)
 			"talk": buf = Synth.talk(midi, n)

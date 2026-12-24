@@ -268,7 +268,6 @@ func setup(ctx_ref, staged := false) -> void:
 	ctx.events.line_state_changed.connect(_on_line_state_changed)
 	ctx.events.slammed.connect(_on_slammed)
 	ctx.events.jumped.connect(_on_jumped)
-	ctx.events.landed.connect(func(_impact: float): launch.clear_landing())
 	ctx.events.element_resolved.connect(_on_element_resolved)
 	ctx.events.run_started.connect(func(_class_id: String):
 		_picks_opened.clear()
@@ -686,7 +685,6 @@ func _on_stage_content_cleared(reason: String) -> void:
 	flood.cycle = null
 	flood.configure({}, 0.0, Vector3.ZERO)
 	launch.stop()
-	launch.clear_landing()
 	ride = null
 	_show_ride()
 	terrain_view.clear()
@@ -731,6 +729,8 @@ func _host_destructibles(map) -> void:
 		rows.append(r)
 	var pieces := Destructibles.new()
 	pieces.name = "Destructibles"
+	var look: Dictionary = preload("res://src/world/guide_marks.gd").WORLD_LOOKS.get(ctx.stages.world_of(ctx.run.stage), {})
+	pieces.plain_iron_tint = look.get("plain_iron", null)
 	var plain := rows.filter(func(row): return not CrownWorks.owns(row))
 	pieces.build({"destructible_rows": plain}, {"ctx": ctx, "root": ctx.root, "owned_ids": _contraption_ids(map),
 		"no_visuals": not ParkTerrain.draw_regions, "defer_skip": Terrain.worker_builds()})
@@ -1344,7 +1344,6 @@ static func _contraption_ids(map) -> Array:
 
 
 func _mark_landing(stage: int, retry: bool) -> void:
-	launch.clear_landing()
 	launch.gravity = ctx.tuning.f("gravity")
 	var next: Vector3 = ctx.flow.arrival_heading_after(stage) if ctx.flow != null and ctx.flow.has_method("arrival_heading_after") else Vector3.ZERO
 	launch.aim(next, ctx.camera)
@@ -1355,7 +1354,6 @@ func _mark_landing(stage: int, retry: bool) -> void:
 
 
 func mark_arrival(entry: Vector3, velocity: Vector3, height: Callable) -> void:
-	launch.clear_landing()
 	launch.gravity = ctx.tuning.f("gravity")
 	launch.mark_landing(entry, velocity, height, ctx.tuning)
 

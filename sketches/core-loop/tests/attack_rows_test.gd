@@ -27,9 +27,10 @@ const DOC := "res://design-v3/research/attack-reads/ATTACK-READS.md"
 # and again for the run log's quiet prompt_shown row (alpha wave 1, 2026-10-03). Both were re-pinned
 # when every danger became one signal red (Palette.HAZARD, 2026-12-22); ROWS with it for five new facts
 # (hung_machine_ended, moment_seen, player_blow, blow_glanced, rail_fell), the bomb's own sound and the blow taken's.
+# ROWS once more for three new facts (hook_thrown_empty, pack_idle, pack_work) and two new sounds (pack_offshift, blow_glanced).
 const THREAT_ROWS_HASH := 1982378647
 const FIELDS_HASH := 4081964357
-const ROWS_HASH := 3878315850
+const ROWS_HASH := 2588944647
 # E04 is the one enemy row whose committed lane differs from its roster row's telegraph
 # (the roster names the miniboss's leap, INSTANT).
 const ROSTER_TELEGRAPH_EXEMPT := ["E04"]
