@@ -7,7 +7,7 @@ import { parseArgs } from "node:util";
 
 import { REPO_ROOT, isMain } from "./lib/cli.mjs";
 import { launch } from "./lib/play-runtime.mjs";
-import { CORES, enterQueue } from "./lib/queue.mjs";
+import { CORES, enterQueue as startAnewWhenTurnComes } from "./lib/queue.mjs";
 import { settleState } from "./lib/run-state.mjs";
 
 export const PARKS = [
@@ -24,10 +24,10 @@ const PICTURES = path.join(REPO_ROOT, "sketches/core-loop/assets/arrival");
 const usage = `node scripts/arrival-pictures.mjs [name ...] [--out=<new folder>]
 Draws the pictures a player sees behind the launch swipe and the first-start wait, from the game itself, and
 writes down what they show (record.json). Without names it draws all nine: ${[...PARKS, ...BOSSES].join(", ")}.
+The parks share one game. A boss gets its own, because nothing leads out of an arena but its end.
 --out only draws, into that folder, and leaves the game's pictures alone.
 Run it after a bake or a change of light; arrival_pictures_test names the pictures that need it. Then import and commit.`;
 
-// The parks share one game. A boss gets its own, because nothing leads out of an arena but its end.
 export function sessions(names) {
   const wanted = names.length > 0 ? names : [...PARKS, ...BOSSES];
   const unknown = wanted.filter((name) => ![...PARKS, ...BOSSES].includes(name));
@@ -77,8 +77,7 @@ async function main(argv) {
   });
   if (values.help) return console.log(usage);
   const groups = sessions(positionals);
-  // The queue starts this command anew when its turn comes, so nothing is made before.
-  await enterQueue({ cores: CORES.drawn, kind: "drawn", label: "arrival-pictures" });
+  await startAnewWhenTurnComes({ cores: CORES.drawn, kind: "drawn", label: "arrival-pictures" });
   const stamp = new Date().toISOString().replace(/\D/g, "").slice(0, 14);
   const out = path.resolve(values.out ?? path.join(REPO_ROOT, "artifacts/local/arrival", stamp));
   if (existsSync(out)) throw new Error(`${out} exists already`);
@@ -96,9 +95,11 @@ async function main(argv) {
     }
     Object.assign(drawn, shown);
   }
-  if (failed.length > 0) throw new Error(failed.join("\n"));
+  if (failed.length > 0)
+    throw new Error(
+      `${failed.join("\n")}\nNo picture was replaced: every one has to be there first.`,
+    );
   if (values.out) return console.log(`arrival-pictures: ${Object.keys(drawn).length} in ${out}`);
-  // Nothing is replaced before every picture is there.
   for (const name of Object.keys(drawn))
     copyFileSync(path.join(out, `${name}.jpg`), path.join(PICTURES, `${name}.jpg`));
   const file = path.join(PICTURES, "record.json");
