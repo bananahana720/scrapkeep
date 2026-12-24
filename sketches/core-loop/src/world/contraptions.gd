@@ -116,6 +116,7 @@ const RingBeckon := preload("res://assets/shaders/ring_beckon.gdshader")
 const ZIP_RING_MODEL := "res://assets/models/grapple/zip_shackle_ring.glb"
 # What the ring of a cable row with a "hoop" field is made of. Without one it is plain painted metal.
 const HOOP_PAINTS := {"ash": "res://assets/materials/highdraft/ash_hoop.tres"}
+const MAST_PAINTS := {"iron": "res://assets/materials/highdraft/iron_mast.tres"}
 const ZIP_MAST_SOCKET_Y := 10.0
 const ZIP_RING_OUTER_REF_R := 3.9
 const LANDMARK_MODELS := {
@@ -2141,8 +2142,8 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 	var collar := _attach_bite_collar(bite_body, clampf(bite_r * 0.9, 1.1, 2.4))
 	# A `hung` ring is held by what is built above it.
 	if not spec.get("hung", false):
-		_build_cable_mast(String(spec["id"]) + "_MastFrom", from, float(spec["radius"]), to - from, false)
-	_build_cable_mast(String(spec["id"]) + "_MastTo", to, 1.2, from - to, true)
+		_build_cable_mast(String(spec["id"]) + "_MastFrom", from, float(spec["radius"]), to - from, false, spec.get("mast", ""))
+	_build_cable_mast(String(spec["id"]) + "_MastTo", to, 1.2, from - to, true, spec.get("mast", ""))
 	var lamps: Node3D
 	if not roped and guide_marks != null and is_instance_valid(guide_marks):
 		lamps = guide_marks.cable(String(spec["id"]), from, to, spec)
@@ -3130,7 +3131,13 @@ static func _paint_hoop(ring: Node3D, paint: Material) -> void:
 				view.set_surface_override_material(i, paint)
 
 
-func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_dir: Vector3, cradle_cable := false) -> void:
+static func _paint_mast(mast: Node3D, paint: Material) -> void:
+	for view: MeshInstance3D in mast.find_children("*", "MeshInstance3D", true, false):
+		for i in view.mesh.get_surface_count():
+			view.set_surface_override_material(i, paint)
+
+
+func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_dir: Vector3, cradle_cable := false, paint := "") -> void:
 	if not ground.is_valid():
 		return
 	var foot_y := float((ground.call(anchor.x, anchor.z, 0.0) as Vector3).y)
@@ -3147,6 +3154,8 @@ func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_d
 		var mast_node := _zip_mast_scene.instantiate() as Node3D
 		mast_node.name = mast_name
 		_dress_grapple_glb(mast_node)
+		if paint != "":
+			_paint_mast(mast_node, load(MAST_PAINTS[paint]))
 		ClearViewProps.mark(mast_node, _clear_paints)
 		HordeCover.register_hull(mast_node)
 		HordeCover.NearLens.stand(mast_node)

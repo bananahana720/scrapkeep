@@ -82,6 +82,7 @@ func _plant(label: String, id: String, rule: String, mutate: Callable) -> void:
 func _planted_rows() -> void:
 	_plant("mismatched ore terminal", "deck", "edge_kit", func(p): _row(p, "park_rows", "deck")["edge_kit"] = "bore_rail")
 	_plant("a hoop on something that is no cable", "deck_cannon", "hoop", func(p): _row(p, "contraption_rows", "deck_cannon")["hoop"] = "ash")
+	_plant("masts on something that is no cable", "deck_cannon", "mast", func(p): _row(p, "contraption_rows", "deck_cannon")["mast"] = "iron")
 	_plant("canvas on something that is no glaze", "deck_cannon", "ends_at_walls", func(p): _row(p, "contraption_rows", "deck_cannon")["ends_at_walls"] = true)
 	_plant("unknown machinery finish", "deck_cannon", "finish", func(p): _row(p, "contraption_rows", "deck_cannon")["finish"] = "paper")
 	# A row's optional clear_view needs a depth and a half width above zero.
