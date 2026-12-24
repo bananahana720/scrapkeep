@@ -5,6 +5,7 @@ extends Node3D
 
 const Hoist := preload("res://src/combat/pit_hoist.gd")
 const Look := preload("res://src/combat/pit_hoist_look.gd")
+const Spill := preload("res://src/combat/pit_spill.gd")
 const Answer := preload("res://src/combat/pit_answer.gd")
 const ClearViewProps := preload("res://src/movement/clear_view_props.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
@@ -201,6 +202,8 @@ func build(at: Vector3, bearings_deg: Array, terrain, hoist: Hoist, park = null)
 	_chute = minf(CHUTE, (CREST_UP - _lip_up) / (CREST - LIP))
 	for deg in bearings_deg:
 		_build_lane(float(deg))
+	for part in Spill.lay(bearings, _heap_edge, _on_ground, _look):
+		add_child(part)
 	_build_deck()
 	_build_cage()
 	_build_answer()
@@ -914,6 +917,29 @@ func _curtain(faces: PackedVector3Array, a: Vector3, b: Vector3, outward: Vector
 	if (quad[1] - quad[0]).cross(quad[2] - quad[0]).dot(outward) > 0.0:
 		quad = [quad[1], quad[0], quad[3], quad[2]]
 	faces.append_array([quad[0], quad[1], quad[2], quad[0], quad[2], quad[3]])
+
+
+func _on_ground(at: Vector3) -> Vector3:
+	return Vector3(at.x, ground.height(global_position.x + at.x, global_position.z + at.z) - global_position.y, at.z)
+
+
+# Where the heap of a ramp meets the ground: up one bank, round the foot and back down the other, each point with the
+# way that leads off the heap.
+func _heap_edge(out: Vector3, parts: int) -> Array:
+	var side := out.cross(Vector3.UP)
+	var rim := []
+	for hand in [-1.0, 1.0]:
+		var bank := range(parts + 1).map(func(k: int) -> Array:
+			var r := lerpf(CREST, FOOT, float(k) / parts)
+			var off: float = half_width(r) + maxf(0.0, _fall(out, r, hand)) * BANK
+			return [out * r + side * hand * off, side * hand])
+		if hand > 0.0:
+			bank.reverse()
+			for k in range(1, parts):
+				var a := PI * k / parts
+				rim.append([out * FOOT - side * cos(a) * MOUTH, (out * sin(a) - side * cos(a)).normalized()])
+		rim.append_array(bank)
+	return rim
 
 
 # The land under a point of the rig, in the rig's own height.

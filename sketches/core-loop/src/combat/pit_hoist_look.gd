@@ -55,6 +55,20 @@ func spoil() -> StandardMaterial3D:
 	return _surface("w2_cinder_slag", Color(0.816, 0.675, 0.53), 5.0, true)
 
 
+# The same rock as dust on the ground, thin where the mesh's own alpha says so. It lies under every other mark.
+func dust() -> StandardMaterial3D:
+	if _paint.has("dust"):
+		return _paint["dust"]
+	var mat: StandardMaterial3D = spoil().duplicate()
+	mat.resource_name = "pit_hoist_dust"
+	mat.albedo_color = Color.WHITE
+	mat.vertex_color_use_as_albedo = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.render_priority = -20
+	_paint["dust"] = mat
+	return mat
+
+
 # The broken rock itself, on the ramps and in the falling loads.
 func ore() -> Material:
 	if _park_rock.is_valid():

@@ -1,0 +1,103 @@
+extends RefCounted
+
+# What the ore carts left on the ground round the hoist's ramps: a road from the ore pile between them into the
+# foot of each, and the rock that fell beside it and off the heaps. It has no body: a ball rolls over it as
+# over bare ground.
+
+const Look := preload("res://src/combat/pit_hoist_look.gd")
+
+# The way of the carts in metres: x out along the ramp, y towards the other ramp. A curve through its two ends.
+const WAY := [Vector2(91.0, 68.0), Vector2(88.0, 40.0), Vector2(86.0, 0.0), Vector2(72.0, 0.0)]
+const WAY_PARTS := 96
+const LIFT := 0.07
+# Across the road: metres from the middle, how dark, how thick the dust lies, how high it is thrown up.
+const RUT := [Vector4(-7.0, 0.0, 0.0, 0.0), Vector4(-5.6, 0.1, 0.9, 0.06), Vector4(-4.7, 0.0, 1.0, 0.2), Vector4(-3.7, 0.25, 0.95, 0.05),
+	Vector4(-3.4, 1.0, 1.0, 0.0), Vector4(-1.7, 1.0, 1.0, 0.0), Vector4(-1.4, 0.25, 0.9, 0.06), Vector4(0.0, 0.1, 0.8, 0.08),
+	Vector4(1.4, 0.25, 0.9, 0.06), Vector4(1.7, 1.0, 1.0, 0.0), Vector4(3.4, 1.0, 1.0, 0.0), Vector4(3.7, 0.25, 0.95, 0.05),
+	Vector4(4.7, 0.0, 1.0, 0.2), Vector4(5.6, 0.1, 0.9, 0.06), Vector4(7.0, 0.0, 0.0, 0.0)]
+const ROWS_AT := 4.9
+const DUST := Color(0.74, 0.6, 0.48)
+const PRESSED := Color(0.17, 0.14, 0.12)
+# How far the heap's rock and dust run out over the ground.
+const RUN_OUT := 7.0
+const EDGE_PARTS := 48
+
+
+# `edge` gives the points of a heap's rim on the ground, from one side of the ramp round its foot to the other, each
+# with the way that leads off it: [point, way]. `on_ground` puts a point on what a ball would roll on.
+static func lay(bearings: Array[Vector3], edge: Callable, on_ground: Callable, look: Look) -> Array[GeometryInstance3D]:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var places: Array[Transform3D] = []
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 88
+	for i in bearings.size():
+		var out := bearings[i]
+		var other := bearings[(i + 1) % bearings.size()] if bearings.size() > 1 else out.cross(Vector3.UP)
+		_ruts(st, out, other, on_ground, places, dice)
+		_run_out(st, edge.call(out, EDGE_PARTS), on_ground, places, dice)
+	st.generate_normals()
+	var dust := Look.view(st.commit(), look.dust())
+	dust.name = "Ruts"
+	dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var parts: Array[GeometryInstance3D] = [dust]
+	parts.append_array(Look.stones(places, look.ore()))
+	return parts
+
+
+static func way_at(out: Vector3, other: Vector3, share: float) -> Vector3:
+	var at: Vector2 = WAY[0].bezier_interpolate(WAY[1], WAY[2], WAY[3], share)
+	return out * at.x + other * at.y
+
+
+static func _ruts(st: SurfaceTool, out: Vector3, other: Vector3, on_ground: Callable, places: Array[Transform3D], dice: RandomNumberGenerator) -> void:
+	var rows := []
+	for k in WAY_PARTS + 1:
+		var share := float(k) / WAY_PARTS
+		var middle := way_at(out, other, share)
+		var side := (way_at(out, other, share + 0.01) - way_at(out, other, share - 0.01)).normalized().cross(Vector3.UP)
+		# The road fades in from the open floor and ends under the heap's first stones.
+		var strength := smoothstep(0.0, 0.25, share)
+		var thrown := strength * (0.8 + 0.3 * sin(k * 0.37) * sin(k * 0.13 + 1.0))
+		var row := []
+		for cut: Vector4 in RUT:
+			# The wheels' cleats: every second step is pressed deeper.
+			var dark := cut.y * (1.0 if k % 2 == 0 else 0.72)
+			row.append([on_ground.call(middle + side * cut.x) + Vector3.UP * (LIFT + cut.w * thrown), Color(DUST.lerp(PRESSED, dark), cut.z * strength)])
+		rows.append(row)
+		# Rock shaken off the carts, in a low row on either side, thicker towards the ramp.
+		for hand in [-1.0, 1.0]:
+			for n in 1 + int(share * 2.5):
+				var far: float = ROWS_AT + dice.randf_range(-0.5, 0.9)
+				_stone(places, on_ground.call(middle + side * hand * far), lerpf(0.25, 0.6, share) * dice.randf_range(0.6, 1.3), dice)
+	_weave(st, rows)
+
+
+static func _run_out(st: SurfaceTool, rim: Array, on_ground: Callable, places: Array[Transform3D], dice: RandomNumberGenerator) -> void:
+	var rows := []
+	for spot: Array in rim:
+		var reach := RUN_OUT * dice.randf_range(0.55, 1.0)
+		var row := []
+		for step: Vector2 in [Vector2(-0.15, 0.95), Vector2(0.2, 0.8), Vector2(0.55, 0.4), Vector2(1.0, 0.0)]:
+			row.append([on_ground.call(spot[0] + spot[1] * reach * step.x) + Vector3.UP * LIFT, Color(DUST, step.y)])
+		rows.append(row)
+		for n in 9:
+			# Most of it lies close to the heap, and what rolled far is small.
+			var far := pow(dice.randf(), 1.8)
+			var along: Vector3 = spot[1].cross(Vector3.UP) * dice.randf_range(-1.6, 1.6)
+			_stone(places, on_ground.call(spot[0] + along + spot[1] * far * RUN_OUT), lerpf(0.75, 0.16, sqrt(far)) * dice.randf_range(0.6, 1.2), dice)
+	_weave(st, rows)
+
+
+static func _stone(places: Array[Transform3D], at: Vector3, wide: float, dice: RandomNumberGenerator) -> void:
+	var turned := Basis(Vector3.UP, dice.randf() * TAU)
+	places.append(Transform3D(turned * Basis.from_scale(Vector3(wide, wide * dice.randf_range(0.45, 0.75), wide)), at))
+
+
+static func _weave(st: SurfaceTool, rows: Array) -> void:
+	for k in rows.size() - 1:
+		for j in rows[k].size() - 1:
+			for corner: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+				var point: Array = rows[k + corner.x][j + corner.y]
+				st.set_color(point[1])
+				st.add_vertex(point[0])
