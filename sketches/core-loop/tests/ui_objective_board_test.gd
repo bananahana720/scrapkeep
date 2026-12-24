@@ -4,6 +4,7 @@ const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const Game := preload("res://src/game.gd")
 const Hud := preload("res://src/ui/hud.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const MachineNear := preload("res://tests/support/machine_near.gd")
 const Objectives := preload("res://src/core/objectives.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const WordBudget := preload("res://src/ui/word_budget.gd")
@@ -225,6 +226,8 @@ func _part_name() -> void:
 	var picked: bool = shown.text == ""
 	_report("O1-5 one name", carded and picked, "a find's card says its name (%s), a picked part says nothing (%s)" % [carded, picked])
 	# In a fight the card waits, so the ball says the name now.
+	var machine = MachineNear.stand(_game)
+	_game.ctx.screen_busy.step(0.0)
 	_game.events.pressure_changed.emit(1.0)
 	_game.events.part_gained.emit("sunforged_core", "pickup")
 	var first: String = shown.text
@@ -245,6 +248,7 @@ func _part_name() -> void:
 		"a pickup reads \"%s\" for 1.19 s (%s), is gone at 1.21 s (%s); a second at 0.6 s replaces it with \"%s\", which then runs its own 1.2 s (%s)"
 			% [first, held, gone, replaced, held_again])
 	_game.events.pressure_changed.emit(0.0)
+	machine.free()
 	_hud.set_physics_process(true)
 
 

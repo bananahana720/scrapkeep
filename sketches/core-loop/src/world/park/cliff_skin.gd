@@ -51,10 +51,8 @@ func start(map_id: String, threaded: bool) -> void:
 
 
 # The heights tell the rock what a lens inside it would see from behind.
-func set_solid(heights: PackedFloat32Array) -> void:
-	if heights.size() == SIDE * SIDE:
-		_paint.set_shader_parameter("solid", ImageTexture.create_from_image(
-			Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_RF, heights.to_byte_array())))
+func set_solid(heights: Texture2D) -> void:
+	_paint.set_shader_parameter("solid", heights)
 
 
 func is_ready() -> bool:

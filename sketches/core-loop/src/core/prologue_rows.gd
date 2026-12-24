@@ -12,12 +12,9 @@ const ROWS := [
 
 const ACT_NOTES := {
 	2: [
-		{"speaker": "Moss", "text": "Shift note: Spillway is clear. Next rail runs down into the Dig."},
 		{"speaker": "Dig crew", "text": "Something under the benches knocks twice before every drill cycle."},
-		{"speaker": "Moss", "text": "Packed spare lamps. Follow the turquoise seam and keep moving."},
 	],
 	3: [
-		{"speaker": "Moss", "text": "Shift note: the Dig is quiet. Last climb is the Highdraft."},
 		{"speaker": "Roost crew", "text": "Every bearing on the chart ends at the Crown Spire, including north."},
 		{"speaker": "Moss", "text": "Supper's at the usual time. Bring them with you."},
 	],

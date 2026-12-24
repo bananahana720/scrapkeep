@@ -81,23 +81,30 @@ func _check_flash_surface(state: Dictionary) -> void:
 		for vertex in triangle + [(triangle[0] + triangle[1] + triangle[2]) / 3.0]:
 			max_depth = maxf(max_depth, vertex.y - terrain.height(vertex.x, vertex.z))
 	t.check("real slot rendered local depth stays within schema cap", max_depth <= ParkSchema.MAX_EVENT_WATER_M + 0.0001, "maximum local depth %s" % max_depth)
-	var regression := Vector2(19, 74)
-	t.near("real slot depth at (19, 74) follows its capped request", _mesh_y(triangles, regression) - terrain.height(regression.x, regression.y), expected_depth)
+	t.near("real slot is as deep as its capped request at its deepest", max_depth, expected_depth, 0.01)
 	var half := Vector2(float(state.site.size[2]), float(state.site.size[0])) * 0.5
 	var centre := Vector2(float(state.site.at[0]), float(state.site.at[1]))
-	var checked := 0
+	var wet := 0
+	var dry_apart := 0
 	var agrees := true
 	var bounded := true
 	for j in 17:
 		for i in 5:
 			var point := Vector2(lerpf(-half.x, half.x, (i + 0.5) / 5.0), lerpf(-half.y, half.y, (j + 0.5) / 17.0)).rotated(-deg_to_rad(float(state.site.yaw_deg))) + centre
 			var y := _mesh_y(triangles, point)
-			bounded = bounded and is_finite(y) and y - terrain.height(point.x, point.y) <= ParkSchema.MAX_EVENT_WATER_M + 0.0001
+			var ground_y: float = terrain.height(point.x, point.y)
+			# Level water ends where the bed rises out of it.
+			if y < ground_y - 0.001:
+				dry_apart += int(state.water.in_basin(Vector3(point.x, ground_y, point.y)))
+				continue
+			bounded = bounded and y - ground_y <= ParkSchema.MAX_EVENT_WATER_M + 0.0001
 			var material: Dictionary = terrain.material_at(Vector3(point.x, y, point.y))
 			agrees = agrees and material.get("material") == "water" and absf(float(material.surface_y) - y) <= 0.0001
-			checked += 1
-	t.check("real slot footprint samples obey local depth cap", bounded and checked == 85, str(checked))
+			wet += 1
+	t.check("real slot footprint samples obey local depth cap", bounded)
+	t.check("the flood covers more than half of the slot", wet > 42, "%d of 85" % wet)
 	t.check("real slot material queries agree with the rendered triangles", agrees)
+	t.eq("real slot is dry where the bed stands out of the water", dry_apart, 0)
 
 
 func _run() -> void:
