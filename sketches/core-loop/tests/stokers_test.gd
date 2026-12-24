@@ -534,7 +534,7 @@ func _check_runs(id: String, ground: Callable, rate: int) -> void:
 	var whole := true
 	var nearest := INF
 	for speed: float in [10.0, 17.0, 25.0, 36.0]:
-		for from: Vector2 in [Vector2(4, 0), Vector2(-14, 0), Vector2(14, 0), Vector2(0, -12), Vector2(4, 10), Vector2(24, -18)]:
+		for from: Vector2 in [Vector2(4, 0), Vector2(-14, 0), Vector2(8, 0), Vector2(0, -12), Vector2(-34, 8), Vector2(24, -18)]:
 			tries += 1
 			var ball := Ball.new()
 			var crew := _crew(ball, tries, Vector3(yard.from.x, ground.call(yard.from.x, yard.from.y), yard.from.y),
