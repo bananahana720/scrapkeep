@@ -549,7 +549,8 @@ func _invariance() -> void:
 func _machine_pad_y(enemy, index: int) -> float:
 	var rig: Skeleton3D = enemy.machine.skeleton
 	var bone := rig.find_bone(PADS[index])
-	return rig.get_bone_pose_position(bone).y - rig.get_bone_rest(bone).origin.y
+	rig.force_update_all_bone_transforms()
+	return rig.get_bone_global_pose(bone).origin.y - rig.get_bone_global_rest(bone).origin.y
 
 
 func _machine_windup(rate: int) -> void:
