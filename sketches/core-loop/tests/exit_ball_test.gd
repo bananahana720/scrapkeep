@@ -131,8 +131,10 @@ func _run() -> void:
 		if only in ["", "line"]:
 			await _before_the_win(park)
 			await _ride(park, "arch 1 28 m/s with the Warden's drop", 1, [-BEFORE_M, 0.0], 28.0, "forward", true)
-			for mps: float in [12.0, 21.0, 28.0] if all else [21.0]:
+			for mps: float in [12.0, 16.0, 21.0, 28.0] if all else [21.0]:
 				await _ride(park, "arch 1 %.0f m/s" % mps, 1, [-BEFORE_M, 0.0], mps, "turn")
+			# This one lies still inside the line and turns there, so it always gets the card it steers for.
+			await _ride(park, "inside the line", -1, [13.0, 0.0], 0.0, "back")
 	if not waits.is_empty():
 		waits.sort()
 		print("EXIT %d Hz forward held, from the arches' line to the card: middle %.1f s, longest %.1f s, of %d" % [hz, waits[waits.size() / 2], waits[-1], waits.size()])
@@ -289,7 +291,11 @@ func _ride(park: String, start_name: String, arch: int, start: Array, mps: float
 			"from the gate %s, spare %s" % [from_gates, spares])
 	t.check(label + " keeps its speed as the card comes", taken_mps > held_mps - 1.0, "%.1f, then %.1f m/s" % [held_mps, taken_mps])
 	# At 12 m/s the bar is up before the ball is through, and it has the middle arch's card before it could turn.
-	if stick == "back" or turned:
+	# One that turned and still slid over the line has left, and the line gives it a card at once and not before.
+	if turned and past >= LINE_M:
+		t.check(label + " has its card on the line", past < LINE_M + 2.0, "%.1f m past the arches" % past)
+	elif stick == "back" or turned:
+		t.check(label + " has no card before the line while it steers back", past < 2.0, "%.1f m past the arches" % past)
 		t.check(label + " gets the card it turned back for", cards[0] == goal.part_id, "%s, wanted %s" % [cards[0], goal.part_id])
 	elif past > 2.0:
 		var near: Dictionary = shown[0]
