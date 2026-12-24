@@ -936,6 +936,11 @@ func fade_for_launch() -> void:
 	_fade(false)
 
 
+# After a scene that hid the menus: only a menu comes back.
+func show_again() -> void:
+	visible = _state in MENU_STATES
+
+
 func _prologue_due() -> bool:
 	if not prologue_enabled:
 		return false
@@ -2583,7 +2588,10 @@ func release_cockpit() -> Control:
 
 func wait_for_park(index: int) -> void:
 	var def: Resource = game.flow.classes[index]
-	_boarding = _deck.find_custom(func(card): return card.def == def)
+	var seat := _deck.find_custom(func(card): return card.def == def)
+	if _shot != null and _boarding == seat:
+		return
+	_boarding = seat
 	end_prologue()
 	_choices.hide()
 	_shot = Boarding.new()

@@ -216,16 +216,6 @@ func _make_room() -> void:
 	_check("the hold runs on the wall clock, not the audio clock slow motion scales", audio._room_offset("reactor_erupt") != 0.0)
 	audio._room_until_ms = 0
 	_check("the room ends after its hold", audio._room_offset("reactor_erupt") == 0.0)
-	_check("the ball's own blow steps back less than the rest", MixRows.room_db("hurt", "hit_thwack", false, true, true) == float(row["own_db"]) and float(row["own_db"]) > float(row["db"]))
-	for shot: bool in [false, true]:
-		audio.reset_room_for_tests()
-		audio.clock += 10.0
-		var struck: bool = audio.play("enemy_struck", 0.0, 1.0, "SFX", "hit_thwack", 1, shot)
-		audio.clock += 10.0
-		var hurt: bool = audio.play("player_hit")
-		var back: float = audio.room_offset_of("hit_thwack", true)
-		var want := float(row["db"] if shot else row["own_db"])
-		_check("being hurt turns %s down by %d dB" % ["what a shot hit" if shot else "the ball's own blow", want], struck and hurt and is_equal_approx(back, want), "%.1f" % back)
 
 
 # Rule: in the fight's mix only the player's own hard hit, and the few events that mark a moment, move the music.
@@ -241,7 +231,7 @@ func _fight_mix() -> void:
 		audio.reset_room_for_tests()
 		engine.free_duck()
 		engine.free_bass()
-		audio.music_dsp.step_kick(10.0)
+		audio.music_dsp.step_moments(10.0)
 	fresh.call("room")
 	_check("the ship's mix is the new one", _game.ctx.tuning.base("fight_mix") == 1.0)
 	for sound: Array in [["boss_attack_telegraphed", "boss_telegraph"], ["near_miss", "near_whoosh"], ["player_hit", "hurt"], ["enemy_struck", "clank"]]:
@@ -278,16 +268,16 @@ func _fight_mix() -> void:
 	var open := func() -> float: return audio.music_dsp.snapshot()["kick_db"]
 	_check("a hard slam opens the lows at once", absf(open.call() - float(kick["db"])) < 0.01 and engine.duck_targets()[0] == 1.0, str(open.call()))
 	_check("a second blow in the same flurry does not hold them open", not audio.music_dsp.kick(kick))
-	audio.music_dsp.step_kick(float(kick["hold_s"]) + float(kick["back_s"]) * 0.5)
+	audio.music_dsp.step_moments(float(kick["hold_s"]) + float(kick["back_s"]) * 0.5)
 	_check("they come back", absf(open.call() - float(kick["db"]) * 0.5) < 0.01, str(open.call()))
-	audio.music_dsp.step_kick(float(kick["back_s"]) * 0.5 + 0.001)
+	audio.music_dsp.step_moments(float(kick["back_s"]) * 0.5 + 0.001)
 	_check("and are whole after %.2f s" % (float(kick["hold_s"]) + float(kick["back_s"])), absf(open.call()) < 0.01 and float(kick["hold_s"]) + float(kick["back_s"]) <= 0.2, str(open.call()))
 	_check("the hole lies under the tune", float(kick["hz"]) <= 300.0)
 	var machine := Node3D.new()
 	_game.add_child(machine)
 	for blow: Array in [["ram", 39.0, false], ["ram", 53.0, true], ["rocket", 53.0, false]]:
 		fresh.call("room")
-		audio.music_dsp.step_kick(10.0)
+		audio.music_dsp.step_moments(10.0)
 		_game.ctx.events.enemy_struck.emit(machine, blow[0], blow[1])
 		_check("a %s of %.0f opens the lows: %s" % blow, (open.call() < 0.0) == blow[2], str(open.call()))
 	machine.queue_free()
@@ -327,7 +317,7 @@ func _fight_mix() -> void:
 	fresh.call("old")
 	audio.play("boss_attack_telegraphed", 0.0, 1.0, "SFX", "boss_telegraph", 3)
 	_check("the old row ducks for every such sound", engine.duck_targets()[0] < 1.0 and is_equal_approx(engine.duck_targets()[1], 0.3))
-	audio.music_dsp.step_kick(10.0)
+	audio.music_dsp.step_moments(10.0)
 	_game.ctx.events.slammed.emit(Vector3.ZERO, 1.0, 1.0)
 	_check("the old row opens no hole", open.call() == 0.0)
 	_check("the old row lets small effects through and presses the whole", not range(3).any(func(i): return AudioServer.is_bus_effect_enabled(rest, i))

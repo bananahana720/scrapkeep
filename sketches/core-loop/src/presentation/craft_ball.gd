@@ -74,7 +74,7 @@ const RING_Y := -0.165
 # Speeds between which the crisp rolling coat fades in over the same paint on the plating.
 const COAT_SHOWS := Vector2(0.3, 2.5)
 
-# Set while the line holds something; the arm then points at it.
+# Where the hook is while it is off the arm, which then points at it.
 var held_at := Vector3.INF
 # Knows the enemies; the pilot's head turns to the nearest one.
 var lookout: Object = null

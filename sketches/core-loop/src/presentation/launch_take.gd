@@ -1,6 +1,7 @@
 extends Node
 
 const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
+const DriverCache := preload("res://src/core/driver_cache.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const SHADER := preload("res://src/presentation/launch_take.gdshader")
@@ -24,7 +25,11 @@ signal settling_changed
 
 # Driver caches are specific to this machine. A burst of slow surface builds
 # calls for a full warm pass, even when every resource was loaded from disk.
+# A busy machine draws slowly too. The engine writes its pipeline file again only
+# after the driver has built megabytes it did not know, however busy the machine is.
 const COLD_DRAW_US := 200000
+# The file is written off the frame, so after a slow draw the cover stays for this many draws.
+const DOUBT_DRAWS := 4
 const QUIET_DRAWS := 4
 # A view that never settles must not keep the player out of the game for good.
 const SETTLE_MAX_S := 120.0
@@ -33,6 +38,10 @@ var _draw_started := 0
 var _draw_total := 0
 var _quiet := 0
 var _cold := false
+var _slow := false
+var _held_draws := 0
+var _driver_size := -1
+var driver_file := DriverCache.path()
 var first_start := false
 
 var live := false
@@ -47,6 +56,7 @@ var _cover_gate := Callable()
 var _wind_s := WIND_S
 var _last_menu_frame := 0
 var _wordless := false
+var _pictured := false
 var _layer: CanvasLayer
 var _panel: ColorRect
 var _word: Label
@@ -121,8 +131,9 @@ func destination(row: Dictionary) -> void:
 	var path := "res://assets/arrival/%s.jpg" % key
 	var picture := load(path) as Texture2D if live and key != "" and ResourceLoader.exists(path) else null
 	_material.set_shader_parameter("destination", picture)
-	_material.set_shader_parameter("pictured", picture != null)
-	_word.anchor_top = 0.76 if picture != null else 0.5
+	_pictured = picture != null
+	_material.set_shader_parameter("pictured", _pictured)
+	_word.anchor_top = 0.76 if _pictured else 0.5
 	_word.anchor_bottom = _word.anchor_top
 
 
@@ -150,16 +161,22 @@ func _begin(on_cover: Callable, wind: Callable, ready_check: Callable, cover_gat
 	_cold = first_start
 	first_start = false
 	_quiet = 0
+	_slow = false
+	_held_draws = 0
+	_driver_size = DriverCache.size(driver_file)
 	if not wordless and not force_live and ready_check.is_valid():
 		_draw_total = _compiled()
 		RenderingServer.frame_pre_draw.connect(_before_draw)
 		RenderingServer.frame_post_draw.connect(_after_draw)
 	var stamped := _dress_word(taken_part)
-	_wordless = wordless and not stamped
+	# The comic word stands on the bare panel only. The name of a part just taken stands on a picture too.
+	_wordless = not stamped and (wordless or _pictured)
+	_material.set_shader_parameter("lines", 0.0 if reduced_motion else 1.0)
+	if _cold:
+		_calm_down()
 	_t = 0.0
 	_layer.visible = true
 	_set_progress(0.0)
-	_material.set_shader_parameter("lines", 0.0 if reduced_motion else 1.0)
 	phase = WIND if wind_s > 0.0 else COVER
 	if wind.is_valid():
 		wind.call()
@@ -186,13 +203,30 @@ func observe_draw(count: int, elapsed_us: int) -> void:
 	if count != _draw_total:
 		_quiet = 0
 		if elapsed_us >= COLD_DRAW_US:
-			_cold = true
+			_slow = true
 	else:
 		_quiet += 1
 	_draw_total = count
+	if phase == HOLD:
+		_held_draws += 1
+	if _slow and not _cold:
+		_cold = _driver_built()
 	if phase == HOLD and _cold and not settling:
+		_calm_down()
 		settling = true
 		settling_changed.emit()
+
+
+# A driver without such a file tells nothing, and then a slow draw has to do.
+func _driver_built() -> bool:
+	var size := DriverCache.size(driver_file)
+	return size != _driver_size or size < 0
+
+
+# The long wait of a first start shows the picture alone: a word or rays that stand there for half a minute are in its way.
+func _calm_down() -> void:
+	_wordless = true
+	_material.set_shader_parameter("lines", 0.0)
 
 
 # Hold the same moving camera over the first park until the renderer settles.
@@ -309,6 +343,8 @@ func advance(delta: float) -> void:
 					_quiet = 0
 				if _quiet < QUIET_DRAWS and _t < SETTLE_MAX_S:
 					return
+			elif _slow and _held_draws <= DOUBT_DRAWS:
+				return
 			if (_t >= HOLD_MIN_S and drawn) or _t >= HOLD_MAX_S:
 				_stop_monitoring()
 				_next(REVEAL)
@@ -351,6 +387,11 @@ func _set_progress(value: float) -> void:
 	_word.modulate.a = stamp
 	_word.scale = Vector2.ONE * (1.0 if reduced_motion else lerpf(1.35, 1.0, stamp))
 	_word.pivot_offset = _word.size * 0.5
+
+
+# What stands on the panel besides the picture.
+func dressing() -> Dictionary:
+	return {"word": _word.visible, "rays": float(_material.get_shader_parameter("lines")) > 0.0}
 
 
 func covering() -> bool:

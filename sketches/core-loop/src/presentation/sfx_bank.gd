@@ -61,7 +61,7 @@ const VOICE_LIMIT := MixRows.VOICE_LIMIT
 const MIN_GAP_MS := MixRows.MIN_GAP_MS
 const DANGER_SOUNDS := ["hurt", "enemy_arrive", "boss_telegraph", "ratchet_cue", "klaxon", "threat_up", "death",
 	"threat_tick", "threat_whoosh", "threat_whistle", "threat_hum", "threat_tear", "stop_rev", "hold_pit", "hold_bola", "hold_tether", "hold_net", "heat_kettle",
-	"warn_burrow", "warn_bore", "warn_lure", "warn_cut", "warn_winch", "warn_dive", "warn_tether", "warn_flap", "warn_reel",
+	"warn_burrow", "warn_bore", "warn_lure", "warn_cut", "warn_winch", "warn_dive", "warn_tether", "warn_flap", "warn_reel", "lob_draw",
 	"jolt_layer_tell", "flank_call", "boil_rumble", "reactor_tick",
 	"prop_crew_strain", "cave_in_rumble", "arena_wave_whistle",
 	"tele_crane_sweep", "tele_slag_ring", "tele_charge", "tele_charge_wall", "tele_eject",
@@ -140,6 +140,9 @@ const TRIM_DB := {
 	"hold_pit": -13.0, "hold_bola": -14.5, "hold_tether": -13.0, "hold_net": -9.0, "hold_riser": -9.0, "tenacity_choke": -4.0,
 	"callout_chime": -8.0, "shop_bell": -6.0, "bench_clank": -7.0, "babble": -8.0,
 	"near_whoosh": -6.0, "crit_ping": -5.0, "bomb_blast_1": 0.0, "bomb_blast_2": 0.0, "bomb_blast_3": 0.0, "blow_taken_1": -2.0, "blow_taken_2": -2.0, "hoist_nudge": -7.0, "hoist_prop_out": 0.0,
+	"pool_low_swell": -9.0, "pigs_loose": -7.0, "hoist_miss": -8.0, "hoist_struck": -5.0, "hoist_through": -4.0,
+	"lob_draw": -1.0,
+	"isle_down": -3.0, "offshift_sit": -11.0, "arena_lock_slam": -8.0, "warden_gate_release": -8.0,
 	"rarity_tick": -9.0, "rarity_bell": -5.0, "reveal_clank": -4.0, "ceremony_build": -3.0, "ceremony_resolve": -1.0,
 	"rung_coil": -9.0,
 	"panel_ratchet": -9.0, "panel_note": -8.0, "panel_jackpot": -5.0, "panel_cache": -16.0,
@@ -181,7 +184,7 @@ const TRIM_DB := {
 	"companion_chirp_ready": -8.0, "companion_chirp_spent": -9.0,
 	"lock_tick": -22.0, "dry_tick": -25.0, "line_bite": -7.0, "anchor_clunk": -12.0, "smash_whistle": -9.0, "smash_crack": -3.0,
 	"seal_ratchet": -16.0,
-	"dock_click": -15.0, "line_zip": -10.0, "sling_kick": -5.0, "line_twang": -9.0, "line_hum": -17.0, "find_drip": -14.0, "find_radio": -12.0,
+	"dock_click": -15.0, "line_zip": -10.0, "hook_throw": -10.0, "sling_kick": -5.0, "line_twang": -9.0, "line_hum": -17.0, "find_drip": -14.0, "find_radio": -12.0,
 	"find_patch": -12.0,
 	"verb_fail_jump": -18.0, "verb_fail_fire": -18.0, "verb_fail_haul": -18.0, "verb_fail_winch": -18.0, "verb_fail_boost": -18.0,
 	"verb_fail_special": -18.0, "verb_fail_interact": -18.0,
@@ -351,7 +354,7 @@ static func _push_bake_ctx(step: int, shift: int, theme: int) -> Variant:
 static func _pop_bake_ctx(prev: Variant) -> void:
 	var tid := OS.get_thread_caller_id()
 	_cache_lock.lock()
-	if prev == null:
+	if typeof(prev) == TYPE_NIL:
 		_bake_ctx.erase(tid)
 	else:
 		_bake_ctx[tid] = prev
@@ -461,7 +464,7 @@ static func resolve(sound: String, pitch: float) -> Dictionary:
 	var index := clampi(rung, 0, files.size() - 1)
 	if sound == "rarity_bell":
 		index = 0 if rung <= 0 else (1 if rung < 5 else 2)
-	if _event_wave(files[index]) == null:
+	if not is_instance_valid(_event_wave(files[index])):
 		return {"id": sound, "pitch": pitch}
 	# Above the recorded octave, transpose the last pluck by the remaining interval.
 	if sound == "scrap_tick" and rung > index:
@@ -493,7 +496,7 @@ static func _event_wave(id: String) -> AudioStreamWAV:
 		return null
 	# A second uncached load on a worker can return null before the main thread polls.
 	var wav := ResourceLoader.load(path, "AudioStreamWAV", ResourceLoader.CACHE_MODE_IGNORE) as AudioStreamWAV
-	return _cache_put(_event_waves, id, wav) if wav != null else null
+	return _cache_put(_event_waves, id, wav) if is_instance_valid(wav) else null
 
 
 static func _cache_has(cache: Dictionary, key: String) -> bool:
@@ -548,10 +551,10 @@ static func ladder_rung(pitch: float) -> int:
 static func _event_samples(id: String, shift := 0) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	var wav := _event_wave(id)
-	if wav == null or wav.format != AudioStreamWAV.FORMAT_16_BITS or wav.stereo:
+	if not is_instance_valid(wav) or wav.format != AudioStreamWAV.FORMAT_16_BITS or wav.stereo:
 		return out
 	var data := wav.data
-	var count := data.size() / 2
+	var count := data.size() >> 1
 	var step := float(wav.mix_rate) / float(RATE) * pow(2.0, float(shift) / 12.0)
 	var length := int(floor(float(count - 1) / step)) + 1
 	out.resize(length)
@@ -691,6 +694,10 @@ const FILE_SOUNDS := {
 	"bomb_blast_1": "foley/bomb_blast_1.wav", "bomb_blast_2": "foley/bomb_blast_2.wav", "bomb_blast_3": "foley/bomb_blast_3.wav",
 	"blow_taken_1": "foley/blow_taken_1.wav", "blow_taken_2": "foley/blow_taken_2.wav",
 	"hoist_nudge": "foley/hoist_nudge.wav", "hoist_prop_out": "foley/hoist_prop_out.wav",
+	"pool_low_swell": "foley/pool_low_swell.wav", "pigs_loose": "foley/pigs_loose.wav", "hoist_miss": "foley/hoist_miss.wav",
+	"hoist_struck": "foley/hoist_struck.wav", "hoist_through": "foley/hoist_through.wav", "isle_down": "foley/isle_down.wav", "offshift_sit": "foley/offshift_sit.wav",
+	"lob_draw": "foley/lob_draw.wav",
+	"arena_lock_slam": "baked_sfx/arena_lock_slam.wav", "warden_gate_release": "baked_sfx/warden_gate_release.wav",
 	"armor_holds": "foley/armor_holds.wav", "armor_gives": "foley/armor_gives.wav",
 	"deep_beat": "beat/deep_beat.wav", "beat_shake_w1_1": "beat/beat_shake_w1_1.wav", "beat_shake_w1_2": "beat/beat_shake_w1_2.wav",
 	"beat_shake_w2_1": "beat/beat_shake_w2_1.wav", "beat_shake_w2_2": "beat/beat_shake_w2_2.wav",
@@ -742,7 +749,7 @@ static func _riff_info(path: String) -> Dictionary:
 			pcm16 = audio_fmt == 1 and bits == 16 and (channels == 1 or channels == 2) and mix_rate > 0
 		elif chunk == "data" and pcm16:
 			var frame_bytes := 4 if channels == 2 else 2
-			if size >= frame_bytes and size % frame_bytes == 0:
+			if size >= frame_bytes and posmod(size, frame_bytes) == 0:
 				return {"data": bytes.slice(body, body + size), "stereo": channels == 2, "mix_rate": mix_rate}
 			return {}
 		at = body + size + (size & 1)
@@ -766,7 +773,7 @@ static func file_samples(id: String, shift := 0) -> PackedFloat32Array:
 
 
 static func _pcm16(data: PackedByteArray, stereo: bool) -> PackedFloat32Array:
-	var frames := data.size() / (4 if stereo else 2)
+	var frames := data.size() >> (2 if stereo else 1)
 	var out := PackedFloat32Array()
 	out.resize(frames)
 	for i in frames:
@@ -810,7 +817,7 @@ static func _load_wav_file(path: String) -> AudioStreamWAV:
 
 
 static func _pcm16_baked(data: PackedByteArray, stereo: bool) -> PackedFloat32Array:
-	var frames := data.size() / (4 if stereo else 2)
+	var frames := data.size() >> (2 if stereo else 1)
 	var out := PackedFloat32Array()
 	out.resize(frames)
 	for i in frames:
@@ -828,7 +835,7 @@ static func _load_baked_samples(id: String, step := Harmony.STEP, shift := 0, th
 		return _pcm16_baked(info["data"] as PackedByteArray, bool(info["stereo"]))
 	if ResourceLoader.exists(path):
 		var wav := ResourceLoader.load(path, "AudioStreamWAV", ResourceLoader.CACHE_MODE_IGNORE) as AudioStreamWAV
-		if wav != null and wav.format == AudioStreamWAV.FORMAT_16_BITS:
+		if is_instance_valid(wav) and wav.format == AudioStreamWAV.FORMAT_16_BITS:
 			return _pcm16_baked(wav.data, wav.stereo)
 	return PackedFloat32Array()
 
@@ -837,31 +844,31 @@ static func loop_stream(id: String) -> AudioStreamWAV:
 	assert(id in LOOPED, "a looped sound must be listed in SfxBank.LOOPED: " + id)
 	var key := id + "@loop"
 	var hit: Variant = _cache_lookup(_streams, key)
-	if hit != null:
+	if typeof(hit) != TYPE_NIL:
 		return hit
 	var wav := stream(id).duplicate() as AudioStreamWAV
 	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	wav.loop_begin = 0
-	wav.loop_end = wav.data.size() / (4 if wav.stereo else 2)
+	wav.loop_end = wav.data.size() >> (2 if wav.stereo else 1)
 	return _cache_put(_streams, key, wav)
 
 
 static func hum_stream() -> AudioStreamWAV:
 	var hit: Variant = _cache_lookup(_streams, "line_hum")
-	if hit != null:
+	if typeof(hit) != TYPE_NIL:
 		return hit
 	var wav := _load_wav_file(_baked_path("line_hum"))
-	if wav == null:
+	if not is_instance_valid(wav):
 		wav = Synth.to_wav(samples("line_hum"))
 	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	wav.loop_begin = 0
-	wav.loop_end = wav.data.size() / (4 if wav.stereo else 2)
+	wav.loop_end = wav.data.size() >> (2 if wav.stereo else 1)
 	return _cache_put(_streams, "line_hum", wav)
 
 
 static func samples(id: String) -> PackedFloat32Array:
 	var hit: Variant = _cache_lookup(_samples, id)
-	if hit != null:
+	if typeof(hit) != TYPE_NIL:
 		return hit
 	if not file_backed(id):
 		var prebaked := _load_baked_samples(id)
@@ -869,7 +876,7 @@ static func samples(id: String) -> PackedFloat32Array:
 			return _cache_put(_samples, id, prebaked)
 	if id in EVENT_CUES and not FILE_SOUNDS.has(id) and not id.begins_with(STINGER_PREFIX):
 		var shared := "%s@file@0" % id
-		if _cache_has(_samples, shared) and _event_wave(id) != null:
+		if _cache_has(_samples, shared) and is_instance_valid(_event_wave(id)):
 			return _cache_put(_samples, id, _cache_get(_samples, shared))
 	return _cache_put(_samples, id, from_source(id))
 
@@ -879,9 +886,9 @@ static func samples_at(id: String, step: int, shift := 0, theme := 0) -> PackedF
 		return samples(id)
 	var key := _key_at(id, step, shift, theme)
 	var hit: Variant = _cache_lookup(_samples, key)
-	if hit != null:
+	if typeof(hit) != TYPE_NIL:
 		return hit
-	var mocked_missing := id in EVENT_CUES and _cache_has(_event_waves, id) and _cache_get(_event_waves, id) == null
+	var mocked_missing := id in EVENT_CUES and _cache_has(_event_waves, id) and not is_instance_valid(_cache_get(_event_waves, id))
 	if not mocked_missing:
 		var prebaked := _load_baked_samples(id, step, shift, theme)
 		if not prebaked.is_empty():
@@ -890,7 +897,7 @@ static func samples_at(id: String, step: int, shift := 0, theme := 0) -> PackedF
 		return _cache_put(_samples, key, samples(id))
 	if id in EVENT_CUES and not FILE_SOUNDS.has(id) and not id.begins_with(STINGER_PREFIX):
 		var shared := "%s@file@%d" % [id, shift]
-		if shift == 0 and not _cache_has(_samples, shared) and _cache_has(_samples, id) and _event_wave(id) != null:
+		if shift == 0 and not _cache_has(_samples, shared) and _cache_has(_samples, id) and is_instance_valid(_event_wave(id)):
 			_cache_put(_samples, shared, _cache_get(_samples, id))
 		if not _cache_has(_samples, shared):
 			var recorded := file_samples(id, shift)
@@ -949,12 +956,12 @@ static func stream(id: String) -> AudioStreamWAV:
 	if id == "line_hum":
 		return hum_stream()
 	var hit: Variant = _cache_lookup(_streams, id)
-	if hit != null:
+	if typeof(hit) != TYPE_NIL:
 		return hit
 	var wav := _load_wav_file(_baked_path(id))
-	if wav != null:
+	if is_instance_valid(wav):
 		if _needs_samples(id) and wav.format == AudioStreamWAV.FORMAT_16_BITS and not _cache_has(_samples, id):
-			var mocked_missing := id in EVENT_CUES and _cache_has(_event_waves, id) and _cache_get(_event_waves, id) == null
+			var mocked_missing := id in EVENT_CUES and _cache_has(_event_waves, id) and not is_instance_valid(_cache_get(_event_waves, id))
 			if not mocked_missing:
 				_cache_put(_samples, id, _pcm16_baked(wav.data, wav.stereo))
 		return _cache_put(_streams, id, wav)
@@ -1098,6 +1105,8 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _mix([[_noise(0.012, 3800.0, 2600.0, 260.0), 0, 0.8], [_tone(0.07, 600.0, 420.0, "square_dark", 55.0), 0, 1.0]])
 		"line_zip":
 			return zip()
+		"hook_throw":
+			return _hook_throw()
 		"sling_kick":
 			return _sling_kick()
 		"line_twang":
@@ -1626,7 +1635,7 @@ static func _bake(id: String) -> PackedFloat32Array:
 		return _say(_said(id)[0], _said(id)[1])
 	if _assist_parts(id).size() > 0:
 		return _assist_sting(_assist_parts(id))
-	return _tone(0.12, _hz(62 + Harmony.pentatonic_step(absi(id.hash()) % 8)), 0.0, "sine", 20.0)
+	return _tone(0.12, _hz(62 + Harmony.pentatonic_step(absi(id.hash()) & 7)), 0.0, "sine", 20.0)
 
 
 static func _assist_base(move: String) -> Array:
@@ -1701,6 +1710,17 @@ static func _sling_kick() -> PackedFloat32Array:
 
 static func zip() -> PackedFloat32Array:
 	return _mix([[_noise(0.16, 5500.0, 800.0, 16.0, 0.004), 0, 1.0], [_tone(0.14, 1700.0, 500.0, "sine", 22.0), 0, 0.35]])
+
+
+# A light hook whirls out on its line: the flick at the hand first, then air whose pitch, top and level fall as it leaves.
+static func _hook_throw() -> PackedFloat32Array:
+	var air := _noise(0.46, 3200.0, 800.0, 5.5, 0.03)
+	var turn := 0.0
+	for i in air.size():
+		turn += 22.0 * (1.0 - 0.35 * float(i) / air.size()) * Synth.INV_RATE
+		air[i] *= 0.625 - 0.375 * cos(TAU * turn)
+	return _mix([[air, 0, 1.0], [_fm(0.09, 830.0, 2.4, 1.6, 45.0, -3.0), 0, 0.28],
+		[_tone(0.32, 460.0, 200.0, "sine", 8.0), Synth.seconds(0.02), 0.14]])
 
 
 static func twang() -> PackedFloat32Array:
@@ -3097,7 +3117,7 @@ static func _tele_eject() -> PackedFloat32Array:
 static func _sluice_siren_two_tone() -> PackedFloat32Array:
 	var parts := [[_arch(_noise(0.9, 300.0, 1100.0, 0.0, 0.2), 0.6), 0, 0.22]]
 	for i in 4:
-		parts.append([_fm(0.2, _hz(74 if i % 2 == 0 else 67), 1.0, 1.2, 6.0), Synth.seconds(i * 0.21), 0.8])
+		parts.append([_fm(0.2, _hz(74 if (i & 1) == 0 else 67), 1.0, 1.2, 6.0), Synth.seconds(i * 0.21), 0.8])
 	return _mix(parts)
 
 
@@ -3314,7 +3334,7 @@ static func _babble_blips(text: String, beat: int) -> Array:
 		for l in letters.size():
 			var vowel: bool = letters[l] in VOWELS
 			var length := (0.08 if vowel else 0.04) * speed * slow
-			var midi: int = triad[rng.randi() % 3]
+			var midi: int = triad[posmod(rng.randi(), 3)]
 			var gain := 1.0
 			if l == 0:
 				midi = Harmony.scale_shift(midi, 1, Harmony.DORIAN)
@@ -3499,7 +3519,7 @@ static func voice_clip_path(speaker: String, text: String) -> String:
 
 static func _read_wav_info(path: String) -> Dictionary:
 	var info := _riff_info(path)
-	if info.is_empty() or info["stereo"] or info["mix_rate"] != RATE:
+	if info.is_empty() or info["stereo"] or int(info["mix_rate"]) != RATE:
 		return {}
 	return info
 
@@ -3535,7 +3555,7 @@ static func _say_plan(speaker: String, text: String, step := Harmony.STEP) -> Ar
 		var letters := _letters(word)
 		if letters.is_empty():
 			continue
-		var other: bool = row.has("second") and said % 2 == 1
+		var other: bool = row.has("second") and (said & 1) == 1
 		if other and joined:
 			at -= CALL_OVERLAP_S
 		said += 1
@@ -3547,7 +3567,7 @@ static func _say_plan(speaker: String, text: String, step := Harmony.STEP) -> Ar
 				at += unit * 0.5
 				continue
 			var length := (0.08 if vowel else 0.04) * pace * rng.randf_range(1.0 - loose, 1.0 + loose)
-			var midi: int = notes[rng.randi() % notes.size()]
+			var midi: int = notes[posmod(rng.randi(), notes.size())]
 			if other:
 				midi = Harmony.scale_shift(midi, int(row["second"]), Harmony.DORIAN)
 			if l == letters.size() - 1 and word.ends_with("?"):

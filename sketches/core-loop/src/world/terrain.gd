@@ -194,7 +194,7 @@ static func _read_parks_together(table) -> Dictionary:
 	WorkerThreadPool.wait_for_group_task_completion(task)
 	var parks := {}
 	for n in ids.size():
-		if read[n] != null and read[n].ok:
+		if is_instance_valid(read[n]) and read[n].ok:
 			parks[ids[n]] = read[n]
 	return parks
 
@@ -588,6 +588,11 @@ class Reaper extends Node:
 			root.name = "Freed%s" % root.name
 
 
+# Whether a stage's root is on its way out, so that nothing more belongs under it.
+static func is_leaving(root: Node) -> bool:
+	return not root.is_inside_tree() or root.is_queued_for_deletion() or root.has_node("Reaper")
+
+
 func geometry_root(index: int) -> Node3D:
 	return _roots[_ensure(index)]
 
@@ -629,6 +634,27 @@ func height(x: float, z: float) -> float:
 	for id in overlays:
 		h = maxf(h, m.overlay_height(id, x, z, ground))
 	return h
+
+
+## `height` of a built stage as it is before anything lies on its ground, for threads: it reads copies of its own.
+## Nothing where the stage does not stand yet, or where a roof or a cover makes the height more than that.
+func still_height(index: int) -> Callable:
+	var i := index - 1
+	if not is_built(index) or _heights[i].is_empty() or not _cave_roofs.get(i, {}).is_empty() \
+			or not (maps[i].get("start_overlays") if "start_overlays" in maps[i] else []).is_empty():
+		return Callable()
+	var open := _open_grid.bind(_heights[i], _holes[i] if _holes[i].has(1) else PackedByteArray(), _under[i])
+	var tubes: Array = _tubes.get(i, [])
+	return func(x: float, z: float) -> float:
+		var ground: float = open.call(x, z)
+		for tube in tubes:
+			if tube[2].has_point(Vector2(x, z)):
+				ground = maxf(ground, tube[0].cover(x, z, tube[1], open))
+		return ground
+
+
+static func _open_grid(x: float, z: float, grid: PackedFloat32Array, holes: PackedByteArray, under: PackedFloat32Array) -> float:
+	return grid_height(grid, x, z, holes, under)
 
 
 # The rock over a closed tube is ground to anything set down there. The hollow cut for the tube
@@ -739,8 +765,8 @@ func _bind_samples() -> void:
 	_sample_grid = _heights[i]
 	_sample_holes = _holes[i] if _holes[i].has(1) else PackedByteArray()
 	_sample_under = _under[i]
-	var roofs = _cave_roofs.get(i)
-	_sample_roofs = roofs != null and not roofs.is_empty()
+	var roofs: Dictionary = _cave_roofs.get(i, {})
+	_sample_roofs = not roofs.is_empty()
 	_sample_tubes = _tubes.get(i, [])
 
 
@@ -1263,8 +1289,8 @@ static func floor_from_parts(parts: Dictionary, x: float, z: float) -> float:
 
 
 func _floor(i: int, x: float, z: float) -> float:
-	var roofs = _cave_roofs.get(i)
-	if roofs != null and not roofs.is_empty():
+	var roofs: Dictionary = _cave_roofs.get(i, {})
+	if not roofs.is_empty():
 		var roof_y := -INF
 		for id in roofs:
 			roof_y = maxf(roof_y, roofs[id].surface.height(Vector2(x, z)))
@@ -1277,7 +1303,7 @@ static func retained_park_height(heights: PackedFloat32Array, holes: PackedByteA
 	var grid := Vector2((x + ParkTerrain.HALF) / ParkTerrain.STEP, (z + ParkTerrain.HALF) / ParkTerrain.STEP)
 	var cell := Vector2i(floori(grid.x), floori(grid.y))
 	var result := -INF
-	for delta in [Vector2i.ZERO, Vector2i.LEFT, Vector2i.UP, Vector2i(-1, -1)]:
+	for delta: Vector2i in [Vector2i.ZERO, Vector2i.LEFT, Vector2i.UP, Vector2i(-1, -1)]:
 		var at: Vector2i = cell + delta
 		if at.x < 0 or at.y < 0 or at.x >= ParkTerrain.CELLS or at.y >= ParkTerrain.CELLS:
 			continue
