@@ -68,6 +68,8 @@ const CURRENT_DRAG := 9.0
 const CURRENT_MAX := 90.0
 # The share of the water's speed that current holds. Above 1 it makes up what a hit took.
 const CURRENT_PACE := 1.25
+# A player whose held way lies this far against the run is braking.
+const BRAKING := 0.5
 # How far the collar at a return tube's way out stands back from the bore.
 const LIP_BACK_M := 0.35
 const STEER := 44.0
@@ -758,8 +760,9 @@ func leaves(from: Vector3, to: Vector3) -> bool:
 
 # What the water adds to a ball that rests or creeps on it. It never slows a ball, and a ball
 # that climbs against the water only feels the wall. Only the upright leg of a return tube also
-# lifts a ball that has fallen away from the wall.
-func push(ball: Vector3, velocity: Vector3) -> Vector3:
+# lifts a ball that has fallen away from the wall. `held` is the level way the player holds:
+# against a braking player a return tube's current only carries them through.
+func push(ball: Vector3, velocity: Vector3, held := Vector3.ZERO) -> Vector3:
 	if not course.contains(ball):
 		return Vector3.ZERO
 	var s := course.locate(ball).x
@@ -767,7 +770,8 @@ func push(ball: Vector3, velocity: Vector3) -> Vector3:
 	# Past the flare of a return tube the water is a current that holds its own pace: up the bend,
 	# over the top and back, a ball that stops pushing or pushes against it still goes through.
 	if course.return_m > 0.0 and s >= 0.0:
-		var lack := course.water * CURRENT_PACE - velocity.dot(way)
+		var pace := PUSH_UNTIL if held.dot(way) < -BRAKING else CURRENT_PACE
+		var lack := course.water * pace - velocity.dot(way)
 		return way * clampf(lack * CURRENT_DRAG, 0.0, CURRENT_MAX)
 	if not _at_wall(ball):
 		return Vector3.ZERO
