@@ -66,6 +66,8 @@ func _run() -> void:
 			bodies = BODIES
 			drops = DROPS
 			sides = SIDES
+		elif word.begins_with("--body="):
+			bodies = [BODIES[int(word.trim_prefix("--body="))]]
 		elif word == "--all-kinds":
 			bodies = Roster.ROWS.keys().filter(PackMuster.governs).map(func(kind): return [kind, "", false])
 		elif word.begins_with("--kinds="):
