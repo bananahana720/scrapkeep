@@ -151,7 +151,7 @@ func _bend_keeps_speed() -> void:
 	# Flat and just above the roof, so its underside catches the top of a ball rolling beneath it.
 	var road := _row("pipe_rows", "high_road")
 	var laid := road.duplicate()
-	road.merge({"at": [121.0, 22.0, 508.0],
+	road.merge({"at": [121.0, 22.0, 508.0], "pitch_deg": 0,
 		"legs": [[30, 0, 0, 6, 1.5], [46, -85, 0, 6, 2], [10, 0, 0, 6, 1]]}, true)
 	var low: Dictionary = await _drive("over -3 v14")
 	road.merge(laid, true)

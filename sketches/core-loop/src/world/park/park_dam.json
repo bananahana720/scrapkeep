@@ -515,13 +515,13 @@
   {"id": "slope_line_2", "at": [112, 380], "yaw_deg": 0, "span": 52, "kind": "chaser", "up_m": 1.9, "slides": 14, "beat": 1.6}
  ],
  "pipe_rows": [
-  {"id": "red_ramp", "kind": "channel", "at": [130, 9.56, 400], "pitch_deg": -23.3, "half": 10.5, "wall": 0, "skirt_to": 0, "legs": [[41.3, 0, 24, 10.5, 0, 0], [6, 0, 24, 10.5, 0, 0], [37.7, 0, 0, 10.5, 0, 0], [10, 0, 0, 10.5, 0, 0]]},
+  {"id": "red_ramp", "kind": "channel", "at": [130, 9.56, 400], "pitch_deg": -23.3, "half": 10.5, "wall": 0, "skirt_to": 0, "rail": [-1, 45, 84], "legs": [[41.3, 0, 24, 10.5, 0, 0], [6, 0, 24, 10.5, 0, 0], [37.7, 0, 0, 10.5, 0, 0], [10, 0, 0, 10.5, 0, 0]]},
   {"id": "spill_chute", "kind": "channel", "at": [133, 20.03, 492], "tint": "way_out", "heading_deg": 0, "half": 17, "wall": 0, "walls": "right", "flow_mps": 45, "push": 30, "carry": 60, "boost_mps": 65, "boost_push": 30, "holes": [[125, 513, 5.0, 7.0]], "lid": "powerhouse_grate", "legs": [[12, 0, 0, 17, 7, 0], [68, -74, 0, 14, 7, 0], [12, -12, -10, 12, 0, 0]]},
   {"id": "hall_race", "kind": "channel", "at": [113.5, -0.15, 484], "tint": "way_out", "heading_deg": 0, "pitch_deg": 14, "half": 5.21, "wall": 0, "walls": "right", "flow_mps": 38, "push": 12, "wet_only": true, "carry": 40, "skirt_to": -0.5, "legs": [[5.2, 0, 0, 5.2, 2, 0], [3.7, 0, 0, 5.2, 3.9, 0], [39.4, -34.2, 0, 5.2, 2.5, 0], [8, -7.5, 0, 6.5, 0, 0], [14, -13.2, 0, 8.8, 0, 0], [15.8, -6, -2, 9.4, 0, 0], [5.3, 0, -2, 9.4, 0, 0]], "sheet": true},
   {"id": "grate_slide", "kind": "channel", "at": [123, 8.99, 511], "tint": "way_out", "heading_deg": -15, "pitch_deg": -16, "half": 5, "wall": 0, "walls": "right", "flow_mps": 72, "push": 55, "carry": 40, "skirt_to": -0.5, "closed_start": true, "legs": [[12.2, -1.0, -16, 6, 2, 0], [11.9, -18.6, -16, 6, 5, 0], [13.6, -30.1, 0, 6, 5, 0], [16.4, -1.5, 0, 6, 2.5, 0], [7.2, -0.4, -1.2, 6, 0, 0]]},
   {"id": "return_wall", "kind": "channel", "at": [-8, -1.2, 574.8], "heading_deg": -72, "half": 9, "wall": 0, "tint": "way_out", "legs": [[12, 20, 0, 9, 0, -55], [17, 60, 0, 9, 3, -55], [17, 60, 0, 9, 3, -55], [12, 30, 0, 9, 0, -20]]},
-  {"id": "high_kick", "kind": "channel", "at": [121, 20.05, 484], "tint": "moves", "half": 3, "wall": 0.3, "skirt_to": 19.9, "legs": [[17, 0, 38, 3, 0.3]]},
-  {"id": "high_road", "kind": "channel", "at": [121, 30.5, 508], "tint": "moves", "half": 6, "wall": 2.0, "flow_mps": 68, "push": 45, "carry": 40, "legs": [[30, 0, 8, 6, 1.5], [46, -85, 4, 6, 2], [10, 0, 2, 6, 1]]},
+  {"id": "high_kick", "kind": "channel", "at": [121, 20.05, 484], "tint": "moves", "half": 3, "wall": 0.3, "skirt_to": 19.9, "legs": [[8, 0, 28, 3, 0.3], [6, 0, 28, 3, 0.3], [8, 0, 14, 3, 0.3]]},
+  {"id": "high_road", "kind": "channel", "at": [121, 27.3, 508], "pitch_deg": 8, "tint": "moves", "half": 6, "wall": 2.0, "flow_mps": 68, "push": 45, "carry": 40, "legs": [[24, 0, 8, 6, 1.5, 0], [29.0, -42, 6, 6, 2, 32], [29.0, -43, 4, 6, 2, 30], [6, 0, 2, 6, 1.5, 16.0]]},
   {"id": "bend_post", "kind": "post", "at": [96, 27, 520], "from_y": 20},
   {"id": "wall_north_west", "kind": "board", "at": [103.95, 10.0, 484.4], "size": [9.1, 20, 1.2]},
   {"id": "wall_north_lintel", "kind": "board", "at": [114.0, 16.0, 484.4], "size": [11.0, 8, 1.2]},
@@ -627,7 +627,7 @@
   {"id": "window_yard_box_4", "tier": 1, "at": [8.0, -0.40, 501.0], "size": [4.0, 3.0, 3.0], "yaw_deg": 15, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},
   {"id": "window_yard_box_5", "tier": 1, "at": [14.0, -0.40, 509.0], "size": [4.0, 3.0, 3.0], "yaw_deg": -6, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},
   {"id": "hall_door_west", "tier": 1, "at": [114.0, 6.0, 484.4], "size": [11.0, 12.0, 0.8], "yaw_deg": 0, "tint": "#ff7a2f", "scrap_reward": 0, "torn": true},
-  {"id": "hall_door_out", "tier": 1, "at": [99.4, 5.5, 541.25], "size": [0.8, 11.0, 30.5], "yaw_deg": 0, "tint": "#ff7a2f", "scrap_reward": 0},
+  {"id": "hall_door_out", "tier": 1, "at": [99.4, 5.5, 541.25], "size": [0.8, 11.0, 30.5], "yaw_deg": 0, "tint": "#ff7a2f", "scrap_reward": 0, "torn": true},
   {"id": "powerhouse_grate", "tier": 1, "at": [125.0, 19.83, 513.0], "size": [10.8, 0.3, 14.8], "yaw_deg": 0, "tint": "#ff7a2f", "scrap_reward": 0, "drop_mps": 10}
  ]
 }

@@ -13,6 +13,8 @@ const DENTS := preload("res://assets/textures/pbr/works_steel_dents.webp")
 
 enum Paint { TEAL, CREAM, ORANGE, IRON, PRIMER, YELLOW }
 enum Rivets { NONE, EDGE, ROWS, GRID }
+## What the steel's shader calls SHELL.
+const SHELL := 4
 enum Scan { STAINED, LAYERS, BOARDS, CRACKED }
 
 const PAINTS := [Color(0.24, 0.52, 0.50), Color(0.86, 0.82, 0.72), Color(0.94, 0.56, 0.26),
@@ -38,6 +40,8 @@ var index := PackedInt32Array()
 var daylight := 1.0
 ## 1 where the water on a ridden face covers the whole plate.
 var sheet := 0.0
+## Whether what is piled up next hangs outside a channel, as `shell` marks it.
+var outside := false
 
 var _dice: RandomNumberGenerator
 
@@ -98,6 +102,11 @@ func tone(rivets: Rivets, paint: Paint, open := 1.0) -> Color:
 	return Color(_dice.randf(), rivets / 8.0, open * daylight, paint / 8.0)
 
 
+## The same plate on the outside of a channel, which OpenShell opens up.
+static func shell(look: Color) -> Color:
+	return Color(look.r, look.g + SHELL / 8.0, look.b, look.a)
+
+
 func point(p: Vector3, n: Vector3, along: Vector3, across: Vector3, uv: Vector2, of: Vector2, look: Color) -> int:
 	at.append(p)
 	normal.append(n)
@@ -107,7 +116,7 @@ func point(p: Vector3, n: Vector3, along: Vector3, across: Vector3, uv: Vector2,
 	tangent.append(1.0 if n.cross(along).dot(across) > 0.0 else -1.0)
 	place.append(uv)
 	size.append(of)
-	plate.append(look)
+	plate.append(shell(look) if outside and look.g < SHELL / 8.0 else look)
 	return at.size() - 1
 
 
