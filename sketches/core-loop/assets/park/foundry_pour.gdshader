@@ -14,6 +14,8 @@ uniform float front_mps;
 uniform float front_jag;
 uniform float seconds;
 uniform float open_heat;
+// What is left of the fire in the cracks once the crust has set, 1 to 0. It burns nobody.
+uniform float ember;
 uniform float brightness;
 // Dry ground: centre in the bowl, then radius.
 uniform vec3 dry;
@@ -129,7 +131,15 @@ void fragment() {
 
 	// Dark charcoal-silver pahoehoe crust (high value contrast against glowing cracks).
 	float plate_val = mix(0.028, 0.125, p_big.y * 0.55 + rope_sharp * 0.45);
+	// Set iron has no fire to draw its shape, so it shows folds, grain and deep cracks of its own, not flat plates.
+	float set = 1.0 - smoothstep(0.0, 0.3, open_heat);
+	float grain = fbm3(vec2(arc_m, flow_v) * 3.4);
+	float split = p_big.x + (grain - 0.5) * 0.12;
+	float groove = 1.0 - smoothstep(0.03, 0.17, split);
+	float cold = (0.022 + 0.05 * rope_sharp + 0.02 * p_big.y) * (0.45 + 1.1 * grain) * (1.0 - 0.85 * groove);
+	plate_val = mix(plate_val, cold, set);
 	vec3 crust = vec3(plate_val * 0.96, plate_val * 0.94, plate_val * 1.02);
+	crust += vec3(0.36, 0.040, 0.004) * ember * set * pool * (1.0 - smoothstep(0.0, 0.075, split)) * (0.35 + 0.65 * tongue_hi);
 
 	// Cooling bricks/cracks glow dull cherry-red while the rigid crust plates stay dark charcoal!
 	float afterglow = smoothstep(0.02, 0.35, open_heat) * (1.0 - smoothstep(0.45, 0.95, open_heat));

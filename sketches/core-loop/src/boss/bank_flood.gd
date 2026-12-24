@@ -136,6 +136,7 @@ func step(delta: float) -> void:
 		for key: String in look:
 			_material.set_shader_parameter(key, look[key])
 		_material.set_shader_parameter("open_heat", aperture)
+		_material.set_shader_parameter("ember", clampf((warn_seconds + live_seconds - age) / CRUST_S, 0.0, 1.0))
 		_material.set_shader_parameter("brightness", FlashGuard.spike(0.36, 1.0))
 		_glow.light_energy = FlashGuard.spike(0.35, 1.85) * aperture * smoothstep(0.0, 0.35, elapsed)
 
