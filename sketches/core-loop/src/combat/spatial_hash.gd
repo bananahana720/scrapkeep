@@ -2,6 +2,8 @@ extends RefCounted
 
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const DEFAULT_CELL_SIZE := 8.0
+# A shot looks this far round its line for the middles of machines. The few whose low parts reach further are kept apart.
+const LINE_PAD := 6.25
 
 var cell_size := DEFAULT_CELL_SIZE
 var _inv_cell := 1.0 / DEFAULT_CELL_SIZE
@@ -9,6 +11,7 @@ var _cells := {}
 var _all: Array = []
 var _all_idx := {}
 var _node_cell := {}
+var _wide: Array[EnemyBase] = []
 
 
 func _init(p_cell_size := DEFAULT_CELL_SIZE) -> void:
@@ -24,6 +27,7 @@ func clear() -> void:
 	_all.clear()
 	_all_idx.clear()
 	_node_cell.clear()
+	_wide.clear()
 
 
 func cell_of(pos: Vector3) -> Vector2i:
@@ -48,8 +52,21 @@ func insert(enemy) -> void:
 	_enter_cell(node, id, cell_of(node.global_position))
 	_all_idx[id] = _all.size()
 	_all.append(node)
+	if node is EnemyBase:
+		note_reach(node)
 	if not node.tree_exiting.is_connected(remove):
 		node.tree_exiting.connect(remove.bind(node), CONNECT_ONE_SHOT)
+
+
+# A machine tells this when its low parts or its size change.
+func note_reach(machine: EnemyBase) -> void:
+	if not _node_cell.has(machine.get_instance_id()):
+		return
+	var listed := machine in _wide
+	if machine.body_reach() > LINE_PAD and not listed:
+		_wide.append(machine)
+	elif machine.body_reach() <= LINE_PAD and listed:
+		_wide.erase(machine)
 
 
 func relocate(node: Node3D) -> void:
@@ -90,6 +107,8 @@ func remove(enemy) -> void:
 	var cell: Vector2i = _node_cell[id]
 	_node_cell.erase(id)
 	_leave_cell(enemy, cell)
+	if not _wide.is_empty():
+		_wide.erase(enemy)
 	if enemy is EnemyBase and (enemy as EnemyBase).is_tracking_movement(self):
 		(enemy as EnemyBase).clear_spatial_cell()
 	if _all_idx.has(id):
@@ -310,3 +329,17 @@ func query_aabb_xz(min_x: float, min_z: float, max_x: float, max_z: float, pad :
 func query_segment(from: Vector3, to: Vector3, half_width: float, pad := 2.5, include_dead := false) -> Array:
 	return query_aabb_xz(minf(from.x, to.x), minf(from.z, to.z), maxf(from.x, to.x), maxf(from.z, to.z),
 		maxf(0.0, half_width) + pad, include_dead)
+
+
+# Everything whose body, low parts included, may lie within half_width of the line. A point is a line of no length.
+func query_line(from: Vector3, to: Vector3, half_width: float) -> Array:
+	var out := query_segment(from, to, half_width, LINE_PAD)
+	for machine in _wide:
+		if not is_instance_valid(machine) or not _available(machine) or machine in out:
+			continue
+		var pad := half_width + machine.body_reach()
+		var at := machine.global_position
+		if at.x >= minf(from.x, to.x) - pad and at.x <= maxf(from.x, to.x) + pad \
+				and at.z >= minf(from.z, to.z) - pad and at.z <= maxf(from.z, to.z) + pad:
+			out.append(machine)
+	return out

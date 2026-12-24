@@ -69,7 +69,79 @@ static func attach(body: CharacterBody3D, kind: String, height: float, factor :=
 				owners.append(mount(body, at, drum))
 			else:
 				owners.append(box(body, at, part[1] * factor))
+	if body.has_method("set_parts"):
+		body.set_parts(owners, reach_of(kind, height, factor))
 	return owners
+
+
+static func reach_of(kind: String, height: float, factor := 1.0) -> float:
+	var far := 0.0
+	for part in PARTS.get(kind, []):
+		var half: Vector3 = Vector3(part[1].x, part[1].y * 0.5, part[1].x) if part[1] is Vector2 else part[1] * 0.5
+		var at: Vector3 = part[0] * factor - Vector3.UP * height
+		far = maxf(far, (at.abs() + half * factor).length())
+	return far
+
+
+# Where a line first meets one of the body's low parts, INF when it passes them all. `margin` widens the parts, in metres.
+static func line_hit(body: Node3D, from: Vector3, to: Vector3, margin: float) -> Vector3:
+	var best := Vector3.INF
+	var best_d2 := INF
+	var world := body.global_transform
+	var inside := world.affine_inverse()
+	var edge := margin / world.basis.x.length()
+	for id in body.part_owners:
+		if body.is_shape_owner_disabled(id):
+			continue
+		var at: Vector3 = body.shape_owner_get_transform(id).origin
+		var met := _meet(body.shape_owner_get_shape(id, 0), inside * from - at, inside * to - at, edge)
+		if met.is_finite():
+			var point := world * (met + at)
+			var d2 := from.distance_squared_to(point)
+			if d2 < best_d2:
+				best_d2 = d2
+				best = point
+	return best
+
+
+static func _meet(shape: Shape3D, from: Vector3, to: Vector3, edge: float) -> Vector3:
+	if shape is BoxShape3D:
+		var half: Vector3 = shape.size * 0.5 + Vector3.ONE * edge
+		if from.abs() == from.abs().min(half):
+			return from
+		var met = AABB(-half, half * 2.0).intersects_segment(from, to)
+		return met if met != null else Vector3.INF
+	var radius: float = shape.radius + edge
+	var height: float = shape.height + edge * 2.0
+	if absf(from.y) <= height * 0.5 and Vector2(from.x, from.z).length() <= radius:
+		return from
+	var drum := Geometry3D.segment_intersects_cylinder(from, to, height, radius)
+	return drum[0] if not drum.is_empty() else Vector3.INF
+
+
+# Metres from a point to the nearest low part, 0 inside one, INF for a body without any.
+static func gap(body: Node3D, point: Vector3) -> float:
+	var best := INF
+	var world := body.global_transform
+	var inside := world.affine_inverse() * point
+	for id in body.part_owners:
+		if body.is_shape_owner_disabled(id):
+			continue
+		var at: Vector3 = inside - body.shape_owner_get_transform(id).origin
+		var shape: Shape3D = body.shape_owner_get_shape(id, 0)
+		var out: float
+		if shape is BoxShape3D:
+			out = (at.abs() - shape.size * 0.5).max(Vector3.ZERO).length()
+		else:
+			out = Vector2(maxf(0.0, Vector2(at.x, at.z).length() - shape.radius), maxf(0.0, absf(at.y) - shape.height * 0.5)).length()
+		best = minf(best, out)
+	return best * world.basis.x.length()
+
+
+# Metres from a point to the body a shot can hit: the fighting radius round the middle, or a low part if that is nearer.
+static func body_gap(body: Node3D, point: Vector3, hull: float) -> float:
+	var middle := body.global_position.distance_to(point) - hull
+	return minf(middle, gap(body, point)) if "part_reach" in body else middle
 
 
 static func box(body: CharacterBody3D, at: Vector3, size: Vector3) -> int:
