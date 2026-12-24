@@ -280,7 +280,8 @@ func _ride(speed: float, jump_at := -1.0) -> Dictionary:
 			out.arrow = out.arrow or arrow.visible
 			last = now
 			out.seat = boss.seating()
-			if out.seat > 0.4:
+			# Up to the win. After it the game would lead out of the arena.
+			if out.seat > 0.35:
 				break
 			continue
 		if not started and f.riding:

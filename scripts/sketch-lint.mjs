@@ -2163,6 +2163,10 @@ export function lintL40(file, text) {
 }
 
 export const CONTACT_OWNERS = {
+  "src/boss/waking.gd": {
+    sites: 1,
+    why: "one site only asks whether there is any contact",
+  },
   "src/experimental/dynamic_setpieces.gd": {
     sites: 1,
     why: "legacy experimental pad overlap loop; sort bodies deterministically before promoting out of experimental",
