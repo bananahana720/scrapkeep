@@ -147,7 +147,7 @@ void fragment() {
 		float threads = smoothstep(0.25, 0.75, textureLod(water_foam, at_m / vec2(47.0, 11.0) + 0.17, 4.5).r * 0.7 + textureLod(water_foam, at_m / vec2(19.0, 5.0) + 0.58, 3.5).g * 0.3);
 		left = at_m.x - tail - threads * THINS_M;
 		thin = 1.0 - smoothstep(0.0, 7.0, left);
-		side_m += (textureLod(water_foam, at_m / vec2(31.0, 21.0) + 0.31, 5.0).r - 0.6) * 9.0;
+		side_m += (textureLod(water_foam, at_m / vec2(31.0, 21.0) + 0.31, 5.0).r - 0.6) * 3.0;
 	}
 	float shore = min(bank.y, side_m);
 	if (shelves > 0.0) {

@@ -55,12 +55,15 @@ const OUTLET_HALF_M := 16.0
 const ROW_M := 1.5
 # From the first lamp on the river comes through the gaps of the gate and runs down its lane, in this many seconds to
 # where a run-up begins: so far before the foot of the wave, past the ball of one who waits there.
-const STREAM_S := 1.9
+const STREAM_S := 0.8
 const STREAM_M := 32.0
-# Half as wide as this in its lane, and as white as this, from each lamp on. With the last it is as wide as the wave.
+# It is one width from the gate to its end and never gets wider: it says where to come in, so all of it lies inside what
+# will carry, and near the ball it does not fill the picture from side to side. With each lamp it is whiter. The wave is
+# wider, spreads by this much a metre past its foot, and does both only once it is there.
+const STREAM_HALF_M := 7.0
 const LANE_HALF_M := 12.0
-const STREAM_HALF_M := [7.0, 9.5, LANE_HALF_M]
-const STREAM_WHITE := [0.45, 0.7, 1.0]
+const SPREADS := 0.12
+const STREAM_WHITE := [0.6, 0.8, 1.0]
 const BEAT_S := 0.3
 # Each jet: where it leaves the leaf, half its width, and the press it needs. They leave the lit slats free.
 const LEAKS := [
@@ -331,8 +334,8 @@ static func flow(water: ShaderMaterial, count: Count, now: Pour, foot: Vector3, 
 	# Where the sheet comes down on it, and along its sides, it boils.
 	water.set_shader_parameter("beside_m", 42.0 if count.jammed else Count.SPAN if count.phase > 1 else LANE_HALF_M)
 	water.set_shader_parameter("lands", Vector3(out + 1.0, foot.x, 13.0) if count.live() else Vector3(-1e4, 0.0, 1.0))
-	var half := with_lamps(STREAM_HALF_M, count.time) if alone else LANE_HALF_M
-	water.set_shader_parameter("lane", Vector4(foot.x, 1e4, 0.0, 0.0) if stands else Vector4(foot.x, half, 0.12, out))
+	var opens := 0.0 if alone else smoothstep(Count.COUNT, Count.COUNT + 0.6, now.ran)
+	water.set_shader_parameter("lane", Vector4(foot.x, 1e4, 0.0, 0.0) if stands else Vector4(foot.x, lerpf(STREAM_HALF_M, LANE_HALF_M, opens), SPREADS * opens, out))
 	return stands or stream > 0.0 or now.dry < YARD_DRIES_S + DAMP_S
 
 
