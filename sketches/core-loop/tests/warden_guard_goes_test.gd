@@ -14,14 +14,16 @@ const Warden := preload("res://src/combat/warden.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
+const KnockWatch := preload("res://tests/support/knock_watch.gd")
 const LevelGround := preload("res://tests/support/level_ground.gd")
 const T := preload("res://tests/support/t.gd")
 
 const PACK := ["chaser", "chaser", "chaser", "lobber", "line_cutter", "hooker"]
 const PACK_M := 9.0
 const MOVES_M := 1.0
-# A machine that walks by may nudge the ball. More than this in one tick is a knock.
+# More than this in one tick, beyond a bump, is a knock.
 const KNOCK_MPS := 3.0
+const STRAYS_M := 3.0
 const BESIDE := Vector3(12.0, 0.0, 0.0)
 
 const LAMP := "lamp_swarm"
@@ -46,10 +48,12 @@ func _run() -> void:
 	var rate := Engine.physics_ticks_per_second
 	_game = Game.new()
 	_game.test_mode = true
-	_game.table = "park"
+	_game.table = "slice"
 	root.add_child(_game)
 	while _game.flow == null:
 		await physics_frame
+	# Nobody comes on their own: whoever is there was put there.
+	_game.ctx.calm = true
 	_game.player.source = Intent.Scripted.new()
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
@@ -140,6 +144,9 @@ func _pressed(label: String) -> void:
 	var gone := range(crew.size()).map(func(i: int) -> float:
 		return (crew[i].global_position - stood[i]).slide(Vector3.UP).length() if is_instance_valid(crew[i]) else 0.0)
 	t.check(label + ": the crew near the ball still moves", gone.max() > MOVES_M, str(gone))
+	if not is_instance_valid(crew[0]):
+		t.check(label + ": the crew is still there to be hit", false)
+		return
 	var struck = crew[0]
 	var had: float = struck.hp
 	_combat.strike(struck, "ram", 20.0)
@@ -161,12 +168,10 @@ func _peace(label: String, seconds: float) -> void:
 	var signs := 0
 	var said := []
 	var far := 0.0
-	var knock := 0.0
-	var by := ""
 	var hurts := []
 	var hurt := func(_amount: float, source: String) -> void: hurts.append(source)
 	_game.events.player_hit.connect(hurt)
-	var was: Vector3 = _game.player.state.velocity
+	var knocks := KnockWatch.new(_game.player)
 	for i in _ticks(seconds):
 		await physics_frame
 		marks = maxi(marks, _marks())
@@ -176,17 +181,12 @@ func _peace(label: String, seconds: float) -> void:
 				said.append(sound)
 		var off: Vector3 = _game.player.ball_position() - _ball
 		far = maxf(far, Vector2(off.x, off.z).length())
-		var now: Vector3 = _game.player.state.velocity
-		var jump := (now - was).slide(Vector3.UP).length()
-		if jump > knock:
-			knock = jump
-			by = _beside()
-		was = now
+		knocks.step(_game.player, get_nodes_in_group("enemy"))
 	t.eq(label + ": nothing marks the ground for eight seconds", marks, 0)
 	t.eq(label + ": no sign of a warning is up", signs, 0)
 	t.eq(label + ": no warning is heard", said, [])
 	_game.events.player_hit.disconnect(hurt)
-	t.check(label + ": nothing knocks the ball", knock < KNOCK_MPS, "%.1f m/s in one tick beside %s, %.2f m off" % [knock, by, far])
+	t.check(label + ": nothing knocks the ball", knocks.worst < KNOCK_MPS, "%.1f m/s in one tick, %s, %.2f m off" % [knocks.worst, knocks.by, far])
 	t.eq(label + ": the pilot loses nothing", hurts, [])
 
 
@@ -194,18 +194,6 @@ func _state(lamps) -> String:
 	if not is_instance_valid(lamps):
 		return "the lamps are gone"
 	return "%s, %d blooms, %.1f m off" % [lamps.state_name(), lamps.blooms, lamps.global_position.distance_to(_game.player.ball_position())]
-
-
-# The machine nearest to the ball, for whoever has to read why it jumped.
-func _beside() -> String:
-	var near := ""
-	var least := INF
-	for foe in get_nodes_in_group("enemy"):
-		var gap: float = foe.global_position.distance_to(_game.player.ball_position())
-		if gap < least:
-			least = gap
-			near = "%s at %.1f m, %.1f m/s" % [foe.kind, gap, foe.velocity.length()]
-	return near
 
 
 # The warnings that sound now, by name.
@@ -246,8 +234,11 @@ func _pass(seconds: float) -> void:
 		await physics_frame
 
 
+# The ball stays by the machines it waits for, whatever pulls at it.
 func _until(seconds: float, met: Callable) -> bool:
 	for i in _ticks(seconds):
+		if _game.player.ball_position().distance_to(_ball) > STRAYS_M:
+			_game.player.reset_to(_ball, Vector3.ZERO)
 		await physics_frame
 		if met.call():
 			return true

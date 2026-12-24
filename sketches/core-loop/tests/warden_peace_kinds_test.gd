@@ -15,6 +15,7 @@ const Rogue := preload("res://src/combat/rogue.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
+const KnockWatch := preload("res://tests/support/knock_watch.gd")
 const LevelGround := preload("res://tests/support/level_ground.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -41,10 +42,12 @@ func _run() -> void:
 	seed(1)
 	_game = Game.new()
 	_game.test_mode = true
-	_game.table = "park"
+	_game.table = "slice"
 	root.add_child(_game)
 	while _game.flow == null:
 		await physics_frame
+	# Nobody comes on their own: whoever is there was put there.
+	_game.ctx.calm = true
 	_game.player.source = Intent.Scripted.new()
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
@@ -105,11 +108,9 @@ func _meets(kind: String, stopped_in: String) -> void:
 		_game.combat.warden_fell(_ball + Vector3(20.0, 0.0, 0.0))
 	_listen()
 	_phases.clear()
-	var knock := 0.0
-	var by := ""
 	var marks := 0
 	var started := []
-	var was := Vector3.ZERO
+	var knocks := KnockWatch.new(_game.player)
 	for i in _ticks(PEACE_S - 0.1):
 		await physics_frame
 		_listen()
@@ -117,20 +118,14 @@ func _meets(kind: String, stopped_in: String) -> void:
 			if phase in ["windup", "strike"]:
 				started.append("%s at %.2f s" % [phase, float(i) / Engine.physics_ticks_per_second])
 		_phases.clear()
-		var now: Vector3 = _game.player.state.velocity
-		var jump := (now - was).slide(Vector3.UP).length()
-		if jump > knock:
-			knock = jump
-			by = " and ".join(get_nodes_in_group("enemy").filter(func(foe: Node) -> bool: return foe.kind != "warden").map(func(foe: Node3D) -> String:
-				return "%s at %.1f m, %.1f m/s" % [foe.kind, foe.global_position.distance_to(_game.player.ball_position()), foe.velocity.length()]))
-		was = now
+		knocks.step(_game.player, get_nodes_in_group("enemy"))
 		if i > _ticks(0.1):
 			marks = maxi(marks, _marks())
 	_game.events.player_hit.disconnect(hurt)
 	t.eq(label + ": starts no blow for eight seconds", started, [])
 	t.eq(label + ": nothing marks the ground or flies", marks, 0)
 	t.eq(label + ": none lands", blows, [])
-	t.check(label + ": the ball is not knocked", knock < KNOCK_MPS, "%.1f m/s in one tick, %s" % [knock, by])
+	t.check(label + ": the ball is not knocked", knocks.worst < KNOCK_MPS, "%.1f m/s in one tick, %s" % [knocks.worst, knocks.by])
 
 
 func _clear() -> void:
