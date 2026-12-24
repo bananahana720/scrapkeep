@@ -70,6 +70,8 @@ const CURRENT_MAX := 90.0
 const CURRENT_PACE := 1.25
 # A player whose held way lies this far against the run is braking.
 const BRAKING := 0.5
+# The share of the grip left past the turn of a return tube, enough to brake and steer on.
+const FAR_GRIP := 0.25
 # How far the collar at a return tube's way out stands back from the bore.
 const LIP_BACK_M := 0.35
 const STEER := 44.0
@@ -599,9 +601,9 @@ func build_next() -> bool:
 	_made.erase(part)
 	var run := course.first.z * course.water
 	var grip := float(spec["grip"])
-	# Past the turn of a return tube the ball lands hard from the ceiling. Grip there would drag it
-	# down to the wall's pace at every landing; the current alone carries it.
-	var far_grip := 0.0 if course.return_m > 0.0 else grip
+	# Past the turn of a return tube the ball lands hard from the ceiling. Full grip there would drag
+	# it down to the wall's pace at every landing.
+	var far_grip := grip * FAR_GRIP if course.return_m > 0.0 else grip
 	match part:
 		"lead", "tail":
 			add_child(made.body(Vector3.ZERO, run, Vector3.ZERO, grip))
