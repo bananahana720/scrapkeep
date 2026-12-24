@@ -73,6 +73,8 @@ const CONTRAPTION_KEYS := {
 const ROPE_SAG_M := 2.0
 # "hoop" on a cable: what the ring at its start is made of.
 const CABLE_HOOPS := ["ash"]
+# "mast" on a cable: what the masts at its two ends are made of.
+const CABLE_MASTS := ["iron"]
 const CONTRAPTION_KINDS := ["barge", "lift", "launcher", "cable", "valve", "cracked_wall", "thermal", "cinder", "glaze", "sluice_valve", "water_tube", "catch_wall"]
 const CONTRAPTION_RECIPES := ["", "gauge", "geyser_vent", "cannon", "trebuchet", "lift_platform", "barge", "dust_devil"]
 
@@ -602,6 +604,8 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 			_add(out, id, "sag", "sag_m draws a cable as a steel rope that hangs 0 to %s m" % ROPE_SAG_M)
 		if row.has("hoop") and not (row["kind"] == "cable" and row["hoop"] in CABLE_HOOPS):
 			_add(out, id, "hoop", "only a cable has a hoop, made of one of %s" % str(CABLE_HOOPS))
+		if row.has("mast") and not (row["kind"] == "cable" and row["mast"] in CABLE_MASTS):
+			_add(out, id, "mast", "only a cable has masts, made of one of %s" % str(CABLE_MASTS))
 		for key in CONTRAPTION_KEYS[row["kind"]]:
 			if not row.has(key):
 				_add(out, id, "missing", "%s contraption needs %s" % [row["kind"], key])
