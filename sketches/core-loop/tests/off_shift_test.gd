@@ -2,6 +2,7 @@ extends SceneTree
 
 # A beaten heavy machine stays where it fell, harmless, and never costs the
 # ball any speed. A light one leaves parts that roll on, within a fixed number.
+# PLANT --plant-afloat -> [ballast_heavy lies on the ground]
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
@@ -10,7 +11,9 @@ const OffShift := preload("res://src/combat/off_shift.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
-const STAY := {"plated_brute": "old_job", "prop_crew": "break", "ballast_heavy": "adrift"}
+const STAY := {"plated_brute": "old_job", "prop_crew": "break", "ballast_heavy": "grounded"}
+# These sink down on the ground, whatever its slope.
+const LIE := ["gap_net", "anchor_crew", "ballast_heavy"]
 const APART := ["chaser", "lobber", "hooker", "mag_trapper", "ramp_flipper", "winch_drone", "burrower", "lamp_swarm", "kite_drone", "line_cutter"]
 const TICK_RATES := [60, 90, 120]
 
@@ -97,8 +100,12 @@ func _run() -> void:
 			t.check("%s has a way to go off shift" % kind, OffShift.manner_of(kind) != "")
 	for kind in STAY:
 		await _goes_off_shift(kind)
+	for kind in LIE:
+		await _lies_on_the_ground(kind)
+	await _falls_where_no_ground_is()
 	await _paint_comes_off()
-	await _ball_keeps_speed()
+	for kind in ["plated_brute", "ballast_heavy"]:
+		await _ball_keeps_speed(kind)
 	await _never_throws_a_resting_ball()
 	await _nothing_trails_the_ball()
 	await _stands_where_it_fell()
@@ -119,11 +126,14 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-func _beat(kind: String, away := 14.0) -> Node3D:
+# A net machine walks to the nearest rim by itself. Where the ground is asked for, it is put back.
+func _beat(kind: String, away := 14.0, put_back := false) -> Node3D:
 	var before := OffShift.standing(self)
 	var at: Vector3 = game.ctx.terrain.drop_point(ball.x + away, ball.z, 1.5)
 	var enemy = game.combat.spawn_enemy(kind, at)
 	await _frames(0.3)
+	if put_back:
+		enemy.global_position = Vector3(at.x, game.ctx.terrain.height(at.x, at.z) + enemy.half_height, at.z)
 	enemy.take_damage(99999.0)
 	await _frames(0.8)
 	for node in OffShift.standing(self):
@@ -156,7 +166,66 @@ func _goes_off_shift(kind: String) -> void:
 	t.check("%s is still there later" % kind, is_instance_valid(body))
 	t.check("%s hurts nobody" % kind, game.run.hp >= hp)
 	var up: float = body.global_position.y - game.ctx.terrain.height(body.global_position.x, body.global_position.z) - body.half_height
-	t.check("%s rests at its own height" % kind, absf(up - (3.4 if body.manner == "adrift" else 0.0)) < 0.6, "%.2f m" % up)
+	t.check("%s rests at its own height" % kind, absf(up) < 0.6, "%.2f m" % up)
+
+
+# Down in one move, its lowest part on the ground a ray meets, along the slope there.
+func _lies_on_the_ground(kind: String) -> void:
+	OffShift.clear(self)
+	await _frames(0.05)
+	var body := await _beat(kind, 14.0, true)
+	t.check("%s sinks down" % kind, body != null and body.manner == "grounded")
+	if not is_instance_valid(body):
+		return
+	var tilt: Node3D = body.get_node("Tilt")
+	var highest := body.global_position.y + tilt.position.y
+	var rose := 0.0
+	for i in ceili(1.5 * Engine.physics_ticks_per_second):
+		await physics_frame
+		var now := body.global_position.y + tilt.position.y
+		rose = maxf(rose, now - highest)
+		highest = minf(highest, now)
+	var aside := Vector2(tilt.position.x, tilt.position.z).length()
+	t.check("%s stays over its own spot" % kind, aside < body.half_height, "%.2f m aside" % aside)
+	t.check("%s goes down in one move" % kind, rose < 0.05, "%.2f m up again" % rose)
+	if T.plant_active("--plant-afloat"):
+		tilt.position.y += 3.4
+	var under := _under(body)
+	var foot := INF
+	for view in body.find_children("*", "MeshInstance3D", true, false):
+		if view.is_visible_in_tree() and not view.top_level:
+			foot = minf(foot, (view.global_transform * view.get_aabb()).position.y)
+	var off: float = foot - under.position.y
+	print("%s: lowest part %.2f m over the ground, slope %.1f degrees" % [kind, off, rad_to_deg(Vector3.UP.angle_to(under.normal))])
+	t.check("%s lies on the ground" % kind, off < 0.3 and off > -1.6, "%.2f m" % off)
+	t.check("%s has the slope of the ground" % kind, body.lies_along().angle_to(under.normal) < 0.05, "%.3f" % body.lies_along().angle_to(under.normal))
+
+
+func _under(body: Node3D) -> Dictionary:
+	var query := PhysicsRayQueryParameters3D.create(body.global_position + Vector3.UP, body.global_position + Vector3.DOWN * 40.0, Augments.WORLD_MASK)
+	return body.get_world_3d().direct_space_state.intersect_ray(query)
+
+
+# Beyond the edge of an island: it never stops in the air.
+func _falls_where_no_ground_is() -> void:
+	OffShift.clear(self)
+	await _frames(0.05)
+	var body := await _beat("ballast_heavy")
+	await _frames(1.0)
+	body.global_position += Vector3(5000.0, 0.0, 0.0)
+	body.velocity = Vector3.RIGHT * 3.0
+	var last := body.global_position.y
+	var least := INF
+	await _frames(0.3)
+	for i in 4:
+		if not is_instance_valid(body):
+			break
+		least = minf(least, last - body.global_position.y)
+		last = body.global_position.y
+		await _frames(0.2)
+	t.check("with no ground under it, it falls on and on", least > 0.5, "%.2f m" % least)
+	await _frames(3.0)
+	t.check("and is gone when it is out of sight", not is_instance_valid(body) or body.is_queued_for_deletion())
 
 
 # From the side it was struck on, over about a second.
@@ -205,20 +274,20 @@ func _paint_comes_off() -> void:
 
 
 # The same roll twice, with and without a machine in the lane.
-func _ball_keeps_speed() -> void:
+func _ball_keeps_speed(kind: String) -> void:
 	var speeds := []
 	for blocked in [false, true]:
 		OffShift.clear(self)
 		await _frames(0.05)
 		var body: Node3D = null
 		if blocked:
-			body = await _beat("plated_brute", 8.0)
+			body = await _beat(kind, 8.0)
 		game.player.reset_to(ball, Vector3.RIGHT * 16.0)
 		await _frames(0.7)
 		speeds.append(game.player.planar_velocity().length())
 		if blocked:
-			t.check("the ball did meet it", body != null and body.bumps == 1, str(body.bumps if body != null else -1))
-	t.check("a bump costs the ball nothing", absf(speeds[0] - speeds[1]) < 0.15, str(speeds))
+			t.check("the ball did meet the %s" % kind, body != null and body.bumps == 1, str(body.bumps if body != null else -1))
+	t.check("a bump into the %s costs the ball nothing" % kind, absf(speeds[0] - speeds[1]) < 0.15, str(speeds))
 	game.player.reset_to(ball)
 
 

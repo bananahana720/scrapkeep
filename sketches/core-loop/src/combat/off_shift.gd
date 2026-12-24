@@ -7,7 +7,6 @@ const Roster := preload("res://src/combat/roster.gd")
 const Palette := preload("res://src/core/palette.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
-const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -17,24 +16,24 @@ const STANDING := 14
 const SIGHT_M := 150.0
 const NEAR_M := 60.0
 
-# sink: how far the body settles, as a share of its height. rise: metres it
-# floats up. drift: metres the wind carries it before it hangs still.
+# sink: how far the body settles, as a share of its height. lies: it comes down until its
+# lowest part meets the ground, and lies along the slope.
 const MANNERS := {
-	"old_job": {"settle_s": 0.34, "sink": 0.0, "lean": 0.0, "rise": 0.0, "drift": 0.0, "slide": 1.0},
-	"break": {"settle_s": 0.40, "sink": 0.36, "lean": 0.30, "rise": 0.0, "drift": 0.0, "slide": 0.8},
-	"adrift": {"settle_s": 0.55, "sink": 0.0, "lean": 0.20, "rise": 3.4, "drift": 9.0, "slide": 1.0},
+	"old_job": {"settle_s": 0.34, "sink": 0.0, "lean": 0.0, "lies": false, "slide": 1.0},
+	"break": {"settle_s": 0.40, "sink": 0.36, "lean": 0.30, "lies": false, "slide": 0.8},
+	"grounded": {"settle_s": 0.8, "sink": 0.12, "lean": 0.34, "lies": true, "slide": 1.0},
 }
 # What comes off a machine that stays: paint plates, dropped tools, rigging.
 const SHED := {
 	"old_job": {"kit": "Paint", "parts": 3, "size": 0.62},
 	"break": {"kit": "Tools", "parts": 2, "size": 0.7},
-	"adrift": {"kit": "Rigging", "parts": 3, "size": 0.55},
+	"grounded": {"kit": "Rigging", "parts": 3, "size": 0.55},
 }
 # The Fleet's paint has come off after this long, from the blow outwards. The angry
 # light in the eyes goes down faster, and out altogether when the machine signs off.
 const PAINT_OFF_S := 1.0
 const EYES_DOWN_S := 0.35
-const CALM := {"old_job": 0.7, "break": 0.5, "adrift": 0.6}
+const CALM := {"old_job": 0.7, "break": 0.5, "grounded": 0.6}
 # Struck down in front of a fast ball it keeps up for a moment and goes out of
 # the way sideways: by all of its own length on that side, and some room more.
 # Then it digs in, so it stands beside the road where it was beaten.
@@ -47,20 +46,22 @@ const CLEAR_S := 0.3
 const DIG_IN_S := 0.2
 const CLEAR_ROOM_M := 1.8
 const CLEAR_MOST_M := 13.0
-const MANNER_OF := {1: "old_job", 2: "break", 3: "adrift"}
+const MANNER_OF := {1: "old_job", 2: "break", 3: "grounded"}
 
 const BUMP_CARRY := 1.12
 const BUMP_FROM := 1.5
 const FRICTION := 17.0
-const AIR_FRICTION := 5.0
 const FALL := 26.0
 const STEP_UP := 1.2
 const LOST_M := 60.0
 const WOBBLE := 0.34
 const WOBBLE_HZ := 2.6
-const DRIFT_S := 7.0
-const BOB_M := 0.3
-const BOB_S := 4.2
+# After this long one that nobody is near no longer moves.
+const REST_S := 7.0
+# How fast one that lies on a slope follows the ground when it is shoved.
+const LIE_RATE := 8.0
+# A part that hangs lower or higher than this is no foot.
+const FOOT_MOST_M := 2.5
 # Once nobody near it is fighting any more it signs off: the lamp goes out, or
 # it gives one slow nod.
 const QUIET_M := 38.0
@@ -68,9 +69,6 @@ const QUIET_LOOK_S := 0.4
 const SIGN_OFF_S := 2.0
 const SIGN_OFF_FOR_S := 0.9
 const NOD := 0.16
-const ROPE_S := 0.5
-
-static var _rope: ArrayMesh
 
 var kind := ""
 var manner := ""
@@ -94,7 +92,10 @@ var _thrown := 0.0
 var _brake := 0.0
 var _rocked := 0.0
 var _rock_axis := Vector3.RIGHT
-var _wind := Vector3.ZERO
+# How far its lowest part was over the ground when it went off shift, and the slope under it.
+var _hung := 0.0
+var _ground := Vector3.UP
+var _lie := Vector3.UP
 var _touching := false
 var _near := true
 var _quiet := 0.0
@@ -106,11 +107,6 @@ var _shade := -1.0
 var _dim := -1.0
 # The body chips by itself.
 var _own_number := false
-var _line: MeshInstance3D
-
-
-static func _reset() -> void:
-	_rope = null
 
 
 # Only a kind whose row says so stays. Everything else flies apart.
@@ -244,12 +240,10 @@ func _settle_in(art: Node3D) -> void:
 	var away := Vector3(velocity.x, 0.0, velocity.z)
 	_rock_axis = Vector3.UP.cross(away.normalized()) if away.length_squared() > 0.01 else global_basis.x
 	_rocked = 0.0
-	match manner:
-		"break":
-			_lamp = _headlamp()
-		"adrift":
-			_wind = away.normalized() if away.length_squared() > 0.01 else -global_basis.z
-			_line = _loose_rope()
+	if manner == "break":
+		_lamp = _headlamp()
+	if _row.lies:
+		_hung = _foot_height()
 	_mark_blow(away)
 
 
@@ -299,7 +293,7 @@ func awake() -> bool:
 
 
 func _still() -> bool:
-	return _age > DRIFT_S and velocity == Vector3.ZERO and _fall == 0.0
+	return _age > REST_S and velocity == Vector3.ZERO and _fall == 0.0
 
 
 func _listen(delta: float) -> void:
@@ -363,31 +357,20 @@ func _move(delta: float) -> void:
 		_floor = _floor_under(global_position, _floor)
 		if _thrown <= 0.0 and _brake > 0.0:
 			velocity = velocity.move_toward(Vector3.ZERO, _brake * delta)
-		elif _thrown <= 0.0 and (_aloft() or (_fall == 0.0 and _floor != -INF)):
-			velocity = velocity.move_toward(Vector3.ZERO, (AIR_FRICTION if _aloft() else FRICTION) * delta)
-	if _aloft():
-		var t := minf(1.0, _age / DRIFT_S)
-		if t < 1.0:
-			# Fast off the mark, then slower and slower.
-			global_position += _wind * float(_row.drift) * 2.0 * (1.0 - t) * delta / DRIFT_S
-			_floor = maxf(_floor, _floor_under(global_position, _floor))
+		elif _thrown <= 0.0 and _fall == 0.0 and _floor != -INF:
+			velocity = velocity.move_toward(Vector3.ZERO, FRICTION * delta)
 	var goal := _floor + half_height
 	if _fall < 0.0:
 		_fall += FALL * delta
 		global_position.y = maxf(goal, global_position.y - _fall * delta)
 		return
 	if _floor == -INF:
-		if not _aloft():
-			_fall += FALL * delta
-			global_position.y -= _fall * delta
-			if global_position.y < _seat - LOST_M:
-				queue_free()
+		_fall += FALL * delta
+		global_position.y -= _fall * delta
+		if global_position.y < _seat - LOST_M:
+			queue_free()
 		return
-	if _aloft():
-		var up := smoothstep(0.0, 1.0, minf(1.0, _age / 1.6)) * float(_row.rise)
-		var bob := sin(TAU * _age / BOB_S) * BOB_M * minf(1.0, _age / 2.0) if not MotionPrefs.reduced_motion else 0.0
-		global_position.y = lerpf(global_position.y, goal + up + bob, minf(1.0, delta * 9.0))
-	elif global_position.y > goal + 0.01:
+	if global_position.y > goal + 0.01:
 		_fall += FALL * delta
 		global_position.y = maxf(goal, global_position.y - _fall * delta)
 	else:
@@ -395,8 +378,18 @@ func _move(delta: float) -> void:
 		global_position.y = goal
 
 
-func _aloft() -> bool:
-	return float(_row.rise) > 0.0
+# The slope it has lain down on.
+func lies_along() -> Vector3:
+	return _lie
+
+
+# How high its lowest part is over the ground it stands on.
+func _foot_height() -> float:
+	var foot := INF
+	for view in _skin:
+		if view.is_visible_in_tree() and not view.top_level:
+			foot = minf(foot, (view.global_transform * view.get_aabb()).position.y)
+	return clampf(foot - (global_position.y - half_height), -FOOT_MOST_M, FOOT_MOST_M) if foot != INF else 0.0
 
 
 func _pose(delta: float) -> void:
@@ -406,15 +399,19 @@ func _pose(delta: float) -> void:
 	var settle := minf(1.0, _sat / float(_row.settle_s))
 	var down := 1.0 - (1.0 - settle) * (1.0 - settle)
 	# One bounce on landing, like somebody dropping onto a crate.
-	var dip := sin(PI * clampf((_sat - float(_row.settle_s)) / 0.26, 0.0, 1.0)) * 0.05
+	var dip := sin(PI * clampf((_sat - float(_row.settle_s)) / 0.26, 0.0, 1.0)) * 0.05 if float(_row.sink) > 0.0 and not _row.lies else 0.0
 	var rock := WOBBLE * exp(-_rocked * 3.4) * cos(TAU * WOBBLE_HZ * _rocked) if not MotionPrefs.reduced_motion else 0.0
-	_tilt.position.y = -(float(_row.sink) * down + (dip if float(_row.sink) > 0.0 else 0.0)) * half_height
+	_tilt.position = Vector3.DOWN * ((float(_row.sink) * down + dip) * half_height + _hung * down)
 	var lean := Basis(global_basis.x, float(_row.lean) * down + (NOD * sin(PI * _signed) if _lamp == null else 0.0))
 	_tilt.basis = Basis(_rock_axis, rock) * lean
+	if _row.lies:
+		_lie = _lie.lerp(_ground, minf(1.0, LIE_RATE * delta)).normalized()
+		_tilt.basis = Basis(Quaternion(Vector3.UP, Vector3.UP.lerp(_lie, down).normalized())) * _tilt.basis
+		# It keels over on its foot, not round its middle.
+		var foot := Vector3.DOWN * (half_height - _hung)
+		_tilt.position += foot - _tilt.basis * foot
 	if _lamp != null:
 		_burn_lamp()
-	if _line != null:
-		_whip_rope()
 	_wear()
 
 
@@ -438,7 +435,10 @@ func _ray(from: Vector3, to: Vector3) -> Dictionary:
 func _floor_under(at: Vector3, last: float) -> float:
 	var top := maxf(at.y, last + STEP_UP) if last != -INF else at.y
 	var hit := _ray(Vector3(at.x, top, at.z), Vector3(at.x, top - 40.0, at.z))
-	return (hit.position as Vector3).y if not hit.is_empty() else -INF
+	if hit.is_empty():
+		return -INF
+	_ground = hit.normal
+	return (hit.position as Vector3).y
 
 
 func _headlamp() -> MeshInstance3D:
@@ -463,37 +463,3 @@ func _burn_lamp() -> void:
 	if left <= 0.0:
 		_lamp.material_override = Palette.solid(Palette.CHARCOAL, 0.0)
 		_lamp = null
-
-
-# Its own rope, still tied to the peg, lashes back as it parts.
-func _loose_rope() -> MeshInstance3D:
-	var line := MeshInstance3D.new()
-	line.name = "PartedRope"
-	line.mesh = _rope_mesh()
-	line.material_override = Palette.solid(Palette.SAND, 0.0)
-	line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	line.visibility_range_end = NEAR_M * 1.5
-	_tilt.add_child(line)
-	return line
-
-
-func _whip_rope() -> void:
-	var t := minf(1.0, _age / ROPE_S)
-	var lash := sin(t * PI * 2.0) * (1.0 - t) * 1.3 + 0.12 * sin(_age * 1.7)
-	_line.position = Vector3.DOWN * half_height * 0.8
-	_line.basis = Basis(Vector3.FORWARD, lash) * Basis.from_scale(Vector3(1.0, lerpf(1.7, 1.0, t), 1.0))
-
-
-static func _rope_mesh() -> ArrayMesh:
-	if _rope != null:
-		return _rope
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 5:
-		PropMeshes.bevel_cyl(st, Vector3(0.06 * sin(i * 1.3), -0.22 - 0.42 * i, 0.06 * cos(i * 1.3)), 0.07, 0.07, 0.46, 6, 0.01, 0.5)
-	# The frayed end is wider than the rope, so the break can be seen.
-	for i in 3:
-		var a := TAU * i / 3.0
-		PropMeshes.bevel_cyl(st, Vector3(0.12 * cos(a), -2.25, 0.12 * sin(a)), 0.05, 0.02, 0.42, 5, 0.01, 0.5)
-	_rope = st.commit()
-	return _rope
