@@ -28,7 +28,8 @@ const SPACING := 55.0
 const BANK_DEG := 45.0
 const BANK_AT := Vector3(0.0, 500.0, 0.0)
 const SPRINT_S := 0.4
-const MOST_JUMP := 25.0
+# In degrees a second, from one tick to the next. Without the slow follow it is 3.5 or more.
+const MOST_JUMP := 3.0
 const FAST := [20, 25, 30, 40]
 const MID := [10, 12, 14, 17]
 # Slower than this no key changed.
@@ -188,7 +189,7 @@ func _no_step() -> void:
 				by_angle = maxf(by_angle, before.distance_to(push))
 				before = push
 	var ends := 0.0
-	for speed in [15.0, 17.5, 20.0]:
+	for speed in [11.0, 12.0, 13.0, 15.0, 17.5, 20.0]:
 		for deg in range(-90, 91, 5):
 			var state = _state(speed, true, 1.25)
 			state.cruise_boost = 1.0
@@ -196,6 +197,8 @@ func _no_step() -> void:
 			var tick := 1.0 / Engine.physics_ticks_per_second
 			for step in Engine.physics_ticks_per_second:
 				Rules.tick_steer(state, tick)
+				if T.plant_active("--plant-sprint-snap"):
+					state.steer_boost = state.cruise_boost
 				var push := _push(state, tuning, deg) - _old_push(state, tuning, deg)
 				ends = maxf(ends, before.distance_to(push))
 				before = push
