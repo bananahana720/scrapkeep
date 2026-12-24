@@ -132,10 +132,11 @@ void vertex() {
 	float reach = mix(THROWN_M.x, THROWN_M.y, ragged) * (1.0 - open) * edge;
 	float out_m = thrown(back_m, reach);
 	VERTEX += ahead * out_m;
-	// The same all across, or the pattern would kink from one column of the sheet to the next.
+	// The same all across, also where the front is ragged, or the pattern would kink from one column of the sheet to the next.
+	float even_back = front_m - UV.x;
 	float mean_reach = (THROWN_M.x + THROWN_M.y) * 0.5 * (1.0 - open);
-	float mean_out = thrown(back_m, mean_reach);
-	extra_m = deep_m + (back_m < LIP_AT_M.y ? mean_out : 2.0 * mean_reach - mean_out);
+	float mean_out = thrown(even_back, mean_reach);
+	extra_m = depth_behind(even_back) + (even_back < LIP_AT_M.y ? mean_out : 2.0 * mean_reach - mean_out);
 	VERTEX += side * (off.x + sin(lean) * flat_m * 0.5) + vec3(0.0, off.y + radius_m, 0.0);
 	// The way down its surface, from its back over the lip and down its face.
 	vec3 lifts = vec3(0.0, cos(lean), 0.0) - side * sin(lean);
@@ -252,5 +253,5 @@ void fragment() {
 	float shreds = water_white(f.web, 0.45 * smoothstep(-2.5, 0.0, torn), 0.2);
 	float tip = smoothstep(LIP_AT_M.y - 1.0, LIP_AT_M.y - 0.3, back_m) * (1.0 - smoothstep(LIP_AT_M.y + 0.2, LIP_AT_M.y + 0.9, back_m)) * (1.0 - clear);
 	float torn_off = water_white(f.web, 0.62, 0.2);
-	ALPHA = mix(shreds * 0.8, 1.0, smoothstep(-RAGGED_M, RAGGED_M, torn)) * film * side * mix(1.0, torn_off, max(loose, tip * 0.7)) * shown * water_near(VERTEX);
+	ALPHA = mix(shreds * 0.8, 1.0, smoothstep(-RAGGED_M, RAGGED_M, torn)) * film * side * mix(1.0, torn_off, max(loose, tip * 0.25)) * shown * water_near(VERTEX);
 }
