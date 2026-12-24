@@ -4,6 +4,7 @@ const Audio := preload("res://src/presentation/audio.gd")
 const AceSequencer := preload("res://src/presentation/ace_sequencer.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const MusicDsp := preload("res://src/presentation/music_dsp.gd")
+const MixRows := preload("res://src/presentation/mix_rows.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const AceStub := preload("res://tests/support/ace_stub.gd")
@@ -26,6 +27,9 @@ class FakeRun extends RefCounted:
 	var mass := 100.0
 	var max_hp := 100.0
 	var hp := 100.0
+
+	func took_last_health() -> bool:
+		return hp <= 0.0
 
 class FakeCtx extends RefCounted:
 	var events: Node
@@ -52,7 +56,10 @@ func _initialize() -> void:
 	_test_bus_setup_and_idempotency()
 	_test_warning_eq_carving()
 	_test_lpf_low_hull_slowmo_and_sweep()
-	_test_empty_starting_shell_not_low_hull()
+	_test_falling_to_low_health()
+	_test_low_health_has_two_thresholds()
+	_test_thin_armour_leaves_the_music_open()
+	_test_hurt_leaves_the_music_open()
 	_test_hpf_build_tension_and_release()
 	_test_pack_swap_smooth_crossfade()
 	MusicRows.stem_dir = _prev_stem_dir
@@ -127,12 +134,6 @@ func _test_lpf_low_hull_slowmo_and_sweep() -> void:
 		slow["lpf_enabled"] and float(slow["lpf_hz"]) <= 2700.0 and float(slow["lpf_hz"]) >= 2300.0,
 		str(slow))
 	audio.slowed(false)
-	audio.music_dsp.step(0.2, {"low_hull": true})
-	audio.music_dsp.step(0.2, {"low_hull": true})
-	var hull := audio.music_dsp.snapshot()
-	_t.check("low hull pulls Music LPF down toward 700 Hz",
-		hull["lpf_enabled"] and float(hull["lpf_hz"]) <= 900.0,
-		str(hull))
 	for i in 30:
 		audio.music_dsp.step(0.05, {})
 	var clean := audio.music_dsp.snapshot()
@@ -142,45 +143,87 @@ func _test_lpf_low_hull_slowmo_and_sweep() -> void:
 	_free_audio(rig)
 
 
-func _test_empty_starting_shell_not_low_hull() -> void:
+# As in a crowded fight: the moments are stepped every frame, the rest of the mix every tenth.
+func _hz_after(audio: Audio, seconds: float, state: Dictionary) -> float:
+	audio.music_dsp.step(0.0, state)
+	for i in range(1, roundi(seconds * 60.0) + 1):
+		audio.music_dsp.step_moments(1.0 / 60.0)
+		if i % 10 == 0:
+			audio.music_dsp.step(10.0 / 60.0, state)
+	return float(audio.music_dsp.snapshot()["lpf_hz"])
+
+
+# Health can stay low for half a minute, so the closed music is a moment.
+func _test_falling_to_low_health() -> void:
 	var rig := _make_audio()
-	var events: GameEvents = rig["events"]
-	var ctx: FakeCtx = rig["ctx"]
 	var audio: Audio = rig["audio"]
+	var low := {"low_hull": true}
+	var fell := _hz_after(audio, 0.2, low)
+	_t.check("falling to low health closes the music to 900 Hz or less", fell <= 900.0, str(fell))
+	fell = _hz_after(audio, 1.2, low)
+	_t.check("and holds it there for a moment", fell <= 900.0, str(fell))
+	_hz_after(audio, 1.3, low)
+	_t.check("then the music is whole again though health stays low", not audio.music_dsp.snapshot()["lpf_enabled"], str(audio.music_dsp.snapshot()))
+	_hz_after(audio, 0.4, {})
+	var again := _hz_after(audio, 0.2, low)
+	_t.check("falling again soon does not close it a second time", again >= 20000.0, str(again))
+	_hz_after(audio, 5.0, {})
+	_hz_after(audio, 0.2, low)
+	_hz_after(audio, 0.4, {})
+	_t.check("health back above the line opens it within a beat", not audio.music_dsp.snapshot()["lpf_enabled"], str(audio.music_dsp.snapshot()))
+	_free_audio(rig)
+
+
+func _test_low_health_has_two_thresholds() -> void:
+	var rig := _make_audio()
+	var audio: Audio = rig["audio"]
+	var run: FakeRun = (rig["ctx"] as FakeCtx).run
+	var heard := []
+	for hp in [100.0, 31.0, 29.0, 31.0, 34.0, 29.0, 36.0, 31.0]:
+		run.hp = hp
+		audio._tend_mix(0.05)
+		heard.append(audio._dsp_state()["low_hull"])
+	_t.eq("health low below 30 %, over from 35 % on, nothing in between", heard, [false, false, true, true, true, true, false, false])
+	_free_audio(rig)
+
+
+# Thin armour can last for minutes; the band leaves out its lead for it, the filter stays open.
+func _test_thin_armour_leaves_the_music_open() -> void:
+	var rig := _make_audio()
+	var audio: Audio = rig["audio"]
+	var run: FakeRun = (rig["ctx"] as FakeCtx).run
 	audio.pack_available = func(_id: String) -> bool: return true
 	audio.tune_available = func(_id: String) -> bool: return true
-	ctx.run.armor_mode = true
-	ctx.run.mass = 0.0
-	ctx.run.max_hp = 100.0
-	ctx.run.hp = 100.0
-	events.run_started.emit("sable")
+	run.armor_mode = true
+	run.mass = 0.0
+	(rig["events"] as GameEvents).run_started.emit("sable")
 	audio._remixes = {}
-	events.stage_entered.emit(1, false)
+	(rig["events"] as GameEvents).stage_entered.emit(1, false)
 	audio._flush_flow()
-	audio.ace.parameters["armour"] = 0.0
-	for i in 10:
-		audio._tend_mix(0.05)
-	var fresh_state := audio._dsp_state()
-	var fresh_dsp := audio.music_dsp.snapshot()
-	_t.check("empty starting shell (mass 0, full hp, no hull damage) is not low_hull and keeps LPF bypassed",
-		not bool(fresh_state["low_hull"]) and not fresh_dsp["lpf_enabled"],
-		"state=%s dsp=%s" % [str(fresh_state), str(fresh_dsp)])
 	audio._hull_seen = 12.0
 	audio.ace.parameters["armour"] = 0.2
 	for i in 10:
 		audio._tend_mix(0.05)
-	var hurt_state := audio._dsp_state()
-	var hurt_dsp := audio.music_dsp.snapshot()
-	_t.check("damaged hull with low armour engages 700 Hz LPF",
-		bool(hurt_state["low_hull"]) and hurt_dsp["lpf_enabled"] and float(hurt_dsp["lpf_hz"]) <= 900.0,
-		"state=%s dsp=%s" % [str(hurt_state), str(hurt_dsp)])
-	audio._hull_seen = 0.0
+		audio.music_dsp.step_moments(0.05)
+	_t.check("thin armour on a hurt hull leaves the music open", not audio.music_dsp.snapshot()["lpf_enabled"], str(audio.music_dsp.snapshot()))
+	_t.check("the band leaves out its lead for thin armour", audio.ace._armour_thin())
 	audio.ace.parameters["armour"] = 0.8
-	ctx.run.hp = 20.0
-	var hp_state := audio._dsp_state()
-	_t.check("low hull HP below 30% engages low_hull even with armour restored",
-		bool(hp_state["low_hull"]),
-		str(hp_state))
+	run.hp = 20.0
+	audio._tend_mix(0.05)
+	audio.music_dsp.step_moments(0.1)
+	_t.check("low health closes it whatever the armour", float(audio.music_dsp.snapshot()["lpf_hz"]) <= 900.0, str(audio.music_dsp.snapshot()))
+	_free_audio(rig)
+
+
+func _test_hurt_leaves_the_music_open() -> void:
+	var rig := _make_audio()
+	var audio: Audio = rig["audio"]
+	audio.clock = 100.0
+	(rig["events"] as GameEvents).player_hit.emit(60.0, "test")
+	audio._tend_mix(0.05)
+	audio.music_dsp.step_moments(0.07)
+	var hz := float(audio.music_dsp.snapshot()["lpf_hz"])
+	_t.check("being hurt a lot leaves the filter open", hz >= 20000.0, str(hz))
 	_free_audio(rig)
 
 
