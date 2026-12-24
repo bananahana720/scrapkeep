@@ -86,6 +86,9 @@ func again() -> bool:
 func files_after_quit() -> Dictionary:
 	var before := _files()
 	game.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	# What these two do as they leave the tree.
+	game.progress.flush_pending_io()
+	game.ctx.run_log.abandon_open_run()
 	var after := _files()
 	_put_files(before)
 	return after
@@ -118,14 +121,19 @@ func again_from(files: Dictionary) -> bool:
 	return game.flow.resume_run()
 
 
-# Everything a save says of this moment, and where the ball stands.
+# Everything a save says of this moment, and where the ball stands. The profile is written too, with the totals of
+# this run booked: a game does that at its own time, the same in the end whether the run was closed in between or not.
 func saved_now() -> Dictionary:
 	game.flow.keep_now()
+	game.codex.settle_run_log("", game.run.tallies())
+	game.ctx.profile.save()
 	var at: Vector3 = game.player.shown_position()
 	var out := {"state": game.flow.state_name(), "ball": [at.x, at.y, at.z], "yaw": game.camera.yaw}
 	for file in _files():
 		var doc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
 		doc.erase("seal")
+		# How often the file was written.
+		doc.erase("generation")
 		out[String(file).get_file()] = doc
 	return out
 
