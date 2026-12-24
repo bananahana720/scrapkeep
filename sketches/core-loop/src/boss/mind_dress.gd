@@ -271,7 +271,8 @@ func throw_plate(broken: int, ball: Vector3, looking: Vector3, side: float) -> N
 		return null
 	var across := looking.cross(Vector3.UP).normalized() * side
 	var off := MindPlateOff.new()
-	module.ctx.root.add_child(off)
+	# It belongs to the room, whose floor it asks for, and goes with it.
+	module.room.add_child(off)
 	var from: Vector3 = module.warden.global_position
 	from.y = ball.y + PLATE_FROM_UP
 	off.throw(plate, from + across * PLATE_FROM_SIDE, across * PLATE_ACROSS - looking * PLATE_NEARER)

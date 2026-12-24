@@ -5,24 +5,13 @@ const ARC_S := 2.0
 const SPANS := 18
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const CLIMB_S := 1.1
-const FOOT_LIGHT := 6.0
 const CLIMB_UP_S := 0.35
+# The glass in the torn sides of the spire: bright when it splits, soon down to embers, and then slowly cold.
+const VEIN := preload("res://assets/park/crown_vein.tres")
+const COOL_S := 6.0
+const EMBER_S := 0.7
+const EMBER := 0.4
 const BOLT := Color(1.45, 2.0, 2.4)
-# The crack in the great spire: dark until the last light runs up it, and cut off where the foot has gone.
-const CRACK := """shader_type spatial;
-render_mode unshaded, cull_disabled;
-uniform vec3 dark : source_color;
-uniform vec3 light;
-uniform float lit = 0.0;
-uniform float from = 0.0;
-void fragment() {
-	// The strip's V counts down from the tip.
-	float up = 1.0 - UV.y;
-	if (up < from) discard;
-	ALBEDO = mix(light, dark, step(lit, up));
-}
-"""
-const CRACK_DARK := Color("1c2733")
 const ION := Color("75e6ff")
 const ARROW_OUT_M := 10.0
 const ARROW_UP_M := 6.0
@@ -63,14 +52,15 @@ var _crack: ShaderMaterial
 var _glass: MeshInstance3D
 var _lamps: Array[MeshInstance3D] = []
 var _cups: Array[Node3D] = []
-# The bolts of glass in the two feet, down where the ball sees them.
-var _foot_glass: Array[BaseMaterial3D] = []
+# Seconds since the spire split.
+var _torn := INF
 var _lit := paint(ION)
 var _dark := paint(Color("334558"))
 
 
 # The cups stand on their posts from the start of the park. `hand_y` is the height of the hand's middle on a post.
 func raise_posts(posts: Array[Vector3], hand_y: float) -> void:
+	chill()
 	for foot in posts:
 		var cup := _part(CAGE, self)
 		cup.global_position = Vector3(foot.x, hand_y - CUP_DOWN_M, foot.z)
@@ -174,18 +164,31 @@ func jump(a: Vector3, b: Vector3, rise: float) -> void:
 # Keep the crack dark and ready for the last light.
 func hold_crack(piece: MeshInstance3D) -> void:
 	_glass = piece
-	_crack = ShaderMaterial.new()
-	_crack.shader = Shader.new()
-	_crack.shader.code = CRACK
-	_crack.set_shader_parameter("dark", CRACK_DARK)
-	_crack.set_shader_parameter("light", Vector3(BOLT.r, BOLT.g, BOLT.b))
-	piece.material_override = _crack
+	var light := piece.get_node_or_null("CrackLight")
+	if light != null:
+		_crack = light.take()
 
 
-# The share of the crack that went with the foot.
-func cut_crack(share: float) -> void:
-	if _crack != null:
-		_crack.set_shader_parameter("from", share)
+# The spire has just split: its torn sides glow and cool down.
+func split() -> void:
+	_torn = 0.0
+	_warm(cooling(0.0))
+
+
+func chill() -> void:
+	_torn = INF
+	_warm(0.0)
+
+
+# How hot the glass still is, so long after the split.
+static func cooling(age: float) -> float:
+	if age < EMBER_S:
+		return lerpf(1.0, EMBER, age / EMBER_S)
+	return EMBER * clampf((COOL_S - age) / (COOL_S - EMBER_S), 0.0, 1.0)
+
+
+func _warm(share: float) -> void:
+	VEIN.set_shader_parameter("glow", FlashGuard.alpha(share))
 
 
 # The last light: it runs up the crack in jags, link by link, and stays a moment.
@@ -205,15 +208,19 @@ func climb(from: Vector3, to: Vector3) -> void:
 
 
 func step(delta: float) -> void:
+	if _torn < COOL_S:
+		_torn += delta
+		_warm(cooling(_torn))
 	if _left > 0.0:
 		_left -= delta
 		if _climbing:
 			for i in SPANS:
 				_trail[i].visible = CLIMB_S - _left >= CLIMB_UP_S * i / SPANS
-			for glass in _foot_glass:
-				glass.emission_energy_multiplier = lerpf(1.0, FlashGuard.spike(1.0, FOOT_LIGHT), clampf(_left / CLIMB_S, 0.0, 1.0))
+			var rest := clampf(_left / CLIMB_S, 0.0, 1.0)
+			_warm(maxf(rest, cooling(_torn)))
 			if _crack != null:
-				_crack.set_shader_parameter("lit", (CLIMB_S - _left) / CLIMB_UP_S)
+				_crack.set_shader_parameter("light", Vector2(minf((CLIMB_S - _left) / CLIMB_UP_S, 1.0), FlashGuard.alpha(rest)))
+			if _glass != null:
 				# The halves have parted by then, and nothing holds the light any more.
 				_glass.visible = _left > 0.0
 			_climbing = _left > 0.0
@@ -271,11 +278,6 @@ func stone(side: int, center: Vector3, foot := false) -> Node3D:
 	_part(LEFT_BOLTS if side < 0 else RIGHT_BOLTS, shell)
 	if foot:
 		reshape(shell, _under_the_spire.bind(side))
-		for part: MeshInstance3D in shell.find_children("*", "MeshInstance3D", true, false):
-			for i in part.get_surface_override_material_count():
-				var glass := part.get_surface_override_material(i) as BaseMaterial3D
-				if glass != null and glass.emission_enabled:
-					_foot_glass.append(glass)
 	shell.scale = Vector3(0.5, 1.0, 0.5)
 	shell.global_position = center + Vector3(side * 2.0, 19.0, 0.0)
 	return shell
@@ -317,16 +319,15 @@ static func _part(scene: PackedScene, parent: Node3D) -> Node3D:
 	for part: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false):
 		for i in part.mesh.get_surface_count():
 			var source := part.get_active_material(i)
+			if source.resource_name == "strike_glass":
+				part.set_surface_override_material(i, VEIN)
+				continue
 			var mat := source.duplicate() as BaseMaterial3D
 			if source.resource_name == "stone":
 				var rock := ShaderMaterial.new()
 				rock.shader = load("res://assets/park/highdraft_spire.gdshader")
 				part.set_surface_override_material(i, rock)
 				continue
-			elif source.resource_name == "strike_glass":
-				mat.emission_enabled = true
-				mat.emission = ION
-				mat.emission_energy_multiplier = 1.0
 			elif source.resource_name == "cast_bronze":
 				mat.vertex_color_use_as_albedo = true
 				mat.albedo_color = Color.WHITE
