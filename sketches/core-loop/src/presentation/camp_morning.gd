@@ -138,12 +138,13 @@ func days() -> int:
 	return int(_game.ctx.profile.stat(Secrets.DOOR_RUNS)) if _game.ctx.profile != null else 0
 
 
-# Whether this save had its first day. A run it once began counts too, from before there was a scene.
+# Whether this save had its first day. A run it once began counts too, from before there was a scene, but not one
+# that had to begin without it.
 func seen() -> bool:
 	if _game.screens.ui_profile.seen(SEEN):
 		return true
 	var profile = _game.ctx.profile
-	return days() > 0 or (profile != null and (profile.last_pilot() != "" or profile.stat("deaths") > 0.0 or profile.stat("runs_won") > 0.0))
+	return profile != null and profile.began_a_run() and not _game.screens.ui_profile.seen(_game.DAY_OWED)
 
 
 # How the clock's card looks on the given day.

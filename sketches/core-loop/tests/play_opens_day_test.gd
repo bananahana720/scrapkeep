@@ -7,8 +7,9 @@ extends SceneTree
 #   - a key ends either, and the whole one counts as seen once it is over or ended, not when it begins;
 #   - the Play key pressed twice starts one run;
 #   - whoever goes to the pilot page or into Camp while Play waits for Camp to stand takes the start back;
-#   - where Camp cannot show it, the run starts without it;
-#   - on a computer's first start, when the driver still works behind a covered view, the scene is drawn all the same.
+#   - where Camp cannot show it, the run starts without it, and a save that had no run before gets the whole one next time;
+#   - on a computer's first start, when the driver still works behind a covered view, the scene is drawn all the same,
+#     and it waits for the driver on a title that goes on moving.
 #
 # PLANT --plant-seen -> [the first run of a save opens with the whole scene]
 
@@ -152,8 +153,17 @@ func _run() -> void:
 	_game.add_child(_game.first_draws)
 	_game.cover_park(true)
 	_t.check("first start: the view is covered on the title", root.disable_3d)
+	var driver := Semaphore.new()
+	var compile := WorkerThreadPool.add_task(driver.wait, true)
 	_game.screen_key(KEY_SPACE)
+	await _frames(60)
+	RenderingServer.frame_post_draw.emit()
+	await _frames(60)
+	_t.check("first start: while the driver compiles Play waits on the title", _game.play_pending() and not _playing()
+		and _game.flow.state_name() == "title" and not _in_park())
+	driver.post()
 	await _until(func(): return _shot() == "cup", SCENE_S)
+	WorkerThreadPool.wait_for_task_completion(compile)
 	_t.check("first start: the scene is drawn", _shot() == "cup" and not root.disable_3d and _game.camp_hub.root.visible)
 	_game.camp_morning.leave()
 	_game.cover_park(false)
@@ -164,6 +174,20 @@ func _run() -> void:
 	_game.launch_straight()
 	_game.camp_hub.walking = false
 	_t.check("where Camp cannot show it the run starts without it", _in_park() and not _playing(), _game.flow.state_name())
+	await _back_to_title()
+	_game.screen_key(KEY_SPACE)
+	_t.eq("and the next run gets the whole scene", await _pictures(), WHOLE)
+	await _back_to_title()
+	_game.screen_key(KEY_SPACE)
+	_t.eq("once", await _pictures(), SHORT)
+	await _boot()
+	_game.ctx.profile.add_stat("deaths")
+	_game.camp_hub.walking = true
+	_game.launch_straight()
+	_game.camp_hub.walking = false
+	await _back_to_title()
+	_game.screen_key(KEY_SPACE)
+	_t.eq("a save with a run behind it is owed no scene", await _pictures(), SHORT)
 	_game.free()
 	quit(_t.verdict())
 

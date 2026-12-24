@@ -289,12 +289,15 @@ var _camp_wanted := false
 # Set for as long as the game runs. The card takes its own mark away once it has faded.
 var _booted_in_steps := false
 const CAMP_WAIT := "Lighting the lamps"
+# Marks a save whose first run began while Camp could not show its day yet. It still gets the whole scene.
+const DAY_OWED := "camp_morning_owed"
 var _pending_pilot := -1
 # The screen that pilot was asked on. Whoever leaves it takes the start back.
 var _pending_on := "class_select"
 # For tests: the day opens in Camp as it does for a player, without a screen.
 var force_morning := false
 var _pending_since_ms := 0
+var _camp_asked := false
 var _gameplay_bg_queue: Array[String] = []
 var _park_scripts_total := 0
 var _gameplay_bg_total := 0
@@ -2188,6 +2191,7 @@ func _open_day(index: int) -> void:
 	_pending_pilot = index
 	_pending_on = flow.state_name()
 	_pending_since_ms = Time.get_ticks_msec()
+	_camp_asked = false
 	_step_morning()
 
 
@@ -2196,17 +2200,18 @@ func morning_playing() -> bool:
 
 
 # The day starts in Camp and goes on to the run. Whoever picks a pilot before Camp stands waits for the rest of
-# it, but not for long: then the run starts by itself.
+# it, but not for long: then the run starts by itself. A computer's first start takes longer, and the title moves on.
 func _step_morning() -> void:
 	const FRAME_USEC := 9000
 	const PATIENCE_MS := 6000
+	const FIRST_PATIENCE_MS := 20000
 	var index := _pending_pilot
 	var from_title := _pending_on == "title"
 	if from_title and screens.walking():
 		_pending_pilot = -1
 		screens.sync_play_waiting(false, 1.0)
 		return
-	var late := Time.get_ticks_msec() - _pending_since_ms > PATIENCE_MS
+	var late := Time.get_ticks_msec() - _pending_since_ms > (FIRST_PATIENCE_MS if _first_start else PATIENCE_MS)
 	var up := false
 	if _menu_step < MENU_STEPS:
 		if _bg_loaded.has(MENU_PATHS[_menu_step]) or _bg_queue.is_empty() and _bg_inflight.is_empty():
@@ -2216,7 +2221,7 @@ func _step_morning() -> void:
 		up = camp_hub.build_a_little()
 		while not up and not camp_hub.only_waits() and Time.get_ticks_usec() - from < FRAME_USEC:
 			up = camp_hub.build_a_little()
-	if not up and not late:
+	if not late and not (up and _driver_knows_camp()):
 		if not from_title:
 			screens.wait_for_park(index)
 		screens.sync_play_waiting(true, camp_hub.how_built() if _menu_step >= MENU_STEPS else 0.0, CAMP_WAIT)
@@ -2225,7 +2230,19 @@ func _step_morning() -> void:
 	screens.sync_play_waiting(false, 1.0)
 	var go := _launch_known.bind(_leave_menu.bind(flow.classes[index].id)) if from_title else _take_off.bind(index)
 	if not up or not camp_morning.play(camp_morning.days() + 1, flow.classes[index], go, camp_morning.seen()):
+		if ctx.profile != null and not ctx.profile.began_a_run():
+			screens.ui_profile.mark_seen(DAY_OWED)
 		go.call()
+
+
+# On a first start Camp's first picture would stand still until the driver has compiled it.
+func _driver_knows_camp() -> bool:
+	if first_draws == null:
+		return true
+	if not _camp_asked:
+		_camp_asked = true
+		first_draws.mark()
+	return first_draws.settled()
 
 
 # The scene leaves the threads idle, and the first park's pipe works are the slowest thing behind the cover.

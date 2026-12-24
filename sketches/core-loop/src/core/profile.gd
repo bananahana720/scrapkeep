@@ -550,6 +550,11 @@ func set_supper_owed(owed: Dictionary) -> void:
 	_doc["supper_owed"] = owed.duplicate(true)
 
 
+# Whether this save ever began a run, also in a version that did not count them.
+func began_a_run() -> bool:
+	return stat("door.runs_started") > 0.0 or last_pilot() != "" or stat("deaths") > 0.0 or stat("runs_won") > 0.0
+
+
 func last_pilot() -> String:
 	return String(_doc["last_pilot"])
 
