@@ -13,7 +13,7 @@ extends SceneTree
 # PLANT --plant-by-heart -> [another try at the stage gives others]
 # PLANT --plant-old-pose -> [a body without a pose lets go of the last one]
 # PLANT --plant-timid -> [it lets a slow ball come]
-# PLANT --plant-all-at-once -> [a pack of four: three of four straight rams hit]
+# PLANT --plant-all-at-once -> [60 Hz, pack 1: at most one of four jumps aside]
 # PLANT --plant-same-way -> [never the same way twice in a row]
 
 const Game := preload("res://src/game.gd")
@@ -352,28 +352,41 @@ func _hooked() -> void:
 # One may jump aside, then its pack stands its ground for a while. Every ram meets
 # fresh chasers, the rammed one always on the same flat ground. One that lunges back into the ball has not got out of the way.
 func _pack() -> void:
-	var hits := 0
-	var tries := 0
-	for turn in 3:
-		await _clear()
-		for ram in 4:
-			for old in get_nodes_in_group("enemy"):
-				old.queue_free()
-			_player.reset_to(_ground(_base - Vector3.RIGHT * LINE_M * 2.0, 1.1))
+	var hz_before := Engine.physics_ticks_per_second
+	for hz in [60, 90, 120]:
+		Engine.physics_ticks_per_second = hz
+		for turn in 3:
+			await _one_pack(hz, turn)
+	Engine.physics_ticks_per_second = hz_before
+
+
+func _one_pack(hz: int, turn: int) -> void:
+	var aside := 0
+	var stood := 0
+	var hit := 0
+	await _clear()
+	for ram in 4:
+		for old in get_nodes_in_group("enemy"):
+			old.queue_free()
+		_player.reset_to(_ground(_base - Vector3.RIGHT * LINE_M * 2.0, 1.1))
+		await physics_frame
+		var rank: Array = []
+		for i in 4:
+			rank.append(_spawn(Vector3(0, 0, (i - ram) * 9.0)))
+			rank[i].set_meta(AttackBudget.PACK_META, 4)
+		for i in roundi(hz / 3.0):
 			await physics_frame
-			var rank: Array = []
-			for i in 4:
-				rank.append(_spawn(Vector3(0, 0, (i - ram) * 9.0)))
-				rank[i].set_meta(AttackBudget.PACK_META, 4)
-			for i in 20:
-				await physics_frame
-			if T.plant_active("--plant-all-at-once"):
-				SideStep.begin_stage(turn, ram)
-			tries += 1
-			var did := await _ram(rank[ram], 20.0, Callable(), 1.9)
-			print("side_step pack: %s, nearest %.1f m, struck %s, %d on it, beaten %s, ball hurt %.0f" % [did.did, did.nearest, did.struck, did.rams_on_it, did.beaten, did.hurt])
-			hits += int(did.rams_on_it > 0 or did.beaten or did.hurt > 0.0)
-	_t.check("a pack of four: three of four straight rams hit", hits * 4 >= tries * 3, "%d of %d" % [hits, tries])
+		if T.plant_active("--plant-all-at-once"):
+			SideStep.begin_stage(turn, ram)
+		var did := await _ram(rank[ram], 20.0, Callable(), 1.9)
+		print("side_step pack: %s, nearest %.1f m, struck %s, %d on it, beaten %s, ball hurt %.0f" % [did.did, did.nearest, did.struck, did.rams_on_it, did.beaten, did.hurt])
+		if not did.states.is_empty():
+			aside += 1
+			continue
+		stood += 1
+		hit += int(did.rams_on_it > 0 or did.beaten or did.hurt > 0.0)
+	_t.check("%d Hz, pack %d: at most one of four jumps aside" % [hz, turn + 1], aside <= 1, "%d jumped" % aside)
+	_t.check("%d Hz, pack %d: every other one is hit" % [hz, turn + 1], stood >= 3 and hit == stood, "%d of %d" % [hit, stood])
 
 
 static func _flat(v: Vector3) -> Vector3:
