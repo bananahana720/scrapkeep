@@ -383,15 +383,15 @@ test(
     const root = mkdtempSync(path.join(os.tmpdir(), "gauntlet-board-lock-"));
     const lock = path.join(root, "live", ".lock");
     mkdirSync(path.dirname(lock), { recursive: true });
-    const holder = spawn("flock", [lock, "sh", "-c", "echo held; sleep 1.5"], {
+    const released = path.join(root, "released");
+    const holder = spawn("flock", [lock, "sh", "-c", `echo held; sleep 1.5; touch ${released}`], {
       stdio: ["ignore", "pipe", "inherit"],
     });
     try {
       await new Promise((resolve) => holder.stdout.once("data", resolve));
-      const started = Date.now();
       const res = renderBoard(root);
       assert.equal(res.status, 0, res.stderr);
-      assert.ok(Date.now() - started >= 1000, "a render ran while another run held the board");
+      assert.ok(existsSync(released), "a render ran while another run held the board");
     } finally {
       holder.kill();
       rmSync(root, { recursive: true, force: true });
