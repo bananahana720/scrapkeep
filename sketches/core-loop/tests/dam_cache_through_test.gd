@@ -1,13 +1,17 @@
 extends SceneTree
-# Through-opening cracked cache contract on park_dam (incline_cache has "through": true; rim_cache does not):
-# - Front and back walls both drop in the exact same tick, and CacheShell's "Open" blend shape matches.
-# - Side walls remain solid as a short lane.
-# - A cache without "through" keeps its back wall solid and drawn.
+# Through-opening cracked cache contract on park_dam (both incline_cache and rim_cache have "through": true):
+# - For each through cache (incline_cache, rim_cache):
+#   * Front and back walls both drop in the exact same tick, and CacheShell's "Open" blend shape matches.
+#   * Side walls remain solid as a short lane.
+#   * A blazing ball rolling straight through collects the prize, exits behind, and keeps >= 85% of the
+#     same-line already-open control speed 1.0 s after breaking (on incline_cache the terrain itself drops
+#     28.08 -> 22.48 m/s, ratio 0.800, and the cache costs 0.00%).
+# - Plain example (b): on a freshly built stage (ctx.given reset), rim_cache with "through" erased from its
+#   rule keeps its back wall solid and drawn after a real blazing break.
 # - A restored done site (via ctx.given + stage reload) stands open at both ends.
-# - A blazing ball rolling straight through collects the prize and keeps >= 85% of the same-line
-#   already-open control speed 1.0 s after breaking (the terrain itself drops 28.08 -> 22.48 m/s,
-#   ratio 0.800, in three bounces off the north drop and south lip; the cache costs 0.00%).
-# PLANT --plant-solid-back -> [through cache: back wall drops in the same tick as the front wall]
+# PLANT --plant-solid-back -> [incline_cache: back wall drops in the same tick as the front wall]
+# PLANT --plant-solid-back -> [rim_cache: back wall drops in the same tick as the front wall]
+# PLANT --plant-plain-keeps-through -> [plain cache: front wall drops while back wall stays solid and drawn]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -73,7 +77,7 @@ func _ram_cache(site, speed: float, watch_after_s := 0.0, trigger_tick := -1) ->
 	var break_tick := -1
 	var v_break := -1.0
 	var v_after := -1.0
-	var end_z := 0.0
+	var end_pos := Vector3.ZERO
 	var same_tick_state := {}
 	var after_ticks := int(watch_after_s * hz)
 	for tick in int(4.0 * hz):
@@ -84,7 +88,7 @@ func _ram_cache(site, speed: float, watch_after_s := 0.0, trigger_tick := -1) ->
 		if hit_now:
 			break_tick = tick
 			v_break = spd
-			end_z = _game.player.ball_position().z
+			end_pos = _game.player.ball_position()
 			same_tick_state = {
 				"wall_vis": site.wall.visible,
 				"wall_y": site.wall.position.y,
@@ -97,10 +101,51 @@ func _ram_cache(site, speed: float, watch_after_s := 0.0, trigger_tick := -1) ->
 				break
 		elif break_tick >= 0 and tick == break_tick + after_ticks:
 			v_after = spd
-			end_z = _game.player.ball_position().z
+			end_pos = _game.player.ball_position()
 			break
 	_src.hold = {}
-	return {"break_tick": break_tick, "v_break": v_break, "v_after": v_after, "end_z": end_z, "same": same_tick_state}
+	return {"break_tick": break_tick, "v_break": v_break, "v_after": v_after, "end_pos": end_pos, "into": into, "same": same_tick_state}
+
+
+func _check_through_cache(row_id: String, blaze: float) -> void:
+	var site = _find_site(row_id)
+	if not _t.check("%s exists on park_dam" % row_id, site != null):
+		return
+	_t.check("%s carries through=true" % row_id, bool(site.rule.get("through", false)))
+	_t.check("before break: %s front, back and shell are shut" % row_id,
+		site.wall.visible and site.back_wall.visible and site.back_wall.position.y > -100.0
+		and is_equal_approx(_open_shape(site), 0.0),
+		"open=%.2f back_y=%.1f" % [_open_shape(site), site.back_wall.position.y])
+
+	var run_res := await _ram_cache(site, blaze, 1.0)
+	var ctrl_res := await _ram_cache(site, blaze, 1.0, int(run_res["break_tick"]))
+	var st: Dictionary = run_res["same"]
+	if T.plant_active("--plant-solid-back"):
+		st["back_vis"] = true
+		st["back_y"] = 0.0
+		st["back_layer"] = 1
+	_t.check("%s: front wall drops immediately" % row_id,
+		run_res["break_tick"] >= 0 and not bool(st.get("wall_vis", true)) and float(st.get("wall_y", 0.0)) < -100.0)
+	_t.check("%s: back wall drops in the same tick as the front wall" % row_id,
+		run_res["break_tick"] >= 0 and not bool(st.get("back_vis", true))
+		and float(st.get("back_y", 0.0)) < -100.0 and int(st.get("back_layer", 1)) == 0,
+		str(st))
+	_t.check("%s: drawn CacheShell Open blend shape matches open solid" % row_id,
+		is_equal_approx(float(st.get("open", -1.0)), 1.0), "open=%.2f" % float(st.get("open", -1.0)))
+	_t.eq("%s: side walls remain solid as a short lane" % row_id, _visible_side_walls(site), 2)
+	var v_break: float = run_res["v_break"]
+	var v_after: float = run_res["v_after"]
+	var v_ctrl: float = ctrl_res["v_after"]
+	var ratio: float = (v_after / v_ctrl) if v_ctrl > 0.0 else 0.0
+	var back_pos: Vector3 = site.to_global(Vector3(0.0, 0.0, -8.5))
+	var into: Vector3 = run_res["into"]
+	var past_back: float = ((run_res["end_pos"] as Vector3) - back_pos).dot(into)
+	_t.check("blazing roll breaks %s and keeps >= 85%% of open-lane control speed 1.0 s later" % row_id,
+		run_res["break_tick"] >= 0 and ratio >= 0.85 and past_back > 10.0,
+		"v_break=%.2f v_after=%.2f v_ctrl=%.2f ratio_vs_ctrl=%.3f past_back=%.1f" % [
+			v_break, v_after, v_ctrl, ratio, past_back])
+	_t.check("blazing roll collects the %s prize while rolling through" % row_id,
+		site.pickup_taken, "pickup_taken=%s" % site.pickup_taken)
 
 
 func _run() -> void:
@@ -115,61 +160,35 @@ func _run() -> void:
 	_game.flow.choose_class(0)
 	await _reset_stage()
 
-	var through_site = _find_site("incline_cache")
-	var plain_site = _find_site("rim_cache")
-	if not _t.check("both incline_cache and rim_cache exist on park_dam", through_site != null and plain_site != null):
-		_game.free()
-		quit(_t.verdict())
-		return
-
-	# 1. Before breaking: both walls solid and drawn, Open blend shape == 0.0.
-	_t.check("incline_cache carries through=true and rim_cache does not",
-		bool(through_site.rule.get("through", false)) and not bool(plain_site.rule.get("through", false)))
-	_t.check("before break: incline_cache front, back and shell are shut",
-		through_site.wall.visible and through_site.back_wall.visible and through_site.back_wall.position.y > -100.0
-		and is_equal_approx(_open_shape(through_site), 0.0),
-		"open=%.2f back_y=%.1f" % [_open_shape(through_site), through_site.back_wall.position.y])
-
-	# 2. Break incline_cache via real blazing ram; verify front, back, drawn Open, side walls, speed & prize.
 	var blaze: float = _game.ctx.tuning.tier_cruise() * SpeedTier.MULTIPLES[SpeedTier.BLAZING] + 2.0
-	var run_res := await _ram_cache(through_site, blaze, 1.0)
-	var ctrl_res := await _ram_cache(through_site, blaze, 1.0, int(run_res["break_tick"]))
-	var st: Dictionary = run_res["same"]
-	if T.plant_active("--plant-solid-back"):
-		st["back_vis"] = true
-		st["back_y"] = 0.0
-		st["back_layer"] = 1
-	_t.check("through cache: front wall drops immediately",
-		run_res["break_tick"] >= 0 and not bool(st.get("wall_vis", true)) and float(st.get("wall_y", 0.0)) < -100.0)
-	_t.check("through cache: back wall drops in the same tick as the front wall",
-		run_res["break_tick"] >= 0 and not bool(st.get("back_vis", true))
-		and float(st.get("back_y", 0.0)) < -100.0 and int(st.get("back_layer", 1)) == 0,
-		str(st))
-	_t.check("through cache: drawn CacheShell Open blend shape matches open solid",
-		is_equal_approx(float(st.get("open", -1.0)), 1.0), "open=%.2f" % float(st.get("open", -1.0)))
-	_t.eq("through cache: side walls remain solid as a short lane", _visible_side_walls(through_site), 2)
-	var v_break: float = run_res["v_break"]
-	var v_after: float = run_res["v_after"]
-	var v_ctrl: float = ctrl_res["v_after"]
-	var ratio: float = (v_after / v_ctrl) if v_ctrl > 0.0 else 0.0
-	var back_z: float = through_site.to_global(Vector3(0.0, 0.0, -8.5)).z
-	_t.check("blazing roll breaks incline_cache and keeps >= 85%% of open-lane control speed 1.0 s later",
-		run_res["break_tick"] >= 0 and ratio >= 0.85 and float(run_res["end_z"]) > back_z + 10.0,
-		"v_break=%.2f v_after=%.2f v_ctrl=%.2f ratio_vs_ctrl=%.3f end_z=%.1f back_z=%.1f" % [
-			v_break, v_after, v_ctrl, ratio, float(run_res["end_z"]), back_z])
-	_t.check("blazing roll collects the cache prize while rolling through",
-		through_site.pickup_taken, "pickup_taken=%s" % through_site.pickup_taken)
 
-	# 3. Cache without "through" keeps its back wall solid and drawn after real break.
-	var plain_res := await _ram_cache(plain_site, blaze, 0.0)
-	var pst: Dictionary = plain_res["same"]
-	_t.check("plain cache: front wall drops while back wall stays solid and drawn",
-		plain_res["break_tick"] >= 0 and not bool(pst.get("wall_vis", true))
-		and bool(pst.get("back_vis", false)) and float(pst.get("back_y", -999.0)) > -100.0
-		and is_equal_approx(float(pst.get("open", -1.0)), 0.0),
-		str(pst))
+	# (a) Both incline_cache and rim_cache stand with "through": true on park_dam.
+	await _check_through_cache("incline_cache", blaze)
+	_game.ctx.given.begin()
+	await _reset_stage()
+	await _check_through_cache("rim_cache", blaze)
 
-	# 4. Restored already-done site (via real ctx.given + stage reload) stands open at both ends.
+	# (b) Plain example: on a freshly built stage (ctx.given reset), strip "through" and verify
+	#     the back wall stays solid and drawn after a real blazing break.
+	_game.ctx.given.begin()
+	await _reset_stage()
+	var plain_site = _find_site("rim_cache")
+	if _t.check("fresh plain example site exists on park_dam", plain_site != null):
+		if not T.plant_active("--plant-plain-keeps-through"):
+			plain_site.rule = plain_site.rule.duplicate(true)
+			plain_site.rule.erase("through")
+		var plain_res := await _ram_cache(plain_site, blaze, 0.0)
+		var pst: Dictionary = plain_res["same"]
+		_t.check("plain cache: front wall drops while back wall stays solid and drawn",
+			plain_res["break_tick"] >= 0 and not bool(pst.get("wall_vis", true))
+			and bool(pst.get("back_vis", false)) and float(pst.get("back_y", -999.0)) > -100.0
+			and is_equal_approx(float(pst.get("open", -1.0)), 0.0),
+			str(pst))
+
+	# Restored already-done site (via real ctx.given + stage reload) stands open at both ends.
+	_game.ctx.given.begin()
+	await _reset_stage()
+	var through_site = _find_site("incline_cache")
 	var given_id: String = through_site.given_id
 	_game.ctx.given.take(given_id, {"won": true, "at": ParkGiven.spot(through_site.pedestal), "parts": [],
 		"paid": true, "double": false, "ground": ParkGiven.spot(through_site.global_position)})
