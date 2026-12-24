@@ -65,10 +65,12 @@ static func watch() -> void:
 
 # A name for whatever is made of these pictures: the same only for the same files, sizes, formats and pixels.
 # hash() reads 144 MB in a few hundredths of a second. A SHA-256 took longer than making the texture again.
+# Its 32 bits are enough because a file keeps its content in a built game. A picture without a file has a name of its own.
 static func content_name(kind: String, pictures: Array) -> String:
 	var name := kind
 	for picture: Image in pictures:
-		name += ":%s %dx%d %d %s %d" % [picture.resource_path, picture.get_width(), picture.get_height(), picture.get_format(), picture.has_mipmaps(), hash(picture.get_data())]
+		var file := picture.resource_path if not picture.resource_path.is_empty() else "made at run time %d" % picture.get_instance_id()
+		name += ":%s %dx%d %d %s %d" % [file, picture.get_width(), picture.get_height(), picture.get_format(), picture.has_mipmaps(), hash(picture.get_data())]
 	return name
 
 

@@ -120,6 +120,8 @@ func _shared_by_content(t: T) -> void:
 	var first := _far(0)
 	t.check("the far land made of the same pictures is one texture", _far(0) == first)
 	t.check("one changed pixel makes another", _far(1) != first)
+	t.check("the same pixels made at run time, without a file, are not", _far(0, "") != _far(0, ""))
+	t.eq("every far land picture of the game has a file of its own", _far_pictures_without_file(), [] as Array[String])
 	var picture := Image.create(8, 4, false, Image.FORMAT_L8)
 	var names: Array[String] = [LayeredTextures.content_name("near", [picture]), LayeredTextures.content_name("own", [picture]), LayeredTextures.content_name("near", [picture, picture])]
 	picture = Image.create(4, 8, false, Image.FORMAT_L8)
@@ -140,12 +142,32 @@ func _shared_by_content(t: T) -> void:
 	DirAccess.remove_absolute(WORKS)
 
 
-func _far(mark: int) -> TextureLayered:
+func _far(mark: int, file := "res://far_land_of_the_test.webp") -> TextureLayered:
 	var picture := Image.create(8, 8, false, Image.FORMAT_RGB8)
 	picture.set_pixel(7, 7, Color8(mark, mark, mark))
+	picture.take_over_path(file)
 	var into := {}
 	FarLand.unpack({"near_maps": [picture, picture]}, into)
 	return into["near_maps"]
+
+
+func _far_pictures_without_file() -> Array[String]:
+	var without: Array[String] = []
+	var seen: Dictionary[String, bool] = {}
+	for bundle in DirAccess.get_files_at(FarLand.DIR):
+		if not bundle.ends_with(".tres"):
+			continue
+		var files: Dictionary = load(FarLand.DIR + bundle).get_meta("files")
+		for key: String in files:
+			if not key.ends_with("_maps") or key == "sky_maps":
+				continue
+			seen[key] = true
+			for picture: Image in files[key]:
+				if not FileAccess.file_exists(picture.resource_path + ".import"):
+					without.append("%s %s" % [bundle, key])
+	if seen.size() < 4:
+		without.append("only %d kinds of far land pictures were read" % seen.size())
+	return without
 
 
 func _write_works(mark: int) -> void:
