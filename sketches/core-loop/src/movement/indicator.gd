@@ -27,9 +27,11 @@ const HEAD_CLEAR := 0.15
 # every line. It stands out this far on each side.
 const PALE_FLOORS := ["park_pit"]
 const DARK_EDGE := 0.05
-# A lane with an open end at the ball ends in a head as wide as itself: its depth as a share of that width, and the
-# least and the most of it.
-const LANE_HEAD := Vector3(0.35, 0.5, 1.2)
+# A lane with an open end at the ball ends in a head as wide as itself: its depth as a share of the lane's length, and
+# the least and the most of it. The side lines run on beside it, so the lane is as wide at its end as where it strikes.
+# From behind the ball the head lies nearly edge-on, so its two strokes are this much heavier.
+const LANE_HEAD := Vector3(0.15, 0.5, 3.0)
+const HEAD_STROKE := 1.8
 # A mark that starts nearer to the ground than DRAPE lies on it all along, in steps this long, as the shots do. One that
 # starts in the air stays there.
 const DRAPE_STEP := 1.5
@@ -303,7 +305,7 @@ func _draw(shape: Dictionary, now: float) -> void:
 				_open_lane(from, to, width, EDGE, edge, dashed, shape["open"])
 				if shape["open"] == "from":
 					var ahead := from.direction_to(to)
-					_lane_ticks(from + ahead * TOOLS, to - ahead * _lane_head(width), width, ticks, edge)
+					_lane_ticks(from + ahead * TOOLS, to, width, ticks, edge)
 			else:
 				if full:
 					_lane_outline(from, shape["full_to"], width, EXTENT, edge, true)
@@ -464,8 +466,8 @@ func _lane_outline(from: Vector3, to: Vector3, width: float, stroke: float, colo
 			_ribbon(pair[0], pair[1], stroke, color)
 
 
-static func _lane_head(width: float) -> float:
-	return clampf(width * LANE_HEAD.x, LANE_HEAD.y, LANE_HEAD.z)
+static func _lane_head(length: float) -> float:
+	return clampf(length * LANE_HEAD.x, LANE_HEAD.y, LANE_HEAD.z)
 
 
 # A lane with no bar across the ball's end. "from": it is aimed from the ball, begins beyond the tools and ends in a
@@ -473,28 +475,29 @@ static func _lane_head(width: float) -> float:
 func _open_lane(from: Vector3, to: Vector3, width: float, stroke: float, color: Color, dashed: bool, open: String) -> void:
 	var length := from.distance_to(to)
 	var start := TOOLS if open == "from" else 0.0
-	var depth := 0.0 if open == "laid" else _lane_head(width)
+	var depth := 0.0 if open == "laid" else _lane_head(length)
 	# A surface with nothing in it is an error, so a lane with no room for a line leaves a point.
-	_triangle(from, from, from, Color(color, 0.0))
+	var point := _draped(to)
+	_triangle(point, point, point, Color(color, 0.0))
 	if length < start + depth:
 		return
 	var dir := from.direction_to(to)
 	var side := _lane_side(from, to) * width * 0.5
 	var foot := from + dir * start
 	var neck := to - dir * depth
-	var strokes := [[foot + side, neck + side], [foot - side, neck - side]]
+	var strokes := [[foot + side, to + side, 1.0], [foot - side, to - side, 1.0]]
 	if depth > 0.0:
-		strokes.append_array([[neck + side, to], [neck - side, to]])
+		strokes.append_array([[neck + side, to, HEAD_STROKE], [neck - side, to, HEAD_STROKE]])
 	else:
-		strokes.append([to + side, to - side])
+		strokes.append([to + side, to - side, 1.0])
 	if open == "to":
-		strokes.append([from + side, from - side])
+		strokes.append([from + side, from - side, 1.0])
 	for line in strokes:
 		for part in _beside_ball(line[0], line[1]):
 			if dashed:
-				_dashed(part[0], part[1], stroke, color)
+				_dashed(part[0], part[1], stroke * line[2], color)
 			else:
-				_ribbon(part[0], part[1], stroke, color)
+				_ribbon(part[0], part[1], stroke * line[2], color)
 
 
 # The parts of a line that lie clear of the ball and its tools.

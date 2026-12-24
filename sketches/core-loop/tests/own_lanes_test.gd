@@ -104,8 +104,6 @@ func _judge(name: String, shape: Dictionary) -> void:
 	var far := 0.0
 	var wide := 0.0
 	for v in _drawn(shape):
-		if v.is_equal_approx(from + Vector3.UP * Indicator.LIFT):
-			continue
 		near = minf(near, v.distance_to(ball))
 		far = maxf(far, (v - from).dot(dir))
 		wide = maxf(wide, absf((v - from).dot(side)))
