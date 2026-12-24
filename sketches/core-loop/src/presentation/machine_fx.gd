@@ -121,6 +121,7 @@ var _hits_window := 0
 var _hits_clock := 0.0
 var _words: Array = []
 var _word_root: Node3D
+var _word_guard: PlayerFx.PauseGuard
 var _room = null
 var _word_next := 0
 var _last_word := -INF
@@ -161,9 +162,9 @@ func setup(ctx_ref) -> void:
 	_word_root = Node3D.new()
 	_word_root.name = "Words"
 	root.add_child(_word_root)
-	var pause_guard := PlayerFx.PauseGuard.new()
-	pause_guard.root = _word_root
-	add_child(pause_guard)
+	_word_guard = PlayerFx.PauseGuard.new()
+	_word_guard.root = _word_root
+	add_child(_word_guard)
 	for i in WORD_POOL:
 		_words.append(_make_word())
 	var view := MeshInstance3D.new()
@@ -319,6 +320,10 @@ func _make_word() -> Dictionary:
 	label.visible = false
 	_word_root.add_child(label)
 	return {"node": label, "t": INF, "life": WORD_LIFE, "at": Vector3.ZERO, "scale": 1.0, "candy": false}
+
+
+func hide_words() -> void:
+	_word_guard.hide_root()
 
 
 static func word_label() -> Label3D:

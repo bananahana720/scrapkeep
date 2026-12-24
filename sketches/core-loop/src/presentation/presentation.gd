@@ -700,6 +700,9 @@ func hide_ui() -> void:
 		node.process_mode = Node.PROCESS_MODE_DISABLED
 	for node in scope.find_children("*", "Label3D", true, false):
 		node.visible = false
+	# A word shows its own label again when the next hit lands.
+	player_fx.hide_words()
+	machine_fx.hide_words()
 
 
 func _sync_dressing() -> void:
