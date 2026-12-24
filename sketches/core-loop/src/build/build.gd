@@ -1271,6 +1271,10 @@ func _on_stage_cleared_contracts(_stage: int) -> void:
 	if ctx == null or ctx.run == null or clock == null:
 		return
 	var at: Vector3 = ctx.player.ball_position() if ctx.player != null else Vector3.ZERO
+	var caught: Array[Vector3] = scrap.settle_bursts()
+	if not caught.is_empty():
+		ctx.run.add_scrap(ShiftVariants.loose_scrap_value(ctx.run, caught.size()), caught[0])
+	_credit_cogs()
 	TradePockets.settle_overtime_contract(ctx.run, float(clock.stage_seconds), at)
 
 
@@ -1545,8 +1549,8 @@ func _on_enemy_killed(kind: String, at: Vector3, scrap_value: int) -> void:
 		scrap.end_batch()
 	else:
 		scrap.begin_batch()
-		scrap.drop(at, amount, scrap_rng)
-		scrap.drop_cogs(at, amount)
+		scrap.drop(at, amount, scrap_rng, true)
+		scrap.drop_cogs(at, amount, true)
 		scrap.end_batch()
 	_drop_panel(kind, at)
 	if kind != "warden" and kind != "vault" and not scrapless() and _earned() and ctx.run.override_on("drops_from_wrecks"):
@@ -2027,6 +2031,17 @@ func _trigger_pickups(taken: Array[Vector3], horde: bool) -> void:
 		post_trigger(pickup, "scrap", Triggers.DISCRETE_PROC * weight, taken[i * stride])
 
 
+# Pays the gears the field just handed over.
+func _credit_cogs() -> void:
+	if scrap.cog_values.is_empty():
+		return
+	var payout := 0
+	for value in scrap.cog_values:
+		payout += value
+	ctx.run.add_cogs(payout)
+	ctx.events.cogs_collected.emit(payout, ctx.run.cogs)
+
+
 func collect_pickups(ball: Vector3, speed: float, delta: float) -> void:
 	if scrapless():
 		return
@@ -2053,12 +2068,7 @@ func collect_pickups(ball: Vector3, speed: float, delta: float) -> void:
 			else:
 				_pending_rod_shots -= 1
 				_lightning_rod_hit(ball, targets[0])
-	if not scrap.cog_values.is_empty():
-		var payout := 0
-		for value in scrap.cog_values:
-			payout += value
-		ctx.run.add_cogs(payout)
-		ctx.events.cogs_collected.emit(payout, ctx.run.cogs)
+	_credit_cogs()
 	if not scrap.panel_takes.is_empty():
 		var before: int = ctx.run.panels.size()
 		_collecting_panels = true
