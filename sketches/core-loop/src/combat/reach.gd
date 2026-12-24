@@ -17,6 +17,9 @@ const CLIMB_M := 2.0
 const FILL_M := 0.2
 # A face whose upright part is less than this, about 40 degrees from level, is a wall.
 const WALL_Y := 0.766
+# Above FILL_M the light leaves a face whose upright part is less than this, about 74 degrees from level: no
+# ball rides it, and a mark up a cliff reads as a second blow.
+const CLIFF_Y := 0.28
 # Floor heights kept along the middle line, and how finely the ground is walked between them.
 const POSTS := 8
 # Walks across a disc or a slice that find the ceiling.

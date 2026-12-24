@@ -15,6 +15,8 @@ global uniform vec4 horde_sight_ball;
 // Up a wall (src/combat/reach.gd): metres above the floor the light reaches, how upright a wall
 // is, and metres it is filled.
 uniform vec3 climb = vec3(2.0, 0.766, 0.2);
+// How upright a cliff face is: above the filled foot it takes no light.
+uniform float cliff = 0.28;
 
 // xyz the zone's origin; w 0 for a disc or slice, 1 for a street.
 instance uniform vec4 origin;
@@ -136,6 +138,9 @@ void fragment() {
 	// Surfaces that face up, to about 83 degrees from level: floors, banks and ridable walls,
 	// never the side of a box or a machine.
 	float lie = smoothstep(0.08, 0.16, face.y);
+	if (over > climb.z) {
+		lie = smoothstep(cliff - 0.03, cliff + 0.03, face.y);
+	}
 
 	float u = 2.0;
 	float span = 1.0;

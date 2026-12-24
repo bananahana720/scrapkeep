@@ -78,6 +78,7 @@ static func shared_material() -> ShaderMaterial:
 		_material.shader = load(SHADER_PATH)
 		_material.render_priority = Threat.PRIORITY
 		_material.set_shader_parameter("climb", Vector3(Reach.CLIMB_M, Reach.WALL_Y, Reach.FILL_M))
+		_material.set_shader_parameter("cliff", Reach.CLIFF_Y)
 	return _material
 
 

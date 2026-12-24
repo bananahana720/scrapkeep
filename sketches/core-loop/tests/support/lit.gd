@@ -44,4 +44,6 @@ static func takes(light: GeometryInstance3D, ground: Callable, at: Vector3) -> b
 	var ledge := surface - maxf(floor_y, origin.y) > climb.x + grade * p.distance_to(from + line * share)
 	var over := surface - floor_y > climb.x
 	var ceiling: float = light.get_instance_shader_parameter("ceiling")
+	if surface - floor_y > climb.z and upright < float(GroundLight.shared_material().get_shader_parameter("cliff")):
+		return false
 	return not (ledge or over and (upright < climb.y or surface > ceiling))

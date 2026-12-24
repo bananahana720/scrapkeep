@@ -2,6 +2,7 @@ extends SceneTree
 
 # A floor blow climbs a wall only so far, and the mark shows exactly what is hit (combat/reach.gd).
 # PLANT --plant-mark-only-cap -> [ring on the floor, 3 m up the wall: the mark and the hit agree]
+# PLANT --plant-light-on-cliffs -> [a cliff face, 1.5 m up: the light stays off]
 
 const T := preload("res://tests/support/t.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
@@ -9,6 +10,7 @@ const Hazard := preload("res://src/boss/hazard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Reach := preload("res://src/combat/reach.gd")
 const Lit := preload("res://tests/support/lit.gd")
+const GroundLight := preload("res://src/combat/ground_light.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 const FOOT := 4.0
@@ -22,6 +24,14 @@ class Shelf extends RefCounted:
 		if x > FOOT:
 			return 8.0
 		return -9.0 if z > 10.0 and z < 20.0 else 0.0
+
+
+# A level floor with a face of about 83 degrees along x = FOOT.
+class Cliff extends RefCounted:
+	const RISE_M := 8.0
+
+	func height(x: float, _z: float) -> float:
+		return maxf(x - FOOT, 0.0) * RISE_M
 
 
 var t := T.new("wall_reach_test")
@@ -81,6 +91,8 @@ func _run() -> void:
 	var up_it: Node3D = Telegraph.lane(world, canyon, Threat.Type.LANE, Vector3(2.0, 0.0, 90.0), Vector3.LEFT, 18.0, 8.0)
 	_up_the_slope("street up a slope", up_it, canyon, 90.0)
 
+	_up_a_cliff()
+
 	var shelf := Shelf.new()
 	var under: Node3D = Telegraph.lane(world, shelf, Threat.Type.LANE, Vector3(1.0, 0.0, -5.0), Vector3.BACK, 40.0, 8.0)
 	under.set_progress(0.5)
@@ -90,6 +102,19 @@ func _run() -> void:
 		t.eq("a ball %s: the hit" % case[0], under.contains(at), case[2])
 		t.eq("a ball %s: the mark" % case[0], _lit(under.light(), shelf, at), case[2])
 	quit(t.verdict())
+
+
+# No ball rides a face this upright (Reach.CLIFF_Y): the mark stops at its foot, though the blow reaches.
+func _up_a_cliff() -> void:
+	var cliff := Cliff.new()
+	var mark: Node3D = Telegraph.ring(world, cliff, Threat.Type.INSTANT, Vector3(1.0, 0.0, 0.0), 10.0)
+	mark.set_progress(0.5)
+	if T.plant_active("--plant-light-on-cliffs"):
+		GroundLight.shared_material().set_shader_parameter("cliff", 0.0)
+	var foot := Vector3(FOOT - 0.5, Tuning.RADIUS, 0.0)
+	var up := Vector3(FOOT + 1.5 / Cliff.RISE_M, 1.5 + Tuning.RADIUS, 0.0)
+	t.check("a cliff face, at its foot: the light is there", _lit(mark.light(), cliff, foot))
+	t.check("a cliff face, 1.5 m up: the light stays off", not _lit(mark.light(), cliff, up))
 
 
 func _up_the_slope(name: String, mark: Node3D, canyon: Canyon, z: float) -> void:
