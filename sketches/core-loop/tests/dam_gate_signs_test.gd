@@ -3,9 +3,10 @@ extends SceneTree
 
 # While the lamps count, the gate that opens next is the mark of the whole yard: its own lamps, the river pressed through
 # its gaps, a wet lane before it and the way's sign on it. The drum before it goes dim, and the picture of the ride comes
-# with the very first count.
+# with the very first count. The slope behind the gates has its lamps out and no sign asks for a hook there until the
+# Warden has fallen.
 # Plants, each must turn this red: --plant-dark-gate, --plant-no-leak, --plant-dry-lane, --plant-bright-drum, --plant-mark-at-foot,
-# --plant-no-count-word.
+# --plant-no-count-word, --plant-lit-ramp, --plant-hook-sign.
 const Game := preload("res://src/game.gd")
 const Count := preload("res://src/combat/dam_count.gd")
 const GateWater := preload("res://src/presentation/gate_water.gd")
@@ -49,6 +50,7 @@ func _run() -> void:
 		await _one_count(2, 1)
 		await _one_count(2, -1)
 		await _all_gates()
+		await _ramp()
 	game.free()
 	quit(t.verdict())
 
@@ -194,3 +196,30 @@ func _all_gates() -> void:
 		await physics_frame
 	t.eq("%d Hz: with all gates about to open all are lit" % hz, _lit_gates(), [0, 1, 2])
 	t.eq("%d Hz: and all leak" % hz, _pressed().keys(), [0, 1, 2])
+
+
+# How bright the lamps on the slope are, by the slope's own model. One that was never told burns.
+func _ramp_lit() -> float:
+	var told = get_nodes_in_group(Winch.RAMP_LAMPS)[0].get_instance_shader_parameter("lit")
+	return 1.0 if told == null or T.plant_active("--plant-lit-ramp") else float(told)
+
+
+# Whether the hook's sign may stand at a place in the yard, as the key signs ask it.
+func _signs_hook(at: Vector3) -> bool:
+	return T.plant_active("--plant-hook-sign") or not w.hook_leads_away(w.home + at)
+
+
+func _ramp() -> void:
+	if get_nodes_in_group(Winch.RAMP_LAMPS).is_empty():
+		t.check("%d Hz: the slope behind the gates has lamps" % hz, false)
+		return
+	for i in hz:
+		await physics_frame
+	t.near("%d Hz: in the fight they are out" % hz, _ramp_lit(), 0.0, 0.01)
+	t.check("%d Hz: and no sign asks for a hook there" % hz, not _signs_hook(Vector3(0.0, 12.0, 24.0)))
+	t.check("%d Hz: in the yard it still may" % hz, _signs_hook(Vector3(10.0, 8.0, -60.0)))
+	w.hp = 0.0
+	view.release(w.world_root, game.player, game.events)
+	await physics_frame
+	t.near("%d Hz: once the Warden falls they burn again" % hz, _ramp_lit(), 1.0, 0.01)
+	t.check("%d Hz: and the hook has its sign back" % hz, _signs_hook(Vector3(0.0, 12.0, 24.0)))
