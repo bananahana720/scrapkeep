@@ -58,7 +58,6 @@ func _answers() -> void:
 	boss.jump_to_phase(4)
 	for i in 30:
 		await physics_frame
-	boss.floors.debris_left = 0.6
 	game.player.reset_to(boss.arena_center() + Vector3.UP * 1.2, Vector3.RIGHT * 12.0)
 	var hits := [0]
 	var hurt := func(_amount: float, _source: String): hits[0] += 1
@@ -69,6 +68,7 @@ func _answers() -> void:
 	var late := 1.2 if T.plant_active("--plant-late-answer") else 0.0
 	while clock < 2.5:
 		if boss.seating() == 0.0 and clock >= late:
+			boss.floors.debris_left = 0.6
 			boss.seat_bolt()
 		if game.presentation.audio.cues_since(0).any(func(cue): return cue[1] == "slam_boom"):
 			first.sound = minf(first.sound, clock)

@@ -1,7 +1,7 @@
 extends SceneTree
 
 # Moments of the Waking, drawn without a hand on the controls: ramp, field, machine, arrival,
-# ending, marks, open, win and rim. scripts/waking-moments.mjs starts it. Every picture is named on one line, with the
+# ending, marks, open, win, rim and leave. scripts/waking-moments.mjs starts it. Every picture is named on one line, with the
 # numbers that belong to it.
 # Evidence limit: ball and view are placed, and the player cannot be hurt. It shows what a moment
 # looks like, not how often a player meets it.
@@ -28,7 +28,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var play := {"ramp": _ramp, "field": _field, "machine": _machine, "arrival": _arrival, "ending": _ending, "marks": _marks, "open": _open, "cracked": _cracked, "rings": _rings, "cost": _cost, "rim": _rim, "bank": _bank, "win": _win}
+	var play := {"ramp": _ramp, "field": _field, "machine": _machine, "arrival": _arrival, "ending": _ending, "marks": _marks, "open": _open, "cracked": _cracked, "rings": _rings, "cost": _cost, "rim": _rim, "bank": _bank, "win": _win, "leave": _leave}
 	if DisplayServer.get_name() == "headless" or out.is_empty() or not play.has(moment):
 		printerr("waking_moments: needs a drawn run, --out= and --moment=")
 		quit(2)
@@ -438,6 +438,30 @@ func _put_on_ramp(angle: float, speed: float) -> void:
 	f.built_angle = angle
 	f.ride_angle = angle
 	game.ctx.camera.snap((ahead * Vector3(1, 0, 1)).normalized())
+
+
+# The last blow, and half a second later the ball goes out through the way out. Told: which stage is on, how
+# far the trophy is, and whether the medal is earned.
+func _leave() -> void:
+	game.presentation.ceremony.crest_armed = true
+	_again(4)
+	await _ticks(200)
+	_put_on_ramp(5.0, 22.0)
+	boss.seat_bolt()
+	var rate := Engine.physics_ticks_per_second
+	var due := [0.5, 0.75, 1.0, 1.5, 2.0, 2.9, 3.2, 3.6, 4.2, 5.0, 6.0, 7.0]
+	for tick in rate * 9:
+		if due.is_empty():
+			break
+		if tick == rate / 2:
+			var way := ((boss.way_out_at() - boss.arena_center()) * Vector3(1, 0, 1)).normalized()
+			game.ctx.camera.snap(way)
+			game.player.reset_to(boss.arena_center() + way * 22.0 + Vector3.UP * 1.2, way * 28.0)
+		await physics_frame
+		if float(tick) / rate >= due[0]:
+			var shot := _picture()
+			_keep(shot, "leave-%05.2f" % due.pop_front(), "state %s, stage %d, trophy %s, medal %s, %.0f %% of the ball is seen" % [game.flow.state_name(), game.run.stage,
+				game.presentation.ceremony.phase(), game.ctx.profile.earned("waking_stilled"), _ball_share(shot) * 100.0])
 
 
 # The ball rolls round high on the bank of the first floor. The view goes along, half inwards, square inwards

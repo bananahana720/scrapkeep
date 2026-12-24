@@ -131,6 +131,8 @@ func open_door(at: Vector3) -> void:
 	lamp.material_override = Palette.solid(Palette.AMBER, 1.6)
 	lamp.position = Vector3(0, DOOR_HIGH - 0.8, -0.3)
 	_door.add_child(lamp)
+	# The eye follows the ball through it, so it opens round the ball like everything large in the hall.
+	ClearViewProps.mark(_door)
 
 
 func _bar(size: Vector3, at: Vector3, paint: Material) -> MeshInstance3D:
