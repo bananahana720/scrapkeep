@@ -1894,10 +1894,10 @@ func _ball_readouts() -> Array[Rect2]:
 	return out
 
 
-# What the marks at the edge make way for: over all the ball, then what hit it, then the keys to press, the message and
+# What the marks at the edge make way for: over all the ball, then what hit it with its red arc, then the keys to press, the message and
 # the cards, then the gauge, the tools and the count while it is there. The marks come next, and the names over machines last (edge_markers.gd).
 func before_marks() -> Dictionary:
-	return {"over": [ball_rect(), hurt_mark.rect()] + _key_rects() + _plate_rects(),
+	return {"over": [ball_rect(), hurt_mark.whole_rect()] + _key_rects() + _plate_rects(),
 		"corner": [_rect_of(_health), _rect_of(ability_bar)] + ([_rect_of(_cogs)] if _cogs.modulate.a > 0.0 else [])}
 
 

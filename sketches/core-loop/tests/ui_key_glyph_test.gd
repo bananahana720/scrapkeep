@@ -63,6 +63,11 @@ func _physics_process(_delta: float) -> bool:
 	_game.hud._process(0.016)
 	var counted: Dictionary = _game.hud.before_marks()
 	_report("marks make way for the ball, then the gauge and the tools", first.over[0] == _game.hud.ball_rect() and first.corner.size() == 2, str(first))
+	var behind: Vector3 = _game.player.shown_position() + cam.global_basis.z * 9.0
+	_game.hud.hurt_mark.take({"source": "chaser", "hull": 30.0, "side": behind, "marked": true})
+	var arc: Rect2 = _game.hud.hurt_mark.whole_rect()
+	_report("and for the badge of a hit with its whole arc", arc.has_area() and _game.hud.before_marks().over[1] == arc, "%s, before the marks %s" % [arc, _game.hud.before_marks().over])
+	_game.hud.hurt_mark.clear()
 	_report("and for the count of cogs while it is there", counted.corner.size() == 3 and counted.corner[2].has_area(), str(counted))
 	glyphs.new_run()
 	glyphs.step(0.016, driving)
