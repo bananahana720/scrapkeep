@@ -67,6 +67,9 @@ func struck_through(body: PhysicsBody3D) -> void:
 	for node in _shapes(body):
 		var off: Vector3 = node.global_transform.origin - body.global_position
 		reach = maxf(reach, Vector2(off.x, off.z).length() + _half_width(node.shape))
+	# A part that strikes without being solid counts as well.
+	if body.has_method("reach_m"):
+		reach = maxf(reach, body.reach_m())
 	_passing[body.get_instance_id()] = {"body": body, "reach": reach + _radius + MARGIN}
 
 
@@ -91,7 +94,7 @@ func step(delta: float) -> void:
 		if clear_of(body):
 			_end(id)
 		elif _pending[id] >= FALLBACK:
-			_set_beside(body, _patient.has(id))
+			_set_beside(body)
 			_end(id)
 
 
@@ -171,18 +174,13 @@ func _half_width(shape: Shape3D) -> float:
 	return Vector2(box.size.x, box.size.z).length() * 0.5
 
 
-# Beside a machine that gives way is beside its own middle: what hangs out from it is left out.
-func _set_beside(body: PhysicsBody3D, own_middle := false) -> void:
+func _set_beside(body: PhysicsBody3D) -> void:
 	var at := _ball.global_position
 	var reach := 0.0
 	var centre: Vector3 = body.global_position
 	for node in _shapes(body):
-		var off: Vector3 = node.global_transform.origin - body.global_position
-		if own_middle and Vector2(off.x, off.z).length() > _half_width(node.shape):
-			continue
 		reach = maxf(reach, _half_width(node.shape))
-		if not own_middle:
-			centre = node.global_transform.origin
+		centre = node.global_transform.origin
 	var out := Vector3(at.x - centre.x, 0.0, at.z - centre.z)
 	if out.length() < 0.05:
 		var v := _ball.linear_velocity
