@@ -18,13 +18,14 @@ const T := preload("res://tests/support/t.gd")
 const LensFollows := preload("res://tests/support/lens_follows.gd")
 const TEST := "flume_housing_test"
 const RATES: Array[int] = [60, 90, 120]
-# In 0.25 s the housing comes back, half of that for the shell and half for what it covers.
-const BACK_S := 0.12
+# In this time a part comes back.
+const BACK_S := 0.25
 const SPARE := 0.02
 const TWICE_S := 0.5
 const HIDDEN_S := 0.12
 const SOLID := 0.5
 const HELD_S := 3.0
+const MINUTE := 60.0
 
 var t := T.new(TEST)
 var game
@@ -80,8 +81,8 @@ func _break(old: String, new: String) -> bool:
 
 func _run() -> void:
 	for fault: Array in [["--plant-near", "const HOUSING_OUT := 2.0", "const HOUSING_OUT := -99.0"], ["--plant-near", "const HOUSING_BESIDE := 0.3", "const HOUSING_BESIDE := -99.0"],
-			["--plant-near", "const HOUSING_AHEAD_S := 0.8", "const HOUSING_AHEAD_S := 0.0"], ["--plant-near", "	return _housing.keys().any(func(part: MeshInstance3D) -> bool: return _pipe", "	return false and _housing.keys().any(func(part: MeshInstance3D) -> bool: return _pipe"],
-			["--plant-pops-back", "const HOUSING_COMES_S := 0.25", "const HOUSING_COMES_S := 0.001"], ["--plant-stays", "const HOUSING_GOES_S := 0.12", "const HOUSING_GOES_S := 3.0"]]:
+			["--plant-near", "const HOUSING_AHEAD_S := 1.2", "const HOUSING_AHEAD_S := 0.0"], ["--plant-near", "	return _housing.keys().any(func(part: MeshInstance3D) -> bool: return _pipe", "	return false and _housing.keys().any(func(part: MeshInstance3D) -> bool: return _pipe"],
+			["--plant-pops-back", "const COMES_S := 0.25", "const COMES_S := 0.001"], ["--plant-stays", "const HOUSING_GOES_S := 0.12", "const HOUSING_GOES_S := 3.0"]]:
 		if T.plant_active(fault[0]) and not _break(fault[1], fault[2]):
 			_did_not_run("there is nothing left to break for %s" % fault[0])
 			return
@@ -140,7 +141,7 @@ func _start() -> void:
 	await _frames(hz)
 
 
-# Once and a half round the foot. `looks` is how fast the player turns the view meanwhile, in radians a second.
+# Round the foot, for eight seconds or once and a half. `looks` is how fast the player turns the view meanwhile, in radians a second.
 func _ride(radius: float, speed: float, looks: float) -> bool:
 	var body: RigidBody3D = game.player.body()
 	var case := "%d Hz, %.0f m round the pump at %.0f m/s%s" % [hz, radius, speed, ", looking round at %.1f" % looks if looks != 0.0 else ""]
@@ -148,7 +149,7 @@ func _ride(radius: float, speed: float, looks: float) -> bool:
 	game.camera.snap(Vector3.FORWARD)
 	var way := LensFollows.Way.new()
 	var settle := hz
-	for i in settle + ceili(TAU * 1.5 * radius / speed * hz):
+	for i in settle + ceili(maxf(8.0, TAU * 1.5 * radius / speed) * hz):
 		if i == settle:
 			_begin()
 			way = LensFollows.Way.new()
@@ -215,7 +216,7 @@ func _begin() -> void:
 
 func _judge(case: String) -> void:
 	eye.look = Callable()
-	print("RIDE %s: ball behind solid housing for %.2f s at the longest, %.0f %% of it at most; %d turns of one part at most" % [case, longest, covered * 100.0, turns])
+	print("RIDE %s: ball behind solid housing for %.2f s at the longest, %.0f %% of it at most; %d turns of one part at most, %.0f a minute" % [case, longest, covered * 100.0, turns, turns * MINUTE / maxf(clock, 0.001)])
 	t.check(case + ": nothing comes back in one picture", pop == "", pop)
 	t.check(case + ": nothing turns round twice in 0.5 s", twice == "", twice)
 	t.check(case + ": the ball is not behind solid housing", longest <= HIDDEN_S + SPARE, "%.2f s" % longest)

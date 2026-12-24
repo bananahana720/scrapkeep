@@ -24,14 +24,15 @@ const GLASS := 0.66
 const THIN := 0.94
 # Inside the housing the lens would see its posts and its floor plate. There all of the housing goes, nearer than 20 m.
 const GONE := 1.02
+# All of it goes in this time. Whatever comes back, housing or not, takes COMES_S for each part: the way back is soft.
 const HOUSING_GOES_S := 0.12
-const HOUSING_COMES_S := 0.25
+const COMES_S := 0.25
 # It comes back only when the lens is this far outside its skin, and the way to the ball passes this far beside it.
 const HOUSING_OUT := 2.0
 const HOUSING_BESIDE := 0.3
 # And only if that still holds this long from now, should the ball go on in the same bend. Or it would come back for a blink.
-const HOUSING_AHEAD_S := 0.8
-const AHEAD_STEPS := 8
+const HOUSING_AHEAD_S := 1.2
+const AHEAD_STEPS := 12
 const BEND := 6.0
 const BEND_SEEN_S := 0.1
 # This near its middle the shell never turns to glass before what it covers has gone, or comes back after it.
@@ -598,7 +599,7 @@ func _look_through(camera: Camera3D, dt: float) -> void:
 			want = maxf(want, THIN)
 		elif _clear_for[part] < STAYS:
 			want = GLASS
-		_set_glass(part, move_toward(_glass[part], want, GLASS_RATE * dt))
+		_set_glass(part, move_toward(_glass[part], want, dt * (GLASS_RATE if want > _glass[part] else 1.0 / COMES_S)))
 	if _fallen != null:
 		_thin_lamps(_glass[_shaft])
 		_clear_staves(lens)
@@ -651,7 +652,7 @@ func _open_housing(inside: bool, hides: bool, lens: Vector3, ball: Vector3, dt: 
 	# It hides the ball at the very moment the hole of the game closes: then there is no time to fade.
 	if hides and not had and _beside:
 		_house_gone = 1.0
-	_house_gone = move_toward(_house_gone, float(_house_goes), dt / (HOUSING_GOES_S if _house_goes else HOUSING_COMES_S))
+	_house_gone = move_toward(_house_gone, float(_house_goes), dt / (HOUSING_GOES_S if _house_goes else COMES_S * 2.0))
 	var own := _beside or _house_gone > 0.0
 	for part in _housing:
 		var share := _house_gone * 2.0 - float(_housing[part])
