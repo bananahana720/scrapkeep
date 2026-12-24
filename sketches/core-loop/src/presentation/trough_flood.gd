@@ -15,7 +15,8 @@ const FALL := preload("res://src/world/trough_fall.gdshader")
 const RIM_AHEAD_M := 26.0
 const HEARD_FROM_M := 170.0
 # The spray leaves the crest this far over the boards, and leans up the outside wall with it.
-const HEAD_UP_M := 3.4
+const HEAD_UP_M := 3.9
+const HEAD_BACK_M := 2.0
 # The broken edge drips from the moment it breaks, and pours while the flood goes over it.
 const DRIP := 0.4
 # How much faster than the ball the water has to run before it splashes past it.
@@ -173,11 +174,12 @@ func _show_head(ride: TroughRide, ball: Vector3) -> void:
 		return
 	var over := ride.line()
 	var near := 1.0 - clampf(absf(over.locate(ball).x - ride.front) / HEARD_FROM_M, 0.0, 1.0)
-	var facing := _facing(over.tangent(ride.front))
-	var lean := 0.0 if ride.on_ground_line else _trough.lean(ride.front)
-	var foot := over.at(ride.front) if ride.on_ground_line else _trough.on_wall(ride.front, lean)
-	var off_wall := Vector3.UP * cos(lean) - over.side(ride.front) * sin(lean)
-	_head.transform = Transform3D(facing.rotated(facing.z, lean * signf(over.side(ride.front).dot(facing.x))), foot + off_wall * HEAD_UP_M)
+	var crest := maxf(ride.front - HEAD_BACK_M, 0.0)
+	var facing := _facing(over.tangent(crest))
+	var lean := 0.0 if ride.on_ground_line else _trough.lean(crest)
+	var foot := over.at(crest) if ride.on_ground_line else _trough.on_wall(crest, lean)
+	var off_wall := Vector3.UP * cos(lean) - over.side(crest) * sin(lean)
+	_head.transform = Transform3D(facing.rotated(facing.z, lean * signf(over.side(crest).dot(facing.x))), foot + off_wall * HEAD_UP_M)
 	_head.set_level(near)
 	var d := minf(ride.front + RIM_AHEAD_M, over.total)
 	var arcs := _trough.arcs(d)

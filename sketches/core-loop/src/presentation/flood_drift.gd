@@ -1,7 +1,7 @@
 extends MultiMeshInstance3D
 
-# The boards and poles that tumble in the head of the ride's flood. They surface at its crest, turn over in the broken
-# water and are left behind, and new ones come up. All of them are there from the start, so nothing is built in play.
+# The boards and poles that drift in the head of the ride's flood. They surface at its crest, lie along the current,
+# roll and dip in it and are left behind, and new ones come up. All of them are there from the start, so nothing is built in play.
 
 const Trough := preload("res://src/world/trough.gd")
 const TroughRide := preload("res://src/world/trough_ride.gd")
@@ -17,6 +17,10 @@ const CLEAR_OF_BALL_M := 3.5
 # trough_water.gdshader keeps the water this shallow between these distances from a ball.
 const NEAR_DEEP_M := 0.9
 const NEAR_M := Vector2(9.0, 24.0)
+# How deep a board lies in the water, how far it swings off the current, and how far its ends dip.
+const SUNK_M := 0.04
+const SWINGS := 0.45
+const DIPS := 0.22
 const FLOATS := 16
 
 var _trough: Trough
@@ -62,6 +66,9 @@ func show_ride(ride: TroughRide, ball: Vector3, delta: float) -> void:
 	_clock += delta
 	var over := ride.line()
 	var on_ground := ride.on_ground_line
+	var reached := smoothstep(-2.0, 2.0, ride.front - over.locate(ball).x)
+	var eye := get_viewport().get_camera_3d()
+	var sight := (eye.global_position - ball).normalized() if eye != null else Vector3.ZERO
 	for i in COUNT:
 		var luck := _seeds[i]
 		var left := lerpf(LEFT_BEHIND_MPS.x, LEFT_BEHIND_MPS.y, luck.z)
@@ -74,22 +81,27 @@ func show_ride(ride: TroughRide, ball: Vector3, delta: float) -> void:
 		var half := TroughRide.GROUND_HALF_M if on_ground else _trough.radius * 0.72
 		var across := (luck.y + 0.12 * sin(_clock * 1.7 + luck.w * 20.0)) * half * 0.8
 		var deep := TroughRide.depth_behind(maxf(back, 0.4))
-		var up := deep * (1.0 - 0.35 * across * across / (half * half)) + 0.35 * sin(_clock * 3.1 + luck.w * 40.0)
+		var up := deep * (1.0 - 0.35 * across * across / (half * half)) - SUNK_M + 0.12 * sin(_clock * 3.1 + luck.w * 40.0)
 		var lean := 0.0 if on_ground else _trough.lean(d) * lerpf(1.0, 0.2, smoothstep(8.0, 40.0, back))
 		var at := over.at(d)
 		var near := 1.0 - smoothstep(NEAR_M.x, NEAR_M.y, at.distance_to(ball))
+		near *= maxf(reached, smoothstep(-5.0, -1.0, (at - ball).dot(sight)))
 		if near > 0.0:
 			var bowl := 0.0 if on_ground else _trough.radius - sqrt(maxf(_trough.radius * _trough.radius - across * across, 0.0))
 			up = lerpf(up, minf(up, bowl + NEAR_DEEP_M), near)
-		# The crest throws them up and over itself; behind it they settle and float.
+		# In the broken water of the crest they swing and roll more.
 		var wild := 1.0 - smoothstep(4.0, 20.0, back)
-		up += wild * 0.9 * absf(sin(_clock * 2.3 + luck.x * 30.0))
 		var off := Vector2(across, up - _trough.radius).rotated(lean)
 		at += side * off.x + Vector3.UP * (off.y + _trough.radius)
 		var size := smoothstep(CLEAR_OF_BALL_M, CLEAR_OF_BALL_M + 1.5, at.distance_to(ball)) * smoothstep(-AHEAD_M, 0.0, back) \
 			* (1.0 - smoothstep(BEHIND_M - 4.0, BEHIND_M, back))
-		var turned := 5.0 * (1.0 - exp(-maxf(back + AHEAD_M, 0.0) / 9.0)) * (3.0 + 4.0 * luck.w)
-		var turn := Basis(over.tangent(d), lean) * Basis(Vector3.UP, luck.w * TAU + back * 0.06) * Basis(Vector3.RIGHT, turned) * Basis(Vector3.BACK, turned * 0.4 * luck.y)
+		var along := over.tangent(d)
+		var swings := atan2(along.x, along.z) + SWINGS * (0.4 + wild) * sin(_clock * 0.9 + luck.w * TAU)
+		# Its ends follow the slope of the water, and dip.
+		var slope := atan(TroughRide.depth_behind(back + 1.0) * 0.5 - TroughRide.depth_behind(maxf(back - 1.0, 0.4)) * 0.5) * (1.0 - near)
+		var dips := clampf(slope, -0.5, 0.5) + DIPS * (0.4 + wild) * sin(_clock * 2.3 + luck.x * 30.0)
+		var rolls := (0.5 + 1.3 * wild) * sin(_clock * 1.3 + luck.y * 9.0)
+		var turn := Basis(along, lean) * Basis(Vector3.UP, swings) * Basis(Vector3.RIGHT, dips) * Basis(Vector3.BACK, rolls)
 		_write(i, Transform3D(turn.scaled_local(Vector3.ONE * size), at))
 	multimesh.buffer = _buffer
 
