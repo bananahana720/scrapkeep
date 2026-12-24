@@ -71,6 +71,11 @@ const RALLY_MIN_SPEED := 8.0
 const RALLY_INTERRUPT_KNOCK := 5.0
 const RING_OUT_WORLD := 3
 const RING_OUT_DROP := 6.0
+# A machine that walks square into something solid keeps to one side along it for so long, and longer each time it
+# meets it again.
+const SKIRT_S := Vector2(0.6, 4.0)
+# move_and_slide() stops a body this square to a wall. Any flatter and it slides along by itself.
+const SQUARE_ON := 0.95
 # How far before its own edge a machine that walks stops at open sky.
 const EDGE_KEEP_M := 1.5
 const PLAYER_BAIT_WINDOW := 4.0
@@ -157,6 +162,9 @@ var _sky_line := -INF
 # The last deck it stood on, for the kinds that are never rung out.
 var _last_deck := Vector3.INF
 var _in_tube_cb := Callable()
+var _skirt := Vector3.ZERO
+var _skirt_left := 0.0
+var _skirt_next := SKIRT_S.x
 var weight := 1.0
 var accepts_crowd_steering := true
 var threat_level := 1.0
@@ -739,6 +747,8 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	_terrain_height_cb = Callable(terrain, "height") if terrain != null else Callable()
 	_sky_line = terrain.sky_below() if terrain != null and terrain.has_method("sky_below") else -INF
 	_last_deck = Vector3.INF
+	_skirt_left = 0.0
+	_skirt_next = SKIRT_S.x
 	_in_tube_cb = Callable(terrain, "in_tube") if terrain != null and terrain.has_method("has_tubes") and terrain.has_tubes() else Callable()
 	world_root = root_ref
 	live = live_ref
@@ -1786,7 +1796,7 @@ func _move_body(delta: float, desired: Vector3) -> void:
 				horizontal = Vector3.ZERO
 		else:
 			horizontal = Vector3.ZERO
-		horizontal = _short_of_sky(horizontal, delta)
+		horizontal = _short_of_sky(_round_block(horizontal, delta), delta)
 	elif _rally_left > 0.0:
 		_rally_left = maxf(0.0, _rally_left - delta)
 	_reel_left = maxf(0.0, _reel_left - delta)
@@ -1851,6 +1861,27 @@ func _move_distant(delta: float, horizontal: Vector3) -> void:
 		next_velocity.y = 0.0
 	velocity = next_velocity
 	global_position = pos
+
+
+# Its way with something solid square in front of it: along that, always to the same side, until it is past.
+func _round_block(way: Vector3, delta: float) -> Vector3:
+	var pace := Vector2(way.x, way.z).length()
+	if pace < 0.5 or is_in_group(_AttackBudget.ATTACKING):
+		_skirt_left = 0.0
+		return way
+	_skirt_left -= delta
+	if _skirt_left < -SKIRT_S.x:
+		_skirt_next = SKIRT_S.x
+	if _skirt_left <= 0.0:
+		for i in get_slide_collision_count():
+			var hit := get_slide_collision(i)
+			var wall := Vector3(hit.get_normal().x, 0.0, hit.get_normal().z)
+			if hit.get_normal().y < 0.5 and hit.get_collider() is StaticBody3D and -way.dot(wall.normalized()) > pace * SQUARE_ON:
+				_skirt = wall.normalized().cross(Vector3.UP if _unit_serial % 2 == 0 else Vector3.DOWN)
+				_skirt_left = _skirt_next
+				_skirt_next = minf(_skirt_next * 2.0, SKIRT_S.y)
+				break
+	return _skirt * pace if _skirt_left > 0.0 else way
 
 
 # It walks as far as the deck or the bridge goes. An attack under way and a knock still carry it over the rim.
