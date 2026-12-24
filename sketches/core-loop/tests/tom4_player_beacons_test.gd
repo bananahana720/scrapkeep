@@ -176,7 +176,7 @@ func _check_beacon_craft() -> void:
 	var core := b.get_node_or_null("FresnelCore") as MeshInstance3D
 	var cage := b.get_node_or_null("FresnelCage") as MeshInstance3D
 	var collar := b.get_node_or_null("ReadinessCollar") as MeshInstance3D
-	var ring := b.get_node_or_null("ReadinessRing") as MeshInstance3D
+	var ring: MeshInstance3D = b.ring_line()
 	_t.check("beacon builds signal spire, caged Fresnel core, readiness collar, and ring",
 		spire != null and spire.mesh is ArrayMesh
 		and core != null and core.mesh is ArrayMesh
@@ -184,6 +184,8 @@ func _check_beacon_craft() -> void:
 		and collar != null and collar.mesh is ArrayMesh
 		and ring != null and ring.mesh is ArrayMesh,
 		"spire=%s core=%s cage=%s collar=%s ring=%s" % [spire != null, core != null, cage != null, collar != null, ring != null])
+
+	_t.check("the ring is drawn for nobody while no ball is near", not ring.visible)
 
 	var prev_rm := MotionPrefs.reduced_motion
 	MotionPrefs.reduced_motion = false

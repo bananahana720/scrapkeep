@@ -157,7 +157,7 @@ func _pass(hz: int) -> void:
 	beacon.setup()
 	beacon.place(Vector3(0, 46, 520), 20.0, 24.0)
 	fleet.ctx.flow.beacon = beacon
-	var circle := beacon.get_node("ReadinessRing") as MeshInstance3D
+	var circle: MeshInstance3D = beacon.ring_line()
 	if not T.plant_active("--plant-lost"):
 		fleet.ctx.root = game
 	await physics_frame
@@ -185,12 +185,14 @@ func _pass(hz: int) -> void:
 		var id: String = "W09" if T.plant_active("--plant-misnamed") else hand.landed_attack
 		named[id] = int(named.get(id, 0)) + 1)
 	var cut := 0
-	t.check("the circle shows where the fight begins", circle.visible)
+	await _beside(beacon)
+	t.check("the circle shows where the fight begins", circle.is_visible_in_tree())
 	for i: int in ORDERS[hz]:
 		await _cut(i, cut, player, hand, driver, rig, hz)
 		if T.plant_active("--plant-circle"):
 			beacon.place(beacon.global_position, 20.0, 24.0)
-		t.check("the circle is gone once a rope is cut", not circle.visible)
+			await _beside(beacon)
+		t.check("the circle is gone once a rope is cut", not circle.is_visible_in_tree())
 		if T.plant_active("--plant-bowl"):
 			deck.rotation.x = 0.03
 		t.check("the bowl never moves", deck.global_transform == still)
@@ -246,6 +248,13 @@ func _ropes_reach(world: Node3D, bowl: Bowl) -> void:
 
 
 # One thing is asked for at a time, and there is always one: a rope from the air, a wheel from the bowl.
+# The circle is drawn for a ball that comes near its line.
+func _beside(beacon) -> void:
+	beacon.advance(0.0, beacon.global_position + Vector3.RIGHT * beacon.radius, true)
+	await physics_frame
+	await physics_frame
+
+
 func _marks(player: Player, hand: Warden, driver) -> void:
 	player.reset_to(Vector3(-40, 100, 200), Vector3.BACK * SPEED)
 	await physics_frame

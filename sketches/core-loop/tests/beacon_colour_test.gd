@@ -9,7 +9,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The beacon ring, its mast bulb and its edge marker read one fact, the beacon's state
+# The beacon's bulb, its lantern frame and its edge marker read one fact, the beacon's state
 # (LEGIBILITY section 1): sealed by the Warden is the "not yet" colour, open is the "the world
 # is offering" colour, and at no point is any part within 20 CIE76 of the live or hazard colour,
 # so mint keeps meaning "your move works on this now".
@@ -43,7 +43,7 @@ func _physics_process(_delta: float) -> bool:
 
 
 func _parts(beacon) -> Dictionary:
-	var parts := {"ring": beacon._ring_material.albedo_color, "bulb": beacon._core_material.albedo_color,
+	var parts := {"bulb": beacon._core_material.albedo_color,
 		"bulb glow": beacon._core_material.emission}
 	# The lantern frame's ring and cap: the steel state key wears the instance's state_tint.
 	for view: MeshInstance3D in beacon._state_views:
@@ -72,6 +72,11 @@ func _run() -> void:
 	_t.check("the lantern frame carries the steel state key", beacon._state_views.size() > 0, "%d steel views" % beacon._state_views.size())
 	var not_yet := EventKinds.role_color("slate")
 	var offering := EventKinds.role_color("amber")
+	# The line on the ground says where the fight begins and not whether the beacon is open: worn cream in both states.
+	var line: Color = (beacon.ring_line().material_override as ShaderMaterial).get_shader_parameter("colour")
+	_clear_of("the ring on the ground", line)
+	for state: Color in [not_yet, offering]:
+		_t.check("the ring on the ground is no state colour", _cie76(line, state) >= MIN_GAP, "%.1f from %s" % [_cie76(line, state), state.to_html(false)])
 	for name in _parts(beacon):
 		var c: Color = _parts(beacon)[name]
 		_t.check("sealed: " + name + " is the not-yet colour", _same(c, not_yet), "%s, want %s" % [c.to_html(false), not_yet.to_html(false)])
