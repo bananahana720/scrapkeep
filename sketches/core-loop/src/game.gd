@@ -509,8 +509,9 @@ func _show_first_draws() -> void:
 
 
 # The card and title deck cover the chase camera. Only undo our own change.
+# On a first start it stays covered until the driver is done, but for the scene in Camp.
 func cover_park(covered: bool) -> void:
-	covered = covered or first_draws != null
+	covered = covered or (first_draws != null and not (camp_morning != null and camp_morning.up()))
 	if covered == _park_covered:
 		return
 	var view := get_viewport()

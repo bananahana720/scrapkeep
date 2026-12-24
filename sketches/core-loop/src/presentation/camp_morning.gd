@@ -155,6 +155,11 @@ func playing() -> bool:
 	return _layer != null
 
 
+# Whether Camp stands lit for the scene, in the dark before its first picture too.
+func up() -> bool:
+	return _up
+
+
 # Which picture stands: cup, clock or ball, none while it is dark.
 func shot() -> String:
 	return _shot if playing() else ""
@@ -289,6 +294,7 @@ func _set_up() -> void:
 	var stage = _stage()
 	if stage != null:
 		stage.set_camp_walk(true)
+	_game.cover_park(false)
 	_hub.light_yard(WorldLook.CAMP_DAWN)
 	_hub.stove.rest()
 	_cup_rest = _hub.yard.cup.transform

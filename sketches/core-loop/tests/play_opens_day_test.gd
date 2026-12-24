@@ -7,13 +7,15 @@ extends SceneTree
 #   - a key ends either, and the whole one counts as seen once it is over or ended, not when it begins;
 #   - the Play key pressed twice starts one run;
 #   - whoever goes to the pilot page or into Camp while Play waits for Camp to stand takes the start back;
-#   - where Camp cannot show it, the run starts without it.
+#   - where Camp cannot show it, the run starts without it;
+#   - on a computer's first start, when the driver still works behind a covered view, the scene is drawn all the same.
 #
 # PLANT --plant-seen -> [the first run of a save opens with the whole scene]
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const CampMorning := preload("res://src/presentation/camp_morning.gd")
+const FirstDraws := preload("res://src/presentation/first_draws.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
 const SCENE_S := 14
@@ -144,6 +146,18 @@ func _run() -> void:
 
 	await _waits_for_camp("the pilot page", func(): _game.flow.press_start(), "class_select")
 	await _waits_for_camp("a walk into Camp", func(): _game.screens.toggle_camp(), "title")
+
+	await _boot()
+	_game.first_draws = FirstDraws.new()
+	_game.add_child(_game.first_draws)
+	_game.cover_park(true)
+	_t.check("first start: the view is covered on the title", root.disable_3d)
+	_game.screen_key(KEY_SPACE)
+	await _until(func(): return _shot() == "cup", SCENE_S)
+	_t.check("first start: the scene is drawn", _shot() == "cup" and not root.disable_3d and _game.camp_hub.root.visible)
+	_game.camp_morning.leave()
+	_game.cover_park(false)
+	_t.check("first start: the view is covered again behind it", root.disable_3d and _game.first_draws != null)
 
 	await _boot()
 	_game.camp_hub.walking = true
