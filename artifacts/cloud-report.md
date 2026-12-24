@@ -1,6 +1,6 @@
-# Ball tests 1: partial result (19:08 UTC)
+# Ball tests 1: partial result (19:15 UTC)
 
-The test run on the checkout is still going. The second tree (accca08) is still importing, so no red is compared yet: none of the reds below is known to be new. TIMEOUT = 600 s limit on a 4-core machine that was also importing.
+The list has run on the checkout. The reds and timeouts are now being rerun on accca08, so no red is known to be new yet. TIMEOUT = 600 s limit on a 4-core machine that was also importing.
 
 ```
 mine GREEN attack_hold exit 0, script errors 0, 21 s: attack_hold_test: PASS (17 checks)
@@ -45,4 +45,17 @@ mine GREEN mind_approach exit 0, script errors 0, 109 s: mind_approach_test: PAS
 mine RED fight_places exit 1, script errors 0, 599 s: fight_places_test: FAIL (1 of 15 checks)
 mine RED pack_telegraph_record exit 1, script errors 0, 135 s: pack_telegraph_record_test: FAIL (5 of 276 checks)
 mine GREEN pilot_signature exit 0, script errors 0, 17 s: pilot_signature_test: PASS (344 checks)
+mine RED presentation_hitstop exit 1, script errors 0, 59 s: presentation_hitstop_test: FAIL (1)
+mine GREEN ramp_and_boom exit 0, script errors 0, 89 s: ramp_and_boom_test: PASS (21 checks)
+mine GREEN redline exit 0, script errors 0, 68 s: redline_test: PASS (42 checks, 0 failures)
+mine GREEN seen_before exit 0, script errors 0, 62 s: seen_before_test: PASS (2 checks)
+mine GREEN sink_smash exit 0, script errors 0, 69 s: sink_smash_test: PASS (51 checks)
+mine GREEN tarn_set_piece exit 0, script errors 0, 59 s: tarn_set_piece_test: PASS (60 checks)
+mine GREEN tether_motion exit 0, script errors 0, 5 s: tether_motion_test: PASS (10 checks)
+mine GREEN lobber_beside exit 0, script errors 0, 560 s: lobber_beside_test: PASS (43 checks)
+mine RED tom_deep_assets_wired exit 0, script errors 1, 46 s: tom_deep_assets_wired_test: PASS (50 checks)
+mine GREEN w50_story_arcs exit 0, script errors 0, 6 s: w50_story_arcs_test: PASS (909 checks)
+mine TIMEOUT lone_attack exit 124, script errors 0, 600 s: 
+mine GREEN w45_combat_feel exit 0, script errors 0, 45 s: w45_combat_feel_test: PASS (48 checks)
+mine RED world_momentum exit 1, script errors 0, 73 s: world_momentum_test: FAIL (1 of 331 checks)
 ```
