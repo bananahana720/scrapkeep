@@ -2,6 +2,7 @@ extends SceneTree
 
 # A Warden wears the hook's mark on a place high over a crowd. Who looks near that place means it: neither a small machine
 # under the crosshair nor a beaten one that serves as a hook point takes the hook. Who looks away from it gets what is there.
+# A post of the park in front of it, right under the crosshair, still gives a swing.
 # The rope goes through no machine: with one in its way the hook's own mark goes to that one. What it shows the press takes.
 # PLANT --plant-no-mark -> [near the marked place, the Warden takes the hook]
 
@@ -54,6 +55,7 @@ var _warden: Big
 var _live: Machine
 var _beaten: Machine
 var _others: Array[Machine] = []
+var _post := StaticBody3D.new()
 
 
 func _initialize() -> void:
@@ -76,13 +78,24 @@ func _run() -> void:
 	_beaten.collision_layer = Augments.GRAPPLE_HANDLE_MASK
 	_beaten.add_to_group(Augments.WORLD_ANCHOR_GROUP)
 	_beaten.add_to_group(Augments.ANCHOR_GROUP)
+	_beaten.add_to_group(Augments.BEATEN_GROUP)
 	for i in 6:
 		_others.append(_machine(Machine.new(), SMALL))
+	var mount := Node3D.new()
+	mount.set_meta("anchor_posts", 1)
+	root.add_child(mount)
+	_post.collision_layer = Augments.WORLD_MASK
+	var box := CollisionShape3D.new()
+	box.shape = BoxShape3D.new()
+	box.shape.size = Vector3(0.6, 8.0, 0.6)
+	_post.add_child(box)
+	mount.add_child(_post)
 	for hz: int in RATES:
 		Engine.physics_ticks_per_second = hz
 		await _near(hz)
 		await _away(hz)
 		await _in_the_way(hz)
+		await _post_before(hz)
 		await _rests(hz)
 		await _press(hz)
 	quit(t.verdict())
@@ -115,6 +128,7 @@ func _clear() -> void:
 		_others[i].global_position = Vector3(-14.0 - 2.0 * i if i % 2 == 0 else 14.0 + 2.0 * i, 200.0, -18.0 - 3.0 * i)
 	for body: Machine in [_live, _beaten]:
 		body.global_position = BALL + Vector3(0.0, 0.0, 60.0)
+	_post.global_position = BALL + Vector3(0.0, 0.0, 80.0)
 	_player.release_grapple()
 	_player.chain.reset()
 	_player.reset_to(BALL)
@@ -182,6 +196,24 @@ func _in_the_way(hz: int) -> void:
 	var look := (_live.global_position - BALL - EYE).normalized()
 	var got = _aim(look).get("body")
 	t.check("the rope goes through no machine: the one in its way is shown", got == _live, "%d Hz: %s" % [hz, _name(got)])
+
+
+func _post_before(hz: int) -> void:
+	for metres: float in [14.0, 45.0]:
+		_clear()
+		_post.global_position = BALL + EYE + _look(3.0, 1.0) * metres
+		await _settle()
+		var aim := _aim(_look(3.0, 1.0))
+		var swing := aim.has("hook_point") and not aim.has("body")
+		t.check("a post before the Warden under the crosshair gives a swing, one behind it does not", swing == (metres < 28.0),
+			"%d Hz, %.0f m: %s" % [hz, metres, "the post" if swing else _name(aim.get("body"))])
+	_clear()
+	_post.global_position = BALL + EYE + _look(3.0, 1.0) * 14.0
+	await _settle()
+	var most := 0
+	for step in 40:
+		most = maxi(most, _flips(func(shake: float): return _aim(_look(3.0 + step * 0.1 + shake * 0.3, 1.0)).get("body")))
+	t.check("a trembling aim at the post's edge does not jump", most <= 1, "%d Hz: %d changes at one place" % [hz, most])
 
 
 # A hand that trembles, and a machine that trembles at the edge of the rope's way: one change at most.

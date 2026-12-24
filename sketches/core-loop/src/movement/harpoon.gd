@@ -28,8 +28,8 @@ const ENEMY_HOLD_DEG := 0.5
 # nearer to its edge than to the Warden's. The one that has the hook keeps it for WARDEN_HOLD_DEG more.
 const WARDEN_LEAD_DEG := 3.0
 const WARDEN_HOLD_DEG := 1.0
-# A Warden that wears the hook's mark takes the hook from everything else, hook points too, with the aim this near to the
-# edge of the marked place. Strangers who meant it pressed with the aim up to 6 degrees beside it.
+# A Warden that wears the hook's mark takes the hook from every machine, also a beaten one that serves as a hook point, with
+# the aim this near to the edge of the marked place. Strangers who meant it pressed with the aim up to 6 degrees beside it.
 const MARKED_DEG := 7.0
 const MARKED_HOLD_DEG := 1.5
 # A machine blocks the rope to that place once it lies across it. The rope that is on its mark already stays there until the
@@ -84,6 +84,8 @@ static func target(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array
 		kit.lock_body = null
 		return handle
 	var marked := _marked_first(kit, tall, space, from, forward, ball, reach)
+	if marked.body != null and _post_before(kit, marked.body, space, from, forward, ball, reach):
+		marked.body = null
 	if marked.body != null:
 		kit.lock_body = marked.body
 		var place := _on_enemy(marked.body, ball)
@@ -235,6 +237,17 @@ static func _marked_first(kit, tall: Array, space: PhysicsDirectSpaceState3D, fr
 		else:
 			out.body = warden
 	return out
+
+
+# A hook point of the park under the crosshair, nearer than the Warden: who looks right at it wants to swing.
+static func _post_before(kit, warden: Node3D, space: PhysicsDirectSpaceState3D, from: Vector3, forward: Vector3, ball: Vector3,
+		reach: float) -> bool:
+	var last: Dictionary = kit.aim if kit.aim is Dictionary else {}
+	var post: Dictionary = _hook_points(space, from, forward, ball, reach, last.get("point") if last.has("hook_point") else null, 0.0).near
+	if post.is_empty() or not post.under or from.distance_to(post.aim.point) >= from.distance_to(warden.global_position):
+		return false
+	var body = post.aim.get("body")
+	return body == null or not body.is_in_group(Augments.BEATEN_GROUP)
 
 
 static func _machine_between(space: PhysicsDirectSpaceState3D, warden: Node3D, ball: Vector3, held: bool) -> bool:

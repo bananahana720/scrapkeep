@@ -1456,7 +1456,8 @@ func _seat_barb(kit, ball: Vector3, delta: float) -> void:
 	collar_radius = clampf(COLLAR_MIN + gap * COLLAR_PER_METRE, COLLAR_MIN, COLLAR_MAX)
 	collar_scale = motion_factor("latched_body")
 	# A held pull has a ring of its own beside the key (key_glyphs.gd). Never two rings on one thing.
-	collar.visible = not (kit.anchor_body.has_method("held_pull") and not kit.anchor_body.held_pull().is_empty())
+	collar.visible = not (is_instance_valid(kit.anchor_body) and kit.anchor_body.has_method("held_pull")
+		and not kit.anchor_body.held_pull().is_empty())
 	var mesh: ImmediateMesh = collar.mesh
 	mesh.clear_surfaces()
 	var collar_ink := collar.get_node_or_null("CollarInk") as MeshInstance3D
