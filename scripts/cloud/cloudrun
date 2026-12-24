@@ -175,15 +175,32 @@ def main():
     finish(tag, **kept)
 
 
+def status_of(run):
+    """All waiting calls on this computer share one answer, so GitHub gets one question a minute in all."""
+    folder = Path.home() / ".cache/scrapkeep-dev"
+    folder.mkdir(parents=True, exist_ok=True)
+    shared = folder / "cloud-runs.json"
+    with open(folder / "cloud-runs.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if not shared.exists() or time.time() - shared.stat().st_mtime > 60:
+            listed = json.loads(patient("gh", "api", f"repos/{REPO}/actions/runs?per_page=100"))["workflow_runs"]
+            fresh = shared.with_suffix(".new")
+            fresh.write_text(json.dumps({str(x["id"]): x["status"] for x in listed}))
+            fresh.replace(shared)
+        known = json.loads(shared.read_text())
+    if str(run) in known:
+        return known[str(run)]
+    return json.loads(patient("gh", "api", f"repos/{REPO}/actions/runs/{run}"))["status"]
+
+
 def finish(tag, run, sha, jobs, tests, out):
     end = time.time() + 6 * 3600
     while True:
-        state = json.loads(patient("gh", "api", f"repos/{REPO}/actions/runs/{run}"))
-        if state["status"] == "completed":
+        if status_of(run) == "completed":
             break
         if time.time() > end:
             stop("still not done after 6 hours", 3)
-        time.sleep(150)
+        time.sleep(60)
 
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
