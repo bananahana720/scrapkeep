@@ -181,7 +181,7 @@ const TRIM_DB := {
 	"companion_chirp_ready": -8.0, "companion_chirp_spent": -9.0,
 	"lock_tick": -22.0, "dry_tick": -25.0, "line_bite": -7.0, "anchor_clunk": -12.0, "smash_whistle": -9.0, "smash_crack": -3.0,
 	"seal_ratchet": -16.0,
-	"dock_click": -15.0, "line_zip": -10.0, "sling_kick": -5.0, "line_twang": -9.0, "line_hum": -17.0, "find_drip": -14.0, "find_radio": -12.0,
+	"dock_click": -15.0, "line_zip": -10.0, "hook_throw": -10.0, "sling_kick": -5.0, "line_twang": -9.0, "line_hum": -17.0, "find_drip": -14.0, "find_radio": -12.0,
 	"find_patch": -12.0,
 	"verb_fail_jump": -18.0, "verb_fail_fire": -18.0, "verb_fail_haul": -18.0, "verb_fail_winch": -18.0, "verb_fail_boost": -18.0,
 	"verb_fail_special": -18.0, "verb_fail_interact": -18.0,
@@ -1098,6 +1098,8 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _mix([[_noise(0.012, 3800.0, 2600.0, 260.0), 0, 0.8], [_tone(0.07, 600.0, 420.0, "square_dark", 55.0), 0, 1.0]])
 		"line_zip":
 			return zip()
+		"hook_throw":
+			return _hook_throw()
 		"sling_kick":
 			return _sling_kick()
 		"line_twang":
@@ -1701,6 +1703,17 @@ static func _sling_kick() -> PackedFloat32Array:
 
 static func zip() -> PackedFloat32Array:
 	return _mix([[_noise(0.16, 5500.0, 800.0, 16.0, 0.004), 0, 1.0], [_tone(0.14, 1700.0, 500.0, "sine", 22.0), 0, 0.35]])
+
+
+# A light hook whirls out on its line: the flick at the hand first, then air whose pitch, top and level fall as it leaves.
+static func _hook_throw() -> PackedFloat32Array:
+	var air := _noise(0.46, 3200.0, 800.0, 5.5, 0.03)
+	var turn := 0.0
+	for i in air.size():
+		turn += 22.0 * (1.0 - 0.35 * float(i) / air.size()) * Synth.INV_RATE
+		air[i] *= 0.625 - 0.375 * cos(TAU * turn)
+	return _mix([[air, 0, 1.0], [_fm(0.09, 830.0, 2.4, 1.6, 45.0, -3.0), 0, 0.28],
+		[_tone(0.32, 460.0, 200.0, "sine", 8.0), Synth.seconds(0.02), 0.14]])
 
 
 static func twang() -> PackedFloat32Array:

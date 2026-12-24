@@ -4106,7 +4106,7 @@ func wire_optional() -> void:
 	_listen_optional(events, "synergy_discovered", _on_synergy)
 	_listen_optional(events, "line_state_changed", _on_line_state)
 	_listen_optional(events, "grapple_released", _stop_hum, true)
-	_listen_optional(events, "hook_thrown_empty", func(): play("hook_thrown_empty"))
+	_listen_optional(events, "hook_thrown_empty", func(): play("hook_thrown_empty", 0.0, Harmony.ratio(_pitch_rng.randf_range(-0.7, 0.7))))
 	_listen_optional(events, "verb_failed", _on_verb_failed)
 	_listen_optional(events, "cause_armed", _on_cause_armed)
 	_listen_optional(events, "cause_fired", _on_cause_fired)
