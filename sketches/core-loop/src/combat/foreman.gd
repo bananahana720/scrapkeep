@@ -454,6 +454,15 @@ func _start_overtime(ally: Node3D) -> void:
 	overtime_started.emit(ally)
 
 
+# His whistle is no attack of the tables, and still its steam hurts whoever stands in the ring: his lamp warns of it.
+func attack_phase_now() -> String:
+	return PHASE_WINDUP if _overtime_active else super()
+
+
+func attack_progress() -> float:
+	return clampf(_overtime_t / OVERTIME_WARN, 0.0, 1.0) if _overtime_active else super()
+
+
 func _complete_overtime() -> void:
 	var tele := telegraph()
 	var ally := _overtime_ally
