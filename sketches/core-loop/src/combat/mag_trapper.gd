@@ -202,7 +202,12 @@ func _go_live() -> void:
 	var rise_z := Telegraph.ground_under(terrain, at + z) - Telegraph.ground_under(terrain, at - z)
 	var normal := Vector3(-rise_x, 2.0 * DISC_RADIUS, -rise_z).normalized()
 	var basis := Basis(Quaternion(Vector3.UP, normal)).scaled_local(Vector3(1.0, DEPLOYED_PROFILE, 1.0) * mark_size)
-	disc.global_transform = Transform3D(basis, at + basis.y * CASING_HALF_HEIGHT)
+	var lift := basis.y * CASING_HALF_HEIGHT
+	if machine != null:
+		# The machine's disc is thicker than the old one: raised by its own underside, and straight up, so it
+		# lies on the slope and stays on the pit's centre.
+		lift = Vector3.UP * (-disc.mesh.get_aabb().position.y * basis.y.length() / normal.y)
+	disc.global_transform = Transform3D(basis, at + lift)
 	_deployed_disc = disc
 	_deployed_base = disc.global_transform
 
