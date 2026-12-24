@@ -239,15 +239,16 @@ func _in_between(game) -> void:
 		await physics_frame
 		wait -= 1
 	_t.check("a card may open while the picture is clear", fall.dark == 0.0 and not flow.choice_blocked(), "riding %s, state %d, engaged %s" % [game.ctx.screen_busy.riding(), flow.state, flow.engaged()])
+	# A ride keeps cards away by itself, so the first fall has none.
+	game.player.reset_to(under, Vector3(10.0, 0.0, 0.0))
+	var held: bool = await _until_back(flow, backs)
+	_t.check("none opens while it is dark", held and backs[0] == 1 and fall.dark > 0.0 and flow.choice_blocked() and not game.ctx.screen_busy.held_back(),
+		"back %d times, dark %.2f, held back %s" % [backs[0], fall.dark, game.ctx.screen_busy.held_back()])
+	flow.retry_stage()
+	backs[0] = 0
 	game.player.reset_to(under, Vector3(10.0, 0.0, 0.0))
 	game.world.ride = RideRail.line("cable", under, under + Vector3(60.0, 0.0, 0.0), 10.0, 10.0)
-	var held := true
-	var ticks := 0
-	while backs[0] == 0 and ticks < Engine.physics_ticks_per_second:
-		await physics_frame
-		ticks += 1
-		held = held and (fall.dark <= 0.0 or flow.choice_blocked())
-	_t.check("none opens while it is dark", held and fall.dark > 0.0 and flow.choice_blocked())
+	await _until_back(flow, backs)
 	_t.check("a ride does not carry the ball on once it is back", backs[0] == 1 and game.world.ride == null, "%d, %s" % [backs[0], game.world.ride])
 	flow.retry_stage()
 	_audio.thumps = 0
@@ -273,6 +274,17 @@ func _in_between(game) -> void:
 		await physics_frame
 	_t.check("a ball on its flight out of the park is not fetched back", flow.state == Flow.LAUNCH and backs[0] == 0 and fall.dark == 0.0, "state %d, back %d times, dark %.2f" % [flow.state, backs[0], fall.dark])
 	flow.state = state
+
+
+# Waits for the ball to be back, a second at most. Gives whether every choice was blocked as long as the picture was dark.
+func _until_back(flow, backs: Array) -> bool:
+	var held := true
+	var ticks := 0
+	while backs[0] == 0 and ticks < Engine.physics_ticks_per_second:
+		await physics_frame
+		ticks += 1
+		held = held and (flow.fall.dark <= 0.0 or flow.choice_blocked())
+	return held
 
 
 func _thrown(what: String, game, at: Vector3, velocity: Vector3, seconds: float, shown: bool) -> Dictionary:
