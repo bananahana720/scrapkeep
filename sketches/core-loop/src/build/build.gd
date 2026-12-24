@@ -2097,7 +2097,7 @@ func _physics_process(delta: float) -> void:
 	_rod_budget = minf(ROD_PER_SECOND, _rod_budget + ROD_PER_SECOND * delta)
 	_shrapnel_budget = minf(SHRAPNEL_PER_SECOND, _shrapnel_budget + SHRAPNEL_PER_SECOND * delta)
 	if not horde_now or (b_tick % 3) == 0:
-		scrap.magnet_scale = sheet.magnet * effects.magnet_boost()
+		scrap.magnet_scale = sheet.magnet * Companion.vacuum_scale(ctx.run.companion) * effects.magnet_boost()
 	racks.step(ball, ctx.player.state.velocity, delta)
 	clock.cursed = ctx.run.cursed()
 	clock.advance(delta, ctx.run.run_time, ctx.flow.in_stage())
