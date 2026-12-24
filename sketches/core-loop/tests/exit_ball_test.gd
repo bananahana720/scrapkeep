@@ -53,13 +53,17 @@ const SPOTS := {
 }
 # Under the raised end of the Dam's return wall, rolling back into the park: the water shoves these round for a while.
 const UNDER_WALL := [[13.0, 16.0, -3.0], [13.0, 15.6, -3.0], [13.0, 16.4, -3.0], [13.4, 16.0, -3.0], [12.6, 16.0, -3.0]]
-# Out in front of the Flume's arches, where a ball with no card once circled the point it was steered at for 30 s without
-# rolling through, and where it had rolled in from: [metres past the arches, metres to the side]. Each from rest and
-# arriving at ROLLS_MPS from four sides.
-const LOST := [[-13.1, -24.7], [-33.0, -29.0]]
+# Out in the open park, as [metres past the arches, metres to the side], each from rest and arriving at ROLLS_MPS from four
+# sides. At the Flume: where a ball with no card once circled the point it was steered at for 30 s without rolling
+# through, and where it had rolled in from.
+# At the Dam: against the hall's outer wall, which stands between the ball and the arches, and where it came from.
+const LOST := {"dam": [[-10.0, -142.1], [-21.0, -199.0]], "flume": [[-13.1, -24.7], [-33.0, -29.0]]}
 const ROLLS_MPS := 8.0
 # The speed a player keeps to when looking for an arch.
 const SEEKS_MPS := 12.0
+# How far ahead a player sees a wall in the way, and how steep it has to be to count as one and not as a slope.
+const SEES_M := 30.0
+const WALL_UP := 0.4
 # From letting go to the next park, as in way_out_test: the ride over the Dam alone takes about ten seconds of it.
 const LEAVES_S := 20.0
 # A ball that has its card is never slower than SLOW_MPS for longer than this in one piece, even if it gets out later.
@@ -143,8 +147,8 @@ func _run() -> void:
 					for stick: String in ["forward", "letgo"] if all else ["forward"]:
 						if only in ["", stick]:
 							await _ride(park, "arch %d %.0f m/s" % [arch, mps], arch, [-BEFORE_M, 0.0], mps, stick)
-		if only == "letgo" and park == "flume":
-			for start: Array in LOST:
+		if only == {"dam": "side", "flume": "letgo"}[park]:
+			for start: Array in LOST[park]:
 				for turn: Variant in [null, 0, 90, 180, 270]:
 					if _is_mine():
 						await _from_out_there(park, start, turn)
@@ -421,13 +425,35 @@ func _finds_an_arch(shown: Array, way: Vector3) -> float:
 			return float(i) / hz
 		var rel: Vector3 = player.shown_position() - goal
 		through = rel.dot(way) < -3.0 and absf(rel.dot(side)) < 3.0 or through and rel.dot(way) < 6.0
-		# As a player does it: toward the arch's mouth, and against the ball's own drift, so it does not circle there.
+		# As a player does it: toward the arch's mouth, round a wall in between, and against the ball's own drift, so it
+		# does not circle there.
 		var to: Vector3 = goal + way * (9.0 if through else -9.0) - player.shown_position()
-		var drift: Vector3 = Vector3(to.x, 0.0, to.z).normalized() * SEEKS_MPS - player.state.velocity
+		to.y = 0.0
+		var drift: Vector3 = (to.normalized() if through else _round_walls(to)) * SEEKS_MPS - player.state.velocity
 		player.source.hold = _stick(Vector3(drift.x, 0.0, drift.z).limit_length(1.0))
 		await physics_frame
 	player.source.hold = {}
 	return -1.0
+
+
+# The way nearest to `to` on which no wall stands in sight.
+func _round_walls(to: Vector3) -> Vector3:
+	var space: PhysicsDirectSpaceState3D = game.player.active_body().get_world_3d().direct_space_state
+	var from: Vector3 = game.player.shown_position()
+	var sees: float = minf(to.length(), SEES_M)
+	for turn in 19:
+		for hand: float in [1.0, -1.0]:
+			var on: Vector3 = to.normalized().rotated(Vector3.UP, hand * turn * PI / 36.0)
+			var free := true
+			for edge: float in [-1.2, 0.0, 1.2]:
+				var beside: Vector3 = on.cross(Vector3.UP) * edge
+				var ray := PhysicsRayQueryParameters3D.create(from, from + beside + on * sees)
+				ray.exclude = [game.player.active_body().get_rid()]
+				var hit := space.intersect_ray(ray)
+				free = free and (hit.is_empty() or absf(hit.normal.y) >= WALL_UP)
+			if free:
+				return on
+	return to.normalized()
 
 
 # A ball stands there with its card, and the water brings it up its foot. Prints what holds one that stays.
