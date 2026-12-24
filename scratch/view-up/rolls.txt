@@ -1,0 +1,181 @@
+extends SceneTree
+# Level rolls over real parks with a calculated ball, glued to the ground as the reviewer counts, and one that may fly.
+# How long the picture has dark stone (over 2.5 %) and how long over a tenth and over half of the ball is cut.
+const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
+const Terrain := preload("res://src/world/terrain.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
+# x, z, speed, heading, view from +z towards +x.
+const ROLLS := {"park_crown": [[59.3, -431.5, 14, -95, -140], [-55.1, -429.4, 14, 107, 152], [-54.4, 241.5, 14, 107, 152]],
+	"park_flume": [[147.5, 401.0, 14, -126, -81]], "park_islands": [[-315.8, 134.5, 14, 41, 86]],
+	"park_pit": [[72.7, -10.1, 8, 36, -9], [-445.8, 119.6, 14, 104, 59], [-14.9, 77.3, 14, 0, 0], [-8.1, -267.6, 14, 0, 0], [14, -171, 14, 90, 0]]}
+
+class Roll extends "res://tools/support/camera_walk.gd":
+	var gravity := Tuning.new().f("gravity")
+
+	var up := 0.0
+
+	func go(row: Array, flies: bool, hz: int) -> Dictionary:
+		var out := {"stone": 0.0, "all": 0.0, "most": 0.0, "cut": 0.0, "cut_all": 0.0, "half": 0.0, "peak": 0.0, "half_all": 0.0, "much": 0.0, "bad_stone": 0.0, "bad_ball": 0.0, "swaps": 0, "for_s": 0.0}
+		var way := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(row[3]))
+		var place: Vector3 = Vector3(row[0], 0, row[1]) - way * row[2] * 0.5
+		var step := 1.0 / hz
+		_ball.at = _on_ground(place, float(floor_at.call(place.x, place.z)) + 1.0)
+		_ball.state.grounded = true
+		_ball.state.velocity = way * row[2]
+		rig.snap(Vector3.BACK.rotated(Vector3.UP, deg_to_rad(row[4])), deg_to_rad(up))
+		var falls := 0.0
+		var physics := 1.0
+		var shown := Vector3.INF
+		var stone := 0.0
+		var under := 0
+		var run := 0.0
+		var cut := 0.0
+		var half_cut := 0.0
+		for tick in int(2.2 * hz):
+			var counts := tick >= int(0.4 * hz)
+			if counts:
+				place += way * row[2] * step
+				var next := _on_ground(place, float(floor_at.call(place.x, place.z)) + 1.0)
+				falls -= gravity * step
+				if flies and _ball.at.y + falls * step > next.y:
+					next.y = _ball.at.y + falls * step
+				else:
+					falls = minf((next.y - _ball.at.y) / step, 0.0)
+				_ball.at = next
+				_ball.state.velocity = way * row[2] + (Vector3.UP * falls if flies else Vector3.ZERO)
+			physics += step * PHYSICS_HZ
+			if physics >= 1.0:
+				physics = fmod(physics, 1.0)
+				_tick_arm()
+			rig._process(step)
+			rig.frame_pod(_told, _on_cut, shown)
+			var eye := rig.cam.global_position
+			shown = eye - _ball.at
+			if not counts: continue
+			var half := tan(deg_to_rad(rig.cam.fov) * 0.5)
+			var dark := _stone(eye, half)
+			var gone := _gone(eye, half)
+			stone = stone + step if dark > 0.025 else 0.0
+			cut = cut + step if gone > 0.1 else 0.0
+			half_cut = half_cut + step if gone > 0.5 else 0.0
+			out.stone = maxf(out.stone, stone)
+			out.all += step if dark > 0.025 else 0.0
+			out.most = maxf(out.most, dark)
+			out.cut = maxf(out.cut, cut)
+			out.cut_all += step if gone > 0.1 else 0.0
+			out.half = maxf(out.half, half_cut)
+			out.for_s += step
+			out.bad_stone += step if dark > 0.25 else 0.0
+			# Over a tenth cut for 0.3 s in a row counts whole, over a quarter at once.
+			run = run + step if gone > 0.1 else 0.0
+			if gone > 0.25: out.bad_ball += step
+			elif run >= 0.3: out.bad_ball += step
+			var side := 1 if eye.y < float(floor_at.call(eye.x, eye.z)) else -1
+			out.swaps += int(under != 0 and side != under)
+			under = side
+			out.half_all += step if gone > 0.5 else 0.0
+			out.much += step if dark > 0.1 else 0.0
+			out.peak = maxf(out.peak, gone)
+		return out
+
+	func _gone(eye: Vector3, half: float) -> float:
+		var way := (_ball.at - eye).normalized()
+		var side := way.cross(Vector3.UP).normalized()
+		var up := side.cross(way)
+		var gone := 0
+		for k in 100:
+			var spot := Vector2.from_angle(TAU * 0.618034 * k) * sqrt((k + 0.5) / 100)
+			var local := rig.cam.global_basis.inverse() * (_ball.at + side * spot.x + up * spot.y - eye)
+			gone += int(local.y < local.z * half)
+		return gone / 100.0
+
+	func _stone(eye: Vector3, half: float) -> float:
+		if eye.y >= float(floor_at.call(eye.x, eye.z)):
+			return 0.0
+		var held := 0
+		for j in 12:
+			for i in 20:
+				var way := (rig.cam.global_basis * Vector3(((i + 0.5) / 10.0 - 1.0) * half * ASPECT, (1.0 - (j + 0.5) / 6.0) * half, -1.0)).normalized()
+				var inside := true
+				for m in range(1, 29):
+					if eye.y + way.y * m > float(floor_at.call(eye.x + way.x * m, eye.z + way.z * m)):
+						inside = false
+						break
+				held += int(inside)
+		return held / 240.0
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+# Slopes of 15 to 40 degrees behind or beside a ball that rolls along or down them, drawn with a fixed seed.
+func _slopes(map: String, height: Callable) -> Array:
+	var luck := RandomNumberGenerator.new()
+	luck.seed = hash(map)
+	var out := []
+	var tries := 0
+	while out.size() < 260 and tries < 60000:
+		tries += 1
+		var x := snappedf(luck.randf_range(-600, 600), 0.1)
+		var z := snappedf(luck.randf_range(-600, 600), 0.1)
+		var here := float(height.call(x, z))
+		if not is_finite(here) or here < -300: continue
+		var climb := Vector2(float(height.call(x + 2, z)) - float(height.call(x - 2, z)), float(height.call(x, z + 2)) - float(height.call(x, z - 2))) / 4.0
+		if climb.length() < 0.27 or climb.length() > 0.84: continue
+		var way := Vector2(sin(deg_to_rad(0)), 1).rotated(luck.randf_range(0, TAU))
+		var flat := true
+		var last := here
+		for k in range(-7, 26):
+			var next := float(height.call(x + way.x * k, z + way.y * k))
+			if k > -7 and absf(next - last) > 1.2 or not is_finite(next): flat = false
+			last = next
+		if not flat: continue
+		var turn := rad_to_deg(atan2(way.x, way.y))
+		out.append([x, z, [8, 14, 14, 20][out.size() % 4], snappedf(turn, 1), snappedf(turn + [0, 45, -45, 90, -90][luck.randi() % 5], 1)])
+	return out
+
+var only := ""
+var wide := false
+var told: Array = []
+var up := 0.0
+
+func _run() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--rolls="):
+			for one in arg.trim_prefix("--rolls=").split(","): told.append(Array(one.split(":")).map(func(s: String) -> float: return float(s)))
+		if arg.begins_with("--up="): up = float(arg.trim_prefix("--up="))
+		if arg.begins_with("--park="): only = arg.trim_prefix("--park=")
+		if arg.begins_with("--wide="):
+			wide = true
+			only = arg.trim_prefix("--wide=")
+	ParkTerrain.draw_regions = false
+	var world := Node3D.new()
+	root.add_child(world)
+	for row: Dictionary in ParkDefs.DEFS:
+		if only != "" and row.map != "park_" + only or only == "" and not ROLLS.has(row.map): continue
+		var land := ParkTerrain.new()
+		root.add_child(land)
+		land.start(row.map, Terrain.map_named(row.map, row.stage), false)
+		await physics_frame
+		await physics_frame
+		var height := func(x: float, z: float) -> float: return Terrain.grid_height(land.heights, x, z, land.holes, land.under)
+		var rolls: Array = ROLLS.get(row.map, []).duplicate()
+		if wide: rolls = _slopes(row.map, height)
+		if not told.is_empty(): rolls = told
+		var sums := {"stone": 0.0, "cut": 0.0, "half": 0.0, "halves": 0.0, "bad": 0.0, "bad_stone": 0.0, "bad_ball": 0.0, "swaps": 0, "for_s": 0.0}
+		for roll: Array in rolls:
+			for flies: bool in ([true] if wide or not told.is_empty() else [false, true]):
+				var walk := Roll.new(world, height)
+				walk.up = up
+				var got := walk.go(roll, flies, 60)
+				walk.rig.free()
+				sums.stone += got.all
+				sums.cut += got.cut_all
+				sums.halves += got.half_all
+				sums.bad += got.much
+				for key: String in ["bad_stone", "bad_ball", "swaps", "for_s"]: sums[key] += got[key]
+				sums.half = maxf(sums.half, got.half)
+				if not wide or got.stone > 0.1 or got.cut > 0.3 or got.half > 0 or got.bad_stone > 0 or got.bad_ball > 0: print("GLUE %s %s %s: stone %.2f (all %.2f, most %.0f%%) | cut %.2f (all %.2f, most %.0f%%, over half %.2f) bad %.2f %.2f swaps %d" % [row.map.trim_prefix("park_"), roll, "flies" if flies else "glued", got.stone, got.all, got.most * 100, got.cut, got.cut_all, got.peak * 100, got.half, got.bad_stone, got.bad_ball, got.swaps])
+		print("SUM %s: %d rolls, stone %.2f, cut %.2f, over half %.2f (longest %.2f), stone over a tenth %.2f, BAD stone %.2f, BAD ball %.2f, swaps %d in %.1f s" % [row.map, rolls.size(), sums.stone, sums.cut, sums.halves, sums.half, sums.bad, sums.bad_stone, sums.bad_ball, sums.swaps, sums.for_s])
+		land.free()
+	quit()
