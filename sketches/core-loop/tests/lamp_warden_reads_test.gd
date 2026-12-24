@@ -11,6 +11,7 @@ extends SceneTree
 # PLANT --plant-no-curtain -> [strips hang in the dark mouth]
 # PLANT --plant-goes -> [12.0 s after the last blow he still lies there]
 # PLANT --plant-stuck -> [and four seconds after it they may come]
+# PLANT --plant-solid -> [and gave it no push]
 # PLANT --plant-sinks -> [on the floor, neither over it nor sunk in it]
 # Evidence limit: the blows are struck by the test and the ball is placed. How it looks is for the drawn run
 # (scripts/caisson-moments.mjs reads).
@@ -189,10 +190,24 @@ func _lies(hz: int) -> void:
 		_strike()
 		await _pass(0.3)
 		_warden.open_guard(3.0)
-	_strike()
+	# The ball lies just where he comes down.
+	var spot: Vector3 = rig.resting_place(_box(body).get_center())
+	_at_rest(_over(spot))
 	await _pass(0.1)
-	t.check("from the last blow on the cards wait", rig.falling())
-	await _pass(1.1)
+	_strike()
+	if T.plant_active("--plant-solid"):
+		_wall(body)
+	var worst := 0.0
+	var before: Vector3 = _game.player.body().linear_velocity
+	for i in roundi(1.2 * hz):
+		await _pass(1.0 / hz)
+		var now: Vector3 = _game.player.body().linear_velocity
+		worst = maxf(worst, ((now - before) * Vector3(1, 0, 1)).length())
+		before = now
+		if i == roundi(0.1 * hz):
+			t.check("from the last blow on the cards wait", rig.falling())
+	t.check("he came down where the ball lies", _box(body).grow(1.0).has_point(_game.player.shown_position()))
+	t.check("and gave it no push", worst < 1.0, "%.2f m/s in one tick" % worst)
 	for at_s: float in [1.2, 5.0, LIES_WATCHED_S]:
 		if at_s > 1.2:
 			await _pass(at_s - (1.2 if at_s == 5.0 else 5.0))
@@ -207,6 +222,7 @@ func _lies(hz: int) -> void:
 		t.check("%.1f s: on the floor, neither over it nor sunk in it" % at_s, absf(box.position.y - floor_y) < 1.2,
 			"%.2f m over it, %.1f m high" % [box.position.y - floor_y, box.size.y])
 		t.check("%.1f s: beside the plate" % at_s, off.length() > 16.0 and off.length() < 25.0, "%.1f m from its middle" % off.length())
+	await _ways_out(body)
 
 
 # A fight begun anew holds nothing back either, however far the last fall had come.
@@ -216,6 +232,34 @@ func _anew() -> void:
 	t.check("a fall begins with the last piece", rig.falling())
 	rig.drain(4)
 	t.check("a fight begun anew holds no card back", not rig.falling())
+
+
+# From his middle the ball rolls out on every side, also between him and the wall of the bowl.
+func _ways_out(body: Node3D) -> void:
+	var middle := _box(body).get_center()
+	var slowest := 0.0
+	for k in 8:
+		var out := Vector3.BACK.rotated(Vector3.UP, TAU * k / 8.0)
+		var from := Vector3(middle.x, maxf(_game.ctx.terrain.height(middle.x, middle.z), _fight.rig.surface) + 1.3, middle.z)
+		_game.player.reset_to(from, out * 10.0)
+		var took := 0.0
+		while took < 3.0 and _box(body).grow(1.0).has_point(_game.player.shown_position()):
+			await _pass(0.05)
+			took += 0.05
+		slowest = maxf(slowest, took)
+	t.check("the ball gets out from him on every side within three seconds", slowest < 3.0, "%.2f s" % slowest)
+
+
+# The planted fault: a wreck that is solid.
+func _wall(body: Node3D) -> void:
+	var solid := AnimatableBody3D.new()
+	solid.sync_to_physics = false
+	solid.collision_layer = 1
+	var shape := CollisionShape3D.new()
+	shape.shape = SphereShape3D.new()
+	shape.shape.radius = 5.0
+	solid.add_child(shape)
+	body.add_child(solid)
 
 
 func _box(body: Node3D) -> AABB:
