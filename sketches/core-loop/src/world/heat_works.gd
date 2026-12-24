@@ -261,7 +261,8 @@ func door(at: Vector2) -> Dictionary:
 		var sill: Vector3 = r.frame * Vector3(0.0, r.size.y * -0.5 + Tuning.RADIUS, r.size.z * 0.5)
 		if rows.any(func(gate: Dictionary) -> bool: return gate.kind == "gate" and not gate.open and _inside(gate, sill, Tuning.RADIUS)):
 			return {}
-		return {"way": Vector2(r.frame.basis.z.x, r.frame.basis.z.z).normalized(), "wall_m": r.size.z * 0.5}
+		return {"way": Vector2(r.frame.basis.z.x, r.frame.basis.z.z).normalized(), "wall_m": r.size.z * 0.5,
+			"half_m": sin(PI * DOOR_SIDES / BOTTLE_SIDES) * r.size.z * 0.5}
 	return {}
 
 

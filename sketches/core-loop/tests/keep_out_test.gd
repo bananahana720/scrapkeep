@@ -5,7 +5,8 @@ extends SceneTree
 # PLANT --plant-all -> [90 Hz: a Warden and a boss's pieces go where they like]
 # PLANT --plant-follows -> [the packs of the Kilns stay out of the foot of a bottle, with the ball in it]
 # PLANT --plant-safe -> [machines outside reach whoever stays in there]
-# PLANT --plant-no-door -> [90 Hz: from every side they find the door once it is open]
+# PLANT --plant-no-door -> [90 Hz: from behind they find the door once it is open]
+# PLANT --plant-crowd -> [90 Hz: two are in and the others wait beside the door]
 # PLANT --plant-lost -> [behind the wall they come round and in at the door, and strike]
 
 # Round places packs stay out of (world/keep_out.gd), first with stand-ins, then with real machines after a ball in a kiln.
@@ -13,6 +14,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const KeepOut := preload("res://src/world/keep_out.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 const PLACE := {"id": "a", "at": Vector2(10, 0), "radius_m": 13.0, "y": [-2.0, 12.0]}
 const MIDDLE := Vector3(10, 0, 0)
@@ -24,6 +26,9 @@ const IN_AND_AT_THEM_S := 20.0
 const WALL_M := 11.0
 const DOOR_HALF := PI / 10.0
 var t := T.new("keep_out_test")
+# While the ball is held: the most machines inside the wall at once, and the narrowest that its way out has been.
+var _most_in := 0
+var _least_free := INF
 
 
 class Unit:
@@ -40,6 +45,10 @@ class Runner:
 	func rally_to(spot: Vector3, _seconds: float) -> bool:
 		told = spot
 		return true
+
+	func move_and_collide(step: Vector3) -> KinematicCollision3D:
+		global_position += step
+		return null
 
 	func run(step: float, way: Vector2) -> void:
 		var middle := Vector2(MIDDLE.x, MIDDLE.z)
@@ -164,11 +173,13 @@ func _door(rate: int) -> void:
 	root.add_child(keeper)
 	keeper.set_physics_process(false)
 	keeper.setup([PLACE], hand, Callable() if T.plant_active("--plant-no-door") else func(_at: Vector2) -> Dictionary: return {"way": way, "wall_m": WALL_M})
+	if T.plant_active("--plant-crowd"):
+		keeper.most_in = 12
 	var runners: Array[Runner] = []
 	for i in 12:
 		var runner := Runner.new()
 		root.add_child(runner)
-		runner.global_position = MIDDLE + Vector3(sin(TAU * i / 12.0), 0.0, cos(TAU * i / 12.0)) * 24.0
+		runner.global_position = MIDDLE + Vector3(0, 0, 24).rotated(Vector3.UP, PI * (i - 5.5) / 10.0)
 		runner.add_to_group("enemy")
 		runners.append(runner)
 	var post := Runner.new()
@@ -187,8 +198,12 @@ func _door(rate: int) -> void:
 	var told: bool = post.told.is_finite()
 	step.call(8.0)
 	var led := runners.filter(func(runner: Runner) -> bool: return off.call(runner) < WALL_M - 2.0).size()
+	var beside := runners.filter(func(runner: Runner) -> bool:
+		var from := Vector2(runner.global_position.x - MIDDLE.x, runner.global_position.z - MIDDLE.z)
+		return from.length() > WALL_M and from.length() < WALL_M + 3.0 and absf(from.angle_to(way)) > DOOR_HALF * 1.8).size()
 	t.check("%d Hz: nobody is led in while it is closed" % rate, shut and not told)
-	t.check("%d Hz: from every side they find the door once it is open" % rate, led == runners.size(), "%d of %d" % [led, runners.size()])
+	t.check("%d Hz: from behind they find the door once it is open" % rate, led >= 2, "%d in" % led)
+	t.check("%d Hz: two are in and the others wait beside the door" % rate, led == 2 and beside == runners.size() - 2, "%d in, %d beside" % [led, beside])
 	t.check("%d Hz: what stands on its post stays there" % rate, not post.told.is_finite())
 	# Out of the door again, nobody is sent into an empty place.
 	hand.at = Vector3(10, 0, 60)
@@ -260,6 +275,8 @@ func _in_at_the_door(game: Game, foot: Vector3, keeper: KeepOut) -> void:
 	while not keeper.open("second bottle"):
 		before = minf(before, await _stand(game, foot, pack, 0.5))
 	struck[0] = 0
+	_most_in = 0
+	_least_free = INF
 	var after := INF
 	var waited := 0.0
 	while waited < IN_AND_AT_THEM_S and struck[0] == 0:
@@ -267,6 +284,9 @@ func _in_at_the_door(game: Game, foot: Vector3, keeper: KeepOut) -> void:
 		waited += 0.5
 	t.check("they wait outside until it opens", before > WALL_M + 0.5, "%.1f m" % before)
 	t.check("behind the wall they come round and in at the door, and strike", after < WALL_M and struck[0] > 0, "%.1f m, %.1f s" % [after, waited])
+	await _stand(game, foot, pack, 5.0)
+	t.check("never more than two are in", _most_in <= 2, "%d" % _most_in)
+	t.check("the ball always has a way out one and a half times as wide as it is", _least_free > Tuning.RADIUS * 3.0, "%.1f m" % _least_free)
 	game.events.player_blow.disconnect(count)
 	game.events.near_miss.disconnect(count)
 	for unit in pack:
@@ -284,7 +304,28 @@ func _stand(game: Game, foot: Vector3, pack: Array[Node3D], seconds: float) -> f
 		if i % Engine.physics_ticks_per_second == 0:
 			game.run.advance(1.0)
 		await physics_frame
+		_look(foot)
 		for unit in pack:
 			if is_instance_valid(unit):
 				nearest = minf(nearest, Vector2(unit.global_position.x - foot.x, unit.global_position.z - foot.z).length())
 	return nearest
+
+
+# The door of this bottle looks along -z. A way out is a straight line from the ball through the door and five metres on.
+func _look(foot: Vector3) -> void:
+	var spots: Array[Vector3] = []
+	for unit: Node3D in get_nodes_in_group("enemy"):
+		var off := Vector3(unit.global_position.x - foot.x, 0.0, unit.global_position.z - foot.z)
+		if off.length() < WALL_M + 8.0 and absf(unit.global_position.y - foot.y) < 8.0:
+			spots.append(Vector3(off.x, float(unit.get("radius")), off.z))
+	_most_in = maxi(_most_in, spots.filter(func(spot: Vector3) -> bool: return Vector2(spot.x, spot.z).length() < WALL_M).size())
+	var widest := 0.0
+	var half := WALL_M * sin(DOOR_HALF)
+	for k in range(-8, 9):
+		var end := Vector2(half * k / 8.0, -WALL_M) * (WALL_M + 5.0) / WALL_M
+		var room := half - absf(half * k / 8.0)
+		for spot in spots:
+			var at := Vector2(spot.x, spot.z)
+			room = minf(room, at.distance_to(Geometry2D.get_closest_point_to_segment(at, Vector2.ZERO, end)) - spot.y)
+		widest = maxf(widest, room * 2.0)
+	_least_free = minf(_least_free, widest)
