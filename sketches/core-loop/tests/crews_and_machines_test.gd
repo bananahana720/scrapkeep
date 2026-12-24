@@ -121,6 +121,8 @@ func _check_cart() -> void:
 	var cart: CartBody = host.carts[0]
 	var ball: PhysicsBody3D = _game.player.body()
 	_t.check("neither the ball nor a line nor the lens meets it", cart.collision_mask == 0 and cart.collision_layer & (ball.collision_mask | ball.collision_layer | 1 | 8 | (1 << 12)) == 0, str(cart.collision_layer))
+	# The ball is at the beacon here, and a crew that minds the fight stops by itself: this is about the cart at work.
+	crew.row.watch.near_m = 0.0
 	if T.plant_active("--plant-ghost-cart"):
 		cart.set_collision_layer_value(CartBody.LAYER, false)
 	await _meet("a machine that flies at it from the side", func() -> Vector3: return crew.cart_at + crew.cart_way.cross(Vector3.UP) * 6.0, 26.0)
