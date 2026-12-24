@@ -81,6 +81,9 @@ class FakeState extends PhysicsDirectBodyState3DExtension:
 	func _get_contact_collider_object(index: int) -> Object:
 		return listed[index]
 
+	func _get_contact_collider_shape(_index: int) -> int:
+		return 0
+
 	func _get_transform() -> Transform3D:
 		return Transform3D(Basis.IDENTITY, origin)
 
