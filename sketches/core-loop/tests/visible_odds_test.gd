@@ -147,6 +147,8 @@ func _frequencies() -> void:
 	var class_id: String = _game.ctx.run.class_id()
 	var tables := _tables()
 	var seed_at := 9000
+	# A roll reads the table's rarities, never the source's name, so sources with one table share its draws.
+	var rolls := {}
 	for name in tables:
 		var rarities: Array = tables[name]
 		var odds: Array = ItemGen.odds(rarities)
@@ -159,13 +161,9 @@ func _frequencies() -> void:
 			picked[r] = int(picked.get(r, 0)) + 1
 		_check_frequencies("%s pick" % name, picked, odds)
 		# The same table through the door every source uses, one slot at a time and nothing held.
-		var rolled := {}
-		for i in DRAWS:
-			var ids: Array = Parts.roll(rng, rarities, class_id, [], 1)
-			if ids.is_empty():
-				continue
-			var r := _rarity_of_id(String(ids[0]))
-			rolled[r] = int(rolled.get(r, 0)) + 1
+		if not rolls.has(rarities):
+			rolls[rarities] = _rolled(rng, rarities, class_id)
+		var rolled: Dictionary = rolls[rarities]
 		# What Parts.roll can deliver: the table's rarities that hold a part for this class. A rarity
 		# with no part is not shown; a table with none shows nothing and rolls nothing.
 		var live := _avail(rarities)
@@ -175,6 +173,17 @@ func _frequencies() -> void:
 			_t.eq("%s: an empty table rolls nothing" % name, rolled.size(), 0)
 		else:
 			_check_frequencies("%s roll" % name, rolled, shown)
+
+
+func _rolled(rng: RandomNumberGenerator, rarities: Array, class_id: String) -> Dictionary:
+	var rolled := {}
+	for i in DRAWS:
+		var ids: Array = Parts.roll(rng, rarities, class_id, [], 1)
+		if ids.is_empty():
+			continue
+		var r := _rarity_of_id(String(ids[0]))
+		rolled[r] = int(rolled.get(r, 0)) + 1
+	return rolled
 
 
 func _rarity_of_id(part_id: String) -> String:
