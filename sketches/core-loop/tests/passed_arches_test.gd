@@ -10,14 +10,15 @@ extends SceneTree
 # from where it is, and the arch has to take it: "steered out". Anything else is red.
 # A ball that flies past the arches without touching the deck behind them is thrown back too, and is out before the net has
 # thrown it a third time. One that stands behind the arches gets out, whichever way it is pushed, and one that is wedged after it has its card
-# leaves with the park all the same. The net lets a ball fall to just over the ground under the sky, a little deeper or less
-# deep with each fall, and a ball that touches that ground has its card too.
+# leaves with the park all the same. The card comes as the ball touches the net, from whatever height it falls, and the ball
+# is not seen sinking through the ropes. One that the net throws back may touch the ground deep under it: that is no rolling.
 # Alone it rides a few balls at 90 Hz. All of them: --all --rate=60|90|120 [--park=islands|crown] [--only=past|deep|behind]
 # One share of them, so that several machines can divide them: --share=1/4 to --share=4/4. ROWS says how many it rode.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
+const PassedArches := preload("res://src/core/passed_arches.gd")
 const T := preload("res://tests/support/t.gd")
 
 # "off" is a place over the sky beside the deck, as [metres on from the arches' line, metres to the side].
@@ -33,6 +34,8 @@ const BESIDE_M := 34.0
 const FLIES_M := 40.0
 const THROWS_MOST := 2
 const DEEPER_M := 1.2
+# A ball has its card within so many ticks of touching the net, and sinks no further after it.
+const TOUCH_TICKS := 3.0
 const STILL_MPS := 0.5
 const STILL_S := 3.0
 const RIDE_S := 40.0
@@ -62,6 +65,7 @@ var words := {}
 var share: Array = [1, 1]
 var rows := 0
 var rode := 0
+var net_y := 0.0
 var card_mps := 0.0
 var card_y := 0.0
 var card_at := Vector3.INF
@@ -245,6 +249,7 @@ func _won(park: String) -> bool:
 	game.flow.enter_stage(PARKS[park].stage, Vector3.ZERO, false)
 	for i in 3:
 		await physics_frame
+	net_y = game.ctx.terrain.map().air()["net_y"]
 	game.flow.unseal()
 	for i in 10 * hz:
 		if not game.build.gates.offers.is_empty():
@@ -273,12 +278,15 @@ func _ride(park: String, aside: float, mps: float, stick: String) -> void:
 	var out_s := 0.0
 	var still_s := 0.0
 	var before_mps := 0.0
+	var fall_mps := 0.0
+	var low := INF
 	var word := ""
 	var ticks := 0
 	while word == "" and ticks < RIDE_S * hz:
 		player.source.hold = _stick(pushes) if pushes != Vector3.ZERO else {}
 		if cards.is_empty():
 			before_mps = player.planar_velocity().length()
+			fall_mps = maxf(-player.state.velocity.y, 0.0)
 		await physics_frame
 		ticks += 1
 		var now := float(ticks) / hz
@@ -287,6 +295,7 @@ func _ride(park: String, aside: float, mps: float, stick: String) -> void:
 			out_s = now
 			break
 		if not cards.is_empty():
+			low = minf(low, player.ball_position().y)
 			continue
 		if _rolls(shown[0].at.y):
 			rolled = player.ball_position()
@@ -315,7 +324,15 @@ func _ride(park: String, aside: float, mps: float, stick: String) -> void:
 		for offer: Dictionary in shown:
 			if absf((offer.at - rolled).dot(side)) < absf((near.at - rolled).dot(side)):
 				near = offer
+		_at_the_touch(label, fall_mps, low)
 		t.check(label + " gets the card of the nearest arch", cards[0] == near.part_id, "%s, wanted %s" % [cards[0], near.part_id])
+
+
+# Whether the card came as the ball touched the net, falling at `fall_mps`, and `low` is no deeper than that.
+func _at_the_touch(label: String, fall_mps: float, low: float) -> void:
+	var least := net_y - fall_mps * TOUCH_TICKS / hz
+	t.check(label + " has its card at the net's touch", card_y <= net_y and card_y > least and low > least,
+		"card %.2f m, lowest %.2f m under the net, falling at %.0f m/s" % [net_y - card_y, net_y - low, fall_mps])
 
 
 # Past the arches high in the air. "onward" is the stick held along the way out, "forward" the one held away from the lens,
@@ -497,14 +514,29 @@ func _falls_deep(park: String, falls: int) -> void:
 		var from: Vector3 = offers[0].at + way * 70.0
 		game.player.reset_to(from + Vector3.UP * DEEPER_M * i / falls, way * 12.0)
 		var low := INF
+		var fall_mps := 0.0
 		for k in 15 * hz:
 			if throws > 0 or not cards.is_empty():
 				break
+			fall_mps = maxf(-game.player.state.velocity.y, 0.0)
+			await physics_frame
+			low = minf(low, game.player.ball_position().y)
+		for k in hz / 4:
 			await physics_frame
 			low = minf(low, game.player.ball_position().y)
 		lowest = minf(lowest, low)
+		_at_the_touch("%s %d Hz fall %d of %d" % [park, hz, i + 1, falls], fall_mps, low)
 		t.check("%s %d Hz fall %d of %d into the net ends with a card" % [park, hz, i + 1, falls], cards.size() == 1 and throws == 0, "%s, %d throws, lowest %.2f m" % [cards, throws, low])
 	print("PASSED %s %d Hz %d falls into the net, the lowest to %.2f m" % [park, hz, falls, lowest])
+	# A ball that sailed off the deck, falls into the net and touches the ground under it has still not rolled.
+	var passed := PassedArches.new()
+	var under: Vector3 = offers[0].at + _way(offers[0]) * 70.0 + Vector3.DOWN * 50.0
+	var gives: Array[int] = []
+	for catch in 2:
+		passed.note(PassedArches.NET_CATCH)
+		for tick: Array in [[Vector3.DOWN * 40.0, false], [Vector3.DOWN * 20.0, true], [Vector3.ZERO, true], [Vector3.UP * 50.0, false]]:
+			gives.append(passed.step(under, tick[0], tick[1], false, offers))
+	t.check("%s %d Hz the ground under the net is no deck" % [park, hz], gives.max() == -1, str(gives))
 
 
 # A ball that stands behind the arches. It came there while they stood, or it `lay` there when they rose.
