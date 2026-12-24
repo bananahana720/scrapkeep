@@ -153,7 +153,7 @@ func _measure_park(stage: int, map_id: String) -> Dictionary:
 				"line_coord": spot["line_coord"],
 				"seg": spot["seg"],
 				"x": spot["pos"].x,
-				"z": spot["pos"].z,
+				"z": spot["pos"].y,
 				"speed": speed,
 				"slope_deg": spot["slope_deg"],
 				"edge_a_y": spot["edge_a_y"],
@@ -183,7 +183,7 @@ func _measure_park(stage: int, map_id: String) -> Dictionary:
 			}
 			rows.append(row)
 			print("SEAM park=%s hz=%d %s=%.0f seg=%d (%.0f,%.0f) v=%.0f hop=%.4f(ctrl %.4f) air=%.4f(ctrl %.4f) loss=%.2f%%(ctrl %.2f%%) side=%.3f(ctrl %.3f) dvy=%.2f(ctrl %.2f) edge=(%.4f,%.4f diff=%.4f) drawn=%.4f %s %s" % [
-				map_id, _hz, spot["axis"], spot["line_coord"], spot["seg"], spot["pos"].x, spot["pos"].z, speed,
+				map_id, _hz, spot["axis"], spot["line_coord"], spot["seg"], spot["pos"].x, spot["pos"].y, speed,
 				line_r["hop_m"], ctrl_r["hop_m"], line_r["air_s"], ctrl_r["air_s"],
 				line_r["loss_pct"], ctrl_r["loss_pct"], line_r["side_kick_mps"], ctrl_r["side_kick_mps"],
 				line_r["max_dvy"], ctrl_r["max_dvy"],
