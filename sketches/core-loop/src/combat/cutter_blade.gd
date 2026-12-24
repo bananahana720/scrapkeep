@@ -33,6 +33,9 @@ const SEAM_JUMP := 3.0
 # The light leaves the ball at its crown and meets the cut where the cut ends: from the axle it would hide behind the ball.
 const CROWN := Vector3.UP * 0.9
 const CROWN_GAP := 0.6
+# The blade runs out to a point over its last metres.
+const POINT := 5.0
+const POINT_WIDTH := 0.15
 const NEAR_STEP := 1.0
 const NEAR_REACH := 16.0
 const FAR_STEP := 6.0
@@ -170,7 +173,9 @@ func _meet(cut: Dictionary) -> void:
 			_throw(end["to"], end["normal"], 1, false, true)
 			_throw(end["to"], end["normal"], 2)
 		elif end.has("ground"):
-			_throw(end["ground"], Vector3.UP, 1, int(cut["met"]) % 2 == 0, true)
+			# Back towards the ball: nothing flies past what the cut reaches.
+			var back: Vector3 = (cut["from"] - end["ground"]) * Vector3(1.0, 0.0, 1.0)
+			_throw(end["ground"], back.normalized() * 1.5 + Vector3.UP, 1, int(cut["met"]) % 2 == 0, true)
 		cut["met"] = int(cut["met"]) + 1
 
 
@@ -199,7 +204,10 @@ func _draw_seam(seam: Dictionary) -> void:
 			continue
 		if absf(a.y - b.y) > SEAM_JUMP:
 			continue
-		_ribbon(_lifted(a), _lifted(b), (GASH_WIDTH if seam.has("on") else _seam_width(b.distance_to(seam["from"]))) * (0.35 + 0.65 * hot), hot, cold)
+		if seam.has("on"):
+			_ribbon(_lifted(a), _lifted(b), GASH_WIDTH * (0.35 + 0.65 * hot), hot, cold)
+		else:
+			_ground_line(a, b, _seam_width(b.distance_to(seam["from"])) * (0.35 + 0.65 * hot), hot, cold)
 
 
 static func _seam_width(distance: float) -> float:
@@ -239,7 +247,7 @@ func _draw_sweep(cut: Dictionary) -> void:
 		if absf(from.distance_to(at_a) - from.distance_to(at_b)) > SEAM_JUMP:
 			continue
 		var hot := _uneven(cold, i)
-		_ribbon(_lifted(at_a), _lifted(at_b), (_seam_width(from.distance_to(at_b)) if met else RIM_WIDTH) * (0.35 + 0.65 * hot), (1.0 if met else RIM_ALPHA) * hot, cold)
+		_ground_line(at_a, at_b, (_seam_width(from.distance_to(at_b)) if met else RIM_WIDTH) * (0.35 + 0.65 * hot), (1.0 if met else RIM_ALPHA) * hot, cold)
 
 
 static func _end(ends: Array, index: float) -> Vector3:
@@ -254,8 +262,13 @@ func _blade(from: Vector3, to: Vector3, width: float, alpha: float, cold: float)
 	var at := _start(from, way)
 	while at < length:
 		var next := minf(length, at + (NEAR_STEP if at < NEAR_REACH else FAR_STEP))
-		_ribbon(from + way * at, from + way * next, minf(width, WIDEST), alpha, cold)
+		var wide := minf(width, WIDEST)
+		_ribbon(from + way * at, from + way * next, wide * _pointed(length - at), alpha, cold, wide * _pointed(length - next))
 		at = next
+
+
+static func _pointed(left: float) -> float:
+	return lerpf(POINT_WIDTH, 1.0, clampf(left / POINT, 0.0, 1.0))
 
 
 func _start(from: Vector3, way: Vector3) -> float:

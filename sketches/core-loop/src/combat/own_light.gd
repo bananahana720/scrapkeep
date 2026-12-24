@@ -9,6 +9,7 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Indicator := preload("res://src/movement/indicator.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Palette := preload("res://src/core/palette.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
 
 const PRIORITY := 0
 # Over 1.5 the world's glow picks it up.
@@ -29,6 +30,8 @@ const EARTH_WIDTH := 0.2
 # The ball with its gear on: nothing nearer to the lens crosses it.
 const BALL_HULL := 1.35
 const FAINT := 0.01
+# Light on the ground ends this far before a danger mark.
+const MARK_GAP := 0.3
 
 # The committed shapes that are being shown, by layer, as they were given to the hit test.
 var shapes := {}
@@ -43,6 +46,7 @@ var _mesh := ImmediateMesh.new()
 var _material: StandardMaterial3D
 var _vertices := PackedVector3Array()
 var _colors := PackedColorArray()
+var _marks: Array = []
 var _lens: Camera3D
 var _eye := Vector3.ZERO
 var _way := Vector3.FORWARD
@@ -172,6 +176,7 @@ static func _fallen(spark: Dictionary, t: float) -> Vector3:
 
 
 func _look() -> void:
+	_marks = get_tree().get_nodes_in_group(Threat.GROUP).filter(func(mark): return mark.has_method("descriptor")).map(func(mark): return mark.descriptor())
 	_lens = get_viewport().get_camera_3d()
 	_ball_deep = 0.0
 	if _lens == null:
@@ -219,11 +224,32 @@ static func _uneven(cold: float, index: int) -> float:
 	return pow(1.0 - cold, 1.0 + 2.5 * absf(sin(index * 2.4)))
 
 
-# A line that faces the lens: white in the middle, gold and gone at its edges.
-func _ribbon(a: Vector3, b: Vector3, width: float, alpha: float, cold: float) -> void:
+# A line on the ground: none of it lies in a danger mark, the glow would wash the mark out.
+func _ground_line(a: Vector3, b: Vector3, width: float, alpha: float, cold: float) -> void:
+	if not _marks.any(func(mark): return _in_mark(mark, a) or _in_mark(mark, b)):
+		_ribbon(_lifted(a), _lifted(b), width, alpha, cold)
+
+
+static func _in_mark(mark: Dictionary, at: Vector3) -> bool:
+	if mark.get("aerial", false):
+		return false
+	var centre: Vector3 = mark["centre"]
+	var off := Vector3(at.x - centre.x, 0.0, at.z - centre.z)
+	if mark["form"] == "lane":
+		var dir: Vector3 = mark["dir"]
+		var along := off.dot(dir)
+		return along > -float(mark["back"]) - MARK_GAP and along < float(mark["length"]) + MARK_GAP and (off - dir * along).length() < float(mark["half_width"]) + MARK_GAP
+	var out := off.length()
+	if out > float(mark["r_out"]) + MARK_GAP or out < float(mark["r_in"]) - MARK_GAP:
+		return false
+	return float(mark["a1"]) - float(mark["a0"]) >= TAU - 0.01 or fposmod(atan2(off.z, off.x) - float(mark["a0"]), TAU) <= float(mark["a1"]) - float(mark["a0"])
+
+
+# A line that faces the lens: white in the middle, gold and gone at its edges. `tip` is its width at `b`, when it tapers.
+func _ribbon(a: Vector3, b: Vector3, width: float, alpha: float, cold: float, tip := -1.0) -> void:
 	if alpha <= FAINT:
 		return
-	var sides := _facing(a, b, width)
+	var sides := _facing(a, b, width, tip)
 	if sides.is_empty():
 		return
 	var core := _shade(alpha, cold)
@@ -244,11 +270,11 @@ func _strip(a: Vector3, b: Vector3, width: float, color: Color) -> void:
 
 
 # Half the width at both ends of a line, across it as the lens sees it. Empty where it may not be drawn.
-func _facing(a: Vector3, b: Vector3, width: float) -> PackedVector3Array:
+func _facing(a: Vector3, b: Vector3, width: float, tip := -1.0) -> PackedVector3Array:
 	if a.is_equal_approx(b):
 		return PackedVector3Array()
 	var half_a := width * 0.5
-	var half_b := half_a
+	var half_b := half_a if tip < 0.0 else tip * 0.5
 	var side := (b - a).cross(_eye - a if _lens != null else Vector3.UP).normalized()
 	if _lens != null:
 		if not _line_clear(a, b, half_a):

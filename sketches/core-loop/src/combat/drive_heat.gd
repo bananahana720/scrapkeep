@@ -29,6 +29,7 @@ const RING_OUT := 0.25
 const RING_WIDTH := 0.42
 # Ground that steps more than this between two points is broken there, not bridged.
 const GROUND_JUMP := 3.0
+const ROUGH := 0.25
 const LOW := Vector3.UP * 0.12
 
 var _ride := {}
@@ -151,19 +152,21 @@ func _draw_press(ball: Vector3) -> void:
 		var last := Vector3.ZERO
 		for k in 6:
 			var share := k / 5.0
-			var at: Vector3 = Vector3(ball.x, _ride["floor"].y, ball.z) + ahead * lerpf(1.2, -0.8, share) + side * way * lerpf(1.1, _ride["reach"], share) + LOW + Vector3.UP * 0.5 * sin(share * PI)
+			# Swept back like the wake of a boat, and thrown up a little on the way.
+			var at: Vector3 = Vector3(ball.x, _ride["floor"].y, ball.z) + ahead * lerpf(1.2, -3.2, share * share) + side * way * lerpf(1.1, _ride["reach"], sqrt(share)) + LOW + Vector3.UP * 0.25 * sin(share * PI)
 			if k > 0:
-				_ribbon(last, at, 0.24, power * (1.0 - share * 0.7), share)
+				_ground_line(last, at, 0.24 * (1.0 - share * 0.6), power * (1.0 - share) * 0.8, 0.3 + 0.7 * share)
 			last = at
 
 
 func _draw_torn(a: Dictionary, b: Dictionary) -> void:
 	if int(b["index"]) != int(a["index"]) + 1 or a["at"].distance_to(b["at"]) > TORN_STEP * 3.0:
 		return
-	var cold: float = clampf(b["age"] / TORN_LIFE, 0.0, 1.0)
+	# Ground is torn, not ruled: it is uneven from the first moment.
+	var cold: float = lerpf(ROUGH, 1.0, clampf(b["age"] / TORN_LIFE, 0.0, 1.0))
 	for way in [-1.0, 1.0]:
 		var hot := _uneven(cold, int(b["index"]) * 2 + int(way))
-		_ribbon(_lifted(a["at"] + a["side"] * way + LOW), _lifted(b["at"] + b["side"] * way + LOW), TORN_WIDTH * (0.35 + 0.65 * hot), hot, cold)
+		_ground_line(a["at"] + a["side"] * way + LOW, b["at"] + b["side"] * way + LOW, TORN_WIDTH * (0.35 + 0.65 * hot), hot, cold)
 
 
 func _draw_wave(wave: Dictionary) -> void:
@@ -177,8 +180,8 @@ func _draw_wave(wave: Dictionary) -> void:
 			var b: Vector3 = side[i][0].lerp(side[i][1], gone) + LOW
 			if absf(a.y - b.y) > GROUND_JUMP:
 				continue
-			var hot := _uneven(t, i)
-			_ribbon(a, b, WAVE_WIDTH * (0.4 + 0.6 * hot), hot * wave["heat"], t)
+			var hot := _uneven(lerpf(ROUGH, 1.0, t), i)
+			_ground_line(a, b, WAVE_WIDTH * (0.4 + 0.6 * hot), hot * wave["heat"], t)
 
 
 func _draw_ring(ring: Dictionary) -> void:
@@ -194,4 +197,4 @@ func _draw_ring(ring: Dictionary) -> void:
 		if not a.is_finite() or not b.is_finite() or absf(a.distance_to(at) - b.distance_to(at)) > GROUND_JUMP:
 			continue
 		var hot := _uneven(cold, i)
-		_ribbon(_lifted(Vector3(at.x, a.y, at.z).lerp(a, out) + LOW), _lifted(Vector3(at.x, b.y, at.z).lerp(b, out) + LOW), RING_WIDTH * (0.35 + 0.65 * hot), hot * ring["heat"], cold)
+		_ground_line(Vector3(at.x, a.y, at.z).lerp(a, out) + LOW, Vector3(at.x, b.y, at.z).lerp(b, out) + LOW, RING_WIDTH * (0.35 + 0.65 * hot), hot * ring["heat"], cold)

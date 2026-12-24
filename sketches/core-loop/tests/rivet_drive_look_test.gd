@@ -5,6 +5,7 @@ extends "res://tests/rivet_cutter_look_test.gd"
 # The hit volumes painted as solids must turn the measure red; `--plant-solid-drive` adds
 # the ram's to the whole run.
 
+const Telegraph := preload("res://src/combat/telegraph.gd")
 const DriveHeat := preload("res://src/combat/drive_heat.gd")
 
 const RIDE := 2.4
@@ -13,7 +14,7 @@ const STEP := 1.0 / 20.0
 
 func _initialize() -> void:
 	_t = T.new("rivet_drive_look_test")
-	_expected_checks = 16
+	_expected_checks = 17
 	_plant = T.plant_active("--plant-solid-drive")
 	_game = Game.new()
 	_game.test_mode = true
@@ -107,6 +108,13 @@ func _ring_reach() -> void:
 	_t.check("the landing ring reaches as far as the landing", absf(open["ahead"] - reach) < 0.6, "%.1f of %.1f m" % [open["ahead"], reach])
 	_t.check("and only its inner ring behind", absf(open["behind"] - Weapons.BREACH_INNER) < 0.6, "%.1f of %.1f m" % [open["behind"], Weapons.BREACH_INNER])
 	_t.check("the ring stays low", open["high"] < 0.8, "%.2f m over the ground" % open["high"])
+	var mark: Node3D = Telegraph.ring(_game, _game.ctx.terrain, Threat.Type.INSTANT, _ball + Vector3.RIGHT * reach, 4.0)
+	var marked := await _landed()
+	var nearest := INF
+	for v in _corners():
+		nearest = minf(nearest, Vector2(v.x - mark.center.x, v.z - mark.center.z).length())
+	_t.check("the ring leaves a danger mark free and is drawn beside it", nearest > 4.0 and nearest < 6.0 and marked["behind"] > 2.0, "light %.1f m from the middle of a 4 m mark" % nearest)
+	mark.free()
 	var wall := StaticBody3D.new()
 	wall.collision_layer = 1
 	var collision := CollisionShape3D.new()
