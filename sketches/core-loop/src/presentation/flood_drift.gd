@@ -14,13 +14,14 @@ const BEHIND_M := 30.0
 # The water runs under them this much slower than its front, metres a second.
 const LEFT_BEHIND_MPS := Vector2(3.0, 7.0)
 const CLEAR_OF_BALL_M := 3.5
+const CLEAR_OF_EYE_M := 8.0
 # trough_water.gdshader keeps the water this shallow between these distances from a ball.
 const NEAR_DEEP_M := 0.9
 const NEAR_M := Vector2(9.0, 24.0)
 # How deep a board lies in the water, how far it swings off the current, and how far its ends dip.
 const SUNK_M := 0.04
-const SWINGS := 0.45
-const DIPS := 0.22
+const SWINGS := 0.3
+const DIPS := 0.16
 const FLOATS := 16
 
 var _trough: Trough
@@ -96,14 +97,32 @@ func show_ride(ride: TroughRide, ball: Vector3, delta: float) -> void:
 		var size := smoothstep(CLEAR_OF_BALL_M, CLEAR_OF_BALL_M + 1.5, at.distance_to(ball)) * smoothstep(-AHEAD_M, 0.0, back) \
 			* (1.0 - smoothstep(BEHIND_M - 4.0, BEHIND_M, back))
 		var along := over.tangent(d)
+		if eye != null:
+			size *= smoothstep(CLEAR_OF_EYE_M, CLEAR_OF_EYE_M + 2.0, at.distance_to(eye.global_position))
 		var swings := atan2(along.x, along.z) + SWINGS * (0.4 + wild) * sin(_clock * 0.9 + luck.w * TAU)
 		# Its ends follow the slope of the water, and dip.
 		var slope := atan(TroughRide.depth_behind(back + 1.0) * 0.5 - TroughRide.depth_behind(maxf(back - 1.0, 0.4)) * 0.5) * (1.0 - near)
-		var dips := clampf(slope, -0.5, 0.5) + DIPS * (0.4 + wild) * sin(_clock * 2.3 + luck.x * 30.0)
+		var dips := clampf(slope, -0.3, 0.3) + DIPS * (0.4 + wild) * sin(_clock * 2.3 + luck.x * 30.0)
 		var rolls := (0.5 + 1.3 * wild) * sin(_clock * 1.3 + luck.y * 9.0)
 		var turn := Basis(along, lean) * Basis(Vector3.UP, swings) * Basis(Vector3.RIGHT, dips) * Basis(Vector3.BACK, rolls)
 		_write(i, Transform3D(turn.scaled_local(Vector3.ONE * size), at))
 	multimesh.buffer = _buffer
+
+
+# Where the boards lie that are to be seen now. A board's z runs along its length.
+func boards() -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	for i in COUNT:
+		var from := i * FLOATS
+		var to := Transform3D()
+		for row in 3:
+			to.basis.x[row] = _buffer[from + row * 4]
+			to.basis.y[row] = _buffer[from + row * 4 + 1]
+			to.basis.z[row] = _buffer[from + row * 4 + 2]
+			to.origin[row] = _buffer[from + row * 4 + 3]
+		if to.basis.z.length() > 0.5:
+			out.append(to)
+	return out
 
 
 func _write(i: int, to: Transform3D) -> void:

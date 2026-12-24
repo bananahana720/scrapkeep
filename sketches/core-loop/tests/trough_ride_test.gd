@@ -509,11 +509,20 @@ func _announced() -> void:
 	ride.begin()
 	var ball := _at(ride, 400.0)
 	var levels := []
+	var backs := []
+	var askew := 0.0
+	var seen := 0
 	for gap in [150.0, 80.0, 20.0]:
 		ride.front = 400.0 - gap
 		flood.show_ride(ride, ball, ride.line().tangent(400.0) * 26.0, 0.1)
 		levels.append(flood.roar())
+		backs.append(flood.ball_back() + gap)
+		for board: Transform3D in flood.boards():
+			seen += 1
+			askew = maxf(askew, board.basis.z.angle_to(ride.line().tangent(trough.line.locate(board.origin).x)))
 	t.check("(i) roar and spray grow as the water nears", levels[0] > 0.0 and levels[1] > levels[0] and levels[2] > levels[1] and not flood.still(), str(levels))
+	t.check("(i) the water knows how far it still has to come, and stands at its full height until then", backs.all(func(off): return absf(off) < 1.0), str(backs))
+	t.check("(i) its boards lie along the current and none stands upright in it", seen > 10 and askew < deg_to_rad(50.0), "%d boards, %.0f degrees" % [seen, rad_to_deg(askew)])
 	var over := []
 	for rim: Vector3 in flood.jets():
 		var at := trough.line.locate(rim)
