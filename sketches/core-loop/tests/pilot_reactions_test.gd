@@ -169,6 +169,21 @@ func _physics_process(_delta: float) -> bool:
 	return false
 
 
+# Within a tenth of a millimetre: the head is written back as a turn and loses its last digits.
+func _same_place(a: Transform3D, b: Transform3D) -> bool:
+	return a.origin.distance_to(b.origin) < 0.0001 and range(3).all(func(i): return a.basis[i].distance_to(b.basis[i]) < 0.001)
+
+
+# A hand-built pilot's head is drawn larger than its bone, in the idle clip as in every other.
+func _seated_size(animator: AnimationPlayer, bone: String) -> Vector3:
+	if animator.has_animation("idle_loop"):
+		var idle := animator.get_animation("idle_loop")
+		for track in idle.get_track_count():
+			if idle.track_get_type(track) == Animation.TYPE_SCALE_3D and idle.track_get_path(track).get_concatenated_subnames() == bone:
+				return idle.scale_track_interpolate(track, 0.0)
+	return Vector3.ONE
+
+
 func finish(rec: Dictionary) -> void:
 	var animator: AnimationPlayer = rec.animator
 	if animator.is_playing():
@@ -221,7 +236,13 @@ func run_policy() -> void:
 		var neutral := true
 		for skeleton in rec.pilot.find_children("*", "Skeleton3D", true, false):
 			for bone in skeleton.get_bone_count():
-				neutral = neutral and skeleton.get_bone_pose(bone).is_equal_approx(skeleton.get_bone_rest(bone))
+				var pose: Transform3D = skeleton.get_bone_pose(bone)
+				var rest: Transform3D = skeleton.get_bone_rest(bone)
+				rest.basis = rest.basis.scaled_local(_seated_size(animator, skeleton.get_bone_name(bone)))
+				if not _same_place(pose, rest):
+					neutral = false
+					print("%s %s is off its rest by %.4f m, %.2f degrees, size %s" % [class_id, skeleton.get_bone_name(bone), pose.origin.distance_to(rest.origin),
+						rad_to_deg(pose.basis.get_rotation_quaternion().angle_to(rest.basis.get_rotation_quaternion())), pose.basis.get_scale() / rest.basis.get_scale()])
 		check(class_id + " returns every bone to seated rest", neutral)
 		check(class_id + " reaction playback preserves physical velocity", player.body().linear_velocity == before_body)
 		check(class_id + " reaction playback preserves state velocity", player.state.velocity == before_state)

@@ -3,6 +3,7 @@ extends SceneTree
 const Mecha := preload("res://src/presentation/mecha_motion.gd")
 const Game := preload("res://src/game.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
+const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const CampLayout := preload("res://src/world/camp_layout.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
@@ -85,8 +86,10 @@ func _check_live_pilot() -> void:
 	_t.check("live run seats an animated pilot", pilot != null and is_instance_valid(pilot))
 	if pilot == null:
 		return
-	var gear: Array = (pilot as Node).find_children("CraftGear_*", "BoneAttachment3D", true, false)
-	_t.check("live pilot wears CraftGear_* pieces", gear.size() >= 2, str(gear.map(func(n): return n.name)))
+	# A hand-built pilot has goggles and tags modelled on; the others get them bolted to a bone.
+	var hand_built: bool = CraftBall.KITS.has(_game.player.class_def.id)
+	var gear: Array = (pilot as Node).find_children("Worn*", "MeshInstance3D", true, false) if hand_built else (pilot as Node).find_children("CraftGear_*", "BoneAttachment3D", true, false)
+	_t.check("live pilot wears its gear", gear.size() >= 2 and gear.all(func(n): return n.is_visible_in_tree()), str(gear.map(func(n): return n.name)))
 	var live = rec.get("liveliness")
 	_t.check("live pilot carries PilotLiveliness", live != null and is_instance_valid(live))
 	if live == null:
@@ -96,7 +99,10 @@ func _check_live_pilot() -> void:
 	var yoke := cockpit.get_node_or_null("YokeRig") as Node3D if cockpit != null else null
 	_t.check("live pod mounts CraftCockpitRig with YokeRig/GaugeCluster/ThrottleLever/Pedals",
 		cockpit != null and yoke != null and cockpit.get_node_or_null("GaugeCluster") != null and cockpit.get_node_or_null("ThrottleLever") != null)
-	_t.check("live PilotLiveliness binds CraftCockpitRig yoke", live.cockpit_control("yoke") == yoke)
+	# What the hands hold: in a hand-built ball the two levers, whose node turns the yoke's grips into their places.
+	if hand_built:
+		yoke = pod.get_node_or_null("CraftBall/Grips") as Node3D
+	_t.check("live PilotLiveliness binds what the hands hold", yoke != null and live.cockpit_control("yoke") == yoke)
 	_game.set_reduced_motion(false)
 	live.reset_state()
 	if yoke != null:
@@ -116,7 +122,7 @@ func _check_live_pilot() -> void:
 		var max_err := maxf(err_l, err_r)
 		_t.check("live hand-to-yoke IK grip error <= 0.015 m", max_err <= 0.015, "err=%.4fm" % max_err)
 		live.reset_state()
-		_t.check("live live.reset_state() returns YokeRig to rest", yoke.transform.is_equal_approx(yoke_rest))
+		_t.check("live.reset_state() returns what the hands hold to rest", yoke.transform.is_equal_approx(yoke_rest))
 	_game.ctx.events.player_hit.emit(5.0, "test")
 	var kicked: float = absf(float(live.get("_recoil_vel")))
 	await _frames(3)

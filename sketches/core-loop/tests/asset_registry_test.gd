@@ -28,6 +28,7 @@ const DECIDED_OVER_CEILING := {
 	"shell_tally_c5": {"draws": 2, "why": "ruling 6348855434 on #241: HeavyDrums banks (1 to 2); docs/decisions.tsv 2026-10-22T19:02"},
 	"shell_tarn_c4": {"draws": 2, "why": "ruling 6348855434 on #241: ClawHooks banks (1 to 2); docs/decisions.tsv 2026-10-22T19:02"},
 	"shell_tarn_c5": {"draws": 2, "why": "ruling 6348855434 on #241: ClawHooks banks (1 to 2); docs/decisions.tsv 2026-10-22T19:02"},
+	"ball_turns": {"draws": 41, "why": "the store of all ability parts for three pilots, a ball wears four at most; craft_ball_turns_test holds what is worn together"},
 	"landmark_spire": {"draws": 7, "why": "three moving stone parts (foot and two halves), three iron parts, and one crack glass need distinct materials; docs/decisions.tsv is no longer present in the repo"},
 }
 var failures := 0

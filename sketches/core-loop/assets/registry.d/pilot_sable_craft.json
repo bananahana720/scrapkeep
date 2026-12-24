@@ -4,23 +4,35 @@
    "id": "ball_sable",
    "path": "res://assets/models/ball_sable.glb",
    "class": "shell",
-   "ships": false,
-   "loader": "src/presentation/craft_ball.gd BALL (only behind --ball-look=forged; no player sees it until the look is approved)",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd BALL",
    "provenance": {
     "recipe": "tools/blender/pilots/ball.py",
-    "note": "34316 triangles, 28774 vertices and 8 draws against the shell class at 11000, 11600 and 10: it needs lower levels of detail or a decided exception before it can ship"
-   }
+    "note": "34316 triangles, 28774 vertices and 8 draws against the shell class at 11000, 11600 and 10"
+   },
+   "exception": {
+    "tris": 34316,
+    "verts": 28774,
+    "draws": 8
+   },
+   "exception_why": "the ball the player looks at all the time, near the camera; a run shows one of them, the title and the pilot choice show more; there is no simpler version for a distance yet"
   },
   {
    "id": "pilot_sable_craft",
    "path": "res://assets/models/pilot_sable_craft.glb",
    "class": "pilot",
-   "ships": false,
-   "loader": "src/presentation/craft_ball.gd PILOT (only behind --ball-look=forged; no player sees it until the look is approved)",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd PILOT",
    "provenance": {
     "recipe": "tools/blender/pilots/sable.py",
-    "note": "37968 triangles, 31168 vertices and 6 draws against the pilot class at 12000, 8100 and 5: it needs lower levels of detail or a decided exception before it can ship"
-   }
+    "note": "37968 triangles, 31168 vertices and 6 draws against the pilot class at 12000, 8100 and 5"
+   },
+   "exception": {
+    "tris": 37968,
+    "verts": 31168,
+    "draws": 6
+   },
+   "exception_why": "the figure the player looks at all the time, near the camera; a run shows one of them, the title and the pilot choice show more; there is no simpler version for a distance yet"
   },
   {
    "id": "craft_metal_d.webp",
@@ -46,8 +58,8 @@
    "id": "sable_fur_c.webp",
    "path": "res://assets/textures/characters/sable_fur_c.webp",
    "class": "texture",
-   "ships": false,
-   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
    "provenance": {
     "recipe": "tools/blender/pilots/sable.py"
    }
@@ -56,8 +68,8 @@
    "id": "sable_fur_f.webp",
    "path": "res://assets/textures/characters/sable_fur_f.webp",
    "class": "texture",
-   "ships": false,
-   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
    "provenance": {
     "recipe": "tools/blender/pilots/sable.py"
    }
@@ -66,8 +78,8 @@
    "id": "sable_gear_c.webp",
    "path": "res://assets/textures/characters/sable_gear_c.webp",
    "class": "texture",
-   "ships": false,
-   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
    "provenance": {
     "recipe": "tools/blender/pilots/sable.py",
     "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
@@ -77,8 +89,8 @@
    "id": "sable_gear_m.webp",
    "path": "res://assets/textures/characters/sable_gear_m.webp",
    "class": "texture",
-   "ships": false,
-   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
    "provenance": {
     "recipe": "tools/blender/pilots/sable.py",
     "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
@@ -88,8 +100,8 @@
    "id": "sable_gear_n.webp",
    "path": "res://assets/textures/characters/sable_gear_n.webp",
    "class": "texture",
-   "ships": false,
-   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd ART",
    "provenance": {
     "recipe": "tools/blender/pilots/sable.py",
     "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"

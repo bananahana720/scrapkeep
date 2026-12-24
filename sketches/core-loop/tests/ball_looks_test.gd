@@ -18,7 +18,7 @@ const Palette := preload("res://src/core/palette.gd")
 const Signature := preload("res://src/presentation/pilot_signature.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The ball looks (ball_looks.gd, --ball-look): the switch is the cutaway by default, and a
+# The ball looks (ball_looks.gd, --ball-look): the switch is forged by default, and a
 # preview's painter draws that default. A painter under "today" or with no tuning swaps no shell
 # and dresses nothing. Under a look a painter fits that look for every pilot and dresses it itself. The gyro and the bell
 # swap the whole shell. The cutaway keeps each pilot's own shell (kit, weapon ring, hub mounts)
@@ -42,7 +42,7 @@ func _initialize() -> void:
 
 func _run_all() -> void:
 	var tuning := Tuning.new()
-	t.eq("the cutaway is the default look", tuning.option(Tuning.BALL_LOOK_KEY), "cutaway")
+	t.eq("the hand-built ball is the default look", tuning.option(Tuning.BALL_LOOK_KEY), "forged")
 	t.eq("cutaway shader is decoupled under assets/shaders", BallLooks.CUTAWAY_SHADER_RES.resource_path, "res://assets/shaders/actor_ball_cutaway.gdshader")
 	t.eq("canopy shader is decoupled under assets/shaders", BallLooks.CANOPY_SHADER_RES.resource_path, "res://assets/shaders/actor_ball_canopy.gdshader")
 	t.eq("every look is an option of the switch", tuning.options_of(Tuning.BALL_LOOK_KEY), BallLooks.ids())

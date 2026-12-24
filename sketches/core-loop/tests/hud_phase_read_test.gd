@@ -4,6 +4,7 @@ extends SceneTree
 # PLANT --plant-hasty-line -> [P5 one who keeps hitting never reads one]
 # PLANT --plant-cockpit-mark -> [P6 phase one: the one marker is on the hanging load]
 
+const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const BossPlate := preload("res://src/ui/boss_plate.gd")
 const BossSpot := preload("res://src/ui/boss_spot.gd")
 const BuildRead := preload("res://src/ui/build_read.gd")
@@ -501,7 +502,7 @@ func _pause_checks() -> void:
 		var cores: Array = read._pivot.get_children().filter(func(n): return n.name == "HeroCore" and not n.is_queued_for_deletion())
 		_t.eq("R2 %s: one shell, never a pile of them" % label, cores.size(), 1)
 		_t.eq("R1 %s: one stat line each" % label, read.lines.size(), maxi(1, held.size()))
-		if held.size() > 0 and _game.presentation.hero_assets.ball_look() == "cutaway":
+		if held.size() > 0 and BallLooks.PLATED.has(_game.presentation.hero_assets.ball_look()):
 			var parts: Array = read.shell.find_children("*", "MultiMeshInstance3D", false, false)
 			_t.eq("R2 the grown preview wears the held panels", read.shell.shown_count(), _game.run.panels.size())
 			_t.check("R2 every panel leaves the same window as the shell", not parts.is_empty() and parts.all(func(part):
