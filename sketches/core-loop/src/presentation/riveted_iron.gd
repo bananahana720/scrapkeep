@@ -57,7 +57,7 @@ static func reset() -> void:
 
 
 static func steel() -> ShaderMaterial:
-	if _steel == null:
+	if not is_instance_valid(_steel):
 		_steel = ShaderMaterial.new()
 		_steel.shader = STEEL
 		_steel.resource_name = "works_steel"
@@ -68,7 +68,7 @@ static func steel() -> ShaderMaterial:
 
 
 static func concrete() -> ShaderMaterial:
-	if _concrete == null:
+	if not is_instance_valid(_concrete):
 		_concrete = ShaderMaterial.new()
 		_concrete.shader = CONCRETE
 		_concrete.resource_name = "works_concrete"
@@ -79,7 +79,7 @@ static func concrete() -> ShaderMaterial:
 
 
 static func glass() -> ShaderMaterial:
-	if _glass == null:
+	if not is_instance_valid(_glass):
 		_glass = ShaderMaterial.new()
 		_glass.shader = GLASS
 		_glass.resource_name = "works_glass"
@@ -214,10 +214,10 @@ func strap(a: Vector3, b: Vector3, out: Vector3, wide: float, paint := Paint.IRO
 func box(middle: Vector3, half: Vector3, turn: Basis, paint: Paint, rivets := Rivets.EDGE, open := 0.9) -> void:
 	for axis in 3:
 		var out := turn[axis]
-		var x := turn[(axis + 1) % 3]
-		var y := turn[(axis + 2) % 3]
-		var wide := half[(axis + 1) % 3]
-		var tall := half[(axis + 2) % 3]
+		var x := turn[posmod(axis + 1, 3)]
+		var y := turn[posmod(axis + 2, 3)]
+		var wide := half[posmod(axis + 1, 3)]
+		var tall := half[posmod(axis + 2, 3)]
 		# The long side of a plate runs along its U, where the shader scores it.
 		if tall > wide:
 			var swap := x
@@ -292,7 +292,7 @@ func round_bar(line: PackedVector3Array, radii: PackedFloat32Array, sides: int, 
 	for i in line.size() - 1:
 		for k in sides:
 			quad(rings[i][k], rings[i + 1][k], rings[i + 1][k + 1], rings[i][k + 1])
-	for end in [0, line.size() - 1]:
+	for end: int in [0, line.size() - 1]:
 		if radii[end] < 0.06:
 			continue
 		var out := (line[end] - line[1 if end == 0 else end - 1]).normalized()
