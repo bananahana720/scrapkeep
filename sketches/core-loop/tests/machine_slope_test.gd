@@ -16,12 +16,11 @@ const SLOPES := [10.0, 20.0, 30.0]
 # Where the ball waits, and so where the machines look: up the slope, or across it.
 const LOOKS := {"up": Vector3.RIGHT, "across": Vector3.BACK}
 const OFF_DEG := 3.0
-const OFF_LEVEL_M := 0.10
-# A tool that reaches out past the hull does so on the level too.
+const OFF_LEVEL_M := 0.05
 const OFF_CONTACT_M := 0.05
 # On a slope this steep the ball rolls some way in under the wide hull from below.
 const UNDER_THE_HULL := {"prop_crew": 30.0}
-# So long it has to stand at rest before it is measured: a landing still rocks it.
+# So long it is held where it came to rest before it is measured: a landing or a step still rocks it.
 const RESTED := 45
 # It goes to its own place on the island, whatever it is spawned on.
 const PICKS_ITS_PLACE := ["dispatcher"]
@@ -30,6 +29,7 @@ const BALL_M := 22.0
 const SOLID := 1 << 27
 const DRAWN := 1 << 28
 const START := 8.0
+const SIDES_ROUND := 8
 const SIDES := ["left", "right", "front", "back"]
 
 var t := T.new("machine_slope_test")
@@ -79,14 +79,15 @@ func _compare(label: String, level: Dictionary, there: Dictionary) -> void:
 		var by: float = there.low[i] - level.low[i]
 		off.append("%s %+.2f" % [SIDES[i], by])
 		worst = maxf(worst, absf(by))
-	print("%s: %.1f degrees off it, %s m, ball from %s meets the drawing %.2f m before the hull (level %.2f), clip %s" % [label, there.off, " ".join(off), there.from, there.contact, level.contact, there.clip])
+	print("%s: %.1f degrees off it, %s m, a ball from %s sinks %.2f m into its %s before the hull stops it (level %.2f), clip %s" % [label, there.off, " ".join(off), there.from, there.contact, there.part, level.contact, there.clip])
 	t.check(label + " lies along it", there.floor and there.off < OFF_DEG, "%.1f degrees off, on the floor %s" % [there.off, there.floor])
 	t.check(label + " has every side down", worst <= OFF_LEVEL_M, " ".join(off))
 	t.check(label + " looks there", there.look > 0.7, "%.2f" % there.look)
-	# The hull stays upright, so at the height of the ball's middle the drawing leans out past it by this much.
-	var leans := Tuning.RADIUS * sin(deg_to_rad(there.degrees))
+	# The hull stays upright. A ball touches it at the height of its own middle, and there the drawing leans out by this much.
+	var leans: float = Tuning.RADIUS * tan(deg_to_rad(there.degrees))
 	if there.degrees < UNDER_THE_HULL.get(there.kind, INF):
-		t.check(label + " is hit where it is drawn", there.contact <= maxf(level.contact, 0.0) + leans + OFF_CONTACT_M, "%.2f m, on the level %.2f m" % [there.contact, level.contact])
+		t.check(label + " is hit where it is drawn", there.contact <= maxf(level.contact, 0.0) + leans + OFF_CONTACT_M,
+			"%s, %.2f m, on the level %.2f m, and it leans %.2f m" % [there.part, there.contact, level.contact, leans])
 
 
 # All of them on one slab, measured once they stand still.
@@ -117,16 +118,19 @@ func _stand(degrees: float, look: String, top: Vector3) -> Dictionary:
 			units[kind] = unit
 	for i in 120:
 		await physics_frame
-	var found := {}
 	for kind: String in units:
 		var unit = units[kind]
 		# A leap or a lunge leans by itself.
-		var rested := 0
 		for i in 600:
-			rested = rested + 1 if unit.machine.clip == MachineBody.REST and unit.is_on_floor() else 0
-			if rested >= RESTED:
+			if unit.machine.clip == MachineBody.REST and unit.is_on_floor():
 				break
 			await physics_frame
+		unit.set_physics_process(false)
+	for i in RESTED:
+		await physics_frame
+	var found := {}
+	for kind: String in units:
+		var unit = units[kind]
 		found[kind] = await _measure(unit, tilt, top, way)
 		found[kind].merge({"kind": kind, "degrees": degrees})
 	for kind: String in units:
@@ -141,26 +145,29 @@ func _on(top: Vector3, place: Vector3, slope: float) -> Vector3:
 
 func _measure(unit, tilt: Basis, top: Vector3, way: Vector3) -> Dictionary:
 	var machine = unit.machine
-	unit.set_physics_process(false)
 	machine.set_physics_process(false)
 	if T.plant_active("--plant-tilted-twice"):
 		machine.global_basis = tilt * machine.global_basis
 	var row := {"off": rad_to_deg(machine.global_basis.y.angle_to(tilt.y)), "floor": unit.is_on_floor(), "clip": machine.clip,
 		"look": absf(machine.global_basis.z.slide(Vector3.UP).normalized().dot(way)), "low": [INF, INF, INF, INF]}
-	var faces := _drawn(machine, row.low, top, tilt.y)
-	row.merge(await _contact(unit, faces, tilt, top))
+	var owners: Array[String] = []
+	var faces := _drawn(machine, unit.global_basis * unit.idle_offset, row.low, top, tilt.y, owners)
+	row.merge(await _contact(unit, faces, tilt, top, owners))
 	return row
 
 
-# The drawn triangles as they stand, and in `low` how near the left, right, front and back half come to the ground.
-func _drawn(machine, low: Array, top: Vector3, up: Vector3) -> PackedVector3Array:
+# The drawn triangles as they stand, in `owners` the part each corner is on, and in `low` how near the left, right, front and
+# back half come to the ground.
+func _drawn(machine, breath: Vector3, low: Array, top: Vector3, up: Vector3, owners: Array[String]) -> PackedVector3Array:
 	var skin: MeshInstance3D = machine.skin
 	var bones: Skeleton3D = machine.skeleton
 	var at: Array[Transform3D] = []
+	var names: Array[String] = []
 	for i in skin.skin.get_bind_count():
 		var bone := skin.skin.get_bind_bone(i)
 		if bone < 0:
 			bone = bones.find_bone(skin.skin.get_bind_name(i))
+		names.append(bones.get_bone_name(bone))
 		at.append(bones.global_transform * bones.get_bone_global_pose(bone) * skin.skin.get_bind_pose(i))
 	var faces := PackedVector3Array()
 	for surface in skin.mesh.get_surface_count():
@@ -171,10 +178,13 @@ func _drawn(machine, low: Array, top: Vector3, up: Vector3) -> PackedVector3Arra
 		var per := ids.size() / points.size()
 		var stood := PackedVector3Array()
 		stood.resize(points.size())
+		var on: Array[String] = []
+		on.resize(points.size())
 		for i in points.size():
 			for slot in per:
 				if weights[i * per + slot] > 0.5:
-					stood[i] = at[ids[i * per + slot]] * points[i]
+					stood[i] = at[ids[i * per + slot]] * points[i] - breath
+					on[i] = names[ids[i * per + slot]]
 			var over := (stood[i] - top).dot(up)
 			var side := 0 if points[i].x < 0.0 else 1
 			var end := 2 if points[i].z < 0.0 else 3
@@ -182,11 +192,12 @@ func _drawn(machine, low: Array, top: Vector3, up: Vector3) -> PackedVector3Arra
 			low[end] = minf(low[end], over)
 		for i: int in arrays[Mesh.ARRAY_INDEX]:
 			faces.append(stood[i])
+			owners.append(on[i])
 	return faces
 
 
 # A ball rolls at it over the ground from eight sides: how much sooner it meets what is drawn than what stops it.
-func _contact(unit, faces: PackedVector3Array, tilt: Basis, top: Vector3) -> Dictionary:
+func _contact(unit, faces: PackedVector3Array, tilt: Basis, top: Vector3, owners: Array[String]) -> Dictionary:
 	var proxy := StaticBody3D.new()
 	proxy.collision_layer = DRAWN
 	proxy.collision_mask = 0
@@ -201,13 +212,25 @@ func _contact(unit, faces: PackedVector3Array, tilt: Basis, top: Vector3) -> Dic
 	await physics_frame
 	var foot: Vector3 = unit.global_position + Vector3.UP * ((top - unit.global_position).dot(tilt.y) / tilt.y.y)
 	var worst := {"contact": -INF}
-	for side in 8:
-		var from := tilt * Vector3.FORWARD.rotated(Vector3.UP, TAU * side / 8.0) * START
+	for side in SIDES_ROUND:
+		var from := tilt * Vector3.FORWARD.rotated(Vector3.UP, TAU * side / SIDES_ROUND) * START
 		query.motion = -from
 		query.transform = Transform3D(Basis.IDENTITY, foot + tilt.y * (Tuning.RADIUS + 0.02) + from)
-		var early := _reach(DRAWN) - _reach(SOLID)
+		var drawn := _reach(DRAWN)
+		var early := drawn - _reach(SOLID)
 		if early > worst.contact:
-			worst = {"contact": early, "from": "below" if from.y < -1.0 else ("above" if from.y > 1.0 else "beside")}
+			worst = {"contact": early, "from": "below" if from.y < -1.0 else ("above" if from.y > 1.0 else "beside"),
+				"way": from.normalized(), "ball": query.transform.origin - from.normalized() * (START - drawn)}
+	query.collision_mask = DRAWN
+	query.motion = Vector3.ZERO
+	query.transform = Transform3D(Basis.IDENTITY, worst.ball - worst.way * 0.02)
+	var touch: Vector3 = root.world_3d.direct_space_state.get_rest_info(query).get("point", worst.ball)
+	var near := INF
+	for i in faces.size():
+		var far: float = faces[i].distance_squared_to(touch)
+		if far < near:
+			near = far
+			worst.part = owners[i]
 	proxy.free()
 	unit.collision_layer = 0
 	return worst

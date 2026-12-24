@@ -7,6 +7,8 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
+const PictureBody := preload("res://tests/support/picture_body.gd")
 const T := preload("res://tests/support/t.gd")
 
 const KINDS := ["hooker", "swatter", "mag_trapper", "netcaster", "bola_thrower", "catch_trap", "jolt_layer", "plated_brute", "deflector", "gyro_jammer"]
@@ -15,6 +17,8 @@ const FLOAT_MAX := 0.25
 const FOOTPRINT := 1.5
 const SLOPE_MIN := 14.0
 const SLOPE_MAX := 26.0
+# A crew machine is one mesh of many small parts: with fewer points a wheel or a foot is missed.
+const MACHINE_POINTS := 6000
 
 var _game
 var _t := T.new("enemy_ground_contact_test")
@@ -27,6 +31,8 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	# A machine lays itself on the ground, but in a run without a picture only when told so.
+	EnemyClips.headless = true
 	await _boot()
 	EnemyMotion.headless_idle = true
 	var terrain = _game.ctx.terrain
@@ -45,6 +51,7 @@ func _run() -> void:
 				print("REPORT ", line)
 			_t.check(kind + " stands on the " + place[0], got.x <= SINK_MAX and got.y <= FLOAT_MAX, line)
 	EnemyMotion.headless_idle = false
+	EnemyClips.headless = false
 	quit(_t.verdict())
 
 
@@ -108,10 +115,10 @@ func _stand(kind: String, at: Vector3) -> Vector2:
 		for mi: MeshInstance3D in enemy.find_children("*", "MeshInstance3D", true, false):
 			if not mi.is_visible_in_tree() or mi.mesh == null or mi.layers == 0:
 				continue
-			var faces := mi.mesh.get_faces()
-			var step := maxi(1, faces.size() / 300)
+			var faces := PictureBody.points(mi)
+			var step := maxi(1, faces.size() / (300 if enemy.machine == null else MACHINE_POINTS))
 			for v in range(0, faces.size(), step):
-				var p: Vector3 = mi.global_transform * faces[v]
+				var p := faces[v]
 				# Only the crew's own footprint: the swatter's paddle is a long arm that sweeps the ground.
 				if Vector2(p.x - enemy.global_position.x, p.z - enemy.global_position.z).length() > FOOTPRINT:
 					continue
