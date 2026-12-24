@@ -97,6 +97,7 @@ const MIN_GAP_MS := SfxBank.MIN_GAP_MS
 const PRIORITY_DB := [-6.0, -3.0, 0.0, 0.0]
 signal hit_on_beat(enemy: Node3D, kind: String)
 # A blow took a phase off a Warden and the band drops again: how many seconds from now its first beat is heard.
+# Once for each phase. A second phase that falls before the band is back sends a new time, and the earlier one no longer holds.
 signal band_returns(in_s: float)
 const ONBEAT_WINDOW_S := 0.08
 const ONBEAT_SOUND := "onbeat_clap"

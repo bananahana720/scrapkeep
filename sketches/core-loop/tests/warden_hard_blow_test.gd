@@ -63,6 +63,7 @@ func _run() -> void:
 		var nearest: float = _waits.map(func(wait): return absf(FlumePressure.REST - wait)).min()
 		t.check("no drop starts within 0.3 s of the Flume's next warning", _waits.size() == 9 and nearest >= 0.3, "%.2f s apart, drops after %s" % [nearest, _waits])
 		_phase(3, false)
+		_again()
 		_last()
 	_game.flow.warden = null
 	if is_instance_valid(_guard):
@@ -138,6 +139,24 @@ func _phase(ninth: int, hard: bool) -> void:
 	t.check(name + ": silence until then", loudest == 0.0 and _band.section != "drop", "%.3f %s" % [loudest, _band.section])
 	_audio.advance_music(places[0] - _band.clock + 2048)
 	t.check(name + ": the drop starts whole, on its own first beat", _band.section == "drop" and _sounding() > 0.5 and _band.origin == places[0], "%s %.2f" % [_band.section, _sounding()])
+
+
+# More hard blows while the band is still silent.
+func _again() -> void:
+	_staggered(4, _band.grid_bar / 3)
+	_blow(MixRows.HARD_BLOW_FORCE)
+	_audio.advance_music(int(0.3 * Harmony.RATE))
+	_audio.clock += 0.3
+	var place: int = _places("warden_form")[0]
+	_game.events.enemy_struck.emit(_guard, "ram", MixRows.HARD_BLOW_FORCE)
+	_tell(20.0, false)
+	t.eq("a blow that takes no phase leaves the drop where it is", [_told.size(), _band.pending.get("section", ""), _band.pending.get("at", -1)], [1, "drop", place])
+	var blow: int = _band.clock
+	_tell(100.0, true)
+	_blow(MixRows.HARD_BLOW_FORCE)
+	var places := _places("warden_form")
+	t.check("a second phase tells a new, later time", _told.size() == 2 and places.size() == 2 and places[1] > place and absf(_told[1] - float(places[1] - blow) / Harmony.RATE) < 0.001, "%s %s" % [_told, places])
+	t.eq("and only its drop is left", [_band.pending.get("section", ""), _band.pending.get("at", -1)], ["drop", places[1]])
 
 
 # One beat before a bar: the break has that bar, sooner than the wait would let it.
