@@ -40,6 +40,9 @@ const JERK := 0.11
 const UNWANTED := "ramp_flipper"
 # The pump's skirt is solid: straight up to where it narrows to the neck. The ball slides along it.
 const SKIRT := 8.0
+# The drawn housing with everything on its rim, for the picture's lens alone: radius and height, no hollows in it.
+const HOUSING_RINGS: Array[Vector2] = [Vector2(8.3, -1.0), Vector2(8.3, 2.2), Vector2(7.9, 3.6), Vector2(7.0, 5.2),
+	Vector2(6.0, 6.6), Vector2(4.5, 8.6), Vector2(4.5, 9.2)]
 const SKIRT_RINGS: Array[Vector2] = [Vector2(8.0, -1.0), Vector2(8.0, 3.0), Vector2(4.2, 7.5), Vector2(4.2, 9.0)]
 const THUD_SPEED := 6.0
 const Pressure := preload("res://src/combat/flume_pressure.gd")
@@ -145,12 +148,8 @@ func _holds() -> bool:
 
 
 func _stand(w) -> void:
-	var points := PackedVector3Array()
-	for ring in SKIRT_RINGS:
-		for i in 24:
-			points.append(Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 24.0) * ring.x + Vector3.UP * ring.y)
 	var hull := ConvexPolygonShape3D.new()
-	hull.points = points
+	hull.points = _turned(SKIRT_RINGS)
 	var shape := CollisionShape3D.new()
 	shape.shape = hull
 	_skirt = StaticBody3D.new()
@@ -163,6 +162,26 @@ func _stand(w) -> void:
 	_skirt.add_child(shape)
 	w.add_child(_skirt)
 	_skirt.global_position = pressure.origin
+	_skirt.add_child(ChaseCamera.lens_hull(_turned(HOUSING_RINGS)))
+
+
+static func _turned(rings: Array[Vector2]) -> PackedVector3Array:
+	var points := PackedVector3Array()
+	for ring in rings:
+		for i in 24:
+			points.append(Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 24.0) * ring.x + Vector3.UP * ring.y)
+	return points
+
+
+# Whether a place, measured from the middle of the pump on the floor, is inside the drawn housing.
+static func houses(at: Vector3) -> bool:
+	var out := Vector2(at.x, at.z).length()
+	for i in HOUSING_RINGS.size() - 1:
+		var low := HOUSING_RINGS[i]
+		var high := HOUSING_RINGS[i + 1]
+		if at.y >= low.y and at.y <= high.y:
+			return out < remap(at.y, low.y, high.y, low.x, high.x)
+	return false
 
 
 func bind_pump(view) -> void:
