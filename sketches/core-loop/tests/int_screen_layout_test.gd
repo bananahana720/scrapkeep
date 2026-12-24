@@ -22,6 +22,7 @@ const AimReticle := preload("res://src/ui/aim_reticle.gd")
 #   - the field notes legend shows each shape's glyph, not its key word;
 #   - the two zones carry the world's map titles.
 
+const Icons := preload("res://src/ui/icons.gd")
 const Parts := preload("res://src/build/parts.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 const SIZES := [Vector2(1600.0, 900.0), Vector2(1280.0, 720.0)]
@@ -172,10 +173,13 @@ func _check_toasts() -> void:
 	var shown: Array = _hud.toast_texts()
 	_report("toast dedupe", once == 1 and shown.size() == ScreenRegions.TOAST_ROWS and shown == ["Launch!"],
 		"three identical toasts showed %d row; after two more the band shows %s (cap %d)" % [once, shown, ScreenRegions.TOAST_ROWS])
+	# The teaching card has the screen here and an ordinary message waits for it. A new tool's message does not.
+	_hud.confirm_kit("Two new tools", Icons.shape("diamond"), Color.WHITE)
 	_hud._process(0.0)
 	var message: Control = _hud.card_nodes()["message"]
 	_report("marks make way for the message", message.is_visible_in_tree() and _hud.before_marks().over.has(message.get_global_rect()),
 		"message shown %s at %s, what comes before the marks %s" % [message.is_visible_in_tree(), message.get_global_rect(), _hud.before_marks().over])
+	_hud.drop_toast("Two new tools")
 
 
 func _check_legend() -> void:

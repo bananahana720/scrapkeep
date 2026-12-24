@@ -1949,7 +1949,7 @@ func open_core_rect() -> Rect2:
 
 # The gates' names stay under the hanging lamp, wherever it hangs, and go up and down at a pace the eye can follow.
 func _hang_names(delta: float) -> void:
-	var foot := edge_markers.lamp_foot()
+	var foot: float = edge_markers.lamp_foot()
 	game.build.gates.names_below = move_toward(game.build.gates.names_below, foot + UiTokens.GAP_S if foot > 0.0 else 0.0, NAMES_PXS * delta)
 
 
