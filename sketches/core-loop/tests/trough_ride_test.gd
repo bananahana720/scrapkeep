@@ -480,13 +480,17 @@ func _no_ghost_water() -> void:
 	ride.trough_front = ride.front
 	show.call(0.1)
 	var drawn := _water_at(flood, 0)
-	var soaked := {"over the hole": 0, "on the deck": 0}
+	# Nearer behind the front the water climbs the outside wall and leaves the middle dry.
+	var level_until := ride.front - TroughRide.LEAN_SINKS_M.y
+	var wrong := {"wet over the hole": 0, "dry on the deck": 0}
 	for d in range(int(trough.spans[0].x) + 2, int(ride.front) - 6):
 		ride.step(0.0, _at(ride, d), Vector3.ZERO)
-		if ride.caught:
-			soaked["over the hole" if float(d) < trough.spans[2].y else "on the deck"] += 1
-	t.check("(s) over the three that are down no water is drawn and no ball is wet", soaked["over the hole"] == 0 and soaked["on the deck"] > 40
-		and not drawn.any(func(d: float) -> bool: return d > trough.spans[0].x and d < trough.spans[2].y), "%s, drawn at %s" % [soaked, drawn])
+		if d < trough.spans[2].y and ride.caught:
+			wrong["wet over the hole"] += 1
+		elif d > trough.spans[2].y and d < level_until and not ride.caught:
+			wrong["dry on the deck"] += 1
+	t.check("(s) over the three that are down no water is drawn and no ball is wet", wrong.values() == [0, 0]
+		and not drawn.any(func(d: float) -> bool: return d > trough.spans[0].x and d < trough.spans[2].y), "%s, drawn at %s" % [wrong, drawn])
 	ride.front = edge + 60.0
 	ride.trough_front = ride.front
 	show.call(2.0)
