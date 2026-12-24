@@ -389,6 +389,7 @@ func _dress_skip(skip: PhysicsBody3D, out: Vector3) -> void:
 # The lamp stands out beside one end of the bar, clear of a ball that skims over it. The arrow hangs under the bar's
 # middle, over the head of a ball on the skip.
 func _build_answer() -> void:
+	_answer.name = "Answer"
 	add_child(_answer)
 	var lamps: Array[Transform3D] = []
 	var arrows: Array[Transform3D] = []
@@ -662,6 +663,11 @@ func refuse(ball: Vector3, hook: bool) -> void:
 	_answer.refuse(global_position + way * HOOK_OUT + Vector3.UP * HOOK_UP if hook else Vector3.INF)
 
 
+# What the answers show makes way for a lens at `eye` that looks at `ball`.
+func keep_clear(eye: Vector3, ball: Vector3) -> void:
+	_answer.keep_clear(eye, ball)
+
+
 func hook_shown() -> bool:
 	return _answer.hook_shown()
 
@@ -841,7 +847,7 @@ func _physics_process(delta: float) -> void:
 	_answer.step(delta)
 	var lens := get_viewport().get_camera_3d()
 	if lens != null and _last_ball.is_finite():
-		_answer.keep_clear(lens.global_position, _last_ball)
+		keep_clear(lens.global_position, _last_ball)
 	_jolt(delta)
 	for piece: Dictionary in _pieces.duplicate():
 		piece["left"] -= delta

@@ -64,6 +64,7 @@ func _initialize() -> void:
 		await _weigh()
 		for skip in rig.skips.size():
 			await _flights(skip)
+		await _near_lamp()
 		await _hook()
 	quit(t.verdict())
 
@@ -162,6 +163,25 @@ func _nearest(eye: Vector3) -> float:
 		if part.is_visible_in_tree():
 			least = minf(least, maxf(0.0, part.global_position.distance_to(eye) - 1.5))
 	return least
+
+
+# A lens that rides along the limit does not make the lamp flicker, and the ground still tells the pass without it.
+func _near_lamp() -> void:
+	if not t.check("the answers make way for the lens", rig.has_method("keep_clear")):
+		return
+	rig.answer(0, Hoist.COUNTED, 1.0)
+	for i in Engine.physics_ticks_per_second:
+		await physics_frame
+	var lamp: MeshInstance3D = parts.filter(func(part): return str(rig.get_path_to(part)).begins_with("Skip0/Gantry/Lamp"))[0]
+	var at: Vector3 = lamp.get_parent().global_position
+	var seen := []
+	for off: float in [7.0, 4.6, 4.4, 5.4, 4.6, 5.6, 4.6]:
+		rig.keep_clear(at + Vector3.UP * off, at + Vector3.DOWN * 9.0)
+		seen.append(lamp.is_visible_in_tree())
+	t.eq("the lamp goes at 4.5 m from the lens and comes back at 5.5 m", seen, [true, true, false, false, false, true, true])
+	rig.keep_clear(at + Vector3.UP, at + Vector3.DOWN * 9.0)
+	var still := parts.filter(func(part): return part.is_visible_in_tree() and part.get_parent().name == "Answer").size()
+	t.check("while it is gone the light on the ground still tells the pass", not lamp.is_visible_in_tree() and still >= 5, "%d other lit shapes" % still)
 
 
 # The sign over the raised machine, with the lens over the middle and the ball beyond the sign, in one line.

@@ -45,6 +45,8 @@ const SHAKE_SECONDS := 0.6
 const HOOK_SECONDS := 3.0
 # No part of an answer is drawn nearer to the lens than this, and each opens round a ball behind it.
 const LENS_CLEAR := 4.5
+# A lamp or an arrow goes as a whole when the lens is this near its middle, and comes back only this far off.
+const LENS_NEAR := Vector2(4.5, 5.5)
 # The hook's sign turns to the lens and cannot open: it goes while it is this near the line from the lens to the ball,
 # and comes back only a little farther off it.
 const HOOK_CLEAR := Vector2(2.8, 3.4)
@@ -75,6 +77,7 @@ func build(gantries: Array[Node3D], lamps: Array[Transform3D], arrows: Array[Tra
 				func(along: float, off: float) -> Vector3: return track.call(i, along, off) + Vector3.UP * TRACK_LIFT)
 			tracks.append(_shape(self, Look.skin(faces), lit))
 		var lamp := Node3D.new()
+		lamp.name = "Lamp"
 		lamp.transform = lamps[i]
 		gantries[i].add_child(lamp)
 		_dress_lamp(lamp, lit, iron)
@@ -113,8 +116,15 @@ func refuse(hook_at: Vector3) -> void:
 		_hook.global_position = hook_at
 
 
-# The hook's sign never stands between the lens and the ball.
+# Lamps and arrows go while the lens is at them: the light on the ropes and the ground and the gantry's own dip and shake
+# still say what a pass was worth. The hook's sign never stands between the lens and the ball.
 func keep_clear(eye: Vector3, ball: Vector3) -> void:
+	for row in _rows:
+		for part: String in ["lamp", "arrow"]:
+			var key := part + "_near"
+			row[key] = eye.distance_to(row[part].global_position) < (LENS_NEAR.y if row.get(key, false) else LENS_NEAR.x)
+		row["lamp"].visible = not row["lamp_near"]
+		row["arrow"].visible = _arrow_out(row)
 	var line := ball - eye
 	var share := (_hook.global_position - eye).dot(line) / maxf(line.length_squared(), 0.01)
 	var off := _hook.global_position.distance_to(eye + line * share)
@@ -225,9 +235,13 @@ func _step_gantry(row: Dictionary) -> void:
 		at.y = SHAKE * sin(age * 70.0) * (1.0 - age / SHAKE_SECONDS)
 	row["gantry"].position = at
 	var arrow: MeshInstance3D = row["arrow"]
-	arrow.visible = row["answer"] == Hoist.WEAK and age < ARROW_SECONDS
+	arrow.visible = _arrow_out(row)
 	if arrow.visible:
 		arrow.position = row["hangs"].origin + Vector3.DOWN * ARROW_BOB * absf(sin(PI * age))
+
+
+func _arrow_out(row: Dictionary) -> bool:
+	return row["answer"] == Hoist.WEAK and row["age"] < ARROW_SECONDS and not row.get("arrow_near", false)
 
 
 static func _set_knot(knot: MeshInstance3D, from: Vector3, to: Vector3, share: float, size: float) -> void:
