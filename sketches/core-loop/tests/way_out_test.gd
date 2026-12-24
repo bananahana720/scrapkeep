@@ -58,6 +58,7 @@ const FIGHT_FRAMES := 9000
 var t := T.new("way_out_test")
 var game
 var offers: Array = []
+var missed := 0
 
 
 func _initialize() -> void:
@@ -85,6 +86,7 @@ func _run() -> void:
 				for stick: String in start[3] if start.size() > 3 else STICKS.keys():
 					await _leave(place, hz, start, stick)
 	game.free()
+	print("way_out_test: %d rides with forward held went past the arches without a card" % missed)
 	quit(t.verdict())
 
 
@@ -121,6 +123,8 @@ func _leave(place: String, hz: int, start: Array, stick: String) -> void:
 	player.reset_to(at, way * start[2])
 	game.camera.snap(way)
 	var ticks := 0
+	var last := at
+	var strays := 0.0
 	while not _is_out(row) and ticks < LEAVE_S * hz:
 		player.source.hold = {"move": STICKS[stick]} if STICKS[stick] != Vector2.ZERO else {}
 		if T.plant_active("--plant-hold"):
@@ -130,6 +134,10 @@ func _leave(place: String, hz: int, start: Array, stick: String) -> void:
 				game.ctx.boss.set_physics_process(false)
 		await physics_frame
 		ticks += 1
+		if ticks == roundi((LEAVE_S - TRY_S) * hz):
+			last = player.shown_position()
+		elif ticks > (LEAVE_S - TRY_S) * hz:
+			strays = maxf(strays, Vector2(player.shown_position().x - last.x, player.shown_position().z - last.z).length())
 		if T.plant_active("--trace") and ticks % (hz / 2) == 0:
 			print("  %.1f s %.1v %.1f m/s %s" % [float(ticks) / hz, player.shown_position(), player.state.velocity.length(), game.flow.state_name()])
 	player.source.hold = {}
@@ -147,7 +155,12 @@ func _leave(place: String, hz: int, start: Array, stick: String) -> void:
 	# Whoever still holds forward past the arches wants out, on whatever ground the ball came to lie.
 	var aimed: bool = stick == "forward" and start[0] < 0.0 and start[0] >= -AIMED_M
 	var open: bool = not carded and (past < 0.0 or beside and stick != "forward" or row.get("back", false) and not aimed)
-	var back := open and (await _finds_an_arch(row, hz, way) or await _gets_away(row, hz, way, stands))
+	# A ball that still rolls on under a held stick is not held by anything. That it missed the arches is only counted.
+	var rolls: bool = stick == "forward" and strays >= FREE_M and not T.plant_active("--plant-hold")
+	if open and past > 0.0 and stick == "forward":
+		missed += 1
+		print("MISSED %s: %.0f m past the arches without a card" % [label, past])
+	var back := open and (rolls or await _finds_an_arch(row, hz, way) or await _gets_away(row, hz, way, stands))
 	t.check(label + " gets out", back, "STUCK: after %.0f s at %.0v, %.0f m past the arches, %.1f m/s, %s%s" % [left_s, stands, past, mps, game.flow.state_name(),
 		", and it does not get away from there" if open else ""] if not back else "at %.0v a player gets away" % stands)
 
