@@ -88,8 +88,8 @@
     {"id": "roost_post_2", "element": "anchor_field", "landform": "sky_island", "society": "none", "at": [320, -78], "y": null, "size": [8, 16, 8], "yaw_deg": 0, "verb": "swing", "ride_fact": "ride_grapple_line", "home": "", "recipe": "anchor_cairn", "stamp": "", "hole": false, "budget": "detail", "routes": [], "fragment": ""}
   ],
   "event_rows": [
-    {"id": "fin_rim_collapse", "kind": "collapse", "family": "natural", "site": "loom_rim", "trigger": {"on": "clock_tier", "value": 1}, "weight": 1.0, "telegraph": {"lead_s": 6.0, "form": "cave_in_crumble", "on_bar": true}, "live_s": 0.0, "effect": {"depth_m": 8.0, "fill_s": 0.0, "swap": "fin_slab_ramp", "face": {"at": [88, -75], "size": [26, 2, 40], "yaw_deg": 0}}, "route_change": {"closes": [], "opens": []}, "hold_clear_m": 25.0, "cooldown_s": 0.0, "once": true, "music_cue": {"telegraph": "riser_natural", "land": "drop_collapse"}},
-    {"id": "mooring_dropship", "kind": "zipline_drop", "family": "fleet", "site": "mooring_pad", "trigger": {"on": "clock_tier", "value": 2}, "weight": 1.0, "telegraph": {"lead_s": 10.0, "form": "zipline_inbound", "on_bar": true}, "live_s": 0.0, "effect": {"trolley": "barge_zipline", "home": "dropship_anchor_crew", "footprint_m": [20, 16], "anchor_m": [-70.0, -10.0], "anchor_up_m": 35.0}, "route_change": {"closes": [], "opens": []}, "hold_clear_m": 25.0, "cooldown_s": 0.0, "once": true, "music_cue": {"telegraph": "riser_fleet", "land": "drop_fleet_anvil"}}
+    {"id": "fin_rim_collapse", "kind": "collapse", "family": "natural", "site": "loom_rim", "trigger": {"on": "clock_tier", "value": 1}, "weight": 1.0, "telegraph": {"lead_s": 6.0, "form": "cave_in_crumble", "on_bar": true}, "live_s": 0.0, "effect": {"depth_m": 8.0, "fill_s": 0.0, "swap": "fin_slab_ramp", "face": {"at": [88, -75], "size": [26, 2, 40], "yaw_deg": 0}}, "route_change": {"closes": [], "opens": []}, "hold_clear_m": 25.0, "cooldown_s": 0.0, "once": true, "music_cue": {"telegraph": "riser_fin_groan", "land": "drop_fin_topple"}},
+    {"id": "mooring_dropship", "kind": "zipline_drop", "family": "fleet", "site": "mooring_pad", "trigger": {"on": "clock_tier", "value": 2}, "weight": 1.0, "telegraph": {"lead_s": 10.0, "form": "zipline_inbound", "on_bar": true}, "live_s": 0.0, "effect": {"trolley": "barge_zipline", "home": "dropship_anchor_crew", "footprint_m": [20, 16], "anchor_m": [-70.0, -10.0], "anchor_up_m": 35.0}, "route_change": {"closes": [], "opens": []}, "hold_clear_m": 25.0, "cooldown_s": 0.0, "once": true, "music_cue": {"telegraph": "riser_cargo_winch", "land": "drop_cargo_crash"}}
   ],
   "home_rows": [
     {"id": "tram_cutters", "enemy": "line_cutter", "site": "tram_head", "landform": "mesa_rim", "advantage": "The tram climbs past the station deck; cutters there throw across the cable while you hang on it.", "counter": "Let go early and glide under the arc, or stay on the ground: the station deck is a short climb from the halt, so a ram reaches it.", "reinforce": {"from_tier": 0, "every_s": 28.0, "max_alive": 3, "pack": "draft_cut"}, "break": {"by": "ram", "hp": 120.0, "scrap": 30}, "stops_kind": true, "dormant": false},
@@ -108,16 +108,16 @@
     {"id": "stray_line", "kind": "cable", "site": "stray_rock", "recipe": "gauge", "finish": "wind", "from": [-150, 65, 161], "to": [-146, 79, 112], "radius": 5.0, "floor": 20.0},
     {"id": "long_tram", "kind": "cable", "site": "loom_deck", "recipe": "gauge", "finish": "wind", "from": [-67, 79, 45], "to": [-34, 76, 345], "radius": 12.0, "floor": 28.0},
     {"id": "roost_line", "kind": "cable", "site": "mooring_mesa", "recipe": "gauge", "finish": "wind", "from": [-285, 67, 115], "to": [-165, 98, 330], "radius": 12.0, "floor": 28.0},
-    {"id": "kite_string", "kind": "cable", "site": "kite_roost", "recipe": "gauge", "finish": "wind", "from": [284, 68, 18], "to": [200, 113, 130], "radius": 16.0, "floor": 34.0},
-    {"id": "bullwheel_east_1", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "from": [80, 50, 650], "to": [165, 64, 668], "radius": 7.0, "floor": 30.0},
-    {"id": "bullwheel_east_2", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "from": [165, 64, 668], "to": [222, 74, 630], "radius": 7.0, "floor": 30.0},
-    {"id": "bullwheel_east_3", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "from": [222, 74, 630], "to": [227.0, 84, 580.8], "radius": 7.0, "floor": 30.0},
-    {"id": "bullwheel_east_4", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "from": [227.0, 84, 580.8], "to": [183.5, 92, 569.2], "radius": 7.0, "floor": 30.0},
-    {"id": "bullwheel_west_1", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "from": [-140, 50, 492], "to": [-225, 64, 475], "radius": 7.0, "floor": 30.0},
-    {"id": "bullwheel_west_2", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "from": [-225, 64, 475], "to": [-155, 74, 345], "radius": 7.0, "floor": 30.0},
-    {"id": "bullwheel_west_3", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "from": [-155, 74, 345], "to": [-61.25, 84, 298], "radius": 7.0, "floor": 30.0},
-    {"id": "bullwheel_west_4", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "from": [-61.25, 84, 298], "to": [-44, 92, 325], "radius": 7.0, "floor": 30.0},
-    {"id": "bullwheel_west_5", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "from": [-155, 74, 345], "to": [-134, 86, 384], "radius": 7.0, "floor": 30.0},
+    {"id": "kite_string", "kind": "cable", "site": "kite_roost", "recipe": "gauge", "finish": "wind", "from": [284, 68, 18], "to": [200, 105, 130], "radius": 16.0, "floor": 34.0},
+    {"id": "bullwheel_east_1", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "hoop": "ash", "from": [80, 50, 650], "to": [165, 64, 668], "radius": 7.0, "floor": 30.0},
+    {"id": "bullwheel_east_2", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "hoop": "ash", "from": [165, 64, 668], "to": [222, 74, 630], "radius": 7.0, "floor": 30.0},
+    {"id": "bullwheel_east_3", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "hoop": "ash", "from": [222, 74, 630], "to": [227.0, 84, 580.8], "radius": 7.0, "floor": 30.0},
+    {"id": "bullwheel_east_4", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "hoop": "ash", "from": [227.0, 84, 580.8], "to": [183.5, 92, 569.2], "radius": 7.0, "floor": 30.0},
+    {"id": "bullwheel_west_1", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "hoop": "ash", "from": [-140, 50, 492], "to": [-225, 64, 475], "radius": 7.0, "floor": 30.0},
+    {"id": "bullwheel_west_2", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "hoop": "ash", "from": [-225, 64, 475], "to": [-155, 74, 345], "radius": 7.0, "floor": 30.0},
+    {"id": "bullwheel_west_3", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "hoop": "ash", "from": [-155, 74, 345], "to": [-61.25, 84, 298], "radius": 7.0, "floor": 30.0},
+    {"id": "bullwheel_west_4", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "hoop": "ash", "from": [-61.25, 84, 298], "to": [-44, 92, 325], "radius": 7.0, "floor": 30.0},
+    {"id": "bullwheel_west_5", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "hoop": "ash", "from": [-155, 74, 345], "to": [-134, 86, 384], "radius": 7.0, "floor": 30.0},
     {"id": "saddle_seam", "kind": "cracked_wall", "site": "loom_deck", "recipe": "gauge", "finish": "wind", "at": [-160, 32], "size": [10, 6, 1.4], "turn": 1.2, "cache": {"at": [-166, 38]}}
   ],
   "weather_rows": [
@@ -154,14 +154,15 @@
     {"id": "runner_lip", "kind": "dent", "at": [9, -637], "yaw_deg": 0},
     {"id": "runner_loom", "kind": "dent", "at": [17, 113], "yaw_deg": -6},
     {"id": "runner_bowl", "kind": "dent", "at": [-22, 392], "yaw_deg": 10},
-    {"id": "new_square", "kind": "patch", "at": [21, 690], "yaw_deg": 7},
+    {"id": "new_square", "kind": "patch", "at": [-37, 659], "yaw_deg": 7},
     {"id": "roost_split_sail", "kind": "split_sail", "at": [318, -5], "yaw_deg": -90},
     {"id": "loom_track", "kind": "track", "points": [[-13.5, 18], [-12, 60], [-10, 118]]},
     {"id": "quay_stop", "kind": "stop", "at": [-282, 2], "yaw_deg": 0}
   ],
   "smash_rows": [
-    {"id": "loom_frames", "piece": "warp_frame", "at": [[2.2, -34, -4], [-2.2, -25, 4], [2.2, -16, -4], [-2.2, -7, 4], [2.2, 2, -4], [-2.2, 11, 4], [2.2, 20, -4], [-2.2, 29, 4]], "yarn_to": [38, 69], "stops_nest": "loom_nets", "opens": "loom_slot"},
-    {"id": "loom_dye", "piece": "dye_vat", "at": [[-7, 44, 0], [8, 58, 0], [-7, 82, 0], [-27, 2, 317], [31, -44, 84]], "spill": {"length_m": 40, "width_m": 9, "push": 9, "cap": 34}},
+    {"id": "loom_frames", "piece": "warp_frame", "at": [[2.2, -34, -4], [-2.2, -25, 4], [2.2, -16, -4], [-2.2, -7, 4], [2.2, 2, -4], [-2.2, 11, 4], [2.2, 20, -4], [-2.2, 29, 4]], "swept": [7, 8], "yarn_to": [38, 69], "stops_nest": "loom_nets", "opens": "loom_slot"},
+    {"id": "loom_dye", "piece": "dye_vat", "at": [[-7, 50, 0], [8, 58, 0], [-7, 82, 0], [-27, 2, 317], [31, -44, 84]], "spill": {"length_m": 40, "width_m": 9, "push": 9, "cap": 34}},
+    {"id": "loom_curtain", "piece": "curtain_post", "at": [[-4.65, 36, 0], [4.65, 36, 0]]},
     {"id": "lookout_screens", "piece": "wind_screen", "at": [[-13, -661.66, -9.1], [-7.8, -662.596, -5.5], [-2.6, -663.532, -1.8], [2.6, -663.532, 1.8], [7.8, -662.596, 5.5], [13, -661.66, 9.1]], "after": 2, "gust": true},
     {"id": "halt_spools", "piece": "rope_spool", "at": [[0, -452, 0], [-1.9, -446.5, 0], [1.9, -446.5, 0], [-3.8, -441, 0], [0, -441, 0], [3.8, -441, 0]]},
     {"id": "fin_cloths", "piece": "cloth_line", "at": [[0, -314, 0, 119.5], [0, -292, 0, 117.5], [0, -270, 0, 113.2], [0, -236, 0, 107.5], [0, -198, 0, 102.0]], "after": 3, "veil": {"at": [-27.6, 109, -240], "size": [52, 30], "yaw_deg": 90}},

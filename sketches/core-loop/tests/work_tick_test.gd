@@ -137,16 +137,21 @@ func _says_when() -> void:
 		var now := [0.0]
 		var said := []
 		tick.struck.connect(func(_turn: int, _late: bool): said.append(now[0]))
+		var lates := [0]
+		tick.held.connect(func(_turn: int): lates[0] += 1)
 		for i in 60 * hz:
 			now[0] += 1.0 / hz
 			tick.step(1.0 / hz)
-			asked[now[0] + tick.until(1.0)] = now[0]
+			# Somebody asks on every step of each third second.
+			if i % (hz * 3) < hz:
+				asked[now[0] + tick.until(1.0)] = now[0]
 		for at: float in asked:
 			if at < 60.0 and not said.any(func(real): return absf(real - at) <= 1.01 / hz):
 				wrong += 1
 			if at - asked[at] < 1.0:
 				wrong += 1
-		t.eq("it knows a second ahead when it will tick, late ones too, at %d Hz" % hz, wrong, 0)
+		t.eq("it knows a second ahead when it will tick, at %d Hz" % hz, wrong, 0)
+		t.check("and still comes late when nobody counts on it", lates[0] >= 1 and asked.size() > 20, str(lates))
 
 
 func _stops() -> void:
