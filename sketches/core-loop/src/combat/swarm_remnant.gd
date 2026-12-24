@@ -138,6 +138,10 @@ func set_seamless(on: bool) -> void:
 		_slab.basis = Basis(heading, deg_to_rad(float(SCATTER_TILT[index % SCATTER_TILT.size()]))) if on else Basis.IDENTITY
 
 
+func _go_dark() -> void:
+	set_seamless(true)
+
+
 func seam_lit() -> bool:
 	return not _seamless
 

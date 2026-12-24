@@ -26,6 +26,7 @@ const PLATE_RING := 9.6
 const CLIMB_LAMPS := 7
 const TUBE_OUT_S := 0.55
 const LAMP_OUT_S := 0.4
+const CAGE_OUT_S := 0.4
 # The frame over each mouth, metres from the middle of the trough and above its floor. Its shape
 # names the way before any lamp does: round goes in, pointed goes high.
 const ROUND_CROWN: Array[Vector2] = [Vector2(15, 9), Vector2(13.9, 12.4), Vector2(10.6, 15.4), Vector2(5.7, 17.3), Vector2(0, 18)]
@@ -193,6 +194,15 @@ func _row(mesh: Mesh, count: int) -> MultiMesh:
 # The blow sets out from the plate for this mouth.
 func send(index: int) -> void:
 	seams[index].age = 0.0
+
+
+# Whether the seventh lamp's cage is drawn, and lit.
+func cage_shown() -> bool:
+	return lantern.is_visible_in_tree()
+
+
+func cage_lit() -> bool:
+	return cage_shown() and lantern.get_child(0).material_override == _glow
 
 
 # How far the blow has come along the seam: 0 at the plate, 1 at the mouth, below 0 while none runs.
@@ -450,6 +460,9 @@ func _lamp(at: Vector3, tall: bool, label: String) -> MeshInstance3D:
 func drain(left: int) -> void:
 	deck.set_stage(left)
 	lantern.visible = left <= 1
+	lantern.scale = Vector3.ONE
+	for rib: MeshInstance3D in lantern.get_children():
+		rib.material_override = _glow if left > 0 else _iron
 	level = 0.0 if left <= 1 else (left - 1) * full / 3.0
 	if left == 1:
 		for i in lamps.size() - 1:
@@ -463,7 +476,8 @@ func drain(left: int) -> void:
 
 
 # The last break: every light that was on goes out, one after another, tube by tube and then
-# down the line of lamps, and the seventh stays. It runs on its own, the fight being over.
+# down the line of lamps, and the seventh stays. Its cage says where the fight goes on, so with the last blow it is dark and
+# folds away, clear of the gates. It runs on its own, the fight being over.
 func _process(delta: float) -> void:
 	if dark < 0.0:
 		return
@@ -471,7 +485,8 @@ func _process(delta: float) -> void:
 	deck.fold(dark)
 	for seam in seams:
 		_lay(seam, dark < TUBE_OUT_S)
-	lantern.rotate_y(delta * 0.85)
+	lantern.visible = dark < CAGE_OUT_S
+	lantern.scale = Vector3.ONE * maxf(0.01, 1.0 - dark / CAGE_OUT_S)
 	for i in strings.size():
 		var on := dark < TUBE_OUT_S * (i + 1)
 		spills[i].visible = on

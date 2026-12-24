@@ -101,6 +101,7 @@ const SYNERGY := "synergy"
 # A charge this close to a machine, a standing piece or the ground throws up that.
 const STUFF_REACH := 1.5
 const DEBRIS := "debris"
+const WARDEN_FELL_S := 8.0
 const FIGHT_GROUPS := ["enemy", "enemy_shot", "telegraph", "ally_husk", "ally_zone", "leader_debris"]
 const CHIP := 0.2
 const WARDEN_FALLBACK := [
@@ -6038,6 +6039,20 @@ func hold_blows_while(asked: Callable) -> void:
 			shot.call_off()
 
 
+# A Warden has fallen: what the crews had begun is called off and nobody starts a blow for a while, so the pilot may
+# look at the gates. They go on moving and can be hit, with their lamps out and their heads to him.
+func warden_fell(at: Vector3) -> void:
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		if enemy is EnemyBase and enemy.kind != "warden":
+			enemy.drop_everything()
+			if is_instance_valid(enemy.machine):
+				enemy.machine.daze(at, func() -> bool: return AttackBudget.at_peace())
+	for shot in get_tree().get_nodes_in_group("enemy_shot"):
+		if shot.has_method("call_off"):
+			shot.call_off()
+	AttackBudget.make_peace(WARDEN_FELL_S)
+
+
 func blows_live() -> bool:
 	if not ctx.flow.in_play():
 		return false
@@ -6058,7 +6073,7 @@ func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 	_hit_body = null
 	var shooter := _hit_shooter
 	_hit_shooter = null
-	if not blows_live() or (ctx.run != null and (ctx.run.shielded() or (big > 0.0 and not ctx.run.claim_big_hit()))):
+	if not blows_live() or AttackBudget.at_peace() or (ctx.run != null and (ctx.run.shielded() or (big > 0.0 and not ctx.run.claim_big_hit()))):
 		# Refused whole: nothing that goes with the blow happens either.
 		if big > 0.0 and is_instance_valid(body):
 			body.blow_landed = false
