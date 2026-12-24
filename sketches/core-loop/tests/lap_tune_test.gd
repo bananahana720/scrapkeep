@@ -68,7 +68,7 @@ func _whole_way() -> void:
 	_pump_bars(6)
 	_t.eq("under the pictures the quiet music plays", _pack(), "summary")
 	_t.check("fixture: the broken hull muffles the band", await _muffled())
-	_t.check("fixture: and the band is whole again before the pictures end", not await _muffled(300))
+	_t.check("fixture: and the band is whole again before the pictures end", not await _muffled(3.0))
 	var bar := _ride()
 	_t.eq("the ride: the park tune plays", _pack(), RIDE_PACK)
 	_t.eq("the ride: it starts on the next bar line", _entered_at(), bar)
@@ -78,7 +78,8 @@ func _whole_way() -> void:
 	_t.check("the ride: every part of the band is whole", _audio.ace.voices.size() == 3
 		and _audio.ace.voices.all(func(v): return is_equal_approx(v.gain, 1.0)), str(_audio.ace.voices.map(func(v): return [v.stem, v.gain])))
 	_t.check("fixture: the hull is still nearly broken", _game.run.hp < _game.run.max_hp * 0.3)
-	_t.check("the ride: nothing muffles the band", not await _muffled())
+	# Long enough for low health to be allowed a new moment (MixRows.LOW_HEALTH gap_s) by the time the numbers come.
+	_t.check("the ride: nothing muffles the band", not await _muffled(float(MixRows.LOW_HEALTH["gap_s"])))
 	_t.eq("the ride: the mix is that of open play", _audio.mix_state(), "roam")
 	_t.check("fixture: the set director is on", _audio.set_director_on())
 	var booked := -1
@@ -212,10 +213,12 @@ func _ride() -> int:
 	return bar
 
 
-# Whether the music's low-pass is closed once the mix has had a second to settle.
-func _muffled(frames := 60) -> bool:
+# Whether the music's low-pass is closed once the mix has had this many seconds to settle.
+func _muffled(seconds := 1.0) -> bool:
 	_audio.set_process(true)
-	await _frames(frames)
+	var until: float = _audio.clock + seconds
+	while _audio.clock < until:
+		await physics_frame
 	_audio.set_process(false)
 	return bool(_audio.music_dsp.snapshot()["lpf_enabled"])
 
