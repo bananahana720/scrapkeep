@@ -352,6 +352,11 @@ func showing() -> String:
 	return _holder
 
 
+# Something to look at is up. Small talk and notes are not that.
+func card_up() -> bool:
+	return _holder != "" and _rank != Rank.NOTE and _rank != Rank.LINE
+
+
 func drop_all() -> void:
 	_starter = ""
 	_waiting.clear()

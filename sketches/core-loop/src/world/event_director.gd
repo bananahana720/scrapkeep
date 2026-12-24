@@ -815,10 +815,7 @@ func _park_half(state: Dictionary, site: Dictionary) -> Vector2:
 
 
 func _park_in_footprint(state: Dictionary, ball: Vector3) -> bool:
-	if state.weather or not _park_is_flood(state.row):
-		return false
-	var site: Dictionary = NaturalFootprint.resolve(state.row, _park_sites[state.row.site])
-	return ParkMap.footprint_contains(site, Vector2(ball.x, ball.z), 0.0, Vector2.INF, _park_half(state, site))
+	return not state.weather and _park_is_flood(state.row) and _park_reaches(state, ball)
 
 
 static func _park_hold_spent(state: Dictionary) -> bool:
@@ -884,6 +881,17 @@ func _park_world(state: Dictionary, form: String, phase: String) -> Dictionary:
 # True while the park or the weather has announced something that has not come yet.
 func warning() -> bool:
 	return squall_warning() > 0.0 or _park_states.any(func(state: Dictionary) -> bool: return state.phase == ANNOUNCED)
+
+
+# Whether the ball is in the middle of something the park is doing. Weather is everywhere and does not count.
+func holds(ball: Vector3) -> bool:
+	return _park_states.any(func(state: Dictionary) -> bool:
+		return state.phase == LIVE and not state.weather and _park_reaches(state, ball))
+
+
+func _park_reaches(state: Dictionary, ball: Vector3) -> bool:
+	var site: Dictionary = NaturalFootprint.resolve(state.row, _park_sites[state.row.site])
+	return ParkMap.footprint_contains(site, Vector2(ball.x, ball.z), 0.0, Vector2.INF, _park_half(state, site))
 
 
 func park_states() -> Array[Dictionary]:

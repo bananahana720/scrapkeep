@@ -28,11 +28,10 @@ var _bubble_hid := false
 var _pick_quiet := false
 var companion_panel
 var _offer_pending := false
-var _turn_put_off := false
-var _next_park := false
+var _put_off := false
+var _asked_ahead := false
 var _rolled_off := false
 var _stood := 0.0
-var _offer_after_ride := false
 var _kit_waits := false
 const STOOD_S := 0.4
 var _held := false
@@ -94,17 +93,17 @@ func setup(game_ref) -> void:
 	game.events.tree_offered.connect(func(_c: String, _d: int, _choices: Array): _offer_later())
 	game.events.tree_picked.connect(func(_c: String, _n: String, _d: int): _offer_later())
 	game.events.run_started.connect(func(_c: String):
-		_offer_after_ride = false
 		close_all())
 	game.events.stage_entered.connect(func(_i: int, retry: bool):
-		if _offer_after_ride:
-			_offer_after_ride = false
-			_offer_later()
 		if retry:
 			close_all()
-			# A turn not taken yet comes back with the ball, or it would wait a whole world.
-			_kit_waits = tree() != null and tree().turn_pending())
-	game.events.flow_changed.connect(func(_s: String):
+		# What is still owed comes along, put off or not.
+		_put_off = false
+		_kit_waits = armed and tree() != null and tree().pending())
+	game.flow.before_ride = hold_ride
+	game.events.flow_changed.connect(func(s: String):
+		if s != "victory":
+			_asked_ahead = false
 		if not game.flow.in_play():
 			close_all()
 		else:
@@ -157,32 +156,39 @@ func _sync_pick() -> void:
 	var t = tree()
 	if not armed or t == null or not game.flow.in_play():
 		return
-	_next_park = t.pending() and not _card_due(t)
+	_kit_waits = t.pending() and not _put_off
 	if not _card_due(t):
 		if pick.is_open():
 			close_pick()
 		else:
 			_resync_start_card()
-		return
-	if _turn_put_off and t.turn_pending():
-		return
-	# Keep the kit choice, but don't pause the river between impact and the crest.
-	if game.flow.riding_exit():
-		_offer_after_ride = true
-		return
-	if pick.is_open() and pick.depth == t.next_depth():
-		return
+	elif pick.is_open() and pick.depth != t.next_depth():
+		open_pick()
+
+
+# The turn of the craft is chosen where the world was won: the win has told all it has to tell, and the ride to the next
+# world has not begun. True holds the ride back, until the card has gone from the screen.
+func hold_ride() -> bool:
+	if pick.visible:
+		return true
+	if _asked_ahead:
+		return false
+	_asked_ahead = true
+	var world = game.get("world")
+	if world == null or not world.has_method("offer_turn_ahead") or not world.offer_turn_ahead() or not armed:
+		return false
 	open_pick()
-	if not pick.is_open():
-		_resync_start_card()
+	return pick.is_open()
 
 
-# In the park behind a fallen boss only the turn of the craft opens; an upgrade waits one park.
+# In the park behind a fallen boss, and in one where a turn was taken, an upgrade waits one park.
 func _card_due(t) -> bool:
 	if t == null or not t.pending():
 		return false
 	var world = game.get("world")
-	return t.turn_pending() or world == null or not world.has_method("turn_park") or not world.turn_park()
+	if world == null or not world.has_method("turn_park"):
+		return true
+	return not (world.turn_spent() if t.turn_pending() else world.turn_park())
 
 
 func _resync_start_card() -> void:
@@ -194,9 +200,7 @@ func open_pick() -> void:
 	var t = tree()
 	if not _card_due(t):
 		return
-	var held: bool = not pick.is_open() and game.flow.in_play() \
-			and (not game.flow.choice_may_open() if _kit_waits else game.flow.choice_blocked())
-	if held:
+	if not pick.is_open() and game.flow.in_play() and game.flow.choice_blocked():
 		_kit_waits = true
 		return
 	_kit_waits = false
@@ -220,23 +224,26 @@ func _swap_late_offer() -> void:
 
 func close_pick(chosen_index := -1) -> void:
 	pick.close(chosen_index)
-	if game.flow != null and game.flow.in_play():
-		game.flow.show_start_card()
+	if game.flow != null:
+		game.flow.choice_closed()
+		if game.flow.in_play():
+			game.flow.show_start_card()
 	_apply_hold()
 
 
-# "Later" on a turn of the craft means the next time the ball comes to rest. The rest the card was
+# "Later" means the next time the ball comes to rest, or the next park. The rest the card was
 # put off in does not count, and neither does a bump that stops the ball for a moment.
 func put_off() -> void:
 	var t = tree()
-	_turn_put_off = t != null and t.turn_pending()
+	_put_off = t != null and t.pending()
+	_kit_waits = false
 	_rolled_off = false
 	_stood = 0.0
 	close_pick()
 
 
 func _step_put_off(delta: float) -> void:
-	if not _turn_put_off or not game.flow.in_stage():
+	if not _put_off or not game.flow.in_stage():
 		return
 	if not game.flow.slow():
 		_rolled_off = true
@@ -244,7 +251,7 @@ func _step_put_off(delta: float) -> void:
 	elif _rolled_off:
 		_stood += delta
 		if _stood >= STOOD_S:
-			_turn_put_off = false
+			_put_off = false
 			_kit_waits = true
 
 
@@ -257,15 +264,11 @@ func choose(index: int) -> void:
 		return
 	if not t.pick(String(nodes[index]["id"])):
 		return
-	if t.pending():
-		open_pick()
-	else:
-		close_pick(index)
+	close_pick(index)
 
 
 func close_all() -> void:
-	_turn_put_off = false
-	_next_park = false
+	_put_off = false
 	_kit_waits = false
 	if pick.is_open():
 		pick.close()
@@ -349,7 +352,7 @@ func kit_pick_due() -> bool:
 	if not armed:
 		return false
 	var t = tree()
-	return pick.is_open() or ((_offer_pending or _kit_waits) and _card_due(t))
+	return pick.is_open() or (_kit_waits and _card_due(t) and game.flow.choice_due())
 
 
 func sync_briefing() -> void:
@@ -396,12 +399,8 @@ var _ws_accum := 0.0
 
 func _process(_delta: float) -> void:
 	_step_put_off(_delta)
-	if _next_park and game.flow.in_stage() and _card_due(tree()):
-		_next_park = false
-		_kit_waits = true
-	if _kit_waits and game.flow.in_stage() and game.flow.choice_may_open():
-		_kit_waits = false
-		_sync_pick()
+	if _kit_waits and armed and not pick.is_open() and _card_due(tree()) and game.flow.choice_due():
+		open_pick()
 	var tree := get_tree() if is_inside_tree() else null
 	var root := tree.root if tree != null else null
 	if root != null and bool(root.get_meta("horde_active", false)) and not armed:
@@ -491,7 +490,7 @@ func _pick_key(event: InputEvent) -> bool:
 			pick.read_parts()
 		return true
 	if event.is_action_pressed("ui_cancel"):
-		close_pick()
+		put_off()
 		return true
 	if event.is_action_pressed("ui_left"):
 		pick.step_focus(-1)
