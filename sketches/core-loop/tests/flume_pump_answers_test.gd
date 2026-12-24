@@ -478,7 +478,7 @@ func _glass() -> void:
 	var clear := _at(2.0, 12.0)
 	game.player.reset_to(clear)
 	await _frames(2)
-	game.camera.cam.global_position = _at(2.0, 17.0) + Vector3.UP * 3.0
+	game.camera.cam.global_position = _at(2.0, 13.5) + Vector3.UP * 3.0
 	game.camera.cam.look_at(clear)
 	for n in 3:
 		driver.clock += 1.0
@@ -489,7 +489,8 @@ func _glass() -> void:
 		game.player.reset_to(here)
 		await _frames(2)
 		var cam: Camera3D = game.camera.cam
-		cam.global_position = _at(2.0, 17.0) + Vector3.UP * 3.0
+		# Near enough for the glass of the housing: further off, the hole opens in it.
+		cam.global_position = _at(2.0, 13.5) + Vector3.UP * 3.0
 		cam.look_at(here)
 		driver.clock += 1.0
 		view.pose(w, driver)

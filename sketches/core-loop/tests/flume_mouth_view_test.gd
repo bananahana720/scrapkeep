@@ -3,7 +3,7 @@
 # PLANT --plant-never-given-back -> [... the ball is not behind the pump's edge]
 # PLANT --plant-glass-only-near -> [... the ball is not behind the horn]
 # PLANT --plant-never-taken -> [the horn is not painted twice]
-# PLANT --plant-forgetful-horn -> [... once it thins, the horn does not come back before the ball is past]
+# PLANT --plant-never-taken -> [14 m/s, 0.0 m aside, shut: once it thins, the horn does not come back before the ball is past]
 extends SceneTree
 
 # How much of the picture a horn covers while the ball flies through or past its mouth, read after the lens has its last
@@ -48,15 +48,8 @@ class GlassOnlyNear extends View:
 	func _wanted_glass(part: MeshInstance3D, lens: Vector3, points: Array[Vector3]) -> float:
 		return super(part, lens, points) if lens.distance_to(part.global_position) < 12.0 else 0.0
 
-
-# It turns solid as soon as it hides nothing for one tick.
-class ForgetfulHorn extends LateGlass:
-	func _look_through(camera: Camera3D, dt: float) -> void:
-		for part in _veils:
-			_wants[part] = 0.0
-			_clear_for[part] = STAYS
-			_far_for[part] = STAYS
-		super(camera, dt)
+	func _still_by(_part: MeshInstance3D, _lens: Vector3, _ball: Vector3) -> bool:
+		return false
 
 
 class Eye extends Node:
@@ -112,13 +105,15 @@ func look() -> Dictionary:
 	var into := horn.global_transform.affine_inverse()
 	var by: bool = View.HORN_ROOM.intersects_segment(into * lens, into * game.player.shown_position()) != null
 	var solid := 0.0
+	var own := 0.0
 	var painted := 0
 	for part: MeshInstance3D in parts:
 		if horn.is_ancestor_of(part) and part.name != "Outline" and part.is_visible_in_tree():
 			var other: bool = game.combat.view_cover.covers(part)
 			painted += int(other and view.glass(part) > 0.0)
+			own = maxf(own, 1.0 - view.glass(part))
 			solid = maxf(solid, 1.0 if other else 1.0 - view.glass(part))
-	return {"share": hit / total, "dark": veil / total, "by": by, "solid": solid, "painted": painted}
+	return {"share": hit / total, "dark": veil / total, "by": by, "solid": solid, "own": own, "painted": painted}
 
 
 # The whole horn with its cap and its thin lines, where the live mouth is.
@@ -158,7 +153,7 @@ func _run() -> void:
 func _planted() -> View:
 	if T.plant_active("--plant-glass-only-near"):
 		return GlassOnlyNear.new()
-	return ForgetfulHorn.new() if T.plant_active("--plant-forgetful-horn") else View.new()
+	return View.new()
 
 
 func _pass(open: bool, speed: float, aside: float) -> void:
@@ -204,10 +199,10 @@ func _pass(open: bool, speed: float, aside: float) -> void:
 	for row in eye.rows:
 		painted += row.painted
 		if row.by:
-			# What was thin when the pass began may turn solid first.
-			thinning = thinning or row.solid < thinnest - 0.001
+			# What was thin when the pass began may turn solid first. From then on no other paint may be over its glass.
+			thinning = thinning or row.own < thinnest - 0.001
+			thinnest = minf(thinnest, row.own) if thinning else row.own
 			back = maxf(back, row.solid - thinnest) if thinning else back
-			thinnest = minf(thinnest, row.solid) if thinning else row.solid
 		most = maxf(most, row.share)
 		dark = maxf(dark, row.dark)
 		over = over + 1 if row.dark > DARK else 0
@@ -234,18 +229,23 @@ func _from_afar() -> void:
 			var ball: Vector3 = what[1] + what[2] * float(what[3]) + Vector3.UP * 1.05
 			var lens: Vector3 = what[1] - what[2] * (far + 8.0) + Vector3.UP * 4.0
 			var side: Vector3 = lens.direction_to(ball).cross(Vector3.UP).normalized()
+			var rim := Vector3.ZERO
 			if what[0] == "pump's edge":
-				# Out sideways until only the rim of the ball is behind it.
-				while _before(lens, ball).size() > 0:
-					ball += side * 0.1
-				await _look_from(what[1] - what[2] * float(what[4]) + Vector3.UP * 3.0, ball)
-				await _look_from(lens, ball)
-				_judge(what[0], far, _before(lens, ball - side * 0.4))
-				continue
+				# Out sideways until what is solid lets the middle of the ball be seen, and its rim is still behind the drawn pump.
+				for step in 160:
+					var aside := side * (step / 2 * 0.1) * (1.0 if step % 2 == 0 else -1.0)
+					rim = -aside.normalized() * 0.8
+					if step > 1 and _solid_free(lens, ball + aside) and not _before(lens, ball + aside + rim).is_empty():
+						ball += aside
+						break
 			await _look_from(what[1] - what[2] * float(what[4]) + Vector3.UP * 3.0, ball)
 			await _look_from(lens, ball)
-			_judge(what[0], far, _before(lens, ball))
+			_judge(what[0], far, _before(lens, ball + rim))
 	game.camera.process_mode = Node.PROCESS_MODE_INHERIT
+
+
+func _solid_free(from: Vector3, to: Vector3) -> bool:
+	return root.world_3d.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(to, from, 1)).is_empty()
 
 
 func _look_from(lens: Vector3, ball: Vector3) -> void:

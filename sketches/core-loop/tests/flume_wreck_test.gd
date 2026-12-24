@@ -52,8 +52,31 @@ const TURNS := deg_to_rad(120.0)
 var t := T.new("flume_wreck_test")
 
 
-# The shaft waits until it hides the middle of the ball itself.
+# The lamps go while the shaft waits until it hides the ball itself.
 class LateShaft extends View:
+	var _lamps_hide := false
+
+	func _shaft_hides(lens: Vector3, points: Array[Vector3]) -> bool:
+		_lamps_hide = super(lens, points)
+		return false
+
+	func _thin_lamps(amount: float) -> void:
+		super(THIN if _lamps_hide else amount)
+
+
+class NoThinning extends View:
+	func _shaft_hides(_lens: Vector3, _points: Array[Vector3]) -> bool:
+		return false
+
+	func _touches(_part: MeshInstance3D, _lens: Vector3, _before: Array[Vector3]) -> bool:
+		return false
+
+	func _wanted_glass(_part: MeshInstance3D, _lens: Vector3, _points: Array[Vector3]) -> float:
+		return 0.0
+
+
+# It turns solid as soon as it no longer hides the middle of the ball.
+class ForgetfulShaft extends View:
 	func _shaft_hides(_lens: Vector3, _points: Array[Vector3]) -> bool:
 		return false
 
@@ -63,14 +86,6 @@ class LateShaft extends View:
 	func _wanted_glass(part: MeshInstance3D, lens: Vector3, points: Array[Vector3]) -> float:
 		return super(part, lens, points.slice(0, 1))
 
-
-class NoThinning extends LateShaft:
-	func _wanted_glass(_part: MeshInstance3D, _lens: Vector3, _points: Array[Vector3]) -> float:
-		return 0.0
-
-
-# It turns solid as soon as it is out of the ball's way for one tick.
-class ForgetfulShaft extends LateShaft:
 	func _look_through(camera: Camera3D, dt: float) -> void:
 		for part in _veils:
 			_wants[part] = 0.0
@@ -283,7 +298,7 @@ func _look_past_lamps(case: String, view: Node3D, wreck: Wreck, middle: Vector3)
 	var places := view.find_child("Fallen", true, false).find_children("Hood", "", true, false).map(func(hood: Node3D) -> float: return (hood.global_position - middle).dot(wreck.way))
 	var starts: float = places.min() - 1.0
 	var ends: float = places.max() + 1.0
-	var ticks := roundi(hz * 0.8)
+	var ticks := roundi(hz * 1.4)
 	var longest := 0
 	var covered := 0
 	var column := view.find_child("Column", true, false) as MeshInstance3D
@@ -293,6 +308,7 @@ func _look_past_lamps(case: String, view: Node3D, wreck: Wreck, middle: Vector3)
 	var inside := 0
 	var most_inside := 0
 	var among := 0
+	var blurred := 0
 	for along: float in [-1.0, 1.0]:
 		for beside: float in [-1.0, 1.0]:
 			for slant: float in [0.5, 0.2]:
@@ -301,6 +317,14 @@ func _look_past_lamps(case: String, view: Node3D, wreck: Wreck, middle: Vector3)
 				var thinnest := 1.0
 				var thinning := false
 				inside = 0
+				# The tower is solid again before each ride.
+				for tick in hz * 2:
+					game.player.reset_to(middle + wreck.way * starts + side * beside * 25.0 + Vector3.UP * 1.05)
+					game.camera.snap(side * beside)
+					await _frames(1)
+					if tick > hz / 2 and view.glass(column) == 0.0:
+						break
+				blurred += int(view.glass(column) > 0.0)
 				for tick in ticks:
 					game.player.reset_to(middle + wreck.way * lerpf(starts, ends, float(tick if along > 0.0 else ticks - tick) / ticks) + side * beside * 3.6 + Vector3.UP * 1.05)
 					game.camera.snap(look)
@@ -323,6 +347,7 @@ func _look_past_lamps(case: String, view: Node3D, wreck: Wreck, middle: Vector3)
 						thinning = thinning or solid < thinnest - 0.001
 						back = maxf(back, solid - thinnest) if thinning else back
 						thinnest = minf(thinnest, solid) if thinning else solid
+	t.eq(case + ": the tower is solid before each ride", blurred, 0)
 	t.check(case + ": the lens does get in among the lamps", among > hz / 4, "%d ticks" % among)
 	t.check("the shaft thins out with its lamps", apart <= 0.001 and most_inside <= roundi(hz * LAMPS_S), "%s: %.2f apart, solid round the lens for %.2f s" % [case, apart, float(most_inside) / hz])
 	t.check("once it thins, the tower does not come back before the ball is past", back <= 0.001, "%s: by %.2f" % [case, back])
