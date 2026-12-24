@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "37a7b0a3625f34b13f91254b4803965e62f55c72ea983ec21a57979d9c3ba1e0",
+  "bake_sha256": "6655aae0ca831387fba0020909e1e7aabf5fcc7ddf26f2f5dc9e6487eeb30b30",
   "beacon_ok": true,
   "breaches": [],
   "bytes": 986560,
@@ -227,7 +227,7 @@
       "value": 1.416
     }
   ],
-  "tool_sha256": "dafb5ecb1785fe25f40e98cdc3fe50db767e227d9533d16114603088bdebcabb",
+  "tool_sha256": "85d884593fdf0665a055eb9ff448f089fde2d2a60e29eb84862787692bb438a1",
   "zones": {
     "anchors": [
       {

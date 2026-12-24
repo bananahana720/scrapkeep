@@ -2564,6 +2564,7 @@ static func set_motion_statics(on: bool) -> void:
 func set_reduced_motion(on: bool) -> void:
 	_reduced_motion_cached = on
 	set_motion_statics(on)
+	_tell_comfort_followers()
 	if ResourceLoader.has_cached(WORLD_FX_PATH):
 		var wfx_cur = (load(WORLD_FX_PATH) as Script).get("current")
 		if is_instance_valid(wfx_cur):
@@ -2590,8 +2591,14 @@ func set_reduced_motion(on: bool) -> void:
 				node.reduced_motion = on
 
 
+func _tell_comfort_followers() -> void:
+	if is_inside_tree():
+		get_tree().call_group(MotionPrefs.FOLLOWERS, "comfort_changed")
+
+
 func set_reduce_flashes(on: bool) -> void:
 	FlashGuard.on = on
+	_tell_comfort_followers()
 	if is_inside_tree() and ResourceLoader.has_cached(FX_LIBRARY_PATH):
 		var fx_lib := load(FX_LIBRARY_PATH) as Script
 		for p in get_tree().get_nodes_in_group(String(fx_lib.get("HEAT_GROUP"))):
