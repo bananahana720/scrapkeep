@@ -2319,7 +2319,7 @@ func _camp_stands_first() -> bool:
 func _build_camp_first() -> void:
 	const FRAME_USEC := 9000
 	if _camp == null:
-		if [MENU_PATHS[2], CAMP_MORNING_PATH, CAMP_ANSWERS].all(_bg_loaded.has):
+		if [MENU_PATHS[2], CAMP_MORNING_PATH, CAMP_ANSWERS].all(func(path: String) -> bool: return _bg_loaded.has(path)):
 			_make_camp()
 			_boot("camp_first_begins")
 		return
