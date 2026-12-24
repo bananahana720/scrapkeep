@@ -242,7 +242,7 @@ func _open_river(delta: float) -> void:
 		_water.visible = true
 		_surface.set_shader_parameter("front", (_elapsed - BREAKTHROUGH) * 97.0)
 		if previous < BREAKTHROUGH and is_instance_valid(sound) and not _races.is_empty():
-			sound.play_at("ride_sheet", _races[0].global_position, 5.0, 0.84, "SFX", "sluice_gush_roar")
+			sound.play_at("ride_sheet", _races[0].global_position, 9.5, 0.84, "SFX", "sluice_gush_roar")
 	var surge := BREAKTHROUGH + CLIMB
 	if _elapsed < surge:
 		return
