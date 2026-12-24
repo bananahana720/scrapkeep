@@ -122,7 +122,8 @@ func _process(delta: float) -> void:
 
 
 func _take() -> void:
-	var post: Vector3 = _ctx.root.world.wish.left_from()
+	var game = _ctx.get("root")
+	var post: Vector3 = game.world.wish.left_from() if game != null else Vector3.INF
 	if post == Vector3.INF:
 		return
 	_from = (post - global_position).limit_length(LEAP_M)
