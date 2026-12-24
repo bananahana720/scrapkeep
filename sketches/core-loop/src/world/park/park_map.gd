@@ -203,6 +203,8 @@ func _fill() -> void:
 			site["face"] = _v2(row["face"]).normalized()
 		if row.has("bar"):
 			site["bar"] = String(row["bar"])
+		if bool(row.get("through", false)):
+			site["through"] = true
 		if row.get("extra", "") == "card_2":
 			site["extra"] = "card_2"
 		if row.has("alts"):

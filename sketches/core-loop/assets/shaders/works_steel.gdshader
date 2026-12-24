@@ -8,7 +8,8 @@ render_mode diffuse_burley, specular_schlick_ggx;
 //
 // UV      place on the plate, along and across
 // UV2     size of the plate
-// COLOR   r a number of its own, g which rivets (see rivets()), b how open to the sky, a which paint
+// COLOR   r a number of its own, g which rivets (see rivets()) plus SHELL on the outside of a channel, b how open to the
+//         sky, a which paint
 // CUSTOM0 along the channel, across it from the middle (signed), 1 on a surface that is ridden, 1 under a sheet of water
 // CUSTOM1 where the rubbed lane lies across, its half width, the same two for the water
 
@@ -31,11 +32,14 @@ global uniform float water_flow_scale;
 // How far this wall has faded out from between the lens and the ball, and the height below which it stays
 // (src/presentation/standing_wall.gd).
 uniform vec2 stands_aside = vec2(0.0);
+// How far the outside of this channel has opened up (src/presentation/open_shell.gd).
+uniform float shell_open = 0.0;
 
 const float TILE = 4.0;
 const float RIVET = 0.025;
 const float INSET = 0.065;
 const float PITCH = 0.16;
+const int SHELL = 4;
 // A sheet of water over a whole plate has a wave every so many metres.
 const float WAVE_M = 5.0;
 
@@ -112,15 +116,28 @@ bool stood_aside(vec3 at, vec2 pixel) {
 	return gone > fract(52.982 * fract(dot(pixel, vec2(0.06711, 0.00584))));
 }
 
+// Of an open channel's outside, plates, ribs and girders alike, what is nearer than the ball is gone. The top of the lip
+// stays, so the wall's line is still read, but for the stretch that would brush the lens.
+bool shell_cut(bool shell, vec3 eye, mat4 view, vec2 pixel) {
+	float ball_z = (view * vec4(horde_sight_ball.xyz, 1.0)).z;
+	if (shell_open <= 0.0 || horde_sight_ball.w <= 0.0 || ball_z >= -0.1) {
+		return false;
+	}
+	float near = shell ? 1.0 - smoothstep(0.88, 1.15, eye.z / ball_z) : 1.0 - smoothstep(1.5, 3.5, -eye.z);
+	return shell_open * near > fract(52.982 * fract(dot(pixel, vec2(0.06711, 0.00584))));
+}
+
 void fragment() {
-	if (!IN_SHADOW_PASS && (chase_cut_ridden(VERTEX, NORMAL, VIEW_MATRIX, FRAGCOORD.xy)
+	int mode = int(round(plate.g * 8.0));
+	bool shell = mode >= SHELL;
+	mode -= shell ? SHELL : 0;
+	if (!IN_SHADOW_PASS && (way.z < 0.5 && shell_cut(shell, VERTEX, VIEW_MATRIX, FRAGCOORD.xy) || chase_cut_ridden(VERTEX, NORMAL, VIEW_MATRIX, FRAGCOORD.xy)
 			|| stood_aside((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, FRAGCOORD.xy))) {
 		discard;
 	}
 	float pixel = max(length(dFdx(UV)), length(dFdy(UV)));
 	bool ridden = way.z > 0.5;
 	float seed = plate.r;
-	int mode = int(round(plate.g * 8.0));
 	int paint = int(round(plate.a * 8.0));
 	vec2 p = UV;
 

@@ -45,6 +45,7 @@ const HOOK_R := 1.4
 const HOOK_SOLID_R := 1.3
 ## The friction of what stands upright. A ball that meets a wall at a slant slides on along it; at full friction it stops.
 const WALL_GRIP := 0.2
+const RAIL_THICK_M := 0.2
 
 
 class Kicker:
@@ -262,6 +263,7 @@ func _build_channel(row: Dictionary, paths: Dictionary) -> void:
 		tris = _cut(tris, hole)
 	var tint := String(row.get("tint", "plain"))
 	var body := _solid(String(row["id"]), _closed(tris, row, paths), tint)
+	_build_rail(body, PipeSweep.rail(row, path))
 	if row.has("lid"):
 		# While the lid holds, the ball rolls on the uncut surface: the seam round a hole throws it.
 		var under := _shape(_closed(whole, row, paths))
@@ -286,6 +288,26 @@ func _build_channel(row: Dictionary, paths: Dictionary) -> void:
 	for bent in PipeSweep.bents(path, _ground):
 		for k in [0, 2]:
 			_leg(legs, bent[k], bent[k + 1])
+
+
+## A rail has no friction, so a ball that meets it at a slant keeps all of its speed along it.
+func _build_rail(channel: StaticBody3D, feet: PackedVector3Array) -> void:
+	if feet.size() < 2:
+		return
+	var up := Vector3.UP * PipeSweep.RAIL_M
+	var tris := []
+	for i in feet.size() - 1:
+		var out := (feet[i + 1] - feet[i]).cross(Vector3.UP).normalized() * RAIL_THICK_M * 0.5
+		for face: Array in [[out, out + up], [-out, -out + up], [-out + up, out + up]]:
+			var a := feet[i] + (face[0] as Vector3)
+			var b := feet[i + 1] + (face[0] as Vector3)
+			var c := feet[i + 1] + (face[1] as Vector3)
+			var d := feet[i] + (face[1] as Vector3)
+			tris.append_array([[a, b, c, float(i)], [a, c, d, float(i)]])
+	var rail := _solid(channel.name + "_rail", tris, "plain")
+	rail.physics_material_override = PhysicsMaterial.new()
+	rail.physics_material_override.friction = 0.0
+	rail.reparent(channel, false)
 
 
 ## A channel's surface as it meets its neighbours: less what lies inside a channel it merges with, plus
