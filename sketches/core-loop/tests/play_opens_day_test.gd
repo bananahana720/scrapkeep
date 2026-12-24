@@ -54,6 +54,10 @@ class SlowCamp extends Node:
 # A game whose first park is there when the test says so.
 class Loading extends Game:
 	var comes := false
+	var all_read := false
+
+	func _all_loaded() -> bool:
+		return (all_read or not comes) and super()
 
 	func first_park() -> Dictionary:
 		return {"state": &"coming", "share": 0.5} if comes else super()
@@ -318,11 +322,42 @@ func _first_start_waits_for_the_park_alone() -> void:
 	driver.post()
 	WorkerThreadPool.wait_for_task_completion(compile)
 
+	# The driver knew Camp as it stood, but not in the light of the scene.
 	await _covered(true)
 	_game.screen_key(KEY_SPACE)
 	await _frames(3)
 	RenderingServer.frame_post_draw.emit()
-	await _until(func(): return _shot() == "cup", SCENE_S)
+	await _until(_playing, SCENE_S)
+	_t.check("first start: Camp gets ready behind the title", _playing() and not _game.camp_morning.covers())
+	compile = WorkerThreadPool.add_task(driver.wait, true)
+	for i in 120:
+		await process_frame
+		RenderingServer.frame_post_draw.emit()
+	_t.check("first start: it does not go dark for a picture the driver still compiles", _playing() and not _game.camp_morning.covers() and _shot() == "" and _game.screens.visible)
+	_game.comes = false
+	await _until(_in_park, 2)
+	_t.check("first start: and when the park is there first, the run begins from the title", _in_park() and _runs[0] == 1 and not root.disable_3d)
+	driver.post()
+	WorkerThreadPool.wait_for_task_completion(compile)
+
+	await _covered(true)
+	_game.all_read = true
+	_game.screen_key(KEY_SPACE)
+	for i in 120:
+		await process_frame
+		RenderingServer.frame_post_draw.emit()
+	_t.check("first start: with everything loaded Camp is not begun any more", _game.play_pending() and not _playing())
+	_game.comes = false
+	await _until(_in_park, 2)
+	_t.check("first start: the run begins a moment later", _in_park() and _runs[0] == 1)
+
+	await _covered(true)
+	_game.screen_key(KEY_SPACE)
+	for i in SCENE_S * 60:
+		if _shot() == "cup":
+			break
+		await process_frame
+		RenderingServer.frame_post_draw.emit()
 	_t.check("first start: Camp is shown when it can be drawn before the park is there", _shot() == "cup" and not root.disable_3d and _game.camp_hub.root.visible)
 	await _until(_game.camp_morning.stands, SCENE_S)
 	_key(KEY_F)

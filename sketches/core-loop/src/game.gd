@@ -317,7 +317,8 @@ var _pending_on := "class_select"
 # For tests: the day opens in Camp as it does for a player, without a screen.
 var force_morning := false
 var _pending_since_ms := 0
-var _camp_asked := false
+# What the driver was asked to compile for the scene in Camp.
+var _asked := {}
 # How far Camp was when the wait for it was first looked at, and since when only its far land is missing.
 var _camp_seen := 0.0
 var _camp_seen_ms := -1
@@ -1409,7 +1410,7 @@ func _make_camp() -> void:
 	camp_morning.readied.connect(_raise_first_park)
 	camp_morning.darkened.connect(_boot.bind("dawn_dark"))
 	camp_morning.shown.connect(_boot.bind("dawn_first_picture"))
-	camp_morning.ended.connect(_boot.bind("dawn_end"))
+	camp_morning.ended.connect(func() -> void: _boot("dawn_end" if camp_morning.covers() else "dawn_left_out why=park"))
 	# Play says that it starts until nobody sees it any more.
 	camp_morning.darkened.connect(screens.sync_play_waiting.bind(false, 1.0))
 	hub.guests.append(CAMP_ANSWERS)
@@ -2352,7 +2353,7 @@ func _open_day(index: int) -> void:
 	_pending_pilot = index
 	_pending_on = flow.state_name()
 	_pending_since_ms = SimClock.display_msec()
-	_camp_asked = false
+	_asked.clear()
 	_camp_seen_ms = -1
 	_camp_all_up_ms = -1
 	_step_morning()
@@ -2391,7 +2392,7 @@ func _step_morning() -> void:
 	else:
 		up = _raise_camp()
 	var patient := comes if cold else waited <= PATIENCE_MS and (up or _camp_comes_in_time(waited, PATIENCE_MS))
-	if patient and not (up and _driver_knows_camp()):
+	if patient and not (up and driver_knows(&"camp")):
 		if not from_title:
 			screens.wait_for_park(index)
 		screens.sync_play_waiting(true, camp_hub.how_built() if _camp != null else 0.0, CAMP_WAIT)
@@ -2460,14 +2461,25 @@ func _camp_comes_in_time(waited: int, patience: int) -> bool:
 	return stands > _camp_seen and waited + looked * (1.0 - stands) / (stands - _camp_seen) <= patience
 
 
-# On a first start Camp's first picture would stand still until the driver has compiled it.
-func _driver_knows_camp() -> bool:
+func _all_loaded() -> bool:
+	return _gameplay_ready
+
+
+# On a first start a new picture stands still until the driver has compiled it. `what` names the picture: everything
+# that stands when it is asked for first counts for it. Once all of the park is loaded no picture of Camp is worth it.
+func driver_knows(what: StringName) -> bool:
 	if first_draws == null:
 		return true
-	if not _camp_asked:
-		_camp_asked = true
+	if _all_loaded():
+		return false
+	if not _asked.has(what):
+		_asked[what] = true
 		first_draws.mark()
-	return first_draws.settled()
+	if not first_draws.settled():
+		return false
+	# Physics would stand in line behind what the park still has compiled, and the picture with it.
+	PhysicsServer3D.set_active(false)
+	return true
 
 
 # The scene leaves the threads idle, and the first park's pipe works are the slowest thing behind the cover.

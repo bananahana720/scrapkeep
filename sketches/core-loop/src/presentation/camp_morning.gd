@@ -405,13 +405,19 @@ func _must_wait() -> bool:
 
 
 func _step_behind() -> void:
+	if _ended:
+		return
+	# The park was quicker. Nobody has seen anything of this, and the title stays until the launch covers it.
+	if _waits.is_valid() and not _must_wait():
+		_end()
+		return
 	if not _up:
 		_up = true
 		_to_do = _pieces()
 	if not _to_do.is_empty():
 		_to_do.pop_front().call()
 		return
-	if not _warm_up():
+	if not _warm_up() or not _game.driver_knows(&"scene"):
 		_dark_from = _clock_s
 		return
 	_black.modulate.a = clampf((_clock_s - _dark_from) / SWAP_S, 0.0, 1.0)
