@@ -6,13 +6,14 @@ import { launch } from "./lib/play-runtime.mjs";
 import { CORES, enterQueue } from "./lib/queue.mjs";
 import { brokeHere } from "./pit-blast-rides.mjs";
 
-const ROWS = 9;
+const ROWS = 12;
 const TIME_LIMIT_MS = 20 * 60 * 1000;
 const HELP = `Measures what the Pit's blast costs per frame at 1600x900, in real time and without vsync.
 
   node scripts/pit-blast-cost.mjs [--name NAME]
 
-Prints the frames of the fall with the dust and without it, and what the first red lane took.
+Prints the frames of the fall with the dust and without it, and what the first
+red lane, the first rock and the first dust took and had the graphics card make.
 Let nothing else draw meanwhile. The log goes to artifacts/local/pit-blast/<name> (default: cost).`;
 
 async function main() {
