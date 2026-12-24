@@ -252,10 +252,8 @@ func _cards() -> void:
 		var id: String = Secrets.PAINT_ROWS[pilot]
 		_game.events.achievement_earned.emit(id)
 		_t.eq("the card of %s" % id, Achievements.toast_text(id) in _game.hud.ach_waiting() + _game.hud.ach_toasts(), CHOICE.has(pilot))
-	var world: int = _game.run.world
-	_game.run.world = 2
+	_game.events.world_entered.emit(2)
 	_game.events.boss_defeated.emit()
-	_game.run.world = world
 	_t.check("the Waking still pays its paint into the save", _game.ctx.profile.has_cosmetic("paint_tarn_dig"))
 
 
