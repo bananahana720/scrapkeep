@@ -280,9 +280,17 @@ func _catch() -> void:
 	_t.eq("a trail patch never catches him", [_boss.state_name(), _falls], ["eject", 0])
 	var catches := 0
 	while _boss.state_name() == "eject" and catches < 12:
+		# _advance moved him a long way inside one step, and a body set down like that passes through the ball until
+		# the step after.
+		await physics_frame
+		await physics_frame
+		# Only a ball that touches him catches him. The blow falls as it first does, before his own step sees the touch
+		# and catches him without one.
 		Harness.put_ball(_game, scooter.global_position + Vector3.UP * 1.8)
-		await physics_frame
-		await physics_frame
+		for wait in 6:
+			await physics_frame
+			if _game.player.touches(scooter):
+				break
 		scooter.last_damage_source = "spark"
 		_game.combat.strike(scooter, "ram", 20.0)
 		catches += 1
