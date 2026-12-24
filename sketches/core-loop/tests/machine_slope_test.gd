@@ -18,8 +18,6 @@ const LOOKS := {"up": Vector3.RIGHT, "across": Vector3.BACK}
 const OFF_DEG := 3.0
 const OFF_LEVEL_M := 0.05
 const OFF_CONTACT_M := 0.05
-# From below the ball rolls in under a wide upright hull: so much further than the lean, in metres, on a slope of so many degrees.
-const UNDER_THE_HULL := {"prop_crew": {20.0: 0.05, 30.0: 1.1}}
 # So long it is held where it came to rest before it is measured: a landing or a step still rocks it.
 const RESTED := 45
 # It goes to its own place on the island, whatever it is spawned on.
@@ -89,9 +87,8 @@ func _compare(label: String, level: Dictionary, there: Dictionary) -> void:
 	t.check(label + " has its hull turned with it", there.askew < OFF_DEG, "%.1f degrees" % there.askew)
 	# The hull stays upright. A ball touches it at the height of its own middle, and there the drawing leans out by this much.
 	var leans: float = Tuning.RADIUS * tan(deg_to_rad(there.degrees))
-	var under: float = UNDER_THE_HULL.get(there.kind, {}).get(there.degrees, 0.0)
-	t.check(label + " is hit where it is drawn", there.contact <= maxf(level.contact, 0.0) + leans + under + OFF_CONTACT_M,
-		"%s, %.2f m, on the level %.2f m, it leans %.2f m, and %.2f m under its hull" % [there.part, there.contact, level.contact, leans, under])
+	t.check(label + " is hit where it is drawn", there.contact <= maxf(level.contact, 0.0) + leans + OFF_CONTACT_M,
+		"%s, %.2f m, on the level %.2f m, it leans %.2f m" % [there.part, there.contact, level.contact, leans])
 
 
 # All of them on one slab, measured once they stand still.
