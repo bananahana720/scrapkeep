@@ -11,10 +11,21 @@ const Pile := preload("res://src/combat/magnet_pile.gd")
 
 const PIT_RADIUS := 4.5
 const PIT_REACH := 1.4
-const LEAD := 0.7
+# A slow ball that keeps its course is over the disc when the pile bursts, up to this far ahead of it. A ball at the
+# start of cruise speed is led as far, so the aim does not jump there.
+const LEAD_SLOW_MOST := 14.6
 # The pile stands about when a rolling ball gets there.
 const LEAD_ROLLING := 1.9
 const LEAD_MOST := 24.0
+# On its way out to the aim the disc stops at a wall, and at a rise or drop of more than this in one stride.
+const STRIDE_M := 1.5
+const STEP_M := 1.2
+const SHIN_M := 0.5
+# A ball further than this over the ground is in the air.
+const AIR_M := 4.0
+const WORLD_LAYER := 1
+# Machines and loose things a look may pass before it calls the way open.
+const PASSED := 6
 const HP := 50.0
 
 const BASE_LIVE_SECONDS := 3.0
@@ -173,13 +184,45 @@ func _update_flash(delta: float) -> void:
 
 func _commit(_to_ball: Vector3) -> Node3D:
 	var motion: Vector3 = target.planar_velocity()
-	var aim: Vector3 = _ball() + motion * LEAD
-	if _player().speed_tier() >= SpeedTier.CRUISE:
-		aim = _ball() + (motion * LEAD_ROLLING).limit_length(LEAD_MOST)
-	elif _takes_turns():
-		aim = Vector3(global_position.x + _to_ball.x, aim.y, global_position.z + _to_ball.z)
+	var aim := _open_as_far_as(_ball() + motion.normalized() * lead_for(motion.length(), warn_seconds))
 	_facing(aim - global_position)
 	return _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, aim, grown(PIT_RADIUS), PIT_REACH, Palette.HAZARD, true))
+
+
+# How far ahead of a ball at this speed the disc lies: over the burst for a slow one, over the pile for a rolling one.
+static func lead_for(speed: float, warn: float) -> float:
+	return minf(speed * (warn + GATHER_S + REPULSE_WARN), clampf(speed * LEAD_ROLLING, LEAD_SLOW_MOST, LEAD_MOST))
+
+
+# `aim`, or the last spot before a wall or an edge on the ball's way there.
+func _open_as_far_as(aim: Vector3) -> Vector3:
+	var ball := _ball()
+	var at := Vector3(ball.x, Telegraph.ground_under(terrain, ball), ball.z)
+	var way := Vector3(aim.x - ball.x, 0.0, aim.z - ball.z)
+	if way.length() < 0.1 or ball.y - at.y > AIR_M:
+		return aim
+	var strides := ceili(way.length() / STRIDE_M)
+	for i in range(1, strides + 1):
+		var next := Vector3(ball.x, at.y, ball.z) + way * i / strides
+		next.y = Telegraph.ground_under(terrain, next + Vector3.UP * STEP_M)
+		if absf(next.y - at.y) > STEP_M or _walled(at + Vector3.UP * SHIN_M, next + Vector3.UP * SHIN_M):
+			return Vector3(at.x, aim.y, at.z)
+		at = next
+	return aim
+
+
+func _walled(from: Vector3, to: Vector3) -> bool:
+	var query := PhysicsRayQueryParameters3D.create(from, to, WORLD_LAYER)
+	var passed: Array[RID] = []
+	for i in PASSED:
+		query.exclude = passed
+		var hit := get_world_3d().direct_space_state.intersect_ray(query)
+		if hit.is_empty():
+			return false
+		if not (hit.collider is RigidBody3D or hit.collider is CharacterBody3D):
+			return true
+		passed.append(hit.rid)
+	return false
 
 
 func _go_live() -> void:

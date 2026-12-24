@@ -4,7 +4,9 @@ extends SceneTree
 # The magnet's disc draws scrap and small machines into a pile and leaves the ball alone. The reversal comes
 # with 0.9 s of warning of its own, throws the pile outwards and hurts a ball that stands there. A rolling
 # ball keeps its speed and line, and one that rolls into the pile first takes it along. A slam on the turning disc
-# punts it at the nearest machine.
+# punts it at the nearest machine. The disc is thrown ahead of a ball that moves, but never into a wall, and the aim
+# has no jump between a slow ball and a rolling one.
+# PLANT --plant-no-wall -> [the disc stays on this side of a wall]
 
 const Game := preload("res://src/game.gd")
 const Yard := preload("res://src/dev/yard.gd")
@@ -209,8 +211,43 @@ func _punted() -> void:
 	t.eq("the reversal never came", [unit.repulse_blasts, hits], [0, []])
 
 
+func _aims() -> void:
+	var jump := 0.0
+	for i in 300:
+		jump = maxf(jump, absf(MagTrapper.lead_for(i * 0.1 + 0.1, 1.1) - MagTrapper.lead_for(i * 0.1, 1.1)))
+	t.check("the aim has no jump at any speed", jump < 0.5, "%.2f m for 0.1 m/s" % jump)
+	for walled: bool in [false, true]:
+		await _clear()
+		var ball: Vector3 = game.player.ball_position()
+		var wall := StaticBody3D.new()
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(1.0, 6.0, 12.0)
+		shape.shape = box
+		wall.add_child(shape)
+		game.add_child(wall)
+		wall.global_position = Vector3(ball.x + (8.0 if walled and not T.plant_active("--plant-no-wall") else 200.0), ball.y, ball.z)
+		var unit = game.combat.spawn_enemy("mag_trapper", _ground(START.x, START.y + 14.0) + Vector3.UP * 0.2)
+		unit.hp = 10000.0
+		unit.prime_attack()
+		for tick in hz * 4:
+			game.player.set_velocity_now(Vector3(3.0, game.player.state.velocity.y, 0.0))
+			if game.player.ball_position().x > ball.x + 1.0:
+				game.player.reset_to(_ground(START.x, START.y))
+			await physics_frame
+			if unit.phase == unit.Phase.WARN:
+				break
+		var ahead: float = unit.telegraph().center.x - game.player.ball_position().x if unit.telegraph() != null else INF
+		if walled:
+			t.check("the disc stays on this side of a wall", ahead > 3.0 and ahead < 7.6, "%.1f m ahead, the wall 7 to 7.5 m" % ahead)
+		else:
+			t.check("a slow ball is led as far as it gets until the burst", absf(ahead - 11.7) < 0.6, "%.1f m ahead at 3 m/s" % ahead)
+		wall.free()
+
+
 func _run() -> void:
 	await _boot()
+	await _aims()
 	await _gathers_and_throws()
 	await _taken_along()
 	await _rolls_past_the_reversal()

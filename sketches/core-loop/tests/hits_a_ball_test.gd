@@ -9,7 +9,7 @@ extends SceneTree
 #   Only turning towards the machine is no answer.
 # A ball that rides up a flipper's plate has met it, but is not hit.
 # The harpoon rig and the magnet lose to a ball that rolls: it takes them, or their pile, along unharmed. They hit
-# one that stands, the rig also one that crawls: that one rolls out of the magnet's ring before it bursts.
+# one that crawls or stands. One that crawls and answers the magnet's ring gets away.
 # --only=chaser (or another machine) runs one machine, --part=steady, hand, answered, rolling or slow one part.
 # PLANT --plant-blind-to-turns -> [chaser: round a circle]
 # PLANT --plant-marks-follow -> [chaser: a ball that turns away is safe]
@@ -140,9 +140,16 @@ func _rolling(rig, kind: String) -> void:
 
 
 func _slow(rig, kind: String) -> void:
-	for pace in ([0.0] if kind == "mag_trapper" else [3.0, 0.0]):
+	for pace in [3.0, 0.0]:
 		var sum := Rig.count(await rig.roll(kind, "crawl", pace))
 		_t.check("%s: a ball that %s is hit" % [kind, "stands" if pace == 0.0 else "crawls"], sum.fell >= 2 and _met(sum) >= STEADY, _told(sum))
+	if kind == "mag_trapper":
+		for answer in ["turns", "boosts"]:
+			var blows := []
+			for i in 2 * ANSWER_ROLLS:
+				blows.append_array(await rig.roll(kind, "crawl", 3.0, answer))
+			var sum := Rig.count(blows)
+			_t.check("%s: a ball that crawls and then %s gets away" % [kind, answer], sum.marks >= 4 and sum.landed <= 0.25 * sum.marks, _told(sum))
 
 
 # Hits and rides up the plate, of the blows that fell.

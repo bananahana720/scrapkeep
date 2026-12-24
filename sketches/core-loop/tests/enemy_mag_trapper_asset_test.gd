@@ -13,7 +13,7 @@ const CEILING_D := 6 # Independent top disc adds two surfaces; geometry stays un
 const LIVE_CEILING_D := 7
 const CORE_EMISSION := 0.6
 const BASE_CONSTS := {
-	"PIT_RADIUS": 4.5, "PIT_REACH": 1.4, "LEAD": 0.7, "HP": 50.0,
+	"PIT_RADIUS": 4.5, "PIT_REACH": 1.4, "LEAD_SLOW_MOST": 14.6, "HP": 50.0,
 }
 const BASE_LIVE := {
 	"warn_seconds": 1.1, "live_seconds": 3.0, "rest_seconds": 3.5, "attack_range": 26.0,
