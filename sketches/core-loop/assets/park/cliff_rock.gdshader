@@ -11,7 +11,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (!IN_SHADOW_PASS && rock_opens(CAMERA_POSITION_WORLD, v_world, VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) {
+	if (!IN_SHADOW_PASS && rock_opens(CAMERA_POSITION_WORLD, v_world, VERTEX, VIEW_MATRIX, PROJECTION_MATRIX, SCREEN_UV, FRAGCOORD.xy)) {
 		discard;
 	}
 	vec3 lie = rock_lie(VERTEX, NORMAL, VIEW);

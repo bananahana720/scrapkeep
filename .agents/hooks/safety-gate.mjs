@@ -5,8 +5,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { queueRefusal, shellWords } from "./queue-rule.mjs";
 
+// quirk: The pattern also covers the folders above the saves; engine builds and export templates in there stay open for tools.
 const LIVE_SAVE_SEGMENT =
-  /(?:\.local\/share\/godot|Library\/Application(?:\\|\s)+Support\/Godot)\/app_userdata\/core-loop(?:\b|\/|$)/i;
+  /(?:\.local\/share\/godot|Library\/Application(?:\\|\s)+Support\/Godot)(?:\/app|\/?(?:$|[\s"'`;|&()<>*?{[]))/i;
 const SCRATCH_ARTIFACTS_PREFIX = /(?:^|\/)artifacts\/local(?:\/|$)/;
 const ANTIGRAVITY_BRAIN_RE = /(?:^|\/)(?:\.gemini\/antigravity|antigravity-acp)\/brain(?:\/|$)/;
 const SHARED_CONFIG_PATH_RE = /^\/(?:home|Users)\/[^/]+\/(\.config|\.claude)(?:\/|$)/;
@@ -943,7 +944,7 @@ export function evaluateHook(
     ].filter((value) => typeof value === "string" && value.length > 0);
     if (candidatePaths.some((value) => touchesLiveSaveFilePath(value))) {
       return deny(
-        "Denied: never access live Godot saves under app_userdata/core-loop. Use artifacts/local/ instead.",
+        "Denied: never access live Godot saves in app_userdata or list the folders above them. Use artifacts/local/ instead.",
       );
     }
     return allow();
@@ -963,7 +964,7 @@ export function evaluateHook(
     const normPath = targetPath.replace(/\\/g, "/");
     if (touchesLiveSaveFilePath(targetPath)) {
       return deny(
-        "Denied: never modify live Godot saves under app_userdata/core-loop. Use artifacts/local/ instead.",
+        "Denied: never modify live Godot saves in app_userdata or list the folders above them. Use artifacts/local/ instead.",
       );
     }
     if (normPath === "package-lock.json" || normPath.endsWith("/package-lock.json")) {
@@ -1021,7 +1022,7 @@ export function evaluateHook(
     }
     if (touchesLiveSavePath(cmd)) {
       return deny(
-        "Denied: never access or modify live Godot saves under ~/.local/share/godot/app_userdata/core-loop. Set XDG_DATA_HOME/HOME under artifacts/local/.",
+        "Denied: never access or modify live Godot saves under ~/.local/share/godot/app_userdata or list the folders above them. Set XDG_DATA_HOME/HOME under artifacts/local/.",
       );
     }
 

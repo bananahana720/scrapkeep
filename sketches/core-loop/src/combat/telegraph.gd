@@ -15,6 +15,8 @@ signal went_live
 
 enum Shape { RING, LANE, WEDGE }
 
+const UNTIMED_WARN_S := 1.0
+
 var type := Threat.UNSET
 var shape := Shape.RING
 var center := Vector3.ZERO
@@ -116,8 +118,9 @@ static func wave(parent: Node, terrain_ref, at: Vector3, wave_radius: float, wav
 
 
 static func lane(parent: Node, terrain_ref, threat_type: int, from: Vector3, heading: Vector3, lane_length: float,
-		lane_width: float, reach := 3.5, rush_warn := 0.0) -> Node3D:
+		lane_width: float, reach := 3.5, rush_warn := 0.0, from_above := false) -> Node3D:
 	var node: Node3D = load("res://src/combat/telegraph.gd").new()
+	node.tall = from_above
 	node.type = threat_type
 	node.shape = Shape.LANE
 	node.terrain = terrain_ref
@@ -204,6 +207,16 @@ func _covers(point: Vector3) -> bool:
 	if along < _from_m or along > length:
 		return false
 	return (flat - dir * along).length() <= width * 0.5
+
+
+# Metres over the ground from `point` to the nearest edge of what this mark covers, 0 inside it. A wedge counts as its
+# whole circle, so the answer can be short for one and never long.
+func gap_to(point: Vector3) -> float:
+	var flat := Vector3(point.x - center.x, 0.0, point.z - center.z)
+	if shape == Shape.LANE:
+		flat -= dir * clampf(flat.dot(dir), 0.0, length)
+		return maxf(0.0, flat.length() - width * 0.5)
+	return maxf(0.0, flat.length() - radius)
 
 
 func end_point() -> Vector3:
@@ -368,6 +381,19 @@ func is_hostile() -> bool:
 
 func threat_at() -> Vector3:
 	return center
+
+
+# How far from threat_at() it still hits.
+func threat_reach() -> float:
+	return length if shape == Shape.LANE else radius
+
+
+# `heard_s` is how long ago its warning sounded.
+func seconds_until_hit(heard_s: float) -> float:
+	# A mark that is only driven by its progress does not say how long it runs: its pace so far does.
+	if warn_seconds > 0.0:
+		return remaining_warn() + volley_flight
+	return heard_s * (1.0 - progress) / progress if progress > 0.1 else UNTIMED_WARN_S
 
 
 func painter():
