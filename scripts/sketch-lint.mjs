@@ -1584,7 +1584,7 @@ export const L15_HZ_BASELINE = {
   "tests/matchup_lab_driver_test.gd": 1,
   "tests/moment_voices_test.gd": 1,
   "tests/music_params_trace_game_test.gd": 2,
-  "tests/pack_pressure_test.gd": 11,
+  "tests/pack_pressure_test.gd": 10,
   "tests/pack_stagger_test.gd": 1,
   "tests/pack_telegraph_record_test.gd": 1,
   "tests/park_recipes_tunnels_test.gd": 1,

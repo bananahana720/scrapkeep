@@ -55,6 +55,7 @@ const GREY := Color("9a9d9e")
 const SHOULDER := Vector3(3.9, 4.6, 0.0)
 const LAMP_WIDE := 1.25
 const BEAM := 2.2
+const LAMP_GLOW := 1.05
 # The wreck comes down this far to the side of the ball, a little ahead of it, and lies there until the river takes it.
 const FALL_SIDE := 15.0
 const FALL_AHEAD := 9.0
@@ -74,7 +75,7 @@ var _awake := 0.0
 var _clock := 0.0
 var _iron := _paint("283943")
 var _warm := _paint("bc6c27", 0.14)
-var _lamp := _paint("ffbd38", 1.05)
+var _lamp := _paint("ffbd38", LAMP_GLOW)
 var _lens := _paint("d7ff68", 0.86)
 var _eyes: Array[MeshInstance3D] = []
 var _wood: Node3D
@@ -269,6 +270,7 @@ func _look_for(w, dt: float) -> void:
 	if sight.length() > 6.0 and absf(sight.normalized().y) < 0.98:
 		_heads.global_basis = _heads.global_basis.orthonormalized().slerp(Basis.looking_at(sight), 1.0 - exp(-6.0 * dt))
 	_glass.emission_energy_multiplier = FlashGuard.emit(BEAM) * _awake
+	_lamp.emission_energy_multiplier = FlashGuard.emit(LAMP_GLOW)
 	for i in 2:
 		_shells[i].material_override = _glass if _awake > 0.0 else _iron
 
