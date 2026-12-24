@@ -2,7 +2,8 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { checkPreset } from "./export-include-check.mjs";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
-import { staleMaps } from "./park-bakes.mjs";
+import { bareCover, measureLinings, offGround } from "./lib/linings.mjs";
+import { parkIds, staleMaps } from "./park-bakes.mjs";
 import { runModelCheck } from "./model-check.mjs";
 import { runPromiseCheck } from "./promise-check.mjs";
 import { walkEntries } from "./lib/fs-walk.mjs";
@@ -2651,6 +2652,36 @@ export function lintL32(sketchDir, prefix) {
   );
 }
 
+const BUILD_LININGS =
+  "blender --background --python tools/blender/park/flume_works.py -- --liners, then the same with --cover";
+
+export function lintL58(sketchDir, prefix) {
+  const hung = offGround(measureLinings(sketchDir)).map(({ park, id, model, high, low, at }) =>
+    finding(
+      "L58",
+      `${prefix}/assets/models/park/${model}`,
+      1,
+      `${park}: the drawn lining ${id} is ${high.toFixed(1)} m over to ${(-low).toFixed(1)} m under the ground that holds the ball, worst at (${at.join(", ")}). Its ground changed: ${BUILD_LININGS}`,
+      { unconditional: true },
+    ),
+  );
+  const bare = parkIds(sketchDir).flatMap((park) => {
+    const points = bareCover(sketchDir, park);
+    return points.length === 0
+      ? []
+      : [
+          finding(
+            "L58",
+            `${prefix}/assets/park/${park}/lining_cover.bin`,
+            1,
+            `${points.length} ground points are left undrawn with no lining over them, first at (${points[0].join(", ")}): ${BUILD_LININGS}`,
+            { unconditional: true },
+          ),
+        ];
+  });
+  return [...hung, ...bare];
+}
+
 const RESOURCE_PATH = /^\[ext_resource\b.*\bpath="res:\/\/([^"]+)"/;
 
 export function lintL55(file, text, exists) {
@@ -2805,7 +2836,11 @@ export function lintSketch(sketch) {
     for (const file of unlisted(trackedAssets(root), read("assets/registry.json")))
       findings.push(finding("L54", file, 1, `this picture or model ${NO_ROW}`));
     for (const { file, line, message } of solidShapeFindings(directory))
-      findings.push(finding("L56", `${relative}/${file}`, line, message, { unconditional: true }));
+      findings.push(
+        finding("L56", `${relative}/${file}`, line, message, {
+          unconditional: true,
+        }),
+      );
     const godotFiles = sketchSources(directory);
     for (const { rule, rel, line, message, unconditional } of [
       ...lintNames(godotFiles, read),
@@ -2877,6 +2912,7 @@ export function lintSketch(sketch) {
       );
     }
     findings.push(...lintL32(directory, relative));
+    findings.push(...lintL58(directory, relative));
     findings.promises = {
       active: promises.active.length,
       stale: promises.stale.length,
