@@ -3648,8 +3648,9 @@ func _fight_part(kind: String, sound: String) -> Dictionary:
 	return MixRows.fight_part(kind, sound) if _in_fight() else {}
 
 
+# The answer to a hard blow belongs to the fight the blow landed in, even when that blow ended it.
 func _in_fight() -> bool:
-	return mix_state() in MixRows.FIGHT_STATES
+	return _blow_answering or mix_state() in MixRows.FIGHT_STATES
 
 
 # One place in every half beat for all small sounds, and none at the start of a warning.
