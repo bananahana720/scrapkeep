@@ -43,14 +43,14 @@ FAULTS = {
     "floor": [
         ("a ball far to the side starts it", RIVAL, '	if place.has("starts_within_x") and', '	if false and place.has("starts_within_x") and'),
         ("it tips off its floor", SKIP, "	if not _aimed.is_empty() and not _on_floor(_aimed.at):", "	if false:"),
-        ("it rushes a ball off its floor", SKIP, "	if not _on_floor(_ball()) or not ball_can_come", "	if not ball_can_come"),
+        ("it rushes a ball off its floor", SKIP, "		if _on_floor(spot) and ball_can_come(spot, _ball()):", "		if ball_can_come(spot, _ball()):"),
         ("a ball off its floor has not left it", SKIP, "	return super._ball_is_with_it() and _on_floor(_ball())", "	return super._ball_is_with_it()"),
-        ("it begins blows at a ball off its floor", SKIP, "	if not in_reach:\n		_halts = false\n		return\n", ""),
         ("its lane runs off its floor", SKIP, "global_position.distance_to(_kept(end)),", "to.length() + 6.0,"),
     ],
     "stand": [
         ("caught on the way it does not start", SKIP, "		started = true\n		_arrive()\n	_clear_telegraph", "		_arrive()\n	_clear_telegraph"),
         ("it goes for what still rolls", SKIP, "		var gap := global_position.distance_to(thing.global_position)\n		if gap < least and thing.lies() and ", "		var gap := global_position.distance_to(thing.global_position)\n		if gap < least and "),
+        ("the ground holds it from below", SKIP, "	_climb_out(delta, from)\n", ""),
         ("off its floor it finds no way back", SKIP, "		if _may_go(spot) and ball_can_come(spot, global_position):", "		if _kept(spot).is_equal_approx(spot) and ball_can_come(spot, global_position):"),
         ("it circles where it cannot come from", SKIP, " and ball_can_come(_ball(), spot):", ":"),
         ("it tips after a ball that drives away", SKIP, "not is_left_behind() and _chased", "_chased"),

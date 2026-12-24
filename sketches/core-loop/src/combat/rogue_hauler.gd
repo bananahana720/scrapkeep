@@ -32,6 +32,8 @@ const HAUL := {
 	# So far back over the edge of its floor it goes for a ball that hardly rolls there.
 	"strays": 20.0, "edge_near": 1.5, "sees_edge": 24.0,
 	"lane_clear": 9.0, "hop_near": 1.9, "hop_apart": 0.5,
+	# Held by the ground for so long, it is lifted out of it this fast, and for so long at most.
+	"held_for": 0.3, "held_moves": 0.1, "lifts_mps": 4.0, "lifts_for": 1.2,
 	"leave_mps": 24.0, "leave_seconds": 5.0, "gone_metres": 120.0,
 }
 
@@ -81,6 +83,7 @@ var _rounds := Vector3.ZERO
 var _aimed := {}
 var _winds := 0.0
 var _thinks_in := 0.0
+var _held_by_ground := 0.0
 
 
 func _begin(next: int) -> void:
@@ -281,8 +284,28 @@ func _drive(delta: float, way: Vector3, speed: float, looks := float(HAUL.looks_
 	var most := sqrt(2.0 * float(HAUL.gather_way) * _floor_ahead())
 	_speed = move_toward(_speed, minf(want, most) if _way != Vector3.ZERO else 0.0, float(HAUL.gather_way if _speed <= most else HAUL.skid_way) * delta)
 	_rolls += delta if _speed > 1.0 else 0.0
+	var from := global_position
 	_move(delta, _heads * _speed)
+	_climb_out(delta, from)
 	_roll = wrapf(_roll + _speed * delta / WHEEL_RADIUS, 0.0, TAU)
+
+
+# Its hull stands upright. On a steep slope a corner of it can get under the ground, and that holds it from below.
+func _climb_out(delta: float, from: Vector3) -> void:
+	var gone := Vector2(global_position.x - from.x, global_position.z - from.z).length()
+	var held := _speed > float(HAUL.stood) and gone < _speed * delta * float(HAUL.held_moves) and _is_under_ground()
+	_held_by_ground = _held_by_ground + delta if held else 0.0
+	if _held_by_ground < float(HAUL.held_for) or _held_by_ground > float(HAUL.held_for) + float(HAUL.lifts_for):
+		return
+	velocity.y = 0.0
+	global_position.y += float(HAUL.lifts_mps) * delta
+
+
+func _is_under_ground() -> bool:
+	for i in get_slide_collision_count():
+		if get_slide_collision(i).get_normal().y < -0.3:
+			return true
+	return false
 
 
 # How much of its floor lies before it the way it heads. Off its floor nothing holds it.
@@ -427,7 +450,7 @@ func _begin_show() -> void:
 	var turn := _bearing().signed_angle_to(_good_side(), Vector3.UP)
 	_round = 1.0 if turn < 0.0 else -1.0
 	# With nothing to tip it does not go round first: it comes in from where it stands, if that is a way.
-	_halts = carries() <= 1 and _handy() == null and _on_floor(_ball()) and _has_a_way_in()
+	_halts = carries() <= 1 and _handy() == null and _has_a_way_in()
 	_begin(Act.SHOW)
 
 
@@ -497,9 +520,6 @@ func _step_show(delta: float) -> void:
 	if target.planar_velocity().length() > float(HAUL.rolls_again):
 		_begin(Act.RUN)
 		return
-	if not in_reach:
-		_halts = false
-		return
 	if _halts:
 		if _speed <= float(HAUL.stood) and _clock >= float(HAUL.first_look):
 			_come_in()
@@ -563,9 +583,10 @@ func _come_in() -> void:
 	begin_act(Act.SEES)
 
 
-# Through the ball and on to what lies behind it, or as far as the ground lets it. INF where it cannot get at the ball.
+# Through the ball and on to what lies behind it, or as far as the ground and its floor let it. INF where it cannot
+# get at the ball, or the ball lies off its floor.
 func _way_through() -> Vector3:
-	if not _on_floor(_ball()) or not ball_can_come(_ball(), global_position):
+	if not ball_can_come(_ball(), global_position):
 		return Vector3.INF
 	var way := -_bearing()
 	var past := float(HAUL.goes_past)

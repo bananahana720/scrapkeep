@@ -17,7 +17,9 @@ const PEACE_AT_MOST := 8.0
 # The middle of the floor, and a corner of it.
 const SPOTS := [Vector2(0, 146), Vector2(-20, 172)]
 # So far before the floor it is caught.
+# There it stands with a corner of its hull in the slope, as after a hard landing.
 const CAUGHT_AT := 82.0
+const CAUGHT_AT_X := [0.0, -14.0, 8.0]
 
 var t := T.new("rogue_pit_stand_test")
 var game
@@ -35,7 +37,8 @@ func _initialize() -> void:
 		Engine.physics_ticks_per_second = hz
 		for i in 60:
 			await physics_frame
-		_caught_on_the_way(hz)
+		for x in CAUGHT_AT_X:
+			_caught_on_the_way(hz, x)
 		for spot in SPOTS:
 			for laden in [true, false]:
 				_no_peace(hz, spot, laden)
@@ -90,21 +93,21 @@ func _forget(rogue: Node3D) -> void:
 
 
 # Rammed before it got to its floor: that starts the fight, and it goes on to the floor instead of standing there.
-func _caught_on_the_way(hz: int) -> void:
-	var rogue := _rogue(Vector2(0, CAUGHT_AT))
-	_ball_to(Vector2(0, CAUGHT_AT + 5.0), Vector3(0.0, 0.0, -22.0))
+func _caught_on_the_way(hz: int, x: float) -> void:
+	var rogue := _rogue(Vector2(x, CAUGHT_AT))
+	_ball_to(Vector2(x, CAUGHT_AT + 5.0), Vector3(0.0, 0.0, -22.0))
 	rogue.judge_afresh()
 	game.ctx.spawner.strike(rogue, "ram", 22.0)
-	t.check("%d Hz: a good ram before its floor starts the fight" % hz, rogue.started)
+	t.check("%d Hz, caught at x %.0f: a good ram before its floor starts the fight" % [hz, x], rogue.started)
 	var seconds := 0.0
 	var told := ""
 	while rogue.global_position.z < float(row.starts_past_z) and seconds < 12.0:
-		_ball_to(Vector2(0, rogue.global_position.z - 14.0), Vector3(0.0, 0.0, 10.0))
+		_ball_to(Vector2(x, rogue.global_position.z - 14.0), Vector3(0.0, 0.0, 10.0))
 		_step(rogue, hz)
 		seconds += 1.0 / hz
 		if fmod(seconds, 1.0) < 1.0 / hz:
 			told += " %s %s," % [String(Hauler.Act.keys()[rogue.act]).to_lower(), rogue.global_position.round()]
-	t.check("%d Hz: and it makes for its floor" % hz, seconds < 9.0, "%.0f m of the %.0f on after %.1f s:%s" % [rogue.global_position.z - CAUGHT_AT, float(row.starts_past_z) - CAUGHT_AT, seconds, told])
+	t.check("%d Hz, caught at x %.0f: and it makes for its floor" % [hz, x], seconds < 9.0, "%.0f m of the %.0f on after %.1f s:%s" % [rogue.global_position.z - CAUGHT_AT, float(row.starts_past_z) - CAUGHT_AT, seconds, told])
 	_forget(rogue)
 
 

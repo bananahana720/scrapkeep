@@ -30,6 +30,7 @@ func _initialize() -> void:
 	_leaves_alone("in the machines' run", Vector2(66, 205), Vector3.ZERO)
 	_leaves_alone("driving through the machines' run", Vector2(66, 205), Vector3(-6, 0, 14))
 	_leaves_alone("just off its floor", Vector2(28, 150), Vector3.ZERO)
+	_leaves_alone("a run-up off its floor", Vector2(37, 150), Vector3.ZERO)
 	_keeps_in()
 	_holds_the_hoist()
 	game.free()
