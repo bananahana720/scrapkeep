@@ -18,8 +18,6 @@ const PICTURES := {
 		"path": [Vector2(74.0, 88.0), Vector2(90.0, 86.0), Vector2(108.0, 76.0), Vector2(128.0, 58.0), Vector2(146.0, 38.0)]},
 }
 const SHOWN_S := 3.0
-# Pushed away sooner than this nobody has seen it, and it may come once more.
-const READ_S := 1.0
 # It rolls once in this time, into the eye, and starts again.
 const ROLLS_S := 1.4
 const FADE_S := 0.2
@@ -66,16 +64,13 @@ func step(delta: float, warden: Node3D, cam: Camera3D, ball: Rect2, taken: Calla
 		return
 	var word := _word()
 	if warden.chunks_lost() > 0 or bool(word.get(_row().done, false)):
-		_told = _told or shown() or warden.chunks_lost() > 0
+		_told = _told or warden.chunks_lost() > 0
 		if shown():
 			_leave()
 		return
 	if shown():
 		_age += delta
-		if not shown():
-			_told = true
-		elif busy or not _free(_at.grow(ROOM_KEPT), cam, ball, taken.call(), word):
-			_told = _age >= READ_S
+		if busy or shown() and not _free(_at.grow(ROOM_KEPT), cam, ball, taken.call(), word):
 			_leave()
 		queue_redraw()
 		return
@@ -87,6 +82,7 @@ func step(delta: float, warden: Node3D, cam: Camera3D, ball: Rect2, taken: Calla
 		if _free(box.grow(ROOM), cam, ball, others, word):
 			_at = box
 			_age = 0.0
+			_told = true
 			queue_redraw()
 			return
 

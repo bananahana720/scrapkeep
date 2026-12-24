@@ -197,15 +197,8 @@ func _places() -> void:
 	_taken.append(_sign.rect())
 	_step(0.05)
 	_t.check("what comes under it sends it away", not _sign.shown())
-	_t.check("nobody has read it, so it comes again at once", _until(true, 0.05, 1.0) >= 0.0)
-	_t.check("in another place", not _sign.rect().intersects(_taken[0]), str(_sign.rect()))
-	for i in ceili(WayPicture.READ_S / 0.05):
-		_step(0.05)
 	_taken.clear()
-	_taken.append(_sign.rect())
-	_step(0.05)
-	_taken.clear()
-	_t.eq("read and then pushed away, it does not come back", _until(true, 0.05), -1.0)
+	_t.eq("pushed away, it does not come back in this fight", _until(true, 0.05), -1.0)
 
 
 func _ground(at: Vector2) -> Vector3:

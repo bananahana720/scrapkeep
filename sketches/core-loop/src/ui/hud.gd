@@ -1932,7 +1932,7 @@ func _step_way_picture(delta: float) -> void:
 
 # A card, a line of the crew or the sign of a key. The job line stands there the whole fight and does not count.
 func _something_to_read() -> bool:
-	return key_sign_up() or not card_rects().filter(func(rect: Rect2) -> bool: return rect != objective_rect()).is_empty()
+	return key_sign_up() or not key_glyphs.shown_glyphs().is_empty() or not card_rects().filter(func(rect: Rect2) -> bool: return rect != objective_rect()).is_empty()
 
 
 func _beside_the_fight() -> Array[Rect2]:

@@ -238,7 +238,13 @@ func _ramp() -> void:
 	await _ramp_goes_dark()
 	var beside := Vector3(-20.0 if view.wreck_at().x > w.home.x + 5.0 else 20.0, 12.0, 24.0)
 	t.check("%d Hz: and no sign asks for a hook beside the drum" % hz, not _signs_hook(beside))
+	d.count.time = -1.0
 	t.check("%d Hz: a hook thrown at the drum keeps its sign" % hz, _signs_throw())
+	d.count.time = Count.COUNT + 0.5
+	t.check("%d Hz: and while the gate is open" % hz, _signs_throw())
+	d.count.time = 1.0
+	t.check("%d Hz: the lamps that count silence it, for the picture" % hz, not _signs_throw())
+	d.count.time = -1.0
 	t.check("%d Hz: in the yard it still may" % hz, _signs_hook(Vector3(10.0, 8.0, -60.0)))
 	w.hp = 0.0
 	view.release(w.world_root, game.player, game.events)

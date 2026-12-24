@@ -245,9 +245,9 @@ func gate(w) -> Vector3:
 
 
 # A hook thrown at the gates or the slope behind them takes the ball out of the fight: no sign asks for it there. One
-# that bites behind the drum was thrown at the drum, and that opens a gate.
+# that bites behind the drum was thrown at the drum, and that opens a gate. While the lamps count one is about to open.
 func hook_leads_away(w, at: Vector3) -> bool:
-	return w.hp > 0.0 and at.z > crest(w).z + 8.0 and at.z < w.home.z + 60.0 and not _through_drum(w, at)
+	return w.hp > 0.0 and at.z > crest(w).z + 8.0 and at.z < w.home.z + 60.0 and (count.counting() or not _through_drum(w, at))
 
 
 func run_up(w) -> Vector3:
