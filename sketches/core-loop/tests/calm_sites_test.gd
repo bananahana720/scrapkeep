@@ -407,7 +407,11 @@ func _held_back(what: String, who: String, pockets: bool) -> void:
 		kinds[s.id] = true
 		_clear_crews_but(waiting)
 		var at: Vector3 = s.brute.global_position if s.id == "hauler_bounty" else s.global_position
-		at = g.ctx.terrain.drop_point(at.x + (12.0 if s.id == "hauler_bounty" else 0.5), at.z, 1.05)
+		var beside := Vector3(12.0 if s.id == "hauler_bounty" else 0.5, 0.0, 0.0)
+		if s.id == "enemy_camp":
+			# Behind the camp: its door stays shut for a ball that stands where the crew comes out.
+			beside = -s.crew_forward * float(s.rule.ring) * 0.8
+		at = g.ctx.terrain.drop_point(at.x + beside.x, at.z + beside.z, 1.05)
 		var foe: Foe = null
 		if who == "a rival":
 			foe = _foe(at + Vector3(35, 0, 0))
