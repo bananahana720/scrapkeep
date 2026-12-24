@@ -7,6 +7,7 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const BallTuning := preload("res://src/movement/tuning.gd")
 
 var _t := T.new("futile_hit_marks_test")
 var _game
@@ -72,7 +73,7 @@ func _run() -> void:
 	boss.flash()
 	var spot: Vector4 = hull.material_overlay.get_shader_parameter("spot") if hull.material_overlay != null else Vector4.ZERO
 	_t.check("a painted hull keeps its colour and takes the cream as a layer round the place struck",
-		paint.albedo_color.is_equal_approx(rest) and is_equal_approx(spot.w, boss.HIT_CREAM_M)
+		paint.albedo_color.is_equal_approx(rest) and is_equal_approx(spot.w, boss.hit_cream_reach())
 			and Vector3(spot.x, spot.y, spot.z).distance_to(boss.global_position) < boss.radius + boss.half_height,
 		"%s %s" % [paint.albedo_color, spot])
 	boss.set_physics_process(true)
@@ -163,6 +164,16 @@ func _paint_of(body: Node3D) -> Array:
 	return out
 
 
+# The widest cream laid on any of this body's painted plates, in metres.
+func _cream_reach_on(body: Node3D) -> float:
+	var most := 0.0
+	for plate: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+		var layer := plate.material_overlay as ShaderMaterial
+		if layer != null and layer.get_shader_parameter("spot") != null:
+			most = maxf(most, (layer.get_shader_parameter("spot") as Vector4).w)
+	return most
+
+
 # A Warden wears paint of its own, not its base colour: a hit leaves it, while it shows and after.
 func _keeps_its_paint() -> void:
 	var warden: Node3D = _game.ctx.spawner.spawn_enemy("warden", _game.player.shown_position() + Vector3(0.0, 0.0, 14.0))
@@ -173,12 +184,19 @@ func _keeps_its_paint() -> void:
 		await physics_frame
 	await process_frame
 	var rest := _paint_of(warden)
+	# Held still while it is read: its own ticks fade the light, and a busy machine runs many between two frames.
+	warden.set_physics_process(false)
 	warden.flash()
 	# Its painted body follows the flash a frame later.
 	for i in 3:
 		await process_frame
 	_t.check("a Warden's own paint stays while a hit shows on it", not rest.is_empty() and _paint_of(warden) == rest
 		and warden.flash_amount() > 0.0)
+	_t.check("the cream reaches round the ball that struck a Warden", _cream_reach_on(warden) >= BallTuning.RADIUS + 1.5)
+	var small: Node3D = _game.ctx.spawner.spawn_enemy("chaser", warden.global_position + Vector3(8.0, 0.0, 0.0))
+	_t.check("and a small machine's cream stays as small as it was", is_equal_approx(small.hit_cream_reach(), small.HIT_CREAM_M))
+	small.queue_free()
+	warden.set_physics_process(true)
 	for i in Engine.physics_ticks_per_second:
 		await physics_frame
 	_t.check("and it has that paint once the hit is over", _paint_of(warden) == rest)
