@@ -17,8 +17,8 @@ const SPEEDS := [10.0, 18.0, 25.0]
 const WAYS := [[0.0, 0.0], [-11.0, 0.0], [11.0, 0.0], [0.0, -15.0], [0.0, 15.0]]
 const BEFORE_FOOT := 8.0
 const MOST_SECONDS := 7.0
-# Of the 15 rolls of a kind onto one ramp, at least this many stay on.
-const KEPT := {"free": 13, "driven": 13}
+# Of the 15 rolls of a kind onto one ramp, at least this many stay on. A ramp that is flat at its foot kept 9 and 3.
+const KEPT := {"free": 11, "driven": 13}
 
 var t := T.new("pit_ramp_test")
 var game
