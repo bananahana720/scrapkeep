@@ -19,6 +19,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Lean := preload("res://src/core/lean.gd")
 const RideRail := preload("res://src/world/ride_rail.gd")
 const TramCar := preload("res://src/world/tram_car.gd")
+const CableHoop := preload("res://src/world/cable_hoop.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const WaterTube := preload("res://src/world/water_tube.gd")
 const CatchWall := preload("res://src/world/catch_wall.gd")
@@ -287,6 +288,8 @@ static func instantiate_landmark(landmark_id: String) -> Node3D:
 			mi.set_surface_override_material(s, _landmark_mats[key])
 	return inst
 const CABLE_REST := 1.0
+# So long after a ride has reached its end the next hoop near by takes a ball that is steered along its cable.
+const HAND_ON_S := 1.0
 const KEEP_STATION := 4.0
 const CINDER_REACH := 1.4
 const GLAZE_FROM := 4.0
@@ -418,6 +421,9 @@ var _mast_mat: StandardMaterial3D
 var _bite_collar_mesh: ArrayMesh
 var guide_marks: GuideMarks
 var _last_ball := Vector3.ZERO
+# The last ride on a cable, and how long ago it ended.
+var _cable_ride = null
+var _since_ride := INF
 var _loose_grates: Array[Dictionary] = []
 var _cache_rules
 var _puff_rng := RandomNumberGenerator.new()
@@ -837,6 +843,7 @@ func strike_target(ball: Vector3) -> Vector3:
 
 func reset() -> void:
 	_strike = null
+	_cable_ride = null
 	rest_air()
 	for b in barges:
 		b["time"] = b["spec"]["offset"]
@@ -1018,7 +1025,9 @@ func _delegated_to_grapple_sluice(id: String) -> bool:
 
 
 func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, steering := false, held := Vector3.ZERO) -> Array:
+	var was := _last_ball
 	_last_ball = ball
+	_since_ride = 0.0 if riding else _since_ride + delta
 	if not _loose_grates.is_empty():
 		_seat_grates()
 	var facts := []
@@ -1107,12 +1116,12 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		var base_r: float = float(c["spec"]["radius"])
 		var grapple_auto := hooked_cable and dist_from <= maxf(base_r * CABLE_SNAP_SCALE, 8.5)
 		var grapple_release := was_hooked and not hooked_cable and dist_from <= maxf(base_r * CABLE_RELEASE_SNAP_SCALE, 12.0)
-		var touch_ride := dist_from <= base_r
+		var wanted := _wants_cable(c, was, ball, velocity, held)
 		var car: TramCar = c.get("car")
 		if car != null:
 			car.listen(_ctx_field("deep_beat"))
-			car.step(delta, ball, velocity, hooked_cable or (touch_ride and not riding))
-		if riding or c["still"] or c["rest"] > 0.0 or not (touch_ride or grapple_auto or grapple_release):
+			car.step(delta, ball, velocity, hooked_cable or (wanted and not riding))
+		if riding or c["still"] or c["rest"] > 0.0 or not (wanted or grapple_auto or grapple_release):
 			continue
 		if hooked_cable and kit.has_method("drop_line"):
 			kit.drop_line("ride")
@@ -1124,6 +1133,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		var ride = RideRail.line("grapple_line", ball, end - Vector3.UP * hang, zip_in, maxf(c["spec"]["floor"], car.pull() if car != null else 0.0))
 		ride.cable_from = c["from"]
 		ride.cable_to = c["to"]
+		_cable_ride = ride
 		facts.append({"kind": "ride", "ride": ride})
 		facts.append({"kind": "fact", "fact": "ride_grapple_line", "at": c["from"]})
 		if grapple_auto or grapple_release:
@@ -3174,6 +3184,19 @@ func bite_bodies() -> Array[Node3D]:
 			if b != null and is_instance_valid(b):
 				out.append(b)
 	return out
+
+
+# Whether the ball goes for this cable without a hook. One that begins where the last ride ended, as the wheels do, goes on
+# with the ball whatever way it turns. A ball that let go on purpose is handed to nothing.
+func _wants_cable(c: Dictionary, was: Vector3, ball: Vector3, velocity: Vector3, held: Vector3) -> bool:
+	var from: Vector3 = c["from"]
+	var to: Vector3 = c["to"]
+	var radius := float(c["spec"]["radius"])
+	if CableHoop.goes_through(was, ball, from, to, radius) or CableHoop.stands_in(ball, velocity, held, from, to, radius):
+		return true
+	if _cable_ride == null or not _cable_ride.arrived() or _since_ride > HAND_ON_S or ball.distance_to(from) > radius:
+		return false
+	return from.distance_to(_cable_ride.cable_to) <= radius or CableHoop.steers_along(held, from, to)
 
 
 # A cable that stands still takes nobody, by touch or by hook, and its lamps are out.
