@@ -28,10 +28,12 @@ const PARTS := {
 	],
 	"jolt_layer": [[Vector3(0, 1.53, -0.86), Vector3(0.38, 0.6, 0.44)]],
 	# The tracks, the hull that hangs out over both of their ends, and its bow. The cab stays free: a box that high on ground
-	# that slopes catches under roofs the machine has to pass. Swinging boom and floats are tracked/popped separately.
+	# that slopes catches under roofs the machine has to pass. The hull reaches a little lower than it is drawn: at a
+	# leader's size it would begin over the middle of the ball, press it down and make it leap. Swinging boom and floats
+	# are tracked/popped separately.
 	"boom_tender": [
 		[Vector3(0, 0.74, 0.02), Vector3(2.36, 0.88, 2.44)],
-		[Vector3(0, 1.07, 0.11), Vector3(1.92, 0.74, 3.02)],
+		[Vector3(0, 0.995, 0.11), Vector3(1.92, 0.89, 3.02)],
 		[Vector3(0, 1.13, -1.52), Vector3(1.92, 0.37, 0.24)],
 	],
 	"linker": [
