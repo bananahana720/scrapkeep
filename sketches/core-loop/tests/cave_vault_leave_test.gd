@@ -64,7 +64,9 @@ func _run() -> void:
 	var real: Callable = terrain.ground_callable(1)
 	var looks := _looks
 	var ground := func(x: float, z: float, above: float) -> Vector3:
-		looks[0] += 1
+		# The plan's thread only: the park's own looks on the main thread are not the plan's.
+		if OS.get_thread_caller_id() != OS.get_main_thread_id():
+			looks[0] += 1
 		return real.call(x, z, above)
 
 	var whole := _park(holder, map, ground)
