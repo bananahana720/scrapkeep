@@ -1,18 +1,20 @@
 extends "res://tests/support/stay_company_rig.gd"
 
 # The trade stand beside the way (ambush_altar) makes room for the lens by the rule of the bet crate
-# (src/world/lens_room.gd): nothing of it is drawn when the lens is within 4.5 m, all of it from 6.5 m on.
+# (src/world/lens_room.gd), at distances of its own: a ball beside it still sees it.
 # smoke: timeout=300s
 # PLANT --plant-stays -> [nothing of it is drawn near the lens]
 # PLANT --plant-gone -> [all of it is drawn from farther away]
+# PLANT --plant-wide -> [it opens only where it hides the ball]
 
 const LensRoom := preload("res://src/world/lens_room.gd")
+const AmbushAltar := preload("res://src/world/ambush_altar.gd")
 const CUT_AWAY := preload("res://assets/shaders/clear_view_prop.gdshader")
 const PARTS := ["AltarPost", "AltarBand", "AltarCap"]
 # From the middle of the stand: how high the lens is, how far beside it the stand ends there.
 const EYES := {"beside the cap": Vector2(3.6, 0.8), "beside the post": Vector2(1.5, 0.68)}
-const NEAR_M := 4.4
-const FAR_M := 6.7
+const NEAR_M := AmbushAltar.LENS_M.x - 0.1
+const FAR_M := AmbushAltar.LENS_M.y + 0.2
 
 
 func _initialize() -> void:
@@ -82,3 +84,11 @@ func _look_at(stand: Node3D, stage: int) -> void:
 	if is_instance_valid(was):
 		was.make_current()
 	lens.free()
+	var paints := PARTS.map(func(part: String) -> ShaderMaterial: return (stand.get_node(part) as MeshInstance3D).material_override as ShaderMaterial)
+	if T.plant_active("--plant-wide"):
+		(paints[0] as ShaderMaterial).set_shader_parameter("slender", false)
+	t.check("stage %d: it opens only where it hides the ball" % stage, paints.all(_slender) and CUT_AWAY.code.contains("slender ? hides_ball("))
+
+
+func _slender(paint: ShaderMaterial) -> bool:
+	return paint.get_shader_parameter("slender") == true

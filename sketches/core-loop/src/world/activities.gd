@@ -1503,9 +1503,9 @@ func _build_altar(s: Site) -> void:
 		var views: Array[MeshInstance3D] = []
 		for part: String in ["AltarPost", "AltarBand", "AltarCap"]:
 			var view: MeshInstance3D = s.get_node(part)
-			ClearViewProps.mark(view)
+			ClearViewProps.mark(view, {}, 0.0, true)
 			views.append(view)
-		LensRoom.mount(s, AmbushAltar.BLOCKS, views)
+		LensRoom.mount(s, AmbushAltar.BLOCKS, views, AmbushAltar.LENS_M)
 		return
 	_mesh_cylinder(s, 0.45, 3.2, Vector3.UP * 1.6, _solid(Palette.VERDIGRIS))
 	s.cap = _mesh_box(s, Vector3(1.4, 0.6, 1.4), Vector3.UP * 3.5, _solid(Palette.BRASS))
