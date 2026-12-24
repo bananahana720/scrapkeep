@@ -39,13 +39,21 @@ def stop(text, code=2):
 
 
 def patient(*words, raw=False):
-    for wait in (5, 20, 60, 120, 0):
+    """Ride out a short outage for minutes, and GitHub's hourly question limit for up to 70 minutes."""
+    waits = [5, 20, 60, 120]
+    limited = 0
+    while True:
         try:
             return call(*words, raw=raw)
         except RuntimeError as error:
-            last = error
-            time.sleep(wait)
-    stop(f"GitHub does not answer: {last}", 3)
+            last = str(error)
+        if "rate limit" in last.lower() and limited < 14:
+            limited += 1
+            time.sleep(300)
+        elif waits:
+            time.sleep(waits.pop(0))
+        else:
+            stop(f"GitHub does not answer: {last}", 3)
 
 
 @contextlib.contextmanager
@@ -175,7 +183,7 @@ def finish(tag, run, sha, jobs, tests, out):
             break
         if time.time() > end:
             stop("still not done after 6 hours", 3)
-        time.sleep(40)
+        time.sleep(150)
 
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
