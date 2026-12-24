@@ -2,7 +2,7 @@
 
 Test run only: no game code and no test changed. Commit under test: `635459599399c998618bea6abc3cf839d6cb58b5`.
 
-**Progress: lines 1 and 2 of 7 done.**
+**Progress: lines 1 to 3 of 7 done.**
 
 Set-up facts:
 - `node scripts/import-stamp.mjs import` exited 1 twice: "the second import was not clean (exit SIGABRT); no stamp written". The same engine pass run directly exited 134 (Aborted) after the editor layout loaded. All 4,964 imported output files that the `.import` files name exist, so the tests were run on that import.
@@ -15,6 +15,8 @@ Set-up facts:
 | 1 | seam1 | `60 skip1 seam set_in down up_slow up_fast` | green | 1 | 24.4 | not as expected |
 | 2 | seamold0 | `60 skip0 seam set_in   (old rig from 514432ea)` | red | 1 | 6.2 | as expected |
 | 2 | seamold1 | `60 skip1 seam set_in   (old rig from 514432ea)` | red | 1 | 5.5 | as expected |
+| 3 | in0 | `60 skip0 up_slow up_fast roll_in` | green | 0 | 6.2 | as expected |
+| 3 | in1 | `60 skip1 up_slow up_fast roll_in` | green | 0 | 6.1 | as expected |
 
 ## Line 1: seam0 (`60 skip0 seam set_in down up_slow up_fast`), exit 1: not as expected
 
@@ -267,4 +269,38 @@ WARNING: ACE music: missing sketches/core-loop/assets/music_ace/dig_upper/calm.d
          [3] _process (res://src/presentation/audio.gd:1434)
 [the Pit stands its hoist]  -> PASS
 [skip 1 set in, lies at the crest, at 60 Hz: never pushed into the ground] 0 of 187:  -> PASS
+```
+
+## Line 3: in0 (`60 skip0 up_slow up_fast roll_in`), exit 0: as expected
+
+```
+[the Pit stands its hoist]  -> PASS
+[skip 0 up fast, rolled in, at 60 Hz: never pushed into the ground] 0 of 72:  -> PASS
+[skip 0 up fast, rolled in, at 60 Hz: in the open again] 0 of 72:  -> PASS
+[skip 0 up fast, rolled in, at 60 Hz: never pinched] 0 of 72:  -> PASS
+[skip 0 up fast, rolled in, at 60 Hz: not hit by it] 0 of 72:  -> PASS
+UNDER skip 0 up fast, rolled in, at 60 Hz: 72 balls, -0.90 m under the ground at deepest (its middle), in the open after 0.0 s at most, given 0.0 m/s at most
+[skip 0 up slow, rolled in, at 60 Hz: never pushed into the ground] 0 of 72:  -> PASS
+[skip 0 up slow, rolled in, at 60 Hz: in the open again] 0 of 72:  -> PASS
+[skip 0 up slow, rolled in, at 60 Hz: never pinched] 0 of 72:  -> PASS
+[skip 0 up slow, rolled in, at 60 Hz: not hit by it] 0 of 72:  -> PASS
+UNDER skip 0 up slow, rolled in, at 60 Hz: 72 balls, -0.87 m under the ground at deepest (its middle), in the open after 0.0 s at most, given 0.0 m/s at most
+pit_under_test: PASS (9 checks)
+```
+
+## Line 3: in1 (`60 skip1 up_slow up_fast roll_in`), exit 0: as expected
+
+```
+[the Pit stands its hoist]  -> PASS
+[skip 1 up fast, rolled in, at 60 Hz: never pushed into the ground] 0 of 72:  -> PASS
+[skip 1 up fast, rolled in, at 60 Hz: in the open again] 0 of 72:  -> PASS
+[skip 1 up fast, rolled in, at 60 Hz: never pinched] 0 of 72:  -> PASS
+[skip 1 up fast, rolled in, at 60 Hz: not hit by it] 0 of 72:  -> PASS
+UNDER skip 1 up fast, rolled in, at 60 Hz: 72 balls, -0.90 m under the ground at deepest (its middle), in the open after 0.0 s at most, given 0.0 m/s at most
+[skip 1 up slow, rolled in, at 60 Hz: never pushed into the ground] 0 of 72:  -> PASS
+[skip 1 up slow, rolled in, at 60 Hz: in the open again] 0 of 72:  -> PASS
+[skip 1 up slow, rolled in, at 60 Hz: never pinched] 0 of 72:  -> PASS
+[skip 1 up slow, rolled in, at 60 Hz: not hit by it] 0 of 72:  -> PASS
+UNDER skip 1 up slow, rolled in, at 60 Hz: 72 balls, -0.84 m under the ground at deepest (its middle), in the open after 0.0 s at most, given 0.0 m/s at most
+pit_under_test: PASS (9 checks)
 ```
