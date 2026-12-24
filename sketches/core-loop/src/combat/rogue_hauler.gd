@@ -306,14 +306,16 @@ func _way_round(way: Vector3) -> Vector3:
 	return _flat_to_ball().normalized()
 
 
+# Caught before it got to its floor it may stand close before something: then a shorter piece of the way will do.
 func _open_way(way: Vector3, looks: float) -> Vector3:
-	for degrees in HAUL.turns:
-		var turned := way.rotated(Vector3.UP, deg_to_rad(float(degrees)))
-		var spot := global_position + turned * looks
-		if _may_go(spot) and ball_can_come(spot, global_position):
-			# At the end of its floor it comes round for good, or it would only shake there.
-			_look_in = float(HAUL.back_for) if absf(float(degrees)) > 90.0 else _look_in
-			return turned
+	for share in [1.0] if _on_floor(global_position) else [1.0, 0.5, 0.25]:
+		for degrees in HAUL.turns:
+			var turned := way.rotated(Vector3.UP, deg_to_rad(float(degrees)))
+			var spot := global_position + turned * looks * float(share)
+			if _may_go(spot) and ball_can_come(spot, global_position):
+				# At the end of its floor it comes round for good, or it would only shake there.
+				_look_in = float(HAUL.back_for) if absf(float(degrees)) > 90.0 else _look_in
+				return turned
 	return Vector3.ZERO
 
 
@@ -424,7 +426,8 @@ func _put_on() -> void:
 func _begin_show() -> void:
 	var turn := _bearing().signed_angle_to(_good_side(), Vector3.UP)
 	_round = 1.0 if turn < 0.0 else -1.0
-	_halts = false
+	# With nothing to tip it does not go round first: it comes in from where it stands, if that is a way.
+	_halts = carries() <= 1 and _handy() == null and _on_floor(_ball()) and _has_a_way_in()
 	_begin(Act.SHOW)
 
 
@@ -498,7 +501,7 @@ func _step_show(delta: float) -> void:
 		_halts = false
 		return
 	if _halts:
-		if _speed <= float(HAUL.stood):
+		if _speed <= float(HAUL.stood) and _clock >= float(HAUL.first_look):
 			_come_in()
 		return
 	if _clock < float(HAUL.first_look) or _thinks_in > 0.0:
@@ -512,7 +515,11 @@ func _step_show(delta: float) -> void:
 		begin_act(Act.TIP)
 		return
 	var lined_up := absf(_bearing().signed_angle_to(_good_side(), Vector3.UP)) <= float(HAUL.lined_up)
-	_halts = (lined_up or _clock >= float(HAUL.lines_up)) and (_handy() == null or _clock >= float(HAUL.handy_for)) and _lane_is_clear() and gap <= float(HAUL.comes_from) and _way_through().is_finite()
+	_halts = (lined_up or _clock >= float(HAUL.lines_up)) and (_handy() == null or _clock >= float(HAUL.handy_for)) and _has_a_way_in()
+
+
+func _has_a_way_in() -> bool:
+	return _lane_is_clear() and _flat_to_ball().length() <= float(HAUL.comes_from) and _way_through().is_finite()
 
 
 # A piece it can have without coming near the ball.
