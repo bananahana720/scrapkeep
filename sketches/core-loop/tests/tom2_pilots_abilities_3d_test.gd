@@ -120,7 +120,6 @@ func _test_greybox_elimination_and_trap() -> void:
 		"active_quake_ring": QuakeKnock.build_shock_ring_mesh(7.0),
 		"active_scrap_rocket": ScrapRockets.build_rocket_mesh(),
 		"active_silo_shell": SiloBattery.build_shell_mesh(),
-		"active_slag_pool": SlagMortar.build_slag_pool_mesh(4.8),
 	}
 	for label in meshes:
 		var m: Mesh = meshes[label]
@@ -175,8 +174,6 @@ func _test_hitbox_and_balance_invariance() -> void:
 
 	var slab_aabb := ElementField.build_rime_slab_mesh(3.0, 0.3).get_aabb()
 	_t.near("Rime slab visual radius matches 3.0m hitbox", slab_aabb.size.x * 0.5, 3.0, 0.08)
-	var slag_aabb := SlagMortar.build_slag_pool_mesh(4.8).get_aabb()
-	_t.near("Slag mortar pool visual radius matches 4.8m hitbox", slag_aabb.size.x * 0.5, 4.8, 0.08)
 	var quake_aabb := QuakeKnock.build_shock_ring_mesh(7.0).get_aabb()
 	_t.near("Quake shock ring visual radius matches 7.0m hitbox", quake_aabb.size.x * 0.5, 7.0, 0.08)
 	var drone_aabb := OrbitalSatellites.build_rotor_drone_mesh().get_aabb()
@@ -326,13 +323,6 @@ func _capture_showcase(out_dir: String) -> void:
 	add_prop.call(ElementField.build_rime_crystal_mesh(), rime_mat, Vector3(-3.8, 0.9, -2.5), Vector3(-28, 22, 0), Vector3.ONE * 1.9)
 	add_prop.call(ElementField.build_frost_cluster_mesh(), rime_mat, Vector3(-2.6, 0.7, -2.4), Vector3(0, 35, 0), Vector3.ONE * 1.5)
 
-	var slag_mat := StandardMaterial3D.new()
-	slag_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	slag_mat.vertex_color_use_as_albedo = true
-	slag_mat.vertex_color_is_srgb = true
-	slag_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	slag_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	add_prop.call(SlagMortar.build_slag_pool_mesh(2.3), slag_mat, Vector3(3.6, 0.08, -2.1), Vector3.ZERO)
 
 	var mode := OS.get_environment("TOM2_CAPTURE_MODE")
 	if mode == "" or mode == "1080":
