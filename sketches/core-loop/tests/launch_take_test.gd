@@ -68,7 +68,7 @@ func _run() -> void:
 	# The word stands on the bare panel only. A first start waits long, so it drops the rays as well.
 	_take.force_live = true
 	_take.live = true
-	var park: Dictionary = _game.ctx.stages.of(1)
+	var park := {"map": "park_dam"}
 	for row: Array in [["a swipe without a picture", {}, false], ["a swipe with a picture", park, false], ["a first start", park, true]]:
 		_take.destination(row[1])
 		_take.first_start = row[2]

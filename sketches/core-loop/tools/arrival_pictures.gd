@@ -9,12 +9,11 @@ const DRAWN := Vector2i(1920, 1080)
 const SAVED := Vector2i(1280, 720)
 const QUALITY := 0.88
 # Marks that lead the player. They stand in the park, but they are not the park.
-const MARKS := ["AncientBeam", "GoalMast", "SiteMarkers"]
-const BOSS_WAKES := 90
+const MARKS := ["AncientBeam", "GoalMast", "SiteMarkers", "GrappleRig"]
+const BOSS_SETTLES := 45
 # The ball's shadow, its lamp, its helper and the marks round it all go where it goes: out of the picture.
 const BALL_AWAY := Vector3.UP * 60.0
 const BALL_GONE := 45
-const LONGEST_FALL := 900
 const BOSS_PITCH := -0.15
 # A picture whose brightness hardly varies shows a wall, the sky or nothing.
 const LEAST_SPREAD := 0.04
@@ -64,20 +63,16 @@ func _run() -> void:
 	quit()
 
 
-# The ball drops in where the fight begins, and the lens turns to the boss.
+# The fight stands still from its first moment, and the lens turns to the boss. Were the fight to go on, the boss
+# would strike the ball or turn away before the picture.
 func _meet_boss() -> void:
 	_go_on()
 	game.flow.enter_boss(Vector3.ZERO)
-	for tick in LONGEST_FALL:
-		await physics_frame
-		_go_on()
-		if tick > 2 and game.player.state.grounded:
-			break
-	game.player.body().freeze = true
+	paused = true
 	var boss = game.ctx.boss
 	var middle: Node3D = boss.warden if boss.get("warden") != null else boss.arena
 	game.camera.snap(middle.global_position - game.player.shown_position(), BOSS_PITCH)
-	await _frames(BOSS_WAKES)
+	await _frames(BOSS_SETTLES)
 
 
 func _shoot(name: String) -> bool:
