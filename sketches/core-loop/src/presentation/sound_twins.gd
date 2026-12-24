@@ -342,6 +342,8 @@ const NOT_ACT := [
 		"facts": ["WORLD_ROWS:off_shift_bumped"]},
 	{"why": "echo of the player's own knock on the post of a wheel, a sign or a mast: it leans over in the same tick (lean.gd knock)", "traced": true,
 		"facts": ["WORLD_ROWS:wheel_knocked", "WORLD_ROWS:sign_knocked"]},
+	{"why": "echo of the player's own knock on a thing too heavy to move: it gives and dust falls from it in the same call (heavy_knock.gd _on_bumped)", "traced": true,
+		"facts": ["WORLD_ROWS:heavy_knocked", "site:heavy_knock.gd:top:destructible_timber", "site:heavy_knock.gd:top:destructible_masonry"]},
 	{"why": "echo of the player's own knock on stone: chips fly and a crack stays where the ball hit, in the same call (stone_marks.gd _on_bumped)", "traced": true,
 		"facts": ["WORLD_ROWS:stone_marked", "site:stone_marks.gd:top:destructible_rock"]},
 	{"why": "echo of the player's own knock in Camp: what the ball hit swings, rattles or goes up over it in the same frame (camp_answers.gd _answer)", "traced": true,

@@ -1090,6 +1090,7 @@ const WORLD_ROWS := {
 	"bay_pins": {"group": "event", "color": Palette.SAND, "shape": "burst", "sound": "hit_thwack", "sound_next": "pins_crash", "hud": "", "objective": "", "priority": 1},
 	"sign_knocked": {"group": "event", "color": Palette.SAND, "shape": "burst", "sound": "destructible_wood", "sound_next": "", "hud": "", "objective": "", "priority": 1},
 	"wheel_knocked": {"group": "event", "color": Palette.STEEL, "shape": "burst", "sound": "destructible_scrap", "sound_next": "", "hud": "", "objective": "", "priority": 1},
+	"heavy_knocked": {"group": "event", "color": Palette.STEEL, "shape": "burst", "sound": "destructible_steel", "sound_next": "", "hud": "", "objective": "", "priority": 1},
 	"stone_marked": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "destructible_masonry", "sound_next": "", "hud": "", "objective": "", "priority": 1},
 	"camp_answer": {"group": "event", "color": Palette.SAND, "shape": "burst", "sound": "destructible_wood", "sound_next": "", "hud": "", "objective": "", "priority": 1},
 	"lap_started": {"group": "event", "color": Palette.SAND, "shape": "chevron", "sound": "ui_tick", "sound_next": "lap_start_tick", "hud": "", "objective": "", "priority": 1},

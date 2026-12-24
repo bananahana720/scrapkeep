@@ -1,6 +1,7 @@
 extends Node3D
 
 const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
+const Heavy := preload("res://src/core/heavy.gd")
 const Interact := preload("res://src/world/interact.gd")
 const WorkStrokes := preload("res://src/world/work_strokes.gd")
 const PropKicks := preload("res://src/presentation/prop_kicks.gd")
@@ -1607,6 +1608,12 @@ func _build_collider(p: Piece) -> void:
 	body.add_child(shape)
 	body.transform = Transform3D(p.basis, p.centre)
 	add_child(body)
+	# One with hit points shows each blow itself. A loose one never stands.
+	if p.max_hp <= 0.0 and not p.loose and p.drop_mps <= 0.0:
+		var drawn: Array[Node3D] = []
+		if p.visual != null:
+			drawn.append(p.visual)
+		Heavy.mark(body, _stuff(p), p.half.y * 2.0, drawn, p.break_by == "")
 	p.body = body
 	p.shape = shape
 
@@ -1688,6 +1695,7 @@ func _make_mesh(p: Piece) -> void:
 		add_child(node)
 		p.mesh = node
 		p.body.set_meta("picture", node)
+		Heavy.draw(p.body, node)
 		if p.tint != "":
 			var frame := MeshInstance3D.new()
 			frame.name = "Frame_" + p.id

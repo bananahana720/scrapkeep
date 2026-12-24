@@ -5,6 +5,7 @@ extends Node3D
 
 const AppShell := preload("res://src/core/app_shell.gd")
 const PipeSweep := preload("res://src/world/park/pipe_sweep.gd")
+const Heavy := preload("res://src/core/heavy.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const SpillwayScenery := preload("res://src/presentation/spillway_scenery.gd")
 const Iron := preload("res://src/presentation/riveted_iron.gd")
@@ -146,7 +147,13 @@ static func dress(works: Node3D, rows: Array, ground: Callable) -> Node3D:
 			"prop":
 				part.prop(row)
 			"runner":
-				jobs.append(TurbineRunner.stand.bind(part, row, deg_to_rad(float(row["tilt_deg"])), part._dice))
+				# The iron on its own, so that it can give on its pad under a blow.
+				var iron := Node3D.new()
+				iron.name = "Iron"
+				part.add_child(iron)
+				if row.has("solid"):
+					Heavy.draw(works.get_node(id).get_child(-1) as Node3D, iron)
+				jobs.append(TurbineRunner.stand.bind(part, iron, row, deg_to_rad(float(row["tilt_deg"])), part._dice))
 			"crane":
 				part.crane(row, works.crane(id))
 	if hall.size != Vector3.ZERO:
