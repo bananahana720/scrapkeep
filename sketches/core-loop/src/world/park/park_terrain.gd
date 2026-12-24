@@ -1581,8 +1581,7 @@ func _attach_step(deadline: int) -> void:
 			_shapes_ahead(deadline)
 			return
 		_map_wait = 0
-		terrain3d.data.update_maps(MAP_TYPES[_next_map], true, false)
-		_next_map += 1
+		_next_map = renew_map(terrain3d.data, _next_map)
 		if deadline >= 0:
 			return
 	if _next_map < MAP_TYPES.size():
@@ -1605,6 +1604,15 @@ func _attach_step(deadline: int) -> void:
 	phase = Phase.READY
 	set_process(false)
 	built.emit()
+
+
+# Uploads one ground map, in the order of MAP_TYPES, and returns which comes next.
+# A Terrain3D without any maps makes all three at the first call. Asked for the next ones, it would throw away
+# two that the card has only just been given. Freeing an array that soon can crash the graphics driver (Godot 4.7.2).
+static func renew_map(data: Object, at: int) -> int:
+	var makes_all: bool = not data.get_height_maps_rid().is_valid()
+	data.update_maps(MAP_TYPES[at], true, false)
+	return MAP_TYPES.size() if makes_all else at + 1
 
 
 static func tile_fits(added: int, now: int, deadline: int, last_usec: int) -> bool:
