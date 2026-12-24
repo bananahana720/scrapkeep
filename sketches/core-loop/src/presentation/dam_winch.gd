@@ -38,6 +38,8 @@ const SWING := 8.0
 const SWING_UP := 2.6
 # How long a blow that does not count snaps the slats over the open dial. It is only drawn: the water goes on.
 const SNAP_S := 0.16
+# So much faster than by themselves, so that they are really shut within that time.
+const SNAP_FAST := 2.5
 # Dead iron over a whole fight.
 const CLANK_DB := 10.0
 # A ball that only just misses it sets it swinging this much of the way, and it rings, clearly weaker than from a blow.
@@ -358,7 +360,7 @@ func pose(w, driver) -> void:
 	var breath := 0.0 if MotionPrefs.reduced_motion else 0.07 * sin(_clock * 9.0)
 	# Never before a ball that is on its way in.
 	_snap = 0.0 if driver.riding else maxf(0.0, _snap - get_physics_process_delta_time())
-	_shutter.pose(open and not _lesson.blinks() and _snap == 0.0, get_physics_process_delta_time())
+	_shutter.pose(open and not _lesson.blinks() and _snap == 0.0, get_physics_process_delta_time() * (SNAP_FAST if _snap > 0.0 else 1.0))
 	for eye in _eyes:
 		eye.material_override = _lens
 		eye.scale = Vector3.ONE * EYE_WIDE * (1.0 + breath) * (1.0 - _shutter.shut())

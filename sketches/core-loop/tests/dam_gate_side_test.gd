@@ -8,6 +8,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Dam := preload("res://src/combat/warden_dam.gd")
 const Count := preload("res://src/combat/dam_count.gd")
+const Shutter := preload("res://src/presentation/dam_shutter.gd")
 const Winch := preload("res://src/presentation/dam_winch.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
@@ -81,10 +82,14 @@ func _ends() -> void:
 	d.count.time = 1.0
 	var dry := {}
 	var wet := {}
+	# The slats take a moment to fold shut behind the water.
+	var folds := ceili((Shutter.SECONDS + 0.05) * hz)
+	var stopped := folds
 	for i in 6 * hz:
 		await physics_frame
 		var into: float = d.count.time - Count.COUNT
-		if into < -0.1:
+		stopped = 0 if d.sheet_live() else stopped + 1
+		if into < -0.1 and stopped > folds:
 			dry[_open_ends()] = true
 		elif into > 0.3 and into < Count.OPEN - 0.1:
 			wet[_open_ends()] = true
@@ -97,7 +102,10 @@ func _blows() -> void:
 	d.count = Count.new()
 	d.count.time = Count.COUNT + 0.3
 	d.count.duration = 8.0
-	await physics_frame
+	# Until the slats that lay shut before the water have folded away.
+	for i in ceili(Shutter.SECONDS * hz) + 2:
+		await physics_frame
+	t.eq("%d Hz: before the blow the end towards the yard stands open" % hz, _open_ends(), Vector2i(1, 1 if T.plant_active("--plant-both-ends") else 0))
 	game.player.reset_to(d.crest(w) + Vector3(0.0, 3.6, 9.0), Vector3(0.0, -4.0, -30.0))
 	var answered := 0.0
 	var pushed := 0.0
