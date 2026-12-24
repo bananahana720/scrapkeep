@@ -1152,13 +1152,12 @@ func _tend_mix(delta: float) -> void:
 	music_dsp.step(delta, _dsp_state())
 
 
+var _low_health := false
+
+
 func _dsp_state() -> Dictionary:
-	var hp_low := false
-	if ctx != null and ctx.run != null and ctx.run.get("max_hp") != null:
-		var max_hp := float(ctx.run.max_hp)
-		hp_low = max_hp > 0.0 and float(ctx.run.hp) < max_hp * 0.3
-	var armour_low := _hull_seen > 0.0 and ace != null and ace.parameters.has("armour") and float(ace.parameters["armour"]) < 0.3
-	var low_hull := (hp_low or armour_low) and not _lap_rides
+	var max_hp := float(ctx.run.max_hp) if ctx != null and ctx.run != null and ctx.run.get("max_hp") != null else 0.0
+	_low_health = max_hp > 0.0 and MixRows.low_health_after(_low_health, float(ctx.run.hp) / max_hp)
 	var tension := 0.0
 	if _launch_armed or _ult_armed:
 		tension = 1.0
@@ -1167,7 +1166,7 @@ func _dsp_state() -> Dictionary:
 	return {
 		"focus": clock < _focus_until,
 		"slowed": _slowed,
-		"low_hull": low_hull,
+		"low_hull": _low_health,
 		"closed": closed_in,
 		"build_tension": tension,
 	}
@@ -1360,7 +1359,7 @@ var _deferred_landmark_approach := -1.0
 
 
 func _process(delta: float) -> void:
-	music_dsp.step_kick(delta / maxf(Engine.time_scale, 0.05))
+	music_dsp.step_moments(delta / maxf(Engine.time_scale, 0.05))
 	clock += delta
 	if _deferred_landmark_approach >= 0.0:
 		var deferred_approach := _deferred_landmark_approach
@@ -3027,7 +3026,7 @@ func reset_room_for_tests() -> void:
 func _room_offset(sound: String, sounding := true) -> float:
 	if SimClock.display_msec() >= _room_until_ms:
 		return 0.0
-	return MixRows.room_db(_room_for, sound, sound in DANGER_SOUNDS, sounding, _lane_of("", sound) == "hits")
+	return MixRows.room_db(_room_for, sound, sound in DANGER_SOUNDS, sounding)
 
 
 func _log_gain(kind: String, sound: String, how: String, start: int, db: float) -> void:
@@ -7634,6 +7633,12 @@ func deck_style() -> String:
 func _tend_deck() -> void:
 	var allow := ace_playing() and not ace.is_leaving() and not ace.flat and _handover_at < 0 and bool(MusicArbiter.resolve(_arbiter_state())["allow_dj"])
 	deck_moves.tend(ace, {"style": deck_style(), "allow": allow, "posture": _warden_posture, "staggered": _warden_staggered})
+
+
+# One look of the set director for a check that steps the music itself: the bar it has booked, -1 when it rests.
+func step_set_for_tests() -> int:
+	_tend_set()
+	return _set_bar_at
 
 
 func _tend_set() -> void:

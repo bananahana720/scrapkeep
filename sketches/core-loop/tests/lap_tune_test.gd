@@ -68,6 +68,7 @@ func _whole_way() -> void:
 	_pump_bars(6)
 	_t.eq("under the pictures the quiet music plays", _pack(), "summary")
 	_t.check("fixture: the broken hull muffles the band", await _muffled())
+	_t.check("fixture: and the band is whole again before the pictures end", not await _muffled(300))
 	var bar := _ride()
 	_t.eq("the ride: the park tune plays", _pack(), RIDE_PACK)
 	_t.eq("the ride: it starts on the next bar line", _entered_at(), bar)
@@ -83,8 +84,7 @@ func _whole_way() -> void:
 	var booked := -1
 	for i in ceili(2.0 * float(_audio.engine.bar_len()) / FRAME):
 		_audio.advance_music(FRAME)
-		_audio._tend_set()
-		booked = maxi(booked, _audio._set_bar_at)
+		booked = maxi(booked, _audio.step_set_for_tests())
 	_t.eq("the ride: the set director rests over two bars, so no part is taken out of the tune", booked, -1)
 	var find := TuneMoments.find_tune("flume_weir_cache")
 	_t.check("fixture: the find has a tune to play", TuneMoments.available(find), find)
@@ -99,6 +99,7 @@ func _whole_way() -> void:
 	_t.eq("under the numbers the quiet music is back", _pack(), "summary")
 	_t.eq("and it comes on a bar line", _entered_at(), bar)
 	_t.eq("and the engine rests", _audio.engine.mode, MusicEngine.IDLE)
+	_t.check("under the numbers the old low health does not muffle it again", not await _muffled())
 	_game.flow.go_to_supper()
 	_pump_bars(2)
 	_t.check("supper is served", _game.screens.ending_open())
@@ -212,9 +213,9 @@ func _ride() -> int:
 
 
 # Whether the music's low-pass is closed once the mix has had a second to settle.
-func _muffled() -> bool:
+func _muffled(frames := 60) -> bool:
 	_audio.set_process(true)
-	await _frames(60)
+	await _frames(frames)
 	_audio.set_process(false)
 	return bool(_audio.music_dsp.snapshot()["lpf_enabled"])
 
