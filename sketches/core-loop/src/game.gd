@@ -993,6 +993,8 @@ func _finish_gameplay_ready() -> void:
 	_boot("gameplay_ready")
 	if not test_mode:
 		_menu_wait = MENU_MODULES_FRAMES_APART
+		# The step that makes Camp makes this one too, so it is read before Camp.
+		_bg_queue.append(CAMP_MORNING_PATH)
 		for step in range(RUN_MENU_STEPS, MENU_STEPS):
 			_bg_queue.append(MENU_PATHS[step])
 		if presentation.title_stage != null:
@@ -1262,7 +1264,7 @@ func _prepare_title() -> void:
 	_boot("title")
 	if not test_mode:
 		_menu_wait = MENU_MODULES_FRAMES_APART
-		_bg_queue = [MENU_PATHS[0], MENU_PATHS[1], BAKE_WARM_PATH, BOSS_PATH, MENU_PATHS[2], MENU_PATHS[3]]
+		_bg_queue = [MENU_PATHS[0], MENU_PATHS[1], BAKE_WARM_PATH, BOSS_PATH, CAMP_MORNING_PATH, MENU_PATHS[2], MENU_PATHS[3]]
 	if _launch_flag("--self-play") and not test_mode:
 		_start_self_play()
 	if _launch_flag(SITTING_NOTES_FLAG) and not test_mode:
