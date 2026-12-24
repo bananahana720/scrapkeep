@@ -1,5 +1,7 @@
 extends SceneTree
 
+# PLANT --plant-lamp-on-ball -> [1600 by 900, lens close, a goal 200 m away goes round in 8 s at 60 Hz: its lamp is there and never on the ball]
+
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
@@ -18,7 +20,11 @@ const DEPTH := 9.0
 # The message at the top, where the goal's lamp hangs.
 const MESSAGE := Rect2(675.0, 136.0, 250.0, 44.0)
 
-var _t := preload("res://tests/support/t.gd").new("off_ball_test")
+const T := preload("res://tests/support/t.gd")
+# Where the lens stands behind the ball: name, metres above it, metres behind it, its angle, how far above the ball it looks.
+const LENSES := [["as it follows", 2.6, 7.6, 70.0, 1.2], ["close", 1.2, 3.9, 80.0, 1.0], ["low", 0.2, 6.0, 75.0, 2.6], ["under the ball", -1.6, 5.0, 75.0, -0.6]]
+
+var _t := T.new("off_ball_test")
 var _cam := Camera3D.new()
 var _markers
 
@@ -84,6 +90,7 @@ func _run() -> void:
 		_message(hz)
 		_key_hint(hz)
 	_names()
+	_goal_round()
 	_markers.free()
 	_wall(game)
 	_cam.free()
@@ -130,7 +137,7 @@ func _pass_under(hz: int, way: float) -> void:
 		side = now if now != 0.0 else side
 	var label := "%d Hz, rolling to the %s" % [hz, "right" if way > 0.0 else "left"]
 	_t.eq("%s: the lamp is always there" % label, gone, 0)
-	_t.check("%s: and on the ball only while it changes sides" % label, longest <= ceili(0.35 * hz), "%d ticks in a row" % longest)
+	_t.eq("%s: and never on the ball" % label, longest, 0)
 	_t.check("%s: which it does once" % label, sides == 1, "%d times" % sides)
 	_t.eq("%s: never on the gauge or the tools" % label, covered, 0)
 	for i in hz:
@@ -269,6 +276,57 @@ func _key_hint(hz: int) -> void:
 	_markers.foe = null
 	_markers.foe_stands_open = false
 	foe.free()
+	_markers.gate_points.assign(goals)
+	_markers.before_marks = Callable()
+
+
+# The goal goes once round the ball, slowly and as fast as a player can look about, near and far, with the lens as it
+# follows, close, low and under the ball. Its lamp never lies on the ball, also not while it changes sides.
+func _goal_round() -> void:
+	var goals: Array[Vector3] = _markers.gate_points.duplicate()
+	var plant: bool = T.plant_active("--plant-lamp-on-ball")
+	var ball := Vector3(0.0, 1.0, 0.0)
+	_markers.game.player.at = ball
+	var would := 0
+	_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	for size: Vector2 in [Vector2(1280, 720), SIZE]:
+		root.size = Vector2i(size)
+		root.content_scale_size = Vector2i(size)
+		var foot := Vector2(0.0, size.y - SIZE.y)
+		_markers.before_marks = func() -> Dictionary: return {"over": [Rect2() if plant else _ball()], "corner": [Rect2(GAUGE.position + foot, GAUGE.size), Rect2(TOOLS.position + foot, TOOLS.size)]}
+		for lens: Array in LENSES:
+			_cam.fov = lens[3]
+			_cam.look_at_from_position(ball + Vector3(0.0, lens[1], lens[2]), ball + Vector3(0.0, lens[4], 0.0))
+			for far: float in [15.0, 200.0]:
+				for seconds: float in [8.0, 1.0, -1.0]:
+					for hz: int in [60, 120]:
+						_markers.gate_points.assign([ball + Vector3.FORWARD * far])
+						for i in hz:
+							_markers.glided(_markers.markers(size), size, 1.0 / hz)
+						var on := 0
+						var gone := 0
+						var at := ""
+						# Round once, and then still for as long as it takes the lamp to come to rest.
+						for i in int(absf(seconds) * hz) + hz:
+							var turn := minf(1.0, i / (absf(seconds) * hz)) * signf(seconds) * TAU
+							_markers.gate_points[0] = ball + Vector3.FORWARD.rotated(Vector3.UP, turn) * far
+							var marks: Array = _markers.markers(size)
+							if not marks.is_empty():
+								var asks: Rect2 = EdgeMarkers.mark_body(marks[0])
+								asks.position -= marks[0].aside
+								would += int(asks.intersects(_ball()))
+							marks = _markers.glided(marks, size, 1.0 / hz)
+							gone += int(marks.size() != 1 and cos(turn) < 0.0)
+							if marks.size() == 1 and EdgeMarkers.mark_body(marks[0]).intersects(_ball()):
+								on += 1
+								at = "%d degrees, lamp %s, ball %s" % [rad_to_deg(turn), EdgeMarkers.mark_body(marks[0]), _ball()]
+						_t.check("%d by %d, lens %s, a goal %d m away goes round in %.0f s at %d Hz: its lamp is there and never on the ball" % [size.x, size.y, lens[0], far, seconds, hz],
+							on == 0 and gone == 0, "%d frames, without a lamp %d, last %s" % [on, gone, at])
+	_t.check("premise: without the ball in the way the lamp would lie there", would > 100, "%d frames" % would)
+	root.size = Vector2i(SIZE)
+	root.content_scale_size = Vector2i(SIZE)
+	_cam.fov = 75.0
+	_cam.global_transform = Transform3D.IDENTITY
 	_markers.gate_points.assign(goals)
 	_markers.before_marks = Callable()
 

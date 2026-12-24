@@ -190,6 +190,8 @@ var _foe_covered := false
 # What comes before the marks, as the HUD ranks it: {over, corner}, see hud.gd before_marks().
 var before_marks := Callable()
 var _over_marks: Array[Rect2] = []
+# The first of them, empty while the ball is not in the picture.
+var _ball_box := Rect2()
 # The side a mark went to, by its mark.
 var _aside_side := {}
 var _aside := Vector2.INF
@@ -672,13 +674,15 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	var ball_at: Vector3 = game.player.shown_position()
 	if before_marks.is_valid():
 		var first: Dictionary = before_marks.call()
+		_ball_box = first.over[0]
 		_over_marks.clear()
 		for box: Rect2 in first.over:
 			if box.has_area():
 				_over_marks.append(box)
 		corner_rects.assign(first.corner)
 	else:
-		_over_marks.assign([ScreenRegions.ball_box(cam, ball_at)])
+		_ball_box = ScreenRegions.ball_box(cam, ball_at)
+		_over_marks.assign([_ball_box])
 	var lit := {}
 	var all := targets()
 	if fighting():
@@ -1328,7 +1332,22 @@ func glided(marks: Array[Dictionary], size: Vector2, delta: float) -> Array[Dict
 		mark.at = edge_point(view, size * 0.5, way, corner_rects) + aside * maxf(0.0, 1.0 - left / GLIDE_LANDS)
 		mark.dir = way
 	_lamp_way = way
+	if stands:
+		for mark in marks:
+			if mark.has("aside"):
+				_keep_off_ball(mark, view_rect(size))
 	return marks
+
+
+# On its way to the other side a mark waits at the ball's edge and goes on beyond it, so that it never hides the pilot.
+func _keep_off_ball(mark: Dictionary, view: Rect2) -> void:
+	var body := mark_body(mark)
+	var ball: Array[Rect2] = [_ball_box]
+	var spot := "lamp" if mark.has("lamp") else "at"
+	var axis := _edge_tangent(view, mark[spot])
+	if ScreenRegions.in_way(body, ball, axis, 0.0):
+		mark[spot] += axis * ScreenRegions.make_way(body, ball, axis, 0.0, func(there: Rect2) -> bool:
+			return view.grow(1.0).has_point(mark[spot] + there.position - body.position) and not corner_rects.any(func(other: Rect2): return other.intersects(there))).push
 
 
 # Where the way from the middle meets the edge, or the gauge and the tools before it. `corner` stands in
