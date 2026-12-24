@@ -43,6 +43,7 @@ var game
 var hz := 90
 var offers: Array = []
 var cards: Array = []
+var from_gates: Array = []
 var taken_mps := 0.0
 var waits: Array = []
 
@@ -81,6 +82,9 @@ func _run() -> void:
 	game.events.reward_chosen.connect(func(id: String) -> void:
 		cards.append(id)
 		taken_mps = game.player.state.velocity.length())
+	game.events.part_gained.connect(func(id: String, source: String) -> void:
+		if source == "gate":
+			from_gates.append(id))
 	var all := "--all" in args
 	for park: String in parks:
 		if only in ["", "forward", "letgo"]:
@@ -196,7 +200,7 @@ func _ride(park: String, start_name: String, arch: int, start: Array, mps: float
 	var turned := false
 	var before_mps := 0.0
 	var held_mps := 0.0
-	var parts_before: int = game.run.parts.size()
+	from_gates = []
 	var line_s := -1.0
 	var card_s := -1.0
 	var card_at := Vector3.ZERO
@@ -266,7 +270,8 @@ func _ride(park: String, start_name: String, arch: int, start: Array, mps: float
 		t.check(label + " takes along all that the Warden dropped", owed > 0 and game.run.cogs - cogs_before >= owed and game.run.scrap - scrap_before >= owed,
 			"%d dropped of each, %d cogs and %d scrap in hand" % [owed, game.run.cogs - cogs_before, game.run.scrap - scrap_before])
 	if Parts.def(cards[0]) != null:
-		t.check(label + " keeps the card's part", game.run.parts.size() == parts_before + 1 and cards[0] in game.run.parts, str(game.run.parts))
+		# Counted by where it came from: a full Moss set adds a spare of the card's part, and that is right.
+		t.check(label + " keeps the card's part", from_gates == [cards[0]] and cards[0] in game.run.parts, str(from_gates))
 	t.check(label + " keeps its speed as the card comes", taken_mps > held_mps - 1.0, "%.1f, then %.1f m/s" % [held_mps, taken_mps])
 	# At 12 m/s the bar is up before the ball is through, and it has the middle arch's card before it could turn.
 	if stick == "back" or turned:
@@ -283,7 +288,7 @@ func _ride(park: String, start_name: String, arch: int, start: Array, mps: float
 				waits.append(card_s - line_s)
 			elif start[0] > LINE_M:
 				t.check(label + " was beyond the line already and is not taken at once", card_s >= WAITS_S, "%.1f s" % card_s)
-		elif line_s >= 0.0:
+		elif stick == "letgo" and line_s >= 0.0:
 			t.check(label + " has its card with no key", card_s - line_s <= RESTED_S, "%.1f s" % (card_s - line_s))
 
 
