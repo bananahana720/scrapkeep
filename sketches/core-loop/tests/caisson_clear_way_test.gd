@@ -6,6 +6,8 @@ extends SceneTree
 # before he opens. Every danger mark in the tree is looked at, whoever drew it.
 # PLANT --plant-red-stays -> [no red on the last 15 m]
 # PLANT --plant-red-stays -> [and is not hurt for it]
+# The machines of this park break off the blow they wind up, mark and blow together, and begin again when he shuts or falls.
+# PLANT --plant-red-stays -> [with him open the wound up blow is broken off]
 # Evidence limit: the exit from the tube and the marks are placed by the test, the flight is the game's own.
 
 const T := preload("res://tests/support/t.gd")
@@ -13,6 +15,7 @@ const Game := preload("res://src/game.gd")
 const Fight := preload("res://src/combat/caisson_fight.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 
 const FLAT := Vector3(1, 0, 1)
@@ -21,6 +24,11 @@ const LAST_M := 15.0
 const THERE_M := Fight.TOUCH + 1.0
 const RUN_S := 2.5
 const EARLY_S := 0.5
+# What the packs of this park bring. A drill crew never stands on the bank, the fight sends it away.
+const MACHINES := ["burrower", "prop_crew", "pit_jaw", "lamp_swarm", "chaser"]
+const WINDS_UP_S := 6.0
+# The peace after any fallen Warden, a rule of the whole game, with a second to spare.
+const PEACE_S := 9.0
 # [pieces left, tube]
 const WAYS := [[4, 0], [4, 1], [3, 0], [3, 1], [3, 2], [2, 0], [2, 1], [2, 2], [1, 2], [1, 2], [4, 0], [4, 1]]
 
@@ -73,6 +81,8 @@ func _run() -> void:
 			Engine.physics_ticks_per_second = hz
 			await _straight(hz)
 			await _early(hz)
+			await _machines(hz)
+		await _fallen()
 	Engine.physics_ticks_per_second = rate
 	StageLocks.active = locks
 	quit(t.verdict())
@@ -168,6 +178,71 @@ func _early(hz: int) -> void:
 		_call_home()
 	t.check("%d Hz: a ball that is early sees no red on the last 15 m" % hz, red.is_empty(), "%d ticks, %s" % [red.size(), red.slice(0, 4)])
 	t.check("%d Hz: and is not hurt for it" % hz, hits.is_empty(), str(hits))
+
+
+# Each machine alone with a ball at rest: it winds up, he opens, it stops, he shuts, it winds up again.
+func _machines(hz: int) -> void:
+	for kind: String in MACHINES:
+		var label := "%d Hz, %s" % [hz, kind]
+		_anew(3, -1)
+		var spot: Vector3 = _game.ctx.terrain.drop_point(_fight.centre.x, _fight.centre.z + 20.0, 1.3)
+		_game.player.reset_to(spot, Vector3.ZERO)
+		var foe = _warden.fleet.combat.spawn_enemy(kind, spot + Vector3.RIGHT * 5.0)
+		if await _winds_up(foe, hz, spot) < 0.0:
+			print("CLEAR %s never wound up here" % label)
+			_call_home()
+			continue
+		_warden.open_guard(Fight.WINDOW)
+		await physics_frame
+		await physics_frame
+		t.check(label + ": with him open the wound up blow is broken off", not _busy(foe), foe.state_name())
+		var began := 0
+		var open := 2
+		while _warden.staggered() and open < 8 * hz:
+			_game.run.hp = _game.run.max_hp
+			await physics_frame
+			open += 1
+			began += int(_busy(foe))
+		t.eq(label + ": and none begins while he is open", began, 0)
+		var again := await _winds_up(foe, hz, spot)
+		print("CLEAR %s: he was open %.2f s, the next blow is wound up %.2f s after he shut" % [label, float(open) / hz, again])
+		t.check(label + ": when he shuts it begins again", again >= 0.0)
+		_call_home()
+
+
+# Seconds until its next blow is wound up, -1 for never.
+func _winds_up(foe, hz: int, spot: Vector3) -> float:
+	for i in roundi(WINDS_UP_S * hz):
+		if not is_instance_valid(foe) or foe.is_dead():
+			return -1.0
+		if _busy(foe):
+			return float(i) / hz
+		_fight.rig.call_off()
+		_game.run.hp = _game.run.max_hp
+		if i % hz == 0:
+			_game.player.reset_to(spot, Vector3.ZERO)
+			if foe.has_method("prime_attack"):
+				foe.prime_attack()
+		await physics_frame
+	return -1.0
+
+
+func _busy(foe) -> bool:
+	return is_instance_valid(foe) and (foe.is_telegraphing() or foe.state_name() in ["warn", "live", "windup", "lunge"])
+
+
+# The fall holds nobody longer than the peace that follows on every Warden's fall.
+func _fallen() -> void:
+	var hz := Engine.physics_ticks_per_second
+	_anew(1, 2)
+	_warden.open_guard(Fight.WINDOW)
+	await physics_frame
+	_warden.fleet.combat.strike(_warden, "ram", 60.0)
+	t.check("he falls", _warden.is_dead())
+	for i in roundi(PEACE_S * hz):
+		await physics_frame
+	var foe = _warden.fleet.combat.spawn_enemy("chaser", _fight.centre + Vector3.UP * 3.0)
+	t.check("nine seconds after his fall a machine may strike again", AttackBudget.ask_elite(foe, 0.0) and not AttackBudget.at_peace())
 
 
 func _call_home() -> void:
