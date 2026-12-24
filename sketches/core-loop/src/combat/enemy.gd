@@ -2102,18 +2102,19 @@ func _paint_flash() -> void:
 	var emit_c := EventKinds.role_color("neutral")
 	var spot := to_global(_flash_spot) if is_inside_tree() else _flash_spot
 	_push_instance_shader(Color(1.0, 1.0, 0.85), w, emit_c, energy, Vector4(spot.x, spot.y, spot.z, HIT_CREAM_M))
-	# A body wider than the cream's reach takes it on the struck part only; its own paint stays.
-	var in_part := radius > HIT_CREAM_M
-	if in_part:
+	if _too_big_to_repaint():
 		_struck_cream.paint(self, spot, HIT_CREAM_M, Color(1.0, 1.0, 0.85), w, emit_c, energy)
-	if _material != null:
-		_material.albedo_color = _base_color if in_part else _base_color.lerp(Color(1.0, 1.0, 0.85), w)
+	elif _material != null:
+		_material.albedo_color = _base_color.lerp(Color(1.0, 1.0, 0.85), w)
 		_material.emission_enabled = true
 		_material.emission = emit_c
-		if in_part:
-			_material.emission_energy_multiplier = 0.0
-		else:
-			_material.emission_energy_multiplier = energy
+		_material.emission_energy_multiplier = energy
+
+
+# A body wider than the cream's reach takes it on the struck part only, and its own paint, which need
+# not be its plain base colour, is never written: not by the hit and not on the way back to rest.
+func _too_big_to_repaint() -> bool:
+	return radius > HIT_CREAM_M
 
 
 func _update_flash(delta: float) -> void:
@@ -2221,7 +2222,7 @@ func _settle_look() -> void:
 func _apply_rest_look() -> void:
 	_push_instance_shader(Color(1.0, 1.0, 0.85), 0.0, Color.BLACK, 0.0)
 	_struck_cream.lift()
-	if _material == null:
+	if _material == null or _too_big_to_repaint():
 		return
 	_material.albedo_color = _base_color
 	_material.emission_enabled = false

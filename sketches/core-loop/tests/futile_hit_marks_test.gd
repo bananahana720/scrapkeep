@@ -80,6 +80,7 @@ func _run() -> void:
 		await physics_frame
 	boss.set_physics_process(false)
 	_t.check("the layer is gone once the hit is over", hull.material_overlay == null)
+	await _keeps_its_paint()
 	# A ram's bounce springs the pilot; its ring belongs to the ground, never upright in front of the ball.
 	var vfx = _game.presentation.vfx
 	var rings: int = vfx.spawned.get("landed", 0)
@@ -150,3 +151,30 @@ func _shows(blow: Callable) -> Dictionary:
 	var leaping := vanes.get_children().any(func(child): return child.has_method("busy") and child.busy())
 	await process_frame
 	return {"vanes": leaping, "lights": int(vfx.hit_light.live()), "marks": int(vfx.spawned.get("enemy_struck", 0)) - marks}
+\n
+
+# The colour of every painted surface of a body.
+func _paint_of(body: Node3D) -> Array:
+	var out: Array = []
+	for mesh: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+		for surface in (mesh.mesh.get_surface_count() if mesh.mesh != null else 0):
+			var mat := mesh.get_active_material(surface) as BaseMaterial3D
+			if mat != null:
+				out.append(mat.albedo_color)
+	return out
+
+
+# A Warden wears paint of its own, not its base colour: a hit leaves it, while it shows and after.
+func _keeps_its_paint() -> void:
+	var warden: Node3D = _game.ctx.spawner.spawn_enemy("warden", _game.player.shown_position() + Vector3(0.0, 0.0, 14.0))
+	warden.collision_layer = 0
+	warden.collision_mask = 0
+	await physics_frame
+	var rest := _paint_of(warden)
+	warden.flash()
+	_t.check("a Warden's own paint stays while a hit shows on it", not rest.is_empty() and _paint_of(warden) == rest)
+	for i in Engine.physics_ticks_per_second:
+		await physics_frame
+	_t.check("and it has that paint once the hit is over", _paint_of(warden) == rest)
+	warden.queue_free()
+	await physics_frame
