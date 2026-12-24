@@ -100,7 +100,8 @@ var _one_way := false
 # Which gates the ball has been in front of, outside their mouths, and the shut gate it went through last (-1: none).
 var _in_front: Array[bool] = []
 var _passed := -1
-var _passed_up_s := 0.0
+# How long that gate's bar has been going up, -1 while it is still down.
+var _passed_up_s := -1.0
 var _last_at := Vector3.INF
 var _seen_s: Array[float] = []
 var _armed: Array[bool] = []
@@ -205,7 +206,7 @@ func _remember(i: int, ball: Vector3, was: float, along: float, mouth: bool) -> 
 		var cut := _last_at.lerp(ball, was / (was - along)) - (offers[i]["at"] as Vector3)
 		if way.dot(facing) >= way.length() * ONWARD and inside_arch(cut, facing):
 			_passed = i
-			_passed_up_s = 0.0
+			_passed_up_s = -1.0
 	_in_front[i] = along < 0.0 and (_in_front[i] or not mouth)
 
 
@@ -221,7 +222,8 @@ func _give_late(ball: Vector3, dt: float) -> void:
 		return
 	if not _armed[_passed]:
 		return
-	_passed_up_s += minf(dt, SLOW_GAP_S)
+	# The bar starts to go up in the step that opens the gate: that step's own time is before it.
+	_passed_up_s = _passed_up_s + minf(dt, SLOW_GAP_S) if _passed_up_s >= 0.0 else 0.0
 	if _passed_up_s >= BAR_LIFT_S and (presses > PRESSES or rolls > ROLLS_MS):
 		_choose(_passed)
 

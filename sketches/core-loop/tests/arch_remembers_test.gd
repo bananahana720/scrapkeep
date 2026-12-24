@@ -5,7 +5,7 @@ extends SceneTree
 # outside and goes through while it is still shut is remembered: once the bar is up it gets that arch's card, from behind
 # and without losing speed, if the stick presses on or it rolls on. No card comes of steering back, grazing the
 # mouth or an arch that rose around the ball, and one set of arches gives one card, in the river parks too.
-# Alone it rolls each arch of four parks at one speed and clock each. All of them: --all
+# Alone it rolls each arch of four parks at one speed and clock each. All of them: --all. The given paths alone: --paths
 # Planted: --plant-stick-turned, the gates read the stick the wrong way round.
 
 const Game := preload("res://src/game.gd")
@@ -69,7 +69,8 @@ func _run() -> void:
 		Engine.physics_ticks_per_second = hz
 		await _paths()
 	holder.free()
-	await _parks()
+	if not "--paths" in OS.get_cmdline_user_args():
+		await _parks()
 	quit(t.verdict())
 
 
@@ -140,16 +141,16 @@ func _path(how: String, from: Vector3, legs: Array, wanted: int, every := 1, in_
 			if leg.size() > 3:
 				way = way.rotated(Vector3.UP, leg[3] / hz)
 				held[0] = held[0].rotated(Vector3.UP, leg[3] / hz)
-			if up_s < 0.0 and gates.is_open() and wanted >= 0 and gates.gate_state(wanted) == "ready":
-				up_s = float(ticks) / hz
 			if ticks % every == 0:
 				gates.step(ball)
+			if up_s < 0.0 and gates.is_open() and wanted >= 0 and gates.gate_state(wanted) == "ready":
+				up_s = float(ticks) / hz
 			if card_s < 0.0 and not chosen.is_empty():
 				card_s = float(ticks) / hz
 	var label := "%d Hz %s" % [hz, how]
 	t.eq(label, chosen, [] if wanted < 0 else [IDS[wanted]])
 	if wanted >= 0 and card_s >= 0.0 and not how.begins_with("back between") and not "round and into" in how:
-		t.check(label + ": the arch had been seen, and its bar go up", card_s >= RewardGates.READY_S and up_s >= 0.0 and card_s - up_s >= RewardGates.BAR_LIFT_S - 6.0 / hz * 1.01, "bar %.2f s, card %.2f s" % [up_s, card_s])
+		t.check(label + ": the arch had been seen, and its bar go up", card_s >= RewardGates.READY_S and up_s >= 0.0 and card_s - up_s >= RewardGates.BAR_LIFT_S - 0.001, "bar %.2f s, card %.2f s" % [up_s, card_s])
 	gates.free()
 
 
@@ -200,11 +201,13 @@ func _roll(park: String, arch: int, mps: float) -> void:
 	var ticks := 0
 	while (not gates.is_open() or not gates.visible) and ticks < 10 * hz:
 		if gates.is_open():
-			player.reset_to(_before(gates.offers, arch, mps))
+			player.reset_to(_before(gates.offers, arch % gates.offers.size(), mps))
 		await physics_frame
 		ticks += 1
-	if not t.check(label + ": its arches stand", gates.is_open() and gates.visible and gates.offers.size() > arch):
+	if not t.check(label + ": its arches stand", gates.is_open() and gates.visible and gates.offers.size() >= 2):
 		return
+	# Some hands have two arches, others three.
+	arch %= gates.offers.size()
 	var facing: Vector3 = gates.offers[arch]["facing"]
 	var id: String = gates.offers[arch]["part_id"]
 	var line: Vector3 = gates.offers[arch]["at"]
@@ -238,6 +241,6 @@ func _roll(park: String, arch: int, mps: float) -> void:
 
 
 func _before(offers: Array, arch: int, mps: float) -> Vector3:
-	var offer: Dictionary = offers[mini(arch, offers.size() - 1)]
+	var offer: Dictionary = offers[arch]
 	var at: Vector3 = offer["at"] - offer["facing"] * maxf(BEFORE_M, mps * 0.5)
 	return game.ctx.terrain.drop_point(at.x, at.z, game.player.tuning.RADIUS + 0.05)
