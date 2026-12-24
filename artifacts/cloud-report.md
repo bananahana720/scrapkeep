@@ -36,17 +36,27 @@ no SCRIPT ERROR line
 
 Balls that did not get in (or were stopped): in the FAIL lines above, with x, start speed, slowest speed and place.
 
-Note: 3 of 3 logs say a native library could not be opened (slower script path).
+## water_tube_test, run 2
 
-## Table (3 of 8 runs finished)
+Exit code 0 (18:28:59 to 18:30:00 UTC)
+
+```
+water_tube_test: PASS (38 checks)
+no FAIL line
+no SCRIPT ERROR line
+```
+
+Note: 4 of 4 logs say a native library could not be opened (slower script path).
+
+## Table (4 of 8 runs finished)
 
 | check | runs red / runs made |
 |---|---|
 | caisson_hit_test, whole run (exit not 0 or SCRIPT ERROR) | 0 / 0 |
 | tube_mouth_test, whole run (exit not 0 or SCRIPT ERROR) | 2 / 2 |
 | tube_mouth_test: at 90 a second a ball from anywhere in front comes in | 2 / 2 |
-| water_tube_test, whole run (exit not 0 or SCRIPT ERROR) | 0 / 1 |
+| water_tube_test, whole run (exit not 0 or SCRIPT ERROR) | 0 / 2 |
 
 A check not named in the table was red in no finished run.
 
-Not finished yet: caisson_hit_test run 1, caisson_hit_test run 2, water_tube_test run 2, caisson_hit_test run 3, caisson_hit_test run 4.
+Not finished yet: caisson_hit_test run 1, caisson_hit_test run 2, caisson_hit_test run 3, caisson_hit_test run 4.
