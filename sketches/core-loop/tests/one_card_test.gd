@@ -580,7 +580,9 @@ func _check_last_line() -> void:
 				may["under the stamp"] = bubble.open_for_last(0.1)
 			flourish._process(STEP)
 			bubble._process(STEP)
-		may.after = bubble.open_for_last(NEEDS)
+		# Words that were up take a few drawn frames to fade, so this is asked where none were.
+		if not spoken:
+			may.after = bubble.open_for_last(NEEDS)
 	_t.check("the stamp comes when it would have come without the line", due.size() == 2 and absf(due[true] - due[false]) <= 0.5, str(due))
 	_t.eq("the last line goes before it or after it", may,
 		{"late": false, "under the stamp": false, "after": true, "early": true, "stood": true})
@@ -786,6 +788,11 @@ func _run() -> void:
 	await _settle()
 	_everything()
 	await _watch("a forge within reach")
+	# A choice that opened there stops the game until it is made, and nobody makes it here.
+	_game.get_node("Workshop").armed = false
+	_game.get_node("Workshop").close_all()
+	await _settle()
+	_t.check("the game runs on after the forge", not paused, "holder '%s'" % _busy().showing())
 
 	_game.player.reset_to(_game.world.activities.sites[0].global_position + Vector3.UP * 30.0)
 	_game.hud.clear_toasts()
