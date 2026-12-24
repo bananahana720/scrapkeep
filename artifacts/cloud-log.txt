@@ -2026,3 +2026,5 @@ skipped 4 (passed without running every check; not a failure):
 1 tests lack a verdict line (attack_facts_enemy_test.gd)
 sketch:smoke fail: 1 sketches, 21 runs, 4 at a time, 6 solo (2232s), 2571s. Headless boot and sketch tests only; feel needs Andrew's play.
 receipt /home/user/scrapkeep/artifacts/local/receipts/named-62fde6df2cbd-2026-12-24T18-22-38-284Z.json
+sketch:smoke waited 0s for the machine
+PASS sketches/core-loop import exit=0 0.0s (cached)
