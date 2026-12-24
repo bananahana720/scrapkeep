@@ -37,11 +37,15 @@ class Marks:
 
 class Crew:
 	extends Node3D
-	var row := {"crew": "31"}
-	var dead := false
+	var row := {"crew": "31", "hp": 700.0}
+	var hp := 700.0
+	var max_hp := 700.0
 
 	func is_dead() -> bool:
-		return dead
+		return false
+
+	func is_weak() -> bool:
+		return false
 
 
 class Flow:
@@ -149,6 +153,7 @@ func _places() -> void:
 	var mark: Dictionary = _marks.markers(SIZE)[0]
 	var there := _cam.unproject_position(FAR + Vector3.UP * EdgeMarkers.HEAD_LIFT_M)
 	_t.check("%d Hz: and stands at its place, pointing at it" % _hz, mark.at.distance_to(there) < 120.0 and mark.at.direction_to(there).dot(mark.dir) > 0.99, str([mark, there]))
+	_t.check("%d Hz: from above, like a pin" % _hz, mark.dir.y > 0.95, str(mark))
 	await _begin(NEAR, true)
 	_t.eq("%d Hz: behind rock its number leads to it through the rock" % _hz, _leads(1.0), ["31"])
 	await _begin(Vector3(-200.0, 20.0, 30.0))

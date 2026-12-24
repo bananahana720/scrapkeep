@@ -913,8 +913,9 @@ static func _swell(since: float) -> float:
 
 # The machine's head next to it in the picture, pointing at the part that has to be struck and never on it: on the
 # first side with room, then on that side for as long as it has any. Nowhere any room: no head.
-# `past_ball`: a machine behind the ball has it just outside the ball.
-func _head_beside(cam: Camera3D, view: Rect2, taken: Array[Rect2], ball: Vector3, past_ball := false) -> Dictionary:
+# `pin`: it leads to a machine that is hard to see, so it stands over it and points down: beside it, it would say
+# "turn". A machine behind the ball has it just outside the ball.
+func _head_beside(cam: Camera3D, view: Rect2, taken: Array[Rect2], ball: Vector3, pin := false) -> Dictionary:
 	var at := _head_aim()
 	var held: Vector2 = _beside_side
 	_beside_side = Vector2.ZERO
@@ -926,6 +927,8 @@ func _head_beside(cam: Camera3D, view: Rect2, taken: Array[Rect2], ball: Vector3
 	var clear: Array[Rect2] = taken.duplicate()
 	clear.append_array(keep_clear)
 	var sides: Array[Vector2] = [Vector2.DOWN, Vector2.RIGHT, Vector2.LEFT, Vector2.UP]
+	if pin:
+		sides.push_front(sides.pop_back())
 	if held != Vector2.ZERO:
 		sides.erase(held)
 		sides.push_front(held)
@@ -933,7 +936,7 @@ func _head_beside(cam: Camera3D, view: Rect2, taken: Array[Rect2], ball: Vector3
 		# Slid into the picture, so that a machine at its upper edge has the head below the words there.
 		var disc := (middle + side * (off + HEAD_POINT + HEAD_DISC)).clamp(room.position, room.end).round()
 		var gap := 0.0 if side == held else BESIDE_ROOM
-		if past_ball:
+		if pin:
 			disc = _off_ball(disc, HEAD_DISC + BESIDE_ROOM + 1.0, cam, ball).round()
 		if not room.has_point(disc) or disc.distance_to(middle) < off + HEAD_DISC or _off_ball(disc, HEAD_DISC + gap, cam, ball) != disc \
 				or clear.any(func(other: Rect2): return other.grow(gap).intersects(Rect2(disc, Vector2.ZERO).grow(HEAD_DISC))):
