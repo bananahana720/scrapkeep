@@ -1344,6 +1344,12 @@ func big_fight_on() -> bool:
 	return state == BOSS or (state in [STAGE, BEACON] and sealed and _engaged and is_instance_valid(warden))
 
 
+# In a big fight only machines the player had a hand in count toward an upgrade, when the fight says so.
+func grows_by_hand() -> bool:
+	var fight = _boss_body() if state == BOSS else warden
+	return big_fight_on() and is_instance_valid(fight) and fight.get("grows_by_hand") == true
+
+
 func _fight_gap() -> Dictionary:
 	return _arrival if big_fight_on() else {}
 

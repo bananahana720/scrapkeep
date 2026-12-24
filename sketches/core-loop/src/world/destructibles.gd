@@ -70,6 +70,8 @@ const SHARD_CARRY := 0.5
 const SHARD_LIFT := 3.0
 const PUFF_LIFE := 0.6
 
+# The source of a break by an automatic shot. Its shrapnel is nobody's hand.
+const BY_ITSELF := "item_proc"
 const SHRAPNEL_M := 2.5
 const SHRAPNEL_MAX := 3
 const SHRAPNEL_COS := 0.7071
@@ -1320,7 +1322,7 @@ func _shrapnel(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, 
 		if enemy.has_method("knock"):
 			enemy.knock(push, force)
 		if _combat != null and _combat.has_method("strike"):
-			_combat.strike(enemy, "debris", force, "", "debris:" + p.id)
+			_combat.strike(enemy, "debris", force, "", BY_ITSELF if source == BY_ITSELF else "debris:" + p.id)
 		var died_now: bool = not is_instance_valid(enemy) or (enemy.has_method("is_dead") and bool(enemy.is_dead()))
 		if died_now:
 			if was_baited:

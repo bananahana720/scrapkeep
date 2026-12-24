@@ -1543,7 +1543,7 @@ func _on_enemy_killed(kind: String, at: Vector3, scrap_value: int) -> void:
 		scrap.drop_cogs(at, amount)
 		scrap.end_batch()
 	_drop_panel(kind, at)
-	if kind != "warden" and kind != "vault" and not scrapless() and ctx.run.override_on("drops_from_wrecks"):
+	if kind != "warden" and kind != "vault" and not scrapless() and _earned() and ctx.run.override_on("drops_from_wrecks"):
 		if loot_rng.randf() < 0.15:
 			var wreck_picks: Array = Parts.roll(loot_rng, ["common", "rare"], _class_id(), ctx.run.parts, 1)
 			if not wreck_picks.is_empty():
@@ -1564,8 +1564,12 @@ func _on_enemy_killed(kind: String, at: Vector3, scrap_value: int) -> void:
 			active_rack().take(active, ctx.player.ball_position())
 
 
+func _earned() -> bool:
+	return not ctx.flow.grows_by_hand() or bool(ctx.run.kill_tags.get("hand", false))
+
+
 func _drop_panel(kind: String, at: Vector3) -> void:
-	if kind in Panels.NO_DROP_KINDS or scrapless():
+	if kind in Panels.NO_DROP_KINDS or scrapless() or not _earned():
 		return
 	var tags: Dictionary = ctx.run.kill_tags
 	if bool(tags.get("yard", false)):
@@ -2214,6 +2218,8 @@ func _arc_burst(at: Vector3, strength: float) -> void:
 	var hits := 0
 	var over_tick_cap: bool = horde and _horde_tick_load() >= HORDE_TICK_STRIKE_BUDGET
 	for enemy in enemies_near(at, reach, ARC_TARGETS):
+		if enemy.has_method("note_hand"):
+			enemy.note_hand()
 		if horde and (hits >= 1 or over_tick_cap):
 			_pending_synergy_strikes.append([enemy, "arc", damage, "arc_burst"])
 		else:
@@ -2458,9 +2464,15 @@ func _strike(enemy: Node3D, kind: String, force: float) -> void:
 		spawner.strike(enemy, kind, force)
 
 
+# Rings that a ram or a hard landing sends out.
+const SET_OFF_BY_BALL := ["wrecking_ball", "glacier_hull"]
+
+
 func _synergy_hit(enemy: Node3D, force: float, synergy_id: String) -> void:
 	if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
 		return
+	if synergy_id in SET_OFF_BY_BALL and enemy.has_method("note_hand"):
+		enemy.note_hand()
 	_strike(enemy, SYNERGY_KIND, force * SYNERGY_PUNCH * ctx.run.heft())
 	fire_synergy(synergy_id, enemy, enemy.global_position)
 
