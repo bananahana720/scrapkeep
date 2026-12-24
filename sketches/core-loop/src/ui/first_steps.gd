@@ -85,6 +85,7 @@ func setup(game_ref, profile_ref) -> void:
 
 
 func new_run() -> void:
+	_refused = false
 	_steered = 0.0
 	_lead_left = 0.0 if retired("roll") else DRIVE_LEAD
 	_drive_done = false
