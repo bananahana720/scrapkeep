@@ -259,9 +259,9 @@ static func warm_views() -> Array[Node3D]:
 
 # The lines standing right now, each from muzzle to contact with what is left of its time.
 func lines() -> Array:
-	return _spent.filter(func(bolt): return _look(bolt).has("trail")).slice(-LINES).map(func(bolt):
+	return _spent.filter(func(bolt): return bolt["trail"] > 0.0).slice(-LINES).map(func(bolt):
 		return {"from": bolt["line_from"], "to": bolt["shown"], "left": clampf(float(bolt["spent_left"]) / SPENT_S, 0.0, 1.0),
-			"tone": _light_tone(bolt), "wide": float(_look(bolt)["trail"])})
+			"tone": bolt["trail_tone"], "wide": bolt["trail"]})
 
 
 # The lights at the gun's mouth right now.
@@ -551,6 +551,9 @@ func _spend(bolt: Dictionary, at: Vector3, flown: float) -> void:
 	bolt["travelled"] = flown
 	bolt["spent_left"] = SPENT_S
 	bolt["draw_slot"] = -1
+	bolt["trail"] = float(_look(bolt).get("trail", 0.0))
+	if bolt["trail"] > 0.0:
+		bolt["trail_tone"] = _light_tone(bolt)
 	_spent.append(bolt)
 
 
@@ -782,18 +785,29 @@ func _process(delta: float) -> void:
 
 
 func _draw_lines() -> void:
-	var standing := lines() if not _spent.is_empty() else []
-	_lines.visible_instance_count = standing.size()
-	for i in standing.size():
-		var line: Dictionary = standing[i]
-		var way: Vector3 = line["to"] - line["from"]
-		_lines.set_instance_transform(i, Transform3D(Basis(Vector3.RIGHT * float(line["wide"]), Vector3.UP, way), line["from"] + way * 0.5))
-		_lines.set_instance_color(i, Color((line["tone"] as Color).srgb_to_linear(), LINE_ALPHA * (0.5 if reduce_flashes else 1.0)))
-		_lines.set_instance_custom_data(i, Color(line["left"], maxf(2.0, LINE_PIXELS * float(line["wide"])), 0.0, 0.0))
+	var drawn := 0
+	var shows := LINE_ALPHA * (0.5 if reduce_flashes else 1.0)
+	# The newest first, so that the oldest go without when there are too many.
+	for i in range(_spent.size() - 1, -1, -1):
+		var bolt: Dictionary = _spent[i]
+		var wide: float = bolt["trail"]
+		if wide <= 0.0:
+			continue
+		var from: Vector3 = bolt["line_from"]
+		var way: Vector3 = bolt["shown"] - from
+		_lines.set_instance_transform(drawn, Transform3D(Basis(Vector3.RIGHT * wide, Vector3.UP, way), from + way * 0.5))
+		_lines.set_instance_color(drawn, Color((bolt["trail_tone"] as Color).srgb_to_linear(), shows))
+		_lines.set_instance_custom_data(drawn, Color(clampf(float(bolt["spent_left"]) / SPENT_S, 0.0, 1.0), maxf(2.0, LINE_PIXELS * wide), 0.0, 0.0))
+		drawn += 1
+		if drawn == LINES:
+			break
+	if _lines.visible_instance_count != drawn:
+		_lines.visible_instance_count = drawn
 
 
 func _draw_lights() -> void:
-	_light_view.visible_instance_count = _lights.size()
+	if _light_view.visible_instance_count != _lights.size():
+		_light_view.visible_instance_count = _lights.size()
 	for i in _lights.size():
 		var light: Dictionary = _lights[i]
 		_light_view.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(MOUTH_SIZE.x, MOUTH_SIZE.y, 1.0)), light["at"]))

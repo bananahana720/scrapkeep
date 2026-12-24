@@ -64,6 +64,7 @@ func _machine(chips: ShotChips, effects: Node3D) -> void:
 		_t.check("shot %d: every bit bounces back at the shooter and soon falls" % shot,
 			chips.last.all(func(v): return v.y * 0.35 < 0.5 * ShotChips.FALL * 0.35 * 0.35 and v.z >= 2.0), str(chips.last))
 		_t.check("shot %d: to both sides" % shot, chips.last.any(func(v): return v.x > 1.0) and chips.last.any(func(v): return v.x < -1.0), str(chips.last))
+		chips._process(0.011)
 	effects.clear()
 
 
@@ -87,6 +88,21 @@ func _stronger(chips: ShotChips, effects: Node3D) -> void:
 
 func _wall(chips: ShotChips, effects: Node3D) -> void:
 	effects.strike("rock", Vector3.ZERO, Vector3.FORWARD, Vector3.BACK)
+	# Many hits in one picture: the first ones whole, the next fewer bits, the last none. The next picture is new.
+	chips.clear()
+	var thrown := []
+	for hit in ShotChips.MOST_HITS + 2:
+		chips.strike("metal", Vector3.ZERO, Vector3.FORWARD)
+		thrown.append(chips.last.size())
+	var full: int = thrown[0]
+	_t.check("a pack: only the first hits of a picture throw everything", thrown.slice(0, ShotChips.FULL_HITS).all(func(n): return n == full)
+		and thrown.slice(ShotChips.FULL_HITS, ShotChips.MOST_HITS).all(func(n): return n >= 2 and n <= full / 2)
+		and thrown.slice(ShotChips.MOST_HITS) == [0, 0], str(thrown))
+	chips._process(0.011)
+	chips.strike("metal", Vector3.ZERO, Vector3.FORWARD)
+	_t.eq("a pack: the next picture throws everything again", chips.last.size(), full)
+	chips.clear()
+	chips.strike("rock", Vector3.ZERO, Vector3.FORWARD, Vector3.BACK)
 	_t.check("a wall throws its bits back out of itself", chips.last.all(func(v): return v.z > 0.0 and v.y > 0.0), str(chips.last))
 	effects.strike("", Vector3.ZERO, Vector3.FORWARD, Vector3.BACK)
 	effects.clear()

@@ -17,6 +17,11 @@ const CLOCK := 8.0
 const FALL := 22.0
 # How far from its middle a charge's pieces start, in reaches: past the machine it lies under.
 const BLAST_START := 0.4
+# So many hits in one picture throw all they have, the next ones a share of it, and those past MOST_HITS nothing: against a
+# pack nobody counts the bits, and each of them costs time in the very picture in which everything lands.
+const FULL_HITS := 2
+const MOST_HITS := 4
+const CROWDED := 0.34
 const NONE := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO)
 
 # One row per layer of what flies. "streak" lies along its flight, "tumble" turns over, "puff" is soft and faces the eye.
@@ -94,6 +99,8 @@ var _next := {}
 # Which hit each place in a pool belongs to, so a spent hit never takes away a newer one's piece.
 var _owner := {}
 var _hits := 0
+var _in_picture := 0
+var _opacity := -1.0
 var _thrown: Array = []
 var _now := 0.0
 var _side := 1.0
@@ -122,6 +129,13 @@ func build() -> void:
 # `sparks` how strongly this gun makes it fly: more pieces, larger ones, and further out past the machine's sides.
 # `tone` is the pilot's colour; without one each piece keeps its own.
 func strike(stuff: String, at: Vector3, flight: Vector3, normal := Vector3.ZERO, share := 1.0, sparks := 1.0, tone := Color.TRANSPARENT) -> void:
+	_in_picture += 1
+	if _in_picture > MOST_HITS:
+		last.clear()
+		last_tones.clear()
+		return
+	if _in_picture > FULL_HITS:
+		share *= CROWDED
 	var across := flight.cross(Vector3.UP).normalized()
 	if across == Vector3.ZERO:
 		across = Vector3.RIGHT
@@ -154,6 +168,7 @@ func clear() -> void:
 	for burst in _thrown:
 		_drop(burst)
 	_thrown.clear()
+	_in_picture = 0
 	last.clear()
 	hide()
 	set_process(false)
@@ -209,13 +224,18 @@ func _throw(stuff: String, at: Vector3, many_of: String, times: float, way: Call
 			last.append(flight)
 			last_tones.append(tone)
 		_thrown.append({"many": many, "at": spots, "left": float(row["life"]), "hit": _hits})
-	for look in _looks:
-		look.set_shader_parameter("opacity", FlashGuard.info(1.0))
-	show()
-	set_process(true)
+	var shows := FlashGuard.info(1.0)
+	if shows != _opacity:
+		_opacity = shows
+		for look in _looks:
+			look.set_shader_parameter("opacity", shows)
+	if not visible:
+		show()
+		set_process(true)
 
 
 func _process(delta: float) -> void:
+	_in_picture = 0
 	_now = fmod(_now + delta, CLOCK)
 	for look in _looks:
 		look.set_shader_parameter("now", _now)
