@@ -53,6 +53,12 @@ var _met: Array = []
 var _told := {}
 var _part_normals := {}
 var _held_landing: Node3D = null
+# In the air the spin is left to itself. For the test's planted fault.
+var free_spin := false
+# The spin on top of the one that suits its flat speed: what it brought from the ground, such as up a slope, and what
+# the stick has turned since.
+var _more_spin := Vector3.ZERO
+var _flew := false
 
 
 func setup(tuning_ref, state_ref) -> void:
@@ -196,6 +202,7 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 		body_state.linear_velocity = _pending_velocity
 		var axis := Rules.roll_axis(_pending_velocity, Vector3.UP)
 		body_state.angular_velocity = axis / Tuning.RADIUS if axis != Vector3.ZERO else Vector3.ZERO
+		_flew = false
 		_pending_velocity = null
 	if not _active or intent == null:
 		return
@@ -225,15 +232,25 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 
 	var wish := Vector3.ZERO
 	var held: bool = Augments.holding(kit)
+	var flying := not held and _flies_free(body_state)
+	if flying:
+		# Left to itself the spin dies down or stays behind a change of heading, and the landing pays for it in speed.
+		var flat := Vector3(state.velocity.x, 0.0, state.velocity.z)
+		var suits := Vector3.UP.cross(flat) / Tuning.RADIUS
+		if not _flew:
+			_more_spin = suits.normalized() * maxf(0.0, body_state.angular_velocity.dot(suits.normalized()) - suits.length())
+		_more_spin *= maxf(0.0, 1.0 - angular_damp * delta)
+		body_state.angular_velocity = suits + _more_spin + Vector3.UP * body_state.angular_velocity.y
+	_flew = flying
 	if not held:
 		wish = Rules.wish_direction(intent, drive_basis, state)
 		if wish != Vector3.ZERO:
 			var head := Rules.drive_head(state, tuning, wish) * Rules.drive_scale(state, tuning, intent)
-			body_state.apply_torque(Vector3.UP.cross(wish) * tuning.f("rigid_torque") * head)
+			_turn_up(body_state, Vector3.UP.cross(wish) * tuning.f("rigid_torque") * head, flying)
 			body_state.apply_central_force(wish * tuning.f("drive_accel") * 0.3 * mass * head)
 			var side := Rules.side_push(state, tuning, wish, Rules.level_way(intent, drive_basis), intent.move) * Rules.drive_scale(state, tuning, intent)
 			if side != Vector3.ZERO and not ground_steers:
-				body_state.apply_torque(Vector3.UP.cross(side) * tuning.f("rigid_torque"))
+				_turn_up(body_state, Vector3.UP.cross(side) * tuning.f("rigid_torque"), flying)
 				body_state.apply_central_force(side * tuning.f("drive_accel") * 0.3 * mass)
 
 		if intent.brake_held and state.grounded:
@@ -298,6 +315,17 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 	state.velocity = body_state.linear_velocity
 	_submitted = state.velocity
 	_land_held(body_state)
+
+
+# Off the ground, touching nothing, and not in a slam, which has its own landing.
+func _flies_free(body_state: PhysicsDirectBodyState3D) -> bool:
+	return not free_spin and not state.grounded and body_state.get_contact_count() == 0 and (kit == null or not kit.slamming)
+
+
+func _turn_up(body_state: PhysicsDirectBodyState3D, torque: Vector3, flying: bool) -> void:
+	body_state.apply_torque(torque)
+	if flying:
+		_more_spin += body_state.inverse_inertia_tensor * torque * body_state.step
 
 
 # Launches on an enemy-contact tick read pre-contact travel unless a world wall blocked it.

@@ -376,11 +376,19 @@ static func read_file(path: String) -> Dictionary:
 	return {"data": parsed, "errors": []}
 
 
+# Parks are read on several threads, and Godot 4.7.2 crashes when two of them run the same operator on an untyped
+# value for the first time. The rows of a plan are untyped throughout, so one plan is checked at a time.
+static var _checking := Mutex.new()
+
+
 static func load_park(path: String, ctx: Dictionary = {}) -> Dictionary:
 	var read := read_file(path)
 	if not read["errors"].is_empty():
 		return read
-	return {"data": read["data"], "errors": validate(read["data"], ctx)}
+	_checking.lock()
+	var errors := validate(read["data"], ctx)
+	_checking.unlock()
+	return {"data": read["data"], "errors": errors}
 
 
 static func describe(errors: Array) -> String:
@@ -949,6 +957,9 @@ static func _stay_row(out: Array, id: String, row: Dictionary, events: Dictionar
 			_add(out, id, "off", "calls %s, which is off in this park and not started by hand" % call_row["event"])
 		if float(call_row["every_s"]) != 0.0 and float(call_row["every_s"]) < STAY_MIN_EVERY_S:
 			_add(out, id, "range", "a call comes once (0) or at least %d s apart" % int(STAY_MIN_EVERY_S))
+	if not row.get("strikes", []) is Array:
+		_add(out, id, "type", "strikes %s is not a list" % str(row["strikes"]))
+		return
 	for strike in row.get("strikes", []):
 		if _fields(out, id, strike, STAY_STRIKE_FIELDS) and not events.values().any(func(event): return event["effect"].has("needles")):
 			_add(out, id, "strikes", "no storm with needles in this park")
@@ -980,6 +991,10 @@ static func _release(out: Array, park: Dictionary, contraptions: Dictionary, act
 		_add(out, "release", "range", "the yard needs a width and a length")
 	elif _is_vec(stand, 3) and not Rect2(yard[0], yard[1], yard[2], yard[3]).has_point(Vector2(stand[0], stand[2])):
 		_add(out, "release", "yard", "the Warden's stand is not in its yard")
+	var smash = park.get("destructible_rows", [])
+	if not smash is Array or (smash as Array).any(func(piece): return not piece is Dictionary):
+		_add(out, "destructible_rows", "type", "destructible_rows is not a list of rows")
+		return
 	var pieces: Array = park.get("destructible_rows", []).map(func(piece): return piece.get("id", ""))
 	for id in jobs:
 		_fields(out, id, jobs[id]["outlet"], JOB_OUTLET_FIELDS)

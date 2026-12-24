@@ -318,9 +318,6 @@ static func _warm_mm_node(mesh: Mesh, material: Material) -> MultiMeshInstance3D
 	node.multimesh = mm
 	node.material_override = material
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.visibility_range_end = PICKUP_VIEW_END_M
-	node.visibility_range_end_margin = PICKUP_VIEW_MARGIN_M
-	node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	return node
 
 
@@ -477,7 +474,10 @@ func lying() -> Array:
 		if _panels.has(item):
 			out.append(["plate", at.x, at.y, at.z, _panels[item]["id"], bool(_panels[item]["jackpot"])])
 		elif _cogs.has(item):
-			out.append(["cogs", at.x, at.y, at.z, int(_cogs[item])])
+			# A laid gear is laid again, so only what has been folded into it since is its own to save.
+			var held: int = int(_cogs[item]) - (COG_LINE_VALUE if _laid.has(item) else 0)
+			if held > 0:
+				out.append(["cogs", at.x, at.y, at.z, held])
 		else:
 			var amount: int = int(_units.get(item, 0)) + (0 if _laid.has(item) else 1)
 			if amount > 0:
@@ -581,9 +581,8 @@ func _make_multimesh_node(mesh: Mesh, material: Material, capacity: int) -> Mult
 	node.multimesh = mm
 	node.material_override = material
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.visibility_range_end = PICKUP_VIEW_END_M
-	node.visibility_range_end_margin = PICKUP_VIEW_MARGIN_M
-	node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	# No draw range: it is measured to the middle of all a batch holds, which is far from every one of them
+	# once pieces lie in places far apart, so the pieces beside the ball were hidden.
 	add_child(node)
 	return node
 

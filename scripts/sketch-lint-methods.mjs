@@ -22,7 +22,6 @@ export const WAITING = [
   ["src/combat/consumables_runtime.gd", "cancel_attack", 4, "Player lead"],
   ["src/combat/ultimate.gd", "in_bay", 3, "Player lead"],
   ["src/combat/special_cues.gd", "rammed_at_ground", 1, "Player lead"],
-  ["src/combat/warden.gd", "rest_floor", 1, "World 1"],
 ];
 
 const DEFINITION = /^[ \t]*(?:@\w+(?:\([^)]*\))?\s+)*(?:static\s+)?func\s+(\w+)/gm;
