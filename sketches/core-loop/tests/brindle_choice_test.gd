@@ -2,8 +2,9 @@
 extends SceneTree
 
 # After Brindle's win two gates open and the win waits for them. While they wait the ball stays the player's,
-# the win's clock stands, and no page, trophy or new pilot comes over the arena; an edge mark knows the gates.
-# A gate taken gives its part, once, and then the win goes on to the next world. No gate taken within
+# the win's clock stands, and no page, trophy or new pilot comes over the arena; drawn edge marks know the gates,
+# and the game may be paused. A gate taken gives its part, once, told at once as a gate's part is, with no card
+# kept for after the trophy; then the win goes on to the next world. No gate taken within
 # Boss.CHOICE_LIMIT_S: the first part is given, once, as when the gates were only a clock. A quit while the
 # gates wait and a Continue give the first part once and offer no second choice.
 
@@ -159,9 +160,12 @@ func _take_second(hz: int) -> void:
 	_t.check("%dHz: for %.0f s the gates wait with the ball in hand, the clock standing and nothing over the arena" % [hz, TAKEN_AT_S],
 		opened and held == "", "gates open %s; %s" % [opened, held])
 	var points: Array = _game.flow.choice_points()
-	var marked: Array = _game.hud.edge_markers.targets().filter(func(target): return target.get("kind", "") == "reward_offered")
-	_t.check("%dHz: an edge mark knows each waiting gate" % hz, points.size() == 2 and marked.size() == 2
-		and marked.all(func(target): return points.has(target["at"])), "points %s, marked %s" % [points, marked])
+	var marks = _game.hud.edge_markers
+	var marked: Array = marks.targets().filter(func(target): return target.get("kind", "") == "reward_offered")
+	_t.check("%dHz: drawn edge marks know each waiting gate" % hz, points.size() == 2 and marked.size() == 2 and marks.visible
+		and marked.all(func(target): return points.has(target["at"])), "points %s, marked %s, drawn %s" % [points, marked, marks.visible])
+	var menu = _game.find_child("PauseMenu", true, false)
+	_t.check("%dHz: the game may be paused while the gates wait" % hz, menu != null and menu.can_open(), "pause menu %s" % [menu != null])
 	var gates = _gates()
 	if gates == null or not gates.is_open():
 		_t.check("%dHz: the second gate is there to take" % hz, false)
@@ -176,6 +180,11 @@ func _take_second(hz: int) -> void:
 		taken and _game.boss.brindle_cobalt_picked == offer["part_id"] and offer["part_id"] == offers[1]
 		and _count(offers[1]) == 1 and _count(offers[0]) == 0,
 		"taken %s: %s; second x%d, first x%d" % [taken, _game.boss.brindle_cobalt_picked, _count(offers[1]), _count(offers[0])])
+	var ceremony = _game.presentation.ceremony
+	var told: Array = ceremony.presented.filter(func(find: Array): return find[0] == offers[1])
+	_t.check("%dHz: the part taken is told at once as a choice, with no card kept for later" % hz,
+		told.size() == 1 and told[0][2] == "boss_cobalt" and told[0][1] in ["rare", "common"] and not ceremony.has_card(offers[1]),
+		"told %s, card kept %s" % [told, ceremony.has_card(offers[1])])
 	var on := await _until(func(): return _game.flow.state_name() == "stage", ON_S)
 	_t.check("%dHz: then the win goes on to the next world, the second part held once and the first never" % hz,
 		on and _game.run.stage == _stage + 1 and _count(offers[1]) == 1 and _count(offers[0]) == 0

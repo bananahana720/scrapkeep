@@ -390,7 +390,8 @@ func _on_finished(id: String, skipped: bool) -> void:
 		player.played.back()["held"] = snappedf(held, 0.01)
 	elif skipped:
 		held = 0.0
-	if cut in ["", "skipped"] and id == _chain_from and not _chain.is_empty():
+	# Words that waited too long are dropped, and the win's next beat still comes.
+	if cut in ["", "skipped", "expired"] and id == _chain_from and not _chain.is_empty():
 		_next_beat()
 
 

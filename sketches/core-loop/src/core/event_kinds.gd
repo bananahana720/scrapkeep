@@ -967,7 +967,7 @@ const REWARD_TIER_BY_RARITY := {"common": "common", "rare": "rare", "relic": "re
 const CEREMONY_SOURCES := ["gate", "boss", "vault", "cache", "cage", "warden", "evolution"]
 # The player picked these themselves seconds ago, or tore them off a guard, so nothing comes up to
 # tell them what they took.
-const CHOSEN_SOURCES := ["guard", "start_pick", "gate", "shop", "station", "tri_terminal", "fabricator", "part_press", "alt_loadout"]
+const CHOSEN_SOURCES := ["guard", "start_pick", "gate", "boss_cobalt", "shop", "station", "tri_terminal", "fabricator", "part_press", "alt_loadout"]
 const REWARD_RUNGS := {"common": 0, "rare": 4, "relic": 5, "evolved": 7, "evolution": 7}
 const REWARD_RUNG_CUES := {"rare": "rung_coil"}
 

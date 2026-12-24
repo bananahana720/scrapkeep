@@ -2295,7 +2295,9 @@ func _process(delta: float) -> void:
 	if hud_mid or not playing:
 		_sync_called_shot_cue(playing)
 		place_prompts(size, playing and not (_busy != null and _busy.signs_wait()))
-	var playing_int := 1 if playing else 0
+	# The gates a won fight offers still wait: the marks that find them stand, the rest of play stays down.
+	var choosing: bool = not playing and flow != null and flow.has_method("choice_open") and flow.choice_open()
+	var playing_int := (1 if playing else 0) + (2 if choosing else 0)
 	var confirming := kit_confirming()
 	var lead: bool = first_steps.drive_leads()
 	# At a fresh drop the stage name holds the kit toast offscreen. Show
@@ -2310,8 +2312,9 @@ func _process(delta: float) -> void:
 	if playing_int != _hud_last_playing:
 		_hud_last_playing = playing_int
 		for piece in _play_pieces:
-			if piece.visible != playing:
-				piece.visible = playing
+			var shown: bool = playing or choosing and piece == edge_markers
+			if piece.visible != shown:
+				piece.visible = shown
 		if _plate != null and _plate.visible != playing:
 			_plate.visible = playing
 	var want_part_vis: bool = playing and (part_name.bought or not confirming) and part_name.left > 0.0
