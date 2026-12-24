@@ -606,6 +606,7 @@ func _turn() -> void:
 		_t.eq("and it comes again, wherever that is, at %d Hz" % int(hz), rig[2].lines, ["turn", "turn"])
 		_play(rig, 120.0, 0.1)
 		_t.eq("once it was read, no more at %d Hz" % int(hz), rig[2].lines.count("turn"), 2)
+		_t.check("nor is it asked for any more at %d Hz" % int(hz), not rig[1].director.is_waiting("turn"))
 
 	var ended := _on_the_way("turn_kept")
 	ended[0].player.at = inside
@@ -674,6 +675,17 @@ func _turn() -> void:
 	_play(short, 3.0, 0.1)
 	_t.eq("not begun where the last boss strikes before it is read", short[2].lines, [])
 	_t.check("and still owed", not short[0].ctx.profile.memory().heard.has("turn.any"))
+	# The last boss's own fight, in a pause between two blows.
+	var facing := _on_the_way("turn_facing", "runner_gunner")
+	facing[2].fighting = true
+	facing[0].ctx.run.stage = 6
+	facing[0].events.stage_entered.emit(6, false)
+	facing[0].flow.state = "boss"
+	_play(facing, 5.0, 0.1)
+	facing[2].fighting = false
+	_play(facing, 30.0, 0.1)
+	_t.eq("nor in a pause of the last boss's fight", facing[2].lines, [])
+	_t.check("nor does it stand in line before the boss's words", not facing[1].director.is_waiting("turn"))
 	var bound := _on_the_way("turn_bound", "pylon_engineer", 5)
 	_play(bound, 60.0, 0.1)
 	_t.eq("words about the room stay there", bound[2].lines, [])
