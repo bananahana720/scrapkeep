@@ -51,9 +51,8 @@ func _catch_rider(boss) -> void:
 	for attempt in 12:
 		if _game.ctx.screen_busy.win_held():
 			return
-		Harness.put_ball(_game, boss.scooter.global_position + Vector3.UP * 1.0, Vector3.ZERO)
-		await physics_frame
-		_game.events.enemy_struck.emit(boss.scooter, "ram", 100.0)
+		_game.player.reset_to(boss.scooter.global_position + Vector3.BACK * 1.0, Vector3.FORWARD * 55.0)
+		_game.player.touch_body(boss.scooter, Vector3.BACK)
 		for i in 3 * Engine.physics_ticks_per_second:
 			if _game.ctx.screen_busy.win_held() or not boss.scooter_landed():
 				break
