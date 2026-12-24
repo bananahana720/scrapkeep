@@ -2796,7 +2796,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton:
 		var panel_up: bool = panel != null and panel.visible
-		if not mouse_captured() and event.pressed and (flow.in_play() or screens.walk_live()) and not panel_up and not menu_held() and not pause_wanted():
+		if not mouse_captured() and event.pressed and (flow.hands_on() or screens.walk_live()) and not panel_up and not menu_held() and not pause_wanted():
 			capture_mouse(true)
 		return
 	if event is InputEventJoypadButton:
@@ -2818,7 +2818,7 @@ func _input(event: InputEvent) -> void:
 	if key == KEY_ESCAPE:
 		if mouse_captured():
 			capture_mouse(false)
-		elif not flow.in_play():
+		elif not flow.hands_on():
 			_quit()
 		get_viewport().set_input_as_handled()
 
