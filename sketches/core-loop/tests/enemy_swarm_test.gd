@@ -10,7 +10,8 @@ const Remnant := preload("res://src/combat/swarm_remnant.gd")
 # - a ball bowling through the rack at speed scatters it (swarm_scattered), and for 2 s
 #   the drones follow the ball with their blue seams dark, then fall silent and re-form
 #   with their seams back;
-# - ground that rises under a drone in one step lifts it, and never faster than CLIMB_MOST, at 60, 90 and 120 Hz.
+# - ground that rises under a drone in one step lifts it, and never faster than CLIMB_MOST. This is asked at
+#   60, 90 and 120 Hz whatever rate the caller runs at: only the last shows a missing limit. Then the caller's is put back.
 
 # Past the rack's scatter speed and under cruise, so the pass scatters without crushing.
 const BOWL_SPEED := 12.0
@@ -34,6 +35,7 @@ var _mark := 0.0
 var _toward := 0
 var _samples := 0
 var _rate := -1
+var _callers_rate := 0
 var _fastest := 0.0
 
 
@@ -118,6 +120,9 @@ func _physics_process(delta: float) -> bool:
 				_report("a step in the ground lifts and does not fire, %d Hz" % RATES[_rate], _fastest > 5.0 and _fastest <= Remnant.CLIMB_MOST + 0.1,
 					"fastest climb %.0f m/s" % _fastest)
 				if _rate + 1 == RATES.size():
+					var asked := Engine.physics_ticks_per_second
+					Engine.physics_ticks_per_second = _callers_rate
+					_report("the last rate asked is 120 Hz and the caller's is put back", asked == 120, "asked at %d Hz, back at %d Hz" % [asked, Engine.physics_ticks_per_second])
 					return _finish()
 				_sink()
 	return false
@@ -125,6 +130,8 @@ func _physics_process(delta: float) -> bool:
 
 # The next rate, with every drone of the rack a step under the ground.
 func _sink() -> void:
+	if _rate < 0:
+		_callers_rate = Engine.physics_ticks_per_second
 	_rate += 1
 	Engine.physics_ticks_per_second = RATES[_rate]
 	_fastest = 0.0
