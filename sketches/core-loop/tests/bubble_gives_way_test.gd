@@ -25,6 +25,8 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 #   H8-H9  the Warden's engagement and a shot end a held hello
 #   H10-11 a hello waits behind any card that takes the screen, and comes back when it has gone
 #   H12    a warning goes up over a held hello, and the hello is over
+#   H13-14 a ball that rolls slowly leaves a hello behind too, some seconds after it could be read;
+#          one that stands still keeps it
 #   P1-P4  while a crew shows the ball its plates no line begins, a danger call excepted; the one
 #          that was due begins when the plates are past, and one already up is not taken down
 #   G1-G3  no quiet line begins in the gap between two attacks: it waits for a breath after a fight
@@ -38,6 +40,7 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 
 const SETTLE_FRAMES := 12
 const DT := 0.1
+const LONG_S := 60.0
 const BEAT := "spillway_clear"
 
 class Plates extends Node:
@@ -257,6 +260,32 @@ func _hellos() -> void:
 		"warned %s, bubble '%s'" % [warned, _bubble.text if _bubble.visible else ""])
 	_bubble.hush()
 	_bubble.hide()
+	var stood := _hello_stands(0.0)
+	_t.check("H13 a ball that stands still keeps the hello", stood >= LONG_S, "gone after %.1f s" % stood)
+	# A fast ball drops it as soon as it could be read.
+	var read := _hello_stands(_game.ctx.tuning.f("cruise") * 2.0)
+	var rolled := _hello_stands(_game.ctx.tuning.f("cruise") * 0.5)
+	_t.check("H14 one that rolls on slowly leaves it behind, but not before it could be read", read > 1.0 and rolled >= read and rolled <= read + 6.0,
+		"gone after %.1f s, a fast ball's after %.1f" % [rolled, read])
+
+
+# How long a hello stays up for a ball at this speed, at most LONG_S.
+func _hello_stands(speed: float) -> float:
+	_bubble.stand_down()
+	_bubble.hide()
+	_game.ctx.screen_busy.drop_all()
+	_hello()
+	_bubble._process(DT)
+	var was: Vector3 = _game.player.state.velocity
+	_game.player.state.velocity = Vector3(speed, 0.0, 0.0)
+	var up := 0.0
+	while _bubble.visible and up < LONG_S:
+		_bubble._process(DT)
+		up += DT
+	_game.player.state.velocity = was
+	_bubble.stand_down()
+	_bubble.hide()
+	return up
 
 
 func _plates() -> void:
