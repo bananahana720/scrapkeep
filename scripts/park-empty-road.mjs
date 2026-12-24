@@ -29,7 +29,8 @@ const HELP = `Where a park's road offers nothing. Reads the committed park data,
   --json     everything as JSON
 
 A thing lies beside the road within ${NEAR_M} m, measured in space, so a rail far below does not
-count. A stretch longer than ${EMPTY_M} m (${EMPTY_M / SPEED_MPS} s at ${SPEED_MPS} m/s) without one is empty.
+count. In the air (zips, throws, glides) only the map distance counts: the graph keeps no flight
+height. A stretch longer than ${EMPTY_M} m (${EMPTY_M / SPEED_MPS} s at ${SPEED_MPS} m/s) without one is empty.
 "stop" things are worth a halt: jobs, caches, fights, shops. "play" things are used in passing:
 ramps, rails, hook posts, machines, pieces to smash. A stretch can be empty of both or of "stop".`;
 
@@ -41,6 +42,10 @@ const SITE_SEEN = [JOBS, "const SITE_VIEW_END_M := "];
 const PROP_SEEN = [JOBS, "const PROP_VIEW_END_M := "];
 const PART_SEEN = [MACHINES, "const PART_VIEW_END_M := "];
 const PIECE_SEEN = ["src/world/destructibles.gd", "const VIEW_END_M := "];
+const SMOKE_SEEN = ["src/presentation/site_markers.gd", "const FAR_GONE_M := "];
+const SMOKE = "its smoke column fades from 450 m on; the thing itself has no draw limit";
+const NO_LIMIT = "no draw limit set, read off in a headless start";
+const ROW_DRAWN = "drawn from 700 to 900 m, read off in a headless start";
 
 export const KINDS = {
   job: { use: "stop", built: [JOBS, "for authored in map.activity_sites:"], seen: SITE_SEEN },
@@ -50,35 +55,65 @@ export const KINDS = {
     built: [JOBS, "for room_spec in Secrets.stage_room_sites("],
     seen: SITE_SEEN,
   },
-  nest: { use: "stop", built: [WORLD, "func host_home_body(home_id: String)"], seen: PIECE_SEEN },
-  crew: { use: "stop", built: [WORLD, "for kind in [Stoplogs, CanalRake, PigRun, HungLine"] },
+  nest: {
+    use: "stop",
+    built: [WORLD, "func host_home_body(home_id: String)"],
+    seen: SMOKE_SEEN,
+    note: SMOKE,
+  },
+  crew: {
+    use: "stop",
+    built: [WORLD, "for kind in [Stoplogs, CanalRake, PigRun, HungLine"],
+    seen: ["src/world/hung_machine.gd", "const AWAKE_M := "],
+    note: "is not there at all before",
+  },
   guard: { use: "stop", built: ["src/world/part_guard.gd", "return GuardRows.of("] },
   rogue: {
     use: "stop",
     built: [WORLD, "rogue = ctx.spawner.spawn_enemy(String(plan.kind)"],
-    note: "comes when the ball is within its row's wakes_m",
+    seen: SMOKE_SEEN,
+    note: "only its smoke stands there; it comes when the ball is within its row's wakes_m",
   },
-  warden: { use: "stop", built: ["src/world/park/park_map.gd", 'beacon = _v2(mark["beacon"])'] },
+  warden: {
+    use: "stop",
+    built: ["src/world/park/park_map.gd", 'beacon = _v2(mark["beacon"])'],
+    drawn: NO_LIMIT,
+  },
   cage: {
     use: "stop",
     built: ["src/world/rescue_site.gd", "specs.append_array(map.rescue_sites)"],
+    seen: SMOKE_SEEN,
+    note: SMOKE,
   },
   rack: {
     use: "stop",
     built: ["src/build/hook_racks.gd", "func _raise_spot(at: Vector2, spot: Dictionary)"],
     seen: ["src/build/hook_racks.gd", "const BUILD_M := "],
-    note: "is not there at all before; stands up to 22 m from its point",
+    note: "is not there at all before; stands up to 22 m from its point; a gift rack only while the first part of the run is not taken",
   },
-  stay: { use: "stop", built: ["src/world/stay_place.gd", 'return park.get("stay_rows", [])'] },
+  stay: {
+    use: "stop",
+    built: ["src/world/stay_place.gd", 'return park.get("stay_rows", [])'],
+    drawn: NO_LIMIT,
+  },
   crate: {
     use: "stop",
     built: [
       EXTRAS,
       'queued.append({"d2": pat.distance_squared_to(spawn_at), "spec": spec, "relic_only": false})',
     ],
+    drawn: NO_LIMIT,
   },
-  relic: { use: "stop", built: [EXTRAS, "spot = Interactables.relic_spot_for(map_id)"] },
-  risk: { use: "stop", built: [EXTRAS, "for payload in RiskSites.risk_payloads(map_id, m.park):"] },
+  relic: {
+    use: "stop",
+    built: [EXTRAS, "spot = Interactables.relic_spot_for(map_id)"],
+    drawn: NO_LIMIT,
+  },
+  risk: {
+    use: "stop",
+    built: [EXTRAS, "for payload in RiskSites.risk_payloads(map_id, m.park):"],
+    drawn: NO_LIMIT,
+  },
   door: { use: "stop", built: [MACHINES, "item = _build_valve(spec)"], seen: PART_SEEN },
   ward: { use: "stop", built: ["src/core/secrets.gd", "static func ward_sites("], seen: PROP_SEEN },
   plate: {
@@ -92,26 +127,47 @@ export const KINDS = {
   thermal: { use: "play", built: [MACHINES, "item = _build_thermal(spec)"], seen: PART_SEEN },
   barge: { use: "play", built: [MACHINES, "item = _build_barge(spec)"], seen: PART_SEEN },
   slick: { use: "play", built: [MACHINES, "item = _build_glaze(spec, incremental)"] },
-  tube: { use: "play", built: [MACHINES, 'item["tube"].build()'] },
+  tube: { use: "play", built: [MACHINES, 'item["tube"].build()'], drawn: NO_LIMIT },
   catch_wall: { use: "play", built: [MACHINES, 'item["wall"].build(spec, ground)'] },
   ramp: {
     use: "play",
     built: ["src/world/park/park_map.gd", 'if String(row["element"]) != "kicker":'],
+    drawn: ROW_DRAWN,
   },
-  rail: { use: "play", built: ["src/world/ride_rail.gd", "static func extract_map_rails(map)"] },
+  rail: {
+    use: "play",
+    built: ["src/world/ride_rail.gd", "static func extract_map_rails(map)"],
+    drawn: ROW_DRAWN,
+  },
   hook_post: {
     use: "play",
     built: ["src/world/park/park_recipes.gd", "static func field_posts(rows: Array, zones: Array)"],
     note: "the tool leaves out the game's shuffle, a post is up to 7 m off",
   },
   smash: { use: "play", built: [WORLD, "func _host_destructibles(map)"], seen: PIECE_SEEN },
-  machine: { use: "play", built: [WORLD, "for kind in [Stoplogs, CanalRake, PigRun, HungLine"] },
-  load: { use: "play", built: [WORLD, "falls = PitProps.new()"] },
-  blast: { use: "play", built: [WORLD, "blasts = PitBlast.new()"] },
-  throw: { use: "play", built: [WORLD, "for row in ThrowLine.rows_of("] },
-  chute: { use: "play", built: [WORLD, 'for row in park.get("chute_rows", []):'] },
-  slabs: { use: "play", built: [WORLD, 'for row in park.get("domino_rows", []):'] },
-  fender: { use: "play", built: [WORLD, "var fenders := FenderRows.of("] },
+  machine: {
+    use: "play",
+    built: [WORLD, "for kind in [Stoplogs, CanalRake, PigRun, HungLine"],
+    drawn: NO_LIMIT,
+  },
+  load: { use: "play", built: [WORLD, "falls = PitProps.new()"], drawn: NO_LIMIT },
+  blast: { use: "play", built: [WORLD, "blasts = PitBlast.new()"], drawn: NO_LIMIT },
+  throw: { use: "play", built: [WORLD, "for row in ThrowLine.rows_of("], drawn: NO_LIMIT },
+  chute: {
+    use: "play",
+    built: [WORLD, 'for row in park.get("chute_rows", []):'],
+    seen: ["src/world/flume_chute.gd", "const VIEW_END_M := "],
+  },
+  slabs: {
+    use: "play",
+    built: [WORLD, 'for row in park.get("domino_rows", []):'],
+    seen: ["src/world/domino_view.gd", "const VIEW_END_M := "],
+  },
+  fender: {
+    use: "play",
+    built: [WORLD, "var fenders := FenderRows.of("],
+    seen: ["src/world/fender_view.gd", "const VIEW_END_M := "],
+  },
 };
 
 export const NOT_COUNTED = [
@@ -163,6 +219,12 @@ export const NOT_COUNTED = [
     "src/world/stage_locks.gd",
     "func _land_sentry(",
     "comes when the ball is near the Warden",
+  ],
+  [
+    "ropes of the islands' Warden",
+    "src/combat/warden_islands.gd",
+    "_view = Moorings.new()",
+    "part of the last fight, their feet lie up to 180 m from it",
   ],
   [
     "floods, landings, storms",
@@ -434,6 +496,14 @@ export function distance(at, line) {
   return best;
 }
 
+const near = ({ at, air }, { line }) =>
+  (air
+    ? distance(
+        [at[0], 0, at[2]],
+        line.map((p) => [p[0], 0, p[2]]),
+      )
+    : distance(at, line)) <= NEAR_M;
+
 export function emptyStretches(samples, things, longer = EMPTY_M) {
   const out = [];
   let from = null;
@@ -456,7 +526,7 @@ export function emptyStretches(samples, things, longer = EMPTY_M) {
   };
   let last = samples[0];
   for (const sample of samples) {
-    if (things.some((thing) => distance(sample.at, thing.line) <= NEAR_M)) close(last);
+    if (things.some((thing) => near(sample, thing))) close(last);
     else from ??= sample;
     last = sample;
   }
@@ -467,7 +537,7 @@ export function emptyStretches(samples, things, longer = EMPTY_M) {
 export function beside(samples, things) {
   const out = [];
   for (const thing of things) {
-    const first = samples.find((s) => distance(s.at, thing.line) <= NEAR_M);
+    const first = samples.find((s) => near(s, thing));
     if (first) out.push({ ...thing, along: first.along });
   }
   return out.sort((a, b) => a.along - b.along);
@@ -625,6 +695,58 @@ function wallLine(spec) {
   return out;
 }
 
+const TUBE_EASE_M = 24;
+
+function tubeLine(spec) {
+  const ahead = turn(spec.heading_deg);
+  const [side, on] = turn(spec.yaw_deg);
+  const [up, level] = turn(spec.rise_deg);
+  const to = [
+    level * (on * ahead[0] + side * ahead[1]),
+    up,
+    level * (on * ahead[1] - side * ahead[0]),
+  ];
+  const first = [ahead[0], 0, ahead[1]];
+  const along = first[0] * to[0] + first[2] * to[2];
+  const off = to.map((v, axis) => v - first[axis] * along);
+  const size = Math.hypot(...off);
+  const straight = spec.lead_m + spec.turn_m + TUBE_EASE_M + spec.tail_m;
+  const at = (s) => spec.from.map((v, axis) => v + first[axis] * s);
+  const out = [at(-spec.mouth[2]), at(straight)];
+  if (size < 0.001) return out;
+  const once = Math.acos(along);
+  const bend = spec.return_m ? once * Math.round(Math.PI / once) : once;
+  const steps = 8;
+  const go = (angle, s, r) =>
+    out
+      .at(1)
+      .map(
+        (v, axis) =>
+          v +
+          (r * Math.sin(angle) + s * Math.cos(angle)) * first[axis] +
+          ((r * (1 - Math.cos(angle)) + s * Math.sin(angle)) * off[axis]) / size,
+      );
+  for (let i = 1; i <= steps; i++) out.push(go((bend * i) / steps, 0, spec.bend_r));
+  if (spec.return_m) out.push(go(bend, spec.return_m, spec.bend_r));
+  return out;
+}
+
+function blastEdge(row, height) {
+  const [sin, cos] = turn(row.yaw_deg);
+  const [deep, , wide] = row.size;
+  const top = height(row.at[0] - sin * 3, row.at[1] - cos * 3);
+  const corner = (z, x) => [row.at[0] + sin * z + cos * x, top, row.at[1] + cos * z - sin * x];
+  return [
+    corner(0, -wide / 2),
+    corner(deep, -wide / 2),
+    corner(deep, wide / 2),
+    corner(0, wide / 2),
+    corner(0, -wide / 2),
+  ];
+}
+
+const ON_GROUND = /^(lacing_peg|storm_kite|meter_cabinet|freight_bale|freight_barrel)$/;
+
 export function thingsOf(park, extra = {}, height = () => 0) {
   const out = [];
   const add = (kind, id, points, of = "") => {
@@ -652,7 +774,7 @@ export function thingsOf(park, extra = {}, height = () => 0) {
   for (const spec of park.contraption_rows ?? []) {
     if (spec.kind === "cable") add("zip", spec.id, [spec.from, spec.to]);
     else if (spec.kind === "barge") add("barge", spec.id, [spec.a, spec.b]);
-    else if (spec.kind === "water_tube") add("tube", spec.id, [spec.from]);
+    else if (spec.kind === "water_tube") add("tube", spec.id, tubeLine(spec));
     else if (spec.kind === "catch_wall") add("catch_wall", spec.id, wallLine(spec));
     else if (spec.kind === "valve") add("door", spec.id, [spec.at, spec.door.at], spec.kind);
     else if (spec.kind === "cracked_wall") add("door", spec.id, [spec.at], spec.kind);
@@ -669,7 +791,8 @@ export function thingsOf(park, extra = {}, height = () => 0) {
   for (const row of park.park_rows) {
     const rail = railLine(row);
     if (rail) add("rail", row.id, rail);
-    else if (row.element === "kicker" || row.verb === "launch") add("ramp", row.id, [row.at]);
+    else if (row.element === "kicker" || row.verb === "launch")
+      add("ramp", row.id, [row.y == null ? row.at : [row.at[0], row.y, row.at[1]]]);
     if ((extra.fragments ?? []).includes(row.fragment)) add("plate", row.id, [row.at]);
   }
   if ((extra.fragments ?? []).includes(park.landmark.fragment))
@@ -677,15 +800,21 @@ export function thingsOf(park, extra = {}, height = () => 0) {
   for (const post of hookPosts(park)) add("hook_post", post.id, [post.at]);
   for (const row of park.destructible_rows ?? [])
     add("smash", row.id, [
-      row.at.length === 3 && row.ground_offset != null ? [row.at[0], row.at[2]] : row.at,
+      row.at.length === 3 && (row.ground_offset != null || ON_GROUND.test(row.family ?? ""))
+        ? [row.at[0], row.at[2]]
+        : row.at,
     ]);
   for (const row of park.smash_rows ?? [])
-    for (const at of row.at) add("smash", row.id, [at.slice(0, 2)]);
+    for (const at of row.at)
+      add("smash", row.id, [at.length > 3 ? [at[0], at[3], at[1]] : at.slice(0, 2)]);
   one("load", park.fall_rows, (row) => row.kind);
   for (const row of park.chute_rows ?? []) add("chute", row.id, row.points);
   for (const row of park.trough_rows ?? []) add("chute", row.id, row.points);
   for (const row of park.domino_rows ?? []) add("slabs", row.id, row.slabs);
-  for (const row of extra.blasts ?? []) add("blast", row.id, [row.post]);
+  for (const row of extra.blasts ?? []) {
+    add("blast", row.id, blastEdge(row, height));
+    add("blast", `${row.id}_post`, [row.post]);
+  }
   for (const row of extra.throws ?? []) one("throw", row.machines);
   for (const at of extra.fenders?.drums ?? []) add("fender", extra.fenders.id, [at]);
   one("guard", extra.guards);
@@ -813,7 +942,7 @@ function printKinds(root) {
   for (const [kind, row] of Object.entries(KINDS)) {
     const seen = seenFrom(root, kind);
     console.log(
-      `${kind} (${row.use}): built at ${sourceLine(root, row.built).where}; ${seen ? `${kind === "rack" ? "raised" : "drawn"} from ${seen.metres} m, ${seen.where}` : "no draw distance found"}${row.note ? `; ${row.note}` : ""}`,
+      `${kind} (${row.use}): built at ${sourceLine(root, row.built).where}; ${seen ? `${["rack", "crew"].includes(kind) ? "raised" : "drawn"} from ${seen.metres} m, ${seen.where}` : (row.drawn ?? "draw distance not settled")}${row.note ? `; ${row.note}` : ""}`,
     );
   }
   console.log("\nNot counted:");

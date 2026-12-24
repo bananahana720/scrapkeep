@@ -204,3 +204,28 @@ test("the committed parks: the way is as long as the bake says, and a planted ga
     );
   }
 });
+
+test("in the air only the distance on the map counts, on the ground the height does too", () => {
+  const below = [thing("cache", 0, 100, -60)];
+  const flight = [road(0)[0], { at: [0, 0, 200], ride: "throw" }];
+  assert.equal(emptyStretches(samplesOf(road(0, 200)), below).length, 1);
+  assert.equal(emptyStretches(samplesOf(flight), below).length, 0);
+});
+
+test("things stand where a headless start of the game showed them", () => {
+  const seen = [
+    ["park_flume", "ramp", "tally_field_kicker", [-195, 38, 80]],
+    ["park_flume", "ramp", "bench_coping_kicker", [-4.8, 5, 438]],
+    ["park_islands", "smash", "fin_cloths", [0, 114, -236]],
+    ["park_crown", "smash", "yard_peg_1", [-76, 63.6, -198]],
+    ["park_sinkhole", "tube", "corkscrew_1", [0, -76, -116]],
+    ["park_sinkhole", "tube", "ring_tube_3", [-70.2, -90.3, 277.3]],
+    ["park_pit", "blast", "west_face", [-201.5, -60, 108]],
+    ["park_dam", "crew", "bank_crew", [71.5, 132.3, -146]],
+  ];
+  for (const [park, kind, id, at] of seen) {
+    const rows = readPark(REPO_ROOT, park).things.filter((t) => t.kind === kind && t.id === id);
+    const off = Math.min(...rows.map((row) => distance(at, row.line)));
+    assert.ok(off < 8, `${park} ${id} is ${off} m off`);
+  }
+});
