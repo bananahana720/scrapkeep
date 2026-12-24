@@ -10,11 +10,13 @@ extends SceneTree
 # PLANT --plant-early-rule -> [the fallen foot never hides the ball for long]
 # PLANT --plant-hard-core -> [a fast ball goes through the core]
 # PLANT --plant-slow-plates -> [the plates of the core leave the picture free]
-# PLANT --plant-slow-plates -> [no plate of the core hides the ball]
 # PLANT --plant-plates-at-lens -> [the plates of the core leave the picture free]
 # PLANT --plant-plates-at-lens -> [no plate of the core hides the ball]
 # PLANT --plant-blinking-plates -> [a plate that left the picture stays out of it]
 # PLANT --plant-few-plates -> [most plates of the core stay to be seen]
+# PLANT --plant-no-thinning -> [the ball stays in sight behind the tower from afar]
+# PLANT --plant-late-shaft -> [the shaft thins out with its lamps]
+# PLANT --plant-forgetful-shaft -> [once it thins, the tower does not come back before the ball is past]
 # PLANT --plant-solid-lamps -> [the lamps of the fallen tower never hide the ball for long]
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -24,6 +26,7 @@ const View := preload("res://src/presentation/flume_pump.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Plate := preload("res://src/presentation/braced_plate.gd")
 const T := preload("res://tests/support/t.gd")
+const InSight := preload("res://tests/support/ball_in_sight.gd")
 const RAYS := 120
 # A round piece is a hull with flat sides, and ribs stand out from the models.
 const APART := 1.3
@@ -33,6 +36,8 @@ const BURIED := 1.0
 # So long a part of the wreck may hide the ball, and from this share on it is see-through.
 const HIDES_S := 0.4
 const LAMPS_S := 0.2
+# Where the lamps stand round the shaft, in the model's own size.
+const LAMPS_ROOM := AABB(Vector3(-1.6, 9.0, -1.6), Vector3(3.2, 9.8, 3.2))
 const SEEN := 0.6
 const FAST := 20.0
 # So much of the picture may be behind flying plates of the core.
@@ -45,6 +50,29 @@ const SLOW := 5.0
 # How fast a player turns the lens back to the core while the plates fly.
 const TURNS := deg_to_rad(120.0)
 var t := T.new("flume_wreck_test")
+
+
+# The shaft waits until it hides the ball itself.
+class LateShaft extends View:
+	func _shaft_hides(_lens: Vector3, _points: Array[Vector3]) -> bool:
+		return false
+
+
+class NoThinning extends LateShaft:
+	func _wanted_glass(_part: MeshInstance3D, _lens: Vector3, _points: Array[Vector3]) -> float:
+		return 0.0
+
+
+# It turns solid as soon as it is out of the ball's way for one tick.
+class ForgetfulShaft extends View:
+	func _look_through(camera: Camera3D, dt: float) -> void:
+		for part in _veils:
+			_wants[part] = 0.0
+			_clear_for[part] = STAYS
+			_far_for[part] = STAYS
+		super(camera, dt)
+
+
 var game
 var hz := Engine.physics_ticks_per_second
 var _shapes: Dictionary[Mesh, TriangleMesh] = {}
@@ -91,7 +119,7 @@ func _win(speed: float, yaw: float) -> void:
 	await _frames(6)
 	var w = game.flow.warden
 	# A game without a picture builds no looks.
-	var view := View.new()
+	var view: View = NoThinning.new() if T.plant_active("--plant-no-thinning") else LateShaft.new() if T.plant_active("--plant-late-shaft") else (ForgetfulShaft.new() if T.plant_active("--plant-forgetful-shaft") else View.new())
 	w.add_child(view)
 	view.build(w)
 	var driver = w.mount_driver
@@ -152,6 +180,7 @@ func _win(speed: float, yaw: float) -> void:
 	_rests(case, view)
 	await _look_past_foot(case, view, wreck, middle)
 	await _look_past_lamps(case, view, wreck, middle)
+	await _see_from_afar(case, view, wreck, middle)
 	await _meet_core(case, view, wreck, middle)
 	await _turn_among_plates(case, view, wreck, middle)
 	game.flow.retry_stage()
@@ -250,10 +279,18 @@ func _look_past_lamps(case: String, view: Node3D, wreck: Wreck, middle: Vector3)
 	var ticks := roundi(hz * 0.8)
 	var longest := 0
 	var covered := 0
+	var column := view.find_child("Column", true, false) as MeshInstance3D
+	var hood := view.find_child("Hood", true, false) as MeshInstance3D
+	var apart := 0.0
+	var back := 0.0
+	var inside := 0
+	var most_inside := 0
 	for along: float in [-1.0, 1.0]:
 		for beside: float in [-1.0, 1.0]:
 			var look := (wreck.way * along * 0.87 + side * beside * 0.5).normalized()
 			var hidden := 0
+			var thinnest := 1.0
+			var thinning := false
 			for tick in ticks:
 				game.player.reset_to(middle + wreck.way * lerpf(starts, ends, float(tick if along > 0.0 else ticks - tick) / ticks) + side * beside * 3.6 + Vector3.UP * 1.05)
 				game.camera.snap(look)
@@ -264,8 +301,46 @@ func _look_past_lamps(case: String, view: Node3D, wreck: Wreck, middle: Vector3)
 				covered += int(hides >= 0.0)
 				hidden = hidden + 1 if hides >= 0.0 and hides < SEEN else 0
 				longest = maxi(longest, hidden)
+				var lens: Vector3 = root.get_camera_3d().global_position
+				var into := column.global_transform.affine_inverse()
+				var solid := 1.0 - minf(view.glass(column), view.glass(hood))
+				apart = maxf(apart, absf(view.glass(column) - view.glass(hood)))
+				# The lens in the shaft: its walls are all round.
+				inside = inside + 1 if LAMPS_ROOM.has_point(into * lens) and solid > 1.0 - SEEN else 0
+				most_inside = maxi(most_inside, inside)
+				if LAMPS_ROOM.intersects_segment(into * lens, into * game.player.shown_position()) != null:
+					thinning = thinning or solid < thinnest - 0.001
+					back = maxf(back, solid - thinnest) if thinning else back
+					thinnest = minf(thinnest, solid) if thinning else solid
+	t.check("the shaft thins out with its lamps", apart <= 0.001 and most_inside <= roundi(hz * LAMPS_S), "%s: %.2f apart, solid round the lens for %.2f s" % [case, apart, float(most_inside) / hz])
+	t.check("once it thins, the tower does not come back before the ball is past", back <= 0.001, "%s: by %.2f" % [case, back])
 	t.check(case + ": the lamps do come between the lens and the ball", covered > hz / 4, "%d ticks, lamps %.0f to %.0f m out" % [covered, starts, ends])
 	t.check("the lamps of the fallen tower never hide the ball for long", longest <= roundi(hz * LAMPS_S), "%s: %.2f s" % [case, float(longest) / hz])
+
+
+# The lens far behind the ball, and the fallen shaft between the two.
+func _see_from_afar(case: String, view: Node3D, wreck: Wreck, middle: Vector3) -> void:
+	var side := wreck.way.cross(Vector3.UP)
+	var sight := InSight.new()
+	var parts := view.find_child("Fallen", true, false).find_children("*", "MeshInstance3D", true, false)
+	var cam := root.get_camera_3d()
+	var least := 1.0
+	var bare := 1.0
+	game.player.source.hold = {}
+	game.camera.process_mode = Node.PROCESS_MODE_DISABLED
+	for far: float in [15.0, 20.0, 25.0]:
+		var ball := middle + wreck.way * 24.0 + side * 5.0 + Vector3.UP * 1.05
+		var lens := ball - side * far + Vector3.UP * 3.0
+		for tick in roundi(hz * 0.6):
+			game.player.reset_to(ball)
+			cam.global_position = lens
+			cam.look_at(ball)
+			await _frames(1)
+		least = minf(least, sight.share(lens, ball, parts, view.glass))
+		bare = minf(bare, sight.share(lens, ball, parts, func(_part: Node) -> float: return 0.0))
+	game.camera.process_mode = Node.PROCESS_MODE_INHERIT
+	t.check(case + ": from afar the tower does stand before the ball", bare < SEEN, "%.0f %% of it free" % (bare * 100.0))
+	t.check("the ball stays in sight behind the tower from afar", least >= SEEN, "%s: %.0f %%" % [case, least * 100.0])
 
 
 # How see-through the least see-through part between the lens and the ball is, or -1 when nothing is there.

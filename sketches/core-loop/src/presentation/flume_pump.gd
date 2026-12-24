@@ -22,8 +22,6 @@ const GLASS := 0.66
 # A horn that swings through the camera is dark inside, and as glass it would still darken half the picture. All of it
 # thins out almost wholly while the lens is in it. So does any part this near before the lens: it fills the picture.
 const THIN := 0.94
-const NEAR_LENS := 3.0
-const NEAR_LENS_LEFT := 4.0
 # The wheel holds the line, so it stays in the picture until the lens is as good as in it.
 const NEAR_WHEEL := 1.0
 const NEAR_WHEEL_LEFT := 1.5
@@ -42,6 +40,10 @@ const GLASS_RATE := 5.0
 # So long the ball must be in plain sight before the glass turns solid again, and the lens away from a part before that part
 # is more than a shadow again.
 const STAYS := 0.3
+# And the way from the lens to the ball must pass this far beside a part, in the model's own size, before it comes back.
+const CLEARS := 1.5
+# The fallen shaft and its lamps go as soon as that way comes this near to them, in metres.
+const SHAFT_NEAR := 1.0
 # Around the ball's middle: this much of it must be free to see.
 const PEEK := 0.75
 # Heights on the models, before they are drawn SIZE times as large.
@@ -138,12 +140,12 @@ var _column: Node3D
 var _heat_ring: MeshInstance3D
 var _lamps: Array[Node3D] = []
 var _lenses: Array[MeshInstance3D] = []
-# The lamps of the fallen tower turn to glass together: their paints, and the room they take up in the tower.
+# The lamps of the fallen tower turn to glass with its shaft: their paints, and the room they take up in the tower.
 var _lamp_paints: Dictionary[Material, BaseMaterial3D] = {}
 var _lamp_parts: Array[MeshInstance3D] = []
 var _lamp_room := AABB()
 var _lamp_glass := 0.0
-var _lamp_clear := STAYS
+var _shaft: MeshInstance3D
 var _fallen: Node3D
 var _staves: Array[BracedPlate.Shard] = []
 var _near: Dictionary[MeshInstance3D, Mesh] = {}
@@ -178,6 +180,7 @@ var _glass: Dictionary[MeshInstance3D, float] = {}
 var _horn_of: Dictionary[MeshInstance3D, int] = {}
 var _clear_for: Dictionary[MeshInstance3D, float] = {}
 var _far_for: Dictionary[MeshInstance3D, float] = {}
+var _wants: Dictionary[MeshInstance3D, float] = {}
 var _note := 0
 var _note_at := 0.0
 var _whistled := 0
@@ -534,10 +537,16 @@ func _look_through(camera: Camera3D, dt: float) -> void:
 			wanted[part] = THIN
 		if index >= 0 and wanted[part] > 0.0:
 			wholes[index] = THIN
+	if _fallen != null and _shaft_hides(lens, points):
+		wanted[_shaft] = THIN
 	for part in _veils:
 		# A horn is a shell of many layers and rushes past. Before the ball or its shadow all of it goes at once, and only a
 		# trace of it stays.
 		var want: float = wholes[_horn_of[part]] if _horn_of.has(part) else wanted[part]
+		# Once it has begun to thin it goes on, and comes back only when the ball has passed for good.
+		if want < _wants.get(part, 0.0) and _still_by(part, lens, ball):
+			want = _wants[part]
+		_wants[part] = want
 		_clear_for[part] = 0.0 if want > 0.0 else _clear_for.get(part, STAYS) + dt
 		_far_for[part] = 0.0 if want == THIN else _far_for.get(part, STAYS) + dt
 		if _far_for[part] < STAYS:
@@ -546,10 +555,21 @@ func _look_through(camera: Camera3D, dt: float) -> void:
 			want = GLASS
 		_set_glass(part, move_toward(_glass[part], want, GLASS_RATE * dt))
 	if _fallen != null:
-		_look_past_lamps(lens, points, dt)
+		_thin_lamps(_glass[_shaft])
 		_clear_staves(lens)
 	for i in _lines.size():
 		_lines[i].visible = _glass[_dark[i]] > GLASS and not round_lens[i]
+
+
+# Whether the way from the lens to the ball still leads through a part or close by. A horn counts as a whole. The wheel is
+# what the player looks at, so it comes back at once.
+func _still_by(part: MeshInstance3D, lens: Vector3, ball: Vector3) -> bool:
+	if _handle.is_ancestor_of(part):
+		return false
+	var whole: Node3D = _horns[_horn_of[part]] if _horn_of.has(part) else part
+	var room := HORN_ROOM if _horn_of.has(part) else part.get_aabb()
+	var into := whole.global_transform.affine_inverse()
+	return room.grow(CLEARS).intersects_segment(into * lens, into * ball) != null
 
 
 func _takes_ball(horn: Node3D, ball: Vector3) -> bool:
@@ -600,8 +620,8 @@ func _wear(piece: MeshInstance3D, paint: BaseMaterial3D) -> void:
 	piece.material_override = coats[paint]
 
 
-# How much of a part must turn to glass: none unless it hides the middle of the ball, or two sides of it. A part that is
-# glass already stays so for one side.
+# How much of a part must turn to glass: almost all of it as soon as it hides the ball or a side of it. The wheel is what
+# the player looks at: it stays half there, and for one side of the ball it does not go.
 func _wanted_glass(part: MeshInstance3D, lens: Vector3, points: Array[Vector3]) -> float:
 	if not part.is_visible_in_tree():
 		return 0.0
@@ -618,12 +638,11 @@ func _wanted_glass(part: MeshInstance3D, lens: Vector3, points: Array[Vector3]) 
 		if not hit.is_empty():
 			hidden += 2 if i == 0 else 1
 			nearest = minf(nearest, lens.distance_to(part.global_transform * (hit.position as Vector3)))
-	if hidden < (1 if _glass[part] > 0.0 or _horn_of.has(part) else 2):
+	if not _handle.is_ancestor_of(part):
+		return THIN if hidden > 0 else 0.0
+	if hidden < (1 if _glass[part] > 0.0 else 2):
 		return 0.0
-	var thin := _glass[part] > GLASS
-	if _handle.is_ancestor_of(part):
-		return THIN if nearest < (NEAR_WHEEL_LEFT if thin else NEAR_WHEEL) else GLASS
-	return THIN if nearest < (NEAR_LENS_LEFT if thin else NEAR_LENS) else GLASS
+	return THIN if nearest < (NEAR_WHEEL_LEFT if _glass[part] > GLASS else NEAR_WHEEL) else GLASS
 
 
 # Whether a part is right before the lens, also beside the way to the ball: there it would fill the picture.
@@ -830,6 +849,7 @@ func _topple(wreck: Wreck) -> void:
 		sole.transform = Transform3D(Basis.IDENTITY, foot.transform.affine_inverse() * (Vector3.UP * at.x))
 		_veil(sole)
 	_fallen = foot
+	_shaft = _column.find_child("Column", true, false)
 	_veil_lamps()
 	var tip := func(share: float) -> void: foot.transform = _drawn(wreck.tower(share))
 	var fall := foot.create_tween()
@@ -839,7 +859,7 @@ func _topple(wreck: Wreck) -> void:
 	fall.tween_method(tip, 0.97, 1.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 
-# Forty lamps in four rows would hide the ball one after the other, so all of them share one rule and one set of paints.
+# Forty lamps in four rows would hide the ball one after the other, so all of them go with the shaft and share its paints.
 func _veil_lamps() -> void:
 	for lamp in _lamps:
 		for part: MeshInstance3D in lamp.find_children("*", "MeshInstance3D", true, false):
@@ -860,16 +880,19 @@ func _lamp_paint(paint: Material) -> BaseMaterial3D:
 	return _lamp_paints[paint]
 
 
-func _look_past_lamps(lens: Vector3, points: Array[Vector3], dt: float) -> void:
-	var into := _fallen.global_transform.affine_inverse()
-	var hides := points.any(func(at: Vector3) -> bool: return _lamp_room.intersects_segment(into * lens, into * at) != null)
-	_lamp_clear = 0.0 if hides else _lamp_clear + dt
-	var amount := move_toward(_lamp_glass, THIN if _lamp_clear < STAYS else 0.0, GLASS_RATE * dt)
+func _thin_lamps(amount: float) -> void:
 	if amount == _lamp_glass:
 		return
 	_lamp_glass = amount
 	for paint: BaseMaterial3D in _lamp_paints.values():
 		_thin(paint, amount)
+
+
+# Whether the way from the lens to the ball leads through the shaft with its lamps, or close by.
+func _shaft_hides(lens: Vector3, points: Array[Vector3]) -> bool:
+	var into := _fallen.global_transform.affine_inverse()
+	var room := _lamp_room.grow(SHAFT_NEAR / SIZE)
+	return points.any(func(at: Vector3) -> bool: return room.intersects_segment(into * lens, into * at) != null)
 
 
 # No plate in the air fills the picture or hides the ball, wherever the player turns. One that has left does not come back:
