@@ -10,7 +10,7 @@ extends SceneTree
 #   - a machine under the net is gone;
 #   - 60, 90 and 120 Hz give the same flight.
 # Each rate runs in its own child with isolated saves, and the starts under the next deck in one more.
-# Planted fault: `-- --plant-poor-net` gives a landed ball a fifth less of its speed back at 60 Hz; it must fail.
+# PLANT --plant-poor-net -> [caught far from any cliff, it has its speed back]: a landed ball gets a fifth less of its speed back at 60 Hz
 
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const Game := preload("res://src/game.gd")

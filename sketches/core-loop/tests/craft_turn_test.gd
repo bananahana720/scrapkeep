@@ -27,9 +27,15 @@ const T := preload("res://tests/support/t.gd")
 # - something solid between ball and pole ends the line, and the ball keeps its speed;
 # - put off, the card comes back at the next stop and not in the same one.
 # - every turn taken lets the chain count further, in blow and in scrap, up to 24 with all four.
-# Plants: --plant-lid keeps the chain at six, --plant-stop pins the ball on the wall, --plant-taken-pole evicts by age alone,
-# --plant-pressed hides the wall from the line,
-# --plant-dropped-turn saves the run without its turn, --plant-lost-later forgets a turn put off.
+# PLANT --plant-lid -> [a chain of forty hits harder with every turn]: the chain stays at six
+# PLANT --plant-stop -> [lap 0: the wall takes no speed at 60 Hz]: the ball is pinned on the wall
+# PLANT --plant-hang -> [ahead: the pole takes no speed at 60 Hz]: the ball hangs on the pole as without the turn
+# PLANT --plant-taken-pole -> [never the one on the line]: the oldest pole goes, whoever hangs on it
+# PLANT --plant-lost-pole -> [the hook finds the pole just thrown, off the aim]
+# PLANT --plant-pressed -> [behind a wall from the start: the line lets go at 60 Hz]: the line does not see the wall
+# PLANT --plant-dropped-turn -> [a saved run keeps the turn]: the run is saved without its turn
+# PLANT --plant-second-card -> [neither opens in the park of the turn]
+# PLANT --plant-lost-later -> [put off, it stays away for this stop]: a turn put off is forgotten
 
 const SABLE := "pylon_engineer"
 const STANDING := "turn_s_standing"

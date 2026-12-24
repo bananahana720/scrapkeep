@@ -8,8 +8,9 @@ extends SceneTree
 #   - away from rising air a sail still shuts as soon as the ball climbs;
 #   - every rate gives the same height.
 # The air is the test park's own row over a flat floor. `UPDRAFT` lines give the heights in metres over the vent.
-# Plants, each must turn this red: --plant-unheard drops the air's word to the sail, --plant-gone leaves the park
-# without a column, --plant-breaks stops the run halfway as a script error does.
+# PLANT --plant-unheard -> [at 60 a second the sail stays open all the way up]: the air's word never reaches the sail
+# PLANT --plant-gone -> [the test park has a column of rising air]: the park has no column
+# PLANT --plant-breaks -> [the test ran to its end]: the run stops halfway as a script error does
 
 const T := preload("res://tests/support/t.gd")
 const Augments := preload("res://src/movement/augments.gd")
