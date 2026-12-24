@@ -2018,8 +2018,8 @@ func _step_scooter(delta: float) -> void:
 		ahead = drift.normalized()
 	var slowed: bool = clock < float(_eject.get("slow_until", -1.0))
 	var roll := sin(clock * 24.0) * 0.14 * EnemyMotion.motion_scale if slowed else 0.0
-	_eject["yaw"] = Works.scooter_facing(float(_eject.get("yaw", scooter.rotation.y)), ahead, delta * 1.6).get_euler().y
-	scooter.move_to(at, Basis(Vector3.UP, _eject["yaw"] + Works.spin_out(_eject, clock)) * Basis(Vector3.FORWARD, roll))
+	_eject["yaw"] = Works.facing_on_ring(_eject, float(_eject.get("yaw", scooter.rotation.y)), ahead, speed, delta)
+	scooter.move_to(at, Basis(Vector3.UP, _eject["yaw"]) * Basis(Vector3.FORWARD, roll))
 	works.honk(at, ctx.player.shown_position(), delta)
 	_eject["puff_t"] = float(_eject.get("puff_t", 0.0)) + delta
 	if float(_eject["puff_t"]) >= 0.22 and is_instance_valid(arena):
@@ -2077,6 +2077,7 @@ func _step_rush(delta: float) -> bool:
 			if not ctx.calm:
 				_throw_aside(_rush.mark, ball)
 	_eject.erase("yaw")
+	_eject.erase("spin_left")
 	var next := _rush.advance(delta)
 	if _rush.running() and not _rush_ghost:
 		_rush_ghost = true
@@ -2188,7 +2189,7 @@ func _catch_scooter(kind: String) -> void:
 	if works.shed_case(scooter.global_position):
 		_eject["flee"] = maxf(Works.FLEE_SPEED, ctx.player.planar_velocity().length() + FLEE_LEAD)
 		_eject["boost_until"] = clock + Works.FLEE_S
-		_eject["spun_at"] = clock
+		Works.spin(_eject)
 		_spill_case()
 		return
 	_defeat("stomp" if kind == "stomp" or _from_above(scooter) else kind, scooter.global_position, scooter.last_damage_source)
