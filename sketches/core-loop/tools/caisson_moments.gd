@@ -1,8 +1,9 @@
 extends SceneTree
 
-# Four moments of the Sinkhole Warden's fight, drawn from the player's camera: "knock" is a blow on the
+# Five moments of the Sinkhole Warden's fight, drawn from the player's camera: "knock" is a blow on the
 # plate from two sides and the answer, "win" the last break and the way to the gates, "beaten" the last
-# break from the far side of the bowl, "lure" the last break while a lamp swarm of the park pulls the ball.
+# break from the far side of the bowl, "lure" the last break while a lamp swarm of the park pulls the ball, "reads" a blow
+# on the shut Warden and one on the open one, a roll between two lit tubes and the floor of the last phase.
 # scripts/caisson-moments.mjs starts it.
 # Evidence limit: the ball is placed, the forward key held and the view never turned. It shows what
 # a moment looks like, not how often a player meets it.
@@ -27,8 +28,8 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--moment="):
 			moment = arg.trim_prefix("--moment=")
-	if DisplayServer.get_name() == "headless" or moment not in ["knock", "win", "beaten", "lure"]:
-		printerr("caisson_moments: needs a drawn run and --moment=knock, win, beaten or lure")
+	if DisplayServer.get_name() == "headless" or moment not in ["knock", "win", "beaten", "lure", "reads"]:
+		printerr("caisson_moments: needs a drawn run and --moment=knock, win, beaten, lure or reads")
 		quit(2)
 		return
 	StageLocks.active = false
@@ -60,6 +61,8 @@ func _run() -> void:
 		await _knock("east", Vector3.LEFT)
 	elif moment == "win":
 		await _win()
+	elif moment == "reads":
+		await _reads()
 	else:
 		await _beaten(moment == "lure")
 	print("caisson_moments: %s done" % moment)
@@ -109,6 +112,30 @@ func _win() -> void:
 	await _seconds(4.0)
 
 
+func _reads() -> void:
+	_place(fight.centre + Vector3(4, 0, 26), Vector3.FORWARD, 0.0)
+	hands.hold = {}
+	await _seconds(1.5)
+	_tell("shot shut")
+	warden.fleet.combat.strike(warden, "ram", 40.0)
+	await _seconds(1.5)
+	_tell("shot opens")
+	warden.open_guard(3.0)
+	await _seconds(1.0)
+	_tell("shot counts")
+	warden.fleet.combat.strike(warden, "ram", 60.0)
+	await _seconds(1.5)
+	_tell("shot two tubes")
+	_place(fight.centre + Vector3(0, 0, 10), Vector3.BACK, 8.0)
+	for turn in 4:
+		hands.hold = {"move": Vector2(0.8 if turn % 2 == 0 else -0.8, 0.6)}
+		await _seconds(0.7)
+	fight.lose(1)
+	_tell("shot bottom")
+	_place(fight.centre + Vector3(0, 0, 30), Vector3.FORWARD, 10.0)
+	await _seconds(4.0)
+
+
 # The Warden back in the middle, the ball at rest across the bowl, then the last blow.
 func _beaten(lured := false) -> void:
 	hands.hold = {}
@@ -128,6 +155,11 @@ func _beaten(lured := false) -> void:
 		for i in 30 * Engine.physics_ticks_per_second:
 			if lamps.lured_ticks > 0:
 				break
+			# The lamps keep their distance, so the ball comes to rest inside the ring once they have marked it.
+			if lamps.telegraph() != null and lamps.global_position.distance_to(game.player.ball_position()) > 7.0:
+				var off: Vector3 = (game.player.ball_position() - lamps.global_position).slide(Vector3.UP).limit_length(5.0)
+				_place(lamps.global_position + off, Vector3.FORWARD, 0.0)
+				hands.hold = {}
 			await _seconds(0.02)
 		_tell("lure runs: %s" % (lamps.lured_ticks > 0))
 	await _seconds(0.3)
