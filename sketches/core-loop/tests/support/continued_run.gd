@@ -112,6 +112,18 @@ func again_at_once() -> bool:
 	return await again()
 
 
+# The orderly ways out, up to the moment before the game goes.
+func leave(way: String) -> void:
+	match way:
+		"window":
+			game.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+		"pause":
+			game.get_node("PauseMenu").open()
+			tree.paused = false
+		"title":
+			game.flow.show_title()
+
+
 func close() -> void:
 	_profile = FileAccess.get_file_as_bytes(game.storage_dir.path_join(PROFILE))
 	game.free()

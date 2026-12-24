@@ -75,6 +75,11 @@ func breathers() -> Array:
 	return BreatherRows.rows(title).duplicate(true) if ok else []
 
 
+# Where a run that was left in the Warden's fight comes back: outside its ring, with a clear way in. INF for a park without one.
+func before_warden() -> Vector2:
+	return LockRows.row(title).get("before_warden", Vector2.INF)
+
+
 func warden_spec() -> Dictionary:
 	if not ok:
 		return {}

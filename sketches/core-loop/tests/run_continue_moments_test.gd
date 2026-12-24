@@ -20,6 +20,11 @@ func _offers(game) -> Array:
 	return tree.offered(tree.class_id, tree.picks.size() + 1).map(func(node): return node.id)
 
 
+func _at_gate(game) -> bool:
+	var ball: Vector3 = game.player.ball_position()
+	return game.ctx.terrain.map().before_warden().distance_to(Vector2(ball.x, ball.z)) < 3.0
+
+
 func _run() -> void:
 	await _c.start(1)
 	var game = _c.game
@@ -45,14 +50,7 @@ func _run() -> void:
 	for way in ["window", "pause", "title"]:
 		game.run.add_cogs(10)
 		var cogs: int = game.run.cogs
-		match way:
-			"window":
-				game.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
-			"pause":
-				game.get_node("PauseMenu").open()
-				paused = false
-			"title":
-				game.flow.show_title()
+		_c.leave(way)
 		_t.check("Continue after leaving by the %s" % way, await _c.again())
 		game = _c.game
 		_t.eq("the last cogs were written by the %s" % way, game.run.cogs, cogs)
@@ -84,12 +82,16 @@ func _run() -> void:
 	_t.near("health is a third of the most", game.run.hp, game.run.max_hp * 0.3, 0.5)
 	_t.check("the ball is back at the entrance", game.player.ball_position().distance_to(entrance) < 3.0, "%s, entrance %s" % [game.player.ball_position(), entrance])
 
-	# A forge was used: that is the place now.
+	# A forge was used: that is the place now, until a Warden's fight begins.
 	await _c.built()
 	var forge := entrance + Vector3(0.0, 1.0, -25.0)
 	forge = game.ctx.terrain.drop_point(forge.x, forge.z, 1.0)
 	game.player.reset_to(forge)
 	game.events.world_fact.emit("forge_sold", forge)
+	game.flow.keep_now()
+	_t.check("Continue after a forge", await _c.again())
+	game = _c.game
+	_t.check("the ball stands at the forge", game.player.ball_position().distance_to(forge) < 3.0, "%s, forge %s" % [game.player.ball_position(), forge])
 
 	# In the middle of the Warden fight.
 	game.events.enemy_struck.emit(game.flow.warden, "ram", 10.0)
@@ -102,7 +104,16 @@ func _run() -> void:
 	game = _c.game
 	_t.eq("the run in a fight is as it was", _c.difference(before, _c.held()), "")
 	_t.check("the Warden is whole and asleep", game.flow.sealed and not game.flow.engaged() and is_equal_approx(game.flow.warden_integrity(), 1.0) and game.flow.state_name() == "stage")
-	_t.check("the ball stands at the forge", game.player.ball_position().distance_to(forge) < 3.0, "%s, forge %s" % [game.player.ball_position(), forge])
+	_t.check("the ball stands before the Warden's ground", _at_gate(game), str(game.player.ball_position()))
+
+	# Every orderly way out of the fight leads to the same place.
+	for way in ["window", "pause", "title"]:
+		game.events.enemy_struck.emit(game.flow.warden, "ram", 10.0)
+		_t.check("the fight goes on before the %s" % way, game.flow.engaged())
+		_c.leave(way)
+		_t.check("Continue from the fight after the %s" % way, await _c.again())
+		game = _c.game
+		_t.check("the ball stands there after the %s" % way, _at_gate(game) and not game.flow.engaged(), str(game.player.ball_position()))
 
 	# A damaged file costs the park's progress, never the run.
 	game.run.add_cogs(5)

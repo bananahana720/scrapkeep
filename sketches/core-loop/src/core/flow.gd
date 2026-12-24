@@ -119,6 +119,7 @@ const KEEP_EVERY_S := 2.0
 const KEEP_HP_SHARE := 0.3
 const WARDEN_BEATEN := "warden"
 const START_AT := "start_at"
+const WARDEN_MET := "warden_met"
 var _progress: RunProgress = null
 var _going_on := {}
 var _keep_wait := KEEP_EVERY_S
@@ -822,12 +823,30 @@ func _take_up(held: Dictionary) -> void:
 	if ctx.build != null:
 		ctx.build.recompute(true)
 	ctx.run.hp = clampf(maxf(float(held.now.run.hp), ctx.run.max_hp * KEEP_HP_SHARE), 0.0, ctx.run.max_hp)
+	if _start_before_warden():
+		return
 	var start: Variant = ctx.given.left_of(START_AT)
 	if start is Dictionary:
 		var at := ParkGiven.at_spot(start.get("at"), Vector3.INF)
 		var facing := ParkGiven.at_spot(start.get("facing"))
 		if at.is_finite() and ctx.terrain.contains(at) and facing.length_squared() > 0.01:
 			_place_ball(at, Vector3.ZERO, facing)
+
+
+# Once the Warden's fight has begun in this park, Continue starts before its ground, whatever sold something since.
+func _start_before_warden() -> bool:
+	var at := _before_warden()
+	if not ctx.given.taken(WARDEN_MET) or not at.is_finite():
+		return false
+	var goal: Vector3 = _warden_at if warden != null else beacon.global_position
+	_place_ball(ctx.terrain.drop_point(at.x, at.y), Vector3.ZERO, Vector3(goal.x - at.x, 0.0, goal.z - at.y))
+	return true
+
+
+# INF on a map that names no such place: there the entrance or the last forge stays the place.
+func _before_warden() -> Vector2:
+	var map = ctx.terrain.map()
+	return map.before_warden() if map != null and map.has_method("before_warden") else Vector2.INF
 
 
 func _entrance_doc(launch_velocity = null) -> Dictionary:
@@ -2044,6 +2063,10 @@ func _engage() -> void:
 	if ctx.run.start_pick_pending():
 		ctx.run.defer_start_pick()
 		show_start_card()
+	# Written at once: a game that is killed in the fight comes back before it as well.
+	if _before_warden().is_finite():
+		ctx.given.take(WARDEN_MET)
+		keep_soon()
 
 
 # The blow that just landed, or an empty one.
