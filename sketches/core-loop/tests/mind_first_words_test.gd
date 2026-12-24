@@ -4,6 +4,7 @@ const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
+const Director := preload("res://src/core/line_director.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The Foreman's first phase is announced as the fight is entered, so it has its first words there, and new ones when the
@@ -38,7 +39,10 @@ func _run() -> void:
 		if id.begins_with("mind."):
 			_lines.append(id)
 			_over_warning += int(WhyCallout.threat_live(self)))
-	Harness.enter_world(_game, 3)
+	# A launch reaches the arena out of a stage that has been played, past the quiet a new place keeps.
+	_game.flow.enter_stage(_game.ctx.stages.last_of(3), Vector3.ZERO, false)
+	await _wait(Director.PLACE_QUIET + 1.0)
+	_game.flow.enter_boss(Vector3.ZERO)
 	_game.run.set_max_hp(100000.0)
 	var first := await _first_words()
 	_game.flow.retry_stage()
@@ -61,3 +65,8 @@ func _first_words() -> String:
 		if _lines.size() > had:
 			return _lines[had]
 	return ""
+
+
+func _wait(seconds: float) -> void:
+	for tick in int(seconds * Engine.physics_ticks_per_second):
+		await physics_frame
