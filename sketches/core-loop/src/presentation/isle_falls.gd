@@ -64,7 +64,7 @@ static func replace(isle: Node3D, paint: ShaderMaterial) -> MeshInstance3D:
 	var gone := ShaderMaterial.new()
 	gone.shader = GONE
 	var far := isle.get_node_or_null(FAR) as MeshInstance3D
-	if far != null:
+	if is_instance_valid(far):
 		# The nearer views take over from this one. The engine wants that undone while its mesh changes.
 		var after := {}
 		for view: GeometryInstance3D in isle.find_children("*", "GeometryInstance3D", true, false):
@@ -77,7 +77,7 @@ static func replace(isle: Node3D, paint: ShaderMaterial) -> MeshInstance3D:
 	for view: MeshInstance3D in isle.find_children("landmark_sky_island*", "MeshInstance3D", true, false):
 		for s in view.mesh.get_surface_count():
 			var water := view.get_active_material(s) as ShaderMaterial
-			if water != null and water.get_shader_parameter("falling"):
+			if is_instance_valid(water) and water.get_shader_parameter("falling"):
 				view.set_surface_override_material(s, gone)
 	# The drops at the end of the tubes would hang in the air by themselves. Their sound stays.
 	for drops: GeometryInstance3D in isle.find_children("*spill_falls*", "GeometryInstance3D", true, false):
