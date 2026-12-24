@@ -12,7 +12,7 @@ Each case that must be left alone also ran without its rule, and the ball moved.
 
 **Against trunk**
 - `park_rescue_test`: PASS (33) on both.
-- 40 other arena, park and flow tests ran. 32 pass. 8 fail with the same checks on trunk: `park_trestle_under_rescue`, `ending_sequence`, `hunt_hl_world_lighting`, `shift_variants`, `stage_locks`, `won_fight_shelter`, `arena_stands_camp`, `int_arena_standdown`.
+- 43 other arena, park and flow tests ran. 35 pass. 8 fail with the same checks on trunk: `park_trestle_under_rescue`, `ending_sequence`, `hunt_hl_world_lighting`, `shift_variants`, `stage_locks`, `won_fight_shelter`, `arena_stands_camp`, `int_arena_standdown`.
 - Lint, node-arch and load check pass.
 
 **Cost per step:** 0.02 ms standing, 0.05 ms rolling or stuck, 0.84 ms at worst. 857 m of random driving in one park caused no rescue.
