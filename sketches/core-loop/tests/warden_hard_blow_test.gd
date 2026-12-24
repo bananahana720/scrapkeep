@@ -183,7 +183,7 @@ func _again() -> void:
 # reward's time, so a reward that waits too short is seen.
 func _last() -> void:
 	_staggered(1, _band.grid_bar - _band.grid_beat / 2)
-	var early := (_band.grid_beat * 1.5) / Harmony.RATE
+	var early: float = _band.grid_beat * 1.5 / Harmony.RATE
 	t.check("fixture: a beat falls 0.5 to %.1f s after the last blow" % REWARD_FROM_S, early > 0.5 and early < REWARD_FROM_S, "%.2f s" % early)
 	var bar: int = _band.next_bar()
 	var origin: int = _band.origin
