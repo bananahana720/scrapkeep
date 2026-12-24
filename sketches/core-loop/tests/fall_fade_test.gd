@@ -29,6 +29,8 @@ const TOLD_S := 0.15
 # In the Dam: on the basin floor, and behind its east wall, where no way leads back.
 const FLOOR_AT := Vector2(0.0, 545.0)
 const BEHIND_AT := Vector2(326.0, 660.0)
+# On the road in, where no Warden wakes.
+const ROAD_AT := Vector2(128.0, -330.0)
 
 
 class FakeAudio:
@@ -49,7 +51,7 @@ class FakeAudio:
 
 # Its position is no number, as after a fault in the physics.
 class PlacelessPlayer:
-	extends RefCounted
+	extends "res://src/movement/player_ball.gd"
 	var put := 0
 
 	func ball_position() -> Vector3:
@@ -58,7 +60,7 @@ class PlacelessPlayer:
 	func speed_tier() -> int:
 		return 0
 
-	func reset_to(_at: Vector3, _velocity: Vector3) -> void:
+	func reset_to(_point: Vector3, _velocity := Vector3.ZERO) -> void:
 		put += 1
 
 
@@ -225,15 +227,18 @@ func _in_the_game() -> void:
 func _in_between(game) -> void:
 	var flow = game.flow
 	var fall: FallWatch = flow.fall
-	var on_floor := Vector3(FLOOR_AT.x, game.ctx.terrain.height(FLOOR_AT.x, FLOOR_AT.y) + 1.1, FLOOR_AT.y)
+	var on_floor := Vector3(ROAD_AT.x, game.ctx.terrain.height(ROAD_AT.x, ROAD_AT.y) + 1.1, ROAD_AT.y)
 	var under := on_floor + Vector3.DOWN * (Flow.RESCUE_DEPTH + 4.1)
 	var backs := [0]
 	fall.back.connect(func(_shown: bool): backs[0] += 1)
-	fall.forget()
+	# The falls before this woke the Warden, and in its fight no card opens anyway.
+	flow.retry_stage()
 	game.player.reset_to(on_floor, Vector3.ZERO)
-	for i in Engine.physics_ticks_per_second / 2:
+	var wait := 3 * Engine.physics_ticks_per_second
+	while wait > 0 and flow.choice_blocked():
 		await physics_frame
-	_t.check("a card may open while the picture is clear", fall.dark == 0.0 and not flow.choice_blocked())
+		wait -= 1
+	_t.check("a card may open while the picture is clear", fall.dark == 0.0 and not flow.choice_blocked(), "riding %s, state %d, engaged %s" % [game.ctx.screen_busy.riding(), flow.state, flow.engaged()])
 	game.player.reset_to(under, Vector3(10.0, 0.0, 0.0))
 	game.world.ride = RideRail.line("cable", under, under + Vector3(60.0, 0.0, 0.0), 10.0, 10.0)
 	var held := true
@@ -255,10 +260,12 @@ func _in_between(game) -> void:
 	var state: int = flow.state
 	var player = game.ctx.player
 	flow.state = Flow.BOSS
-	game.ctx.player = PlacelessPlayer.new()
+	var placeless := PlacelessPlayer.new()
+	game.ctx.player = placeless
 	flow.physics_step(1.0 / Engine.physics_ticks_per_second)
-	_t.check("nothing is shown in a boss arena", game.ctx.player.put == 1 and backs[0] == 0 and fall.dark == 0.0, "put back %d times" % game.ctx.player.put)
 	game.ctx.player = player
+	_t.check("nothing is shown in a boss arena", placeless.put == 1 and backs[0] == 0 and fall.dark == 0.0, "put back %d times" % placeless.put)
+	placeless.free()
 	flow.state = Flow.LAUNCH
 	game.ctx.events.launched.emit(Vector3.ZERO)
 	player.reset_to(under, Vector3.ZERO)
