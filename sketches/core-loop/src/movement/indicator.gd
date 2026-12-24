@@ -1,7 +1,11 @@
 extends Node3D
 
+# The player's own marks: where a shot reaches, where a throw lands, which way a kick goes. Thin lines in the pilot's
+# colour, hidden by whatever stands in front and never drawn over the ball, its tools or its pilot (own_mark.gdshader).
+
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Palette := preload("res://src/core/palette.gd")
+const OwnMark := preload("res://src/movement/own_mark.gdshader")
 
 
 const LIFT := 0.12
@@ -10,6 +14,14 @@ const SEGMENTS := 48
 const FILL_ALPHA := 0.15
 const EDGE := 0.12
 const EXTENT := 0.06
+const LINE_ALPHA := 0.9
+# The ball with its tools and its pilot: no mark is drawn inside it or across it.
+const HULL := 1.6
+# A mark follows the ground in steps of this length: fully where the ground is nearer to it than x, not at all past y.
+const DRAPE_STEP := 1.5
+const DRAPE := Vector2(1.3, 2.6)
+# The ticks that name the pilot stand on the last metres of a lane, not all along it.
+const TICKS_END := 3.0
 const KEYLINE := 0.08
 const DASH := 0.9
 const GAP := 0.6
@@ -17,14 +29,15 @@ const BREATHE := 0.5
 const COLLAPSE := 0.12
 const TICK_STEP_DEG := 30.0
 const TICK_LEN := 0.45
-const AIM_FILL := 1.2
-const AIM_ROOT := Vector2(0.3, 0.15)
 const LENS_CLEAR := 1.5
 const LENS_FULL := 4.0
 const LAST_SHAPE_CAP := 64
 
 var shapes := {}
 var last_shape := {}
+# Where the ball is seen, and the height of the ground at a point. Without them no ball is spared and no ground followed.
+var ball_at := Callable()
+var ground_at := Callable()
 var _collapsing := {}
 
 var _mesh: MeshInstance3D
@@ -33,6 +46,7 @@ var _materials: Array = []
 var _k := 1.0
 var _anchor := Vector3.ZERO
 var _dirty := false
+var _on_ground := false
 var _rebuild_count := 0
 
 
@@ -41,7 +55,7 @@ func _ready() -> void:
 	_tris = ImmediateMesh.new()
 	_mesh = MeshInstance3D.new()
 	_mesh.mesh = _tris
-	_materials = [material(false), material(true)]
+	_materials = [mark_material(false), mark_material(true)]
 	_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_mesh)
 
@@ -60,6 +74,15 @@ static func material(aim: bool) -> StandardMaterial3D:
 		mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
 		mat.distance_fade_min_distance = LENS_CLEAR
 		mat.distance_fade_max_distance = LENS_FULL
+	return mat
+
+
+static func mark_material(aim: bool) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = OwnMark
+	mat.render_priority = RENDER_PRIORITY
+	if aim:
+		mat.set_shader_parameter("lens", Vector2(LENS_CLEAR, LENS_FULL))
 	return mat
 
 
@@ -132,14 +155,6 @@ static func style(shape: Dictionary, now: float) -> Dictionary:
 	return {"edge": color, "fill": Color(color, fill_alpha), "dashed": kind == "arc" or kind == "cone", "cross": false}
 
 
-static func cone_fill(shape: Dictionary, fill: Color) -> Dictionary:
-	if not is_aim(shape):
-		return {"from": 0.0, "reach": 1.0, "far": fill}
-	var length := maxf(float(shape.get("length", AIM_FILL)), 0.01)
-	var from := minf(1.0, float(shape.get("clear", 0.0)) / length)
-	return {"from": from, "reach": minf(1.0, from + AIM_FILL / length), "far": Color(fill, 0.0)}
-
-
 static func cone_tips(shape: Dictionary) -> Array:
 	var apex: Vector3 = shape["apex"]
 	var dir: Vector3 = (shape["dir"] as Vector3).normalized()
@@ -166,6 +181,10 @@ func _has_breathing() -> bool:
 func _process(delta: float) -> void:
 	if _tris == null:
 		return
+	if ball_at.is_valid() and not (shapes.is_empty() and _collapsing.is_empty()):
+		for mat in _materials:
+			mat.set_shader_parameter("ball", ball_at.call())
+			mat.set_shader_parameter("hull", HULL)
 	if not _collapsing.is_empty():
 		_dirty = true
 		for layer in _collapsing.keys():
@@ -218,15 +237,16 @@ func _p(point: Vector3) -> Vector3:
 func _draw(shape: Dictionary, now: float) -> void:
 	_anchor = _origin(shape)
 	var look := style(shape, now)
-	var edge: Color = look["edge"]
-	var fill: Color = look["fill"]
+	# A full charge breathes in the line itself.
+	var edge := Color(look["edge"], LINE_ALPHA * (0.75 + 0.25 * sin(TAU * now / BREATHE) if float(shape.get("fill", 0.0)) >= 1.0 else 1.0))
 	var dashed: bool = look["dashed"]
 	var ticks := String(shape.get("ticks", "")) if not shape.get("blocked", false) else ""
-	match String(shape.get("kind", "")):
+	var kind := String(shape.get("kind", ""))
+	_on_ground = ground_at.is_valid() and (kind == "ring" or kind == "line")
+	match kind:
 		"ring":
 			var centre: Vector3 = shape["centre"]
 			var radius: float = shape["radius"]
-			_disc(centre, radius, fill)
 			if shape.has("full_radius") and float(shape["full_radius"]) > radius + 0.05:
 				_circle(centre, shape["full_radius"], EXTENT, edge, true, 1.0)
 			_circle(centre, radius, EDGE, edge, dashed, 1.0)
@@ -240,9 +260,8 @@ func _draw(shape: Dictionary, now: float) -> void:
 			var from: Vector3 = shape["from"]
 			var to: Vector3 = shape["to"]
 			var width: float = shape["width"]
-			if shape.has("full_to"):
+			if shape.has("full_to") and not to.is_equal_approx(shape["full_to"]):
 				_lane_outline(from, shape["full_to"], width, EXTENT, edge, true)
-			_lane_fill(from, to, width, fill)
 			_lane_outline(from, to, width, EDGE, edge, dashed)
 			_lane_ticks(from, to, width, ticks, edge)
 			if look["cross"]:
@@ -251,30 +270,16 @@ func _draw(shape: Dictionary, now: float) -> void:
 			var points: Array = shape["points"]
 			for i in range(1, points.size()):
 				if i % 2 == 1:
-					_ribbon(points[i - 1], points[i], EDGE, edge, true)
+					_ribbon(points[i - 1], points[i], EDGE, edge)
 			if look["cross"] and not points.is_empty():
 				_cross(points[-1])
 		"cone":
 			var apex: Vector3 = shape["apex"]
 			var dir: Vector3 = (shape["dir"] as Vector3).normalized()
 			var length: float = shape["length"]
-			var side := _cone_side(dir)
-			var spread := tan(float(shape["half_angle"]))
-			var left := apex + (dir + side * spread).normalized() * length
-			var right := apex + (dir - side * spread).normalized() * length
-			var body := cone_fill(shape, fill)
-			var near := [apex.lerp(left, body["from"]), apex.lerp(right, body["from"])]
-			var far := [apex.lerp(left, body["reach"]), apex.lerp(right, body["reach"])]
-			if is_aim(shape):
-				var foot := apex + dir * length * float(body["from"])
-				var tip := apex + dir * length * float(body["reach"])
-				near = [foot + side * AIM_ROOT.x, foot - side * AIM_ROOT.x]
-				far = [tip + side * AIM_ROOT.y, tip - side * AIM_ROOT.y]
-			for corner in [[near[0], fill], [far[0], body["far"]], [far[1], body["far"]], [near[0], fill], [far[1], body["far"]], [near[1], fill]]:
-				_tris.surface_set_color(corner[1])
-				_tris.surface_add_vertex(_p(corner[0]))
+			var start := minf(1.0, float(shape.get("clear", 0.0)) / maxf(length, 0.01))
 			for tip in cone_tips(shape):
-				_dashed(apex.lerp(tip, body["from"]), tip, EDGE, edge)
+				_dashed(apex.lerp(tip, start), tip, EDGE, edge)
 		"marks":
 			for point in shape["points"]:
 				_anchor = point
@@ -292,28 +297,28 @@ func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: Color) -> void
 	_triangle(a, c, d, color)
 
 
-func _disc(centre: Vector3, radius: float, color: Color) -> void:
-	if color.a <= 0.0:
-		return
-	for i in SEGMENTS:
-		var a := TAU * float(i) / float(SEGMENTS)
-		var b := TAU * float(i + 1) / float(SEGMENTS)
-		_triangle(centre, centre + _around(a) * radius, centre + _around(b) * radius, color)
-
-
 static func _around(angle: float) -> Vector3:
 	return Vector3(sin(angle), 0.0, -cos(angle))
 
 
-func _ribbon(a: Vector3, b: Vector3, width: float, color: Color, keyline := true) -> void:
-	var along := b - a
-	var flat := Vector3(along.x, 0.0, along.z)
-	var side := flat.cross(Vector3.UP).normalized() if flat.length_squared() > 0.0001 else Vector3.RIGHT
-	if keyline:
-		_strip(a, b, side, width * 0.5 + KEYLINE, Palette.CHARCOAL)
-	_strip(a, b, side, width * 0.5, color)
-	_cap(a, width * 0.5, color)
-	_cap(b, width * 0.5, color)
+func _ribbon(a: Vector3, b: Vector3, width: float, color: Color) -> void:
+	var steps := maxi(1, ceili(a.distance_to(b) / DRAPE_STEP)) if _on_ground else 1
+	var last := _draped(a)
+	for i in steps:
+		var next := _draped(a.lerp(b, float(i + 1) / steps))
+		var along := next - last
+		var flat := Vector3(along.x, 0.0, along.z)
+		var side := flat.cross(Vector3.UP).normalized() if flat.length_squared() > 0.0001 else Vector3.RIGHT
+		_strip(last, next, side, width * 0.5, color)
+		last = next
+
+
+# A point near the ground lies on it, one in the air stays where it is.
+func _draped(at: Vector3) -> Vector3:
+	if not _on_ground:
+		return at
+	var ground: float = ground_at.call(at)
+	return Vector3(at.x, lerpf(ground, at.y, smoothstep(DRAPE.x, DRAPE.y, absf(at.y - ground))), at.z)
 
 
 func _strip(a: Vector3, b: Vector3, side: Vector3, half: float, color: Color) -> void:
@@ -347,11 +352,6 @@ func _circle(centre: Vector3, radius: float, width: float, color: Color, dashed:
 		_ribbon(a, b, width, color)
 
 
-func _lane_fill(from: Vector3, to: Vector3, width: float, color: Color) -> void:
-	var side := _lane_side(from, to) * width * 0.5
-	_quad(from + side, to + side, to - side, from - side, color)
-
-
 func _lane_outline(from: Vector3, to: Vector3, width: float, stroke: float, color: Color, dashed: bool) -> void:
 	var side := _lane_side(from, to) * width * 0.5
 	for pair in [[from + side, to + side], [to - side, from - side], [from - side, from + side], [to + side, to - side]]:
@@ -381,7 +381,7 @@ func _lane_ticks(from: Vector3, to: Vector3, width: float, ticks: String, color:
 		return
 	var side := _lane_side(from, to)
 	var length := from.distance_to(to)
-	var d := 1.0
+	var d := maxf(1.0, length - TICKS_END)
 	while d < length:
 		var at := from.lerp(to, d / length)
 		_tick(at + side * width * 0.5, side, ticks, color)
@@ -392,36 +392,36 @@ func _lane_ticks(from: Vector3, to: Vector3, width: float, ticks: String, color:
 func _tick(at: Vector3, out: Vector3, ticks: String, color: Color) -> void:
 	match ticks:
 		"ring":
-			_cap(at + out * TICK_LEN * 0.5, 0.14, color)
+			_cap(_draped(at + out * TICK_LEN * 0.5), 0.14, color)
 		"square":
 			var mid := at + out * TICK_LEN * 0.5
 			var half := out * TICK_LEN * 0.3
 			var side := out.cross(Vector3.UP).normalized() * TICK_LEN * 0.3
-			_ribbon(mid - half - side, mid - half + side, EXTENT, color, false)
-			_ribbon(mid - half + side, mid + half + side, EXTENT, color, false)
-			_ribbon(mid + half + side, mid + half - side, EXTENT, color, false)
-			_ribbon(mid + half - side, mid - half - side, EXTENT, color, false)
+			_ribbon(mid - half - side, mid - half + side, EXTENT, color)
+			_ribbon(mid - half + side, mid + half + side, EXTENT, color)
+			_ribbon(mid + half + side, mid + half - side, EXTENT, color)
+			_ribbon(mid + half - side, mid - half - side, EXTENT, color)
 		"chevron":
 			var across := out.cross(Vector3.UP).normalized() * TICK_LEN * 0.5
 			var tip := at + out * TICK_LEN
-			_ribbon(at + across, tip, EXTENT, color, false)
-			_ribbon(at - across, tip, EXTENT, color, false)
+			_ribbon(at + across, tip, EXTENT, color)
+			_ribbon(at - across, tip, EXTENT, color)
 		"lane":
 			var rail := out.cross(Vector3.UP).normalized() * TICK_LEN * 0.2
-			_ribbon(at + rail, at + rail + out * TICK_LEN, EXTENT, color, false)
-			_ribbon(at - rail, at - rail + out * TICK_LEN, EXTENT, color, false)
+			_ribbon(at + rail, at + rail + out * TICK_LEN, EXTENT, color)
+			_ribbon(at - rail, at - rail + out * TICK_LEN, EXTENT, color)
 		"burst":
-			_ribbon(at, at + out * TICK_LEN, EXTENT, color, false)
+			_ribbon(at, at + out * TICK_LEN, EXTENT, color)
 		"cross":
 			var mid := at + out * TICK_LEN * 0.5
 			var rake := out * TICK_LEN * 0.35
 			var slant := out.cross(Vector3.UP).normalized() * TICK_LEN * 0.35
-			_ribbon(mid - rake - slant, mid + rake + slant, EXTENT, color, false)
-			_ribbon(mid - rake + slant, mid + rake - slant, EXTENT, color, false)
+			_ribbon(mid - rake - slant, mid + rake + slant, EXTENT, color)
+			_ribbon(mid - rake + slant, mid + rake - slant, EXTENT, color)
 
 
 func _cross(at: Vector3) -> void:
 	var a := Vector3(0.6, 0.0, 0.6)
 	var b := Vector3(0.6, 0.0, -0.6)
-	_ribbon(at - a, at + a, EDGE * 1.5, Palette.CHARCOAL, false)
-	_ribbon(at - b, at + b, EDGE * 1.5, Palette.CHARCOAL, false)
+	_ribbon(at - a, at + a, EDGE * 1.5, Palette.SAND)
+	_ribbon(at - b, at + b, EDGE * 1.5, Palette.SAND)

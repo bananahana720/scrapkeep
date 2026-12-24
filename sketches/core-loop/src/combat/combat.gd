@@ -153,6 +153,7 @@ const RANGE_MID_SQ := RANGE_MID_M * RANGE_MID_M
 
 # A laid lane stands for seconds over the ground: its edge says where, so the fill stays faint.
 const LAID_TINT := 0.3
+const CANNON_BRACKET_M := 3.0
 
 var ctx
 var fleet
@@ -550,6 +551,7 @@ func setup(ctx_ref) -> void:
 		"cannon_lane_charge": {"on_body": _cannon_line_body, "on_world": _cannon_line_world, "geometry": _cannon_line_geometry},
 	}
 	ctx.player.line_load_of = line_load
+	ctx.player.indicator.ground_at = _cannon_ground
 	ultimate = KestKit.new()
 	add_child(ultimate)
 	ultimate.setup(ctx, self)
@@ -4286,8 +4288,10 @@ func _step_cannon_paint() -> void:
 	var lane_shape := {"kind": "line", "from": from, "to": to, "full_to": to, "width": half * 2.0,
 		"color": color, "ticks": "lane", "fill": 1.0 if stage == WeaponDriver.SHOT_RAIL else 0.5}
 	var offset := side * (half + bracket_gap)
-	var left_bracket := {"kind": "line", "from": from + offset, "to": to + offset, "width": 0.24, "color": color, "fill": 1.0}
-	var right_bracket := {"kind": "line", "from": from - offset, "to": to - offset, "width": 0.24, "color": color, "fill": 1.0}
+	# The brackets close in where the shot lands, away from the ball.
+	var bracket_from := to - heading * CANNON_BRACKET_M
+	var left_bracket := {"kind": "line", "from": bracket_from + offset, "to": to + offset, "width": 0.24, "color": color, "fill": 1.0}
+	var right_bracket := {"kind": "line", "from": bracket_from - offset, "to": to - offset, "width": 0.24, "color": color, "fill": 1.0}
 	ctx.player.indicator.set_shape("cannon_paint", lane_shape)
 	ctx.player.indicator.set_shape("cannon_bracket_l", left_bracket)
 	ctx.player.indicator.set_shape("cannon_bracket_r", right_bracket)

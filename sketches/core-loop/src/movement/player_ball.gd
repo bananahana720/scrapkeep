@@ -249,6 +249,7 @@ func setup(tuning_ref, events_ref, spawn: Vector3) -> void:
 	_build_augment_visuals()
 	indicator = Indicator.new()
 	indicator.name = "Indicator"
+	indicator.ball_at = shown_position
 	add_child(indicator)
 	_rigid.set_active(true)
 	reset_to(spawn_point)

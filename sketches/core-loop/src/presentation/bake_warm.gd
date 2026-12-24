@@ -69,6 +69,7 @@ const ParkMachines := preload("res://src/world/park_machines.gd")
 const LineView := preload("res://src/presentation/line_view.gd")
 const KillMark := preload("res://src/presentation/kill_mark.gd")
 const HitRing := preload("res://src/presentation/hit_ring.gd")
+const Indicator := preload("res://src/movement/indicator.gd")
 const WOG_SIGNAL_SHADER := preload("res://assets/materials/wog_signal.gdshader")
 const CINDER_SHADER := preload("res://assets/materials/dig_stone/cinder.gdshader")
 const CATCH_FLOOR_SHADER := preload("res://assets/materials/highdraft/catch_floor.gdshader")
@@ -1004,6 +1005,7 @@ static func _collect_wave_materials(all_worlds: bool = true) -> Array:
 	var signal_mat := ShaderMaterial.new()
 	signal_mat.shader = WOG_SIGNAL_SHADER
 	out.append({"mat": signal_mat, "box": false})
+	out.append({"mat": Indicator.mark_material(false), "box": false})
 	for mat in Flood.warm_materials():
 		out.append({"mat": mat, "box": false})
 	var brick_mat := CampSurfaces.w1_extra_material("brick")
