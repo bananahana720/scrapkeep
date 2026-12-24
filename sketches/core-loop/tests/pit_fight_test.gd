@@ -339,6 +339,7 @@ func _fresh() -> void:
 				drone.queue_free()
 			pit.perches[i] = null
 	pit.ore.clear()
+	pit.lesson.end()
 	warden.posture_model().chunks = 4
 	warden.posture_model().step(99.0)
 	# Every throw starts with the park's machines at rest, whatever an earlier throw left them doing. The tipple

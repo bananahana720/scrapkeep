@@ -104,6 +104,7 @@ func _fresh(guarded: bool) -> void:
 				drone.queue_free()
 			pit.perches[i] = null
 	pit.ore.clear()
+	pit.lesson.end()
 	warden.posture_model().chunks = 4
 	warden.posture_model().step(99.0)
 	if guarded:

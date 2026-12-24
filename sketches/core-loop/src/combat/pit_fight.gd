@@ -9,6 +9,7 @@ const Rig := preload("res://src/combat/pit_hoist_rig.gd")
 const OreFall := preload("res://src/combat/pit_ore_fall.gd")
 const Perch := preload("res://src/combat/skip_perch.gd")
 const Mark := preload("res://src/combat/pit_mark.gd")
+const Lesson := preload("res://src/combat/pit_lesson.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 
 const DECK_LIFT := 0.05
@@ -80,9 +81,11 @@ var rig: Rig
 var ore: OreFall
 var perches: Array = []
 var mark_on := Mark.new()
+var lesson := Lesson.new()
 
 var arrivals := 0
 var slams := 0
+var _has_slammed := false
 var last_punch := 0.0
 var _awake := false
 var _called := false
@@ -152,6 +155,7 @@ func step(warden, delta: float) -> void:
 	_read_pass(warden, delta)
 	_judge_try(warden, delta)
 	_hold_mark(warden, delta)
+	_teach(warden, delta)
 	_send_crew_home()
 	_hold_window(warden)
 	_show_height(warden)
@@ -168,7 +172,23 @@ func step(warden, delta: float) -> void:
 		_open_fight(warden)
 		_hold_crews(warden, away <= (CREWS_BACK if _crews_held else CREWS_AWAY))
 		_clear_crews(warden, delta)
-	ore.step(delta, _awake and away <= ENGAGE_REACH, hoist.phase, _goal(warden, delta))
+	ore.step(delta, _awake and away <= ENGAGE_REACH and not lesson.busy(), hoist.phase, _goal(warden, delta))
+
+
+# Once in a fight, from the first call on, asleep or not, unless the player has slammed before.
+func _teach(warden, delta: float) -> void:
+	if not _called:
+		return
+	if _has_slammed or hoist.phase > Hoist.Phase.SKIP:
+		lesson.end()
+		return
+	var run: Vector3 = warden.target.planar_velocity()
+	if lesson.step(delta, rig, hoist, mark_on.held, warden.target.ball_position(), run.length()):
+		rig.answer(lesson.skip, Hoist.COUNTED, 1.0)
+		_dust(warden, rig.skip_mark(lesson.skip))
+		if warden.fleet != null:
+			for fact in [OreFall.FACT, ANSWERS[Hoist.COUNTED]]:
+				warden.fleet.events().world_fact.emit(fact, rig.skip_mark(lesson.skip))
 
 
 func on_chunk_lost(warden, left: int) -> void:
@@ -273,7 +293,8 @@ func _hold_mark(warden, delta: float) -> void:
 	for i in rig.skips.size():
 		marks.append(rig.crest_mark(i))
 		open.append(_worth(i))
-	mark_on.step(delta, warden.target.ball_position(), warden.target.body().linear_velocity, marks, rig.bearings, open)
+	if not lesson.busy():
+		mark_on.step(delta, warden.target.ball_position(), warden.target.body().linear_velocity, marks, rig.bearings, open)
 	mark_on.point_at("skip%d" % mark_on.held, marks[mark_on.held], delta)
 
 
@@ -393,7 +414,7 @@ func _say(warden, event: Dictionary) -> void:
 
 
 func _raised() -> bool:
-	return hoist.phase <= Hoist.Phase.SWARM and hoist.height >= RAISED_FROM
+	return hoist.phase <= Hoist.Phase.SWARM and hoist.height >= RAISED_FROM and not hoist.showing()
 
 
 # Told before the blow is judged, so what it took shows a moment later.
@@ -488,6 +509,7 @@ func _on_slammed(at: Vector3, _strength: float, _flatness: float, warden) -> voi
 	if i < 0 or guarded(i):
 		_miss(at, warden)
 		return
+	_has_slammed = true
 	var fresh := _since_blow > ONE_BLOW
 	_since_blow = 0.0
 	if not fresh:
@@ -582,7 +604,7 @@ func _show_height(warden) -> void:
 		warden.show_guard(hoist.height / Hoist.LEVEL)
 	elif hoist.hanging():
 		warden.show_guard(float(hoist.chips) / Hoist.PROP_CHIPS)
-	var in_reach := hoist.phase < Hoist.Phase.PROP and hoist.height >= GRAB_HEIGHT
+	var in_reach := hoist.phase < Hoist.Phase.PROP and not hoist.showing() and hoist.height >= GRAB_HEIGHT
 	if warden.harpoon_anchor != in_reach:
 		if not in_reach and warden.lined_hardpoint() >= 0:
 			warden.target.cut_line("shrugged")
