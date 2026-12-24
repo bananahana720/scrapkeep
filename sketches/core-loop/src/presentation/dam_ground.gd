@@ -6,9 +6,12 @@ const Count := preload("res://src/combat/dam_count.gd")
 const Vent := preload("res://src/combat/dam_vent.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
+const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const Lamp := preload("res://assets/models/world_one/dw_ground_lamp.glb")
 # The part of the yard the water runs over, in x and z before the gates. It begins on the floor of the outlet behind them.
 const YARD := Rect2(-42.0, -114.0, 84.0, 140.0)
+# The water lies this far over the ground.
+const LIES := 0.18
 # The breaking wave runs out from the gates over this much ground before the drum.
 const SPLASH_FROM := 9.5
 const SPLASH_M := 9.0
@@ -17,6 +20,7 @@ const SPLASH_WIDTH := 16.5
 # How the water of the last opening runs.
 var pour := GateWater.Pour.new()
 
+var _terrain
 var _pool := MeshInstance3D.new()
 var _shore: GateWater.Shore
 var _lanes: Array[Node3D] = []
@@ -44,7 +48,9 @@ func build(w, lamp: Material, iron: Material) -> void:
 				piece.visibility_range_begin = 6.0
 				piece.visibility_range_begin_margin = 1.0
 			_glass.append(light.find_child("Chevron", true, false))
-	var bed := func(at: Vector3) -> Vector3: return _drape(w, at, 0.18)
+	_terrain = w.terrain
+	add_to_group(WorldFx.WATERS)
+	var bed := func(at: Vector3) -> Vector3: return _drape(w, at, LIES)
 	_shore = GateWater.Shore.new(YARD, bed)
 	_pool.mesh = GateWater.yard(YARD, bed)
 	_pool.material_override = GateWater.yard_material()
@@ -52,9 +58,15 @@ func build(w, lamp: Material, iron: Material) -> void:
 	add_child(_pool)
 
 
-# Whether the yard's water covers this place while it stands there. `at` counts from the Warden's home, as YARD does.
+# Whether the yard's water covers this place now. `at` counts from the Warden's home, as YARD does.
 func wets(at: Vector3) -> bool:
-	return _shore != null and _shore.wets(at)
+	return _pool.visible and _shore.wets(at) and GateWater.covers(_pool.material_override, at.x, YARD.end.y - at.z)
+
+
+# How high it stands under a place in the world, NAN where it is dry.
+func water_y(at: Vector3) -> float:
+	var here := at - Vector3(global_position.x, 0.0, global_position.z)
+	return _terrain.height(at.x, at.z) + LIES if wets(here) else NAN
 
 
 func _drape(w, at: Vector3, above: float) -> Vector3:
