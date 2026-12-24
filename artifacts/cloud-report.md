@@ -21,3 +21,5 @@ Lint and load check pass; full suite not run. The fast crowd library did not loa
 On a screen: visit the second world's parks twice in one session; the paint should look the same.
 
 Not read in full: much of `src/presentation` and `src/ui`, most of `src/world`; the soak and probes only exercised them.
+
+Also added: the missing `.uid` files of three trunk tests, made by the import.
