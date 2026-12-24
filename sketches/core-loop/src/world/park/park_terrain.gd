@@ -549,15 +549,17 @@ static func _override_shader(material: Object, banks: ShaderInclude, keep_enable
 	# A concave bank can rise between a legal lens position and the pod,
 	# especially when looking up from below. Cut only rays through the
 	# sphere, only before the closest approach. Keep its floor and shadow.
-	code = code.insert(code.find("void vertex()"), "global uniform vec4 horde_sight_ball;\nglobal uniform float chase_pass;\n#include \"res://assets/shaders/rib_window.gdshaderinc\"\nuniform sampler2D cliff_mask : filter_linear_mipmap, repeat_disable, hint_default_black;\nuniform sampler2D lining_cover : filter_linear, repeat_disable, hint_default_black;\n")
+	code = code.insert(code.find("void vertex()"), "#include \"res://assets/shaders/chase_clearance.gdshaderinc\"\nglobal uniform float chase_pass;\n#include \"res://assets/shaders/rib_window.gdshaderinc\"\nuniform sampler2D cliff_mask : filter_linear_mipmap, repeat_disable, hint_default_black;\nuniform sampler2D lining_cover : filter_linear, repeat_disable, hint_default_black;\n")
 	var fragment := code.find("{", code.find("void fragment()"))
 	code = code.insert(fragment + 1, """
 	// Steep rock is drawn by cliff_skin.gd, see CliffShape.Ground.mask().
 	vec2 on_mask = (v_vertex.xz + 801.0) / 1602.0;
 	if (textureLod(cliff_mask, on_mask, 0.0).r * 255.0 > 220.0) { discard; }
-	// A lining lies here, see CliffSkin.linings().
-	if (textureLod(lining_cover, on_mask, 0.0).r > 0.9) { discard; }
-	float lies = abs(dot(normalize(cross(dFdx(VERTEX), dFdy(VERTEX))), VIEW_MATRIX[1].xyz));
+	vec3 face = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+	// A lining lies here, see CliffSkin.linings(). It opens round the ball, and then this ground shows.
+	if (textureLod(lining_cover, on_mask, 0.0).r > 0.9
+			&& (IN_SHADOW_PASS || !chase_opens_ridden(VERTEX, dot(face, VERTEX) > 0.0 ? -face : face, VIEW_MATRIX))) { discard; }
+	float lies = abs(dot(face, VIEW_MATRIX[1].xyz));
 	if (!IN_SHADOW_PASS && horde_sight_ball.w > 0.0) {
 		vec3 ray_to_bank = v_vertex - CAMERA_POSITION_WORLD;
 		vec3 ray_to_ball = horde_sight_ball.xyz - CAMERA_POSITION_WORLD;

@@ -91,3 +91,9 @@ bool chase_cut_ridden(vec3 chase_eye, vec3 normal, mat4 chase_view, vec2 chase_p
 	vec3 chase_ball = (chase_view * vec4(horde_sight_ball.xyz, 1.0)).xyz;
 	return dot(chase_ball - chase_eye, normal) < 0.4 * horde_sight_ball.w && chase_cut(chase_eye, chase_view, chase_pixel);
 }
+
+// Where chase_cut_ridden() may drop any pixel of such a surface: what lies right under it has to be drawn there.
+bool chase_opens_ridden(vec3 chase_eye, vec3 normal, mat4 chase_view) {
+	vec3 chase_ball = (chase_view * vec4(horde_sight_ball.xyz, 1.0)).xyz;
+	return dot(chase_ball - chase_eye, normal) < 0.5 * horde_sight_ball.w && chase_coverage(chase_eye, chase_view) < 1.0;
+}

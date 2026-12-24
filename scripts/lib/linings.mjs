@@ -2,9 +2,6 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { zstdDecompressSync } from "node:zlib";
 
-// A lining (a park row with a liner_* recipe) is drawn stone without a body: the baked ground below it holds the ball. Its model is
-// shaped to that ground and hung by the ground at one point, so a new bake can leave it in the air. This compares the two.
-// The ball sinks into the stone by as much: with a radius of 1 m, the builder's 0.12 m hides no more than its lowest hand's breadth.
 export const LINING_MAX_M = 0.13;
 const LINING_MIN_M = -0.05;
 const SIDE = 801;
@@ -28,7 +25,6 @@ export function readGround(file) {
   return new Float32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + 4 * SIDE * SIDE));
 }
 
-// The solid ground's height: each cell of the grid is two triangles that meet between its +x and its +z corner.
 export function heightAt(ground, x, z) {
   const fx = Math.min(Math.max((x + HALF) / STEP, 0), SIDE - 1 - 1e-6);
   const fz = Math.min(Math.max((z + HALF) / STEP, 0), SIDE - 1 - 1e-6);
@@ -74,7 +70,6 @@ export function readTriangles(file) {
     });
 }
 
-// How far a lining stands over the ground at every corner, edge middle and middle of its triangles.
 export function measureLining(row, triangles, ground) {
   const turn = ((row.yaw_deg ?? 0) * Math.PI) / 180;
   const [c, s] = [Math.cos(turn), Math.sin(turn)];
@@ -128,7 +123,6 @@ export function measureLinings(sketchDir, ids) {
   });
 }
 
-// Ground points the park does not draw (lining_cover.bin) although no stone lies over them: a player would see a hole there.
 export function bareCover(sketchDir, park) {
   const file = path.join(sketchDir, "assets", "park", park, "lining_cover.bin");
   if (!existsSync(file)) return [];
