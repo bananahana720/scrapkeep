@@ -24,7 +24,7 @@ func _scripts(dir: String, out: Array) -> void:
 
 
 func _found() -> Dictionary:
-	var grant := RegEx.create_from_string("\\brun\\.(add_scrap|add_cogs|add_part|add_panel|add_consumable|add_core|add_event_core|add_relic|recover_mass)\\(|\\.(cache_found)\\(")
+	var grant := RegEx.create_from_string("\\b_?run\\.(add_scrap|add_cogs|add_part|add_panel|add_consumable|add_core|add_event_core|add_relic|recover_mass)\\(|\\.(cache_found)\\(")
 	var files: Array = []
 	_scripts("res://src", files)
 	var out := {}

@@ -11,6 +11,7 @@ const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const PartGuard := preload("res://src/world/part_guard.gd")
+const Hunts := preload("res://src/build/hunts.gd")
 
 # The classes of pickup inside scrap_field.gd, each of which has its groups below.
 const FIELD_KINDS := ["KIND_PIECE", "KIND_RECOVERY", "KIND_COG"]
@@ -90,14 +91,21 @@ static func tools() -> Array:
 	return out
 
 
-# The goods the parks' posts hold.
+# What the parks' post guards wear to be taken; a row that asks for the missing half may hold either half of a pair.
 static func posted_parts() -> Array:
 	var out: Array = []
 	for park: Dictionary in ParkDefs.PARKS:
 		for row in PartGuard.rows_in(park):
-			var part := String(row.get("part", ""))
-			if part != "" and not out.has(part):
-				out.append(part)
+			var wears := String(row.get("wears", ""))
+			var held: Array = []
+			if wears == Hunts.MISSING_HALF:
+				for pair_id in Hunts.ROWS:
+					held.append_array(Hunts.halves(pair_id))
+			elif wears != "":
+				held.append(wears)
+			for part in held:
+				if not out.has(part):
+					out.append(part)
 	return out
 
 

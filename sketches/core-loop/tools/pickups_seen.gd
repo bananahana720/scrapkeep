@@ -80,8 +80,9 @@ func _look_at(at: Vector3) -> Rect2i:
 # Words and prompts would count as the thing though the thing itself were not drawn.
 func _hush(node: Node) -> void:
 	for child in node.find_children("*", "", true, false):
+		# A prompt is drawn over the picture and does not go away with its owner.
 		if child is Label3D or child.name == &"Prompt":
-			(child as Node3D).visible = false
+			child.set("visible", false)
 
 
 # `node` is what draws the thing and `take` removes it from the picture; `at` is where to look.
@@ -154,7 +155,10 @@ func _weigh_batch(label: String, want: int) -> void:
 	var take := func() -> void:
 		field.keep_clear(Vector2(at.x, at.z), 0.05)
 		field.flush_multimeshes()
-	await _weigh(label, _batches(field)[want], take, at)
+	var batch: MultiMeshInstance3D = _batches(field)[want]
+	if _plant:
+		print("PLANTED %s: the middle of its batch is %.0f m from the place" % [label, batch.get_aabb().get_center().distance_to(at)])
+	await _weigh(label, batch, take, at)
 
 
 func _newest(parent: Node, before: Array) -> Node3D:
