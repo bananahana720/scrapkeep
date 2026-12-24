@@ -115,12 +115,15 @@ func _loose_things() -> void:
 	if "--plant-loose" not in OS.get_cmdline_user_args():
 		batch.add_to_group(Scatter.ON_GROUND)
 	w.add_child(batch)
+	# The lid has already started down once here, and found nothing.
+	roof.erase("loose")
 	for drop: float in [DEPTH_M, 0.0]:
 		EventGround.lower_roof(roof, drop)
 		var now: PackedFloat32Array = batch.get_meta("instance_buffer")
 		t.near("loose on the lid, lid down %.1f m" % drop, buffer[7] - now[7], drop, 0.001)
 		t.near("loose beside the hole, lid down %.1f m" % drop, buffer[19] - now[19], 0.0, 0.001)
 	batch.free()
+	roof.erase("loose")
 
 
 func _ground(at: Vector2) -> float:
