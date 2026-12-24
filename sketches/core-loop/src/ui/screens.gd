@@ -796,6 +796,9 @@ func _on_flow_changed(state: String) -> void:
 				var reduced_summary: bool = game.reduced_motion_on() if game.has_method("reduced_motion_on") else (game.camera != null and game.camera.reduced_motion)
 				_seal.pin(_comic_row, carry and not UiTokens.reduced_motion and not reduced_summary)
 			var memo := ""
+			var done := "" if game.flow.run_won else Worlds.done_before(game.ctx.stages.world_of(game.run.stage))
+			if done != "":
+				body += "\n" + done
 			if not game.flow.run_won and game.flow.death_cause != "":
 				body += "\n" + game.flow.death_cause
 				if game.flow.death_tip != "":

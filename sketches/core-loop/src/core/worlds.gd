@@ -34,7 +34,7 @@ const BOSSES := {
 	"mind": {"name": "The Mind", "title": "THE MIND QUIETED", "script": "res://src/boss/mind.gd", "big_hit": 1.6, "kind": "mind", "music": "mind",
 		"built": true, "card_icon": "obj_warden", "card_event_tint": false,
 		"bar": {"closed": true}, "obj_closed": "Break the Mind's guard", "obj_open": "Smash the Mind's core",
-		"victory": "The Mind is quiet.", "stamp": "HIRED", "quiet_hits": true, "finale_lift_semitones": 2, "quiet_phase": 4,
+		"victory": "The Mind is quiet.", "stays": true, "stamp": "HIRED", "quiet_hits": true, "finale_lift_semitones": 2, "quiet_phase": 4,
 		"epitaph": "Quarter past nothing by the big clock, second pot on."},
 }
 
@@ -146,6 +146,15 @@ static func row(world: int) -> Dictionary:
 # An "ending_log" that is there and empty: no pictures and no lines after its fight.
 static func ends_untold(world: int) -> bool:
 	return row(world).get("ending_log") == []
+
+
+# What a run that ends in a later world has done for good, "" for none: the line of the boss with "stays".
+static func done_before(world: int) -> String:
+	for earlier in range(world - 1, 0, -1):
+		var boss := boss_of(earlier)
+		if boss.get("stays", false):
+			return String(boss.get("victory", ""))
+	return ""
 
 
 static func is_final(world: int) -> bool:
