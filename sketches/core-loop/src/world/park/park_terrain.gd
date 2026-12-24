@@ -86,6 +86,8 @@ enum Phase { IDLE, LOADING, BUILDING, ATTACHING, READY }
 
 var map_id := ""
 var baked := false
+# The heights for the shaders.
+var heights_picture: Texture2D
 var heights := PackedFloat32Array()
 var berm_rows: Dictionary = PylonBite.BERM_ROWS
 var bite_masked := 0
@@ -546,13 +548,13 @@ static func _override_shader(material: Object, banks: ShaderInclude, keep_enable
 	# A concave bank can rise between a legal lens position and the pod,
 	# especially when looking up from below. Cut only rays through the
 	# sphere, only before the closest approach. Keep its floor and shadow.
-	code = code.insert(code.find("void vertex()"), "global uniform vec4 horde_sight_ball;\nuniform sampler2D cliff_mask : filter_linear_mipmap, repeat_disable, hint_default_black;\n")
+	code = code.insert(code.find("void vertex()"), "global uniform vec4 horde_sight_ball;\nglobal uniform float chase_pass;\n#include \"res://assets/shaders/rib_window.gdshaderinc\"\nuniform sampler2D cliff_mask : filter_linear_mipmap, repeat_disable, hint_default_black;\n")
 	var fragment := code.find("{", code.find("void fragment()"))
 	code = code.insert(fragment + 1, """
 	// Steep rock is drawn by cliff_skin.gd, see CliffShape.Ground.mask().
 	vec2 on_mask = (v_vertex.xz + 801.0) / 1602.0;
 	if (textureLod(cliff_mask, on_mask, 0.0).r * 255.0 > 220.0) { discard; }
-
+	float lies = abs(dot(normalize(cross(dFdx(VERTEX), dFdy(VERTEX))), VIEW_MATRIX[1].xyz));
 	if (!IN_SHADOW_PASS && horde_sight_ball.w > 0.0) {
 		vec3 ray_to_bank = v_vertex - CAMERA_POSITION_WORLD;
 		vec3 ray_to_ball = horde_sight_ball.xyz - CAMERA_POSITION_WORLD;
@@ -561,6 +563,10 @@ static func _override_shader(material: Object, banks: ShaderInclude, keep_enable
 			vec3 area = cross(ray_to_bank, ray_to_ball);
 			if (dot(area, area) < bank_dist_sq * horde_sight_ball.w * horde_sight_ball.w) { discard; }
 		}
+		// A lens on its way through the ground: what lies before the ball is gone before the lens gets there.
+		float bank_share = dot(ray_to_bank, ray_to_ball) / max(dot(ray_to_ball, ray_to_ball), 0.01);
+		if (chase_pass * (1.0 - smoothstep(0.75, 0.9, bank_share)) > fract(52.982 * fract(dot(FRAGCOORD.xy, vec2(0.06711, 0.00584))))) { discard; }
+		if (lies < 0.7 && rib_open(VERTEX, VIEW_MATRIX, PROJECTION_MATRIX, SCREEN_UV, FRAGCOORD.xy)) { discard; }
 	}
 """)
 	# A park whose wall a model draws names on the first line the include that draws its floor back behind it.
@@ -650,7 +656,7 @@ func start(id: String, map: RefCounted, threaded: bool, render: Node3D = null) -
 		hang_rock(id, threaded)
 		var stones := Rubble.new()
 		add_child(stones)
-		stones.start(id, threaded)
+		stones.start(id, threaded, map != null and "park" in map and Rubble.has_stands(map.park))
 	_regions.resize(REGION_COUNT)
 	_collision_tiles.resize(COLLISION_PIECES)
 	_build = _make_build_state()
@@ -688,8 +694,9 @@ func _adopt_load(state: BuildState) -> void:
 		terrain3d.visibility_changed.connect(_show_surface)
 		_show_surface()
 	heights = state.heights
+	heights_picture = ImageTexture.create_from_image(Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_RF, heights.to_byte_array()))
 	if _skin != null:
-		_skin.set_solid(heights)
+		_skin.set_solid(heights_picture)
 	holes = state.holes
 	under = state.under
 	bite_masked = state.bite_masked
