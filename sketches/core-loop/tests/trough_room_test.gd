@@ -12,6 +12,7 @@ const EVERY_M := 2.0
 const OFF_WALL_M := 2.0
 const NEAR_M := 0.5
 const EDGE_NEAR_M := 0.15
+const OFF_END_M := 0.5
 
 var t := preload("res://tests/support/t.gd").new("trough_room_test")
 
@@ -63,7 +64,11 @@ func _under_the_edge(trough: Trough) -> void:
 			var aside := (ring[k] - middle).dot(line.side(d))
 			var flat_half := trough.half_width(d) - trough.radius
 			var inward := (middle + line.side(d) * clampf(aside, -flat_half, flat_half) + Vector3.UP * trough.radius - ring[k]).normalized()
-			var in_wood := ring[k] - inward * Trough.THICK_M * 0.5
+			# Where a wall ends the wood is asked half a metre below its end: on the face itself no answer is the right one.
+			var j := k
+			while j != Trough.PROFILE / 2 and ring[j].is_equal_approx(ring[k]) and (ring[k].is_equal_approx(ring[0]) or ring[k].is_equal_approx(ring[-1])):
+				j += signi(Trough.PROFILE / 2 - k)
+			var in_wood := ring[k].move_toward(ring[j], OFF_END_M) - inward * Trough.THICK_M * 0.5
 			want["off the wall %d" % k] = [ring[k] + inward * 0.5, edge - ring[k].y - inward.y * 0.5]
 			want["in the wood %d" % k] = [in_wood, edge - in_wood.y]
 			want["behind the wood %d" % k] = [ring[k] - inward * (Trough.THICK_M + 0.5), 0.0]
