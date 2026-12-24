@@ -1,3 +1,4 @@
+# PLANT --plant-stays-on -> [6 a lunge that can only miss]
 extends SceneTree
 
 # A warning has to say where the hit comes from and which way is clear. The dodge watch records
@@ -80,6 +81,7 @@ func _run() -> void:
 	_directions(ball)
 	_geometry(ball)
 	_held()
+	_called_off(ball)
 	quit(_t.verdict())
 
 
@@ -163,3 +165,18 @@ func _held() -> void:
 	_t.check("5 held body run: the live lane keeps the escape up", float(e.get("run", -1.0)) == 1.0, str(e))
 	_t.check("5 and it carries the lane's start as the source", e.has("source") and e["source"].is_equal_approx(lane.center), str(e.get("source")))
 	lane.free()
+
+
+# A chaser calls its mark off when the ball has sped up: no wedge and no way out point at a blow that cannot come,
+# neither in the warning nor in the lunge.
+func _called_off(ball: Vector3) -> void:
+	for progress in [0.5, 1.0]:
+		var lane: Node3D = Telegraph.lane(_world, _ground, Threat.Type.LANE, Vector3(-6.0, 0.0, -8.0), ball - Vector3(-6.0, 0.0, -8.0), Chaser.LUNGE_LENGTH, Chaser.LUNGE_WIDTH)
+		lane.run_body(0.0, 2.0)
+		lane.set_progress(progress)
+		_t.check("6 before that it warns, progress %.1f" % progress, not _escape_for(lane, ball).is_empty())
+		if not T.plant_active("--plant-stays-on"):
+			lane.call_off()
+		var e := _escape_for(lane, ball)
+		_t.check("6 a lunge that can only miss: no wedge, no way out, progress %.1f" % progress, e.is_empty(), str(e))
+		lane.free()

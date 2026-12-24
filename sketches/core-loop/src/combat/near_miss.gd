@@ -119,6 +119,7 @@ func step(delta: float) -> void:
 		var inside: bool = node.contains(at)
 		if w.entered_at == INF and not inside and not w.is_wave:
 			continue
+		var warns: bool = not (node.has_method("called_off") and node.called_off())
 		var d := {}
 		if not w.done:
 			if w.resolved < 0.0:
@@ -128,7 +129,7 @@ func step(delta: float) -> void:
 				elif inside or _ahead_of_front(node, at, d):
 					if w.entered_at == INF:
 						w.entered_at = _clock
-					if not bool(d.get("air", false)):
+					if warns and not bool(d.get("air", false)):
 						var ran := _run_of(node, at, d)
 						if ran >= _standing:
 							_standing = ran
@@ -140,7 +141,7 @@ func step(delta: float) -> void:
 				_fire(w, at)
 			elif _clock - w.resolved > grace:
 				w.done = true
-		if inside and w.has_run_body:
+		if inside and w.has_run_body and warns:
 			if d.is_empty():
 				d = node.descriptor()
 			if d.has("body_m") and bool(d.get("live", false)) and not _body_arrived(at, d):

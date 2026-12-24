@@ -58,6 +58,7 @@ var _body_reach := -1.0
 var _driven := false
 var _lamplit := false
 var _dark := false
+var _called_off := false
 var _fine_lines := false
 var _ground_strike := false
 var _crowd_warning := false
@@ -418,12 +419,18 @@ func put_out() -> void:
 	_shine()
 
 
-# The blow will miss for certain: nothing of its mark is left to see, and nothing flares up when it lands.
+# The blow will miss for certain: nothing of its mark is left to see, nothing flares up when it lands, and nobody is
+# shown a way out of it.
 func call_off() -> void:
+	_called_off = true
 	visible = false
 	lands_on_live = false
 	if is_instance_valid(_flare):
 		_flare.queue_free()
+
+
+func called_off() -> bool:
+	return _called_off
 
 
 # Whether anything of the mark is to be seen.
