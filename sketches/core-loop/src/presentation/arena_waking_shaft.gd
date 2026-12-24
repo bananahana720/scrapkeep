@@ -87,7 +87,7 @@ static func _hoists() -> ArrayMesh:
 		PropMeshes.bevel_box(st, Vector3(0, 50, 35), Vector3(1.4, 1.6, 38), 0.12, 0.5, frame)
 		st.set_color(Color("996135"))
 		PropMeshes.bevel_box(st, Vector3(0, 50, 16.5), Vector3(6.65, 2.2, 1.2), 0.12, 0.5, frame)
-	# Twin cables and a hanging brake wheel, silhouetted inside the vent lights.
+	# Twin cables and a hanging brake wheel, a shade darker than the rock behind them.
 	for i in BAYS:
 		if i % 3 == 0:
 			continue
@@ -98,13 +98,13 @@ static func _hoists() -> ArrayMesh:
 		var length := 38.0 - y
 		var radius := 0.85 + 0.54 * seed
 		var wheel := block * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO)
-		st.set_color(Color("162127"))
+		st.set_color(Color("35434a"))
 		for sign_ in [-1.0, 1.0]:
 			var line := Vector3(sign_ * radius, length * 0.5, 0)
 			PropMeshes.bevel_box(st, line, Vector3(0.16, length, 0.16), 0.0, 1.0, block)
 		PropMeshes.bevel_cyl(st, Vector3.ZERO, radius, radius, 0.9, 12, 0.08, 1.0, wheel)
 		PropMeshes.bevel_box(st, Vector3(0, -1.25, 0), Vector3(1.24, 2.3, 0.7), 0.07, 1.0, block)
-		st.set_color(Color("3f4b4b"))
+		st.set_color(Color("4e5b5c"))
 		PropMeshes.bevel_cyl(st, Vector3.DOWN * 0.48, radius * 0.67, radius * 0.67, 0.28, 12, 0.04, 1.0, wheel)
 		PropMeshes.bevel_box(st, Vector3(0, 0.67, 0), Vector3(2.6 * radius, 0.28, 0.64), 0.04, 1.0, block)
 		st.set_color(Color("a77141"))
@@ -137,7 +137,7 @@ static func _vents() -> ArrayMesh:
 		for uv in QUAD:
 			st.set_uv(uv)
 			st.set_uv2(Vector2(i / 8.0, -1.0))
-			st.add_vertex(radial * Vector3((uv.x - 0.5) * 14.0, 50.0 - uv.y * 44.0, 16.5 + 12.0 * uv.y))
+			st.add_vertex(radial * Vector3((uv.x - 0.5) * 8.0, 50.0 - uv.y * 44.0, 16.5 + 12.0 * uv.y))
 	# The flecks share this draw. Their motion uses the fight clock, including freezes.
 	for i in DUST:
 		var seed := fposmod(i * 0.618034, 1.0)

@@ -1,7 +1,7 @@
 extends SceneTree
 
 # In a park with a net the land under it is never ground to look at: there is cloud. So nothing stands down there.
-#   - no plant, no litter, no bullwheel;
+#   - no plant, no litter, no bullwheel, and on the decks no bullwheel where a ball and its camera ride a cable;
 #   - a tower that hangs its rope there stands on legs that end under the cloud's lowest top (far_cloud.gdshaderinc);
 #   - a rope's machine stands on a deck or not at all;
 #   - no butte grows up through the net from the baked land around the square;
@@ -69,10 +69,16 @@ func _park(terrain, stage: int, map, stands: Array) -> void:
 	var scenery := Scenery.build_park(stood, map, null, ground)
 	var wheels := scenery.find_child("HdBullwheels", true, false)
 	var lowest := INF
+	var in_way := []
+	var wood := 0
 	for wheel: Node in wheels.get_children() if wheels != null else []:
 		for box: AABB in _boxes(wheel):
 			lowest = minf(lowest, box.position.y)
+			wood += 1
+			in_way.append_array(_cables_through(map, box))
 	_t.check("%s: no bullwheel under the net" % map.title, lowest > net - 1.0, "lowest %.1f m" % lowest)
+	_t.check("%s: a big wheel stands by its cables" % map.title, wood > 0)
+	_t.eq("%s: no wheel where a ball and its camera ride a cable" % map.title, in_way, [])
 	for pair: Array in [["TramTowers", "TramTrestles"], ["GroundingRods", "RodTrestles"]]:
 		var tops := scenery.find_child(pair[0], true, false)
 		if tops == null:
@@ -104,6 +110,19 @@ func _park(terrain, stage: int, map, stands: Array) -> void:
 	for y in land:
 		high = maxf(high, y)
 	_t.check("%s: no butte around the square" % map.title, high < net, "highest %.1f m" % high)
+
+
+# The cables whose way, run-up and flight off the end included, comes within a metre of the box, seen from above.
+func _cables_through(map, box: AABB) -> Array:
+	var out := []
+	for row: Dictionary in map.park["contraption_rows"]:
+		if row["kind"] == "cable":
+			var from := Vector3(row["from"][0], box.get_center().y, row["from"][2])
+			var to := Vector3(row["to"][0], box.get_center().y, row["to"][2])
+			var way := (to - from).normalized() * 40.0
+			if box.grow(1.0).intersects_segment(from - way, to + way):
+				out.append(row["id"])
+	return out
 
 
 func _boxes(view: MultiMeshInstance3D) -> Array:

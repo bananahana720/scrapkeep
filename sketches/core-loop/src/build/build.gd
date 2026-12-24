@@ -13,9 +13,12 @@ const ElementField := preload("res://src/build/element_field.gd")
 const FieldRig := preload("res://src/build/field_rig.gd")
 const Elements := preload("res://src/build/elements.gd")
 const Accretion := preload("res://src/build/accretion.gd")
+const PairSeat := preload("res://src/build/pair_seat.gd")
+const RamWave := preload("res://src/build/ram_wave.gd")
 const Parts := preload("res://src/build/parts.gd")
 const HotwireRules := preload("res://src/build/hotwire_rules.gd")
 const Synergies := preload("res://src/build/synergies.gd")
+const Hunts := preload("res://src/build/hunts.gd")
 const StatCache := preload("res://src/build/stat_cache.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Triggers := preload("res://src/build/triggers.gd")
@@ -89,6 +92,8 @@ var racks
 var field
 var field_rig := FieldRig.new()
 var accretion
+var pair_seat: PairSeat
+var waves: RamWave
 var panel_shell
 var dropper = Panels.Dropper.new()
 var panel_rng := RandomNumberGenerator.new()
@@ -176,6 +181,8 @@ var _tesla_clock := 0.0
 var _pinwheel_clock := 0.0
 var _pinwheel_cut := {}
 const WRECK_TARGETS := 4
+const BIG_WRECK_RADIUS := 11.0
+const BIG_WRECK_TARGETS := 12
 const GLACIER_TARGETS := 4
 const ARC_TARGETS := 6
 const HORDE_BUS_ROOT_BUDGET := 12
@@ -229,8 +236,9 @@ func setup(ctx_ref) -> void:
 	called_shot.setup(ctx)
 	gates.mark_for = offer_mark
 	gates.active_row = _active_row
-	gates.playing = func() -> bool: return (ctx.flow == null or ctx.flow.in_play()) and not (ctx.screen_busy != null and ctx.screen_busy.signs_wait())
+	gates.playing = func() -> bool: return (ctx.flow == null or ctx.flow.in_play()) and not (ctx.screen_busy != null and ctx.screen_busy.trophy_up())
 	gates.chosen.connect(_on_gate_chosen)
+	gates.unbarred.connect(_on_gate_unbarred)
 	field = ElementField.new()
 	field.name = "ElementField"
 	ctx.root.add_child(field)
@@ -244,6 +252,12 @@ func setup(ctx_ref) -> void:
 	accretion = Accretion.new()
 	ctx.player.roll_node().add_child(accretion)
 	accretion.setup()
+	pair_seat = PairSeat.new()
+	ctx.player.pod_mount().add_child(pair_seat)
+	pair_seat.closed.connect(_on_pair_closed)
+	waves = RamWave.new()
+	ctx.root.add_child(waves)
+	waves.setup(ctx.terrain)
 	panel_shell = PanelShell.new()
 	ctx.player.roll_node().add_child(panel_shell)
 	panel_shell.warm_views()
@@ -485,8 +499,8 @@ func preview_change(remove_id: String, add_id: String, active_id := "") -> Dicti
 	var after := MakerBonuses.project_counts(projected, next_active)
 	var old_sets := MakerSets.live_bonuses(before)
 	var new_sets := MakerSets.live_bonuses(after)
-	var old_tricks := Synergies.active(Parts.maker_counts(held))
-	var new_tricks := Synergies.active(Parts.maker_counts(projected))
+	var old_tricks := Synergies.active(Parts.maker_counts(held), held)
+	var new_tricks := Synergies.active(Parts.maker_counts(projected), projected)
 	return {
 		"before": before, "after": after, "active_before": active_id, "active_after": next_active,
 		"gained": new_sets.filter(func(id): return id not in old_sets),
@@ -1106,8 +1120,16 @@ func _redraw(immediate := false) -> void:
 	_show_shell()
 
 
+# How far the parts and armour on the ball stand out from its middle, in metres.
+func shell_reach() -> float:
+	return maxf(accretion.reach(), PanelShell.extent(ctx.run.panels.size()))
+
+
 func _show_shell() -> void:
-	accretion.show_build(ctx.run.mass, ctx.run.parts, sheet.synergies, ctx.run.heft_class())
+	pair_seat.show_parts(ctx.run.parts)
+	if not pair_seat.locking():
+		pair_seat.charge(_big_hit_waits(pair_seat.pair_shown()))
+	accretion.show_build(ctx.run.mass, PairSeat.rest(ctx.run.parts), sheet.synergies, ctx.run.heft_class())
 	panel_shell.show_panels(ctx.run.panels, ctx.run.run_seed)
 
 
@@ -1148,7 +1170,21 @@ func _on_synergy_live(synergy_id: String) -> void:
 	if _armed.has(synergy_id):
 		return
 	_armed[synergy_id] = true
-	ctx.events.cause_armed.emit(synergy_id)
+	# A hunted pair wakes with its lock, which has a look and a sound of its own.
+	if not Hunts.has(synergy_id):
+		ctx.events.cause_armed.emit(synergy_id)
+
+
+# Where on the ball a part that flies in arrives.
+func arrival_point(part_id: String) -> Vector3:
+	return pair_seat.global_position if Hunts.pair_of(part_id) != "" else ctx.player.shown_position()
+
+
+# The look of a pair's trick without its damage, for a guard that wears half of it.
+func show_trick(synergy_id: String, at: Vector3) -> void:
+	match synergy_id:
+		"wrecking_ball":
+			waves.start(at, WRECK_RADIUS)
 
 
 func fire_synergy(synergy_id: String, body: Node3D, at: Vector3) -> void:
@@ -1208,11 +1244,12 @@ func set_element(trick_id: String) -> String:
 
 func _on_part_gained(part_id: String, source: String) -> void:
 	recompute()
+	_follow_hunt(part_id)
 	for trick_id in _sets_fresh.duplicate():
 		var row: Dictionary = Synergies.row(trick_id)
 		if not row.is_empty():
 			set_completed.emit(trick_id, row["name"], row["text"], row["color"])
-	_grant_evolutions()
+	grant_evolutions()
 	var d: Resource = Parts.def(part_id)
 	if d != null and d.effect.get("do", "") == "ballast":
 		ctx.run.add_scrap(int(d.effect.get("mass", 0)), ctx.player.ball_position())
@@ -1283,6 +1320,7 @@ func _on_scrap_collected(amount: int, _at: Vector3, _total: int) -> void:
 
 func _on_run_started(_class_id_value: String) -> void:
 	_hit_count = 0
+	waves.clear()
 	_weld_scrap = 0
 	_director_cached = null
 	_redraw_defer = false
@@ -1376,6 +1414,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	racks.stand_as_left(_kept(RACKS))
 	_loot_as_left(_kept(LOOT))
 	recompute(true)
+	grant_evolutions(true)
 
 
 func _kept(id: String, fallback: Variant = null) -> Variant:
@@ -1558,14 +1597,19 @@ func job_paid(at: Vector3) -> void:
 		scrap.drop_panel(at, Panels.draw(panel_rng, _class_id()))
 
 
-func overtime_paid(at: Vector3, rings: int, finds: Array = []) -> void:
+# In hand, the panel goes straight to the pilot instead of on the ground.
+func overtime_paid(at: Vector3, rings: int, finds: Array = [], in_hand := false) -> void:
 	if scrapless() or rings <= 0:
 		return
 	_overtimes_paid += 1
 	var stage: int = ctx.flow.stage()
 	var rng := _offer_rng("overtime_%d" % _overtimes_paid)
 	var tree = ctx.player.tree if ctx.player != null else null
-	scrap.drop_panel(at, Panels.draw(rng, _class_id()))
+	var panel := Panels.draw(rng, _class_id())
+	if in_hand:
+		grant_panel(panel)
+	else:
+		scrap.drop_panel(at, panel)
 	var rares := (1 if rings >= 2 else 0) + (1 if rings >= 3 else 0)
 	for i in rares:
 		var is_top := rings >= 3 and i == rares - 1
@@ -1752,7 +1796,7 @@ func _on_flow_changed(state: String) -> void:
 	if active != "":
 		picks.append(active)
 	var offers: Array = gates.open(picks, ctx.player.ball_position(), _heading(), ctx.run.parts)
-	# Arm the crossings immediately, even for a very fast last hit.
+	# Shown at once unless the exit ride still hides them; each gate takes only once it has been seen.
 	gates.visible = ctx.flow.presenting_gates()
 	if gates.visible:
 		_hang_dear_piece(offers, stage)
@@ -1788,6 +1832,10 @@ func _offer_rng(source: String) -> RandomNumberGenerator:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([ctx.rng.seed, ctx.flow.run_key(), ctx.flow.stage(), source])
 	return rng
+
+
+func _on_gate_unbarred(_index: int, at: Vector3) -> void:
+	ctx.events.world_fact.emit("gate_unbarred", at)
 
 
 func _on_gate_chosen(part_id: String) -> void:
@@ -2070,8 +2118,7 @@ func _physics_process(delta: float) -> void:
 			_hang_dear_piece(gates.offers, ctx.flow.stage())
 			ctx.events.reward_offered.emit(gates.offers)
 		gates.beside = racks.dear_on_sale() if gates.visible else {}
-		if gates.step(ball, _heading()):
-			ctx.events.reward_offered.emit(gates.offers)
+		gates.step(ball)
 	_step_elements(ball, delta)
 	_step_synergies(ball, delta)
 	field.step(delta)
@@ -2189,8 +2236,44 @@ func _frost_ring(at: Vector3) -> void:
 		field.apply("frost", at + Vector3(cos(angle), 0.0, sin(angle)) * REFREEZE_RING, "slam")
 
 
-func _grant_evolutions() -> void:
+func _follow_hunt(part_id: String) -> void:
+	var pair_id := Hunts.pair_of(part_id)
+	if pair_id == "" or ctx.run.part_count(part_id) != 1:
+		return
+	if Hunts.closes(part_id, ctx.run.parts):
+		var seen: bool = pair_seat.take_in(part_id, ctx.run.parts)
+		ctx.events.hunt_locked.emit(pair_id)
+		if not seen:
+			ctx.events.hunt_closed.emit(pair_id)
+		return
+	pair_seat.show_parts(ctx.run.parts)
+	ctx.events.hunt_opened.emit(pair_id)
+
+
+func _on_pair_closed(pair_id: String) -> void:
+	pair_seat.charge(_big_hit_waits(pair_id))
+	ctx.events.hunt_closed.emit(pair_id)
+
+
+# A hunted pair hits oversized once in a run, however often it closes.
+func _big_hit_waits(pair_id: String) -> bool:
+	return Hunts.closed(pair_id, ctx.run.parts) and not pair_id in ctx.run.hunts_hit
+
+
+func _take_big_hit(pair_id: String) -> bool:
+	if not _big_hit_waits(pair_id):
+		return false
+	ctx.run.hunts_hit.append(pair_id)
+	if pair_seat.pair_shown() == pair_id:
+		pair_seat.charge(false)
+	return true
+
+
+# A hunted pair keeps its lock to itself: what it grows into arrives with the next park.
+func grant_evolutions(park_start := false) -> void:
 	for part_id in Synergies.evolutions_ready(ctx.run.parts):
+		if not park_start and Hunts.has(Synergies.evolution_of(part_id)):
+			continue
 		ctx.events.evolution_fired.emit(part_id)
 		ctx.run.add_part(part_id, "evolution")
 
@@ -2247,10 +2330,12 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 		var ram_budget := mini(HORDE_RAM_BUDGET, _rams.size()) if horde else _rams.size()
 		for _ri in ram_budget:
 			var at: Vector3 = _rams.pop_front()
-			field.flash_ring(at, WRECK_RADIUS, Palette.AMBER)
+			var big := _take_big_hit("wrecking_ball")
+			var reach := BIG_WRECK_RADIUS if big else WRECK_RADIUS
+			waves.start(at, reach)
 			var wrecked := false
 			var hits := 0
-			for enemy in enemies_near(at, WRECK_RADIUS, WRECK_TARGETS):
+			for enemy in enemies_near(at, reach, BIG_WRECK_TARGETS if big else WRECK_TARGETS):
 				if enemy.global_position.distance_squared_to(at) > 0.25:
 					wrecked = true
 					if horde and (hits >= 1 or struck >= hit_cap or _horde_tick_load() >= HORDE_TICK_STRIKE_BUDGET):

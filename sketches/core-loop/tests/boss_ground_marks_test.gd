@@ -82,9 +82,7 @@ func _other_bosses() -> void:
 		for phase in range(1, 5):
 			var at := Vector3(32, 0, 0)
 			if boss is Waking:
-				for family in Waking.WakingAttacks.FAMILIES:
-					for desc in Waking.WakingAttacks.commit(family, 17, at, Vector3.RIGHT, Vector3.ZERO, phase, boss.PAD_RADIUS):
-						_audit(Waking.WakingAttacks.build(desc), boss.ground_height_at)
+				_sorter_marks(boss)
 			else:
 				for family in Mind.MindAttacks.FAMILIES:
 					for desc in Mind.MindAttacks.commit(family, 17, at, Vector3.ZERO, phase, boss.PAD_RADIUS):
@@ -99,6 +97,23 @@ func _other_bosses() -> void:
 					h.commit_annulus(preview.id, Threat.Type.INSTANT, preview.at, preview.band, 0, 1, 1)
 				_audit(h, boss.ground_height_at)
 		boss.free()
+
+
+# Every mark the sorter lays: the bite's and the slab's disc as far out as they are aimed,
+# the row of teeth from rail to rail, and one strip of the broom.
+func _sorter_marks(boss) -> void:
+	var floors := Waking.WakingFloors
+	for reach: float in [floors.BITE_REACH, floors.CLIMB_REACH]:
+		var disc := Hazard.new()
+		disc.commit_annulus("waking disc %s" % reach, Threat.Type.INSTANT, Vector3(28, 0, 0), Vector2(0, reach), 2.2, 1, 1)
+		_audit(disc, boss.ground_height_at)
+	var row := Hazard.new()
+	row.commit_lane("waking row", Threat.Type.INSTANT, Vector3.RIGHT * floors.LANE_FROM, Vector3.LEFT, 0, floors.LANE_FROM * 2.0, floors.LANE_HALF, 2.2, 1, 1)
+	_audit(row, boss.ground_height_at)
+	var strip := Hazard.new()
+	strip.fine_lines = true
+	strip.commit_sector("waking strip", Threat.Type.WAVE, Vector3.ZERO, Vector2(floors.BROOM_IN, floors.BROOM_OUT), 0, floors.ARC, 0.0, 1, 1)
+	_audit(strip, boss.ground_height_at)
 
 
 func _wardens() -> void:

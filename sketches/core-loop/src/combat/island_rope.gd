@@ -1,8 +1,9 @@
 extends MeshInstance3D
 
 # One of the ropes that hold the mountain: undyed hemp in three thick strands, with tarred bands. It parts in one place.
-# Then one end lashes aside and drops, and the other springs up and hangs from the mountain.
+# Then one end lashes aside and is wound in by its winch, and the other springs up and hangs from the mountain.
 
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Paint := preload("res://assets/shaders/island_rope.gdshader")
 const HEMP := "res://assets/textures/pbr/w1_mooring_rope_%s.png"
 const STEP := 2.0
@@ -10,13 +11,26 @@ const SIDES := 12
 const STRANDS := 3
 # The middle of the picture is free this soon after the cut.
 const PART_RATE := 9.0
-const DROP_AFTER := 0.35
-const DROP_S := 1.7
+const REEL_AFTER := 0.35
+const REEL_S := 1.7
 const RING_HZ := 0.85
 const RING_DIES := 0.8
 const SWAY_M := 9.0
+# A knock that does not part it runs up to the mountain in about a second. It is only drawn, and so small that the rope
+# is still where it looks.
+const SHIVER_M := 1.5
+const SHIVER_MPS := 95.0
+const SHIVER_S := 1.1
+# Over a winch the strands draw together and go down through the hole in its lid, which is 4.35 m to its rim. So high over
+# the foot are the lid, the place from where the rope is as thick as ever, and the one from where it runs straight.
+const LID_M := 4.6
+const FULL_M := 14.6
+const STRAIGHT_M := 20.0
+# So much of its thickness is left in the hole.
+const SLIM := 0.3
 
 var parted := false
+var shiver_m := SHIVER_M
 var _step := STEP
 var _paint := ShaderMaterial.new()
 var _length := 0.0
@@ -27,9 +41,13 @@ var _since := 0.0
 var _ringing := INF
 var _ring := Vector3.ZERO
 var _pluck := Vector3.ZERO
+var _shiver := Vector3.ZERO
+var _shivers := INF
+var _knocked_m := 0.0
 
 
-func build(foot: Vector3, head: Vector3) -> void:
+# `wound`: a winch stands at its foot.
+func build(foot: Vector3, head: Vector3, wound := false) -> void:
 	_foot = foot
 	_head = head
 	_length = foot.distance_to(head)
@@ -39,6 +57,7 @@ func build(foot: Vector3, head: Vector3) -> void:
 	_paint.set_shader_parameter("head", head)
 	_paint.set_shader_parameter("cut_m", _length * 2.0)
 	_paint.set_shader_parameter("aside", _side)
+	_paint.set_shader_parameter("neck", Vector4(LID_M, FULL_M, STRAIGHT_M, SLIM) if wound else Vector4.ZERO)
 	_paint.set_shader_parameter("hemp", load(HEMP % "albedo"))
 	_paint.set_shader_parameter("relief", load(HEMP % "normal"))
 	_paint.set_shader_parameter("grain", load(HEMP % "roughness"))
@@ -80,6 +99,21 @@ static func _strands(length: float, step: float) -> ArrayMesh:
 	return out
 
 
+# How much of its thickness a rope on a winch has so high over its foot. The shader's `thick` says the same.
+static func thickness(high: float) -> float:
+	return lerpf(SLIM, 1.0, pow(clampf(inverse_lerp(LID_M, FULL_M, high), 0.0, 1.0), 2.4))
+
+
+# How far beside its foot it is there, when the straight line goes `steep` metres aside for each metre up. The shader's
+# `line` says the same.
+static func beside(high: float, steep: float) -> float:
+	if high >= STRAIGHT_M:
+		return steep * high
+	var span := STRAIGHT_M - LID_M
+	var t := clampf((high - LID_M) / span, 0.0, 1.0)
+	return steep * ((3.0 - 2.0 * t) * t * t * STRAIGHT_M + (t - 1.0) * t * t * span)
+
+
 func bend(displacement: Vector3) -> void:
 	_pluck = displacement
 
@@ -88,6 +122,21 @@ func bend(displacement: Vector3) -> void:
 func jerk(displacement: Vector3) -> void:
 	_ring = displacement
 	_ringing = 0.0
+
+
+# Knocked at this height and not parted: a shiver runs up from there, to where it can be parted. Not for a player who
+# wants less motion.
+func shiver(at: Vector3, way: Vector3) -> void:
+	if MotionPrefs.reduced_motion:
+		return
+	_shiver = way * shiver_m
+	_shivers = 0.0
+	_knocked_m = clampf(inverse_lerp(_foot.y, _head.y, at.y), 0.0, 1.0) * _length
+
+
+# How far up the rope the shiver is, or -1.
+func shiver_at() -> float:
+	return _knocked_m + SHIVER_MPS * _shivers if _shivers < SHIVER_S else -1.0
 
 
 # Parts at this height. The lower end goes to the side the ball did not come through.
@@ -107,9 +156,13 @@ func advance(delta: float) -> void:
 		_ringing += delta
 		ring = _ring * sin(TAU * RING_HZ * _ringing) * exp(-RING_DIES * _ringing)
 	_paint.set_shader_parameter("pluck", _pluck + ring)
+	if _shivers < SHIVER_S:
+		_shivers += delta
+		var throw := _shiver * smoothstep(0.0, 0.08, _shivers) * (1.0 - smoothstep(0.5 * SHIVER_S, SHIVER_S, _shivers))
+		_paint.set_shader_parameter("shiver", Vector4(throw.x, throw.y, throw.z, maxf(0.0, _knocked_m + SHIVER_MPS * _shivers)))
 	if not parted:
 		return
 	_since += delta
 	_paint.set_shader_parameter("open", 1.0 - exp(-PART_RATE * _since))
-	_paint.set_shader_parameter("fall", smoothstep(DROP_AFTER, DROP_AFTER + DROP_S, _since))
+	_paint.set_shader_parameter("fall", smoothstep(REEL_AFTER, REEL_AFTER + REEL_S, _since))
 	_paint.set_shader_parameter("sway", _side * SWAY_M * sin(TAU * 0.3 * _since) * exp(-0.25 * _since))

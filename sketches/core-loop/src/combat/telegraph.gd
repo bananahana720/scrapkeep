@@ -113,8 +113,9 @@ static func wave(parent: Node, terrain_ref, at: Vector3, wave_radius: float, wav
 
 
 static func lane(parent: Node, terrain_ref, threat_type: int, from: Vector3, heading: Vector3, lane_length: float,
-		lane_width: float, reach := 3.5, rush_warn := 0.0) -> Node3D:
+		lane_width: float, reach := 3.5, rush_warn := 0.0, from_above := false) -> Node3D:
 	var node: Node3D = load("res://src/combat/telegraph.gd").new()
+	node.tall = from_above
 	node.type = threat_type
 	node.shape = Shape.LANE
 	node.terrain = terrain_ref
@@ -179,9 +180,8 @@ func contains(point: Vector3) -> bool:
 	if not _covers(point):
 		return false
 	if not aerial and not tall and terrain != null:
-		var height := func(at: Vector3) -> float: return ground_under(terrain, at)
-		_reach.lay(descriptor(), height)
-		if not _reach.reaches(point, height):
+		_reach.lay_for([center, dir, radius, length, width, half_angle], descriptor, _ground)
+		if not _reach.reaches(point, _ground):
 			return false
 	var ground: float = center.y if aerial else (ground_under(terrain, point) if terrain != null else center.y)
 	var above := point.y - ground
@@ -299,7 +299,7 @@ func land() -> void:
 		d["type"] = Threat.Type.PROJECTILE
 	var flash := Threat.flash(get_parent(), d, center.y, _painter.lift if floor else LIFT, _painter.ground if floor else Callable(), _painter.ground_many if floor else Callable())
 	if lit and flash != null:
-		GroundLight.strike(flash, zone, _ground if floor else Callable())
+		GroundLight.strike(flash, zone, _ground, _light)
 
 
 func run_body(along: float, reach: float) -> void:
@@ -442,6 +442,7 @@ func _build() -> void:
 	# the ground a runner has left, which one light to a mark cannot do.
 	if not aerial and not _crowd_warning and GroundLight.floor_light:
 		_light = GroundLight.new()
+		_light.share_floor(_reach)
 		add_child(_light)
 	if _crowd_warning:
 		_painter.paint_crowd(Threat.crowd_marks(d), half_angle)
