@@ -272,6 +272,9 @@ static func _ask_slow(unit: Node, tree: SceneTree, lead: float) -> bool:
 		unit.remove_from_group(WAITING)
 		_invalidate_head(tree, HEAD_META, unit)
 		LandingBook.reserve(unit as Node3D, lead)
+	# Whoever let its landing go by, whatever held it up, comes back in only where a place is free.
+	if LandingBook.passed(unit) and LandingBook.pending() >= _slow_cap(unit):
+		return false
 	if not LandingBook.due(unit, lead) or not _its_turn(unit) or not LandingBook.keeps_gap(unit as Node3D, lead):
 		return false
 	unit.add_to_group(ATTACKING)

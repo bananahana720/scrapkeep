@@ -202,6 +202,12 @@ static func due(unit: Object, lead: float, slot := MAIN) -> bool:
 	return not entry.is_empty() and now() >= float(entry.tick) - ticks(lead)
 
 
+# Whether the unit's booked landing has gone by, so that pending() has given its place to somebody else.
+static func passed(unit: Object, slot := MAIN) -> bool:
+	var entry := entry_of(unit, slot)
+	return not entry.is_empty() and now() >= float(entry.tick)
+
+
 # Whether an attack this slow to arrive has missed the unit's booking already.
 static func too_late(unit: Object, lead: float, slot := MAIN) -> bool:
 	var entry := entry_of(unit, slot)
