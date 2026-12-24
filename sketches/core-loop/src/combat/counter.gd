@@ -514,7 +514,7 @@ func _strode() -> void:
 
 func _move_hover(delta: float, climb: float) -> void:
 	if lod_tier == LodTier.NEAR:
-		move_and_slide()
+		_sweep()
 	else:
 		# Distant hulls have no collision mask. A sparse step can span several physics frames.
 		var motion := velocity * delta

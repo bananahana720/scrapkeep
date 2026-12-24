@@ -142,7 +142,7 @@ func _refresh_priority() -> void:
 # at most: together, at the end of its arm, they stay under SolidWatch.LIMIT_MPS.
 func _slide_body() -> void:
 	var before := global_position
-	super._slide_body()
+	move_and_slide()
 	global_position = before + (global_position - before).limit_length(SLIDE_TOP_MPS * get_physics_process_delta_time())
 
 

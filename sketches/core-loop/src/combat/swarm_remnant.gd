@@ -329,7 +329,7 @@ func _apply_hover(delta: float, horizontal: Vector3, ground: float) -> void:
 	if lod_tier != LodTier.NEAR:
 		global_position += velocity * delta
 	else:
-		move_and_slide()
+		_sweep()
 	_knock = _knock.move_toward(Vector3.ZERO, KNOCK_DECAY * delta)
 	if not is_proxy_rendered() and horizontal.length() > 0.5:
 		_turn_body(atan2(horizontal.x, horizontal.z), 1.0 / SLOT_GAIN)
