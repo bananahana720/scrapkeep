@@ -131,7 +131,8 @@ func _lands(hz: int, flight: float) -> void:
 		fell = fell or float(voice["db"]) < last - 0.01
 		last = voice["db"]
 		if _plant == "short" and _audio.clock - float(voice["started"]) > left * 0.3:
-			_audio.end_attack_warning({"handle": voice["handle"]})
+			for slot in _voices():
+				slot["player"].stop()
 		if voice in _audio.warning_voices():
 			off = maxf(off, absf(last - MixRows.countdown_db(SOUND, _audio.clock - float(voice["started"]), left)))
 			for slot in _voices():
