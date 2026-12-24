@@ -160,7 +160,7 @@ func _after_a_hurt() -> void:
 
 
 func _turned_down(sounds: Array) -> Array:
-	return _audio.cue_log.filter(func(c): return c[2] == "duck" and c[1] in sounds).map(func(c): return c[1])
+	return sounds.filter(func(sound): return _audio.cue_log.any(func(c): return c[2] == "duck" and c[1] == sound))
 
 
 # The real way from a stage's Warden to the end of its fight.
