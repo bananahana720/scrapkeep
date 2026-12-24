@@ -389,7 +389,8 @@ func advance_frozen_time(delta: float) -> void:
 
 
 func _step_encounter(delta: float) -> void:
-	if not _in_play() or target == null:
+	# A boss that leaves its arena takes the ground its Warden stands on away before the Warden is freed.
+	if is_queued_for_deletion() or not _in_play() or target == null:
 		return
 	_since_pulse += delta
 	_step_mounting(delta)

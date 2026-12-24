@@ -78,6 +78,7 @@ const TILT_RATE := 16.0
 
 static var enabled := true
 static var _stock := {}
+static var _made := 0
 
 var kind := ""
 var enemy: Node3D
@@ -133,6 +134,7 @@ var _struck_at := Vector3.ZERO
 
 
 static func reset_for_tests() -> void:
+	_made = 0
 	_stock.clear()
 	enabled = true
 
@@ -163,7 +165,8 @@ static func stand(kind_name: String, parent: Node3D, feet: float, yaw := 0.0) ->
 	body.skin = scene.find_child("Machine*", true, false) as MeshInstance3D
 	body.add_child(scene)
 	_dress(body.skin)
-	body.number = absi(hash(body.get_instance_id())) % 90 + 10
+	_made += 1
+	body.number = _made * 37 % 90 + 10
 	body.skin.set_instance_shader_parameter("inst_number", body.number)
 	body._head_bone = body.skeleton.find_bone(HEAD)
 	body._sprung_bone = body.skeleton.find_bone(String(row.table.get("sprung", "")))

@@ -51,6 +51,8 @@ static var _anchor := Vector3.ZERO
 static var _ball_at := Vector3.ZERO
 static var _exit_yaw := INF
 static var _loose := 0
+static var _numbers := {}
+static var _numbered := 0
 static var _big_fight := false
 
 
@@ -68,6 +70,8 @@ static func _reset() -> void:
 	_ball_at = Vector3.ZERO
 	_exit_yaw = INF
 	_loose = 0
+	_numbers = {}
+	_numbered = 0
 	_big_fight = false
 
 
@@ -147,7 +151,19 @@ static func watch(at: Vector3, speed: float, mounted_now: bool, stage: int, big_
 
 
 static func _key(unit: Object, slot: int) -> int:
-	return unit.get_instance_id() * 4 + slot
+	return _number(unit) * 4 + slot
+
+
+# Attackers are numbered in the order they first come up, so a tie falls the same way in every run.
+static func _number(unit: Object) -> int:
+	var id := unit.get_instance_id()
+	if not _numbers.has(id):
+		for old: int in _numbers.keys():
+			if not is_instance_id_valid(old):
+				_numbers.erase(old)
+		_numbered += 1
+		_numbers[id] = _numbered
+	return _numbers[id]
 
 
 static func entry_of(unit: Object, slot := MAIN) -> Dictionary:

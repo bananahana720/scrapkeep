@@ -118,6 +118,7 @@ func _process(delta: float) -> void:
 	var hits: Array = LandingBook.incoming().filter(func(h: Dictionary) -> bool: return h.left <= h.warn) if live else []
 	if not live:
 		_armed = false
+		_offscreen.clear()
 	elif not hits.is_empty():
 		_armed = true
 	_sound(hits)
