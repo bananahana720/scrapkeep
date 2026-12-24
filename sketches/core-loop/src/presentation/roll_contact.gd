@@ -152,7 +152,7 @@ func _finish_roll(roll: RollResponse) -> void:
 	mat.set_shader_parameter("sand", tone)
 	mat.set_shader_parameter("finish", _finish)
 	mat.set_shader_parameter("foamless", _on_lake)
-	mat.set_shader_parameter("glint", RollResponse.LAKE_GLINT if _on_lake else RollResponse.SEA_GLINT)
+	mat.set_shader_parameter("glint", roll.glint())
 	set_instance_shader_parameter("bounce", tone.srgb_to_linear())
 
 
