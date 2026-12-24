@@ -62,7 +62,7 @@ const CLIMB_REACH := 3.4
 # outside of the broom on the third. First after a time to read the floor and then this long, and again at this rhythm.
 const STRAY_READS := 3.0
 const STRAY_AFTER := 6.0
-const STRAY_AGAIN := 5.0
+const STRAY_AGAIN := 4.5
 # Only a real ride ends that count: this many metres up by its own rolling, or higher than a blow can throw it.
 const RIDE_UP := 1.0
 const THROWN_UP := 3.0

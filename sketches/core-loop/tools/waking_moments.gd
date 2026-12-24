@@ -1,7 +1,7 @@
 extends SceneTree
 
 # Moments of the Waking, drawn without a hand on the controls: ramp, field, machine, arrival,
-# ending, marks, open, win, rim, foot and leave. scripts/waking-moments.mjs starts it. Every picture is named on one line, with the
+# ending, marks, open, win, rim, foot, carriage and leave. scripts/waking-moments.mjs starts it. Every picture is named on one line, with the
 # numbers that belong to it.
 # Evidence limit: ball and view are placed, and the player cannot be hurt. It shows what a moment
 # looks like, not how often a player meets it.
@@ -28,7 +28,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var play := {"ramp": _ramp, "field": _field, "machine": _machine, "arrival": _arrival, "ending": _ending, "marks": _marks, "open": _open, "cracked": _cracked, "rings": _rings, "cost": _cost, "rim": _rim, "bank": _bank, "win": _win, "leave": _leave, "foot": _foot}
+	var play := {"ramp": _ramp, "field": _field, "machine": _machine, "arrival": _arrival, "ending": _ending, "marks": _marks, "open": _open, "cracked": _cracked, "rings": _rings, "cost": _cost, "rim": _rim, "bank": _bank, "win": _win, "leave": _leave, "foot": _foot, "carriage": _carriage}
 	if DisplayServer.get_name() == "headless" or out.is_empty() or not play.has(moment):
 		printerr("waking_moments: needs a drawn run, --out= and --moment=")
 		quit(2)
@@ -330,6 +330,24 @@ func _foot() -> void:
 		walls.mesh = turned
 		await _shoot("foot-%s-other-way" % view[0])
 		walls.mesh = plain
+
+
+# A ball at 20 m/s in the rim of the first floor while a carriage in the wall passes between it and the lens.
+func _carriage() -> void:
+	_again(1)
+	await _ticks(200)
+	var f := boss.floors
+	f.next_attack = f.age + 1000.0
+	f.age = 1.0
+	game.ctx.camera.snap(Vector3.BACK)
+	game.player.reset_to(_on_deck(Vector3.FORWARD * 25.0), Vector3.FORWARD * 20.0)
+	for i in 80:
+		await physics_frame
+		if i < 48 or i % 4 != 0:
+			continue
+		var shot := _picture()
+		var at: Vector3 = game.player.shown_position() - _on_deck(Vector3.ZERO)
+		_keep(shot, "carriage-%d" % i, "ball %.1f m out, %.1f m up, %.0f %% of it seen" % [Vector2(at.x, at.z).length(), at.y, _ball_share(shot) * 100.0])
 
 
 # The painted rings from the ball's own camera: whole and cracked, still and while it rolls past.
