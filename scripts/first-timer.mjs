@@ -1,7 +1,17 @@
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { userDataEnv } from "./godot-home.mjs";
 import { binary } from "./sketch-smoke.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -234,13 +244,18 @@ function probe(pilot, args) {
   ];
   if (args["scrap-at"] !== null) argv.push(`--scrap-at=${args["scrap-at"]}`);
   return new Promise((resolve, reject) => {
-    const child = spawn(binary, argv, { stdio: ["ignore", "pipe", "pipe"] });
+    const home = mkdtempSync(path.join(os.tmpdir(), "first-timer-"));
+    const child = spawn(binary, argv, {
+      env: { ...process.env, ...userDataEnv(home) },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
     let tail = "";
     const keep = (chunk) => (tail = (tail + chunk).slice(-4000));
     child.stdout.on("data", keep);
     child.stderr.on("data", keep);
     child.on("error", reject);
     child.on("close", (code) => {
+      rmSync(home, { recursive: true, force: true });
       if (code !== 0 || !existsSync(out))
         reject(new Error(`first-timer: ${pilot} probe exited ${code}\n${tail}`));
       else resolve(JSON.parse(readFileSync(out, "utf8")));

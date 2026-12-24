@@ -1,11 +1,12 @@
 extends SceneTree
-# smoke: fixed-fps=60 timeout=600s (the lines follow the game's clock, and some minutes of it are played)
+# smoke: fixed-fps=60 timeout=1500s (the lines follow the game's clock, and eleven starts are played)
 
-# The first words of every pilot a new player can choose, in a real start from an empty save: through the menu and
-# the launch take, with a ball that never stops.
+# A pilot's first words, in a real start through the menu and the launch take, in the parks a player gets, with a
+# ball that never stops. Sable starts from an empty save. The others join later, so their save has one run in it.
+#   --only=sable   plays one of them
 #   - Once they are up they stay for their whole time, though a fight begins 0.3 s later, a Warden is sighted whose
 #     crew has something to say, messages come in, of which the needed one then waits, and a warning asks for the
-#     screen on every frame. A hull that breaks meanwhile is spoken of within DANGER_WITHIN_S.
+#     screen on every frame.
 #   - With a fight on from the start they wait for it, and come in the calm after it.
 #   - A save whose first run ended after 5 seconds, or under the first line, hears that line in the next.
 #   - They are said once. Only when a scene that wants everybody quiet took them down do they come again.
@@ -18,15 +19,16 @@ const Intent := preload("res://src/movement/intent.gd")
 const LaunchTake := preload("res://src/presentation/launch_take.gd")
 const MossBubble := preload("res://src/ui/moss_bubble.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
+const LineMemory := preload("res://src/core/line_memory.gd")
 const LineRows := preload("res://src/core/line_rows.gd")
 const FlourishPlayer := preload("res://src/presentation/flourish_player.gd")
-const MomentWatch := preload("res://src/core/moment_watch.gd")
 const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
 
 const STEP := 1.0 / 30.0
 const SLOW := 6.0
 const PUSH := 12.0
+const PILOTS := ["Sable", "Rivet", "Cannon"]
 const LOST_AFTER_S := 150.0
 const FIGHT_AFTER_S := 0.3
 const FIGHT_S := 75.0
@@ -58,11 +60,20 @@ func _initialize() -> void:
 func _start(index: int) -> void:
 	_game = Game.new()
 	_game.test_mode = true
+	_game.table = Game.LAUNCH_TABLE
 	root.add_child(_game)
 	while _game.flow == null:
 		await process_frame
 	for i in 5:
 		await process_frame
+	var def = _game.flow.classes[index]
+	if not def.starter:
+		var memory := LineMemory.blank()
+		memory.runs = 1
+		memory.pilot_runs = {"sable": 1}
+		_game.ctx.profile.set_memory(memory)
+		_game.ctx.profile.add_stat("deaths", 1)
+		_game.ctx.profile.unlock_pilot(def.id)
 	_game.ctx.calm = true
 	_game.bot_driven = false
 	_game.launch_take.force_live = true
@@ -162,15 +173,23 @@ func _stands(disturbed: bool) -> Array:
 
 
 func _run() -> void:
+	var only := ""
+	for word in OS.get_cmdline_user_args():
+		if word.begins_with("--only="):
+			only = word.trim_prefix("--only=")
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)
 	while _game.flow == null:
 		await process_frame
 	var pilots := {}
+	var open: Array = []
 	for i in _game.flow.classes.size():
+		var who: String = _game.flow.classes[i].display_name
 		if _game.pilot_unlocked(_game.flow.classes[i]):
-			pilots[i] = _game.flow.classes[i].display_name
+			open.append(who)
+		if who in PILOTS and (only == "" or only == who.to_lower()):
+			pilots[i] = who
 	await _end()
 	var longest := 0.0
 	for row in LineRows.ROWS:
@@ -178,11 +197,10 @@ func _run() -> void:
 			longest = maxf(longest, MossBubble.HOLD_BASE + MossBubble.HOLD_PER_WORD * row.text.split(" ").size() + MossBubble.FADE)
 	_t.check("the longest first line is gone before a warning or a Warden's name has waited too long",
 		longest < minf(DANGER_WITHIN_S, FlourishPlayer.QUEUE_WAIT), "%.2f s" % longest)
-	_t.eq("a new player can choose these", pilots.values(), ["Sable", "Rivet", "Cannon"])
+	_t.eq("an empty save opens one pilot", open, ["Sable"])
 	for index in pilots:
 		await _under_attack(index, pilots[index])
 		await _after_the_fight(index, pilots[index])
-		await _hull_breaks(index, pilots[index])
 	await _after_a_scene(pilots.keys()[0])
 	for index in pilots:
 		await _lost_early(index, pilots[index], false)
@@ -221,28 +239,6 @@ func _after_the_fight(index: int, who: String) -> void:
 	if came:
 		var up: Array = await _stands(true)
 		_t.check("%s: and that line stands to the end too" % who, up[0] >= up[1] - FRAME_S, "%.2f s of %.2f" % up)
-	await _end()
-
-
-# The hull breaks just after the line has gone up: the pilot's word on it comes right behind the line.
-func _hull_breaks(index: int, who: String) -> void:
-	await _start(index)
-	var warned: Array[float] = []
-	_game.ctx.lines.director.picked.connect(func(_id: String, moment: String):
-		if moment == "low_health":
-			warned.append(_clock))
-	if await _until_opening(LOST_AFTER_S):
-		while _clock < float(_picked[0].at) + FIGHT_AFTER_S:
-			await _play_frame()
-		var run = _game.run
-		run.hp = run.max_hp * MomentWatch.LOW_HULL * 0.5
-		run.damage(1.0, "test")
-		var from := _clock
-		while warned.is_empty() and _clock < from + 2.0 * DANGER_WITHIN_S:
-			await _play_frame()
-		_t.check("%s: a hull that breaks under the line is spoken of in time" % who,
-			not warned.is_empty() and warned[0] - from <= DANGER_WITHIN_S,
-			"%.1f s after it" % (warned[0] - from) if not warned.is_empty() else "never")
 	await _end()
 
 

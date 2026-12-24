@@ -156,10 +156,11 @@ const LIGHT := {
 			"glow": Color("50361a"), "energy": 1.0},
 		"lamps": {"count": 6, "energy": 0.18, "range": 4.0, "attenuation": 1.4, "every": 0.25}},
 	# Under a rock roof the sun only comes in by the holes, so its shadow has to reach across the cave.
-	# What fills the rest is daylight thrown back by brown rock, never blue: the ground does not mirror the sky it cannot see.
-	"park_sinkhole": {"sky": "hdri", "ambient": Color("9a7c5e"), "energy": 1.30, "exposure": 1.12, "saturation": 1.08,
-		"sun_rotation": Vector3(-58.0, -15.0, 0.0), "sun_color": Color("ffedd0"), "sun_energy": 3.4, "shadow_reach": 420.0,
-		"fill": 0.19, "fill_color": Color("c8a880"), "horizon_fill": 0.19, "ground_fill": 0.16,
+	# What fills the rest is brown rock throwing light back, and a weak pale light that falls steeply from the openings, so the
+	# floor stands out from the walls and the lamps stay the warm thing. Never blue: the ground does not mirror a sky it cannot see.
+	"park_sinkhole": {"sky": "hdri", "ambient": Color("9a7c5e"), "energy": 1.15, "exposure": 1.12, "saturation": 1.15,
+		"sun_rotation": Vector3(-58.0, -15.0, 0.0), "sun_color": Color("f2f4f6"), "sun_energy": 3.4, "shadow_reach": 420.0,
+		"fill": 0.85, "fill_pitch": -80.0, "fill_color": Color("d0cfc8"), "horizon_fill": 0.0, "ground_fill": 0.16,
 		"fog_tint": Color("6b5d4e"), "fog_sky_affect": 0.10,
 		"bounce": {"adjustment_contrast": 1.02, "reflected_light_source": Environment.REFLECTION_SOURCE_DISABLED},
 		"lamps": {"count": 6, "energy": 8.0, "range": 38.0, "attenuation": 0.90, "every": 0.25,
@@ -246,7 +247,7 @@ const WORLD_FINDS := {
 	},
 	"islands_truss_seep": {
 		"world": 3, "map": "park_islands", "kind": "crack", "front": "iron_hatch", "housing": "w3_hollow_stone",
-		"spots": [{"site": "net_bowl_deck", "at": [0, 684], "face": [1, -0.2]}],
+		"spots": [{"site": "net_bowl_deck", "at": [-52, 674], "face": [1, -1]}],
 		"name": "Cloud Condensation Pocket",
 		"log": "Lookout note: net mist pools under the south lip of the bowl. Warm grease tin left beside the valve.",
 		"codex": {"id": "highdraft_truss_seep", "category": "world", "name": "Mist Pocket",
@@ -302,6 +303,9 @@ const PACKS_KILNS := [
 	{"id": "kilns_stokers", "kinds": ["chaser", "chaser", "lobber"]},
 	{"id": "kilns_rakers", "kinds": ["prop_crew", "chaser", "chaser"]},
 	{"id": "kilns_lamps", "kinds": ["lamp_swarm", "lamp_swarm", "chaser"]},
+	{"id": "kilns_porters", "kinds": ["prop_crew", "lamp_swarm", "lobber"]},
+	{"id": "kilns_diggers", "kinds": ["drill_crew", "lobber", "lobber"]},
+	{"id": "kilns_jaws", "kinds": ["pit_jaw", "pit_jaw", "chaser"]},
 ]
 
 const PARKS := [
