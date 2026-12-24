@@ -1,4 +1,4 @@
-# smoke: solo fixed-fps=60 timeout=600s
+# smoke: fixed-fps=60 timeout=600s
 extends SceneTree
 
 # One thing at a time in a park.
@@ -16,7 +16,8 @@ extends SceneTree
 # --plant-near (the ball is near when it should be far), --plant-long-gone (the rival stays away too long),
 # --plant-behind (a fight left behind never ends).
 # --measure prints every roll instead: how slow, how long, how far the ring closed.
-# --only-60, --only-90, --only-120 and --only-fights run one part, so that parts can run side by side.
+# It writes them to the file CALM_SITES_OUT names. --only-60, --only-90, --only-120 and --only-fights run one part,
+# --rolls or --rest half of a rate, so that parts can run side by side.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -28,6 +29,8 @@ const T := preload("res://tests/support/t.gd")
 const RATES := [60, 90, 120]
 const SPEEDS := [14.0, 20.0, 30.0]
 const RELAY_STAGES := [3, 4, 5]
+# Two headings a ball can roll through each ring on, out of those --measure tries.
+const LANES := {3: [0.0, 90.0], 4: [90.0, 180.0], 5: [0.0, 90.0]}
 const PIT := 3
 const RUN_IN_M := 8.0
 const ROLL_S := 8.0
@@ -68,19 +71,20 @@ func _run() -> void:
 	await _frames(4)
 	var measure := T.plant_active("--measure")
 	var parts := RATES.map(func(hz): return "--only-%d" % hz) + ["--only-fights"]
-	var whole := not parts.any(T.plant_active)
+	var whole := not parts.any(func(flag): return T.plant_active(flag))
 	for hz: int in RATES:
 		if not whole and not T.plant_active("--only-%d" % hz):
 			continue
 		Engine.physics_ticks_per_second = hz
 		for stage: int in RELAY_STAGES:
 			await _enter(stage)
-			await _rolls("%d Hz stage %d" % [hz, stage], 5 if measure else 2, measure)
-			if not measure and stage == PIT:
+			if not T.plant_active("--rest"):
+				await _rolls("%d Hz stage %d" % [hz, stage], range(0, 360, 45) if measure else LANES[stage], measure)
+			if not measure and stage == PIT and not T.plant_active("--rolls"):
 				await _mast("%d Hz" % hz)
 				await _pause("%d Hz" % hz)
 				await _far("%d Hz" % hz)
-		if not measure:
+		if not measure and not T.plant_active("--rolls"):
 			await _question("%d Hz" % hz)
 	if not measure and (whole or T.plant_active("--only-fights")):
 		Engine.physics_ticks_per_second = 60
@@ -151,6 +155,23 @@ func _lane(s, turn: float, out: float) -> Vector3:
 	return g.ctx.terrain.drop_point(at.x, at.z, 1.05)
 
 
+func _write(line: String) -> void:
+	print(line)
+	var path := OS.get_environment("CALM_SITES_OUT")
+	if path == "":
+		return
+	var file := FileAccess.open(path, FileAccess.READ_WRITE if FileAccess.file_exists(path) else FileAccess.WRITE)
+	file.seek_end()
+	file.store_line(line)
+
+
+# What stands behind a failing check of a fight.
+func _now() -> String:
+	return "state %s, paused %s, duel %s, engaged %s, hull %.0f, ball %s" % [g.flow.state_name(), paused, g.flow.duel_on(), g.flow.engaged(),
+		g.run.hp, g.player.ball_position().round()] + ", frozen %s, start pick open %s waits %s, sites step %s" % [g.player.frozen(),
+		g.flow.start_pick_open(), g.flow.pick_waiting(), g.world.activities.can_process()]
+
+
 func _flat(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
 
@@ -167,21 +188,22 @@ func _roll(s, turn: float, speed: float, drive: bool, brake_at := NAN) -> Dictio
 	g.camera.snap(way)
 	source.hold = {"move": Vector2(0.0, 1.0)} if drive else {}
 	g.player.reset_to(_lane(s, turn, ring + RUN_IN_M), way * speed)
-	var out := {"in": INF, "least": INF, "slow_s": 0.0, "closed": 0.0, "started": false, "crossed": false, "stay_s": 0.0}
-	var slow := 0.0
+	var out := {"least": INF, "slow_s": 0.0, "spells": {4: 0.0, 6: 0.0, 8: 0.0, 10: 0.0}, "closed": 0.0, "started": false, "crossed": false, "stay_s": 0.0}
+	var slow := {}
 	var step := 1.0 / Engine.physics_ticks_per_second
 	var braked := -1
 	for i in int(ROLL_S * Engine.physics_ticks_per_second):
 		await physics_frame
 		var ball: Vector3 = g.player.ball_position()
-		var along := (ball - s.global_position).dot(way)
+		var along: float = (ball - s.global_position).dot(way)
 		var now := _speed()
 		out.closed = maxf(out.closed, s.relay.asking())
 		if _flat(ball, s.global_position) <= ring:
-			out.in = minf(out.in, now) if out.in != INF else now
 			out.least = minf(out.least, now)
-			slow = slow + step if now <= 8.0 else 0.0
-			out.slow_s = maxf(out.slow_s, slow)
+			for mps in out.spells:
+				slow[mps] = slow.get(mps, 0.0) + step if now <= mps else 0.0
+				out.spells[mps] = maxf(out.spells[mps], slow[mps])
+			out.slow_s = out.spells[8]
 		elif along > 0.0:
 			out.crossed = true
 			break
@@ -197,54 +219,35 @@ func _roll(s, turn: float, speed: float, drive: bool, brake_at := NAN) -> Dictio
 	return out
 
 
-func _rolls(what: String, headings: int, measure: bool) -> void:
+func _rolls(what: String, headings: Array, measure: bool) -> void:
 	var s = _relay()
 	if not t.check("%s: a relay stands" % what, s != null):
 		return
+	if measure:
+		# Nothing starts by itself, so that a slow spell is read to its end.
+		s.relay.rule["slow_mps"] = -1.0
 	var crossed := 0
-	for k in headings:
-		var turn := TAU * k / headings if measure else (_clear_lane(s) + k * PI)
+	for k: float in headings:
+		var turn := deg_to_rad(k)
 		for speed: float in SPEEDS:
 			for drive in [false, true]:
 				var r := await _roll(s, turn, speed, drive)
 				var row := "%.0f m/s %s heading %d: least %.1f, under 8 m/s for %.2f s, ring closed %.2f, crossed %s, started %s" \
 					% [speed, "driving" if drive else "coasting", roundi(rad_to_deg(turn)), r.least, r.slow_s, r.closed, r.crossed, r.started]
 				if measure:
-					print("through %s %s" % [what, row])
+					_write("%s crossed %s %.0f %s %d least %.1f spells %s" % [what, r.crossed, speed, "drive" if drive else "coast", roundi(rad_to_deg(turn)), r.least, r.spells])
 					continue
 				crossed += int(r.crossed)
-				t.check("%s: rolling through starts nothing, at %.0f m/s %s %d" % [what, speed, "driving" if drive else "coasting", k],
+				t.check("%s: rolling through starts nothing, at %.0f m/s %s on %.0f" % [what, speed, "driving" if drive else "coasting", k],
 					not r.started and told.is_empty(), row)
+			if measure:
+				continue
 			var stay := await _roll(s, turn, speed, false, 14.0)
 			var words := "%.0f m/s heading %d: started %.2f s after the brake, ring closed %.2f" % [speed, roundi(rad_to_deg(turn)), stay.stay_s, stay.closed]
-			if measure:
-				print("stays %s %s, started %s" % [what, words, stay.started])
-			else:
-				t.check("%s: slowing down in the ring starts it, from %.0f m/s %d" % [what, speed, k], stay.started and told == [["started", s.id]], words)
+			t.check("%s: slowing down in the ring starts it, from %.0f m/s on %.0f" % [what, speed, k], stay.started and told == [["started", s.id]], words)
 	if not measure:
-		t.check("%s: the balls did roll through" % what, crossed == headings * SPEEDS.size() * 2, "%d crossed" % crossed)
+		t.check("%s: the balls did roll through" % what, crossed == headings.size() * SPEEDS.size() * 2, "%d crossed" % crossed)
 	await _stand_down(s)
-
-
-# The heading whose way through the ring rises and falls least, off the line to the mast.
-func _clear_lane(s) -> float:
-	var best := 0.0
-	var least := INF
-	var post: Vector3 = s.stake_post.global_position - s.global_position
-	for k in 8:
-		var turn := PI * k / 8.0
-		if absf(Vector2(sin(turn), cos(turn)).dot(Vector2(post.x, post.z).normalized())) > 0.9:
-			continue
-		var low := INF
-		var high := -INF
-		for m in range(-32, 33, 4):
-			var at := _lane(s, turn, m)
-			low = minf(low, at.y)
-			high = maxf(high, at.y)
-		if high - low < least:
-			least = high - low
-			best = turn
-	return best
 
 
 func _mast(what: String) -> void:
@@ -313,13 +316,13 @@ func _question(what: String) -> void:
 	t.check("%s: a fight left 700 m behind ends, but not at once" % what, before and not g.flow.duel_on(), "%s then %s" % [before, g.flow.duel_on()])
 	foe.global_position = here + Vector3(100, 0, 0)
 	await _frames(2)
-	t.check("%s: and it is on again for a ball that comes back" % what, g.flow.duel_on())
+	t.check("%s: and it is on again for a ball that comes back" % what, g.flow.duel_on(), _now())
 	await _no_foe(foe)
 	# The real one, handed over by the world.
 	var rogue = g.ctx.spawner.spawn_enemy("rogue_skip", here + Vector3(40, 4, 0))
 	g.world.rogue = rogue
 	await _frames(2)
-	t.check("%s: a machine the world met counts" % what, g.flow.duel_on())
+	t.check("%s: a machine the world met counts" % what, g.flow.duel_on(), _now())
 	g.flow.enter_stage(PIT, Vector3.ZERO, false)
 	await _frames(1)
 	t.check("%s: a new entrance begins without a fight" % what, not g.flow.duel_on())
@@ -335,6 +338,7 @@ func _pause(what: String) -> void:
 	await _seconds(3.0)
 	if not t.check("%s: (premise) the relay runs" % what, s.started and s.relay.elapsed > 1.0, "%.2f s" % s.relay.elapsed):
 		return
+	s.relay.elapsed = HoldRelay.WINDOW - 2.0
 	var foe := _foe(at + Vector3(35, 0, 0))
 	await _frames(2)
 	var elapsed: float = s.relay.elapsed
@@ -342,7 +346,7 @@ func _pause(what: String) -> void:
 	var crew: int = s.pack.size()
 	var wave := [s.relay_wave_s, s.relay_gap_s, s.relay_credit]
 	told.clear()
-	await _seconds(HoldRelay.WINDOW + 3.0 if Engine.physics_ticks_per_second == 60 else 8.0)
+	await _seconds(5.0)
 	t.check("%s: its clock and its charge stand still in a fight" % what, s.started and s.relay.elapsed == elapsed and s.relay.held == held,
 		"%.2f of %.2f s" % [s.relay.elapsed, elapsed])
 	t.check("%s: it sends nobody and says nothing" % what, [s.relay_wave_s, s.relay_gap_s, s.relay_credit] == wave and s.pack.size() <= crew
@@ -350,7 +354,7 @@ func _pause(what: String) -> void:
 	await _no_foe(foe)
 	await _frames(2)
 	var on: float = s.relay.elapsed - elapsed
-	t.check("%s: it goes on afterwards with the same time" % what, s.started and on > 0.0 and on < 0.5, "%.2f s later" % on)
+	t.check("%s: it goes on afterwards with the same time" % what, s.started and on > 0.0 and on < 0.5, "%.2f s later, %s" % [on, _now()])
 	await _stand_down(s)
 
 
@@ -371,9 +375,9 @@ func _far(what: String) -> void:
 		var words := told.filter(func(row): return row[1] == s.id)
 		if far:
 			t.check("%s: from %.0f m away nothing is lost aloud" % [what, _flat(g.player.ball_position(), s.global_position)],
-				words == [["canceled", s.id]] and not s.started, str(words))
+				words == [["canceled", s.id]] and not s.started, "%s %s" % [words, _now()])
 		else:
-			t.check("%s: beside it the loss is told" % what, words == [["lost", s.id]] and not s.started, str(words))
+			t.check("%s: beside it the loss is told" % what, words == [["lost", s.id]] and not s.started, "%s %s" % [words, _now()])
 	await _stand_down(s)
 
 
@@ -413,7 +417,7 @@ func _held_back(what: String, who: String, pockets: bool) -> void:
 		for i in Engine.physics_ticks_per_second:
 			g.player.reset_to(at)
 			await physics_frame
-		var waited := not _begun(s) and not told.any(func(row): return row[0] == "started") and s.visible == (s.id != "stocktake_muster")
+		var waited: bool = not _begun(s) and not told.any(func(row): return row[0] == "started") and s.visible == (s.id != "stocktake_muster")
 		t.check("%s: %s holds back %s" % [what, who, s.id], waited, str(told))
 		if foe != null:
 			# The fight ends while the ball is somewhere else: nothing begins. It begins once the ball is there.

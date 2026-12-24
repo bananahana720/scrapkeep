@@ -4,10 +4,11 @@ const Parts := preload("res://src/build/parts.gd")
 const Cards := preload("res://src/world/director_cards.gd")
 
 
-# It begins only on purpose: the ball stays slow in the ring for hold_s, or it hits the mast. Between slow_mps and
+# It begins only on purpose: the ball stays slow in the ring for hold_s, or it hits the mast. Of 105 rolls that crossed
+# a park's ring the slowest was under 6 m/s for a quarter of a second (calm_sites_test --measure). Between slow_mps and
 # go_mps nothing is won or lost, so the ring does not flicker for a ball that rolls just about that fast.
 const RULE := {"T": 18.0, "s": 1.0, "discharge": 0.0, "radius": 24.0, "radius_floor": 3.0, "follower": 0.0,
-	"slow_mps": 8.0, "go_mps": 10.0, "hold_s": 0.6, "hit_mps": 6.0, "hit_m": 2.7, "hit_up": 16.0}
+	"slow_mps": 6.0, "go_mps": 8.0, "hold_s": 0.6, "hit_mps": 6.0, "hit_m": 2.7, "hit_up": 16.0}
 const WINDOW := 60.0
 const REACH_UP := 14.0
 const CONVERGENCE_ID := "relay_convergence"
