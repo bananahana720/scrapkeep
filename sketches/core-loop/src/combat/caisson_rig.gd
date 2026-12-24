@@ -565,9 +565,14 @@ func drain(left: int) -> void:
 	# A rig drained to an earlier phase is a fight again: nothing of the ending runs on.
 	dark = 0.0 if left == 0 else -1.0
 	if left == 0:
-		for fall in falls:
-			fall.holder.queue_free()
-		falls.clear()
+		call_off()
+
+
+# What was still to fall or to spout does not come, and its mark is gone.
+func call_off() -> void:
+	for fall in falls:
+		fall.holder.queue_free()
+	falls.clear()
 
 
 # The last break: every light that was on goes out, one after another, tube by tube and then
