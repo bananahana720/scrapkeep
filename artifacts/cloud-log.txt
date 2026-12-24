@@ -639,3 +639,182 @@ PASS sketches/core-loop res://tests/w45_exploration_test.gd exit=0 52.4s
 PASS sketches/core-loop res://tests/ending_pictures_test.gd exit=0 64.3s
 PASS sketches/core-loop res://tests/ending_copy_test.gd exit=0 53.1s
 === end of batch 2 ===
+=== direct run batch 3: 20 names, engine stock ===
+PASS sketches/core-loop res://tests/brindle_fall_place_test.gd exit=0 42.5s
+PASS sketches/core-loop res://tests/death_menu_timing_test.gd exit=0 56.7s
+PASS sketches/core-loop res://tests/hotwire_s4_test.gd exit=0 58.6s
+PASS sketches/core-loop res://tests/ui_lore_wiring_test.gd exit=0 59.8s
+PASS sketches/core-loop res://tests/kest_set_piece_test.gd exit=0 46.6s
+PASS sketches/core-loop res://tests/buff_ledger_test.gd exit=0 39.9s
+PASS sketches/core-loop res://tests/combat_worlds_test.gd exit=0 42.4s
+PASS sketches/core-loop res://tests/slice4_camp_and_w1116_test.gd exit=0 46.0s
+PASS sketches/core-loop res://tests/hero_assets_test.gd exit=0 42.7s
+PASS sketches/core-loop res://tests/destructibles_combat_test.gd exit=0 47.8s
+PASS sketches/core-loop res://tests/durability_test.gd exit=0 51.3s
+PASS sketches/core-loop res://tests/presentation_rows_test.gd exit=0 47.6s
+PASS sketches/core-loop res://tests/answer_weights_test.gd exit=0 30.1s
+FAIL sketches/core-loop res://tests/old_works_screens_hand_test.gd exit=1 45.5s
+failing lines:
+  >> the test exited with code 1
+  >> [the memo plate is a lawful old-works plate] got ["run-over memo seam is 697272"], want [] -> FAIL
+  >> SCRIPT ERROR: Invalid call. Nonexistent function 'start_pick_pending' in base 'RefCounted (FakeRun)'.
+  >> [Sable's start pick card wears her screen colour] got (0.8235, 0.7725, 0.6471, 1.0), want (0.6588, 0.7843, 0.9412, 1.0) -> FAIL
+  >> ended by signal SIGKILL
+last 40 lines:
+[the memo plate stands between the cause and the note on screen] body to 230, memo [P: (540.0, 238.0), S: (520.0, 50.0)], note from 296 -> PASS
+[with no crew note the Foreman logs nothing and no plate shows] Scrapped by the Warden. -> PASS
+[the shift board's frame is a lawful Keeper plate]  -> PASS
+[Count is a flap row in the Keepers' mono face on a flap cell]  -> PASS
+[Count's words hold 4.5:1 on its cell] 16.60 -> PASS
+[Count's face has every glyph it shows]  -> PASS
+[Card is a flap row in the Keepers' mono face on a flap cell]  -> PASS
+[Card's words hold 4.5:1 on its cell] 16.60 -> PASS
+[Card's face has every glyph it shows]  -> PASS
+[the next rung is the Keepers' chalk over the board]  -> PASS
+[the chalk holds 4.5:1 on the cast fill]  -> PASS
+[with motion on the flaps start unsettled]  -> PASS
+[halfway through, the first flap row is half settled (a straight line)] got 0.5, want 0.5 within 0.05 -> PASS
+[then every flap row stands settled]  -> PASS
+[with less motion the flaps stand settled at once]  -> PASS
+[every row that signed on a pilot, and only those, carries a HIRED timecard]  -> PASS
+[PAID is Tally's alone: the board never says it]  -> PASS
+[a profile with rungs left shows the chase plate] { "next": "clock_in", "name": "Clocked In", "text": "Finish your first shift, however it ends.", "pays": "A new look", "secrets": { "world": 1, "name": "Spillway", "found": 0, "total": 8 } } -> PASS
+[the chase plate is a lawful Keeper plate]  -> PASS
+[the rung's name is a flap in the Keepers' mono face]  -> PASS
+[what to do is the Keepers' chalk]  -> PASS
+[the flap starts unsettled with motion on]  -> PASS
+[halfway through, the flap is half settled (a straight line)] got 0.5, want 0.5 within 0.05 -> PASS
+[with less motion the flap stands settled at once]  -> PASS
+[launch_card.gd reads]  -> PASS
+[chase_plate.gd reads]  -> PASS
+[achievements_page.gd reads]  -> PASS
+[screens.gd reads]  -> PASS
+[no old-works surface here names the Kindness's purple, and none says PAID]  -> PASS
+[Sable's pilot colour is mint and her screen colour is not]  -> PASS
+SCRIPT ERROR: Invalid call. Nonexistent function 'start_pick_pending' in base 'RefCounted (FakeRun)'.
+          at: show_picks (res://src/ui/start_pick_card.gd:126)
+          GDScript backtrace (most recent call first):
+              [0] show_picks (res://src/ui/start_pick_card.gd:126)
+              [1] _off_mint (res://tests/old_works_screens_hand_test.gd:432)
+              [2] _run (res://tests/old_works_screens_hand_test.gd:142)
+              [3] _chase_plate (res://tests/old_works_screens_hand_test.gd:406)
+              [4] _frames (res://tests/old_works_screens_hand_test.gd:153)
+[Sable's start pick card wears her screen colour] got (0.8235, 0.7725, 0.6471, 1.0), want (0.6588, 0.7843, 0.9412, 1.0) -> FAIL
+
+PASS sketches/core-loop res://tests/shift_contracts_test.gd exit=0 46.5s
+PASS sketches/core-loop res://tests/active_quake_test.gd exit=0 56.7s
+PASS sketches/core-loop res://tests/spawn_physics_place_test.gd exit=0 51.4s
+PASS sketches/core-loop res://tests/warden_family_test.gd exit=0 45.1s
+PASS sketches/core-loop res://tests/weapon_cadence_test.gd exit=0 48.6s
+PASS sketches/core-loop res://tests/spine_restart_test.gd exit=0 47.9s
+=== end of batch 3 ===
+=== direct run batch 4: 20 names, engine stock ===
+PASS sketches/core-loop res://tests/bake_warm_test.gd exit=0 25.3s
+FAIL sketches/core-loop res://tests/contact_approach_test.gd exit=0 26.6s
+failing lines:
+  >> the test printed an error line
+  >> ERROR: 2 resources still in use at exit (run with --verbose for details).
+last 40 lines:
+[invalid impulses leave the roll intact at 120 Hz]  -> PASS
+[two pushes at 120 Hz meets the adjacent enemy on the first step]  -> PASS
+[two pushes at 120 Hz earns the ram]  -> PASS
+[two pushes at 120 Hz counts the full approach speed] got 26.0080375671387, want 26.0080375671387 within 0.001 -> PASS
+[reel at 120 Hz meets the adjacent enemy on the first step]  -> PASS
+[reel at 120 Hz earns the ram]  -> PASS
+[reel at 120 Hz counts the full approach speed] got 12.0013647079468, want 12.0013647079468 within 0.001 -> PASS
+[rebound at 120 Hz scores on the first post]  -> PASS
+[rebound at 120 Hz reverses] (-9.773035, -1.440591, 0.0) -> PASS
+[rebound at 120 Hz meets a later post while moving away] (-9.773035, -1.440591, 0.0) along normal (-0.306938, -0.017283, 0.951572) after 2 steps -> PASS
+[rebound at 120 Hz cannot spend the first approach again] ram at 0.0 m/s -> PASS
+[stomp at 120 Hz scores on the first post]  -> PASS
+[stomp at 120 Hz reverses] (0.0, 12.35, 0.0) -> PASS
+[stomp at 120 Hz meets a later post while moving away] (0.0, 12.35, 0.0) along normal (-0.920279, 0.391264, 0.0) after 2 steps -> PASS
+[stomp at 120 Hz cannot spend the first approach again]  at 0.0 m/s -> PASS
+[air_jump at 120 Hz reverses] (0.0, 13.00001, 0.0) -> PASS
+[air_jump at 120 Hz meets a later post while moving away] (0.0, 13.00001, 0.0) along normal (-0.906188, 0.422875, 0.0) after 2 steps -> PASS
+[air_jump at 120 Hz cannot spend the first approach again]  at 0.0 m/s -> PASS
+[direct_reversal at 120 Hz reverses] (-15.0, -1.3, 0.0) -> PASS
+[direct_reversal at 120 Hz meets a later post while moving away] (-15.0, -1.3, 0.0) along normal (-0.436618, -0.019222, 0.899442) after 2 steps -> PASS
+[direct_reversal at 120 Hz cannot spend the first approach again] ram at 0.0 m/s -> PASS
+[tarn at 120 Hz reverses] (0.0, 2.0, -24.0) -> PASS
+[tarn at 120 Hz meets a later post while moving away] (0.0, 2.0, -24.0) along normal (0.871601, 0.000468, -0.490215) after 2 steps -> PASS
+[tarn at 120 Hz cannot spend the first approach again] ram at 0.0 m/s -> PASS
+[remembered_cannon at 120 Hz reverses] (0.0, 1.5, -20.8) -> PASS
+[remembered_cannon at 120 Hz meets a later post while moving away] (0.0, 1.5, -20.8) along normal (0.882173, -0.002095, -0.470922) after 2 steps -> PASS
+[remembered_cannon at 120 Hz cannot spend the first approach again] ram at 0.0 m/s -> PASS
+[pylon_engineer at 120 Hz reverses] (-15.36847, 8.964938, -20.49129) -> PASS
+[pylon_engineer at 120 Hz meets a later post while moving away] (-15.36847, 8.964938, -20.49129) along normal (-0.429371, -0.7494, -0.504024) after 2 steps -> PASS
+[pylon_engineer at 120 Hz cannot spend the first approach again] ram at 0.0 m/s -> PASS
+[haul at 120 Hz reverses] (0.0, 0.01881, -23.99999) -> PASS
+[haul at 120 Hz meets a later post while moving away] (0.0, 0.01881, -23.99999) along normal (0.872028, -0.013772, -0.489262) after 2 steps -> PASS
+[haul at 120 Hz cannot spend the first approach again] ram at 0.0 m/s -> PASS
+[haul at 120 Hz keeps its line on the intended target]  -> PASS
+contact_approach_test: PASS (438 checks)
+WARNING: 9 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 2 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+
+PASS sketches/core-loop res://tests/mount_roll_off_test.gd exit=0 13.4s
+PASS sketches/core-loop res://tests/kill_look_test.gd exit=0 48.4s
+PASS sketches/core-loop res://tests/rogue_fisher_test.gd exit=0 55.3s
+FAIL sketches/core-loop res://tests/look_after_warm_test.gd exit=0 18.0s
+failing lines:
+  >> the test printed an error line
+  >> ERROR: Parameter "material" is null. (x8)
+last 40 lines:
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:264)
+   GDScript backtrace (most recent call first):
+       [0] _play (res://tests/look_after_warm_test.gd:84)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:264)
+   GDScript backtrace (most recent call first):
+       [0] _play (res://tests/look_after_warm_test.gd:84)
+[ramp_flipper: nothing new in play after the warm]  -> PASS
+[boom_tender: nothing new in play after the warm]  -> PASS
+[foreman: nothing new in play after the warm]  -> PASS
+[dispatcher: nothing new in play after the warm]  -> PASS
+[chaser on screen: nothing new in play after the warm]  -> PASS
+[lobber on screen: nothing new in play after the warm]  -> PASS
+[hooker on screen: nothing new in play after the warm]  -> PASS
+[mag_trapper on screen: nothing new in play after the warm]  -> PASS
+[plated_brute on screen: nothing new in play after the warm]  -> PASS
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:264)
+   GDScript backtrace (most recent call first):
+       [0] _play (res://tests/look_after_warm_test.gd:84)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:264)
+   GDScript backtrace (most recent call first):
+       [0] _play (res://tests/look_after_warm_test.gd:84)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:264)
+   GDScript backtrace (most recent call first):
+       [0] _play (res://tests/look_after_warm_test.gd:84)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:264)
+   GDScript backtrace (most recent call first):
+       [0] _play (res://tests/look_after_warm_test.gd:84)
+[ramp_flipper on screen: nothing new in play after the warm]  -> PASS
+[boom_tender on screen: nothing new in play after the warm]  -> PASS
+[foreman on screen: nothing new in play after the warm]  -> PASS
+[dispatcher on screen: nothing new in play after the warm]  -> PASS
+[control: stood without glow_warm, the brute's lit plates are new in play] flash @CharacterBody3D@1188/ReactionPivot/BruteBody MeshInstance3D|shadow=0|fade=0|fmt=34359745599,prim=3|skin=1|StandardMaterial3D,transparency=0,blend_mode=0,cull_mode=0,depth_draw_mode=0,no_depth_test=false,depth_test=0,shading_mode=1,diffuse_mode=0,specular_mode=0,disable_ambient_light=false,disable_fog=false,disable_specular_occlusion=false,vertex_color_use_as_albedo=false,vertex_color_is_srgb=false,albedo_texture,albedo_texture_force_srgb=false,albedo_texture_msdf=false,metallic_texture_channel=0,roughness_texture_channel=0,emission_enabled=true,emission_operator=0,emission_on_uv2=false,normal_enabled=false,bent_normal_enabled=false,rim_enabled=false,clearcoat_enabled=false,anisotropy_enabled=false,ao_enabled=false,ao_on_uv2=false,ao_texture_channel=0,heightmap_enabled=false,heightmap_deep_parallax=false,heightmap_flip_tangent=false,heightmap_flip_binormal=false,heightmap_flip_texture=false,subsurf_scatter_enabled=false,subsurf_scatter_skin_mode=false,subsurf_scatter_transmittance_enabled=false,backlight_enabled=false,refraction_enabled=false,refraction_texture_channel=0,detail_enabled=true,detail_blend_mode=3,detail_uv_layer=1,detail_albedo,uv1_triplanar=false,uv1_world_triplanar=false,uv2_triplanar=false,uv2_world_triplanar=false,texture_filter=3,texture_repeat=true,disable_receive_shadows=false,shadow_to_opacity=false,billboard_mode=0,billboard_keep_scale=false,grow=false,fixed_size=false,use_point_size=false,use_particle_trails=false,use_z_clip_scale=false,use_fov_override=false,proximity_fade_enabled=false,distance_fade_mode=0,stencil_mode=0,stencil_flags=0,stencil_compare=0,stencil_reference=1,metadata/palette_solid=true,metadata/bake_look=true; amber @CharacterBody3D@1197/ReactionPivot/BrutePlates MeshInstance3D|shadow=0|fade=0|fmt=34359745567,prim=3|skin=1|StandardMaterial3D,transparency=0,blend_mode=0,cull_mode=0,depth_draw_mode=0,no_depth_test=false,depth_test=0,shading_mode=1,diffuse_mode=0,specular_mode=0,disable_ambient_light=false,disable_fog=false,disable_specular_occlusion=false,vertex_color_use_as_albedo=false,vertex_color_is_srgb=false,albedo_texture,albedo_texture_force_srgb=false,albedo_texture_msdf=false,metallic_texture,metallic_texture_channel=2,roughness_texture,roughness_texture_channel=1,emission_enabled=true,emission_operator=1,emission_on_uv2=false,emission_texture,normal_enabled=false,bent_normal_enabled=false,rim_enabled=true,rim_texture,clearcoat_enabled=false,anisotropy_enabled=false,ao_enabled=false,ao_on_uv2=false,ao_texture_channel=0,heightmap_enabled=false,heightmap_deep_parallax=false,heightmap_flip_tangent=false,heightmap_flip_binormal=false,heightmap_flip_texture=false,subsurf_scatter_enabled=false,subsurf_scatter_skin_mode=false,subsurf_scatter_transmittance_enabled=false,backlight_enabled=false,refraction_enabled=false,refraction_texture_channel=0,detail_enabled=false,detail_blend_mode=0,detail_uv_layer=0,uv1_triplanar=false,uv1_world_triplanar=false,uv2_triplanar=false,uv2_world_triplanar=false,texture_filter=0,texture_repeat=true,disable_receive_shadows=false,shadow_to_opacity=false,billboard_mode=0,billboard_keep_scale=false,grow=false,fixed_size=false,use_point_size=false,use_particle_trails=false,use_z_clip_scale=false,use_fov_override=false,proximity_fade_enabled=false,distance_fade_mode=0,stencil_mode=0,stencil_flags=0,stencil_compare=0,stencil_reference=1,metadata/palette_solid=true; amber @CharacterBody3D@1197/ReactionPivot/BrutePlates/PlateCrack/FractureChevron MeshInstance3D|shadow=0|fade=0|fmt=34359738375,prim=3|skin=0|StandardMaterial3D,transparency=0,blend_mode=0,cull_mode=2,depth_draw_mode=0,no_depth_test=false,depth_test=0,shading_mode=0,diffuse_mode=0,specular_mode=0,disable_ambient_light=false,disable_fog=false,disable_specular_occlusion=false,vertex_color_use_as_albedo=false,vertex_color_is_srgb=false,albedo_texture,albedo_texture_force_srgb=false,albedo_texture_msdf=false,heightmap_enabled=false,heightmap_deep_parallax=false,heightmap_flip_tangent=false,heightmap_flip_binormal=false,heightmap_flip_texture=false,refraction_enabled=false,refraction_texture_channel=0,detail_enabled=false,detail_blend_mode=0,detail_uv_layer=0,uv1_triplanar=true,uv1_world_triplanar=false,uv2_triplanar=false,uv2_world_triplanar=false,texture_filter=3,texture_repeat=true,disable_receive_shadows=false,shadow_to_opacity=false,billboard_mode=0,billboard_keep_scale=false,grow=false,fixed_size=false,use_point_size=false,use_particle_trails=false,use_z_clip_scale=false,use_fov_override=false,proximity_fade_enabled=false,distance_fade_mode=0,stencil_mode=0,stencil_flags=0,stencil_compare=0,stencil_reference=1 -> PASS
+look_after_warm_test: PASS (20 checks)
+
+PASS sketches/core-loop res://tests/ui_field_notes_test.gd exit=0 51.4s
+PASS sketches/core-loop res://tests/holds_priority_test.gd exit=0 18.6s
+PASS sketches/core-loop res://tests/tarn_claw_drag_test.gd exit=0 54.5s
+PASS sketches/core-loop res://tests/stage_terrain_events_test.gd exit=0 47.8s
+PASS sketches/core-loop res://tests/splitter_pod_rig_test.gd exit=0 52.2s
+PASS sketches/core-loop res://tests/hud_icon_distinct_test.gd exit=0 46.9s
+PASS sketches/core-loop res://tests/harpoon_rebound_cut_test.gd exit=0 50.0s
+PASS sketches/core-loop res://tests/synergy_slice_test.gd exit=0 51.8s
+PASS sketches/core-loop res://tests/death_warm_test.gd exit=0 20.1s
+PASS sketches/core-loop res://tests/profile_unlock_gate_test.gd exit=0 53.3s
+PASS sketches/core-loop res://tests/hazard_land_test.gd exit=0 45.9s
+PASS sketches/core-loop res://tests/ui_workshop_late_test.gd exit=0 52.2s
+PASS sketches/core-loop res://tests/stub_boss_seat_test.gd exit=0 45.4s
+PASS sketches/core-loop res://tests/destructibles_world1_test.gd exit=0 20.6s
+=== end of batch 4 ===
