@@ -213,6 +213,12 @@ func bind_pump(view) -> void:
 	_view = view
 
 
+# The shared red ring round an open Warden's core answers a ball that hammers the core. Nobody hammers this one: the way in is
+# a mouth out on a boom.
+func no_counter() -> bool:
+	return true
+
+
 func figure() -> Array:
 	return _view.figure() if is_instance_valid(_view) else []
 
