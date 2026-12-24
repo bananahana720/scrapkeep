@@ -8,6 +8,7 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 
 const Machine := preload("res://src/presentation/arena_waking_machine.gd")
+const HelpArrow := preload("res://src/presentation/help_arrow.gd")
 
 var _machine := Machine.new()
 var _boards: Array[Node3D] = []
@@ -86,7 +87,7 @@ var _loose: MultiMeshInstance3D
 var _spots: MultiMeshInstance3D
 var _loose_at: Array[Transform3D] = []
 var _dust: Array[Node3D] = []
-var _guide: Node3D
+var _guide := HelpArrow.new()
 var _chute: Node3D
 var _deck_mesh: ArrayMesh
 var _shown := 0.0
@@ -265,8 +266,6 @@ func _tool_detail() -> void:
 	var ck := broom_glb.find_child("Clutch", true, false) as Node3D
 	_clutch = ck if ck != null else Node3D.new()
 	_chute = _put_waking_glb("waking_chute", _tools, Vector3(0.0, 0.0, 32.6))
-	_guide = Node3D.new()
-	_guide.name = "HelpArrow"
 	add_child(_guide)
 	for side in [-1, 1]:
 		_box(_guide, Vector3(2.7, 0.38, 0.46), Vector3(side * 1.0, 0, 0), _paint_lit).rotation.z = side * 0.66
@@ -299,9 +298,20 @@ func _working(f: Floors, k: int) -> void:
 		_dust[i].position.y = 1.7 + 15.5 * lift * (1 - lift)
 	_chute.visible = k == 3
 	_broom.position.y = maxf(0, 2.0 - f.age) * 1.4 + sin(PI * f.reversing / Floors.REVERSE_TIME) * 2.5
-	_guide.visible = f.guided and not f.riding
-	_guide.position = f.guide_at() + Vector3.UP * (_tools.position.y + 3.4 + sin(t * 4.0) * 0.6)
+	var goal := f.guide_at() + Vector3.UP * _tools.position.y
+	_guide.want(f.guided and not f.riding, to_global(goal))
+	_guide.position = goal + Vector3.UP * (HelpArrow.OVER_M + sin(t * 4.0) * 0.6)
 	_guide.rotation.y = t * 1.8
+
+
+# The help stays off the ball that `ball` places.
+func help_minds(ball: Callable) -> void:
+	_guide.ball = ball
+
+
+# Where the help points while its V can not stand there, else INF.
+func help_lost_at() -> Vector3:
+	return _guide.lost_at()
 
 
 func _mesh(parent: Node3D, mesh: Mesh, at: Vector3, material: Material) -> MeshInstance3D:
@@ -763,7 +773,7 @@ func play_finale(f: Floors, scene: Finale, since: float) -> void:
 		_ramp.collision_layer = 0
 	_ramp.position.y = -(Floors.RAMP_HEIGHT + 8.0) * smoothstep(0.5, 1.0, gone)
 	_ramp.visible = gone < 1.0
-	_guide.hide()
+	_guide.want(false, Vector3.ZERO)
 	_slab.hide()
 	_bolt.hide()
 	_machine.play_finale(f, scene, since)
