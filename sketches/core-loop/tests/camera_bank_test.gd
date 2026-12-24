@@ -155,18 +155,18 @@ class Look extends "res://tools/support/camera_walk.gd":
 	# The same sum as bank_within() in the shader.
 	func _within(eye: Vector3, top: Vector3, way: Vector3) -> float:
 		var over := -INF
-		for k in range(1, int(stone.WITHIN_STEPS) + 1):
-			over = maxf(over, _over_ground(eye + way * (stone.WITHIN_M / stone.WITHIN_STEPS * k)))
+		for k in range(1, int(stone["WITHIN_STEPS"]) + 1):
+			over = maxf(over, _over_ground(eye + way * (stone["WITHIN_M"] / stone["WITHIN_STEPS"] * k)))
 			if over >= 0.0:
 				return 0.0
 		var clear := INF
-		var far: float = stone.TOP_FIRST_M
-		for k in int(stone.TOP_STEPS):
+		var far: float = stone["TOP_FIRST_M"]
+		for k in int(stone["TOP_STEPS"]):
 			if clear <= 0.0 or no_top:
 				break
 			clear = minf(clear, _over_ground(top + way * far))
-			far = far * stone.TOP_GROWS + stone.TOP_ADDS_M
-		return smoothstep(0.0, stone.WITHIN_EDGE_M, -over) * (1.0 if no_top else 1.0 - smoothstep(0.0, stone.TOP_EDGE_M, clear))
+			far = far * stone["TOP_GROWS"] + stone["TOP_ADDS_M"]
+		return smoothstep(0.0, stone["WITHIN_EDGE_M"], -over) * (1.0 if no_top else 1.0 - smoothstep(0.0, stone["TOP_EDGE_M"], clear))
 
 	# The shader has the heights every 2 m and draws straight lines between them.
 	func _over_ground(at: Vector3) -> float:

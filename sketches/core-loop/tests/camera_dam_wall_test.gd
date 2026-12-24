@@ -192,31 +192,31 @@ class Wall extends "res://tools/support/camera_walk.gd":
 	# The same sum as bank_within() in the shader.
 	func _behind_bank(eye: Vector3, top: Vector3, way: Vector3) -> float:
 		var over := -INF
-		for k in range(1, int(within.WITHIN_STEPS) + 1):
-			over = maxf(over, _over_heights(eye + way * (within.WITHIN_M / within.WITHIN_STEPS * k)))
+		for k in range(1, int(within["WITHIN_STEPS"]) + 1):
+			over = maxf(over, _over_heights(eye + way * (within["WITHIN_M"] / within["WITHIN_STEPS"] * k)))
 			if over >= 0.0:
 				return 0.0
 		if rig.stands_in_wall():
 			top = _ball.at
 		var clear := INF
-		var far: float = within.TOP_FIRST_M
-		for k in int(within.TOP_STEPS):
+		var far: float = within["TOP_FIRST_M"]
+		for k in int(within["TOP_STEPS"]):
 			if clear <= 0.0:
 				break
 			clear = minf(clear, _over_heights(top + way * far))
-			far = far * within.TOP_GROWS + within.TOP_ADDS_M
-		return smoothstep(0.0, within.WITHIN_EDGE_M, -over) * (1.0 - smoothstep(0.0, within.TOP_EDGE_M, clear))
+			far = far * within["TOP_GROWS"] + within["TOP_ADDS_M"]
+		return smoothstep(0.0, within["WITHIN_EDGE_M"], -over) * (1.0 - smoothstep(0.0, within["TOP_EDGE_M"], clear))
 
 	# The same sum as wall_carries() in the shader.
 	func _carried(home: Vector3, eye: Vector3) -> bool:
 		var over := -INF
 		for side: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
-			over = maxf(over, _over_heights(home + side * carries.BESIDE_M))
+			over = maxf(over, _over_heights(home + side * carries["BESIDE_M"]))
 		var way := eye - home
 		var far := way.length()
 		way /= maxf(far, 0.01)
-		return (over > carries.STANDS_M or eye.y < home.y - carries.LOWER_M) and _over_heights(home + way * minf(2.5, far * 0.6)) < 0.0 \
-				and _over_heights(home + way * minf(8.0, far * 0.9)) < -carries.IN_ROCK_M
+		return (over > carries["STANDS_M"] or eye.y < home.y - carries["LOWER_M"]) and _over_heights(home + way * minf(2.5, far * 0.6)) < 0.0 \
+				and _over_heights(home + way * minf(8.0, far * 0.9)) < -carries["IN_ROCK_M"]
 
 	# The shader has the heights every 2 m and draws straight lines between them.
 	func _over_heights(at: Vector3) -> float:
