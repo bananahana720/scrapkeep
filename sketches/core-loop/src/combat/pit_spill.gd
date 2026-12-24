@@ -29,6 +29,7 @@ const ROWS_WOVEN := 25
 # with the way that leads off it: [point, way]. `on_ground` puts a point on what a ball would roll on.
 # The hoist is built while the ball is already rolling, and asking for the ground is slow. So the work waits for
 # `next` every few rows, and all of it is there at once when it is done. Empty if the hoist went away meanwhile.
+# With an empty signal it waits for nothing and is done in the same call.
 static func lay(bearings: Array[Vector3], edge: Callable, on_ground: Callable, look: Look, next: Signal) -> Array[GeometryInstance3D]:
 	var none: Array[GeometryInstance3D] = []
 	var sheet := []
@@ -39,7 +40,8 @@ static func lay(bearings: Array[Vector3], edge: Callable, on_ground: Callable, l
 	var places: Array[Transform3D] = []
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 88
-	await next
+	if not await _still_there(on_ground, next):
+		return none
 	for i in bearings.size():
 		var out := bearings[i]
 		var other := bearings[(i + 1) % bearings.size()] if bearings.size() > 1 else out.cross(Vector3.UP)
@@ -47,40 +49,43 @@ static func lay(bearings: Array[Vector3], edge: Callable, on_ground: Callable, l
 		for k in WAY_PARTS + 1:
 			road.append(_rut(k, out, other, on_ground, places, dice))
 			if k % ROWS_AT_ONCE == ROWS_AT_ONCE - 1:
-				await next
-				if not on_ground.is_valid():
+				if not await _still_there(on_ground, next):
 					return none
 		for k in range(0, road.size(), ROWS_WOVEN):
 			_weave(sheet, road, k)
-			await next
-		if not on_ground.is_valid():
-			return none
+			if not await _still_there(on_ground, next):
+				return none
 		var rim: Array = edge.call(out, EDGE_PARTS)
 		var apron := []
 		for k in rim.size():
 			if k % ROWS_AT_ONCE == 0:
-				await next
-				if not on_ground.is_valid():
+				if not await _still_there(on_ground, next):
 					return none
 			apron.append(_run_out(rim[k], on_ground, places, dice))
-		await next
+		if not await _still_there(on_ground, next):
+			return none
 		for k in range(0, apron.size(), ROWS_WOVEN):
 			_weave(sheet, apron, k)
-			await next
-	if not on_ground.is_valid():
-		return none
+			if not await _still_there(on_ground, next):
+				return none
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, sheet)
 	var dust := Look.view(mesh, look.dust())
 	dust.name = "Ruts"
 	dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var parts: Array[GeometryInstance3D] = [dust]
-	await next
-	if not on_ground.is_valid():
+	if not await _still_there(on_ground, next):
 		dust.free()
 		return none
 	parts.append_array(Look.stones(places, look.ore()))
 	return parts
+
+
+# Waits for the next picture, and says if the hoist the road belongs to is still there after it.
+static func _still_there(on_ground: Callable, next: Signal) -> bool:
+	if not next.is_null():
+		await next
+	return on_ground.is_valid()
 
 
 static func way_at(out: Vector3, other: Vector3, share: float) -> Vector3:

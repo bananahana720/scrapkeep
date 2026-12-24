@@ -13,6 +13,8 @@ const HIGHEST := 0.4
 
 # So many points of the ground may be asked for between two pictures. One costs about 5 microseconds.
 const MOST_AT_ONCE := 260
+# The road is laid in at least so many pieces.
+const LEAST_WAITS := 30
 
 var checks := T.new("pit_spill_test")
 var _asked := {}
@@ -27,14 +29,21 @@ func _run() -> void:
 	var bearings: Array[Vector3] = [Vector3.FORWARD, Vector3.RIGHT]
 	var parts: Array[GeometryInstance3D] = await Spill.lay(bearings, _edge, _ground, Look.new(), process_frame)
 	checks.check("no picture waits for more than a small piece of the work (%d of %d points)" % [_most(), _all()], _most() <= MOST_AT_ONCE and _all() > MOST_AT_ONCE * 10)
-	var gone := Node3D.new()
-	gone.set_script(_script_of("extends Node3D\nfunc ground(at: Vector3) -> Vector3:\n\treturn at"))
-	_dropped(bearings, gone)
-	await process_frame
-	gone.free()
-	for i in 3:
-		await process_frame
-	checks.check("a hoist that goes away takes its unfinished road with it", _after == 0, str(_after))
+	# Gone at every one of its waits, so that none forgets to look, until the road is done before the hoist goes.
+	var waits := 0
+	_after = 0
+	while _after == 0 and waits < 200:
+		var gone := Node3D.new()
+		gone.set_script(_script_of("extends Node3D\nfunc ground(at: Vector3) -> Vector3:\n\treturn at"))
+		_after = -1
+		_dropped(bearings, gone)
+		for i in waits:
+			await process_frame
+		gone.free()
+		for i in 2:
+			await process_frame
+		waits += 1
+	checks.check("a hoist that goes away takes its unfinished road with it, at each of its waits", waits > LEAST_WAITS and _after == 4, "%d waits, then %d parts" % [waits - 1, _after])
 	checks.check("it is one mesh and three heaps of stones", parts.size() == 4, str(parts.size()))
 	var holder := Node3D.new()
 	root.add_child(holder)
@@ -86,7 +95,10 @@ func _all() -> int:
 
 
 func _dropped(bearings: Array[Vector3], owner: Node3D) -> void:
-	_after = (await Spill.lay(bearings, _edge, Callable(owner, "ground"), Look.new(), process_frame)).size()
+	var parts: Array[GeometryInstance3D] = await Spill.lay(bearings, _edge, Callable(owner, "ground"), Look.new(), process_frame)
+	_after = parts.size()
+	for part in parts:
+		part.free()
 
 
 func _script_of(source: String) -> GDScript:
