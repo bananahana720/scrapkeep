@@ -6,8 +6,8 @@ extends SceneTree
 #   played   a save with runs behind it: the pilot's first words have been heard
 #   cut      a new save whose first words were taken down before anybody could read them
 #   skipped  a new save that never came to them
-# It goes up once, with no machine within 30 m, behind the find's card, and stands until it was read. Only a warning
-# may take it down, and then it comes once more.
+# It goes up with no machine within 40 m, behind the find's card, and stands until it was read. Only a warning or a
+# fight at the ball may take it down, and then it comes again.
 #   --only=sable   plays one pilot, --save=cut one save, --speed=14 one pace
 #
 # PLANT --plant-old-calm -> [sable, played, 22 m/s has the turn on the way]
@@ -54,8 +54,8 @@ var _riding := false
 
 
 class OldCalm extends MomentWatch:
-	func _machine_near() -> bool:
-		return super() or _drawer.in_combat()
+	func _machine_near(within := FightWatch.NEAR_M) -> bool:
+		return super(within) or _drawer.in_combat()
 
 
 func _initialize() -> void:
@@ -213,18 +213,21 @@ func _ride(who: String, save: String, speed: float) -> void:
 			last.up += step
 			last.whole = MomentWatch.READ_S + MomentWatch.READ_WORD_S * words.split(" ").size() - FRAME_S
 			warned = _bubble.danger_due() or lines.director.is_waiting("low_health")
-		elif last.up > 0.0 and lines.director.said_now("turn"):
+		elif last.up > 0.0 and not last.has("ended"):
+			last.ended = "warning" if warned or _bubble.danger_due() else ("fight" if _bubble.in_duel() or _bubble.in_combat() and _nearest() <= FightWatch.NEAR_M + 1.0 else "")
+		if not _bubble.still_up(words) and last.up > 0.0 and lines.director.said_now("turn"):
 			until = minf(until, _clock + AFTER_S)
 	_riding = false
 	print("MET %s: room %.1f s, said %s, cut %s, fight %.1f s of %.1f, a card waited %.1f s at most" % [name, room_at - start,
-		said.map(func(s): return "%s %.1f s after the room at %s, %.1f s up of %.1f, nearest machine %.0f m" % [
-			s.id, s.at - room_at, s.ball.snappedf(1.0), s.up, s.whole, s.near]), cuts, fought, _clock - start, longest])
+		said.map(func(s): return "%s %.1f s after the room at %s, %.1f s up of %.1f, nearest machine %.0f m, ended by '%s'" % [
+			s.id, s.at - room_at, s.ball.snappedf(1.0), s.up, s.whole, s.near, s.get("ended", "")]), cuts, fought, _clock - start, longest])
 	_t.check("%s has the turn on the way" % name, not said.is_empty(), "%.0f s ridden, the room at %.1f s" % [_clock - start, room_at - start])
 	if not said.is_empty():
-		_t.check("%s: with no machine near" % name, said.all(func(s): return s.near > FightWatch.NEAR_M), "")
+		_t.check("%s: with no machine near" % name, said.all(func(s): return s.near > MomentWatch.TURN_CLEAR_M - 1.0), "")
 		_t.check("%s: and no card waiting for it" % name, said.all(func(s): return not s.card), "")
 		_t.check("%s: it stands until it was read" % name, said.back().up >= said.back().whole, "%.1f s of %.1f" % [said.back().up, said.back().whole])
-		_t.check("%s: begun once, or again after a warning" % name, said.size() == 1 or said.size() == 2 and warned, "%d times, %s" % [said.size(), cuts])
+		_t.check("%s: begun once, or again after a warning or a fight at the ball" % name,
+			said.slice(0, -1).all(func(s): return s.get("ended", "") != ""), "%d times, %s, %s" % [said.size(), said.map(func(s): return s.get("ended", "")), cuts])
 	_game.bot_driven = true
 	_game.free()
 	_game = null

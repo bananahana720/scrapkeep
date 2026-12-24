@@ -23,6 +23,7 @@ const LineMemory := preload("res://src/core/line_memory.gd")
 #   --plant-flat-near      a machine far below the ball counts as near
 #   --plant-turn-deaf      a warning does not take the turn down
 #   --plant-turn-fights    nor does a fight at the ball
+#   --plant-turn-edge      the turn begins with a machine just outside a fight's reach
 #   --plant-full-first-rest  a pilot's first words sit out a full rest after the hello, read or cut
 
 const DIR := "user://moment_watch_test"
@@ -181,8 +182,13 @@ class CutIsSaid extends Watch:
 
 
 class FlatNear extends Watch:
-	func _machine_near() -> bool:
+	func _machine_near(_within := 0.0) -> bool:
 		return _game.combat != null and not _game.combat.spatial_hash.near.is_empty()
+
+
+class TurnEdge extends Watch:
+	func _machine_near(_within := 0.0) -> bool:
+		return super()
 
 
 class TurnFights extends Watch:
@@ -308,7 +314,9 @@ func _game(profile: Profile, run_of = null, pilot := "pylon_engineer", unasked :
 		else (FullFirstRest if T.plant_active("--plant-full-first-rest")
 		else (FlatNear if T.plant_active("--plant-flat-near")
 		else (TurnDeaf if T.plant_active("--plant-turn-deaf")
-		else (NoFarewell if T.plant_active("--plant-no-farewell") else Watch)))))))).new()
+		else (TurnFights if T.plant_active("--plant-turn-fights")
+		else (TurnEdge if T.plant_active("--plant-turn-edge")
+		else (NoFarewell if T.plant_active("--plant-no-farewell") else Watch)))))))))).new()
 	root.add_child(watch)
 	watch.set_physics_process(false)
 	watch.setup(game, drawer, _rows(unasked))
@@ -812,6 +820,24 @@ func _turn_fought(inside: Vector3) -> void:
 			rig[0].combat.spatial_hash.near = []
 		_play(rig, 60.0, 0.1)
 		_t.eq("%s: %s" % [case[0], "it comes back until it was read" if goes else "said once"], rig[2].lines, ["turn", "turn", "turn", "turn"] if goes else ["turn"])
+	# A machine that hangs about at the edge of the fight does not make it come and go.
+	var edge := _on_the_way("turn_edge", "remembered_cannon")
+	edge[0].player.at = inside
+	edge[2].fighting = true
+	var at := func(metres: float) -> void:
+		edge[0].combat.spatial_hash.near = [{"kind": "chaser", "global_position": inside + Vector3(metres, 0.0, 0.0)}]
+	for i in 60:
+		at.call(29.0 if i % 2 == 0 else 33.0)
+		_play(edge, 5.0, 0.1)
+	_t.eq("a machine at the edge of the fight: it does not begin", edge[2].lines, [])
+	at.call(41.0)
+	for i in 300:
+		if edge[2].up > 0.0:
+			break
+		_play(edge, 0.1, 0.1)
+	at.call(33.0)
+	_play(edge, 60.0, 0.1)
+	_t.eq("with the machine off it does, and stands when that comes back to the edge", edge[2].lines, ["turn"])
 
 
 # A warning about a danger that is there now goes before it. It was not heard then, and comes back once.

@@ -59,6 +59,8 @@ const LOW_HULL := 0.3
 const PACK_M := 30.0
 # How long no machine has been near before the turn is asked for.
 const TURN_ALONE_S := 2.0
+# It begins only with every machine this far off. One that stays put at the edge of a fight would take it down again and again.
+const TURN_CLEAR_M := 40.0
 # After the last Warden there is no later park: from this long after the fall the turn waits for nothing but a fight,
 # whoever else is speaking, and the park's own stamp if there is no time to read before that.
 const LAST_CALL_S := 0.5
@@ -568,7 +570,7 @@ func _has_traces() -> bool:
 # The turn is owed from its room on, until it has been read once in this run, and asked for only while
 # nothing is near. A park further on takes it from a pilot whose words fit any park.
 func _watch_turn(delta: float) -> void:
-	_alone = 0.0 if _drawer.in_duel() or _machine_near() else _alone + delta
+	_alone = 0.0 if _drawer.in_duel() or _machine_near(TURN_CLEAR_M) else _alone + delta
 	_leaving = _leaving + delta if _on_the_way_out() else 0.0
 	_room_left = 0.0 if _from_room() <= MomentRows.TURN.within else _room_left + delta
 	_turn_due = _turn_due or _turn_reached()
@@ -628,12 +630,12 @@ func _by_the_room() -> bool:
 	return _from_room() <= MomentRows.TURN.near_m or _room_left <= MomentRows.TURN.after_s
 
 
-func _machine_near() -> bool:
+func _machine_near(within := FightWatch.NEAR_M) -> bool:
 	var combat = _game.get("combat")
 	var ball: Vector3 = _game.player.shown_position()
 	# The hash knows no height: a machine at the bottom of a pit is not near.
-	return combat != null and combat.spatial_hash.query_radius(ball, FightWatch.NEAR_M) \
-		.any(func(enemy): return "kind" in enemy and enemy.global_position.distance_to(ball) <= FightWatch.NEAR_M)
+	return combat != null and combat.spatial_hash.query_radius(ball, within) \
+		.any(func(enemy): return "kind" in enemy and enemy.global_position.distance_to(ball) <= within)
 
 
 func _warning_waits() -> bool:
