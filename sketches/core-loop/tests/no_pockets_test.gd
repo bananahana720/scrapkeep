@@ -250,6 +250,8 @@ func _find(kind: String, where: String, at: Vector3, more: String) -> void:
 	var key := "%s %s %s" % [kind, fight, (at / 2.0).round()]
 	if not findings.has(key):
 		findings[key] = {"line": "%s | %s | (%.2f, %.2f, %.2f) | %s" % [kind, fight, at.x, at.y, at.z, more], "when": []}
+		# At once, for a run that is cut off never reaches the list at the end.
+		print("FINDING NEW %s | in %s" % [findings[key]["line"], where])
 	findings[key]["when"].append(where.get_slice(" ", 2) + where.get_slice(" ", 3))
 
 
