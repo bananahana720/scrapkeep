@@ -6,7 +6,9 @@ extends RefCounted
 # comes down on its deck: only a ball that would steer past it is led back. If the arc needed less speed than the ball
 # brought, the rest is given back along its way in the first second on the deck.
 # A place ahead of the ball always goes before one behind it. With nothing ahead the ball swings round and comes back in.
-# For a ball with little speed of its own, a deck that comes before the one it last rolled on goes last of all.
+# For a ball with little speed of its own, a deck that comes before the one it last rolled on goes last of all. So does the
+# landmark's deck for every ball that last rolled on another one: a fall should not start the park's last fight. Only a ball
+# that has rolled on the deck before it, and then falls time after time without coming to a deck it does not know, may go over.
 
 const LandingPlaces := preload("res://src/world/park/landing_places.gd")
 const BallRules := preload("res://src/movement/ball_rules.gd")
@@ -105,6 +107,10 @@ const PAY_FALL := 8.0
 const PAY_S := 1.0
 const PAY_ACCEL := 90.0
 const TOUCH_M := 1.6
+# The ball asks which deck it rolls on each time it has gone this far.
+const DECK_EVERY_M := 24.0
+# With this many falls in a row and no new deck between them, a ball may go over to the landmark's.
+const FALLS_TO_GO_OVER := 3
 # The net reaches further than the park, but not past the end of the map. There it holds a ball back while it hangs.
 const RIM_ACCEL := 120.0
 const RIM_SPARE_M := 5.0
@@ -123,6 +129,10 @@ var _places := PackedVector3Array()
 var _onward := PackedVector2Array()
 # Where the ball last rolled on a deck.
 var _rolled := Vector3.INF
+# The decks it has rolled on, where it last asked, and how often it was caught since it came to a new one.
+var _known := {}
+var _asked := Vector3.INF
+var _falls := 0
 var _gate := Vector2.INF
 var _inside := Rect2()
 # Says whether a ball can fly from one point to the next, if whoever knows the heights knows that too.
@@ -137,7 +147,7 @@ var _ranked := PackedInt32Array()
 # How many of them lie ahead.
 var _ahead := 0
 var _hidden_ahead := false
-# How many of the ranked places come before those on a deck the ball has already passed.
+# How many of the ranked places come before those that go last of all.
 var _onward_left := 0
 # A place that can be reached, but where the ball would come down slowly.
 var _second_best := Vector3.INF
@@ -212,10 +222,12 @@ func step(delta: float, ball: Vector3, velocity: Vector3, facing: Vector3, own_f
 		_brought = Vector3(velocity.x, 0.0, velocity.z)
 		_stop_accel = maxf(CATCH_ACCEL, velocity.y * velocity.y / (2.0 * CATCH_DEPTH_M))
 		facts.append(CATCH)
+		_falls += 1
 	if velocity.y > -PAY_FALL and ball.y > _net_y:
 		var deck := _ground(ball)
 		if deck > _net_y and ball.y < deck + TOUCH_M:
 			_rolled = ball
+			_know_deck(ball)
 	match state:
 		IDLE:
 			# A fast ball can cross the end of the map before it is low enough to be caught.
@@ -331,12 +343,26 @@ func _held_in(ball: Vector3, velocity: Vector3) -> Vector3:
 	return push
 
 
+func _know_deck(ball: Vector3) -> void:
+	if ball.distance_to(_asked) < DECK_EVERY_M:
+		return
+	_asked = ball
+	var deck := _landings.deck_at(ball)
+	if not _known.has(deck):
+		_known[deck] = true
+		_falls = 0
+
+
+func _may_go_over() -> bool:
+	return _falls >= FALLS_TO_GO_OVER and _known.has(_landings.deck_before)
+
+
 func _ground(ball: Vector3) -> float:
 	return float(_heights.call(PackedVector2Array([Vector2(ball.x, ball.z)]))[0])
 
 
 # Ranks the landing places for a ball that hangs in the net here: those ahead first, then those behind,
-# and for a slow ball last those on a deck it has already passed, each group by cost.
+# and last those on a deck it has already passed, if it is slow, or on the landmark's, each group by cost.
 func _rank(ball: Vector3, velocity: Vector3, facing: Vector3) -> void:
 	_way = Vector2(velocity.x, velocity.z) if _rolls == 0 else Vector2(_brought.x, _brought.z)
 	var slow := _way.length() < OWN_WAY_SPEED or _brought.length() < REBOUND_SPEED
@@ -351,7 +377,8 @@ func _rank(ball: Vector3, velocity: Vector3, facing: Vector3) -> void:
 	var ahead := PackedFloat64Array()
 	var behind := PackedFloat64Array()
 	var passed := PackedFloat64Array()
-	var from_deck := _landings.deck_at(_rolled) if slow and _rolled.is_finite() else -1
+	var from_deck := _landings.deck_at(_rolled) if _rolled.is_finite() else -1
+	var spared := _landings.landmark_deck if from_deck >= 0 and from_deck != _landings.landmark_deck and not _may_go_over() else -1
 	var nearest := INF
 	_reaches = false
 	for i in _places.size():
@@ -372,7 +399,7 @@ func _rank(ball: Vector3, velocity: Vector3, facing: Vector3) -> void:
 		cost += maxf(0.0, _out - far / seconds) * SLOW_COST
 		# Sorted by cost, with the place's number behind the point.
 		var key := floorf(cost * 1000.0) + (i + 0.5) / _places.size()
-		if from_deck >= 0 and _landings.is_back(from_deck, _landings.deck[i]):
+		if from_deck >= 0 and (_landings.deck[i] == spared or slow and _landings.is_back(from_deck, _landings.deck[i])):
 			passed.append(key)
 		elif dot >= AHEAD_DOT:
 			ahead.append(key)
@@ -419,10 +446,14 @@ func _look(ball: Vector3, velocity: Vector3) -> bool:
 			if _hidden_ahead and _rolls == 0:
 				_ranked.clear()
 				return false
-		# Only decks it has already passed are left: first roll out from under this one, as often as there is a roll.
-		if k == _onward_left and _rolls < ROLLS:
-			_ranked.clear()
-			return false
+		# Only those that go last of all are left: first roll out from under this deck, as often as there is a roll, and
+		# then a slow way to another place still goes before them.
+		if k == _onward_left:
+			if _rolls < ROLLS:
+				_ranked.clear()
+				return false
+			if _second_best.is_finite() and _try(ball, velocity, _second_best, 0.0):
+				return true
 		var place := _places[_ranked[k]]
 		var road := _onward[_ranked[k]] - Vector2(place.x, place.z)
 		var at_gate := _onward[_ranked[k]] == _gate and road.normalized().dot(Vector2(place.x - ball.x, place.z - ball.z).normalized()) > AT_GATE_DOT

@@ -1,0 +1,74 @@
+extends SceneTree
+
+# smoke: timeout=600s
+# A fall never starts the park's last fight: the net gives a ball back to the park it still has to see.
+#   - a ball that last rolled on any other deck is not thrown onto the landmark's, slow or fast, along the park's road or
+#     toward the landmark, in both parks with a net and at 60, 90 and 120 Hz;
+#   - a ball that last rolled on the landmark's deck comes back to it, on whatever side it left;
+#   - on the third fall in a row between decks it knows, a ball may go over.
+# tools/catch_net_probe.gd flies the real ball off the real decks. tests/catch_net_test.gd holds how falls are counted.
+# Planted fault: `-- --plant-no-spared-deck` flies them with a net that treats the landmark's deck like any other; it must fail.
+
+const ChildRuns := preload("res://tests/trees/child_runs.gd")
+const T := preload("res://tests/support/t.gd")
+
+const PLANT := "--plant-no-spared-deck"
+const PARKS := ["park_islands", "park_crown"]
+const CLOCKS := [60, 90, 120]
+const WALL_S := 170.0
+const CHILDREN := 4
+const LEAST_THROWN := 40
+
+var _t := T.new("net_back_into_park_test")
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var jobs := []
+	for park: String in PARKS:
+		for hz: int in CLOCKS:
+			jobs.append(_job(park, ["--hz=%d" % hz] + (["--no-spared-deck"] if T.plant_active(PLANT) else [])))
+		jobs.append(_job(park, ["--hz=90", "--falls=2"]))
+	var results: Array = ChildRuns.run(jobs, WALL_S, CHILDREN)
+	for park: String in PARKS:
+		for hz: int in CLOCKS:
+			_judge("%s at %d Hz" % [park, hz], results.pop_front())
+		var third := _thrown(results.pop_front())
+		_t.check("%s: a third fall may go over" % park, third[0].any(func(f: Array) -> bool: return f[21] == third[2]))
+	quit(_t.verdict())
+
+
+func _job(park: String, args: Array) -> Dictionary:
+	return {"script": "res://tools/catch_net_probe.gd", "args": ["--ways", "--park=" + park] + args}
+
+
+func _judge(what: String, result: Dictionary) -> void:
+	var thrown := _thrown(result)
+	var goal: int = thrown[2]
+	_t.check("%s: every ball was flown and stands on a deck" % what, thrown[3], "exit %d" % result["code"])
+	_t.check("%s: the net threw balls of all kinds" % what, thrown[0].size() >= LEAST_THROWN and thrown[1].size() >= LEAST_THROWN, "%d and %d" % [thrown[0].size(), thrown[1].size()])
+	_none("%s: from another deck none lands on the landmark's" % what, thrown[0].filter(func(f: Array) -> bool: return f[21] == goal))
+	_none("%s: from the landmark's deck all come back to it" % what, thrown[1].filter(func(f: Array) -> bool: return f[21] != goal))
+
+
+# The falls off other decks, those off the landmark's, that deck's number, and whether every planned ball stands on a deck.
+func _thrown(result: Dictionary) -> Array:
+	var falls := []
+	var goal := -1
+	var planned := -1
+	for line in String(result["log"]).split("\n"):
+		if line.begins_with("PLAN "):
+			goal = int(line.get_slice(" ", 1))
+			planned = int(line.get_slice(" ", 2))
+		elif line.begins_with("DROP "):
+			falls.append(JSON.parse_string(line.trim_prefix("DROP ")))
+	var whole: bool = goal >= 0 and falls.size() == planned and falls.all(func(f: Array) -> bool: return f[7] == "deck")
+	var thrown := falls.filter(func(f: Array) -> bool: return f.size() > 21 and f[8] > 0)
+	return [thrown.filter(func(f: Array) -> bool: return f[20] != goal), thrown.filter(func(f: Array) -> bool: return f[20] == goal), goal, whole]
+
+
+func _none(what: String, bad: Array) -> void:
+	_t.check(what, bad.is_empty(), "%d do: %s" % [bad.size(), str(bad.slice(0, 3))])

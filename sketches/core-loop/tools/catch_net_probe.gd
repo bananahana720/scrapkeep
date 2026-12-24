@@ -9,6 +9,11 @@ extends SceneTree
 # stands still out there or goes through timber that is only drawn. --trap adds a pocket under both edges that has to be
 # found. --slow lets balls slower than 6 m/s leave every deck on every side, the stick let go, and tells the deck of both
 # ends. --cases flies the falls a player reported. --unled lets a ball steer past its deck.
+# Three plans tell the deck of both ends too, and choose their own count: --ways rolls a ball off every deck, slow and
+# fast, along the park's road and toward the landmark (off the landmark's deck on every side); --toward drops one all along
+# the straight way from each deck to the landmark; --grid drops one everywhere that last rolled before the landmark.
+# --falls=2 lets the net know every deck and catch the ball twice before. --no-spared-deck is the net without its rule for
+# the landmark's deck.
 const Terrain := preload("res://src/world/terrain.gd")
 const CatchNet := preload("res://src/world/catch_net.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
@@ -32,6 +37,13 @@ const POOL := 64
 const JUMP_MOST := 15.0
 const TURNS_S := 1
 const SLOWER_THAN := 6.0
+const WAY_SPEEDS := [3.0, 14.0, 30.0, 50.0]
+const WAY_PLACES := 4
+const TOWARD_SPEEDS := [14.0, 30.0, 45.0]
+const TOWARD_FALL := 30.0
+const TOWARD_EVERY_M := 20.0
+const GRID_M := 40.0
+const GRID_BEYOND_M := 60.0
 # --sides: the speeds at the edge, how far along the deck from the start, and how far to the side a ball aims.
 const SIDE_SPEEDS := [14.0, 20.0, 27.0]
 const SIDE_ALONG_M := Vector2(8.0, 58.0)
@@ -63,6 +75,14 @@ var slow := false
 # The open ground above the net, grouped by the deck of the nearest landing place.
 var grounds := {}
 var unled := false
+var ways := false
+var toward := false
+var grid := false
+var falls := 0
+var spares := true
+var goal_deck := -1
+# Where each ball last rolled, its start, way, speed and fall.
+var plan: Array[Array] = []
 var park := Park.new()
 var graph
 # Only these samples, each told tick by tick when the net changes what it does.
@@ -86,6 +106,12 @@ func _initialize() -> void:
 		cases = cases or arg == "--cases"
 		slow = slow or arg == "--slow"
 		unled = unled or arg == "--unled"
+		ways = ways or arg == "--ways"
+		toward = toward or arg == "--toward"
+		grid = grid or arg == "--grid"
+		spares = spares and arg != "--no-spared-deck"
+		if arg.begins_with("--falls="):
+			falls = int(arg.trim_prefix("--falls="))
 		if arg.begins_with("--park="):
 			park.DEFS[0]["map"] = arg.trim_prefix("--park=")
 		if arg.begins_with("--seed="):
@@ -123,6 +149,13 @@ func _run() -> void:
 	graph = Activities.shared_graph("res://assets/park/%s/graph.bin" % park.DEFS[0]["map"])
 	if slow:
 		_find_grounds()
+	goal_deck = terrain.map().landing_places().landmark_deck
+	if not spares:
+		terrain.map().landing_places().landmark_deck = -1
+	if ways or toward or grid:
+		_make_plan()
+		count = plan.size()
+		print("PLAN %d %d" % [goal_deck, count])
 	var trials := []
 	for i in mini(only.size() if only else count, POOL):
 		var player := PlayerBall.new()
@@ -222,11 +255,20 @@ func _sample(player: PlayerBall) -> Dictionary:
 		way = row[1] / speed
 		fall = 0.0
 		held = way
+	if plan:
+		off = plan[next][0]
+		start = plan[next][1]
+		way = plan[next][2]
+		speed = plan[next][3]
+		fall = plan[next][4]
+		angle = atan2(way.x, way.z)
 	player.reset_to(start, way * speed + Vector3.DOWN * fall)
 	player.source.hold = {"move": Vector2(0.0, 1.0)} if held != Vector3.ZERO else {}
 	if held != Vector3.ZERO:
 		player.drive_basis = Basis.looking_at(held)
 	var net = CatchNet.made_for(terrain.map(), tuning.f("gravity"), terrain.heights, tuning.f("cruise"))
+	if falls > 0:
+		_fell_before(net, start)
 	if off.is_finite():
 		# The net has seen it roll here.
 		net.step(1.0 / hz, off + Vector3.UP * Tuning.RADIUS, way * speed, way)
@@ -234,6 +276,64 @@ func _sample(player: PlayerBall) -> Dictionary:
 	return {"off": off, "player": player, "net": net, "way": way, "ticks": 0, "throws": 0, "rolled": 0, "still": 0, "through": [], "turns": turns,
 		"start": [hz, next, start.x, start.z, speed, rad_to_deg(angle), fall],
 		"held": rad_to_deg(way.signed_angle_to(held, Vector3.UP)) if held != Vector3.ZERO else null}
+
+
+func _make_plan() -> void:
+	var places = terrain.map().landing_places()
+	var goal := Vector3(terrain.map().landmark.x, 0.0, terrain.map().landmark.z)
+	var on := {}
+	for i in places.at.size():
+		on.get_or_add(places.deck[i], []).append(i)
+	if grid:
+		var from: Vector3 = places.at[on[places.deck_before][0]]
+		var area: Rect2 = terrain.map().play_rect.grow(GRID_BEYOND_M)
+		for z in range(int(area.position.y), int(area.end.y), int(GRID_M)):
+			for x in range(int(area.position.x), int(area.end.x), int(GRID_M)):
+				var at := Vector3(x, 0.0, z)
+				_plan_fall(from, at, _flat_way(at, goal), TOWARD_SPEEDS[0])
+				_plan_fall(from, at, _flat_way(at, goal), TOWARD_SPEEDS[-1])
+		return
+	for deck: int in on:
+		for k in WAY_PLACES:
+			var i: int = on[deck][(2 * k + 1) * on[deck].size() / (2 * WAY_PLACES)]
+			var here: Vector3 = places.at[i]
+			var to_goal := _flat_way(here, goal)
+			var headings := [to_goal, _flat_way(here, Vector3(places.onward[i].x, 0.0, places.onward[i].y))]
+			if deck == goal_deck:
+				headings = range(8).map(func(part: int) -> Vector3: return Vector3.BACK.rotated(Vector3.UP, TAU * part / 8.0))
+			if ways:
+				for way: Vector3 in headings:
+					for speed: float in WAY_SPEEDS:
+						var rim := _rim(here, way)
+						plan.append([rim, _over(rim, way), way, speed, 0.0])
+			elif deck != goal_deck:
+				var rim := _rim(here, to_goal)
+				for m in range(int(TOWARD_EVERY_M), int(Vector2(goal.x - rim.x, goal.z - rim.z).length()), int(TOWARD_EVERY_M)):
+					for speed: float in TOWARD_SPEEDS:
+						_plan_fall(rim, rim + to_goal * m, to_goal, speed)
+
+
+func _plan_fall(from: Vector3, at: Vector3, way: Vector3, speed: float) -> void:
+	var net_y: float = terrain.map().sky_below()
+	if terrain.height(at.x, at.z) < net_y - Tuning.RADIUS:
+		plan.append([from, Vector3(at.x, net_y - 0.1, at.z), way, speed, TOWARD_FALL])
+
+
+func _flat_way(from: Vector3, to: Vector3) -> Vector3:
+	return Vector3(to.x - from.x, 0.0, to.z - from.z).normalized()
+
+
+# The net sees the ball roll on every deck, and then catches it so often.
+func _fell_before(net, over_the_net: Vector3) -> void:
+	var places = terrain.map().landing_places()
+	var seen := {}
+	for i in places.at.size():
+		if not seen.has(places.deck[i]):
+			seen[places.deck[i]] = true
+			net.step(1.0 / hz, places.at[i] + Vector3.UP * Tuning.RADIUS, Vector3.ZERO, Vector3.BACK)
+	for i in falls:
+		net.step(1.0 / hz, Vector3(over_the_net.x, terrain.map().sky_below() - 1.0, over_the_net.z), Vector3.DOWN, Vector3.BACK)
+		net.reset()
 
 
 func _find_grounds() -> void:

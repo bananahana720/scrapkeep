@@ -3,7 +3,7 @@ extends SceneTree
 # A park with an air row (park_islands) gives every ball a sail and throws it back out of the net.
 #   - a ball that never touches Space rolls off the first deck, is thrown, and stands on the next one;
 #   - wherever it falls, the net throws it once, onto a deck, gives it its speed back there, and never sets its place;
-#   - a ball that flies past the side of a deck is thrown onto it, not along it;
+#   - a ball that flies past the side of a deck it knows is thrown onto it, not along it;
 #   - the sail opens for a pilot with no glide of their own, and stays open while it rises;
 #   - Kest climbs higher on a held sail than a pilot without a glide;
 #   - Space lets go of a cable, and so does a wall across it;
@@ -253,6 +253,11 @@ func _leaves_the_sky() -> void:
 
 func _passes_a_deck() -> void:
 	for x: float in [232.0, -232.0]:
+		# The bowl is the landmark's deck. The net only gives a ball back to it that has rolled there.
+		var bowl := Vector2(signf(x) * 140.0, 560.0)
+		_start(Vector3(bowl.x, _g.ctx.terrain.height(bowl.x, bowl.y) + 1.5, bowl.y), Vector3.ZERO)
+		for i in _hz:
+			await physics_frame
 		_start(Vector3(x, 60.0, 340.0), Vector3(0.0, 0.0, 45.0))
 		var throws := 0
 		var under := false

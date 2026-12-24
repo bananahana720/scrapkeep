@@ -9,6 +9,8 @@ extends SceneTree
 #   - it has back what the impact took, also when the impact shows a tick after the touch;
 #   - a ball that flew out over the gate comes down rolling toward it;
 #   - a slow ball that falls off a deck is never set down on an earlier one, and no other fall is changed by that;
+#   - a ball is not thrown onto the landmark's deck from another one, except on its third fall in a row with no new deck
+#     between them if it knows the deck before the landmark's, or with nothing else in reach;
 #   - planted: a place that stands over open sky is never thrown at.
 
 const CatchNet := preload("res://src/world/catch_net.gd")
@@ -46,6 +48,7 @@ func _run() -> void:
 	_swings_round()
 	_never_over_open_sky()
 	_keeps_the_order_of_the_decks()
+	_spares_the_landmark()
 	_falls_over_the_islands()
 	quit(_t.verdict())
 
@@ -96,6 +99,8 @@ func _net(spots: Array, there: Array, onward := Vector2.ZERO) -> CatchNet:
 	for spot: Vector2 in spots:
 		places.at.append(Vector3(spot.x, DECK_Y, spot.y))
 		places.onward.append(onward)
+		places.deck.append(places.deck.size())
+		places.step.append(0)
 	return CatchNet.new(AIR, GRAVITY, _ground.bind(there), places, WORLD, 14.0)
 
 
@@ -202,13 +207,64 @@ func _keeps_the_order_of_the_decks() -> void:
 			_after(spots, 0, goes_on, Vector3.BACK, true) == _after(spots, 0, goes_on, Vector3.BACK, false))
 
 
+# A far deck, one behind the ball and the landmark's ahead of it. The ball falls toward the landmark each time.
+func _spares_the_landmark() -> void:
+	var far := Vector2(0.0, -700.0)
+	var near := Vector2(0.0, -150.0)
+	var goal := Vector2(0.0, 170.0)
+	var spots := [far, near, goal]
+	_t.eq("planted, without its rule the first fall goes to the landmark", _lands_on(spots, _known(spots, [near], -1, 1), 1), [goal])
+	_t.eq("two falls lead back, the third may go over", _lands_on(spots, _known(spots, [near], 2, 1), 3), [near, near, goal])
+	_t.eq("then the ball belongs to the landmark's deck", _lands_on(spots, _known(spots, [near, goal], 2, 1), 2), [goal, goal])
+	_t.eq("who does not know the deck before the landmark's never goes over", _lands_on(spots, _known(spots, [near], 2, 0), 5), [near, near, near, near, near])
+	var net := _known(spots, [near], 2, 1)
+	_lands_on(spots, net, 2)
+	_roll(net, far)
+	_roll(net, near)
+	_t.eq("a deck it did not know starts the count again", _lands_on(spots, net, 3), [near, near, goal])
+	net = _known(spots, [far, near], 2, 1)
+	_lands_on(spots, net, 2)
+	_roll(net, far)
+	_roll(net, near)
+	_t.eq("one it did know does not", _lands_on(spots, net, 1), [goal])
+	spots = [far, goal]
+	_t.eq("with nothing else in reach the landmark's deck is taken", _lands_on(spots, _known(spots, [far], 1, 0), 1), [goal])
+
+
+# A net that has seen the ball roll on these decks, one after the other.
+func _known(spots: Array, rolled: Array, landmark: int, before: int) -> CatchNet:
+	var places := _row(spots, true)
+	places.landmark_deck = landmark
+	places.deck_before = before
+	var net := CatchNet.new(AIR, GRAVITY, _ground.bind(spots), places, WORLD, 14.0)
+	for deck: Vector2 in rolled:
+		_roll(net, deck)
+	return net
+
+
+func _roll(net: CatchNet, deck: Vector2) -> void:
+	net.step(TICK, Vector3(deck.x, DECK_Y + 1.0, deck.y), Vector3.ZERO, Vector3.BACK)
+
+
+func _lands_on(spots: Array, net: CatchNet, falls: int) -> Array:
+	var out := []
+	for i in falls:
+		var at: Vector3 = _fly(net, Vector3(0.0, -30.0, 30.0), spots)["at"]
+		out.append_array(spots.filter(func(d: Vector2) -> bool: return Vector2(at.x, at.z).distance_to(d) < DECK_M))
+	return out
+
+
 func _after(spots: Array, left: int, velocity: Vector3, facing: Vector3, in_order: bool) -> Vector3:
+	var net := CatchNet.new(AIR, GRAVITY, _ground.bind(spots), _row(spots, in_order), WORLD, 14.0)
+	net.step(TICK, Vector3(spots[left].x, DECK_Y + 1.0, spots[left].y), Vector3.ZERO, facing)
+	return _fly(net, velocity, spots, 1.0, 0, facing)["at"]
+
+
+func _row(spots: Array, in_order: bool) -> LandingPlaces:
 	var places := LandingPlaces.new(null, 0.0, Vector2.ZERO, Vector2.ZERO)
 	for i in spots.size():
 		places.at.append(Vector3(spots[i].x, DECK_Y, spots[i].y))
 		places.onward.append(spots[mini(i + 1, spots.size() - 1)])
 		places.deck.append(i)
 		places.step.append(i if in_order else 0)
-	var net := CatchNet.new(AIR, GRAVITY, _ground.bind(spots), places, WORLD, 14.0)
-	net.step(TICK, Vector3(spots[left].x, DECK_Y + 1.0, spots[left].y), Vector3.ZERO, facing)
-	return _fly(net, velocity, spots, 1.0, 0, facing)["at"]
+	return places
