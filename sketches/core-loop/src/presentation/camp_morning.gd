@@ -2,7 +2,7 @@ extends Node
 
 # The start of a day in Camp, before the first light: the cup on the bench, the clock on its post, two tins that
 # go into the ball, and the ball that rolls. It plays before a run and then calls whoever begins it. play() with
-# `short` shows the clock and the tins alone, in two seconds. Any key or button ends it at once.
+# `short` shows the clock and the tins alone, in two seconds: a save gets the whole one once. Any key or button ends it at once.
 # The picture stays Camp's until leave(), so that the caller can cover it first.
 
 const WorldLook := preload("res://src/presentation/world_look.gd")
@@ -16,6 +16,7 @@ const Yard := preload("res://src/world/camp_yard.gd")
 
 # Over the menus and under the launch.
 const LAYER := 118
+const SEEN := "camp_morning"
 const DARK_S := 0.35
 const SHORT_DARK_S := 0.10
 const LIGHT_S := 0.45
@@ -137,6 +138,14 @@ func days() -> int:
 	return int(_game.ctx.profile.stat(Secrets.DOOR_RUNS)) if _game.ctx.profile != null else 0
 
 
+# Whether this save had its first day. A run it once began counts too, from before there was a scene.
+func seen() -> bool:
+	if _game.screens.ui_profile.seen(SEEN):
+		return true
+	var profile = _game.ctx.profile
+	return days() > 0 or (profile != null and (profile.last_pilot() != "" or profile.stat("deaths") > 0.0 or profile.stat("runs_won") > 0.0))
+
+
 # How the clock's card looks on the given day.
 func mark(day: int) -> void:
 	_card(day, 0.0)
@@ -144,6 +153,11 @@ func mark(day: int) -> void:
 
 func playing() -> bool:
 	return _layer != null
+
+
+# Which picture stands: cup, clock or ball, none while it is dark.
+func shot() -> String:
+	return _shot if playing() else ""
 
 
 # `day` counts the mornings from 1: as many holes has the card once the lever came down. `then` is called once,
@@ -540,6 +554,7 @@ func _end() -> void:
 	if _ended:
 		return
 	_ended = true
+	_game.screens.ui_profile.mark_seen(SEEN)
 	var then := _then
 	_then = Callable()
 	if then.is_valid():

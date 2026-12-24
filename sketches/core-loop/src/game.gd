@@ -290,6 +290,10 @@ var _camp_wanted := false
 var _booted_in_steps := false
 const CAMP_WAIT := "Lighting the lamps"
 var _pending_pilot := -1
+# The screen that pilot was asked on. Whoever leaves it takes the start back.
+var _pending_on := "class_select"
+# For tests: the day opens in Camp as it does for a player, without a screen.
+var force_morning := false
 var _pending_since_ms := 0
 var _gameplay_bg_queue: Array[String] = []
 var _park_scripts_total := 0
@@ -2115,7 +2119,7 @@ func hold_for_dev(on: bool) -> void:
 func _on_flow_changed(_state: String) -> void:
 	if _state == "title" and _gameplay_ready and presentation != null and presentation.title_stage == null:
 		_restore_title()
-	if _state != "class_select":
+	if _state != _pending_on:
 		_pending_pilot = -1
 	var playing: bool = flow.hands_on()
 	_hands_on = playing
@@ -2163,15 +2167,25 @@ func pick_pilot(index: int) -> void:
 	if not _gameplay_ready:
 		if _pending_pilot < 0 and flow.state_name() == "class_select":
 			_pending_pilot = index
+			_pending_on = "class_select"
 			screens.wait_for_park(index)
 			screens.sync_play_waiting(true, gameplay_load_progress(), _gameplay_stage_label())
 		return
 	if launch_take.busy() or _pending_pilot >= 0 or morning_playing():
 		return
-	if launch_take.force_live or not _take_live():
+	if not _opens_day():
 		_take_off(index)
 		return
+	_open_day(index)
+
+
+func _opens_day() -> bool:
+	return force_morning or (_take_live() and not launch_take.force_live)
+
+
+func _open_day(index: int) -> void:
 	_pending_pilot = index
+	_pending_on = flow.state_name()
 	_pending_since_ms = Time.get_ticks_msec()
 	_step_morning()
 
@@ -2186,6 +2200,11 @@ func _step_morning() -> void:
 	const FRAME_USEC := 9000
 	const PATIENCE_MS := 6000
 	var index := _pending_pilot
+	var from_title := _pending_on == "title"
+	if from_title and screens.walking():
+		_pending_pilot = -1
+		screens.sync_play_waiting(false, 1.0)
+		return
 	var late := Time.get_ticks_msec() - _pending_since_ms > PATIENCE_MS
 	var up := false
 	if _menu_step < MENU_STEPS:
@@ -2197,13 +2216,15 @@ func _step_morning() -> void:
 		while not up and not camp_hub.only_waits() and Time.get_ticks_usec() - from < FRAME_USEC:
 			up = camp_hub.build_a_little()
 	if not up and not late:
-		screens.wait_for_park(index)
+		if not from_title:
+			screens.wait_for_park(index)
 		screens.sync_play_waiting(true, camp_hub.how_built() if _menu_step >= MENU_STEPS else 0.0, CAMP_WAIT)
 		return
 	_pending_pilot = -1
 	screens.sync_play_waiting(false, 1.0)
-	if not up or not camp_morning.play(camp_morning.days() + 1, flow.classes[index], _take_off.bind(index)):
-		_take_off(index)
+	var go := _launch_known.bind(_leave_menu.bind(flow.classes[index].id)) if from_title else _take_off.bind(index)
+	if not up or not camp_morning.play(camp_morning.days() + 1, flow.classes[index], go, camp_morning.seen()):
+		go.call()
 
 
 # The scene leaves the threads idle, and the first park's pipe works are the slowest thing behind the cover.
@@ -2273,7 +2294,12 @@ func launch_from_gate(thrown: bool) -> void:
 
 # From the title into the first park, with the pilot and the kit of last time.
 func launch_straight() -> void:
+	if launch_take.busy() or _pending_pilot >= 0 or morning_playing():
+		return
 	var def := gate_pilot()
+	if def != null and _opens_day():
+		_open_day(flow.classes.find(def))
+		return
 	_launch_known(_leave_menu.bind(def.id if def != null else ""))
 
 
@@ -2286,6 +2312,8 @@ func _launch_known(wind: Callable) -> void:
 	launch_take.live = _take_live()
 	launch_take.destination(ctx.stages.of(1))
 	launch_take.play(func():
+		if morning_playing():
+			camp_morning.leave()
 		if flow.state_name() != "title":
 			return
 		screens.stop_walk_for_launch()

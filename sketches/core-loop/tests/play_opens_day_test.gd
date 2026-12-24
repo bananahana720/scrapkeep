@@ -1,0 +1,171 @@
+# smoke: fixed-fps=60 timeout=300s
+extends SceneTree
+
+# A run opens in Camp (camp_morning.gd), from Play on the title and from the pilot page alike:
+#   - an empty save, which has no pilot page at all, gets the whole scene, and the run follows it by itself;
+#   - every later run gets the short one, and so does a save from before the scene that has a run behind it;
+#   - a key ends either, and the whole one counts as seen once it is over or ended, not when it begins;
+#   - the Play key pressed twice starts one run;
+#   - whoever goes to the pilot page or into Camp while Play waits for Camp to stand takes the start back;
+#   - where Camp cannot show it, the run starts without it.
+#
+# PLANT --plant-seen -> [the first run of a save opens with the whole scene]
+
+const T := preload("res://tests/support/t.gd")
+const Game := preload("res://src/game.gd")
+const CampMorning := preload("res://src/presentation/camp_morning.gd")
+const Intent := preload("res://src/movement/intent.gd")
+
+const SCENE_S := 14
+const WHOLE := ["cup", "clock", "ball"]
+const SHORT := ["clock", "ball"]
+
+var _t := T.new("play_opens_day_test")
+var _game
+var _runs := [0]
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func _until(done: Callable, seconds: int) -> bool:
+	for i in seconds * 60:
+		if done.call():
+			return true
+		await process_frame
+	return done.call()
+
+
+# The game's patience with Camp runs on the wall clock, so the scene is asked for with Camp up already.
+func _boot(camp_stands := true) -> void:
+	if _game != null:
+		_game.free()
+	_game = Game.new()
+	_game.test_mode = true
+	root.add_child(_game)
+	while _game.flow == null or not _game.gameplay_ready():
+		await process_frame
+	_game.bot_driven = false
+	_game.force_morning = true
+	_game.player.source = Intent.Scripted.new()
+	_runs = [0]
+	_game.ctx.events.run_started.connect(func(_class_id: String): _runs[0] += 1)
+	if camp_stands:
+		_game.camp_hub.ensure_built()
+	await _frames(3)
+
+
+func _key(code: Key) -> void:
+	var key := InputEventKey.new()
+	key.keycode = code
+	key.physical_keycode = code
+	key.pressed = true
+	root.push_input(key)
+
+
+# Camp's parts come when somebody needs them, so there may be no scene yet to ask.
+func _playing() -> bool:
+	return _game.camp_morning != null and _game.camp_morning.playing()
+
+
+func _shot() -> String:
+	return _game.camp_morning.shot() if _playing() else ""
+
+
+func _in_park() -> bool:
+	return _game.flow.in_stage() and _game.run.stage == 1
+
+
+# Until the ball is in the park: the pictures of the scene in their order.
+func _pictures() -> Array:
+	var seen := []
+	for i in SCENE_S * 60:
+		if _in_park():
+			break
+		if _shot() != "" and (seen.is_empty() or seen[-1] != _shot()):
+			seen.append(_shot())
+		await process_frame
+	return seen
+
+
+func _back_to_title() -> void:
+	_game.flow.end_run_summary(false)
+	_game.flow.show_title()
+	await _frames(3)
+
+
+func _run() -> void:
+	await _boot()
+	if "--plant-seen" in OS.get_cmdline_user_args():
+		_game.screens.ui_profile.mark_seen(CampMorning.SEEN)
+	_t.check("an empty save has no pilot page", _game.screens.button_for("pilot") == null)
+	_game.screen_key(KEY_SPACE)
+	_game.screen_key(KEY_SPACE)
+	_t.eq("the first run of a save opens with the whole scene", await _pictures(), WHOLE)
+	_t.check("the run follows by itself", _in_park(), _game.flow.state_name())
+	_t.eq("one run began", _runs[0], 1)
+	_t.eq("with the first pilot", _game.run.class_id(), _game.flow.classes[0].id)
+	_t.check("the scene has let go of the picture", not _playing() and _game.camera.cam.current and not _game.screens.visible)
+
+	await _back_to_title()
+	_game.screen_key(KEY_SPACE)
+	_t.eq("the second run opens with the short one", await _pictures(), SHORT)
+	await _back_to_title()
+	_game.screen_key(KEY_P)
+	await _frames(3)
+	_game.pick_pilot(0)
+	_t.eq("and so does one from the pilot page", await _pictures(), SHORT)
+	await _back_to_title()
+	_game.screen_key(KEY_SPACE)
+	await _until(_playing, SCENE_S)
+	await _frames(20)
+	_key(KEY_F)
+	await _frames(3)
+	_t.check("a key ends the short one", _in_park() and not _playing() and _runs[0] == 4, _game.flow.state_name())
+
+	await _boot()
+	_game.screen_key(KEY_SPACE)
+	await _until(_playing, SCENE_S)
+	await _frames(90)
+	_t.check("a scene that only began does not count as seen", _playing() and not _game.camp_morning.seen())
+	_key(KEY_F)
+	_t.check("a key ends the whole one, and it counts", _game.screens.ui_profile.seen(CampMorning.SEEN))
+	await _frames(3)
+	_t.check("and the run begins", _in_park() and not _playing() and _runs[0] == 1, _game.flow.state_name())
+
+	await _older("a save with a run behind it", func(profile): profile.set_last_pilot(_game.flow.classes[0].id))
+	await _older("a save from before pilots were kept", func(profile): profile.add_stat("deaths"))
+
+	await _waits_for_camp("the pilot page", func(): _game.flow.press_start(), "class_select")
+	await _waits_for_camp("a walk into Camp", func(): _game.screens.toggle_camp(), "title")
+
+	await _boot()
+	_game.camp_hub.walking = true
+	_game.launch_straight()
+	_game.camp_hub.walking = false
+	_t.check("where Camp cannot show it the run starts without it", _in_park() and not _playing(), _game.flow.state_name())
+	_game.free()
+	quit(_t.verdict())
+
+
+func _older(what: String, had: Callable) -> void:
+	await _boot()
+	had.call(_game.ctx.profile)
+	_game.screen_key(KEY_SPACE)
+	_t.eq("%s gets the short one" % what, await _pictures(), SHORT)
+
+
+func _waits_for_camp(what: String, leave: Callable, ends_on: String) -> void:
+	await _boot(false)
+	_game.screen_key(KEY_SPACE)
+	_t.check("%s: Play waits while Camp goes up" % what, _game.play_pending() and not _playing())
+	leave.call()
+	await _frames(3)
+	_t.check("%s takes the start back" % what, _runs[0] == 0 and not _game.play_pending() and not _playing()
+		and _game.flow.state_name() == ends_on, _game.flow.state_name())
