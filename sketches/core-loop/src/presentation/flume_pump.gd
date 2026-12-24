@@ -19,7 +19,7 @@ const GLASS := 0.66
 const THIN := 0.94
 # Inside the housing the lens would see its posts and its floor plate. There all of the housing goes, nearer than 20 m.
 const GONE := 1.02
-const HOUSING_RATE := 12.0
+const HOUSING_RATE := 20.0
 # This near its middle the shell never turns to glass before what it covers has gone, or comes back after it.
 const HOUSING_NEAR := 14.0
 const COVERS := 0.3
@@ -131,6 +131,8 @@ var _ring: MeshInstance3D
 var _veils: Dictionary[MeshInstance3D, Array] = {}
 # What makes up the housing round the foot: true for its shell, false for what stands in it.
 var _housing: Dictionary[MeshInstance3D, bool] = {}
+# So long the lens has been out of the housing.
+var _outside := STAYS
 var _coats: Dictionary[MeshInstance3D, Dictionary] = {}
 var _glass: Dictionary[MeshInstance3D, float] = {}
 var _horn_of: Dictionary[MeshInstance3D, int] = {}
@@ -456,7 +458,8 @@ func _look_through(camera: Camera3D, dt: float) -> void:
 			wanted[part] = THIN
 		if index >= 0 and wanted[part] > 0.0:
 			wholes[index] = THIN
-	var inside := Driver.houses(lens - global_position)
+	_outside = 0.0 if Driver.houses(lens - global_position) else _outside + dt
+	var inside := _outside < STAYS
 	var beside := (lens - global_position).slide(Vector3.UP).length() < HOUSING_NEAR
 	var housing := GONE if inside else 0.0
 	var goes: Dictionary[MeshInstance3D, float] = {}
@@ -502,6 +505,11 @@ func _open_housing(goes: Dictionary[MeshInstance3D, float], dt: float) -> void:
 			var waits: bool = least < CLEARED if shell and goes[part] > _glass[part] else not shell and goes[part] < _glass[part] and most > COVERS
 			if not waits:
 				_set_glass(part, move_toward(_glass[part], goes[part], HOUSING_RATE * dt))
+
+
+# The parts of the housing round the foot: true for its shell, false for what it covers.
+func housing() -> Dictionary[MeshInstance3D, bool]:
+	return _housing
 
 
 # How much of a part is see-through now.
