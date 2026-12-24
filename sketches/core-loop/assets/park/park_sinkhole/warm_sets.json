@@ -4,5 +4,7 @@
  "res://assets/textures/pbr/w1_timber_beam_albedo.png",
  "res://assets/textures/pbr/w1_timber_beam_normal.png",
  "res://assets/textures/pbr/w1_timber_beam_roughness.png",
- "res://assets/shaders/cave_pool.gdshader"
+ "res://assets/shaders/cave_pool.gdshader",
+ "res://assets/park/park_sinkhole/win_floor_wood.tres",
+ "res://assets/park/park_sinkhole/win_floor_iron.tres"
 ]
