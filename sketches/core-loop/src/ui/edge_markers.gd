@@ -1419,14 +1419,20 @@ func _process(delta: float) -> void:
 
 # The names over machines come last: they make way for everything the marks do, and for the marks.
 func names_make_way(marks: Array[Dictionary]) -> void:
+	var rigs := get_tree().get_nodes_in_group(EliteAffixes.RIGS)
+	if rigs.is_empty():
+		return
 	var first := _over_marks + corner_rects
 	for mark in marks:
 		if mark.has("lamp") or mark.has("at"):
 			first.append(mark_body(mark))
 	var screen := get_viewport_rect()
-	for rig in get_tree().get_nodes_in_group(EliteAffixes.RIGS):
-		var cam := _projection_camera()
+	var cam := _projection_camera()
+	for rig in rigs:
 		var words := EliteAffixes.name_rect(rig, cam)
+		if not words.has_area():
+			EliteAffixes.shift_name(rig, 0.0, cam)
+			continue
 		var way := ScreenRegions.make_way(words, first, Vector2.RIGHT, signf(EliteAffixes.name_shift(rig, cam)), screen.encloses)
 		EliteAffixes.shift_name(rig, way.push, cam)
 

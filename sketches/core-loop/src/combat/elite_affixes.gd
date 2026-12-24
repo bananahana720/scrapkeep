@@ -436,9 +436,18 @@ static func name_rect(rig: Node3D, cam: Camera3D) -> Rect2:
 	var badge := rig.get_node("ShapeCarrier") as Label3D
 	if not badge.is_visible_in_tree() or cam.is_position_behind(badge.global_position):
 		return Rect2()
-	var font: Font = badge.font if badge.font != null else ThemeDB.fallback_font
-	var size := (font.get_string_size(badge.text, HORIZONTAL_ALIGNMENT_LEFT, -1, badge.font_size) + Vector2.ONE * badge.outline_size) * _name_scale(badge, cam)
+	var size := (_letters(badge) + Vector2.ONE * badge.outline_size) * _name_scale(badge, cam)
 	return Rect2(cam.unproject_position(badge.global_position) - size * 0.5, size)
+
+
+# How large the name is in its own letters' pixels. Measured once for each name, not in every frame.
+static func _letters(badge: Label3D) -> Vector2:
+	var known: Array = badge.get_meta("letters", [])
+	if known.is_empty() or known[0] != badge.text or known[1] != badge.font_size or known[2] != badge.font:
+		var font: Font = badge.font if badge.font != null else ThemeDB.fallback_font
+		known = [badge.text, badge.font_size, badge.font, font.get_string_size(badge.text, HORIZONTAL_ALIGNMENT_LEFT, -1, badge.font_size)]
+		badge.set_meta("letters", known)
+	return known[3]
 
 
 # How far to the right of that place it is drawn now, in screen pixels.
