@@ -8,8 +8,8 @@ const Scrap := preload("res://src/combat/rival_scrap.gd")
 # What a rival wears over its body and loses piece by piece: each piece is drawn on its own.
 const WORN_DRAWS := 10
 const WORN_VERTICES := 1500
-# The gate crane's warning lamp is a model of its own: its paint and its glass.
-const LAMP := "CraneLamp"
+# The warning lamp of a rogue is a model of its own: its paint and its glass.
+const LAMP := "WarningLamp"
 const LAMP_TRIS := 3500
 
 # The three rogue GLBs (assets/models/rogues, PR #388) as the live game assembles them: each
@@ -147,7 +147,7 @@ func _assembly(rogue, kind: String) -> void:
 			draws += 1
 	print("%s live: %d T / %d V / %d D, and %d pieces worn with %d V" % [kind, tris, vertices, draws, worn[0], worn[1]])
 	_check(worn[0] <= WORN_DRAWS and worn[1] <= WORN_VERTICES, kind + " wears few and plain pieces")
-	_check(lamps == (1 if kind == "rogue_crane" else 0), kind + " has a warning lamp if it is the crane")
+	_check(lamps == int(Rogue.MODELS[kind].has("lamp")), kind + " has its warning lamp")
 	_check(rogue._rig != null, kind + " loads its GLB")
 	_check(tris > 0 and tris <= 8800 and vertices <= 4900 and draws == 3, kind + " fits the shared enemy budget")
 	_check(not primitive and rogue.find_children("*", "Label3D", true, false).is_empty(),

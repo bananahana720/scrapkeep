@@ -5,7 +5,7 @@
    "path": "res://assets/models/rogues/crane_lamp.glb",
    "class": "prop",
    "ships": true,
-   "loader": "src/combat/rogue_fisher.gd",
+   "loader": "src/combat/rogue.gd (MODELS, load of this path)",
    "provenance": {
     "recipe": "tools/blender/rogues/crane_lamp.py",
     "source": "original",

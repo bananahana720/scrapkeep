@@ -49680,7 +49680,7 @@
    "path": "res://assets/models/rogues/crane_lamp.glb",
    "class": "prop",
    "ships": true,
-   "loader": "src/combat/rogue_fisher.gd",
+   "loader": "src/combat/rogue.gd (MODELS, load of this path)",
    "provenance": {
     "recipe": "tools/blender/rogues/crane_lamp.py",
     "source": "original",
@@ -49713,6 +49713,18 @@
     "design": "design-v3/rogues/BRIEFS.md",
     "reference": "docs/art/reference/rogues/haul_skip/",
     "note": "Haul Skip No. 31, Dig rogue (BRIEFS.md section 2). One-piece mojulo shells finished in Blender on the miniboss GLB contract: Hull/Armour/Core, rigid pose bones, collider-centre origin, -Z facing."
+   }
+  },
+  {
+   "id": "rogue_tender_lamp",
+   "path": "res://assets/models/rogues/tender_lamp.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/combat/rogue.gd (MODELS, load of this path)",
+   "provenance": {
+    "recipe": "tools/blender/rogues/tender_lamp.py",
+    "source": "original",
+    "note": "the cable tender's warning lamp: worn paint, and glass drawn by assets/shaders/beacon_glass.gdshader"
    }
   },
   {
@@ -70866,6 +70878,7 @@
   "rogue_crane_lamp",
   "rogue_gate_crane",
   "rogue_haul_skip",
+  "rogue_tender_lamp",
   "rota_board",
   "rota_slate",
   "rubble_cluster",

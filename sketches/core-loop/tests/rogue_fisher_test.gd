@@ -766,7 +766,7 @@ func _burns_its_lamp(hz: int) -> void:
 		rogue.step_sim(1.0 / hz)
 	_check(not rogue.lamp_burns() and _glass(rogue) == 0.0, "%d Hz: and goes out when the throw is down" % hz)
 	var top := -INF
-	var lamp := rogue.find_child("CraneLamp", true, false) as MeshInstance3D
+	var lamp := rogue.find_child("WarningLamp", true, false) as MeshInstance3D
 	for part: MeshInstance3D in rogue.find_children("*", "MeshInstance3D", true, false):
 		if part != lamp and part.is_visible_in_tree() and lamp.get_parent().is_ancestor_of(part):
 			top = maxf(top, (rogue.global_transform.affine_inverse() * part.global_transform * part.get_aabb()).end.y)
@@ -781,7 +781,7 @@ func _glass(rogue: Node3D) -> float:
 		return 0.0
 	if T.plant_active("--plant-lamp-always-on"):
 		return 1.0
-	var lamp := rogue.find_child("CraneLamp", true, false) as MeshInstance3D
+	var lamp := rogue.find_child("WarningLamp", true, false) as MeshInstance3D
 	return float(lamp.get_instance_shader_parameter("inst_lamp"))
 
 

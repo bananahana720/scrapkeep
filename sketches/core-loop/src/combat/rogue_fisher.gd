@@ -9,7 +9,6 @@ extends "res://src/combat/rival.gd"
 const Rope := preload("res://src/combat/rival_rope.gd")
 const View := preload("res://src/combat/rival_view.gd")
 const Aim := preload("res://src/combat/rival_aim.gd")
-const WornPaint := preload("res://src/core/worn_paint.gd")
 
 const FISH := {
 	"leap_beats": 4.0, "beside": 15.0, "level": 5.0, "tries": 8, "looks": 3, "gave_up_beats": 1.5, "ahead": 12.0, "ahead_s": 1.2, "ahead_max": 34.0, "leap_max": 62.0, "leap_long": 78.0, "leap_speed": 37.0, "clears": 3.0, "comes_in_low": 0.6, "leap_longest": 3.6,
@@ -30,11 +29,6 @@ const HOOK_REST := Vector3(0.0, 0.6, -6.9)
 const JIB_TIP := Vector3(0.0, 3.1, -6.9)
 const TILT := 1.15
 const REEL := 0.5
-# Its lamp stands on the mast, over everything else, with a round glass that is seen from every side. It burns while the
-# crane warns and is out at any other time. This fast it lights and dies down, in parts per second.
-const LAMP := preload("res://assets/models/rogues/crane_lamp.glb")
-const LAMP_GLASS := preload("res://assets/shaders/beacon_glass.gdshader")
-const LAMP_RATE := Vector2(14.0, 5.0)
 
 # What it wears and loses, one piece to a good ram: size and place on its own body. None reaches
 # past its solid base, or the ball would roll into it.
@@ -101,8 +95,6 @@ var _rope: Node3D
 # The spot it has found for its next throw or cast, and how long that winds up.
 var _aimed := {}
 var _winds := 0.0
-var _lamp: MeshInstance3D
-var _lamp_lit := 0.0
 var _tilt := 0.0
 var _tilt_way := Vector3.FORWARD
 
@@ -1002,53 +994,17 @@ func _tell(moment: String) -> void:
 
 func _build_body() -> void:
 	super._build_body()
-	_build_lamp()
 	for wear in WEARS:
 		_loose.append(_box(wear.size, wear.at, _dress_painted(Palette.solid(wear.tint), 1.6)))
 
 
-# It burns from the first of the mark until what it threw is down.
+# Its lamp burns from the first of the mark until what it threw is down.
 func lamp_burns() -> bool:
 	return telegraph() != null and act in [Act.CAST, Act.FLY, Act.LIFT, Act.THROW]
 
 
-# How far its glass is lit: 0 is out, 1 is the full red of the warning.
-func lamp() -> float:
-	return _lamp_lit
-
-
-func _build_lamp() -> void:
-	var scene := LAMP.instantiate()
-	_lamp = scene.find_children("*", "MeshInstance3D", true, false)[0]
-	_lamp.owner = null
-	_lamp.name = "CraneLamp"
-	_lamp.get_parent().remove_child(_lamp)
-	scene.free()
-	var glass := ShaderMaterial.new()
-	glass.shader = LAMP_GLASS
-	glass.set_shader_parameter("warning", WornPaint.LAMP_RED)
-	for i in _lamp.mesh.get_surface_count():
-		_lamp.set_surface_override_material(i, glass if _lamp.mesh.surface_get_material(i).resource_name == "lamp_glass" else WornPaint.material())
-	_body.add_child(_lamp)
-
-
-func _light_lamp(delta: float) -> void:
-	var want := 1.0 if lamp_burns() else 0.0
-	_lamp_lit = move_toward(_lamp_lit, want, (LAMP_RATE.x if want > _lamp_lit else LAMP_RATE.y) * delta)
-	_lamp.set_instance_shader_parameter("inst_lamp", _lamp_lit)
-
-
-# The lamp gives the warning. The core in its back stays dark until the plates open on it.
-func _show_core() -> void:
-	super._show_core()
-	if state == State.WIND:
-		_core.scale = Vector3.ONE
-		_core.material_override = _core_material
-
-
 func _pose_model(delta: float, blend: float) -> void:
 	super._pose_model(delta, blend)
-	_light_lamp(delta)
 	if _hook_at.is_finite():
 		_bone("Hook", _rig.global_transform.affine_inverse() * _hook_at - HOOK_REST)
 	_tilt = lerpf(_tilt, TILT if act == Act.TOW else (float(FISH.slump_tilt) if act == Act.SLUMP else 0.0), blend)
