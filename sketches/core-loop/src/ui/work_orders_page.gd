@@ -296,7 +296,7 @@ func _rebuild() -> void:
 	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL if active_tab == "contracts" else Control.SIZE_SHRINK_BEGIN
 	var state: Dictionary = WorkOrders.camp_state(_profile, _sitting)
 	var done: int = int(state.get("completed_count", 0))
-	var total: int = WorkOrders.CREW_ORDERS.size()
+	var total: int = WorkOrders.listed_crew(_profile).size()
 	var active_ov: int = MetaOptions.active_overrides(_profile, false, _sitting).size()
 	match active_tab:
 		"contracts":
@@ -379,7 +379,7 @@ func _build_orders_body() -> void:
 
 	_body.add_child(_section_heading("Crew orders"))
 	var patch_open: bool = WorkOrders.completed("wo_patch_2", _profile) or (_profile != null and _profile.has_pilot("line_splicer"))
-	for raw_oid in WorkOrders.CREW_ORDERS.keys():
+	for raw_oid in WorkOrders.listed_crew(_profile):
 		var oid := String(raw_oid)
 		var done: bool = WorkOrders.completed(oid, _profile)
 		var open: bool = WorkOrders.unlocked(oid, _profile, _sitting)
@@ -631,7 +631,7 @@ func _unlock_hint(unlock: Variant) -> String:
 		var target := String(unlock[key])
 		if key == "order" or key == "or_order":
 			var orow: Dictionary = WorkOrders.order(target)
-			if not orow.is_empty():
+			if not orow.is_empty() and not WorkOrders.waits_for_body(target):
 				parts.append("complete %s order" % String(orow.get("name", target)))
 		else:
 			var arow: Dictionary = Achievements.row(target)
