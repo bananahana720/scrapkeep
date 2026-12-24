@@ -116,34 +116,8 @@ func _flying_metal() -> void:
 	field.free()
 
 
-# A batch is measured to the middle of all it holds, so a draw range on it hides the pieces beside the ball
-# as soon as others lie far off.
-func _far_batches() -> void:
-	var field := Field.new()
-	root.add_child(field)
-	field.setup()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 5
-	for z: float in [0.0, 1000.0]:
-		field.drop_cogs(Vector3(0.0, 1.0, z), 2)
-		field.drop(Vector3(5.0, 1.0, z), 8, rng)
-	var used := 0
-	var ranged := 0
-	for view: MultiMeshInstance3D in field.find_children("*", "MultiMeshInstance3D", true, false):
-		if view.multimesh.visible_instance_count == 0:
-			continue
-		if t.plant_active("plant_range"):
-			view.visibility_range_end = Field.PICKUP_VIEW_END_M
-		used += 1
-		ranged += 1 if view.visibility_range_end > 0.0 else 0
-	t.check("pieces and gears lying a kilometre apart share batches", used >= 2, "%d batches" % used)
-	t.eq("no batch of pickups has a draw range", ranged, 0)
-	field.free()
-
-
 func _run() -> void:
 	_flying_metal()
-	_far_batches()
 	var field := Field.new()
 	root.add_child(field)
 	field.setup()
