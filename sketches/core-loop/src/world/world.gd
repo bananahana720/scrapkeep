@@ -533,7 +533,8 @@ func _element_field():
 func carries_at(at: Vector3) -> bool:
 	if not ctx.flow.in_stage():
 		return false
-	if terrain.in_tube(at) or is_instance_valid(pipe_works) and pipe_works.channel_under(at) != "":
+	var machines = contraptions.get(ctx.flow.stage())
+	if is_instance_valid(machines) and machines.in_tube(at) or is_instance_valid(pipe_works) and pipe_works.channel_under(at) != "":
 		return true
 	var lies: Dictionary = terrain.material_at(at)
 	return String(lies.get("material", "")) == "water" and float(lies["surface_y"]) > at.y - Tuning.RADIUS
@@ -544,7 +545,7 @@ func pushes_at(at: Vector3) -> bool:
 	return carries_at(at) or ctx.flow.in_stage() and events.push(at, Vector3.ZERO) != Vector3.ZERO
 
 
-# Whether a ball that is set down here comes to harm: a marked blow covers the place or ends close to it, or the ground burns.
+# Whether a ball that is set down here comes to harm: a marked blow covers the place or ends close to it.
 func harms_at(at: Vector3) -> bool:
 	var beside := [Vector3.ZERO, Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK].map(func(way: Vector3) -> Vector3: return at + way * HARM_CLEAR_M)
 	for mark in get_tree().get_nodes_in_group(Threat.GROUP):
@@ -558,8 +559,7 @@ func harms_at(at: Vector3) -> bool:
 	for warns in get_tree().get_nodes_in_group("world_telegraphs"):
 		if warns.has_method("telegraphs") and warns.telegraphs(at).any(func(row: Dictionary) -> bool: return bool(row["covers"])):
 			return true
-	var machines = contraptions.get(ctx.flow.stage()) if ctx.flow.in_stage() else null
-	return is_instance_valid(machines) and machines.live and machines.burns_at(at)
+	return false
 
 
 func _on_stage_entered(stage: int, retry: bool) -> void:
