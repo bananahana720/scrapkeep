@@ -86,14 +86,12 @@ const FORCES := {
 	"combat/caisson_rig.gd:_erupt": 1,
 	"combat/chaser.gd:_air_parry": 1,
 	"combat/combat.gd:_escape_act": 1,
-	"combat/combat.gd:_on_player_hit": 1,
 	"combat/combat.gd:_ride_blast": 1,
 	"combat/consumables_runtime.gd:_step_nitro_siphon": 1,
 	"combat/kite_drone.gd:_step_slipstream": 1,
 	"combat/line_cutter.gd:_offer_rebite": 1,
 	"combat/pit_jaw.gd:_snap": 1,
 	"combat/pit_jaw.gd:_fire_bench_skip_cannon": 1,
-	"combat/ramp_flipper.gd:_fling": 1,
 	"combat/ramp_flipper.gd:_ride": 1,
 	"combat/sable_kit.gd:_step_ride": 1,
 	"combat/sable_kit.gd:_jump_off": 1,
@@ -121,12 +119,14 @@ const FORCES := {
 	"combat/combat.gd:_rocket_jump": 1,
 	"combat/combat.gd:_step_micro_mutations": 1,
 	"combat/combat.gd:trigger_tether_slam": 1,
+	"combat/combat.gd:_on_player_hit": 1,
 	"combat/deflector.gd:_live": 1,
 	"combat/holds.gd:catch": 1,
 	"combat/holds.gd:pull": 1,
 	"combat/holds.gd:_refund": 1,
 	"combat/hooker.gd:_grant_catapult": 1,
 	"combat/kite_drone.gd:_watch_air_ram": 1,
+	"combat/ramp_flipper.gd:_fling": 1,
 	"combat/tarn_claw.gd:_step_pendulum_guard": 1,
 	"presentation/great_fight.gd:_physics_process": 1,
 	"world/camp_sandbox.gd:_on_hit": 1,
@@ -147,7 +147,8 @@ const FORCES := {
 
 # Every driven place, by `file:function`. `force` acts every tick while the ball
 # is in it; `net` is a wall the ball runs into; `airborne` starts off the ground;
-# `inert` is left with no push on a rolling ball at all.
+# `inert` is left with no push on a rolling ball at all; `feels` is the least a
+# gentle force must move the ball, where the usual 3 m/s is more than it can give.
 const PLACES := {
 	"boss/boss.gd:_shove_ball": {"drive": "boss"},
 	"combat/gap_net.gd:_live": {"drive": "net", "net": true, "airborne": true},
@@ -162,7 +163,8 @@ const PLACES := {
 	"world/world.gd:_on_neutral_player_hit": {"drive": "neutral"},
 	"world/hung_machine.gd:_on_died": {"drive": "hung"},
 	"world/fender_run.gd:_strike": {"drive": "drum"},
-	"world/world.gd:_physics_process flood": {"drive": "flood", "force": true},
+	# The current is 6 m/s2 and a rolling ball spends two sevenths of a level push on its spin: 3 m/s at most here.
+	"world/world.gd:_physics_process flood": {"drive": "flood", "force": true, "feels": 2.5},
 	"world/overtime.gd:_carry": {"drive": "carry", "force": true},
 	"combat/churn_ground.gd:step": {"drive": "churn", "force": true, "inert": true},
 }
@@ -223,6 +225,26 @@ class IndustrialProbe extends Industrial:
 class NaturalProbe extends Natural:
 	func strike(row: Dictionary, ball: Vector3) -> void:
 		_strike_ball(row, ball)
+
+
+class SluiceProbe extends Overtime:
+	func open(context, at: Vector3, flow: Vector3, wide: float) -> void:
+		set_physics_process(false)
+		ctx = context
+		centre = at
+		radius = wide
+		flow_dir = flow
+
+	func run(delta: float) -> void:
+		_carry(delta)
+
+
+class ChurnProbe extends ChurnGround:
+	# Every cell `reach` cells round the start, rolled over often enough to be churned.
+	func till(reach: int) -> void:
+		for x in range(-reach, reach + 1):
+			for z in range(-reach, reach + 1):
+				_cells[Vector2i(x, z)] = {"passes": 3, "last": 0.0, "left": 0.0}
 
 
 class NeutralProbe extends World:
@@ -511,15 +533,11 @@ func _driver(kind: String, push: Vector3, delta: float) -> Callable:
 				if T.plant_active("--plant-flood-brake"):
 					_player.add_external_accel(-_player.state.velocity * Flood.DRAG)
 		"carry":
-			var sluice := Overtime.new()
+			var sluice := SluiceProbe.new()
 			_world.add_child(sluice)
-			sluice.set_physics_process(false)
-			sluice.ctx = context
-			sluice.centre = ball
-			sluice.radius = 400.0
-			sluice.flow_dir = push
+			sluice.open(context, ball, push, 400.0)
 			return func():
-				sluice._carry(delta)
+				sluice.run(delta)
 				if T.plant_active("--plant-carry-brake"):
 					_player.add_external_accel(-_flat(_player.state.velocity).normalized() * 8.0)
 		"churn":
@@ -528,11 +546,9 @@ func _driver(kind: String, push: Vector3, delta: float) -> Callable:
 			ground.player = _player
 			ground.root = _world
 			ground.tuning = _player.tuning
-			var churn := ChurnGround.new()
+			var churn := ChurnProbe.new()
 			churn.setup(ground)
-			for x in range(-12, 13):
-				for z in range(-12, 13):
-					churn._cells[Vector2i(x, z)] = {"passes": 3, "last": 0.0, "left": 0.0}
+			churn.till(12)
 			return func():
 				churn.step(delta)
 				_reached = _reached or churn.level_at(_player.ball_position()) >= 2
@@ -727,7 +743,7 @@ func _measure(place: String, row: Dictionary, hz: int) -> void:
 	elif row.get("lifts", false):
 		t.check("a hit that lifts still lifts a standing ball", lifted >= 3.0, "%s: %.1f m/s up" % [at, lifted])
 	else:
-		t.check("the ball still feels it", moved >= 3.0, "%s: %.1f m/s" % [at, moved])
+		t.check("the ball still feels it", moved >= float(row.get("feels", 3.0)), "%s: %.1f m/s" % [at, moved])
 	var kept := await _line_kept(row, hz)
 	t.check("the line stays", kept, at)
 	if _table:
