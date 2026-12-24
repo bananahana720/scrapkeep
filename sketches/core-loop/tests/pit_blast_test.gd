@@ -359,8 +359,9 @@ func _check_mark() -> void:
 			var dark: Vector4 = marks[0].light().get_instance_shader_parameter("extent")
 			_t.check("no red where the rock already lies", not marks[0].contains(Vector3(66.0, -20.0, 0.0)) and dark.x < -9.0, str(dark))
 			_t.check("whoever stands ahead of it still sees the red", marks[0].contains(Vector3(75.0, -20.0, 0.0)) and dark.x > -17.0 and marks[0].is_visible_in_tree(), str(dark))
-			_t.check("the way to the danger is measured from the rock's front", marks[0].gap_to(Vector3(66.0, -20.0, 0.0)) > 1.0
-				and marks[0].gap_to(Vector3(75.0, -20.0, 0.0)) == 0.0)
+			# gap_to() rounds a lane's end by half its width: 2 m behind that is 2 m away.
+			var behind: Vector3 = marks[0].center + marks[0].dir * (-dark.x - marks[0].width * 0.5 - 2.0)
+			_t.near("the way to the danger is measured from the rock's front", marks[0].gap_to(behind), 2.0, 0.01)
 	_t.near("the lane is laid 2.5 s before the rock moves", moved - laid, 2.5, 0.03)
 	_t.check("the lane covers what the rock runs over and no more", whole)
 	_t.eq("the lane is gone when the rock rests", get_nodes_in_group("telegraph").filter(
