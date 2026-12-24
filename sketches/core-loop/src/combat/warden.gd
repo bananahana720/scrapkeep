@@ -94,8 +94,10 @@ var hardpoints: Array = []
 var pulse_radius := DEFAULT_REACH
 var shrug_delay := 0.0
 var mount_driver = null
-# Given by a fight that sends the ball from place to place: where to go now, from where the ball is.
+# Given by a fight that sends the ball from place to place: where to go now, from where the ball is, and the sign that
+# place carries, in the picture and at its edge.
 var goal := Callable()
+var goal_sign := ""
 # What the goal line says while the guard holds, or empty for the usual words.
 var guard_words := ""
 var home := Vector3.ZERO
@@ -287,6 +289,11 @@ func where_now():
 	if goal.is_valid():
 		return goal.call(target.shown_position()) if not _dead else null
 	return mount_driver.where_now(self) if mount_driver != null and mount_driver.has_method("where_now") else null
+
+
+func send_to(where: Callable, sign: String) -> void:
+	goal = where
+	goal_sign = sign
 
 
 # Whether the water at that place runs now. Null: the way there is not water.

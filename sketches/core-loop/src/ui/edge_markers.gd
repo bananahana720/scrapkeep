@@ -4,6 +4,7 @@ extends Control
 const AFTER_LENS := 120
 const SimClock := preload("res://src/core/sim_clock.gd")
 const FoeShapes := preload("res://src/ui/foe_shapes.gd")
+const StrikeRing := preload("res://src/ui/strike_ring.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Icons := preload("res://src/ui/icons.gd")
@@ -755,6 +756,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		var sent := all.any(func(target): return target.has("go"))
 		away = away.filter(func(target): return target.has("go") and next_latched.has(_latch_key(target)))
 		var water = foe.where_open() if sent and is_instance_valid(foe) and foe.has_method("where_open") else null
+		_sign_place(away)
 		_sign_water(away, water)
 		if sent:
 			_foe_away = false
@@ -891,6 +893,15 @@ func _foe_mark(cam: Camera3D, screen: Rect2, inner: Rect2) -> Dictionary:
 
 func _foe_call() -> String:
 	return "hook" if _foe_hooks else "ram"
+
+
+# The place a fight sends the player to carries the same sign at the edge as in the picture. One without has the lamp.
+func _sign_place(away: Array[Dictionary]) -> void:
+	var sign = foe.get("goal_sign") if is_instance_valid(foe) else null
+	if sign:
+		for place in away:
+			place["head"] = sign
+			place["swell"] = 1.0
 
 
 # Gives the place in `away` the wave for its sign when the fight sends the player to water. `water` is whether that
@@ -1450,7 +1461,9 @@ func _draw_head(head: String, at: Vector2, dir: Vector2, side: Vector2, swell: f
 	if open:
 		draw_arc(middle, disc - 3.0, 0.0, TAU, 48, Palette.LEDGER_CREAM, 5.0, true)
 	var across := HEAD_PX * swell
-	if head == WAVE:
+	if head == StrikeRing.SIGN:
+		StrikeRing.draw_sign(self, middle, disc - 3.0, true)
+	elif head == WAVE:
 		draw_texture_rect(WAVE_SIGN, Rect2(middle - Vector2.ONE * across * 0.5, Vector2.ONE * across), false)
 	elif FoeShapes.PICTURES.has(head):
 		FoeShapes.draw_on(self, head, middle, across)

@@ -58,6 +58,7 @@ class Guided:
 	extends Node3D
 	var place = null
 
+	var goal_sign := ""
 	# Null in a fight without water.
 	var runs = false
 
@@ -158,6 +159,10 @@ func _run() -> void:
 	warden.runs = null
 	shown = _shown(warden)
 	_t.check("in a fight without water there is no wave", shown.size() == 1 and _lamps(shown), str(shown))
+	warden.goal_sign = "bolt"
+	shown = _shown(warden)
+	_t.check("a place with a sign of its own carries it at the edge, and no lamp", shown.size() == 1 and shown[0].get("head", "") == "bolt" and shown[0].dir.x > 0.0, str(shown))
+	warden.goal_sign = ""
 	warden.runs = false
 	warden.place = null
 	shown = _shown(warden)

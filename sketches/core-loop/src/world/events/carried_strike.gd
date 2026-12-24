@@ -4,6 +4,8 @@ const StormSeek := preload("res://src/world/events/storm_seek.gd")
 
 signal launched(id: String, source: String)
 
+# The name of the sign its place carries.
+const SIGN := "bolt"
 const FUSE_S := 9.0
 const JUMP_S := 1.5
 const HUM_S := 1.0

@@ -9,6 +9,8 @@ const ARC := Color("80faff")
 const CORE := Color("fff3a6")
 const INK := Color("132037")
 const TREMBLE_PX := 2.5
+const SIGN := preload("res://src/world/events/carried_strike.gd").SIGN
+const SIGN_PX := 24.0
 const BOLT := [Vector2(3, -20), Vector2(13, -20), Vector2(3, -4), Vector2(12, -4),
 	Vector2(-8, 21), Vector2(-3, 3), Vector2(-12, 3), Vector2(3, -20)]
 
@@ -36,12 +38,13 @@ func track(cam: Camera3D, ball: Vector3, field) -> void:
 	_target = Vector2.INF
 	if cam == null:
 		return
-	if carry.needle().is_finite():
-		var mark: Vector3 = field.relay.guide(ball) if field.relay != null else carry.needle()
+	# A fight's place has the sign both while the bolt lies there and while the ball brings one.
+	var mark: Vector3 = field.relay.guide(ball) if field.relay != null else carry.needle()
+	if mark.is_finite():
 		var at := mark + Vector3.UP * 4.0
 		if not cam.is_position_behind(at):
 			_target = cam.unproject_position(at) - position
-			_live = carry.live()
+			_live = carry.live() or carry.seconds_left() > 0.0
 			_waits = carry.waiting()
 	for i in range(0, field.arcs.size(), 2):
 		var a: Vector3 = field.arcs[i]
@@ -66,12 +69,20 @@ func _draw_storm() -> void:
 		draw_polyline(path, INK, 6.0, true)
 		draw_polyline(path, Color(ARC, FlashGuard.info(1.0)), 3.0, true)
 	if _target.is_finite():
-		draw_set_transform(_target + _tremble())
-		draw_circle(Vector2.ZERO, 24, INK)
-		if _live:
-			draw_circle(Vector2.ZERO, 23, ARC, false, 3.0, true)
-		draw_colored_polygon(PackedVector2Array(BOLT), CORE if _live else ARC)
-		draw_set_transform(Vector2.ZERO)
+		draw_sign(self, _target + _tremble(), SIGN_PX, _live)
+
+
+# The sign of the bolt's place in the picture, or nothing.
+func shown_sign() -> String:
+	return SIGN if visible and _target.is_finite() else ""
+
+
+static func draw_sign(canvas: CanvasItem, at: Vector2, radius: float, live: bool) -> void:
+	var share := radius / SIGN_PX
+	canvas.draw_circle(at, radius, INK, true, -1.0, true)
+	if live:
+		canvas.draw_circle(at, radius - share, ARC, false, 3.0 * share, true)
+	canvas.draw_colored_polygon(PackedVector2Array(BOLT.map(func(point: Vector2): return at + point * share)), CORE if live else ARC)
 
 
 # A needle held back by a beat that comes later strains at its mark.

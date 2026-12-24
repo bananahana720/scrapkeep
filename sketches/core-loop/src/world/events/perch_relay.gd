@@ -143,7 +143,7 @@ func start(hand, carry, terrain, rows) -> void:
 	_rings.append(_ring(_front))
 	_rings[-1].hide()
 	_arrows.append(_arrow(_front))
-	hand.goal = guide
+	hand.send_to(guide, carry.SIGN)
 	mind.took_off.connect(_hop)
 	mind.lightning_at.connect(_aimed)
 	_carry.mark_perch(Vector3.INF)
