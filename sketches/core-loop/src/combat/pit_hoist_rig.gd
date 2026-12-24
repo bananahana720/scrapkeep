@@ -27,6 +27,13 @@ const CHUTE := 0.7
 const LIP_CLEAR := 0.08
 const BANK := 1.6
 const SHELL := 0.6
+# The iron is solid down into the ground. What fills it lies this far under the skin the ball rolls on, so it is never
+# felt from above, and reaches this far under the pit floor, deeper than a skip ever comes up.
+const FILL_UNDER := 0.7
+const FILL_DEEP := 8.0
+# Where its lengths end. Nearer a ramp's foot than the last there is no room for a ball under the skin.
+const SKIP_FILL := [LIP, CREST]
+const RAMP_FILL := [CREST, 49.0, 58.0, 67.0]
 const DECK_RADIUS := 13.0
 const DECK_RINGS := 8
 const DECK_SIDES := 40
@@ -444,7 +451,7 @@ func _build_deck() -> void:
 		var rim := Vector3(DECK_RADIUS, dished(DECK_RADIUS), 0.0)
 		var from := rim.rotated(Vector3.UP, -TAU * k / DECK_SIDES)
 		_curtain(faces, from, rim.rotated(Vector3.UP, -TAU * (k + 1) / DECK_SIDES), Vector3(from.x, 0.0, from.z))
-	deck.add_child(_collider(faces))
+	deck.add_child(_collider(faces, true))
 	_place(deck)
 	for k in LEAVES:
 		var from := TAU * k / LEAVES
@@ -885,7 +892,9 @@ func _plate(body: PhysicsBody3D, out: Vector3, from: float, to: float, mat: Mate
 	for k in [0, STEPS]:
 		for j in last + 1:
 			_curtain(ends, rows[k][j], rows[k][j + 1], -out if k == 0 else out)
-	body.add_child(_collider(lane + banks + ends))
+	# Held from outside only: with the iron filled, a ball that got in must be let out, not kept.
+	body.add_child(_collider(lane + banks + ends, false))
+	_fill(body, out, SKIP_FILL if from < CREST else RAMP_FILL)
 	if sides == null:
 		body.add_child(Look.view(Look.skin(lane + banks + ends), mat))
 		return
@@ -894,6 +903,29 @@ func _plate(body: PhysicsBody3D, out: Vector3, from: float, to: float, mat: Mate
 	for pair: Array in [[1, 0], [last, last + 1]]:
 		var side := pair.map(func(j: int) -> Array: return rows.map(func(row: Array) -> Vector3: return row[j]))
 		body.add_child(Look.view(Look.skip_side(side[0], side[1]), sides))
+
+
+# No ball is ever under the iron: there is no room there, and a ball that a rising skip meets is pushed up its bank.
+# Each length is a bank on either side and a core between them, so every piece is convex and its nearest way out is the skin.
+func _fill(body: PhysicsBody3D, out: Vector3, ends: Array) -> void:
+	for k in ends.size() - 1:
+		var corners := [[], [], []]
+		for r: float in [ends[k], ends[k + 1]]:
+			var half := half_width(r)
+			var core := half * 0.5
+			corners[0].append_array([_lane_point(out, r, -half - _fall(out, r, -1.0) * BANK), _lane_point(out, r, -half), _lane_point(out, r, -core)])
+			corners[1].append_array([-core, core].map(func(off: float) -> Vector3: return _lane_point(out, r, 0.0) + out.cross(Vector3.UP) * off))
+			corners[2].append_array([_lane_point(out, r, core), _lane_point(out, r, half), _lane_point(out, r, half + _fall(out, r, 1.0) * BANK)])
+		for tops: Array in corners:
+			var points := PackedVector3Array()
+			for top: Vector3 in tops:
+				points.append(top + Vector3.DOWN * FILL_UNDER)
+				points.append(Vector3(top.x, dish_depth - FILL_DEEP, top.z))
+			var solid := ConvexPolygonShape3D.new()
+			solid.points = points
+			var shape := CollisionShape3D.new()
+			shape.shape = solid
+			body.add_child(shape)
 
 
 # How far down the side of the iron has to reach from the lane's edge to go BURIED into the ground there. It is
@@ -921,9 +953,9 @@ func _land_at(at: Vector3) -> float:
 	return ground.terrain.height(global_position.x + at.x, global_position.z + at.z) - global_position.y
 
 
-func _collider(faces: PackedVector3Array) -> CollisionShape3D:
+func _collider(faces: PackedVector3Array, both_sides: bool) -> CollisionShape3D:
 	var skin := ConcavePolygonShape3D.new()
-	skin.backface_collision = true
+	skin.backface_collision = both_sides
 	skin.set_faces(faces)
 	var shape := CollisionShape3D.new()
 	shape.shape = skin
