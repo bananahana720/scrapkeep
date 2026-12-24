@@ -27,6 +27,39 @@ const int BRASS = 6;
 const int CERAMIC = 7;
 
 varying flat vec3 ball_view;
+varying vec3 v_pos;
+
+float hash21(vec2 p) {
+	p = fract(p * vec2(123.34, 456.21));
+	p += dot(p, p + 45.32);
+	return fract(p.x * p.y);
+}
+
+vec2 cell_next(vec2 cell, vec2 corner) {
+	return floor(cell + corner + 0.5);
+}
+
+float vnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float a = hash21(i);
+	float b = hash21(cell_next(i, vec2(1.0, 0.0)));
+	float c = hash21(cell_next(i, vec2(0.0, 1.0)));
+	float d = hash21(cell_next(i, vec2(1.0, 1.0)));
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+float fbm(vec2 p) {
+	float v = 0.0;
+	float amp = 0.5;
+	for (int k = 0; k < 4; k++) {
+		v += amp * vnoise(p);
+		p = p * 2.03 + vec2(17.1, 31.7);
+		amp *= 0.5;
+	}
+	return v;
+}
 
 float grey(vec3 c) {
 	return dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -38,6 +71,7 @@ vec4 scan(vec2 at, float metres, float layer) {
 
 void vertex() {
 	ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
+	v_pos = VERTEX;
 }
 
 void fragment() {
@@ -78,33 +112,36 @@ void fragment() {
 		vec3 fresh = crest_color * mix(0.82, 1.14, clamp(grey(skin.rgb) / 0.12, 0.0, 1.0));
 		fresh = mix(fresh, mix(fresh, vec3(0.82, 0.84, 0.86), 0.24), top_fade * 0.55);
 
-		// Long scratches running mostly along the beam (thin bright hairlines to bare steel).
-		vec2 diag = vec2(UV.x * 0.24 + UV.y * 0.08, UV.y * 4.4 - UV.x * 0.35);
-		float s1 = scan(diag, 0.85, 2.0).a;
-		float s2 = scan(vec2(UV.x * 0.20 - UV.y * 0.06, UV.y * 5.2 + 0.41), 0.92, 0.0).r;
-		float scratch = smoothstep(0.76, 0.84, s1) * smoothstep(0.28, 0.72, broad.a);
-		scratch = max(scratch, smoothstep(0.78, 0.86, s2) * 0.65);
+		// Long crisp bare-steel scratches (clearly visible at 5 m, vanish cleanly at 12 m).
+		vec2 p_u = UV * 2.2 + v_pos.xy * 1.1;
+		float n_a = vnoise(vec2(p_u.x * 1.6 + p_u.y * 0.45, p_u.y * 19.0 - p_u.x * 3.8));
+		float n_b = vnoise(vec2(p_u.x * 1.3 - p_u.y * 0.55 + 7.4, p_u.y * 23.0 + p_u.x * 4.9));
+		float env_a = smoothstep(0.42, 0.68, fbm(p_u * 1.4 + vec2(3.1, 9.2)));
+		float env_b = smoothstep(0.45, 0.72, fbm(p_u * 1.7 + vec2(11.4, 2.7)));
+		float scratch = max(smoothstep(0.79, 0.86, n_a) * env_a, smoothstep(0.80, 0.87, n_b) * env_b * 0.9);
 
-		// Dirt / rain streaks running downward below the top edge and around straps.
-		float grime_col = scan(vec2(UV.x * 0.95, UV.y * 0.30), 0.72, 2.0).a;
-		float rub_grime = smoothstep(0.25, 0.78, corner) * 0.45;
-		float dirt_run = smoothstep(0.48, 0.84, grime_col) * (smoothstep(0.10, 0.72, low) * 0.28 + rub_grime * 0.24);
+		// Subtle vertical rain grime below the top edge and around straps.
+		float grime_col = fbm(vec2(UV.x * 7.5 + v_pos.x * 2.5, UV.y * 1.8));
+		float rub_grime = smoothstep(0.22, 0.78, corner) * 0.45;
+		float dirt_run = smoothstep(0.50, 0.80, grime_col) * (smoothstep(0.25, 0.86, low) * 0.22 + rub_grime * 0.24);
 
-		// Irregular chips ONLY where hardware rubs (straps/clamps) and in sparse corner/surface blotches.
-		// Never a continuous border line along straight edges.
-		float blotch = smoothstep(0.64, 0.90, broad.a) * smoothstep(0.58, 0.86, ragged);
-		float chip_field = max(corner * (0.40 + 0.72 * ragged), blotch * 0.95) + weak * 0.14;
-		float gone = smoothstep(0.76, 0.86, chip_field);
-		// Small patchy oxide primer strictly inside the jagged edge of deep chips.
-		float primer = smoothstep(0.66, 0.76, chip_field) * (1.0 - gone) * smoothstep(0.42, 0.76, chips.a);
+		// Sparse, irregular bare-steel chips clearly visible at 5 m — concentrated at strap-rub
+		// spots (corner) and lower corners (low), never a straight-edge border outline.
+		float low_bias = smoothstep(0.35, 0.92, low);
+		float chip_noise = fbm(UV * 6.5 + v_pos.xz * 2.2) * 0.72 + fbm(UV * 17.0 + 4.3) * 0.28;
+		float strap_zone = corner * (0.35 + 0.45 * low_bias);
+		float chip_field = chip_noise * (0.85 + 0.24 * low_bias) + strap_zone * 0.20;
+		float gone = smoothstep(0.73, 0.77, chip_field);
+		// Small patchy oxide primer strictly inside the ragged rim of deep chips.
+		float primer = smoothstep(0.69, 0.73, chip_field) * (1.0 - gone) * smoothstep(0.46, 0.68, fbm(UV * 14.0 + 9.1));
 		float paint_kept = 1.0 - max(primer, gone);
 
-		col = mix(fresh, vec3(0.22, 0.17, 0.12), dirt_run);
-		col = mix(col, vec3(0.16, 0.058, 0.032), primer);
-		col = mix(col, bare, gone);
-		col = mix(col, bright * 0.92, scratch * 0.72 * paint_kept);
-		rough = mix(0.56 + 0.16 * (1.0 - skin.a), 0.40, max(gone, scratch * 0.8));
-		metal = mix(0.08, 0.54, max(gone, scratch * 0.8));
+		col = mix(fresh, vec3(0.19, 0.14, 0.095), dirt_run);
+		col = mix(col, vec3(0.18, 0.062, 0.032), primer);
+		col = mix(col, bare * 0.78, gone);
+		col = mix(col, bright * 0.96, scratch * 0.92 * paint_kept);
+		rough = mix(0.58 + 0.16 * (1.0 - skin.a), 0.34, max(gone, scratch * 0.9));
+		metal = mix(0.08, 0.66, max(gone, scratch * 0.9));
 		emit = crest_color * emit_energy * paint_kept * (1.0 - dirt_run * 0.5);
 		bump = mix(skin_n.rgb, worked.rgb, gone);
 		bump_depth = 0.55;

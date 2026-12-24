@@ -266,6 +266,12 @@ def rubble_shell(p):
                       (x+w*.58, z-inset), (x+w, z-.154-inset), (x+w, bottom+.094),
                       (x+w*.64, bottom), (x-w*.43, bottom)], depth, col, RUST, y, kind=k)
         slab(0, SLATE, .421, CAST)
+        # Paint the thick side walls of each outer slab so rubble_shell reads in colour from the side.
+        u_paint = (PAINTED + 1.5) / 16.0
+        for f in p.bm.faces:
+            if p._face_kind(f) == CAST and f.calc_center_median().z > 0.45 and abs(f.normal.x) > 0.7:
+                for lp in f.loops:
+                    lp[p.meta_layer].uv = (u_paint, 1.0)
         slab(.071, BONE if not x else CHIP, .489, PAINTED)
         axle(p, x, z-.183, .065, .531, IRON, y, kind=STEEL)
 
