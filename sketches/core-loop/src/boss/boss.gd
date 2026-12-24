@@ -396,6 +396,8 @@ func advance(delta: float) -> void:
 	works.cooling(delta, phase, ball)
 	_step_vents(ball)
 	_step_hazards(delta, ball)
+	if not _stands():
+		return
 	works.step_lamps(delta)
 	_step_trail(ball)
 	_step_drones(delta)
@@ -409,14 +411,24 @@ func advance(delta: float) -> void:
 				_step_furnace(delta)
 			3:
 				_step_charges(delta, ball)
+		if not _stands():
+			return
 		_was_reeling = reeling()
 		_maybe_turn_phase()
 	elif state == EJECT:
 		_step_scooter(delta)
+		if not _stands():
+			return
 	_present_opening(delta)
 	_step_ghost()
 	ctx.flow.boss_plating = live_plating()
 	_update_readout()
+
+
+# A blow that ends the run takes the bowl, the ship and the works away in the middle of the step. The slag, a crate,
+# a crane's sweep, his run and the scooter's rush can deal one, and nothing of the step may go on after it.
+func _stands() -> bool:
+	return is_instance_valid(arena)
 
 
 func _maybe_turn_phase() -> void:
@@ -2400,6 +2412,8 @@ func _step_hazards(delta: float, ball: Vector3) -> void:
 				if h.contains(ball) and not h.has_meta("struck"):
 					h.set_meta("struck", true)
 					_crate_hit(ball)
+					if not _stands():
+						return
 			elif h.contains(ball):
 				hot = h
 			elif _on_crust(h, ball):
