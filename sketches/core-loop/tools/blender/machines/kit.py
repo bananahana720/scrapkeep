@@ -30,7 +30,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SKETCH = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
 MATERIALS = ["painted", "steel", "cast", "rust", "rubber", "canvas", "timber", "brass", "glass", "rope", "enamel", "number", "stone"]
 PAINTS = ["petrol", "red_lead", "graphite", "cream", "ochre", "slate"]
-POSES = ["rest", "notice", "windup", "strike", "spent", "work", "off", "crouch", "stumble", "wave", "brace", "hang", "gather", "release", "lean", "hop", "open", "dragged"]
+POSES = ["rest", "notice", "windup", "strike", "spent", "work", "off", "crouch", "stumble", "wave", "brace", "hang", "gather", "release", "lean", "hop", "open", "dragged", "charge", "rush", "hurl", "hurled"]
 # Dust reaches this high, in metres.
 LOW = 1.3
 # Close-up only.
@@ -533,6 +533,8 @@ class Machine:
         self.look = []
         # The part that stands on springs, if it has one.
         self.sprung = ""
+        # How far it rocks on them, and how many seconds it stays spent after a blow.
+        self.sway, self.spent = 1.0, 0.6
 
     def part(self, name, pivot=(0, 0, 0), parent=None):
         self.parts[name] = Part(self, name, pivot, parent)
@@ -547,13 +549,29 @@ class Machine:
         """An empty node in the game. Its -Z looks along aim."""
         self.sockets[name] = (part, Vector(loc), Vector(aim).normalized())
 
+    def fit(self, size, ahead=0.0):
+        """Everything so far at another size, on the same ground, and moved ahead by so many metres."""
+        def moved(v):
+            return Vector(v) * size + Vector((0, ahead, 0))
+        for p in self.parts.values():
+            p.pivot = moved(p.pivot)
+            p.verts, p.heart = [moved(v) for v in p.verts], [moved(v) for v in p.heart]
+            p.uvs = [(u * size, v * size) for u, v in p.uvs]
+        self.poses = {name: {part: (Vector(loc) * size, rot) for part, (loc, rot) in moves.items()} for name, moves in self.poses.items()}
+        self.greased = [(name, moved(c), r * size) for name, c, r in self.greased]
+        self.sockets = {name: (part, moved(loc), aim) for name, (part, loc, aim) in self.sockets.items()}
+        self.rolls = {part: r * size for part, r in self.rolls.items()}
+
     def roll(self, part, radius):
         """This part is a wheel: it turns with the ground it covers."""
         self.rolls[part] = radius
 
-    def lamp(self, part, loc, aim, size=1.0, stalk=None):
+    def lamp(self, part, loc, aim, size=1.0, stalk=None, bends=False):
         """The head: the one warning lamp on a joint, so that it can look at things. A cream barrel with
-        a tail vane behind, a hood in front. The game burns it: warm, and red for a blow."""
+        a tail vane behind, a hood in front. The game burns it: warm, and red for a blow. bends: its stalk turns at the foot, as part Mast."""
+        if bends:
+            self.part("Mast", stalk, part)
+            part = "Mast"
         base = self.parts[part]
         loc, aim = Vector(loc), Vector(aim).normalized()
         foot = loc - Vector((0, 0, 0.24 * size))
@@ -712,7 +730,7 @@ class Machine:
             poses[name] = rows
         sockets = {name: [part, *turn(loc - self.parts[part].pivot), *turn(aim)] for name, (part, loc, aim) in self.sockets.items()}
         return {"parts": {p.name: [p.parent or "", *turn(p.pivot)] for p in self.parts.values()},
-                "poses": poses, "rolls": self.rolls, "load": self.load, "sprung": self.sprung, "breaks": self.pieces(), "sockets": sockets}
+                "poses": poses, "rolls": self.rolls, "load": self.load, "sprung": self.sprung, "sway": self.sway, "spent": self.spent, "breaks": self.pieces(), "sockets": sockets}
 
     def joined(self, pose=None):
         """All parts in one mesh, with a vertex group for each."""

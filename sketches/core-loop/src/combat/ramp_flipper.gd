@@ -7,6 +7,12 @@ extends "res://src/combat/creature_counter.gd"
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const LaidPart := preload("res://src/combat/laid_part.gd")
+const Footprint := preload("res://src/combat/enemy_footprint.gd")
+
+const FLAP_SIZE := Vector3(3.60, 0.34, 3.80)
+const FLAP_CENTER_Y := 1.08
+const FLAP_CENTER_Z := 0.18
+const FLAP_PITCH := 0.650
 
 const PLATE_RADIUS := 3.6
 const LEAD := 0.9
@@ -44,6 +50,7 @@ var _plate: MeshInstance3D
 # Where the plate lies in this strike. A machine with a body of its own has no loose plate to ask.
 var _plate_at := Vector3.ZERO
 var _laid: LaidPart
+var _flap_owner := -1
 var _side := Vector3.RIGHT
 var _kicker_dir := Vector3.FORWARD
 var _fold_t := 0.0
@@ -89,6 +96,10 @@ func _build_tool() -> void:
 		_crew.free()
 		_crew = null
 		machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height, 0.0)
+		var flap := BoxShape3D.new()
+		flap.size = FLAP_SIZE
+		_flap_owner = Footprint.mount(self, Vector3(0.0, FLAP_CENTER_Y - half_height, FLAP_CENTER_Z), flap)
+		shape_owner_set_transform(_flap_owner, Transform3D(Basis(Vector3.RIGHT, FLAP_PITCH), Vector3(0.0, FLAP_CENTER_Y - half_height, FLAP_CENTER_Z)))
 	elif not parts.is_empty():
 		_crew.free()
 		_crew = null
@@ -118,6 +129,8 @@ func _show_plate() -> void:
 	var out := _plate.top_level or _fold_t > 0.0
 	_plate.visible = out
 	machine.lend("Part_Flap", out)
+	if _flap_owner >= 0:
+		shape_owner_set_disabled(_flap_owner, out)
 
 
 static func _parts() -> Dictionary:

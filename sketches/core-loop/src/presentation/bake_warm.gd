@@ -1434,14 +1434,13 @@ static func glow_warm(holder: Node3D) -> int:
 		return 0
 	for part: Node3D in body.find_children("*", "Node3D", true, false):
 		part.visible = true
-	death_warm(holder)
 	var owned: Array = body.owned_materials() if body.has_method("owned_materials") else []
 	var hero_node: Node = body.get_node_or_null("HeroWarden")
-	if owned.is_empty() and hero_node == null:
-		return 0
 	var flipped := {}
 	var copies := 0
 	for view: MeshInstance3D in holder.find_children("*", "MeshInstance3D", true, false):
+		if owned.is_empty() and hero_node == null:
+			break
 		if view.mesh == null or not view.is_visible_in_tree():
 			continue
 		var in_hero: bool = hero_node != null and (hero_node == view or hero_node.is_ancestor_of(view))
@@ -1472,6 +1471,7 @@ static func glow_warm(holder: Node3D) -> int:
 				mat = flipped[mat]
 			copy.set_surface_override_material(i, mat)
 		copies += 1
+	death_warm(holder)
 	_uncull(holder)
 	return copies
 

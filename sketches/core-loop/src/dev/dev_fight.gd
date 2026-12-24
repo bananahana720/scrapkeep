@@ -5,6 +5,7 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
 const Fleet := preload("res://src/combat/fleet.gd")
 const Roster := preload("res://src/combat/roster.gd")
+const PackMuster := preload("res://src/combat/pack_muster.gd")
 const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const DevCommands := preload("res://src/dev/dev_commands.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -146,7 +147,10 @@ func line_up(metres: float, line: Array[String]) -> String:
 		if not line[i] in kinds():
 			return "!no enemy '%s'" % line[i]
 		var at := ball - view.z * metres + view.x * LINE_GAP * (i - (line.size() - 1) * 0.5)
-		_line.append(c.spawner.spawn_enemy(line[i], c.terrain.drop_point(at.x, at.z, MOB_CLEARANCE), ""))
+		var unit = c.spawner.spawn_enemy(line[i], c.terrain.drop_point(at.x, at.z, MOB_CLEARANCE), "")
+		if unit != null and PackMuster.governs(line[i]):
+			unit.take_rank(PackMuster.recruit(line[i]))
+		_line.append(unit)
 	_spawned += line.size()
 	return "%d in a line, %.0f m ahead" % [line.size(), metres]
 
