@@ -36,6 +36,9 @@ func slots(game, arriving: Texture2D = null) -> Array:
 	if tree is UpgradeTree:
 		_fit_marks(tree, by_slot, arriving)
 	var kit = game.player.get("kit")
+	# The slam is on its own key. Only a standing line makes this tool the winch, with the winch's key.
+	if by_slot.has(AbilityState.SMASH) and kit != null and not kit.hooked:
+		by_slot[AbilityState.SMASH]["key"] = Glyphs.of("haul")
 	if by_slot.has(AbilityState.SMASH) and kit != null and kit.hooked and not kit.on_body:
 		by_slot[AbilityState.SMASH]["hold"] = 1.0 if kit.winching else 0.0
 	var out := []
