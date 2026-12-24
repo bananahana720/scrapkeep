@@ -12,6 +12,13 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const Glyph := preload("res://assets/shaders/fx_glyph.gdshader")
 const Density := preload("res://src/presentation/density.gd")
 
+# How fast a ram throws a beaten machine here, and how far its parts may be from it when they come off.
+const RAMMED_MPS := 14.0
+const NEAR_M := 8.0
+
+# PLANT --plant-no-housing -> [the Warden sheds the housing the player sees on a posture break]
+# PLANT --plant-no-tools -> [struck: the falling roof keeps its warning while the crew sheds its jack]
+
 class WeakPoint:
 	extends Node3D
 	var status := ""
@@ -63,7 +70,8 @@ func _run() -> void:
 		await _breakup(hz)
 	Engine.physics_ticks_per_second = before
 	await _warden_break()
-	await _falling_roof()
+	await _falling_roof(false)
+	await _falling_roof(true)
 	_trail_contact()
 	Motion.headless_idle = active
 	Clips.headless = seated
@@ -345,7 +353,11 @@ func _warden_break() -> void:
 	body.set_physics_process(false)
 	var collar := body.find_child("WardenCollar", true, false) as MeshInstance3D
 	var kit := body.find_child("WardenKit", true, false) as Node3D
-	var model := collar.mesh
+	# The plain collar hides under his finished body. What comes off is what the player sees.
+	var housing := body.find_child("Housing", true, false) as MeshInstance3D
+	var model := housing.mesh
+	if T.plant_active("--plant-no-housing"):
+		housing.layers = 0
 	var parent: Node = body.get_parent()
 	for i in Posture.CHUNKS:
 		await physics_frame
@@ -368,31 +380,43 @@ func _warden_break() -> void:
 		wreck = parent.get_node_or_null("DeathScatter")
 		if wreck != null:
 			break
-	_t.check("the Warden sheds its own collar on a posture break",
+	_t.check("the Warden sheds the housing the player sees on a posture break",
 		wreck != null and wreck.get_children().any(func(part): return part.mesh == model))
 	if wreck != null:
 		wreck.free()
 
 
-func _falling_roof() -> void:
+# A crew whose roof is coming down, struck where it stands and rammed away by the ball.
+func _falling_roof(rammed: bool) -> void:
+	var how := "rammed" if rammed else "struck"
 	var at: Vector3 = _game.ctx.terrain.drop_point(-85, -90, 1.6)
 	var crew = _game.combat.spawn_enemy("prop_crew", at)
 	await physics_frame
 	await physics_frame
 	var parent: Node = crew.get_parent()
+	var stood: Vector3 = crew.global_position
+	if T.plant_active("--plant-no-tools"):
+		crew.machine.take_off("Part_Jack").free()
 	_game.combat.strike(crew, "slam", 1500.0, "", "special", "slam")
+	if rammed:
+		_game.combat.bowl_hulk(crew, Vector3.FORWARD, RAMMED_MPS)
 	var fall = crew.last_fall
 	var wreck: Node
 	for i in ceili(0.25 * Engine.physics_ticks_per_second):
 		await physics_frame
-		wreck = parent.get_node_or_null("DeathScatter")
+		wreck = parent.get_node_or_null("LooseParts")
 		if wreck != null:
 			break
+	var jack := wreck.find_child("Part_Jack", true, false) as MeshInstance3D if wreck != null else null
 	var pop := wreck.get_child(0).get_node_or_null("ShellBurst") as MeshInstance3D if wreck != null else null
-	_t.check("the falling roof keeps its warning while the crew sheds its tools", is_instance_valid(fall)
+	_t.check("%s: the falling roof keeps its warning while the crew sheds its jack" % how, is_instance_valid(fall)
 		and fall.committed() and is_instance_valid(crew) and crew.is_dead() and not crew.visible
-		and pop != null and wreck.has_node("Strut") and wreck.has_node("Timber") and wreck.ground.is_valid()
+		and pop != null and jack != null and wreck.ground.is_valid()
 		and pop.get_instance_shader_parameter("form") == Impact.Form.SLAM)
+	var off := jack.global_position.distance_to(stood) if jack != null else INF
+	_t.check("%s: the jack comes off where the crew stood" % how, off < NEAR_M, "%.1f m away" % off)
+	if wreck != null:
+		wreck.free()
 
 
 func _trail_contact() -> void:

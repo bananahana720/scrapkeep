@@ -106,19 +106,13 @@ func flash() -> void:
 
 func _die() -> void:
 	if is_instance_valid(last_fall) and not last_fall.is_queued_for_deletion():
-		_dead = true
-		_rally_left = 0.0
-		_settle_look()
-		_facts_end(true)
-		collision_layer = 0
-		collision_mask = 0
-		_clear_telegraph()
+		# It stays where it fell: its parts and the throw of a ram start from there for some ticks yet.
+		_leave_combat()
 		shed_shell()
 		died.emit(global_position, scrap_value)
 		visible = false
 		set_physics_process(false)
 		set_process(false)
-		global_position = Vector3(99999.0, -9999.0, 99999.0)
 		if not last_fall.tree_exited.is_connected(queue_free):
 			last_fall.tree_exited.connect(queue_free, CONNECT_ONE_SHOT)
 		return
