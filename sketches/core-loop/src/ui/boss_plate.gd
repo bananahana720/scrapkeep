@@ -387,12 +387,28 @@ func _draw() -> void:
 	var part := line.size.x / parts
 	var whole := roundi(health() * parts) - (1 if wear() > 0.0 else 0)
 	draw_rect(Rect2(line.position, Vector2(part * whole, line.size.y)), Palette.LEDGER_CREAM)
-	if wear() > 0.0:
-		for shard in shards(Rect2(line.position + Vector2(part * whole, 0.0), Vector2(part, line.size.y)), wear()):
+	var piece := Rect2(line.position + Vector2(part * whole, 0.0), Vector2(part, line.size.y))
+	if worked() > 0.0:
+		draw_colored_polygon(rest_of(piece, worked()), Palette.LEDGER_CREAM)
+	elif wear() > 0.0:
+		for shard in shards(piece, wear()):
 			draw_colored_polygon(shard, Palette.LEDGER_CREAM)
 	for i in range(1, parts):
 		var x := line.position.x + line.size.x * i / parts
 		draw_line(Vector2(x, line.position.y), Vector2(x, line.end.y), UiDraw.OUTLINE, 3.0)
+
+
+# How far the fight itself says the piece in work is done, 0 where it does not count that.
+func worked() -> float:
+	return _warden.work() if active() and _warden.has_method("work") and guard_fields().is_empty() and _asks().is_empty() else 0.0
+
+
+# What stands of a piece whose work is counted: shorter by exactly that share, with a broken end. A few
+# shards would look the same for two different counts, and the player would see a blow do nothing.
+static func rest_of(piece: Rect2, done: float) -> PackedVector2Array:
+	var end := maxf(1.0, piece.size.x * (1.0 - clampf(done, 0.0, 1.0)))
+	var lean := minf(SHARD_LEAN, end * 0.5)
+	return PackedVector2Array([piece.position, piece.position + Vector2(end, 0.0), piece.position + Vector2(end - lean, piece.size.y), piece.position + Vector2(0.0, piece.size.y)])
 
 
 # A damaged piece as it lies: broken across, its shards knocked out of line, as long as ever.
