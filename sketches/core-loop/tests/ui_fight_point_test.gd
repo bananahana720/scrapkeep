@@ -322,6 +322,9 @@ func _stands_open(plain: Node3D) -> void:
 					least = minf(least, _clear_of_ball(mark))
 					near_ball += int(_clear_of_ball(mark) < 60.0)
 	_t.check("the head at the edge never lies on the ball", least >= 0.0 and near_ball > 20, "nearest %.0f px, %d near it" % [least, near_ball])
+	_shown(plain)
+	_marks.foe = null
+	_t.eq("a fight whose machine is gone already has no head", _marks.markers(_size).size(), 0)
 	_marks.foe_stands_open = false
 	_size = SIZE
 	_cam.global_transform = lens

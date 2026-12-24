@@ -729,7 +729,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	if fighting():
 		away.clear()
 		var head := _foe_mark(cam, screen, inner_screen)
-		_foe_covered = head.is_empty() and not _to_water and not foe_open and _behind_ball(cam, ball_at)
+		_foe_covered = is_instance_valid(foe) and head.is_empty() and not _to_water and not foe_open and _behind_ball(cam, ball_at)
 		if not head.is_empty():
 			away.append(head)
 			if head.head != WAVE:
