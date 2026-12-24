@@ -28,15 +28,15 @@ const HAUL := {
 	# Round a ball that stands: it tips no sooner than this, and looks no longer for a good side to come from.
 	"first_look": 0.5, "lines_up": 0.8, "lined_up": 0.4, "comes_from": 30.0, "goes_past": 16.0, "by_the_ball": 25.0, "thinks_every": 0.15,
 	# With no way to the ball for so long, it goes to a piece it has lying about, and lies open there while it loads.
-	# With no way to that either, or none so long after, it lies open where it is.
-	"fetches_after": 3.0, "fetches_for": 1.5,
+	# Not there after so long either, or with nothing to go to, it lies open where it is.
+	"fetches_after": 1.5, "fetches_for": 3.0,
 	# A piece this near to it, and this far from the ball, it takes along before it comes in, if that takes no longer.
 	"handy": 14.0, "off_the_ball": 6.0, "handy_for": 1.5, "scoops": 5.0,
 	# So far back over the edge of its floor it goes for a ball that hardly rolls there.
 	"strays": 20.0, "edge_near": 1.5, "sees_edge": 24.0,
 	"lane_clear": 9.0, "hop_near": 1.9, "hop_apart": 0.5,
 	# Not that far on in so long, and its hull that deep in the ground: it is lifted out of it this fast, and for so long at most.
-	"held_for": 0.3, "held_moves": 0.3, "held_deep": 0.3, "lifts_mps": 4.0, "lifts_for": 1.2,
+	"held_for": 0.3, "held_moves": 0.3, "held_deep": 0.3, "lifts_mps": 4.0, "lifts_for": 1.2, "falls_off": 0.5, "clears_ball": 8.0,
 	"leave_mps": 24.0, "leave_seconds": 5.0, "gone_metres": 120.0,
 }
 
@@ -309,14 +309,22 @@ func _feel_the_ground(delta: float) -> void:
 		_climbs_for = float(HAUL.lifts_for)
 
 
-# While the ground holds it no sliding gets it out: it is lifted straight up until every corner is over the ground.
+# While the ground holds it no sliding gets it out. Heading downhill it rolls on level until every corner is over the
+# ground, else it is lifted straight up so far. It never rolls on like that near the ball.
 func _climbs_out(delta: float) -> bool:
 	if _climbs_for <= 0.0:
 		return false
 	_climbs_for = _climbs_for - delta if _deepest_corner() > 0.0 else 0.0
 	velocity = Vector3.ZERO
-	global_position.y += float(HAUL.lifts_mps) * delta if _climbs_for > 0.0 else 0.0
+	if _climbs_for > 0.0:
+		global_position += _heads * _speed * delta if _rolls_off() else Vector3.UP * float(HAUL.lifts_mps) * delta
 	return _climbs_for > 0.0
+
+
+func _rolls_off() -> bool:
+	var on := global_position + _heads * radius
+	return terrain.height(global_position.x, global_position.z) - terrain.height(on.x, on.z) >= radius * float(HAUL.falls_off) \
+		and _flat_to_ball().length() >= float(HAUL.clears_ball) + radius
 
 
 func is_lifted() -> bool:
@@ -542,7 +550,7 @@ func _step_show(delta: float) -> void:
 		_skid(delta)
 	elif not in_reach:
 		_wait_at_the_edge(delta)
-	elif _fetches:
+	elif _fetches and (_nearest_lying() != null or _clock >= float(HAUL.fetches_after) + float(HAUL.fetches_for)):
 		_goes_to(_nearest_lying(), delta)
 		if act != Act.SHOW:
 			return
