@@ -7,6 +7,7 @@ extends SceneTree
 
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
+const PackMind := preload("res://src/combat/pack_mind.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const T := preload("res://tests/support/t.gd")
@@ -35,6 +36,28 @@ class Machine extends CharacterBody3D:
 	var world_root: Node3D
 
 
+class RollingBall extends Ball:
+	func planar_velocity() -> Vector3:
+		return Vector3(8.0, 0.0, 0.0)
+
+
+# One of a pack that takes turns. The nearer its strike falls, the sooner it gets the turn.
+class Packed extends Machine:
+	const PACK := 7
+	var attack_range := 10.0
+	var radius := 1.0
+	var strike_m := 0.0
+
+	func strike_point() -> Vector3:
+		return global_position + Vector3.BACK * strike_m
+
+	func telegraph() -> Node3D:
+		return null
+
+	func is_dead() -> bool:
+		return false
+
+
 class Lobber extends Machine:
 	func lobs() -> bool:
 		return true
@@ -55,6 +78,7 @@ func _run() -> void:
 		await _walls(rate)
 	Engine.physics_ticks_per_second = 90
 	await _queue_passes_on()
+	await _pack_passes_on()
 	await _edge_and_loose()
 	await _arcs()
 	await _other_asks()
@@ -152,6 +176,39 @@ func _queue_passes_on() -> void:
 			break
 	_test.check("the next machine in line attacks", waited >= 0 and waited <= 2 and not blind.is_in_group(AttackBudget.ATTACKING),
 		"after %d ticks" % waited)
+
+
+# Of a pack that takes turns the hidden one would be next: it leaves the turn to the one that sees the ball.
+func _pack_passes_on() -> void:
+	await _fresh()
+	PackMind.reset_for_tests()
+	_wall()
+	var ball := RollingBall.new()
+	ball.at = _ball.at
+	var waited := -1
+	var hidden := _packed(ball, Vector3(0.0, 1.5, 10.0), 0.0)
+	var sighted := _packed(ball, Vector3(0.0, 1.5, -10.0), 9.0)
+	for i in roundi(2.0 * Engine.physics_ticks_per_second):
+		await physics_frame
+		if AttackBudget.ask(hidden, 0.5):
+			break
+		if AttackBudget.ask(sighted, 0.5):
+			waited = i
+			break
+	_test.check("a hidden machine leaves its pack's turn to the next", waited >= 0, "after %d ticks" % waited)
+	PackMind.reset_for_tests()
+
+
+func _packed(ball: Ball, at: Vector3, strike_m: float) -> Packed:
+	var m := Packed.new()
+	m.target = ball
+	m.world_root = _world
+	m.collision_layer = 4
+	m.strike_m = strike_m
+	m.set_meta(AttackBudget.PACK_META, Packed.PACK)
+	_world.add_child(m)
+	m.position = at
+	return m
 
 
 func _edge_and_loose() -> void:
