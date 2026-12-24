@@ -77,6 +77,10 @@ void fragment() {
 	AO_LIGHT_AFFECT = 0.5;
 }
 
+// The upper side of a ledge seen from far below is a line a few pixels high. In full sun it read as a pale scratch on the
+// rock, so the sun lets go of a face as the eye comes level with it.
+const vec2 EDGE_ON = vec2(0.05, 0.26);
+
 // Two things let the sun draw white splinters on this rock: its shadow begins a little behind what casts it, so the upper
 // edge of every ledge was lit through the roof, and bumps on a face that is turned away from the sun still caught it.
 void light() {
@@ -85,7 +89,9 @@ void light() {
 		if (roofed && (INV_VIEW_MATRIX * vec4(LIGHT, 0.0)).y > 0.0) {
 			open = 0.0;
 		}
-		open *= smoothstep(0.0, 0.25, dot(normalize(mat3(VIEW_MATRIX) * face), LIGHT));
+		vec3 flat_face = normalize(mat3(VIEW_MATRIX) * face);
+		open *= smoothstep(0.0, 0.25, dot(flat_face, LIGHT));
+		open *= smoothstep(EDGE_ON.x, EDGE_ON.y, abs(dot(flat_face, VIEW)));
 	}
 	float lit = clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * ATTENUATION * open;
 	DIFFUSE_LIGHT += lit * LIGHT_COLOR / PI;
