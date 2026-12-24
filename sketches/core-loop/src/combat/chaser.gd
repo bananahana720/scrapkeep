@@ -42,6 +42,9 @@ const RECOVER := TelegraphRecord.RECOVERY
 const REST := 0.8
 const DAMAGE := 9.0
 const SHOVE := 6.0
+# A lunge is timed for the pace the ball had when the mark appeared. One that has gained this much since, as with a
+# boost, is through before the blow, and whatever it runs into it rams.
+const QUICKER := 6.0
 const INTERRUPT := 10.0
 const HP := 60.0
 const SCRAP := 3
@@ -108,6 +111,9 @@ var _vault_cd := 0.0
 var _landed := false
 # This lunge was aimed at a stopped ball: a short lane, and it springs back off the ball after.
 var _halts := false
+# The ball's pace when the mark appeared, and whether it has got away from it since.
+var read_pace := 0.0
+var _quickened := false
 var _vaulting := false
 var _vault_from := Vector3.ZERO
 var _vault_to := Vector3.ZERO
@@ -451,6 +457,7 @@ func _physics_process(delta: float) -> void:
 			_step_gather(step_dt)
 		State.WINDUP:
 			_move(step_dt, Vector3.ZERO)
+			_quickened = _quickened or _ball_pace() >= read_pace + QUICKER
 			var tele := telegraph()
 			var dur := VAULT_WINDUP if _vaulting else WINDUP
 			if tele != null:
@@ -479,6 +486,7 @@ func _physics_process(delta: float) -> void:
 				_move(step_dt, tele.dir * _pace_short_of_ball(step_dt, tele.dir, LUNGE_LENGTH / LUNGE_TIME))
 				var along: float = (global_position - tele.center).dot(tele.dir)
 				tele.run_body(along, hit_reach())
+				_quickened = _quickened or _ball_pace() >= read_pace + QUICKER
 				_check_hit(tele)
 				if _clock >= LUNGE_TIME or along >= tele.length or (_halts and _landed):
 					_end_attack(State.RECOVER)
@@ -891,6 +899,8 @@ func _begin_windup(to_ball: Vector3) -> void:
 	_vault_parried = false
 	_clock = 0.0
 	_landed = false
+	read_pace = _ball_pace()
+	_quickened = false
 	# At a stopped ball the warning ends just past it, so the body stays on its own side and out
 	# of the way the pack leaves open.
 	_halts = LandingBook.stopped()
@@ -942,6 +952,10 @@ func _step_vault(_delta: float, ring: Node3D) -> void:
 			var dir := away.normalized() if away.length() > 0.1 else Vector3.FORWARD
 			hit_player.emit(VAULT_DAMAGE, dir * VAULT_SHOVE + Vector3.UP * 2.5)
 		_end_attack(State.RECOVER)
+
+
+func _ball_pace() -> float:
+	return target.planar_velocity().length() if target != null and target.has_method("planar_velocity") else 0.0
 
 
 func _real_player():
@@ -1019,7 +1033,7 @@ func hit_reach() -> float:
 
 
 func _check_hit(lane: Node3D) -> void:
-	if _landed:
+	if _landed or _quickened:
 		return
 	var ball := _real_ball()
 	var flat := Vector3(ball.x - global_position.x, 0.0, ball.z - global_position.z)

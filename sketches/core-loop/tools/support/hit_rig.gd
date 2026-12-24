@@ -20,15 +20,17 @@ const DamageRule := preload("res://src/core/damage_rule.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
 # "beside": metres between the ball's way and the machine when it rolls past. "body": the speed at which the blow
-# runs along its lane, 0 where the whole mark strikes at once. "stays": the mark goes on catching while it lives.
+# runs along its lane, 0 where the whole mark strikes at once.
 # "ramp": a ball that rolls rides up it unharmed, and only what throws the ball counts as a hit.
+# "won_by": this counter of the machine goes up when a rolling ball meets its blow and takes the machine or its pile
+# along. That is no hit either. Only a slow ball is hurt by it.
 const KINDS := {
 	"chaser": {"pack": ["chaser", "chaser", "chaser"], "beside": 5.0, "body": 32.35},
 	"lobber": {"pack": ["lobber"], "beside": 8.0, "body": 0.0},
 	"ramp_flipper": {"pack": ["ramp_flipper"], "beside": 9.0, "body": 0.0, "ramp": true},
 	"plated_brute": {"pack": ["plated_brute"], "beside": 4.0, "body": 24.0},
-	"hooker": {"pack": ["hooker"], "beside": 9.0, "body": 0.0},
-	"mag_trapper": {"pack": ["mag_trapper"], "beside": 9.0, "body": 0.0, "stays": true},
+	"hooker": {"pack": ["hooker"], "beside": 9.0, "body": 0.0, "won_by": "towed"},
+	"mag_trapper": {"pack": ["mag_trapper"], "beside": 9.0, "body": 0.0, "won_by": "piles_taken"},
 }
 const LINE_Z := -85.0
 const FROM_X := -140.0
@@ -64,14 +66,18 @@ const LANE_STEP := 0.5
 # A ball that crawls meets one pack, near and for a while. It starts this far before the first station.
 const CRAWL_FROM_M := 24.0
 const CRAWL_S := 20.0
+# A ball that stands is this far from the pack's place instead.
+const STANDS_M := 12.0
 # After a blow has landed the ball is let go for this long, to see where it throws it.
 const THROWN_S := 1.0
 # Health at the start of a roll: no pack takes it all, and a tenth of it, which the ball's own heat costs, is no scripted kill.
 const HEALTH := 9000.0
 
-# Planted faults for the test: nobody sees the ball turn, or a mark that has appeared slides along with the ball.
+# Planted faults for the test: nobody sees the ball turn, a mark that has appeared goes on aiming at the ball, or a
+# lunge takes no notice of a ball that has sped up.
 var blind_to_turns := false
 var marks_follow := false
+var blind_to_speed := false
 # One of the crew instead of a leader, which is bigger and draws a bigger mark.
 var crew := false
 # Which stage's rules the machines and the hits follow.
@@ -142,7 +148,7 @@ func roll(kind: String, path: String, pace: float, answer := "") -> Array:
 	SideStep.begin_stage(7, 1, _tries)
 	AttackBudget.reset_tree(tree)
 	var player = game.player
-	var start: Array = way.call(FIRST_M - CRAWL_FROM_M if path == "crawl" else 0.0)
+	var start: Array = way.call(FIRST_M - (CRAWL_FROM_M if pace > 0.0 else STANDS_M) if path == "crawl" else 0.0)
 	player.reset_to(game.ctx.terrain.drop_point(start[0].x, start[0].z, 1.0), start[1] * pace)
 	var heading: Vector3 = start[1]
 	var speed := pace
@@ -179,8 +185,12 @@ func roll(kind: String, path: String, pace: float, answer := "") -> Array:
 			speed = player.planar_velocity().length()
 		if blind_to_turns:
 			PackPressure.reset_for_tests()
+		if blind_to_speed:
+			for unit in units:
+				if is_instance_valid(unit.body) and unit.body.get("read_pace") != null:
+					unit.body.read_pace = INF
 		if marks_follow:
-			_slide_marks(units, heading * speed / _hz, pace)
+			_slide_marks(units, heading * speed)
 		_track.append(player.ball_position())
 		_ways.append(heading)
 		for unit in units:
@@ -359,11 +369,17 @@ func _back_on_the_way(ball: Vector3, path: String, ring: float, spin: float) -> 
 	return (Vector3(-r.z, 0.0, r.x) * spin + r * clampf((ring - out.length()) * 0.1, -0.2, 0.2)).normalized()
 
 
-# What the mark would do if it went on aiming: it takes every change of the ball's way along.
-func _slide_marks(units: Array, step: Vector3, pace: float) -> void:
+# A mark that goes on aiming until the blow falls: it takes every change of the ball's way and pace along.
+func _slide_marks(units: Array, motion: Vector3) -> void:
 	for unit in units:
-		if is_instance_valid(unit.body) and unit.has("blow") and unit.blow.struck < 0 and unit.body.telegraph() != null:
-			unit.body.telegraph().center += step - Vector3.RIGHT * pace / _hz
+		if not is_instance_valid(unit.body) or not unit.has("blow") or unit.blow.struck >= 0 or unit.body.telegraph() == null:
+			continue
+		var tele: Node3D = unit.body.telegraph()
+		var there: Vector3 = game.player.ball_position() + motion * (unit.body.strikes_in() if unit.body.has_method("strikes_in") else 0.0)
+		if tele.shape == Telegraph.Shape.LANE:
+			tele.dir = Vector3(there.x - tele.center.x, 0.0, there.z - tele.center.z).normalized()
+		else:
+			tele.center = Vector3(there.x, tele.center.y, there.z)
 
 
 # The keys count from the camera, so the way is turned into its terms, wherever it looks.
@@ -430,13 +446,14 @@ func _watch(unit: Dictionary, spec: Dictionary, turn: float, _pace: float) -> vo
 		blow.points = [tele.center] if not blow.lane else range(0, int(tele.length / LANE_STEP) + 1).map(func(i): return tele.center + tele.dir * i * LANE_STEP)
 		blow.aim = _flat_to(tele.center + tele.dir * tele.length * (0.5 if blow.lane else 0.0)).length()
 		unit.blow = blow
+		unit.won = body.get(spec.won_by) if spec.has("won_by") else 0
 		_open[id] = blow
 	if unit.has("blow"):
+		if spec.has("won_by") and int(body.get(spec.won_by)) > int(unit.won):
+			unit.blow.rode = true
 		if state in ["lunge", "live"]:
 			if unit.blow.struck < 0:
 				unit.blow.struck = _tick - 1
-			if spec.get("stays", false) and not unit.blow.closed and body.telegraph() != null and body.telegraph().contains(game.player.ball_position()):
-				unit.blow.landed = true
 		elif not warns:
 			unit.blow.over = true
 			unit.erase("blow")
@@ -446,7 +463,7 @@ func _watch(unit: Dictionary, spec: Dictionary, turn: float, _pace: float) -> vo
 
 # In the very tick the blow falls, before it can push the ball.
 func _strikes(body: Node3D, facts: Dictionary, spec: Dictionary) -> void:
-	if facts.phase != "strike" or not _open.has(body.get_instance_id()) or float(spec.body) > 0.0 or body.kind == "lobber":
+	if facts.phase != "strike" or not _open.has(body.get_instance_id()) or float(spec.body) > 0.0 or body.kind == "lobber" or spec.has("won_by"):
 		return
 	var tele: Node3D = body.telegraph()
 	if tele != null and tele.contains(game.player.ball_position()):
