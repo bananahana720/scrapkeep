@@ -31,6 +31,7 @@ const PlateOff := preload("res://src/boss/mind_plate_off.gd")
 const Events := preload("res://src/core/game_events.gd")
 const Hoist := preload("res://src/combat/pit_hoist.gd")
 const Roster := preload("res://src/combat/roster.gd")
+const ScrapField := preload("res://src/build/scrap_field.gd")
 const Broken := preload("res://src/world/broken.gd")
 const CampFence := preload("res://src/world/camp_fence.gd")
 const SmashKits := preload("res://src/world/smash_kits.gd")
@@ -172,6 +173,7 @@ func _ways() -> Dictionary:
 			preload("res://src/combat/foreman.gd"), preload("res://src/combat/lobber.gd"), preload("res://src/combat/miniboss.gd"), preload("res://src/combat/boom_tender.gd")]:
 		out["wreck of %s" % BakeWarm.kind_of(kit)] = _wreck.bind(kit)
 	out["crowd scrap"] = _crowd
+	out["scrap that bursts out of a wreck"] = _pickups
 	out["plate of the brute"] = _brute_plate
 	out["roof of the prop crew"] = _crew_roof
 	out["steel door"] = _door
@@ -388,6 +390,13 @@ func _crowd() -> Array:
 	pool.spawn_death_scatter(Vector3.ZERO, Vector3.FORWARD, 6, 1.0, "pop", Callable())
 	pool.step_scatter(1.0 / 60.0)
 	return _yard.find_children("PooledDeathScatter", "", true, false)
+
+
+func _pickups() -> Array:
+	var out := ScrapField.warm_views()
+	for view in out:
+		_yard.add_child(view)
+	return out
 
 
 func _brute_plate() -> Array:

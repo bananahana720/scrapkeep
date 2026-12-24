@@ -10,8 +10,10 @@ uniform float ink_strength = 0.86;
 uniform float glint_strength = 0.28;
 uniform float body_tone = 1.0;
 uniform float flash_scale = 1.0;
+#include "res://assets/shaders/loose_fade.gdshaderinc"
 
 void fragment() {
+	if (!IN_SHADOW_PASS && lens_cut(VERTEX, FRAGCOORD.xy)) { discard; }
 	ALBEDO = COLOR.rgb;
 	vec3 n = normalize(NORMAL);
 	vec3 v = normalize(VIEW);
