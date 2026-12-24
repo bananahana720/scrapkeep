@@ -79,6 +79,7 @@ var player
 var warden
 var pit
 var _hoist_at := Vector3.ZERO
+var _nearer := 0.0
 var _out := Vector3.FORWARD
 
 
@@ -584,17 +585,26 @@ func _one_after_the_other() -> void:
 		await _stay()
 	t.check("nor one the ball has left", absf(float(apart) / Engine.physics_ticks_per_second - Rival.APART_S) < 0.5, "%.1f s" % (float(apart) / Engine.physics_ticks_per_second))
 	await _again()
-	var beaten := _rogue(35.0)
+	# From here the ball stands so near that the Warden would be announced, and the ore would come down on it.
+	_nearer = Fight.CALL_REACH - 5.0 - 70.0
+	var beaten := _rogue(-20.0)
+	var sighted := [false]
+	var sees := func(_a = null, _b = null, _c = null): sighted[0] = true
+	game.events.warden_sighted.connect(sees)
 	beaten.meet(2)
 	beaten.take_place({})
 	beaten.begin_act(beaten.Act.RUN)
 	for i in 30:
 		await _stay()
 	t.check("the hoist waits while the rogue fights the ball", beaten.in_the_fight() and beaten.held_s > 0.2 and not game.flow.engaged() and pit.job(warden) == "", "%.2f s" % beaten.held_s)
+	var bar = game.hud.boss_plate
+	t.check("with one bar on the screen, the rogue's", bar != null and bar.body() == beaten and not game.hud.boss_bar_up())
+	t.check("and the Warden is not announced meanwhile", not sighted[0])
+	game.events.warden_sighted.disconnect(sees)
 	game.ctx.spawner.strike(beaten, "runner", 99999.0)
 	t.check("and calls at once when it is beaten", await _ticks_to_call() <= usual + 1)
 	await _again()
-	var late := _rogue(35.0)
+	var late := _rogue(-20.0)
 	late.take_place({})
 	late.begin_act(late.Act.RUN)
 	await _stay()
@@ -605,11 +615,17 @@ func _one_after_the_other() -> void:
 	var together := false
 	var gone := 0
 	while is_instance_valid(late) and gone < 10 * Engine.physics_ticks_per_second:
-		together = together or game.flow.engaged()
+		together = together or game.flow.engaged() or not pit.ore.falls.is_empty()
 		gone += 1
 		await _stay()
 	t.check("after 60 s the rogue leaves, and no call comes before it is gone", stays and not together and not is_instance_valid(late), "gone after %d ticks more" % gone)
 	t.check("then the hoist calls", await _ticks_to_call() <= usual + 1)
+	var dry := 0
+	while pit.ore.falls.is_empty() and dry < 20 * Engine.physics_ticks_per_second:
+		dry += 1
+		await _stay()
+	t.check("and the ore falls on a ball that stood in the circle all the while", dry <= (Ore.GAP[Hoist.Phase.SKIP] + 0.2) * Engine.physics_ticks_per_second, "after %.1f s" % (float(dry) / Engine.physics_ticks_per_second))
+	_nearer = 0.0
 	# The Warden has its fight now.
 	var waits := _rogue(35.0)
 	waits.take_place({"waits_for_warden": true, "starts_past_z": -100000.0})
@@ -654,11 +670,12 @@ func _rogue(further: float) -> Node3D:
 	rogue.take_place({"starts_past_z": 100000.0})
 	rogue.left.connect(func(_at: Vector3, _wound: String): game.world.rogue = null, CONNECT_ONE_SHOT)
 	game.world.rogue = rogue
+	rogue.arrived.connect(game.world.rogue_changed.emit, CONNECT_ONE_SHOT)
 	return rogue
 
 
 func _stay() -> void:
-	player.reset_to(_floor_at(0.0))
+	player.reset_to(_floor_at(-_nearer))
 	await physics_frame
 
 

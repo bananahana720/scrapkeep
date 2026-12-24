@@ -224,6 +224,11 @@ func _rogue_holds(warden) -> bool:
 	return warden.fleet != null and warden.fleet.ctx.root.world.rogue_holds_warden()
 
 
+# While the rogue has its fight the Warden is not announced either: one name on the screen at a time.
+func in_plain_view(warden) -> bool:
+	return not _rogue_holds(warden)
+
+
 # A crew that was waiting for the Warden to wake stands down.
 func _wake(warden) -> void:
 	if warden.fleet != null and warden.fleet.ctx.flow != null:
