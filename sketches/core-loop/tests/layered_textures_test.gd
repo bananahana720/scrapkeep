@@ -1,0 +1,172 @@
+extends SceneTree
+
+const T := preload("res://tests/support/t.gd")
+const LayeredTextures := preload("res://src/core/layered_textures.gd")
+const FarLand := preload("res://src/presentation/far_land.gd")
+const WorldSurface := preload("res://src/presentation/world_surface.gd")
+const WORKS := "user://layered_textures_test_works.bin"
+const HOLD := LayeredTextures.HOLD_MS
+const FRAMES := LayeredTextures.HOLD_FRAMES
+
+# A layered texture that is freed soon after its upload crashes the graphics driver (Godot 4.7.2), so
+# the keeper holds a dropped one for a while and hands it back to the next load that wants it.
+
+
+func _initialize() -> void:
+	var t := T.new("layered_textures_test")
+	_reset()
+	var used := _stack(4)
+	var ref: WeakRef = weakref(used)
+	LayeredTextures.keep("a", used)
+	LayeredTextures.step(0, 0)
+	LayeredTextures.step(HOLD * 10, FRAMES * 10)
+	t.check("one in use stays, however long", LayeredTextures.again("a") == used)
+	t.eq("and does not count as waiting", LayeredTextures.waiting_bytes(), 0)
+
+	used = null
+	LayeredTextures.step(HOLD * 10, FRAMES * 10)
+	t.check("dropped, it is still there", ref.get_ref() != null)
+	LayeredTextures.step(HOLD * 11 - 1, FRAMES * 20)
+	t.check("and a moment before its time is up as well", ref.get_ref() != null)
+	LayeredTextures.step(HOLD * 11, FRAMES * 11 - 1)
+	t.check("a frozen game does not count as waiting", ref.get_ref() != null)
+	LayeredTextures.step(HOLD * 11, FRAMES * 11)
+	t.check("then it goes", ref.get_ref() == null)
+
+	LayeredTextures.keep("b", _stack(4))
+	LayeredTextures.step(0, 0)
+	var back := LayeredTextures.again("b")
+	t.check("a load that wants it again gets the same one", back != null)
+	LayeredTextures.step(HOLD, FRAMES)
+	back = null
+	LayeredTextures.step(HOLD + 1, FRAMES + 1)
+	LayeredTextures.step(HOLD * 2, FRAMES * 2)
+	t.check("and its time starts again after that", LayeredTextures.again("b") != null)
+	t.check("nobody gets one that was never kept", LayeredTextures.again("never") == null)
+
+	_reset()
+	LayeredTextures.keep("same", _stack(4))
+	LayeredTextures.keep("same", _stack(4))
+	LayeredTextures.step(0, 0)
+	t.eq("two made at once under one name both wait", LayeredTextures.waiting_bytes(), 2 * LayeredTextures.bytes_of(_stack(4)))
+
+	_reset()
+	t.eq("a texture's size is what the card holds", LayeredTextures.bytes_of(_stack(4)), 4 * 4 * 2 * 4)
+	var side := 2048
+	var one := LayeredTextures.bytes_of(_stack(side))
+	var fit := floori(float(LayeredTextures.MOST_WAITING_BYTES) / one)
+	for i in fit + 1:
+		LayeredTextures.keep("big%d" % i, _stack(side))
+		LayeredTextures.step(i, i)
+	t.check("the memory it holds has an upper limit", LayeredTextures.waiting_bytes() <= LayeredTextures.MOST_WAITING_BYTES)
+	t.eq("one goes early for that, and it is counted", LayeredTextures.let_go_early, 1)
+	t.check("the oldest", LayeredTextures.again("big0") == null and LayeredTextures.again("big1") != null)
+
+	_reset()
+	var path: String = LayeredTextures.IMPORTED[0]
+	var imported := load(path) as TextureLayered
+	LayeredTextures.step(0, 0)
+	imported = null
+	LayeredTextures.step(1, 1)
+	t.check("an imported one is found without being handed over", ResourceLoader.has_cached(path) and LayeredTextures.waiting_bytes() > 0)
+	_reset()
+	t.eq("the list names every imported layered texture", _imported(), LayeredTextures.IMPORTED)
+
+	_reset()
+	_shared_by_content(t)
+	t.eq("no script writes into a layered texture", _writers(), [] as Array[String])
+	_reset()
+	await _from_tasks(t)
+	_reset()
+	quit(t.verdict())
+
+
+# Two loads of one park share a texture only when it would come out the same.
+func _shared_by_content(t: T) -> void:
+	var first := _far(0)
+	t.check("the far land made of the same pictures is one texture", _far(0) == first)
+	t.check("one changed pixel makes another", _far(1) != first)
+	var maps: Array[TextureLayered] = []
+	for mark: int in [0, 0, 1]:
+		_write_works(mark)
+		maps.append(WorldSurface.works_map(WORKS))
+	if t.check("works maps are read", null not in maps):
+		t.eq("and know their place", maps[0].get_meta("rect"), Vector4(-3, 5, WorldSurface.WORKS_SIDE, WorldSurface.WORKS_SIDE))
+		t.check("the same works file gives one texture", maps[1] == maps[0])
+		t.check("a new bake of the same park gives another", maps[2] != maps[0])
+	DirAccess.remove_absolute(WORKS)
+
+
+func _far(mark: int) -> TextureLayered:
+	var picture := Image.create(8, 8, false, Image.FORMAT_RGB8)
+	picture.set_pixel(7, 7, Color8(mark, mark, mark))
+	var into := {}
+	FarLand.unpack({"near_maps": [picture, picture]}, into)
+	return into["near_maps"]
+
+
+func _write_works(mark: int) -> void:
+	var out := FileAccess.open_compressed(WORKS, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+	out.store_float(-3.0)
+	out.store_float(5.0)
+	var texels := PackedByteArray()
+	texels.resize(WorldSurface.WORKS_SIDE * WorldSurface.WORKS_SIDE * 4 * WorldSurface.WORKS_LAYERS)
+	texels[texels.size() - 1] = mark
+	out.store_buffer(texels)
+
+
+func _writers() -> Array[String]:
+	var found: Array[String] = []
+	var folders: Array[String] = ["res://src"]
+	while not folders.is_empty():
+		var folder: String = folders.pop_back()
+		for sub in DirAccess.get_directories_at(folder):
+			folders.append(folder.path_join(sub))
+		for file in DirAccess.get_files_at(folder):
+			if file.ends_with(".gd") and FileAccess.get_file_as_string(folder.path_join(file)).contains(".update_layer("):
+				found.append(folder.path_join(file))
+	return found
+
+
+# Loading tasks hand textures in while the main thread steps.
+func _from_tasks(t: T) -> void:
+	var group := WorkerThreadPool.add_group_task(_keep_some, 64)
+	var frame := 0
+	while not WorkerThreadPool.is_group_task_completed(group):
+		LayeredTextures.step(frame, frame)
+		frame += 1
+		await process_frame
+	WorkerThreadPool.wait_for_group_task_completion(group)
+	LayeredTextures.step(frame, frame)
+	t.eq("64 tasks hand in one each and none is lost", LayeredTextures.waiting_bytes(), 64 * LayeredTextures.bytes_of(_stack(4)))
+
+
+func _keep_some(i: int) -> void:
+	LayeredTextures.keep("task%d" % i, _stack(4))
+
+
+func _stack(side: int) -> Texture2DArray:
+	var layers: Array[Image] = []
+	for i in 2:
+		layers.append(Image.create(side, side, false, Image.FORMAT_RGBA8))
+	var stack := Texture2DArray.new()
+	stack.create_from_images(layers)
+	return stack
+
+
+func _imported() -> Array[String]:
+	var found: Array[String] = []
+	var folders: Array[String] = ["res://assets"]
+	while not folders.is_empty():
+		var folder: String = folders.pop_back()
+		for sub in DirAccess.get_directories_at(folder):
+			folders.append(folder.path_join(sub))
+		for file in DirAccess.get_files_at(folder):
+			if file.ends_with(".import") and FileAccess.get_file_as_string(folder.path_join(file)).contains('importer="2d_array_texture"'):
+				found.append(folder.path_join(file.trim_suffix(".import")))
+	found.sort()
+	return found
+
+
+func _reset() -> void:
+	LayeredTextures.reset_for_tests()

@@ -1,6 +1,7 @@
 extends Node3D
 
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
+const LayeredTextures := preload("res://src/core/layered_textures.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const FX_LIBRARY_PATH := "res://src/presentation/fx_library.gd"
 const RUN_STATE_PATH := "res://src/core/run_state.gd"
@@ -450,6 +451,7 @@ func use_staged_boot() -> bool:
 
 
 func _ready() -> void:
+	LayeredTextures.watch()
 	# Read before the workers read scripts: a script loaded beside another waits for it.
 	if _launch_flag("--boot-profile"):
 		_arrivals = load("res://src/dev/frame_arrivals.gd").new()

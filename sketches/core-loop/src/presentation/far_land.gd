@@ -7,6 +7,7 @@ extends Node3D
 
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const RockBeds := preload("res://src/core/rock_beds.gd")
+const LayeredTextures := preload("res://src/core/layered_textures.gd")
 
 const NAME := "FarLand"
 const DIR := "res://assets/far/"
@@ -123,6 +124,7 @@ func lights_down() -> void:
 
 
 func start(map: String, environment: Environment) -> void:
+	LayeredTextures.watch()
 	_map = map
 	_row = ROWS[map].duplicate()
 	_environment = environment
@@ -162,7 +164,7 @@ func prepare_frame() -> void:
 			if BackgroundLoads.status(_bundle) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 				return
 			_take()
-			_unpacking = WorkerThreadPool.add_task(_unpack.bind(_files, _maps), false, "far land maps")
+			_unpacking = WorkerThreadPool.add_task(unpack.bind(_files, _maps), false, "far land maps")
 		if not WorkerThreadPool.is_task_completed(_unpacking):
 			return
 		finish()
@@ -176,7 +178,7 @@ func _take() -> void:
 
 
 # Pictures become grey tiles on the card, one byte a pixel. The horizon's four quarters become one.
-static func _unpack(files: Dictionary, into: Dictionary) -> void:
+static func unpack(files: Dictionary, into: Dictionary) -> void:
 	for key: String in files:
 		if key == "stand":
 			into.sea_banks = _banks(files.stand)
@@ -186,6 +188,11 @@ static func _unpack(files: Dictionary, into: Dictionary) -> void:
 			continue
 		if key == "sky_maps":
 			into[key] = _round(files[key])
+			continue
+		var kept_as := LayeredTextures.content_name(key, files[key])
+		var kept := LayeredTextures.again(kept_as)
+		if is_instance_valid(kept):
+			into[key] = kept
 			continue
 		var tiles: Array[Image] = []
 		for picture: Image in files[key]:
@@ -198,6 +205,7 @@ static func _unpack(files: Dictionary, into: Dictionary) -> void:
 				tiles.append(tile)
 		var stack := Texture2DArray.new()
 		stack.create_from_images(tiles)
+		LayeredTextures.keep(kept_as, stack)
 		into[key] = stack
 
 
@@ -252,7 +260,7 @@ func finish() -> void:
 		return
 	if _unpacking < 0:
 		_take()
-		_unpack(_files, _maps)
+		unpack(_files, _maps)
 	else:
 		WorkerThreadPool.wait_for_task_completion(_unpacking)
 		_unpacking = -1

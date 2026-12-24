@@ -2,6 +2,7 @@ extends RefCounted
 
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const RockBeds := preload("res://src/core/rock_beds.gd")
+const LayeredTextures := preload("res://src/core/layered_textures.gd")
 const BED_PIXELS_PER_METRE := 20
 
 # Dry granite seen without the scans, on the title.
@@ -245,14 +246,26 @@ static func _read_deposits(id: String) -> Texture2D:
 # Ruts, spill, brine and bench lips, see tools/park_works.gd.
 # A park that was never dug has no such map.
 func _read_works(path: String) -> void:
+	_works = works_map(path)
+	if _works != null:
+		_works_rect = _works.get_meta("rect")
+
+
+# Its place in the park is its "rect". Null when there is none.
+static func works_map(path: String) -> TextureLayered:
 	if not FileAccess.file_exists(path):
-		return
+		return null
+	LayeredTextures.watch()
+	var kept_as := "works:" + FileAccess.get_sha256(path)
+	var kept := LayeredTextures.again(kept_as)
+	if kept != null:
+		return kept
 	var bytes := WORKS_SIDE * WORKS_SIDE * 4
 	var file := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 	if not is_instance_valid(file) or file.get_length() != WORKS_HEADER + bytes * WORKS_LAYERS:
 		push_error("Invalid park works map %s" % path)
-		return
-	_works_rect = Vector4(file.get_float(), file.get_float(), WORKS_SIDE, WORKS_SIDE)
+		return null
+	var rect := Vector4(file.get_float(), file.get_float(), WORKS_SIDE, WORKS_SIDE)
 	var layers: Array[Image] = []
 	for i in WORKS_LAYERS:
 		var image := Image.create_from_data(WORKS_SIDE, WORKS_SIDE, false, Image.FORMAT_RGBA8, file.get_buffer(bytes))
@@ -260,7 +273,9 @@ func _read_works(path: String) -> void:
 		layers.append(image)
 	var works := Texture2DArray.new()
 	works.create_from_images(layers)
-	_works = works
+	works.set_meta("rect", rect)
+	LayeredTextures.keep(kept_as, works)
+	return works
 
 
 # Five centimetres per texel keeps thin dark joints visible up close.
