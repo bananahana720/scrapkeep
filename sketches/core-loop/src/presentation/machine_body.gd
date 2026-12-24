@@ -38,6 +38,11 @@ const FLAIL := 0.24
 const FREE_SPIN := 9.0
 # Off balance, this wheel turns in the air.
 const LOOSE_WHEEL := {"open": "WheelFL", "lean": "WheelFL"}
+# Wheeled machines whose chassis bobs on its springs while these stay planted on the ground.
+const GROUNDED_BONES := {
+	"chaser": ["ChaserLegRL", "ChaserLegFL", "ChaserLegRR", "ChaserLegFR"],
+	"ramp_flipper": ["WheelFL", "WheelFR", "WheelRL", "WheelRR", "RampPlate"],
+}
 # Foot-mounted machines shuffle foot to foot while walking, dragging this part behind.
 const SHUFFLE_SWAY := {"hooker": "HookerDavit"}
 const SHUFFLE_RATE := 4.4
@@ -96,6 +101,8 @@ const TILT_RATE := 16.0
 const GAP_STEP := 0.002
 
 static var enabled := true
+static var plant_wheel_bob := false
+static var plant_rock_sink := false
 static var _stock := {}
 
 var kind := ""
@@ -165,10 +172,16 @@ var _struck_at := Vector3.ZERO
 static func reset_for_tests() -> void:
 	_stock.clear()
 	enabled = true
+	plant_wheel_bob = false
+	plant_rock_sink = false
 
 
 static func built(kind_name: String) -> bool:
 	return enabled and kind_name in BUILT
+
+
+func grounded_idle() -> bool:
+	return GROUNDED_BONES.has(kind)
 
 
 # What a machine of this kind falls into: a scene with one named mesh for each part. Null if it stands in
@@ -250,6 +263,8 @@ static func stock(kind_name: String) -> Dictionary:
 	row["bracket"] = iron.mesh if iron != null else null
 	irons.free()
 	row["mouth"] = _spot_in(row, bones, "release" if row.poses.has("release") else REST, "Muzzle")
+	var skin_node := built_scene.find_child("Machine*", true, false) as MeshInstance3D
+	row["base"] = _base_points(skin_node.mesh) if skin_node != null and skin_node.mesh != null else PackedVector3Array()
 	built_scene.free()
 	var parts_file := parts_scene(kind_name)
 	if parts_file != null:
@@ -293,6 +308,35 @@ static func _mirrored(names: PackedStringArray, off: PackedVector3Array, rot: Ar
 		other[i] = Vector3(-off[from].x, off[from].y, off[from].z)
 		turned[i] = Quaternion(rot[from].x, -rot[from].y, -rot[from].z, rot[from].w)
 	return [other, turned]
+
+
+# Extremal low vertices in rest pose (up to 16 radial sectors), so a tipped reaction pivot
+# rocks on its ground edge instead of swinging the base through the floor.
+static func _base_points(mesh: Mesh) -> PackedVector3Array:
+	var best_score := PackedFloat32Array()
+	var best_pt := PackedVector3Array()
+	var used := PackedByteArray()
+	best_score.resize(16)
+	best_pt.resize(16)
+	used.resize(16)
+	used.fill(0)
+	for s in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(s)
+		var pts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		for v in pts:
+			if v.y > 0.35:
+				continue
+			var sector := clampi(int(((atan2(v.z, v.x) + PI) / TAU) * 16.0), 0, 15)
+			var score := Vector2(v.x, v.z).length() - 1.5 * v.y
+			if used[sector] == 0 or score > best_score[sector]:
+				used[sector] = 1
+				best_score[sector] = score
+				best_pt[sector] = v
+	var out := PackedVector3Array()
+	for i in 16:
+		if used[i] != 0:
+			out.append(best_pt[i])
+	return out
 
 
 # One surface at rest, in the space of `pivot`, for a crowd's batch.
@@ -716,6 +760,10 @@ func _write() -> void:
 	# Lamp swarm: lamp nods & 3-phase turn-taking sway (arms/heads 120 deg apart; feet stay grounded).
 	var lamp_cycle := _clock * 5.2
 	var beating := sin(_clock * BEAT_RATE + 0.4 * sin(_clock * BEAT_RATE)) * _beat * sway
+	var pin_skel := Vector3.ZERO
+	if not plant_wheel_bob and enemy != null and enemy.is_on_floor() and not enemy.hangs and _answer != "hang" and GROUNDED_BONES.has(kind) and absf(enemy.idle_offset.y) > 0.0001:
+		pin_skel = skeleton.global_basis.inverse() * ((get_parent() as Node3D).global_basis * Vector3(0.0, -enemy.idle_offset.y, 0.0))
+	var root_rot := Quaternion.IDENTITY
 	for i in _off.size():
 		var off := _off[i]
 		var rot := _rot[i]
@@ -743,6 +791,10 @@ func _write() -> void:
 			else:
 				rot = Quaternion(Vector3.RIGHT, _lean.x + jolt) * Quaternion(Vector3.BACK, _lean.y + shake) * rot
 				off.y += absf(jolt) * 1.5
+			var lift := _rock_lift(rot, off)
+			if lift > 0.0:
+				off += skeleton.global_basis.inverse() * (_up * lift)
+			root_rot = rot
 		elif prop_walk and bone_name == "PropCanopy":
 			rot = Quaternion(Vector3.RIGHT, roof_lag) * Quaternion(Vector3.BACK, sin(shove_phase * TAU - 0.6) * deg_to_rad(2.2) * flat_gait) * rot
 		elif lamp_walk and bone_name == "Look":
@@ -770,6 +822,38 @@ func _write() -> void:
 		skeleton.set_bone_pose_rotation(i, _row.into[i] * rot * _row.own[i])
 	if _crest != null:
 		_aim_crest()
+	if pin_skel != Vector3.ZERO:
+		var pin_off := root_rot.inverse() * pin_skel
+		for bn: String in GROUNDED_BONES[kind]:
+			var bi := skeleton.find_bone(bn)
+			if bi >= 0:
+				skeleton.set_bone_pose_position(bi, _row.origins[bi] + _row.into[bi] * (_off[bi] + pin_off))
+
+
+# Distance (along the floor normal) the base drops below the floor plane when the parent
+# reaction pivot tilts around the capsule centre (plus any root lean on top of it).
+func _rock_lift(root_rot := Quaternion.IDENTITY, root_off := Vector3.ZERO) -> float:
+	if plant_rock_sink or enemy == null or enemy.hangs or _answer == "hang":
+		return 0.0
+	if not enemy.is_on_floor() and absf(enemy.velocity.y) > 4.0:
+		return 0.0
+	var parent := get_parent() as Node3D
+	if parent == null or parent.transform.basis.y.y > 0.99999:
+		return 0.0
+	var base: PackedVector3Array = _row.get("base", PackedVector3Array())
+	if base.is_empty():
+		return 0.0
+	var up_enemy := enemy.global_basis.orthonormalized().inverse() * _up
+	var root_origin: Vector3 = _row.origins[_row.root]
+	var rock_xf := parent.transform * transform
+	var floor_dot := Vector3(0.0, _feet, 0.0).dot(up_enemy)
+	var deep_rock := 0.0
+	var rest_dip := 0.0
+	for pt in base:
+		var posed := root_origin + root_off + root_rot * (pt - root_origin)
+		deep_rock = maxf(deep_rock, floor_dot - (rock_xf * posed).dot(up_enemy))
+		rest_dip = maxf(rest_dip, -pt.y)
+	return maxf(0.0, deep_rock - rest_dip)
 
 
 # Draws one part by itself in this finish until it comes off. Loose, it wears the machine's paint again.

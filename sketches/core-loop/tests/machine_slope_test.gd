@@ -176,7 +176,8 @@ func _measure(unit, tilt: Basis, top: Vector3, way: Vector3) -> Dictionary:
 	var row := {"askew": askew, "off": rad_to_deg(machine.global_basis.y.angle_to(tilt.y)), "floor": unit.is_on_floor(), "clip": machine.clip,
 		"look": absf(machine.global_basis.z.slide(Vector3.UP).normalized().dot(way)), "low": [INF, INF, INF, INF]}
 	var owners: Array[String] = []
-	var faces := _drawn(machine, unit.global_basis * unit.idle_offset, row.low, top, tilt.y, owners)
+	var breath: Vector3 = Vector3.ZERO if machine.grounded_idle() else unit.global_basis * unit.idle_offset
+	var faces := _drawn(machine, breath, row.low, top, tilt.y, owners)
 	row.merge(await _contact(unit, faces, tilt, top, owners))
 	return row
 

@@ -31,7 +31,8 @@ void vertex() {
 		vec2 fleck = dir * VERTEX.x * 0.15 + vec2(-dir.y, dir.x) * VERTEX.y * 0.081;
 		VERTEX = center + vec3(fleck, 0.0);
 		tint = mix(vec3(0.64, 0.22, 0.023), vec3(1.94, 1.71, 0.57), seed.y);
-		opacity = strength * fade * 0.95;
+		// A fleck a metre from the eye would look like a loose sheet as big as a sail.
+		opacity = strength * fade * 0.95 * smoothstep(2.0, 5.0, length(center));
 	}
 }
 
