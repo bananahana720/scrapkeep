@@ -17,6 +17,8 @@ import {
 export { lintL25File, stripGdLineComment };
 import { CONTEXT_FILE, contextNames, contextReads } from "./sketch-lint-context.mjs";
 import { NO_ROW, trackedAssets, unlisted } from "./asset-rows.mjs";
+import { solidShapeFindings } from "./solid-shapes.mjs";
+import { definedMethods, methodFindings } from "./sketch-lint-methods.mjs";
 import { WORD_RULES, lintWords } from "./sketch-lint-words.mjs";
 import { lintNames, sketchSources } from "./source-names.mjs";
 import { lintShaderText } from "./shader-text.mjs";
@@ -1499,7 +1501,6 @@ export const L15_HZ_BASELINE = {
   "tests/boss_brindle_read_test.gd": 1,
   "tests/boss_bughunt_test.gd": 1,
   "tests/boss_charge_tear_test.gd": 1,
-  "tests/boss_codex_detectors_test.gd": 1,
   "tests/boss_fixwave_test.gd": 1,
   "tests/boss_flow_test.gd": 1,
   "tests/boss_lead_line_test.gd": 1,
@@ -1531,7 +1532,6 @@ export const L15_HZ_BASELINE = {
   "tests/cast_motion_test.gd": 1,
   "tests/challenge_dials_brindle_test.gd": 2,
   "tests/challenge_dials_stage_test.gd": 1,
-  "tests/challenge_dials_test.gd": 1,
   "tests/challenge_dials_warden_test.gd": 1,
   "tests/chaser_lobber_plated_brute_hooker_secondary_test.gd": 1,
   "tests/combat_bolt_test.gd": 3,
@@ -1631,8 +1631,6 @@ export const L15_HZ_BASELINE = {
   "tests/w47_h1_heroes_test.gd": 1,
   "tests/w47_h2_heroes_test.gd": 1,
   "tests/w50_isaac_relics_test.gd": 1,
-  "tests/waking_attack_fight_test.gd": 1,
-  "tests/waking_fight_test.gd": 2,
   "tests/waking_mind_phase_preview_test.gd": 1,
   "tests/wall_grip_test.gd": 4,
   "tests/warden_counter_pulse_test.gd": 1,
@@ -1903,7 +1901,7 @@ export function lintL21(sketchDir, relative, presets = ["Linux x64", "Linux x64 
   return results;
 }
 
-function maskGdStringsAndComments(text) {
+export function maskGdStringsAndComments(text) {
   const out = [];
   for (const line of text.split("\n")) {
     const code = stripGdLineComment(line);
@@ -2725,8 +2723,9 @@ export function lintSketch(sketch) {
   const declaredContext = existsSync(contextFile)
     ? contextNames(readFileSync(contextFile, "utf8"))
     : null;
+  const toolScripts = sources(path.join(directory, "tools"), new Set([".gd"]));
   if (declaredContext) {
-    for (const file of sources(path.join(directory, "tools"), new Set([".gd"])))
+    for (const file of toolScripts)
       findings.push(...lintL53(file.path, file.text, declaredContext));
   }
   const lit = new Set();
@@ -2787,13 +2786,26 @@ export function lintSketch(sketch) {
       for (const file of sources(path.join(directory, folder), new Set([".tres", ".tscn"])))
         findings.push(...lintL55(file.path, file.text, inSketch));
     // quirk: The proof export and the self-play pack carry tools/, so it has to compile in an export too.
-    for (const file of sources(path.join(directory, "tools"), new Set([".gd"])))
-      findings.push(...lintL40(file.path, file.text));
+    for (const file of toolScripts) findings.push(...lintL40(file.path, file.text));
+    const scripts = [...testFiles, ...srcFiles, ...toolScripts].map((file) => ({
+      ...file,
+      rel: file.path.slice(relative.length + 1),
+    }));
+    const addons = sources(path.join(directory, "addons"), new Set([".gd"]));
+    const defined = definedMethods([...scripts, ...addons]);
+    for (const { file, line, message } of methodFindings(
+      scripts,
+      defined,
+      maskGdStringsAndComments,
+    ))
+      findings.push(finding("L57", file, line, message, { unconditional: true }));
     findings.push(...lintL14Baseline(seenSrcRels, relative));
     findings.push(...lintL21(directory, relative));
     const read = (rel) => readFileSync(path.join(directory, rel), "utf8");
     for (const file of unlisted(trackedAssets(root), read("assets/registry.json")))
       findings.push(finding("L54", file, 1, `this picture or model ${NO_ROW}`));
+    for (const { file, line, message } of solidShapeFindings(directory))
+      findings.push(finding("L56", `${relative}/${file}`, line, message, { unconditional: true }));
     const godotFiles = sketchSources(directory);
     for (const { rule, rel, line, message, unconditional } of [
       ...lintNames(godotFiles, read),

@@ -10,6 +10,12 @@ const PlayerBall := preload("res://src/movement/player_ball.gd")
 const PilotGlance := preload("res://src/presentation/pilot_glance.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const CraftBall := preload("res://src/presentation/craft_ball.gd")
+const Crests := preload("res://src/presentation/pilot_crests.gd")
+const RollGlass := preload("res://src/presentation/roll_glass.gd")
+const ClassPreview := preload("res://src/ui/class_preview.gd")
+const Palette := preload("res://src/core/palette.gd")
+const Signature := preload("res://src/presentation/pilot_signature.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The ball looks (ball_looks.gd, --ball-look): the switch is the cutaway by default, and a
@@ -21,7 +27,8 @@ const T := preload("res://tests/support/t.gd")
 # included, an equipped paint reaches the plating, nothing new blends, and what rides the ball
 # (scrap, panel plates) takes the window without touching a mesh another ball shares. What
 # hero_assets swaps onto a dressed shell later (Kest's bands and fuse, the ready glow) keeps the
-# window and the ink line.
+# window and the ink line. A pilot with hand-built fittings keeps the rolling shell and its window under a new
+# coat; everything level in it is hand-built, so it is held to its own rules.
 
 const CORE_LIMIT := 0.985
 var _pilot_ids := HeroAssets.SHELLS.keys()
@@ -52,6 +59,9 @@ func _run_all() -> void:
 			_plated(look)
 		else:
 			_look(look)
+	_stripes()
+	for pilot in CraftBall.KITS:
+		await _card(pilot)
 	for pilot in _pilot_ids:
 		_mounted_cockpit(pilot)
 	_riders()
@@ -159,6 +169,12 @@ func _plated(look: String) -> void:
 		if shell.is_empty() or own.is_empty():
 			ball.free()
 			continue
+		if CraftBall.worn(look, pilot):
+			_crafted(painter, shell, own, pilot)
+			# A ball freed in the frame it was built makes the headless renderer print errors about its materials.
+			RenderingServer.force_draw(false)
+			ball.free()
+			continue
 		var core: Node3D = shell.core
 		var pod: Node3D = shell.pod
 		t.check("%s: %s keeps its hub mounts, so scrap still clamps on" % [look, pilot], core.has_node("Hub_00") == (own.core as Node).has_node("Hub_00"))
@@ -260,6 +276,131 @@ func _plated(look: String) -> void:
 		ball.free()
 	painter.free()
 	plain.free()
+
+
+# The rolling shell stays and wears the new coat. What the level part of the old shell draws goes, while its nodes stay
+# where the game looks for them.
+func _crafted(painter: HeroAssets, shell: Dictionary, own: Dictionary, pilot: String) -> void:
+	var core: Node3D = shell.core
+	var pod: Node3D = shell.pod
+	t.check("%s's hand-built fittings keep the hub mounts" % pilot, core.has_node("Hub_00") == (own.core as Node).has_node("Hub_00"))
+	t.eq("%s's hand-built fittings keep the weapon ring" % pilot, pod.has_node("WeaponRing"), (own.pod as Node).has_node("WeaponRing"))
+	t.check("%s's shell stays inside the collider" % pilot, _reach(core) <= CORE_LIMIT + 0.001, "reach %.4f" % _reach(core))
+	var fittings := pod.get_node_or_null(CraftBall.NODE_NAME) as Node3D
+	if not t.check("%s's shell carries the hand-built fittings" % pilot, fittings != null):
+		return
+	var seated: Dictionary = painter.fit_pilot_into(pod, pilot, Color.WHITE)
+	if not t.check("%s takes the seat" % pilot, not seated.is_empty()):
+		return
+	_eyes(seated.pilot, pilot)
+	if Crests.FITTINGS.has(pilot):
+		t.eq("%s, hand-built, wears no crest of the old model" % pilot, Crests.mount(seated.pilot, pilot).size(), 0)
+		var before := pod.get_child_count()
+		Signature.fit({"class": pilot, "pilot": seated.pilot, "pod": pod, "player": null}, {})
+		t.eq("%s, hand-built, gets no outriggers of the old model" % pilot, pod.get_child_count(), before)
+	# Godot takes "_loop" off a clip's name unless the model's import file says otherwise, and that file is easy to leave out of a commit.
+	var clips: Array = (seated.pilot as Node).find_children("*", "AnimationPlayer", true, false).filter(func(player): return player.has_animation("idle_loop"))
+	t.check("%s keeps the clip names of their model (nodes/use_name_suffixes=false, import file committed)" % pilot, not clips.is_empty())
+	var worn := _pilot_surfaces(seated.pilot)
+	var built := _pilot_surfaces(fittings)
+	var paint := _slot(core, "paint")
+	var tint := func(): return (core as MeshInstance3D).get_active_material(paint).get_shader_parameter("paint_tint")
+	var first = tint.call()
+	for when in ["fitted", "repainted"]:
+		if when == "repainted":
+			painter.repaint_shell(shell, {"class": Color.WHITE, "paint": Color.SEA_GREEN})
+			t.check("%s's shell takes the new paint" % pilot, tint.call() != first, str(tint.call()))
+		var plain: Array = []
+		for view in _views(core):
+			for i in view.mesh.get_surface_count():
+				var mat := view.get_active_material(i) as ShaderMaterial
+				if mat == null or mat.shader != BallLooks.CUTAWAY_SHADER_RES:
+					plain.append("%s %d" % [view.name, i])
+		t.eq("%s, %s: every surface of the shell keeps the game's rolling paint" % [pilot, when], plain, [])
+		_wall(core, pilot, when)
+		var old: Array = _views(pod).filter(func(view):
+			return view.layers != 0 and not fittings.is_ancestor_of(view) and not (seated.pilot as Node).is_ancestor_of(view))
+		t.eq("%s, %s: nothing of the old level part draws" % [pilot, when], old.map(func(view): return view.name), [])
+		t.eq("%s, %s: one set of fittings" % [pilot, when], pod.find_children(CraftBall.NODE_NAME + "*", "Node3D", true, false).size(), 1)
+		t.eq("%s, %s: the fittings keep their materials" % [pilot, when], _pilot_surfaces(fittings), built)
+		t.eq("%s, %s: pilot and held gear keep their materials" % [pilot, when], _pilot_surfaces(seated.pilot), worn)
+	t.eq("no light node rides %s's shell" % pilot, pod.find_children("*", "Light3D", true, false).size(), 0)
+
+
+# The wall behind every pilot is dark, and the skin carries marks that show the roll. A misspelt value would leave the wall pale and say nothing.
+func _wall(core: Node3D, pilot: String, when: String) -> void:
+	var stripe: Color = CraftBall.STRIPES.get(CraftBall.KITS[pilot], Color.TRANSPARENT)
+	var row: Dictionary = CraftBall.wall_of(CraftBall.KITS[pilot]).merged({"marked": 1.0, "stripe": stripe, "round_at": CraftBall.ROUND_AT})
+	var known := (BallLooks.CUTAWAY_SHADER_RES.get_shader_uniform_list() + RollGlass.GLASS.get_shader_uniform_list()).map(func(one): return String(one.name))
+	for key: String in row:
+		t.check("the shell has a %s for %s to set" % [key, pilot], key in known)
+	for key: String in row:
+		var worn := {}
+		for view in _views(core):
+			for i in view.mesh.get_surface_count():
+				worn[(view.get_active_material(i) as ShaderMaterial).get_shader_parameter(key)] = true
+		t.eq("%s, %s: the whole shell wears their %s" % [pilot, when, key], worn.keys(), [row[key]])
+	var inked := _views(core).filter(func(view): return range(view.mesh.get_surface_count()).any(func(i): return _inked(view.get_active_material(i))))
+	t.eq("%s, %s: no line follows the corners of the plating" % [pilot, when], inked.map(func(view): return view.name), [])
+	var paint := (core as MeshInstance3D).mesh.surface_get_arrays(_slot(core, "paint"))
+	var points: PackedVector3Array = paint[Mesh.ARRAY_VERTEX]
+	var corners: PackedInt32Array = paint[Mesh.ARRAY_INDEX]
+	var nearest := INF
+	for i in range(0, corners.size(), 3):
+		for k in 3:
+			nearest = minf(nearest, ((points[corners[i + k]] + points[corners[i + (k + 1) % 3]]) * 0.5).length())
+	t.check("%s, %s: the round cut lies inside every flat side of the plating" % [pilot, when], CraftBall.ROUND_AT <= nearest and CraftBall.ROUND_AT > nearest - 0.02, "%.4f, nearest %.4f" % [CraftBall.ROUND_AT, nearest])
+
+
+# On the ground red and orange mean danger, and amber is the lamp over the goal.
+func _stripes() -> void:
+	var taken := [Palette.HAZARD, Palette.AMBER]
+	for stem: String in CraftBall.STRIPES:
+		var own: Color = CraftBall.STRIPES[stem]
+		t.check("%s is a pilot with a ball of their own" % stem, stem in CraftBall.KITS.values())
+		for other: Color in taken:
+			t.check("%s's stripe is no signal colour" % stem, absf(angle_difference(own.h * TAU, other.h * TAU)) > deg_to_rad(60.0), "hue %.2f against %.2f" % [own.h, other.h])
+		taken.append(own)
+
+
+# On the choice card the marks behind a pilot step back into the wall, and nowhere else.
+func _card(pilot: String) -> void:
+	var stem: String = CraftBall.KITS[pilot]
+	var card := ClassPreview.new(ClassDef.by_id(pilot), Vector2(320, 230), false, true)
+	card._painter = HeroAssets.previewing()
+	card._painter.ctx.tuning.set_option(Tuning.BALL_LOOK_KEY, CraftBall.LOOK)
+	root.add_child(card)
+	for i in 400:
+		if card.prepared():
+			break
+		card.prepare_next()
+		await process_frame
+	var wall := CraftBall.wall_of(stem)
+	var want: Color = wall.wall_mark.lerp(wall.lining, CraftBall.CARD_HUSH.get(stem, 0.0))
+	var worn := {}
+	for view in _views(card).filter(func(one): return one.layers != 0):  # the seat that gave way is on no layer
+		for i in view.mesh.get_surface_count():
+			var mat := view.get_active_material(i) as ShaderMaterial
+			if mat != null and mat.shader == BallLooks.CUTAWAY_SHADER_RES:
+				worn[mat.get_shader_parameter("wall_mark")] = true
+	t.eq("%s's card sets how far the wall steps back" % pilot, worn.keys(), [want])
+	card.queue_free()
+	await process_frame
+
+
+# A misspelt value in a pilot's row would leave the eye as it was and say nothing.
+func _eyes(seated: Node, pilot: String) -> void:
+	var known := CraftBall.Surface.EYE.get_shader_uniform_list().map(func(row): return String(row.name))
+	var row: Dictionary = CraftBall.EYES.get(CraftBall.KITS[pilot], {})
+	var eyes := 0
+	for mat in _pilot_surfaces(seated):
+		if not mat is ShaderMaterial or mat.shader != CraftBall.Surface.EYE:
+			continue
+		eyes += 1
+		for key: String in row:
+			t.check("the eye has a %s for %s to set" % [key, pilot], key in known, str(known))
+			t.eq("%s's eye wears their own %s" % [pilot, key], mat.get_shader_parameter(key), row[key])
+	t.check("%s has eyes of their own" % pilot, eyes > 0)
 
 
 func _roll_paint(painter: HeroAssets, shell: Dictionary, pilot: String) -> void:

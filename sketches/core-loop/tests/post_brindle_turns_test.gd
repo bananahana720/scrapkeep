@@ -10,8 +10,9 @@ const T := preload("res://tests/support/t.gd")
 #   rows   inside the shift log row, no two written pieces (card, caption, panels,
 #          stamp) are up at the same moment, in the full form and the short form
 #   live   world 2's entry after the rout: the world card, the SHIFT COMPLETE stamp and the shift
-#          log caption are each up alone and every one of them shows; a found B-side's card waits
-#          for the run's end (an unlock note never comes up over play)
+#          log caption are each up alone and every one of them shows, with a ball that never moves;
+#          the crew's hello comes after them; a found B-side's card waits for the run's end (an
+#          unlock note never comes up over play)
 # Evidence limit: headless frames and the nodes' visibility, not how the order reads at the sitting.
 
 const ROWS := ["spillway_clear", "cold_open", "dig_cold_open", "highdraft_cold_open"]
@@ -79,6 +80,8 @@ func _run() -> void:
 	_game.hud.take_found("Closing Time", "Moss's Back Room", "b-side")
 	_game.flow.enter_stage(_game.ctx.stages.first_of(2), Vector3.ZERO, false)
 	var seen := {}
+	var stamp_at := -1.0
+	var hello_at := -1.0
 	var worst: Array = []
 	var frames := 0
 	var until := _clock + LIVE_SECONDS
@@ -88,12 +91,17 @@ func _run() -> void:
 		var now := _showing()
 		for item in now:
 			seen[item] = true
+		if stamp_at < 0.0 and now.has("flourish stamp"):
+			stamp_at = _clock
+		if hello_at < 0.0 and _game.ctx.screen_busy.showing() == "moss":
+			hello_at = _clock
 		if now.size() > 1 and worst.size() < now.size():
 			worst = now
 	_t.check("03 ran frames", frames > 100, str(frames))
 	_t.eq("04 never two items in the same frame", worst, [])
 	for item in ["world card", "flourish stamp", "flourish caption"]:
 		_t.check("05 %s showed" % item, seen.has(item), str(seen.keys()))
+	_t.check("05 the crew's hello still comes, after the stamp", stamp_at >= 0.0 and hello_at > stamp_at, "stamp at %.1f, hello at %.1f" % [stamp_at, hello_at])
 	_t.check("06 the found record's card is kept for the run's end", not seen.has("record card") and _game.hud.tune_waiting().size() >= 1,
 		"seen %s, waiting %s" % [seen.keys(), _game.hud.tune_waiting()])
 	_game.free()

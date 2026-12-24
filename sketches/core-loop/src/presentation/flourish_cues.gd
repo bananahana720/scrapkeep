@@ -2,12 +2,11 @@ extends Node
 
 const FlourishRows := preload("res://src/presentation/flourish_rows.gd")
 const BrindleFall := preload("res://src/presentation/brindle_fall.gd")
-const Worlds := preload("res://src/core/worlds.gd")
 
 
 const HOLD_CAP := 2.0
 const SHOWN_SECONDS := 0.5
-const STOP_ON_ENGAGE := ["world_clear", "stage_clear", "cold_open", "warden_reveal", "handoff"]
+const STOP_ON_ENGAGE := ["world_clear", "stage_clear", "cold_open", "warden_reveal"]
 const RISE_OUT := 16.0
 const RISE_UP := 12.0
 
@@ -236,12 +235,6 @@ func _on_beacon_unsealed(stage: int) -> void:
 			continue
 		_played_this_run[id] = true
 		_play(id)
-	if _boss_built(world):
-		for id in matching_world("handoff", world):
-			if _played_this_run.has(id):
-				continue
-			_played_this_run[id] = true
-			_play(id)
 
 
 func _on_stage_entered(stage: int, retry: bool) -> void:
@@ -261,7 +254,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	if rows.is_empty() or _played_this_run.has(rows[0]):
 		return
 	var id := rows[0]
-	if _clear_pending():
+	if clear_pending():
 		_after_clear = id
 	else:
 		_played_this_run[id] = true
@@ -309,7 +302,7 @@ func _fight_live() -> bool:
 	return ctx.flow != null and ctx.flow.engaged() and ctx.flow.sealed
 
 
-func _clear_pending() -> bool:
+func clear_pending() -> bool:
 	if _clear_due != "":
 		return true
 	if player != null and player.playing and player.id in ["spillway_clear", "dig_clear"]:
@@ -317,11 +310,6 @@ func _clear_pending() -> bool:
 	var host = get_parent()
 	var story = host.get("spillway_story") if host != null else null
 	return story != null and bool(story.get("_clear_due"))
-
-
-func _boss_built(world: int) -> bool:
-	var row: Dictionary = Worlds.boss_of(world)
-	return bool(row.get("built", false))
 
 
 func _on_warden_engaged(_stage: int) -> void:
@@ -484,24 +472,6 @@ func _world_beat(id: String, beat: Dictionary, anchors: Dictionary) -> void:
 				else:
 					fall.stage(anchors.get("scooter"), ctx.player.shown_position(), beat.seconds, ctx.root.audio())
 					anchors["wreck"] = fall.frame_rout(ctx.player.shown_position)
-		"glance":
-			_glance(String(beat.get("anchor", "ship")), float(beat.get("seconds", 0.9)), float(beat.get("at", 0.0)), id)
-
-
-func _glance(anchor: String, seconds: float, at := 0.0, id := "") -> void:
-	if ctx.camera == null or not ctx.camera.has_method("glance_at"):
-		return
-	if not _hands_on():
-		return
-	var subject = _anchors().get(anchor)
-	if not subject is Node3D:
-		return
-	if at <= 0.0:
-		ctx.camera.glance_at(subject, seconds)
-		return
-	get_tree().create_timer(at, false).timeout.connect(func():
-		if _playing.has(id) and not _reduced_motion() and is_instance_valid(subject) and subject.is_inside_tree() and ctx.camera != null:
-			ctx.camera.glance_at(subject, seconds))
 
 
 func _hands_on() -> bool:

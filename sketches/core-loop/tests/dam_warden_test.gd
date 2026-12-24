@@ -10,6 +10,8 @@ const DamRide := preload("res://src/world/park/dam_ride.gd")
 const T := preload("res://tests/support/t.gd")
 const Count := preload("res://src/combat/dam_count.gd")
 const Harpoon := preload("res://src/movement/harpoon.gd")
+# How long the last wave is watched after the win.
+const SINK_LOOK := 1.0
 var t := T.new("dam_warden_test")
 var game
 var writes := 0
@@ -86,12 +88,21 @@ func _run() -> void:
 	d = w.mount_driver
 	t.check("new stage resets the count", d != next and d.count.lane == 0 and not d.count.broken and d.count.phase == 1)
 	await _wakes(w)
+	var rate := Engine.physics_ticks_per_second
+	for hz in [60, 90, 120]:
+		Engine.physics_ticks_per_second = hz
+		await _passes(hz)
+	Engine.physics_ticks_per_second = rate
 	w = await _again()
 	await _late(w)
 	w = await _again()
 	await _no_hook(w)
 	w = await _again()
 	await _shrugs(w)
+	await _dial(w)
+	w = await _again()
+	await _glances(w)
+	await _way(await _again())
 	w = await _again()
 	d = w.mount_driver
 	p.body().velocity_setting.connect(func(): writes += 1)
@@ -100,13 +111,15 @@ func _run() -> void:
 	for i in 2:
 		await _roll(w, d, i)
 	var helper = game.ctx.spawner.spawn_enemy("plated_brute", game.ctx.terrain.drop_point(9, 556, 1.2))
+	var view = _winch(w)
 	await _roll(w, d, 2)
+	var watched: int = await _sinks(view)
 	t.check("the last blow throws the helpers down", is_instance_valid(helper) and helper.knockdown_left() > DamRide.STILL)
 	t.eq("boiler after second chunk", phases, [[1, 3], [2, 3], [3, 3]])
 	t.check("no draft on the last impact", not game.build.gates.visible and not game.flow.presenting_gates())
 	var dry := true
 	var asked := ""
-	for i in int((DamRide.STILL - 0.1) * Engine.physics_ticks_per_second):
+	for i in int((DamRide.STILL - 0.1) * Engine.physics_ticks_per_second) - watched:
 		await physics_frame
 		dry = dry and not game.flow.ride_carrying()
 		asked += game.flow.objective_text()
@@ -163,6 +176,51 @@ func _wakes(w) -> void:
 	t.check("a ball in the yard that sees it starts the fight, crew job or not", game.flow.engaged(), str(w.family_point_at()))
 
 
+# A ball that crosses the beacon's ring without waking the Warden, in the air or with its look elsewhere, leaves the
+# beacon as it was. From beyond the run-up the Warden then stays asleep, seen or not.
+func _passes(hz: int) -> void:
+	var p = game.player
+	var ring = game.flow.beacon
+	for way in ["thrown over it 8 m up", "rolling through it with the look away"]:
+		var w = await _again()
+		var thrown: bool = way.begins_with("thrown")
+		var look := Vector3.BACK if thrown else Vector3.FORWARD
+		var from: Vector3 = game.ctx.terrain.drop_point(0, ring.global_position.z - ring.radius + 4.0, 8.0 if thrown else 1.05)
+		p.reset_to(from, Vector3(0, 7, -60) if thrown else Vector3.FORWARD * 30.0)
+		var crossed := 0
+		var lowest := INF
+		for i in 3 * hz:
+			game.camera.snap(look)
+			await physics_frame
+			var ball: Vector3 = p.shown_position()
+			crossed += int(ring.in_ring(ball))
+			if (ball - w.home).slide(Vector3.UP).length() > float(w.get_meta("engage_radius")):
+				break
+			lowest = minf(lowest, ball.y - game.ctx.terrain.height(ball.x, ball.z))
+		t.check("%d Hz, a ball %s crosses the ring" % [hz, way], crossed > 1 and (lowest > Dam.YARD_LOW) == thrown, "%d ticks, %.1f m at its lowest" % [crossed, lowest])
+		p.reset_to(game.ctx.terrain.drop_point(0, w.global_position.z - 110.0, 1.05))
+		for i in hz / 2:
+			game.camera.snap(Vector3.BACK)
+			await physics_frame
+		t.check("%d Hz, and nothing starts from outside" % hz, Dam.in_picture(w) and not game.flow.engaged() and ring.phase == ring.IDLE, str([game.flow.engaged(), ring.phase]))
+		p.reset_to(game.ctx.terrain.drop_point(0, ring.global_position.z - ring.radius + 4.0, 1.05))
+		for i in 6:
+			game.camera.snap(Vector3.BACK)
+			await physics_frame
+		t.check("%d Hz, while a ball on the ground inside still starts it" % hz, game.flow.engaged())
+
+
+# Waits for the next picture, until everything that moves with it has moved. Returns the physics steps before it:
+# several on a slow computer, so whoever waits for game time counts these and not the pictures.
+func _picture() -> int:
+	var before := Engine.get_physics_frames()
+	await process_frame
+	var last := create_tween()
+	last.tween_interval(0.0)
+	await last.finished
+	return Engine.get_physics_frames() - before
+
+
 func _place(above: float, look: Vector3, speed := Vector3.ZERO) -> void:
 	game.player.reset_to(game.ctx.terrain.drop_point(0, 530, above), speed)
 	game.camera.snap(look)
@@ -181,6 +239,101 @@ func _aim_from(w, at: Vector3) -> Dictionary:
 	game.camera.snap((w.global_position - at) * Vector3(1, 0, 1))
 	var eye: Vector3 = at + (at - w.global_position).normalized() * 6.0 + Vector3.UP
 	return game.aim_along(eye, eye.direction_to(w.global_position)).duplicate()
+
+
+# While the Warden stands, the vent at the edge of the yard throws nobody out of it, and from anywhere in the yard
+# the foot of the next water is the place to go.
+func _way(w) -> void:
+	var hz := Engine.physics_ticks_per_second
+	var p = game.player
+	var d = w.mount_driver
+	var vent = game.world.contraptions[1].launchers.filter(func(l): return l.spec.id == Dam.YARD_VENT)[0]
+	_place(1.05, Vector3.BACK)
+	for i in 6:
+		await physics_frame
+	t.check("the vent is shut while the Warden stands", vent.lid != null and vent.lid.visible and not vent.ring.visible and not vent.arm.visible)
+	var highest := func(seconds: float) -> float:
+		var most := -INF
+		p.reset_to(vent.mouth + Vector3.UP * 0.5)
+		for i in int(seconds * hz):
+			await physics_frame
+			most = maxf(most, p.shown_position().y - vent.mouth.y)
+		return most
+	var rose: float = await highest.call(5.0)
+	t.check("and a ball on it stays down", rose < 3.0, "%.1f m" % rose)
+	t.check("the fight goes on from there", game.flow.engaged())
+	d.count.time = -1.0
+	var go: Array = game.hud.edge_markers.targets().filter(func(mark): return mark.has("go"))
+	t.check("from the vent the foot of the next water is marked", go.size() == 1 and (go[0].at - d.foot(w)).slide(Vector3.UP).length() < 0.1, str(go))
+	t.check("with a sign on the mark", go.size() == 1 and go[0].icon != "")
+	d.count.time = Count.COUNT + 0.1
+	t.check("while the water runs its foot is still the mark", w.where_now() == d.foot(w) and d.plate_targets(w).is_empty())
+	d.riding = true
+	t.check("on the water the drum is", w.where_now() == null and d.plate_targets(w).size() == 1)
+	d.riding = false
+	await _behind(w)
+	w.hp = 0.0
+	for i in 2:
+		await physics_frame
+	t.check("once it has fallen the vent has its ring, its steam and its landing back", (vent.lid == null or not vent.lid.visible) and vent.ring.visible and vent.arm.visible and vent.guide.visible)
+	rose = await highest.call(5.0)
+	t.check("and throws a ball again", rose > 10.0, "%.1f m" % rose)
+
+
+# The ball stands in the yard with the dam behind the lens. The water that starts there calls at the edge.
+func _behind(w) -> void:
+	var p = game.player
+	var d = w.mount_driver
+	var hz := Engine.physics_ticks_per_second
+	var marks = game.hud.edge_markers
+	var at_edge := func() -> Array:
+		return marks.shown().filter(func(mark): return mark.has("head")).map(func(mark): return mark.head)
+	for look in [Vector3.FORWARD, Vector3.LEFT]:
+		_place(1.05, look)
+		var ran := 0
+		while ran < hz:
+			d.count.time = -1.0
+			game.camera.snap(look)
+			ran += await _picture()
+		d.count.time = Count.COUNT
+		ran = 0
+		var came := -1
+		var swelled := false
+		var kept := true
+		while ran < hz:
+			game.camera.snap(look)
+			ran += await _picture()
+			var there: bool = at_edge.call() == [marks.WAVE]
+			came = ran if there and came < 0 else came
+			kept = kept and (there or came < 0)
+			swelled = swelled or marks.shown().any(func(mark): return mark.get("swell", 1.0) > 1.2)
+		t.check("water that starts out of the picture has its wave at the edge within 0.2 s", d.sheet_live() and came > 0 and came <= 0.2 * hz, "%d ticks, %s" % [came, at_edge.call()])
+		t.check("it calls once and stays", kept and swelled, str(marks.shown()))
+	# Onto the water with the lens still looking out.
+	d.count.time = Count.COUNT + 0.1
+	var foot: Vector3 = d.foot(w)
+	p.reset_to(game.ctx.terrain.drop_point(foot.x, foot.z + 1.0, 1.05), Vector3.BACK * 30.0)
+	var heads := []
+	var right := true
+	var rode := 0
+	var led := 0
+	while rode < hz:
+		game.camera.snap(Vector3.FORWARD)
+		var steps: int = await _picture()
+		rode += steps
+		if steps == 0:
+			continue
+		if not d.riding:
+			break
+		heads.append(at_edge.call())
+		led += steps if heads[-1] == ["dam"] else 0
+		# High on the water the ball passes the drum, and a lens that looks out then has the part to strike in the picture.
+		var cam := root.get_viewport().get_camera_3d()
+		var strike: Vector3 = w.family_point_at()
+		var picture := root.get_viewport().get_visible_rect().grow(marks.EDGE_HIDE_INSET)
+		var needs_none := not cam.is_position_behind(strike) and picture.has_point(cam.unproject_position(strike))
+		right = right and (heads.size() <= 2 or heads[-1] == ["dam"] or (needs_none and heads[-1].is_empty()))
+	t.check("once the ball is on the water the pin leads to the drum", led > 10 and right, "%d steps, %s" % [led, heads])
 
 
 # Its drum has no guard to break, so it wears no cross and the hook neither offers nor bites it.
@@ -220,14 +373,18 @@ func _shrugs(w) -> void:
 	game.ctx.spawner.strike(w, "bolt", 1.0)
 	for i in 2 * hz:
 		await physics_frame
-	for blow in ["ram", "slam", "bolt"]:
+	for blow in ["ram", "slam"]:
 		_place(1.05, Vector3.BACK)
 		d.count.time = -2.0
 		game.ctx.spawner.strike(w, blow, 300.0)
 		var away := 0.0
 		var swings := 0
 		var was := 0.0
-		for i in int(1.2 * hz):
+		var vfx = game.presentation.vfx
+		var sprays: int = vfx.spawned.get("impact_spray", 0)
+		var kicks := func() -> int: return game.presentation.juice.hook_log.count(["kick", "enemy_struck"])
+		var kicked: int = kicks.call()
+		for i in int(1.7 * hz):
 			if i == int(0.3 * hz):
 				game.ctx.spawner.strike(w, blow, 300.0)
 			await physics_frame
@@ -235,16 +392,23 @@ func _shrugs(w) -> void:
 			away = maxf(away, now)
 			swings += int(now > 1.0 and was <= 1.0)
 			was = now
-		t.check("a %s on the dry drum: it swings away once and hangs still again" % blow, away > 3.0 and swings == 1 and absf(was) < 0.1, str([away, swings, was]))
+		t.check("a %s on the dry drum: it swings away once and hangs still again" % blow, away > 7.0 and swings == 1 and absf(was) < 0.1, str([away, swings, was]))
 		t.eq("a %s on the dry drum breaks nothing" % blow, w.chunks_left(), 3)
+		t.eq("a %s on the dry drum throws no spray and no kick" % blow, [vfx.spawned.get("impact_spray", 0) - sprays, kicks.call() - kicked], [0, 0])
+	game.ctx.spawner.strike(w, "bolt", 300.0)
+	var still := 0.0
+	for i in hz / 2:
+		await physics_frame
+		still = maxf(still, view.wreck_at().z - w.family_point_at().z)
+	t.check("a shot does not swing it", still < 0.1, "%.1f m" % still)
 	d.count.time = -2.0
 	game.player.reset_to(d.crest(w) + Vector3.FORWARD * 4.0, Vector3.BACK * 6.0)
 	var touched := 0.0
 	for i in hz / 2:
 		await physics_frame
 		touched = maxf(touched, view.wreck_at().z - w.family_point_at().z)
-	t.check("a ball that jumps into the dry drum is answered too", touched > 3.0 and w.chunks_left() == 3, "%.1f m" % touched)
-	for i in hz:
+	t.check("a ball that jumps into the dry drum is answered too", touched > 7.0 and w.chunks_left() == 3, "%.1f m" % touched)
+	for i in 2 * hz:
 		await physics_frame
 	d.count.time = Count.COUNT
 	game.player.reset_to(game.ctx.terrain.drop_point(d.foot(w).x, d.foot(w).z + 1.0, 1.05), Vector3.BACK * 24.0)
@@ -257,6 +421,165 @@ func _shrugs(w) -> void:
 		await physics_frame
 		shrug = maxf(shrug, view.wreck_at().z - w.family_point_at().z)
 	t.check("a blow that counts is not shrugged off", w.chunks_left() == 2 and shrug < 0.5, "%.1f m" % shrug)
+
+
+# The dial is free while water stands at a gate, and at no other time.
+func _dial(w) -> void:
+	var shutter = _winch(w).find_children("*", "MultiMeshInstance3D", true, false).filter(func(node): return node.has_method("shut"))[0]
+	var d = w.mount_driver
+	var hz := Engine.physics_ticks_per_second
+	game.player.reset_to(game.ctx.terrain.drop_point(w.home.x, w.home.z - 90.0, 1.05))
+	d.count.time = 1.0
+	var since := 0
+	var was: bool = d.sheet_live()
+	var wrong := 0
+	var seen := {}
+	for i in 8 * hz:
+		await physics_frame
+		since = since + 1 if d.sheet_live() == was else 0
+		was = d.sheet_live()
+		if since > hz * 0.3:
+			seen[was] = true
+			wrong += int(shutter.shut() != (0.0 if was else 1.0))
+	t.eq("the dial is shut without water and free with it", [seen.size(), wrong], [2, 0])
+
+
+# Shots and the hook glance off the drum where it is drawn.
+func _glances(w) -> void:
+	var view = _winch(w)
+	var glance = view.find_children("*", "Node", false, false).filter(func(node): return node.has_signal("ticked"))[0]
+	var p = game.player
+	var hz := Engine.physics_ticks_per_second
+	var ticks := []
+	glance.ticked.connect(func(at: Vector3): ticks.append(at))
+	for kind in ["bolt", "ram"]:
+		t.check("a %s that costs it nothing shows no damage" % kind, w.judge_hit(kind, 300.0, false, 0).get("absorbed", false))
+	var at: Vector3 = game.ctx.terrain.drop_point(0, 552, 1.05)
+	p.reset_to(at)
+	game.camera.snap(Vector3.BACK)
+	for i in hz / 2:
+		w.mount_driver.count.time = -2.0
+		await physics_frame
+	var health: float = w.hp
+	var ball: Vector3 = p.shown_position()
+	var past := func(aside: float) -> Vector3:
+		return ball + (view.wreck_at() + Vector3.RIGHT * aside - ball) * 1.5
+	game.events.shot_fired.emit("rapid_laser", ball, past.call(0.0))
+	for i in hz / 2:
+		await physics_frame
+	t.check("a shot at the drum ticks once, on its shell", ticks.size() == 1 and absf(ticks[0].distance_to(view.wreck_at()) - 4.6) < 0.5, str(ticks))
+	ticks.clear()
+	for i in hz:
+		game.events.shot_fired.emit("rapid_laser", ball, past.call(0.0))
+		await physics_frame
+	t.check("a stream of shots does not rattle", ticks.size() in [5, 6, 7], str(ticks.size()))
+	for i in hz / 2:
+		await physics_frame
+	ticks.clear()
+	game.events.shot_fired.emit("rapid_laser", ball, past.call(8.0))
+	game.events.shot_fired.emit("rapid_laser", ball, ball.lerp(view.wreck_at(), 0.5))
+	for i in hz / 2:
+		await physics_frame
+	t.eq("a shot past it or short of it does not", ticks.size(), 0)
+	game.events.shot_fired.emit("rapid_laser", ball, past.call(6.5))
+	for i in hz / 2:
+		await physics_frame
+	t.check("one close beside it does, on its shell", ticks.size() == 1 and absf(ticks[0].distance_to(view.wreck_at()) - 4.6) < 0.5, str(ticks))
+	# The answer has to be seen from where players try it, in a picture 1280 wide.
+	for gap in [40.0, 60.0, 80.0]:
+		p.reset_to(game.ctx.terrain.drop_point(w.home.x, view.wreck_at().z - gap, 1.05))
+		for i in hz:
+			w.mount_driver.count.time = -2.0
+			_look_at_drum(view)
+			await physics_frame
+		ball = p.shown_position()
+		var way: Vector3 = ball.direction_to(view.wreck_at())
+		ticks.clear()
+		game.events.shot_fired.emit("claw_sweep", ball, ball + way * 19.0)
+		for i in hz:
+			await physics_frame
+		t.eq("from %d m a claw's sweep is not answered" % gap, ticks.size(), 0)
+		# No further than the fox's lightning is aimed.
+		game.events.shot_fired.emit("forked_lead", ball, ball + way * minf(gap, 60.0))
+		var seen := Vector2.ZERO
+		for i in hz:
+			await physics_frame
+			for streak in glance.flying():
+				seen = seen.max(_in_picture(streak))
+		t.check("from %d m a shot at the drum is seen to fly off it" % gap, ticks.size() == 1 and seen.x > 40.0 and seen.y > 4.0, "%d ticks, %s px" % [ticks.size(), seen])
+		t.eq("and then nothing of it is left", glance.flying().size(), 0)
+	p.reset_to(at)
+	for i in 4 * hz:
+		w.mount_driver.count.time = -2.0
+		_look_at_drum(view)
+		# Some guns want a press for each shot.
+		p.source.hold = {"fire_held": i > hz and i % 30 < 20}
+		if i > hz and i % 30 == 0:
+			p.source.press = {"fire_pressed": true}
+		await physics_frame
+	p.source.hold = {}
+	t.check("the pilot's own gun is answered too", ticks.size() > 1 and w.hp == health and w.chunks_left() == 3, str(ticks.size()))
+	p.reset_to(game.ctx.terrain.drop_point(w.home.x, w.home.z - 44.0, 1.05))
+	for i in hz:
+		w.mount_driver.count.time = -2.0
+		_look_at_drum(view)
+		await physics_frame
+	ticks.clear()
+	p.source.press = {"harpoon_pressed": true}
+	var arrives := 0
+	for i in hz:
+		_look_at_drum(view)
+		await physics_frame
+		arrives += int(ticks.is_empty())
+	t.check("the rope is seen on its way before that", arrives > 0.2 * hz and arrives < 0.6 * hz, "%d ticks" % arrives)
+	t.eq("the hook slides off with the same tick", ticks.size(), 1)
+	game.camera.snap(Vector3.LEFT)
+	for i in 2 * hz:
+		await physics_frame
+	p.source.press = {"harpoon_pressed": true}
+	for i in hz:
+		await physics_frame
+	t.eq("and not when it was thrown elsewhere", ticks.size(), 1)
+	var ropes := []
+	glance.thrown.connect(func(to: Vector3): ropes.append(to.distance_to(p.shown_position())))
+	for throw in [[70.0, 1], [100.0, 0]]:
+		p.reset_to(game.ctx.terrain.drop_point(w.home.x, view.wreck_at().z - throw[0], 1.05))
+		for i in hz:
+			w.mount_driver.count.time = -2.0
+			_look_at_drum(view)
+			await physics_frame
+		ropes.clear()
+		ticks.clear()
+		# No gate has been asked for yet.
+		w.mount_driver.count = Count.new()
+		p.source.press = {"harpoon_pressed": true}
+		for i in hz:
+			w.mount_driver.count.time = minf(w.mount_driver.count.time, -1.0)
+			_look_at_drum(view)
+			await physics_frame
+		t.check("a hook thrown at the drum from %d m: the rope is %sseen, falls short and wakes nothing" % [throw[0], "" if throw[1] else "not "],
+			ropes.size() == throw[1] and ropes.all(func(far): return absf(far - p.tuning.f("rope_range")) < 1.5) and ticks.is_empty()
+			and w.mount_driver.count.duration < Count.ASKED_OPEN, str([ropes, ticks, w.mount_driver.count.duration]))
+
+
+# How long and how thick a streak is drawn, in pixels of a picture 1280 wide.
+func _in_picture(streak: Node3D) -> Vector2:
+	var lens := root.get_viewport().get_camera_3d()
+	var size := root.get_viewport().get_visible_rect().size
+	var tail := streak.global_position
+	var tip := streak.to_global(Vector3.FORWARD * streak.get_child(0).mesh.height)
+	if not (lens.is_position_in_frustum(tail) and lens.is_position_in_frustum(tip)):
+		return Vector2.ZERO
+	var thick: float = streak.get_child(0).mesh.top_radius * 2.0 * streak.scale.x
+	return Vector2(lens.unproject_position(tail).distance_to(lens.unproject_position(tip)),
+		lens.unproject_position(tail).distance_to(lens.unproject_position(tail + lens.global_basis.x * thick))) * 1280.0 / size.x
+
+
+# The drum rises with a camera that looks up, so the look closes in on it.
+func _look_at_drum(view) -> void:
+	var want: Vector3 = game.camera.aim_origin().direction_to(view.wreck_at())
+	var now: float = asin(game.camera.aim_forward().y)
+	game.camera.snap(Vector3.BACK, clampf(now + 0.2 * (asin(want.y) - now), -1.0, 1.0))
 
 
 func _winch(w):
@@ -278,15 +601,48 @@ func _floor_lamps(w) -> void:
 		game.camera.snap(Vector3.BACK)
 		var ahead := 0
 		var behind := 0
-		for i in Engine.physics_ticks_per_second / 2:
-			await physics_frame
-			await process_frame
+		var waited := 0
+		while waited < Engine.physics_ticks_per_second / 2:
+			waited += await _picture()
 		var ball: Vector3 = p.shown_position()
 		for lamp in lamps:
 			if lamp.is_visible_in_tree():
 				ahead += int(lamp.global_position.z > ball.z)
 				behind += int(lamp.global_position.z < ball.z - 0.5)
 		t.eq("ball at z %d: the lamps before it lie there, those it has passed do not" % z, [ahead, behind], [ceili((540.5 - z) / 7.0) if z > 526.0 else 3, 0])
+
+
+# The winner is on the last wave. It sinks away under them as a picture, and the ball flies on as if there were none.
+# Returns how many physics steps that took.
+func _sinks(view) -> int:
+	var hz := Engine.physics_ticks_per_second
+	var body = game.player.body()
+	var from: Vector3 = body.linear_velocity
+	var full: float = view.wave_high()
+	var began := Engine.get_physics_frames()
+	var later := [from]
+	var note := func() -> void:
+		if Engine.get_physics_frames() - began <= int(0.3 * hz) + 1:
+			later[0] = body.linear_velocity
+	physics_frame.connect(note)
+	var ran := 0
+	var stood_for := 0
+	var high := full
+	var evenly := true
+	while ran < int(SINK_LOOK * hz):
+		var steps: int = await _picture()
+		ran += steps
+		var was := high
+		high = view.wave_high()
+		stood_for += steps if high > 0.0 else 0
+		evenly = evenly and high <= was and was - high < full * 0.1 * maxi(steps, 1)
+	physics_frame.disconnect(note)
+	var stood := stood_for / float(hz)
+	var slowed := Vector2(from.x, from.z).distance_to(Vector2(later[0].x, later[0].z))
+	var fell: float = from.y - later[0].y
+	t.check("the last wave sinks for more than half a second", full > 3.0 and stood > 0.5 and evenly and high == 0.0, str([full, stood, evenly]))
+	t.check("and neither carries nor slows the ball", slowed < 0.5 and fell > 0.3 * 20.0, str([from, slowed, fell]))
+	return ran
 
 
 # The torn-off drum may not come down on the ball or fill the picture.

@@ -64,9 +64,6 @@ func _process(delta: float) -> bool:
 				"menu open %s, paused %s" % [_menu.is_open(), paused])
 			_focus(true)
 			Push.click(root, _game.screens.button_for("start"))
-			_next("class")
-		"class":
-			Push.click(root, _game.screens.class_cards()[0])
 			_next("bot")
 		"bot":
 			_game.bot_driven = true

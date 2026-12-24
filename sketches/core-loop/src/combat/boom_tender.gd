@@ -161,7 +161,7 @@ func _lay_boom(mesh: Mesh, at: Vector3, turn: Basis) -> void:
 		_floats.multimesh.set_instance_transform(i, Transform3D(turn, Vector3(at.x, at.y, -float(FLOAT_OUT[i]))))
 	_buoy_rest_xform = Transform3D(turn.scaled(Vector3.ONE * BUOY_SCALE), Vector3(at.x, at.y, -BUOY_OUT))
 	_floats.multimesh.set_instance_transform(FLOAT_OUT.size(), _buoy_rest_xform)
-	var lamp := _crafted_lamp_mesh()
+	var lamp := EnemyModelKit.cached_mesh("boom_tender_lamp", _crafted_lamp_mesh)
 	_lamps = _multimesh("BoomLamps", lamp, FLOAT_OUT.size(), true)
 	_lamps.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in FLOAT_OUT.size():

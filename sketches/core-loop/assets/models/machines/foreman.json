@@ -40,7 +40,7 @@
    "ForemanClock",
    0.0,
    4.45,
-   -0.28
+   -0.295
   ],
   "ForemanHorn": [
    "ForemanClock",
@@ -224,18 +224,6 @@
  "sprung": "",
  "breaks": [
   {
-   "name": "Part_Clock",
-   "bone": "ForemanClock",
-   "weight": 1.0,
-   "rolls": true,
-   "tool": false,
-   "heart": [
-    0.0,
-    1.05,
-    -0.0075
-   ]
-  },
-  {
    "name": "Part_Case",
    "bone": "ForemanBody",
    "weight": 1.3,
@@ -245,6 +233,18 @@
     0.1892,
     2.3807,
     -0.0
+   ]
+  },
+  {
+   "name": "Part_Clock",
+   "bone": "ForemanClock",
+   "weight": 1.0,
+   "rolls": true,
+   "tool": false,
+   "heart": [
+    0.0,
+    1.05,
+    0.19
    ]
   },
   {
@@ -320,6 +320,24 @@
    0.0,
    0.5,
    -0.1,
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "Exhaust": [
+   "ForemanHorn",
+   0.0,
+   0.6,
+   0.1,
+   0.0,
+   1.0,
+   -0.0
+  ],
+  "SteamValve": [
+   "ForemanHorn",
+   0.62,
+   0.28,
+   -0.0,
    0.0,
    0.0,
    -1.0

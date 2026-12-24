@@ -186,7 +186,7 @@ func _check_tables_words_and_registry() -> void:
 	_t.eq("furnace_core ready on pair", Synergies.evolutions_ready(["slag_furnace", "barbed_reel"]), ["furnace_core"])
 	_t.eq("command_grid ready on pair", Synergies.evolutions_ready(["cap_relay", "overcharge_coil"]), ["command_grid"])
 	_t.eq("planted control: single part wakes neither W52 synergy",
-		Synergies.active(Parts.maker_counts(["slag_furnace"])), [])
+		Synergies.active(Parts.maker_counts(["slag_furnace"]), ["slag_furnace"]), [])
 	_t.eq("planted control: single part readies no evolution",
 		Synergies.evolutions_ready(["cap_relay"]), [])
 	var sheet: RefCounted = BuildSheet.from_parts(["slag_furnace", "barbed_reel", "furnace_core"])

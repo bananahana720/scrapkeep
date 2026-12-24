@@ -12,7 +12,7 @@ with UV2 AO & worn-edge polish baked via polish.enable(...).
 Colour discipline (B6 — enforced by assertion):
   Warm Palette.AMBER #E5A044, Palette.COPPER #B77843, Tally oxblood #5E232D, Palette.CHARCOAL #242A28,
   Palette.SAND/bone #D2C5A5, Palette.LEDGER_CREAM #F7F1E3, and Palette.STEEL #9AA0A0 ONLY.
-  NEVER Palette.HAZARD #FF5A3C, Palette.ANCIENT #9DFF3C, Palette.KINDNESS #D936B0, or Palette.ARC #8BF0D3.
+  NEVER Palette.HAZARD #FF3420 or the older #FF5A3C, Palette.ANCIENT #9DFF3C, Palette.KINDNESS #D936B0, or Palette.ARC #8BF0D3.
 
 Usage:
   blender --background --factory-startup --threads 2 --python-exit-code 1 \\
@@ -49,7 +49,7 @@ BONE = "d2c5a5"
 CREAM = "f7f1e3"
 STEEL = "9aa0a0"
 
-FORBIDDEN_HEXES = {"ff5a3c", "9dff3c", "d936b0", "8bf0d3"}
+FORBIDDEN_HEXES = {"ff3420", "ff5a3c", "9dff3c", "d936b0", "8bf0d3"}
 ALLOWED_HEXES = {AMBER, COPPER, OXBLOOD, CHARCOAL, BONE, CREAM, STEEL}
 assert ALLOWED_HEXES.isdisjoint(FORBIDDEN_HEXES), "B6 colour guard violated"
 

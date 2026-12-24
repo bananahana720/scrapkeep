@@ -10,6 +10,14 @@ const STICKY := 1.2
 const HELD_REACH := 1.05
 # How old the last picture may be for the press to take the target it showed.
 const SHOWN_S := 0.1
+# An empty throw takes only what comes into reach this near to the line it was thrown along, in degrees, and a marked
+# place only where it was marked.
+const EMPTY_OFF_DEG := 8.0
+const EMPTY_SAME_M := 1.5
+# Ground cannot be hooked. A look onto ground this near sends the empty throw on over it, this much above it in degrees,
+# or it would end behind the ball, where nobody sees it.
+const EMPTY_GROUND_M := 12.0
+const EMPTY_GROUND_UP_DEG := 4.0
 # A near enemy beats a far one that is a little closer to the aim.
 const NEAR_WEIGHT := 0.5
 # A choice between a hook point and an enemy stays until the aim is this far off it, one between two
@@ -45,6 +53,10 @@ const CHAIN_SNAP_RADIUS_M := 6.5
 const HANDLE_CONE_DEG := 24.0
 # A handle high on a machine is caught this far above the aim while the aim is on the machine.
 const HANDLE_UP_DEG := 35.0
+const WORN_CONE_DEG := 5.0
+# Between a worn part and what else the hook could take, the last choice stays until the other is this
+# much nearer to the aim.
+const WORN_HOLD_DEG := 1.0
 const CABLE_EYES := {
 	"intake_headworks": {"centre": Vector3(0.0, 19.33, 0.0), "radius": 1.89, "barrel": 2.52, "hub": 2.98},
 }
@@ -58,6 +70,7 @@ static func target(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array
 	var cone := deg_to_rad(tuning.f("harpoon_lock_deg"))
 	forward = forward.normalized()
 	kit.look = forward
+	kit.look_from = from
 	var tall := _tall_ones(enemies)
 	var handle := _handle(tall, space, from, forward, ball, reach)
 	if not handle.is_empty():
@@ -85,8 +98,13 @@ static func target(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array
 		kit.lock_body = pick.body
 		var aim := _on_enemy(pick.body, ball)
 		aim["state"] = Augments.AIM_BODY if Augments.hookable_body(pick.body) else Augments.AIM_ASSIST
-		return aim
+		var nearer := _worn(enemies, space, from, forward, ball, reach, forward.angle_to(aim.point - from), last, last.get("body") == pick.body)
+		return aim if nearer.is_empty() else nearer
 	kit.lock_body = null
+	var worn := _worn(enemies, space, from, forward, ball, reach, INF if swing.is_empty() else swing.off + deg_to_rad(POINT_TIE_DEG),
+		last, last.has("hook_point"))
+	if not worn.is_empty():
+		return worn
 	var fresh := _fresh_pole(kit, space, forward, ball, reach)
 	if not fresh.is_empty():
 		return fresh
@@ -111,7 +129,7 @@ static func target(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array
 static func shown(kit, tuning, space: PhysicsDirectSpaceState3D, ball: Vector3) -> Dictionary:
 	var aim: Dictionary = kit.shown_aim
 	if int(aim.get("state", Augments.AIM_NONE)) == Augments.AIM_NONE \
-			or Engine.get_physics_frames() - kit.shown_tick > SHOWN_S * Engine.physics_ticks_per_second:
+			or _old_picture(kit):
 		return {}
 	if int(kit.aim.get("state", Augments.AIM_NONE)) != Augments.AIM_NONE and kit.aim.get("body") == aim.get("body") \
 			and kit.aim.has("hook_point") == aim.has("hook_point"):
@@ -136,6 +154,44 @@ static func shown(kit, tuning, space: PhysicsDirectSpaceState3D, ball: Vector3) 
 	if ball.distance_to(aim.point) > reach or (aim.point - ball).slide(Vector3.UP).dot(kit.look) <= 0.0:
 		return {}
 	return aim
+
+
+static func _old_picture(kit) -> bool:
+	return Engine.get_physics_frames() - kit.shown_tick > SHOWN_S * Engine.physics_ticks_per_second
+
+
+# Nothing in reach: the hook flies all the same, at the target marked as too far or else where the player looks, to the
+# end of the rope or the first thing in the way.
+static func throw_empty(kit, tuning, space: PhysicsDirectSpaceState3D, ball: Vector3, held: bool) -> void:
+	var reach: float = tuning.f("rope_range")
+	var seen: Dictionary = kit.aim if kit.shown_aim.is_empty() or _old_picture(kit) else kit.shown_aim
+	kit.empty_mark = seen.get("beyond", {}) if int(seen.get("state", Augments.AIM_NONE)) == Augments.AIM_NONE else seen
+	var goal: Vector3 = kit.empty_mark.get("point", kit.look_from + kit.look * (kit.look_from.distance_to(ball) + reach))
+	kit.empty_way = ball.direction_to(goal)
+	var hit := _first_in_way(space, ball, kit.empty_way, reach)
+	if kit.empty_mark.is_empty() and not hit.is_empty() and hit.normal.y > Augments.WALKABLE_Y and ball.distance_to(hit.position) < EMPTY_GROUND_M:
+		var along: Vector3 = kit.empty_way.slide(hit.normal)
+		if along.length() > 0.1:
+			kit.empty_way = along.normalized().slerp(hit.normal, EMPTY_GROUND_UP_DEG / 90.0)
+			hit = _first_in_way(space, ball, kit.empty_way, reach)
+	kit.empty_reach = reach if hit.is_empty() else ball.distance_to(hit.position)
+	kit.empty_age = 0.0
+	kit.empty_held = held
+
+
+static func _first_in_way(space: PhysicsDirectSpaceState3D, ball: Vector3, way: Vector3, reach: float) -> Dictionary:
+	return space.intersect_ray(PhysicsRayQueryParameters3D.create(ball, ball + way * reach, Augments.WORLD_MASK | Augments.ENEMY_MASK))
+
+
+# Whether what a press would hook now is what the empty throw was meant for.
+static func empty_takes(kit, ball: Vector3) -> bool:
+	if not kit.empty_held or int(kit.aim.get("state", Augments.AIM_NONE)) == Augments.AIM_NONE:
+		return false
+	if kit.empty_mark.has("body"):
+		return is_instance_valid(kit.empty_mark.body) and kit.aim.get("body") == kit.empty_mark.body
+	if kit.empty_mark.has("point"):
+		return kit.empty_mark.point.distance_to(kit.aim.point) <= EMPTY_SAME_M
+	return kit.empty_way.angle_to(kit.aim.point - ball) <= deg_to_rad(EMPTY_OFF_DEG)
 
 
 static func _reaches(space: PhysicsDirectSpaceState3D, ball: Vector3, at: Vector3) -> bool:
@@ -517,6 +573,38 @@ static func _handle(enemies: Array, space: PhysicsDirectSpaceState3D, from: Vect
 	return best
 
 
+# A part an enemy wears, in a narrow cone. It must be in sight past every body, its wearer's too, and
+# less than `within` beside the aim: nearer than the middle of the enemy the hook would take, or no
+# further from the aim than an enemy that beats a hook point. The part of the last look gets a head
+# start, or what the hook would take instead if that was `last`: so a resting aim never flickers.
+static func _worn(enemies: Array, space: PhysicsDirectSpaceState3D, from: Vector3, forward: Vector3,
+		ball: Vector3, reach: float, within: float, last: Dictionary, other_held: bool) -> Dictionary:
+	var best := {}
+	var hold := deg_to_rad(WORN_HOLD_DEG)
+	var held = last.get("body")
+	var limit := minf(deg_to_rad(WORN_CONE_DEG), within - (hold if other_held else 0.0))
+	for enemy in enemies:
+		if not enemy.has_meta(Augments.WORN):
+			continue
+		for part in Augments.worn_by(enemy):
+			var point: Vector3 = part.global_position
+			var again := is_same(part, held)
+			var angle := forward.angle_to(point - from) - (hold if again else 0.0)
+			if angle >= limit or ball.distance_to(point) > reach * (HELD_REACH if again else 1.0) or forward.dot(point - ball) <= 0.0:
+				continue
+			# The camera's own look begins level with the ball: what stands behind that hides nothing.
+			var eye := from.move_toward(point, from.distance_to(ball) + 0.5)
+			if _covered(space, ball, point) or _covered(space, eye, point):
+				continue
+			limit = angle
+			best = {"state": Augments.AIM_BODY, "point": point, "normal": point.direction_to(ball), "body": part}
+	return best
+
+
+static func _covered(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> bool:
+	return not space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Augments.WORLD_MASK | Augments.ENEMY_MASK)).is_empty()
+
+
 # Whether the aim is at a surface the hook can bite, which the forged ring marks. A cable
 # eye wears its own jaws.
 static func marks_surface(aim: Dictionary) -> bool:
@@ -528,6 +616,7 @@ static func warden_guarded(aim: Dictionary) -> bool:
 	var body = aim.get("body")
 	return is_instance_valid(body) and body.get("kind") == "warden" and not body.get_meta("guardless", false) \
 		and body.has_method("staggered") and not body.staggered() \
+		and not (body.has_method("just_struck") and body.just_struck()) \
 		and not (body.has_method("laid_open") and body.laid_open())
 
 

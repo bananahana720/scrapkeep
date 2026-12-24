@@ -1401,6 +1401,7 @@ if (existsSync(cache + "/script-error")) {
 const bad = existsSync(cache + "/head-only") || !existsSync(cache + "/imported");
 console.log("[isolated] -> " + (bad ? "FAIL" : "PASS"));
 console.log("isolated_test: " + (bad ? "FAIL" : "PASS") + " (1 checks)");
+console.log("WARNING: 4 ObjectDB instances were leaked at exit.");
 process.exit(bad ? 1 : 0);
 `,
       { mode: 0o755 },
@@ -1448,6 +1449,7 @@ process.exit(bad ? 1 : 0);
       assert.equal(run.status, 1, run.stdout + run.stderr);
       assert.match(run.stdout, expected);
       assert.match(run.stdout, /isolated_test.gd: pr-red/);
+      assert.match(run.stdout, /a warning, not red\): isolated_test$/m);
     }
     writeFileSync(path.join(sketch, ".godot/script-error"), "");
     const broken = runLane();
@@ -2106,4 +2108,17 @@ test("--help prints how to call it and starts nothing", () => {
     assert.match(ran.stdout, /^Usage: npm run sketch:fast/);
     assert.equal(ran.stderr, "");
   }
+});
+
+test("a changed model runs the test that compares it with its solid shape", () => {
+  const index = files({
+    "tests/park_anchors_test.gd": "",
+    "tests/isle_tip_solid_test.gd": "",
+  });
+  const runs = (rel) => [...selectTests(index, [rel]).picked.keys()].sort();
+  assert.ok(runs("assets/models/park/anchor_cairn_a.glb").includes("tests/park_anchors_test.gd"));
+  assert.ok(runs("src/world/park/anchors/anchor_fit.json").includes("tests/park_anchors_test.gd"));
+  for (const rel of ["landmark_sky_island", "landmark_sky_island_tip"])
+    assert.ok(runs(`assets/models/park/${rel}.glb`).includes("tests/isle_tip_solid_test.gd"), rel);
+  assert.deepEqual(runs("assets/models/park/landmark_spire.glb"), []);
 });

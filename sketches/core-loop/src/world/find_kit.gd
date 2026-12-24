@@ -7,6 +7,7 @@ const WORK_LIGHT := preload("res://src/world/wire_room.gdshader")
 const ROOMS := "res://assets/models/world_one/wire_rooms.glb"
 const ROOM_PARTS := ["WireRack", "Kettle", "Switchboard", "Dish"]
 const BENCH_DEPTH := 2.05
+const RACK_WIDTH_M := 12.0
 const ModelKit := preload("res://src/world/model_kit.gd")
 const MODEL := "res://assets/models/world_one/find_kit.glb"
 const REQUIRED := ["FindBoardFrame", "FindBoard", "FindAerial", "FindSeep"]
@@ -16,11 +17,12 @@ static func part(part_name: String, parent: Node3D) -> MeshInstance3D:
 	return ModelKit.part(MODEL, REQUIRED, part_name, parent)
 
 
-static func workshop(parent: Node3D, row: Dictionary, at: Vector3, ctx) -> bool:
+static func workshop(parent: Node3D, row: Dictionary, at: Vector3, ctx, fit := 1.0) -> bool:
 	var rack := ModelKit.part(ROOMS, ROOM_PARTS, "WireRack", parent)
 	if rack == null:
 		return false
 	rack.position = at
+	rack.scale = Vector3.ONE * fit
 	var light := ShaderMaterial.new()
 	light.shader = WORK_LIGHT
 	rack.material_override = light

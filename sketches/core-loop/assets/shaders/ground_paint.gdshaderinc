@@ -11,7 +11,7 @@
 //   share     0..1 filled; above 1.5 the zone is live and stays
 //   d         signed metres to the zone's outline, negative inside, measured level
 //   px        metres one screen pixel covers here
-//   front     metres to a moving front, negative on it (RING_FRONT, SWEEP)
+//   front     metres to a moving front, negative on it (RING_FRONT, SWEEP, HATCH)
 //   ahead     1 where a sweep has still to pass
 // Returns the colour's share of the tone and of the dark rim: x light, y rim.
 
@@ -19,10 +19,12 @@
 #define SHOT 2
 #define LANE 3
 #define SHOVE 4
+#define LAMPLIT 10
 #define RING_FRONT 5
 #define SWEEP 6
 #define DASHED 7
 #define GATHER 8
+#define HATCH 9
 
 // Metres from one slanted bar to the next.
 uniform float bar_pitch = 1.19;
@@ -47,7 +49,7 @@ float paint_bars(int kind, vec2 spot, float along, float across, float share, fl
 }
 
 vec2 ground_paint(int kind, vec2 p, vec2 spot, float along, float across, float u, float span,
-		float share, float d, float px, float front, float ahead, float edge_m) {
+		float share, float d, float px, float front, float ahead, float edge_m, float flicker) {
 	float edge_w = max(edge_m, 1.6 * px);
 	float inside = 1.0 - smoothstep(-px, px, d);
 	float edge = inside * smoothstep(-edge_w - px, -edge_w + px, d);
@@ -57,6 +59,16 @@ vec2 ground_paint(int kind, vec2 p, vec2 spot, float along, float across, float 
 	float bar = paint_bars(kind, spot, along, across, share, px);
 	float wash = inside * wash_alpha;
 
+	if (kind == LAMPLIT) {
+		// Round pools of lamp light down the strip, a shape no other warning has. `span` is its half width.
+		float pitch = 2.0 * span;
+		float n = floor(along / pitch);
+		float out_m = length(vec2(along - (n + 0.5) * pitch, across));
+		float pool = 1.0 - smoothstep(span * 0.45, span * 0.95, out_m);
+		float beat = TIME * TAU * front + n * 2.1;
+		float flick = 1.0 - flicker * (0.14 + 0.09 * sin(beat) + 0.05 * sin(beat * 0.63 + 1.7));
+		return vec2(max(edge * edge_alpha, inside * mix(0.1, 0.78, pool) * flick), rim);
+	}
 	if (kind == DASHED) {
 		float dash = step(0.5, fract((abs(across) + along > 0.0 ? along + across : atan(p.y, p.x) * length(p)) / 1.4));
 		return vec2(edge * dash, rim * dash);
@@ -70,6 +82,13 @@ vec2 ground_paint(int kind, vec2 p, vec2 spot, float along, float across, float 
 		float veil = inside * ahead * mix(gap_alpha, 0.2, bar);
 		float line = max(edge * ahead * edge_alpha, spoke * edge_alpha);
 		return vec2(max(line, veil), 0.0);
+	}
+	if (kind == HATCH) {
+		// Lit and dark bars twice as broad as elsewhere: the dangerous side shows without colour.
+		float broad = paint_bars(kind, spot * 0.5, 0.0, 0.0, 0.0, px * 0.5);
+		float still = inside * ahead;
+		float line = max(edge * ahead, inside * (1.0 - smoothstep(-px, px, front))) * edge_alpha;
+		return vec2(max(line, still * broad * bar_alpha), still * (1.0 - broad) * 0.6 * (1.0 - line));
 	}
 	// A gathering area starts faint and is brightest as it strikes. A steady rise, no flashes.
 	float lit_alpha = bar_alpha;
