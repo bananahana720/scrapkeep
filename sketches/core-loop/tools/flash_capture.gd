@@ -157,7 +157,7 @@ func _burst(mode: String, part: String) -> void:
 	_game.set_reduce_flashes(mode == "on")
 	_burst_mode = mode
 	var ceremony = _game.presentation.ceremony
-	ceremony.pause_armed = true
+	ceremony.crest_armed = true
 	if not ceremony.revealed.is_connected(_on_revealed):
 		ceremony.revealed.connect(_on_revealed)
 		ceremony.closed.connect(_on_closed)

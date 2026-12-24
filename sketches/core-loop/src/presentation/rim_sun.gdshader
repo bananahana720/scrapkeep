@@ -1,6 +1,5 @@
 shader_type spatial;
 render_mode unshaded, cull_front, blend_add, depth_draw_never, depth_test_disabled, fog_disabled;
-#include "res://assets/shaders/env_weathering.gdshaderinc"
 
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 uniform float clearance = 0.0;
@@ -8,6 +7,21 @@ varying vec3 eye;
 varying vec3 back;
 varying flat float fade;
 varying flat float lamp;
+
+// Whole-number arithmetic, so that two cells always agree about the corner they share. With the usual fract(sin())
+// a rounding error can part them, and in soft light that shows as a straight edge.
+float corner(vec2 p) {
+	uvec2 q = uvec2(ivec2(p)) * uvec2(1597334673u, 3812015801u);
+	return float(((q.x ^ q.y) * 1597334673u) >> 8u) / 16777216.0;
+}
+
+float dust_noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(corner(i), corner(i + vec2(1.0, 0.0)), f.x),
+		mix(corner(i + vec2(0.0, 1.0)), corner(i + vec2(1.0, 1.0)), f.x), f.y);
+}
 
 void vertex() {
 	eye = (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
@@ -40,8 +54,8 @@ void fragment() {
 	// Broken edges of the skylight cast fingers of shade across both the dust
 	// and the first solid ledge. The light falls away before the end of the volume.
 	vec2 slit = p.xz * vec2(4.6, 2.8);
-	float gaps = env_noise2(slit) * .69 + env_noise2(slit * 2.6 + 7.2) * .31;
-	float haze = env_noise2(p.xy * 3.0 + TIME * vec2(.085, .025));
+	float gaps = dust_noise(slit) * .69 + dust_noise(slit * 2.6 + 7.2) * .31;
+	float haze = dust_noise(p.xy * 3.0 + TIME * vec2(.085, .025));
 	float dust = min(thickness * .023, .44) * radial * smoothstep(-.98, .17, p.y);
 	float streak = smoothstep(.17, .67, gaps) * (.76 + .48 * haze);
 	vec3 hit = eye + ray * stop;
