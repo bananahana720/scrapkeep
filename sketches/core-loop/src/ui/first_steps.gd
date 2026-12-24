@@ -13,6 +13,7 @@ const TurnMoves := preload("res://src/combat/turn_moves.gd")
 const CraftTurns := preload("res://src/core/craft_turns.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Icons := preload("res://src/ui/icons.gd")
+const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 
 const RETIRE_AFTER := {"roll": 3, "slam": 3, "plate": 1}
 # The key of a craft turn is asked for (key_glyphs.gd) while its move would do something, until it has been done once.
@@ -302,7 +303,7 @@ func _teach_slam(delta: float, player) -> void:
 	# One key: the drive keys wait.
 	shown = shown.filter(func(lesson): return lesson["id"] != "roll")
 	shown.append({"id": "slam", "world": at, "offset": Vector2.ZERO, "align": "thing",
-		"parts": [{"sign": "slam"}, {"key": Glyphs.of("haul")}]})
+		"parts": [{"sign": "slam"}, {"key": AbilitySlots.slam_key(game)}]})
 
 
 func _end_chance() -> void:

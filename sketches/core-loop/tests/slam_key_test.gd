@@ -42,6 +42,7 @@ func _initialize() -> void:
 		await _after_a_moment()
 		await _passed_by()
 		await _three_hits()
+		await _pressed()
 	quit(t.verdict())
 
 
@@ -245,6 +246,79 @@ func _slam_from(at: Vector3, skip: int) -> void:
 	player.source.hold = {"brake_held": true}
 	await _wait(1.5)
 	player.source.hold = {}
+
+
+# The keys as a player presses them: what is written on the cap, through the game's own keyboard reading.
+func _press(glyph: String, down: bool) -> void:
+	var event: InputEvent
+	if glyph in ["key_lmb", "key_rmb"]:
+		event = InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT if glyph == "key_lmb" else MOUSE_BUTTON_RIGHT
+	else:
+		event = InputEventKey.new()
+		event.physical_keycode = OS.find_keycode_from_string(glyph.trim_prefix("key_").replace("_", " "))
+		event.keycode = event.physical_keycode
+	event.pressed = down
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+# Whether holding this key, in the air over the skip with no line, slams.
+func _slams(glyph: String) -> bool:
+	_fresh()
+	await _hover(_skip_at(0) + Vector3.UP * UP, 0, 0.3)
+	player.source = game.keyboard
+	await _wait(0.1)
+	player.body().gravity_scale = 1.0
+	_press(glyph, true)
+	var slammed := false
+	for i in Engine.physics_ticks_per_second / 4:
+		await physics_frame
+		slammed = slammed or player.kit.slamming
+	_press(glyph, false)
+	await _wait(1.0)
+	player.source = Intent.Scripted.new()
+	return slammed
+
+
+# The key the row writes under the slam and the key at the skip both slam when pressed, and no other key the row
+# writes does. Also with the slam moved to another key.
+func _pressed() -> void:
+	var kept := InputMap.action_get_events("cl_haul")
+	for moved in [false, true]:
+		if moved:
+			var other := InputEventKey.new()
+			other.physical_keycode = KEY_G
+			InputMap.action_erase_events("cl_haul")
+			InputMap.action_add_event("cl_haul", other)
+		var row := _row_keys()
+		profile.glyph_uses.erase("slam")
+		lessons.new_run()
+		_fresh()
+		await _hover(_skip_at(0) + Vector3.UP * UP, 0, 0.8)
+		var sign_words: Array = _keys()["thing"]
+		var written: String = row["smash"]
+		t.check("the slam is moved, and the cap says so" if moved else "the cap says the slam's own key",
+			(written == "key_g") == moved and sign_words == [written.trim_prefix("key_").capitalize()],
+			"row %s, at the skip %s" % [written, sign_words])
+		t.check("pressing %s slams" % written, await _slams(written), written)
+		var others := {}
+		for slot in row:
+			if slot != "smash" and row[slot] != written:
+				others[row[slot]] = true
+		for glyph: String in others:
+			t.check("pressing %s does not slam" % glyph, not await _slams(glyph), glyph)
+	InputMap.action_erase_events("cl_haul")
+	for event in kept:
+		InputMap.action_add_event("cl_haul", event)
+	player.kit.hooked = true
+	var held := {}
+	for entry in AbilitySlots.new().slots(game):
+		held[entry.get("slot", entry["id"])] = entry
+	player.kit.hooked = false
+	t.check("on a held line that tool is the winch: its key, its picture, no slam key",
+		held["smash"]["key"] == Glyphs.of("winch") and held["smash"].get("shape", "") == "reel",
+		"%s %s" % [held["smash"]["key"], held["smash"].get("shape", "")])
 
 
 func _three_hits() -> void:
