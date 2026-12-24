@@ -5,7 +5,7 @@ extends SceneTree
 # arch's card. It never loses speed there, one that steers back still chooses, and before the Warden is beaten the
 # exit line does nothing.
 # Alone it rides one ball per arch and start at 90 Hz. All of them: --all --rate=60|90|120 [--park=dam|flume] [--only=NAME]
-# --only=grid stands a ball with its card in hand on every spot behind and between the arches, --part=I/N rides a share.
+# --only=grid stands a ball with its card in hand on every spot behind and between the arches. --part=I/N rides a share of any of these.
 # --only=net: the spots that hold a ball, and the balls the net has to leave alone. --only=wall: under the Dam's wall alone.
 # Planted: --plant-no-net, without the net: the Flume's spots turn red, and so does every ball that lies still.
 # Planted: --plant-by-speed, still by the ball's speed: the shaken ball turns red.
@@ -53,6 +53,13 @@ const SPOTS := {
 }
 # Under the raised end of the Dam's return wall, rolling back into the park: the water shoves these round for a while.
 const UNDER_WALL := [[13.0, 16.0, -3.0], [13.0, 15.6, -3.0], [13.0, 16.4, -3.0], [13.4, 16.0, -3.0], [12.6, 16.0, -3.0]]
+# Out in front of the Flume's arches, where a ball with no card once circled the point it was steered at for 30 s without
+# rolling through, and where it had rolled in from: [metres past the arches, metres to the side]. Each from rest and
+# arriving at ROLLS_MPS from four sides.
+const LOST := [[-13.1, -24.7], [-33.0, -29.0]]
+const ROLLS_MPS := 8.0
+# The speed a player keeps to when looking for an arch.
+const SEEKS_MPS := 12.0
 # From letting go to the next park, as in way_out_test: the ride over the Dam alone takes about ten seconds of it.
 const LEAVES_S := 20.0
 # A ball that has its card is never slower than SLOW_MPS for longer than this in one piece, even if it gets out later.
@@ -70,6 +77,9 @@ var cards: Array = []
 var from_gates: Array = []
 var spares: Array = []
 var start_parts: Array = []
+# The share of the rides this run takes, as [which, of how many], and how many it has come to.
+var part := [0, 1]
+var ride := 0
 var taken_mps := 0.0
 var waits: Array = []
 
@@ -84,7 +94,6 @@ func _run() -> void:
 		return
 	var args := OS.get_cmdline_user_args()
 	var only := ""
-	var part := [0, 1]
 	var parks: Array = PARKS.keys()
 	for arg in args:
 		if arg.begins_with("--rate="):
@@ -134,6 +143,11 @@ func _run() -> void:
 					for stick: String in ["forward", "letgo"] if all else ["forward"]:
 						if only in ["", stick]:
 							await _ride(park, "arch %d %.0f m/s" % [arch, mps], arch, [-BEFORE_M, 0.0], mps, stick)
+		if only == "letgo" and park == "flume":
+			for start: Array in LOST:
+				for turn: Variant in [null, 0, 90, 180, 270]:
+					if _is_mine():
+						await _from_out_there(park, start, turn)
 		if only in ["", "behind", "back"]:
 			for start: Array in PARKS[park].behind if all else [PARKS[park].behind[2]]:
 				for mps: float in [0.0, 12.0, 21.0] if all else [12.0]:
@@ -161,13 +175,11 @@ func _run() -> void:
 			for spot: Array in UNDER_WALL:
 				await _from_a_spot(park, spot, "letgo")
 		if only == "grid" and park == "dam":
-			var n := 0
 			for past: float in GRID_PAST:
 				for side: float in GRID_SIDE:
 					for stick: String in ["letgo", "forward"]:
-						if n % int(part[1]) == int(part[0]):
+						if _is_mine():
 							await _from_the_grid(park, [past, side], stick)
-						n += 1
 		if only in ["", "line"]:
 			await _before_the_win(park)
 			await _ride(park, "arch 1 28 m/s with the Warden's drop", 1, [-BEFORE_M, 0.0], 28.0, "forward", true)
@@ -230,7 +242,15 @@ func _before_the_win(park: String) -> void:
 		"%.0f m past it, %s, %s" % [past, cards, game.flow.state_name()])
 
 
+# Whether this run rides the next one, or another share does.
+func _is_mine() -> bool:
+	ride += 1
+	return (ride - 1) % int(part[1]) == int(part[0])
+
+
 func _ride(park: String, start_name: String, arch: int, start: Array, mps: float, stick: String, drop := false) -> void:
+	if not _is_mine():
+		return
 	var player = game.player
 	var stage: int = PARKS[park].stage
 	var label := "%s %d Hz %s %s" % [park, hz, start_name, stick]
@@ -401,8 +421,10 @@ func _finds_an_arch(shown: Array, way: Vector3) -> float:
 			return float(i) / hz
 		var rel: Vector3 = player.shown_position() - goal
 		through = rel.dot(way) < -3.0 and absf(rel.dot(side)) < 3.0 or through and rel.dot(way) < 6.0
-		var to: Vector3 = way if through else goal - way * 9.0 - player.shown_position()
-		player.source.hold = _stick(Vector3(to.x, 0.0, to.z).normalized())
+		# As a player does it: toward the arch's mouth, and against the ball's own drift, so it does not circle there.
+		var to: Vector3 = goal + way * (9.0 if through else -9.0) - player.shown_position()
+		var drift: Vector3 = Vector3(to.x, 0.0, to.z).normalized() * SEEKS_MPS - player.state.velocity
+		player.source.hold = _stick(Vector3(drift.x, 0.0, drift.z).limit_length(1.0))
 		await physics_frame
 	player.source.hold = {}
 	return -1.0
@@ -428,6 +450,19 @@ func _from_the_grid(park: String, start: Array, stick: String) -> void:
 	player.source.hold = {}
 	t.check(label + " is carried off", game.run.stage != stage or player.shown_position().y >= 12.0,
 		"after %.1f s at %.1v, held by %s" % [float(ticks) / hz, player.shown_position(), held])
+
+
+# The park won, no card taken yet, and the ball out in the open park at `start`.
+# `turn` is the way it rolls in, in degrees from the way out, or null for a ball at rest.
+func _from_out_there(park: String, start: Array, turn: Variant) -> void:
+	var label := "%s %d Hz out there %s %s" % [park, hz, start, "at rest" if turn == null else "rolling in at %d degrees" % turn]
+	if not await _with_a_card(PARKS[park].stage, start, label, false):
+		return
+	var way: Vector3 = _way(offers[0])
+	if turn != null:
+		game.player.reset_to(_behind(start), way.rotated(Vector3.UP, deg_to_rad(turn)) * ROLLS_MPS)
+	var took: float = await _finds_an_arch(offers.duplicate(), way)
+	t.check(label + " finds an arch", took >= 0.0, "%.1f s" % took if took >= 0.0 else "never, ends at %.1v" % game.player.shown_position())
 
 
 # The park won, and the ball at rest at `start` with its card just taken.
