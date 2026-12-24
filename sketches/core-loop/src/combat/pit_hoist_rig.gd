@@ -457,9 +457,9 @@ func _build_cage() -> void:
 	cage = Node3D.new()
 	cage.name = "Cage"
 	add_child(cage)
-	cage.add_child(Look.view(Look.drum(HATCH - 0.2, 0.4), Look.at_lens(_look.iron()), Vector3.DOWN * 0.2))
+	cage.add_child(Look.view(Look.drum(HATCH - 0.2, 0.4), Look.at_lens(_look.cage_red()), Vector3.DOWN * 0.2))
 	cage.add_child(Look.view(Look.cage_frame(HATCH - 0.3, Hoist.LEVEL), Look.at_lens(_look.dark_iron())))
-	cage.add_child(Look.view(Look.cage_roof(HATCH + 0.4), Look.at_lens(_look.bright_iron()), Vector3.UP * Hoist.LEVEL))
+	cage.add_child(Look.view(Look.cage_roof(HATCH + 0.4), Look.at_lens(_look.cage_yellow()), Vector3.UP * Hoist.LEVEL))
 	# The long props span the resting camera arm as they swing past the ball.
 	var timber := Look.at_lens(_look.timber(), 4.75)
 	for k in Hoist.PROP_CHIPS:

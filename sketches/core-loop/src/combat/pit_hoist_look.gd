@@ -97,6 +97,15 @@ func gate_iron() -> StandardMaterial3D:
 	return _steel("gate_iron", Color(0.34, 0.27, 0.24), true)
 
 
+# The cage's roof in old yellow and its floor in red lead, on the same plate. Neither is as bright as the cream.
+func cage_yellow() -> StandardMaterial3D:
+	return _steel("cage_yellow", Color(1.2, 0.82, 0.36), true)
+
+
+func cage_red() -> StandardMaterial3D:
+	return _steel("cage_red", Color(0.72, 0.42, 0.32), true)
+
+
 func _steel(key: String, tint: Color, wrapped: bool) -> StandardMaterial3D:
 	if not _paint.has(key):
 		var mat: StandardMaterial3D = skip_iron().duplicate()
