@@ -4,6 +4,8 @@ extends SceneTree
 # A machine that comes down on the ball gives way: the ball is never pressed through the ground and takes no speed
 # from the body, in the corner of ground and rock in the Dam and on open ground, resting and rolling.
 
+# A few cases in each place; --full plays every body, height and side. PLANT --plant-solid -> red: no body gives way.
+
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
@@ -11,6 +13,7 @@ const Roster := preload("res://src/combat/roster.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const Trough := preload("res://src/world/trough.gd")
+const ExceptionHold := preload("res://src/movement/exception_hold.gd")
 const T := preload("res://tests/support/t.gd")
 
 const CORNER := Vector3(198.65, 60.6, 283.16)
@@ -18,6 +21,7 @@ const CORNER := Vector3(198.65, 60.6, 283.16)
 const BODIES := [["chaser", "", false], ["chaser", "", true], ["chaser", "plated", false], ["hooker", "", false],
 	["plated_brute", "", false], ["plated_brute", "", true], ["ballast_heavy", "", false], ["mag_trapper", "", false],
 	["drill_crew", "", false]]
+const FEW := [["chaser", "", true], ["plated_brute", "", false], ["ballast_heavy", "", false]]
 const DROPS := [0.6, 3.0]
 const SIDES := [Vector2(0.0, 0.0), Vector2(0.6, 0.0), Vector2(-0.6, -0.6), Vector2(0.0, 1.3)]
 const SPEEDS := [0.0, 5.0]
@@ -33,10 +37,17 @@ var _each_case := false
 var rates := [60, 90, 120]
 var places := ["corner", "open", "deck", "trough", "wall"]
 var speeds := SPEEDS
-var bodies := BODIES
+var bodies := FEW
+var drops := [3.0]
+var sides := SIDES.slice(0, 2)
 var watch_s := 0.8
 var _trace := false
 var _trough_spot := Vector3.ZERO
+
+
+class Solid extends ExceptionHold:
+	func clear_of(_body: PhysicsBody3D) -> bool:
+		return true
 
 
 func _initialize() -> void:
@@ -51,6 +62,10 @@ func _run() -> void:
 			places = [word.trim_prefix("--place=")]
 		elif word.begins_with("--speed="):
 			speeds = [float(word.trim_prefix("--speed="))]
+		elif word == "--full":
+			bodies = BODIES
+			drops = DROPS
+			sides = SIDES
 		elif word == "--all-kinds":
 			bodies = Roster.ROWS.keys().filter(PackMuster.governs).map(func(kind): return [kind, "", false])
 		elif word.begins_with("--kinds="):
@@ -92,6 +107,8 @@ func _boot() -> void:
 	_game.flow.choose_class(0)
 	_game.run.set_max_hp(99999.0)
 	_game.presentation.juice.hit_stop_sink = func(_seconds: float): pass
+	if T.plant_active("--plant-solid"):
+		_game.player.exceptions = Solid.new(_game.player.body(), Tuning.RADIUS)
 	for i in 5:
 		await physics_frame
 	await _build_places()
@@ -157,8 +174,11 @@ func _solid(shape: Shape3D, at: Transform3D) -> StaticBody3D:
 
 func _bodies(place: String, speed: float, hz: int) -> void:
 	var spot := _spot(place)
+	# Up the slope of the corner: down it, the ball is soon fast enough to ram.
+	if place == "corner":
+		speed = -speed
 	# What the ground alone does to the ball.
-	var alone := await _case([], place, spot, speed, DROPS[-1], Vector2.ZERO, hz)
+	var alone := await _case([], place, spot, speed, drops[-1], Vector2.ZERO, hz)
 	print("RATE %d asked, a step is %.5f s" % [hz, _game.player.get_physics_process_delta_time()])
 	for body in bodies:
 		var under := 0
@@ -166,8 +186,8 @@ func _bodies(place: String, speed: float, hz: int) -> void:
 		var push := 0.0
 		var off := 0.0
 		var held := 0.0
-		for drop in DROPS:
-			for side in SIDES:
+		for drop in drops:
+			for side in sides:
 				var got := await _case(body, place, spot, speed, drop, side, hz)
 				var strays := 0.0
 				var gains := 0.0

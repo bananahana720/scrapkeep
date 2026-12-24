@@ -1817,9 +1817,9 @@ func _slide_body() -> void:
 # The sweep only sees the world, and the solver gives a body that moves itself unlimited force: a ball between it and
 # the ground is pressed through the ground. So a body that comes down on the ball lets it pass.
 func _sweep() -> void:
+	_leave_ball()
 	var from := global_position.y
 	_slide_body()
-	_leave_ball()
 	if global_position.y < from:
 		_come_onto_ball()
 
@@ -1836,7 +1836,8 @@ func _come_onto_ball() -> void:
 		player.exceptions.hold(self)
 
 
-# Held until it is clear, never on a clock: a hold that runs out sets the ball beside the body.
+# Held until it is clear, never on a clock: a hold that runs out sets the ball beside the body. Asked before the body
+# moves, while it stands where the engine has it: let go in the step that takes it clear, it would still meet the ball.
 func _leave_ball() -> void:
 	if not _off_ball:
 		return
