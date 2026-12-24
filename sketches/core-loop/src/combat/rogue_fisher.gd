@@ -179,26 +179,33 @@ func ram_breaks() -> bool:
 
 
 func _watch_breaks(delta: float) -> void:
-	var would: bool = act in WINDUPS and _ram_would_break(not _breaks)
+	var would: bool = act in WINDUPS and ram_shortfalls(not _breaks).is_empty()
 	_breaks_held = _breaks_held + delta if would else 0.0
 	_breaks = would and (_breaks or _breaks_held >= float(BREAKS.on_s))
 
 
 # Fast enough to count as a good ram, near enough to arrive before the wind-up ends, and a way to roll there.
 # `comes`: whether the mark has yet to come, which asks for more.
-func _ram_would_break(comes: bool) -> bool:
+# Why a ram at the ball's present speed would not break this wind-up off: none while it would. Before the
+# mark comes on it asks for something to spare, so that it does not flicker at a limit.
+func ram_shortfalls(comes: bool) -> PackedStringArray:
+	var short := PackedStringArray()
 	var v: Vector3 = target.state.velocity
 	var speed := v.length()
 	if speed < GOOD_RAM + (float(BREAKS.spare_mps) if comes else 0.0):
-		return false
+		short.append("slow")
 	var to := -_flat_to_ball()
 	var along := Vector3(v.x, 0.0, v.z).normalized().dot(to.normalized())
 	if along < (float(BREAKS.heads_at) if comes else 0.0):
-		return false
+		short.append("aside")
 	var left := (_wind_time(FISH.cast_beats) if act == Act.CAST else _winds) - _clock
 	# Up to its middle: its feet are nearer, so the ball is never later than this.
-	var needs := maxf(0.0, to.length() - Tuning.RADIUS) / speed
-	return needs <= left - (float(BREAKS.spare_s) if comes else 0.0) and ball_can_come(global_position, _ball())
+	var needs := maxf(0.0, to.length() - Tuning.RADIUS) / maxf(speed, 0.1)
+	if needs > left - (float(BREAKS.spare_s) if comes else 0.0):
+		short.append("late")
+	if not ball_can_come(global_position, _ball()):
+		short.append("no way")
+	return short
 
 
 # It stands where it is met and swings its boiler over the edge, across the way the ball comes,
