@@ -1637,9 +1637,9 @@ func in_play() -> bool:
 	return _in_play()
 
 
-# Nothing strikes out of the iron it stands in.
+# Nothing begins to fight out of the iron it stands in.
 func _in_play() -> bool:
-	return not iron_exit.inside and (not live.is_valid() or live.call())
+	return not iron_exit.waits and (not live.is_valid() or live.call())
 
 
 func _ball() -> Vector3:
@@ -1816,9 +1816,9 @@ func _sweep() -> void:
 	var before := velocity
 	move_and_slide()
 	var was_inside := iron_exit.inside
-	# A step no longer than its own speed and the push's pace holds no shove: nearly every step ends here.
+	# A step no longer than its own speed and a landing's push holds no shove: nearly every step ends here.
 	if not was_inside and not _fresh_near:
-		var most := (before.length() + IronExit.PACE_MPS) * get_physics_process_delta_time()
+		var most := (before.length() + IronExit.SHOVE_MPS) * get_physics_process_delta_time()
 		if from.distance_squared_to(global_position) <= most * most:
 			return
 	iron_exit.settle(self, from, before.length(), _reaction_ball(), _fresh_near)

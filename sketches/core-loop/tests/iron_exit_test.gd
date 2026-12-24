@@ -2,8 +2,11 @@ extends SceneTree
 
 # A machine that walked into something solid while it was far away comes out over several steps once it is near, not in
 # one. Only the push has a pace, and on its way out it neither pushes the ball nor strikes. A ball that rams it meanwhile
-# strikes it once. --hz=90 runs one rate alone.
+# strikes it once. Iron that comes over a machine already near counts too, a brush with a ledge does not.
+# --hz=90 runs one rate alone.
 # PLANT --plant-one-step -> [60 Hz lobber in a block: the push stays under its pace]
+# PLANT --plant-no-first-step -> [60 Hz lobber in the edge of a block: the push stays under its pace]
+# PLANT --plant-no-late-shove -> [60 Hz lobber in a block that comes later: the push stays under its pace]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -28,6 +31,21 @@ class OneStep:
 
 	func settle(_body: CharacterBody3D, _start: Vector3, _speed: float, _ball: Vector3, _fresh: bool) -> void:
 		pass
+
+
+class NoFirstStep:
+	extends IronExit
+
+	func settle(body: CharacterBody3D, start: Vector3, speed: float, ball: Vector3, _fresh: bool) -> void:
+		super(body, start, speed, ball, false)
+
+
+class NoLateShove:
+	extends IronExit
+
+	func settle(body: CharacterBody3D, start: Vector3, speed: float, ball: Vector3, fresh: bool) -> void:
+		if fresh or inside:
+			super(body, start, speed, ball, fresh)
 
 
 func _initialize() -> void:
@@ -55,6 +73,9 @@ func _run() -> void:
 			await _comes_out(hz, kind, "a block", func(at): return [_block(at + Vector3.BACK * 0.6, Vector3(12.0, 6.0, 4.0))])
 			await _comes_out(hz, kind, "a ramp", func(at): return [_ramp(at)])
 			await _comes_out(hz, kind, "a sheet through its middle", func(at): return [_sheet(at)])
+			await _comes_out(hz, kind, "the edge of a block", _edge.bind(1.3 if kind == "lobber" else 1.0))
+			await _comes_out(hz, kind, "a block that comes later", func(at): return [_block(at + Vector3.BACK * 0.6, Vector3(12.0, 6.0, 4.0))], true)
+		await _brushes(hz)
 		await _comes_out(hz, "lobber", "a wedge", func(at): return [
 			_block(at + Vector3.BACK * 1.6, Vector3(12.0, 6.0, 2.0)), _block(at + Vector3.FORWARD * 1.6, Vector3(12.0, 6.0, 2.0))])
 		await _resting_ball(hz)
@@ -100,6 +121,11 @@ func _block(at: Vector3, size: Vector3) -> StaticBody3D:
 	return _solid(at + (Vector3.UP * size.y * 0.5 if size.x < 100.0 else Vector3.ZERO), shape)
 
 
+# A hand's breadth into the side of a machine this wide.
+func _edge(at: Vector3, radius: float) -> Array:
+	return [_block(at + Vector3.BACK * (radius + 1.65), Vector3(12.0, 6.0, 4.0))]
+
+
 # A bare sheet of iron on a slope, as the hoist's ramps are: there is no inside to it.
 func _ramp(at: Vector3) -> StaticBody3D:
 	var sheet := ConcavePolygonShape3D.new()
@@ -139,20 +165,25 @@ func _ticks(count: int) -> void:
 		await physics_frame
 
 
-# It stands on the slab as a distant one, the iron is built round it, and it turns near.
-func _machine(kind: String, build: Callable) -> Array:
+# It stands on the slab as a distant one, the iron is built round it, and it turns near. `late`: it was near before.
+func _machine(kind: String, build: Callable, late := false) -> Array:
 	var machine: Node3D = game.combat.spawn_enemy(kind, spot + Vector3.UP * 3.0)
 	machine.hp = 100000.0
 	if T.plant_active("--plant-one-step"):
 		machine.iron_exit = OneStep.new()
+	if T.plant_active("--plant-no-first-step"):
+		machine.iron_exit = NoFirstStep.new()
+	if T.plant_active("--plant-no-late-shove"):
+		machine.iron_exit = NoLateShove.new()
 	await _ticks(Engine.physics_ticks_per_second)
 	machine.set_physics_process(false)
 	machine.global_position = spot + Vector3.UP * (machine.global_position.y - spot.y)
 	await _ticks(2)
 	var iron: Array = build.call(spot)
 	await _ticks(2)
-	machine.set_lod_tier(Enemy.LodTier.FAR)
-	machine.set_lod_tier(Enemy.LodTier.NEAR)
+	if not late:
+		machine.set_lod_tier(Enemy.LodTier.FAR)
+		machine.set_lod_tier(Enemy.LodTier.NEAR)
 	machine.set_physics_process(true)
 	return [machine, iron]
 
@@ -167,11 +198,11 @@ func _depth(machine: Node3D) -> float:
 	return maxf(result.get_travel().length(), result.get_collision_depth() if result.get_collision_count() > 0 else 0.0)
 
 
-func _comes_out(hz: int, kind: String, what: String, build: Callable) -> void:
+func _comes_out(hz: int, kind: String, what: String, build: Callable, late := false) -> void:
 	var name := "%d Hz %s in %s" % [hz, kind, what]
 	running = name + ": the push stays under its pace"
 	game.player.reset_to(spot + Vector3(30.0, Tuning.RADIUS, 0.0))
-	var made: Array = await _machine(kind, build)
+	var made: Array = await _machine(kind, build, late)
 	var machine: Node3D = made[0]
 	var blows := [0]
 	machine.hit_player.connect(func(_amount: float, _shove: Vector3): blows[0] += 1)
@@ -192,6 +223,23 @@ func _comes_out(hz: int, kind: String, what: String, build: Callable) -> void:
 	t.check(name + ": it is out in time", out > 0.0 and out <= 1.5, "%.2f s" % out)
 	t.check(name + ": it stays above the floor", machine.global_position.y > spot.y, str(machine.global_position - spot))
 	t.check(name + ": it strikes nothing on the way and slams no wall", blows_inside == 0 and machine.wall_slams == slams)
+	_clear(made)
+	await _ticks(2)
+
+
+# What every landing does: it is set right at once, and goes on fighting.
+func _brushes(hz: int) -> void:
+	var name := "%d Hz a lobber that brushes a ledge" % hz
+	running = name + ": it goes on fighting"
+	game.player.reset_to(spot + Vector3(30.0, Tuning.RADIUS, 0.0))
+	var made: Array = await _machine("lobber", _edge.bind(1.3), true)
+	var machine: Node3D = made[0]
+	var began := _depth(machine)
+	var fights := true
+	for i in 4:
+		await physics_frame
+		fights = fights and machine.in_play()
+	t.check(running, began > FREE_M and fights and _depth(machine) <= FREE_M, "%.2f m deep, %.2f m after" % [began, _depth(machine)])
 	_clear(made)
 	await _ticks(2)
 

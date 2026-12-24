@@ -9,6 +9,10 @@ extends RefCounted
 const Tuning := preload("res://src/movement/tuning.gd")
 
 const PACE_MPS := 8.0
+# Any machine that lands, or brushes a ledge, is set right by a hand's breadth in one step, and that is no way out of
+# iron. Later than its first step near the ball only a push this fast counts. With a machine's own pace it stays under
+# what the ball bears (SolidWatch.LIMIT_MPS).
+const SHOVE_MPS := 45.0
 # Pushed to and fro between two pieces of iron, or still in it after this long, it goes up instead. At the last it takes
 # the engine's push whole.
 const UP_AFTER_S := 0.4
@@ -20,6 +24,8 @@ const DEEP_M := 0.1
 const BALL_ROOM_M := 0.1
 
 var inside := false
+# It turned near inside iron and has not begun to fight. One that is shoved in the middle of a fight keeps its clock.
+var waits := false
 var _seconds := 0.0
 var _up := false
 var _last_push := Vector3.ZERO
@@ -33,7 +39,7 @@ func settle(body: CharacterBody3D, start: Vector3, speed: float, ball: Vector3, 
 	var own := speed
 	var delta := body.get_physics_process_delta_time()
 	var moved := body.global_position - start
-	var most := (own + body.get_platform_velocity().length() + PACE_MPS) * delta
+	var most := (own + body.get_platform_velocity().length() + (PACE_MPS if fresh or inside else SHOVE_MPS)) * delta
 	var shoved := moved.length_squared() > most * most
 	if not inside and not fresh and not shoved:
 		return
@@ -46,6 +52,7 @@ func settle(body: CharacterBody3D, start: Vector3, speed: float, ball: Vector3, 
 		if not shoved and _depth < DEEP_M:
 			return
 		inside = true
+		waits = fresh
 		_seconds = 0.0
 		_up = false
 		_last_push = push
@@ -68,6 +75,7 @@ func stop(body: CharacterBody3D) -> void:
 	_seconds = 0.0
 	if inside:
 		inside = false
+		waits = false
 		PhysicsServer3D.body_set_mode(body.get_rid(), PhysicsServer3D.BODY_MODE_KINEMATIC)
 
 

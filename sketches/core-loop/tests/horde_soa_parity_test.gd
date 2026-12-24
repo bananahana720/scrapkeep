@@ -1,5 +1,6 @@
 extends SceneTree
 
+const OnGround := preload("res://tests/support/on_ground.gd")
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -144,7 +145,8 @@ func _spawn_parity_roster(ball: Vector3, hash_ref: SpatialHash) -> Array:
 		var kind: String = entry[0]
 		var off: Vector3 = entry[1]
 		var at: Vector3 = terr.drop_point(ball.x + off.x, ball.z + off.z, 1.5 if kind != "winch_drone" else off.y)
-		_game.combat.spawn_enemy(kind, at)
+		# The ground's height alone puts some of these inside a slope or a block.
+		OnGround.lift(_game.combat.spawn_enemy(kind, at))
 	var roster: Array = []
 	for e in get_nodes_in_group("enemy"):
 		if is_instance_valid(e) and not before.has(e.get_instance_id()):
