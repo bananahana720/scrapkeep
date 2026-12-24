@@ -225,6 +225,14 @@ const FIGHT_PARTS := {
 	"enemy_struck/grown_tail": {"silent": true},
 	"enemy_struck/grown_rattle": {"silent": true},
 }
+# The player's own gun in a fight is a part of the rhythm, whoever holds it.
+#   own        by the weapon's trigger: the sounds it makes with every shot. A shot plays one of them or the click, never both
+#   pause_s    the first shot after a pause this long is clear, at `first_db`, and has `clear_s` to itself
+#   stream_db  the shots after it are one soft click a beat, on the eighth between two beats
+#   ready      what tells the player to act now: it is heard at `ready_db`, and the click next to it stays away
+const GUN := {"own": {"tap_charge": ["cadence_sable_bolt"], "lock": ["cadence_cannon_rail", "cadence_cannon_barrage"]},
+	"pause_s": 0.9, "first_db": -3.0, "clear_s": 0.3, "stream_db": -6.0, "ready_db": -3.0,
+	"ready": ["cadence_rivet_notch_open", "cadence_sable_full", "cadence_kest_window", "cadence_tarn_window", "cadence_tally_beat", "cadence_cannon_lock"]}
 # Being hurt has three steps, nothing, a little and a lot, and DamageRule.hurt picks one for the picture and the sound.
 # Several little ones within `again_s` get quieter, and the first after `pause_s` without one is full again.
 const HURT := {"again_s": 10.0, "again_db": -3.0, "least_db": -9.0, "pause_s": 3.0}
@@ -234,6 +242,28 @@ const LIGHT_HIT := "hit_tick"
 const HARD_BLOW_FORCE := 45.0
 # The body of a blow plays with the frame's other hits, a moment after the blow is told.
 const HARD_BLOW_S := 0.1
+# What a hard blow of the ball does not share with softer hits.
+#   own_pitch    it does not climb with the guard or the wear of what it hits: an octave up it is half as long and has no low end
+#   keeps_level  these of its sounds are not turned down by the room an earlier warning still holds. A warning that starts
+#                after the blow turns them down as it does everything, and so does being hurt
+#   answers      what the same blow broke: the first of these that it starts is heard `answer_s` after it, the others not at all.
+#                A blow within that time has its own thud and its own answer, and the first one's still comes
+#   unbroken     "kind/sound" that sounds like an answer where nothing broke, here the ice on a cold hit: it is none
+#   said         the blow or its answer already says these; "kind/sound" is that sound from one event kind only
+#   cuts         these stop when it lands
+#   hush         the small effects that sound already step back under it: how far, how long, and the way back
+#   gun_s        the player's own gun is silent this long
+#   chord_s      the notes of an opened guard wait for the next beat, or this long without one, and a blow that breaks
+#                the guard before then takes their place
+#   reward       when it ends the Warden's fight, the unsealed beacon is its only reward sound. It comes on the first half
+#                bar at least `from_s` after the blow, or on the first beat when that half bar is later than `until_s`. The
+#                open beacon's chime is seen, not heard, and a new weight class is heard after `until_s`
+const HARD_BLOW := {"own_pitch": true, "keeps_level": ["ball_blow", "womp", "chunk_low"],
+	"answers": ["shatter", "kill_crack", "armor_crack", "timber_crack"], "answer_s": 0.09, "answer_db": 1.5,
+	"unbroken": ["enemy_struck/shatter"],
+	"said": ["crit_ping", "beacon_charge_changed/beacon_hum", "posture_changed/chunk_low"], "cuts": ["boss_weak_hit"],
+	"hush": {"db": -10.0, "hold_s": 0.18, "back_s": 0.12}, "gun_s": 0.5, "chord_s": 0.15,
+	"reward": {"from_s": 0.8, "until_s": 1.6}}
 # The ball's own blow in a fight: soft to nearly hard, and the step up to a hard one.
 const BLOW_DB := {"soft": -5.0, "firm": -2.5, "hard": 1.0}
 

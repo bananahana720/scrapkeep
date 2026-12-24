@@ -1084,7 +1084,7 @@ func _open_fight_room() -> void:
 		lows.gain = MusicDsp.shelf_gain(float(row["db"]) * _fight_room)
 	var rest: Dictionary = fight_mix().get("rest", {})
 	var bus := AudioServer.get_bus_index(MixRows.REST_BUS)
-	AudioServer.set_bus_volume_db(bus, float(rest.get("db", 0.0)) * _fight_room)
+	AudioServer.set_bus_volume_db(bus, float(rest.get("db", 0.0)) * _fight_room + (blow_hush_db() if _hushed else 0.0))
 	if rest.is_empty():
 		return
 	for end: Array in [["low", "AudioEffectLowShelfFilter"], ["high", "AudioEffectHighShelfFilter"]]:
@@ -1437,6 +1437,8 @@ func _process(delta: float) -> void:
 		_warm_grid_key()
 	if not _notes.is_empty():
 		_play_due_notes()
+	tend_blow()
+	tend_gun()
 	if hum_on or _line_was in HUM_STATES:
 		_tend_hum()
 	if mid_poll:
@@ -3026,6 +3028,90 @@ func _room_offset(sound: String, sounding := true) -> float:
 	return MixRows.room_db(_room_for, sound, sound in DANGER_SOUNDS, sounding, _lane_of("", sound) == "hits")
 
 
+# The answers that wait, one for each hard blow at most: [when the blow landed, place in the list, the call that plays it].
+var _blow_answers := []
+var _blow_answering := false
+
+
+# True when a hard blow of the ball that has just landed keeps this sound back, for later or for good.
+func _blow_takes(kind: String, sound: String, part: Dictionary, again: Callable) -> bool:
+	var row := MixRows.HARD_BLOW
+	if _blow_answering or clock - _hard_blow_at >= float(row["answer_s"]) or not _in_fight() or part.get("silent", false):
+		return false
+	var own := "%s/%s" % [kind, sound]
+	var said: Array = row["said"]
+	if sound in said or own in said:
+		_log_cue([kind, sound, "said", engine.clock, 1.0])
+		return true
+	var place: int = row["answers"].find(sound)
+	if place < 0 or own in row["unbroken"]:
+		return false
+	if _blow_answers.is_empty() or float(_blow_answers[-1][0]) != _hard_blow_at:
+		_blow_answers.append([_hard_blow_at, place, again])
+	elif place < int(_blow_answers[-1][1]):
+		_blow_answers[-1] = [_hard_blow_at, place, again]
+	_log_cue([kind, sound, "waits", engine.clock, 1.0])
+	return true
+
+
+func _land_hard_blow() -> void:
+	_hard_blow_at = clock
+	if not _in_fight():
+		return
+	for sound in MixRows.HARD_BLOW["cuts"]:
+		stop(sound)
+	_hushed = true
+
+
+# What follows a hard blow: its answer, the way back of the small effects, the notes of an opened guard, and a weight class it won.
+func tend_blow() -> void:
+	while not _blow_answers.is_empty() and clock - float(_blow_answers[0][0]) >= float(MixRows.HARD_BLOW["answer_s"]):
+		var again: Callable = _blow_answers.pop_front()[2]
+		_blow_answering = true
+		again.call()
+		_blow_answering = false
+	if _class_waits and clock >= _reward_until:
+		_class_waits = false
+		on_beat("heft_class_changed")
+	if _hushed:
+		_hushed = blow_hush_db() < 0.0
+		_open_fight_room()
+	if _chord_at >= 0.0 and clock >= _chord_at:
+		_chord_at = -1.0
+		_play_chord()
+
+
+var _hushed := false
+var _chord_at := -1.0
+
+
+# The scene the blow belongs to is gone: nothing that still waits for it is heard in the next one.
+func _forget_blow() -> void:
+	_blow_answers.clear()
+	_chord_at = -1.0
+
+
+# A hit of the ball right after a hard one, before that one is answered, has its own thud too.
+func _own_thud(kind: String, sound: String) -> bool:
+	return kind == "enemy_struck" and sound in MixRows.HARD_BLOW["keeps_level"] and not _struck_by_shot and _recent_ms(sound) > 0 \
+			and clock - _hard_blow_at < float(MixRows.HARD_BLOW["answer_s"]) and _in_fight()
+
+
+# How far the small effects are turned down for the last hard blow.
+func blow_hush_db() -> float:
+	var row: Dictionary = MixRows.HARD_BLOW["hush"]
+	var past := clock - _hard_blow_at - float(row["hold_s"])
+	return float(row["db"]) * clampf(1.0 - past / float(row["back_s"]), 0.0, 1.0) if _in_fight() else 0.0
+
+
+# How far a sound that starts now is turned down for the room another one holds.
+func start_room_of(kind: String, sound: String) -> float:
+	var hard := kind == "enemy_struck" and clock - _hard_blow_at <= MixRows.HARD_BLOW_S and _in_fight()
+	if hard and sound in MixRows.HARD_BLOW["keeps_level"] and _room_for != "hurt":
+		return 0.0
+	return _room_offset(sound, false)
+
+
 func _log_gain(kind: String, sound: String, how: String, start: int, db: float) -> void:
 	_log_cue([kind, sound, how, engine.clock, start, db])
 
@@ -3106,6 +3192,8 @@ func play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound_override :=
 		_menu_sounds.refused()
 	var part := _fight_part(kind, sound) if bus == "SFX" else {}
 	sound = part.get("as", sound)
+	if bus == "SFX" and _blow_takes(kind, sound, part, play.bind(kind, db + float(MixRows.HARD_BLOW["answer_db"]), pitch, bus, sound_override, priority_override, shot)):
+		return false
 	if not _admit(kind, sound, pitch, part):
 		return false
 	var tier := SfxBank.resolve(sound, pitch)
@@ -3305,6 +3393,8 @@ func play_at(kind: String, at: Vector3, db := 0.0, pitch := 1.0, bus := "SFX", s
 		var sound: String = sound_override if sound_override != "" else Rows.sound(kind, cue_context())
 		var part := _fight_part(kind, sound)
 		sound = part.get("as", sound)
+		if _blow_takes(kind, sound, part, play_at.bind(kind, at, db + float(MixRows.HARD_BLOW["answer_db"]), pitch, bus, sound_override, priority_override, shot)):
+			return false
 		if sound != "" and _admit(kind, sound, pitch, part):
 			if _play_spatial(kind, at, sound, db, pitch, priority_override, shot):
 				return true
@@ -3555,7 +3645,7 @@ func _admit(kind: String, sound: String, pitch: float, part := {}) -> bool:
 	if not sound_ready or sound == "":
 		_log_cue([kind, sound, "skip", -1, pitch])
 		return false
-	if _recent_ms(sound) < int(MIN_GAP_MS.get(sound, 0)):
+	if _recent_ms(sound) < int(MIN_GAP_MS.get(sound, 0)) and not _own_thud(kind, sound):
 		_log_cue([kind, sound, "skip", -1, pitch])
 		return false
 	if not _has_place(part):
@@ -3588,7 +3678,7 @@ func _start(kind: String, sound: String, stream: AudioStream, volume: float, pit
 		var lane := 0 if ui or _lanes.is_empty() else MixRows.LANES.keys().find(_lane_of(kind, sound)) + 1
 		if lane > 0:
 			playback = _lanes[lane - 1]
-		var room := 0.0 if ui else _room_offset(sound, false)
+		var room := 0.0 if ui else start_room_of(kind, sound)
 		var id := playback.play_stream(stream, 0.0, volume + room, pitch, AudioServer.PLAYBACK_TYPE_DEFAULT, bus)
 		_voices[sound] = live
 		if id == AudioStreamPlaybackPolyphonic.INVALID_ID:
@@ -3948,6 +4038,7 @@ func _connect_all(events) -> void:
 	events.stage_entered.connect(_on_stage_entered)
 	events.stage_cleared.connect(func(stage: int): _flow_queue.append(["clear", stage]))
 	events.run_ended.connect(func(won: bool):
+		_forget_blow()
 		_last_run_won = won
 		_warden_release = null
 		_set_pocket(false)
@@ -4037,6 +4128,8 @@ func wire_optional() -> void:
 	_wire_armor()
 	_wire_rail()
 	_listen_optional(events, "beacon_unsealed", func(_stage: int):
+		_broken_by_blow = by_hard_blow()
+		_reward_until = clock + float(MixRows.HARD_BLOW["reward"]["until_s"]) if _broken_by_blow else -1.0
 		_warden_fighting = false
 		_flow_queue.append(["unseal"]))
 	_listen_optional(events, "heft_class_changed", _on_heft_class)
@@ -4753,6 +4846,8 @@ func _on_flow_changed(state: String) -> void:
 	if state != "title" and radio_hold == "":
 		_release_spin()
 	if state in MENU_STATES:
+		_forget_blow()
+		_class_waits = false
 		play("flow_changed", 0.0, 1.0, "UI")
 	if state == "title" or state == "class_select":
 		_flow_queue.append(["idle"])
@@ -4948,6 +5043,7 @@ func _reset_stage_music(retry: bool) -> void:
 
 
 func _on_stage_entered(stage: int, retry: bool) -> void:
+	_forget_blow()
 	# Each stage attempt measures the armour against its own peak. A retry puts the run back at this
 	# stage's entrance, with the armour it had built by then.
 	_parameter_armour_peak = 100.0
@@ -5865,6 +5961,28 @@ func next_grid(per_beat: int, from := -1) -> int:
 	return at - phase + division * beat / per_beat
 
 
+# True in the moment of a hard blow of the ball, for whatever the same blow brings about.
+func by_hard_blow() -> bool:
+	return clock - _hard_blow_at <= MixRows.HARD_BLOW_S and _in_fight()
+
+
+var _reward_until := -1.0
+var _broken_by_blow := false
+# A weight class won before the reward's time is over: it is heard after it.
+var _class_waits := false
+
+
+# Where the reward of the blow that ended a Warden's fight goes in the stinger lane (MixRows.HARD_BLOW, "reward").
+func blow_reward_at() -> int:
+	var row: Dictionary = MixRows.HARD_BLOW["reward"]
+	var blow := _heard_sample(engine.clock) - roundi((clock - _hard_blow_at) * Harmony.RATE)
+	var least := maxi(engine.clock, blow + ceili(float(row["from_s"]) * Harmony.RATE))
+	var bar := engine.next_bar(least)
+	var half := (engine.next_bar(bar + 1) - bar) / 2
+	var at := bar - half if bar - half >= least else bar
+	return at if at <= blow + roundi(float(row["until_s"]) * Harmony.RATE) else engine.next_beat(least)
+
+
 # The next beat of the music at least lead_s away: in how many seconds it is heard, and its place
 # in the stinger lane (-1 while there is no sound). In silence nobody hears a beat to wait for, so
 # it is lead_s itself, always the same.
@@ -6040,6 +6158,7 @@ func _on_near_miss(_kind: String, _at: Vector3) -> void:
 
 
 func _on_died() -> void:
+	_forget_blow()
 	_line_was = ""
 	_cadence_prev.clear()
 	_sync_rail_ids()
@@ -6350,7 +6469,7 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 	if _is_futile(enemy):
 		return
 	if kind in ["stomp", "ram", "slam"] and force >= MixRows.HARD_BLOW_FORCE:
-		_hard_blow_at = clock
+		_land_hard_blow()
 	_answer_armour(enemy, shot)
 	if kind == "synergy" or (_horde_on_cached and kind in ["arc", "pin", "fusion", "item_proc"]):
 		if _admit_horde_event("synergy_hit", 1):
@@ -6369,7 +6488,9 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 	if contact and _in_fight():
 		db = MixRows.blow_db(force)
 	var sound := "" if contact or not _in_fight() else MixRows.LIGHT_HIT
-	if _on_posture_fight(enemy):
+	if contact and force >= MixRows.HARD_BLOW_FORCE and _in_fight() and MixRows.HARD_BLOW["own_pitch"]:
+		play("enemy_struck", db, 1.0, "SFX", sound, -1, shot)
+	elif _on_posture_fight(enemy):
 		play("enemy_struck", db, _posture_note_ratio(enemy), "SFX", sound, -1, shot)
 	else:
 		play("enemy_struck", db, (1.0 if contact else 1.15) * _warden_ladder(enemy), "SFX", sound, -1, shot)
@@ -6533,6 +6654,8 @@ func _on_posture_changed(enemy: Node3D, posture: float, staggered: bool) -> void
 	var shattered := chunks < int(seen[1])
 	_guard_warning(enemy, posture, staggered)
 	if shattered:
+		if by_hard_blow():
+			_chord_at = -1.0
 		play("posture_changed", 6.0, 1.0, "SFX", Rows.heard(EventKinds.state_row("chunk_shatter"), cue_context()))
 		play("posture_changed", 6.0, 1.0, "SFX", SHATTER_LOW)
 	if _is_form_fight(enemy) and chunks > 0:
@@ -6658,10 +6781,18 @@ func fender_struck(rung: int, at: Vector3, whole: bool) -> void:
 			play("posture_changed", 4.0, key, "SFX", SfxBank.cause_note_id(midi))
 
 
-func _stagger_chord() -> void:
+func _play_chord() -> void:
 	var key := Harmony.ratio(live_key())
 	for midi in SfxBank.break_midis(POSTURE_PHRASE):
 		play("posture_changed", 6.0, key, "SFX", SfxBank.cause_note_id(midi))
+
+
+func _stagger_chord() -> void:
+	if _in_fight():
+		var beat := _playing_beat()
+		_chord_at = clock + (float(beat - posmod(_heard_grid_offset(), beat)) / Harmony.RATE if beat > 0 else float(MixRows.HARD_BLOW["chord_s"]))
+	else:
+		_play_chord()
 	play("posture_changed", 6.0, 1.0, "SFX", Rows.heard(EventKinds.state_row("open"), cue_context()))
 
 
@@ -6779,7 +6910,56 @@ func _on_shot(weapon_id: String, _from: Vector3, _to: Vector3) -> void:
 	if not _admit_horde_event("shot_fired", 2 if _live_sfx_voices() < 8 else 1):
 		return
 	var cents := _pitch_rng.randf_range(-25.0, 25.0) / 100.0
-	play("shot_fired", 0.0, Harmony.ratio(WEAPON_PITCH.get(weapon_id, 0.0) + cents))
+	var pitch := Harmony.ratio(WEAPON_PITCH.get(weapon_id, 0.0) + cents)
+	if _gun_in_rhythm():
+		_gun_shot(pitch)
+	else:
+		play("shot_fired", 0.0, pitch)
+
+
+var _gun_at := -100.0
+var _gun_first_at := -100.0
+var _gun_pitch := 1.0
+var _gun_voice := ""
+var _gun_phase := -1
+var _gun_ready_at := -100.0
+
+
+func _gun_in_rhythm() -> bool:
+	return not MixRows.GUN.is_empty() and _in_fight()
+
+
+func _gun_shot(pitch: float) -> void:
+	if clock - _hard_blow_at < float(MixRows.HARD_BLOW["gun_s"]):
+		return
+	var paused := clock - _gun_at > float(MixRows.GUN["pause_s"])
+	_gun_at = clock
+	_gun_pitch = pitch
+	var own: Array = MixRows.GUN["own"].get(String(_weapon_cadence().get("trigger", "")), [])
+	var voice: String = _gun_voice if _gun_voice in own else ("" if own.is_empty() else own[0])
+	_gun_voice = ""
+	if not paused:
+		return
+	_gun_first_at = clock
+	if voice == "":
+		play("shot_fired", 0.0, pitch)
+	else:
+		play(voice, float(MixRows.GUN["first_db"]))
+
+
+# The shots after the first are heard as one click a beat, between two beats, for as long as they go on.
+func tend_gun() -> void:
+	var beat := grid_unit(1)
+	if clock - _gun_at > float(beat) / Harmony.RATE or not _gun_in_rhythm():
+		_gun_phase = -1
+		return
+	var before := _gun_phase
+	_gun_phase = posmod(_heard_grid_offset(), beat)
+	if before < 0 or before >= beat / 2 or _gun_phase < beat / 2 or clock - _gun_first_at < float(MixRows.GUN["clear_s"]):
+		return
+	if clock - _hard_blow_at < float(MixRows.HARD_BLOW["gun_s"]) or clock - _gun_ready_at < float(beat) / Harmony.RATE * 0.5:
+		return
+	play("shot_fired", float(MixRows.GUN["stream_db"]), _gun_pitch)
 
 
 func _on_offered(_offers: Array) -> void:
@@ -6791,9 +6971,12 @@ func _on_offered(_offers: Array) -> void:
 
 func _on_heft_class(heft_class: int, _heft: float) -> void:
 	engine.set_heft_lift(heft_class - 1)
-	if heft_class > _heft_class:
+	if heft_class > _heft_class and clock < _reward_until:
+		_class_waits = true
+	elif heft_class > _heft_class:
 		on_beat("heft_class_changed")
 	elif heft_class < _heft_class:
+		_class_waits = false
 		on_beat("heft_class_changed", 0.0, false, 1, "class_down")
 	_heft_class = heft_class
 
@@ -7113,8 +7296,13 @@ func _flush_flow() -> void:
 				if engine.track == "warden" and sound_ready:
 					var at := engine.unseal_drop()
 					var stinger_db := story_duck_db("beacon_unsealed")
+					var alone := _broken_by_blow
+					if alone:
+						at = blow_reward_at()
 					engine.schedule_stinger_at(Rows.sound("beacon_unsealed"), at, stinger_db)
 					_log_cue(["beacon_unsealed", Rows.sound("beacon_unsealed"), "beat", at, 1.0])
+					if alone:
+						continue
 					var opened := Rows.heard(EventKinds.state_row("beacon_open"))
 					engine.schedule_stinger_at(opened, at, stinger_db + BEACON_OPEN_DB)
 					_log_cue(["beacon_open", opened, "beat", at, 1.0])
@@ -7666,8 +7854,15 @@ func _weapon_cadence() -> Dictionary:
 	return driver.state_snapshot()
 
 
-func _play_cadence(kind: String) -> void:
-	play(kind, 0.0, 1.0, "SFX")
+func play_cadence(kind: String) -> void:
+	if _gun_in_rhythm() and MixRows.GUN["own"].values().any(func(own): return kind in own):
+		_gun_voice = kind
+		return
+	var ready: bool = _gun_in_rhythm() and kind in MixRows.GUN["ready"]
+	if ready:
+		stop("shot_click")
+		_gun_ready_at = clock
+	play(kind, float(MixRows.GUN["ready_db"]) if ready else 0.0, 1.0, "SFX")
 
 
 func _tend_cadence() -> void:
@@ -7688,46 +7883,46 @@ func _tend_cadence() -> void:
 	match trigger:
 		"press":
 			if bool(snap.get("reloading", false)) and win == "open" and prev_win != "open":
-				_play_cadence("cadence_rivet_notch_open")
+				play_cadence("cadence_rivet_notch_open")
 			elif win == "hit" and prev_win != "hit":
-				_play_cadence("cadence_rivet_notch_hit")
+				play_cadence("cadence_rivet_notch_hit")
 			elif bool(snap.get("reloading", false)) and win == "spent" and prev_win != "spent":
-				_play_cadence("cadence_rivet_spent")
+				play_cadence("cadence_rivet_spent")
 		"tap_charge":
 			var was_charging := bool(_cadence_prev.get("charging", false))
 			var charging := bool(snap.get("charging", false))
 			var was_full := was_charging and float(_cadence_prev.get("charge", 0.0)) >= 0.999
 			var is_full := charging and float(snap.get("charge", 0.0)) >= 0.999
 			if is_full and not was_full:
-				_play_cadence("cadence_sable_full")
+				play_cadence("cadence_sable_full")
 			elif was_charging and not charging and float(snap.get("recover", 0.0)) > 0.0:
-				_play_cadence("cadence_sable_bolt")
+				play_cadence("cadence_sable_bolt")
 		"lob_snap":
 			if win == "open" and prev_win != "open":
-				_play_cadence("cadence_kest_window")
+				play_cadence("cadence_kest_window")
 			elif win == "hit" and prev_win != "hit":
-				_play_cadence("cadence_kest_snap")
+				play_cadence("cadence_kest_snap")
 		"beats":
 			if win == "open" and prev_win != "open":
-				_play_cadence("cadence_tarn_window")
+				play_cadence("cadence_tarn_window")
 			elif win == "hit" and prev_win != "hit":
-				_play_cadence("cadence_tarn_rend")
+				play_cadence("cadence_tarn_rend")
 		"stamp":
 			if win == "open" and prev_win != "open":
-				_play_cadence("cadence_tally_beat")
+				play_cadence("cadence_tally_beat")
 			if int(snap.get("stamp_streak", 0)) > int(_cadence_prev.get("stamp_streak", 0)):
-				_play_cadence("cadence_tally_paid")
+				play_cadence("cadence_tally_paid")
 		"lock":
 			var was_painted := bool(_cadence_prev.get("painted", false))
 			var painted := bool(snap.get("painted", false))
 			var prev_stage := String(_cadence_prev.get("lock_stage", "idle"))
 			var stage := String(snap.get("lock_stage", "idle"))
 			if painted and stage == "rail" and not (was_painted and prev_stage == "rail"):
-				_play_cadence("cadence_cannon_lock")
+				play_cadence("cadence_cannon_lock")
 			elif win == "hit" and prev_win != "hit":
-				_play_cadence("cadence_cannon_rail")
+				play_cadence("cadence_cannon_rail")
 			elif was_painted and not painted and prev_stage == "barrage" and float(snap.get("recover", 0.0)) > 0.0:
-				_play_cadence("cadence_cannon_barrage")
+				play_cadence("cadence_cannon_barrage")
 	_cadence_prev = snap
 
 
