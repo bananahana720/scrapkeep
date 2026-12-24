@@ -83,7 +83,7 @@ func show_ride(ride: TroughRide, ball: Vector3, ball_m: float, delta: float) -> 
 	_was_over = over
 	_turn = (_turn + 1) % TURNS
 	var reached := smoothstep(-2.0, 2.0, ride.front - ball_m)
-	var eye := get_viewport().get_camera_3d()
+	var eye: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
 	var sight := (eye.global_position - ball).normalized() if eye != null else Vector3.ZERO
 	for i in COUNT:
 		var luck := _seeds[i]
