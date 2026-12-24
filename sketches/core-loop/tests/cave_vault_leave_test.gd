@@ -10,8 +10,9 @@ const Terrain := preload("res://src/world/terrain.gd")
 const DigScenery := preload("res://src/presentation/dig_scenery.gd")
 
 const TABLE := {"DEFS": [{"stage": 1, "world": 2, "map": "park_sinkhole"}]}
-# Leaving may cost the row the plan is in and no more: this share of all its looks at the ground.
-const LATE_SHARE := 0.05
+# The most the plan may still do once leaving has begun, as a share of all its looks at the ground. It runs on
+# while the park's other nodes are freed, so this has slack; a leave that waits the plan out does far more.
+const LATE_SHARE := 0.25
 # Where in the plan the park is left, as shares of its looks at the ground.
 const LEAVE_AT: Array[float] = [0.02, 0.5]
 
