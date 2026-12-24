@@ -61,6 +61,8 @@ const ARC_RADIUS := 8.0
 const ARC_DAMAGE := 18.0
 const REFREEZE_RING := 4.0
 const WARDEN_LINE := 20.0
+# How far beside that line a piece can lie.
+const WARDEN_LINE_WIDE := 8.0
 const ROD_REACH := 12.0
 const ROD_DAMAGE := 10.0
 const ROD_PER_SECOND := 6.0
@@ -168,6 +170,8 @@ var _air_seen := 0.0
 var _air_rest := 0.0
 var _sprint_seen := false
 var _glide_seen := false
+# Where the pieces of the Warden lie, from one end of the line to the other. Empty: none here.
+var _warden_dropped: Array[Vector3] = []
 var _hotwire_id := ""
 var _hotwire_state := ""
 var _hotwire_spent := false
@@ -1454,6 +1458,7 @@ func _on_stage_content_cleared(reason: String) -> void:
 		_fired.clear()
 	sync_relics()
 	scrap.clear()
+	_warden_dropped = []
 	racks.clear()
 	gates.close()
 	field.clear()
@@ -1536,6 +1541,7 @@ func _on_enemy_killed(kind: String, at: Vector3, scrap_value: int) -> void:
 		scrap.begin_batch()
 		scrap.drop_line(at, _heading(), WARDEN_LINE, amount, scrap_rng)
 		scrap.drop_cogs_line(at, _heading(), WARDEN_LINE, amount)
+		_warden_dropped = [at, at + _heading() * WARDEN_LINE]
 		scrap.end_batch()
 	else:
 		scrap.begin_batch()
@@ -1841,6 +1847,12 @@ func _on_gate_unbarred(_index: int, at: Vector3) -> void:
 func _on_gate_chosen(part_id: String) -> void:
 	if ctx.get("given") != null:
 		ctx.given.take(GATE_CARDS)
+	# The card ends the park, and without a river there is no time for what the Warden dropped to fly to the ball.
+	if not _warden_dropped.is_empty() and not ctx.flow.riding_exit():
+		var ball: Vector3 = ctx.player.ball_position()
+		scrap.pull_along_segment(_warden_dropped[0], _warden_dropped[1], WARDEN_LINE_WIDE, 0.0)
+		scrap.bring_caught(ball)
+		collect_pickups(ball, ctx.player.planar_velocity().length(), 0.0)
 	if ActiveOffers.is_offer(part_id):
 		var rack = active_rack()
 		if rack != null and not scrapless():
