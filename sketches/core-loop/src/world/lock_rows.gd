@@ -18,7 +18,9 @@ const QUIET_START := {"goal_s": 25.0, "fight_goal_s": 40.0, "order_gap_s": 6.0, 
 
 # What a park shows before its Warden (src/core/park_first.gd says what each limit means).
 const PARK_FIRST := {"take_m": 300.0, "leave_m": 360.0, "ahead_m": 20.0, "pass_m": 40.0, "near_m": 30.0, "pass_s": 0.5,
-	"aside_m": 250.0, "roll_mps": 8.0, "turn_cost": 0.5, "warden_m": 200.0, "warden_leave_m": 240.0, "most": 3, "passes": 2}
+	"aside_m": 250.0, "roll_mps": 8.0, "turn_cost": 0.5, "warden_m": 200.0, "warden_clear_m": 240.0, "most": 3, "passes": 2}
+# The Islands' first deck and their outpost lie this far apart, with nothing between them.
+const ISLANDS_FIRST := {"take_m": 620.0, "leave_m": 700.0}
 
 const ROWS := {
 	"park_dam": {
@@ -52,7 +54,7 @@ const ROWS := {
 			"overtime": {"flow": [0.0, 0.0, 1.0], "elite": "drill_crew"}},
 	},
 	"park_islands": {
-		"quiet_start": QUIET_START, "park_first": PARK_FIRST,
+		"quiet_start": QUIET_START, "park_first": PARK_FIRST, "park_first_own": ISLANDS_FIRST,
 		"jobs": [CAMP, HAULER, {}], "breach_bit": 8,
 		"lock": {"id": "mooring_crew", "within_m": 200.0, "sentry": {"kind": "line_cutter", "within_m": 320.0, "ahead_m": 60.0, "side_m": 18.0}, "radius_m": 28.0, "wave_gap_s": 3.5,
 			"waves": [["line_cutter", "line_cutter", "kite_drone"], ["anchor_crew", "kite_drone", "line_cutter"], ["line_cutter", "kite_drone", "gap_net"], ["anchor_crew", "line_cutter", "line_cutter", "kite_drone"], ["kite_drone", "kite_drone", "gap_net", "line_cutter"], ["line_cutter", "line_cutter", "kite_drone", "gap_net"]],
@@ -81,7 +83,8 @@ static func quiet_start(map_id: String) -> Dictionary:
 
 # Empty for a place whose Warden is the goal from the first moment.
 static func park_first(map_id: String) -> Dictionary:
-	return row(map_id).get("park_first", {})
+	var park := row(map_id)
+	return park.get("park_first", {}).merged(park.get("park_first_own", {}), true)
 
 
 # Whether the place a run is in, or is just entering, begins quietly.

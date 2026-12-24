@@ -7,7 +7,8 @@ extends RefCounted
 # PLANT --plant-lamp-turns-back -> [60 Hz: a thing passed at speed is gone, and the next lies ahead]
 # PLANT --plant-one-leave-limit -> [90 Hz: to and fro at the taking distance does not let go]
 # PLANT --plant-short-pass -> [120 Hz: a look back shorter than a pass does not let go]
-# PLANT --plant-one-warden-limit -> [60 Hz: to and fro at the Warden's distance changes the lamp once]
+# PLANT --plant-comes-back -> [60 Hz: from the park to the Warden once, never back]
+# PLANT --plant-holds-what-is-gone -> [90 Hz: a job that is skipped, lost or gone hands the lamp on]
 # PLANT --plant-no-end -> [60 Hz: three things in one stay, then the Warden]
 # PLANT --plant-never-tired -> [90 Hz: two passed in a row leave the lamp to the Warden]
 # PLANT --plant-takes-in-a-fight -> [120 Hz: nothing new while a fight runs]
@@ -26,6 +27,9 @@ class Ride extends RefCounted:
 	var things := {}
 	var done_at := {}
 	var fight := Vector2(INF, INF)
+	# Planted: the choice is made anew all the time, or what is gone is still on offer.
+	var forgets := false
+	var clings := false
 	var changes: Array = []
 	var places: Array = []
 
@@ -44,7 +48,9 @@ class Ride extends RefCounted:
 			var before: float = where.call(now - 0.05)
 			var ball := {"at": Vector3(0.0, 0.0, along), "velocity": Vector3(0.0, 0.0, (along - before) / 0.05),
 				"left": ROAD_M - along, "warden_m": ROAD_M - along, "fight": now >= fight.x and now < fight.y}
-			choice.look(ball, _on_offer(ball, now))
+			if forgets and choice.is_over():
+				choice = ParkFirst.new(row)
+			choice.look(ball, _on_offer(ball, 0.0 if clings else now))
 			var key := String(choice.leading().get("key", ""))
 			if key != last:
 				last = key
@@ -91,7 +97,7 @@ func _rows(t) -> void:
 		var row := LockRows.park_first(id)
 		if row.is_empty():
 			continue
-		t.check(id + ": every limit has a farther one to leave by", row.take_m < row.leave_m and row.warden_m < row.warden_leave_m \
+		t.check(id + ": every limit has a farther one to leave by", row.take_m < row.leave_m and row.warden_m < row.warden_clear_m \
 			and row.ahead_m > 0.0 and row.pass_m > row.near_m)
 	t.eq("a place without the row asks for its Warden", LockRows.park_first("no_such_park"), {})
 
@@ -102,6 +108,8 @@ func _choosing(t, tps: int) -> void:
 	t.eq(hz + "the first thing may be any distance away", far.changes, ["far"])
 	var near := Ride.new().thing("far", 400.0).thing("near", 200.0).go(_row(), tps, 1.0, _rolling)
 	t.eq(hz + "the nearest one is shown", near.changes, ["near"])
+	var bare := Ride.new().go(_row(), tps, 1.0, _rolling)
+	t.eq(hz + "a park with nothing to show asks for its Warden from the start", bare.changes, [])
 	var none := Ride.new().thing("by_him", 900.0).thing("aside", 300.0, 500.0).go(_row(), tps, 1.0, _rolling)
 	t.eq(hz + "nothing beside the Warden, and nothing a long way off the road", none.changes, [])
 	# "beside" lies nearer than "b" when the lamp lets go of "a", but the ball has rolled past it.
@@ -115,21 +123,26 @@ func _borders(t, tps: int) -> void:
 	var row := _row({"leave_m": 300.0, "pass_s": 0.1} if T.plant_active("--plant-one-leave-limit") else {})
 	var held := Ride.new().thing("a", 600.0).go(row, tps, 6.0, _to_and_fro(300.0))
 	t.eq(hz + "to and fro at the taking distance does not let go", held.changes, ["a"])
-	# Second thing: taken once at the border, and kept.
-	var second := Ride.new().thing("a", 60.0).thing("b", 600.0)
+	var second := Ride.new().thing("a", 310.0).thing("b", 595.0)
 	second.done_at = {"a": 1.0}
-	second.go(_row(), tps, 6.0, _to_and_fro(300.0))
-	t.eq(hz + "to and fro at the same border takes the next thing once", second.changes, ["b"])
+	second.go(_row(), tps, 6.0, _to_and_fro(289.0))
+	t.eq(hz + "to and fro at the same border keeps the next thing", second.changes, ["a", "b"])
 	row = _row({"pass_s": 0.0} if T.plant_active("--plant-short-pass") else {})
 	var look := Ride.new().thing("a", 200.0).go(row, tps, 6.0, _to_and_fro(240.0))
 	t.eq(hz + "nothing behind the ball is taken", look.changes, [])
 	look = Ride.new().thing("a", 200.0).go(row, tps, 8.0, func(now: float) -> float:
 		return 100.0 if now < 1.0 else 238.0 + 4.0 * sin(now * TAU * 1.5))
 	t.eq(hz + "a look back shorter than a pass does not let go", look.changes, ["a"])
-	row = _row({"warden_leave_m": 200.0} if T.plant_active("--plant-one-warden-limit") else {})
-	var by_him := Ride.new().thing("a", 700.0).go(row, tps, 6.0, func(now: float) -> float:
-		return 600.0 if now < 1.0 else _to_and_fro(800.0).call(now) if now < 5.0 else 740.0)
-	t.eq(hz + "to and fro at the Warden's distance changes the lamp once", by_him.changes.slice(0, 2) + [by_him.changes.size() <= 3], ["a", "", true])
+	var back := Ride.new().thing("a", 700.0).thing("b", 720.0)
+	back.forgets = T.plant_active("--plant-comes-back")
+	back.go(_row(), tps, 6.0, func(now: float) -> float:
+		return 600.0 if now < 1.0 else _to_and_fro(800.0).call(now) if now < 5.0 else 500.0)
+	t.eq(hz + "from the park to the Warden once, never back", back.changes, ["a", ""])
+	# Nothing lies within reach when "a" is done. What comes within reach later stays unlit.
+	var later := Ride.new().thing("a", 60.0).thing("b", 500.0)
+	later.done_at = {"a": 1.0}
+	later.go(_row(), tps, 14.0, _rolling)
+	t.eq(hz + "what comes within reach later does not take the lamp back", later.changes, ["a", ""])
 
 
 func _ends(t, tps: int) -> void:
@@ -142,9 +155,14 @@ func _ends(t, tps: int) -> void:
 	passer.go(_row({"passes": 9} if T.plant_active("--plant-never-tired") else {}), tps, 14.0, _rolling)
 	t.eq(hz + "two passed in a row leave the lamp to the Warden", passer.changes, ["a", "b", ""])
 	var mixed := Ride.new().thing("a", 100.0).thing("b", 250.0).thing("c", 500.0)
-	mixed.done_at = {"b": 9.0}
+	mixed.done_at = {"b": 8.0}
 	mixed.go(_row(), tps, 14.0, _rolling)
 	t.eq(hz + "a finished one in between forgives a passed one", mixed.changes, ["a", "b", "c"])
+	var gone := Ride.new().thing("skipped", 100.0).thing("lost", 250.0).thing("gone", 400.0)
+	gone.done_at = {"lost": 6.0, "gone": 10.0}
+	gone.clings = T.plant_active("--plant-holds-what-is-gone")
+	gone.go(_row(), tps, 11.0, _rolling)
+	t.eq(hz + "a job that is skipped, lost or gone hands the lamp on", gone.changes, ["skipped", "lost", "gone", ""])
 	var fought := Ride.new().thing("a", 100.0).thing("b", 300.0)
 	fought.done_at = {"a": 2.0}
 	fought.fight = Vector2(1.5, 5.0) if not T.plant_active("--plant-takes-in-a-fight") else Vector2(INF, INF)

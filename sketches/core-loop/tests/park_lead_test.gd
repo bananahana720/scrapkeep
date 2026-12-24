@@ -6,6 +6,8 @@ const Intent := preload("res://src/movement/intent.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
 const Objectives := preload("res://src/core/objectives.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
+const GuardRows := preload("res://src/world/guard_rows.gd")
+const PartGuard := preload("res://src/world/part_guard.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The goal lamp in the six parks as they are built (src/world/park_lead.gd; the choice itself is unit/park_first_case).
@@ -14,9 +16,16 @@ const T := preload("res://tests/support/t.gd")
 # lamp, and his fight ends it. `--seed=N` begins another run: what a park has to offer is drawn anew.
 #
 # PLANT --plant-no-lead -> [park_pit: the lamp shows the park first]
+# PLANT --plant-short-reach -> [park_islands: from the guard the lamp goes straight to the outpost]
 # PLANT --plant-back-wall -> [park_flume: no cache shows the road its back]
 
 const ARRIVES_S := 2.0
+# Posts for parks that have no guard of their own yet: the first thing there, and from it the lamp goes straight on to
+# the outpost.
+const GUARDS := {
+	"park_pit": {"id": "try_guard", "enemy": "plated_brute", "at": [-36, -325], "wears": "missing_half"},
+	"park_islands": {"id": "try_guard", "enemy": "plated_brute", "at": [-30, -445], "wears": "missing_half"},
+}
 
 var _t := T.new("park_lead_test")
 var _game
@@ -49,6 +58,9 @@ func _go() -> void:
 		if LockRows.park_first(map_id).is_empty():
 			continue
 		_game.flow.enter_stage(stage, Vector3.ZERO, false)
+		if GUARDS.has(map_id):
+			await _guard_first(map_id)
+			_game.flow.enter_stage(stage, Vector3.ZERO, false)
 		await _arrival(map_id)
 		if not handed_over and _game.world.park_lead.leading().get("site") != null and not _game.flow.way_stop().is_finite():
 			handed_over = true
@@ -62,6 +74,22 @@ func _hold(at: Vector3, seconds: float) -> void:
 	for i in ceili(seconds * Engine.physics_ticks_per_second):
 		_game.player.reset_to(at)
 		await physics_frame
+
+
+func _guard_first(map_id: String) -> void:
+	if T.plant_active("--plant-short-reach"):
+		_game.world.park_lead.begin(map_id, LockRows.PARK_FIRST)
+	if GuardRows.of(map_id).is_empty():
+		_game.world.host_work(PartGuard, GUARDS[map_id])
+	await _hold(_game.player.shown_position(), ARRIVES_S)
+	var lead: Dictionary = _game.world.park_lead.leading()
+	print("%s: %s at %s, %.0f m along the road" % [map_id, lead.get("kind"), lead.get("at"), lead.get("road", INF)])
+	if not _t.check(map_id + ": its guard is the first thing shown", lead.get("kind", "") == "guard" and _lamp().is_equal_approx(lead.at), str(lead)):
+		return
+	await _hold(lead.at + Vector3.UP * 30.0, 0.3)
+	_game.world.guards()[0].state = PartGuard.TAKEN
+	await _hold(lead.at + Vector3.UP * 30.0, 0.3)
+	_t.eq(map_id + ": from the guard the lamp goes straight to the outpost", _game.world.park_lead.leading().get("kind", ""), "enemy_camp")
 
 
 # Where the lamp on the screen stands: the one mark of the goal.
@@ -105,6 +133,8 @@ func _handing_over() -> void:
 	await _hold(warden + Vector3(0.0, 40.0, -180.0), 0.3)
 	_t.check("near the Warden the lamp is his", park_lead.leading().is_empty() and not _game.flow.goal_stop().is_finite())
 	_t.eq("and so is the goal line", _game.hud.objective_reading().id, "find_warden")
+	await _hold(first.at + Vector3(0.0, 30.0, -200.0), 0.5)
+	_t.check("and stays his when the ball rolls away again", park_lead.leading().is_empty() and not _game.flow.goal_stop().is_finite())
 	_game.flow.retry_stage()
 	await _hold(_game.player.shown_position(), ARRIVES_S)
 	_t.check("a park tried again shows itself first again", not park_lead.leading().is_empty())

@@ -31,11 +31,14 @@ func leading() -> Dictionary:
 
 
 func _on_stage_entered(stage: int, _retry := false) -> void:
-	_choice = null
-	_graph = null
 	ctx.flow.lead_to(Vector3.INF)
 	var map_id := String(ctx.stages.of(stage).get("map", ""))
-	var row := LockRows.park_first(map_id)
+	begin(map_id, LockRows.park_first(map_id))
+
+
+# A stay in this park under these limits.
+func begin(map_id: String, row: Dictionary) -> void:
+	_choice = null
 	if row.is_empty():
 		return
 	_graph = Activities.shared_graph(Activities.graph_path(map_id))

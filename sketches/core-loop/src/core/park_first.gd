@@ -1,7 +1,8 @@
 extends RefCounted
 
 # Which thing of a park the goal lamp shows before the Warden. One at a time, and it stays until it is done or
-# passed. It knows nothing of the world: `look()` is told ten times a second where the ball is and what is on offer.
+# passed. In that moment the next one is chosen, or the lamp goes to the Warden for the rest of the stay: it changes
+# from the park to him once and never back. It knows nothing of the world: `look()` is told ten times a second where the ball is and what is on offer.
 #
 # The limits are one row (world/lock_rows.gd):
 #   take_m, leave_m    how near along the road the next thing must be, and how far off a thing once near is given up.
@@ -12,7 +13,8 @@ extends RefCounted
 #   aside_m            how much longer the way to the Warden may become.
 #   roll_mps           above this speed the next thing must lie before the ball, not behind it.
 #   turn_cost          how much farther a thing across the ball's way counts, as a share of its distance.
-#   warden_m, warden_leave_m   inside the first the Warden takes the lamp, outside the second he gives it back.
+#   warden_m           a ball this near to the Warden ends it, whatever is still open.
+#   warden_clear_m     a thing this near to him is not shown at all.
 #   most, passes       things shown in one stay, and how many passed in a row leave the lamp to the Warden for good.
 
 const LOOK_S := 0.1
@@ -24,7 +26,7 @@ var _off_s := 0.0
 var _shown := 0
 var _passed := 0
 var _gone := {}
-var _by_warden := false
+var _over := false
 var _wait_s := 0.0
 
 
@@ -43,24 +45,31 @@ func due(delta: float) -> bool:
 
 # What the lamp shows: the offer as it was given, or {} for the Warden.
 func leading() -> Dictionary:
-	return {} if _by_warden else _held
+	return _held
 
 
-# Nothing more will be shown in this stay.
+# The lamp is the Warden's for the rest of the stay.
 func is_over() -> bool:
-	return _held.is_empty() and (_shown >= int(_row.most) or _passed >= int(_row.passes))
+	return _over
 
 
 # `ball`: at, velocity, left (metres along the road to the Warden), warden_m (as the crow flies), fight.
 # Each offer: key, at, road (metres from the ball), left, warden_m, and whatever else its owner wants back.
 func look(ball: Dictionary, offers: Array) -> void:
-	_by_warden = ball.warden_m < (_row.warden_leave_m if _by_warden else _row.warden_m)
+	if _over:
+		return
+	if ball.warden_m < _row.warden_m:
+		_held = {}
+		_over = true
+		return
 	if ball.fight:
 		return
 	if not _held.is_empty():
 		_follow(ball, offers)
-	if _held.is_empty() and not _by_warden and not is_over():
-		_take(ball, offers)
+	if _held.is_empty():
+		if _shown < int(_row.most) and _passed < int(_row.passes):
+			_take(ball, offers)
+		_over = _held.is_empty()
 
 
 func _follow(ball: Dictionary, offers: Array) -> void:
@@ -104,7 +113,7 @@ func _take(ball: Dictionary, offers: Array) -> void:
 func _cost(ball: Dictionary, offer: Dictionary) -> float:
 	if _gone.has(offer.key) or not is_finite(offer.road) or not is_finite(offer.left):
 		return INF
-	if offer.left > ball.left - _row.ahead_m or offer.road >= ball.left or offer.warden_m < _row.warden_leave_m:
+	if offer.left > ball.left - _row.ahead_m or offer.road >= ball.left or offer.warden_m < _row.warden_clear_m:
 		return INF
 	if offer.road + offer.left - ball.left > _row.aside_m:
 		return INF
