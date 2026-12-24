@@ -3,6 +3,7 @@ extends SceneTree
 # A beaten heavy machine stays where it fell, harmless, and never costs the
 # ball any speed. A light one leaves parts that roll on, within a fixed number.
 # PLANT --plant-afloat -> [ballast_heavy lies on the ground]
+# PLANT --plant-hover -> [a piece that is cleared away stays on the ground]
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
@@ -115,6 +116,7 @@ func _run() -> void:
 	await _signs_off_last()
 	await _never_too_many()
 	await _light_parts()
+	await _cleared_on_the_ground()
 	await _shed_while_alive()
 	await _crew_machines()
 	await _crew_machine_ends()
@@ -566,6 +568,41 @@ func _never_too_many() -> void:
 	await _frames(1.0)
 	t.check("only so many stand about", OffShift.standing(self).size() == OffShift.STANDING, str(OffShift.standing(self).size()))
 	OffShift.clear(self)
+
+
+# While it is swept up a piece gets smaller. Its foot stays down.
+func _cleared_on_the_ground() -> void:
+	var enemy = game.combat.spawn_enemy("lobber", game.ctx.terrain.drop_point(ball.x + 10.0, ball.z, 1.5))
+	await _frames(0.1)
+	enemy.take_damage(99999.0)
+	var most := 0.0
+	var seen := 0
+	var whole := {}
+	for i in ceili(5.0 * Engine.physics_ticks_per_second):
+		await physics_frame
+		for node in game.find_children("DeathScatter*", "Node3D", true, false) + game.find_children("LooseParts*", "Node3D", true, false):
+			for piece in node.get_children():
+				if not piece is Node3D or not piece.is_visible_in_tree():
+					continue
+				var id: int = piece.get_instance_id()
+				var size: float = piece.basis.get_scale().x
+				whole[id] = maxf(whole.get(id, 0.0), size)
+				if size > whole[id] * 0.7 or size < whole[id] * 0.1:
+					continue
+				var box := AABB()
+				for view in piece.find_children("*", "MeshInstance3D", true, false) + ([piece] if piece is MeshInstance3D else []):
+					if view.mesh != null:
+						var own: AABB = view.global_transform * view.get_aabb()
+						box = own if not box.has_surface() else box.merge(own)
+				var foot := box.position.y
+				if T.plant_active("--plant-hover"):
+					foot += box.size.y * 0.5 * (whole[id] / size - 1.0)
+				var middle := box.get_center()
+				most = maxf(most, foot - game.ctx.terrain.height(middle.x, middle.z))
+				seen += 1
+	print("cleared away: %d looks, at most %.2f m over the ground" % [seen, most])
+	t.check("pieces were seen getting smaller", seen > 10, str(seen))
+	t.check("a piece that is cleared away stays on the ground", most < 0.25, "%.2f m" % most)
 
 
 func _light_parts() -> void:

@@ -896,7 +896,12 @@ func _physics_process(delta: float) -> void:
 		var mi: MeshInstance3D = piece.node
 		if piece.landed:
 			if size < 1.0:
+				# It shrinks down to the ground it lies on, not round its middle in the air.
+				if not piece.has("lies"):
+					piece.lies = mi.position.y
+					piece.low = maxf(0.0, -(Transform3D(piece.turn, Vector3.ZERO) * (piece.aabb as AABB)).position.y)
 				mi.basis = (piece.turn as Basis) * size
+				mi.position.y = float(piece.lies) - float(piece.low) * (1.0 - size)
 			continue
 		if piece.has("roll") and piece.bounced:
 			_roll_on(piece, world, delta, size)
