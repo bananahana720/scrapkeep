@@ -200,6 +200,12 @@ static func own(paint: Material, more := 0.0, stays := false) -> void:
 	_thin(paint, whole)
 
 
+# Where this paint thins right now. One that nothing loose wears thins where a machine does.
+static func fade_of(paint: Material) -> Vector2:
+	var row: Array = _thins.get(paint.get_instance_id(), [])
+	return LENS_FADE if row.is_empty() else Vector2(maxf(row[2] - BAND_M, 0.0), row[2])
+
+
 static func _thin(paint: Material, whole: float) -> void:
 	var gone := maxf(whole - BAND_M, 0.0)
 	if paint is BaseMaterial3D:
