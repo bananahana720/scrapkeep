@@ -1324,6 +1324,10 @@ func judge_hit(hit_kind: String, punch: float, smash: bool, tier: int, part := "
 		result["gain"] = GUARD_RACK_POSTURE if not staggered() and Engine.get_physics_frames() != _posture.shatter_frame else 0.0
 		result["glance"] = false
 		result["full"] = true
+	# Shut, a blow has no number, no light and no kick: it cost him nothing.
+	var is_shut = spec.get("is_shut")
+	if is_shut is Callable and is_shut.is_valid() and is_shut.call():
+		result.merge({"gain": 0.0, "full": false, "absorbed": true, "futile": true}, true)
 	if _machine_runs() and mount_driver.has_method("machine_judge"):
 		return mount_driver.machine_judge(result, hit_kind)
 	return result

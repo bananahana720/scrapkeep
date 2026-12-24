@@ -203,7 +203,7 @@ func _fall(plant: bool) -> void:
 	t.check("cruise carries a ball beyond the mark", 14.0 * Rig.WARN > Rig.DANGER + 1.0)
 
 
-# The plate stands 1.4 m over the floor and its torn lid 8 m, both between a low lens and the ball.
+# The plate stands 1.4 m over the floor, between a low lens and the ball.
 func _lens() -> void:
 	for plate in fight.rig.deck.find_children("KnockPlate", "MeshInstance3D", true, false):
 		t.check("the plate is on the see-through list", plate.is_in_group(HordeCover.HULL_GROUP))
@@ -267,18 +267,16 @@ func _rack() -> Array:
 	return get_nodes_in_group("enemy").filter(func(foe): return foe.kind == "swarm_remnant" and not foe.is_dead())
 
 
-# After the last break the torn lid falls shut, and a new fight's plate stands again.
+# The torn lid lies flat from the moment it is there: standing up it read as a way up and hid the ball.
 func _folds() -> void:
 	var rig: Rig = fight.rig
 	rig.drain(1)
 	var lid: MeshInstance3D = rig.deck.find_children("KnockPlate", "MeshInstance3D", true, false)[2]
-	var tall := (lid.global_transform * lid.get_aabb()).size.y
+	t.check("the torn lid lies flat at the bottom", lid.is_visible_in_tree() and lid.get_aabb().size.y > 6.0 and (lid.global_transform * lid.get_aabb()).size.y < 1.0)
 	rig.drain(0)
 	for tick in Engine.physics_ticks_per_second:
 		await physics_frame
-	t.check("the torn lid is down a second after the win", tall > 6.0 and (lid.global_transform * lid.get_aabb()).size.y < 1.0)
-	rig.drain(1)
-	t.eq("and up again in a new fight", lid.scale.y, 1.0)
+	t.check("and still after the win", (lid.global_transform * lid.get_aabb()).size.y < 1.0)
 
 
 func _still_hit() -> void:
@@ -327,7 +325,7 @@ func _relay() -> void:
 		for tick in Engine.physics_ticks_per_second:
 			await physics_frame
 		t.eq("the light ahead follows the roll", fight.lit, i)
-		t.eq("two different choices", fight.targets(warden).size(), 2)
+		t.eq("two tubes are lit and one is pointed out", fight.targets(warden).size(), 1)
 		t.eq("the high way stays lit", fight.alternate, Fight.LONG)
 		t.eq("two knocks within a second", knocks.size(), 2)
 		var line: Vector3 = fight.mouth(i) - start

@@ -490,7 +490,6 @@ func _process(delta: float) -> void:
 	if dark < 0.0:
 		return
 	dark += delta
-	deck.fold(dark)
 	for seam in seams:
 		_lay(seam, dark < TUBE_OUT_S)
 	lantern.visible = dark < CAGE_OUT_S

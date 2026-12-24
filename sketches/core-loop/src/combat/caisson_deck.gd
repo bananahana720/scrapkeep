@@ -22,9 +22,9 @@ const GALLERY := preload("res://assets/models/world_two/bc_gallery.glb")
 const TRIM_HEIGHT := 0.09
 const PATTERN := [0, 1, 2, 1, 0, 2, 0, 1, 2, 0, 2, 1, 0, 1, 0, 2]
 
-# The torn plate's lid stands 8 m high. Once the fight is won it falls shut, so the gates show.
-const FOLD_S := 0.35
-const FOLDED := 0.06
+# The torn plate's lid stands 8 m high in its model. Curved like that it read as a way up, and it hid the ball from the
+# lens, so it lies flat over the hole.
+const LID_FLAT := 0.06
 
 static var _faded := {}
 
@@ -88,14 +88,10 @@ func set_stage(left: int) -> void:
 	_current = 0 if left >= 4 else (1 if left > 1 else 2)
 	for i in _plates.size():
 		_plates[i].visible = i == _current
-		_plates[i].scale.y = 1.0
+		_plates[i].scale.y = LID_FLAT if i == 2 else 1.0
 	_boards[0].visible = left > 2
 	_boards[1].visible = left <= 2
 
 
 func light(material: Material) -> void:
 	_plates[_current].material_override = material
-
-
-func fold(since: float) -> void:
-	_plates[_current].scale.y = lerpf(1.0, FOLDED, pow(clampf(since / FOLD_S, 0.0, 1.0), 2.0))
