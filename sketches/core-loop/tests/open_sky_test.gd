@@ -77,7 +77,7 @@ func _compare() -> void:
 		for line in String(result["log"]).split("\n"):
 			if line.begins_with("OPEN_SKY "):
 				numbers = JSON.parse_string(line.trim_prefix("OPEN_SKY "))
-			elif "-> FAIL" in line or "SCRIPT ERROR" in line or line.begins_with("SPREAD "):
+			elif "-> FAIL" in line or "SCRIPT ERROR" in line or line.begins_with("SPREAD ") or line.begins_with("LONG_TRAM "):
 				print(line)
 		_t.check("%d Hz child %s" % [RATES[seen.size() % RATES.size()], " ".join(jobs[seen.size()]["args"])], result["code"] == 0 and not result["timed_out"] and not numbers.is_empty(), str(numbers))
 		seen.append(numbers)
