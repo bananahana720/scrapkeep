@@ -34,22 +34,53 @@ var _used := {}
 var _messages := 0
 
 
-# A gate that always says yes: the ceremony's view of the screen with the slot request removed.
+# A gate that always says yes: the ceremony's view of the screen with the slot request removed. What only tells
+# how things stand comes from the real screen, so whoever else asks gets a true answer.
 class YesGate extends Node:
 	var real
-	func ride(_key: String, _on: bool) -> void:
-		pass
+	func ride(key: String, on: bool) -> void:
+		real.ride(key, on)
+	func riding() -> bool:
+		return real.riding()
 	func held_back() -> bool:
 		return false
 	func settling() -> bool:
 		return false
+	func fighting() -> bool:
+		return real.fighting()
 	func settled(hold := ScreenBusy.SETTLE) -> bool:
 		return real.settled(hold)
+	func calm_for(hold: float) -> bool:
+		return real.calm_for(hold)
+	func combat_quiet() -> float:
+		return real.combat_quiet()
+	func signs_wait() -> bool:
+		return real.signs_wait()
+	func trophy_up() -> bool:
+		return real.trophy_up()
+	func holds(key: String) -> bool:
+		return real.holds(key)
+	func card_waiting() -> bool:
+		return real.card_waiting()
+	func waiting() -> Array[String]:
+		return real.waiting()
 	func request(_key: String, _first := false) -> void:
+		pass
+	func ready(_key: String) -> void:
 		pass
 	func may_show(_key: String, _hold := ScreenBusy.SETTLE, _rank := ScreenBusy.Rank.FIND) -> bool:
 		return true
+	func open_to(_key: String, _rank: ScreenBusy.Rank) -> bool:
+		return true
+	func claim(_key: String, _rank: ScreenBusy.Rank) -> bool:
+		return true
+	func claim_note(_key: String) -> bool:
+		return true
+	func take(_key: String, _rank := ScreenBusy.Rank.FIND) -> bool:
+		return true
 	func done(_key: String) -> void:
+		pass
+	func give_back(_key: String) -> void:
 		pass
 	func showing() -> String:
 		return real.showing()
