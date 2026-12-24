@@ -14,7 +14,9 @@ const T := preload("res://tests/support/t.gd")
 # the outer edge of its low parts lands there too, from the front, the side and behind, at 60, 90 and 120 Hz, once and
 # on the part. A bolt past the edge misses. A weak point the bolt would reach behind a part still gets it. Bombs
 # touch the same parts. The deflector's shield is not one of them.
-# Planted faults: --plant-no-parts forgets the parts, --plant-wide-parts makes every part wider than it is drawn.
+# The parts only add: what the round body and the weak points caught before is still a hit, however far the drawn body
+# has turned away from its solid parts.
+# Planted faults: --plant-small-body shrinks the round body, --plant-no-parts forgets the parts, --plant-wide-parts makes every part wider than it is drawn.
 
 const RATES := [60, 90, 120]
 const HIGH := 400.0
@@ -24,6 +26,8 @@ const AWAY := 9.0
 const THIN := {"speed": 190.0, "radius": 0.25}
 const FAT := {"speed": 110.0, "radius": 0.55}
 const SIDES := {"front": Vector3.BACK, "behind": Vector3.FORWARD, "side": Vector3.RIGHT}
+
+const TURNED := ["plated_brute", "ballast_heavy", "prop_crew", "drill_crew"]
 
 var _game
 var _t: T
@@ -62,6 +66,9 @@ func _run() -> void:
 			await _edges(kind, _game.ctx.spawner.spawn_enemy(kind, Vector3.UP * HIGH))
 	await _grown_in_the_list()
 	await _weak_point_first()
+	for kind: String in TURNED:
+		for degrees: int in [0, 110, 180]:
+			await _nothing_lost(kind, degrees)
 	await _bomb_on_a_post()
 	var dish = _game.ctx.spawner.spawn_enemy("deflector", Vector3.UP * HIGH)
 	_t.check("the deflector's shield is no low part", dish.part_boxes.is_empty() and dish.body_reach == 0.0, "")
@@ -196,6 +203,41 @@ func _weak_point_first() -> void:
 					kept = kept and after == ["cable"]
 	_t.check("a bolt that reaches the linker's cable through a low part still cuts it", through > 0 and kept, "%d lines through a part" % through)
 	linker.free()
+
+
+# A walking crew turns only its drawn body to the ball. Shots from eight sides over the whole round body and past it.
+func _nothing_lost(kind: String, degrees: int) -> void:
+	var machine = _game.ctx.spawner.muster(PackMuster.recruit(kind), Vector3.UP * HIGH)
+	await _stand(machine)
+	machine.reaction_pivot.rotation.y = deg_to_rad(degrees)
+	var space: PhysicsDirectSpaceState3D = machine.get_world_3d().direct_space_state
+	var middle: Vector3 = machine.global_position
+	var radius: float = machine.radius
+	var inner := maxf(0.0, machine.half_height - radius)
+	var weak: Array = machine.weak_points()
+	if T.plant_active("--plant-small-body"):
+		machine.radius *= 0.6
+	var before := 0
+	var lost := 0
+	var added := 0
+	for side in 8:
+		var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * side / 8.0)
+		var across := way.cross(Vector3.UP)
+		for gun: Dictionary in [THIN, FAT]:
+			var reach: float = radius + float(gun["radius"])
+			for step in 11:
+				for level: float in [-0.7, 0.0, 0.7]:
+					var from: Vector3 = middle - way * AWAY + across * reach * (step - 5) * 0.28 + Vector3.UP * machine.half_height * level
+					var to: Vector3 = from + way * AWAY * 2.0
+					var near := Geometry3D.get_closest_points_between_segments(from, to, middle - Vector3.UP * inner, middle + Vector3.UP * inner)
+					var old: bool = near[0].distance_to(near[1]) <= reach - 0.001 or weak.any(func(w): return Geometry3D.get_closest_point_to_segment(w["at"], from, to).distance_to(w["at"]) <= float(w["radius"]) + float(gun["radius"]) - 0.001)
+					for rate: int in RATES:
+						var hit := not _shoot(from, way, gun, rate, space).is_empty()
+						before += 1 if old else 0
+						lost += 1 if old and not hit else 0
+						added += 1 if hit and not old else 0
+	_t.check("%s with its drawn body turned %d degrees: no shot that hit before misses now" % [kind, degrees], before > 0 and lost == 0, "%d hit before, %d of them lost, %d added" % [before, lost, added])
+	machine.free()
 
 
 var _kept: Array[AABB] = []
