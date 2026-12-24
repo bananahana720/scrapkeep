@@ -712,7 +712,7 @@ func _park_weight(state: Dictionary) -> float:
 
 
 static func _park_ground(row: Dictionary) -> bool:
-	return row.kind in ParkSchema.GROUND_KINDS or row.family in ParkSchema.ARRIVAL_FAMILIES or str(row.effect.get("swap", "")) != ""
+	return String(row.kind) in ParkSchema.GROUND_KINDS or String(row.family) in ParkSchema.ARRIVAL_FAMILIES or str(row.effect.get("swap", "")) != ""
 
 
 # An all-stage sky sets the background. Only passing fronts compete for the weather slot.

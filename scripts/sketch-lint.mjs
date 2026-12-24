@@ -23,6 +23,7 @@ import { WORD_RULES, lintWords } from "./sketch-lint-words.mjs";
 import { lintNames, sketchSources } from "./source-names.mjs";
 import { lintShaderText } from "./shader-text.mjs";
 import { lintSignalRed } from "./signal-red.mjs";
+import { lintThreadForms } from "./thread-forms.mjs";
 import { lintOldLook } from "./old-look.mjs";
 import { namedParkBranches } from "./park-names.mjs";
 import { PARK_FOLDER, lintPropSizes } from "./prop-sizes.mjs";
@@ -1376,6 +1377,7 @@ export const L14_STATIC_VAR_BASELINE = new Set([
   "src/world/park/park_recipes.gd:_ends",
   "src/world/park/park_recipes.gd:_origins_lock",
   "src/world/park/park_recipes.gd:_tiles",
+  "src/world/park/park_schema.gd:_checking",
   "src/world/park/park_schema.gd:_registry_ids",
   "src/world/park/park_schema.gd:_registry_lock",
   "src/world/park/park_schema.gd:_registry_read",
@@ -2824,6 +2826,7 @@ export function lintSketch(sketch) {
       ...lintShaderText(godotFiles, read),
       ...lintSignalRed(godotFiles, read),
       ...lintOldLook(godotFiles, read),
+      ...lintThreadForms(godotFiles, read),
       ...lintPropSizes(parkFiles(directory), read, REAL_SIZES, SIZE_OFFENDERS),
       ...lintKeyDefaults(read(BINDINGS), KEY_DEFAULTS),
     ])

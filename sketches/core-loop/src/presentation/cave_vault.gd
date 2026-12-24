@@ -199,7 +199,7 @@ func ceiling(x: float, z: float) -> float:
 	var open := smoothstep(2.0, 48.0, wall)
 	air = lerpf(FOOT_AIR_M, air, sqrt(open))
 	var climb := 0.0
-	for place: Dictionary in _row.get("climbs", []) + _row.get("tubes", []):
+	for place: Dictionary in (_row.get("climbs", []) as Array) + (_row.get("tubes", []) as Array):
 		var box: Rect2 = place["box"]
 		var off := Vector2(x, z).distance_to(Vector2(x, z).clamp(box.position, box.end))
 		var share := 1.0 - smoothstep(0.0, CLIMB_EDGE_M, off)
@@ -292,7 +292,7 @@ func _measure() -> void:
 		_wall[i] = 0.0 if rock[i] == 1 else 1e6
 		_out[i] = 1e6 if rock[i] == 1 else 0.0
 	for row: Dictionary in _rows:
-		if not row["element"] in ROADS:
+		if not String(row["element"]) in ROADS:
 			continue
 		var way := Vector2.DOWN.rotated(-deg_to_rad(float(row["yaw_deg"])))
 		var half := float(row["size"][0]) * 0.5
@@ -348,7 +348,7 @@ func _smooth(field: PackedFloat32Array, wide: int, deep: int) -> void:
 			var from := field.duplicate()
 			var steps := wide if along == 1 else deep
 			for k in field.size():
-				var here := k % wide if along == 1 else k / wide
+				var here := posmod(k, wide) if along == 1 else floori(float(k) / wide)
 				var got := INF if lowest else 0.0
 				for n in range(-SMOOTH_CELLS, SMOOTH_CELLS + 1):
 					var value := from[k + (clampi(here + n, 0, steps - 1) - here) * along]
@@ -379,12 +379,12 @@ func _sheet(land: bool) -> void:
 				kind[k] = 2
 				continue
 			for hole: Dictionary in _holes:
-				var off: Vector2 = at - hole["at"]
+				var off: Vector2 = at - (hole["at"] as Vector2)
 				if off.length() < float(hole["r"]) * 1.4:
 					var reach := rim(hole, off.angle())
 					if off.length() < reach:
 						kind[k] = 1
-						at = hole["at"] + (off.normalized() if off.length() > 0.01 else Vector2.RIGHT) * reach
+						at = (hole["at"] as Vector2) + (off.normalized() if off.length() > 0.01 else Vector2.RIGHT) * reach
 			points[k] = Vector3(at.x, _land(at.x, at.y) if land else ceiling(at.x, at.y), at.y)
 	if not land:
 		_smooth(heights, wide, deep)
@@ -466,7 +466,7 @@ func _throat(index: int, points: PackedVector3Array, kind: PackedByteArray, wide
 	var hole: Dictionary = _holes[index]
 	var middle := Vector2i(((hole["at"] as Vector2) - (_row["box"] as Rect2).position) / CELL_M)
 	var reach := int(float(hole["r"]) * 1.4 / CELL_M) + 2
-	var last := Vector2i(wide, points.size() / wide) - Vector2i(2, 2)
+	var last := Vector2i(wide, floori(float(points.size()) / wide)) - Vector2i(2, 2)
 	var lines := {}
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
@@ -481,7 +481,7 @@ func _throat(index: int, points: PackedVector3Array, kind: PackedByteArray, wide
 				var a: Vector3 = points[side[0]]
 				var b: Vector3 = points[side[1]]
 				# The wall looks at the open cell, also where the ragged edge doubles back on itself.
-				if _drawn(kind, wide, i, j) == (side[1] == k + 1):
+				if _drawn(kind, wide, i, j) == (int(side[1]) == k + 1):
 					var swap := a
 					a = b
 					b = swap
@@ -491,8 +491,8 @@ func _throat(index: int, points: PackedVector3Array, kind: PackedByteArray, wide
 				var left: PackedVector3Array = lines[a]
 				var right: PackedVector3Array = lines[b]
 				for n in left.size() - 1:
-					for tri: Array in [[left[n], right[n + 1], right[n]], [left[n], left[n + 1], right[n + 1]]]:
-						var face: Vector3 = (tri[2] - tri[0]).cross(tri[1] - tri[0]).normalized()
+					for tri: PackedVector3Array in [PackedVector3Array([left[n], right[n + 1], right[n]]), PackedVector3Array([left[n], left[n + 1], right[n + 1]])]:
+						var face := (tri[2] - tri[0]).cross(tri[1] - tri[0]).normalized()
 						for p: Vector3 in tri:
 							verts.append(p)
 							norms.append(face)
@@ -505,13 +505,13 @@ func _throat(index: int, points: PackedVector3Array, kind: PackedByteArray, wide
 
 # From a point on the roof's edge up to the land.
 func _throat_line(hole: Dictionary, foot: Vector3) -> PackedVector3Array:
-	var off: Vector2 = Vector2(foot.x, foot.z) - hole["at"]
+	var off: Vector2 = Vector2(foot.x, foot.z) - (hole["at"] as Vector2)
 	var high := _land(foot.x, foot.z) + 0.4
 	var line := PackedVector3Array([foot])
 	for step: Vector2 in THROAT:
 		var y := minf(foot.y + step.y, high - 1.0)
 		var broken := _small.get_noise_3d(foot.x * 2.0, y * 2.0, foot.z * 2.0) * 1.4
-		var at: Vector2 = hole["at"] + off * step.x + off.normalized() * broken
+		var at: Vector2 = (hole["at"] as Vector2) + off * step.x + off.normalized() * broken
 		y = maxf(y, ceiling(at.x, at.y) + THROAT_CLEAR_M)
 		if line.size() == 1:
 			# On its first step the wall climbs over the roof next to it, also where the roof climbs faster than it runs.
@@ -519,7 +519,7 @@ func _throat_line(hole: Dictionary, foot: Vector3) -> PackedVector3Array:
 				var between := Vector2(foot.x, foot.z).lerp(at, share)
 				y = maxf(y, foot.y + (ceiling(between.x, between.y) - foot.y) / share + THROAT_CLEAR_M)
 		line.append(Vector3(at.x, y, at.y))
-	var top: Vector2 = hole["at"] + off * THROAT_TOP
+	var top: Vector2 = (hole["at"] as Vector2) + off * THROAT_TOP
 	line.append(Vector3(top.x, maxf(high, line[-1].y + 1.0), top.y))
 	return line
 
@@ -533,8 +533,8 @@ func _shaft(at: Vector2, radius: float, alpha: float) -> void:
 	for i in SHAFT_SIDES:
 		var here := Vector2.from_angle(TAU * i / SHAFT_SIDES) * wide
 		var next := Vector2.from_angle(TAU * (i + 1) / SHAFT_SIDES) * wide
-		var high := [Vector3(here.x, 0.0, here.y), Vector3(next.x, 0.0, next.y)]
-		var low := [high[0] + Vector3.DOWN, high[1] + Vector3.DOWN]
+		var high: Array[Vector3] = [Vector3(here.x, 0.0, here.y), Vector3(next.x, 0.0, next.y)]
+		var low: Array[Vector3] = [high[0] + Vector3.DOWN, high[1] + Vector3.DOWN]
 		for p: Vector3 in [high[0], low[1], high[1], high[0], low[0], low[1], Vector3.ZERO, high[0], high[1], Vector3.DOWN, low[1], low[0]]:
 			verts.append(p)
 	var arrays := []

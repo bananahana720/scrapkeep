@@ -327,7 +327,7 @@ static func over_pilot(apart: float, pilot_px: float) -> float:
 
 
 func cover(centre: Vector2) -> float:
-	if camera == null or not player.has_method("shown_position"):
+	if not is_instance_valid(camera) or not player.has_method("shown_position"):
 		return 0.0
 	var at: Vector3 = player.shown_position()
 	if camera.is_position_behind(at):
