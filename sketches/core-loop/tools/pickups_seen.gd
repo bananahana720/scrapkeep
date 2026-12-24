@@ -26,6 +26,7 @@ var _plant := false
 var _spot := Vector3.ZERO
 var _seen := 0
 var _rows := 0
+var _no_far := 0
 
 
 func _initialize() -> void:
@@ -256,8 +257,11 @@ func _run() -> void:
 		return
 	var field = game.ctx.build.scrap
 	var shapes := Field.PICKUP_VARIANTS.size()
+	# Each on a place of its own: trying shapes at one place would take away the ones laid before.
 	for want in shapes * 2 + 1:
-		_lay_in(field, want, _spot + Vector3(0.0, 0.0, -FAR_M))
+		if _lay_in(field, want, _spot + Vector3(want * 3.0, 0.0, -FAR_M)) == Vector3.INF:
+			_no_far += 1
+			print("SEEN batch %d FAIL no stand-in could be laid far off" % want)
 	field.keep_clear(Vector2(_spot.x, _spot.z), 8.0)
 	field.flush_multimeshes()
 	if _plant:
@@ -303,7 +307,7 @@ func _run() -> void:
 	if boss_rows > 0:
 		await _weigh_boss_reward()
 	var all := Catalogue.kinds().size()
-	var good := _seen == _rows and _rows == all
+	var good := _seen == _rows and _rows == all and _no_far == 0
 	print("PICKUPS SEEN: %s, %d of %d kinds seen (%d weighed)" % ["PASS" if good else "FAIL", _seen, all, _rows])
 	quit(0 if good else 1)
 
