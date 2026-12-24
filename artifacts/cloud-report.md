@@ -3,9 +3,9 @@ import not clean
 # Test run: Earth parks
 
 Commit c4dd3c87, comparison commit accca08c. Three tests at a time, 25 minute limit each. No game code or test changed.
-Run so far: 42 of 43. Green 38, red 3, no test file 1.
+Run so far: 43 of 43. Green 39, red 3, no test file 1.
 
-The native horde_stepper library did not load in at least one test; the slower script path ran there: pit_fight, pit_reads, warden_iron, warden_bodies, waking_contacts, waking_win, machine_cliff, caisson_fight, pit_ramp, pit_lens, pit_blast, pit_crowd, pit_props, pit_shaft, waking_low_planks, waking_climb_rises, waking_quiet_places, waking_off_climb, waking_attacks, waking_floors, waking_foot, waking_return, waking_way_out, waking_rim, caisson_ride, caisson_reach, warden_guard_goes, warden_peace_kinds, warden_solid, warden_posture, warden_family, enemy_swarm, tube_pace, one_card, sink_roof, sink_smash, park_park_sinkhole, sound_twins, table_invariants, content_registry_reach, unit_suite.
+The native horde_stepper library did not load in at least one test; the slower script path ran there: pit_fight, pit_reads, warden_iron, warden_bodies, waking_contacts, waking_win, machine_cliff, caisson_fight, pit_ramp, pit_lens, pit_blast, pit_crowd, pit_props, pit_shaft, waking_low_planks, waking_climb_rises, waking_quiet_places, waking_off_climb, waking_attacks, waking_floors, waking_foot, waking_return, waking_way_out, waking_rim, caisson_ride, caisson_reach, warden_guard_goes, warden_peace_kinds, warden_solid, warden_posture, warden_family, enemy_swarm, tube_pace, one_card, sink_roof, sink_smash, park_park_pit, park_park_sinkhole, sound_twins, table_invariants, content_registry_reach, unit_suite.
 
 - pit_fight: green, 477 s
 - pit_reads: green, 225 s
@@ -56,6 +56,7 @@ The native horde_stepper library did not load in at least one test; the slower s
 - one_card: green, 133 s
 - sink_roof: green, 122 s
 - sink_smash: green, 51 s
+- park_park_pit: green, 172 s
 - park_park_sinkhole: green, 8 s
 - sound_twins: green, 14 s
 - table_invariants: green, 12 s
@@ -71,5 +72,3 @@ The native horde_stepper library did not load in at least one test; the slower s
   unit_suite_test: FAIL (5 of 1171 checks)
   ```
   comparison: not run yet
-
-Still to run: park_park_pit
