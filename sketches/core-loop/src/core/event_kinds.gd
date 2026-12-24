@@ -161,6 +161,11 @@ const ROWS := {
 	"hung_machine_passed": {"group": "event", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 }
 
+# Silent on purpose: each of these makes its own sound or takes sound away.
+const SILENT := {
+	"boss_spoke": "the caller's bubble speaks the line in its own voice (moss_bubble.gd)",
+	"quiet_scene": "it takes music and room tone away for a scene (audio.gd set_stillness)",
+}
 const GRAMMAR_SIGNALS := ["prompt_shown", "escape_window", "slot_selected", "slot_cast", "line_skill_expired",
 	"special_broken", "radio_take_found", "relay_stake_paid", "maker_set_completed", "overflow_cashed", "trade_taken", "moment_seen",
 	"hunt_opened", "hunt_locked", "hung_machine_passed"]
