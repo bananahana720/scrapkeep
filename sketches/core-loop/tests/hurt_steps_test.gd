@@ -40,6 +40,7 @@ func _process(_delta: float) -> bool:
 	_in_a_row()
 	_room()
 	_music()
+	_heard_as_written()
 	_real_blows()
 	_shapes()
 	_game.free()
@@ -177,6 +178,14 @@ func _kick_after(blow: Callable) -> float:
 	_audio.music_dsp.step_moments(10.0)
 	blow.call()
 	return _audio.music_dsp.snapshot()["kick_db"]
+
+
+# A sound with a place in the world is never louder than its player's `max_db`, whatever its row says.
+func _heard_as_written() -> void:
+	var player := AudioStreamPlayer3D.new()
+	for id: String in STEPS:
+		_t.check("%s is as loud as its row says" % id, SfxBank.trim_db(id) <= player.max_db, "%.1f dB, at most %.1f" % [SfxBank.trim_db(id), player.max_db])
+	player.free()
 
 
 func _music() -> void:

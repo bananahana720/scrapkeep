@@ -215,7 +215,7 @@ func _stagger() -> void:
 	_t.eq("the chord does not repeat while it stands open", _entries(String(EventKinds.state_row("open")["sound"])).size(), 1)
 
 
-# A fast ram into the open core shatters the chunk: the ram is the low hit, and its row's sound answers it once (MixRows.HARD_BLOW).
+# A fast ram into the open core shatters the chunk: its low hit starts with the ram's thud, and its row's sound answers once (MixRows.HARD_BLOW).
 func _shatter() -> void:
 	_audio.cue_log.clear()
 	_audio._last_start.clear()
@@ -228,10 +228,14 @@ func _shatter() -> void:
 	await _seconds(0.2)
 	var row := String(EventKinds.state_row("chunk_shatter")["sound"])
 	_t.eq("a shatter plays its row's sound once", _entries(row).size(), 1)
-	_t.eq("with no second low hit under the ram's own", [_entries("chunk_low").size(), _entries("chunk_low", "said").size()], [0, 1])
+	var thud := _entries("ball_blow")
+	var low := _entries("chunk_low").filter(func(entry): return entry[0] == "posture_changed")
+	_t.eq("with one thud of the ram and one low hit", [thud.size(), low.size()], [1, 1])
+	var apart := absf(float(low[0][3]) - float(thud[0][3])) / Harmony.RATE if not low.is_empty() and not thud.is_empty() else INF
+	_t.check("the two start together and are one blow", apart <= 0.015, "%.1f ms apart" % (apart * 1000.0))
 	_t.check("the low hit is baked in the bank", SfxBank.has_recipe("chunk_low"))
 	await _seconds(0.3)
-	_t.eq("nothing repeats", _entries(row).size() + _entries("chunk_low").size(), 1)
+	_t.eq("nothing repeats", _entries(row).size() + _entries("chunk_low").size(), 2)
 
 
 # Another enemy's charge cue survives a Warden stagger: only a charge the Warden owns is cut.

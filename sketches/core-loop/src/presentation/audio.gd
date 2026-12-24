@@ -2923,7 +2923,7 @@ func _duck(amount: float, hold_seconds: float) -> void:
 		ace.duck(amount, hold_seconds)
 
 
-# By voice: [sound, level, when it began, whether it is the body of a hard blow].
+# By voice: [sound, level, when it began, whether it is the body of a hard blow or its answer].
 var _voice_db := {}
 var _roomed := {}
 var _room_for := ""
@@ -2971,7 +2971,7 @@ func _make_room(kind: String, sound: String) -> void:
 
 
 func _duck_voices_for_room(kind: String) -> void:
-	var blow_keeps: bool = MixRows.MAKE_ROOM[_room_for].get("blow_keeps", false)
+	var blow_keeps := _room_keeps_blow()
 	for id in _voice_db:
 		var vrow: Array = _voice_db[id]
 		var room := 0.0 if blow_keeps and vrow[3] else _room_offset(vrow[0])
@@ -3126,7 +3126,12 @@ func blow_hush_db() -> float:
 
 # How far a sound that starts now is turned down for the room another one holds.
 func start_room_of(kind: String, sound: String) -> float:
-	return 0.0 if _of_hard_blow(kind, sound) else _room_offset(sound, false)
+	return 0.0 if _of_hard_blow(kind, sound) or _blow_answering and _room_keeps_blow() else _room_offset(sound, false)
+
+
+# Whether the room that is held now leaves a hard blow of the ball and its answer whole.
+func _room_keeps_blow() -> bool:
+	return MixRows.MAKE_ROOM.get(_room_for, {}).get("blow_keeps", false)
 
 
 # Whether a sound that starts now is the body of a hard blow of the ball. The last blow of a Warden's fight is one at any
@@ -3715,7 +3720,7 @@ func _start(kind: String, sound: String, stream: AudioStream, volume: float, pit
 		live.append(id)
 		_sfx_budget.record(cls, id)
 		if not ui:
-			_voice_db[id] = [sound, volume, engine.clock, _of_hard_blow(kind, sound)]
+			_voice_db[id] = [sound, volume, engine.clock, _blow_answering or _of_hard_blow(kind, sound)]
 			if room != 0.0:
 				_roomed[id] = volume
 				_log_gain(kind, sound, "duck", engine.clock, room)

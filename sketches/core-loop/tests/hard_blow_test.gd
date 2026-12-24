@@ -85,6 +85,9 @@ func _process(_delta: float) -> bool:
 	_blow_at = _audio.engine.clock
 	_game.ctx.events.beacon_unsealed.emit(0)
 	_game.ctx.events.heft_class_changed.emit(2, 1.0)
+	# The reward is placed before the next frame. Without playback the music is made in pieces and falls behind the game's
+	# clock in a long frame, so a place worked out after one could not be compared with the blow's.
+	_audio.advance_music(0)
 	return false
 
 
@@ -155,12 +158,38 @@ func _hurt() -> void:
 	_audio.play("slammed", 0.0, 1.0, "SFX", "smash_crack")
 	_is_hurt(0.1)
 	_t.eq("a hurt that begins after a hard blow leaves it whole and turns the rest down", _turned_down(["ball_blow", "womp", "smash_crack"]), {"smash_crack": step})
+	_answer_after_a_hurt(step)
 	_is_hurt()
 	_hit(HARD - 1.0, 0.0, 0.2)
 	_t.eq("a softer hit steps back too", _turned_down(["ball_blow"]), {"ball_blow": step})
 	_audio.reset_room_for_tests()
 	_audio.set_voices_for_tests(null)
 	player.free()
+
+
+# What breaks under the ball's own blow belongs to the blow.
+func _answer_after_a_hurt(step: float) -> void:
+	var broken := func(sound: String): _audio.play("enemy_killed", 0.0, 1.0, "SFX", sound)
+	_is_hurt()
+	_hit(HARD, 0.0, 0.2)
+	broken.call("kill_crack")
+	_audio.play("slammed", 0.0, 1.0, "SFX", "smash_crack")
+	_audio.clock += float(MixRows.HARD_BLOW["answer_s"])
+	_audio.tend_blow()
+	_t.check("the crack that answers your blow is heard after a hurt", _audio.cue_log.any(func(c): return c[1] == "kill_crack" and c[2] == "now"))
+	_t.eq("it keeps its level, and another effect at the same time steps back", _turned_down(["kill_crack", "smash_crack"]), {"smash_crack": step})
+	_is_hurt()
+	_hit(HARD - 1.0, 0.0, 0.2)
+	broken.call("kill_crack")
+	_t.eq("a crack that answers no hard blow steps back", _turned_down(["kill_crack"]), {"kill_crack": step})
+	_audio.reset_room_for_tests()
+	_audio.play("threat_instant", 0.0, 1.0, "SFX", "threat_whistle")
+	_hit(HARD, 0.0, 0.3)
+	broken.call("kill_crack")
+	_audio.clock += float(MixRows.HARD_BLOW["answer_s"])
+	_audio.tend_blow()
+	_t.eq("under a warning the answer still gives way", _turned_down(["kill_crack"]), {"kill_crack": float(MixRows.MAKE_ROOM["threat_whistle"]["db"])})
+	_audio.reset_room_for_tests()
 
 
 func _is_hurt(after_s := 10.0) -> void:
@@ -221,7 +250,7 @@ func _order() -> void:
 	_t.eq("no warning is among what waits or is left out", MixRows.HARD_BLOW["answers"].filter(func(id): return id in _audio.DANGER_SOUNDS), [])
 	_audio.reset_room_for_tests()
 	_hit(HARD)
-	_t.eq("a hard blow stands alone", _break_all(), [])
+	_t.eq("a hard blow that breaks a guard has its low hit with it, and nothing else", _break_all(), ["chunk_low"])
 	_audio.play("threat_instant", 0.0, 1.0, "SFX", "threat_whistle")
 	_t.eq("a warning in that moment is heard at once", _heard(), ["threat_whistle"])
 	_audio.reset_room_for_tests()
@@ -267,7 +296,21 @@ func _notes() -> void:
 	events.enemy_struck.emit(_enemy, "ram", HARD)
 	_enemy.chunks -= 1
 	events.posture_changed.emit(_enemy, 0.0, false)
+	var broke := _low_end()
 	_t.eq("a hard blow that breaks it takes their place", _notes_in(_heard() + _after(1.0)), 0)
+	_t.eq("a hard blow that breaks a piece of the guard is one thud and one low hit, at the same moment", broke, [["ball_blow", 0], ["chunk_low", 0]])
+	_audio.clock += 10.0
+	_audio.clear_sound_gap()
+	_audio.cue_log.clear()
+	events.enemy_struck.emit(_enemy, "ram", HARD)
+	events.posture_changed.emit(_enemy, 50.0, false)
+	_t.eq("one that breaks none is the thud alone", _low_end(), [["ball_blow", 0]])
+
+
+# The thud of the last blow and the low hits of the guard it broke, each with its samples after the first of them.
+func _low_end() -> Array:
+	var low: Array = _audio.cue_log.filter(func(c): return c[2] == "now" and (c[1] == "ball_blow" or [c[0], c[1]] == ["posture_changed", "chunk_low"]))
+	return low.map(func(c): return [c[1], int(c[3]) - int(low[0][3])])
 
 
 # The reward of the last blow falls on the first beat of the music after its time.
@@ -297,7 +340,8 @@ func _reward_place() -> void:
 func _reward() -> void:
 	var rewards: Array = _audio.cue_log.filter(func(c): return c[1] in ["stinger_unseal", "beacon_open_chime", "class_up"] and c[2] in ["now", "beat"])
 	_t.eq("a broken Warden has one reward sound, and a new weight class waits", rewards.map(func(c): return c[1]), ["stinger_unseal"])
-	_t.check("not before its time", rewards.size() == 1 and rewards[0][3] - _blow_at >= float(MixRows.HARD_BLOW["reward"]["from_s"]) * Harmony.RATE)
+	var after := float(rewards[0][3] - _blow_at) / Harmony.RATE if rewards.size() == 1 else -1.0
+	_t.check("not before its time", after >= float(MixRows.HARD_BLOW["reward"]["from_s"]), "%.3f s after the blow" % after)
 	_t.eq("the weight class is heard once the reward had its time", _classes(2.0), 1)
 	_t.eq("and only once", _classes(2.0), 1)
 
