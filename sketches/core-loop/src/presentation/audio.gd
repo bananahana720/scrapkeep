@@ -3129,8 +3129,11 @@ func start_room_of(kind: String, sound: String) -> float:
 	return 0.0 if _of_hard_blow(kind, sound) else _room_offset(sound, false)
 
 
-# Whether a sound that starts now is the body of a hard blow of the ball.
+# Whether a sound that starts now is the body of a hard blow of the ball. The last blow of a Warden's fight is one at any
+# force, also when the fight is already over.
 func _of_hard_blow(kind: String, sound: String) -> bool:
+	if sound == MixRows.LAST_BLOW["sound"]:
+		return true
 	return kind == "enemy_struck" and sound in MixRows.HARD_BLOW["keeps_level"] and clock - _hard_blow_at <= MixRows.HARD_BLOW_S and _in_fight()
 
 

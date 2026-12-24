@@ -55,6 +55,7 @@ func _run() -> void:
 	_before_the_end()
 	_the_end()
 	_ended_otherwise()
+	_after_a_hurt()
 	await _every_warden()
 	_enemy.free()
 	_game.free()
@@ -118,8 +119,8 @@ func _the_end() -> void:
 		events.beacon_unsealed.emit(0)
 		_t.eq("a last blow of %.0f: once in a fight" % force, _last(), 1)
 		_audio.clock += 1.0
-		_audio.play("enemy_struck", 0.0, 0.5, "SFX", "womp")
-		_t.eq("a last blow of %.0f: later blows have their own body again" % force, _count("womp"), 1)
+		_audio.play("enemy_struck", 0.0, 0.5, "SFX", "chunk_low")
+		_t.eq("a last blow of %.0f: later blows have their own body again" % force, _count("chunk_low"), 1)
 
 
 func _ended_otherwise() -> void:
@@ -133,6 +134,33 @@ func _ended_otherwise() -> void:
 	_audio.clock += 1.0
 	events.beacon_unsealed.emit(0)
 	_t.eq("nor one that ends a second after the ball's blow", _last(), 0)
+
+
+# The headless audio driver starts no effect voices, so a real polyphonic player stands in.
+func _after_a_hurt() -> void:
+	var player := AudioStreamPlayer.new()
+	player.stream = AudioStreamPolyphonic.new()
+	_game.add_child(player)
+	player.play()
+	_audio.set_voices_for_tests(player.get_stream_playback())
+	for row in [["a soft last blow", HARD * 0.9, 0.5], ["a last blow told once the fight is over", HARD, 0.0]]:
+		_fight()
+		_audio.play("player_hit", 0.0, 1.0, "SFX", "hurt")
+		_audio.clock += 0.2
+		_hit("ram", row[1])
+		_game.ctx.events.pressure_changed.emit(row[2])
+		_game.ctx.events.beacon_unsealed.emit(0)
+		_audio.play("slammed", 0.0, 1.0, "SFX", "smash_crack")
+		_t.eq("fixture: %s: a fight still on" % row[0], _audio.mix_state() in MixRows.FIGHT_STATES, row[2] > 0.0)
+		_t.eq("%s is heard 0.2 s after a bad hurt" % row[0], _last(), 1)
+		_t.eq("%s keeps its level, and another effect steps back" % row[0], _turned_down([MixRows.LAST_BLOW["sound"], "smash_crack"]), ["smash_crack"])
+	_audio.reset_room_for_tests()
+	_audio.set_voices_for_tests(null)
+	player.free()
+
+
+func _turned_down(sounds: Array) -> Array:
+	return _audio.cue_log.filter(func(c): return c[2] == "duck" and c[1] in sounds).map(func(c): return c[1])
 
 
 # The real way from a stage's Warden to the end of its fight.
