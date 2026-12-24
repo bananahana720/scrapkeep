@@ -113,8 +113,15 @@ func _next_phase() -> void:
 	var said := _needs_of_said(game)
 	game.flow.enter_boss(Vector3.ZERO)
 	var mod = Harness.module(game, WORLD)
-	await _wait(game, 1.0)
-	_t.check("the first phase's words are waiting", director.is_waiting("boss_beat"))
+	# The screen is the arrival's until its card is up: the turn comes while that is being said.
+	var drawer = _drawer_of(game)
+	for tick in int(WAIT_S * Engine.physics_ticks_per_second):
+		if drawer.showing():
+			break
+		game.run.hp = game.run.max_hp
+		await physics_frame
+	_t.check("the first phase's words are waiting behind another line",
+		director.is_waiting("boss_beat") and drawer.showing())
 	mod.jump_to_phase(2)
 	await _wait(game, WAIT_S)
 	_t.check("after the second phase began only its own words come",
@@ -125,6 +132,10 @@ func _next_phase() -> void:
 	_t.check("it does not cross into the next phase", not director.is_waiting("boss_cue"))
 	game.free()
 	await physics_frame
+
+
+func _drawer_of(game) -> Node:
+	return game.find_children("*", "", true, false).filter(func(node): return node.get_script() == MossBubble)[0]
 
 
 # Seconds until a boss's line starts, or -1, the ball hit twice a second all the while so that no
@@ -157,7 +168,7 @@ func _under_blows(game, from: Callable, longest: float, each := Callable()) -> f
 func _never_quiet() -> void:
 	var game = await _at_the_arena()
 	game.flow.enter_boss(Vector3.ZERO)
-	var drawer = game.find_children("*", "", true, false).filter(func(node): return node.get_script() == MossBubble)[0]
+	var drawer = _drawer_of(game)
 	var talking := [false]
 	var talk := func(since: float):
 		if since >= PRESSED_S - 1.0 and not talking[0]:
