@@ -438,7 +438,8 @@ export async function loadCheck(
     const waiting = [...alone.entries()];
     const found = [];
     const startNext = async (_, lane) => {
-      while (waiting.length && (lane === 0 || room())) {
+      while (waiting.length) {
+        if (lane > 0 && !room()) return;
         const [at, rel] = waiting.shift();
         if (performance.now() > until && !changed.includes(rel)) continue;
         found[at] = await run("project", {
