@@ -262,11 +262,7 @@ func _answer_miss(gap: float) -> void:
 	missed.emit(Vector3(at.x, _ball().y, at.z), speed, gap)
 
 
-func grazes(speed: float) -> bool:
-	return speed < GOOD_RAM
-
-
-# Sparks where the ball touched. It costs the machine nothing.
+# A touch too slow to strike: sparks where the ball touched, and nothing off its bar.
 func graze(speed: float) -> void:
 	_nearest = -INF
 	if _pass_quiet > 0.0:
@@ -659,7 +655,8 @@ func _pass_through(on: bool) -> void:
 	if on:
 		target.exceptions.hold(self)
 	else:
-		target.exceptions.release(self)
+		# A rolling ball is never set beside it.
+		target.exceptions.release(self, true)
 
 
 # --- the cast ---

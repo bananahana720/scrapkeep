@@ -3,7 +3,8 @@ extends SceneTree
 
 # The gate crane answers a ball that comes by in three ways, each once, at 60, 90 and 120 Hz: a near miss (its
 # signal `missed`, nothing lost), a graze too slow to be a blow (`grazed`, nothing lost) and a ram (counted and
-# felt). A blow is never held back: one 0.3 s after a graze counts in full.
+# felt). Whatever hurts it is a blow: a graze is only a touch that takes nothing off its bar, open or shut. A blow
+# is never held back: one 0.3 s after a graze counts in full.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -16,7 +17,9 @@ const RUN_UP_M := 12.0
 const PAST_M := 9.0
 const MISS_GAP_M := 0.8
 const MISS_MPS := 15.0
-const GRAZE_MPS := 8.0
+const GRAZE_MPS := 5.0
+# Just over the ball's ram speed, and short of a good ram.
+const RAM_MPS := 8.3
 const HIT_MPS := 20.0
 
 var _game
@@ -53,6 +56,8 @@ func _run() -> void:
 			await physics_frame
 		await _miss(hz)
 		await _graze(hz)
+		await _slow_ram(hz, false)
+		await _slow_ram(hz, true)
 		await _hit(hz)
 		await _graze_then_hit(hz)
 	Engine.physics_ticks_per_second = usual
@@ -80,8 +85,8 @@ func _crane() -> void:
 
 
 # The ball runs past the crane along +Z, `aside` metres beside its middle.
-func _ride(speed: float, aside: float, ticks: int = -1) -> void:
-	var from := _at() + Vector3(aside, 1.05, -RUN_UP_M)
+func _ride(speed: float, aside: float, ticks: int = -1, run_up: float = RUN_UP_M) -> void:
+	var from := _at() + Vector3(aside, 1.05, -run_up)
 	_game.player.reset_to(from, Vector3.BACK * speed)
 	_game.camera.snap(Vector3.BACK)
 	var left := ticks if ticks >= 0 else int(4.0 * Engine.physics_ticks_per_second)
@@ -100,11 +105,11 @@ func _beside() -> float:
 	return _crane_node.radius + Tuning.RADIUS + MISS_GAP_M
 
 
-func _answers(hz: int, label: String, misses: int, grazes: int, rams: int, hp: float) -> void:
+func _answers(hz: int, label: String, misses: int, grazes: int, rams: int, hp: float, hurt: bool = rams > 0) -> void:
 	_t.check("%d Hz, %s: it answers %d miss, %d graze, %d blow (%d, %d, %d)" % [hz, label, misses, grazes, rams, _missed, _grazed, _crane_node.good_rams],
 		_missed == misses and _grazed == grazes and _crane_node.good_rams == rams)
-	_t.check("%d Hz, %s: it %s (%.0f of %.0f left)" % [hz, label, "is hurt" if rams > 0 else "loses nothing", _crane_node.hp, hp],
-		(_crane_node.hp < hp) == (rams > 0))
+	_t.check("%d Hz, %s: it %s (%.0f of %.0f left)" % [hz, label, "is hurt" if hurt else "loses nothing", _crane_node.hp, hp],
+		(_crane_node.hp < hp) == hurt)
 
 
 func _miss(hz: int) -> void:
@@ -122,6 +127,16 @@ func _graze(hz: int) -> void:
 	var hp: float = _crane_node.hp
 	await _ride(GRAZE_MPS, 1.0)
 	_answers(hz, "a slow touch", 0, 1, 0, hp)
+	_crane_node.free()
+
+
+func _slow_ram(hz: int, open: bool) -> void:
+	_crane()
+	if open:
+		_crane_node.begin_act(_crane_node.Act.OPEN)
+	var hp: float = _crane_node.hp
+	await _ride(RAM_MPS, 1.0, -1, 7.0)
+	_answers(hz, "%.1f m/s while it is %s" % [RAM_MPS, "open" if open else "shut"], 0, 0, 0, hp, true)
 	_crane_node.free()
 
 

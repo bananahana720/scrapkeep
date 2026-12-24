@@ -673,9 +673,11 @@ func _runs_through(body: Node3D) -> bool:
 	return (gun_silent() or storming() or leaping_at(body)) and body.has_method("lets_through") and body.lets_through()
 
 
-# A machine that never stops a ball says so itself (gives_way), and which touches are too slow to be a blow
-# (grazes, graze). It is met and struck, and the ball rolls on through it.
+# A machine that never stops a ball says so itself (gives_way): it is met and struck, and the ball rolls on
+# through it. A touch too slow to strike is told to it (graze). A hook smash meets it as it meets any other.
 func _gives_way(body: Node3D) -> bool:
+	if Augments.landing_body(kit) == body or smash_landing == body:
+		return false
 	return body.has_method("gives_way") and body.gives_way()
 
 
@@ -1421,6 +1423,7 @@ func _read_ctrl(delta := 0.0) -> void:
 		elif on_body and kit.line_state == Augments.LINE_LATCHED and Augments.haul_open(kit):
 			kit.slam_buffer = 0.0
 			Augments.commit_smash(kit, tuning, _rigid.linear_velocity)
+			_smash_from_inside()
 		elif on_body and kit.line_state == Augments.LINE_LATCHED:
 			_fail("winch", _haul_refusal())
 		elif on_body:
@@ -1738,7 +1741,7 @@ func should_bowl_swarm(body: Node3D, speed: float) -> bool:
 
 
 func _can_bowl(body: Node3D) -> bool:
-	if not is_instance_valid(body) or not body.is_in_group("enemy") or _gives_way(body):
+	if not is_instance_valid(body) or not body.is_in_group("enemy"):
 		return false
 	if _runs_through(body):
 		return true
@@ -1762,7 +1765,7 @@ func _step_crush_timers(delta: float) -> void:
 
 
 func _try_crush(body: Node3D) -> void:
-	if _frozen or not body.is_in_group("enemy") or _gives_way(body):
+	if _frozen or not body.is_in_group("enemy"):
 		return
 	var id := body.get_instance_id()
 	if _crushing.has(id):
@@ -2209,6 +2212,13 @@ func touch_body(body, normal := Vector3.ZERO) -> void:
 	_on_enemy_touched(body, n)
 
 
+# Hooked from inside a machine the ball is still passing through, no contact would come: the smash lands now.
+func _smash_from_inside() -> void:
+	var body = Augments.landing_body(kit)
+	if body != null and body.has_method("gives_way") and exceptions.releasing(body):
+		touch_body(body)
+
+
 # Strikes are synchronous. Keep the approach available only while resolving this contact.
 func resolving_contact(enemy: Node3D, kind: String) -> bool:
 	return _strike_target == enemy and _strike_kind == kind
@@ -2221,11 +2231,11 @@ func touches(other: Node3D) -> bool:
 
 # A body that gives way costs the ball nothing: it rolls on through at the speed it came in with. A `way`
 # bends the line it leaves on, and that speed stays. A ball still inside after a while is set beside the
-# body, unless `may_set_beside` is off: then it passes through for as long as it takes.
-func roll_through(body: PhysicsBody3D, way := Vector3.ZERO, may_set_beside := true) -> void:
+# body; with `while_stopped`, only one that has all but stopped in there.
+func roll_through(body: PhysicsBody3D, way := Vector3.ZERO, while_stopped := false) -> void:
 	var before := pre_contact_velocity()
 	exceptions.hold(body)
-	exceptions.release(body, may_set_beside)
+	exceptions.release(body, while_stopped)
 	if way != Vector3.ZERO:
 		before = way.normalized() * before.length()
 	if way != Vector3.ZERO or before.slide(Vector3.UP).length() > planar_velocity().length() + 0.5:
@@ -2268,12 +2278,13 @@ func _drives_contact(enemy: Node3D, before: Vector3, normal: Vector3) -> bool:
 func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 	if _crushing.has(enemy.get_instance_id()):
 		return
-	# Too slow to be a blow on a machine that gives way: it scrapes past, and nothing else of a hit happens.
-	if _gives_way(enemy) and not leaping_at(enemy) and Augments.landing_body(kit) != enemy:
+	# Too slow to strike a machine that gives way: it scrapes past, and nothing else of a blow happens.
+	if _gives_way(enemy) and not leaping_at(enemy):
 		var into := pre_contact_velocity()
-		if not _stomping(into, normal) and enemy.grazes(into.length()):
-			roll_through(enemy, Vector3.ZERO, false)
-			enemy.graze(into.length())
+		var flat := Vector2(into.x, into.z).length()
+		if not _stomping(into, normal) and not _at_ram_speed(flat):
+			roll_through(enemy, Vector3.ZERO, true)
+			enemy.graze(flat)
 			return
 	if leaping_at(enemy) and not _runs_through(enemy):
 		_leap_lands(enemy)
@@ -2318,7 +2329,7 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 		redline.spend(RAM, ball_position(), _landing_force(RAM, planar))
 	# A stomp already leaves upward with its speed.
 	if _gives_way(enemy) and not _stomping(before, normal):
-		roll_through(enemy, Vector3.ZERO, false)
+		roll_through(enemy, Vector3.ZERO, true)
 	if landing:
 		_finish_landing(enemy, closing)
 	smash_landing = null
@@ -2367,7 +2378,7 @@ func _finish_landing(enemy: Node3D, closing: float) -> void:
 
 func _rebounds_off(enemy: Node3D) -> bool:
 	var weight = enemy.get("weight")
-	if _runs_through(enemy) or _gives_way(enemy):
+	if _runs_through(enemy):
 		return false
 	if kit.sprinting and tree.knob("sprint_no_rebound"):
 		return false
@@ -2378,7 +2389,8 @@ func _rebound(enemy: Node3D, normal: Vector3, before: Vector3, planar: float, aw
 	var out := Contact.rebound_velocity(before, normal, tuning.f("jump_speed"))
 	if _rigid.launched_clear(normal):
 		out = state.velocity
-	else:
+	# One that gives way is struck and reported the same, and takes nothing from the ball.
+	elif not _gives_way(enemy):
 		set_velocity_now(out)
 	refresh_air()
 	state.impact = maxf(state.impact, -before.dot(normal))

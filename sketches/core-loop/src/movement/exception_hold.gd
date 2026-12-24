@@ -5,6 +5,7 @@ extends RefCounted
 
 const MARGIN := 0.25
 const FALLBACK := 1.5
+const STOPPED_MPS := 2.0
 
 var _ball: RigidBody3D
 var _radius: float
@@ -12,6 +13,8 @@ var _radius: float
 # physics server would otherwise keep.
 var _held := {}
 var _pending := {}
+# Of those, the ones a rolling ball is never set beside.
+var _patient := {}
 var _query: PhysicsShapeQueryParameters3D
 
 
@@ -24,12 +27,15 @@ func hold(body: PhysicsBody3D) -> void:
 	_purge()
 	var id := body.get_instance_id()
 	_pending.erase(id)
+	_patient.erase(id)
 	if not _held.has(id):
 		_ball.add_collision_exception_with(body)
 		_held[id] = {"body": body, "rid": body.get_rid()}
 
 
-func release(body, may_set_beside := true) -> void:
+# A ball that does not get clear is set beside the body after a while; with `while_stopped`, only once it
+# has been that long below STOPPED_MPS.
+func release(body, while_stopped := false) -> void:
 	_purge()
 	if not is_instance_valid(body):
 		return
@@ -39,7 +45,9 @@ func release(body, may_set_beside := true) -> void:
 	if clear_of(body):
 		_end(id)
 	elif not _pending.has(id):
-		_pending[id] = 0.0 if may_set_beside else -INF
+		_pending[id] = 0.0
+		if while_stopped:
+			_patient[id] = true
 
 
 func holding(body) -> bool:
@@ -54,7 +62,8 @@ func step(delta: float) -> void:
 	_purge()
 	for id in _pending.keys():
 		var body = _held[id]["body"]
-		_pending[id] += delta
+		var rolling := _patient.has(id) and _ball.linear_velocity.length() >= STOPPED_MPS
+		_pending[id] = 0.0 if rolling else _pending[id] + delta
 		if clear_of(body):
 			_end(id)
 		elif _pending[id] >= FALLBACK:
@@ -72,6 +81,7 @@ func _end(id: int) -> void:
 	var entry: Dictionary = _held[id]
 	_held.erase(id)
 	_pending.erase(id)
+	_patient.erase(id)
 	if is_instance_valid(_ball):
 		PhysicsServer3D.body_remove_collision_exception(_ball.get_rid(), entry["rid"])
 

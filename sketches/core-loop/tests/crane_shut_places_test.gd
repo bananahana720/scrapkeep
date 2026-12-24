@@ -4,6 +4,7 @@ extends SceneTree
 # The gate crane picks no tight place to come down: nothing within 12 m of a pier of the Dam's stoplog gate or of
 # its standing wall, and nothing in the Flume's trough while a ball rides it. Asked of the running game: a ball
 # rolls past, and each place the crane would take is measured here against the gate's row and the trough's shape.
+# Once the wall has burst, only the piers stay shut.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -42,6 +43,7 @@ func _run() -> void:
 		await physics_frame
 	_gate = ParkSchema.read_file("res://src/world/park/park_dam.json").data.stoplog_rows[0]
 	await _by_the_gate()
+	_after_the_burst()
 	await _by_the_trough()
 	_game.free()
 	await physics_frame
@@ -81,6 +83,17 @@ func _by_the_gate() -> void:
 			crane.free()
 		_t.check("%.0f m/s: (control) by the gate it finds places at all (%d)" % [speed, asked], asked > 0)
 		_t.check("%.0f m/s: none of them is within %.0f m of the gate (nearest %.1f m)" % [speed, OFF_M, near], near >= OFF_M)
+
+
+# Ten metres before the middle of a bay: by the wall while it holds, clear of both piers once it has gone.
+func _after_the_burst() -> void:
+	var gate = get_nodes_in_group("crane_shut_places").filter(func(node): return node is Stoplogs)[0]
+	var middle := Vector3(float(_gate.at[0]), 0.0, float(_gate.at[1]))
+	var before_bay := middle + Vector3(0.0, 0.0, -10.0)
+	var by_pier := middle + Vector3(Stoplogs.BAY_M * 0.5, 0.0, -6.0)
+	_t.check("(control) before the burst a bay's approach is shut", gate.shuts(before_bay, 2.4) and gate.shuts(by_pier, 2.4))
+	gate.flood.release()
+	_t.check("after the burst the same approach is open, by a pier it is not", not gate.shuts(before_bay, 2.4) and gate.shuts(by_pier, 2.4))
 
 
 func _by_the_trough() -> void:
