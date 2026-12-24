@@ -742,7 +742,7 @@ func _rock_lift(root_rot := Quaternion.IDENTITY, root_off := Vector3.ZERO) -> fl
 	if not enemy.is_on_floor() and absf(enemy.velocity.y) > 4.0:
 		return 0.0
 	var parent := get_parent() as Node3D
-	if parent == null or parent.transform.basis.y.y > 0.9999:
+	if parent == null or parent.transform.basis.y.y > 0.99999:
 		return 0.0
 	var base: PackedVector3Array = _row.get("base", PackedVector3Array())
 	if base.is_empty():
