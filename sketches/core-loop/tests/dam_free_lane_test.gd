@@ -4,9 +4,9 @@ extends SceneTree
 # While the water stands before the Dam's Warden, the way from the ball to its foot and up the ramp is free: whoever
 # waits for a turn waits beside it. Nine machines begin in a ring round the ball, some of them in the way.
 # The way is called free from the first lamp until the water has stopped, also when a ball that comes in fast or a
-# jammed gate brings the water early.
+# jammed gate brings the water early. A ball between the water and the gates is sent back first: no way is kept for it.
 # Plants, each must turn this red: --plant-no-lane (the Warden's row does not ask for a free lane), --plant-late-call
-# (the way is called free only once the water stands).
+# (the way is called free only once the water stands), --plant-behind (it is called free for a ball behind the water too).
 
 const HandsOff := preload("res://tests/support/hands_off.gd")
 const Count := preload("res://src/combat/dam_count.gd")
@@ -37,6 +37,7 @@ func _run() -> void:
 		await _called(hz, "a jammed gate", func(w):
 			w.mount_driver.count.time = -3.0
 			w.mount_driver.jam_gates(3.0))
+		await _behind(hz)
 	_yard.game.free()
 	quit(_t.verdict())
 
@@ -114,3 +115,20 @@ func _called(hz: int, what: String, starts: Callable) -> void:
 			called += 1
 	_t.check("%d Hz: %s: the way is called free before the water stands" % [hz, what], called > 0, "%.2f s before" % (float(called) / hz))
 	_t.check("%d Hz: %s: all the time it stands, and no longer" % [hz, what], stopped and uncalled == 0 and late == 0, str([stopped, uncalled, late]))
+
+
+func _behind(hz: int) -> void:
+	await _yard.begin(hz, true)
+	var game = _yard.game
+	var w = game.flow.warden
+	var d = w.mount_driver
+	var crest: Vector3 = d.crest(w)
+	var calls := []
+	for z in [crest.z + 6.0, d.run_up(w).z]:
+		var ball: Vector3 = game.ctx.terrain.drop_point(crest.x, z, 1.05)
+		for tick in 3:
+			d.count.time = 1.0
+			game.player.reset_to(ball)
+			await _yard.tick()
+		calls.append(d.count.time >= 0.0 if T.plant_active("--plant-behind") else w.where_clears())
+	_t.eq("%d Hz: lamps on: no way is kept for a ball behind the water, and one for the same ball at the run-up" % hz, calls, [false, true])

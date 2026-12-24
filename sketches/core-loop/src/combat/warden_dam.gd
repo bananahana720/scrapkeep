@@ -197,9 +197,9 @@ func plate_reading(_w) -> Dictionary:
 	return {"mount": "dam_face", "open": sheet_live()}
 
 
-# From the first lamp that counts until the water has stopped.
+# From the first lamp that counts until the water has stopped. From behind the water the way leads back, not up the ramp.
 func where_clears(w) -> bool:
-	return w.hp > 0.0 and count.time >= 0.0
+	return w.hp > 0.0 and count.time >= 0.0 and not _beyond
 
 
 # Only a rider on the falling water reaches the drum. The water stands still once the last piece is off.
