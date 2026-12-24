@@ -53,7 +53,7 @@ vec3 sample_paint(sampler2D tex, vec2 uv) {
 void fragment() {
 	if (!IN_SHADOW_PASS && (length(VERTEX) < clear_m || (!FRONT_FACING && !double_sided) || chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy))) { discard; }
 	if (!IN_SHADOW_PASS && rout_fade > 0.0 && fract(52.982 * fract(dot(FRAGCOORD.xy, vec2(0.06711, 0.00584)))) < rout_fade) { discard; }
-	if (!FRONT_FACING) { NORMAL = -NORMAL; }
+	// NORMAL already faces the lens on both sides: the engine turns it for back faces in a cull_disabled shader.
 	vec3 base = paint.rgb * sample_paint(pigment, UV) * (vertex_paint ? mesh_tone(COLOR.rgb) : vec3(1.0));
 	ALBEDO = unlit ? vec3(0.0) : base;
 	EMISSION = unlit ? base : glow * energy;
