@@ -594,7 +594,7 @@ func _play_out(chosen_index: int) -> void:
 		if i == chosen_index:
 			if not UiTokens.reduced_motion:
 				_send_to_bar(card)
-				if Makers.cards != "":
+				if card.is_poster():
 					_tween.tween_method(card.tear, 0.0, 1.0, FADE_OUT * 1.45)
 					continue
 			var pop := 1.0 if UiTokens.reduced_motion else POP
@@ -602,7 +602,7 @@ func _play_out(chosen_index: int) -> void:
 			var dissolve := FADE_OUT if UiTokens.reduced_motion else 0.085
 			_tween.tween_property(card, "modulate:a", 0.0, dissolve).set_delay(FADE_OUT * 0.45).set_ease(Tween.EASE_IN)
 		else:
-			if Makers.cards != "" and not UiTokens.reduced_motion:
+			if card.is_poster() and not UiTokens.reduced_motion:
 				_tween.tween_property(card, "hang", Vector3(0.0, -card.size.y - 260.0, 0.10), FADE_OUT * 1.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 				continue
 			_tween.tween_property(card, "modulate:a", 0.0, FADE_OUT).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
