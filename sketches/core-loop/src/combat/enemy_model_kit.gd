@@ -102,8 +102,8 @@ instance uniform vec4 inst_blow = vec4(0.0, 0.0, 0.0, 1.0);
 instance uniform float inst_dim = 0.0;
 // The old crew number under the paint: its middle in the space of the mesh and half its
 // height, then the number itself and which axes of the mesh are sideways and up (1 to 6).
-instance uniform vec4 inst_stencil = vec4(0.0);
-instance uniform vec3 inst_number = vec3(0.0);
+instance uniform vec4 inst_stencil : instance_index(9) = vec4(0.0);
+instance uniform vec3 inst_number : instance_index(10) = vec3(0.0);
 uniform sampler2D digits : filter_linear_mipmap_anisotropic, repeat_disable;
 
 varying vec3 v_local_pos;
