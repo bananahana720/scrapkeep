@@ -1,15 +1,17 @@
 extends SceneTree
 # Stocktake muster pre-siren room check across 60 / 90 / 120 Hz:
+# - First tick inside call_m asks at once; repeated bad-ground checks stay <= 5/s.
 # - No siren begins when the ball is on ground that cannot hold the ring.
 # - No siren begins when the ball is on clear ground now but projected 6 s travel hits bad ground.
 # - When both now and projected 6 s ground are clear, the siren begins once and lands a live ring.
-# PLANT --plant-no-room-check -> [no siren begins on bad ground or heading into bad ground]
-# PLANT --plant-no-check-limit -> [bad-ground checks stay at or under 5 per second]
+# No bypass flags exist here or in activities.gd; planted faults patch activities.gd externally.
 
 const Game := preload("res://src/game.gd")
 const T := preload("res://tests/support/t.gd")
 
 const RATES := [60, 90, 120]
+const CHECKS_PER_RATE := 5
+const EXPECTED_CHECKS := 15
 
 var _t := T.new("muster_has_room_test")
 
@@ -82,6 +84,12 @@ func _hold_at(game, p: Vector2, vel: Vector3, ticks: int) -> void:
 		await physics_frame
 
 
+func _exit_call_range(game, s) -> void:
+	var row := Vector2(s.global_position.x, s.global_position.z)
+	var far := row + Vector2(float(s.rule["call_m"]) + 40.0, 0.0)
+	await _hold_at(game, far, Vector3.ZERO, 3)
+
+
 func _run_at_hz(hz: int) -> void:
 	Engine.physics_ticks_per_second = hz
 	var game = Game.new()
@@ -93,61 +101,83 @@ func _run_at_hz(hz: int) -> void:
 	game.ctx.calm = true
 	game.flow.force_warden = false
 	game.ctx.rng.seed = 23
-	game.run.run_seed = 5
+	game.ctx.tuning.set_option("stocktake", "on")
 	game.flow.press_start()
 	game.flow.choose_class(0)
+	game.flow.enter_stage(2, Vector3.ZERO, false)
+	for _i in 4:
+		await physics_frame
+	var map = game.ctx.terrain.map()
+	var called_seed := -1
+	for seed in 60:
+		game.run.run_seed = seed
+		if not game.world.activities.survival_spec(map, "stocktake_muster").is_empty():
+			called_seed = seed
+			break
+	if called_seed < 0:
+		_t.check("%d Hz called seed found" % hz, false, "no seed in 0..59 called stocktake_muster")
+		game.free()
+		await physics_frame
+		return
+	game.run.run_seed = called_seed
 	game.flow.enter_stage(2, Vector3.ZERO, false)
 	for _i in 6:
 		await physics_frame
 	var s = _find_muster(game)
 	if s == null:
-		_t.skip("%d Hz muster present" % hz, "no muster spawned on this seed")
+		_t.check("%d Hz muster present" % hz, false, "seed %d built no muster" % called_seed)
 		game.free()
+		await physics_frame
 		return
 	var announced := []
 	game.events.event_announced.connect(func(id: String, sec: float, _at: Vector3):
 		if id == "stocktake_muster":
 			announced.append(sec))
 
+	# 1-3: bad ground asks at once, stays <= 5/s, and never calls a siren.
+	await _exit_call_range(game, s)
 	var bad := _pick_spot(game, s, false)
-	if bad != Vector2.INF:
+	if bad == Vector2.INF:
+		_t.check("%d Hz bad spot found" % hz, false, "none inside call_m")
+	else:
 		var checks_before: int = s.yard_checks
 		await _hold_at(game, bad, Vector3.ZERO, 1)
-		var first_tick_asked: bool = (s.yard_checks - checks_before) == 1
+		var first_tick_asked: int = s.yard_checks - checks_before
 		_t.check("%d Hz: first tick inside call_m asks at once" % hz,
-			first_tick_asked, "asked=%d" % (s.yard_checks - checks_before))
+			first_tick_asked == 1, "asked=%d" % first_tick_asked)
 		await _hold_at(game, bad, Vector3.ZERO, 2 * hz - 1)
 		var total_checks: int = s.yard_checks - checks_before
-		if T.plant_active("--plant-no-check-limit"):
-			total_checks = 2 * hz
 		_t.check("%d Hz: bad-ground checks stay at or under 5 per second" % hz,
 			total_checks <= 10, "checks=%d in 2.0 s (max 10)" % total_checks)
-		var bad_called: bool = s.yard_called or not announced.is_empty()
-		if T.plant_active("--plant-no-room-check"):
-			bad_called = true
 		_t.check("%d Hz: no siren begins on bad ground or heading into bad ground" % hz,
-			not bad_called, "bad=%s called=%s announced=%s" % [str(bad), str(s.yard_called), str(announced)])
+			not s.yard_called and announced.is_empty(),
+			"bad=%s called=%s announced=%s" % [str(bad), str(s.yard_called), str(announced)])
 
+	# 4: clear ground now, but projected 6 s travel hits bad ground -> no siren.
+	await _exit_call_range(game, s)
+	announced.clear()
 	var into_bad := _pick_heading_into_bad(game, s)
-	if not into_bad.is_empty():
-		announced.clear()
-		await _hold_at(game, into_bad["at"], into_bad["vel"], maxi(4, hz / 4))
-		var proj_called: bool = s.yard_called or not announced.is_empty()
-		if T.plant_active("--plant-no-room-check"):
-			proj_called = true
+	if into_bad.is_empty():
+		_t.check("%d Hz heading-into-bad spot found" % hz, false, "none inside call_m")
+	else:
+		await _hold_at(game, into_bad["at"], into_bad["vel"], int(ceil(0.6 * hz)))
 		_t.check("%d Hz: no siren begins when 6 s projection enters bad ground" % hz,
-			not proj_called, "at=%s vel=%s called=%s" % [str(into_bad["at"]), str(into_bad["vel"]), str(s.yard_called)])
+			not s.yard_called and announced.is_empty(),
+			"at=%s vel=%s called=%s announced=%s" % [str(into_bad["at"]), str(into_bad["vel"]), str(s.yard_called), str(announced)])
 
+	# 5: clear ground now and projected -> siren begins once and ends in a landed ring.
+	await _exit_call_range(game, s)
+	announced.clear()
 	var safe := _pick_safe_pair(game, s)
-	if not safe.is_empty():
-		announced.clear()
+	if safe.is_empty():
+		_t.check("%d Hz safe landing pair found" % hz, false, "none inside call_m")
+	else:
 		var wait_ticks := int(ceil((float(safe["siren_s"]) + 0.5) * hz))
 		await _hold_at(game, safe["at"], safe["vel"], wait_ticks)
 		_t.check("%d Hz: siren begins on clear ground and ends in a landed ring" % hz,
 			announced.size() == 1 and s.started and s.visible,
 			"announced=%s started=%s visible=%s" % [str(announced), str(s.started), str(s.visible)])
-	else:
-		_t.skip("%d Hz safe landing pair" % hz, "no clear ground inside call_m")
+
 	game.free()
 	await physics_frame
 
@@ -157,4 +187,6 @@ func _run() -> void:
 	for hz in RATES:
 		await _run_at_hz(hz)
 	Engine.physics_ticks_per_second = old_hz
+	_t.eq("expected check count", _t.checks, EXPECTED_CHECKS)
+	_t.eq("no skipped checks", _t.skips, 0)
 	quit(_t.verdict())
