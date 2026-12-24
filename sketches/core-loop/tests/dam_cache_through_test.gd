@@ -3,10 +3,10 @@ extends SceneTree
 # - For each through cache (incline_cache, rim_cache):
 #   * Front and back walls both drop in the exact same tick, and CacheShell's "Open" blend shape matches.
 #   * Side walls remain solid as a short lane.
-#   * A blazing ball rolling straight through (middle, and +/-2 m off-centre starting 22 m before the front,
-#     passing the entrance posts at 12 m) collects the prize, exits behind, and keeps >= 85% of the same-line
-#     already-open control speed 1.0 s after breaking (on incline_cache the terrain itself drops 28.08 -> 22.48 m/s).
-#   * +/-4 m off-centre rides are measured and printed (not judged).
+#   * No entrance post stands less than 6 m from the middle line (width 12.6 -> +/-6.3 m).
+#   * A blazing ball rolling straight through (middle, +/-2 m, and +/-4 m off-centre starting 22 m before
+#     the front, passing the entrance posts at 12 m) collects the prize, exits behind, and keeps >= 85% of
+#     the same-line already-open control speed 1.0 s after breaking.
 # - Plain example (b): on a freshly built stage (ctx.given reset), rim_cache with "through" erased from its
 #   rule keeps its back wall solid and drawn after a real blazing break.
 # - A restored done site (via ctx.given + stage reload) stands open at both ends.
@@ -162,11 +162,8 @@ func _check_offset_lanes(row_id: String, blaze: float) -> void:
 			"yes" if front_broke else "no",
 			"yes" if back_broke else "no",
 			v_with, v_ctrl, ratio, past_back]
-		if absf(offset) <= 2.5:
-			_t.check("%s lane %+.0f m passes posts and goes through" % [row_id, offset],
-				front_broke and back_broke and past_back > 10.0 and ratio >= 0.85, detail)
-		else:
-			print("INFO %s lane %+.0f m: %s" % [row_id, offset, detail])
+		_t.check("%s lane %+.0f m passes posts and goes through" % [row_id, offset],
+			front_broke and back_broke and past_back > 10.0 and ratio >= 0.85, detail)
 
 
 func _check_through_cache(row_id: String, blaze: float) -> void:
@@ -174,6 +171,13 @@ func _check_through_cache(row_id: String, blaze: float) -> void:
 	if not _t.check("%s exists on park_dam" % row_id, site != null):
 		return
 	_t.check("%s carries through=true" % row_id, bool(site.rule.get("through", false)))
+	var post_info := _post_positions(site)
+	var posts: Array = post_info["posts"]
+	var min_post_x := INF
+	for pp in posts:
+		min_post_x = minf(min_post_x, absf(site.to_local(pp).x))
+	_t.check("%s: no entrance post stands less than 6 m from the middle line" % row_id,
+		posts.size() == 2 and min_post_x >= 6.0, "posts=%d min_abs_x=%.2f" % [posts.size(), min_post_x])
 	_t.check("before break: %s front, back and shell are shut" % row_id,
 		site.wall.visible and site.back_wall.visible and site.back_wall.position.y > -100.0
 		and is_equal_approx(_open_shape(site), 0.0),
