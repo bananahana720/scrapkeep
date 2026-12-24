@@ -3,6 +3,7 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const LineView := preload("res://src/presentation/line_view.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
+const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const AimReticle := preload("res://src/ui/aim_reticle.gd")
 const AimStyle := preload("res://src/movement/aim_style.gd")
 const AugmentKit := preload("res://src/movement/augment_kit.gd")
@@ -62,6 +63,8 @@ func _run() -> void:
 	_bridle(view, player)
 	_fairlead(view, player)
 	_carriage()
+	_empty_throw(view, player)
+	_toward_lens(view, player, camera)
 	_latch(view, player, camera)
 	_lock(view, player)
 	_lock_at_rim(view, player, camera)
@@ -97,6 +100,98 @@ func _carriage() -> void:
 		"RopeExit %s from the pod, want 1.06 m toward %s" % [off, flat])
 	pod.free()
 	hook.free()
+
+
+# The rope to something behind the lens never shows a cut end and never hides the ball; one to something ahead keeps its width.
+func _toward_lens(view, player, camera) -> void:
+	var was: Transform3D = camera.global_transform
+	var ball: Vector3 = player.shown_position()
+	camera.global_position = ball + Vector3(0.0, 2.5, 9.0)
+	camera.look_at(ball)
+	var ahead: Vector3 = -camera.global_basis.z
+	var depth: float = (ball - camera.global_position).dot(ahead)
+	for case in [["behind, to the left", Vector3(-9.0, 6.0, 24.0)], ["straight behind", Vector3(0.0, 5.0, 24.0)], ["just before the lens", Vector3(-1.5, 2.0, 5.5)], ["ahead", Vector3(-9.0, 6.0, -24.0)]]:
+		player.kit.hooked = true
+		player.kit.anchor = ball + case[1]
+		player.kit.rope = case[1].length()
+		for i in 30:
+			view.step(FRAME)
+		var strip: PackedVector3Array = view.cable.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var over := 0.0
+		var near := 0.0
+		var widest := 0.0
+		for i in range(0, strip.size(), 2):
+			var at := strip[i].lerp(strip[i + 1], 0.5)
+			var wide: float = strip[i].distance_to(strip[i + 1]) / view.metres_per_px(at)
+			var deep: float = (at - camera.global_position).dot(ahead)
+			widest = maxf(widest, wide)
+			if deep < depth * 0.3:
+				near = maxf(near, wide)
+			if deep < depth - 1.0 and (ball - camera.global_position).cross(camera.global_position.direction_to(at)).length() < 0.9:
+				over = maxf(over, wide)
+		var end: float = strip[-1].distance_to(strip[-2]) / view.metres_per_px(strip[-1])
+		if case[0] == "ahead":
+			_t.check("a rope to something ahead keeps its width to the end", end > 15.0, "%.1f px" % end)
+		else:
+			_t.check("a rope towards the lens is gone before it is cut", near < 0.5 and end < 0.5, "%s: %.1f px near the lens, %.1f px at the end" % [case[0], near, end])
+			_t.check("it is a wire over the ball and still shows the way", over < 7.0 and widest > 3.0, "%s: %.1f px over the ball, %.1f px at most" % [case[0], over, widest])
+		player.kit.hooked = false
+		view.step(FRAME)
+	camera.global_transform = was
+	player.kit.empty_way = Vector3.UP
+	player.kit.empty_reach = 2.5
+	player.kit.empty_age = 0.0
+	var stands := 0.0
+	while player.kit.empty_age < Tuning.EMPTY_THROW_S:
+		view.step(FRAME)
+		stands += FRAME if view.cable.visible else 0.0
+		player.kit.empty_age += FRAME
+	player.kit.empty_age = -1.0
+	view.step(FRAME)
+	_t.check("a hook stopped close by leaves no stub on the arm", stands > 0.05 and stands < 0.2, "%.2f s" % stands)
+
+
+# A hook thrown at nothing: the arm on the ball turns to the rope it starts from, and pale barbs mark the hook's end.
+func _empty_throw(view, player) -> void:
+	var hero := HeroAssets.new()
+	var pod := Node3D.new()
+	pod.position = player.shown_position()
+	pod.rotation.y = 0.7
+	var exit := Node3D.new()
+	exit.name = "RopeExit"
+	pod.add_child(exit)
+	var craft := CraftBall.new()
+	craft.name = CraftBall.NODE_NAME
+	craft.set_process(false)
+	pod.add_child(craft)
+	root.add_child(pod)
+	HeroAssets.add_fairlead(pod)
+	var barbs: MeshInstance3D = view.get_node("HarpoonWake")
+	player.kit.empty_reach = 40.0
+	for way: Vector3 in [Vector3.RIGHT, Vector3(-0.8, 0.0, 0.2), Vector3(0.0, 0.6, -0.8)]:
+		player.kit.empty_way = way
+		player.kit.empty_age = 0.0
+		var off := 0.0
+		var follows := true
+		var narrowest := INF
+		while player.kit.empty_age < Tuning.EMPTY_THROW_S:
+			view.step(FRAME)
+			hero.steer_hook(pod, player.kit, view, FRAME)
+			player.kit.empty_age += FRAME
+			off = maxf(off, exit.global_position.distance_to(view.cable_origin))
+			follows = follows and craft.held_at == view.cable_tip
+			var mark: AABB = barbs.mesh.get_aabb()
+			var wide: float = mark.size.length() / view.metres_per_px(view.cable_tip)
+			if view.cable_tip.distance_to(player.shown_position()) > 3.0:
+				narrowest = minf(narrowest, wide if barbs.visible and mark.grow(0.05).has_point(view.cable_tip) else 0.0)
+		player.kit.empty_age = -1.0
+		view.step(FRAME)
+		hero.steer_hook(pod, player.kit, view, FRAME)
+		_t.check("an empty throw starts at the ball's arm", off < 0.05, "%s: %.3f m beside it" % [way, off])
+		_t.check("the arm points at the hook that is out and has it back when it is home", follows and craft.held_at == Vector3.INF, str(way))
+		_t.check("pale barbs mark the end of an empty throw", narrowest > 24.0 and not barbs.visible, "%s: %.0f px" % [way, narrowest])
+	pod.free()
+	hero.free()
 
 
 func _settle(view, frames := 30) -> void:
@@ -497,12 +592,14 @@ func _transients(view, player) -> void:
 			player.kit.empty_age += FRAME
 			var out: Vector3 = view.cable_tip - player.shown_position()
 			end = out if out.length() > end.length() else end
+		player.kit.empty_age = Tuning.EMPTY_THROW_S - 0.0001
+		view.step(FRAME)
 		var home: float = view.cable_tip.distance_to(player.shown_position())
 		player.kit.empty_age = -1.0
 		view.step(FRAME)
 		var way := Vector3.FORWARD * 40.0 if sent else Vector3.RIGHT * 20.0
 		_t.check("a hook that is out flies where it is sent and comes home, the next one where it was thrown",
-			end.distance_to(way) < 2.5 and home < 5.0 and not view.cable.visible, "sent %s, one still out %s: out to %s, home to %.1f m" % [sent, case[1], end, home])
+			end.distance_to(way) < 2.5 and home < 1.5 and not view.cable.visible, "sent %s, one still out %s: out to %s, home to %.1f m" % [sent, case[1], end, home])
 	player.events.line_state_changed.emit("broke", null, Vector3(4.0, 0.0, 0.0), "out_of_reach")
 	view.step(FRAME)
 	var pieces: int = view.cable.mesh.get_surface_count()

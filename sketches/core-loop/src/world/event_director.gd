@@ -12,6 +12,7 @@ const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const NaturalFootprint := preload("res://src/world/events/natural_footprint.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
 
 
 signal site_changed(action: String, state: Dictionary, at: Vector3)
@@ -317,14 +318,7 @@ func push(ball: Vector3, velocity: Vector3) -> Vector3:
 
 
 static func never_brake(push_accel: Vector3, velocity: Vector3) -> Vector3:
-	var flat := Vector3(velocity.x, 0.0, velocity.z)
-	if flat.length() < 0.5:
-		return push_accel
-	var along := flat.normalized()
-	var against := push_accel.dot(along)
-	if against < 0.0:
-		push_accel -= along * against
-	return push_accel
+	return DamageRule.never_brake(push_accel, velocity)
 
 
 func spike() -> bool:
