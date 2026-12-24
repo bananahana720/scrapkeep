@@ -72,7 +72,7 @@ func _run() -> void:
 	_game.events.run_started.connect(func(_class_id: String): _runs[0] += 1)
 	await _frames(30)
 	_t.check("and take Play back", _game.screens.settings_open() and not _game.play_pending() and not _game.morning_playing() and _runs[0] == 0)
-	await _key(KEY_G)
+	await _key(KEY_ESCAPE)
 	_t.check("they close again", not _game.screens.page_open())
 
 	_game.screens.button_for("start").grab_focus()
@@ -83,7 +83,7 @@ func _run() -> void:
 	await _frames(30)
 	_t.check("Camp takes Play back: the walk begins and no run does", _game.screens.walking() and not _game.play_pending()
 		and not _game.morning_playing() and _runs[0] == 0)
-	_game.screens.toggle_camp()
+	await _key(KEY_ESCAPE)
 	await _until(func(): return not _game.screens.walking())
 	await _frames(60)
 

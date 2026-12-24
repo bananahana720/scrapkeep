@@ -134,6 +134,7 @@ func _run() -> void:
 	_day.leave()
 	await process_frame
 
+	_game.screens.ui_profile.callouts_seen.erase(_day.SEEN)
 	_begin(3)
 	_press(_key())
 	_t.check("the key that chose the pilot does not end it", _calls == 0)
