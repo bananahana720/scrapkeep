@@ -1531,7 +1531,9 @@ func _step_cards() -> void:
 		return
 	# The first driving lesson has the screen: crew lines, finds and messages wait for it.
 	if first_steps != null and first_steps.drive_leads():
-		first_steps.hold_back(not _busy.claim(TEACH_KEY, ScreenBusy.Rank.TEACH))
+		var mine: bool = _busy.claim(TEACH_KEY, ScreenBusy.Rank.TEACH)
+		# The stage's title shares the drop with the driving keys.
+		first_steps.hold_back(not mine and _busy.showing() != LAUNCH_KEY)
 	else:
 		if first_steps != null:
 			first_steps.hold_back(false)
@@ -1585,7 +1587,7 @@ func _name_next_tool() -> void:
 func _on_card_lost(key: String) -> void:
 	match key:
 		TEACH_KEY:
-			first_steps.hold_back(true)
+			first_steps.hold_back(_busy.showing() != LAUNCH_KEY)
 		TOAST_KEY:
 			_toast_row.visible = false
 		LAUNCH_KEY:
