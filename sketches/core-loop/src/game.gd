@@ -692,6 +692,8 @@ func _begin_gameplay_bg_load() -> void:
 		if SCENERY_PATHS.has(key):
 			_gameplay_bg_queue.append(SCENERY_PATHS[key])
 	_park_scripts_total = _gameplay_bg_queue.size()
+	if _camp_first():
+		_gameplay_bg_queue.append_array([MENU_PATHS[2], CAMP_MORNING_PATH, CAMP_ANSWERS])
 	for path in GAMEPLAY_BG_PATHS:
 		_gameplay_bg_queue.append(path)
 	# The lantern is the first thing to use these shader and texture sets.
@@ -890,6 +892,9 @@ func _setup_gameplay_presentation() -> void:
 	add_child(module)
 	await module.setup(ctx, not test_mode and not AppShell.headless())
 	presentation = module
+	# The title's stage came while Camp is being shown.
+	if morning_playing() and camp_morning.up() and presentation.title_stage != null:
+		presentation.title_stage.set_camp_walk(true)
 	if presentation != null and presentation.juice != null:
 		presentation.juice.localized_stop_sink = localized_hit_stop
 	if screens != null:
@@ -970,6 +975,8 @@ func _finish_gameplay_ready() -> void:
 	set_reduced_motion(_reduced_motion_cached)
 	set_reduce_flashes(FlashGuard.on)
 	_boot("gameplay_ready")
+	if morning_playing():
+		_raise_first_park()
 	if not test_mode:
 		_menu_wait = MENU_MODULES_FRAMES_APART
 		for step in range(RUN_MENU_STEPS, MENU_STEPS):
@@ -1304,23 +1311,28 @@ func _menu_step_once() -> void:
 		1:
 			add_child(script.new())
 		2:
-			var hub = script.new()
-			camp_hub = hub
-			add_child(hub)
-			hub.setup(self)
-			hub.camp_store = ctx.profile
-			camp_morning = _take_script(CAMP_MORNING_PATH).new()
-			add_child(camp_morning)
-			camp_morning.setup(hub, self)
-			camp_morning.darkened.connect(_raise_first_park)
-			camp_morning.shown.connect(_boot.bind("dawn_first_picture"))
-			camp_morning.ended.connect(_boot.bind("dawn_end"))
-			# Play says that it starts until nobody sees it any more.
-			camp_morning.darkened.connect(screens.sync_play_waiting.bind(false, 1.0))
-			hub.guests.append(CAMP_ANSWERS)
+			if camp_hub == null:
+				_raise_camp()
 		3:
 			script.watch(self)
 	_boot("menu_modules step %d: script %d ms, main-thread build %d ms" % [step, loaded - started, Time.get_ticks_msec() - loaded])
+
+
+func _raise_camp() -> void:
+	var hub = _take_script(MENU_PATHS[2]).new()
+	camp_hub = hub
+	add_child(hub)
+	hub.setup(self)
+	hub.camp_store = ctx.profile
+	camp_morning = _take_script(CAMP_MORNING_PATH).new()
+	add_child(camp_morning)
+	camp_morning.setup(hub, self)
+	camp_morning.darkened.connect(_raise_first_park)
+	camp_morning.shown.connect(_boot.bind("dawn_first_picture"))
+	camp_morning.ended.connect(_boot.bind("dawn_end"))
+	# Play says that it starts until nobody sees it any more.
+	camp_morning.darkened.connect(screens.sync_play_waiting.bind(false, 1.0))
+	hub.guests.append(CAMP_ANSWERS)
 
 
 func _menu_script(step: int) -> Script:
@@ -1881,8 +1893,10 @@ func _process(delta: float) -> void:
 		_step_menu_music(delta)
 	if _camp_wanted:
 		_step_camp()
-	if _gameplay_ready and _pending_pilot >= 0:
+	if _pending_pilot >= 0 and (_gameplay_ready or _camp_stands_first()):
 		_step_morning()
+	elif _camp_stands_first() and not _gameplay_ready:
+		_build_camp_first()
 	if test_mode:
 		return
 	_step_menu_modules_later()
@@ -2212,6 +2226,34 @@ func _owe_day() -> void:
 		screens.ui_profile.mark_seen(DAY_OWED)
 
 
+# On a computer's first start Camp goes up as soon as there is ground, before the fights and the title's stage.
+func _camp_first() -> bool:
+	return _started_cold and AppShell.flag_value("--dawn=") == "on"
+
+
+func _camp_stands_first() -> bool:
+	return _camp_first() and _gameplay_setup_step >= 2 and not _building_module or camp_hub != null and not _gameplay_ready
+
+
+func _build_camp_first() -> void:
+	const FRAME_USEC := 9000
+	if camp_hub == null:
+		if [MENU_PATHS[2], CAMP_MORNING_PATH, CAMP_ANSWERS].all(_bg_loaded.has):
+			_raise_camp()
+			_boot("camp_first_begins")
+		return
+	var from := Time.get_ticks_usec()
+	var up: bool = camp_hub.built
+	while not up and Time.get_ticks_usec() - from < FRAME_USEC:
+		up = camp_hub.build_a_little()
+		if camp_hub.only_waits():
+			break
+	if up and _pending_play_action == "start":
+		_boot("camp_first_stands")
+		_pending_play_action = ""
+		_open_day(flow.classes.find(gate_pilot()))
+
+
 func _open_day(index: int) -> void:
 	_pending_pilot = index
 	_pending_on = flow.state_name()
@@ -2245,7 +2287,7 @@ func _step_morning() -> void:
 		return
 	var late := SimClock.display_msec() - _pending_since_ms > (FIRST_PATIENCE_MS if _first_start else PATIENCE_MS)
 	var up := false
-	if _menu_step < MENU_STEPS:
+	if camp_hub == null:
 		if _bg_loaded.has(MENU_PATHS[_menu_step]) or _bg_queue.is_empty() and _bg_inflight.is_empty():
 			_menu_step_once()
 	else:
@@ -2256,15 +2298,26 @@ func _step_morning() -> void:
 	if not late and not (up and _driver_knows_camp()):
 		if not from_title:
 			screens.wait_for_park(index)
-		screens.sync_play_waiting(true, camp_hub.how_built() if _menu_step >= MENU_STEPS else 0.0, CAMP_WAIT)
+		screens.sync_play_waiting(true, camp_hub.how_built() if camp_hub != null else 0.0, CAMP_WAIT)
 		return
 	_pending_pilot = -1
 	var go := _launch_known.bind(_leave_menu.bind(flow.classes[index].id)) if from_title else _take_off.bind(index)
+	if not _gameplay_ready:
+		var ready_go := go
+		go = func(): _go_when_ready(ready_go)
 	if not up or not camp_morning.play(camp_morning.days() + 1, flow.classes[index], go, camp_morning.seen()):
 		screens.sync_play_waiting(false, 1.0)
 		if ctx.profile != null and not ctx.profile.began_a_run():
 			screens.ui_profile.mark_seen(DAY_OWED)
 		go.call()
+
+
+func _go_when_ready(go: Callable) -> void:
+	while not _gameplay_ready:
+		await get_tree().process_frame
+	_boot("camp_first_goes")
+	_listen_for_progress()
+	go.call()
 
 
 # On a first start Camp's first picture would stand still until the driver has compiled it.
