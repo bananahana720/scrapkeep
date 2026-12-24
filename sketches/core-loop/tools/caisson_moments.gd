@@ -113,6 +113,11 @@ func _win() -> void:
 
 
 func _reads() -> void:
+	# From the rim, as a player first sees him.
+	_place(fight.centre + Vector3(4, 0, 50), Vector3.FORWARD, 14.0)
+	await _seconds(0.3)
+	_tell("shot from the rim")
+	await _seconds(1.5)
 	_place(fight.centre + Vector3(4, 0, 26), Vector3.FORWARD, 0.0)
 	hands.hold = {}
 	await _seconds(1.5)

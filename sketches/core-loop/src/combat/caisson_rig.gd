@@ -64,8 +64,8 @@ const ASIDE := 0.08
 const PARTS_NEAR := Vector2(14.0, 26.0)
 # From the last blow until he lies still and his lamps are out. So long no card may cover him.
 const FALLS_S := 2.0
-# Beaten, he lies this far to the side of the plate and towards the gates: in the picture, but not before a gate.
-const LIES_AT := Vector2(17.0, -12.0)
+# Beaten, he lies this far to the side of the plate and towards the gates: in the picture, but not before a gate or its name.
+const LIES_AT := Vector2(23.0, -6.0)
 
 var water := Pool.new()
 var lamps := []
