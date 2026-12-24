@@ -65,6 +65,10 @@ const COLLISION_DISABLED := 0
 const MESH_LODS := 7
 const MESH_SIZE := 48
 const MAP_TYPES := [2, 0, 1]
+# On a render node: when its maps last went to the card, as LayeredTextures.now().
+const UPLOADED := &"maps_uploaded"
+# Three maps of four bytes a texel.
+const MAPS_BYTES := 3 * REGION_COUNT * REGION_SIZE * REGION_SIZE * 4
 const MAP_GAP_FRAMES := 10
 # Nobody rolls behind a held picture, so an upload may follow the last one sooner.
 const HELD_MAP_GAP_FRAMES := 2
@@ -642,6 +646,32 @@ static func looks_bytes(assets: Object) -> int:
 			if is_instance_valid(picture):
 				bytes += LayeredTextures.size_on_card(picture.get_width(), picture.get_height(), picture.get_format(), true)
 	return bytes
+
+
+# A render node that has made way for another and goes when LayeredTextures lets go of this.
+class SetAside:
+	extends RefCounted
+
+	var _render: Node3D
+
+	func _init(render: Node3D) -> void:
+		_render = render
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_PREDELETE and is_instance_valid(_render):
+			_render.queue_free()
+
+
+# The node to draw the next park with. Terrain3D frees the maps of a node as soon as it gets new ones, and freed soon
+# after their upload they can crash the graphics driver (see LayeredTextures). So a node with young maps is set aside
+# whole, and another takes its place. On a normal ride they are minutes old: it takes a death soon after the next park was built.
+static func rested(render: Node3D, id: String) -> Node3D:
+	if not render.has_meta(UPLOADED) or LayeredTextures.is_over(render.get_meta(UPLOADED)):
+		return render
+	var label := String(render.name)
+	render.name = "SetAside"
+	LayeredTextures.hold(SetAside.new(render), MAPS_BYTES + looks_bytes(render.assets))
+	return make_render(render.get_parent(), label, "", id)
 
 
 static func clear_render(render: Node3D) -> void:
@@ -1608,6 +1638,7 @@ func _attach_step(deadline: int) -> void:
 			return
 		_map_wait = 0
 		_next_map = renew_map(terrain3d.data, _next_map)
+		terrain3d.set_meta(UPLOADED, LayeredTextures.now())
 		if deadline >= 0:
 			return
 	if _next_map < MAP_TYPES.size():

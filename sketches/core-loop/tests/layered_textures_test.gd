@@ -5,6 +5,8 @@ const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const LayeredTextures := preload("res://src/core/layered_textures.gd")
 const FarLand := preload("res://src/presentation/far_land.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
+const Terrain := preload("res://src/world/terrain.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const WORKS := "user://layered_textures_test_works.bin"
 const FOUNDRY := "res://assets/textures/surfaces/foundry_%s.webp"
@@ -121,12 +123,52 @@ func _run() -> void:
 	t.check("and counted", LayeredTextures.waiting_bytes() > 0)
 	looks.free()
 	_reset()
+	await _ground_places(t)
+	_reset()
 	_shared_by_content(t)
 	t.eq("no script writes into a layered texture", _writers(), [] as Array[String])
 	_reset()
 	await _from_tasks(t)
 	_reset()
 	quit(t.verdict())
+
+
+# A park that comes into the place of another gets new maps there, and Terrain3D frees the old ones at once.
+func _ground_places(t: T) -> void:
+	var world := Node3D.new()
+	root.add_child(world)
+	var camera := Camera3D.new()
+	world.add_child(camera)
+	camera.current = true
+	var terrain := Terrain.new(ParkDefs)
+	terrain.build(world)
+	terrain.use(1)
+	terrain.prepare(2)
+	terrain.use(2)
+	_reset()
+	var young: Node3D = world.get_node("ParkRender1")
+	var maps: RID = young.data.get_height_maps_rid()
+	t.check("a park that was built has maps", maps.is_valid() and young.has_meta(ParkTerrain.UPLOADED))
+	terrain.prepare(3)
+	var drawn: Node3D = terrain.park_ground(3).terrain3d
+	t.check("the park after a quick one gets a place of its own", drawn != young and drawn.name == &"ParkRender1", str(drawn.name))
+	t.check("the maps of the quick one stay as they are", is_instance_valid(young) and young.data.get_height_maps_rid() == maps and not young.visible)
+	LayeredTextures.step(0, 0)
+	t.check("and are counted", LayeredTextures.waiting_bytes() >= ParkTerrain.MAPS_BYTES)
+	LayeredTextures.step(HOLD - 1, FRAMES)
+	await process_frame
+	t.check("until their time is up", is_instance_valid(young))
+	LayeredTextures.step(HOLD, FRAMES)
+	await process_frame
+	await process_frame
+	t.check("then they go", not is_instance_valid(young))
+	var rested: Node3D = world.get_node("ParkRender2")
+	var long_ago := LayeredTextures.now() - Vector2i(HOLD, FRAMES)
+	rested.set_meta(ParkTerrain.UPLOADED, long_ago)
+	t.check("a place whose maps are old enough is used again", ParkTerrain.rested(rested, "park_sinkhole") == rested)
+	rested.set_meta(ParkTerrain.UPLOADED, long_ago + Vector2i(0, 1))
+	t.check("a frozen game does not make them older", ParkTerrain.rested(rested, "park_sinkhole") != rested)
+	world.free()
 
 
 # Every way through BackgroundLoads leaves a scan here, also when whoever asked never takes it.

@@ -372,6 +372,7 @@ func _build_park_stage(i: int, threaded: bool) -> void:
 	var slot := _render_owner.find(-1)
 	if slot >= 0:
 		_render_owner[slot] = i
+		_render[slot] = ParkTerrain.rested(_render[slot], String(m.title))
 	ground.start(String(m.title), m, threaded, _render[slot] if slot >= 0 else null)
 	_show_render()
 	holder.process_mode = Node.PROCESS_MODE_DISABLED if _arena else Node.PROCESS_MODE_INHERIT

@@ -8,7 +8,8 @@ extends RefCounted
 # passes nothing on. A load that wants a kept texture again gets it back instead of making a second one.
 # So the name says everything a texture is made of (content_name, or a file's checksum), and nobody writes
 # into a layered texture once it is made. Terrain3D makes arrays of its own:
-# those of its ground looks live as long as the Terrain3DAssets, which hold() keeps; its maps it frees itself.
+# those of its ground looks live as long as the Terrain3DAssets, which hold() keeps, and its maps as long as the
+# node, which ParkTerrain.rested() sets aside.
 
 const HOLD_MS := 30_000
 const HOLD_FRAMES := 60
@@ -128,8 +129,18 @@ static func size_on_card(width: int, height: int, format: Image.Format, mipmaps:
 	return bytes + (floori(bytes / 3.0) if mipmaps else 0)
 
 
+# Milliseconds and drawn frames: the card waits for both.
+static func now() -> Vector2i:
+	return Vector2i(Time.get_ticks_msec(), Engine.get_frames_drawn())
+
+
+static func is_over(since: Vector2i) -> bool:
+	var gone := now() - since
+	return gone.x >= HOLD_MS and gone.y >= HOLD_FRAMES
+
+
 static func _step() -> void:
-	step(Time.get_ticks_msec(), Engine.get_frames_drawn())
+	step(now().x, now().y)
 
 
 static func step(now_ms: int, frame: int) -> void:
