@@ -5,11 +5,12 @@ const Ace := preload("res://src/presentation/ace_sequencer.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 const WardenMusic := preload("res://src/presentation/warden_music.gd")
+const FlumePressure := preload("res://src/combat/flume_pressure.gd")
 const T := preload("res://tests/support/t.gd")
 const AceStub := preload("res://tests/support/ace_stub.gd")
 
 # A hard blow of the ball that takes a phase off a Warden stands alone: the band is silent and its drop comes on the
-# first half bar 0.6 s or more after it (warden_music.gd PHASE_RETURN). A soft blow has its drop on the next beat, and
+# first beat 0.6 s or more after it (warden_music.gd PHASE_RETURN). A soft blow has its drop on the next beat, and
 # the blow that beats the Warden leaves the break and the reward where every other end has them. The real Game, with a
 # stand-in for the Warden and its blows told over the game's own events.
 
@@ -25,6 +26,7 @@ var _game
 var _audio
 var _band
 var _guard: Guard
+var _waits: Array[float] = []
 
 
 func _initialize() -> void:
@@ -51,6 +53,9 @@ func _run() -> void:
 	if t.check("the recorded band plays the fight", _audio.ace_playing() and _band.mode == "warden", _band.mode):
 		for ninth in 9:
 			_phase(ninth, true)
+		# The first piece torn off the Flume's Warden buys the player REST, and then the valve warns.
+		var nearest: float = _waits.map(func(wait): return absf(FlumePressure.REST - wait)).min()
+		t.check("no drop starts within 0.3 s of the Flume's next warning", _waits.size() == 9 and nearest >= 0.3, "%.2f s apart, drops after %s" % [nearest, _waits])
 		_phase(3, false)
 		_last()
 	_game.flow.warden = null
@@ -113,8 +118,9 @@ func _phase(ninth: int, hard: bool) -> void:
 		return
 	var part: int = _band.grid_bar / int(WardenMusic.PHASE_RETURN["per_bar"])
 	var least := int(float(WardenMusic.PHASE_RETURN["wait_s"]) * Harmony.RATE)
+	_waits.append(snappedf(float(wait) / Harmony.RATE, 0.01))
 	var name := "a hard blow %d ninths into the bar" % ninth
-	t.check(name + ": the drop is on the first half bar after the wait", wait >= least and wait < least + part and posmod(places[0] - origin, part) == 0,
+	t.check(name + ": the drop is on the first beat after the wait", wait >= least and wait < least + part and posmod(places[0] - origin, part) == 0,
 		"%.2f s, off by %d" % [float(wait) / Harmony.RATE, posmod(places[0] - origin, part)])
 	_audio.advance_music(Ace.GAP_RAMP * 2)
 	var loudest := 0.0

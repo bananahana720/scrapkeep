@@ -768,7 +768,7 @@ static func guard_state(was: String, posture: float, staggered: bool) -> String:
 
 
 # from: the drop waits until this frame and then for an even part of a bar, per_bar of them to one.
-func follow_guard(posture: float, staggered: bool, landed: bool, from := -1, per_bar := 2) -> int:
+func follow_guard(posture: float, staggered: bool, landed: bool, from := -1, per_bar := 4) -> int:
 	if mode != "warden":
 		return -1
 	var state := guard_state(warden_state, posture, staggered)
@@ -781,7 +781,7 @@ func follow_guard(posture: float, staggered: bool, landed: bool, from := -1, per
 
 
 # With a from the band is silent up to the drop: no fill leads into it.
-func drop_now(from := -1, per_bar := 2) -> int:
+func drop_now(from := -1, per_bar := 4) -> int:
 	if flat or mode in ["off", "menu"] or (mode == "piece" and not piece_after_drop and section in ["break", "return", "home"]):
 		return -1
 	if mode == "piece" and pending.get("section", "") == "break":
