@@ -17,7 +17,7 @@ static func join(parts: Array[Dictionary], middle: Vector2, reach: float, out: A
 			for i in place.size():
 				close[i] = int(middle.distance_to(Vector2(place[i].x, place[i].z)) < reach)
 			var corners := PackedInt32Array(range(place.size()))
-			if arrays[Mesh.ARRAY_INDEX] != null:
+			if typeof(arrays[Mesh.ARRAY_INDEX]) != TYPE_NIL:
 				corners = arrays[Mesh.ARRAY_INDEX]
 			var first := points.size()
 			for i in range(0, corners.size(), 3):
@@ -26,7 +26,7 @@ static func join(parts: Array[Dictionary], middle: Vector2, reach: float, out: A
 						order.append(first + corners[i + k])
 			points.append_array(place)
 			var light := PackedVector2Array()
-			if part["baked"] and arrays[Mesh.ARRAY_TEX_UV] != null:
+			if part["baked"] and typeof(arrays[Mesh.ARRAY_TEX_UV]) != TYPE_NIL:
 				light = arrays[Mesh.ARRAY_TEX_UV]
 			light.resize(place.size())
 			lamps.append_array(light)

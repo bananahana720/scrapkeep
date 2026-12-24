@@ -1,5 +1,5 @@
 {
-  "bake_json_sha256": "37a7b0a3625f34b13f91254b4803965e62f55c72ea983ec21a57979d9c3ba1e0",
+  "bake_json_sha256": "6655aae0ca831387fba0020909e1e7aabf5fcc7ddf26f2f5dc9e6487eeb30b30",
   "files": {
     "cliff_mask.bin": "0edbbf535df9f072a178f64c1a4c21f93ef83f087931aec7378efd7a6ca9697b",
     "cliffs.res": "97d787e252bc6b66bc394edd541a33d3d258ef955d5b75cab21e8f69d5310eb5",
@@ -10,7 +10,7 @@
   "schema": "scrapkeep-cliff-bake/1",
   "stones": 54695,
   "tiles": 244,
-  "tool_sha256": "3a76288d62780730a92c7db3c31b03a384de8e1a18378360f722c4f018ff5279",
+  "tool_sha256": "1d87f13a95a53bc88daca1774364dcc7741b93162c2952a31ba509c48f19a088",
   "triangles": 732178,
   "vertices": 419446
 }

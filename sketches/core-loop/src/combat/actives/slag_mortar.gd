@@ -16,7 +16,9 @@ const LOCK_REACH := 24.0
 const AHEAD := 10.0
 const KNOCK := 10.0
 const BLAST_TIER_BONUS := 1
+# The slag's own heat, never a ring: red to orange on the ground means "this hurts you".
 const COLOR := Color("ff7a29")
+const RING_COLOR := Palette.AMBER
 const KIND := "slag_mortar"
 const IMPACT := "cannon"
 const SOURCE := "special"
@@ -46,8 +48,6 @@ func clear() -> void:
 	for z in zones:
 		if is_instance_valid(z.get("ring")):
 			z["ring"].queue_free()
-		if is_instance_valid(z.get("pool_node")):
-			z["pool_node"].queue_free()
 	zones.clear()
 
 
@@ -78,7 +78,7 @@ func begin(rack, row: Dictionary) -> void:
 	_free_pending()
 	var at := ActiveFx.target_spot(ctx, combat, LOCK_REACH, AHEAD)
 	var r := radius_for(int(rack.bonus))
-	var ring: Node3D = Telegraph.ring(ctx.root, combat.ground, Threat.Type.INSTANT, at, r, REACH_UP, COLOR)
+	var ring: Node3D = Telegraph.own_ring(ctx.root, combat.ground, at, r, REACH_UP, RING_COLOR)
 	ring.set_progress(0.0)
 	pending = {"ring": ring, "at": ring.center, "radius": r, "warn": maxf(float(row.get("windup", 0.35)), 0.05), "age": 0.0}
 	combat.effects.spark(ring.center + Vector3.UP * 1.2, ActiveFx.peak(COLOR))
@@ -103,11 +103,11 @@ func _launch(rack, row: Dictionary, bonus: int, scale: float, source_tag: String
 		pending = {}
 	else:
 		at = ActiveFx.target_spot(ctx, combat, LOCK_REACH, AHEAD)
-		ring = Telegraph.ring(ctx.root, combat.ground, Threat.Type.INSTANT, at, r, REACH_UP, COLOR)
+		ring = Telegraph.own_ring(ctx.root, combat.ground, at, r, REACH_UP, RING_COLOR)
 	ring.set_progress(1.0)
 	blasts += 1
 	last_at = at
-	combat.effects.ring(at, r, ActiveFx.peak(COLOR))
+	combat.effects.ring(at, r, ActiveFx.peak(ActiveFx.OWN_TONE))
 	combat.effects.spark(at + Vector3.UP * 1.6, ActiveFx.peak(COLOR))
 	if ctx.destructibles != null and is_instance_valid(ctx.destructibles) and ctx.destructibles.has_method("on_blast"):
 		ctx.destructibles.on_blast(at, r, KIND, BLAST_TIER_BONUS)
@@ -121,10 +121,8 @@ func _launch(rack, row: Dictionary, bonus: int, scale: float, source_tag: String
 	for enemy in combat.get_tree().get_nodes_in_group("enemy"):
 		if is_instance_valid(enemy) and not enemy.is_dead() and ring.contains(enemy.global_position):
 			combat.deal_proc_hit(enemy, KIND, dmg, enemy.global_position - at, KNOCK, "", source_tag, IMPACT)
-	var pool_node := _spawn_slag_pool(at, r)
 	zones.append({
 		"ring": ring,
-		"pool_node": pool_node,
 		"at": at,
 		"radius": r,
 		"left": ZONE_SECONDS,
@@ -133,69 +131,6 @@ func _launch(rack, row: Dictionary, bonus: int, scale: float, source_tag: String
 		"source": PROC_SOURCE,
 	})
 	return 1
-
-
-static func build_slag_pool_mesh(radius: float) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var segs := 20
-	var ink := ActiveFx.peak(Color(Palette.CHARCOAL.r, Palette.CHARCOAL.g, Palette.CHARCOAL.b, 0.94))
-	var crust := ActiveFx.peak(Color(Palette.CHARCOAL.lerp(Palette.RUST, 0.45), 0.90))
-	var molten := ActiveFx.peak(Color(COLOR.r, COLOR.g, COLOR.b, 0.92))
-	var core := ActiveFx.peak(Color(Palette.AMBER.r, Palette.AMBER.g, Palette.AMBER.b, 0.96))
-	var crust_r := radius * 0.91
-	var mid_r := radius * 0.72
-	var inner_r := radius * 0.40
-	for i in segs:
-		var a0 := TAU * float(i) / float(segs)
-		var a1 := TAU * float(i + 1) / float(segs)
-		var d0 := Vector3(cos(a0), 0.0, sin(a0))
-		var d1 := Vector3(cos(a1), 0.0, sin(a1))
-		var rim_h0 := 0.16 if i % 2 == 0 else 0.08
-		var rim_h1 := 0.16 if (i + 1) % 2 == 0 else 0.08
-		st.set_color(core); st.add_vertex(Vector3(0.0, 0.06, 0.0))
-		st.set_color(molten); st.add_vertex(d0 * inner_r + Vector3(0.0, 0.05, 0.0))
-		st.set_color(molten); st.add_vertex(d1 * inner_r + Vector3(0.0, 0.05, 0.0))
-		st.set_color(molten); st.add_vertex(d0 * inner_r + Vector3(0.0, 0.05, 0.0))
-		st.set_color(molten); st.add_vertex(d0 * mid_r + Vector3(0.0, 0.08, 0.0))
-		st.set_color(molten); st.add_vertex(d1 * mid_r + Vector3(0.0, 0.08, 0.0))
-		st.set_color(molten); st.add_vertex(d0 * inner_r + Vector3(0.0, 0.05, 0.0))
-		st.set_color(molten); st.add_vertex(d1 * mid_r + Vector3(0.0, 0.08, 0.0))
-		st.set_color(molten); st.add_vertex(d1 * inner_r + Vector3(0.0, 0.05, 0.0))
-		st.set_color(molten); st.add_vertex(d0 * mid_r + Vector3(0.0, 0.08, 0.0))
-		st.set_color(crust); st.add_vertex(d0 * crust_r + Vector3(0.0, rim_h0, 0.0))
-		st.set_color(crust); st.add_vertex(d1 * crust_r + Vector3(0.0, rim_h1, 0.0))
-		st.set_color(molten); st.add_vertex(d0 * mid_r + Vector3(0.0, 0.08, 0.0))
-		st.set_color(crust); st.add_vertex(d1 * crust_r + Vector3(0.0, rim_h1, 0.0))
-		st.set_color(molten); st.add_vertex(d1 * mid_r + Vector3(0.0, 0.08, 0.0))
-		st.set_color(crust); st.add_vertex(d0 * crust_r + Vector3(0.0, rim_h0, 0.0))
-		st.set_color(ink); st.add_vertex(d0 * radius + Vector3(0.0, rim_h0 * 0.45, 0.0))
-		st.set_color(ink); st.add_vertex(d1 * radius + Vector3(0.0, rim_h1 * 0.45, 0.0))
-		st.set_color(crust); st.add_vertex(d0 * crust_r + Vector3(0.0, rim_h0, 0.0))
-		st.set_color(ink); st.add_vertex(d1 * radius + Vector3(0.0, rim_h1 * 0.45, 0.0))
-		st.set_color(crust); st.add_vertex(d1 * crust_r + Vector3(0.0, rim_h1, 0.0))
-	st.generate_normals()
-	return st.commit()
-
-
-func _spawn_slag_pool(at: Vector3, radius: float) -> MeshInstance3D:
-	if combat == null or not combat.is_inside_tree():
-		return null
-	var node := MeshInstance3D.new()
-	node.name = "SlagMortarPool"
-	node.mesh = build_slag_pool_mesh(radius)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.render_priority = 1
-	node.material_override = mat
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	combat.add_child(node)
-	node.global_position = at + Vector3.UP * 0.04
-	return node
 
 
 func step(delta: float) -> void:
@@ -219,7 +154,7 @@ func step(delta: float) -> void:
 			z["tick"] = ZONE_INTERVAL
 			var at: Vector3 = z["at"]
 			var r: float = float(z["radius"])
-			combat.effects.ring(at, r, ActiveFx.peak(COLOR))
+			combat.effects.ring(at, r, ActiveFx.peak(ActiveFx.OWN_TONE))
 			if ctx.build != null and ctx.build.get("field") != null:
 				ctx.build.field.apply(ELEMENT, at, PROC_SOURCE)
 			for enemy in combat.get_tree().get_nodes_in_group("enemy"):
@@ -229,6 +164,4 @@ func step(delta: float) -> void:
 			kept.append(z)
 		else:
 			ring.queue_free()
-			if is_instance_valid(z.get("pool_node")):
-				z["pool_node"].queue_free()
 	zones = kept

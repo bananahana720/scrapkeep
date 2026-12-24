@@ -2096,6 +2096,7 @@ static func warm_views() -> Array[Node3D]:
 	var glass := RollGlass.new()
 	glass.show_speed(12.0, false)
 	out.append(glass)
+	out.append_array(RollContact.warm_views())
 	for kind in BURSTS:
 		var spec: Dictionary = BURSTS[kind]
 		var look: String = BURST_LOOKS[kind]

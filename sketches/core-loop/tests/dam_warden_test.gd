@@ -1,6 +1,9 @@
 # smoke: solo timeout=300s
 extends SceneTree
 
+# Plants, each must turn this red: --plant-no-call (the wave's sign does not swell when the water starts),
+# --plant-always-swollen (it is large all the time).
+
 const Game := preload("res://src/game.gd")
 const Winch := preload("res://src/presentation/dam_winch.gd")
 const Dam := preload("res://src/combat/warden_dam.gd")
@@ -288,6 +291,14 @@ func _behind(w) -> void:
 	var marks = game.hud.edge_markers
 	var at_edge := func() -> Array:
 		return marks.shown().filter(func(mark): return mark.has("head")).map(func(mark): return mark.head)
+	# How large the wave's sign is drawn, 1 while it is calm. Not there: 0.
+	var swell := func() -> float:
+		if at_edge.call() != [marks.WAVE]:
+			return 0.0
+		if T.plant_active("--plant-always-swollen"):
+			return 1.3
+		var signs: Array = marks.shown().filter(func(mark): return mark.has("head"))
+		return 1.0 if T.plant_active("--plant-no-call") else signs[0].get("swell", 1.0)
 	for look in [Vector3.FORWARD, Vector3.LEFT]:
 		_place(1.05, look)
 		var ran := 0
@@ -295,20 +306,22 @@ func _behind(w) -> void:
 			d.count.time = -1.0
 			game.camera.snap(look)
 			ran += await _picture()
+		var calm: float = swell.call()
+		t.eq("before the water runs its sign stands calm at the edge", calm, 1.0)
 		d.count.time = Count.COUNT
 		ran = 0
-		var came := -1
-		var swelled := false
+		var called := -1
+		var largest := 0.0
 		var kept := true
 		while ran < hz:
 			game.camera.snap(look)
 			ran += await _picture()
-			var there: bool = at_edge.call() == [marks.WAVE]
-			came = ran if there and came < 0 else came
-			kept = kept and (there or came < 0)
-			swelled = swelled or marks.shown().any(func(mark): return mark.get("swell", 1.0) > 1.2)
-		t.check("water that starts out of the picture has its wave at the edge within 0.2 s", d.sheet_live() and came > 0 and came <= 0.2 * hz, "%d ticks, %s" % [came, at_edge.call()])
-		t.check("it calls once and stays", kept and swelled, str(marks.shown()))
+			var now: float = swell.call()
+			called = ran if now > 1.0 and called < 0 else called
+			kept = kept and now > 0.0
+			largest = maxf(largest, now)
+		t.check("water that starts out of the picture calls with it within 0.2 s", d.sheet_live() and called >= 0 and called <= 0.2 * hz, "%d steps, %s" % [called, at_edge.call()])
+		t.check("the sign swells once and stays", kept and largest > 1.2 and swell.call() == 1.0, "kept %s, largest %.2f, %s" % [kept, largest, marks.shown()])
 	# Onto the water with the lens still looking out.
 	d.count.time = Count.COUNT + 0.1
 	var foot: Vector3 = d.foot(w)
