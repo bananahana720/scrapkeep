@@ -2910,17 +2910,9 @@ function lintRecords(directory, relative) {
   for (const file of unlisted(trackedAssets(root), registry))
     findings.push(finding("L54", file, 1, `this picture or model ${NO_ROW}`));
   for (const { file, line, message } of solidShapeFindings(directory))
-    findings.push(
-      finding("L56", `${relative}/${file}`, line, message, {
-        unconditional: true,
-      }),
-    );
+    findings.push(finding("L56", `${relative}/${file}`, line, message, { unconditional: true }));
   for (const { file, message } of glibcFindings(directory))
-    findings.push(
-      finding("L61", `${relative}/${file}`, 1, message, {
-        unconditional: true,
-      }),
-    );
+    findings.push(finding("L61", `${relative}/${file}`, 1, message, { unconditional: true }));
   const namesPath = existsSync(NAMES_DATA_FILE)
     ? NAMES_DATA_FILE
     : path.join(directory, "design-v3", "NAMES.md");
