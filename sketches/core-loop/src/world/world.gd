@@ -1883,7 +1883,10 @@ func _step_director(delta: float) -> void:
 	var v: Vector3 = ctx.player.state.velocity
 	var forward: Vector3 = ctx.heading()
 	director.all_packs_elite = ctx.run != null and ctx.run.has_method("override_on") and ctx.run.override_on("all_packs_elite")
-	director.mind_the_crews(delta, crews.whereabouts() if is_instance_valid(crews) else [], Vector2(ball.x, ball.z), ctx.flow.state_name() in Crews.BIG_FIGHTS)
+	var big_fight: bool = ctx.flow.state_name() in Crews.BIG_FIGHTS
+	if is_instance_valid(crews):
+		crews.big_fight = big_fight
+	director.mind_the_crews(delta, crews.whereabouts() if is_instance_valid(crews) else [], Vector2(ball.x, ball.z), big_fight)
 	var due: Array = director.advance(delta, alive, Vector2(ball.x, ball.z), Vector2(v.x, v.z), Vector2(forward.x, forward.z), _home_alive)
 	for tier in director.take_threat_rises():
 		ctx.events.threat_rose.emit(tier)

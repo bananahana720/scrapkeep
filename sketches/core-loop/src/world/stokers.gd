@@ -4,7 +4,8 @@ extends Node3D
 # push it at the ball. Where the ground falls it gets away from them, ahead of a ball that comes down slowly, and they run
 # after it until it tips. Hit, the
 # cart tips and its coals make one long hearth the way the ball went. From the side they go over like skittles, get up and
-# go on. Nothing here is solid and nothing takes speed. Rows: crew_defs.gd.
+# go on. While machines fight near by, the cart stands and all four watch from behind it. Nothing here is solid and nothing
+# takes speed. Rows: crew_defs.gd.
 
 const BallSense := preload("res://src/combat/ball_sense.gd")
 const Sweepers := preload("res://src/world/sweepers.gd")
@@ -14,13 +15,15 @@ signal wound_up(who: int, to: Vector3)
 signal thrown(who: int, from: Vector3, to: Vector3, seconds: float)
 signal landed(at: Vector3)
 signal braced
+# Machines fight near by: the shovel goes down.
+signal startled
 signal tipped(at: Vector3, way: Vector3, closing: float)
 signal righted
 signal ran_away
 signal shoved(side: int)
 signal knocked_over(who: int, velocity: Vector3)
 
-enum { WORK, BRACE, TIPPED, RUNAWAY }
+enum { WORK, BRACE, TIPPED, RUNAWAY, WATCH }
 
 const HERE_M := 0.5
 # A fire burns no nearer to a spot that stays cold, and so far ahead a cart that has got away tips before it.
@@ -46,6 +49,9 @@ var tip_side := 1
 var folk: Array[Dictionary] = []
 var fires: Array[Dictionary] = []
 var pots: Array[Dictionary] = []
+# Where machines fight near by, INF when none do, and when they stop minding it.
+var fight_at := Vector3.INF
+var _minds_until := 0.0
 var _ends: Array[Vector3] = []
 var _to := 0
 var _until := 0.0
@@ -81,6 +87,7 @@ func reset() -> void:
 	_pushes.clear()
 	folk.clear()
 	state = WORK
+	fight_at = Vector3.INF
 	tip = 0.0
 	_passes = 0
 	_cart_flung = {}
@@ -95,6 +102,17 @@ func reset() -> void:
 		folk.append({"at": _spot(row.spots[i]), "way": cart_way, "speed": 0.0, "down": 0.0, "winds": 0.0, "to": Vector3.INF, "flung": {},
 			# Nobody is quite as quick as the next one.
 			"quick": _rng.randf_range(0.85, 1.1), "late": _rng.randf_range(0.0, 0.18)})
+
+
+# Where the cart goes to and fro.
+func line() -> Array[Vector3]:
+	return _ends
+
+
+# Machines fight round `at`. They mind it until "stay_s" after they were last told.
+func mind(at: Vector3) -> void:
+	fight_at = at
+	_minds_until = clock + row.watch.stay_s
 
 
 func _spot(place: Array) -> Vector3:
@@ -130,6 +148,8 @@ func step(delta: float) -> void:
 # --- the cart ---
 
 func _look(here: Vector3, velocity: Vector3) -> void:
+	if clock >= _minds_until:
+		fight_at = Vector3.INF
 	if state == TIPPED or state == RUNAWAY:
 		return
 	if _flat(velocity).length() < row.runaway.slower_than and _comes_down(here, velocity):
@@ -137,13 +157,20 @@ func _look(here: Vector3, velocity: Vector3) -> void:
 		return
 	var coming := BallSense.sense(here, velocity, 0.0, cart_at, row.sees_wide)
 	if coming.hits() and coming.touch < row.sees_s and _flat(velocity).length() > 4.0:
-		if state == WORK:
+		if state != BRACE:
 			state = BRACE
 			for i in folk.size():
 				folk[i].winds = 0.0
 			braced.emit()
 		_until = clock + row.stay_s
-	elif state == BRACE and clock >= _until:
+	elif state == BRACE:
+		if clock >= _until:
+			state = WATCH if fight_at.is_finite() else WORK
+	elif fight_at.is_finite():
+		if state == WORK:
+			state = WATCH
+			startled.emit()
+	else:
 		state = WORK
 
 
@@ -188,9 +215,14 @@ func _get_away(speed: float, seconds: float) -> void:
 func pushers() -> int:
 	var n := 0
 	for i in folk.size():
-		if folk[i].down <= 0.0 and _flat(folk[i].at - _spot(row.braced[i] if state == BRACE else row.spots[i])).length() < 1.6:
+		if folk[i].down <= 0.0 and _flat(folk[i].at - _spot(row.braced[i] if _behind_it() else row.spots[i])).length() < 1.6:
 			n += 1
 	return n
+
+
+# Whether all four are behind the cart.
+func _behind_it() -> bool:
+	return state == BRACE or state == WATCH
 
 
 func _step_cart(delta: float, here: Vector3, velocity: Vector3) -> void:
@@ -204,6 +236,13 @@ func _step_cart(delta: float, here: Vector3, velocity: Vector3) -> void:
 		return
 	if state == RUNAWAY:
 		_run_on(delta, here, velocity)
+		return
+	if state == WATCH:
+		# It stands between them and the fight, and does not turn for every step a machine takes.
+		var off := _flat(fight_at - cart_at)
+		if off.length() > HERE_M and cart_way.angle_to(off) > deg_to_rad(row.watch.turn_from_deg):
+			cart_way = _turned(cart_way, off.normalized(), deg_to_rad(row.watch.turn_dps) * delta)
+		_meet_cart(here, velocity, 0.0)
 		return
 	var goal := _flat(here - cart_at) if state == BRACE else _flat(_ends[_to] - cart_at)
 	if state == WORK and goal.length() < 2.0:
@@ -414,7 +453,7 @@ func _step_folk(delta: float, here: Vector3, velocity: Vector3) -> void:
 			if not one.flung.is_empty():
 				one.at = _on_ground(_fly(one.flung, delta))
 			continue
-		var place := _spot(row.braced[i] if state == BRACE else (row.chase[i] if state == RUNAWAY else row.spots[i]))
+		var place := _spot(row.braced[i] if _behind_it() else (row.chase[i] if state == RUNAWAY else row.spots[i]))
 		if state == TIPPED:
 			# Round the cart, looking at it.
 			place = _on_ground(cart_at + Vector3.BACK.rotated(Vector3.UP, TAU * i / folk.size() + 0.4) * 3.4)

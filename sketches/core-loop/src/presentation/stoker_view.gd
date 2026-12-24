@@ -60,6 +60,7 @@ func show_crew(from: Stokers, heard: Callable, seed_value: int) -> void:
 		_hear(at, 6.0, 0.9, "pins_crash")
 		_dust(at, 40, 9.0, 80.0))
 	crew.ran_away.connect(func(): _hear(crew.cart_at, 4.0, 1.3, "guard_creak"))
+	crew.startled.connect(func(): _hear(crew.folk[crew.row.shovel.who].at, 0.0, 1.2, "clank"))
 	crew.righted.connect(func(): _hear(crew.cart_at, 3.0, 0.8, "clank"))
 	crew.knocked_over.connect(func(who, velocity):
 		var flung: Dictionary = crew.folk[who].flung
@@ -156,7 +157,7 @@ func _dress() -> void:
 			shovel.add_child(box(Vector3(0.7, 0.1, 0.8), Vector3(0, 0, -2.4), BLADE, 0.35))
 			body.add_child(shovel)
 		add_child(root)
-		_folk.append({"root": root, "body": body, "arm": arm, "shovel": shovel, "pot": pot, "phase": _rng.randf_range(0.0, TAU), "over": Vector3.FORWARD, "fell": 0.0})
+		_folk.append({"root": root, "body": body, "arm": arm, "shovel": shovel, "pot": pot, "phase": _rng.randf_range(0.0, TAU), "at_rest": i * 1.9, "over": Vector3.FORWARD, "fell": 0.0, "minds": 0.0})
 	_cart = Node3D.new()
 	var size: Array = row.cart.size
 	_cart.add_child(box(Vector3(size[0], 1.2, size[2]), Vector3(0, 1.1, 0), BRONZE.darkened(0.2), 0.1))
@@ -248,7 +249,7 @@ func _process(delta: float) -> void:
 	_show_pots()
 	_show_fires()
 	_rumble_in -= delta
-	if _rumble_in <= 0.0 and crew.state != Stokers.TIPPED:
+	if _rumble_in <= 0.0 and crew.state != Stokers.TIPPED and crew.state != Stokers.WATCH:
 		_rumble_in = RUMBLE_EVERY_S * (1.0 if crew.state == Stokers.WORK else 0.5)
 		_hear(crew.cart_at, -4.0 + (0.0 if crew.state == Stokers.WORK else 5.0), 1.0, "ride_rolling_metal")
 
@@ -266,7 +267,10 @@ func _step_one(view: Dictionary, one: Dictionary, delta: float) -> void:
 	else:
 		view.fell = move_toward(view.fell, 0.0, delta / 0.2)
 	var axis: Vector3 = (view.root.basis.inverse() * Vector3.UP.cross(view.over)).normalized()
-	view.body.basis = Basis(axis, PI * 0.5 * view.fell) * Basis(Vector3.BACK, sin(view.phase) * 0.13 * minf(1.0, one.speed / 4.0))
+	# While machines fight near by they stoop behind the cart, and now one and now another looks out beside it.
+	view.minds = move_toward(view.minds, float(crew.state == Stokers.WATCH and one.speed < 1.0 and one.winds <= 0.0), delta / 0.25)
+	var peers: float = sin(crew.clock * 1.6 + view.at_rest) * 0.3 * view.minds
+	view.body.basis = Basis(axis, PI * 0.5 * view.fell) * Basis(Vector3.BACK, sin(view.phase) * 0.13 * minf(1.0, one.speed / 4.0) + peers) * Basis(Vector3.RIGHT, -0.28 * view.minds)
 	view.body.position.y = absf(sin(view.phase)) * 0.14 * minf(1.0, one.speed / 4.0) + 0.5 * view.fell
 	var up: float = 1.0 - one.winds / row.pots.wind_s if one.winds > 0.0 else 0.0
 	view.arm.rotation.x = lerpf(0.0, 2.2, up)
@@ -274,7 +278,8 @@ func _step_one(view: Dictionary, one: Dictionary, delta: float) -> void:
 	if view.shovel != null:
 		# Slowly up over the head, quickly down.
 		var beat := fposmod(crew.clock / float(row.shovel.every_s), 1.0)
-		view.shovel.rotation.x = lerpf(-0.35, 1.9, smoothstep(0.0, 0.6, beat) * (1.0 - smoothstep(0.72, 0.9, beat)))
+		var works: float = lerpf(-0.35, 1.9, smoothstep(0.0, 0.6, beat) * (1.0 - smoothstep(0.72, 0.9, beat)))
+		view.shovel.rotation.x = move_toward(view.shovel.rotation.x, -0.5, delta * 9.0) if crew.state == Stokers.WATCH else works
 
 
 # A pot in the air, and on the ground the ring it will come down in: it closes as the pot falls.

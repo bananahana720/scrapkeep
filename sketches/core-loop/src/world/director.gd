@@ -183,6 +183,9 @@ const CREW_SPARE_M := 4.0
 const CREW_FASTEST := 40.0
 # A group that starts round a beacon that charges has a crew at work there beside it, so near at the least.
 const CREW_BESIDE_M := 12.0
+# None of it comes down where the cart goes to and fro, nor on one of the crew, wherever that one runs.
+const CREW_LINE_M := 5.0
+const CREW_FOLK_M := 5.0
 var crew_beside_m := CREW_BESIDE_M
 # The crews at work and the great balls: no pack is sent while the ball is near one, and none arrives near one. By id: where it
 # is, where it is when a warning sent now has run out, its distances, and whether the ball counts as near.
@@ -495,7 +498,10 @@ func mind_the_crews(delta: float, rows: Array, ball: Vector2, big_fight := false
 	for row: Dictionary in rows:
 		var last: Dictionary = before.get(row.id, {"at": row.at, "near": false})
 		var goes: Vector2 = (row.at - last.at) / maxf(delta, 0.0001)
+		var folk: Array = row.get("folk", [])
+		var stood: Array = last.get("folk", [])
 		_crews[row.id] = {"at": row.at, "then": row.at + goes.limit_length(CREW_FASTEST) * ARRIVAL, "calm_m": row.calm_m,
+			"line": row.get("line", []), "folk": folk, "stood": stood if stood.size() == folk.size() else folk, "over": maxf(delta, 0.0001),
 			"near": not big_fight and row.at.distance_to(ball) < (row.calm_m.out if last.near else row.calm_m.in)}
 
 
@@ -508,9 +514,24 @@ func _clear_of_crews(spot: Vector2) -> bool:
 	for id in _crews:
 		var crew: Dictionary = _crews[id]
 		var room: float = crew_beside_m if beside else crew.calm_m.in + CREW_SPARE_M
-		if Geometry2D.get_closest_point_to_segment(spot, crew.at, crew.then).distance_to(spot) < room:
+		if _off_way(spot, crew.at, crew.then) < room or (beside and _among(spot, crew)):
 			return false
 	return true
+
+
+# Whether a machine that comes down here a second from now has a cart or one of the crew under it.
+func _among(spot: Vector2, crew: Dictionary) -> bool:
+	if crew.line.size() == 2 and _off_way(spot, crew.line[0], crew.line[1]) < CREW_LINE_M:
+		return true
+	for i in crew.folk.size():
+		var goes: Vector2 = (crew.folk[i] - crew.stood[i]) / crew.over
+		if _off_way(spot, crew.folk[i], crew.folk[i] + goes.limit_length(CREW_FASTEST) * ARRIVAL) < CREW_FOLK_M:
+			return true
+	return false
+
+
+static func _off_way(spot: Vector2, from: Vector2, to: Vector2) -> float:
+	return Geometry2D.get_closest_point_to_segment(spot, from, to).distance_to(spot)
 
 
 # The clock runs on near a crew, up to the one pack that is due: that one comes when the ball is clear, and no second with it.

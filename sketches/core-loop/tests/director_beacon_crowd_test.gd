@@ -6,6 +6,7 @@ extends SceneTree
 # PLANT --plant-late -> [on the way up it holds already]
 # PLANT --plant-far -> [while it charges a group starts as near the beacon as the row says]
 # PLANT --plant-wide-berth -> [with a crew at work beside it a group starts as near the beacon]
+# PLANT --plant-in-the-line -> [nor where its cart goes to and fro, nor on one of them wherever they stand]
 # PLANT --plant-everywhere -> [park_dam: without the field the arrivals are the same, charge or not]
 # A park's own limit on the crowd round its beacon (world/beacon_crowd_rows.gd): so many groups at once,
 # each of another kind, and a side where none is placed. A row without it plays as if the limit did not exist.
@@ -248,6 +249,8 @@ func _beside_a_crew(row: Dictionary) -> void:
 	var groups := 0
 	var far := 0
 	var close := INF
+	var line_m := INF
+	var folk_m := INF
 	for id: String in CrewDefs.at_work(row.map):
 		var place: Dictionary = CrewDefs.PLACES[id]
 		for share: float in [0.0, 0.5, 1.0]:
@@ -259,7 +262,12 @@ func _beside_a_crew(row: Dictionary) -> void:
 				y.ball += Vector2(24.0, 0.0).rotated(turn * PI / 2.0)
 				if _planted("wide-berth"):
 					y.d.crew_beside_m = place.crew.calm_m.in
-				y.d.mind_the_crews(STEP, [{"id": id, "at": at, "calm_m": place.crew.calm_m}], y.ball, true)
+				# One of them has run off towards the beacon, where the groups start.
+				var ran := at.lerp(y.beacon + Vector2(near.x, 0.0).rotated(turn * PI / 2.0 + PI), 0.6)
+				var told := {"id": id, "at": at, "calm_m": place.crew.calm_m}
+				if not _planted("in-the-line"):
+					told.merge({"line": [place.from, place.to], "folk": [at, ran]})
+				y.d.mind_the_crews(STEP, [told], y.ball, true)
 				y.run(20.0)
 				for pack in y.packs.values():
 					groups += 1
@@ -267,9 +275,12 @@ func _beside_a_crew(row: Dictionary) -> void:
 					for m in pack:
 						first = minf(first, y.beacon.distance_to(m[1]))
 						close = minf(close, at.distance_to(m[1]))
+						line_m = minf(line_m, Geometry2D.get_closest_point_to_segment(m[1], place.from, place.to).distance_to(m[1]))
+						folk_m = minf(folk_m, ran.distance_to(m[1]))
 					far += int(first > near.y + Director.PACK_SPREAD)
 	_t.check("with a crew at work beside it a group starts as near the beacon", groups > 0 and far * 10 <= groups, "%d of %d further off" % [far, groups])
 	_t.check("and not among the crew", close >= Director.CREW_BESIDE_M, "%.1f m" % close)
+	_t.check("nor where its cart goes to and fro, nor on one of them wherever they stand", line_m >= Director.CREW_LINE_M and folk_m >= Director.CREW_FOLK_M, "%.1f and %.1f m" % [line_m, folk_m])
 
 
 func _on_side(y: Yard, way: Vector2, open_deg: float) -> int:
