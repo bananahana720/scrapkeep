@@ -17,7 +17,10 @@ const AceStub := preload("res://tests/support/ace_stub.gd")
 var t := T.new("ultimate_band_return_test")
 var _game
 var _audio
-var _ace
+# The game builds a new band whenever another recording is chosen.
+var _ace:
+	get:
+		return _audio.ace
 
 
 func _initialize() -> void:
@@ -75,7 +78,6 @@ func _run() -> void:
 	_audio.bake_now()
 	_audio.set_process(false)
 	_flush()
-	_ace = _audio.ace
 	_bars(2)
 	if not t.check("the stage's recorded band plays", _audio.ace_playing() and _ace.mode == "level", _state()):
 		_game.queue_free()
