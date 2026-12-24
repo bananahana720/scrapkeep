@@ -3,4 +3,106 @@ import not clean (second pass SIGABRT, 4964 imported files, not repeated, no sta
 # Low tube proof 2
 
 Commit under test: 8214b3b0 (origin/t3/tube-skirt).
-State: running ring_tube_3, ring_tube_1, ring_tube_2, water_tube; no run has finished yet.
+The native library horde_stepper did not load here (needs GLIBC_2.43); the script path ran.
+tube_skirt_test prints at most 12 HELD lines per tube; the count in its UNDER line is the total.
+
+| run | exit | result |
+| --- | --- | --- |
+| ring_tube_1 | 0 | as expected |
+| ring_tube_2 | 1 | not as expected |
+| water_tube | 1 | not as expected |
+| ring_tube_3 | - | not finished |
+| tube_lens | - | not finished |
+| tube_find | - | not finished |
+| tube_mouth | - | not finished |
+| caisson_ride | - | not finished |
+| park_sinkhole_hole_walls | - | not finished |
+| red_ring_tube_3 | - | not finished |
+| red_ring_tube_1 | - | not finished |
+
+## ring_tube_1
+
+1. must be green. Exit 0, 0 FAIL lines, 0 SCRIPT ERROR lines: as expected.
+
+```
+ROOM ring_tube_1: 0 places under a bank or low pipe where a ball fits []
+[ring_tube_1: no room for a ball under its bank or low pipe] 0, [] -> PASS
+ROADS 1499 places tried, 0 shut by the fill []
+[no road runs into the fill] [] -> PASS
+[ring_tube_1: nothing solid in the bore] [] -> PASS
+UNDER ring_tube_1: 712 balls, 0 with no room, 0 still under
+[ring_tube_1: balls were tried] 712 -> PASS
+[ring_tube_1: no ball stays under the tube] 0 of 712, [] -> PASS
+tube_skirt_test: PASS (5 checks)
+```
+
+## ring_tube_2
+
+1. must be green. Exit 1, 1 FAIL lines, 0 SCRIPT ERROR lines: not as expected.
+
+```
+ROOM ring_tube_2: 0 places under a bank or low pipe where a ball fits []
+[ring_tube_2: no room for a ball under its bank or low pipe] 0, [] -> PASS
+ROADS 1499 places tried, 0 shut by the fill []
+[no road runs into the fill] [] -> PASS
+[ring_tube_2: nothing solid in the bore] [] -> PASS
+UNDER ring_tube_2: 600 balls, 0 with no room, 9 still under
+HELD ring_tube_2 s -6 side +1 at 0 m/s, hands, ends (36.8, -98.1, 307.4)
+HELD ring_tube_2 s -6 side +1 at 0 m/s, keys, ends (37.0, -97.3, 307.4)
+HELD ring_tube_2 s -4 side -1 at 0 m/s, hands, ends (53.8, -98.2, 326.4)
+HELD ring_tube_2 s -4 side -1 at 0 m/s, keys, ends (53.7, -97.3, 326.2)
+HELD ring_tube_2 s -4 side +1 at 0 m/s, hands, ends (37.8, -98.4, 306.4)
+HELD ring_tube_2 s -4 side +1 at 0 m/s, keys, ends (39.0, -96.9, 306.5)
+HELD ring_tube_2 s -2 side -1 at 0 m/s, keys, ends (53.3, -97.1, 326.3)
+HELD ring_tube_2 s -2 side +1 at 0 m/s, hands, ends (41.1, -97.7, 306.3)
+HELD ring_tube_2 s -2 side +1 at 0 m/s, keys, ends (37.8, -96.9, 306.8)
+[ring_tube_2: balls were tried] 600 -> PASS
+[ring_tube_2: no ball stays under the tube] 9 of 600, ["s -6 side +1 at 0 m/s, hands, ends (36.8, -98.1, 307.4)", "s -6 side +1 at 0 m/s, keys, ends (37.0, -97.3, 307.4)", "s -4 side -1 at 0 m/s, hands, ends (53.8, -98.2, 326.4)", "s -4 side -1 at 0 m/s, keys, ends (53.7, -97.3, 326.2)"] -> FAIL
+tube_skirt_test: FAIL (1 of 5 checks)
+```
+
+## water_tube
+
+2. must be green. Exit 1, 2 FAIL lines, 0 SCRIPT ERROR lines: not as expected.
+
+```
+[the park's builder makes the tube] got 2, want 4 -> FAIL
+[one frame never makes more than one piece of it] 12 pieces, 1 at once -> PASS
+[and it is the park's row]  -> PASS
+[the tube has the lens]  -> PASS
+[the first retry picture uses the rock camera]  -> PASS
+[the same tube can take the lens again]  -> PASS
+[things are set down on the rock at -20 m] -60.4 over -64.4 -> PASS
+[a thing inside finds the floor under it at -20 m] -84.300003088754 -> PASS
+[things are set down on the rock at 20 m] -67.1 over -68.3 -> PASS
+[a thing inside finds the floor under it at 20 m] -84.3000030517578 -> PASS
+[things are set down on the rock at 77 m] -67.1 over -68.3 -> PASS
+[a thing inside finds the floor under it at 77 m] -84.3000030517578 -> PASS
+[things are set down on the rock at 120 m] -67.1 over -68.3 -> PASS
+[a thing inside finds the floor under it at 120 m] -84.3000030517578 -> PASS
+[open ground beside the hill is untouched] got -86.363639831543, want -86.363639831543 within 0.01 -> PASS
+[the lens stays in the bore wherever the ball is]  -> PASS
+[plant: a lens nobody holds leaves the bore] 369 -> PASS
+[plant: a ball beside the bore counts as a leak]  -> PASS
+[a boosted ball passes fewer than three rings of lamps a second]  -> PASS
+[the lamps come on ahead of the ball]  -> PASS
+[60 Hz: every plain roll goes over the ceiling and out] ["out over 6.6 s 48 m/s", "out over 6.8 s 44 m/s", "out over 7.2 s 37 m/s"] -> PASS
+[60 Hz: no ball gets through the wall] ["out over 6.6 s 48 m/s", "out over 6.8 s 44 m/s", "out over 7.2 s 37 m/s"] -> PASS
+[90 Hz: every plain roll goes over the ceiling and out] ["out over 6.7 s 45 m/s", "out over 6.6 s 49 m/s", "out over 7.0 s 50 m/s"] -> PASS
+[90 Hz: no ball gets through the wall] ["out over 6.7 s 45 m/s", "out over 6.6 s 49 m/s", "out over 7.0 s 50 m/s"] -> PASS
+[120 Hz: every plain roll goes over the ceiling and out] ["out over 6.6 s 47 m/s", "out over 6.5 s 55 m/s", "out over 7.0 s 51 m/s"] -> PASS
+[120 Hz: no ball gets through the wall] ["out over 6.6 s 47 m/s", "out over 6.5 s 55 m/s", "out over 7.0 s 51 m/s"] -> PASS
+[a resting ball is carried out hands off] ["out over 10.0 s 27 m/s", "out over 7.9 s 30 m/s", "out 5.2 s 32 m/s", "out 3.3 s 19 m/s", "out 1.7 s 17 m/s"] -> PASS
+[full motion: a quarter of the ball at most is ever out of sight] [{ "most": 0.0, "some_s": 0.0 }, { "most": 0.15, "some_s": 0.08 }, { "most": 0.23, "some_s": 0.11 }, { "most": 0.08, "some_s": 0.0 }, { "most": 0.15, "some_s": 0.06 }, { "most": 0.19, "some_s": 0.1 }] -> PASS
+[full motion: and more than a little of it only for a moment] [{ "most": 0.0, "some_s": 0.0 }, { "most": 0.15, "some_s": 0.08 }, { "most": 0.23, "some_s": 0.11 }, { "most": 0.08, "some_s": 0.0 }, { "most": 0.15, "some_s": 0.06 }, { "most": 0.19, "some_s": 0.1 }] -> PASS
+[full motion: looking steeply down, half the ball or more is seen] [{ "most": 0.19, "some_s": 0.08 }, { "most": 0.31, "some_s": 0.13 }, { "most": 0.35, "some_s": 0.17 }, { "most": 0.27, "some_s": 0.07 }, { "most": 0.31, "some_s": 0.11 }, { "most": 0.31, "some_s": 0.12 }] -> PASS
+[reduced motion: a quarter of the ball at most is ever out of sight] [{ "most": 0.08, "some_s": 0.0 }, { "most": 0.15, "some_s": 0.08 }, { "most": 0.31, "some_s": 0.12 }, { "most": 0.12, "some_s": 0.02 }, { "most": 0.15, "some_s": 0.06 }, { "most": 0.23, "some_s": 0.09 }] -> FAIL
+[reduced motion: and more than a little of it only for a moment] [{ "most": 0.08, "some_s": 0.0 }, { "most": 0.15, "some_s": 0.08 }, { "most": 0.31, "some_s": 0.12 }, { "most": 0.12, "some_s": 0.02 }, { "most": 0.15, "some_s": 0.06 }, { "most": 0.23, "some_s": 0.09 }] -> PASS
+[reduced motion: looking steeply down, half the ball or more is seen] [{ "most": 0.27, "some_s": 0.08 }, { "most": 0.31, "some_s": 0.14 }, { "most": 0.35, "some_s": 0.17 }, { "most": 0.27, "some_s": 0.09 }, { "most": 0.31, "some_s": 0.1 }, { "most": 0.31, "some_s": 0.13 }] -> PASS
+[plant: a lens that never slides loses the ball] [{ "most": 1.0, "some_s": 0.36 }, { "most": 1.0, "some_s": 0.33 }, { "most": 1.0, "some_s": 0.39 }, { "most": 1.0, "some_s": 0.33 }, { "most": 1.0, "some_s": 0.28 }, { "most": 1.0, "some_s": 0.33 }] -> PASS
+[plant: a lens that slides without minding the wall hides the ball] [{ "most": 0.65, "some_s": 1.19 }, { "most": 0.81, "some_s": 0.47 }, { "most": 1.0, "some_s": 1.01 }, { "most": 0.58, "some_s": 0.48 }, { "most": 0.81, "some_s": 0.29 }, { "most": 1.0, "some_s": 0.98 }] -> PASS
+[a 60 degree bend carries a roll over the ceiling and out] ["out over 6.4 s 50 m/s", "out over 5.6 s 47 m/s", "out over 6.4 s 43 m/s"] -> PASS
+[plant: still water leaves a resting ball inside] ["in 5.0 s 0 m/s", "in 5.0 s 0 m/s"] -> PASS
+[plant: slow water never reaches the ceiling] ["in 8.0 s 13 m/s", "in 8.0 s 9 m/s", "in 8.0 s 14 m/s"] -> PASS
+water_tube_test: FAIL (2 of 38 checks)
+```
