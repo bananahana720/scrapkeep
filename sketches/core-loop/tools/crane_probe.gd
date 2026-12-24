@@ -2,18 +2,20 @@ extends "res://tools/rogue_film.gd"
 
 # rogue_film.gd's ride, measured tick by tick from the moment the rogue has arrived until it leaves:
 # what it does, whether a ball can roll to it, whether it is open, whether its mark's spot is in the
-# picture, and what a press of the hook would take.
+# picture, and what a press of the hook would take. Each stretch it stands out of reach is listed with its place.
 #   -- --site=own --via=x,z;x,z --style=ram|pass --look=1 (the player keeps the lens on the machine) --trace=<file>
 
 const BossSpot := preload("res://src/ui/boss_spot.gd")
 const Augments := preload("res://src/movement/augments.gd")
 
-var _trace: Array[String] = ["s,act,airborne,reachable,open,spot_in_picture,gap_m,aim_off_deg,hook,ball_mps,ring"]
+var _trace: Array[String] = ["s,act,airborne,reachable,open,spot_in_picture,gap_m,aim_off_deg,hook,ball_mps,ring,x,z"]
 var _ticks := {"fight": 0, "airborne": 0, "unreachable": 0, "open": 0, "open_seen": 0, "seen": 0}
 # Unbroken ticks now and at the most: standing out of reach, and out of reach with the leaps between.
 var _stand := Vector2i.ZERO
 var _away := Vector2i.ZERO
 var _reachable := false
+var _stretch := {}
+var _stretches: Array[String] = []
 var _hook_takes := {}
 var _hook_was := ""
 var _lost: Array[String] = []
@@ -70,6 +72,12 @@ func _probe() -> void:
 	_stand.y = maxi(_stand.x, _stand.y)
 	_away.x = _away.x + 1 if not _reachable else 0
 	_away.y = maxi(_away.x, _away.y)
+	if not airborne and not _reachable:
+		if _stretch.is_empty():
+			_stretch = {"from": _clock, "at": rogue.global_position, "ball": ball, "ticks": 0}
+		_stretch.ticks += 1
+	elif not _stretch.is_empty():
+		_end_stretch("it leapt" if airborne else "a ball can come")
 	var takes := _hook_takes_now(rogue)
 	var off := rad_to_deg((-cam.global_basis.z).angle_to(rogue.global_position - cam.global_position))
 	var gap := ball.distance_to(rogue.global_position)
@@ -85,7 +93,16 @@ func _probe() -> void:
 		_wound = Vector2i.ZERO
 	_winding = winding
 	_wound += Vector2i(int(ring), int(winding != ""))
-	_trace.append("%.2f,%s,%d,%d,%d,%d,%.1f,%.0f,%s,%.1f,%d" % [_clock, act, int(airborne), int(_reachable), int(open), int(seen), gap, off, takes, _speed(), int(ring)])
+	_trace.append("%.2f,%s,%d,%d,%d,%d,%.1f,%.0f,%s,%.1f,%d,%.1f,%.1f" % [_clock, act, int(airborne), int(_reachable), int(open), int(seen), gap, off, takes, _speed(), int(ring),
+		rogue.global_position.x, rogue.global_position.z])
+
+
+func _end_stretch(how: String) -> void:
+	var at: Vector3 = _stretch.at
+	var ball: Vector3 = _stretch.ball
+	_stretches.append("%.1f s from %.2f s at x %.0f z %.0f (height %.0f), the ball at x %.0f z %.0f (height %.0f); ended: %s" % [
+		_stretch.ticks / float(Engine.physics_ticks_per_second), _stretch.from, at.x, at.z, at.y, ball.x, ball.z, ball.y, how])
+	_stretch = {}
 
 
 func _hook_takes_now(rogue: Node3D) -> String:
@@ -106,6 +123,11 @@ func _sum_up() -> void:
 	var of := maxf(_ticks.fight, 1.0)
 	_note("FIGHT %.1f s: in the air %.0f %%, STANDS OUT OF REACH %.0f %%, longest %.1f s (%.1f s with the leaps between)" % [
 		_ticks.fight / hz, 100.0 * _ticks.airborne / of, 100.0 * _ticks.unreachable / of, _stand.y / hz, _away.y / hz])
+	if not _stretch.is_empty():
+		_end_stretch("the ride ended")
+	_note("AWAY %d stretches" % _stretches.size())
+	for line in _stretches:
+		_note("  away " + line)
 	_note("MARK open %.0f %%, spot in the picture %.0f %%, open and in the picture %.0f %%" % [
 		100.0 * _ticks.open / of, 100.0 * _ticks.seen / of, 100.0 * _ticks.open_seen / of])
 	var shares: Array[String] = []
