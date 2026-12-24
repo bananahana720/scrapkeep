@@ -5,6 +5,8 @@
 // hides it, and there is no coplanar geometry to flicker. The look is ground_paint.gdshaderinc.
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, depth_test_disabled, cull_front, shadows_disabled, fog_disabled;
+// Never on what has written 128: cliff rock and its fallen stones.
+stencil_mode read, compare_not_equal, 128;
 
 #include "res://assets/shaders/ground_paint.gdshaderinc"
 
