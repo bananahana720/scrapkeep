@@ -1,15 +1,23 @@
 # smoke: solo timeout=300s fixed-fps=90 (hooks, circles and rams the pump and listens for its answers)
-# `-- --only-lens` runs the part about the lens alone.
+# `-- --only-lens` runs the part about the lens alone, `-- --only-glass` the one about parts that turn to glass.
 # PLANT --plant=marks -> [... right before the lens ...: not hidden as well]
+# PLANT --plant=lost-part -> [no part is gone]
+# PLANT --plant=lost-horn -> [no part is gone]
+# PLANT --plant=thick-lines -> [... a horn hides the ball for a blink at most]
+# PLANT --plant=solid-horn -> [... a horn hides the ball for a blink at most]
+# PLANT --plant=nervous-glass -> [glass does not flicker]
 # PLANT --plant=paint -> [dark wheel right before the lens ...: does not stay solid]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const View := preload("res://src/presentation/flume_pump.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const Pump := preload("res://src/combat/warden_flume.gd")
 const NearLens := preload("res://src/combat/near_lens.gd")
 const T := preload("res://tests/support/t.gd")
+# The thin lines of a horn hide the ball once they cover this share of it.
+const LINES_HIDE := 0.35
 # So long a part that swings between lens and ball may stay solid.
 const BLINK := 0.2
 # And after this no more than a trace of a horn may be left before the ball.
@@ -61,8 +69,12 @@ func _run() -> void:
 	w.add_child(view)
 	view.build(w)
 	driver.bind_pump(view)
-	if OS.get_cmdline_user_args().has("--only-lens"):
-		await _one_rule_at_the_lens()
+	var args := OS.get_cmdline_user_args()
+	if args.has("--only-lens") or args.has("--only-glass"):
+		if args.has("--only-glass"):
+			await _glass()
+		else:
+			await _one_rule_at_the_lens()
 		game.free()
 		await physics_frame
 		quit(t.verdict())
@@ -467,14 +479,23 @@ func _throw_at_wheel(case: String, far: float, holds: bool, on_wheel: bool) -> v
 # Nothing of the pump vanishes. What hides the ball turns to glass, and back.
 func _glass() -> void:
 	var bell := view.find_child("Bell", true, false) as MeshInstance3D
+	# Out in the open first: the thin lines of a horn round the ball come and go with the glass and are no part of it.
+	var clear := _at(2.0, 12.0)
+	game.player.reset_to(clear)
+	await _frames(2)
+	game.camera.cam.global_position = _at(2.0, 13.5) + Vector3.UP * 3.0
+	game.camera.cam.look_at(clear)
+	for n in 3:
+		driver.clock += 1.0
+		view.pose(w, driver)
 	var whole := view.find_children("*", "MeshInstance3D", true, false).filter(func(part: Node3D) -> bool: return part.is_visible_in_tree())
-	var seen := {}
 	for behind: bool in [false, true, false]:
 		var here := _at(2.0, -12.0 if behind else 12.0)
 		game.player.reset_to(here)
 		await _frames(2)
 		var cam: Camera3D = game.camera.cam
-		cam.global_position = _at(2.0, 17.0) + Vector3.UP * 3.0
+		# Near enough for the glass of the housing: further off, the hole opens in it.
+		cam.global_position = _at(2.0, 13.5) + Vector3.UP * 3.0
 		cam.look_at(here)
 		driver.clock += 1.0
 		view.pose(w, driver)
@@ -482,8 +503,13 @@ func _glass() -> void:
 			t.check("the skirt before the ball is glass", view.glass(bell) > 0.5, "%.2f" % view.glass(bell))
 		else:
 			t.eq("the skirt behind the ball is solid", view.glass(bell), 0.0)
-		seen[behind] = whole.all(func(part: Node3D) -> bool: return part.is_visible_in_tree())
-		t.check("no part is gone", seen[behind])
+		if T.plant_active("--plant=lost-part"):
+			bell.hide()
+		if T.plant_active("--plant=lost-horn"):
+			for horn: Node3D in view.find_children("Horn", "MeshInstance3D", true, false):
+				horn.hide()
+		var lost := whole.filter(func(part: Node3D) -> bool: return not part.is_visible_in_tree() and not _back_to_solid(part)).map(func(part: Node3D) -> String: return str(view.get_path_to(part)))
+		t.check("no part is gone", lost.is_empty(), ", ".join(lost))
 	# A horn the lens has got into does not darken the picture.
 	var horn: Node3D = view.find_child("Horn", true, false)
 	var middle: Vector3 = driver.pressure.origin + driver.booms.horn_point(0)
@@ -515,7 +541,9 @@ func _glass() -> void:
 	for look in 40:
 		game.player.reset_to(_at(2.0, -12.0 if look % 2 == 0 else 12.0))
 		await _frames(2)
-		driver.clock += 0.05
+		# The game's own camera follows the ball. Only the ball moves here.
+		game.camera.cam.global_position = _at(2.0, 25.0) + Vector3.UP * 3.0
+		driver.clock += 1.0 if T.plant_active("--plant=nervous-glass") else 0.05
 		view.pose(w, driver)
 		var now := view.glass(bell)
 		if now != was and (now > was) != rising:
@@ -565,6 +593,12 @@ func _one_rule_at_the_lens() -> void:
 	w.set_harpoon_anchor(true)
 
 
+# The thin lines stand in for a horn while it is glass. They may go once the horn itself is there again and solid.
+func _back_to_solid(part: Node3D) -> bool:
+	var horn := part.get_parent().find_child("Horn", true, false) as MeshInstance3D if part.name == "Outline" else null
+	return horn != null and horn.is_visible_in_tree() and view.glass(horn) == 0.0
+
+
 # How much of a part is see-through in the paint that is drawn.
 func _drawn_glass(part: MeshInstance3D) -> float:
 	var least := 1.0
@@ -590,6 +624,22 @@ func _face(part: MeshInstance3D) -> Array[Vector3]:
 	return [best, side]
 
 
+# The share of the ball's round picture that lies behind a part.
+func _ball_behind(part: MeshInstance3D, shape: TriangleMesh, lens: Vector3, ball: Vector3) -> float:
+	var into := part.global_transform.affine_inverse()
+	var seen := Basis.looking_at(ball - lens)
+	var behind := 0
+	var all := 0
+	for x in range(-4, 5):
+		for y in range(-4, 5):
+			var spot := Vector2(x, y) / 4.0
+			if spot.length() > 1.0:
+				continue
+			all += 1
+			behind += int(not shape.intersect_segment(into * lens, into * (ball + (seen.x * spot.x + seen.y * spot.y) * Tuning.RADIUS)).is_empty())
+	return behind / float(all)
+
+
 # The horns hang in the way of a ball that goes round where they stand. They may cross it, but only for a blink does more
 # than half of what lies between lens and ball stay solid. Everything of one horn thins out together.
 func _under_the_horns() -> void:
@@ -597,7 +647,13 @@ func _under_the_horns() -> void:
 	var hz := Engine.physics_ticks_per_second
 	# Only the machine: the floor marks beside it come and go.
 	var parts: Array = view.get_node("Machine").find_children("*", "MeshInstance3D", true, false).filter(func(part: MeshInstance3D) -> bool: return part.mesh != null)
+	if T.plant_active("--plant=thick-lines"):
+		for part: MeshInstance3D in parts:
+			if part.name == "Outline":
+				part.mesh = BoxMesh.new()
+				part.mesh.size = Vector3(4, 4, 4)
 	var shapes := {}
+	var lined := 0.0
 	for speed: float in [15.0, 22.0]:
 		for spin: float in [1.0, -1.0]:
 			for share: float in [0.0, 0.35]:
@@ -631,10 +687,18 @@ func _under_the_horns() -> void:
 						if not shapes.has(part):
 							shapes[part] = part.mesh.generate_triangle_mesh()
 						if shapes[part] != null and not shapes[part].intersect_segment(into * lens, into * ball).is_empty():
-							if String(view.get_path_to(part)).contains("Horn"):
-								horn = maxf(horn, 1.0 - view.glass(part))
-							if 1.0 - view.glass(part) > solid:
-								solid = 1.0 - view.glass(part)
+							var of_horn := String(view.get_path_to(part)).contains("Horn")
+							var opaque: float = 1.0 if of_horn and T.plant_active("--plant=solid-horn") else 1.0 - view.glass(part)
+							if of_horn:
+								horn = maxf(horn, opaque)
+							# Thin lines are no wall: they count once they take this much of the ball.
+							if part.name == "Outline":
+								var share_hidden := _ball_behind(part, shapes[part], lens, ball)
+								lined = maxf(lined, share_hidden)
+								if share_hidden < LINES_HIDE:
+									continue
+							if opaque > solid:
+								solid = opaque
 								by = part.name
 					crossed += int(solid > 0.0)
 					thick = thick + 1 if horn > TRACE else 0
@@ -647,3 +711,4 @@ func _under_the_horns() -> void:
 				t.check(case + ": a horn hides the ball for a blink at most", longest <= roundi(BLINK * hz), "%.2f s, last %s, something before it for %.2f s" % [float(longest) / hz, worst, float(crossed) / hz])
 				t.check(case + ": then only a trace of the horn is left", thickest <= roundi(THINS * hz), "%.2f s" % (float(thickest) / hz))
 				p.source.hold = {}
+	print("thin lines: at most %.0f %% of the ball at one moment" % (lined * 100.0))
