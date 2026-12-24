@@ -433,10 +433,8 @@ func _close_up() -> bool:
 func _flush_intro() -> void:
 	if _intro_queue.is_empty() or get_tree().paused:
 		return
-	# A boss's line belongs to its fight: crew talk that waits out that fight gives way to it.
-	if not _yields(_intro_queue[0]) and (_exchange_held or _hello_due > 0) and _screen_fighting():
-		_exchange.clear()
-		_exchange_held = false
+	# A boss's line belongs to its fight: a hello still waiting out a fight gives way to it.
+	if not _yields(_intro_queue[0]) and _hello_due > 0 and _screen_fighting():
 		_hello_due = 0
 	if not _exchange.is_empty() or _hello_due > 0 or _waits() or _intro_held():
 		return
@@ -1082,7 +1080,8 @@ func _tick_turn() -> void:
 	if _exchange_held:
 		if _rolled_off():
 			_end_exchange()
-		elif not _reading() and not _waits() and not _screen_fighting():
+		# In a boss's arena the talk goes on: the boss's own line waits behind it.
+		elif not _reading() and not _waits() and not (_screen_fighting() and not _busy().boss_fight()):
 			_exchange_held = false
 			_show_exchange_line()
 		return

@@ -131,6 +131,11 @@ func fighting() -> bool:
 		or WhyCallout.warden_fight_live(_flow)
 
 
+# A boss's arena or a Warden's fight: a stage's own end, not a fight met on the way.
+func boss_fight() -> bool:
+	return _fights.has("boss") or WhyCallout.warden_fight_live(_flow)
+
+
 func _machine_near() -> bool:
 	var player = _ctx.get("player") if _ctx != null else null
 	if not is_instance_valid(player) or not is_inside_tree():
