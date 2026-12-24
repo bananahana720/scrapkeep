@@ -9,12 +9,15 @@ extends SceneTree
 # PLANT --plant-hung-tower -> [the tower rests on the floor at both ends]
 # PLANT --plant-early-rule -> [the fallen foot never hides the ball for long]
 # PLANT --plant-hard-core -> [a fast ball goes through the core]
+# PLANT --plant-slow-plates -> [the plates of the core leave the picture free]
+# PLANT --plant-slow-plates -> [no plate of the core hides the ball]
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Booms := preload("res://src/combat/flume_booms.gd")
 const Wreck := preload("res://src/combat/flume_wreck.gd")
 const View := preload("res://src/presentation/flume_pump.gd")
 const Augments := preload("res://src/movement/augments.gd")
+const Plate := preload("res://src/presentation/braced_plate.gd")
 const T := preload("res://tests/support/t.gd")
 const RAYS := 120
 # A round piece is a hull with flat sides, and ribs stand out from the models.
@@ -26,6 +29,10 @@ const BURIED := 1.0
 const HIDES_S := 0.4
 const SEEN := 0.6
 const FAST := 20.0
+# So much of the picture may be behind flying plates of the core.
+const PLATES := 0.2
+const ACROSS := 24
+const DOWN := 14
 const SLOW := 5.0
 var t := T.new("flume_wreck_test")
 var game
@@ -253,11 +260,72 @@ func _meet_core(case: String, view: Node3D, wreck: Wreck, middle: Vector3) -> vo
 	t.check(case + ": and does not get into it", rel.length() > 5.0, "%.1f m from the middle" % rel.length())
 	if T.plant_active("--plant-hard-core"):
 		game.ctx.destructibles.settle_broken(Wreck.HEART_ID)
+	# At rest first: a fast ball that is put here would count as one that flew here, through the core.
+	game.player.reset_to(middle + from * 16.0 + Vector3.UP * 1.05)
+	await _frames(3)
 	game.player.reset_to(middle + from * 16.0 + Vector3.UP * 1.05, -from * FAST)
+	game.camera.snap(-from)
 	var least := FAST
-	for tick in roundi(hz * 1.2):
+	var most := 0.0
+	var plates := 0
+	var hidden := 0
+	var broke_at := INF
+	var since := 0
+	var when := ""
+	for tick in hz * 2:
 		await _frames(1)
-		least = minf(least, game.player.planar_velocity().length())
+		# The core lies within this time. After it the ball only rolls out.
+		if tick < hz * 1.2:
+			least = minf(least, game.player.planar_velocity().length())
+		var staves := view.get_children().filter(func(part: Node) -> bool: return part is Plate.Shard)
+		if plates == 0 and not staves.is_empty() and T.plant_active("--plant-slow-plates"):
+			for stave in staves:
+				stave.speed = -from * FAST * 0.35 + Vector3.UP * 6.0
+		if plates == 0 and not staves.is_empty():
+			broke_at = (game.player.shown_position() - middle).slide(Vector3.UP).length()
+		plates = maxi(plates, staves.size())
+		most = maxf(most, _filled(staves))
+		since += int(plates > 0)
+		var before := _before_ball(staves)
+		if not before.is_empty():
+			hidden += 1
+			when += " %d:%s" % [since, before]
+	t.check(case + ": the core flies apart in plates", T.plant_active("--plant-hard-core") or plates > 10, "%d" % plates)
+	t.check(case + ": it breaks when the ball is there", T.plant_active("--plant-hard-core") or broke_at < 7.0, "%.1f m from the middle" % broke_at)
+	t.check("the plates of the core leave the picture free", most <= PLATES, "%s: at most %.0f %% of it" % [case, most * 100.0])
+	t.check("no plate of the core hides the ball", hidden == 0, "%s: %d ticks, tick after the break and plate%s" % [case, hidden, when])
 	rel = (game.player.shown_position() - middle).slide(Vector3.UP)
 	t.check("a fast ball goes through the core", least > FAST * 0.85 and rel.dot(-from) > 3.0, "%s: slowest %.1f of %.0f m/s, %.1f m past the middle" % [case, least, FAST, rel.dot(-from)])
 	t.check(case + ": the broken core is gone", T.plant_active("--plant-hard-core") or (not core.is_visible_in_tree() and wreck.find_children("*", "StaticBody3D", false, false).size() == 2))
+
+
+# The share of the picture that lies behind the plates of the core.
+func _filled(staves: Array[Node]) -> float:
+	var lens := root.get_camera_3d()
+	var size := lens.get_viewport().get_visible_rect().size
+	var behind := 0
+	for n in ACROSS * DOWN:
+		var spot := Vector2((n % ACROSS + 0.5) / ACROSS, (n / ACROSS + 0.5) / DOWN) * size
+		var from := lens.project_ray_origin(spot)
+		behind += int(_meets_plate(staves, from, from + lens.project_ray_normal(spot) * 40.0))
+	return behind / float(ACROSS * DOWN)
+
+
+# The plates that stand before the middle of the ball or its rim, by number.
+func _before_ball(staves: Array[Node]) -> Array:
+	var lens := root.get_camera_3d()
+	var ball: Vector3 = game.player.shown_position()
+	var found := []
+	for aside: Vector3 in [Vector3.ZERO, lens.global_basis.x, -lens.global_basis.x, lens.global_basis.y, -lens.global_basis.y]:
+		for i in staves.size():
+			if i not in found and _meets_plate([staves[i]], lens.global_position, ball + aside * 0.75):
+				found.append(i)
+	return found
+
+
+func _meets_plate(staves: Array[Node], from: Vector3, to: Vector3) -> bool:
+	for stave: Node3D in staves:
+		var into := stave.global_transform.affine_inverse()
+		if AABB(-View.STAVE * 0.5, View.STAVE).intersects_segment(into * from, into * to):
+			return true
+	return false

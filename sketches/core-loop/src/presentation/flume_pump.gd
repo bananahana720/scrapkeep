@@ -72,6 +72,9 @@ const SWAY_TIME := 3.0
 const SETTLES := 3.0
 # Worn cream paint says that the player can use it.
 const CREAM := Color("e8e2d5")
+# The iron of the pipe, as its corners carry it, and how far along it the torn edge begins.
+const TORN := Color(0.03, 0.06, 0.06)
+const TORN_FROM := 2.5
 const DROOP := SEATED + ARM_ABOVE_LIP - HANG * HANDLE_SIZE - Driver.REST_HEIGHT / SIZE
 # The lens has its last place only once the picture is posed. What is solid pulls it in before that.
 const AFTER_LENS := 92
@@ -84,7 +87,8 @@ const RIB_COUNT := 8
 # What the spent core flies apart into: plates round it, in two rows.
 const STAVES := 12
 const STAVE := Vector3(2.2, 2.4, 0.14)
-const STAVE_SPREAD := 7.0
+const STAVE_SPREAD := 10.0
+const STAVE_AHEAD := 1.1
 const STAVE_LIFT := 6.0
 const BracedPlate := preload("res://src/presentation/braced_plate.gd")
 const WaterBurst := preload("res://src/presentation/water_burst.gd")
@@ -256,6 +260,9 @@ func _tower() -> void:
 	var outlet := _mount(_rig, OUTLET, Vector3.UP * 5.0)
 	outlet.rotation.y = -PI * 0.5
 	_pipe = outlet.find_child("OutletLong", true, false)
+	# The bright metal of the torn edge would run half a metre up the pipe: its corners stand that far apart.
+	_repaint(outlet.find_child("OutletShort", true, false), TORN, func(colour: Color, at: Vector3) -> bool:
+		return at.z > TORN_FROM and colour.v > 0.3)
 	for i in 4:
 		var angle := i * PI / 2.0
 		for n in 10:
@@ -390,20 +397,26 @@ func pose(w, driver) -> void:
 # no hook can take it. The straps and the hub keep their colour.
 func _cream_tyre() -> void:
 	_creamed = true
+	_repaint(_ring, CREAM, func(colour: Color, _at: Vector3) -> bool: return colour.s > 0.5 and colour.v > 0.4)
+
+
+# Gives the corners of a part that `picks` chooses another colour, near and far.
+func _repaint(part: MeshInstance3D, to: Color, picks: Callable) -> void:
 	for meshes: Dictionary in [_near, _far]:
-		var whole := meshes[_ring] as ArrayMesh
+		var whole := meshes[part] as ArrayMesh
 		var painted := ArrayMesh.new()
 		for i in whole.get_surface_count():
 			var arrays := whole.surface_get_arrays(i)
 			var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+			var corners: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 			for n in colours.size():
-				if colours[n].s > 0.5 and colours[n].v > 0.4:
-					colours[n] = CREAM
+				if picks.call(colours[n], corners[n]):
+					colours[n] = to
 			arrays[Mesh.ARRAY_COLOR] = colours
 			painted.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 			painted.surface_set_material(i, whole.surface_get_material(i))
-		meshes[_ring] = painted
-	_ring.mesh = (_far if _distant else _near)[_ring]
+		meshes[part] = painted
+	part.mesh = (_far if _distant else _near)[part]
 
 
 func _swung() -> float:
@@ -806,6 +819,7 @@ func _sole(radius: float) -> MeshInstance3D:
 func _burst_core() -> void:
 	_spent.hide()
 	var carried: Vector3 = _ball.planar_velocity()
+	var way := carried.normalized()
 	var plate := BoxMesh.new()
 	plate.size = STAVE
 	for i in STAVES * 2:
@@ -815,7 +829,10 @@ func _burst_core() -> void:
 		var stave := BracedPlate.Shard.new()
 		stave.name = "Stave"
 		stave.face = Vector3.BACK
-		stave.speed = carried * lerpf(0.35, 0.8, maxf(0.0, -out.dot(carried.normalized()))) + out * STAVE_SPREAD + Vector3.UP * (STAVE_LIFT + 3.0 * row)
+		stave.low = true
+		# All of them fly on ahead of the ball and aside, also those it met first: none falls between it and the lens, and the
+		# lens runs into none.
+		stave.speed = carried * STAVE_AHEAD + (out.slide(way) + way * absf(out.dot(way))) * STAVE_SPREAD + Vector3.UP * (STAVE_LIFT + 3.0 * row)
 		stave.spin = Vector3(2.0 + i % 3, i % 5 - 2.0, 1.0 + i % 4)
 		var look := MeshInstance3D.new()
 		look.mesh = plate
