@@ -1038,15 +1038,14 @@ func ride_out() -> Vector3:
 	return _exit_ride.way_out() if riding_exit() else Vector3.INF
 
 
-# The ball lay still past the arches: it leaves the way its player looks, by this park's own departure.
+# The ball lay still past the arches: it leaves by this park's own departure.
 func _caught_by_net(delta: float) -> bool:
 	var goes: bool = _exit_net.step(delta, ctx.player)
 	if riding_exit():
 		_exit_ride.veil = _exit_net.veil
 	if not goes:
 		return false
-	var looks: Vector3 = -ctx.player.view_basis().z
-	var velocity := Vector3(looks.x, 0.0, looks.z).normalized() * exit_speed()
+	var velocity: Vector3 = _exit_net.leaves_along(ctx.player, not riding_exit()) * exit_speed()
 	ctx.events.launched.emit(velocity)
 	if riding_exit():
 		_finish_stage(velocity)

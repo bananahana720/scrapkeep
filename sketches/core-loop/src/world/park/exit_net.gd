@@ -9,7 +9,8 @@ const ROWS := {
 	"park_flume": {"reach_m": 79.0},
 }
 
-const STILL_MPS := 1.0
+# Lying still means staying this close to one spot, so a ball that shivers or rocks in a corner counts too.
+const SPOT_M := 2.0
 const STILL_S := 4.0
 const VEIL_S := 0.8
 
@@ -19,7 +20,7 @@ var _middle: Vector3
 var _way: Vector3
 var _reach_m: float
 var _still_s := 0.0
-var _was := Vector3.INF
+var _spot := Vector3.INF
 
 
 func _init(row: Dictionary, slots: Array) -> void:
@@ -32,9 +33,10 @@ func _init(row: Dictionary, slots: Array) -> void:
 # One tick of a ball with its card. True once, when it leaves from where it lies.
 func step(delta: float, player) -> bool:
 	var at: Vector3 = player.ball_position()
-	# A ball that is carried or thrown back may report no speed of its own, so its way counts as well.
-	var moves: bool = player.state.velocity.length() >= STILL_MPS or at.distance_to(_was) >= STILL_MPS * delta
-	_was = at
+	var moves := false
+	if at.distance_to(_spot) > SPOT_M:
+		_spot = at
+		moves = true
 	var at_exit := past_arches(at, _middle, _way) >= 0.0 and absf((at - _middle).dot(_way.cross(Vector3.UP))) <= _reach_m
 	if not at_exit or moves or player.is_frozen() or not lets_go(player, _way):
 		_still_s = 0.0
@@ -42,6 +44,14 @@ func step(delta: float, player) -> bool:
 		_still_s += delta
 	veil = smoothstep(STILL_S - VEIL_S, STILL_S, _still_s)
 	return _still_s >= STILL_S
+
+
+# Which way a ball leaves that lay still: where its player looks. `flies` is a park that shows the flight, and there a look
+# back into the park would throw it back through the arches, so it takes the way out.
+func leaves_along(player, flies: bool) -> Vector3:
+	var looks: Vector3 = -player.view_basis().z
+	looks = Vector3(looks.x, 0.0, looks.z).normalized()
+	return _way if flies and looks.dot(_way) < 0.0 else looks
 
 
 # How many metres the ball's middle is past the arches' line, below 0 while it is still before them. `arch` is any point on

@@ -6,6 +6,9 @@ extends SceneTree
 # exit line does nothing.
 # Alone it rides one ball per arch and start at 90 Hz. All of them: --all --rate=60|90|120 [--park=dam|flume] [--only=NAME]
 # --only=grid stands a ball with its card in hand on every spot behind and between the arches, --part=I/N rides a share.
+# --only=net: the spots that hold a ball, and the balls the net has to leave alone.
+# Planted: --plant-no-net and --plant-no-round, without the net and without the water that goes round: both must turn a spot red.
+# Planted: --plant-by-speed, still by the ball's speed: the shaken ball turns red.
 # Planted: --plant-dry, no bar ever lifts and the water never takes a ball. --plant-twice, the gate gives its part twice.
 
 const Game := preload("res://src/game.gd")
@@ -17,7 +20,7 @@ const T := preload("res://tests/support/t.gd")
 const BEFORE_M := 16.0
 # Behind the arches, as [metres on from their line, metres to the side].
 const PARKS := {
-	"dam": {"stage": 1, "half": 42.0, "behind": [[13.0, 0.0], [23.0, 0.0], [23.0, 25.0], [23.0, -25.0]]},
+	"dam": {"stage": 1, "half": 42.0, "behind": [[13.0, 0.0], [23.0, 0.0], [23.0, 25.0], [23.0, -25.0], [23.0, 33.0]]},
 	"flume": {"stage": 2, "half": 19.0, "behind": [[13.0, 0.0], [23.0, 0.0], [23.0, 12.0], [23.0, -12.0]]},
 }
 # From the arches' line to the card with the stick held onward, and behind the arches with no key held.
@@ -37,6 +40,15 @@ const LETS_GO_S := 20.0
 const GRID_SIDE := [-30.0, -25.0, -20.0, -15.0, -10.0, -5.0, 0.0, 5.0, 10.0, 15.0, 20.0, 25.0, 30.0]
 const GRID_PAST := [-2.0, 3.0, 8.0, 13.0, 18.0]
 const GRID_S := 15.0
+# Where a ball with its card has lain for good, as [metres past the arches, metres to the side, speed out of the park].
+const SPOTS := {
+	"dam": [[13.0, 17.0, 0.0], [9.0, 18.0, -3.3]],
+	"flume": [[9.0, 8.6, 0.0], [9.0, 10.4, 0.0]],
+}
+# From letting go to the way out, and how long the net has to leave a ball alone.
+const NET_S := 12.0
+const SPARED_S := 8.0
+const ROLL_MPS := 0.7
 
 var t := T.new("exit_ball_test")
 var game
@@ -72,6 +84,12 @@ func _run() -> void:
 		elif arg.begins_with("--part="):
 			part = Array(arg.trim_prefix("--part=").split("/")).map(func(n: String) -> int: return int(n))
 	Engine.physics_ticks_per_second = hz
+	if T.plant_active("--plant-no-net"):
+		_plant("res://src/world/park/exit_net.gd", "const STILL_S := 4.0", "const STILL_S := 1.0e9")
+	if T.plant_active("--plant-by-speed"):
+		_plant("res://src/world/park/exit_net.gd", "	if at.distance_to(_spot) > SPOT_M:", "	if player.state.velocity.length() >= 1.0:")
+	if T.plant_active("--plant-no-round"):
+		_plant("res://src/world/park/dam_ride.gd", "const HELD_S := 0.5", "const HELD_S := 1.0e9")
 	game = Game.new()
 	game.test_mode = true
 	game.table = "park"
@@ -120,6 +138,11 @@ func _run() -> void:
 			for start: Array in PARKS[park].behind:
 				for stick: String in ["left", "right"]:
 					await _ride(park, "behind %s 0 m/s" % [start], -1, start, 0.0, stick)
+		if only == "net":
+			for spot: Array in SPOTS[park]:
+				for stick: String in ["letgo", "pull", "forward"]:
+					await _from_a_spot(park, spot, stick)
+			await _net_spares(park)
 		if only == "grid" and park == "dam":
 			var n := 0
 			for past: float in GRID_PAST:
@@ -140,6 +163,14 @@ func _run() -> void:
 		print("EXIT %d Hz forward held, from the arches' line to the card: middle %.1f s, longest %.1f s, of %d" % [hz, waits[waits.size() / 2], waits[-1], waits.size()])
 	game.free()
 	quit(t.verdict())
+
+
+# Runs the game with one line of `path` changed. Before the game is made, so nothing holds the old script yet.
+func _plant(path: String, line: String, instead: String) -> void:
+	var script: GDScript = load(path)
+	t.check("the planted line is there", script.source_code.count(line) == 1, line)
+	script.source_code = script.source_code.replace(line, instead)
+	t.check("the planted script loads", script.reload() == OK, path)
 
 
 func _way(offer: Dictionary) -> Vector3:
@@ -340,27 +371,11 @@ func _from_the_grid(park: String, start: Array, stick: String) -> void:
 	var player = game.player
 	var stage: int = PARKS[park].stage
 	var label := "%s %d Hz grid %s %s" % [park, hz, start, stick]
-	player.source.hold = {}
-	offers = []
-	game.flow.enter_stage(stage, Vector3.ZERO, false)
-	for i in 3:
-		await physics_frame
-	game.flow.unseal()
-	var at: Vector3 = _behind(start)
-	var ticks := 0
-	while game.flow.state == game.flow.GATES and ticks < 10 * hz:
-		player.reset_to(at)
-		if not offers.is_empty():
-			game.build.gates.take(0)
-		await physics_frame
-		ticks += 1
-	if not t.check(label + " has its card", game.flow.state == game.flow.LAUNCH, game.flow.state_name()):
+	if not await _with_a_card(stage, start, label):
 		return
 	var way: Vector3 = _way(game.ctx.terrain.map().gate_slots[0])
-	player.reset_to(at)
-	game.camera.snap(way)
 	var held := {}
-	ticks = 0
+	var ticks := 0
 	while game.run.stage == stage and player.shown_position().y < 12.0 and ticks < GRID_S * hz:
 		player.source.hold = _stick(way) if stick == "forward" else {}
 		await physics_frame
@@ -371,6 +386,130 @@ func _from_the_grid(park: String, start: Array, stick: String) -> void:
 	player.source.hold = {}
 	t.check(label + " is carried off", game.run.stage != stage or player.shown_position().y >= 12.0,
 		"after %.1f s at %.1v, held by %s" % [float(ticks) / hz, player.shown_position(), held])
+
+
+# The park won, and the ball at rest at `start` with its card just taken.
+func _with_a_card(stage: int, start: Array, label: String, card := true) -> bool:
+	var player = game.player
+	player.source.hold = {}
+	offers = []
+	game.flow.enter_stage(stage, Vector3.ZERO, false)
+	for i in 3:
+		await physics_frame
+	game.flow.unseal()
+	var at: Vector3 = _behind(start)
+	var ticks := 0
+	while game.flow.state == game.flow.GATES and ticks < 10 * hz and (card or offers.is_empty()):
+		player.reset_to(at)
+		if card and not offers.is_empty():
+			game.build.gates.take(0)
+		await physics_frame
+		ticks += 1
+	player.reset_to(at)
+	game.camera.snap(_way(game.ctx.terrain.map().gate_slots[0]))
+	return t.check(label + (" has its card" if card else " has no card yet"), game.flow.state == (game.flow.LAUNCH if card else game.flow.GATES), game.flow.state_name())
+
+
+# "pull" steers back for PULLS_S first. From letting go it has NET_S to be out of the park.
+func _from_a_spot(park: String, spot: Array, stick: String) -> void:
+	var player = game.player
+	var stage: int = PARKS[park].stage
+	var label := "%s %d Hz spot %s %s" % [park, hz, spot, stick]
+	if not await _with_a_card(stage, spot, label):
+		return
+	var way: Vector3 = _way(game.ctx.terrain.map().gate_slots[0])
+	player.reset_to(player.shown_position(), way * spot[2])
+	if stick == "pull":
+		for i in int(PULLS_S * hz):
+			player.source.hold = _stick(-way)
+			await physics_frame
+		t.check(label + " is not taken while it steers back", game.run.stage == stage and game.flow.state == game.flow.LAUNCH, game.flow.state_name())
+	var ticks := 0
+	var held := {}
+	while game.run.stage == stage and game.flow.state == game.flow.LAUNCH and ticks < NET_S * hz:
+		player.source.hold = _stick(way) if stick == "forward" else {}
+		await physics_frame
+		ticks += 1
+		if player.state.velocity.length() < 1.0:
+			for body in player.active_body().get_colliding_bodies():
+				held[String(body.name)] = player.shown_position().snappedf(0.1)
+	player.source.hold = {}
+	t.check(label + " leaves the park", game.run.stage != stage or game.flow.state == game.flow.BOSS,
+		"after %.1f s at %.1v, lay against %s" % [float(ticks) / hz, player.shown_position(), held])
+
+
+# Balls the net has no business with: one parked before the arches, one that rolls, one that steers back, one without its
+# card, and one that lies still while the game is paused.
+func _net_spares(park: String) -> void:
+	var player = game.player
+	var stage: int = PARKS[park].stage
+	var way: Vector3
+	for what: String in ["parked before the arches", "rolling", "steering back", "without its card"]:
+		var label := "%s %d Hz a ball %s" % [park, hz, what]
+		var before := what == "parked before the arches"
+		var card := what != "without its card"
+		if not await _with_a_card(stage, [-40.0 if before else 10.0, 0.0], label, card):
+			continue
+		way = _way(game.ctx.terrain.map().gate_slots[0])
+		var at: Vector3 = player.shown_position()
+		var seconds := SPARED_S if card else WAITS_S
+		for i in int(seconds * hz):
+			var roll := way.cross(Vector3.UP) * ROLL_MPS if what == "rolling" else Vector3.ZERO
+			player.reset_to(at + roll * i / hz, roll)
+			player.source.hold = _stick(-way) if what == "steering back" else {}
+			await physics_frame
+		player.source.hold = {}
+		t.check(label + " stays", game.run.stage == stage and game.flow.state == (game.flow.LAUNCH if card else game.flow.GATES),
+			"%s after %.0f s" % [game.flow.state_name(), seconds])
+	# What lies still by its place and not by its speed: a ball shaken over one metre.
+	var shaken := "%s %d Hz a ball shaken over one metre at 3 m/s" % [park, hz]
+	if await _with_a_card(stage, [10.0, 0.0], shaken):
+		var one: Vector3 = player.shown_position()
+		var aside := way.cross(Vector3.UP)
+		var i := 0
+		while game.run.stage == stage and game.flow.state == game.flow.LAUNCH and i < 8 * hz:
+			var k := pingpong(3.0 * i / hz, 1.0)
+			player.reset_to(one + aside * k, aside * (3.0 if int(3.0 * i / hz) % 2 == 0 else -3.0))
+			await physics_frame
+			i += 1
+		t.check(shaken + " is taken", (game.run.stage != stage or game.flow.state == game.flow.BOSS) and i >= int(3.9 * hz), "after %.1f s" % (float(i) / hz))
+	# Its player looks back into the park with no key held. It arrives in the next one looking and rolling ahead.
+	var back := "%s %d Hz a ball whose player looks back" % [park, hz]
+	if await _with_a_card(stage, [10.0, 0.0], back):
+		var lies: Vector3 = player.shown_position()
+		game.camera.snap(-way)
+		for i in 6 * hz:
+			if game.run.stage != stage or game.flow.state != game.flow.LAUNCH:
+				break
+			player.reset_to(lies)
+			await physics_frame
+		t.check(back + " is taken", game.run.stage != stage or game.flow.state == game.flow.BOSS, game.flow.state_name())
+		if park == "dam" and game.run.stage != stage:
+			var ahead: Vector3 = game.ctx.terrain.entry_heading(game.run.stage)
+			var v: Vector3 = player.state.velocity
+			t.check(back + " arrives rolling ahead", v.dot(ahead) >= 14.0 and v.dot(ahead) <= 28.0, "%.1f m/s ahead" % v.dot(ahead))
+			var eye := Vector3(-sin(game.camera.yaw), 0.0, -cos(game.camera.yaw))
+			t.check(back + " arrives looking ahead", eye.angle_to(ahead) < 0.2, "%.0f degrees off" % rad_to_deg(eye.angle_to(ahead)))
+	var label := "%s %d Hz a ball lying still" % [park, hz]
+	if not await _with_a_card(stage, [10.0, 0.0], label):
+		return
+	var at: Vector3 = player.shown_position()
+	for i in 2 * hz:
+		player.reset_to(at)
+		await physics_frame
+	paused = true
+	for i in 5 * hz:
+		await physics_frame
+	paused = false
+	for i in hz:
+		player.reset_to(at)
+		await physics_frame
+	t.check(label + " keeps its time through a pause", game.run.stage == stage and game.flow.state == game.flow.LAUNCH, game.flow.state_name())
+	for i in 2 * hz:
+		if game.run.stage == stage and game.flow.state == game.flow.LAUNCH:
+			player.reset_to(at)
+		await physics_frame
+	t.check(label + " is taken after four seconds of play", game.run.stage != stage or game.flow.state == game.flow.BOSS, game.flow.state_name())
 
 
 func _behind(start: Array) -> Vector3:
