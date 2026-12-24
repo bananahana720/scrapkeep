@@ -101,6 +101,7 @@ var _takes_line := true
 const WRONG_SHOWS := 0.3
 const WRONG_GOES := 0.2
 const WRONG_STAYS := 5.0
+const TURNS_IN := 0.6
 var _wrong := false
 var _wrong_for := 0.0
 var _turning := false
@@ -671,7 +672,13 @@ func held_pull(w) -> Dictionary:
 	var there: bool = swing.hooked or (w.hp > 0.0 and not w.staggered())
 	var dark: bool = there and (_wrong if swing.hooked else not w.harpoon_anchor)
 	return {"on": swing.hooked, "there": there, "share": swing.pull_share(), "let_go": swing.ready() and swing.phase < 3,
-			"times": pulls_done, "dark": dark, "comes_back": dark and swing.comes_down()}
+			"times": pulls_done, "dark": dark, "comes_back": dark and swing.comes_down(), "turn": _way_back(w) if swing.hooked and _wrong else Vector3.ZERO}
+
+
+# From where the ball is, the right way round the pump. The line lets it turn only inwards, so the way leans in.
+func _way_back(w) -> Vector3:
+	var out: Vector3 = ((w.fleet.ctx.player.shown_position() - pressure.origin) * Vector3(1.0, 0.0, 1.0)).normalized()
+	return (Vector3(-out.z, 0.0, out.x) * swing.turn - out * TURNS_IN).normalized()
 
 
 # The wheel, or the mouth while it stands open: wherever plate_targets() has its mark and a line would hold.

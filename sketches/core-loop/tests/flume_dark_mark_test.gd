@@ -2,7 +2,8 @@
 extends SceneTree
 
 # While a pull on the wheel would do nothing, the hold mark stops asking for it: its ring is empty, its key is dim, and it says
-# to wait only where waiting helps. The same while the ball swings the wrong way round, and there it is steady.
+# to wait only where waiting helps. Whoever swings the wrong way round gets an arrow to the side the ball has to go to, as it
+# lies on the screen. It is steady, and the word to hold on never stands beside it.
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
@@ -11,7 +12,7 @@ const RATES := [60, 90, 120]
 const FAR := 18.0
 const SPEED := 13.0
 const LAG := 0.4
-# When the dark mark may come and go after the swing changed, in seconds.
+# When the arrow may come and go after the swing changed, in seconds.
 const COMES := Vector2(0.25, 0.42)
 const GOES := Vector2(0.12, 0.32)
 var t := T.new("flume_dark_mark_test")
@@ -19,8 +20,10 @@ var game
 var w
 var driver
 var hz := 60
-# Where the camera looks: along the ball's way or at the pump.
+# Where the camera looks: along the ball's way, at the pump, or away from it.
 var view := "chase"
+var both := 0
+var looked := 0
 
 
 func _initialize() -> void:
@@ -44,7 +47,11 @@ func _run() -> void:
 		await _looks_at_it()
 		for right: float in [1.0, -1.0]:
 			await _wrong_way(right)
+			for from: String in ["pump", "away"]:
+				await _seen_from(from, right)
+		await _hardly_moves()
 		await _burns_through()
+	t.check("the word to hold on and the arrow never stand together", looked > 300 and both == 0, "%d of %d pictures" % [both, looked])
 	game.free()
 	await physics_frame
 	quit(t.verdict())
@@ -58,10 +65,13 @@ func _frames(n: int) -> void:
 			driver.pressure.warning = 0.0
 			var v: Vector3 = game.player.planar_velocity()
 			var to: Vector3 = (driver.pressure.origin - game.player.shown_position()) * Vector3(1, 0, 1)
-			var way: Vector3 = {"pump": to, "chase": v}[view]
+			var way: Vector3 = {"pump": to, "away": -to, "chase": v}[view]
 			if way.length() > 3.0:
 				var now: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, game.camera.yaw).slerp(way.normalized(), 1.0 - exp(-1.0 / (hz * LAG)) if view == "chase" else 1.0)
 				game.camera.yaw = atan2(-now.x, -now.z)
+			var turn: float = _mark().get("turn", 0.0)
+			looked += int(turn != 0.0)
+			both += int(turn != 0.0 and not _words().is_empty())
 
 
 func _mark() -> Dictionary:
@@ -72,7 +82,7 @@ func _words() -> Array:
 	return Array(game.hud.key_glyphs.drawn_words())
 
 
-func _begin() -> void:
+func _begin(pulls := 0) -> void:
 	driver = null
 	view = "chase"
 	game.player.source.hold = {}
@@ -81,6 +91,7 @@ func _begin() -> void:
 	await _frames(6)
 	w = game.flow.warden
 	driver = w.mount_driver
+	driver.pulls_done = pulls
 	var at: Vector3 = driver.pressure.origin + Vector3.RIGHT * FAR
 	at.y = game.ctx.terrain.height(at.x, at.z) + 1.05
 	game.player.reset_to(at)
@@ -122,10 +133,10 @@ func _gaze(seconds: float) -> void:
 
 
 # On the line, with the ball going round so that `right` is where the pump winds.
-func _hang(right: float) -> void:
-	await _begin()
+func _hang(right: float, speed := SPEED, pulls := 0) -> void:
+	await _begin(pulls)
 	var p = game.player
-	p.reset_to(p.shown_position(), Vector3.FORWARD * -right * SPEED)
+	p.reset_to(p.shown_position(), Vector3.FORWARD * -right * speed)
 	game.camera.snap(Vector3.FORWARD * -right)
 	await _frames(1)
 	p.grapple_to(driver.grip_point(), Vector3.UP, w)
@@ -160,10 +171,10 @@ func _burns_through() -> void:
 	t.check("the line burns through: then it is gone, or stands ready for the next pull", mark.is_empty() or mark["ring"] == 0.0, "%d Hz: %s" % [hz, mark])
 
 
-# How long until the mark is dark, or lit again.
+# How long until the arrow stands, or is gone.
 func _until(there: bool) -> float:
 	for tick in hz:
-		if _mark().get("dark", false) == there:
+		if (_mark().get("turn", 0.0) != 0.0) == there:
 			return float(tick) / hz
 		await _frames(1)
 	return INF
@@ -171,24 +182,60 @@ func _until(there: bool) -> float:
 
 func _wrong_way(right: float) -> void:
 	var case := "%d Hz, right way %+.0f" % [hz, right]
-	await _hang(right)
+	await _hang(right, SPEED, 2)
 	driver.swing.turn = -signf(_spin())
 	var took := await _until(true)
-	t.check("the wrong way round: the mark goes dark", took >= COMES.x and took <= COMES.y, "%s: %.2f s" % [case, took])
+	t.check("the wrong way round: the arrow comes, after two pulls as well", took >= COMES.x and took <= COMES.y, "%s: %.2f s" % [case, took])
 	var mark := _mark()
 	t.check("the wrong way round: the ring is grey and empties", mark.get("dark", false) and mark["ring"] < 0.05, "%s: %s" % [case, mark])
 	var flips := 0
-	var last: bool = mark.get("dark", false)
+	var last: float = mark.get("turn", 0.0)
 	for tick in roundi(hz * 0.8):
 		await _frames(1)
-		var now: bool = _mark().get("dark", false)
+		var now: float = _mark().get("turn", 0.0)
 		flips += int(now != last)
 		last = now
-	t.check("the wrong way round: it stands still", flips == 0 and last, "%s: %d changes in 0.8 s, spin %.1f" % [case, flips, _spin()])
+	t.check("the wrong way round: it stands still", flips <= 1 and last != 0.0, "%s: %d changes in 0.8 s, spin %.1f" % [case, flips, _spin()])
 	driver.swing.turn = signf(_spin())
 	took = await _until(false)
-	t.check("the right way round: it is lit", took >= GOES.x and took <= GOES.y, "%s: %.2f s" % [case, took])
+	t.check("the right way round: it goes", took >= GOES.x and took <= GOES.y, "%s: %.2f s" % [case, took])
 	driver.pulls_done = 0
 	await _frames(2)
 	mark = _mark()
 	t.check("the right way round: the mark asks for the pull again", not mark.is_empty() and not mark["dark"] and not _words().is_empty(), "%s: %s %s" % [case, mark, _words()])
+
+
+func _seen_from(from: String, right: float) -> void:
+	await _hang(right)
+	view = from
+	driver.swing.turn = -signf(_spin())
+	var wrong := 0
+	var seen := 0
+	for tick in hz:
+		await _frames(1)
+		var turn: float = _mark().get("turn", 0.0)
+		if turn == 0.0:
+			continue
+		var cam: Camera3D = game.camera.cam
+		var ball: Vector3 = game.player.shown_position()
+		var ahead: Vector3 = ball - game.player.planar_velocity().normalized() * 2.0
+		seen += 1
+		wrong += int(signf(cam.unproject_position(ahead).x - cam.unproject_position(ball).x) != turn)
+	t.check("seen with the view to the %s: the arrow points against the ball's way on the screen" % from, seen > hz / 3 and wrong == 0,
+			"%d Hz, %+.0f: %d of %d pictures wrong" % [hz, right, wrong, seen])
+
+
+func _hardly_moves() -> void:
+	await _hang(1.0, 3.0)
+	game.player.source.hold = {"harpoon_held": true}
+	driver.swing.turn = -signf(_spin())
+	var most := 0.0
+	var shown := 0
+	for tick in roundi(hz * 0.8):
+		game.player.reset_to(game.player.shown_position(), Vector3.FORWARD * -3.0)
+		if not game.player.kit.hooked:
+			game.player.grapple_to(driver.grip_point(), Vector3.UP, w)
+		await _frames(1)
+		most = maxf(most, absf(_spin()))
+		shown += int(_mark().get("turn", 0.0) != 0.0)
+	t.check("a ball that hardly moves round gets no arrow", shown == 0 and most < 5.0, "%d Hz: %d pictures, %.1f m/s" % [hz, shown, most])
