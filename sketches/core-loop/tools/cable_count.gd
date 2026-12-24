@@ -262,7 +262,7 @@ func _put(at: Vector3, velocity: Vector3) -> void:
 func _ground(at: Vector3, middle: float) -> Vector3:
 	var top := Vector3(at.x, middle + GROUND_ABOVE_M, at.z)
 	var ray := PhysicsRayQueryParameters3D.create(top, top + Vector3.DOWN * (GROUND_ABOVE_M + GROUND_BELOW_M), Augments.WORLD_MASK)
-	var hit: Dictionary = _g.world.get_world_3d().direct_space_state.intersect_ray(ray)
+	var hit: Dictionary = _g.get_world_3d().direct_space_state.intersect_ray(ray)
 	return hit["position"] + Vector3.UP * (Tuning.RADIUS + 0.1) if not hit.is_empty() and hit["normal"].y > 0.6 else Vector3.INF
 
 
