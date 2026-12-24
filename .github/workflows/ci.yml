@@ -1,23 +1,17 @@
+# Runs test commands of one pushed commit on GitHub's machines. This file lives on the branch t3/cloud-tests only and is
+# never merged: started by hand (workflow_dispatch) it replaces the usual checks, which stay as they are everywhere else.
 name: CI
+run-name: "cloud ${{ inputs.tag }}: ${{ inputs.title }}"
 
 on:
-  pull_request:
-  push:
-    branches:
-      - main
-      - 'stage/*'
-  merge_group:
   workflow_dispatch:
     inputs:
-      full_suite:
-        description: Run the full suite (including full Godot non-bot suite)
-        required: false
-        default: true
-        type: boolean
-
-concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+      tag: { description: Unique word by which the sender finds this run, required: true, type: string }
+      title: { description: What is tested, required: true, type: string }
+      sha: { description: Full commit to test, required: true, type: string }
+      jobs: { description: 'JSON list of {"name","cmd"}, one machine each', required: true, type: string }
+      overlay: { description: Small tar.gz in base64 laid over the checkout, required: false, default: '', type: string }
+      minutes: { description: Limit per machine, required: false, default: '30', type: string }
 
 permissions:
   contents: read
@@ -29,448 +23,103 @@ env:
   GODOT_BIN_SHA256: '8d106cbe6144c2dc7e881d61d2429c1a8a76e6b22ef48bd5e48dcf934953f71e'
 
 jobs:
-  changes:
-    name: Select affected surfaces
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 3
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      full: ${{ steps.select.outputs.full }}
-      lint: ${{ steps.select.outputs.lint }}
-      docs: ${{ steps.select.outputs.docs }}
-      node: ${{ steps.select.outputs.node }}
-      godot: ${{ steps.select.outputs.godot }}
-      godot_shards: ${{ steps.select.outputs.godot_shards }}
-      godot_matrix: ${{ steps.select.outputs.godot_matrix }}
+  prepare:
+    name: Import the game once
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
-      - name: Checkout selector script only
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          sparse-checkout: |
-            scripts/ci
-            scripts/lib/cli.mjs
-            scripts/lib/git.mjs
-          sparse-checkout-cone-mode: false
-          fetch-tags: false
-          persist-credentials: false
-
-      - name: Classify diff
-        id: select
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          EVENT_NAME: ${{ github.event_name }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
-        run: |
-          set -euo pipefail
-          if [[ "$EVENT_NAME" == "pull_request" && "${CHANGED_FILES:-0}" -gt 0 && "${CHANGED_FILES:-0}" -le 3000 ]]; then
-            gh api "repos/${{ github.repository }}/pulls/${PR_NUMBER}/files?per_page=100" \
-              --paginate --jq '.[] | .filename, (.previous_filename // empty)' \
-              | node scripts/ci/affected.mjs --stdin --github-output "$GITHUB_OUTPUT"
-          else
-            node scripts/ci/affected.mjs --full --github-output "$GITHUB_OUTPUT"
-          fi
-
-  lint:
-    name: Lint & project checks
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 3
-    steps:
-      - name: Checkout (shallow, blobless, sparse)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          filter: blob:none
-          fetch-depth: 2
-          fetch-tags: false
-          sparse-checkout: |
-            /*
-            !/sketches/core-loop/assets/models/
-            !/sketches/core-loop/assets/audio/
-            !/sketches/core-loop/assets/sky/
-            !/sketches/core-loop/assets/textures/
-            !/sketches/core-loop/assets/fonts/
-            !/sketches/core-loop/assets/concepts/
-            !/sketches/core-loop/addons/
-          sparse-checkout-cone-mode: false
-          persist-credentials: true
-
-      - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-
-      - name: Restore node_modules cache
-        id: nm-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: node_modules
-          key: ${{ runner.os }}-${{ runner.arch }}-node${{ env.NODE_VERSION }}-nm-${{ hashFiles('package-lock.json') }}
-
-      - name: Install locked dependencies on cache miss
-        if: steps.nm-cache.outputs.cache-hit != 'true'
-        run: npm ci --no-audit --no-fund --prefer-offline
-
-      - name: Run JS lint, format, sketch-lint, project, agents and briefs checks
-        shell: bash
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          set -euo pipefail
-          if [[ "$EVENT_NAME" == "pull_request" && -n "$PR_BASE_SHA" ]] && ! git merge-base "$PR_BASE_SHA" HEAD >/dev/null 2>&1; then
-            HEAD_SHA="$(git rev-parse HEAD)"
-            git fetch --no-tags --filter=blob:none --deepen=50 origin "$HEAD_SHA" "$PR_BASE_SHA" || true
-            if ! git merge-base "$PR_BASE_SHA" HEAD >/dev/null 2>&1; then
-              git fetch --no-tags --filter=blob:none --unshallow origin "$HEAD_SHA" "$PR_BASE_SHA"
-            fi
-          fi
-          printf '| Check | Elapsed | Budget | Status |\n| --- | ---: | ---: | --- |\n' >> "$GITHUB_STEP_SUMMARY"
-          node scripts/ci/check-budget.mjs --label lint:js --budget 5 -- npm run lint:js
-          if [[ "$EVENT_NAME" == "pull_request" && -n "$PR_BASE_SHA" ]]; then
-            node scripts/ci/check-budget.mjs --label format:changed --budget 5 -- node scripts/ci/format-changed.mjs --base "$PR_BASE_SHA"
-          fi
-          node scripts/ci/check-budget.mjs --label sketch:lint --budget 5 -- npm run sketch:lint
-          node scripts/ci/check-budget.mjs --label check:project --budget 5 -- npm run check:project
-          node scripts/ci/check-budget.mjs --label check:agents --budget 5 -- npm run check:agents
-          node scripts/ci/check-budget.mjs --label check:briefs --budget 5 -- npm run check:briefs
-
-  docs:
-    name: Docs & wave-state checks
-    needs: changes
-    if: needs.changes.outputs.docs == 'true'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 3
-    steps:
-      - name: Checkout (shallow, blobless, sparse)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          filter: blob:none
-          fetch-depth: 1
-          fetch-tags: false
-          sparse-checkout: |
-            /*
-            !/sketches/core-loop/assets/models/
-            !/sketches/core-loop/assets/audio/
-            !/sketches/core-loop/assets/park/**/*.bin
-            !/sketches/core-loop/assets/sky/
-            !/sketches/core-loop/assets/textures/
-            !/sketches/core-loop/assets/fonts/
-            !/sketches/core-loop/assets/concepts/
-            !/sketches/core-loop/addons/
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-
-      - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-
-      - name: Run check:docs (budget 5s)
-        run: |
-          printf '| Check | Elapsed | Budget | Status |\n| --- | ---: | ---: | --- |\n' >> "$GITHUB_STEP_SUMMARY"
-          node scripts/ci/check-budget.mjs --label check:docs --budget 5 -- node scripts/check-docs.mjs
-
-  node-tests:
-    name: Node unit tests (${{ matrix.shard }}/4)
-    needs: changes
-    if: needs.changes.outputs.node == 'true'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 4
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4]
-    steps:
-      - name: Checkout (shallow, blobless, sparse)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          filter: blob:none
-          fetch-depth: 1
-          fetch-tags: false
-          sparse-checkout: |
-            /*
-            !/sketches/core-loop/assets/models/*
-            /sketches/core-loop/assets/models/park/
-            !/sketches/core-loop/assets/models/park/*
-            /sketches/core-loop/assets/models/park/half_pipe_concrete.glb
-            !/sketches/core-loop/assets/audio/
-            !/sketches/core-loop/assets/sky/
-            !/sketches/core-loop/assets/textures/
-            !/sketches/core-loop/assets/fonts/
-            !/sketches/core-loop/assets/concepts/
-            !/sketches/core-loop/addons/
-          sparse-checkout-cone-mode: false
-          persist-credentials: true
-
-      - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-
-      - name: Restore node_modules cache
-        id: nm-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: node_modules
-          key: ${{ runner.os }}-${{ runner.arch }}-node${{ env.NODE_VERSION }}-nm-${{ hashFiles('package-lock.json') }}
-
-      - name: Install locked dependencies on cache miss
-        if: steps.nm-cache.outputs.cache-hit != 'true'
-        run: npm ci --no-audit --no-fund --prefer-offline
-
-      - name: Detect Ubuntu release for apt cache key
-        if: matrix.shard == 1
-        id: os-release
-        shell: bash
-        run: |
-          set -euo pipefail
-          . /etc/os-release
-          printf 'version=%s\n' "${VERSION_ID:-unknown}" >> "$GITHUB_OUTPUT"
-
-      - name: Restore apt ffmpeg cache
-        if: matrix.shard == 1
-        id: ffmpeg-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/apt-ffmpeg-debs
-          key: ${{ runner.os }}-${{ runner.arch }}-ubuntu${{ steps.os-release.outputs.version }}-apt-ffmpeg-v3
-
-      # The music checks (scripts/music-checks.test.mjs) also need NumPy and soundfile: Ubuntu's own packages,
-      # 4.6 MB of debs on 24.04, about 2.5 s to install from this cache.
-      - name: Ensure ffprobe/ffmpeg and the music checks' Python packages for audio and brief tests
-        if: matrix.shard == 1
-        shell: bash
-        env:
-          DEB_DIR: ${{ runner.temp }}/apt-ffmpeg-debs
-          CACHE_HIT: ${{ steps.ffmpeg-cache.outputs.cache-hit }}
-        run: |
-          set -euo pipefail
-          missing() {
-            command -v ffprobe >/dev/null 2>&1 || echo ffmpeg
-            python3 -I -c 'import numpy, soundfile' >/dev/null 2>&1 || echo python3-numpy python3-soundfile
-          }
-          if [[ -n "$(missing)" ]]; then
-            sudo rm -f /var/lib/man-db/auto-update
-            if [[ "$CACHE_HIT" == "true" && -d "$DEB_DIR" ]] && ls "$DEB_DIR"/*.deb >/dev/null 2>&1; then
-              if ! (sudo DEBIAN_FRONTEND=noninteractive dpkg --force-unsafe-io --no-triggers -i "$DEB_DIR"/*.deb && sudo ldconfig); then
-                sudo DEBIAN_FRONTEND=noninteractive apt-get update -qq
-                sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends -f
-              fi
-            fi
-            read -r -a need <<< "$(missing | tr '\n' ' ')"
-            if (( ${#need[@]} )); then
-              sudo DEBIAN_FRONTEND=noninteractive apt-get update -qq
-              mkdir -p "$DEB_DIR"
-              sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends -o dir::cache::archives="$DEB_DIR" "${need[@]}" >/dev/null
-              sudo rm -rf "$DEB_DIR/partial" "$DEB_DIR/lock"
-              sudo chown -R "$(id -u):$(id -g)" "$DEB_DIR"
-            fi
-          fi
-          command -v ffprobe >/dev/null 2>&1
-          python3 -I -c 'import numpy, soundfile'
-
-      - name: Run Node test shard ${{ matrix.shard }}/4 in shuffled order (budget 60s, zero retries)
-        env:
-          SCRAPKEEP_WHOLE_TESTS: '1'
-        run: |
-          printf '| Check | Elapsed | Budget | Status |\n| --- | ---: | ---: | --- |\n' >> "$GITHUB_STEP_SUMMARY"
-          node scripts/ci/check-budget.mjs --label "node-tests-${{ matrix.shard }}/4" --budget 60 -- \
-            node scripts/ci/node-tests.mjs --shard "${{ matrix.shard }}/4" --shuffle --seed "${{ github.run_id }}"
-
-  godot-affected:
-    name: Godot affected tests (${{ matrix.shard }}/${{ needs.changes.outputs.godot_shards }})
-    needs: changes
-    # A stage promotion (stage/* into main) diffs the whole wave against main: every wave-changed test is
-    # tier 0 and skips the budget, so the 10-minute cap trips. The local Wave Gate (and godot-full on
-    # merge_group / workflow_dispatch) already covers that range, and ci-gate accepts this job skipped.
-    if: >-
-      needs.changes.outputs.godot == 'true'
-      && (github.event_name == 'pull_request' || github.event_name == 'push')
-      && !(github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && startsWith(github.event.pull_request.head.ref, 'stage/'))
-    runs-on: ${{ vars.CI_RUNNER_LARGE || vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: ${{ fromJson(github.event_name == 'push' && '[1]' || needs.changes.outputs.godot_matrix) }}
-    steps:
-      - name: Checkout (shallow, blobless, read-only token for base diff/promisor)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          filter: blob:none
-          fetch-depth: 2
-          fetch-tags: false
-          persist-credentials: true
-
-      - name: Ensure PR base commit for diff
-        if: github.event_name == 'pull_request'
-        shell: bash
-        env:
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          set -euo pipefail
-          if [[ -n "$PR_BASE_SHA" ]] && ! git merge-base "$PR_BASE_SHA" HEAD >/dev/null 2>&1; then
-            HEAD_SHA="$(git rev-parse HEAD)"
-            git fetch --no-tags --filter=blob:none --deepen=50 origin "$HEAD_SHA" "$PR_BASE_SHA" || true
-            if ! git merge-base "$PR_BASE_SHA" HEAD >/dev/null 2>&1; then
-              git fetch --no-tags --filter=blob:none --unshallow origin "$HEAD_SHA" "$PR_BASE_SHA"
-            fi
-          fi
-
-      - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-
-      - name: Restore Godot import cache
-        id: import-cache
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: '${{ inputs.sha }}', filter: 'blob:none', fetch-depth: 1, persist-credentials: false }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: '${{ env.NODE_VERSION }}' }
+      - name: Look for this import
+        id: seen
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: sketches/core-loop/.godot
-          key: ${{ runner.os }}-${{ runner.arch }}-godot-import-v3-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-${{ hashFiles('sketches/core-loop/project.godot', 'sketches/core-loop/assets/**', 'sketches/core-loop/**/*.import', 'sketches/core-loop/**/*.uid') }}
+          lookup-only: true
+          key: &import-key ${{ runner.os }}-${{ runner.arch }}-godot-import-v3-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-${{ hashFiles('sketches/core-loop/project.godot', 'sketches/core-loop/assets/**', 'sketches/core-loop/**/*.import', 'sketches/core-loop/**/*.uid') }}
+      - name: Start from the nearest import
+        if: steps.seen.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: sketches/core-loop/.godot
+          key: *import-key
           restore-keys: |
             ${{ runner.os }}-${{ runner.arch }}-godot-import-v3-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-
-            ${{ runner.os }}-${{ runner.arch }}-godot-import-v2-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-
-
-      - name: Setup pinned Godot and validate import cache
-        id: setup-godot
+      - name: Import
+        if: steps.seen.outputs.cache-hit != 'true'
         uses: ./.github/actions/setup-godot
         with:
           godot-version: ${{ env.GODOT_VERSION }}
           godot-zip-sha512: ${{ env.GODOT_ZIP_SHA512 }}
           godot-bin-sha256: ${{ env.GODOT_BIN_SHA256 }}
-          import-cache-hit: ${{ steps.import-cache.outputs.cache-hit }}
-          clean-on-push-miss: ${{ github.event_name == 'push' }}
-
-      - name: Save Godot import cache
-        if: github.event_name == 'push' && steps.import-cache.outputs.cache-hit != 'true'
+      - name: Keep the import
+        if: steps.seen.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: sketches/core-loop/.godot
-          key: ${{ steps.import-cache.outputs.cache-primary-key }}
+          key: *import-key
 
-      - name: Run affected Godot tests (or seed cache on push)
-        shell: bash
-        env:
-          GODOT_BIN: ${{ steps.setup-godot.outputs.godot-bin }}
-          EVENT_NAME: ${{ github.event_name }}
-          REF_NAME: ${{ github.ref_name }}
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          CACHE_KEY: ${{ steps.import-cache.outputs.cache-primary-key }}
-          GODOT_SHARDS: ${{ needs.changes.outputs.godot_shards }}
-          MATRIX_SHARD: ${{ matrix.shard }}
-        run: |
-          set -euo pipefail
-          if [[ "$EVENT_NAME" == "pull_request" ]]; then
-            printf '| Check | Elapsed | Budget | Status |\n| --- | ---: | ---: | --- |\n' >> "$GITHUB_STEP_SUMMARY"
-            shard_args=()
-            if [[ "${GODOT_SHARDS:-1}" -gt 1 ]]; then
-              shard_args=(--shard "${MATRIX_SHARD}/${GODOT_SHARDS}")
-            fi
-            node scripts/ci/check-budget.mjs --label godot-affected --budget 900 -- \
-              node scripts/sketch-fast.mjs --base "$PR_BASE_SHA" --no-base-check --budget 120 --width "$(nproc)" --ci-godot-only "${shard_args[@]}"
-          else
-            echo "Cache seeded for Godot ${GODOT_VERSION} (${CACHE_KEY}) on ${REF_NAME}"
-          fi
-
-  godot-full:
-    name: Godot full suite (${{ matrix.shard }}/16, duration-balanced)
-    needs: changes
-    if: github.event_name == 'merge_group' || (github.event_name == 'workflow_dispatch' && inputs.full_suite == true)
-    runs-on: ${{ vars.CI_RUNNER_LARGE || vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 90
+  run:
+    name: ${{ matrix.job.name }}
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ fromJSON(inputs.minutes) }}
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+        job: ${{ fromJSON(inputs.jobs) }}
     steps:
-      - name: Checkout (shallow, blobless)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          filter: blob:none
-          fetch-depth: 1
-          fetch-tags: false
-          persist-credentials: false
-
-      - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-
-      - name: Restore Godot import cache
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: '${{ inputs.sha }}', filter: 'blob:none', fetch-depth: 1, persist-credentials: false }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: '${{ env.NODE_VERSION }}' }
+      - name: Restore the import
         id: import-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: sketches/core-loop/.godot
-          key: ${{ runner.os }}-${{ runner.arch }}-godot-import-v3-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-${{ hashFiles('sketches/core-loop/project.godot', 'sketches/core-loop/assets/**', 'sketches/core-loop/**/*.import', 'sketches/core-loop/**/*.uid') }}
-          restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-godot-import-v3-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-
-            ${{ runner.os }}-${{ runner.arch }}-godot-import-v2-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-
-
-      - name: Setup pinned Godot and validate import cache
-        id: setup-godot
+          key: *import-key
+      - name: Restore node_modules
+        id: nm
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-${{ runner.arch }}-node${{ env.NODE_VERSION }}-nm-${{ hashFiles('package-lock.json') }}
+      - if: steps.nm.outputs.cache-hit != 'true'
+        run: npm ci --no-audit --no-fund --prefer-offline
+      - id: godot
         uses: ./.github/actions/setup-godot
         with:
           godot-version: ${{ env.GODOT_VERSION }}
           godot-zip-sha512: ${{ env.GODOT_ZIP_SHA512 }}
           godot-bin-sha256: ${{ env.GODOT_BIN_SHA256 }}
           import-cache-hit: ${{ steps.import-cache.outputs.cache-hit }}
-
-      - name: Run duration-balanced Godot shard ${{ matrix.shard }}/16
+      - name: Run
         shell: bash
         env:
-          GODOT_BIN: ${{ steps.setup-godot.outputs.godot-bin }}
+          GODOT_BIN: ${{ steps.godot.outputs.godot-bin }}
+          CMD: ${{ matrix.job.cmd }}
+          OVERLAY: ${{ inputs.overlay }}
         run: |
-          set -euo pipefail
-          tests="$(node scripts/ci/shard-plan.mjs --shard "${{ matrix.shard }}/16")"
-          node scripts/gate/shard.mjs run --tests "$tests" --out "${{ runner.temp }}/godot-shard-${{ matrix.shard }}"
-
-      - name: Publish Godot shard receipt
+          set -uo pipefail
+          out="$RUNNER_TEMP/out"; mkdir -p "$out/files" "$RUNNER_TEMP/bin" artifacts/local/cloud-home/data
+          ln -s "$GODOT_BIN" "$RUNNER_TEMP/bin/godot"
+          export PATH="$RUNNER_TEMP/bin:$PATH" CLOUD_OUT="$out/files" XDG_DATA_HOME="$PWD/artifacts/local/cloud-home/data"
+          [ -z "$OVERLAY" ] || base64 -d <<< "$OVERLAY" | tar -xz || exit 97
+          unset OVERLAY
+          echo "commit $(git rev-parse HEAD), $(nproc) cores" | tee "$out/log.txt"
+          start=$SECONDS
+          bash -c "$CMD" 2>&1 | tee -a "$out/log.txt"
+          code=${PIPESTATUS[0]}
+          errors=$(grep -c '^SCRIPT ERROR:' "$out/log.txt" || true)
+          echo "{\"code\": $code, \"script_errors\": $errors, \"seconds\": $((SECONDS - start))}" | tee "$out/verdict.json"
+          exit "$code"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
-        shell: bash
-        env:
-          RECEIPT: ${{ runner.temp }}/godot-shard-${{ matrix.shard }}/receipt.md
-        run: |
-          if [[ -f "$RECEIPT" ]]; then
-            cat "$RECEIPT" >> "$GITHUB_STEP_SUMMARY"
-            cat "$RECEIPT"
-          fi
-
-  ci-gate:
-    name: CI gate
-    needs: [changes, lint, docs, node-tests, godot-affected, godot-full]
-    if: always()
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 2
-    steps:
-      - name: Require all active jobs green
-        env:
-          CHANGES_RESULT: ${{ needs.changes.result }}
-          LINT_RESULT: ${{ needs.lint.result }}
-          DOCS_RESULT: ${{ needs.docs.result }}
-          NODE_RESULT: ${{ needs.node-tests.result }}
-          GODOT_AFFECTED_RESULT: ${{ needs.godot-affected.result }}
-          GODOT_FULL_RESULT: ${{ needs.godot-full.result }}
-        run: |
-          set -euo pipefail
-          if [[ "$CHANGES_RESULT" != "success" ]]; then
-            echo "changes job failed ($CHANGES_RESULT)" >&2
-            exit 1
-          fi
-          for pair in \
-            "lint:$LINT_RESULT" \
-            "docs:$DOCS_RESULT" \
-            "node-tests:$NODE_RESULT" \
-            "godot-affected:$GODOT_AFFECTED_RESULT" \
-            "godot-full:$GODOT_FULL_RESULT"; do
-            name="${pair%%:*}"
-            res="${pair#*:}"
-            if [[ "$res" != "success" && "$res" != "skipped" ]]; then
-              echo "job $name ended with $res" >&2
-              exit 1
-            fi
-          done
-          echo "All active CI jobs passed."
+        with:
+          name: out-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/out
+          retention-days: 3
+          if-no-files-found: warn
