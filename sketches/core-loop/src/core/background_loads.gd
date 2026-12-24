@@ -172,7 +172,7 @@ static func _is_script(path: String) -> bool:
 	return path.ends_with(".gd")
 
 
-# A picture with several layers, the largest files of the game. Their names end alike.
+# A picture with several layers. Their names end alike.
 static func is_scan(path: String) -> bool:
 	return path.ends_with("_ah.webp") or path.ends_with("_nr.webp")
 

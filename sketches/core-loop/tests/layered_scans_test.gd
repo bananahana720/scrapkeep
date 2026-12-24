@@ -63,9 +63,11 @@ static func _brings(path: String, known: Dictionary) -> void:
 	known[path] = true
 	if path.get_extension() not in ["gd", "tres", "tscn", "gdshader"]:
 		return
-	var pattern := "(?m)^[^#\\n]*preload\\(\"(res://[^\"]+)\"\\)|^extends \"(res://[^\"]+)\"" if path.ends_with(".gd") else "path=\"(res://[^\"]+)\""
-	for found in RegEx.create_from_string(pattern).search_all(FileAccess.get_file_as_string(path)):
-		_brings(found.get_string(1) + (found.get_string(2) if path.ends_with(".gd") else ""), known)
+	var script := path.ends_with(".gd")
+	var text := RegEx.create_from_string("(?m)^\\s*#.*$").sub(FileAccess.get_file_as_string(path), "", true)
+	var pattern := "(?m)preload\\(\"(res://[^\"]+)\"\\)|^extends \"(res://[^\"]+)\"" if script else "path=\"(res://[^\"]+)\""
+	for found in RegEx.create_from_string(pattern).search_all(text):
+		_brings(found.get_string(1) + (found.get_string(2) if script else ""), known)
 
 
 static func _layered(path: String) -> bool:
@@ -81,40 +83,58 @@ func _check_names() -> void:
 	t.eq("a layered scan and nothing else is named like one", paths.filter(func(path: String) -> bool: return _layered(path) != BackgroundLoads.is_scan(path)), [])
 
 
-# With room for three loads and no pool thread free: scans go ahead of what waits, and no script starts beside them.
+# While no pool thread is free, what was started stays started, so nothing here hangs on how fast a file loads.
 func _check_line(reader: Reader) -> void:
 	var sounds: Array[String] = []
 	for file in DirAccess.get_files_at(SOUNDS):
-		if file.ends_with(".import") and sounds.size() < 4:
+		if file.ends_with(".import") and sounds.size() < 2:
 			sounds.append(SOUNDS + file.trim_suffix(".import"))
-	var asked: Array[String] = sounds + ([SCRIPT] as Array[String]) + TROUGH
-	t.check("nothing of the line is loaded yet", not asked.any(ResourceLoader.has_cached))
+	t.check("nothing of the line is loaded yet", not (sounds + TROUGH + ([SCRIPT] as Array[String])).any(ResourceLoader.has_cached))
+
 	BackgroundLoads.reset_for_tests(3)
-	var busy: Array[int] = []
-	for i in OS.get_processor_count():
-		busy.append(WorkerThreadPool.add_task(_gate.wait, true))
+	var busy := _hold_threads(OS.get_processor_count())
+	BackgroundLoads.request(TROUGH[0])
+	BackgroundLoads.request(SCRIPT)
+	t.eq("with room for three, a script waits while a scan loads", BackgroundLoads.running(), [TROUGH[0]])
+	_free_threads(busy)
+	t.eq("then it loads too", await _starts([TROUGH[0], SCRIPT]), [TROUGH[0], SCRIPT])
+
+	BackgroundLoads.reset_for_tests(1)
+	busy = _hold_threads(OS.get_processor_count())
+	var asked: Array[String] = [sounds[0], sounds[1], TROUGH[1]]
 	for path in asked:
 		BackgroundLoads.request(path)
-	t.eq("the first three run", BackgroundLoads.running(), sounds.slice(0, 3))
+	_free_threads(busy)
+	t.eq("a scan goes ahead of what still waits", await _starts(asked), [sounds[0], TROUGH[1], sounds[1]])
+	t.eq("each scan is read once", TROUGH.map(func(path: String) -> int: return reader.reads.get(path, 0)), [1, 1])
+
+
+# The order in which these start, until all have arrived.
+func _starts(asked: Array[String]) -> Array[String]:
+	var started := BackgroundLoads.running()
+	for i in FRAMES_MAX:
+		if not asked.any(func(path: String) -> bool: return BackgroundLoads.status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS):
+			break
+		await process_frame
+		for path in BackgroundLoads.running():
+			if path not in started:
+				started.append(path)
+	for path in asked:
+		BackgroundLoads.drop(path)
+	return started
+
+
+func _hold_threads(count: int) -> Array[int]:
+	var busy: Array[int] = []
+	for i in count:
+		busy.append(WorkerThreadPool.add_task(_gate.wait, true))
+	return busy
+
+
+func _free_threads(busy: Array[int]) -> void:
 	_gate.post(busy.size())
 	for task in busy:
 		WorkerThreadPool.wait_for_task_completion(task)
-	var started := BackgroundLoads.running()
-	var side_by_side := 0
-	var frames := 0
-	while frames < FRAMES_MAX and asked.any(func(path: String) -> bool: return BackgroundLoads.status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS):
-		var running := BackgroundLoads.running()
-		side_by_side += int(running.has(SCRIPT) and running.any(BackgroundLoads.is_scan))
-		for path in running:
-			if path not in started:
-				started.append(path)
-		frames += 1
-		await process_frame
-	t.eq("then the scans, before the sound and the script that were asked for earlier", started.slice(3, 5), TROUGH)
-	t.check("the script runs, but never beside a scan", started.has(SCRIPT) and side_by_side == 0, "%d frames" % side_by_side)
-	t.eq("each scan is read once", TROUGH.map(func(path: String) -> int: return reader.reads.get(path, 0)), [1, 1])
-	for path in asked:
-		BackgroundLoads.drop(path)
 
 
 func _check_order() -> void:
@@ -147,9 +167,7 @@ func _check_reads(reader: Reader) -> void:
 		var files := WorldSurface.files(id)
 		t.check("%s: nobody holds its scans yet" % id, not files.any(ResourceLoader.has_cached))
 		# Like the shaders of a first start: they leave one pool thread to the ground.
-		var others: Array[int] = []
-		for i in OS.get_processor_count() - 1:
-			others.append(WorkerThreadPool.add_task(_gate.wait, true))
+		var others := _hold_threads(OS.get_processor_count() - 1)
 		var ground := ParkTerrain.new()
 		root.add_child(ground)
 		ground.start(id, null, true, ParkTerrain.make_render(root, "Render_" + id, id))
@@ -160,8 +178,6 @@ func _check_reads(reader: Reader) -> void:
 		t.check("%s: its ground is read" % id, ground.phase != ParkTerrain.Phase.LOADING, "after %d frames" % frames)
 		# The last free thread takes its jobs in order, so whatever the engine had queued is done before this one.
 		WorkerThreadPool.wait_for_task_completion(WorkerThreadPool.add_task(func() -> void: pass))
-		_gate.post(others.size())
-		for task in others:
-			WorkerThreadPool.wait_for_task_completion(task)
+		_free_threads(others)
 		t.eq("%s: each of its scans is read once" % id, files.map(func(path: String) -> int: return reader.reads.get(path, 0)), [1, 1])
 		ground.free()
