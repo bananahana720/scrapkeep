@@ -241,5 +241,16 @@ func sample_floor(at: Vector3, state: BallState) -> void:
 	imprint = state.on_floor() and normal.y >= 0.65 and (kind != METAL or drift > 0.35) and not firm
 
 
+# Whether water stands or runs over this spot of the ground.
+func over_water(at: Vector3) -> bool:
+	if _terrain == null or not _terrain.has_method("material_at"):
+		return false
+	var ground: Dictionary = _terrain.material_at(at)
+	if ground.is_empty() or at.y > ground.surface_y + 0.5:
+		return false
+	var map = _terrain.map() if _terrain.has_method("map") else null
+	return ground.material == "water" or (map != null and LakeRows.wet(str(map.get("title")), Vector2(at.x, at.z), ground.surface_y))
+
+
 func speed(state: BallState) -> float:
 	return state.speed() if diving or vault > 0.0 else state.planar_speed()

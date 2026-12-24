@@ -10,7 +10,12 @@ const RollResponse := preload("res://src/presentation/roll_response.gd")
 const SHADOW := preload("res://assets/shaders/roll_shadow.gdshader")
 const WAKE := preload("res://assets/shaders/roll_wake.gdshader")
 
-const REACH := 6.0
+# Metres below the ball at which its shadow is first seen, and the height up to which a hop looks as it always did.
+const REACH := 25.0
+const HOP := 2.0
+# Ground that lies further than this above or below the last ground is another floor: the shadow fades over to it.
+const STEP_M := 0.8
+const FADE_S := 0.12
 const SETTLE := 0.20
 const SKIM_GAP := 0.56
 const SKIM_TIME := 0.34
@@ -39,6 +44,15 @@ var _wet := false
 var _scrape := 0.0
 var _spray_length := 0.0
 var _spray_phase := 0.0
+# The floor the shadow lies on, and the one it is leaving.
+var _foot := Vector3.ZERO
+var _up := Vector3.UP
+var _share := 0.0
+var _rest: MeshInstance3D
+var _rest_foot := Vector3.ZERO
+var _rest_up := Vector3.UP
+var _rest_share := 0.0
+var _dry := 1.0
 
 
 func _init(dust: GPUParticles3D) -> void:
@@ -55,6 +69,14 @@ func _init(dust: GPUParticles3D) -> void:
 	mesh = patch
 	extra_cull_margin = SPRAY_LENGTH
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_rest = MeshInstance3D.new()
+	_rest.name = "LeavingShadow"
+	_rest.mesh = patch
+	_rest.top_level = true
+	_rest.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_rest.extra_cull_margin = SPRAY_LENGTH
+	_rest.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_rest)
 	var row := EventKinds.juice("rolling")
 	_min_speed = row["min_speed"]
 	_rate = row["fx"]["roll_dust"]
@@ -95,6 +117,10 @@ static func warm_views() -> Array[Node3D]:
 
 func clear() -> void:
 	visible = false
+	_rest.visible = false
+	_share = 0.0
+	_rest_share = 0.0
+	_dry = 1.0
 	_air = 0.0
 	_press = 0.0
 	_settled = false
@@ -135,6 +161,9 @@ func step(delta: float, at: Vector3, state: BallState, roll: RollResponse = null
 	if touching:
 		_press = SETTLE if _air >= 0.075 else maxf(0.0, _press - delta)
 		_air = 0.0
+		_foot = point
+		_up = normal
+		_share = 0.0 if _wet else 1.0
 		_shadow(point, normal, 0.0)
 		var slope_scour := 1.0 - smoothstep(0.72, 0.93, normal.y)
 		var turn_scour := (0.0 if roll == null else roll.drift) * 0.78
@@ -147,17 +176,21 @@ func step(delta: float, at: Vector3, state: BallState, roll: RollResponse = null
 		_ray.to = at + Vector3.DOWN * (Tuning.RADIUS + REACH)
 		var hit := get_world_3d().direct_space_state.intersect_ray(_ray)
 		if hit.is_empty():
+			_leave()
 			visible = false
 		else:
 			normal = hit.normal
 			var gap := (at - (hit.position as Vector3)).dot(normal) - Tuning.RADIUS
 			point = hit.position
+			var wet := gap > 1.0 and roll != null and roll.over_water(point)
+			_dry = move_toward(_dry, 0.0 if wet else 1.0, delta / FADE_S)
 			# Brief skips along a steep bank still pull loose grit past the foot.
 			# Reuse the shadow hit. Neither the tread nor the contact state bridges air.
 			if _rolling and _air < SKIM_TIME and gap < SKIM_GAP and normal.y < 0.86 and _finish != RollResponse.WATER:
 				point = at - normal * (Tuning.RADIUS + gap)
 				scour = 1.0 - 0.55 * smoothstep(0.0, SKIM_GAP, gap)
-			_shadow(point, normal, maxf(0.0, gap))
+			_fall(delta, at, point, normal, maxf(0.0, gap))
+	_fade_rest(delta, at)
 	var travel := state.velocity.slide(normal) if touching or scour > 0.0 else Vector3.ZERO
 	return _wake(delta, point, normal, travel, roll, scour)
 
@@ -182,18 +215,88 @@ func _finish_roll(roll: RollResponse) -> void:
 	mat.set_shader_parameter("glint", RollResponse.LAKE_GLINT if _on_lake else RollResponse.SEA_GLINT)
 
 
-func _shadow(point: Vector3, normal: Vector3, gap: float) -> void:
-	var settled := gap == 0.0 and _press == 0.0
-	if not settled or not _settled:
+# The spot of a floor straight below the ball.
+static func _below(at: Vector3, foot: Vector3, up: Vector3) -> Vector3:
+	return Vector3(at.x, foot.y - ((at.x - foot.x) * up.x + (at.z - foot.z) * up.z) / maxf(up.y, 0.2), at.z)
+
+
+func _leave() -> void:
+	if _share > _rest_share:
+		_rest_foot = _foot
+		_rest_up = _up
+		_rest_share = _share
+		_rest.set_instance_shader_parameter("bounce", get_instance_shader_parameter("bounce"))
+	_share = 0.0
+
+
+# In flight the shadow lies on the floor straight below. A step up or down fades from one floor to the other.
+func _fall(delta: float, at: Vector3, point: Vector3, normal: Vector3, gap: float) -> void:
+	var last := _below(at, _foot, _up)
+	var last_gap := (at - last).dot(_up) - Tuning.RADIUS
+	var fresh := _share <= 0.0 and _rest_share <= 0.0
+	if gap <= HOP and (fresh or last_gap <= HOP):
+		_share = 1.0
+		_up = normal
+		_foot = point
+	else:
+		if absf(last.y - point.y) > STEP_M or _share <= 0.0:
+			var rest := _below(at, _rest_foot, _rest_up)
+			if _rest_share > 0.0 and absf(rest.y - point.y) <= STEP_M:
+				var share := _rest_share
+				var up := _rest_up
+				_rest_share = 0.0
+				_leave()
+				_share = share
+				_up = up
+			elif _rest_share <= 0.0 or _share <= 0.0 or last_gap < 0.0:
+				_leave()
+				_up = normal
+			else:
+				# Two floors are still changing places. The third waits its turn.
+				point = last
+				normal = _up
+		_foot = point
+		_up = normal if gap <= HOP else _up.slerp(normal, 1.0 - exp(-12.0 * delta)).normalized()
+		_share = minf(1.0, _share + delta / FADE_S)
+		gap = maxf(0.0, (at - _foot).dot(_up) - Tuning.RADIUS)
+	_shadow(_foot, _up, gap, at.y - _foot.y - Tuning.RADIUS, _share)
+
+
+func _fade_rest(delta: float, at: Vector3) -> void:
+	_rest_share = maxf(0.0, _rest_share - delta / FADE_S)
+	var foot := _below(at, _rest_foot, _rest_up)
+	var gap := (at - foot).dot(_rest_up) - Tuning.RADIUS
+	_rest.visible = _rest_share > 0.0 and gap > -0.25
+	if _rest.visible:
+		_lay(_rest, foot, _rest_up, maxf(0.0, gap), at.y - foot.y - Tuning.RADIUS, _rest_share)
+
+
+func _shadow(point: Vector3, normal: Vector3, gap: float, drop := 0.0, share := 1.0) -> void:
+	var settled := gap == 0.0 and _press == 0.0 and share == 1.0
+	if settled and _settled:
+		global_transform = Transform3D(Basis(Quaternion(Vector3.UP, normal)).scaled_local(Vector3(_radius, 1.0, _radius)), point)
+	else:
 		_settled = settled
-		var weight := smoothstep(0.0, SETTLE, _press)
-		_radius = 1.44 - 0.23 * weight + 0.56 * smoothstep(0.05, 1.60, gap)
-		var strength := (0.96 + 0.04 * weight) * (1.0 - 0.48 * smoothstep(0.05, 1.35, gap))
-		_radius *= 1.0 + _weight * 0.15
-		set_instance_shader_parameter("opacity", minf(1.0, strength + 0.08 * _weight) * (1.0 - smoothstep(1.0, REACH, gap)))
-	var plane := Basis(Quaternion(Vector3.UP, normal))
-	global_transform = Transform3D(plane.scaled_local(Vector3(_radius, 1.0, _radius)), point)
+		_radius = _lay(self, point, normal, gap, drop, share)
 	visible = true
+
+
+# Soft, wide and faint from high up. Tighter and darker as the ground comes closer.
+func _lay(patch: MeshInstance3D, point: Vector3, normal: Vector3, gap: float, drop: float, share: float) -> float:
+	var weight := smoothstep(0.0, SETTLE, _press)
+	var radius := 1.44 - 0.23 * weight + 0.56 * smoothstep(0.05, 1.60, gap) + 0.9 * smoothstep(HOP, 20.0, gap)
+	var strength := (0.96 + 0.04 * weight) * (1.0 - 0.48 * smoothstep(0.05, 1.35, gap))
+	radius *= 1.0 + _weight * 0.15
+	var height := 1.0 - smoothstep(1.0, 6.0, minf(gap, HOP))
+	if gap > HOP:
+		height *= 1.0 - pow(minf(1.0, (gap - HOP) / (REACH - HOP)), 3.0)
+	height *= 1.0 - smoothstep(REACH - 4.0, REACH, drop)
+	# No dark spot stands on water: from a hop's height on there is none.
+	height *= lerpf(1.0 - smoothstep(1.0, HOP, gap), 1.0, _dry)
+	patch.set_instance_shader_parameter("opacity", minf(1.0, strength + 0.08 * _weight) * height * share)
+	patch.set_instance_shader_parameter("loft", smoothstep(HOP, 6.0, gap))
+	patch.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, normal)).scaled_local(Vector3(radius, 1.0, radius)), point)
+	return radius
 
 
 # Use the same world-space pool and surface as the wake, even on a vertical drop.
