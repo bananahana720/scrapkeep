@@ -37,7 +37,7 @@ func _build_tool() -> void:
 	_crew.free()
 	_crew = null
 	_dress_painted(_material)
-	EnemyModelKit.enamel_trim(_material, Palette.BRASS)
+	EnemyModelKit.edge_light(_material)
 	var parts := _parts()
 	var body := MeshInstance3D.new()
 	body.name = "BolaThrowerBody"

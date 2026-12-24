@@ -51,7 +51,7 @@ func _build_tool() -> void:
 	_body = MeshInstance3D.new()
 	_body.name = "Body"
 	_body.mesh = parts["body"]
-	EnemyModelKit.enamel_trim(_material, Palette.STEEL)
+	EnemyModelKit.edge_light(_material)
 	_body.set_surface_override_material(parts["flash"], _material)
 	_dish.add_child(_body)
 	_wall = MeshInstance3D.new()

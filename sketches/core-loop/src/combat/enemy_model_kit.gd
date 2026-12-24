@@ -220,6 +220,11 @@ static func enamel_trim(paint: StandardMaterial3D, tint: Color) -> void:
 	paint.emission_enabled = true
 	paint.emission = tint
 	paint.emission_energy_multiplier = 0.32
+	edge_light(paint)
+
+
+# A light along its edges, and none of its own: a hit's flash ends with every glow on this paint switched off.
+static func edge_light(paint: StandardMaterial3D) -> void:
 	paint.rim_enabled = true
 	paint.rim = 0.7
 
