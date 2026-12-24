@@ -5,7 +5,7 @@ extends SceneTree
 # footprint and a metre round it, on the iron or on the ground beside it, lying or rolling, with no key and with each key.
 # So does one put on the ground where the iron stands. The ball is never pushed into the ground, so the park's net is
 # never needed, never pinched by the rising iron, not hit by it, and in the open soon.
-# After `--`: a rate, `skip0` or `skip1`, any of WAYS with _ for a blank, and `lies`, `keys` or `rolls`; `ramp` for the ramps alone.
+# After `--`: a rate, `skip0` or `skip1`, any of WAYS with _ for a blank, and `lies`, `keys` or `rolls`, or `roll_in` with a way up; `ramp` for the ramps alone.
 # What is not named runs in full. With nothing named it is the short form, UNNAMED.
 
 const T := preload("res://tests/support/t.gd")
@@ -34,12 +34,17 @@ const PINCHED := 0.5
 const PINCHED_SECONDS := 1.0
 # In the open for this long after the skip has stopped, it is left alone.
 const LEFT := 0.5
+# Balls rolled in: from so many sides, this fast, and there so long before (-) or after (+) the skip starts to rise.
+const IN_SIDES := 8
+const IN_SPEEDS := [5.0, 10.0, 20.0]
+const ARRIVES := [-0.4, 0.0, 0.4]
+const RUN_UP := 6.0
 const OPEN_SECONDS := 3.0
 const FELL := 1.05
 # Speed it may be given, on top of what it had and what it falls.
 const GENTLE := 12.0
 const INSIDE := 0.2
-const IN_RAMP := [Vector2(43.0, 15.8), Vector2(43.0, 0.0), Vector2(52.0, 9.0)]
+const IN_RAMP := [Vector2(43.02, 15.77), Vector2(43.0, 0.0), Vector2(52.0, 9.0)]
 const KEYS := ["ahead", "back", "left", "right", "jump", "boost"]
 
 var t := T.new("pit_under_test")
@@ -81,6 +86,9 @@ func _initialize() -> void:
 				if _parts() == PackedStringArray([str(hz), "ramp"]):
 					continue
 				for way: String in WAYS.keys().filter(func(one: String) -> bool: return one.replace(" ", "_") in _parts()):
+					if "roll_in" in _parts():
+						await _roll_in(int(name.right(1)), way, hz)
+						continue
 					for how: String in _named(HOWS):
 						await _all(int(name.right(1)), way, how, hz)
 		Engine.physics_ticks_per_second = rate
@@ -98,72 +106,105 @@ static func _named(all: Array) -> Array:
 
 
 func _all(skip: int, move: String, how: String, hz: int) -> void:
-	var from: float = WAYS[move][0]
-	var to: float = WAYS[move][1]
-	var seconds: float = WAYS[move][2]
 	var out: Vector3 = pit.rig.bearings[skip]
 	var side: Vector3 = out.cross(Vector3.UP)
+	var told := Told.new()
+	for r in range(int(Rig.LIP - ROUND), int(Rig.CREST + ROUND) + 1, EVERY):
+		var reach := int(Rig.HALF_WIDTH + 7.0 + ROUND)
+		for off in range(-reach, reach + 1, EVERY):
+			var key: String = KEYS[told.tried % KEYS.size()] if how == "keys" else "none"
+			var way := (out if told.tried % 2 == 0 else side).rotated(Vector3.UP, PI * float(told.tried / 2 % 2))
+			var at: Vector3 = pit.rig.global_position + out * r + side * off
+			await _set(skip, WAYS[move][0])
+			at.y = (game.ctx.terrain.height(at.x, at.z) if move == "set in" else pit.rig.ground.height(at.x, at.z)) + REST
+			await _one(skip, move, BLOW, at, way, ROLL if how == "rolls" else 0.0, key, told, "%d out %+d beside, key %s" % [r, off, key])
+	_judge(told, "skip %d %s, %s, at %d Hz" % [skip, move, how, hz])
+
+
+# Balls rolled in over the lowered skip's edge, there shortly before it starts to rise, as it starts and shortly after.
+func _roll_in(skip: int, move: String, hz: int) -> void:
+	var out: Vector3 = pit.rig.bearings[skip]
+	var side: Vector3 = out.cross(Vector3.UP)
+	var middle: Vector3 = pit.rig.global_position + out * (Rig.LIP + Rig.CREST) * 0.5
+	var told := Told.new()
+	for k in IN_SIDES:
+		var way := out.rotated(Vector3.UP, TAU * k / IN_SIDES)
+		# From here it has RUN_UP to go to the edge of the skip's place.
+		var edge := minf((Rig.CREST - Rig.LIP) * 0.5 / maxf(absf(way.dot(out)), 0.01), (Rig.HALF_WIDTH + 7.0) / maxf(absf(way.dot(side)), 0.01))
+		for speed: float in IN_SPEEDS:
+			for late: float in ARRIVES:
+				var at := middle - way * (edge + RUN_UP)
+				await _set(skip, WAYS[move][0])
+				at.y = pit.rig.ground.height(at.x, at.z) + REST
+				await _one(skip, move, maxf(0.0, RUN_UP / speed - late), at, way, speed, "ahead", told, "from %d deg at %.0f m/s, %+.1f s to the rise" % [k * 360 / IN_SIDES, speed, late])
+	_judge(told, "skip %d %s, rolled in, at %d Hz" % [skip, move, hz])
+
+
+class Told:
+	var tried := 0
 	var sunk := []
 	var kept := []
 	var hit := []
 	var pinched := []
-	var tried := 0
-	var most := 0.0
+	var deepest := -INF
+	var given := 0.0
 	var longest := 0.0
-	for r in range(int(Rig.LIP - ROUND), int(Rig.CREST + ROUND) + 1, EVERY):
-		var reach := int(Rig.HALF_WIDTH + 7.0 + ROUND)
-		for off in range(-reach, reach + 1, EVERY):
-			var key: String = KEYS[tried % KEYS.size()] if how == "keys" else "none"
-			tried += 1
-			var at: Vector3 = pit.rig.global_position + out * r + side * off
-			await _set(skip, from)
-			at.y = (game.ctx.terrain.height(at.x, at.z) if move == "set in" else pit.rig.ground.height(at.x, at.z)) + REST
-			var way := (out if tried % 2 == 0 else side).rotated(Vector3.UP, PI * float(tried % 4 / 2))
-			var start := way * ROLL if how == "rolls" else Vector3.ZERO
-			_hold(key)
-			player.reset_to(at, start)
-			game.camera.snap(way)
-			var deep := -INF
-			var free_at := -1.0
-			var pinch := 0.0
-			var longest_pinch := 0.0
-			var top := start.length()
-			var highest := at.y
-			for i in roundi((BLOW + seconds + OPEN_SECONDS) * hz):
-				_place(skip, lerpf(from, to, clampf((float(i) / hz - BLOW) / seconds, 0.0, 1.0)))
-				await physics_frame
-				var ball: Vector3 = player.shown_position()
-				highest = maxf(highest, ball.y)
-				deep = maxf(deep, game.ctx.terrain.height(ball.x, ball.z) - ball.y)
-				# What its own fall and its own keys give it is not the skip's doing.
-				if key == "none":
-					top = maxf(top, sqrt(maxf(0.0, player.body().linear_velocity.length_squared() - 2.0 * Hoist.FALL * maxf(0.0, highest - ball.y))))
-				var iron: float = pit.rig.surface(ball.x, ball.z)
-				if iron - ball.y > INSIDE:
-					free_at = -1.0
-				elif free_at < 0.0:
-					free_at = float(i) / hz
-				pinch = pinch + 1.0 / hz if iron - ball.y > -PINCHED else 0.0
-				longest_pinch = maxf(longest_pinch, pinch)
-				if free_at >= 0.0 and pinch == 0.0 and float(i) / hz > maxf(free_at, BLOW + seconds) + LEFT:
-					break
-			var said := "%d out %+d beside, key %s" % [r, off, key]
-			if deep > FELL:
-				sunk.append("%s: %.1f m" % [said, deep])
-			if free_at < 0.0:
-				kept.append(said)
-			if longest_pinch > PINCHED_SECONDS:
-				pinched.append("%s: %.1f s" % [said, longest_pinch])
-			longest = maxf(longest, free_at)
-			most = maxf(most, top - start.length())
-			if top - start.length() > GENTLE:
-				hit.append("%s: %.1f m/s" % [said, top - start.length()])
-	var which := "skip %d %s, %s, at %d Hz" % [skip, move, how, hz]
-	t.check("%s: never pushed into the ground" % which, sunk.is_empty(), _few(sunk, tried))
-	t.check("%s: in the open again" % which, kept.is_empty(), _few(kept, tried))
-	t.check("%s: never pinched" % which, pinched.is_empty(), _few(pinched, tried))
-	t.check("%s: not hit by it" % which, hit.is_empty(), _few(hit, tried))
-	print("UNDER %s: %d places, open after %.1f s at most, given %.1f m/s at most" % [which, tried, longest, most])
+
+
+# One ball while the skip moves, `wait` seconds after it is there. Its height is read every tick, wherever it is.
+func _one(skip: int, move: String, wait: float, at: Vector3, way: Vector3, speed: float, key: String, told: Told, said: String) -> void:
+	var hz := Engine.physics_ticks_per_second
+	var from: float = WAYS[move][0]
+	var to: float = WAYS[move][1]
+	var seconds: float = WAYS[move][2]
+	told.tried += 1
+	_hold(key)
+	player.reset_to(at, way * speed)
+	game.camera.snap(way)
+	var deep := -INF
+	var free_at := -1.0
+	var pinch := 0.0
+	var longest_pinch := 0.0
+	var top := speed
+	var highest := at.y
+	for i in roundi((wait + seconds + OPEN_SECONDS) * hz):
+		var clock := float(i) / hz
+		_place(skip, lerpf(from, to, clampf((clock - wait) / seconds, 0.0, 1.0)))
+		await physics_frame
+		var ball: Vector3 = player.shown_position()
+		highest = maxf(highest, ball.y)
+		deep = maxf(deep, game.ctx.terrain.height(ball.x, ball.z) - ball.y)
+		# What its own fall and its own keys give it is not the skip's doing.
+		if key == "none":
+			top = maxf(top, sqrt(maxf(0.0, player.body().linear_velocity.length_squared() - 2.0 * Hoist.FALL * maxf(0.0, highest - ball.y))))
+		var iron: float = pit.rig.surface(ball.x, ball.z)
+		if iron - ball.y > INSIDE:
+			free_at = -1.0
+		elif free_at < 0.0:
+			free_at = clock
+		pinch = pinch + 1.0 / hz if iron - ball.y > -PINCHED else 0.0
+		longest_pinch = maxf(longest_pinch, pinch)
+		if free_at >= 0.0 and pinch == 0.0 and clock > maxf(free_at, wait + seconds) + LEFT:
+			break
+	told.deepest = maxf(told.deepest, deep)
+	told.longest = maxf(told.longest, free_at)
+	told.given = maxf(told.given, top - speed)
+	if deep > FELL:
+		told.sunk.append("%s: %.1f m" % [said, deep])
+	if free_at < 0.0:
+		told.kept.append(said)
+	if longest_pinch > PINCHED_SECONDS:
+		told.pinched.append("%s: %.1f s" % [said, longest_pinch])
+	if top - speed > GENTLE:
+		told.hit.append("%s: %.1f m/s" % [said, top - speed])
+
+
+func _judge(told: Told, which: String) -> void:
+	t.check("%s: never pushed into the ground" % which, told.sunk.is_empty(), _few(told.sunk, told.tried))
+	t.check("%s: in the open again" % which, told.kept.is_empty(), _few(told.kept, told.tried))
+	t.check("%s: never pinched" % which, told.pinched.is_empty(), _few(told.pinched, told.tried))
+	t.check("%s: not hit by it" % which, told.hit.is_empty(), _few(told.hit, told.tried))
+	print("UNDER %s: %d balls, %.2f m under the ground at deepest (its middle), in the open after %.1f s at most, given %.1f m/s at most" % [which, told.tried, told.deepest, told.longest, told.given])
 
 
 # A ball set into a ramp's bank, where the empty shell once kept it, comes out.
@@ -186,6 +227,7 @@ func _in_ramp(ramp: int, hz: int) -> void:
 					await physics_frame
 				var ball: Vector3 = player.shown_position()
 				var free: bool = pit.rig.surface(ball.x, ball.z) - ball.y <= INSIDE and game.ctx.terrain.height(ball.x, ball.z) - ball.y <= FELL
+				print("RAMP %d ball set at (%.2f, %.2f, %.2f), key %s: %s, last at %s" % [ramp, at.x, at.y, at.z, key, "out" if free else "KEPT", ball.snappedf(0.1)])
 				if not free:
 					kept.append("%.1f out %+.1f beside, key %s" % [place.x, place.y * hand, key])
 	t.check("ramp %d lets out a ball that was set into it, at %d Hz" % [ramp, hz], kept.is_empty(), _few(kept, tried))
