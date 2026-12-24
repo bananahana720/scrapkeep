@@ -25,7 +25,7 @@ const SHARED := {
 	"found_chime": {"count": 15, "why": "the find chime for a small paid or opened thing (an activity done, a route opened); all rewards"},
 	"scrap_tick": {"count": 3, "why": "a scrap pip: scrap picked up, a Brindle reel, a lap checkpoint; all small pay"},
 	"part_get": {"count": 2, "why": "a part taken: gained from a drop or picked from a tree"},
-	"boost_whoosh": {"count": 9, "why": "the ball being carried faster: a boost, a sprint and each ride's lift; all one 'you are moving faster' whoosh"},
+	"boost_whoosh": {"count": 10, "why": "the ball being carried faster: a boost, a sprint and each ride's lift; all one 'you are moving faster' whoosh. The tenth, caisson_vent, warns of the water jet that throws the ball up and keeps this whoosh until it has a better warning of its own"},
 	"dash_whoosh": {"count": 3, "why": "a short burst sideways: a dash, a blink and a glide drop"},
 	"land_thud": {"count": 5, "why": "a heavy body meeting ground or a wall: the ball, an enemy, one that was hanging, and a pipe pig coming out of its machine"},
 	"pylon_plant": {"count": 2, "why": "a mount and entering the shop: both plant the ball in place"},
