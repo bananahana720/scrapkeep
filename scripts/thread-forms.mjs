@@ -16,6 +16,7 @@ release build also takes it for whole-number division and remainder. A debug run
 The check follows the source from every start of a pool task or a Thread through the calls it can name.
 It does not see:
   - calls through an untyped object when three or more scripts have a method of that name
+  - in a.b.c(), the method c of another script when the calling script has a c of its own
   - callables handed over in a variable, only a script's function named in the call to whoever starts the task
   - sums, comparisons and in on an untyped variable, only on a field read straight from a Dictionary
   - a Thread that is not held in a script variable with that type
@@ -344,9 +345,15 @@ export function threadForms(files) {
           chained && /\b(\w+)\.new\(\)\.$/.exec(line.slice(0, m.index + m[0].length - name.length));
         let targets = [];
         if (made && scriptOf(made[1], file)) targets = inFile(scriptOf(made[1], file), name);
-        else if (!owner && !chained) {
+        else if (!owner && !chained && line[m.index - 1] === ".") {
+          if (called && !TOO_COMMON.has(name)) {
+            const named = byName.get(name) ?? [];
+            const here = named.filter((f) => f.file === file);
+            targets = here.length ? here : named.length <= 2 ? named : [];
+          }
+        } else if (!owner && !chained) {
           if (/\bfunc\s+$/.test(line.slice(0, m.index))) continue;
-          if (line[m.index - 1] !== "." && !types.has(name)) targets = inFile(file, name, fn.owner);
+          if (!types.has(name)) targets = inFile(file, name, fn.owner);
         } else if (owner === "self") targets = inFile(file, name, fn.owner);
         else if (owner && scriptOf(owner, file)) {
           const script = scriptOf(owner, file);
