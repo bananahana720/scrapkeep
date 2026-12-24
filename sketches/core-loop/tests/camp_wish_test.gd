@@ -18,7 +18,9 @@ extends SceneTree
 #     place, on the ball or on its post, and the post itself stands there either way;
 #   - a seat has somebody on it in Camp, who sinks with it once the ball is near, and is back at the table without it;
 #   - a seat on its pole looks at the road, and nods without leaving the pole;
-#   - the bright edge is one material, however many things wear it.
+#   - the bright edge is one material, however many things wear it;
+#   - the moment it is taken is seen and heard at the ball: it leaps there, lands large under its star, a bell rings once,
+#     and nothing stops. One that comes back with the run has none. With less motion it only gleams.
 # The parks are run at 60, 90 and 120 Hz, with a thing that hangs from an arm and with one that sits on a pole.
 #
 #   --plant-wish-won-lost   the won run ends as a lost one
@@ -27,6 +29,8 @@ extends SceneTree
 #   --plant-wish-stiff     the seat does not give under whoever sits on it
 #   --plant-wish-no-post   the post goes away together with the thing
 #   --plant-wish-opens     what hangs on the ball has the paint of what stands in the park
+#   --plant-wish-unseen     the thing is on the ball without a moment of its own
+#   --plant-wish-again      what comes back with the run has the moment too
 #   --plant-wish-drags      the game itself slows the ball as it takes the thing (wish_thing.gd is changed before it loads)
 
 const T := preload("res://tests/support/t.gd")
@@ -63,6 +67,8 @@ const SIGHT_M := 45.0
 const SIGHT_DEG := 30.0
 # How far beside the thing, seen from the ball, a machine behind it has to be for the hook to take the machine.
 const COVER_M := 1.8
+# The longest the moment of taking may last after the ball has rolled on.
+const WATCH_S := 3.0
 
 var _t := T.new("camp_wish_test")
 var _game
@@ -89,6 +95,10 @@ func _run() -> void:
 		_plant(CampWish, "func _sit(id: String) -> void:\n", "\treturn\n")
 	if T.plant_active("--plant-wish-opens"):
 		_plant(Kit, "static func carried(key: String) -> Material:\n", "\treturn polished(key)\n")
+	if T.plant_active("--plant-wish-unseen"):
+		_plant(CarriedThing, "func _take() -> void:\n", "\treturn\n")
+	if T.plant_active("--plant-wish-again"):
+		_plant(WishThing, "func left_from() -> Vector3:\n", "\treturn global_position\n")
 	if T.plant_active("--plant-wish-no-post"):
 		_plant(WishThing, "func _bare() -> void:\n", "\t_id = \"\"\n\t_stand.queue_free()\n\treturn\n")
 	_table()
@@ -97,6 +107,7 @@ func _run() -> void:
 	_lamps()
 	_edges()
 	_leaning()
+	_calmly()
 	Wishes.use()
 	_yard()
 	_game = Game.new()
@@ -210,7 +221,7 @@ func _season() -> void:
 		return
 	_t.near("where its row says", Vector2(waits.x, waits.z).distance_to(_at), 0.0, 0.1)
 	_reach(_thing.hook_at())
-	var with: float = await _roll_into(waits)
+	var with: float = await _roll_into(waits, true)
 	_t.eq("rolling into its post takes it", Wishes.carried(_game.run), _who)
 	_t.check("and nothing waits there any more", _thing.waits_at() == null)
 	_t.check("nor can the empty post be hooked", not _thing.has_node("Bite"))
@@ -219,6 +230,12 @@ func _season() -> void:
 	_game.flow.enter_stage(1, Vector3.ZERO, true)
 	await _frames(3)
 	_t.check("after a retry it is still on the ball, and not on its post too", Wishes.carried(_game.run) == _who and _thing.waits_at() == null)
+	# A run that goes on finds it noted, and hangs it on a ball that has nothing yet.
+	Wishes.carry(_game.run, "")
+	await _frames(2)
+	Wishes.carry(_game.run, _who)
+	await _frames(2)
+	_t.check("one that comes back with the run just hangs there", _hung() == _who and not _hanging().arriving())
 
 	_game.flow.end_run_summary(T.plant_active("--plant-wish-lost-won"))
 	await _frames(3)
@@ -658,11 +675,59 @@ func _reach(bite: Vector3) -> void:
 
 
 # How fast the ball is past the post. The second time there is nothing to take.
-func _roll_into(waits: Vector3) -> float:
+func _roll_into(waits: Vector3, watch := false) -> float:
 	_game.player.reset_to(_game.ctx.terrain.drop_point(waits.x, waits.z + 9.0, 1.02), Vector3(0.0, 0.0, -ROLL))
+	var rung := _bells()
+	var seen := {"large": 0.0, "star": false, "off": 0.0, "slow": 1.0}
 	for i in roundi(0.67 * Engine.physics_ticks_per_second):
 		await physics_frame
-	return _game.player.state.velocity.length()
+		if watch:
+			_look(seen)
+	var speed: float = _game.player.state.velocity.length()
+	if watch:
+		var left := WATCH_S
+		while _hanging().arriving() and left > 0.0:
+			await process_frame
+			left -= _game.get_process_delta_time()
+			_look(seen)
+		_t.check("it leaps to the ball from outside it", seen.off > 1.5, "%.2f m off its place" % seen.off)
+		_t.check("it lands there large", seen.large > 1.8, "%.2f times its size" % seen.large)
+		_t.check("under its star", seen.star)
+		_t.eq("a bell rings for it once", _bells() - rung, 1)
+		_t.check("nothing stops for it", is_equal_approx(seen.slow, 1.0) and not paused, "time at %.2f" % seen.slow)
+		_t.check("and then it hangs in its place", not _hanging().arriving() and not _hanging().has_node("Flash")
+			and _hanging().get_node("Thing").scale.is_equal_approx(Vector3.ONE))
+	return speed
+
+
+func _look(seen: Dictionary) -> void:
+	var hung := _hanging()
+	seen.slow = minf(seen.slow, Engine.time_scale)
+	if hung == null or not hung.arriving():
+		return
+	var thing: Node3D = hung.get_node("Thing")
+	seen.large = maxf(seen.large, thing.scale.x)
+	seen.off = maxf(seen.off, thing.position.length())
+	seen.star = seen.star or hung.get_node("Flash").visible
+
+
+func _hanging() -> Node3D:
+	var all: Array = _game.find_children(CarriedThing.NODE, "", true, false)
+	return all[0] if all.size() == 1 else null
+
+
+func _bells() -> int:
+	return _game.presentation.audio.cue_log.filter(func(cue): return "bay_bell_ring" in str(cue)).size()
+
+
+# With less motion it does not leap and does not swell.
+func _calmly() -> void:
+	for k in 30:
+		var now := CarriedThing.moment(k * 0.05, true)
+		if now.way != 1.0 or now.large != 1.0 or now.bright > WishThing.GLEAM:
+			_t.check("with less motion the thing only gleams", false, str(now))
+			return
+	_t.check("with less motion the thing only gleams", CarriedThing.moment(0.5, true).bright > 0.0)
 
 
 func _on_the_ball() -> void:
