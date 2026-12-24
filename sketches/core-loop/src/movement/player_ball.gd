@@ -1491,14 +1491,14 @@ func _publish_end() -> void:
 	_line_pull = {}
 	if not end in QUIET_ENDS:
 		chain.let_go()
-	if end in ["let_go", Augments.SLING]:
-		_emit_line("let_go", _line_target_alive(), _line_anchor, "", LET_GO_HOLD)
-	elif not end in QUIET_ENDS:
-		_emit_line("broke", _line_target_alive(), _line_anchor, end, BROKE_HOLD)
 	if end in SLIPS:
 		events.hook_went_slack.emit("slipped", _line_anchor)
 	elif end == "let_go" and not pull.is_empty() and pull["share"] < 1.0:
 		events.hook_went_slack.emit("early", _line_anchor)
+	if end in ["let_go", Augments.SLING]:
+		_emit_line("let_go", _line_target_alive(), _line_anchor, "", LET_GO_HOLD)
+	elif not end in QUIET_ENDS:
+		_emit_line("broke", _line_target_alive(), _line_anchor, end, BROKE_HOLD)
 
 
 func _line_target_alive() -> Node3D:

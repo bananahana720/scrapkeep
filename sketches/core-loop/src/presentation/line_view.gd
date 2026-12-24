@@ -624,10 +624,10 @@ func _on_line_state(state: String, target: Node3D, at: Vector3, cause: String) -
 				cable_solver.trigger_broke()
 
 
+# The line's own end follows in the same tick (_on_line_state) and says where the hook was. The falling rope is drawn
+# instead of it.
 func _on_slack(_reason: String, _at: Vector3) -> void:
 	_slack_age = 0.0
-	_let_go_age = -1.0
-	_broke_age = -1.0
 
 
 # How far a hook that came off undone is on its way: 0 as it slips, 1 as it is home again. -1: none is.

@@ -18,6 +18,8 @@ var hz := Engine.physics_ticks_per_second
 var game
 var w
 var told: Array[String] = []
+# Both events of a line's end, each with the tick it came in.
+var ends: Array = []
 
 
 func _initialize() -> void:
@@ -32,7 +34,12 @@ func _run() -> void:
 	game.ctx.calm = true
 	game.flow.force_warden = true
 	game.player.source = Intent.Scripted.new()
-	game.events.hook_went_slack.connect(func(reason: String, _at: Vector3): told.append(reason))
+	game.events.hook_went_slack.connect(func(reason: String, _at: Vector3):
+		told.append(reason)
+		ends.append([reason, Engine.get_physics_frames()]))
+	game.events.line_state_changed.connect(func(state: String, _target: Node3D, _at: Vector3, _cause: String):
+		if state in ["let_go", "broke"]:
+			ends.append([state, Engine.get_physics_frames()]))
 	game.flow.press_start()
 	game.flow.choose_class(1)
 	await _frames(3)
@@ -40,6 +47,7 @@ func _run() -> void:
 	await _early("half a pull", 0.5)
 	await _held()
 	await _slipped()
+	await _runs_away()
 	await _learned()
 	await _free_line()
 	game.free()
@@ -73,6 +81,7 @@ func _begin(hook: bool) -> void:
 	game.camera.snap(Vector3.FORWARD)
 	await _frames(1)
 	told.clear()
+	ends.clear()
 	if hook:
 		p.grapple_to(w.mount_driver.grip_point(), Vector3.UP, w)
 		p.source.hold = ON
@@ -113,6 +122,12 @@ func _rope() -> Dictionary:
 	return {"dull": view.cable.visible and dull, "hangs": hangs, "claw": view.cable_tip}
 
 
+# Whoever hears both events knows by the second one that the hook came off undone.
+func _slack_first(what: String, reason: String, end: String) -> void:
+	t.check(what + ": it is told just before the line's end, in the same tick", ends.size() == 2 and ends[0][0] == reason
+			and ends[1][0] == end and ends[0][1] == ends[1][1], str(ends))
+
+
 func _let_go() -> void:
 	game.player.source.hold = OFF
 	game.player.source.press = {"harpoon_released": true}
@@ -131,6 +146,7 @@ func _early(what: String, share: float) -> void:
 	await _let_go()
 	t.check(what + ": the line is off with the work undone", not game.player.kit.hooked and had < 1.0, "%.2f done" % had)
 	t.eq(what + ": it says so once", told, ["early"] as Array[String])
+	_slack_first(what, "early", "let_go")
 	t.eq(what + ": and counts for nothing", w.held_pull()["times"], 0)
 	mark = _mark()
 	t.eq(what + ": still the only ring", _other_rings(), 0)
@@ -174,8 +190,34 @@ func _slipped() -> void:
 	game.player.cut_line("out_of_reach")
 	await _frames(4)
 	t.eq("lost its hold: it says so once", told, ["slipped"] as Array[String])
+	_slack_first("lost its hold", "slipped", "broke")
 	await _frames(roundi(hz * 0.3))
 	_check_limp("lost its hold", claw)
+
+
+# A machine on the hook gets away faster than the rope can pull the ball along, and the game itself lets the line go.
+func _runs_away() -> void:
+	await _begin(false)
+	var p = game.player
+	var prey: Node3D = game.ctx.spawner.spawn_enemy("chaser", p.shown_position() + Vector3(0.0, 1.0, -14.0))
+	prey.max_hp = 99999.0
+	prey.hp = 99999.0
+	await _frames(2)
+	p.grapple_to(prey.global_position, Vector3.UP, prey)
+	p.source.hold = ON
+	await _frames(4)
+	var held: bool = p.kit.hooked
+	for tick in hz * 2:
+		if not p.kit.hooked:
+			break
+		prey.global_position += Vector3(0.0, 90.0, -90.0) / hz
+		await _frames(1)
+	t.check("a machine runs away: it was on the hook and got off", held and not p.kit.hooked, "%.1f m away" % p.shown_position().distance_to(prey.global_position))
+	await _frames(3)
+	t.eq("a machine runs away: it says so once", told, ["slipped"] as Array[String])
+	_slack_first("a machine runs away", "slipped", "broke")
+	t.check("a machine runs away: the rope falls", game.presentation.line_view.slack_way() >= 0.0)
+	prey.queue_free()
 
 
 # Two pulls in one fight, and the mark has nothing more to say in it. The next fight begins anew.
