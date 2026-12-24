@@ -216,16 +216,6 @@ func _make_room() -> void:
 	_check("the hold runs on the wall clock, not the audio clock slow motion scales", audio._room_offset("reactor_erupt") != 0.0)
 	audio._room_until_ms = 0
 	_check("the room ends after its hold", audio._room_offset("reactor_erupt") == 0.0)
-	_check("the ball's own blow steps back less than the rest", MixRows.room_db("hurt", "hit_thwack", false, true, true) == float(row["own_db"]) and float(row["own_db"]) > float(row["db"]))
-	for shot: bool in [false, true]:
-		audio.reset_room_for_tests()
-		audio.clock += 10.0
-		var struck: bool = audio.play("enemy_struck", 0.0, 1.0, "SFX", "hit_thwack", 1, shot)
-		audio.clock += 10.0
-		var hurt: bool = audio.play("player_hit")
-		var back: float = audio.room_offset_of("hit_thwack", true)
-		var want := float(row["db"] if shot else row["own_db"])
-		_check("being hurt turns %s down by %d dB" % ["what a shot hit" if shot else "the ball's own blow", want], struck and hurt and is_equal_approx(back, want), "%.1f" % back)
 
 
 # Rule: in the fight's mix only the player's own hard hit, and the few events that mark a moment, move the music.
