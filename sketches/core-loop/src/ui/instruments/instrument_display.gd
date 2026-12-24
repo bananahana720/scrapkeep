@@ -114,6 +114,10 @@ func _show(delta: float) -> void:
 	reading.ask(asked)
 	for tool in reading.tools:
 		tool.picture = _meaning.picture(tool.entry, kit.hooked)
+		tool.plate = ToolMeaning.key(tool.entry, tool.picture)
+		if tool.picture == ToolMeaning.BRAKE and _game.player.verb_ready("haul"):
+			tool.state = Reading.READY
+			tool.fill = 1.0
 		tool.key = _bar.key_presence(tool.slot) if not _bar.key_hidden(tool.entry) else 0.0
 		tool.no = _bar.flash_color(tool.slot).a
 		tool.pulse = _bar.pulse_left(tool.entry["id"]) / AbilityBar.PULSE_SECONDS

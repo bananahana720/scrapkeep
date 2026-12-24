@@ -122,7 +122,8 @@ static func draw(canvas: CanvasItem, at: Vector2, key: String, color: Color, hei
 
 # A typewriter's key: brass rim, card, the letter printed on it.
 static func _draw_made(canvas: CanvasItem, rect: Rect2, key: String, alpha: float) -> void:
-	var tint := InstrumentKit.tint()
+	# A key is read in a hurry, so it is never as dark as the shade it stands in.
+	var tint := InstrumentKit.tint().lerp(Color.WHITE, 0.55)
 	var tex := InstrumentKit.flat("key_cap")
 	var ends := tex.get_height() * 0.48
 	InstrumentKit.stretched(canvas, tex, rect.grow(rect.size.y * 0.10), Rect2(Vector2.ZERO, tex.get_size()), Vector2(ends, ends), Color(tint, alpha))

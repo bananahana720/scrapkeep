@@ -68,7 +68,7 @@ static func signature(reading: Reading, room: Vector2) -> Array:
 	var out := [room]
 	for tool in reading.tools:
 		out.append_array([tool.slot, tool.state, snappedf(tool.fill, 0.01), snappedf(tool.glow, 0.01), snappedf(tool.fit, 0.001), snappedf(tool.key, 0.05),
-			tool.picked, tool.picture, snappedf(tool.called, 0.01), snappedf(tool.back, 0.01), snappedf(tool.no, 0.02), snappedf(tool.pulse, 0.02), tool.sections.map(func(v: float) -> float: return snappedf(v, 0.02)), tool.entry.get("key", "")])
+			tool.picked, tool.picture, snappedf(tool.called, 0.01), snappedf(tool.back, 0.01), snappedf(tool.no, 0.02), snappedf(tool.pulse, 0.02), tool.sections.map(func(v: float) -> float: return snappedf(v, 0.02)), tool.plate])
 	return out
 
 
@@ -125,7 +125,7 @@ static func cap_sign(on: CanvasItem, tool: Reading.Tool, mid: Vector2, across: f
 
 static func key_plate(on: CanvasItem, tool: Reading.Tool, at: Vector2) -> void:
 	if tool.key > 0.01:
-		Keycap.draw(on, at, String(tool.entry["key"]), Color(Kit.PRINT_DARK, tool.key), 24.0)
+		Keycap.draw(on, at, tool.plate, Color(Kit.PRINT_DARK, tool.key), 24.0 + 8.0 * tool.called)
 
 
 # The picked tool has a brass tongue under it.

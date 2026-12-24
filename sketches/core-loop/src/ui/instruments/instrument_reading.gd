@@ -34,6 +34,8 @@ class Tool extends RefCounted:
 	var pulse := 0.0
 	# What its key does now, "" for the picture it came with.
 	var picture := ""
+	# The key that does it.
+	var plate := ""
 	# 1 while the world asks for this one, and 1 in every other one meanwhile.
 	var called := 0.0
 	var back := 0.0

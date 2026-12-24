@@ -5,6 +5,7 @@ extends RefCounted
 
 const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
+const Glyphs := preload("res://src/ui/glyphs.gd")
 const Icons := preload("res://src/ui/icons.gd")
 
 const SLAM := "down"
@@ -34,6 +35,16 @@ func picture(entry: Dictionary, hooked: bool) -> String:
 			# The anchor is the line's. A burst that has no picture of its own is simply "go".
 			return GO if Icons.glyph_of(entry["icon"]) == "hook" else ""
 	return ""
+
+
+# The key that does what the picture says: a slam and a brake are on one key, the reel on another.
+static func key(entry: Dictionary, shown: String) -> String:
+	match shown:
+		SLAM, BRAKE:
+			return Glyphs.of("haul")
+		REEL:
+			return Glyphs.of("winch")
+	return entry["key"]
 
 
 # The slot that answers what the world asks for now, "" when it asks for nothing this ball can do.

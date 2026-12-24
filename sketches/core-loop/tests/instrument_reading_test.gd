@@ -138,6 +138,8 @@ func _one_tool_answers() -> void:
 	said.step(air, 0.1)
 	check(said.picture(smash, false) == Meaning.SLAM, "in the air Ctrl slams")
 	check(said.picture(smash, true) == Meaning.REEL, "on a line it reels in")
+	check(Meaning.key(smash, Meaning.SLAM) == "key_ctrl" and Meaning.key(smash, Meaning.BRAKE) == "key_ctrl", "the slam names the key that slams")
+	check(Meaning.key(smash, Meaning.REEL) != "key_ctrl", "the reel has its own key")
 	var shift := _entry("movement")
 	shift["icon"] = "ab_sable_move"
 	check(said.picture(shift, false) == Meaning.GO, "the anchor never stands for Shift")
