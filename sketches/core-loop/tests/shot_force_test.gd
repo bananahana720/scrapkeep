@@ -28,8 +28,6 @@ const VOLLEYS := {
 const TAP_S := 0.1
 const STAND_S := 20.0
 const STAND_REACHED := 2
-# Sable, Rivet and Patch, the three quick guns.
-const STANDING_PILOTS := [0, 1, 6]
 # Sable and Rivet: what a heavy machine keeps of its walk under either gun, shove and slowing together. Less, and a
 # gun from a distance pins it better than rolling into it does; more, and the hits are not seen in its step.
 const WALK_PILOTS := [0, 1]
@@ -38,7 +36,7 @@ const WALK_HITS := 5
 const WALK_PAUSE := 0.5
 
 var _game
-var _t := T.new("shot_force_test")
+var _t: T
 var _at := Vector3.ZERO
 var _shaded := false
 var _pinned := false
@@ -49,38 +47,54 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	_rows()
+	_t = T.new(_suite())
 	physics_frame.connect(_pin)
+	await _cases()
+	quit(_t.verdict())
+
+
+func _suite() -> String:
+	return "shot_force_test"
+
+
+# Each part fits the runner's time limit on its own. Read one after the other they are the whole order: this file,
+# then shot_force_90, _120, _sable, _rivet and _patch.
+func _cases() -> void:
+	_rows()
 	await _boot(0)
 	await _first_tap("the first shot of a run", 0)
-	var original := Engine.physics_ticks_per_second
-	for rate in RATES:
-		Engine.physics_ticks_per_second = rate
-		await _held_fire(rate)
-		await _attacks_go_on(rate)
-		await _poses(rate)
-		await _heavy(rate)
-		await _light(rate)
-		await _braced(rate)
-		await _heavy_held(rate)
-		await _left_alone(rate)
-		for i in 3:
-			_spawn("plated_brute", 13.0)
-			await _first_tap("%d Hz, straight after the ball was moved" % rate, 0, get_first_node_in_group("enemy"))
-	Engine.physics_ticks_per_second = original
-	await _charged_shot()
+	await _machines(60)
 	_game.free()
-	for pilot in STANDING_PILOTS:
-		await _boot(pilot)
-		await _first_tap("the first shot of a run", pilot)
-		if pilot in WALK_PILOTS:
-			for rate in RATES:
-				Engine.physics_ticks_per_second = rate
-				await _walk_under_fire(pilot, rate)
-			Engine.physics_ticks_per_second = original
-		await _standing(pilot)
-		_game.free()
-	quit(_t.verdict())
+
+
+func _machines(rate: int) -> void:
+	var original := Engine.physics_ticks_per_second
+	Engine.physics_ticks_per_second = rate
+	await _held_fire(rate)
+	await _attacks_go_on(rate)
+	await _poses(rate)
+	await _heavy(rate)
+	await _light(rate)
+	await _braced(rate)
+	await _heavy_held(rate)
+	await _left_alone(rate)
+	for i in 3:
+		_spawn("plated_brute", 13.0)
+		await _first_tap("%d Hz, straight after the ball was moved" % rate, 0, get_first_node_in_group("enemy"))
+	Engine.physics_ticks_per_second = original
+
+
+func _gun(pilot: int) -> void:
+	var original := Engine.physics_ticks_per_second
+	await _boot(pilot)
+	await _first_tap("the first shot of a run", pilot)
+	if pilot in WALK_PILOTS:
+		for rate in RATES:
+			Engine.physics_ticks_per_second = rate
+			await _walk_under_fire(pilot, rate)
+		Engine.physics_ticks_per_second = original
+	await _standing(pilot)
+	_game.free()
 
 
 # While a machine's walk is measured the ball does not roll.

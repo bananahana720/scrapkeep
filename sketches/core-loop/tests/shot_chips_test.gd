@@ -78,11 +78,10 @@ func _stronger(chips: ShotChips, effects: Node3D) -> void:
 	effects.strike("metal", Vector3.ZERO, Vector3.FORWARD, Vector3.ZERO, 1.0, float(EventKinds.SHOT_FORCE["arc"]["sparks"]))
 	_t.check("Sable's hit throws a step more", chips.live() >= plain * 1.4 and chips.live() < plain * 2, "%d against %d" % [chips.live(), plain])
 	_t.check("and further out to the sides", reach.call() > near, "%.1f against %.1f m/s" % [reach.call(), near])
-	var pieces: MultiMesh = chips.get_child(0).multimesh
 	effects.clear()
 	effects.strike("metal", Vector3.ZERO, Vector3.FORWARD, Vector3.ZERO, 1.0, 1.0, Palette.ARC)
-	var own := range(pieces.instance_count).filter(func(i): return pieces.get_instance_transform(i).basis != ShotChips.NONE.basis)
-	_t.check("its bits have the pilot's colour", own.size() == chips.live() and own.all(func(i): return absf(pieces.get_instance_color(i).h - Palette.ARC.srgb_to_linear().h) < 0.12), str(own.size()))
+	_t.check("its bits have the pilot's colour", chips.last_tones.size() == chips.last.size()
+		and chips.last_tones.all(func(tone): return absf(tone.h - Palette.ARC.srgb_to_linear().h) < 0.12), str(chips.last_tones))
 	effects.clear()
 
 

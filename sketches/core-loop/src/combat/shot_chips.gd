@@ -84,6 +84,8 @@ void fragment() {
 
 # The flight of every piece the latest hit threw.
 var last: Array[Vector3] = []
+# The colour each of them has, as it is drawn.
+var last_tones: Array[Color] = []
 
 var _hard: MultiMesh
 var _soft: MultiMesh
@@ -180,6 +182,7 @@ func _throw(stuff: String, at: Vector3, many_of: String, times: float, way: Call
 		rise := "up", own := Color.TRANSPARENT) -> void:
 	build()
 	last.clear()
+	last_tones.clear()
 	_hits += 1
 	for row: Dictionary in THROWN.get(stuff, []):
 		if int(row[many_of]) == 0:
@@ -204,6 +207,7 @@ func _throw(stuff: String, at: Vector3, many_of: String, times: float, way: Call
 			_owner[many][spot] = _hits
 			spots.append(spot)
 			last.append(flight)
+			last_tones.append(tone)
 		_thrown.append({"many": many, "at": spots, "left": float(row["life"]), "hit": _hits})
 	for look in _looks:
 		look.set_shader_parameter("opacity", FlashGuard.info(1.0))
