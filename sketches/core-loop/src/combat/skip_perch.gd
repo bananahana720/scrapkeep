@@ -3,6 +3,8 @@ extends "res://src/combat/swarm.gd"
 # A rack of the Warden's drones sitting in an ore skip. While they sit, a blow on that skip barely moves it.
 # A ball through the rack or a heavy blow on the skip throws them off, and the ones still flying come back.
 
+# Both racks together are the ten machines this fight may have about it at once.
+const SEATS := [2, 3]
 const SHOCK_PUNCH := 12.0
 const AWAY_SECONDS := 12.0
 const REACH := 3.2
@@ -15,6 +17,7 @@ var _left := false
 
 func _init(fleet_ref, seat: Vector3, out: Vector3, ground_ref) -> void:
 	super(fleet_ref, seat)
+	rows = SEATS
 	_seat = seat
 	facing = -out
 	ground = ground_ref
