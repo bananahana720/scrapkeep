@@ -24,6 +24,9 @@ const UNDER_THE_HULL := {"prop_crew": {20.0: 0.05, 30.0: 1.1}}
 const RESTED := 45
 # It goes to its own place on the island, whatever it is spawned on.
 const PICKS_ITS_PLACE := ["dispatcher"]
+const FLIES := ["kite_drone"]
+# It is set down across its gap and never turns.
+const NEVER_TURNS := ["gap_net"]
 const GAP_M := 5.5
 const BALL_M := 22.0
 const SOLID := 1 << 27
@@ -66,7 +69,7 @@ func _run() -> void:
 		var level := await _stand(0.0, look, top)
 		for slope: float in SLOPES:
 			var there := await _stand(slope, look, top)
-			for kind: String in there:
+			for kind: String in there.keys().filter(level.has):
 				_compare("%s on %d degrees, looking %s" % [kind, slope, look], level[kind], there[kind])
 	game.free()
 	quit(t.verdict())
@@ -82,7 +85,7 @@ func _compare(label: String, level: Dictionary, there: Dictionary) -> void:
 	print("%s: %.1f degrees off it, %s m, a ball from %s sinks %.2f m into its %s before the hull stops it (level %.2f), clip %s" % [label, there.off, " ".join(off), there.from, there.contact, there.part, level.contact, there.clip])
 	t.check(label + " lies along it", there.floor and there.off < OFF_DEG, "%.1f degrees off, on the floor %s" % [there.off, there.floor])
 	t.check(label + " has every side down", worst <= OFF_LEVEL_M, " ".join(off))
-	t.check(label + " looks there", there.look > 0.7, "%.2f" % there.look)
+	t.check(label + " looks there", there.look > 0.7 or there.kind in NEVER_TURNS, "%.2f" % there.look)
 	t.check(label + " has its hull turned with it", there.askew < OFF_DEG, "%.1f degrees" % there.askew)
 	# The hull stays upright. A ball touches it at the height of its own middle, and there the drawing leans out by this much.
 	var leans: float = Tuning.RADIUS * tan(deg_to_rad(there.degrees))
@@ -111,26 +114,29 @@ func _stand(degrees: float, look: String, top: Vector3) -> Dictionary:
 	game.player.body().freeze = true
 	var units := {}
 	for kind: String in MachineBody.BUILT:
-		if not kind in PICKS_ITS_PLACE:
+		if not kind in PICKS_ITS_PLACE + FLIES:
 			var place := aside * (units.size() % 3 - 1) * GAP_M - way * (units.size() / 3) * GAP_M
 			var unit = game.combat.spawn_enemy(kind, _on(top, place, slope) + Vector3.UP * 2.5)
 			if "walk_speed" in unit:
 				unit.walk_speed = 0.0
 			units[kind] = unit
+			unit.tree_exiting.connect(_gone.bind(units, unit, "%s stays on %d degrees, looking %s" % [kind, degrees, look], kind))
 	for i in 120:
 		await physics_frame
 	# While it only watches the ball it turns what is drawn, and its hull stays as it was until it attacks. Here both face the ball.
-	for kind: String in units:
+	for kind: String in units.keys():
 		units[kind].rotation.y += units[kind].reaction_pivot.basis.get_euler().y
 	for i in RESTED:
 		await physics_frame
-	for kind: String in units:
-		var unit = units[kind]
+	for kind: String in units.keys():
+		var unit = units.get(kind)
 		# A leap or a lunge leans by itself.
 		for i in 600:
-			if unit.machine.clip == MachineBody.REST and unit.is_on_floor():
+			if not units.has(kind) or unit.machine.clip == MachineBody.REST and unit.is_on_floor():
 				break
 			await physics_frame
+		if not units.has(kind):
+			continue
 		unit.set_physics_process(false)
 		# Left to itself its head looks about, and stands out further one time than the next.
 		unit.machine.gaze(unit.machine.to_global(Vector3(0.0, 1.6, -BALL_M)))
@@ -141,10 +147,18 @@ func _stand(degrees: float, look: String, top: Vector3) -> Dictionary:
 		var unit = units[kind]
 		found[kind] = await _measure(unit, tilt, top, way)
 		found[kind].merge({"kind": kind, "degrees": degrees})
-	for kind: String in units:
-		units[kind].free()
+	var measured := units.values()
+	units.clear()
+	for unit in measured:
+		unit.free()
 	slab.free()
 	return found
+
+
+# A machine that leaves before it is measured is a fault of its own.
+func _gone(units: Dictionary, unit: Node3D, label: String, kind: String) -> void:
+	if units.erase(kind):
+		t.check(label, false, "gone at %s" % unit.global_position)
 
 
 func _on(top: Vector3, place: Vector3, slope: float) -> Vector3:

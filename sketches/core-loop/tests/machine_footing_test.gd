@@ -156,5 +156,17 @@ func _on_a_slope() -> void:
 		print("%s on the slope: %.1f degrees off it, left %.2f m, right %.2f m, clip %s" % [kind, rad_to_deg(off), low.x, low.z, machine.clip])
 		t.check("%s lies along a slope" % kind, unit.is_on_floor() and off < ALONG, "%.1f degrees off, on the floor %s" % [rad_to_deg(off), unit.is_on_floor()])
 		t.check("%s has both sides down on it" % kind, maxf(low.x, low.z) <= OFF_SLOPE_M, "left %.2f m, right %.2f m" % [low.x, low.z])
+	# The flap it lays down no longer carries it, and what is left stands on the ground without it.
+	var flipper = units.ramp_flipper
+	flipper.prime_attack()
+	for i in 600:
+		if flipper.part_apart() != null:
+			break
+		await physics_frame
+	for i in 40:
+		await physics_frame
+	var stands := _lowest(flipper.machine.skin, flipper.machine.skeleton, top, up).y
+	t.check("ramp_flipper stands on a slope with its flap laid down", flipper.part_apart() != null and absf(stands) <= OFF_SLOPE_M,
+		"%.2f m, its flap away %s" % [stands, flipper.part_apart() != null])
 	slab.free()
 	game.free()
