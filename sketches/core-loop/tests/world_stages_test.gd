@@ -110,7 +110,6 @@ func _check_stage(stage: int) -> void:
 			var downhill: bool = terrain.height(ahead.x, ahead.z) < terrain.height(at.x, at.z)
 			lands = lands and downhill
 			detail.append("%.0f m/s lands %.0f m out %s" % [speed, Vector2(at.x - spawn.x, at.z - spawn.z).length(), "downhill" if downhill else "on flat or rising ground"])
-		_game.world.launch.clear_landing()
 		_report("stage %d landing downhill" % stage, lands, ", ".join(detail))
 
 	var root: Node3D = terrain.geometry_root(stage)
