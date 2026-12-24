@@ -273,7 +273,7 @@ func lead_back(flat: Vector3, clearance: float) -> void:
 	if player.kit.hooked or player.state.grounded or player.in_set_piece() or player.body().get_contact_count() > 0:
 		rim.let_go()
 		return
-	var push := rim.lead_back(flat, clearance, player.state.velocity)
+	var push := rim.lead_back(flat, clearance, player.state.velocity, get_physics_process_delta_time())
 	if push != Vector3.ZERO:
 		player.add_external_accel(push)
 

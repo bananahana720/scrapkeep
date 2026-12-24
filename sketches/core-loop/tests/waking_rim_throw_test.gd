@@ -72,7 +72,7 @@ func _throw(speed: float, slant: float) -> Vector3:
 	boss.floors.age = minf(boss.floors.age, 1.0)
 	var way := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(slant)) * speed
 	var deck: float = boss.floors.floor_height(boss.phase)
-	ball.reset_to(boss.arena_center() + Vector3.UP * (deck + 16.0) + Vector3.BACK * 24.0, way + Vector3.UP * 8.0)
+	ball.reset_to(boss.arena_center() + Vector3.UP * (deck + 16.0) + Vector3.BACK * 24.0, way + Vector3.UP * 14.0)
 	var out := Vector3.ZERO
 	var was := 24.0
 	for i in 2 * Engine.physics_ticks_per_second:

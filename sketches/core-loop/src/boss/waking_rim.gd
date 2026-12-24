@@ -23,7 +23,8 @@ const LEAST_ROOM := 0.6
 
 # The push begins this high above the deck, over the lip.
 var above := lip_height() + 0.8
-var _since := INF
+# The most speed it went out with, and the push that turns it.
+var _owed := 0.0
 var _push := 0.0
 
 
@@ -32,23 +33,27 @@ static func lip_height() -> float:
 
 
 # The push on a ball this far from the middle, this high above the deck and with this speed.
-func lead_back(flat: Vector3, height: float, velocity: Vector3) -> Vector3:
+func lead_back(flat: Vector3, height: float, velocity: Vector3, delta: float) -> Vector3:
 	var far := flat.length()
-	if height < above or far < FROM or far < _since and _since < INF:
+	if height < above or far < FROM:
 		let_go()
 		return Vector3.ZERO
 	var out := flat / far
 	var leaving := velocity.dot(out)
 	if leaving > 0.0:
-		_since = minf(_since, far)
+		_owed = maxf(_owed, leaving)
 		_push = maxf(_push, leaving * leaving * 0.5 / maxf(EDGE - far, LEAST_ROOM))
 	if _push == 0.0:
 		return Vector3.ZERO
+	# On its way back it gets what it had on its way out, and not more.
+	var push := clampf((_owed + leaving) / delta, 0.0, _push)
+	if push == 0.0:
+		return Vector3.ZERO
 	# What it takes to go round the hall that far out comes on top.
 	var round := (velocity - out * leaving) * Vector3(1, 0, 1)
-	return -out * (_push + round.length_squared() / far)
+	return -out * (push + round.length_squared() / far)
 
 
 func let_go() -> void:
-	_since = INF
+	_owed = 0.0
 	_push = 0.0
