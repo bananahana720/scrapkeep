@@ -1,9 +1,11 @@
 extends RefCounted
 
+const OwnJobs := preload("res://src/core/own_jobs.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 
 # Whether the worker threads have nothing to do. The engine does not say when its pipelines are done, but a driver that
-# builds them holds several threads without a break. Loading holds one or two, with gaps.
+# builds them holds several threads without a break. Loading holds one or two, with gaps. The game's own long jobs hold
+# theirs for seconds, so their threads count as free.
 
 # A round is this many short tasks for every thread, so each free thread gets one however busy the machine is.
 const TASKS := 4
@@ -29,6 +31,8 @@ func rests() -> bool:
 		_collect()
 		@warning_ignore("integer_division")
 		var most := _threads - _threads / 16
+		for thread in OwnJobs.threads():
+			_answered[thread] = true
 		_good = _good + 1 if _answered.size() >= most else 0
 		_next_ms = SimClock.display_msec() + GAP_MS
 	if _good >= ROUNDS:

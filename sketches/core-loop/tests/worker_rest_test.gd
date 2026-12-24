@@ -1,11 +1,12 @@
 extends SceneTree
 
 const WorkerRest := preload("res://src/core/worker_rest.gd")
+const OwnJobs := preload("res://src/core/own_jobs.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Whether the worker threads have nothing to do (worker_rest.gd): free threads are noticed soon, a pool of which some
-# threads are held never counts as free, and it does again once they are let go.
+# threads are held never counts as free, and it does again once they are let go. Long jobs of the game itself do not count.
 
 const FREE_LIMIT_MS := 5000
 const HELD_MS := 2500
@@ -46,5 +47,18 @@ func _run() -> void:
 		WorkerThreadPool.wait_for_task_completion(id)
 	took = await _until(rest, FREE_LIMIT_MS)
 	_t.check("and are once the work is done", took >= 0, "after %d ms" % took)
+
+	# The music bakes its bands on these threads.
+	held.clear()
+	@warning_ignore("integer_division")
+	for i in maxi(1, threads / 5):
+		held.append(WorkerThreadPool.add_task(OwnJobs.run.bind(_gate.wait), true))
+	while OwnJobs.threads().size() < held.size():
+		await process_frame
+	took = await _until(WorkerRest.new(), FREE_LIMIT_MS)
+	_t.check("the game's own long jobs count as free", took >= 0, "after %d ms" % took)
+	_gate.post(held.size())
+	for id in held:
+		WorkerThreadPool.wait_for_task_completion(id)
 	rest = null
 	quit(_t.verdict())
