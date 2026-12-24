@@ -5,7 +5,8 @@ extends SceneTree
 # always out of its reach, so once the ball has rolled 25 m within reach and turned most of the way
 # round, it strikes at the ball itself. That blow warns as long and reaches as far as any other, the
 # wait starts again after it, and no more of them strike at once. A ball that rolls straight past the
-# pack never sets it off, not even one so slow that a chaser keeps beside it. --only=60, 90 or 120 runs one step rate.
+# pack never sets it off, not even one so slow that a chaser keeps beside it. A ball that circles faster than
+# its reach can lead is struck at all the same, where the reach ends. --only=60, 90 or 120 runs one step rate.
 
 const Game := preload("res://src/game.gd")
 const Yard := preload("res://src/dev/yard.gd")
@@ -15,7 +16,10 @@ const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
 const T := preload("res://tests/support/t.gd")
 
-const PACE := 14.0
+# Cruise, and too fast for a blow within reach to be led all the way.
+const ROUND := [14.0, 22.0]
+# The least blows at the ball itself while it circles at that pace.
+const BLOWS := [3, 2]
 const RING_M := 9.0
 const CIRCLES_S := 15.0
 const RUN_UP := 26.0
@@ -48,7 +52,8 @@ func _run() -> void:
 		Engine.physics_ticks_per_second = hz
 		for pace: float in PAST:
 			await _straight_past(hz, pace)
-		await _round(hz)
+		for i in ROUND.size():
+			await _round(hz, ROUND[i], BLOWS[i])
 	Engine.physics_ticks_per_second = hz_before
 	quit(_t.verdict())
 
@@ -92,7 +97,7 @@ func _straight_past(hz: int, pace: float) -> void:
 		"%d times, nearest %.1f m" % [set_off, near])
 
 
-func _round(hz: int) -> void:
+func _round(hz: int, pace: float, blows: int) -> void:
 	var chasers := await _again(YardMap.MIDDLE + Vector2(RING_M, 0.0))
 	var was := {}
 	var since := {}
@@ -106,7 +111,7 @@ func _round(hz: int) -> void:
 	for i in roundi(CIRCLES_S * hz):
 		var at: Vector3 = _game.player.ball_position()
 		var out := Vector3(at.x - YardMap.MIDDLE.x, 0.0, at.z - YardMap.MIDDLE.y)
-		var way := (out.normalized().cross(Vector3.UP) - out.normalized() * clampf((out.length() - RING_M) * 0.2, -0.7, 0.7)).normalized() * PACE
+		var way := (out.normalized().cross(Vector3.UP) - out.normalized() * clampf((out.length() - RING_M) * 0.2, -0.7, 0.7)).normalized() * pace
 		_game.player.set_velocity_now(Vector3(way.x, _game.player.state.velocity.y, way.z))
 		var before := {}
 		for enemy in chasers:
@@ -129,10 +134,10 @@ func _round(hz: int) -> void:
 					ended[enemy] = i
 					kept += int(enemy.circled())
 			was[enemy] = state
-	var label := "%d Hz: round a pack, " % hz
+	var label := "%d Hz: round a pack at %.0f m/s, " % [hz, pace]
 	var full := Chaser.SideStep.GATHER_S + Chaser.WINDUP
-	_t.check(label + "chasers strike at the ball itself", warned.size() >= 3, "%d blows" % warned.size())
+	_t.check(label + "chasers strike at the ball itself", warned.size() >= blows, "%d blows" % warned.size())
 	_t.check(label + "with the full warning", warned.all(func(s): return absf(s - full) < 0.04), "%s, want %.2f" % [warned, full])
 	_t.check(label + "over the full length", lanes.all(func(m): return absf(m - Chaser.LUNGE_LENGTH) < 0.01), str(lanes))
-	_t.check(label + "and wait as long again after each", kept == 0 and gaps.all(func(s): return s >= Chaser.CIRCLED_M / PACE - 0.05), "%d kept, gaps %s" % [kept, gaps])
+	_t.check(label + "and wait as long again after each", kept == 0 and gaps.all(func(s): return s >= Chaser.CIRCLED_M / pace - 0.05), "%d kept, gaps %s" % [kept, gaps])
 	_t.check(label + "never more than two marks at once", most <= AttackBudget.MARKS_OF_A_PACK, "%d" % most)

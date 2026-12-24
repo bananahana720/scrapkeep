@@ -310,6 +310,8 @@ func _check_lobber_bung_cluster() -> void:
 
 func _check_plated_brute_bulldoze() -> void:
 	_clear_field()
+	# The slam is timed here, and it would keep its distance from the last blows of the scene before.
+	AttackBudget.reset_tree(self)
 	# Clear the Gorge spawn platform behind the player so the charge reaches its target.
 	var lane: Vector3 = _game.ctx.terrain.drop_point(_ball_at.x, _ball_at.z + 6.0, 1.05)
 	var at := lane + Vector3(11.0, 0.0, 0.0)

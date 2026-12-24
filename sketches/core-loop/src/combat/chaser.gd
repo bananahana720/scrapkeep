@@ -43,6 +43,8 @@ const LUNGE_WIDTH := 2.8
 # beside it for longer than that, but it does not turn.
 const CIRCLED_M := LUNGE_RANGE * 2.5
 const CIRCLED_TURN := PI * 0.75
+# How much of its reach it uses then: a ball too fast to be led within it is struck at all the same.
+const CIRCLED_REACH := 0.95
 const RECOVER := TelegraphRecord.RECOVERY
 const REST := 0.8
 const DAMAGE := 9.0
@@ -734,7 +736,7 @@ func strike_point() -> Vector3:
 # the ball will be, so rolling straight on is not a way out. Nor is crawling, whoever comes.
 func _strike_aim(before: float) -> Vector3:
 	if circled():
-		return _led_aim(PackPressure.lead_now(pressure, target), before)
+		return _led_aim(PackPressure.lead_now(pressure, target), before).limit_length(LUNGE_RANGE * CIRCLED_REACH)
 	return _full_aim(before)
 
 

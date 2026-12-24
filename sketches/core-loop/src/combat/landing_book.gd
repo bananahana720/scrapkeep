@@ -8,7 +8,7 @@ extends RefCounted
 # once, small machines that may attack at once while a Warden or boss is awake,
 # the width of the arc the pack leaves open, and the share of the standard hull
 # (core/damage_rule.gd) an ordinary hit costs (rolling or stopped). "slow_gap" books
-# blows on a slow ball further apart than any two hits have to be.
+# blows on a slow ball further apart than any two hits have to be, unless its player holds on to a wall.
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const STAGES := [
 	{"warn": 1.5, "gap": 0.6, "slow_gap": 2.0, "attackers": 3, "in_fight": 3, "exit_deg": 90.0, "hit": 0.10},
@@ -97,7 +97,7 @@ static func row() -> Dictionary:
 
 
 static func _booked_gap() -> float:
-	return float(row().get("slow_gap", row().gap))
+	return float(row().gap if _mounted else row().get("slow_gap", row().gap))
 
 
 static func hit_share(stage: int) -> float:
@@ -200,6 +200,12 @@ static func _write(unit: Node3D, slot: int, at: float, booked: float, started :=
 static func due(unit: Object, lead: float, slot := MAIN) -> bool:
 	var entry := entry_of(unit, slot)
 	return not entry.is_empty() and now() >= float(entry.tick) - ticks(lead)
+
+
+# Whether the unit's booked landing has gone by, so that pending() has given its place to somebody else.
+static func passed(unit: Object, slot := MAIN) -> bool:
+	var entry := entry_of(unit, slot)
+	return not entry.is_empty() and now() >= float(entry.tick)
 
 
 # Whether an attack this slow to arrive has missed the unit's booking already.
