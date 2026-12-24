@@ -169,6 +169,7 @@ func _run() -> void:
 	await _waits_for_camp("the settings", func(): _game.screen_key(KEY_G), "title")
 	await _waits_for_camp("the help", func(): _game.screen_key(KEY_H), "title")
 	await _waits_for_camp("the achievements", func(): _game.screen_key(KEY_A), "title")
+	await _says_starting()
 	await _has_patience()
 	await _pauses_when_nobody_looks()
 
@@ -238,6 +239,27 @@ func _waits_for_camp(what: String, leave: Callable, ends_on: String) -> void:
 	_game.camp_hub.ensure_built()
 	await _frames(30)
 	_t.check("%s: nothing starts once Camp stands either" % what, _runs[0] == 0 and not _playing())
+
+
+func _says_starting() -> void:
+	await _boot(false)
+	var word: String = _game.screens.button_for("start").text
+	_game.screen_key(KEY_SPACE)
+	var waits: String = _game.screens.button_for("start").text
+	_game.camp_hub.ensure_built()
+	var said := {}
+	var fading := 0
+	for i in SCENE_S * 60:
+		if not _game.screens.visible:
+			break
+		said[_game.screens.button_for("start").text] = true
+		fading += int(_playing())
+		await process_frame
+	_t.check("Play says that it starts until the picture is dark", waits != word and said.keys() == [waits] and fading > 5, "%s, %d frames of the fade" % [said.keys(), fading])
+	await _until(_in_park, SCENE_S)
+	await _back_to_title()
+	_t.check("and can be pressed on the next title", _game.screens.button_for("start").text == word and not _game.screens.button_for("start").disabled,
+		_game.screens.button_for("start").text)
 
 
 func _has_patience() -> void:

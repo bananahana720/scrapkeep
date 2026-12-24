@@ -1308,6 +1308,8 @@ func _menu_step_once() -> void:
 			add_child(camp_morning)
 			camp_morning.setup(hub, self)
 			camp_morning.darkened.connect(_raise_first_park)
+			# Play says that it starts until nobody sees it any more.
+			camp_morning.darkened.connect(screens.sync_play_waiting.bind(false, 1.0))
 			hub.guests.append(CAMP_ANSWERS)
 		3:
 			script.watch(self)
@@ -2239,9 +2241,9 @@ func _step_morning() -> void:
 		screens.sync_play_waiting(true, camp_hub.how_built() if _menu_step >= MENU_STEPS else 0.0, CAMP_WAIT)
 		return
 	_pending_pilot = -1
-	screens.sync_play_waiting(false, 1.0)
 	var go := _launch_known.bind(_leave_menu.bind(flow.classes[index].id)) if from_title else _take_off.bind(index)
 	if not up or not camp_morning.play(camp_morning.days() + 1, flow.classes[index], go, camp_morning.seen()):
+		screens.sync_play_waiting(false, 1.0)
 		if ctx.profile != null and not ctx.profile.began_a_run():
 			screens.ui_profile.mark_seen(DAY_OWED)
 		go.call()
