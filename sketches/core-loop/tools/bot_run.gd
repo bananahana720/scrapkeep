@@ -261,7 +261,9 @@ func _physics_process(delta: float) -> bool:
 		if _settings.has("plant"):
 			_plants = BotPlants.new()
 			_plants.attach(_game, _driver, BotPlants.parse(String(_settings["plant"])))
-		_game.presentation.audio.bake_opening_now()
+		# A run whose frame times nobody reads can leave the notes to be made when they are first played.
+		if _settings.get("warm-opening", "1") != "0":
+			_game.presentation.audio.bake_opening_now()
 		if _settings.get("warm-band", "0") == "1":
 			MusicEngine.prepare_rest()
 			_game.presentation.audio.engine.warm_stingers = true
