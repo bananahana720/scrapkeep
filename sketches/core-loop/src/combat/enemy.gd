@@ -167,6 +167,12 @@ func lod_slot_id() -> int:
 	return _unit_serial
 var radius := 1.0
 var half_height := 1.5
+# The wide low parts from enemy_footprint.gd in the body's own space, which of them are round, and how far they reach
+# from the middle, 0 without any. Shots and blasts meet them; radius stays what pushes, rams and spacing go by.
+var part_boxes: Array[AABB] = []
+var part_drums: Array[bool] = []
+var body_reach := 0.0
+var _part_reach := 0.0
 # Too near to the lens to be drawn. It fights and is hit as ever, but no mark may hang on it.
 var gone_at_lens := false
 # A ranked body is scaled whole, so its hull, hit shape and far batch agree.
@@ -900,6 +906,7 @@ func take_rank(rank: Dictionary) -> void:
 	body_size = next
 	mark_size = 1.0 + (body_size - 1.0) * MARK_GROWTH
 	scale = Vector3.ONE * body_size
+	_tell_reach()
 	_set_health(max_hp * share)
 	if scrap_value > 0:
 		scrap_value = maxi(1, roundi(scrap_value * share))
@@ -912,6 +919,7 @@ func _clear_rank() -> void:
 	leads_pack = false
 	body_size = 1.0
 	mark_size = 1.0
+	_tell_reach()
 	if scale != Vector3.ONE:
 		scale = Vector3.ONE
 
@@ -1049,6 +1057,19 @@ func plating_for(_kind: String, _part: String) -> float:
 
 func hit_mult(_kind: String, _part: String) -> float:
 	return 1.0
+
+
+func set_parts(boxes: Array[AABB], drums: Array[bool], reach: float) -> void:
+	part_boxes = boxes
+	part_drums = drums
+	_part_reach = reach
+	_tell_reach()
+
+
+func _tell_reach() -> void:
+	body_reach = _part_reach * body_size
+	if _movement_index != null and _movement_index.has_method("note_reach"):
+		_movement_index.note_reach(self)
 
 
 func weak_points() -> Array:
