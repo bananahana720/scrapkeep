@@ -340,13 +340,14 @@ func _details(moment: String, context: Dictionary, pilot: String, pilots: Array)
 	return [{}]
 
 
-# The phases a boss announces. The first one only where its script enters it by number.
+# The phases a boss announces. The first one only where entering the arena announces it.
 func _phases(boss: String) -> Array:
 	var script: String = _code.get(BOSS_SCRIPTS.get(boss, ""), "")
 	if not script.contains("boss_phase_changed"):
 		return []
 	var out: Array = ["2", "3", "4"]
-	if script.contains("_enter_phase(1)"):
+	var entry := script.get_slice("\nfunc enter_arena(", 1).get_slice("\nfunc ", 0)
+	if entry.contains("boss_phase_changed") or entry.contains("_enter_phase(1)"):
 		out.push_front("1")
 	if _code.get("core/moment_watch.gd", "").contains("\"2_to_3\""):
 		out.append(["3", "2_to_3"])
