@@ -15,7 +15,7 @@ extends RefCounted
 # take it down. It is never said late: cut off, it is not said again. fight_over carries "count",
 # "hit", "move" and what a sheet's "special" names (fight_watch.gd).
 # boss: the boss's own word. It does not sit out the rest after another line, and any two such
-# lines are 20 s apart. boss_cue carries "who" (waking, mind) and "what" (hit_big, piece_off,
+# lines are 20 s apart, save a phase's words that its change presses (line_director.press). boss_cue carries "who" (waking, mind) and "what" (hit_big, piece_off,
 # missed, hit_landed).
 # also: it may be answered with that moment's rows as well.
 # after_hush: a scene's quiet does not drop it. It is held, and its wait starts when the quiet
@@ -48,7 +48,7 @@ const ROWS := {
 	"boss_beat": {"rank": 90, "wait": 12.0, "set_piece": true, "boss": true, "after_hush": true},
 	"boss_farewell": {"rank": 91, "wait": 90.0, "set_piece": true, "boss": true, "after_hush": true,
 		"must_read": true, "carries": true, "also": "boss_beat"},
-	"boss_cue": {"rank": 89, "wait": 1.5, "in_fight": true, "set_piece": true, "boss": true, "also": "boss_beat"},
+	"boss_cue": {"rank": 89, "wait": 1.5, "in_fight": true, "set_piece": true, "boss": true},
 	"warden_dry": {"rank": 88, "wait": 2.0, "in_fight": true, "set_piece": true, "words": 8, "plainest_first": true},
 	"pair_setup": {"rank": 85, "wait": 8.0, "set_piece": true, "fixed": true, "odds": true, "must_read": true},
 	"first_words": {"rank": 80, "wait": 80.0, "after_arrival": 15.0, "greeting": true},

@@ -5,6 +5,12 @@ extends Node
 # open_for_line(urgent, in_fight, past_marks), say_line(speaker, words, urgent, through_fight), showing(), in_combat(), stand_down()
 # and the signal said(mood). Other owners report what only they can know through notice().
 
+# How long a boss's first words wait for a quiet instant once the ball has met its fight, and how
+# long after that another line may still be up before them.
+const OPENING_WORDS_S := 8.0
+const OPENING_WITHIN_S := 4.0
+# The words of a new phase that have not started by then are not said at all.
+const TURN_WITHIN_S := 2.0
 const Director := preload("res://src/core/line_director.gd")
 const MomentRows := preload("res://src/core/moment_rows.gd")
 const LineRows := preload("res://src/core/line_rows.gd")
@@ -66,6 +72,8 @@ var logging := false
 
 var _quiet_scene := Hush.new()
 var _boss_phase := 1
+# Whether the ball has met the fight whose first words still wait.
+var _met := false
 var _fight := FightWatch.new()
 # The physics frames of the last fall and the last landing on a hook: the two come together.
 var _fall_frame := -10
@@ -116,7 +124,9 @@ func setup(game, drawer, rows: Array = LineRows.ROWS) -> void:
 	logging = game.get("test_mode") == true or AppShell.flag_value("--agent-play=", "", true) != ""
 	director.picked.connect(func(id: String, moment: String): _log("[said] %s %s" % [id, moment]))
 	director.dropped.connect(func(moment: String, why: String): _log("[silent] %s %s" % [moment, why]))
-	events.boss_arena_entered.connect(func(): _boss_phase = 1)
+	events.boss_arena_entered.connect(func():
+		_boss_phase = 1
+		_met = false)
 	events.stage_content_cleared.connect(func(reason: String):
 		if reason == "arena_retry":
 			director.drop_held("left"))
@@ -143,12 +153,16 @@ func setup(game, drawer, rows: Array = LineRows.ROWS) -> void:
 	# The turn into the third phase answers to both names a line may use for it.
 	events.boss_phase_changed.connect(func(phase: int, _name: String):
 		_boss_phase = phase
-		# The new phase's line takes the old one's place; a reaction still waiting would borrow the old one.
-		director.forget("boss_cue", "left")
-		notice("boss_beat", {"phase": ["3", "2_to_3"] if phase == 3 else phase}))
+		if phase > 1:
+			_take_the_voice()
+		notice("boss_beat", {"phase": ["3", "2_to_3"] if phase == 3 else phase})
+		# A later phase's words belong to the change itself.
+		if phase > 1:
+			director.press("boss_beat", 0.0, TURN_WITHIN_S))
 	events.shot_fired.connect(func(_w: String, _from: Vector3, _to: Vector3): _pair("first_shot"))
 	events.enemy_struck.connect(func(enemy: Node3D, kind: String, _force: float):
 		_finisher = MOVES.get(kind, "shoot")
+		_meet_fight()
 		_fight.struck(enemy))
 	events.harpoon_smashed.connect(func(_enemy: Node3D, _at: Vector3, _speed: float):
 		_finisher = "hook"
@@ -250,6 +264,8 @@ func step(delta: float) -> void:
 	if not _playing() or _game.player == null:
 		return
 	_watch_flight(delta)
+	if _game.player.state.grounded:
+		_meet_fight()
 	_watch_quiet(delta)
 	_watch_places()
 	_watch_fights()
@@ -611,6 +627,22 @@ func _note_warden() -> void:
 	LineMemory.cleared(memory, _place())
 	RunFacts.note(_run(), "warden_beaten", true, _place())
 	_keep(false)
+
+
+# The first words wait for a quiet instant, and only so long once the ball has met the fight:
+# stood in the arena, or struck something there. So nobody meets a silent boss.
+func _meet_fight() -> void:
+	if not _met and _boss_phase == 1 and director.is_waiting("boss_beat"):
+		_met = true
+		director.press("boss_beat", OPENING_WORDS_S, OPENING_WITHIN_S)
+
+
+# A turn into a new phase owns the voice: nothing else waits, and a line still being spoken is ended.
+func _take_the_voice() -> void:
+	_on_air = {}
+	director.drop_all("turn")
+	if _drawer.showing():
+		_drawer.stand_down()
 
 
 # What still waits of a fight that is over is never said.

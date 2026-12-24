@@ -170,6 +170,18 @@ func drop_all(why: String) -> void:
 	_last = {}
 
 
+# From `after` seconds on, this waiting line speaks over everything that stands in its way but
+# another line, a warning mark, a blow and the air among it, and `within` seconds later it is gone.
+func press(moment: String, after: float, within: float) -> void:
+	if _waiting.has(moment):
+		_waiting[moment].press_at = float(_waiting[moment].age) + after
+		_waiting[moment].wait = float(_waiting[moment].press_at) + within
+
+
+func _due(moment: String) -> bool:
+	return _waiting[moment].has("press_at") and float(_waiting[moment].age) >= float(_waiting[moment].press_at)
+
+
 # Lets a moment go, with the word for why if it is one that was owed an answer.
 func forget(moment: String, why := "") -> void:
 	if why != "" and _waiting.has(moment):
@@ -285,11 +297,16 @@ func step(delta: float, scene: Dictionary = {}) -> Dictionary:
 			_waiting[moment].held += delta
 		else:
 			_waiting[moment].age += delta
-		if _waiting[moment].age > float(MOMENTS[moment].wait):
+		if _waiting[moment].age > float(_waiting[moment].get("wait", MOMENTS[moment].wait)):
 			dropped.emit(moment, _waiting[moment].why)
 			_waiting.erase(moment)
 	if hushed or not waiting():
 		return {}
+	var due := _waiting.keys().filter(_due)
+	if not due.is_empty() and not scene.get("speaking", false):
+		var line := _pick(scene, due)
+		if not line.is_empty():
+			return line
 	var alone := _waiting.keys().filter(func(m): return MOMENTS[m].get("alone", false))
 	var blocker := _blocker(scene, not alone.is_empty())
 	# A boss does not sit out the rest after somebody's line, only its own gap, and neither does
@@ -375,7 +392,10 @@ func _pick(scene: Dictionary, alone: Array) -> Dictionary:
 	for moment in (alone if not alone.is_empty() else _waiting.keys()):
 		var rule: Dictionary = MOMENTS[moment]
 		var why := ""
-		if _spent(moment, rule, scene):
+		var due := _due(moment)
+		if due:
+			pass
+		elif _spent(moment, rule, scene):
 			why = "share"
 		elif _answered and _is_answer(rule):
 			why = "answered"
@@ -399,10 +419,10 @@ func _pick(scene: Dictionary, alone: Array) -> Dictionary:
 				continue
 			var other_side := is_other_side(speaker)
 			var past: bool = rule.get("after_fight", false)
-			var room := "free_urgent" if rule.get("in_fight", false) else ("free_marks" if past else ("free_fight" if other_side else "free"))
+			var room := "free_urgent" if due or rule.get("in_fight", false) else ("free_marks" if past else ("free_fight" if other_side else "free"))
 			if not scene.get(room, false):
 				_waiting[moment].why = "screen"
-			elif scene.get("fighting", false) and not (rule.get("in_fight", false) or other_side or past):
+			elif scene.get("fighting", false) and not (due or rule.get("in_fight", false) or other_side or past):
 				_waiting[moment].why = "fight"
 			else:
 				candidates.append(_ranked(row, moment, rule))
