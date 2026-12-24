@@ -1754,6 +1754,11 @@ func pilot_unlocked(def) -> bool:
 	return def.starter or (tuning != null and tuning.sitting()) or ctx.profile.has_pilot(def.id)
 
 
+# Freed, and with a body to roll in. Every page that offers a pilot asks this one.
+func pilot_choosable(def) -> bool:
+	return def.choosable_by(ctx.profile, tuning != null and tuning.sitting())
+
+
 # The world and Camp do not read the profile. These are their questions about earlier runs.
 func seen_before(key: String) -> bool:
 	return ctx.profile == null or ctx.profile.is_seen(key)
@@ -2179,7 +2184,7 @@ func gate_pilot() -> Resource:
 	var last: String = ctx.profile.last_pilot() if ctx.profile != null else ""
 	var first: Resource = null
 	for def in flow.classes:
-		if not pilot_unlocked(def):
+		if not pilot_choosable(def):
 			continue
 		if def.id == last:
 			return def
@@ -2791,9 +2796,11 @@ func screen_key(key: int) -> bool:
 				screens.refresh_lab_row()
 				return true
 		"class_select":
-			if key >= KEY_1 and key < KEY_1 + mini(flow.classes.size(), 9):
-				if pilot_unlocked(flow.classes[key - KEY_1]):
-					pick_pilot(key - KEY_1)
+			var cards: Array = flow.roster()
+			if key >= KEY_1 and key < KEY_1 + mini(cards.size(), 9):
+				var def: Resource = cards[key - KEY_1]
+				if pilot_choosable(def):
+					pick_pilot(flow.classes.find(def))
 				return true
 		"dead":
 			if key == KEY_N:
