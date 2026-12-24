@@ -142,7 +142,7 @@ func _goes_off_shift(kind: String) -> void:
 	game.events.pack_offshift.disconnect(hear)
 	t.eq("%s is announced once" % kind, told, [kind])
 	var heard: Array = game.presentation.audio.cues_since(mark).filter(func(cue): return str(cue[0]) == "pack_offshift")
-	t.eq("%s is heard once" % kind, heard.map(func(cue): return cue[1]), ["valve_womp_hiss"])
+	t.eq("%s is heard once" % kind, heard.map(func(cue): return cue[1]), ["offshift_sit"])
 	t.check("%s stays" % kind, body != null)
 	if body == null:
 		return
