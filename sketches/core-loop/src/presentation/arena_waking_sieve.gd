@@ -7,6 +7,7 @@ const Palette := preload("res://src/core/palette.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 
+const Win := preload("res://src/presentation/arena_waking_win.gd")
 const Machine := preload("res://src/presentation/arena_waking_machine.gd")
 const Cracks := preload("res://src/presentation/arena_waking_cracks.gd")
 
@@ -62,6 +63,8 @@ const LOOSE := 42
 const CURLS := 8
 const CURL_STEPS := 8
 const DRUM_HEIGHT := 10.5
+# How far the last bolt goes in, down onto the planks.
+const BOLT_DRIVEN := 1.8
 var _curls: Array[MeshInstance3D] = []
 var _curl_mat: StandardMaterial3D
 var _line_mat: StandardMaterial3D
@@ -92,7 +95,7 @@ var _dust: Array[Node3D] = []
 var _guide: Node3D
 var _chute: Node3D
 var _deck_mesh: ArrayMesh
-var _shown := 0.0
+var _win := Win.new()
 var _hopped := 0.0
 var _puffs: Array[CPUParticles3D] = []
 var _puff := 0
@@ -436,6 +439,10 @@ func _build_brood() -> void:
 		_cart_look.append(0.0)
 
 
+func lay_walk(from: float, up: float) -> void:
+	_win.lay_walk(from, up)
+
+
 func light_machine(eye: OmniLight3D, furnace: OmniLight3D) -> void:
 	_machine.light(eye, furnace)
 
@@ -452,6 +459,7 @@ func build_tools() -> void:
 	_tool_detail()
 	add_child(_machine)
 	_tools.add_child(_cracks)
+	add_child(_win)
 	_machine.build(_iron, _dark)
 	for i in ROW:
 		var fang := _teeth[i % _teeth.size()].duplicate() as Node3D
@@ -511,8 +519,13 @@ func build_tools() -> void:
 	var end := _edge(Floors.RAMP_ARC, 0)
 	_ring(_ramp, 1.6, end, _iron_vc)
 	# High in the wall the eye hangs outside of it. Whatever of the climb is before the ball opens.
-	ClearViewProps.mark(_ramp)
+	# So does the bolt at its end, or it covers the ball just before the last hit.
 	_bolt = _put_waking_glb("waking_climb_bolt", _ramp, end + Vector3.UP * 1.8)
+	for view: MeshInstance3D in _bolt.find_children("*", "MeshInstance3D", true, false):
+		view.material_override = _paint
+	# It stands on a plate over the whole width of the planks. Wherever the ball comes up, it meets that.
+	_box(_bolt, Vector3(0.7, 1.0, Floors.RAMP_WIDTH - 0.6), Vector3.DOWN * 0.9, _paint).rotation.y = Floors.RAMP_ARC
+	ClearViewProps.mark(_ramp)
 
 
 # The outer wall of the climb: one smooth face to roll on, in eight lengths that come
@@ -591,18 +604,17 @@ func _fill_puffs() -> void:
 
 # Bolts of three broken floors lie about the last one. They look like litter
 # until the ground knocks.
+# Long bolts that lie on their side in plain iron. They must not look like the brass nuts of the floors above:
+# those ask for a slam, and here there is nothing to hit but the end of the climb.
 func _strew_bolts() -> void:
-	var packed := _load_waking_glb("waking_leaf_fastener")
-	var source := packed.instantiate() as Node3D
-	var mesh: Mesh = (source.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
-	source.free()
+	var mesh := _long_bolt()
 	_loose = MultiMeshInstance3D.new()
 	_loose.name = "LooseBolts"
 	_loose.multimesh = MultiMesh.new()
 	_loose.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	_loose.multimesh.mesh = mesh
 	_loose.multimesh.instance_count = LOOSE
-	_loose.material_override = _iron_vc
+	_loose.material_override = _iron
 	add_child(_loose)
 	# What stays on the deck when they jump. Without it nobody sees that they are in the air.
 	_spots = MultiMeshInstance3D.new()
@@ -616,17 +628,29 @@ func _strew_bolts() -> void:
 	for i in LOOSE:
 		var a := i * 2.399963
 		var r := 4.0 + 25.0 * sqrt((i + 0.5) / LOOSE)
-		var frame := Basis(Vector3.UP, i * 1.7).scaled(Vector3.ONE * (0.42 + 0.05 * (i % 4)))
+		var frame := Basis(Vector3.UP, i * 1.7).scaled(Vector3.ONE * (0.85 + 0.1 * (i % 4)))
 		_loose_at.append(Transform3D(frame, Vector3(sin(a) * r, 0.02, cos(a) * r)))
 	_place_bolts(0.0)
 	_loose.hide()
 
 
+static func _long_bolt() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	var lying := Basis(Vector3.RIGHT, PI * 0.5)
+	for piece: Array in [[0.2, 1.9, 12, 0.0], [0.4, 0.34, 6, 1.0]]:
+		var rod := CylinderMesh.new()
+		rod.top_radius = piece[0]
+		rod.bottom_radius = piece[0]
+		rod.height = piece[1]
+		rod.radial_segments = piece[2]
+		rod.rings = 1
+		st.append_from(rod, 0, Transform3D(lying, Vector3(0, 0.34, piece[3])))
+	return st.commit()
+
+
 # Whether this part of the last scene is before the player's eyes: a few of the loose bolts for
 # the knock, machine and hammer for everything else.
-func finale_seen(what: String, eye: Camera3D, since: float) -> bool:
-	if what == "strike" and not _machine.stands(since):
-		return false
+func finale_seen(what: String, eye: Camera3D) -> bool:
 	if eye == null:
 		return true
 	var view := eye.global_transform
@@ -646,8 +670,8 @@ func loose_bolts() -> Array[Vector3]:
 	return out
 
 
-func take_stage(ball: Vector3, travel: Vector3, eye: Camera3D, since: float) -> void:
-	_machine.take_stage(ball, travel, eye, since)
+func take_stage(ball: Vector3, travel: Vector3, eye: Camera3D) -> void:
+	_machine.take_stage(ball, travel, eye)
 
 
 func set_stage(at: Vector3) -> void:
@@ -730,32 +754,59 @@ func raise_ramp(line: Vector3) -> void:
 	_ramp.show()
 
 
-# The whole last scene for one clock. The machine comes to the player's view and
-# brings the bolt along. The ramp goes, so the ball falls free of it.
-func play_finale(f: Floors, scene: Finale, since: float) -> void:
-	var t := scene.clock
+# The last bolt goes in, in the tick of the blow. Light runs out from its foot along the floor.
+func drive_home(f: Floors) -> void:
+	_bolt.position = _ramp.basis.inverse() * (Machine.seat(f) + Vector3.DOWN * BOLT_DRIVEN)
+	_guide.hide()
+	_slab.hide()
+	_machine.drive_home(f)
+	_win.run_light(Machine.seat(f))
+	scatter(Machine.seat(f), 0.0, true)
+
+
+# Everything after the blow, for one clock. The ramp goes, so the ball falls free of it.
+func play_finale(f: Floors, scene: Finale) -> void:
 	# Retire the collision before lowering it, so neither the run-out nor its
 	# camera catches a beam.
-	var gone := t / 0.85
+	var gone := scene.clock / 0.85
 	if gone >= 0.5:
 		_ramp.collision_layer = 0
 	_ramp.position.y = -(Floors.RAMP_HEIGHT + 8.0) * smoothstep(0.5, 1.0, gone)
 	_ramp.visible = gone < 1.0
-	_guide.hide()
-	_slab.hide()
-	_bolt.hide()
-	_machine.play_finale(f, scene, since)
-	if t >= Finale.STRIKE and _shown < Finale.STRIKE:
-		scatter(_machine.finale_at(), 0.0, true)
-	_shown = t
+	_machine.play_finale(f, scene)
 	var up := scene.hop()
 	if up != _hopped:
 		_hopped = up
 		_place_bolts(up)
 
 
+# The way out, open with the win.
+func open_way_out(ball: Vector3, travel: Vector3, gaze: Vector3, far: float) -> void:
+	_win.open_door(Win.door_place(ball, travel, gaze, _machine.finale_at(), far))
+
+
+func way_out_at() -> Vector3:
+	return _win.door_at()
+
+
+func ball_left(ball: Vector3, travel: Vector3) -> bool:
+	return _win.passed(ball, travel)
+
+
+func floor_light() -> float:
+	return _win.light_reach()
+
+
 func face_at() -> Vector3:
 	return _machine.face_at()
+
+
+func machine_bows() -> float:
+	return _machine.bows()
+
+
+func goal_lit() -> bool:
+	return _machine.goal_lit()
 
 
 func finale_props() -> Array[Vector3]:
@@ -965,6 +1016,7 @@ func _seat_drum(f: Floors, k: int) -> void:
 func pose(f: Floors, y: float, gaze := Vector3.FORWARD) -> void:
 	_answer_left -= get_physics_process_delta_time()
 	_machine.work(f, y, gaze)
+	_win.seat_walk(y)
 	_tools.position.y = y
 	var k := f.current_floor()
 	_working(f, k)
@@ -975,7 +1027,7 @@ func pose(f: Floors, y: float, gaze := Vector3.FORWARD) -> void:
 	_tools.visible = k > 0
 	if k == 0:
 		_lay_planks(f)
-		_bolt.position = _ramp.basis.inverse() * f.bolt_at()
+		_bolt.position = _ramp.basis.inverse() * Machine.seat(f)
 		return
 	_press_drum(f)
 	_show_open(f, k)

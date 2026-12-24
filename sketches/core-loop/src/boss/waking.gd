@@ -4,6 +4,7 @@ const MonsterHeft := preload("res://src/combat/monster_heft.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const WakingFloors := preload("res://src/boss/waking_floors.gd")
 const Finale := preload("res://src/boss/waking_finale.gd")
+const Lens := preload("res://src/boss/waking_lens.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
 const ArenaWakingDress := preload("res://src/presentation/arena_waking_dress.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
@@ -61,11 +62,13 @@ var _told_slow := {}
 var _open_said := false
 var _last_chip := -INF
 var _finale := Finale.new()
-var _finale_since := 0.0
+var _lens := Lens.new()
 # Where the last scene plays, from the middle of the hall. Not given, it picks its own place.
 var stage_at := Vector3.INF
 var _quiet := false
 var _promised := false
+# The ball has rolled out through the way out.
+var _left := false
 var _blow: Node3D
 var _blow_spent := false
 var _struck_at := -INF
@@ -123,6 +126,7 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	super(entry_velocity)
 	_center = pad.global_position + Vector3.UP * PAD_THICK * 0.5
 	_add_bank(pad)
+	_lens.hold(ctx.camera, _center, _bowl_at)
 	floors = WakingFloors.new(FLOOR_NAMES)
 	_set_difficulty()
 	floors.arrive((ctx.player.shown_position() - _center) * Vector3(1, 0, 1), entry_velocity, _gaze())
@@ -140,6 +144,7 @@ func enter_arena(entry_velocity: Vector3) -> void:
 		_floor_bodies[k] = body
 	_sieve.line_shaft(ArenaWakingDress.WALL_RADIUS + 1.0)
 	_sieve.build_tools()
+	_sieve.lay_walk(PAD_RADIUS, BANK_RISE - 0.05)
 	_sieve.pose(floors, floors.floor_height(1))
 	warden.collision_layer = 0
 	warden.collision_mask = 0
@@ -160,6 +165,7 @@ func enter_arena(entry_velocity: Vector3) -> void:
 
 func exit_arena() -> void:
 	_still(false)
+	_lens.let_go()
 	if is_instance_valid(_arena_dress):
 		_arena_dress.release_lights()
 	for node in [_arena_dress, _sieve]:
@@ -187,8 +193,8 @@ func exit_arena() -> void:
 	_from_bank = false
 	_passed.clear()
 	_finale = Finale.new()
-	_finale_since = 0.0
 	_promised = false
+	_left = false
 	_falling = false
 	_slam = Vector3.INF
 	_phases = null
@@ -197,6 +203,14 @@ func exit_arena() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# The end plays on after the win, while the player rolls where they like.
+	if _finale.running():
+		clock += delta
+		var rolling: Vector3 = ctx.player.shown_position()
+		if not _left:
+			lead_back((rolling - _center) * Vector3(1, 0, 1), rolling.y - _top())
+		_play_finale(delta, rolling)
+		return
 	if not active() or not is_instance_valid(warden):
 		return
 	clock += delta
@@ -206,9 +220,6 @@ func _physics_process(delta: float) -> void:
 	flat.y = 0.0
 	var clearance := ball.y - _top()
 	lead_back(flat, clearance)
-	if _finale.running():
-		_play_finale(delta, ball)
-		return
 	if _falling and clearance < 2.0 and ctx.player.state.grounded:
 		_falling = false
 		_landed_at = clock
@@ -236,6 +247,8 @@ func _physics_process(delta: float) -> void:
 			var was_riding := floors.riding
 			if floors.ride(ball - _center, ctx.player.state.grounded):
 				seat_bolt()
+				# The floors work no more. Posed once more, they would lift the bolt again.
+				return
 			elif was_riding != floors.riding:
 				_trace("ramp" if floors.riding else "miss")
 		elif not _falling:
@@ -357,15 +370,9 @@ func in_picture() -> bool:
 	return is_instance_valid(eye) and is_instance_valid(_sieve) and eye.is_position_in_frustum(_sieve.face_at())
 
 
-# Where the machine is, for the arrow at the edge of the picture. In the last scene only while
-# it waits for the player's eyes with its hammer raised.
+# Where the machine is, for the arrow at the edge of the picture.
 func whereabouts() -> Vector3:
-	return _sieve.face_at() if active() and (not _finale.running() or waits_for_eyes()) and is_instance_valid(_sieve) else Vector3.INF
-
-
-# Its hammer is raised and it is not in the picture yet.
-func waits_for_eyes() -> bool:
-	return _finale.waiting == "strike"
+	return _sieve.face_at() if active() and not _finale.running() and is_instance_valid(_sieve) else Vector3.INF
 
 
 # Where the loose bolts lie that jump at the end.
@@ -375,6 +382,16 @@ func loose_bolts() -> Array[Vector3]:
 
 func machine_at() -> Vector3:
 	return _sieve.face_at()
+
+
+# How far the machine has sunk forward since the last blow, in radians, and whether the ring on its ram still
+# marks a goal.
+func machine_bows() -> float:
+	return _sieve.machine_bows()
+
+
+func goal_lit() -> bool:
+	return _sieve.goal_lit()
 
 
 func _struck(at: Vector3) -> void:
@@ -675,65 +692,80 @@ func _sound(sound: String, at: Vector3, pitch: float, db := -2.0) -> void:
 		audio.play_at("weak_point_opened", at, db, pitch, "SFX", sound)
 
 
+# The ball met the last bolt. In this tick the bolt goes in, the hall answers once and the bar is
+# empty. From here on nothing can hurt and nothing holds the ball.
 func seat_bolt() -> void:
 	_trace("crest")
 	_clear_blow()
-	_sound("clank", ctx.player.shown_position(), 0.8)
+	_clear_strips()
 	_finale.tick(0.0001)
-	_still(true)
+	_sound("slam_boom", _center + floors.ramp_at(WakingFloors.RAMP_ARC), 0.62, 2.0)
+	_sieve.drive_home(floors)
+	warden.posture_model().chunks = 0
+	# The hall answers. The glow at the edges of the picture for a lost piece stays out of it.
+	_posture_seen = _posture_signature()
 
 
-# The ball met the last bolt. From here on nothing can hurt and nothing holds the ball.
 func _play_finale(delta: float, ball: Vector3) -> void:
 	var eye: Camera3D = ctx.camera.get("cam") if ctx.camera != null else null
 	var gate := _finale.needs(delta)
-	var seen: bool = gate == "" or _sieve.finale_seen(gate, eye, _finale_since)
-	var beats := _finale.tick(delta, seen)
-	_finale_since += delta
-	floors.follow(Vector3(ball.x - _center.x, 0.0, ball.z - _center.z))
-	if waits_for_eyes():
-		_wind_tighter(delta)
-	if stage_at.is_finite():
-		_sieve.set_stage(stage_at)
-	elif _finale_since <= delta * 1.5 or gate == "strike" and not seen and _finale.time_to_step():
-		_sieve.take_stage(ball - _center, ctx.player.planar_velocity(), eye, _finale_since)
-	_sieve.play_finale(floors, _finale, _finale_since)
+	var beats := _finale.tick(delta, gate == "" or _sieve.finale_seen(gate, eye))
+	floors.follow((ball - _center) * Vector3(1, 0, 1))
+	if beats.has("win"):
+		_win(ball)
+	if beats.has("go"):
+		if stage_at.is_finite():
+			_sieve.set_stage(stage_at)
+		else:
+			_sieve.take_stage(ball - _center, ctx.player.planar_velocity(), eye)
+	_sieve.play_finale(floors, _finale)
 	var at: Vector3 = _sieve.finale_at()
 	# It asks until a beat is its own. Another one may still be falling, or a pause cut it off.
 	if _finale.waits() and not _promised:
 		ctx.deep_beat.fall(KNOCK_PLACE, at)
 	for beat in beats:
 		match beat:
-			"wind":
-				_sound("seal_ratchet", at, 0.7 + 0.3 * _finale.clock / Finale.STRIKE)
-			"strike":
-				_trace("strike")
-				_sound("slam_boom", at, 0.62)
-				_sound("armor_crack", at, 0.7)
-				if ctx.camera != null and ctx.camera.has_method("shake"):
-					ctx.camera.shake(0.55, 0.5)
 			"place":
 				_trace("place")
 				_sound("seal_ratchet", at, 1.25)
+				_still(true)
 			"speak":
 				ctx.events.boss_spoke.emit("waking.downstairs")
 			"over":
+				_trace("over")
 				_still(false)
-				_discover(CodexEntries.WAKING_FINAL_FLOOR, ball)
-				_trace("win")
-				floors.chunks_shattered(4)
-				warden.queue_free()
-				_on_warden_died(ball, 0)
-				return
+				# Nobody has to find the way out. Whoever rolls on, or missed it, is taken on now.
+				ctx.flow.end_play_out(true)
+	if not _left and _sieve.ball_left(ball - _center, ctx.player.planar_velocity()):
+		_left = true
+		_trace("leaves")
+	if _left and _finale.seen():
+		_still(false)
+		ctx.flow.end_play_out(true)
 
 
-# It takes aim until the player looks. Whoever does not hears from where, tighter and tighter.
-func _wind_tighter(delta: float) -> void:
-	_breath += delta
-	var share := _finale.waited / Finale.HELD
-	if _breath >= lerpf(0.42, 0.16, share):
-		_breath = 0.0
-		_sound("seal_ratchet", _sieve.face_at(), 1.0 + 0.5 * share, 1.0 if in_picture() else 6.0)
+func _win(ball: Vector3) -> void:
+	_trace("win")
+	_discover(CodexEntries.WAKING_FINAL_FLOOR, ball)
+	floors.chunks_shattered(4)
+	warden.queue_free()
+	_sieve.open_way_out(ball - _center, ctx.player.planar_velocity(), _gaze(), BANK_IN)
+	_on_warden_died(ball, 0)
+
+
+# Whether the end still plays, from the blow until its last word is said.
+func scene_running() -> bool:
+	return _finale.running() and not _finale.over()
+
+
+# Where the player may leave once the fight is won, INF before.
+func way_out_at() -> Vector3:
+	return _sieve.way_out_at() if is_instance_valid(_sieve) else Vector3.INF
+
+
+# How far out the light on the floor has run, 0 when there is none.
+func floor_light() -> float:
+	return _sieve.floor_light()
 
 
 # The knock from below, one long blow and one short. The two sounds stand in until
@@ -816,7 +848,10 @@ func dropping_floor() -> int:
 	return phase if floors.opening >= 0 else 0
 
 
+# After the last blow nothing winds up any more, so the deck shows no mark of it either.
 func floor_warning_fraction() -> float:
+	if _finale.running():
+		return 0.0
 	return minf(1.0, maxf(floors.bite_left, floors.debris_left))
 
 
@@ -967,6 +1002,12 @@ static func bank_faces(profile: PackedVector2Array) -> PackedVector3Array:
 			for k in [0, 3, 2, 0, 1, 3]:
 				faces.append(corner[k])
 	return faces
+
+
+# Deck and bank, and beyond the lip as high as the lip.
+func _bowl_at(point: Vector3) -> float:
+	var out := Vector2(point.x - _center.x, point.z - _center.z).length()
+	return _top() + (BANK_RISE if out >= PAD_RADIUS else _bank_rise_at(point))
 
 
 func _add_bank(body: StaticBody3D) -> void:
