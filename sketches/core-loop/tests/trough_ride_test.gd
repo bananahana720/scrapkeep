@@ -128,6 +128,8 @@ func _shape() -> void:
 		steepest = maxf(steepest, (trough.ring(d + 3.0)[Trough.PROFILE / 2].y - trough.ring(d)[Trough.PROFILE / 2].y) / 3.0)
 	t.check("(a) from there the floor climbs less than 1 in 20", steepest < 0.05, "%.3f" % steepest)
 	t.check("(a) no edge up the wall a ball rolls on turns it by more than 5 degrees", _edge_deg(trough, bend) < 5.0, "%.1f" % _edge_deg(trough, bend))
+	t.check("(a) and at the breaking bridge the finer wall ends on the drawn one, without a lip", _lip_m(trough, trough.bow_span().x) < 0.005 and _lip_m(trough, trough.bow_span().z) < 0.005,
+		"%.3f and %.3f m" % [_lip_m(trough, trough.bow_span().x), _lip_m(trough, trough.bow_span().z)])
 	t.near("(a) and is at its own height at the first stand", trough.line.at(trough.spans[0].x).distance_to(stand), 0.0, 0.05)
 
 
@@ -152,6 +154,18 @@ func _edge_deg(trough: Trough, d: float) -> float:
 		if before != Vector3.ZERO:
 			worst = maxf(worst, rad_to_deg(before.angle_to(out)))
 		before = out
+	return worst
+
+
+# How far the solid wall stands off the drawn one here.
+func _lip_m(trough: Trough, d: float) -> float:
+	var drawn := trough.ring(d)
+	var worst := 0.0
+	for p in trough.ring(d, Trough.SOLID_CUT):
+		var near := INF
+		for k in Trough.PROFILE:
+			near = minf(near, p.distance_to(Geometry3D.get_closest_point_to_segment(p, drawn[k], drawn[k + 1])))
+		worst = maxf(worst, near)
 	return worst
 
 
