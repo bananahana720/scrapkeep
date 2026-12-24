@@ -80,6 +80,9 @@ const vec3 FROTH = vec3(0.83, 0.85, 0.83);
 const vec3 COOLS = vec3(0.70, 0.88, 1.22);
 // At a flat angle this water mirrors the sky and the sun more than still water would, as its small waves turn to them.
 const float SKY = 1.25;
+// Its closed foam is gone this far behind the crest, and the strings that are left are this full.
+const float TEARS_M = 7.0;
+const float STRINGS = 0.85;
 
 varying float back_m;
 varying vec2 at_m;
@@ -266,8 +269,8 @@ void fragment() {
 	float patches = texture(water_foam, run / vec2(23.0, 11.0) + 0.37).r * 0.6 + texture(water_foam, run / vec2(6.1, 4.7) + 0.11).b * 0.4;
 	float fine = texture(water_foam, run / vec2(6.4, 3.1) + 0.71).g;
 	float strings = strung(run);
-	float nets = mix(0.80, 0.0, smoothstep(0.5, 7.0, wake_m)) + (patches - 0.5) * 1.6 * smoothstep(0.0, 2.0, wake_m) * (1.0 - smoothstep(6.0, 12.0, wake_m));
-	float cover = max(clamp(nets, 0.0, 1.0), strings * mix(0.85, 0.65, smoothstep(10.0, 60.0, wake_m)) * smoothstep(2.0, 8.0, wake_m));
+	float nets = mix(0.80, 0.0, smoothstep(0.5, TEARS_M, wake_m)) + (patches - 0.5) * 1.6 * smoothstep(0.0, 2.0, wake_m) * (1.0 - smoothstep(TEARS_M - 1.0, TEARS_M + 5.0, wake_m));
+	float cover = max(clamp(nets, 0.0, 1.0), strings * STRINGS * mix(1.0, 0.76, smoothstep(10.0, 60.0, wake_m)) * smoothstep(2.0, 8.0, wake_m));
 	// It gathers along the boards.
 	cover = max(cover, 0.75 * (1.0 - smoothstep(0.1, 0.8, to_edge + (patches - 0.5) * 2.0)) * body);
 	cover += (fine - 0.5) * 0.25 * smoothstep(0.02, 0.3, cover);
