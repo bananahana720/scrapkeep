@@ -22,7 +22,6 @@ const ROWS := {
 		"breaks": ["speed"], "tag": "", "tests": "heft", "script": "res://src/combat/anchor_crew.gd", "world": 3,
 		"line": "Take an anchor crew's cable at speed and winch and crew come along, over the rim too."},
 	"kite_drone": {"faction": "fleet", "role": "punisher", "mechanic": "thermal_dive", "telegraph": Threat.Type.INSTANT, "holds": false,
-		"work": {"act": "soar", "sound": "field_mooring_reel_active", "alert": 38.0},
 		"breaks": ["glide"], "tag": "", "tests": "air", "script": "res://src/combat/kite_drone.gd", "world": 3,
 		"secondary": "slipstream", "secondary_counter": "ride_wake_20m_chasm",
 		"grown": "Circles over the gaps instead, and the kill drops you toward the next island.",
