@@ -54,8 +54,6 @@ const SPECS := {
 		"size": 0.7, "colour": "LEDGER", "alpha": 0.75, "attach": "world", "blend": "mix", "shape": "point", "owner": "machine"},
 	"steam_jet": {"pool": 16, "max": 10, "life": 0.6, "speed": [3.0, 6.0], "spread": 12.0, "gravity": 0.8, "grow": true,
 		"size": 0.8, "colour": "LEDGER", "alpha": 0.75, "attach": "persist", "blend": "mix", "shape": "point", "owner": "machine"},
-	"daze_plume": {"pool": 6, "max": 6, "life": 0.9, "speed": [1.0, 1.3], "spread": 6.0, "gravity": 0.2, "grow": true,
-		"size": 0.8, "colour": "SLATE_INK", "alpha": 0.72, "attach": "persist", "blend": "mix", "shape": "point", "owner": "machine"},
 	"brass_spark": {"pool": 6, "max": 16, "life": 0.35, "speed": [6.0, 13.0], "spread": 70.0, "gravity": -16.0,
 		"size": Vector3(0.28, 0.28, 1.15), "colour": "BRASS", "attach": "world", "blend": "add", "shape": "point", "align": true, "glow": 1.35, "owner": "machine"},
 	"steel_spark": {"pool": 2, "max": 10, "life": 0.22, "speed": [6.0, 11.0], "spread": 60.0, "gravity": -16.0,
@@ -66,6 +64,8 @@ const SPECS := {
 		"size": 0.72, "colour": "ANCIENT", "attach": "persist", "blend": "add", "shape": "ring", "ring_m": 1.1, "glow": 2.0, "owner": "machine"},
 	"seam_motes": {"pool": 6, "max": 12, "life": 0.9, "speed": [1.0, 3.0], "spread": 25.0, "gravity": 2.5,
 		"size": 0.52, "colour": "ANCIENT", "attach": "world", "blend": "add", "shape": "ring", "ring_m": 0.8, "glow": 1.9, "owner": "machine"},
+	"daze_halo": {"pool": 6, "max": 6, "life": 1.2, "speed": [0.0, 0.0], "spread": 0.0, "gravity": 0.0, "local": true, "scale": [2.15, 2.35],
+		"size": 0.6, "colour": "SAND", "attach": "persist", "blend": "mix", "shape": "ring", "ring_m": 1.35, "look": "star", "warm": true, "owner": "machine"},
 	"fuse_sputter": {"pool": 4, "max": 6, "life": 0.3, "speed": [1.5, 3.5], "spread": 50.0, "gravity": -6.0,
 		"size": 0.08, "colour": "AMBER", "attach": "persist", "blend": "add", "shape": "point", "glow": 2.0, "owner": "machine"},
 	"phase_ring": {"pool": 2, "max": 64, "life": 0.6, "speed": [0.0, 0.0], "radial": [16.0, 18.0], "spread": 0.0, "gravity": 0.0,
@@ -372,6 +372,22 @@ void fragment() {
 	}
 }
 """],
+	"star": ["unshaded, cull_disabled, blend_mix, depth_draw_opaque", "billboard", """
+void fragment() {
+	vec2 p = vec2(UV.x * 2.0 - 1.0, 1.0 - UV.y * 2.0);
+	float r = length(p);
+	// Five points, one straight up: 1 at a tip, 0 in a notch.
+	float tip = pow(0.5 + 0.5 * cos(5.0 * (atan(p.y, p.x) - 1.5708)), 2.0);
+	float edge = mix(0.46, 0.97, tip);
+	if (r > edge) {
+		discard;
+	}
+	vec3 base = tint.rgb * COLOR.rgb;
+	vec3 fill = mix(base, mix(base, vec3(1.0), 0.62), step(r, edge * 0.45));
+	ALBEDO = mix(fill, ink_colour, step(edge - 0.25, r));
+	ALPHA = tint.a * COLOR.a;
+}
+"""],
 	"bead": ["unshaded, cull_disabled, blend_mix, depth_draw_opaque", "billboard", """
 uniform sampler2D radial_mask : filter_linear_mipmap, repeat_disable, hint_default_white;
 uniform sampler2D wind_mask : filter_linear_mipmap, repeat_disable, hint_default_white;
@@ -471,7 +487,7 @@ void vertex() {
 	NORMAL = turn * NORMAL;
 }
 """
-const HEAT := {"glow": 0.55, "streak": 0.7, "bead": 0.35, "puff": 0.0, "chunk": 0.0}
+const HEAT := {"glow": 0.55, "streak": 0.7, "bead": 0.35, "puff": 0.0, "chunk": 0.0, "star": 0.0}
 
 const _EROSION_ATLAS: Texture2D = preload(EROSION_ATLAS_PATH)
 const _RADIAL_MASKS: Texture2D = preload(RADIAL_MASKS_PATH)
@@ -744,7 +760,7 @@ static func _process_material(id: String) -> ParticleProcessMaterial:
 		pm.emission_ring_height = 0.0
 	var fade := Curve.new()
 	fade.add_point(Vector2(0.0, 1.0))
-	var tail := 0.0 if s["blend"] == "add" or s.get("grow", false) else 0.35
+	var tail := 0.88 if look(id) == "star" else (0.0 if s["blend"] == "add" or s.get("grow", false) else 0.35)
 	fade.add_point(Vector2(1.0, tail))
 	var fade_tex := CurveTexture.new()
 	fade_tex.curve = fade
@@ -797,12 +813,13 @@ static func build(id: String) -> GPUParticles3D:
 	p.draw_pass_1 = mesh
 	p.set_meta("fx_look", kind)
 	p.set_instance_shader_parameter("fx_style", style_of(id))
-	if kind == "puff" or kind == "bead":
+	if kind == "puff" or kind == "bead" or kind == "star":
 		p.draw_order = GPUParticles3D.DRAW_ORDER_VIEW_DEPTH
 	p.amount = int(s["max"])
 	p.lifetime = s["life"]
 	p.one_shot = s["attach"] == "world"
 	p.explosiveness = s.get("explosive", 1.0) if p.one_shot else 0.0
+	p.local_coords = s.get("local", false)
 	p.emitting = false
 	p.preprocess = float(s["life"]) if s.get("warm", false) else 0.0
 	p.use_fixed_seed = true

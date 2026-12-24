@@ -119,6 +119,7 @@ func _run() -> void:
 	var dazed := _body("chaser", ball + Vector3(0, 0, 12))
 	dazed.faction = "reactor"
 	fx.follow("arc_crawl", dazed, 10, 1.2, 4.0)
+	fx.follow("daze_halo", dazed, 6, 3.4, 4.0, Color.TRANSPARENT, 4.0)
 	fx.word("KRNK", dazed.global_position + Vector3.UP * 4.4, Palette.ANCIENT, true)
 	await _shot("8-stagger", dazed.global_position + Vector3(-5, 4, -7), dazed.global_position + Vector3(0, 2.5, 0), 55.0, 0.3)
 	dazed.queue_free()

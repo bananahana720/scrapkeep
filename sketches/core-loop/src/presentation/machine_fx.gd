@@ -94,8 +94,9 @@ const CROWD_WORD_POP := 1.22
 const CROWD_BALL_MARGIN := 1.4
 const HIT_GAP := 0.12
 const HITS_PER_TENTH := 8
+const DAZE_SPIN := 4.5
+const DAZE_STUN_LIFT := 0.75
 const SAMPLE_SECONDS := 0.1
-const PLUME := "daze_plume"
 const SPOT_STEPS := [Vector2(0, 0), Vector2(0, -1), Vector2(0, 1), Vector2(0, -2), Vector2(0, 2), Vector2(-1, 0), Vector2(1, 0),
 		Vector2(0, -3), Vector2(0, 3), Vector2(-2, 0), Vector2(2, 0), Vector2(-3, 0), Vector2(3, 0), Vector2(0, -4), Vector2(0, 4)]
 
@@ -112,7 +113,6 @@ var _busy := {}
 var _follows: Array = []
 var _windups := {}
 var _dazes := {}
-var _plumes := {}
 var _status_emitters := {}
 var _arrivals := {}
 var _chunks := {}
@@ -133,11 +133,6 @@ var _sample := 0.0
 var _boss_at := Vector3.ZERO
 var director_ref = null
 var kill_mark = null
-
-
-func steaming(enemy: Node3D) -> bool:
-	var plume: GPUParticles3D = _plumes.get(enemy.get_instance_id())
-	return plume != null and plume.emitting
 
 
 func marked(enemy: Node3D) -> bool:
@@ -213,7 +208,6 @@ func clear() -> void:
 	_follows.clear()
 	_windups.clear()
 	_dazes.clear()
-	_plumes.clear()
 	_status_emitters.clear()
 	_arrivals.clear()
 	_chunks.clear()
@@ -279,7 +273,7 @@ func _thin(count: int, cls: String) -> int:
 	return int(round(count * keep))
 
 
-func follow(id: String, node: Node3D, count: int, lift: float, seconds := INF, tint := Color.TRANSPARENT) -> GPUParticles3D:
+func follow(id: String, node: Node3D, count: int, lift: float, seconds := INF, tint := Color.TRANSPARENT, spin := 0.0) -> GPUParticles3D:
 	if not _fx.has(id) or not is_instance_valid(node) or count <= 0:
 		return null
 	for p: GPUParticles3D in _fx[id]:
@@ -294,7 +288,7 @@ func follow(id: String, node: Node3D, count: int, lift: float, seconds := INF, t
 		FxLibrary.set_heat(p, FxLibrary.look(id))
 		p.visible = true
 		p.emitting = true
-		_follows.append({"emitter": p, "node": node, "lift": lift, "until": _clock + seconds})
+		_follows.append({"emitter": p, "node": node, "lift": lift, "until": _clock + seconds, "spin": spin})
 		spawned[id] = spawned.get(id, 0) + 1
 		return p
 	return null
@@ -715,6 +709,7 @@ func _on_posture(enemy: Node3D, _posture: float, staggered: bool) -> void:
 		var key: String = spec.keys()[0]
 		var seconds := BossPosture.STAGGER_SECONDS
 		var vent := follow(key, enemy, int(spec[key]), _lift(enemy), seconds)
+		# No stars here: a Warden or a boss says "dazed" with its own slumped body and open ring.
 		_dazes[id] = {"until": _clock + seconds, "emitters": [vent]}
 		if not enemy.has_meta(BossRules.QUIET_HITS):
 			word(WORDS["stagger"], at + Vector3.UP * WORD_HEIGHT, WORD_TINT[family], true)
@@ -734,37 +729,34 @@ func _enemy_pool() -> Array:
 	return get_tree().get_nodes_in_group("enemy")
 
 
-# A thin steam stands over a stunned machine for as long as the stun does: over the nearest
-# ones, as many as the pool holds. A Warden or a boss is never stunned; its open ring speaks.
-func _sample_dazed() -> void:
-	if ctx == null or not ctx.player is Node3D:
-		return
-	var from: Vector3 = ctx.player.shown_position()
-	var dazed := _enemy_pool().filter(func(node):
-		if not is_instance_valid(node) or not (node is Node3D) or not node.is_inside_tree() or node.is_queued_for_deletion():
-			return false
-		if node.has_method("is_dead") and node.is_dead():
-			return false
-		var stun = node.get("stun_left")
-		return stun != null and float(stun) > 0.0)
-	dazed.sort_custom(func(a: Node3D, b: Node3D):
-		var near := a.global_position.distance_squared_to(from)
-		var far := b.global_position.distance_squared_to(from)
-		return near < far if near != far else a.get_instance_id() < b.get_instance_id())
-	var kept := {}
-	for enemy: Node3D in dazed.slice(0, int(FxLibrary.spec(PLUME)["pool"])):
-		kept[enemy.get_instance_id()] = enemy
-	for id in _plumes.keys():
-		if not kept.has(id):
-			stop_follow(_plumes[id])
-			_plumes.erase(id)
-	for id in kept:
-		if _plumes.has(id):
+func _sample_stuns() -> void:
+	var pool: Array = _enemy_pool()
+	var horde := pool.size() > 24
+	for node in pool:
+		if not is_instance_valid(node) or not (node is Node3D):
 			continue
-		var plume := follow(PLUME, kept[id], int(FxLibrary.spec(PLUME)["max"]), _lift(kept[id]))
-		if plume != null:
-			plume.restart()
-			_plumes[id] = plume
+		if node is EnemyBase:
+			var eb := node as EnemyBase
+			if eb.is_dead() or (horde and eb.is_proxy_rendered()) or not eb.is_inside_tree() or eb.is_queued_for_deletion():
+				continue
+		var enemy := node as Node3D
+		if not (node is EnemyBase):
+			if not enemy.is_inside_tree() or enemy.is_queued_for_deletion():
+				continue
+			if horde and enemy.has_method("is_proxy_rendered") and enemy.is_proxy_rendered():
+				continue
+			if enemy.has_method("is_dead") and enemy.is_dead():
+				continue
+		var stun = enemy.get("stun_left")
+		if stun == null or float(stun) <= 0.0:
+			continue
+		var id: int = enemy.get_instance_id()
+		if _dazes.has(id):
+			continue
+		var halo := follow("daze_halo", enemy, 6, _lift(enemy) * 2.0 + DAZE_STUN_LIFT, float(stun), Color.TRANSPARENT, DAZE_SPIN)
+		if halo != null:
+			_dazes[id] = {"until": _clock + float(stun), "emitters": [halo]}
+			_note("daze", String(enemy.get("kind")), enemy.global_position)
 
 
 func _sample_statuses() -> void:
@@ -1053,6 +1045,7 @@ func _run_queue() -> void:
 	_queue = later
 
 
+var _sample_phase := 0
 var _mfx_horde_accum := 0.0
 var _mfx_last_pframe := 0
 var _fx_sweep_step := 0
@@ -1079,10 +1072,13 @@ func _process(delta: float) -> void:
 	reduced_motion = EnemyMotion.motion_scale <= 0.0
 	_sample -= step_delta
 	if _sample <= 0.0:
-		_sample = SAMPLE_SECONDS
-		_sample_dazed()
-		_sample_statuses()
-		_sample_arrivals()
+		_sample = SAMPLE_SECONDS * 0.5
+		_sample_phase = (_sample_phase + 1) & 1
+		if _sample_phase == 0:
+			_sample_stuns()
+		else:
+			_sample_statuses()
+			_sample_arrivals()
 	var kept: Array = []
 	for f in _follows:
 		var node = f["node"]
@@ -1095,7 +1091,8 @@ func _process(delta: float) -> void:
 			p.visible = false
 			_busy.erase(p)
 			continue
-		p.global_transform = Transform3D(Basis.IDENTITY, node.global_position + Vector3.UP * float(f["lift"]))
+		var spin := 0.0 if reduced_motion else float(f["spin"]) * _clock
+		p.global_transform = Transform3D(Basis(Vector3.UP, spin), node.global_position + Vector3.UP * float(f["lift"]))
 		kept.append(f)
 	_follows = kept
 	_fx_sweep_step = (_fx_sweep_step + 1) & 3

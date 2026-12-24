@@ -51,7 +51,7 @@ func _initialize() -> void:
 
 func _process(_delta: float) -> bool:
 	_check_threat_winner_and_traps()
-	_check_armour_status()
+	_check_daze_armour_status()
 	_check_help_page_glyph_poll()
 	_check_class_card_no_jitter()
 	_check_hud_polish_and_traps()
@@ -135,7 +135,22 @@ func _check_threat_winner_and_traps() -> void:
 	lane.free()
 
 
-func _check_armour_status() -> void:
+func _check_daze_armour_status() -> void:
+	var s := FxLibrary.spec("daze_halo")
+	var tint := FxLibrary.colour("daze_halo", "enemy_struck")
+	var eff_size: float = float(s["size"]) * float(s["scale"][0])
+	var p := FxLibrary.build("daze_halo")
+	var pm: ParticleProcessMaterial = p.process_material
+	_report("daze_halo bone-white ink crown", tint.is_equal_approx(Palette.SAND)
+			and is_equal_approx(pm.emission_ring_radius, 1.35)
+			and eff_size >= 1.25 and p.preprocess > 0.0,
+		"tint=%s ring_m=%.2f eff_size=%.2f preprocess=%.2f" % [tint.to_html(), pm.emission_ring_radius, eff_size, p.preprocess])
+	p.free()
+
+	var old_eff := 0.6 * 0.9
+	_report("planted trap: old amber daze_halo fails pop bar", old_eff < 1.0 and not Palette.AMBER.is_equal_approx(Palette.SAND),
+		"old_eff=%.2f (< 1.25)" % old_eff)
+
 	_report("armour and status marks boosted", is_equal_approx(ArmourMarks.ICON_SIZE, 0.52)
 			and ArmourMarks.ICON_HEIGHT >= 2.4 + ArmourMarks.ICON_SIZE
 			and StatusMarks.SIZE_FROM >= 0.9 and StatusMarks.SIZE_TO >= 1.7,

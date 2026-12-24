@@ -993,7 +993,7 @@ static func _collect_wave_materials(all_worlds: bool = true) -> Array:
 	var gm := ShaderMaterial.new()
 	gm.shader = Vfx.GLYPH_SHADER
 	out.append({"mat": gm, "box": false})
-	for look_spec in [["puff", "mix"], ["glow", "mix"], ["glow", "add"], ["streak", "mix"], ["streak", "add"], ["chunk", "mix"], ["bead", "mix"]]:
+	for look_spec in [["puff", "mix"], ["glow", "mix"], ["glow", "add"], ["streak", "mix"], ["streak", "add"], ["chunk", "mix"], ["star", "mix"], ["bead", "mix"]]:
 		var lm := FxLibrary.look_material(String(look_spec[0]), String(look_spec[1]))
 		if lm != null:
 			out.append({"mat": lm, "box": false})
