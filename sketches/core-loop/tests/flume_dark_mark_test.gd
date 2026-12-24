@@ -108,12 +108,11 @@ func _looks_at_it() -> void:
 	t.check("the wheel is up and comes back: the mark is dark and empty", not w.harpoon_anchor and mark.get("dark", false) and mark["ring"] == 0.0,
 			"%d Hz: %s" % [hz, mark])
 	t.eq("the wheel is up and comes back: it asks to wait (%d Hz)" % hz, _words(), [KeyGlyphs.PULL_WAIT])
-	driver.swing._wait_for_ride = true
-	driver.swing.phase = 3
+	driver.swing.advance()
 	await _gaze(0.2)
 	mark = _mark()
 	t.check("nothing brings it back but the ball: dark, and no word", mark.get("dark", false) and _words().is_empty(), "%d Hz: %s %s" % [hz, mark, _words()])
-	driver.swing._wait_for_ride = false
+	driver.swing.catch_crest()
 	driver.swing.phase = 2
 	driver.swing.return_left = 0.0
 	await _gaze(0.3)
