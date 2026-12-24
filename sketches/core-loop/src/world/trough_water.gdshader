@@ -132,7 +132,10 @@ void vertex() {
 	float reach = mix(THROWN_M.x, THROWN_M.y, ragged) * (1.0 - open) * edge;
 	float out_m = thrown(back_m, reach);
 	VERTEX += ahead * out_m;
-	extra_m = deep_m + (back_m < LIP_AT_M.y ? out_m : 2.0 * reach - out_m);
+	// The same all across, or the pattern would kink from one column of the sheet to the next.
+	float mean_reach = (THROWN_M.x + THROWN_M.y) * 0.5 * (1.0 - open);
+	float mean_out = thrown(back_m, mean_reach);
+	extra_m = deep_m + (back_m < LIP_AT_M.y ? mean_out : 2.0 * mean_reach - mean_out);
 	VERTEX += side * (off.x + sin(lean) * flat_m * 0.5) + vec3(0.0, off.y + radius_m, 0.0);
 	// The way down its surface, from its back over the lip and down its face.
 	vec3 lifts = vec3(0.0, cos(lean), 0.0) - side * sin(lean);
@@ -212,8 +215,10 @@ void fragment() {
 	// Lumps of foam roll over in the lip and at its foot: light on their tops, dark in between.
 	vec2 rolling = vec2(back_m + extra_m, at_m.y);
 	float lumps = head_lumps(rolling);
+	vec3 up = way_up;
 	if (roll > 0.01) {
-		w.lean += vec2(lumps - head_lumps(rolling + vec2(0.3, 0.0)), head_lumps(rolling + vec2(0.0, 0.3)) - lumps) / 0.3 * 0.9 * roll;
+		vec2 tips = vec2(lumps - head_lumps(rolling + vec2(0.3, 0.0)), head_lumps(rolling + vec2(0.0, 0.3)) - lumps) / 0.3 * 1.1 * roll;
+		up = normalize(way_up - way_along * tips.x - way_side * tips.y);
 	}
 	w.lean += wake.yz * vec2(way, 1.0);
 	// Along the boards it climbs a finger's breadth, and that wet rim catches the sky.
@@ -228,7 +233,7 @@ void fragment() {
 	w.airy = mix(0.55, 1.0, max(roll, face));
 	w.gloss = 1.0;
 	w.swallows = mix(1.2, 2.6, smoothstep(0.0, 1.0, to_edge));
-	WaterFace f = water_face(w, mat3(way_along, way_side, way_up), VERTEX, VIEW, SCREEN_UV, FRAGCOORD.xy, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
+	WaterFace f = water_face(w, mat3(way_along, way_side, up), VERTEX, VIEW, SCREEN_UV, FRAGCOORD.xy, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
 	// Under the lip there is little light.
 	ALBEDO = f.albedo * mix(1.0, mix(0.42, 1.12, lumps), roll) * (1.0 - 0.45 * under);
 	EMISSION = f.emission;
