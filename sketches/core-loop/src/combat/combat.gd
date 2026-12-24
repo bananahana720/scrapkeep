@@ -1,6 +1,7 @@
 extends Node
 
 const Chaser := preload("res://src/combat/chaser.gd")
+const Footprint := preload("res://src/combat/enemy_footprint.gd")
 const ImpactLook := preload("res://src/combat/impact_look.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const Lobber := preload("res://src/combat/lobber.gd")
@@ -5450,16 +5451,17 @@ func _detonate(charge: Dictionary, snapped := false) -> void:
 		damage *= 1.55 if _evolution_live("command_grid") else 1.35
 	var charge_src: String = charge.get("_source", "weapon")
 	var on_metal := false
-	var candidates := spatial_hash.query_radius(at, radius * (1.0 + AbilityState.FORGIVENESS), 2.5) if spatial_hash.size() > 0 else _enemies_pool()
+	var candidates := spatial_hash.query_line(at, at, radius * (1.0 + AbilityState.FORGIVENESS)) if spatial_hash.size() > 0 else _enemies_pool()
 	for enemy in candidates:
 		if enemy.is_dead():
 			continue
-		if (enemy.global_position - at).length() - _hull(enemy) > radius * (1.0 + AbilityState.FORGIVENESS):
+		var gap := Footprint.body_gap(enemy, at, _hull(enemy))
+		if gap > radius * (1.0 + AbilityState.FORGIVENESS):
 			continue
 		var dealt := damage
 		if float(enemy.get("plating") if enemy.get("plating") != null else 0.0) > 0.0:
 			dealt *= _knob("sticky_breach")
-		on_metal = on_metal or (enemy.global_position - at).length() - _hull(enemy) < STUFF_REACH
+		on_metal = on_metal or gap < STUFF_REACH
 		if _marks.get(enemy.get_instance_id(), -1.0) > _clock:
 			dealt *= Weapons.MARK_BONUS
 		if charge.has("_kest_cast"):
