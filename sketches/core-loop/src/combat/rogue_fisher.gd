@@ -857,7 +857,7 @@ func off_the_rope() -> float:
 
 # A good ram into the wind-up spoils it.
 func _rammed_well() -> void:
-	if not act in WINDUPS:
+	if act != Act.CAST and act != Act.LIFT:
 		return
 	_drop_load(false)
 	_clear_telegraph()
