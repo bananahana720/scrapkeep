@@ -280,13 +280,13 @@ func _build_lane(deg: float) -> void:
 	ramp.name = "Ramp%d" % int(deg)
 	_plate(ramp, out, CREST, FOOT, _look.spoil())
 	ramp.add_child(Look.view(Look.skin(_timbers(out), true), _look.sleeper()))
-	for heap in Look.stones(_ore_places(out), _look.ore(), int(deg)):
+	for heap in Look.stones(_ore_places(out), _look.ore()):
 		ramp.add_child(heap)
 	ClearViewProps.mark(ramp, _open_paints)
 	_place(ramp)
 	var skip := AnimatableBody3D.new()
 	skip.name = "Skip%d" % int(deg)
-	_plate(skip, out, LIP, CREST, _look.cream(), _look.skip_iron())
+	_plate(skip, out, LIP, CREST, _look.painted_steel(), _look.skip_iron())
 	_dress_skip(skip, out)
 	ClearViewProps.mark(skip, _open_paints)
 	_place(skip)
@@ -379,8 +379,8 @@ func _dress_skip(skip: PhysicsBody3D, out: Vector3) -> void:
 		solid.shape = post
 		solid.position = at
 		skip.add_child(solid)
-		gantry.add_child(Look.view(Look.drum(BAIL_THICK, post.height, 10), _look.iron(), at))
-	var bar := Look.view(Look.box(Vector3(BAIL_OFF * 2.0 + BAIL_THICK * 2.0, 1.1, 1.1)), _look.cream())
+		gantry.add_child(Look.view(Look.drum(BAIL_THICK, post.height, 10), _look.gate_iron(), at))
+	var bar := Look.view(Look.box(Vector3(BAIL_OFF * 2.0 + BAIL_THICK * 2.0, 1.1, 1.1)), _look.painted_beam())
 	bar.transform = Transform3D(Basis(side, Vector3.UP, side.cross(Vector3.UP)), bail_top(out, 0.0))
 	gantry.add_child(bar)
 
@@ -768,7 +768,7 @@ func break_deck() -> void:
 
 func make_rock(radius: float) -> Node3D:
 	_shards += 1
-	var rock := Look.view(Look.shard(radius, _shards, Look.ORE_SHADES[_shards % Look.ORE_SHADES.size()]), _look.ore())
+	var rock := _look.loose_stone(radius, _shards)
 	rock.rotation = Vector3(_shards * 1.7, _shards * 2.3, _shards * 0.9)
 	add_child(rock)
 	return rock
@@ -878,7 +878,7 @@ func _plate(body: PhysicsBody3D, out: Vector3, from: float, to: float, mat: Mate
 	if sides == null:
 		body.add_child(Look.view(Look.skin(lane + banks + ends), mat))
 		return
-	body.add_child(Look.view(Look.skin(lane), mat))
+	body.add_child(Look.view(Look.painted_floor(lane, out), mat))
 	body.add_child(Look.view(Look.skip_end(ends, out.cross(Vector3.UP)), sides))
 	for pair: Array in [[1, 0], [last, last + 1]]:
 		var side := pair.map(func(j: int) -> Array: return rows.map(func(row: Array) -> Vector3: return row[j]))
