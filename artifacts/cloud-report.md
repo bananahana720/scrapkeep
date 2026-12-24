@@ -1,6 +1,6 @@
 # Ball tests 2: report
 
-Checkout `bc543c3b` against comparison `accca08c`. 56 tests: 45 green, 10 red, 1 timeout. Nothing was repaired; no game or test file changed.
+Checkout `bc543c3b` against comparison `accca08c`. 56 tests: 46 green, 9 red, 1 timeout. Nothing was repaired; no game or test file changed.
 
 ## Lines only this checkout has
 
