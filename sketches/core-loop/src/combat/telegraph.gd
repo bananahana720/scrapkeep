@@ -214,7 +214,7 @@ func _covers(point: Vector3) -> bool:
 func gap_to(point: Vector3) -> float:
 	var flat := Vector3(point.x - center.x, 0.0, point.z - center.z)
 	if shape == Shape.LANE:
-		flat -= dir * clampf(flat.dot(dir), 0.0, length)
+		flat -= dir * clampf(flat.dot(dir), minf(_from_m, length), length)
 		return maxf(0.0, flat.length() - width * 0.5)
 	return maxf(0.0, flat.length() - radius)
 
