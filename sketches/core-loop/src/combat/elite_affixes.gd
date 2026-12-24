@@ -307,7 +307,9 @@ static func _build_aura_ring_mesh(r: float) -> ArrayMesh:
 	return st.commit()
 
 
-static func attach_affix_rig(parent: Node3D, affix_id: String, tier := 1, radius := 1.8, half_height := 1.6, flash_guarded := false) -> Node3D:
+# seat: the place on the body where the crest's foot stands. It goes along when that part moves. Without one it stands
+# on the body's axis, half_height up.
+static func attach_affix_rig(parent: Node3D, affix_id: String, tier := 1, radius := 1.8, half_height := 1.6, flash_guarded := false, seat: Node3D = null) -> Node3D:
 	if parent == null or row(affix_id).is_empty():
 		return null
 	var existing := parent.get_node_or_null("EliteAffixRig") as Node3D
@@ -364,7 +366,6 @@ static func attach_affix_rig(parent: Node3D, affix_id: String, tier := 1, radius
 	badge.no_depth_test = true
 	badge.render_priority = 5
 	badge.outline_render_priority = 4
-	badge.position.y = half_height + crown.mesh.get_aabb().end.y * crown.scale.y * 1.24 + 0.91
 	badge.visibility_range_end = 25.0
 	badge.visibility_range_end_margin = 4.0
 	badge.set_meta("shape_carrier", carrier_id)
@@ -373,6 +374,15 @@ static func attach_affix_rig(parent: Node3D, affix_id: String, tier := 1, radius
 	rig.set_meta("shape_carrier", carrier_id)
 	rig.set_meta("caption_px", caption_px(affix_id))
 	parent.add_child(rig)
+	if seat != null:
+		var hold := RemoteTransform3D.new()
+		hold.name = "CrestHold"
+		hold.scale = crown.scale
+		seat.add_child(hold)
+		hold.remote_path = hold.get_path_to(crown)
+		hold.force_update_transform()
+		rig.set_meta("hold", hold)
+	badge.position = crown.position + Vector3.UP * (crown.mesh.get_aabb().end.y * crown.scale.y * 1.24 + 0.91)
 	return rig
 
 
@@ -436,6 +446,8 @@ static func step_affix_rig(rig: Node3D, delta: float, warn_progress := 0.0, calm
 		return
 	var reduced := calm or MotionPrefs.reduced_motion
 	var crown := rig.get_node("AffixCrown") as MeshInstance3D
+	# What leans and grows: the crest itself, or its place on the body.
+	var stand: Node3D = rig.get_meta("hold", crown)
 	var aura := rig.get_node("AffixAura") as MeshInstance3D
 	var badge := rig.get_node("ShapeCarrier") as Label3D
 	var tier := int(rig.get_meta("affix_tier", 1))
@@ -445,11 +457,12 @@ static func step_affix_rig(rig: Node3D, delta: float, warn_progress := 0.0, calm
 	if not reduced:
 		aura.rotate_y(-delta * lerpf(0.8, 3.0, u))
 		# Keep the working end aligned with the attack even while idling.
-		crown.rotation.y = -0.12 * sin(3.0 * aura.rotation.y)
-	crown.rotation.x = 0.0 if reduced else -0.29 * smoothstep(0.1, 1.0, u)
-	crown.rotation.z = 0.0 if reduced else 0.085 * sin(2.0 * aura.rotation.y) * (1.0 - u)
+		stand.rotation.y = -0.12 * sin(3.0 * aura.rotation.y)
+	stand.rotation.x = 0.0 if reduced else -0.29 * smoothstep(0.1, 1.0, u)
+	stand.rotation.z = 0.0 if reduced else 0.085 * sin(2.0 * aura.rotation.y) * (1.0 - u)
 	var scale := _crown_scale(tier) * (1.0 + (0.14 if reduced else 0.24) * u)
-	crown.scale = Vector3.ONE * scale
+	stand.scale = Vector3.ONE * scale
+	stand.force_update_transform()
 	var paint := crown.material_override as StandardMaterial3D
 	var energy := _rest_energy(tier, paint.emission)
 	var peak := energy + rank_energy(tier) * 0.30 * u

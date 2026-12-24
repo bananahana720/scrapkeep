@@ -175,6 +175,8 @@
  "rolls": {},
  "load": "",
  "sprung": "",
+ "sway": 1.0,
+ "spent": 0.6,
  "breaks": [
   {
    "name": "Part_Cabin",
@@ -262,5 +264,11 @@
    0.0,
    -1.0
   ]
- }
+ },
+ "crest": [
+  "DispatcherBody",
+  -1.0,
+  1.6,
+  1.0
+ ]
 }

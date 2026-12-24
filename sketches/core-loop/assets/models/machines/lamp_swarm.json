@@ -377,6 +377,8 @@
  "rolls": {},
  "load": "",
  "sprung": "",
+ "sway": 1.0,
+ "spent": 0.6,
  "breaks": [
   {
    "name": "Part_Stand",
@@ -458,5 +460,11 @@
    -0.1483,
    -0.9889
   ]
- }
+ },
+ "crest": [
+  "LampStand",
+  0.0,
+  2.96,
+  0.3
+ ]
 }

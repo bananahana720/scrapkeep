@@ -535,6 +535,8 @@ class Machine:
         self.sprung = ""
         # How far it rocks on them, and how many seconds it stays spent after a blow.
         self.sway, self.spent = 1.0, 0.6
+        # Where an elite wears its crest, and the iron that carries it there.
+        self.seat, self.bracket = None, None
 
     def part(self, name, pivot=(0, 0, 0), parent=None):
         self.parts[name] = Part(self, name, pivot, parent)
@@ -549,6 +551,25 @@ class Machine:
         """An empty node in the game. Its -Z looks along aim."""
         self.sockets[name] = (part, Vector(loc), Vector(aim).normalized())
 
+    def crest(self, part, loc, struts=()):
+        """Where the crest of an elite stands: its foot plate comes down on loc and goes where part goes.
+        struts: the way each iron goes from the machine up to the plate. Without any the crest is bolted straight onto the machine."""
+        loc = Vector(loc)
+        self.seat = (part, loc)
+        if not struts:
+            return
+        p = self.bracket = Part(self, self.kind, loc, None)
+        p.box((0.50, 0.56, 0.05), loc - Vector((0, 0, 0.025)), mat="steel", ch=0.012)
+        for x in (-0.20, 0.20):
+            p.rod(loc + Vector((x, -0.27, -0.06)), loc + Vector((x, 0.27, -0.06)), 0.03, 6, "cast")
+        for way in struts:
+            way = [Vector(v) for v in way]
+            p.tube(way, 0.042, 8, "cast")
+            first = (way[1] - way[0]).normalized()
+            p.disc(way[0] + first * 0.03, first, 0.095, 0.07, 10, "steel")
+            for bend in way[1:-1]:
+                p.disc(bend, (way[-1] - way[0]).normalized(), 0.062, 0.09, 8, "steel")
+
     def fit(self, size, ahead=0.0):
         """Everything so far at another size, on the same ground, and moved ahead by so many metres."""
         def moved(v):
@@ -561,6 +582,9 @@ class Machine:
         self.greased = [(name, moved(c), r * size) for name, c, r in self.greased]
         self.sockets = {name: (part, moved(loc), aim) for name, (part, loc, aim) in self.sockets.items()}
         self.rolls = {part: r * size for part, r in self.rolls.items()}
+        assert self.bracket is None, self.kind
+        if self.seat:
+            self.seat = (self.seat[0], moved(self.seat[1]))
 
     def roll(self, part, radius):
         """This part is a wheel: it turns with the ground it covers."""
@@ -729,8 +753,9 @@ class Machine:
                 rows[part] = turn(loc) + [round(q.x, 5), round(q.z, 5), round(-q.y, 5), round(q.w, 5)]
             poses[name] = rows
         sockets = {name: [part, *turn(loc - self.parts[part].pivot), *turn(aim)] for name, (part, loc, aim) in self.sockets.items()}
+        crest = {"crest": [self.seat[0], *turn(self.seat[1] - self.parts[self.seat[0]].pivot)]} if self.seat else {}
         return {"parts": {p.name: [p.parent or "", *turn(p.pivot)] for p in self.parts.values()},
-                "poses": poses, "rolls": self.rolls, "load": self.load, "sprung": self.sprung, "sway": self.sway, "spent": self.spent, "breaks": self.pieces(), "sockets": sockets}
+                "poses": poses, "rolls": self.rolls, "load": self.load, "sprung": self.sprung, "sway": self.sway, "spent": self.spent, "breaks": self.pieces(), "sockets": sockets, **crest}
 
     def joined(self, pose=None):
         """All parts in one mesh, with a vertex group for each."""
@@ -838,6 +863,9 @@ class Machine:
     def export_near(self):
         rig, body = self.rigged()
         self._write([body, rig], "")
+        self.export_table()
+
+    def export_table(self):
         with open(self._path("") + ".json", "w") as f:
             json.dump(self.table(), f, indent=1)
             f.write("\n")
@@ -860,3 +888,18 @@ class Machine:
             export_animations=False, export_skins=True, export_influence_nb=4, export_vertex_color="ACTIVE", export_all_vertex_colors=False,
             export_materials="EXPORT", export_normals=True, export_yup=True, export_extras=False)
         print("MACHINE", self.kind + tail, "verts", sum(len(o.data.vertices) for o in objects if o.type == "MESH"), "tris", sum(len(o.data.polygons) for o in objects if o.type == "MESH"))
+
+
+def export_loose(name, parts):
+    """Things that are no machine of their own, side by side in one file: a mesh for each, about its pivot."""
+    done = []
+    for p in parts:
+        alone = Machine(name)
+        alone.parts = {p.name: p}
+        root = alone.build()
+        o = alone.objects[p.name]
+        o.parent = None
+        o.location = (0, 0, 0)
+        bpy.data.objects.remove(root)
+        done.append(o)
+    alone._write(done, "")

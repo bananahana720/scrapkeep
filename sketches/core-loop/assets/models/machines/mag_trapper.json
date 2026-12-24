@@ -213,6 +213,8 @@
  },
  "load": "MagTopDisc",
  "sprung": "",
+ "sway": 1.0,
+ "spent": 0.6,
  "breaks": [
   {
    "name": "Part_Frame",
@@ -297,5 +299,11 @@
    -0.8762,
    -0.4819
   ]
- }
+ },
+ "crest": [
+  "MagTrapperBody",
+  0.0,
+  2.66,
+  0.92
+ ]
 }

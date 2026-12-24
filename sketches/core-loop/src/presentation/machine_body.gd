@@ -8,6 +8,8 @@ const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 const DIR := "res://assets/models/machines/"
+# The iron that carries an elite's crest, a mesh for each kind that needs some.
+const BRACKETS := DIR + "crest_brackets.glb"
 const BUILT := ["chaser", "lobber", "boom_tender", "plated_brute", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "burrower", "lamp_swarm", "prop_crew",
 	"line_cutter", "anchor_crew", "kite_drone", "ballast_heavy", "gap_net"]
 const REST := "rest"
@@ -148,6 +150,7 @@ var _yaw := 0.0
 # The ground's normal as it stands on it now, and what of the enemy touches the ground.
 var _up := Vector3.UP
 var _hull: Shape3D
+var _crest: Node3D
 # Seconds since a blow pinned what is drawn to `_struck_at`, or -1.
 var _held_age := -1.0
 var _hold := 0.0
@@ -237,6 +240,10 @@ static func stock(kind_name: String) -> Dictionary:
 	if not table.poses.has("hang"):
 		row.poses["hang"] = _flailing(row, 1.0)
 		row.poses["hang" + LEFT] = _flailing(row, -1.0)
+	var irons := (load(BRACKETS) as PackedScene).instantiate()
+	var iron := irons.find_child(kind_name, true, false) as MeshInstance3D
+	row["bracket"] = iron.mesh if iron != null else null
+	irons.free()
 	row["mouth"] = _spot_in(row, bones, "release" if row.poses.has("release") else REST, "Muzzle")
 	built_scene.free()
 	var parts_file := parts_scene(kind_name)
@@ -304,17 +311,53 @@ func crowd_mesh(pivot: Node3D) -> ArrayMesh:
 func _add_sockets() -> void:
 	for socket_name in _row.table.get("sockets", {}):
 		var spot: Array = _row.table.sockets[socket_name]
-		var holder := BoneAttachment3D.new()
-		holder.name = "On" + socket_name
-		skeleton.add_child(holder)
-		holder.bone_name = spot[0]
-		var socket := Node3D.new()
-		socket.name = socket_name
-		holder.add_child(socket)
-		var turn: Quaternion = _row.own[skeleton.find_bone(spot[0])].inverse()
 		var aim := Vector3(spot[4], spot[5], spot[6])
 		var side := Vector3.UP if absf(aim.y) < 0.95 else Vector3.RIGHT
-		socket.transform = Transform3D(Basis(turn) * Basis.looking_at(aim, side), turn * Vector3(spot[1], spot[2], spot[3]))
+		_place_on(socket_name, spot, Basis.looking_at(aim, side))
+
+
+# A place on a part, given as [part, right, up, back] from its pivot. It goes where the part goes.
+func _place_on(place_name: String, spot: Array, looks: Basis) -> Node3D:
+	var holder := BoneAttachment3D.new()
+	holder.name = "On" + place_name
+	skeleton.add_child(holder)
+	holder.bone_name = spot[0]
+	var place := Node3D.new()
+	place.name = place_name
+	holder.add_child(place)
+	var turn: Quaternion = _row.own[skeleton.find_bone(spot[0])].inverse()
+	place.transform = Transform3D(Basis(turn) * looks, turn * Vector3(spot[1], spot[2], spot[3]))
+	return place
+
+
+# Where an elite's crest stands, with +Z the way the machine faces, and the iron that holds it up there.
+# Null for a machine nobody gave a place for one.
+func crest_seat() -> Node3D:
+	if _crest == null and _row.table.has("crest"):
+		_crest = _place_on("Crest", _row.table.crest, Basis.IDENTITY)
+		if _row.bracket != null:
+			var iron := MeshInstance3D.new()
+			iron.name = "CrestBracket"
+			iron.mesh = _row.bracket
+			iron.transform = _crest.transform
+			_dress(iron)
+			_crest.add_sibling(iron)
+		_aim_crest()
+	return _crest
+
+
+# The crest turns on its iron: it looks where the machine attacks, also while the part under it swings round.
+func _aim_crest() -> void:
+	var bone: int = skeleton.find_bone(_row.table.crest[0])
+	var turned := Basis(skeleton.get_bone_global_pose(bone).basis.get_rotation_quaternion() * _row.own[bone].inverse())
+	var ahead := -turned.z
+	_crest.basis = Basis(_row.own[bone].inverse()) * Basis(Vector3.UP, PI - atan2(-ahead.x, -ahead.z))
+
+
+func drop_crest() -> void:
+	if _crest != null:
+		_crest.get_parent().queue_free()
+		_crest = null
 
 
 # Straight to rest, with nothing left over from an earlier life.
@@ -689,6 +732,8 @@ func _write() -> void:
 			rot *= Quaternion(Vector3.RIGHT, _wheels[i])
 		skeleton.set_bone_pose_position(i, _row.origins[i] + _row.into[i] * off)
 		skeleton.set_bone_pose_rotation(i, _row.into[i] * rot * _row.own[i])
+	if _crest != null:
+		_aim_crest()
 
 
 # Draws one part by itself in this finish until it comes off. Loose, it wears the machine's paint again.

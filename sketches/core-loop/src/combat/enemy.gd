@@ -1119,7 +1119,8 @@ func apply_elite_cue(affix_id: String, tier := 1) -> void:
 		if kind != "plated_brute":
 			_elite_attack = _EliteAffixes.row(affix_id)
 			_elite_rest = 0.35
-		_elite_cue = _EliteAffixes.attach_affix_rig(_visual_parent(), affix_id, tier, radius / body_size, half_height / body_size, FlashGuard.on)
+		var seat: Node3D = machine.crest_seat() if is_instance_valid(machine) else null
+		_elite_cue = _EliteAffixes.attach_affix_rig(_visual_parent(), affix_id, tier, radius / body_size, half_height / body_size, FlashGuard.on, seat)
 		_lod_geo_cached = false
 	_refresh_priority()
 	# The director attaches the affix after spawn, sometimes to an already
@@ -1135,6 +1136,8 @@ func _clear_elite_cue() -> void:
 	if is_instance_valid(_elite_cue):
 		_elite_cue.queue_free()
 	_elite_cue = null
+	if is_instance_valid(machine):
+		machine.drop_crest()
 
 
 static func _oct_ring(center: Vector3, hx: float, hz: float, ch: float, basis: Basis) -> Array[Vector3]:

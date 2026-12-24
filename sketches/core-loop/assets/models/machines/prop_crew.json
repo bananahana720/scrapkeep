@@ -284,6 +284,8 @@
  "rolls": {},
  "load": "PropCanopy",
  "sprung": "",
+ "sway": 1.0,
+ "spent": 0.6,
  "breaks": [
   {
    "name": "Part_Jack",
@@ -386,5 +388,11 @@
    0.0,
    -1.0
   ]
- }
+ },
+ "crest": [
+  "PropShore",
+  0.0,
+  0.43,
+  -1.5
+ ]
 }

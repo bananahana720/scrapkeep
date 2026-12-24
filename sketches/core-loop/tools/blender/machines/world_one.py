@@ -85,6 +85,8 @@ def chaser():
     m.breaks = [["Part_Disc", "ChaserRam", 1.2], ["Part_Barrel", "ChaserBody", 1.0], ["Part_WheelL", "WheelFL", 0.3], ["Part_WheelR", "WheelRR", 0.3]]
     m.rolling, m.tools = ["Part_Disc", "Part_WheelL", "Part_WheelR"], ["Part_Disc"]
     # It carries the disc nose down, so that lamp and wheels show over it. Squaring the disc up is the sign.
+    # Two stanchions from the barrel's end ring: the vane of the lamp swings between them.
+    m.crest("ChaserBody", (0, -1.20, 2.95), [[(s * 0.34, -1.11, 1.50), (s * 0.26, -1.18, 2.0), (s * 0.20, -1.20, 2.90)] for s in (-1, 1)])
     m.pose("rest", ChaserRam=((0, -0.10, -0.10), (0, 0, 0)), ChaserDisc=((0, 0, 0), (-20, 0, 0)))
     m.pose("notice", ChaserBody=((0, -0.05, 0.04), (8, 0, 0)), ChaserDisc=((0, 0, 0), (-8, 0, 0)))
     m.pose("windup", ChaserBody=((0, -0.34, 0.02), (17, 0, 0)), ChaserRam=((0, -0.34, 0), (0, 0, 0)), ChaserDisc=((0, 0, 0), (0, 70, 0)))
@@ -202,6 +204,7 @@ def lobber():
     b.grease((-0.55, 0.12, 1.75), 0.5)
     m.breaks = [["Part_Bucket", "LobberBucket", 0.8], ["Part_Arms", "LobberArm", 0.7], ["Part_House", "LobberBody", 1.4], ["Part_Cart", "LobberChassis", 1.0], ["Part_WheelL", "WheelFL", 0.3], ["Part_WheelR", "WheelRR", 0.3]]
     m.rolling, m.tools = ["Part_WheelL", "Part_WheelR"], ["Part_Arms"]
+    m.crest("LobberBody", (0, -1.15, 2.55), [w for s in (-1, 1) for w in ([(s * 0.30, -0.86, 2.34), (s * 0.20, -1.00, 2.50)], [(s * 0.30, -0.97, 1.72), (s * 0.20, -1.34, 2.48)])])
     m.pose("rest", LobberArm=((0, 0, 0), (-28, 0, 0)), LobberBucket=((0, 0, 0), (14, 0, 0)))
     m.pose("notice", LobberArm=((0, 0, 0), (-6, 0, 0)), LobberBody=((0, 0, 0.03), (3, 0, 0)))
     m.pose("windup", LobberArm=((0, 0, 0), (88, 0, 0)), LobberBucket=((0, 0, 0), (-52, 0, 0)), LobberChassis=((0, 0, 0.05), (9, 0, 0)))
@@ -267,6 +270,7 @@ def mag_trapper():
     m.breaks = [["Part_Frame", "MagTrapperBody", 1.0], ["Part_Jib", "MagStack", 0.8], ["Part_WheelL", "WheelL", 0.4], ["Part_WheelR", "WheelR", 0.4]]
     m.look.append(["load", "MagTopDisc", 0.3])
     m.rolling, m.tools = ["Part_WheelL", "Part_WheelR"], ["Part_Jib"]
+    m.crest("MagTrapperBody", (0, -0.52, 3.16), [[(s * 0.33, -0.34, 3.00), (s * 0.20, -0.36, 3.11)] for s in (-1, 1)] + [[(0, -0.70, 2.99), (0, -0.70, 3.12)]])
     m.pose("rest")
     m.pose("notice", MagTrapperBody=((0, 0, 0), (4, 0, 0)), MagStack=((0, 0, 0.10), (8, 0, 0)))
     m.pose("windup", MagTrapperBody=((0, -0.15, 0), (13, 0, 0)), MagStack=((0, -0.05, 0.42), (-13, 0, 0)), MagTopDisc=((0, 0, 0.45), (0, 0, 60)))
@@ -361,6 +365,8 @@ def boom_tender():
     # Down in the lane: the first length slopes from the bow to the ground, the other floats lie on it.
     slope = math.degrees(math.asin((hz - 0.45) / (TENDER_JOINTS[0] - hy)))
     lying = {"Link2": ((0, 0, 0), (slope, 0, 0))}
+    # Over the reel, on the cheeks that carry it.
+    m.crest("TenderHull", (0, -0.60, 2.36), [[(s * 0.53, -0.56, 1.84), (s * 0.56, -0.57, 2.22), (s * 0.20, -0.60, 2.30)] for s in (-1, 1)])
     m.pose("rest", Boom=((0, 0, 0), (36, 0, 0)))
     m.pose("notice", Boom=((0, 0, 0), (46, 0, 0)), TenderHull=((0, 0, 0.02), (2, 0, 0)))
     m.pose("windup", TenderHull=((0, -0.06, 0.02), (6, 0, 0)), Boom=((0, 0, 0), (80, 0, 0)), TenderReel=((0, 0, 0), (-150, 0, 0)))
@@ -559,6 +565,7 @@ def hooker():
                 ["Part_Hook", "HookerHarpoon", 0.8], ["Part_Jib", "HookerDavit", 0.6]]
     m.rolling, m.tools = ["Part_Drum"], ["Part_Hook"]
     # Rest: davit swung off to the right, hook hanging vertical facing forward so drum and lamp show.
+    m.crest("HookerBody", (0, -1.56, 1.39), [[(s * 0.30, -1.48, 0.85), (s * 0.20, -1.76, 1.32)] for s in (-1, 1)])
     m.pose("rest", HookerDavit=((0, 0, 0), (-6, 0, -46)), HookerHarpoon=((0, 0, 0), (6, 0, 46)))
     m.pose("notice", HookerBody=((0, 0, 0.02), (3, 0, 0)),
            HookerDavit=((0, 0, 0), (6, 0, -24)), HookerHarpoon=((0, 0, 0), (-6, 0, 24)))
@@ -654,6 +661,8 @@ def ramp_flipper():
         b.beam((s * 0.88, -0.72, 0.38), (s * 0.88, -1.15, 0.46), 0.14, 0.14, "cast", ch=0.0)
     m.breaks = [["Part_Flap", "RampPlate", 1.4], ["Part_Cart", "RampBody", 1.0], ["Part_WheelL", "WheelFL", 0.3], ["Part_WheelR", "WheelRR", 0.3]]
     m.rolling, m.tools = ["Part_WheelL", "Part_WheelR"], ["Part_Flap"]
+    # Clear of the lamp on both sides, and out of the way of the plate.
+    m.crest("RampBody", (0, 2.30, 2.00), [[(s * 0.50, 0.97, 0.42), (s * 0.44, 1.90, 0.95), (s * 0.20, 2.28, 1.94)] for s in (-1, 1)])
     m.pose("rest")
     m.pose("notice", RampBody=((0, 0, 0.03), (2, 0, 0)), RampPlate=((0, 0, 0), (5, 0, 0)))
     m.pose("windup", RampBody=((0, -0.08, -0.04), (-4, 0, 0)), RampPlate=((0, 0, 0), (-16, 0, 0)), RampRams=((0, 0.0, -0.05), (-8, 0, 0)))
@@ -759,6 +768,7 @@ def plated_brute():
     m.rolling, m.tools = [], ["Part_Frame", "Part_LogA", "Part_LogB", "Part_LogC"]
     def stand(name, body, turn, left, right, brow=0):
         m.pose(name, BruteBody=(body, turn), SlamPadLeft=((0, 0, left), (0, 0, 0)), SlamPadRight=((0, 0, right), (0, 0, 0)), BrutePlate3=((0, 0, 0), (brow, 0, 0)))
+    m.crest("BruteBody", (0, -0.389, 4.25))
     m.pose("rest")
     stand("notice", (0, 0, 0), (3, 0, 0), 0.35, 0, 5)
     # Slam: both weights drawn, both rods stand over it.
@@ -833,6 +843,7 @@ def foreman():
     m.socket("SteamValve", (0.62, 0, 5.78), "ForemanHorn")
     m.breaks = [["Part_Case", "ForemanBody", 1.3], ["Part_Clock", "ForemanClock", 1.0], ["Part_Whistle", "ForemanHorn", 0.6], ["Part_WheelL", "WheelFL", 0.3], ["Part_WheelR", "WheelRR", 0.3]]
     m.rolling, m.tools = ["Part_Clock", "Part_WheelL", "Part_WheelR"], ["Part_Whistle"]
+    m.crest("ForemanBody", (1.60, 0, 2.00), [w for s in (-1, 1) for w in ([(0.60, s * 0.20, 1.95), (1.70, s * 0.20, 1.94)], [(0.60, s * 0.20, 1.25), (1.55, s * 0.20, 1.92)])])
     m.pose("rest")
     m.pose("notice", ForemanClock=((0, 0, 0.08), (0, 0, 12)), ForemanHand=((0, 0, 0), (0, 30, 0)))
     m.pose("windup", ForemanBody=((0, 0, -0.06), (7, 0, 0)), ForemanClock=((0, 0, -0.16), (10, 0, 0)), ForemanHand=((0, 0, 0), (0, 175, 0)), ForemanHorn=((0, 0, -0.14), (0, 0, 0)))
@@ -895,6 +906,7 @@ def dispatcher():
     m.socket("Beacon", (0, 0.52, 2.48), "DispatcherBody")
     m.breaks = [["Part_Cabin", "DispatcherBody", 1.6], ["Part_Neck", "DispatcherNeck", 1.0], ["Part_Signal", "DispatcherRadar", 0.4]]
     m.rolling, m.tools = [], ["Part_Neck"]
+    m.crest("DispatcherBody", (-1.00, -1.00, 2.00), [[(x, y, z), (-1.00 + (x + 1.00) * 0.9, y, 1.94)] for x, y, z in ((-1.22, -1.20, 1.45), (-0.78, -1.20, 1.45), (-1.22, -0.80, 1.54), (-0.78, -0.80, 1.66))])
     m.pose("rest")
     m.pose("notice", DispatcherNeck=((0, 0, 0), (0, 0, 14)), DispatcherRadar=((0, 0, 0), (0, -40, 0)))
     m.pose("windup", DispatcherNeck=((0, 0, 0.1), (17, 0, 0)), DispatcherMouth=((0, 0, 0), (34, 0, 0)), DispatcherRadar=((0, 0, 0), (0, -48, 0)))

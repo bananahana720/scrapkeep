@@ -382,6 +382,8 @@
  },
  "load": "",
  "sprung": "",
+ "sway": 1.0,
+ "spent": 0.6,
  "breaks": [
   {
    "name": "Part_Tank",
@@ -493,5 +495,11 @@
    0.0,
    -1.0
   ]
- }
+ },
+ "crest": [
+  "DrillBody",
+  0.0,
+  1.29,
+  1.1
+ ]
 }

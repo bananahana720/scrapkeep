@@ -222,6 +222,8 @@
  },
  "load": "",
  "sprung": "",
+ "sway": 1.0,
+ "spent": 0.6,
  "breaks": [
   {
    "name": "Part_Case",
@@ -342,5 +344,11 @@
    0.0,
    -1.0
   ]
- }
+ },
+ "crest": [
+  "ForemanBody",
+  1.6,
+  1.5,
+  -0.0
+ ]
 }

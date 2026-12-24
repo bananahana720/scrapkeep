@@ -266,6 +266,8 @@
  "rolls": {},
  "load": "",
  "sprung": "",
+ "sway": 1.0,
+ "spent": 0.6,
  "breaks": [
   {
    "name": "Part_Collar",
@@ -356,5 +358,11 @@
    0.0,
    -1.0
   ]
- }
+ },
+ "crest": [
+  "BurrowMarker",
+  -0.55,
+  0.34,
+  -1.78
+ ]
 }

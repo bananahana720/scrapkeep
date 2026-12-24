@@ -120,6 +120,7 @@ def line_cutter():
     m.breaks = [["Part_Cart", "CutterCart", 1.1], ["Part_Drum", "CutterDrum", 0.8], ["Part_WheelL", "WheelL", 0.35], ["Part_WheelR", "WheelR", 0.35]]
     m.rolling, m.tools = ["Part_Drum", "Part_WheelL", "Part_WheelR"], ["Part_Drum"]
     # It carries its wheel tipped forward, so the painted face is seen from the ball.
+    m.crest("CutterCart", (0, -1.70, 1.00), [w for s in (-1, 1) for w in ([(s * 0.30, -1.15, 1.06), (s * 0.20, -1.48, 0.94)], [(s * 0.30, -1.28, 0.58), (s * 0.20, -1.88, 0.94)])])
     m.pose("rest", CutterHead=((0, 0, 0), (-26, 0, 0)))
     m.pose("notice", CutterHead=((0, 0, 0), (12, 0, 0)), CutterCart=((0, 0, 0), (3, 0, 0)))
     m.pose("windup", CutterCart=((0, -0.10, 0), (7, 0, 0)), CutterHead=((0, 0, 0), (66, 0, 0)), CutterDisc=((0, 0, 0), (0, 0, 170)), CutterDrum=((0, 0, 0), (0, 0, 170)))
@@ -254,6 +255,7 @@ def anchor_crew():
                 "AnchorCordR": ((0, 0, 0), (0, 0, cord)), "AnchorCordL": ((0, 0, 0), (0, 0, -cord)), **more}
 
     # Off duty it looks past you. Winding up it swings round, and the claw points at you.
+    m.crest("AnchorDeck", (0, -1.95, 1.25), [w for s in (-1, 1) for w in ([(s * 0.20, -1.40, 1.24), (s * 0.20, -1.74, 1.19)], [(s * 0.20, -1.54, 0.70), (s * 0.20, -2.14, 1.19)])])
     m.pose("rest", **drawn(y0, AnchorStock=((0, 0, 0), (-9, 0, 52))))
     m.pose("notice", **drawn(y0 - 0.15, AnchorStock=((0, 0, 0), (-2, 0, 24)), AnchorIron=((0, -0.15, 0), (0, 0, 0))))
     m.pose("windup", **drawn(y0 - 0.86, AnchorDeck=((0, -0.06, 0.05), (2.5, 0, 0)), AnchorStock=((0, 0, 0), (7, 0, 0)), AnchorIron=((0, -0.86, 0), (0, 0, 0)), AnchorDrum=((0, 0, 0), (0, 0, 150))))
@@ -349,6 +351,7 @@ def kite_drone():
         left = right if left is None else left
         return {"KiteBob": ((0, 0, 0.30), (0, 0, 0)), "KiteWingR": ((0, 0, 0), (0, -right, -sweep)), "KiteWingL": ((0, 0, 0), (0, left, sweep)), **more}
 
+    m.crest("KiteFrame", (0, -1.20, 2.72), [[(0, -1.08, 2.34), (0, -1.10, 2.66)]] + [[(s * 0.40, -0.50, 2.78), (s * 0.20, -0.98, 2.66)] for s in (-1, 1)])
     m.pose("rest", **sails(0))
     m.pose("notice", **sails(16, KiteFrame=((0, 0, 0.05), (-8, 0, 0))))
     m.pose("windup", **sails(48, KiteFrame=((0, 0, 0.30), (0, 0, 0)), KiteBob=((0, 0, -0.62), (0, 0, 0)), KiteTail=((0, 0, 0), (-40, 0, 0))))
@@ -436,6 +439,8 @@ def ballast_heavy():
     m.tools = ["Part_Stone"]
     m.breaks = [["Part_Stone", "BallastStone", 2.0], ["Part_Legs", "BallastSled", 1.2], ["Part_Drum", "BallastDrum", 0.7]]
     m.rolling = ["Part_Drum"]
+    # A trestle on the cheeks of the winch, tied to the legs: behind the head, where the stone's rope never comes.
+    m.crest("BallastSled", (0, -1.20, 3.30), [w for s in (-1, 1) for w in ([(s * 0.86, -1.10, 1.20), (s * 0.20, -1.36, 3.24)], [(s * 0.57, -0.28, 2.90), (s * 0.20, -0.98, 3.24)])])
     m.pose("rest")
     m.pose("notice", BallastStone=((0, 0, 0.24), (0, 0, 5)), BallastDrum=((0, 0, 0), (40, 0, 0)))
     m.pose("windup", BallastSled=((0, -0.05, 0.03), (4, 0, 0)), BallastStone=((0, 0, HOIST), (-4, 0, 0)), BallastDrum=((0, 0, 0), (170, 0, 0)))
@@ -562,6 +567,7 @@ def gap_net():
         return {**folds, "NetYard": ((0, 0, YARD_LOW + up - YARD_HIGH), (0, yard, 0)), "NetArmR": ((0, 0, 0), (0, -arms, 0)), "NetArmL": ((0, 0, 0), (0, arms if left is None else left, 0)), **more}
 
     high = YARD_HIGH - YARD_LOW
+    m.crest("NetBed", (0, 1.10, 2.55), [[(s * 0.08, -0.16, 2.50), (s * 0.20, 1.34, 2.49)] for s in (-1, 1)] + [[(0, -0.16, 1.80), (0, 1.00, 2.49)]])
     m.pose("rest", **hoisted(0.0, 0))
     m.pose("notice", **hoisted(0.25, 14, NetRoll=((0, 0, 0), (30, 0, 0))))
     m.pose("windup", **hoisted(high, 99, NetRoll=((0, 0, 0), (170, 0, 0))))
@@ -571,6 +577,26 @@ def gap_net():
     m.pose("off", **hoisted(-0.30, 0))
     m.pose("stumble", **hoisted(0.0, 34, 6, -14, NetBed=((0, 0, 0.05), (5, 8, 0))))
     m.pose("hang", **hoisted(0.15, 40, 12, -16, NetBed=((0, 0, 0), (0, 10, 0))))
+    return m
+
+
+def ballast_stake():
+    """What the ballast crew ties itself to, eye towards the crew, and 0.6 m of the rope between them: the game lays as many pieces as it takes."""
+    m = Machine("ballast_stake")
+    p = m.part("Stake")
+    foot, head = Vector((0, 0.09, -0.45)), Vector((0, -0.13, 0.94))
+    way = (head - foot).normalized()
+    p.beam(foot, head, 0.20, 0.20, "timber", ch=0.045, up=(0, 1, 0))
+    p.disc(head - way * 0.06, way, 0.145, 0.10, 12, "cast")
+    p.disc(head + way * 0.01, way, 0.125, 0.05, 12, "timber")
+    p.beam(foot.lerp(head, 0.74), foot.lerp(head, 0.88), 0.212, 0.212, "painted", "cream", ch=0.045, up=(0, 1, 0))
+    _lashing(p, foot.lerp(head, 0.62), way, 0.155, 0.20)
+    eye = Vector((0, 0.14, 0.50))
+    p.rod(eye - Vector((0, 0.16, 0)), eye, 0.03, 8, "steel")
+    p.tube([eye + Vector((0, 0.07 + 0.07 * math.cos(a), 0.07 * math.sin(a))) for a in [math.tau * i / 10 for i in range(11)]], 0.02, 6, "steel")
+    _rope_end(p, [(0.13, 0.05, 0.44), (0.20, 0.08, 0.26), (0.19, 0.14, 0.05)], 0.028)
+    r = m.part("GuyRope")
+    r.tube([(0, 0, 0), (0, 0, 0.6)], 0.045, 8, "rope")
     return m
 
 

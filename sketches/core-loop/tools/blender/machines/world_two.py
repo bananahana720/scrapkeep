@@ -160,6 +160,7 @@ def drill_crew():
     ]
     m.rolling, m.tools = ["Part_WheelL", "Part_WheelR"], ["Part_Drill"]
 
+    m.crest("DrillBody", (0, -1.20, 1.74), [w for s in (-1, 1) for w in ([(s * 0.22, -1.00, 1.64), (s * 0.20, -1.02, 1.69)], [(s * 0.22, -1.27, 1.36), (s * 0.20, -1.38, 1.68)])])
     m.pose("rest")
     m.pose("notice", DrillBody=((0, 0, 0.06), (5, 0, 0)), DrillBit=((0, 0.04, 0), (0, 22, 0)))
     # Windup: whole carriage rears back ~22 deg onto rear wheels (z +0.27 keeps rear tread on z=0),
@@ -267,6 +268,9 @@ def burrower():
         ["Part_TeethR", "BurrowTeethR", 0.5],
     ]
     m.rolling, m.tools = [], ["Part_Screw"]
+    # On the collar, which stays where it is while the screw turns, and in front of it, across from the lamp.
+    m.crest("BurrowMarker", (-0.55, 1.78, 0.50), [[(-0.77, 1.04, 0.40), (-0.75, 1.64, 0.44)], [(-0.33, 1.20, 0.40), (-0.35, 1.64, 0.44)],
+        [(-0.77, 1.15, 0.12), (-0.75, 1.97, 0.44)], [(-0.33, 1.34, 0.12), (-0.35, 1.97, 0.44)]])
     m.pose("rest")
     m.pose("notice", BurrowHull=((0, 0, 0.20), (0, 0, 32)))
     m.pose("windup",
@@ -344,6 +348,7 @@ def lamp_swarm():
         ["Part_Lamp2", "LampArm2", 0.6],
     ]
     m.rolling, m.tools = [], ["Part_Lamp0", "Part_Lamp1", "Part_Lamp2"]
+    m.crest("LampStand", (0, -0.30, 3.86), [[(0, -0.08, 3.50), (0, -0.20, 3.80)], [(0, -0.12, 3.12), (0, -0.40, 3.45), (0, -0.46, 3.80)]])
     m.pose("rest")
     m.pose("notice", LampStand=((0, 0, 0.08), (0, 0, 24)))
     # Windup: all three arms swing straight UP high overhead like raised flare lanterns (zero air gap!)
@@ -455,6 +460,8 @@ def prop_crew():
         ["Part_SkidR", "PropSkidR", 0.45],
     ]
     m.rolling, m.tools = [], ["Part_Jack"]
+    # Under the eaves on the jack itself: what it carries on its head is thrown.
+    m.crest("PropShore", (0, 1.50, 0.95), [w for s in (-1, 1) for w in ([(s * 0.18, 0.30, 0.90), (s * 0.20, 1.70, 0.89)], [(s * 0.18, 0.28, 1.45), (s * 0.24, 1.24, 0.92)])])
     m.pose("rest")
     m.pose("notice", PropShore=((0, 0, 0.10), (4, 0, 0)))
     # Windup: jacks UP (+0.44 m) showing bright steel screw threads inside the base (zero poke at rest, zero gap at windup!)

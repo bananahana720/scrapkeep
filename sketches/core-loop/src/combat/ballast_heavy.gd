@@ -3,6 +3,9 @@ extends "res://src/combat/creature_counter.gd"
 const IslandEdge := preload("res://src/combat/island_edge.gd")
 const RosterHighdraft := preload("res://src/combat/roster_highdraft.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const WornPaint := preload("res://src/core/worn_paint.gd")
+# The stake, its eye towards the crew, and the rope to it.
+const TACKLE := preload("res://assets/models/machines/ballast_stake.glb")
 
 const HP := 900.0
 const WALK := 3.0
@@ -24,9 +27,10 @@ const SLAM_SHOVE := 16.0
 const SLAM_LIFT := 5.0
 const STAKE_BACK := 4.0
 const STAKE_REACH := 2.2
-# The rope from its tail to the stake.
-const GUY_THICK := 0.05
-const GUY_COLOUR := Color("4a3b2e")
+# Where the rope is made fast on the stake, how long one built piece of it is, and how far it hangs for each metre between.
+const STAKE_EYE := Vector3(0.0, 0.5, -0.24)
+const GUY_PIECE := 0.6
+const GUY_SAG := 0.05
 const SLAB_SIZE := Vector3(2.2, 0.5, 1.2)
 const BRAKE_DROP := 0.3
 const PRIMARY_WARN := 1.1
@@ -64,7 +68,7 @@ var _pose_clock := 0.0
 var _counter_tug := false
 var _tug_dir := Vector3.FORWARD
 var _tug_stake_temp := false
-var _guy: MeshInstance3D
+var _guy: MultiMeshInstance3D
 static var _shared: Array = []
 
 
@@ -91,16 +95,12 @@ func _build_tool() -> void:
 		_crew.free()
 		_crew = null
 		machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height, PI)
-		_guy = MeshInstance3D.new()
+		_guy = MultiMeshInstance3D.new()
 		_guy.name = "GuyRope"
-		var rope := CylinderMesh.new()
-		rope.top_radius = GUY_THICK
-		rope.bottom_radius = GUY_THICK
-		rope.height = 1.0
-		rope.radial_segments = 6
-		rope.rings = 0
-		rope.material = Palette.solid(GUY_COLOUR, 0.0, false)
-		_guy.mesh = rope
+		_guy.multimesh = MultiMesh.new()
+		_guy.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		_guy.multimesh.mesh = _tackle("GuyRope")
+		_guy.material_override = WornPaint.material()
 		_guy.top_level = true
 		_guy.visible = false
 		add_child(_guy)
@@ -315,10 +315,21 @@ func _draw_guy() -> void:
 	if not _guy.visible:
 		return
 	var from: Vector3 = machine.socket("Guy").global_position
-	var to := stake.global_position + Vector3.UP * 1.3
-	var length := maxf(from.distance_to(to), 0.01)
-	var way := (to - from) / length if length > 0.01 else Vector3.BACK
-	_guy.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, way)).scaled_local(Vector3(1.0, length, 1.0)), (from + to) * 0.5)
+	var to := stake.to_global(STAKE_EYE)
+	var length := from.distance_to(to)
+	var pieces := maxi(1, roundi(length / GUY_PIECE))
+	# The pull takes the bow out of it.
+	var sag := 0.0 if tug_active else GUY_SAG * length
+	_guy.global_transform = Transform3D(Basis.IDENTITY, from)
+	if _guy.multimesh.instance_count != pieces:
+		_guy.multimesh.instance_count = pieces
+	var at := Vector3.ZERO
+	for i in pieces:
+		var u := float(i + 1) / pieces
+		var next := (to - from) * u + Vector3.DOWN * sag * 4.0 * u * (1.0 - u)
+		var piece := next - at
+		_guy.multimesh.set_instance_transform(i, Transform3D(Basis(Quaternion(Vector3.UP, piece.normalized())).scaled_local(Vector3(1.0, piece.length() / GUY_PIECE, 1.0)), at))
+		at = next
 
 
 func _pose() -> void:
@@ -378,9 +389,19 @@ func _spawn_stake_node() -> void:
 	stake.name = "BallastStake"
 	world_root.add_child(stake)
 	stake.global_position = Vector3(back.x, terrain.height(back.x, back.z) if terrain != null else back.y, back.z)
-	var stake_mi := _cylinder(0.14, 1.5, Palette.BRASS, Vector3(0.0, 0.75, 0.0), 0.9, stake)
-	if stake_mi != null and stake_mi.material_override is StandardMaterial3D:
-		Palette.surface_grain(stake_mi.material_override as StandardMaterial3D)
+	stake.global_basis = Basis.looking_at(Vector3(back_dir.x, 0.0, back_dir.z))
+	var post := MeshInstance3D.new()
+	post.name = "Stake"
+	post.mesh = _tackle("Stake")
+	post.material_override = WornPaint.material()
+	stake.add_child(post)
+
+
+static func _tackle(part: String) -> Mesh:
+	var built := TACKLE.instantiate()
+	var mesh := (built.find_child(part, true, false) as MeshInstance3D).mesh
+	built.free()
+	return mesh
 
 
 func _watch_stake() -> void:

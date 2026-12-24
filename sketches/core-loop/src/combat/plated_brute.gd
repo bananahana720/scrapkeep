@@ -194,15 +194,6 @@ func windup_name() -> String:
 	return "charge" if _charging else "hurl" if _hurl else "windup"
 
 
-func apply_elite_cue(affix_id: String, tier := 1) -> void:
-	super(affix_id, tier)
-	if _elite_cue != null and machine != null:
-		var crown := _elite_cue.get_node_or_null("AffixCrown") as Node3D
-		if crown != null:
-			# Seat the crest on top of the gantry drum (y_glb ~3.05 m) instead of half_height (2.20 m).
-			crown.position.y = 1.96
-
-
 func _build_tool() -> void:
 	_crew.free()
 	if EnemyClips.has_machine(kind):

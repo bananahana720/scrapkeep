@@ -1,6 +1,30 @@
 {
  "assets": [
   {
+   "id": "machine_crest_brackets.glb",
+   "path": "res://assets/models/machines/crest_brackets.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the iron under an elite crest, a mesh for each kind"
+   }
+  },
+  {
+   "id": "machine_ballast_stake.glb",
+   "path": "res://assets/models/machines/ballast_stake.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/combat/ballast_heavy.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the ballast crew's stake and the rope to it"
+   }
+  },
+  {
    "id": "machine_chaser.glb",
    "path": "res://assets/models/machines/chaser.glb",
    "class": "enemy",
