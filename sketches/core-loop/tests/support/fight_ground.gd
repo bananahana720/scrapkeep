@@ -32,6 +32,9 @@ const HOLLOW_M := 12.0
 # and still be shut in. Beyond FAR no roof counts any more.
 const AWAY := 10.0
 const FAR := 40.0
+# The open is wider than the gap at the edge of a plate: the sky has to stand over the ball and three of four points this
+# far beside it.
+const OPEN_M := 3.0
 
 var tree: SceneTree
 var space: PhysicsDirectSpaceState3D
@@ -83,7 +86,14 @@ func has_room(at: Vector3, r := R - SLACK) -> bool:
 
 
 func got_away(gone: float, enough: float, now_at: Vector3) -> bool:
-	return gone >= FAR or gone >= enough and not covered(now_at)
+	return gone >= FAR or gone >= enough and in_the_open(now_at)
+
+
+func in_the_open(at: Vector3) -> bool:
+	if covered(at):
+		return false
+	var beside := [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]
+	return beside.filter(func(way): return not covered(at + way * OPEN_M)).size() >= 3
 
 
 # Whether something solid hangs over a ball there.

@@ -538,8 +538,9 @@ func _player_leaves(at: Vector3, goal := Callable()) -> Dictionary:
 					sunk.append("stick %d %s at %s" % [k, keys, here])
 					break
 				# Over the ground only: a high hop between four walls is not a way out.
-				best = maxf(best, Vector2(here.x - at.x, here.z - at.z).length())
-				out = goal.call(here) if goal.is_valid() else ground.got_away(best, HELD_M * 2.0, here)
+				var gone := Vector2(here.x - at.x, here.z - at.z).length()
+				best = maxf(best, gone)
+				out = goal.call(here) if goal.is_valid() else ground.got_away(gone, HELD_M * 2.0, here)
 				if out:
 					break
 			source.hold = {}
