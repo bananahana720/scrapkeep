@@ -56,6 +56,21 @@ func _run() -> void:
 	t.eq("two made at once under one name both wait", LayeredTextures.waiting_bytes(), 2 * LayeredTextures.bytes_of(_stack(4)))
 
 	_reset()
+	var second := _stack(4)
+	LayeredTextures.keep("twice", _stack(4))
+	LayeredTextures.keep("twice", second)
+	LayeredTextures.step(0, 0)
+	LayeredTextures.step(HOLD, FRAMES)
+	t.eq("the first of that name has gone, the one in use has not", LayeredTextures.waiting_bytes(), 0)
+	LayeredTextures.keep("twice", second)
+	LayeredTextures.keep("twice", second)
+	var gone: WeakRef = weakref(second)
+	second = null
+	LayeredTextures.step(HOLD + 1, FRAMES + 1)
+	LayeredTextures.step(HOLD * 3, FRAMES * 3)
+	t.check("handed in three times it still goes", gone.get_ref() == null)
+
+	_reset()
 	t.eq("a texture's size is what the card holds", LayeredTextures.bytes_of(_stack(4)), 4 * 4 * 2 * 4)
 	var side := 2048
 	var one := LayeredTextures.bytes_of(_stack(side))
@@ -105,6 +120,15 @@ func _shared_by_content(t: T) -> void:
 	var first := _far(0)
 	t.check("the far land made of the same pictures is one texture", _far(0) == first)
 	t.check("one changed pixel makes another", _far(1) != first)
+	var picture := Image.create(8, 4, false, Image.FORMAT_L8)
+	var names: Array[String] = [LayeredTextures.content_name("near", [picture]), LayeredTextures.content_name("own", [picture]), LayeredTextures.content_name("near", [picture, picture])]
+	picture = Image.create(4, 8, false, Image.FORMAT_L8)
+	names.append(LayeredTextures.content_name("near", [picture]))
+	picture.take_over_path("res://other_picture.webp")
+	names.append(LayeredTextures.content_name("near", [picture]))
+	names.sort()
+	for i in range(1, names.size()):
+		t.check("kind, count, shape and file are in the name", names[i] != names[i - 1])
 	var maps: Array[TextureLayered] = []
 	for mark: int in [0, 0, 1]:
 		_write_works(mark)

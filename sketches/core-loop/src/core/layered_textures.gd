@@ -63,13 +63,12 @@ static func watch() -> void:
 	tree.process_frame.connect(_step)
 
 
-# A name for whatever is made of these pictures: the same only for the same sizes, formats and pixels.
+# A name for whatever is made of these pictures: the same only for the same files, sizes, formats and pixels.
+# hash() reads 144 MB in a few hundredths of a second. A SHA-256 took longer than making the texture again.
 static func content_name(kind: String, pictures: Array) -> String:
-	var crypto := Crypto.new()
 	var name := kind
 	for picture: Image in pictures:
-		var shape := var_to_bytes([picture.get_width(), picture.get_height(), picture.get_format(), picture.has_mipmaps()])
-		name += ":" + crypto.hmac_digest(HashingContext.HASH_SHA256, shape, picture.get_data()).hex_encode()
+		name += ":%s %dx%d %d %s %d" % [picture.resource_path, picture.get_width(), picture.get_height(), picture.get_format(), picture.has_mipmaps(), hash(picture.get_data())]
 	return name
 
 
@@ -102,12 +101,20 @@ static func _put(name: String, thing: RefCounted, bytes: int) -> void:
 	fresh.thing = thing
 	fresh.bytes = bytes
 	_lock.lock()
-	# Two loads may have made the same one at once. The first keeps the name, the other waits beside it.
-	if _kept.has(name) and _kept[name].thing.get_instance_id() != thing.get_instance_id():
-		name = "%s#%d" % [name, thing.get_instance_id()]
-	if not _kept.has(name):
+	if not _has(thing):
+		# Two loads may have made the same one at once. The first keeps the name, the other waits beside it.
+		if _kept.has(name):
+			name = "%s#%d" % [name, thing.get_instance_id()]
 		_kept[name] = fresh
 	_lock.unlock()
+
+
+# Under any name: two entries for one thing would each count as its user, and it would never go.
+static func _has(thing: RefCounted) -> bool:
+	for each: Kept in _kept.values():
+		if each.thing.get_instance_id() == thing.get_instance_id():
+			return true
+	return false
 
 
 static func waiting_bytes() -> int:
