@@ -69,6 +69,19 @@ func names_at(at: Vector3, r := R + 0.15) -> Array:
 	return space.intersect_shape(_query, 4).map(func(hit): return String(hit["collider"].name))
 
 
+# The bodies a ball there would stand in, each with the node it hangs on, for many have no name of their own.
+func bodies_at(at: Vector3, r := R - SLACK) -> String:
+	_ball.radius = r
+	_query.transform = Transform3D(Basis.IDENTITY, at)
+	var names := {}
+	for hit in space.intersect_shape(_query, 8):
+		var body: Node = hit["collider"]
+		names["%s/%s" % [body.get_parent().name, body.name]] = true
+	var out := names.keys()
+	out.sort()
+	return ", ".join(out)
+
+
 # Where the ground is under a point, or INF when there is none within `depth`.
 func under(at: Vector3, depth := 40.0) -> Vector3:
 	_ray.from = at

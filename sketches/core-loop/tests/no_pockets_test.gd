@@ -21,6 +21,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const Ground := preload("res://tests/support/fight_ground.gd")
 const SafeGround := preload("res://src/world/safe_ground.gd")
+const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const BackPlaces := preload("res://src/world/back_places.gd")
 const Activities := preload("res://src/world/activities.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -40,11 +41,12 @@ const ROWS := [
 	{"id": "flume", "stage": 2, "at": Vector2(230, 480), "radius": 46.0, "above": 30.0, "below": 20.0,
 		"tells": ["pressure.warning", "pressure.spray"]},
 	{"id": "pit", "stage": 3, "at": Vector2(0, 255), "radius": 60.0, "above": 20.0, "below": 20.0, "tells": []},
-	{"id": "sinkhole", "stage": 4, "at": Vector2(0, 388), "radius": 46.0, "above": 20.0, "below": 20.0, "tells": []},
+	{"id": "sinkhole", "stage": 4, "at": Vector2(0, 388), "radius": 46.0, "above": 20.0, "below": 20.0, "tells": [],
+		"asked": [Vector2(-44.9, 367.4), Vector2(-36.6, 366.4)]},
 	{"id": "islands", "stage": 5, "at": Vector2(0, 530), "radius": 80.0, "above": 24.0, "below": 24.0, "tells": []},
 	{"id": "crown", "stage": 6, "at": Vector2(0, 470), "radius": 58.0, "above": 24.0, "below": 24.0, "tells": []},
 ]
-const PARTS := ["landing", "pockets", "silence", "rim"]
+const PARTS := ["landing", "pockets", "silence", "rim", "net"]
 const SHORT_PARTS := ["landing"]
 const DIRECTIONS := 36
 const FELL_AT := 1.6
@@ -58,6 +60,10 @@ const GREAT_EVERY_S := 0.5
 const HEIGHTS_M := 3.0
 # No ball rolls this far in one step.
 const CARRIED_M := 2.0
+const NET_STEP_M := 2.0
+# So many of a park's spots that keep every loose ball are tried with the player's own.
+const NET_TRIES := 16
+const NET_ROLLS := 40
 const RIM_WAYS := 12
 const RIM_S := 4.0
 # A ball set this far into a slope is pushed out of it by the first step. Deeper counts as inside.
@@ -273,6 +279,8 @@ func _look(row: Dictionary, phase: int, parts: Array, arrival: Vector3, when := 
 		await _pockets(row, where, middle)
 	if "silence" in parts:
 		await _silence(row, where, middle)
+	if "net" in parts and row.has("stage") and phase == 1:
+		await _net(row, where)
 	if "rim" in parts and row.has("rim"):
 		await _rim(row["rim"], where, middle)
 
@@ -503,6 +511,69 @@ func _player_leaves(at: Vector3) -> Dictionary:
 			if best > HELD_M * 2.0:
 				return {"out": true, "best": best, "by": "stick %d %s to %s%s" % [k, keys, last, carried]}
 	return {"out": false, "best": best, "by": ""}
+
+
+# --- what the net of a whole park can remember ---
+
+
+# Every spot of the park the net's rule takes, where a ball set back at the ground's height stands in something solid and
+# where a ball can roll: on top of that body, low enough for the rule, or under it. Computed, so no roll has to find it.
+# Then loose balls and the player's own say which of them keep a ball, and rolls over them what this build's net does.
+func _net(row: Dictionary, where: String) -> void:
+	var map = game.ctx.terrain.map()
+	var graph = Activities.shared_graph("res://assets/park/%s/graph.bin" % String(map.park["map"]))
+	var rect: Rect2 = map.play_rect
+	var good := {}
+	var spots := []
+	var asked := 0
+	for ix in ceili(rect.size.x / NET_STEP_M):
+		for iz in ceili(rect.size.y / NET_STEP_M):
+			var x := rect.position.x + ix * NET_STEP_M
+			var z := rect.position.y + iz * NET_STEP_M
+			var node: int = ParkGraph.lattice_index(x, z)
+			if not good.has(node):
+				good[node] = SafeGround.good(graph, rect, node)
+			if not good[node]:
+				continue
+			asked += 1
+			var at: Vector3 = game.ctx.terrain.drop_point(x, z)
+			if ground.fits(at, Ground.R - GRAZE_M):
+				continue
+			var how := _rolls_there(at, graph.py[node])
+			if how != "":
+				spots.append({"at": at, "how": how, "in": ground.bodies_at(at)})
+	t.check("%s: the net's rule takes ground here" % where, asked > 0, "%d spots asked, %d of them in something a ball rolls over or under" % [asked, spots.size()])
+	var out := await ground.can_leave(spots.map(func(spot): return spot["at"]))
+	var tried := 0
+	for i in spots.size():
+		var word := "%d of 8 pushed balls get away" % out[i]["ways"]
+		if out[i]["ways"] == 0 and tried < NET_TRIES:
+			tried += 1
+			var tries: Dictionary = await _player_leaves(spots[i]["at"])
+			word += ", the player %s" % ("gets out" if tries["out"] else "STAYS CAUGHT")
+		print("[net spot] %s | (%.1f, %.1f, %.1f) | rolls %s | in %s | %s" % [row["id"], spots[i]["at"].x, spots[i]["at"].y, spots[i]["at"].z, spots[i]["how"], spots[i]["in"], word])
+	spots.sort_custom(func(a, b): return hash(a["at"]) < hash(b["at"]))
+	var some := spots.slice(0, NET_ROLLS).map(func(spot): return spot["at"])
+	for named: Vector2 in row.get("asked", []):
+		some.append(game.ctx.terrain.drop_point(named.x, named.y))
+	var kept := (await _rolled_over(some)).filter(func(one): return not ground.fits(one["at"], Ground.R - GRAZE_M))
+	for one in kept:
+		_find("net", where, one["at"], "%s: in %s" % [one["by"], ground.bodies_at(one["at"])])
+	t.check("%s: the park's net sets no ball into something solid" % where, kept.is_empty(), "%d places rolled over, %d given back in something" % [some.size(), kept.size()])
+
+
+# "over" or "under" when a ball can lie above that spot within the net's reach of the graph's ground, or under what is there.
+func _rolls_there(at: Vector3, level: float) -> String:
+	var y := level + SafeGround.LEVEL_M + Ground.R
+	for storey in 4:
+		var top := ground.under(Vector3(at.x, y, at.z), 2.0 * SafeGround.LEVEL_M + 2.0 * Ground.R)
+		if not top.is_finite():
+			break
+		var ball := top + Vector3.UP * (Ground.R + 0.1)
+		if absf(ball.y - level) <= SafeGround.LEVEL_M and ground.fits(ball):
+			return "over it" if ball.y > at.y else "under it"
+		y = top.y - 0.05
+	return ""
 
 
 # --- at the rim ---
