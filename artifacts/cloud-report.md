@@ -83,4 +83,58 @@ HELD ring_tube_2 s -2 side +1 at 0 m/s, keys, ends (40.6, -98.8, 308.8)
 tube_skirt_test: FAIL (1 of 3 checks)
 ```
 
-Lines 2 to 4: not run yet.
+## Line 2 (must be red, water_tube.gd from 46f2228f): as expected, both red
+
+Run after line 1 had ended. The test started on the old file without errors. water_tube.gd is back to HEAD. Stuck balls, old file / HEAD: ring_tube_3 75 / 95 (more stuck on HEAD), ring_tube_1 117 / 95.
+
+### ring_tube_3 on the old file: exit 1
+```
+         [2] _run (res://tests/tube_skirt_test.gd:55)
+[ring_tube_3: nothing solid in the bore] [] -> PASS
+UNDER ring_tube_3: 510 balls, 258 with no room, 75 still under
+HELD ring_tube_3 s -9 side -1 at 0 m/s, hands, ends (-30.9, -99.0, 306.1)
+HELD ring_tube_3 s -9 side -1 at 0 m/s, keys, ends (-28.5, -99.0, 303.7)
+HELD ring_tube_3 s -9 side +1 at 0 m/s, hands, ends (-42.8, -99.0, 317.6)
+HELD ring_tube_3 s -9 side +1 at 0 m/s, keys, ends (-45.2, -99.0, 319.9)
+HELD ring_tube_3 s -7 side -1 at 0 m/s, hands, ends (-31.7, -99.0, 304.2)
+HELD ring_tube_3 s -7 side -1 at 0 m/s, keys, ends (-28.7, -99.0, 303.6)
+HELD ring_tube_3 s -7 side +1 at 0 m/s, hands, ends (-44.7, -99.0, 316.7)
+HELD ring_tube_3 s -7 side +1 at 0 m/s, keys, ends (-45.1, -99.0, 320.0)
+HELD ring_tube_3 s -3 side -1 at 0 m/s, hands, ends (-37.9, -99.0, 304.6)
+HELD ring_tube_3 s -3 side -1 at 5 m/s, hands, ends (-43.7, -99.0, 300.1)
+HELD ring_tube_3 s -3 side +1 at 0 m/s, hands, ends (-44.0, -99.0, 310.5)
+HELD ring_tube_3 s -1 side -1 at 0 m/s, hands, ends (-40.0, -99.0, 303.9)
+[ring_tube_3: balls were tried] 510 -> PASS
+[ring_tube_3: no ball stays under the tube] 75 of 510, ["s -9 side -1 at 0 m/s, hands, ends (-30.9, -99.0, 306.1)", "s -9 side -1 at 0 m/s, keys, ends (-28.5, -99.0, 303.7)", "s -9 side +1 at 0 m/s, hands, ends (-42.8, -99.0, 317.6)", "s -9 side +1 at 0 m/s, keys, ends (-45.2, -99.0, 319.9)"] -> FAIL
+PLACE (-45.0, 318.0): no room for a ball there
+PLACE (-43.0, 318.0): no room for a ball there
+PLACE (-43.0, 320.0): no room for a ball there
+PLACE (-41.0, 320.0): no room for a ball there
+PLACE (-46.0, 304.0): no room for a ball there
+PLACE (-37.0, 328.0): no room for a ball there
+tube_skirt_test: FAIL (1 of 3 checks)
+```
+
+### ring_tube_1 on the old file: exit 1
+```
+         [2] _run (res://tests/tube_skirt_test.gd:55)
+[ring_tube_1: nothing solid in the bore] [] -> PASS
+UNDER ring_tube_1: 712 balls, 0 with no room, 117 still under
+HELD ring_tube_1 s -3 side -1 at 0 m/s, hands, ends (-57.0, -99.0, 353.6)
+HELD ring_tube_1 s -3 side -1 at 5 m/s, hands, ends (-61.4, -99.0, 356.5)
+HELD ring_tube_1 s -3 side +1 at 0 m/s, hands, ends (-53.1, -99.0, 366.8)
+HELD ring_tube_1 s -3 side +1 at 5 m/s, hands, ends (-60.0, -99.0, 365.2)
+HELD ring_tube_1 s -1 side -1 at 0 m/s, hands, ends (-57.2, -99.0, 354.0)
+HELD ring_tube_1 s -1 side -1 at 5 m/s, hands, ends (-63.6, -99.0, 358.2)
+HELD ring_tube_1 s -1 side +1 at 0 m/s, hands, ends (-55.1, -99.0, 365.8)
+HELD ring_tube_1 s -1 side +1 at 5 m/s, hands, ends (-62.7, -99.0, 364.0)
+HELD ring_tube_1 s 1 side -1 at 0 m/s, hands, ends (-58.9, -99.0, 355.6)
+HELD ring_tube_1 s 1 side -1 at 5 m/s, hands, ends (-67.8, -99.0, 359.1)
+HELD ring_tube_1 s 1 side +1 at 0 m/s, hands, ends (-57.3, -99.0, 364.9)
+HELD ring_tube_1 s 1 side +1 at 5 m/s, hands, ends (-66.8, -99.0, 365.1)
+[ring_tube_1: balls were tried] 712 -> PASS
+[ring_tube_1: no ball stays under the tube] 117 of 712, ["s -3 side -1 at 0 m/s, hands, ends (-57.0, -99.0, 353.6)", "s -3 side -1 at 5 m/s, hands, ends (-61.4, -99.0, 356.5)", "s -3 side +1 at 0 m/s, hands, ends (-53.1, -99.0, 366.8)", "s -3 side +1 at 5 m/s, hands, ends (-60.0, -99.0, 365.2)"] -> FAIL
+tube_skirt_test: FAIL (1 of 3 checks)
+```
+
+Lines 3 and 4: not run yet. Full HELD lists: still to come.
