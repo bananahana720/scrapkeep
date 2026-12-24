@@ -30,6 +30,8 @@ var space: PhysicsDirectSpaceState3D
 var centre := Vector3.ZERO
 var radius := 0.0
 var spots: Array[Vector3] = []
+# How many columns of the last scan hold no spot, by what lies on top there.
+var bare := {}
 var _cells := {}
 var _query := PhysicsShapeQueryParameters3D.new()
 var _ball := SphereShape3D.new()
@@ -73,6 +75,7 @@ func under(at: Vector3, depth := 40.0) -> Vector3:
 
 func scan(from_y: float, to_y: float) -> void:
 	spots.clear()
+	bare.clear()
 	_cells.clear()
 	var n := ceili(radius / STEP)
 	for ix in range(-n, n + 1):
@@ -87,12 +90,15 @@ func _column(cell: Vector2i, from_y: float, to_y: float) -> void:
 	var z := centre.z + cell.y * STEP
 	var y := from_y
 	var here := []
+	var top := "nothing"
 	for storey in STOREYS:
 		_ray.from = Vector3(x, y, z)
 		_ray.to = Vector3(x, to_y, z)
 		var hit := space.intersect_ray(_ray)
 		if hit.is_empty():
 			break
+		if storey == 0:
+			top = String(hit["collider"].name)
 		var floor_at: Vector3 = hit["position"]
 		var up: float = (hit["normal"] as Vector3).y
 		y = floor_at.y - 0.05
@@ -105,7 +111,9 @@ func _column(cell: Vector2i, from_y: float, to_y: float) -> void:
 					here.append(spots.size())
 					spots.append(at)
 				break
-	if not here.is_empty():
+	if here.is_empty():
+		bare[top] = bare.get(top, 0) + 1
+	else:
 		_cells[cell] = here
 
 

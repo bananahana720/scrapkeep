@@ -3,7 +3,8 @@ extends SceneTree
 
 # No ball is ever caught in a fight, and no fight goes quiet around a ball.
 #   landing   Every place where the game itself sets the ball down is free, has ground under it, and a ball rolls 10 m
-#             away from it by pushing alone.
+#             away from it by pushing alone. A park keeps the place itself while the ball rolls: where such a place
+#             could lie inside something, the player's ball is rolled over it and the park is asked what it kept.
 #   pockets   The solid ground of every phase is searched for spots with a low ceiling, a narrow gap or no way back up.
 #             Loose balls are rolled into each at three speeds from eight sides; where one stays, the player's own ball
 #             is put there and tries every stick direction, boost and jump.
@@ -50,6 +51,8 @@ const SPEEDS := [5.0, 15.0, 30.0]
 const RUN_UP := 8.0
 const HELD_M := 3.0
 const PARK_LANDINGS := 160
+# A ball set this far into a slope is pushed out of it by the first step. Deeper counts as inside.
+const GRAZE_M := 0.25
 
 var t := T.new("no_pockets_test")
 var game
@@ -57,7 +60,7 @@ var player
 var source := Intent.Scripted.new()
 var ground: Ground
 var heard := ""
-var findings: Array[String] = []
+var findings := {}
 
 
 func _initialize() -> void:
@@ -99,8 +102,8 @@ func _run() -> void:
 		if row["id"] in ids:
 			await _row(row, parts, only)
 	print("FINDINGS %d" % findings.size())
-	for line in findings:
-		print("FINDING " + line)
+	for key in findings:
+		print("FINDING %s | in %s" % [findings[key]["line"], ", ".join(findings[key]["when"])])
 	game.free()
 	quit(t.verdict())
 
@@ -176,11 +179,26 @@ func _next_phase(row: Dictionary, phase: int) -> void:
 	else:
 		var w = game.flow.warden
 		if not w.receive_strike():
-			w.open_guard(4.0)
-			w.apply_posture_hit({"shatter": true, "take": 1, "dealt": w.max_hp / w.chunk_count()})
-			w.close_guard()
+			_take_piece(w)
 		player.reset_to(_floor_middle(row) + Vector3(14.0, 2.0, 0.0))
 	await _seconds(0.3)
+
+
+# One piece off the Warden, told to its own guard in the words that guard takes.
+func _take_piece(w) -> void:
+	var worth: float = w.max_hp / w.chunk_count()
+	var guard = w.posture_model()
+	if "contact" in guard:
+		guard.contact = true
+		w.apply_posture_hit({"shatter": true, "dealt": worth})
+	elif "gone" in w.mount_driver:
+		w.mount_driver.gone[w.mount_driver.hits] = true
+		w.mount_driver.hits += 1
+		w.apply_posture_hit({"knot": true, "dealt": worth})
+	else:
+		w.open_guard(4.0)
+		w.apply_posture_hit({"shatter": true, "take": 1, "dealt": worth})
+		w.close_guard()
 
 
 func _floor_middle(row: Dictionary) -> Vector3:
@@ -208,14 +226,18 @@ func _look(row: Dictionary, phase: int, parts: Array, arrival: Vector3, when := 
 
 
 func _find(kind: String, where: String, at: Vector3, more: String) -> void:
-	findings.append("%s | %s | (%.2f, %.2f, %.2f) | %s" % [kind, where, at.x, at.y, at.z, more])
+	var fight := where.get_slice(" ", 0)
+	var key := "%s %s %s" % [kind, fight, (at / 2.0).round()]
+	if not findings.has(key):
+		findings[key] = {"line": "%s | %s | (%.2f, %.2f, %.2f) | %s" % [kind, fight, at.x, at.y, at.z, more], "when": []}
+	findings[key]["when"].append(where.get_slice(" ", 2) + where.get_slice(" ", 3))
 
 
 # --- where the game puts the ball ---
 
 
 func _landings(row: Dictionary, where: String, phase: int, arrival: Vector3, middle: Vector3) -> void:
-	var places: Array = _returns(row, middle)
+	var places: Array = _returns(row, middle) if row.has("world") else await _net_returns(row, where, middle)
 	if phase == 1:
 		places.append({"at": arrival, "by": "arrival and retry"})
 	if T.plant_active("--plant-block") and not places.is_empty():
@@ -224,46 +246,83 @@ func _landings(row: Dictionary, where: String, phase: int, arrival: Vector3, mid
 	var out := await ground.can_leave(places.map(func(p): return p["at"]))
 	for i in places.size():
 		var at: Vector3 = places[i]["at"]
-		var free := ground.fits(at)
+		var free := ground.fits(at, Ground.R - (Ground.SLACK if row.has("world") else GRAZE_M))
 		var stands := ground.under(at).is_finite()
 		if free and stands and out[i]["ways"] >= 1:
 			continue
 		bad += 1
-		_find("landing", where, at, "%s: free %s %s, ground under it %s, %d of %d ways lead 10 m off, best %.1f m, a ball came to rest at %s"
-			% [places[i]["by"], free, "" if free else ground.names_at(at), stands, out[i]["ways"], Ground.WAYS, out[i]["best"], out[i]["rest"]])
+		var tries: Dictionary = await _player_leaves(at)
+		_find("landing", where, at, "%s: the player %s, free %s %s, ground under it %s, %d of %d ways lead 10 m off, best %.1f m, a ball came to rest at %s"
+			% [places[i]["by"], "gets out" if tries["out"] else "STAYS CAUGHT", free, "" if free else ground.names_at(at), stands, out[i]["ways"], Ground.WAYS, out[i]["best"], out[i]["rest"]])
 	var fewest: int = out.reduce(func(least, one): return mini(least, one["ways"]), Ground.WAYS)
 	t.check("%s: the game sets the ball down where it can roll off" % where, bad == 0 and not places.is_empty(),
 		"%d places, %d bad, fewest open ways %d" % [places.size(), bad, fewest])
 
 
-# Every return from outside: a boss is asked for a ball that fell past its rim, a park for every place its net may keep.
+# Every return from outside: a boss is asked for a ball that fell past its rim.
 func _returns(row: Dictionary, middle: Vector3) -> Array:
 	var out := []
-	if row.has("world"):
-		var module = _fight(row)
-		for k in DIRECTIONS:
-			var way := Vector3.FORWARD.rotated(Vector3.UP, k * TAU / DIRECTIONS)
-			out.append({"at": module.rescue_point(middle + way * row["radius"] * FELL_AT), "by": "return, fell out at %d deg" % (k * 360 / DIRECTIONS)})
-		out.append({"at": module.rescue_point(middle + Vector3.DOWN * 12.0), "by": "return, fell through the middle"})
-		return out
+	var module = _fight(row)
+	for k in DIRECTIONS:
+		var way := Vector3.FORWARD.rotated(Vector3.UP, k * TAU / DIRECTIONS)
+		out.append({"at": module.rescue_point(middle + way * row["radius"] * FELL_AT), "by": "return, fell out at %d deg" % (k * 360 / DIRECTIONS)})
+	out.append({"at": module.rescue_point(middle + Vector3.DOWN * 12.0), "by": "return, fell through the middle"})
+	return out
+
+
+# What a park's net may keep: every place its rule calls good. The free ones are asked as they are. Over the others the
+# player's ball rolls, and only what the park then really gives back is asked.
+func _net_returns(row: Dictionary, where: String, middle: Vector3) -> Array:
+	var out := []
 	var map = game.ctx.terrain.map()
-	var name := String(map.park["map"])
-	var graph = Activities.shared_graph("res://assets/park/%s/graph.bin" % name)
-	var kept := []
+	var park := String(map.park["map"])
+	var graph = Activities.shared_graph("res://assets/park/%s/graph.bin" % park)
+	var free := []
+	var taken := []
+	var may := []
 	for node in graph.disc_nodes(row["at"], row["radius"]):
 		if SafeGround.good(graph, map.play_rect, node):
-			kept.append(Vector2(graph.px[node], graph.pz[node]))
-	for named in BackPlaces.of(name):
+			may.append(Vector2(graph.px[node], graph.pz[node]))
+	for named in BackPlaces.of(park):
 		if named["at"].distance_to(row["at"]) < row["radius"]:
-			kept.append(named["at"])
-	var every := maxi(1, ceili(float(kept.size()) / PARK_LANDINGS))
-	for i in range(0, kept.size(), every):
-		out.append({"at": game.ctx.terrain.drop_point(kept[i].x, kept[i].y), "by": "the park's net"})
+			may.append(named["at"])
+	for spot: Vector2 in may:
+		var at: Vector3 = game.ctx.terrain.drop_point(spot.x, spot.y)
+		(free if ground.fits(at) else taken).append(at)
+	var every := maxi(1, ceili(float(free.size()) / PARK_LANDINGS))
+	for i in range(0, free.size(), every):
+		out.append({"at": free[i], "by": "the park's net"})
+	var kept := await _rolled_over(taken)
+	print("[net] %s: %d places it may keep, %d of them in something, %d different ones kept in rolls over those"
+		% [where, may.size(), taken.size(), kept.size()])
+	out.append_array(kept)
 	if map.has_method("net_deck_height"):
 		for k in DIRECTIONS:
 			var at: Vector3 = middle + Vector3.FORWARD.rotated(Vector3.UP, k * TAU / DIRECTIONS) * row["radius"] * 0.5
 			out.append({"at": Vector3(at.x, map.net_deck_height() + Ground.R, at.z), "by": "the net's deck"})
 	return out
+
+
+# The player's ball over the top of each place from four sides, and every place in something the park gives back for it.
+func _rolled_over(places: Array) -> Array:
+	var kept := []
+	for at: Vector3 in places:
+		for k in 4:
+			var way := Vector3.RIGHT.rotated(Vector3.UP, k * TAU / 4.0)
+			var top := ground.under(at - way * 12.0 + Vector3.UP * 8.0)
+			if not top.is_finite():
+				continue
+			player.reset_to(top + Vector3.UP * (Ground.R + 0.1), way * 18.0)
+			for tick in roundi(1.8 * Engine.physics_ticks_per_second):
+				await physics_frame
+				if tick % 9 != 0:
+					continue
+				var ball: Vector3 = player.ball_position()
+				var back: Vector3 = game.ctx.terrain.way_back(ball, player.body().linear_velocity)["at"]
+				if ground.fits(back) or kept.any(func(other): return other["at"].distance_to(back) < 1.0):
+					continue
+				kept.append({"at": back, "by": "the park's net, kept while the ball rolled at (%.1f, %.1f, %.1f)" % [ball.x, ball.y, ball.z]})
+	return kept
 
 
 # --- where a ball stays ---
@@ -278,7 +337,7 @@ func _pockets(row: Dictionary, where: String, middle: Vector3) -> void:
 	var counts := {}
 	for row_found in found:
 		counts[row_found["why"]] = counts.get(row_found["why"], 0) + 1
-	print("[scan] %s: %d spots, suspects %s" % [where, ground.spots.size(), counts])
+	print("[scan] %s: %d spots, suspects %s, no spot under %s" % [where, ground.spots.size(), counts, ground.bare])
 	for row_found in found:
 		print("SUSPECT %s | %s | %s | %d spots | %s" % [where, row_found["why"], row_found["at"], row_found["in"], ground.names_at(row_found["at"])])
 	var held: Array = await _roll_in(found)
