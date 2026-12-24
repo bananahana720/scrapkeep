@@ -8,6 +8,7 @@ const SHAPES := {
 	"shield": "shield", "clamp": "clamp", "burst_ring": "burst_ring", "rings": "rings", "launch": "launch", "target": "target",
 	"ball": "ball", "wall": "wall", "hook": "hook", "smash": "smash",
 	"machine": "machine", "crate": "crate", "prize": "prize", "mast": "mast", "flood": "flood", "trap": "trap",
+	"go": "go", "down": "down", "brake": "brake",
 }
 
 static var _shapes: Dictionary[String, Texture2D] = {}
@@ -57,6 +58,17 @@ static func distance(glyph: String, p: Vector2) -> float:
 		"double_chevron":
 			var q := Vector2(p.y, p.x)
 			return minf(_chevron(q + Vector2(0.0, 0.3)), _chevron(q - Vector2(0.0, 0.3)))
+		"down":
+			var q := Vector2(p.x, -p.y)
+			return minf(_chevron(q + Vector2(0.0, 0.3)), _chevron(q - Vector2(0.0, 0.3)))
+		"go":
+			# A ball with the wind behind it.
+			var streaks := minf(_seg(p, Vector2(-0.85, 0.0), Vector2(-0.3, 0.0), 0.09), minf(
+				_seg(p, Vector2(-0.6, 0.42), Vector2(-0.1, 0.42), 0.09), _seg(p, Vector2(-0.6, -0.42), Vector2(-0.1, -0.42), 0.09)))
+			return minf((p - Vector2(0.4, 0.0)).length() - 0.42, streaks)
+		"brake":
+			# A wheel against a block.
+			return minf(_ring(p, Vector2(-0.22, 0.06), 0.46, 0.13), minf(_box(p, Vector2(0.0, -0.66), Vector2(0.9, 0.09)), _box(p, Vector2(0.62, -0.3), Vector2(0.17, 0.32))))
 		"arrow":
 			return minf(_seg(p, Vector2(-0.8, 0.0), Vector2(0.68, 0.0), 0.14), _chevron(Vector2(p.y, p.x - 0.43)))
 		"burst":

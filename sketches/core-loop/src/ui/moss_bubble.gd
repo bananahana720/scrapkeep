@@ -11,6 +11,7 @@ const LoreRows := preload("res://src/core/lore_rows.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
 const PrologueRows := preload("res://src/core/prologue_rows.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
+const InstrumentKit := preload("res://src/ui/instruments/instrument_kit.gd")
 const CallerTile := preload("res://src/ui/caller_tile.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
@@ -1202,6 +1203,15 @@ func outline(e: float) -> PackedVector2Array:
 	return toothed
 
 
+func _draw_tail(root: Vector2, mid_y: float, tip: float, wag: float) -> void:
+	var tail := PackedVector2Array([root + Vector2(TAIL + _lead + 4.0, mid_y - 10.0), root + Vector2(tip, mid_y + 8.0 + wag), root + Vector2(TAIL + _lead + 4.0, mid_y + 10.0)])
+	draw_colored_polygon(tail, UiTokens.hand_fill(UiTokens.Hand.KEEPER))
+	draw_line(tail[0], tail[1], UiDraw.OUTLINE, 4.5, true)
+	draw_line(tail[1], tail[2], UiDraw.OUTLINE, 4.5, true)
+	draw_line(tail[0], tail[1], Palette.COPPER, 2.2, true)
+	draw_line(tail[1], tail[2], Palette.COPPER, 2.2, true)
+
+
 func _draw() -> void:
 	if text == "":
 		return
@@ -1222,16 +1232,15 @@ func _draw() -> void:
 	var mid_y := _body.y * 0.5
 	var wag := 0.0 if reduced_motion else sin(_clock * TAU * 3.0) * e * 1.5
 	var tip := -4.0 if _lead == 0.0 else PLATE_AT.x + CallerTile.SIDE + 2.0
-	var tail := PackedVector2Array([root + Vector2(TAIL + _lead + 4.0, mid_y - 10.0), root + Vector2(tip, mid_y + 8.0 + wag), root + Vector2(TAIL + _lead + 4.0, mid_y + 10.0)])
-	draw_colored_polygon(tail, UiTokens.hand_fill(UiTokens.Hand.KEEPER))
-	draw_line(tail[0], tail[1], UiDraw.OUTLINE, 4.5, true)
-	draw_line(tail[1], tail[2], UiDraw.OUTLINE, 4.5, true)
-	draw_line(tail[0], tail[1], Palette.COPPER, 2.2, true)
-	draw_line(tail[1], tail[2], Palette.COPPER, 2.2, true)
-	if e <= 0.05:
+	var made := InstrumentKit.on()
+	if made:
+		InstrumentKit.speaker(self, Rect2(root + Vector2(TAIL + _lead, 0.0), _body), _lead)
+	else:
+		_draw_tail(root, mid_y, tip, wag)
+	if not made and e <= 0.05:
 		var box := Rect2(root + Vector2(TAIL + _lead, 0.0), _body)
 		UiDraw.hand_plate(self, box, UiTokens.Hand.KEEPER, 1.0, Color(lifted_edge, 0.55) if mood != "beat" else Color(0.0, 0.0, 0.0, 0.0), bubble_xform)
-	else:
+	elif not made:
 		var body := outline(e)
 		var shifted := PackedVector2Array()
 		for p in body:

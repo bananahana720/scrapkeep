@@ -62,6 +62,7 @@ const HullMark := preload("res://src/world/hull_mark.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
+const InstrumentDisplay := preload("res://src/ui/instruments/instrument_display.gd")
 
 # Money: a bare figure beside the gauge. It comes when the amount changes and leaves again.
 class CogChip extends Control:
@@ -495,6 +496,7 @@ var _cogs: CogChip
 var chain_counter: Control
 var nixie_rail: Control
 var consumable_slot: Control
+var instrument_display: InstrumentDisplay
 var damage_numbers: Control
 var pickup_lines: Control
 var _armor_peak := ARMOR_PEAK_FLOOR
@@ -750,6 +752,9 @@ func setup(game_ref, menu_profile = null) -> void:
 		_health.clear())
 	game.run.mended.connect(_on_mended)
 	game.events.quiet_scene.connect(_clear_for_scene)
+	instrument_display = InstrumentDisplay.new()
+	instruments.add_child(instrument_display)
+	instrument_display.setup(game, _health, ability_bar)
 	_hud_setup = true
 	layout(_screen_size())
 
@@ -2400,7 +2405,7 @@ func _process(delta: float) -> void:
 		edge_markers.foe_open = boss_spot.open()
 		edge_markers.yard_locked = reading["id"] == "break_yard_crew"
 		edge_markers.keep_clear = _ball_readouts()
-		edge_markers.corner_rects.assign([_rect_of(_health), _rect_of(ability_bar)])
+		edge_markers.corner_rects.assign(instrument_display.corners([_rect_of(_health), _rect_of(ability_bar)]))
 		var signs: Array[Rect2] = []
 		for panel in corner_rects():
 			signs.append(panel.rect)

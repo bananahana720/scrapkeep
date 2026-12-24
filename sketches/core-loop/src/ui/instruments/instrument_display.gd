@@ -1,0 +1,157 @@
+extends Control
+
+# The display as instruments, behind the switch `--instruments=dash|ball|mast`. It reads what the gauge and
+# the row of tools already know, feeds the light of the place to every part and hands both to one look.
+
+const Kit := preload("res://src/ui/instruments/instrument_kit.gd")
+const Reading := preload("res://src/ui/instruments/instrument_reading.gd")
+const DashLook := preload("res://src/ui/instruments/dash_look.gd")
+const BallLook := preload("res://src/ui/instruments/ball_look.gd")
+const MastLook := preload("res://src/ui/instruments/mast_look.gd")
+const ToolMeaning := preload("res://src/ui/instruments/tool_meaning.gd")
+const AbilityBar := preload("res://src/ui/ability_bar.gd")
+const BallGauge := preload("res://src/ui/ball_gauge.gd")
+const UiTokens := preload("res://src/ui/ui_tokens.gd")
+const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
+
+# How long the light takes to follow the ball into a shadow.
+const LIGHT_S := 0.35
+const SHADE_TICKS := 9
+const ASK_TICKS := 3
+const SUN_FAR := 90.0
+
+# A tool has just been bolted on.
+signal bolted(slot: String)
+
+var reading := Reading.new()
+var _game
+var _gauge: BallGauge
+var _bar: AbilityBar
+var _look: Control
+var _reach := 1.0
+var _reach_to := 1.0
+var _tick := 0
+var _meaning := ToolMeaning.new()
+var _slam_mark := false
+
+
+func setup(game_ref, gauge: BallGauge, bar: AbilityBar) -> void:
+	_game = game_ref
+	_gauge = gauge
+	_bar = bar
+	name = "InstrumentDisplay"
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_game.events.run_started.connect(func(_id: String) -> void: reading.reset())
+	wear(Kit.from_args(OS.get_cmdline_user_args()))
+
+
+# Puts one of the looks on, or today's display back.
+func wear(look: String) -> void:
+	Kit.look = look
+	if _look != null:
+		if _look is BallLook:
+			_look.take_off()
+		remove_child(_look)
+		_look.queue_free()
+		_look = null
+	match look:
+		Kit.DASH: _look = DashLook.new()
+		Kit.BALL: _look = BallLook.new()
+		Kit.MAST: _look = MastLook.new()
+	if _look is BallLook:
+		_look.ring = _weapon_ring
+		_look.ball_box = _game.hud.ball_rect
+	if _look != null:
+		add_child(_look)
+		_look.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var today := 1.0 if _look == null else 0.0
+	_gauge.modulate.a = today
+	_bar.modulate.a = today
+	set_process(_look != null)
+	set_physics_process(_look != null)
+	# A look put on while the game stands still is drawn once.
+	if _look != null and is_inside_tree():
+		_show(0.0)
+
+
+# Takes the last tool off, so that one can watch it being bolted on.
+func refit() -> String:
+	return reading.refit()
+
+
+# The corners that signs keep clear of: the look's own, or `today` without one.
+func corners(today: Array) -> Array:
+	return _look.rects() if _look != null else today
+
+
+func _weapon_ring() -> Node3D:
+	var hero = _game.presentation.get("hero_assets") if _game.presentation != null else null
+	return hero.weapon_ring_of(_game.player) if hero != null else null
+
+
+func _process(delta: float) -> void:
+	_show(delta)
+
+
+func _show(delta: float) -> void:
+	visible = _gauge.visible and _gauge.fraction >= 0.0
+	if not visible:
+		return
+	reading.reduced = UiTokens.reduced_motion
+	reading.plates = _gauge.plates_on() if _gauge.armour >= 0.0 else 0
+	reading.beds = _gauge.beds()
+	reading.set_health(_gauge.filled(), _gauge.cap, _gauge.low(), _gauge.lost(), _gauge.gift_glow())
+	var kit = _game.player.kit
+	_meaning.step(_game.player, delta)
+	var asked := _meaning.asked(_game.player, _slam_mark)
+	reading.set_tools(ToolMeaning.with_asked(_bar.slots, asked, _game), AbilityBar.usable, _bar.charge_sections)
+	reading.ask(asked)
+	for tool in reading.tools:
+		tool.picture = _meaning.picture(tool.entry, kit.hooked)
+		tool.key = _bar.key_presence(tool.slot) if not _bar.key_hidden(tool.entry) else 0.0
+		tool.no = _bar.flash_color(tool.slot).a
+		tool.pulse = _bar.pulse_left(tool.entry["id"]) / AbilityBar.PULSE_SECONDS
+		# One key at a time: the one the world waits for.
+		if asked != "":
+			tool.key = 1.0 if tool.slot == asked else 0.0
+	reading.step(delta, not _game.ctx.screen_busy.settling())
+	if reading.clunked != "":
+		bolted.emit(reading.clunked)
+		if _game.presentation != null and _game.presentation.audio != null:
+			_game.presentation.audio.play("ability_ready", 2.0, 0.9, "UI", "anchor_clunk")
+	_reach += (_reach_to - _reach) * (1.0 - exp(-delta / LIGHT_S))
+	_feed_light()
+	_look.show_reading(reading, delta)
+
+
+# Is the ball in the sun? One ray, ten times a second.
+func _physics_process(_delta: float) -> void:
+	_tick += 1
+	if _tick % ASK_TICKS == 0:
+		var steps = _game.hud.first_steps
+		_slam_mark = steps != null and steps.slam_asked()
+	if _tick % SHADE_TICKS != 0 or not visible:
+		return
+	var sun := GraphicsPreset.sun_of(get_viewport())
+	if sun == null:
+		return
+	var at: Vector3 = _game.player.shown_position()
+	var way := sun.global_basis.z
+	var ray := PhysicsRayQueryParameters3D.create(at + way * 1.6 + Vector3.UP * 0.4, at + way * SUN_FAR)
+	ray.exclude = [_game.player.body().get_rid()]
+	_reach_to = 0.0 if _game.player.get_world_3d().direct_space_state.intersect_ray(ray) else 1.0
+
+
+func _feed_light() -> void:
+	var sun := GraphicsPreset.sun_of(get_viewport())
+	var cam := get_viewport().get_camera_3d()
+	if sun == null or cam == null:
+		return
+	var env := cam.get_world_3d().environment
+	var side := cam.global_basis.x.dot(sun.global_basis.z)
+	var power := clampf(sun.light_energy / 1.6, 0.0, 1.0)
+	var warm := sun.light_color.srgb_to_linear()
+	var sky := env.ambient_light_color.srgb_to_linear().lerp(Color.WHITE, 0.4) if env != null else Color.WHITE
+	var glow := clampf((env.ambient_light_energy if env != null else 1.0), 0.12, 1.0)
+	Kit.set_light(warm * power * 0.85, side, _reach, sky * glow * 0.75)

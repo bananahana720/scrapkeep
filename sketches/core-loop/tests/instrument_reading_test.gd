@@ -1,0 +1,154 @@
+extends SceneTree
+
+const Needle := preload("res://src/ui/instruments/needle.gd")
+const Reading := preload("res://src/ui/instruments/instrument_reading.gd")
+const Meaning := preload("res://src/ui/instruments/tool_meaning.gd")
+const Kit := preload("res://src/ui/instruments/instrument_kit.gd")
+
+var _failed := 0
+
+
+func check(ok: bool, what: String) -> void:
+	if not ok:
+		_failed += 1
+		push_error("FAIL: " + what)
+		print("FAIL: ", what)
+
+
+func _init() -> void:
+	_needle_swings_alike()
+	_new_tool_waits_for_quiet()
+	_glass_cracks_and_is_replaced()
+	_tool_states()
+	_one_tool_answers()
+	_light_of_the_place()
+	print("instrument_reading_test: ", "PASS" if _failed == 0 else "FAIL %d" % _failed)
+	quit(0 if _failed == 0 else 1)
+
+
+func _entry(slot: String, state := "ready", cooldown := 0.0) -> Dictionary:
+	return {"id": slot, "slot": slot, "icon": "", "key": "key_1", "cooldown_frac": cooldown, "charges": 1 if state == "ready" else 0,
+		"max_charges": 1, "state": state}
+
+
+func _tell(reading: Reading, entries: Array) -> void:
+	reading.set_tools(entries, func(e: Dictionary) -> bool: return e["state"] in ["ready", "active"],
+		func(_e: Dictionary) -> Array[float]: return [] as Array[float])
+
+
+func _needle_swings_alike() -> void:
+	var seen := {}
+	for hz: int in [60, 90, 120]:
+		var needle := Needle.new()
+		needle.jump(1.0)
+		var least := 1.0
+		for i in hz:
+			needle.step(0.4, 1.0 / hz)
+			least = minf(least, needle.at)
+			if i + 1 == hz / 2:
+				seen[hz] = needle.at
+		check(least < 0.39, "the needle swings past its mark at %d Hz" % hz)
+		for i in hz * 2:
+			needle.step(0.4, 1.0 / hz)
+		check(needle.still(0.4), "the needle comes to rest at %d Hz" % hz)
+	check(absf(seen[60] - seen[120]) < 0.0001 and absf(seen[90] - seen[120]) < 0.0001, "the needle is at the same place at every rate: %s" % seen)
+
+
+func _new_tool_waits_for_quiet() -> void:
+	for hz: int in [60, 90, 120]:
+		var reading := Reading.new()
+		reading.set_health(1.0, 1.0, false, Vector2.ZERO, 0.0)
+		reading.set_health(0.8, 1.0, false, Vector2.ZERO, 0.0)
+		_tell(reading, [_entry("weapon")])
+		var clunk_at := -1.0
+		var began := -1.0
+		var clunks := 0
+		for i in hz * 3:
+			reading.step(1.0 / hz, true)
+			if began < 0.0 and reading.tools[0].fit > 0.0:
+				began = float(i + 1) / hz
+			if reading.clunked != "":
+				clunks += 1
+				clunk_at = float(i + 1) / hz
+		check(began >= 1.0, "nothing is bolted on in the first second after a blow (%.2f s at %d Hz)" % [began, hz])
+		check(clunks == 1, "one clunk, not %d" % clunks)
+		check(absf(clunk_at - began - 0.3) < 0.03, "the clunk comes in the middle of 0.6 s: %.3f" % (clunk_at - began))
+		check(reading.tools[0].fit == 1.0, "the tool sits")
+	var held := Reading.new()
+	held.set_health(1.0, 1.0, false, Vector2.ZERO, 0.0)
+	_tell(held, [_entry("weapon")])
+	for i in 90:
+		held.step(1.0 / 90.0, false)
+	check(held.tools[0].fit == 0.0, "nothing is bolted on while the ball flies")
+	var old_run := Reading.new()
+	_tell(old_run, [_entry("weapon"), _entry("line"), _entry("special")])
+	check(old_run.tools.all(func(t: Reading.Tool) -> bool: return t.fit == 1.0), "an old run finds its tools in place")
+
+
+func _glass_cracks_and_is_replaced() -> void:
+	var reading := Reading.new()
+	reading.set_health(1.0, 1.0, false, Vector2.ZERO, 0.0)
+	check(reading.crack == 0.0, "a whole hull has whole glass")
+	reading.set_health(0.2, 1.0, true, Vector2.ZERO, 0.0)
+	var worst := reading.crack
+	check(worst > 0.6, "little health, broken glass")
+	reading.set_health(0.4, 1.0, false, Vector2.ZERO, 0.0)
+	check(reading.crack == worst, "slow mending does not mend glass")
+	reading.set_health(0.7, 1.0, false, Vector2.ZERO, 0.8)
+	check(reading.crack < 0.1, "a gift brings new glass")
+
+
+func _tool_states() -> void:
+	var reading := Reading.new()
+	_tell(reading, [_entry("weapon"), _entry("line", "cooling", 0.75), _entry("special", "unavailable")])
+	for i in 200:
+		reading.step(0.01, true)
+	var glow := reading.tools.map(func(t: Reading.Tool) -> float: return t.glow)
+	check(glow[0] > 0.95 and glow[1] > 0.2 and glow[1] < 0.5 and glow[2] < 0.02, "ready, filling and empty burn differently: %s" % [glow])
+	check(is_equal_approx(reading.tools[1].fill, 0.25), "a quarter is back")
+	_tell(reading, [_entry("weapon")])
+	check(reading.tools.size() == 1, "a tool that is gone leaves the rail")
+
+
+func _one_tool_answers() -> void:
+	for hz: int in [60, 90, 120]:
+		var reading := Reading.new()
+		_tell(reading, [_entry("weapon"), _entry("line")])
+		reading.step(1.0, true)
+		_tell(reading, [_entry("weapon"), _entry("line"), _entry("smash")])
+		reading.ask("smash")
+		check(reading.tools[2].fit == 1.0, "a tool the world asks for is there at once")
+		for i in hz / 4:
+			reading.step(1.0 / hz, false)
+		var out := reading.tools.filter(func(t: Reading.Tool) -> bool: return t.called > 0.9)
+		check(out.size() == 1 and out[0].slot == "smash", "one tool answers at %d Hz" % hz)
+		check(reading.tools[0].back > 0.9 and reading.tools[1].back > 0.9 and reading.tools[2].back < 0.01, "all others step back at %d Hz" % hz)
+		reading.ask("")
+		for i in hz / 2:
+			reading.step(1.0 / hz, false)
+		check(reading.tools.all(func(t: Reading.Tool) -> bool: return t.called < 0.01 and t.back < 0.01), "then all are alike again")
+	var said := Meaning.new()
+	var ground := {"state": {"grounded": true}}
+	var air := {"state": {"grounded": false}}
+	var smash := _entry("smash")
+	said.step(ground, 0.1)
+	check(said.picture(smash, false) == Meaning.BRAKE, "on the ground Ctrl brakes")
+	said.step(air, 0.05)
+	check(said.picture(smash, false) == Meaning.BRAKE, "a ripple is no jump")
+	said.step(air, 0.1)
+	check(said.picture(smash, false) == Meaning.SLAM, "in the air Ctrl slams")
+	check(said.picture(smash, true) == Meaning.REEL, "on a line it reels in")
+	var shift := _entry("movement")
+	shift["icon"] = "ab_sable_move"
+	check(said.picture(shift, false) == Meaning.GO, "the anchor never stands for Shift")
+	shift["icon"] = "ab_rivet_move"
+	check(said.picture(shift, false) == "", "a sprint keeps its own picture")
+
+
+func _light_of_the_place() -> void:
+	Kit.set_light(Color.WHITE, 1.0, 1.0, Color(0.5, 0.5, 0.5))
+	var day := Kit.tint().get_luminance()
+	Kit.set_light(Color.WHITE, 1.0, 0.0, Color(0.1, 0.1, 0.12))
+	check(Kit.tint().get_luminance() < day * 0.7, "a sign is darker in the dark")
+	check(Kit.from_args([Kit.ARG + "mast"]) == Kit.MAST and Kit.from_args([Kit.ARG + "x"]) == Kit.TODAY, "the switch knows its looks")
+	Kit.reset_for_tests()

@@ -4,6 +4,7 @@ const Icons := preload("res://src/ui/icons.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
+const InstrumentKit := preload("res://src/ui/instruments/instrument_kit.gd")
 
 
 const MOUSE := ["key_lmb", "key_rmb"]
@@ -73,6 +74,9 @@ static func draw(canvas: CanvasItem, at: Vector2, key: String, color: Color, hei
 		var side := height
 		UiDraw.icon(canvas, Icons.texture(key), Rect2(at - Vector2(side, height) * 0.5, Vector2(side, height)), Icons.tint(key, color))
 		return rect
+	if InstrumentKit.on() and not DPAD.has(key):
+		_draw_made(canvas, rect, key, color.a)
+		return rect
 	var fill := fill_color if fill_color.r >= 0.0 else Color(UiTokens.INK, UiTokens.PLATE_ALPHA)
 	var border := border_color if border_color.r >= 0.0 else color
 	if key in PAD_ROUND:
@@ -114,6 +118,20 @@ static func draw(canvas: CanvasItem, at: Vector2, key: String, color: Color, hei
 		var tail := Vector2(at.x, baseline)
 		canvas.draw_line(tail + Vector2(0.04, -0.22) * fs, tail + Vector2(0.34, 0.12) * fs, color, maxf(2.0, fs * 0.13), true)
 	return rect
+
+
+# A typewriter's key: brass rim, card, the letter printed on it.
+static func _draw_made(canvas: CanvasItem, rect: Rect2, key: String, alpha: float) -> void:
+	var tint := InstrumentKit.tint()
+	var tex := InstrumentKit.flat("key_cap")
+	var ends := tex.get_height() * 0.48
+	InstrumentKit.stretched(canvas, tex, rect.grow(rect.size.y * 0.10), Rect2(Vector2.ZERO, tex.get_size()), Vector2(ends, ends), Color(tint, alpha))
+	var fs := font_size(rect.size.y)
+	var text := label(key)
+	var font := UiFonts.bold()
+	var at := rect.get_center()
+	canvas.draw_string(font, Vector2(at.x - UiFonts.width(text, fs) * 0.5, at.y + (font.get_ascent(fs) - font.get_descent(fs)) * 0.5 - 1.0),
+		text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(InstrumentKit.PRINT_DARK, alpha))
 
 
 static func _draw_dpad(canvas: CanvasItem, at: Vector2, lit: Vector2, color: Color, height: float) -> void:

@@ -184,6 +184,18 @@ func _plate_below(ball: Vector3) -> Vector3:
 	return Vector3.INF
 
 
+# Whether something under the flying ball wants a slam now, learned or not.
+func slam_asked() -> bool:
+	var player = game.player
+	if not game.flow.in_play() or player.state.grounded:
+		return false
+	var ball: Vector3 = player.shown_position()
+	for spot: Vector3 in _slam_spots():
+		if ball.y > spot.y and Vector2(spot.x - ball.x, spot.z - ball.z).length() <= PLATE_REACH:
+			return true
+	return _plate_below(ball).is_finite()
+
+
 func _teach_slam(player) -> void:
 	var parts: Array = [{"key": Glyphs.of("haul")}]
 	if player.state.grounded:
