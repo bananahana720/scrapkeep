@@ -1,0 +1,100 @@
+NOTE (cloud worker): commit ce8eddd7d2. The Godot import crashed at editor shutdown on every try (twice through scripts/import-stamp.mjs, SIGABRT; direct passes exit 134, SIGSEGV under gdb).
+Checked afterwards: 4965 of 4965 imported assets present, none invalid, all class_name scripts in the class cache.
+The import stamp was then written with writeImportStamp from scripts/import-stamp.mjs, so the "import (cached)" line below is NOT a clean import pass.
+The horde_stepper native library does not load on this VM (GLIBC_2.43 missing): crowd code runs the script path.
+
+PASS sketches/core-loop import exit=0 0.0s (cached)
+FAIL sketches/core-loop res://tests/discovery_skill_bar_test.gd exit=0 64.7s
+failing lines (22 checks passed, 0 failed):
+  >> the test printed an error line
+  >> ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+  >> ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+  >> ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+SCRAPKEEP_MENU_READY ms=32649 profile=default pilots=1/7 stages=6
+WARNING: ACE music: missing /home/user/scrapkeep/sketches/core-loop/assets/music_ace/title/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_named (res://src/presentation/audio.gd:2692)
+         [2] _menu_home (res://src/presentation/audio.gd:2678)
+         [3] _flush_flow (res://src/presentation/audio.gd:7108)
+         [4] _process (res://src/presentation/audio.gd:1434)
+WARNING: ACE music: missing /home/user/scrapkeep/sketches/core-loop/assets/music_ace/spillway/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_stage (res://src/presentation/audio.gd:2333)
+         [2] _flush_flow (res://src/presentation/audio.gd:7021)
+         [3] _process (res://src/presentation/audio.gd:1434)
+[00 the five framework rows are declared]  -> PASS
+[00b the five names]  -> PASS
+[01 a cast on a standing line is not a loaded bite]  -> PASS
+[02 a load still waiting for a bite has opened nothing]  -> PASS
+[03 the first loaded bite fires its flavour and opens Loaded Line]  -> PASS
+[04 a second loaded bite does not reopen it]  -> PASS
+[05 the first landing opens First Ultimate and nothing else]  -> PASS
+[06 a second landing does not reopen First Ultimate]  -> PASS
+[07 a landing that pays a chain under three opens no Cash In]  -> PASS
+[08 a landing that pays a chain of three opens Cash In]  -> PASS
+[09 a second paid chain does not reopen Cash In]  -> PASS
+[10 a Q with no hold opens no Breakout]  -> PASS
+[11 Q breaking a hold opens Breakout]  -> PASS
+[12 a second broken hold does not reopen Breakout]  -> PASS
+[13 a landing on a closed guard opens no Curtain Call]  -> PASS
+[14 a landing that shatters an open core opens Curtain Call]  -> PASS
+[15 a second shattered core does not reopen it]  -> PASS
+[16 loaded_line opened exactly once in the run]  -> PASS
+[16 set_piece opened exactly once in the run]  -> PASS
+[16 set_piece_core opened exactly once in the run]  -> PASS
+[16 set_piece_cash_in opened exactly once in the run]  -> PASS
+[16 set_piece_breakout opened exactly once in the run]  -> PASS
+discovery_skill_bar_test: PASS (22 checks)
+
+the test printed an error line
+FAIL sketches/core-loop res://tests/find_in_fight_test.gd exit=0 74.8s
+failing lines (20 checks passed, 0 failed):
+  >> the test printed an error line
+  >> ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+  >> ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+  >> ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+         [2] _menu_home (res://src/presentation/audio.gd:2678)
+         [3] _flush_flow (res://src/presentation/audio.gd:7108)
+         [4] _process (res://src/presentation/audio.gd:1434)
+WARNING: ACE music: missing /home/user/scrapkeep/sketches/core-loop/assets/music_ace/spillway/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_stage (res://src/presentation/audio.gd:2333)
+         [2] _flush_flow (res://src/presentation/audio.gd:7021)
+         [3] _process (res://src/presentation/audio.gd:1434)
+[fight on] a posture Warden engaged by a ram: sealed true, engaged true -> PASS
+[a first find in a fight draws no card] tempest_core held 450 frames behind a live Warden: card words 0, banner queued 0, name at the ball true -> PASS
+[held and unseen] tempest_core unseen in the ceremony's record (false) and the banner's (false) -> PASS
+[no hit-stop while held] reward_rare stops asked during the held find: 0 -> PASS
+[a second find of a held part queues nothing] tempest_core found again while its card is held: ceremony holds 1 (queue 0), banner holds 0 -> PASS
+[a repeat in a fight shows nothing] common and relic repeats for 45 frames in a fight: no card, no pop; tiers ["common", "rare"] -> PASS
+[held card opens] tempest_core opens 271 frames after the Warden's break -> PASS
+[seen only now] tempest_core seen in a record at the frame its first card shows, not before -> PASS
+[said] rivet.opening.1 opening
+[silent] first_words opening
+[opens within the quiet hold plus 1 s, once] opened at frame 271 (bound 1710: hold 270 + 90, 5 cards ahead), seen early false -> PASS
+[seen in both records when its one card shows] tempest_core seen in both records by frame 1711 of 2567, banner cards 0 (was 0) -> PASS
+[a repeat out of a fight queues nothing] common and relic repeats with the Warden dead: ceremony cards 0, queue 0, banner queued 0, presented tiers ["common", "rare"] -> PASS
+[a repeat out of a fight shows nothing] common and relic repeats with the Warden dead: no card, no pop for 45 frames -> PASS
+[at most three held] four first finds in a fight: ceremony holds 3, codex cards for [], the fourth tread_plating is unseen with its name only -> PASS
+[the banner option waits too] a synergy and its repeat found in a live Warden fight with --discovery=banner: nothing drawn for 45 frames, 1 queued (the repeat queues nothing) -> PASS
+[a retry drops the held cards] after a retry: ceremony holds 0, banner holds 0, every held part still unseen true -> PASS
+[the next first find shows its card] loose_trigger found out of a fight after the retry shows its first card at frame 1 (bound 1710) and both are seen -> PASS
+[a reveal card closes when the fight goes live] a reveal card up as the Warden engages: card none, banner showing false, loose_trigger still seen in both records -> PASS
+WARNING: flow: the Warden left without a recorded kill; unsealing stage 1
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] warn_once (res://src/core/flow.gd:1495)
+         [1] _warden_vanished (res://src/core/flow.gd:1942)
+         [2] physics_step (res://src/core/flow.gd:1540)
+         [3] _physics_process (res://src/game.gd:1824)
+[a boss reward is queued] a boss-source ceremony 0.5 s after a hit: queued 1, calm true -> PASS
+[a boss reward ignores the damage clock] opened 0.41 s after the find, within the 2.5 s victory roll -> PASS
+find_in_fight_test: PASS
+
+the test printed an error line
