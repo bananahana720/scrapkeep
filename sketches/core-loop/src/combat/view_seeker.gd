@@ -2,8 +2,8 @@ extends RefCounted
 # The way of a machine that cannot see the ball round whatever hides it, or round a loose thing it only pushes
 # against. It goes along a ring round the ball, to the side where it sees the ball first, and closes in on the way
 # where its whole body fits through. Where the ring is blocked it takes one further out. With no way round it walks as it would have.
-# It goes the whole way, past the first glimpse: a machine that turned back to its own walk at the edge would step
-# behind it again, and never see long enough to strike.
+# It goes the whole way, past the first glimpse, and then straight in: a machine that turned back to its own walk at the
+# edge would step behind it again, and never see long enough to strike.
 
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
@@ -31,12 +31,15 @@ const PUSHES_S := 0.5
 # For this long after it was blind it does not wander back out of sight of a slow ball, and looks this far ahead.
 const WARY_S := 4.0
 const AHEAD_M := 1.5
+# At the end of its way it goes straight for the ball for this long at most.
+const IN_S := 2.0
 
 var _way: Array[Vector3] = []
 var _until := 0
 var _ball_then := Vector3.ZERO
 var _pushes_since := -1
 var _wary_until := 0
+var _in_until := 0
 
 
 # `desired`, or the way round at `pace` metres a second while the ball is hidden. A machine takes itself for
@@ -50,11 +53,14 @@ func steer(unit: Node3D, ball: Vector3, desired: Vector3, pace: float) -> Vector
 		_pushes_since = frame
 	if AttackBudget.blind(unit):
 		_wary_until = frame + _ticks(WARY_S)
+	elif _way.is_empty() and _goes_in(ball) and not pushes:
+		return _straight_in(unit, ball, desired, pace)
 	elif _way.is_empty() and not pushes:
 		return _in_sight(unit, ball, desired) if frame < _wary_until else desired
 	var sees := AttackBudget.has_view(unit)
 	if OnTheHook.holds(unit) or (sees and _flat(ball - _ball_then).length() > ROLLED_M and not _way.is_empty()):
 		_way.clear()
+		_in_until = 0
 		return desired
 	var held_up := pushes and frame - _pushes_since >= _ticks(PUSHES_S)
 	if frame >= _until and (not sees or held_up):
@@ -63,9 +69,19 @@ func steer(unit: Node3D, ball: Vector3, desired: Vector3, pace: float) -> Vector
 		_ball_then = ball
 	while not _way.is_empty() and _flat(_way[0] - unit.global_position).length() <= THERE_M:
 		_way.pop_front()
+		_in_until = frame + _ticks(IN_S) if _way.is_empty() else 0
 	if _way.is_empty():
-		return desired
+		return _straight_in(unit, ball, desired, pace) if _goes_in(ball) else desired
 	return _flat(_way[0] - unit.global_position).normalized() * pace
+
+
+func _goes_in(ball: Vector3) -> bool:
+	return Engine.get_physics_frames() < _in_until and _flat(ball - _ball_then).length() <= ROLLED_M
+
+
+static func _straight_in(unit: Node3D, ball: Vector3, desired: Vector3, pace: float) -> Vector3:
+	var to_ball := _flat(ball - unit.global_position)
+	return to_ball.normalized() * pace if to_ball.length() > _close_to(unit) else desired
 
 
 # Against a wall or a loose thing, not against another machine or the ball.
@@ -118,8 +134,7 @@ static func _along(unit: Node3D, ball: Vector3, out: float, side: float, sees: b
 	var off := _flat(at - ball)
 	var own := atan2(off.x, off.z)
 	var far := maxf(off.length(), NEAREST_M) + out
-	var likes = unit.get("keep_near")
-	var close := maxf(CLOSE_M, float(likes) if likes != null else 0.0)
+	var close := _close_to(unit)
 	for step in range(1, TURNS + 1):
 		var nearer := maxf(close, far - CLOSES_M)
 		if closes and out == 0.0 and nearer < far and _fits(unit, at, _spot(ball, own + side * step * TURN, nearer, at.y)):
@@ -135,6 +150,11 @@ static func _along(unit: Node3D, ball: Vector3, out: float, side: float, sees: b
 		way.append(next)
 		at = next
 	return []
+
+
+static func _close_to(unit: Node3D) -> float:
+	var likes = unit.get("keep_near")
+	return maxf(CLOSE_M, float(likes) if likes != null else 0.0)
 
 
 static func _spot(ball: Vector3, yaw: float, far: float, high: float) -> Vector3:
