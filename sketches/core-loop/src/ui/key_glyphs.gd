@@ -44,8 +44,10 @@ const LETGO_WORD := "LET GO"
 const PULL := "pull"
 const PULL_WORD := "HOLD"
 const PULL_LEARNED := 2
-const PULL_R := 30.0
-const PULL_RING := 6.0
+const PULL_R := 39.0
+const PULL_RING := 9.0
+# The key in the ring is drawn this much larger than its measures below say.
+const PULL_ZOOM := 1.3
 const PULL_DASHES := 12
 const PULL_KEY_H := 24.0
 const PULL_DONE_S := 0.6
@@ -1105,21 +1107,23 @@ func _draw_pull(canvas: Node2D, placed: Dictionary) -> void:
 	var step_a := TAU / PULL_DASHES
 	# Before the hook is in, the wheel wears the only ring.
 	for i in PULL_DASHES if _pull.get("on", false) or _pull_ring > 0.0 else 0:
-		canvas.draw_arc(Vector2.ZERO, PULL_R, i * step_a - PI * 0.5 + step_a * 0.25, i * step_a - PI * 0.5 + step_a * 0.75, 4, Color(cream, 0.4), 2.0, true)
+		canvas.draw_arc(Vector2.ZERO, PULL_R, i * step_a - PI * 0.5 + step_a * 0.25, i * step_a - PI * 0.5 + step_a * 0.75, 4, Color(cream, 0.6), 3.0, true)
 	if _pull_ring > 0.0:
 		canvas.draw_arc(Vector2.ZERO, PULL_R, -PI * 0.5, -PI * 0.5 + TAU * _pull_ring, 48,
 				EventKinds.line_color("dry_fire") if mark.get("lost", false) else EventKinds.role_color("amber"), PULL_RING, true)
+	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * PULL_ZOOM)
 	if mark.get("done", false):
 		canvas.draw_polyline(PackedVector2Array([Vector2(-12.0, 1.0), Vector2(-4.0, 9.0), Vector2(12.0, -9.0)]), cream, 5.0, true)
 	else:
 		var up: bool = mark.get("let_go", false)
 		var fit := minf(1.0, 34.0 / Keycap.size_of(placed.glyph, PULL_KEY_H).x)
-		canvas.draw_set_transform(Vector2(0.0, 1.0 if up else 5.0), 0.0, Vector2.ONE * fit)
+		canvas.draw_set_transform(Vector2(0.0, 1.0 if up else 5.0) * PULL_ZOOM, 0.0, Vector2.ONE * fit * PULL_ZOOM)
 		Keycap.draw(canvas, Vector2.ZERO, placed.glyph, cream if Keycap.is_mouse(placed.glyph) else UiTokens.INK, PULL_KEY_H, cream, cream.darkened(0.35))
-		canvas.draw_set_transform(Vector2.ZERO)
+		canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * PULL_ZOOM)
 		canvas.draw_line(Vector2(-11.0, 19.0), Vector2(11.0, 19.0), cream, 3.0)
 		var root := -13.0 if up else -20.0
 		var point := -20.0 if up else -10.0
 		canvas.draw_colored_polygon(PackedVector2Array([Vector2(-7.0, root), Vector2(7.0, root), Vector2(0.0, point)]), cream)
+	canvas.draw_set_transform(Vector2.ZERO)
 	if placed.word != "":
 		UiDraw.text(canvas, PULL_R + PULL_RING * 0.5 + 5.0, 0.0, placed.word, WORD_SIZE, cream)
