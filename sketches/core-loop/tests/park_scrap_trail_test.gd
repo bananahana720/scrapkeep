@@ -51,14 +51,21 @@ func _run() -> void:
 		var title: String = terrain.map_for(stage).title
 		var trail: Dictionary = terrain.scrap_trail(stage)
 		var ground := func(x: float, z: float) -> float: return terrain.height(x, z)
-		# Read on entry, before a tick can take a piece: what the build laid, against the lay-out rule.
+		# Read on entry, before a tick can take a piece: build.gd keeps spots within HookRacks.CLEAR_M of a rack clear.
 		var laid: Array[Vector3] = field.trail_points()
 		var spots := ScrapField.trail_spots(trail, ground)
-		var same := laid.size() == spots.size()
-		for i in mini(laid.size(), spots.size()):
-			same = same and laid[i].is_equal_approx(spots[i] + Vector3.UP * OVER)
+		var racks_at: Array = game.build.racks.on_the_road()
+		var kept: Array[Vector3] = []
+		for spot in spots:
+			if not racks_at.any(func(at: Vector2) -> bool: return Vector2(spot.x, spot.z).distance_to(at) < HookRacks.CLEAR_M):
+				kept.append(spot)
+		var cleared := spots.size() - kept.size()
+		var same := _trail_matches(laid, kept)
 		t.check("%s: the build laid the trail's pieces, each 1.4 m over its spot" % title, same and not laid.is_empty(),
-			"%d laid for %d spots" % [laid.size(), spots.size()])
+			"%d laid for %d kept (%d of %d cleared by racks)" % [laid.size(), kept.size(), cleared, spots.size()])
+		t.check("%s: planted, one more piece missing is found" % title,
+			not _trail_matches(laid.slice(0, maxi(0, laid.size() - 1)), kept),
+			"%d laid vs %d kept" % [maxi(0, laid.size() - 1), kept.size()])
 		t.check("%s: the field holds the trail and nothing else" % title,
 			field.count() == laid.size() and field.cog_count() == 0 and field.panel_count() == 0,
 			"%d pieces for %d laid, %d gears" % [field.count(), laid.size(), field.cog_count()])
@@ -82,6 +89,15 @@ func _run() -> void:
 		t.check("%s: planted, a trail with no gaps buries pieces in a kicker" % title,
 			buried.any(func(row: String) -> bool: return row.contains("kicker")), str(buried))
 	quit(t.verdict())
+
+
+func _trail_matches(laid: Array, kept: Array[Vector3]) -> bool:
+	if laid.size() != kept.size():
+		return false
+	for i in laid.size():
+		if not laid[i].is_equal_approx(kept[i] + Vector3.UP * OVER):
+			return false
+	return true
 
 
 func _racks(title: String, terrain, park_file: String) -> void:
