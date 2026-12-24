@@ -1,5 +1,8 @@
 extends SceneTree
 
+# PLANT --plant-bare -> [the scrap pieces carry their enamel]
+# PLANT --plant-smeared -> [cogs, spilled scrap and boss rewards carry none]
+
 const Game := preload("res://src/game.gd")
 const Field := preload("res://src/build/scrap_field.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -32,6 +35,11 @@ func _pickup(material: Material, color: Color, label: String) -> void:
 	t.check(label + " gentle pulse cannot extinguish rim", code.contains("0.9 + 0.1 * sin(TIME * 2.0)"))
 
 
+func _enamel(mat: ShaderMaterial) -> Color:
+	var set_to: Variant = mat.get_shader_parameter("enamel")
+	return set_to if set_to is Color else Color.TRANSPARENT
+
+
 func _run() -> void:
 	var field := Field.new()
 	root.add_child(field)
@@ -50,6 +58,14 @@ func _run() -> void:
 	t.near("reduce_flashes dims live cog flash_scale to 0.55", float(cog_mat.get_shader_parameter("flash_scale")), 0.55)
 	var dimmed := Field._pickup_material(Palette.ARC)
 	t.near("a new pickup material made under reduce_flashes starts at 0.55", float(dimmed.get_shader_parameter("flash_scale")), 0.55)
+	if T.plant_active("--plant-bare"):
+		scrap_mat.set_shader_parameter("enamel", Color.TRANSPARENT)
+	if T.plant_active("--plant-smeared"):
+		cog_mat.set_shader_parameter("enamel", Field.ENAMEL)
+	t.check("the scrap pieces carry their enamel", _enamel(scrap_mat) == Field.ENAMEL, "%s" % _enamel(scrap_mat))
+	var others := [cog_mat, recovery.material_override as ShaderMaterial, dimmed]
+	t.check("cogs, spilled scrap and boss rewards carry none", others.all(func(mat: ShaderMaterial) -> bool: return _enamel(mat).a == 0.0),
+		"%s" % [others.map(_enamel)])
 	Field.reset_for_tests()
 	t.eq("reset_for_tests clears reduce_flashes", Field.reduce_flashes, false)
 	t.near("reset_for_tests restores live scrap flash_scale to 1.0", float(scrap_mat.get_shader_parameter("flash_scale")), 1.0)

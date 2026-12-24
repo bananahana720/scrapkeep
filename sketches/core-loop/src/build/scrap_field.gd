@@ -12,6 +12,8 @@ const PICKUP_GLB := "res://assets/models/world_one/scrap_pickups.glb"
 const PICKUP_VARIANTS := ["BentPlate", "GearSegment", "PipeStub", "BoltCluster"]
 const COG_PART := "Cog"
 const REDUCED_FLASH_SCALE := 0.55
+# The paint the pieces once had. The cogs and the pilot's own spilled scrap have none.
+const ENAMEL := Color("35a196")
 static var _pickup_mesh_cache: Array[Mesh] = []
 static var _recovery_mesh_cache: Array[Mesh] = []
 static var _cog_model: Mesh = null
@@ -227,6 +229,7 @@ func setup() -> void:
 	_panel_material = Palette.solid(Palette.SLATE, 0.9)
 	if not _pickup_meshes().is_empty():
 		_material = _pickup_material(Palette.ARC)
+		(_material as ShaderMaterial).set_shader_parameter("enamel", ENAMEL)
 		_cluster_material = _pickup_material(Palette.AMBER)
 		_material.resource_name = "field"
 		_cluster_material.resource_name = "field"
