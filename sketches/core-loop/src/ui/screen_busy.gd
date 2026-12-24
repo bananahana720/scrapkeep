@@ -48,6 +48,7 @@ var _waiting: Array[String] = []
 var _firsts := {}
 var _holder := ""
 var _rank := Rank.NOTE
+var _kept := false
 var _clock := 0.0
 var _asked := {}
 var _flow = null
@@ -55,6 +56,8 @@ var _rides := {}
 var _ride_tail := 0.0
 var _ctx = null
 var _flying := 0.0
+# Until a park's first smash (first_words.gd): what somebody says comes up, and everything written waits.
+var only_speech := false
 var _hit := 0.0
 var _gift := ""
 var _gift_up := 0.0
@@ -196,7 +199,7 @@ func held_back() -> bool:
 
 
 func _hush() -> void:
-	if _holder == "":
+	if _holder == "" or _kept:
 		return
 	var before := _holder
 	_holder = ""
@@ -242,12 +245,24 @@ func settling() -> bool:
 	return _flying >= FLIGHT_S or _hit > 0.0
 
 
-func _not_now(rank: Rank) -> bool:
-	return settling() and rank < Rank.BOSS
+func _not_now(rank: Rank, spoken := false) -> bool:
+	return settling() and rank < Rank.BOSS or only_speech and rank < Rank.LINE and not spoken
+
+
+# The holder keeps the card until it says otherwise or is done: no rank takes it, and neither does a ride.
+func keep(key: String, on: bool) -> void:
+	if key == _holder:
+		_kept = on
+
+
+func kept() -> bool:
+	return _kept
 
 
 # Takes the card now: nothing waits for quiet, and only a higher rank holds it off.
 func claim(key: String, rank: Rank) -> bool:
+	if _kept:
+		return key == _holder
 	if held_back() or key != _holder and (_not_now(rank) or _holder != "" and rank <= _rank):
 		return false
 	var before := _holder
@@ -275,9 +290,11 @@ func trophy_up() -> bool:
 	return _holder != "" and _rank == Rank.VICTORY
 
 
-# Whether a claim at this rank would be given the card now.
-func open_to(key: String, rank: Rank) -> bool:
-	return not held_back() and (_holder == key or not _not_now(rank) and (_holder == "" or rank > _rank))
+# Whether a claim at this rank would be given the card now. `spoken`: for what somebody says, whatever it gives way to.
+func open_to(key: String, rank: Rank, spoken := false) -> bool:
+	if _kept:
+		return key == _holder
+	return not held_back() and (_holder == key or not _not_now(rank, spoken) and (_holder == "" or rank > _rank))
 
 
 func holds(key: String) -> bool:
@@ -344,11 +361,13 @@ func done(key: String) -> void:
 	if _holder == key:
 		_holder = ""
 		_gift_gone(key)
+		_kept = false
 
 
 func give_back(key: String) -> void:
 	if _holder == key:
 		_holder = ""
+		_kept = false
 	_waiting.erase(key)
 	_waiting.insert(0, key)
 
@@ -362,6 +381,7 @@ func showing() -> String:
 
 
 func drop_all() -> void:
+	only_speech = false
 	_starter = ""
 	_waiting.clear()
 	_asked.clear()
@@ -373,6 +393,7 @@ func drop_all() -> void:
 	_gift = ""
 	_gift_rest = 0.0
 	_holder = ""
+	_kept = false
 
 
 var _busy_accum := 0.0

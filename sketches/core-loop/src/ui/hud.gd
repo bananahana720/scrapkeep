@@ -20,6 +20,8 @@ const Keycap := preload("res://src/ui/keycap.gd")
 const KeycapView := preload("res://src/ui/keycap_view.gd")
 const RunStatus := preload("res://src/ui/run_status.gd")
 const ObjectiveView := preload("res://src/ui/objective_view.gd")
+const FirstWords := preload("res://src/ui/first_words.gd")
+const LockRows := preload("res://src/world/lock_rows.gd")
 const LaunchCard := preload("res://src/ui/launch_card.gd")
 const StageModifier := preload("res://src/world/events/stage_modifier.gd")
 const Achievements := preload("res://src/core/achievements.gd")
@@ -191,6 +193,9 @@ const BAR_FADE_S := 0.15
 const LAUNCH_KEY := "hud:launch"
 const PART_KEY := "hud:part"
 const TEACH_KEY := "hud:teach"
+const GOAL_KEY := "hud:goal"
+const SMASH_FACT := "piece_shattered"
+const SMASH_NEAR_M := 60.0
 # A message that has waited this long behind a bigger card is old news.
 const TOAST_WAIT := 4.0
 const OPEN_ROWS := ["shoot_magnets", "slam_caps", "bait_charge"]
@@ -240,6 +245,11 @@ var prompt_rects := {}
 var _slots := AbilitySlots.new()
 var _heading: CenterContainer
 var _objective: Control
+var first_words := FirstWords.new()
+# The first goal is on the screen and being read.
+var _goal_up := false
+# There is a first goal to show, due or not.
+var _goal_wanted := false
 var _status: Control
 var _scene_tween: Tween
 var _toasts: VBoxContainer
@@ -739,6 +749,10 @@ func setup(game_ref, menu_profile = null) -> void:
 	game.events.posture_changed.connect(_on_posture)
 	game.events.launched.connect(_on_launched)
 	game.events.stage_entered.connect(_on_stage_entered)
+	game.events.enemy_killed.connect(func(_kind: String, at: Vector3, _scrap: int): _smashed_at(at))
+	game.events.world_fact.connect(func(kind: String, at: Vector3):
+		if kind == SMASH_FACT:
+			_smashed_at(at))
 	game.events.threat_rose.connect(func(tier: int): _threat = maxi(_threat, tier))
 	game.events.boss_arena_entered.connect(func():
 		if game.flow.door_quiet():
@@ -903,7 +917,7 @@ func arriving() -> bool:
 
 
 func _hold_crew() -> bool:
-	return holding_dialogue() or (not game.presentation.flourish.short and first_steps.drive_leads())
+	return holding_dialogue() or (not game.presentation.flourish.short and (launch_card.visible or first_steps.drive_leads()))
 
 
 # The dial's open card is a card like any other: a turn asks for it, a find only if nothing else is up.
@@ -1282,6 +1296,8 @@ func _on_fact(kind: String) -> void:
 
 func _begin_engagement(engaged: bool) -> void:
 	_engaged = engaged
+	if engaged and _busy != null:
+		_busy.only_speech = false
 	_struggle.begin()
 	_stuck.begin()
 	_seat_boss_plate()
@@ -1453,10 +1469,17 @@ func _offer_toast(text: String, color: Color, shape: String, priority: int, hold
 			entry["queued"] = true
 			_after_kit.append(entry)
 		return
+	if needed_more(_held_toast if launch_card.showing() else _toast, entry):
+		return
 	if launch_card.showing():
 		_held_toast = entry
 		return
 	_show_toast(entry)
+
+
+# There is one place for a message. One that nobody has seen yet gives way only to one that is needed as much.
+static func needed_more(unseen: Dictionary, newer: Dictionary) -> bool:
+	return not unseen.is_empty() and float(unseen["age"]) == 0.0 and int(unseen["priority"]) > int(newer["priority"])
 
 
 static func toast_color(tint: Color) -> Color:
@@ -1600,6 +1623,9 @@ func _on_card_lost(key: String) -> void:
 			part_name.clear()
 		RADIO_KEY:
 			_corner_chip.fold()
+		GOAL_KEY:
+			_goal_up = false
+			_objective.set_objective("", "", Palette.SAND)
 		PickupLines.SLOT:
 			pickup_lines.clear()
 		WhyCallout.SLOT:
@@ -1658,6 +1684,15 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_begin_engagement(false)
 	_done.clear()
 	_site = null
+	first_words.begin(_quiet_start(stage), retry)
+	_goal_up = false
+	_goal_wanted = false
+	# The same goal as in the stay before is said again.
+	if first_words.ruled():
+		_objective.set_objective("", "", Palette.SAND)
+	if _busy != null:
+		_busy.done(GOAL_KEY)
+		_busy.only_speech = first_words.still()
 	if retry:
 		return
 	if game.opening.waits("title"):
@@ -1685,6 +1720,10 @@ func _title_for(stage: int) -> void:
 
 func _step_curse() -> void:
 	var now: bool = game.run != null and game.run.cursed()
+	# In a park its card comes after the name, once nothing else is up.
+	if now and not _cursed and _first_words_rule() \
+			and (first_words.still() or first_words.name_due() or launch_card.visible or _busy.showing() != ""):
+		return
 	if now and not _cursed:
 		launch_card.show_card("obj_beacon", StageModifier.CURSE.word, EventKinds.color("stage_entered"), StageModifier.CURSE.line)
 		if game.player != null:
@@ -1692,7 +1731,99 @@ func _step_curse() -> void:
 	_cursed = now
 
 
+# A thing or a machine broken near the ball. What a machine breaks far off is not the player's.
+func _smashed_at(at: Vector3) -> void:
+	if at.distance_to(game.player.shown_position()) <= SMASH_NEAR_M:
+		first_words.smash()
+
+
+func _quiet_start(stage: int) -> Dictionary:
+	return LockRows.quiet_start(String(game.ctx.stages.of(stage).get("map", "")))
+
+
+# A Warden's fight has its own words.
+func _first_words_rule() -> bool:
+	return _busy != null and first_words.ruled() and game.flow.in_stage() and not game.flow.engaged()
+
+
+# Gives a park's first words the card slot one after the other (first_words.gd says what is due).
+func _step_first_words(delta: float) -> void:
+	var ruled := _first_words_rule()
+	if _busy != null:
+		_busy.only_speech = ruled and first_words.still()
+	if not ruled:
+		return
+	if not game.opening.waits("title"):
+		first_words.step(delta)
+	if _busy.showing() == "moss" or game.presentation.flourish.speaking():
+		first_words.voice_given()
+	var reading: bool = _objective.words != "" and _objective.saying()
+	if _goal_up and not reading:
+		_goal_up = false
+		first_words.goal_given()
+		_busy.done(GOAL_KEY)
+	if game.opening.waits("title") or launch_card.visible or _busy.showing() != "":
+		return
+	if first_words.name_due():
+		first_words.name_given()
+		launch_card.show_card("obj_beacon", game.ctx.stages.of(game.run.stage).name, EventKinds.color("stage_entered"))
+	elif first_words.note_due() and not reading and not _busy.named_fight():
+		first_words.note_given()
+		show_stage_note(game.run.stage)
+
+
+# Whether the job line may show this now. What has just been done is no order and always may. The first goal is a card
+# like any other until it has been read: it waits for the others, and they wait for it.
+func _order_may_show(reading: Dictionary) -> bool:
+	if not _first_words_rule():
+		return true
+	var done: bool = reading.get("done", "") != ""
+	var words := "" if done else String(reading["words"])
+	var first: bool = first_words.goal_left() and words != ""
+	var free := not first or _goal_may_come()
+	var may: bool = first_words.order(words if free else "", int(reading["step"])) and free
+	_goal_wanted = first
+	if first and may:
+		_goal_up = _busy.claim(GOAL_KEY, ScreenBusy.Rank.LINE)
+	elif _goal_up:
+		_goal_up = false
+		_busy.done(GOAL_KEY)
+	return may or done
+
+
+# Whether a line that is no danger call may begin now, as far as a park's first words go.
+func voice_free() -> bool:
+	return not _first_words_rule() or first_words.voice_free() and not words_wait()
+
+
+# The park's name, its first goal or the foreman's note is due and wants the screen. The crew's greeting has no end of its own for a ball
+# that lies still, so once read it makes room for them.
+func words_wait() -> bool:
+	var goal_waits: bool = _goal_wanted and not _goal_up and first_words.goal_due() and not _fight_holds_goal()
+	return _first_words_rule() and (goal_waits or first_words.name_due() or first_words.note_due() and not _busy.named_fight())
+
+
+# Like the big cards, the goal and the note wait for a named fight. Ordinary machines about the ball hold neither.
+func _fight_holds_goal() -> bool:
+	return _busy.named_fight() and not first_words.goal_overdue()
+
+
+func _goal_may_come() -> bool:
+	return _busy.holds(GOAL_KEY) or first_words.goal_due() and not launch_card.visible and _busy.showing() == "" \
+		and not _fight_holds_goal() and _busy.open_to(GOAL_KEY, ScreenBusy.Rank.LINE)
+
+
+# The foreman's note for a stage, by itself.
+func show_stage_note(stage: int) -> void:
+	launch_card.show_line(EventKinds.color("stage_entered"), StageModifier.card_line(game.run, game.ctx.terrain, stage, game.ctx.profile,
+		ScrapbookStore.new(game.storage_dir).summaries()))
+	if not StageModifier.for_stage(game.run, game.ctx.terrain, stage).is_empty():
+		StageModifier.announce(game.player.shown_position())
+
+
 func _card_for_stage(stage: int) -> void:
+	if not _quiet_start(stage).is_empty():
+		return
 	var modifier := StageModifier.for_stage(game.run, game.ctx.terrain, stage)
 	launch_card.show_stage(game.ctx.stages, stage, EventKinds.color("stage_entered"),
 		StageModifier.card_line(game.run, game.ctx.terrain, stage, game.ctx.profile,
@@ -2432,7 +2563,12 @@ func _process(delta: float) -> void:
 
 		var goal := objective_reading()
 		var reading := plate_shown(goal)
-		_objective.set_objective(reading["icon"], reading["words"], reading["color"], reading["progress"], reading["distance"], reading.get("done", ""), reading["step"])
+		if _goal_up and first_words.keeps(String(reading["words"]), int(reading["step"]), _objective.saying()):
+			pass
+		elif _order_may_show(reading):
+			_objective.set_objective(reading["icon"], reading["words"], reading["color"], reading["progress"], reading["distance"], reading.get("done", ""), reading["step"])
+		else:
+			_objective.set_objective("", "", Palette.SAND)
 		# Kit confirmations hide the objective, so align notices when the goal changes.
 		if edge_markers.objective_id != goal["id"]:
 			_toast_row.alignment = BoxContainer.ALIGNMENT_BEGIN if goal["id"] in OPEN_ROWS else BoxContainer.ALIGNMENT_CENTER
@@ -2766,17 +2902,21 @@ func _step_bar(delta: float) -> void:
 func _step_toast(delta: float) -> void:
 	if launch_card == null or _toast_row == null:
 		return
+	_step_first_words(delta)
 	_step_cards()
 	if not launch_card.showing() and not _held_toast.is_empty():
-		_show_toast(_held_toast)
+		if not needed_more(_toast, _held_toast):
+			_show_toast(_held_toast)
 		_held_toast = {}
 	if not _after_kit.is_empty() and _toast.is_empty() and not kit_confirming() and not launch_card.showing():
 		_show_toast(_after_kit.pop_front())
 	_toast_row.visible = not _toast.is_empty() and not launch_card.showing() and not _quiet
 	if _toast_row.visible and not _take_toast_slot():
 		_toast_row.visible = false
-		_toast["waited"] = float(_toast.get("waited", 0.0)) + delta
-		if _toast["waited"] > TOAST_WAIT and not _toast.has("kit") and not _toast.has("queued"):
+		# Behind words that keep the card it does not grow old: it comes after them.
+		if not _busy.kept():
+			_toast["waited"] = float(_toast.get("waited", 0.0)) + delta
+		if float(_toast.get("waited", 0.0)) > TOAST_WAIT and not _toast.has("kit") and not _toast.has("queued"):
 			_toast = {}
 	if _busy != null and not _toast_row.visible:
 		_busy.done(TOAST_KEY)

@@ -84,6 +84,8 @@ var _game
 var _exchange: Array = []
 var _exchange_index := 0
 var _exchange_held := false
+# Whether the line that was taken down last had been up long enough to be read.
+var _was_read := false
 var _zones_played := {}
 var _acts_played := {}
 var _intros_played := {}
@@ -348,15 +350,17 @@ func _hushed() -> bool:
 
 
 # A danger call does not wait for a thrown or just-hit ball to settle.
-func _waits(urgent := false) -> bool:
+func _waits(urgent := false, meeting := false) -> bool:
 	if get_tree().paused or _close_up():
+		return true
+	if not (urgent or meeting) and not _voice_free():
 		return true
 	# The player chooses by the gates' own words: a line begins when those are gone.
 	if not urgent and not _kept_clear().is_empty():
 		return true
 	var busy = _busy()
 	# A line starts over a message or a note, never over a find's card already up: it waits.
-	if busy != null and _game.flow.in_play() and not busy.open_to(SLOT, busy.Rank.BOSS if urgent else busy.Rank.FIND):
+	if busy != null and _game.flow.in_play() and not busy.open_to(SLOT, busy.Rank.BOSS if urgent else busy.Rank.FIND, true):
 		return true
 	# The stage name and the first driving lesson take the card: a line begun just before them would be lost.
 	var hud = _game.get("hud")
@@ -368,6 +372,17 @@ func _waits(urgent := false) -> bool:
 		return true
 	var opening = _game.get("opening")
 	return opening != null and opening.waits("moss")
+
+
+# In a park's first seconds one voice speaks (hud.gd).
+func _voice_free() -> bool:
+	var hud = _game.get("hud")
+	return hud == null or not hud.has_method("voice_free") or hud.voice_free()
+
+
+func _words_wait() -> bool:
+	var hud = _game.get("hud")
+	return hud != null and hud.has_method("words_wait") and hud.words_wait()
 
 
 func card_rects() -> Array[Rect2]:
@@ -391,7 +406,14 @@ func _holds_card() -> bool:
 		return true
 	if not busy.lost.is_connected(_on_card_lost):
 		busy.lost.connect(_on_card_lost)
-	return busy.claim(SLOT, busy.Rank.BOSS if _call_up() and _is_urgent_call(_on_air) else busy.Rank.LINE)
+	var held: bool = busy.claim(SLOT, busy.Rank.BOSS if _call_up() and _is_urgent_call(_on_air) else busy.Rank.LINE)
+	busy.keep(SLOT, _stands())
+	return held
+
+
+# The line that is up stays for its whole time, whatever happens.
+func _stands() -> bool:
+	return _call_up() and not _fading and _on_air.has("to_end")
 
 
 # Something that matters more came up. The hello and the line on a Warden or a boss wait for it to
@@ -433,9 +455,9 @@ func _close_up() -> bool:
 
 
 func _flush_intro() -> void:
-	if _intro_queue.is_empty() or get_tree().paused:
+	if _intro_queue.is_empty() or get_tree().paused or _stands():
 		return
-	if not _exchange.is_empty() or _hello_due > 0 or _waits() or _intro_held():
+	if not _exchange.is_empty() or _hello_due > 0 and _voice_free() or _waits(false, true) or _intro_held():
 		return
 	# The name card goes first, also one that still waits its own turn.
 	if _yields(_intro_queue[0]) and (_reading() or _game.get("presentation") != null and _game.presentation.introducing(true)):
@@ -508,6 +530,8 @@ func _advance_exchange() -> void:
 	_exchange_index += 1
 	if _exchange_index >= _exchange.size():
 		_end_exchange()
+	elif not _voice_free():
+		_set_aside()
 	else:
 		_show_exchange_line()
 
@@ -526,6 +550,8 @@ func _end_exchange(flush := true) -> void:
 func _clear_line() -> void:
 	if _tween != null:
 		_tween.kill()
+	if visible:
+		_was_read = _clock >= _hold
 	_hold = 0.0
 	_fading = false
 	text = ""
@@ -716,11 +742,21 @@ func open_for_line(urgent: bool, in_fight := false, past_marks := false) -> bool
 	if not (urgent or past_marks) and WhyCallout.threat_live(get_tree() if is_inside_tree() else null):
 		return false
 	# The gap between two attacks is too short to read in: a quiet line waits for a breath without either.
+	if not urgent and not _voice_free():
+		return false
 	if not (urgent or in_fight or past_marks) and minf(_breathe_quiet, _mark_quiet) < CALL_BREATHE_S:
 		return false
 	var opening = _game.get("opening")
 	return _game.flow.in_play() and not _waits(urgent or (in_fight and not past_marks)) and not _reading() and not (opening != null and opening.live) \
-		and not visible and (urgent or _exchange.is_empty() and _no_intro_due() and _hello_due == 0 and not _card_waiting())
+		and not visible and (urgent or _exchange.is_empty() and _no_intro_due() and _hello_due == 0 \
+			and (not _card_waiting() or _first_words_due()))
+
+
+# A pilot's first words go before a find that only waits: after a fight those come one behind the other, until
+# the next fight is there.
+func _first_words_due() -> bool:
+	var lines = _game.ctx.get("lines") if _game != null and _game.get("ctx") != null else null
+	return lines != null and lines.has_method("first_words_due") and lines.first_words_due()
 
 
 # A find card that has asked for the screen has it before the next line does.
@@ -729,12 +765,14 @@ func _card_waiting() -> bool:
 	return busy != null and busy.has_method("card_waiting") and busy.card_waiting()
 
 
-func say_line(speaker: String, words: String, urgent := false, through_fight := false) -> void:
+func say_line(speaker: String, words: String, urgent := false, through_fight := false, to_end := false) -> void:
 	# A warning goes up over a hello that only waits its turn, and the hello is over.
 	if urgent:
 		_end_exchange(false)
 	_call_quiet = 0.0
 	_on_air = {"when": "low_hull"} if urgent else ({"through_fight": true} if through_fight else {})
+	if to_end:
+		_on_air.to_end = true
 	_present(speaker, words, 0.0 if MomentRows.VOICES.has(speaker) else _voice(speaker, words))
 
 
@@ -856,7 +894,7 @@ func _tick_call(delta: float) -> void:
 	if combat:
 		_breathe_quiet = 0.0
 		_beat_wait_from = -1
-		if _call_up() and not _is_urgent_call(_on_air) and not _on_air.has("through_fight"):
+		if _call_up() and not _is_urgent_call(_on_air) and not _on_air.has("through_fight") and not _stands():
 			hush()
 	else:
 		_breathe_quiet += delta
@@ -958,6 +996,11 @@ func still_up(words: String) -> bool:
 
 func greeting() -> bool:
 	return visible and mood == "exchange" and _clock < _hold
+
+
+# The hello has been up for as long as it takes to read, whether it is still there or not.
+func greeted() -> bool:
+	return mood == "exchange" and (_clock >= _hold if visible else _was_read)
 
 
 func beat(record: Dictionary) -> void:
@@ -1115,7 +1158,7 @@ func _process(delta: float) -> void:
 	_tick_call(delta)
 	_tick_talk(delta)
 	_tick_turn()
-	if _hello_due > 0 and not _waits() and not _field_fight():
+	if _hello_due > 0 and not _intro_showing and not _waits() and not _field_fight():
 		_begin_exchange(_hello_due, _hello_retry)
 	if not _intro_queue.is_empty() and not visible:
 		_age_intro(delta)
@@ -1131,6 +1174,9 @@ func _process(delta: float) -> void:
 	# A ball that rolls on ends the talk, but not before the line that is up could be read.
 	if not _exchange.is_empty() and _rolled_off() and _clock >= _hold:
 		_end_exchange()
+		return
+	if not _exchange.is_empty() and _words_wait() and _clock >= _hold:
+		_advance_exchange()
 		return
 	if _exchange.is_empty() and not sticky and _hold > 0.0 and not get_tree().paused:
 		_hold -= delta
@@ -1149,6 +1195,8 @@ func _seat(delta: float) -> void:
 	var want := seat_y(_seat_base, Rect2(position.x, _seat_base, size.x, size.y), rects, limit)
 	position.y = move_toward(position.y, want, SEAT_SPEED * delta)
 	_seated_y = position.y
+	if _stands():
+		return
 	# No free place left beside the gates' words: those stay, the line goes. Only a danger call stays too.
 	var seat := Rect2(position.x, want, size.x, size.y)
 	if not (_call_up() and _is_urgent_call(_on_air)) and rects.any(func(kept: Rect2): return kept.intersects(seat)):

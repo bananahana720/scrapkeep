@@ -1,5 +1,7 @@
 extends RefCounted
 
+const LineRows := preload("res://src/core/line_rows.gd")
+
 # A run's first seconds hold the screen with the stage card, the crew's opening and the driving
 # lesson, and only one card is up at a time (screen_busy.gd). A test that raises a card of its
 # own puts those away first. Call it after choose_class.
@@ -29,6 +31,18 @@ static func arrived(game) -> void:
 		lessons.profile.add_use("roll")
 	lessons.new_run()
 	game.hud.launch_card.hide()
+	game.hud.first_words.begin({}, true)
+	game.ctx.screen_busy.only_speech = false
+
+
+# This player has heard every pilot's opening. Until then a pilot's first words go before any card that waits, in the
+# first calm there is: for a test that times a card of its own.
+static func openings_heard(game) -> void:
+	var director = game.ctx.lines.director
+	for row in LineRows.ROWS:
+		if row.moment == "opening":
+			director.heard[row.id] = 0
+	director.forget("opening")
 
 
 # No new sign comes up while the ball is thrown or fast (screen_busy.gd settling, hud.gd place_prompts), and

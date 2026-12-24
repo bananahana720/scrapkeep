@@ -958,7 +958,7 @@
     "sketches/core-loop/tests/stage_entry_budget_test.gd": 53,
     "sketches/core-loop/tests/stage_gate_sweep_test.gd": 3,
     "sketches/core-loop/tests/stage_layers_test.gd": 1,
-    "sketches/core-loop/tests/stage_modifier_test.gd": 2,
+    "sketches/core-loop/tests/stage_modifier_test.gd": 1,
     "sketches/core-loop/tests/stage_table_test.gd": 1,
     "sketches/core-loop/tests/stake_devices_test.gd": 1,
     "sketches/core-loop/tests/start_card_pointer_test.gd": 12,
