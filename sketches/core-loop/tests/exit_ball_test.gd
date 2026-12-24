@@ -6,7 +6,7 @@ extends SceneTree
 # exit line does nothing.
 # Alone it rides one ball per arch and start at 90 Hz. All of them: --all --rate=60|90|120 [--park=dam|flume] [--only=NAME]
 # --only=grid stands a ball with its card in hand on every spot behind and between the arches, --part=I/N rides a share.
-# Planted: --plant-dry, no bar ever lifts and the water never takes a ball.
+# Planted: --plant-dry, no bar ever lifts and the water never takes a ball. --plant-twice, the gate gives its part twice.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -44,6 +44,8 @@ var hz := 90
 var offers: Array = []
 var cards: Array = []
 var from_gates: Array = []
+var spares: Array = []
+var start_parts: Array = []
 var taken_mps := 0.0
 var waits: Array = []
 
@@ -84,7 +86,14 @@ func _run() -> void:
 		taken_mps = game.player.state.velocity.length())
 	game.events.part_gained.connect(func(id: String, source: String) -> void:
 		if source == "gate":
-			from_gates.append(id))
+			from_gates.append(id)
+		elif source == "spare":
+			spares.append(id))
+	if T.plant_active("--plant-twice"):
+		game.events.reward_chosen.connect(func(id: String) -> void:
+			if Parts.def(id) != null:
+				game.run.add_part(id, "gate"))
+	start_parts = game.run.parts.duplicate()
 	var all := "--all" in args
 	for park: String in parks:
 		if only in ["", "forward", "letgo"]:
@@ -170,6 +179,9 @@ func _ride(park: String, start_name: String, arch: int, start: Array, mps: float
 	player.source.hold = {}
 	offers = []
 	cards = []
+	# Every ride starts with the parts of the first, so none colours the next.
+	game.run.parts.assign(start_parts)
+	game.build.makers.refresh()
 	game.flow.enter_stage(stage, Vector3.ZERO, false)
 	for i in 3:
 		await physics_frame
@@ -201,6 +213,8 @@ func _ride(park: String, start_name: String, arch: int, start: Array, mps: float
 	var before_mps := 0.0
 	var held_mps := 0.0
 	from_gates = []
+	spares = []
+	var spare_due: bool = game.build.makers.has("packed_a_spare")
 	var line_s := -1.0
 	var card_s := -1.0
 	var card_at := Vector3.ZERO
@@ -270,8 +284,9 @@ func _ride(park: String, start_name: String, arch: int, start: Array, mps: float
 		t.check(label + " takes along all that the Warden dropped", owed > 0 and game.run.cogs - cogs_before >= owed and game.run.scrap - scrap_before >= owed,
 			"%d dropped of each, %d cogs and %d scrap in hand" % [owed, game.run.cogs - cogs_before, game.run.scrap - scrap_before])
 	if Parts.def(cards[0]) != null:
-		# Counted by where it came from: a full Moss set adds a spare of the card's part, and that is right.
-		t.check(label + " keeps the card's part", from_gates == [cards[0]] and cards[0] in game.run.parts, str(from_gates))
+		# One part from the gate. A full Moss set may add one spare of it, nothing else may.
+		t.check(label + " keeps the card's part", from_gates == [cards[0]] and cards[0] in game.run.parts and (spares.is_empty() or spare_due and spares == [cards[0]]),
+			"from the gate %s, spare %s" % [from_gates, spares])
 	t.check(label + " keeps its speed as the card comes", taken_mps > held_mps - 1.0, "%.1f, then %.1f m/s" % [held_mps, taken_mps])
 	# At 12 m/s the bar is up before the ball is through, and it has the middle arch's card before it could turn.
 	if stick == "back" or turned:
