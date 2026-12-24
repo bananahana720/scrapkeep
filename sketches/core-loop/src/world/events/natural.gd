@@ -847,6 +847,9 @@ func _mark(row: Dictionary, geometry: Dictionary, landed := false) -> Node3D:
 	mesh.mesh = surfaces.Style.mesh
 	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mesh.material_override = _ink(spec, geometry)
+	if surfaces.has("CrawlingCrack"):
+		# A sheet of dust stands metres tall. Solid red, it read as a bar across the view and hid the edge line.
+		_thin(mesh.material_override as StandardMaterial3D)
 	mark.add_child(mesh)
 	if surfaces.has("Footprint"):
 		var boundary := Node3D.new()
@@ -858,6 +861,18 @@ func _mark(row: Dictionary, geometry: Dictionary, landed := false) -> Node3D:
 		outline.material_override = _edge_line(spec, geometry)
 		boundary.add_child(outline)
 	return mark
+
+
+# See-through by a texture, so the material keeps the row's colour.
+static func _thin(material: StandardMaterial3D) -> void:
+	var haze := Gradient.new()
+	haze.offsets = PackedFloat32Array([0.0])
+	haze.colors = PackedColorArray([Color(1.0, 1.0, 1.0, 0.22)])
+	var texture := GradientTexture1D.new()
+	texture.gradient = haze
+	texture.width = 4
+	material.albedo_texture = texture
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 
 
 static func _edge_line(spec: Dictionary, geometry: Dictionary) -> ShaderMaterial:
@@ -872,14 +887,6 @@ static func _edge_line(spec: Dictionary, geometry: Dictionary) -> ShaderMaterial
 
 
 static func _ink(spec: Dictionary, geometry: Dictionary) -> Material:
-	# A sheet of dust stands metres tall. Solid red, it read as a bar across the view and hid the edge line.
-	if spec.get("pattern", "") == "dust_crack":
-		var dust := StandardMaterial3D.new()
-		dust.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		dust.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		dust.cull_mode = BaseMaterial3D.CULL_DISABLED
-		dust.albedo_color = Color(spec.color, 0.22)
-		return dust
 	if spec.shape not in ["wave", "burst"]:
 		return Palette.unshaded(spec.color)
 	var ink := ShaderMaterial.new()
