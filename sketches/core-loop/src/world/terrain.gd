@@ -588,6 +588,11 @@ class Reaper extends Node:
 			root.name = "Freed%s" % root.name
 
 
+# Whether a stage's root is on its way out, so that nothing more belongs under it.
+static func is_leaving(root: Node) -> bool:
+	return not root.is_inside_tree() or root.is_queued_for_deletion() or root.has_node("Reaper")
+
+
 func geometry_root(index: int) -> Node3D:
 	return _roots[_ensure(index)]
 
