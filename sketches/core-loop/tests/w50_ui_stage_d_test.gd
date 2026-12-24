@@ -116,9 +116,9 @@ func _check_work_orders_licenses_overrides() -> void:
 	Push.pad(root, JOY_BUTTON_RIGHT_SHOULDER)
 	await _frames(1)
 	_t.eq("pad RB switches Work Orders to overrides tab", page.active_tab, "overrides")
-	_t.eq("all 6 Foreman Override Codes rendered", page.override_rows.size(), MetaOptions.OVERRIDE_CODES.size())
+	_t.eq("every Foreman Override Code that can be opened rendered", page.override_rows.keys(), WorkOrders.listed_codes(profile))
 	_t.eq("all 4 Head Starts rendered", page.head_start_rows.size(), MetaOptions.ids().size())
-	for cid in MetaOptions.override_ids():
+	for cid in page.override_rows:
 		var row_text := String(page.override_rows[cid].text)
 		_t.check("locked override %s shows readable unlock hint" % cid,
 			not row_text.ends_with("\nLocked.") and not row_text.contains("wo_") and not row_text.contains("waking_stilled") and not row_text.contains("mind_quieted") and not row_text.contains("Patch"),

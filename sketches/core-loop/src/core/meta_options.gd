@@ -260,6 +260,12 @@ static func override_row(id: String) -> Dictionary:
 	return OVERRIDE_CODES.get(id, {})
 
 
+# What opens a code, written as in PilotStory's chapters: "order:" and an order's id, or an achievement's id.
+static func override_ways(id: String) -> Array:
+	var unlock: Dictionary = override_row(id).get("unlock", {})
+	return unlock.keys().map(func(key): return (ORDER_SETTLE_PREFIX if key in ["order", "or_order"] else "") + String(unlock[key]))
+
+
 static func override_open(id: String, profile, sitting := false) -> bool:
 	if not OVERRIDE_CODES.has(id):
 		return false
