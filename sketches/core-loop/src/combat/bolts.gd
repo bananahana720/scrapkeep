@@ -432,7 +432,8 @@ static func split_children(parent: Dictionary, point: Vector3, struck_id: int, u
 
 
 static func tint(bolt: Dictionary) -> Color:
-	var held := ShotBits.names(int(bolt.get("bits", 0)))
+	var bits := int(bolt.get("bits", 0))
+	var held: Array = ShotBits.names(bits) if bits != 0 else []
 	return ShotBits.TABLE[held[0]]["color"] if not held.is_empty() else _look(bolt).get("tone", bolt["color"])
 
 
@@ -441,7 +442,8 @@ static func _look(bolt: Dictionary) -> Dictionary:
 
 
 static func width(bolt: Dictionary) -> float:
-	return WIDTH * float(_look(bolt).get("wide", 1.0)) * float(bolt.get("width_scale", 1.0)) * (MULTI_BIT_WIDTH if ShotBits.count(int(bolt.get("bits", 0))) >= 2 else 1.0)
+	var bits := int(bolt.get("bits", 0))
+	return WIDTH * float(_look(bolt).get("wide", 1.0)) * float(bolt.get("width_scale", 1.0)) * (MULTI_BIT_WIDTH if bits != 0 and ShotBits.count(bits) >= 2 else 1.0)
 
 
 static func drawn_width(bolt: Dictionary) -> float:
@@ -499,6 +501,7 @@ func step(delta: float, space: PhysicsDirectSpaceState3D, enemies, shells: Array
 			if bit_ready(bolt, "split") and float(bolt["max_dist"]) - hit_used > 0.05:
 				acts = ShotBits.union(acts, ShotBits.bit("split"))
 			bolt["acts"] = acts
+			bolt.erase("face")
 			if on_hit.is_valid():
 				on_hit.call(bolt, target["enemy"], target["point"], target["part"])
 			bolt["acts"] = 0
@@ -512,7 +515,8 @@ func step(delta: float, space: PhysicsDirectSpaceState3D, enemies, shells: Array
 			else:
 				stopped = true
 				flown = target["point"]
-				_spend(bolt, _plates(target["enemy"], flown, bolt["dir"]), before + from.distance_to(flown))
+				# Who was told of the hit has looked for the plate already.
+				_spend(bolt, bolt["face"] if bolt.has("face") else _plates(target["enemy"], flown, bolt["dir"]), before + from.distance_to(flown))
 				break
 			(bolt["exclude"] as Array).append(hit_id)
 			if index != null:
@@ -794,7 +798,9 @@ static func custom_data(bolt: Dictionary) -> Color:
 		+ float(bolt.get("phase", 0.0)), 64.0)
 	var boost := clampf(float(ShotBits.count(bits)) / 2.0, 0.0, 1.0)
 	var flair := 0.25
-	if ShotBits.has(bits, ShotBits.bit("pierce")) or ShotBits.has(bits, ShotBits.bit("heat")):
+	if bits == 0:
+		pass
+	elif ShotBits.has(bits, ShotBits.bit("pierce")) or ShotBits.has(bits, ShotBits.bit("heat")):
 		flair = 0.90
 	elif ShotBits.has(bits, ShotBits.bit("bounce")) or ShotBits.has(bits, ShotBits.bit("split")):
 		flair = 0.60
