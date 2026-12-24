@@ -92,18 +92,52 @@ func _covered(holder: Node3D, map, ground: Callable, baked, site: Dictionary, lo
 	quit()
 
 
-# What stands there, to be the same before and after.
+# What stands there, to be the same before and after: the counts, and one number each for what is drawn and for
+# what a ball meets, whatever order it was built in.
 func _count(stage_root: Node) -> String:
 	var bodies := stage_root.find_children("*", "PhysicsBody3D", true, false)
 	var shapes := stage_root.find_children("*", "CollisionShape3D", true, false)
 	var meshes := stage_root.find_children("*", "MeshInstance3D", true, false)
 	var batches := stage_root.find_children("*", "MultiMeshInstance3D", true, false)
+	var drawn: Array[int] = []
+	var vertices := 0
+	for view: MeshInstance3D in meshes:
+		var arrays := []
+		var mesh := view.mesh
+		for surface in (mesh.get_surface_count() if mesh is ArrayMesh else 0):
+			var data: Array = mesh.surface_get_arrays(surface)
+			vertices += (data[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+			arrays.append(data)
+		drawn.append(hash([view.global_transform, arrays]))
 	var placed := 0
 	for batch: MultiMeshInstance3D in batches:
-		placed += batch.multimesh.instance_count if batch.multimesh != null else 0
-	return "%d bodies, %d shapes, %d meshes, %d batches of %d" % [bodies.size(), shapes.size(), meshes.size(),
-			batches.size(), placed]
-
+		var many := batch.multimesh
+		if many == null:
+			continue
+		placed += many.instance_count
+		var where := []
+		for n in many.instance_count:
+			where.append(many.get_instance_transform(n))
+		drawn.append(hash([batch.global_transform, where]))
+	var met: Array[int] = []
+	for node: CollisionShape3D in shapes:
+		var shape := node.shape
+		var data: Variant = null
+		if shape is ConcavePolygonShape3D:
+			data = shape.get_faces()
+		elif shape is ConvexPolygonShape3D:
+			data = shape.points
+		elif shape is BoxShape3D:
+			data = shape.size
+		elif shape is CylinderShape3D or shape is CapsuleShape3D:
+			data = [shape.radius, shape.height]
+		elif shape is SphereShape3D:
+			data = shape.radius
+		met.append(hash([node.global_transform, node.disabled, data]))
+	drawn.sort()
+	met.sort()
+	return "%d bodies, %d shapes (%d), %d meshes and %d batches of %d (%d, %d vertices)" % [bodies.size(),
+			shapes.size(), hash(met), meshes.size(), batches.size(), placed, hash(drawn), vertices]
 
 func _note(what: String, started: int) -> void:
 	var ms := (Time.get_ticks_usec() - started) / 1000.0
