@@ -151,7 +151,6 @@ func _shows(blow: Callable) -> Dictionary:
 	var leaping := vanes.get_children().any(func(child): return child.has_method("busy") and child.busy())
 	await process_frame
 	return {"vanes": leaping, "lights": int(vfx.hit_light.live()), "marks": int(vfx.spawned.get("enemy_struck", 0)) - marks}
-\n
 
 # The colour of every painted surface of a body.
 func _paint_of(body: Node3D) -> Array:
