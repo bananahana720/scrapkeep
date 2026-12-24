@@ -1,13 +1,15 @@
-// What a piece of scrap once was: teal enamel on its broad faces, chipped through to worn steel. Bolts, teeth and
-// broken edges carry the pale paint and stay bare, the dark joints stay dark. No alpha, no enamel.
+// What a piece of scrap once was: teal enamel over the worn steel. Paint breaks where a thing gets hit, so it is gone in
+// ragged stretches along the edges, corners and rims, and in a few larger flakes on a face. Bolts, teeth and dark joints
+// are bare steel. No alpha, no enamel.
 uniform vec4 enamel : source_color = vec4(0.0);
-// How much of a broad face has lost its enamel.
-uniform float chipped = 0.46;
-// The mint glow and the dark outline would hide paint and steel, so a painted piece keeps this little of them. It is
-// lifted out of the shade by its own colours instead.
-uniform float painted_glow = 0.05;
-uniform float painted_ink = 0.25;
+// The widest stretch of bare steel along an edge, in metres, and how many of the faces' flakes are gone.
+uniform float broken_m = 0.11;
+uniform float flakes_gone = 0.14;
+// A painted piece is lifted out of the shade by its own colours, and the enamel of a laid one shines.
 uniform float painted_lift = 0.5;
+uniform float painted_shine = 0.35;
+// Metres to the sharp edges round this place (scrap_edges.gd).
+varying vec4 edges;
 
 float scrap_grain(vec2 p) {
 	vec2 cell = floor(p);
@@ -18,52 +20,49 @@ float scrap_grain(vec2 p) {
 	return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
 }
 
-// Enamel breaks off in flakes with straight edges. How much of this place is still coated, and in y how near the
-// broken edge is on the bare side.
-vec2 scrap_flakes(vec2 uv) {
-	vec2 p = uv * 13.0;
+// Cracked like glass: a number for this splinter and for the one beside it, and how far the crack between them is.
+vec3 scrap_splinter(vec2 p) {
 	vec2 cell = floor(p);
-	float first = 9.0;
-	float second = 9.0;
-	float held = 0.0;
-	float beside = 0.0;
+	vec2 near = vec2(9.0);
+	vec2 pick = vec2(0.0);
 	for (int i = 0; i < 9; i++) {
 		vec2 at = cell + vec2(float(i % 3) - 1.0, float(i / 3) - 1.0);
 		vec2 h = fract(sin(vec2(dot(at, vec2(127.1, 311.7)), dot(at, vec2(269.5, 183.3)))) * 43758.5453);
-		vec2 seed = at + 0.1 + 0.8 * h;
-		float far = length(p - seed);
-		// Neighbours go together: large bare patches, with a few single flakes gone.
-		float hold = step(chipped, 0.75 * scrap_grain(seed * 0.22 + 7.3) + 0.25 * h.x);
-		if (far < first) {
-			second = first;
-			beside = held;
-			first = far;
-			held = hold;
-		} else if (far < second) {
-			second = far;
-			beside = hold;
+		float far = length(p - at - 0.1 - 0.8 * h);
+		if (far < near.x) {
+			near = vec2(far, near.x);
+			pick = vec2(h.x, pick.x);
+		} else if (far < near.y) {
+			near.y = far;
+			pick.y = h.x;
 		}
 	}
-	float pixel = max(fwidth(p.x), fwidth(p.y));
-	float gap = second - first;
-	float sharp = mix(0.5 * (held + beside), held, clamp(gap / max(pixel, 0.02), 0.0, 1.0));
-	float edge = (1.0 - held) * beside * (1.0 - smoothstep(0.06, 0.2, gap)) * (1.0 - smoothstep(0.15, 0.5, pixel));
-	return vec2(sharp, edge);
+	return vec3(pick, near.y - near.x);
 }
 
-// The colour in rgb, and in a how much of it is enamel.
-vec4 scrap_paint(vec3 paint, vec2 uv) {
+// How much enamel is left here in x, and in y how much rust sits where it broke off.
+vec2 scrap_enamel(vec3 paint, vec2 uv) {
 	float tone = dot(paint, vec3(0.3, 0.6, 0.1));
 	float broad = smoothstep(0.035, 0.055, tone) * (1.0 - smoothstep(0.29, 0.36, tone));
-	vec2 flakes = scrap_flakes(uv);
-	float coat = broad * flakes.x;
-	// Fine scratches in the bare steel, gone before they are finer than a pixel, and darker patches where hands and
-	// weather were.
+	// Two edges that meet wear a corner off sooner than one alone.
+	float edge = pow(dot(pow(edges + 0.004, vec4(-3.0)), vec4(1.0)), -1.0 / 3.0);
+	// Some stretches are hit hard, others hardly at all.
+	float reach = broken_m * smoothstep(0.32, 0.78, scrap_grain(uv * 2.6 + 7.3)) + 0.012;
+	vec3 chip = scrap_splinter(uv * 15.0);
+	float pixel = max(fwidth(uv.x), fwidth(uv.y)) * 0.7;
+	float soft = max(pixel, 0.0015);
+	vec2 left = smoothstep(vec2(-soft), vec2(soft), vec2(edge - reach) + (chip.xy - 0.5) * 0.06);
+	float coat = mix(0.5 * (left.x + left.y), left.x, clamp(chip.z / max(pixel * 22.0, 0.03), 0.0, 1.0));
+	// A few larger flakes in the middle of a face.
+	vec3 flake = scrap_splinter(uv * 4.2 + 3.7);
+	float hole = step(flake.x, flakes_gone) * smoothstep(-soft * 6.0, soft * 6.0, flake.z - 0.16 - 0.16 * chip.x);
+	coat *= 1.0 - hole;
+	float rust = (1.0 - smoothstep(0.0, 0.016, abs(edge - reach + (chip.x - 0.5) * 0.06))) * (1.0 - smoothstep(0.004, 0.012, pixel));
+	return vec2(broad * coat, broad * (1.0 - coat) * rust);
+}
+
+// Fine scratches in bare steel, gone before they are finer than a pixel, and darker patches.
+float scrap_scratches(vec2 uv) {
 	float near = 1.0 - smoothstep(0.2, 0.6, fwidth(uv.y) * 95.0);
-	float scratch = mix(0.5, scrap_grain(uv * vec2(6.0, 95.0)), near);
-	float worn = scrap_grain(uv * 5.0 + 1.7);
-	vec3 steel = mix(max(paint * 0.62, vec3(0.03)), vec3(0.25, 0.255, 0.26), broad * 0.85) * mix(0.8, 1.2, scratch) * mix(0.7, 1.1, worn);
-	steel = mix(steel, vec3(0.075, 0.036, 0.022), 0.8 * broad * flakes.y);
-	vec3 glaze = enamel.rgb * mix(0.85, 1.08, scrap_grain(uv * 2.0 + 3.1)) * mix(0.75, 1.1, smoothstep(0.05, 0.27, tone));
-	return vec4(mix(steel, glaze, coat), coat);
+	return mix(0.8, 1.2, mix(0.5, scrap_grain(uv * vec2(6.0, 95.0)), near)) * mix(0.75, 1.1, scrap_grain(uv * 5.0 + 1.7));
 }
