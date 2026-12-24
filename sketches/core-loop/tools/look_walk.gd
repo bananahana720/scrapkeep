@@ -652,6 +652,7 @@ func _burst(at: Vector2, terrain) -> String:
 	var water: Node3D = root.get_node_or_null("WaterBurst")
 	if water == null:
 		water = preload("res://src/presentation/water_burst.gd").new()
+		water.ground = terrain.height
 		root.add_child(water)
 	await _place(Vector3(at.x - 10.0, terrain.height(at.x - 10.0, at.y) + 0.95, at.y), Vector3.RIGHT, SETTLE, -0.2)
 	if not hud:

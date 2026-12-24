@@ -100,6 +100,8 @@ static func synth_cue(id: String, context: Dictionary = {}) -> Dictionary:
 
 
 const THEME_COUNT := 3
+# The row whose tune the band plays, whole, on the ride after a won run. Empty leaves the run-end music on.
+const LAP_TUNE := "1-1"
 const ROWS := {
 	"default": {"synth_theme": 0, "ace_manifest": ""},
 	"1-1": {"synth_theme": 0, "ace_manifest": "res://assets/music_ace/spillway/manifest.json"},

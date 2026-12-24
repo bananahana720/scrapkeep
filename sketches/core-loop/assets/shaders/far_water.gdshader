@@ -91,7 +91,7 @@ void fragment() {
 	vec3 sky = vec3(0.0);
 	for (int i = 0; i < 3; i++) {
 		vec3 ray = normalize(back + vec3(0.0, crowd * (0.35 + float(i) * 0.95), 0.0));
-		sky += textureLod(sky_light, sky_uv(ray), 0.0).rgb * sky_level / 3.0;
+		sky += own_look(textureLod(sky_light, sky_uv(ray), 0.0).rgb, ray.y) * sky_level / 3.0;
 	}
 	// Canyon walls stand in calm water. Ruffled water tips past them to the sky.
 	vec3 rock = shore_rock * (sun_colour * sun_energy * 0.30 + sky_colour * sky_energy * 0.8);
