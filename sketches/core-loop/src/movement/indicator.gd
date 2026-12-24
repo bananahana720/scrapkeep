@@ -150,8 +150,7 @@ static func style(shape: Dictionary, now: float) -> Dictionary:
 	if shape.get("blocked", false):
 		return {"edge": Palette.SAND, "fill": Color(Palette.SAND, 0.0), "dashed": true, "cross": true}
 	var color: Color = shape.get("color", Color.WHITE)
-	# "tint" is the share of the usual fill: a lane that only marks where it lies asks for little.
-	var fill_alpha := FILL_ALPHA * float(shape.get("tint", 1.0))
+	var fill_alpha := FILL_ALPHA
 	if float(shape.get("fill", 0.0)) >= 1.0:
 		fill_alpha *= 1.0 + 0.8 * (0.5 + 0.5 * sin(TAU * now / BREATHE))
 	var kind := String(shape.get("kind", ""))

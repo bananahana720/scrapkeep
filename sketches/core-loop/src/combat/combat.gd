@@ -151,8 +151,8 @@ const RANGE_MID_M := 16.0
 const RANGE_NEAR_SQ := RANGE_NEAR_M * RANGE_NEAR_M
 const RANGE_MID_SQ := RANGE_MID_M * RANGE_MID_M
 
-# A laid lane stands for seconds over the ground: its edge says where, so the fill stays faint.
-const LAID_TINT := 0.3
+# A laid strip that stands shorter than this wears no ticks: they would only flash by as beads.
+const TICKED_LIFE_S := 1.0
 const CANNON_BRACKET_M := 3.0
 
 var ctx
@@ -2676,9 +2676,14 @@ func _weapon_hit() -> float:
 
 func _lay_strip(item: String, from: Vector3, to: Vector3, width: float, damage: float, life: float, knock: float) -> Dictionary:
 	_verb_serial += 1
+	# A strike is cream, as the pilot's own strike rings are. The pilot's colour is for aiming.
+	var shape: Dictionary = ctx.player.yours({"kind": "line", "from": from, "to": to, "width": width})
+	shape["color"] = Palette.LEDGER_CREAM
+	if life < TICKED_LIFE_S:
+		shape.erase("ticks")
 	var strip := {"item": item, "layer": "verb_strip_%d" % _verb_serial, "damage": damage, "knock": knock,
 		"until": _clock + life, "struck": {}, "hits": 0, "source": "item_proc", "bits": 0,
-		"shape": ctx.player.yours({"kind": "line", "from": from, "to": to, "width": width, "tint": LAID_TINT})}
+		"shape": shape}
 	ctx.player.indicator.set_shape(strip["layer"], strip["shape"])
 	_strips.append(strip)
 	_strike_strip(strip)
