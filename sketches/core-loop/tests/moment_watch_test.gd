@@ -166,6 +166,7 @@ func _initialize() -> void:
 	_dry_warden()
 	_farewells()
 	_saves()
+	_idle()
 	for game in _games:
 		game.events.free()
 	quit(_t.verdict())
@@ -603,3 +604,25 @@ func _saves() -> void:
 		RunFacts.holds(RunFacts.of(back), "bell_rung") and RunFacts.holds(RunFacts.of(back), "kindness=2")
 		and RunFacts.places(back).get("bell_rung", []) == ["park_flume"], str(RunFacts.of(back)))
 	events.free()
+
+
+# Room for a remark that gives way to everything: nobody speaks or waits to, no fight, no machine, the ball on the ground.
+func _idle() -> void:
+	var rig := _game(_profile("idle"))
+	rig[0].combat = Combat.new()
+	_settle(rig)
+	# Between two remarks on a long quiet, and past the rest after the last one.
+	_play(rig, 115.0, 0.1)
+	rig[2].up = 0.0
+	_t.check("there is room in the calm", rig[1].idle())
+	rig[2].up = 1.0
+	_t.check("not while somebody speaks", not rig[1].idle())
+	rig[2].up = 0.0
+	rig[2].fighting = true
+	_t.check("nor in a fight", not rig[1].idle())
+	rig[2].fighting = false
+	rig[0].combat.spatial_hash.near = [{"kind": "chaser"}]
+	_t.check("nor beside a machine", not rig[1].idle())
+	rig[0].combat.spatial_hash.near = []
+	rig[1].notice("rolled_past")
+	_t.check("nor while somebody waits to speak", not rig[1].idle())

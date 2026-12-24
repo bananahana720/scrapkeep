@@ -200,8 +200,32 @@ func _initialize() -> void:
 	_opening()
 	_first_call()
 	_facts()
+	_idle()
 	_shipped_rows()
 	quit(_t.verdict())
+
+
+# Whether there is room for a remark that gives way to everybody.
+func _idle() -> void:
+	var fits := _row("a", "near_miss")
+	var never := _row("b", "opening", "sable", {"needs": ["runs=0"]})
+	var later := _scene({"facts": {"runs": 3, "pilot_runs": 3}})
+	var director := _director([fits, never], 7, {"b": 1})
+	director.enter_place()
+	_t.eq("no room on arrival", director.idle(later), false)
+	_play(director, 60.0, later)
+	_t.eq("room in the calm", director.idle(later), true)
+	_t.eq("none while somebody speaks", director.idle(later.merged({"speaking": true}, true)), false)
+	director.notice("opening")
+	_t.eq("room beside a moment nobody has words for", director.idle(later), true)
+	director.notice("near_miss")
+	_t.eq("none beside one that somebody has", director.idle(later), false)
+	_t.eq("which is then said", _play(director, 1.0, later).size(), 1)
+	_t.eq("and leaves its rest", director.idle(later), false)
+	var owes := _director([_row("c", "opening", "sable", {"needs": ["runs=0"]})])
+	var first := _scene({"facts": {"runs": 0, "pilot_runs": 0}})
+	_play(owes, 60.0, first)
+	_t.eq("none while a pilot's first words are owed", owes.idle(first), false)
 
 
 class DropsFarewell extends Director:
@@ -809,6 +833,9 @@ func _jokes_and_things() -> void:
 	_t.eq("and nothing else", heard_in.call(glove, {"things": []}, _scene()), 0)
 	_t.eq("one trace by its name", heard_in.call(_row("d", "trace_seen", "sable", {"thing": "dam_first"}),
 		{"things": ["track", "", "dam_first"]}, _scene()), 1)
+	var named := {"things": ["glove"], "only": "glove"}
+	_t.eq("where only one thing is meant, words about it", heard_in.call(glove, named, _scene()), 1)
+	_t.eq("and no general ones", heard_in.call(_row("e", "trace_seen", "sable"), named, _scene()), 0)
 	var judge := _row("j", "cage_thanks", "dam_judge", {"needs": ["neighbour_freed>=1"]})
 	_t.eq("a neighbour freed before says so", heard_in.call(judge, {"by": "dam_judge", "neighbour_freed": 1}, _scene()), 1)
 	_t.eq("not the first time", heard_in.call(judge, {"by": "dam_judge", "neighbour_freed": 0}, _scene()), 0)

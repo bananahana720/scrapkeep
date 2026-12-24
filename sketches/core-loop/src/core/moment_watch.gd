@@ -177,7 +177,7 @@ func notice(moment: String, detail: Dictionary = {}) -> void:
 	director.notice(moment, detail)
 	if moment == "beat_felt":
 		_pair("first_beat")
-	if moment == "trace_seen":
+	if moment == "trace_seen" and not detail.has("only"):
 		_open("trace")
 		_pair("first_trace")
 		if "knocks" in detail.things:
@@ -200,6 +200,12 @@ func hush(seconds: float) -> void:
 
 func hushed() -> bool:
 	return _quiet_scene.hushed()
+
+
+# Room for a remark that gives way to everything else: the screen is free, no machine is about, nobody waits to speak.
+func idle() -> bool:
+	var scene := _scene()
+	return scene.free and not scene.fighting and scene.machines.is_empty() and director.idle(scene)
 
 
 func _on_hush() -> void:

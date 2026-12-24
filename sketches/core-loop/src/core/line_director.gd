@@ -181,6 +181,23 @@ func waiting() -> bool:
 	return not (_waiting.is_empty() and _again.is_empty())
 
 
+# Nobody with words that fit waits to say them, and a line could be said this instant.
+func idle(scene: Dictionary) -> bool:
+	return not (_hushed() or first_call_due(scene)) and _again.is_empty() and _blocker(scene, false) == "" \
+		and not _waiting.keys().any(func(moment): return _has_words(moment, scene))
+
+
+# A moment may wait on and on without anybody who could speak of it: such a one holds nobody up.
+func _has_words(moment: String, scene: Dictionary) -> bool:
+	var rule: Dictionary = MOMENTS[moment]
+	if _waiting[moment].has("row"):
+		return true
+	if _spent(moment, rule, scene):
+		return false
+	var facts := _facts_of(moment, scene)
+	return _in_turn(moment, rule, scene).any(func(row): return _fits(row, rule, facts, scene))
+
+
 func is_waiting(moment: String) -> bool:
 	return _waiting.has(moment)
 
@@ -586,7 +603,7 @@ func _fits(row: Dictionary, rule: Dictionary, facts: Dictionary, scene: Dictiona
 	if not rule.get("first_call", false) and String(row.get("place", "")) not in ["", place]:
 		return false
 	var thing := String(row.get("thing", ""))
-	if thing != "" and not ThingRows.stands(thing, place, facts):
+	if thing != "" and not ThingRows.stands(thing, place, facts) or facts.has("only") and thing != facts.only:
 		return false
 	if not rule.get("fixed", false) and _marked_out(speaker, String(row.get("family", ""))):
 		return false

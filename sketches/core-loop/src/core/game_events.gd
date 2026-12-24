@@ -135,6 +135,8 @@ signal weak_point_opened(point_id: String, at: Vector3, seconds: float)
 signal near_miss(kind: String, at: Vector3)
 # Something worth a remark, named by a row of moment_rows.gd.
 signal moment_seen(moment: String, detail: Dictionary)
+# A thing that can be rolled past like a ground trace, from now until it is gone. Its id is its name in thing_rows.gd.
+signal trace_left(id: String, thing: Node3D)
 signal interact_armed(family: String, device_id: String, at: Vector3)
 signal field_tool(id: String, phase: String, at: Vector3)
 signal interact_fired(family: String, device_id: String, at: Vector3)

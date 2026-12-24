@@ -38,8 +38,16 @@ class Player:
 		return Vector3(0, 0, 24)
 
 
+class Lines:
+	var calm := true
+
+	func idle() -> bool:
+		return calm
+
+
 class Ctx:
 	var events
+	var lines := Lines.new()
 	var terrain := Terrain.new()
 	var flow := Flow.new()
 	var player := Player.new()
@@ -84,9 +92,49 @@ func _initialize() -> void:
 	for tick in 10:
 		sight._physics_process(0.02)
 	_t.eq("a pause is not time in which it was seen", _told, [])
+	# A thing has its place once it is in the tree.
+	await process_frame
+	_left(ctx, sight)
 	sight.free()
 	ctx.events.free()
 	quit(_t.verdict())
+
+
+# A thing that turns up during the run: once, in a moment when nobody has anything else to say.
+func _left(ctx: Ctx, sight: TraceSight) -> void:
+	var said := [["trace_seen", {"by": "lamp", "beside": "", "id": "lamp", "only": "lamp"}]]
+	var lamp := Node3D.new()
+	root.add_child(lamp)
+	lamp.position = Vector3(300, 0, 100)
+	var by := [Vector2(303, 0), Vector2(303, 104)]
+	for calm in [true, false]:
+		ctx.lines.calm = calm
+		ctx.events.run_started.emit("")
+		ctx.events.stage_entered.emit(1, false)
+		_told.clear()
+		_roll(sight, by[0], by[1], 24.0)
+		_t.eq("nothing before it is there, calm %s" % calm, _told, [])
+		ctx.events.trace_left.emit("lamp", lamp)
+		_roll(sight, by[0], by[1], 24.0)
+		_t.eq("rolled past, calm %s" % calm, _told, said if calm else [])
+		_roll(sight, by[1], Vector2(303, 300), 24.0)
+		ctx.lines.calm = true
+		_roll(sight, Vector2(303, 300), Vector2(303, 400), 24.0)
+		_t.eq("rolled on before it was calm, nothing is owed, calm %s" % calm, _told, said if calm else [])
+		_roll(sight, Vector2(303, 200), by[1], 24.0)
+		_t.eq("once in a run, calm %s" % calm, _told, said)
+	ctx.lines.calm = true
+	ctx.events.run_started.emit("")
+	ctx.events.stage_entered.emit(1, false)
+	_told.clear()
+	ctx.events.trace_left.emit("lamp", lamp)
+	_roll(sight, Vector2(303, -200), by[0], 24.0)
+	lamp.position.x = 600.0
+	_roll(sight, by[0], by[1], 24.0)
+	_t.eq("it is where it is now, not where it was", _told, [])
+	lamp.free()
+	_roll(sight, Vector2(603, 0), Vector2(603, 104), 24.0)
+	_t.eq("one that is gone is nothing", _told, [])
 
 
 func _roll(sight: TraceSight, from: Vector2, to: Vector2, mps: float) -> void:

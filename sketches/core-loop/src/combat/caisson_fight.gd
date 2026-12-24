@@ -41,6 +41,7 @@ const KEYS_TURN_LEVEL := 0.35
 var ways := []
 var bowl := Vector2.ZERO
 var rig: Rig
+var _events
 var centre: Vector3
 var lit := -1
 var riding := -1
@@ -119,6 +120,7 @@ static func curve_of(round_bowl: Vector2) -> float:
 func open(warden, base: Node3D, floor_at: Vector3, tubes: Array) -> void:
 	centre = floor_at
 	ways = tubes
+	_events = warden.fleet.events() if warden.get("fleet") != null else null
 	bowl = dish(layout(warden), floor_at)
 	rig = Rig.new()
 	rig.name = "Caisson"
@@ -547,6 +549,9 @@ func _clear_bank() -> void:
 
 
 func lose(left: int) -> void:
+	# The lamp that stays lit can be rolled past from the win on.
+	if left == 0 and _left != 0 and _events != null:
+		_events.trace_left.emit("seventh_lamp", rig.lantern)
 	_left = left
 	if left == 1:
 		_clear_bank()
