@@ -1020,14 +1020,8 @@ func _steer_pod(rec: Dictionary, player, delta: float) -> void:
 		rec["fairlead"] = carriage
 	var craft := pod.get_node_or_null(CraftBall.NODE_NAME)
 	if craft != null:
-		craft.held_at = kit.anchor if kit.get("hooked") == true else Vector3.INF
 		craft.lookout = ctx.get("spawner") if ctx != null else null
-	if kit.get("hooked") == true:
-		steer_fairlead(pod, kit.anchor, delta, carriage)
-	else:
-		var view = get_parent().get("line_view") if get_parent() != null else null
-		if view != null and view.hanger.visible:
-			steer_fairlead(pod, view.hanger_to, INF if view.hanger_fresh else delta, carriage)
+	steer_hook(pod, kit, get_parent().get("line_view") if get_parent() != null else null, delta, carriage)
 	var face: Vector3 = player.state.get("contact_normal") if player.state.get("grounded") == true else Vector3.UP
 	player.set_meta("carrier_bank", update_carrier_bank(pod, face, delta))
 
@@ -1223,6 +1217,21 @@ static func add_fairlead(pod: Node3D) -> Node3D:
 		collar.position = collar_at
 		carriage.add_child(collar)
 	return carriage
+
+
+# The carriage and the arm on it point where the rope goes, whether the hook holds something, flies or comes home.
+func steer_hook(pod: Node3D, kit, view, delta: float, carriage: Node3D = null) -> void:
+	var hooked: bool = kit.get("hooked") == true
+	var loose: Vector3 = view.loose_hook() if view != null and not hooked else Vector3.INF
+	var craft := pod.get_node_or_null(CraftBall.NODE_NAME)
+	if craft != null:
+		craft.held_at = kit.anchor if hooked else loose
+	if hooked:
+		steer_fairlead(pod, kit.anchor, delta, carriage)
+	elif loose.is_finite():
+		steer_fairlead(pod, pod.global_position + view.rope_way(), INF, carriage)
+	elif view != null and view.hanger.visible:
+		steer_fairlead(pod, view.hanger_to, INF if view.hanger_fresh else delta, carriage)
 
 
 func steer_fairlead(pod: Node3D, anchor: Vector3, delta: float, carriage_ref: Node3D = null) -> void:
