@@ -11,6 +11,9 @@ const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const MachineFx := preload("res://src/presentation/machine_fx.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Bodies := preload("res://src/world/enemy_camp_bodies.gd")
+const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
+const HordeCover := preload("res://src/combat/horde_cover.gd")
+const ModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const DeathLeavings := preload("res://src/world/death_leavings.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
@@ -110,7 +113,10 @@ func _run() -> void:
 	_lens.fov = 75.0
 	root.add_child(_lens)
 	_lens.current = true
+	# Without it a broken camp stands in other paints than in the game.
+	Bodies.set_surface_applier(CampSurfaces.apply_to_node)
 	_rule()
+	_opened()
 	var plant := ""
 	for word in OS.get_cmdline_user_args():
 		plant = word.trim_prefix("--plant=") if word.begins_with("--plant=") else plant
@@ -174,6 +180,23 @@ func _rule() -> void:
 		LoosePaint.look(5.0 - i * 0.5)
 	_t.check("150 paints: none is left behind while the lens keeps moving", many.all(func(paint: StandardMaterial3D) -> bool: return paint.distance_fade_max_distance <= 3.6), "")
 	_t.check("the paint it was copied from stays as it was", plain.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_DISABLED)
+
+
+# A piece that still hangs on a living Warden is opened round the ball like his own plates: the coat that opens it takes
+# its place, so it has to thin where the piece did.
+func _opened() -> void:
+	var coat := ShaderMaterial.new()
+	coat.shader = ModelKit.shared_archetype_material("foreground").shader
+	var plain := StandardMaterial3D.new()
+	var drum := LoosePaint.of(plain, 4.0) as StandardMaterial3D
+	for arm: float in ARMS:
+		_look(arm)
+		HordeCover.copy_paint(coat, drum)
+		_t.check("ball at %.1f m: the coat that opens a loose piece thins where the piece does" % arm,
+			coat.get_shader_parameter("lens_fade") == Vector2(drum.distance_fade_min_distance, drum.distance_fade_max_distance), str(coat.get_shader_parameter("lens_fade")))
+	HordeCover.copy_paint(coat, plain)
+	_t.check("the same coat on a machine's plate thins as ever", coat.get_shader_parameter("lens_fade") == ModelKit.LENS_FADE, str(coat.get_shader_parameter("lens_fade")))
+	_look(INF)
 
 
 # Every way of coming loose, and what does it. Each gives back what flies.

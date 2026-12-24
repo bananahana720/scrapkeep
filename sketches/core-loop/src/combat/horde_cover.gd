@@ -7,6 +7,7 @@ const HordeSkin := preload("res://src/combat/horde_skin.gd")
 const Weathered := preload("res://assets/shaders/craft_master_weathering.gdshader")
 const ModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const NearLens := preload("res://src/combat/near_lens.gd")
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 
 # Keep a small pool of the same opaque paint used for the far silhouettes.
 # Stock materials stay on the scene nodes so attack lamps and hit paints
@@ -157,6 +158,7 @@ func _coat(source: Material) -> RID:
 	paint.set_shader_parameter("finish_rows", source.metallic_texture if atlas else null)
 	if weathered:
 		# Painted metal with a wear mask stores the finish in shader fields.
+		paint.set_shader_parameter("lens_fade", LoosePaint.fade_of(source))
 		paint.set_shader_parameter("base_albedo", source.get_shader_parameter("base_albedo"))
 		paint.set_shader_parameter("use_own_uv", false)
 		paint.set_shader_parameter("use_vertex_color", false)
@@ -175,6 +177,8 @@ func _coat(source: Material) -> RID:
 
 # The coat takes over what a machine's own paint shows now.
 static func copy_paint(paint: ShaderMaterial, source: BaseMaterial3D) -> void:
+	# What came loose and still hangs on him thins further off than his plates.
+	paint.set_shader_parameter("lens_fade", LoosePaint.fade_of(source))
 	paint.set_shader_parameter("base_albedo", source.albedo_color)
 	paint.set_shader_parameter("use_vertex_color", source.vertex_color_use_as_albedo)
 	paint.set_shader_parameter("use_painted_tex", source.albedo_texture != null)
