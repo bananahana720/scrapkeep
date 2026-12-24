@@ -162,6 +162,10 @@ void fragment() {
 		float contour = smoothstep(0.45, 0.78, pow(1.0 - ndv, ink_rim_power)) * dist_fade * (1.0 - 0.8 * gone);
 		col = mix(col, ink_color.rgb, contour * 0.92);
 	}
+	// The glass of a lamp that is out is dark: its paint alone would still look lit.
+	if (mask_reaction) {
+		col *= 1.0 - 0.9 * smoothstep(0.8, 1.0, inst_dim) * step(0.9, COLOR.a);
+	}
 	ALBEDO = col;
 	// Only the visor warns. A strike also catches the dimly reflective armour.
 	float light_mask = inst_flash_albedo.a > 0.0 ? reaction : step(0.5, reaction);

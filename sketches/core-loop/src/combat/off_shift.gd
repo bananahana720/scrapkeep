@@ -16,13 +16,25 @@ const STANDING := 14
 const SIGHT_M := 150.0
 const NEAR_M := 60.0
 
-# sink: how far the body settles, as a share of its height. lies: it comes down until its
-# lowest part meets the ground, and lies along the slope.
+# sink: how far the body settles, as a share of its height. lies: it falls over, away from the
+# blow, and lies along the slope as LYING says.
 const MANNERS := {
 	"old_job": {"settle_s": 0.34, "sink": 0.0, "lean": 0.0, "lies": false, "slide": 1.0},
 	"break": {"settle_s": 0.40, "sink": 0.36, "lean": 0.30, "lies": false, "slide": 0.8},
-	"grounded": {"settle_s": 0.8, "sink": 0.12, "lean": 0.34, "lies": true, "slide": 1.0},
+	"grounded": {"settle_s": 0.8, "sink": 0.0, "lean": 0.0, "lies": true, "slide": 1.0},
 }
+# How high the middle of one that fell on its face or on its back is over the ground, as a share
+# of its half height: from its own shape, turned by FALLS_OVER.
+const LYING := {
+	"gap_net": {"face": 1.133, "back": 0.627},
+	"anchor_crew": {"face": 0.774, "back": 1.631},
+	"ballast_heavy": {"face": 1.519, "back": 1.19},
+}
+const FALLS_OVER := deg_to_rad(92.0)
+# It lies this deep in the dirt, and swings over its edge this much higher on the way down.
+const DUG_IN_M := 0.08
+const OVER_EDGE_M := 0.45
+const LYING_WOBBLE := 0.2
 # What comes off a machine that stays: paint plates, dropped tools, rigging.
 const SHED := {
 	"old_job": {"kit": "Paint", "parts": 3, "size": 0.62},
@@ -33,7 +45,7 @@ const SHED := {
 # light in the eyes goes down faster, and out altogether when the machine signs off.
 const PAINT_OFF_S := 1.0
 const EYES_DOWN_S := 0.35
-const CALM := {"old_job": 0.7, "break": 0.5, "grounded": 0.6}
+const CALM := {"old_job": 0.7, "break": 0.5, "grounded": 1.0}
 # Struck down in front of a fast ball it keeps up for a moment and goes out of
 # the way sideways: by all of its own length on that side, and some room more.
 # Then it digs in, so it stands beside the road where it was beaten.
@@ -60,8 +72,6 @@ const WOBBLE_HZ := 2.6
 const REST_S := 7.0
 # How fast one that lies on a slope follows the ground when it is shoved.
 const LIE_RATE := 8.0
-# A part that hangs lower or higher than this is no foot.
-const FOOT_MOST_M := 2.5
 # Once nobody near it is fighting any more it signs off: the lamp goes out, or
 # it gives one slow nod.
 const QUIET_M := 38.0
@@ -92,8 +102,10 @@ var _thrown := 0.0
 var _brake := 0.0
 var _rocked := 0.0
 var _rock_axis := Vector3.RIGHT
-# How far its lowest part was over the ground when it went off shift, and the slope under it.
-var _hung := 0.0
+# 1: it falls on its face, -1: on its back.
+var _falls := 1.0
+var _over_axis := Vector3.RIGHT
+# The slope under it, and the one it has lain down on.
 var _ground := Vector3.UP
 var _lie := Vector3.UP
 var _touching := false
@@ -225,7 +237,8 @@ func _settle_in(art: Node3D) -> void:
 	art.show()
 	for view in art.find_children("*", "GeometryInstance3D", true, false):
 		view.visibility_range_end = SIGHT_M
-		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# One that lies on the ground shows by its shadow that it rests there.
+		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _row.lies else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_skin.append(view)
 		if not _own_number:
 			EnemyModelKit.wear(view)
@@ -242,8 +255,9 @@ func _settle_in(art: Node3D) -> void:
 	_rocked = 0.0
 	if manner == "break":
 		_lamp = _headlamp()
-	if _row.lies:
-		_hung = _foot_height()
+	var face := art.global_basis.z.slide(Vector3.UP).normalized()
+	_over_axis = Vector3.UP.cross(face) if face != Vector3.ZERO else Vector3.RIGHT
+	_falls = 1.0 if away.dot(face) > 0.0 else -1.0
 	_mark_blow(away)
 
 
@@ -378,18 +392,13 @@ func _move(delta: float) -> void:
 		global_position.y = goal
 
 
+func fell_on_face() -> bool:
+	return _falls > 0.0
+
+
 # The slope it has lain down on.
 func lies_along() -> Vector3:
 	return _lie
-
-
-# How high its lowest part is over the ground it stands on.
-func _foot_height() -> float:
-	var foot := INF
-	for view in _skin:
-		if view.is_visible_in_tree() and not view.top_level:
-			foot = minf(foot, (view.global_transform * view.get_aabb()).position.y)
-	return clampf(foot - (global_position.y - half_height), -FOOT_MOST_M, FOOT_MOST_M) if foot != INF else 0.0
 
 
 func _pose(delta: float) -> void:
@@ -397,22 +406,30 @@ func _pose(delta: float) -> void:
 	if _fall == 0.0:
 		_sat += delta
 	var settle := minf(1.0, _sat / float(_row.settle_s))
-	var down := 1.0 - (1.0 - settle) * (1.0 - settle)
-	# One bounce on landing, like somebody dropping onto a crate.
-	var dip := sin(PI * clampf((_sat - float(_row.settle_s)) / 0.26, 0.0, 1.0)) * 0.05 if float(_row.sink) > 0.0 and not _row.lies else 0.0
 	var rock := WOBBLE * exp(-_rocked * 3.4) * cos(TAU * WOBBLE_HZ * _rocked) if not MotionPrefs.reduced_motion else 0.0
-	_tilt.position = Vector3.DOWN * ((float(_row.sink) * down + dip) * half_height + _hung * down)
-	var lean := Basis(global_basis.x, float(_row.lean) * down + (NOD * sin(PI * _signed) if _lamp == null else 0.0))
-	_tilt.basis = Basis(_rock_axis, rock) * lean
 	if _row.lies:
-		_lie = _lie.lerp(_ground, minf(1.0, LIE_RATE * delta)).normalized()
-		_tilt.basis = Basis(Quaternion(Vector3.UP, Vector3.UP.lerp(_lie, down).normalized())) * _tilt.basis
-		# It keels over on its foot, not round its middle.
-		var foot := Vector3.DOWN * (half_height - _hung)
-		_tilt.position += foot - _tilt.basis * foot
+		_lie_down(delta, settle, rock)
+	else:
+		var down := 1.0 - (1.0 - settle) * (1.0 - settle)
+		# One bounce on landing, like somebody dropping onto a crate.
+		var dip := sin(PI * clampf((_sat - float(_row.settle_s)) / 0.26, 0.0, 1.0)) * 0.05 if float(_row.sink) > 0.0 else 0.0
+		_tilt.position = Vector3.DOWN * (float(_row.sink) * down + dip) * half_height
+		var lean := Basis(global_basis.x, float(_row.lean) * down + (NOD * sin(PI * _signed) if _lamp == null else 0.0))
+		_tilt.basis = Basis(_rock_axis, rock) * lean
 	if _lamp != null:
 		_burn_lamp()
 	_wear()
+
+
+# It tips over faster and faster, like everything heavy, and stays down.
+func _lie_down(delta: float, settle: float, rock: float) -> void:
+	var over := settle * settle
+	_lie = _lie.lerp(_ground, minf(1.0, LIE_RATE * delta)).normalized()
+	var up := Vector3.UP.lerp(_lie, over).normalized()
+	var rests: float = LYING[kind]["face" if _falls > 0.0 else "back"] * half_height - DUG_IN_M
+	var high := lerpf(half_height, rests, over) + OVER_EDGE_M * sin(PI * over)
+	_tilt.position = up * high + Vector3.DOWN * half_height
+	_tilt.basis = Basis(Quaternion(Vector3.UP, up)) * Basis(_rock_axis, rock * LYING_WOBBLE * over) * Basis(_over_axis, FALLS_OVER * _falls * over)
 
 
 func _wear() -> void:

@@ -3,6 +3,7 @@ extends SceneTree
 # A beaten heavy machine stays where it fell, harmless, and never costs the
 # ball any speed. A light one leaves parts that roll on, within a fixed number.
 # PLANT --plant-afloat -> [ballast_heavy lies on the ground]
+# PLANT --plant-upright -> [ballast_heavy is much lower than it stood]
 # PLANT --plant-hover -> [a piece that is cleared away stays on the ground]
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -13,7 +14,7 @@ const Augments := preload("res://src/movement/augments.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const STAY := {"plated_brute": "old_job", "prop_crew": "break", "ballast_heavy": "grounded"}
-# These sink down on the ground, whatever its slope.
+# These fall over and lie on the ground, whatever its slope.
 const LIE := ["gap_net", "anchor_crew", "ballast_heavy"]
 const APART := ["chaser", "lobber", "hooker", "mag_trapper", "ramp_flipper", "winch_drone", "burrower", "lamp_swarm", "kite_drone", "line_cutter"]
 const TICK_RATES := [60, 90, 120]
@@ -171,36 +172,61 @@ func _goes_off_shift(kind: String) -> void:
 	t.check("%s rests at its own height" % kind, absf(up) < 0.6, "%.2f m" % up)
 
 
-# Down in one move, its lowest part on the ground a ray meets, along the slope there.
+# It falls over in one move, lies on the ground a ray meets, along the slope there, and looks beaten:
+# much lower than before, lamps out, with a shadow.
 func _lies_on_the_ground(kind: String) -> void:
 	OffShift.clear(self)
 	await _frames(0.05)
 	var body := await _beat(kind, 14.0, true)
-	t.check("%s sinks down" % kind, body != null and body.manner == "grounded")
+	t.check("%s falls over" % kind, body != null and body.manner == "grounded")
 	if not is_instance_valid(body):
 		return
 	var tilt: Node3D = body.get_node("Tilt")
-	var highest := body.global_position.y + tilt.position.y
-	var rose := 0.0
+	var down := INF
+	var back := 0.0
 	for i in ceili(1.5 * Engine.physics_ticks_per_second):
 		await physics_frame
-		var now := body.global_position.y + tilt.position.y
-		rose = maxf(rose, now - highest)
-		highest = minf(highest, now)
+		var upright := tilt.basis.y.y
+		back = maxf(back, upright - down)
+		down = minf(down, upright)
 	var aside := Vector2(tilt.position.x, tilt.position.z).length()
 	t.check("%s stays over its own spot" % kind, aside < body.half_height, "%.2f m aside" % aside)
-	t.check("%s goes down in one move" % kind, rose < 0.05, "%.2f m up again" % rose)
+	t.check("%s goes down in one move" % kind, back < 0.06, "%.2f back up" % back)
 	if T.plant_active("--plant-afloat"):
 		tilt.position.y += 3.4
+	if T.plant_active("--plant-upright"):
+		tilt.transform = Transform3D.IDENTITY
 	var under := _under(body)
-	var foot := INF
-	for view in body.find_children("*", "MeshInstance3D", true, false):
-		if view.is_visible_in_tree() and not view.top_level:
-			foot = minf(foot, (view.global_transform * view.get_aabb()).position.y)
-	var off: float = foot - under.position.y
-	print("%s: lowest part %.2f m over the ground, slope %.1f degrees" % [kind, off, rad_to_deg(Vector3.UP.angle_to(under.normal))])
-	t.check("%s lies on the ground" % kind, off < 0.3 and off > -1.6, "%.2f m" % off)
+	# Measured from the slope it lies on: x is the lowest part of it, y the highest.
+	var lies := _reach(tilt, Transform3D(Basis(Quaternion(under.normal, Vector3.UP)), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -under.position) * tilt.global_transform)
+	var stood := _reach(tilt, Transform3D.IDENTITY)
+	print("%s falls %s: lowest part %.2f m over the ground, %.2f m high instead of %.2f, slope %.1f degrees" % [kind, "on its face" if body.fell_on_face() else "on its back", lies.x, lies.y - lies.x, stood.y - stood.x, rad_to_deg(Vector3.UP.angle_to(under.normal))])
+	t.check("%s lies on the ground" % kind, lies.x < 0.02 and lies.x > -0.25, "%.2f m" % lies.x)
+	t.check("%s is much lower than it stood" % kind, lies.y < (stood.y - stood.x) * 0.8, "%.2f of %.2f m" % [lies.y, stood.y - stood.x])
 	t.check("%s has the slope of the ground" % kind, body.lies_along().angle_to(under.normal) < 0.05, "%.3f" % body.lies_along().angle_to(under.normal))
+	var views := tilt.find_children("*", "GeometryInstance3D", true, false).filter(func(view) -> bool: return view.is_visible_in_tree())
+	t.check("the lamps of %s are out" % kind, views.size() > 1 and views.all(func(view) -> bool: return view.get_instance_shader_parameter(&"inst_dim") == 1.0))
+	t.check("%s has a shadow" % kind, views.all(func(view) -> bool: return view.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON))
+
+
+# How low and how high its own shape reaches, corner by corner.
+func _reach(tilt: Node3D, seen: Transform3D) -> Vector2:
+	var to := seen * tilt.global_transform.affine_inverse()
+	var reach := Vector2(INF, -INF)
+	for view in tilt.find_children("*", "GeometryInstance3D", true, false):
+		if not view.is_visible_in_tree() or view.top_level:
+			continue
+		var places: Array = [Transform3D.IDENTITY]
+		var mesh: Mesh = view.mesh if view is MeshInstance3D else null
+		if view is MultiMeshInstance3D:
+			mesh = view.multimesh.mesh
+			places = range(view.multimesh.instance_count).map(func(i): return view.multimesh.get_instance_transform(i))
+		if mesh == null:
+			continue
+		for place: Transform3D in places:
+			for point in to * view.global_transform * place * mesh.get_faces():
+				reach = Vector2(minf(reach.x, point.y), maxf(reach.y, point.y))
+	return reach
 
 
 func _under(body: Node3D) -> Dictionary:
