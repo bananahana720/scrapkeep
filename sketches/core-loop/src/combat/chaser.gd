@@ -38,6 +38,11 @@ const LUNGE_CLEAR := 0.1
 const RECOIL_CLEAR := 1.6
 const RECOIL_SPEED := 8.0
 const LUNGE_WIDTH := 2.8
+# A ball that has rolled this far within reach, was never going to be where a lunge gets to, and has
+# turned this far round one way, circles it. A slow ball rolling straight on can have the machine
+# beside it for longer than that, but it does not turn.
+const CIRCLED_M := LUNGE_RANGE * 2.5
+const CIRCLED_TURN := PI * 0.75
 const RECOVER := TelegraphRecord.RECOVERY
 const REST := 0.8
 const DAMAGE := 9.0
@@ -100,6 +105,10 @@ var state := State.CHASE:
 			state = v
 			soa_dirty = true
 			way_round.stop()
+			if v == State.CHASE:
+				_circled = 0.0
+				_turned = 0.0
+				_ball_way = Vector3.ZERO
 var lunges := 0
 var vaults := 0
 var air_parries := 0
@@ -111,6 +120,9 @@ var _clock := 0.0
 var _rest := 0.0
 var _vault_cd := 0.0
 var _landed := false
+var _circled := 0.0
+var _turned := 0.0
+var _ball_way := Vector3.ZERO
 # This lunge was aimed at a stopped ball: a short lane, and it springs back off the ball after.
 var _halts := false
 # The ball's pace when the mark appeared, and whether it has got away from it since.
@@ -160,6 +172,8 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	_rest = 0.0
 	_vault_cd = 0.0
 	_landed = false
+	_circled = 0.0
+	_turned = 0.0
 	_vaulting = false
 	_vault_parried = false
 	_interrupted_left = 0.0
@@ -231,6 +245,8 @@ func reset_for_pool() -> void:
 	_rest = 0.0
 	_vault_cd = 0.0
 	_landed = false
+	_circled = 0.0
+	_turned = 0.0
 	_vaulting = false
 	_vault_parried = false
 	_interrupted_left = 0.0
@@ -416,6 +432,7 @@ func _physics_process(delta: float) -> void:
 		State.ASIDE:
 			_step_aside(step_dt)
 		State.CHASE:
+			_watch_circling(step_dt, to_ball)
 			# Flanking and cutting ahead are for a ball that is going somewhere.
 			var slow := LandingBook.slow()
 			var lead := 0.0 if slow else PackPressure.lead_now(pressure, target)
@@ -733,8 +750,34 @@ func strike_point() -> Vector3:
 # Where to lunge at if the wind-up begins `before` seconds from now. One of a pack aims at where
 # the ball will be, so rolling straight on is not a way out. Nor is crawling, whoever comes.
 func _strike_aim(before: float) -> Vector3:
+	if circled():
+		return _led_aim(PackPressure.lead_now(pressure, target), before)
+	return _full_aim(before)
+
+
+# Whether it now strikes at the ball itself, having waited long enough for one that only circles it.
+func circled() -> bool:
+	return _circled >= CIRCLED_M and absf(_turned) >= CIRCLED_TURN
+
+
+func _full_aim(before: float) -> Vector3:
 	var crawls: bool = LandingBook.slow() or target.planar_velocity().length() < LandingBook.SLOW_SPEED
 	return _led_aim(1.0 if crawls or _in_pack() else PackPressure.lead_now(pressure, target), before)
+
+
+# Round a ball that circles it, it would wait for ever. It strikes at the ball itself then, which
+# takes it out onto the ball's way.
+func _watch_circling(step_dt: float, to_ball: Vector3) -> void:
+	var reach := LUNGE_RANGE * LUNGE_RANGE
+	if to_ball.length_squared() >= reach or _full_aim(aside.gather).length_squared() < reach:
+		_circled = 0.0
+		_turned = 0.0
+	else:
+		var way: Vector3 = target.planar_velocity()
+		_circled += way.length() * step_dt
+		if not way.is_zero_approx() and not _ball_way.is_zero_approx():
+			_turned += _ball_way.signed_angle_to(way, Vector3.UP)
+	_ball_way = target.planar_velocity()
 
 
 func _in_pack() -> bool:

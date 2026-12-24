@@ -1,4 +1,4 @@
-# smoke: solo timeout=600s fixed-fps=360
+# smoke: solo timeout=360s fixed-fps=120
 extends SceneTree
 
 # A ball that crawls along, as one does after a shove with no key held, is hit like one that stands still. The
