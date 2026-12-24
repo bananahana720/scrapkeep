@@ -110,7 +110,9 @@ func _bump(hz: int, ball_speed: float, side: float, worst: Dictionary) -> void:
 			scooter.move_to(scooter.global_position, Basis(Vector3.UP, yaw + TAU * (1.0 - pow(1.0 - since, 2.0))))
 		var now: Transform3D = scooter.global_transform
 		peak = maxf(peak, _fastest(scooter, was, now) * hz)
+		# Against his road, which bends round the ring as he flees: a full turn leaves him facing along it again.
 		turned += angle_difference(was.basis.get_euler().y, now.basis.get_euler().y)
+		turned += angle_difference(arena.angle_of(was.origin), arena.angle_of(now.origin))
 		was = now
 	if hz == 90 and T.plant_active("--plant-half-turn"):
 		turned *= 0.5
