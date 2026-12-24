@@ -13,3 +13,42 @@ const BANK_TURN := deg_to_rad(40.0)
 const BANK_CURL := 2.2
 const BANK_LIP := deg_to_rad(165.0)
 const BANK_STEPS := Vector2i(8, 16)
+
+# A ball that is thrown out over the lip, as by a kick off the wall, is turned back in before the outer edge.
+# One steady push does it, the same on its way out and on its way back, so it comes back with the speed it had.
+# It adds to what the ball has. It writes nothing, and it leaves a ball alone that lies up there or rolls in the rim.
+const EDGE := 35.9
+const FROM := 31.0
+const LEAST_ROOM := 0.6
+
+# The push begins this high above the deck, over the lip.
+var above := lip_height() + 0.8
+var _since := INF
+var _push := 0.0
+
+
+static func lip_height() -> float:
+	return BANK_BEND - (BANK_BEND - BANK_CURL) * cos(BANK_TURN) - BANK_CURL * cos(BANK_LIP)
+
+
+# The push on a ball this far from the middle, this high above the deck and with this speed.
+func lead_back(flat: Vector3, height: float, velocity: Vector3) -> Vector3:
+	var far := flat.length()
+	if height < above or far < FROM or far < _since and _since < INF:
+		let_go()
+		return Vector3.ZERO
+	var out := flat / far
+	var leaving := velocity.dot(out)
+	if leaving > 0.0:
+		_since = minf(_since, far)
+		_push = maxf(_push, leaving * leaving * 0.5 / maxf(EDGE - far, LEAST_ROOM))
+	if _push == 0.0:
+		return Vector3.ZERO
+	# What it takes to go round the hall that far out comes on top.
+	var round := (velocity - out * leaving) * Vector3(1, 0, 1)
+	return -out * (_push + round.length_squared() / far)
+
+
+func let_go() -> void:
+	_since = INF
+	_push = 0.0

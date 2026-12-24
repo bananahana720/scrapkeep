@@ -78,6 +78,8 @@ var _trace_enabled := OS.get_environment("WAKING_TRACE") == "1"
 var _swing_pass := -1
 var _landed_at := -INF
 var _from_bank := false
+# What leads a ball back that is thrown out over the rim.
+var rim := Rim.new()
 # What went past while the ball was up on the bank.
 var _passed := {}
 var _broom_side := 0.0
@@ -203,6 +205,7 @@ func _physics_process(delta: float) -> void:
 	var flat := ball - _center
 	flat.y = 0.0
 	var clearance := ball.y - _top()
+	lead_back(flat, clearance)
 	if _finale.running():
 		_play_finale(delta, ball)
 		return
@@ -262,6 +265,17 @@ func _physics_process(delta: float) -> void:
 	warden.posture_model().posture = 0.0
 	ctx.flow.boss_plating = live_plating()
 	_publish_posture()
+
+
+# A ball in the air that was thrown out over the rim. The rope is the player's, and what touches something is not in the air.
+func lead_back(flat: Vector3, clearance: float) -> void:
+	var player = ctx.player
+	if player.kit.hooked or player.state.grounded or player.in_set_piece() or player.body().get_contact_count() > 0:
+		rim.let_go()
+		return
+	var push := rim.lead_back(flat, clearance, player.state.velocity)
+	if push != Vector3.ZERO:
+		player.add_external_accel(push)
 
 
 # Where the player looks, level with the deck. The machine moves itself into this
