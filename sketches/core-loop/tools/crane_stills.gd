@@ -1,7 +1,7 @@
 extends "res://tools/rogue_film.gd"
 
 # Stills of the gate crane's first fight from the player's own camera: its thrown boiler lying between the
-# lens and the ball, beside the ball and from further off.
+# lens and the ball, beside the ball and from further off, and the ball standing still inside the crane.
 #   -- --site=own --via=x,z;x,z --alone=1 --dir=<folder>
 # Headless it saves nothing and only says what each picture would hold.
 
@@ -27,6 +27,7 @@ func _ride(way: Vector2, seconds: float) -> void:
 	_src.hold.clear()
 	await _throw(rogue, way)
 	await _boiler_stills(rogue)
+	await _inside_still(rogue, way)
 
 
 func _tick() -> void:
@@ -85,6 +86,21 @@ func _boiler_stills(rogue: Node3D) -> void:
 		_say(shot[0], rogue, "boiler %.1f m from the ball, %.1f m from the lens" % [
 			at.distance_to(boiler.global_position), _game.camera.cam.global_position.distance_to(boiler.global_position)])
 		await _save(shot[0])
+
+
+# A ball that has stopped inside its body, as it stands for a moment before it is set beside it.
+func _inside_still(rogue: Node3D, way: Vector2) -> void:
+	var look := Vector3(way.x, 0.0, way.y).normalized()
+	var at := _ground(Vector2(rogue.global_position.x, rogue.global_position.z)) + Vector3.UP * 1.05
+	_game.player.exceptions.hold(rogue)
+	_hold(at, look)
+	await _tick()
+	_game.camera.snap(look)
+	for _i in Engine.physics_ticks_per_second / 2:
+		_hold(at, look)
+		await _tick()
+	_say("ball_inside", rogue, "the ball at the crane's middle, %.1f m from the lens" % _game.camera.cam.global_position.distance_to(at))
+	await _save("ball_inside")
 
 
 func _say(name: String, rogue: Node3D, more: String) -> void:
