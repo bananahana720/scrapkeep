@@ -464,7 +464,7 @@ func _on_end() -> void:
 	_flip_t = 0.0
 	_deployed_disc = null
 	if machine != null:
-		machine.show_load(1.0)
+		machine.show_load(0.0 if _taken else 1.0)
 	live_seconds = BASE_LIVE_SECONDS
 	if is_instance_valid(_pile):
 		_pile.drop()
@@ -484,6 +484,9 @@ func _exit_tree() -> void:
 
 
 func _pose() -> void:
+	if machine != null and _bare and not recovering():
+		_bare = false
+		machine.show_load(1.0)
 	if _top_disc == null:
 		return
 	var t := 0.0

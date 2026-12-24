@@ -63,10 +63,10 @@ func _process(delta: float) -> bool:
 			if _wait == 30:
 				var cards: Array = _game.screens.class_cards()
 				_click(cards[1] if cards.size() > 1 else null)
-				_report("class card", cards.size() == _game.flow.classes.size() and _game.flow.in_play()
+				_report("class card", cards.size() == _game.flow.roster().size() and _game.flow.in_play()
 						and _game.run.class_def != null and _game.run.class_def.id == _game.flow.classes[1].id,
 					"%d cards for %d classes; the second card's click started %s"
-						% [cards.size(), _game.flow.classes.size(), _game.run.class_def.id if _game.run.class_def != null else "nothing"])
+						% [cards.size(), _game.flow.roster().size(), _game.run.class_def.id if _game.run.class_def != null else "nothing"])
 				_phase = "die"
 				_wait = 0
 		"die":

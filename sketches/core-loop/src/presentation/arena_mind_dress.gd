@@ -805,7 +805,8 @@ func restore_environment() -> void:
 
 func release() -> void:
 	if is_instance_valid(_distance):
-		_distance.give_back(_stage_root.get_ref() as Node3D)
+		var stage := _stage_root.get_ref() as Node3D
+		_distance.give_back(null if stage == null or _module.ctx.terrain.is_leaving(stage) else stage)
 	_distance = null
 	restore_environment()
 	for row in _greybox:

@@ -36,6 +36,7 @@ const GRIP_PATH := "res://src/movement/grip.gd"
 const AUGMENTS_PATH := "res://src/movement/augments.gd"
 const HUD_PATH := "res://src/ui/hud.gd"
 const NEXT_MORNING_PATH := "res://src/ui/next_morning.gd"
+const DriverCache := preload("res://src/core/driver_cache.gd")
 const KeyGate := preload("res://src/ui/key_gate.gd")
 const Screens := preload("res://src/ui/screens.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
@@ -67,6 +68,7 @@ const RunStore := preload("res://src/core/run_store.gd")
 const TUNE_ROWS_PATH := "res://src/core/tune_rows.gd"
 const MUSIC_CREDIT_PATH := "res://src/presentation/music_credit.gd"
 const RADIO_DECK_PATH := "res://src/presentation/radio_deck.gd"
+const CAMP_MORNING_PATH := "res://src/presentation/camp_morning.gd"
 const LAUNCH_TAKE_PATH := "res://src/presentation/launch_take.gd"
 const OPENING_PATH := "res://src/presentation/opening.gd"
 const Worlds := preload("res://src/core/worlds.gd")
@@ -82,6 +84,7 @@ const FIRST_DRAWS_PATH := "res://src/presentation/first_draws.gd"
 const BOSS_CODEX_PATH := "res://src/boss/codex_entries.gd"
 const CALLER_TILE_PATH := "res://src/ui/caller_tile.gd"
 const FLOURISH_PLAYER_PATH := "res://src/presentation/flourish_player.gd"
+const MINE_WATER_PATH := "res://src/presentation/mine_water.gd"
 const PANEL_DRAWER_PATH := "res://src/ui/panel_drawer.gd"
 const AUTO_PAUSE_PATH := "res://src/ui/auto_pause.gd"
 const QUALITY_PRESETS := ["high", "low", "target"]
@@ -99,6 +102,7 @@ const MOTION_STATIC_SPECS := [
 	[BOSS_PLATE_PATH, "reduced_motion"],
 	[WORLD_FX_PATH, "preferred"],
 	[FLOURISH_PLAYER_PATH, "reduced_motion"],
+	[MINE_WATER_PATH, "calm"],
 ]
 const PARK_BG_PATHS := [
 	CLASS_CARD_PATH,
@@ -139,6 +143,11 @@ const GAMEPLAY_BG_PATHS := [
 	AUGMENTS_PATH,
 ]
 const GAMEPLAY_SETUP_STEPS := 6
+# Of a first start's wait, the part that is over when everything is loaded: 39 of 53 seconds.
+const LOADED_SHARE := 0.7
+# The longest step of the loading took 68 s, measured with four threads on a busy computer.
+const PARK_PATIENCE_MS := 120000
+const PARK_FRAME_MS := 100
 const GAMEPLAY_STAGE_LABELS := [
 	"Waking the crew",
 	"Building the park",
@@ -225,6 +234,7 @@ var hud
 var screens
 var radio_deck
 var launch_take
+var camp_morning
 # Only on a first start, until the covered park has compiled.
 var first_draws
 var _park_asked := false
@@ -283,12 +293,17 @@ var staged_boot_override := false
 var _menu_music: AudioStreamPlayer
 var _menu_ready := false
 var _gameplay_ready := false
+var _park_share := 0.0
+var _park_loaded := -1.0
+var _park_still_ms := 0
+var _park_asked_ms := 0
 var _pending_play_action := ""
 var _camp_wanted := false
 # Set for as long as the game runs. The card takes its own mark away once it has faded.
 var _booted_in_steps := false
 const CAMP_WAIT := "Lighting the lamps"
 var _pending_pilot := -1
+var _pending_since_ms := 0
 var _gameplay_bg_queue: Array[String] = []
 var _park_scripts_total := 0
 var _gameplay_bg_total := 0
@@ -346,6 +361,38 @@ func gameplay_load_progress() -> float:
 	var total := maxi(1, _gameplay_bg_total + GAMEPLAY_SETUP_STEPS)
 	var step_done := maxi(0, _gameplay_setup_step - int(_building_module))
 	return clampf(float(_gameplay_bg_done + step_done) / float(total), 0.0, 0.99)
+
+
+# The one question whoever waits for the first park asks. `share` goes from 0 to 1 and never back before the title comes up
+# again. `state` is
+#   coming         wait on
+#   ready          a launch that starts now ends with a ball that can be steered at once. Only here share is 1.
+#   launch_anyway  waiting longer does not help: launch, and the cover of the launch takes the rest
+# On a first start the shaders are still compiled behind the launch, so there it ends with launch_anyway.
+func first_park() -> Dictionary:
+	var stands: bool = _gameplay_ready and ctx.terrain.is_ready(1) and _first_ground_ready()
+	var now := SimClock.display_msec()
+	var loaded := gameplay_load_progress()
+	# A frame that stood still for long counts as a short one: nothing could move in it.
+	_park_still_ms = 0 if loaded != _park_loaded or _driver_busy() else _park_still_ms + mini(now - _park_asked_ms, PARK_FRAME_MS)
+	_park_loaded = loaded
+	_park_asked_ms = now
+	var answer := park_answer(loaded, stands, _first_start, _park_still_ms)
+	_park_share = maxf(_park_share, answer.share)
+	answer.share = _park_share
+	return answer
+
+
+# Compiles still out. Launching now would leave them all to one standing frame.
+func _driver_busy() -> bool:
+	return first_draws != null and first_draws.holds_workers()
+
+
+static func park_answer(loaded: float, stands: bool, compiles: bool, still_ms: int) -> Dictionary:
+	if stands and not compiles:
+		return {"state": &"ready", "share": 1.0}
+	var share := minf(loaded, 0.99) * (LOADED_SHARE if compiles else 1.0)
+	return {"state": &"launch_anyway" if stands or still_ms >= PARK_PATIENCE_MS else &"coming", "share": share}
 
 
 func _gameplay_stage_label() -> String:
@@ -464,8 +511,7 @@ func _ready() -> void:
 	if has_meta(&"intro_hold"):
 		cover_park(true)
 		if not AppShell.headless() and use_staged_boot() and RenderingServer.get_rendering_device() != null:
-			var adapter := RenderingServer.get_video_adapter_name().validate_filename().replace(" ", "_").to_lower()
-			var path := "user://vulkan/pipelines.%s.%s.cache" % [RenderingServer.get_current_rendering_method(), adapter]
+			var path := DriverCache.path()
 			# The driver can rewrite a warm cache before the menu is ready.
 			# Use its timestamp only for installations predating our marker.
 			_cache_marker = path + ".ready"
@@ -914,6 +960,7 @@ func _setup_gameplay_controls() -> void:
 		launch_take.first_start = _first_start
 	launch_take.finished.connect(_on_take_finished)
 	launch_take.settling_changed.connect(_on_settling_changed)
+	launch_take.driver_busy = _driver_busy
 	_add_next_morning(_take_script(NEXT_MORNING_PATH))
 	notes = _take_script(FIELD_NOTES_PATH).new()
 	notes.name = "FieldNotes"
@@ -1185,6 +1232,7 @@ func _prepare_controls() -> void:
 	add_child(launch_take)
 	launch_take.finished.connect(_on_take_finished)
 	launch_take.settling_changed.connect(_on_settling_changed)
+	launch_take.driver_busy = _driver_busy
 	_add_next_morning(load(NEXT_MORNING_PATH))
 	notes = (load(FIELD_NOTES_PATH) as Script).new()
 	notes.name = "FieldNotes"
@@ -1295,6 +1343,10 @@ func _menu_step_once() -> void:
 			add_child(hub)
 			hub.setup(self)
 			hub.camp_store = ctx.profile
+			camp_morning = _take_script(CAMP_MORNING_PATH).new()
+			add_child(camp_morning)
+			camp_morning.setup(hub, self)
+			camp_morning.darkened.connect(_raise_first_park)
 			hub.guests.append(CAMP_ANSWERS)
 		3:
 			script.watch(self)
@@ -1372,7 +1424,7 @@ func _step_menu_modules_later() -> void:
 			BackgroundLoads.request(next_path)
 			_bg_inflight = next_path
 			break
-	if _gameplay_ready and _menu_step >= MENU_STEPS and flow != null and flow.state_name() == "title" and camp_hub != null and _bg_inflight.is_empty():
+	if _gameplay_ready and _menu_step >= MENU_STEPS and flow != null and flow.state_name() in ["title", "class_select"] and camp_hub != null and _bg_inflight.is_empty():
 		camp_hub.build_a_little()
 	if not _gameplay_ready or _menu_wait < 0 or _menu_step >= MENU_STEPS:
 		return
@@ -1756,6 +1808,11 @@ func pilot_unlocked(def) -> bool:
 	return def.starter or (tuning != null and tuning.sitting()) or ctx.profile.has_pilot(def.id)
 
 
+# Freed, and with a body to roll in. Every page that offers a pilot asks this one.
+func pilot_choosable(def) -> bool:
+	return def.choosable_by(ctx.profile, tuning != null and tuning.sitting())
+
+
 # The world and Camp do not read the profile. These are their questions about earlier runs.
 func seen_before(key: String) -> bool:
 	return ctx.profile == null or ctx.profile.is_seen(key)
@@ -1854,6 +1911,8 @@ func _process(delta: float) -> void:
 		_step_menu_music(delta)
 	if _camp_wanted:
 		_step_camp()
+	if _gameplay_ready and _pending_pilot >= 0:
+		_step_morning()
 	if test_mode:
 		return
 	_step_menu_modules_later()
@@ -2106,6 +2165,8 @@ func hold_for_dev(on: bool) -> void:
 
 
 func _on_flow_changed(_state: String) -> void:
+	if _state == "title":
+		_park_share = 0.0
 	if _state == "title" and _gameplay_ready and presentation != null and presentation.title_stage == null:
 		_restore_title()
 	if _state != "class_select":
@@ -2159,10 +2220,60 @@ func pick_pilot(index: int) -> void:
 			screens.wait_for_park(index)
 			screens.sync_play_waiting(true, gameplay_load_progress(), _gameplay_stage_label())
 		return
+	if launch_take.busy() or _pending_pilot >= 0 or morning_playing():
+		return
+	if launch_take.force_live or not _take_live():
+		_take_off(index)
+		return
+	_pending_pilot = index
+	_pending_since_ms = Time.get_ticks_msec()
+	_step_morning()
+
+
+func morning_playing() -> bool:
+	return camp_morning != null and camp_morning.playing()
+
+
+# The day starts in Camp and goes on to the run. Whoever picks a pilot before Camp stands waits for the rest of
+# it, but not for long: then the run starts by itself.
+func _step_morning() -> void:
+	const FRAME_USEC := 9000
+	const PATIENCE_MS := 6000
+	var index := _pending_pilot
+	var late := Time.get_ticks_msec() - _pending_since_ms > PATIENCE_MS
+	var up := false
+	if _menu_step < MENU_STEPS:
+		if _bg_loaded.has(MENU_PATHS[_menu_step]) or _bg_queue.is_empty() and _bg_inflight.is_empty():
+			_menu_step_once()
+	else:
+		var from := Time.get_ticks_usec()
+		up = camp_hub.build_a_little()
+		while not up and not camp_hub.only_waits() and Time.get_ticks_usec() - from < FRAME_USEC:
+			up = camp_hub.build_a_little()
+	if not up and not late:
+		screens.wait_for_park(index)
+		screens.sync_play_waiting(true, camp_hub.how_built() if _menu_step >= MENU_STEPS else 0.0, CAMP_WAIT)
+		return
+	_pending_pilot = -1
+	screens.sync_play_waiting(false, 1.0)
+	if not up or not camp_morning.play(camp_morning.days() + 1, flow.classes[index], _take_off.bind(index)):
+		_take_off(index)
+
+
+# The scene leaves the threads idle, and the first park's pipe works are the slowest thing behind the cover.
+func _raise_first_park() -> void:
+	var first = ctx.terrain.map_for(1)
+	if presentation != null and "park" in first:
+		presentation.raise_pipe_works(first.park.get("pipe_rows", []), ctx.terrain.still_height(1))
+
+
+func _take_off(index: int) -> void:
 	cover_park(false)
 	launch_take.live = _take_live()
 	launch_take.destination(ctx.stages.of(1))
 	launch_take.play(func():
+		if morning_playing():
+			camp_morning.leave()
 		if flow.state_name() == "class_select":
 			_begin_opening()
 		flow.choose_class(index), _leave_menu.bind(flow.classes[index].id if index >= 0 and index < flow.classes.size() else ""), _dam_drawn, _first_ground_ready)
@@ -2181,7 +2292,7 @@ func gate_pilot() -> Resource:
 	var last: String = ctx.profile.last_pilot() if ctx.profile != null else ""
 	var first: Resource = null
 	for def in flow.classes:
-		if not pilot_unlocked(def):
+		if not pilot_choosable(def):
 			continue
 		if def.id == last:
 			return def
@@ -2332,7 +2443,7 @@ func _dam_drawn() -> bool:
 					effects.prepare_view()
 				if ctx.run.start_pick_pending():
 					first_draws.stand(ctx.build.racks.gift_view())
-				first_draws.mark()
+				first_draws.mark(presentation.has_lit_room())
 			if first_draws.settled():
 				_boot("first_draws_settled")
 				_show_first_draws()
@@ -2507,6 +2618,7 @@ static func set_motion_statics(on: bool) -> void:
 func set_reduced_motion(on: bool) -> void:
 	_reduced_motion_cached = on
 	set_motion_statics(on)
+	_tell_comfort_followers()
 	if ResourceLoader.has_cached(WORLD_FX_PATH):
 		var wfx_cur = (load(WORLD_FX_PATH) as Script).get("current")
 		if is_instance_valid(wfx_cur):
@@ -2533,8 +2645,14 @@ func set_reduced_motion(on: bool) -> void:
 				node.reduced_motion = on
 
 
+func _tell_comfort_followers() -> void:
+	if is_inside_tree():
+		get_tree().call_group(MotionPrefs.FOLLOWERS, "comfort_changed")
+
+
 func set_reduce_flashes(on: bool) -> void:
 	FlashGuard.on = on
+	_tell_comfort_followers()
 	if is_inside_tree() and ResourceLoader.has_cached(FX_LIBRARY_PATH):
 		var fx_lib := load(FX_LIBRARY_PATH) as Script
 		for p in get_tree().get_nodes_in_group(String(fx_lib.get("HEAT_GROUP"))):
@@ -2750,7 +2868,7 @@ static func _launch_flag(flag: String) -> bool:
 
 
 func screen_key(key: int) -> bool:
-	if (launch_take != null and launch_take.busy()) or (key_gate != null and key_gate.holding()):
+	if (launch_take != null and launch_take.busy()) or (key_gate != null and key_gate.holding()) or morning_playing():
 		return true
 	match flow.state_name():
 		"title":
@@ -2793,9 +2911,11 @@ func screen_key(key: int) -> bool:
 				screens.refresh_lab_row()
 				return true
 		"class_select":
-			if key >= KEY_1 and key < KEY_1 + mini(flow.classes.size(), 9):
-				if pilot_unlocked(flow.classes[key - KEY_1]):
-					pick_pilot(key - KEY_1)
+			var cards: Array = flow.roster()
+			if key >= KEY_1 and key < KEY_1 + mini(cards.size(), 9):
+				var def: Resource = cards[key - KEY_1]
+				if pilot_choosable(def):
+					pick_pilot(flow.classes.find(def))
 				return true
 		"dead":
 			if key == KEY_N:

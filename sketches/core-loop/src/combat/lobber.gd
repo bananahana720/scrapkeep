@@ -639,6 +639,11 @@ class ClusterWatcher extends Node:
 				enemy.take_damage(CHAIN_BLAST_DAMAGE)
 
 
+# The cluster shot marks the ground it is about to hit, and that mark says "leave" by its own sound.
+func mark_warns() -> bool:
+	return _cluster_active
+
+
 func _shell_ring() -> Dictionary:
 	var shells := get_tree().get_nodes_in_group("enemy_shot")
 	for i in range(shells.size() - 1, -1, -1):

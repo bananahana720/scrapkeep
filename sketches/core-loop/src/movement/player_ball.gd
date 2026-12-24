@@ -268,6 +268,7 @@ func setup(tuning_ref, events_ref, spawn: Vector3) -> void:
 	_build_augment_visuals()
 	indicator = Indicator.new()
 	indicator.name = "Indicator"
+	indicator.ball_at = shown_position
 	add_child(indicator)
 	_rigid.set_active(true)
 	reset_to(spawn_point)
@@ -580,6 +581,13 @@ func class_color() -> Color:
 func yours(shape: Dictionary) -> Dictionary:
 	shape["color"] = class_color()
 	shape["ticks"] = class_def.shape if class_def != null else "ring"
+	return shape
+
+
+# The mark of a strike that lies there. A strike is cream, as the pilot's own strike rings are: the pilot's colour is
+# for aiming.
+func my_strike(shape: Dictionary) -> Dictionary:
+	yours(shape)["color"] = Palette.LEDGER_CREAM
 	return shape
 
 
@@ -1342,7 +1350,7 @@ func _step_harpoon_buffer(delta: float) -> void:
 		_refuse_harpoon()
 
 
-# An empty throw flies out and comes home. Only once it is home it counts as empty and is heard.
+# An empty throw flies out and comes home. The throw is heard at once, the dry tick only when it is home and counts as empty.
 func step_empty_throw(delta: float) -> void:
 	if kit.empty_age < 0.0:
 		return

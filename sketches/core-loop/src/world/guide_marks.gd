@@ -32,7 +32,14 @@ const FINISH_WORLD := {
 const WORLD_LOOKS := {
 	1: {"chalk": Color("d9d0b6"), "scuff": Color("2a221c"), "lamp_bulb": Color("f2bc64"), "lamp_steel": Color("33322e")},
 	2: {"chalk": Color("cfd2cd"), "scuff": Color("16191c"), "lamp_bulb": Color("f4a64a"), "lamp_steel": Color("26292b")},
-	3: {"chalk": Color("efe4c4"), "scuff": Color("2a221c"), "lamp_bulb": Color("ffd27d"), "lamp_steel": Color("2d3439")},
+	3: {
+		"chalk": Color("efe4c4"),
+		"scuff": Color("2a221c"),
+		"lamp_bulb": Color("ffd27d"),
+		"lamp_steel": Color("2d3439"),
+		"plain_iron": Color("7a7a74"),
+		"cache_iron": Color("68696a"),
+	},
 }
 
 const LAMP_SPACING_M := 8.5

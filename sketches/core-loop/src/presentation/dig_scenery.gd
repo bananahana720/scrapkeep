@@ -13,6 +13,7 @@ const WorldLook := preload("res://src/presentation/world_look.gd")
 const PitProps := preload("res://src/world/pit_props.gd")
 const CaveVault := preload("res://src/presentation/cave_vault.gd")
 const StillLake := preload("res://src/presentation/still_lake.gd")
+const MineWater := preload("res://src/presentation/mine_water.gd")
 const LakeRows := preload("res://src/core/lake_rows.gd")
 const LAMP_HALO_SHADER := preload("res://assets/park/lamp_halo.gdshader")
 const BASALT_COLUMN_SHADER := preload("res://assets/park/basalt_columns.gdshader")
@@ -23,7 +24,6 @@ const LAMP_STRINGS := [
 	[Vector2(-67.0, 33.0), Vector2(-85.0, 67.0), Vector2(-86.0, 100.0)],
 ]
 const MINE_LAMP_GLB := "res://assets/models/world_two/sink_lamp_post.glb"
-const LAMP_STUMP_GLB := "res://assets/models/world_two/sink_lamp_post_stump.glb"
 const ConduitCable := preload("res://src/presentation/conduit_cable.gd")
 const CounterweightDress := preload("res://src/presentation/counterweight_dress.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -100,14 +100,21 @@ static func _on_stage_built(stage: int, ctx) -> void:
 		var map = ctx.terrain.map_for(stage)
 		if not ParkSites.is_park(map) or int(row.get("world", 0)) != 2 or root.visible or root.get_node_or_null("DigScenery") != null:
 			return
-		var builder := new()
-		var scenery: Node3D = builder._begin_park(root, map, ctx.terrain.ground_callable(stage), stage)
-		var step := ParkBuild.new()
-		step.name = "ParkBuild"
-		step.builder = builder
-		step.flow = ctx.flow
-		scenery.add_child(step)
+		build_ahead(root, map, ctx.terrain.ground_callable(stage), stage, ctx.flow)
 		return
+
+
+## Starts a park's pass under `stage_root` a step a frame, for a stage built ahead. `flow` holds the steps back
+## while a fight goes on; the cave roof is planned behind them all the same.
+static func build_ahead(stage_root: Node3D, map, ground: Callable, stage: int, flow) -> Node3D:
+	var builder := new()
+	var scenery: Node3D = builder._begin_park(stage_root, map, ground, stage)
+	var step := ParkBuild.new()
+	step.name = "ParkBuild"
+	step.builder = builder
+	step.flow = flow
+	scenery.add_child(step)
+	return scenery
 
 
 class ParkBuild extends Node:
@@ -235,7 +242,9 @@ func _begin_park(stage_root: Node3D, map, ground: Callable, stage: int) -> Node3
 				.map(func(row: Dictionary) -> Dictionary:
 					var at := Vector2(row["at"][0], row["at"][1])
 					return {"at": at, "foot": _sites.height(at), "high": float(row.get("top_m", PitProps.ROOF_H))})
-		_vault = CaveVault.new(cave, map.park["park_rows"], _sites.height, slabs)
+		# A Callable keeps no hold on its object, and this builder can be freed while the roof is still planned.
+		var sites := _sites
+		_vault = CaveVault.new(cave, map.park["park_rows"], func(at: Vector2) -> float: return sites.height(at), slabs)
 		_vault.start()
 		_fx.vault = _vault
 	return _scenery
@@ -1064,6 +1073,9 @@ func _park_valley_canon(batches: Dictionary, sites: ParkSites, landmark_kind: St
 		])
 		_build_pit_waylamps(_scenery, sites)
 		_build_pit_swing_frames(_scenery, sites)
+		var pools := MineWater.new()
+		_scenery.add_child(pools)
+		pools.setup(sites.map.park.works.rows, func(x: float, z: float) -> float: return sites.height(Vector2(x, z)))
 		_build_pit_hill3_trace(_scenery, sites)
 		_build_pit_secret_clues(_scenery, sites)
 	elif landmark_kind == "sinkhole":
@@ -1133,19 +1145,6 @@ static func _in_own_colours(source: Mesh) -> Mesh:
 	return mesh
 
 
-# The second post of this pair snapped off; its top lies pointing away from the track.
-static func _add_lip_stump(scenery: Node3D, at: Vector2, sites: ParkSites) -> void:
-	var packed := load(LAMP_STUMP_GLB) as PackedScene
-	if packed == null:
-		return
-	var stump := packed.instantiate() as Node3D
-	stump.name = "PitLipStump"
-	for part: MeshInstance3D in stump.find_children("*", "MeshInstance3D", true, false):
-		part.mesh = _in_own_colours(part.mesh)
-	stump.transform = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * 1.5), Vector3(at.x, sites.height(at) - 0.1, at.y))
-	scenery.add_child(stump)
-
-
 # A haulage signal for trucks that no longer come: a mast, a dropped arm, and the lever that worked it.
 static func _add_lip_signal(scenery: Node3D, at: Vector2, sites: ParkSites) -> void:
 	var kit := IndustrialKit.new()
@@ -1172,9 +1171,7 @@ func _build_pit_waylamps(scenery: Node3D, sites: ParkSites) -> void:
 			continue
 		var lip := Vector2(float(row.at[0]), float(row.at[1]) - float(row.size[0]) * 0.5)
 		places.append_array(_lip_lamp_places(String(row.lip_lamps), lip, sites))
-		if row.lip_lamps == "broken":
-			_add_lip_stump(scenery, lip + Vector2(-10.5, -1.25), sites)
-		elif row.lip_lamps == "signal":
+		if row.lip_lamps == "signal":
 			_add_lip_signal(scenery, lip + Vector2(10.5, -1.25), sites)
 	var base_mesh: Mesh = null
 	var lamp_mesh: Mesh = null
