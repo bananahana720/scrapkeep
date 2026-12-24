@@ -29,6 +29,7 @@ const T := preload("res://tests/support/t.gd")
 const RATES := [60, 90, 120]
 const SPEEDS := [14.0, 20.0, 30.0]
 const RELAY_STAGES := [3, 4, 5]
+const ELSEWHERE_M := 60.0
 # Two headings a ball can roll through each ring on, out of those --measure tries.
 const LANES := {3: [0.0, 90.0], 4: [90.0, 180.0], 5: [0.0, 90.0]}
 const PIT := 3
@@ -314,12 +315,13 @@ func _question(what: String) -> void:
 		foe.global_position = here
 	await _seconds(1.0)
 	t.check("%s: a fight left 700 m behind ends, but not at once" % what, before and not g.flow.duel_on(), "%s then %s" % [before, g.flow.duel_on()])
-	foe.global_position = here + Vector3(100, 0, 0)
+	# The ball has rolled on meanwhile: what counts is where it is now.
+	foe.global_position = g.player.ball_position() + Vector3(100, 0, 0)
 	await _frames(2)
 	t.check("%s: and it is on again for a ball that comes back" % what, g.flow.duel_on(), _now())
 	await _no_foe(foe)
 	# The real one, handed over by the world.
-	var rogue = g.ctx.spawner.spawn_enemy("rogue_skip", here + Vector3(40, 4, 0))
+	var rogue = g.ctx.spawner.spawn_enemy("rogue_skip", g.player.ball_position() + Vector3(40, 4, 0))
 	g.world.rogue = rogue
 	await _frames(2)
 	t.check("%s: a machine the world met counts" % what, g.flow.duel_on(), _now())
@@ -414,6 +416,8 @@ func _held_back(what: String, who: String, pockets: bool) -> void:
 				g.flow.begin_fight()
 		await _frames(2)
 		told.clear()
+		# Crews come only where the stage is not calm: without this their sites would wait with no fight at all.
+		g.ctx.calm = false
 		for i in Engine.physics_ticks_per_second:
 			g.player.reset_to(at)
 			await physics_frame
@@ -421,7 +425,8 @@ func _held_back(what: String, who: String, pockets: bool) -> void:
 		t.check("%s: %s holds back %s" % [what, who, s.id], waited, str(told))
 		if foe != null:
 			# The fight ends while the ball is somewhere else: nothing begins. It begins once the ball is there.
-			var elsewhere: Vector3 = g.ctx.terrain.drop_point(at.x, at.z, 200.0)
+			var elsewhere: Vector3 = g.ctx.terrain.spawn_point(g.run.stage) + Vector3.UP
+			t.check("%s: (premise) the ball is far from %s meanwhile" % [what, s.id], _flat(elsewhere, at) > ELSEWHERE_M, "%.0f m" % _flat(elsewhere, at))
 			foe.free()
 			g.flow.meet_rival(null)
 			for i in ceili((Flow.DUEL_CALM_S + 0.5) * Engine.physics_ticks_per_second):
@@ -435,6 +440,7 @@ func _held_back(what: String, who: String, pockets: bool) -> void:
 				if _begun(s):
 					break
 			t.check("%s: and %s begins for a ball that is there" % [what, s.id], _begun(s) or s.done or s.failed)
+		g.ctx.calm = true
 		s.done = true
 	print("%s, %s: kinds asked %s" % [what, who, kinds.keys()])
 
