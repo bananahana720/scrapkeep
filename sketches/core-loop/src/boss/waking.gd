@@ -128,6 +128,7 @@ func enter_arena(entry_velocity: Vector3) -> void:
 		_floor_bodies[k] = body
 	_sieve.line_shaft(ArenaWakingDress.WALL_RADIUS + 1.0)
 	_sieve.build_tools()
+	_sieve.help_minds(ctx.player.shown_position)
 	_sieve.pose(floors, floors.floor_height(1))
 	warden.collision_layer = 0
 	warden.collision_mask = 0
@@ -329,6 +330,11 @@ func in_picture() -> bool:
 # it waits for the player's eyes with its hammer raised.
 func whereabouts() -> Vector3:
 	return _sieve.face_at() if active() and (not _finale.running() or waits_for_eyes()) and is_instance_valid(_sieve) else Vector3.INF
+
+
+# What the help points at while no arrow can stand over it, for the lamp at the edge of the picture. Else INF.
+func help_at() -> Vector3:
+	return _sieve.help_lost_at() if active() and not _finale.running() and is_instance_valid(_sieve) else Vector3.INF
 
 
 # Its hammer is raised and it is not in the picture yet.

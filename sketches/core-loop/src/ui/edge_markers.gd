@@ -317,6 +317,11 @@ func targets() -> Array[Dictionary]:
 				for target in boss.plate_targets():
 					out.append({"at": target["at"], "kind": "boss_arena_entered", "icon": _row_icon(), "mark": true,
 						"tag": Objectives.tag(target["what"]) if target.get("show_tag", true) else ""})
+			if is_instance_valid(boss) and boss.has_method("help_at"):
+				# The edge shows it even where it lies in the picture: something there covers its own arrow.
+				var help: Vector3 = boss.help_at()
+				if help.is_finite():
+					out.append({"at": help, "kind": "boss_arena_entered", "icon": _row_icon(), "mark": true, "go": true, "edge": true})
 	return out
 
 
@@ -659,7 +664,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		var offscreen := projected == Vector2.INF or not bounds.has_point(projected)
 		var latch := not is_mark or job or target.has("go")
 		var hold_edge := latch and _edge_latched.has(key) and not inner.has_point(projected)
-		if offscreen or hold_edge:
+		if offscreen or hold_edge or target.has("edge"):
 			if latch:
 				next_latched[key] = true
 			away.append(target)
