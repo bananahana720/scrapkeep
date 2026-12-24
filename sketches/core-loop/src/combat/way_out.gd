@@ -3,8 +3,8 @@ extends RefCounted
 # from now on. How hard the keys push is the ball's own rule, asked through `push`. Two ways are told apart by their
 # time, not by their length: a fast ball gets out ahead or to the side, and not by turning round.
 # The way changes at most once by itself, and once more when the player clearly steers to another that also gets the
-# ball out in time. Walls and drops stand still: each way is looked at once, when it is first wanted. Other warnings do
-# not count, they come and go while the ball rolls and the arrow would with them.
+# ball out in time. Walls and drops stand still: each edge is looked at once, when a way over
+# it is first wanted. Other warnings do not count, they come and go while the ball rolls and the arrow would with them.
 # Shapes are the descriptors of threat_grammar.gd. It only advises: nothing here moves the ball.
 
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -40,7 +40,7 @@ const NONE := {"dir": Vector3.ZERO, "metres": 0.0}
 
 # The shown way, level.
 var _out := Vector3.ZERO
-# The ways looked at for walls and drops, as [way, whether it ends at one].
+# The edges looked at for walls and drops, as [which way it faces, whether one stands there].
 var _looked: Array[Array] = []
 var _changed := false
 var _followed := false
@@ -104,7 +104,8 @@ func _weigh(ways: Array, held: Dictionary, seconds: float, clock: float, passed:
 		_out = _out.rotated(Vector3.UP, clampf(_out.signed_angle_to(near["out"], Vector3.UP), -SWING_RAD_S * passed, SWING_RAD_S * passed))
 
 
-# The ways to compare, as {out, s, spot}: pushed `out` from now on, the ball leaves the shape after `s` seconds at `spot`.
+# The ways to compare, as {out, s, spot, over}: pushed `out` from now on, the ball leaves the shape after `s` seconds
+# at `spot`, over an edge that faces `over`. That edge may lie to the side when the ball drifts.
 static func _ways(d: Dictionary, p: Vector3, v: Vector3, push: Callable) -> Array:
 	var headings: Array[Vector3] = []
 	for side: Dictionary in _sides(d, p):
@@ -140,29 +141,33 @@ static func _timed(d: Dictionary, p: Vector3, v: Vector3, out: Vector3, push: Ca
 	while t < LOOK_S:
 		var pushes: float = push.call(along, across) if push.is_valid() else PLAIN_PUSH
 		var next := at + (over + out * (along + 0.5 * pushes * STEP_S)) * STEP_S
-		if not _inside(d, walls, next):
+		var facing := _edge_past(d, walls, next)
+		if facing != Vector3.ZERO:
 			var step := next - at
 			var share := minf(1.0, _run_out(d, at, step.normalized()) / maxf(step.length(), 0.001))
-			return {"out": out, "s": t + STEP_S * share, "spot": at + step * share}
+			return {"out": out, "s": t + STEP_S * share, "spot": at + step * share, "over": facing}
 		along += pushes * STEP_S
 		at = next
 		t += STEP_S
-	return {"out": out, "s": LOOK_S + _run_out(d, at, out) * 0.1, "spot": at}
+	return {"out": out, "s": LOOK_S + _run_out(d, at, out) * 0.1, "spot": at, "over": out}
 
 
-static func _inside(d: Dictionary, walls: Array, p: Vector3) -> bool:
+# Which way the edge faces that `p` lies past, ZERO inside the shape.
+static func _edge_past(d: Dictionary, walls: Array, p: Vector3) -> Vector3:
 	if d["form"] == "lane":
 		for wall: Dictionary in walls:
 			if p.dot(wall["out"]) >= wall["at"]:
-				return false
-		return true
+				return wall["out"]
+		return Vector3.ZERO
 	var r := p.length()
-	if r >= d["r_out"] or r < d.get("r_in", 0.0):
-		return false
+	if r >= d["r_out"]:
+		return p / r
+	if r < d.get("r_in", 0.0):
+		return -p / r if r > 0.01 else Vector3.FORWARD
 	for spoke: Dictionary in walls:
 		if p.dot(spoke["along"]) > 0.0 and p.dot(spoke["out"]) >= 0.0:
-			return false
-	return true
+			return spoke["out"]
+	return Vector3.ZERO
 
 
 # Whether a ball can roll from `from` to `to`, with no wall and no drop in the way.
@@ -209,10 +214,10 @@ func _ends_at_wall(way: Dictionary, at: Vector3, middle: Vector3, rolls: Callabl
 	if not rolls.is_valid():
 		return false
 	for known in _looked:
-		if known[0].angle_to(way["out"]) < PI / FAN:
+		if known[0].angle_to(way["over"]) < PI / FAN:
 			return known[1]
-	var walled: bool = not rolls.call(at, middle + way["spot"] + way["out"] * Tuning.RADIUS)
-	_looked.append([way["out"], walled])
+	var walled: bool = not rolls.call(at, middle + way["spot"] + way["over"] * Tuning.RADIUS)
+	_looked.append([way["over"], walled])
 	return walled
 
 
