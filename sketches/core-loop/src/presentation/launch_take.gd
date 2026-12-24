@@ -413,11 +413,13 @@ class Preparation extends Control:
 	var done := -1
 	var total := 1
 	var angle := 0.0
+	# Whether the numbers stand beside the bar. A share has none that say anything.
+	var counted := true
 
 	func _draw() -> void:
 		var face := UiFonts.bold()
 		var message := "First start on this computer. Getting the yard ready."
-		var count := "%d / %d" % [done, total] if done >= 0 else ""
+		var count := "%d / %d" % [done, total] if counted and done >= 0 else ""
 		var width := face.get_string_size(message, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x + 172.0
 		var origin := Vector2((size.x - width) * 0.5, size.y - 70.0)
 		draw_rect(Rect2(origin, Vector2(width, 48)), Palette.CHARCOAL)

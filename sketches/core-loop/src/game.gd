@@ -2376,17 +2376,21 @@ func _step_morning() -> void:
 			_menu_step_once()
 	else:
 		up = _raise_camp()
-	if waited <= patience and (up or _first_start or _camp_comes_in_time(waited, patience)) and not (up and _driver_knows_camp()):
+	# On a first start the title lives on for as long as the driver compiles. Whoever goes dark before gets the rest of it in the dark.
+	var compiles := _first_start and _driver_busy() and first_park().state == &"coming"
+	if (waited <= patience or compiles) and (up or _first_start or _camp_comes_in_time(waited, patience)) and not (up and _driver_knows_camp()):
 		if not from_title:
 			screens.wait_for_park(index)
 		screens.sync_play_waiting(true, camp_hub.how_built() if _camp != null else 0.0, CAMP_WAIT)
 		return
 	_pending_pilot = -1
 	var go := _launch_known.bind(_leave_menu.bind(flow.classes[index].id)) if from_title else _take_off.bind(index)
+	var waits := Callable()
 	if not _gameplay_ready:
 		var ready_go := go
 		go = func(): _go_when_ready(ready_go)
-	if not up or not camp_morning.play(camp_morning.days() + 1, flow.classes[index], go, camp_morning.seen()):
+		waits = func() -> bool: return first_park().state == &"coming"
+	if not up or not camp_morning.play(camp_morning.days() + 1, flow.classes[index], go, camp_morning.seen(), waits):
 		_boot("dawn_left_out " + _what_camp_lacked(up))
 		screens.sync_play_waiting(false, 1.0)
 		owe_day()
