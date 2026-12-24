@@ -16188,6 +16188,270 @@
    }
   },
   {
+   "id": "dam_pipeline_bridge_north_lip",
+   "path": "res://assets/models/park/dam_pipeline_bridge_north_lip.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (the park row's recipe id; base mesh the drape recipe of park row pipeline_bridge_north_lip, material enamel; visibility range from the landform class)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "exception": {
+    "draws": 2
+   },
+   "exception_why": "The drape and its perimeter concrete skirt diving below ground are two primitives, so the drape's flush contract reads without the skirt; the landform class allows one draw.",
+   "bounds": {
+    "min": [
+     -1,
+     -2.4949,
+     -3
+    ],
+    "max": [
+     1,
+     1.3265,
+     3
+    ],
+    "size": [
+     2,
+     3.8214,
+     6
+    ]
+   }
+  },
+  {
+   "id": "dam_pipeline_bridge_north_lip_detail1",
+   "path": "res://assets/models/park/dam_pipeline_bridge_north_lip_detail1.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 1 at the base GLB's origin, visibility range from the landform class shells[0]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -1,
+     0.0293,
+     -0.05
+    ],
+    "max": [
+     1,
+     0.8131,
+     0.05
+    ],
+    "size": [
+     2,
+     0.7838,
+     0.1
+    ]
+   }
+  },
+  {
+   "id": "dam_pipeline_bridge_north_lip_detail2",
+   "path": "res://assets/models/park/dam_pipeline_bridge_north_lip_detail2.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 2 at the base GLB's origin, visibility range from the landform class shells[1]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -0.9025,
+     -0.9704,
+     -2.7855
+    ],
+    "max": [
+     0.8797,
+     1.263,
+     2.7242
+    ],
+    "size": [
+     1.7822,
+     2.2334,
+     5.5097
+    ]
+   }
+  },
+  {
+   "id": "dam_pipeline_bridge_south_end",
+   "path": "res://assets/models/park/dam_pipeline_bridge_south_end.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (the park row's recipe id; base mesh the drape recipe of park row pipeline_bridge_south_end, material enamel; visibility range from the landform class)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "exception": {
+    "draws": 2
+   },
+   "exception_why": "The drape and its perimeter concrete skirt diving below ground are two primitives, so the drape's flush contract reads without the skirt; the landform class allows one draw.",
+   "bounds": {
+    "min": [
+     -3,
+     -1.6329,
+     -1
+    ],
+    "max": [
+     3,
+     0.4675,
+     1
+    ],
+    "size": [
+     6,
+     2.1004,
+     2
+    ]
+   }
+  },
+  {
+   "id": "dam_pipeline_bridge_south_end_detail1",
+   "path": "res://assets/models/park/dam_pipeline_bridge_south_end_detail1.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 1 at the base GLB's origin, visibility range from the landform class shells[0]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -3,
+     0.0308,
+     -0.05
+    ],
+    "max": [
+     3,
+     0.0738,
+     0.05
+    ],
+    "size": [
+     6,
+     0.043,
+     0.1
+    ]
+   }
+  },
+  {
+   "id": "dam_pipeline_bridge_south_end_detail2",
+   "path": "res://assets/models/park/dam_pipeline_bridge_south_end_detail2.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 2 at the base GLB's origin, visibility range from the landform class shells[1]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -2.518,
+     -0.3116,
+     -0.8784
+    ],
+    "max": [
+     2.8276,
+     0.4354,
+     0.8109
+    ],
+    "size": [
+     5.3456,
+     0.747,
+     1.6893
+    ]
+   }
+  },
+  {
+   "id": "dam_pipeline_bridge_south_lip",
+   "path": "res://assets/models/park/dam_pipeline_bridge_south_lip.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (the park row's recipe id; base mesh the drape recipe of park row pipeline_bridge_south_lip, material enamel; visibility range from the landform class)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "exception": {
+    "draws": 2
+   },
+   "exception_why": "The drape and its perimeter concrete skirt diving below ground are two primitives, so the drape's flush contract reads without the skirt; the landform class allows one draw.",
+   "bounds": {
+    "min": [
+     -1,
+     -2.9229,
+     -4
+    ],
+    "max": [
+     1,
+     2.8701,
+     4
+    ],
+    "size": [
+     2,
+     5.793,
+     8
+    ]
+   }
+  },
+  {
+   "id": "dam_pipeline_bridge_south_lip_detail1",
+   "path": "res://assets/models/park/dam_pipeline_bridge_south_lip_detail1.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 1 at the base GLB's origin, visibility range from the landform class shells[0]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -1,
+     0.0315,
+     -0.05
+    ],
+    "max": [
+     1,
+     0.8153,
+     0.05
+    ],
+    "size": [
+     2,
+     0.7838,
+     0.1
+    ]
+   }
+  },
+  {
+   "id": "dam_pipeline_bridge_south_lip_detail2",
+   "path": "res://assets/models/park/dam_pipeline_bridge_south_lip_detail2.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 2 at the base GLB's origin, visibility range from the landform class shells[1]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -0.9398,
+     -1.186,
+     -2.8281
+    ],
+    "max": [
+     0.9008,
+     1.9243,
+     2.8449
+    ],
+    "size": [
+     1.8406,
+     3.1103,
+     5.673
+    ]
+   }
+  },
+  {
    "id": "dam_plunge_pool",
    "path": "res://assets/models/park/dam_plunge_pool.glb",
    "class": "landform",
@@ -68107,6 +68371,15 @@
   "dam_pipeline_bridge",
   "dam_pipeline_bridge_detail1",
   "dam_pipeline_bridge_detail2",
+  "dam_pipeline_bridge_north_lip",
+  "dam_pipeline_bridge_north_lip_detail1",
+  "dam_pipeline_bridge_north_lip_detail2",
+  "dam_pipeline_bridge_south_end",
+  "dam_pipeline_bridge_south_end_detail1",
+  "dam_pipeline_bridge_south_end_detail2",
+  "dam_pipeline_bridge_south_lip",
+  "dam_pipeline_bridge_south_lip_detail1",
+  "dam_pipeline_bridge_south_lip_detail2",
   "dam_plunge_pool",
   "dam_plunge_pool_detail1",
   "dam_plunge_pool_detail2",

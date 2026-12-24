@@ -8,6 +8,7 @@ extends SceneTree
 #   - what the arc did not need of its speed it has back after a second on the deck;
 #   - it has back what the impact took, also when the impact shows a tick after the touch;
 #   - a ball that flew out over the gate comes down rolling toward it;
+#   - a slow ball that falls off a deck is never set down on an earlier one, and no other fall is changed by that;
 #   - planted: a place that stands over open sky is never thrown at.
 
 const CatchNet := preload("res://src/world/catch_net.gd")
@@ -23,6 +24,7 @@ const FAST_ENOUGH := 14.0
 # Of the falls of one clock, so many may need a second throw or land slowly.
 const SPARE := 0.01
 const PAST_GATE := 40
+const SLOW := 60
 const GATE := Vector2(0.0, 668.0)
 const TICK := 1.0 / 90.0
 const GRAVITY := 26.0
@@ -43,6 +45,7 @@ func _run() -> void:
 	_pays_after_the_impact()
 	_swings_round()
 	_never_over_open_sky()
+	_keeps_the_order_of_the_decks()
 	_falls_over_the_islands()
 	quit(_t.verdict())
 
@@ -52,7 +55,11 @@ func _falls_over_the_islands() -> void:
 	var jobs := clocks.map(func(hz: int) -> Dictionary:
 		return {"script": "res://tools/catch_net_probe.gd", "args": ["--hz=%d" % hz, "--count=%d" % FALLS[hz]]})
 	jobs.append({"script": "res://tools/catch_net_probe.gd", "args": ["--hz=90", "--count=%d" % PAST_GATE, "--past-gate"]})
+	jobs.append({"script": "res://tools/catch_net_probe.gd", "args": ["--hz=90", "--count=%d" % SLOW, "--slow"]})
 	var results: Array = ChildRuns.run(jobs, 170.0)
+	var slow := _drops(results.pop_back())
+	_t.check("every slow ball was flown", slow.size() == SLOW and slow.all(func(f: Array) -> bool: return f[7] == "deck"))
+	_few(slow, "a slow ball never comes down on an earlier deck", 0, func(f: Array) -> bool: return not f[23])
 	var past := _drops(results.pop_back())
 	_t.check("every ball past the gate was flown", past.size() == PAST_GATE)
 	_few(past, "a ball that flew out over the gate comes down rolling toward it", 1, func(f: Array) -> bool:
@@ -101,7 +108,7 @@ func _ground(points: PackedVector2Array, decks: Array) -> PackedFloat64Array:
 
 # Flies a point through gravity, the air's drag and the net's push until it stands on a deck for a second. The impact
 # leaves it this share of its flat speed, and may show so many ticks after the ball first touches the deck.
-func _fly(net: CatchNet, velocity: Vector3, decks: Array, leaves := 1.0, late := 0) -> Dictionary:
+func _fly(net: CatchNet, velocity: Vector3, decks: Array, leaves := 1.0, late := 0, facing := Vector3.BACK) -> Dictionary:
 	var ball := Vector3(0.0, 29.0, 0.0)
 	var throws := 0
 	var clock := 0.0
@@ -109,7 +116,7 @@ func _fly(net: CatchNet, velocity: Vector3, decks: Array, leaves := 1.0, late :=
 	var way := Vector3.ZERO
 	var rolled := 0.0
 	while clock < 12.0 and rolled < 1.0:
-		var push := net.step(TICK, ball, velocity, Vector3.BACK)
+		var push := net.step(TICK, ball, velocity, facing)
 		throws += int(CatchNet.THROW in net.facts)
 		var speed := velocity.length()
 		velocity += (push + Vector3.DOWN * GRAVITY - velocity.normalized() * BallRules.air_drag(speed, 16.1)) * TICK
@@ -176,3 +183,32 @@ func _never_over_open_sky() -> void:
 	_t.check("planted, a landing place over open sky is passed over for one that stands", flown["at"].is_finite() and flown["throws"] == 1, str(flown))
 	var stood := _fly(_net([gone, stands], [gone, stands]), Vector3(0.0, -30.0, 30.0), [gone, stands])
 	_t.check("which it would have taken with its deck in place", stood["at"].z > 100.0, str(stood))
+
+
+# Three decks in a row, the ball over the net after the first of them.
+func _keeps_the_order_of_the_decks() -> void:
+	var spots := [Vector2(0.0, -150.0), Vector2(0.0, 170.0), Vector2(0.0, 330.0)]
+	var slow := Vector3(0.0, -20.0, -1.0)
+	var on := _after(spots, 1, slow, Vector3.FORWARD, true)
+	_t.check("a slow ball off the second deck comes down on it or further on, also with its face to the first",
+		on.is_finite() and spots.slice(1).any(func(d: Vector2) -> bool: return Vector2(on.x, on.z).distance_to(d) < DECK_M), str(on))
+	var without := _after(spots, 1, slow, Vector3.FORWARD, false)
+	_t.check("planted, without the order it goes to the first", Vector2(without.x, without.z).distance_to(spots[0]) < DECK_M, str(without))
+	var wants := Vector3(0.0, -20.0, -30.0)
+	_t.check("a fast ball that flies back keeps its own way", _after(spots, 1, wants, Vector3.FORWARD, true) == _after(spots, 1, wants, Vector3.FORWARD, false))
+	for speed: float in [2.0, 14.0, 30.0, 50.0]:
+		var goes_on := Vector3(0.0, -20.0, speed)
+		_t.check("%d m/s: a ball that goes on lands where it did without the order" % speed,
+			_after(spots, 0, goes_on, Vector3.BACK, true) == _after(spots, 0, goes_on, Vector3.BACK, false))
+
+
+func _after(spots: Array, left: int, velocity: Vector3, facing: Vector3, in_order: bool) -> Vector3:
+	var places := LandingPlaces.new(null, 0.0, Vector2.ZERO, Vector2.ZERO)
+	for i in spots.size():
+		places.at.append(Vector3(spots[i].x, DECK_Y, spots[i].y))
+		places.onward.append(spots[mini(i + 1, spots.size() - 1)])
+		places.deck.append(i)
+		places.step.append(i if in_order else 0)
+	var net := CatchNet.new(AIR, GRAVITY, _ground.bind(spots), places, WORLD, 14.0)
+	net.step(TICK, Vector3(spots[left].x, DECK_Y + 1.0, spots[left].y), Vector3.ZERO, facing)
+	return _fly(net, velocity, spots, 1.0, 0, facing)["at"]
