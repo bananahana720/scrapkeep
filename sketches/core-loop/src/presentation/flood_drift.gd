@@ -34,7 +34,10 @@ var _clock := 0.0
 var _turn := 0
 var _was_front := INF
 var _was_over: Trough.Line
+# How each board goes on for a metre the water runs, where it was placed last, and how far the water has run since.
 var _ways := PackedVector3Array()
+var _placed := PackedVector3Array()
+var _ran := PackedFloat32Array()
 
 
 func setup(of: Trough, boards: TextureLayered) -> void:
@@ -55,6 +58,8 @@ func setup(of: Trough, boards: TextureLayered) -> void:
 	custom_aabb = AABB(Vector3.ONE * -4000.0, Vector3.ONE * 8000.0)
 	_buffer.resize(COUNT * FLOATS)
 	_ways.resize(COUNT)
+	_placed.resize(COUNT)
+	_ran.resize(COUNT)
 	for i in COUNT:
 		_seeds.append(Vector4(luck.randf(), luck.randf_range(-1.0, 1.0), luck.randf(), luck.randf()))
 		var pole := i % 3 == 2
@@ -88,8 +93,10 @@ func show_ride(ride: TroughRide, ball: Vector3, ball_m: float, delta: float) -> 
 	for i in COUNT:
 		var luck := _seeds[i]
 		var left := lerpf(LEFT_BEHIND_MPS.x, LEFT_BEHIND_MPS.y, luck.z)
+		var runs := moved - left * delta
+		_ran[i] = _ran[i] + runs if not all else 0.0
 		if not all and i % TURNS != _turn:
-			var by := _ways[i] * (moved - left * delta)
+			var by := _ways[i] * runs
 			var from := i * FLOATS
 			_buffer[from + 3] += by.x
 			_buffer[from + 7] += by.y
@@ -101,7 +108,6 @@ func show_ride(ride: TroughRide, ball: Vector3, ball_m: float, delta: float) -> 
 			_write(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 			continue
 		var along := over.tangent(d)
-		_ways[i] = along
 		var side := Vector3(-along.z, 0.0, along.x).normalized()
 		var half := TroughRide.GROUND_HALF_M if on_ground else _trough.radius * 0.72
 		var across := (luck.y + 0.12 * sin(_clock * 1.7 + luck.w * 20.0)) * half * 0.8
@@ -118,6 +124,11 @@ func show_ride(ride: TroughRide, ball: Vector3, ball_m: float, delta: float) -> 
 		var wild := 1.0 - smoothstep(4.0, 20.0, back)
 		var off := Vector2(across, up - _trough.radius).rotated(lean)
 		at += side * off.x + Vector3.UP * (off.y + _trough.radius)
+		# In a bend and on the slope of the water it does not go straight along the trough. A new one has no way of its own yet.
+		var went := at - _placed[i]
+		_ways[i] = went / _ran[i] if _ran[i] > 0.1 and went.length() < _ran[i] * 2.0 else along
+		_placed[i] = at
+		_ran[i] = 0.0
 		var size := smoothstep(CLEAR_OF_BALL_M, CLEAR_OF_BALL_M + 1.5, at.distance_to(ball)) * smoothstep(-AHEAD_M, 0.0, back) \
 			* (1.0 - smoothstep(BEHIND_M - 4.0, BEHIND_M, back))
 		if eye != null:
