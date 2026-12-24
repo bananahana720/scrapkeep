@@ -110,7 +110,7 @@ func _loop_voice(unit_m: float, far_m: float) -> AudioStreamPlayer3D:
 	loop.loop_begin = int(loop.mix_rate * 0.2)
 	loop.loop_end = int(loop.mix_rate * (loop.get_length() - 0.2))
 	voice.stream = loop
-	voice.bus = "SFX"
+	voice.bus = "SfxWarn" if AudioServer.get_bus_index("SfxWarn") >= 0 else "SFX"
 	voice.unit_size = unit_m
 	voice.max_distance = far_m
 	add_child(voice)

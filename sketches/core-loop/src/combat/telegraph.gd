@@ -15,6 +15,8 @@ signal went_live
 
 enum Shape { RING, LANE, WEDGE }
 
+const UNTIMED_WARN_S := 1.0
+
 var type := Threat.UNSET
 var shape := Shape.RING
 var center := Vector3.ZERO
@@ -368,6 +370,19 @@ func is_hostile() -> bool:
 
 func threat_at() -> Vector3:
 	return center
+
+
+# How far from threat_at() it still hits.
+func threat_reach() -> float:
+	return length if shape == Shape.LANE else radius
+
+
+# `heard_s` is how long ago its warning sounded.
+func seconds_until_hit(heard_s: float) -> float:
+	# A mark that is only driven by its progress does not say how long it runs: its pace so far does.
+	if warn_seconds > 0.0:
+		return remaining_warn() + volley_flight
+	return heard_s * (1.0 - progress) / progress if progress > 0.1 else UNTIMED_WARN_S
 
 
 func painter():

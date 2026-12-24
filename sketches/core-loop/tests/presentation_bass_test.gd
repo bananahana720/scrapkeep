@@ -9,7 +9,7 @@ const MusicEngine := preload("res://src/presentation/music_engine.gd")
 # wobble only in the Warden's and Brindle's drops; melodic layers that stack with
 # pressure and re-voice every cycle; the launch builds and the landing drops within
 # one beat of touchdown; a slam's womp sounds on the same audio frame as the slam;
-# danger ducks the bass. Engine state and cue decisions on the dummy driver.
+# danger ducks the bass in the old mix alone. Engine state and cue decisions on the dummy driver.
 
 const PRESSURES := [0.0, 0.25, 0.5, 0.75, 1.0]
 # The lead alone against the whole mix at full pressure. Measured 10 to 16 dB under on 10 Nov 2026;
@@ -250,10 +250,17 @@ func _process(_delta: float) -> bool:
 			var instant: bool = big.size() == 1 and big[0][2] == "now" and int(big[0][3]) == frame
 			var biggest: bool = womps.size() == 2 and womps[0][4] < womps[1][4]
 			_check("womp on the slam frame", instant and biggest, "the slam at audio frame %d starts its womp at frame %d, unquantized; the flat full plant sits lower (pitch %.2f) than a half-strength tilted one (%.2f)" % [frame, int(big[0][3]) if big.size() > 0 else -1, womps[0][4] if womps.size() > 0 else 0.0, womps[1][4] if womps.size() > 1 else 0.0])
-			# Danger pulls the bass down. Under armour a hit that sheds only mass is a deflect with
+			# Danger lies above the bass and leaves it alone; the old mix pulled it down. Under armour a hit that sheds only mass is a deflect with
 			# no danger cue, so the run takes a hit big enough to pass the scrap layer and reach the hull.
 			_game.ctx.run.damage(_game.ctx.run.mass / _game.ctx.run.scrap_per_hp / (1.0 - _game.ctx.run.mitigation) + 5.0, "test")
-			_check("danger ducks the bass", engine._bass_duck_target < 0.5, "a hit cue drops the bass bus to %.2f while it sounds" % engine._bass_duck_target)
+			_check("danger leaves the bass line whole", engine.duck_targets()[1] == 1.0, "a hit cue holds the bass bus at %.2f" % engine.duck_targets()[1])
+			_game.tuning.set_option("fight_mix", "old")
+			_audio.tend_fight_mix()
+			_audio.clear_sound_gap()
+			_audio.play("player_hit")
+			_check("danger ducks the bass in the old mix", engine.duck_targets()[1] < 0.5, "a hit cue drops the bass bus to %.2f while it sounds" % engine.duck_targets()[1])
+			_game.tuning.set_option("fight_mix", "room")
+			_audio.tend_fight_mix()
 			# The launch is the build.
 			_game.events.launched.emit(Vector3(0.0, 12.0, 20.0))
 			var built := engine.building()

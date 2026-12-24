@@ -1460,6 +1460,11 @@ func free_bass() -> void:
 	_bass_duck_target = 1.0
 
 
+## Where the band and its bass are being pulled to, 1.0 when nothing pulls them down.
+func duck_targets() -> Array[float]:
+	return [_duck_target, _bass_duck_target]
+
+
 func pending_actions() -> int:
 	return _actions.size()
 

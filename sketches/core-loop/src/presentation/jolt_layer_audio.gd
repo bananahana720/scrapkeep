@@ -1,6 +1,7 @@
 extends RefCounted
 
 const FoleyAudio := preload("res://src/presentation/foley_audio.gd")
+const MixRows := preload("res://src/presentation/mix_rows.gd")
 
 const DIR := "res://assets/audio/specials/jolt_layer_"
 const TELL_LEAD := 1.0
@@ -31,7 +32,8 @@ static func player(part: String, host: Node3D) -> AudioStreamPlayer3D:
 	var s := stream(part)
 	if s == null or host == null:
 		return null
-	return FoleyAudio.spatial_player("Jolt_" + part, s, FoleyAudio.sfx_bus(), float(TRIM_DB.get(part, 0.0)), UNIT_SIZE, MAX_DISTANCE, host)
+	var bus := MixRows.lane_bus("warn") if part == "tell" else FoleyAudio.sfx_bus()
+	return FoleyAudio.spatial_player("Jolt_" + part, s, bus, float(TRIM_DB.get(part, 0.0)), UNIT_SIZE, MAX_DISTANCE, host)
 
 
 static func one_shot(part: String, parent: Node, at: Vector3) -> bool:

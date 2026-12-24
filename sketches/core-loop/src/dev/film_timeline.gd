@@ -2,10 +2,20 @@ extends Node
 
 const SimClock := preload("res://src/core/sim_clock.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
+const SafeStore := preload("res://src/core/safe_store.gd")
 const CoverProbe := preload("res://src/dev/cover_probe.gd")
-const RECORDED := ["Master", "Music"]
-# The sum of all buses can pass full scale before the master chain; it is recorded this much lower.
-const MASTER_ROOM_DB := 12.0
+# Track name: the bus it is read from, and whether at its entry (before the bus's effects) or its
+# end (after them). Every track is taken before its bus's own fader.
+const TRACKS := {
+	"master_out": ["Master", false], "master_in": ["Master", true],
+	"music": ["Music", false], "stinger": ["StingerMusic", false],
+	"sfx": ["SFX", false], "sfx_in": ["SFX", true], "warn": ["SfxWarn", false], "rest_in": ["SfxRest", true], "rest": ["SfxRest", false], "hits": ["SfxHits", false], "shots": ["SfxShots", false],
+	"ui": ["UI", false], "ambient": ["Ambient", false],
+}
+const FADERS := ["Master", "Music", "SFX", "UI", "Ambient"]
+# The longest wait between two pictures that loses no sound.
+const HELD_SECONDS := 30.0
+const PART_SECONDS := 20.0
 
 var play_frames := 0
 var _playing := false
@@ -15,8 +25,16 @@ var _cover: CoverProbe
 var _seen := 0
 var _music := ""
 var _bus_dir := ""
-var _recorders := {}
-var _fader := -1.0
+# By track: the tap, the sound not yet on disk, the parts written and all frames so far.
+var _taps := {}
+var _faders := {}
+var _duck := -1.0
+var _cues := 0
+# Without a picture play is timed by the clock: a busy machine draws out the steps, never the sound.
+var _play_usec := 0
+var _play_ticks := 0
+var _last_usec := 0
+var _last_tick := 0
 
 
 func _ready() -> void:
@@ -26,19 +44,23 @@ func _ready() -> void:
 		if "--film-cover" in OS.get_cmdline_user_args():
 			_cover = CoverProbe.new()
 		SimClock.movie_input = true
-		_bus_dir = AppShell.flag_value("--film-buses=", "", true)
-	RenderingServer.frame_post_draw.connect(_drawn)
+	_bus_dir = AppShell.flag_value("--film-buses=", "", true)
+	if AppShell.headless():
+		# No picture is ever drawn there, and the Dummy driver would leave the band's players off.
+		get_tree().process_frame.connect(_unmute)
+		get_tree().process_frame.connect(_drawn)
+	else:
+		RenderingServer.frame_post_draw.connect(_drawn)
 
 
 func _exit_tree() -> void:
 	if _movie:
 		SimClock.movie_input = false
-	for bus: String in _recorders:
-		var recorder: AudioEffectRecord = _recorders[bus]
-		recorder.set_recording_active(false)
-		var wav := recorder.get_recording()
-		if wav == null or wav.save_to_wav(_bus_dir.path_join(bus.to_lower() + ".wav")) != OK:
-			push_error("film: no sound recorded from bus " + bus)
+	for track: String in _taps:
+		_drain(track, 0.0)
+		var lost: int = _taps[track].tap.get_discarded_frames()
+		if lost > 0:
+			push_error("film: %d frames of sound lost on track %s" % [lost, track])
 
 
 func _drawn() -> void:
@@ -51,18 +73,52 @@ func _drawn() -> void:
 	if active != _playing:
 		_playing = active
 		print("SCRAPKEEP_FILM %.6f %s" % [_stamp(), "play" if active else "hold"])
-	if active and _movie:
+	if AppShell.headless():
+		_time_play(active)
+	if active and (_movie or AppShell.headless()):
 		if _speed:
 			print("SCRAPKEEP_SPEED %d %.3f" % [Engine.get_process_frames(), game.player.planar_velocity().length()])
 		if _cover != null:
 			_seen += 1
 			_cover.sample(game, _seen / 60.0)
-		play_frames -= 1
-		if play_frames <= 0:
+		if _movie:
+			play_frames -= 1
+		if play_frames <= 0 or (not _movie and _play_usec * 60.0 / 1e6 >= play_frames):
+			if not _movie:
+				print("SCRAPKEEP_PACE %.3f" % _pace())
 			get_tree().quit()
 
 
+func _unmute() -> void:
+	var band = get_parent().audio()
+	if band == null or band.engine == null:
+		return
+	if not band.sound_ready:
+		band.live_output = true
+		band.engine.warm_stingers = true
+	get_tree().process_frame.disconnect(_unmute)
+
+
+func _time_play(active: bool) -> void:
+	var usec := Time.get_ticks_usec()
+	var tick := Engine.get_physics_frames()
+	if active and _last_usec > 0:
+		_play_usec += usec - _last_usec
+		_play_ticks += tick - _last_tick
+	_last_usec = usec
+	_last_tick = tick
+
+
+# 1.0 is real time. Below about 0.95 the sound ran ahead of the play and the two do not belong together.
+func _pace() -> float:
+	return _play_ticks * 1e6 / (Engine.physics_ticks_per_second * maxf(_play_usec, 1.0))
+
+
+# With the sound recorded, the log runs on the sound's own clock.
 func _stamp() -> float:
+	if _bus_dir != "" and not _movie:
+		var master: Dictionary = _taps.get("master_out", {})
+		return 0.0 if master.is_empty() else (master.frames + master.tap.get_frames_available()) / AudioServer.get_mix_rate()
 	return Engine.get_process_frames() / 60.0 if _movie else Time.get_unix_time_from_system()
 
 
@@ -74,35 +130,64 @@ func _note_music(game: Node) -> void:
 	var state: Dictionary = band.music_state()
 	var now := "%s mix=%s pack=%s track=%s section=%s zone=%s" % [game.flow.state_name() if game.flow != null else "boot",
 		band.mix_state(), state.pack, state.track, state.section, state.zone]
+	if band.ace != null:
+		now += " band=%s/%s pause=%.2f" % [band.ace.mode, band.ace.section, band.ace.pause_gain]
 	if now != _music:
 		_music = now
 		print("SCRAPKEEP_MUSIC %.3f %s" % [_stamp(), now])
 
 
-# Records what enters the master chain, and the music before its own fader, with each move of
-# that fader in the log. A mix can then be tried again on the same play without the game.
+# Records the tracks of TRACKS, and logs each move of a bus fader, each of the player's hits
+# (strength, flatness), each sound cue with its priority and lane, and the duck of the real tracks.
+# A mix can then be tried again on the same play without the game.
 func _record_buses() -> void:
 	if AudioServer.get_bus_index("Music") < 0:
 		return
-	if _recorders.is_empty():
+	if _taps.is_empty():
 		DirAccess.make_dir_recursive_absolute(_bus_dir)
-		for bus in RECORDED:
-			var recorder := AudioEffectRecord.new()
-			recorder.format = AudioStreamWAV.FORMAT_16_BITS
-			var index := AudioServer.get_bus_index(bus)
-			AudioServer.add_bus_effect(index, recorder, 0 if bus == "Master" else -1)
-			if bus == "Master":
-				AudioServer.add_bus_effect(index, _amplify(-MASTER_ROOM_DB), 0)
-				AudioServer.add_bus_effect(index, _amplify(MASTER_ROOM_DB), 2)
-			recorder.set_recording_active(true)
-			_recorders[bus] = recorder
-	var fader := AudioServer.get_bus_volume_linear(AudioServer.get_bus_index("Music"))
-	if not is_equal_approx(fader, _fader):
-		_fader = fader
-		print("SCRAPKEEP_FADER %d %.5f" % [Engine.get_process_frames(), fader])
+		for track: String in TRACKS:
+			var bus := AudioServer.get_bus_index(TRACKS[track][0])
+			if bus < 0:
+				continue
+			var tap := AudioEffectCapture.new()
+			tap.buffer_length = HELD_SECONDS
+			AudioServer.add_bus_effect(bus, tap, 0 if TRACKS[track][1] else -1)
+			_taps[track] = {"tap": tap, "held": PackedByteArray(), "parts": 0, "frames": 0}
+		print("SCRAPKEEP_RECORD %.3f %d" % [_stamp(), AudioServer.get_mix_rate()])
+		get_parent().events.slammed.connect(func(_at: Vector3, strength: float, flatness: float):
+			print("SCRAPKEEP_HIT %.3f %.2f %.2f" % [_stamp(), strength, flatness]))
+		get_parent().events.enemy_struck.connect(func(_enemy: Node3D, kind: String, force: float):
+			print("SCRAPKEEP_STRUCK %.3f %s %.2f speed %.1f" % [_stamp(), kind, force, get_parent().player.planar_velocity().length()]))
+	for track: String in _taps:
+		_drain(track, PART_SECONDS)
+	var band = get_parent().audio()
+	if band != null:
+		for cue: Array in band.cues_since(_cues):
+			print("SCRAPKEEP_CUE %.3f %d %s %s" % [_stamp(), band.cue_priority(cue[0], cue[1]), band.cue_lane(cue[0], cue[1]), cue])
+		_cues = band.cue_log_total
+		if band.ace != null and not is_equal_approx(band.ace.duck_level, _duck):
+			_duck = band.ace.duck_level
+			print("SCRAPKEEP_DUCK %.3f %.4f" % [_stamp(), _duck])
+	for bus: String in FADERS:
+		var fader := AudioServer.get_bus_volume_linear(AudioServer.get_bus_index(bus))
+		if not is_equal_approx(fader, _faders.get(bus, -1.0)):
+			_faders[bus] = fader
+			print("SCRAPKEEP_FADER %.3f %s %.5f" % [_stamp(), bus, fader])
 
 
-static func _amplify(db: float) -> AudioEffectAmplify:
-	var effect := AudioEffectAmplify.new()
-	effect.volume_db = db
-	return effect
+# Written in parts as it is played (music-000.f32: stereo, 32-bit floats, no head), so a run that is
+# cut off keeps its sound. The tap goes on when the game adds an effect to the bus, which starts
+# every other effect on it afresh.
+func _drain(track: String, part_seconds: float) -> void:
+	var row: Dictionary = _taps[track]
+	var frames: int = row.tap.get_frames_available()
+	if frames > 0:
+		row.held.append_array(row.tap.get_buffer(frames).to_byte_array())
+		row.frames += frames
+	if row.held.is_empty() or row.held.size() < int(part_seconds * AudioServer.get_mix_rate()) * 8:
+		return
+	var path := _bus_dir.path_join("%s-%03d.f32" % [track, row.parts])
+	if SafeStore.write_bytes_atomic(path, row.held) != OK:
+		push_error("film: no sound written to " + path)
+	row.parts += 1
+	row.held = PackedByteArray()
