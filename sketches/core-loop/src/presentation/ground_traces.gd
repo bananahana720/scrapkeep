@@ -50,8 +50,9 @@ const DEEP_M := 1.0
 const THINGS := {
 	"glove": "res://assets/models/camp/story/trace_glove_post.glb",
 	"crumbs": "res://assets/models/camp/story/trace_lunch_crate.glb",
+	"punched_board": "res://assets/models/camp/story/trace_board.glb",
 }
-const THING_HIGH_M := {"glove": 1.41, "crumbs": 0.82}
+const THING_HIGH_M := {"glove": 1.41, "crumbs": 0.82, "punched_board": 0.04}
 const THING_VIEW_END_M := 160.0
 const FADE_FROM_M := 150.0
 const FADE_OVER_M := 50.0
@@ -158,7 +159,7 @@ static func _draw(row: Dictionary, root: Node3D, ground: Callable, surface: Call
 			tiles.append(_single(row["beside"], _point(row["beside_at"]), _ahead(row)))
 		"hello":
 			_chalk(root, "hello", _point(row["beside_at"]), _ahead(row), ground, world)
-		"glove", "crumbs":
+		"glove", "crumbs", "punched_board":
 			_stand(root, row["beside"], _point(row["beside_at"]), _ahead(row), ground)
 	var inside: Array = troughs.filter(_holds.bind(row.get("points", [])))
 	for tile in tiles:

@@ -170,7 +170,7 @@ const TRACE_CLOTH := ["patch", "split_sail"]
 const TRACE_POINTS := ["track", "circle"]
 const TRACE_SPOT_FIELDS := {"at": "v2", "yaw_deg": "n"}
 const TRACE_BESIDE_FIELDS := {
-	"beside": ["crumbs", "glove", "boot_print", "grease", "hello"],
+	"beside": ["crumbs", "glove", "boot_print", "grease", "hello", "punched_board"],
 	"beside_at": "v2",
 }
 const MUSIC_LAYER_PREFIX := "layer_"
