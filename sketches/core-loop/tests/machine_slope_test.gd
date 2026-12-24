@@ -18,8 +18,8 @@ const LOOKS := {"up": Vector3.RIGHT, "across": Vector3.BACK}
 const OFF_DEG := 3.0
 const OFF_LEVEL_M := 0.05
 const OFF_CONTACT_M := 0.05
-# On a slope this steep the ball rolls some way in under the wide hull from below.
-const UNDER_THE_HULL := {"prop_crew": 30.0}
+# From below the ball rolls in under a wide upright hull: so much further than the lean, in metres, on a slope of so many degrees.
+const UNDER_THE_HULL := {"prop_crew": {20.0: 0.05, 30.0: 1.1}}
 # So long it is held where it came to rest before it is measured: a landing or a step still rocks it.
 const RESTED := 45
 # It goes to its own place on the island, whatever it is spawned on.
@@ -83,11 +83,12 @@ func _compare(label: String, level: Dictionary, there: Dictionary) -> void:
 	t.check(label + " lies along it", there.floor and there.off < OFF_DEG, "%.1f degrees off, on the floor %s" % [there.off, there.floor])
 	t.check(label + " has every side down", worst <= OFF_LEVEL_M, " ".join(off))
 	t.check(label + " looks there", there.look > 0.7, "%.2f" % there.look)
+	t.check(label + " has its hull turned with it", there.askew < OFF_DEG, "%.1f degrees" % there.askew)
 	# The hull stays upright. A ball touches it at the height of its own middle, and there the drawing leans out by this much.
 	var leans: float = Tuning.RADIUS * tan(deg_to_rad(there.degrees))
-	if there.degrees < UNDER_THE_HULL.get(there.kind, INF):
-		t.check(label + " is hit where it is drawn", there.contact <= maxf(level.contact, 0.0) + leans + OFF_CONTACT_M,
-			"%s, %.2f m, on the level %.2f m, and it leans %.2f m" % [there.part, there.contact, level.contact, leans])
+	var under: float = UNDER_THE_HULL.get(there.kind, {}).get(there.degrees, 0.0)
+	t.check(label + " is hit where it is drawn", there.contact <= maxf(level.contact, 0.0) + leans + under + OFF_CONTACT_M,
+		"%s, %.2f m, on the level %.2f m, it leans %.2f m, and %.2f m under its hull" % [there.part, there.contact, level.contact, leans, under])
 
 
 # All of them on one slab, measured once they stand still.
@@ -118,6 +119,11 @@ func _stand(degrees: float, look: String, top: Vector3) -> Dictionary:
 			units[kind] = unit
 	for i in 120:
 		await physics_frame
+	# While it only watches the ball it turns what is drawn, and its hull stays as it was until it attacks. Here both face the ball.
+	for kind: String in units:
+		units[kind].rotation.y += units[kind].reaction_pivot.basis.get_euler().y
+	for i in RESTED:
+		await physics_frame
 	for kind: String in units:
 		var unit = units[kind]
 		# A leap or a lunge leans by itself.
@@ -126,6 +132,8 @@ func _stand(degrees: float, look: String, top: Vector3) -> Dictionary:
 				break
 			await physics_frame
 		unit.set_physics_process(false)
+		# Left to itself its head looks about, and stands out further one time than the next.
+		unit.machine.gaze(unit.machine.to_global(Vector3(0.0, 1.6, -BALL_M)))
 	for i in RESTED:
 		await physics_frame
 	var found := {}
@@ -148,7 +156,8 @@ func _measure(unit, tilt: Basis, top: Vector3, way: Vector3) -> Dictionary:
 	machine.set_physics_process(false)
 	if T.plant_active("--plant-tilted-twice"):
 		machine.global_basis = tilt * machine.global_basis
-	var row := {"off": rad_to_deg(machine.global_basis.y.angle_to(tilt.y)), "floor": unit.is_on_floor(), "clip": machine.clip,
+	var askew := rad_to_deg(absf(unit.reaction_pivot.basis.get_euler().y))
+	var row := {"askew": askew, "off": rad_to_deg(machine.global_basis.y.angle_to(tilt.y)), "floor": unit.is_on_floor(), "clip": machine.clip,
 		"look": absf(machine.global_basis.z.slide(Vector3.UP).normalized().dot(way)), "low": [INF, INF, INF, INF]}
 	var owners: Array[String] = []
 	var breath: Vector3 = Vector3.ZERO if machine.grounded_idle() else unit.global_basis * unit.idle_offset
@@ -197,7 +206,7 @@ func _drawn(machine, breath: Vector3, low: Array, top: Vector3, up: Vector3, own
 	return faces
 
 
-# A ball rolls at it over the ground from eight sides: how much sooner it meets what is drawn than what stops it.
+# A ball rolls at it over the ground from its front and seven more sides: how much sooner it meets what is drawn than what stops it.
 func _contact(unit, faces: PackedVector3Array, tilt: Basis, top: Vector3, owners: Array[String]) -> Dictionary:
 	var proxy := StaticBody3D.new()
 	proxy.collision_layer = DRAWN
@@ -212,9 +221,10 @@ func _contact(unit, faces: PackedVector3Array, tilt: Basis, top: Vector3, owners
 	unit.collision_layer = SOLID
 	await physics_frame
 	var foot: Vector3 = unit.global_position + Vector3.UP * ((top - unit.global_position).dot(tilt.y) / tilt.y.y)
+	var ahead: Vector3 = (-unit.machine.global_basis.z).slide(tilt.y).normalized()
 	var worst := {"contact": -INF}
 	for side in SIDES_ROUND:
-		var from := tilt * Vector3.FORWARD.rotated(Vector3.UP, TAU * side / SIDES_ROUND) * START
+		var from := ahead.rotated(tilt.y, TAU * side / SIDES_ROUND) * START
 		query.motion = -from
 		query.transform = Transform3D(Basis.IDENTITY, foot + tilt.y * (Tuning.RADIUS + 0.02) + from)
 		var drawn := _reach(DRAWN)

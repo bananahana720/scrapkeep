@@ -80,6 +80,8 @@ const IDLE_LOOK := 0.85
 # It stands on the slope under it, up to this steep, and gets there in about 0.15 s.
 const TILT_MAX := 0.6
 const TILT_RATE := 16.0
+# How far the slope under it turns before its hull is measured against it again: under half a centimetre at its edge.
+const GAP_STEP := 0.002
 
 static var enabled := true
 static var plant_wheel_bob := false
@@ -132,6 +134,10 @@ var _feet := 0.0
 var _yaw := 0.0
 # The ground's normal as it stands on it now.
 var _up := Vector3.UP
+# How far down its hull reaches on level ground, or NAN before it is measured, and the last slope it was measured on.
+var _level_reach := NAN
+var _gap_slope := Vector3.UP
+var _gap_there := 0.0
 # Seconds since a blow pinned what is drawn to `_struck_at`, or -1.
 var _held_age := -1.0
 var _hold := 0.0
@@ -366,6 +372,7 @@ func settle() -> void:
 	_gone.clear()
 	_lent.clear()
 	_up = Vector3.UP
+	_level_reach = NAN
 	transform = _upright()
 	show_wear(0.0)
 	_write_sizes()
@@ -502,9 +509,18 @@ func _stand_on_ground(delta: float) -> void:
 	transform = Transform3D(Basis(Quaternion(Vector3.UP, up)) * Basis(Vector3.UP, _yaw), Vector3(0.0, _feet - _gap(), 0.0))
 
 
-# How much deeper its hull reaches down to this slope than to level ground, measured under its middle.
+# How much deeper its hull reaches down to this slope than to level ground, measured under its middle. Its hull changes only with
+# a part it lends.
 func _gap() -> float:
-	return _hull_reach(enemy.global_basis.orthonormalized().inverse() * _up) / _up.y - _hull_reach(Vector3.UP)
+	var slope: Vector3 = enemy.global_basis.orthonormalized().inverse() * _up
+	if is_nan(_level_reach):
+		_level_reach = _hull_reach(Vector3.UP)
+		_gap_slope = Vector3.UP
+		_gap_there = 0.0
+	if slope.distance_squared_to(_gap_slope) > GAP_STEP * GAP_STEP:
+		_gap_slope = slope
+		_gap_there = _hull_reach(slope) / _up.y - _level_reach
+	return _gap_there
 
 
 # From the middle of the enemy down to the plane its hull rests on, for a plane with this normal. A wide part high over
@@ -512,6 +528,9 @@ func _gap() -> float:
 func _hull_reach(normal: Vector3) -> float:
 	var deep := 0.0
 	for part in enemy.get_shape_owners():
+		# What it has laid down does not carry it. Far away its own shape node is switched off as well, and that one still counts.
+		if enemy.is_shape_owner_disabled(part) and enemy.shape_owner_get_owner(part) == enemy:
+			continue
 		var at: Transform3D = enemy.shape_owner_get_transform(part)
 		var down := -(at.basis.inverse() * normal)
 		for i in enemy.shape_owner_get_shape_count(part):
@@ -755,6 +774,8 @@ func lend(part_name: String, away: bool) -> void:
 		_lent[part_name] = true
 	else:
 		_lent.erase(part_name)
+	# What it lays down may be part of its hull.
+	_level_reach = NAN
 	_write_sizes()
 
 
