@@ -284,18 +284,18 @@ static func _bake(of: Trough, frames: Array, bents: Array, hoops: Array, walks: 
 			if float(bent.tall) >= LEG_TOP_M:
 				feet.append_array([[bent.feet[0], bent.side, bent.under[0]], [bent.feet[1], bent.side, bent.under[1]]])
 		return null if feet.is_empty() else timber.feet.bake(feet)) if is_instance_valid(timber) else []
-	out["mouth"] = _shape_and_mesh(of.piece(of.mouth_m, of.spans[0].x))
+	out["mouth"] = _shape_and_mesh(of, of.mouth_m, of.spans[0].x)
 	var in_bridge := range(of.spans.size()).map(func(i: int) -> bool: return _in_bridge(of, i))
 	out["spans"] = range(of.spans.size()).map(func(i: int) -> ConcavePolygonShape3D:
-		return null if in_bridge[i] else _shape(of.piece(of.spans[i].x, of.spans[i].y).faces))
+		return null if in_bridge[i] else _shape(of.solid(of.spans[i].x, of.spans[i].y)))
 	out["halves"] = range(frames.size()).map(func(k: int) -> Array:
-		return [] if in_bridge[k >> 1] else _shape_and_mesh(of.piece(frames[k].from, frames[k].to, frames[k].frame)))
+		return [] if in_bridge[k >> 1] else _shape_and_mesh(of, frames[k].from, frames[k].to, frames[k].frame))
 	out["middles"] = range(of.spans.size()).map(func(i: int) -> Array:
 		if in_bridge[i]:
 			return []
 		var span := of.spans[i]
 		var length := span.y - span.x
-		return _shape_and_mesh(of.piece(span.x + length * WRECK_SHARE, span.y - length * WRECK_SHARE)))
+		return _shape_and_mesh(of, span.x + length * WRECK_SHARE, span.y - length * WRECK_SHARE))
 	if of.break_span > 0:
 		var near := of.break_span - 1
 		out["bridge"] = TroughBridge.bake(of, bents.slice(near, near + 2), hoops.slice(near, near + 2), timber)
@@ -317,8 +317,8 @@ static func _mesh(arrays: Array) -> ArrayMesh:
 	return mesh
 
 
-static func _shape_and_mesh(piece: Dictionary) -> Array:
-	return [_shape(piece.faces), _mesh(piece.arrays)]
+static func _shape_and_mesh(of: Trough, from: float, to: float, frame := Transform3D.IDENTITY) -> Array:
+	return [_shape(of.solid(from, to, frame)), _mesh(of.piece(from, to, frame).arrays)]
 
 
 func ready_to_ride() -> bool:
