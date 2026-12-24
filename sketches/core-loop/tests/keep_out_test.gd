@@ -17,7 +17,9 @@ const MIDDLE := Vector3(10, 0, 0)
 const STAGE := 7
 const FOOT := Vector3(58, 0, 40)
 const SECONDS := 6
-const ALONE_S := 20.0
+const ALONE_S := 30.0
+# Nobody begins an attack before the player has had them in view (enemy.gd _step_arrival), so the one who hides looks round.
+const LOOK_ROUND_S := 10.0
 var t := T.new("keep_out_test")
 
 
@@ -167,18 +169,19 @@ func _kilns() -> void:
 	# The machines of the place itself, with nobody sent for the test. Slingers within 28 m scatter low and hit the wall.
 	var hits: Array[String] = []
 	game.events.player_blow.connect(func(blow: Dictionary) -> void: hits.append(blow.source))
-	await _stand(game, foot + Vector3.UP * (70.0 if T.plant_active("--plant-safe") else 0.0), [], ALONE_S)
+	await _stand(game, foot + Vector3.UP * (70.0 if T.plant_active("--plant-safe") else 0.0), [], ALONE_S, TAU / LOOK_ROUND_S)
 	t.check("machines outside reach whoever stays in there", not hits.is_empty(), str(hits))
 	game.free()
 
 
 # Holds the ball there, unhurt, and gives how near one of them came to it.
-func _stand(game: Game, foot: Vector3, pack: Array[Node3D], seconds: float) -> float:
+func _stand(game: Game, foot: Vector3, pack: Array[Node3D], seconds: float, turn := 0.0) -> float:
 	var nearest := INF
 	for i in roundi(seconds * Engine.physics_ticks_per_second):
 		if game.player.ball_position().distance_to(foot) > 1.5:
 			game.player.reset_to(foot, Vector3.ZERO)
 		game.run.hp = game.run.max_hp
+		game.camera.yaw += turn / Engine.physics_ticks_per_second
 		if i % Engine.physics_ticks_per_second == 0:
 			game.run.advance(1.0)
 		await physics_frame
