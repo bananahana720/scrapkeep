@@ -1,0 +1,588 @@
+sketch:smoke waited 0s for the machine
+FAIL sketches/core-loop import exit=null 6.0s
+failing lines (0 checks passed, 0 failed):
+  >> the test was killed at the time limit or by a signal
+  >> ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so). (x3)
+  >> ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'. (x3)
+  >> ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+   at: open_dynamic_library (drivers/unix/os_unix.cpp:1066)
+ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: open_library (core/extension/gdextension.cpp:811)
+ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: load_extensions (core/extension/gdextension_manager.cpp:333)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[   0% ] [90m[1mfirst_scan_filesystem[22m | Started Project initialization (5 steps)[39m[0m
+[   0% ] [90m[1mfirst_scan_filesystem[22m | Scanning file structure...[39m[0m
+[  16% ] [90m[1mfirst_scan_filesystem[22m | Loading global class names...[39m[0m
+[  33% ] [90m[1mfirst_scan_filesystem[22m | Verifying GDExtensions...[39m[0m
+ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+   at: open_dynamic_library (drivers/unix/os_unix.cpp:1066)
+ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: open_library (core/extension/gdextension.cpp:811)
+[  50% ] [90m[1mfirst_scan_filesystem[22m | Creating autoload scripts...[39m[0m
+[  66% ] [90m[1mfirst_scan_filesystem[22m | Initializing plugins...[39m[0m
+[  83% ] [90m[1mfirst_scan_filesystem[22m | Starting file scan...[39m[0m
+[92m[ DONE ][39m [1mfirst_scan_filesystem[22m
+[0m
+ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+   at: open_dynamic_library (drivers/unix/os_unix.cpp:1066)
+ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: open_library (core/extension/gdextension.cpp:811)
+[   0% ] [90m[1mloading_editor_layout[22m | Started Loading editor (5 steps)[39m[0m
+[   0% ] [90m[1mloading_editor_layout[22m | Loading editor layout...[39m[0m
+[  16% ] [90m[1mloading_editor_layout[22m | Loading docks...[39m[0m
+[92m[ DONE ][39m [1mloading_editor_layout[22m
+[0m
+
+the test was killed at the time limit or by a signal
+sketches/core-loop import try 1 of 3: engine crash (exit=SIGABRT); trying again
+FAIL sketches/core-loop import (try 2) exit=null 5.3s
+failing lines (0 checks passed, 0 failed):
+  >> the test was killed at the time limit or by a signal
+  >> ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so). (x3)
+  >> ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'. (x3)
+  >> ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+   at: open_dynamic_library (drivers/unix/os_unix.cpp:1066)
+ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: open_library (core/extension/gdextension.cpp:811)
+ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: load_extensions (core/extension/gdextension_manager.cpp:333)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[   0% ] [90m[1mfirst_scan_filesystem[22m | Started Project initialization (5 steps)[39m[0m
+[   0% ] [90m[1mfirst_scan_filesystem[22m | Scanning file structure...[39m[0m
+[  16% ] [90m[1mfirst_scan_filesystem[22m | Loading global class names...[39m[0m
+[  33% ] [90m[1mfirst_scan_filesystem[22m | Verifying GDExtensions...[39m[0m
+ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+   at: open_dynamic_library (drivers/unix/os_unix.cpp:1066)
+ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: open_library (core/extension/gdextension.cpp:811)
+[  50% ] [90m[1mfirst_scan_filesystem[22m | Creating autoload scripts...[39m[0m
+[  66% ] [90m[1mfirst_scan_filesystem[22m | Initializing plugins...[39m[0m
+[  83% ] [90m[1mfirst_scan_filesystem[22m | Starting file scan...[39m[0m
+[92m[ DONE ][39m [1mfirst_scan_filesystem[22m
+[0m
+ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+   at: open_dynamic_library (drivers/unix/os_unix.cpp:1066)
+ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: open_library (core/extension/gdextension.cpp:811)
+[   0% ] [90m[1mloading_editor_layout[22m | Started Loading editor (5 steps)[39m[0m
+[   0% ] [90m[1mloading_editor_layout[22m | Loading editor layout...[39m[0m
+[  16% ] [90m[1mloading_editor_layout[22m | Loading docks...[39m[0m
+[92m[ DONE ][39m [1mloading_editor_layout[22m
+[0m
+
+the test was killed at the time limit or by a signal
+sketches/core-loop import try 2 of 3: engine crash (exit=SIGABRT); trying again
+FAIL sketches/core-loop import (try 3) exit=null 5.6s
+failing lines (0 checks passed, 0 failed):
+  >> the test was killed at the time limit or by a signal
+  >> ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so). (x3)
+  >> ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'. (x3)
+  >> ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+   at: open_dynamic_library (drivers/unix/os_unix.cpp:1066)
+ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: open_library (core/extension/gdextension.cpp:811)
+ERROR: Error loading extension: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: load_extensions (core/extension/gdextension_manager.cpp:333)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[   0% ] [90m[1mfirst_scan_filesystem[22m | Started Project initialization (5 steps)[39m[0m
+[   0% ] [90m[1mfirst_scan_filesystem[22m | Scanning file structure...[39m[0m
+[  16% ] [90m[1mfirst_scan_filesystem[22m | Loading global class names...[39m[0m
+[  33% ] [90m[1mfirst_scan_filesystem[22m | Verifying GDExtensions...[39m[0m
+ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+   at: open_dynamic_library (drivers/unix/os_unix.cpp:1066)
+ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: open_library (core/extension/gdextension.cpp:811)
+[  50% ] [90m[1mfirst_scan_filesystem[22m | Creating autoload scripts...[39m[0m
+[  66% ] [90m[1mfirst_scan_filesystem[22m | Initializing plugins...[39m[0m
+[  83% ] [90m[1mfirst_scan_filesystem[22m | Starting file scan...[39m[0m
+[92m[ DONE ][39m [1mfirst_scan_filesystem[22m
+[0m
+ERROR: Can't open dynamic library: /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so. Error: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by /home/user/scrapkeep/sketches/core-loop/native/horde_stepper/bin/libhorde_stepper.linux.template_release.x86_64.so).
+   at: open_dynamic_library (drivers/unix/os_unix.cpp:1066)
+ERROR: Can't open GDExtension dynamic library: 'res://native/horde_stepper/horde_stepper.gdextension'.
+   at: open_library (core/extension/gdextension.cpp:811)
+[   0% ] [90m[1mloading_editor_layout[22m | Started Loading editor (5 steps)[39m[0m
+[   0% ] [90m[1mloading_editor_layout[22m | Loading editor layout...[39m[0m
+[  16% ] [90m[1mloading_editor_layout[22m | Loading docks...[39m[0m
+[92m[ DONE ][39m [1mloading_editor_layout[22m
+[0m
+
+the test was killed at the time limit or by a signal
+sketches/core-loop import try 3 of 3: engine crash (exit=SIGABRT)
+sketches/core-loop import failed 3 times (engine crash, engine crash, engine crash); tests not run
+
+=== NOTE: the runner above refused to run any test: its `--import` step crashed (SIGABRT) three times. ===
+=== From here each test runs on its own engine (the direct command of CLOUD-WORKER.md), judged with the   ===
+=== runner's own exported functions. Only the horde_stepper library-load ERROR lines are not counted.     ===
+=== direct run batch 1: 20 names, engine stock ===
+FAIL sketches/core-loop res://tests/world_flow_test.gd exit=1 187.5s
+failing lines:
+  >> the test exited with code 1
+  >> [timeout] stalled in gates, phase approach -> FAIL
+last 40 lines:
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+SCRAPKEEP_MENU_READY ms=99467 profile=default pilots=1/7 stages=3
+WARNING: ACE music: missing /home/user/scrapkeep/sketches/core-loop/assets/music_ace/title/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_named (res://src/presentation/audio.gd:2692)
+         [2] _menu_home (res://src/presentation/audio.gd:2678)
+         [3] _flush_flow (res://src/presentation/audio.gd:7108)
+         [4] _process (res://src/presentation/audio.gd:1434)
+WARNING: ACE music: missing /home/user/scrapkeep/sketches/core-loop/assets/music_ace/spillway/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_stage (res://src/presentation/audio.gd:2333)
+         [2] _flush_flow (res://src/presentation/audio.gd:7021)
+         [3] _process (res://src/presentation/audio.gd:1434)
+[said] sable.opening.2 opening
+[timeout] stalled in gates, phase approach -> FAIL
+world_flow_test: FAIL (1)
+
+PASS sketches/core-loop res://tests/char_bot_test.gd exit=0 206.2s
+PASS sketches/core-loop res://tests/brindle_smash_test.gd exit=0 259.1s
+PASS sketches/core-loop res://tests/brindle_rim_throw_test.gd exit=0 263.3s
+PASS sketches/core-loop res://tests/craft_turn_cannon_test.gd exit=0 97.6s
+PASS sketches/core-loop res://tests/ui_worlds_test.gd exit=0 160.6s
+PASS sketches/core-loop res://tests/world_one_wardens_test.gd exit=0 131.5s
+FAIL sketches/core-loop res://tests/bot_cadence_band_test.gd exit=1 149.2s
+failing lines:
+  >> the test exited with code 1
+  >> SCRIPT ERROR: Invalid assignment of property or key '_sheet_hold_fire' with value of type 'bool' on a base object of type 'RefCounted (bot_driver.gd)'.
+  >> ended by signal SIGKILL
+last 40 lines:
+         [2] _flush_flow (res://src/presentation/audio.gd:7051)
+         [3] park_transport (res://src/presentation/audio.gd:4498)
+         [4] _physics_process (res://src/world/world.gd:1401)
+[resume fixture wrote Stage 2 World-1 entrance doc] err= -> PASS
+[seed 1 start(true) preserves saved World-1 Stage 2 tree without warnings] stage=2 warned=[] tree=["t_saw_flurry", "t_heavy_paw"] drv=["t_saw_flurry", "t_heavy_paw"] pending=false -> PASS
+[seed 2 start(true) preserves saved World-1 Stage 2 tree without warnings] stage=2 warned=[] tree=["t_saw_flurry", "t_heavy_paw"] drv=["t_saw_flurry", "t_heavy_paw"] pending=false -> PASS
+[seed 3 start(true) preserves saved World-1 Stage 2 tree without warnings] stage=2 warned=[] tree=["t_saw_flurry", "t_heavy_paw"] drv=["t_saw_flurry", "t_heavy_paw"] pending=false -> PASS
+[seed 4 start(true) preserves saved World-1 Stage 2 tree without warnings] stage=2 warned=[] tree=["t_saw_flurry", "t_heavy_paw"] drv=["t_saw_flurry", "t_heavy_paw"] pending=false -> PASS
+[seed 5 start(true) preserves saved World-1 Stage 2 tree without warnings] stage=2 warned=[] tree=["t_saw_flurry", "t_heavy_paw"] drv=["t_saw_flurry", "t_heavy_paw"] pending=false -> PASS
+[seed 6 start(true) preserves saved World-1 Stage 2 tree without warnings] stage=2 warned=[] tree=["t_saw_flurry", "t_heavy_paw"] drv=["t_saw_flurry", "t_heavy_paw"] pending=false -> PASS
+WARNING: ACE music: missing /home/user/scrapkeep/sketches/core-loop/assets/music_ace/title/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_named (res://src/presentation/audio.gd:2692)
+         [2] _menu_home (res://src/presentation/audio.gd:2678)
+         [3] _flush_flow (res://src/presentation/audio.gd:7108)
+         [4] _process (res://src/presentation/audio.gd:1434)
+WARNING: ACE music: missing /home/user/scrapkeep/sketches/core-loop/assets/music_ace/spillway/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_stage (res://src/presentation/audio.gd:2333)
+         [2] _flush_flow (res://src/presentation/audio.gd:7021)
+         [3] _process (res://src/presentation/audio.gd:1434)
+[silent] first_words arrived
+[silent] opening arrived
+WARNING: ACE music: missing /home/user/scrapkeep/sketches/core-loop/assets/music_ace/cable_reach/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_stage (res://src/presentation/audio.gd:2333)
+         [2] _flush_flow (res://src/presentation/audio.gd:7051)
+         [3] park_transport (res://src/presentation/audio.gd:4498)
+         [4] _physics_process (res://src/world/world.gd:1401)
+[owed-checkpoint resume fixture wrote Stage 2 doc] err= -> PASS
+[start(true) with owed Depth-2 checkpoint preserves Depth 1 and answers Depth 2 cleanly] warned=[] tree=["t_saw_flurry", "t_heavy_paw"] drv=["t_saw_flurry", "t_heavy_paw"] pending=false -> PASS
+SCRIPT ERROR: Invalid assignment of property or key '_sheet_hold_fire' with value of type 'bool' on a base object of type 'RefCounted (bot_driver.gd)'.
+          at: _check_no_phantom_windows (res://tests/bot_cadence_band_test.gd:473)
+
+PASS sketches/core-loop res://tests/field_recovery_test.gd exit=0 130.9s
+PASS sketches/core-loop res://tests/second_lunch_test.gd exit=0 82.0s
+PASS sketches/core-loop res://tests/run_continue_machines_test.gd exit=0 154.4s
+PASS sketches/core-loop res://tests/enemy_linker_test.gd exit=0 77.9s
+PASS sketches/core-loop res://tests/end_page_keys_test.gd exit=0 128.1s
+PASS sketches/core-loop res://tests/solid_motion_test.gd exit=0 78.5s
+FAIL sketches/core-loop res://tests/posture_bands_mind_test.gd exit=1 1135.6s
+failing lines:
+  >> the test exited with code 1
+  >> [small takes at least twice grown's time (median)] small 61.9 s, grown 37.9 s, ratio 1.63 -> FAIL
+  >> [small median within 10 percent of the pin] small 61.9 s, pin 70.9 s -> FAIL
+  >> [grown median within 10 percent of the pin] grown 37.9 s, pin 30.8 s -> FAIL
+last 40 lines:
+[silent] near_miss air
+[silent] near_miss screen
+[silent] near_miss screen
+[silent] near_miss air
+[silent] near_miss air
+[silent] near_miss screen
+[silent] pair_setup air
+[silent] near_miss screen
+  small seed 0: small 0 true 83.58 6 under_island broken
+  small seed 1: small 1 true 67.00 8 under_island broken
+  small seed 2: small 2 true 60.62 5 under_island broken
+  small seed 3: small 3 true 46.28 2 under_island broken
+  small seed 4: small 4 true 54.29 6 under_island broken
+  small seed 5: small 5 true 62.77 5 under_island broken
+  small seed 6: small 6 true 84.66 5 under_island broken
+  small seed 7: small 7 true 55.13 6 under_island broken
+  small seed 8: small 8 true 61.88 5 under_island broken
+  grown seed 0: grown 0 true 40.05 2 under_island broken
+  grown seed 1: grown 1 true 31.61 3 under_island broken
+  grown seed 2: grown 2 true 64.45 4 under_island broken
+  grown seed 3: grown 3 true 37.94 3 under_island broken
+  grown seed 4: grown 4 true 23.95 1 under_island broken
+  grown seed 5: grown 5 true 44.02 3 under_island broken
+  grown seed 6: grown 6 true 38.67 2 under_island broken
+  grown seed 7: grown 7 true 33.66 2 under_island broken
+  grown seed 8: grown 8 true 30.31 2 under_island broken
+  camper seed 0: camper 0 false 150.00 15 under_island fight_capped
+  camper seed 1: camper 1 false 150.00 14 under_island fight_capped
+  camper seed 2: camper 2 false 150.00 13 under_island fight_capped
+[every run reported] 21 of 21 runs wrote a result -> PASS
+[every run fought the under_island hand with its driver] mountings ["under_island"] -> PASS
+[the tilt was live in every skipper run] runs that saw a tilt: small 9, grown 9 of 9 -> PASS
+  medians: small 61.9 s, grown 37.9 s, camper 150.0 s; fights { "small": [83.58, 67.0, 60.62, 46.28, 54.29, 62.77, 84.66, 55.13, 61.88], "grown": [40.05, 31.61, 64.45, 37.94, 23.95, 44.02, 38.67, 33.66, 30.31], "camper": [150.0, 150.0, 150.0] }
+[grown breaks it in 25 to 45 s (median)] grown median 37.9 s -> PASS
+[small takes at least twice grown's time (median)] small 61.9 s, grown 37.9 s, ratio 1.63 -> FAIL
+[the camper never breaks it]  -> PASS
+[small median within 10 percent of the pin] small 61.9 s, pin 70.9 s -> FAIL
+[grown median within 10 percent of the pin] grown 37.9 s, pin 30.8 s -> FAIL
+posture_bands_mind_test: FAIL (3 of 8 checks)
+
+PASS sketches/core-loop res://tests/bot_brindle_short_test.gd exit=0 206.1s
+FAIL sketches/core-loop res://tests/pocket_draw_test.gd exit=1 127.6s
+failing lines:
+  >> the test exited with code 1
+  >> [every park with outer rooms draws, and no other] got true, want false -> FAIL (x3)
+  >> [D10 measured detour meets floor: park_dam] 1.833936 >= 2.000000 -> FAIL
+last 40 lines:
+pocket_draw_template: {"anchor_bound":1.69901936378876,"chance_hits":2260,"chance_opportunities":9170,"chance_rate":0.246455834242094,"counts_in_3_to_8":1000,"credit_lost":0,"detour_bound":1.99090008825192,"detour_bound_max":298.789337158203,"detour_bound_min":150.077514648438,"detour_floor":1.52911742740988,"detour_p10":151.217636108398,"detour_p90":256.908172607422,"detour_ratio":1.69892996094226,"distinct_sets":59,"door_ring_breaches":0,"draw_count":1102,"failed_placements":453050,"map":"park_flume","nonempty_stages":934,"placement_draws":224,"placement_example":{"seed":0,"sites":[{"at":[-104.0,-400.0],"detour_m":227.794143676758,"footprint":"small","interior":"incline_vault","node":10137}],"trade_node":8300},"placement_samples":200,"route_cuts":0,"rule_breaches":0,"rule_samples":1000,"stage":2,"stage_samples":1000}
+pocket_draw_template: {"anchor_bound":1.73696076242547,"chance_hits":2769,"chance_opportunities":11377,"chance_rate":0.24338577832469,"counts_in_3_to_8":1000,"credit_lost":0,"detour_bound":3.29542915966645,"detour_bound_max":498.487213134766,"detour_bound_min":151.266250610352,"detour_floor":1.56326468618293,"detour_p10":152.0,"detour_p90":264.0,"detour_ratio":1.73684210526316,"distinct_sets":14,"door_ring_breaches":0,"draw_count":947,"failed_placements":340600,"map":"park_pit","nonempty_stages":947,"placement_draws":189,"placement_example":{"seed":0,"sites":[{"at":[-264.0,-248.0],"detour_m":256.018035888672,"footprint":"medium","interior":"bend_vault","node":13936}],"trade_node":-1},"placement_samples":200,"route_cuts":0,"rule_breaches":0,"rule_samples":1000,"stage":3,"stage_samples":1000}
+pocket_draw_template: {"anchor_bound":1.1082677371248,"chance_hits":1761,"chance_opportunities":7261,"chance_rate":0.242528577330946,"counts_in_3_to_8":1000,"credit_lost":0,"detour_bound":2.50080674573947,"detour_bound_max":375.611358642578,"detour_bound_min":150.196075439453,"detour_floor":0.997440963412322,"detour_p10":153.180191040039,"detour_p90":169.764663696289,"detour_ratio":1.1082677371248,"distinct_sets":10,"door_ring_breaches":0,"draw_count":816,"failed_placements":4312,"map":"park_sinkhole","nonempty_stages":816,"placement_draws":170,"placement_example":{"seed":0,"sites":[{"at":[-112.0,-200.0],"detour_m":166.45182800293,"footprint":"small","interior":"relay_vault","node":15161}],"trade_node":25037},"placement_samples":200,"route_cuts":0,"rule_breaches":0,"rule_samples":1000,"stage":4,"stage_samples":1000}
+pocket_draw_template: {"anchor_bound":2.86148839463194,"chance_hits":0,"chance_opportunities":0,"chance_rate":0.0,"counts_in_3_to_8":1000,"credit_lost":0,"detour_bound":2.86148839463194,"detour_bound_max":431.053955078125,"detour_bound_min":150.639770507812,"detour_floor":2.0,"detour_p10":0.0,"detour_p90":0.0,"detour_ratio":0.0,"distinct_sets":1,"door_ring_breaches":0,"draw_count":0,"failed_placements":0,"map":"park_islands","nonempty_stages":0,"placement_draws":0,"placement_example":{"seed":0,"sites":[],"trade_node":-1},"placement_samples":200,"route_cuts":0,"rule_breaches":0,"rule_samples":1000,"stage":5,"stage_samples":1000}
+pocket_draw_template: {"anchor_bound":2.13055173761951,"chance_hits":0,"chance_opportunities":0,"chance_rate":0.0,"counts_in_3_to_8":1000,"credit_lost":0,"detour_bound":2.13055173761951,"detour_bound_max":320.967346191406,"detour_bound_min":150.649871826172,"detour_floor":1.91749656385755,"detour_p10":0.0,"detour_p90":0.0,"detour_ratio":0.0,"distinct_sets":1,"door_ring_breaches":0,"draw_count":0,"failed_placements":0,"map":"park_crown","nonempty_stages":0,"placement_draws":0,"placement_example":{"seed":0,"sites":[],"trade_node":-1},"placement_samples":200,"route_cuts":0,"rule_breaches":0,"rule_samples":1000,"stage":6,"stage_samples":1000}
+[detour arm retains stage sample count]  -> PASS
+[detour arm retains placement sample count]  -> PASS
+[detour arm includes every template]  -> PASS
+[the dam draws on every seed (D8's exemption retired, ruling bu)]  -> PASS
+[D10 bound and floor reported: park_dam]  -> PASS
+[D10 independent permissive bound: park_dam] 3.17280623324579 vs 3.17280623324579 -> PASS
+[D10 anchor bound: park_dam] 2.38293487100445 vs 2.38293487100445 -> PASS
+[D10 floor derivation: park_dam]  -> PASS
+[D10 measured detour meets floor: park_dam] 1.833936 >= 2.000000 -> FAIL
+[D10 bound and floor reported: park_flume]  -> PASS
+[D10 independent permissive bound: park_flume] 1.99090008825192 vs 1.99090008825192 -> PASS
+[D10 anchor bound: park_flume] 1.69901936378876 vs 1.69901936378876 -> PASS
+[D10 floor derivation: park_flume]  -> PASS
+[D10 measured detour meets floor: park_flume] 1.698930 >= 1.529117 -> PASS
+[D10 bound and floor reported: park_pit]  -> PASS
+[D10 independent permissive bound: park_pit] 3.29542915966645 vs 3.29542915966645 -> PASS
+[D10 anchor bound: park_pit] 1.73696076242547 vs 1.73696076242547 -> PASS
+[D10 floor derivation: park_pit]  -> PASS
+[D10 measured detour meets floor: park_pit] 1.736842 >= 1.563265 -> PASS
+[D10 bound and floor reported: park_sinkhole]  -> PASS
+[D10 independent permissive bound: park_sinkhole] 2.50080674573947 vs 2.50080674573947 -> PASS
+[D10 anchor bound: park_sinkhole] 1.1082677371248 vs 1.1082677371248 -> PASS
+[D10 floor derivation: park_sinkhole]  -> PASS
+[D10 measured detour meets floor: park_sinkhole] 1.108268 >= 0.997441 -> PASS
+[D10 bound and floor reported: park_islands]  -> PASS
+[D10 independent permissive bound: park_islands] 2.86148839463194 vs 2.86148839463194 -> PASS
+[a park without outer rooms draws none: park_islands]  -> PASS
+[D10 bound and floor reported: park_crown]  -> PASS
+[D10 independent permissive bound: park_crown] 2.13055173761951 vs 2.13055173761951 -> PASS
+[a park without outer rooms draws none: park_crown]  -> PASS
+pocket_draw_coverage: ["boiler_vault","braced_yard","relay_vault","elite_bay","valve_vault","pipe_vault","bend_vault","sump_vault","mortar_yard","incline_vault","round_foundry","groove_vault","rim_vault","ambush_gallery"]
+pocket_draw_test: FAIL (4 of 3261 checks)
+WARNING: 3 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+
+PASS sketches/core-loop res://tests/tree_apply_test.gd exit=0 65.1s
+PASS sketches/core-loop res://tests/telegraph_timing_reactor_test.gd exit=0 70.4s
+PASS sketches/core-loop res://tests/bot_flume_exit_test.gd exit=0 67.5s
+=== end of batch 1 ===
+=== direct run batch 2: 20 names, engine stock ===
+PASS sketches/core-loop res://tests/lens_fade_test.gd exit=0 6.8s
+FAIL sketches/core-loop res://tests/foreman_sync_test.gd exit=1 58.6s
+failing lines:
+  >> the test exited with code 1
+  >> [planted holding kind in lock wave fails]  -> FAIL
+  >> [planted boom_tender in lock wave fails]  -> FAIL
+last 40 lines:
+[crew keeps moving after the formation snap (never held in place)] post_moved=[2.1007981300354, 2.11828708648682, 2.16877794265747] stuck_ticks=0 -> PASS
+[planted broken snap fails formation radius check]  -> PASS
+[planted pinned chaser fails never-held check] pinned_moved=[0.05047066882253, 2.3675172328949, 2.36723661422729] -> PASS
+[chaser enters real wind-up near the ball]  -> PASS
+[rally_to refuses a winding-up chaser]  -> PASS
+[snap skips winding-up chaser and syncs only the free chaser] synced=1 -> PASS
+[skipped winding-up chaser does not bend remaining chaser's center slot] dot=0.995 -> PASS
+[rally_to refuses a knocked-back chaser]  -> PASS
+[snap skips knocked-back chaser and syncs the ready chaser]  -> PASS
+[light knock does not freeze rally timer into a late sprint]  -> PASS
+[Shift Boss dying mid-beat cancels crew rally]  -> PASS
+[Shift Boss freed mid-beat cancels crew rally]  -> PASS
+[gag does not shift died signal tick]  -> PASS
+[downed machine pops one spinning brass tag]  -> PASS
+[gag adds no collider]  -> PASS
+[gag adds no floating words (ruling cx)]  -> PASS
+[gag is separate from DeathScatter script]  -> PASS
+[gag is one ArrayMesh draw with satin brass finish (no PrimitiveMesh)]  -> PASS
+[planted collider on gag is caught]  -> PASS
+[silent] beat_felt arrived
+[brass tag pops up, spins and bounces on the ground] peaked=true spun=true bounces=2 -> PASS
+[brass tag never sinks under floor and never fades transparency] under=0 faded=0 -> PASS
+[brass tag frees itself on time] freed after 154 frames, limit 156 -> PASS
+[gag source reads no gameplay clock]  -> PASS
+[planted gameplay clock read is caught]  -> PASS
+[silent] fight_over arrived
+[isolated gag bounces on delta alone without any gameplay clock] bounces=2 -> PASS
+[tag exempts vault]  -> PASS
+[tag exempts warden]  -> PASS
+[tag exempts miniboss]  -> PASS
+[tag exempts rogue_crane]  -> PASS
+[tag exempts rogue_skip]  -> PASS
+[tag exempts rogue_tender]  -> PASS
+[tag exempts brindle_hull]  -> PASS
+[ring-out pops no tag]  -> PASS
+[20 deaths in one tick cap at MAX_TAGS on default preset]  -> PASS
+[oldest tag freed when cap hit]  -> PASS
+[20 deaths in one tick cap at half MAX_TAGS on low preset]  -> PASS
+foreman_sync_test: FAIL (2 of 53 checks)
+
+FAIL sketches/core-loop res://tests/prop_crew_clearance_test.gd exit=1 52.4s
+failing lines:
+  >> the test exited with code 1
+  >> [the roof holds its canopy] 1 nodes -> FAIL
+  >> [the crew has a prop]  -> FAIL
+  >> [the roof walk found its meshes] 0 meshes -> FAIL
+  >> [the prop is a mesh]  -> FAIL
+last 40 lines:
+         [1] _ace_named (res://src/presentation/audio.gd:2692)
+         [2] _menu_home (res://src/presentation/audio.gd:2678)
+         [3] _flush_flow (res://src/presentation/audio.gd:7108)
+         [4] _process (res://src/presentation/audio.gd:1434)
+WARNING: ACE music: missing /home/user/scrapkeep/sketches/core-loop/assets/music_ace/spillway/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_stage (res://src/presentation/audio.gd:2333)
+         [2] _flush_flow (res://src/presentation/audio.gd:7021)
+         [3] _process (res://src/presentation/audio.gd:1434)
+[the crew has a roof holder]  -> PASS
+[the roof holds its canopy] 1 nodes -> FAIL
+[the crew has a prop]  -> FAIL
+[the roof walk found its meshes] 0 meshes -> FAIL
+[the prop is a mesh]  -> FAIL
+[the roof and canopy carry no collider]  -> PASS
+[the prop carries no collider]  -> PASS
+[the control copy keeps the roof's nodes]  -> PASS
+[a collider planted in a roof copy is counted] 2 -> PASS
+[the scene has colliders to compare against] 52 -> PASS
+[the ram brings a fall]  -> PASS
+[the fall carries the slab] ShoredRoof:<Node3D#1162426198440> -> PASS
+[the slab walk found its nodes] 2 -> PASS
+[the falling slab carries no collider]  -> PASS
+[the fall committed] 1 frames -> PASS
+[the fall's hazard is in the walk]  -> PASS
+[the fall walk found slab and hazard] 10 nodes -> PASS
+[the committed fall carries no collider]  -> PASS
+panels: stage 1 has no cell data, rib drops pay 1.0
+[the fall landed] 1 landings -> PASS
+[the fall freed itself] 113 frames -> PASS
+[nothing collidable is left within the disc]  -> PASS
+[a collider planted in the disc is found]  -> PASS
+[the control fall landed on a floor ball] { "contained": true, "hit": true, "floored": true, "hp0": 99999.0, "hp1": 99993.0, "landed": true } -> PASS
+[the roof hits a ball on the floor (control)] hp 99999.0 to 99993.0 -> PASS
+[the air fall landed with the disc containing a ball off the floor] { "contained": true, "hit": false, "floored": false, "hp0": 100.0, "hp1": 100.0, "landed": true } -> PASS
+[the roof passes a ball in the air] hp 100.0 to 100.0 -> PASS
+prop_crew_clearance_test: FAIL (4 of 26 checks)
+
+PASS sketches/core-loop res://tests/warden_posture_look_test.gd exit=0 59.8s
+PASS sketches/core-loop res://tests/spillway_finds_test.gd exit=0 64.9s
+PASS sketches/core-loop res://tests/enemy_prop_crew_test.gd exit=0 52.5s
+PASS sketches/core-loop res://tests/jolt_layer_test.gd exit=0 54.0s
+FAIL sketches/core-loop res://tests/cannon_kit_test.gd exit=1 59.2s
+failing lines:
+  >> the test exited with code 1
+  >> [cable target struck once] got 0, want 1 -> FAIL
+last 40 lines:
+[the struck target is exposed] { 1305284194464: { "until": 8.14444444444443, "verb": "slam", "window": 2.5, "mark": CannonExposure:<MeshInstance3D#1337932648491> } } -> PASS
+[the target behind is untouched]  -> PASS
+[an exposed target takes BRACE_MULT from a ram] unexposed 66.00 exposed 92.40 ratio 1.400 -> PASS
+[a cannon strike on an exposed target is not multiplied] plain 40.00 exposed 40.00 -> PASS
+[cannon smash flavour]  -> PASS
+[the slam commits one rush ring]  -> PASS
+[rush is an annulus]  -> PASS
+[rush centres on the landing] centre (-62.0, 39.82018, -160.0) at (-62.0, 41.82024, -160.0) -> PASS
+[the band holds the nearest enemy] r 4.00 band 0.00..8.00 -> PASS
+[silent] pair_setup arrived
+[after the warn the 4 m target is struck] no cannon strike -> PASS
+[the 13 m target is untouched]  -> PASS
+[cannon: Shift sets movement_pressed] movement_pressed false -> PASS
+[cannon: Shift plays no fail cue] [] -> PASS
+[a lane stands before the reset] nothing committed -> PASS
+[no cannon hazard remains in the tree] [] -> PASS
+[_cannon and _exposed are empty] 0 0 -> PASS
+[a world 3 stage exists] stage 5 -> PASS
+[a world 3 lane warns LANE_WARN - 0.2] lanes 1 warn 1.2 -> PASS
+[slot 3 is Lane Charge]  -> PASS
+[line cast snaps home]  -> PASS
+[Lane Charge adds no chain link]  -> PASS
+[Lane Charge never grounds the ball]  -> PASS
+[Lane Charge committed]  -> PASS
+[cable lane warns for one tenth of a second] got 0.1, want 0.1 within 0.0001 -> PASS
+[cable lane is live within one tick] 9.3333333333333 -> PASS
+[cable lane reaches twelve metres past the bite] got 22.0, want 22.0 within 0.05 -> PASS
+[cable target struck once]  -> PASS
+[cable damage pays the chain] got 28.0, want 28.0 within 0.0001 -> PASS
+[cable target struck once] got 0, want 1 -> FAIL
+[wall Lane Charge follows the normal] got 1.0, want 1.0 within 0.0001 -> PASS
+[wall Lane Charge never applies reel burst]  -> PASS
+[post Lane Charge follows flat aim] got 1.0, want 1.0 within 0.0001 -> PASS
+[post Lane Charge never applies reel burst]  -> PASS
+[no line loads Lane Charge]  -> PASS
+[loaded Lane Charge has no line cue before the bite]  -> PASS
+[a loaded bite fires Lane Charge]  -> PASS
+[loaded Lane Charge has exactly one line cue after the bite]  -> PASS
+cannon_kit_test: FAIL (1 of 85 checks)
+
+PASS sketches/core-loop res://tests/enemy_rivet_test.gd exit=0 54.8s
+FAIL sketches/core-loop res://tests/world_boss_files_test.gd exit=1 36.8s
+failing lines:
+  >> the test exited with code 1
+  >> [waking's plate name] got "Slam a leaf", want "The Waking" -> FAIL
+  >> [waking's objective names it] Slam a leaf -> FAIL
+  >> [mind's objective names it] Keep off the marked line, then hit the Mind while its hand is down. -> FAIL
+last 40 lines:
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+SCRAPKEEP_MENU_READY ms=32388 profile=default pilots=1/7 stages=6
+[both worlds have a module] waking true, mind true -> PASS
+[the Waking and the Mind are distinct instances]  -> PASS
+[neither is the scene's boss]  -> PASS
+[waking conforms to MODULE] missing [] -> PASS
+[waking's script is its row's]  -> PASS
+[waking's plate name] got "Slam a leaf", want "The Waking" -> FAIL
+[waking's objective names it] Slam a leaf -> FAIL
+[waking's music id]  -> PASS
+[mind conforms to MODULE] missing [] -> PASS
+[mind's script is its row's]  -> PASS
+WARNING: ACE music: missing /home/user/scrapkeep/sketches/core-loop/assets/music_ace/title/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_named (res://src/presentation/audio.gd:2692)
+         [2] _menu_home (res://src/presentation/audio.gd:2678)
+         [3] _flush_flow (res://src/presentation/audio.gd:7108)
+         [4] _process (res://src/presentation/audio.gd:1434)
+WARNING: ACE music: missing /home/user/scrapkeep/sketches/core-loop/assets/music_ace/spillway/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_stage (res://src/presentation/audio.gd:2333)
+         [2] _flush_flow (res://src/presentation/audio.gd:7021)
+         [3] _process (res://src/presentation/audio.gd:1434)
+[mind's plate name]  -> PASS
+[mind's objective names it] Keep off the marked line, then hit the Mind while its hand is down. -> FAIL
+[mind's music id]  -> PASS
+world_boss_files_test: FAIL (3 of 13 checks)
+WARNING: 1 ObjectDB instance was leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+
+PASS sketches/core-loop res://tests/active_rockets_test.gd exit=0 41.2s
+FAIL sketches/core-loop res://tests/w46_hud_findings_test.gd exit=1 41.6s
+failing lines:
+  >> the test exited with code 1
+  >> [refused: E with nothing in reach while a call-in talks (it never reads E)] call , up false, fails [] -> FAIL
+  >> [refused: E with nothing in reach while a bark is up (it never reads E)] up true, fails [] -> FAIL
+last 40 lines:
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[a line too long for the plate is cut with an ellipsis and fits] New signal: the lo… -> PASS
+[a line that fits stays whole]  -> PASS
+[the active verb names the active's chip]  -> PASS
+[a verb without a slot names nothing]  -> PASS
+[no active racked, the active verb names nothing]  -> PASS
+SCRAPKEEP_MENU_READY ms=31375 profile=default pilots=1/7 stages=6
+WARNING: ACE music: missing /home/user/scrapkeep/sketches/core-loop/assets/music_ace/title/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_named (res://src/presentation/audio.gd:2692)
+         [2] _menu_home (res://src/presentation/audio.gd:2678)
+         [3] _flush_flow (res://src/presentation/audio.gd:7108)
+         [4] _process (res://src/presentation/audio.gd:1434)
+WARNING: ACE music: missing /home/user/scrapkeep/sketches/core-loop/assets/music_ace/spillway/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_stage (res://src/presentation/audio.gd:2333)
+         [2] _flush_flow (res://src/presentation/audio.gd:7021)
+         [3] _process (res://src/presentation/audio.gd:1434)
+[the opening and Moss's hello are put away before any key goes in]  -> PASS
+[Ctrl with no line on a ball at rest is refused, once for a key held 12 ticks] grounded true, speed 0.02, fails [["haul", "no_line"]] -> PASS
+[and the Ctrl chip shakes]  -> PASS
+[not refused: Ctrl on a rolling ball brakes] speed 9.72, fails [] -> PASS
+[not refused: Ctrl in the air starts the slam] airborne with slam true, fails [] -> PASS
+[E with nothing in reach is refused, once for a key held 12 ticks] [["interact", "nothing"]] -> PASS
+[nothing speaks while Sable's reach is read]  -> PASS
+[control: at base reach the same wall is out of reach, and E is refused] reach 1.0, mounted false, fails [["interact", "nothing"]], ball (-61.44409, 39.8889, -142.3945), face in the ball's reach false -> PASS
+[not refused: E at 1.5 times the base reach plants Sable with the doubled reach] reach 2.0, mounted true, fails [], ball (-61.44409, 39.8889, -142.3945), face in the ball's reach true -> PASS
+[not refused: E on each of the exchange's lines, the last one closing it] up true, lines 3, presses 3, fails [] -> PASS
+[not refused: E that closes a boss's intro line] intro up true, fails [] -> PASS
+[refused: E with nothing in reach while a call-in talks (it never reads E)] call , up false, fails [] -> FAIL
+[refused: E with nothing in reach while a bark is up (it never reads E)] up true, fails [] -> FAIL
+[the chip folds to its knob and bars once its words have stood] says false after 0.00 s, target (84.0, 46.0) -> PASS
+[a swell opens it with its words]  -> PASS
+w46_hud_findings_test: FAIL (2 of 20 checks)
+
+PASS sketches/core-loop res://tests/run_save_interrupt_test.gd exit=0 187.1s
+FAIL sketches/core-loop res://tests/bot_skill_bar_test.gd exit=null 290.3s
+failing lines:
+  >> the test was killed at the time limit or by a signal
+  >> ended by signal SIGKILL
+last 40 lines:
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_stage (res://src/presentation/audio.gd:2333)
+         [2] _flush_flow (res://src/presentation/audio.gd:7021)
+         [3] park_transport (res://src/presentation/audio.gd:4498)
+         [4] _physics_process (res://src/world/world.gd:1401)
+WARNING: ACE music: missing /home/user/scrapkeep/sketches/core-loop/assets/music_ace/title/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_named (res://src/presentation/audio.gd:2692)
+         [2] _menu_home (res://src/presentation/audio.gd:2678)
+         [3] _flush_flow (res://src/presentation/audio.gd:7108)
+         [4] park_transport (res://src/presentation/audio.gd:4498)
+         [5] _physics_process (res://src/world/world.gd:1401)
+WARNING: ACE music: missing /home/user/scrapkeep/sketches/core-loop/assets/music_ace/spillway/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_stage (res://src/presentation/audio.gd:2333)
+         [2] _flush_flow (res://src/presentation/audio.gd:7021)
+         [3] park_transport (res://src/presentation/audio.gd:4498)
+         [4] _physics_process (res://src/world/world.gd:1401)
+WARNING: ACE music: missing /home/user/scrapkeep/sketches/core-loop/assets/music_ace/title/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_named (res://src/presentation/audio.gd:2692)
+         [2] _menu_home (res://src/presentation/audio.gd:2678)
+         [3] _flush_flow (res://src/presentation/audio.gd:7108)
+         [4] park_transport (res://src/presentation/audio.gd:4498)
+         [5] _physics_process (res://src/world/world.gd:1401)
+WARNING: ACE music: missing /home/user/scrapkeep/sketches/core-loop/assets/music_ace/spillway/calm.drums.ogg; playing the synth engine instead
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] ace_ready (res://src/presentation/audio.gd:2224)
+         [1] _ace_stage (res://src/presentation/audio.gd:2333)
+         [2] _flush_flow (res://src/presentation/audio.gd:7021)
+         [3] park_transport (res://src/presentation/audio.gd:4498)
+         [4] _physics_process (res://src/world/world.gd:1401)
+
