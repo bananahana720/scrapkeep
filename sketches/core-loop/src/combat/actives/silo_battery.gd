@@ -122,7 +122,7 @@ func begin(rack, row: Dictionary) -> void:
 	_warn = float(row.get("windup", 0.0)) + FALL
 	_age = 0.0
 	for at in _centres(count_for(_bonus_at_begin)):
-		var ring: Node3D = Telegraph.ring(ctx.root, combat.ground, Threat.Type.INSTANT, at, RADIUS, 3.5, COLOR)
+		var ring: Node3D = Telegraph.own_ring(ctx.root, combat.ground, at, RADIUS, 3.5, COLOR)
 		rings.append({"ring": ring, "at": ring.center, "shells": 1})
 
 
@@ -191,7 +191,7 @@ func _land() -> void:
 		if not is_instance_valid(ring):
 			continue
 		var at: Vector3 = entry["at"]
-		combat.effects.ring(at, RADIUS, ActiveFx.peak(COLOR))
+		combat.effects.ring(at, RADIUS, ActiveFx.peak(ActiveFx.OWN_TONE))
 		ctx.break_props(at, RADIUS, "silo_battery")
 		var inside: Array = []
 		for enemy in combat.get_tree().get_nodes_in_group("enemy"):
@@ -220,5 +220,5 @@ func _centres(count: int) -> Array:
 	for i in count - out.size():
 		var across := float(i % 3 - 1) * SPREAD
 		var out_by := AHEAD + float(i / 3) * SPREAD
-		out.append(ball + forward * out_by + side * across)
+		out.append(ActiveFx.free_spot(combat, ball, ball + forward * out_by + side * across))
 	return out

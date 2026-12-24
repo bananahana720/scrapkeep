@@ -83,12 +83,12 @@ func index(instances: Array, eligible: Callable, views: Array) -> void:
 			"height": float(inst["height"]), "reach": clampf(float(inst["height"]) * 0.4, 0.35, 1.0)})
 		by_key[key_of(inst["pos"])] = id
 	for view in views:
-		if not view is MultiMeshInstance3D or not view.has_meta("dress_members") or view.multimesh == null:
+		if not view is MultiMeshInstance3D or not view.has_meta("dress_members") or not is_instance_valid(view.multimesh):
 			continue
 		var members: Array = view.get_meta("dress_members")
 		for i in members.size():
 			var id = by_key.get(key_of(members[i]["pos"]))
-			if id != null:
+			if typeof(id) != TYPE_NIL:
 				_props[id]["slots"].append([view.multimesh, i])
 	for id in _props.size():
 		if _props[id]["slots"].is_empty():

@@ -3,7 +3,8 @@ extends SceneTree
 
 # A field tool fitted to the ball is named there. The screen holds one card at a time (screen_busy.gd), so
 # the name asks for the card and waits its turn: it may come late and is never lost. A name another card
-# takes down before its time comes again; one that stood its whole time does not.
+# takes down before its time comes again; one that stood its whole time does not. A tool a retry takes back
+# before it was named is not named.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -67,10 +68,22 @@ func _at_rate(hz: int) -> void:
 	_fit(Gear.REEL)
 	_fit(Gear.BELLOWS)
 	_t.eq("%d Hz: two tools are named one after the other" % hz, await _names(WAIT_S + 2.0 * PartName.SHOW_SECONDS), [reel, bellows])
+
+	var run = _game.run
+	Gear.restore(run, [Gear.BELLOWS])
+	run.snapshot(_game.player.ball_position(), Vector3.ZERO, 0.0)
+	busy.claim(OTHER, ScreenBusy.Rank.STAGE)
+	_fit(Gear.REEL)
+	_fit(Gear.BELLOWS)
+	await process_frame
+	run.restore()
+	busy.done(OTHER)
+	_t.eq("%d Hz: a tool the retry took back is not named, the kept one is" % hz, await _names(WAIT_S + 2.0 * PartName.SHOW_SECONDS), [bellows])
 	_game.free()
 
 
 func _fit(id: String) -> void:
+	Gear.fit(_game.run, id)
 	_game.events.field_tool.emit(id, "fit", _game.player.ball_position())
 
 

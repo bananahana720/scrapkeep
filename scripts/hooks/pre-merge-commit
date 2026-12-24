@@ -1,4 +1,6 @@
 #!/bin/sh
-# A merge commit carries an address too, and it skips pre-commit.
+# A merge commit carries an address and files of its own too, and it skips pre-commit.
 set -eu
-exec node "$(git rev-parse --show-toplevel)/scripts/commit-identity.mjs"
+repo_root="$(git rev-parse --show-toplevel)"
+node "$repo_root/scripts/commit-identity.mjs"
+exec node "$repo_root/scripts/private-commit.mjs" --staged
