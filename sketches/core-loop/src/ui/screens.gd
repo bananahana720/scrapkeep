@@ -10,6 +10,8 @@ const SUMMARY_ROWS_PATH := "res://src/ui/summary_rows.gd"
 const EVENT_KINDS_PATH := "res://src/core/event_kinds.gd"
 const ICONS_PATH := "res://src/ui/icons.gd"
 const Wordmark := preload("res://src/ui/wordmark.gd")
+const Makers := preload("res://src/ui/makers.gd")
+const TitleSign := preload("res://src/ui/title_sign.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
@@ -174,6 +176,7 @@ var _guard := 0.0
 var _tween: Tween
 var _stamp_tween: Tween
 var _title_shade: ShaderMaterial
+var _sign: TitleSign
 var _play_plate: Wordmark.PlayPlate
 var _title_more: Wordmark.MoreChoices
 var _title_sparks: Wordmark.Sparks
@@ -206,6 +209,11 @@ func setup(game_ref) -> void:
 	_veil.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_veil)
+	Makers.read_flags()
+	if Makers.title != "":
+		_sign = TitleSign.new()
+		_sign.hide()
+		add_child(_sign)
 	_title_shade = Wordmark.sidebar()
 	_title_sparks = Wordmark.Sparks.new(true)
 	_title_sparks.hide()
@@ -1856,6 +1864,13 @@ func _show(title: String, color: Color, body: String) -> void:
 	_body.add_theme_font_size_override("font_size", UiTokens.CAPTION if named else UiTokens.LABEL)
 	if named:
 		_body.custom_minimum_size.x = 400.0
+		if _sign != null:
+			_body.add_theme_font_size_override("font_size", Makers.CAPTION)
+			_body.add_theme_color_override("font_color", Makers.PRINT)
+			_body.add_theme_constant_override("outline_size", 0)
+	elif _sign != null:
+		_body.remove_theme_color_override("font_color")
+		_body.remove_theme_constant_override("outline_size")
 	else:
 		_balance(_body, BODY_WIDTH)
 	if named != (_body.get_index() > _refusal.get_index()):
@@ -1896,6 +1911,10 @@ func _action(id: String, key: String, words: String) -> void:
 		button.title_row(primary)
 		if not primary:
 			button.draw.connect(Wordmark.draw_latch.bind(button))
+		if _sign != null:
+			if primary and _play_plate != null:
+				_play_plate.hide()
+			TitleSign.dress(button, primary)
 	_actions.add_child(button)
 
 
@@ -2290,6 +2309,14 @@ func _layout_backdrop() -> void:
 	if _state == "dead":
 		_veil.color = Color(Palette.CHARCOAL.darkened(0.42), 0.90)
 	_veil.material = _title_shade if title else null
+	if _sign != null:
+		_sign.visible = title
+		if title:
+			_veil.color = Color.TRANSPARENT
+			_veil.material = null
+			_title_sparks.hide()
+			_wordmark.hide()
+			_sign.carry(_actions, _body)
 	if title:
 		_fit_name()
 	else:
@@ -2311,7 +2338,10 @@ func _layout_backdrop() -> void:
 
 func _fit_name() -> void:
 	if _state == "title" and _actions.visible and not _walking:
-		Wordmark.fit_menu(_content, _title, _title_more.visible)
+		if _sign != null:
+			TitleSign.fit(_content, _title)
+		else:
+			Wordmark.fit_menu(_content, _title, _title_more.visible)
 
 
 func _clamp_content() -> void:
@@ -2325,7 +2355,7 @@ func _clamp_content() -> void:
 
 func _fit_actions() -> void:
 	var title := _state == "title"
-	_actions.custom_minimum_size.x = Wordmark.BUTTON.x if title else minf(_screen().x, NARROW_W) - 2.0 * SIDE
+	_actions.custom_minimum_size.x = (TitleSign.WIDTH if _sign != null else Wordmark.BUTTON.x) if title else minf(_screen().x, NARROW_W) - 2.0 * SIDE
 	_actions.add_theme_constant_override("v_separation", 6 if title else ACTION_GAP)
 
 

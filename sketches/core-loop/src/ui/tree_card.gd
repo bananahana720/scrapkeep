@@ -8,6 +8,8 @@ const Keycap := preload("res://src/ui/keycap.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const KitArt := preload("res://src/ui/kit_art.gd")
+const JobCard := preload("res://src/ui/job_card.gd")
+const Makers := preload("res://src/ui/makers.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ClassCard := preload("res://src/ui/class_card.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -38,6 +40,7 @@ var tool_sign: Texture2D:
 var _art := {}
 var _comparisons: Array = []
 var _piece := ""
+var _print: TextureRect
 var _effect := ""
 var _glint := 0.0
 var _set_piece: Label
@@ -121,6 +124,8 @@ func _init(node_row := {}, key_id := "", class_color := Palette.SAND, node_depth
 		add_theme_stylebox_override("focus", empty)
 		add_theme_stylebox_override("disabled", empty)
 		_comparisons = KitArt.comparisons(node, _art, world_one, shell, _piece)
+		if Makers.cards != "":
+			_print = JobCard.print_picture(self, KitArt.SIZE, _job())
 		return
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -138,6 +143,11 @@ func _init(node_row := {}, key_id := "", class_color := Palette.SAND, node_depth
 	_set_piece = _text(_piece, UiTokens.BODY, UiTokens.quiet(Palette.SAND))
 	_set_piece.visible = _piece != ""
 	box.add_child(_set_piece)
+
+
+func _job() -> Dictionary:
+	return {"id": node_id(), "name": accessibility_name, "rows": _comparisons, "print": _art.picture, "mark": _art.mark,
+		"key": KitArt.pick_key(key, has_focus() or _taken), "sign": tool_sign}
 
 
 func mark_taken() -> void:
@@ -266,6 +276,16 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if not _art.is_empty():
 		var lit := has_focus() or _taken
+		if Makers.cards != "":
+			var side := 1.0 if get_index() % 2 == 0 else -0.8
+			var lift := maxf(_lift, 1.0 if _taken else 0.0)
+			JobCard.draw(self, KitArt.SIZE, _job(), side, lift, snap_curve(_stamp_t) if _taken else 0.0)
+			if _print != null:
+				var pose := JobCard.pose(KitArt.SIZE, side, lift)
+				_print.rotation = pose.get_rotation()
+				_print.scale = pose.get_scale()
+				_print.position = pose * Vector2(JobCard.MARGIN + 8.0, 34.0 if Makers.cards == "tray" else 86.0)
+			return
 		var breath := 0.0 if UiTokens.reduced_motion or FlashGuard.on else sin(_glint * TAU / KitArt.GLINT_PERIOD)
 		KitArt.draw_face(self, _art, node, _comparisons, key, lit, _lift, breath, tool_sign)
 		if _glint > 0.0:

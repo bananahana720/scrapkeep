@@ -14,6 +14,8 @@ var key := ""
 var action := ""
 var waiting := false
 var alert := false
+# Whoever draws the whole button draws its key as well.
+var bare := false
 var hand: int = UiTokens.Hand.KEEPER
 var _dots := 0.0
 var _backing: PageShell.PlateBacking
@@ -181,7 +183,7 @@ func _draw() -> void:
 	if waiting:
 		_draw_dots()
 		return
-	if key != "":
+	if key != "" and not bare:
 		Keycap.draw(self, Vector2(key_pad() + Keycap.size_of(key, KEY_H).x * 0.5, size.y * 0.5), key, tint, KEY_H)
 
 

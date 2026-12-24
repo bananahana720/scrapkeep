@@ -35,6 +35,16 @@ static func face(hand: int, numbers := false) -> Font:
 	return _face(HAND_FACES[hand]["numbers" if numbers else "words"])
 
 
+# A face that belongs to one maker (makers.gd), by its file. Letters it lacks come from the spare one.
+static func face_at(path: String) -> Font:
+	if not _faces.has(path):
+		var out := FontVariation.new()
+		out.base_font = _load(path)
+		out.fallbacks = [_face(SPARE_PATH), _face(MARKS_PATH)]
+		_faces[path] = out
+	return _faces[path]
+
+
 static func reset_for_tests() -> void:
 	_faces.clear()
 
