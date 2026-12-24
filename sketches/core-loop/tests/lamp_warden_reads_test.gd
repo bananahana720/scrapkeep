@@ -218,7 +218,7 @@ func _lies(hz: int) -> void:
 		var box := _box(body)
 		var middle := box.get_center()
 		var floor_y := maxf(_game.ctx.terrain.height(middle.x, middle.z), rig.surface)
-		var off := (middle - _fight.centre) * Vector3(1, 0, 1)
+		var off: Vector3 = (middle - _fight.centre) * Vector3(1, 0, 1)
 		t.check("%.1f s: on the floor, neither over it nor sunk in it" % at_s, absf(box.position.y - floor_y) < 1.2,
 			"%.2f m over it, %.1f m high" % [box.position.y - floor_y, box.size.y])
 		t.check("%.1f s: beside the plate" % at_s, off.length() > 16.0 and off.length() < 25.0, "%.1f m from its middle" % off.length())
