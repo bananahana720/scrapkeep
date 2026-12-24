@@ -77,6 +77,7 @@ static func reset_for_tests() -> void:
 	build_tasks = maxi(1, OS.get_processor_count() / 2)
 	_generated_shader_code = ""
 	_override_shaders.clear()
+	_loose_materials.clear()
 	_warm_textures.clear()
 	_shared_shader_binds = 0
 const SHAPE_TASKS := 2
@@ -216,6 +217,36 @@ static func bite_multiplier(slot_mult: Color, n_y: float, w: float) -> Color:
 			clampf(lerpf(slot_mult.g, tint.g / d.g, w), 0.0, 1.0),
 			clampf(lerpf(slot_mult.b, tint.b / d.b, w), 0.0, 1.0),
 			float(COLOR_ALPHA_BYTE) / 255.0)
+
+
+static func _banks_of(row: Dictionary) -> ShaderInclude:
+	return row.get("banks", SLICKROCK if bool(row.get("slickrock", false)) else null)
+
+
+# A park with a stone of its own brings its functions in a second include, named on the first line.
+static func _paint_of(banks: ShaderInclude) -> String:
+	return WORLD_PAINT if not banks.code.begins_with("// Paint: ") else banks.code.get_slice("\n", 0).trim_prefix("// Paint: ")
+
+
+## The ground of a park for a piece of it that is a mesh of its own. It is painted by the place in the world, by the
+## same lines as the ground round it, so no seam shows. Paint that reads the height map of the drawn ground can not
+## do without that ground: such a park gets the plain slot material.
+static func loose_ground_material(id: String) -> ShaderMaterial:
+	var banks := _banks_of(FLOOR_PATCHES.get(id, {}))
+	if banks == null:
+		return Palette.ground_material()
+	# It only paints what the coarse far ground bridges.
+	var paint := banks.code.replace(FAR_WALLS, "")
+	if paint.contains("_height_maps"):
+		return Palette.ground_material()
+	if not _loose_materials.has(banks):
+		var mat := ShaderMaterial.new()
+		mat.shader = Shader.new()
+		mat.shader.code = LOOSE_GROUND % [_paint_of(banks), paint]
+		# As dress_floor gives it to the ground round it.
+		mat.set_shader_parameter("noise_texture", EROSION_TILE)
+		_loose_materials[banks] = mat
+	return _loose_materials[banks]
 
 
 static func overlay_material(finish: String) -> ShaderMaterial:
@@ -397,9 +428,33 @@ const SUN_FLOOR := "res://assets/shaders/sun_floor.gdshaderinc"
 # The line of Terrain3D's own vertex() after which the floor stands where it is drawn.
 const FLOOR_PLACED := "VERTEX = (VIEW_MATRIX * vec4(v_vertex, 1.0)).xyz;"
 const SUN_FLOOR_LINE := "\n\tif (IN_SHADOW_PASS) VERTEX.z -= sun_floor_drop(PROJECTION_MATRIX, INV_VIEW_MATRIX);"
+const FAR_WALLS := '#include "res://assets/park/far_walls.gdshaderinc"'
+# The names are those of the ground's own shader, which the paint is written for. Its color_map holds the wear of the
+# wheels: a loose piece is unworn.
+const LOOSE_GROUND := """shader_type spatial;
+#include "%s"
+#include "res://assets/shaders/sun_floor.gdshaderinc"
+varying vec3 v_vertex;
+varying vec3 w_normal;
+uniform sampler2D noise_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+
+void vertex() {
+	v_vertex = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	w_normal = MODEL_NORMAL_MATRIX * NORMAL;
+	if (IN_SHADOW_PASS) {
+		VERTEX -= inverse(mat3(MODEL_MATRIX)) * INV_VIEW_MATRIX[2].xyz * sun_floor_drop(PROJECTION_MATRIX, INV_VIEW_MATRIX);
+	}
+}
+
+void fragment() {
+	vec4 color_map = vec4(1.0);
+%s
+}
+"""
 static var _patch_noise: Texture2D
 static var _generated_shader_code := ""
 static var _override_shaders: Dictionary = {}
+static var _loose_materials: Dictionary = {}
 static var _warm_textures: Dictionary = {}
 static var _shared_shader_binds := 0
 
@@ -455,8 +510,7 @@ static func dress_floor(render: Node3D, id: String) -> void:
 	material.set_shader_param("noise1_scale", float(row.get("scour_scale", 0.04)))
 	material.set_shader_param("noise2_scale", float(row.get("stain_scale", 0.076)))
 	material.set_shader_param("macro_variation_slope", 0.25 if not row.is_empty() else 0.0)
-	var slickrock := bool(row.get("slickrock", false))
-	var banks: ShaderInclude = row.get("banks", SLICKROCK if slickrock else null)
+	var banks := _banks_of(row)
 	if banks != null:
 		var shader := _override_shader(material, banks, true)
 		if material.shader_override != shader:
@@ -522,9 +576,7 @@ static func _override_shader(material: Object, banks: ShaderInclude, keep_enable
 		assert(at_line >= 0, "the floor shader no longer places its points as it did")
 		code = code.insert(at_line, "v_vertex = behind_walls(v_vertex);\n\t")
 		code = code.insert(code.find("void vertex()"), '#include "%s"\n' % behind)
-	# A park with a stone of its own brings its functions in a second include, named on the first line.
-	var paint := WORLD_PAINT if not banks.code.begins_with("// Paint: ") else banks.code.get_slice("\n", 0).trim_prefix("// Paint: ")
-	code = code.insert(code.find("void vertex()"), '#include "%s"\n' % paint)
+	code = code.insert(code.find("void vertex()"), '#include "%s"\n' % _paint_of(banks))
 	code = code.insert(code.find("void vertex()"), '#include "%s"\n' % SUN_FLOOR)
 	var placed := code.find(FLOOR_PLACED)
 	assert(placed >= 0, "Terrain3D no longer places its floor with that line")
@@ -556,8 +608,7 @@ static func prewarm_render(render: Node3D, id: String) -> void:
 static func _prime_override(material: Object, row: Dictionary) -> void:
 	if material == null or material.shader_override_enabled:
 		return
-	var slickrock := bool(row.get("slickrock", false))
-	var banks: ShaderInclude = row.get("banks", SLICKROCK if slickrock else null)
+	var banks := _banks_of(row)
 	if banks != null:
 		var shader := _override_shader(material, banks, false)
 		if material.shader_override != shader:
@@ -605,7 +656,7 @@ func start(id: String, map: RefCounted, threaded: bool, render: Node3D = null) -
 		hang_rock(id, threaded)
 		var stones := Rubble.new()
 		add_child(stones)
-		stones.start(id, threaded)
+		stones.start(id, threaded, map != null and "park" in map and Rubble.has_stands(map.park))
 	_regions.resize(REGION_COUNT)
 	_collision_tiles.resize(COLLISION_PIECES)
 	_build = _make_build_state()

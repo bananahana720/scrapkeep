@@ -602,7 +602,9 @@ func _play(sound_id: String, at: Vector3, pitch := 1.0, volume_db := 3.0) -> voi
 
 func cue(event: String, driver) -> void:
 	match event:
-		"warn": _play("sluice_valve_warning", driver.pressure.strike, 0.7)
+		"warn":
+			if is_instance_valid(Anchor.WorldSound.audio):
+				Anchor.WorldSound.audio.attack_warning("sluice_valve_warning", driver.pressure.strike, Pressure.WARN, null, 0.7, -3.0)
 		"burst": _play("boiler_burst", driver.pressure.strike)
 		"vent":
 			_play("boiler_burst", _cap.global_position)

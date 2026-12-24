@@ -21,6 +21,9 @@ const LIFT := Vector2(0.0, -28.0)
 const SIDE := 34.0
 const AVOID_GAP := 4.0
 
+# The name of `part_id` has stood its whole time. A name taken down early says nothing.
+signal said(part_id: String)
+
 var avoid := Rect2()
 var beside_tool := false
 
@@ -30,6 +33,7 @@ var effect := ""
 
 var text := ""
 var left := 0.0
+var _id := ""
 var _at := Vector2.ZERO
 var _mark: Texture2D
 var _pieces: Array = []
@@ -61,6 +65,7 @@ func show_bought(words: Dictionary) -> void:
 
 func show_part(part_id: String) -> void:
 	clear()
+	_id = part_id
 	text = name_of(part_id)
 	_mark = EquipmentMarks.for_id(part_id)
 	_pieces = Synergies.evolution_pair(part_id).map(EquipmentMarks.for_id)
@@ -76,13 +81,17 @@ func step(delta: float) -> void:
 		return
 	left = maxf(0.0, left - delta)
 	if left == 0.0:
+		var id := _id
 		clear()
+		if id != "":
+			said.emit(id)
 	else:
 		queue_redraw()
 
 
 func clear() -> void:
 	left = 0.0
+	_id = ""
 	text = ""
 	effect = ""
 	bought = false
