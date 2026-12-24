@@ -33,6 +33,11 @@ const LEAP := 3.0
 # So fast and so straight a leap heads for the drum.
 const LEAP_SPEED := 6.0
 const LEAP_AIM := 0.5
+# A fast ball that comes this close to the drum without touching it sets it ringing, once per pass. A pass is over
+# this far off.
+const BRUSH := 2.5
+const BRUSH_SPEED := 10.0
+const PASS_ENDS := 6.0
 # It would throw the ball out of the yard, onto the ledge above.
 const YARD_VENT := "apron_overlook_geyser"
 
@@ -83,6 +88,10 @@ var _reach := 0.0
 var _shrugged := SHRUG
 var _touching := false
 var _leaping := false
+# From the drum to the ball a step ago, how near this pass has come, and whether the drum has had its answer in it.
+var _from_drum := Vector3.INF
+var _nearest := INF
+var _answered := false
 # Seconds until a hook on its way to the drum is there or at the end of its rope.
 var _hook_flies := INF
 var _returning := false
@@ -245,6 +254,7 @@ func step(w, delta: float) -> void:
 		w.fleet.combat.strike(w, "ram", v.length() * player.heft(), w.family_point())
 	_answer(w, delta, ball)
 	_leap(w, ball, v)
+	_pass_by(w, ball, v)
 	_hook_flies -= delta
 	if _hook_flies <= 0.0:
 		_hook_flies = INF
@@ -398,6 +408,29 @@ func _leap(w, ball: Vector3, v: Vector3) -> void:
 		_leaping = false
 		if to.length() <= CORE_RADIUS + Tuning.RADIUS + NEAR_MISS and ball.y - w.terrain.height(ball.x, ball.z) >= LEAP:
 			_just_missed(w)
+
+
+# With water or without, on the wave or in the air. It costs the machine nothing and the ball nothing.
+func _pass_by(w, ball: Vector3, v: Vector3) -> void:
+	var before := _from_drum
+	_from_drum = ball - w.family_point_at()
+	var far := _from_drum.length()
+	var touch := CORE_RADIUS + Tuning.RADIUS
+	if far > touch + PASS_ENDS or not before.is_finite():
+		_nearest = INF
+		_answered = false
+		return
+	_nearest = minf(_nearest, Geometry3D.get_closest_point_to_segment(Vector3.ZERO, before, _from_drum).length())
+	_answered = _answered or _nearest <= touch or w.hp <= 0.0 or _recoil > 0.0
+	if _answered or far < before.length() or _nearest > touch + BRUSH or v.length() < BRUSH_SPEED:
+		return
+	# A ball that only rolls past below was not meant for it.
+	if not w.fleet.ctx.flow.engaged() or (not riding and ball.y - w.terrain.height(ball.x, ball.z) < LEAP):
+		return
+	_answered = true
+	_log(w, "brush")
+	if _view != null:
+		_view.brush(ball)
 
 
 func _drum(w) -> Vector3:

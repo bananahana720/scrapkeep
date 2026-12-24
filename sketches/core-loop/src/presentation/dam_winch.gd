@@ -39,6 +39,9 @@ const SWING_UP := 2.6
 const SNAP_S := 0.16
 # Dead iron over a whole fight.
 const CLANK_DB := 10.0
+# A ball that only just misses it sets it swinging this much of the way, and it rings, clearly weaker than from a blow.
+const BRUSHED := 0.4
+const RING_DB := 0.0
 const NOSE_UP := 0.9
 # Against a gate it flies in this time, and is home again before the lamps are out.
 const TO_GATE := 0.38
@@ -83,6 +86,7 @@ var _glance := Glance.new()
 var _lesson := Lesson.new()
 var _shutter := Shutter.new()
 var _swings := Vector3.BACK
+var _shove := 1.0
 var _snap := 0.0
 var _drums: Array[Node3D] = []
 var _cables: Array[MeshInstance3D] = []
@@ -297,8 +301,8 @@ func pose(w, driver) -> void:
 		_core.global_position = framed_eye(camera, ball, _core.global_position)
 		_core.global_position = _lesson.meets(_core.global_position, driver.crest(w), ball)
 	_shrugged = minf(SHRUG, _shrugged + get_physics_process_delta_time())
-	# A rider meets the drum where it really is.
-	var sway := 0.0 if driver.riding else _swing(_shrugged / SHRUG)
+	# A rider meets the drum where it really is. One it swings from as they pass has missed it.
+	var sway := 0.0 if driver.riding and _shove == 1.0 else _shove * _swing(_shrugged / SHRUG)
 	if _aim == Dam.NO_GATE:
 		_core.position += (_swings * SWING + Vector3.UP * SWING_UP) * sway
 	elif not driver.riding:
@@ -477,6 +481,7 @@ func _shake(c: Count, dt: float) -> void:
 # With a gate it flies back against that one.
 func recoil(ball: Vector3, struck: bool, gate: int) -> void:
 	_shrugged = 0.0
+	_shove = 1.0
 	_aim = gate
 	_shaken = Dam.NO_GATE
 	var at := _core.global_position
@@ -486,10 +491,26 @@ func recoil(ball: Vector3, struck: bool, gate: int) -> void:
 	_play("clank", at, 0.42, CLANK_DB)
 	_play("land_thud", at, 0.7, CLANK_DB)
 	var out := at.direction_to(ball)
-	var flat := Vector3(out.x, 0.0, out.z)
-	_swings = Vector3.BACK if flat.length() < 0.1 else -flat.normalized()
+	_swings = _away(out)
 	_snap = SNAP_S
 	Fx.burst(self, "slam_dust", at + out * 4.6, 24, GREY, out, true)
+
+
+static func _away(out: Vector3) -> Vector3:
+	var flat := Vector3(out.x, 0.0, out.z)
+	return Vector3.BACK if flat.length() < 0.1 else -flat.normalized()
+
+
+# The ball has only just missed it. On its way to a gate it flies on, because that shows where to go next.
+func brush(ball: Vector3) -> void:
+	var at := _core.global_position
+	_play("clank", at, 0.75, RING_DB)
+	if _aim != Dam.NO_GATE and _shrugged < FROM_GATE:
+		return
+	_shrugged = 0.0
+	_shove = BRUSHED
+	_aim = Dam.NO_GATE
+	_swings = _away(at.direction_to(ball))
 
 
 # A hook on its way to the drum: the rope shows how far it gets.
