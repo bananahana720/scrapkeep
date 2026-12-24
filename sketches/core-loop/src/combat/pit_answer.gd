@@ -7,6 +7,7 @@ extends Node3D
 
 const Hoist := preload("res://src/combat/pit_hoist.gd")
 const Look := preload("res://src/combat/pit_hoist_look.gd")
+const ClearViewProps := preload("res://src/movement/clear_view_props.gd")
 
 const KNOTS := 4
 const KNOT_GAP := 0.1
@@ -42,6 +43,13 @@ const SHAKE := 0.35
 const SHAKE_SECONDS := 0.6
 # The hook over a machine that took no harm from a ram or a shot.
 const HOOK_SECONDS := 3.0
+# No part of an answer is drawn nearer to the lens than this, and each opens round a ball behind it.
+const LENS_CLEAR := 4.5
+# A lamp or an arrow goes as a whole when the lens is this near its middle, and comes back only this far off.
+const LENS_NEAR := Vector2(4.5, 5.5)
+# The hook's sign turns to the lens and cannot open: it goes while it is this near the line from the lens to the ball,
+# and comes back only a little farther off it.
+const HOOK_CLEAR := Vector2(2.8, 3.4)
 
 # One row for each skip: `age` since its last answer, what that was and how far it carried.
 var _rows: Array[Dictionary] = []
@@ -52,6 +60,7 @@ var _ring_age := INF
 var _lead := -1
 var _hook: MeshInstance3D
 var _hook_age := INF
+var _hook_in_way := false
 var _refused_age := INF
 var _up := false
 
@@ -68,6 +77,7 @@ func build(gantries: Array[Node3D], lamps: Array[Transform3D], arrows: Array[Tra
 				func(along: float, off: float) -> Vector3: return track.call(i, along, off) + Vector3.UP * TRACK_LIFT)
 			tracks.append(_shape(self, Look.skin(faces), lit))
 		var lamp := Node3D.new()
+		lamp.name = "Lamp"
 		lamp.transform = lamps[i]
 		gantries[i].add_child(lamp)
 		_dress_lamp(lamp, lit, iron)
@@ -81,6 +91,11 @@ func build(gantries: Array[Node3D], lamps: Array[Transform3D], arrows: Array[Tra
 		_down.append(_shape(self, Look.drum(KNOT_WIDE * 1.3, KNOT_LONG, 8), lit))
 	_ring = _shape(self, Look.hoop(RING_IN, RING_OUT), lit)
 	_ring.position = ring_at
+	var paints := {}
+	for row in _rows:
+		ClearViewProps.mark(row["lamp"], paints, LENS_CLEAR)
+		ClearViewProps.mark(row["arrow"], paints, LENS_CLEAR)
+	ClearViewProps.mark(self, paints, LENS_CLEAR)
 	_hook = _shape(self, Look.hook_sign(), null)
 
 
@@ -99,6 +114,22 @@ func refuse(hook_at: Vector3) -> void:
 	if hook_at.is_finite():
 		_hook_age = 0.0
 		_hook.global_position = hook_at
+
+
+# Lamps and arrows go while the lens is at them: the light on the ropes and the ground and the gantry's own dip and shake
+# still say what a pass was worth. The hook's sign never stands between the lens and the ball.
+func keep_clear(eye: Vector3, ball: Vector3) -> void:
+	for row in _rows:
+		for part: String in ["lamp", "arrow"]:
+			var key := part + "_near"
+			row[key] = eye.distance_to(row[part].global_position) < (LENS_NEAR.y if row.get(key, false) else LENS_NEAR.x)
+		row["lamp"].visible = not row["lamp_near"]
+		row["arrow"].visible = _arrow_out(row)
+	var line := ball - eye
+	var share := (_hook.global_position - eye).dot(line) / maxf(line.length_squared(), 0.01)
+	var off := _hook.global_position.distance_to(eye + line * share)
+	_hook_in_way = share > 0.0 and share < 1.0 and off < (HOOK_CLEAR.y if _hook_in_way else HOOK_CLEAR.x)
+	_hook.visible = _hook_age < HOOK_SECONDS and not _hook_in_way
 
 
 func hook_shown() -> bool:
@@ -138,7 +169,7 @@ func step(delta: float) -> void:
 	_ring_age += delta
 	_refused_age += delta
 	_hook_age += delta
-	_hook.visible = _hook_age < HOOK_SECONDS
+	_hook.visible = _hook_age < HOOK_SECONDS and not _hook_in_way
 	for i in _rows.size():
 		var row := _rows[i]
 		row["age"] += delta
@@ -204,9 +235,13 @@ func _step_gantry(row: Dictionary) -> void:
 		at.y = SHAKE * sin(age * 70.0) * (1.0 - age / SHAKE_SECONDS)
 	row["gantry"].position = at
 	var arrow: MeshInstance3D = row["arrow"]
-	arrow.visible = row["answer"] == Hoist.WEAK and age < ARROW_SECONDS
+	arrow.visible = _arrow_out(row)
 	if arrow.visible:
 		arrow.position = row["hangs"].origin + Vector3.DOWN * ARROW_BOB * absf(sin(PI * age))
+
+
+func _arrow_out(row: Dictionary) -> bool:
+	return row["answer"] == Hoist.WEAK and row["age"] < ARROW_SECONDS and not row.get("arrow_near", false)
 
 
 static func _set_knot(knot: MeshInstance3D, from: Vector3, to: Vector3, share: float, size: float) -> void:
