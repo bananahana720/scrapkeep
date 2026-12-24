@@ -9,8 +9,8 @@ const DRAWN := Vector2i(1920, 1080)
 const SAVED := Vector2i(1280, 720)
 const QUALITY := 0.88
 # Marks that lead the player. They stand in the park, but they are not the park.
-const MARKS := ["AncientBeam", "GoalMast", "SiteMarkers", "GrappleRig"]
-const BOSS_SETTLES := 45
+const MARKS := ["AncientBeam", "GoalMast", "SiteMarkers"]
+const SETTLES := 45
 # The ball's shadow, its lamp, its helper and the marks round it all go where it goes: out of the picture.
 const BALL_AWAY := Vector3.UP * 60.0
 const BALL_GONE := 45
@@ -53,6 +53,11 @@ func _run() -> void:
 			_go_on()
 			var at: Vector3 = game.ctx.terrain.spawn_point(number)
 			await _place(at, game.ctx.terrain.entry_heading(number))
+			# The player comes in above the ground, and that is the first thing they see.
+			game.player.reset_to(at + Vector3.UP * game.flow.entry_lift(number))
+			game.camera.snap(game.ctx.terrain.entry_heading(number))
+			paused = true
+			await _frames(SETTLES)
 		if not await _shoot(name):
 			return
 		drawn[name] = Record.shows(name)
@@ -72,7 +77,7 @@ func _meet_boss() -> void:
 	var boss = game.ctx.boss
 	var middle: Node3D = boss.warden if boss.get("warden") != null else boss.arena
 	game.camera.snap(middle.global_position - game.player.shown_position(), BOSS_PITCH)
-	await _frames(BOSS_SETTLES)
+	await _frames(SETTLES)
 
 
 func _shoot(name: String) -> bool:
