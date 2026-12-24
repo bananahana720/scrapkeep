@@ -22,9 +22,10 @@ const ROW := {"id": "half_turn", "kind": "water_tube", "from": [0.0, 8.0, 0.0], 
 	"apron_m": 14, "bank_y": -0.2, "return_m": 68}
 const ENTRIES := [14.0, 20.0, 28.0]
 const LANES := [-2.0, -0.6, 0.6, 2.0]
-# The most one tick may take: at the way in, and on the leg back.
+# The most one tick may take: at the way in, and on the leg back, where a landing from the ceiling
+# costs up to a fifth and a catch on an edge or on full grip costs two.
 const MOST_IN := 0.05
-const MOST_BACK := 0.15
+const MOST_BACK := 0.25
 const IN_M := 10.0
 # Exits of one entry lie this close to each other, as a share of the fastest.
 const SPREAD := 0.1
