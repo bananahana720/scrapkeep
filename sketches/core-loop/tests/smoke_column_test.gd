@@ -9,6 +9,7 @@ extends SceneTree
 # PLANT --plant-clear -> [the sky clears in six seconds]
 # PLANT --plant-retry -> [retry restores a fresh sleeping column]
 # PLANT --plant-palette -> [every open park draws its world colours]
+# PLANT --plant-flare -> [the Dam's flare pipe stands on its landmark]
 # PLANT --plant-roof -> [park_sinkhole lies under a roof and has no Warden smoke]
 
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -156,7 +157,8 @@ func _fight(game, stage_root: Node3D, stage: int) -> void:
 func _parks(game) -> void:
 	# The Pit smokes from its boiler house, so nothing burns on the headframe.
 	# The Sinkhole lies under a roof and has none.
-	var feet := ["ff891d", "ff891d", "6d6a6b", "739ebb", "739ebb"]
+	# The Dam's burns only in the flare's own flame.
+	var feet := ["1c1614", "ff891d", "6d6a6b", "739ebb", "739ebb"]
 	var seen := []
 	var necks := []
 	var roofed := 0
@@ -188,7 +190,7 @@ func _parks(game) -> void:
 		t.check("park %d marks the Warden's landmark" % stage, Vector2(column.home.x, column.home.z) == Vector2(top[0], top[2])
 			and column.view.visible and mat.get_shader_parameter("pressure") == 0.0)
 	t.eq("every open park draws its world colours", seen, feet)
-	t.eq("only the thin spire narrows its foot", necks, [14.0, 14.0, 14.0, 14.0, 3.5])
+	t.eq("only the Dam's flare and the thin spire narrow the foot", necks, [1.6, 14.0, 14.0, 14.0, 3.5])
 	t.eq("one park lies under a roof", roofed, 1)
 	var column = game.ctx.terrain.geometry_root(6).get_node("WardenSmoke")
 	var mat: ShaderMaterial = column.view.material_override
@@ -210,6 +212,47 @@ func _parks(game) -> void:
 		var lifting: bool = column.view.visible
 		column.advance(1.0 / hz)
 		t.check("six-second release at %d Hz" % hz, lifting and not column.view.visible)
+	_flare(game)
+
+
+# A flame needs something that burns: a pipe that stands on the Dam, with the smoke coming off the flame.
+func _flare(game) -> void:
+	game.flow.enter_stage(1, Vector3.ZERO, true)
+	var column = game.ctx.terrain.geometry_root(1).get_node("WardenSmoke")
+	var flare = column.flare
+	if not t.check("the Dam's smoke has a flare", flare != null):
+		return
+	if T.plant_active("--plant-flare"):
+		flare.position.y += 4.0
+	var foot: Vector3 = flare.global_position
+	var top := -INF
+	for part: MeshInstance3D in game.ctx.terrain.park_rows(1).landmark.find_children("landmark_dam*", "MeshInstance3D", true, false):
+		for v: Vector3 in part.mesh.get_faces():
+			var at := part.global_transform * v
+			if Vector2(at.x - foot.x, at.z - foot.z).length() < 3.5:
+				top = maxf(top, at.y)
+	t.check("the Dam's flare pipe stands on its landmark", foot.y <= top and foot.y > top - 2.0, "foot %.1f, iron up to %.1f" % [foot.y, top])
+	var mat: ShaderMaterial = column.view.material_override
+	var smoke: Vector3 = column.home + mat.get_shader_parameter("tip") - foot
+	t.check("its smoke comes off the flame", smoke.y > flare.tall and smoke.y < flare.tall + flare.FLAME_M
+		and Vector2(smoke.x, smoke.z).length() < flare.FLAME_M * 0.3, str(smoke))
+	var fire: ShaderMaterial = flare.flame.material_override
+	column.advance(1.0)
+	var climbed: float = fire.get_shader_parameter("burn")
+	var previous := MotionPrefs.reduced_motion
+	MotionPrefs.reduced_motion = true
+	column.advance(1.0)
+	MotionPrefs.reduced_motion = previous
+	t.check("the flame climbs, and stands still in reduced motion", climbed > 0.0 and fire.get_shader_parameter("burn") == climbed)
+	var asleep: float = fire.get_shader_parameter("tall")
+	game.events.warden_engaged.emit(1)
+	column.advance(1.5)
+	t.check("the flame grows when the Warden wakes", fire.get_shader_parameter("tall") > asleep * 1.25)
+	game.events.beacon_unsealed.emit(1)
+	column.advance(1.5)
+	t.check("the flame is out before the smoke has gone", not flare.flame.visible and column.view.visible and flare.visible)
+	game.flow.enter_stage(1, Vector3.ZERO, true)
+	t.check("a retry lights it again", flare.flame.visible and fire.get_shader_parameter("tall") == asleep)
 
 
 # The spire is a few metres thin up there: smoke that starts wider or higher hangs free in the air.

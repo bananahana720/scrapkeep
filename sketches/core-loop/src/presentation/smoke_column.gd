@@ -8,7 +8,9 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const Billows := preload("res://src/presentation/smoke_column.gdshader")
+const Plume := preload("res://src/presentation/smoke_plume.gdshader")
 const CaveVault := preload("res://src/presentation/cave_vault.gd")
+const FlareStack := preload("res://src/presentation/flare_stack.gd")
 
 enum Phase { SLEEPING, AWAKE, CLEARING }
 
@@ -23,8 +25,12 @@ const PLUMES := {
 	4: {"wind": Vector3(60, 0, 40), "width": 0.6, "shade": Color("1a1c2c"), "light_side": Color("6c7488"), "foot": Color("ff8a3c"), "heat": 0.6, "storm": 0.0},
 }
 # What a landmark with a thin top changes: the smoke starts small at the tip itself and is drawn back over the axis as it climbs.
+# `look` is a shader of its own, `billows` how many cards it gets. `flare` puts a FlareStack under it: from where, seen from the smoke's home, and how high.
 const TIPS := {
 	"spire": {"tip": Vector3(2.7, 2.0, 2.3), "width": 0.6, "neck": 3.5, "crowd": 2.0, "shown": 0.008},
+	# Dark smoke off the flame of a flare pipe, which stands on the hoist house between the Dam's two towers.
+	"dam": {"look": Plume, "tip": Vector3(-5.0, 53.0, -1.0), "width": 3.0, "neck": 1.6, "crowd": 1.6, "shown": 0.012, "billows": 48,
+		"shade": Color("1c191b"), "light_side": Color("5e4a42"), "foot": Color("1c1614"), "flare": {"from": Vector3(0, 15, 0), "high": 18.0}},
 }
 const BILLOWS := 18
 const CLEAR_S := 6.0
@@ -65,6 +71,7 @@ var home := Vector3.ZERO
 var radius := 0.0
 var view: MeshInstance3D
 var card: MeshInstance3D
+var flare: FlareStack
 var card_home := Transform3D.IDENTITY
 var card_radius := 0.0
 var _material: ShaderMaterial
@@ -76,6 +83,7 @@ var _release := 0.0
 var _storm := 0.0
 var _rise := RISE
 var _wind := Vector3.ZERO
+var _billows := BILLOWS
 
 
 static func enter_stage(ctx, stage: int) -> void:
@@ -133,6 +141,11 @@ func start(events, stage: int, plume: Dictionary, sun: Vector3) -> void:
 	_wind = plume.wind
 	var width: float = plume.get("width", 1.0)
 	var surge: float = plume.get("surge", 0.23)
+	_material.shader = plume.get("look", Billows)
+	var billows: int = plume.get("billows", BILLOWS)
+	if billows != _billows:
+		_billows = billows
+		view.mesh = column_mesh(billows)
 	_material.set_shader_parameter("rise", _rise)
 	_material.set_shader_parameter("width", width)
 	_material.set_shader_parameter("surge", surge)
@@ -151,6 +164,14 @@ func start(events, stage: int, plume: Dictionary, sun: Vector3) -> void:
 	for key in ["shade", "light_side", "foot"]:
 		_material.set_shader_parameter(key, plume[key])
 	_material.set_shader_parameter("to_sun", sun)
+	if plume.has("flare"):
+		if flare == null:
+			flare = FlareStack.new()
+			flare.build(plume.flare.high)
+			flare.top_level = true
+			add_child(flare)
+			flare.transform = Transform3D(Basis.IDENTITY, home + plume.flare.from)
+		flare.start()
 	if not events.warden_engaged.is_connected(_engage):
 		events.warden_engaged.connect(_engage)
 		events.beacon_unsealed.connect(_clear)
@@ -179,6 +200,8 @@ func advance(delta: float) -> void:
 			_release = 1.0
 			view.hide()
 	_travel = fmod(_travel + delta * motion * lerpf(0.017, 0.045, _pressure), 1.0)
+	if flare != null:
+		flare.burn(delta, _pressure, _release)
 	var glow := maxf(0.0, 1.0 - absf(fmod(_travel * 5.0, 1.0) - 0.5) * 14.0)
 	_material.set_shader_parameter("lightning", FlashGuard.spike(0.0, _storm * glow * glow * motion))
 	_material.set_shader_parameter("motion", motion)
@@ -322,11 +345,11 @@ static func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector
 		st.add_vertex(v)
 
 
-static func column_mesh() -> ArrayMesh:
+static func column_mesh(billows := BILLOWS) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in BILLOWS:
-		var h := float(i) / BILLOWS
+	for i in billows:
+		var h := float(i) / billows
 		var seed := Vector2(fmod(i * 2.4, TAU), fmod(i * 0.618, 1.0))
 		for uv: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.ZERO, Vector2.ONE, Vector2.DOWN]:
 			st.set_uv(uv)
