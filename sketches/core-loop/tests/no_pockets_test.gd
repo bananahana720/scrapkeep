@@ -31,7 +31,8 @@ const T := preload("res://tests/support/t.gd")
 const ROWS := [
 	{"id": "mind", "world": 3, "phases": 4, "radius": 46.0, "above": 14.0, "below": 6.0, "tells": []},
 	{"id": "brindle", "world": 1, "phases": 4, "radius": 60.0, "above": 14.0, "below": 6.0, "tells": []},
-	{"id": "waking", "world": 2, "phases": 4, "radius": 36.0, "above": 14.0, "below": 4.0, "tells": []},
+	{"id": "waking", "world": 2, "phases": 4, "radius": 36.0, "above": 14.0, "below": 4.0, "tells": [],
+		"rim": {"start": 24.0, "over": 29.0, "up": 7.0, "back": 27.0, "beyond": 40.0}},
 	# Its bowl is far too wide to search: only the places it sets a ball down are asked, while the stone rolls about.
 	{"id": "great", "world": 4, "table": "beyond", "phases": 4, "radius": 60.0, "tells": [], "only": ["landing"]},
 	{"id": "dam", "stage": 1, "at": Vector2(0, 548), "radius": 42.0, "above": 30.0, "below": 20.0,
@@ -43,7 +44,7 @@ const ROWS := [
 	{"id": "islands", "stage": 5, "at": Vector2(0, 530), "radius": 80.0, "above": 24.0, "below": 24.0, "tells": []},
 	{"id": "crown", "stage": 6, "at": Vector2(0, 470), "radius": 58.0, "above": 24.0, "below": 24.0, "tells": []},
 ]
-const PARTS := ["landing", "pockets", "silence"]
+const PARTS := ["landing", "pockets", "silence", "rim"]
 const SHORT_PARTS := ["landing"]
 const DIRECTIONS := 36
 const FELL_AT := 1.6
@@ -57,6 +58,8 @@ const GREAT_EVERY_S := 0.5
 const HEIGHTS_M := 3.0
 # No ball rolls this far in one step.
 const CARRIED_M := 2.0
+const RIM_WAYS := 12
+const RIM_S := 4.0
 # A ball set this far into a slope is pushed out of it by the first step. Deeper counts as inside.
 const GRAZE_M := 0.25
 # A search that finds this share of its columns empty has looked past the floor and proves nothing.
@@ -270,6 +273,8 @@ func _look(row: Dictionary, phase: int, parts: Array, arrival: Vector3, when := 
 		await _pockets(row, where, middle)
 	if "silence" in parts:
 		await _silence(row, where, middle)
+	if "rim" in parts and row.has("rim"):
+		await _rim(row["rim"], where, middle)
 
 
 func _find(kind: String, where: String, at: Vector3, more: String) -> void:
@@ -498,6 +503,67 @@ func _player_leaves(at: Vector3) -> Dictionary:
 			if best > HELD_M * 2.0:
 				return {"out": true, "best": best, "by": "stick %d %s to %s%s" % [k, keys, last, carried]}
 	return {"out": false, "best": best, "by": ""}
+
+
+# --- at the rim ---
+
+
+# The player's own ball, for a hall may lead that one back and no other: rolled into the rim, and thrown out over it.
+# One that is still out there after RIM_S has to get away by the player's keys. None may leave the hall.
+func _rim(rim: Dictionary, where: String, middle: Vector3) -> void:
+	var sent := 0
+	var blocked := 0
+	var stayed := 0
+	var bad := 0
+	for k in RIM_WAYS:
+		var out := Vector3.FORWARD.rotated(Vector3.UP, k * TAU / RIM_WAYS)
+		for speed: float in SPEEDS:
+			for thrown in [false, true]:
+				var from: Vector3 = middle + out * (rim["over"] if thrown else rim["start"]) + Vector3.UP * (rim["up"] if thrown else Ground.R + 0.1)
+				if not ground.fits(from):
+					blocked += 1
+					continue
+				sent += 1
+				var how := "%s at %d deg, %.0f m/s" % ["thrown over" if thrown else "rolled in", k * 360 / RIM_WAYS, speed]
+				var end := await _to_rim(from, out * speed + (Vector3.UP * 4.0 if thrown else Vector3.ZERO), middle, rim)
+				var off := end - middle
+				var far := Vector2(off.x, off.z).length()
+				if far > rim["beyond"] or off.y < -Ground.R:
+					bad += 1
+					_find("rim", where, end, "%s: the ball left the hall" % how)
+					continue
+				var planted := T.plant_active("--plant-rim") and sent == 1
+				if far < rim["back"] and not planted:
+					continue
+				stayed += 1
+				if planted:
+					_pen(end)
+					await _seconds(0.1)
+				var tries: Dictionary = await _player_leaves(end)
+				if not tries["out"]:
+					bad += 1
+					_find("rim", where, end, "%s: STAYS CAUGHT between %s, the farthest try moved it %.1f m" % [how, ground.names_at(end), tries["best"]])
+	t.check("%s: every ball sent to the rim gets away from it" % where, bad == 0 and sent > blocked,
+		"%d sent, %d starts blocked, %d still at the rim after %.0f s, %d bad" % [sent, blocked, stayed, RIM_S, bad])
+
+
+func _to_rim(from: Vector3, velocity: Vector3, middle: Vector3, rim: Dictionary) -> Vector3:
+	player.reset_to(from, velocity)
+	var reached := false
+	for tick in roundi(RIM_S * Engine.physics_ticks_per_second):
+		await physics_frame
+		var off: Vector3 = player.ball_position() - middle
+		var far := Vector2(off.x, off.z).length()
+		reached = reached or far > rim["back"]
+		if far > rim["beyond"] or (reached and far < rim["back"] and off.y < Ground.R * 2.0):
+			break
+	return player.ball_position()
+
+
+func _pen(at: Vector3) -> void:
+	for side in [Vector3.RIGHT, Vector3.LEFT]:
+		_solid(Vector3(1.0, 24.0, 6.0), at + side * 2.0)
+		_solid(Vector3(3.0, 24.0, 1.0), at + side.rotated(Vector3.UP, PI * 0.5) * 2.0)
 
 
 # --- where nothing answers ---
