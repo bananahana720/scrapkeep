@@ -131,9 +131,9 @@ func fighting() -> bool:
 		or WhyCallout.warden_fight_live(_flow)
 
 
-# A boss's arena or a Warden's fight: a stage's own end, not a fight met on the way.
-func boss_fight() -> bool:
-	return _fights.has("boss") or WhyCallout.warden_fight_live(_flow)
+# A fight met on the way: not a boss's arena or a Warden's fight, which keep their own rules.
+func field_fight() -> bool:
+	return fighting() and not (_fights.has("boss") or _fights.has("warden") or WhyCallout.warden_fight_live(_flow))
 
 
 func _machine_near() -> bool:
