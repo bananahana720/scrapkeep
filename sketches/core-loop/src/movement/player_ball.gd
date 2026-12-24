@@ -2267,6 +2267,13 @@ func _drives_contact(enemy: Node3D, before: Vector3, normal: Vector3) -> bool:
 func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 	if _crushing.has(enemy.get_instance_id()):
 		return
+	# Too slow to be a blow on a machine that gives way: it scrapes past, and nothing else of a hit happens.
+	if _gives_way(enemy) and not leaping_at(enemy) and Augments.landing_body(kit) != enemy:
+		var into := pre_contact_velocity()
+		if not _stomping(into, normal) and enemy.grazes(into.length()):
+			roll_through(enemy, Vector3.ZERO, false)
+			enemy.graze(into.length())
+			return
 	if leaping_at(enemy) and not _runs_through(enemy):
 		_leap_lands(enemy)
 	var closing := kit.line_closing

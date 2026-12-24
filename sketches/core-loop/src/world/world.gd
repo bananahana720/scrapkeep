@@ -30,6 +30,7 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const Interact := preload("res://src/world/interact.gd")
 const Activities := preload("res://src/world/activities.gd")
 const SurveyPosts := preload("res://src/world/survey_posts.gd")
+const Palette := preload("res://src/core/palette.gd")
 const GoalMast := preload("res://src/world/goal_mast.gd")
 const BowlApproach := preload("res://src/world/bowl_approach.gd")
 const BeatWatch := preload("res://src/world/beat_watch.gd")
@@ -761,6 +762,12 @@ func _park_sfx(id: String, at: Vector3, db: float, pitch: float) -> void:
 	var presentation = ctx.root.get("presentation")
 	if presentation != null:
 		presentation.audio.play_at(id, at, db, pitch, "SFX", id)
+
+
+func _park_burst(id: String, at: Vector3, color: Color, count: int) -> void:
+	var presentation = ctx.root.get("presentation")
+	if presentation != null:
+		presentation.vfx.burst(id, at, color, count)
 
 
 func _ensure_destructibles(map):
@@ -1630,7 +1637,25 @@ func _watch_rogue(ball: Vector3) -> void:
 		rogue.left.connect(_on_rogue_left.bind(rogue), CONNECT_ONE_SHOT)
 		rogue.arrived.connect(rogue_changed.emit, CONNECT_ONE_SHOT)
 		rogue.clanked.connect(func(at: Vector3): _park_sfx("clank", at, -4.0, 1.25))
+		if rogue.has_signal("grazed"):
+			rogue.missed.connect(_on_rogue_missed)
+			rogue.grazed.connect(_on_rogue_grazed)
 		RunFacts.note(ctx.run, String(rogue.row.fact) + "_met")
+
+
+# A near miss: air, and dust off its foot.
+func _on_rogue_missed(at: Vector3, _speed: float, _gap: float) -> void:
+	_park_sfx("dash_whoosh", at, -12.0, 0.7)
+	_park_burst("dust", at, Palette.SANDSTONE, 10)
+
+
+# A scrape along its plates, too slow to be a blow.
+func _on_rogue_grazed(at: Vector3, _speed: float) -> void:
+	_park_sfx("rivet_skid_plate", at, -10.0, 1.0)
+	var effects = ctx.spawner.get("effects")
+	if effects != null:
+		for step: float in [-0.35, 0.0, 0.35]:
+			effects.spark(at + Vector3.UP * step, Palette.LEDGER_CREAM)
 
 
 func _on_rogue_left(_at: Vector3, wound: String, body: Node3D) -> void:

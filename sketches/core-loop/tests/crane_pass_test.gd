@@ -1,0 +1,143 @@
+# smoke: solo timeout=360s
+extends SceneTree
+
+# The gate crane answers a ball that comes by in three ways, each once, at 60, 90 and 120 Hz: a near miss (its
+# signal `missed`, nothing lost), a graze too slow to be a blow (`grazed`, nothing lost) and a ram (counted and
+# felt). A blow is never held back: one 0.3 s after a graze counts in full.
+
+const Game := preload("res://src/game.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
+
+const SEED := 31
+const RATES := [60, 90, 120]
+const OPEN_AT := Vector2(230.0, 480.0)
+const RUN_UP_M := 12.0
+const PAST_M := 9.0
+const MISS_GAP_M := 0.8
+const MISS_MPS := 15.0
+const GRAZE_MPS := 8.0
+const HIT_MPS := 20.0
+
+var _game
+var _crane_node
+var _missed := 0
+var _grazed := 0
+var _t := preload("res://tests/support/t.gd").new("crane_pass_test")
+
+
+func _initialize() -> void:
+	_run()
+
+
+func _run() -> void:
+	_game = Game.new()
+	_game.test_mode = true
+	_game.table = "park"
+	root.add_child(_game)
+	while _game.flow == null:
+		await physics_frame
+	_game.ctx.rng.seed = SEED
+	_game.player.source = Intent.Scripted.new()
+	_game.flow.press_start()
+	_game.flow.choose_class(0)
+	_game.run.set_max_hp(99999.0)
+	_game.ctx.calm = true
+	_game.flow.enter_stage(2, Vector3.ZERO, false)
+	for i in 4:
+		await physics_frame
+	var usual := Engine.physics_ticks_per_second
+	for hz: int in RATES:
+		Engine.physics_ticks_per_second = hz
+		for i in 3:
+			await physics_frame
+		await _miss(hz)
+		await _graze(hz)
+		await _hit(hz)
+		await _graze_then_hit(hz)
+	Engine.physics_ticks_per_second = usual
+	_game.free()
+	await physics_frame
+	quit(_t.verdict())
+
+
+func _at() -> Vector3:
+	return _game.ctx.terrain.drop_point(OPEN_AT.x, OPEN_AT.y, 0.0)
+
+
+func _crane() -> void:
+	var rogue = _game.ctx.spawner.spawn_enemy("rogue_crane", _at() + Vector3.UP * 4.0)
+	rogue.set_physics_process(false)
+	rogue.meet(1)
+	rogue.global_position = _at() + Vector3.UP * (rogue.half_height + 0.05)
+	# The box on its hook hangs off to the side the ball does not come by.
+	rogue.rotation.y = PI * 0.5
+	rogue.missed.connect(func(_where: Vector3, _speed: float, _gap: float): _missed += 1)
+	rogue.grazed.connect(func(_where: Vector3, _speed: float): _grazed += 1)
+	_crane_node = rogue
+	_missed = 0
+	_grazed = 0
+
+
+# The ball runs past the crane along +Z, `aside` metres beside its middle.
+func _ride(speed: float, aside: float, ticks: int = -1) -> void:
+	var from := _at() + Vector3(aside, 1.05, -RUN_UP_M)
+	_game.player.reset_to(from, Vector3.BACK * speed)
+	_game.camera.snap(Vector3.BACK)
+	var left := ticks if ticks >= 0 else int(4.0 * Engine.physics_ticks_per_second)
+	while left > 0 and (ticks >= 0 or _game.player.ball_position().z < OPEN_AT.y + PAST_M):
+		await _tick()
+		left -= 1
+
+
+func _tick() -> void:
+	_crane_node.judge_afresh()
+	_crane_node.watch_pass(1.0 / Engine.physics_ticks_per_second)
+	await physics_frame
+
+
+func _beside() -> float:
+	return _crane_node.radius + Tuning.RADIUS + MISS_GAP_M
+
+
+func _answers(hz: int, label: String, misses: int, grazes: int, rams: int, hp: float) -> void:
+	_t.check("%d Hz, %s: it answers %d miss, %d graze, %d blow (%d, %d, %d)" % [hz, label, misses, grazes, rams, _missed, _grazed, _crane_node.good_rams],
+		_missed == misses and _grazed == grazes and _crane_node.good_rams == rams)
+	_t.check("%d Hz, %s: it %s (%.0f of %.0f left)" % [hz, label, "is hurt" if rams > 0 else "loses nothing", _crane_node.hp, hp],
+		(_crane_node.hp < hp) == (rams > 0))
+
+
+func _miss(hz: int) -> void:
+	_crane()
+	var hp: float = _crane_node.hp
+	await _ride(MISS_MPS, _beside())
+	_answers(hz, "a near miss", 1, 0, 0, hp)
+	await _ride(MISS_MPS, _beside())
+	_answers(hz, "a second one straight after", 1, 0, 0, hp)
+	_crane_node.free()
+
+
+func _graze(hz: int) -> void:
+	_crane()
+	var hp: float = _crane_node.hp
+	await _ride(GRAZE_MPS, 1.0)
+	_answers(hz, "a slow touch", 0, 1, 0, hp)
+	_crane_node.free()
+
+
+func _hit(hz: int) -> void:
+	_crane()
+	var hp: float = _crane_node.hp
+	await _ride(HIT_MPS, 1.0)
+	_answers(hz, "a ram", 0, 0, 1, hp)
+	_crane_node.free()
+
+
+func _graze_then_hit(hz: int) -> void:
+	_crane()
+	var hp: float = _crane_node.hp
+	var reach: float = _crane_node.radius + Tuning.RADIUS
+	await _ride(GRAZE_MPS, 1.0, int((RUN_UP_M - reach) / GRAZE_MPS * hz) + int(0.3 * hz))
+	await _ride(HIT_MPS, 1.0)
+	_answers(hz, "a graze, then a ram 0.3 s later", 0, 1, 1, hp)
+	_crane_node.free()

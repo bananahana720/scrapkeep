@@ -31,6 +31,12 @@ const FISH := {
 # Places too tight for it, such as a gate or a ridden trough. Each member of the group answers
 # shuts(place, body): whether a machine that wide takes no place there just now.
 const SHUT_PLACES := &"crane_shut_places"
+# A ball that goes by close and fast, or scrapes along it too slowly to hurt, gets an answer of its own.
+signal missed(at: Vector3, speed: float, gap: float)
+signal grazed(at: Vector3, speed: float)
+
+# One pass, one answer: after a miss, a graze or a blow the next miss or graze waits rest_s.
+const PASS := {"gap": 1.5, "mps": 10.0, "rest_s": 1.5, "after_ring_s": 0.5}
 const HOOK_REST := Vector3(0.0, 0.6, -6.9)
 const JIB_TIP := Vector3(0.0, 3.1, -6.9)
 const TILT := 1.15
@@ -157,6 +163,7 @@ func _physics_process(delta: float) -> void:
 	_clock += delta
 	_watch(delta)
 	_watch_turns(delta)
+	watch_pass(delta)
 	match act:
 		Act.WAIT: _step_wait(delta)
 		Act.STAND: _step_stand(delta)
@@ -207,6 +214,73 @@ func swings_at(seconds: float) -> Vector3:
 
 func shut_out(at: Vector3) -> bool:
 	return get_tree().get_nodes_in_group(SHUT_PLACES).any(func(narrow): return narrow.shuts(at, radius))
+
+
+# --- the ball goes by, or scrapes past ---
+
+var _nearest := INF # the closest this pass came; -INF once it has had its answer
+var _pass_quiet := 0.0
+var _since_ring := INF
+
+func watch_pass(delta: float) -> void:
+	_pass_quiet = maxf(0.0, _pass_quiet - delta)
+	_since_ring += delta
+	if _reaction_bus != null and not _reaction_bus.near_miss.is_connected(_on_ring_left):
+		_reaction_bus.near_miss.connect(_on_ring_left)
+	if _airborne or act == Act.TOW:
+		_nearest = INF
+		return
+	var off := _ball() - global_position
+	var gap := Vector2(off.x, off.z).length() - radius - Tuning.RADIUS if absf(off.y) <= half_height + Tuning.RADIUS else INF
+	if gap <= 0.0:
+		_nearest = -INF
+	elif gap <= minf(_nearest, PASS.gap):
+		_nearest = gap
+	elif is_finite(_nearest):
+		# It is going away again: that was the closest it came.
+		_answer_miss(_nearest)
+		_nearest = -INF
+	if gap > PASS.gap:
+		_nearest = INF
+
+
+func _on_ring_left(_kind: String, _at: Vector3) -> void:
+	_since_ring = 0.0
+
+
+# A foot's dust and a swing after the ball. Inside a warning ring the ring has its own sound.
+func _answer_miss(gap: float) -> void:
+	var speed: float = target.planar_velocity().length()
+	var mark := telegraph()
+	if speed < PASS.mps or _pass_quiet > 0.0 or _since_ring < PASS.after_ring_s or mark != null and mark.contains(_ball()):
+		return
+	_pass_quiet = PASS.rest_s
+	var out := _flat_to_ball().normalized()
+	_lean_way = out
+	_lean = 0.5
+	var at := global_position + out * radius
+	missed.emit(Vector3(at.x, _ball().y, at.z), speed, gap)
+
+
+func grazes(speed: float) -> bool:
+	return speed < GOOD_RAM
+
+
+# Sparks where the ball touched. It costs the machine nothing.
+func graze(speed: float) -> void:
+	_nearest = -INF
+	if _pass_quiet > 0.0:
+		return
+	_pass_quiet = PASS.rest_s
+	grazed.emit(_ball() - _flat_to_ball().normalized() * Tuning.RADIUS, speed)
+
+
+func on_struck(hit_kind: String, part: String, result: Dictionary) -> void:
+	super.on_struck(hit_kind, part, result)
+	# A blow is its own answer, and the ball coming off it is neither a miss nor a graze.
+	if hit_kind in ["ram", "slam", "stomp"]:
+		_nearest = -INF
+		_pass_quiet = PASS.rest_s
 
 
 # --- getting about: every step is a leap on the hook, on the beat ---
