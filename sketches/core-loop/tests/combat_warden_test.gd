@@ -23,6 +23,8 @@ const FIRE_SIM := 20.0
 const ORBIT := 12.0
 const ORBIT_SPEED := 9.0
 const STAND_OFF := 14.0
+# The Warden here seals no beacon, so a ball circling in the ring would fill it, open the gates and roll on to stage 2.
+const BEACON_HOLD_S := 1.0e6
 
 # F6 2026-10-04: blazing_ram and break_1/break_3 became posture checks; magnet stuns are gone.
 # The double table keeps a stage-1 Warden at the surviving map.
@@ -98,6 +100,7 @@ func _setup() -> void:
 	_game.events.enemy_killed.connect(func(kind: String, _at: Vector3, _scrap: int):
 		if kind == "warden":
 			_kills.append(_sim))
+	_game.flow.beacon_seconds_override = BEACON_HOLD_S
 	_game.flow.press_start()
 	_game.flow.choose_class(1)
 	_game.run.set_max_hp(99999.0)

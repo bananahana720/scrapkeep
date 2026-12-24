@@ -15,6 +15,8 @@ const T := preload("res://tests/support/t.gd")
 # must land a ball holding a ring near where it really goes, where a straight-line lead misses by metres.
 # The churn and the boils run against a fake context: no game is started.
 
+# PLANT --plant-churn-drag -> [16 a rolling ball keeps its speed on churned silt at 90 Hz]
+
 const CRUISE := 14.0
 const RING := 14.0
 
@@ -148,7 +150,8 @@ func _initialize() -> void:
 	_presets()
 	_extras()
 	await _lead()
-	_churn()
+	for hz in [60, 90, 120]:
+		_churn(hz)
 	await _boils()
 	ChallengeDials.reset()
 	quit(_t.verdict())
@@ -215,13 +218,14 @@ func _lead() -> void:
 	_t.check("13 a straight lead would miss by over 5 m", (player.at + player.v).distance_to(truth) > 5.0)
 
 
-func _churn() -> void:
+func _churn(hz: int) -> void:
+	ChallengeDials.set_overrides({})
 	var ctx := FakeCtx.new()
 	ctx.root = Node3D.new()
 	root.add_child(ctx.root)
 	var churn := ChurnGround.new()
 	churn.setup(ctx)
-	var dt := 1.0 / 90.0
+	var dt := 1.0 / hz
 	ctx.player.v = Vector3(10.0, 0.0, 0.0)
 	churn.step(dt)
 	_t.eq("14 off with no dial: nothing churns", churn.churned_cells, 0)
@@ -230,16 +234,18 @@ func _churn() -> void:
 	var b := Vector3(20.0, 0.0, 1.0)
 	for pass_i in 2:
 		ctx.player.at = a
-		for i in 10:
+		for i in int(hz / 9.0):
 			churn.step(dt)
 		ctx.player.at = b
-		for i in 180:
+		for i in hz * 2:
 			churn.step(dt)
 	ctx.player.at = a
 	ctx.player.pushed = Vector3.ZERO
 	churn.step(dt)
 	_t.eq("15 the third pass over a cell is churned twice", churn.level_at(a), 2)
-	_t.check("16 a cruise ball is dragged back", ctx.player.pushed.x < 0.0)
+	if T.plant_active("--plant-churn-drag"):
+		ctx.player.add_external_accel(-ctx.player.v * ChurnGround.DRAG * churn.level_at(a))
+	_t.eq("16 a rolling ball keeps its speed on churned silt at %d Hz" % hz, ctx.player.pushed, Vector3.ZERO)
 	ctx.player.pushed = Vector3.ZERO
 	ctx.player.v = Vector3(CRUISE * SpeedTier.MULTIPLES[SpeedTier.FAST] + 0.5, 0.0, 0.0)
 	churn.step(dt)
