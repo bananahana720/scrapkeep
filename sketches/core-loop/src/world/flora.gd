@@ -3,6 +3,8 @@ extends Node3D
 # The plants of a park: one batch per cell, species and step of detail, plus the
 # litter and contact shade draped over the ground under them.
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
+const BuildBudget := preload("res://src/core/build_budget.gd")
 const Rows := preload("res://src/world/flora_rows.gd")
 const LEAF := preload("res://assets/shaders/flora_leaf.gdshader")
 const BARK := preload("res://assets/shaders/flora_bark.gdshader")
@@ -27,17 +29,34 @@ const SNAP_SPEED := 4.0		# m/s: slower than this the ball only leans on a shrub
 const KNOCK_SPEED := 8.0		# and slower than this it does nothing to a cactus
 const GROUP := "flora"		# every holder, so a ball reaches the perched ones too
 const CRUSHED := Vector3(1.15, 0.2, 1.15)
+# Planting over frames: this much of a frame's shared build time, and the piece begun last on top.
+const SLICE_USEC := 2000
+const NO_END := 1 << 62
 # What flies when one breaks, cut from w1_leaf: [its square, how many, metres across].
 const SCRAPS := [[Rect2(0.5, 0.75, 0.25, 0.25), 48, LEAF_M], [Rect2(0.0, 0.5, 0.25, 0.25), 12, 0.3]]
 
 var _materials: Array[ShaderMaterial] = []
 var _shrubs := {}		# Vector2i -> the shrubs and cacti still standing there
 var _tips := {}		# species -> the highest point of its mesh, from its foot
+var _feet := {}		# species -> where each of its plants stands
+var _jobs: Array = []	# the planting still to do, in order: [what to go through, what to do with each]
+var _done := 0			# how many of the first job's are through
+var _hurried := false	# nothing may be left for a later frame
+var _reading := -1		# the worker task reading the stands
+var _asked := {}		# claims on background loads not yet taken
+var _held: Array[Resource] = []		# and those taken, kept until all is planted
 
 
 static func stands_for(map) -> Array:
 	var path := Rows.STANDS_FILE % map.get("title")
 	return JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else []
+
+
+static func _holder(parent: Node3D) -> Node3D:
+	var holder := new()
+	holder.name = "Flora"
+	parent.add_child(holder)
+	return holder
 
 
 func _init() -> void:
@@ -57,22 +76,134 @@ static func build(parent: Node3D, stands: Array, ground: Callable, sky := -INF) 
 	stands = above(stands, ground, sky)
 	if stands.is_empty():
 		return null
-	var holder := new()
-	holder.name = "Flora"
-	parent.add_child(holder)
+	var holder := _holder(parent)
 	holder._plant(stands, ground, sky)
+	holder.finish()
+	return holder
+
+
+# The same plants as build(stands_for(map)), for a park nobody is in yet: they are
+# placed over the coming frames. Whoever needs them all calls finish().
+static func build_over_frames(parent: Node3D, map, ground: Callable, sky := -INF) -> Node3D:
+	var path := Rows.STANDS_FILE % map.get("title")
+	if not FileAccess.file_exists(path):
+		return null
+	var holder := _holder(parent)
+	holder._read(path, ground, sky)
 	return holder
 
 
 # For whoever has its own spots: { species: [Transform3D] }, each the foot of one
 # plant. No ground is asked, so no litter is draped and no leaves fall.
 static func perch(parent: Node3D, placed: Dictionary) -> Node3D:
-	var holder := new()
-	holder.name = "Flora"
-	parent.add_child(holder)
+	var holder := _holder(parent)
+	holder._feet = placed
 	for species: String in placed:
 		holder._batch(species, placed[species])
+	holder.finish()
 	return holder
+
+
+# { species: [Transform3D] }, the foot of every plant placed so far.
+func feet() -> Dictionary:
+	return _feet
+
+
+func planted() -> bool:
+	return _jobs.is_empty()
+
+
+# Does all that is left, here and now.
+func finish() -> void:
+	_hurried = true
+	_work(NO_END)
+	_hurried = false
+
+
+func _process(_delta: float) -> void:
+	if _jobs.is_empty():
+		set_process(false)
+	elif not BuildBudget.priority_active() and BuildBudget.has_room():
+		var from := Time.get_ticks_usec()
+		_work(from + BuildBudget.remaining_usec(SLICE_USEC))
+		BuildBudget.record(Time.get_ticks_usec() - from)
+
+
+# A park left, or the game closing: what was asked for is collected and the rest dropped.
+func _exit_tree() -> void:
+	_jobs.clear()
+	_end_reading()
+	BackgroundLoads.drop_claims(_asked)
+	_held.clear()
+
+
+# `each` is called once for every one of `items`, after all that was asked for
+# before. A false from it means: not ready, ask again in a later frame.
+func _later(items: Array, each: Callable) -> void:
+	_jobs.append([items, each])
+
+
+func _work(until: int) -> void:
+	while not _jobs.is_empty():
+		var items: Array = _jobs[0][0]
+		if _done >= items.size():
+			_jobs.pop_front()
+			_done = 0
+			continue
+		if Time.get_ticks_usec() >= until:
+			return
+		var said: Variant = (_jobs[0][1] as Callable).call(items[_done])
+		if said is bool and not said:
+			return
+		_done += 1
+	_held.clear()
+
+
+func _read(path: String, ground: Callable, sky: float) -> void:
+	var read: Array = []
+	# High priority: finish() waits for this one, which must not stand behind loads.
+	_reading = WorkerThreadPool.add_task(_parse.bind(path, read), true, "plant stands")
+	_later([0], func(_first: int) -> bool:
+		if not _hurried and not WorkerThreadPool.is_task_completed(_reading):
+			return false
+		_end_reading()
+		var stands := above(read[0], ground, sky)
+		_ask_for(stands)
+		_plant(stands, ground, sky)
+		return true)
+
+
+static func _parse(path: String, into: Array) -> void:
+	into.append(JSON.parse_string(FileAccess.get_file_as_string(path)))
+
+
+func _end_reading() -> void:
+	if _reading != -1:
+		WorkerThreadPool.wait_for_task_completion(_reading)
+		_reading = -1
+
+
+# Models and sheets come off the disk in the background, so that no frame waits for one.
+func _ask_for(stands: Array) -> void:
+	var species := {}
+	for stand: Array in stands:
+		species[stand[0]] = true
+		if Rows.SPECIES[stand[0]].has("loose"):
+			species[Rows.SPECIES[stand[0]].loose] = true
+	for name_of: String in species:
+		var row: Dictionary = Rows.SPECIES[name_of]
+		BackgroundLoads.claim(_asked, row.model)
+		for sheet: String in [row.get("atlas", "w1_leaf"), row.get("bark", "w1_bark")]:
+			BackgroundLoads.claim(_asked, DIR + sheet + ".png")
+			BackgroundLoads.claim(_asked, DIR + sheet + "_n.png")
+	_later(_asked.keys(), _take)
+
+
+func _take(path: String) -> bool:
+	if not _hurried and BackgroundLoads.status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		return false
+	_held.append(BackgroundLoads.take_claimed(_asked, path))
+	return true
 
 
 # The top of each plant here that no ball has broken yet, in world space.
@@ -243,6 +374,7 @@ func _puff(at: Vector3, velocity: Vector3, tile: Rect2, count: int, across: floa
 
 # Another light than the one the plants were matched to: the leaves' colour, and the bark's, times these.
 func shade(by: Vector3, bark := Vector3.ONE) -> void:
+	finish()
 	for material in _materials:
 		if material.shader == BARK:
 			material.set_shader_parameter("shade", bark)
@@ -253,6 +385,7 @@ func shade(by: Vector3, bark := Vector3.ONE) -> void:
 
 # Each step of detail holds this many times as far: for a small place with few plants, seen from standing still.
 func hold_detail(by: float) -> void:
+	finish()
 	for material in _materials:
 		for fade in ["near_fade", "far_fade"]:
 			var across = material.get_shader_parameter(fade)
@@ -274,22 +407,28 @@ func _cull(view: GeometryInstance3D, held: float) -> void:
 
 
 func _plant(stands: Array, ground: Callable, sky: float) -> void:
-	var placed := {}
 	for stand: Array in stands:
-		var species: String = stand[0]
-		var at: Vector3 = ground.call(float(stand[1]), float(stand[2]), 0.0)
-		if stand.size() > 5:
-			at.y += float(stand[5])
-		if not placed.has(species):
-			placed[species] = [] as Array[Transform3D]
-		var basis := Basis(Vector3.UP, deg_to_rad(stand[3]))
-		if Rows.SPECIES[species].get("lies", false):
-			basis = Basis(Quaternion(Vector3.UP, _slope(ground, at))) * basis
-		placed[species].append(Transform3D(basis.scaled(Vector3.ONE * float(stand[4])), at))
-	for species: String in placed:
-		_batch(species, placed[species])
+		if not _feet.has(stand[0]):
+			_feet[stand[0]] = [] as Array[Transform3D]
+	_later(stands, _stand_up.bind(ground))
+	for species: String in _feet:
+		_batch(species, _feet[species])
 	_shed(stands, ground)
-	litter(self, stands, ground, sky)
+	var cells := {}
+	_later(stands, _drape.bind(ground, sky, cells))
+	_later([cells], func(draped: Dictionary) -> void:
+		_jobs.insert(1, [draped.keys(), _lay.bind(self, draped, _litter_material())]))
+
+
+func _stand_up(stand: Array, ground: Callable) -> void:
+	var species: String = stand[0]
+	var at: Vector3 = ground.call(float(stand[1]), float(stand[2]), 0.0)
+	if stand.size() > 5:
+		at.y += float(stand[5])
+	var basis := Basis(Vector3.UP, deg_to_rad(stand[3]))
+	if Rows.SPECIES[species].get("lies", false):
+		basis = Basis(Quaternion(Vector3.UP, _slope(ground, at))) * basis
+	_feet[species].append(Transform3D(basis.scaled(Vector3.ONE * float(stand[4])), at))
 
 
 # The litter and contact shade at the feet of `stands`, draped on the ground, one
@@ -297,31 +436,44 @@ func _plant(stands: Array, ground: Callable, sky: float) -> void:
 static func litter(parent: Node3D, stands: Array, ground: Callable, sky := -INF) -> void:
 	var cells := {}
 	for stand: Array in stands:
-		var radius := float(Rows.SPECIES[stand[0]].litter) * float(stand[4])
-		if radius <= 0.0:
-			continue
-		var at: Vector3 = ground.call(float(stand[1]), float(stand[2]), 0.0)
-		var key := Vector2i((Vector2(at.x, at.z) / CELL_M).floor())
-		if not cells.has(key):
-			var patches := SurfaceTool.new()
-			patches.begin(Mesh.PRIMITIVE_TRIANGLES)
-			cells[key] = patches
-		_patch(cells[key], ground, at, radius, deg_to_rad(stand[3]), sky)
+		_drape(stand, ground, sky, cells)
 	if cells.is_empty():
 		return
+	var material := _litter_material()
+	for key: Vector2i in cells:
+		_lay(key, parent, cells, material)
+
+
+static func _drape(stand: Array, ground: Callable, sky: float, cells: Dictionary) -> void:
+	var radius := float(Rows.SPECIES[stand[0]].litter) * float(stand[4])
+	if radius <= 0.0:
+		return
+	var at: Vector3 = ground.call(float(stand[1]), float(stand[2]), 0.0)
+	var key := Vector2i((Vector2(at.x, at.z) / CELL_M).floor())
+	if not cells.has(key):
+		var patches := SurfaceTool.new()
+		patches.begin(Mesh.PRIMITIVE_TRIANGLES)
+		cells[key] = patches
+	_patch(cells[key], ground, at, radius, deg_to_rad(stand[3]), sky)
+
+
+static func _litter_material() -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = LITTER
 	material.set_shader_parameter("albedo_tex", load(DIR + "w1_leaf.png"))
-	for key: Vector2i in cells:
-		var patches: SurfaceTool = cells[key]
-		patches.generate_normals()
-		var view := MeshInstance3D.new()
-		view.name = "Litter_%d_%d" % [key.x, key.y]
-		view.mesh = patches.commit()
-		view.material_override = material
-		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		view.visibility_range_end = LITTER_SEEN_M + view.mesh.get_aabb().size.length() * 0.5
-		parent.add_child(view)
+	return material
+
+
+static func _lay(key: Vector2i, parent: Node3D, cells: Dictionary, material: ShaderMaterial) -> void:
+	var patches: SurfaceTool = cells[key]
+	patches.generate_normals()
+	var view := MeshInstance3D.new()
+	view.name = "Litter_%d_%d" % [key.x, key.y]
+	view.mesh = patches.commit()
+	view.material_override = material
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	view.visibility_range_end = LITTER_SEEN_M + view.mesh.get_aabb().size.length() * 0.5
+	parent.add_child(view)
 
 
 # Metres the nearest step of a species reaches, for whoever places it itself.
@@ -356,46 +508,56 @@ static func plant_mesh(species: String, step: int) -> ArrayMesh:
 	return mesh
 
 
+# Queues the draws of one species; `xfs` may still be filling.
 func _batch(species: String, xfs: Array) -> void:
-	var reach: Array = Rows.SPECIES[species].reach
-	for step in reach.size():
-		var mesh := plant_mesh(species, step)
-		for i in mesh.get_surface_count():
-			_materials.append(mesh.surface_get_material(i) as ShaderMaterial)
-		var cell_m := clampf(float(reach[step]), NEAR_CELL_M, CELL_M)
-		var cells := {}
-		for xf: Transform3D in xfs:
-			var key := Vector2i((Vector2(xf.origin.x, xf.origin.z) / cell_m).floor())
-			if not cells.has(key):
-				cells[key] = [] as Array[Transform3D]
-			cells[key].append(xf)
-		for key: Vector2i in cells:
-			var feet: Array = cells[key]
-			var multi := MultiMesh.new()
-			multi.transform_format = MultiMesh.TRANSFORM_3D
-			multi.mesh = mesh
-			multi.instance_count = feet.size()
-			var box := AABB((feet[0] as Transform3D).origin, Vector3.ZERO)
-			var row: Dictionary = Rows.SPECIES[species]
-			var half := float(row.get("breaks", row.get("knock", 0.0)))
-			for i in feet.size():
-				multi.set_instance_transform(i, feet[i])
-				box = box.expand((feet[i] as Transform3D).origin)
-				if half > 0.0:
-					_shrub(species, feet[i], half, multi, i)
-				elif row.get("limb", false):
-					_limb(feet[i], multi, i)
-			var view := MultiMeshInstance3D.new()
-			view.name = "%s_%d_%d_%d" % [species, step, key.x, key.y]
-			view.multimesh = multi
-			view.set_meta("band", Vector3(float(reach[step - 1]) if step > 0 else 0.0, float(reach[step]),
-					box.size.length() * 0.5 + CELL_PAD_M))
-			_cull(view, 1.0)
-			if step > 0 and float(reach[-1]) <= SHRUB_REACH_M:
-				view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(view)
+	for step in Rows.SPECIES[species].reach.size():
+		_later([step], _cut.bind(species, xfs))
 	if Rows.SPECIES[species].has("loose"):
 		_batch(Rows.SPECIES[species].loose, xfs)
+
+
+# One step of detail: its mesh, and then, before anything else, a draw for each cell.
+func _cut(step: int, species: String, xfs: Array) -> void:
+	var reach: Array = Rows.SPECIES[species].reach
+	var mesh := plant_mesh(species, step)
+	for i in mesh.get_surface_count():
+		_materials.append(mesh.surface_get_material(i) as ShaderMaterial)
+	var cell_m := clampf(float(reach[step]), NEAR_CELL_M, CELL_M)
+	var cells := {}
+	for xf: Transform3D in xfs:
+		var key := Vector2i((Vector2(xf.origin.x, xf.origin.z) / cell_m).floor())
+		if not cells.has(key):
+			cells[key] = [] as Array[Transform3D]
+		cells[key].append(xf)
+	_jobs.insert(1, [cells.keys(), _view.bind(species, step, mesh, cells)])
+
+
+func _view(key: Vector2i, species: String, step: int, mesh: ArrayMesh, cells: Dictionary) -> void:
+	var row: Dictionary = Rows.SPECIES[species]
+	var reach: Array = row.reach
+	var feet: Array = cells[key]
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.mesh = mesh
+	multi.instance_count = feet.size()
+	var box := AABB((feet[0] as Transform3D).origin, Vector3.ZERO)
+	var half := float(row.get("breaks", row.get("knock", 0.0)))
+	for i in feet.size():
+		multi.set_instance_transform(i, feet[i])
+		box = box.expand((feet[i] as Transform3D).origin)
+		if half > 0.0:
+			_shrub(species, feet[i], half, multi, i)
+		elif row.get("limb", false):
+			_limb(feet[i], multi, i)
+	var view := MultiMeshInstance3D.new()
+	view.name = "%s_%d_%d_%d" % [species, step, key.x, key.y]
+	view.multimesh = multi
+	view.set_meta("band", Vector3(float(reach[step - 1]) if step > 0 else 0.0, float(reach[step]),
+			box.size.length() * 0.5 + CELL_PAD_M))
+	_cull(view, 1.0)
+	if step > 0 and float(reach[-1]) <= SHRUB_REACH_M:
+		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(view)
 
 
 # Leaves in the air under the trees that shed, all of a park's in one batch.
@@ -404,18 +566,28 @@ func _shed(stands: Array, ground: Callable) -> void:
 	var falls: Array[Color] = []
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 41
-	for stand: Array in stands:
-		var row: Dictionary = Rows.SPECIES[stand[0]]
-		var size: float = stand[4]
-		var foot: Vector3 = ground.call(float(stand[1]), float(stand[2]), 0.0)
-		for i in int(row.get("drop", 0)):
-			var crown: Array = row.crown
-			var off := Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * float(crown[0]) * size
-			var start := foot + Vector3(off.x, rng.randf_range(crown[1], crown[2]) * size, off.y)
-			var lands := Vector2(start.x, start.z) + WIND * 1.8
-			var floor_y: float = (ground.call(lands.x, lands.y, 0.0) as Vector3).y
-			at.append(start)
-			falls.append(Color(rng.randf(), start.y - floor_y, float(row.get("fallen", 0.0)), rng.randf()))
+	_later(stands, _fall.bind(ground, rng, at, falls))
+	_later([at], _drift.bind(falls))
+
+
+func _fall(stand: Array, ground: Callable, rng: RandomNumberGenerator, at: Array[Vector3], falls: Array[Color]) -> void:
+	var row: Dictionary = Rows.SPECIES[stand[0]]
+	var drop := int(row.get("drop", 0))
+	if drop == 0:
+		return
+	var size: float = stand[4]
+	var foot: Vector3 = ground.call(float(stand[1]), float(stand[2]), 0.0)
+	for i in drop:
+		var crown: Array = row.crown
+		var off := Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * float(crown[0]) * size
+		var start := foot + Vector3(off.x, rng.randf_range(crown[1], crown[2]) * size, off.y)
+		var lands := Vector2(start.x, start.z) + WIND * 1.8
+		var floor_y: float = (ground.call(lands.x, lands.y, 0.0) as Vector3).y
+		at.append(start)
+		falls.append(Color(rng.randf(), start.y - floor_y, float(row.get("fallen", 0.0)), rng.randf()))
+
+
+func _drift(at: Array[Vector3], falls: Array[Color]) -> void:
 	if at.is_empty():
 		return
 	var quad := QuadMesh.new()
