@@ -1,5 +1,5 @@
 {
-  "cliffs_json_sha256": "5e3540d8bbfcf994cefce455762dcfe21e168c353c0f83f52ba5b3099a1fe877",
+  "cliffs_json_sha256": "5cf30be0d26d7ff292b04ac52f737a5165f82554982e14179a257021de66c099",
   "files": {
     "flora.json": "f983eb31a492ce56569c6a59a5d3bf49d24fbbbfda9dac7bc8ab17ae409339b2"
   },
@@ -9,5 +9,5 @@
   "schema": "scrapkeep-flora-seat/1",
   "seated": 226,
   "stands": 4432,
-  "tool_sha256": "1b1eae69eabef41ccf4803dad37e1600983625c7f586af9ff7edd23ac0479f39"
+  "tool_sha256": "a956a06fed484509ccf19e3bee15ad69579b9617f759eabaa55891e28f645c19"
 }
