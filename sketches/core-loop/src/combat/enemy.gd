@@ -1,5 +1,6 @@
 extends CharacterBody3D
 
+const _SpeedTier := preload("res://src/movement/speed_tier.gd")
 const CampWork := preload("res://src/combat/camp_work.gd")
 const OffShift := preload("res://src/combat/off_shift.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
@@ -185,6 +186,10 @@ var _rally_left := 0.0
 const WALK_OFF := 9.0
 var _shunned := Vector3.INF
 var _shun_reach := 0.0
+# Whether the ball passes through this body, because it came down on it.
+var _off_ball := false
+# How far the feet may stand below the ball's middle while the body still lies on the ball and not beside it.
+const ON_BALL_M := 0.5
 var _rally_target := Vector3.ZERO
 # Duration, paint mix and time to peak in seconds. All hits respond on
 # contact. A sweep rolls the highlights along the line without delaying damage.
@@ -1468,6 +1473,7 @@ func reset_for_pool() -> void:
 		for child in get_children():
 			if child is CollisionShape3D:
 				(child as CollisionShape3D).disabled = true
+	_leave_ball()
 	remove_from_group("enemy")
 	remove_from_group("windup_subject")
 	_AttackBudget.forget(self)
@@ -1755,6 +1761,9 @@ func _move(delta: float, desired: Vector3) -> void:
 
 func _move_body(delta: float, desired: Vector3) -> void:
 	_tell_fall()
+	_leave_ball()
+	if _off_ball:
+		desired = _way_off_ball() * WALK_OFF
 	if lod_tier != LodTier.NEAR and _knock == Vector3.ZERO and _rally_left <= 0.0 and _reel_left <= 0.0:
 		_move_distant(delta, desired + _lod_separation if accepts_crowd_steering else Vector3.ZERO)
 		return
@@ -1787,7 +1796,7 @@ func _move_body(delta: float, desired: Vector3) -> void:
 	velocity.y -= GRAVITY * delta
 	var grounded := is_on_floor()
 	var falling := -velocity.y
-	_slide_body()
+	_sweep()
 	if _falls and is_on_floor():
 		_come_down(falling)
 	if is_on_floor() and velocity.y < 0.0:
@@ -1803,6 +1812,57 @@ func _move_body(delta: float, desired: Vector3) -> void:
 # leaves the distant movement eligible for the shared horde step.
 func _slide_body() -> void:
 	move_and_slide()
+
+
+# The sweep only sees the world, and the solver gives a body that moves itself unlimited force: a ball between it and
+# the ground is pressed through the ground. So a body that comes down on the ball lets it pass.
+func _sweep() -> void:
+	var from := global_position.y
+	_slide_body()
+	_leave_ball()
+	if global_position.y < from:
+		_come_onto_ball()
+
+
+# Not on the hook, where touching is the landing, and not under a ball fast enough to ram: that contact is the ram.
+func _come_onto_ball() -> void:
+	var player = _ball_owner()
+	if _off_ball or collision_layer == 0 or _line_lean_goal != 0.0 or player == null or player.exceptions.holding(self):
+		return
+	if player.speed_tier() >= _SpeedTier.CRUISE or global_position.y - half_height < player.ball_position().y - ON_BALL_M:
+		return
+	if not player.exceptions.clear_of(self):
+		_off_ball = true
+		player.exceptions.hold(self)
+
+
+# Held until it is clear, never on a clock: a hold that runs out sets the ball beside the body.
+func _leave_ball() -> void:
+	if not _off_ball:
+		return
+	var player = _ball_owner()
+	if player == null:
+		_off_ball = false
+	elif player.exceptions.clear_of(self):
+		_off_ball = false
+		player.exceptions.release(self)
+
+
+# Straight away from a resting ball, and out of the way of a rolling one: never on ahead of it.
+func _way_off_ball() -> Vector3:
+	var player = _ball_owner()
+	var out: Vector3 = (global_position - player.ball_position()) * Vector3(1, 0, 1)
+	var rolls: Vector3 = player.planar_velocity()
+	if rolls.length() > 1.0:
+		out = out.slide(rolls.normalized())
+	if out.length() < 0.1:
+		out = Vector3.UP.cross(rolls) if rolls.length() > 1.0 else Vector3.BACK
+	return out.normalized()
+
+
+func _ball_owner():
+	var player = target.get("player") if is_instance_valid(target) and "player" in target else target
+	return player if is_instance_valid(player) and player.get("exceptions") != null else null
 
 
 func _move_distant(delta: float, horizontal: Vector3) -> void:

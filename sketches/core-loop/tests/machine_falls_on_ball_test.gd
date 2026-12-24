@@ -7,6 +7,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
+const Roster := preload("res://src/combat/roster.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const Trough := preload("res://src/world/trough.gd")
@@ -20,6 +21,7 @@ const BODIES := [["chaser", "", false], ["chaser", "", true], ["chaser", "plated
 const DROPS := [0.6, 3.0]
 const SIDES := [Vector2(0.0, 0.0), Vector2(0.6, 0.0), Vector2(-0.6, -0.6), Vector2(0.0, 1.3)]
 const SPEEDS := [0.0, 5.0]
+const RAY_M := 50.0
 const STRAY_M := 0.3
 const BRIDGE := Vector3(130.0, 0.0, 260.0)
 const WALL_AT := Vector3(30.0, 0.0, 0.0)
@@ -49,6 +51,8 @@ func _run() -> void:
 			places = [word.trim_prefix("--place=")]
 		elif word.begins_with("--speed="):
 			speeds = [float(word.trim_prefix("--speed="))]
+		elif word == "--all-kinds":
+			bodies = Roster.ROWS.keys().filter(PackMuster.governs).map(func(kind): return [kind, "", false])
 		elif word.begins_with("--kinds="):
 			bodies = Array(word.trim_prefix("--kinds=").split(",")).map(func(kind): return [kind, "", false])
 		elif word == "--trace":
@@ -109,9 +113,9 @@ func _spot(place: String) -> Vector3:
 
 # The first solid world face under a point.
 func _top(from: Vector3) -> Vector3:
-	var ray := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 60.0, 1)
+	var ray := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * RAY_M, 1)
 	var hit: Dictionary = root.world_3d.direct_space_state.intersect_ray(ray)
-	return hit.position if not hit.is_empty() else from + Vector3.DOWN * 60.0
+	return hit.position if not hit.is_empty() else from + Vector3.DOWN * RAY_M
 
 
 # How far the ball's middle is under the face it lay on.
@@ -124,7 +128,7 @@ func _depth(place: String, at: Vector3, from: Vector3) -> float:
 # A steep wall on open ground, and a straight length of the Flume's own trough hung high in the air.
 func _build_places() -> void:
 	var box := BoxShape3D.new()
-	box.size = Vector3(2.0, 40.0, 60.0)
+	box.size = Vector3(2.0, 40.0, RAY_M)
 	_solid(box, Transform3D(Basis.IDENTITY, _spot("wall") + Vector3.LEFT * (Tuning.RADIUS + 1.0)))
 	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_flume.json"))
 	var trough := Trough.from_row(Trough.row_in(park, "trough_big"))
@@ -138,7 +142,7 @@ func _build_places() -> void:
 	_solid(shell, hung)
 	await physics_frame
 	await physics_frame
-	_trough_spot = _top(_spot("open") + Vector3.UP * 90.0)
+	_trough_spot = _top(_spot("open") + Vector3.UP * 85.0)
 
 
 func _solid(shape: Shape3D, at: Transform3D) -> StaticBody3D:

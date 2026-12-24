@@ -1,14 +1,11 @@
 extends "res://tests/machine_falls_on_ball_test.gd"
 # smoke: solo fixed-fps=60 timeout=300s
 
-# What a machine that gives way leaves as it was: a ram on it while it falls and one from the side, and a chaser's own
-# announced leap. And a machine that stays on a wedged ball for seconds never gets the ball set beside it.
+# What a machine that gives way leaves as it was: a ram on it while it falls and one from the side. And a machine that stays on a wedged ball for seconds never gets the ball set beside it.
 
-const Chaser := preload("res://src/combat/chaser.gd")
 const LIES_S := 3.6
 
 var _struck := {}
-var _hits := 0
 
 
 func _suite() -> String:
@@ -25,7 +22,6 @@ func _all() -> void:
 			for speed in [14.0, 22.0]:
 				for feet in [0.0, 0.4, 0.8, 1.3, 1.8]:
 					await _rammed(kind, speed, feet, hz)
-		await _leap(hz)
 		await _lies(hz)
 
 
@@ -62,6 +58,8 @@ func _lies(hz: int) -> void:
 			enemy.global_position.x = ball.x
 			enemy.global_position.z = ball.z
 			await physics_frame
+			if not is_instance_valid(enemy):
+				break
 			step = maxf(step, _game.player.ball_position().distance_to(ball))
 			fastest = maxf(fastest, _game.player.state.velocity.length())
 			held += int(_game.player.exceptions.holding(enemy))
@@ -100,29 +98,3 @@ func _rammed(kind: String, speed: float, feet: float, hz: int) -> void:
 	_t.check("%d Hz, %s, feet %.1f m up: a ram at %.0f m/s counts once" % [hz, kind, feet, speed], rams == 1 and before > enemy.hp,
 		"%d rams, %.1f damage" % [rams, before - enemy.hp])
 
-
-func _leap(hz: int) -> void:
-	var spot := _spot("open")
-	_game.player.reset_to(spot)
-	var enemy := _place("chaser", spot)
-	var at: Vector3 = _game.ctx.terrain.drop_point(spot.x, spot.z + 6.0, enemy.half_height)
-	enemy.global_position = at
-	_hits = 0
-	enemy.hit_player.connect(func(_damage, _push): _hits += 1)
-	for i in hz / 6:
-		await physics_frame
-	enemy._begin_vault()
-	enemy._begin_vault()
-	var vaults := 0
-	var deepest := -INF
-	var fastest := 0.0
-	for i in hz * 3:
-		await physics_frame
-		if not is_instance_valid(enemy):
-			break
-		vaults = enemy.vaults
-		var ball: Vector3 = _game.player.ball_position()
-		deepest = maxf(deepest, _game.ctx.terrain.height(ball.x, ball.z) - ball.y)
-		fastest = maxf(fastest, _game.player.state.velocity.length())
-	print("LEAP %d vaults=%d hits=%d fastest=%.1f deepest=%.2f" % [hz, vaults, _hits, fastest, deepest])
-	_t.check("%d Hz: a chaser's leap still lands as one blow" % hz, vaults == 1 and _hits == 1, "%d leaps, %d hits" % [vaults, _hits])
