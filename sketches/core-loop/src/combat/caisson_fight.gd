@@ -40,6 +40,8 @@ const EXIT_CUE := 0.3
 const KEYS_TURN_LEVEL := 0.35
 # With two tubes lit one of them is pointed out. It keeps the mark until the ball is this much nearer to the other.
 const POINT_GAIN_M := 24.0
+# Two mouths that are close together ask for less: this share of the way between them.
+const POINT_GAIN_SHARE := 0.43
 # How far ahead of a rolling ball the first choice looks.
 const POINT_AHEAD_M := 40.0
 # Slower than this towards a mouth, a ball only rolls back down the bank.
@@ -299,7 +301,8 @@ func _point_out(ball: Vector3, travel: Vector3) -> void:
 		pointed = lit if soon.distance_to(mouth(lit)) <= soon.distance_to(mouth(alternate)) else alternate
 	elif riding < 0 and flying < 0:
 		var other := alternate if pointed == lit else lit
-		var left_behind := ball.distance_to(mouth(other)) + point_gain < ball.distance_to(mouth(pointed))
+		var gain := minf(point_gain, mouth(other).distance_to(mouth(pointed)) * POINT_GAIN_SHARE)
+		var left_behind := ball.distance_to(mouth(other)) + gain < ball.distance_to(mouth(pointed))
 		if left_behind and travel.dot((mouth(pointed) - ball).normalized()) < ON_ITS_WAY:
 			pointed = other
 
