@@ -4,7 +4,8 @@ extends RefCounted
 # is kept: where it stood while the park's graph was open there, led on to the landmark and had open nodes and no drop all
 # round, and from where it was still rolling half a second later. On a road between rock and a drop, where no such ground
 # is, it is the named place (BackPlaces) the ball rolled past.
-# A few such places are kept. The ball goes to the newest where a ball has room now, for things rise in a park.
+# A few such places are kept. The ball goes to the newest where a ball has room now, for things rise in a park. When
+# a machine stands on every one of them, it goes to the newest that nothing but a machine takes.
 # The ball comes back to that very spot with the speed it had when it left the ground, heading along its road, from a named
 # place along the way its row gives. Where a wall or a rock stands in that line it heads the way it rolled there.
 # Before the first good place that is the stage's start.
@@ -14,6 +15,8 @@ const ParkGraph := preload("res://src/world/park/park_graph.gd")
 
 const LOOK_EVERY_S := 0.5
 const KEPT := 8
+# How far apart the places kept lie at least, all but the newest. So a ball that turns on one spot does not fill them.
+const APART_M := 7.0
 const ROOM_M := 16.0
 # A ball further than this above or below a node does not stand on it.
 const LEVEL_M := 3.0
@@ -44,7 +47,7 @@ var _beyond_s := 0.0
 
 # `free` takes a place and a way, and says whether a ball can roll off along it. `named` are the park's BackPlaces.
 # `lies` takes a ball and says whether it lies on the ground that a place's x and z lead back to, not on something above.
-# `room` takes a place and says whether a ball fits there now.
+# `room` takes a place and whether machines count too, and says whether a ball fits there now.
 func _init(graph, inside: Rect2, start: Vector2, start_way: Vector3, free: Callable, named := [], lies := _always, room := _always) -> void:
 	_graph = graph
 	_inside = inside
@@ -69,9 +72,7 @@ func roll(delta: float, ball: Vector3, velocity: Vector3, on_floor: bool) -> voi
 	var rolling := _speed >= ROLLING
 	if not _next.is_empty() and rolling:
 		_next["way"] = Vector3(ball.x - _next["at"].x, 0.0, ball.z - _next["at"].y).normalized()
-		_kept.append(_next)
-		if _kept.size() > KEPT:
-			_kept.pop_front()
+		_keep(_next)
 	_next = {}
 	var here := ParkGraph.lattice_index(ball.x, ball.z)
 	if not rolling or absf(_graph.py[here] - ball.y) > LEVEL_M:
@@ -85,15 +86,38 @@ func roll(delta: float, ball: Vector3, velocity: Vector3, on_floor: bool) -> voi
 			"named_way": Vector3(row["way"].x, 0.0, row["way"].y).normalized()}
 
 
-static func _always(_what) -> bool:
+# The newest is always kept. The one before it stays only if it lies apart from the older ones, else the older one near it
+# counts as rolled over again.
+func _keep(place: Dictionary) -> void:
+	if not _kept.is_empty():
+		var before: Dictionary = _kept.pop_back()
+		for i in _kept.size():
+			if _kept[i]["at"].distance_to(before["at"]) < APART_M:
+				before = _kept.pop_at(i)
+				break
+		_kept.append(before)
+	_kept.append(place)
+	if _kept.size() > KEPT:
+		_kept.pop_front()
+
+
+# The places kept, the newest first.
+func places() -> Array:
+	var out := _kept.map(func(place: Dictionary) -> Vector2: return place["at"])
+	out.reverse()
+	return out
+
+
+static func _always(_what, _machines := false) -> bool:
 	return true
 
 
 # The newest place kept that has room, empty when there is none.
 func _back() -> Dictionary:
-	for i in range(_kept.size() - 1, -1, -1):
-		if _room.call(_kept[i]["at"]):
-			return _kept[i]
+	for machines: bool in [true, false]:
+		for i in range(_kept.size() - 1, -1, -1):
+			if _room.call(_kept[i]["at"], machines):
+				return _kept[i]
 	return {}
 
 

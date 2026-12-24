@@ -24,6 +24,7 @@ const PerchPoints := preload("res://src/world/perch_points.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const BackPlaces := preload("res://src/world/back_places.gd")
+const Augments := preload("res://src/movement/augments.gd")
 const SafeGround := preload("res://src/world/safe_ground.gd")
 
 const FREE_RUN_STEPS := 4
@@ -32,10 +33,10 @@ const FREE_RUN_SLOPE := 0.5
 const FREE_RUN_LIFT_M := 1.6
 # How far a ball's height may be off that of a ball on level ground: on a slope of 50 degrees it lies this much higher.
 const ON_GROUND_M := 0.6
-# World and enemy bodies.
-const BALL_MEETS := 1 | 4
 # The tallest body a lost ball could be set down inside of.
 const SHELL_M := 12.0
+# Where a ball asks for a shell over it: a single ray slips through the seam between two faces.
+const SEAMS: Array[Vector3] = [Vector3.ZERO, Vector3(0.31, 0.0, 0.17), Vector3(-0.23, 0.0, 0.29)]
 const PARK_FILES := ["res://src/world/park/%s.json", "res://assets/park/%s_stage1.json"]
 const MAPS := {"spillway": Spillway, "gorge": Gorge, "reach": Reach, "dig": Dig, "highdraft": Highdraft, "dig_deep": DigDeep, "highdraft_crown": HighdraftCrown}
 
@@ -1080,26 +1081,42 @@ func on_ground(ball: Vector3) -> bool:
 	return absf(ball.y - Tuning.RADIUS - height(ball.x, ball.z)) <= ON_GROUND_M
 
 
-# Whether a ball fits at the drop point there. A ball wholly inside a hollow body touches nothing, but the first face
-# over it is then one seen from behind.
-func has_room(at: Vector2) -> bool:
+# The places the park would bring a lost ball back to, the newest first.
+func kept_places() -> Array:
+	return _safe.places() if _safe != null else []
+
+
+# Whether a ball fits at the drop point there, beside everything solid that stands or moves in the park, and beside the
+# machines too if asked. The ground itself takes no room away, a ball on a slope only touches it. A ball wholly inside a
+# hollow body touches nothing. Then the first face over it is one seen from behind.
+func has_room(at: Vector2, machines := false) -> bool:
 	var from := drop_point(at.x, at.y)
+	var ground: Array[RID] = []
+	if _is_park[stage - 1]:
+		for tile: CollisionObject3D in _grounds[stage - 1].tiles:
+			ground.append(tile.get_rid())
 	var query := PhysicsShapeQueryParameters3D.new()
 	var ball := SphereShape3D.new()
 	ball.radius = Tuning.RADIUS
 	query.shape = ball
-	query.collision_mask = BALL_MEETS
+	query.collision_mask = Augments.WORLD_MASK | (Augments.ENEMY_MASK if machines else 0)
+	query.exclude = ground
 	query.transform = Transform3D(Basis.IDENTITY, from)
-	var space := _parent.get_world_3d().direct_space_state
-	if not space.intersect_shape(query, 1).is_empty():
+	if not _parent.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty():
 		return false
-	var up := PhysicsRayQueryParameters3D.create(from, from + Vector3.UP * SHELL_M, BALL_MEETS)
+	return not SEAMS.any(func(aside: Vector3) -> bool: return _inside_shell(from + aside, ground))
+
+
+# Whether the first face over a point is one seen from behind.
+func _inside_shell(from: Vector3, ground: Array[RID]) -> bool:
+	var up := PhysicsRayQueryParameters3D.create(from, from + Vector3.UP * SHELL_M, Augments.WORLD_MASK, ground)
+	var space := _parent.get_world_3d().direct_space_state
 	var first := space.intersect_ray(up)
 	if first.is_empty():
-		return true
+		return false
 	up.hit_back_faces = false
 	var front := space.intersect_ray(up)
-	return not front.is_empty() and front["position"].y <= first["position"].y + 0.01
+	return front.is_empty() or front["position"].y > first["position"].y + 0.01
 
 
 # Whether a ball can roll off from here: no step, wall or rock in the first metres of that way.

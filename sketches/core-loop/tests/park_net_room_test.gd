@@ -2,10 +2,10 @@
 extends SceneTree
 
 # A ball that rolls over a body in a park, and is then lost, comes back to a place it can leave, near where it was lost
-# and moving. Asked in a fight round whose floor water tubes stand, in its second and its last phase, over two places
-# inside a tube: the park says that neither has room, and the player's ball rolls over both from four sides.
+# and moving. Asked in a fight round whose floor water tubes stand, in its second and its last phase, over places
+# inside two of the tubes: the park says that none has room, and the player's ball rolls over each from four sides.
 # How often the stage's start is the way out is counted.
-# PLANT --plant-open -> [has no room], the two places are asked 40 m further in, on open ground
+# PLANT --plant-open -> [has no room], the places are asked 40 m further in, on open ground
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -13,7 +13,9 @@ const T := preload("res://tests/support/t.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 const STAGE := 4
-const PLACES := [Vector2(-44.90, 367.40), Vector2(-36.61, 366.39)]
+const PLACES := [Vector2(-44.90, 367.40), Vector2(-36.61, 366.39), Vector2(-41.0, 320.0)]
+const BESIDE := Vector2(-52.2, 357.7)
+const BESIDE_WAY := Vector2(0.96, 0.28)
 const OPEN := Vector2(40.0, 0.0)
 const PHASES := [2, 4]
 const SPEED := 18.0
@@ -103,6 +105,9 @@ func _phase(phase: int) -> void:
 	var far := 0.0
 	var slow := INF
 	var answers: Array[Vector3] = []
+	# A ball that gets to the tube has come over the ground beside it.
+	_player.reset_to(terrain.drop_point(BESIDE.x, BESIDE.y), Vector3(BESIDE_WAY.x, 0.0, BESIDE_WAY.y) * SPEED * 0.5)
+	await _seconds(ROLL_S)
 	for place: Vector2 in PLACES:
 		for k in 4:
 			var way := Vector3.RIGHT.rotated(Vector3.UP, k * TAU / 4.0)
