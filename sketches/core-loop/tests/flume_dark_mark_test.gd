@@ -8,6 +8,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
+const Keycap := preload("res://src/ui/keycap.gd")
 const RATES := [60, 90, 120]
 const FAR := 18.0
 const SPEED := 13.0
@@ -24,6 +25,8 @@ var hz := 60
 var view := "chase"
 var both := 0
 var looked := 0
+# How often the keys on the things were given to the canvas.
+var drawings := 0
 
 
 func _initialize() -> void:
@@ -41,6 +44,8 @@ func _run() -> void:
 	game.flow.press_start()
 	game.flow.choose_class(1)
 	await _frames(3)
+	Keycap.witness = func(canvas: CanvasItem, _key: String) -> void:
+		drawings += int(game.hud.key_glyphs.is_ancestor_of(canvas))
 	for rate: int in RATES:
 		hz = rate
 		Engine.physics_ticks_per_second = rate
@@ -52,6 +57,7 @@ func _run() -> void:
 		await _hardly_moves()
 		await _burns_through()
 	t.check("the word to hold on and the arrow never stand together", looked > 300 and both == 0, "%d of %d pictures" % [both, looked])
+	Keycap.witness = Callable()
 	game.free()
 	await physics_frame
 	quit(t.verdict())
@@ -189,12 +195,14 @@ func _wrong_way(right: float) -> void:
 	t.check("the wrong way round: the ring is grey and empties", mark.get("dark", false) and mark["ring"] < 0.05, "%s: %s" % [case, mark])
 	var flips := 0
 	var last: float = mark.get("turn", 0.0)
+	drawings = 0
 	for tick in roundi(hz * 0.8):
 		await _frames(1)
 		var now: float = _mark().get("turn", 0.0)
 		flips += int(now != last)
 		last = now
 	t.check("the wrong way round: it stands still", flips <= 1 and last != 0.0, "%s: %d changes in 0.8 s, spin %.1f" % [case, flips, _spin()])
+	t.check("the wrong way round: nothing in it changes, so it is not drawn again", drawings <= 3, "%s: %d drawings in 0.8 s" % [case, drawings])
 	driver.swing.turn = signf(_spin())
 	took = await _until(false)
 	t.check("the right way round: it goes", took >= GOES.x and took <= GOES.y, "%s: %.2f s" % [case, took])
@@ -202,6 +210,10 @@ func _wrong_way(right: float) -> void:
 	await _frames(2)
 	mark = _mark()
 	t.check("the right way round: the mark asks for the pull again", not mark.is_empty() and not mark["dark"] and not _words().is_empty(), "%s: %s %s" % [case, mark, _words()])
+	drawings = 0
+	await _frames(roundi(hz * 0.4))
+	t.check("the right way round: the ring is drawn as it fills", drawings >= 5 and _mark().get("ring", 0.0) > mark.get("ring", 1.0),
+			"%s: %d drawings, %s then %s" % [case, drawings, mark, _mark()])
 
 
 func _seen_from(from: String, right: float) -> void:
