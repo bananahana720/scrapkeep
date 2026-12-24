@@ -8,6 +8,7 @@ extends Node
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const WorldFxAnchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
+const PilotShell := preload("res://src/presentation/pilot_shell.gd")
 const PilotLiveliness := preload("res://src/presentation/pilot_liveliness.gd")
 const WorldSound := preload("res://src/presentation/world_fx/world_fx_sound.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -350,7 +351,7 @@ func _set_up() -> void:
 	_lens.near = 0.04
 	_lens.far = 2400.0
 	_hub.root.add_child(_lens)
-	_stand_ball(stage)
+	_stand_ball()
 	_card(_day - 1, 0.0)
 	var hand: Node3D = _hub.yard.clock.find_child("HandMinute", true, false)
 	_hand_rest = hand.rotation.z
@@ -409,15 +410,15 @@ func _ball_rest() -> Transform3D:
 	return Transform3D(Basis.looking_at(way), _hub.root.global_position + at)
 
 
-func _stand_ball(stage) -> void:
+func _stand_ball() -> void:
 	_ball = Node3D.new()
 	_ball.name = "MorningBall"
 	_hub.root.add_child(_ball)
 	_ball.global_transform = _ball_rest()
 	_ball.add_child(_shade())
-	if stage == null or _pilot == null:
+	if _pilot == null:
 		return
-	_shell = stage.seat_shell(_ball, String(stage.PILOT_ALIASES.get(String(_pilot.id), String(_pilot.id))), _pilot.color)
+	_shell = PilotShell.seat(_ball, PilotShell.key_of(String(_pilot.id)), _pilot.color)
 	if _shell.is_empty():
 		return
 	_dim_lining()

@@ -2,6 +2,7 @@ extends Node
 
 signal finished(id: String, skipped: bool)
 
+const PilotShell := preload("res://src/presentation/pilot_shell.gd")
 const TitleIntros := preload("res://src/presentation/title_intros.gd")
 const TitlePortrait := preload("res://src/presentation/title_portrait.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -364,7 +365,7 @@ func _postcard_model(path: String) -> Node3D:
 	if model == null:
 		host.warn_missing(path)
 		return null
-	host.freeze_visual(model)
+	PilotShell.freeze(model)
 	dress(model, path)
 	return model
 
@@ -399,7 +400,7 @@ func _seat_brindle(on: Node3D, place: Dictionary) -> void:
 
 
 func _shell(class_id: String, label: String) -> Node3D:
-	var key: String = String(host.PILOT_ALIASES.get(class_id, class_id))
+	var key: String = PilotShell.key_of(class_id)
 	var def = ClassDef.by_id(key)
 	var color: Color = def.color if def != null else Color(host.EXTRA_PILOT_COLORS.get(key, Palette.COPPER))
 	var holder := Node3D.new()
@@ -407,7 +408,7 @@ func _shell(class_id: String, label: String) -> Node3D:
 	holder.position = Vector3(0.0, 1.04, 0.0)
 	holder.rotation.y = PI
 	_set.add_child(holder)
-	var fitted: Dictionary = host.seat_shell(holder, key, color)
+	var fitted: Dictionary = PilotShell.seat(holder, key, color)
 	if fitted.is_empty():
 		holder.free()
 		return _fallback(label, color)
@@ -428,7 +429,7 @@ func _model(path: String, label: String, fit: float) -> Node3D:
 	holder.name = label
 	_set.add_child(holder)
 	holder.add_child(model)
-	host.freeze_visual(model)
+	PilotShell.freeze(model)
 	dress(model, path)
 	var box := _bounds(model)
 	var side := maxf(box.size.x, maxf(box.size.y, box.size.z))

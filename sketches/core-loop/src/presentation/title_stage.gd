@@ -3,6 +3,7 @@ extends Node
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
+const PilotShell := preload("res://src/presentation/pilot_shell.gd")
 const CompanionBody := preload("res://src/presentation/companion_body.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
@@ -744,30 +745,7 @@ func _build_show() -> void:
 	_build_sun()
 
 
-const PILOT_ALIASES := {"patch": "line_splicer"}
 const EXTRA_PILOT_COLORS := {"line_splicer": Palette.TURQUOISE}
-
-
-func seat_shell(holder: Node3D, pilot: String, color: Color) -> Dictionary:
-	var painter := HeroAssets.previewing()
-	var shell: Dictionary = painter.fit_shell_into(holder, pilot, "", 1, {"class": color})
-	if shell.is_empty():
-		painter.free()
-		return {}
-	shell.core.name = "Core"
-	shell.pod.name = "Pod"
-	var fitted: Dictionary = painter.fit_pilot_into(shell.pod, pilot, color)
-	painter.free()
-	freeze_visual(shell.core)
-	freeze_visual(shell.pod)
-	if fitted.is_empty() or not _visual_only(holder):
-		shell.core.free()
-		shell.pod.free()
-		return {}
-	if fitted.animator != null:
-		for skeleton in fitted.pilot.find_children("*", "Skeleton3D", true, false):
-			skeleton.reset_bone_poses()
-	return {"holder": holder, "core": shell.core, "pod": shell.pod, "pilot": fitted.pilot, "animator": fitted.animator}
 
 
 func fit_portrait(pilot: Node3D, pilot_id: String) -> TitlePortrait:
@@ -784,8 +762,8 @@ func _build_shell(row: Dictionary) -> PilotAntics:
 	var holder := Node3D.new()
 	holder.name = row.name
 	stage.add_child(holder)
-	var shell_key: String = String(PILOT_ALIASES.get(String(row.id), String(row.id)))
-	var fitted := seat_shell(holder, shell_key, row.color)
+	var shell_key: String = PilotShell.key_of(String(row.id))
+	var fitted := PilotShell.seat(holder, shell_key, row.color)
 	if fitted.is_empty():
 		warn_missing(String(HeroAssets.SHELLS.get(shell_key, "")))
 		_fallback_shell(holder, row.color)
@@ -837,7 +815,7 @@ func cast_hero(id := "") -> void:
 		holder.position = camp.parked(crew) + Vector3.UP * SEAT_UP
 		holder.set_meta(&"turn", 0.6 if crew != 1 else -0.7)
 		crew += 1
-	var hero_key: String = String(PILOT_ALIASES.get(id, id))
+	var hero_key: String = PilotShell.key_of(id)
 	if _hero == null and HeroAssets.SHELLS.has(hero_key):
 		if spare == null:
 			var def = ClassDef.by_id(hero_key)
@@ -910,7 +888,7 @@ func _build_companion() -> void:
 		return
 	CompanionBody.dress_model(model)
 	companion.add_child(model)
-	freeze_visual(model)
+	PilotShell.freeze(model)
 
 
 func visual_scene(path: String, strip_collision := false) -> Node3D:
@@ -933,26 +911,10 @@ func visual_scene(path: String, strip_collision := false) -> Node3D:
 		for node in doomed:
 			if is_instance_valid(node) and node != model:
 				node.free()
-	if not _visual_only(model):
+	if not PilotShell.visual_only(model):
 		model.free()
 		return null
 	return model as Node3D
-
-
-func _visual_only(model: Node) -> bool:
-	var pending: Array[Node] = [model]
-	while not pending.is_empty():
-		var node: Node = pending.pop_back()
-		if node is CollisionObject3D:
-			return false
-		pending.append_array(node.get_children())
-	return true
-
-
-func freeze_visual(model: Node) -> void:
-	model.process_mode = Node.PROCESS_MODE_DISABLED
-	for animator in model.find_children("*", "AnimationPlayer", true, false):
-		animator.stop()
 
 
 func warn_missing(path: String) -> void:
