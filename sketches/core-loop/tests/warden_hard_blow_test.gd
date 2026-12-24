@@ -10,9 +10,9 @@ const T := preload("res://tests/support/t.gd")
 const AceStub := preload("res://tests/support/ace_stub.gd")
 
 # A hard blow of the ball that takes a phase off a Warden stands alone: the band is silent and its drop comes on the
-# first beat 0.6 s or more after it (warden_music.gd PHASE_RETURN). A soft blow has its drop on the next beat, and
-# the blow that beats the Warden leaves the break and the reward where every other end has them. The real Game, with a
-# stand-in for the Warden and its blows told over the game's own events.
+# first beat 0.6 s or more after it (warden_music.gd PHASE_RETURN). A soft blow has its drop on the next beat. The blow
+# that beats the Warden leaves the break where every other end has it, and its reward is on the first beat 0.8 s or more
+# after it (MixRows.HARD_BLOW). The real Game, with a stand-in for the Warden and its blows told over the game's own events.
 
 class Guard extends Node3D:
 	var chunks := 4
@@ -36,6 +36,8 @@ class Guard extends Node3D:
 	func glances() -> int:
 		return 0
 
+
+const REWARD_FROM_S := 0.8
 
 var t := T.new("warden_hard_blow_test")
 var _game
@@ -181,6 +183,8 @@ func _again() -> void:
 func _last() -> void:
 	_staggered(1, _band.grid_bar - _band.grid_beat)
 	var bar: int = _band.next_bar()
+	var origin: int = _band.origin
+	var least: int = _audio.engine.clock + ceili(REWARD_FROM_S * Harmony.RATE)
 	_blow(MixRows.HARD_BLOW_FORCE * 2.0)
 	t.eq("the blow that beats the Warden lands no drop", _places("warden_form"), [])
 	t.eq("and tells of none", _told.size(), 0)
@@ -188,4 +192,5 @@ func _last() -> void:
 	_audio.advance_music(1)
 	t.eq("its break has the next bar, not the wait", [_band.pending.get("section", ""), _band.pending.get("at", -1)], ["break", bar])
 	var reward := _places("beacon_unsealed")
-	t.check("and its reward the next beat", reward.size() == 1 and reward[0] - _audio.engine.clock <= _band.grid_beat * 1.1, "%s at %d" % [reward, _audio.engine.clock])
+	t.check("and its reward the first beat %.1f s or more after it" % REWARD_FROM_S, reward.size() == 1 and reward[0] >= least and reward[0] < least + _band.grid_beat
+		and posmod(reward[0] - origin, _band.grid_beat) == 0, "%s, wait over at %d, a beat is %d" % [reward, least, _band.grid_beat])
