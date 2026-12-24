@@ -9,6 +9,8 @@ extends "res://src/combat/rival.gd"
 const Rope := preload("res://src/combat/rival_rope.gd")
 const View := preload("res://src/combat/rival_view.gd")
 const Aim := preload("res://src/combat/rival_aim.gd")
+const NearLens := preload("res://src/combat/near_lens.gd")
+const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 
 const FISH := {
 	"leap_beats": 4.0, "beside": 15.0, "level": 5.0, "tries": 8, "looks": 3, "gave_up_beats": 1.5, "ahead": 12.0, "ahead_s": 1.2, "ahead_max": 34.0, "leap_max": 62.0, "leap_long": 78.0, "leap_speed": 37.0, "clears": 3.0, "comes_in_low": 0.6, "leap_longest": 3.6,
@@ -855,11 +857,36 @@ func _take_up() -> void:
 
 func _hang_boiler(size: float) -> void:
 	_boiler = MeshInstance3D.new()
-	_boiler.mesh = _cylinder_mesh(BOILER.radius * size, BOILER.length * size)
-	_boiler.material_override = _dress_painted(Palette.solid(Palette.RUST), 1.8)
-	_boiler.top_level = true
-	add_child(_boiler)
+	_boiler.mesh = boiler_mesh(BOILER.radius * size, BOILER.length * size)
+	var paint := _dress_painted(Palette.solid(Color.WHITE), 1.8)
+	paint.vertex_color_use_as_albedo = true
+	paint.metallic = 0.3
+	_boiler.material_override = paint
+	# The machines' own paint opens round the ball and keeps its ink line, and near the lens it goes as a
+	# whole like anything that stands in the park. It is no part of the crane's body, which has rules of its own.
+	EnemyModelKit.wear(_boiler)
+	NearLens.stand(_boiler)
+	world_root.add_child(_boiler)
 	_boiler.global_position = global_position + Vector3.UP * half_height
+
+
+# Dark iron, two brass bands and a cap. No red: that is for what hurts.
+static func boiler_mesh(wide: float, tall: float) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var iron := Palette.CHARCOAL.lightened(0.18)
+	st.set_color(iron)
+	Projectile.add_bevel_cyl(st, Vector3.ZERO, wide, wide, tall, 16, 0.08)
+	st.set_color(Palette.BRASS)
+	for side in [-1.0, 1.0]:
+		Projectile.add_bevel_ring(st, Vector3(0.0, side * tall * 0.27, 0.0), wide * 0.92, wide * 1.06, tall * 0.08, 16, 0.03)
+	st.set_color(iron.lightened(0.12))
+	Projectile.add_bevel_cyl(st, Vector3(0.0, tall * 0.55, 0.0), wide * 0.62, wide * 0.42, tall * 0.1, 16, 0.05)
+	st.generate_tangents()
+	st.commit(mesh)
+	mesh.surface_set_name(0, "rogue_boiler")
+	return mesh
 
 
 func _step_lift(delta: float) -> void:
@@ -896,7 +923,14 @@ func _step_throw(delta: float) -> void:
 
 func _carry() -> void:
 	if _boiler != null:
-		_boiler.global_position = _boiler.global_position.lerp(_hook_at + Vector3.DOWN * BOILER.length * 0.5, 0.35)
+		var to := _hook_at + Vector3.DOWN * BOILER.length * 0.5
+		# It comes down on its base and never sinks into what it lands on. Sunk, the ball would stand
+		# higher than its middle, and what the ball rides on is kept drawn near the lens.
+		var floor_y: float = terrain.height(to.x, to.z)
+		if act == Act.THROW and Vector2(to.x - _mark.x, to.z - _mark.z).length() <= float(FISH.throw_radius):
+			floor_y = maxf(floor_y, _mark.y)
+		to.y = maxf(to.y, floor_y + BOILER.length * 0.5)
+		_boiler.global_position = _boiler.global_position.lerp(to, 0.35)
 	if is_instance_valid(_load) and not _load.is_dead():
 		_load.global_position = _load.global_position.lerp(_hook_at + Vector3.DOWN, 0.35)
 	else:
@@ -913,7 +947,7 @@ func _drop_load(landed: bool, hit := false) -> void:
 	if _boiler != null:
 		var way := (_mark - _hook_from) if landed else Vector3.ZERO
 		way.y = 0.0
-		Scrap.throw_off(world_root, terrain, _boiler.mesh, _boiler.material_override, _boiler.global_transform, way.limit_length(9.0) + Vector3.UP * 4.0)
+		NearLens.stand(Scrap.throw_off(world_root, terrain, _boiler.mesh, _boiler.material_override, _boiler.global_transform, way.limit_length(9.0) + Vector3.UP * 4.0, true))
 		_boiler.queue_free()
 		_boiler = null
 	var body := _load
@@ -975,6 +1009,8 @@ func _die() -> void:
 
 func _exit_tree() -> void:
 	# Its own boiler goes with it, only a body it holds is set down.
+	if is_instance_valid(_boiler):
+		_boiler.queue_free()
 	_boiler = null
 	_drop_load(false)
 	super._exit_tree()
