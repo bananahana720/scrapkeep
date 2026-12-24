@@ -4,6 +4,8 @@ extends RefCounted
 # While the first piece stands no rock lands on a ramp: a player who is still finding out what the skip is for is not
 # thrown off the way to it.
 # While the Warden is open the rocks land beside the ball's way to it, never on it.
+# While there is something to strike, the open Warden or the props, the way from the ball to it is free of rocks, and so
+# is the place round it. They fall beside it.
 
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -16,6 +18,10 @@ const RADIUS := 5.0
 const BESIDE := 2.0 * RADIUS + 0.5
 # How far the middle of a load stays from the edge of a ramp while the first piece stands.
 const OFF_RAMP := RADIUS + 2.0
+# While there is a way to keep free: how far the edge of a new mark stays from it, and how near the way may come to
+# one that lies there before the mark goes and its rock breaks up in the air.
+const ASIDE := 8.0
+const KEEPS := 4.0
 const DROP := 34.0
 const SHOVE := 4.0
 # How high the middle of a load is when it lands.
@@ -48,7 +54,10 @@ func shake() -> void:
 	_wait = minf(_wait, WARN)
 
 
-func step(delta: float, active: bool, phase: int) -> void:
+# `core` is what the ball should go for now, INF for nothing.
+func step(delta: float, active: bool, phase: int, core := Vector3.INF) -> void:
+	if core.is_finite():
+		_free_way(core)
 	for fall: Dictionary in falls.duplicate():
 		_step_fall(fall, delta)
 	if not active or not GAP.has(phase):
@@ -56,7 +65,10 @@ func step(delta: float, active: bool, phase: int) -> void:
 	_wait -= delta
 	if _wait <= 0.0:
 		_wait = GAP[phase]
-		_loose(phase)
+		if core.is_finite():
+			_loose_aside(core, phase)
+		else:
+			_loose(phase)
 
 
 func clear() -> void:
@@ -106,6 +118,37 @@ func _beside_the_way(ball: Vector3, along: float, phase: int, warn: float) -> vo
 			_mark(beside, warn)
 	if _warden.fleet != null:
 		_warden.fleet.events().world_fact.emit(CREAK, ball)
+
+
+# One rock beside the ball, by turns to either hand, or behind it, where the way to `core` stays free.
+func _loose_aside(core: Vector3, phase: int) -> void:
+	var ball: Vector3 = _warden.target.ball_position()
+	var way := Vector3(core.x - ball.x, 0.0, core.z - ball.z)
+	way = way.normalized() if way.length() > 0.1 else Vector3.FORWARD
+	_side = -_side
+	var off := RADIUS + ASIDE + 0.5
+	var across := way.cross(Vector3.UP) * off * _side
+	for spot: Vector3 in [ball + across, ball - across, ball - way * off, core + across, core - across]:
+		var at := _place(spot, phase)
+		if way_gap(at, ball, core) >= ASIDE and _unmarked(at):
+			_mark(at, LEAD)
+			return
+	_wait = RETRY
+
+
+# How far the edge of a mark at `at` is from the straight way between ball and core.
+static func way_gap(at: Vector3, ball: Vector3, core: Vector3) -> float:
+	var near := Geometry2D.get_closest_point_to_segment(Vector2(at.x, at.z), Vector2(ball.x, ball.z), Vector2(core.x, core.z))
+	return near.distance_to(Vector2(at.x, at.z)) - RADIUS
+
+
+func _free_way(core: Vector3) -> void:
+	var ball: Vector3 = _warden.target.ball_position()
+	for fall: Dictionary in falls.duplicate():
+		if not fall["down"] and way_gap(fall["at"], ball, core) < KEEPS:
+			_rig.shatter_rock(fall["rock"])
+			_drop_nodes(fall)
+			falls.erase(fall)
 
 
 func _place(at: Vector3, phase: int) -> Vector3:

@@ -33,6 +33,10 @@ const LOW := 1.7
 const LANDED := 0.1
 # The window a slam opens starts to run when the ball is moving this fast again.
 const GO_SPEED := 8.0
+# At the last piece a ball that has not made for the hole for this long may be aimed at again. It makes for it at
+# GO_SPEED or more, this straight.
+const DAWDLES := 3.0
+const MAKES_FOR := 0.7
 # A skip driven this hard raises a skirt of dust this wide round the ball.
 const DUST_THROW := 3.0
 const DUST_REACH := 7.0
@@ -83,6 +87,7 @@ var last_punch := 0.0
 var _awake := false
 var _since_blow := INF
 var _since_prop := INF
+var _dawdled := 0.0
 var _prop_owed := -1.0
 var _slam_spent := false
 var _owed := {}
@@ -166,7 +171,7 @@ func step(warden, delta: float) -> void:
 		# A lift can be built after the fight has begun.
 		if _crews_held:
 			_still_lifts(warden, true)
-	ore.step(delta, _awake and away <= ENGAGE_REACH, hoist.phase)
+	ore.step(delta, _awake and away <= ENGAGE_REACH, hoist.phase, _goal(warden, delta))
 
 
 func on_chunk_lost(warden, left: int) -> void:
@@ -241,6 +246,21 @@ func _opens(warden) -> bool:
 func takes_slam(at: Vector3, from_above := false) -> bool:
 	var i := rig.slammed_skip(at, INF if from_above else Rig.SLAM_HIGH)
 	return i >= 0 and not guarded(i)
+
+
+# Where the ball should go now with nothing red on the way: to the open Warden, and at the last piece to the props, as
+# long as it does go there. INF for nowhere.
+func _goal(warden, delta: float) -> Vector3:
+	if hoist.phase == Hoist.Phase.PROP and hoist.hanging():
+		var run: Vector3 = warden.target.planar_velocity()
+		var way: Vector3 = (rig.hole() - warden.target.ball_position()).slide(Vector3.UP)
+		var goes := run.length() >= GO_SPEED and run.normalized().dot(way.normalized()) >= MAKES_FOR
+		_dawdled = 0.0 if goes or _since_prop <= DAWDLES else _dawdled + delta
+		return rig.hole() if _dawdled < DAWDLES else Vector3.INF
+	_dawdled = 0.0
+	if hoist.phase >= Hoist.Phase.PROP:
+		return rig.hole()
+	return warden.strike_point_at() if _opens(warden) else Vector3.INF
 
 
 func _worth(i: int) -> bool:
