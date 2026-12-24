@@ -155,6 +155,12 @@ func _hang_on() -> void:
 		_span(_lines[i], hold - up * EYE_M, hold - up * (EYE_M - 9.0), 9.0)
 
 
+# The middle of a drawn rope at this height, for the fight: where the mountain stands in this tick, not between two.
+func middle_of(index: int, height: float) -> Vector3:
+	var hold: Vector3 = _rig.stands(_holds[index]) if is_instance_valid(_rig) else _holds[index]
+	return _strands[index].middle_at(height, hold - _strands[index].way_up(hold) * EYE_M)
+
+
 # Where on the rock the eye of this rope belongs now.
 func hold_of(index: int) -> Vector3:
 	return _rig.carried(_holds[index]) if is_instance_valid(_rig) else _holds[index]

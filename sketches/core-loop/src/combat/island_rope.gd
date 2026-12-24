@@ -132,6 +132,17 @@ func hold_at(end: Vector3) -> void:
 	_paint.set_shader_parameter("carried", end - _head)
 
 
+# The middle of the drawn rope at this height while its upper end is held at `end`. The shader's `line` says the same.
+func middle_at(height: float, end: Vector3) -> Vector3:
+	var pull := end - _head
+	var rise := _head.y - _foot.y
+	var share := clampf((height - _foot.y) / rise, 0.0, 1.0)
+	for k in 5:
+		var off := _foot.y + rise * share + pull.y * share * share * share - height
+		share = clampf(share - off / maxf(rise + 3.0 * pull.y * share * share, 0.25 * rise), 0.0, 1.0)
+	return _foot.lerp(_head, share) + pull * share * share * share
+
+
 # How the rope leaves an end that is held here: along its own curve, and once it has parted straight down.
 func way_up(end: Vector3) -> Vector3:
 	var held := ((_head - _foot) / _length + (end - _head) * 3.0 / _length).normalized()

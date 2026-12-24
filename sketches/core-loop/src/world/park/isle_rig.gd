@@ -332,6 +332,11 @@ func carried(at: Vector3) -> Vector3:
 	return landmark.get_global_transform_interpolated() * (rest.affine_inverse() * at)
 
 
+# The same in this tick, for what is reckoned and not drawn.
+func stands(at: Vector3) -> Vector3:
+	return landmark.global_transform * (rest.affine_inverse() * at)
+
+
 # It hangs from its Warden again, throws its shade, and the ball passes through its tip.
 func _hold_up() -> void:
 	if tether != null:
