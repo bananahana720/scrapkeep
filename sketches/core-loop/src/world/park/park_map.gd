@@ -182,8 +182,9 @@ func _fill() -> void:
 	landmark = _v3(mark["sight_top"])
 	bay_dock = {"at": _v2(mark["bay_dock"]["at"]), "facing": facing(float(mark["bay_dock"]["facing_deg"]))}
 	gate_slots = []
+	# A slot's `one_way` in a layout file is not handed on: a park's gate gives its part from either side.
 	for slot in mark["gate_slots"]:
-		gate_slots.append({"at": _v2(slot["at"]), "facing": facing(float(slot["facing_deg"])), "one_way": slot.get("one_way", false)})
+		gate_slots.append({"at": _v2(slot["at"]), "facing": facing(float(slot["facing_deg"]))})
 
 	kickers = []
 	for row in park["park_rows"]:
