@@ -11,6 +11,7 @@ extends SceneTree
 # - two orders never start within 6 s, at 60, 90 and 120 pictures a second
 # - every park has the rule in its row, also those outside the run, and a stage tried again names nothing twice
 # - what a machine breaks far off is not the player's first smash
+# - a run that is cursed on arrival says so after the park's name, and a Warden's fight ends the quiet at once
 # Planted: a second voice at once, no gap between orders, a goal that never comes by itself, a name that comes at once.
 
 const Game := preload("res://src/game.gd")
@@ -19,6 +20,7 @@ const FirstWords := preload("res://src/ui/first_words.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ObjectiveView := preload("res://src/ui/objective_view.gd")
+const StageModifier := preload("res://src/world/events/stage_modifier.gd")
 const T := preload("res://tests/support/t.gd")
 
 const RATES: Array[int] = [60, 90, 120]
@@ -209,7 +211,9 @@ func _run() -> void:
 	await _no_smash()
 	await _smash_and_fight()
 	await _fight_without_end()
+	await _cursed_run()
 	await _try_again()
+	_warden_fight()
 	quit(_t.verdict())
 
 
@@ -337,6 +341,29 @@ func _fight_without_end() -> void:
 			_smash())
 	var goals: Array = seen["starts"].slice(1)
 	_t.check("in a fight that never stops the goal comes once, 40 s after the smash, and nothing after it", goals.size() == 1 and seen["first"].has("goal") and absf(goals[0][0] - 1.0 - FIGHT_GOAL_S) < 1.5 and seen["most"] == 1, str(seen["starts"]))
+
+
+# A run that is cursed already when the ball arrives.
+func _cursed_run() -> void:
+	_game.flow.enter_stage(2, Vector3.ZERO, false)
+	_game.run.add_curse("planted")
+	var seen: Dictionary = await _watch("cursed", 24.0, func(clock: float):
+		if clock > 3.0 and clock < 3.02:
+			_smash())
+	_game.run.clear_curses()
+	var starts: Array = seen["starts"]
+	var cards := starts.map(func(row: Array) -> String: return row[1])
+	var curse := cards.find_custom(func(card: String) -> bool: return card.contains(StageModifier.CURSE.line))
+	_t.check("the curse has its card after the park's name, which is read first", cards.size() > 1 and cards[0] == _game.ctx.stages.of(2).name and starts[0][0] > 3.0 and curse > 0 and starts[1][0] - starts[0][0] > 1.8, str(starts))
+	_t.check("and the goal comes too, one at a time", seen["first"].has("goal") and seen["most"] == 1, "%s, %d at once" % [seen["first"], seen["most"]])
+
+
+func _warden_fight() -> void:
+	var busy = _game.ctx.screen_busy
+	_game.flow.enter_stage(2, Vector3.ZERO, false)
+	var quiet: bool = busy.only_speech
+	_game.events.warden_engaged.emit(2)
+	_t.eq("a Warden's fight ends the quiet at once", [quiet, busy.only_speech], [true, false])
 
 
 func _try_again() -> void:

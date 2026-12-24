@@ -1291,6 +1291,8 @@ func _on_fact(kind: String) -> void:
 
 func _begin_engagement(engaged: bool) -> void:
 	_engaged = engaged
+	if engaged and _busy != null:
+		_busy.only_speech = false
 	_struggle.begin()
 	_stuck.begin()
 	_seat_boss_plate()
@@ -1686,7 +1688,9 @@ func _title_for(stage: int) -> void:
 
 func _step_curse() -> void:
 	var now: bool = game.run != null and game.run.cursed()
-	if now and _first_words_rule() and first_words.still():
+	# In a park its card comes after the name, once nothing else is up.
+	if now and not _cursed and _first_words_rule() \
+			and (first_words.still() or first_words.name_due() or launch_card.visible or _busy.showing() != ""):
 		return
 	if now and not _cursed:
 		launch_card.show_card("obj_beacon", StageModifier.CURSE.word, EventKinds.color("stage_entered"), StageModifier.CURSE.line)
