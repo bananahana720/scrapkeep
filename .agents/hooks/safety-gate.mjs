@@ -3,6 +3,7 @@ import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { mayChangeGitHub } from "./github-reads.mjs";
 import { queueRefusal, shellWords } from "./queue-rule.mjs";
 
 // quirk: The pattern also covers the folders above the saves; engine builds and export templates in there stay open for tools.
@@ -53,7 +54,6 @@ const GH_REPO_DELETE = /\bgh\s+repo\s+delete\b/;
 const PKILL_F = /\bpkill\b[^\n;|&]*\s-[a-zA-Z0-9]*f\b/;
 const NPM_PKG_MUTATE =
   /\bnpm\s+(?:install|i|uninstall|remove|rm|add|update|up|pkg\s+(?:set|delete))(?:\s|$)/;
-const GH_REPO_OR_API = /\bgh\s+(?:repo|api)\b/;
 
 const FILE_WRITE_TOOLS = new Set([
   "edit_file",
@@ -1188,7 +1188,7 @@ export function evaluateHook(
         "Dependency mutations (npm install/uninstall/update/pkg) require explicit user approval. Use npm ci for lockfile installs.",
       );
     }
-    if (GH_REPO_OR_API.test(cmd)) {
+    if (mayChangeGitHub(cmd)) {
       return ask("Confirm before running GitHub repo/API mutations (gh repo / gh api).");
     }
     return allow();

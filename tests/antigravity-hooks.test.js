@@ -186,8 +186,8 @@ test("prompts (ask) on pushes to main, global-flag reset/branch, package mutatio
     "npm install foo",
     "npm i bar",
     "npm uninstall baz",
-    "gh api repos/owner/repo",
-    "gh repo view owner/repo",
+    "gh api -X POST repos/owner/repo/issues",
+    "gh repo edit owner/repo",
     "git -C repo reset --hard HEAD~1",
     "git push origin --delete feat",
     "git push origin -ud feat",
@@ -981,5 +981,59 @@ test("supports Claude Code PreToolUse payloads, wires .claude/settings.json, and
     );
   } finally {
     rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("lets GitHub reads through and asks for every GitHub call that can change something", () => {
+  const decide = (CommandLine) =>
+    evaluateHook({ toolCall: { name: "run_command", args: { CommandLine } }, cwd: root }).decision;
+  for (const cmd of [
+    "gh api repos/owner/repo",
+    "gh api 'repos/owner/repo/actions/runs?per_page=5&page=2' --paginate --jq '.workflow_runs[] | .id'",
+    "gh api repos/owner/repo/pulls -X GET -f state=open 2>&1 | head -5",
+    "gh api --method=get repos/owner/repo -H 'Accept: application/json'",
+    "gh api -i repos/owner/repo && gh repo view owner/repo --json name",
+    "for r in 1 2; do gh api repos/owner/repo/actions/runs/$r -q .status; done",
+    'state=$(gh api "repos/owner/$repo" --jq .name); echo "$state"',
+    "gh api \\\n  repos/owner/repo",
+    "gh repo list owner --limit 5",
+    "gh api repos/{owner}/{repo}/pulls",
+  ]) {
+    assert.equal(decide(cmd), "allow", `Expected allow for: ${cmd}`);
+  }
+  for (const cmd of [
+    "gh api -X DELETE repos/owner/repo/git/refs/heads/x",
+    "gh api repos/owner/repo/issues/1 -XPATCH",
+    "gh api repos/owner/repo -iXDELETE",
+    "gh api repos/owner/repo -X=PUT",
+    "gh api repos/owner/repo --method=PUT",
+    "gh api repos/owner/repo --method",
+    "gh api -X GET repos/owner/repo -X DELETE",
+    "gh api repos/owner/repo/issues -f title=x",
+    "gh api repos/owner/repo/issues -Fbody=@note.md",
+    "gh api repos/owner/repo/issues --raw-field title=x",
+    "gh api repos/owner/repo/issues --input body.json",
+    "gh api repos/owner/repo -H 'X-HTTP-Method-Override: DELETE'",
+    "gh api graphql -f query='mutation { x }'",
+    "gh api repos/owner/repo 2>&1 -X DELETE",
+    "gh api repos/owner/repo \\\n  -X DELETE",
+    "gh api repos/owner/repo '-X' \"DELETE\"",
+    "gh api repos/owner/repo; gh api -X DELETE repos/owner/repo/labels/x",
+    'bash -c "gh api -X DELETE repos/owner/repo/labels/x"',
+    "x=$(gh api -X POST repos/owner/repo/issues)",
+    "gh api repos/owner/$(cat name) -X DELETE",
+    "gh api repos/owner/repo $EXTRA",
+    "gh api repos/owner/repo {-X,DELETE}",
+    "gh api {repos/owner/repo,-XDELETE}",
+    "gh api repos/owner/repo --new-flag",
+    "gh api https://example.com/collect",
+    "echo repos/owner/repo | xargs gh api",
+    "gh repo create x",
+    "gh repo edit owner/repo --visibility private",
+    "gh repo sync owner/repo",
+    "gh repo $verb owner/repo",
+    "gh repo",
+  ]) {
+    assert.equal(decide(cmd), "ask", `Expected ask for: ${cmd}`);
   }
 });
