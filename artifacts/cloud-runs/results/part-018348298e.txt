@@ -1,0 +1,42 @@
+# part-018348298e, 534 s in all
+## 018348298e-enemy_mind_test | exit 1 | 64 s | 36 script errors
+     36 SCRIPT ERROR: Cannot call method 'has_method' on a null value.
+      1 [adapts within the run] no second adaptation in 8 s: ["ram"] -> FAIL
+      1 enemy_mind_test: FAIL (1)
+## 018348298e-enemy_prop_crew_test | exit 1 | 53 s | 0 script errors
+      1 [the roof hits a ball on the floor under it] hit [false], hp 99999.0 to 99999.0 -> FAIL
+      1 enemy_prop_crew_test: FAIL (1 of 18 checks)
+## 018348298e-enemy_ground_contact_test | exit 134 | 43 s | 0 script errors
+## 018348298e-pack_telegraph_record_test | exit 1 | 65 s | 0 script errors
+      1 [mag_trapper recovery lasts the shared value] measured 0.000 s, RECOVERY 0.75 s, within one tick -> FAIL
+      1 [mag_trapper stands still and starts nothing in recovery] drift 0.000 m (at most 0.25), warned inside false -> FAIL
+      1 [ramp_flipper recovery lasts the shared value] measured 1.211 s, RECOVERY 0.75 s, within one tick -> FAIL
+      1 [boom_tender recovery lasts the shared value] measured 2.011 s, RECOVERY 0.75 s, within one tick -> FAIL
+      1 [pit_jaw stands still and starts nothing in recovery] drift 5.400 m (at most 0.25), warned inside false -> FAIL
+      1 pack_telegraph_record_test: FAIL (5 of 276 checks)
+## 018348298e-attack_facts_enemy_test | exit 1 | 61 s | 593 script errors
+    112 SCRIPT ERROR: Invalid assignment of property or key 'emission_energy_multiplier' with value of type 'float' on a base object of type 'Nil'.
+      1 [lobber_glow_independent] the glow was forced to 77 and the fact re-polled in the same tick on 0 wind-up ticks; progress still equalled the charge [] -> FAIL
+    481 SCRIPT ERROR: Invalid access to property or key 'emission_energy_multiplier' on a base object of type 'Nil'.
+      1 [lobber_kill_cancels] a killed lobber wind-up publishes ["windup", "strike", "recover", "windup", "strike", "recover"] -> FAIL
+      1 [timeline] attack timing and lane geometry match base (md5 9e3a0e43229669dd3bebbdc058d77a0a) -> FAIL
+      1 attack_facts_enemy_test: FAIL (3)
+## 018348298e-enemy_body_push_test | exit 0 | 201 s | 0 script errors
+      1 enemy_body_push_test: PASS (351 checks)
+## 018348298e-harpoon_break_test | exit 1 | 151 s | 0 script errors
+      1 [burrower breaks to a smash at 22.5 m/s] smash landed false at 0.0 m/s, broken false -> FAIL
+      1 [burrower breaks to a smash at 26.0 m/s] smash landed false at 0.0 m/s, broken false -> FAIL
+      1 [burrower breaks to a smash at 30.0 m/s] smash landed false at 0.0 m/s, broken false -> FAIL
+      1 [drill_crew breaks to a smash at 22.5 m/s] smash landed true at 22.5 m/s, broken false -> FAIL
+      1 [drill_crew breaks to a smash at 26.0 m/s] smash landed true at 26.0 m/s, broken false -> FAIL
+      1 [drill_crew breaks to a smash at 30.0 m/s] smash landed true at 30.0 m/s, broken false -> FAIL
+      1 [kite_drone breaks to a smash at 22.5 m/s] smash landed true at 22.5 m/s, broken false -> FAIL
+      1 [pit_jaw breaks to a smash at 22.5 m/s] smash landed true at 22.5 m/s, broken false -> FAIL
+      1 [pit_jaw breaks to a smash at 26.0 m/s] smash landed true at 26.0 m/s, broken false -> FAIL
+      1 [pit_jaw breaks to a smash at 30.0 m/s] smash landed true at 30.0 m/s, broken false -> FAIL
+      1 [splitter_pod breaks to a smash at 22.5 m/s] smash landed true at 22.5 m/s, broken false -> FAIL
+      1 [splitter_pod breaks to a smash at 26.0 m/s] smash landed true at 26.0 m/s, broken false -> FAIL
+      1 [splitter_pod breaks to a smash at 30.0 m/s] smash landed true at 30.0 m/s, broken false -> FAIL
+      1 [swarm_remnant breaks to a smash at 22.5 m/s] smash landed true at 22.5 m/s, broken false -> FAIL
+      1 [swarm_remnant breaks to a smash at 26.0 m/s] smash landed true at 26.0 m/s, broken false -> FAIL
+      1 [swarm_remnant breaks to a smash at 30.0 m/s] smash landed true at 30.0 m/s, broken false -> FAIL
