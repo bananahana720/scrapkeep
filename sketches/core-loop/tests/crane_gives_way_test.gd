@@ -46,7 +46,7 @@ const RUN_UP_M := 16.0
 # Just beyond all that hangs from it. Further out the ground's own seams tell, not the crane.
 const PAST_M := 10.0
 # The longest a ride is watched: the slowest needs it to get past.
-const RIDE_S := 7.0
+const RIDE_S := 9.0
 # Flat ground with nothing on it, 45 m before and 25 m after, 6 m to each side.
 const OPEN_AT := Vector2(210.0, 400.0)
 const TROUGH_ON_M := 60.0
@@ -139,6 +139,10 @@ func _meet(hz: int, speed: float, place: String, case: String, alone: Dictionary
 	var crane = await _crane(at, turn) if with_crane else null
 	_game.player.reset_to(from + Vector3.UP * 1.05, way * speed)
 	_game.camera.snap(way)
+	# A stray left over from building the Flume must not stand in for the crane.
+	for enemy in get_nodes_in_group("enemy"):
+		if enemy != crane:
+			_game.player.hold_ahead(enemy)
 	_struck = 0
 	_struck_mps = INF
 	var entry := 0.0
