@@ -70,6 +70,8 @@ const vec3 SHINES = vec3(0.40, 0.30, 0.10);
 const float CLIMB_MPS = 5.0;
 // Tongues of foam run over the boards this far ahead of it.
 const float RUNS_AHEAD_M = 4.5;
+// They run until its front is this far past the ball, where nobody sees its edge any more.
+const vec2 EDGE_UNTIL_M = vec2(12.0, 26.0);
 // Foam is white where the light falls on it, takes the colour of the sky in the shade, and has brown water in its holes.
 const vec3 FROTH = vec3(0.83, 0.85, 0.83);
 
@@ -144,10 +146,10 @@ void vertex() {
 	half_m += (textureLod(water_waves, vec2(run.x * 0.045, sign(UV.y) * 0.31), 3.0).b - 0.5) * 0.8 * body;
 	float edge = 1.0 - UV.y * UV.y * 0.35;
 	float across = UV.y * half_m;
-	// While it comes, the sheet also covers the boards that it is about to reach. The water itself keeps its shape.
+	// The sheet also covers the boards that it is about to reach. The water itself keeps its shape.
 	float next_m = depth_behind(clamp(back_m + RUNS_AHEAD_M, 0.0, LIP_AT_M.z));
 	float next_half = sqrt(max(radius_m * radius_m - pow(radius_m - min(next_m, radius_m), 2.0), 0.0)) + flat_m * 0.5;
-	next_half *= (1.0 - wide) * (1.0 - smoothstep(-2.0, 3.0, ball_back_m)) * step(back_m, LIP_AT_M.z);
+	next_half *= (1.0 - wide) * (1.0 - smoothstep(EDGE_UNTIL_M.x, EDGE_UNTIL_M.y, ball_back_m)) * step(back_m, LIP_AT_M.z);
 	if (next_half > half_m) {
 		across = UV.y * next_half;
 		float share_of = min(abs(across) / max(half_m, 0.1), 1.0);
@@ -170,8 +172,8 @@ void vertex() {
 	// Solve depth_behind for the height of the boards here: so far behind the front the water gets to this spot.
 	float wants = (boards + 0.12) / (crest_deep_m * edge);
 	ahead_m = 5.0 * (0.5 - sin(asin(1.0 - 2.0 * clamp(wants, 0.0, 1.0)) / 3.0)) - back_m + 12.0 * max(wants - 1.0, 0.0);
-	// Behind its crest it falls again, and stands only where it is over the boards.
-	ahead_m = max(ahead_m, mix(-100.0, (boards - level) * 3.0, smoothstep(3.0, 5.0, back_m)));
+	// Behind its crest it falls again, round the ball it lies low, and there it stands only where it is over the boards.
+	ahead_m = max(ahead_m, mix(-100.0, (boards - level) * 3.0, max(smoothstep(3.0, 5.0, back_m), open)));
 	float lean = UV2.x * (1.0 - wide) * mix(1.0, 0.2, smoothstep(8.0, 40.0, back_m));
 	vec2 off = vec2(across, up - radius_m);
 	off = vec2(off.x * cos(lean) - off.y * sin(lean), off.x * sin(lean) + off.y * cos(lean));
@@ -192,7 +194,7 @@ void vertex() {
 		off_tip = along_m - surface_m(LIP_AT_M.y, mean_reach);
 	}
 	vec2 placed = vec2(off.x + sin(lean) * flat_m * 0.5, off.y + radius_m);
-	// Leaned over, the sheet would dip under the level strip of the floor. While it comes it stays on the boards.
+	// Leaned over, the sheet would dip under the level strip of the floor. It stays on the boards.
 	float curls_m = max(abs(placed.x) - flat_m * 0.5, 0.0);
 	if (next_half > 0.01 && curls_m < radius_m * 0.85) {
 		placed.y = max(placed.y, radius_m - sqrt(radius_m * radius_m - curls_m * curls_m) + 0.08);
@@ -378,7 +380,8 @@ void fragment() {
 	float tip = smoothstep(LIP_AT_M.y - 1.0, LIP_AT_M.y - 0.3, back_m) * (1.0 - smoothstep(LIP_AT_M.y + 0.2, LIP_AT_M.y + 0.9, back_m)) * (1.0 - clear);
 	float torn_off = water_white(f.web, 0.62, 0.2);
 	ALPHA = mix(shreds * 0.8, 1.0, smoothstep(-RAGGED_M, RAGGED_M, torn)) * film * side * mix(1.0, torn_off, max(loose, tip * 0.25 * (1.0 - comes))) * shown * water_near(VERTEX);
-	if (comes > 0.003) {
+	float edges = max(comes, (1.0 - smoothstep(EDGE_UNTIL_M.x, EDGE_UNTIL_M.y, ball_back_m)) * (1.0 - smoothstep(3.0, 8.0, back_m)) * (1.0 - is_wide));
+	if (edges > 0.003) {
 		// Ahead of the water thin tongues of foam run over the boards, each as far as it likes, and leave them wet.
 		float lace = texture(water_foam, vec2(at_m.x - TIME * 21.0, at_m.y) / vec2(4.6, 2.1)).r;
 		float runs_m = 0.5 + (RUNS_AHEAD_M - 0.8) * pow(strands(vec2(TIME * 0.17, at_m.y / 7.0)) * 0.6 + strands(vec2(TIME * 0.31 + 0.5, at_m.y / 2.7)) * 0.4, 1.7);
@@ -386,8 +389,8 @@ void fragment() {
 		float sheet = smoothstep(0.0, 0.2, left - (1.0 - lace) * 0.9);
 		float wet = 0.45 * smoothstep(0.0, 0.5, left);
 		float stands_here = 1.0 - smoothstep(-0.10, 0.12, ahead_m + (lace - 0.5) * 0.4);
-		ALBEDO = mix(ALBEDO, mix(BREAKER, mix(GOLD_FOAM, FROTH, sheet), sheet), comes * (1.0 - stands_here));
-		EMISSION *= 1.0 - comes * (1.0 - stands_here);
-		ALPHA = mix(ALPHA, max(stands_here, max(sheet * 0.92, wet)) * shown * water_near(VERTEX), comes);
+		ALBEDO = mix(ALBEDO, mix(BREAKER, mix(GOLD_FOAM, FROTH, sheet), sheet), edges * (1.0 - stands_here));
+		EMISSION *= 1.0 - edges * (1.0 - stands_here);
+		ALPHA = mix(ALPHA, max(stands_here, max(sheet * 0.92, wet)) * shown * water_near(VERTEX), edges);
 	}
 }
