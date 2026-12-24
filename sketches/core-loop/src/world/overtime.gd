@@ -10,6 +10,7 @@ const CraftMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const SluiceWheel := preload("res://src/world/sluice_wheel.gd")
+const EventDirector := preload("res://src/world/event_director.gd")
 
 const BELL_GLB := "res://assets/models/world_one/overtime_bell.glb"
 const POT_GLB := "res://assets/models/world_one/overtime_pot.glb"
@@ -285,7 +286,7 @@ func _carry(delta: float) -> void:
 		var along: float = ctx.player.planar_velocity().dot(flow_dir)
 		var want: float = FLOOD_CARRY * float(ctx.player.tuning.tier_cruise())
 		if along < want:
-			ctx.player.add_external_accel(flow_dir * (want - along) * FLOOD_ACCEL)
+			ctx.player.add_external_accel(EventDirector.never_brake(flow_dir * (want - along) * FLOOD_ACCEL, ctx.player.planar_velocity()))
 	_knock_wait -= delta
 	if _knock_wait > 0.0:
 		return

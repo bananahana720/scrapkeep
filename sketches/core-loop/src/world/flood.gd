@@ -9,6 +9,7 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const SluiceValves := preload("res://src/world/sluice_valves.gd")
+const EventDirector := preload("res://src/world/event_director.gd")
 const _EROSION_ATLAS := preload("res://assets/textures/fx/nb3_fx_erosion_atlas.png")
 const _WIND_RIBBON := preload("res://assets/textures/fx/nb3_fx_wind_ribbon.png")
 
@@ -170,7 +171,11 @@ func external_accel(point: Vector3, velocity: Vector3) -> Vector3:
 	var centre: Vector2 = basin["centre"]
 	var to_centre := Vector3(centre.x - point.x, 0.0, centre.y - point.z)
 	var current := to_centre.normalized() if to_centre.length() > 1.0 else Vector3.ZERO
-	return -velocity * DRAG * wet + current * CURRENT * wet + Vector3.UP * LIFT * wet
+	# The water catches a fall and never holds down a leap, and along the ground
+	# it never brakes a ball that rolls: it only carries, turns and lifts it.
+	var drag := -velocity * DRAG
+	drag.y = maxf(drag.y, 0.0)
+	return EventDirector.never_brake((drag + current * CURRENT + Vector3.UP * LIFT) * wet, velocity)
 
 
 func _resolve_ctx():
