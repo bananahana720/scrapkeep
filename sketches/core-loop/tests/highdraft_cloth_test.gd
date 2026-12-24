@@ -16,8 +16,6 @@ const STAGE := 5
 const BOWL := "Sheet_net_bowl_deck_"
 const SHEETS := 12
 const SINKS_M := 0.4
-# Nearer to the foot than this the ground ends in steps, and the cloth reaches out over them.
-const STEPS_M := 3.0
 const SHARES := [Vector3(1, 0, 0), Vector3(0.5, 0.5, 0), Vector3(0, 0.5, 0.5), Vector3(0.5, 0, 0.5), Vector3.ONE / 3.0]
 
 const DECK := "loom_deck"
@@ -77,10 +75,14 @@ func _walls(sheets: Array, cloth: Node3D, loom: Dictionary, ground: Callable) ->
 		at_wall.all(func(sheet: MeshInstance3D) -> bool: return _steepest(sheet.mesh, ground) > STEEP))
 	var seats: Array[Transform3D] = []
 	for view: MultiMeshInstance3D in cloth.find_children("hd_deck_edge_*", "MultiMeshInstance3D", true, false):
-		for i in view.multimesh.instance_count:
-			seats.append(view.multimesh.get_instance_transform(i))
+		seats.append_array(view.get_meta("seats").filter(func(seat: Transform3D) -> bool: return _beside_terrace(seat.origin)))
 	_t.check("the planks of an edge pass a terrace level", not seats.is_empty() and _leaning(seats) == 0, "%d of %d lean" % [_leaning(seats), seats.size()])
 	_t.check("planted: planks laid on the ground of the terrace are caught", _leaning(Cloth.edge_pieces(loom, ground)["hd_deck_edge"]) > 0)
+
+
+# A plank this near reaches the terrace, or the next one does.
+func _beside_terrace(at: Vector3) -> bool:
+	return _terraces.any(func(f: Dictionary) -> bool: return f["at"].distance_to(Vector2(at.x, at.z)) < f["length"] * 0.5 + Cloth.TILE_M)
 
 
 func _leaning(seats: Array[Transform3D]) -> int:
@@ -155,12 +157,11 @@ func _gaps(sheet: MeshInstance3D, ground: Callable, sunk: float) -> Array:
 			for k in 3:
 				in_m += ways[order[i + k]].y * share[k]
 				at += points[order[i + k]] * share[k]
-			if in_m < 0.0 or _terraces.any(func(f: Dictionary) -> bool: return ParkStamps.inside(f, at.x, at.z)):
+			if _terraces.any(func(f: Dictionary) -> bool: return ParkStamps.inside(f, at.x, at.z)):
 				continue
 			if in_m < Cloth.FOOT_M:
 				at.y -= sunk
 			var gap: float = at.y - (ground.call(at.x, at.z, 0.0) as Vector3).y
 			least = minf(least, gap)
-			if in_m > STEPS_M:
-				most = maxf(most, gap)
+			most = maxf(most, gap)
 	return [least, most]
