@@ -1202,7 +1202,8 @@ func _on_mounted(at: Vector3, _banked: float) -> void:
 
 
 func _on_dismounted(velocity: Vector3) -> void:
-	if velocity.length() > 1.0:
+	# Off a wall the ball's own arrow says it (player_ball.gd).
+	if velocity.length() > 1.0 and not player.kick_shown():
 		glyph("dismounted", player.shown_position(), 0.8, 1.6, 0.22, velocity)
 
 

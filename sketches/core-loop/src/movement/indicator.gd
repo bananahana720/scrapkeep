@@ -17,6 +17,10 @@ const EXTENT := 0.06
 const LINE_ALPHA := 0.9
 # The ball with its tools and its pilot: no mark is drawn inside it or across it.
 const HULL := 1.6
+# Its tool points reach this far. An arrow starts beyond them and is cut in front of and behind them.
+const TOOLS := 2.2
+# The two short arrows beside the first push off a wall: how far they are turned aside, and their share of its length.
+const ASIDE := Vector2(0.55, 0.62)
 # On these parks' pale floors a pilot's colour stands out less than 1.5 to 1 in grey, so there a thin dark edge goes round
 # every line. It stands out this far on each side.
 const PALE_FLOORS := ["park_pit"]
@@ -198,7 +202,7 @@ func _process(delta: float) -> void:
 	if ball_at.is_valid() and not (shapes.is_empty() and _collapsing.is_empty()):
 		for mat in _materials:
 			mat.set_shader_parameter("ball", ball_at.call())
-			mat.set_shader_parameter("hull", HULL)
+			mat.set_shader_parameter("hull", TOOLS if mat == _materials[1] else HULL)
 	if not _collapsing.is_empty():
 		_dirty = true
 		for layer in _collapsing.keys():
@@ -293,7 +297,13 @@ func _draw(shape: Dictionary, now: float) -> void:
 			var length: float = shape["length"]
 			var clear_of := float(shape.get("clear", 0.0))
 			if is_aim(shape):
-				_arrow(apex + dir * maxf(clear_of, HULL), apex + dir * length, edge)
+				if not shape.get("solid", false):
+					_arrow(apex + dir * maxf(clear_of, TOOLS), apex + dir * length, edge)
+					return
+				_solid_arrow(apex, dir, clear_of, length, edge)
+				if shape.get("sides", false):
+					for turn in [-ASIDE.x, ASIDE.x]:
+						_solid_arrow(apex, dir.rotated(_cone_side(dir).cross(dir).normalized(), turn), clear_of, clear_of + (length - clear_of) * ASIDE.y, edge)
 				return
 			for tip in cone_tips(shape):
 				_dashed(apex.lerp(tip, minf(1.0, clear_of / maxf(length, 0.01))), tip, EDGE, edge)
@@ -356,6 +366,21 @@ func _arrow(from: Vector3, tip: Vector3, color: Color) -> void:
 	var side := _cone_side(dir)
 	for out in [side, side.cross(dir)]:
 		_triangle(tip, neck + out * HEAD.y, neck - out * HEAD.y, color)
+
+
+# One line with a head on it and a dark edge round both, turned to the lens, so it is as wide from every side.
+func _solid_arrow(apex: Vector3, dir: Vector3, near: float, far: float, color: Color) -> void:
+	var from := apex + dir * near
+	var tip := apex + dir * far
+	var camera := get_viewport().get_camera_3d()
+	var side := dir.cross(camera.global_position - from.lerp(tip, 0.5)) if camera != null else Vector3.ZERO
+	side = side.normalized() if side.length_squared() > 0.0001 else _cone_side(dir)
+	var neck := tip - dir * minf(HEAD.x, far - near)
+	var dark := Color(Palette.CHARCOAL, color.a)
+	_strip(from - dir * DARK_EDGE, neck, side, EDGE * 0.5 + DARK_EDGE, dark)
+	_triangle(tip + dir * DARK_EDGE * 2.5, neck - dir * DARK_EDGE + side * (HEAD.y + DARK_EDGE * 1.6), neck - dir * DARK_EDGE - side * (HEAD.y + DARK_EDGE * 1.6), dark)
+	_strip(from, neck, side, EDGE * 0.5, color)
+	_triangle(tip, neck + side * HEAD.y, neck - side * HEAD.y, color)
 
 
 func _dashed(a: Vector3, b: Vector3, width: float, color: Color) -> void:
