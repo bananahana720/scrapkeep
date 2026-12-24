@@ -2652,6 +2652,7 @@ func set_lod_tier(next_tier: int) -> void:
 	if next_tier == LodTier.FAR:
 		_lod_last_step_tick = Engine.get_physics_frames()
 		_lod_steer = Vector3.ZERO
+		_AttackBudget.withdraw(self)
 	_cache_lod_nodes()
 	var near := lod_tier == LodTier.NEAR
 	var far := lod_tier == LodTier.FAR
