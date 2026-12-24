@@ -14,6 +14,7 @@ const Warden := preload("res://src/combat/warden.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
+const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const KnockWatch := preload("res://tests/support/knock_watch.gd")
 const LevelGround := preload("res://tests/support/level_ground.gd")
 const T := preload("res://tests/support/t.gd")
@@ -48,6 +49,8 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var rate := Engine.physics_ticks_per_second
+	# Without a picture a machine's body stands still, and its lamp with it, unless it is asked to move.
+	EnemyClips.headless = true
 	_game = Game.new()
 	_game.test_mode = true
 	_game.table = "slice"
@@ -82,6 +85,7 @@ func _run() -> void:
 		await _pressed("%d Hz, a pack round a ball at rest" % hz)
 	Engine.physics_ticks_per_second = rate
 	_game.free()
+	EnemyClips.headless = false
 	quit(t.verdict())
 
 
