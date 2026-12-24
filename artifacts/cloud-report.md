@@ -1,32 +1,40 @@
 # Low tube proof (test run, no game or test code changed)
 
-Commit under test: 055a50be3ef5c8d53bd244ae94228f9f51b4f54b. Machine: 4 cores, Godot 4.7.2, headless.
+Commit under test: 055a50be3ef5c8d53bd244ae94228f9f51b4f54b. 4 cores, Godot 4.7.2, headless. Finished 18:59 UTC.
 
-Setup notes:
-- `node scripts/import-stamp.mjs import` failed: second pass ended with SIGABRT, no stamp. A second, logged Godot import also aborted (exit 134) after its file scan had nothing left to import. All 4964 import outputs are present, so the tests were run on it.
-- The native horde library did not load here (needs GLIBC_2.43); the slower script path runs.
+| Line | Expected | Result | |
+|---|---|---|---|
+| 1: ring_tube_3, 1, 2 | green | all three red | **not as expected** |
+| 2: ring_tube_3, 1 on the old water_tube.gd | red | both red | as expected |
+| 3: five other tests | green | caisson_ride red (2 of 176), four green | **not as expected** |
+| 4: line 1 at 90 fps | green | all three red, same stuck balls as line 1 | **not as expected** |
 
-## Line 1 (must be green): NOT AS EXPECTED, all three red
+Balls that stayed, by starting speed:
 
-The test prints at most 12 HELD lines per tube. Full lists follow after line 2.
+| Run | 0 m/s | 5 | 15 | 25 |
+|---|---|---|---|---|
+| commit, ring_tube_3 (95 of 510) | 95 | 0 | 0 | 0 |
+| commit, ring_tube_1 (95 of 712) | 95 | 0 | 0 | 0 |
+| commit, ring_tube_2 (88 of 600) | 88 | 0 | 0 | 0 |
+| old file, ring_tube_3 (75 of 510) | 57 | 16 | 2 | 0 |
+| old file, ring_tube_1 (117 of 712) | 63 | 39 | 9 | 6 |
+
+ring_tube_3 has more stuck balls with the commit (95) than on the old file (75).
+
+Not proven: whether caisson_ride fails without this commit (not run; it is not in KNOWN-FAILING.tsv).
+
+Setup:
+- `node scripts/import-stamp.mjs import` failed: its second pass ended with SIGABRT, no stamp. A logged direct import also aborted (exit 134) after its file scan had nothing left to import. All 4964 import outputs are present; the tests ran on that.
+- The native horde library did not load (needs GLIBC_2.43); the slower script path ran.
+- The test prints at most 12 stuck balls per tube. The full lists below come from a scratch copy outside the repo whose only change is that print limit; counts match the real runs, and so do the first 12 lines.
+- The old-file swap of line 2 was made twice: the first full-list command for ring_tube_1 did not start (my shell mistake). water_tube.gd is back at the commit.
+
+## Line 1 (60 fps): not as expected
 
 ### ring_tube_3: exit 1
 ```
-         [2] _run (res://tests/tube_skirt_test.gd:55)
 [ring_tube_3: nothing solid in the bore] [] -> PASS
 UNDER ring_tube_3: 510 balls, 258 with no room, 95 still under
-HELD ring_tube_3 s -9 side -1 at 0 m/s, hands, ends (-30.7, -99.0, 306.0)
-HELD ring_tube_3 s -9 side -1 at 0 m/s, keys, ends (-28.9, -99.0, 303.5)
-HELD ring_tube_3 s -9 side +1 at 0 m/s, hands, ends (-42.9, -99.0, 317.8)
-HELD ring_tube_3 s -9 side +1 at 0 m/s, keys, ends (-45.4, -99.0, 319.6)
-HELD ring_tube_3 s -7 side -1 at 0 m/s, hands, ends (-31.7, -99.0, 304.2)
-HELD ring_tube_3 s -7 side -1 at 0 m/s, keys, ends (-28.6, -99.0, 303.6)
-HELD ring_tube_3 s -7 side +1 at 0 m/s, hands, ends (-44.7, -99.0, 316.7)
-HELD ring_tube_3 s -7 side +1 at 0 m/s, keys, ends (-45.4, -99.0, 319.6)
-HELD ring_tube_3 s -3 side -1 at 0 m/s, hands, ends (-37.9, -99.0, 304.6)
-HELD ring_tube_3 s -3 side -1 at 0 m/s, keys, ends (-51.1, -98.8, 292.5)
-HELD ring_tube_3 s -3 side +1 at 0 m/s, hands, ends (-44.0, -99.0, 310.5)
-HELD ring_tube_3 s -1 side -1 at 0 m/s, hands, ends (-40.0, -99.0, 303.9)
 [ring_tube_3: balls were tried] 510 -> PASS
 [ring_tube_3: no ball stays under the tube] 95 of 510, ["s -9 side -1 at 0 m/s, hands, ends (-30.7, -99.0, 306.0)", "s -9 side -1 at 0 m/s, keys, ends (-28.9, -99.0, 303.5)", "s -9 side +1 at 0 m/s, hands, ends (-42.9, -99.0, 317.8)", "s -9 side +1 at 0 m/s, keys, ends (-45.4, -99.0, 319.6)"] -> FAIL
 PLACE (-45.0, 318.0): no room for a ball there
@@ -41,21 +49,8 @@ tube_skirt_test: FAIL (1 of 4 checks)
 
 ### ring_tube_1: exit 1
 ```
-         [2] _run (res://tests/tube_skirt_test.gd:55)
 [ring_tube_1: nothing solid in the bore] [] -> PASS
 UNDER ring_tube_1: 712 balls, 0 with no room, 95 still under
-HELD ring_tube_1 s -3 side -1 at 0 m/s, hands, ends (-57.0, -99.0, 353.6)
-HELD ring_tube_1 s -3 side -1 at 0 m/s, keys, ends (-79.0, -98.0, 363.7)
-HELD ring_tube_1 s -3 side +1 at 0 m/s, hands, ends (-53.1, -99.0, 366.8)
-HELD ring_tube_1 s -1 side -1 at 0 m/s, hands, ends (-57.2, -99.0, 354.0)
-HELD ring_tube_1 s -1 side +1 at 0 m/s, hands, ends (-55.1, -99.0, 365.8)
-HELD ring_tube_1 s 1 side -1 at 0 m/s, hands, ends (-58.9, -99.0, 355.6)
-HELD ring_tube_1 s 1 side -1 at 0 m/s, keys, ends (-78.9, -98.6, 360.7)
-HELD ring_tube_1 s 1 side +1 at 0 m/s, hands, ends (-57.3, -99.0, 364.9)
-HELD ring_tube_1 s 3 side -1 at 0 m/s, hands, ends (-60.7, -99.0, 356.9)
-HELD ring_tube_1 s 3 side -1 at 0 m/s, keys, ends (-79.1, -98.6, 364.4)
-HELD ring_tube_1 s 3 side +1 at 0 m/s, hands, ends (-59.4, -99.0, 364.3)
-HELD ring_tube_1 s 3 side +1 at 0 m/s, keys, ends (-78.1, -99.0, 367.6)
 [ring_tube_1: balls were tried] 712 -> PASS
 [ring_tube_1: no ball stays under the tube] 95 of 712, ["s -3 side -1 at 0 m/s, hands, ends (-57.0, -99.0, 353.6)", "s -3 side -1 at 0 m/s, keys, ends (-79.0, -98.0, 363.7)", "s -3 side +1 at 0 m/s, hands, ends (-53.1, -99.0, 366.8)", "s -1 side -1 at 0 m/s, hands, ends (-57.2, -99.0, 354.0)"] -> FAIL
 tube_skirt_test: FAIL (1 of 3 checks)
@@ -63,47 +58,21 @@ tube_skirt_test: FAIL (1 of 3 checks)
 
 ### ring_tube_2: exit 1
 ```
-         [2] _run (res://tests/tube_skirt_test.gd:55)
 [ring_tube_2: nothing solid in the bore] [] -> PASS
 UNDER ring_tube_2: 600 balls, 0 with no room, 88 still under
-HELD ring_tube_2 s -6 side -1 at 0 m/s, hands, ends (48.9, -99.1, 324.0)
-HELD ring_tube_2 s -6 side -1 at 0 m/s, keys, ends (50.1, -98.7, 325.7)
-HELD ring_tube_2 s -6 side +1 at 0 m/s, hands, ends (40.1, -99.0, 311.6)
-HELD ring_tube_2 s -6 side +1 at 0 m/s, keys, ends (40.6, -98.8, 308.8)
-HELD ring_tube_2 s -4 side -1 at 0 m/s, hands, ends (49.6, -99.0, 321.7)
-HELD ring_tube_2 s -4 side -1 at 0 m/s, keys, ends (51.6, -98.7, 324.3)
-HELD ring_tube_2 s -4 side +1 at 0 m/s, hands, ends (42.6, -99.0, 311.6)
-HELD ring_tube_2 s -4 side +1 at 0 m/s, keys, ends (40.6, -98.8, 308.8)
-HELD ring_tube_2 s -2 side -1 at 0 m/s, hands, ends (50.7, -99.0, 319.4)
-HELD ring_tube_2 s -2 side -1 at 0 m/s, keys, ends (50.1, -98.7, 325.6)
-HELD ring_tube_2 s -2 side +1 at 0 m/s, hands, ends (44.8, -99.0, 311.3)
-HELD ring_tube_2 s -2 side +1 at 0 m/s, keys, ends (40.6, -98.8, 308.8)
 [ring_tube_2: balls were tried] 600 -> PASS
 [ring_tube_2: no ball stays under the tube] 88 of 600, ["s -6 side -1 at 0 m/s, hands, ends (48.9, -99.1, 324.0)", "s -6 side -1 at 0 m/s, keys, ends (50.1, -98.7, 325.7)", "s -6 side +1 at 0 m/s, hands, ends (40.1, -99.0, 311.6)", "s -6 side +1 at 0 m/s, keys, ends (40.6, -98.8, 308.8)"] -> FAIL
 tube_skirt_test: FAIL (1 of 3 checks)
 ```
 
-## Line 2 (must be red, water_tube.gd from 46f2228f): as expected, both red
+## Line 2 (old water_tube.gd, 46f2228f): as expected
 
-Run after line 1 had ended. The test started on the old file without errors. water_tube.gd is back to HEAD. Stuck balls, old file / HEAD: ring_tube_3 75 / 95 (more stuck on HEAD), ring_tube_1 117 / 95.
+The test started on the old file without errors.
 
-### ring_tube_3 on the old file: exit 1
+### ring_tube_3, old file: exit 1
 ```
-         [2] _run (res://tests/tube_skirt_test.gd:55)
 [ring_tube_3: nothing solid in the bore] [] -> PASS
 UNDER ring_tube_3: 510 balls, 258 with no room, 75 still under
-HELD ring_tube_3 s -9 side -1 at 0 m/s, hands, ends (-30.9, -99.0, 306.1)
-HELD ring_tube_3 s -9 side -1 at 0 m/s, keys, ends (-28.5, -99.0, 303.7)
-HELD ring_tube_3 s -9 side +1 at 0 m/s, hands, ends (-42.8, -99.0, 317.6)
-HELD ring_tube_3 s -9 side +1 at 0 m/s, keys, ends (-45.2, -99.0, 319.9)
-HELD ring_tube_3 s -7 side -1 at 0 m/s, hands, ends (-31.7, -99.0, 304.2)
-HELD ring_tube_3 s -7 side -1 at 0 m/s, keys, ends (-28.7, -99.0, 303.6)
-HELD ring_tube_3 s -7 side +1 at 0 m/s, hands, ends (-44.7, -99.0, 316.7)
-HELD ring_tube_3 s -7 side +1 at 0 m/s, keys, ends (-45.1, -99.0, 320.0)
-HELD ring_tube_3 s -3 side -1 at 0 m/s, hands, ends (-37.9, -99.0, 304.6)
-HELD ring_tube_3 s -3 side -1 at 5 m/s, hands, ends (-43.7, -99.0, 300.1)
-HELD ring_tube_3 s -3 side +1 at 0 m/s, hands, ends (-44.0, -99.0, 310.5)
-HELD ring_tube_3 s -1 side -1 at 0 m/s, hands, ends (-40.0, -99.0, 303.9)
 [ring_tube_3: balls were tried] 510 -> PASS
 [ring_tube_3: no ball stays under the tube] 75 of 510, ["s -9 side -1 at 0 m/s, hands, ends (-30.9, -99.0, 306.1)", "s -9 side -1 at 0 m/s, keys, ends (-28.5, -99.0, 303.7)", "s -9 side +1 at 0 m/s, hands, ends (-42.8, -99.0, 317.6)", "s -9 side +1 at 0 m/s, keys, ends (-45.2, -99.0, 319.9)"] -> FAIL
 PLACE (-45.0, 318.0): no room for a ball there
@@ -115,31 +84,18 @@ PLACE (-37.0, 328.0): no room for a ball there
 tube_skirt_test: FAIL (1 of 3 checks)
 ```
 
-### ring_tube_1 on the old file: exit 1
+### ring_tube_1, old file: exit 1
 ```
-         [2] _run (res://tests/tube_skirt_test.gd:55)
 [ring_tube_1: nothing solid in the bore] [] -> PASS
 UNDER ring_tube_1: 712 balls, 0 with no room, 117 still under
-HELD ring_tube_1 s -3 side -1 at 0 m/s, hands, ends (-57.0, -99.0, 353.6)
-HELD ring_tube_1 s -3 side -1 at 5 m/s, hands, ends (-61.4, -99.0, 356.5)
-HELD ring_tube_1 s -3 side +1 at 0 m/s, hands, ends (-53.1, -99.0, 366.8)
-HELD ring_tube_1 s -3 side +1 at 5 m/s, hands, ends (-60.0, -99.0, 365.2)
-HELD ring_tube_1 s -1 side -1 at 0 m/s, hands, ends (-57.2, -99.0, 354.0)
-HELD ring_tube_1 s -1 side -1 at 5 m/s, hands, ends (-63.6, -99.0, 358.2)
-HELD ring_tube_1 s -1 side +1 at 0 m/s, hands, ends (-55.1, -99.0, 365.8)
-HELD ring_tube_1 s -1 side +1 at 5 m/s, hands, ends (-62.7, -99.0, 364.0)
-HELD ring_tube_1 s 1 side -1 at 0 m/s, hands, ends (-58.9, -99.0, 355.6)
-HELD ring_tube_1 s 1 side -1 at 5 m/s, hands, ends (-67.8, -99.0, 359.1)
-HELD ring_tube_1 s 1 side +1 at 0 m/s, hands, ends (-57.3, -99.0, 364.9)
-HELD ring_tube_1 s 1 side +1 at 5 m/s, hands, ends (-66.8, -99.0, 365.1)
 [ring_tube_1: balls were tried] 712 -> PASS
 [ring_tube_1: no ball stays under the tube] 117 of 712, ["s -3 side -1 at 0 m/s, hands, ends (-57.0, -99.0, 353.6)", "s -3 side -1 at 5 m/s, hands, ends (-61.4, -99.0, 356.5)", "s -3 side +1 at 0 m/s, hands, ends (-53.1, -99.0, 366.8)", "s -3 side +1 at 5 m/s, hands, ends (-60.0, -99.0, 365.2)"] -> FAIL
 tube_skirt_test: FAIL (1 of 3 checks)
 ```
 
-## Line 3 (must be green): NOT AS EXPECTED, caisson_ride red (2 of 176 checks); the other four green
+## Line 3: not as expected
 
-Four ran side by side, caisson_ride alone afterwards. park_sinkhole_hole_walls names no fps and got none. caisson_ride is not listed in KNOWN-FAILING.tsv; it was not run without this commit. Its two FAIL lines give what the test printed (no speed or mode).
+Four side by side, caisson_ride alone after. park_sinkhole_hole_walls names no fps and got none. The caisson FAIL lines give no speed or mode.
 
 ### caisson_ride: exit 1
 ```
@@ -416,4 +372,532 @@ tube_find_test: PASS (12 checks)
 park_sinkhole_hole_walls_test: PASS (16 checks)
 ```
 
-Line 4: running. Full HELD lists: still to come.
+## Line 4 (90 fps; the project runs physics at 90 steps in both lines): not as expected
+
+### ring_tube_3: exit 1
+```
+[ring_tube_3: nothing solid in the bore] [] -> PASS
+UNDER ring_tube_3: 510 balls, 258 with no room, 95 still under
+[ring_tube_3: balls were tried] 510 -> PASS
+[ring_tube_3: no ball stays under the tube] 95 of 510, ["s -9 side -1 at 0 m/s, hands, ends (-30.7, -99.0, 306.0)", "s -9 side -1 at 0 m/s, keys, ends (-28.9, -99.0, 303.5)", "s -9 side +1 at 0 m/s, hands, ends (-42.9, -99.0, 317.8)", "s -9 side +1 at 0 m/s, keys, ends (-45.4, -99.0, 319.6)"] -> FAIL
+PLACE (-45.0, 318.0): no room for a ball there
+PLACE (-43.0, 318.0): no room for a ball there
+PLACE (-43.0, 320.0): 8 of 8 pushed balls got away, set 2.2 m over the ground
+[the place (-43.0, 320.0) lets a ball out] 8 of 8 -> PASS
+PLACE (-41.0, 320.0): no room for a ball there
+PLACE (-46.0, 304.0): no room for a ball there
+PLACE (-37.0, 328.0): no room for a ball there
+tube_skirt_test: FAIL (1 of 4 checks)
+```
+
+### ring_tube_1: exit 1
+```
+[ring_tube_1: nothing solid in the bore] [] -> PASS
+UNDER ring_tube_1: 712 balls, 0 with no room, 95 still under
+[ring_tube_1: balls were tried] 712 -> PASS
+[ring_tube_1: no ball stays under the tube] 95 of 712, ["s -3 side -1 at 0 m/s, hands, ends (-57.0, -99.0, 353.6)", "s -3 side -1 at 0 m/s, keys, ends (-79.0, -98.0, 363.7)", "s -3 side +1 at 0 m/s, hands, ends (-53.1, -99.0, 366.8)", "s -1 side -1 at 0 m/s, hands, ends (-57.2, -99.0, 354.0)"] -> FAIL
+tube_skirt_test: FAIL (1 of 3 checks)
+```
+
+### ring_tube_2: exit 1
+```
+[ring_tube_2: nothing solid in the bore] [] -> PASS
+UNDER ring_tube_2: 600 balls, 0 with no room, 88 still under
+[ring_tube_2: balls were tried] 600 -> PASS
+[ring_tube_2: no ball stays under the tube] 88 of 600, ["s -6 side -1 at 0 m/s, hands, ends (48.9, -99.1, 324.0)", "s -6 side -1 at 0 m/s, keys, ends (50.1, -98.7, 325.7)", "s -6 side +1 at 0 m/s, hands, ends (40.1, -99.0, 311.6)", "s -6 side +1 at 0 m/s, keys, ends (40.6, -98.8, 308.8)"] -> FAIL
+tube_skirt_test: FAIL (1 of 3 checks)
+```
+
+## Every stuck ball: lines 1 and 4 (the 60 and 90 fps lists are identical)
+
+### ring_tube_3: 95 stayed
+```
+s -9 side -1 at 0 m/s, hands, ends (-30.7, -99.0, 306.0)
+s -9 side -1 at 0 m/s, keys, ends (-28.9, -99.0, 303.5)
+s -9 side +1 at 0 m/s, hands, ends (-42.9, -99.0, 317.8)
+s -9 side +1 at 0 m/s, keys, ends (-45.4, -99.0, 319.6)
+s -7 side -1 at 0 m/s, hands, ends (-31.7, -99.0, 304.2)
+s -7 side -1 at 0 m/s, keys, ends (-28.6, -99.0, 303.6)
+s -7 side +1 at 0 m/s, hands, ends (-44.7, -99.0, 316.7)
+s -7 side +1 at 0 m/s, keys, ends (-45.4, -99.0, 319.6)
+s -3 side -1 at 0 m/s, hands, ends (-37.9, -99.0, 304.6)
+s -3 side -1 at 0 m/s, keys, ends (-51.1, -98.8, 292.5)
+s -3 side +1 at 0 m/s, hands, ends (-44.0, -99.0, 310.5)
+s -1 side -1 at 0 m/s, hands, ends (-40.0, -99.0, 303.9)
+s -1 side -1 at 0 m/s, keys, ends (-51.3, -98.8, 292.3)
+s -1 side +1 at 0 m/s, hands, ends (-44.7, -99.0, 308.4)
+s 1 side -1 at 0 m/s, hands, ends (-42.0, -99.0, 302.9)
+s 1 side +1 at 0 m/s, hands, ends (-45.6, -99.0, 306.4)
+s 3 side -1 at 0 m/s, hands, ends (-43.7, -99.0, 301.9)
+s 3 side -1 at 0 m/s, keys, ends (-52.9, -98.6, 289.7)
+s 3 side +1 at 0 m/s, hands, ends (-46.6, -99.0, 304.6)
+s 5 side -1 at 0 m/s, hands, ends (-45.3, -99.0, 300.6)
+s 5 side -1 at 0 m/s, keys, ends (-55.3, -98.4, 289.6)
+s 5 side +1 at 0 m/s, hands, ends (-47.8, -99.0, 303.0)
+s 7 side +1 at 0 m/s, hands, ends (-49.2, -99.0, 301.6)
+s 9 side -1 at 0 m/s, keys, ends (-51.6, -98.4, 292.4)
+s 9 side +1 at 0 m/s, hands, ends (-50.6, -99.0, 300.1)
+s 11 side -1 at 0 m/s, hands, ends (-52.6, -99.0, 301.2)
+s 11 side -1 at 0 m/s, keys, ends (-58.7, -98.8, 294.7)
+s 11 side +1 at 0 m/s, hands, ends (-52.1, -99.0, 301.1)
+s 13 side -1 at 0 m/s, hands, ends (-57.9, -98.8, 293.5)
+s 13 side -1 at 0 m/s, keys, ends (-58.4, -98.8, 293.0)
+s 15 side -1 at 0 m/s, hands, ends (-57.4, -98.9, 294.7)
+s 15 side -1 at 0 m/s, keys, ends (-51.9, -98.1, 292.5)
+s 17 side -1 at 0 m/s, hands, ends (-58.6, -98.8, 294.0)
+s 17 side -1 at 0 m/s, keys, ends (-57.4, -98.8, 293.1)
+s 17 side +1 at 0 m/s, hands, ends (-58.6, -98.8, 294.0)
+s 19 side -1 at 0 m/s, hands, ends (-57.6, -98.9, 294.8)
+s 19 side -1 at 0 m/s, keys, ends (-55.7, -98.6, 291.8)
+s 19 side +1 at 0 m/s, hands, ends (-57.6, -98.9, 294.8)
+s 37 side -1 at 0 m/s, hands, ends (-70.3, -98.3, 275.4)
+s 37 side -1 at 0 m/s, keys, ends (-68.6, -98.0, 280.3)
+s 37 side +1 at 0 m/s, hands, ends (-69.3, -98.5, 282.7)
+s 39 side -1 at 0 m/s, hands, ends (-71.0, -98.3, 275.4)
+s 39 side -1 at 0 m/s, keys, ends (-69.2, -98.1, 274.8)
+s 39 side +1 at 0 m/s, hands, ends (-71.8, -98.5, 280.9)
+s 41 side -1 at 0 m/s, hands, ends (-73.5, -98.3, 275.6)
+s 43 side -1 at 0 m/s, hands, ends (-74.8, -98.4, 276.2)
+s 43 side -1 at 0 m/s, keys, ends (-71.0, -97.9, 272.5)
+s 43 side +1 at 0 m/s, hands, ends (-74.8, -98.4, 276.2)
+s 57 side -1 at 0 m/s, keys, ends (-92.5, -97.9, 258.3)
+s 57 side +1 at 0 m/s, keys, ends (-107.7, -97.5, 242.9)
+s 59 side -1 at 0 m/s, hands, ends (-84.1, -98.1, 266.3)
+s 59 side -1 at 0 m/s, keys, ends (-93.3, -97.8, 257.4)
+s 59 side +1 at 0 m/s, hands, ends (-84.1, -98.1, 266.3)
+s 59 side +1 at 0 m/s, keys, ends (-103.6, -97.6, 247.3)
+s 61 side -1 at 0 m/s, keys, ends (-108.7, -96.8, 231.8)
+s 61 side +1 at 0 m/s, hands, ends (-86.0, -98.1, 265.4)
+s 63 side -1 at 0 m/s, keys, ends (-109.2, -96.8, 231.8)
+s 63 side +1 at 0 m/s, hands, ends (-87.7, -98.0, 263.4)
+s 63 side +1 at 0 m/s, keys, ends (-114.9, -97.2, 233.6)
+s 65 side -1 at 0 m/s, hands, ends (-86.8, -97.8, 255.2)
+s 65 side +1 at 0 m/s, hands, ends (-89.4, -98.0, 261.7)
+s 65 side +1 at 0 m/s, keys, ends (-114.3, -96.9, 236.3)
+s 67 side -1 at 0 m/s, hands, ends (-87.1, -97.8, 255.0)
+s 67 side +1 at 0 m/s, hands, ends (-91.1, -97.9, 260.3)
+s 67 side +1 at 0 m/s, keys, ends (-114.4, -96.9, 237.2)
+s 69 side -1 at 0 m/s, hands, ends (-88.8, -97.7, 253.6)
+s 69 side +1 at 0 m/s, hands, ends (-92.7, -97.9, 258.9)
+s 71 side -1 at 0 m/s, hands, ends (-90.3, -97.7, 252.3)
+s 71 side -1 at 0 m/s, keys, ends (-107.9, -97.1, 233.7)
+s 71 side +1 at 0 m/s, hands, ends (-94.2, -97.8, 257.4)
+s 71 side +1 at 0 m/s, keys, ends (-112.2, -97.2, 238.2)
+s 73 side -1 at 0 m/s, hands, ends (-91.4, -97.7, 251.1)
+s 73 side -1 at 0 m/s, keys, ends (-107.1, -97.2, 234.4)
+s 73 side +1 at 0 m/s, hands, ends (-95.6, -97.8, 256.0)
+s 73 side +1 at 0 m/s, keys, ends (-111.8, -97.3, 238.5)
+s 75 side -1 at 0 m/s, hands, ends (-92.8, -97.6, 249.6)
+s 75 side +1 at 0 m/s, hands, ends (-97.0, -97.8, 254.5)
+s 75 side +1 at 0 m/s, keys, ends (-112.5, -97.2, 238.1)
+s 77 side -1 at 0 m/s, hands, ends (-94.2, -97.6, 248.1)
+s 77 side -1 at 0 m/s, keys, ends (-114.1, -97.2, 232.4)
+s 77 side +1 at 0 m/s, hands, ends (-98.4, -97.7, 253.0)
+s 77 side +1 at 0 m/s, keys, ends (-113.4, -97.2, 231.9)
+s 79 side +1 at 0 m/s, hands, ends (-99.9, -97.7, 251.3)
+s 79 side +1 at 0 m/s, keys, ends (-115.1, -97.2, 233.4)
+s 95 side -1 at 0 m/s, hands, ends (-106.2, -97.2, 235.4)
+s 95 side -1 at 0 m/s, keys, ends (-112.1, -97.1, 230.9)
+s 95 side +1 at 0 m/s, hands, ends (-111.2, -97.4, 239.7)
+s 95 side +1 at 0 m/s, keys, ends (-111.1, -96.8, 231.2)
+s 97 side -1 at 0 m/s, hands, ends (-107.9, -97.2, 234.0)
+s 97 side -1 at 0 m/s, keys, ends (-114.6, -96.4, 235.7)
+s 97 side +1 at 0 m/s, hands, ends (-112.4, -97.3, 239.1)
+s 97 side +1 at 0 m/s, keys, ends (-111.2, -96.8, 231.2)
+s 99 side -1 at 0 m/s, hands, ends (-109.3, -97.2, 233.0)
+s 99 side -1 at 0 m/s, keys, ends (-114.1, -97.2, 232.4)
+s 99 side +1 at 0 m/s, keys, ends (-113.5, -97.2, 231.9)
+```
+
+### ring_tube_1: 95 stayed
+```
+s -3 side -1 at 0 m/s, hands, ends (-57.0, -99.0, 353.6)
+s -3 side -1 at 0 m/s, keys, ends (-79.0, -98.0, 363.7)
+s -3 side +1 at 0 m/s, hands, ends (-53.1, -99.0, 366.8)
+s -1 side -1 at 0 m/s, hands, ends (-57.2, -99.0, 354.0)
+s -1 side +1 at 0 m/s, hands, ends (-55.1, -99.0, 365.8)
+s 1 side -1 at 0 m/s, hands, ends (-58.9, -99.0, 355.6)
+s 1 side -1 at 0 m/s, keys, ends (-78.9, -98.6, 360.7)
+s 1 side +1 at 0 m/s, hands, ends (-57.3, -99.0, 364.9)
+s 3 side -1 at 0 m/s, hands, ends (-60.7, -99.0, 356.9)
+s 3 side -1 at 0 m/s, keys, ends (-79.1, -98.6, 364.4)
+s 3 side +1 at 0 m/s, hands, ends (-59.4, -99.0, 364.3)
+s 3 side +1 at 0 m/s, keys, ends (-78.1, -99.0, 367.6)
+s 5 side -1 at 0 m/s, hands, ends (-62.6, -99.0, 357.7)
+s 5 side +1 at 0 m/s, hands, ends (-61.5, -99.0, 364.1)
+s 7 side -1 at 0 m/s, hands, ends (-64.5, -99.0, 358.3)
+s 7 side -1 at 0 m/s, keys, ends (-78.1, -99.0, 367.6)
+s 7 side +1 at 0 m/s, hands, ends (-63.5, -99.0, 364.2)
+s 9 side -1 at 0 m/s, hands, ends (-66.5, -99.0, 358.7)
+s 9 side -1 at 0 m/s, keys, ends (-78.0, -99.0, 367.7)
+s 9 side +1 at 0 m/s, hands, ends (-65.4, -99.0, 364.8)
+s 11 side -1 at 0 m/s, hands, ends (-68.4, -99.0, 359.3)
+s 11 side -1 at 0 m/s, keys, ends (-78.1, -99.0, 367.4)
+s 11 side +1 at 0 m/s, hands, ends (-67.3, -99.0, 365.4)
+s 13 side -1 at 0 m/s, hands, ends (-70.3, -99.0, 360.1)
+s 13 side +1 at 0 m/s, hands, ends (-69.3, -99.0, 366.0)
+s 15 side -1 at 0 m/s, hands, ends (-72.2, -99.0, 361.0)
+s 15 side -1 at 0 m/s, keys, ends (-78.0, -98.9, 361.2)
+s 17 side -1 at 0 m/s, hands, ends (-74.0, -99.0, 362.0)
+s 19 side -1 at 0 m/s, hands, ends (-75.8, -99.0, 363.4)
+s 19 side -1 at 0 m/s, keys, ends (-75.6, -98.1, 361.9)
+s 19 side +1 at 0 m/s, hands, ends (-75.8, -99.0, 363.4)
+s 21 side -1 at 0 m/s, hands, ends (-77.8, -99.0, 363.7)
+s 21 side -1 at 0 m/s, keys, ends (-77.2, -98.9, 361.3)
+s 21 side +1 at 0 m/s, hands, ends (-77.8, -99.0, 363.7)
+s 23 side -1 at 0 m/s, hands, ends (-79.8, -99.0, 364.1)
+s 23 side +1 at 0 m/s, hands, ends (-79.8, -99.0, 364.1)
+s 33 side +1 at 0 m/s, hands, ends (-89.5, -99.0, 366.3)
+s 35 side -1 at 0 m/s, hands, ends (-91.6, -99.0, 366.1)
+s 35 side -1 at 0 m/s, keys, ends (-92.2, -98.9, 368.2)
+s 35 side +1 at 0 m/s, hands, ends (-91.6, -99.0, 366.1)
+s 37 side +1 at 0 m/s, hands, ends (-93.3, -99.0, 368.2)
+s 39 side -1 at 0 m/s, hands, ends (-96.1, -99.0, 363.6)
+s 39 side +1 at 0 m/s, hands, ends (-95.0, -99.0, 370.0)
+s 41 side -1 at 0 m/s, hands, ends (-97.8, -99.0, 365.5)
+s 43 side -1 at 0 m/s, hands, ends (-99.5, -99.0, 367.5)
+s 43 side +1 at 0 m/s, hands, ends (-99.5, -99.0, 367.5)
+s 45 side -1 at 0 m/s, hands, ends (-101.4, -99.0, 367.9)
+s 45 side +1 at 0 m/s, hands, ends (-101.4, -99.0, 367.9)
+s 55 side -1 at 0 m/s, keys, ends (-122.9, -99.0, 374.5)
+s 55 side +1 at 0 m/s, hands, ends (-111.2, -99.0, 370.4)
+s 55 side +1 at 0 m/s, keys, ends (-122.9, -99.0, 374.4)
+s 57 side -1 at 0 m/s, hands, ends (-113.3, -99.0, 370.0)
+s 57 side -1 at 0 m/s, keys, ends (-114.1, -99.0, 370.3)
+s 57 side +1 at 0 m/s, hands, ends (-113.3, -99.0, 370.0)
+s 57 side +1 at 0 m/s, keys, ends (-122.9, -99.0, 374.4)
+s 59 side -1 at 0 m/s, hands, ends (-115.2, -99.0, 370.3)
+s 59 side -1 at 0 m/s, keys, ends (-121.7, -99.0, 373.9)
+s 59 side +1 at 0 m/s, hands, ends (-115.2, -99.0, 370.3)
+s 59 side +1 at 0 m/s, keys, ends (-122.9, -99.0, 374.4)
+s 61 side -1 at 0 m/s, keys, ends (-122.2, -99.0, 367.6)
+s 61 side +1 at 0 m/s, hands, ends (-117.0, -99.0, 371.6)
+s 61 side +1 at 0 m/s, keys, ends (-122.9, -99.0, 374.4)
+s 63 side -1 at 0 m/s, keys, ends (-122.2, -99.0, 367.6)
+s 63 side +1 at 0 m/s, hands, ends (-118.9, -99.0, 372.7)
+s 63 side +1 at 0 m/s, keys, ends (-122.9, -99.0, 374.4)
+s 65 side -1 at 0 m/s, hands, ends (-121.8, -99.0, 367.7)
+s 65 side -1 at 0 m/s, keys, ends (-122.2, -99.0, 367.6)
+s 65 side +1 at 0 m/s, hands, ends (-120.7, -99.0, 373.6)
+s 65 side +1 at 0 m/s, keys, ends (-122.9, -99.0, 374.4)
+s 67 side +1 at 0 m/s, hands, ends (-122.6, -99.0, 374.4)
+s 67 side +1 at 0 m/s, keys, ends (-122.9, -99.0, 374.4)
+s 69 side -1 at 0 m/s, hands, ends (-125.6, -99.0, 368.9)
+s 69 side -1 at 0 m/s, keys, ends (-138.8, -99.0, 374.5)
+s 69 side +1 at 0 m/s, hands, ends (-124.5, -99.0, 375.0)
+s 69 side +1 at 0 m/s, keys, ends (-139.5, -98.8, 372.5)
+s 71 side -1 at 0 m/s, hands, ends (-127.6, -99.0, 369.4)
+s 71 side -1 at 0 m/s, keys, ends (-137.8, -98.7, 372.0)
+s 71 side +1 at 0 m/s, hands, ends (-126.5, -99.0, 375.4)
+s 71 side +1 at 0 m/s, keys, ends (-138.9, -98.6, 372.7)
+s 73 side -1 at 0 m/s, hands, ends (-129.5, -99.0, 369.8)
+s 73 side -1 at 0 m/s, keys, ends (-137.5, -99.0, 376.5)
+s 73 side +1 at 0 m/s, hands, ends (-128.5, -99.0, 375.7)
+s 73 side +1 at 0 m/s, keys, ends (-138.7, -99.0, 375.5)
+s 75 side -1 at 0 m/s, hands, ends (-131.5, -99.0, 370.1)
+s 75 side -1 at 0 m/s, keys, ends (-136.4, -98.5, 377.5)
+s 75 side +1 at 0 m/s, hands, ends (-130.5, -99.0, 376.0)
+s 75 side +1 at 0 m/s, keys, ends (-138.8, -99.0, 374.4)
+s 77 side -1 at 0 m/s, hands, ends (-133.5, -99.0, 370.5)
+s 77 side -1 at 0 m/s, keys, ends (-139.0, -99.0, 373.7)
+s 77 side +1 at 0 m/s, hands, ends (-132.4, -99.0, 376.4)
+s 77 side +1 at 0 m/s, keys, ends (-137.8, -98.3, 371.5)
+s 79 side -1 at 0 m/s, hands, ends (-135.3, -99.0, 371.1)
+s 79 side -1 at 0 m/s, keys, ends (-138.9, -99.0, 373.9)
+s 79 side +1 at 0 m/s, hands, ends (-134.4, -99.0, 376.5)
+s 79 side +1 at 0 m/s, keys, ends (-137.8, -98.6, 376.6)
+```
+
+### ring_tube_2: 88 stayed
+```
+s -6 side -1 at 0 m/s, hands, ends (48.9, -99.1, 324.0)
+s -6 side -1 at 0 m/s, keys, ends (50.1, -98.7, 325.7)
+s -6 side +1 at 0 m/s, hands, ends (40.1, -99.0, 311.6)
+s -6 side +1 at 0 m/s, keys, ends (40.6, -98.8, 308.8)
+s -4 side -1 at 0 m/s, hands, ends (49.6, -99.0, 321.7)
+s -4 side -1 at 0 m/s, keys, ends (51.6, -98.7, 324.3)
+s -4 side +1 at 0 m/s, hands, ends (42.6, -99.0, 311.6)
+s -4 side +1 at 0 m/s, keys, ends (40.6, -98.8, 308.8)
+s -2 side -1 at 0 m/s, hands, ends (50.7, -99.0, 319.4)
+s -2 side -1 at 0 m/s, keys, ends (50.1, -98.7, 325.6)
+s -2 side +1 at 0 m/s, hands, ends (44.8, -99.0, 311.3)
+s -2 side +1 at 0 m/s, keys, ends (40.6, -98.8, 308.8)
+s 0 side -1 at 0 m/s, hands, ends (51.7, -99.0, 317.4)
+s 0 side -1 at 0 m/s, keys, ends (51.5, -98.7, 324.3)
+s 0 side +1 at 0 m/s, hands, ends (47.0, -99.0, 310.9)
+s 0 side +1 at 0 m/s, keys, ends (39.3, -98.7, 309.1)
+s 2 side -1 at 0 m/s, hands, ends (52.9, -99.0, 315.6)
+s 2 side -1 at 0 m/s, keys, ends (52.1, -98.6, 322.7)
+s 2 side +1 at 0 m/s, hands, ends (49.2, -99.0, 310.5)
+s 2 side +1 at 0 m/s, keys, ends (38.7, -98.9, 309.9)
+s 4 side -1 at 0 m/s, hands, ends (54.6, -99.0, 314.6)
+s 4 side -1 at 0 m/s, keys, ends (51.6, -98.8, 324.4)
+s 4 side +1 at 0 m/s, hands, ends (50.5, -99.0, 309.0)
+s 4 side +1 at 0 m/s, keys, ends (40.6, -98.8, 308.8)
+s 8 side -1 at 0 m/s, hands, ends (57.0, -99.0, 311.1)
+s 8 side +1 at 0 m/s, hands, ends (54.5, -99.0, 307.6)
+s 10 side -1 at 0 m/s, hands, ends (58.5, -99.0, 309.7)
+s 10 side +1 at 0 m/s, hands, ends (56.0, -99.0, 306.2)
+s 12 side -1 at 0 m/s, hands, ends (59.9, -99.0, 308.3)
+s 12 side -1 at 0 m/s, keys, ends (66.1, -97.8, 304.9)
+s 12 side +1 at 0 m/s, hands, ends (57.4, -99.0, 304.9)
+s 14 side -1 at 0 m/s, hands, ends (61.3, -99.0, 306.7)
+s 14 side +1 at 0 m/s, hands, ends (58.8, -99.0, 303.3)
+s 16 side -1 at 0 m/s, hands, ends (62.3, -99.0, 304.7)
+s 16 side +1 at 0 m/s, hands, ends (62.3, -99.0, 304.7)
+s 18 side -1 at 0 m/s, hands, ends (63.9, -99.0, 303.6)
+s 18 side -1 at 0 m/s, keys, ends (65.8, -97.2, 304.4)
+s 18 side +1 at 0 m/s, hands, ends (63.9, -99.0, 303.6)
+s 20 side -1 at 0 m/s, hands, ends (65.5, -99.0, 302.4)
+s 20 side +1 at 0 m/s, hands, ends (65.5, -99.0, 302.4)
+s 36 side -1 at 0 m/s, hands, ends (78.6, -98.8, 294.1)
+s 36 side +1 at 0 m/s, hands, ends (78.6, -98.8, 294.1)
+s 38 side +1 at 0 m/s, hands, ends (78.8, -98.8, 293.0)
+s 40 side +1 at 0 m/s, hands, ends (79.1, -98.7, 290.2)
+s 42 side -1 at 0 m/s, hands, ends (83.3, -98.8, 292.8)
+s 42 side +1 at 0 m/s, hands, ends (83.3, -98.8, 292.8)
+s 58 side -1 at 0 m/s, hands, ends (96.3, -98.5, 283.4)
+s 58 side -1 at 0 m/s, keys, ends (107.6, -98.1, 267.8)
+s 58 side +1 at 0 m/s, hands, ends (96.3, -98.5, 283.4)
+s 58 side +1 at 0 m/s, keys, ends (104.3, -98.2, 270.8)
+s 60 side -1 at 0 m/s, hands, ends (97.6, -98.5, 280.3)
+s 60 side +1 at 0 m/s, hands, ends (97.6, -98.5, 280.3)
+s 60 side +1 at 0 m/s, keys, ends (111.0, -97.9, 265.0)
+s 62 side -1 at 0 m/s, keys, ends (113.9, -97.7, 263.6)
+s 62 side +1 at 0 m/s, hands, ends (98.7, -98.4, 277.4)
+s 62 side +1 at 0 m/s, keys, ends (110.5, -98.0, 265.9)
+s 64 side -1 at 0 m/s, keys, ends (114.9, -97.7, 264.0)
+s 64 side +1 at 0 m/s, hands, ends (99.9, -98.3, 275.6)
+s 64 side +1 at 0 m/s, keys, ends (114.1, -97.7, 264.3)
+s 66 side -1 at 0 m/s, keys, ends (113.5, -97.3, 264.0)
+s 66 side +1 at 0 m/s, hands, ends (101.2, -98.3, 273.9)
+s 66 side +1 at 0 m/s, keys, ends (116.8, -97.9, 269.3)
+s 68 side -1 at 0 m/s, keys, ends (114.5, -97.8, 263.6)
+s 68 side +1 at 0 m/s, hands, ends (102.6, -98.2, 272.4)
+s 68 side +1 at 0 m/s, keys, ends (117.5, -97.8, 267.6)
+s 70 side -1 at 0 m/s, hands, ends (107.5, -98.4, 276.7)
+s 70 side -1 at 0 m/s, keys, ends (114.6, -98.0, 263.8)
+s 70 side +1 at 0 m/s, hands, ends (104.1, -98.2, 271.0)
+s 70 side +1 at 0 m/s, keys, ends (113.2, -97.7, 264.2)
+s 72 side -1 at 0 m/s, hands, ends (109.1, -98.3, 275.3)
+s 72 side -1 at 0 m/s, keys, ends (116.1, -98.0, 264.9)
+s 72 side +1 at 0 m/s, hands, ends (105.8, -98.2, 269.7)
+s 72 side +1 at 0 m/s, keys, ends (117.8, -98.0, 267.2)
+s 74 side -1 at 0 m/s, hands, ends (110.7, -98.3, 274.1)
+s 74 side -1 at 0 m/s, keys, ends (115.5, -97.8, 263.7)
+s 74 side +1 at 0 m/s, hands, ends (107.5, -98.1, 268.4)
+s 74 side +1 at 0 m/s, keys, ends (117.3, -97.9, 268.0)
+s 76 side -1 at 0 m/s, hands, ends (112.3, -98.3, 272.9)
+s 76 side -1 at 0 m/s, keys, ends (115.8, -98.0, 264.5)
+s 76 side +1 at 0 m/s, hands, ends (108.8, -98.1, 267.4)
+s 76 side +1 at 0 m/s, keys, ends (117.1, -97.4, 268.6)
+s 78 side -1 at 0 m/s, hands, ends (113.9, -98.2, 272.1)
+s 78 side -1 at 0 m/s, keys, ends (114.9, -97.8, 263.9)
+s 78 side +1 at 0 m/s, hands, ends (110.8, -98.1, 266.2)
+s 78 side +1 at 0 m/s, keys, ends (117.4, -97.8, 268.1)
+s 80 side -1 at 0 m/s, keys, ends (115.6, -98.0, 263.6)
+s 80 side +1 at 0 m/s, hands, ends (112.5, -98.1, 265.3)
+s 80 side +1 at 0 m/s, keys, ends (116.2, -97.6, 270.0)
+```
+
+## Every stuck ball: line 2 (old file)
+
+### ring_tube_3, old file: 75 stayed
+```
+s -9 side -1 at 0 m/s, hands, ends (-30.9, -99.0, 306.1)
+s -9 side -1 at 0 m/s, keys, ends (-28.5, -99.0, 303.7)
+s -9 side +1 at 0 m/s, hands, ends (-42.8, -99.0, 317.6)
+s -9 side +1 at 0 m/s, keys, ends (-45.2, -99.0, 319.9)
+s -7 side -1 at 0 m/s, hands, ends (-31.7, -99.0, 304.2)
+s -7 side -1 at 0 m/s, keys, ends (-28.7, -99.0, 303.6)
+s -7 side +1 at 0 m/s, hands, ends (-44.7, -99.0, 316.7)
+s -7 side +1 at 0 m/s, keys, ends (-45.1, -99.0, 320.0)
+s -3 side -1 at 0 m/s, hands, ends (-37.9, -99.0, 304.6)
+s -3 side -1 at 5 m/s, hands, ends (-43.7, -99.0, 300.1)
+s -3 side +1 at 0 m/s, hands, ends (-44.0, -99.0, 310.5)
+s -1 side -1 at 0 m/s, hands, ends (-40.0, -99.0, 303.9)
+s -1 side -1 at 5 m/s, hands, ends (-52.9, -99.1, 300.0)
+s -1 side +1 at 0 m/s, hands, ends (-44.7, -99.0, 308.4)
+s -1 side +1 at 5 m/s, hands, ends (-47.3, -99.0, 303.1)
+s 1 side -1 at 0 m/s, hands, ends (-42.0, -99.0, 302.9)
+s 1 side +1 at 0 m/s, hands, ends (-45.6, -99.0, 306.4)
+s 1 side +1 at 5 m/s, hands, ends (-51.8, -99.0, 299.0)
+s 3 side -1 at 0 m/s, hands, ends (-43.7, -99.0, 301.9)
+s 3 side -1 at 5 m/s, keys, ends (-87.4, -96.5, 262.9)
+s 3 side +1 at 0 m/s, hands, ends (-46.6, -99.0, 304.6)
+s 3 side +1 at 5 m/s, hands, ends (-54.9, -98.9, 297.5)
+s 5 side -1 at 0 m/s, hands, ends (-45.3, -99.0, 300.6)
+s 5 side +1 at 0 m/s, hands, ends (-47.8, -99.0, 303.0)
+s 5 side +1 at 5 m/s, hands, ends (-57.1, -98.9, 295.8)
+s 7 side +1 at 0 m/s, hands, ends (-49.2, -99.0, 301.6)
+s 7 side +1 at 5 m/s, hands, ends (-52.6, -99.0, 299.8)
+s 9 side +1 at 0 m/s, hands, ends (-50.6, -99.0, 300.1)
+s 11 side +1 at 0 m/s, hands, ends (-52.1, -99.0, 301.1)
+s 13 side -1 at 0 m/s, hands, ends (-57.9, -98.8, 293.5)
+s 15 side -1 at 0 m/s, hands, ends (-57.4, -98.9, 294.7)
+s 17 side -1 at 0 m/s, hands, ends (-58.6, -98.8, 294.0)
+s 17 side +1 at 0 m/s, hands, ends (-58.6, -98.8, 294.0)
+s 17 side +1 at 5 m/s, hands, ends (-57.8, -98.9, 295.3)
+s 17 side +1 at 15 m/s, hands, ends (-69.1, -98.5, 281.0)
+s 19 side -1 at 0 m/s, hands, ends (-57.6, -98.9, 294.8)
+s 19 side +1 at 0 m/s, hands, ends (-57.6, -98.9, 294.8)
+s 19 side +1 at 0 m/s, keys, ends (-42.7, -97.3, 300.3)
+s 19 side +1 at 5 m/s, hands, ends (-52.5, -98.8, 292.8)
+along into the end at s 21, 3.5 m -1 at 5 m/s, keys, ends (-52.9, -96.8, 290.8)
+along into the end at s 21, 3.5 m -1 at 15 m/s, hands, ends (-38.3, -99.0, 302.3)
+s 35 side +1 at 5 m/s, hands, ends (-70.3, -98.5, 282.1)
+s 37 side -1 at 0 m/s, hands, ends (-70.3, -98.3, 275.4)
+s 37 side +1 at 0 m/s, hands, ends (-69.3, -98.5, 282.7)
+s 39 side -1 at 0 m/s, hands, ends (-71.0, -98.3, 275.4)
+s 39 side -1 at 0 m/s, keys, ends (-86.0, -98.0, 263.0)
+s 41 side -1 at 0 m/s, hands, ends (-73.5, -98.3, 275.6)
+s 43 side -1 at 0 m/s, hands, ends (-74.8, -98.4, 276.2)
+s 43 side +1 at 0 m/s, hands, ends (-74.8, -98.4, 276.2)
+along into the end at s 45, 1.0 m -1 at 5 m/s, hands, ends (-75.3, -98.3, 275.8)
+along into the end at s 45, 3.5 m -1 at 5 m/s, hands, ends (-70.3, -98.3, 275.4)
+s 59 side -1 at 0 m/s, hands, ends (-84.1, -98.1, 266.3)
+s 59 side +1 at 0 m/s, hands, ends (-84.1, -98.1, 266.3)
+s 61 side +1 at 0 m/s, hands, ends (-86.0, -98.1, 265.4)
+s 63 side +1 at 0 m/s, hands, ends (-87.9, -98.0, 264.5)
+s 65 side -1 at 0 m/s, hands, ends (-86.8, -97.8, 255.2)
+s 67 side -1 at 0 m/s, hands, ends (-87.1, -97.8, 255.0)
+s 69 side -1 at 0 m/s, hands, ends (-88.8, -97.7, 253.6)
+s 69 side -1 at 5 m/s, hands, ends (-99.2, -97.4, 242.2)
+s 71 side -1 at 0 m/s, hands, ends (-90.3, -97.7, 252.3)
+s 71 side -1 at 5 m/s, hands, ends (-103.1, -97.3, 238.1)
+s 73 side -1 at 0 m/s, hands, ends (-91.4, -97.7, 251.1)
+s 75 side -1 at 0 m/s, hands, ends (-92.8, -97.6, 249.6)
+s 77 side -1 at 0 m/s, hands, ends (-94.2, -97.6, 248.1)
+s 79 side -1 at 0 m/s, hands, ends (-95.6, -97.5, 246.6)
+s 81 side -1 at 0 m/s, hands, ends (-97.0, -97.5, 245.1)
+s 83 side -1 at 0 m/s, hands, ends (-98.4, -97.5, 243.6)
+s 85 side -1 at 0 m/s, hands, ends (-99.8, -97.4, 242.2)
+s 87 side -1 at 0 m/s, hands, ends (-101.2, -97.4, 240.7)
+s 89 side -1 at 0 m/s, hands, ends (-102.5, -97.3, 239.2)
+s 91 side -1 at 0 m/s, hands, ends (-103.7, -97.3, 238.0)
+s 93 side -1 at 0 m/s, hands, ends (-104.4, -97.3, 237.2)
+s 95 side -1 at 0 m/s, hands, ends (-106.1, -97.2, 235.5)
+s 97 side -1 at 0 m/s, hands, ends (-107.9, -97.2, 234.0)
+s 99 side -1 at 0 m/s, hands, ends (-109.3, -97.2, 233.0)
+```
+
+### ring_tube_1, old file: 117 stayed
+```
+s -3 side -1 at 0 m/s, hands, ends (-57.0, -99.0, 353.6)
+s -3 side -1 at 5 m/s, hands, ends (-61.4, -99.0, 356.5)
+s -3 side +1 at 0 m/s, hands, ends (-53.1, -99.0, 366.8)
+s -3 side +1 at 5 m/s, hands, ends (-60.0, -99.0, 365.2)
+s -1 side -1 at 0 m/s, hands, ends (-57.2, -99.0, 354.0)
+s -1 side -1 at 5 m/s, hands, ends (-63.6, -99.0, 358.2)
+s -1 side +1 at 0 m/s, hands, ends (-55.1, -99.0, 365.8)
+s -1 side +1 at 5 m/s, hands, ends (-62.7, -99.0, 364.0)
+s 1 side -1 at 0 m/s, hands, ends (-58.9, -99.0, 355.6)
+s 1 side -1 at 5 m/s, hands, ends (-67.8, -99.0, 359.1)
+s 1 side +1 at 0 m/s, hands, ends (-57.3, -99.0, 364.9)
+s 1 side +1 at 5 m/s, hands, ends (-66.8, -99.0, 365.1)
+s 3 side -1 at 0 m/s, hands, ends (-60.7, -99.0, 356.9)
+s 3 side -1 at 5 m/s, hands, ends (-71.4, -99.0, 359.8)
+s 3 side +1 at 0 m/s, hands, ends (-59.4, -99.0, 364.3)
+s 3 side +1 at 5 m/s, hands, ends (-69.2, -99.0, 366.0)
+s 5 side -1 at 0 m/s, hands, ends (-62.6, -99.0, 357.7)
+s 5 side +1 at 0 m/s, hands, ends (-61.5, -99.0, 364.1)
+s 7 side -1 at 0 m/s, hands, ends (-64.5, -99.0, 358.3)
+s 7 side -1 at 5 m/s, hands, ends (-75.9, -99.0, 360.7)
+s 7 side +1 at 0 m/s, hands, ends (-63.5, -99.0, 364.2)
+s 9 side -1 at 0 m/s, hands, ends (-66.5, -99.0, 358.7)
+s 9 side -1 at 5 m/s, hands, ends (-78.4, -99.0, 361.9)
+s 9 side +1 at 0 m/s, hands, ends (-65.4, -99.0, 364.8)
+s 11 side -1 at 0 m/s, hands, ends (-68.4, -99.0, 359.3)
+s 11 side +1 at 0 m/s, hands, ends (-67.3, -99.0, 365.4)
+s 13 side -1 at 0 m/s, hands, ends (-70.3, -99.0, 360.1)
+s 13 side +1 at 0 m/s, hands, ends (-69.3, -99.0, 366.0)
+s 15 side -1 at 0 m/s, hands, ends (-72.2, -99.0, 361.0)
+s 15 side -1 at 25 m/s, keys, ends (-119.9, -98.0, 374.5)
+s 17 side -1 at 0 m/s, hands, ends (-74.0, -99.0, 362.0)
+s 19 side -1 at 0 m/s, hands, ends (-75.8, -99.0, 363.4)
+s 19 side +1 at 0 m/s, hands, ends (-75.8, -99.0, 363.4)
+s 21 side -1 at 0 m/s, hands, ends (-77.8, -99.0, 363.7)
+s 21 side +1 at 0 m/s, hands, ends (-77.8, -99.0, 363.7)
+s 23 side -1 at 0 m/s, hands, ends (-79.8, -99.0, 364.1)
+s 23 side -1 at 15 m/s, keys, ends (-49.5, -97.3, 371.6)
+s 23 side +1 at 0 m/s, hands, ends (-79.8, -99.0, 364.1)
+along into the end at s 25, 1.0 m -1 at 5 m/s, hands, ends (-71.3, -99.0, 360.6)
+along into the end at s 25, 3.5 m -1 at 5 m/s, hands, ends (-68.1, -99.0, 358.4)
+along into the end at s 25, 1.0 m +1 at 5 m/s, hands, ends (-77.9, -99.0, 365.0)
+s 33 side -1 at 0 m/s, hands, ends (-89.6, -99.0, 365.8)
+s 33 side +1 at 0 m/s, hands, ends (-89.6, -99.0, 365.8)
+along into the end at s 33, 3.5 m -1 at 15 m/s, keys, ends (-101.4, -97.0, 364.2)
+s 35 side -1 at 0 m/s, hands, ends (-91.6, -99.0, 366.1)
+s 35 side -1 at 0 m/s, keys, ends (-46.7, -97.4, 371.6)
+s 35 side -1 at 5 m/s, keys, ends (-118.1, -98.3, 373.8)
+s 35 side +1 at 0 m/s, hands, ends (-91.6, -99.0, 366.1)
+s 35 side +1 at 5 m/s, hands, ends (-91.3, -99.0, 365.6)
+s 37 side +1 at 0 m/s, hands, ends (-93.3, -99.0, 368.2)
+s 37 side +1 at 5 m/s, hands, ends (-92.7, -99.0, 368.7)
+s 39 side -1 at 0 m/s, hands, ends (-96.1, -99.0, 363.6)
+s 39 side +1 at 0 m/s, hands, ends (-95.0, -99.0, 370.0)
+s 39 side +1 at 5 m/s, hands, ends (-93.7, -99.0, 370.2)
+s 41 side -1 at 0 m/s, hands, ends (-97.8, -99.0, 365.5)
+s 41 side -1 at 0 m/s, keys, ends (-114.7, -98.4, 373.8)
+s 43 side -1 at 0 m/s, hands, ends (-99.5, -99.0, 367.5)
+s 43 side +1 at 0 m/s, hands, ends (-99.5, -99.0, 367.5)
+s 45 side -1 at 0 m/s, hands, ends (-101.4, -99.0, 367.9)
+s 45 side +1 at 0 m/s, hands, ends (-101.4, -99.0, 367.9)
+along into the end at s 47, 1.0 m -1 at 5 m/s, hands, ends (-98.8, -99.0, 365.7)
+along into the end at s 47, 1.0 m +1 at 5 m/s, hands, ends (-101.2, -99.0, 368.8)
+along into the end at s 47, 1.0 m +1 at 25 m/s, hands, ends (-120.0, -99.0, 373.8)
+s 55 side -1 at 0 m/s, hands, ends (-111.3, -99.0, 369.6)
+s 55 side +1 at 0 m/s, hands, ends (-111.3, -99.0, 369.6)
+along into the end at s 55, 1.0 m +1 at 5 m/s, hands, ends (-122.7, -99.0, 375.5)
+along into the end at s 55, 3.5 m +1 at 5 m/s, hands, ends (-122.8, -99.0, 375.3)
+s 57 side -1 at 0 m/s, hands, ends (-113.3, -99.0, 370.0)
+s 57 side +1 at 0 m/s, hands, ends (-113.3, -99.0, 370.0)
+s 57 side +1 at 5 m/s, hands, ends (-114.4, -99.0, 369.5)
+s 59 side -1 at 0 m/s, hands, ends (-115.2, -99.0, 370.3)
+s 59 side -1 at 5 m/s, hands, ends (-122.9, -99.0, 368.2)
+s 59 side +1 at 0 m/s, hands, ends (-115.2, -99.0, 370.3)
+s 59 side +1 at 5 m/s, hands, ends (-116.3, -99.0, 372.2)
+s 61 side -1 at 5 m/s, hands, ends (-122.9, -99.0, 368.2)
+s 61 side -1 at 15 m/s, hands, ends (-122.9, -99.0, 368.2)
+s 61 side -1 at 25 m/s, hands, ends (-122.9, -99.0, 368.2)
+s 61 side +1 at 0 m/s, hands, ends (-117.0, -99.0, 371.6)
+s 61 side +1 at 5 m/s, hands, ends (-118.2, -99.0, 373.8)
+s 63 side -1 at 5 m/s, hands, ends (-122.9, -99.0, 368.2)
+s 63 side -1 at 15 m/s, hands, ends (-122.9, -99.0, 368.2)
+s 63 side -1 at 25 m/s, hands, ends (-122.9, -99.0, 368.2)
+s 63 side +1 at 0 m/s, hands, ends (-118.9, -99.0, 372.7)
+s 63 side +1 at 5 m/s, hands, ends (-121.1, -99.0, 375.1)
+s 63 side +1 at 15 m/s, keys, ends (-99.0, -97.2, 364.4)
+s 65 side -1 at 0 m/s, hands, ends (-121.8, -99.0, 367.7)
+s 65 side -1 at 15 m/s, hands, ends (-122.9, -99.0, 368.2)
+s 65 side -1 at 25 m/s, hands, ends (-122.9, -99.0, 368.2)
+s 65 side +1 at 0 m/s, hands, ends (-120.7, -99.0, 373.6)
+s 67 side -1 at 5 m/s, hands, ends (-122.9, -99.0, 368.1)
+s 67 side -1 at 15 m/s, hands, ends (-122.9, -99.0, 368.2)
+s 67 side -1 at 25 m/s, hands, ends (-122.9, -99.0, 368.2)
+s 67 side +1 at 0 m/s, hands, ends (-122.6, -99.0, 374.4)
+s 67 side +1 at 5 m/s, hands, ends (-122.7, -99.0, 374.8)
+s 69 side -1 at 0 m/s, hands, ends (-125.6, -99.0, 368.9)
+s 69 side -1 at 5 m/s, hands, ends (-138.2, -99.0, 371.2)
+s 69 side +1 at 0 m/s, hands, ends (-124.5, -99.0, 375.0)
+s 69 side +1 at 5 m/s, hands, ends (-122.9, -99.0, 374.6)
+s 71 side -1 at 0 m/s, hands, ends (-127.6, -99.0, 369.4)
+s 71 side -1 at 5 m/s, hands, ends (-139.0, -99.0, 371.4)
+s 71 side +1 at 0 m/s, hands, ends (-126.5, -99.0, 375.4)
+s 73 side -1 at 0 m/s, hands, ends (-129.5, -99.0, 369.8)
+s 73 side +1 at 0 m/s, hands, ends (-128.5, -99.0, 375.7)
+s 75 side -1 at 0 m/s, hands, ends (-131.5, -99.0, 370.1)
+s 75 side +1 at 0 m/s, hands, ends (-130.5, -99.0, 376.1)
+s 77 side -1 at 0 m/s, hands, ends (-133.5, -99.0, 370.5)
+s 77 side +1 at 0 m/s, hands, ends (-132.4, -99.0, 376.4)
+s 79 side -1 at 0 m/s, hands, ends (-135.3, -99.0, 371.1)
+s 79 side -1 at 5 m/s, hands, ends (-138.6, -99.0, 370.6)
+s 79 side +1 at 0 m/s, hands, ends (-134.4, -99.0, 376.5)
+s 79 side +1 at 5 m/s, hands, ends (-137.3, -99.0, 378.0)
+along into the end at s 81, 1.0 m -1 at 5 m/s, hands, ends (-128.8, -99.0, 369.2)
+along into the end at s 81, 3.5 m -1 at 5 m/s, hands, ends (-128.8, -99.0, 369.2)
+along into the end at s 81, 1.0 m +1 at 5 m/s, hands, ends (-127.6, -99.0, 376.0)
+along into the end at s 81, 1.0 m +1 at 15 m/s, hands, ends (-100.3, -99.0, 371.7)
+along into the end at s 81, 3.5 m +1 at 5 m/s, hands, ends (-127.6, -99.0, 376.0)
+along into the end at s 81, 3.5 m +1 at 15 m/s, hands, ends (-100.3, -99.0, 371.7)
+```
