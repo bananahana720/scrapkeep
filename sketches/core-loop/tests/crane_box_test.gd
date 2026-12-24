@@ -10,10 +10,12 @@ const Leaf := preload("res://src/combat/rival_leaf.gd")
 const Harpoon := preload("res://src/movement/harpoon.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
+const Bolts := preload("res://src/combat/bolts.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
 const SPEEDS := [8.0, 14.0, 22.0]
-const FLOOR := Vector3(128.0, 0.0, 20.0)
+# A flat floor of its own, high over the land.
+const FLOOR := Vector3(0.0, 90.0, 0.0)
 const AHEAD := 6.9
 
 const KEPT := 0.85
@@ -45,6 +47,7 @@ func _run() -> void:
 	game.flow.choose_class(1)
 	await physics_frame
 	game.run.set_max_hp(99999.0)
+	_lay_floor()
 	var usual := Engine.physics_ticks_per_second
 	var asked := OS.get_cmdline_user_args()
 	for hz in [60, 90, 120]:
@@ -84,14 +87,28 @@ func _run() -> void:
 	quit(t.verdict())
 
 
+func _lay_floor() -> void:
+	var slab := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = Vector3(160.0, 2.0, 160.0)
+	slab.add_child(shape)
+	slab.position = FLOOR + Vector3.DOWN
+	game.add_child(slab)
+
+
+func _over(at: Vector3, high: float) -> Vector3:
+	return Vector3(at.x, FLOOR.y + high, at.z)
+
+
 # One roll at it. The machine looks along +z and stands still; into its body the ball comes from the side.
 func _roll(speed: float, open: bool, beside: float, body: bool) -> Dictionary:
 	var hz := Engine.physics_ticks_per_second
 	var way := Vector3.RIGHT if body else Vector3.FORWARD
 	var from := FLOOR + (Vector3(-9.0, 0.0, beside) if body else Vector3(beside, 0.0, AHEAD + 7.0))
-	player.reset_to(game.ctx.terrain.drop_point(FLOOR.x - 60.0, FLOOR.z, 1.05))
+	player.reset_to(_over(FLOOR + Vector3(-50.0, 0.0, 0.0), 1.05))
 	await physics_frame
-	var rogue = game.ctx.spawner.spawn_enemy("rogue_crane", game.ctx.terrain.drop_point(FLOOR.x, FLOOR.z, 3.6))
+	var rogue = game.ctx.spawner.spawn_enemy("rogue_crane", _over(FLOOR, 3.6))
 	rogue.live = func(): return true
 	rogue.meet(1)
 	# It waits on its stand and does nothing but turn to the ball.
@@ -109,7 +126,7 @@ func _roll(speed: float, open: bool, beside: float, body: bool) -> Dictionary:
 	rogue.hit_player.connect(func(_amount: float, _shove: Vector3): hurt.append(true))
 	for i in 3:
 		await physics_frame
-	player.reset_to(game.ctx.terrain.drop_point(from.x, from.z, 1.05), way * speed)
+	player.reset_to(_over(from, 1.05), way * speed)
 	var had: float = rogue.hp
 	var before := speed
 	var slowest := INF
@@ -133,11 +150,11 @@ func _roll(speed: float, open: bool, beside: float, body: bool) -> Dictionary:
 	return out
 
 
-# The hook and a shot aimed at the box: the box itself stops neither, and the hook still takes the machine.
+# The hook and a shot aimed at the box take the machine, from every side.
 func _aimed_at() -> void:
-	player.reset_to(game.ctx.terrain.drop_point(FLOOR.x - 60.0, FLOOR.z, 1.05))
+	player.reset_to(_over(FLOOR + Vector3(-50.0, 0.0, 0.0), 1.05))
 	await physics_frame
-	var rogue = game.ctx.spawner.spawn_enemy("rogue_crane", game.ctx.terrain.drop_point(FLOOR.x, FLOOR.z, 3.6))
+	var rogue = game.ctx.spawner.spawn_enemy("rogue_crane", _over(FLOOR, 3.6))
 	rogue.set_physics_process(false)
 	rogue.rotation.y = PI
 	for i in 3:
@@ -147,15 +164,34 @@ func _aimed_at() -> void:
 	for from in [["the front", Vector3(0.0, 0.0, 1.0)], ["aslant", Vector3(1.0, 0.0, 1.0).normalized()], ["the side", Vector3.RIGHT]]:
 		for far in [12.0, 20.0, 30.0]:
 			var ball: Vector3 = box + from[1] * far
-			ball.y = game.ctx.terrain.height(ball.x, ball.z) + 1.0
+			ball.y = FLOOR.y + 1.0
 			var eye: Vector3 = ball + from[1] * 7.0 + Vector3.UP * 3.5
 			player.kit.lock_body = null
 			player.kit.aim = Augments.no_aim()
 			var hook := Harpoon.target(player.kit, player.tuning, space, [rogue], eye, eye.direction_to(box), ball)
 			t.check("a hook aimed at the box from %s, %.0f m away, takes the machine" % [from[0], far], hook.get("body") == rogue)
-			var shot := Hitscan.cast(space, eye, eye.direction_to(box), ball, 60.0)
-			print("     a shot at the box from %s, %.0f m away: %s" % [from[0], far, "hits the machine" if shot.enemy == rogue else "goes past it"])
+			var shot := _shoot(space, rogue, ball, Hitscan.aim(space, eye, eye.direction_to(box), ball, 60.0).point)
+			t.check("a shot aimed at the box from %s, %.0f m away, hits the machine at the box" % [from[0], far], shot == ["leaf"], str(shot))
+			print("     and one at 2 m beside it: %s" % [_shoot(space, rogue, ball, box + from[1].cross(Vector3.UP) * 3.2)])
 	rogue.free()
+
+
+# What of the machine a bolt from the ball to there meets.
+func _shoot(space: PhysicsDirectSpaceState3D, rogue: Node3D, ball: Vector3, at: Vector3) -> Array:
+	var bolts := Bolts.new()
+	root.add_child(bolts)
+	bolts.setup()
+	var met := []
+	bolts.on_hit = func(_bolt: Dictionary, enemy: Node3D, _point: Vector3, part: String):
+		if enemy == rogue:
+			met.append(part)
+	bolts.fire({"origin": ball, "dir": ball.direction_to(at), "speed": 60.0, "max_dist": 45.0, "damage": 10.0, "kind": "arc", "weapon_id": "arc_caster", "radius": 0.25,
+		"knock": 0.0, "chain_jumps": 0, "chain_range": 0.0, "chain_falloff": 1.0, "color": Color.WHITE, "wave_amp": 0.0, "wave_hz": 0.0, "phase": 0.0, "pierce": 0, "source": "weapon"})
+	var hz := Engine.physics_ticks_per_second
+	for i in hz:
+		bolts.step(1.0 / hz, space, [rogue])
+	bolts.free()
+	return met
 
 
 # With nothing rolling into it any more it comes to hang where it hung, and can then be hit again.

@@ -38,8 +38,10 @@ const SWAYS_AT := 14.0
 # Half its foot, how far the ball passes beside it, over which low edges it is dragged, and how it comes to rest.
 const FOOT_HALF := 1.9
 const SWEPT_CLEAR := 0.4
-const SWEPT_OVER := 0.4
-const SWEPT_LEAST_S := 0.1
+const SWEPT_OVER := 1.0
+const SWEPT_LEAST_S := 0.05
+# Together with its turn it stays under SLIDE_TOP_MPS.
+const SWEPT_TOP_MPS := 24.0
 const SWEPT_ENDS := 0.25
 # Its lamp sits in its back between two plates, where the ball mostly does not see it. While it warns
 # the lamp stands up here on the mast, over everything else, and is seen from every side.
@@ -84,8 +86,8 @@ var friends_hit := 0
 var _leaf := Leaf.new()
 var _passes := false
 var _past_left := 0.0
-var _swept := Vector3.ZERO
-var _swept_left := 0.0
+# The side it is dragged to while the ball rolls past it.
+var _swept_to := 0.0
 var _beats_open := 6.0
 var _airborne := false
 var _leaps := 0
@@ -1043,11 +1045,13 @@ func hanging_leaf() -> Leaf:
 
 # The ball rolled into the leaf. The leaf takes no speed from it; its weight tugs at the machine.
 func _swing_leaf(delta: float) -> void:
-	var at := Transform3D(Basis(Vector3.UP, rotation.y), global_position)
+	var at := _stands_at()
 	if is_instance_valid(target) and _in_play():
 		_let_past(delta)
 		if _leaf.step(delta, at, site_scale, _lift, _ball(), target.planar_velocity(), Tuning.RADIUS, not _passes and not is_dead()):
 			_tug(target.planar_velocity().length())
+	if is_zero_approx(_leaf.out):
+		return
 	var turn := _leaf.turned(at)
 	_bone("Leaf", Vector3(0.0, _lift, 0.0) + turn * (LEAF_REST + Vector3(0.0, _lift, 0.0) - Leaf.TIP) - (LEAF_REST + Vector3(0.0, _lift, 0.0) - Leaf.TIP), turn)
 	if hook_hangs():
@@ -1055,7 +1059,6 @@ func _swing_leaf(delta: float) -> void:
 
 
 func _tug(speed: float) -> void:
-	_past_left = TUGGED_S
 	if target.get("exceptions") != null:
 		target.exceptions.hold(self)
 	if speed >= SpeedTier.MULTIPLES[SpeedTier.CRUISE] * target.tuning.tier_cruise():
@@ -1064,39 +1067,66 @@ func _tug(speed: float) -> void:
 		clanked.emit(global_position)
 	_lean_way = _leaf.way()
 	_lean = maxf(_lean, minf(1.0, speed / SWAYS_AT))
-	if not is_dead():
-		_sweep_aside(_leaf.way(), speed)
+	# As long as the ball needs to be past it.
+	_past_left = maxf(TUGGED_S, ((global_position - _ball()).dot(_leaf.way()) + _half_across(_leaf.way()) + Tuning.RADIUS * 2.0) / speed)
+	_swept_to = gives_way_to(_ball(), _leaf.way())
 
 
 # The pulled rope drags it off the ball's way: a ball that comes straight at it rolls past beside it, not through it.
-func _sweep_aside(way: Vector3, speed: float) -> void:
+func _sweep_aside(way: Vector3) -> void:
+	var speed: float = target.planar_velocity().length()
 	var to := global_position - _ball()
-	var side := way.cross(Vector3.UP)
 	var ahead := to.dot(way)
-	var off := to.dot(side)
-	var facing := absf(global_basis.z.normalized().dot(way))
-	var half := FOOT_HALF * site_scale * (facing + sqrt(maxf(0.0, 1.0 - facing * facing)))
-	var clear := half + Tuning.RADIUS + SWEPT_CLEAR
-	if ahead <= 0.0 or absf(off) >= clear:
+	var half := _half_across(way)
+	if ahead <= -half or speed < Leaf.LEAST_MPS:
+		_swept_to = 0.0
+		_knock = Vector3(_knock.x * SWEPT_ENDS, _knock.y, _knock.z * SWEPT_ENDS)
 		return
-	var goal := clear if off >= 0.0 else -clear
+	var side := way.cross(Vector3.UP)
+	var left := maxf(0.0, half + Tuning.RADIUS + SWEPT_CLEAR - to.dot(side) * _swept_to)
+	var pull := side * _swept_to * minf(SWEPT_TOP_MPS, left / maxf(SWEPT_LEAST_S, (ahead - half - Tuning.RADIUS) / speed))
+	_knock = Vector3(pull.x, _knock.y, pull.z)
+
+
+# Which side of a ball rolling that way it can be dragged to: 1 or -1, the nearer one first. 0 where the ground leaves
+# it no room on either.
+func gives_way_to(ball: Vector3, way: Vector3) -> float:
+	var side := way.cross(Vector3.UP)
+	var off := (global_position - ball).dot(side)
+	var clear := _half_across(way) + Tuning.RADIUS + SWEPT_CLEAR
+	var nearer := 1.0 if off >= 0.0 else -1.0
 	var over := global_transform.translated(Vector3.UP * SWEPT_OVER)
-	if test_move(over, side * (goal - off)) and not test_move(over, side * (-goal - off)):
-		goal = -goal
-	_swept_left = maxf(SWEPT_LEAST_S, (ahead - half - Tuning.RADIUS) / speed)
-	_swept = side * (goal - off) / _swept_left
+	for to in [nearer, -nearer]:
+		if absf(off) >= clear or not test_move(over, side * (to * clear - off)):
+			return to
+	return 0.0
+
+
+# Half its foot as a ball rolling that way sees it.
+func _half_across(way: Vector3) -> float:
+	var facing := minf(1.0, absf(global_basis.z.normalized().dot(way)))
+	return FOOT_HALF * site_scale * (facing + sqrt(1.0 - facing * facing))
 
 
 func _let_past(delta: float) -> void:
-	if _swept_left > 0.0 and not _passes:
-		_swept_left -= delta
-		var pull := 1.0 if _swept_left > 0.0 else SWEPT_ENDS
-		_knock = Vector3(_swept.x * pull, _knock.y, _swept.z * pull)
 	if _past_left <= 0.0:
 		return
+	if _swept_to != 0.0 and not _passes and not is_dead():
+		_sweep_aside(_leaf.way())
 	_past_left -= delta
-	if _past_left <= 0.0 and not _passes and target.get("exceptions") != null:
-		target.exceptions.release(self)
+	if _past_left <= 0.0:
+		_swept_to = 0.0
+		if not _passes and target.get("exceptions") != null:
+			target.exceptions.release(self)
+
+
+# A shot at the leaf hits it like one at its middle. The leaf stops nothing else.
+func weak_points() -> Array:
+	return [] if is_dead() else [{"id": "leaf", "at": _leaf.pose(_stands_at(), site_scale, _lift).origin, "radius": Leaf.SIZE.x * 0.5 * site_scale}]
+
+
+func _stands_at() -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, rotation.y), global_position)
 
 
 func _pose_model(delta: float, blend: float) -> void:

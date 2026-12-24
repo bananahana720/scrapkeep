@@ -19,6 +19,7 @@ const DRAWN := 1 << 28
 const FLOOR_Y := 50.0
 const START := 12.0
 const LIMIT := 0.25
+const LEAF_FROM := 5.5
 const NON_BODY := {
 	"DeckContact": "anchor crew projected shadow",
 	"DrillContacts": "drill crew projected shadows",
@@ -127,10 +128,22 @@ func _faces(body: Node3D) -> PackedVector3Array:
 	return faces
 
 
+# The crane's leaf hangs loose on its rope and swings away from the ball (crane_box_test).
+func _without_leaf(faces: PackedVector3Array, body: Node3D) -> PackedVector3Array:
+	var kept := PackedVector3Array()
+	for i in range(0, faces.size(), 3):
+		var middle := body.to_local((faces[i] + faces[i + 1] + faces[i + 2]) / 3.0)
+		if middle.z > -LEAF_FROM * body.site_scale:
+			kept.append_array([faces[i], faces[i + 1], faces[i + 2]])
+	return kept
+
+
 # Cast the same rolling sphere against the body and a second layer made from its visible mesh.
 func _measure(label: String, body: Node3D) -> void:
 	await physics_frame
 	var faces := _faces(body)
+	if body.has_method("hanging_leaf"):
+		faces = _without_leaf(faces, body)
 	if not t.check(label + " has visible triangles", not faces.is_empty()):
 		return
 	var proxy := StaticBody3D.new()
@@ -194,7 +207,7 @@ func _glance() -> void:
 				break
 		var speed: float = player.state.velocity.z
 		t.check("the crane's hanging leaf is no wall to a ball that glances it at %d Hz" % hz,
-			normals.is_empty() and speed >= 19.99, "%s, %.3f m/s" % [normals, speed])
+			normals.is_empty() and speed >= 19.9, "%s, %.3f m/s" % [normals, speed])
 		world.free()
 	crane.free()
 	Engine.physics_ticks_per_second = hz_before

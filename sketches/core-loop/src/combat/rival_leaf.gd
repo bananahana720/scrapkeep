@@ -16,7 +16,7 @@ const WIDEST := 0.95
 # It goes up as fast as the ball rolls, slower toward the end, and falls back like a weight on a rope.
 const SLOWS_TO := 0.25
 const PULL := 9.0
-const DAMP := 0.8
+const DAMP := 1.8
 const QUIET := 0.3
 const CLEAR_M := 4.0
 # A ball that was placed somewhere else did not roll there.
