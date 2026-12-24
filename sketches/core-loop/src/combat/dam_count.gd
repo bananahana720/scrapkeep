@@ -15,8 +15,12 @@ const ASKED_OPEN := 12.0
 const ASKED_PAUSE := 12.0
 const JAM := 12.0
 const PITCH := 22.0
-# Below what a ball reaches from rest without boost (14), so holding forward is enough to ride.
-const SKIM := 13.0
+# What a ball at rest reaches within ten metres without boost, so holding forward is enough to ride.
+const SKIM := 10.0
+# The water takes a ball that comes at the gates: at most 45 degrees off, and not while its player steers out. As
+# shares of the ball's way and of the held way that point at the gates.
+const COMES := 0.7
+const STEERS_IN := 0.2
 const RUN := 34.0
 const LAMP_RUN := 18.0
 const FIRST_LIGHT := 1.7
@@ -172,6 +176,12 @@ static func in_splash(relative: Vector3) -> bool:
 
 static func skims(speed: float) -> bool:
 	return speed >= SKIM
+
+
+# `held` is the level way the player asks for, zero with no key held.
+static func takes(velocity: Vector3, held: Vector3) -> bool:
+	var speed := Vector2(velocity.x, velocity.z).length()
+	return skims(speed) and velocity.z >= speed * COMES and (held.is_zero_approx() or held.z >= held.length() * STEERS_IN)
 
 
 static func lift(distance: float, height: float, velocity: Vector3, gravity: float, top := RISE) -> Vector3:
