@@ -10,6 +10,7 @@ extends SceneTree
 
 const AceStub := preload("res://tests/support/ace_stub.gd")
 const Game := preload("res://src/game.gd")
+const MixRows := preload("res://src/presentation/mix_rows.gd")
 const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
