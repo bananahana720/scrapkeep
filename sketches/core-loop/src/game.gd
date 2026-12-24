@@ -1051,7 +1051,10 @@ func _finish_gameplay_ready() -> void:
 	if not yard_row().is_empty():
 		load(YARD_PATH).hook(self, yard_row(), int(AppShell.flag_value("--yard-seed=", "1", true)))
 		return
-	if _pending_pilot >= 0:
+	if _pending_pilot >= 0 and _pending_on == "title":
+		# Play from the title already waits for Camp, and goes on waiting.
+		pass
+	elif _pending_pilot >= 0:
 		var index := _pending_pilot
 		_pending_pilot = -1
 		if flow.state_name() == "class_select":
@@ -2376,9 +2379,9 @@ func _step_morning() -> void:
 
 
 func _go_when_ready(go: Callable) -> void:
-	while not _gameplay_ready:
+	while first_park().state == &"coming":
 		await get_tree().process_frame
-	_boot("camp_first_goes")
+	_boot("camp_first_goes %s" % first_park().state)
 	_listen_for_progress()
 	go.call()
 
