@@ -2,14 +2,15 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_burley;
 
 // The ring at the start of a cable, built like the bowl's great wheels: bent ash in eight lengths, the grain running
-// round, bronze straps over four of the joints, and two worn cream bars on each side where the hook takes hold.
+// round, dark iron straps over four of the joints, and two worn cream bars on each side where the hook takes hold.
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
 #include "res://assets/shaders/hoop_mark.gdshaderinc"
 
 uniform sampler2D ash : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D ash_bumps : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D ash_rough : repeat_enable, filter_linear_mipmap_anisotropic;
-uniform sampler2D bronze : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D cast_metal : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform vec3 iron : source_color = vec3(0.30, 0.30, 0.305);
 uniform vec3 cream : source_color = vec3(0.93, 0.87, 0.72);
 
 const float INNER_M = 3.5;
@@ -18,7 +19,7 @@ const float HALF_M = 0.4;
 const float LENGTHS = 8.0;
 const float STRAP_HALF_M = 0.36;
 const float WOOD_TILE_M = 3.0;
-const float BRONZE_TILE_M = 2.4;
+const float CAST_TILE_M = 2.4;
 
 varying vec3 at;
 varying float size;
@@ -70,9 +71,11 @@ void fragment() {
 	albedo = mix(albedo, cream, 0.9 * paint);
 
 	// Straps, bolts and the shackle on top stand proud of the wood.
-	float iron = max(step(HALF_M + 0.004, abs(at.z)), step(OUTER_M + 0.004, out_m));
-	if (iron > 0.5) {
-		vec3 cast = texture(bronze, vec2(quarter / 4.0 * TAU * out_m, across) * size / BRONZE_TILE_M).rgb;
+	float proud = max(step(HALF_M + 0.004, abs(at.z)), step(OUTER_M + 0.004, out_m));
+	if (proud > 0.5) {
+		// Only the hammered surface of the casting is taken, with a breath of its rust.
+		vec3 cast = texture(cast_metal, vec2(quarter / 4.0 * TAU * out_m, across) * size / CAST_TILE_M).rgb;
+		cast = mix(iron * (0.35 + 1.9 * dot(cast, vec3(0.3, 0.6, 0.1))), cast, 0.08);
 		bool strap = from_strap < STRAP_HALF_M + 0.01 && out_m < OUTER_M + 0.08;
 		float rim = strap ? smoothstep(STRAP_HALF_M - 0.07, STRAP_HALF_M - 0.015, from_strap) : 0.0;
 		bool bolt = abs(at.z) > HALF_M + 0.062 && out_m < OUTER_M;
