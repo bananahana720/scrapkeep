@@ -1,6 +1,7 @@
 extends "res://tests/support/stay_company_rig.gd"
 
 const Lean := preload("res://src/core/lean.gd")
+const SteamPuff := preload("res://src/world/steam_puff.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
@@ -11,6 +12,7 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 # smoke: timeout=300s
 
 var _knocks := 0
+var _clouds := []
 
 
 func _initialize() -> void:
@@ -20,6 +22,7 @@ func _initialize() -> void:
 func _run() -> void:
 	await _start("wheel_knock_test")
 	_same_at_any_rate()
+	_clouds_share()
 	t.check("the bank has the knock", SfxBank.TRIM_DB.has(EventKinds.WORLD_ROWS["wheel_knocked"]["sound"]))
 	g.events.world_fact.connect(func(kind: String, _at: Vector3) -> void: _knocks += int(kind == "wheel_knocked"))
 	await _storm_rod()
@@ -48,6 +51,10 @@ func _drift_valve() -> void:
 	var valve: Dictionary = works.valves.filter(func(v: Dictionary) -> bool: return v["spec"]["id"] == "drift_valve")[0]
 	var stand := (valve["wheel"] as Node3D).get_parent_node_3d()
 	var foot: Vector3 = stand.global_position
+	works.child_entered_tree.connect(func(node: Node) -> void:
+		# The lifts of the park breathe as well.
+		if node is SteamPuff and node.position.distance_to(works.to_local(foot)) < 5.0:
+			_clouds.append(node.position))
 	var slow: Dictionary = await _through(stand, foot, 4.0)
 	t.check("valve: a slow ball is answered, once, and opens nothing", slow["knocks"] == 1 and not valve["open"], str(slow))
 	var fast: Dictionary = await _through(stand, foot, 26.0)
@@ -57,6 +64,8 @@ func _drift_valve() -> void:
 	var again: Dictionary = await _through(stand, foot, 26.0)
 	t.check("valve: open it still answers", again["knocks"] == 1 and again["most"] > 0.12, str(again))
 	t.check("valve: afterwards it stands straight", again["left"] < 0.0001)
+	t.check("valve: opening lets out one soft cloud, the slow touch none", _clouds.size() == 1, str(_clouds))
+	t.check("valve: and it is gone by itself", works.find_children("*", "", false, false).all(func(n: Node) -> bool: return not n is SteamPuff or n.position.distance_to(_clouds[0]) > 8.0))
 	t.check("valve: its wheel is where it was", (valve["wheel"] as Node3D).global_position.distance_to(valve["at"]) < 0.001)
 
 
@@ -97,6 +106,21 @@ func _through(stand: Node3D, foot: Vector3, speed: float) -> Dictionary:
 func _ticks(n: int) -> void:
 	for i in n:
 		await physics_frame
+
+
+func _clouds_share() -> void:
+	var one := SteamPuff.new(5.0)
+	var two := SteamPuff.new(2.0)
+	t.check("a second cloud makes no mesh and no material", one.mesh == two.mesh and one.material_override == two.material_override)
+	for hz: int in [60, 90, 120]:
+		var puff := SteamPuff.new()
+		var ticks := 1
+		while puff.step(1.0 / hz):
+			ticks += 1
+		t.check("%d Hz: a cloud lasts as long" % hz, absf(float(ticks) / hz - SteamPuff.LIFE_S) < 1.5 / hz, "%.3f s" % (float(ticks) / hz))
+		puff.free()
+	one.free()
+	two.free()
 
 
 func _same_at_any_rate() -> void:

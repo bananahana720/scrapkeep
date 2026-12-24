@@ -8,11 +8,12 @@ const GroundTraces := preload("res://src/presentation/ground_traces.gd")
 const Augments := preload("res://src/movement/augments.gd")
 
 const KIND := "stone_marked"
-# What stands as stone in a park, by its recipe, and the colour it breaks in. A wall that can break has its own.
+# What stands as stone in a park, by its recipe, and the colour it breaks in: its own as it is drawn, a little lighter
+# at most. A wall that can break has its own.
 const STONES := {
-	"anchor_hoodoo": Color(0.74, 0.80, 0.88),
-	"anchor_basalt": Color(0.42, 0.42, 0.46),
-	"anchor_cairn": Color(0.90, 0.74, 0.60),
+	"anchor_hoodoo": Color(0.58, 0.55, 0.53),
+	"anchor_basalt": Color(0.32, 0.28, 0.22),
+	"anchor_cairn": Color(0.88, 0.87, 0.84),
 }
 const TILES := ["crack_a", "crack_b"]
 const SPLIT := "split"
