@@ -146,23 +146,36 @@ func setup() -> void:
 
 	_paint_state(tint)
 
-	_ring_material = ShaderMaterial.new()
-	_ring_material.shader = RING_SHADER
-	_ring_material.set_shader_parameter("colour", RING_COLOUR)
-	_ring_material.set_shader_parameter("edge_colour", RING_EDGE_COLOUR)
-	_ring_material.set_shader_parameter("mesh_m", RING_WIDTH_M)
-	_ring_material.set_shader_parameter("most_m", RING_MOST_M)
-	_ring_material.set_shader_parameter("least_px", RING_LEAST_PX)
-	_ring = MeshInstance3D.new()
+	_ring = _ring_view()
 	_ring.name = "ReadinessRing"
 	_ring.visible = false
-	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_ring.material_override = _ring_material
+	_ring_material = _ring.material_override
 	# A plain node passes on neither place nor hiding: where the mast is out of sight, the line is still drawn.
 	var ground := Node.new()
 	ground.name = "Ground"
 	add_child(ground)
 	ground.add_child(_ring)
+
+
+static func _ring_view() -> MeshInstance3D:
+	var paint := ShaderMaterial.new()
+	paint.shader = RING_SHADER
+	paint.set_shader_parameter("colour", RING_COLOUR)
+	paint.set_shader_parameter("edge_colour", RING_EDGE_COLOUR)
+	paint.set_shader_parameter("mesh_m", RING_WIDTH_M)
+	paint.set_shader_parameter("most_m", RING_MOST_M)
+	paint.set_shader_parameter("least_px", RING_LEAST_PX)
+	var view := MeshInstance3D.new()
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	view.material_override = paint
+	return view
+
+
+# A small line to draw behind the loading cover. A plain quad has other vertices and would make another pipeline ready.
+static func warm_view() -> MeshInstance3D:
+	var view := _ring_view()
+	view.mesh = _ring_line(Vector3.ZERO, RING_MOST_M, null)
+	return view
 
 
 static func _mast_mesh() -> CylinderMesh:
@@ -350,13 +363,13 @@ func _paint_state(tint: Color) -> void:
 
 # A flat band that follows the ground, its outer edge on the ring. Both edges run out to nothing and the paint is
 # worn thinner in places. The mast can be deep in a pit, so the heights are the ground's own.
-func _ring_line(terrain) -> ArrayMesh:
+static func _ring_line(centre: Vector3, ring_radius: float, terrain) -> ArrayMesh:
 	var half := RING_WIDTH_M * 0.5
-	var middle := radius - half
+	var middle := ring_radius - half
 	var sides := [-1.0, -1.0 + RING_SOFT_M / half, 1.0 - RING_SOFT_M / half, 1.0]
 	# The last two are only measured: how the ground goes on where the shader widens the line.
 	var across := sides.map(func(side: float): return middle + side * half) + [middle - RING_MOST_M * 0.5, middle + RING_MOST_M * 0.5]
-	var steps := maxi(24, ceili(TAU * radius / RING_STEP_M))
+	var steps := maxi(24, ceili(TAU * ring_radius / RING_STEP_M))
 	var feet := PackedVector2Array()
 	var colours := PackedColorArray()
 	var indices := PackedInt32Array()
@@ -373,16 +386,16 @@ func _ring_line(terrain) -> ArrayMesh:
 			indices.append_array([a, a + 1, b, b, a + 1, b + 1])
 	var heights := PackedFloat64Array()
 	if terrain != null:
-		heights = terrain.heights(Transform2D(0.0, Vector2(global_position.x, global_position.z)) * feet)
+		heights = terrain.heights(Transform2D(0.0, Vector2(centre.x, centre.z)) * feet)
 	else:
 		heights.resize(feet.size())
-		heights.fill(global_position.y)
+		heights.fill(centre.y)
 	var vertices := PackedVector3Array()
 	var places := PackedVector2Array()
 	for i in steps:
 		var first := i * across.size()
 		for k in 4:
-			vertices.append(Vector3(feet[first + k].x, heights[first + k] - global_position.y, feet[first + k].y))
+			vertices.append(Vector3(feet[first + k].x, heights[first + k] - centre.y, feet[first + k].y))
 			var edge := 0 if k < 2 else 3
 			places.append(Vector2(sides[k], (heights[first + (4 if k < 2 else 5)] - heights[first + edge]) / (RING_MOST_M * 0.5 - half)))
 	var arrays := []
@@ -418,7 +431,7 @@ func place(at: Vector3, seconds: float, ring_radius: float, terrain = null, with
 	_ring_charged = false
 	_ring_shown = 0.0
 	_ring.global_position = at + Vector3.UP * RING_LIFT_M
-	_ring.mesh = _ring_line(terrain) if with_ring else null
+	_ring.mesh = _ring_line(at, radius, terrain) if with_ring else null
 	_paint_ring()
 	begin_dig_drain()
 	_refresh()
