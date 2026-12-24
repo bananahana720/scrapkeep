@@ -443,7 +443,7 @@ func _pockets(row: Dictionary, where: String, middle: Vector3) -> void:
 	t.check("%s: the search saw the floor" % where, ground.bare.get("nothing", 0) < columns * EMPTY_AT_MOST,
 		"%d of %d columns hold nothing at all" % [ground.bare.get("nothing", 0), columns])
 	# Several machines can share one search: "--share=1/3" takes every third suspect, from the second on.
-	var share := _list(OS.get_cmdline_user_args(), "--share=", ["0/1"])[0].split("/")
+	var share: PackedStringArray = _list(OS.get_cmdline_user_args(), "--share=", ["0/1"])[0].split("/")
 	found = found.filter(func(one): return found.find(one) % int(share[1]) == int(share[0]))
 	await _shut_in(where, found)
 	var held: Array = await _roll_in(found)
@@ -808,7 +808,7 @@ func _doors(where: String) -> void:
 	if not t.check("%s: the hoist stands" % where, pit != null):
 		return
 	var rig = pit.rig
-	var iron := rig.get_children().filter(func(body): return body is PhysicsBody3D and (String(body.name).begins_with("Ramp") or String(body.name).begins_with("Skip")))
+	var iron: Array = rig.get_children().filter(func(body): return body is PhysicsBody3D and (String(body.name).begins_with("Ramp") or String(body.name).begins_with("Skip")))
 	for state in ["up", "half", "down"]:
 		for skip in rig.skips.size():
 			_hold_skip = [pit.hoist, skip, state]
