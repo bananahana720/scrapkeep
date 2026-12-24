@@ -1608,7 +1608,7 @@ func _attach_step(deadline: int) -> void:
 
 # Uploads one ground map, in the order of MAP_TYPES, and returns which comes next.
 # A Terrain3D without any maps makes all three at the first call. Asked for the next ones, it would throw away
-# two that the card has only just been given, and that crashes the graphics driver (layered_textures.gd).
+# two that the card has only just been given. Freeing an array that soon can crash the graphics driver (Godot 4.7.2).
 static func renew_map(data: Object, at: int) -> int:
 	var makes_all: bool = not data.get_height_maps_rid().is_valid()
 	data.update_maps(MAP_TYPES[at], true, false)
