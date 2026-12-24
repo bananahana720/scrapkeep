@@ -935,6 +935,14 @@ func _untrack_home_enemy(enemy: Node3D) -> void:
 	_untrack_home_enemy_id(enemy.get_instance_id())
 
 
+# Takes a machine out of play without a kill. Its home may send another.
+func dismiss(enemy: Node3D) -> void:
+	_untrack_home_enemy(enemy)
+	enemy.remove_from_group("enemy")
+	enemy.remove_from_group("enemy_shot")
+	enemy.queue_free()
+
+
 func _untrack_home_enemy_id(eid: int) -> void:
 	if not _home_enemy_map.has(eid):
 		return
@@ -1714,10 +1722,7 @@ func director_held(dismiss_left := false) -> int:
 		var spot := Vector2(enemy.global_position.x, enemy.global_position.z)
 		if dismiss_left and enemy.has_meta("pack_seq") and not enemy.has_meta("elite_pack") and not enemy.has_meta("yard_crew") \
 				and Director.leaves(spot, ball) and not (enemy.has_method("is_dead") and enemy.is_dead()):
-			_untrack_home_enemy(enemy)
-			enemy.remove_from_group("enemy")
-			enemy.remove_from_group("enemy_shot")
-			enemy.queue_free()
+			dismiss(enemy)
 			continue
 		if activities.keeps(enemy):
 			continue

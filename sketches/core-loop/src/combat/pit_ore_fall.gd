@@ -16,6 +16,7 @@ const SHOVE := 4.0
 # How high the middle of a load is when it lands.
 const SITS := 0.9
 const REST := 2.5
+const RETRY := 0.1
 const GAP := {Hoist.Phase.SKIP: 6.0, Hoist.Phase.SWARM: 5.0, Hoist.Phase.PROP: 2.75}
 const FACT := "hoist_ore"
 const CREAK := "hoist_creak"
@@ -68,11 +69,27 @@ func _loose(phase: int) -> void:
 	var warn := WARN if phase == Hoist.Phase.SKIP else LEAD
 	var aim := ball + run * warn
 	# The very first piece drops on the ball, to teach the shadow. Every one after it drops where the ball is going.
-	_mark(aim if _taught else ball, warn)
+	var first := aim if _taught else ball
+	# One place, one red mark: a rock waits for the mark that is there to go.
+	if not _unmarked(first):
+		_wait = RETRY
+		return
+	_mark(first, warn)
 	_taught = true
-	_mark(aim + ahead.cross(Vector3.UP) * BESIDE * _side, warn)
+	var across := ahead.cross(Vector3.UP) * BESIDE * _side
+	for beside: Vector3 in [aim + across, aim - across]:
+		if _unmarked(beside):
+			_mark(beside, warn)
+			break
 	if _warden.fleet != null:
 		_warden.fleet.events().world_fact.emit(CREAK, ball)
+
+
+func _unmarked(at: Vector3) -> bool:
+	for mark in _rig.get_tree().get_nodes_in_group(Threat.GROUP):
+		if mark is Telegraph and not mark.is_queued_for_deletion() and mark.gap_to(at) < RADIUS:
+			return false
+	return true
 
 
 func _mark(at: Vector3, warn: float) -> void:
