@@ -131,6 +131,7 @@ const CABLE_OUT := 0.9
 const CABLE_STEPS := 6
 # A ball further in than this has the lower half of a ramp behind it.
 const CLIMB_FROM := (CREST + FOOT) * 0.5
+const ROADS_AT_ONCE := 450.0
 const SLAM_HIGH := 5.0
 # A fast ball lands past the lip of the skip it flew over. The slam's own shock still strikes the plate from there.
 const SLAM_PAST := Augments.SLAM_RADIUS
@@ -336,7 +337,6 @@ func build(at: Vector3, bearings_deg: Array, terrain, hoist: Hoist, park = null)
 	pose()
 	add_to_group(COVERS)
 	add_to_group(ChaseCamera.FILLED_RAMP)
-	_lay_spill()
 
 
 # The narrowest bowl of the layout round the headframe is the machine's own: a wider one is the mine itself.
@@ -1590,8 +1590,11 @@ func _curtain(faces: PackedVector3Array, a: Vector3, b: Vector3, outward: Vector
 	faces.append_array([quad[0], quad[1], quad[2], quad[0], quad[2], quad[3]])
 
 
-func _lay_spill() -> void:
-	for part in await Spill.lay(bearings, _heap_edge, _on_ground, _look, get_tree().process_frame):
+# The roads and the loose rock round the ramps. A ball that starts near them, as Continue can set it, has them at once,
+# while the launch picture still covers the park. From far away they come over the next pictures.
+func lay_roads(ball: Vector3) -> void:
+	var near := ball.distance_to(global_position) < ROADS_AT_ONCE
+	for part in await Spill.lay(bearings, _heap_edge, _on_ground, _look, Signal() if near else get_tree().process_frame):
 		add_child(part)
 
 
