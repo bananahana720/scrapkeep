@@ -2112,7 +2112,12 @@ func notes_held() -> bool:
 
 # The trophy takes the next key, so the notes never open on top of it. After a run their key is the page's.
 func notes_blocked() -> bool:
-	if flow.state_name() == "summary" or (next_morning != null and next_morning.busy()) or (key_gate != null and key_gate.holding()):
+	return flow.state_name() == "summary" or cards_blocked()
+
+
+# What holds back a card that takes no key. Such a card may stand on the page at the end of a run.
+func cards_blocked() -> bool:
+	if (next_morning != null and next_morning.busy()) or (key_gate != null and key_gate.holding()):
 		return true
 	var ceremony = presentation.get("ceremony") if is_instance_valid(presentation) else null
 	return _shop_pausing() or (is_instance_valid(ceremony) and ceremony.active())
