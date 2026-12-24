@@ -69,6 +69,17 @@ static func row(map_id: String) -> Dictionary:
 	return ROWS.get(map_id, {})
 
 
+# Empty for a place that may write from the first moment.
+static func quiet_start(map_id: String) -> Dictionary:
+	return row(map_id).get("quiet_start", {})
+
+
+# Whether the place a run is in, or is just entering, begins quietly.
+static func begins_quietly(ctx) -> bool:
+	var run = ctx.get("run")
+	return run != null and ctx.stages != null and not quiet_start(String(ctx.stages.of(run.stage).get("map", ""))).is_empty()
+
+
 static func job(map_id: String, run_seed: int) -> Dictionary:
 	return job_in(row(map_id), run_seed)
 

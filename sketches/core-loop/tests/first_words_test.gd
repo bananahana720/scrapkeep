@@ -34,6 +34,7 @@ var _line: ObjectiveView
 
 func _initialize() -> void:
 	_rows()
+	_quiet_places()
 	for hz in RATES:
 		_clock(hz)
 	_planted()
@@ -51,6 +52,26 @@ func _rows() -> void:
 		if row.get("goal_s", 0.0) != GOAL_S or row.get("order_gap_s", 0.0) != GAP_S or row.get("voice_gap_s", 0.0) != GAP_S:
 			missing.append(def.map)
 	_t.eq("all eight parks have the rule in their row", [ParkDefs.ALL.size(), missing], [8, []])
+
+
+class Place:
+	extends RefCounted
+	var run := {"stage": 1}
+	var stages := self
+	var map := ""
+
+	func of(_stage: int) -> Dictionary:
+		return {"map": map}
+
+
+func _quiet_places() -> void:
+	var place := Place.new()
+	var quiet := []
+	for map: String in ["park_pit", "park_test", ""]:
+		place.map = map
+		quiet.append(LockRows.begins_quietly(place))
+	place.stages = null
+	_t.eq("a park begins quietly, any other place does not", quiet, [true, false, false])
 
 
 # One stay with a screen that shows a card for two seconds and a goal for SAY_S. The goal changes every second from

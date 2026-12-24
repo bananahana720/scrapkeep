@@ -1675,7 +1675,7 @@ func _smashed_at(at: Vector3) -> void:
 
 
 func _quiet_start(stage: int) -> Dictionary:
-	return LockRows.row(String(game.ctx.stages.of(stage).get("map", ""))).get("quiet_start", {})
+	return LockRows.quiet_start(String(game.ctx.stages.of(stage).get("map", "")))
 
 
 # A Warden's fight has its own words.
