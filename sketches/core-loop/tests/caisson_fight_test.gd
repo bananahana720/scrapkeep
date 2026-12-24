@@ -81,6 +81,7 @@ func _run() -> void:
 		_roof_limits()
 		_deck(2, 1)
 		_lens()
+		_seen()
 		_told()
 		await _over()
 		await _folds()
@@ -209,6 +210,50 @@ func _lens() -> void:
 		t.check("the plate is on the see-through list", plate.is_in_group(HordeCover.HULL_GROUP))
 		for i in plate.mesh.get_surface_count():
 			t.check("the plate fades at the lens", plate.get_active_material(i).distance_fade_mode != BaseMaterial3D.DISTANCE_FADE_DISABLED)
+
+
+# What stops the ball is there to see: his hull opens round a ball it hides and is never taken away whole, except while
+# the lens is inside it. Parts that cannot open are cleared out of the view.
+func _seen() -> void:
+	var rig: Rig = fight.rig
+	var hull: MeshInstance3D = null
+	for part: MeshInstance3D in warden.get_node("HeroWarden").find_children("*", "MeshInstance3D", true, false):
+		if part.is_visible_in_tree() and (hull == null or part.get_aabb().get_volume() > hull.get_aabb().get_volume()):
+			hull = part
+	HordeCover.register_hull(warden)
+	var camera := root.get_camera_3d()
+	var middle: Vector3 = (hull.global_transform * hull.get_aabb()).get_center()
+	var ball := middle + Vector3.RIGHT * 4.3
+	var far := middle + Vector3.RIGHT * 50.0
+	var lost := []
+	for k in 12:
+		camera.global_position = ball + Vector3(0.0, 3.0, 8.5).rotated(Vector3.UP, k * TAU / 12.0)
+		if (hull.global_transform * hull.get_aabb()).grow(Rig.LINE_SLACK_M).has_point(camera.global_position):
+			continue
+		rig.clear_view(warden, ball)
+		if hull.layers == 0:
+			lost.append(k * 30)
+	t.eq("the hull a ball touches stays in the picture from every side", lost, [])
+	camera.global_position = middle
+	rig.clear_view(warden, ball)
+	t.eq("with the lens inside it the hull does not fill the picture", hull.layers, 0)
+	camera.global_position = far
+	rig.clear_view(warden, ball)
+	t.check("and it comes back once the lens is out", hull.layers != 0)
+	var loose := MeshInstance3D.new()
+	loose.mesh = BoxMesh.new()
+	warden.add_child(loose)
+	loose.global_position = ball.lerp(far, 0.5)
+	rig.clear_view(warden, ball)
+	t.eq("a loose part between lens and ball is still cleared away", loose.layers, 0)
+	loose.add_to_group(HordeCover.HULL_GROUP)
+	rig.clear_view(warden, ball)
+	t.check("cleared, then put on the see-through list, it comes back", loose.layers != 0)
+	loose.free()
+	camera.global_position = middle
+	rig.clear_view(warden, ball)
+	rig.drain(0)
+	t.check("a last hit while he was hidden leaves him to be seen", hull.layers != 0)
 
 
 # The bots' record reads a marked jet as told, one it cannot see and a fresh one as untold.
