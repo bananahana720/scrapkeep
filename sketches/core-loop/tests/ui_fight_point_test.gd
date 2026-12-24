@@ -395,6 +395,10 @@ class Two:
 	func targets() -> Array[Dictionary]:
 		return rows.duplicate()
 
+	# The nearer one leads at once: how long a lead is held is not asked here.
+	func _one_lead(away: Array[Dictionary], ball: Vector3) -> Dictionary:
+		return away[0] if away.size() == 1 or ball.distance_to(away[0].at) < ball.distance_to(away[1].at) else away[1]
+
 
 class Roller:
 	var at := Vector3.ZERO

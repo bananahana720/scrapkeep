@@ -5,7 +5,7 @@ const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 
-# One order on the screen: the ball, then the badge of what hit it, then the gauge, the tools and the count of cogs, then the
+# One order on the screen: the ball, then the badge of what hit it, then the message at the top, then the gauge, the tools and the count of cogs, then the
 # marks at the edge, then the names over machines. What comes later makes way along the edge, on one side at a time,
 # and does not go to and fro when the ball shakes. The wall's key comes at a wall and not on a bank the ball rolls on.
 
@@ -15,6 +15,8 @@ const TOOLS := Rect2(216.0, 772.0, 270.0, 100.0)
 const SIZE := Vector2(1600, 900)
 const COUNT := Rect2(216.0, 690.0, 96.0, 34.0)
 const DEPTH := 9.0
+# The message at the top, where the goal's lamp hangs.
+const MESSAGE := Rect2(675.0, 136.0, 250.0, 44.0)
 
 var _t := preload("res://tests/support/t.gd").new("off_ball_test")
 var _cam := Camera3D.new()
@@ -76,6 +78,8 @@ func _run() -> void:
 		_shake(hz)
 	_badge()
 	_count()
+	for hz: int in [60, 90, 120]:
+		_message(hz)
 	_names()
 	_markers.free()
 	_wall(game)
@@ -186,6 +190,42 @@ func _count() -> void:
 	_markers.before_marks = Callable()
 	_t.eq("no mark on the count of cogs while it is there", on[true], 0)
 	_t.check("and its place is free for one when it has gone", on[false] > 0, "%d places" % on[false])
+
+
+# A message comes up under the hanging lamp and goes again: the lamp slides off it, stays there and slides home.
+func _message(hz: int) -> void:
+	var up := [false]
+	_markers.before_marks = func() -> Dictionary: return {"over": [_ball(), MESSAGE if up[0] else Rect2()], "corner": [GAUGE, TOOLS]}
+	_put(Vector2(800.0, 600.0))
+	var was: Vector3 = _markers.gate_points[0]
+	for x: float in [-10.0, 0.0, 12.0]:
+		_markers.gate_points[0] = Vector3(x, 0.0, -120.0)
+		var home := _hanging(hz)
+		_t.check("%d Hz: premise: the lamp hangs where the message comes, goal at %d m" % [hz, x], home.intersects(MESSAGE), str(home))
+		var last := home
+		var step := 0.0
+		var on := 0
+		var turns := 0
+		var way := 0.0
+		for i in 3 * hz:
+			up[0] = i < 2 * hz
+			var lamp := _hanging(hz)
+			step = maxf(step, lamp.position.distance_to(last.position))
+			on += int(up[0] and i >= hz / 3 and lamp.intersects(MESSAGE))
+			var now := signf(roundf(lamp.position.x - last.position.x))
+			turns += int(now != 0.0 and now != way)
+			way = now if now != 0.0 else way
+			last = lamp
+		_t.eq("%d Hz: it is off the message in a third of a second" % hz, on, 0)
+		_t.check("%d Hz: it slides there and back, once each" % hz, turns == 2 and step <= EdgeMarkers.ASIDE_PXS / hz + 1.5, "%d ways, %.1f px in a tick" % [turns, step])
+		_t.eq("%d Hz: and hangs where it was" % hz, last, home)
+	_markers.gate_points[0] = was
+	_markers.before_marks = Callable()
+
+
+func _hanging(hz: int) -> Rect2:
+	var marks: Array = _markers.glided(_markers.markers(SIZE), SIZE, 1.0 / hz).filter(func(mark): return mark.has("lamp"))
+	return EdgeMarkers.mark_body(marks[0]) if marks.size() == 1 else Rect2()
 
 
 func _ball_half() -> float:

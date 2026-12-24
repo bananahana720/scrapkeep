@@ -1043,7 +1043,7 @@ func _step_aside(view: Rect2, tip: Vector2, body: Rect2, taken: Array[Rect2], ke
 	var axis := _edge_tangent(view, tip)
 	var way := ScreenRegions.make_way(body, _over_marks, axis, _aside_side.get(key, 0.0), func(there: Rect2) -> bool:
 		return view.grow(1.0).has_point(tip + there.position - body.position) and not taken.any(func(other: Rect2): return other.intersects(there)))
-	_aside_side = {key: way.side}
+	_aside_side[key] = way.side
 	return axis * way.push
 
 

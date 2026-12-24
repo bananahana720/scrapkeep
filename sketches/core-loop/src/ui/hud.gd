@@ -1893,10 +1893,10 @@ func _ball_readouts() -> Array[Rect2]:
 	return out
 
 
-# What the marks at the edge make way for: over all the ball, then what hit it, then the gauge, the tools and the
-# count while it is there. The marks come next, and the names over machines last (edge_markers.gd).
+# What the marks at the edge make way for: over all the ball, then what hit it, then the message and the cards, then
+# the gauge, the tools and the count while it is there. The marks come next, and the names over machines last (edge_markers.gd).
 func before_marks() -> Dictionary:
-	return {"over": [ball_rect(), hurt_mark.rect()],
+	return {"over": [ball_rect(), hurt_mark.rect()] + _plate_rects(),
 		"corner": [_rect_of(_health), _rect_of(ability_bar)] + ([_rect_of(_cogs)] if _cogs.modulate.a > 0.0 else [])}
 
 
@@ -1946,12 +1946,19 @@ func open_core_rect() -> Rect2:
 	return Rect2(size.x / 3.0, 0.0, size.x / 3.0, size.y) if open else Rect2()
 
 
-# The job line and every card the HUD has up.
-func card_rects() -> Array[Rect2]:
-	var out: Array[Rect2] = [objective_rect()]
+# The message at the top and the cards with a place of their own: they stay where they are.
+func _plate_rects() -> Array[Rect2]:
+	var out: Array[Rect2] = []
 	for control in [_toast_plate, _ach_panel, _lore_panel, _corner_chip, launch_card]:
 		if control != null and control.is_visible_in_tree():
 			out.append(control.get_global_rect())
+	return out
+
+
+# The job line and every card the HUD has up.
+func card_rects() -> Array[Rect2]:
+	var out: Array[Rect2] = [objective_rect()]
+	out.append_array(_plate_rects())
 	if pickup_lines.showing():
 		out.append(pickup_lines.rect())
 	if part_name.visible:
