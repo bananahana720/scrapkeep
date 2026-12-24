@@ -505,10 +505,13 @@ func _watch_turn(delta: float) -> void:
 	if not _turn_due or director.said_now("turn"):
 		return
 	var here := _zone() == MomentRows.TURN.zone or director.anywhere("turn", _pilot())
-	if not here or _alone < TURN_ALONE_S or _game.flow.state_name() == "boss" or not _drawer.open_for_line(false):
+	var state: String = _game.flow.state_name()
+	var leaving: bool = _zone() == MomentRows.TURN.door and state in ["gates", "launch"]
+	var quiet: bool = not _drawer.in_combat() if leaving else _alone >= TURN_ALONE_S and state != "boss"
+	if not here or not quiet or not _drawer.open_for_line(false, leaving):
 		director.forget("turn")
-	elif not hushed() and not director.is_waiting("turn"):
-		director.notice("turn")
+	elif not hushed() and (leaving or not director.is_waiting("turn")):
+		director.notice("turn", {"last_call": leaving})
 
 
 func _turn_reached() -> bool:

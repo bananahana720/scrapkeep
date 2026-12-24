@@ -298,7 +298,7 @@ func step(delta: float, scene: Dictionary = {}) -> Dictionary:
 	# a moment that names the quiet it needs.
 	if blocker == "resting":
 		alone = _waiting.keys().filter(func(m): return MOMENTS[m].get("boss", false) \
-			or (MOMENTS[m].has("gap") and _since_said >= float(MOMENTS[m].gap)))
+			or (MOMENTS[m].has("gap") and (_last_call(m) or _since_said >= float(MOMENTS[m].gap))))
 		if not alone.is_empty():
 			blocker = _blocker(scene, true)
 	if blocker == "":
@@ -309,6 +309,10 @@ func step(delta: float, scene: Dictionary = {}) -> Dictionary:
 	for moment in _waiting:
 		_waiting[moment].why = blocker
 	return {}
+
+
+func _last_call(moment: String) -> bool:
+	return _waiting[moment].detail.get("last_call", false)
 
 
 # A patient moment's wait does not run while a fight, an opening still owed or a line on air holds it.
@@ -401,7 +405,7 @@ func _pick(scene: Dictionary, alone: Array) -> Dictionary:
 				continue
 			var other_side := is_other_side(speaker)
 			var past: bool = rule.get("after_fight", false)
-			var room := "free_urgent" if rule.get("in_fight", false) else ("free_marks" if past else ("free_fight" if other_side else "free"))
+			var room := "free_urgent" if rule.get("in_fight", false) else ("free_marks" if past else ("free_fight" if other_side or _last_call(moment) else "free"))
 			if not scene.get(room, false):
 				_waiting[moment].why = "screen"
 			elif scene.get("fighting", false) and not (rule.get("in_fight", false) or other_side or past):

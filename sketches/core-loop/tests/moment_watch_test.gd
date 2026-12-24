@@ -43,6 +43,7 @@ class Player extends RefCounted:
 
 class Flow extends RefCounted:
 	var boss := false
+	var state := "stage"
 	var warden: Node3D
 
 	func engaged() -> bool:
@@ -52,7 +53,7 @@ class Flow extends RefCounted:
 		return true
 
 	func state_name() -> String:
-		return "boss" if boss else "stage"
+		return "boss" if boss else state
 
 	func last_hit_source() -> String:
 		return "chaser"
@@ -571,6 +572,24 @@ func _turn() -> void:
 	missed[0].events.stage_entered.emit(5, false)
 	_play(missed, 40.0, 0.1)
 	_t.eq("the next park has it, in words that fit any park", missed[2].lines, ["turn"])
+
+	# Hunted through the last two parks: the way from the open beacon to the boss's door is the last chance.
+	for state in ["stage", "gates", "launch"]:
+		var hunted := _on_the_way("turn_hunted_" + state, "runner_gunner")
+		hunted[0].combat.spatial_hash.near = [{"kind": "chaser"}]
+		hunted[0].ctx.run.stage = 5
+		hunted[0].events.stage_entered.emit(5, false)
+		_play(hunted, 30.0, 0.1)
+		hunted[0].ctx.run.stage = 6
+		hunted[0].events.stage_entered.emit(6, false)
+		hunted[2].fighting = true
+		_play(hunted, 30.0, 0.1)
+		hunted[0].flow.state = state
+		_play(hunted, 5.0, 0.1)
+		_t.eq("not in a fight, state %s" % state, hunted[2].lines, [])
+		hunted[2].fighting = false
+		_play(hunted, 1.0, 0.1)
+		_t.eq("and with a machine near only on the way out, state %s" % state, hunted[2].lines, [] if state == "stage" else ["turn"])
 	var bound := _on_the_way("turn_bound", "pylon_engineer", 5)
 	_play(bound, 60.0, 0.1)
 	_t.eq("words about the room stay there", bound[2].lines, [])

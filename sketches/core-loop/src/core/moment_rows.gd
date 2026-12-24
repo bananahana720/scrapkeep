@@ -43,8 +43,12 @@ extends RefCounted
 # earlier run; before that it is certain. asked_for: whoever raises it goes on until it was heard, so
 # a line of it that was cut does not come again by itself.
 
-# Where the turn is due: the room in that zone, or anywhere past it.
-const TURN := {"zone": "2-2", "at": Vector2(0.0, -20.0), "within": 45.0}
+# last_call: carried by a notice that will not come again in this run. It sits out no rest, and may be
+# said over the words at the gates.
+
+# Where the turn is due: the room in that zone, or anywhere past it. Once the beacon of the zone "door" is open,
+# the way to the boss is the last chance for it.
+const TURN := {"zone": "2-2", "at": Vector2(0.0, -20.0), "within": 45.0, "door": "3-2"}
 
 const ROWS := {
 	"turn": {"rank": 99, "wait": 60.0, "first": true, "set_piece": true, "fixed": true, "odds": true, "until_heard": true,

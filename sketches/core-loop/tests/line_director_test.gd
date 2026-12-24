@@ -913,6 +913,13 @@ func _turn() -> void:
 	director.cut()
 	_t.check("cut, it is not heard, and it does not come by itself",
 		not director.said_now("turn") and _play(director, 60.0, scene).is_empty())
+	for last in [false, true]:
+		director = _director(rows)
+		director.notice("trace_seen")
+		_play(director, 0.1, scene)
+		director.notice("turn", {"things": ["knocks"], "last_call": last})
+		_t.eq("the last call sits out no rest and is said at the gates" if last else "any other waits for both",
+			_play(director, 3.0, scene.merged({"free": false}, true)), ["turn"] if last else [])
 
 
 # What the player has not seen is told, one answer an evening, the earliest first, once ever.
