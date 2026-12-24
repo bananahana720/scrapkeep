@@ -744,7 +744,7 @@
     "sketches/core-loop/tests/moment_voices_test.gd": 2,
     "sketches/core-loop/tests/movement_bughunt_test.gd": 5,
     "sketches/core-loop/tests/music_brindle_release_test.gd": 12,
-    "sketches/core-loop/tests/music_dsp_test.gd": 22,
+    "sketches/core-loop/tests/music_dsp_test.gd": 21,
     "sketches/core-loop/tests/music_params_ace_game_test.gd": 18,
     "sketches/core-loop/tests/music_params_retry_game_test.gd": 6,
     "sketches/core-loop/tests/music_params_test.gd": 18,
