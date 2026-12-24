@@ -263,6 +263,8 @@ var _warnings := WarningQueue.new()
 var _releasing: Array[Dictionary] = []
 const RELEASE_S := 0.06
 const RELEASE_DB_S := 700.0
+# An attack that is called off fades. One that strikes ends its warning at once, and that cut says so.
+const CALLED_OFF_S := 0.1
 var _spatial_seq := 0
 var allow_spatial_without_live_output := false
 var _weather_bed_player: AudioStreamPlayer
@@ -3703,14 +3705,39 @@ func _warn_threat(node) -> void:
 
 
 # The named warning of an attack, heard from its attacker. `tele` is its mark on the floor, when it has one: the general
-# warning of that mark then stays away, and this one is as loud as that would have been.
-func attack_warning(sound: String, attacker: Vector3, seconds: float, tele: Node = null, pitch := 1.0, db := 0.0) -> void:
+# warning of that mark then stays away, and this one is as loud as that would have been. One that `peaks_at_end` is
+# cut to its last `seconds` when the attack is nearer than the sound is long. Returns the attack, for end_attack_warning().
+func attack_warning(sound: String, attacker: Vector3, seconds: float, tele: Node = null, pitch := 1.0, db := 0.0, peaks_at_end := false) -> Dictionary:
 	var strikes: Vector3 = tele.threat_at() if tele != null and tele.has_method("threat_at") else attacker
 	const KIND := "threat_projectile"
 	var priority := int(EventKinds.THREAT_ROWS[KIND]["priority"])
 	var one := WarningQueue.attack(tele, strikes, clock, seconds)
 	one["named"] = true
-	_say_warning(KIND, sound, attacker, _warning_db(KIND, priority) + db, priority, one, false, pitch)
+	var voice := _say_warning(KIND, sound, attacker, _warning_db(KIND, priority) + db, priority, one, false, pitch)
+	if voice.is_empty():
+		return one
+	one["handle"] = voice["handle"]
+	if peaks_at_end and voice["attacks"].size() == 1:
+		var speaker := _spatial_voice(voice["handle"])
+		var too_long := speaker.stream.get_length() - seconds if speaker != null else 0.0
+		if too_long > 0.02:
+			# A seek in the frame a 3D player starts in is lost.
+			speaker.play(too_long)
+	return one
+
+
+# Takes an attack out of its voice. The voice stops with the last attack it speaks for: at the blow, or in a short fade
+# when the attack was `called_off`.
+func end_attack_warning(one: Dictionary, called_off := false) -> void:
+	var voice := _warnings.leave(one)
+	if not voice.is_empty():
+		_warnings.close(voice)
+	# An attack that ran out its time has left the queue already, its sound may still be playing.
+	var handle: Dictionary = one.get("handle", {}) if voice.is_empty() else voice["handle"]
+	if handle.is_empty() or _warnings.voices().any(func(other: Dictionary) -> bool: return other["handle"] == handle):
+		return
+	if _spatial_voice(handle) != null:
+		_stop_held_voice(handle, CALLED_OFF_S if called_off else RELEASE_S)
 
 
 # A threat's own priority counts in full, where the table of kinds would lower it.
@@ -3762,10 +3789,12 @@ func _step_releases(delta: float) -> void:
 			speaker.stop()
 			_releasing.remove_at(i)
 		else:
-			speaker.volume_db -= RELEASE_DB_S * delta
+			speaker.volume_db -= float(one["db_s"]) * delta
 
 
 func _order_warnings() -> void:
+	for one in _warnings.called_off(clock):
+		end_attack_warning(one, true)
 	var ball = ctx.player if ctx != null else null
 	var here: bool = ball != null and is_instance_valid(ball) and ball.has_method("shown_position")
 	_warnings.order(clock, ball.shown_position() if here else Vector3.ZERO, ball.planar_velocity() if here else Vector3.ZERO,
@@ -3860,7 +3889,7 @@ func _end_hum(node_id: int) -> void:
 
 
 # A voice is held as its pool slot's handle, or as a stream id on the flat player.
-func _stop_held_voice(entry: Variant) -> void:
+func _stop_held_voice(entry: Variant, fade_s := RELEASE_S) -> void:
 	if entry is Dictionary:
 		var idx := int(entry.get("slot", -1))
 		if idx >= 0 and idx < _spatial_slots.size():
@@ -3873,7 +3902,7 @@ func _stop_held_voice(entry: Variant) -> void:
 					slot["seq"] = _spatial_seq
 					slot["priority"] = 0
 					slot["sound"] = ""
-					_releasing.append({"speaker": p, "slot": idx, "seq": _spatial_seq, "left": RELEASE_S})
+					_releasing.append({"speaker": p, "slot": idx, "seq": _spatial_seq, "left": fade_s, "db_s": RELEASE_DB_S * RELEASE_S / fade_s})
 				slot["playing"] = false
 				_spatial_roomed.erase(idx)
 	elif entry is int and _voice_live(int(entry)):
@@ -4112,6 +4141,7 @@ func wire_optional() -> void:
 	_listen_optional(events, "synergy_discovered", _on_synergy)
 	_listen_optional(events, "line_state_changed", _on_line_state)
 	_listen_optional(events, "grapple_released", _stop_hum, true)
+	_listen_optional(events, "hook_thrown_empty", func(): play("hook_thrown_empty", 0.0, Harmony.ratio(_pitch_rng.randf_range(-0.7, 0.7))))
 	_listen_optional(events, "verb_failed", _on_verb_failed)
 	_listen_optional(events, "cause_armed", _on_cause_armed)
 	_listen_optional(events, "cause_fired", _on_cause_fired)

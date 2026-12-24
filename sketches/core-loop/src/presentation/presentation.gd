@@ -112,6 +112,8 @@ var _dismiss_wired := {}
 var _impulse_wired := {}
 var _windup_states := {}
 var _phase_windups := {}
+# Every wind-up that is shown: its sign, what attack_warning() returned for its sound, and whether that ends with the blow.
+var _windups_shown := {}
 const BANNER_SCREENS := ["title", "class_select", "summary", "dead", "victory"]
 const SET_KEY := "set:"
 const PILOT_IMPULSE_EVENTS := ["player_hit", "shot_fired", "boss_defeated"]
@@ -475,6 +477,7 @@ func _on_windup_phase(facts: Dictionary, enemy: Node) -> void:
 	var key := "%d:%s" % [enemy.get_instance_id(), String(facts.get("row", ""))]
 	if facts.get("phase", "") != "windup":
 		_phase_windups.erase(key)
+		_end_windup(key, facts.phase == "cancelled")
 		return
 	var inst := int(facts.get("instance", 0))
 	if inst > 0 and int(_phase_windups.get(key, -1)) == inst:
@@ -492,17 +495,39 @@ func _show_windup(enemy: Node, facts: Dictionary) -> void:
 	var remaining: float = WindupRows.remaining_seconds(cue, float(facts.get("progress", 0.0)))
 	if remaining <= 0.0:
 		return
-	vfx.glyph("enemy_spawned", facts.at, 1.0, 1.0, remaining, Vector3.ZERO,
-		cue.shape, EventKinds.role_color(cue.color_role), "P1")
-	if cue.sound != EventKinds.NONE:
+	var shown := {"at": facts.at, "warning": {}, "cut": cue.ends_with_windup,
+		"sign": vfx.glyph("enemy_spawned", facts.at, 1.0, 1.0, remaining, Vector3.ZERO,
+			cue.shape, EventKinds.role_color(cue.color_role), "P1")}
+	_windups_shown["%d:%s" % [enemy.get_instance_id(), facts.row]] = shown
+	if cue.sound != EventKinds.NONE and not (enemy.has_method("mark_warns") and enemy.mark_warns()):
 		var heard_at: Vector3 = enemy.global_position if cue.heard_from_body else facts.at
-		audio.attack_warning(cue.sound, heard_at, remaining, enemy.telegraph() if enemy.has_method("telegraph") else null)
+		shown.warning = audio.attack_warning(cue.sound, heard_at, remaining, enemy.telegraph() if enemy.has_method("telegraph") else null,
+			1.0, 0.0, cue.ends_with_windup)
+
+
+# A wind-up that was `called_off` takes its sign and its sound away with it.
+func _end_windup(key: String, called_off: bool) -> void:
+	var shown: Dictionary = _windups_shown.get(key, {})
+	_windups_shown.erase(key)
+	if shown.is_empty():
+		return
+	if called_off:
+		vfx.end_glyph(shown.sign, shown.at)
+	if not shown.warning.is_empty() and (called_off or shown.cut):
+		audio.end_attack_warning(shown.warning, called_off)
+
+
+# How many machines are shown winding up.
+func windups_shown() -> int:
+	return _windups_shown.size()
 
 
 func _physics_process(_delta: float) -> void:
 	if ctx == null or not ctx.flow.in_play():
 		_windup_states.clear()
 		_phase_windups.clear()
+		for key in _windups_shown.keys():
+			_end_windup(key, false)
 		return
 	if not _boils_wired and ctx.spawner != null and ctx.spawner.get("boils") != null:
 		_boils_wired = true
@@ -517,6 +542,9 @@ func _physics_process(_delta: float) -> void:
 			active[key] = true
 			if not _windup_states.has(key) and not _phase_windups.has(key):
 				_show_windup(enemy, facts)
+	for key in _windup_states:
+		if not active.has(key) and not _phase_windups.has(key):
+			_end_windup(key, true)
 	_windup_states = active
 
 
