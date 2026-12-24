@@ -830,7 +830,7 @@ func _step_crane(i: int, delta: float, ball: Vector3) -> void:
 			works.score(phase, works.mouth(), ship.magnets[i].point_id)
 			if clock < _braked_until:
 				return
-	ship.set_magnet(i, at, glow * FlashGuard.spike(0.5, 1.0), h)
+	ship.set_magnet(i, at, glow * FlashGuard.spike(0.5, 1.0), h, works.loads[i].magnet_shake())
 
 
 func _head(h, angle: float, r: float) -> Vector3:

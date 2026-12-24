@@ -4,7 +4,7 @@ extends SceneTree
 # godot --path sketches/core-loop --resolution 1280x720 --fixed-fps 30 --write-movie <film.avi> \
 #   --script res://tools/brindle_moments.gd -- --moment=arrival
 # --moment is arrival (add --forward to hold forward), furnace (add --away for the mouth turned from the ball),
-# clump (a hooked load that is held and never let go) or charge (a pilot plays the third phase for 30 s).
+# clump (a hooked load that is held and never let go; --behind keeps the player's own view) or charge (a pilot plays the third phase for 30 s).
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tools/support/boss_harness.gd")
@@ -168,7 +168,10 @@ func _clump() -> void:
 	at.y = _boss.arena.ground(at) + 1.05
 	_game.player.reset_to(at, out.cross(Vector3.UP) * 3.0)
 	_hook = clump
-	physics_frame.connect(_watch_load)
+	if _args.has("behind"):
+		_game.camera.snap(-out, 0.0)
+	else:
+		physics_frame.connect(_watch_load)
 	await _wait(0.5)
 	_game.player.source.hold = {"harpoon_held": true}
 	_game.player.grapple_to(clump.global_position, Vector3.ZERO, clump)

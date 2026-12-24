@@ -21,6 +21,8 @@ const CREAKS := 4
 const TAUT_M := 0.35
 const SHAKE_FIRST_M := 0.14
 const SHAKE_M := 0.36
+# With reduced motion the magnet over it swings this much of its way.
+const CALM_SHARE := 0.5
 const DROP_GRAVITY := 34.0
 enum { EMPTY, LIFT, HANG, FLUNG, SPENT, DROPPED }
 
@@ -29,6 +31,7 @@ var hooks := 0
 var stolen := 0
 var _released := false
 var _strain := 0.0
+var _taut := false
 var _state := EMPTY
 var _time := 0.0
 var _velocity := Vector3.ZERO
@@ -91,6 +94,7 @@ func retire() -> void:
 	_state = EMPTY
 	_released = false
 	_strain = 0.0
+	_taut = false
 	_bundle.position = Vector3.ZERO
 	hooked = false
 	hide()
@@ -244,15 +248,27 @@ func step(dt: float, magnet: Vector3, mouth: Vector3, ball: Vector3, velocity: V
 
 func _work_loose(dt: float, attached: bool, ball: Vector3, kit) -> void:
 	var was := _strain
-	if attached and ball.distance_to(global_position) >= kit.rope - TAUT_M:
+	_taut = attached and ball.distance_to(global_position) >= kit.rope - TAUT_M
+	if _taut:
 		_strain = minf(STRAIN, _strain + dt)
 		# The first sign comes with the first pull, so that it is felt at once.
 		if ceili(_strain / STRAIN * CREAKS) > ceili(was / STRAIN * CREAKS):
 			strained.emit(global_position, _strain / STRAIN)
 	else:
 		_strain = maxf(0.0, _strain - 0.5 * dt)
-	var shake := 0.0 if MotionPrefs.reduced_motion or _strain <= 0.0 else lerpf(SHAKE_FIRST_M, SHAKE_M, _strain / STRAIN)
-	_bundle.position = Vector3(sin(_time * 61.0), sin(_time * 47.0 + 1.0), sin(_time * 53.0 + 2.0)) * shake
+	_bundle.position = Vector3.ZERO if MotionPrefs.reduced_motion or _strain <= 0.0 else _shake()
+
+
+func _shake() -> Vector3:
+	return Vector3(sin(_time * 61.0), sin(_time * 47.0 + 1.0), sin(_time * 53.0 + 2.0)) * lerpf(SHAKE_FIRST_M, SHAKE_M, _strain / STRAIN)
+
+
+# The magnet over it rattles along while the rope is taut, where the ball does not cover it. Only drawn:
+# magnet, hook and load are where they were.
+func magnet_shake() -> Vector3:
+	if not _taut or _state != HANG:
+		return Vector3.ZERO
+	return _shake() * (CALM_SHARE if MotionPrefs.reduced_motion else 1.0)
 
 
 # Count contact at the two surfaces. Sweep the next tick so a fast
