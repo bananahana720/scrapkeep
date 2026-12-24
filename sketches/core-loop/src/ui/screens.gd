@@ -60,6 +60,8 @@ const MENU_STATES := ["title", "class_select", "dead", "victory", "summary"]
 const END_STATES := ["dead", "summary"]
 const TITLE := "SCRAPKEEP"
 const STAMP_FROM := 1.35
+# How long the page of a won world stands before it makes room for a choice.
+const WON_PAGE_S := 2.0
 const STAMP_TIME := 0.18
 const STAMP_TILT := -6.0
 const ENDING_HOLD := 1.0
@@ -96,6 +98,7 @@ var _victory_trophy := ""
 var _seal: Control
 var _results_pilot: Control
 var _veil_wait := 0.0
+var _won_page_s := INF
 var _still_wait := false
 
 var _dawn_backdrop: Control
@@ -842,6 +845,7 @@ func _on_flow_changed(state: String) -> void:
 	if _veil_wait > 0.0 or _still_wait or state not in MENU_STATES or _morning_tells():
 		_hide_menu()
 	else:
+		_won_page_s = 0.0
 		_fade(true)
 	_update_enabled()
 
@@ -888,7 +892,27 @@ func hide_end_page() -> void:
 		_hide_menu()
 
 
+# Asked every tick by a choice that comes after the win: the page of the won world is read first, then it leaves, and
+# true says the screen is free.
+func clear_won_page() -> bool:
+	if _state != "victory":
+		return true
+	if _veil_wait > 0.0 and not game.flow.win_still_telling() or _won_page_s < WON_PAGE_S:
+		return false
+	_veil_wait = 0.0
+	if not visible:
+		return true
+	if _won_page_s < INF:
+		_won_page_s = INF
+		_fade(false)
+	elif _tween == null or not _tween.is_running():
+		_hide_menu()
+	return not visible
+
+
 func _step_veil_wait(delta: float) -> void:
+	if not get_tree().paused:
+		_won_page_s += delta
 	if _veil_wait <= 0.0 or get_tree().paused:
 		return
 	_veil_wait -= delta
@@ -900,6 +924,7 @@ func _step_veil_wait(delta: float) -> void:
 	if _veil_wait <= 0.0 or game.flow.victory_veil <= 0.0 or _state != "victory":
 		_veil_wait = 0.0
 		if _state == "victory":
+			_won_page_s = 0.0
 			_fade(true)
 			_stamp()
 

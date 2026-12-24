@@ -167,16 +167,17 @@ func _sync_pick() -> void:
 
 
 # The turn of the craft is chosen where the world was won: the win has told all it has to tell, and the ride to the next
-# world has not begun. True holds the ride back, until the card has gone from the screen.
+# world has not begun. The page of the won world is read first; the ball rolls on meanwhile. True holds the ride back,
+# until the card has gone from the screen.
 func hold_ride() -> bool:
 	if pick.visible:
 		return true
-	if _asked_ahead:
-		return false
-	_asked_ahead = true
 	var world = game.get("world")
-	if world == null or not world.has_method("offer_turn_ahead") or not world.offer_turn_ahead() or not armed:
+	if _asked_ahead or world == null or not world.has_method("offer_turn_ahead") or not world.offer_turn_ahead() or not armed:
 		return false
+	if game.screens != null and not game.screens.clear_won_page():
+		return true
+	_asked_ahead = true
 	open_pick()
 	return pick.is_open()
 

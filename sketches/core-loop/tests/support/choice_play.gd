@@ -91,7 +91,7 @@ func _tick() -> void:
 	var open: bool = _shop.pick.is_open()
 	if open and not _was_open:
 		_speed = before
-		_opened.append({"stage": _game.run.stage, "state": _game.flow.state_name(), "steered": _steered, "depth": _shop.pick.depth})
+		_opened.append({"stage": _game.run.stage, "state": _game.flow.state_name(), "steered": _steered, "depth": _shop.pick.depth, "page": _game.screens.visible})
 	_was_open = open
 	if not paused and _game.flow.in_stage():
 		_landed = _landed or player.state.grounded
@@ -194,6 +194,7 @@ func _whole_run(pilot: String, shift: int) -> void:
 	var ahead := _opened.filter(func(row): return row["state"] == "victory")
 	_t.eq("%s: every turn is chosen where the world was won" % pilot, ahead.map(func(row): return [row["stage"], row["depth"]]),
 		range(1, turns + 1).map(func(n): return [n * 2, -n]))
+	_t.check("%s: the page of the won world has gone by then" % pilot, ahead.all(func(row): return not row["page"]))
 	var there := _opened.filter(func(row): return row["state"] != "victory")
 	_t.eq("%s: an upgrade in each second park and no other card" % pilot, there.map(func(row): return row["stage"]), [2, 4, 6])
 	_t.check("%s: none before ten seconds of steering" % pilot, there.all(func(row): return row["steered"] >= ChoiceWait.STEERED_S - 0.05),
