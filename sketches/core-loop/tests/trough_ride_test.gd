@@ -24,7 +24,7 @@ extends SceneTree
 # (l) the lens behind a ball on the outside wall of a bend stays between the walls, riding, sagging and tipping, and
 #     moves smoothly; looking across the trough, over the rim, or from the canyon floor it is left alone;
 # (r) the flood soaks a ball where water is drawn and nowhere else: not on the rock beside it, not under the trough, not
-#     through its wall, and not over the surface;
+#     through its wall, not over the surface, and not in the air where a span has come down, at 60, 90 and 120 Hz;
 # (j) the last three spans are kept from the flood and come down one a call, never one the player is near.
 
 const Trough := preload("res://src/world/trough.gd")
@@ -40,6 +40,8 @@ const MACHINE_CLEAR_M := 8.0
 const HELD := 3
 # As fast as the deck may move up or down where the ball rolls on it.
 const DECK_MPS := 3.0
+# How fast a ball rolls back off a broken edge, and how far it is followed down.
+const OVER_A_HOLE := Vector2(8.0, 3.0)
 
 var t := preload("res://tests/support/t.gd").new("trough_ride_test")
 var row := {}
@@ -57,6 +59,7 @@ func _initialize() -> void:
 	_push()
 	for hz in [60, 90, 120]:
 		_spans(hz)
+		_over_a_hole(hz)
 	_ends()
 	_again()
 	_shader()
@@ -351,6 +354,42 @@ func _soaked() -> void:
 		t.check("(r) %s it soaks a ball where water is drawn and nowhere else" % ("below" if below else "in the trough"), wrong.is_empty(), str(wrong))
 
 
+# The first spans are down, the flood stands behind the next one, and the ball rolls back off that one's edge.
+func _over_a_hole(hz: int) -> void:
+	for down: int in [1, 3]:
+		var ride := _ride()
+		ride.begin()
+		for i in down:
+			ride.fallen[i] = 1
+		var edge := ride.trough.spans[down].x
+		ride.front = edge + 60.0
+		ride.trough_front = ride.front
+		var d := edge + 2.0
+		var up := 1.0
+		var fell := 0.0
+		var on_deck := 0
+		var in_air := 0
+		var ticks := 0
+		while up > -OVER_A_HOLE.y and not ride.on_ground_line:
+			d -= OVER_A_HOLE.x / hz
+			if d < edge:
+				fell += 9.8 / hz
+				up -= fell / hz
+				ticks += 1
+			ride.step(1.0 / hz, _at(ride, d, up), ride.trough.line.tangent(d) * -OVER_A_HOLE.x)
+			if d >= edge:
+				on_deck += int(ride.caught)
+			else:
+				in_air += int(ride.caught)
+		t.check("(r) %d down at %d Hz: a ball that rolls back off the edge is wet on the deck and dry over the hole" % [down, hz],
+			on_deck > 0 and ticks > hz / 5 and in_air == 0, "wet for %d ticks on it, %.2f s over the hole" % [on_deck, float(in_air) / hz])
+	var ride := _ride()
+	ride.begin()
+	ride.fallen[ride.trough.break_span] = 1
+	var gap := ride.trough.spans[ride.trough.break_span]
+	t.check("(r) at %d Hz: over the gap in the bridge, where the water still falls, it is wet" % hz, _soaks(ride, gap.x + 3.0, _at(ride, gap.x + 3.0)))
+
+
 func _soaks(ride: TroughRide, d: float, ball: Vector3, behind := 60.0) -> bool:
 	ride.front = d + behind
 	ride.step(0.0, ball, Vector3.ZERO)
@@ -428,6 +467,20 @@ func _no_ghost_water() -> void:
 	for i in 3:
 		ride.fallen[i] = 1
 	ride.fallen[trough.break_span] = 1
+	# First with the flood just past the three that are down, so that it would stand in the air over all of them.
+	ride.front = trough.spans[2].y + 60.0
+	ride.trough_front = ride.front
+	show.call(0.1)
+	var drawn := _water_at(flood, 0)
+	var soaked := {"over the hole": 0, "on the deck": 0}
+	for d in range(int(trough.spans[0].x) + 2, int(ride.front) - 6):
+		ride.step(0.0, _at(ride, d), Vector3.ZERO)
+		if ride.caught:
+			soaked["over the hole" if float(d) < trough.spans[2].y else "on the deck"] += 1
+	t.check("(s) over the three that are down no water is drawn and no ball is wet", soaked["over the hole"] == 0 and soaked["on the deck"] > 40
+		and not drawn.any(func(d: float) -> bool: return d > trough.spans[0].x and d < trough.spans[2].y), "%s, drawn at %s" % [soaked, drawn])
+	ride.front = edge + 60.0
+	ride.trough_front = ride.front
 	show.call(2.0)
 	var wet := _water_at(flood, 0)
 	t.check("(s) no water hangs where a span has come down", wet.all(func(d: float) -> bool: return d < trough.spans[0].x or d > trough.spans[2].y) and wet.has(edge - 5.0), str(wet))
