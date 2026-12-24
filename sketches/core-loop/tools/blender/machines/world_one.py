@@ -658,16 +658,31 @@ def plated_brute():
         b.box((0.30, 1.30, 0.24), (s * 1.62, 0, 3.62), mat="cast", ch=0.04)
     b.beam((-1.75, -0.30, 3.60), (1.75, -0.30, 3.60), 0.26, 0.38, "painted", "petrol")
     b.beam((-1.75, 0.30, 3.60), (1.75, 0.30, 3.60), 0.26, 0.38, "painted", "petrol")
-    b.lathe([(0, 0), (0, 0.34), (0.07, 0.34), (0.07, 0.22), (1.33, 0.22), (1.33, 0.34), (1.4, 0.34), (1.4, 0)], (-0.7, 0, 4.02), (1, 0, 4.02), 20, "cast")
+    b.lathe([(0, 0), (0, 0.34), (0.07, 0.34), (0.07, 0.22), (1.33, 0.22), (1.33, 0.34), (1.4, 0.34), (1.4, 0)], (-0.7, 0, 4.02), (1, 0, 4.02), 10, "cast")
     # Boiler between the legs.
-    b.lathe([(0, 0), (0, 0.55), (0.06, 0.62), (1.50, 0.62), (1.62, 0.52), (1.78, 0.28), (1.80, 0)], (0, -0.42, 0.55), None, 24, "rust")
+    b.lathe([(0, 0), (0, 0.55), (0.06, 0.62), (1.50, 0.62), (1.62, 0.52), (1.78, 0.28), (1.80, 0)], (0, -0.42, 0.55), None, 14, "rust")
     for z in (0.75, 1.35, 1.95):
-        b.lathe([(-0.04, 0.622), (-0.04, 0.655), (0.04, 0.655), (0.04, 0.622)], (0, -0.42, z), None, 24, "painted", "petrol")
+        b.lathe([(-0.04, 0.622), (-0.04, 0.655), (0.04, 0.655), (0.04, 0.622)], (0, -0.42, z), None, 14, "painted", "petrol")
     b.beam((-1.6, -0.42, 0.62), (1.6, -0.42, 0.62), 0.24, 0.20, "cast")
     b.beam((-1.6, 0.42, 0.62), (1.6, 0.42, 0.62), 0.18, 0.18, "cast")
     for s in (-1, 1):
-        b.beam((s * 0.86, 0.57, 0.53), (s * 0.86, 0.57, 2.36), 0.12, 0.14, "cast")
-    b.lathe([(0, 0.10), (0.9, 0.10), (0.9, 0.14), (1.0, 0.14), (1.0, 0.08)], (0.0, -0.55, 2.3), None, 12, "rust")
+        # The rack the stoplogs ride in: two arms out in front, two posts.
+        b.beam((s * 0.86, 0.36, 0.60), (s * 0.86, 1.06, 0.60), 0.16, 0.14, "cast")
+        b.beam((s * 0.86, 0.83, 0.53), (s * 0.86, 0.83, 2.36), 0.12, 0.14, "cast")
+    b.lathe([(0, 0.10), (0.9, 0.10), (0.9, 0.14), (1.0, 0.14), (1.0, 0.08)], (0.0, -0.55, 2.3), None, 10, "rust")
+    # The soft side, bare once the stoplogs are gone: the fire door, its pipes and its gauge.
+    b.disc((0, 0.24, 1.18), (0, 1, 0), 0.44, 0.10, 12, "cast")
+    b.disc((0, 0.32, 1.18), (0, 1, 0), 0.34, 0.07, 12, "steel")
+    b.box((0.72, 0.05, 0.09), (0, 0.38, 1.18), mat="cast", ch=0.015)
+    b.tube([(-0.12, 0.44, 1.18), (0, 0.44, 1.30), (0.12, 0.44, 1.18), (0, 0.44, 1.06)], 0.022, 6, "steel", steps=2, close=True)
+    for z in (0.98, 1.38):
+        b.box((0.20, 0.09, 0.10), (-0.44, 0.29, z), mat="cast", ch=0.02)
+    for s in (-1, 1):
+        b.tube([(s * 0.56, 0.20, 0.70), (s * 0.60, 0.30, 1.00), (s * 0.60, 0.30, 1.85), (s * 0.34, 0.16, 2.12), (s * 0.20, -0.10, 2.22)], 0.055, 6, "brass", steps=2)
+        b.lathe([(-0.05, 0), (-0.05, 0.095), (0.05, 0.095), (0.05, 0)], (s * 0.60, 0.30, 1.45), None, 8, "brass")
+    b.disc((0, 0.20, 1.86), (0, 1, 0), 0.17, 0.17, 12, "brass")
+    b.disc((0, 0.295, 1.86), (0, 1, 0), 0.14, 0.02, 12, "enamel", "cream")
+    b.box((0.02, 0.015, 0.12), (0.03, 0.312, 1.89), (0, 35, 0), "painted", "graphite", ch=0.003)
     m.lamp("BruteBody", (0, 0.62, 3.98), (0, 1, -0.5), 1.35, (0, 0.40, 3.7))
     b.number((-0.95, 0.432, 3.60), (0, 1, 0), 0.30)
     b.number((0.95, -0.432, 3.60), (0, -1, 0), 0.30)
@@ -676,25 +691,66 @@ def plated_brute():
         p = m.part(name, (s * 1.62, 0, 1.4), "BruteBody")
         p.box((0.98, 1.02, 1.05), (s * 1.62, 0, 1.20), mat="cast", ch=0.09, inset=0.10)
         p.box((1.08, 1.12, 0.22), (s * 1.62, 0, 0.66), mat="steel", ch=0.05)
-        p.tube([(s * 1.62, -0.16, 1.70), (s * 1.62, -0.16, 1.95), (s * 1.62, 0.16, 1.95), (s * 1.62, 0.16, 1.70)], 0.055, 8, "steel", steps=3)
-        p.rod((s * 1.62, 0, 1.9), (s * 1.62, 0, 3.6), 0.035, 7, "rope")
-    # Stoplogs across the front.
-    for i in range(3):
-        g = m.part("BrutePlate%d" % (i + 1), (0, 0.72, 0.95 + 0.56 * i), "BruteBody")
-        z = 0.95 + 0.56 * i
-        g.box((2.02, 0.20, 0.52), (0, 0.74, z), mat="timber", ch=0.04)
+        p.tube([(s * 1.62, -0.16, 1.70), (s * 1.62, -0.16, 1.95), (s * 1.62, 0.16, 1.95), (s * 1.62, 0.16, 1.70)], 0.055, 6, "steel", steps=3)
+        # A stamp's rod: it slides up through the head of the gantry, and stands over it when the weight is drawn.
+        p.rod((s * 1.62, 0, 1.6), (s * 1.62, 0, 3.86), 0.075, 8, "steel")
+        p.lathe([(0, 0), (0, 0.17), (0.05, 0.20), (0.17, 0.20), (0.22, 0.15), (0.22, 0)], (s * 1.62, 0, 3.80), None, 10, "cast")
+    # Stoplogs across the front, and the face the crew gave them: sight ports, a jaw that stands out, log hooks for tusks.
+    for i, (z, tall, out) in enumerate(((0.93, 0.54, 0.12), (1.50, 0.52, 0.0), (2.12, 0.64, 0.05))):
+        g = m.part("BrutePlate%d" % (i + 1), (0, 0.98, z), "BruteBody")
+        y = 1.0 + out
+        g.box((2.42, 0.20 + out, tall), (0, y - out * 0.5, z), mat="timber", ch=0.045)
         for s in (-1, 1):
-            g.box((0.16, 0.26, 0.54), (s * 0.86, 0.74, z), mat="rust", ch=0.03)
-            g.box((0.10, 0.12, 0.20), (s * 0.45, 0.88, z), mat="steel", ch=0.03)
-    m.breaks = [["Part_WeightL", "SlamPadLeft", 1.4], ["Part_WeightR", "SlamPadRight", 1.4], ["Part_Gantry", "BruteBody", 1.6], ["Part_LogA", "BrutePlate1", 0.5], ["Part_LogB", "BrutePlate2", 0.5], ["Part_LogC", "BrutePlate3", 0.5]]
-    m.rolling, m.tools = [], ["Part_LogA", "Part_LogB", "Part_LogC"]
+            g.box((0.18, 0.27 + out, tall + 0.02), (s * 1.09, y - out * 0.5, z), mat="rust", ch=0.03)
+            for d in (-0.15, 0.15):
+                g.nut((s * 1.09, y + 0.135, z + d), (0, 1, 0), 0.045, 0.04)
+        if i == 0:
+            for k in range(6):
+                g.box((0.20, 0.11, 0.26), (-0.70 + 0.28 * k, y + 0.12, z + 0.17), mat="steel", ch=0.03)
+            for s in (-1, 1):
+                g.tube([(s * 1.02, y + 0.06, z - 0.16), (s * 1.06, y + 0.34, z - 0.12), (s * 1.10, y + 0.42, z + 0.16), (s * 1.06, y + 0.36, z + 0.56)], 0.085, 8, "steel", steps=3)
+        elif i == 1:
+            # The ring they are lifted by.
+            g.box((0.26, 0.07, 0.24), (0, y + 0.12, z), mat="cast", ch=0.03)
+            g.tube([(-0.17, y + 0.20, z - 0.03), (-0.15, y + 0.20, z - 0.24), (0.15, y + 0.20, z - 0.24), (0.17, y + 0.20, z - 0.03), (0, y + 0.20, z + 0.05)], 0.032, 7, "steel", steps=3, close=True)
+        else:
+            for s in (-1, 1):
+                c = (s * 0.54, y, z - 0.03)
+                g.lathe([(0.08, 0.19), (0.08, 0.27), (0.17, 0.27), (0.20, 0.24), (0.20, 0.19), (0.11, 0.17), (0.11, 0)], c, (c[0], c[1] + 1, c[2]), 12, "steel")
+                g.disc((c[0], y + 0.115, c[2]), (0, 1, 0), 0.185, 0.02, 12, "rubber")
+                # Brows.
+                g.box((0.76, 0.24, 0.14), (s * 0.53, y + 0.16, z + 0.28), (0, s * -14, 0), "cast", ch=0.03)
+    m.socket("Exhaust", (0, -0.55, 3.32), "BruteBody", (0, 0, 1))
+    m.socket("PlateMark", (0, 1.53, 1.62), "BrutePlate2")
+    # Two steel clamps hold all three, so they go together. The game lights them: they say whether a hit would break them loose.
+    f = m.part("BruteFrame", (0, 0.98, 1.50), "BrutePlate2")
+    for s in (-1, 1):
+        f.beam((s * 1.27, 1.06, 0.56), (s * 1.27, 1.06, 2.55), 0.10, 0.16, "steel", up=(0, 1, 0))
+        for z in (0.60, 2.51):
+            f.beam((s * 1.24, 1.06, z), (s * 0.98, 1.06, z), 0.16, 0.08, "steel")
+    m.breaks = [["Part_WeightL", "SlamPadLeft", 1.4], ["Part_WeightR", "SlamPadRight", 1.4], ["Part_Gantry", "BruteBody", 1.6], ["Part_Frame", "BruteFrame", 0.4], ["Part_LogA", "BrutePlate1", 0.5], ["Part_LogB", "BrutePlate2", 0.5], ["Part_LogC", "BrutePlate3", 0.5]]
+    m.rolling, m.tools = [], ["Part_Frame", "Part_LogA", "Part_LogB", "Part_LogC"]
+    def stand(name, body, turn, left, right, brow=0):
+        m.pose(name, BruteBody=(body, turn), SlamPadLeft=((0, 0, left), (0, 0, 0)), SlamPadRight=((0, 0, right), (0, 0, 0)), BrutePlate3=((0, 0, 0), (brow, 0, 0)))
     m.pose("rest")
-    m.pose("notice", BruteBody=((0, 0, 0), (3, 0, 0)), SlamPadLeft=((0, 0, 0.35), (0, 0, 0)))
-    m.pose("windup", BruteBody=((0, -0.10, 0), (11, 0, 0)), SlamPadLeft=((0, 0, 1.95), (0, 0, 0)), SlamPadRight=((0, 0, 1.95), (0, 0, 0)))
-    m.pose("strike", BruteBody=((0, 0.10, -0.08), (-9, 0, 0)), SlamPadLeft=((0, 0, -0.45), (0, 0, 0)), SlamPadRight=((0, 0, -0.45), (0, 0, 0)))
-    m.pose("spent", BruteBody=((0, 0.04, -0.10), (-6, 0, 0)), SlamPadLeft=((0, 0, -0.45), (0, 0, 0)), SlamPadRight=((0, 0, -0.45), (0, 0, 0)))
-    m.pose("work", SlamPadLeft=((0, 0, 0.6), (0, 0, 0)))
-    m.pose("off", BruteBody=((0, 0, -0.10), (-3, 0, 2)), SlamPadLeft=((0, 0, -0.45), (0, 0, 0)), SlamPadRight=((0, 0, -0.45), (0, 0, 0)))
+    stand("notice", (0, 0, 0), (3, 0, 0), 0.35, 0, 5)
+    # Slam: both weights drawn, both rods stand over it.
+    stand("windup", (0, -0.10, 0.12), (11, 0, 0), 1.95, 1.95, -8)
+    stand("strike", (0, 0.10, 0.02), (-9, 0, 0), -0.45, -0.45, -8)
+    stand("spent", (0, 0.04, -0.02), (-6, 0, 0), -0.45, -0.45, 6)
+    # Charge: head down, up on its toes, and the weights swung out from the gantry like a bull's shoulders.
+    def shoulders(name, body, turn, swing):
+        far, up = 2.6 * math.sin(math.radians(swing)), 2.6 * (1 - math.cos(math.radians(swing))) - 0.40
+        m.pose(name, BruteBody=(body, turn), SlamPadLeft=((-far, 0, up), (0, swing, 0)), SlamPadRight=((far, 0, up), (0, -swing, 0)), BrutePlate3=((0, 0, 0), (-12, 0, 0)))
+    shoulders("charge", (0, 0.12, 0.20), (-19, 0, 0), 20)
+    shoulders("rush", (0, 0.20, 0.27), (-24, 0, 0), 9)
+    # Hurl: one weight drawn, and it leans away from it.
+    stand("hurl", (0.18, -0.05, 0.26), (4, 10, 0), 1.95, -0.40, -8)
+    stand("hurled", (-0.10, 0.10, 0.12), (-6, -5, 0), -0.45, -0.40, 0)
+    stand("work", (0, 0, 0), (0, 0, 0), 0.6, 0)
+    stand("off", (0, 0, -0.10), (-3, 0, 2), -0.45, -0.45, 8)
+    # Drawn at its real size, then brought to the body the ball hits: 3.1 m wide, its middle a little ahead of its feet.
+    m.fit(0.72, 0.28)
     return m
 
 
