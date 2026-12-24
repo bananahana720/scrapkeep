@@ -31,12 +31,13 @@ const BREATH := 1.8
 const LOST_AT := 0.96
 const FOUND_AT := 0.79
 const KNOCK_PLACE := "waking_bolts"
-# Where a ball that left the arena may come back: turns from the place it left by, nearest first.
-const BACK_TURNS := [0.0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2, 1.5, -1.5, 1.8, -1.8, 2.1, -2.1, 2.5, -2.5, PI]
-const BACK_TURNS_LANE := [0.0, 0.2, -0.2]
+# Where a ball that left the arena comes back: on the last floor so far before the foot of the climb, on every floor this far
+# from the machine, a cart and the edge of a mark, and not where the planks are lower than this.
 const BEFORE_FOOT := 0.5
 const BACK_OFF_MACHINE := 9.0
 const BACK_OFF_CART := 4.0
+const BACK_OFF_MARK := 1.5
+const BACK_UNDER := 4.0
 const BANK_IN := Rim.BANK_IN
 # The cut of the rim is in waking_rim.gd.
 const BANK_BEND := Rim.BANK_BEND
@@ -908,44 +909,32 @@ func ground_height_at(point: Vector3) -> float:
 	return _top() + _bank_rise_at(point)
 
 
-# Where a ball that left the arena is set down. On the last floor always in the open lane before the foot: in the
-# direction it fell, the closed foot of the climb may stand. On the other floors as near to where it left as there is
-# room beside the machine, its carts, an open plate and every mark that is lit.
+# On the last floor always in the open lane before the foot: in the direction the ball fell, the climb may stand.
 func rescue_point(near = null) -> Vector3:
-	var plain: Vector3 = super(near)
-	if floors == null or not is_instance_valid(pad):
-		return plain
-	var on_deck := Vector3(plain.x - _center.x, 0.0, plain.z - _center.z)
-	var turns := BACK_TURNS
+	if phase != 4 or floors == null or not is_instance_valid(pad):
+		return super(near)
+	return safe_place(_deck() + floors.ramp_line.rotated(Vector3.UP, -BEFORE_FOOT) * WakingFloors.ENTRY + Vector3.UP * ENTRY_LIFT)
+
+
+# Clear of the machine, its carts, an open plate, the low planks and every lit mark, the falling slab's among them.
+func may_set_down(at: Vector3) -> bool:
+	if floors == null:
+		return super(at)
+	var flat := (at - _center).slide(Vector3.UP)
+	if floors.opening >= 0 and WakingFloors.sector(flat) == floors.opening:
+		return false
+	if phase < 3 and flat.distance_to(floors.hump) < BACK_OFF_MACHINE:
+		return false
+	if phase == 2 and floors.brood.any(func(cart: Vector3) -> bool: return flat.distance_to(cart) < BACK_OFF_CART):
+		return false
 	if phase == 4:
-		on_deck = floors.ramp_line.rotated(Vector3.UP, -BEFORE_FOOT) * WakingFloors.ENTRY
-		turns = BACK_TURNS_LANE
-	for turn: float in turns:
-		var at := on_deck.rotated(Vector3.UP, turn)
-		if _room_at(at):
-			return Vector3(_center.x + at.x, plain.y, _center.z + at.z)
-	return Vector3(_center.x + on_deck.x, plain.y, _center.z + on_deck.z)
-
-
-func _room_at(at: Vector3) -> bool:
-	if floors.opening >= 0 and WakingFloors.sector(at) == floors.opening:
-		return false
-	if phase < 3 and at.distance_to(floors.hump) < BACK_OFF_MACHINE:
-		return false
-	if phase == 2 and floors.brood.any(func(cart: Vector3) -> bool: return at.distance_to(cart) < BACK_OFF_CART):
-		return false
-	for mark in active_hazards():
-		for beside: Vector3 in [Vector3.ZERO, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
-			if mark.contains(_deck() + at + beside * 1.5 + Vector3.UP):
-				return false
+		var planks := floors.ramp_height(flat)
+		if planks > 0.0 and planks < BACK_UNDER:
+			return false
+	for beside: Vector3 in [Vector3.ZERO, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+		if not super(at + beside * BACK_OFF_MARK):
+			return false
 	return true
-
-
-# A ball that left over the rim comes back rolling inward with the speed it
-# kept. Outward, it would climb the bank and leave again.
-func rescue_velocity(landing: Vector3, rolling: Vector3) -> Vector3:
-	var out := (landing - _center) * Vector3(1, 0, 1)
-	return rolling.bounce(out.normalized()) if rolling.dot(out) > 0.0 else rolling
 
 
 func _warden_spec() -> Dictionary:
