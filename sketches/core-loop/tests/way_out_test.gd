@@ -5,8 +5,11 @@ extends SceneTree
 # After the win every ball at the way out gets out, whatever the player does with the stick: forward, nothing, left or
 # right, from in front of the arches and from behind them, at 60 and 90 steps a second. STUCK is a ball that after LEAVE_S
 # is neither out nor back in the open park with a way out it can take. "Can take" is ridden: it is steered to an arch.
+# A ball that a ride of the park (a catapult) has in the air at LEAVE_S lands first, within LAND_S, and is asked then.
 # Planted: --plant-hold nails the ball down behind the arches, and every park must call that stuck. A hall leaves on its
 # own clock after the win, so there the four sticks only show that nothing holds that clock up.
+# --plant-marooned throws every ball back into the park just before LEAVE_S and nails it down where it lands: each of
+# them is stuck.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -31,6 +34,7 @@ const STARTS := [[-16.0, 0.0, 21.0], [23.0, 0.0, 0.0]]
 const STICKS := {"forward": Vector2(0.0, 1.0), "nothing": Vector2.ZERO, "left": Vector2(-1.0, 0.0), "right": Vector2(1.0, 0.0)}
 const RATES: Array[int] = [60, 90]
 const LEAVE_S := 20.0
+const LAND_S := 15.0
 const BACK_S := 30.0
 const WIN_S := 20.0
 const FIGHT_FRAMES := 9000
@@ -101,12 +105,21 @@ func _leave(place: String, hz: int, start: Array, stick: String) -> void:
 	player.reset_to(at, way * start[2])
 	game.camera.snap(way)
 	var ticks := 0
-	while not _is_out(row) and ticks < LEAVE_S * hz:
+	var thrown := false
+	var lies := Vector3.INF
+	while not _is_out(row) and (ticks < LEAVE_S * hz or thrown and ticks < (LEAVE_S + LAND_S) * hz):
 		player.source.hold = {"move": STICKS[stick]} if STICKS[stick] != Vector2.ZERO else {}
 		if T.plant_active("--plant-hold"):
 			player.reset_to(_spot(row, middle + way * 23.0))
+		if T.plant_active("--plant-marooned") and not thrown and lies == Vector3.INF:
+			player.reset_to(_mouth(row, way, 0.0 if ticks > (LEAVE_S - 1.0) * hz else 12.0))
 		await physics_frame
 		ticks += 1
+		var was_thrown := thrown
+		thrown = game.world.ride != null or thrown and not player.state.grounded
+		if was_thrown and not thrown:
+			lies = player.shown_position()
+			print("LANDED %s after %.1f s at %.0v" % [label, float(ticks) / hz, lies])
 		if T.plant_active("--trace") and ticks % (hz / 2) == 0:
 			print("  %.1f s %.1v %.1f m/s %s" % [float(ticks) / hz, player.shown_position(), player.state.velocity.length(), game.flow.state_name()])
 	player.source.hold = {}
@@ -122,10 +135,10 @@ func _leave(place: String, hz: int, start: Array, stick: String) -> void:
 	var past := rel.dot(way)
 	var beside: bool = past > float(row.deep) or absf(rel.dot(way.cross(Vector3.UP))) > float(row.wide)
 	# Whoever still holds forward past the arches wants out, on whatever ground the ball came to lie.
-	var open: bool = not carded and (past < 0.0 or beside and stick != "forward")
-	var back := open and await _finds_an_arch(row, hz, way)
+	var open: bool = not thrown and not carded and (past < 0.0 or beside and stick != "forward")
+	var back := open and await _finds_an_arch(row, hz, way, lies)
 	t.check(label + " gets out", back, "STUCK: after %.0f s at %.0v, %.0f m past the arches, %.1f m/s, %s%s" % [left_s, stands, past, mps, game.flow.state_name(),
-		", and no arch takes it from there" if open else ""] if not back else "in the open park at %.0v, from there an arch takes it" % stands)
+		", still in the air" if thrown else ", and no arch takes it from there" if open else ""] if not back else "in the open park at %.0v, from there an arch takes it" % stands)
 
 
 # The place, won, with its way out open.
@@ -194,6 +207,16 @@ func _spot(row: Dictionary, at: Vector3) -> Vector3:
 	return Vector3(at.x, arena.ground(at) + game.player.tuning.RADIUS + 0.05, at.z)
 
 
+# The mouth of the catapult that throws farthest back into the park, or a place `aside` metres from it.
+func _mouth(row: Dictionary, way: Vector3, aside: float) -> Vector3:
+	var launchers: Array = game.world.contraptions[row.stage].launchers
+	var back: Dictionary = launchers[0]
+	for launcher: Dictionary in launchers:
+		if launcher.spec.target.dot(way) < back.spec.target.dot(way):
+			back = launcher
+	return _spot(row, back.mouth + Vector3.RIGHT * aside)
+
+
 func _is_out(row: Dictionary) -> bool:
 	var flow = game.flow
 	if row.won == "warden":
@@ -203,7 +226,7 @@ func _is_out(row: Dictionary) -> bool:
 
 
 # A player who looks for the way out: to a spot in front of the nearest arch, then through it.
-func _finds_an_arch(row: Dictionary, hz: int, way: Vector3) -> bool:
+func _finds_an_arch(row: Dictionary, hz: int, way: Vector3, lies: Vector3) -> bool:
 	if offers.is_empty():
 		return false
 	var player = game.player
@@ -218,6 +241,8 @@ func _finds_an_arch(row: Dictionary, hz: int, way: Vector3) -> bool:
 			return true
 		if T.plant_active("--plant-hold"):
 			player.reset_to(_spot(row, _middle(row) + way * 23.0))
+		if T.plant_active("--plant-marooned"):
+			player.reset_to(lies)
 		var rel: Vector3 = player.shown_position() - goal
 		through = rel.dot(way) < -3.0 and absf(rel.dot(way.cross(Vector3.UP))) < 3.0 or through and rel.dot(way) < 6.0
 		var to: Vector3 = way if through else goal - way * 9.0 - player.shown_position()
