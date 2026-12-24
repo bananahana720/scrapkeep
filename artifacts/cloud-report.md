@@ -1,9 +1,31 @@
 import not clean: second import pass ended in SIGABRT in both trees (known); all imported files exist.
 
-# Ball gap measurement: games and tests done
+# Ball gap measurement: final
 
-Base 3a4e5a93 (scratch/measure-gap-1224) against control ddf34cd3. Written 20:21 UTC.
+Base 3a4e5a93 (scratch/measure-gap-1224) against control ddf34cd3. Written 20:36 UTC.
 The native horde_stepper library does not load here (GLIBC_2.43 missing): all games and tests ran on the slower script path.
+
+## Summary
+No game file in the repository was changed. Nothing was repaired.
+
+Games: all 54 exit 0, no script errors, no contact watch lines.
+- Rolling ball, 0.6 against 2.4: identical lines in all 6 pairs.
+- Standing at the start: longer gap, later death in all 6 places (0.6 < 2.0 < 2.4). Control: 4 die at 102.8 to 238.4 s, 2 still alive at 240 s.
+- Standing beside the yard pack (first hit 1.8 s): death at 13.0-15.7 s with 0.6, 25.8-25.9 s with 2.0, 23.4-30.7 s with 2.4. No control games there.
+
+Tests: 25 run, 20 green, 5 red. Three of the green ones (lone_attack, taking_turns, telegraph_timing_pack) passed the script's 600 s limit and were green in a rerun with LIMIT=2100 (796 to 897 s). Their TIMEOUT lines in the script's answer below are superseded.
+- Red only here: stop_threat (3 of 48), chaser_lobber_plated_brute_hooker_secondary (3 of 21).
+- Red here and on control, no line only here: attack_sheet, challenge_dials_brindle, pack_telegraph_record (control has 3 more).
+
+Lines only this checkout has:
+- stop_threat: [60 Hz / 90 Hz / 120 Hz: death comes 7 to 9 s after the first hit] -1.00 s, 8 hits -> FAIL
+- chaser_lobber_plated_brute_hooker_secondary:
+  - [13 brute primary slam primes shield-charge] -> FAIL
+  - [14 brute after slam commits 0.85 s 16 m HAZARD shield-charge lane] tell -1.000 s (min 0.90), lane_ok false -> FAIL
+  - [15 baiting charge into Tier 5 destructible breaks it at Heft 1 & strips outer plate] wall intact, plates 1, popped 0, cause , stunned false -> FAIL
+
+Not proven: whether the two reds only here come from the gap number or from another difference to control. No pictures, frame times or sound were judged.
+Open: three tests have no committed .uid file (cave_vault_leave, convex_faces_repeats, waking_first_words); the import made them here and they were removed, not committed.
 
 ## Games (artifacts/local/gap-out/result.txt), 54 of 54 done
 
@@ -218,4 +240,44 @@ same failing lines, 0
 == telegraph_timing_pack: < only mine, > only control
 > [chaser 50 solo spawns attacked] 25 of 50 attacked; skips ["no attack in 600 frames", "no attack in 600 frames"] -> FAIL
 > [line_cutter lead matches the record] lead 0.911..0.911 s, record pre_shoot 0.75 s, within one tick -> FAIL
+```
+
+## Rerun of the timed-out tests, LIMIT=2100
+
+```
+mine GREEN taking_turns exit 0, script errors 0, 796 s: taking_turns_test: PASS (49 checks)
+control RED telegraph_timing_pack exit 1, script errors 0, 803 s: telegraph_timing_pack_test: FAIL (5 of 273 checks)
+mine GREEN telegraph_timing_pack exit 0, script errors 0, 806 s: telegraph_timing_pack_test: PASS (291 checks)
+mine GREEN lone_attack exit 0, script errors 0, 897 s: lone_attack_test: PASS (8 checks)
+== telegraph_timing_pack: > only control (this checkout has no failing line)
+[chaser 50 solo spawns attacked] 25 of 50 attacked; skips ["no attack in 600 frames", "no attack in 600 frames"] -> FAIL
+[line_cutter lead matches the record] lead 0.911..0.911 s, record pre_shoot 0.75 s, within one tick -> FAIL
+[kite_drone lead matches the record] lead 0.911..0.911 s, record pre_shoot 0.80 s, within one tick -> FAIL
+[splitter_pod 50 solo spawns attacked] 0 of 50 attacked; skips ["no attack in 600 frames", "no attack in 600 frames"] -> FAIL
+[zero kinds outside] 30 kinds measured, outside: ["chaser", "splitter_pod"] -> FAIL
+```
+
+## All failing lines of the five red tests in this checkout
+
+```
+== attack_sheet
+[map reads every constant it names] got ["missing constant boss/waking.gd:ATTACK_PERIOD", "missing constant boss/waking.gd:PIT_PERIOD", "missing constant boss/waking.gd:ATTACK_PERIOD", "missing constant boss/waking.gd:PIT_PERIOD", "missing 
+== challenge_dials_brindle
+[next slag is scheduled on the hazard's own warn] got -50.0, want 8.025 within 0.02 -> FAIL
+[wall stun enters] recover -> FAIL
+[wall stun is WALL_STUN x2] got 1.0, want 7.2 within 0.0001 -> FAIL
+== pack_telegraph_record
+[mag_trapper recovery lasts the shared value] measured 0.000 s, RECOVERY 0.75 s, within one tick -> FAIL
+[mag_trapper stands still and starts nothing in recovery] drift 0.000 m (at most 0.25), warned inside false -> FAIL
+[ramp_flipper recovery lasts the shared value] measured 1.211 s, RECOVERY 0.75 s, within one tick -> FAIL
+[boom_tender recovery lasts the shared value] measured 2.011 s, RECOVERY 0.75 s, within one tick -> FAIL
+[pit_jaw stands still and starts nothing in recovery] drift 5.400 m (at most 0.25), warned inside false -> FAIL
+== chaser_lobber_plated_brute_hooker_secondary
+[13 brute primary slam primes shield-charge]  -> FAIL
+[14 brute after slam commits 0.85 s 16 m HAZARD shield-charge lane] tell -1.000 s (min 0.90), lane_ok false -> FAIL
+[15 baiting charge into Tier 5 destructible breaks it at Heft 1 & strips outer plate] wall intact, plates 1, popped 0, cause , stunned false -> FAIL
+== stop_threat
+[60 Hz: death comes 7 to 9 s after the first hit] -1.00 s, 8 hits -> FAIL
+[90 Hz: death comes 7 to 9 s after the first hit] -1.00 s, 8 hits -> FAIL
+[120 Hz: death comes 7 to 9 s after the first hit] -1.00 s, 8 hits -> FAIL
 ```
