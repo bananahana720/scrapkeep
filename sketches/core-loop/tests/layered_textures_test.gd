@@ -14,6 +14,10 @@ const FRAMES := LayeredTextures.HOLD_FRAMES
 
 
 func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
 	var t := T.new("layered_textures_test")
 	_reset()
 	var used := _stack(4)
