@@ -351,10 +351,12 @@ func _under_skips(id: String, warden: Node) -> void:
 			await physics_frame
 		for place: Vector2 in HOISTS[id]:
 			print("[kept] %s: %s, skip %.0f %% down, touches %s" % [id, place, share * 100.0, _touching(_terrain.drop_point(place.x, place.y))])
-			# All the way down, the iron lies lower than a ball there, which then is outside of it.
+			# All the way down, the iron can lie lower than a ball there, which then is outside of it. Where the skip's rim
+			# stands up, the ball still touches it.
 			var over: bool = rig.surface(place.x, place.y) < _terrain.height(place.x, place.y) + 0.8
 			_t.eq("%s: %s has room with the skip %d %% down only over the iron" % [id, place, roundi(share * 100.0)], _terrain.has_room(place), over)
-			_t.check("%s: %s lies under the iron until the skip is down" % [id, place], over == (share == 1.0))
+			if share < 1.0:
+				_t.check("%s: %s lies under the iron with the skip %d %% down" % [id, place, roundi(share * 100.0)], not over)
 		var under := 0
 		var let := []
 		for i in rig.bearings.size():
