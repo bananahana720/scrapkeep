@@ -1,11 +1,11 @@
-# bare, 313 s in all
-## bare-stand | exit 0 | 78 s | 0 script errors
+# bare, 111 s in all
+## bare-stand | exit 0 | 82 s | 0 script errors
       2 blow | 7.10 | chaser | 9.0 | scale 1.0 | live true | shielded false | grace 0.00 | won false | in play true | armour true | booked open false | speed 0.0 | hp 8990 of 9000
       1 step4 | run_down | 0 m/s | hits [1] in 60 s | 1 cost health | closest [] | under 0.6 s: 0 | corner cutters at once 0
-## bare-roll | exit 0 | 74 s | 0 script errors
+## bare-roll | exit 0 | 80 s | 0 script errors
       3 blow | 6.66 | chaser | 9.0 | scale 1.0 | live true | shielded false | grace 0.00 | won false | in play true | armour true | booked open false | speed 10.0 | hp 8990 of 9000
       1 step4 | run_down | 10 m/s | hits [1, 1, 1] in 60 s | 3 cost health | closest [] | under 0.6 s: 0 | corner cutters at once 0
-## bare-pack | exit 0 | 68 s | 0 script errors
+## bare-pack | exit 0 | 70 s | 0 script errors
       1 pack | lobber+chaser+chaser+chaser | open | sits | 40 attacks | 80.0 a minute | 39 hits | first after 0.1 s | longest quiet 1.5 s | alive 4
 ## bare-mind | exit 0 | 48 s | 0 script errors
       1 mind | plain | step 1 0.3 s | ball 0.1 m off its place, 0.1 m/s | hand to ball 11.7 m (attacks from 17), height -0.7 | phase 0 rest -0.02 floor true knocked 0.0 stunned false | top ram | hits 0
@@ -32,7 +32,7 @@
       1 mind | plain | step 3 0.5 s | ball 1.8 m off its place, 0.2 m/s | hand to ball 12.3 m (attacks from 17), height -0.7 | phase 0 rest -0.29 floor true knocked 0.0 stunned false | top weapon | hits 1
       1 mind | plain | step 3 0.8 s | ball 1.9 m off its place, 0.3 m/s | hand to ball 12.4 m (attacks from 17), height -0.7 | phase 0 rest -0.62 floor true knocked 0.0 stunned false | top weapon | hits 1
       1 enemy_mind_test: PASS
-## bare-mind-push | exit 1 | 51 s | 1 script errors
+## bare-mind-push | exit 1 | 53 s | 1 script errors
       1 mind | push | step 1 0.3 s | ball 0.1 m off its place, 0.1 m/s | hand to ball 11.7 m (attacks from 17), height -0.7 | phase 0 rest -0.02 floor true knocked 0.0 stunned false | top ram | hits 0
       1 mind | push | step 1 0.7 s | ball 0.1 m off its place, 0.2 m/s | hand to ball 11.7 m (attacks from 17), height -0.7 | phase 1 rest -0.11 floor true knocked 0.0 stunned false | top ram | hits 0
       1 mind | push | step 1 1.0 s | ball 0.1 m off its place, 0.2 m/s | hand to ball 11.7 m (attacks from 17), height -0.7 | phase 1 rest -0.11 floor true knocked 0.0 stunned false | top ram | hits 0
@@ -80,6 +80,5 @@
       1 [adapts within the run] no second adaptation in 8 s: ["ram"] -> FAIL
       1 enemy_mind_test: FAIL (1)
       1 SCRIPT ERROR: Invalid access to property or key 'ctx' on a base object of type 'previously freed'.
-## bare-body | exit 1 | 0 s | 2 script errors
-      1 SCRIPT ERROR: Parse Error: Preload file "res://tests/support/level_ground.gd" does not exist.
-      1 SCRIPT ERROR: Parse Error: Cannot infer the type of "LevelGround" constant because the value doesn't have a set type.
+## bare-body | exit 1 | 41 s | 1 script errors
+      1 SCRIPT ERROR: Assertion failed.
