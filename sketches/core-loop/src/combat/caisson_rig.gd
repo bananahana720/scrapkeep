@@ -19,6 +19,8 @@ const DANGER := 8.0
 const WARM := Color(1.0, 0.52, 0.12)
 const LINE_M := 6.0
 const LINE_SLACK_M := 1.5
+# What clear_view() hid is given back when nobody has asked for it this long, however the fight ended.
+const UNASKED_S := 0.1
 # Warm lamps round the plate say "here" for as long as it waits to be knocked.
 const PLATE_LAMPS := 8
 const PLATE_RING := 9.6
@@ -66,6 +68,9 @@ var level := 0.0
 var full := 0.0
 var dark := -1.0
 var falls := []
+# The parts clear_view() last looked at, and since when nobody has asked for it.
+var _looked: Array = []
+var _unasked := 0.0
 var _box := BoxMesh.new()
 var _glow: StandardMaterial3D
 var _iron: StandardMaterial3D
@@ -479,6 +484,9 @@ func drain(left: int) -> void:
 # down the line of lamps, and the seventh stays. Its cage says where the fight goes on, so with the last blow it is dark and
 # folds away, clear of the gates. It runs on its own, the fight being over.
 func _process(delta: float) -> void:
+	_unasked += delta
+	if _unasked > UNASKED_S:
+		leave_view()
 	if dark < 0.0:
 		return
 	dark += delta
@@ -505,13 +513,15 @@ func _process(delta: float) -> void:
 # from the lens to the ball is not drawn, and comes back once it is well clear of it. Only its layers
 # change, so whatever the Warden itself shows or hides stays its own.
 func clear_view(body: Node3D, ball: Vector3) -> void:
+	_unasked = 0.0
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return
 	var lens := camera.global_position
 	# The reach around the line ends at the ball, so what stands behind the ball stays whole.
 	var end := ball.move_toward(lens, LINE_M)
-	for part: GeometryInstance3D in body.find_children("*", "GeometryInstance3D", true, false):
+	_looked = body.find_children("*", "GeometryInstance3D", true, false)
+	for part: GeometryInstance3D in _looked:
 		var gone := part.has_meta("clear_layers")
 		var reach := LINE_M + (LINE_SLACK_M if gone else 0.0)
 		var box := (part.global_transform * part.get_aabb()).grow(reach)
@@ -527,6 +537,21 @@ func clear_view(body: Node3D, ball: Vector3) -> void:
 func beckon(on: bool) -> void:
 	for bulb in beckons:
 		bulb.visible = on
+
+
+# He is beaten, left or set aside: what clear_view() took off its layers gets them back, and nothing else. Whoever gave a
+# part other layers since wants it so.
+func leave_view() -> void:
+	for part: Variant in _looked:
+		if is_instance_valid(part) and part.has_meta("clear_layers"):
+			if part.layers == 0:
+				part.layers = part.get_meta("clear_layers")
+			part.remove_meta("clear_layers")
+	_looked = []
+
+
+func _exit_tree() -> void:
+	leave_view()
 
 
 # The pool closes over the floor once the fight is won. The lamps ride up with it.
