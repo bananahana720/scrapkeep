@@ -13,7 +13,7 @@ extends SceneTree
 # fast, along the park's road and toward the landmark (off the landmark's deck on every side); --toward drops one all along
 # the straight way from each deck to the landmark; --grid drops one everywhere that last rolled before the landmark.
 # --falls=2 lets the net know every deck and catch the ball twice before. --no-spared-deck is the net without its rule for
-# the landmark's deck.
+# the landmark's deck. --fight tells the net that the fight on the landmark's deck is running.
 const Terrain := preload("res://src/world/terrain.gd")
 const CatchNet := preload("res://src/world/catch_net.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
@@ -80,6 +80,7 @@ var toward := false
 var grid := false
 var falls := 0
 var spares := true
+var fight := false
 var goal_deck := -1
 # Where each ball last rolled, its start, way, speed and fall.
 var plan: Array[Array] = []
@@ -109,6 +110,7 @@ func _initialize() -> void:
 		ways = ways or arg == "--ways"
 		toward = toward or arg == "--toward"
 		grid = grid or arg == "--grid"
+		fight = fight or arg == "--fight"
 		spares = spares and arg != "--no-spared-deck"
 		if arg.begins_with("--falls="):
 			falls = int(arg.trim_prefix("--falls="))
@@ -462,7 +464,7 @@ func _done(trial: Dictionary) -> bool:
 		if lip and trial.has("arc"):
 			print("ARC ", JSON.stringify([trial.start[1], trial.start[4], trial.arc[1], float(trial.ticks - trial.arc[2]) / hz, Vector2(p.x - trial.arc[0].x, p.z - trial.arc[0].z).length(), p.x, p.z]))
 	var before := Time.get_ticks_usec()
-	var push := net.step(1.0 / hz, p, v, trial.way, unled)
+	var push := net.step(1.0 / hz, p, v, trial.way, unled, fight)
 	var elapsed := Time.get_ticks_usec() - before
 	if only and net.state != trial.get("state", ""):
 		trial.state = net.state

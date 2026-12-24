@@ -5,7 +5,7 @@ extends SceneTree
 #   - a ball that last rolled on any other deck is not thrown onto the landmark's, slow or fast, along the park's road or
 #     toward the landmark, in both parks with a net and at 60, 90 and 120 Hz;
 #   - a ball that last rolled on the landmark's deck comes back to it: a slow one on whatever side it left, a fast one that
-#     flew out past the arches. A fast one that flies back toward the park keeps its own way;
+#     flew out past the arches. A fast one that flies back toward the park keeps its own way, but while the landmark's fight runs it comes back too;
 #   - on the third fall in a row between decks it knows, a ball may go over.
 # tools/catch_net_probe.gd flies the real ball off the real decks. tests/catch_net_test.gd holds how falls are counted.
 # Planted fault: `-- --plant-no-spared-deck` flies them with a net that treats the landmark's deck like any other; it must fail.
@@ -36,12 +36,16 @@ func _run() -> void:
 		for hz: int in CLOCKS:
 			jobs.append(_job(park, ["--hz=%d" % hz] + (["--no-spared-deck"] if T.plant_active(PLANT) else [])))
 		jobs.append(_job(park, ["--hz=90", "--falls=2"]))
+		jobs.append(_job(park, ["--hz=90", "--fight"]))
 	var results: Array = ChildRuns.run(jobs, WALL_S, CHILDREN)
 	for park: String in PARKS:
 		for hz: int in CLOCKS:
 			_judge("%s at %d Hz" % [park, hz], results.pop_front())
 		var third := _thrown(results.pop_front())
 		_t.check("%s: a third fall may go over" % park, third[0].any(func(f: Array) -> bool: return f[21] == third[2]))
+		var fight := _thrown(results.pop_front())
+		_t.check("%s: every ball of the fight stands on a deck" % park, fight[3] and fight[1].size() >= LEAST_THROWN, str(fight[1].size()))
+		_none("%s: while the fight runs none is thrown off the landmark's deck" % park, fight[1].filter(func(f: Array) -> bool: return f[21] != fight[2]))
 	quit(_t.verdict())
 
 

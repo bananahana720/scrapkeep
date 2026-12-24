@@ -9,7 +9,8 @@ extends RefCounted
 # For a ball with little speed of its own, a deck that comes before the one it last rolled on goes after all others. Last of
 # all goes the landmark's deck, for every ball that last rolled on another one: a fall should not start the park's last
 # fight. Only a ball that has rolled on the deck before it, and then falls time after time without coming to a deck it does
-# not know, may go over.
+# not know, may go over. While that fight runs nothing is left to start, and a hard hit must not cost the player the fight:
+# then the landmark's deck is a deck like any other, and every ball that last rolled on it comes back to it.
 
 const LandingPlaces := preload("res://src/world/park/landing_places.gd")
 const BallRules := preload("res://src/movement/ball_rules.gd")
@@ -134,6 +135,7 @@ var _rolled := Vector3.INF
 var _known := {}
 var _asked := Vector3.INF
 var _falls := 0
+var _fight_on := false
 var _gate := Vector2.INF
 var _inside := Rect2()
 # Says whether a ball can fly from one point to the next, if whoever knows the heights knows that too.
@@ -213,9 +215,10 @@ func reset() -> void:
 
 
 # The push for this tick. `facts` holds what a listener should hear about it. `own_flight` says that a sail or a hook
-# carries the ball.
-func step(delta: float, ball: Vector3, velocity: Vector3, facing: Vector3, own_flight := false) -> Vector3:
+# carries the ball, `fight_on` that the fight on the landmark's deck is running.
+func step(delta: float, ball: Vector3, velocity: Vector3, facing: Vector3, own_flight := false, fight_on := false) -> Vector3:
 	facts.clear()
+	_fight_on = fight_on
 	if delta <= 0.0:
 		return Vector3.ZERO
 	if state != IDLE and ball.distance_to(_last) > MOVED_M:
@@ -366,7 +369,7 @@ func _ground(ball: Vector3) -> float:
 
 
 # Ranks the landing places for a ball that hangs in the net here: those ahead first, then those behind,
-# then for a slow ball those on a deck it has already passed, and last those on the landmark's deck, each group by cost.
+# then for a slow ball, or one out of the fight, those on a deck it has already passed, and last those on the landmark's deck, each group by cost.
 func _rank(ball: Vector3, velocity: Vector3, facing: Vector3) -> void:
 	_way = Vector2(velocity.x, velocity.z) if _rolls == 0 else Vector2(_brought.x, _brought.z)
 	var slow := _way.length() < OWN_WAY_SPEED or _brought.length() < REBOUND_SPEED
@@ -383,7 +386,9 @@ func _rank(ball: Vector3, velocity: Vector3, facing: Vector3) -> void:
 	var passed := PackedFloat64Array()
 	var last := PackedFloat64Array()
 	var from_deck := _landings.deck_at(_rolled) if _rolled.is_finite() else -1
-	var spared := _landings.landmark_deck if from_deck >= 0 and from_deck != _landings.landmark_deck and not _may_go_over() else -1
+	var from_landmark := from_deck >= 0 and from_deck == _landings.landmark_deck
+	var spared := _landings.landmark_deck if from_deck >= 0 and not (from_landmark or _fight_on or _may_go_over()) else -1
+	var keeps_order := slow or from_landmark and _fight_on
 	var nearest := INF
 	_reaches = false
 	for i in _places.size():
@@ -406,7 +411,7 @@ func _rank(ball: Vector3, velocity: Vector3, facing: Vector3) -> void:
 		var key := floorf(cost * 1000.0) + (i + 0.5) / _places.size()
 		if spared >= 0 and _landings.deck[i] == spared:
 			last.append(key)
-		elif slow and from_deck >= 0 and _landings.is_back(from_deck, _landings.deck[i]):
+		elif keeps_order and from_deck >= 0 and _landings.is_back(from_deck, _landings.deck[i]):
 			passed.append(key)
 		elif dot >= AHEAD_DOT:
 			ahead.append(key)
