@@ -644,8 +644,8 @@ func _meet_fight() -> void:
 func _take_the_voice() -> void:
 	_on_air = {}
 	director.drop_all("turn")
-	if _drawer.showing():
-		_drawer.stand_down()
+	# Asked even of an empty screen: a line that has this moment started is not yet to be seen on it.
+	_drawer.stand_down()
 
 
 # What still waits of a fight that is over is never said.
