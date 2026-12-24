@@ -168,7 +168,7 @@ const SILENT := {
 }
 const GRAMMAR_SIGNALS := ["prompt_shown", "escape_window", "slot_selected", "slot_cast", "line_skill_expired",
 	"special_broken", "radio_take_found", "relay_stake_paid", "maker_set_completed", "overflow_cashed", "trade_taken", "moment_seen",
-	"hunt_opened", "hunt_locked", "hung_machine_passed"]
+	"hunt_opened", "hunt_locked", "hung_machine_passed", "boss_spoke"]
 
 const JUICE := {
 	"enemy_struck": {"stop_ms": 10.0, "stop_per_damage": 0.4, "stop_min_ms": 12.0, "stop_cap_ms": 40.0,
@@ -1027,6 +1027,7 @@ const WORLD_ROWS := {
 	"sluice_siren": {"group": "event", "color": Palette.VERDIGRIS, "shape": "chevron", "sound": "beacon_hum", "sound_next": "sluice_siren_two_tone", "hud": "", "objective": "", "priority": 2},
 	"sluice_landed": {"group": "event", "color": Palette.VERDIGRIS, "shape": "chevron", "sound": "boost_whoosh", "sound_next": "sluice_gush_roar", "hud": "", "objective": "", "priority": 2},
 	"shell_air_shift": {"group": "movement", "color": Palette.AMBER, "shape": "ring", "sound": "shell_spring", "hud": "", "objective": "", "priority": 1},
+	"lift_weighed": {"group": "event", "color": Palette.SAND, "shape": "ring", "sound": "clank", "hud": "", "objective": "", "priority": 0},
 	"lift_fired": {"group": "event", "color": Palette.SAND, "shape": "chevron", "sound": "boost_whoosh", "sound_next": "lift_chuff_clank", "hud": "", "objective": "", "priority": 1},
 	"launcher_charging": {"group": "event", "color": Palette.SAND, "shape": "ring", "sound": "beacon_hum", "sound_next": "steam_whistle_rise", "hud": "", "objective": "", "priority": 0},
 	"cannon_fired": {"group": "event", "color": Palette.SAND, "shape": "arrow", "sound": "launch_roar", "sound_next": "cannon_bang_rail_whoosh", "hud": "", "objective": "", "priority": 1},
@@ -1095,6 +1096,7 @@ const WORLD_ROWS := {
 	"bay_jukebox": {"group": "event", "color": Palette.AMBER, "shape": "wave", "sound": "ui_tick", "sound_next": "lounge_flip", "hud": "", "objective": "", "priority": 1},
 	"bay_marble_note": {"group": "event", "color": Palette.SAND, "shape": "square", "sound": "scrap_tick", "sound_next": "marble_tick_ladder", "hud": "", "objective": "", "priority": 1},
 	"bay_pins": {"group": "event", "color": Palette.SAND, "shape": "burst", "sound": "hit_thwack", "sound_next": "pins_crash", "hud": "", "objective": "", "priority": 1},
+	"wheel_knocked": {"group": "event", "color": Palette.STEEL, "shape": "burst", "sound": "destructible_scrap", "sound_next": "", "hud": "", "objective": "", "priority": 1},
 	"stone_marked": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "destructible_masonry", "sound_next": "", "hud": "", "objective": "", "priority": 1},
 	"camp_answer": {"group": "event", "color": Palette.SAND, "shape": "burst", "sound": "destructible_wood", "sound_next": "", "hud": "", "objective": "", "priority": 1},
 	"lap_started": {"group": "event", "color": Palette.SAND, "shape": "chevron", "sound": "ui_tick", "sound_next": "lap_start_tick", "hud": "", "objective": "", "priority": 1},

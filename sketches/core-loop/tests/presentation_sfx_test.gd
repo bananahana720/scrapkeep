@@ -33,6 +33,9 @@ func _initialize() -> void:
 		if EventKinds.SILENT.has(kind):
 			continue
 		var id: String = EventKinds.ROWS[kind]["sound"]
+		# A row may be silent only when it says why nothing lands.
+		if id == "" and EventKinds.WEIGHT_EXEMPT.has(kind):
+			continue
 		if id == "field_tool":
 			for tool in Gear.ROWS:
 				for phase in ["find", "fit", "active", "armed"]:

@@ -465,7 +465,7 @@ static func hdri_sky() -> Sky:
 static func time_sky_material(panorama: Texture2D) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = TIME_SKY
-	material.set_shader_parameter("strata", load("res://assets/textures/pbr/nb3_w2_basalt_strata_albedo.png"))
+	material.set_shader_parameter("bank_strata", load("res://assets/textures/pbr/nb3_w2_basalt_strata_albedo.png"))
 	material.set_shader_parameter("panorama", panorama)
 	return material
 

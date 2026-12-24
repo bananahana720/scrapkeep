@@ -4,7 +4,8 @@ extends RefCounted
 ## [length_m, turn_deg, end_pitch_deg, end_half_m, end_wall_m, end_bank_deg]. Turn, pitch, width, wall
 ## and bank change evenly over a leg, so a path never has a kink. Heading 0 runs toward +z and 90 toward
 ## +x. A positive bank turns the section about the path, raising its right-hand side. `walls: "right"`
-## leaves the left side flat, for a curved wall along one side of a deck.
+## leaves the left side flat, for a curved wall along one side of a deck. `rail: [side, from_m, to_m]` stands a rail
+## upright on the left (-1) or right (1) edge over that stretch of the path.
 
 const STEP_M := 1.0
 const ARC := 6
@@ -15,6 +16,7 @@ const BANK := PI / 3.0
 const BAY := 6
 const BENT := BAY * 3
 const LEG_M := 0.9
+const RAIL_M := 1.6
 const BEAM_M := 0.8
 const CHORD_DROP_M := 0.8
 const TRUSS_M := 2.4
@@ -181,6 +183,17 @@ static func saddles(row: Dictionary, ground: Callable) -> Array[PackedVector3Arr
 
 static func _ground_at(ground: Callable, p: Vector3) -> float:
 	return float(ground.call(p.x, p.z)) if ground.is_valid() else 0.0
+
+
+## The feet of a channel's rail, one at each step. What is drawn and what is solid both stand on them.
+static func rail(row: Dictionary, path: Array[Frame]) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	if not row.has("rail"):
+		return out
+	for f in path:
+		if f.run >= float(row["rail"][1]) and f.run <= float(row["rail"][2]):
+			out.append(f.at + f.right * signf(float(row["rail"][0])) * f.half)
+	return out
 
 
 ## Vertical sides down to `floor_y` and a closed far end, so a ramp or a wedge has no underside to roll into.

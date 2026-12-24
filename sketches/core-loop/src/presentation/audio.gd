@@ -155,6 +155,7 @@ var _posture_seen := {}
 var _guard_steps := {}
 var _guard_warned := {}
 var _warden_charging := false
+var _air_loud := 1.0
 var _unwarned := {}
 var engine: MusicEngine
 var ace: AceSequencer
@@ -3099,6 +3100,11 @@ func _tend_room() -> void:
 				_voice_db.erase(id)
 
 
+# How loud the column of rising air is that carries the ball, from 0 to 1. It gets quieter as the air tires.
+func rising_air(loud: float) -> void:
+	_air_loud = loud
+
+
 # `shot`: the sound is of what a shot hit, not the ball; it takes the shots' lane.
 func play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound_override := "", priority_override := -1, shot := false) -> bool:
 	var sound: String = sound_override if sound_override != "" else Rows.sound(kind, cue_context())
@@ -4091,7 +4097,7 @@ func wire_optional() -> void:
 		if kind == "kindness_offered" and not row.is_empty():
 			_play_kindness_chime(row)
 		elif not row.is_empty():
-			play("world_fact", float(row.get("db", 0.0)), 1.0, "SFX", Rows.heard(row, cue_context()), int(row.get("priority", 0)))
+			play("world_fact", float(row.get("db", 0.0)) + (linear_to_db(_air_loud) if kind == "thermal_ride" else 0.0), 1.0, "SFX", Rows.heard(row, cue_context()), int(row.get("priority", 0)))
 		_set_world_fact(kind)
 		if kind == "cache_spent":
 			_play_site_flip("cache_spent:%d,%d" % [roundi(at.x), roundi(at.z)])

@@ -63,7 +63,7 @@ CLEAR = 8.0
 
 HEX = {
     "concrete": "8f8b82", "concrete_lt": "a8a398", "concrete_dk": "706c65", "joint": "5c5a54", "patch": "9a9488",
-    "stain": "4a4038", "iron": "2b2724", "iron_hi": "3d3732", "steel": "4f4c48", "copper": "b77843", "copper_dk": "8d5a32",
+    "stain": "4a4038", "iron": "2b2724", "iron_hi": "3d3732", "iron_worn": "666769", "steel": "4f4c48", "copper": "b77843", "copper_dk": "8d5a32",
     "oxide": "9b513a", "rust": "7a4430", "timber": "7a5a3d", "timber_dk": "5a4230", "timber_lt": "8c6d4c",
     "basalt": "57504b", "basalt_dk": "3b3633", "lime": "e6dccb", "lime_dk": "c9bba1", "ochre": "c9a066",
     "calcite": "f2eee6", "mangan": "6a5f58", "verdigris": "8fa38a", "varnish": "3a2e29", "slick_red": "a9553a",
@@ -2806,6 +2806,37 @@ def isle_rail_bars(k):
     return bars + [(vadd(p, t, -1.6), vadd(p, t, 1.6), 0.6, 0.6, None) for p in pts[1:-1:2]]
 
 
+def isle_iron_tones(color):
+    """The iron's colour along the middle of a bar and along its edges: so it looks round, in sun and in shade."""
+    return tuple(min(1.0, c * 1.55) for c in color), vscale(color, 0.8)
+
+
+def isle_joint():
+    """The iron of clamps, shoes and crosspieces: a breath of rust, brown and never red."""
+    return vscale(lerp(col("iron_worn"), col("rust"), 0.18), 0.72)
+
+
+def isle_iron_bar(s, a, b, w, h, color, caps):
+    """A beam as before, its outer face divided along the middle for the light that lies there."""
+    light, dark = isle_iron_tones(color)
+    u, v = frame(sky.norm(vsub(b, a)))
+    ring = lambda p: [vadd(vadd(p, u, x * w / 2), v, y * h / 2) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    r0, r1, mid = ring(a), ring(b), vscale(vadd(a, b), 0.5)
+    outward = lambda i: sky.dot(vsub(vadd(r0[i], r1[(i + 1) % 4]), vscale(mid, 2.0)), (mid[0], 0.0, mid[2]))
+    outer = max(range(4), key=outward)
+    for i in range(4):
+        j = (i + 1) % 4
+        if i != outer:
+            s.poly([r0[i], r0[j], r1[j], r1[i]], dark, inside=mid)
+            continue
+        m0, m1 = vlerp(r0[i], r0[j], 0.5), vlerp(r1[i], r1[j], 0.5)
+        s.poly([r0[i], m0, m1, r1[i]], [dark, light, light, dark], inside=mid)
+        s.poly([m0, r0[j], r1[j], m1], [light, dark, dark, light], inside=mid)
+    for ring_, end in zip((r0, r1), caps):
+        if end:
+            s.poly(list(ring_), dark, inside=mid)
+
+
 def isle_stay_ends(side, z):
     """Where a stay leaves the elbow of its winch, and its toe on the collar."""
     return (99.0 * side, 158.0, z), (4.2 * side, -111.0, 0.0)
@@ -2826,9 +2857,11 @@ def isle_stay_way(side, elbow, toe, y):
 def isle_stay(s, hull, side, elbow, toe, color, collar):
     """A lifting stay from the elbow of its winch to the keel's collar: free in the air, then a strap on the rock.
 
-    Half sunk and near black it looked like a slot into the mountain. It wears the iron of the six rails beside it,
-    is clamped down at the heights of their crosspieces and ends in a shoe that holds the collar, which reaches in to
-    the radius `collar` (None far away: no clamps and no shoe)."""
+    Half sunk and near black it looked like a slot into the mountain. It lies on the rock in dark weathered iron, not in
+    orange, which means danger here, and only its joints are a little brown: the clamps at the heights of the rails' crosspieces
+    and the shoe that holds the collar, which reaches in to the radius `collar` (None far away: no clamps, no shoe)."""
+    joint = isle_joint()
+
     def way(y):
         return isle_stay_way(side, elbow, toe, y)
 
@@ -2844,10 +2877,26 @@ def isle_stay(s, hull, side, elbow, toe, color, collar):
     step = 27.0 if collar is None else 5.4
     n = round((ISLE_STAY_ON - toe[1]) / step)
     ys = [ISLE_STAY_ON + (toe[1] - ISLE_STAY_ON) * i / n for i in range(n + 1)]
-    rings = [ring(y, 2.1 - 0.5 * i / n, ISLE_STAY_PROUD * (1.0 - 0.5 * i / n)) for i, y in enumerate(ys)]
+    widths = [2.1 - 0.5 * i / n for i in range(n + 1)]
+    proud = [ISLE_STAY_PROUD * (1.0 - 0.5 * i / n) for i in range(n + 1)]
+    rings = [ring(y, w, out) for y, w, out in zip(ys, widths, proud)]
+    if collar is not None:
+        # Where the rock bulges through the strap between two rings, both stand out as much more.
+        lift = [0.0] * (n + 1)
+        for i in range(n):
+            for t, e in [(t / 8, e / 2) for t in range(1, 8) for e in (-2, -1, 0, 1, 2)]:
+                edge = [vlerp(q[3], q[2], 0.5 + 0.48 * e) for q in rings[i:i + 2]]
+                x, y, z = vlerp(edge[0], edge[1], t)
+                over = isle_rock_r(hull, math.atan2(x, z), y) - math.hypot(x, z)
+                if over > 0.0:
+                    lift[i], lift[i + 1] = max(lift[i], over + 0.04), max(lift[i + 1], over + 0.04)
+        rings = [ring(y, w, out + more) for y, w, out, more in zip(ys, widths, proud, lift)]
     a = way(ys[0])
     on = vadd(vscale(vadd(rings[0][2], rings[0][3]), 0.5), (math.sin(a), 0.0, math.cos(a)), -0.6)
-    beam(s, elbow, on, 2.1, 2.1, color, caps=False)
+    if collar is None:
+        beam(s, elbow, on, 2.1, 2.1, color, caps=False)
+    else:
+        isle_iron_bar(s, elbow, on, 2.1, 2.1, color, (False, False))
 
     def strap(r0, r1, c):
         """No face at the back: that lies in the rock."""
@@ -2856,12 +2905,21 @@ def isle_stay(s, hull, side, elbow, toe, color, collar):
 
     def grip(*rows):
         for r0, r1 in zip(rows, rows[1:]):
-            strap(r0, r1, col("copper_dk"))
+            strap(r0, r1, joint)
         for end in (rows[0], rows[-1]):
-            s.poly(list(end), col("copper_dk"), inside=vscale(vadd(rows[0][0], rows[-1][2]), 0.5))
+            s.poly(list(end), joint, inside=vscale(vadd(rows[0][0], rows[-1][2]), 0.5))
 
+    light, dark = isle_iron_tones(color)
     for r0, r1 in zip(rings, rings[1:]):
-        strap(r0, r1, color)
+        if collar is None:
+            strap(r0, r1, color)
+            continue
+        inside = vscale(vadd(r0[0], r1[1]), 0.5)
+        for i, j in ((1, 2), (3, 0)):
+            s.poly([r0[i], r0[j], r1[j], r1[i]], dark, inside=inside)
+        m0, m1 = vlerp(r0[2], r0[3], 0.5), vlerp(r1[2], r1[3], 0.5)
+        s.poly([r0[2], m0, m1, r1[2]], [dark, light, light, dark], inside=inside)
+        s.poly([m0, r0[3], r1[3], m1], [light, dark, dark, light], inside=inside)
     s.poly(list(rings[0]), color, inside=vscale(vadd(rings[1][0], rings[1][2]), 0.5))
     if collar is None:
         return
@@ -2875,29 +2933,34 @@ def isle_hoists(s, hull, collar):
     """Paired winches carry the lifting stays down the outside of the island."""
     far = collar is None
     for side, z, height in ISLE_WINCHES:
-        iron = lerp(col("rust"), col("copper"), 0.3 * rnd(side + 1, 7))
+        iron = shade("iron_worn", 1.0, (side + 1, 7))
         def p(r, y, depth=0.0):
             return (r * side, 200.0 + y, z + depth)
+        def bar(a, b, w, h, caps):
+            if far:
+                beam(s, a, b, w, h, iron, caps)
+            else:
+                isle_iron_bar(s, a, b, w, h, iron, (caps, caps))
         tip = p(111, height - 4)
         for x in (46, 80):
             beam(s, p(x, -2), p(69, height), 3.4, 4.2, col("iron"))
-        beam(s, p(40, height + 3), p(116, height - 4.5), 5.5, 4.5, col("rust"))
+        bar(p(40, height + 3), p(116, height - 4.5), 5.5, 4.5, True)
         beam(s, p(79, 5), tip, 2.5, 2.5, col("iron"))
-        tube(s, p(110, height - 4, -3), p(110, height - 4, 3), 6, 8 if not far else 5, col("copper"))
+        tube(s, p(110, height - 4, -3), p(110, height - 4, 3), 6, 8 if not far else 5, iron)
         if not far:
-            beam(s, p(56, height * 0.52), p(84, height * 0.52), 3.0, 2.2, col("copper"))
+            bar(p(56, height * 0.52), p(84, height * 0.52), 3.0, 2.2, True)
             beam(s, p(40, height + 3), p(40, height - 7), 7.0, 8.0, col("charcoal"))
             tube(s, p(110, height - 4, -4), p(110, height - 4, 4), 2.5, 8, col("iron"))
         elbow, toe = isle_stay_ends(side, z)
         beam(s, tip, elbow, 2.1, 2.1, iron, caps=False)
         isle_stay(s, hull, side, elbow, toe, iron, collar)
-        beam(s, elbow, p(69, -42), 3.0, 3.0, col("rust"))
+        bar(elbow, p(69, -42), 3.0, 3.0, True)
 
 
 def isle_skin(view, level, sides, rings):
     stream = sky.Surf("falling_water") if level != "far" else None
     with IsleDetail(sides, rings):
-        hull = sky.build_island_base(distant=level != "base", stream=stream)
+        hull = sky.build_island_base(distant=level != "base", stream=stream, metal=HEX["iron_worn"])
     view.parts["elastomer"] = isle_shift(hull, view.name + ":elastomer")
     if stream is not None:
         view.parts["falling_water"] = isle_shift(stream, view.name + ":falling_water")
@@ -2908,18 +2971,20 @@ def build_sky_island():
     isle_skin(base, "base", *ISLE_NEAR)
     st, ln = base["steel"], base["ancient_lens"]
     for k in range(6):
-        rust = lerp(col("rust"), col("copper"), 0.3 * rnd(k, 7))
+        iron = shade("iron_worn", 1.0, (k, 7))
         for a, b, w, h, last in isle_rail_bars(k):
             if last is None:
-                beam(st, a, b, w, h, col("copper_dk"))
+                beam(st, a, b, w, h, isle_joint())
             else:
-                beam(st, a, b, w, h, rust, caps=(True, last))
+                isle_iron_bar(st, a, b, w, h, iron, (True, last))
     collar_d = 312.0
+    bright = vscale(col("iron_worn"), 1.3)
     r = isle_hull_r(collar_d) + 0.6
+    # The clearest shape at the tip: lighter iron than the rest, with the light along its outer edge.
     for k in range(12):
         a0, a1 = TAU * k / 12, TAU * (k + 1) / 12
-        beam(st, (r * math.sin(a0), 200.0 - collar_d, r * math.cos(a0)), (r * math.sin(a1), 200.0 - collar_d, r * math.cos(a1)),
-             0.8, 1.4, col("copper"))
+        isle_iron_bar(st, (r * math.sin(a0), 200.0 - collar_d, r * math.cos(a0)), (r * math.sin(a1), 200.0 - collar_d, r * math.cos(a1)),
+                      0.8, 1.4, bright, (True, True))
     annulus(ln, (0.0, 0.0), 3.0, 4.2, 200.0 + sky.I_CROWN - 0.02, 200.0 + sky.I_CROWN + 0.02, 16, lambda i: col("lens"), sides=False)
     tet = exempt["steel"]
     top = ISLE_TIP
@@ -2937,8 +3002,8 @@ def build_sky_island():
             pts = [(0.0, y, z) for z, y in ((-w, yc - h), (w, yc - h), (w, yc + h), (-w, yc + h))]
         for i in range(4):
             beam(tet, pts[i], pts[(i + 1) % 4], 0.22, 0.22, col("iron"), caps=False)
-    tube(tet, top, (0.0, top[1] - 1.0, 0.0), 1.1, 8, col("copper"))
-    tube(tet, (0.0, grip[1] + 0.8, 0.0), (0.0, grip[1] - 0.4, 0.0), 0.9, 8, col("copper_dk"))
+    tube(tet, top, (0.0, top[1] - 1.0, 0.0), 1.1, 8, bright)
+    tube(tet, (0.0, grip[1] + 0.8, 0.0), (0.0, grip[1] - 0.4, 0.0), 0.9, 8, bright)
     colm = sky.Surf("landmark_sky_island-col-col")
     rings = 5
     for j in range(rings):
@@ -2970,6 +3035,11 @@ def build_sky_island():
         tube(rig, ISLE_TIP, grip, 0.5, 4, col("iron"))
         # Carry vertical keel ribs, copper waist/rim collars, and cantilevered gantry ledges
         # onto mid and far views so the Hanging Isle breaks up its cone silhouette as a citadel.
+        def bar(a, b, w, h, color):
+            if is_far:
+                beam(rig, a, b, w, h, color, caps=False)
+            else:
+                isle_iron_bar(rig, a, b, w, h, color, (False, False))
         seg_n = 2 if is_far else 4
         for k in range(6):
             a = TAU * (k + 0.5) / 6
@@ -2978,19 +3048,19 @@ def build_sky_island():
                 depth = 165.0 + 140.0 * m / seg_n
                 r = isle_hull_r(depth) * 0.99 + 1.8
                 pts.append((r * math.sin(a), 200.0 - depth, r * math.cos(a)))
-            rib_c = lerp(col("rust"), col("copper"), 0.35 * rnd(k, 7))
+            rib_c = shade("iron_worn", 1.0, (k, 7))
             for p, q in zip(pts, pts[1:]):
-                beam(rig, p, q, 2.8 if is_far else 2.2, 2.0 if is_far else 1.5, rib_c, caps=False)
-        collar_defs = ((120.0, 2.8, col("rust")), (255.0, 2.4, col("copper"))) if is_far else (
-            (110.0, 2.6, col("rust")), (210.0, 2.2, col("copper")), (312.0, 2.0, col("copper")))
+                bar(p, q, 2.8 if is_far else 2.2, 2.0 if is_far else 1.5, rib_c)
+        collar_defs = ((120.0, 2.8), (255.0, 2.4)) if is_far else (
+            (110.0, 2.6), (210.0, 2.2), (312.0, 2.0))
         c_sides = 8 if is_far else 12
-        for c_depth, c_h, c_col in collar_defs:
+        for c_depth, c_h in collar_defs:
             cr = isle_hull_r(c_depth) + 1.5
             for k in range(c_sides):
                 a0, a1 = TAU * k / c_sides, TAU * (k + 1) / c_sides
-                beam(rig, (cr * math.sin(a0), 200.0 - c_depth, cr * math.cos(a0)),
-                     (cr * math.sin(a1), 200.0 - c_depth, cr * math.cos(a1)),
-                     1.6 if is_far else 1.3, c_h, c_col, caps=False)
+                bar((cr * math.sin(a0), 200.0 - c_depth, cr * math.cos(a0)),
+                    (cr * math.sin(a1), 200.0 - c_depth, cr * math.cos(a1)),
+                    1.6 if is_far else 1.3, c_h, bright if c_depth == collar_d else col("iron_worn"))
         # Cantilevered buttress decks jutting outward to break the triangular inverted-cone outline.
         ledge_count = 4 if is_far else 6
         for k in range(ledge_count):
@@ -3003,8 +3073,8 @@ def build_sky_island():
             p_in = (r_in * sx, y_d, r_in * cz)
             p_out = (r_out * sx, y_d + 2.0, r_out * cz)
             p_low = (r_in * 0.92 * sx, y_d - 34.0, r_in * 0.92 * cz)
-            beam(rig, p_in, p_out, 10.0 if k % 2 == 0 else 8.0, 5.5, col("rust"), caps=False)
-            beam(rig, p_low, (r_out * 0.96 * sx, y_d - 1.0, r_out * 0.96 * cz), 3.6, 3.6, col("copper"), caps=False)
+            bar(p_in, p_out, 10.0 if k % 2 == 0 else 8.0, 5.5, col("iron_worn"))
+            bar(p_low, (r_out * 0.96 * sx, y_d - 1.0, r_out * 0.96 * cz), 3.6, 3.6, col("iron_worn"))
 
     s1 = isle_shift(sky.build_island_d1(), "landmark_sky_island_detail1")
     s2 = isle_shift(sky.build_island_d2(), "landmark_sky_island_detail2")
@@ -3017,7 +3087,7 @@ def build_sky_island():
             n = (math.sin(a), 0.0, math.cos(a))
             t = (math.cos(a), 0.0, -math.sin(a))
             card(s2, [vadd(vadd(p, t, -1.0), UP, -1.0), vadd(vadd(p, t, 1.0), UP, -1.0), vadd(vadd(p, t, 1.0), UP, 1.0),
-                      vadd(vadd(p, t, -1.0), UP, 1.0)], col("copper_dk"), n)
+                      vadd(vadd(p, t, -1.0), UP, 1.0)], col("iron_worn"), n)
     empties = {"sight_top": (0.0, 200.0, 0.0), "beam_root": (0.0, 200.0 + sky.I_CROWN, 0.0),
                "warden_anchor": (0.0, ISLE_HAND_Y, 0.0), "tip": ISLE_TIP, "pivot": (0.0, 0.0, 0.0),
                "spray": vadd(sky.fall_point(0, 1.0), ISLE_SHIFT)}

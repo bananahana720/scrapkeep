@@ -117,8 +117,9 @@ static func wave(parent: Node, terrain_ref, at: Vector3, wave_radius: float, wav
 
 
 static func lane(parent: Node, terrain_ref, threat_type: int, from: Vector3, heading: Vector3, lane_length: float,
-		lane_width: float, reach := 3.5, rush_warn := 0.0) -> Node3D:
+		lane_width: float, reach := 3.5, rush_warn := 0.0, from_above := false) -> Node3D:
 	var node: Node3D = load("res://src/combat/telegraph.gd").new()
+	node.tall = from_above
 	node.type = threat_type
 	node.shape = Shape.LANE
 	node.terrain = terrain_ref
@@ -205,6 +206,16 @@ func _covers(point: Vector3) -> bool:
 	if along < 0.0 or along > length:
 		return false
 	return (flat - dir * along).length() <= width * 0.5
+
+
+# Metres over the ground from `point` to the nearest edge of what this mark covers, 0 inside it. A wedge counts as its
+# whole circle, so the answer can be short for one and never long.
+func gap_to(point: Vector3) -> float:
+	var flat := Vector3(point.x - center.x, 0.0, point.z - center.z)
+	if shape == Shape.LANE:
+		flat -= dir * clampf(flat.dot(dir), 0.0, length)
+		return maxf(0.0, flat.length() - width * 0.5)
+	return maxf(0.0, flat.length() - radius)
 
 
 func end_point() -> Vector3:
@@ -408,6 +419,13 @@ func put_out() -> void:
 func soften(strength: float) -> void:
 	if _light != null:
 		_light.strength = strength
+		_shine()
+
+
+# Only the floor shows the mark, up to `metres` over it: no wall and nothing that falls through it.
+func keep_low(metres: float) -> void:
+	if _light != null:
+		_light.low_m = metres
 		_shine()
 
 

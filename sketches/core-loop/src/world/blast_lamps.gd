@@ -46,15 +46,15 @@ static func dress(row: Node3D, places: PackedVector3Array, up: float) -> void:
 	var fittings := MeshInstance3D.new()
 	fittings.name = "Fittings"
 	fittings.mesh = steel.commit(wood.commit())
-	fittings.set_surface_override_material(0, Palette.solid(TIMBER, 0.0, false))
-	fittings.set_surface_override_material(1, Palette.solid(Palette.CHARCOAL, 0.0, false))
+	fittings.set_surface_override_material(0, Palette.solid(TIMBER))
+	fittings.set_surface_override_material(1, Palette.solid(Palette.CHARCOAL))
 	row.add_child(fittings)
 	var bulbs := MeshInstance3D.new()
 	bulbs.name = BULBS
 	bulbs.mesh = glass.commit()
 	bulbs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# The emission is on from the start at no strength, so lighting a row compiles nothing in play.
-	var paint := Palette.solid(DARK_GLASS)
+	var paint := Palette.solid(WHITE)
 	paint.roughness = 0.2
 	paint.emission_enabled = true
 	paint.emission = WHITE
