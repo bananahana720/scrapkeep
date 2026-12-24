@@ -48,7 +48,11 @@ func _initialize() -> void:
 	if t.check("the Pit's Warden rides the hoist", pit != null):
 		game.events.world_fact.connect(func(kind: String, _at: Vector3): heard.append(kind))
 		var rate := Engine.physics_ticks_per_second
+		var parts := OS.get_cmdline_user_args()
 		for hz: int in RATES:
+			# `60`, `90` or `120` after `--` asks at that rate alone.
+			if not parts.is_empty() and not str(hz) in parts:
+				continue
 			Engine.physics_ticks_per_second = hz
 			for row: Array in PASSES:
 				await _pass(hz, row)
