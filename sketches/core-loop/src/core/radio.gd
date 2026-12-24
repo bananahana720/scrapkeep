@@ -7,7 +7,11 @@ const OFF := "off"
 const LIVE := RadioTakes.LIVE
 const AUTO := RadioTakes.AUTO
 const MIXTAPE := RadioTakes.MIXTAPE
-const AIRTIME := 150.0
+# The station changes at the first end of a song after this long: one of two minutes or more plays once, a shorter one
+# comes round whole.
+const AIRTIME := 110.0
+# How long before a song's last note the next one is chosen, so that it can start on that note's end.
+const CHANGE_AHEAD := 0.5
 const MAX_MIXTAPES := 6
 const MAX_TRACKS := 20
 const MIXTAPE_NAMES := ["Night Shift", "Overtime", "Ballast", "Long Haul", "Spare Parts", "Last Call"]
@@ -86,11 +90,13 @@ func rotation_of(id: String, context: Dictionary) -> Array:
 	return ids
 
 
+# context.song_left: seconds until the song on the air ends, INF while no end is known. Left out, the station changes on time alone.
 func tick(delta: float, context: Dictionary) -> bool:
 	if track == "" or station in [OFF, LIVE] or why != "on_air":
 		return false
 	_aired += delta
-	if _aired < AIRTIME:
+	var left := float(context.get("song_left", 0.0))
+	if left > CHANGE_AHEAD or _aired + left < AIRTIME:
 		return false
 	if _premiere_from != "":
 		if bool(context.get("boss", false)):
