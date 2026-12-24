@@ -22,6 +22,7 @@ const PAST_M := 6.0
 const AFTER_S := 0.5
 const OPEN_AT := Vector2(230.0, 480.0)
 const TROUGH_ON_M := 60.0
+const PARK_M := 40.0
 # The crane's front is turned to the ball, or its side is.
 const FACINGS := {"front": 0.0, "side": PI * 0.5}
 
@@ -47,13 +48,14 @@ func _run() -> void:
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
 	_game.run.set_max_hp(99999.0)
-	_game.ctx.calm = true
+	# The Flume's trough is a place of the stage: a calm game leaves it out, so calm comes after it is built.
 	_game.flow.enter_stage(2, Vector3.ZERO, false)
 	for i in 4:
 		await physics_frame
 	_course = _game.world.activities.site("surge_run").course
 	while not _course.ready_to_ride():
 		await physics_frame
+	_game.ctx.calm = true
 	var all := "--all" in OS.get_cmdline_user_args()
 	var usual := Engine.physics_ticks_per_second
 	for hz: int in RATES:
@@ -92,9 +94,9 @@ func _meet(hz: int, speed: float, place: String, facing: String) -> void:
 	var from := at - way * RUN_UP_M
 	if place == "in the trough":
 		from = _course.trough.line.at(_course.trough.mouth_m + TROUGH_ON_M - RUN_UP_M)
+	var crane = await _crane(at, way, facing) if facing != "" else null
 	_game.player.reset_to(from + Vector3.UP * 1.05, way * speed)
 	_game.camera.snap(way)
-	var crane = _crane(at, way, facing) if facing != "" else null
 	_struck = 0
 	var heading := way
 	var entry := 0.0
@@ -133,7 +135,9 @@ func _meet(hz: int, speed: float, place: String, facing: String) -> void:
 		crane.free()
 
 
+# Put down with the ball far off: the tick that moves it here sweeps its parts round at a great speed.
 func _crane(at: Vector3, way: Vector3, facing: String) -> Node3D:
+	_game.player.reset_to(_game.ctx.terrain.drop_point(OPEN_AT.x, OPEN_AT.y + PARK_M, 1.05), Vector3.ZERO)
 	var rogue = _game.ctx.spawner.spawn_enemy("rogue_crane", at + Vector3.UP * 4.0)
 	rogue.set_physics_process(false)
 	rogue.meet(1)
@@ -141,6 +145,8 @@ func _crane(at: Vector3, way: Vector3, facing: String) -> Node3D:
 	# Its front is its -Z: turned against the way the ball comes, or across it.
 	rogue.rotation.y = atan2(way.x, way.z) + float(FACINGS[facing])
 	_game.player.struck.connect(_on_struck.bind(rogue))
+	for i in 2:
+		await physics_frame
 	return rogue
 
 

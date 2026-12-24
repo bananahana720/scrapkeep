@@ -14,6 +14,7 @@ const SEED := 31
 const RATES := [60, 90, 120]
 const OPEN_AT := Vector2(230.0, 480.0)
 const FROM_M := 15.0
+const PARK_M := 40.0
 const LANDS_S := 0.3
 
 var _game
@@ -65,7 +66,9 @@ func _at() -> Vector3:
 	return _game.ctx.terrain.drop_point(OPEN_AT.x, OPEN_AT.y, 0.0)
 
 
+# Put down with the ball far off: the tick that moves it here sweeps its parts round at a great speed.
 func _crane() -> void:
+	_game.player.reset_to(_at() + Vector3(0.0, 1.05, -PARK_M), Vector3.ZERO)
 	var rogue = _game.ctx.spawner.spawn_enemy("rogue_crane", _at() + Vector3.UP * 4.0)
 	rogue.set_physics_process(false)
 	rogue.meet(1)
@@ -73,13 +76,15 @@ func _crane() -> void:
 	# The box on its hook hangs off to the side the ball does not come by.
 	rogue.rotation.y = PI * 0.5
 	_crane_node = rogue
+	for i in 2:
+		await physics_frame
 	_smashes = 0
 	_rebounds = 0
 	_game.player.source.hold = {}
 
 
 func _done() -> void:
-	_game.player.reset_to(_at() + Vector3(0.0, 1.05, -40.0), Vector3.ZERO)
+	_game.player.reset_to(_at() + Vector3(0.0, 1.05, -PARK_M), Vector3.ZERO)
 	await physics_frame
 	_crane_node.free()
 
@@ -107,7 +112,7 @@ func _hook_and_smash() -> void:
 
 
 func _smash_from_far(hz: int) -> void:
-	_crane()
+	await _crane()
 	_place(FROM_M, 0.0)
 	for i in 5:
 		await _tick()
@@ -127,7 +132,7 @@ func _smash_from_far(hz: int) -> void:
 
 
 func _smash_from_inside(hz: int) -> void:
-	_crane()
+	await _crane()
 	_place(8.0, 5.0)
 	var ticks := 0
 	while ticks < hz * 4 and not (_along() > -_crane_node.radius and _game.player.exceptions.releasing(_crane_node)):
@@ -147,7 +152,7 @@ func _smash_from_inside(hz: int) -> void:
 
 
 func _stomp(hz: int) -> void:
-	_crane()
+	await _crane()
 	var hp: float = _crane_node.hp
 	_game.player.reset_to(_at() + Vector3.UP * (_crane_node.half_height * 2.0 + 3.0), Vector3.DOWN * 14.0)
 	var ticks := 0
@@ -162,7 +167,7 @@ func _stomp(hz: int) -> void:
 
 
 func _sprint(hz: int) -> void:
-	_crane()
+	await _crane()
 	var hp: float = _crane_node.hp
 	_place(12.0, 20.0)
 	_game.player.kit.sprint_left = 99.0
@@ -177,7 +182,7 @@ func _sprint(hz: int) -> void:
 
 
 func _twice(hz: int) -> void:
-	_crane()
+	await _crane()
 	var left: Array[float] = [_crane_node.hp]
 	for pass_of in 2:
 		_place(10.0, 20.0)

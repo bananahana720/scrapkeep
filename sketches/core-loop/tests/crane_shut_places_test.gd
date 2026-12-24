@@ -97,12 +97,15 @@ func _after_the_burst() -> void:
 
 
 func _by_the_trough() -> void:
+	# The Flume's trough is a place of the stage: a calm game leaves it out, so calm comes after it is built.
+	_game.ctx.calm = false
 	_game.flow.enter_stage(2, Vector3.ZERO, false)
 	for i in 4:
 		await physics_frame
 	var course = _game.world.activities.site("surge_run").course
 	while not course.ready_to_ride():
 		await physics_frame
+	_game.ctx.calm = true
 	var trough = course.trough
 	for speed: float in SPEEDS:
 		var asked := 0

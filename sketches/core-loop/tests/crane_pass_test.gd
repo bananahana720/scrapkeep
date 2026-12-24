@@ -14,6 +14,9 @@ const SEED := 31
 const RATES := [60, 90, 120]
 const OPEN_AT := Vector2(230.0, 480.0)
 const RUN_UP_M := 12.0
+# Short enough that the second pass comes inside the quiet time after the first.
+const AGAIN_RUN_UP_M := 5.0
+const PARK_M := 40.0
 const PAST_M := 9.0
 const MISS_GAP_M := 0.8
 const MISS_MPS := 15.0
@@ -70,7 +73,9 @@ func _at() -> Vector3:
 	return _game.ctx.terrain.drop_point(OPEN_AT.x, OPEN_AT.y, 0.0)
 
 
+# Put down with the ball far off: the tick that moves it here sweeps its parts round at a great speed.
 func _crane() -> void:
+	_game.player.reset_to(_at() + Vector3(0.0, 1.05, -PARK_M), Vector3.ZERO)
 	var rogue = _game.ctx.spawner.spawn_enemy("rogue_crane", _at() + Vector3.UP * 4.0)
 	rogue.set_physics_process(false)
 	rogue.meet(1)
@@ -80,6 +85,8 @@ func _crane() -> void:
 	rogue.missed.connect(func(_where: Vector3, _speed: float, _gap: float): _missed += 1)
 	rogue.grazed.connect(func(_where: Vector3, _speed: float): _grazed += 1)
 	_crane_node = rogue
+	for i in 2:
+		await physics_frame
 	_missed = 0
 	_grazed = 0
 
@@ -113,17 +120,17 @@ func _answers(hz: int, label: String, misses: int, grazes: int, rams: int, hp: f
 
 
 func _miss(hz: int) -> void:
-	_crane()
+	await _crane()
 	var hp: float = _crane_node.hp
 	await _ride(MISS_MPS, _beside())
 	_answers(hz, "a near miss", 1, 0, 0, hp)
-	await _ride(MISS_MPS, _beside())
+	await _ride(MISS_MPS, _beside(), -1, AGAIN_RUN_UP_M)
 	_answers(hz, "a second one straight after", 1, 0, 0, hp)
 	_crane_node.free()
 
 
 func _graze(hz: int) -> void:
-	_crane()
+	await _crane()
 	var hp: float = _crane_node.hp
 	await _ride(GRAZE_MPS, 1.0)
 	_answers(hz, "a slow touch", 0, 1, 0, hp)
@@ -131,7 +138,7 @@ func _graze(hz: int) -> void:
 
 
 func _slow_ram(hz: int, open: bool) -> void:
-	_crane()
+	await _crane()
 	if open:
 		_crane_node.begin_act(_crane_node.Act.OPEN)
 	var hp: float = _crane_node.hp
@@ -141,7 +148,7 @@ func _slow_ram(hz: int, open: bool) -> void:
 
 
 func _hit(hz: int) -> void:
-	_crane()
+	await _crane()
 	var hp: float = _crane_node.hp
 	await _ride(HIT_MPS, 1.0)
 	_answers(hz, "a ram", 0, 0, 1, hp)
@@ -149,7 +156,7 @@ func _hit(hz: int) -> void:
 
 
 func _graze_then_hit(hz: int) -> void:
-	_crane()
+	await _crane()
 	var hp: float = _crane_node.hp
 	var reach: float = _crane_node.radius + Tuning.RADIUS
 	await _ride(GRAZE_MPS, 1.0, int((RUN_UP_M - reach) / GRAZE_MPS * hz) + int(0.3 * hz))
