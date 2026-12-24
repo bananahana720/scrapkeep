@@ -1,0 +1,263 @@
+# smoke: timeout=600s (the real Pit, the real ball, headless)
+extends SceneTree
+
+# The slam's key in the Pit fight, in the running game. Over a free skip in the air one key stands at the skip,
+# Ctrl, and the tool row shows none. On the ground and beside the skip there is none. A real press hits and
+# counts, a slam beside the skip does not, and after three hits the key stays away. Somebody who passes it by
+# three times gets it at once, beside the ball.
+
+const T := preload("res://tests/support/t.gd")
+const Game := preload("res://src/game.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const StageLocks := preload("res://src/world/stage_locks.gd")
+const Hoist := preload("res://src/combat/pit_hoist.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
+const Glyphs := preload("res://src/ui/glyphs.gd")
+const Icons := preload("res://src/ui/icons.gd")
+const Bindings := preload("res://src/core/bindings.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
+const ClassKit := preload("res://src/ui/class_kit.gd")
+const AbilitySlots := preload("res://src/ui/ability_slots.gd")
+
+const UP := 12.0
+const BESIDE := 16.0
+const STEP_RATES := [60, 90, 120]
+
+var t := T.new("slam_key_test")
+var game
+var player
+var warden
+var pit
+var lessons
+var bar
+var profile
+
+
+func _initialize() -> void:
+	await _open()
+	if t.check("the Pit's Warden rides the hoist", pit != null):
+		_signs()
+		await _over_the_skip()
+		await _no_key()
+		await _after_a_moment()
+		await _passed_by()
+		await _three_hits()
+	quit(t.verdict())
+
+
+func _open() -> void:
+	seed(1)
+	StageLocks.active = false
+	game = Game.new()
+	game.test_mode = true
+	game.table = "park"
+	root.add_child(game)
+	while game.flow == null:
+		await physics_frame
+	game.ctx.calm = true
+	game.flow.force_warden = true
+	player = game.player
+	player.source = Intent.Scripted.new()
+	game.flow.press_start()
+	game.flow.choose_class(0)
+	game.flow.enter_stage(3, Vector3.ZERO, false)
+	for i in 2000:
+		await physics_frame
+		if i > 40 and game.ctx.terrain.is_ready(3):
+			break
+	game.run.set_max_hp(99999.0)
+	warden = game.flow.warden
+	pit = warden.mount_driver.pit if is_instance_valid(warden) and warden.mount_driver != null else null
+	lessons = game.hud.first_steps
+	bar = game.hud.ability_bar
+	profile = game.hud.profile
+
+
+func _skip_at(skip: int) -> Vector3:
+	return pit.rig.skip_mark(skip)
+
+
+func _fresh() -> void:
+	pit.hoist.phase = Hoist.Phase.SKIP
+	pit.hoist.height = 0.0
+	pit.hoist.speed = 0.0
+	pit.hoist.open_left = 0.0
+	warden.posture_model().chunks = 4
+	warden.posture_model().step(99.0)
+	for i in pit.perches.size():
+		if pit.perches[i] != null:
+			for drone in pit.perches[i].alive():
+				drone.queue_free()
+			pit.perches[i] = null
+
+
+# Held still in the air at `at`, seen from outside the skip.
+func _hover(at: Vector3, skip: int, seconds: float) -> void:
+	player.source.hold = {}
+	player.body().gravity_scale = 0.0
+	player.reset_to(at, Vector3.ZERO)
+	game.camera.snap(-pit.rig.bearings[skip])
+	await _wait(seconds)
+
+
+# At rest on the ground at `from`, `seconds` long.
+func _ground(from: Vector3, seconds: float) -> void:
+	player.source.hold = {}
+	player.body().gravity_scale = 1.0
+	from.y = game.ctx.terrain.height(from.x, from.z) + 1.05
+	player.reset_to(from, Vector3.ZERO)
+	await _wait(seconds)
+
+
+func _wait(seconds: float) -> void:
+	for i in roundi(seconds * Engine.physics_ticks_per_second):
+		await physics_frame
+	await process_frame
+	await process_frame
+
+
+func _beside(skip: int) -> Vector3:
+	return _skip_at(skip) + pit.rig.bearings[skip].cross(Vector3.UP) * BESIDE
+
+
+# Every key the three places that draw keys during a fight have on the screen.
+func _keys() -> Dictionary:
+	var out := {}
+	for piece in [lessons, bar, game.hud.key_glyphs]:
+		out[piece] = Array(piece.drawn_words()) if piece.is_visible_in_tree() else []
+	return {"thing": out[lessons], "row": out[bar], "prompts": out[game.hud.key_glyphs]}
+
+
+func _ball_box() -> Rect2:
+	var cam: Camera3D = game.camera.cam
+	var at: Vector3 = player.shown_position()
+	var middle := cam.unproject_position(at)
+	var radius := middle.distance_to(cam.unproject_position(at + cam.global_basis.x * Tuning.RADIUS))
+	return Rect2(middle - Vector2.ONE * radius, Vector2.ONE * radius * 2.0)
+
+
+func _signs() -> void:
+	var hooked := []
+	var slams := []
+	for def in ClassDef.all():
+		for row in ClassKit.keys(def):
+			if row["slot"] == "movement" and row["key"] == Bindings.glyph("boost") and Icons.glyph_of(row["icon"]) == "hook":
+				hooked.append(def.display_name)
+			if row["slot"] == "smash":
+				slams.append(Icons.glyph_of(row["icon"]))
+	t.eq("no pilot's Shift wears the hook", hooked, [])
+	t.eq("every pilot's slam wears the one picture", slams.filter(func(glyph): return glyph != "slam"), [])
+	t.check("and the seven are all there", slams.size() == 7, str(slams))
+
+
+# What the row would write under each tool, met or not.
+func _row_keys() -> Dictionary:
+	var out := {}
+	for entry in AbilitySlots.new().slots(game):
+		out[entry.get("slot", entry["id"])] = entry["key"]
+	return out
+
+
+func _over_the_skip() -> void:
+	_fresh()
+	await _hover(_skip_at(0) + Vector3.UP * UP, 0, 0.1)
+	await _ground(_beside(0), 1.0)
+	var row := _row_keys()
+	t.eq("Sable's throw wears the hook's button and the slam its own key", [row.get("movement"), row.get("smash")],
+		[Glyphs.of("harpoon"), Glyphs.of("haul")])
+	for skip in pit.rig.skips.size():
+		_fresh()
+		profile.glyph_uses.erase("slam")
+		lessons.new_run()
+		player.source.press["shift_pressed"] = true
+		await _hover(_skip_at(skip) + Vector3.UP * UP, skip, 0.8)
+		var keys := _keys()
+		t.check("skip %d: in the air over it the key stands, on the screen" % skip,
+			lessons.is_visible_in_tree() and lessons.asking() and keys["thing"] == ["Ctrl"], str(keys))
+		t.check("skip %d: and it is the only one, the row shows none" % skip,
+			bar.is_visible_in_tree() and keys["row"].is_empty() and keys["prompts"].is_empty(), str(keys))
+		t.check("skip %d: the slam's tool alone comes forward" % skip,
+			bar.front() == ["smash"] and bar.presence("smash") > 0.9 and bar.presence("movement") == 0.0
+			and bar.tool_scale("smash") > bar.tool_scale("movement"),
+			"front %s, smash %.2f, movement %.2f" % [bar.front(), bar.presence("smash"), bar.presence("movement")])
+		var at: Array[Rect2] = lessons.word_rects()
+		var room: Rect2 = game.hud.edge_markers.mark_room(pit.rig.crest_mark(skip))
+		t.check("skip %d: the key is on the screen, off the ball and off the mark" % skip,
+			at.size() == 1 and root.get_visible_rect().encloses(at[0]) and not at[0].intersects(_ball_box())
+			and not at[0].intersects(room), "key %s, ball %s, mark %s" % [at, _ball_box(), room])
+
+
+func _no_key() -> void:
+	_fresh()
+	lessons.new_run()
+	await _ground(_beside(0), 1.0)
+	t.eq("on the ground beside the skip, no slam key", _keys()["thing"], [])
+	await _hover(_beside(0) + Vector3.UP * UP, 0, 0.8)
+	t.eq("in the air beside the skip, none either", _keys()["thing"], [])
+	await _hover(_skip_at(0) + Vector3.UP * UP, 0, 0.8)
+	player.kit.hooked = true
+	lessons.step(0.05)
+	t.check("on a held line, none", not lessons.asking(), str(lessons.shown_ids()))
+	player.kit.hooked = false
+	await _ground(_beside(0), 0.5)
+
+
+func _after_a_moment() -> void:
+	lessons.set_physics_process(false)
+	for hz: int in STEP_RATES:
+		_fresh()
+		await _hover(_skip_at(0) + Vector3.UP * UP, 0, 0.2)
+		lessons.new_run()
+		var ticks := 0
+		while not lessons.asking() and ticks < hz:
+			lessons.step(1.0 / hz)
+			ticks += 1
+		t.check("%d Hz: the key comes after a fifth of a second" % hz, absf(float(ticks) / hz - lessons.SLAM_SETTLE) <= 1.0 / hz + 0.001,
+			"%d ticks" % ticks)
+	lessons.set_physics_process(true)
+
+
+func _passed_by() -> void:
+	lessons.new_run()
+	var far := 0.0
+	for i in lessons.SLAM_MISSES:
+		_fresh()
+		await _hover(_skip_at(0) + Vector3.UP * UP, 0, 0.6)
+		far = lessons.word_rects()[0].get_center().distance_to(_ball_box().get_center())
+		await _ground(_beside(0), 0.8)
+	lessons.set_physics_process(false)
+	_fresh()
+	await _hover(_skip_at(0) + Vector3.UP * UP, 0, 0.2)
+	lessons.step(1.0 / STEP_RATES[0])
+	lessons._process(0.05)
+	var at: Array[Rect2] = lessons.word_rects()
+	var near := at[0].get_center().distance_to(_ball_box().get_center()) if not at.is_empty() else INF
+	t.check("passed by three times, it comes at once", lessons.insisting() and lessons.asking(), str(lessons.shown_ids()))
+	t.check("and stands closer to the ball, not over it", near <= far and not at.is_empty() and not at[0].intersects(_ball_box()),
+		"%.0f px from the ball, before %.0f" % [near, far])
+	lessons.set_physics_process(true)
+
+
+func _slam_from(at: Vector3, skip: int) -> void:
+	_fresh()
+	await _hover(at, skip, 0.4)
+	player.body().gravity_scale = 1.0
+	player.source.hold = {"brake_held": true}
+	await _wait(1.5)
+	player.source.hold = {}
+
+
+func _three_hits() -> void:
+	lessons.new_run()
+	profile.glyph_uses.erase("slam")
+	await _slam_from(_beside(0) + Vector3.UP * UP, 0)
+	t.eq("a slam beside the skip does not count", profile.uses("slam"), 0)
+	for i in 3:
+		var before: int = profile.uses("slam")
+		await _slam_from(_skip_at(i % 2) + Vector3.UP * UP, i % 2)
+		t.eq("hit %d: the press at the key hits and counts" % (i + 1), profile.uses("slam"), before + 1)
+		t.check("hit %d: and the key is gone with the press" % (i + 1), not lessons.asking(), str(lessons.shown_ids()))
+	_fresh()
+	await _hover(_skip_at(0) + Vector3.UP * UP, 0, 0.8)
+	var keys := _keys()
+	t.check("after three hits it stays away, and the row is its old self", keys["thing"].is_empty() and bar.asked == "", str(keys))

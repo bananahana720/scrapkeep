@@ -84,6 +84,9 @@ var resting := true
 var _keys := 1.0
 # A key already stands on a thing out there: the row keeps its own to itself.
 var key_elsewhere := false
+# The one tool a thing out there asks for: it alone comes forward, and the row shows no key.
+var asked := ""
+var _was_asked := ""
 var _key_of := ""
 var _was_elsewhere := false
 var _there := {}
@@ -123,6 +126,8 @@ static func usable(entry: Dictionary) -> bool:
 
 # The tools that stand at full size: ready, at most four, the picked one and the last used first.
 func front() -> Array[String]:
+	if asked != "":
+		return [asked]
 	var ready: Array = slots.filter(usable)
 	var order := {}
 	for i in ready.size():
@@ -137,6 +142,8 @@ func front() -> Array[String]:
 
 # The key of a tool: with the whole row while the ball rests, else one, with the last tool to call.
 func key_presence(slot: String) -> float:
+	if asked != "":
+		return 0.0
 	return maxf(_keys, presence(slot) if slot == _key_of and not key_elsewhere else 0.0)
 
 
@@ -152,6 +159,12 @@ func _speaks(entry: Dictionary) -> bool:
 
 func _step_presence(delta: float) -> void:
 	var moved := false
+	if asked != _was_asked:
+		_was_asked = asked
+		_stay.clear()
+		moved = true
+		if asked != "":
+			_keys = 0.0
 	var lead := front()
 	for entry in slots:
 		var name := slot_name(entry)
@@ -163,6 +176,8 @@ func _step_presence(delta: float) -> void:
 		if _speaks(entry) or picked != bool(_was_picked.get(name, picked)):
 			_stay[name] = STAY_S
 		_was_picked[name] = picked
+		if asked != "":
+			_stay[name] = STAY_S if name == asked else 0.0
 		var left := float(_stay.get(name, 0.0))
 		var was := presence(name)
 		var now := move_toward(was, 1.0, delta / COME_S) if left > 0.0 else move_toward(was, 0.0, delta / LEAVE_S)
@@ -173,7 +188,7 @@ func _step_presence(delta: float) -> void:
 	moved = _step_places() or moved or caller != _key_of or key_elsewhere != _was_elsewhere
 	_key_of = caller
 	_was_elsewhere = key_elsewhere
-	var keys := move_toward(_keys, 1.0 if resting else 0.0, delta / LEAVE_S)
+	var keys := move_toward(_keys, 1.0 if resting and asked == "" else 0.0, delta / LEAVE_S)
 	moved = moved or keys != _keys
 	_keys = keys
 	if moved:

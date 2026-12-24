@@ -473,7 +473,7 @@ func skip_mark(i: int) -> Vector3:
 
 
 # The skip a slam landing here is a blow on, or -1: the plate itself and the upper half of its ramp.
-func slammed_skip(at: Vector3) -> int:
+func slammed_skip(at: Vector3, high := SLAM_HIGH) -> int:
 	var local := at - global_position
 	for i in skips.size():
 		var r := local.dot(bearings[i])
@@ -481,7 +481,7 @@ func slammed_skip(at: Vector3) -> int:
 		if r < LIP - 1.0 or r > SLAM_REACH or off > half_width(r) + 0.5:
 			continue
 		var above := local.y - dish_depth - lane_height(r, off) - (-drop_at(i, r) if r < CREST else 0.0)
-		if above > -2.5 and above < SLAM_HIGH:
+		if above > -2.5 and above < high:
 			return i
 	return -1
 
