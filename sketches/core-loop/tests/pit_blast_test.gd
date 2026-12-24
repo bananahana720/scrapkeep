@@ -458,6 +458,12 @@ func _built_and_let_go(holder: Node3D) -> WeakRef:
 func _check_dust() -> void:
 	_fresh(true)
 	var cloud: MultiMeshInstance3D = _blast.find_children("BlastDust", "MultiMeshInstance3D", true, false)[0]
+	var lattice: Texture2D = cloud.multimesh.mesh.surface_get_material(0).get_shader_parameter("lattice")
+	var tones := {}
+	if lattice != null:
+		for byte in lattice.get_image().get_data():
+			tones[byte] = true
+	_t.check("the wisps have their noise", tones.size() > 200, str(tones.size()))
 	_blast.crank(ID)
 	_wait(8.9)
 	_t.check("no dust before the first shot", not cloud.visible)
