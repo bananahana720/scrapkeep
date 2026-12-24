@@ -64,6 +64,13 @@ const BESIDE_M := 60.0
 const DRY_S := 3.0
 const VEIL_S := 0.8
 const SLOW_MPS := 5.0
+# How the water fetches a ball to where it carries it, as [its speed, its hardest push]: along a channel, and over a yard.
+const DRIFT := [14.0, 16.0]
+const HAUL := [10.0, 9.0]
+# It runs slower over this last stretch before its goal.
+const EASE_M := 6.5
+# A ball rolling the other way is left alone until it is slower than this.
+const LETS_ROLL_MPS := 1.5
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -202,8 +209,7 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 			var to: Vector3 = gate.at - foot - pos
 			to.y = 0.0
 			if profile == "channel":
-				var drift := (to * 1.5).limit_length(14.0) - Vector3(v.x, 0.0, v.z)
-				player.add_external_accel(drift.limit_length(16.0))
+				player.add_external_accel(fetch(to, v, DRIFT))
 				return false
 			# Come around to the yard side, then cross toward the spillway.
 			var ahead := to.dot(gate.facing)
@@ -357,8 +363,24 @@ func _step_channel(pos: Vector3, v: Vector3, player) -> bool:
 
 
 func _push_toward(player, to: Vector3, v: Vector3) -> void:
-	var drift := (to * 1.5).limit_length(10.0) - Vector3(v.x, 0.0, v.z)
-	player.add_external_accel(drift.limit_length(9.0))
+	player.add_external_accel(fetch(to, v, HAUL))
+
+
+# The push on a ball that rolls at `v` and has `to` ahead of it as its goal. It never slows a rolling ball: one as fast as
+# the water or faster is only turned, and keeps its speed.
+static func fetch(to: Vector3, v: Vector3, water: Array) -> Vector3:
+	var flat := Vector3(v.x, 0.0, v.z)
+	var speed := flat.length()
+	var way := Vector3(to.x, 0.0, to.z)
+	var runs := minf(1.0, way.length() / EASE_M) * float(water[0])
+	way = way.normalized()
+	if speed < LETS_ROLL_MPS:
+		return (way * runs - flat).limit_length(water[1])
+	if flat.dot(way) < 0.0:
+		return Vector3.ZERO
+	var on := flat / speed
+	var drift := way * maxf(runs, speed) - flat
+	return (drift.slide(on) + on * maxf(0.0, drift.dot(on))).limit_length(water[1])
 
 
 func current(p: Vector3, v: Vector3, gravity: float) -> Vector3:
