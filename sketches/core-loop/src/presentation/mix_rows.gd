@@ -150,7 +150,7 @@ const DROP_ROOM_BARS := 2
 const DROP_ROOM_LEAD_S := 0.1
 
 const MAKE_ROOM := {
-	"hurt": {"db": -10.0, "hold_s": 0.35, "spare": ["blow_taken_1", "blow_taken_2"]},
+	"hurt": {"db": -10.0, "hold_s": 0.35, "blow_keeps": true, "spare": ["blow_taken_1", "blow_taken_2"]},
 	"hurt_little": {"db": -8.0, "hold_s": 0.2, "late": true, "only": ["hit_tick", "shot_click", "reclaim_tick", "scrap_tick", "cog_tick",
 		"cable_click", "near_air", "land_tap", "boost_air", "clank", "synergy_hit", "panel_ratchet", "panel_note"]},
 	"near_whoosh": {"db": -8.0, "hold_s": 0.3, "only": ["threat_tear"]},
@@ -181,7 +181,8 @@ const MAKE_ROOM := {
 }
 
 
-# `only` names who steps back, `spare` who does not. One that starts during the hold keeps its level, unless the row says `late`.
+# `only` names who steps back, `spare` who does not. With `blow_keeps` a hard blow of the ball that already sounds keeps its
+# level too (HARD_BLOW, `keeps_level`). One that starts during the hold keeps its level, unless the row says `late`.
 static func room_db(room_for: String, sound: String, warning: bool, sounding := true) -> float:
 	if sound == room_for or not MAKE_ROOM.has(room_for):
 		return 0.0
@@ -258,8 +259,8 @@ const HARD_BLOW_FORCE := 45.0
 const HARD_BLOW_S := 0.1
 # What a hard blow of the ball does not share with softer hits.
 #   own_pitch    it does not climb with the guard or the wear of what it hits: an octave up it is half as long and has no low end
-#   keeps_level  these of its sounds are not turned down by the room an earlier warning still holds. A warning that starts
-#                after the blow turns them down as it does everything, and so does being hurt
+#   keeps_level  these of its sounds are not turned down by the room an earlier sound still holds. A warning that starts
+#                after the blow turns them down as it does everything. Being hurt never does, before the blow or after
 #   answers      what the same blow broke: the first of these that it starts is heard `answer_s` after it, the others not at all.
 #                A blow within that time has its own thud and its own answer, and the first one's still comes
 #   unbroken     "kind/sound" that sounds like an answer where nothing broke, here the ice on a cold hit: it is none

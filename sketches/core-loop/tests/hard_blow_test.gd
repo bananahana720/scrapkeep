@@ -2,8 +2,9 @@ extends SceneTree
 
 # Rule: a hard blow of the ball in a fight is one heavy sound. It keeps its own pitch however far the guard has
 # climbed, and the softer hits still climb. It keeps its level under a warning that began before it, while a warning
-# that begins after it turns it down, and no blow ever turns a warning down. What it breaks answers after it with one sound, what was already
-# sounding steps back, and the notes of an opened guard give way to it.
+# that begins after it turns it down, and no blow ever turns a warning down. Being hurt never turns it down, before it
+# or after. What it breaks answers after it with one sound, what was already sounding steps back, and the notes of an
+# opened guard give way to it.
 const Game := preload("res://src/game.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
@@ -70,6 +71,7 @@ func _process(_delta: float) -> bool:
 	_t.check("the pressure makes it a fight", _audio.mix_state() in MixRows.FIGHT_STATES, _audio.mix_state())
 	_pitch()
 	_level()
+	_hurt()
 	_order()
 	_in_time()
 	_unbroken()
@@ -131,10 +133,50 @@ func _level() -> void:
 	_audio.play("threat_instant", 0.0, 1.0, "SFX", "threat_whistle")
 	_t.eq("a warning that begins after the blow turns down what still sounds of it", _audio.room_offset_of("ball_blow"), held)
 	_audio.reset_room_for_tests()
-	_audio.play("player_hit", 0.0, 1.0, "SFX", "hurt")
-	_hit(HARD, 0.0, 0.1)
-	_t.eq("being hurt is louder than any blow", _audio.start_room_of("enemy_struck", "ball_blow"), float(MixRows.MAKE_ROOM["hurt"]["own_db"]))
+
+
+# The headless audio driver starts no effect voices, so a real polyphonic player stands in.
+func _hurt() -> void:
+	var player := AudioStreamPlayer.new()
+	player.stream = AudioStreamPolyphonic.new()
+	_game.add_child(player)
+	player.play()
+	_audio.set_voices_for_tests(player.get_stream_playback())
+	var step: float = MixRows.MAKE_ROOM["hurt"]["db"]
+	_t.eq("a bad hurt turns the other effects down 10 dB", step, -10.0)
+	for after_s: float in [0.2, 0.35]:
+		_is_hurt()
+		_t.eq("a hard blow %.2f s after a bad hurt is heard" % after_s, _hit(HARD, 0.0, after_s).size(), 1)
+		_audio.play("slammed", 0.0, 1.0, "SFX", "smash_crack")
+		_t.eq("it keeps its level, and another effect at the same time steps back", _turned_down(["ball_blow", "womp", "smash_crack"]), {"smash_crack": step})
 	_audio.reset_room_for_tests()
+	_hit(HARD)
+	_audio.play("slammed", 0.0, 1.0, "SFX", "smash_crack")
+	_is_hurt(0.1)
+	_t.eq("a hurt that begins after a hard blow leaves it whole and turns the rest down", _turned_down(["ball_blow", "womp", "smash_crack"]), {"smash_crack": step})
+	_is_hurt()
+	_hit(HARD - 1.0, 0.0, 0.2)
+	_t.eq("a softer hit steps back too", _turned_down(["ball_blow"]), {"ball_blow": step})
+	_audio.reset_room_for_tests()
+	_audio.set_voices_for_tests(null)
+	player.free()
+
+
+func _is_hurt(after_s := 10.0) -> void:
+	if after_s > 1.0:
+		_audio.reset_room_for_tests()
+	_audio.clock += after_s
+	_audio.clear_sound_gap()
+	_audio.play("player_hit", 0.0, 1.0, "SFX", "hurt")
+
+
+# By how much each of these was turned down since the last hit.
+func _turned_down(sounds: Array) -> Dictionary:
+	var out := {}
+	for cue in _audio.cue_log:
+		if cue[2] == "duck" and cue[1] in sounds:
+			out[cue[1]] = cue[5]
+	return out
 
 
 # What starts of all that a blow brings about, in the order the game tells it.

@@ -2923,6 +2923,7 @@ func _duck(amount: float, hold_seconds: float) -> void:
 		ace.duck(amount, hold_seconds)
 
 
+# By voice: [sound, level, when it began, whether it is the body of a hard blow].
 var _voice_db := {}
 var _roomed := {}
 var _room_for := ""
@@ -2953,13 +2954,7 @@ func _make_room(kind: String, sound: String) -> void:
 				_room_until_ms = maxi(_room_until_ms, now_ms + int(hold * 1000.0))
 				if _sfx != null and now_ms - _room_scanned_ms >= 150:
 					_room_scanned_ms = now_ms
-					for id in _voice_db:
-						var vrow: Array = _voice_db[id]
-						var room := _room_offset(vrow[0])
-						if room != 0.0 and not _roomed.has(id) and _voice_live(id):
-							_roomed[id] = vrow[1]
-							_voice_level(id, float(vrow[1]) + room)
-							_log_gain(kind, vrow[0], "duck", vrow[2], room)
+					_duck_voices_for_room(kind)
 					_duck_spatial_for_room(kind)
 				return
 			if float(MixRows.MAKE_ROOM[_room_for]["db"]) < float(row["db"]):
@@ -2971,11 +2966,15 @@ func _make_room(kind: String, sound: String) -> void:
 	_room_scanned_ms = now_ms
 	_log_cue([kind, sound, "room", engine.clock, hold, float(row["db"]), row.get("only", [])])
 	_duck_spatial_for_room(kind)
-	if _sfx == null:
-		return
+	if _sfx != null:
+		_duck_voices_for_room(kind)
+
+
+func _duck_voices_for_room(kind: String) -> void:
+	var blow_keeps: bool = MixRows.MAKE_ROOM[_room_for].get("blow_keeps", false)
 	for id in _voice_db:
 		var vrow: Array = _voice_db[id]
-		var room := _room_offset(vrow[0])
+		var room := 0.0 if blow_keeps and vrow[3] else _room_offset(vrow[0])
 		if room != 0.0 and not _roomed.has(id) and _voice_live(id):
 			_roomed[id] = vrow[1]
 			_voice_level(id, float(vrow[1]) + room)
@@ -3019,6 +3018,11 @@ func reset_room_for_tests() -> void:
 	_room_until_ms = -1
 	_room_for = ""
 	_restore_roomed()
+
+
+# The headless audio driver starts no effect voices: a test hands in a real player, and null when it is done.
+func set_voices_for_tests(voices: AudioStreamPlaybackPolyphonic) -> void:
+	_sfx = voices
 
 
 func _room_offset(sound: String, sounding := true) -> float:
@@ -3105,10 +3109,12 @@ func blow_hush_db() -> float:
 
 # How far a sound that starts now is turned down for the room another one holds.
 func start_room_of(kind: String, sound: String) -> float:
-	var hard := kind == "enemy_struck" and clock - _hard_blow_at <= MixRows.HARD_BLOW_S and _in_fight()
-	if hard and sound in MixRows.HARD_BLOW["keeps_level"] and _room_for != "hurt":
-		return 0.0
-	return _room_offset(sound, false)
+	return 0.0 if _of_hard_blow(kind, sound) else _room_offset(sound, false)
+
+
+# Whether a sound that starts now is the body of a hard blow of the ball.
+func _of_hard_blow(kind: String, sound: String) -> bool:
+	return kind == "enemy_struck" and sound in MixRows.HARD_BLOW["keeps_level"] and clock - _hard_blow_at <= MixRows.HARD_BLOW_S and _in_fight()
 
 
 func _log_gain(kind: String, sound: String, how: String, start: int, db: float) -> void:
@@ -3688,7 +3694,7 @@ func _start(kind: String, sound: String, stream: AudioStream, volume: float, pit
 		live.append(id)
 		_sfx_budget.record(cls, id)
 		if not ui:
-			_voice_db[id] = [sound, volume, engine.clock]
+			_voice_db[id] = [sound, volume, engine.clock, _of_hard_blow(kind, sound)]
 			if room != 0.0:
 				_roomed[id] = volume
 				_log_gain(kind, sound, "duck", engine.clock, room)
