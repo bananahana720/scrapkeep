@@ -806,17 +806,21 @@ static func head_of(body: Node) -> String:
 	return String(row.crew) if row is Dictionary and row.has("crew") else FoeShapes.head_of(body)
 
 
-# Where a machine shows itself. A boss that moves about says so, and INF while it wants no mark.
-func _face_of(body: Node3D) -> Vector3:
+# Where a boss that moves about says it is, INF while it wants no mark. Null: this one says nothing.
+func _told_place():
 	var boss = game.ctx.boss if game.flow.state_name() == "boss" else null
-	if is_instance_valid(boss) and boss.has_method("whereabouts"):
-		return boss.whereabouts()
-	return body.global_position + Vector3.UP * HEAD_LIFT_M
+	return boss.whereabouts() if is_instance_valid(boss) and boss.has_method("whereabouts") else null
 
 
-# What the machine's head points at: the part that has to be struck, if it names one.
+# Where a machine shows itself.
+func _face_of(body: Node3D) -> Vector3:
+	var told = _told_place()
+	return told if told != null else body.global_position + Vector3.UP * HEAD_LIFT_M
+
+
+# What the machine's head points at: where the machine says it is, else the part that has to be struck.
 func _head_aim() -> Vector3:
-	return foe.family_point_at() if foe.has_method("family_point_at") else _face_of(foe)
+	return foe.family_point_at() if _told_place() == null and foe.has_method("family_point_at") else _face_of(foe)
 
 
 # Where to go in the fight, once that has left the picture and until it is well back in it: the water the fight

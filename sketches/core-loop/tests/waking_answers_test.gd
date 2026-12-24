@@ -230,9 +230,14 @@ func _help() -> void:
 
 
 # Only its own head counts: any other mark at the edge would be a second answer.
+# --plant-deaf-arrow lets the arrow miss where the machine says it is.
 func _arrows() -> int:
 	var size: Vector2 = root.get_visible_rect().size
+	var told = game.ctx.boss
+	if T.plant_active("--plant-deaf-arrow"):
+		game.ctx.boss = null
 	var marks: Array = game.hud.edge_markers.markers(size).filter(func(mark): return mark.has("dir"))
+	game.ctx.boss = told
 	return marks.size() if marks.all(func(mark): return mark.get("head", "") == "waking") else 99
 
 
