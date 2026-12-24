@@ -61,7 +61,7 @@ const VOICE_LIMIT := MixRows.VOICE_LIMIT
 const MIN_GAP_MS := MixRows.MIN_GAP_MS
 const DANGER_SOUNDS := ["hurt", "enemy_arrive", "boss_telegraph", "ratchet_cue", "klaxon", "threat_up", "death",
 	"threat_tick", "threat_whoosh", "threat_whistle", "threat_hum", "threat_tear", "stop_rev", "hold_pit", "hold_bola", "hold_tether", "hold_net", "heat_kettle",
-	"warn_burrow", "warn_bore", "warn_lure", "warn_cut", "warn_winch", "warn_dive", "warn_tether", "warn_flap", "warn_reel", "lob_draw", "leave_spot",
+	"warn_burrow", "warn_bore", "warn_lure", "warn_cut", "warn_winch", "warn_dive", "warn_tether", "warn_flap", "warn_reel", "leave_spot",
 	"jolt_layer_tell", "flank_call", "boil_rumble", "reactor_tick",
 	"prop_crew_strain", "cave_in_rumble", "arena_wave_whistle",
 	"tele_crane_sweep", "tele_slag_ring", "tele_charge", "tele_charge_wall", "tele_eject",

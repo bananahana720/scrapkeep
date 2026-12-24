@@ -135,11 +135,14 @@ func _signal_path() -> void:
 	lobber._facts_begin_lobber(0.5)
 	glyph = _latest_glyph()
 	_report("uncommitted lobber read", _glyphs() == before + 1 and is_equal_approx(glyph.get("life", 0.0), lobber.TELEGRAPH * 0.5), "charge progress shortens the row's lead without committing aim")
-	var heard := false
-	for cue in _game.presentation.audio.cue_log:
-		heard = heard or cue[1] == WindupRows.ROWS["lobber"]["sound"]
-	_report("row drives sound", heard, "Lobber's early warning reaches the existing audio cue path")
+	var warned := func() -> Array: return _game.presentation.audio.cue_log.filter(func(cue): return cue[0] == "threat_projectile").map(func(cue): return cue[1])
+	_report("a row without a sound is silent", WindupRows.ROWS["lobber"]["sound"] == EventKinds.NONE and warned.call().is_empty(), str(warned.call()))
 	lobber.free()
+	var tender = _game.combat.spawn_enemy("boom_tender", _game.ctx.terrain.drop_point(-70.0, -70.0, 2.0))
+	_game.presentation.audio.cue_log.clear()
+	tender.attack_phase.emit({"phase": "windup", "row": "E40", "at": tender.global_position, "progress": 0.0})
+	_report("row drives sound", WindupRows.ROWS["boom_tender"]["sound"] in warned.call(), "a wind-up's own sound reaches the audio cue path: %s" % [warned.call()])
+	tender.free()
 
 
 func _state_path() -> void:

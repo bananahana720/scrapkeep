@@ -481,6 +481,7 @@ func _clear_cluster_tele() -> void:
 
 
 class PrimeCue extends Node3D:
+	var thrower_kind := "lobber"
 	var owner_voice := "clank"
 	var mechanic_tag := "vault_rise"
 	var warn_seconds := TELEGRAPH

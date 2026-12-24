@@ -1,13 +1,15 @@
 # smoke: fixed-fps=90
+# PLANT --plant=mark -> [the wind-up is seen, not heard]
 extends SceneTree
 
-# Rule: a lobber that loads is heard drawing from its place, once an attack, and the draw ends with the throw. The shell's
-# ring then whistles once. A wind-up that is broken off stops sounding. The cluster shot marks the ground it hits: there
-# nothing draws, and the mark says "leave".
+# Rule: a lobber that loads is seen, not heard. Its shell warns once, from the throw to the landing. A wind-up that is
+# broken off was never heard. The cluster shot marks the ground it hits, and that mark says "leave".
+# A sound that belongs to a wind-up (attack_warning) ends with it, and is one voice for two that load together.
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Lobber := preload("res://src/combat/lobber.gd")
+const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -22,9 +24,13 @@ var _t := T.new("lobber_draw_test")
 var _game
 var _audio
 var _here := Vector3.ZERO
+var _plant := ""
 
 
 func _initialize() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--plant="):
+			_plant = arg.trim_prefix("--plant=")
 	_run.call_deferred()
 
 
@@ -128,19 +134,42 @@ func _until(phases: Array, phase: String) -> bool:
 	return false
 
 
+# The mark the lobber puts up while it loads.
+func _loading_mark() -> Node:
+	for node in get_nodes_in_group("threat"):
+		if node.get("thrower_kind") == "lobber":
+			return node
+	return null
+
+
 func _one_shot(where: String, gap: float) -> void:
 	var made: Array = await _lobber(gap)
-	var lobber = made[0]
 	_t.check("%s it loads" % where, await _until(made[1], "windup"))
+	await _frames(3)
+	var mark := _loading_mark()
+	_t.check("%s its mark is up, and its row keeps it silent" % where, mark != null and not WindupRows.mark_heard("lobber") and WindupRows.mark_heard("chaser"))
+	if _plant == "mark" and mark != null:
+		mark.set("thrower_kind", "")
+		_audio.warn_threat_now(mark)
 	await _frames(20)
-	_t.eq("%s the wind-up is one draw and no whistle" % where, _starts(), [DRAW])
-	var voices := _voices(DRAW)
-	_t.check("%s it is heard from the lobber" % where, voices.size() == 1
-		and voices[0]["player"].global_position.distance_to(lobber.global_position) < 2.0, "%d voices" % voices.size())
+	_t.eq("%s the wind-up is seen, not heard" % where, _starts(), [])
 	_t.check("%s it throws" % where, await _until(made[1], "strike"))
 	await _frames(LET_GO_FRAMES)
-	_t.eq("%s the draw ends with the throw" % where, _voices(DRAW).size(), 0)
-	_t.eq("%s one attack is one draw, then one whistle" % where, _starts(), [DRAW, RING])
+	_t.eq("%s the throw is one warning" % where, _starts(), [RING])
+	var counting: Array = _audio.warning_voices().filter(func(voice): return voice["sound"] == RING)
+	var shells := get_nodes_in_group("enemy_shot")
+	_t.eq("%s one shell, one voice" % where, [shells.size(), counting.size()], [1, 1])
+	if shells.size() != 1 or counting.size() != 1:
+		return
+	var says := float(counting[0]["lands"])
+	var landed := [-1.0]
+	shells[0].exploded.connect(func(_at, _radius, _hit) -> void: landed[0] = _audio.clock)
+	for i in MOST_FRAMES:
+		if landed[0] >= 0.0:
+			break
+		await physics_frame
+	_t.near("%s it ends at the landing" % where, says, landed[0], 0.05)
+	_t.eq("%s and nothing more was said for this throw" % where, _starts(), [RING])
 
 
 func _cluster() -> void:
@@ -153,14 +182,12 @@ func _cluster() -> void:
 
 func _broken(how: String, act: Callable) -> void:
 	var made: Array = await _lobber(40.0)
-	var lobber = made[0]
 	await _until(made[1], "windup")
 	await _frames(30)
-	_t.eq("%s: it was drawing" % how, _voices(DRAW).size(), 1)
-	act.call(lobber)
+	act.call(made[0])
 	await _frames(LET_GO_FRAMES)
 	_t.check("%s: the wind-up is off" % how, "cancelled" in made[1], str(made[1]))
-	_t.eq("%s: the draw stops and nothing whistles" % how, [_voices(DRAW).size(), _starts()], [0, [DRAW]])
+	_t.eq("%s: nothing was heard of it" % how, _starts(), [])
 
 
 # After a knock-down the wind-up goes on where its clock stands, so little of it may be left.

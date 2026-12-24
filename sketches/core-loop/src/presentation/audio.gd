@@ -15,6 +15,7 @@ const DamageRule := preload("res://src/core/damage_rule.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 const WarningQueue := preload("res://src/presentation/warning_queue.gd")
+const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const BossBreath := preload("res://src/presentation/boss_breath.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const AceSequencer := preload("res://src/presentation/ace_sequencer.gd")
@@ -3826,6 +3827,8 @@ func _warn_threat(node) -> void:
 	if not is_instance_valid(node) or not (node is Node):
 		return
 	var threat := node as Node
+	if threat.get("thrower_kind") is String and not WindupRows.mark_heard(threat.get("thrower_kind")):
+		return
 	if threat.is_queued_for_deletion() or not threat.is_inside_tree() or not threat.is_in_group("threat"):
 		return
 	var kind: String = threat.threat_kind()
