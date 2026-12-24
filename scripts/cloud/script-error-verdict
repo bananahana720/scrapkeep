@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# script-error-verdict COMMIT|- OUT ERR -- the command's words
+# For a command that ended with 0: says in one line that it is not green when its output holds a script error.
+# verdict() in tests/support/t.gd counts failed checks only, so a test that breaks off in the middle prints PASS.
+# A test that plants script errors on purpose says so in its first five lines, with the exact number:
+#   # smoke: script-errors=2 why it plants them
+# The test files are read from COMMIT, or from the checkout when it is -.
+at=$1; out=$2; err=$3; shift 4
+root=$(git rev-parse --show-toplevel 2>/dev/null || echo .)
+saw=$(cat "$out" "$err" | grep -c '^SCRIPT ERROR:')
+names=$({
+  printf '%s\n' "$@" | grep -oE '[a-z0-9_]+_test\b'
+  grep -hoE '^[a-z0-9_]+_test: (PASS|FAIL)' "$out" | cut -d: -f1
+} | sort -u)
+allowed=0; declared=""
+for t in $names; do
+  f=sketches/core-loop/tests/$t.gd
+  head=$(if [ "$at" = - ]; then cat "$root/$f" 2>/dev/null || cat "tests/$t.gd" 2>/dev/null; else git -C "$root" show "$at:$f" 2>/dev/null; fi | head -n 5)
+  n=$(sed -nE 's/^# *smoke:.*\bscript-errors=([0-9]+)\b.*/\1/p' <<< "$head" | head -n 1)
+  [ -z "$n" ] || { allowed=$((allowed + n)); declared="$declared $t"; }
+done
+[ "$saw" != "$allowed" ] || exit 0
+if [ "$saw" -lt "$allowed" ]; then
+  echo "NOT GREEN:$declared says it plants $allowed script errors and $saw came, although the command ended with 0" >&2
+  exit 1
+fi
+# The line after the error names the script and the line. With declared errors the last one is the likeliest stranger.
+where=$(cat "$err" "$out" | awk '/^SCRIPT ERROR:/ { msg = substr($0, 15); if ((getline next_line) > 0 && match(next_line, /\(res:[^)]*\)/))
+  print substr(next_line, RSTART + 1, RLENGTH - 2) ": " msg; else print "(no line given): " msg }' | if [ "$allowed" = 0 ]; then head -n 1; else tail -n 1; fi)
+echo "NOT GREEN: script error at ${where:0:220} ($saw seen, $allowed declared), although the command ended with 0" >&2
+exit 1

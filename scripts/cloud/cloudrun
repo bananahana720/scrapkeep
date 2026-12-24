@@ -1,0 +1,186 @@
+#!/usr/bin/env -S python3 -I
+"""Runs headless tests of a PUSHED commit on GitHub's free machines (4 cores, 16 GB, no graphics card) and waits.
+
+  cloudrun --title "crown rides" [--sha COMMIT] [--minutes 30] --test pit_ramp --test pit_fight
+  cloudrun --title "160 rides" --job a 'bash my/rides.sh 0 40' --job b 'bash my/rides.sh 40 80' --file my/rides.sh
+
+--test NAME   tests/NAME_test.gd with the frame rate it asks for. Tests are shared out over --machines N (default: 12 a
+              machine). Every test runs, a red one does not stop the others.
+--job NAME CMD   one machine for a command, run by bash from the root of the checkout. godot is on the PATH, the save
+              folder is its own. What CMD writes into $CLOUD_OUT comes back.
+--file PATH   lays a local file (relative to your checkout) over the pushed commit, for small scripts, 40 KB in all.
+--push        sends a commit that is not on GitHub yet to scratch/cloud-COMMIT there.
+--out DIR     where logs come back (default artifacts/local/cloudrun/TAG in your checkout).
+Exit 0: all green. 1: something is red or holds an undeclared script error. 3: GitHub did not run it, no word on the test.
+PUBLIC: commands, files, logs and results can be read by anybody. No story, no plans, no secrets, no names.
+NOT for: pictures, films, frame times, sound, anything that needs the music files. Times are not comparable with the PC.
+If the waiting is cut off, the run goes on at GitHub: cloudrun --again TAG waits for it and fetches the result.
+Start it in the background: it only waits, it needs no place in cpuq.
+"""
+import argparse, base64, io, json, os, re, secrets, subprocess, sys, tarfile, time, zipfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO, REF = "bananahana720/scrapkeep", "t3/cloud-tests"
+NOTES = HERE.parent / "cloud/runs" if (HERE.parent / "cloud/README.md").exists() else Path.home() / ".cache/scrapkeep-dev/cloud-runs"
+
+
+def call(*words, check=True, raw=False):
+    done = subprocess.run(words, capture_output=True, text=not raw)
+    if check and done.returncode:
+        raise RuntimeError((done.stderr if not raw else done.stderr.decode())[:600])
+    return done.stdout if raw else done.stdout.strip()
+
+
+def stop(text, code=2):
+    print("cloudrun: " + text, file=sys.stderr)
+    sys.exit(code)
+
+
+def patient(*words, raw=False):
+    for wait in (5, 20, 60, 120, 0):
+        try:
+            return call(*words, raw=raw)
+        except RuntimeError as error:
+            last = error
+            time.sleep(wait)
+    stop(f"GitHub does not answer: {last}", 3)
+
+
+def together(tests):
+    """Three tests at a time on one machine, each with its own save folder, their output in order afterwards."""
+    lines = ["one() { mkdir -p \"$XDG_DATA_HOME/$1\"; XDG_DATA_HOME=\"$XDG_DATA_HOME/$1\" bash -c \"$2\" > \"$CLOUD_OUT/$1.txt\" 2>&1; echo \"$1 $?\" >> \"$CLOUD_OUT/codes.txt\"; }"]
+    for name, cmd in tests:
+        lines += ["while [ \"$(jobs -rp | wc -l)\" -ge 3 ]; do wait -n; done", f"one {name} '{cmd}' &"]
+    names = " ".join(name for name, _ in tests)
+    lines += ["wait", f'for n in {names}; do echo "=== $n"; cat "$CLOUD_OUT/$n.txt"; done', "! grep -qv ' 0$' \"$CLOUD_OUT/codes.txt\""]
+    return "\n".join(lines)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--title")
+    p.add_argument("--again", metavar="TAG")
+    p.add_argument("--sha", default="HEAD")
+    p.add_argument("--push", action="store_true")
+    p.add_argument("--minutes", type=int, default=30)
+    p.add_argument("--machines", type=int)
+    p.add_argument("--wide", action="store_true")
+    p.add_argument("--test", action="append", default=[])
+    p.add_argument("--job", nargs=2, action="append", default=[], metavar=("NAME", "CMD"))
+    p.add_argument("--file", action="append", default=[])
+    p.add_argument("--out")
+    a = p.parse_args()
+    root = Path(call("git", "rev-parse", "--show-toplevel"))
+    if a.again:
+        kept = json.loads((NOTES / f"{a.again}.json").read_text())
+        return finish(a.again, **kept)
+    if not a.title:
+        stop("say with --title what is tested")
+    sha = call("git", "rev-parse", "--verify", a.sha + "^{commit}")
+    if call("gh", "api", f"repos/{REPO}/commits/{sha}", "--jq", ".sha", check=False) != sha:
+        if not a.push:
+            stop(f"{sha[:10]} is not on GitHub. Push your branch, or add --push to send it to scratch/cloud-{sha[:10]} (public).")
+        done = subprocess.run(["git", "push", "origin", f"{sha}:refs/heads/scratch/cloud-{sha[:10]}"], capture_output=True, text=True)
+        if done.returncode:
+            stop("the push failed: " + (done.stdout + done.stderr)[-600:])
+    if a.sha == "HEAD" and call("git", "-C", str(root), "status", "--porcelain", "--untracked-files=no"):
+        print("cloudrun: your checkout holds uncommitted changes, the test sees only the commit and --file.")
+
+    tests = []
+    for name in a.test:
+        name = re.sub(r"^.*/|(_test)?(\.gd)?$", "", name)
+        source = call("git", "show", f"{sha}:sketches/core-loop/tests/{name}_test.gd", check=False)
+        if not source:
+            stop(f"no test {name} in {sha[:10]}")
+        fps = re.search(r"^# *smoke:.*fixed-fps=(\d+)", "\n".join(source.split("\n")[:5]), re.M)
+        rate = f"--fixed-fps {fps[1]} " if fps else ""
+        tests.append((name, f"timeout 1500 godot --headless --audio-driver Dummy {rate}--path sketches/core-loop -s res://tests/{name}_test.gd"))
+    jobs = [{"name": n, "cmd": c} for n, c in a.job]
+    if tests:
+        count = min(len(tests), a.machines or -(-len(tests) // 12))
+        for i in range(count):
+            mine = tests[i::count]
+            jobs.append({"name": mine[0][0] if len(mine) == 1 else f"tests {i + 1}", "cmd": together(mine)})
+    if not jobs or len(jobs) > (40 if a.wide else 6):
+        stop("1 to 6 machines per call: only 20 run at once for all of us. Put small jobs into one, or give a big batch to Claude cloud sessions (cloud/README.md). --wide lifts this at night.")
+
+    overlay = ""
+    if a.file:
+        packed = io.BytesIO()
+        with tarfile.open(fileobj=packed, mode="w:gz") as tar:
+            for path in a.file:
+                full = (root / path).resolve()
+                if not full.is_relative_to(root) or not full.is_file():
+                    stop(f"{path} is no file inside your checkout")
+                tar.add(full, arcname=str(full.relative_to(root)))
+        overlay = base64.b64encode(packed.getvalue()).decode()
+    tag = secrets.token_hex(4)
+    body = {"ref": REF, "inputs": {"tag": tag, "title": a.title, "sha": sha, "jobs": json.dumps(jobs), "overlay": overlay, "minutes": str(a.minutes)}}
+    if len(json.dumps(body["inputs"])) > 60000:
+        stop("commands and files are too large, commit them to a scratch branch")
+    sent = subprocess.run(["gh", "api", f"repos/{REPO}/actions/workflows/ci.yml/dispatches", "--input", "-"], input=json.dumps(body), capture_output=True, text=True)
+    if sent.returncode:
+        stop("GitHub refused the job: " + sent.stderr[:500], 3)
+    run = ""
+    for _ in range(20):
+        time.sleep(6)
+        rows = json.loads(patient("gh", "api", f"repos/{REPO}/actions/runs?branch={REF}&event=workflow_dispatch&per_page=60"))["workflow_runs"]
+        run = next((str(r["id"]) for r in rows if f"cloud {tag}:" in r["display_title"]), "")
+        if run:
+            break
+    if not run:
+        stop(f"the run {tag} never appeared at GitHub", 3)
+    print(f"cloudrun {tag}: {a.title}, {sha[:10]}, {len(jobs)} machines, https://github.com/{REPO}/actions/runs/{run}", flush=True)
+
+    kept = {"run": run, "sha": sha, "jobs": jobs, "tests": tests, "out": str(a.out or root / "artifacts/local/cloudrun" / tag)}
+    NOTES.mkdir(parents=True, exist_ok=True)
+    (NOTES / f"{tag}.json").write_text(json.dumps(kept))
+    finish(tag, **kept)
+
+
+def finish(tag, run, sha, jobs, tests, out):
+    end = time.time() + 6 * 3600
+    while True:
+        state = json.loads(patient("gh", "api", f"repos/{REPO}/actions/runs/{run}"))
+        if state["status"] == "completed":
+            break
+        if time.time() > end:
+            stop("still not done after 6 hours", 3)
+        time.sleep(40)
+
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    pieces = json.loads(patient("gh", "api", f"repos/{REPO}/actions/runs/{run}/artifacts?per_page=100"))["artifacts"]
+    urls = {x["name"]: x["archive_download_url"] for x in pieces}
+    red = missing = 0
+    for i, job in enumerate(jobs):
+        safe = f"{i:02d}-" + re.sub(r"\W+", "-", job["name"])
+        folder = out / safe
+        if f"out-{i}" in urls:
+            zipfile.ZipFile(io.BytesIO(patient("gh", "api", urls[f"out-{i}"], raw=True))).extractall(folder)
+        try:
+            verdict = json.loads((folder / "verdict.json").read_text())
+        except (OSError, ValueError):
+            missing += 1
+            log = folder / "log.txt"
+            last = log.read_text(errors="replace").strip().split("\n")[-1][:160] if log.exists() else "it never started, see the link"
+            print(f"NO RESULT  {job['name']}: cut off, or red if the run began before 10:36 on 24 Dec. Last line: {last}")
+            continue
+        words = "PASS" if verdict["code"] == 0 else f"RED (exit {verdict['code']})"
+        if verdict["code"] == 0:
+            names = [w for n, _ in tests if n + "_test" in job["cmd"] for w in [n + "_test"]]
+            check = subprocess.run([str(HERE / "script-error-verdict"), sha, str(folder / "log.txt"), "/dev/null", "--", job["cmd"], *names], capture_output=True, text=True)
+            if check.returncode:
+                words = check.stderr.strip()
+        red += words != "PASS"
+        print(f"{words}  {job['name']}, {verdict['seconds']} s, {folder}/log.txt")
+        codes = folder / "files/codes.txt"
+        for line in codes.read_text().split("\n") if codes.exists() else []:
+            if line and not line.endswith(" 0"):
+                print("   red: " + line)
+    print(f"cloudrun {tag}: {len(jobs) - red - missing} green, {red} red, {missing} without a result")
+    sys.exit(3 if missing and not red else 1 if red else 0)
+
+
+main()
