@@ -74,11 +74,16 @@ function localValue(lines, at, name) {
   return null;
 }
 
-function isContext(lines, at, name) {
+function isContext(lines, at, name, members) {
   // quirk: host_ctx is only ever the game's own, however the file came by it.
   if (name === "host_ctx") return true;
   const local = localValue(lines, at, name);
   if (local !== null) return local;
+  if (!members.has(name)) members.set(name, memberIsContext(lines, name));
+  return members.get(name);
+}
+
+function memberIsContext(lines, name) {
   const member = lines.find(
     (line) => /^(?:@\w+\s+|static\s+)?var\s/.test(line) && declaration(line, name),
   );
@@ -104,6 +109,7 @@ export function contextReads(masked, raw) {
   // quirk: a helper that takes the name first reads it from the context it holds itself.
   const helper = /(?<![A-Za-z0-9_])_?ctx_(?:field|get)\(\s*&?"/g;
   const reads = [];
+  const members = new Map();
   lines.forEach((line, at) => {
     if (!line.includes("ctx")) return;
     // quirk: a context reached through another object is the game's; a bare one may be anything.
@@ -111,7 +117,7 @@ export function contextReads(masked, raw) {
       const before = line.slice(0, start);
       const reached = before.endsWith(".") && !/\bself\.$/.test(before);
       if (!read || reads.some((seen) => seen.line === at + 1 && seen.name === read)) return;
-      if (reached || isContext(lines, at, name)) reads.push({ line: at + 1, name: read });
+      if (reached || isContext(lines, at, name, members)) reads.push({ line: at + 1, name: read });
     };
     for (const match of line.matchAll(helper)) {
       const read = /^\w+/.exec(source[at].slice(match.index + match[0].length))?.[0];

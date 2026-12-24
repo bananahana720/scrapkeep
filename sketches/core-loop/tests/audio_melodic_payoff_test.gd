@@ -333,6 +333,8 @@ func _set_chime(game: Node, audio) -> void:
 		"held: showing %s, notes %d; released: showing %s '%s', notes %d" % [was_showing, early, banner.showing(), banner.last_title,
 			_grid(audio, "synergy_discovered").size()])
 	banner.dismiss(true)
+	# The rest between two small gifts (gift_cards_test) is not what this case is about.
+	game.ctx.screen_busy.drop_all()
 	audio.cue_log.clear()
 	banner.show_discovery("Arc Coil", "part", "", "Found", "part:arc_coil", "part_gained")
 	t.check("set chime: a banner that is no set's stays silent", banner.showing() and _grid(audio, "synergy_discovered").is_empty(),

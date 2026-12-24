@@ -2,8 +2,8 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
-const Hunts := preload("res://src/build/hunts.gd")
 const Parts := preload("res://src/build/parts.gd")
+const Hunts := preload("res://src/build/hunts.gd")
 const BossRules := preload("res://src/boss/boss_rules.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
@@ -43,7 +43,7 @@ class YesGate extends Node:
 	func held_back() -> bool:
 		return false
 	func riding() -> bool:
-		return real.riding()
+		return false
 	func settling() -> bool:
 		return false
 	func settled(hold := ScreenBusy.SETTLE) -> bool:
@@ -52,6 +52,10 @@ class YesGate extends Node:
 		pass
 	func may_show(_key: String, _hold := ScreenBusy.SETTLE, _rank := ScreenBusy.Rank.FIND) -> bool:
 		return true
+	func may_show_gift(_key: String, _earned := false) -> bool:
+		return true
+	func gift_unread(_key: String) -> bool:
+		return false
 	func done(_key: String) -> void:
 		pass
 	func showing() -> String:
@@ -100,8 +104,8 @@ func _message() -> void:
 
 
 # A part nothing has found yet this run, so its vault find earns a card.
-# Its maker is one not held yet, so it wakes no maker trick (whose banner would take the slot), and it is no half of
-# a hunted pair: those are heard and never carded.
+# Its maker is one not held yet, so it wakes no maker trick (whose banner would take the slot), and it is
+# no half of a hunted pair: those get no card.
 func _fresh_part() -> String:
 	var makers: Dictionary = Parts.maker_counts(_game.run.parts)
 	for id in Parts.ids():
@@ -123,6 +127,8 @@ func _wait_until(cond: Callable, seconds: float) -> bool:
 
 # The screen is clear: no message or reward card, no holder or line, the ball on the ground and calm.
 func _quiet_screen() -> bool:
+	# The rest after a gift's card has its own test (gift_cards_test).
+	_busy().step(ScreenBusy.GIFT_REST_S)
 	var calm_for := 0
 	var until := _now() + 30.0
 	while _now() < until:

@@ -575,7 +575,7 @@ static func _bench_face_foot(terrain, geometry: Dictionary) -> float:
 static func _at(terrain, site: Dictionary) -> Vector3:
 	var x := float(site.at[0])
 	var z := float(site.at[1])
-	return Vector3(x, float(site.y) if site.y != null else terrain.height(x, z), z)
+	return Vector3(x, float(site.y) if typeof(site.y) != TYPE_NIL else terrain.height(x, z), z)
 
 
 func _make_water(entry: Dictionary) -> WaterView:
@@ -738,7 +738,7 @@ func _hazard(row: Dictionary, state: Dictionary, ctx: Dictionary) -> void:
 		return
 	if hits_enemies:
 		HazardHits.strike(get_tree(), func(point: Vector3) -> bool: return _in_strike(state, point), row.kind,
-			ENEMY_STRIKE_DAMAGE, ENEMY_TOSS, state.struck)
+			ENEMY_STRIKE_DAMAGE, ENEMY_TOSS, state.struck, Callable(), true)
 		if row.kind == "lightning" and state.phase == "live" and not _seek_exempt(ctx.ball):
 			_seek(row, state, ctx)
 	if state.hit or not _in_strike(state, ctx.ball):
@@ -770,7 +770,7 @@ func _seek(row: Dictionary, state: Dictionary, ctx: Dictionary) -> void:
 			_publish("lightning_mark_landed", hazard.centre)
 			if hazard.contains(ball):
 				_strike_ball(row, ball)
-			HazardHits.strike(get_tree(), hazard.contains, row.kind, ENEMY_STRIKE_DAMAGE, ENEMY_TOSS, {}))
+			HazardHits.strike(get_tree(), hazard.contains, row.kind, ENEMY_STRIKE_DAMAGE, ENEMY_TOSS, {}, Callable(), true))
 	if seek.tells > told:
 		_publish("lightning_mark", seek.pending().centre)
 
@@ -806,7 +806,7 @@ func _flood(row: Dictionary, state: Dictionary, ctx: Dictionary) -> void:
 		state.sweep_s = FLOOD_SWEEP_S
 		var at: Vector3 = state.at
 		HazardHits.strike(get_tree(), deep, row.kind, FLOOD_ENEMY_DAMAGE, FLOOD_TOSS, {},
-			func(point: Vector3) -> Vector3: return Vector3(point.x - at.x, 0.5, point.z - at.z))
+			func(point: Vector3) -> Vector3: return Vector3(point.x - at.x, 0.5, point.z - at.z), true)
 	var ball: Vector3 = ctx.ball
 	var velocity: Vector3 = ctx.get("velocity", Vector3.ZERO)
 	var slow := SpeedTier.of(Vector2(velocity.x, velocity.z).length(), _cruise()) < SpeedTier.CRUISE

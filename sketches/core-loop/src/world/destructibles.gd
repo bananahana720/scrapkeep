@@ -1,6 +1,7 @@
 extends Node3D
 
 const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
+const Heavy := preload("res://src/core/heavy.gd")
 const Interact := preload("res://src/world/interact.gd")
 const WorkStrokes := preload("res://src/world/work_strokes.gd")
 const PropKicks := preload("res://src/presentation/prop_kicks.gd")
@@ -70,6 +71,8 @@ const SHARD_CARRY := 0.5
 const SHARD_LIFT := 3.0
 const PUFF_LIFE := 0.6
 
+# The source of a break by an automatic shot. Its shrapnel is nobody's hand.
+const BY_ITSELF := "item_proc"
 const SHRAPNEL_M := 2.5
 const SHRAPNEL_MAX := 3
 const SHRAPNEL_COS := 0.7071
@@ -151,6 +154,8 @@ var _exiting := false
 var _queue: Array[Callable] = []
 var _entry_skip_until := -1
 var _material: StandardMaterial3D = null
+var _iron_mat: StandardMaterial3D = null
+var plain_iron_tint: Variant = null
 var _shard_meshes := {}
 var _piece_meshes := {}
 var _puff_mesh: Mesh = null
@@ -1318,7 +1323,7 @@ func _shrapnel(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, 
 		if enemy.has_method("knock"):
 			enemy.knock(push, force)
 		if _combat != null and _combat.has_method("strike"):
-			_combat.strike(enemy, "debris", force, "", "debris:" + p.id)
+			_combat.strike(enemy, "debris", force, "", BY_ITSELF if source == BY_ITSELF else "debris:" + p.id)
 		var died_now: bool = not is_instance_valid(enemy) or (enemy.has_method("is_dead") and bool(enemy.is_dead()))
 		if died_now:
 			if was_baited:
@@ -1607,6 +1612,12 @@ func _build_collider(p: Piece) -> void:
 	body.add_child(shape)
 	body.transform = Transform3D(p.basis, p.centre)
 	add_child(body)
+	# One with hit points shows each blow itself. A loose one never stands.
+	if p.max_hp <= 0.0 and not p.loose and p.drop_mps <= 0.0:
+		var drawn: Array[Node3D] = []
+		if p.visual != null:
+			drawn.append(p.visual)
+		Heavy.mark(body, _stuff(p), p.half.y * 2.0, drawn, p.break_by == "")
 	p.body = body
 	p.shape = shape
 
@@ -1653,6 +1664,18 @@ func _make_material() -> void:
 	_material.uv1_scale = Vector3.ONE / (2.8 if plate != null else 1.8)
 
 
+func _world_iron_material() -> StandardMaterial3D:
+	if _iron_mat == null:
+		var m := _material.duplicate() as StandardMaterial3D
+		m.vertex_color_use_as_albedo = false
+		m.albedo_texture = Palette.painted_texture()
+		m.albedo_color = plain_iron_tint
+		m.roughness = 0.88
+		m.metallic = 0.16
+		_iron_mat = m
+	return _iron_mat
+
+
 func _attach_custom_nodes(p: Piece) -> void:
 	if p.visual != null and is_instance_valid(p.visual):
 		p.visual.transform = Transform3D(p.basis, p.centre)
@@ -1679,7 +1702,7 @@ func _make_mesh(p: Piece) -> void:
 		if not _piece_meshes.has(key):
 			_piece_meshes[key] = Kit.piece_mesh(p.tier, size) if p.tint == "" else Kit.braced_mesh(size, p.torn)
 		node.mesh = _piece_meshes[key]
-		node.material_override = _material if p.tint == "" else null
+		node.material_override = _world_iron_material() if (plain_iron_tint != null and p.tier == 2 and p.tint == "") else (_material if p.tint == "" else null)
 		node.transform = Transform3D(p.basis, p.centre)
 		if maxf(size.x, maxf(size.y, size.z)) < BIG_EXTENT_M:
 			node.visibility_range_end = VIEW_END_M
@@ -1688,6 +1711,7 @@ func _make_mesh(p: Piece) -> void:
 		add_child(node)
 		p.mesh = node
 		p.body.set_meta("picture", node)
+		Heavy.draw(p.body, node)
 		if p.tint != "":
 			var frame := MeshInstance3D.new()
 			frame.name = "Frame_" + p.id

@@ -74,6 +74,8 @@ static func reset_for_tests() -> void:
 	_drivers.clear()
 
 var stage := 1
+# Its helpers pay an upgrade only when the player had a hand in their fall.
+var grows_by_hand := true
 var reach := DEFAULT_REACH
 var pulses := 0
 var counters := 0
@@ -297,6 +299,12 @@ func where_open():
 # Where the ball has to meet it. A place's machine names it when that is not the family's point.
 func strike_point_at() -> Vector3:
 	return mount_driver.strike_point() if _machine_runs() and mount_driver.has_method("strike_point") else family_point_at()
+
+
+# Whether the way to that place should be kept clear: from the first sign that it will open until it has shut.
+# Null: this Warden gives no such sign.
+func where_clears():
+	return mount_driver.where_clears(self) if mount_driver != null and mount_driver.has_method("where_clears") else null
 
 
 func family_open() -> bool:
@@ -961,11 +969,8 @@ func pulse_rest() -> float:
 
 func cycle_now() -> float:
 	var base := pulse_cycle(stage)
-	var rest := REST_FLOOR
-	if mount_driver != null and mount_driver.has_method("rest_floor"):
-		rest = maxf(rest, mount_driver.rest_floor(self))
 	var ratchet := ChallengeDials.by_stage_or("warden.pulse_ratchet_by_stage", stage, 1.0)
-	return maxf(minf(base, pulse_telegraph(stage) + rest), base * pow(ratchet, _cycle_lost))
+	return maxf(minf(base, pulse_telegraph(stage) + REST_FLOOR), base * pow(ratchet, _cycle_lost))
 
 
 static func pulse_telegraph(at_stage := 0) -> float:

@@ -46,7 +46,7 @@ const ROWS := {
 	"opening": {"rank": 98, "wait": 2.0, "first_call": true, "set_piece": true, "fixed": true, "must_read": true, "to_end": true,
 		"after_arrival": 15.0},
 	"low_health": {"rank": 95, "wait": 10.0, "in_fight": true, "per_act": 1, "set_piece": true, "words": 8},
-	"boss_beat": {"rank": 90, "wait": 3.0, "set_piece": true, "boss": true, "after_hush": true},
+	"boss_beat": {"rank": 90, "wait": 12.0, "set_piece": true, "boss": true, "after_hush": true},
 	"boss_farewell": {"rank": 91, "wait": 90.0, "set_piece": true, "boss": true, "after_hush": true,
 		"must_read": true, "carries": true, "also": "boss_beat"},
 	"boss_cue": {"rank": 89, "wait": 1.5, "in_fight": true, "set_piece": true, "boss": true, "also": "boss_beat"},

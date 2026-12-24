@@ -107,7 +107,8 @@ func _run() -> void:
 	_t.eq("The charge marks carry Patch's colour", game.combat.relic_swaps.last_swap.get("color"), ClassDef.PATCH_COLOR)
 	_t.check("The Camp preference survives temporary relics", MetaOptions.equipped_alt_loadouts(profile, PILOT).has(Ability.LINE))
 	MetaOptions.clear_alt_loadout(profile, PILOT, Ability.LINE)
-	game.flow.new_run()
+	game.flow.show_title()
+	game.flow.launch_from_title(ClassDef.by_id(PILOT), true)
 	await physics_frame
 	_t.eq("A fresh run restores the original line", abilities.id_of(Ability.LINE), "jumper_splice")
 	_t.eq("The fresh kit has no leftover relic", Relics.held(game.run.parts), {})

@@ -106,10 +106,10 @@ func _ending_paused(blow: int) -> void:
 	var spoke := [0.0]
 	var hear := func(line: String): spoke[0] = boss.seating() if line == "waking.downstairs" else spoke[0]
 	game.events.boss_spoke.connect(hear)
-	while boss.active() and not game.ctx.deep_beat.falling():
+	while boss.scene_running() and not game.ctx.deep_beat.falling():
 		await physics_frame
 		ticks += 1
-	while boss.active() and blows.size() < blow - 1:
+	while boss.scene_running() and blows.size() < blow - 1:
 		await physics_frame
 		ticks += 1
 	await _wait(0.05)
@@ -118,7 +118,7 @@ func _ending_paused(blow: int) -> void:
 	await _wait(0.9)
 	var silent := paused and blows.size() == blow - 1 and booked.is_empty()
 	game.freeze_for_dev(false)
-	while boss.active():
+	while boss.scene_running():
 		await physics_frame
 		ticks += 1
 	game.events.boss_spoke.disconnect(hear)
@@ -135,15 +135,15 @@ func _ending() -> void:
 	var strayed := 0.0
 	game.player.set_velocity_now(Vector3.RIGHT * 14.0)
 	var high := [0.0, 0.0]
-	while boss.seating() < Finale.KNOCK + 2.5 and boss.active():
+	while boss.seating() < Finale.KNOCK + 2.2 and boss.scene_running():
 		await physics_frame
 		ticks += 1
 		if not blows.is_empty():
 			high[blows.size() - 1] = maxf(high[blows.size() - 1], boss.bolts_up())
-		if boss.seating() > Finale.STRIKE:
+		if boss.seating() > Finale.GO + Finale.GLIDE:
 			stood = boss.finale_at() if not stood.is_finite() else stood
 			strayed = maxf(strayed, boss.finale_at().distance_to(stood))
 	var gap: float = float(blows[1][1] - blows[0][1]) / Engine.physics_ticks_per_second if blows.size() == 2 else 0.0
 	t.check("in the last scene the beat lands twice, long then short", blows.size() == 2 and absf(gap - Finale.GAP) < 0.03, "%s, %.3f s apart" % [blows, gap])
 	t.check("the bolts jump with it, once high and once low", high[0] > 1.2 and high[1] > 0.4 and high[1] < high[0] * 0.6, str(high))
-	t.check("from the blow on the machine stays where it struck", stood.is_finite() and strayed < 0.1, "%.2f m" % strayed)
+	t.check("once aside the machine stays where it stands", stood.is_finite() and strayed < 0.1, "%.2f m" % strayed)

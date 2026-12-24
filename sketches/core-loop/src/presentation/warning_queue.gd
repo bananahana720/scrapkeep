@@ -7,6 +7,7 @@ extends RefCounted
 # Holds no player: audio.gd starts, moves and levels what is said here.
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 
+# An attack with `lands` counts down to that time (MixRows.COUNTDOWNS); `silent` is a countdown that waits for its turn.
 # One voice: {sound, started, from, attacks, under, beside, back, db, handle}. `under` is a held sound beneath the named warning of its
 # own attack: always further back, and it takes nobody's place. `beside` is the voice it started together with, from another side: it stays behind that one. One attack: {node, id, at, reach, heard, until, named}.
 var _voices: Array[Dictionary] = []
@@ -20,9 +21,9 @@ static func attack(source: Node, at: Vector3, now: float, seconds: float) -> Dic
 
 
 # The voice a warning of this kind joins, or an empty one when it has to speak for itself.
-func voice_for(sound: String, from: Vector3, ball: Vector3, now: float, under := false) -> Dictionary:
+func voice_for(sound: String, from: Vector3, ball: Vector3, now: float, under := false, lands := 0.0) -> Dictionary:
 	for voice in _together(sound, now, under):
-		if _same_side(voice["from"] - ball, from - ball):
+		if absf(float(voice["lands"]) - lands) < float(MixRows.WARNINGS["together_s"]) and _same_side(voice["from"] - ball, from - ball):
 			return voice
 	return {}
 
@@ -54,11 +55,23 @@ func spoken_for(source: Node, at: Vector3, now: float) -> bool:
 
 
 func open(sound: String, from: Vector3, one: Dictionary, now: float, under := false) -> Dictionary:
-	var beside := _together(sound, now, under)
+	var lands := float(one.get("lands", 0.0))
+	var beside := _together(sound, now, under) if lands == 0.0 else []
 	var voice := {"sound": sound, "started": now, "from": from, "beside": beside[0] if not beside.is_empty() else {}, "attacks": [one], "under": under, "back": under, "db": 0.0, "handle": {},
-		"arrives": 0.0, "place": 0.0}
+		"arrives": 0.0, "place": 0.0, "lands": lands, "silent": false, "skipped": 0.0}
 	_voices.append(voice)
 	return voice
+
+
+# This attack has struck or was broken off. Returns the voice that has no attack left to speak for, or an empty one.
+func leave(one: Dictionary) -> Dictionary:
+	for voice in _voices:
+		var attacks: Array = voice["attacks"]
+		for i in attacks.size():
+			if is_same(attacks[i], one):
+				attacks.remove_at(i)
+				return voice if attacks.is_empty() else {}
+	return {}
 
 
 func close(voice: Dictionary) -> void:
@@ -73,12 +86,18 @@ func voices() -> Array[Dictionary]:
 	return _voices
 
 
-# Forgets what has struck, then says who stands in front. `sounding` tells whether a voice is still heard.
-func order(now: float, ball: Vector3, velocity: Vector3, sounding: Callable) -> void:
+# Forgets what has struck, then says who stands in front. `sounding` tells whether a voice is still heard. Returns the
+# countdowns whose attack was broken off.
+func order(now: float, ball: Vector3, velocity: Vector3, sounding: Callable) -> Array[Dictionary]:
+	var broken: Array[Dictionary] = []
 	for i in range(_voices.size() - 1, -1, -1):
 		var voice: Dictionary = _voices[i]
 		voice["attacks"] = voice["attacks"].filter(func(one: Dictionary) -> bool: return _still_coming(one, now))
 		var fresh: bool = now - float(voice["started"]) < float(MixRows.WARNINGS["together_s"])
+		if voice["attacks"].is_empty() and now < float(voice["lands"]):
+			broken.append(voice)
+			_voices.remove_at(i)
+			continue
 		if not sounding.call(voice) or (voice["attacks"].is_empty() and not fresh):
 			_voices.remove_at(i)
 			continue
@@ -97,13 +116,23 @@ func order(now: float, ball: Vector3, velocity: Vector3, sounding: Callable) -> 
 		return float(a["place"]) < float(b["place"]) if a["place"] != b["place"] else float(a["started"]) < float(b["started"]))
 	for i in by_place.size():
 		by_place[i]["back"] = i >= int(MixRows.WARNINGS["full"])
+	var counting := {}
+	for voice in by_place:
+		if float(voice["lands"]) == 0.0:
+			continue
+		var row: Dictionary = MixRows.COUNTDOWNS[voice["sound"]]
+		var ahead := int(counting.get(voice["sound"], 0))
+		counting[voice["sound"]] = ahead + 1
+		voice["back"] = voice["back"] or ahead >= int(row["front"])
+		voice["silent"] = ahead >= int(row["front"]) + int(row["behind"])
+	return broken
 
 
 # Seconds until this attack can touch the ball: what is left of its warning, and longer when the ball's way does not
 # lead through it.
 static func arrival(one: Dictionary, now: float, ball: Vector3, velocity: Vector3) -> float:
 	var node: Node = one["node"].get_ref() if one["node"] != null else null
-	var left: float = node.seconds_until_hit(now - float(one["heard"])) if node != null and node.has_method("seconds_until_hit") \
+	var left: float = maxf(0.0, float(one["lands"]) - now) if one.has("lands") else node.seconds_until_hit(now - float(one["heard"])) if node != null and node.has_method("seconds_until_hit") \
 		else maxf(0.0, float(one["until"]) - now)
 	var way := Geometry3D.get_closest_point_to_segment(one["at"], ball, ball + velocity * float(MixRows.WARNINGS["ahead_s"]))
 	var gap := maxf(0.0, way.distance_to(one["at"]) - float(one["reach"]))
@@ -114,4 +143,6 @@ static func _still_coming(one: Dictionary, now: float) -> bool:
 	if one["node"] == null:
 		return now < float(one["until"])
 	var node: Node = one["node"].get_ref()
+	if one.has("lands"):
+		return now < float(one["lands"]) and node != null and node.is_inside_tree() and not node.is_queued_for_deletion()
 	return node != null and node.is_inside_tree() and (not node.has_method("warn_fraction") or node.warn_fraction() < 1.0)

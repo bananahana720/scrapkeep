@@ -12,6 +12,10 @@ enum Rank { NOTE, EVENT, FIND, LINE, TEACH, STAGE, STORY, BOSS, VICTORY }
 
 const SETTLE := 2.0
 const FIND_HOLD := WhyCallout.CALM_SECONDS
+# Small gifts (a part's first find, a set, a trick two parts do together) come while one steers. After the card of one the
+# next waits this long, and a card that a red warning takes down sooner than GIFT_READ_S comes again: nobody has read it.
+const GIFT_REST_S := 12.0
+const GIFT_READ_S := 2.0
 const ASK_WINDOW := 0.3
 const RIDE_TAIL := 1.0
 # A ball thrown or flying this long, or one just hit, has the player steering: nothing new comes up
@@ -33,7 +37,11 @@ var opening_line := Callable()
 var _starter := ""
 var _combat := false
 var _clear_for := 0.0
+# Fights known by name alone. An enemy of this kind that is in the world is followed itself
+# (`_fighters`, instance id to kind): two of a kind each count, and one that goes without dying
+# takes its fight along.
 var _fights := {}
+var _fighters := {}
 var _quiet_for := INF
 var _combat_quiet := INF
 var _waiting: Array[String] = []
@@ -49,6 +57,9 @@ var _ride_tail := 0.0
 var _ctx = null
 var _flying := 0.0
 var _hit := 0.0
+var _gift := ""
+var _gift_up := 0.0
+var _gift_rest := 0.0
 
 
 func setup(ctx) -> void:
@@ -63,11 +74,11 @@ func setup(ctx) -> void:
 		if source == StartPicks.SOURCE:
 			_starter = id)
 	events.pressure_changed.connect(func(pressure: float): _combat = MixRows.combat_after(_combat, pressure))
-	events.fight_phase_changed.connect(func(id: String, _phase: int, _phases: int): _fights[id] = true)
+	events.fight_phase_changed.connect(func(id: String, _phase: int, _phases: int): _name_fight(id))
 	events.boss_arena_entered.connect(func(): _fights["boss"] = true)
 	events.enemy_killed.connect(func(kind: String, _at: Vector3, _scrap: int): _fights.erase(kind))
 	# A boss has the arena to itself and names its phases after itself: its fall ends every fight.
-	events.boss_defeated.connect(func(): _fights.clear())
+	events.boss_defeated.connect(_end_named_fights)
 	events.beacon_unsealed.connect(func(_stage: int): fight_over())
 	events.run_started.connect(func(_class_id: String): fight_over(); drop_all(); _combat_quiet = INF)
 	events.stage_entered.connect(func(_stage: int, _retry: bool): fight_over(); _combat_quiet = INF; _rides.clear())
@@ -75,7 +86,7 @@ func setup(ctx) -> void:
 		# The park goes, and whatever carried the ball in it goes too, without saying so.
 		_rides.clear()
 		if reason != "arena_retry":
-			_fights.clear())
+			_end_named_fights())
 	events.run_ended.connect(func(_won: bool): drop_all())
 	# A run left in the middle of a boss fight ends that fight.
 	events.flow_changed.connect(func(state: String):
@@ -90,11 +101,51 @@ func add_source(source: Callable) -> void:
 
 func fight_over() -> void:
 	_combat = false
+	_end_named_fights()
+
+
+func _end_named_fights() -> void:
 	_fights.clear()
+	_fighters.clear()
+
+
+# A mini-boss or rogue names its fight by entering a later phase, so it is found in that state.
+func _name_fight(id: String) -> void:
+	var named: Array = get_tree().get_nodes_in_group("enemy").filter(func(node): return _fights_as(node, id)) if is_inside_tree() else []
+	if named.is_empty():
+		_fights[id] = true
+		return
+	_fights.erase(id)
+	for node in named:
+		_fighters[node.get_instance_id()] = id
+
+
+static func _fights_as(node: Object, kind: String) -> bool:
+	return node is Node and node.has_method("enter_phase") and node.is_inside_tree() and not node.is_queued_for_deletion() \
+		and not node.is_dead() and node.get("leaving") != true and node.kind == kind and node.phase >= 2
+
+
+func _enemy_fighting() -> bool:
+	for id in _fighters.keys():
+		var node := instance_from_id(id)
+		if node != null and _fights_as(node, _fighters[id]):
+			return true
+		_fighters.erase(id)
+	return false
 
 
 func fighting() -> bool:
-	return _combat and _clear_for < CLEAR_S or not _fights.is_empty() or WhyCallout.warden_fight_live(_flow)
+	return _combat and _clear_for < CLEAR_S or named_fight()
+
+
+# A mini-boss, a rogue, a Warden or a boss. Ordinary machines about the ball are not one.
+func named_fight() -> bool:
+	return not _fights.is_empty() or _enemy_fighting() or WhyCallout.warden_fight_live(_flow)
+
+
+# A fight met on the way: not a boss's arena or a Warden's fight, which keep their own rules.
+func field_fight() -> bool:
+	return named_fight() and not (_fights.has("boss") or _fights.has("warden") or WhyCallout.warden_fight_live(_flow))
 
 
 func _machine_near() -> bool:
@@ -151,6 +202,7 @@ func _hush() -> void:
 	var before := _holder
 	_holder = ""
 	lost.emit(before)
+	_gift_gone(before)
 
 
 func busy() -> bool:
@@ -217,6 +269,7 @@ func claim(key: String, rank: Rank) -> bool:
 	_rank = rank
 	if before != "" and before != key:
 		lost.emit(before)
+		_gift_gone(before)
 	return true
 
 
@@ -270,6 +323,30 @@ func may_show(key: String, hold := SETTLE, rank := Rank.FIND) -> bool:
 	return claim(key, rank)
 
 
+# The same for a small gift's card. `earned`: the player worked for this one, so it does not wait out the rest.
+func may_show_gift(key: String, earned := false) -> bool:
+	if key != _holder and _gift_rest > 0.0 and not earned:
+		_asked.erase(key)
+		return false
+	if not may_show(key, FIND_HOLD):
+		return false
+	if _gift != key:
+		_gift = key
+		_gift_up = 0.0
+	return true
+
+
+# Whether the gift's card that is taken down now went before anybody could read it.
+func gift_unread(key: String) -> bool:
+	return key == _gift and _gift_up < GIFT_READ_S
+
+
+func _gift_gone(key: String) -> void:
+	if key != "" and key == _gift:
+		_gift_rest = GIFT_REST_S
+		_gift = ""
+
+
 func take(key: String, rank := Rank.FIND) -> bool:
 	_asked[key] = _clock
 	return claim(key, rank)
@@ -281,6 +358,7 @@ func done(key: String) -> void:
 	_firsts.erase(key)
 	if _holder == key:
 		_holder = ""
+		_gift_gone(key)
 		_kept = false
 
 
@@ -309,6 +387,8 @@ func drop_all() -> void:
 	_ride_tail = 0.0
 	_flying = 0.0
 	_hit = 0.0
+	_gift = ""
+	_gift_rest = 0.0
 	_holder = ""
 	_kept = false
 
@@ -341,10 +421,14 @@ func step(delta: float) -> void:
 		and not player.state.grounded and player.state.velocity.length() >= FLIGHT_MPS
 	_flying = _flying + delta if thrown else 0.0
 	_clear_for = 0.0 if _machine_near() else _clear_for + delta
-	if held_back():
-		_hush()
 	var tree := get_tree() if is_inside_tree() else null
-	if busy() or WhyCallout.threat_live(tree):
+	var warned := WhyCallout.threat_live(tree)
+	if tree == null or not tree.paused:
+		_gift_rest = maxf(0.0, _gift_rest - delta)
+		_gift_up += delta
+	if held_back() or warned and _gift != "" and _holder == _gift:
+		_hush()
+	if busy() or warned:
 		_quiet_for = 0.0
 	else:
 		_quiet_for += delta

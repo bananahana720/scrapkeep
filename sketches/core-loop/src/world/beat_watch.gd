@@ -85,7 +85,7 @@ func _physics_process(delta: float) -> void:
 	if ctx == null:
 		return
 	# A win that is played through still belongs to the player.
-	if not ctx.flow.hands_on():
+	if not ctx.flow.hands_on() and not ctx.deep_beat.in_scene:
 		ctx.deep_beat.drop()
 		return
 	ctx.deep_beat.step(delta, Engine.time_scale)

@@ -111,9 +111,9 @@ func fire_echo(_rack, _row: Dictionary, bonus: int, scale := 0.75) -> int:
 func _deploy(bonus: int, scale: float) -> int:
 	var at := ActiveFx.target_spot(ctx, combat, LOCK_REACH, AHEAD)
 	var r := radius_for(bonus)
-	var ring: Node3D = Telegraph.ring(ctx.root, combat.ground, Threat.Type.INSTANT, at, r, REACH_UP, COLOR)
+	var ring: Node3D = Telegraph.own_ring(ctx.root, combat.ground, at, r, REACH_UP, COLOR)
 	ring.set_progress(0.0)
-	combat.effects.ring(ring.center, r, ActiveFx.peak(COLOR))
+	combat.effects.ring(ring.center, r, ActiveFx.peak(ActiveFx.OWN_TONE))
 	combat.effects.spark(ring.center + Vector3.UP * 1.4, ActiveFx.peak(COLOR))
 	var buoy_node: MeshInstance3D = null
 	if combat != null and combat.is_inside_tree():
@@ -185,7 +185,7 @@ func _snap(b: Dictionary) -> void:
 	var at: Vector3 = b["at"]
 	var r: float = float(b["radius"])
 	var dmg: float = float(b["damage"])
-	combat.effects.ring(at, r, ActiveFx.peak(COLOR))
+	combat.effects.ring(at, r, ActiveFx.peak(ActiveFx.OWN_TONE))
 	combat.effects.spark(at + Vector3.UP * 1.2, ActiveFx.peak(COLOR))
 	for enemy in combat.get_tree().get_nodes_in_group("enemy"):
 		if is_instance_valid(enemy) and not enemy.is_dead() and ring.contains((enemy as Node3D).global_position):
