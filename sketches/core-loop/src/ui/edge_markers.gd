@@ -31,6 +31,8 @@ const MAX_SIZE := 30.0
 const ARROW_SLIDE_MAX := 160.0
 const ARROW_HOLD := 12.0
 const EDGE_HIDE_INSET := 28.0
+# A place that has its sign at the edge gets its mark in the picture back only with this much air round the mark.
+const TAKE_BACK_PX := 6.0
 const NEAR := 25.0
 const FAR := 180.0
 const POCKET_RANGE := 240.0
@@ -704,6 +706,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 				"tag": String(target.get("tag", "")) if seen and job else "", "seen": seen, "targets": [target]})
 		elif lit.is_empty() or at.distance_squared_to(ball_at) < lit.m:
 			lit = {"lamp": projected, "key": key, "m": at.distance_squared_to(ball_at)}
+	var led := _edge_latched
 	_edge_latched = next_latched
 	var room := view_rect(size)
 	var centre := size * 0.5
@@ -720,11 +723,20 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	taken.append_array(words)
 	for group in groups:
 		var box := _slid(group["box"], room)
+		var first: Dictionary = group.targets[0]
+		if first.has("go"):
+			# The place a fight sends the ball to always has one sign: its mark, or the one at the edge until the mark has room.
+			var body := mark_rect(box, "")
+			var by_edge := led.has(_latch_key(first))
+			if not _free(body.grow(TAKE_BACK_PX if by_edge else 0.0), room, taken):
+				next_latched[_latch_key(first)] = true
+				away.append(first)
+				continue
 		if group.get("here", false) and BossSpot.over_words(BossSpot.room_of(box.get_center(), box.size.x * 0.5), words, _off_words):
 			off_words = true
 			continue
 		if covered.any(func(panel: Rect2): return panel.intersects(mark_rect(box, ""))):
-			if group.targets[0].has("job_step"):
+			if first.has("job_step"):
 				away.append_array(group.targets)
 			continue
 		var tag: String = group["tag"]
@@ -735,7 +747,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			under = place.get("under", false)
 			shift = place.get("shift", 0.0)
 			tag = tag if not place.is_empty() else ""
-		if tag == "" and (group.targets[0].has("job_step") or not _free(mark_rect(box, ""), room, taken)):
+		if tag == "" and (first.has("job_step") or not _free(mark_rect(box, ""), room, taken)):
 			if group["seen"]:
 				away.append_array(group["targets"])
 			continue
@@ -1392,6 +1404,11 @@ func names_make_way(marks: Array[Dictionary]) -> void:
 # The marks of the last drawn frame.
 func shown() -> Array:
 	return _shown
+
+
+# Whether the edge has this sign now, so that the place itself does not draw it too.
+func at_edge(sign: String) -> bool:
+	return _shown.any(func(mark): return mark.get("head", "") == sign)
 
 
 # How far down the picture the hanging lamp reaches, 0 while none hangs there.

@@ -2287,7 +2287,7 @@ func _process(delta: float) -> void:
 	var playing: bool = flow != null and flow.in_play()
 	var field = game.world.strike_field() if playing else null
 	if field != null:
-		_strike_ring.track(game.camera.cam, game.player.shown_position(), field)
+		_strike_ring.track(game.camera.cam, game.player.shown_position(), field, edge_markers.at_edge(StrikeRing.SIGN))
 	else:
 		_strike_ring.visible = false
 	_step_ride()

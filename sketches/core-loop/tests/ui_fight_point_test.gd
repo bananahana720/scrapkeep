@@ -168,7 +168,8 @@ func _run() -> void:
 	shown = _shown(warden)
 	_t.check("with no place named the head leads to the machine", shown.size() == 1 and shown[0].get("head", "") == "reactor" and shown[0].dir.x < 0.0, str(shown))
 	warden.place = _cam.project_position(Vector2(SIZE.x - EdgeMarkers.EDGE_HIDE_INSET * 0.5, SIZE.y * 0.5), 40.0) - Vector3.UP * EdgeMarkers.WHERE_LIFT_M
-	_t.check("a place just inside the border has no wave", not _shown(warden).any(func(m): return m.has("head")))
+	shown = _shown(warden)
+	_t.check("a place just inside the border, where its mark has no room, has the wave", shown.size() == 1 and shown[0].get("head", "") == EdgeMarkers.WAVE, str(shown))
 	var rim_place: Vector3 = warden.place
 	warden.place = Vector3(60.0, 0.0, 0.0)
 	_shown(warden)
@@ -203,10 +204,12 @@ func _run() -> void:
 	warden.place = Vector3(6.0, 0.0, -20.0)
 	_t.check("well inside it is the mark again", not _lamps(_shown(warden)))
 	_marks.covered = [Rect2(over, Vector2.ZERO).grow(120.0)]
-	_t.eq("a place in the picture under a plate has no lamp at the edge", _shown(warden), [])
+	shown = _shown(warden)
+	_t.check("a place in the picture under a plate has the lamp at the edge toward it", shown.size() == 1 and _lamps(shown), str(shown))
 	_marks.covered = []
 	warden.place = border
-	_t.check("at the border the mark that is there stays", not _lamps(_shown(warden)))
+	shown = _shown(warden)
+	_t.check("at the border, where the mark has no room, the lamp takes over at once", shown.size() == 1 and _lamps(shown), str(shown))
 	warden.place = Vector3.INF
 	shown = _shown(warden)
 	_t.check("while the fight names no place the head is back", shown.size() == 1 and shown[0].get("head", "") == "reactor" and shown[0].dir.x < 0.0, str(shown))
@@ -248,6 +251,7 @@ func _run() -> void:
 	for hz: int in [60, 90, 120]:
 		_over(plain, hz)
 		_high_behind(plain, hz)
+		_no_gap(warden, hz)
 	_own_sides()
 	_aims(warden)
 	_offers(plain)
@@ -525,6 +529,41 @@ func _over(plain: Node3D, hz: int) -> void:
 		var still := _edges(plain, wobble + wobble + wobble, hz)
 		_t.check("%d Hz: at the border, lens tilted %.1f, it does not flicker" % [hz, pitch], still.changes <= 1 and still.bottom > 0 and still.missing == 0, str(still))
 	_cam.global_transform = game_lens
+
+
+# The place goes out over each of the four edges and comes in again, in the open and under a plate: in every frame it
+# has one sign, the mark or the one at the edge, and it changes from one to the other once each way.
+func _no_gap(warden, hz: int) -> void:
+	var was: Array = [warden.place, warden.runs]
+	warden.runs = false
+	var lift := Vector3.UP * EdgeMarkers.WHERE_LIFT_M
+	for way: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		for plate: bool in [false, true]:
+			var plates: Array[Rect2] = []
+			if plate:
+				plates.append(Rect2(SIZE * 0.5 + way * SIZE * 0.42, Vector2.ZERO).grow(70.0))
+			_marks.covered = plates
+			var none := 0
+			var both := 0
+			var changes := 0
+			var before := ""
+			for i in hz * 4:
+				# From well inside the picture to well outside it.
+				var out := lerpf(0.1, 0.7, 1.0 - absf(1.0 - i / (hz * 2.0)))
+				warden.place = _cam.project_position(SIZE * 0.5 + way * SIZE * out, 40.0) - lift
+				var shown := _shown(warden)
+				var marks := shown.filter(func(m): return m.has("box")).size()
+				var edge := shown.filter(func(m): return m.has("dir")).size()
+				none += int(marks + edge == 0)
+				both += int(marks + edge > 1)
+				var now := "mark" if marks > 0 else "edge"
+				changes += int(before != "" and now != before)
+				before = now
+			_t.check("%d Hz: over the edge %s%s the place has one sign in every frame" % [hz, way, " under a plate" if plate else ""], none == 0 and both == 0, "%d without, %d with two" % [none, both])
+			_t.eq("%d Hz: over the edge %s%s it changes once each way" % [hz, way, " under a plate" if plate else ""], changes, 2)
+	_marks.covered = []
+	warden.place = was[0]
+	warden.runs = was[1]
 
 
 # A machine on a high ledge, its head 14 m over the ball, while the ball rolls away from it: behind is

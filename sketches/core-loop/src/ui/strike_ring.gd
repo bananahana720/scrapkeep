@@ -25,7 +25,8 @@ var _live := false
 var _waits := false
 
 
-func track(cam: Camera3D, ball: Vector3, field) -> void:
+# `by_edge`: the sign of the place stands at the edge of the picture.
+func track(cam: Camera3D, ball: Vector3, field, by_edge := false) -> void:
 	var carry = field.carry
 	_bite = field.bite_from / carry.FUSE_S
 	_fade = field.bite_left / field.ARC_S
@@ -40,7 +41,7 @@ func track(cam: Camera3D, ball: Vector3, field) -> void:
 		return
 	# A fight's place has the sign both while the bolt lies there and while the ball brings one.
 	var mark: Vector3 = field.relay.guide(ball) if field.relay != null else carry.needle()
-	if mark.is_finite():
+	if mark.is_finite() and not by_edge:
 		var at := mark + Vector3.UP * 4.0
 		if not cam.is_position_behind(at):
 			_target = cam.unproject_position(at) - position
