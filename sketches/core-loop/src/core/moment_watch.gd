@@ -55,8 +55,9 @@ const WARDEN_DRY_S := 40.0
 const ROLLING_MPS := 3.0
 const LOW_HULL := 0.3
 const PACK_M := 30.0
-# The rest after the crew's hello while the pilot's first words are owed, in a player's first run.
-const FIRST_RUN_REST := 12.0
+# The rest between the crew's hello, once read, and a pilot's first words. It is short: the first
+# empty stretch of a park is a few seconds long, and those words belong there.
+const FIRST_RUN_REST := 4.0
 
 var director: Director
 var memory := LineMemory.blank()
@@ -87,6 +88,8 @@ var _finisher := ""
 var _finishers: Array = []
 var _habit := ""
 var _opening_ready := 0
+# The crew's hello went up while the pilot's first words are owed, and has been neither read nor given up.
+var _hello_open := false
 # The Warden whose dry spell is counted (by run and stage, so a retry keeps the count), the body
 # last seen for it and what that had left, the seconds by it without a dent, and whether it has
 # had its hint.
@@ -537,18 +540,36 @@ func _watch_opening() -> void:
 
 
 # A pilot's first words leave a rest after the crew's hello: it starts when the hello has been
-# read, not when it went up.
+# read, not when it went up. One taken down unread leaves no more than a cut line does, and once
+# a fight has come it stays away: the pilot's words are next.
 func _watch_greeting() -> void:
-	if _drawer.greeting() and director.first_call_due({"pilot": _pilot(), "facts": _facts()}):
-		director.spoke(_game.ctx.stages.world_of(_run().stage), _hello_rest())
+	var up: bool = _drawer.greeting()
+	if not (up or _hello_open):
+		return
+	if not _first_words_owed():
+		_hello_open = false
+	elif up:
+		_hello_open = true
+		director.spoke(_world(), Director.CUT_REST)
+	elif _hello_open and _drawer.greeted():
+		_hello_open = false
+		director.spoke(_world(), FIRST_RUN_REST)
+	elif _hello_open and _drawer.in_combat():
+		_hello_open = false
+		_drawer.dismiss_exchange()
 
 
-# What the crew's hello leaves before the pilot's first words: 0 is a full rest. In a player's very
-# first run it is short, so that they are heard before the first Warden.
-func _hello_rest() -> float:
-	var facts := _facts()
-	var soon: bool = facts.runs == 0 and director.first_call_due({"pilot": _pilot(), "facts": facts})
-	return FIRST_RUN_REST if soon else 0.0
+# They would be said now if the screen were free.
+func first_words_due() -> bool:
+	return director.is_waiting("opening") and _first_words_owed()
+
+
+func _first_words_owed() -> bool:
+	return director.first_call_due({"pilot": _pilot(), "facts": _facts()})
+
+
+func _world() -> int:
+	return _game.ctx.stages.world_of(_run().stage)
 
 
 func _pair(trigger: String) -> void:
@@ -559,7 +580,7 @@ func _pair(trigger: String) -> void:
 
 
 func _on_said(mood: String) -> void:
-	director.spoke(_game.ctx.stages.world_of(_run().stage), _hello_rest() if mood == "exchange" else 0.0)
+	director.spoke(_world(), Director.CUT_REST if mood == "exchange" and _first_words_owed() else 0.0)
 	# The crew's hello is the first words of a morning when it plays.
 	if mood == "exchange":
 		director.forget("first_words")
