@@ -3,6 +3,7 @@ extends SceneTree
 # While a crew machine's bar is up the player always has exactly one direction: the machine itself in plain view and
 # near, else its number, at its place or at the edge of the picture. Where the number has no room, or the bar is gone,
 # the goal's lamp leads. Nothing flickers between them, and "Find the Warden" is not said beside another machine's bar.
+# A blow that comes from outside the picture has its red sign in every one of these cases.
 
 const Game := preload("res://src/game.gd")
 const BossPlate := preload("res://src/ui/boss_plate.gd")
@@ -51,12 +52,21 @@ class Crew:
 class Flow:
 	var warden: Node3D
 	var sealed := true
+	var state := "beacon"
 
 	func in_play() -> bool:
 		return true
 
 	func state_name() -> String:
-		return "beacon"
+		return state
+
+
+class Boss:
+	extends Node3D
+	var blow := {}
+
+	func coming_blow() -> Dictionary:
+		return blow
 
 
 class Ball:
@@ -139,6 +149,7 @@ func _run() -> void:
 		await _places()
 		await _limits()
 		await _no_room()
+		await _blow_leads()
 	_warden_as_before()
 	_marks.free()
 	await _goal_line()
@@ -216,6 +227,31 @@ func _no_room() -> void:
 	var blink := func(i: int): _marks.covered.assign([Rect2(Vector2.ZERO, SIZE)] if i % 3 == 0 else [])
 	_t.eq("%d Hz: room that comes and goes brings no flicker" % _hz, _leads(2.0, blink), ["lamp"])
 	_marks.covered = []
+
+
+# A boss hidden and without room for its number has no mark at all, for its fight has no goal with a lamp. Its blow from
+# outside the picture has the red sign all the same.
+func _blow_leads() -> void:
+	var boss := Boss.new()
+	root.add_child(boss)
+	_marks.game.flow.state = "boss"
+	_marks.game.ctx = {"boss": boss}
+	await _begin(NEAR, true)
+	_marks.covered = [Rect2(Vector2.ZERO, SIZE)]
+	_t.eq("%d Hz: premise: a boss hidden and without room has no mark" % _hz, _marks.markers(SIZE), [])
+	boss.blow = {"at": Vector3(-200.0, 0.0, 30.0), "share": 0.5}
+	_t.eq("%d Hz: a blow from outside the picture has its red sign from the same frame on" % _hz, _leads(1.0), [EdgeMarkers.BLOW])
+	boss.blow = {"at": NEAR, "share": 0.5}
+	_leads(1.0)
+	_t.eq("%d Hz: a blow in the picture needs no sign" % _hz, _marks.markers(SIZE), [])
+	boss.blow = {}
+	_marks.covered = []
+	_leads(1.0)
+	boss.blow = {"at": Vector3(-200.0, 0.0, 30.0), "share": 0.5}
+	_t.eq("%d Hz: beside the machine's number the red sign stands too" % _hz, _leads(1.0), ["31 and " + EdgeMarkers.BLOW])
+	_marks.game.flow.state = "beacon"
+	_marks.game.ctx = null
+	boss.free()
 
 
 # A Warden's own rule stands: his head at the edge once he has left the picture, nothing inside it.

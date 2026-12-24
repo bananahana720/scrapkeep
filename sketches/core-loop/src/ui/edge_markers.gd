@@ -774,6 +774,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		var water = foe.where_open() if sent and is_instance_valid(foe) and foe.has_method("where_open") else null
 		_sign_water(away, water)
 		var badge := not sent and _wants_badge(cam, ball_at)
+		var blow := _blow_mark(cam, screen, inner_screen)
 		if sent:
 			_foe_away = false
 			_foe_covered = false
@@ -787,7 +788,8 @@ func markers(size: Vector2) -> Array[Dictionary]:
 				var beside := _head_beside(cam, view, taken, ball_at, true) if head.is_empty() and foe_barred else {}
 				if head.is_empty() and beside.is_empty():
 					_no_badge_s = _clock_s
-				if _clock_s - _no_badge_s < LEAD_STAY_S:
+				# A blow from outside the picture is always drawn.
+				if blow.is_empty() and _clock_s - _no_badge_s < LEAD_STAY_S:
 					return _lamp_instead(size)
 				# One direction: what else is marked waits.
 				out.clear()
@@ -797,7 +799,6 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			var beside := _head_beside(cam, view, taken, ball_at)
 			if not beside.is_empty():
 				out.append(beside)
-		var blow := _blow_mark(cam, screen, inner_screen)
 		if not blow.is_empty():
 			away.append(blow)
 	elif not lit.is_empty():
