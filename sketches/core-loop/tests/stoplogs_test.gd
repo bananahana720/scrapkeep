@@ -225,6 +225,10 @@ func _scrap() -> void:
 	rng.seed = 5
 	field.drop(Vector3(0, 0.6, 0), 1, rng)
 	field.drop(Vector3(50, 0.6, 0), 1, rng)
+	# What is dropped falls first, and water takes only what lies. The ball stays far from both.
+	for i in 90:
+		field.step(Vector3(0, 0, -500), 0.0, 1.0 / 90.0)
+	t.eq("(g) both pieces have landed", field.airborne(), 0)
 	var stream := func(at: Vector3) -> Vector3: return Vector3(0, 0, 10) if absf(at.x) < 20.0 else Vector3.ZERO
 	t.eq("(g) one of two moves", field.carry(stream, func(_x, z): return z * 0.1, 0.1), 1)
 	field.drop_panel(Vector3(5, 0, 0), Panels.ROWS.keys()[0], false, true)
