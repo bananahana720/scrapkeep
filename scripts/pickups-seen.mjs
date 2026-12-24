@@ -1,7 +1,4 @@
 #!/usr/bin/env node
-// Draws every kind of pickup and counts its pixels (sketches/core-loop/tools/pickups_seen.gd). It needs a picture:
-// without one it says NOT RUN and exits 2, never pass.
-//   npm run pickups:seen [-- --plant-range] [-- --out=<folder>]
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import path from "node:path";
@@ -37,7 +34,14 @@ mkdirSync(local, { recursive: true });
 const home = mkdtempSync(path.join(local, "pickups-seen-home-"));
 const drawing =
   process.platform === "darwin"
-    ? ["--embedded", "--rendering-driver", "metal", "--debug", "--skip-breakpoints", "--ignore-error-breaks"]
+    ? [
+        "--embedded",
+        "--rendering-driver",
+        "metal",
+        "--debug",
+        "--skip-breakpoints",
+        "--ignore-error-breaks",
+      ]
     : [];
 const run = spawnSync(
   binary,
@@ -59,7 +63,9 @@ const output = `${run.stdout ?? ""}${run.stderr ?? ""}`;
 for (const line of output.split("\n")) {
   if (/^(SEEN|PICKUPS SEEN|PLANTED)/.test(line)) console.log(line);
 }
-const errors = output.split("\n").filter((line) => /SCRIPT ERROR|SHADER ERROR|Parse Error/.test(line));
+const errors = output
+  .split("\n")
+  .filter((line) => /SCRIPT ERROR|SHADER ERROR|Parse Error/.test(line));
 for (const line of errors.slice(0, 10)) console.log(line);
 const verdict = /^PICKUPS SEEN: (PASS|FAIL|NOT RUN)/m.exec(output)?.[1];
 if (!verdict) notRun(`the drawn run ended without a verdict (exit ${run.status ?? run.signal})`);

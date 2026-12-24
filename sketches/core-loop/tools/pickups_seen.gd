@@ -157,8 +157,15 @@ func _weigh_batch(label: String, want: int) -> void:
 		field.keep_clear(Vector2(at.x, at.z), 0.05)
 		field.flush_multimeshes()
 	var batch: MultiMeshInstance3D = _batches(field)[want]
+	var off := batch.get_aabb().get_center().distance_to(at)
+	# Without its stand-in the batch is all near, and a draw range on it would hide nothing.
+	if off <= PLANT_RANGE_M:
+		_rows += 1
+		print("SEEN %-34s FAIL no stand-in far off, the middle of its batch is %.0f m away" % [label, off])
+		take.call()
+		return
 	if _plant:
-		print("PLANTED %s: the middle of its batch is %.0f m from the place" % [label, batch.get_aabb().get_center().distance_to(at)])
+		print("PLANTED %s: the middle of its batch is %.0f m from the place" % [label, off])
 	await _weigh(label, batch, take, at)
 
 
@@ -257,12 +264,13 @@ func _run() -> void:
 		return
 	var field = game.ctx.build.scrap
 	var shapes := Field.PICKUP_VARIANTS.size()
+	# The stage's own scrap goes, or the field, full, folds stand-ins into newer pieces.
+	field.clear()
 	# Each on a place of its own: trying shapes at one place would take away the ones laid before.
 	for want in shapes * 2 + 1:
 		if _lay_in(field, want, _spot + Vector3(want * 3.0, 0.0, -FAR_M)) == Vector3.INF:
 			_no_far += 1
 			print("SEEN batch %d FAIL no stand-in could be laid far off" % want)
-	field.keep_clear(Vector2(_spot.x, _spot.z), 8.0)
 	field.flush_multimeshes()
 	if _plant:
 		for batch in _batches(field):
