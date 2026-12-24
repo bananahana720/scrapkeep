@@ -42,6 +42,7 @@ const Palette := preload("res://src/core/palette.gd")
 const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
 const TierMark := preload("res://src/build/tier_mark.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
+const EliteAttachmentMaterials := preload("res://src/combat/elite_attachment_materials.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 const GrappleMark := preload("res://src/presentation/grapple_mark.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
@@ -797,6 +798,15 @@ func _step_combat_group(group_id: String) -> Node3D:
 		"enemy_status":
 			for view in Enemy.warm_status_views():
 				holder.add_child(view)
+			var quad := QuadMesh.new()
+			quad.size = Vector2(0.25, 0.25)
+			for mat in EliteAttachmentMaterials.all_materials():
+				_stage_kept.append(mat)
+				var ea_view := MeshInstance3D.new()
+				ea_view.mesh = quad
+				ea_view.material_override = mat
+				ea_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				holder.add_child(ea_view)
 		"element_field_0":
 			for view in ElementField.warm_views_part(0):
 				holder.add_child(view)

@@ -61,6 +61,7 @@ const Synergies := preload("res://src/build/synergies.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const MachineBody := preload("res://src/presentation/machine_body.gd")
+const EliteAttachmentMaterials := preload("res://src/combat/elite_attachment_materials.gd")
 const WornPaint := preload("res://src/core/worn_paint.gd")
 const ImpactLook := preload("res://src/combat/impact_look.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
@@ -482,6 +483,7 @@ func _reset() -> void:
 	Swatter.parts_override = []
 	LitterKits.reset_cache()
 	ParkScenes.reset_cache()
+	EliteAttachmentMaterials.reset_for_tests()
 	_reset_input()
 
 

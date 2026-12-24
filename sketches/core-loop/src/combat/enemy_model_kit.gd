@@ -267,7 +267,7 @@ static func _archetype_shader() -> Shader:
 
 
 static func uses_sightline(shader: Shader) -> bool:
-	return shader != null and (shader == _archetype_shader_base or shader == WornPaint.SHADER)
+	return shader != null and (shader == _archetype_shader_base or shader == WornPaint.SHADER or shader.code.contains("elite_attachment_sightline"))
 
 
 # A second pass, such as an ink line or a worn edge, for a body that is open round the ball.

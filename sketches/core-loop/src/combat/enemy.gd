@@ -1147,7 +1147,7 @@ func apply_elite_cue(affix_id: String, tier := 1) -> void:
 		if kind != "plated_brute":
 			_elite_attack = _EliteAffixes.row(affix_id)
 			_elite_rest = 0.35
-		_elite_cue = _EliteAffixes.attach_affix_rig(_visual_parent(), affix_id, tier, radius / body_size, half_height / body_size, FlashGuard.on)
+		_elite_cue = _EliteAffixes.attach_affix_rig(_visual_parent(), affix_id, tier, radius / body_size, half_height / body_size, FlashGuard.on, _EliteAffixes.mount_y_for(kind, half_height / body_size))
 		_lod_geo_cached = false
 	_refresh_priority()
 	# The director attaches the affix after spawn, sometimes to an already
@@ -2500,6 +2500,11 @@ func _lod_base_step(dt: float) -> void:
 
 func step_affix_rig(dt: float) -> void:
 	if _elite_cue != null:
+		if machine != null and is_instance_valid(machine) and machine.has_method("chassis_tilt_transform"):
+			var bone := _EliteAffixes.mount_bone_for(kind)
+			var seat_y := float(_elite_cue.get_meta("mount_y", half_height / body_size))
+			var xform: Transform3D = machine.bone_mount_transform(bone, seat_y, half_height / body_size) if not bone.is_empty() and machine.has_method("bone_mount_transform") else machine.chassis_tilt_transform()
+			_EliteAffixes.sync_rig_to_machine(_elite_cue, xform, half_height / body_size)
 		_EliteAffixes.step_affix_rig(_elite_cue, dt, _affix_progress(), EnemyMotion.motion_scale <= 0.0, FlashGuard.on, _reaction_ball())
 
 
