@@ -44,12 +44,17 @@ func _init() -> void:
 	add_to_group(Augments.WORLD_ANCHOR_GROUP)
 
 
-# Where it is this tick. `along` and `fast` are the way it rolls and how fast, `turn` how far it is turned.
-func carry(at: Vector3, along: Vector3, fast: float, turn: float) -> void:
+# Where it is this tick. `along` and `fast` are the way it rolls and how fast, `turn` how far it is turned. `back` when it rolls
+# back the way it came: it does not turn round for that, it only turns the other way.
+func carry(at: Vector3, along: Vector3, fast: float, turn: float, back := false) -> void:
 	way = along
 	speed = fast
-	var side := Vector3.UP.cross(along).normalized()
-	global_transform = Transform3D(Basis(side, Vector3.UP, side.cross(Vector3.UP)) * Basis(Vector3.RIGHT, turn), at)
+	global_transform = Transform3D(posture(along, turn, back), at)
+
+
+static func posture(along: Vector3, turn: float, back := false) -> Basis:
+	var side := Vector3.UP.cross(-along if back else along).normalized()
+	return Basis(side, Vector3.UP, side.cross(Vector3.UP)) * Basis(Vector3.RIGHT, -turn if back else turn)
 
 
 # With `from`, the hook bites here. Without, where the bitten spot is now.

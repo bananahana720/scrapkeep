@@ -108,7 +108,7 @@ func step(delta: float) -> void:
 
 func _place() -> void:
 	var turn := turned(now.gone)
-	_body.carry(to_global(now.at + Vector3.UP * height(turn)), global_basis * now.way, now.speed, turn)
+	_body.carry(to_global(now.at + Vector3.UP * height(turn)), global_basis * now.way, now.speed, turn, now.back)
 
 
 func _step_knock(delta: float) -> void:
