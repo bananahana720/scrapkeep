@@ -57,9 +57,8 @@ const SLAM_MAY_COME := 0.05
 # each in every lift, later rams once in so many seconds, later shots not at all.
 const RAISED_FROM := 1.0
 const REFUSE_EVERY := 2.0
-# One pass has one answer, however often the ball bounces on the skip. Only a better one still comes after it.
+# One pass has one answer, however often the ball bounces on the skip. Only one that counts still comes after it.
 const ONE_PASS := 1.5
-const WORTH := {Hoist.NOTHING: 0, Hoist.WEAK: 1, Hoist.COUNTED: 2}
 const RAM := "ram"
 const SHOT := "shot"
 const CONTACT := ["ram", "slam", "stomp"]
@@ -309,7 +308,7 @@ func _read_pass(warden, delta: float) -> void:
 func _say(warden, event: Dictionary) -> void:
 	_owed = {}
 	var i: int = event["skip"]
-	if _since_said <= ONE_PASS and _said["skip"] == i and WORTH[event["answer"]] <= WORTH[_said["answer"]]:
+	if _since_said <= ONE_PASS and _said["skip"] == i and (event["answer"] != Hoist.COUNTED or _said["answer"] == Hoist.COUNTED):
 		return
 	_said = event
 	_since_said = 0.0
@@ -360,6 +359,9 @@ func _judge_try(warden, delta: float) -> void:
 
 
 func _refuse(warden, how: String) -> void:
+	# The pass that brought the ball here has just been told off already.
+	if _since_said <= ONE_PASS and _said["answer"] == Hoist.NOTHING:
+		return
 	if _since_taken < REFUSE_EVERY or _refused.has(how) and (how == SHOT or _since_refused < REFUSE_EVERY):
 		return
 	_refused[how] = true

@@ -180,7 +180,7 @@ func _pass(hz: int, row: Array) -> void:
 	var id := "%s %.0f m/s%s at %d Hz" % [row[0], row[1], ", crew on the skip" if row[3] else "", hz]
 	t.check("%s: answered at the gantry in time" % id, first == row[4] and met >= 0.0 and told - met <= ANSWER_WITHIN + 0.5 / hz,
 		"%s, met at %.2f s, answered %.3f s later" % [first if first != "" else "nothing", met, told - met])
-	t.eq("%s: answered once" % id, heard.filter(func(kind): return kind in TOLD).size(), 1)
+	t.eq("%s: answered once" % id, heard.filter(func(kind): return kind in TOLD), [row[4]])
 	if not row[3]:
 		t.check("%s: the mark stays on the skip ahead" % id, held_from >= 0.0 and hops == 0, "%d ticks with another mark" % hops)
 	else:
