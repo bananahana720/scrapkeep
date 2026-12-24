@@ -79,6 +79,13 @@ func _whole_way() -> void:
 	_t.check("fixture: the hull is still nearly broken", _game.run.hp < _game.run.max_hp * 0.3)
 	_t.check("the ride: nothing muffles the band", not await _muffled())
 	_t.eq("the ride: the mix is that of open play", _audio.mix_state(), "roam")
+	_t.check("fixture: the set director is on", _audio.set_director_on())
+	var booked := -1
+	for i in ceili(2.0 * float(_audio.engine.bar_len()) / FRAME):
+		_audio.advance_music(FRAME)
+		_audio._tend_set()
+		booked = maxi(booked, _audio._set_bar_at)
+	_t.eq("the ride: the set director rests over two bars, so no part is taken out of the tune", booked, -1)
 	var find := TuneMoments.find_tune("flume_weir_cache")
 	_t.check("fixture: the find has a tune to play", TuneMoments.available(find), find)
 	_audio.tune_found("flume_weir_cache")

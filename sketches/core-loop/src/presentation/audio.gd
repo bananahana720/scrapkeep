@@ -6980,8 +6980,8 @@ func sample_run_parameters() -> Dictionary:
 		_cached_run_parameters = {}
 		return {}
 	if _lap_rides:
-		_cached_run_parameters = LAP_READING
-		return LAP_READING
+		_cached_run_parameters = LAP_READING.duplicate()
+		return _cached_run_parameters
 	var at: Vector3 = ctx.player.shown_position()
 	var forward: Vector3 = ctx.aim_forward()
 	var enemies: Array = []
@@ -7632,7 +7632,7 @@ func _tend_deck() -> void:
 
 func _tend_set() -> void:
 	_tend_deck()
-	if not ace_playing() or ace.is_leaving() or not ace.mode in ["level", "warden", "piece"] or ace.section == "" or not set_director_on():
+	if not ace_playing() or ace.is_leaving() or not ace.mode in ["level", "warden", "piece"] or ace.section == "" or not set_director_on() or _lap_rides:
 		_drop_set_answer()
 		if _set_bar_at >= 0:
 			_set_bar_at = -1
