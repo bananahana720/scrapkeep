@@ -58,6 +58,8 @@ const SHARDS := 34
 const MISSING := 0.07
 const FLOOR_M := 3.0
 const MODELS := "res://assets/models/world_one/"
+## The light of a room is in it, so the first start can tell that one stands.
+const ROOM_GROUP := &"room_light"
 ## What the walls of the hall throw back at each other, in place of the open sky.
 const HALL_AMBIENT := Color(0.40, 0.36, 0.31)
 const HALL_AMBIENT_ENERGY := 1.0
@@ -215,6 +217,7 @@ static func dress(works: Node3D, rows: Array, ground: Callable) -> Node3D:
 ## Keeps the light of the sky out of the room, for the ball and the enemies in it too.
 static func _indoors(hall: AABB) -> ReflectionProbe:
 	var probe := ReflectionProbe.new()
+	probe.add_to_group(ROOM_GROUP)
 	probe.interior = true
 	probe.box_projection = true
 	probe.size = hall.size
