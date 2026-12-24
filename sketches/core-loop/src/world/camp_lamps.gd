@@ -54,12 +54,21 @@ func hang(places: Dictionary) -> void:
 		light.shadow_enabled = row.get("shadow", false)
 		light.shadow_caster_mask &= ~Ground.LAND_LAYER
 		light.position = row.at
+		light.set_meta("place", row.place)
 		light.set_meta("energy", row.energy)
 		light.set_meta("flicker", row.get("flicker", 0.0))
 		holder.add_child(light)
 		if holder != place:
 			light.transform = holder.transform.affine_inverse() * light.transform
 		lights.append(light)
+
+
+# The first lamp of a place, null while it does not hang.
+func of(place: String) -> Light3D:
+	for light in lights:
+		if light.get_meta("place") == place:
+			return light
+	return null
 
 
 # Fire is never still. `clock` in seconds; `live` is false for whoever wants less motion.

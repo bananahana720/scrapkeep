@@ -375,13 +375,14 @@ func enter_walk() -> void:
 
 # Shows the yard in its own light, sky and far land, for the walk or for a scene that is set here. The
 # rock on the card belongs to one land at a time, so darken_yard() must follow before another is shown.
-func light_yard() -> void:
+func light_yard(look := WorldLook.CAMP) -> void:
 	ensure_built()
 	root.visible = true
 	_look_owner = Node3D.new()
 	_look_owner.name = "CampLook"
 	add_child(_look_owner)
-	GraphicsPreset.enter_world(_look_owner, game.ctx.terrain.environment, WorldLook.CAMP, "camp")
+	GraphicsPreset.enter_world(_look_owner, game.ctx.terrain.environment, look, "camp")
+	land.shine(look.last_sun)
 	game.ctx.terrain.veil(true)
 	land.surface.activate()
 	_far_land().visible = true
@@ -442,7 +443,7 @@ func _title_stage():
 
 func _process(delta: float) -> void:
 	if not built and root != null and root.visible and not walking:
-		root.visible = game.flow.state_name() == "title"
+		root.visible = game.flow.state_name() in ["title", "class_select"]
 	if _quip_hold > 0.0:
 		_quip_hold -= delta
 		if _quip_hold <= 0.0:
@@ -999,6 +1000,10 @@ func to_local_in(id: String, socket_name: String) -> Vector3:
 
 func crew_standing() -> Array:
 	return _crew.keys().filter(func(id): return (_crew[id] as Node3D).visible)
+
+
+func crew_figures() -> Array:
+	return _crew.values()
 
 
 func crew_figure(class_id: String) -> Node3D:

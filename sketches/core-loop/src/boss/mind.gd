@@ -293,6 +293,8 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	_dress = MindDress.attach(self)
 	bells.hang(_hub(), _arena_dress, _sound())
 	_hide_stage_behind_arena()
+	# The first phase is announced like the later ones, so whoever waits for a phase hears of it.
+	ctx.events.emit_signal("boss_phase_changed", MindAttacks.anthem_phase(phase), "")
 
 
 # The room is whole before the ball is put in it.
