@@ -66,14 +66,18 @@ func _turbine(told: String) -> void:
 	var iron := _look().get_node(String(row["id"]) + "/Iron") as Node3D
 	_t.check("%s: its heavy body knows its iron" % told, iron.get_child_count() > 0 and (Heavy.of(body)["drawn"] as Array).has(iron))
 	var home := iron.global_transform
+	# Measured on the iron: the node's own origin is the park's, half a kilometre from what it draws.
+	var spots: Array[Vector3] = [body.global_position, body.global_position + Vector3.UP * float(row["solid"][1]) * 0.5]
 	var out := body.global_basis.z.normalized()
 	await physics_frame
 	_game.ctx.events.bumped.emit(body.global_position + out * float(row["solid"][2]) * 0.5, out, 20.0)
-	var most := 0.0
+	var most := [0.0, 0.0]
 	for i in 9:
 		await physics_frame
-		most = maxf(most, iron.global_position.distance_to(home.origin))
-	_t.check("%s: the old turbine gives under a blow" % told, most > 0.05 and most < 0.3, "%.3f m" % most)
+		for k in 2:
+			most[k] = maxf(most[k], (iron.global_transform * home.affine_inverse() * spots[k]).distance_to(spots[k]))
+	_t.check("%s: the old turbine gives under a blow" % told, minf(most[0], most[1]) > 0.05 and maxf(most[0], most[1]) < 0.35,
+		"%.3f m at its middle, %.3f m at its top" % most)
 	for i in 360:
 		await physics_frame
 	_t.check("%s: and stands where it stood" % told, iron.global_transform.is_equal_approx(home))
