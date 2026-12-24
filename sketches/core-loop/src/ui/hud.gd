@@ -1531,8 +1531,10 @@ func _step_cards() -> void:
 	_name_waiting_part()
 	# The first driving lesson has the screen: crew lines, finds and messages wait for it.
 	if first_steps != null and first_steps.drive_leads():
-		_busy.claim(TEACH_KEY, ScreenBusy.Rank.TEACH)
+		first_steps.hold_back(not _busy.claim(TEACH_KEY, ScreenBusy.Rank.TEACH))
 	else:
+		if first_steps != null:
+			first_steps.hold_back(false)
 		_busy.done(TEACH_KEY)
 	if launch_card.visible:
 		launch_card.wait(not _busy.claim(LAUNCH_KEY, ScreenBusy.Rank.STAGE))
@@ -1552,6 +1554,8 @@ func _step_cards() -> void:
 
 func _on_card_lost(key: String) -> void:
 	match key:
+		TEACH_KEY:
+			first_steps.hold_back(true)
 		TOAST_KEY:
 			_toast_row.visible = false
 		LAUNCH_KEY:

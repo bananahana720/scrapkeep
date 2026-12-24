@@ -52,6 +52,8 @@ var shown: Array = []
 var _placed: Array = []
 var _side := {}
 var _steered := 0.0
+# The screen's one card was refused to the leading lesson: it is not drawn and its time stands still.
+var _refused := false
 var _lead_left := 0.0
 var _drive_done := false
 var _was_drawn := {}
@@ -133,13 +135,20 @@ func _slam_spots() -> Array:
 	return machine.plate_targets(game.flow.warden).filter(func(target): return target["what"] == "skip").map(func(target): return target["at"])
 
 
+# The HUD's answer from the card slot (hud.gd _step_cards). The leading lesson goes the moment the slot does.
+func hold_back(refused: bool) -> void:
+	_refused = refused
+	if refused:
+		shown = shown.filter(func(lesson): return lesson["id"] != "roll")
+
+
 func step(delta: float, stage_card := false) -> void:
 	shown = []
 	if game == null or not game.flow.in_play():
 		_was_drawn = {}
 		return
 	var player = game.player
-	if _lead_left > 0.0 and visible and not stage_card:
+	if _lead_left > 0.0 and visible and not stage_card and not _refused:
 		_lead_left = 0.0 if player.kit.hooked or game.flow.engaged() else maxf(0.0, _lead_left - delta)
 	if _can_teach_drive() and not retired("roll"):
 		if player.intent.move.length() > STEER_DEADZONE:
@@ -147,7 +156,7 @@ func step(delta: float, stage_card := false) -> void:
 		if _steered >= DRIVE_LEARNED:
 			_drive_done = true
 			profile.add_use("roll")
-		elif not player.kit.hooked:
+		elif not player.kit.hooked and not _refused:
 			_add("roll", player.shown_position(), BALL_OFFSET, "end", _drive_parts())
 	if not retired("slam") and not player.slam_key_busy():
 		_teach_slam(player)
