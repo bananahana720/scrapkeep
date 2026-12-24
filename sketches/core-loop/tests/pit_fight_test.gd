@@ -45,6 +45,15 @@ const SLOW := 6.0
 # Over the closed lid: speeds, and how far beside its middle.
 const LID_SPEEDS := [5.0, 14.0, 24.0, 34.0]
 const LID_LANES := [0.0, 0.7, -1.5]
+# Up the ramps: speeds, and how far up the cage stands, 1 for level with the deck.
+const RAMP_SPEEDS := [8.0, 14.0, 25.0]
+const CAGE_UP := [0.0, 0.5, 1.0]
+const RAMP_SECONDS := 14.0
+# How far off the middle of the lid a ball lies when the cage comes up under it, and how far it must then get away.
+const LID_SPOTS := [0.0, 1.5, 3.0, 4.5]
+const GET_AWAY := 4.0
+# At this speed the Warden is always run through, never bumped into.
+const THROUGH_SPEED := 20.0
 # The game holds any slam that lands flat: on the bare ground beside the ramp the ball is this slow for 0.46 s,
 # and a little longer when it lands facing uphill.
 const SLAM_PIN := 0.55
@@ -98,6 +107,8 @@ func _initialize() -> void:
 			await _wakes()
 		if parts.is_empty() or "lid" in parts:
 			await _lid()
+		if parts.is_empty() or "ramps" in parts:
+			await _ramps()
 		if parts.is_empty() or "rolls" in parts:
 			await _rolls()
 		for skip in pit.rig.skips.size():
@@ -460,6 +471,112 @@ func _lid() -> void:
 	player.struck.disconnect(count)
 	print("lid at %d Hz: %d rolls, %d went wrong" % [Engine.physics_ticks_per_second, LID_SPEEDS.size() * LID_LANES.size() * 4, wrong.size()])
 	t.eq("a ball that crosses the closed lid hits nobody under it", wrong, [])
+
+
+# The ball climbs either ramp and crosses the deck with the cage held down, half way and level, then lies on the lid as the
+# cage comes up. The Warden's old drum goes first: his drawn body may cost the ball no speed on the ramp that it does not
+# cost with the drum, and nothing between hive, ramp and cage may hold a ball that steers away.
+func _ramps() -> void:
+	_say_dish("ramps")
+	var skeleton: Skeleton3D = warden.get_node("HeroWarden").find_child("Skeleton3D", true, false)
+	var plain := {}
+	var slowed := []
+	var cut := []
+	var caught := []
+	for body in ["drum", "drawn"]:
+		warden.wear_solid(skeleton if body == "drawn" else null)
+		for skip in pit.rig.skips.size():
+			for speed: float in RAMP_SPEEDS:
+				for up: float in CAGE_UP:
+					var run := await _climb(skip, speed, up)
+					var id := "ramp %d, %.0f m/s, cage %.0f %% up" % [skip, speed, up * 100.0]
+					print("%s, %s: slowest on the ramp %.1f, onto the deck %.1f, slowest there %.1f, %s" % [body, id, run.ramp, run.deck, run.slowest,
+						"past him" if run.past else "stopped, then %.1f m away" % run.away])
+					if body == "drum":
+						plain[id] = run
+						continue
+					if run.ramp < plain[id].ramp * 0.95:
+						slowed.append("%s: %.1f, with the drum %.1f" % [id, run.ramp, plain[id].ramp])
+					if run.deck >= THROUGH_SPEED and (not run.past or run.slowest < run.deck * KEPT):
+						cut.append("%s: %.1f to %.1f" % [id, run.deck, run.slowest])
+					if not run.past and run.away < GET_AWAY:
+						caught.append("%s: %.1f m away" % [id, run.away])
+		for i in LID_SPOTS.size():
+			var run := await _lifted_ball(LID_SPOTS[i], i)
+			print("%s, cage comes up %.1f m beside the ball: at most %.1f m/s, then %.1f m away" % [body, LID_SPOTS[i], run.fastest, run.away])
+			if body == "drawn" and run.away < GET_AWAY:
+				caught.append("cage from below, %.1f m off the middle: %.1f m away" % [LID_SPOTS[i], run.away])
+	t.eq("his drawn body slows no ball on a ramp", slowed, [])
+	t.eq("a ball at speed crosses the deck through him", cut, [])
+	t.eq("no ball is caught between hive, ramp and cage", caught, [])
+
+
+func _climb(skip: int, speed: float, up: float) -> Dictionary:
+	_fresh()
+	var rig = pit.rig
+	var out: Vector3 = rig.bearings[skip]
+	player.source.hold = {"move": Vector2(0, 1)}
+	player.reset_to(_stood(rig.global_position + out * (Rig.FOOT + 2.0)), -out * speed)
+	game.camera.snap(-out)
+	var run := {"ramp": INF, "deck": 0.0, "slowest": INF, "past": false, "away": 0.0}
+	for i in roundi(RAMP_SECONDS * Engine.physics_ticks_per_second):
+		_hold_cage(up)
+		await physics_frame
+		var along: float = (player.shown_position() - rig.global_position).dot(out)
+		var now: float = player.body().linear_velocity.length()
+		if along > Rig.LIP:
+			run.ramp = minf(run.ramp, now)
+		elif along <= Rig.DECK_RADIUS:
+			run.deck = now if run.deck == 0.0 else run.deck
+			run.slowest = minf(run.slowest, now)
+		if along < -Rig.DECK_RADIUS:
+			run.past = true
+			break
+	if not run.past:
+		run.away = await _steer_away(up)
+	return run
+
+
+func _lifted_ball(off: float, turn: int) -> Dictionary:
+	_fresh()
+	var rig = pit.rig
+	var out := Vector3.FORWARD.rotated(Vector3.UP, (turn + 0.5) * TAU / 4.0)
+	var from: Vector3 = rig.global_position + out * off
+	from.y = rig.surface(from.x, from.z) + 1.05
+	player.source.hold = {}
+	player.reset_to(from)
+	var run := {"fastest": 0.0, "away": 0.0}
+	for i in roundi(0.3 * Engine.physics_ticks_per_second):
+		await physics_frame
+	pit.hoist.speed = pit.hoist.slam_speed()
+	for i in roundi(2.0 * Engine.physics_ticks_per_second):
+		pit.ore.clear()
+		await physics_frame
+		run.fastest = maxf(run.fastest, player.body().linear_velocity.length())
+	run.away = await _steer_away(1.0)
+	return run
+
+
+# The machine moves on its own clock. Here the cage stands still while the ball comes by.
+func _hold_cage(up: float) -> void:
+	pit.ore.clear()
+	pit.hoist.phase = Hoist.Phase.SKIP
+	pit.hoist.height = Hoist.LEVEL * up
+	pit.hoist.speed = 0.0
+	pit.hoist.open_left = 0.0
+
+
+func _steer_away(up: float) -> float:
+	var at: Vector3 = player.shown_position()
+	var way: Vector3 = (at - warden.global_position) * Vector3(1.0, 0.0, 1.0)
+	game.camera.snap(way.normalized() if way.length() > 0.1 else pit.rig.bearings[0])
+	player.source.hold = {"move": Vector2(0, 1)}
+	var went := 0.0
+	for i in roundi(1.5 * Engine.physics_ticks_per_second):
+		_hold_cage(up)
+		await physics_frame
+		went = maxf(went, ((player.shown_position() - at) * Vector3(1.0, 0.0, 1.0)).length())
+	return went
 
 
 # A ball that only rolls through, on the main line or the second skip's, passes over the iron and keeps going.

@@ -31,6 +31,7 @@ const CASES := [
 	{"family": "swarm", "stage": 4, "mounting": "sinkhole", "low": -2.0, "high": 8.5, "line": 1.0, "stands": 1.6},
 ]
 const RAMS := [20.0, 30.0]
+const AFTER_SPEED := 14.0
 # In its own fight the hive weighs so little that a ball at speed rolls right through it.
 const LIGHT := 0.1
 const SIDES := [0.0, -1.6, 2.4, -3.4, 4.6]
@@ -82,12 +83,13 @@ func _run() -> void:
 	for case in CASES:
 		if only == "" or only == case.mounting:
 			# The rolls come first. The flights take minutes, and a Warden set up after them has vanished half way.
-			var parts := int(_rolls) + int(_rolls and case.has("stands")) + int(not _speeds.is_empty())
+			var parts := int(_rolls) + 2 * int(_rolls and case.has("stands")) + int(not _speeds.is_empty())
 			_ended = 0
 			if _rolls:
 				await _roll(case)
 				if case.has("stands"):
 					await _ram(case)
+					await _beaten(case)
 			if not _speeds.is_empty():
 				await _fly(case)
 			_t.eq(case.mounting + ": every part ran to its end", _ended, parts)
@@ -354,6 +356,34 @@ func _rams(case: Dictionary, drum: bool) -> Array:
 	warden.queue_free()
 	await _ticks(0.1)
 	return runs
+
+
+# Beaten, he is a picture that lies there and nothing more: a ball rolls through where he stood and keeps its way and speed.
+func _beaten(case: Dictionary) -> void:
+	var warden := _spawn(case, case.stands)
+	await _ticks(0.2)
+	var body: Node3D = warden.get_node("HeroWarden")
+	var stood: Vector3 = warden.global_position
+	warden.give_out()
+	await _ticks(1.0)
+	_t.check(case.mounting + ": beaten, he is gone and his picture lies there", not is_instance_valid(warden) and is_instance_valid(body)
+		and body.is_visible_in_tree())
+	var wrong := []
+	for k in 4:
+		var out := Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 4.0)
+		_player.source.hold = {"move": Vector2(0, 1)}
+		_game.camera.snap(-out)
+		_player.reset_to(_game.ctx.terrain.drop_point(stood.x + out.x * 9.0, stood.z + out.z * 9.0, 1.05), -out * AFTER_SPEED)
+		var slowest := INF
+		for i in roundi(18.0 / AFTER_SPEED * Engine.physics_ticks_per_second):
+			await physics_frame
+			slowest = minf(slowest, -out.dot(_player.body().linear_velocity))
+		var way: Vector3 = _player.shown_position() - stood
+		if slowest < AFTER_SPEED * 0.9 or absf(way.dot(out.cross(Vector3.UP))) > 1.0:
+			wrong.append("from %d deg: slowest %.1f, ended %s from where he stood" % [k * 90, slowest, way.snappedf(0.1)])
+	_player.source.hold = {}
+	_t.check(case.mounting + ": nothing unseen is left of a beaten Warden", wrong.is_empty(), "\n  ".join(wrong))
+	_ended += 1
 
 
 # A blow lights up on his picture, on the side it came from.
