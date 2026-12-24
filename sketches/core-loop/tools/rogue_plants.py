@@ -30,7 +30,7 @@ LIMIT_S = 420
 FAULTS = {
     "hoist": [
         ("the hoist never waits", PIT, " and not _rogue_holds(warden))", ")"),
-        ("the Warden is announced meanwhile", PIT, "	return not _rogue_holds(warden)", "	return true"),
+        ("the Warden is announced meanwhile", PIT, "warden.unannounced = not _called", "warden.unannounced = false"),
         ("the ore falls before the call", PIT, "ore.step(delta, _called and away", "ore.step(delta, away"),
         ("one that only stands there holds it", RIVAL, "	if not in_the_fight() or _apart_for >= APART_S:", "	if _apart_for >= APART_S:"),
         ("one the ball has left holds it", RIVAL, " or _apart_for >= APART_S:", ":"),

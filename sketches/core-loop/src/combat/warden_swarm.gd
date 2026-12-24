@@ -87,10 +87,6 @@ func plate_claim() -> String:
 	return "" if caisson == null else caisson.plate_claim()
 
 
-func in_plain_view(warden) -> bool:
-	return pit == null or pit.in_plain_view(warden)
-
-
 # The death screen's own tip for this fight.
 func tip_row() -> String:
 	return "" if caisson == null else "warden_caisson"

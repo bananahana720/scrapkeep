@@ -94,6 +94,8 @@ var hardpoints: Array = []
 var pulse_radius := DEFAULT_REACH
 var shrug_delay := 0.0
 var mount_driver = null
+# True while whoever drives its machine keeps it from being announced.
+var unannounced := false
 # Given by a fight that sends the ball from place to place: where to go now, from where the ball is.
 var goal := Callable()
 # What the goal line says while the guard holds, or empty for the usual words.
@@ -585,6 +587,8 @@ func in_sight_of(ball: Vector3) -> bool:
 
 # The same for its announcement: one that must be seen for it says whether it is.
 func in_plain_view() -> bool:
+	if unannounced:
+		return false
 	return mount_driver == null or not mount_driver.has_method("in_plain_view") or mount_driver.in_plain_view(self)
 
 
