@@ -127,4 +127,5 @@ async function main(argv) {
   return unread.length ? 1 : 0;
 }
 
-if (isMain(import.meta.url)) process.exit(await main(process.argv.slice(2)));
+// quirk: no await here. sketch-fast.mjs reads this file too, and each would wait for the other for ever.
+if (isMain(import.meta.url)) main(process.argv.slice(2)).then((code) => process.exit(code));
