@@ -32,6 +32,11 @@ Fit. For each (variant, shipped size) whose gap with today's 8 m box is over LIM
          height: the first count whose gap is at or under LIMIT_M, else the count with the smallest gap.
   upper  when size > SPLIT_M, one box over h SPLIT_M .. size; or, when the post is waisted (a band of at most UPPER_BAND_M
          whose footprint is under UPPER_NECK_SHARE of that box's), that span cut into equal bands of at most UPPER_BAND_M.
+The posts of FINE_BAND_M stand on slopes and widen towards the foot. A ball beside one meets it at any height, so each band
+that begins below MET_M is cut again into bands of at most that many metres (tests/post_face_test.gd measures the result with
+a ball's sphere). The bands above keep their cuts, which the hook meets (tests/anchor_graze_test.gd).
+The posts of QUARTERED have a corner stone on each side of a hollow, and one solid would span it. Each of their boxes that
+begins below MET_M is cut in four along x = 0 and z = 0; "part" holds the signs of x and z, and the loader builds the hull of that quarter alone.
 Each box is the bounds of the mesh's clipped surface in its own heights, so by construction no drawn surface is outside
 its box. The render mesh is checked inside x, z [-4, 4], so no box is wider than today's 8 m box. Rows at or under LIMIT_M
 are not listed and keep the 8 m box, except FULL_HEIGHT_FAMILIES sizes shipped in FULL_HEIGHT_PARKS, which are also fitted
@@ -71,6 +76,9 @@ SAMPLE_M = 0.1
 LINE_STEP_M = 0.25
 LOW_SPLITS = (1, 2, 4)
 UPPER_BAND_M = 3.0
+FINE_BAND_M = {"hoodoo": 1.0}
+QUARTERED = ("cairn",)
+MET_M = 6.0  # how high above its foot a post meets a ball, on the steepest ground one stands on
 FULL_HEIGHT_FAMILIES = ("timber", "cairn", "hoodoo")
 FULL_HEIGHT_PARKS = ("park_dam.json", "park_flume.json", "park_islands.json", "park_crown.json")
 UPPER_NECK_SHARE = 0.5
@@ -197,7 +205,7 @@ def box_of(tris, size, h0, h1, lo_h):
     return {"h": [lo_h, h1], "x": bx, "z": bz, "pts": pts}
 
 
-def fit(tris, size):
+def fit(tris, size, fine=None):
     top = min(size, SPLIT_M)
     low = samples(tris, size, 0.0, top)
     if not low:
@@ -206,7 +214,7 @@ def fit(tris, size):
     bottom = min(-gap.SINK_M, (min(p[1] for t in tris for p in t) + gap.SINK_M) * (size + gap.SINK_M) / gap.AUTHORED_M - gap.SINK_M)
     skirt = box_of(tris, size, bottom, 0.0, bottom)
     best = None
-    for n in LOW_SPLITS:
+    for n in ((math.ceil(top / fine - 1e-9),) if fine else LOW_SPLITS):
         cuts = [top * k / n for k in range(n + 1)]
         stack = [b for b in (box_of(tris, size, cuts[k], cuts[k + 1], cuts[k]) for k in range(n)) if b]
         if skirt:
@@ -220,19 +228,40 @@ def fit(tris, size):
     if size > SPLIT_M:
         up = box_of(tris, size, SPLIT_M, size, SPLIT_M)
         if up:
-            boxes.extend(upper(tris, size, up))
+            boxes.extend(upper(tris, size, up, fine))
     return boxes, low
+
+
+def quarters(tris, size, boxes):
+    out = [b for b in boxes if b["h"][0] >= MET_M]
+    for part in ((1, 1), (1, -1), (-1, -1), (-1, 1)):
+        side = []
+        for tri in tris:
+            poly = gap.clip_plane(gap.clip_plane(tri, 0, 0.0, part[0] > 0), 2, 0.0, part[1] > 0)
+            side.extend((poly[0], poly[k], poly[k + 1]) for k in range(1, len(poly) - 1))
+        for b in boxes:
+            if b["h"][0] >= MET_M:
+                continue
+            cut = box_of(side, size, b["h"][0], b["h"][1], b["h"][0])
+            if cut:
+                out.append({**cut, "part": list(part)})
+    return sorted(out, key=lambda b: b["h"][0])
 
 
 def footprint(b):
     return (b["x"][1] - b["x"][0]) * (b["z"][1] - b["z"][0])
 
 
-def upper(tris, size, up):
-    n = int(math.ceil((size - SPLIT_M) / UPPER_BAND_M - 1e-9))
+def upper(tris, size, up, fine=None):
+    def cut(lo, hi, band):
+        n = int(math.ceil((hi - lo) / band - 1e-9))
+        return [lo + (hi - lo) * k / n for k in range(1, n + 1)]
+    cuts = [SPLIT_M]
+    for hi in cut(SPLIT_M, size, UPPER_BAND_M):
+        cuts += cut(cuts[-1], hi, fine) if fine and cuts[-1] < MET_M else [hi]
+    n = len(cuts) - 1
     if n < 2:
         return [up]
-    cuts = [SPLIT_M + (size - SPLIT_M) * k / n for k in range(n + 1)]
     parts = [box_of(tris, size, cuts[k], cuts[k + 1], cuts[k]) for k in range(n)]
     if any(b is None for b in parts) or min(footprint(b) for b in parts) >= UPPER_NECK_SHARE * footprint(up):
         return [up]
@@ -308,7 +337,9 @@ def main():
                 air = upper_air(tris, s) if fam in FULL_HEIGHT_FAMILIES and size in full_sizes[fam] else None
                 if worst(before, 0) <= LIMIT_M and (air is None or air <= LIMIT_M):
                     continue
-                boxes, low = fit(tris, s)
+                boxes, low = fit(tris, s, FINE_BAND_M.get(fam))
+                if fam in QUARTERED:
+                    boxes = quarters(tris, s, boxes)
                 after = face_gaps(low, boxes)
                 print("%-18s %7g %7d %9.3f %9.3f %10.3f %10.3f %6d  %s" % (
                     name, s, sizes[fam][size], worst(before, 0), worst(after, 0), worst(before, 1), worst(after, 1),
@@ -321,7 +352,8 @@ def main():
                              **({} if air is None else {"upper_air_before_m": r3(air)}),
                              "over_limit": worst(after, 0) > LIMIT_M,
                              "boxes": [{"h": [r3(b["h"][0]), r3(b["h"][1])], "x": [r3(b["x"][0]), r3(b["x"][1])],
-                                        "z": [r3(b["z"][0]), r3(b["z"][1])]} for b in boxes]})
+                                        "z": [r3(b["z"][0]), r3(b["z"][1])],
+                                        **({"part": b["part"]} if "part" in b else {})} for b in boxes]})
             table[name] = {"sha256": digest, "fits": fits}
     rows = {fam: sum(n for size, n in sizes[fam].items()) for fam in gap.FAMILIES}
     print("ANCHOR_FIT shipped kit rows by family %s" % ", ".join("%s %d" % kv for kv in rows.items()))
