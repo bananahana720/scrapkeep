@@ -665,6 +665,13 @@ func _stand_as_left(s: Site) -> void:
 		_stand_over(s, over)
 
 
+## A locker built outside the site list, such as the one behind a valve, is remembered under `id`. True once it was opened.
+func stand_as_left(s: Site, id: String) -> bool:
+	s.given_id = id
+	_stand_as_left(s)
+	return s.done
+
+
 func _take_up_job(s: Site, left: Dictionary) -> void:
 	if s.id == "round_arena":
 		s.round_payments = clampi(int(left.get("rounds", 0)), 0, int(s.rule.rounds))
