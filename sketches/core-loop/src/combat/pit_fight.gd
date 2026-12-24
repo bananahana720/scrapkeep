@@ -100,7 +100,7 @@ func step(warden, delta: float) -> void:
 	_show_height(warden)
 	var target = warden.target
 	var away := Vector2(target.ball_position().x - rig.global_position.x, target.ball_position().z - rig.global_position.z).length()
-	_called = _called or away <= CALL_REACH
+	_called = _called or (away <= CALL_REACH and _arrived(warden))
 	# The fight is on from the moment the job is first said, so no other job arrives in the middle of it.
 	if _called:
 		_wake(warden)
@@ -217,6 +217,10 @@ func _on_slammed(at: Vector3, _strength: float, _flatness: float, warden) -> voi
 	hoist.strike(i, 0.0, warden.target.heft(), false, hoist.slam_speed())
 	slams += 1
 	ore.shake()
+
+
+func _arrived(warden) -> bool:
+	return warden.fleet == null or warden.fleet.ctx.flow == null or warden.fleet.ctx.flow.ball_is_low()
 
 
 # A crew that was waiting for the Warden to wake stands down.
