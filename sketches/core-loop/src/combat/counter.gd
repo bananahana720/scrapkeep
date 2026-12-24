@@ -428,6 +428,10 @@ func work_at(spot: Vector3, machine: Vector3) -> void:
 		_rest = maxf(_rest, 0.45)
 
 
+func _committed() -> bool:
+	return phase != Phase.ROAM or super()
+
+
 func _step_counter(delta: float, tick_dt: float) -> void:
 	_update_flash(delta)
 	if not _in_play() or target == null:

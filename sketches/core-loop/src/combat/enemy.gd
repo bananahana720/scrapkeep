@@ -1898,10 +1898,15 @@ func _move_distant(delta: float, horizontal: Vector3) -> void:
 	global_position = pos
 
 
+# An attack that has begun goes where its warning says, wall or no wall.
+func _committed() -> bool:
+	return is_in_group(_AttackBudget.ATTACKING) or _braced()
+
+
 # Its way with something solid square in front of it: along that, always to the same side, until it is past.
 func _round_block(way: Vector3, delta: float) -> Vector3:
 	var pace := Vector2(way.x, way.z).length()
-	if pace < 0.5 or is_in_group(_AttackBudget.ATTACKING):
+	if pace < 0.5 or _committed():
 		_skirt_left = 0.0
 		return way
 	_skirt_left -= delta
