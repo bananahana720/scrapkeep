@@ -14,7 +14,7 @@ const LEAN_OVER_M := 15.0
 const LEAN_FULL_RADIUS_M := 90.0
 const MOUTH_FLAT_M := 44.0
 const MOUTH_ARC_DEG := 80.0
-# Over these first metres the mouth rises out of the ground, so there is no step to climb.
+# Over these first metres the wings of the mouth rise out of the ground.
 const APRON_M := 10.0
 const APRON_SUNK_M := 0.25
 # How far up the curl still counts as inside, as a share of the radius.
@@ -109,6 +109,17 @@ class Line extends RefCounted:
 				sum += heights[clampi(i + k, 0, points.size() - 1)]
 			points[i].y = lerpf(points[i].y, sum / (LIE_REACH * 2 + 1), smoothstep(from, from + LIE_DOWN_M, runs[i]))
 		_measure()
+
+	# Up to `foot` the line comes down to `under_m` below the ground wherever it hangs over it. From there it leaves the
+	# ground so gently that a fast ball feels no ramp, and is back at its own height at `up`. The runs stay as they are,
+	# so every place given in metres stays where it is.
+	func rise_from(ground: Callable, foot: float, up: float, under_m: float) -> void:
+		var over := func(p: Vector3) -> float: return maxf(p.y - float(ground.call(p.x, p.z)) + under_m, 0.0)
+		var most: float = over.call(at(foot))
+		for i in points.size():
+			if runs[i] >= up:
+				break
+			points[i].y -= over.call(points[i]) if runs[i] <= foot else most * (1.0 - smoothstep(foot, up, runs[i]))
 
 	func _measure() -> void:
 		total = 0.0
@@ -310,9 +321,12 @@ func inside_half(d: float) -> float:
 	return radius * INSIDE_SHARE + lerpf(MOUTH_FLAT_M, flat, _closed(d)) * 0.5
 
 
-# Sinks the mouth's front edge into the real ground. `ground` is asked here and never again.
+# Lays the mouth's floor on the real ground up to its front edge and lets it rise to the first stand, then sinks what is
+# left of that edge. `ground` is asked here and never again.
 func seat_mouth(ground: Callable) -> void:
 	_apron.clear()
+	for way: Line in [line, ground_line]:
+		way.rise_from(ground, mouth_m, spans[0].x, APRON_SUNK_M)
 	for p in ring(mouth_m):
 		_apron.append(minf(float(ground.call(p.x, p.z)) - APRON_SUNK_M - p.y, 0.0))
 

@@ -115,12 +115,18 @@ func _shape() -> void:
 	var wing := trough.line.at(open_m) + trough.line.side(open_m) * (trough.half_width(open_m) + 1.0) + Vector3.UP
 	t.check("(a) a ball in the mouth starts the ride, one beside a wing does not", ride.enters(_at(ride, open_m)) and not ride.enters(wing))
 	var low := func(x: float, z: float) -> float: return trough.line.at(trough.mouth_m).y - 1.4 + 0.0 * (x + z)
+	var stand := trough.line.at(trough.spans[0].x)
 	trough.seat_mouth(low)
 	var edge := trough.ring(trough.mouth_m)
 	var highest := -INF
 	for p in edge:
 		highest = maxf(highest, p.y - low.call(p.x, p.z))
 	t.check("(a) the front edge lies in the ground, not a step above it", highest < 0.0, "%.2f m" % highest)
+	var steepest := 0.0
+	for d in range(ceili(trough.mouth_m), floori(trough.spans[0].x) - 3, 3):
+		steepest = maxf(steepest, (trough.ring(d + 3.0)[Trough.PROFILE / 2].y - trough.ring(d)[Trough.PROFILE / 2].y) / 3.0)
+	t.check("(a) from there the floor climbs less than 1 in 20", steepest < 0.05, "%.3f" % steepest)
+	t.near("(a) and is at its own height at the first stand", trough.line.at(trough.spans[0].x).distance_to(stand), 0.0, 0.05)
 
 
 # The place on the spans that leans the most, or the least.
