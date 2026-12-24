@@ -18,6 +18,8 @@ const LEVEL_M := 0.02
 
 var box: Dictionary
 var contraptions
+# How often the plate has said a ball is on it.
+var told := 0
 
 
 func _test_name() -> String:
@@ -38,6 +40,7 @@ func _waiting_table(lift_id: String) -> void:
 		if l["body"] == lift:
 			box = l
 	_reader_controls(lift_id)
+	game.events.world_fact.connect(func(kind: String, _at: Vector3): told += 1 if kind == "lift_weighed" else 0)
 	if OS.get_cmdline_user_args().has("--plant-impatient"):
 		box["weigh"]["slow_mps"] = 1000.0
 	for i in Engine.physics_ticks_per_second:
@@ -46,6 +49,7 @@ func _waiting_table(lift_id: String) -> void:
 		"up %.2f m, phase %d" % [_raised(), cycle.phase])
 	await _crossings(lift_id)
 	await _clocks(lift_id)
+	await _breath_over_a_roll(lift_id)
 	await _ride_up(lift_id)
 
 
@@ -72,7 +76,8 @@ func _cross(dir: Vector3, speed: float, steer := {}) -> Dictionary:
 	source.hold = {}
 	game.camera.yaw = atan2(-dir.x, -dir.z)
 	player.reset_to(Vector3(start.x, _ground(start) + Tuning.RADIUS + 0.05, start.z), dir * speed)
-	var out := {"before": -1.0, "after": -1.0, "slowest": INF, "on_s": 0.0, "up": 0.0, "under": false}
+	var out := {"before": -1.0, "after": -1.0, "slowest": INF, "on_s": 0.0, "up": 0.0, "under": false, "shut": 0, "breathed": false}
+	var told_before := told
 	var hz := Engine.physics_ticks_per_second
 	for i in int(OUT_M * 2.0 / 3.0 * hz):
 		source.hold = steer
@@ -82,6 +87,8 @@ func _cross(dir: Vector3, speed: float, steer := {}) -> Dictionary:
 		var now: float = player.planar_velocity().length()
 		var s: float = (at - start).dot(dir)
 		out["up"] = maxf(out["up"], _raised())
+		out["shut"] = maxi(out["shut"], _shut())
+		out["breathed"] = out["breathed"] or (box["haze"] as Node3D).visible
 		out["under"] = out["under"] or _touch(at, null).has("under")
 		if _planar(at) <= radius:
 			out["slowest"] = minf(out["slowest"], now)
@@ -92,7 +99,13 @@ func _cross(dir: Vector3, speed: float, steer := {}) -> Dictionary:
 			out["after"] = now
 			break
 	source.hold = {}
+	out["told"] = told - told_before
 	return out
+
+
+# How many of the rim's marks are closed.
+func _shut() -> int:
+	return (box["closers"] as Array).filter(func(m: Node3D): return m.visible).size()
 
 
 # Looking down from the sky finds the rock over a cave, so a hit far over the lift is looked for again from under it.
@@ -148,6 +161,8 @@ func _judge(lift_id: String, what: String, dir: Vector3, speed: float, steer := 
 		bare["before"], bare["after"], roll["slowest"], roll["on_s"], roll["up"]])
 	t.check("%s: %s at %.0f m/s does not raise the plate" % [lift_id, what, speed], roll["up"] < LEVEL_M and not roll["under"],
 		"up %.2f m, under %s" % [roll["up"], roll["under"]])
+	t.check("%s: %s at %.0f m/s gets no answer from the plate" % [lift_id, what, speed], roll["shut"] == 0 and roll["told"] == 0,
+		"%d marks closed, said %d times" % [roll["shut"], roll["told"]])
 	var lost: float = roll["before"] - roll["after"]
 	var ground_lost: float = bare["before"] - bare["after"]
 	t.check("%s: %s at %.0f m/s loses no more on the plate than on the ground" % [lift_id, what, speed],
@@ -229,6 +244,8 @@ func _clocks(lift_id: String) -> void:
 		_set_down()
 		var again := await _until_fired(3.0)
 		print("  %s at %d Hz: rests %.3f s and goes; after moving off again %.3f s" % [lift_id, hz, took, again])
+		await _taking_hold(lift_id, hz, need)
+		await _breathing(lift_id, hz)
 		t.check("%s: at %d Hz a resting ball is taken after %.1f s" % [lift_id, hz, need], took >= need - 2.0 / hz and took <= need + 0.25, "%.3f s" % took)
 		t.check("%s: at %d Hz moving faster starts the time again" % [lift_id, hz], again >= need - 2.0 / hz, "%.3f s" % again)
 	Engine.physics_ticks_per_second = was
@@ -245,6 +262,68 @@ func _clocks(lift_id: String) -> void:
 		braked = braked or cycle.phase == SteamCycle.FIRING
 	source.hold = {}
 	t.check("%s: a ball that brakes to a stop on it is taken up" % lift_id, braked, "phase %d, ball %.1f m out" % [cycle.phase, _planar(game.player.ball_position())])
+
+
+# A ball set down is answered at once, and the rim closes mark by mark until the plate goes.
+func _taking_hold(lift_id: String, hz: int, need: float) -> void:
+	await _cleared()
+	await _wait(0.2)
+	var was_told := told
+	_set_down()
+	for i in 3:
+		await physics_frame
+	var gave: float = -(box["plate"] as Node3D).position.y
+	var seen := [_shut()]
+	for i in 3:
+		await _wait(need * 0.25)
+		seen.append(_shut())
+	await _until_fired(1.0)
+	seen.append(_shut())
+	var marks: int = (box["closers"] as Array).size()
+	print("  %s at %d Hz: plate gave %.3f m in 3 ticks, marks closed %s of %d" % [lift_id, hz, gave, seen, marks])
+	t.check("%s: at %d Hz the plate gives at once and says so once" % [lift_id, hz], gave > 0.01 and told - was_told == 1, "%.3f m, said %d times" % [gave, told - was_told])
+	t.check("%s: at %d Hz the rim closes piece by piece and is whole as it goes" % [lift_id, hz], seen[0] < seen[1] and seen[1] < seen[2]
+		and seen[2] < seen[3] and seen[3] < marks and seen[4] == marks, str(seen))
+
+
+# Breaths in 11 s with the ball `away` metres off, held high so that the ground does not matter.
+func _breaths(away: float) -> Array:
+	var at := _flat() + Vector3.BACK * away
+	var height: float = lift.global_position.y + 60.0
+	_fresh_lift()
+	var starts := []
+	var was := false
+	for i in 11 * Engine.physics_ticks_per_second:
+		game.player.reset_to(Vector3(at.x, height, at.z))
+		await physics_frame
+		var now: bool = (box["haze"] as Node3D).visible
+		if now and not was:
+			starts.append(float(i) / Engine.physics_ticks_per_second)
+		was = now
+	return starts
+
+
+func _breathing(lift_id: String, hz: int) -> void:
+	var near := await _breaths(20.0)
+	var far := await _breaths(60.0)
+	var apart: float = near[1] - near[0] if near.size() > 1 else 0.0
+	print("  %s at %d Hz: breaths at %s s with a ball 20 m off, %d with it 60 m off" % [lift_id, hz, near, far.size()])
+	t.check("%s: at %d Hz a resting plate breathes every 3 to 4 s for a near ball, not for a far one" % [lift_id, hz],
+		near.size() >= 3 and apart >= 3.0 and apart <= 4.0 and far.is_empty(), "%s, far %s" % [near, far])
+
+
+# A breath that starts under a rolling ball changes nothing about its roll.
+func _breath_over_a_roll(lift_id: String) -> void:
+	_fresh_lift()
+	var bare := await _bare(Vector3.RIGHT, 14.0)
+	_fresh_lift()
+	for i in 2:
+		await physics_frame
+	box["breath"] = 3.499
+	var roll := await _cross(Vector3.RIGHT, 14.0)
+	t.check("%s: a breath under a rolling ball does not move it" % lift_id, roll["breathed"] and roll["up"] < LEVEL_M
+		and absf(roll["after"] - bare["after"]) < 0.05, "breathed %s, %.2f m/s against %.2f" % [roll["breathed"], roll["after"], bare["after"]])
+	_fresh_lift()
 
 
 # Whether a zip takes the rider off at the top, so it never stands on the raised plate.

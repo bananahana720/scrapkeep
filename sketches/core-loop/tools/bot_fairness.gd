@@ -312,7 +312,7 @@ static func _owner_match(source: String, published: Dictionary, cfg: Dictionary)
 	if source in cfg.get("worldCauses", []):
 		return func(row: Dictionary) -> bool: return row["owner"] == "world" and row["attack"] == source
 	if source in cfg.get("unownedSources", []):
-		return func(row: Dictionary) -> bool: return row["owner"] == ""
+		return func(row: Dictionary) -> bool: return row["owner"] == "" or (row["owner"] == "world" and row["attack"] == source)
 	if source != "" and (published.has(source) or not TelegraphRecord.row_of(source).is_empty()):
 		return func(row: Dictionary) -> bool: return row["owner"] == source
 	return Callable()
