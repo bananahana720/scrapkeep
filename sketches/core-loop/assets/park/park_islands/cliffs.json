@@ -10,7 +10,7 @@
   "schema": "scrapkeep-cliff-bake/1",
   "stones": 1010,
   "tiles": 86,
-  "tool_sha256": "a315e8bea9e16d9b89a64b1e12862b8e865ae84e403f9b7145890217be778a48",
+  "tool_sha256": "3a76288d62780730a92c7db3c31b03a384de8e1a18378360f722c4f018ff5279",
   "triangles": 709176,
   "vertices": 365066
 }
