@@ -80,8 +80,10 @@ const BALL_LOOK_KEY := "ball_look"
 
 const BRAKE_RESISTANCE := 4.0
 const BRAKE_TURN_BOOST := 2.2
-# From cruise up to this many times cruise, a hand on W+D gets its turn back.
+# From this many times cruise on, a hand on W+D has all of its turn.
 const STEER_FULL_AT := 1.3
+# Between these it opens, in times cruise: from just over 10 m/s. Slower than that nothing is changed.
+const STEER_OPENS := Vector2(0.72, 0.8)
 # How hard W+D then pushes across, against its plain share of the push (0.71 of D alone).
 const STEER_GAIN := 1.1
 # The share of the stick from which it counts as holding W, and as holding A or D beside it.
