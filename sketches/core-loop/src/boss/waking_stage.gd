@@ -32,11 +32,11 @@ const TIGHT := Rim.BANK_CURL - 1.0
 const WIDE_WAY := WIDE * Rim.BANK_TURN
 const WHOLE_WAY := WIDE_WAY + TIGHT * (Rim.BANK_LIP - Rim.BANK_TURN)
 # Fitted to a ball rolling here with nobody at the controls: how hard the bank pulls it back, how it slows,
-# what the tight bend costs it for each metre, and what it keeps when it lands.
-const PULL := 14.0
-const DRAG := 0.1
-const RUB := 0.1
-const LANDS := 0.6
+# what the tight bend costs it for each metre, and how its way over the deck gains when it falls off the lip.
+const PULL := 12.5
+const DRAG := 0.05
+const RUB := 0.18
+const LANDS := 1.2
 const TICK := 0.02
 
 

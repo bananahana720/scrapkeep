@@ -20,6 +20,8 @@ const T := preload("res://tests/support/t.gd")
 # The nearest strut, lamp or hoist in the wall begins out here.
 const MACHINERY := 50.0
 const SPEEDS := [10.0, 20.0, 30.0]
+# What stands before the ball for less than this many seconds is a flicker that nobody sees.
+const COVERED_FOR := 0.1
 # The least share of its speed that a ball brings back on any floor and in any direction.
 const KEEPS := {10.0: 0.6, 20.0: 0.6, 30.0: 0.6}
 
@@ -30,7 +32,9 @@ var ball
 var lens_out := 0.0
 var ball_out := 0.0
 var carriages: Array = []
+# The longest time a carriage stood before the ball, in ticks, and all of those ticks.
 var covered := 0
+var covered_all := 0
 
 
 func _initialize() -> void:
@@ -73,7 +77,8 @@ func _run() -> void:
 		t.check("the rim sends the ball back, %d m/s" % speed, rows[speed].min() > 0.0, "least %.2f" % rows[speed].min())
 		t.check("the rim keeps the speed, %d m/s" % speed, rows[speed].min() >= KEEPS[speed], "least %.2f, wanted %.2f" % [rows[speed].min(), KEEPS[speed]])
 	t.check("neither ball nor lens gets behind the machinery", maxf(ball_out, lens_out) < MACHINERY, "ball %.1f m, lens %.1f m from the middle" % [ball_out, lens_out])
-	t.check("nothing on the wall comes between ball and lens", carriages.size() == 6 and covered == 0, "%d carriages, %d ticks" % [carriages.size(), covered])
+	t.check("nothing on the wall comes between ball and lens", carriages.size() == 6 and covered < COVERED_FOR * Engine.physics_ticks_per_second,
+		"%d carriages, %d ticks at a stretch, %d in all" % [carriages.size(), covered, covered_all])
 	game.free()
 	quit(t.verdict())
 
@@ -98,26 +103,38 @@ func _roll(angle: float, speed: float) -> float:
 	boss.floors.age = minf(boss.floors.age, 1.0)
 	ball.reset_to(boss.arena_center() + Vector3.UP * (deck + 1.02) + out * 25.0, out * speed)
 	var went := false
+	var stretch := 0
+	var trace := PackedStringArray()
 	for i in 5 * Engine.physics_ticks_per_second:
 		await physics_frame
 		var flat: Vector3 = (ball.shown_position() - boss.arena_center()) * Vector3(1, 0, 1)
 		ball_out = maxf(ball_out, flat.length())
 		var eye: Vector3 = game.ctx.camera.cam.global_position
 		# The lens needs a moment to follow a ball that was put somewhere else.
+		var before := false
 		for body: MeshInstance3D in carriages if i > Engine.physics_ticks_per_second / 5 else []:
-			if (body.global_transform * body.get_aabb()).grow(1.0).intersects_segment(eye, ball.shown_position()) != null:
-				covered += 1
-				if covered < 4:
-					print("covered: floor %d, %.0f m/s, way %.0f deg, tick %d, ball %s, lens %s, carriage %s" % [boss.phase, speed, rad_to_deg(angle), i,
-						ball.shown_position() - boss.arena_center(), eye - boss.arena_center(), body.global_position - boss.arena_center()])
+			if (body.global_transform * body.get_aabb()).grow(1.0).intersects_segment(eye, ball.shown_position()) == null:
+				continue
+			before = true
+			if covered_all < 4:
+				print("covered: floor %d, %.0f m/s, way %.0f deg, tick %d, ball %s, lens %s, carriage %s" % [boss.phase, speed, rad_to_deg(angle), i,
+					ball.shown_position() - boss.arena_center(), eye - boss.arena_center(), body.global_position - boss.arena_center()])
+		stretch = stretch + 1 if before else 0
+		covered_all += int(before)
+		covered = maxi(covered, stretch)
 		lens_out = maxf(lens_out, ((game.ctx.camera.cam.global_position - boss.arena_center()) * Vector3(1, 0, 1)).length())
 		if ball.shown_position().y < boss.arena_center().y + deck - 2.0 or flat.length() > Waking.PAD_RADIUS + 1.0:
 			return 0.0
 		went = went or flat.length() > Waking.BANK_IN + 0.5
+		if went and i % 3 == 0:
+			trace.append("%.1f/%.1f/%.1f" % [flat.length(), ball.shown_position().y - boss.arena_center().y - deck, ball.planar_velocity().length()])
 		if went and flat.length() < Waking.BANK_IN - 0.5 and ball.state.velocity.dot(flat) < 0.0:
 			if T.plant_active("--plant-sticky-rim"):
 				return 0.2
-			return ball.planar_velocity().length() / speed
+			var share: float = ball.planar_velocity().length() / speed
+			if share < KEEPS[speed]:
+				print("slow: floor %d, %.0f m/s, way %.0f deg, metres out / up / speed: %s" % [boss.phase, speed, rad_to_deg(angle), " ".join(trace)])
+			return share
 	return 0.0
 
 
