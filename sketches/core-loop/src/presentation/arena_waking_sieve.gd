@@ -1025,7 +1025,9 @@ func pose(f: Floors, y: float, gaze := Vector3.FORWARD) -> void:
 	_strike_row(f)
 	_loose.visible = k == 0
 	_slab.visible = f.debris_left > 0
-	_slab.position = f.debris + Vector3.UP * (y + f.debris_left * 8 + 0.4)
+	# Under the climb it comes loose from the planks themselves.
+	var over := f.ramp_height(f.debris) - f.debris.y - 1.4 if k == 0 else 0.0
+	_slab.position = f.debris + Vector3.UP * (y + minf(f.debris_left * 8.0, over if over > 0.0 else INF) + 0.4)
 	_tools.visible = k > 0
 	if k == 0:
 		_lay_planks(f)

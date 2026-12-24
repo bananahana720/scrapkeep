@@ -58,6 +58,15 @@ const LANE_HALF := 3.0
 # The last one still lands on the planks for a ball at 30 m/s.
 const CLIMB_SLABS := [0.14, 0.38, 0.6]
 const CLIMB_REACH := 3.4
+# Where no blow of the floor reaches, a slab comes for whoever stays: off the climb on the last floor, and inside or
+# outside of the broom on the third. First after a time to read the floor and then this long, and again at this rhythm.
+const STRAY_READS := 3.0
+const STRAY_AFTER := 6.0
+const STRAY_AGAIN := 5.0
+# It lands this far to the side that leads away from the climb, so the free way is the way there.
+const STRAY_SIDE := 1.8
+# No slab comes nearer than this to the low edge of the climb.
+const STRAY_OFF_FOOT := 0.27
 # Two big blows never land closer together than this.
 const BLOW_GAP := 0.8
 # The game takes one big hit in 0.8 s, and a mark is lit for 0.14 s. Blows land further apart
@@ -169,6 +178,9 @@ var lane_dir := Vector3.FORWARD
 var lane_length := 0.0
 var slab_due := false
 var climb_slabs := 0
+# How long the ball has been where nothing else comes for it, counted once it has landed on this floor.
+var stray := 0.0
+var on_deck := false
 # The difficulty's hand on this fight. The boss sets them on entry and on each floor.
 var pace := 1.0
 var warns := WARNS.duplicate()
@@ -302,6 +314,8 @@ func descend(k: int) -> void:
 	bites = 0
 	slab_due = false
 	climb_slabs = 0
+	stray = -STRAY_READS
+	on_deck = false
 	strip_from = broom
 	_chained = 0
 	_owed = ""
@@ -524,25 +538,13 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 	if k == 3 and age >= BROOM_START:
 		if reversing > 0.0:
 			reversing = maxf(0.0, reversing - dt)
-			return cue
-		broom += dt * broom_rate()
-		for i in LEAVES:
-			# What the bar cannot count any more stays where it is.
-			if leaves[i] == CRACK and swept < THROWN and absf(angle_difference(broom, i * ARC)) < 0.055:
-				leaves[i] = TORN
-				brood[i] = Vector3.ZERO
-				swept += 1
-				_progress()
-				cue = "sweep"
-				if swept == FIRST_PASS:
-					direction = -1.0
-					strip_from = broom
-					reversing = REVERSE_TIME
-					cue = "reverse"
+		else:
+			cue = _sweep(dt, cue)
 	if k == 0:
 		return _climb(dt, ball, travel)
 	if k == 3:
-		return cue
+		var far := Vector2(ball.x, ball.z).length()
+		return cue if cue != "" else _stray_slab(dt, ball, travel, far < BROOM_IN or far > BROOM_OUT)
 	if k == 2:
 		_roll_drum(dt, ball)
 	if bite_left > 0.0:
@@ -594,17 +596,106 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 	return cue
 
 
+func _sweep(dt: float, cue: String) -> String:
+	broom += dt * broom_rate()
+	for i in LEAVES:
+		# What the bar cannot count any more stays where it is.
+		if leaves[i] == CRACK and swept < THROWN and absf(angle_difference(broom, i * ARC)) < 0.055:
+			leaves[i] = TORN
+			brood[i] = Vector3.ZERO
+			swept += 1
+			_progress()
+			cue = "sweep"
+			if swept == FIRST_PASS:
+				direction = -1.0
+				strip_from = broom
+				reversing = REVERSE_TIME
+				cue = "reverse"
+	return cue
+
+
+# The slab for a ball that stays where no other blow reaches it.
+func _stray_slab(dt: float, ball: Vector3, travel: Vector3, astray: bool) -> String:
+	if debris_left > 0.0:
+		return _drop_slab(dt)
+	if not astray:
+		stray = minf(stray, 0.0)
+		return ""
+	if not on_deck:
+		return ""
+	stray += dt
+	if stray < STRAY_AFTER or age + warns.climb < landed + LANDING_GAP or (current_floor() == 0 and boarding(ball, travel)):
+		return ""
+	stray = STRAY_AFTER - STRAY_AGAIN * pace
+	warn = warns.climb
+	var going := travel.limit_length(LEAD_SPEED) * warn
+	debris = _beside_climb(ball, going) if current_floor() == 0 else _beside_broom(ball, going)
+	debris_left = warn
+	return "loose"
+
+
+func _drop_slab(dt: float) -> String:
+	debris_left -= dt
+	if debris_left >= 0.00001:
+		return ""
+	debris_left = 0.0
+	landed = age
+	return "fall"
+
+
+# On its way up the low edge of the climb, there within two seconds.
+func boarding(ball: Vector3, travel: Vector3) -> bool:
+	for i in 6:
+		var at := ball + travel * i * 0.4
+		var before := wrapf(ramp_angle(at), -PI, PI)
+		if absf(Vector2(at.x, at.z).length() - ENTRY) < RAMP_WIDTH * 0.5 and before > -0.35 and before < 0.3:
+			return travel.dot(ramp_line.rotated(Vector3.UP, before + PI * 0.5)) > 2.0
+	return false
+
+
+# Which way a ball on the last floor has to go to get before the climb: round the closed foot, else straight.
+func way_to_foot(at: Vector3) -> Vector3:
+	var angle := ramp_angle(at)
+	var far := Vector2(at.x, at.z).length()
+	if angle < FOOT_ARC + PROW_ARC + 0.2 and far > ENTRY:
+		return -ramp_line.rotated(Vector3.UP, angle + PI * 0.5)
+	if angle < FOOT_ARC + PROW_ARC + 0.2 and far > 12.0:
+		return -ramp_line.rotated(Vector3.UP, angle)
+	return ((ramp_line.rotated(Vector3.UP, -0.25) * ENTRY - at) * Vector3(1, 0, 1)).normalized()
+
+
+func _beside_climb(ball: Vector3, going: Vector3) -> Vector3:
+	var ahead := (ball + going).limit_length(ENTRY + RAMP_WIDTH * 0.5)
+	var at := (ahead - way_to_foot(ahead) * STRAY_SIDE).limit_length(30.0)
+	at.y = 0.0
+	var far := at.length()
+	var before := wrapf(ramp_angle(at), -PI, PI)
+	var edge := RAMP_WIDTH * 0.5 + CLIMB_REACH
+	if absf(far - ENTRY) >= edge or before < -STRAY_OFF_FOOT or before > FOOT_ARC + PROW_ARC:
+		return at
+	# The foot stays free. The slab lands before it, or beside it.
+	if wrapf(ramp_angle(ball), -PI, PI) < 0.0:
+		return ramp_line.rotated(Vector3.UP, -STRAY_OFF_FOOT) * far
+	return ramp_line.rotated(Vector3.UP, before) * (ENTRY + (edge if ball.length() > ENTRY else -edge))
+
+
+# Inside or outside of what the broom sweeps, never on its strips.
+func _beside_broom(ball: Vector3, going: Vector3) -> Vector3:
+	if ball.length() < BROOM_IN:
+		return (ball + going).limit_length(BROOM_IN - CLIMB_REACH - 0.1)
+	var turn := ball.cross(going).y / ball.length_squared()
+	return ball.normalized().rotated(Vector3.UP, turn) * clampf(ball.length(), BROOM_OUT + CLIMB_REACH + 0.1, 32.0)
+
+
 # Loose slabs come down where the ride is going. Each covers one side of the planks
 # and leaves the other open.
 func _climb(dt: float, ball: Vector3, travel: Vector3) -> String:
 	if debris_left > 0.0:
-		debris_left -= dt
-		if debris_left < 0.00001:
-			debris_left = 0.0
-			landed = age
-			return "fall"
-		return ""
-	if not riding or climb_slabs >= CLIMB_SLABS.size() or ride_angle < CLIMB_SLABS[climb_slabs] * RAMP_ARC or age + warns.climb < landed + LANDING_GAP:
+		return _drop_slab(dt)
+	if not riding:
+		return _stray_slab(dt, ball, travel, true)
+	stray = 0.0
+	if climb_slabs >= CLIMB_SLABS.size() or ride_angle < CLIMB_SLABS[climb_slabs] * RAMP_ARC or age + warns.climb < landed + LANDING_GAP:
 		return ""
 	warn = warns.climb
 	climb_slabs += 1

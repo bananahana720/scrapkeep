@@ -237,6 +237,7 @@ func _physics_process(delta: float) -> void:
 	BossModel.hide_warden_body(warden)
 	if phase == 1 and floors.met_at < 0.0 and (floors.glimpsed or in_picture()):
 		floors.meet()
+	floors.on_deck = not _falling
 	var cue := floors.tick(delta, flat, ctx.player.planar_velocity())
 	_step_strips(delta)
 	_seat()
@@ -518,6 +519,9 @@ func _commit_blow(bite: bool) -> void:
 	var mark := Hazard.new()
 	mark.warn_floor = FAIR_WARN
 	mark.ground = Callable(self, "ground_height_at")
+	# Off the climb the slab comes for a ball on the deck, also under the planks.
+	if phase == 4 and floors.debris.y <= 0.0:
+		mark.ground = Callable(self, "_deck_height_at")
 	if phase < 3:
 		mark.drawn_on = _on_bars.bind(floors.hump)
 	var at := _deck() + _blow_point(bite)
@@ -526,7 +530,7 @@ func _commit_blow(bite: bool) -> void:
 			WakingFloors.LANE_HALF, BLOW_HEIGHT, floors.warn, BLOW_SECONDS)
 	else:
 		mark.commit_annulus("waking_bite" if bite else "waking_fall", Hazard.Threat.Type.INSTANT, at,
-			Vector2(0.0, WakingFloors.CLIMB_REACH if phase == 4 else WakingFloors.BITE_REACH), BLOW_HEIGHT, floors.warn, BLOW_SECONDS)
+			Vector2(0.0, WakingFloors.CLIMB_REACH if phase > 2 else WakingFloors.BITE_REACH), BLOW_HEIGHT, floors.warn, BLOW_SECONDS)
 	# A slab comes down from above. Jaws and teeth come along the floor and end where it climbs.
 	mark.tall = not bite
 	ctx.root.add_child(mark)
@@ -905,6 +909,10 @@ func ground_height_at(point: Vector3) -> float:
 		return super(point)
 	if phase == 4 and floors != null and not _finale.running():
 		return _top() + maxf(floors.ramp_surface(point - _center), _bank_rise_at(point))
+	return _top() + _bank_rise_at(point)
+
+
+func _deck_height_at(point: Vector3) -> float:
 	return _top() + _bank_rise_at(point)
 
 
