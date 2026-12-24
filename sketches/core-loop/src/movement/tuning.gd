@@ -61,6 +61,7 @@ const SPECS := [
 	{"key": "grip", "label": "Wall grip", "min": 0.0, "max": 1.0, "step": 1.0, "value": 1.0, "options": ["off", "on"]},
 	{"key": "steer_at_speed", "label": "Steer at speed", "min": 0.0, "max": 1.0, "step": 1.0, "value": 1.0, "options": ["off", "on"]},
 	{"key": "steer_look", "label": "Steer by look (W alone)", "min": 0.0, "max": 1.0, "step": 0.05, "value": 1.0},
+	{"key": "boost_steer", "label": "Boost direction (trial)", "min": 0.0, "max": 3.0, "step": 1.0, "value": 0.0, "options": ["roll", "key", "key_or_none", "key45"]},
 	{"key": "marked_hull", "label": "Marked hull", "min": 0.0, "max": 1.0, "step": 1.0, "value": 0.0, "options": ["off", "on"]},
 	{"key": "carry_core", "label": "Carry a core", "min": 0.0, "max": 1.0, "step": 1.0, "value": 1.0, "options": ["off", "on"]},
 	{"key": "shot_bits_live", "label": "Live shot bits", "min": 0.0, "max": 31.0, "step": 1.0, "value": 31.0},
@@ -89,6 +90,8 @@ const STEER_KEY := 0.25
 # How fast the turn follows a sprint's higher cruise, per second: a sprint's 0.25 takes half a second.
 const STEER_FOLLOW := 0.5
 const BOOST_IMPULSE := 11.0
+# With a key held within 15 degrees of straight back, too little of a boost is left across the roll to push with.
+const BOOST_KEY_LEAST := 0.26
 const BOOST_COOLDOWN := 1.1
 const BOOST_COOLDOWN_FLOOR := 0.15
 const COYOTE_TIME := 0.10
@@ -193,6 +196,7 @@ const FLAGS := {
 	"grip": ["grip", "option", "launch"],
 	"steer-at-speed": ["steer_at_speed", "option", "launch"],
 	"steer-look": ["steer_look", "number", "launch"],
+	"boost-steer": ["boost_steer", "option", "start"],
 	"marked-hull": ["marked_hull", "option", "launch"],
 	"carry-core": ["carry_core", "option", "launch"],
 	"overtime": ["overtime", "option", "launch"],

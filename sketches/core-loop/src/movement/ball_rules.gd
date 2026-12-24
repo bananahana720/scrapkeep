@@ -279,15 +279,30 @@ static func boost(state, tuning, intent, wish: Vector3, fallback: Vector3) -> Ve
 	if state.boost_cooldown > 0.0 or not (intent.boost_pressed or state.boost_buffer > 0.0):
 		return Vector3.ZERO
 	state.boost_buffer = 0.0
-	var dir: Vector3
-	if state.velocity.length() > 2.5:
-		dir = state.velocity.normalized()
-	elif wish != Vector3.ZERO:
-		dir = wish
-	else:
-		dir = fallback
-	state.boost_cooldown = tuning.boost_cooldown()
-	return dir * Tuning.BOOST_IMPULSE
+	var push := boost_way(state.velocity, tuning.option("boost_steer"), wish, fallback)
+	if push != Vector3.ZERO:
+		state.boost_cooldown = tuning.boost_cooldown()
+	return push * Tuning.BOOST_IMPULSE
+
+
+# Which way a boost pushes, and with what share of its strength. `rule` is a trial, "roll" is the game's.
+#   roll         along the roll, whatever key is held
+#   key          towards the held key, less the part that would brake the ball
+#   key_or_none  the same, but a key held straight back gives no push and spends nothing
+#   key45        towards the held key, at most 45 degrees off the roll
+static func boost_way(velocity: Vector3, rule: String, wish: Vector3, fallback: Vector3) -> Vector3:
+	if velocity.length() <= 2.5:
+		return wish if wish != Vector3.ZERO else fallback
+	var roll := velocity.normalized()
+	if rule == "roll" or wish == Vector3.ZERO:
+		return roll
+	var along := wish.dot(roll)
+	var across := wish - roll * along
+	if along < 0.0 and across.length() < Tuning.BOOST_KEY_LEAST:
+		return Vector3.ZERO if rule == "key_or_none" else roll
+	if rule == "key45" and along < sqrt(0.5):
+		return (roll + across.normalized()).normalized()
+	return wish if along >= 0.0 else across
 
 
 static func jump(state, tuning) -> Vector3:
