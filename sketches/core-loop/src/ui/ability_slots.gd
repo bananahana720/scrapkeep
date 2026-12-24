@@ -8,6 +8,7 @@ const EquipmentMarks := preload("res://src/ui/equipment_marks.gd")
 const KitArt := preload("res://src/ui/kit_art.gd")
 const ClassKit := preload("res://src/ui/class_kit.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
+const Augments := preload("res://src/movement/augments.gd")
 
 
 const FIELDS := ["id", "icon", "key", "cooldown_frac", "charges", "max_charges", "state"]
@@ -36,9 +37,12 @@ func slots(game, arriving: Texture2D = null) -> Array:
 	if tree is UpgradeTree:
 		_fit_marks(tree, by_slot, arriving)
 	var kit = game.player.get("kit")
-	# The slam is on its own key. Only a standing line makes this tool the winch, with the winch's key.
-	if by_slot.has(AbilityState.SMASH) and kit != null and not kit.hooked:
-		by_slot[AbilityState.SMASH]["key"] = Glyphs.of("haul")
+	# A standing line makes this tool the winch, with the winch's picture and key. Otherwise it is the slam.
+	if by_slot.has(AbilityState.SMASH) and kit != null:
+		if kit.hooked:
+			by_slot[AbilityState.SMASH]["shape"] = "reel"
+		else:
+			by_slot[AbilityState.SMASH]["key"] = slam_key(game)
 	if by_slot.has(AbilityState.SMASH) and kit != null and kit.hooked and not kit.on_body:
 		by_slot[AbilityState.SMASH]["hold"] = 1.0 if kit.winching else 0.0
 	var out := []
@@ -63,6 +67,15 @@ func slots(game, arriving: Texture2D = null) -> Array:
 		_warned = true
 		push_warning("ability_slots: the published slots are malformed; the bar stays empty")
 	return []
+
+
+# The bound key that slams as things stand, as Glyphs writes it: the one source for whoever shows the slam.
+# "" while a press would not slam: on the ground, on a held line, on a mount, or with Ctrl held since the ground.
+static func slam_key(game) -> String:
+	var player = game.player
+	var kit = player.kit
+	var slams: bool = not player.state.grounded and not player.slam_key_busy() and kit.on(Augments.SLAM) and not player.in_set_piece()
+	return Glyphs.of("haul") if slams else ""
 
 
 # The picture a tool has in the display: the one source for whoever else shows it.

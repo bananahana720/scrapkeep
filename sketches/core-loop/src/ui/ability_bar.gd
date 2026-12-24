@@ -385,7 +385,10 @@ func hide_keys(glyphs: Array[String]) -> void:
 var hidden_source := Callable()
 
 
+# A tool that no key would work right now has none written under it.
 func key_hidden(entry: Dictionary) -> bool:
+	if entry["key"] == "":
+		return true
 	if hidden_source.is_valid():
 		return entry["key"] in hidden_source.call()
 	return entry["key"] in _hidden
