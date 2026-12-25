@@ -185,7 +185,7 @@
   {"id": "service_lift", "kind": "lift", "site": "lobber_ledge", "recipe": "lift_platform", "at": [-185, 435], "radius": 4.5, "rise": 24.0, "charge": 3.2, "offset": 0.0},
   {"id": "culvert_glaze", "kind": "glaze", "site": "headrace", "recipe": "geyser_vent", "finish": "sluice", "strips": [[128, -35, 0, 140, 11, 16.5]], "push": 6.0, "cap": 30.0, "sheen": true},
   {"id": "apron_overlook_geyser", "kind": "launcher", "site": "toe_apron", "recipe": "geyser_vent", "style": "geyser", "at": [84, 448], "radius": 3.5, "target": [121, 28.6, 515], "floor": 18.0, "min_flight": 2.8, "charge": 3.0},
-  {"id": "bend_cable", "kind": "cable", "site": "powerhouse", "recipe": "gauge", "finish": "sluice", "from": [120.0, 27.0, 537.0], "to": [113.0, 35.0, 562.0], "radius": 3.0, "floor": 24.0, "hung": true}
+  {"id": "bend_cable", "kind": "cable", "site": "powerhouse", "recipe": "gauge", "finish": "sluice", "from": [120.0, 27.0, 537.0], "to": [113.0, 35.0, 562.0], "radius": 3.0, "floor": 24.0, "sag_m": 0.5, "hung": true}
  ],
  "weather_rows": [
   {"id": "dawn_still", "kind": "clear", "trigger": {"on": "always"}, "lead_s": 0.0, "live_s": 0.0, "gap_s": 0.0, "fog": {"density": 0.0006, "color": "#a3bdd0"}, "sky": "clear", "sound": "canyon_dawn_bed", "event_odds": {}, "handling": "none"},
