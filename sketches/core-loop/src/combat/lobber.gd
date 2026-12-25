@@ -354,7 +354,8 @@ func _step_attack(step_dt: float) -> void:
 func break_attack() -> void:
 	if _cluster_active:
 		_cancel_cluster()
-	elif charge > 0.0:
+	# What a cluster had drawn would go on as an ordinary shot.
+	if charge > 0.0:
 		_clock = 0.0
 		_show_charge(0.0)
 
@@ -600,6 +601,11 @@ class ClusterWatcher extends Node:
 				combat.strike(enemy, "shell", CHAIN_BLAST_DAMAGE)
 			elif enemy.has_method("take_damage"):
 				enemy.take_damage(CHAIN_BLAST_DAMAGE)
+
+
+# The cluster shot marks the ground it is about to hit, and that mark says "leave" by its own sound.
+func mark_warns() -> bool:
+	return _cluster_active
 
 
 func _shell_ring() -> Dictionary:

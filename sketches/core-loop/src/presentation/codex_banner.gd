@@ -13,6 +13,7 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
 const CluePictures := preload("res://src/presentation/clue_pictures.gd")
 const CausePlate := preload("res://src/ui/cause_plate.gd")
+const FlourishPlayer := preload("res://src/presentation/flourish_player.gd")
 
 
 const HOLD := 2.5
@@ -52,6 +53,7 @@ var _events = null
 var _flow = null
 var _busy = null
 var _slot := ""
+var _up: Array = []
 var _session_seen := {}
 var _style_name := "banner"
 var _hold := HOLD
@@ -137,7 +139,9 @@ func _ready() -> void:
 				if _busy != null:
 					_busy.lost.connect(func(key: String):
 						if key == _slot and _started_ms >= 0:
-							dismiss(false))
+							var again := _up if _busy.gift_unread(key) else []
+							dismiss(false)
+							_wait_again(again))
 				watch(ctx.events)
 		node = node.get_parent()
 
@@ -215,6 +219,16 @@ func show_discovery(title: String, category: String, detail := "", kicker := "Ne
 		show_next()
 
 
+# Taken down before anybody could read it: it goes first once the screen is quiet.
+func _wait_again(item: Array) -> void:
+	if item.is_empty():
+		return
+	# It counts as seen already, so it has to say itself which kind of card it is.
+	item[4] = _style_name
+	_queue.push_front(item)
+	_busy.request(item[6], item[8])
+
+
 func showing() -> bool:
 	return _started_ms >= 0
 
@@ -281,6 +295,9 @@ func _input(event: InputEvent) -> void:
 		pressed = event.is_pressed() and not (event is InputEventKey and event.echo)
 	elif event is InputEventJoypadMotion:
 		pressed = absf(event.axis_value) > 0.6
+	# A gift comes while one steers: a key that drives the ball puts it away only once it can have been read.
+	if pressed and _busy != null and _busy.gift_unread(_slot) and FlourishPlayer.play_verb(event):
+		return
 	if pressed:
 		dismiss(false)
 		show_next()
@@ -333,10 +350,11 @@ func show_next() -> void:
 		_queue.pop_front()
 		show_next()
 		return
-	if _busy != null and not _busy.may_show(head[6], WhyCallout.CALM_SECONDS):
+	if _busy != null and not _busy.may_show_gift(head[6], head[8]):
 		return
 	_slot = head[6]
 	var item: Array = _queue.pop_front()
+	_up = item.duplicate()
 	var entry := CodexStyle.category(item[1])
 	var color: Color = item[7] if item[7] is Color else entry["color"]
 	var style: String = item[4]

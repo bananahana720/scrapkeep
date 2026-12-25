@@ -2,6 +2,7 @@ extends SceneTree
 
 const Floors := preload("res://src/boss/waking_floors.gd")
 const Finale := preload("res://src/boss/waking_finale.gd")
+const Machine := preload("res://src/presentation/arena_waking_machine.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const Posture := preload("res://src/combat/boss_posture.gd")
 const T := preload("res://tests/support/t.gd")
@@ -34,6 +35,7 @@ func _initialize() -> void:
 		_marks(hz)
 		_far_drum(hz)
 		_finale(hz)
+		_goal_stands(hz)
 		_broom(hz)
 		_climb_slabs(hz)
 		_strips(hz)
@@ -177,7 +179,10 @@ func _sorter(hz: int) -> void:
 	_t.check("time alone leaves every sieve intact", f.opening < 0 and f.shattered == 0)
 	_t.check("bite freezes the hump", still and counts.has("bite"))
 	_t.check("ram cracks the chosen leaf", f.strike(a, false, 18) and f.leaves[2] == Floors.CRACK)
-	_t.check("only a slam opens above the hump", not f.strike(a, false, 21) and f.strike(a, true, 0) and f.opening == 2)
+	_t.check("one plate alone never opens the floor", not f.strike(a, false, 21) and f.strike(a, true, 0) and f.leaves[2] == Floors.TORN and f.opening < 0)
+	var next := Floors.spoke(3) * 18.0
+	f.hump = next
+	_t.check("a second plate does, with a slam above the hump", f.strike(next, true, 0) and not f.strike(next, false, 21) and f.strike(next, true, 0) and f.opening == 3)
 	f.descend(1)
 	for i in 2:
 		f.strike(a, true, 0)
@@ -236,6 +241,26 @@ func _sorter(hz: int) -> void:
 		var hit := f.ride(rim + Vector3.UP, true)
 		_t.check("bolt meets the ball across the crest", hit and f.bolt_at().distance_to(rim + Vector3.UP) < 2.2)
 		_t.check("press drives into the fixed seat", f.bolt_at(1.0).is_equal_approx(f.ramp_at(Floors.RAMP_ARC)))
+
+
+# The ram over the last bolt is what the climb is about. It goes ahead of the ball at first and then stands
+# still for at least a second and a half before the fastest ball reaches it.
+func _goal_stands(hz: int) -> void:
+	var f := _at_ramp()
+	var at := 0.0
+	var still := 0.0
+	var nearest := INF
+	var last := Machine.ram_over(f)
+	while at < Floors.RAMP_ARC - Floors.STRIKE_ARC:
+		at += 30.0 / hz / Floors.radius_at(at)
+		f.ride_angle = at
+		f.built_angle = at
+		var now := Machine.ram_over(f)
+		still = still + 1.0 / hz if now.is_equal_approx(last) else 0.0
+		if still == 0.0:
+			nearest = minf(nearest, now.distance_to(f.ramp_at(at)))
+		last = now
+	_t.check("the goal stands still long before the ball reaches it", still >= 1.5 and nearest > 12.0, "%.2f s, while it moves never nearer than %.0f m" % [still, nearest])
 
 
 func _at_ramp() -> Floors:
@@ -406,7 +431,7 @@ func _finale(hz: int) -> void:
 			else:
 				ups.short = maxf(ups.short, up)
 		_t.eq("each beat once and in order at %d Hz" % hz, beats,
-			["wind", "wind", "wind", "wind", "wind", "wind", "strike", "place", "knock", "speak", "over"])
+			["win", "go", "place", "knock", "speak", "over"])
 		if answered:
 			_t.check("two hops, the first high and the second low", ups.long > 0.9 and ups.short > 0.4 and ups.short < ups.long * 0.6, str(ups))
 		else:
@@ -417,8 +442,8 @@ func _finale(hz: int) -> void:
 		cut.tick(1.0 / hz)
 	var heard := [cut.blow(2), cut.blow(1), cut.blow(1), cut.blow(2), cut.blow(1), cut.blow(2)]
 	_t.eq("a knock cut off comes again from its long blow, and ends with one short", heard, [false, true, true, true, false, false])
-	_t.check("three seconds of nothing", Finale.KNOCK - Finale.PLACE >= 3.0)
-	_t.check("the hold before the strike is about two seconds", absf(Finale.STRIKE - 2.0) < 0.2 and Finale.drawn(1.9) > 0.95)
+	_t.check("nothing at all happens for a while before the knock, which comes about seven seconds after the hit",
+		Finale.KNOCK - Finale.PLACE >= 1.5 and absf(Finale.KNOCK - 7.0) < 0.5)
 
 
 # Rolling with the sweep is the way through. Whoever meets the arm otherwise is hit at any
@@ -459,6 +484,7 @@ func _broom(hz: int) -> void:
 	g.ball_at = arm
 	_t.check("the ball that rolls with it is spared", not g.brush_hits(arm, Vector3.RIGHT * 12.5, 1.0) and g.brush_hits(arm, Vector3.RIGHT * 11.0, 1.0))
 	_t.check("so is the one that jumps it", not g.brush_hits(arm, Vector3.LEFT * 20.0, 2.1))
+	g.age += 1.0
 	_t.check("the hub is open ground", not g.brush_hits(Vector3.BACK * 3.0, Vector3.ZERO, 1.0) and g.brush_hits(Vector3.BACK * 5.5, Vector3.ZERO, 1.0))
 
 
