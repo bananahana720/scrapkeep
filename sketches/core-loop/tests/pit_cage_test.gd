@@ -918,13 +918,17 @@ func _thrown(hz: int, deg: float, speed: float, slam := false) -> void:
 	var after := 0
 	var run: Vector3 = ball.body().linear_velocity
 	var slowed := 0.0
+	var lay := Vector3.INF
+	var fell := [Vector3.INF]
+	warden.died.connect(func(at: Vector3, _scrap: int) -> void: fell[0] = at)
 	while after < 3 * hz and is_instance_valid(warden) and not warden.is_dead():
 		await physics_frame
 		after += 1
 		if not is_instance_valid(warden) or warden.is_dead():
 			break
 		steps += 1
-		last = cam.is_position_in_frustum(warden.global_position)
+		lay = warden.global_position
+		last = cam.is_position_in_frustum(lay)
 		seen += int(last)
 		if after > hz / 2:
 			var ray := PhysicsRayQueryParameters3D.create(cam.global_position, warden.global_position + Vector3.UP * 3.0, 1)
@@ -937,6 +941,8 @@ func _thrown(hz: int, deg: float, speed: float, slam := false) -> void:
 	t.check("he is in the picture most of the way and where he crashes, %s" % id, last and seen >= 0.6 * steps and hidden <= 0.2 * hz, "%d of %d, last %s, hidden %d" % [seen, steps, last, hidden])
 	t.check("it is over with the crash, about a second after the blow, %s" % id, absf(after / float(hz) - 1.0) < 0.1, "%.2f s" % (after / float(hz)))
 	t.check("he comes nowhere near the ball, and nothing hurts or stops it, %s" % id, near > 5.0 and game.run.hp >= hp and slowed < 3.0, "%.1f m, slowed %.1f m/s in a step" % [near, slowed])
+	var ends: Vector3 = fell[0]
+	t.check("he ends where he crashed and not at his shaft, %s" % id, ends.distance_to(lay) < 3.0, "%.1f m from there" % ends.distance_to(lay))
 	await physics_frame
 	t.check("no cage is left hanging, %s" % id, not pit.rig.cage.visible and not pit.rig.get_node("Eye").visible)
 

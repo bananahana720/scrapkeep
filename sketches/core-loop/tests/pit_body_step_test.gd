@@ -182,10 +182,12 @@ func _killed_early(hz: int) -> void:
 			await _run(2.0)
 		pit.hoist.lose_chunk(0)
 		for i in 4 * hz:
-			if pit.hoist.ride() <= Hoist.DEEP + 1.0:
+			if pit.hoist.settled():
 				break
 			await _step()
-		t.check("[%d Hz] with %d left he falls to the bottom" % [hz, left], pit.hoist.ride() <= Hoist.DEEP + 1.0, _state())
+		var from_shaft: float = (warden.global_position - pit.rig.hole()).slide(Vector3.UP).length()
+		t.check("[%d Hz] with %d left he ends clear of his shaft, and nothing can run into him" % [hz, left],
+			pit.hoist.settled() and from_shaft > pit.rig.DECK_RADIUS and warden.collision_layer == 0, "%s, %.1f m from it" % [_state(), from_shaft])
 		_judge("killed with %d left" % left, hz)
 
 
