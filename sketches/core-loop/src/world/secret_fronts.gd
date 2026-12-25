@@ -4,6 +4,7 @@ extends RefCounted
 # world-specific destructible fronts drawn at natural scale (1, 1, 1), or
 # "own" when a park builds the place itself. Rows without "front" are untouched.
 
+const PlinthRunOut := preload("res://src/world/plinth_run_out.gd")
 const Heavy := preload("res://src/core/heavy.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
@@ -1159,6 +1160,19 @@ static func place_housing_prop(parent: Node3D, housing_id: String, at: Vector3, 
 	parent.add_child(holder)
 	_build_housing(holder, housing_id, Callable())
 	return holder
+
+
+# The housing that `build` or `place_housing_prop` put under `site` runs out into the ground round it. The site must stand
+# where it stays. `ground` gives the height at (x, z).
+static func run_out(site: Node3D, housing_id: String, ground: Callable) -> PackedVector3Array:
+	var root := site.get_node_or_null("SecretHousing_" + housing_id) as Node3D
+	if root == null or not HOUSINGS.has(housing_id):
+		return PackedVector3Array()
+	var body := root.get_node_or_null(String(HOUSINGS[housing_id]["solid"])) as StaticBody3D
+	if body == null:
+		return PackedVector3Array()
+	var style: Dictionary = RECESS_STYLES.get(String(HOUSINGS[housing_id].get("recess", "world_one")), RECESS_STYLES["world_one"])
+	return PlinthRunOut.lay(root, body, ground, _recess_material(style))
 
 
 static func _dress_rock(root: Node) -> void:
