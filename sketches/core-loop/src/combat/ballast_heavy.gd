@@ -22,8 +22,11 @@ const RING_DROP := 3.0
 const RIM_DROP := 4.0
 const SEEK := 90.0
 # It stops this far in from the edge, so a ball that rams it over has room to stop. Where the ground runs down to the
-# edge, a ball needs more: it stops where the slope begins, at most POST_FAR in.
+# edge, a ball needs more: it stops where the slope begins, at most POST_FAR in. An island with less than RUN_UP of
+# ground behind that has no room for such a ram, and there it stands right at the edge.
 const POST_IN := 24.0
+const POST_AT_EDGE := 1.5
+const RUN_UP := 20.0
 const POST_FAR := 42.0
 const POST_SLOPE := 0.12
 # A blow this hard while it is off its feet carries it over the edge from there, with OVER of it to spare. The slowest
@@ -216,7 +219,7 @@ func _read_rim() -> void:
 		return
 	rim = IslandEdge.nearest_break(terrain, global_position, SEEK, RIM_DROP)
 	if not rim.is_empty():
-		_post_in = IslandEdge.level_from(terrain, rim, POST_IN, POST_FAR, POST_SLOPE)
+		_post_in = post_in(terrain, rim)
 	if rim.is_empty() and not beached:
 		_beach()
 
@@ -235,6 +238,13 @@ func take_damage(amount: float) -> float:
 	if _gait != null and not _dead:
 		_gait.flinch(_react_direction, 0.65)
 	return super(amount if beached else amount * DAMAGE_TAKEN)
+
+
+# How far in from this rim it stands.
+static func post_in(terrain, rim: Dictionary) -> float:
+	if IslandEdge.depth(terrain, rim, POST_IN + RUN_UP, RIM_DROP) < POST_IN + RUN_UP:
+		return POST_AT_EDGE
+	return IslandEdge.level_from(terrain, rim, POST_IN, POST_FAR, POST_SLOPE)
 
 
 func _post() -> Vector3:
