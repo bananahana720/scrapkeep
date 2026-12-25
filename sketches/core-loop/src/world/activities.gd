@@ -204,6 +204,8 @@ var job_pays := Callable()
 var _keep_map
 var _keep_rows: Array = []
 var _piece_paid := false
+# Whose piece the jobs of this object pay: the lockers behind a valve or a wall share the one of the park.
+var piece_owner = null
 var _pending_stage := false
 var _wire_waiting := {}
 var _elite_arrivals := 0
@@ -541,6 +543,8 @@ func _enter_stage(retry: bool) -> void:
 	_site_parent = null
 	if not retry:
 		_piece_paid = _given() != null and _given().taken(COMPANION_PIECE)
+	elif _piece_paid and _given() != null:
+		_given().take(COMPANION_PIECE)
 	var map = ctx.terrain.map()
 	var entry_data := _use_map(map)
 	if "stage" in ctx.terrain:
@@ -667,6 +671,13 @@ func _stand_as_left(s: Site) -> void:
 	var over: Variant = _given().left_of(s.given_id)
 	if over is Dictionary and not s.done:
 		_stand_over(s, over)
+
+
+## A locker built outside the site list, such as the one behind a valve, is remembered under `id`. True once it was opened.
+func stand_as_left(s: Site, id: String) -> bool:
+	s.given_id = id
+	_stand_as_left(s)
+	return s.done
 
 
 func _take_up_job(s: Site, left: Dictionary) -> void:
@@ -3195,8 +3206,14 @@ func _bounty_died(s: Site, where: Vector3) -> void:
 
 
 func _finish_on_surface(s: Site, at: Vector3) -> void:
-	# The crate falls from its carrier, even on a ramp beneath another deck.
-	var from_y := at.y if s.rule.pay.where == "fall" else INF
+	# The crate falls from its carrier, even on a ramp beneath another deck. Over open sky it lands on the nearest deck.
+	var from_y := INF
+	if s.rule.pay.where == "fall":
+		if ctx.terrain.has_method("loot_point"):
+			var deck: Vector3 = ctx.terrain.loot_point(at, ctx.player.ball_position())
+			if deck != at:
+				at = deck + Vector3.UP
+		from_y = at.y
 	var seat: Dictionary = ctx.terrain.top_surface(at.x, at.z, 0.0, from_y)
 	if seat.is_empty():
 		# The collision rows are still settling. Keep the winning position until the floor is ready.
@@ -3284,8 +3301,7 @@ func _finish(s: Site, at: Vector3) -> void:
 	if s.stakes != null and not s.rule.pay.has("curse"):
 		s.stakes.set_parts("")
 	if s.pickup_part != "":
-		var lift := Vector3.UP * (EnemyCampBodies.remains_height(s.camp_enemy_kind) + 0.5) if s.id == "enemy_camp" and s.camp_piece_id != "" else Vector3.ZERO
-		_lay_pickup(s, at + lift)
+		_lay_pickup(s, at + Vector3.UP * _pickup_lift(s))
 		if far_rung(s):
 			WorldFx.fire("secret_found", at + Vector3.UP)
 		s.inside_pickup = _planar(ctx.player.ball_position(), at) <= PICKUP_REACH
@@ -3296,7 +3312,15 @@ func _finish(s: Site, at: Vector3) -> void:
 	ctx.events.activity_done.emit(s.id, at)
 
 
+# A camp's prize hangs over its wreck.
+func _pickup_lift(s: Site) -> float:
+	return EnemyCampBodies.remains_height(s.camp_enemy_kind) + 0.5 if s.id == "enemy_camp" and s.camp_piece_id != "" else 0.0
+
+
 func _pay_piece() -> void:
+	if piece_owner != null:
+		piece_owner._pay_piece()
+		return
 	if _piece_paid:
 		return
 	var id := Companion.next_drop(ctx.run.companion)
@@ -3403,7 +3427,9 @@ func _watch_pickup(s: Site, ball: Vector3) -> void:
 	if s.pickup == null or s.pickup_taken:
 		return
 	var at: Vector3 = s.pickup.global_position
-	var now := _planar(ball, at) <= PICKUP_REACH and absf(ball.y - at.y) < PICKUP_HEIGHT
+	# Over a tall wreck the reach goes down to the ground the ball rolls on.
+	var down := maxf(PICKUP_HEIGHT, _pickup_lift(s))
+	var now := _planar(ball, at) <= PICKUP_REACH and ball.y < at.y + PICKUP_HEIGHT and ball.y > at.y - down
 	var passed := _rolled_past_part(s, s.pickup_ball, ball)
 	s.pickup_ball = ball
 	if passed or (now and not s.inside_pickup):

@@ -320,6 +320,7 @@ func _watch_host_child(host: Node, cb: Callable) -> void:
 		return
 	if not host.child_entered_tree.is_connected(cb):
 		host.child_entered_tree.connect(cb)
+		_watched_hosts = _watched_hosts.filter(func(entry): return is_instance_valid(entry["node"]))
 		_watched_hosts.append({"node": host, "cb": cb})
 
 

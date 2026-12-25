@@ -235,6 +235,14 @@ func stand_up() -> void:
 		_pose(drum)
 
 
+func stand_won() -> void:
+	for drum in _drums:
+		if drum.flag != null:
+			drum.up = true
+			drum.raised = 1.0
+			_pose(drum)
+
+
 # The last flag: every drum hops, and throws a spray of scrap.
 func cheer() -> void:
 	for drum in _drums:

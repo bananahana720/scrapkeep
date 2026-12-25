@@ -450,7 +450,7 @@ static func for_piece(file: String, source: Material) -> Material:
 	var is_stone := file in STONE_PIECES
 	if not (is_prop or is_deck or is_stone):
 		return source
-	var key := "%d:%s" % [source.get_instance_id(), file]
+	var key := [source, file]
 	if not _pieces.has(key):
 		var finish := source.duplicate() as BaseMaterial3D
 		finish.vertex_color_use_as_albedo = true

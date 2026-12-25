@@ -550,6 +550,7 @@ func setup(ctx_ref) -> void:
 	_puff_material = _fx_material(PUFF_SHADER)
 	if ctx != null and ctx.events != null:
 		ctx.events.enemy_struck.connect(_on_enemy_struck)
+		ctx.events.enemy_spawned.connect(_on_enemy_spawned)
 
 
 func register_material(material_id: String, provider: Callable) -> void:
@@ -1784,6 +1785,13 @@ func active_count() -> int:
 func _on_enemy_struck(enemy: Node3D, kind: String, _force: float) -> void:
 	if Elements.STATUS_KINDS.has(kind):
 		touch(enemy, Elements.STATUS_KINDS[kind])
+
+
+# In a crowd the body of a dead machine comes back as a new one, with none of the old one's elements on it.
+func _on_enemy_spawned(enemy: Node3D, _kind: String) -> void:
+	var id := enemy.get_instance_id()
+	_statuses.erase(id)
+	_held.erase(id)
 
 
 func _touch_near(element_id: String, at: Vector3, radius: float) -> void:
