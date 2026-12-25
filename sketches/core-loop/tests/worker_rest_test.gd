@@ -10,6 +10,8 @@ const T := preload("res://tests/support/t.gd")
 
 const FREE_LIMIT_MS := 5000
 const HELD_MS := 2500
+# One quiet moment between two pipelines is no rest: three rounds, so two breaks between them.
+const BREAKS_LEAST := 2
 
 var _t := T.new("worker_rest_test")
 var _gate := Semaphore.new()
@@ -32,7 +34,7 @@ func _run() -> void:
 	var threads := OS.get_processor_count()
 	var took := await _until(WorkerRest.new(), FREE_LIMIT_MS)
 	_t.check("free threads are noticed", took >= 0, "after %d ms" % took)
-	_t.check("but not after one round", took >= WorkerRest.GAP_MS * (WorkerRest.ROUNDS - 1), "after %d ms" % took)
+	_t.check("but not after one round", took >= WorkerRest.GAP_MS * BREAKS_LEAST, "after %d ms" % took)
 
 	# As many as a driver holds that builds pipelines.
 	var held: Array[int] = []

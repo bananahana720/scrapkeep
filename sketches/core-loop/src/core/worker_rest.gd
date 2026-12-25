@@ -47,7 +47,9 @@ func rests() -> bool:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
-		_collect()
+		# An object on its way out cannot call its own functions any more.
+		for id in _round:
+			WorkerThreadPool.wait_for_task_completion(id)
 
 
 func _collect() -> void:
