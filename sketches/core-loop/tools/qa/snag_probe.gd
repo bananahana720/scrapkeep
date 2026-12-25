@@ -243,7 +243,7 @@ func _roll_from(piece: Dictionary, lane: Dictionary, offset: float) -> Dictionar
 			if not c.is_empty():
 				seen = c
 				break
-		var kept := _kept(speed, player.state.velocity.y, ball.y - float(heights[0]), gravity, _touches())
+		var kept := kept_speed(speed, player.state.velocity.y, ball.y - float(heights[0]), gravity, _touches())
 		if open.is_empty():
 			if before >= min_before * cruise and kept <= before * (1.0 - loss) and not seen.is_empty():
 				open = seen.duplicate()
@@ -277,14 +277,14 @@ func _roll_from(piece: Dictionary, lane: Dictionary, offset: float) -> Dictionar
 
 # The speed the ball still has over the ground. While it rolls, what goes into rising counts as kept: a slope takes it and
 # gives it back. A ball knocked into the air has lost it. The speed of a fall never counts, or every landing would be a loss.
-static func _kept(planar: float, rise: float, climbed: float, gravity: float, rolls: bool) -> float:
+static func kept_speed(planar: float, rise: float, climbed: float, gravity: float, rolls: bool) -> float:
 	if not rolls:
 		return planar
 	return sqrt(planar * planar + pow(maxf(rise, 0.0), 2.0) + 2.0 * gravity * maxf(climbed, 0.0))
 
 
 # The height of the edge a ball leans on at this normal. A wall is as high as the ball's middle.
-static func _edge_m(normal: Vector3) -> float:
+static func edge_m(normal: Vector3) -> float:
 	return Tuning.RADIUS * (1.0 - normal.y)
 
 
@@ -316,7 +316,7 @@ func _facing_contact(ball: Vector3, dir: Vector3, cos_max: float) -> Dictionary:
 		var nrm: Vector3 = state.get_contact_local_normal(i)
 		var p: Vector3 = state.get_contact_local_position(i)
 		var flat := Vector3(nrm.x, 0.0, nrm.z)
-		if (p - ball).dot(dir) <= 0.0 or _edge_m(nrm) <= FLUSH_M or absf(flat.normalized().dot(dir)) < cos_max:
+		if (p - ball).dot(dir) <= 0.0 or edge_m(nrm) <= FLUSH_M or absf(flat.normalized().dot(dir)) < cos_max:
 			continue
 		var other = state.get_contact_collider_object(i)
 		if other is Object and (other as Object).has_method("take_damage"):

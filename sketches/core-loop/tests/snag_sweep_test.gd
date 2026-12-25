@@ -185,9 +185,9 @@ func _run() -> void:
 			lipped = r
 			break
 	t.eq("the probe asks for the project's rule: 95 % of the speed is kept", Probe.new(self, game, source).loss, 1.0 - 0.95)
-	t.check("a climb while rolling is no loss, a hop is, and a fall gives nothing", Probe._kept(8.0, 6.0, 1.0, 10.0, true) > 10.0
-		and Probe._kept(8.0, 6.0, 1.0, 10.0, false) == 8.0 and Probe._kept(8.0, -6.0, -1.0, 10.0, true) == 8.0)
-	t.check("an edge of 0.06 m lies flush, one of 0.12 m does not", Probe._edge_m(Vector3(0.0, 0.94, -0.341)) <= Probe.FLUSH_M and Probe._edge_m(Vector3(0.0, 0.88, -0.475)) > Probe.FLUSH_M)
+	t.check("a climb while rolling is no loss, a hop is, and a fall gives nothing", Probe.kept_speed(8.0, 6.0, 1.0, 10.0, true) > 10.0
+		and Probe.kept_speed(8.0, 6.0, 1.0, 10.0, false) == 8.0 and Probe.kept_speed(8.0, -6.0, -1.0, 10.0, true) == 8.0)
+	t.check("an edge of 0.06 m lies flush, one of 0.12 m does not", Probe.edge_m(Vector3(0.0, 0.94, -0.341)) <= Probe.FLUSH_M and Probe.edge_m(Vector3(0.0, 0.88, -0.475)) > Probe.FLUSH_M)
 	t.eq("the lip's snag is classed by what it hit: the piece itself", lipped.get("class", ""), "piece")
 	t.check("a loss is read from the snag's speeds", Probe.loss_of(lipped) >= 1.0 - Probe.KEEPS and Probe.loss_of(lipped) < 1.0, str(Probe.loss_of(lipped)))
 	_check_classes_and_places()
