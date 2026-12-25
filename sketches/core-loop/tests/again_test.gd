@@ -104,7 +104,11 @@ func _stream(hz: int, seconds: float, every_s: float, sound: String, each: Calla
 
 static func _same_as(other: Array, one: Array) -> bool:
 	var soon: bool = other[0] >= one[0] and other[0] < one[0] + 10.0
-	return soon and absf(12.0 * log(other[1] / one[1]) / log(2.0)) <= SAME_ST and absf(other[2] - one[2]) <= SAME_DB
+	return soon and _alike(other, one)
+
+
+static func _alike(a: Array, b: Array) -> bool:
+	return absf(12.0 * log(a[1] / b[1]) / log(2.0)) <= SAME_ST and absf(a[2] - b[2]) <= SAME_DB
 
 
 static func _unchanged(starts: Array) -> int:
@@ -124,7 +128,7 @@ func _gun(hz: int) -> Array:
 	_t.eq("at %d Hz every shot is heard" % hz, shots.size(), roundi(10.0 / SHOT_EVERY_S))
 	_t.check("at %d Hz none is far below the first" % hz, shots.all(func(one): return one[2] >= shots[0][2] + row["least_db"] - row["sway_db"] - 0.01), str(shots.map(func(one): return snappedf(one[2] - shots[0][2], 0.1))))
 	_t.check("at %d Hz they step back" % hz, shots.slice(4).all(func(one): return one[2] <= shots[0][2] + row["least_db"] + 0.01), str(shots.map(func(one): return snappedf(one[2] - shots[0][2], 0.1))))
-	_t.check("at %d Hz no two neighbours are the same" % hz, range(1, shots.size()).all(func(i): return absf(shots[i][2] - shots[i - 1][2]) > 0.3), "")
+	_t.check("at %d Hz no two neighbours are the same" % hz, not range(1, shots.size()).any(func(i): return _alike(shots[i], shots[i - 1])))
 	_t.check("at %d Hz the same one comes at most %d times in ten seconds" % [hz, SAME_MOST], _unchanged(shots) <= SAME_MOST, str(_unchanged(shots)))
 	_audio.clock += float(row["pause_s"]) + 0.1
 	var again := _stream(hz, 0.1, SHOT_EVERY_S, "weapon_zap", shoot)
@@ -147,6 +151,7 @@ func _answers() -> void:
 	var by_shots := _stream(60, 6.0, 0.2, "armor_holds", _hit("armor_holds", true))
 	_t.check("the first three shots on a plate are answered at once", by_shots.size() > 3 and by_shots[2][0] <= 0.61, str(by_shots))
 	var gaps := range(3, by_shots.size()).map(func(i): return by_shots[i][0] - by_shots[i - 1][0])
+	_t.check("at most half of thirty shots are told", by_shots.size() <= 15, str(by_shots.size()))
 	_t.check("then one stands for several, and it never falls silent", gaps.all(func(gap): return gap >= row["gap_s"] - 0.01 and gap <= row["gap_s"] + 0.21), str(gaps))
 
 
