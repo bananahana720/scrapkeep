@@ -11,6 +11,7 @@ const Winch := preload("res://src/combat/island_winch.gd")
 const Pump := preload("res://src/combat/warden_flume.gd")
 const DigScenery := preload("res://src/presentation/dig_scenery.gd")
 const SectorCarver := preload("res://src/combat/sector_carver.gd")
+const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const MOST_CORNERS := 150
 const ARENA_STAGES := [2, 4, 6]
 
@@ -91,6 +92,9 @@ func _scan(top: Node, place: String) -> void:
 	if top is CollisionObject3D:
 		bodies.append(top)
 	for body: CollisionObject3D in bodies:
+		# Only the camera meets such a hull: no cut searches its faces.
+		if body.collision_layer == ChaseCamera.HULL_BIT:
+			continue
 		for id in body.get_shape_owners():
 			for i in body.shape_owner_get_shape_count(id):
 				var shape := body.shape_owner_get_shape(id, i) as ConvexPolygonShape3D

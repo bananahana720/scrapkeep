@@ -11,6 +11,7 @@ const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const TitleIntros := preload("res://src/presentation/title_intros.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const MindRest := preload("res://src/boss/mind_rest.gd")
+const LockRows := preload("res://src/world/lock_rows.gd")
 const T := preload("res://tests/support/t.gd")
 
 const SEED := 37
@@ -212,18 +213,45 @@ func _waking_live(player) -> void:
 		player.playing and player.id == "waking_rout" and is_equal_approx(_game.flow._victory_hold, 0.0)
 		and is_equal_approx(_game.flow.victory_veil, Rows.length("waking_rout", false)),
 		"id=%s hold=%.2f veil=%.2f" % [player.id, _game.flow._victory_hold, _game.flow.victory_veil])
-	player.stop_all()
-	_game.hud.clear_achievement_toasts()
-	# The player rolls on in the hall until its scene is over.
-	_game.flow.end_play_out()
-	_game.flow.physics_step(Flow.VICTORY_SECONDS + 0.1)
-	var waited := 0.0
-	while player.id != "dig_clear" and waited < 20.0:
-		await process_frame
-		waited += _game.get_process_delta_time()
-	_t.eq("36 entering World 3 after Waking defeat plays dig_clear", player.id, "dig_clear")
+	await _said_once(player)
 	player.stop_all()
 	mod.exit_arena()
+
+
+# From the Waking's fall to the first seconds of World 3: what says that the world is won, and how often.
+# A park that begins quietly adds nothing to the word of the win itself. Any other place still stamps it once at its start.
+func _said_once(player) -> void:
+	var said: Array = []
+	var rout := Rows.length("waking_rout", false)
+	var waited := 0.0
+	while _game.flow.state_name() == "victory" and waited < rout + 10.0:
+		await _hear(player, said)
+		waited += _game.get_process_delta_time()
+		if waited > rout:
+			# The player rolls on in the hall until its scene is over.
+			_game.hud.clear_achievement_toasts()
+			_game.flow.end_play_out()
+	_t.eq("36 after the Waking's defeat World 3 is entered", _game.run.stage, _game.ctx.stages.last_of(2) + 1)
+	var quiet: bool = LockRows.begins_quietly(_game.ctx)
+	var want: Array = ["waking_rout"] if quiet else ["waking_rout", "dig_clear"]
+	waited = 0.0
+	while waited < (3.0 if quiet else 20.0) and said != ["waking_rout", "dig_clear"]:
+		await _hear(player, said)
+		waited += _game.get_process_delta_time()
+	_t.eq("36b the win of World 2 is said %s" % ("exactly once" if quiet else "at the win and once more at the start of World 3"), said, want)
+	if quiet:
+		_t.check("36c and nothing more about it waits", not _game.presentation.flourish_cues.clear_pending())
+
+
+func _hear(player, said: Array) -> void:
+	await process_frame
+	var word := ""
+	if player.playing and player.live_kinds().has("stamp"):
+		word = player.id
+	elif _game.flow.state_name() == "victory" and _game.screens.visible:
+		word = "win page"
+	if word != "" and (said.is_empty() or said[-1] != word):
+		said.append(word)
 
 
 func _mind_live(player) -> void:

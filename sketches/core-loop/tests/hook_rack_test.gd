@@ -25,6 +25,8 @@ const RATES := [60, 90, 120]
 const CASES := ["bare", "buy", "poor", "repair", "swap", "beside", "dear", "gift", "past"]
 const AT := Vector2(-62.0, -70.0)
 const APPROACH := 14.0
+# A dear piece is for sale only once it has hung a while. The ball stands this far off until then.
+const OUT_OF_REACH := 40.0
 const SETTLE_S := 0.10
 const PAST_SLACK := 0.05
 const TURN_SLACK_DEG := 0.5
@@ -61,6 +63,8 @@ var _parts: Array = []
 var _bare := {}
 var _bare_way := {}
 var _before := 0.0
+var _start := Vector3.ZERO
+var _stand := Vector3.ZERO
 var _heard: Array = []
 var _swap := ""
 var _other := ""
@@ -99,6 +103,13 @@ func _physics_process(_delta: float) -> bool:
 			_wait += 1
 			if _wait == 10:
 				_start_next()
+		"hang":
+			_wait += 1
+			_game.player.reset_to(_stand)
+			if _hook.open and _hook.hoist <= 0.0:
+				_report("%dHz dear piece hangs its wait first" % Engine.physics_ticks_per_second,
+					_wait >= floori(HookRacks.DEAR_WAIT_S * Engine.physics_ticks_per_second), "for sale after %d ticks" % _wait)
+				_roll()
 		"roll":
 			_game.run.since_damage = 0.0
 			if _along() < -HookRacks.Tuning.RADIUS - HookRacks.PART_REACH:
@@ -182,9 +193,20 @@ func _start_next() -> void:
 		if kind == "past":
 			off += _rack.global_basis.x * HookRacks.HOOK_GAP * 0.5
 		_rack.global_position = at - Vector3(off.x, 0.0, off.z)
-	var start: Vector3 = _game.ctx.terrain.drop_point(lane.x, lane.z - APPROACH, 1.05)
-	_game.player.reset_to(start, facing * START)
-	_game.player.body().global_position = start
+	_start = _game.ctx.terrain.drop_point(lane.x, lane.z - APPROACH, 1.05)
+	if kind == "dear":
+		_stand = _game.ctx.terrain.drop_point(lane.x, lane.z - OUT_OF_REACH, 1.05)
+		_source.hold = {}
+		_wait = 0
+		_phase = "hang"
+		return
+	_roll()
+
+
+func _roll() -> void:
+	var facing := Vector3(0.0, 0.0, 1.0)
+	_game.player.reset_to(_start, facing * START)
+	_game.player.body().global_position = _start
 	_game.camera.snap(facing)
 	_source.hold = {"move": Vector2(0.0, 1.0)}
 	_phase = "roll"
