@@ -32,7 +32,8 @@ const SEATS := {
 		"dodge": Vector3(0.30, 1.73, -0.18), "victory": Vector3(-0.03, 2.24, -0.15), "tow": Vector2(0.28, 0.48),
 		"breath_hz": 0.36, "ear_gain": 0.40, "crest_gain": 0.25, "goggles_gain": 0.25, "tail_gain": 0.45, "head_snap": 0.90,
 		"tempo": 0.91, "backlight": Color(1.0, 0.88, 0.75),
-		"peek": Vector3(0.21, 2.60, -0.10), "bank": 0.86, "crouch": 1.14, "rise": 0.84, "ear_pin": 0.54,
+		# The listening rod from the seat rail to his ear thins to a wire when the head turns further than this.
+		"peek": Vector3(0.21, 1.65, -0.10), "bank": 0.86, "crouch": 1.14, "rise": 0.84, "ear_pin": 0.54,
 		"sniff": 0.17, "claws": 0.32,
 		"air_l": Vector3(0.72, 0.38, -0.18), "air_r": Vector3(0.72, -0.38, 0.18),
 		"salute": Vector3(0.90, -0.30, 0.12), "elbow": Vector3(0.16, -0.18, -0.56), "wave": Vector3(0.9, 0.16, 0.85),
