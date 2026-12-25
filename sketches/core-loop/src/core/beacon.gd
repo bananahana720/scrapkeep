@@ -18,10 +18,6 @@ const FRAME_PATH := "res://assets/models/lantern_beacon_frame.glb"
 const LENS_PATH := "res://assets/models/lantern_beacon_lens.glb"
 const LANTERN_BULB_RADIUS := 0.6
 const DIG_DRAIN_BUDGET_USEC := 8000
-# The charge stands up round the ring as fins, one after another. What is left to do stays flat on the ground, so how far it
-# is reads without the colour.
-const FINS := 64
-const FIN_SIZE := Vector3(0.24, 1.8, 0.62)
 
 static var _packed_models: Dictionary = {}
 static var _slot_materials: Dictionary = {}
@@ -30,7 +26,6 @@ static var _shared_mast_mat: StandardMaterial3D
 static var _shared_lantern_bulb: ArrayMesh
 static var _shared_mast_bulb: ArrayMesh
 static var _shared_torus: ArrayMesh
-static var _shared_fin: ArrayMesh
 static var _ring_points := PackedVector2Array()
 static var _ring_samples := PackedInt32Array()
 static var _roster_dig = null
@@ -44,7 +39,6 @@ static func reset_for_tests() -> void:
 	_shared_lantern_bulb = null
 	_shared_mast_bulb = null
 	_shared_torus = null
-	_shared_fin = null
 	_ring_points.clear()
 	_ring_samples.clear()
 	_roster_dig = null
@@ -69,9 +63,6 @@ var _ring_material: StandardMaterial3D
 var _core_material: StandardMaterial3D
 var _ring: MeshInstance3D
 var _ring_retired := false
-var _fins: MultiMeshInstance3D
-var _fin_stands: Array[Transform3D] = []
-var _first_fin := 0
 var _core: MeshInstance3D
 var _collar: MeshInstance3D
 var _mast_proxy: MeshInstance3D
@@ -153,17 +144,6 @@ func setup() -> void:
 	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ring.material_override = _ring_material
 	add_child(_ring)
-
-	_fins = MultiMeshInstance3D.new()
-	_fins.name = "ChargeFins"
-	_fins.multimesh = MultiMesh.new()
-	_fins.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	_fins.multimesh.mesh = _fin_mesh()
-	_fins.multimesh.instance_count = FINS
-	_fins.multimesh.visible_instance_count = 0
-	_fins.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_fins.material_override = _ring_material
-	add_child(_fins)
 
 
 static func _mast_mesh() -> CylinderMesh:
@@ -279,63 +259,6 @@ static func _torus_mesh() -> ArrayMesh:
 				_ring_points.append(foot)
 			_ring_samples.append(samples[foot])
 	return _shared_torus
-
-
-static func _fin_mesh() -> ArrayMesh:
-	if _shared_fin == null:
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		PropMeshes.bevel_box(st, Vector3.ZERO, Vector3.ONE, 0.08)
-		_shared_fin = st.commit()
-	return _shared_fin
-
-
-# One stand for each fin, along the ground between its two ends.
-func _stand_fins(terrain) -> void:
-	var feet := PackedVector2Array()
-	for i in FINS:
-		for end: float in [-0.5, 0.5]:
-			feet.append(Vector2.from_angle(TAU * (i + end * FIN_SIZE.z) / FINS) * radius)
-	var heights := PackedFloat64Array()
-	heights.resize(feet.size())
-	if terrain != null:
-		heights = terrain.heights(Transform2D(0.0, Vector2(global_position.x, global_position.z)) * feet)
-	else:
-		heights.fill(global_position.y)
-	_fin_stands.clear()
-	for i in FINS:
-		var a := Vector3(feet[i * 2].x, heights[i * 2] - global_position.y, feet[i * 2].y)
-		var b := Vector3(feet[i * 2 + 1].x, heights[i * 2 + 1] - global_position.y, feet[i * 2 + 1].y)
-		var out := Vector3(a.x + b.x, 0.0, a.z + b.z).normalized()
-		_fin_stands.append(Transform3D(Basis(out * FIN_SIZE.x, Vector3.UP * FIN_SIZE.y, b - a), (a + b) * 0.5 + Vector3.UP * FIN_SIZE.y * 0.5))
-	_start_charge(global_position + Vector3.LEFT)
-
-
-# The charge starts on the far side of the beacon, where a rider who has just come in is looking, and closes round them from
-# both sides. A clock that runs one way would do half of its work behind their back.
-func _start_charge(ball: Vector3) -> void:
-	var far := Vector2(global_position.x - ball.x, global_position.z - ball.z)
-	_first_fin = posmod(roundi(far.angle() / TAU * FINS), FINS)
-	for i in FINS:
-		_fins.multimesh.set_instance_transform(i, _fin_stands[_nth_fin(i)])
-
-
-# The stand of the fin that rises as number `i`: one to the left, one to the right, and so on.
-func _nth_fin(i: int) -> int:
-	return posmod(_first_fin + (i + 1) / 2 * (1 if i % 2 == 1 else -1), FINS)
-
-
-# Where the fins stand that are up now, in the order they rose, from the beacon's foot.
-func fins_up() -> Array[Transform3D]:
-	var out: Array[Transform3D] = []
-	for i in (_fins.multimesh.visible_instance_count if _fins.visible else 0):
-		out.append(_fin_stands[_nth_fin(i)])
-	return out
-
-
-func _show_ring(on: bool) -> void:
-	_ring.visible = on
-	_fins.visible = on
 
 
 static func _collar_mesh() -> ArrayMesh:
@@ -475,7 +398,6 @@ func place(at: Vector3, seconds: float, ring_radius: float, terrain = null) -> v
 	_ring.scale = Vector3(radius, 1.0, radius)
 	_ring.position = Vector3.UP * 0.09
 	_ring.mesh = _ground_ring(terrain) if terrain != null else _torus_mesh()
-	_stand_fins(terrain)
 	begin_dig_drain()
 	_refresh()
 
@@ -511,8 +433,6 @@ func advance(delta: float, ball: Vector3, is_sealed := false, low := true) -> bo
 		_refresh()
 	if not in_ring(ball) or (is_sealed and not low):
 		return false
-	if phase == IDLE and progress <= 0.0:
-		_start_charge(ball)
 	phase = CHARGING
 	if is_sealed:
 		return false
@@ -520,7 +440,7 @@ func advance(delta: float, ball: Vector3, is_sealed := false, low := true) -> bo
 	_refresh()
 	if progress >= duration:
 		phase = READY
-		_show_ring(false)
+		_ring.visible = false
 		return true
 	return false
 
@@ -529,7 +449,7 @@ func advance(delta: float, ball: Vector3, is_sealed := false, low := true) -> bo
 # Keep the lantern and the capture volume working until the exit opens.
 func retire_ring() -> void:
 	_ring_retired = true
-	_show_ring(false)
+	_ring.hide()
 
 
 func show_progress(value: float) -> void:
@@ -546,7 +466,7 @@ func open() -> void:
 func _refresh() -> void:
 	if _core_material == null:
 		return
-	_show_ring(phase != READY and not _ring_retired)
+	_ring.visible = phase != READY and not _ring_retired
 	var f := fraction()
 	var tint := tint_color()
 	var tint_changed := tint != _last_tint
@@ -563,5 +483,4 @@ func _refresh() -> void:
 		_last_f = f
 		_core_material.emission_energy_multiplier = FlashGuard.spike(0.5, 0.5 + f * 6.0)
 		_core.scale = Vector3.ONE * (1.0 + f * 0.6)
-		_fins.multimesh.visible_instance_count = ceili(f * FINS)
 		_ring_material.albedo_color.a = 0.35 + f * 0.6
