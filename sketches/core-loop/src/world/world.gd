@@ -1423,7 +1423,7 @@ func _physics_process(delta: float) -> void:
 	if launch.flying():
 		var rail = launch.rail(delta)
 		if rail != null:
-			player.end_smash()
+			player.ride_on()
 			player.set_velocity_now(rail)
 	elif ride != null:
 		_hold_ride(delta)
@@ -2053,7 +2053,7 @@ func carries_ball() -> bool:
 
 
 func _hold_ride(delta: float) -> void:
-	ctx.player.end_smash()
+	ctx.player.ride_on()
 	if ctx.player.intent.jump_pressed:
 		ride.let_go()
 	if ride.jammed(ctx.player.shown_position()):

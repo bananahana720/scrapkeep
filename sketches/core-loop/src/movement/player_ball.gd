@@ -131,6 +131,9 @@ var _frozen := false
 var _storm := false
 var _was_hooked := false
 var _brake_was_held := false
+# The last physics tick in which a ride carried the ball, and whether the slam's key went down on it and is still held.
+var _ridden_at := -2
+var _slam_waits := false
 var _winch_was_held := false
 var _ctrl_claimed := false
 var _torn_left := 0.0
@@ -362,6 +365,7 @@ func reset_to(point: Vector3, velocity := Vector3.ZERO) -> void:
 	_spin_clear()
 	_was_hooked = false
 	_brake_was_held = false
+	_slam_waits = false
 	_winch_was_held = false
 	_ctrl_claimed = false
 	_torn_left = 0.0
@@ -1409,6 +1413,26 @@ func end_smash() -> void:
 	kit.plant_time = 0.0
 
 
+## A ride carries the ball in this tick, asked in every one of them. A slam whose key goes down now waits for the end
+## of the ride, and is made then if the key is still held and the ball is in the air.
+func ride_on() -> void:
+	end_smash()
+	_ridden_at = Engine.get_physics_frames()
+
+
+func _keep_slam(pressed: bool) -> void:
+	var ridden := Engine.get_physics_frames() - _ridden_at <= 1
+	if pressed and ridden:
+		_slam_waits = true
+	if not intent.brake_held or intent.cancel_pressed or _frozen or kit.hooked or kit.mounted or in_set_piece():
+		_slam_waits = false
+	if not _slam_waits or ridden:
+		return
+	_slam_waits = false
+	if kit.on(Augments.SLAM) and not state.grounded:
+		kit.slam_buffer = Tuning.SLAM_BUFFER_S
+
+
 func slam_key_busy() -> bool:
 	return kit.hooked or kit.mounted or _ctrl_claimed or kit.brake_from_ground
 
@@ -1425,6 +1449,7 @@ func _read_ctrl(delta := 0.0) -> void:
 	if _spare_the_brake():
 		brake_edge = false
 		winch_edge = false
+	_keep_slam(brake_edge)
 	_torn_left = maxf(0.0, _torn_left - delta)
 	var on_body: bool = kit.hooked and kit.on_body
 	kit.winching = kit.hooked and not on_body and not kit.mounted and intent.winch_held
