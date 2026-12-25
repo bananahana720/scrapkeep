@@ -136,6 +136,7 @@ func _engage(stage: int) -> void:
 	add_child(relay)
 	relay.bolt.connect(_relay_bolt)
 	relay.called.connect(_post_calls)
+	relay.rammed.connect(_rammed)
 	relay.fracture.connect(func(at): _world.ctx.events.world_fact.emit("crust_crack_landed", at))
 	_world.ctx.events.beacon_unsealed.connect(relay.won.unbind(1))
 	relay.posts = _posts
@@ -158,6 +159,13 @@ func _relay_bolt(from: Vector3, to: Vector3) -> void:
 func _post_calls(at: Vector3, burnt: float) -> void:
 	_arc(at + Vector3.UP * Strike.HEIGHT_M, at + Vector3.UP)
 	_play_at("post_call", at, 4.0, lerpf(0.9, 1.35, burnt), "bay_bell_ring")
+
+
+# The ram that knocks the lightning out of the hand: a dull crack and the charge running out. It costs the ball nothing.
+func _rammed(at: Vector3, _ball: Vector3) -> void:
+	_play_at("hand_rammed", at, 5.0, 0.62, "smash_crack")
+	_play_at("hand_drained", at, 1.0, 0.7, "jolt_layer_fizzle")
+	_world.ctx.player.bounce_free()
 
 
 # The bell that called breaks, and the charge fizzles out on the ball.

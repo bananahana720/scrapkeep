@@ -8,6 +8,8 @@ signal lightning_at(at: Vector3)
 signal attack_cue(attack: String, seconds: float)
 signal attack_landed(attack: String)
 
+const FlashGuard := preload("res://src/core/flash_guard.gd")
+
 const TILT_DEGREES := 10.0
 const PIVOT_HEIGHT := 118.0
 const SWING_OUT := 1.2
@@ -24,6 +26,12 @@ const CLIMB_SECONDS := 2.0
 const LIE_SECONDS := 0.7
 # What a mark on the ground is called on the death card.
 const GROUND_ATTACK := "W10"
+# A rammed hand jerks away from the ball this far, is out there at this share of the time and then sinks back.
+const JERK_M := 1.2
+const JERK_S := 0.45
+const JERK_OUT := 0.15
+# Its light catches twice more before it stays out: from and until, in seconds after the ram.
+const CATCHES := [Vector2(0.08, 0.16), Vector2(0.24, 0.30)]
 # A mark on neither the slow ball's way nor its ball keeps this much ground between them.
 const WAY_ROOM_M := 2.5
 # How far apart the places are that a mark tries when its own is taken, and how many lie round each circle.
@@ -88,6 +96,8 @@ var lie_s := LIE_SECONDS
 # A ram on the ground knocks the lightning out of the hand: back on its post it hops at once, and it lays no mark until
 # the next bolt is home or burnt out.
 var drained := false
+var _drained_at := -INF
+var _jerk := Vector3.ZERO
 var _relay := false
 var _departed := -1
 var _hub := Vector3.ZERO
@@ -113,6 +123,7 @@ func mount_offset(warden, clock: float) -> Vector3:
 			_offset = _island(warden, delta)
 		"spires":
 			_offset = _spires(warden, delta)
+			return _offset + _jerk * _jerked()
 		_:
 			_offset = Vector3.ZERO
 	return _offset
@@ -220,12 +231,27 @@ func lies() -> bool:
 	return _relay and (phase == "down" or phase == "climb" and _phase_t < 0.0)
 
 
-# True for the one ram of a fall that counts.
-func ram() -> bool:
+# True for the one ram of a fall that counts. `way` points from the ball to the hand.
+func ram(way := Vector3.ZERO) -> bool:
 	if drained or not lies():
 		return false
 	drained = true
+	_drained_at = _clock
+	_jerk = _flat(way).normalized() * JERK_M
 	return true
+
+
+# While its lightning is knocked out the hand shows no light. With flashes reduced it goes dark at once.
+func dark() -> bool:
+	var age := _clock - _drained_at
+	return drained and (FlashGuard.on or not CATCHES.any(func(lit: Vector2) -> bool: return age >= lit.x and age < lit.y))
+
+
+func _jerked() -> float:
+	var s := (_clock - _drained_at) / JERK_S
+	if s >= 1.0:
+		return 0.0
+	return s / JERK_OUT if s < JERK_OUT else pow(1.0 - (s - JERK_OUT) / (1.0 - JERK_OUT), 2.0)
 
 
 func recover() -> void:

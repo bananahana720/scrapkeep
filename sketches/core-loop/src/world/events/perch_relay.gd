@@ -326,7 +326,8 @@ func _wanted(ball: Vector3) -> bool:
 func touch_hand(ball: Vector3) -> void:
 	if active and not _crashing and is_instance_valid(_hand) and _carry.seconds_left() > 0.0:
 		_deliver(ball, _hand.global_position)
-	elif active and is_instance_valid(_hand) and _hand.mount_driver.ram():
+	elif active and is_instance_valid(_hand) and _hand.mount_driver.ram(_hand.global_position - ball):
+		_rig.spill(_hand.global_position, _hand.global_position - ball)
 		rammed.emit(_hand.global_position, ball)
 
 

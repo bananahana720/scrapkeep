@@ -411,7 +411,7 @@ func _step_encounter(delta: float) -> void:
 	_step_shrug(delta)
 	_step_slag(delta)
 	_step_choir(delta)
-	_discharge.step(delta, charge_fraction(), staggered() or _lies_open(), open_share())
+	_discharge.step(delta, charge_fraction(), staggered() or _lies_open() and not gone_dark(), open_share())
 	if _discharge.visible:
 		_discharge.global_position = family_point_at()
 
@@ -1302,6 +1302,11 @@ func keys_turn(ball: Vector3) -> Variant:
 # The guard shuts when the piece is gone, but a hand that lies on the ground can still be rammed.
 func _lies_open() -> bool:
 	return mount_driver != null and mount_driver.has_method("lies") and mount_driver.lies()
+
+
+# Whether a ram has knocked its light out.
+func gone_dark() -> bool:
+	return mount_driver != null and mount_driver.has_method("dark") and mount_driver.dark()
 
 
 func open_share() -> float:

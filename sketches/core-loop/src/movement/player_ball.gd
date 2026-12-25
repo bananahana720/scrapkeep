@@ -2256,6 +2256,15 @@ func roll_through(body: PhysicsBody3D, way := Vector3.ZERO) -> void:
 		set_velocity_now(before)
 
 
+# A bounce that costs the ball nothing: it leaves the way it was sent, at the speed it came in with, and already rolls.
+func bounce_free() -> void:
+	var came := pre_contact_velocity().slide(Vector3.UP).length()
+	var flat := state.velocity.slide(Vector3.UP)
+	if flat.length() > 1.0 and flat.length() < came:
+		add_velocity(flat.normalized() * (came - flat.length()))
+	match_roll()
+
+
 func contact_speed_for(enemy: Node3D, kind: String) -> float:
 	if resolving_contact(enemy, kind):
 		return _approach_speed

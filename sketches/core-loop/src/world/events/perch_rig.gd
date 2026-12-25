@@ -38,6 +38,10 @@ const NECK_BRONZE := Color(0.74, 0.68, 0.6)
 const CUP_HAND_M := 10.0
 const CUP_ROOM_M := 7.5
 const CUP_MIDDLE_M := 2.0
+# The lightning that a ram knocks out of the hand: long pale sparks over the ground, away from the ball.
+const SPARKS := 46
+const SPARK_S := 0.9
+const SPARK_M := Vector3(0.14, 0.14, 1.1)
 const CAGE := preload("res://assets/models/world_three/crown_perch_cage.glb")
 const ARROW := preload("res://assets/models/world_three/crown_post_arrow.glb")
 const LEFT := preload("res://assets/models/world_three/crown_spire_left.glb")
@@ -54,6 +58,7 @@ var _lamps: Array[MeshInstance3D] = []
 var _cups: Array[Node3D] = []
 # Seconds since the spire split.
 var _torn := INF
+var _sparks: CPUParticles3D
 var _lit := paint(ION)
 var _dark := paint(Color("334558"))
 
@@ -130,6 +135,7 @@ func hold(hand: Vector3, ball: Vector3) -> void:
 
 # The lightning that jumps from post to post.
 func string_links() -> void:
+	ready_sparks()
 	light_post(0)
 	var mesh := BoxMesh.new()
 	var white := paint(BOLT)
@@ -227,6 +233,46 @@ func step(delta: float) -> void:
 		if _left <= 0.000001:
 			for link in _trail:
 				link.hide()
+
+
+func ready_sparks() -> void:
+	if _sparks != null:
+		return
+	_sparks = CPUParticles3D.new()
+	_sparks.name = "Sparks"
+	var streak := BoxMesh.new()
+	streak.size = SPARK_M
+	streak.material = paint(BOLT)
+	_sparks.mesh = streak
+	_sparks.emitting = false
+	_sparks.one_shot = true
+	_sparks.explosiveness = 0.9
+	_sparks.amount = SPARKS
+	_sparks.lifetime = SPARK_S
+	_sparks.local_coords = false
+	_sparks.particle_flag_align_y = false
+	_sparks.spread = 55.0
+	_sparks.flatness = 0.75
+	_sparks.gravity = Vector3.DOWN * 22.0
+	_sparks.initial_velocity_min = 9.0
+	_sparks.initial_velocity_max = 24.0
+	_sparks.scale_amount_min = 0.5
+	_sparks.scale_amount_curve = Curve.new()
+	_sparks.scale_amount_curve.add_point(Vector2(0.0, 1.0))
+	_sparks.scale_amount_curve.add_point(Vector2(0.6, 0.8))
+	_sparks.scale_amount_curve.add_point(Vector2(1.0, 0.0))
+	_sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_sparks)
+
+
+func spill(at: Vector3, away: Vector3) -> void:
+	ready_sparks()
+	var out := Vector3(away.x, 0.0, away.z)
+	if out.length() < 0.01:
+		out = Vector3.FORWARD
+	_sparks.global_transform = Transform3D(Basis.looking_at(out.normalized(), Vector3.UP), at)
+	_sparks.direction = Vector3(0.0, 0.25, -1.0)
+	_sparks.restart()
 
 
 func light_post(post: int) -> void:

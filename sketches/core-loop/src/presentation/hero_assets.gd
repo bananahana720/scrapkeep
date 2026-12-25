@@ -3477,13 +3477,14 @@ func _update_warden_body(rec: Dictionary) -> void:
 			var driver = warden.mount_driver
 			var drop: float = float(driver.get("lens_drop")) if driver != null and "lens_drop" in driver else 0.0
 			body.position.y = -warden.HALF_HEIGHT + drop
-	var core_e: float = float(look_node.core_material().emission_energy_multiplier)
+	var lit: float = 0.0 if warden.has_method("gone_dark") and warden.gone_dark() else 1.0
+	var core_e: float = float(look_node.core_material().emission_energy_multiplier) * lit
 	if absf(core_e - float(rec.get("last_core_e", -1.0))) > 0.002:
 		rec["last_core_e"] = core_e
 		var base_light := rec.materials.get("ancient_light_base") as StandardMaterial3D
 		if base_light != null:
 			base_light.emission_energy_multiplier = FlashGuard.emit(core_e)
-	var seam: float = float(kit_node.seam_material().emission_energy_multiplier)
+	var seam: float = float(kit_node.seam_material().emission_energy_multiplier) * lit
 	if absf(seam - float(rec.get("last_body_seam", -1.0))) > 0.002:
 		rec["last_body_seam"] = seam
 		for key in rec.materials:
