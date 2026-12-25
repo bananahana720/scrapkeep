@@ -58,6 +58,8 @@ func _all() -> void:
 func _killed(kind: String, hz: int) -> void:
 	for speed: float in [14.0, 26.0]:
 		var spot := _spot("open")
+		# The ball goes back first, or the next machine is set down on it.
+		_game.player.reset_to(spot)
 		var enemy := _place(kind, spot)
 		enemy.set_physics_process(false)
 		enemy.hp = 5.0
@@ -84,6 +86,8 @@ func _lives(kind: String, hz: int) -> void:
 	_game.player.heft_of = func() -> float: return 1.0
 	for speed: float in [14.0, 26.0, 34.0]:
 		var spot := _spot("open")
+		# The ball goes back first, or the next machine is set down on it.
+		_game.player.reset_to(spot)
 		var enemy := _place(kind, spot)
 		enemy.set_physics_process(false)
 		enemy.max_hp = 100000.0
