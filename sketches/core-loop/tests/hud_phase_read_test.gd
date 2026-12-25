@@ -414,6 +414,12 @@ func _sight_checks(at: Vector3) -> void:
 	_game.add_child(wall)
 	wall.look_at_from_position(at + inward * 10.0, at)
 	await _frames(2)
+	# A post in passing does not count, so the wall has to stand a while.
+	var stood := 0.0
+	while stood < EdgeMarkers.DIM_AFTER_S + 0.1:
+		cam.look_at_from_position(at + inward * 20.0, at)
+		await process_frame
+		stood += root.get_process_delta_time()
 	cam.look_at_from_position(at + inward * 20.0, at)
 	_t.check("P7 a wall between the camera and the thing hides it", not markers.in_sight(cam, at))
 	var on: Array = markers.markers(size).filter(func(m): return m.has("box") and m["box"].has_point(want))
