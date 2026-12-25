@@ -1017,7 +1017,10 @@ func _hotwire_to_open_gates() -> void:
 	if gates.is_open() and not _hotwire_id in gates.offers.map(func(offer): return offer["part_id"]):
 		var ids: Array = gates.offers.map(func(offer): return offer["part_id"])
 		ids.append(_hotwire_id)
-		ctx.events.reward_offered.emit(gates.open(ids, ctx.player.ball_position(), _heading(), ctx.run.parts))
+		var offers: Array = gates.open(ids, ctx.player.ball_position(), _heading(), ctx.run.parts)
+		gates.visible = gates.is_open()
+		if gates.visible:
+			ctx.events.reward_offered.emit(offers)
 
 
 func _hotwire_save() -> void:
@@ -1811,8 +1814,8 @@ func _on_flow_changed(state: String) -> void:
 	if active != "":
 		picks.append(active)
 	var offers: Array = gates.open(picks, ctx.player.ball_position(), _heading(), ctx.run.parts)
-	# Shown at once unless the exit ride still hides them; each gate takes only once it has been seen.
-	gates.visible = ctx.flow.presenting_gates()
+	# Shown at once unless the exit ride still hides them or they wait for a place; each gate takes only once it has been seen.
+	gates.visible = ctx.flow.presenting_gates() and gates.is_open()
 	if gates.visible:
 		_hang_dear_piece(offers, stage)
 		ctx.events.reward_offered.emit(offers)
@@ -1827,7 +1830,7 @@ func _open_same_gates(stage: int) -> bool:
 	if not before is Array or before.is_empty() or not before.all(func(id): return id is String and _is_offer(id)):
 		return false
 	var offers: Array = gates.open(before.duplicate(), ctx.player.ball_position(), _heading(), ctx.run.parts)
-	gates.visible = ctx.flow.presenting_gates()
+	gates.visible = ctx.flow.presenting_gates() and gates.is_open()
 	if gates.visible:
 		_hang_dear_piece(offers, stage)
 		ctx.events.reward_offered.emit(offers)
@@ -2142,7 +2145,7 @@ func _physics_process(delta: float) -> void:
 			_hang_dear_piece(gates.offers, ctx.flow.stage())
 			ctx.events.reward_offered.emit(gates.offers)
 		gates.beside = racks.dear_on_sale() if gates.visible else {}
-		gates.step(ball)
+		gates.step(ball, _heading())
 	_step_elements(ball, delta)
 	_step_synergies(ball, delta)
 	field.step(delta)

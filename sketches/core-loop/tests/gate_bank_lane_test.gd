@@ -4,8 +4,9 @@ extends SceneTree
 # A gate is taken by rolling in through it, so a gate stands only where a ball's width is clear straight in. In the
 # first world's boss bowl the floor, its bank and the pieces raised on it are one body. The bank a gate stands on is no
 # wall: on a stretch where nothing stands, the gates' probe finds the lane up to the gate free and a ball rolled up it
-# passes the gate line. A raised piece standing on the bank's slope in that lane is a wall: the probe finds it, and the
-# ball rolled up the lane does not reach the gate line.
+# passes the gate line. A raised piece standing in that lane is a wall, at its start (where the probe itself would stand
+# in it), in its middle or on the bank's slope before the gate: the probe finds each, and the ball rolled up the lane
+# does not reach the gate line.
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
@@ -24,8 +25,10 @@ const RAY_ACROSS := [-0.8, 0.0, 0.8]
 const RAY_STEP_M := 1.0
 const ROLL_MS := 10.0
 const ROLL_S := 3.0
-# The raised piece: its middle this far before the gate, as wide as the lane, its top a metre over the bank.
-const PIECE_BEFORE_M := 2.5
+# The ball starts its roll this far before the gate, short of a piece at the lane's start.
+const RUN_UP_M := 18.0
+# The raised piece: its middle this far before the gate, as wide as the lane, its top a metre over the ground.
+const PIECES := {"at the lane's start": RewardGates.RUN_IN, "in the lane's middle": RewardGates.RUN_IN * 0.5, "on the bank's slope": 2.5}
 const PIECE_SIZE := Vector3(6.0, 1.6, 2.0)
 const PIECE_TOP_M := 1.0
 const SLOPE_STEP := 0.5
@@ -113,14 +116,17 @@ func _bank(boss) -> void:
 		"gate at %.1v on a %.0f degree slope" % [gate, _slope_deg(ground, gate)])
 	var through := await _roll(ground, gate, out)
 	_t.check("a ball rolled up that lane passes the gate line", through >= 0.0, "it got to %+.1f m of the line" % through)
-	var piece := _piece(ground, gate - out * PIECE_BEFORE_M, out)
-	boss.arena.add_child(piece)
-	await _frames(2)
-	_t.check("a raised piece on the bank's slope is a wall: the probe finds it", not gates.lane_clear(gate, out),
-		"piece at %.1v on a %.0f degree slope, %.1f m over the bank" % [piece.global_position, _slope_deg(ground, piece.global_position), PIECE_TOP_M])
-	through = await _roll(ground, gate, out)
-	_t.check("the ball rolled up the lane does not reach the gate line", through < 0.0, "it got to %+.1f m of the line" % through)
-	piece.free()
+	for where: String in PIECES:
+		var piece := _piece(ground, gate - out * PIECES[where], out)
+		boss.arena.add_child(piece)
+		await _frames(2)
+		_t.check("a raised piece %s is a wall: the probe finds it" % where, not gates.lane_clear(gate, out),
+			"piece at %.1v on a %.0f degree slope, %.1f m over the ground" % [piece.global_position, _slope_deg(ground, piece.global_position), PIECE_TOP_M])
+		through = await _roll(ground, gate, out)
+		_t.check("a raised piece %s: the ball rolled up the lane does not reach the gate line" % where, through < 0.0, "it got to %+.1f m of the line" % through)
+		piece.free()
+		await _frames(2)
+	_t.check("with the pieces gone the probe finds the lane free again", gates.lane_clear(gate, out))
 	gates.close()
 	gates.queue_free()
 
@@ -129,7 +135,7 @@ func _bank(boss) -> void:
 # spans RAY_STEP_M of the lane, so that it follows the bank's curve.
 func _open_lane(space: PhysicsDirectSpaceState3D, ground, gate: Vector3, way: Vector3) -> bool:
 	var across := way.cross(Vector3.UP).normalized()
-	var along := -RewardGates.RUN_IN
+	var along := -RUN_UP_M
 	while along < RewardGates.RUN_OUT:
 		var next := minf(along + RAY_STEP_M, RewardGates.RUN_OUT)
 		for up in RAY_UP:
@@ -145,9 +151,9 @@ func _open_lane(space: PhysicsDirectSpaceState3D, ground, gate: Vector3, way: Ve
 	return true
 
 
-# How far along the gate's way past its line the ball got, rolled up the lane from RUN_IN before it.
+# How far along the gate's way past its line the ball got, rolled up the lane from RUN_UP_M before it.
 func _roll(ground, gate: Vector3, way: Vector3) -> float:
-	var start: Vector3 = ground.drop_point(gate.x - way.x * RewardGates.RUN_IN, gate.z - way.z * RewardGates.RUN_IN, Tuning.RADIUS)
+	var start: Vector3 = ground.drop_point(gate.x - way.x * RUN_UP_M, gate.z - way.z * RUN_UP_M, Tuning.RADIUS)
 	Harness.put_ball(_game, start, way * ROLL_MS)
 	var best := -INF
 	for i in roundi(ROLL_S * Engine.physics_ticks_per_second):
