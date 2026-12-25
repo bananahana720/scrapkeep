@@ -53,6 +53,7 @@ const ROWS := {
 	"grapple_fired": {"group": "movement", "color": ClassDef.SABLE_COLOR, "shape": "diamond", "sound": "grapple_clink", "hud": "", "objective": "", "priority": 1},
 	"grapple_released": {"group": "movement", "color": Palette.SAND, "shape": "none", "sound": "grapple_release", "hud": "", "objective": "", "priority": 1},
 	"hook_thrown_empty": {"group": "movement", "color": Palette.SAND, "shape": "none", "sound": "hook_throw", "hud": "", "objective": "", "priority": 1},
+	"hook_went_slack": {"group": "movement", "color": Palette.SAND, "shape": "none", "sound": "hook_slack", "hud": "", "objective": "", "priority": 1},
 	"mounted": {"group": "movement", "color": Palette.AMBER, "shape": "square", "sound": "pylon_plant", "hud": "", "objective": "", "priority": 1},
 	"dismounted": {"group": "movement", "color": Palette.AMBER, "shape": "arrow", "sound": "pylon_eject", "hud": "", "objective": "", "priority": 1},
 	"enemy_spawned": {"group": "combat", "color": Palette.RUST, "shape": "chevron", "sound": "enemy_arrive", "hud": "", "objective": "", "priority": 1},
@@ -84,6 +85,8 @@ const ROWS := {
 	"enemy_pinned": {"group": "combat", "color": Palette.COPPER, "shape": "burst", "sound": "hit_thwack", "sound_next": "pin_double_thwack", "hud": "", "objective": "", "priority": 1},
 	"enemy_walled": {"group": "combat", "color": Palette.SANDSTONE, "shape": "burst", "sound": "land_thud", "hud": "", "objective": "", "priority": 1},
 	"pack_offshift": {"group": "combat", "color": Palette.SANDSTONE, "shape": "ring", "sound": "offshift_sit", "sound_next": "", "hud": "", "objective": "", "priority": 1},
+	"pack_idle": {"group": "combat", "color": Palette.SANDSTONE, "shape": "ring", "sound": "scrap_tick", "sound_next": "", "hud": "", "objective": "", "priority": 0},
+	"pack_work": {"group": "combat", "color": Palette.SANDSTONE, "shape": "ring", "sound": "ui_tick", "sound_next": "", "hud": "", "objective": "", "priority": 0},
 	"rail_fell": {"group": "event", "color": Palette.SANDSTONE, "shape": "bar", "sound": "destructible_steel", "hud": "", "objective": "", "priority": 1},
 	"caisson_knock": {"group": "combat", "color": Palette.HAZARD, "shape": "ring", "sound": "fleet_anvil", "hud": "", "objective": "", "priority": 1},
 	"caisson_roof": {"group": "combat", "color": Palette.HAZARD, "shape": "ring", "sound": "cave_in_rumble", "hud": "", "objective": "", "priority": 1},
@@ -373,6 +376,7 @@ const WEIGHT_EXEMPT := {
 	"grapple_fired": "Ball motion preserves momentum; its existing camera and cue profile owns it.",
 	"grapple_released": "Ball motion preserves momentum; its existing camera and cue profile owns it.",
 	"hook_thrown_empty": "The hook flies out and has caught nothing; nothing lands.",
+	"hook_went_slack": "The hook came off with its work not done; nothing lands.",
 	"harpoon_bit": "Latch feedback owns its dedicated stop and glyph; damage is weighted through enemy_struck.",
 	"harpoon_smashed": "Harpoon contact owns its latch glyph; damage is weighted through enemy_struck.",
 	"heft_class_changed": "Reward and economy ladders own the cue; rewards never stop time.",
@@ -857,6 +861,11 @@ static func line_color(state: String) -> Color:
 	return role_color(String(line_row(state).get("color", "")))
 
 
+# A hook that came off with its work not done says so in place of the sound of this end of its line, by the reason that
+# hook_went_slack gives. A reason without a row leaves that sound as it is.
+const SLACK_ENDS := {"slipped": "broke", "early": "let_go"}
+
+
 static func line_sound(state: String) -> String:
 	return String(line_row(state).get("sound", NONE))
 
@@ -1082,6 +1091,8 @@ const WORLD_ROWS := {
 	"hoist_ride": {"group": "event", "color": Palette.SANDSTONE, "shape": "chevron", "sound": "boost_whoosh", "sound_next": "hoist_winch_g5", "hud": "", "objective": "", "priority": 1},
 	"hoist_struck": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "hoist_struck", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"hoist_level": {"group": "event", "color": Palette.SANDSTONE, "shape": "ring", "sound": "arena_lock_slam", "sound_next": "", "hud": "", "objective": "", "priority": 2},
+	"hoist_weak": {"group": "event", "color": Palette.SANDSTONE, "shape": "arrow", "sound": "drop_thud", "sound_next": "", "hud": "", "objective": "", "priority": 2},
+	"hoist_tap": {"group": "event", "color": Palette.SANDSTONE, "shape": "bar", "sound": "clank", "sound_next": "", "hud": "", "objective": "", "priority": 1},
 	"hoist_miss": {"group": "event", "color": Palette.SANDSTONE, "shape": "bar", "sound": "hoist_miss", "sound_next": "", "hud": "", "objective": "", "priority": 1},
 	"hoist_nudge": {"group": "event", "color": Palette.SANDSTONE, "shape": "chevron", "sound": "hoist_nudge", "sound_next": "", "hud": "", "objective": "", "priority": 1},
 	"hoist_creak": {"group": "event", "color": Palette.SANDSTONE, "shape": "wave", "sound": "guard_creak", "sound_next": "", "hud": "", "objective": "", "priority": 2},
@@ -1095,7 +1106,7 @@ const WORLD_ROWS := {
 	"landmark_hum": {"group": "event", "color": ANCIENT_LIGHT, "shape": "wave", "sound": "beacon_hum", "sound_next": "landmark_sub_pulse", "hud": "", "objective": "", "priority": 0},
 	"thermal_ride": {"group": "event", "color": Palette.SAND, "shape": "wave", "sound": "boost_whoosh", "sound_next": "thermal_updraft_swell", "hud": "", "objective": "", "priority": 1},
 	"net_catch": {"group": "event", "color": Palette.SAND, "shape": "wave", "sound": "dash_whoosh", "sound_next": "ride_ledge_scuff", "hud": "", "objective": "", "priority": 1},
-	"net_throw": {"group": "event", "color": Palette.SAND, "shape": "arrow", "sound": "boost_whoosh", "sound_next": "thermal_updraft_swell", "hud": "", "objective": "", "priority": 1},
+	"net_throw": {"group": "event", "color": Palette.SAND, "shape": "arrow", "sound": "boost_whoosh", "sound_next": "net_throw_snap", "hud": "", "objective": "", "priority": 1},
 	"warp_snapped": {"group": "event", "color": Palette.SAND, "shape": "burst", "sound": "line_twang", "sound_next": "zipline_snap", "hud": "", "objective": "", "priority": 1},
 	"dye_spilled": {"group": "event", "color": Palette.SAND, "shape": "wave", "sound": "shatter", "sound_next": "sluice_gush_roar", "hud": "", "objective": "", "priority": 1},
 	"works_stopped": {"group": "event", "color": Palette.BRASS, "shape": "square", "sound": "slam_boom", "sound_next": "warden_gate_release", "hud": "", "objective": "", "priority": 1},

@@ -4,17 +4,22 @@ extends SceneTree
 
 # PLANT --plant-old-rim -> [the rim sends the ball back, 30 m/s]
 # PLANT --plant-low-rail -> [nothing on the wall comes between ball and lens]
+# PLANT --plant-no-window -> [nothing on the wall comes between ball and lens]
 # PLANT --plant-sticky-rim -> [the rim keeps the speed, 30 m/s]
 
 # The rim of the Waking gives a ball back, one floor in each file: this one, _floor2 and _floor3. It is rolled straight out every 30 degrees
 # at 10, 20 and 30 m/s with nobody at the controls, on the real floor. Printed: how much of its speed
 # it has left when it comes back in over the foot of the rim.
-# The ball and the lens stay well before the machinery in the wall the whole time.
+# The ball and the lens stay well before the machinery in the wall the whole time. A carriage may cross the line of sight
+# only while its window is open round the ball.
 # Evidence limit: straight rolls without a jump, and the look stands still. It says nothing about the picture.
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const Waking := preload("res://src/boss/waking.gd")
+const ClearView := preload("res://src/movement/clear_view_props.gd")
+const ModelKit := preload("res://src/combat/enemy_model_kit.gd")
+const BallTuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The nearest strut, lamp or hoist in the wall begins out here.
@@ -35,6 +40,8 @@ var carriages: Array = []
 # The longest time a carriage stood before the ball, in ticks, and all of those ticks.
 var covered := 0
 var covered_all := 0
+# The ticks in which a carriage stood before the ball and its window was open round the ball.
+var opened_all := 0
 
 
 func _initialize() -> void:
@@ -55,6 +62,8 @@ func _run() -> void:
 	if T.plant_active("--plant-low-rail"):
 		for body: Node3D in carriages:
 			body.position.y -= 8.2
+	if T.plant_active("--plant-no-window"):
+		ModelKit.hold_silhouette(true)
 	var rows := {}
 	for speed: float in SPEEDS:
 		rows[speed] = []
@@ -78,7 +87,8 @@ func _run() -> void:
 		t.check("the rim keeps the speed, %d m/s" % speed, rows[speed].min() >= KEEPS[speed], "least %.2f, wanted %.2f" % [rows[speed].min(), KEEPS[speed]])
 	t.check("neither ball nor lens gets behind the machinery", maxf(ball_out, lens_out) < MACHINERY, "ball %.1f m, lens %.1f m from the middle" % [ball_out, lens_out])
 	t.check("nothing on the wall comes between ball and lens", carriages.size() == 6 and covered < COVERED_FOR * Engine.physics_ticks_per_second,
-		"%d carriages, %d ticks at a stretch, %d in all" % [carriages.size(), covered, covered_all])
+		"%d carriages, %d ticks at a stretch, %d in all, and %d with an open window" % [carriages.size(), covered, covered_all, opened_all])
+	ModelKit.hold_silhouette(false)
 	game.free()
 	quit(t.verdict())
 
@@ -105,6 +115,7 @@ func _roll(angle: float, speed: float) -> float:
 	var went := false
 	var stretch := 0
 	var trace := PackedStringArray()
+	var windows := PackedInt32Array()
 	for i in 5 * Engine.physics_ticks_per_second:
 		await physics_frame
 		var flat: Vector3 = (ball.shown_position() - boss.arena_center()) * Vector3(1, 0, 1)
@@ -112,8 +123,12 @@ func _roll(angle: float, speed: float) -> float:
 		var eye: Vector3 = game.ctx.camera.cam.global_position
 		# The lens needs a moment to follow a ball that was put somewhere else.
 		var before := false
+		var opened := false
 		for body: MeshInstance3D in carriages if i > Engine.physics_ticks_per_second / 5 else []:
 			if (body.global_transform * body.get_aabb()).grow(1.0).intersects_segment(eye, ball.shown_position()) == null:
+				continue
+			if _opens(body, eye):
+				opened = true
 				continue
 			before = true
 			if covered_all < 4:
@@ -121,14 +136,20 @@ func _roll(angle: float, speed: float) -> float:
 					ball.shown_position() - boss.arena_center(), eye - boss.arena_center(), body.global_position - boss.arena_center()])
 		stretch = stretch + 1 if before else 0
 		covered_all += int(before)
+		if opened:
+			opened_all += 1
+			windows.append(i)
 		covered = maxi(covered, stretch)
 		lens_out = maxf(lens_out, ((game.ctx.camera.cam.global_position - boss.arena_center()) * Vector3(1, 0, 1)).length())
+		if windows.size() > 0 and windows[-1] == i - 1:
+			_print_windows(speed, angle, windows)
 		if ball.shown_position().y < boss.arena_center().y + deck - 2.0 or flat.length() > Waking.PAD_RADIUS + 1.0:
 			return 0.0
 		went = went or flat.length() > Waking.BANK_IN + 0.5
 		if went and i % 3 == 0:
 			trace.append("%.1f/%.1f/%.1f" % [flat.length(), ball.shown_position().y - boss.arena_center().y - deck, ball.planar_velocity().length()])
 		if went and flat.length() < Waking.BANK_IN - 0.5 and ball.state.velocity.dot(flat) < 0.0:
+			_print_windows(speed, angle, windows)
 			if T.plant_active("--plant-sticky-rim"):
 				return 0.2
 			var share: float = ball.planar_velocity().length() / speed
@@ -136,6 +157,29 @@ func _roll(angle: float, speed: float) -> float:
 				print("slow: floor %d, %.0f m/s, way %.0f deg, metres out / up / speed: %s" % [boss.phase, speed, rad_to_deg(angle), " ".join(trace)])
 			return share
 	return 0.0
+
+
+func _print_windows(speed: float, angle: float, ticks: PackedInt32Array) -> void:
+	if ticks.size() > 0:
+		print("window: floor %d, %.0f m/s, way %.0f deg, ticks %d to %d" % [boss.phase, speed, rad_to_deg(angle), ticks[0], ticks[-1]])
+	ticks.clear()
+
+
+# Whether a carriage in the line of sight is open round the ball right now: all its paint cuts the window, the window is
+# there and lies at the ball, and the carriage stands in the part of the line that it opens. The window tapers out from
+# 0.88 of the way to the ball, and keeps what lies under a ball that is higher than the lens.
+func _opens(body: MeshInstance3D, eye: Vector3) -> bool:
+	for i in body.mesh.get_surface_count():
+		var paint := body.get_active_material(i) as ShaderMaterial
+		if paint == null or paint.shader != ClearView.PAINT:
+			return false
+	var window := ModelKit.ball_silhouette()
+	var at: Vector3 = ball.shown_position()
+	if window.w < BallTuning.RADIUS or Vector3(window.x, window.y, window.z).distance_to(at) > 0.5 * window.w:
+		return false
+	var box := (body.global_transform * body.get_aabb()).grow(1.0)
+	var leaves = box.intersects_segment(at, eye)
+	return leaves != null and eye.distance_to(leaves) < 0.88 * eye.distance_to(at) and eye.y > at.y
 
 
 # A rim that ends where it is upright, as it used to.

@@ -1,7 +1,7 @@
 extends SceneTree
 
 # Moments of the Waking, drawn without a hand on the controls: ramp, field, machine, arrival,
-# ending, marks, open, win, rim, foot and leave. scripts/waking-moments.mjs starts it. Every picture is named on one line, with the
+# ending, marks, open, win, rim, foot, carriage and leave. scripts/waking-moments.mjs starts it. Every picture is named on one line, with the
 # numbers that belong to it.
 # Evidence limit: ball and view are placed, and the player cannot be hurt. It shows what a moment
 # looks like, not how often a player meets it.
@@ -28,7 +28,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var play := {"ramp": _ramp, "field": _field, "machine": _machine, "arrival": _arrival, "ending": _ending, "marks": _marks, "open": _open, "cracked": _cracked, "rings": _rings, "cost": _cost, "rim": _rim, "bank": _bank, "win": _win, "leave": _leave, "foot": _foot}
+	var play := {"ramp": _ramp, "field": _field, "machine": _machine, "arrival": _arrival, "ending": _ending, "marks": _marks, "open": _open, "cracked": _cracked, "rings": _rings, "cost": _cost, "rim": _rim, "bank": _bank, "win": _win, "leave": _leave, "foot": _foot, "carriage": _carriage}
 	if DisplayServer.get_name() == "headless" or out.is_empty() or not play.has(moment):
 		printerr("waking_moments: needs a drawn run, --out= and --moment=")
 		quit(2)
@@ -323,13 +323,47 @@ func _foot() -> void:
 		var at: Vector3 = f.ramp_line.rotated(Vector3.UP, view[1]) * view[2]
 		var to: Vector3 = f.ramp_line.rotated(Vector3.UP, 0.8) * Floors.ENTRY - at
 		hands.hold = {}
-		game.player.reset_to(_on_deck(at), Vector3.ZERO)
+		# On the ground of the pit: the deck above it is gone by now.
+		game.player.reset_to(boss.arena_center() + at + Vector3.UP * 1.02, Vector3.ZERO)
 		game.ctx.camera.snap(to.normalized())
 		await _ticks(30)
 		await _shoot("foot-%s" % view[0])
 		walls.mesh = turned
 		await _shoot("foot-%s-other-way" % view[0])
 		walls.mesh = plain
+
+
+# The rides of the rim's test on the first floor: every tick in which a carriage in the wall stands between the ball and the
+# lens is measured, and the worst of each ride is kept. A ride is watched on past the point where the test ends it.
+func _carriage() -> void:
+	_again(1)
+	await _ticks(200)
+	var f := boss.floors
+	var bodies := root.find_children("CarriageBody", "MeshInstance3D", true, false)
+	for ride in 36:
+		var speed: float = [10.0, 20.0, 30.0][ride / 12]
+		var angle := (ride % 12) * TAU / 12.0
+		var out_way := Vector3(sin(angle), 0.0, cos(angle))
+		f.next_attack = f.age + 1000.0
+		f.age = minf(f.age, 1.0)
+		game.player.reset_to(_on_deck(out_way * 25.0), out_way * speed)
+		var least := INF
+		var worst: Image
+		var ticks := PackedInt32Array()
+		for i in 270:
+			await physics_frame
+			var at: Vector3 = game.player.shown_position()
+			var eye: Vector3 = game.ctx.camera.cam.global_position
+			if i <= 18 or not bodies.any(func(b): return (b.global_transform * b.get_aabb()).grow(1.0).intersects_segment(eye, at) != null):
+				continue
+			var shot := _picture()
+			var share := _ball_share(shot)
+			ticks.append(i)
+			if share < least:
+				least = share
+				worst = shot
+		if worst != null:
+			_keep(worst, "carriage-%d-%d" % [speed, roundi(rad_to_deg(angle))], "least %.0f %% of the ball seen, ticks %s" % [least * 100.0, ticks])
 
 
 # The painted rings from the ball's own camera: whole and cracked, still and while it rolls past.

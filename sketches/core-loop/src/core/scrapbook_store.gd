@@ -115,10 +115,13 @@ func _entries() -> Array:
 		if not file.ends_with(".json"):
 			continue
 		var doc = SafeStore.parse(FileAccess.get_file_as_string(dir.path_join(file)), TYPE_DICTIONARY)
-		if doc == null:
+		if typeof(doc) == TYPE_NIL:
 			continue
 		out.append({"id": file.get_basename(), "doc": doc, "ended": float(doc.get("ended_unix", 0.0)) if (doc.get("ended_unix") is float or doc.get("ended_unix") is int) else 0.0})
-	out.sort_custom(func(a, b): return a["ended"] > b["ended"] or (a["ended"] == b["ended"] and a["id"] > b["id"]))
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var ended_a := float(a["ended"])
+		var ended_b := float(b["ended"])
+		return ended_a > ended_b or (ended_a == ended_b and String(a["id"]) > String(b["id"])))
 	return out
 
 

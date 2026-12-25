@@ -6,6 +6,7 @@ const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 const MineWater := preload("res://src/presentation/mine_water.gd")
+const CavePool := preload("res://src/combat/caisson_pool.gd")
 const DustRows := preload("res://src/core/dust_rows.gd")
 const LakeRows := preload("res://src/core/lake_rows.gd")
 
@@ -250,8 +251,8 @@ func sample_floor(at: Vector3, state: BallState) -> void:
 		var land = _terrain.park_ground(_terrain.stage)
 		if land != null and land.has_method("finish_at"):
 			surface = land.finish_at(point, surface)
-	# A pool of pit water is a film the ground's shader paints. The ball throws dark drops and leaves rings, no tread.
-	if state.on_floor() and MineWater.touch(at, state.planar_speed()):
+	# A pool of pit or cave water is only a film on the ground. The ball throws dark drops and leaves rings, no tread.
+	if state.on_floor() and (MineWater.touch(at, state.planar_speed()) or CavePool.touch(at, state.planar_speed())):
 		_drips_until = _elapsed + DRIP_S
 	if _elapsed < _drips_until:
 		in_pool = true

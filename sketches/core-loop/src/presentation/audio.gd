@@ -271,6 +271,8 @@ var _warnings := WarningQueue.new()
 var _releasing: Array[Dictionary] = []
 const RELEASE_S := 0.06
 const RELEASE_DB_S := 700.0
+# An attack that is called off fades. One that strikes ends its warning at once, and that cut says so.
+const CALLED_OFF_S := 0.1
 var _spatial_seq := 0
 var allow_spatial_without_live_output := false
 var _weather_bed_player: AudioStreamPlayer
@@ -551,7 +553,7 @@ static func _sound_ids() -> Array:
 	for kind in EventKinds.THREAT_ROWS:
 		ids.append(EventKinds.THREAT_ROWS[kind]["sound"])
 	for extra in ["womp", "build_riser", "vault_rise", "vault_drop", "synergy_hit"]:
-		if not extra in ids:
+		if not ids.has(extra):
 			ids.append(extra)
 	for id in SfxBank.TRIM_DB:
 		if not id in ids:
@@ -3320,6 +3322,8 @@ const DANGER_FAR_DB := 4.0
 const SPATIAL_POOL_SIZE := 16
 const SPATIAL_UNIT_M := 18.0
 const SPATIAL_MAX_M := 140.0
+# What a 3D player takes off its highs as it gets quieter, the engine's own default.
+const SPATIAL_DULL_DB := -24.0
 const WEATHER_EVENT_POOL_SIZE := 4
 
 
@@ -3357,6 +3361,11 @@ static func danger_distance_db(raw_distance_db: float, is_danger: bool) -> float
 	if is_danger:
 		return maxf(-DANGER_FAR_DB, raw_distance_db)
 	return raw_distance_db
+
+
+# What a warning loses by its distance from the ball.
+func _warning_distance_db(sound: String, at: Vector3) -> float:
+	return 0.0 if MixRows.keeps_level(sound) else danger_distance_db(distance_db(at), true)
 
 
 func spatial_pool_size() -> int:
@@ -3434,14 +3443,18 @@ func _play_spatial(kind: String, at: Vector3, sound: String, db: float, pitch: f
 	if sound in KEYED_SOUNDS or sound in KEST_SOUNDS:
 		use_pitch *= Harmony.ratio(live_key())
 	var dist_adj := 0.0
+	# Without rolloff a player still fades in a line from the camera to its `max_distance`, and dulls with its level. So a
+	# warning loses up to DANGER_FAR_DB by its distance from the ball, and that fade on top. One that keeps its level
+	# loses neither. All of them keep their side.
+	var keeps := MixRows.keeps_level(sound)
+	chosen.max_distance = 0.0 if keeps else SPATIAL_MAX_M
+	chosen.attenuation_filter_db = 0.0 if keeps else SPATIAL_DULL_DB
 	if is_danger:
-		# Disable 3D rolloff so warnings keep full stereo panning with <= 4 dB loss at range.
 		chosen.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
-		dist_adj = danger_distance_db(distance_db(at), true)
+		dist_adj = _warning_distance_db(sound, at)
 	else:
 		chosen.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 		chosen.unit_size = SPATIAL_UNIT_M
-		chosen.max_distance = SPATIAL_MAX_M
 	var base_volume: float = SfxBank.trim_db(tier["id"]) + PRIORITY_DB[clampi(priority, 0, PRIORITY_DB.size() - 1)] + db + crowd_adj + dist_adj + story_duck_db(kind)
 	var room := _room_offset(sound, false)
 	_spatial_seq += 1
@@ -3489,7 +3502,7 @@ func play_at(kind: String, at: Vector3, db := 0.0, pitch := 1.0, bus := "SFX", s
 	var extra_db := distance_db(at)
 	var eff_sound: String = sound_override if sound_override != "" else Rows.sound(kind, cue_context())
 	if eff_sound in DANGER_SOUNDS or _is_telegraph(kind, eff_sound):
-		extra_db = danger_distance_db(extra_db, true)
+		extra_db = _warning_distance_db(eff_sound, at)
 	return play(kind, db + extra_db, pitch, bus, sound_override, priority_override, shot)
 
 
@@ -3899,17 +3912,18 @@ func attack_warning(sound: String, attacker: Vector3, seconds: float, tele: Node
 	return one
 
 
-# Takes the attack that attack_warning() returned out of its voice. The voice stops with the last attack it speaks for.
-func end_attack_warning(one: Dictionary) -> void:
+# Takes an attack out of its voice. The voice stops with the last attack it speaks for: at the blow, or in a short fade
+# when the attack was `called_off`.
+func end_attack_warning(one: Dictionary, called_off := false) -> void:
 	var voice := _warnings.leave(one)
 	if not voice.is_empty():
 		_warnings.close(voice)
 	# An attack that ran out its time has left the queue already, its sound may still be playing.
-	var handle: Dictionary = one.get("handle", {})
+	var handle: Dictionary = one.get("handle", {}) if voice.is_empty() else voice["handle"]
 	if handle.is_empty() or _warnings.voices().any(func(other: Dictionary) -> bool: return other["handle"] == handle):
 		return
 	if _spatial_voice(handle) != null:
-		_stop_held_voice(handle)
+		_stop_held_voice(handle, CALLED_OFF_S if called_off else RELEASE_S)
 
 
 # A threat's own priority counts in full, where the table of kinds would lower it.
@@ -3985,10 +3999,12 @@ func _step_releases(delta: float) -> void:
 			speaker.stop()
 			_releasing.remove_at(i)
 		else:
-			speaker.volume_db -= RELEASE_DB_S * delta
+			speaker.volume_db -= float(one["db_s"]) * delta
 
 
 func _order_warnings() -> void:
+	for one in _warnings.called_off(clock):
+		end_attack_warning(one, true)
 	var ball = ctx.player if ctx != null else null
 	var here: bool = ball != null and is_instance_valid(ball) and ball.has_method("shown_position")
 	var broken := _warnings.order(clock, ball.shown_position() if here else Vector3.ZERO, ball.planar_velocity() if here else Vector3.ZERO,
@@ -4006,7 +4022,7 @@ func _bring_nearer(voice: Dictionary, at: Vector3) -> void:
 	var here: Vector3 = ball.shown_position()
 	if at.distance_to(here) >= (voice["from"] as Vector3).distance_to(here):
 		return
-	_shift_voice(voice["handle"], danger_distance_db(distance_db(at), true) - danger_distance_db(distance_db(voice["from"]), true))
+	_shift_voice(voice["handle"], _warning_distance_db(voice["sound"], at) - _warning_distance_db(voice["sound"], voice["from"]))
 	voice["from"] = at
 	speaker.global_position = at
 
@@ -4085,7 +4101,7 @@ func _end_hum(node_id: int) -> void:
 
 
 # A voice is held as its pool slot's handle, or as a stream id on the flat player.
-func _stop_held_voice(entry: Variant) -> void:
+func _stop_held_voice(entry: Variant, fade_s := RELEASE_S) -> void:
 	if entry is Dictionary:
 		var idx := int(entry.get("slot", -1))
 		if idx >= 0 and idx < _spatial_slots.size():
@@ -4098,7 +4114,7 @@ func _stop_held_voice(entry: Variant) -> void:
 					slot["seq"] = _spatial_seq
 					slot["priority"] = 0
 					slot["sound"] = ""
-					_releasing.append({"speaker": p, "slot": idx, "seq": _spatial_seq, "left": RELEASE_S})
+					_releasing.append({"speaker": p, "slot": idx, "seq": _spatial_seq, "left": fade_s, "db_s": RELEASE_DB_S * RELEASE_S / fade_s})
 				slot["playing"] = false
 				_spatial_roomed.erase(idx)
 	elif entry is int and _voice_live(int(entry)):
@@ -4341,6 +4357,7 @@ func wire_optional() -> void:
 	_listen_optional(events, "near_miss", _on_near_miss)
 	_listen_optional(events, "synergy_discovered", _on_synergy)
 	_listen_optional(events, "line_state_changed", _on_line_state)
+	_listen_optional(events, "hook_went_slack", _on_hook_slack)
 	_listen_optional(events, "grapple_released", _stop_hum, true)
 	_listen_optional(events, "hook_thrown_empty", func(): play("hook_thrown_empty", 0.0, Harmony.ratio(_pitch_rng.randf_range(-0.7, 0.7))))
 	_listen_optional(events, "verb_failed", _on_verb_failed)
@@ -4567,6 +4584,14 @@ func _on_chain_state(state: String, cause: String) -> void:
 				_grammar_cue("line_state_changed", sound)
 
 
+# The end of the line whose sound the slack hook has just taken, or "". The event comes right before that end.
+var _slack_end := ""
+
+
+func _on_hook_slack(reason: String, at: Vector3) -> void:
+	_slack_end = EventKinds.SLACK_ENDS.get(reason, "") if play_at("hook_went_slack", at) else ""
+
+
 func _on_line_state(state: String, _target: Node3D, _at: Vector3, cause: String) -> void:
 	if state.begins_with("chain_"):
 		_on_chain_state(state, cause)
@@ -4579,7 +4604,9 @@ func _on_line_state(state: String, _target: Node3D, _at: Vector3, cause: String)
 	_line_was = state
 	if docked:
 		_grammar_cue("line_state_changed", EventKinds.line_sound("rewinding"))
-	if state == "rewinding":
+	var told := state == _slack_end
+	_slack_end = ""
+	if state == "rewinding" or told:
 		return
 	var sound := EventKinds.line_sound(state)
 	if sound == EventKinds.NONE or sound == "":
@@ -7974,8 +8001,17 @@ func _tend_set() -> void:
 	if at == _set_bar_at or at - ace.clock > ace.grid_bar / 2:
 		return
 	_set_bar_at = at
-	var plan := set_director.read(set_room(at))
+	var room := set_room(at)
+	var plan := set_director.read(room)
 	var ramp := grid_unit(4)
+	if plan.answer != "" and not engine.stinger_ready(SfxBank.SET_ANSWER + plan.answer, at, false, ramp):
+		set_director.take_back()
+		return
+	var coming := set_director.coming(room)
+	if not coming.is_empty():
+		SfxBank.forget_melodies(SfxBank.SET_ANSWER, coming)
+	for id in coming:
+		engine.warm_stinger(SfxBank.SET_ANSWER + id, at + ace.grid_bar, false, ramp)
 	if not plan.trims.is_empty() or plan.sweep > 0.0:
 		ace.trim_bar(at, plan.trims, ace.grid_bar, ramp, plan.sweep, ace.trim_epoch)
 	if plan.answer != "":

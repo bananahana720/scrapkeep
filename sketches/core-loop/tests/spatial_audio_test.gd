@@ -1,3 +1,4 @@
+# PLANT --plant=stuck -> [after a warning that keeps its level]
 extends SceneTree
 
 # Exercises the spatial pool on Dummy with a live Camera3D and real THREAT_ROWS kinds.
@@ -56,6 +57,7 @@ func _physics_process(_delta: float) -> bool:
 	_test_room_ducking_on_spatial(audio)
 	_test_five_chasers_keep_all_main_warnings(audio)
 	_test_danger_cap_and_planted_fault(audio)
+	_test_warning_keeps_its_level(audio)
 	_test_blow_from_its_side(audio)
 	_test_wrong_way(audio)
 	_test_rail_fell(audio)
@@ -220,6 +222,32 @@ func _test_danger_cap_and_planted_fault(audio) -> void:
 	audio.play_at("boss_attack_telegraphed", Vector3(60.0, 0.0, 0.0), 0.0, 1.0, "SFX", "boss_telegraph")
 	var p: AudioStreamPlayer3D = audio.spatial_slots()[0]["player"]
 	_check("danger player disables extra 3D rolloff for stereo pan", p.attenuation_model == AudioStreamPlayer3D.ATTENUATION_DISABLED)
+
+
+func _test_warning_keeps_its_level(audio) -> void:
+	var here: Vector3 = _game.player.shown_position()
+	var player: AudioStreamPlayer3D = audio.spatial_slots()[0]["player"]
+	var starts := {}
+	for sound: String in ["leave_spot", "boss_telegraph"]:
+		starts[sound] = [4.0, 60.0].map(func(gap: float) -> float:
+			_reset_pool(audio)
+			audio.play_at("threat_projectile", here + Vector3(gap, 0.0, 0.0), 0.0, 1.0, "SFX", sound, 2)
+			return player.volume_db)
+		if sound == "leave_spot":
+			_check("a warning that keeps its level has no fade by the camera's distance", player.max_distance == 0.0 and player.attenuation_filter_db == 0.0,
+				"%.0f m, %.0f dB" % [player.max_distance, player.attenuation_filter_db])
+	_check("a warning that keeps its level starts as loud from 60 m as from 4 m", is_equal_approx(starts["leave_spot"][0], starts["leave_spot"][1]), str(starts["leave_spot"]))
+	_check("another warning loses its 4 dB", is_equal_approx(starts["boss_telegraph"][0] - starts["boss_telegraph"][1], Audio.DANGER_FAR_DB), str(starts["boss_telegraph"]))
+	for next: Array in [["boss_attack_telegraphed", "boss_telegraph"], ["destructible_shatter", "destructible_wood"]]:
+		_reset_pool(audio)
+		audio.play_at("threat_projectile", here, 0.0, 1.0, "SFX", "leave_spot", 2)
+		_reset_pool(audio)
+		audio.play_at(next[0], here, 0.0, 1.0, "SFX", next[1])
+		if "--plant=stuck" in OS.get_cmdline_user_args():
+			player.max_distance = 0.0
+		_check("after a warning that keeps its level %s fades with distance as ever" % next[1],
+			player.playing and player.max_distance == Audio.SPATIAL_MAX_M and player.attenuation_filter_db == Audio.SPATIAL_DULL_DB,
+			"%.0f m, %.0f dB" % [player.max_distance, player.attenuation_filter_db])
 
 
 func _test_weather_beds_and_variants() -> void:

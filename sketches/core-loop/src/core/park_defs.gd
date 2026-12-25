@@ -138,6 +138,8 @@ const SURFACES := {
 		"stack": "world_three", "beds": Vector4(10, 0, 1, 2), "floor": HIGHDRAFT,
 		"rock_shader": "res://assets/park/highdraft_wall.gdshader", "tops": GRANITE_TOPS,
 		"canvas": ["yard", "drum", "storm_raft_ramp", "drum_raft_ramp", "kite_raft_ramp"],
+		# Every storm strikes the spire, and what strikes it runs out over this rock.
+		"burnt": "crown_bowl_rim",
 	},
 	"park_kilns": {"stack": "world_two", "beds": Vector4(12, 0, 1, 2), "floor": Vector4(7, 4, 3, 5)},
 	# The very old hole. It has no baked ground maps: its own shader says where the gravel lies.
@@ -309,12 +311,12 @@ const PACKS_KILNS := [
 ]
 
 const PARKS := [
-	{"map": "park_dam"},
+	{"map": "park_dam", "readiness_ring": false},
 	{"map": "park_flume", "name": "The Flume"},
-	{"map": "park_pit", "packs": PACKS_DIG_BASE},
+	{"map": "park_pit", "packs": PACKS_DIG_BASE, "readiness_ring": false},
 	{"map": "park_sinkhole", "packs": PACKS_DEEP_BASE},
 	{"map": "park_islands", "packs": PACKS_DRAFT_BASE},
-	{"map": "park_crown", "packs": PACKS_CROWN_BASE},
+	{"map": "park_crown", "packs": PACKS_CROWN_BASE, "readiness_ring": false},
 ]
 
 # Stages that are being built. `in_run` keeps a row out of every run, of the title and of all that loads for them: only
