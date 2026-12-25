@@ -12,8 +12,8 @@ const RisingAir := preload("res://src/world/rising_air.gd")
 const T := preload("res://tests/support/t.gd")
 const PIT := 3
 const RATES := [60, 90, 120]
-# From here he is seen and the fight has not begun.
-const NAMED_M := 130.0
+# From here he is announced (147 m) and his hoist does not wake yet (130 m).
+const NAMED_M := 140.0
 
 var t := T.new("air_stands_down_test")
 var g
@@ -49,6 +49,13 @@ func _run() -> void:
 
 func _seconds(s: float) -> void:
 	for i in ceili(s * Engine.physics_ticks_per_second):
+		await physics_frame
+
+
+# At least one tick.
+func _hold(spot: Vector3, s: float) -> void:
+	for i in maxi(1, ceili(s * Engine.physics_ticks_per_second)):
+		g.player.reset_to(spot)
 		await physics_frame
 
 
@@ -90,16 +97,16 @@ func _pit(what: String) -> void:
 	if T.plant_active("--plant-no-row"):
 		works.thermals[0].spec = works.thermals[0].spec.merged({"recipe": "geyser_vent"}, true)
 	var at := Vector2(warden.global_position.x, warden.global_position.z - NAMED_M)
-	g.player.reset_to(Vector3(at.x, g.world.terrain.height(at.x, at.y) + 1.5, at.y))
+	var spot := Vector3(at.x, g.world.terrain.height(at.x, at.y) + 1.5, at.y)
 	for i in 3 * Engine.physics_ticks_per_second:
 		if named[0] > 0:
 			break
-		await physics_frame
+		await _hold(spot, 0.0)
 	t.check("%s: he is announced, and there is no fight yet" % what, named[0] == 1 and not g.flow.engaged(), str(named))
-	await _seconds(0.3)
+	await _hold(spot, 0.3)
 	t.check("%s: it goes gently, not at once" % what, air.shown > 0.3 and air.shown < 1.0, "%.2f" % air.shown)
-	await _seconds(0.7)
-	t.check("%s: before the fight it is gone, with its lift" % what, air.shown == 0.0 and air.lift() == 0.0 and look.get_shader_parameter("shown") == 0.0, "%.2f" % air.shown)
+	await _hold(spot, 0.7)
+	t.check("%s: before the fight it is gone, with its lift" % what, not g.flow.engaged() and air.shown == 0.0 and air.lift() == 0.0 and look.get_shader_parameter("shown") == 0.0, "%.2f" % air.shown)
 	g.flow.begin_fight()
 	await _seconds(1.0)
 	t.check("%s: in the fight it stays gone" % what, g.flow.big_fight_on() and air.shown == 0.0 and air.lift() == 0.0, "%.2f" % air.shown)
