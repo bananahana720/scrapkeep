@@ -79,6 +79,8 @@ const IDLE_LOOK_S := 2.3
 const IDLE_LOOK := 0.85
 # It stands on the slope under it, up to this steep, and gets there in about 0.15 s.
 const TILT_MAX := 0.6
+# These stop earlier: their solid body stays upright, and further over what is drawn stands too far from what is hit.
+const TILT_STOP := {"chaser": deg_to_rad(20.0), "lobber": deg_to_rad(20.0), "foreman": deg_to_rad(20.0), "dispatcher": deg_to_rad(20.0)}
 const TILT_RATE := 16.0
 # How far the slope under it turns before its hull is measured against it again: under half a centimetre at its edge.
 const GAP_STEP := 0.002
@@ -492,8 +494,9 @@ func _stand_on_ground(delta: float) -> void:
 	if enemy.is_on_floor() and not enemy.hangs:
 		want = enemy.get_floor_normal()
 		var steep := want.angle_to(Vector3.UP)
-		if steep > TILT_MAX:
-			want = Vector3.UP.slerp(want, TILT_MAX / steep)
+		var stop: float = TILT_STOP.get(kind, TILT_MAX)
+		if steep > stop:
+			want = Vector3.UP.slerp(want, stop / steep)
 	if _up == Vector3.UP and want.is_equal_approx(Vector3.UP):
 		return
 	_up = _up.lerp(want, 1.0 - exp(-TILT_RATE * delta)).normalized()
