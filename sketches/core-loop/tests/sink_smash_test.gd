@@ -122,8 +122,11 @@ func _check_nest(id: String) -> void:
 	await _ticks(2)
 	_t.check("%s: smashing the machine stops the nest" % id, not director.home_live(id))
 	var at: Vector2 = director.home_post(row)["at"]
-	# A nest that does not stop its kind shares it with a deeper one that does.
-	if row.get("stops_kind", false):
+	# A kind stops with the last of the nests that stop it.
+	if director.homes.any(func(home: Dictionary) -> bool: return home.enemy == row.enemy and home.stops_kind and not home.broken):
+		_t.check("%s: %s still arrive from the other camp" % [id, row.enemy],
+			director.request_arrivals(String(row.enemy), 1, at + Vector2(40.0, 0.0), Vector2.UP) == 1)
+	elif row.get("stops_kind", false):
 		_t.check("%s: no more %s arrive" % [id, row.enemy],
 			director.request_arrivals(String(row.enemy), 1, at + Vector2(40.0, 0.0), Vector2.UP) == 0)
 

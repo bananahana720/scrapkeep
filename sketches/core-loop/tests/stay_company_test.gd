@@ -104,6 +104,8 @@ func _nobody(stage: int) -> void:
 	await _hold(at, _hz(), COME_S, func(): return _came(1).size() >= int(_of(1).count))
 	t.check("stage %d: with the camp of its kind broken another kind comes" % stage, _came(1).size() == int(_of(1).count)
 		and _came(1).all(func(enemy): return enemy.kind != first), str(_came(1).map(func(enemy): return enemy.kind)))
+	for home in director.homes:
+		director.break_home(home.id)
 	for kind in director.KIND_NAMES:
 		director.homes.append({"id": "last_" + kind, "enemy": kind, "broken": false, "stops_kind": true})
 		director.break_home("last_" + kind)

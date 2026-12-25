@@ -424,6 +424,7 @@ export function table(ride) {
     ["hardest moment", s(ride.hardest)],
   ];
   const film = [
+    "music bus silent over 1 s",
     "picture brightness",
     "loudness",
     "silences over 0.5 s",

@@ -668,7 +668,7 @@ func _credit_advance(delta: float, alive_count: int, ball: Vector2, velocity: Ve
 	_accrue(delta)
 	if spike and float(credit_bank.get("holdout", 0.0)) >= Cards.HOLDOUT_MIN_BANK:
 		release_banked_credits("holdout")
-	if _next_pack.is_empty():
+	if _next_pack.is_empty() or not _still_comes(_next_pack):
 		_next_pack = _draw_credit()
 	if _next_pack == elite and float(credit_bank.get("elite", 0.0)) >= Cards.ELITE_MIN_BANK:
 		release_banked_credits("elite")
@@ -715,7 +715,7 @@ func _credit_advance(delta: float, alive_count: int, ball: Vector2, velocity: Ve
 
 
 func _draw_credit() -> Dictionary:
-	if not elite.is_empty() and elite_arrival > 0:
+	if not elite.is_empty() and elite_arrival > 0 and _still_comes(elite):
 		if _arrivals_made + 1 == elite_arrival:
 			return elite
 		if _arrivals_made + 1 > elite_arrival and not _last_was_elite and _rng.randf() < ELITE_REPEAT * scale("elite_rate") * ChallengeDials.stage_mult("mobs.elite_rate", dial_stage):
@@ -735,6 +735,7 @@ func _draw_credit() -> Dictionary:
 			var ancient := _ancient()
 			choices.append({"id": ancient, "kinds": [ancient], "tests": "ancient"})
 			weights[ancient] = share * ANCIENT_SHARE
+	choices = choices.filter(_still_comes)
 	var pool := choices if authored.is_empty() else choices.filter(func(p: Dictionary) -> bool: return p.id != _last_pack_id)
 	if pool.is_empty():
 		pool = choices
@@ -887,8 +888,10 @@ func on_free_side(spot: Vector2) -> bool:
 
 
 func _authored_arrival(room: int, ball: Vector2, velocity: Vector2, forward: Vector2) -> bool:
-	if _next_pack.is_empty() or _yard_pool([_next_pack]).is_empty():
+	if _next_pack.is_empty() or _yard_pool([_next_pack]).is_empty() or not _still_comes(_next_pack):
 		_next_pack = _draw_authored()
+	if _next_pack.is_empty():
+		return true
 	var kinds: Array = _next_pack["kinds"]
 	if room < kinds.size():
 		return false
@@ -909,18 +912,29 @@ func _authored_arrival(room: int, ball: Vector2, velocity: Vector2, forward: Vec
 	return true
 
 
+# Whether anybody of this pack can still come. When the camps of all its kinds are broken nobody ever will: kept as the
+# next one, it would hold up all others for the rest of the stage. A kind that is only kept out for a while waits.
+func _still_comes(pack: Dictionary) -> bool:
+	var kinds: Array = PackMuster.cast(pack.kinds, world, dial_stage) if dial_stage > 0 else pack.kinds
+	return kinds.any(func(kind: String) -> bool: return not _stopped_kinds.has(kind))
+
+
+# {} when no pack has anybody left who comes.
 func _draw_authored() -> Dictionary:
-	var elite_free := not elite.is_empty() and not _yard_pool([elite]).is_empty()
+	var sent := authored.filter(_still_comes)
+	if sent.is_empty():
+		return {}
+	var elite_free := not elite.is_empty() and _still_comes(elite) and not _yard_pool([elite]).is_empty()
 	if elite_free and elite_arrival > 0 and _arrivals_made + 1 == elite_arrival:
 		return elite
 	if elite_free and elite_arrival > 0 and _arrivals_made + 1 > elite_arrival \
 			and not _last_was_elite and _rng.randf() < ELITE_REPEAT * scale("elite_rate") * ChallengeDials.stage_mult("mobs.elite_rate", dial_stage):
 		return elite
-	var pool := _yard_pool(authored.filter(func(p: Dictionary) -> bool: return p["id"] != _last_pack_id))
+	var pool := _yard_pool(sent.filter(func(p: Dictionary) -> bool: return p["id"] != _last_pack_id))
 	if pool.is_empty():
-		pool = _yard_pool(authored)
+		pool = _yard_pool(sent)
 	if pool.is_empty():
-		pool = authored
+		pool = sent
 	var lean := _nemesis_weights(pool)
 	if lean.is_empty():
 		return pool[_rng.randi_range(0, pool.size() - 1)]
@@ -1263,7 +1277,7 @@ func break_home(id: String) -> bool:
 			continue
 		home.broken = true
 		_home_timers.erase(id)
-		if home.stops_kind:
+		if home.stops_kind and not _another_stands(home):
 			_stopped_kinds[home.enemy] = true
 		for i in range(arrivals.size() - 1, -1, -1):
 			var arrival := arrivals[i]
@@ -1271,6 +1285,16 @@ func break_home(id: String) -> bool:
 				arrivals.remove_at(i)
 		return true
 	return false
+
+
+# Whether another camp that stops the same kind still works: then its machines go on coming, and that one stops them.
+func _another_stands(home: Dictionary) -> bool:
+	return homes.any(func(other: Dictionary) -> bool:
+		return other.enemy == home.enemy and other.stops_kind and not other.broken and not other.dormant)
+
+
+func kind_stopped(kind_name: String) -> bool:
+	return _stopped_kinds.has(kind_name)
 
 
 func activate_home(id: String) -> bool:

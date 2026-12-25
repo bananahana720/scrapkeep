@@ -881,9 +881,9 @@ func _on_camp_broken(home_id: String, at: Vector3) -> void:
 	var enemy_kind := ""
 	if director != null:
 		var home: Dictionary = director.home_row(home_id)
-		stops_kind = bool(home.get("stops_kind", false))
 		enemy_kind = String(home.get("enemy", ""))
 		director.break_home(home_id)
+		stops_kind = bool(home.get("stops_kind", false)) and director.kind_stopped(enemy_kind)
 	if crown_works != null:
 		crown_works.camp_broken(home_id)
 		if stops_kind:

@@ -78,9 +78,9 @@ func _physics_process(_delta: float) -> bool:
 		_held = {"arrivals_made": d.elite_arrival - 1, "pack_seq": 0,
 			"last_pack_id": "held-history", "last_was_elite": false}
 		# Homeless members ride with the crew, so an elite is unavailable only when none of its
-		# kinds may arrive: every one is stopped here, and released before the fallback phase.
+		# kinds may arrive: every one is kept out here, and released before the fallback phase.
 		for kind in d.elite.kinds:
-			d._stopped_kinds[kind] = true
+			d.keep_out(kind, true)
 		_phase = 5
 		_ticks = 0
 		return false
@@ -94,7 +94,8 @@ func _physics_process(_delta: float) -> bool:
 			and d._last_pack_id == _held.last_pack_id and d._last_was_elite == _held.last_was_elite
 			and d._next_pack == d.elite,
 			"queued=%d packs=%d arrivals_made=%d seq=%d next=%s" % [d.arrivals.size(), d.packs.size(), d._arrivals_made, d._pack_seq, d._next_pack])
-		d._stopped_kinds.clear()
+		for kind in d.elite.kinds:
+			d.keep_out(kind, false)
 		_ball = _game.ctx.terrain.map().beacon
 		_place_ball()
 		d._rng.seed = 913

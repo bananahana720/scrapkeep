@@ -23,6 +23,8 @@ var _w2_seconds := 75.0
 var _w2_fight := false
 var _w2_hunt := false
 var _w2_plant := ""
+var _busy := {}
+var _met := {}
 var _rows: FileAccess
 var _told: FileAccess
 var _ride_from := -1
@@ -199,6 +201,7 @@ func _frame_drawn() -> void:
 	var gone: bool = game.run.stage != _w2_stage or game.flow.state_name() == "boss"
 	if not gone:
 		_write_row()
+		_tell_attacks()
 		if (Engine.get_process_frames() - _ride_from) % 60 == 0:
 			_tell_crew()
 	if gone or _ride_s() >= minf(_w2_seconds, _ends_at):
@@ -228,20 +231,40 @@ func _write_row() -> void:
 		"draws": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)}))
 
 
+# Every wind-up near the ball, whether it needs a turn or not, and every machine the director sent, as it lands.
+func _tell_attacks() -> void:
+	var ball: Vector3 = game.player.ball_position()
+	for foe in get_tree().get_nodes_in_group("enemy"):
+		if foe == game.flow.warden or foe.is_dead():
+			continue
+		var id: int = foe.get_instance_id()
+		var way: Vector3 = foe.global_position - ball
+		if foe.has_meta("pack_seq") and not _met.has(id):
+			_met[id] = true
+			_tell("landed", {"id": id, "who": foe.get("kind"), "pack": foe.get_meta("pack_seq"), "gap": snappedf(way.length(), 0.1), "up": snappedf(way.y, 0.1),
+				"camp": String(foe.get_meta("home_id", ""))})
+		var busy: bool = foe.is_in_group(AttackBudget.ATTACKING) or foe.winding_up()
+		if busy and not _busy.has(id) and way.length() < NEAR_M:
+			_tell("attack", {"who": foe.get("kind"), "gap": snappedf(way.length(), 0.1), "tier": game.player.speed_tier()})
+		if busy:
+			_busy[id] = true
+		else:
+			_busy.erase(id)
+
+
 # Once a second: why the director sends nobody, or whom.
 func _tell_crew() -> void:
 	var director = game.world.director
 	var ball: Vector3 = game.player.ball_position()
 	var flat := Vector2(ball.x, ball.z)
 	var run: Vector3 = game.player.state.velocity
-	var kinds := {}
+	var who := []
 	for foe in get_tree().get_nodes_in_group("enemy"):
 		if foe != game.flow.warden and foe.get("kind") != "vault" and not foe.is_dead():
-			var gap := int(foe.global_position.distance_to(ball))
-			kinds.get_or_add(String(foe.get("kind")), []).append(gap)
+			who.append([foe.get("kind"), int(foe.global_position.distance_to(ball)), int(foe.get_meta("pack_seq", -1)), foe.get_instance_id()])
 	_tell("crew", {"clock": snappedf(director.stage_time, 0.1), "held": game.world.director_held(), "cap": director.cap(), "coming": director.arrivals.size(),
 		"camps": director._window_homes(flat, director._heading(Vector2(run.x, run.z), Vector2(game.ctx.heading().x, game.ctx.heading().z))).map(func(h: Dictionary) -> String: return h.id),
-		"breather": director.breather_at(flat), "every": snappedf(director.interval(), 0.01), "wait": snappedf(director._timer, 0.1), "packs": director.packs.size(), "who": kinds})
+		"breather": director.breather_at(flat), "every": snappedf(director.interval(), 0.01), "wait": snappedf(director._timer, 0.1), "packs": director.packs.size(), "broken": director._stopped_kinds.keys(), "who": who})
 
 
 func _bus_db(bus_name: String) -> float:
