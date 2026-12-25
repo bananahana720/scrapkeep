@@ -2,7 +2,7 @@
 
 Dull says: it does not give. A bright crack says: it gives way.
 glance: armour that shrugs the blow off. Blunt, low, short.
-refusal: iron bars that stay shut, knocked twice, the second time lower. Not blunt like the glance: a cage is hollow.
+refusal: iron bars that stay shut, one short hard clang. Not blunt like the glance: a cage is hollow.
 bite: the blow breaks the armour. A short crack, and chips drop off.
 overdrive_on, overdrive_off: the shell itself runs hot, then lets go. Rubbed metal, no notes."""
 import os
@@ -54,13 +54,13 @@ def glance(rng):
 
 
 def refusal(rng):
-    out = np.zeros(secs(0.42))
-    for when, pitch, gain in ((0.0, 1.0, 1.0), (0.13, 0.8, 0.85)):
-        bars = [(f * pitch, d, g) for f, d, g in ((370, 0.2, 1), (590, 0.17, 0.9), (985, 0.13, 0.7), (1430, 0.1, 0.5), (2210, 0.06, 0.3))]
-        lay(out, modes(0.24, bars, rng, 0.0008), when, 0.8 * gain)
-        lay(out, crowd(rng, 0.09, 420 * pitch, 1900 * pitch, 26, 0.07, 0.0006), when, 0.9 * gain)
-        lay(out, burst(rng, 0.02, 900, 3200, 0.014, 0.0004), when, 0.6 * gain)
-    return band(soft(out / np.max(np.abs(out)), 1.8), LOW_HZ, 4200)
+    out = np.zeros(secs(0.3))
+    bars = [(370, 0.16, 0.8), (590, 0.22, 1), (985, 0.2, 0.9), (1430, 0.15, 0.75), (2210, 0.09, 0.55), (3150, 0.05, 0.35)]
+    lay(out, modes(0.28, bars, rng, 0.0004), 0, 1.0)
+    # The next bar a hair later: a cage and not a plate.
+    lay(out, modes(0.2, [(f * 1.13, d * 0.7, g) for f, d, g in bars[:4]], rng, 0.0004), 0.014, 0.45)
+    lay(out, burst(rng, 0.014, 1100, 4000, 0.008, 0.0002), 0, 0.9)
+    return band(soft(out / np.max(np.abs(out)), 2.0), LOW_HZ, 4200)
 
 
 def bite(rng):

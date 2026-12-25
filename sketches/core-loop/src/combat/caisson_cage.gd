@@ -1,8 +1,10 @@
 extends Node3D
 
 # The iron cage round the Lamp Warden, as round a miner's lamp. While it stands shut a blow on him does not count: the
-# cage rings white and shakes, and where the ball met it a small pale grille stands for a moment, drawn over everything:
-# from close by the cage itself is out of the picture. When he can be struck its six sides fall open like petals, below his crown.
+# bars the ball met flash pale and shudder, and sparks fly back off them to the ball, also when from close by the cage
+# itself is out of the picture. When he can be struck its six sides fall open like petals, below his crown.
+
+signal refused
 
 const Paint := preload("res://src/core/craft_prop_meshes.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -22,25 +24,24 @@ const OPEN_DEG := 98.0
 # Seconds it takes to fall open, and to close.
 const OPENS_S := 0.22
 const SHUTS_S := 0.5
-const RINGS_S := 0.28
+const RINGS_S := 0.36
 const RINGS := 2.0
 const SHAKE_DEG := 4.0
+const STRUCK_DEG := Vector2(30.0, 150.0)
 # Automatic weapons do not make it flicker.
 const RINGS_AGAIN_S := 0.6
 const GONE_S := 0.4
-# The small grille: how long it stands, how wide and tall, how thick its bars, and how much of a dark edge they have.
-const NO_S := 0.55
-const NO_WIDE := 3.0
-const NO_TALL := 2.6
-const NO_BAR := 0.34
-const NO_EDGE := 0.16
-# It stands this far over the contact, so the ball between it and the lens does not cover it.
-const NO_OVER := 2.1
-# With the lens at his cage it stays a sign and does not fill the picture: at most this share of its height.
-const NO_SHARE := 0.22
-# It jolts from side to side, as the shut cage does.
-const NO_JOLT_M := 0.35
-const NO_PRIORITY := 6
+# The sparks: how many, for how long, how fast they leave, how far to the sides they spread, how long and thick each is,
+# and how much brighter than white, so that they glow.
+const SPARKS := 40
+const SPARK_S := 0.38
+const SPARK_MPS := Vector2(6.0, 26.0)
+const SPARK_WIDE := 0.75
+const SPARK_SIZE := Vector2(0.6, 0.045)
+const SPARK_GLOW := 1.8
+const SPARK_FALL := 22.0
+# They keep up with a ball that is thrown off or rolls on by this share of its speed.
+const SPARK_ALONG := 0.6
 # What a blow on the shut cage sounds like, for whoever plays the answer.
 const NO_SOUND := "cage_shut"
 const IRON := Color(0.24, 0.23, 0.23)
@@ -48,26 +49,25 @@ const WHITE := Color("eef4f8")
 
 var _warden: Node3D
 var _petals: Array[Node3D] = []
-var _iron: StandardMaterial3D
+# Each side has its own paint: only what was struck lights up.
+var _irons: Array[StandardMaterial3D] = []
+var _struck: Array[float] = []
 var _open := 0.0
 # Seconds since it last rang. It stays a number: the shake is worked out from it.
 var _rung := RINGS_AGAIN_S
 var _gone := -1.0
-# False leaves the small grille out, for the proof.
-var shows_refusal := true
-var _no: Node3D
-var _no_at := Vector3.ZERO
-var _no_age := NO_S
+# False leaves the bars dark and throws no sparks, for the proof.
+var answers := true
+var _sparks: MultiMeshInstance3D
+var _flights: Array[Vector3] = []
+var _sparks_from := Vector3.ZERO
+var _sparks_age := SPARK_S
 
 
 func build(warden: Node3D) -> void:
 	name = "LampCage"
 	_warden = warden
 	warden.add_child(self)
-	_iron = Paint.weathered_material(IRON, 0.6, 0.5).duplicate()
-	_iron.emission_enabled = true
-	_iron.emission = WHITE
-	Palette.fade_scenery(_iron)
 	var side := _side()
 	for k in SIDES:
 		var turn := Node3D.new()
@@ -76,16 +76,22 @@ func build(warden: Node3D) -> void:
 		var petal := MeshInstance3D.new()
 		petal.name = "CageSide%d" % (k + 1)
 		petal.mesh = side
-		petal.material_override = _iron
+		var iron: StandardMaterial3D = Paint.weathered_material(IRON, 0.6, 0.5).duplicate()
+		iron.emission_enabled = true
+		iron.emission = WHITE
+		Palette.fade_scenery(iron)
+		petal.material_override = iron
+		_irons.append(iron)
+		_struck.append(0.0)
 		petal.position = Vector3(0.0, FOOT, OUT)
 		turn.add_child(petal)
 		_petals.append(petal)
 	if warden.fleet != null:
 		warden.fleet.events().strike_deflected.connect(_on_deflected)
 	warden.set_meta("shut_sound", NO_SOUND)
-	_no = _grille()
+	_sparks = _spark_row()
 	# Beside him and not on him: what is part of him is taken out of the picture near the lens.
-	warden.get_parent().add_child(_no)
+	warden.get_parent().add_child(_sparks)
 	_pose()
 
 
@@ -98,13 +104,14 @@ func ringing() -> bool:
 	return _rung < RINGS_S
 
 
-# Where the small grille stands now, or INF while there is none.
-func refusal() -> Vector3:
-	return _no.global_position if is_instance_valid(_no) and _no.visible else Vector3.INF
+# How brightly each side answers now, 0 to 1.
+func flashes() -> Array:
+	return _struck.map(func(share: float) -> float: return share * _ring())
 
 
-func refusal_paints() -> Array:
-	return _no.get_children().map(func(view): return view.material_override)
+# Where the sparks are now; none while there are none.
+func sparks() -> Array:
+	return range(SPARKS if _sparks_age < SPARK_S else 0).map(_spark_at)
 
 
 func pose(delta: float, open: bool) -> void:
@@ -126,12 +133,12 @@ func stand() -> void:
 
 
 func _exit_tree() -> void:
-	if is_instance_valid(_no):
-		_no.queue_free()
+	if is_instance_valid(_sparks):
+		_sparks.queue_free()
 
 
 func _process(delta: float) -> void:
-	_show_refusal(delta)
+	_fly(delta)
 	if _gone < 0.0:
 		return
 	_gone += delta
@@ -140,69 +147,91 @@ func _process(delta: float) -> void:
 
 
 func _on_deflected(enemy: Node3D, _kind: String, _punch: float, _plating: float) -> void:
-	if enemy == _warden and _rung >= RINGS_AGAIN_S and enemy.hit_is_futile(_warden.fleet.combat.pending_strike_result(enemy)):
-		_rung = 0.0
-		_no_at = ImpactLook.current(enemy).get("at", ImpactLook.contact_point(enemy, _warden.target.shown_position()))
-		_no_age = 0.0
-		_show_refusal(0.0)
-		_pose()
+	if enemy != _warden or _rung < RINGS_AGAIN_S or not enemy.hit_is_futile(_warden.fleet.combat.pending_strike_result(enemy)):
+		return
+	_rung = 0.0
+	var ball: Vector3 = _warden.target.shown_position()
+	var at: Vector3 = ImpactLook.current(enemy).get("at", ImpactLook.contact_point(enemy, ball))
+	if answers:
+		_strike(at)
+		_throw(at, ball, _warden.target.planar_velocity())
+	_pose()
+	refused.emit()
+
+
+# The side that faces the contact answers in full, the others the less the further round they are: from close by the first
+# is out of the picture, and the bars beside it have to tell it.
+func _strike(at: Vector3) -> void:
+	for k in SIDES:
+		var side: Vector3 = (_petals[k].get_parent().global_basis.z * Vector3(1, 0, 1)).normalized()
+		_struck[k] = smoothstep(STRUCK_DEG.y, STRUCK_DEG.x, rad_to_deg(side.angle_to((at - global_position) * Vector3(1, 0, 1))))
+
+
+func _ring() -> float:
+	return clampf(1.0 - _rung / RINGS_S, 0.0, 1.0)
 
 
 func _pose() -> void:
-	var ring := clampf(1.0 - _rung / RINGS_S, 0.0, 1.0)
-	var shake := 0.0 if MotionPrefs.reduced_motion else SHAKE_DEG * ring * sin(_rung * 70.0)
-	for petal in _petals:
-		petal.rotation.x = deg_to_rad(OPEN_DEG * _open + shake)
-	_iron.albedo_color = IRON.lerp(WHITE, ring)
-	_iron.emission_energy_multiplier = FlashGuard.emit(RINGS * ring, 0.0)
+	for k in _petals.size():
+		var ring := _struck[k] * _ring()
+		var shake := 0.0 if MotionPrefs.reduced_motion else SHAKE_DEG * ring * sin(_rung * 70.0)
+		_petals[k].rotation.x = deg_to_rad(OPEN_DEG * _open + shake)
+		_irons[k].albedo_color = IRON.lerp(WHITE, ring)
+		_irons[k].emission_energy_multiplier = FlashGuard.emit(RINGS * ring, 0.0)
 
 
-# It faces the lens, stands at once, jolts and shrinks away. With less motion asked for it only stands and goes.
-func _show_refusal(delta: float) -> void:
-	if not is_instance_valid(_no):
+# A fan from the bars back to the ball.
+func _throw(at: Vector3, ball: Vector3, along: Vector3) -> void:
+	_sparks_from = at
+	_sparks_age = 0.0
+	_flights.clear()
+	var back := at.direction_to(ball) if at.distance_to(ball) > 0.1 else Vector3.UP
+	var aside := back.cross(Vector3.UP).normalized() if absf(back.y) < 0.95 else Vector3.RIGHT
+	var up := aside.cross(back)
+	for i in SPARKS:
+		# Each a golden turn on from the last, so they fill the fan evenly.
+		var turn := i * 2.4
+		var wide := SPARK_WIDE * sqrt((i + 0.5) / SPARKS)
+		var way := (back + (aside * cos(turn) + up * sin(turn)) * wide + Vector3.UP * 0.25).normalized()
+		_flights.append(way * lerpf(SPARK_MPS.x, SPARK_MPS.y, fposmod(i * i * 0.137, 1.0)) + along * SPARK_ALONG)
+	_fly(0.0)
+
+
+func _spark_at(i: int) -> Vector3:
+	return _sparks_from + _flights[i] * _sparks_age + Vector3.DOWN * SPARK_FALL * 0.5 * _sparks_age * _sparks_age
+
+
+func _fly(delta: float) -> void:
+	_sparks_age += delta
+	if not is_instance_valid(_sparks):
 		return
-	_no_age += delta
-	_no.visible = _no_age < NO_S and shows_refusal
-	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
-	if not _no.visible or camera == null:
+	_sparks.visible = _sparks_age < SPARK_S
+	if not _sparks.visible:
 		return
-	var share := _no_age / NO_S
-	var size := 1.0
-	var jolt := 0.0
-	if not MotionPrefs.reduced_motion:
-		size = maxf(0.05, 1.0 - smoothstep(0.75, 1.0, share))
-		jolt = NO_JOLT_M * (1.0 - share) * sin(share * TAU * 3.0)
-	var facing := camera.global_basis.orthonormalized()
-	var depth := maxf((_no_at + Vector3.UP * NO_OVER - camera.global_position).dot(-facing.z), 1.0)
-	size *= minf(1.0, NO_SHARE * 2.0 * tan(deg_to_rad(camera.fov) * 0.5) * depth / NO_TALL)
-	_no.global_transform = Transform3D(facing.scaled(Vector3.ONE * size), _no_at + Vector3.UP * NO_OVER + facing.x * jolt)
+	var left := 1.0 - _sparks_age / SPARK_S
+	for i in SPARKS:
+		var way := _flights[i] + Vector3.DOWN * SPARK_FALL * _sparks_age
+		var side := way.cross(Vector3.UP if absf(way.normalized().y) < 0.95 else Vector3.RIGHT).normalized()
+		var thick := SPARK_SIZE.y * sqrt(left)
+		_sparks.multimesh.set_instance_transform(i, Transform3D(Basis(side * thick, side.cross(way).normalized() * thick, way.normalized() * SPARK_SIZE.x * (0.35 + 0.65 * left)), _spark_at(i)))
 
 
-# Three bars and two hoops, pale on a dark edge.
-static func _grille() -> Node3D:
-	var holder := Node3D.new()
-	holder.name = "ShutGrille"
-	holder.visible = false
-	for layer in 2:
-		var edge := NO_EDGE if layer == 0 else 0.0
-		var st := SurfaceTool.new()
-		var box := BoxMesh.new()
-		for x: float in [-0.5, 0.0, 0.5]:
-			st.append_from(box, 0, Transform3D(Basis.from_scale(Vector3(NO_BAR + edge * 2.0, NO_TALL + edge * 2.0, 0.05)), Vector3(x * (NO_WIDE - NO_BAR), 0.0, 0.0)))
-		for y: float in [-0.3, 0.3]:
-			st.append_from(box, 0, Transform3D(Basis.from_scale(Vector3(NO_WIDE + 0.5 + edge * 2.0, NO_BAR + edge * 2.0, 0.05)), Vector3(0.0, y * NO_TALL, 0.0)))
-		var view := MeshInstance3D.new()
-		view.name = "Edge" if layer == 0 else "Bars"
-		view.mesh = st.commit()
-		var paint := Palette.unshaded(IRON.darkened(0.6) if layer == 0 else WHITE)
-		paint.no_depth_test = true
-		paint.render_priority = NO_PRIORITY + layer
-		view.material_override = paint
-		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		view.set_meta("no_shadow", true)
-		view.set_meta("no_ink", true)
-		holder.add_child(view)
-	return holder
+static func _spark_row() -> MultiMeshInstance3D:
+	var row := MultiMesh.new()
+	row.transform_format = MultiMesh.TRANSFORM_3D
+	row.mesh = BoxMesh.new()
+	row.instance_count = SPARKS
+	var view := MultiMeshInstance3D.new()
+	view.name = "CageSparks"
+	view.top_level = true
+	view.multimesh = row
+	view.material_override = Palette.unshaded(Color(WHITE.r * SPARK_GLOW, WHITE.g * SPARK_GLOW, WHITE.b * SPARK_GLOW))
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	view.custom_aabb = AABB(Vector3.ONE * -500.0, Vector3.ONE * 1000.0)
+	view.set_meta("no_shadow", true)
+	view.set_meta("no_ink", true)
+	view.visible = false
+	return view
 
 
 # One side: a post in the middle and one on its edge, held by the hoops. The next side brings the other edge.

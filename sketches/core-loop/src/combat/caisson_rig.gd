@@ -52,6 +52,9 @@ const TRAVEL_S := 0.6
 const HOP_S := 0.24
 const HOP_M := 1.3
 const SWELL_S := 0.4
+# A blow on the shut cage did not count: the lamps of what to hit instead swell once, to this much more than their size.
+const NOD_S := 0.5
+const NOD_SWELL := 0.9
 
 # Torn strips of canvas hang in the frame of every mouth that gives no answer now: out of use, but nothing a ball need
 # brake for. They are only drawn. They are drawn aside when the mouth is lit, and in front of a ball that comes anyway.
@@ -102,6 +105,9 @@ var _spray := QuadMesh.new()
 var deck := Deck.new()
 var flash := 0.0
 var level := 0.0
+# The lamps that swell now, each with the size it has at rest, and for how long already.
+var _nodding: Array = []
+var _nod_age := NOD_S
 var full := 0.0
 var dark := -1.0
 var falls := []
@@ -543,6 +549,31 @@ func kick(index: int) -> void:
 	kicks[index] = 0.0
 
 
+# The lamps round the plate, or with a mouth's number those of its frame and of the way to it.
+func nod(index := -1) -> void:
+	_swell(NOD_S)
+	var bulbs: Array = beckons if index < 0 else arches[index] + strings[index].reduce(func(all: Array, pair: Array) -> Array: return all + pair, [])
+	_nodding = bulbs.map(func(bulb) -> Array: return [bulb, bulb.scale])
+	_nod_age = 0.0
+	if index >= 0:
+		kick(index)
+
+
+# How far the lamps have swollen now: 0 at rest.
+func nodding() -> float:
+	return NOD_SWELL * sin(PI * clampf(_nod_age / NOD_S, 0.0, 1.0)) if not _nodding.is_empty() else 0.0
+
+
+func _swell(delta: float) -> void:
+	if _nodding.is_empty():
+		return
+	_nod_age += delta
+	for pair in _nodding:
+		pair[0].scale = pair[1] * (1.0 + nodding())
+	if _nod_age >= NOD_S:
+		_nodding = []
+
+
 # Only the glass lights up. Keep the stake in the bank between answers.
 func _lamp(at: Vector3, tall: bool, label: String) -> MeshInstance3D:
 	var post := (TALL if tall else LOW).instantiate() as Node3D
@@ -688,6 +719,7 @@ func pose(delta: float, lit: int, age: float, alternate := -1) -> void:
 	if lantern.visible and dark < 0.0:
 		lantern.rotate_y(delta * 0.85)
 	water.stand(move_toward(water.level, level, delta * 5.0))
+	_swell(delta)
 	flash = maxf(0.0, flash - delta)
 	deck.light(_glow if flash > 0.0 else null)
 	if dark >= 0.0:

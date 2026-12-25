@@ -5,12 +5,15 @@ extends SceneTree
 # mouth. Balls that keep rolling, some towards the plate, some across it and some away from it, eight of them with the last
 # piece and three in each round before, are steered at the mark with the stick alone, with a machine beside the way. None is hit, no red lies between it and the mark, never more than two marks are up at once, and
 # neither he nor the last lamp's cage hangs before the mark. The marks still come. A ball that stops is struck.
-# And a blow on his shut cage is told no where the ball met him: a small pale grille and a knock of its own.
+# And a blow on his shut cage is told no by the cage: the bars the ball met flash pale and shudder, sparks fly back off
+# them to the ball, a clang of its own, and the lamps of what to hit instead swell once.
 # PLANT --plant-on-the-way -> [60 Hz, 3 left: no ball that keeps rolling is hit]
 # PLANT --plant-on-the-way -> [60 Hz, 2 left: no red between the ball and the mark]
 # PLANT --plant-before-the-mark -> [60 Hz, 1 left: he hangs clear of the mark]
 # PLANT --plant-low-lamp -> [60 Hz, 1 left: so does the last lamp's cage]
-# PLANT --plant-no-grille -> [60 Hz: a blow on the shut cage puts up the grille]
+# PLANT --plant-no-answer -> [60 Hz: the bars the ball met flash, and not those behind him]
+# PLANT --plant-no-answer -> [60 Hz: sparks fly from them to the ball, in the picture]
+# PLANT --plant-no-next -> [60 Hz: the lamps of what to hit instead swell once]
 # PLANT --plant-dull -> [60 Hz: and sounds like nothing else]
 # Evidence limit: the start of each ride is placed and the blow on the cage is struck by the test. The steering is a
 # simple one, not a player's. How it looks is for a drawn run.
@@ -21,7 +24,6 @@ const Fight := preload("res://src/combat/caisson_fight.gd")
 const Rig := preload("res://src/combat/caisson_rig.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Intent := preload("res://src/movement/intent.gd")
-const Cage := preload("res://src/combat/caisson_cage.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 
 const FLAT := Vector3(1, 0, 1)
@@ -81,8 +83,10 @@ func _run() -> void:
 		_fight.spares_way = not T.plant_active("--plant-on-the-way")
 		_fight.hangs_aside = not T.plant_active("--plant-before-the-mark")
 		_fight.rig.lifts_lantern = not T.plant_active("--plant-low-lamp")
-		if T.plant_active("--plant-no-grille"):
-			_fight.cage.shows_refusal = false
+		if T.plant_active("--plant-no-answer"):
+			_fight.cage.answers = false
+		if T.plant_active("--plant-no-next"):
+			_fight.cage.refused.disconnect(_fight._show_next)
 		if T.plant_active("--plant-dull"):
 			_warden.remove_meta("shut_sound")
 		_game.events.player_hit.connect(func(amount: float, source: String) -> void:
@@ -188,7 +192,7 @@ func _stopped(hz: int) -> void:
 	_call_home()
 
 
-# Close to him his own cage is out of the picture, and the answer still stands in it.
+# Close to him his own cage is out of the picture, and the sparks still tell it.
 func _refused(hz: int) -> void:
 	await _anew(_fight.centre + Vector3.BACK * 24.0)
 	# So long after a blow that broke him he does not say no.
@@ -204,27 +208,50 @@ func _refused(hz: int) -> void:
 	_warden.fleet.combat.strike(_warden, "ram", 60.0)
 	await process_frame
 	var cam: Camera3D = _game.camera.cam
-	var spot: Vector3 = _fight.cage.refusal()
 	var ball: Vector3 = _game.player.shown_position()
-	var hidden: int = _fight.cage.find_children("CageSide*", "MeshInstance3D", true, false).filter(func(side): return side.layers == 0).size()
-	var tall := 0.0
-	if spot.is_finite():
-		var up: Vector3 = cam.global_basis.y * _warden.get_parent().find_child("ShutGrille", true, false).scale.y * Cage.NO_TALL * 0.5
-		tall = absf(cam.unproject_position(spot + up).y - cam.unproject_position(spot - up).y) / root.get_visible_rect().size.y
-	print("LAST %d Hz: grille %s, ball %s, %d cage sides hidden, it is %.0f %% of the picture's height" % [hz, spot, ball, hidden, tall * 100.0])
-	t.check("%d Hz: a blow on the shut cage puts up the grille" % hz, spot.is_finite())
+	var sides: Array = _fight.cage.find_children("CageSide*", "MeshInstance3D", true, false)
+	var hidden: int = sides.filter(func(side): return side.layers == 0).size()
+	var flashes: Array = _fight.cage.flashes()
+	var away: Vector3 = (ball - _warden.global_position) * FLAT
+	var front := 0.0
+	var behind := 0.0
+	for k in sides.size():
+		var off: float = rad_to_deg((sides[k].global_position - _warden.global_position).slide(Vector3.UP).angle_to(away))
+		if off <= 31.0:
+			front = maxf(front, flashes[k])
+		elif off > 149.0:
+			behind = maxf(behind, flashes[k])
+	var from: Array = _fight.cage.sparks()
+	var bent := 0.0
+	var swollen := 0.0
+	var seen := 0
+	var flown: Array = []
+	for i in hz / 4:
+		await physics_frame
+		await process_frame
+		bent = maxf(bent, sides.map(func(side) -> float: return absf(side.rotation.x)).max())
+		swollen = maxf(swollen, _fight.rig.nodding())
+		if i == hz / 12:
+			flown = _fight.cage.sparks()
+			seen = flown.filter(func(at: Vector3) -> bool: return cam.is_position_in_frustum(at)).size()
+	var near := INF if from.is_empty() else ball.distance_to(from[0])
+	var nearest: float = INF if flown.is_empty() else flown.map(func(at: Vector3) -> float: return at.distance_to(_game.player.shown_position())).min()
+	print("LAST %d Hz: bars before him %.2f, behind him %.2f, bent %.1f degrees, %d sides hidden, %d sparks from %.1f m, %d in the picture, nearest %.1f m, lamps +%.2f" \
+		% [hz, front, behind, rad_to_deg(bent), hidden, from.size(), near, seen, nearest, swollen])
+	t.check("%d Hz: the bars the ball met flash, and not those behind him" % hz, front > 0.6 and behind < 0.05, "%.2f, %.2f" % [front, behind])
+	t.check("%d Hz: and they shudder" % hz, rad_to_deg(bent) > 1.5, "%.1f degrees" % rad_to_deg(bent))
 	t.check("%d Hz: close to him his own cage is out of the picture" % hz, hidden > 0, str(hidden))
-	t.check("%d Hz: the grille stands by the ball and in the picture" % hz, spot.is_finite() and spot.distance_to(ball) < 7.0
-		and cam.is_position_in_frustum(spot) and tall > 0.08 and tall < 0.3, "%s, %.1f m, %.2f" % [spot, spot.distance_to(ball), tall])
-	var paints: Array = _fight.cage.refusal_paints()
-	t.check("%d Hz: nothing covers it, and it is no warning colour" % hz, paints.size() == 2 and paints.all(func(paint: StandardMaterial3D) -> bool: return paint.no_depth_test and paint.albedo_color.s < 0.15), str(paints.size()))
+	t.check("%d Hz: sparks fly from them to the ball, in the picture" % hz, near < 7.0 and seen * 2 >= flown.size() and seen > 5 and nearest < 3.0, "%d of %d, from %.1f m, nearest %.1f m" % [seen, flown.size(), near, nearest])
+	var sparks: Node = _warden.get_parent().find_child("CageSparks", true, false)
+	t.check("%d Hz: they have no warning colour" % hz, sparks.material_override.albedo_color.s < 0.15)
+	t.check("%d Hz: the lamps of what to hit instead swell once" % hz, swollen > 0.6, "%.2f" % swollen)
 	var cues: Array = _game.presentation.audio.cue_log.filter(func(cue): return cue[0] == "strike_deflected")
 	# One blow may strike him twice; the second is told and not played.
 	cues = cues.filter(func(cue): return cue[2] != "skip")
 	t.check("%d Hz: and sounds like nothing else" % hz, cues.size() == 1 and "cage_shut" in cues[0], str(cues))
 	for i in hz:
 		await physics_frame
-	t.check("%d Hz: a second later it is gone" % hz, not _fight.cage.refusal().is_finite())
+	t.check("%d Hz: a second later all of it is over" % hz, _fight.cage.sparks().is_empty() and _fight.cage.flashes().max() == 0.0 and _fight.rig.nodding() == 0.0)
 	_call_home()
 
 
@@ -255,14 +282,17 @@ func _over(at: Vector3) -> Vector3:
 
 func _steer() -> void:
 	var ball: Vector3 = _game.player.shown_position()
-	var hold: Dictionary = {}
-	if _fight.lit >= 0 or _fight.wants_knock():
-		var at: Vector3 = _fight.approach(_fight.lit, ball) + _fight.ways[_fight.lit].first.z * 4.0 if _fight.lit >= 0 else _fight.centre
-		var wish: Vector3 = (at - ball) * FLAT - _game.player.planar_velocity() * 0.34
-		var yaw: float = _game.camera.yaw
-		wish = wish.normalized()
-		hold["move"] = Vector2(wish.dot(Vector3(cos(yaw), 0.0, -sin(yaw))), wish.dot(Vector3(-sin(yaw), 0.0, -cos(yaw))))
-	_game.player.source.hold = hold
+	if _fight.lit < 0 and not _fight.wants_knock():
+		_game.player.source.hold = {}
+		return
+	var at: Vector3 = _fight.approach(_fight.lit, ball) + _fight.ways[_fight.lit].first.z * 4.0 if _fight.lit >= 0 else _fight.centre
+	_hold((at - ball) * FLAT - _game.player.planar_velocity() * 0.34)
+
+
+func _hold(wish: Vector3) -> void:
+	var yaw: float = _game.camera.yaw
+	wish = wish.normalized()
+	_game.player.source.hold = {"move": Vector2(wish.dot(Vector3(cos(yaw), 0.0, -sin(yaw))), wish.dot(Vector3(-sin(yaw), 0.0, -cos(yaw))))}
 
 
 func _marks_up() -> Array:
