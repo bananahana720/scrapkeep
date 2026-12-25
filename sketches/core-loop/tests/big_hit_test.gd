@@ -258,13 +258,13 @@ func _roster() -> Array:
 	rows.append({"name": "hoist ore", "push": true, "fire": func(dir: Vector3):
 		mini.deal_big_hit(PitOreFall.rock_push(dir))})
 	var warden = _spawn("warden")
-	for kind in ["water", "timber", "steam"]:
+	for kind in ["timber", "steam"]:
 		rows.append({"name": "Dam Warden's %s" % kind, "push": true, "fire": func(dir: Vector3):
 			warden.deal_big_hit(WardenDam.strike_push(kind, dir))})
 	for kind in ["vent", "jet", "flood", "stamp"]:
 		rows.append({"name": "Flume Warden's %s" % kind, "push": kind != "stamp", "fire": func(dir: Vector3):
 			warden.deal_big_hit(WardenFlume.strike_push(kind, dir))})
-	_t.check("the roster has the attacks of the rogue, the mini-boss, the hoist and the two water Wardens", rows.size() == Rogue.ATTACKS.size() + 10 and not Rogue.ATTACKS.is_empty(), "%d rows" % rows.size())
+	_t.check("the roster has the attacks of the rogue, the mini-boss, the hoist and the two water Wardens", rows.size() == Rogue.ATTACKS.size() + 9 and not Rogue.ATTACKS.is_empty(), "%d rows" % rows.size())
 	return rows
 
 

@@ -4,6 +4,7 @@ const BossModel := preload("res://src/boss/boss_model.gd")
 const GateWater := preload("res://src/presentation/gate_water.gd")
 const Count := preload("res://src/combat/dam_count.gd")
 const Vent := preload("res://src/combat/dam_vent.gd")
+const Drift := preload("res://src/combat/dam_drift.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Lamp := preload("res://assets/models/world_one/dw_ground_lamp.glb")
@@ -19,6 +20,7 @@ var _shore: GateWater.Shore
 var _lanes: Array[Node3D] = []
 var _glass: Array[MeshInstance3D] = []
 var _steam: Node3D
+var _timber: Node3D
 var _on: Material
 var _off: Material
 var _last := Vector3.INF
@@ -93,6 +95,7 @@ func pose(w, driver, base: Vector3) -> void:
 			_glass[i * 3 + k].material_override = _on if k < count.lit_steps() else _off
 	_last = line
 	_warn_steam(w, driver.vent)
+	_warn_timber(w, count, driver.drift)
 
 
 # Foam from the gate marks the lane that will carry, on the stream there and where water stands already. It gets whiter
@@ -132,6 +135,18 @@ func _warn_steam(w, vent) -> void:
 		_drop(_steam)
 		_steam = Telegraph.ring(self, w.terrain, Threat.Type.INSTANT, vent.centre, Vent.RADIUS, Vent.HEIGHT)
 	_steam.set_progress(1.0 - vent.remaining / Vent.WARNING)
+
+
+# The way of the timber beside the lane that carries, from the first lamp until it has come by.
+func _warn_timber(w, count, drift) -> void:
+	if not drift.lies:
+		_timber = _land(_timber)
+		return
+	if _timber == null:
+		var from: Vector3 = w.home + Vector3(drift.across, 0.0, Drift.FROM)
+		_timber = Telegraph.lane(self, w.terrain, Threat.Type.INSTANT, from, Vector3.FORWARD, Drift.FROM - Drift.TO, Drift.HALF_M * 2.0, Drift.HIGH_M)
+	# Its light stays until the timber has gone down all of it.
+	_timber.set_progress(clampf(drift.runs_in(count), 0.0, 0.99))
 
 
 func _land(mark: Node3D) -> Node3D:

@@ -56,7 +56,7 @@ func _part(part: int) -> void:
 		t.check(at + "and not out of the yard", far + moved.y < 80.0, str(moved))
 	var beyond := await _lies(part, 0.0, Count.REACH + 4.0)
 	t.check(at + "past the end of the wave it stays where it is", beyond.length() < 0.5, str(beyond))
-	var beside := await _lies(part, Count.SPAN + 10.0, 10.0)
+	var beside := await _lies(part, Count.SPAN + 3.6, 10.0)
 	t.check(at + "and beside the lane too", beside.length() < 0.5, str(beside))
 	t.eq(at + "no wave takes health", hits, 0)
 
