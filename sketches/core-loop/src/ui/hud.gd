@@ -1042,12 +1042,14 @@ func _drop_tune_cards() -> void:
 		_ach_panel.visible = false
 
 
-# The gauge, the purse and the friend in the bottom left corner, and the tools beside them.
+# The gauge, the purse and the friend in the bottom left corner, the pickup names over them and the tools beside them.
 func gauge_rects() -> Array[Rect2]:
 	var out: Array[Rect2] = [ability_bar.drawn_rect()]
 	for piece in [_health, _cogs, _companion]:
 		if piece != null and piece.is_visible_in_tree():
 			out.append(piece.get_global_rect())
+	if pickup_lines.showing():
+		out.append(pickup_lines.rect())
 	return out
 
 

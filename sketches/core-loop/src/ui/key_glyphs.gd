@@ -887,8 +887,6 @@ func _red_marks() -> Array[Rect2]:
 # The instruments a mark gives way to.
 func _tools() -> Array[Rect2]:
 	var out: Array[Rect2] = game.hud.gauge_rects()
-	if game.hud.pickup_lines.showing():
-		out.append(game.hud.pickup_lines.rect())
 	if game.hud.boss_bar_up():
 		out.append(game.hud.boss_plate.get_global_rect())
 	return out
@@ -926,8 +924,6 @@ func _clear_sight(cam: Camera3D, ball: Vector3, placed: Array) -> void:
 		var right := rect.position.x
 		var left: float = item.anchor_x - (wanted.end.x - item.anchor_x)
 		var beside := _on_machine(verb)
-		if beside and verb != PULL:
-			rect.position.y = maxf(KeyRoom.above(rect, _tools()).position.y, area.position.y)
 		var nearer := 0.0
 		if beside:
 			# It belongs to its mark, so it goes round the ball and the aim one by one, on the shorter way.
@@ -955,6 +951,8 @@ func _clear_sight(cam: Camera3D, ball: Vector3, placed: Array) -> void:
 			left_side = true
 		_left_of_anchor[verb] = left_side
 		rect.position.x = clampf(left if left_side else right, area.position.x, area.end.x - rect.size.x)
+		if beside and verb != PULL:
+			rect.position.y = maxf(KeyRoom.above(rect, _tools()).position.y, area.position.y)
 		if previous.has_area() and rect.grow(UiTokens.GAP_XS).intersects(previous):
 			var below := previous.position.y + STACK
 			rect.position.y = below if below + rect.size.y <= area.end.y else previous.position.y - STACK
