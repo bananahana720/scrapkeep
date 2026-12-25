@@ -631,7 +631,8 @@ func _aim_lift() -> void:
 func _tell_who_carries(on: bool) -> void:
 	var carry = _ctx.get("carry") if _ctx != null else null
 	if carry != null:
-		carry.ride("trough %d" % get_instance_id(), on)
+		var key := "trough %d" % get_instance_id()
+		carry.ride(key, on)
 
 
 func _process(delta: float) -> void:
@@ -803,7 +804,6 @@ func _enemies_under(reach: Vector2, stands: Transform3D, now: Transform3D) -> Ar
 		if not DamageDoor.dead(enemy) and not SiltBoil.set_piece(enemy) and enemy.global_position.distance_squared_to(now.origin) < NEAR_M * NEAR_M \
 				and TroughBurst.covers(trough, reach, stands, now, enemy.global_position):
 			out.append(enemy)
-	out.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.get_instance_id() < b.get_instance_id())
 	return out
 
 

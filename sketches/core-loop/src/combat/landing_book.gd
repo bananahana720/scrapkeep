@@ -51,6 +51,9 @@ static var _anchor := Vector3.ZERO
 static var _ball_at := Vector3.ZERO
 static var _exit_yaw := INF
 static var _loose := 0
+static var _numbers := {}
+# Counts the bookings, so that two on one tick keep their order.
+static var _order := 0
 static var _big_fight := false
 
 
@@ -68,6 +71,8 @@ static func _reset() -> void:
 	_ball_at = Vector3.ZERO
 	_exit_yaw = INF
 	_loose = 0
+	_numbers = {}
+	_order = 0
 	_big_fight = false
 
 
@@ -147,7 +152,12 @@ static func watch(at: Vector3, speed: float, mounted_now: bool, stage: int, big_
 
 
 static func _key(unit: Object, slot: int) -> int:
-	return unit.get_instance_id() * 4 + slot
+	return _number_of(unit) * 4 + slot
+
+
+# Units are numbered as they are first asked for, so that a run played again gives every booking the same name.
+static func _number_of(unit: Object) -> int:
+	return _numbers.get_or_add(unit.get_instance_id(), _numbers.size())
 
 
 static func entry_of(unit: Object, slot := MAIN) -> Dictionary:
@@ -185,8 +195,9 @@ static func claim(unit: Node3D, lead: float, slot := MAIN, big := false) -> void
 
 static func _write(unit: Node3D, slot: int, at: float, booked: float, big := false) -> void:
 	var key := _key(unit, slot)
+	_order += 1
 	_entries[key] = {"id": key, "unit": unit, "by": unit.get_instance_id(), "tick": at, "booked": booked,
-		"from": unit.global_position, "loose": false, "big": big}
+		"from": unit.global_position, "loose": false, "big": big, "order": _order}
 
 
 static func due(unit: Object, lead: float, slot := MAIN) -> bool:
@@ -290,9 +301,9 @@ static func incoming() -> Array:
 		if is_instance_valid(unit) and (unit as Node3D).is_inside_tree():
 			entry.from = (unit as Node3D).global_position
 		var warn := maxf(float(entry.tick) - float(entry.booked), 1.0)
-		out.append({"id": entry.id, "from": entry.from, "left": seconds(left), "warn": minf(seconds(warn), float(row().warn)), "booked": entry.booked})
+		out.append({"id": entry.id, "from": entry.from, "left": seconds(left), "warn": minf(seconds(warn), float(row().warn)), "booked": entry.booked, "order": entry.order})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		return a.left < b.left if not is_equal_approx(a.left, b.left) else (a.booked < b.booked if a.booked != b.booked else a.id < b.id))
+		return a.left < b.left if not is_equal_approx(a.left, b.left) else a.order < b.order)
 	return out
 
 

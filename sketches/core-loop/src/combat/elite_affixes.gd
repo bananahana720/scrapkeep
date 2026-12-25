@@ -471,11 +471,16 @@ static func _says_name(rig: Node3D, ball: Vector3) -> bool:
 	if not ball.is_finite() or not rig.is_inside_tree():
 		return true
 	var mine := _name_gap(rig, ball)
+	# Of two just as near, the one that comes first in the scene.
+	var is_first := true
 	for other: Node3D in rig.get_tree().get_nodes_in_group(RIGS):
-		if other == rig or not other.get_meta("warns") or not other.is_visible_in_tree():
+		if other == rig:
+			is_first = false
+			continue
+		if not other.get_meta("warns") or not other.is_visible_in_tree():
 			continue
 		var gap := _name_gap(other, ball)
-		if gap < mine or gap == mine and other.get_instance_id() < rig.get_instance_id():
+		if gap < mine or gap == mine and is_first:
 			return false
 	return true
 
