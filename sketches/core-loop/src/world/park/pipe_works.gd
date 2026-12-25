@@ -267,6 +267,13 @@ func _build_channel(row: Dictionary, paths: Dictionary) -> void:
 	var tint := String(row.get("tint", "plain"))
 	var body := _solid(String(row["id"]), _closed(tris, row, paths), tint)
 	_build_rail(body, PipeSweep.rail(row, path))
+	if row.has("skirt_to"):
+		# With the grip of a floor, a ball pressed into the corner of two sides stays there whatever the keys say.
+		var skirt := PipeSweep.skirt(path, float(row["skirt_to"]), row.get("closed_start", false), float(row.get("hem_to", -INF)))
+		var sides := _solid(body.name + "_sides", skirt, tint)
+		sides.physics_material_override = PhysicsMaterial.new()
+		sides.physics_material_override.friction = WALL_GRIP
+		sides.reparent(body, false)
 	if row.has("lid"):
 		# While the lid holds, the ball rolls on the uncut surface: the seam round a hole throws it.
 		var under := _shape(_closed(whole, row, paths))
@@ -314,13 +321,13 @@ func _build_rail(channel: StaticBody3D, feet: PackedVector3Array) -> void:
 
 
 ## A channel's surface as it meets its neighbours: less what lies inside a channel it merges with, plus
-## its skirt.
+## its run-out.
 func _closed(tris: Array, row: Dictionary, paths: Dictionary) -> Array:
 	var out := tris.duplicate()
 	for other: String in row.get("merges", []):
 		out = out.filter(func(t): return not PipeSweep.holds(paths[other], (t[0] + t[1] + t[2]) / 3.0))
-	if row.has("skirt_to"):
-		out.append_array(PipeSweep.skirt(paths[row["id"]], float(row["skirt_to"]), row.get("closed_start", false)))
+	if row.has("hem_to"):
+		out.append_array(PipeSweep.hem(paths[row["id"]], float(row["hem_to"])))
 	return out
 
 
