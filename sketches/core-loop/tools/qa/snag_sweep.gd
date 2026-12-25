@@ -23,7 +23,7 @@ func _initialize() -> void:
 		return
 	var shard := String(_settings.get("shard", "0/1")).split("/")
 	if not _settings.has("out") or not _settings.has("map") or shard.size() != 2 or int(shard[1]) < 1 or int(shard[0]) >= int(shard[1]):
-		printerr("snag_sweep: --map=<park map|arena> --out=<file.json> [--shard=i/n] [--seed=1] [--only=<substring>] [--fast_only=1]  or  --merge=<a.json>,<b.json> --out=<file.json>")
+		printerr("snag_sweep: --map=<park map|arena> --out=<file.json> [--shard=i/n] [--seed=1] [--only=<substring>] [--fast_only=1] [--low_only=1]  or  --merge=<a.json>,<b.json> --out=<file.json>")
 		quit(2)
 		return
 	_run.call_deferred()
@@ -122,7 +122,7 @@ func _run() -> void:
 	var controls := []
 	var throws := []
 	for n in all.size():
-		if n % sn != si or (only != "" and only not in String(all[n].path)):
+		if n % sn != si or (only != "" and only not in String(all[n].path)) or (_settings.has("low_only") and not Probe.is_low(all[n])):
 			continue
 		meta["pieces_in_shard"] += 1
 		var pc: Vector3 = Probe.center(all[n])

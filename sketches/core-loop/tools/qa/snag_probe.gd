@@ -175,10 +175,15 @@ func lanes(piece: Dictionary) -> Array:
 	return out
 
 
+# Low enough for a ball to ride over.
+static func is_low(piece: Dictionary) -> bool:
+	return (piece.aabb as AABB).size.y <= RIDE_H
+
+
 # The lanes a fast ball takes over a piece: a low one's ride lanes, and straight across a tall one from every side.
 func fast_lanes(piece: Dictionary) -> Array:
 	var box: AABB = piece.aabb
-	if box.size.y <= RIDE_H:
+	if is_low(piece):
 		return lanes(piece)
 	var out := []
 	var yaw: float = piece.yaw
