@@ -11,7 +11,27 @@ const CAGE_SIDES := 8
 const CAGE_BARS := 3.2
 const CAGE_PITCH := 2.6
 
+# The park's own stones, broken off the same rock as the walls.
+const STONES := [
+	"res://assets/models/rubble/w2_block_a_lod2.glb",
+	"res://assets/models/rubble/w2_block_b_lod2.glb",
+	"res://assets/models/rubble/w2_block_c_lod2.glb",
+]
+
+static var _park_rock := Callable()
+static var _stone_meshes := {}
+
 var _paint := {}
+
+
+# Who paints the park's rock: given a slot's name, it returns the paint. Without it the stones keep plain slag.
+static func set_park_rock(paint: Callable) -> void:
+	_park_rock = paint
+
+
+static func reset_for_tests() -> void:
+	_park_rock = Callable()
+	_stone_meshes.clear()
 
 
 func iron() -> StandardMaterial3D:
@@ -30,16 +50,16 @@ func timber() -> StandardMaterial3D:
 	return _plain("timber", Palette.SANDSTONE.darkened(0.28), 0.0)
 
 
-# The heap under the stones: the Pit's red-brown rock, broken small and dark, so the stones and timbers stand off it.
+# The heap under the stones: dry crushed rock in the brown of the stones, so the ramp is one heap.
 func spoil() -> StandardMaterial3D:
-	return _surface("w2_cinder_slag", Color(0.44, 0.33, 0.28), 5.0, true)
+	return _surface("w2_cinder_slag", Color(0.816, 0.675, 0.53), 5.0, true)
 
 
-# The broken ore itself, on the ramps and in the falling loads. Each stone and each of its faces brings its own shade.
-func ore() -> StandardMaterial3D:
+# The broken rock itself, on the ramps and in the falling loads.
+func ore() -> Material:
+	if _park_rock.is_valid():
+		return _park_rock.call("world_rock_loose")
 	var mat := _surface("w2_cinder_slag", Color(1.5, 1.5, 1.5), 3.0, false)
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
 	mat.roughness = 0.9
 	return mat
 
@@ -59,9 +79,57 @@ func skip_iron() -> StandardMaterial3D:
 	return mat
 
 
+# Cream paint on riveted plate, for what the player can use. The mesh lays it, so the seams run across the lane.
+func painted_steel() -> StandardMaterial3D:
+	return _steel("painted_steel", CREAM_ON_STEEL, false)
+
+
+# The same paint on a beam that has no picture coordinates of its own.
+func painted_beam() -> StandardMaterial3D:
+	var mat := _steel("painted_beam", CREAM_ON_STEEL, true)
+	# Slid so that a beam round its own middle gets the plate's riveted seam and the rust under it.
+	mat.uv1_offset = Vector3(0.0, -0.25, 0.0)
+	return mat
+
+
+# The posts of a gate: the same plate under old dark paint, so only the cream says "hit this".
+func gate_iron() -> StandardMaterial3D:
+	return _steel("gate_iron", Color(0.34, 0.27, 0.24), true)
+
+
+# The cage's roof in old yellow and its floor in red lead, on the same plate. Neither is as bright as the cream.
+func cage_yellow() -> StandardMaterial3D:
+	return _steel("cage_yellow", Color(1.2, 0.82, 0.36), true)
+
+
+func cage_red() -> StandardMaterial3D:
+	return _steel("cage_red", Color(0.72, 0.42, 0.32), true)
+
+
+func _steel(key: String, tint: Color, wrapped: bool) -> StandardMaterial3D:
+	if not _paint.has(key):
+		var mat: StandardMaterial3D = skip_iron().duplicate()
+		mat.resource_name = "pit_hoist_" + key
+		mat.albedo_color = tint
+		mat.metallic = 0.1
+		mat.uv1_triplanar = wrapped
+		mat.vertex_color_use_as_albedo = not wrapped
+		if wrapped:
+			mat.uv1_scale = Vector3.ONE / IRON_TILE
+		_paint[key] = mat
+	return _paint[key]
+
+
 # Worn cream paint: what the player can use.
 func cream() -> StandardMaterial3D:
 	return _plain("cream", Palette.LEDGER_CREAM.darkened(0.06), 0.0)
+
+
+# Cream that shows its own shape at night: the light that runs when a skip is struck.
+static func lit_cream() -> StandardMaterial3D:
+	var mat := Palette.unshaded(Palette.LEDGER_CREAM)
+	mat.resource_name = "pit_hoist_lit_cream"
+	return mat
 
 
 func _surface(id: String, tint: Color, metres: float, world: bool) -> StandardMaterial3D:
@@ -225,36 +293,53 @@ static func ore_warning() -> ArrayMesh:
 	return st.commit()
 
 
-# A broken piece of rock, `radius` across its widest: two rough rings and two points, every face flat
-# and in its own tone of `shade`, so the edges show from far off.
-static func shard(radius: float, turn: int, shade := Color.WHITE) -> ArrayMesh:
-	var rough := func(k: int) -> float: return 0.5 + 0.5 * absf(sin(float(k * 37 + turn * 11 + 3)))
-	var top: Vector3 = Vector3.UP * radius * rough.call(10)
-	var bottom: Vector3 = Vector3.DOWN * radius * rough.call(11)
-	var high: Array[Vector3] = []
-	var low: Array[Vector3] = []
-	for k in 5:
-		high.append(Vector3(0.8, 0.45, 0.0).rotated(Vector3.UP, TAU * k / 5.0) * radius * rough.call(k))
-		low.append(Vector3(0.9, -0.4, 0.0).rotated(Vector3.UP, TAU * (k + 0.5) / 5.0) * radius * rough.call(k + 5))
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(-1)
-	var face_at := 0
-	for k in 5:
-		var n := (k + 1) % 5
-		for face: Array in [[top, high[k], high[n]], [high[k], low[k], high[n]], [high[n], low[k], low[n]], [bottom, low[n], low[k]]]:
-			# Godot shows the face whose corners run clockwise to the eye.
-			var inward: bool = (face[1] - face[0]).cross(face[2] - face[0]).dot(face[0] + face[1] + face[2]) < 0.0
-			face_at += 1
-			st.set_color(shade * FACE_TONES[(face_at * 3 + turn) % FACE_TONES.size()])
-			for i in ([0, 1, 2] if inward else [0, 2, 1]):
-				st.add_vertex(face[i])
-	st.generate_normals()
-	return st.commit()
+# A thick arrow pointing down, its middle at the origin, 3.4 m tall.
+static func arrow_down() -> ArrayMesh:
+	var outline := [Vector2(-0.55, 1.7), Vector2(0.55, 1.7), Vector2(0.55, 0.0), Vector2(1.5, 0.0), Vector2(0.0, -1.7),
+		Vector2(-1.5, 0.0), Vector2(-0.55, 0.0)]
+	var faces := PackedVector3Array()
+	for z in [-0.18, 0.18]:
+		for tri: Array in [[0, 1, 2], [0, 2, 6], [3, 4, 5]]:
+			for k: int in tri:
+				faces.append(Vector3(outline[k].x, outline[k].y, z))
+	for k in outline.size():
+		var a: Vector2 = outline[k]
+		var b: Vector2 = outline[(k + 1) % outline.size()]
+		var quad := [Vector3(a.x, a.y, -0.18), Vector3(b.x, b.y, -0.18), Vector3(b.x, b.y, 0.18), Vector3(a.x, a.y, 0.18)]
+		faces.append_array([quad[0], quad[1], quad[2], quad[0], quad[2], quad[3]])
+	return skin(faces, true)
 
 
-const ORE_SHADES := [Color("8a6856"), Color("9b7760"), Color("75594b"), Color("a88468"), Color("806050"), Color("665046")]
-const FACE_TONES := [1.0, 0.5, 0.78, 0.36, 0.9, 0.62, 0.44]
+# A cargo hook with its eye, 4 m tall, that turns to the lens and is gone right before it: this takes the harpoon.
+static func hook_sign() -> ArrayMesh:
+	var faces := PackedVector3Array()
+	var spine := [Vector3(-0.5, 1.5, 0.0), Vector3(-0.5, 0.6, 0.0)]
+	for k in 12:
+		var turn := lerpf(PI, TAU + 0.6, k / 11.0)
+		spine.append(Vector3(0.4 + 0.9 * cos(turn), -0.4 + 0.9 * sin(turn), 0.0))
+	beam(faces, spine, 0.5, 0.3, Vector3.BACK)
+	var eye := range(13).map(func(k: int) -> Vector3: return Vector3(-0.5 + 0.5 * sin(TAU * k / 12.0), 2.0 + 0.5 * cos(TAU * k / 12.0), 0.0))
+	beam(faces, eye, 0.28, 0.3, Vector3.BACK)
+	var mesh := skin(faces, true)
+	var paint := lit_cream()
+	paint.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+	paint.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+	paint.distance_fade_min_distance = 4.0
+	paint.distance_fade_max_distance = 8.0
+	mesh.surface_set_material(0, paint)
+	return mesh
+
+
+# A low flat ring from `inner` to `outer`.
+static func hoop(inner: float, outer: float) -> TorusMesh:
+	var mesh := TorusMesh.new()
+	mesh.inner_radius = inner
+	mesh.outer_radius = outer
+	mesh.rings = 40
+	mesh.ring_segments = 6
+	return mesh
+
+
 const ORE_SHAPES := 3
 const PROP_SIDES := 9
 const PROP_RINGS := 26
@@ -298,19 +383,48 @@ static func _bowed(out: Vector3, up: float, long: float, wear: int) -> Vector3:
 	return out * (PROP_BOW * (1.0 - absf(up - PROP_BITE_UP * 1.6) / (long - PROP_BITE_UP * 1.6)) if wear == 2 else 0.0) * clampf(up / 2.0, 0.0, 1.0)
 
 
-# Stones lying at `places`, each its own size, turn and shade. Three shapes, so a whole heap is three draws.
-static func stones(places: Array[Transform3D], mat: Material, turn: int) -> Array[MultiMeshInstance3D]:
+# A stone of the park, `turn` picks which, its middle at 0 and reaching 1 out to the side.
+static func stone(turn: int) -> Mesh:
+	var path: String = STONES[posmod(turn, STONES.size())]
+	if not _stone_meshes.has(path):
+		_stone_meshes[path] = _unit_stone(path)
+	return _stone_meshes[path]
+
+
+static func _unit_stone(path: String) -> Mesh:
+	var model: Node = load(path).instantiate()
+	var found := model.find_children("*", "MeshInstance3D", true, false)
+	var source: Mesh = found[0].mesh
+	model.free()
+	var bounds := source.get_aabb()
+	var arrays := source.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	for i in points.size():
+		points[i] = (points[i] - bounds.get_center()) * 2.0 / maxf(bounds.size.x, bounds.size.z)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+# One loose stone of `radius`.
+func loose_stone(radius: float, turn: int) -> MeshInstance3D:
+	var node := view(stone(turn), ore())
+	node.scale = Vector3.ONE * radius
+	return node
+
+
+# Stones lying at `places`, each its own size and turn. Three shapes, so a whole heap is three draws.
+static func stones(places: Array[Transform3D], mat: Material) -> Array[MultiMeshInstance3D]:
 	var out: Array[MultiMeshInstance3D] = []
 	for shape in ORE_SHAPES:
 		var many := MultiMesh.new()
 		many.transform_format = MultiMesh.TRANSFORM_3D
-		many.use_colors = true
-		many.mesh = shard(1.0, shape + 1)
+		many.mesh = stone(shape)
 		many.instance_count = (places.size() + ORE_SHAPES - 1 - shape) / ORE_SHAPES
 		for k in many.instance_count:
 			var n := k * ORE_SHAPES + shape
 			many.set_instance_transform(k, places[n])
-			many.set_instance_color(k, ORE_SHADES[(n * 7 + turn + n / 5) % ORE_SHADES.size()])
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = many
 		node.material_override = mat
@@ -336,6 +450,8 @@ static func beam(faces: PackedVector3Array, spine: Array, wide: float, thick: fl
 
 
 const IRON_TILE := 6.0
+const CREAM_ON_STEEL := Color(1.4, 1.36, 1.18)
+const RIM_TONE := Color(0.72, 0.6, 0.48)
 const IRON_ROWS := 6
 const RIB_EVERY := 2.8
 const RIB_WIDE := 0.5
@@ -380,6 +496,34 @@ static func skip_side(edge: Array, foot: Array) -> ArrayMesh:
 	st.generate_normals()
 	st.generate_tangents()
 	return st.commit()
+
+
+# The floor of a skip: painted plate, its seams across `along`, rubbed down to the metal and rusty round its rim.
+static func painted_floor(faces: PackedVector3Array, along: Vector3) -> ArrayMesh:
+	var uses := {}
+	for i in range(0, faces.size(), 3):
+		for k in 3:
+			var line := _line(faces[i + k], faces[i + (k + 1) % 3])
+			uses[line] = uses.get(line, 0) + 1
+	var rim := {}
+	for line: Array in uses:
+		if uses[line] == 1:
+			rim[line[0]] = true
+			rim[line[1]] = true
+	var side := along.cross(Vector3.UP)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for at in faces:
+		_corner(st, at, Vector2(at.dot(side), -at.dot(along)) / IRON_TILE, RIM_TONE if rim.has(at.snappedf(0.01)) else Color.WHITE)
+	st.generate_normals()
+	st.generate_tangents()
+	return st.commit()
+
+
+static func _line(a: Vector3, b: Vector3) -> Array:
+	var ends := [a.snappedf(0.01), b.snappedf(0.01)]
+	ends.sort()
+	return ends
 
 
 # The upright plates that close a skip's ends.

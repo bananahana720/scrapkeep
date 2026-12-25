@@ -226,8 +226,8 @@ static func candidates(graph, map) -> PackedInt32Array:
 	for spec in map.activity_sites:
 		blocked.append({"at": spec.at})
 	var lines := {}
-	for n in graph.node_count():
-		if graph.flags(n) & Graph.LINE != 0:
+	for n: int in graph.node_count():
+		if int(graph.flags(n)) & Graph.LINE != 0:
 			var p: Vector3 = graph.position(n)
 			var cell := Vector2i(floori(p.x / CLEAR_M), floori(p.z / CLEAR_M))
 			if not lines.has(cell):
@@ -248,7 +248,7 @@ static func candidates(graph, map) -> PackedInt32Array:
 				for q in lines.get(cell + Vector2i(dx, dz), []):
 					if at.distance_to(q) <= CLEAR_M:
 						near_line = true
-		if not near_line and graph.d_spawn_node(n) < INF and graph.d_landmark_node(n) < INF:
+		if not near_line and float(graph.d_spawn_node(n)) < INF and float(graph.d_landmark_node(n)) < INF:
 			out.append(n)
 	return out
 
