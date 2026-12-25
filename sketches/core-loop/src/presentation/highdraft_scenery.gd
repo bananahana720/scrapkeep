@@ -2075,6 +2075,9 @@ static func _place_hd_batch(parent: Node3D, group_name: String, asset: String, x
 		return
 	var inst := packed.instantiate() as Node3D
 	CampSurfaces.apply_to_node(inst, 3, false)
+	if asset == "hd_bullwheel":
+		# Nothing of it is solid: the ball rolls in under its covers, and the camera with it.
+		ClearViewProps.mark(inst)
 	var holder := Node3D.new()
 	holder.name = group_name
 	parent.add_child(holder)

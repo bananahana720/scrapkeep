@@ -40,6 +40,9 @@ const MEET_WITHIN := 172.0
 const PALM_HEIGHT := 2.9
 # The ring hangs higher than the hand, or it would stand in the ground.
 const RING_RISE := 6.1
+# The eye that is lit while he can be rammed, and how far its front is from its middle.
+const EYE_BONE := "Lens"
+const EYE_FRONT_M := 1.5
 # He keeps before a ball that comes at him and would pass his middle by less than this, and lets every other one go.
 const KEEPS_M := 5.0
 const KEEPS_MPS := 8.0
@@ -88,9 +91,12 @@ const HEARD_M := 24.0
 # The ways up out of the bowl: where the first cable takes the ball, and the ropes its last one can point at. Where the
 # west wheel forks, one branch runs and the other stands still.
 const WHEELS := [
-	{"first": "bullwheel_east_1", "mouth": Vector3(80, 50, 650), "ropes": [1]},
-	{"first": "bullwheel_west_1", "mouth": Vector3(-140, 50, 492), "ropes": [2, 0]},
+	{"first": "bullwheel_east_1", "mouth": Vector3(80, 50, 650), "way": Vector3(85, 0, 18), "ropes": [1]},
+	{"first": "bullwheel_west_1", "mouth": Vector3(-140, 50, 492), "way": Vector3(-85, 0, -17), "ropes": [2, 0]},
 ]
+# A wheel's high sign is two posts on the ground, so far to each side of its ring. His hand breaks one that is this near it.
+const POSTS_M := 25.0
+const POST_REACH_M := 1.5
 const FORK := {0: "bullwheel_west_3", 2: "bullwheel_west_5"}
 # A rope is within reach of a ball so near, and so high above the bowl for every metre to it. Once it is, less will do.
 const REACH_M := 235.0
@@ -149,6 +155,10 @@ var struck := {"pluck": 0, "ballast": 0}
 var knocks := 0
 var answer_every_s := ANSWER_EVERY_S
 var _knocked := PackedFloat32Array([INF, INF, INF])
+# The same for the drums. They never give.
+var thuds := 0
+var _thudded := INF
+var _speed_before := Vector3.ZERO
 var _view: Moorings
 var _rig
 var _lean := Vector3.ZERO
@@ -181,6 +191,8 @@ var _rolls := 0.0
 var _down := 0.0
 var _next_string := 0
 var _near := false
+# Where the posts of the high signs stand that he has not broken.
+var posts: Array[Dictionary] = []
 var _aloft := false
 var _wheel := -1
 var _aboard := -1
@@ -205,6 +217,28 @@ func stands_ready() -> bool:
 # Where he waits, and the way a ball comes from which he waits for.
 func meets() -> Dictionary:
 	return {"at": _meet, "way": _meet_way}
+
+
+# "Hit this now" is said as long as a ram counts: from the cut until the blow, also while he swings round for another try.
+func shows_open() -> bool:
+	return draws_hook()
+
+
+# The front of the eye he holds out before his palm: that is what a ball meets first. INF while he cannot be rammed.
+func open_point(w) -> Vector3:
+	return _eye(w) * (Vector3.BACK * EYE_FRONT_M) if shows_open() else Vector3.INF
+
+
+# His own lamps are dark while the one light says where to hit.
+func lamps_out() -> bool:
+	return shows_open()
+
+
+# The middle of the eye, z out of it toward what it looks at. The bone's own y is the way it looks.
+func _eye(w) -> Transform3D:
+	var bone: Transform3D = w.bone_place(EYE_BONE)
+	var on := bone.basis.orthonormalized()
+	return Transform3D(Basis(on.x, -on.z, on.y), bone.origin)
 
 
 # The hook's cross says GUARDED on a Warden nobody can hurt. Not while it hangs low, and not over the blow itself.
@@ -240,6 +274,10 @@ func install(w) -> void:
 	_view = Moorings.new()
 	w.add_child(_view)
 	_view.build(w.terrain, FEET, TOPS, HOLDS)
+	_view.hang_hoops(WHEELS)
+	for wheel: Dictionary in WHEELS:
+		for side: float in [-1.0, 1.0]:
+			posts.append({"first": wheel.first, "at": wheel.mouth + wheel.way.normalized().cross(Vector3.UP) * POSTS_M * side})
 
 
 func step(w, delta: float) -> void:
@@ -248,9 +286,13 @@ func step(w, delta: float) -> void:
 		if is_instance_valid(_rig):
 			# Continue keeps the park, and with it what a fight before this one did to the mountain.
 			_rig.bring_to(_rig.HANGING, w.terrain, w.target)
+			for wheel: Dictionary in WHEELS:
+				_view.hang_sign(wheel.first, _rig.wheel_sign())
 	var p = w.target
 	var at: Vector3 = p.shown_position()
 	var v: Vector3 = p.state.velocity
+	var before := _speed_before
+	_speed_before = v
 	_rock(delta)
 	if _fall > 0.0:
 		_fall += delta
@@ -264,15 +306,21 @@ func step(w, delta: float) -> void:
 		return
 	_since_cut += delta
 	_swing_core(w, at, v, delta)
+	_break_posts(w)
 	if at.distance_to(w.home) < 300.0 and (cuts() > 0 or open()):
 		_attack(w, at, v, delta)
 	_step_marks(w, at, v, delta)
 	_find_way(w, at, v, delta)
+	_view.call_rope(rope_to_cut())
 	_view.advance(delta)
 	_view.pose(w.global_position + Vector3.UP * RING_RISE * _held, at, gone, hits, open(), _rig)
+	_view.light_eye(_eye(w), shows_open(), delta)
 	if open() and _flung < 0.0 and rams(w, at, v):
 		_strike(w, v)
 		return
+	_thudded += delta
+	if _thudded >= answer_every_s and _view.winch_hit(at, before, v) >= 0:
+		_thud(w, at, before)
 	for k in _knocked.size():
 		_knocked[k] += delta
 	var i := rope_round(at)
@@ -280,7 +328,7 @@ func step(w, delta: float) -> void:
 		return
 	if rope_at(w.terrain, at) == i and v.length() >= RAM:
 		_cut(w, i, at, v)
-	elif not p.state.grounded and at.y > w.terrain.height(at.x, at.z) + DRUM_M and touches_rope(w.terrain, i, at):
+	elif not p.state.grounded and at.y > w.terrain.height(at.x, at.z) + DRUM_M and touches_rope(w.terrain, i, at - _view.sag_of(i, at.y)):
 		_hold(w, i, at, v)
 
 
@@ -305,13 +353,18 @@ func rope_middle(index: int, height: float) -> Vector3:
 	return _view.middle_of(index, height) if is_instance_valid(_view) else slice_at(index, height)
 
 
+# The lump on a rope is part of the rope a pilot sees, so it is hit as far out as it is drawn.
+func _swell(index: int, height: float) -> float:
+	return _view.swell_of(index, height) if is_instance_valid(_view) else 1.0
+
+
 # The uncut rope round this place, or -1.
 func rope_round(at: Vector3) -> int:
 	for i in FEET.size():
 		if gone[i]:
 			continue
 		var along := inverse_lerp(FEET[i].y, TOPS[i].y, at.y)
-		if along < 0.0 or along > 1.0 or at.distance_to(rope_middle(i, at.y)) > BRAID + Tuning.RADIUS:
+		if along < 0.0 or along > 1.0 or at.distance_to(rope_middle(i, at.y)) > BRAID * _swell(i, at.y) + Tuning.RADIUS:
 			continue
 		return i
 	return -1
@@ -344,6 +397,15 @@ func _hold(w, i: int, at: Vector3, v: Vector3) -> void:
 		way = (TOPS[i] - FEET[i]).slide(Vector3.UP).cross(Vector3.UP)
 	_view.knock(i, at, way.normalized(), w.terrain)
 	_sound(w, "guard_creak", at, 0.55)
+
+
+# The drum is not what has to be hit: a short dead thud and a little dust, and nothing of it moves.
+func _thud(w, at: Vector3, v: Vector3) -> void:
+	_thudded = 0.0
+	thuds += 1
+	var way := v.slide(Vector3.UP)
+	_view.knock_drum(at, way.normalized() if way.length() > 1.0 else Vector3.FORWARD)
+	_sound(w, "land_thud", at, 0.6)
 
 
 # The mountain falls over sideways in the picture of whoever cut the rope: away from the side the rope stood on.
@@ -476,6 +538,18 @@ func _swing_core(w, at: Vector3, v: Vector3, delta: float) -> void:
 		_begin_swing(w)
 
 
+# No post stands between a ball and the hand it is to hit: where he holds it down, it breaks what it touches.
+func _break_posts(w) -> void:
+	if _held < 0.5:
+		return
+	for i in range(posts.size() - 1, -1, -1):
+		var at: Vector3 = posts[i].at
+		at.y = w.global_position.y
+		if at.distance_to(w.global_position) < 3.0 * EYE and w.nearest_point(at).distance_to(at) < POST_REACH_M:
+			_view.break_sign(posts[i].first, at)
+			posts.remove_at(i)
+
+
 func _begin_swing(w) -> void:
 	_swing_from = _hang
 	_turned = w.basis.get_rotation_quaternion()
@@ -508,6 +582,7 @@ func _signal_hit(w, speed: float) -> void:
 func _strike(w, v: Vector3) -> void:
 	_signal_hit(w, v.length())
 	_sound(w, "smash_crack", w.global_position, 0.85)
+	_view.light_eye(_eye(w), false, 0.0)
 	hits += 1
 	_idle = 0.0
 	var heading := v.slide(Vector3.UP).normalized()
@@ -517,6 +592,9 @@ func _strike(w, v: Vector3) -> void:
 		_launch = heading * _way_off(w.global_position, heading)
 		# The bar is empty with the blow. The fight ends when he has fallen.
 		w.apply_posture_hit({"knot": true, "dealt": 0.0})
+		var park = _machines(w)
+		if park != null:
+			_view.leave_signs(park, w.fleet.ctx.events.stage_entered)
 		_view.break_chain(w.global_position)
 		_clear_marks()
 		if is_instance_valid(_rig):
@@ -575,6 +653,16 @@ func _find_way(w, at: Vector3, v: Vector3, delta: float) -> void:
 			_wheel = i
 
 
+# The rope that is to be cut next, from wherever the ball is: the one it flies or rides to, else the one the marked wheel
+# leads to. None while he is down to be hit.
+func rope_to_cut() -> int:
+	if not _near or _fall > 0.0 or open():
+		return -1
+	if _aloft:
+		return _rope
+	return WHEELS[_wheel].ropes.filter(func(i: int) -> bool: return not gone[i])[0] if _wheel >= 0 and _leads(WHEELS[_wheel]) else -1
+
+
 # The uncut rope this flight can meet if nobody steers, or -1. Honest or not at all: a rope is never shown to a ball
 # that is too low for it, too far from it or on its way past it.
 func rope_called(at: Vector3, v: Vector3) -> int:
@@ -612,9 +700,14 @@ static func _world_of(w):
 	return ctx.root.get("world") if ctx != null and ctx.root != null else null
 
 
-func _run_cables(w) -> void:
+func _machines(w):
 	var world = _world_of(w)
-	var machines = world.contraptions.get(w.fleet.ctx.flow.stage()) if world != null else null
+	return world.contraptions.get(w.fleet.ctx.flow.stage()) if world != null else null
+
+
+func _run_cables(w) -> void:
+	_view.start_signs()
+	var machines = _machines(w)
 	if machines != null:
 		run_cables(machines)
 
@@ -624,7 +717,6 @@ func run_cables(machines) -> void:
 	var over := cuts() == FEET.size()
 	for wheel: Dictionary in WHEELS:
 		machines.stand_still(wheel.first, not over and not _leads(wheel))
-		machines.beckon(wheel.first, not over and _leads(wheel))
 	var forked: bool = machines.has_cable(FORK[2])
 	machines.stand_still(FORK[2], gone[2] and not over)
 	machines.stand_still(FORK[0], forked and not gone[2] and not over)
@@ -643,12 +735,12 @@ func plate_targets(w) -> Array[Dictionary]:
 	if not _near or _fall > 0.0:
 		return out
 	if open() and _flung < 0.0:
-		out.append({"at": w.global_position, "what": "ram"})
+		out.append({"at": open_point(w), "what": "ram"})
 	elif _aloft or _wheel < 0:
 		var at: Vector3 = w.target.shown_position()
 		out.append({"at": rope_middle(_rope, at.y), "what": "rope"})
 	else:
-		out.append({"at": WHEELS[_wheel].mouth, "what": "wheel"})
+		out.append({"at": WHEELS[_wheel].mouth, "what": "wheel", "go": true})
 	return out
 
 

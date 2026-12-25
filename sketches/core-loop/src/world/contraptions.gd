@@ -115,7 +115,7 @@ const DOOR_SECONDS := 0.6
 const DOOR_MODEL := "res://assets/models/world_one/valve_door.glb"
 const DOOR_MODEL_SIZE := Vector3(12.0, 6.0, 1.0)
 const ZIP_MAST_MODEL := "res://assets/models/grapple/zip_anchor_mast.glb"
-const RingBeckon := preload("res://assets/shaders/ring_beckon.gdshader")
+const RingDark := preload("res://assets/shaders/ring_dark.gdshader")
 const ZIP_RING_MODEL := "res://assets/models/grapple/zip_shackle_ring.glb"
 # What the ring of a cable row with a "hoop" field is made of. Without one it is plain painted metal.
 const HOOP_PAINTS := {"ash": "res://assets/materials/highdraft/ash_hoop.tres"}
@@ -391,7 +391,7 @@ var _strike
 signal item_built(kind: String, item: Dictionary)
 
 var cables: Array[Dictionary] = []
-var _beckon: ShaderMaterial
+var _out_of_use: ShaderMaterial
 var valves: Array[Dictionary] = []
 var sluice_valves: Array[Dictionary] = []
 var walls: Array[Dictionary] = []
@@ -858,7 +858,6 @@ func reset() -> void:
 		_set_bite_enabled(l.get("bite_body"), true)
 	for c in cables:
 		stand_still(c["spec"]["id"], false)
-		beckon(c["spec"]["id"], false)
 		c["rest"] = 0.0
 		c["bite_was_hooked"] = false
 		if c.get("car") != null:
@@ -3213,7 +3212,7 @@ func bite_bodies() -> Array[Node3D]:
 	return out
 
 
-# A cable that stands still takes nobody, by touch or by hook, and its lamps are out.
+# A cable that stands still takes nobody, by touch or by hook. Its lamps are out and its ring is dark.
 func stand_still(id: String, still: bool) -> void:
 	for c in cables:
 		if String(c["spec"]["id"]) == id and bool(c["still"]) != still:
@@ -3221,21 +3220,22 @@ func stand_still(id: String, still: bool) -> void:
 			_set_bite_enabled(c["bite_body"], not still)
 			if guide_marks != null and is_instance_valid(guide_marks):
 				guide_marks.stand_still(c["lamps"], still)
+			_lay_over_ring(c, _dark_ring() if still else null)
 
 
-# A slow bright pulse on the ring where this cable takes the ball, for whoever looks for a way up.
-func beckon(id: String, on: bool) -> void:
-	for c in cables:
-		if String(c["spec"]["id"]) != id or c["ring"] == null:
-			continue
-		if on and _beckon == null:
-			_beckon = ShaderMaterial.new()
-			_beckon.shader = RingBeckon
-		if on:
-			_beckon.set_shader_parameter("beat", 0.0 if MotionPrefs.reduced_motion else 1.0)
-			_beckon.set_shader_parameter("strength", FlashGuard.info(1.6) if FlashGuard.on else 1.6)
-		for view: MeshInstance3D in c["ring"].find_children("*", "MeshInstance3D", true, false):
-			view.material_overlay = _beckon if on else null
+func _lay_over_ring(c: Dictionary, look: Material) -> void:
+	if c["ring"] == null:
+		return
+	for view: MeshInstance3D in c["ring"].find_children("*", "MeshInstance3D", true, false):
+		view.material_overlay = look
+
+
+# Over the ring of a cable that takes nobody.
+func _dark_ring() -> ShaderMaterial:
+	if _out_of_use == null:
+		_out_of_use = ShaderMaterial.new()
+		_out_of_use.shader = RingDark
+	return _out_of_use
 
 
 func has_cable(id: String) -> bool:

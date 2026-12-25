@@ -84,6 +84,8 @@ class Fleet:
 const HEADINGS := [8.1, -104.9, 29.2]
 const ORDERS := {60: [0, 1, 2], 90: [2, 1, 0], 120: [0, 2, 1]}
 const SPEED := 28.0
+# A lump is at the top of the longest rope, under 330 m, in 2.2 s.
+const LUMP_RUN_MPS := 150.0
 const MEET_WITHIN_S := 4.5
 
 class ErrorLog extends Logger:
@@ -268,6 +270,7 @@ func _marks(player: Player, hand: Warden, driver) -> void:
 	asked = driver.plate_targets(hand)
 	t.eq("one mark in the bowl", asked.map(func(row): return row.what), ["wheel"])
 	t.eq("the nearer wheel", asked[0].at, Islands.WHEELS[0].mouth)
+	t.check("a wheel is a place to go to, so its mark stays at the picture's edge", asked[0].get("go", false) and not T.plant_active("--plant-no-go"))
 	player.reset_to(Vector3(150, 105, 197), Vector3(-0.6, 0.0, 0.8) * 34.0)
 	await physics_frame
 	await physics_frame
@@ -516,11 +519,14 @@ func _listen(player: Player, driver, hz: int, seconds: float, rolling: bool) -> 
 		busy = driver.threats() > 0
 		for i in dust.size():
 			var part: CPUParticles3D = dust[i]
-			if T.plant_active("--plant-dust") and part.global_position != stood[i]:
+			# The lump's own dust goes up the rope with it, so it may move one tick's run and no more. It is no blow's.
+			var sheds := String(part.name).begins_with("Shed")
+			if T.plant_active("--plant-dust") and not sheds and part.global_position != stood[i]:
 				part.emitting = true
 			if part.emitting and not threw[i]:
-				out.bursts += 1
-				out.astray += int(part.global_position != stood[i])
+				out.bursts += int(not sheds)
+				var run := LUMP_RUN_MPS / hz if sheds else 0.0
+				out.astray += int(part.global_position.distance_to(stood[i]) > run)
 			stood[i] = part.global_position
 			threw[i] = part.emitting
 	player.source.hold = {}
