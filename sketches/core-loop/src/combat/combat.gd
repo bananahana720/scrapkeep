@@ -306,6 +306,10 @@ const COMMAND_GRID_RANGE := 20.0
 const PACK_RELAY_MAX_NODES := 3
 const COMMAND_GRID_MAX_NODES := 5
 const PACK_RELAY_TETHER_DAMAGE := 16.0
+# Steering counts as against the escape lane from this share of the held way that points back along it.
+const AGAINST_LANE := 0.1
+# How much of the way from the ball's speed to the slam's own its one push goes, at any tick rate.
+const TETHER_SLAM_SHARE := 2.0 / 3.0
 const BAITED_KILL_RADIUS := 7.5
 const BAITED_KILL_DAMAGE := 24.0
 const MAX_DUNK_SPLASH_TARGETS := 5
@@ -1641,15 +1645,25 @@ func _step_escape_lane() -> void:
 	if _clock >= float(escape_lane["until"]):
 		escape_lane = {}
 		return
+	# What the lane gave last tick. The ball shows a push only on the second tick after it.
+	var given: Vector3 = escape_lane.get("given", Vector3.ZERO)
+	escape_lane["given"] = Vector3.ZERO
 	var dir: Vector3 = escape_lane["dir"]
 	var rel: Vector3 = ctx.player.ball_position() - Vector3(escape_lane["from"])
 	rel.y = 0.0
 	var along := rel.dot(dir)
 	if along < -0.5 or along > float(escape_lane["length"]) or (rel - dir * along).length() > float(escape_lane["half_width"]):
 		return
-	var short: float = float(escape_lane["hold"]) - ctx.player.planar_velocity().dot(dir)
+	# The player who brakes, or holds the way back, wants out of the lane's push.
+	if ctx.player.intent.brake_held or ctx.player.held_heading().dot(dir) < -AGAINST_LANE:
+		return
+	var going: Vector3 = ctx.player.planar_velocity() + given
+	var short := float(escape_lane["hold"]) - going.length()
 	if short > 0.0:
-		ctx.player.add_external_accel(dir * short * (1.0 - float(escape_lane["friction"])) / get_physics_process_delta_time())
+		# A ball on its way back out of the lane is not braked.
+		var push := DamageRule.never_brake(dir * short * (1.0 - float(escape_lane["friction"])), going)
+		escape_lane["given"] = push
+		ctx.player.add_external_accel(push / get_physics_process_delta_time())
 
 
 func escape_phase() -> String:
@@ -7622,7 +7636,7 @@ func trigger_tether_slam() -> Dictionary:
 	if to_mid.length_squared() > 0.01:
 		var spd := maxf(ctx.player.state.velocity.length(), yank_speed)
 		var dv: Vector3 = to_mid.normalized() * spd - ctx.player.state.velocity
-		ctx.player.add_external_accel(dv * 60.0)
+		ctx.player.add_external_accel(dv * TETHER_SLAM_SHARE / get_physics_process_delta_time())
 	var yanked_target := false
 	if target != null and target.is_in_group("enemy") and not _fights_posture(target) and _target_class(target) != "boss":
 		var pull_dir := mid - target.global_position
