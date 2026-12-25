@@ -4,6 +4,7 @@ const Scenery := preload("res://src/presentation/spillway_scenery.gd")
 const Reach := preload("res://src/world/map_reach.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const RisingAir := preload("res://src/world/rising_air.gdshader")
+const SteelRope := preload("res://src/world/steel_rope.gd")
 # 9d13fc6fe / 8d9e1e9e6 added convex grapple targets for the Reach cable, wall and valve.
 # 49fd9ae2f isolates them from the ball. All prior rows survive, with shifted child indices.
 const PHYSICS_BASELINE := "res://tests/fixtures/dress_wog_physics.json"
@@ -187,6 +188,12 @@ func _signals(stage_root: Node3D, stage: int) -> void:
 			hooks += 1
 		if view.mesh is CylinderMesh and is_equal_approx(view.mesh.top_radius, 0.18):
 			_finish(view, "cable span", Palette.CHARCOAL, Palette.CHARCOAL)
+			cable_spans += 1
+		elif view.material_override is ShaderMaterial and (view.material_override as ShaderMaterial).shader == SteelRope.SHADER:
+			var rmat := view.material_override as ShaderMaterial
+			_require(not view.has_meta("spillway_finish"), "steel rope is left untouched by greybox finish")
+			for param in ["steel", "groove", "top_wear_col", "far_edge_col"]:
+				_require(rmat.get_shader_parameter(param) != Palette.HAZARD, "steel rope %s does not acquire hostile red" % param)
 			cable_spans += 1
 		elif view.mesh is ArrayMesh and std_mat != null and std_mat.albedo_color == Palette.CHARCOAL and not std_mat.emission_enabled and view.mesh.get_aabb().size.y > 5.0:
 			_require(std_mat.albedo_color == Palette.CHARCOAL and not view.has_meta("spillway_finish"), "cable span keeps charcoal finish")
