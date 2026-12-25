@@ -16,6 +16,7 @@ const HZ := 60
 const DIR := "user://brindle_later_win_test/"
 const RING_M := 24.0
 const ROLL_MS := 22.0
+const PUSH_MS := 30.0
 const OPEN_S := 8.0
 const RIDE_S := 25.0
 const ON_S := 40.0
@@ -116,26 +117,32 @@ func _ride_to_a_gate() -> void:
 	var got: String = _game.boss.brindle_cobalt_picked
 	_t.check("%s: the ball rolls through a gate and gets its part, once, and none before" % label, given == 0 and took >= 0.0
 		and got in offers and _count(offers[0]) + _count(offers[1]) == 1 and _count(got) == 1 and _game.flow.state_name() == "victory",
-		"gates after %.2f s, taken %.2f s later: '%s' of %s, %d given before, flow %s" % [opened, took, got, offers, given, _game.flow.state_name()])
+		"gates after %.2f s, taken %.2f s later: '%s' of %s, %d given before, flow %s; ball %.0v, gates %s" % [opened, took, got, offers, given, _game.flow.state_name(),
+			_game.player.shown_position(), _gates().offers.map(func(offer): return offer["at"].round()) if _gates() != null else []])
 	var on := await _until(func(): return _game.flow.state_name() == "stage", ON_S)
 	_t.check("%s: then the win goes on" % label, on >= 0.0 and _count(offers[0]) + _count(offers[1]) == 1, "after %.1f s, flow %s" % [on, _game.flow.state_name()])
 
 
-# The stick alone, by the way the player looks: at the nearest gate, round to its front first.
+# The stick alone, by the way the player looks: at the nearest gate that stands open, else the nearest, through its
+# front or round to it first.
 func _steer() -> void:
 	var gates = _gates()
 	if gates == null or not gates.is_open():
 		return
 	var ball: Vector3 = _game.player.shown_position()
-	var to := Vector3.INF
-	for offer in gates.offers:
-		var rel: Vector3 = ball - offer["at"]
-		var aim: Vector3 = offer["at"] + offer["facing"] * (4.0 if rel.dot(offer["facing"]) < 0.0 else -16.0) - ball
-		if aim.length() < to.length():
-			to = aim
+	var best := 0
+	var least := INF
+	for i in gates.offers.size():
+		var cost: float = ball.distance_to(gates.offers[i]["at"]) + (0.0 if gates.armed(i) else 1000.0)
+		if cost < least:
+			least = cost
+			best = i
+	var at: Vector3 = gates.offers[best]["at"]
+	var facing: Vector3 = gates.offers[best]["facing"]
+	var to := at + facing * (4.0 if (ball - at).dot(facing) < 0.0 else -16.0) - ball
 	to.y = 0.0
 	var velocity: Vector3 = _game.player.planar_velocity()
-	var push := to.normalized() * maxf(ROLL_MS, velocity.length()) - velocity
+	var push := to.normalized() * maxf(PUSH_MS, velocity.length()) - velocity
 	_game.camera.snap((push if push.length() > 1.0 else to).normalized())
 	_source.hold = {"move": Vector2(0.0, 1.0)}
 

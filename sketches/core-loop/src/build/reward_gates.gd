@@ -68,7 +68,7 @@ const TRIES_A_STEP := 60
 const LOOK_S := 1.5
 # A ball keeps its speed at least this long before it reaches the gates: READY_S, and a little to spare. Nearer places
 # are tried only after the gates have waited LATE_S.
-const ARRIVE_S := 1.25
+const ARRIVE_S := 1.4
 const LATE_S := 2.0
 const ROLLING_MS := 0.5
 const PATH_SAMPLES := 6
