@@ -2726,7 +2726,7 @@ func _build_surge(s: Site, spec: Dictionary) -> void:
 	if spec.has("trough"):
 		var ride := TroughCourse.new()
 		s.add_child(ride)
-		ride.setup(ctx, TroughCourse.Trough.row_in(map.park, spec.trough), ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds())
+		ride.setup(ctx, TroughCourse.Trough.row_in(map.park, spec.trough), ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds() and not AppShell.headless())
 		s.course = ride
 		# In the middle of the mouth the sign would stand in front of the way in.
 		var beside := ride.trough.beside_mouth(SIGN_BESIDE_M)

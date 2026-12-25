@@ -104,7 +104,7 @@ func _cross(mouth: Vector3, along: Vector3) -> Array[float]:
 			var seen: Basis = game.player.drive_basis
 			game.player.source.hold = {"move": Vector2(way.dot(seen.x), -way.dot(seen.z)).limit_length(1.0)}
 			await physics_frame
-			least = minf(least, game.player.active_body().linear_velocity.length())
+			least = minf(least, (game.player.body() as RigidBody3D).linear_velocity.length())
 		kept.append(snappedf(least / SPEED_MPS, 0.01))
 	return kept
 
@@ -131,5 +131,5 @@ func _row(park: Dictionary) -> Dictionary:
 
 func _ray(a: Vector3, b: Vector3) -> Dictionary:
 	var query := PhysicsRayQueryParameters3D.create(a, b)
-	query.exclude = [game.player.active_body().get_rid()]
+	query.exclude = [game.player.body().get_rid()]
 	return game.player.get_world_3d().direct_space_state.intersect_ray(query)
