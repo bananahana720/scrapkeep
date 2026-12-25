@@ -59,6 +59,7 @@ import {
   lintL53,
   lintL55,
   lintSketch,
+  lintSketchInParallel,
   loadCanonicalIds,
   parseBatchDriverRefs,
   parseBatchDriverVars,
@@ -833,6 +834,11 @@ function coreLoopFindings() {
   if (!cachedCoreLoopFindings) cachedCoreLoopFindings = lintSketch("core-loop");
   return cachedCoreLoopFindings;
 }
+test("the lint on several threads finds what it finds on one", async () => {
+  const alone = coreLoopFindings();
+  assert.ok(new Set(alone.map((item) => item.rule)).size > 5);
+  assert.deepEqual(await lintSketchInParallel("core-loop"), alone);
+});
 const realNames = readFileSync(
   path.join(path.dirname(fileURLToPath(import.meta.url)), "sketch-lint-names.json"),
   "utf8",

@@ -6,10 +6,11 @@ extends SceneTree
 # below takes hours, so this test runs into its time limit.
 # PLANT: drop the repeat removal in SectorCarver.convex_faces_uncached -> the test does not end
 
+const T := preload("res://tests/support/t.gd")
 const SectorCarver := preload("res://src/combat/sector_carver.gd")
 const HEAP_MODEL := "res://assets/models/world_one/works_conveyor.glb"
 
-var _failures := 0
+var _t := T.new("convex_faces_repeats_test")
 
 
 func _initialize() -> void:
@@ -22,9 +23,9 @@ func _initialize() -> void:
 	for point in points:
 		once[point] = true
 	var corners := PackedVector3Array(once.keys())
-	_report("the heap's list repeats its corners", points.size() > 4 * corners.size(), "%d points, %d corners" % [points.size(), corners.size()])
+	_t.check("the heap's list repeats its corners", points.size() > 4 * corners.size(), "%d points, %d corners" % [points.size(), corners.size()])
 	var faces: Array = SectorCarver.convex_faces_uncached(points)
-	_report("the search ends with the faces of the corners alone",
+	_t.check("the search ends with the faces of the corners alone",
 		not faces.is_empty() and var_to_str(faces) == var_to_str(SectorCarver.convex_faces_uncached(corners)), "%d faces" % faces.size())
 	var outside := 0.0
 	var middle := Vector3.ZERO
@@ -36,8 +37,8 @@ func _initialize() -> void:
 			normal = -normal
 		for corner in corners:
 			outside = maxf(outside, normal.dot(corner - (face[0] as Vector3)))
-	_report("the faces enclose every corner", outside < 0.001, "furthest outside %.5f m" % outside)
-	quit(1 if _failures > 0 else 0)
+	_t.check("the faces enclose every corner", outside < 0.001, "furthest outside %.5f m" % outside)
+	quit(_t.verdict())
 
 
 # A corner of a cube, every corner listed twice: its four faces, written out.
@@ -53,10 +54,4 @@ func _small_solid() -> void:
 		same = same and (faces[f] as Array).size() == 3
 		for c in mini((faces[f] as Array).size(), 3):
 			same = same and (faces[f][c] as Vector3).is_equal_approx(expected[f][c])
-	_report("a small solid with repeats has its four faces", same, str(faces))
-
-
-func _report(label: String, ok: bool, detail: String) -> void:
-	if not ok:
-		_failures += 1
-	print("[%s] %s -> %s" % [label, detail, "PASS" if ok else "FAIL"])
+	_t.check("a small solid with repeats has its four faces", same, str(faces))

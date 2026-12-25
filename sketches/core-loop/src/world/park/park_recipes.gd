@@ -236,7 +236,7 @@ static func ride_frame(row: Dictionary) -> Dictionary:
 
 static func paths(recipe: String, budget: String) -> Dictionary:
 	var out := {"base": GLB_DIR + recipe + ".glb", "shells": []}
-	for shell in [recipe + "_detail1", recipe + "_detail2"]:
+	for shell: String in [recipe + "_detail1", recipe + "_detail2"]:
 		if not SHELLS_LEFT_OUT.has(shell):
 			out["shells"].append(GLB_DIR + shell + ".glb")
 	if budget == "hero_landmark":
@@ -345,7 +345,10 @@ static func surface_lifts(rows: Array) -> Dictionary:
 	var rank := func(i: int) -> float:
 		var liner := 0.0 if String(rows[i].get("element", "")) == "grind_line" else 1.0e9
 		return liner - float(rows[i]["size"][0]) * float(rows[i]["size"][2])
-	order.sort_custom(func(a: int, b: int) -> bool: return rank.call(a) < rank.call(b) or (rank.call(a) == rank.call(b) and a < b))
+	order.sort_custom(func(a: int, b: int) -> bool:
+		var of_a: float = rank.call(a)
+		var of_b: float = rank.call(b)
+		return of_a < of_b or (of_a == of_b and a < b))
 	for i in order:
 		var row: Dictionary = rows[i]
 		var mine := _footprint(row, SURFACE_MARGIN_M)
@@ -795,6 +798,8 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 				view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if baked and fits_seat(row) and DRAPED.has(String(row.get("recipe", ""))) and ground.is_valid():
 		drape(node, row, at_origin, ground)
+	if row.recipe == "viga_pivot":
+		load("res://src/world/park/harvester_rig.gd").attach(node)
 	RecipeProps.dress_rock(node)
 	if body.get_shape_owners().is_empty():
 		body.collision_layer = 0
@@ -1039,6 +1044,11 @@ static func _views(scene: Node, node: Node3D, body: StaticBody3D, at_origin: Tra
 				view.set_surface_override_material(i, RecipeProps.slot_material(slot, String(source.name)))
 			elif slot == "world_rock" or slot == "world_rock_loose":
 				pass
+			elif slot == "harvester_matte" and original is BaseMaterial3D:
+				original.vertex_color_use_as_albedo = true
+				original.roughness = 0.92
+				original.metallic = 0.0
+				view.set_surface_override_material(i, RecipeProps.scenery_finish(original))
 			elif original is BaseMaterial3D:
 				# Imported trim (including the luminous nest) keeps its vertex
 				# paint. Share one faded copy across instances of each surface.
@@ -1846,39 +1856,51 @@ static func anchor_hulls(row: Dictionary, fit: Array, variant := -1) -> Array:
 		var highs := PackedFloat64Array()
 		_tri_spans(tris, lows, highs)
 		for b: Dictionary in fit:
-			out.append(_band_hull(tris, float(b["h"][0]), float(b["h"][1]), lows, highs))
+			var part: Array = b.get("part", [0, 0])
+			out.append(_band_hull(tris, float(b["h"][0]), float(b["h"][1]), lows, highs, Vector2(part[0], part[1])))
 	_anchor_hulls[key] = out
 	_anchor_hull_lock.unlock()
 	return out
 
 
-static func _band_hull(tris: PackedVector3Array, lo: float, hi: float, lows := PackedFloat64Array(), highs := PackedFloat64Array()) -> ConvexPolygonShape3D:
+# `part` takes only one quarter of the band, by the signs of its x and z.
+static func _band_hull(tris: PackedVector3Array, lo: float, hi: float, lows := PackedFloat64Array(), highs := PackedFloat64Array(), part := Vector2.ZERO) -> ConvexPolygonShape3D:
 	if lows.is_empty():
 		_tri_spans(tris, lows, highs)
+	var planes := [[Vector3.AXIS_Y, lo, 1.0], [Vector3.AXIS_Y, hi, -1.0]]
+	if part != Vector2.ZERO:
+		planes += [[Vector3.AXIS_X, 0.0, part.x], [Vector3.AXIS_Z, 0.0, part.y]]
 	var pts := PackedVector3Array()
 	for t in tris.size() / 3:
 		if highs[t] < lo or lows[t] > hi:
 			continue
-		if lows[t] >= lo and highs[t] <= hi:
+		if part != Vector2.ZERO:
+			var a := tris[t * 3]
+			var b := tris[t * 3 + 1]
+			var c := tris[t * 3 + 2]
+			if maxf(a.x * part.x, maxf(b.x * part.x, c.x * part.x)) < 0.0 or maxf(a.z * part.y, maxf(b.z * part.y, c.z * part.y)) < 0.0:
+				continue
+		if part == Vector2.ZERO and lows[t] >= lo and highs[t] <= hi:
 			pts.append(tris[t * 3])
 			pts.append(tris[t * 3 + 1])
 			pts.append(tris[t * 3 + 2])
 			continue
 		var poly: Array = [tris[t * 3], tris[t * 3 + 1], tris[t * 3 + 2]]
-		for plane in 2:
-			var edge := lo if plane == 0 else hi
-			var way := 1.0 if plane == 0 else -1.0
+		for plane: Array in planes:
+			var axis: int = plane[0]
+			var edge: float = plane[1]
+			var way: float = plane[2]
 			var next := []
 			for i in poly.size():
 				var a: Vector3 = poly[i]
 				var c: Vector3 = poly[(i + 1) % poly.size()]
-				var da := (a.y - edge) * way
-				var dc := (c.y - edge) * way
+				var da := (a[axis] - edge) * way
+				var dc := (c[axis] - edge) * way
 				if da >= 0.0:
 					next.append(a)
 				if (da >= 0.0) != (dc >= 0.0):
 					var cut := a.lerp(c, da / (da - dc))
-					cut.y = edge
+					cut[axis] = edge
 					next.append(cut)
 			poly = next
 			if poly.is_empty():
@@ -2210,7 +2232,7 @@ class Placer extends Node3D:
 		if wanted.is_empty():
 			return
 		for slot: Dictionary in Slots.SLOTS.values():
-			if slot.kind != "resource" or not ResourceLoader.exists(slot.path):
+			if String(slot.kind) != "resource" or not ResourceLoader.exists(slot.path):
 				continue
 			# The dummy renderer owns mesh RIDs on the main thread. Split multi-texture
 			# materials there too, so a single load cannot decode a whole atlas in one tick.

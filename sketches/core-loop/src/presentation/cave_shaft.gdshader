@@ -27,11 +27,11 @@ float banks(vec2 p) {
 void vertex() {
 	eye = (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	back = VERTEX;
-	// Seen from below the light begins in the hole. Seen from far off the roof hides the hole, and light that
-	// was already at full strength there would be cut along the roof's edge: it begins lower and comes up slowly.
+	// The light always begins in the hole: begun lower, its top hangs in the air as a round dome. Seen from far off
+	// the roof cuts across it, so there it comes up more slowly and is still faint along the roof's edge.
 	float tall = length(MODEL_MATRIX[1].xyz);
 	float steep = -eye.y * tall / max(length(eye.xz), 1.0);
-	dawn = mix(vec2(.20, .62), vec2(0.0, min(12.0 / tall, .55)), smoothstep(.3, 1.1, steep));
+	dawn = vec2(0.0, max(min(12.0 / tall, .55), mix(.35, 0.0, smoothstep(.3, 1.1, steep))));
 }
 
 void fragment() {
