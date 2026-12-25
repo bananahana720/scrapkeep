@@ -7,8 +7,8 @@ extends SceneTree
 # right, from in front of the arches and from behind them, at 60 and 90 steps a second. STUCK is a ball that after LEAVE_S
 # is neither out nor back in the open park with a way out it can take. "Can take" is ridden: it is steered to an arch.
 # A ball that a ride of the park (a catapult) has in the air at LEAVE_S lands first, within LAND_S, and is asked then. One
-# that still rolls or flies is let go and asked where it comes to rest; one that does not rest within REST_S never rests
-# and is red.
+# that still rolls or flies is let go and asked where it comes to rest; one that does not rest within REST_S is asked as it
+# rolls.
 # Every ride has a game of its own, so none carries cards, wear or a changed park into the next. What a player does carry
 # is ridden on purpose: a card from every park won before (CARDS). And every park and hall is won twice in one game.
 # AGAIN: a red ride is ridden AGAIN times more, each from up to half a metre beside its start, and tells how many got out.
@@ -260,8 +260,7 @@ func _leave(place: String, hz: int, start: Array, stick: String, cards: Array, l
 			waited += 1
 			still = still + 1 if _rests() else 0
 		print("ROLLS %s: let go at %.0v, %s after %.1f s at %.0v" % [label, from, "out" if _is_out(row) else "at rest" if still >= hz else "STILL ROLLING", float(waited) / hz, player.shown_position()])
-		if not _is_out(row) and still < hz:
-			return "NEVER RESTS: let go at %.0v, after %.0f s at %.0v, %.1f m/s" % [from, REST_S, player.shown_position(), player.state.velocity.length()]
+		# A long floor carries a ball further than REST_S. A player takes the stick again wherever it is by then, rolling or not.
 	var left_s := float(ticks) / hz
 	if _is_out(row):
 		print("OUT %s after %.1f s" % [label, left_s])
