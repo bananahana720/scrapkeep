@@ -4,17 +4,20 @@ extends "res://tests/warden_fall_clear_test.gd"
 # What stands on the Crown before, between and after its fights, in the whole game. The Warden sits in a cup before the
 # fight begins. The stone of the opened spire and of its road never closes round a ball. A new try finds the spire
 # whole, and a run continued after the win finds it open, with its road. `-- part=cups` runs one part alone.
+# `--plant-in-the-gates` lets the road rise wherever the ball is, and the part `gates` has to see it.
 
 const Continued := preload("res://tests/support/continued_run.gd")
 const Picture := preload("res://tests/support/picture_body.gd")
 const Rules := preload("res://src/movement/ball_rules.gd")
 const Augments := preload("res://src/movement/augments.gd")
-const PARTS := ["cups", "rim", "tops", "left", "leg", "fast", "again"]
+const PARTS := ["cups", "rim", "tops", "left", "leg", "fast", "gates", "again"]
 # A ball at rest that nothing pushes stays this near to where it was put.
 const STILL_M := 0.3
 # Where the west leg comes up, near its corner.
 const IN_LEG := Vector3(-14.6, 0, 5.9)
 const FAST := 55.0
+# A ball this fast is nearly at the arches when the park counts the win.
+const FASTEST := 75.0
 # Air and the ground change a rolling ball less than this in one tick.
 const KICK := 6.0
 const HOOK_M := 24.0
@@ -372,6 +375,36 @@ func _fast() -> void:
 	_t.check("the road never closes round it", shut == 0, "%d ticks in the stone" % shut)
 	_t.check("nor kicks it", kick < KICK, "%.1f m/s in one tick at z %.1f" % [kick, kick_at])
 	await _roads("behind it")
+
+
+# The road never stands in an arch, however far on the ball is.
+func _gates() -> void:
+	await _park()
+	await _begin()
+	await _hits_in(3)
+	await _with_bolt()
+	var relay = _game.world.strike_field().relay
+	if "--plant-in-the-gates" in OS.get_cmdline_user_args():
+		relay._road_last_m = INF
+	_game.player.reset_to(_on_ground(SPIRE + Vector3.FORWARD * 35.0), Vector3.BACK * FASTEST)
+	var won_at := -INF
+	for i in 180:
+		await physics_frame
+		if won_at == -INF and not relay.active:
+			won_at = (_game.player.shown_position() - SPIRE).z
+	_t.check("(premise) the ball is far on when it wins", won_at > 30.0, "%.1f m behind the spire" % won_at)
+	for i in 120:
+		_game.player.reset_to(_on_ground(Vector3(0, 0, 440)))
+		await physics_frame
+	var offers: Array = _game.ctx.build.gates.offers
+	var shut := []
+	for offer in offers:
+		for along in range(-12, 13, 2):
+			var at: Vector3 = _on_ground(offer["at"] + offer["facing"] * along) + Vector3.UP * 0.3
+			if not _touches(at, _ball_m * 0.9).is_empty():
+				shut.append("%.0f, %.0f" % [at.x, at.z])
+	_t.check("every arch is open from end to end", not offers.is_empty() and shut.is_empty(), "%d arches, stone at %s" % [offers.size(), "; ".join(shut)])
+	await _roads("behind a ball that was far on")
 
 
 func _roads(when: String) -> void:

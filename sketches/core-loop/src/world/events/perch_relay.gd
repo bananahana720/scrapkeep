@@ -30,6 +30,9 @@ const ROAD_RIM_M := 0.6
 const CRASH_M := 58.0
 # The road to the gates rises no nearer to the spire's middle than this.
 const ROAD_FROM_M := 30.0
+# It rises this far ahead of the ball, and its far end stays this far before the arches, or it would stand in their mouths.
+const ROAD_AHEAD_M := 23.0
+const ROAD_GATES_M := 20.0
 const STAND_M := 9.0
 # Every hit pulls the hand down to where the ball looks: this far ahead of where the ball is by then, and so far beside
 # its line that no finger reaches the ball, however the hand is turned.
@@ -90,6 +93,10 @@ var _front := Vector3.INF
 # The way through the spire to the gates.
 var _onward := Vector3.BACK
 var _rise := 0.0
+# The road lies where the ball has just been, and rises once the ball is out of that place.
+var _road_waits := false
+# How far the road may begin from the spire's middle on the way to the gates.
+var _road_last_m := INF
 var _toe := Vector3.INF
 var _ahead := Vector3.BACK
 var _slabs: Array[StaticBody3D] = []
@@ -159,6 +166,10 @@ func _take_place() -> void:
 	var mark: Vector2 = map.beacon
 	_center = Vector3(mark.x, _terrain.height(mark.x, mark.y), mark.y)
 	_onward = _way_out(map)
+	_road_last_m = INF
+	for slot in (map.gate_slots if "gate_slots" in map else []):
+		var arch := Vector3(slot["at"].x - mark.x, 0.0, slot["at"].y - mark.y)
+		_road_last_m = minf(_road_last_m, arch.dot(_onward) - ROAD_GATES_M - ROAD_M)
 	_rig = posts
 	if _rig == null:
 		_rig = Rig.new()
@@ -269,6 +280,9 @@ func step(delta: float, ball: Vector3) -> void:
 	_rig.step(delta)
 	_tip(delta)
 	_harden(ball)
+	if _road_waits and _off_road(ball):
+		_road_waits = false
+		_rise = RISE_S
 	if _rise > 0.0:
 		_raise(delta)
 		if _rise == 0.0:
@@ -628,10 +642,12 @@ func won() -> void:
 	if _slabs.is_empty() or not is_instance_valid(_hand):
 		return
 	# The running face is local -Z. Bury its leading edge by 35 cm so a sphere coming off level ground cannot hit a step.
-	var along: float = (_hand.target.shown_position() - _center).dot(_ahead) + 23.0
-	_lay_road(maxf(along, ROAD_FROM_M))
-	_rise = RISE_S
-	_raise(0.0)
+	var along: float = maxf((_hand.target.shown_position() - _center).dot(_ahead) + ROAD_AHEAD_M, ROAD_FROM_M)
+	# No room is left between a ball this far on and the arches. The road rises behind it then.
+	_road_waits = _ahead.dot(_onward) > 0.0 and along > _road_last_m
+	_lay_road(ROAD_FROM_M if _road_waits else along)
+	_rise = 0.0 if _road_waits else RISE_S
+	_raise_to(0.0)
 
 
 # The road's near edge lies this far beyond the middle of the spire.
@@ -642,21 +658,33 @@ func _lay_road(along: float) -> void:
 		slab.show()
 
 
+# Whether the ball is neither over the place of the road nor about to roll onto it.
+func _off_road(ball: Vector3) -> bool:
+	var from := ball - _toe
+	var along := from.dot(_ahead)
+	return along < -ROAD_AHEAD_M or along > ROAD_M + LEG_ROOM_M or absf(from.dot(_ahead.cross(Vector3.UP))) > GAP + LEG_ROOM_M
+
+
 # The road heaves up out of the ground on its near edge, ahead of the ball.
 func _raise(delta: float) -> void:
 	_rise = maxf(0.0, _rise - delta)
-	var share := 1.0 - _rise / RISE_S
+	_raise_to(1.0 - _rise / RISE_S)
+	if _rise == 0.0:
+		for slab in _slabs:
+			_let_in(slab, ROAD_ROOM_M)
+
+
+func _raise_to(share: float) -> void:
 	var axes := Basis.looking_at(-_ahead, Vector3.UP) * Basis(Vector3.RIGHT, lerpf(ROAD_FLAT, ROAD_UP, 1.0 - pow(1.0 - share, 2.0)))
 	var mid := _toe - axes * Vector3(0, -ROAD_M * 0.5, -7.5)
 	for i in _slabs.size():
 		_slabs[i].global_transform = Transform3D(axes, mid + axes.x * (-4.0 if i == 0 else 4.0))
-		if _rise == 0.0:
-			_let_in(_slabs[i], ROAD_ROOM_M)
 
 
 func restore() -> void:
 	active = false
 	_rise = 0.0
+	_road_waits = false
 	for row in _tipping:
 		if is_instance_valid(row.piece):
 			row.piece.global_transform = row.stood
