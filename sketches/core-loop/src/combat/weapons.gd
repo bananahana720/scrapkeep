@@ -256,6 +256,45 @@ const YARD_GAP := 8.0
 const STORM_REST := 0.25
 const STORM_FORCE := 0.6
 const STORM_SPARK_S := 0.1
+# Rivet's own rail: the shortest and the longest one, how many stay, how far the way may stray from a straight line, and
+# how much sprint is left at least while the ball rides it.
+const OWN_RAIL_LEAST := 16.0
+const OWN_RAIL_MOST := 60.0
+const OWN_RAILS := 3
+const OWN_RAIL_OFF := 0.35
+const OWN_RAIL_FEED_S := 0.4
+# The road that burns behind a sprint: metres of one piece, half its breadth, how long it burns, how often and how hard,
+# and what it takes of the sprint.
+const ROAD_PIECE := 6.0
+const ROAD_HALF := 2.0
+const ROAD_S := 3.0
+const ROAD_TICK := 0.4
+const ROAD_DAMAGE := 14.0
+const ROAD_DRAIN := 0.3
+# The ball as a train on a rail or a taut line: how far beside it machines are hit, how hard, the wave where the ride
+# ends, and what it takes of a sprint off the rails.
+const TRAIN_REACH := 5.0
+const TRAIN_DAMAGE := 46.0
+const TRAIN_KNOCK := 18.0
+const TRAIN_WAVE := 9.0
+const TRAIN_WAVE_DAMAGE := 40.0
+const TRAIN_DRAIN := 0.25
+# How much harder a ram hits with every gear a sprint has shifted up.
+const GEAR_PUNCH := 0.15
+# The cart that races on where a ride ends: how much faster than the ball, how far, how broad, and how hard.
+const CART_FASTER := 14.0
+const CART_LEAST := 34.0
+const CART_WAY := 60.0
+const CART_REACH := 3.4
+const CART_DAMAGE := 70.0
+const CART_KNOCK := 20.0
+const CART_BURST := 8.0
+const CART_RIDE_S := 0.2
+# Guns to both sides in a sprint: how far, how often, how hard, and what they take of the sprint.
+const SIDES_REACH := 22.0
+const SIDES_EVERY := 0.35
+const SIDES_DAMAGE := 13.0
+const SIDES_DRAIN := 0.25
 # Two hooks in a row: how fast the machine flies, for how long at most, how near counts as there,
 # what the crash does, and how long a machine hangs on a wall.
 const BALE_SIZE := 1.8
@@ -279,6 +318,26 @@ const LOAD_METRES := 70.0
 const LOAD_DAMAGE := Vector2(0.4, 4.0)
 const LOAD_WIDTH := Vector2(0.7, 2.4)
 const LOAD_REACH := Vector2(0.6, 2.0)
+# A shot to both sides at once: how broad each lane stays.
+const BACK_WIDTH := 0.8
+# A shot right after a recoil: how long it stays loaded, its damage and width, and the damage of a shot without one.
+const KICKED_S := 1.6
+const KICKED_SHOT := Vector2(1.9, 1.4)
+const UNKICKED_DAMAGE := 0.8
+# A shot gets harder with every machine in the lane: the damage for one, what each further one adds, and the most.
+const ROW_FIRST := 0.8
+const ROW_MORE := 0.35
+const ROW_MOST := 2.6
+# A recoil that hits comes straight back: how hard it still hits, and the least time between two.
+const AGAIN_DAMAGE := 0.5
+const AGAIN_GAP_S := 0.35
+# A shot that strikes its place a second time: how much later, and how hard each of the two is.
+const TWICE_S := 0.45
+const TWICE_DAMAGE := 0.8
+# A recoil that clears the way ahead: how far, how broad and how hard.
+const AHEAD_REACH := 30.0
+const AHEAD_WIDTH := 1.6
+const AHEAD_DAMAGE := 48.0
 const RECOIL_REACH := 16.0
 const RECOIL_DAMAGE := 24.0
 const PLATE_DAMAGE_MIN := 18.0

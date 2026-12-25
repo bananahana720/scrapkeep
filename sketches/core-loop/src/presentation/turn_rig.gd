@@ -132,6 +132,30 @@ func _show_turns() -> void:
 				_storm_fins()
 			"wall_spike":
 				_wall_spike()
+			"rail_spool":
+				_rail_spool()
+			"tar_pot":
+				_tar_pot()
+			"smoke_stack":
+				_smoke_stack()
+			"gear_stack":
+				_gear_stack()
+			"buffers":
+				_buffers()
+			"side_guns":
+				_side_guns()
+			"tail_gun":
+				_tail_gun()
+			"breech":
+				_breech()
+			"long_sight":
+				_long_sight()
+			"recoil_springs":
+				_recoil_springs()
+			"twin_chambers":
+				_twin_chambers()
+			"bow_guns":
+				_bow_guns()
 
 
 func _pole_rack() -> void:
@@ -424,6 +448,135 @@ func _wall_spike() -> void:
 	spike.height = 0.32
 	spike.radial_segments = 8
 	_part(self, spike, brass, Vector3(-0.90, 0.50, 0.42)).rotation.z = PI * 0.5
+
+
+# --- Rivet's later turns
+
+
+# A reel with a length of rail on it, on the right shoulder.
+func _rail_spool() -> void:
+	var steel := _brass()
+	_shoulder()
+	for z in [0.32, 0.52]:
+		_wheel(Vector3(0.85, 0.52, z), 0.15, 0.04, steel, Vector3(PI * 0.5, 0.0, 0.0))
+	_wheel(Vector3(0.85, 0.52, 0.42), 0.09, 0.18, _dark(), Vector3(PI * 0.5, 0.0, 0.0))
+
+
+# A pot of tar with a spout.
+func _tar_pot() -> void:
+	var steel := _brass()
+	_shoulder()
+	_drum(Vector3(0.85, 0.49, 0.42), 0.14, 0.24, _dark())
+	_drum(Vector3(0.85, 0.62, 0.42), 0.16, 0.04, steel)
+	_bar(Vector3(0.90, 0.46, 0.44), Vector3(1.04, 0.38, 0.60), steel)
+
+
+# The chimney of an engine, on the crown.
+func _smoke_stack() -> void:
+	_drum(Vector3(0.0, 1.14, 0.0), 0.08, 0.22, _dark())
+	var bell := CylinderMesh.new()
+	bell.top_radius = 0.15
+	bell.bottom_radius = 0.08
+	bell.height = 0.12
+	bell.radial_segments = 14
+	_part(self, bell, _brass(), Vector3(0.0, 1.31, 0.0))
+
+
+# Three toothed wheels, each one bigger, on the crown.
+func _gear_stack() -> void:
+	for row in [[0.07, 1.08], [0.10, 1.20], [0.145, 1.33]]:
+		_drum(Vector3(0.0, row[1], 0.0), row[0], 0.07, _brass())
+		for i in 4:
+			_part(self, PropMeshes.bevel_prop_box(Vector3(row[0] * 2.05, 0.05, 0.035)), _dark(), Vector3(0.0, row[1], 0.0)).rotation.y = PI * 0.25 * i
+
+
+# The two buffers of a wagon on each flank.
+func _buffers() -> void:
+	for side in [-1.0, 1.0]:
+		_box(Vector3(0.84 * side, -0.56, -0.05), Vector3(0.10, 0.18, 0.30), _dark())
+		_wheel(Vector3(1.00 * side, -0.56, -0.05), 0.045, 0.24, _brass(), Vector3(0.0, 0.0, PI * 0.5))
+		_wheel(Vector3(1.13 * side, -0.56, -0.05), 0.12, 0.05, _brass(), Vector3(0.0, 0.0, PI * 0.5))
+
+
+# Two short barrels out of each flank.
+func _side_guns() -> void:
+	for side in [-1.0, 1.0]:
+		_box(Vector3(0.86 * side, -0.56, -0.1), Vector3(0.12, 0.18, 0.46), _dark())
+		for z in [-0.24, 0.04]:
+			_wheel(Vector3(1.03 * side, -0.56, z), 0.055, 0.26, _brass(), Vector3(0.0, 0.0, PI * 0.5))
+
+
+# --- the Cannon's later turns
+
+
+# A second muzzle that looks back.
+func _tail_gun() -> void:
+	_shoulder()
+	_box(Vector3(0.85, 0.48, 0.38), Vector3(0.22, 0.18, 0.18), _dark())
+	_wheel(Vector3(0.85, 0.50, 0.53), 0.09, 0.22, _brass(), Vector3(PI * 0.5, 0.0, 0.0))
+
+
+# An open breech with a shell half in it.
+func _breech() -> void:
+	_shoulder()
+	_box(Vector3(0.78, 0.50, 0.42), Vector3(0.20, 0.24, 0.24), _dark())
+	var shell := CylinderMesh.new()
+	shell.top_radius = 0.02
+	shell.bottom_radius = 0.07
+	shell.height = 0.28
+	shell.radial_segments = 10
+	_part(self, shell, _brass(), Vector3(0.94, 0.50, 0.42)).rotation.z = PI * 0.5
+
+
+# A long sight on two feet, on the crown.
+func _long_sight() -> void:
+	for x in [-0.14, 0.14]:
+		_bar(Vector3(x, 1.02, 0.0), Vector3(x, 1.20, 0.0), _dark())
+	_wheel(Vector3(0.0, 1.25, 0.0), 0.07, 0.50, _brass(), Vector3(0.0, 0.0, PI * 0.5))
+	for x in [-0.25, 0.25]:
+		_wheel(Vector3(x, 1.25, 0.0), 0.10, 0.06, _dark(), Vector3(0.0, 0.0, PI * 0.5))
+
+
+# Two coil springs under a plate, on the crown.
+func _recoil_springs() -> void:
+	for x in [-0.15, 0.15]:
+		for i in 4:
+			_drum(Vector3(x, 1.06 + 0.055 * i, 0.0), 0.085 if i % 2 == 0 else 0.05, 0.03, _brass())
+	_box(Vector3(0.0, 1.30, 0.0), Vector3(0.52, 0.06, 0.22), _dark())
+
+
+# Two shells side by side on each flank.
+func _twin_chambers() -> void:
+	for side in [-1.0, 1.0]:
+		_box(Vector3(0.86 * side, -0.56, -0.1), Vector3(0.10, 0.26, 0.20), _dark())
+		for y in [-0.64, -0.48]:
+			_wheel(Vector3(1.0 * side, y, -0.1), 0.07, 0.48, _brass(), Vector3(PI * 0.5, 0.0, 0.0))
+
+
+# A broad muzzle that looks ahead on each flank.
+func _bow_guns() -> void:
+	for side in [-1.0, 1.0]:
+		_box(Vector3(0.88 * side, -0.56, 0.05), Vector3(0.16, 0.20, 0.24), _dark())
+		_wheel(Vector3(0.98 * side, -0.56, -0.18), 0.08, 0.28, _brass(), Vector3(PI * 0.5, 0.0, 0.0))
+		_wheel(Vector3(0.98 * side, -0.56, -0.35), 0.12, 0.08, _brass(), Vector3(PI * 0.5, 0.0, 0.0))
+
+
+func _shoulder() -> void:
+	_box(Vector3(0.80, 0.16, 0.42), Vector3(0.05, 0.42, 0.08), _dark())
+	_box(Vector3(0.85, 0.37, 0.42), Vector3(0.30, 0.05, 0.14), _dark())
+
+
+func _brass() -> Material:
+	return PropMeshes.weathered_material(Palette.BRASS, 0.42, 0.6)
+
+
+func _wheel(at: Vector3, radius: float, height: float, material: Material, turn: Vector3) -> void:
+	var wheel := CylinderMesh.new()
+	wheel.top_radius = radius
+	wheel.bottom_radius = radius
+	wheel.height = height
+	wheel.radial_segments = 14
+	_part(self, wheel, material, at).rotation = turn
 
 
 func _bar(from: Vector3, to: Vector3, material: Material) -> void:

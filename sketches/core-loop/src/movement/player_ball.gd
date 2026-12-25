@@ -664,6 +664,14 @@ func push_on(gain: float) -> void:
 	keep_chain()
 
 
+# A machine rammed in a sprint, for a pilot who shifts up: a gear more, and a little more sprint.
+func shift_up() -> void:
+	if not kit.sprinting or not tree.knob("sprint_gears"):
+		return
+	kit.sprint_gear = mini(Augments.GEARS, kit.sprint_gear + 1)
+	kit.sprint_left += Augments.GEAR_SPRINT_S
+
+
 # While the sprint goes through machines the gun is silent.
 func gun_silent() -> bool:
 	return kit.sprinting and tree.knob("sprint_through")
