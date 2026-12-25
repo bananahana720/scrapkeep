@@ -2,6 +2,7 @@ extends SceneTree
 
 # PLANT --plant-deployed -> [W1-126 one disc seats at the committed centre]
 # PLANT --plant-floating -> [W1-126 one disc seats at the committed centre]
+# PLANT --plant-no-flight -> [the disc flies from the crane to the marked circle]
 # PLANT --plant-machine-floating -> [machine: W1-126 one disc seats at the committed centre]
 # PLANT --plant-machine-idle-stack -> [machine: WG-1 clock samples]
 # PLANT --plant-machine-keeps-disc -> [machine: WG-4 one disc leaves]
@@ -9,6 +10,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const MagTrapper := preload("res://src/combat/mag_trapper.gd")
 const MachineBody := preload("res://src/presentation/machine_body.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const T := preload("res://tests/support/t.gd")
@@ -274,6 +276,11 @@ func _trace(enabled: bool) -> Array:
 	var profile_kept := true
 	var quiet := true
 	var deployed: WeakRef
+	var flown: Array[Vector3] = []
+	var flight_quiet := true
+	var in_air := 0
+	var above := true
+	var seat_at := Vector3.INF
 	var rest_after := false
 	var saw_rest := false
 	_strike_frames = []
@@ -293,7 +300,13 @@ func _trace(enabled: bool) -> Array:
 				full_frames.append(Engine.get_physics_frames())
 				warn_full.append(enemy.phase == 1)
 			var disc := tele.get_node_or_null("DeployedDisc") as MeshInstance3D if tele != null else null
+			if enemy.phase == 1 and disc != null and deployed == null and not T.plant_active("--plant-no-flight"):
+				flown.append(disc.global_position)
+				above = above and disc.global_position.y > _game.ctx.terrain.height(disc.global_position.x, disc.global_position.z)
+				flight_quiet = flight_quiet and _only_disc_away(enemy) and disc.get_child_count() == 0
 			if enemy.phase == 2:
+				if disc != null and seat_at == Vector3.INF:
+					seat_at = disc.global_position
 				if enemy.machine != null and T.plant_active("--plant-machine-keeps-disc"):
 					enemy.machine.show_load(1.0)
 				live_shorter = live_shorter and _only_disc_away(enemy)
@@ -317,7 +330,8 @@ func _trace(enabled: bool) -> Array:
 					profile_kept = profile_kept and is_equal_approx(disc.global_basis.y.length(), 1.5) \
 						and is_equal_approx(disc.global_basis.x.length(), 1.0) and is_equal_approx(disc.global_basis.z.length(), 1.0)
 			else:
-				quiet = quiet and disc == null
+				in_air = in_air + 1 if disc != null else 0
+				quiet = quiet and (disc == null or enemy.phase == 1 and in_air <= ceili(MagTrapper.FLIGHT_S * Engine.physics_ticks_per_second) + 1)
 			if not _strike_frames.is_empty() and enemy.phase == 0 and not saw_rest:
 				rest_after = _let_go(enemy) if enemy.machine == null else _disc_on(enemy)
 				saw_rest = true
@@ -328,12 +342,14 @@ func _trace(enabled: bool) -> Array:
 			# The warn tick just before release has a clock a float32 ulp short of warn_seconds, so its pose is
 			# full to within TOLERANCE; any earlier warn tick at full pose is a fault. The machine's ratchet is
 			# up a little before that and holds.
-			var early := ceili((1.0 - COCKED) * enemy.warn_seconds * Engine.physics_ticks_per_second) if enemy.machine != null else 0
+			# It lets go of the disc before the warning ends, so its arm comes down that much earlier.
+			var thrown := roundi(MagTrapper.FLIGHT_S * Engine.physics_ticks_per_second) if enemy.machine != null else 0
+			var early := thrown + ceili((1.0 - COCKED) * (enemy.warn_seconds - MagTrapper.FLIGHT_S) * Engine.physics_ticks_per_second) if enemy.machine != null else 0
 			for i in full_frames.size():
 				if warn_full[i] and int(full_frames[i]) < int(_strike_frames[0]) - 1 - early:
 					pre_release_full = true
 			if enemy.machine != null:
-				delta = int(full_frames.back()) - int(_strike_frames[0])
+				delta = int(full_frames.back()) - (int(_strike_frames[0]) - thrown)
 				pre_release_full = pre_release_full or full_frames.size() != int(full_frames.back()) - int(full_frames[0]) + 1
 		_check("WG-3 release frame", not pre_release_full and not full_frames.is_empty() and abs(delta) <= 1,
 			"strike frames %s; full frames %s; difference %d physics frames" % [_strike_frames, full_frames, delta])
@@ -345,8 +361,16 @@ func _trace(enabled: bool) -> Array:
 			"%d live frames with the original mesh, no collider; lowest point at most %.4f m from the terrain" % [deployed_frames, worst_gap])
 		_check("W1-126 the disc top shows above the pit paint", capped and deployed_frames > 0)
 		_check("W1-126 the taller casing keeps its horizontal footprint", profile_kept and deployed_frames > 0)
-		_check("W1-126 the disc only exists during the live pit", quiet and deployed != null and deployed.get_ref() == null,
-			"no preview disc and no remnant after the pit expires")
+		var longest := 0.0
+		for i in range(1, flown.size()):
+			longest = maxf(longest, flown[i].distance_to(flown[i - 1]))
+		var way: float = flown[0].distance_to(seat_at) if not flown.is_empty() else 0.0
+		var per_tick := way / (MagTrapper.FLIGHT_S * Engine.physics_ticks_per_second)
+		_check("the disc flies from the crane to the marked circle", way > 8.0 and flown.size() >= roundi(MagTrapper.FLIGHT_S * Engine.physics_ticks_per_second) - 1
+			and longest < per_tick * 1.7 and flown.back().distance_to(seat_at) < per_tick * 1.7 and above and flight_quiet,
+			"%.1f m in %d frames, at most %.2f m in one, %.2f m to its place as it lands" % [way, flown.size(), longest, flown.back().distance_to(seat_at) if not flown.is_empty() else INF])
+		_check("W1-126 the disc only flies and lies", quiet and deployed != null and deployed.get_ref() == null,
+			"no disc before it is thrown and no remnant after the pit expires")
 		_check("WG-6 unhit pivot identity", pivot_identity, "identity immediately after _pose over %d real physics frames" % FRAMES)
 	var relative_strikes := []
 	for frame in _strike_frames:

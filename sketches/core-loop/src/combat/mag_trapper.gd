@@ -56,6 +56,7 @@ var _flip_t := 0.0
 var _flip_center := Vector3.ZERO
 var _deployed_disc: MeshInstance3D
 var _deployed_base := Transform3D.IDENTITY
+var _thrown_from := Transform3D.IDENTITY
 var _slam_bus: Node
 var _pile: Pile
 var _taken := false
@@ -95,6 +96,9 @@ const LINK_RADIUS := 0.16
 const CASING_HALF_HEIGHT := 0.10
 const DEPLOYED_PROFILE := 1.5
 const DISC_RADIUS := 1.05
+# The disc is in the air for the last part of the warning and lands as it ends.
+const FLIGHT_S := 0.45
+const FLIGHT_ARC := 2.2
 
 static func _dress_painted(mat: StandardMaterial3D) -> StandardMaterial3D:
 	mat.albedo_texture = Palette.painted_texture()
@@ -175,14 +179,39 @@ func _commit(_to_ball: Vector3) -> Node3D:
 	var motion: Vector3 = target.planar_velocity()
 	var aim: Vector3 = _ball() + (motion * LEAD_ROLLING).limit_length(LEAD_MOST) if _player().speed_tier() >= SpeedTier.CRUISE else _ball() + motion * LEAD
 	_facing(aim - global_position)
+	if machine != null:
+		machine.throw_at(1.0 - FLIGHT_S / warn_seconds)
 	return _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, aim, grown(PIT_RADIUS), PIT_REACH, Palette.HAZARD, true))
 
 
 func _go_live() -> void:
+	if not is_instance_valid(_deployed_disc):
+		_throw_disc()
+	if is_instance_valid(_deployed_disc):
+		_deployed_disc.global_transform = _deployed_base
+
+
+# Only a picture on its way to where it will lie. It touches nothing.
+func _fly_disc() -> void:
+	var u := 1.0 - (warn_seconds - _t) / FLIGHT_S
+	if u < 0.0:
+		return
+	if not is_instance_valid(_deployed_disc):
+		_throw_disc()
+	if not is_instance_valid(_deployed_disc):
+		return
+	var on := _thrown_from.interpolate_with(_deployed_base, minf(u, 1.0))
+	on.basis = on.basis * Basis(Vector3.UP, TAU * u * _creature_motion())
+	on.origin += Vector3.UP * FLIGHT_ARC * 4.0 * u * (1.0 - u)
+	_deployed_disc.global_transform = on
+
+
+func _throw_disc() -> void:
 	_deployed_disc = null
 	var pit := telegraph()
 	if pit == null or not windup_pose_enabled:
 		return
+	_thrown_from = machine.load_spot() if machine != null else _top_disc.global_transform
 	var disc: MeshInstance3D
 	if machine != null:
 		disc = machine.shot()
@@ -207,9 +236,8 @@ func _go_live() -> void:
 		# The machine's disc is thicker than the old one: raised by its own underside, and straight up, so it
 		# lies on the slope and stays on the pit's centre.
 		lift = Vector3.UP * (-disc.mesh.get_aabb().position.y * basis.y.length() / normal.y)
-	disc.global_transform = Transform3D(basis, at + lift)
 	_deployed_disc = disc
-	_deployed_base = disc.global_transform
+	_deployed_base = Transform3D(basis, at + lift)
 
 
 func _start_pile(centre: Vector3) -> void:
@@ -463,6 +491,8 @@ func _live(delta: float) -> bool:
 func _on_end() -> void:
 	_polarity_flip = false
 	_flip_t = 0.0
+	if phase == Phase.WARN and is_instance_valid(_deployed_disc) and _deployed_disc.is_inside_tree():
+		FxLibrary.burst(world_root, "brass_spark", _deployed_disc.global_position, 8)
 	_deployed_disc = null
 	if machine != null:
 		machine.show_load(0.0 if _taken else 1.0)
@@ -485,6 +515,8 @@ func _exit_tree() -> void:
 
 
 func _pose() -> void:
+	if phase == Phase.WARN and not is_dead():
+		_fly_disc()
 	if machine != null and _bare and not recovering():
 		_bare = false
 		machine.show_load(1.0)
@@ -506,5 +538,5 @@ func _pose() -> void:
 	var head := _top_disc.position.y
 	_top_link.scale = Vector3(1.0, maxf(head - LINK_FOOT, 0.0001), 1.0)
 	_top_link.position = Vector3(_top_disc.position.x, (head + LINK_FOOT) * 0.5, _top_disc.position.z)
-	_top_disc.visible = not windup_pose_enabled or (phase != Phase.LIVE and not _bare) or is_dead() or is_queued_for_deletion()
+	_top_disc.visible = not windup_pose_enabled or (phase != Phase.LIVE and not _bare and not is_instance_valid(_deployed_disc)) or is_dead() or is_queued_for_deletion()
 	_top_link.visible = _top_disc.visible

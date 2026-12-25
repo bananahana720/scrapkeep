@@ -116,6 +116,8 @@ var _speed := 0.0
 var _lean := Vector2.ZERO
 var _lean_speed := Vector2.ZERO
 var _chip := -1.0
+# So far along its warning it lets go of what it throws, for a kind whose shot is on its way before the warning ends.
+var _throws_at := 1.0
 var _load := 1.0
 var _lamp := 0.0
 var number := 0
@@ -321,6 +323,7 @@ func settle() -> void:
 	_lean = Vector2.ZERO
 	_lean_speed = Vector2.ZERO
 	_load = 1.0
+	_throws_at = 1.0
 	_burn(0.0)
 	_gone.clear()
 	_lent.clear()
@@ -423,6 +426,16 @@ func load_at() -> Transform3D:
 		at = Transform3D(Basis(skeleton.get_bone_pose_rotation(bone)), skeleton.get_bone_pose_position(bone)) * at
 		bone = skeleton.get_bone_parent(bone)
 	return skeleton.global_transform * at
+
+
+# Where that load is now, in the world, standing as shot() stands.
+func load_spot() -> Transform3D:
+	return _part(LOAD).at
+
+
+# From the next wind-up on its arm is up and comes down by this share of the warning, not at its end.
+func throw_at(share: float) -> void:
+	_throws_at = share
 
 
 # How much of what it throws is lying ready, 0 to 1.
@@ -529,7 +542,7 @@ func _choose(delta: float) -> String:
 	var phase: String = enemy.attack_phase_now()
 	if phase == TelegraphRecord.PHASE_STARTUP:
 		_strike_age = -1.0
-		return "windup"
+		return "windup" if _throws_at >= 1.0 or enemy.attack_progress() < _throws_at else "strike"
 	if _strike_age >= 0.0:
 		_strike_age += delta
 		if phase != "" or _strike_age < STRIKE_HOLD:
@@ -558,7 +571,7 @@ func _choose(delta: float) -> String:
 func _pull() -> float:
 	if _pose != "windup":
 		return 1.0
-	var cocked := COCKED * (SWING_AT if _row.poses.has("release") else 1.0)
+	var cocked := COCKED * _throws_at * (SWING_AT if _row.poses.has("release") else 1.0)
 	var teeth := clampf(float(enemy.attack_progress()) / cocked, 0.0, 1.0) * TEETH
 	return (floorf(teeth) + smoothstep(0.0, PULL, fposmod(teeth, 1.0))) / TEETH
 
