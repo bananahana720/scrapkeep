@@ -219,8 +219,8 @@ func _leave(place: String, hz: int, start: Array, stick: String, cards: Array, l
 		if not took:
 			return "NO CARD from the %s: %s" % ["arch" if row.won == "warden" else "gate", game.flow.state_name()]
 	# Gates that wait for a pick hold a hall's clock, up to the boss's own limit.
-	var held: bool = row.won != "warden" and game.ctx.boss.has_method("choice_open") and game.ctx.boss.choice_open()
-	var leave_s := LEAVE_S + (Boss.CHOICE_LIMIT_S if held else 0.0)
+	var held := _gates_hold(row)
+	var leave_s := _leave_s(row)
 	var middle := _middle(row)
 	var at := _spot(row, middle + way * start[0] + way.cross(Vector3.UP) * start[1] + Vector3(beside_m.x, 0.0, beside_m.y))
 	var wide: bool = T.plant_active("--plant-wide-yard")
@@ -327,7 +327,7 @@ func _twice(place: String, hz: int) -> void:
 			if row.won == "warden":
 				game.player.reset_to(_spot(row, _middle(row) + way * start[0]), way * start[2])
 				game.camera.snap(way)
-			for i in int(LEAVE_S * hz):
+			for i in int(_leave_s(row) * hz):
 				if _is_out(row):
 					why = ""
 					break
@@ -337,6 +337,15 @@ func _twice(place: String, hz: int) -> void:
 			"%s: at %.0v, %s" % [why, game.player.shown_position(), game.flow.state_name()] if why != "" else "")
 		if why != "":
 			return
+
+
+# Whether this hall's gates wait for a pick and hold its clock.
+func _gates_hold(row: Dictionary) -> bool:
+	return row.won != "warden" and game.ctx.boss.has_method("choice_open") and game.ctx.boss.choice_open()
+
+
+func _leave_s(row: Dictionary) -> float:
+	return LEAVE_S + (Boss.CHOICE_LIMIT_S if _gates_hold(row) else 0.0)
 
 
 # Takes the first of the hall's waiting gates as a player does, rolling in through it once it has armed.
