@@ -69,7 +69,7 @@ const ACT := [
 	{"facts": ["ROWS:event_announced"], "traced": true, "what": "the lamp or the mark at the place it comes to",
 		"script": "res://src/ui/edge_markers.gd", "fn": "note_incoming", "token": "_incoming[event_id] ="},
 	{"facts": ["ROWS:event_ended"], "traced": true, "what": "the goal line crossed out with what was lost",
-		"script": "res://src/ui/hud.gd", "fn": "setup", "token": "_done.note(Objectives.lost_words(id), false)"},
+		"script": "res://src/ui/hud.gd", "fn": "setup", "token": "_note_job(Objectives.lost_words(id), false)"},
 	{"facts": ["ROWS:boss_phase_changed"], "traced": true, "what": "the boss's phase burst and word, fired on the same call",
 		"script": "res://src/presentation/machine_fx.gd", "fn": "boss_phase", "token": "fire(row[\"phase\"], at + lift, row[\"tint\"], \"P1\")"},
 	{"facts": ["site:audio.gd:_trigger_boss_phase:rockfall_boom", "site:audio.gd:_trigger_boss_phase:crater_crump_sub_boom"],

@@ -90,6 +90,11 @@ const PLANT_SPIN_DAMP := 0.5
 
 const MOUNT_OFFSET := 2.2
 const MOUNT_HOOK_REACH := 6.0
+# Where the ball does not fit at MOUNT_OFFSET it hangs closer to the face or further up it, as near to that place as it can.
+const MOUNT_OFFSETS := [MOUNT_OFFSET, 1.8, 1.4, 1.1]
+const MOUNT_RISES := [0.0, 0.35, 0.7, 1.05, 1.4, 1.75, 2.1]
+# A ball that lies on the ground touches it.
+const MOUNT_TOUCH := 0.1
 const MOUNT_COOLDOWN := 0.25
 # A direction key held this long rolls the ball off its mount. A key still down from before the mount
 # counts once it was let go, or after MOUNT_KEY_OLD_S.
@@ -754,7 +759,7 @@ static func _mount(kit, state, tuning, intent, aim: Basis, body_state, step: flo
 		kit.mount_banked *= kit.knob("winch_bank")
 	kit.mount_face = spot["point"]
 	kit.mount_normal = spot["normal"]
-	kit.mount_point = kit.mount_face + kit.mount_normal * MOUNT_OFFSET
+	kit.mount_point = spot["at"]
 	kit.mount_rolls = true
 	kit.mount_age = 0.0
 	kit.mount_key_s = 0.0
@@ -800,7 +805,7 @@ static func _pass(kit, state, tuning, intent, aim: Basis, body_state) -> void:
 	kit.mount_banked = incoming
 	kit.mount_face = spot["point"]
 	kit.mount_normal = normal
-	kit.mount_point = kit.mount_face + normal * MOUNT_OFFSET
+	kit.mount_point = spot["at"]
 	kit.mount_planted = true
 	state.air_actions = 1
 	_dismount(kit, mount_exit_direction(normal, aim, kit.hemmed_in) * speed)
@@ -929,12 +934,50 @@ static func mount_face(kit, space: PhysicsDirectSpaceState3D, origin: Vector3) -
 	var reach_scale: float = kit.knob("mount_reach")
 	var face := _steepest_face_at(space, origin, WORLD_MASK, reach_scale)
 	if not face.is_empty():
+		var held := _with_place(space, origin, face)
+		# Within reach of a wall a hold never fails: where nothing else is free the ball stays where it is.
+		if held.is_empty():
+			face["at"] = origin
 		return face
 	if kit.hooked and kit.on(GRAPPLE) and not kit.on_body and absf(kit.anchor_normal.y) < FACE_MAX_TILT \
 			and kit.anchor_normal != Vector3.ZERO \
 			and origin.distance_to(kit.anchor) <= MOUNT_HOOK_REACH * reach_scale:
-		return {"point": kit.anchor, "normal": kit.anchor_normal.normalized()}
+		return _with_place(space, origin, {"point": kit.anchor, "normal": kit.anchor_normal.normalized()})
 	return {}
+
+
+# The face with `at`, where the ball hangs on it. Empty: it fits nowhere else than where it is. A face that leans over the ball would
+# otherwise press it into the ground, and a wall close behind it into that wall.
+static func _with_place(space: PhysicsDirectSpaceState3D, origin: Vector3, face: Dictionary) -> Dictionary:
+	var normal: Vector3 = face["normal"]
+	var best: Vector3 = face["point"] + normal * MOUNT_OFFSET
+	if not _fits(space, origin, best):
+		var up := (Vector3.UP - normal * normal.y).normalized()
+		var places := []
+		for out: float in MOUNT_OFFSETS:
+			for rise: float in MOUNT_RISES:
+				places.append(face["point"] + normal * out + up * rise)
+		places.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(best) < b.distance_squared_to(best))
+		var free := places.find_custom(func(place: Vector3) -> bool: return _fits(space, origin, place))
+		if free < 0:
+			return {}
+		best = places[free]
+	face["at"] = best
+	return face
+
+
+# The whole ball has room at `to`, and nothing solid lies between it and `from`: ground is thin, so a ball under it
+# touches nothing.
+static func _fits(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> bool:
+	if not space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, WORLD_MASK)).is_empty():
+		return false
+	var ball := SphereShape3D.new()
+	ball.radius = Tuning.RADIUS - MOUNT_TOUCH
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = ball
+	query.transform.origin = to
+	query.collision_mask = WORLD_MASK
+	return space.intersect_shape(query, 1).is_empty()
 
 
 static func _pin(body_state, at: Vector3) -> void:
@@ -1223,7 +1266,8 @@ static func mount_exit_direction(normal: Vector3, aim: Basis, away := false) -> 
 		var out := Vector3(normal.x, 0.0, normal.z).normalized()
 		if away and normal.y > 0.0 and (-aim.z).dot(out) < INTO_FACE:
 			return (out + Vector3.UP * 0.65).normalized()
-		return eject_direction(normal, aim)
+		# Along a face that leans over the ball, a look straight at it points into the ground.
+		return eject_direction(out if normal.y < 0.0 and out != Vector3.ZERO else normal, aim)
 	var flat := Vector3(-aim.z.x, 0.0, -aim.z.z)
 	flat = flat.normalized() if flat.length_squared() > 0.001 else Vector3.FORWARD
 	return flat * cos(deg_to_rad(12.0)) + Vector3.UP * sin(deg_to_rad(12.0))

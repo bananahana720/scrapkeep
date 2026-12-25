@@ -9,11 +9,22 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
+const GuideMarks := preload("res://src/world/guide_marks.gd")
 const HoopFade := preload("res://src/world/hoop_fade.gd")
 const LensWatch := preload("res://src/world/lens_watch.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const PARKS := ["park_islands", "park_pit", "park_dam"]
+const Terrain := preload("res://src/world/terrain.gd")
 const COUNTS := [Performance.PIPELINE_COMPILATIONS_MESH, Performance.PIPELINE_COMPILATIONS_SURFACE, Performance.PIPELINE_COMPILATIONS_DRAW]
+
+
+class ErrorLog extends Logger:
+	var said: Array[String] = []
+
+	func _log_error(_function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type == Logger.ERROR_TYPE_SCRIPT:
+			said.append("%s:%d %s" % [file.get_file(), line, rationale if rationale else code])
+
 
 var t := T.new("lens_watch_test")
 var lens := Camera3D.new()
@@ -34,6 +45,7 @@ func _run() -> void:
 	root.add_child(sun)
 	for park: String in PARKS:
 		await _park(park)
+	await _taken_apart()
 	sun.free()
 	lens.free()
 	HoopFade.reset_for_tests()
@@ -79,6 +91,33 @@ func _park(park: String) -> void:
 	built.free()
 	await process_frame
 	t.eq("%s: a park that has gone is watched no more" % park, LensWatch.count().y, 0)
+
+
+# A park that is left goes leaf by leaf, the last one first, also while the lens is still among a cable's lamps.
+func _taken_apart() -> void:
+	var from := Vector3(0.0, 12.0, 0.0)
+	var to := Vector3(0.0, 12.0, 60.0)
+	var park := Node3D.new()
+	root.add_child(park)
+	var marks := GuideMarks.new()
+	park.add_child(marks)
+	marks.setup(func(x: float, z: float, _lift := 0.0) -> Vector3: return Vector3(x, 0.0, z), 3)
+	marks.cable("left", from, to)
+	var lamps := park.find_child("LampFade", true, false)
+	var middle := from.lerp(to, 0.5)
+	await _look(middle + Vector3(1.0, 0.0, 0.0), middle)
+	t.check("a park that is left: the lens is among the lamps", lamps != null and lamps.is_processing() and lamps.get_child_count() > 0)
+	var errors := ErrorLog.new()
+	OS.add_logger(errors)
+	Terrain.Reaper.take(park)
+	for k in 120:
+		if not is_instance_valid(park):
+			break
+		await process_frame
+	OS.remove_logger(errors)
+	t.check("a park that is left: it has gone", not is_instance_valid(park))
+	t.eq("a park that is left: its lamps are asked for nothing they no longer have", errors.said, [] as Array[String])
+	t.eq("a park that is left: nothing of it is watched", LensWatch.count().y, 0)
 
 
 # How often the renderer compiled something while the lens came up to each thing for the first time.
