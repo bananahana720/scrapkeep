@@ -37,6 +37,8 @@ const SWARM_BOWL_WEIGHT := 0.6
 # Longer than the gun takes to reload, so holding the trigger on a machine never drops the sprint.
 const SPRINT_FEED_S := 1.2
 const STOMP_SPEED := 3.0
+# How steeply up the way from the machine to the ball must point for a stomp.
+const STOMP_RISE := 0.3
 # A face of a machine is its side as long as its normal points up from the ground, or down to it, by less than this.
 const UPRIGHT := 0.5
 # The share of its speed that a ball keeps when it rams a solid machine coming down on it.
@@ -2342,7 +2344,7 @@ func _meets_in_passing(body, normal: Vector3) -> void:
 	if not is_instance_valid(body) or touches(body):
 		return
 	var came := _came if _shoved_left > 0.0 else pre_contact_velocity()
-	if _stomping(came, normal):
+	if _stomping(body, came, normal):
 		_on_enemy_touched(body, normal)
 		return
 	var flat := came.slide(Vector3.UP)
@@ -2398,8 +2400,14 @@ func _strike_body(enemy: Node3D, kind: String, force: float, approach: float) ->
 	_approach_speed = outer_speed
 
 
-func _stomping(before: Vector3, normal: Vector3) -> bool:
-	return before.y < -STOMP_SPEED and normal.y > 0.3
+# A ball that falls onto a machine stomps it, by the face it meets or, unless it is a large one, by coming from over its
+# middle: its upright sides are no wall to a jump. A ball that rolls down a slope comes from over it too, and only rams.
+func _stomping(enemy: Node3D, before: Vector3, normal: Vector3) -> bool:
+	if before.y >= -STOMP_SPEED:
+		return false
+	var large: bool = enemy.has_method("is_big_body") and enemy.is_big_body()
+	return normal.y > STOMP_RISE or (not large and not state.grounded \
+		and Contact.normal_between(ball_position(), enemy.global_position).y > STOMP_RISE)
 
 
 func _rebounding(enemy: Node3D, before: Vector3, normal: Vector3) -> bool:
@@ -2420,7 +2428,7 @@ func _only_carried(enemy: Node3D) -> bool:
 func _drives_contact(enemy: Node3D, before: Vector3, normal: Vector3) -> bool:
 	if _only_carried(enemy):
 		return false
-	return _stomping(before, normal) or _rebounding(enemy, before, normal) \
+	return _stomping(enemy, before, normal) or _rebounding(enemy, before, normal) \
 		or should_bowl_swarm(enemy, Vector2(before.x, before.z).length())
 
 
@@ -2442,7 +2450,7 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 	var planar := Vector2(before.x, before.z).length()
 	var away := Vector3(to_enemy.x, 0.0, to_enemy.z)
 	away = away.normalized() if away.length() > 0.01 else Vector3.FORWARD
-	if _stomping(before, normal):
+	if _stomping(enemy, before, normal):
 		refresh_air()
 		kit.rewind_left = 0.0
 		state.impact = maxf(state.impact, -before.y)
