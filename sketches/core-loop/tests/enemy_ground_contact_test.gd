@@ -19,6 +19,7 @@ const SLOPE_MAX := 26.0
 
 var _game
 var _t := T.new("enemy_ground_contact_test")
+var _last_stand := {"measured": 0, "freed": false}
 var report := false
 
 
@@ -43,10 +44,14 @@ func _run() -> void:
 	for kind in KINDS:
 		for place in [["slope", slope], ["flat", flat]]:
 			var got := await _stand(kind, place[1])
-			var line := "%s on the %s: sinks %.2f m, floats %.2f m" % [kind, place[0], got.x, got.y]
+			var measured := int(_last_stand["measured"])
+			var freed := bool(_last_stand["freed"])
+			var line := "%s on the %s (%s): sinks %.2f m, floats %.2f m, measured %d frames%s" % [
+				kind, place[0], place[1], got.x, got.y, measured, ", freed early" if freed else ""]
 			if report:
 				print("REPORT ", line)
-			_t.check(kind + " stands on the " + place[0], got.x <= SINK_MAX and got.y <= FLOAT_MAX, line)
+			var ok: bool = not freed and measured > 0 and got.x <= SINK_MAX and got.y <= FLOAT_MAX
+			_t.check(kind + " stands on the " + place[0], ok, line)
 	EnemyMotion.headless_idle = false
 	EnemyClips.reset_for_tests()
 	quit(_t.verdict())
@@ -104,8 +109,20 @@ func _stand(kind: String, at: Vector3) -> Vector2:
 	enemy.walk_speed = 0.0
 	var sink := 0.0
 	var float_up := 0.0
+	var measured := 0
+	var freed := false
+	var plant_free := T.plant_active("--plant-free-early")
+	var plant_air := T.plant_active("--plant-hold-air")
 	for i in 150:
+		if plant_free and i == 80 and is_instance_valid(enemy):
+			enemy.free()
+		if plant_air and is_instance_valid(enemy):
+			enemy.global_position = at + Vector3.UP * 6.0
+			enemy.velocity = Vector3.ZERO
 		await physics_frame
+		if not is_instance_valid(enemy):
+			freed = true
+			break
 		if i < 60 or not enemy.is_on_floor():
 			continue
 		var lowest := INF
@@ -123,7 +140,10 @@ func _stand(kind: String, at: Vector3) -> Vector2:
 				sink = maxf(sink, -gap)
 				lowest = minf(lowest, gap)
 		if lowest < INF:
+			measured += 1
 			float_up = maxf(float_up, lowest)
-	enemy.free()
+	_last_stand = {"measured": measured, "freed": freed}
+	if is_instance_valid(enemy):
+		enemy.free()
 	await physics_frame
 	return Vector2(sink, float_up)

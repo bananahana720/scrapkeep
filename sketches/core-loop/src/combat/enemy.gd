@@ -1,5 +1,6 @@
 extends CharacterBody3D
 
+const _SpeedTier := preload("res://src/movement/speed_tier.gd")
 const CampWork := preload("res://src/combat/camp_work.gd")
 const OffShift := preload("res://src/combat/off_shift.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
@@ -66,6 +67,11 @@ const GRAVITY := 26.0
 const KNOCK_DECAY := 16.0
 const FLOOR_RESCUE := 30.0
 const RALLY_ARRIVE := 0.5
+# This near the middle of another a machine hides it: a player sees one and is struck by two.
+const SAME_PLACE_M := 0.8
+# The longest a machine waits with its attack until it stands clear, and how fast it steps out.
+const PART_MOST_S := 0.5
+const PART_MPS := 4.0
 const RALLY_MAX_SPEED := 48.0
 const RALLY_MIN_SPEED := 8.0
 const RALLY_INTERRUPT_KNOCK := 5.0
@@ -197,6 +203,14 @@ var _rally_left := 0.0
 const WALK_OFF := 9.0
 var _shunned := Vector3.INF
 var _shun_reach := 0.0
+# Whether the ball passes through this body, because it came down on it.
+var _off_ball := false
+# The ball came at ram speed, and its ram lands once, when the two hulls really meet.
+var _ram_owed := false
+# How far the feet may stand below the ball's middle while the body still lies on the ball and not beside it.
+const ON_BALL_M := 0.5
+# Rise over run from the ball's middle to the body's, from which on the body lies on the ball: 30 degrees.
+const OVER_BALL_SLOPE := 0.58
 var _rally_target := Vector3.ZERO
 # Duration, paint mix and time to peak in seconds. All hits respond on
 # contact. A sweep rolls the highlights along the line without delaying damage.
@@ -353,6 +367,7 @@ var _lod_colliders: Array[CollisionShape3D] = []
 var _lod_separation := Vector3.ZERO
 var _shoulder_push := Vector3.ZERO
 var _shoulder_tick := -1
+var _parting_since := -1
 var _lod_horde_rank := 0
 var _lod_horde_active := false
 var _lod_shadow_state := -1
@@ -740,6 +755,7 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	_lod_steer = Vector3.ZERO
 	_lod_separation = Vector3.ZERO
 	_shoulder_tick = -1
+	_parting_since = -1
 	_shoulder_push = Vector3.ZERO
 	target = target_ref
 	terrain = terrain_ref
@@ -1531,6 +1547,7 @@ func reset_for_pool() -> void:
 		for child in get_children():
 			if child is CollisionShape3D:
 				(child as CollisionShape3D).disabled = true
+	_leave_ball()
 	remove_from_group("enemy")
 	remove_from_group("windup_subject")
 	_AttackBudget.forget(self)
@@ -1773,6 +1790,11 @@ func rally_to(spot: Vector3, seconds: float) -> bool:
 	return true
 
 
+# Where it stands, or will stand once it has walked where it was sent.
+func stands_at() -> Vector3:
+	return _rally_target if is_rallying() else global_position
+
+
 func is_rallying() -> bool:
 	return _rally_left > 0.0 and not _dead
 
@@ -1826,7 +1848,40 @@ func _clear_of(desired: Vector3) -> Vector3:
 	return desired - away * minf(0.0, desired.dot(away))
 
 
+# Asked before an attack begins. True while it stands in another machine and has not waited its most.
+func waits_to_part() -> bool:
+	if lod_tier != LodTier.NEAR or _shares_place_with() == null:
+		_parting_since = -1
+		return false
+	if _parting_since < 0:
+		_parting_since = Engine.get_physics_frames()
+	return Engine.get_physics_frames() - _parting_since < PART_MOST_S * Engine.physics_ticks_per_second
+
+
+func _shares_place_with() -> Node3D:
+	if is_swarm:
+		return null
+	for other in _AttackBudget.nearby_units(global_position, SAME_PLACE_M, get_tree()):
+		if other != self and other.has_method("waits_to_part") and not other.is_dead() and not other.is_swarm and absf(other.global_position.y - global_position.y) < 2.0:
+			return other
+	return null
+
+
+# The later of two in one place walks out of it, or the one that can while the other strikes.
+func _step_off() -> Vector3:
+	var other := _shares_place_with()
+	if other == null:
+		_parting_since = -1
+		return Vector3.ZERO
+	if _unit_serial < int(other.lod_slot_id()) and not other.is_telegraphing():
+		return Vector3.ZERO
+	var off := Vector3(global_position.x - other.global_position.x, 0.0, global_position.z - other.global_position.z)
+	return (off.normalized() if off.length() > 0.05 else global_basis.x.slide(Vector3.UP).normalized()) * PART_MPS
+
+
 func _move(delta: float, desired: Vector3) -> void:
+	if _parting_since >= 0 and desired == Vector3.ZERO and not is_telegraphing():
+		desired = _step_off()
 	if _shunned.is_finite():
 		desired = _clear_of(desired)
 	if lod_tier != LodTier.FAR:
@@ -1842,6 +1897,10 @@ func _move(delta: float, desired: Vector3) -> void:
 
 func _move_body(delta: float, desired: Vector3) -> void:
 	_tell_fall()
+	_leave_ball()
+	# While it owes the ball its ram it stays on its way: stepping aside, it would dodge a blow that lands.
+	if _off_ball and not _keeps_charging() and (not _ram_owed or _ball_is_slow()):
+		desired = _way_off_ball() * WALK_OFF
 	if lod_tier != LodTier.NEAR and _knock == Vector3.ZERO and _rally_left <= 0.0 and _reel_left <= 0.0:
 		_move_distant(delta, desired + _lod_separation if accepts_crowd_steering else Vector3.ZERO)
 		return
@@ -1849,7 +1908,8 @@ func _move_body(delta: float, desired: Vector3) -> void:
 		_rally_left = 0.0
 	var horizontal := Vector3(_knock.x, 0.0, _knock.z)
 	if horizontal.length() < 1.0:
-		if accepts_crowd_steering or lod_tier == LodTier.NEAR:
+		# Sent out of a door it walks on however far the ball is, or the next one comes out into it.
+		if accepts_crowd_steering or lod_tier == LodTier.NEAR or _rally_left > 0.0:
 			horizontal = _rally_velocity(delta, desired) + _lod_separation
 			if _reel_left > 0.0 and not _braced():
 				horizontal = Vector3.ZERO
@@ -1874,7 +1934,7 @@ func _move_body(delta: float, desired: Vector3) -> void:
 	velocity.y -= GRAVITY * delta
 	var grounded := is_on_floor()
 	var falling := -velocity.y
-	_slide_body()
+	_sweep()
 	if _falls and is_on_floor():
 		_come_down(falling)
 	if is_on_floor() and velocity.y < 0.0:
@@ -1898,6 +1958,113 @@ func _slide_body() -> void:
 	var own := velocity.length() + get_platform_velocity().length()
 	move_and_slide()
 	global_position = before + (global_position - before).limit_length((own + CLIMB_OUT_MPS) * get_physics_process_delta_time())
+
+
+# The sweep only sees the world, and the solver gives a body that moves itself unlimited force: a ball between it and
+# the ground is pressed through the ground. So a body that comes down on the ball lets it pass.
+func _sweep() -> void:
+	_leave_ball()
+	var from := global_position.y
+	_slide_body()
+	if global_position.y < from:
+		_come_onto_ball()
+
+
+# A scene that places this body itself does it here, so that it gives way to the ball there too. From the side a ball at
+# ram speed still rams it.
+func place_in_scene(at: Transform3D) -> void:
+	_leave_ball()
+	velocity = Vector3.ZERO
+	global_transform = at
+	if _ball_is_slow() or _over_ball():
+		_let_ball_pass()
+
+
+# Not on the hook, where touching is the landing, and not beside a ball fast enough to ram: that contact is the ram.
+func _come_onto_ball() -> void:
+	var player = _ball_owner()
+	if _off_ball or collision_layer == 0 or _line_lean_goal != 0.0 or player == null or player.exceptions.holding(self):
+		return
+	var off: Vector3 = global_position - player.ball_position()
+	var rams: bool = player.speed_tier() >= _SpeedTier.CRUISE
+	if off.y - half_height < -ON_BALL_M or (rams and off.slide(Vector3.UP).length() > radius and not _over_ball()):
+		return
+	if not player.exceptions.clear_of(self):
+		_off_ball = true
+		player.exceptions.hold(self)
+		_ram_owed = rams and not player.touches(self)
+
+
+# A body in a charge, or carried by a scene, moves with unlimited force too: where it touches a slow ball the solver
+# throws the ball at more than the body's own speed. A blow has its written shove, so the body itself lets a ball too
+# slow to ram pass.
+func _lets_slow_ball_pass() -> void:
+	if _ball_is_slow():
+		_let_ball_pass()
+
+
+func _let_ball_pass() -> void:
+	var player = _ball_owner()
+	if _off_ball or collision_layer == 0 or player == null or player.exceptions.holding(self) or player.exceptions.clear_of(self):
+		return
+	_off_ball = true
+	player.exceptions.hold(self)
+
+
+func _ball_is_slow() -> bool:
+	var player = _ball_owner()
+	return player != null and player.speed_tier() < _SpeedTier.CRUISE
+
+
+# Whether a touch now would press the ball down more than push it aside.
+func _over_ball() -> bool:
+	var player = _ball_owner()
+	if player == null:
+		return false
+	var off: Vector3 = global_position - player.ball_position()
+	return off.y > off.slide(Vector3.UP).length() * OVER_BALL_SLOPE
+
+
+# Whether it keeps to its own way while the ball passes through it.
+func _keeps_charging() -> bool:
+	return false
+
+
+# Held until it is clear, never on a clock: a hold that runs out sets the ball beside the body. Asked before the body
+# moves, while it stands where the engine has it: let go in the step that takes it clear, it would still meet the ball.
+func _leave_ball() -> void:
+	if not _off_ball:
+		return
+	var player = _ball_owner()
+	if player == null:
+		_off_ball = false
+		return
+	if _ram_owed:
+		var out: Vector3 = player.exceptions.way_out_of(self)
+		if out != Vector3.ZERO:
+			_ram_owed = false
+			player.ram_in_passing.call_deferred(self, out)
+	if player.exceptions.clear_of(self):
+		_off_ball = false
+		_ram_owed = false
+		player.exceptions.release(self)
+
+
+# Straight away from a resting ball, and out of the way of a rolling one: never on ahead of it.
+func _way_off_ball() -> Vector3:
+	var player = _ball_owner()
+	var out: Vector3 = (global_position - player.ball_position()) * Vector3(1, 0, 1)
+	var rolls: Vector3 = player.planar_velocity()
+	if rolls.length() > 1.0:
+		out = out.slide(rolls.normalized())
+	if out.length() < 0.1:
+		out = Vector3.UP.cross(rolls) if rolls.length() > 1.0 else Vector3.BACK
+	return out.normalized()
+
+
+func _ball_owner():
+	var player = target.get("player") if is_instance_valid(target) and "player" in target else target
+	return player if is_instance_valid(player) and player.get("exceptions") != null else null
 
 
 func _move_distant(delta: float, horizontal: Vector3) -> void:
@@ -2747,6 +2914,7 @@ func set_lod_tier(next_tier: int) -> void:
 	soa_dirty = true
 	_far_yaw_cached = INF
 	_shoulder_tick = -1
+	_parting_since = -1
 	if lod_tier == LodTier.FAR:
 		# Reacquire a heading as soon as the distant proxy returns.
 		_lod_last_step_tick = -1

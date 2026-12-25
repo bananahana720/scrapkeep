@@ -476,7 +476,7 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 				var roam := Vector3.ZERO if open or working else (_haul(seek) if _hauling(seek) else _roam(seek))
 				if walk_speed > 0.0 and LandingBook.in_exit(global_position):
 					roam = LandingBook.around(global_position, _strafe) * walk_speed
-				if _lod_horde_active and lod_tier == LodTier.NEAR and kind not in Roster.PACK_LEADERS:
+				if lod_tier == LodTier.NEAR and kind not in Roster.PACK_LEADERS:
 					roam = _spaced_approach(roam, Engine.get_physics_frames())
 				if OnTheHook.holds(self):
 					roam = Vector3.ZERO

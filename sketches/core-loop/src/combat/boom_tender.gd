@@ -232,7 +232,7 @@ func _pop_float(i: int) -> void:
 	if machine != null:
 		var loose: Node3D = machine.take_off("Part_Float%d" % (i + 1))
 		if loose != null:
-			loose.queue_free()
+			loose.free()
 		return
 	for node in [_floats, _lamps]:
 		if node != null:

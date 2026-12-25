@@ -427,6 +427,17 @@ func shot() -> MeshInstance3D:
 	return stones
 
 
+# Where its load hangs now, in the world, at full size: also when it, or what it hangs on, is off.
+func load_at() -> Transform3D:
+	var bone := skeleton.find_bone(_row.pieces[LOAD].bone)
+	var turn: Quaternion = _row.own[bone].inverse()
+	var at := Transform3D(Basis(turn), turn * (_row.pieces[LOAD].heart as Vector3))
+	while bone >= 0:
+		at = Transform3D(Basis(skeleton.get_bone_pose_rotation(bone)), skeleton.get_bone_pose_position(bone)) * at
+		bone = skeleton.get_bone_parent(bone)
+	return skeleton.global_transform * at
+
+
 # How much of what it throws is lying ready, 0 to 1.
 func show_load(amount: float) -> void:
 	_load = clampf(amount, 0.0, 1.0)

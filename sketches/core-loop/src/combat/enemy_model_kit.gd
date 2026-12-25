@@ -38,14 +38,12 @@ global uniform vec4 horde_sight_ball;
 global uniform bool horde_clear_effects;
 uniform bool loose_scrap = false;
 uniform float surface_opacity = 1.0;
-// How much stays of a machine that goes near the lens, and of its outline while it is about to strike.
+// How much stays of a machine that goes near the lens, and whether it is about to strike.
 instance uniform vec2 near_kept : instance_index(8) = vec2(1.0, 0.0);
 varying flat vec3 ball_view;"""
 const SIGHT_VERTEX := "ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;"
 const SIGHT_FRAGMENT := """float view_dist = length(VERTEX);
-	// A clear line, not a haze: a dot is on the outline or it is not.
-	float near_edge = near_kept.y * step(0.62, 1.0 - abs(dot(normalize(NORMAL), VIEW)));
-	float coverage = max(smoothstep(lens_fade.x, lens_fade.y, view_dist) * near_kept.x, near_edge) * surface_opacity;
+	float coverage = smoothstep(lens_fade.x, lens_fade.y, view_dist) * near_kept.x * surface_opacity;
 	// Armour opens in front. Flying scrap also shows through the cage from behind.
 	bool occludes = loose_scrap ? horde_clear_effects : VERTEX.z > ball_view.z;
 	if (horde_sight_ball.w > 0.0 && occludes) {
