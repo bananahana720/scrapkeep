@@ -50,6 +50,12 @@ class Controls:
 	func slam_key_busy() -> bool:
 		return true
 
+	func is_frozen() -> bool:
+		return false
+
+	func planar_velocity() -> Vector3:
+		return Vector3.ZERO
+
 	func shown_position() -> Vector3:
 		asked += 1
 		return ball
@@ -95,7 +101,20 @@ class Build:
 	var gates := Gates.new()
 
 
+# Nothing is said and no card is up.
+class Still:
+	var screen_busy := self
+
+	func waits(_voice: String) -> bool:
+		return false
+
+	func showing() -> String:
+		return ""
+
+
 class Play:
+	var opening := Still.new()
+	var ctx := opening
 	var build := Build.new()
 	var combat = null
 	var camera := Controls.new()
@@ -292,6 +311,8 @@ func _steer_keys(size: Vector2i) -> void:
 	_place([])
 	_game.camera.used.clear()
 	_steps.new_run()
+	# The keys come up for a player who has stood still for so long.
+	_steps.step(FirstSteps.DRIVE_WAIT)
 	_steps.step(0.016)
 	var ball := _game.camera.cam.unproject_position(_game.player.ball)
 	var usual := _steps.word_rects()

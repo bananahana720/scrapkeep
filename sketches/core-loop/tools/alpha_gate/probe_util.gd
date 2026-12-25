@@ -222,10 +222,10 @@ static func ram_hook(game: Node, hook, speed := 24.0) -> void:
 	racks.step(hook.at() - way * 8.0, way * speed, 0.0)
 	racks.step(hook.at(), way * speed, 0.0)
 	# No frame is drawn in between, so no sign can show the piece: here the reach alone decides.
-	for dear in [true, false]:
-		racks.sell_by_sign(dear, Callable())
+	racks.sign_offers = Callable()
+	racks.dear_offers = Callable()
 	if hook.open and racks.in_reach():
 		racks.buy()
-	racks.sell_by_sign(true, game.build.gates.tells_beside)
-	racks.sell_by_sign(false, game.hud.rack_name.shows)
+	racks.sign_offers = game.hud.rack_name.offers
+	racks.dear_offers = game.build.gates.tells_beside
 	racks.step(hook.at() + way * 8.0, way * speed, 0.0)

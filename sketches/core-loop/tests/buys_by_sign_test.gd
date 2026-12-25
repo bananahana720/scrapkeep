@@ -7,6 +7,7 @@ extends SceneTree
 # neither the goal's lamp nor a key hint stays on a price. `--hz=60` plays at one tick rate only.
 # PLANT --plant-short-key -> [the sign shows the key long enough to press it]
 # PLANT --plant-blind-key -> [the key buys nothing without a sign]
+# PLANT --plant-hasty-key -> [a press as the sign turns to the next piece buys nothing]
 # PLANT --plant-greedy-rack -> [too few cogs: the key throws the pole]
 # PLANT --plant-deaf-rack -> [the sign shows no key beside a device]
 # PLANT --plant-stubborn-lamp -> [the lamp makes way for a price]
@@ -26,6 +27,8 @@ const PURSE := 5000
 const MAKES_WAY_S := 0.35
 # A person sees the key and presses it in this time.
 const PRESS_S := 0.5
+# hook_racks.gd TURN_S.
+const TURN_S := 0.2
 
 var t := T.new("buys_by_sign_test")
 var _run: ContinuedRun
@@ -64,6 +67,7 @@ func _play() -> void:
 			_way = -_rack.global_basis.z
 			for speed: float in SPEEDS:
 				await _passes("%d Hz, %d m/s" % [hz, speed], speed)
+			await _turns("%d Hz" % hz)
 			await _device("%d Hz" % hz)
 			await _pole("%d Hz" % hz)
 			await _buys("%d Hz" % hz)
@@ -102,7 +106,7 @@ func _keyed() -> bool:
 
 
 func _on_bought(row: Dictionary) -> void:
-	if not _keyed() or not _game.hud.rack_name.shows(row):
+	if not _keyed() or not _game.hud.rack_name.offers(row):
 		_unsigned.append(row["id"])
 
 
@@ -124,7 +128,7 @@ func _passes(label: String, speed: float) -> void:
 			_presses()
 			pressed += 1
 			if T.plant_active("--plant-blind-key") and _along() < 9.0:
-				_game.build.racks.sell_by_sign(false, Callable())
+				_game.build.racks.sign_offers = Callable()
 		if T.plant_active("--plant-stubborn-lamp"):
 			_game.hud.edge_markers.price_rects.clear()
 			_game.hud.edge_markers.set_process(false)
@@ -142,7 +146,7 @@ func _passes(label: String, speed: float) -> void:
 		lamp_far += int(not _lamps().is_empty())
 		if _along() > 16.0:
 			break
-	_game.build.racks.sell_by_sign(false, _game.hud.rack_name.shows)
+	_game.build.racks.sign_offers = _game.hud.rack_name.offers
 	_game.hud.edge_markers.set_process(true)
 	t.check(label + ": the sign shows the key long enough to press it", keyed >= PRESS_S, "%.2f s" % keyed)
 	t.check(label + ": the key buys nothing without a sign", pressed > 0 and _game.run.cogs == PURSE and _rack.purchases == 0 and _unsigned.is_empty(), "%d presses, %d cogs" % [pressed, _game.run.cogs])
@@ -168,10 +172,30 @@ func _on_a_price(marks: Array[Rect2], sign_only := false) -> bool:
 	return marks.any(func(mark: Rect2) -> bool: return prices.any(func(price: Rect2) -> bool: return price.intersects(mark)))
 
 
-func _stands(before: float) -> void:
+# The key goes from one piece to the next: a press at that moment was meant for the first.
+func _turns(label: String) -> void:
+	_game.run.cogs = PURSE
+	var side: Vector3 = _rack.hooks[0].global_position - _hook().global_position
+	await _stands(7.0, side * 0.6)
+	var racks = _game.build.racks
+	var first: String = racks.on_the_key().get("id", "")
+	var from: Vector3 = _hook().global_position - _way * 7.0 - side * 0.6
+	_game.player.reset_to(_game.ctx.terrain.drop_point(from.x, from.z, 1.05), Vector3.ZERO)
+	await _run.ticks(3)
+	for i in _ticks(TURN_S - 0.1):
+		if T.plant_active("--plant-hasty-key"):
+			racks.step(_game.player.ball_position(), Vector3.ZERO, 1.0)
+		_presses()
+		await physics_frame
+	t.check(label + ": a press as the sign turns to the next piece buys nothing", first != "" and _rack.purchases == 0 and _game.run.cogs == PURSE, "%d cogs" % _game.run.cogs)
+	await _stands(7.0, side * -0.6)
+	t.check(label + ": and then the key is there for the next piece", _keyed() and not racks.on_the_key().get("id", "") in ["", first])
+
+
+func _stands(before: float, aside := Vector3.ZERO) -> void:
 	for i in _ticks(0.6):
 		if i % 4 == 0:
-			var from: Vector3 = _hook().global_position - _way * before
+			var from: Vector3 = _hook().global_position - _way * before + aside
 			_game.player.reset_to(_game.ctx.terrain.drop_point(from.x, from.z, 1.05), Vector3.ZERO)
 			_game.camera.snap(_way)
 		await physics_frame

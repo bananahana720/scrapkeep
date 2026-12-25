@@ -77,6 +77,8 @@ static func word_colour(tint: Color) -> Color:
 
 
 func heading() -> PackedStringArray:
+	if title.is_empty():
+		return PackedStringArray()
 	return PackedStringArray([title]) if world.is_empty() else PackedStringArray([world, title])
 
 
@@ -85,11 +87,11 @@ func _world_width() -> float:
 
 
 func extent() -> Vector2:
-	var w := ICON + GAP + _world_width() + UiDraw.width(title, FONT)
+	var w := 0.0 if title.is_empty() else ICON + GAP + _world_width() + UiDraw.width(title, FONT)
 	if line.is_empty():
 		return Vector2(w, ICON + 8.0)
 	var crew := String(voices(line)["crew"])
-	var h := ICON + 8.0
+	var h := 0.0 if title.is_empty() else ICON + 8.0
 	if not crew.is_empty():
 		w = maxf(w, UiDraw.width(crew, LINE_FONT))
 		h += LINE_GAP + LINE_FONT
@@ -155,6 +157,11 @@ func show_card(icon: String, text: String, tint: Color, subline := "", world_nam
 	queue_redraw()
 
 
+# The line that belongs to a stage, by itself and without the name.
+func show_line(tint: Color, subline: String) -> void:
+	show_card("", "", tint, subline)
+
+
 func extend() -> void:
 	if visible:
 		show_card(icon_id, title, color, line, world)
@@ -181,6 +188,28 @@ func word_colors() -> Array[Color]:
 
 
 func _draw() -> void:
+	var y := 0.0 if title.is_empty() else _draw_name() + LINE_GAP
+	if line.is_empty():
+		return
+	var crew := String(voices(line)["crew"])
+	if not crew.is_empty():
+		var cw := UiDraw.width(crew, LINE_FONT)
+		var cp := Rect2(Vector2((size.x - cw) * 0.5 - float(UiTokens.GAP_M), y - 2.0), Vector2(cw + float(UiTokens.GAP_M) * 2.0, LINE_FONT + 6.0))
+		UiDraw.pill(self, cp, UiTokens.hand_fill(UiTokens.Hand.ROGUE), UiTokens.hand_edge(UiTokens.Hand.ROGUE))
+		_words((size.x - cw) * 0.5, y + LINE_FONT * 0.5, crew, LINE_FONT)
+		y += LINE_FONT + LINE_GAP + 4.0
+	var memo := memo_size()
+	if memo == Vector2.ZERO:
+		return
+	var plate := Rect2(Vector2((size.x - memo.x) * 0.5, y), memo)
+	draw_style_box(_memo_box, plate)
+	var font := UiFonts.face(UiTokens.Hand.KEEPER)
+	draw_string(font, plate.position + Vector2(MEMO_PAD.x, MEMO_PAD.y + font.get_ascent(LINE_FONT)), memo_text(),
+		HORIZONTAL_ALIGNMENT_LEFT, -1, LINE_FONT, UiTokens.HANDS[UiTokens.Hand.KEEPER].ink)
+
+
+# The plate with the name. Gives back where it ends.
+func _draw_name() -> float:
 	var prefix := _world_width()
 	var w := ICON + GAP + prefix + UiDraw.width(title, FONT)
 	var x := (size.x - w) * 0.5
@@ -204,24 +233,7 @@ func _draw() -> void:
 		var divider := Vector2(x + prefix - GAP, mid)
 		draw_line(divider + Vector2.UP * GAP, divider + Vector2.DOWN * GAP, word_colour(color), 2.0)
 	_words(x + prefix, mid - 1.0, title, FONT)
-	if line.is_empty():
-		return
-	var y := banner.end.y + LINE_GAP
-	var crew := String(voices(line)["crew"])
-	if not crew.is_empty():
-		var cw := UiDraw.width(crew, LINE_FONT)
-		var cp := Rect2(Vector2((size.x - cw) * 0.5 - float(UiTokens.GAP_M), y - 2.0), Vector2(cw + float(UiTokens.GAP_M) * 2.0, LINE_FONT + 6.0))
-		UiDraw.pill(self, cp, UiTokens.hand_fill(UiTokens.Hand.ROGUE), UiTokens.hand_edge(UiTokens.Hand.ROGUE))
-		_words((size.x - cw) * 0.5, y + LINE_FONT * 0.5, crew, LINE_FONT)
-		y += LINE_FONT + LINE_GAP + 4.0
-	var memo := memo_size()
-	if memo == Vector2.ZERO:
-		return
-	var plate := Rect2(Vector2((size.x - memo.x) * 0.5, y), memo)
-	draw_style_box(_memo_box, plate)
-	var font := UiFonts.face(UiTokens.Hand.KEEPER)
-	draw_string(font, plate.position + Vector2(MEMO_PAD.x, MEMO_PAD.y + font.get_ascent(LINE_FONT)), memo_text(),
-		HORIZONTAL_ALIGNMENT_LEFT, -1, LINE_FONT, UiTokens.HANDS[UiTokens.Hand.KEEPER].ink)
+	return banner.end.y
 
 
 func _words(x: float, y: float, value: String, font_size: int) -> void:

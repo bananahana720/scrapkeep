@@ -127,6 +127,7 @@ const KEEP_EVERY_S := 2.0
 const KEEP_HP_SHARE := 0.3
 const WARDEN_BEATEN := "warden"
 const START_AT := "start_at"
+const WARDEN_MET := "warden_met"
 var _progress: RunProgress = null
 var _going_on := {}
 var _keep_wait := KEEP_EVERY_S
@@ -231,7 +232,23 @@ func hands_on() -> bool:
 
 # A win that is played through as a scene of its own: the ball stays the player's, and no card and no chime comes into it.
 func plays_out() -> bool:
-	return state == VICTORY and play_out > 0.0
+	return state == VICTORY and (play_out > 0.0 or choice_open())
+
+
+# A win that offers a choice of gates: the ball stays the player's, and the win's clock, its trophy and
+# what comes after wait until a gate is taken or the choice's time is up.
+func choice_open() -> bool:
+	if state != VICTORY:
+		return false
+	var boss := _boss_module()
+	return boss != null and boss.has_method("choice_open") and boss.choice_open()
+
+
+func choice_points() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	if choice_open():
+		out.assign(_boss_module().choice_points())
+	return out
 
 
 # Such a win on the ground of the fight: the player goes on rolling there, the trophy comes in while they do,
@@ -752,7 +769,7 @@ func resume_run() -> bool:
 	if _save_spend_owed:
 		doc["death_save_spent"] = true
 		ctx.run.death_save_spent = true
-	_keep_found_pieces()
+	var found := _keep_found_pieces()
 	if ctx.progress != null:
 		ctx.progress.reconcile_settled()
 	if ctx.build != null and ctx.build.has_method("sync_relics"):
@@ -772,6 +789,10 @@ func resume_run() -> bool:
 	else:
 		_going_on = _read_progress()
 		enter_stage(ctx.run.stage, Vector3(p[0], p[1], p[2]), false)
+		if found:
+			# This park has paid its piece. A game that was killed right after that had not written so into the park's file.
+			ctx.given.take(ParkGiven.COMPANION_PIECE)
+			keep_soon()
 	show_start_card()
 	return true
 
@@ -845,7 +866,7 @@ func _take_up(held: Dictionary) -> void:
 		return
 	if held.now.run.has("codex_run") and ctx.get("codex") != null:
 		ctx.codex.resume_marks(held.now.run.codex_run)
-	_keep_found_pieces()
+	persist_companion()
 	if ctx.progress != null:
 		ctx.progress.reconcile_settled()
 	if ctx.build != null and ctx.build.has_method("sync_relics"):
@@ -855,12 +876,37 @@ func _take_up(held: Dictionary) -> void:
 	if ctx.build != null:
 		ctx.build.recompute(true)
 	ctx.run.hp = clampf(maxf(float(held.now.run.hp), ctx.run.max_hp * KEEP_HP_SHARE), 0.0, ctx.run.max_hp)
+	if _start_before_warden():
+		return
 	var start: Variant = ctx.given.left_of(START_AT)
 	if start is Dictionary:
 		var at := ParkGiven.at_spot(start.get("at"), Vector3.INF)
 		var facing := ParkGiven.at_spot(start.get("facing"))
 		if at.is_finite() and ctx.terrain.contains(at) and facing.length_squared() > 0.01:
 			_place_ball(at, Vector3.ZERO, facing)
+
+
+# Once the Warden's fight has begun in this park, Continue starts before its ground, whatever sold something in between.
+# What sells something after the win is a later place, close to the way out.
+func _start_before_warden() -> bool:
+	var at := _before_warden()
+	var sold: Variant = ctx.given.left_of(START_AT)
+	if not warden_met() or not at.is_finite() or (sold is Dictionary and sold.get("won") == true):
+		return false
+	var goal: Vector3 = _warden_at if warden != null else beacon.global_position
+	_place_ball(ctx.terrain.drop_point(at.x, at.y), Vector3.ZERO, Vector3(goal.x - at.x, 0.0, goal.z - at.y))
+	ctx.player.rest_until_moved()
+	return true
+
+
+# The Warden's fight has begun once in this park, in this game or before the run was closed.
+func warden_met() -> bool:
+	return ctx.given.taken(WARDEN_MET)
+
+
+# INF on a map that names no such place: there the entrance or the last forge stays the place.
+func _before_warden() -> Vector2:
+	return gate.before_warden() if gate != null and gate.has_method("before_warden") else Vector2.INF
 
 
 func _entrance_doc(launch_velocity = null) -> Dictionary:
@@ -992,13 +1038,20 @@ func profile_companion() -> Dictionary:
 	return fixed[0]
 
 
-func _keep_found_pieces() -> void:
+# A piece the player's own save knows and the run does not was found after the run was last saved. It comes back the
+# way the player left the companion there: fitted, if it was. Whether there was one.
+func _keep_found_pieces() -> bool:
 	if ctx.profile == null:
-		return
+		return false
 	var companion_script := load(COMPANION_PATH) as Script
-	for id in profile_companion().get("owned", []):
-		if not ctx.run.companion.get("owned", []).has(id):
-			ctx.run.companion = companion_script.call("with_piece", ctx.run.companion, String(id))
+	var left := profile_companion()
+	var known: Array = ctx.run.companion.get("owned", [])
+	var found: Array = left.get("owned", []).filter(func(id): return not known.has(id))
+	for id in found:
+		ctx.run.companion = companion_script.call("with_piece", ctx.run.companion, String(id))
+	if found.any(func(id): return left.get("sockets", []).has(id)):
+		ctx.run.fit_companion(left["sockets"])
+	return not found.is_empty()
 
 
 func persist_companion() -> void:
@@ -1160,7 +1213,8 @@ func enter_stage(index: int, carried: Vector3, retry: bool) -> void:
 # Continue starts at the last forge that sold something.
 func _mark_start(kind: String, _at: Vector3) -> void:
 	if kind == FORGE_SOLD and _park_open():
-		ctx.given.take(START_AT, {"at": ParkGiven.spot(ctx.player.shown_position()), "facing": ParkGiven.spot(ctx.heading())})
+		ctx.given.take(START_AT, {"at": ParkGiven.spot(ctx.player.shown_position()), "facing": ParkGiven.spot(ctx.heading()),
+			"won": ctx.given.taken(WARDEN_BEATEN)})
 
 
 # The Warden of this park was beaten before the run was closed: the way out is open.
@@ -1560,6 +1614,8 @@ func physics_step(delta: float) -> void:
 	if state == VICTORY:
 		if not run_ends_after(ctx.run.stage):
 			_prewarm_next_stage_events()
+		if choice_open():
+			return
 		_victory_left -= delta
 		play_out = maxf(0.0, play_out - delta)
 		if roams():
@@ -1618,7 +1674,9 @@ func physics_step(delta: float) -> void:
 				var to_warden := Vector2(ball.x - _warden_at.x, ball.z - _warden_at.z).length()
 				var yard_waiting: bool = gate != null and gate.yard_ahead() and not bool(warden.get_meta("starts_on_sight", false))
 				var on_runup := not yard_waiting and to_warden <= float(warden.get_meta("engage_radius", -1.0))
-				var called: bool = on_runup or beacon.phase != beacon.IDLE or bool((load(SHIFT_VARIANTS_PATH) as Script).call("wakes_warden", ctx.run, beacon.radius, to_warden, yard_waiting))
+				# A Warden that was met before the game was closed does not call from afar: the ball comes back within that reach.
+				var from_afar: bool = not warden_met() and bool((load(SHIFT_VARIANTS_PATH) as Script).call("wakes_warden", ctx.run, beacon.radius, to_warden, yard_waiting))
+				var called: bool = on_runup or beacon.phase != beacon.IDLE or from_afar
 				if called and wakes:
 					_engage()
 				else:
@@ -1734,7 +1792,7 @@ func _on_boss_defeated() -> void:
 
 
 func win_still_telling() -> bool:
-	return victory_waits.is_valid() and bool(victory_waits.call())
+	return choice_open() or victory_waits.is_valid() and bool(victory_waits.call())
 
 
 func cut_victory(seconds: float) -> void:
@@ -2114,6 +2172,10 @@ func _engage() -> void:
 	if ctx.run.start_pick_pending():
 		ctx.run.defer_start_pick()
 		show_start_card()
+	# Written at once: a game that is killed in the fight comes back before it as well.
+	if _before_warden().is_finite():
+		ctx.given.take(WARDEN_MET)
+		keep_soon()
 
 
 # The blow that just landed, or an empty one.

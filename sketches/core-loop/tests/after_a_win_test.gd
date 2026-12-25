@@ -14,6 +14,7 @@ extends SceneTree
 # PLANT --plant-lone-ram -> [a ball that rolls by itself keeps the quiet]
 # PLANT --plant-late-card -> [the waiting card does not come up after the win]
 # PLANT --plant-hit-buys -> [rolling through the stall costs nothing]
+# PLANT --plant-blind-stall -> [and with no sign the key buys nothing]
 # PLANT --plant-same-name -> [no two pieces read the same]
 const Intent := preload("res://src/movement/intent.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
@@ -263,6 +264,15 @@ func _stall(label: String) -> void:
 		return
 	var rack = _run.racks("dear")[0]
 	var hook = rack.hooks[0]
+	# It swings down into place once it has hung for a second with the ball in the neighbourhood.
+	var near: Vector3 = hook.at() + rack.global_basis.z * 40.0
+	for i in _ticks(3.0):
+		if hook.open and hook.wait <= 0.0:
+			break
+		_game.player.reset_to(_game.ctx.terrain.drop_point(near.x, near.z, 1.05), Vector3.ZERO)
+		await physics_frame
+	if not t.check(label + ": and comes down for sale", hook.open and hook.wait <= 0.0):
+		return
 	var price: int = rack.price(hook.row)
 	_game.run.cogs = price + 60
 	var way: Vector3 = -rack.global_basis.z
@@ -280,6 +290,14 @@ func _stall(label: String) -> void:
 	await _run.ticks(_ticks(0.8))
 	t.check(label + ": rolling through the stall costs nothing", _game.run.cogs == price + 60 and rack.purchases == 0 and hook.open, "%d cogs of %d" % [_game.run.cogs, price + 60])
 	t.check(label + ": and never slows the ball", _game.player.planar_velocity().length() >= speed - 1.5, "%.1f m/s, then %.1f" % [speed, _game.player.planar_velocity().length()])
+	_game.run.cogs = price + 60
+	await _stands_past(hook, way)
+	if T.plant_active("--plant-blind-stall"):
+		_game.build.racks.dear_offers = Callable()
+	t.check(label + ": just past it, with the back to it, it is near", _game.build.racks.in_reach())
+	_source.press["mount_pressed"] = true
+	await _run.ticks(3)
+	t.check(label + ": and with no sign the key buys nothing", _game.run.cogs == price + 60 and rack.purchases == 0, "%d cogs of %d" % [_game.run.cogs, price + 60])
 	_game.run.cogs = price - 1
 	await _rolls_at(hook, way)
 	t.check(label + ": with too little there is no key", _game.build.gates.beside.get("key") == false)
@@ -292,6 +310,17 @@ func _stall(label: String) -> void:
 	await _run.ticks(3)
 	t.check(label + ": the key buys it", _game.run.cogs == 60 and rack.purchases == 1 and hook.row["id"] in _game.run.parts, "%d cogs left" % _game.run.cogs)
 	t.check(label + ": and the gates stay as they were", _game.flow.state_name() == "gates" and _game.build.gates.beside.is_empty())
+
+
+# Three metres past the piece, and it is behind the lens.
+func _stands_past(hook, way: Vector3) -> void:
+	var from: Vector3 = hook.at() + way * 3.0
+	from = _game.ctx.terrain.drop_point(from.x, from.z, 1.05)
+	for i in _ticks(2.0):
+		if i % 4 == 0:
+			_game.player.reset_to(from, Vector3.ZERO)
+			_game.camera.snap(way)
+		await physics_frame
 
 
 # Six metres before the piece, on the way to it.

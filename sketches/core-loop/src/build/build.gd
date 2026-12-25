@@ -274,7 +274,7 @@ func setup(ctx_ref) -> void:
 	racks.name = "HookRacks"
 	ctx.root.add_child(racks)
 	racks.setup(ctx)
-	racks.sell_by_sign(true, gates.tells_beside)
+	racks.dear_offers = gates.tells_beside
 	lanes = Lanes.new()
 	makers = MakerBonuses.new(self)
 	ctx.build = self
@@ -1184,6 +1184,11 @@ func _on_synergy_live(synergy_id: String) -> void:
 # Where on the ball a part that flies in arrives.
 func arrival_point(part_id: String) -> Vector3:
 	return pair_seat.global_position if Hunts.pair_of(part_id) != "" else ctx.player.shown_position()
+
+
+# How a part drawn on its own must stand at the end of its way, so that the ball's own takes over unseen.
+func arrival_pose(part_id: String) -> Transform3D:
+	return pair_seat.arrival_pose(part_id) if Hunts.pair_of(part_id) != "" else Transform3D(Basis.IDENTITY, ctx.player.shown_position())
 
 
 # The look of a pair's trick without its damage, for a guard that wears half of it.

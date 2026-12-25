@@ -337,6 +337,11 @@ func base_max_hp() -> float:
 	return base
 
 
+# The hull comes back by itself: nothing has hit the ball for a while, and it rolls where that is asked for.
+func mends_itself(rolling := true) -> bool:
+	return alive() and hp < max_hp and since_damage > REGEN_DELAY * ChallengeDials.f("pilot.regen_delay_mult") and (rolling or not regen_needs_roll())
+
+
 func advance(delta: float, rolling := true, big_fight := false) -> void:
 	if not alive():
 		return
@@ -346,7 +351,7 @@ func advance(delta: float, rolling := true, big_fight := false) -> void:
 	consumable_grace_left = maxf(0.0, consumable_grace_left - maxf(0.0, delta))
 	since_damage += delta
 	_big_hit_wait = maxf(0.0, _big_hit_wait - delta)
-	if since_damage > REGEN_DELAY * ChallengeDials.f("pilot.regen_delay_mult") and hp < max_hp and (rolling or not regen_needs_roll()):
+	if mends_itself(rolling):
 		var share := DamageRule.FIGHT_MEND_SHARE if big_fight else 1.0
 		hp = minf(max_hp, hp + REGEN_RATE * share * ChallengeDials.f("pilot.regen_rate_mult") * delta)
 
@@ -525,6 +530,15 @@ func companion_seats() -> int:
 
 func companion_whole() -> Dictionary:
 	return Companion.reseat(companion, core_seat)
+
+
+# As it is without a core on board; one that rides along takes its seat out of it.
+func fit_companion(sockets: Array) -> void:
+	companion["sockets"] = sockets.duplicate()
+	if carried_core > 0:
+		var out: Array = Companion.unseat(companion)
+		companion = out[0]
+		core_seat = out[1]
 
 
 func end_ride() -> void:

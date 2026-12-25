@@ -14,6 +14,7 @@ var _t := T.new("convex_faces_repeats_test")
 
 
 func _initialize() -> void:
+	_small_solid()
 	var model: Node = load(HEAP_MODEL).instantiate()
 	var view := model.find_child("HeapSolid", true, false) as MeshInstance3D
 	var points: PackedVector3Array = view.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
@@ -38,3 +39,19 @@ func _initialize() -> void:
 			outside = maxf(outside, normal.dot(corner - (face[0] as Vector3)))
 	_t.check("the faces enclose every corner", outside < 0.001, "furthest outside %.5f m" % outside)
 	quit(_t.verdict())
+
+
+# A corner of a cube, every corner listed twice: its four faces, written out.
+func _small_solid() -> void:
+	var o := Vector3.ZERO
+	var x := Vector3(2, 0, 0)
+	var y := Vector3(0, 2, 0)
+	var z := Vector3(0, 0, 2)
+	var faces: Array = SectorCarver.convex_faces_uncached(PackedVector3Array([o, x, y, z, o, x, y, z]))
+	var expected := [[y, x, o], [o, x, z], [z, y, o], [x, y, z]]
+	var same := faces.size() == expected.size()
+	for f in mini(faces.size(), expected.size()):
+		same = same and (faces[f] as Array).size() == 3
+		for c in mini((faces[f] as Array).size(), 3):
+			same = same and (faces[f][c] as Vector3).is_equal_approx(expected[f][c])
+	_t.check("a small solid with repeats has its four faces", same, str(faces))
