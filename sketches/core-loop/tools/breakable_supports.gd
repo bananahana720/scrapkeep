@@ -353,7 +353,7 @@ func _ways_in(entry: Dictionary) -> Array:
 	for i in 16:
 		var dir := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 16.0)
 		var from := centre - dir * reach
-		var low := centre.y - entry.size.y * 0.5 + 1.1
+		var low: float = centre.y - entry.size.y * 0.5 + 1.1
 		var ground: float = game.ctx.terrain.height(from.x, from.z)
 		from.y = maxf(low, ground + 1.2)
 		var to := Vector3(centre.x, clampf(from.y, low, centre.y + entry.size.y * 0.5), centre.z)
@@ -541,7 +541,7 @@ func _changes(entry: Dictionary, before: Dictionary, after: Dictionary) -> Array
 	var short := []
 	var count := {}
 	for change: Dictionary in out:
-		var key := _plain(change.path) + change.what.get_slice(" ", 0)
+		var key: String = _plain(change.path) + change.what.get_slice(" ", 0)
 		count[key] = int(count.get(key, 0)) + 1
 		if count[key] <= 3 and short.size() < 40:
 			short.append(change)
@@ -665,7 +665,7 @@ func _calibrate() -> void:
 			quit(1)
 			return
 		for change: Dictionary in _changes(entry, before, _shot(entry)):
-			_common_nodes[change.kind if change.has("kind") else _plain(change.path)] = true
+			_common_nodes[_plain(change.path)] = true
 		_learn(facts, _facts())
 	print("CALIBRATED common nodes=%d facts=%d signals=%d restless=%d" % [_common_nodes.size(), _common_facts.size(), _common_heard.size(), _restless.size()])
 
