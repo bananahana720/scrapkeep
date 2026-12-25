@@ -2,9 +2,10 @@ extends Node3D
 
 # Twin grounded wind-signal gateposts standing 25 m to each side of an Islands Warden rope wheel.
 # Origin sits at wheel.mouth under Basis.looking_at(way) (+Z faces the approaching bowl, -Z follows the cable).
-# Posts stand bare at spawn; run(true) hoists sails and banner, run(false) coasts down and lowers them.
-# Each post registers as a passable park destructible (no ball is ever stopped dead); break_at() breaks
-# the nearest post with zero scrap when the Warden's palm comes down.
+# Posts stand bare at spawn; run(true) hoists sails and banner, run(false) coasts down, lowers them,
+# folds the spars parallel to the mast, and wraps them in a rolled sail sleeve.
+# Each post (including its stone foot) registers as a passable park destructible sized to the foot;
+# hitting it topples timber/stone chunks away from the ball like stay_mast.gd without stopping the ball.
 # Public API: run(on: bool), ball_away(metres: float), break_at(point: Vector3).
 
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -32,6 +33,7 @@ const COL_STONE := Color(0.54, 0.51, 0.46)
 
 # Gatepost layout in wheel-local space.
 const POST_X := 25.0
+const FOOT_R := 1.65
 const POST_R := 0.42
 const TOP_Y := 21.6
 const HUB_UP_Y := 19.2
@@ -41,8 +43,9 @@ const BANNER_H := 4.2
 const ROTOR_R := 5.4
 const BLADE_COUNT := 4
 const PLINTH_H := 1.15
-const STOW_HUB_ABOVE_GROUND := 4.4
-const STOW_YARD_ABOVE_GROUND := 2.4
+const RUBBLE_MAX_H := 0.25
+const STOW_HUB_ABOVE_GROUND := 2.6
+const STOW_YARD_ABOVE_GROUND := 1.8
 const FALLBACK_FOOT_Y := -3.0
 const BREAK_REACH_M := 8.5
 const SCRAP_ON_RAM := 2
@@ -58,6 +61,14 @@ const DEPLOY_SPEED := 0.72
 const FOLD_SPIN_THRESHOLD := 0.45
 const SWAY_SPEED := 2.4
 
+# Topple debris constants (matched to stay_mast.gd feel).
+const DEBRIS_FALL := 24.0
+const DEBRIS_FLY_S := 2.4
+const DEBRIS_AHEAD := Vector2(1.15, 0.30)
+const DEBRIS_ASIDE_MPS := 5.5
+const DEBRIS_UP_MPS := Vector2(4.0, 9.5)
+const DEBRIS_SPIN := 4.8
+
 var _terrain = null
 var _destructibles = null
 var _mats := {}
@@ -68,6 +79,7 @@ var _spin_phase := 0.0
 var _ball_m := INF
 var _sway_t := 0.0
 var _posts: Array[Dictionary] = []
+var _debris_batches: Array[Dictionary] = []
 
 
 func run(on: bool) -> void:
@@ -107,7 +119,13 @@ func break_at(point: Vector3) -> void:
 	var pid := String(target["piece_id"])
 	if dest != null and pid != "" and dest.has_method("settle_broken"):
 		dest.settle_broken(pid)
-	_break_post_visual(best_idx)
+	var post_w := (target["node"] as Node3D).to_global(Vector3(0.0, float(target["foot_y"]) + 1.0, 0.0))
+	var push := (post_w - point)
+	push.y = 0.0
+	if push.length_squared() < 0.01:
+		push = -global_basis.z
+	_play_break_sound(post_w)
+	_break_post_visual(best_idx, push.normalized(), 12.0)
 
 
 func _ready() -> void:
@@ -122,13 +140,14 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_step_debris(delta)
 	if _posts.is_empty():
 		return
 	var target_spin := _target_spin() if _on else 0.0
 	var rate := SPIN_ACCEL if _on else COAST_DECEL
 	if not is_equal_approx(_spin_speed, target_spin):
 		_spin_speed = move_toward(_spin_speed, target_spin, delta * rate)
-	# At run(false), let the last turn run down before the carriage slides lower.
+	# At run(false), let the last turn run down before the carriage lowers and furls.
 	var target_deploy := 1.0 if _on else 0.0
 	var slide_allowed := _on or _spin_speed <= FOLD_SPIN_THRESHOLD
 	var changed := false
@@ -154,28 +173,45 @@ func _target_spin() -> float:
 func _apply_pose() -> void:
 	var eased := smoothstep(0.0, 1.0, _deploy)
 	var calm := MotionPrefs.reduced_motion
+	var spread := smoothstep(0.20, 0.90, eased)
+	var roll_vis := eased < 0.65
+	var roll_scale := lerpf(1.0, 0.45, smoothstep(0.15, 0.65, eased))
 	for p: Dictionary in _posts:
 		if bool(p["broken"]):
 			continue
 		var carriage: Node3D = p["carriage"]
 		var yard: Node3D = p["yard"]
 		var rotor: Node3D = p["rotor"]
-		var sail_ring: Node3D = p["sail_ring"]
+		var rope_ring: Node3D = p["rope_ring"]
+		var furled_roll: Node3D = p["furled_roll"]
+		var arms: Array = p["arms"]
 		var banner: Node3D = p["banner"]
 		var spin_dir: float = p["spin_dir"]
 		var foot_y: float = p["foot_y"]
 		carriage.position.y = lerpf(foot_y + STOW_HUB_ABOVE_GROUND, HUB_UP_Y, eased)
 		yard.position.y = lerpf((foot_y + STOW_YARD_ABOVE_GROUND) - carriage.position.y, YARD_UP_OFFSET, eased)
 		# Inwards at the top: left post (side -1) rotates CW (-angle), right post (+1) rotates CCW (+angle).
-		rotor.rotation.z = _spin_phase * spin_dir
-		var furl := lerpf(0.14, 1.0, eased)
-		for i in sail_ring.get_child_count():
-			var sail := sail_ring.get_child(i) as Node3D
-			sail.scale = Vector3(1.0, furl, 1.0)
-		var drop_y := lerpf(0.18, 1.0, eased)
+		rotor.rotation.z = _spin_phase * spin_dir * spread
+		rotor.position.z = lerpf(0.0, 0.82, spread)
+		rope_ring.visible = spread > 0.30
+		rope_ring.scale = Vector3(spread, spread, 1.0)
+		var furl := lerpf(0.10, 1.0, spread)
+		for arm_row: Dictionary in arms:
+			var pivot: Node3D = arm_row["pivot"]
+			var up_b: Basis = arm_row["up_basis"]
+			var down_b: Basis = arm_row["down_basis"]
+			var blade: Node3D = arm_row["blade"]
+			pivot.basis = down_b.slerp(up_b, spread)
+			blade.scale = Vector3(1.0, furl, 1.0)
+			blade.visible = spread > 0.08
+		furled_roll.visible = roll_vis
+		furled_roll.scale = Vector3(roll_scale, 1.0, roll_scale)
+		var drop_y := lerpf(0.16, 1.0, eased)
 		var sway := (0.015 if calm else 0.095) * eased
 		banner.scale = Vector3(1.0, drop_y, 1.0)
 		banner.rotation.x = sin(_sway_t + spin_dir) * sway + 0.05 * eased
+		banner.visible = spread > 0.12
+		yard.visible = spread > 0.12
 
 
 func _build_post(side: float) -> void:
@@ -189,74 +225,77 @@ func _build_post(side: float) -> void:
 	post.position = Vector3(local_x, 0.0, 0.0)
 	add_child(post)
 
-	# Grounded base (stays visible even if the upper mast is broken).
-	var st_stone := SurfaceTool.new()
-	st_stone.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var st_base_iron := SurfaceTool.new()
-	st_base_iron.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var st_stump := SurfaceTool.new()
-	st_stump.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# Tiered stout stone plinth sunk 1.0 m into terrain so feet never float on slopes.
-	_add_cyl(st_stone, Vector3(0.0, foot_y - 1.0, 0.0), Vector3(0.0, foot_y + 0.52, 0.0), 1.65, 1.38, 10)
-	_add_cyl(st_stone, Vector3(0.0, foot_y + 0.52, 0.0), Vector3(0.0, foot_y + PLINTH_H, 0.0), 1.12, 0.78, 10)
-	# Natural stones nestled tightly round the plinth foot.
-	var stone_specs := [
-		[Vector3(1.38, 0.12, 0.85), Vector3(0.88, 0.58, 0.74)],
-		[Vector3(-1.42, 0.06, 0.65), Vector3(0.95, 0.50, 0.78)],
-		[Vector3(0.45, 0.08, -1.48), Vector3(0.84, 0.48, 0.68)],
-		[Vector3(-1.12, 0.14, -1.05), Vector3(0.76, 0.62, 0.72)],
-		[Vector3(1.58, 0.04, -0.35), Vector3(0.68, 0.42, 0.66)],
+	# Low rubble stones <= 0.25 m tall left behind after the foot & post shatter.
+	var st_rubble := SurfaceTool.new()
+	st_rubble.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rubble_specs := [
+		[Vector3(0.0, 0.08, 0.0), Vector3(1.25, 0.20, 1.10)],
+		[Vector3(1.15, 0.06, 0.72), Vector3(0.84, 0.22, 0.68)],
+		[Vector3(-1.20, 0.06, 0.58), Vector3(0.90, 0.20, 0.72)],
+		[Vector3(0.42, 0.06, -1.25), Vector3(0.82, 0.21, 0.66)],
+		[Vector3(-0.98, 0.07, -0.92), Vector3(0.76, 0.22, 0.70)],
+		[Vector3(1.38, 0.05, -0.32), Vector3(0.68, 0.18, 0.62)],
 	]
-	for spec: Array in stone_specs:
+	for spec: Array in rubble_specs:
 		var sp: Vector3 = spec[0]
 		var sz: Vector3 = spec[1]
-		_add_box(st_stone, Vector3(sp.x, foot_y + sp.y, sp.z), sz)
-	# Iron collar & 4 anchor straps clamping the mast into the plinth.
-	_add_cyl(st_base_iron, Vector3(0.0, foot_y + PLINTH_H - 0.10, 0.0), Vector3(0.0, foot_y + PLINTH_H + 0.55, 0.0), 0.72, 0.58, 10)
-	for i in 4:
-		var a := TAU * float(i) / 4.0 + PI * 0.25
-		var d := Vector3(cos(a), 0.0, sin(a))
-		_add_box(st_base_iron, d * 0.82 + Vector3(0.0, foot_y + PLINTH_H - 0.25, 0.0), Vector3(0.22, 0.88, 0.22))
-	# Short broken stump inside the collar (hidden only when whole, revealed when broken).
-	_add_cyl(st_stump, Vector3(0.0, foot_y + 0.6, 0.0), Vector3(0.0, foot_y + PLINTH_H + 1.05, 0.0), POST_R + 0.04, POST_R - 0.04, 10)
-	# Grounded stay-anchor stakes on the outer side & aft/fore Z so stays never encroach on the ring.
-	var stay_anchors := [
-		Vector3(side * 3.1, foot_y, 0.0),
-		Vector3(side * 0.4, foot_y, -3.2),
-		Vector3(side * 0.4, foot_y, 3.2),
-	]
-	for anc: Vector3 in stay_anchors:
-		_add_box(st_base_iron, anc + Vector3(0.0, 0.10, 0.0), Vector3(0.36, 0.90, 0.36))
-	_add_mesh(post, "Foot", st_stone.commit(), _mats["stone"], true)
-	_add_mesh(post, "BaseIron", st_base_iron.commit(), _mats["iron"], true)
-	var stump_mi := _add_mesh(post, "Stump", st_stump.commit(), _mats["ash"], true)
-	stump_mi.visible = false
+		sz.y = minf(sz.y, RUBBLE_MAX_H)
+		_add_box(st_rubble, Vector3(sp.x, foot_y + sz.y * 0.5 - 0.04, sp.z), sz)
+	var rubble_mi := _add_mesh(post, "Rubble", st_rubble.commit(), _mats["stone"], true)
+	rubble_mi.visible = false
 
-	# Upper breakable shaft + stays + hoist carriage.
+	# Entire standing post INCLUDING the stout stone foot breaks together when hit.
 	var shaft := Node3D.new()
 	shaft.name = tag + "Shaft"
 	post.add_child(shaft)
 
+	var st_stone := SurfaceTool.new()
+	st_stone.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var st_ash := SurfaceTool.new()
 	st_ash.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var st_iron := SurfaceTool.new()
 	st_iron.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var st_rope := SurfaceTool.new()
 	st_rope.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_add_cyl(st_ash, Vector3(0.0, foot_y + 0.7, 0.0), Vector3(0.0, TOP_Y, 0.0), POST_R + 0.04, 0.21, 10)
+
+	# Tiered stout stone plinth sunk 1.0 m into terrain so feet never float on slopes.
+	_add_cyl(st_stone, Vector3(0.0, foot_y - 1.0, 0.0), Vector3(0.0, foot_y + 0.52, 0.0), FOOT_R, 1.38, 10)
+	_add_cyl(st_stone, Vector3(0.0, foot_y + 0.52, 0.0), Vector3(0.0, foot_y + PLINTH_H, 0.0), 1.12, 0.78, 10)
+	# Flat surround stones (<= 0.25 m tall so balls roll cleanly over them).
+	for spec: Array in rubble_specs:
+		var sp: Vector3 = spec[0]
+		var sz: Vector3 = spec[1]
+		if sp.length() > 0.5:
+			_add_box(st_stone, Vector3(sp.x, foot_y + minf(sz.y, RUBBLE_MAX_H) * 0.5 - 0.04, sp.z), Vector3(sz.x, minf(sz.y, RUBBLE_MAX_H), sz.z))
+
+	# Iron collar & 4 anchor straps clamping the mast into the plinth.
+	_add_cyl(st_iron, Vector3(0.0, foot_y + PLINTH_H - 0.10, 0.0), Vector3(0.0, foot_y + PLINTH_H + 0.55, 0.0), 0.72, 0.58, 10)
+	for i in 4:
+		var a := TAU * float(i) / 4.0 + PI * 0.25
+		var d := Vector3(cos(a), 0.0, sin(a))
+		_add_box(st_iron, d * 0.82 + Vector3(0.0, foot_y + PLINTH_H - 0.25, 0.0), Vector3(0.22, 0.88, 0.22))
+	var stay_anchors := [
+		Vector3(side * 3.1, foot_y, 0.0),
+		Vector3(side * 0.4, foot_y, -3.2),
+		Vector3(side * 0.4, foot_y, 3.2),
+	]
 	for anc: Vector3 in stay_anchors:
+		_add_box(st_iron, anc + Vector3(0.0, 0.08, 0.0), Vector3(0.34, 0.82, 0.34))
 		_add_cyl(st_ash, anc + Vector3(0.0, 0.25, 0.0), Vector3(0.0, foot_y + 5.6, 0.0), 0.12, 0.10, 6)
 		_add_cyl(st_rope, anc + Vector3(0.0, 0.38, 0.0), Vector3(0.0, foot_y + 6.0, 0.0), 0.06, 0.06, 6)
+
+	_add_cyl(st_ash, Vector3(0.0, foot_y + 0.7, 0.0), Vector3(0.0, TOP_Y, 0.0), POST_R + 0.04, 0.21, 10)
 	for h_frac: float in [0.22, 0.44, 0.66, 0.88]:
 		var hh := lerpf(foot_y + 2.2, TOP_Y - 1.0, h_frac)
 		var hr := lerpf(POST_R + 0.04, 0.21, h_frac) + 0.055
 		_add_cyl(st_iron, Vector3(0.0, hh - 0.16, 0.0), Vector3(0.0, hh + 0.16, 0.0), hr, hr, 10)
 	_add_cyl(st_iron, Vector3(0.0, TOP_Y - 0.12, 0.0), Vector3(0.0, TOP_Y + 0.95, 0.0), 0.26, 0.05, 8)
+	_add_mesh(shaft, "Foot", st_stone.commit(), _mats["stone"], true)
 	_add_mesh(shaft, "MastAsh", st_ash.commit(), _mats["ash"], true)
 	_add_mesh(shaft, "MastIron", st_iron.commit(), _mats["iron"], true)
 	_add_mesh(shaft, "MastStays", st_rope.commit(), _mats["rope"], true)
 
-	# Sliding hoist carriage: rotor + independent-sliding lower yard/banner.
+	# Sliding hoist carriage: rotor + folding arms + rolled sail sleeve + sliding lower banner yard.
 	var carriage := Node3D.new()
 	carriage.name = tag + "Carriage"
 	carriage.position = Vector3(0.0, foot_y + STOW_HUB_ABOVE_GROUND, 0.0)
@@ -268,6 +307,8 @@ func _build_post(side: float) -> void:
 	_add_box(st_c_iron, Vector3(0.0, 0.0, 0.30), Vector3(1.02, 1.08, 1.02))
 	_add_cyl(st_c_iron, Vector3(0.0, 0.0, 0.0), Vector3(0.0, 0.0, 1.32), 0.32, 0.28, 10)
 	_add_mesh(carriage, "CarriageIron", st_c_iron.commit(), _mats["iron"], true)
+
+	var furled_roll := _build_furled_roll(carriage)
 
 	var yard := Node3D.new()
 	yard.name = tag + "Yard"
@@ -298,29 +339,54 @@ func _build_post(side: float) -> void:
 	rotor.name = tag + "Rotor"
 	rotor.position = Vector3(0.0, 0.0, 0.82)
 	carriage.add_child(rotor)
-	_add_mesh(rotor, "RotorAsh", _make_rotor_ash_mesh(ROTOR_R), _mats["ash"], true)
-	_add_mesh(rotor, "RotorIron", _make_rotor_iron_mesh(ROTOR_R), _mats["iron"], true)
-	_add_mesh(rotor, "RotorRope", _make_rotor_rope_mesh(ROTOR_R), _mats["rope"], true)
+	var st_hub := SurfaceTool.new()
+	st_hub.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_add_cyl(st_hub, Vector3(0.0, 0.0, -0.34), Vector3(0.0, 0.0, 0.56), 0.96, 0.90, 12)
+	_add_cyl(st_hub, Vector3(0.0, 0.0, 0.56), Vector3(0.0, 0.0, 0.96), 0.45, 0.24, 10)
+	_add_mesh(rotor, "RotorHub", st_hub.commit(), _mats["iron"], true)
+	var rope_ring := _add_mesh(rotor, "RotorRope", _make_rotor_rope_mesh(ROTOR_R), _mats["rope"], true)
 
-	var sail_ring := Node3D.new()
-	sail_ring.name = tag + "Sails"
-	rotor.add_child(sail_ring)
+	# Each arm folds cleanly straight UP parallel to the mast when stowed inside the furled roll.
 	var light_mesh := _make_blade_mesh(ROTOR_R, false)
 	var dark_mesh := _make_blade_mesh(ROTOR_R, true)
+	var arm_ash_mesh := _make_single_arm_ash_mesh(ROTOR_R)
+	var arm_iron_mesh := _make_single_arm_iron_mesh(ROTOR_R)
+	var arms: Array[Dictionary] = []
 	for i in BLADE_COUNT:
-		var blade := _add_mesh(sail_ring, "Sail%d" % (i + 1), dark_mesh if i == 0 else light_mesh, _mats["cloth"], true)
-		blade.rotation.z = TAU * float(i) / float(BLADE_COUNT)
+		var a := TAU * float(i) / float(BLADE_COUNT)
+		var pivot := Node3D.new()
+		pivot.name = "ArmPivot%d" % (i + 1)
+		rotor.add_child(pivot)
+		_add_mesh(pivot, "SparAsh", arm_ash_mesh, _mats["ash"], true)
+		_add_mesh(pivot, "SparIron", arm_iron_mesh, _mats["iron"], true)
+		var blade := _add_mesh(pivot, "Sail%d" % (i + 1), dark_mesh if i == 0 else light_mesh, _mats["cloth"], true)
+		var up_basis := Basis(Vector3.BACK, a)
+		# Folded basis points local +X straight UP (+Y along the mast), tucked neatly against the mast.
+		var fold_offset_a := a
+		var fold_x := Vector3(0.0, 1.0, 0.0)
+		var fold_z := Vector3(cos(fold_offset_a), 0.0, sin(fold_offset_a))
+		var fold_y := fold_z.cross(fold_x).normalized()
+		var down_basis := Basis(fold_x, fold_y, fold_z)
+		pivot.basis = down_basis
+		arms.append({
+			"pivot": pivot,
+			"up_basis": up_basis,
+			"down_basis": down_basis,
+			"blade": blade,
+		})
 
 	var idx := _posts.size()
 	var piece_id := _register_breakable(post, tag, foot_y, post_h, idx)
 	_posts.append({
 		"node": post,
 		"shaft": shaft,
-		"stump": stump_mi,
+		"rubble": rubble_mi,
 		"carriage": carriage,
 		"yard": yard,
 		"rotor": rotor,
-		"sail_ring": sail_ring,
+		"rope_ring": rope_ring,
+		"furled_roll": furled_roll,
+		"arms": arms,
 		"banner": banner,
 		"spin_dir": side,
 		"foot_y": foot_y,
@@ -329,12 +395,34 @@ func _build_post(side: float) -> void:
 	})
 
 
+# Rolled linen canvas sleeve wrapped with three dark tarred-hemp rope lashings around the folded arms.
+func _build_furled_roll(parent: Node3D) -> Node3D:
+	var roll := Node3D.new()
+	roll.name = "FurledRoll"
+	roll.position = Vector3(0.0, 2.75, 0.0)
+	parent.add_child(roll)
+	var st_cloth := SurfaceTool.new()
+	st_cloth.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_add_colored_cyl(st_cloth, Vector3(0.0, -2.55, 0.0), Vector3(0.0, 2.85, 0.0), 0.78, 0.62, 10, COL_LINEN)
+	_add_mesh(roll, "RollCanvas", st_cloth.commit(), _mats["cloth"], true)
+	var st_rope := SurfaceTool.new()
+	st_rope.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for ry: float in [-1.7, 0.15, 2.0]:
+		var rr := lerpf(0.80, 0.64, (ry + 2.55) / 5.4) + 0.03
+		_add_cyl(st_rope, Vector3(0.0, ry - 0.16, 0.0), Vector3(0.0, ry + 0.16, 0.0), rr, rr, 10)
+	_add_mesh(roll, "RollLashings", st_rope.commit(), _mats["rope"], true)
+	return roll
+
+
 func _register_breakable(post: Node3D, tag: String, foot_y: float, post_h: float, idx: int) -> String:
 	var dest = _find_destructibles()
 	if dest == null or not dest.has_method("add_piece"):
+		if _find_ctx() != null:
+			push_warning("WheelSign: post %s could not register as breakable (no destructibles on ctx)" % tag)
 		return ""
 	var foot_w := post.to_global(Vector3(0.0, foot_y, 0.0))
-	var piece_id := "wheel_sign_%s_%d_%d" % [tag.to_lower(), roundi(foot_w.x), roundi(foot_w.z)]
+	# Unique per instance so retries against the same destructibles never collide with a broken id.
+	var piece_id := "wheel_sign_%s_%d_%d_%d" % [tag.to_lower(), roundi(foot_w.x), roundi(foot_w.z), get_instance_id()]
 	var dummy := Node3D.new()
 	dummy.name = "WheelSignVisualProxy"
 	var ok := bool(dest.add_piece({
@@ -342,19 +430,44 @@ func _register_breakable(post: Node3D, tag: String, foot_y: float, post_h: float
 		"tier": 2,
 		"family": "timber",
 		"at": foot_w + Vector3.UP * (post_h * 0.5),
-		"size": Vector3(POST_R * 2.2, post_h, POST_R * 2.2),
+		# Sized to the stout stone foot at the bottom so it breaks where the ball touches what it sees.
+		"size": Vector3(FOOT_R * 2.0, post_h, FOOT_R * 2.0),
 		"passable": true,
 		"scrap_reward": SCRAP_ON_RAM,
 		"visual": dummy,
-		"on_break": func(_id: String, _at: Vector3) -> void: _break_post_visual(idx),
+		"on_break": func(_id: String, at_w: Vector3) -> void: _on_piece_broken(idx, at_w),
 	}))
 	if not ok:
 		dummy.free()
+		if _find_ctx() != null:
+			push_warning("WheelSign: destructibles.add_piece rejected post %s (%s)" % [tag, piece_id])
 		return ""
 	return piece_id
 
 
-func _break_post_visual(idx: int) -> void:
+func _on_piece_broken(idx: int, at_w: Vector3) -> void:
+	if idx < 0 or idx >= _posts.size():
+		return
+	var p: Dictionary = _posts[idx]
+	var post_w := (p["node"] as Node3D).to_global(Vector3(0.0, float(p["foot_y"]) + 1.0, 0.0))
+	var push := (post_w - at_w)
+	push.y = 0.0
+	var spd := 18.0
+	var player = _find_player()
+	if player != null and "state" in player and player.state != null:
+		var v: Vector3 = player.state.velocity
+		v.y = 0.0
+		if v.length() > 0.5:
+			push = v
+			spd = v.length()
+	if push.length_squared() < 0.01:
+		push = -global_basis.z
+	_break_post_visual(idx, push.normalized(), spd)
+
+
+# Replaces the standing post with tumbling stone/timber/rotor chunks flying away from the hit,
+# then removes them cleanly after DEBRIS_FLY_S (leaving only flat <= 0.25 m rubble on the ground).
+func _break_post_visual(idx: int, push_dir: Vector3, speed_mps: float) -> void:
 	if idx < 0 or idx >= _posts.size():
 		return
 	var p: Dictionary = _posts[idx]
@@ -362,33 +475,130 @@ func _break_post_visual(idx: int) -> void:
 		return
 	p["broken"] = true
 	(p["shaft"] as Node3D).visible = false
-	(p["stump"] as MeshInstance3D).visible = true
+	(p["rubble"] as MeshInstance3D).visible = true
+
+	var post_node := p["node"] as Node3D
+	var foot_y := float(p["foot_y"])
+	var car_y := (p["carriage"] as Node3D).position.y
+	var holder := Node3D.new()
+	holder.name = "BrokenDebris_%d" % idx
+	post_node.add_child(holder)
+
+	var going := global_basis.inverse() * push_dir
+	going.y = 0.0
+	going = going.normalized() if going.length_squared() > 0.01 else Vector3.FORWARD
+	var aside := going.cross(Vector3.UP).normalized()
+	var launch_v := clampf(speed_mps, 8.0, 32.0)
+
+	var specs := [
+		[foot_y + 0.55, Vector3(1.5, 0.9, 1.3), _mats["stone"]],
+		[foot_y + 1.05, Vector3(1.0, 0.6, 1.0), _mats["stone"]],
+		[foot_y + 4.0, Vector3(0.75, 4.2, 0.75), _mats["ash"]],
+		[foot_y + 9.5, Vector3(0.62, 4.5, 0.62), _mats["ash"]],
+		[foot_y + 15.5, Vector3(0.48, 4.2, 0.48), _mats["ash"]],
+		[car_y, Vector3(2.8, 1.1, 0.8), _mats["iron"]],
+	]
+	var chunks: Array[Dictionary] = []
+	for i in specs.size():
+		var sp: Array = specs[i]
+		var box := BoxMesh.new()
+		box.size = sp[1] as Vector3
+		var mi := MeshInstance3D.new()
+		mi.mesh = box
+		mi.material_override = sp[2] as Material
+		mi.position = Vector3(0.0, float(sp[0]), 0.0)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		holder.add_child(mi)
+		var high := float(i) / float(maxi(1, specs.size() - 1))
+		var side_sign := 1.0 if i % 2 == 0 else -1.0
+		var vel := going * launch_v * lerpf(DEBRIS_AHEAD.x, DEBRIS_AHEAD.y, high) + aside * side_sign * DEBRIS_ASIDE_MPS + Vector3.UP * lerpf(DEBRIS_UP_MPS.y, DEBRIS_UP_MPS.x, high)
+		var axis := (aside + Vector3.UP * side_sign * 0.4).normalized()
+		chunks.append({"view": mi, "speed": vel, "axis": axis, "base_scale": Vector3.ONE})
+	_debris_batches.append({"holder": holder, "chunks": chunks, "age": 0.0})
+
+
+func _step_debris(delta: float) -> void:
+	for i in range(_debris_batches.size() - 1, -1, -1):
+		var batch: Dictionary = _debris_batches[i]
+		var age := float(batch["age"]) + delta
+		batch["age"] = age
+		var shrink := clampf(1.0 - smoothstep(DEBRIS_FLY_S - 0.5, DEBRIS_FLY_S, age), 0.01, 1.0)
+		for chunk: Dictionary in batch["chunks"]:
+			var spd: Vector3 = chunk["speed"]
+			spd.y -= DEBRIS_FALL * delta
+			chunk["speed"] = spd
+			var view: Node3D = chunk["view"]
+			view.position += spd * delta
+			view.rotate(chunk["axis"] as Vector3, DEBRIS_SPIN * delta)
+			view.scale = (chunk["base_scale"] as Vector3) * shrink
+		if age >= DEBRIS_FLY_S:
+			(batch["holder"] as Node).queue_free()
+			_debris_batches.remove_at(i)
+
+
+func _find_ctx():
+	var n: Node = self
+	while n != null:
+		if "ctx" in n and n.ctx != null:
+			return n.ctx
+		n = n.get_parent()
+	return null
 
 
 func _find_destructibles():
 	if _destructibles != null and is_instance_valid(_destructibles):
 		return _destructibles
+	var c = _find_ctx()
+	if c != null and c.get("destructibles") != null:
+		_destructibles = c.get("destructibles")
+		return _destructibles
+	return null
+
+
+func _find_terrain():
+	if _terrain != null:
+		return _terrain
+	var c = _find_ctx()
+	if c != null and c.get("terrain") != null:
+		_terrain = c.get("terrain")
+		return _terrain
+	return null
+
+
+func _find_player():
+	var c = _find_ctx()
+	if c != null and c.get("player") != null:
+		return c.get("player")
+	return null
+
+
+func _play_break_sound(at_w: Vector3) -> void:
 	var n: Node = self
 	while n != null:
-		if "ctx" in n and n.ctx != null and n.ctx.get("destructibles") != null:
-			_destructibles = n.ctx.destructibles
-			return _destructibles
+		if "presentation" in n and n.presentation != null and n.presentation.audio != null:
+			n.presentation.audio.play_at("slammed", at_w, 0.0, 0.9, "SFX", "smash_crack")
+			return
 		n = n.get_parent()
-	return null
 
 
 func _sample_local_ground_y(local_x: float, local_z: float) -> float:
 	var wp := to_global(Vector3(local_x, 0.0, local_z))
-	if _terrain != null and _terrain.has_method("height"):
-		var hy := float(_terrain.height(wp.x, wp.z))
-		if hy > 10.0:
+	var terr = _find_terrain()
+	if terr != null and terr.has_method("height"):
+		var hy := float(terr.height(wp.x, wp.z))
+		if is_finite(hy):
 			return to_local(Vector3(wp.x, hy, wp.z)).y
+	var has_ctx := _find_ctx() != null
 	if is_inside_tree() and get_world_3d() != null:
 		var space := get_world_3d().direct_space_state
 		var q := PhysicsRayQueryParameters3D.create(wp + Vector3.UP * 45.0, wp + Vector3.DOWN * 45.0, 1)
 		var hit := space.intersect_ray(q)
 		if not hit.is_empty():
+			if has_ctx:
+				push_warning("WheelSign: ctx.terrain missing or non-finite at (%.1f, %.1f); using physics ray fallback" % [wp.x, wp.z])
 			return to_local(hit.position).y
+	if has_ctx:
+		push_warning("WheelSign: no terrain or ground hit at (%.1f, %.1f); falling back to %.2f" % [wp.x, wp.z, FALLBACK_FOOT_Y])
 	return FALLBACK_FOOT_Y
 
 
@@ -479,32 +689,23 @@ static func _make_banner_mesh(width: float, total_h: float) -> ArrayMesh:
 	return st.commit()
 
 
-static func _make_rotor_ash_mesh(rotor_r: float) -> ArrayMesh:
+static func _make_single_arm_ash_mesh(rotor_r: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var w_scale := rotor_r / 7.6
-	for i in BLADE_COUNT:
-		var a := TAU * float(i) / float(BLADE_COUNT)
-		var dir := Vector3(cos(a), sin(a), 0.0)
-		_add_cyl(st, dir * 0.65, dir * rotor_r, 0.23, 0.13, 8)
-		var side := Vector3(-sin(a), cos(a), 0.0)
-		for f: float in [0.36, 0.68, 0.94]:
-			var p := dir * (rotor_r * f)
-			var w := lerpf(2.2, 4.4, f) * w_scale
-			_add_cyl(st, p - side * 0.18, p + side * w, 0.09, 0.07, 6)
+	_add_cyl(st, Vector3(0.65, 0.0, 0.0), Vector3(rotor_r, 0.0, 0.0), 0.23, 0.13, 8)
+	for f: float in [0.36, 0.68, 0.94]:
+		var x := rotor_r * f
+		var w := lerpf(2.2, 4.4, f) * w_scale
+		_add_cyl(st, Vector3(x, -0.18, 0.0), Vector3(x, w, 0.0), 0.09, 0.07, 6)
 	return st.commit()
 
 
-static func _make_rotor_iron_mesh(rotor_r: float) -> ArrayMesh:
+static func _make_single_arm_iron_mesh(rotor_r: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_add_cyl(st, Vector3(0.0, 0.0, -0.34), Vector3(0.0, 0.0, 0.56), 0.96, 0.90, 12)
-	_add_cyl(st, Vector3(0.0, 0.0, 0.56), Vector3(0.0, 0.0, 0.96), 0.45, 0.24, 10)
-	for i in BLADE_COUNT:
-		var a := TAU * float(i) / float(BLADE_COUNT)
-		var dir := Vector3(cos(a), sin(a), 0.0)
-		_add_cyl(st, dir * 0.80, dir * 1.50, 0.29, 0.26, 8)
-		_add_cyl(st, dir * (rotor_r - 0.50), dir * (rotor_r + 0.16), 0.17, 0.15, 8)
+	_add_cyl(st, Vector3(0.80, 0.0, 0.0), Vector3(1.50, 0.0, 0.0), 0.29, 0.26, 8)
+	_add_cyl(st, Vector3(rotor_r - 0.50, 0.0, 0.0), Vector3(rotor_r + 0.16, 0.0, 0.0), 0.17, 0.15, 8)
 	return st.commit()
 
 
@@ -611,6 +812,11 @@ static func _add_box(st: SurfaceTool, center: Vector3, size: Vector3) -> void:
 		st.set_uv(Vector2(0.0, 1.0)); st.add_vertex(d)
 
 
+static func _add_colored_cyl(st: SurfaceTool, a: Vector3, b: Vector3, ra: float, rb: float, segs: int, col: Color) -> void:
+	st.set_color(col)
+	_add_cyl(st, a, b, ra, rb, segs)
+
+
 static func _add_cyl(st: SurfaceTool, a: Vector3, b: Vector3, ra: float, rb: float, segs: int) -> void:
 	var span := b - a
 	var length := span.length()
@@ -636,7 +842,7 @@ static func _add_cyl(st: SurfaceTool, a: Vector3, b: Vector3, ra: float, rb: flo
 		st.set_uv(Vector2(float(i + 1) / float(segs), 1.0)); st.add_vertex(p2)
 		st.set_uv(Vector2(float(i) / float(segs), 0.0)); st.add_vertex(p0)
 		st.set_uv(Vector2(float(i + 1) / float(segs), 1.0)); st.add_vertex(p2)
-		st.set_uv(Vector2(float(i) / float(segs), 1.0)); st.add_vertex(p3)
+		st.set_uv(Vector2(float(i + 1) / float(segs), 0.0)); st.add_vertex(p1)
 	for cap in [[a, ra, -axis, true], [b, rb, axis, false]]:
 		var ctr: Vector3 = cap[0]
 		var rad: float = cap[1]
