@@ -334,6 +334,11 @@ static func has_machine(kind_name: String) -> bool:
 	return MachineBody.built(kind_name)
 
 
+# Told by the kind and not by what is drawn just now, because the solid goes by it as well.
+static func lies_on_slopes(kind_name: String) -> bool:
+	return kind_name in MachineBody.BUILT
+
+
 static func stand_machine(kind_name: String, parent: Node3D, feet: float, yaw := 0.0) -> Node3D:
 	return MachineBody.stand(kind_name, parent, feet, yaw)
 

@@ -93,7 +93,8 @@ func _breaks(kind: String) -> void:
 	await _all_gone()
 	var file := _in_file(kind)
 	var enemy = game.combat.spawn_enemy(kind, at)
-	await _frames(0.2)
+	# It has come down and lies along the ground.
+	await _frames(0.6)
 	t.check("%s stands as a crew machine" % kind, enemy.machine != null)
 	var wheels: bool = enemy.machine != null and enemy.machine.parts().any(func(row: Dictionary) -> bool: return row.rolls)
 	EnemyMotion.scatter(enemy, kind, Vector3.RIGHT, Callable(game.ctx.terrain, "height"))

@@ -2,6 +2,7 @@ extends Node3D
 # A crew machine: one skinned mesh with a bone for each rigid part, posed from what its enemy is
 # doing. Built by tools/blender/machines. The enemy decides, this only shows it.
 
+const Footprint := preload("res://src/combat/enemy_footprint.gd")
 const EnemyGait := preload("res://src/presentation/enemy_gait.gd")
 const WornPaint := preload("res://src/core/worn_paint.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
@@ -573,15 +574,17 @@ func _upright() -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, _yaw), Vector3(0.0, _feet, 0.0))
 
 
-# Only what is drawn tilts. The collision body stays upright, rests on a slope with its uphill edge
-# and hangs over the ground in the middle, so the machine goes down by that gap too.
+# The body stays upright, rests on a slope with its uphill edge and hangs over the ground in the middle, so the machine
+# goes down by that gap too. Near the ball its solid lies on the slope as well, and what is drawn goes by that.
 func _stand_on_ground(delta: float) -> void:
-	var want := Vector3.UP
-	if enemy.is_on_floor() and not enemy.hangs:
-		want = enemy.get_floor_normal()
-		var steep := want.angle_to(Vector3.UP)
-		if steep > TILT_MAX:
-			want = Vector3.UP.slerp(want, TILT_MAX / steep)
+	var want: Vector3 = enemy.stands_up
+	if enemy.lod_tier != enemy.LodTier.NEAR:
+		want = Vector3.UP
+		if enemy.is_on_floor() and not enemy.hangs:
+			want = enemy.get_floor_normal()
+			var steep := want.angle_to(Vector3.UP)
+			if steep > TILT_MAX:
+				want = Vector3.UP.slerp(want, TILT_MAX / steep)
 	if _up == Vector3.UP and want.is_equal_approx(Vector3.UP):
 		return
 	_up = _up.lerp(want, 1.0 - exp(-TILT_RATE * delta)).normalized()
@@ -594,10 +597,7 @@ func _stand_on_ground(delta: float) -> void:
 
 
 func _gap() -> float:
-	if _hull is BoxShape3D:
-		var across := enemy.global_basis.orthonormalized().inverse() * _up
-		return (absf(across.x) * _hull.size.x + absf(across.z) * _hull.size.z) * 0.5 / _up.y
-	return _hull.radius * (1.0 / _up.y - 1.0) if _hull is CapsuleShape3D else 0.0
+	return Footprint.sink(enemy.global_basis.orthonormalized().inverse() * _up, _hull)
 
 
 func _turn_head(delta: float) -> void:

@@ -159,7 +159,7 @@ func _pose(enemy, pose: String) -> void:
 
 
 # Use actual triangles as the machine stands now. The skinning bounds also include space swept during attacks.
-func _faces(body: Node3D) -> PackedVector3Array:
+func faces_of(body: Node3D) -> PackedVector3Array:
 	var faces := PackedVector3Array()
 	for node in body.find_children("*", "GeometryInstance3D", true, false):
 		if node.name in NON_BODY or not node.is_visible_in_tree():
@@ -380,7 +380,7 @@ func _arm_gives_way(kind: String, hz: int) -> void:
 # Cast the same rolling sphere against the body and a second layer made from its visible mesh.
 func _measure(label: String, body: Node3D, both_ways := 0.0) -> void:
 	await physics_frame
-	var faces := _faces(body)
+	var faces := faces_of(body)
 	if not t.check(label + " has visible triangles", not faces.is_empty()):
 		return
 	_never_from_above(label, body)
