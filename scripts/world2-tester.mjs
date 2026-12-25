@@ -85,7 +85,6 @@ async function play(out, values, save) {
       ...(values.plant ? [`--w2-plant=${values.plant}`] : []),
     ],
   });
-  // The save was copied in before the start, so the run did not mark the folder as its own.
   writeFileSync(path.join(out, "state", OWNED_MARK), "");
   const end = () => {
     try {
@@ -105,7 +104,6 @@ async function play(out, values, save) {
   process.off("SIGINT", stop);
 }
 
-// The brightness of every picture of the ride: mean, darkest and brightest, 0 to 255.
 function brightness(raw, from, seconds) {
   const text = ffmpeg(
     ...["-ss", from, "-t", seconds, "-i", raw, "-an"],
@@ -141,7 +139,6 @@ const RGB = {
   hurt: [70, 130, 255],
 };
 
-// 0 to -60 LUFS from top to bottom with a line every 10, a line every 10 s from left to right.
 function drawLoudness(file, curve, seconds, quiet, clipped, hurts) {
   const [width, height] = [1500, 360];
   const dots = Buffer.alloc(width * height * 3);
