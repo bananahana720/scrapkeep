@@ -57,7 +57,7 @@ var _plate_at := Vector3.ZERO
 var _laid: LaidPart
 var _flap_owners: Array[int] = []
 # Its low parts without the flap: boxes, which of them are round, reach.
-var _hull_parts := []
+var _low_parts := []
 var _side := Vector3.RIGHT
 var _kicker_dir := Vector3.FORWARD
 var _fold_t := 0.0
@@ -144,13 +144,13 @@ func carry_flap(on: bool) -> void:
 		return
 	for part in _flap_owners:
 		shape_owner_set_disabled(part, not on)
-	if not _hull_parts.is_empty():
-		set_parts(_hull_parts[0], _hull_parts[1], _hull_parts[2])
+	if not _low_parts.is_empty():
+		set_parts(_low_parts[0], _low_parts[1], _low_parts[2])
 
 
 # What the crosshair touches a shot hits, so shots know the flap for as long as it carries it.
 func set_parts(boxes: Array[AABB], drums: Array[bool], reach: float) -> void:
-	_hull_parts = [boxes, drums, reach]
+	_low_parts = [boxes, drums, reach]
 	if _flap_owners.is_empty() or is_shape_owner_disabled(_flap_owners[0]):
 		super(boxes, drums, reach)
 		return

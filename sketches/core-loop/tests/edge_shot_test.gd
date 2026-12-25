@@ -264,7 +264,7 @@ func _flap_laid_down() -> void:
 	var space: PhysicsDirectSpaceState3D = flipper.get_world_3d().direct_space_state
 	var frame: Transform3D = flipper.global_transform
 	var way: Vector3 = (frame.basis * Vector3.FORWARD).normalized()
-	var corner := Flipper.FLAP_FRONT_CENTER + Vector3(Flipper.FLAP_FRONT_SIZE.x * 0.5 - INSIDE, 0.0, 0.0) - Vector3.UP * (flipper.half_height / flipper.body_size)
+	var corner: Vector3 = Flipper.FLAP_FRONT_CENTER + Vector3(Flipper.FLAP_FRONT_SIZE.x * 0.5 - INSIDE, 0.0, 0.0) - Vector3.UP * (flipper.half_height / flipper.body_size)
 	var landed := []
 	for carried: bool in [true, false, true]:
 		flipper.carry_flap(carried)
