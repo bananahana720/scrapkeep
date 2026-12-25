@@ -56,6 +56,8 @@ const HIVE_BURST_UNTIL_S := 0.7
 const HIVE_TEARS_EVERY := 5
 const HIVE_SOCKET := Vector3(0.94, 0.45, 0.94)
 const HIVE_LAMPS_OUT_S := 1.5
+# The drones round him drop once his clip has stopped, and are gone within this time.
+const HIVE_DRONES_GONE_S := 0.8
 const HIVE_TIP_S := 0.7
 const HIVE_TIP := 1.45
 # Where his fight gives him a resting place, the blow carries him there in this time.
@@ -4494,6 +4496,8 @@ func _step_fallen_wardens(delta: float) -> void:
 			_tip_hive(rec)
 		var box := _body_box(rec.body)
 		_drop_fallen(rec, box, delta)
+		if rec.has("drones") and rec.lain >= HIVE_BURST_UNTIL_S:
+			_drop_drones(rec)
 		var dust_at: float = rec.lies_s - FALLEN_DUST_THICK_S
 		# One that lies for good only goes with the stage.
 		if is_inf(rec.lies_s):
@@ -4519,12 +4523,36 @@ func _burst_hive(rec: Dictionary, away: Vector3) -> void:
 	var lamps := range(skel.get_bone_count()).filter(func(bone): return skel.get_bone_name(bone).begins_with("Seam"))
 	lamps.sort_custom(func(a, b): return skel.get_bone_global_rest(a).origin.y > skel.get_bone_global_rest(b).origin.y)
 	rec.lamps = lamps
+	rec.drones = []
+	for flock: Skeleton3D in rec.body.find_children("*", "Skeleton3D", true, false):
+		for bone in flock.get_bone_count():
+			if flock.get_bone_name(bone).begins_with("Drone"):
+				rec.drones.append({"flock": flock, "bone": bone})
 	rec.tip_axis = away.normalized() if away.length() > 0.1 else Vector3.RIGHT
 	burst_paint(rec.materials.ancient_enamel, rec.get("zinc", false))
 	rec.heat = rec.materials.ancient_enamel.emission_energy_multiplier
 	# The crown's pods share one glowing material. Each goes dark in its turn.
 	rec.pods = rec.body.find_children("*", "MeshInstance3D", true, false).filter(func(part): return part.material_override is StandardMaterial3D and part.material_override.emission_enabled)
 	rec.stood = rec.body.global_basis
+
+
+# Nothing carries them any more: without this they would hang in the air where his clip stopped.
+func _drop_drones(rec: Dictionary) -> void:
+	var since: float = rec.lain - HIVE_BURST_UNTIL_S
+	var left := 1.0 - smoothstep(0.0, HIVE_DRONES_GONE_S, since)
+	for drone: Dictionary in rec.drones:
+		var flock: Skeleton3D = drone.flock
+		if left <= 0.0:
+			flock.set_bone_pose_scale(drone.bone, Vector3.ZERO)
+			continue
+		if not drone.has("from"):
+			drone.from = flock.global_transform * flock.get_bone_global_pose(drone.bone)
+		var at: Transform3D = drone.from
+		at.origin.y -= 0.5 * FALLEN_GRAVITY * since * since
+		at.basis = at.basis.scaled(Vector3.ONE * left)
+		flock.set_bone_global_pose(drone.bone, flock.global_transform.affine_inverse() * at)
+	if left <= 0.0:
+		rec.erase("drones")
 
 
 static func burst_paint(enamel: StandardMaterial3D, zinc := false) -> void:

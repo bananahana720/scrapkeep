@@ -2,6 +2,7 @@ extends SceneTree
 
 # The Hoist Warden is iron: open, only the rims of his cells light, from close by as thin lines and from far off broader.
 # The Lamp Warden wears the same plates in pale zinc, and his rims do not light. None of his paints may ask for a new shader in the middle of the fight.
+# PLANT --plant-hangs -> [nothing hangs in the air beside his wreck]
 
 const Game := preload("res://src/game.gd")
 const Warden := preload("res://src/combat/warden.gd")
@@ -9,6 +10,9 @@ const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const WardenIron := preload("res://src/presentation/warden_iron.gd")
 const PaintKeep := preload("res://src/core/paint_keep.gd")
 const T := preload("res://tests/support/t.gd")
+
+# A piece this near to the hull, to one that rests on it or to the ground counts as lying on it, in metres.
+const TOUCHES_M := 0.25
 
 var checks := T.new("warden_iron_test")
 
@@ -130,8 +134,117 @@ func _check_wreck(warden: Node3D, rec: Dictionary) -> void:
 			kept += 1
 			sockets += int(now.basis.get_scale().y < now.basis.get_scale().x * 0.7)
 	checks.check("his wreck keeps its cells (%d), and low sockets where he had lost some (%d)" % [kept, sockets], kept >= 40 and sockets >= 25 and kept - sockets >= 14)
+	while rec.lain < HeroAssets.HIVE_LIES_OVER_S:
+		await physics_frame
+	if T.plant_active("--plant-hangs"):
+		for flock: Skeleton3D in rec.body.find_children("*", "Skeleton3D", true, false):
+			if flock.find_bone("Drone0") >= 0:
+				flock.set_bone_global_pose(flock.find_bone("Drone0"),
+					flock.global_transform.affine_inverse() * Transform3D(Basis.IDENTITY, rec.body.global_position + Vector3.UP * 12.0))
+	var pieces := _pieces(rec)
+	var hanging := _hanging(pieces, rec.ground)
+	checks.check("all the pieces of his wreck were measured", pieces.size() >= 100, "%d" % pieces.size())
+	checks.check("nothing hangs in the air beside his wreck", hanging.is_empty(), "%s" % [hanging])
 	rec.body.queue_free()
 	await process_frame
+
+
+# Every piece of him that can be seen: its name, and points all over its surface, nowhere further apart than half of TOUCHES_M.
+func _pieces(rec: Dictionary) -> Dictionary:
+	var pieces := {}
+	for view: MeshInstance3D in rec.body.find_children("*", "MeshInstance3D", true, false):
+		if not view.is_visible_in_tree():
+			continue
+		var skel := view.get_node_or_null(view.skeleton) as Skeleton3D if view.skin != null else null
+		for i in view.mesh.get_surface_count():
+			var arrays := view.mesh.surface_get_arrays(i)
+			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var names: Array[String] = []
+			for v in points.size():
+				names.append(String(view.name))
+			if skel != null:
+				names = _pose(points, arrays, view.skin, skel)
+				points = arrays[Mesh.ARRAY_VERTEX]
+			else:
+				points = view.global_transform * points
+			var index := PackedInt32Array(range(points.size())) if arrays[Mesh.ARRAY_INDEX] == null else arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+			for t in range(0, index.size(), 3):
+				var name := names[index[t]]
+				if not pieces.has(name):
+					pieces[name] = []
+				_spread(pieces[name], points[index[t]], points[index[t + 1]], points[index[t + 2]])
+	# A piece shrunk to nothing cannot be seen.
+	for name: String in pieces.keys():
+		var box := AABB(pieces[name][0], Vector3.ZERO)
+		for point: Vector3 in pieces[name]:
+			box = box.expand(point)
+		if box.size.length() < 0.02:
+			pieces.erase(name)
+	return pieces
+
+
+# Puts the points where the bones have them, and gives the bone that moves each most.
+func _pose(points: PackedVector3Array, arrays: Array, skin: Skin, skel: Skeleton3D) -> Array[String]:
+	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+	var each: int = bones.size() / points.size()
+	var carried: Array[Transform3D] = []
+	var called: Array[String] = []
+	for bind in skin.get_bind_count():
+		var bone := skin.get_bind_bone(bind)
+		if bone < 0:
+			bone = skel.find_bone(skin.get_bind_name(bind))
+		carried.append(skel.global_transform * skel.get_bone_global_pose(bone) * skin.get_bind_pose(bind))
+		called.append(skel.get_bone_name(bone))
+	var names: Array[String] = []
+	var posed := PackedVector3Array()
+	for v in points.size():
+		var at := Vector3.ZERO
+		var most := 0
+		for k in each:
+			at += carried[bones[v * each + k]] * points[v] * weights[v * each + k]
+			if weights[v * each + k] > weights[v * each + most]:
+				most = k
+		posed.append(at)
+		names.append(called[bones[v * each + most]])
+	arrays[Mesh.ARRAY_VERTEX] = posed
+	return names
+
+
+func _spread(into: Array, a: Vector3, b: Vector3, c: Vector3) -> void:
+	var steps := maxi(1, ceili(maxf(a.distance_to(b), maxf(b.distance_to(c), c.distance_to(a))) / (TOUCHES_M * 0.5)))
+	for i in steps + 1:
+		for j in steps + 1 - i:
+			into.append(a + (b - a) * (float(i) / steps) + (c - a) * (float(j) / steps))
+
+
+# From the hull outward: what touches it, then what touches that. What is left over and is not on the ground hangs.
+func _hanging(pieces: Dictionary, ground) -> Array:
+	var resting := {}
+	var waiting := pieces.keys()
+	var next: Array = waiting.filter(func(name): return name == "Hull" or pieces[name].any(
+		func(point): return point.y - ground.height(point.x, point.z) < TOUCHES_M))
+	while not next.is_empty():
+		for name: String in next:
+			waiting.erase(name)
+			for point: Vector3 in pieces[name]:
+				var cell := Vector3i((point / TOUCHES_M).floor())
+				if not resting.has(cell):
+					resting[cell] = []
+				resting[cell].append(point)
+		next = waiting.filter(func(name): return pieces[name].any(func(point): return _touches(point, resting)))
+	return waiting
+
+
+func _touches(point: Vector3, resting: Dictionary) -> bool:
+	var cell := Vector3i((point / TOUCHES_M).floor())
+	for x in range(-1, 2):
+		for y in range(-1, 2):
+			for z in range(-1, 2):
+				for other: Vector3 in resting.get(cell + Vector3i(x, y, z), []):
+					if point.distance_to(other) < TOUCHES_M:
+						return true
+	return false
 
 
 # How much light the painted hull gives back, over the whole of it, before its picture.
