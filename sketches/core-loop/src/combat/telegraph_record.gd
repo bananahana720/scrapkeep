@@ -35,6 +35,9 @@ const CLIP_TIMING_OVERRIDES := {
 	"boom_tender": {"attack": CLIP_ATTACK_CAP},
 	"pit_jaw": {"attack": CLIP_ATTACK_CAP},
 	"anchor_crew": {"attack": CLIP_ATTACK_CAP},
+	# These two warn 0.9 s. Their wind-up is filmed shorter and plays slower, so it still ends with the warning.
+	"line_cutter": {"windup": 0.75},
+	"kite_drone": {"windup": 0.8},
 }
 
 const RECOVERY := 0.75
