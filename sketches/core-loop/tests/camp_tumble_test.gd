@@ -2,8 +2,9 @@ extends "res://tests/machine_falls_on_ball_test.gd"
 # smoke: solo fixed-fps=60 timeout=600s
 
 # The Dam's two scenes that throw a machine off its barrel, on a ball that is just there: the race on the slope and the
-# crew at the canal. The ball is never pressed under the ground, a resting or slow one goes on as if it were alone, and
-# a fast one loses no more than in a ram of the same machine standing.
+# crew at the canal. The ball is never pressed into the ground. One too slow to ram where they meet goes on as if it were
+# alone, and a faster one loses no more than in a ram of the same machine standing at that speed. The slopes are steep:
+# a ball let go at rest may be at ram speed when it gets there, so the speed is read at the meeting.
 
 # --scene=race or canal, --speed=, --hz= pick a part. PLANT --plant-solid -> red: no body gives way.
 
@@ -16,8 +17,9 @@ const CANAL_LINE_X := 128.0
 const CANAL_FROM_M := 75.0
 const CANAL_SPEED := 15.0
 const ALL_SPEEDS := [0.0, 5.0, 14.0, 26.0]
-# Slower than this the ball does not ram.
-const SLOW := 7.7
+const SpeedTier := preload("res://src/movement/speed_tier.gd")
+# So far the ball's middle may sink towards the ground it lies on, one radius under it.
+const SINKS := 0.2
 # When of the way down the ball is under the machine, and how far beside its line.
 const MEETS := [0.5, 0.7, 0.85, 1.0]
 const ASIDE := [0.0, 0.6]
@@ -26,8 +28,11 @@ const AWAY := Vector3(60.0, 0.0, 0.0)
 const AFTER_S := 0.3
 # A resting ball may be nudged this much by a body that lands beside it.
 const NUDGE := 1.0
-const RAM_SLACK := 1.0
+const RAM_SLACK := 1.5
+# The ram whose share of the ball's speed is the measure.
+const RAM_SPEED := 14.0
 
+var _ram_share := {}
 var scenes := ["race", "canal"]
 
 
@@ -55,28 +60,42 @@ func _all() -> void:
 
 func _under(scene: String, line: PackedVector3Array, speed: float, hz: int) -> void:
 	var under := 0
+	var sunk := -INF
 	var cases := 0
-	var most := 0.0
+	var slow_most := 0.0
+	var over := -INF
 	var touched := 0
-	var may := NUDGE if speed < SLOW else await _standing_ram(speed, hz) + RAM_SLACK
+	if not _ram_share.has(hz):
+		_ram_share[hz] = await _standing_ram(RAM_SPEED, hz) / RAM_SPEED
 	for part in MEETS:
 		for aside in ASIDE:
 			var step := int(part * (line.size() - 1))
 			var put := await _aim(line[step] + Vector3(aside, 0.0, 0.0), speed, step, hz)
-			var alone: PackedVector3Array = (await _roll_alone(put, line.size() + int(AFTER_S * hz))).going
+			var alone: Dictionary = await _roll_alone(put, line.size() + int(AFTER_S * hz))
 			var got := await _ride(scene, put, hz)
 			var change := 0.0
-			for i in mini(got.going.size(), alone.size()):
-				change = maxf(change, (got.going[i] - alone[i]).length())
+			var meets := 0.0
+			for i in mini(got.going.size(), alone.going.size()):
+				var now: float = (got.going[i] - alone.going[i]).length()
+				if change <= NUDGE and now > NUDGE:
+					meets = alone.going[maxi(0, i - 1)].length()
+				change = maxf(change, now)
+			var fast: bool = meets >= _game.ctx.tuning.f("cruise") * SpeedTier.MULTIPLES[SpeedTier.CRUISE]
+			if fast:
+				over = maxf(over, change - meets * _ram_share[hz])
+			else:
+				slow_most = maxf(slow_most, change)
 			cases += 1
 			under += int(got.deepest > 0.0)
+			sunk = maxf(sunk, got.deepest - alone.deepest)
 			touched += int(got.held > 0 or change > 0.1)
-			most = maxf(most, change)
-			print("FALL %d %s %.0f m/s meets=%.1f aside=%.1f deepest=%.2f change=%.2f held=%d" % [hz, scene, speed, part, aside, got.deepest, change, got.held])
-	var label := "%d Hz, %s, ball at %.0f m/s: " % [hz, scene, speed]
+			print("FALL %d %s %.0f m/s meets=%.2f aside=%.1f deepest=%.2f change=%.2f held=%d at=%.1f sinks=%.2f" % [hz, scene, speed, part, aside, got.deepest, change, got.held, meets, got.deepest - alone.deepest])
+	var label := "%d Hz, %s, ball let go at %.0f m/s: " % [hz, scene, speed]
 	_t.check(label + "the machine comes down on it", touched > 0, "%d of %d" % [touched, cases])
 	_t.check(label + "never under the ground", under == 0, "under in %d of %d" % [under, cases])
-	_t.check(label + "the machine gives way", most <= may, "%.1f m/s, may %.1f" % [most, may])
+	_t.check(label + "never pressed into it", sunk <= SINKS, "%.2f m deeper than alone" % sunk)
+	_t.check(label + "a slow ball goes on as if it were alone", slow_most <= NUDGE, "%.1f m/s" % slow_most)
+	_t.check(label + "a fast one loses no more than in a ram", over <= RAM_SLACK, "%.1f m/s more" % over)
 
 
 func _ground(at: Vector3) -> Vector3:
@@ -100,11 +119,14 @@ func _roll_alone(put: Dictionary, steps: int) -> Dictionary:
 	_game.player.reset_to(_ground(put.at), Vector3(0.0, 0.0, put.speed))
 	var going := PackedVector3Array()
 	var path := PackedVector3Array()
+	var deepest := -INF
 	for i in steps:
 		await physics_frame
+		var at: Vector3 = _game.player.ball_position()
 		going.append(_game.player.state.velocity)
-		path.append(_game.player.ball_position())
-	return {"going": going, "path": path}
+		path.append(at)
+		deepest = maxf(deepest, _game.ctx.terrain.height(at.x, at.z) - at.y)
+	return {"going": going, "path": path, "deepest": deepest}
 
 
 # What a ram of a standing chaser changes at this speed, on the same slope.

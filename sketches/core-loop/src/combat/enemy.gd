@@ -202,6 +202,8 @@ var _shun_reach := 0.0
 var _off_ball := false
 # How far the feet may stand below the ball's middle while the body still lies on the ball and not beside it.
 const ON_BALL_M := 0.5
+# Rise over run from the ball's middle to the body's, from which on the body lies on the ball: 30 degrees.
+const OVER_BALL_SLOPE := 0.58
 var _rally_target := Vector3.ZERO
 # Duration, paint mix and time to peak in seconds. All hits respond on
 # contact. A sweep rolls the highlights along the line without delaying damage.
@@ -1909,15 +1911,14 @@ func _sweep() -> void:
 		_come_onto_ball()
 
 
-# A scene that places this body itself does it here, so that what comes down on the ball gives way there too.
+# A scene that places this body itself does it here, so that it gives way to the ball there too. From the side a ball at
+# ram speed still rams it.
 func place_in_scene(at: Transform3D) -> void:
 	_leave_ball()
-	var from := global_position.y
 	velocity = Vector3.ZERO
 	global_transform = at
-	if at.origin.y < from:
-		_come_onto_ball()
-	_lets_slow_ball_pass()
+	if _ball_is_slow() or _over_ball():
+		_let_ball_pass()
 
 
 # Not on the hook, where touching is the landing, and not beside a ball fast enough to ram: that contact is the ram.
@@ -1937,8 +1938,13 @@ func _come_onto_ball() -> void:
 # throws the ball at more than the body's own speed. A blow has its written shove, so the body itself lets a ball too
 # slow to ram pass.
 func _lets_slow_ball_pass() -> void:
+	if _ball_is_slow():
+		_let_ball_pass()
+
+
+func _let_ball_pass() -> void:
 	var player = _ball_owner()
-	if _off_ball or collision_layer == 0 or not _ball_is_slow() or player.exceptions.holding(self) or player.exceptions.clear_of(self):
+	if _off_ball or collision_layer == 0 or player == null or player.exceptions.holding(self) or player.exceptions.clear_of(self):
 		return
 	_off_ball = true
 	player.exceptions.hold(self)
@@ -1947,6 +1953,15 @@ func _lets_slow_ball_pass() -> void:
 func _ball_is_slow() -> bool:
 	var player = _ball_owner()
 	return player != null and player.speed_tier() < _SpeedTier.CRUISE
+
+
+# Whether a touch now would press the ball down more than push it aside.
+func _over_ball() -> bool:
+	var player = _ball_owner()
+	if player == null:
+		return false
+	var off: Vector3 = global_position - player.ball_position()
+	return off.y > off.slide(Vector3.UP).length() * OVER_BALL_SLOPE
 
 
 # Whether it keeps to its own way while the ball passes through it.
