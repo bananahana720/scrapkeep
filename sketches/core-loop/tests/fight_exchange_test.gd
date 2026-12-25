@@ -15,6 +15,7 @@ extends SceneTree
 # PLANT --plant-shot -> [a shell on its way to the ball is a fight]
 # PLANT --plant-given -> [a hit given is a fight]
 # PLANT --plant-taken -> [a hit taken is a fight]
+# PLANT --plant-here -> [a machine winding up 50 m ahead of a fast ball is a fight]
 # PLANT --plant-endless -> [the fight is over soon after the last blow]
 
 const T := preload("res://tests/support/t.gd")
@@ -29,13 +30,14 @@ const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const RATES := [60, 90, 120]
 const FLIGHT_S := 1.9
 const PLANTS := {
-	"--plant-crowd": ["and node.winding_up() \\\n\t\t\t\tand (_near(node.global_position, at, NEAR_M) or", "and (_near(node.global_position, at, 60.0) or"],
+	"--plant-crowd": ["and node.winding_up() \\\n\t\t\t\tand (_near(node.global_position, at, to, NEAR_M) or", "and (_near(node.global_position, at, to, 60.0) or"],
 	"--plant-no-reach": ["<= metres", "<= 1000.0"],
-	"--plant-windup": ["(_near(node.global_position, at, NEAR_M) or", "(false or"],
-	"--plant-mark": ["or _mark_near(node.telegraph(), at))", "or false)"],
-	"--plant-shot": ["and _near(shot.get(\"landing\"), at, LANDS_M)", "and false"],
+	"--plant-windup": ["(_near(node.global_position, at, to, NEAR_M) or", "(false or"],
+	"--plant-mark": ["or _mark_near(node.telegraph(), at, to))", "or false)"],
+	"--plant-shot": ["and _near(shot.get(\"landing\"), at, to, LANDS_M)", "and false"],
 	"--plant-given": ["_force: float): _blows_for = LULL_S)", "_force: float): pass)"],
 	"--plant-taken": ["_hit = HIT_S; _blows_for = LULL_S)", "_hit = HIT_S)"],
+	"--plant-here": ["velocity.z) * AHEAD_S", "velocity.z) * 0.0"],
 	"--plant-endless": ["maxf(0.0, _blows_for - delta)", "_blows_for"],
 }
 
@@ -78,6 +80,7 @@ func _run() -> void:
 		Engine.physics_ticks_per_second = hz
 		await _idle()
 		await _coming()
+		await _ahead()
 		await _struck()
 	Engine.physics_ticks_per_second = 60
 	_game.free()
@@ -168,6 +171,18 @@ func _coming() -> void:
 	await _clean()
 	_throw(_machine(50.0), _ball() + Vector3.BACK * 8.0)
 	await _is_a_fight("a shell on its way to the ball is a fight")
+
+
+# Only one step of the rule is asked for, so the ball has not moved yet.
+func _ahead() -> void:
+	await _clean()
+	_machine(50.0).set_windup_fact_progress(0.3)
+	for case: Array in [[Vector3.LEFT, false, "a machine winding up 50 m behind a fast ball is no fight"],
+			[Vector3.RIGHT, true, "a machine winding up 50 m ahead of a fast ball is a fight"]]:
+		_busy.fight_over()
+		_game.player.state.velocity = case[0] * 20.0
+		_busy.step(0.0)
+		_t.check(case[2], _busy.fighting() == case[1], "%d Hz" % _hz)
 
 
 func _struck() -> void:

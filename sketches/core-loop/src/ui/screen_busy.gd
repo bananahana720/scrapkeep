@@ -23,10 +23,12 @@ const FLIGHT_S := 0.35
 const FLIGHT_MPS := 8.0
 const HIT_S := 1.0
 # An ordinary fight is an exchange of blows: the ball struck a machine or was struck, a machine within NEAR_M of it
-# winds up, or a machine's blow or shot is about to land within LANDS_M. It is over LULL_S after the last of these.
+# winds up, or a machine's blow or shot is about to land within LANDS_M. Both count from where the ball will roll
+# in AHEAD_S too: a fast one is upon a far machine before its blow falls. It is over LULL_S after the last of these.
 # Machines that stand or work about the ball are none, however many and however close.
 const NEAR_M := 30.0
 const LANDS_M := 15.0
+const AHEAD_S := 1.5
 const LULL_S := WhyCallout.CALM_SECONDS
 
 # Told the moment a higher claim takes the card from `key`: its owner takes the words down then,
@@ -156,24 +158,28 @@ func _blow_coming() -> bool:
 	var player = _ctx.get("player") if _ctx != null else null
 	if not is_instance_valid(player) or not is_inside_tree():
 		return false
-	var at: Vector3 = player.shown_position()
+	var at := Vector2(player.shown_position().x, player.shown_position().z)
+	var to := at + Vector2(player.state.velocity.x, player.state.velocity.z) * AHEAD_S
 	for shot in get_tree().get_nodes_in_group("enemy_shot"):
-		if not shot.is_queued_for_deletion() and shot.get("returned") != true and _near(shot.get("landing"), at, LANDS_M):
+		if not shot.is_queued_for_deletion() and shot.get("returned") != true and _near(shot.get("landing"), at, to, LANDS_M):
 			return true
 	for node in get_tree().get_nodes_in_group("enemy"):
 		if node.has_method("winding_up") and not (node.has_method("is_dead") and node.is_dead()) and node.winding_up() \
-				and (_near(node.global_position, at, NEAR_M) or _mark_near(node.telegraph(), at)):
+				and (_near(node.global_position, at, to, NEAR_M) or _mark_near(node.telegraph(), at, to)):
 			return true
 	return false
 
 
 # A blow struck from afar is marked where it lands.
-static func _mark_near(mark: Node3D, at: Vector3) -> bool:
-	return mark != null and mark.has_method("threat_at") and _near(mark.threat_at(), at, LANDS_M + mark.threat_reach())
+static func _mark_near(mark: Node3D, at: Vector2, to: Vector2) -> bool:
+	return mark != null and mark.has_method("threat_at") and _near(mark.threat_at(), at, to, LANDS_M + mark.threat_reach())
 
 
-static func _near(spot, at: Vector3, metres: float) -> bool:
-	return spot is Vector3 and Vector2(spot.x - at.x, spot.z - at.z).length() <= metres
+static func _near(spot, at: Vector2, to: Vector2, metres: float) -> bool:
+	if not spot is Vector3:
+		return false
+	var flat := Vector2(spot.x, spot.z)
+	return flat.distance_to(Geometry2D.get_closest_point_to_segment(flat, at, to)) <= metres
 
 
 func combat_quiet() -> float:
