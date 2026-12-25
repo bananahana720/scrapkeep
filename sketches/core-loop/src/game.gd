@@ -311,7 +311,7 @@ const CAMP_WAIT := "Lighting the lamps"
 const DAY_OWED := "camp_morning_owed"
 # The whole scene was over or ended by a key.
 const DAY_SEEN := "camp_morning"
-# Camp came too late for it once. The next Play waits longer for it, but only that one, so a slow computer does not pay for it every time.
+# Camp came too late for it once. The next Play does not give up early, but only that one, so a slow computer does not pay for it every time.
 const DAY_MISSED := "camp_morning_missed"
 const DAY_WAITED := "camp_morning_waited"
 var _pending_pilot := -1
@@ -2343,12 +2343,12 @@ func run_is_coming() -> bool:
 
 # The day starts in Camp and goes on to the run. Whoever picks a pilot before Camp stands waits for the rest of
 # it, but not for long, and no longer once it is clear that Camp comes too late: then the run starts by itself.
-# A computer's first start takes longer, and the title moves on. So does the Play after one that lost the first day to a
-# Camp that came too late.
+# A computer's first start takes longer, and the title moves on. The Play after one that lost the first day to a Camp that
+# came too late waits to the end whatever it looks like. It may take ten seconds once the title no longer stands still meanwhile.
 func _step_morning() -> void:
 	const PATIENCE_MS := 6000
 	const FIRST_PATIENCE_MS := 20000
-	const MISSED_PATIENCE_MS := 10000
+	const MISSED_PATIENCE_MS := 6000
 	var index := _pending_pilot
 	var from_title := _pending_on == "title"
 	# Whoever opens a page or goes for a walk meanwhile takes Play back.

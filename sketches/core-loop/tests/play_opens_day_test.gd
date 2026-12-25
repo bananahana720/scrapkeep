@@ -9,7 +9,8 @@ extends SceneTree
 #   - whoever goes to the pilot page, into Camp or opens a page while Play waits for Camp to stand takes the start back;
 #   - it waits six seconds for a Camp that does not come, and one second for the parts of the menu before it, but five
 #     if the save never had the whole scene;
-#   - a save that lost the whole scene to a slow Camp waits up to ten seconds with the next Play, and only that once;
+#   - a save that lost the whole scene to a slow Camp waits all six seconds with the next Play, even for one
+#     that does not grow yet, and only that once;
 #   - Camp is read ahead of the rest for a Play that already waits, unless the save had its first day;
 #   - a Camp nobody has begun counts as nothing, and pieces that go up in one burst before a standstill count for how
 #     fast it grows;
@@ -46,7 +47,7 @@ class SlowCamp extends Node:
 	var a_second := 0.0
 	var far_land := false
 	var burst := 0.0
-	# It stands still for so long after the burst.
+	# It stands still for so long before it grows, after the burst if there is one.
 	var rests_s := 0.0
 	var _from := SimClock.msec()
 	var _asked := false
@@ -330,8 +331,8 @@ func _says_starting() -> void:
 		_game.screens.button_for("start").text)
 
 
-# Seconds until the title stops waiting for a Camp that grows so fast, and whether the scene came then.
-func _waits_for(a_second: float, far_land := true, burst := 0.0, marks := []) -> Array:
+# Seconds until the title stops waiting for a Camp that grows so fast, late_s after Play, and whether the scene came then.
+func _waits_for(a_second: float, far_land := true, burst := 0.0, marks := [], late_s := 0.0) -> Array:
 	await _boot()
 	for mark: String in marks:
 		_game.screens.ui_profile.mark_seen(mark)
@@ -341,7 +342,7 @@ func _waits_for(a_second: float, far_land := true, burst := 0.0, marks := []) ->
 	slow.a_second = a_second
 	slow.far_land = far_land
 	slow.burst = burst
-	slow.rests_s = 1.0 if burst > 0.0 else 0.0
+	slow.rests_s = 1.0 if burst > 0.0 else late_s
 	_game.camp_hub = slow
 	_game.screen_key(KEY_SPACE)
 	var ticks := 0
@@ -391,11 +392,11 @@ func _has_patience() -> void:
 	var bare = CampHub.new()
 	_t.eq("a Camp nobody has begun counts as nothing", bare.how_built(), 0.0)
 	bare.free()
-	got = await _waits_for(0.1, true, 0.0, [Game.DAY_OWED, Game.DAY_MISSED])
-	_t.check("a save that lost the whole scene to a slow Camp waits for it", got[1] and absf(got[0] - 8.0) < 0.5, str(got))
+	got = await _waits_for(0.4, true, 0.0, [Game.DAY_OWED, Game.DAY_MISSED], 2.0)
+	_t.check("a save that lost the whole scene to a slow Camp waits for one that begins late", got[1] and absf(got[0] - 4.0) < 0.5, str(got))
 	got = await _waits_for(0.05, true, 0.0, [Game.DAY_OWED, Game.DAY_MISSED])
-	_t.check("ten seconds and no longer", not got[1] and absf(got[0] - 10.0) < 0.5 and _in_park() and _game.screens.ui_profile.seen(Game.DAY_WAITED), str(got))
-	got = await _waits_for(0.1, true, 0.0, [Game.DAY_OWED, Game.DAY_MISSED, Game.DAY_WAITED])
+	_t.check("six seconds and no longer", not got[1] and absf(got[0] - 6.0) < 0.5 and _in_park() and _game.screens.ui_profile.seen(Game.DAY_WAITED), str(got))
+	got = await _waits_for(0.4, true, 0.0, [Game.DAY_OWED, Game.DAY_MISSED, Game.DAY_WAITED], 2.0)
 	_t.check("and only once: after that the run starts at once again", not got[1] and got[0] < 1.0 and _in_park(), str(got))
 	got = await _waits_for(0.6, false)
 	_t.check("the far land alone is waited for, but not for long", not got[1] and got[0] > 2.5 and got[0] < 4.0 and _in_park(), str(got))
