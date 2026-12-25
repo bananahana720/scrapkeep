@@ -163,6 +163,9 @@ func _check_molten_slag_fusion() -> void:
 	var c1 := _spawn_dummy(base + Vector3(-24.0, 0.0, 18.0))
 	var in1 := _spawn_dummy(c1.global_position + Vector3(r - 0.5, 0.0, 0.0))
 	var out1 := _spawn_dummy(c1.global_position + Vector3(-(r + 0.8), 0.0, 0.0))
+	# On the level of the first: only the way across counts here, and a park has ledges.
+	for probe: Node3D in [in1, out1]:
+		probe.global_position.y = c1.global_position.y
 	var c2 := _spawn_dummy(base + Vector3(24.0, 0.0, 18.0))
 	var el := _spawn_dummy(base + Vector3(0.0, 0.0, 44.0), true)
 
