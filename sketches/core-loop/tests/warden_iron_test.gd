@@ -88,10 +88,13 @@ func _check_brood(game) -> void:
 	# In linear light. The dark enamel he had was 0.04 here, and no more than a hole against the sky.
 	var pale := _paleness(hive.mesh, enamel)
 	checks.check("his plates are pale enough to be seen from below (%.2f)" % pale, pale > 0.15 and pale < 0.6)
+	var lamps: StandardMaterial3D = rec.materials.ancient_light
+	checks.check("shut, his cells' light is pale and cold", lamps.emission.s < 0.2 and lamps.emission.b > lamps.emission.r)
 	PaintKeep.hold(enamel)
 	warden.open_guard(3.0)
 	for i in 30:
 		await physics_frame
+	checks.check("open, it is cream", warden.staggered() and lamps.emission.s < 0.2 and lamps.emission.r > lamps.emission.b and lamps.emission_energy_multiplier > 1.0)
 	checks.check("opening him asks for no new shader", PaintKeep.holds(enamel))
 	var wreck: StandardMaterial3D = enamel.duplicate()
 	HeroAssets.burst_paint(wreck, true)
@@ -99,7 +102,31 @@ func _check_brood(game) -> void:
 	var burning: Array = rec.body.find_children("*", "MeshInstance3D", true, false).filter(
 		func(part): return part.material_override is StandardMaterial3D and part.material_override.emission_enabled)
 	checks.check("six lamps burn on his crown, and their drums do not (%d)" % burning.size(), burning.size() == 6 and rec.body.find_child("PodDrums", true, false) != null)
-	warden.queue_free()
+	await _check_wreck(game, warden, rec)
+
+
+# He falls with his last piece on him: he lies there with the cells he wore, but for a few that tore away.
+func _check_wreck(game, warden: Node3D, rec: Dictionary) -> void:
+	var hero = game.presentation.hero_assets
+	for i in 3:
+		hero._body_chunk(rec, i + 1)
+	warden.hp = 0.0
+	warden.take_damage(0.0)
+	for i in 70:
+		await physics_frame
+	if not checks.check("he lies there beaten", is_instance_valid(rec.body) and hero._fallen_wardens.values().has(rec)):
+		return
+	var skel: Skeleton3D = rec.skeleton
+	var kept := 0
+	var sockets := 0
+	for bone in skel.get_bone_count():
+		var home := skel.get_bone_global_rest(bone)
+		var now := skel.get_bone_global_pose(bone)
+		if skel.get_bone_name(bone).begins_with("Cell") and now.basis.get_scale().x > 0.7 and now.origin.distance_to(home.origin) < 1.5:
+			kept += 1
+			sockets += int(now.basis.get_scale().y < now.basis.get_scale().x * 0.7)
+	checks.check("his wreck keeps its cells (%d), and low sockets where he had lost some (%d)" % [kept, sockets], kept >= 40 and sockets >= 25 and kept - sockets >= 14)
+	rec.body.queue_free()
 	await process_frame
 
 

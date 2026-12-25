@@ -24,6 +24,8 @@ const ZINC_STEEL := Color(0.60, 0.60, 0.57)
 const ZINC_RUST := Color(0.30, 0.15, 0.075)
 # Over his plates once he is beaten: sooted, and still pale enough to lie there as a wreck and not as a hole.
 const ZINC_BURNT := Color("e2dad0")
+# The lights in his cells: cold and pale while he is shut. They turn cream while a blow opens him up.
+const ZINC_LAMP := Color("b4c6d2")
 const ZINC_STRUCK := Color(2.0, 1.85, 1.6)
 # What flies off him when he is struck.
 const SHED := Color("6b4a38")
@@ -60,6 +62,10 @@ static func worn_by(enemy: Object) -> bool:
 
 static func in_zinc(enemy: Object) -> bool:
 	return is_instance_valid(enemy) and enemy.get("variant") == ZINC and not worn_by(enemy)
+
+
+static func lamp_of_zinc(open: bool) -> Color:
+	return Palette.LEDGER_CREAM if open else ZINC_LAMP
 
 
 static func paint_zinc(mat: StandardMaterial3D) -> void:

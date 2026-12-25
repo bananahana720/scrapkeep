@@ -23,7 +23,7 @@ const HordeCover := preload("res://src/combat/horde_cover.gd")
 const PaintKeep := preload("res://src/core/paint_keep.gd")
 const WardenIron := preload("res://src/presentation/warden_iron.gd")
 const WARDEN_ENAMEL := Color("a4b2bc")
-const WARDEN_GLOW := {"meltdown": Color("ff5620"), "brood": Color("39ffc6")}
+const WARDEN_GLOW := {"meltdown": Color("ff5620"), "brood": WardenIron.ZINC_LAMP}
 const WARDEN_PORCELAIN := {"mind": Color("fff1d0")}
 const WARDEN_BODIES := {
 	"reactor": {"body": "res://assets/models/warden_reactor.glb", "kits": [], "point": "WeakPoint",
@@ -53,6 +53,8 @@ const FALLEN_DUST_PUFFS := 48
 # tips over sideways, so that he lies across the player's view. His clip stops while the hull still holds, so he lies there as one wreck.
 const HIVE_BURST_BLEND_S := 0.12
 const HIVE_BURST_UNTIL_S := 0.7
+const HIVE_TEARS_EVERY := 5
+const HIVE_SOCKET := Vector3(0.94, 0.45, 0.94)
 const HIVE_LAMPS_OUT_S := 0.5
 const HIVE_TIP_S := 0.7
 const HIVE_TIP := 1.45
@@ -3508,8 +3510,19 @@ func _update_warden_body(rec: Dictionary) -> void:
 				enamel.albedo_color = rest.lerp(body_col, flash)
 		if rec.iron:
 			_light_iron(rec, enamel)
+		elif rec.zinc:
+			_light_zinc(rec)
 	_drive_body(rec)
 	_hold_body(warden.get_instance_id())
+
+
+func _light_zinc(rec: Dictionary) -> void:
+	var open: bool = rec.warden.family_open() or rec.warden.staggered()
+	if open != rec.get("zinc_open"):
+		rec.zinc_open = open
+		var lamp := WardenIron.lamp_of_zinc(open)
+		rec.materials.ancient_light.albedo_color = lamp
+		rec.materials.ancient_light.emission = lamp
 
 
 # An iron Warden's lamps are pale at rest and turn to the open colour with his guard. The lit rims show the time that
@@ -3666,6 +3679,7 @@ func _hold_body(id: int) -> void:
 				if is_instance_valid(jacket):
 					jacket.visible = i == falling
 		"swarm":
+			_keep_cells(rec)
 			for i in rec.lost.size():
 				if i != falling and rec.lost[i].bone >= 0:
 					skel.set_bone_pose_scale(rec.lost[i].bone, Vector3.ZERO)
@@ -3675,6 +3689,35 @@ func _hold_body(id: int) -> void:
 					skel.set_bone_pose_scale(lamps[i], Vector3.ZERO)
 		"mind":
 			_hold_mind(rec, current, falling)
+
+
+# The wreck of the zinc Warden keeps the cells he wore, where the clip would throw them all off; a few tear away.
+# Where he lost a ring in the fight, the low broken sockets of its cells show, put there while he tumbles.
+func _keep_cells(rec: Dictionary) -> void:
+	if not rec.has("cells"):
+		return
+	var skel: Skeleton3D = rec.skeleton
+	var gone := smoothstep(HIVE_BURST_UNTIL_S * 0.4, HIVE_BURST_UNTIL_S * 0.9, rec.lain)
+	for cell: Dictionary in rec.cells:
+		var bone: int = cell.bone
+		if cell.lost:
+			var ring := skel.get_bone_parent(bone)
+			skel.set_bone_pose(ring, skel.get_bone_rest(ring))
+			skel.set_bone_pose(bone, skel.get_bone_rest(bone))
+			skel.set_bone_pose_scale(bone, Vector3.ZERO if cell.tears else HIVE_SOCKET * gone)
+		elif cell.tears:
+			skel.set_bone_pose_scale(bone, Vector3.ONE * (1.0 - gone))
+		else:
+			skel.set_bone_pose(bone, skel.get_bone_rest(bone))
+
+
+func _wreck_cells(skel: Skeleton3D, lost: Array) -> Array:
+	var gone := lost.map(func(entry): return entry.bone)
+	var cells := []
+	for bone in skel.get_bone_count():
+		if skel.get_bone_name(bone).begins_with("Cell"):
+			cells.append({"bone": bone, "lost": skel.get_bone_parent(bone) in gone, "tears": cells.size() % HIVE_TEARS_EVERY == HIVE_TEARS_EVERY - 1})
+	return cells
 
 
 func _hold_mind(rec: Dictionary, current: String, falling: int) -> void:
@@ -4454,6 +4497,12 @@ func _step_fallen_wardens(delta: float) -> void:
 
 func _burst_hive(rec: Dictionary, away: Vector3) -> void:
 	rec.queue = []
+	if rec.get("zinc", false):
+		# The ring that goes with the last piece is still on him: the last blow is what fells him.
+		if rec.lost.size() == WARDEN_BODIES.swarm.shed_rings.size():
+			rec.lost.pop_back()
+		rec.cells = _wreck_cells(rec.skeleton, rec.lost)
+		rec.lost = []
 	for player: AnimationPlayer in rec.players:
 		player.play(WARDEN_BODY_FINAL.swarm, HIVE_BURST_BLEND_S)
 	var skel: Skeleton3D = rec.skeleton
