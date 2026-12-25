@@ -38,6 +38,7 @@ const CASES := {
 	"ride_sheet": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true, "mount": "dam_face", "open": true},
 	"line_fight": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true, "mount": "flume"},
 	"slam_skip": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true, "job": "slam_skip"},
+	"ram_cage": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true, "job": "ram_cage"},
 	"clear_skip": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true, "job": "clear_skip"},
 	"ram_warden": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true, "staggered": true, "job": "ram_warden"},
 	"knock_prop": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true, "job": "knock_prop"},
@@ -62,7 +63,7 @@ const CASES := {
 const MOUNTS := [{}, {"mount": "dam_face", "open": true}, {"mount": "flume"}, {"mount": "plain"}]
 const PHASES := [{}, {"phase": 1}, {"phase": 2}, {"phase": 3}, {"phase": 1, "open": true}, {"phase": 3, "open": true}, {"phase": 4}, {"phase": 9}, {"open": true}]
 const MOUNT_ROWS := ["ride_sheet", "line_fight"]
-const JOBS := [{"job": "slam_skip"}, {"job": "clear_skip"}, {"job": "ram_warden"}, {"job": "knock_prop"}, {"job": "cut_rope"},
+const JOBS := [{"job": "slam_skip"}, {"job": "ram_cage"}, {"job": "clear_skip"}, {"job": "ram_warden"}, {"job": "knock_prop"}, {"job": "cut_rope"},
 	{"job": "knock_caisson"}, {"job": "hear_tube"}, {"job": "ride_tube"},
 	{"job": "mind_dodge"}, {"job": "mind_strike"}, {"job": "mind_run_up"}, {"job": "mind_over"}, {"job": "mind_side"},
 	{"job": "mind_weight"}, {"job": "mind_behind"}]
