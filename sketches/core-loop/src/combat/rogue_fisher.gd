@@ -23,7 +23,7 @@ const FISH := {
 	# Left behind: it hangs on its crane this long, bent this far, and only goes after a ball it can still catch up with.
 	"slump_beats": 5.0, "slump_tilt": 0.5, "chases_to": 29.0,
 	"open_beats": 7.0, "off_balance_beats": 7.0,
-	"leave_beats": 3.0, "leave_metres": 70.0, "leave_seconds": 2.2, "gone_metres": 120.0, "leave_leaps": 4,
+	"leave_beats": 3.0, "leave_metres": 70.0, "leave_seconds": 2.2, "gone_metres": 120.0, "leave_leaps": 4, "held_s": 12.0,
 }
 const HOOK_REST := Vector3(0.0, 0.6, -6.9)
 const JIB_TIP := Vector3(0.0, 3.1, -6.9)
@@ -72,6 +72,8 @@ var friends_hit := 0
 var _beats_open := 6.0
 var _airborne := false
 var _leaps := 0
+# How long it has stood with no way out that stays short of its place's line.
+var _held_s := 0.0
 var _side := 1.0
 var _mark := Vector3.ZERO
 var _hook_at := Vector3.INF
@@ -946,6 +948,7 @@ func _start_leaving() -> void:
 	_pass_through(false)
 	_airborne = false
 	_leaps = 0
+	_held_s = 0.0
 	_hook_at = Vector3.INF
 	_begin(Act.LEAVE)
 	_tell("rogue_left")
@@ -964,8 +967,28 @@ func _step_leave(delta: float) -> void:
 	if _clock >= _beat_of(FISH.leave_beats):
 		var out := -_flat_to_ball()
 		out = out.normalized() if out.length() > 0.5 else global_basis.z
-		var spot := _on_ground(global_position + out * float(FISH.leave_metres))
-		_leap(spot, maxf(FISH.leave_seconds, seconds_over(spot)))
+		var spot := _leave_spot(out)
+		if spot.is_finite():
+			_leap(spot, maxf(FISH.leave_seconds, seconds_over(spot)))
+		else:
+			# Held short of a line there may be no way out for good: it goes from where it stands once the ball is well
+			# off, and after a while in any case.
+			_clock -= beat()
+			_held_s += beat()
+			if _flat_to_ball().length() > float(FISH.gone_metres) or _held_s >= float(FISH.held_s):
+				_gone()
+
+
+# Straight away from the ball, or as near to that as keeps short of the line its place may name (leaves_short_of_z),
+# so that it is gone from what comes after. INF where no way does.
+func _leave_spot(away: Vector3) -> Vector3:
+	var short_of := float(place.get("leaves_short_of_z", INF))
+	for share in [1.0, 0.7]:
+		for degrees in [0.0, 30.0, -30.0, 60.0, -60.0, 90.0, -90.0, 130.0, -130.0]:
+			var spot := _on_ground(global_position + away.rotated(Vector3.UP, deg_to_rad(degrees)) * float(FISH.leave_metres) * share)
+			if spot.z <= short_of:
+				return spot
+	return Vector3.INF
 
 
 func _die() -> void:
