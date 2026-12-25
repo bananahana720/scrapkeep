@@ -7,6 +7,9 @@ extends SceneTree
 # The piece itself flies from its hook onto the ball, over it and in the picture, and stays out of the picture's middle road.
 # In a fight it does so without a word, half as high and a third smaller.
 # The gift rack goes dark the moment its gift is taken.
+# A price light is a cream cog, for amber is the goal's: one that is not covered yet is a smaller grey cog.
+# PLANT --plant-amber-price -> [a price light is cream]
+# PLANT --plant-round-price -> [a price light is a cog]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -18,6 +21,8 @@ const RackWords := preload("res://src/ui/rack_words.gd")
 const Relics := preload("res://src/build/relics.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
+const Palette := preload("res://src/core/palette.gd")
+const SignMeshes := preload("res://src/core/sign_meshes.gd")
 const T := preload("res://tests/support/t.gd")
 
 const AT := Vector2(-62.0, -70.0)
@@ -70,6 +75,7 @@ func _physics_process(_delta: float) -> bool:
 				_judge_words()
 				_judge_heading()
 				_judge_spot()
+				_judge_lights()
 				_start_roll("shop")
 		"shop":
 			if _roll_done():
@@ -198,6 +204,29 @@ func _judge_spot() -> void:
 	var room := func(gap: float, was: bool) -> bool: return RackName.on_ball(name_rect, Rect2(Vector2(200.0, 156.0 + gap), ball), was)
 	_t.eq("a name goes at the ball and comes back with clear room only", [room.call(-20.0, false), room.call(3.0, false), room.call(15.0, false), room.call(15.0, true), room.call(40.0, true)],
 		[true, true, false, true, false])
+
+
+# On a piece the purse covers in part, so that both kinds of light hang there.
+func _judge_lights() -> void:
+	_hang("shop")
+	var dearest: int = _rack.hooks.map(func(hook) -> int: return _rack.price(hook.row)).max()
+	_game.run.cogs = dearest * 3 / 5 + 1
+	_named(_foot() + Vector3(0.0, 1.05, -20.0), Vector3.BACK * SPEED)
+	var full := []
+	var part := []
+	for hook in _rack.hooks:
+		for i in hook.holes.size():
+			var hole: MeshInstance3D = hook.holes[i]
+			if T.plant_active("--plant-amber-price"):
+				hole.material_override = Palette.solid(Palette.AMBER, 1.2, false)
+			if T.plant_active("--plant-round-price"):
+				hole.mesh = CylinderMesh.new()
+			(full if i < hook.lit else part).append(hole)
+	_t.check("both kinds of price light hang there", not full.is_empty() and not part.is_empty(), "%d covered, %d not" % [full.size(), part.size()])
+	var paint := func(hole: MeshInstance3D) -> Color: return (hole.material_override as StandardMaterial3D).albedo_color
+	_t.check("a price light is cream", full.all(func(hole) -> bool: return paint.call(hole).is_equal_approx(Palette.LEDGER_CREAM)), str(full.map(paint)))
+	_t.check("one not covered yet is grey and smaller", part.all(func(hole) -> bool: return paint.call(hole).is_equal_approx(Palette.SLATE) and hole.scale.x < full[0].scale.x), str(part.map(paint)))
+	_t.check("a price light is a cog", (full + part).all(func(hole) -> bool: return hole.mesh == SignMeshes.plate("cog", HookRacks.HOLE_R * 2.0)))
 
 
 func _hang(kind: String) -> void:

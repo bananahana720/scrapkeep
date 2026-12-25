@@ -385,14 +385,15 @@ func _draw_trade(x: float, y: float) -> void:
 		draw_texture_rect(_equipment, Rect2(x, y - SIGN_MARK * 0.5, SIGN_MARK, SIGN_MARK), false)
 		x += sign_margin()
 	x += UiDraw.text(self, x, y, _trade.verb, TITLE_SIZE, Palette.LEDGER_CREAM) + 12.0
-	var pay := Color("ffae92")
+	# A price in cogs is cream, as on the racks: amber is the goal's.
+	var pay := Palette.LEDGER_CREAM if _trade.cost_icon == TRADE_ICONS["cogs"] else Color("ffae92")
 	var gain := Color("9cf8d6")
 	UiDraw.icon(self, Icons.texture(_trade.cost_icon), Rect2(x, y - ICON * 0.5, ICON, ICON), pay)
 	x += ICON + 4.0
 	x += UiDraw.text(self, x, y, _trade.price, TITLE_SIZE, pay) + 9.0
-	draw_line(Vector2(x, y), Vector2(x + 15, y), Palette.SODIUM, 2.0)
+	draw_line(Vector2(x, y), Vector2(x + 15, y), Palette.LEDGER_CREAM, 2.0)
 	var tip := Vector2(x + 16, y)
-	draw_polyline(PackedVector2Array([tip + Vector2(-6, -6), tip, tip + Vector2(-6, 6)]), Palette.SODIUM, 2.5, true)
+	draw_polyline(PackedVector2Array([tip + Vector2(-6, -6), tip, tip + Vector2(-6, 6)]), Palette.LEDGER_CREAM, 2.5, true)
 	x += 24.0
 	var grade := trade_grade()
 	if grade > 0:

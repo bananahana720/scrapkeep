@@ -85,7 +85,11 @@ const SPRING_PUSH := 1.0
 const LENS_M := 7.5
 # Too poor: the empty holes stand out and shiver for this long.
 const NAG_S := 0.9
-const HOLE_EMPTY := Vector3(0.4, 1.0, 0.4)
+# A price light is a cog cut from sheet, this thick, so that it stands out of the board on both sides.
+const HOLE_DEEP := 0.34 / SignMeshes.SHEET_M
+const HOLE_FULL := Vector3(1.0, 1.0, HOLE_DEEP)
+const HOLE_EMPTY := Vector3(0.6, 0.6, HOLE_DEEP)
+const HOLE_SWELL := Vector3(1.2, 1.2, HOLE_DEEP * 1.6)
 const HOIST_M := 3.0
 const HOIST_S := 0.45
 # The part that makes room is thrown ahead of the ball, in sight, and comes back to the empty hook.
@@ -208,6 +212,7 @@ var _spots: Array = []
 var _stage := 1
 var _last := Vector3.INF
 var _gold: StandardMaterial3D
+var _price: StandardMaterial3D
 var _dark: StandardMaterial3D
 var _cream: StandardMaterial3D
 var _worn: StandardMaterial3D
@@ -227,7 +232,9 @@ var _won: Array[Dictionary] = []
 
 func setup(ctx_ref) -> void:
 	ctx = ctx_ref
-	_gold = Palette.solid(Palette.AMBER, 1.2, false)
+	_gold = Palette.solid(Palette.BRASS, 0.0, false)
+	# Cream, for it can be had here: amber is the goal's, and its lamp hangs before these lights.
+	_price = Palette.solid(Palette.LEDGER_CREAM, 0.6, false)
 	_dark = Palette.solid(Palette.CHARCOAL, 0.0, false)
 	_dull = Palette.solid(Palette.SLATE, 0.0, false)
 	_cream = Palette.solid(Palette.LEDGER_CREAM, 0.35, false)
@@ -926,7 +933,8 @@ func _hang_tag(hook: Hook) -> void:
 	_box(hook.leaf, Vector3(TAG.x + 0.16, TAG.y + 0.16, 0.12), Vector3(0.0, TAG_Y, 0.0), _dark)
 	_box(hook.leaf, Vector3(TAG.x, TAG.y, 0.18), Vector3(0.0, TAG_Y, 0.0), _cream)
 	for i in HOLES:
-		var hole := _disc(HOLE_R, 0.34, 8)
+		var hole := MeshInstance3D.new()
+		hole.mesh = SignMeshes.plate("cog", HOLE_R * 2.0)
 		hole.position = Vector3((float(i) - float(HOLES - 1) * 0.5) * HOLE_STEP, row_y, 0.0)
 		hook.tag.add_child(hole)
 		hook.holes.append(hole)
@@ -1060,8 +1068,8 @@ func _sync(rack: Rack) -> void:
 		if lit != hook.lit:
 			hook.lit = lit
 			for i in hook.holes.size():
-				hook.holes[i].material_override = _gold if i < lit else _dull
-				hook.holes[i].scale = Vector3.ONE if i < lit else HOLE_EMPTY
+				hook.holes[i].material_override = _price if i < lit else _dull
+				hook.holes[i].scale = HOLE_FULL if i < lit else HOLE_EMPTY
 
 
 func _touch(rack: Rack, hook: Hook, from: Vector3, ball: Vector3, velocity: Vector3) -> void:
@@ -1198,7 +1206,7 @@ func _swing(hook: Hook, delta: float) -> void:
 		hook.nag = maxf(0.0, hook.nag - delta)
 		var wide := smoothstep(0.0, 0.3, hook.nag) * (1.0 + 0.15 * sin(hook.nag * 40.0) * (0.0 if MotionPrefs.reduced_motion else 1.0))
 		for i in range(maxi(hook.lit, 0), hook.holes.size()):
-			hook.holes[i].scale = HOLE_EMPTY.lerp(Vector3(1.2, 1.6, 1.2), wide)
+			hook.holes[i].scale = HOLE_EMPTY.lerp(HOLE_SWELL, wide)
 	if hook.fly >= 0.0:
 		hook.fly += delta / OLD_FLY_S
 		var t := minf(hook.fly, 1.0)
