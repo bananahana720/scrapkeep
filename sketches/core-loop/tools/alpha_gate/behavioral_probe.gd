@@ -66,6 +66,8 @@ static func reset_trial_arena(
 	pilot_def: Resource = null,
 	velocity := Vector3.ZERO
 ) -> void:
+	# The game's own word that a fight is over: whatever an ability still has in the air or on the ground goes with it.
+	game.events.stage_content_cleared.emit("trial")
 	if game.combat != null and game.combat.ultimate != null:
 		var ult = game.combat.ultimate
 		if ult.has_method("active") and bool(ult.active()):
@@ -409,6 +411,8 @@ static func classify_diff(ctrl: Dictionary, trt: Dictionary, extra_phys := {}, e
 	}
 
 
+# Every trial without a key comes right after the one before it with its key, so that nothing which that one left behind
+# may count as this one's work.
 static func _probe_no_input_baseline(tree: SceneTree, game: Node) -> Dictionary:
 	var base: Vector3 = game.ctx.terrain.spawn_point(1)
 	var ground_y := float(game.ctx.terrain.height(base.x, base.z))
@@ -416,10 +420,14 @@ static func _probe_no_input_baseline(tree: SceneTree, game: Node) -> Dictionary:
 	var prev_source = game.player.source
 	var failures: Array = []
 	var tested := 0
+	var before: Array = []
 
 	for pilot in ClassDef.all():
 		for slot_name in ABILITY_SLOTS:
 			var ability_id := String(pilot.get("ultimate_id")) if slot_name == "ultimate" else String(pilot.get("%s_id" % slot_name))
+			if not before.is_empty():
+				await _run_ability_trial(tree, game, before[0], before[1], before[2], origin, true)
+			before = [pilot, slot_name, ability_id]
 			var row := await _run_ability_trial(tree, game, pilot, slot_name, ability_id, origin, false)
 			tested += 1
 			if String(row["verdict"]) != "dead_no_delta":
