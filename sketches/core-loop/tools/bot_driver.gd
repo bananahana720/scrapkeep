@@ -1875,7 +1875,7 @@ func _activity_goal(delta: float, local_only := false) -> bool:
 		for c in activities.sites:
 			if not is_instance_valid(c) or not _activity_open(c):
 				continue
-			if c.rule.has("bar_tier"):
+			if c.rule.has("boost_only"):
 				continue
 			if local_only and (_flat(ball, c.global_position) > FIND_NEAR_M or absf(ball.y - c.global_position.y) > LEVEL_BAND * 2.0):
 				continue
