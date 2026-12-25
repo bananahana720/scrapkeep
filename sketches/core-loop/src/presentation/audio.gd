@@ -14,6 +14,7 @@ const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
+const DullHit := preload("res://src/presentation/dull_hit.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 const WarningQueue := preload("res://src/presentation/warning_queue.gd")
 const BossBreath := preload("res://src/presentation/boss_breath.gd")
@@ -4350,6 +4351,8 @@ func wire_optional() -> void:
 		elif not row.is_empty():
 			play("world_fact", float(row.get("db", 0.0)) + (linear_to_db(_air_loud) if kind == "thermal_ride" else 0.0), 1.0, "SFX", Rows.heard(row, cue_context()), int(row.get("priority", 0)))
 		_set_world_fact(kind)
+		if kind == "rogue_beaten_off" and _miniboss_survivor() == null:
+			_end_miniboss()
 		if kind == "cache_spent":
 			_play_site_flip("cache_spent:%d,%d" % [roundi(at.x), roundi(at.z)])
 		if kind == "bay_jukebox":
@@ -6137,7 +6140,7 @@ func _miniboss_survivor() -> Node3D:
 	elif is_inside_tree():
 		pool = get_tree().get_nodes_in_group("enemy")
 	for enemy in pool:
-		if is_instance_valid(enemy) and is_miniboss(String(enemy.get("kind"))) and not enemy.is_dead():
+		if is_instance_valid(enemy) and is_miniboss(String(enemy.get("kind"))) and not enemy.is_dead() and enemy.get("leaving") != true:
 			return enemy
 	return null
 
@@ -6151,6 +6154,15 @@ static func miniboss_tune(kind: String) -> String:
 	return anthem if TuneMoments.TUNES.has(anthem) else "miniboss"
 
 
+# Its fight is won: the tune ends on its own last bar.
+func _end_miniboss() -> void:
+	if is_instance_valid(_miniboss):
+		end_moment("miniboss", str(_miniboss.get_instance_id()))
+	if engine.track == "miniboss":
+		engine.miniboss_drop()
+		_miniboss = null
+
+
 func _on_kill(_kind: String, _at: Vector3, _value: int) -> void:
 	var killed_kind := _kind
 	if Rogue.ROWS.has(killed_kind) and _site_markers() == null:
@@ -6158,12 +6170,8 @@ func _on_kill(_kind: String, _at: Vector3, _value: int) -> void:
 	if is_miniboss(_kind) and _miniboss_survivor() != null:
 		_miniboss = _miniboss_survivor()
 		_kind = ""
-	if is_miniboss(_kind) and is_instance_valid(_miniboss):
-		var key := str(_miniboss.get_instance_id())
-		end_moment("miniboss", key)
-	if is_miniboss(_kind) and engine.track == "miniboss":
-		engine.miniboss_drop()
-		_miniboss = null
+	if is_miniboss(_kind):
+		_end_miniboss()
 	if _kind == "vault":
 		play("enemy_killed", 2.0, 1.0, "SFX", VAULT_KILL_SOUND)
 	var rung: int = kill_streak.bump(SimClock.msec())
@@ -6735,8 +6743,7 @@ func _answer_armour(enemy: Node3D, shot: bool) -> void:
 
 # The hit changes nothing. Its only sound is the dull answer when it is told as deflected.
 func _is_futile(enemy: Node3D) -> bool:
-	var spawner = ctx.get("spawner") if ctx != null else null
-	return spawner != null and spawner.has_method("pending_strike_result") and spawner.pending_strike_result(enemy).get("futile", false)
+	return ctx != null and DullHit.futile(ctx, enemy)
 
 
 func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
