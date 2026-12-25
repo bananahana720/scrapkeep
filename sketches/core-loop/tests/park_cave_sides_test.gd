@@ -66,17 +66,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	w = World.new()
-	root.add_child(w)
-	w.ctx.root = w
-	var camera := Camera3D.new()
-	w.add_child(camera)
-	camera.position = Vector3(0, 200, 0)
-	camera.current = true
-	w.terrain = Terrain.new(Table)
-	w.terrain.build(w)
-	w.terrain.use(1)
-	roof = w.terrain.cave_roof(ID)
+	_build_park()
 	if "--plant-open" in OS.get_cmdline_user_args():
 		_open_hole.call_deferred()
 	var sides: StaticBody3D = roof.sides
@@ -99,12 +89,7 @@ func _run() -> void:
 
 	_loose_things()
 
-	var events := GameEvents.new()
-	w.add_child(events)
-	ball = PlayerBall.new()
-	w.add_child(ball)
-	ball.setup(tuning, events, Vector3(CENTRE.x, _ground(CENTRE) + 5.0, CENTRE.y))
-	ball.source = Intent.Scripted.new()
+	_add_ball()
 	_rock(sides)
 	var ramp: Vector2 = Vector2(sides.get_meta("ramp"))
 	var rate := Engine.physics_ticks_per_second
@@ -139,6 +124,29 @@ func _run() -> void:
 	ball.free()
 	w.free()
 	quit(t.verdict())
+
+
+func _build_park() -> void:
+	w = World.new()
+	root.add_child(w)
+	w.ctx.root = w
+	var camera := Camera3D.new()
+	w.add_child(camera)
+	camera.position = Vector3(0, 200, 0)
+	camera.current = true
+	w.terrain = Terrain.new(Table)
+	w.terrain.build(w)
+	w.terrain.use(1)
+	roof = w.terrain.cave_roof(ID)
+
+
+func _add_ball() -> void:
+	var events := GameEvents.new()
+	w.add_child(events)
+	ball = PlayerBall.new()
+	w.add_child(ball)
+	ball.setup(tuning, events, Vector3(CENTRE.x, _ground(CENTRE) + 5.0, CENTRE.y))
+	ball.source = Intent.Scripted.new()
 
 
 # A ball put on the lid once it is down lies there far longer than the net waits.
@@ -228,7 +236,7 @@ func _rock(sides: StaticBody3D) -> void:
 	var sharpest := 0.0
 	var same := drawn.size() == solid.size()
 	for k in range(0, solid.size(), 3):
-		var tri := [solid[k] + holder.position, solid[k + 1] + holder.position, solid[k + 2] + holder.position]
+		var tri := [holder.transform * solid[k], holder.transform * solid[k + 1], holder.transform * solid[k + 2]]
 		var normal: Vector3 = (tri[2] - tri[0]).cross(tri[1] - tri[0]).normalized()
 		var centre: Vector3 = (tri[0] + tri[1] + tri[2]) / 3.0
 		for n in 3:

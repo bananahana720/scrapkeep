@@ -4,11 +4,12 @@ extends RefCounted
 # turns solid when the lid starts down. What a ball meets is one smooth bank with round corners, so that nothing pinches
 # it, and the side over the lowest ground is a long ramp. What is drawn is that bank broken by less than the eye reads as
 # floating or sinking.
+# The banks sink with the lid: halfway down they are half as deep and half as steep. So the lid always runs out into the
+# foot of a bank, and a ball that crosses it while it sinks never meets a slope that juts out of flat ground.
 const Scatter := preload("res://src/world/scatter.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 
-# How much ground a bank takes from its edge down to the floor, which makes it 18 degrees steep: the lid still sinks while
-# a ball crosses it, and a ball that meets a steeper bank halfway down loses more than a twentieth of its speed.
+# How much ground a bank takes from its edge down to the floor, which makes it 18 degrees steep.
 const BANK_M := 10.5
 const RAMP_M := 12.0
 const RAMP_SHARE := 0.35
@@ -46,7 +47,7 @@ static func build(lid, heights: PackedFloat32Array, depth_m: float, look: Materi
 	var banks := PackedFloat32Array()
 	for out: Vector2i in OUT:
 		banks.append(maxf(ramp_m, BANK_M) if out == ramp else BANK_M)
-	var bank := _height.bind(lid, low, high, banks, depth_m)
+	var bank := _height.bind(1.0, lid, low, high, banks, depth_m)
 	var solid := PackedVector3Array()
 	var drawn := PackedVector3Array()
 	var across := roundi(size.x / SPACING_M)
@@ -82,7 +83,13 @@ static func build(lid, heights: PackedFloat32Array, depth_m: float, look: Materi
 	var body := StaticBody3D.new()
 	body.name = "Sides"
 	body.set_meta("ramp", ramp)
-	body.set_meta("height", bank)
+	body.set_meta("height", _height.bind(lid, low, high, banks, depth_m))
+	body.set_meta("depth", depth_m)
+	# The plane of the edge, square to which the banks are drawn out as they sink.
+	var tilt := Vector3(lid.height(low) - lid.height(Vector2(high.x, low.y)), size.x, 0.0) / size.x \
+			+ Vector3(0.0, 0.0, lid.height(low) - lid.height(Vector2(low.x, high.y))) / size.y
+	var edge := Transform3D(Basis(Quaternion(Vector3.UP, tilt.normalized())), Vector3(low.x, lid.height(low) - LIP_UNDER_M, low.y))
+	body.set_meta("edge", edge)
 	# How far under the ground that was there the bank lies in the middle of each cell.
 	var under := {}
 	for cell: Vector2i in cells:
@@ -96,14 +103,10 @@ static func build(lid, heights: PackedFloat32Array, depth_m: float, look: Materi
 	body.add_child(view)
 	var collider := CollisionShape3D.new()
 	var shape := ConcavePolygonShape3D.new()
-	# Local to the hole, as the lid's cells are, so that Jolt's packed corners stay on shared edges.
-	var origin := Vector3(low.x, solid[0].y, low.y)
-	var local := PackedVector3Array()
-	for vertex in solid:
-		local.append(vertex - origin)
-	shape.set_faces(local)
+	# In the frame of the edge, so that its height alone grows as the lid sinks.
+	shape.set_faces(edge.affine_inverse() * solid)
 	collider.shape = shape
-	collider.position = origin
+	collider.transform = edge
 	body.add_child(collider)
 	body.add_child(_rubble(rubble, look))
 	open(body, false)
@@ -117,11 +120,30 @@ static func open(sides: Node3D, is_open: bool) -> void:
 			child.disabled = not is_open
 
 
-# Where the solid bank lies over a point of the hole.
-static func _height(at: Vector2, lid, low: Vector2, high: Vector2, banks: PackedFloat32Array, depth_m: float) -> float:
+# The banks as they stand when the lid is this share of its way down, in the solid and the drawing alike.
+static func sink_to(sides: Node3D, share: float) -> void:
+	var edge: Transform3D = sides.get_meta("edge")
+	var drawn_out := edge * Transform3D(Basis.from_scale(Vector3(1.0, share, 1.0)), Vector3.ZERO)
+	(sides.get_node("Faces") as Node3D).transform = drawn_out * edge.affine_inverse()
+	for child in sides.get_children():
+		if child is CollisionShape3D:
+			child.transform = drawn_out
+
+
+# By cell, how far under the ground that was there the banks lie in its middle, by the share the lid is down.
+static func cells_under(sides: Node3D, share: float) -> Dictionary:
+	var whole: Dictionary = sides.get_meta("under")
+	var out := {}
+	for cell: Vector2i in whole:
+		out[cell] = (whole[cell] + LIP_UNDER_M) * share - LIP_UNDER_M
+	return out
+
+
+# Where the solid bank lies over a point of the hole, by the share the lid is down.
+static func _height(at: Vector2, down: float, lid, low: Vector2, high: Vector2, banks: PackedFloat32Array, depth_m: float) -> float:
 	var up := 1.0 - clampf(_share(at, low, high, banks), 0.0, 1.0)
 	var rise := up * up / (2.0 * FOOT) if up < FOOT else up - 0.5 * FOOT
-	return lid.height(at) - LIP_UNDER_M - (depth_m + FOOT_UNDER_M) * (1.0 - rise / (1.0 - 0.5 * FOOT))
+	return lid.height(at) - LIP_UNDER_M - down * (depth_m + FOOT_UNDER_M) * (1.0 - rise / (1.0 - 0.5 * FOOT))
 
 
 # How far down its bank a point of the hole lies: 0 at the edge, 1 at the floor. Where two sides meet the two are

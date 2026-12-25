@@ -582,16 +582,18 @@ static func lower_roof(roof: Dictionary, drop: float) -> void:
 			surface.vertices = baseline.vertices
 			surface.normals = baseline.normals
 			surface.mesh = baseline.mesh
-			if roof.has("sides"):
-				surface.bank = roof.sides.get_meta("height")
-				surface.bank_under = roof.sides.get_meta("under")
 			roof["shifted_surface"] = surface
 		surface.y_offset = -drop
+		if roof.has("sides"):
+			var share: float = drop / float(roof.sides.get_meta("depth"))
+			surface.bank = (roof.sides.get_meta("height") as Callable).bind(share)
+			surface.bank_under = CaveSides.cells_under(roof.sides, share)
 		roof.surface = surface
 	var view := roof.body.get_child(0) as Node3D
 	if view != null:
 		view.position = Vector3.DOWN * drop
 	if roof.has("sides"):
+		CaveSides.sink_to(roof.sides, drop / float(roof.sides.get_meta("depth")) if drop > 0.0 else 1.0)
 		CaveSides.open(roof.sides, drop > 0.0)
 		# Found as it starts down, when every batch of the park stands.
 		if drop > 0.0 and not roof.has("loose") and roof.body.is_inside_tree():
