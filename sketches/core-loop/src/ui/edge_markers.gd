@@ -366,6 +366,10 @@ func _lamp_gate() -> Vector3:
 	elif places.is_empty():
 		places = _gates_to_come()
 	var ball: Vector3 = game.player.shown_position()
+	# The gates keep the choice: the lamps on the ground lead to the same one, also after Continue.
+	if not places.is_empty() and game.build != null and game.build.gates != null and game.build.gates.is_open():
+		_gate_at = game.build.gates.goal_at(ball)
+		return _gate_at
 	var best := Vector3.INF
 	for at in places:
 		if at.is_equal_approx(_gate_at):

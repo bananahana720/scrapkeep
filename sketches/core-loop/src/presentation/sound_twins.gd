@@ -87,6 +87,8 @@ const ACT := [
 		"script": "res://src/core/flow.gd", "fn": "objective_text", "token": "EventKinds.objective(\"reward_offered\")"},
 	{"facts": ["WORLD_ROWS:gate_unbarred"], "traced": true, "what": "the gate's lock bar rising out of its arch as the gate lights open, in the step that plays it",
 		"script": "res://src/build/reward_gates.gd", "fn": "step", "token": "set_gate_state(i, \"ready\")"},
+	{"facts": ["WORLD_ROWS:gate_calls"], "traced": true, "what": "the last arrow on the ground before the gate lighting up",
+		"script": "res://src/build/gate_way.gd", "fn": "step", "token": "arrived.emit(_to)"},
 	{"facts": ["ROWS:pack_arrived"], "traced": true, "what": "the pack's edge marker with its faction icon",
 		"script": "res://src/ui/edge_markers.gd", "fn": "targets", "token": "\"kind\": \"pack_arrived\""},
 	{"facts": ["ROWS:vent_charging"], "traced": true, "what": "the Reactor Warden's own core ring laid on the ground at warden.gd:746 where it will blow (and the counter ring at :776; reactor_relic.gd also commits a vent ring)",

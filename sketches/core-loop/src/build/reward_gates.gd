@@ -14,11 +14,14 @@ const Consumables := preload("res://src/build/consumables.gd")
 const CraftMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const GateWay := preload("res://src/build/gate_way.gd")
 
 
 signal chosen(part_id: String)
 # The bar of gate `index` lifted: from now on a crossing of its middle takes its part.
 signal unbarred(index: int, at: Vector3)
+# The lamps on the ground have led to this gate, and it calls.
+signal calls(at: Vector3)
 
 const SPREAD := 9.0
 const WIDTH := 8.0
@@ -27,6 +30,8 @@ const SLOPE_BELOW := 4.0
 # How far from a gate's middle a ball still goes through it.
 const REACH := WIDTH * 0.5 + 1.0
 const REACH_END_M := 12.0
+# How fast the way to the gate follows a change of the ball's speed, per second.
+const WAY_READS := 6.0
 # How far before the arches the painted arms begin, and how wide they are.
 const ARMS_OUT_M := 7.0
 const ARMS_WIDE_M := 0.7
@@ -160,6 +165,12 @@ var _tries: Array[Dictionary] = []
 var _fixed := false
 var _one_way := false
 var _closed_row := false
+# The gate the goal lamp marks and the lamps on the ground lead to, -1 before anyone has asked.
+var _goal := -1
+var _way: GateWay
+# The ball at the last tick, and its speed evened out: with a crowd alive it is told only every sixth tick.
+var _way_ball := Vector3.INF
+var _way_v := Vector3.ZERO
 var _lit := -1
 # The gate the ball last headed for, and for how long now.
 var _ahead := -1
@@ -193,6 +204,11 @@ func _init() -> void:
 func setup(terrain) -> void:
 	_terrain = terrain
 	visible = false
+	if _way == null:
+		_way = GateWay.new()
+		add_child(_way)
+		_way.arrived.connect(calls.emit)
+	_way.setup(Callable(terrain, "height"))
 
 
 # Stands the gates up where a ball at `ball` going `heading` sees them and can roll into each. Where no such place is,
@@ -201,6 +217,7 @@ func setup(terrain) -> void:
 # comes while they are still shut, unless nothing else has done for LATE_S. `look` is where the player looks, or nothing where that does not count.
 func open(part_ids: Array, ball: Vector3, heading: Vector3, held: Array = [], look := Vector3.ZERO) -> Array:
 	_ids = part_ids
+	_goal = -1
 	_held = held.duplicate()
 	_place(ball, heading, look)
 	visible = true
@@ -209,6 +226,11 @@ func open(part_ids: Array, ball: Vector3, heading: Vector3, held: Array = [], lo
 
 func close() -> void:
 	visible = false
+	_goal = -1
+	_way_ball = Vector3.INF
+	_way_v = Vector3.ZERO
+	if _way != null:
+		_way.stop()
 	_waiting = false
 	offers = []
 	_name_rects.clear()
@@ -226,6 +248,33 @@ func close() -> void:
 	_armed.clear()
 	_slow_s.clear()
 	_both_ways.clear()
+
+
+# The gate a player is sent to, INF while there is none: the one nearest to the ball when it is first asked for. It stays
+# until the choice is over.
+func goal_at(ball: Vector3) -> Vector3:
+	if offers.is_empty():
+		return Vector3.INF
+	if _goal < 0 or _goal >= offers.size():
+		_goal = 0
+		for i in offers.size():
+			if ball.distance_squared_to(offers[i]["at"]) < ball.distance_squared_to(offers[_goal]["at"]):
+				_goal = i
+	return offers[_goal]["at"]
+
+
+func goal() -> int:
+	return _goal
+
+
+# A run that is continued gets the gate it had.
+func send_to(index: int) -> void:
+	_goal = index
+
+
+# Where the lamps on the ground are lit now, from the ball to the gate.
+func way_lamps() -> Array[Vector3]:
+	return _way.spots() if _way != null else [] as Array[Vector3]
 
 
 func is_open() -> bool:
@@ -460,6 +509,18 @@ func _physics_process(delta: float) -> void:
 		return
 	for i in _seen_s.size():
 		_seen_s[i] += delta
+	_show_way(delta)
+
+
+func _show_way(delta: float) -> void:
+	var goal_gate := goal_at(_ball) if _ball.is_finite() else Vector3.INF
+	if not goal_gate.is_finite() or not _armed[_goal] or _passed >= 0:
+		_way.stop()
+		return
+	var rolled := (_ball - _way_ball) / delta if _way_ball.is_finite() else Vector3.ZERO
+	_way_v = _way_v.lerp(rolled, 1.0 - exp(-delta * WAY_READS))
+	_way_ball = _ball
+	_way.step(_ball, _way_v, goal_gate, delta)
 
 
 # Every gate stands up shut and opens once it has been seen; see READY_S.

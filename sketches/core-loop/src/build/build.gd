@@ -102,6 +102,7 @@ var panel_rng := RandomNumberGenerator.new()
 var scrap_rng := RandomNumberGenerator.new()
 var chain_rng := RandomNumberGenerator.new()
 const GATE_CARDS := "gate_cards"
+const GATE_GOAL := "gate_goal"
 const LOOT := "loot"
 const LAID := "laid_scrap"
 const LYING := "lying"
@@ -244,6 +245,7 @@ func setup(ctx_ref) -> void:
 	gates.steers = func() -> Vector3: return ctx.player.held_heading()
 	gates.chosen.connect(_on_gate_chosen)
 	gates.unbarred.connect(_on_gate_unbarred)
+	gates.calls.connect(func(at: Vector3) -> void: ctx.events.world_fact.emit("gate_calls", at))
 	field = ElementField.new()
 	field.name = "ElementField"
 	ctx.root.add_child(field)
@@ -283,6 +285,7 @@ func setup(ctx_ref) -> void:
 	ctx.events.flow_changed.connect(_on_flow_changed)
 	if ctx.get("given") != null:
 		ctx.given.keep(GATE_CARDS, func() -> Array: return gates.offers.map(func(offer): return offer["part_id"]))
+		ctx.given.keep(GATE_GOAL, func() -> int: return gates.goal())
 		ctx.given.keep(LOOT, _loot_now)
 		ctx.given.keep(LAID, scrap.laid_gone)
 		ctx.given.keep(LYING, scrap.lying)
@@ -1835,6 +1838,9 @@ func _open_same_gates(stage: int) -> bool:
 	if not before is Array or before.is_empty() or not before.all(func(id): return id is String and _is_offer(id)):
 		return false
 	var offers: Array = gates.open(before.duplicate(), ctx.player.ball_position(), _heading(), ctx.run.parts)
+	var goal: Variant = ctx.given.kept(GATE_GOAL, -1)
+	if goal is int or goal is float:
+		gates.send_to(int(goal))
 	gates.visible = ctx.flow.presenting_gates() and gates.is_open()
 	if gates.visible:
 		_hang_dear_piece(offers, stage)
