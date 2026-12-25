@@ -282,16 +282,16 @@ func _test_tarn() -> void:
 	# It never brakes a ball that swings faster, and it leaves a haul alone, which would turn every push into speed.
 	var rolled: Vector3 = _player.state.velocity
 	_player.state.velocity = tangent_accel.normalized() * 30.0
-	_player._rigid.external_accel = Vector3.ZERO
+	_player.body().external_accel = Vector3.ZERO
 	_claw.step(DT)
 	_t.check("the strafe never slows a ball that already swings faster",
-		_player._rigid.external_accel.is_zero_approx(), "accel=%s" % str(_player._rigid.external_accel))
+		_player.body().external_accel.is_zero_approx(), "accel=%s" % str(_player.body().external_accel))
 	_player.state.velocity = rolled
 	_player.kit.line_state = Augments.LINE_SMASH
-	_player._rigid.external_accel = Vector3.ZERO
+	_player.body().external_accel = Vector3.ZERO
 	_claw.step(DT)
 	_t.check("the strafe pushes nothing while a haul pulls the ball in",
-		_player._rigid.external_accel.is_zero_approx(), "accel=%s" % str(_player._rigid.external_accel))
+		_player.body().external_accel.is_zero_approx(), "accel=%s" % str(_player.body().external_accel))
 	_player.kit.line_state = Augments.LINE_LATCHED
 	_player.intent.move = Vector2.ZERO
 	# Front claw shields Tarn's face toward the heavy anchor.
