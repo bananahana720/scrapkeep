@@ -84,7 +84,7 @@ class GatePosture extends "res://src/combat/boss_posture.gd":
 			bounced = bounced or result.get("contact", false)
 
 
-var count := Count.new()
+var count := Count.new(true)
 var vent := Vent.new()
 var drift := Drift.new()
 var riding := false

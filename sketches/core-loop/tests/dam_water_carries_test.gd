@@ -6,7 +6,7 @@ const Count := preload("res://src/combat/dam_count.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 # Metres from the foot of the water, up the ramp, where a ball lies still before it sets off.
-const RESTS := [-18.0, -10.0, -4.0, 0.0, 4.0, 8.0, 12.0]
+const RESTS := [-18.0, -10.0, -4.0, 0.0, 4.0, 8.0, 12.0, 24.0]
 # Where a ball crosses the edge of the water, which way it rolls (degrees off straight in), how fast, and what the
 # player holds from there: x to the side it already rolls to, y towards the gate.
 const GRAZES := [
@@ -15,6 +15,9 @@ const GRAZES := [
 	{"name": "half in, steers out", "at": Vector2(2, 1), "off": 40.0, "speed": 12.0, "hold": Vector2(1, -1)},
 	{"name": "half in, steers out, fast", "at": Vector2(2, 1), "off": 40.0, "speed": 20.0, "hold": Vector2(1, -1)},
 	{"name": "nearly straight, turns to the side", "at": Vector2(6, 1), "off": 20.0, "speed": 12.0, "hold": Vector2(1, 0)},
+	{"name": "slowly to the side", "at": Vector2(0, 6), "off": 90.0, "speed": 3.0, "hold": Vector2(1, 0)},
+	{"name": "slowly out", "at": Vector2(0, 6), "off": 180.0, "speed": 4.0, "hold": Vector2(0, -1)},
+	{"name": "lies there, steers to the side", "at": Vector2(0, 6), "off": 0.0, "speed": 0.0, "hold": Vector2(1, 0)},
 	{"name": "straight, turns back", "at": Vector2(0, 1), "off": 0.0, "speed": 11.0, "hold": Vector2(0, -1)},
 ]
 var t := T.new("dam_water_carries_test")

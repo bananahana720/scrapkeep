@@ -4,6 +4,8 @@ extends RefCounted
 const COUNT := 3.0
 const OPEN := 3.0
 const RESET := 3.5
+# The first opening of a fight is a gift: long enough to see it from the far end of the yard and still roll up on it.
+const GIFT_OPEN := 8.0
 const HELP := 20.0
 const HELP_OPEN := 6.0
 # This long since the start or the last piece and every opening comes to the ball's lane and lasts, until two are broken.
@@ -15,7 +17,9 @@ const ASKED_OPEN := 12.0
 const ASKED_PAUSE := 12.0
 const JAM := 12.0
 const PITCH := 22.0
-# What a ball at rest reaches within ten metres without boost, so holding forward is enough to ride.
+# A ball this far to the side has left the yard. The next water calls it back, whichever gate's turn it was.
+const AWAY_M := 48.0
+# With this speed a ball breaks a timber instead of being hurt by it. The water asks for no speed.
 const SKIM := 10.0
 # The water takes a ball that comes at the gates: at most 45 degrees off, and not while its player steers out. As
 # shares of the ball's way and of the held way that point at the gates.
@@ -24,6 +28,8 @@ const STEERS_IN := 0.2
 const RUN := 34.0
 const LAMP_RUN := 18.0
 const FIRST_LIGHT := 1.7
+# Here the count waits while a ball that heads for the gates is still too far away.
+const FAR_OFF := 0.01
 const RISE := 10.0
 const RUNOUT_RISE := 4.8
 const SPAN := 9.0
@@ -55,6 +61,12 @@ var _delay := RESET
 var _followed := false
 var _asked := false
 var _pause := 0.0
+var _gift := false
+
+
+func _init(gift := false) -> void:
+	_gift = gift
+	duration = GIFT_OPEN if gift else OPEN
 
 
 func live() -> bool:
@@ -102,7 +114,7 @@ func _begin(next: int, delay: float) -> void:
 	jammed = phase == 3 or _pending > 0.0
 	if jammed:
 		lane = 0
-	duration = (_pending if _pending > 0.0 else JAM) if jammed else OPEN
+	duration = (_pending if _pending > 0.0 else JAM) if jammed else GIFT_OPEN if _gift else OPEN
 	_pending = 0.0
 	if _asked:
 		_pause = ASKED_PAUSE
@@ -120,9 +132,11 @@ func approach(distance: float, across: float, velocity: Vector3) -> void:
 	var aim := across + velocity.x * minf(eta, 2.0)
 	if absf(aim) > 42.0:
 		return
-	lane = clampi(roundi(aim / PITCH), -1, 1)
-	from_x = lane * PITCH
-	time = clampf(COUNT + 1.0 - eta, maxf(0.01, time), COUNT)
+	# Up to the start of the count it may still be another gate, after that the lamps keep their word.
+	if time <= FAR_OFF:
+		lane = nearest(aim)
+		from_x = lane * PITCH
+	time = clampf(COUNT + 1.0 - eta, maxf(FAR_OFF, time), COUNT)
 
 
 # Nobody is looking: the lamps an approaching ball had started go out again.
@@ -149,7 +163,19 @@ static func nearest(across: float) -> int:
 	return clampi(roundi(across / PITCH), -1, 1)
 
 
+# Whether the next water goes to the gate before the ball instead of the one whose turn it is.
+func _calls(across: float) -> bool:
+	return phase == 1 or stuck() or (phase == 2 and absf(across) > AWAY_M)
+
+
+func _next(across: float) -> int:
+	if _calls(across):
+		return nearest(across)
+	return (-lane if lane != 0 else 1) if phase == 2 else 0
+
+
 func advance(dt: float, across: float) -> void:
+	var before := time
 	idle += dt
 	dry += dt
 	_pause = maxf(0.0, _pause - dt)
@@ -158,13 +184,15 @@ func advance(dt: float, across: float) -> void:
 		time = COUNT
 	if _pending > 0.0:
 		_begin(lane, 0.0)
+	# The last look at the ball before the first lamp. After it the lamps keep their word.
+	if before <= 0.0 and time >= 0.0 and not jammed and not _followed and _calls(across):
+		if absf(across - PITCH * lane) > 0.6 * PITCH and nearest(across) != lane:
+			_begin(nearest(across), 1.0)
+		_followed = true
+	if time >= COUNT:
+		_gift = false
 	if stuck() and not jammed:
 		duration = maxf(HELP_OPEN, duration)
-		# The last look at the ball before the first lamp. After it the lamps keep their word.
-		if time >= 0.0 and time < dt and not _followed:
-			if absf(across - PITCH * lane) > 0.6 * PITCH and nearest(across) != lane:
-				_begin(nearest(across), 1.0)
-			_followed = true
 	# Lamps that count keep their word: before the ball the help is a longer opening, elsewhere it waits for the dark.
 	elif idle >= HELP - 0.000001 and not helped and (time < 0.0 or time < COUNT and lane == (0 if jammed else nearest(across))):
 		if time < 0.0:
@@ -173,7 +201,7 @@ func advance(dt: float, across: float) -> void:
 		duration = maxf(HELP_OPEN, duration)
 		idle = 0.0
 	if time >= COUNT + duration - 0.000001:
-		_begin(nearest(across) if stuck() else (-lane if lane != 0 else 1) if phase == 2 else 0, RESET)
+		_begin(_next(across), RESET)
 
 
 func lose_chunk() -> void:
@@ -213,10 +241,12 @@ static func skims(speed: float) -> bool:
 	return speed >= SKIM
 
 
-# `held` is the level way the player asks for, zero with no key held.
+# `held` is the level way the player asks for, zero with no key held. One that lies still says by it where it wants to go.
 static func takes(velocity: Vector3, held: Vector3) -> bool:
 	var speed := Vector2(velocity.x, velocity.z).length()
-	return skims(speed) and velocity.z >= speed * COMES and (held.is_zero_approx() or held.z >= held.length() * STEERS_IN)
+	if speed < LIES:
+		return not held.is_zero_approx() and held.z >= held.length() * COMES
+	return velocity.z >= speed * COMES and (held.is_zero_approx() or held.z >= held.length() * STEERS_IN)
 
 
 static func lift(distance: float, height: float, velocity: Vector3, gravity: float, top := RISE) -> Vector3:
