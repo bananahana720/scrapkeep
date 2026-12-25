@@ -6,7 +6,8 @@ extends "res://tests/machine_falls_on_ball_test.gd"
 # alone, and a faster one loses no more than in a ram of the same machine standing at that speed. The slopes are steep:
 # a ball let go at rest may be at ram speed when it gets there, so the speed is read at the meeting.
 
-# --scene=race or canal, --speed=, --hz= pick a part. PLANT --plant-solid -> red: no body gives way.
+# --scene=race or canal, --speed=, --hz= pick a part. With --plant-solid no body gives way.
+# PLANT --plant-solid
 
 const CampWork := preload("res://src/combat/camp_work.gd")
 const Acts := preload("res://src/combat/camp_acts.gd")
