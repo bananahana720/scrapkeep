@@ -181,7 +181,8 @@ func _comes_in_next_park(name: String) -> void:
 	_t.check("%s: the pick is not lost" % name, at >= 0.0, "%.2f s in the next park" % at)
 
 # The banner, and the gate the reward card goes through, on a quiet screen: at once without a win, after the
-# hold with one. After a real Warden the ride to the gates delays both anyway, so the hold is started here alone.
+# hold with one. After a real Warden the ride to the gates delays both anyway, so the win is told here
+# on a park with no Warden.
 func _banner_and_award() -> void:
 	for win: bool in [false, true]:
 		var banner := await _shown_after(win, func() -> void: _game.events.synergy_discovered.emit("shrapnel_bloom", "build", true),
@@ -221,7 +222,7 @@ func _shown_after(win: bool, ask: Callable, shown: Callable) -> float:
 	await _fresh()
 	_t.check("planted control: the screen is quiet", await _quiet_screen(), "holder '%s'" % _game.ctx.screen_busy.showing())
 	if win:
-		_game.ctx.screen_busy._hold_for_win()
+		_game.events.beacon_unsealed.emit(_game.run.stage)
 	ask.call()
 	var tick := 1.0 / Engine.physics_ticks_per_second
 	for i in roundi(COMES_WITHIN_S / tick):
