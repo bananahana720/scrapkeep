@@ -178,13 +178,15 @@ func _wakes(w) -> void:
 		quiet = quiet and not game.flow.engaged() and d.count.time == 0.0 and not d.sheet_live() and d.vent.remaining <= 0.0
 	t.check("a minute in the yard without a look at it leaves it asleep, dark and dry", quiet, str([game.flow.engaged(), d.count.time]))
 	t.check("and it takes no health", game.run.hp >= health)
+	# From the run-up: behind the foot of the water a shot does not start it (dam_front_start_test.gd).
+	_place(1.05, Vector3.FORWARD)
+	await physics_frame
 	game.ctx.spawner.strike(w, "bolt", 5.0)
 	await physics_frame
 	t.check("a shot from behind the camera starts the fight", game.flow.engaged())
 	w = await _again()
 	_place(1.05, Vector3.FORWARD)
-	# The drum pays out to the height of a ball that comes under it.
-	p.reset_to(w.mount_driver.crest(w) + Vector3.FORWARD * 4.0, Vector3.BACK * 12.0)
+	p.reset_to(_hung(w) + Vector3.FORWARD * 4.0, Vector3.BACK * 12.0)
 	for i in hz / 10:
 		await physics_frame
 	t.check("a ball that touches it unseen starts the fight", game.flow.engaged())
@@ -456,7 +458,7 @@ func _shrugs(w) -> void:
 		still = maxf(still, view.wreck_at().z - w.family_point_at().z)
 	t.check("a shot does not swing it", still < 0.1, "%.1f m" % still)
 	d.count.time = -2.0
-	game.player.reset_to(d.crest(w) + Vector3.FORWARD * 4.0, Vector3.BACK * 6.0)
+	game.player.reset_to(_hung(w) + Vector3.FORWARD * 4.0, Vector3.BACK * 6.0)
 	var touched := 0.0
 	for i in hz / 2:
 		await physics_frame
@@ -636,6 +638,12 @@ func _look_at_drum(view) -> void:
 	game.camera.snap(Vector3.BACK, clampf(now + 0.2 * (asin(want.y) - now), -1.0, 1.0))
 
 
+# Where the shut drum hangs over a ball that comes under it.
+func _hung(w) -> Vector3:
+	var at: Vector3 = w.mount_driver.crest(w)
+	return Vector3(at.x, w.mount_driver.HANGS, at.z)
+
+
 func _winch(w):
 	if w.has_node("GateWinch"):
 		return w.get_node("GateWinch")
@@ -650,6 +658,8 @@ func _winch(w):
 func _floor_lamps(w) -> void:
 	var lamps: Array = _winch(w).find_children("Chevron", "MeshInstance3D", true, false)
 	var p = game.player
+	# One gate at a time, as after the first ride.
+	w.mount_driver.count = Count.new()
 	for z in [518.0, 528.0, 536.0]:
 		p.reset_to(game.ctx.terrain.drop_point(w.home.x, z, 1.05))
 		game.camera.snap(Vector3.BACK)

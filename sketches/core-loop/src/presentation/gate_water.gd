@@ -300,7 +300,7 @@ static func _grid(columns: int, rows: int, spot: Callable) -> ArrayMesh:
 	return st.commit()
 
 
-# How far the gate is down, 0 to 1: a crack for the front to come through, then all of it when the count ends.
+# How far the gate is up, 0 to 1: a crack for the front to come through, then all of it when the count ends.
 static func gate_open(time: float) -> float:
 	return 0.16 * smoothstep(Count.COUNT - RUNS_S - 0.15, Count.COUNT - RUNS_S + 0.1, time) + 0.84 * smoothstep(Count.COUNT, Count.COUNT + 0.38, time)
 

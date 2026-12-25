@@ -68,6 +68,9 @@ const POST_LAMPS_Y: Array[float] = [4.0, 9.0, 14.0, 19.0]
 # So much brighter than the headlamps they burn.
 const POST_BRIGHTER := 1.5
 const EYE_GLOW := 1.5
+# So far an open gate goes up. It stays between its posts, and the drum has room to stand under it.
+const GATE_UP := 14.0
+const LEAF_TOP := Vector3(5.0, 21.5, -0.4)
 # A lamp lies open towards -Z. Its shape from the axis outward and along it, for a glass one metre wide to each side:
 # the housing from its back to the rim, the tube from the front of the rim in to the glass, and the glass itself, a shallow dome.
 const HOUSING: Array[Vector2] = [Vector2(0.0, 0.75), Vector2(0.55, 0.7), Vector2(0.86, 0.4), Vector2(1.12, -0.35), Vector2(1.12, -1.0),
@@ -181,6 +184,8 @@ var _snap := 0.0
 var _drums: Array[Node3D] = []
 var _cables: Array[MeshInstance3D] = []
 var _slats: Array[Node3D] = []
+# From the spools to the leaves, two for each: what lets the drum down pulls the gate up.
+var _gate_wires: Array[MeshInstance3D] = []
 var _split := 0.0
 var _shrugged := SHRUG
 # The gate the drum flies against and the one that shook last, by lane.
@@ -347,11 +352,13 @@ func build(w) -> void:
 		_post_lamps.append(_light_posts(x))
 		var leak := GateWater.leaks(-0.95)
 		leak.name = "Leaks"
-		leaf.add_child(leak)
+		_frame.add_child(leak)
+		leak.position = leaf.position
 		_leaks.append(leak)
 		var spray := GateWater.spray(-1.2)
 		spray.name = "Spray"
-		leaf.add_child(spray)
+		_frame.add_child(spray)
+		spray.position = leaf.position
 		_sprays.append(spray)
 		for side in [-1, 1]:
 			_mount(_frame, Jamb, Vector3(x + side * POST_X, 0, Dam.GATE_BEHIND))
@@ -365,6 +372,8 @@ func build(w) -> void:
 			piece.material_override = _iron
 		_drums.append(spool)
 		_cables.append(_part(self, wire, Vector3.ZERO, _iron))
+		for lane in 3:
+			_gate_wires.append(_part(self, wire, Vector3.ZERO, _iron))
 		var pin := Node3D.new()
 		_hoist.add_child(pin)
 		pin.position = Vector3(side * 5.0, 22, 0)
@@ -486,7 +495,7 @@ func pose(w, driver) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera != null and w.fleet != null:
 		var ball: Vector3 = w.fleet.ctx.player.shown_position()
-		_core.global_position = framed_eye(camera, ball, _core.global_position)
+		_core.global_position = framed_eye(camera, ball, _core.global_position).lerp(_core.global_position, driver.lowered())
 		_core.global_position = _lesson.meets(_core.global_position, driver.crest(w), ball)
 	_shrugged = minf(SHRUG, _shrugged + get_physics_process_delta_time())
 	# A rider meets the drum where it really is. One it swings from as they pass has missed it.
@@ -552,22 +561,25 @@ func pose(w, driver) -> void:
 		var lit := active and (counting or open)
 		_post_lamps[i].surface_set_material(1, _post_glass if lit else _post_dark)
 		_post_lamps[i].surface_set_material(2, _post_tube if lit else _post_dark_tube)
-		_leaks[i].visible = lit
+		_leaks[i].visible = active and counting
 		_leaks[i].material_override.set_shader_parameter("flow", GateWater.press(c) if counting else 1.0)
 		var high := GateWater.spray_high(c) if active else 0.0
 		_sprays[i].visible = high > 0.0
 		_sprays[i].scale.y = maxf(high, 0.01)
 		for k in 3:
 			_ticks[3 * i + k].visible = active and k < beat
-		_gates[i].position.y = -22.0 * GateWater.gate_open(c.time) if active and (open or counting) else 0.0
+		_gates[i].position.y = GATE_UP * GateWater.gate_open(c.time) if active and (open or counting) else 0.0
 		_bulbs[i].material_override = (_lamp if counting else _warm) if i < c.lamps() else _iron
 	for i in 2:
 		var cable := _cables[i]
 		var spool := _drums[i].global_position
 		# Anchor on the rear rim so the near cable clears oblique approaches.
 		var swivel := _core.global_position + Vector3((i * 2 - 1) * 2.7, 3.1, 2.7)
-		var wire := swivel - spool
-		cable.global_transform = Transform3D(Basis.looking_at(wire).scaled_local(Vector3(1, 1, wire.length())), spool + wire * 0.5)
+		_stretch(cable, spool, swivel)
+		for lane in 3:
+			var pull := _gate_wires[3 * i + lane]
+			pull.visible = _frame.visible and (c.jammed or lane == c.lane + 1) and (counting or open)
+			_stretch(pull, spool, _gates[lane].to_global(LEAF_TOP * Vector3(i * 2 - 1, 1, 1)))
 		_claws[i].visible = c.phase < 3
 		_claws[i].rotation.z = (i * 2 - 1) * (0.27 + 1.0 * smoothstep(2.5, 3.1, c.time))
 		_chutes[i].visible = GateWater.pour(_chutes[i].material_override, c, _ground.pour) and i == _poured
@@ -624,6 +636,11 @@ func pose(w, driver) -> void:
 				var trail := ball - velocity.normalized() * 2.1 + Vector3.DOWN * 0.7
 				for side in [-1, 1]:
 					_splash(trail + velocity.normalized().cross(Vector3.UP) * side * 1.4, side)
+
+
+static func _stretch(cable: MeshInstance3D, from: Vector3, to: Vector3) -> void:
+	var wire := to - from
+	cable.global_transform = Transform3D(Basis.looking_at(wire).scaled_local(Vector3(1, 1, wire.length())), from + wire * 0.5)
 
 
 func _play(sound_id: String, at: Vector3, pitch := 1.0, db := 3.0) -> void:
@@ -751,7 +768,7 @@ func release(root: Node3D, player, events) -> void:
 	events.run_ended.connect(queue_free.unbind(1))
 	events.flow_changed.connect(_on_flow_changed)
 	reparent(root, true)
-	for gone: Node3D in _cables + [_rack, _drift, _lesson]:
+	for gone: Node3D in _cables + _gate_wires + [_rack, _drift, _lesson]:
 		gone.visible = false
 	create_tween().tween_method(_run_off, 0.0, GateWater.YARD_DRIES_S, GateWater.YARD_DRIES_S)
 	# Whoever rolls up to the wreck looks through it.

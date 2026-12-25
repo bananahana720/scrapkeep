@@ -48,6 +48,14 @@ const LEAP_AIM := 0.5
 # this far off.
 const BRUSH := 2.5
 const BRUSH_SPEED := 10.0
+# The open face looks at the yard: a ball meets it when it touches the drum at least this share of the way round to it.
+const FACE := 0.25
+# One winch holds the gate and the drum: the gate goes up and the drum comes down into its stream, to where a ball that
+# rolls meets its open eye. It is down this soon after the water starts, and up again this long after the gate has shut.
+const DROPS_S := 0.45
+const HOISTS_S := 1.1
+# Shut it hangs out of the way of whoever rolls, and only a leap or a hook gets near it.
+const HANGS := 10.0
 const PASS_ENDS := 6.0
 const BODY_BLOWS := ["ram", "stomp", "slam"]
 # It would throw the ball out of the yard, onto the ledge above.
@@ -102,6 +110,8 @@ var _running := false
 var _struck := false
 var _entry_speed := 0.0
 var _recoil := 0.0
+# How far the drum has come down, 0 to 1.
+var _down := 0.0
 var _reach := 0.0
 var _shrugged := SHRUG
 var _touching := false
@@ -206,7 +216,7 @@ func sheet_live() -> bool:
 func crest(w) -> Vector3:
 	# The runaway drum drags low upstream of the reward arches.
 	var last := count.phase == 3
-	return Vector3(w.home.x + count.lane * Count.PITCH, Count.RUNOUT_RISE if last else Count.RISE, w.home.z - (42.0 if last else 12.0))
+	return Vector3(w.home.x + count.lane * Count.PITCH, Count.RISE, w.home.z - (42.0 if last else 12.0))
 
 
 func foot(w) -> Vector3:
@@ -215,15 +225,19 @@ func foot(w) -> Vector3:
 	return at
 
 
+# It falls like a weight and is wound up slowly.
+func lowered() -> float:
+	return _down * _down if sheet_live() else smoothstep(0.0, 1.0, _down)
+
+
 func mount_offset(w, _time: float) -> Vector3:
 	var point := crest(w)
 	point.x = w.home.x + count.travel() + _reach
 	point.z += _recoil * 2.0
-	# Hold the drum above the approach. Pay out the last few metres
-	# only when the rider comes under it, including on the low exit.
+	# Shut it hangs high over the yard, a little lower over a ball that comes under it.
 	var gap: float = point.z - w.fleet.ctx.player.shown_position().z
 	var high := 15.5 + 4.0 * smoothstep(12.0, 45.0, gap)
-	point.y = lerpf(point.y, high, smoothstep(4.0, 12.0, gap)) + _recoil * 11.0
+	point.y = lerpf(lerpf(HANGS, high, smoothstep(4.0, 12.0, gap)), point.y, lowered()) + _recoil * 11.0
 	return point - w.home - (w.family_point_at() - w.global_position)
 
 
@@ -310,6 +324,7 @@ func step(w, delta: float) -> void:
 	var ball: Vector3 = player.shown_position()
 	var v: Vector3 = player.body().linear_velocity
 	var asleep: bool = not ctx.flow.engaged()
+	_down = move_toward(_down, 1.0 if sheet_live() else 0.0, delta / (DROPS_S if sheet_live() else HOISTS_S))
 	_watch_side(w, ball, asleep)
 	_coming = riding or heads_in(ball - foot(w), v)
 	ctx.root.world.shut_launcher(YARD_VENT, w.hp > 0.0)
@@ -351,7 +366,9 @@ func step(w, delta: float) -> void:
 	# rail. Move the machine to meet the rider, keeping contact physical.
 	var side := 33.0 if count.jammed else (22.0 if count.phase == 1 else Count.SPAN)
 	var target := clampf(ball.x - w.home.x, -33.0, 33.0)
-	var across := clampf(target - count.lane * Count.PITCH, -side, side) if riding else 0.0
+	# Before a ball that comes up the yard as well, while the water of all gates runs: wherever it rolls in, there it stands.
+	var meets: bool = riding or (count.jammed and sheet_live() and not _beyond and v.z > 0.0 and ball.z > foot(w).z - Count.RUN)
+	var across := clampf(target - count.lane * Count.PITCH, -side, side) if meets else 0.0
 	_reach = move_toward(_reach, across, (38.0 if count.jammed else 24.0) * delta)
 	_pressure(w, delta, ball, v)
 	var cycle := count.turns
@@ -375,7 +392,7 @@ func step(w, delta: float) -> void:
 	var wide := 42.0 if count.jammed else (12.0 if count.phase == 1 else Count.SPAN)
 	var speed := Vector2(v.x, v.z).length()
 	var offset := rel.x - _reach if count.phase == 1 and riding and not count.jammed else rel.x
-	if not riding and _open_to(v) and _touches(w, ball):
+	if not riding and _open_to(w, ball, v) and _touches(w, ball):
 		_blow(w, speed * player.heft())
 		return
 	if sheet_live() and not riding and absf(offset) <= wide:
@@ -425,10 +442,10 @@ func _touches(w, ball: Vector3) -> bool:
 	return ball.distance_to(w.family_point_at()) <= CORE_RADIUS + Tuning.RADIUS
 
 
-# While its face stands open it takes any ball that comes with speed, on the wave, off a hook or out of a jump. Shut,
-# or only leaned on, it shrugs.
-func _open_to(v: Vector3) -> bool:
-	return sheet_live() and v.length() >= BRUSH_SPEED
+# While its face stands open it takes any ball that meets it there with speed, on the wave, off a hook or out of a jump.
+# Shut, only leaned on, or struck from above, from the side or from the gates, it shrugs.
+func _open_to(w, ball: Vector3, v: Vector3) -> bool:
+	return sheet_live() and v.z > 0.0 and v.length() >= BRUSH_SPEED and ball.direction_to(w.family_point_at()).z >= FACE
 
 
 # The one blow that counts.
@@ -473,7 +490,7 @@ func _pay_timber(ctx, at: Vector3) -> void:
 func _answer(w, delta: float, ball: Vector3) -> void:
 	_shrugged += delta
 	var posture: GatePosture = w.posture_model()
-	var touching: bool = not riding and not _open_to(w.fleet.ctx.player.body().linear_velocity) and _touches(w, ball)
+	var touching: bool = not riding and not _open_to(w, ball, w.fleet.ctx.player.body().linear_velocity) and _touches(w, ball)
 	var asked := posture.bounced or (touching and not _touching)
 	posture.bounced = false
 	_touching = touching

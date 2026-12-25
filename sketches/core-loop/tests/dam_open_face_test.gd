@@ -12,7 +12,7 @@ const T := preload("res://tests/support/t.gd")
 # Where a player let go of the rock beside the west lane (across and along from the Warden's home, and the height), and how
 # fast they flew.
 const LET_GO := Vector3(-39.2, 6.4, -19.9)
-const FLEW := Vector3(20.7, 13.5, 10.8)
+const FLEW := 26.9
 
 var t := T.new("dam_open_face_test")
 var game
@@ -71,10 +71,13 @@ func _shut_for_the_plant() -> void:
 
 
 # Lets go and flies free. True once a part is off.
-func _fly(hz: int, speed: Vector3) -> bool:
+func _fly(hz: int, speed: float) -> bool:
 	var parts: int = w.chunks_left()
 	var near := INF
-	game.player.reset_to(_rock(), speed)
+	# At where the drum stands or hangs, a little high for the fall on the way.
+	var to: Vector3 = w.family_point_at() - _rock()
+	var fall: float = game.player.tuning.f("gravity") * to.length() / speed * 0.5
+	game.player.reset_to(_rock(), (to.normalized() * speed + Vector3.UP * fall).limit_length(speed))
 	for i in hz * 3 / 2:
 		await physics_frame
 		near = minf(near, game.player.shown_position().distance_to(w.family_point_at()))

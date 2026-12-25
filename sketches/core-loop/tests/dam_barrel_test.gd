@@ -78,7 +78,7 @@ func _shows(hz: int, seconds: int) -> void:
 	var blows := []
 	barrel.struck.connect(func(at: Vector3): blows.append([count.dry, count.live(), at.distance_to(w.mount_driver.crest(w))]))
 	var gates := []
-	var plain = count.get_script().new()
+	var plain = count.get_script().new(true)
 	var same := true
 	var health: float = game.run.hp
 	await _begin()
@@ -88,7 +88,7 @@ func _shows(hz: int, seconds: int) -> void:
 		var before: float = count.dry
 		await physics_frame
 		if i == 0:
-			for key in ["time", "dry", "idle", "duration", "lane", "from_x", "turns"]:
+			for key in ["time", "dry", "idle", "duration", "lane", "from_x", "turns", "jammed", "given"]:
 				plain.set(key, count.get(key))
 		elif count.dry > before:
 			plain.advance(count.dry - before, game.player.shown_position().x - w.home.x)
