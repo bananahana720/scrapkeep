@@ -79,7 +79,7 @@ const ROLLING_MS := 0.5
 # has no place in view and will not come to one: then the gates stand up out of view, at the place the player turns to
 # least. These are tried in turns of REST_TURN_STEP all the way round.
 const REST_S := 3.0
-const REST_MS := 1.0
+const REST_MS := 3.0
 const REST_TURN_DEG := 10.0
 const REST_TURN_STEP := 10.0
 const PATH_SAMPLES := 6

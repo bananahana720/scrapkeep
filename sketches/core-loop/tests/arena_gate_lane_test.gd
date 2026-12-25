@@ -59,7 +59,7 @@ const RATES := [60, 90, 120]
 # A player who looks about turns this far from side to side, a ball that creeps rolls this fast to and fro.
 const SWAY_DEG := 14.0
 const SWAY_S := 1.0
-const CREEP_MS := 2.0
+const CREEP_MS := 4.0
 const RIDE_S := 12.0
 const RIDE_MS := 15.0
 
@@ -316,14 +316,14 @@ func _rest_starts(boss, hz: int) -> Array:
 
 
 # What stops a ball that rolls over the ground from `from` to `to`, looked at in short pieces; what it touches where it
-# starts does not count.
+# starts, and an edge that it would only brush, do not count.
 func _way_free(boss, from: Vector3, to: Vector3) -> String:
 	var body = _game.player.body()
 	var space: PhysicsDirectSpaceState3D = body.get_world_3d().direct_space_state
 	var ground = boss.arena.ground_query()
 	var pieces := ceili(from.distance_to(to) / 1.5)
 	for i in range(1, pieces):
-		var why := _free(space, ground, from.lerp(to, float(i) / pieces), from.lerp(to, float(i + 1) / pieces), body)
+		var why := _free(space, ground, from.lerp(to, float(i) / pieces), from.lerp(to, float(i + 1) / pieces), body, RewardGates.PROBE_RADIUS)
 		if why != "":
 			return "%.0f m on: %s" % [from.distance_to(to) * i / pieces, why]
 	return ""
@@ -408,7 +408,8 @@ func _rest_win(starts: Array) -> void:
 	var side: float = cam.to_local((spots[0] + spots[1]) * 0.5).x
 	_t.check("the gates stand out of the picture and one edge arrow points to their side", arrows.size() == 1
 		and spots.all(func(at): return not _in_picture(cam, at, size)) and (absf(side) < 3.0 or arrows[0]["dir"].x * side > 0.0),
-		"%d arrows %s, gates %.1f m to the right" % [arrows.size(), arrows.map(func(mark): return mark["dir"].snapped(Vector2.ONE * 0.01)), side])
+		"%d arrows %s, gates %.1f m to the right; %d goals, fighting %s, choice open %s" % [arrows.size(), arrows.map(func(mark): return mark["dir"].snapped(Vector2.ONE * 0.01)), side,
+			_game.hud.edge_markers.targets().size(), _game.hud.edge_markers.fighting(), _game.flow.choice_open()])
 	_game.camera.snap(((spots[0] + spots[1]) * 0.5 - now) * Vector3(1.0, 0.0, 1.0))
 	await _frames(90)
 	_t.check("the gates stay where they are when the player turns, and stand in the picture then", gates.offers.map(func(offer): return offer["at"]) == spots
@@ -498,11 +499,11 @@ func _sweep(boss) -> void:
 
 # Empty when a ball-sized sphere resting on the bowl's ground rolls free from `from` to `to`; else what it starts
 # inside, or how far it got and what stopped it.
-func _free(space: PhysicsDirectSpaceState3D, ground, from: Vector3, to: Vector3, body) -> String:
+func _free(space: PhysicsDirectSpaceState3D, ground, from: Vector3, to: Vector3, body, radius := Tuning.RADIUS) -> String:
 	var a := _resting(ground, from)
 	var b := _resting(ground, to)
 	var sphere := SphereShape3D.new()
-	sphere.radius = Tuning.RADIUS
+	sphere.radius = radius
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = sphere
 	query.collision_mask = body.collision_mask
