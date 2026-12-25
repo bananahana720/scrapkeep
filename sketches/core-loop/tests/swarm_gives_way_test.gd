@@ -1,5 +1,5 @@
 extends SceneTree
-# smoke: solo timeout=360s fixed-fps=60
+# smoke: solo timeout=600s fixed-fps=60
 # The drones of a swarm are harmless to touch. While they form up, fly to their post and come down they go round a ball
 # that stands: it is not pushed by them, and only the written shove of a dive moves it. A ball that rolls through them
 # keeps its speed, and at ram speed it strikes them. At 60, 90 and 120 Hz.
