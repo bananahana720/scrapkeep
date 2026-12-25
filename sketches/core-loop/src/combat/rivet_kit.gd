@@ -8,6 +8,7 @@ const Ultimate := preload("res://src/combat/ultimate.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
+const MovementTuning := preload("res://src/movement/tuning.gd")
 const RideRail := preload("res://src/world/ride_rail.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -464,8 +465,8 @@ func _step_rail_grind(delta: float) -> void:
 	var vel: Vector3 = player.planar_velocity()
 	var heading := vel.normalized() if vel.length() > 0.5 else _flat(combat.flat_aim()).normalized()
 	var hit := RideRail.find_nearest_rail(map_rails(), ball, heading, Weapons.RIVET_RAIL_SNAP_RADIUS)
-	# At the end of a rail the nearest end left to ride to lies behind the ball.
-	if not hit.is_empty() and hit["dir"].dot(heading) > 0.0:
+	# Never from a distance: the ball rolls onto the rail itself, and nothing turns it toward one.
+	if RideRail.on_touch(hit, ball, vel, MovementTuning.RADIUS):
 		_start_rail_ride(hit, "sprint")
 
 
