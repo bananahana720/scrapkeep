@@ -138,7 +138,7 @@ func show_stage(table, stage: int, tint: Color, subline: String) -> void:
 
 
 func show_card(icon: String, text: String, tint: Color, subline := "", world_name := "") -> void:
-	# The card before may have run out while it waited; its time is not to be started again.
+	# The card before is over; its time is not to go on.
 	if _tween != null:
 		_tween.kill()
 	wait(false)
@@ -154,7 +154,10 @@ func show_card(icon: String, text: String, tint: Color, subline := "", world_nam
 	_tween.tween_property(self, "modulate:a", 1.0, FADE_IN * (1.0 - modulate.a))
 	_tween.tween_interval(HOLD)
 	_tween.tween_property(self, "modulate:a", 0.0, FADE_OUT)
-	_tween.tween_callback(func(): visible = false)
+	# A tween that has ended counts as valid for one more frame, and play() refuses it.
+	_tween.tween_callback(func():
+		visible = false
+		_tween = null)
 	queue_redraw()
 
 
