@@ -3,6 +3,7 @@ extends SceneTree
 
 # However a rogue is held back, wedged or set down again, the ball never meets it faster than a solid may be.
 #   - a haul skip that is held back on its charge goes on at the pace of the charge
+#   - a wall or a floor that comes up inside it pushes it out no faster than the charge
 #   - one that fell through the world is set down again, and is solid for the ball only once it stands
 
 const Game := preload("res://src/game.gd")
@@ -16,6 +17,7 @@ const KINDS := ["rogue_skip", "rogue_tender", "rogue_crane"]
 const OPEN_GROUND := Vector2(0.0, 456.0)
 const AWAY_M := 30.0
 const HELD := 0.35
+const WEDGED_M := 1.2
 const FELL_M := 34.0
 
 var t := T.new("rogue_pace_test")
@@ -54,6 +56,11 @@ func _run() -> void:
 		t.check("%d Hz: held back, it never makes up for it at one stroke" % hz, held.peak <= SolidWatch.LIMIT_MPS and held.far > 5.0,
 			"%.0f m/s at the most, %.1f m" % [held.peak, held.far])
 		for kind in KINDS:
+			for how in ["wall", "floor"]:
+				var pushed := await _wedged(kind, how)
+				# The crane leaps out, and the ball passes through a body in the air.
+				t.check("%d Hz, %s: a %s inside it pushes it out slowly" % [hz, kind, how], pushed.peak <= SolidWatch.LIMIT_MPS and pushed.far > 0.3,
+					"%.0f m/s at the most, %.1f m" % [pushed.peak, pushed.far])
 			var fell := await _falls(kind)
 			t.check("%d Hz, %s: set down again, it is no solid for the ball while it is moved" % [hz, kind], fell.back and fell.bare == 0,
 				"%.0f m/s, %d ticks" % [fell.peak, fell.bare])
@@ -108,6 +115,27 @@ func _charge(held: bool) -> Dictionary:
 			wall = null
 		out.peak = maxf(out.peak, _speed(rogue))
 		out.far = maxf(out.far, rogue.global_position.distance_to(stood))
+	rogue.free()
+	return out
+
+
+# Something solid that is suddenly there, well inside it.
+func _wedged(kind: String, how: String) -> Dictionary:
+	var rogue := await _rogue(kind)
+	var out := {"peak": 0.0, "far": 0.0}
+	var stood := rogue.global_position
+	var solid := _wall(stood + Vector3.RIGHT * (rogue.radius + 0.5 - WEDGED_M)) if how == "wall" else _wall(stood)
+	if how == "wall":
+		solid.rotation.y = PI * 0.5
+	else:
+		solid.rotation.x = PI * 0.5
+		solid.global_position.y = stood.y - rogue.half_height - 0.1 - 0.5 + WEDGED_M
+	for i in Engine.physics_ticks_per_second:
+		await physics_frame
+		if not game.player.exceptions.holding(rogue):
+			out.peak = maxf(out.peak, _speed(rogue))
+		out.far = maxf(out.far, rogue.global_position.distance_to(stood))
+	solid.free()
 	rogue.free()
 	return out
 
