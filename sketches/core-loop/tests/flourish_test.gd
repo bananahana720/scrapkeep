@@ -61,7 +61,7 @@ func _frames(count: int) -> void:
 func _run() -> void:
 	_rows()
 	_named_once()
-	_pump_card()
+	_fight_cards()
 	_seeds()
 	_last_lines()
 	_budget()
@@ -159,17 +159,20 @@ func _rows() -> void:
 	_t.eq("06 world 1's rows are all present", WORLD_ONE.filter(func(id): return Rows.has(id)), WORLD_ONE)
 
 
-# The card before the pump tells what opens it in the first minute, and it is read in the 1.4 s it stands there.
-func _pump_card() -> void:
-	var said := []
-	for short in [false, true]:
-		for piece in Rows.pieces("flume_warden_reveal", short):
-			said.append(piece.get("card", []))
-	_t.check("07 the pump's card says the same at every meeting", said.size() == 2 and said[0] == said[1], str(said))
-	var lines := Rows.lines("flume_warden_reveal")
-	_t.eq("08 in seven words at most", lines.filter(func(line): return Rows.words(line) > 7), [])
-	_t.eq("09 and nothing of the flood, which comes only in the last round",
-		lines.filter(func(line): return String(line).to_lower().contains("flood") or String(line).to_lower().contains("water")), [])
+# The card before a big fight tells what to do in its first minute, and it is read in the 1.3 s it stands there.
+func _fight_cards() -> void:
+	var fights: Array = Rows.ROWS.keys().filter(func(id): return String(Rows.row(id).get("on", "")) in ["warden_reveal", "arrival"])
+	_t.eq("07 the big fights that have a card", fights.size(), 8)
+	for id in fights:
+		var said := []
+		for short in [false, true]:
+			for piece in Rows.pieces(id, short).filter(func(p): return p.has("card")):
+				said.append(piece.card)
+		_t.check("08 %s says the same at every meeting: a name and one line" % id,
+			said.size() == 2 and said[0] == said[1] and said[0].size() == 2 and said[0][1] is String, str(said))
+		_t.check("09 %s in seven words at most" % id, said.all(func(card): return card[1] is String and Rows.words(card[1]) <= 7), str(said))
+	_t.eq("10 the pump's card is silent about the flood, which comes only in the last round",
+		Rows.lines("flume_warden_reveal").filter(func(line): return String(line).to_lower().contains("flood")), [])
 
 
 func _in_piece(piece: Dictionary, line: String) -> bool:
