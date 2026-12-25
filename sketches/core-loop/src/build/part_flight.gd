@@ -26,7 +26,7 @@ const LANDS_AT_M_S := 13.6
 const STEPS := 32
 # A ball that runs into something turns otherwise from then on, and the place on it is suddenly elsewhere: the part goes
 # there no faster than this, and has this much longer for it. It lands from no farther off than LANDS_FROM_M, if it can.
-const FASTEST_M_S := 27.0
+const FASTEST_M_S := 29.0
 const LATE_S := 0.1
 const LANDS_FROM_M := 0.28
 # A picture with one tick or two in place of one and a half is this much off.
@@ -211,8 +211,9 @@ func _show(seconds: float) -> void:
 	_close_latch(seconds - _landed_s, (eye - ball).normalized())
 
 
-# How fast the drawn ball turns, so that the part meets its place on it. The ball rolls in ticks, so one picture may show
-# one of them and the next two: only two pictures together tell, and the picture after them is like the first.
+# How fast the drawn ball turns, so that the part meets its place on it. Without frame smoothing the ball is drawn in
+# ticks, so one picture may show one of them and the next two: only two pictures together tell, and the picture after
+# them is like the first.
 func _follow_roll(passed: float) -> void:
 	var now: Basis = _ctx.player.roll_node().global_basis.orthonormalized()
 	if passed > 0.0:
@@ -220,7 +221,7 @@ func _follow_roll(passed: float) -> void:
 		var turned := turn.get_axis() * wrapf(turn.get_angle(), -PI, PI) if turn.get_angle() > 0.001 else Vector3.ZERO
 		if _passed_was > 0.0:
 			_spin = (turned + _turned_was) / (passed + _passed_was)
-			_uneven = ((_turned_was - turned) * 0.5).limit_length(_spin.length() * passed * UNEVEN)
+			_uneven = (_turned_was - _spin * _passed_was).limit_length(_spin.length() * passed * UNEVEN)
 		_turned_was = turned
 		_passed_was = passed
 	_ball_was = now
@@ -330,10 +331,16 @@ func _kept_up(at: Vector3, passed: float) -> Vector3:
 		minf(sqrt(most * most - closer * closer) / was.length(), was.angle_to(at))) * far
 
 
+# How long until it lands. It does so in a picture, not between two: in the one nearest to the end of its way. A fast
+# ball rolls on by more than half a metre from one picture to the next, so its place is reckoned for that very picture.
+func _left(seconds: float, passed: float) -> float:
+	return FLY_S if passed == 0.0 else maxf(0.0, roundf((FLY_S - seconds) / passed) * passed)
+
+
 func _move(seconds: float, passed: float, back: Vector3) -> void:
-	var t := minf(seconds / FLY_S, 1.0)
+	var left := _left(seconds, passed)
+	var t := minf(seconds / FLY_S, 1.0) if left > 0.0 else 1.0
 	var near := smoothstep(0.0, 1.0, t)
-	var left := FLY_S * (1.0 - t)
 	var eye := back.normalized()
 	_lands = _place_in(left, eye)
 	# A place that rolls on faster than the part can follow is not waited for.

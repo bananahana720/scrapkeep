@@ -1,3 +1,4 @@
+# smoke: timeout=600s fixed-fps=60
 extends SceneTree
 # The ball wears a part that flies to it (build/part_flight.gd) from the landing on, and it always comes to wear it:
 # - The piece shows only when the flight lands, standing still and rolling.
@@ -8,6 +9,7 @@ extends SceneTree
 #   turns more than 45 degrees from one picture to the next, the change to the worn piece included.
 #   Until its last picture no corner of it cuts into the ball. The same with a ball that is thrown back by something
 #   while the part is on its way, except that the part may then turn up to 60 degrees at a time.
+#   All rides with frame smoothing, as the game is delivered, and again without it, when the ball is drawn in ticks.
 # - Then one thin ring closes on it, never over the pilot. It stays away while the piece's place is on the pilot's side of
 #   the ball, and once gone it does not come back.
 # - Paused, dead, in the next park, in a fight or with a second part gained on the way: the ball wears every part it holds.
@@ -17,7 +19,8 @@ extends SceneTree
 # --plant-front one that flies straight at its place, in front of the ball, --plant-far one that is kept off the pilot
 # but knows of no free spot to land on, --plant-shield one
 # whose ring closes wherever the piece is, --plant-hurried one that is
-# at its next place at once, however far. --rides=25 tries the rides at one speed only, --no-rides all the rest.
+# at its next place at once, however far, --plant-late one that lands a picture later than it reckons. --rides=25 tries the rides at one speed only, --no-rides all the rest.
+# --hz=120 has the ball rolled in that many ticks a second.
 
 const Game := preload("res://src/game.gd")
 const Hunts := preload("res://src/build/hunts.gd")
@@ -54,6 +57,14 @@ class Hurried extends PartFlight:
 		return at
 
 
+class Late extends PartFlight:
+	func _left(seconds: float, _passed: float) -> float:
+		return FLY_S - seconds if seconds < FLY_S + 0.001 else 0.0
+
+	func _place_in(left: float, eye: Vector3) -> Transform3D:
+		return super(maxf(0.0, left), eye)
+
+
 class Shield extends PartFlight:
 	func _may_ring(_toward: float, _begins: bool) -> bool:
 		return true
@@ -77,6 +88,7 @@ var _front := false
 var _far := false
 var _hurried := false
 var _shield := false
+var _late := false
 var _rings := 0
 var _ringless := 0
 var _home := Vector3.ZERO
@@ -84,10 +96,13 @@ var _way := Vector3.FORWARD
 
 
 func _initialize() -> void:
+	if _t.refused:
+		return
 	_lost = "--plant-lost" in OS.get_cmdline_user_args()
 	_front = "--plant-front" in OS.get_cmdline_user_args()
 	_far = "--plant-far" in OS.get_cmdline_user_args()
 	_shield = "--plant-shield" in OS.get_cmdline_user_args()
+	_late = "--plant-late" in OS.get_cmdline_user_args()
 	_hurried = "--plant-hurried" in OS.get_cmdline_user_args()
 	_run.call_deferred()
 
@@ -106,16 +121,23 @@ func _run() -> void:
 	await _frames(10)
 	_home = _game.player.ball_position()
 	var only := -1.0
+	var ticks := Engine.physics_ticks_per_second
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--rides="):
 			only = float(arg.trim_prefix("--rides="))
-	for speed in [0.0, 13.0, 25.0, 50.0]:
-		if "--no-rides" not in OS.get_cmdline_user_args() and (only < 0.0 or speed == only):
-			await _lands(speed)
-			for side in [-1.0, 1.0]:
-				await _covers(speed, side)
-				if speed > 0.0:
-					await _covers(speed, side, true)
+		if arg.begins_with("--hz="):
+			Engine.physics_ticks_per_second = int(arg.trim_prefix("--hz="))
+	for smooth in [true, false]:
+		if _game.interpolating() != smooth:
+			_game.toggle_interpolation()
+		for speed in [0.0, 13.0, 25.0, 50.0]:
+			if "--no-rides" not in OS.get_cmdline_user_args() and (only < 0.0 or speed == only):
+				await _lands(speed)
+				for side in [-1.0, 1.0]:
+					await _covers(speed, side)
+					if speed > 0.0:
+						await _covers(speed, side, true)
+	Engine.physics_ticks_per_second = ticks
 	if only >= 0.0:
 		_game.free()
 		quit(_t.verdict())
@@ -190,8 +212,12 @@ func _lands(speed: float) -> void:
 	while not flight.landed:
 		early = early or _hidden() == 0 and _game.build.accretion.piece_count() > 0
 		await process_frame
-	_t.check("at %.0f m/s the ball wears it from the landing on" % speed, not early and _hidden() == 0, "early %s, %d hidden" % [early, _hidden()])
+	_t.check("at %.0f m/s%s the ball wears it from the landing on" % [speed, _drawn()], not early and _hidden() == 0, "early %s, %d hidden" % [early, _hidden()])
 	_src.hold = {}
+
+
+func _drawn() -> String:
+	return "" if _game.interpolating() else ", drawn in ticks"
 
 
 func _none() -> void:
@@ -276,7 +302,7 @@ func _covers(speed: float, side: float, thrown := false) -> void:
 			else:
 				late = maxf(late, seen[i].x)
 	_src.hold = {}
-	var ride := "%.0f m/s from the %s%s" % [speed, "left" if side < 0.0 else "right", ", thrown back" if thrown else ""]
+	var ride := "%.0f m/s from the %s%s%s" % [speed, "left" if side < 0.0 else "right", ", thrown back" if thrown else "", _drawn()]
 	_t.check("%s: a free road" % ride, thrown or slowest >= speed * 0.7, "%.1f m/s at the landing" % slowest)
 	_t.check("%s: the part leaves the ball and its pilot to be seen" % ride,
 		pilot < 0.5 and early <= 10.0, "ball %.1f %%, in the last two frames %.1f %%, pilot %.1f %%" % [early, late, pilot])
@@ -384,7 +410,7 @@ func _open(name_: String, what: Callable) -> void:
 
 func _fly(part_id: String, from := Vector3(-4.0, 0.5, 2.0)) -> PartFlight:
 	var site = _game.world.activities.sites.filter(func(one) -> bool: return is_instance_valid(one))[0]
-	var flight: PartFlight = Lost.new() if _lost else (Straight.new() if _front else (NoFreePlace.new() if _far else (Hurried.new() if _hurried else (Shield.new() if _shield else PartFlight.new()))))
+	var flight: PartFlight = Lost.new() if _lost else (Straight.new() if _front else (NoFreePlace.new() if _far else (Hurried.new() if _hurried else (Shield.new() if _shield else (Late.new() if _late else PartFlight.new())))))
 	flight.fly(site, part_id, _game.player.shown_position() + from, _game.ctx)
 	_game.events.part_on_its_way_s = PartFlight.FLY_S
 	_game.run.add_part(part_id, "activity_cache")
