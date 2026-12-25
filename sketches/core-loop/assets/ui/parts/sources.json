@@ -1,0 +1,62 @@
+{
+	"turn_c_kick": {
+		"image": "af34127d05c84b155bf24549a0d490b67d9e49a1726e51f9431976351fe07b71",
+		"kit": "99593b6fa107ca1172498a65541034da75bdd4d8607345f766b65a59b0041edf",
+		"part": "stub_gun"
+	},
+	"turn_c_load": {
+		"image": "111cbd17601b2fefbd94490a6a557873317fe63b090d0091fd11e57c945ec824",
+		"kit": "99593b6fa107ca1172498a65541034da75bdd4d8607345f766b65a59b0041edf",
+		"part": "shell_rack"
+	},
+	"turn_r_through": {
+		"image": "89b4acd64b6fbf79c7471a3a414ff398566758391812dcba94bb8cd3aea41c18",
+		"kit": "99593b6fa107ca1172498a65541034da75bdd4d8607345f766b65a59b0041edf",
+		"part": "ram_horn_l"
+	},
+	"turn_r_trigger": {
+		"image": "c276d19cb6c0d1c0923c24d9bfb8706dba5e9b9ad031c132ef328440c8b90489",
+		"kit": "99593b6fa107ca1172498a65541034da75bdd4d8607345f766b65a59b0041edf",
+		"part": "barrels"
+	},
+	"turn_s_drum": {
+		"image": "6bdd7c4abe66ef3507c269f3b3c5d14e47663625764d812ae46a040c89935837",
+		"kit": "99593b6fa107ca1172498a65541034da75bdd4d8607345f766b65a59b0041edf",
+		"part": "storm_drum"
+	},
+	"turn_s_fence": {
+		"image": "81c562ad59c2497bee596695f5ecd59295f6c73ca913902e84dcec34774f85d6",
+		"kit": "99593b6fa107ca1172498a65541034da75bdd4d8607345f766b65a59b0041edf",
+		"part": "fence_post"
+	},
+	"turn_s_home": {
+		"image": "555ffe9d1b8e5d505899ca6bfcfddc56d1728902977cff8db080a9255f1049b4",
+		"kit": "99593b6fa107ca1172498a65541034da75bdd4d8607345f766b65a59b0041edf",
+		"part": "crown_rod"
+	},
+	"turn_s_pass": {
+		"image": "48e6361ca8cd9a1a8ae9fece015dc513b9f07fb7db8e246076959abbe2dcd5c6",
+		"kit": "99593b6fa107ca1172498a65541034da75bdd4d8607345f766b65a59b0041edf",
+		"part": "coil"
+	},
+	"turn_s_ride": {
+		"image": "be750ce61f154288dec4ac8c0dde108d694df143a6381341fc3407d085cb883d",
+		"kit": "99593b6fa107ca1172498a65541034da75bdd4d8607345f766b65a59b0041edf",
+		"part": "trolley"
+	},
+	"turn_s_standing": {
+		"image": "0cf35aaaacce62956fb05863759da0247956fc6f409bca339cd6ee4bc02d0e4d",
+		"kit": "99593b6fa107ca1172498a65541034da75bdd4d8607345f766b65a59b0041edf",
+		"part": "pole_rack"
+	},
+	"turn_s_storm": {
+		"image": "2374daf003ae5fac9ec59ad9e3bdab8308b10f9f98883d6284afa92236891621",
+		"kit": "99593b6fa107ca1172498a65541034da75bdd4d8607345f766b65a59b0041edf",
+		"part": "storm_fins_r"
+	},
+	"turn_s_yard": {
+		"image": "cae28b2eb7d31c8e56f9d50f38f9b8cedda8eb75bcf3f9b86901e50342d8616f",
+		"kit": "99593b6fa107ca1172498a65541034da75bdd4d8607345f766b65a59b0041edf",
+		"part": "yard_claws_r"
+	}
+}
