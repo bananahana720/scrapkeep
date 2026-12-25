@@ -88,6 +88,7 @@ jobs:
           sparse-checkout: |
             /*
             !/sketches/core-loop/assets/models/
+            /sketches/core-loop/assets/models/**/manifest.json
             !/sketches/core-loop/assets/audio/
             !/sketches/core-loop/assets/sky/
             !/sketches/core-loop/assets/textures/

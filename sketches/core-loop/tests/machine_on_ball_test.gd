@@ -11,6 +11,8 @@ const FEW_ASIDE := [0.0, 1.0, 2.0]
 const FEW_AHEAD := [-1.6, 0.0, 1.6]
 # The solver and this test may differ by so much about where a hull begins.
 const TOUCH_M := 0.08
+# The share of its speed that a ball which drives at a hull brings toward it: within 60 degrees.
+const DRIVES := 0.5
 const PRESSED_M := 0.15
 const OWN_HP := 60.0
 const ONE_BLOW_S := 0.28
@@ -45,9 +47,9 @@ func _all() -> void:
 				await _grid(kind, speed, hz, GRID_ASIDE if full else FEW_ASIDE, GRID_AHEAD if full else FEW_AHEAD)
 
 
-# A machine falls 3 m beside a rolling ball, at offsets all around it; --full plays 42 and a third machine. A real touch is one ram, a near miss is none, and
-# a machine that gave way has not changed the ball. Each fall is played before that with a ball that passes through all: a hull that it meets on its own way
-# is one that it rams.
+# A machine falls 3 m beside a rolling ball, at offsets all around it; --full plays 42 and a third machine. A ball that drives at it
+# (within 60 degrees) rams it once, a near miss is none, and a machine that gave way has not changed the ball. Each fall is played before that with a ball
+# that passes through all: a hull that it meets on its own way is one that it rams, or only brushes. A brush need not ram, but then the ball keeps its way.
 func _grid(kind: String, speed: float, hz: int, asides: Array, aheads: Array) -> void:
 	var spot := _spot("open")
 	for enemy in get_nodes_in_group("enemy"):
@@ -67,43 +69,56 @@ func _grid(kind: String, speed: float, hz: int, asides: Array, aheads: Array) ->
 	var pushed := 0
 	var gave := 0
 	var most := 0.0
+	var brushed := 0
+	var turned := 0
+	var turned_most := 0.0
 	for aside in asides:
 		for ahead in aheads:
 			var enemy := _drop(kind, spot, speed, aside, ahead)
 			_game.player.exceptions.hold(enemy)
 			var crosses := false
+			var drives := 0.0
 			for i in steps:
 				await physics_frame
-				crosses = crosses or _meets(enemy, -TOUCH_M)
+				if _meets(enemy, -TOUCH_M):
+					drives = maxf(drives, _driven(enemy))
+					crosses = true
 			enemy = _drop(kind, spot, speed, aside, ahead)
 			var touched := false
 			var near := false
 			var held := 0
 			var solid := false
 			var change := 0.0
+			var change_all := 0.0
 			for i in steps:
 				await physics_frame
 				touched = touched or _meets(enemy, -TOUCH_M)
 				near = near or _meets(enemy, TOUCH_M)
 				held += int(_game.player.exceptions.holding(enemy))
 				solid = solid or _game.player.touches(enemy)
+				change_all = maxf(change_all, (_game.player.state.velocity - alone[i]).length())
 				if not solid:
-					change = maxf(change, (_game.player.state.velocity - alone[i]).length())
+					change = change_all
 			var rams := int(_struck.get(enemy.get_instance_id(), 0))
 			falls += 1
 			crossed += int(crosses)
-			dodged += int(crosses and rams == 0)
-			missed += int(rams == 0 and touched)
+			var brush := crosses and drives <= DRIVES and rams == 0
+			brushed += int(brush)
+			turned += int(brush and change_all > NUDGE_MPS)
+			turned_most = maxf(turned_most, change_all if brush else 0.0)
+			dodged += int(crosses and rams == 0 and not brush)
+			missed += int(rams == 0 and touched and not brush)
 			ghosts += int(rams > 0 and not near)
 			# A solid side ram that touches again after it is two rams, with or without the rule.
 			twice += int(held > 0 and rams > 1)
 			gave += int(held > 0)
 			pushed += int(held > 0 and change > NUDGE_MPS)
 			most = maxf(most, change)
-			print("GRID %d %s %.0f m/s aside=%.1f ahead=%.1f touched=%s near=%s rams=%d held=%d solid=%s change=%.2f crosses=%s" % [hz, kind, speed, aside, ahead, touched, near, rams, held, solid, change, crosses])
+			print("GRID %d %s %.0f m/s aside=%.1f ahead=%.1f touched=%s near=%s rams=%d held=%d solid=%s change=%.2f crosses=%s drives=%.2f" % [hz, kind, speed, aside, ahead, touched, near, rams, held, solid, change_all, crosses, drives])
 	var label := "%d Hz, %s falls beside a ball at %.0f m/s, %d falls, %d gave way: " % [hz, kind, speed, falls, gave]
 	_t.check(label + "none steps out of the way of its ram", crossed > 0 and dodged == 0, "%d of %d" % [dodged, crossed])
-	_t.check(label + "every touch is a ram", missed == 0, "%d missed" % missed)
+	_t.check(label + "every touch that it drives at is a ram", missed == 0, "%d missed" % missed)
+	_t.check(label + "a brush without a ram neither knocks nor slows the ball", turned == 0, "%d of %d, %.1f m/s at most" % [turned, brushed, turned_most])
 	_t.check(label + "no near miss is one", ghosts == 0, "%d counted" % ghosts)
 	_t.check(label + "none counts twice", twice == 0, "%d did" % twice)
 	_t.check(label + "the ball rolls on as it was", pushed == 0, "%d pushed, %.1f m/s at most" % [pushed, most])
@@ -207,6 +222,21 @@ func _meets(enemy: Node3D, more: float) -> bool:
 	query.collision_mask = enemy.collision_layer
 	query.transform.origin = _game.player.ball_position()
 	return root.world_3d.direct_space_state.intersect_shape(query, 16).any(func(hit: Dictionary) -> bool: return hit.collider == enemy)
+
+
+# How much of its speed the ball brings toward the nearest face of this body, 1.0 straight at it.
+func _driven(enemy: Node3D) -> float:
+	var sphere := SphereShape3D.new()
+	sphere.radius = Tuning.RADIUS
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = sphere
+	query.collision_mask = enemy.collision_layer
+	query.transform.origin = _game.player.ball_position()
+	var face := root.world_3d.direct_space_state.get_rest_info(query)
+	if face.is_empty():
+		return 0.0
+	var way: Vector3 = _game.player.state.velocity.slide(Vector3.UP).normalized()
+	return absf(way.dot((face.normal as Vector3).slide(Vector3.UP).normalized()))
 
 
 func _place(kind: String, at: Vector3) -> Node3D:
