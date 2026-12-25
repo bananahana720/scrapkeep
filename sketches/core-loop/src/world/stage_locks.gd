@@ -75,6 +75,12 @@ func lock_row() -> Dictionary:
 	return row.get("lock", {})
 
 
+# Where a run left in the Warden's fight comes back, by the row of this park. INF without one.
+func before_warden() -> Vector2:
+	var map = ctx.terrain.map()
+	return LockRows.before_warden(String(map.title)) if map != null and "title" in map else Vector2.INF
+
+
 func lock_active() -> bool:
 	return lock_state == "fighting"
 
@@ -127,12 +133,22 @@ func job_remaining() -> Array:
 func job_words() -> String:
 	if _job_left.size() == 1 and _first_stop.is_empty():
 		return Objectives.yard_job(job_remaining())
-	var stop := job_target()
+	var stop := open_part()
 	return "" if stop.is_empty() else Objectives.yard_step(stop)
 
 
-# Either order counts. Follow the live carrier, never an empty starting pad.
+# What the marks on the screen show of the job. Nothing while the goal lamp leads through the park by itself.
 func job_target() -> Dictionary:
+	return {} if ctx.flow.leads_alone() else open_part()
+
+
+# One part of two is done and the other can still be: from here on this job leads.
+func second_part() -> Dictionary:
+	return {} if _first_stop.is_empty() else open_part()
+
+
+# The part to do now. Either order counts. Follow the live carrier, never an empty starting pad.
+func open_part() -> Dictionary:
 	if _job_left.size() != 2 and _first_stop.is_empty():
 		return {}
 	if lock_active() or not ctx.flow.sealed or not ctx.flow.in_stage():

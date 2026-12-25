@@ -244,6 +244,8 @@ func setup(ctx_ref) -> void:
 	gates.steers = func() -> Vector3: return ctx.player.held_heading()
 	gates.chosen.connect(_on_gate_chosen)
 	gates.unbarred.connect(_on_gate_unbarred)
+	if ctx.player != null and ctx.player.has_signal("put_elsewhere"):
+		ctx.player.put_elsewhere.connect(gates.ball_put_down)
 	field = ElementField.new()
 	field.name = "ElementField"
 	ctx.root.add_child(field)
@@ -1017,7 +1019,10 @@ func _hotwire_to_open_gates() -> void:
 	if gates.is_open() and not _hotwire_id in gates.offers.map(func(offer): return offer["part_id"]):
 		var ids: Array = gates.offers.map(func(offer): return offer["part_id"])
 		ids.append(_hotwire_id)
-		ctx.events.reward_offered.emit(gates.open(ids, ctx.player.ball_position(), _heading(), ctx.run.parts))
+		var offers: Array = gates.open(ids, ctx.player.ball_position(), _heading(), ctx.run.parts)
+		gates.visible = gates.is_open()
+		if gates.visible:
+			ctx.events.reward_offered.emit(offers)
 
 
 func _hotwire_save() -> void:
@@ -1183,6 +1188,11 @@ func _on_synergy_live(synergy_id: String) -> void:
 # Where on the ball a part that flies in arrives.
 func arrival_point(part_id: String) -> Vector3:
 	return pair_seat.global_position if Hunts.pair_of(part_id) != "" else ctx.player.shown_position()
+
+
+# How a part drawn on its own must stand at the end of its way, so that the ball's own takes over unseen.
+func arrival_pose(part_id: String) -> Transform3D:
+	return pair_seat.arrival_pose(part_id) if Hunts.pair_of(part_id) != "" else Transform3D(Basis.IDENTITY, ctx.player.shown_position())
 
 
 # The look of a pair's trick without its damage, for a guard that wears half of it.
@@ -1811,8 +1821,8 @@ func _on_flow_changed(state: String) -> void:
 	if active != "":
 		picks.append(active)
 	var offers: Array = gates.open(picks, ctx.player.ball_position(), _heading(), ctx.run.parts)
-	# Shown at once unless the exit ride still hides them; each gate takes only once it has been seen.
-	gates.visible = ctx.flow.presenting_gates()
+	# Shown at once unless the exit ride still hides them or they wait for a place; each gate takes only once it has been seen.
+	gates.visible = ctx.flow.presenting_gates() and gates.is_open()
 	if gates.visible:
 		_hang_dear_piece(offers, stage)
 		ctx.events.reward_offered.emit(offers)
@@ -1827,7 +1837,7 @@ func _open_same_gates(stage: int) -> bool:
 	if not before is Array or before.is_empty() or not before.all(func(id): return id is String and _is_offer(id)):
 		return false
 	var offers: Array = gates.open(before.duplicate(), ctx.player.ball_position(), _heading(), ctx.run.parts)
-	gates.visible = ctx.flow.presenting_gates()
+	gates.visible = ctx.flow.presenting_gates() and gates.is_open()
 	if gates.visible:
 		_hang_dear_piece(offers, stage)
 		ctx.events.reward_offered.emit(offers)
@@ -2142,7 +2152,7 @@ func _physics_process(delta: float) -> void:
 			_hang_dear_piece(gates.offers, ctx.flow.stage())
 			ctx.events.reward_offered.emit(gates.offers)
 		gates.beside = racks.dear_on_sale() if gates.visible else {}
-		gates.step(ball)
+		gates.step(ball, _heading())
 	_step_elements(ball, delta)
 	_step_synergies(ball, delta)
 	field.step(delta)

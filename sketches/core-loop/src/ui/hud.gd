@@ -20,6 +20,8 @@ const Keycap := preload("res://src/ui/keycap.gd")
 const KeycapView := preload("res://src/ui/keycap_view.gd")
 const RunStatus := preload("res://src/ui/run_status.gd")
 const ObjectiveView := preload("res://src/ui/objective_view.gd")
+const FirstWords := preload("res://src/ui/first_words.gd")
+const LockRows := preload("res://src/world/lock_rows.gd")
 const LaunchCard := preload("res://src/ui/launch_card.gd")
 const StageModifier := preload("res://src/world/events/stage_modifier.gd")
 const Achievements := preload("res://src/core/achievements.gd")
@@ -59,77 +61,12 @@ const PickupLines := preload("res://src/ui/pickup_lines.gd")
 const PanelFx := preload("res://src/presentation/panel_fx.gd")
 const Companion := preload("res://src/core/companion.gd")
 const HullMark := preload("res://src/world/hull_mark.gd")
-const RunState := preload("res://src/core/run_state.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const MessageRoom := preload("res://src/ui/message_room.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
-
-# Money: a bare figure beside the gauge. It comes when the amount changes and leaves again.
-class CogChip extends Control:
-	const IconShapes := preload("res://src/core/icon_shapes.gd")
-	const ICON := "res_scrap"
-	const HOOK_ICON := "res_heft"
-	const WIDTH := 96.0
-	const PIN_WIDTH := 60.0
-	const STAY_S := 3.0
-	const FADE_S := 0.35
-
-	var amount := 0
-	var hook_class := 0
-	var _left := 0.0
-	var _gear := IconShapes.raster(Icons.glyph_of(ICON))
-
-	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		custom_minimum_size = Vector2(WIDTH, 34.0)
-		size = custom_minimum_size
-		modulate.a = 0.0
-
-	func set_amount(value: int) -> void:
-		if value != amount:
-			amount = value
-			wake()
-
-	func set_hook(heft_class: int) -> void:
-		if heft_class == hook_class:
-			return
-		hook_class = heft_class
-		size.x = WIDTH + (PIN_WIDTH if hook_class > 0 else 0.0)
-		wake()
-
-	func wake() -> void:
-		_left = STAY_S
-		modulate.a = 1.0
-		queue_redraw()
-
-	func _process(delta: float) -> void:
-		if _left <= 0.0:
-			return
-		_left = maxf(0.0, _left - delta)
-		modulate.a = clampf(_left / FADE_S, 0.0, 1.0)
-
-	func drawn_marks() -> bool:
-		return _left > 0.0
-
-	func drawn_words() -> PackedStringArray:
-		if _left <= 0.0:
-			return PackedStringArray()
-		var out := PackedStringArray([str(amount)])
-		if hook_class > 0:
-			out.append(RunState.roman(hook_class))
-		return out
-
-	func word_colors() -> Array[Color]:
-		return [Palette.LEDGER_CREAM]
-
-	func _draw() -> void:
-		var mid := size.y * 0.5
-		UiDraw.icon(self, _gear, Rect2(Vector2(0.0, mid - 13.0), Vector2(26.0, 26.0)), Palette.LEDGER_CREAM)
-		UiDraw.text(self, 32.0, mid, str(amount), UiTokens.LABEL, Palette.LEDGER_CREAM, true)
-		if hook_class > 0:
-			UiDraw.icon(self, Icons.texture(HOOK_ICON), Rect2(Vector2(WIDTH - 4.0, mid - 10.0), Vector2(20.0, 20.0)), Palette.LEDGER_CREAM)
-			UiDraw.text(self, WIDTH + 18.0, mid, RunState.roman(hook_class), UiTokens.BODY, Palette.LEDGER_CREAM, true)
-
+const InstrumentDisplay := preload("res://src/ui/instruments/instrument_display.gd")
+const CogCounter := preload("res://src/ui/instruments/cog_counter.gd")
+const DashLook := preload("res://src/ui/instruments/dash_look.gd")
 
 const TOAST_IN := 0.12
 const TOAST_OUT := 0.2
@@ -164,7 +101,7 @@ const PRESENTATION_OWNED := ["synergy_discovered"]
 const CARD_OWNED := ["run_started", "world_entered", "stage_entered", "stage_cleared", "launched", "boss_arena_entered"]
 const NOTABLE := ["scrap_lost"]
 const RETIRED_TOASTS := ["part_gained", "reward_chosen", "heft_class_changed", "heft_class_dropped", "scrap_lost", "event_ended", "core_gained"]
-const ROW_COLOR := {"find_warden": "warden_engaged", "break_guard": "warden_engaged", "smash_core": "warden_engaged",
+const ROW_COLOR := {"park_first": "activity_done", "find_warden": "warden_engaged", "break_guard": "warden_engaged", "smash_core": "warden_engaged",
 	"grow_return": "warden_engaged", "break_warden": "warden_engaged", "charge_beacon": "beacon_charge_changed",
 	"find_activity": "activity_done", "roll_gate": "reward_offered", "hold_line": "launched", "break_brindle": "boss_arena_entered",
 	"break_yard_crew": "pack_arrived",
@@ -192,6 +129,9 @@ const BAR_FADE_S := 0.15
 const LAUNCH_KEY := "hud:launch"
 const PART_KEY := "hud:part"
 const TEACH_KEY := "hud:teach"
+const GOAL_KEY := "hud:goal"
+const SMASH_FACT := "piece_shattered"
+const SMASH_NEAR_M := 60.0
 # A message that has waited this long behind a bigger card is old news.
 const TOAST_WAIT := 4.0
 const OPEN_ROWS := ["shoot_magnets", "slam_caps", "bait_charge"]
@@ -241,6 +181,11 @@ var prompt_rects := {}
 var _slots := AbilitySlots.new()
 var _heading: CenterContainer
 var _objective: Control
+var first_words := FirstWords.new()
+# The first goal is on the screen and being read.
+var _goal_up := false
+# There is a first goal to show, due or not.
+var _goal_wanted := false
 var _status: Control
 var _scene_tween: Tween
 var _toasts: VBoxContainer
@@ -500,10 +445,11 @@ class OutlinedIcon:
 			_plate.size = size + Vector2.ONE * (PAD * 2.0)
 
 
-var _cogs: CogChip
+var _cogs: CogCounter
 var chain_counter: Control
 var nixie_rail: Control
 var consumable_slot: Control
+var instrument_display: InstrumentDisplay
 var damage_numbers: Control
 var pickup_lines: Control
 var _armor_peak := ARMOR_PEAK_FLOOR
@@ -609,7 +555,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	ability_bar.hidden_source = key_glyphs.shown_glyphs
 	_health = BallGauge.new()
 	instruments.add_child(_health)
-	_cogs = CogChip.new()
+	_cogs = CogCounter.new()
 	instruments.add_child(_cogs)
 	chain_counter = ChainCounter.new()
 	instruments.add_child(chain_counter)
@@ -748,6 +694,10 @@ func setup(game_ref, menu_profile = null) -> void:
 	game.events.posture_changed.connect(_on_posture)
 	game.events.launched.connect(_on_launched)
 	game.events.stage_entered.connect(_on_stage_entered)
+	game.events.enemy_killed.connect(func(_kind: String, at: Vector3, _scrap: int): _smashed_at(at))
+	game.events.world_fact.connect(func(kind: String, at: Vector3):
+		if kind == SMASH_FACT:
+			_smashed_at(at))
 	game.events.threat_rose.connect(func(tier: int): _threat = maxi(_threat, tier))
 	game.events.boss_arena_entered.connect(func():
 		if game.flow.door_quiet():
@@ -771,6 +721,9 @@ func setup(game_ref, menu_profile = null) -> void:
 		_health.clear())
 	game.run.mended.connect(_on_mended)
 	game.events.quiet_scene.connect(_clear_for_scene)
+	instrument_display = InstrumentDisplay.new()
+	instruments.add_child(instrument_display)
+	instrument_display.setup(game, _health, ability_bar)
 	_hud_setup = true
 	layout(_screen_size())
 
@@ -958,12 +911,17 @@ func arriving() -> bool:
 
 
 func _hold_crew() -> bool:
-	return holding_dialogue() or (not game.presentation.flourish.short and first_steps.drive_leads())
+	return holding_dialogue() or (not game.presentation.flourish.short and (launch_card.visible or first_steps.drive_leads()))
 
 
-# The dial's open card is a card like any other: a turn asks for it, a find only if nothing else is up.
+# The dial's open card is a card like any other. A turn asks for it. One that comes by itself waits until a park's first
+# seconds and words are over, no named fight is on and nothing else is up.
 func _open_radio(asked: bool) -> bool:
-	return _busy == null or _busy.claim(RADIO_KEY, ScreenBusy.Rank.STORY if asked else ScreenBusy.Rank.NOTE)
+	if _busy == null:
+		return true
+	if asked:
+		return _busy.claim(RADIO_KEY, ScreenBusy.Rank.STORY)
+	return not _busy.view_first and not words_wait() and not _busy.named_fight() and _busy.claim(RADIO_KEY, ScreenBusy.Rank.NOTE)
 
 
 func _hold_radio() -> bool:
@@ -1362,6 +1320,9 @@ func _note_job(words: String, good := true) -> void:
 
 func _begin_engagement(engaged: bool) -> void:
 	_engaged = engaged
+	if engaged and _busy != null:
+		_busy.only_speech = false
+		_busy.view_first = false
 	_struggle.begin()
 	_stuck.begin()
 	_seat_boss_plate()
@@ -1470,7 +1431,7 @@ func confirm_kit(text: String, mark: Texture2D, ink: Color, slot := "") -> void:
 	if ability_bar != null:
 		# A tool the player never had joins the row now, before its place there can light up.
 		ability_bar.update_slots(_tools(), ability_bar.tint, ability_bar.motif)
-		if ability_bar.confirm_fit(slot, ink):
+		if ability_bar.confirm_fit(slot):
 			_sync_objective()
 			return
 	# One tool the player just chose needs no receipt. A pair or a deal does.
@@ -1680,6 +1641,9 @@ func _on_card_lost(key: String) -> void:
 			part_name.clear()
 		RADIO_KEY:
 			_corner_chip.fold()
+		GOAL_KEY:
+			_goal_up = false
+			_objective.set_objective("", "", Palette.SAND)
 		PickupLines.SLOT:
 			pickup_lines.clear()
 		WhyCallout.SLOT:
@@ -1738,6 +1702,16 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_begin_engagement(false)
 	_done.clear()
 	_site = null
+	first_words.begin(_quiet_start(stage), retry)
+	_goal_up = false
+	_goal_wanted = false
+	# The same goal as in the stay before is said again.
+	if first_words.ruled():
+		_objective.set_objective("", "", Palette.SAND)
+	if _busy != null:
+		_busy.done(GOAL_KEY)
+		_busy.only_speech = first_words.still()
+		_busy.view_first = first_words.ruled()
 	if retry:
 		return
 	if game.opening.waits("title"):
@@ -1765,6 +1739,10 @@ func _title_for(stage: int) -> void:
 
 func _step_curse() -> void:
 	var now: bool = game.run != null and game.run.cursed()
+	# In a park its card comes after the name, once nothing else is up.
+	if now and not _cursed and _first_words_rule() \
+			and (first_words.still() or first_words.name_due() or launch_card.visible or _busy.showing() != ""):
+		return
 	if now and not _cursed:
 		launch_card.show_card("obj_beacon", StageModifier.CURSE.word, EventKinds.color("stage_entered"), StageModifier.CURSE.line)
 		if game.player != null:
@@ -1772,11 +1750,110 @@ func _step_curse() -> void:
 	_cursed = now
 
 
+# A thing or a machine broken near the ball. What a machine breaks far off is not the player's.
+func _smashed_at(at: Vector3) -> void:
+	if at.distance_to(game.player.shown_position()) <= SMASH_NEAR_M:
+		first_words.smash()
+
+
+func _quiet_start(stage: int) -> Dictionary:
+	return LockRows.quiet_start(String(game.ctx.stages.of(stage).get("map", "")))
+
+
+# A Warden's fight has its own words.
+func _first_words_rule() -> bool:
+	return _busy != null and first_words.ruled() and game.flow.in_stage() and not game.flow.engaged()
+
+
+# Gives a park's first words the card slot one after the other (first_words.gd says what is due).
+func _step_first_words(delta: float) -> void:
+	var ruled := _first_words_rule()
+	if _busy != null:
+		_busy.only_speech = ruled and first_words.still()
+		_busy.view_first = ruled and (not first_words.view_over() or words_wait())
+	if not ruled:
+		return
+	if not game.opening.waits("title"):
+		first_words.step(delta)
+	if _busy.showing() == "moss" or game.presentation.flourish.speaking():
+		first_words.voice_given()
+	var reading: bool = _objective.words != "" and _objective.saying()
+	if _goal_up and not reading:
+		_goal_up = false
+		first_words.goal_given()
+		_busy.done(GOAL_KEY)
+	if game.opening.waits("title") or launch_card.visible or _busy.showing() != "":
+		return
+	if first_words.name_due():
+		first_words.name_given()
+		launch_card.show_card("obj_beacon", game.ctx.stages.of(game.run.stage).name, EventKinds.color("stage_entered"))
+	elif first_words.note_due() and not reading and not _busy.named_fight():
+		first_words.note_given()
+		show_stage_note(game.run.stage)
+
+
+# Whether the job line may show this now. What has just been done is no order and always may. The first goal is a card
+# like any other until it has been read: it waits for the others, and they wait for it.
+func _order_may_show(reading: Dictionary) -> bool:
+	if not _first_words_rule():
+		return true
+	var done: bool = reading.get("done", "") != ""
+	var words := "" if done else String(reading["words"])
+	var first: bool = first_words.goal_left() and words != ""
+	var free := not first or _goal_may_come()
+	var may: bool = first_words.order(words if free else "", int(reading["step"])) and free
+	_goal_wanted = first
+	if first and may:
+		_goal_up = _busy.claim(GOAL_KEY, ScreenBusy.Rank.LINE)
+	elif _goal_up:
+		_goal_up = false
+		_busy.done(GOAL_KEY)
+	return may or done
+
+
+# Whether a line that is no danger call may begin now, as far as a park's first words go.
+func voice_free() -> bool:
+	return not _first_words_rule() or first_words.voice_free() and not words_wait()
+
+
+# The park's name, its first goal or the foreman's note is due and wants the screen. The crew's greeting has no end of its own for a ball
+# that lies still, so once read it makes room for them.
+func words_wait() -> bool:
+	var goal_waits: bool = _goal_wanted and not _goal_up and first_words.goal_due() and not _fight_holds_goal()
+	return _first_words_rule() and (goal_waits or first_words.name_due() or first_words.note_due() and not _busy.named_fight())
+
+
+# Like the big cards, the goal and the note wait for a named fight. Ordinary machines about the ball hold neither.
+func _fight_holds_goal() -> bool:
+	return _busy.named_fight() and not first_words.goal_overdue()
+
+
+func _goal_may_come() -> bool:
+	return _busy.holds(GOAL_KEY) or first_words.goal_due() and not launch_card.visible and _busy.showing() == "" \
+		and not _fight_holds_goal() and _busy.open_to(GOAL_KEY, ScreenBusy.Rank.LINE)
+
+
+# The foreman's note for a stage, by itself.
+func show_stage_note(stage: int) -> void:
+	launch_card.show_line(EventKinds.color("stage_entered"), StageModifier.card_line(game.run, game.ctx.terrain, stage, game.ctx.profile,
+		ScrapbookStore.new(game.storage_dir).summaries(), _job_open(stage)))
+	if not StageModifier.for_stage(game.run, game.ctx.terrain, stage).is_empty():
+		StageModifier.announce(game.player.shown_position())
+
+
+# The park the ball is in may have its job done already: a fight begun or a job finished before Continue.
+func _job_open(stage: int) -> bool:
+	var gate = game.flow.gate
+	return gate == null or stage != game.run.stage or not gate.job_remaining().is_empty()
+
+
 func _card_for_stage(stage: int) -> void:
+	if not _quiet_start(stage).is_empty():
+		return
 	var modifier := StageModifier.for_stage(game.run, game.ctx.terrain, stage)
 	launch_card.show_stage(game.ctx.stages, stage, EventKinds.color("stage_entered"),
 		StageModifier.card_line(game.run, game.ctx.terrain, stage, game.ctx.profile,
-			ScrapbookStore.new(game.storage_dir).summaries()))
+			ScrapbookStore.new(game.storage_dir).summaries(), _job_open(stage)))
 	if not modifier.is_empty() and game.player != null:
 		StageModifier.announce(game.player.shown_position())
 
@@ -1855,7 +1932,8 @@ func layout(size: Vector2) -> void:
 		if _health != null and _companion != null and _cogs != null:
 			_health.position = Vector2(MARGIN, size.y - MARGIN - _health.size.y)
 			var column: float = _health.position.x + _health.size.x + UiTokens.GAP_S
-			_cogs.position = Vector2(column, ability_bar.position.y - _cogs.size.y - AbilityBar.GLYPH_H - UiTokens.GAP_L)
+			# It stands on the pipe the tools hang from.
+			_cogs.position = Vector2(column, size.y - DashLook.PIPE_UP - DashLook.PIPE * 0.15 - _cogs.size.y)
 			_companion.position = Vector2(column, _cogs.position.y - _companion.size.y - UiTokens.GAP_XS)
 		if chain_counter != null:
 			chain_counter.position = Vector2(ability_bar.position.x + bar_size.x + BOTTOM_GAP, slot_mid - chain_counter.size.y * 0.5)
@@ -2132,9 +2210,12 @@ func objective_reading() -> Dictionary:
 	var gate = flow.gate
 	var activities = game.world.activities if game.world != null else null
 	var site = _site if is_instance_valid(_site) and not _site.done and not _site.failed else null
-	# By the Warden only a race already running keeps its line.
-	if site != null and not site.surge_live and edge_markers.near_warden():
+	# By the Warden only a race already running keeps its line. Nor does a place by the Warden take it from afar.
+	if site != null and not site.surge_live and (edge_markers.near_warden() or edge_markers.lies_by_warden(site.global_position)):
 		site = null
+	if site != null and game.world.park_lead != null and not game.world.park_lead.may_speak(site):
+		site = null
+	var lead: Dictionary = game.world.park_lead.leading() if game.world != null and game.world.park_lead != null else {}
 	var reading := {
 		"state": flow.state_name(),
 		"sealed": flow.sealed,
@@ -2147,6 +2228,7 @@ func objective_reading() -> Dictionary:
 		"distance": distance,
 		"card": launch_card.showing(),
 		"site_at_hand": site != null,
+		"lead": not lead.is_empty(),
 		"yard_locked": gate != null and gate.lock_active(),
 	}
 	var driver = warden.get("mount_driver") if warden != null else null
@@ -2176,11 +2258,12 @@ func objective_reading() -> Dictionary:
 	var color := row_color(id)
 	# In a fight the lamp and the mark on the machine say it. Words come only for one who is stuck.
 	var shown: bool = KeyGlyphs.fight_live(flow) and not _stuck.saying
-	if id == "find_activity":
-		words = Objectives.activity_words(String(site.id), activities.called(String(site.id)))
+	if id in ["park_first", "find_activity"]:
+		words = Objectives.lead_words(lead.kind) if id == "park_first" else Objectives.activity_words(String(site.id), activities.called(String(site.id)))
 		# What is written nowhere in the world: a stake, a count, a surge's state.
+		var at_it: bool = site != null and (id == "find_activity" or site == lead.site)
 		# A relay keeps what it has while the ball is away, and its line goes on saying so.
-		var said: String = site.relay.status() if site.relay != null and site.started else site.view.status() if site.view != null else ""
+		var said: String = "" if not at_it else site.relay.status() if site.relay != null and site.started else site.view.status() if site.view != null else ""
 		if said != "":
 			words = said
 	elif id in OPEN_ROWS and reading.get("open", false):
@@ -2426,7 +2509,9 @@ func _process(delta: float) -> void:
 	if hud_mid or not playing:
 		_sync_called_shot_cue(playing)
 		place_prompts(size, playing and not (_busy != null and _busy.signs_wait()))
-	var playing_int := 1 if playing else 0
+	# The gates a won fight offers still wait: the marks that find them stand, the rest of play stays down.
+	var choosing: bool = not playing and flow != null and flow.has_method("choice_open") and flow.choice_open()
+	var playing_int := (1 if playing else 0) + (2 if choosing else 0)
 	var confirming := kit_confirming()
 	var lead: bool = first_steps.drive_leads()
 	# At a fresh drop the stage name holds the kit toast offscreen. Show
@@ -2441,8 +2526,9 @@ func _process(delta: float) -> void:
 	if playing_int != _hud_last_playing:
 		_hud_last_playing = playing_int
 		for piece in _play_pieces:
-			if piece.visible != playing:
-				piece.visible = playing
+			var shown: bool = playing or choosing and piece == edge_markers
+			if piece.visible != shown:
+				piece.visible = shown
 		if _plate != null and _plate.visible != playing:
 			_plate.visible = playing
 	var want_part_vis: bool = playing and (part_name.bought or not confirming) and part_name.left > 0.0
@@ -2457,7 +2543,6 @@ func _process(delta: float) -> void:
 		_hud_last_quiet = false
 	way_picture.visible = playing
 	if playing:
-		_health.follow(game.camera.cam, game.player.shown_position(), Tuning.RADIUS)
 		_step_way_picture(delta)
 	if hud_mid or not playing:
 		danger_mark.show_run(game.combat.near_miss.standing_in() if playing else -1.0)
@@ -2476,6 +2561,10 @@ func _process(delta: float) -> void:
 		_hud_last_armor_share = -1.0
 		# The fight is over, whatever its last frame showed. A win can run in slow motion, the mark goes in real time.
 		boss_spot.step(delta / maxf(Engine.time_scale, 0.01), null, null, 0.0, 0.0)
+		# The marks stop aiming at it too, so the gates a won fight offers are found like any goal.
+		edge_markers.engaged = false
+		edge_markers.foe = null
+		edge_markers.foe_open = false
 		pickup_lines.step(delta)
 		_step_lore(delta)
 		_step_ach(delta)
@@ -2511,7 +2600,12 @@ func _process(delta: float) -> void:
 
 		var goal := objective_reading()
 		var reading := plate_shown(goal)
-		_objective.set_objective(reading["icon"], reading["words"], reading["color"], reading["progress"], reading["distance"], reading.get("done", ""), reading["step"])
+		if _goal_up and first_words.keeps(String(reading["words"]), int(reading["step"]), _objective.saying()):
+			pass
+		elif _order_may_show(reading):
+			_objective.set_objective(reading["icon"], reading["words"], reading["color"], reading["progress"], reading["distance"], reading.get("done", ""), reading["step"])
+		else:
+			_objective.set_objective("", "", Palette.SAND)
 		# Kit confirmations hide the objective, so align notices when the goal changes.
 		if edge_markers.objective_id != goal["id"]:
 			_toast_row.alignment = BoxContainer.ALIGNMENT_BEGIN if goal["id"] in OPEN_ROWS else BoxContainer.ALIGNMENT_CENTER
@@ -2522,7 +2616,7 @@ func _process(delta: float) -> void:
 		edge_markers.foe_open = boss_spot.open()
 		edge_markers.yard_locked = reading["id"] == "break_yard_crew"
 		edge_markers.keep_clear = _ball_readouts()
-		edge_markers.corner_rects.assign([_rect_of(_health), _rect_of(ability_bar)])
+		edge_markers.corner_rects.assign(instrument_display.corners())
 		var signs: Array[Rect2] = []
 		for panel in corner_rects():
 			signs.append(panel.rect)
@@ -2561,6 +2655,7 @@ func _process(delta: float) -> void:
 	if hud_mid:
 		_step_rest(mid_delta)
 		ability_bar.update_slots(_tools(), tint, shape)
+		ability_bar.asked = AbilitySlots.AbilityState.SMASH if first_steps.asking() else ""
 		ability_bar.key_elsewhere = key_sign_up() or not key_glyphs.shown_glyphs().is_empty()
 		if hud_slow:
 			ability_bar.hide_keys(key_glyphs.shown_glyphs())
@@ -2783,7 +2878,7 @@ func drop_toast(text: String) -> void:
 
 
 func _drive_prompts(playing: bool, confirming: bool, lead: bool) -> void:
-	key_glyphs.visible = playing and not confirming
+	key_glyphs.visible = playing and not confirming and not first_steps.asking()
 	first_steps.visible = playing and (not confirming or (lead and _held_toast.has("kit")))
 
 
@@ -2838,13 +2933,14 @@ static func bar_behind(ball: Rect2, bar: Rect2, was: bool) -> bool:
 
 # The tools have one place. A ball that rolls behind them shows through.
 func _step_bar(delta: float) -> void:
-	_bar_covers = bar_behind(ball_rect(), ability_bar.drawn_rect(), _bar_covers)
+	_bar_covers = bar_behind(ball_rect(), instrument_display.tools_rect(), _bar_covers)
 	ability_bar.modulate.a = move_toward(ability_bar.modulate.a, BAR_BEHIND_A if _bar_covers else 1.0, delta / BAR_FADE_S)
 
 
 func _step_toast(delta: float) -> void:
 	if launch_card == null or _toast_row == null:
 		return
+	_step_first_words(delta)
 	_step_cards()
 	if not launch_card.showing() and not _held_toast.is_empty():
 		_show_toast(_held_toast)

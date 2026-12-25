@@ -99,6 +99,8 @@ func _run() -> void:
 	flow.choose_class(0)
 	_game.ctx.calm = true
 	flow.force_warden = true
+	# What a park shows before its Warden is park_lead_test's.
+	_game.world.park_lead.set_physics_process(false)
 	_game.ctx.terrain.map_for(1).goal_stops = [FIRST, SECOND]
 	flow.enter_stage(1, Vector3.ZERO, false)
 	var first := Vector2(40.0, -300.0)

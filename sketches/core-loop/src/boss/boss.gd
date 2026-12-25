@@ -100,6 +100,8 @@ const CHARGE_RUN := "run"
 const CHARGE_RECOVER := "recover"
 const CHARGE_STUN := "stun"
 const CHARGE_HOOK := "hook"
+# How long the two gates after the win wait for the ball. Then the win goes on and the first part is given, as when no gate is taken.
+const CHOICE_LIMIT_S := 45.0
 var _charge := {}
 var _hook_token := 0
 var _slag := HotFloor.new()
@@ -127,6 +129,7 @@ var _reel_plant := ""
 var brindle_cobalt_offers: Array = []
 var brindle_cobalt_picked := ""
 var _cobalt_gates: Node3D = null
+var _choice_s := 0.0
 var _prepared_ship: Requisition
 var _arrival_frame := -1
 var _samples: Node3D
@@ -370,10 +373,11 @@ func _physics_process(delta: float) -> void:
 	elif state == DEFEATED and is_instance_valid(arena):
 		_delta = delta
 		_step_trail(ctx.player.shown_position())
+		_choice_s += delta
 		if _cobalt_gates == null and not brindle_cobalt_offers.is_empty() and not get_tree().has_group("brindle_rout_focus"):
 			_open_cobalt_gates()
-		if is_instance_valid(_cobalt_gates) and _cobalt_gates.is_open():
-			_cobalt_gates.step(ctx.player.shown_position())
+		if is_instance_valid(_cobalt_gates):
+			_cobalt_gates.step(ctx.player.shown_position(), _reward_heading())
 
 
 func advance(delta: float) -> void:
@@ -2238,6 +2242,7 @@ func _offer_cobalt_pick() -> void:
 	_close_cobalt_gates()
 	brindle_cobalt_offers = []
 	brindle_cobalt_picked = ""
+	_choice_s = 0.0
 	if not Worlds.BRINDLE_COBALT_PICK or ctx == null or ctx.flow == null or ctx.run == null:
 		return
 	if ctx.flow.run_ends_after(ctx.run.stage):
@@ -2262,8 +2267,24 @@ func _open_cobalt_gates() -> void:
 	arena.add_child(_cobalt_gates)
 	_cobalt_gates.setup(arena.ground_query())
 	_cobalt_gates.chosen.connect(_on_cobalt_pick_chosen)
+	if ctx.player.has_signal("put_elsewhere"):
+		ctx.player.put_elsewhere.connect(_cobalt_gates.ball_put_down)
 	_cobalt_gates.unbarred.connect(func(_index: int, at: Vector3) -> void: ctx.events.world_fact.emit("gate_unbarred", at))
 	_cobalt_gates.open(brindle_cobalt_offers, ctx.player.shown_position(), _reward_heading(), ctx.run.parts)
+
+
+# The two gates still wait for the ball, inside their time. The win waits with them.
+func choice_open() -> bool:
+	return state == DEFEATED and is_instance_valid(arena) and not brindle_cobalt_offers.is_empty() \
+		and brindle_cobalt_picked == "" and _choice_s < CHOICE_LIMIT_S
+
+
+func choice_points() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	if choice_open() and is_instance_valid(_cobalt_gates):
+		for offer in _cobalt_gates.offers:
+			out.append(offer["at"])
+	return out
 
 
 func _reward_heading() -> Vector3:

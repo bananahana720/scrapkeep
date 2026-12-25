@@ -58,6 +58,8 @@ const REFUSE_REST := 0.5
 const SHATTER_MARGIN := 0.25
 
 signal shockwave(position: Vector3, strength: float)
+# The ball is somewhere else from now on, and rolled over nothing on the way.
+signal put_elsewhere
 signal swing_launched(at: Vector3)
 signal line_spliced(start: Vector3, end: Vector3)
 signal ran_through(body: Node3D)
@@ -128,6 +130,7 @@ var _spin_held := false
 var _spin_freeze := false
 var _spin_offset := Basis.IDENTITY
 var _frozen := false
+var _resting := false
 var _storm := false
 var _was_hooked := false
 var _brake_was_held := false
@@ -335,6 +338,18 @@ func set_frozen(frozen: bool) -> void:
 		_rigid.external_accel = Vector3.ZERO
 
 
+# A ball that was just put down waits on its slope for the player's first move. A hit sets it going as well.
+func rest_until_moved() -> void:
+	_resting = true
+	_rigid.set_resting(true)
+
+
+func _end_rest() -> void:
+	if _resting:
+		_resting = false
+		_rigid.set_resting(false)
+
+
 func frozen() -> bool:
 	return _frozen
 
@@ -348,6 +363,8 @@ func visual_root() -> Node3D:
 
 
 func reset_to(point: Vector3, velocity := Vector3.ZERO) -> void:
+	put_elsewhere.emit()
+	_end_rest()
 	_bank_pending = {}
 	_drags.clear()
 	_clear_speed_bank()
@@ -898,6 +915,8 @@ func _physics_process(delta: float) -> void:
 	_step_storm()
 	_step_drags(delta)
 	source.poll(intent)
+	if _resting and (intent.move != Vector2.ZERO or intent.starts_a_move() or intent.special_pressed or intent.ultimate_pressed or intent.active_pressed or intent.winch_held):
+		_end_rest()
 	_route_slots(delta)
 	abilities.movement_key = _burst_key()
 	_read_mass()
@@ -1029,6 +1048,7 @@ func _bank_push(planar: Vector3, dv: float) -> void:
 func add_velocity(push: Vector3) -> void:
 	if _frozen or not push.is_finite():
 		return
+	_end_rest()
 	_rigid.add_velocity(push)
 	var axis := Rules.roll_axis(push, state.contact_normal if state.grounded else Vector3.UP)
 	if axis != Vector3.ZERO:

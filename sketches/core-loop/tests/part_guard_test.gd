@@ -3,7 +3,8 @@ extends SceneTree
 # A guard that wears a part (part_guard.gd) and the pair's seat on the ball (pair_seat.gd), with no game.
 # (a) it wears the half a hole asks for, else an ordinary part, and changes when a hole opens;
 # (b) hooked, beaten or rammed from behind the part comes off, at 14, 24 and 30 m/s and 60, 90 and 120 Hz,
-#     reaches the ball once, and nothing touches the ball; a ram from the front takes nothing off;
+#     reaches the ball once, and nothing touches the ball; a ram from the front takes nothing off. Front and back are
+#     those of the drawn model, however its body stands;
 # (c) rolled past, the guard is met and keeps its part; a guard beaten far away leaves it lying, and is met once
 #     the ball has left it there; a part on its way to the ball is not promised to a rack; a guard that never
 #     stood is passed like any other; and one whose part was taken is gone when the park is built again;
@@ -11,6 +12,10 @@ extends SceneTree
 # (e) the seat shows a hole in the missing outline, locks when it fills, says so once, and is right after a jump in state;
 #     and it stays level at the back while the ball's level part turns, or takes the model's own place;
 # (f) the block's arm fits through the ring's mouth, and once the ring has turned it no longer comes out.
+# (g) from in front of the guard the worn half is the counterpart of the hole on the ball, not its mirror image; torn off
+#     it turns and shrinks in small steps and ends where the seat's own half begins, which looks the same at first;
+# (h) the line over it comes for a hole only, and never in a fight, a big one or an ordinary one;
+# (i) it ends at once when the guard is beaten, puts on another part or loses this node, and the next guard's can start.
 
 const PartGuard := preload("res://src/world/part_guard.gd")
 const PairSeat := preload("res://src/build/pair_seat.gd")
@@ -82,6 +87,7 @@ class FakeGuard extends Node3D:
 	var charging := false
 	var out := false
 	var dead := false
+	var looks_on := 0.0
 	var pivot := Node3D.new()
 
 	func _init() -> void:
@@ -102,6 +108,9 @@ class FakeGuard extends Node3D:
 	func stand_out(on: bool) -> void:
 		out = on
 
+	func look_on_after_miss(seconds: float) -> void:
+		looks_on = seconds
+
 	func fall() -> void:
 		dead = true
 		died.emit(global_position, 8)
@@ -121,9 +130,10 @@ class FakeSpawner:
 
 class FakeBuild:
 	var shown: Array = []
+	var seat: PairSeat
 
-	func arrival_point(_part_id: String) -> Vector3:
-		return Vector3.ZERO
+	func arrival_pose(part_id: String) -> Transform3D:
+		return seat.arrival_pose(part_id) if seat != null else Transform3D.IDENTITY
 
 	func show_trick(pair_id: String, _at: Vector3) -> void:
 		shown.append(pair_id)
@@ -139,7 +149,23 @@ class FakeGiven:
 		ids.append(id)
 
 
+class FakeFlow:
+	var big := false
+
+	func big_fight_on() -> bool:
+		return big
+
+
+class FakeBusy:
+	var fight := false
+
+	func fighting() -> bool:
+		return fight
+
+
 class FakeCtx:
+	var flow := FakeFlow.new()
+	var screen_busy := FakeBusy.new()
 	var given := FakeGiven.new()
 	var terrain := FakeGround.new()
 	var events := FakeEvents.new()
@@ -163,6 +189,9 @@ func _initialize() -> void:
 	_passed()
 	_trick()
 	_seat()
+	_turns_in()
+	_line()
+	_line_ends()
 	_fits()
 	quit(t.verdict())
 
@@ -201,6 +230,7 @@ func _wears() -> void:
 	_roll(made, 200.0, 24.0, HZ[0])
 	t.eq("(a) it wears the missing half", made[0].part_id, _second)
 	t.eq("(a) one guard", made[1].spawner.made.size(), 1)
+	t.eq("(a) wearing it, it shows its back after a miss", made[1].spawner.made[0].looks_on, PartGuard.OPEN_BACK_S)
 	_drop(made)
 	made = _stand([_second])
 	_roll(made, 200.0, 24.0, HZ[0])
@@ -242,6 +272,7 @@ func _comes_off() -> void:
 			var worn: Array = guard.get_meta(Augments.WORN)
 			t.check(label + "it offers one part to the hook", worn.size() == 1 and Augments.is_worn(worn[0]))
 			made[1].events.harpoon_bit.emit(worn[0], Vector3.ZERO)
+			t.eq(label + "hooked off, it looks round at once again", guard.looks_on, 0.0)
 			t.check(label + "hooked off, the guard offers no more", not guard.has_meta(Augments.WORN) and not Augments.is_worn(worn[0]))
 			_after(label + "hooked", made, pace, hz)
 	var front := _stand([_first])
@@ -250,6 +281,19 @@ func _comes_off() -> void:
 	t.eq("(b) a ram from the front takes nothing", front[0].state, PartGuard.WORN)
 	front[1].events.enemy_struck.emit(null, "ram", 9.0)
 	_drop(front)
+	for body: float in [0.0, 0.5 * PI, PI]:
+		for seen: float in [0.0, PI]:
+			for side: float in [3.0, -4.0]:
+				var turned := _stand([_first])
+				_roll(turned, side, 24.0, HZ[0])
+				var guard: FakeGuard = turned[1].spawner.made[0]
+				guard.rotation.y = body
+				guard.pivot.rotation.y = seen - body
+				turned[1].events.enemy_struck.emit(guard, "ram", 9.0)
+				var back := (side > 0.0) != (seen == 0.0)
+				t.eq("(b) body %.1f, model %.1f, ball at %.0f: a ram into the seen %s" % [body, seen, side, "back frees it" if back else "front does not"],
+					turned[0].state != PartGuard.WORN, back)
+				_drop(turned)
 
 
 func _after(label: String, made: Array, pace: float, hz: int) -> void:
@@ -398,3 +442,133 @@ func _fits() -> void:
 		t.eq("(f) %s: they go together without touching" % pair_id, Geometry2D.intersect_polygons(ring, key).size(), 0)
 		var turned := Transform2D(PI * 0.5, Vector2.ZERO) * ring
 		t.check("(f) %s: a quarter turn holds them" % pair_id, Geometry2D.intersect_polygons(turned, key).size() > 0)
+
+
+func _turns_in() -> void:
+	for held: String in [_first, _second]:
+		for hz: int in HZ:
+			var label := "(g) %d Hz, %s held: " % [hz, held]
+			var ball := Node3D.new()
+			root.add_child(ball)
+			ball.position = Vector3(0, 1, -30)
+			ball.rotation = Vector3(0.0, 1.2, 0.0)
+			var seat := PairSeat.new()
+			ball.add_child(seat)
+			seat.show_parts([held])
+			var made := _stand([held])
+			made[1].build.seat = seat
+			_roll(made, 40.0, 24.0, hz)
+			var post: PartGuard = made[0]
+			var view: MeshInstance3D = made[1].spawner.made[0].get_meta(Augments.WORN)[0]
+			var worn := view.global_transform
+			t.check(label + "its right and its top are those of whoever stands in front", worn.basis.x.normalized().is_equal_approx(Vector3.RIGHT)
+				and worn.basis.z.normalized().is_equal_approx(Vector3.DOWN), str(worn.basis))
+			var side := Hunts.side_of(post.part_id)
+			t.check(label + "it has to turn at all", worn.basis.get_rotation_quaternion().angle_to(seat.global_basis.get_rotation_quaternion()) > 1.0)
+			made[1].events.harpoon_bit.emit(view, Vector3.ZERO)
+			var steps := [worn, view.global_transform]
+			while post.state == PartGuard.FLYING:
+				ball.position += Vector3(6.0, 0.0, 24.0) / hz
+				post._physics_process(1.0 / hz)
+				steps.append(view.global_transform)
+			var pose := seat.arrival_pose(post.part_id)
+			var turn := 0.0
+			var shrink := 0.0
+			for i in range(1, steps.size()):
+				turn = maxf(turn, steps[i - 1].basis.get_rotation_quaternion().angle_to(steps[i].basis.get_rotation_quaternion()))
+				shrink = maxf(shrink, absf(steps[i - 1].basis.x.length() - steps[i].basis.x.length()))
+			t.check(label + "it turns and shrinks without a jump", turn < 14.0 / hz and shrink < 10.0 / hz, "%.3f rad, %.3f" % [turn, shrink])
+			t.check(label + "it ends at the hole", steps[-1].is_equal_approx(pose), str([steps[-1], pose]))
+			var look := view.material_override
+			t.check(label + "the seat takes it in", seat.take_in(post.part_id, [_first, _second]))
+			var middle := PairShapes.middle(Hunts.outline(PAIR), side)
+			var half: Node3D = seat.get_children().filter(func(part): return part.mesh == PairShapes.half(Hunts.outline(PAIR), side))[0]
+			var own: Transform3D = half.global_transform * Transform3D(Basis.IDENTITY, Vector3(middle.x, 0.0, middle.y))
+			t.check(label + "the seat's half begins there", own.is_equal_approx(pose), str([own, pose]))
+			var loose_edge: Node3D = view.get_node("DarkEdge")
+			var edge: Node3D = half.get_node("DarkEdge")
+			t.check(label + "as bright and with the same edge", half.material_override == look
+				and edge.global_transform.is_equal_approx(pose * loose_edge.transform), str(edge.global_transform))
+			var sunk := edge.position.y
+			for i in hz:
+				seat._process(1.0 / hz)
+				if is_instance_valid(edge) and not edge.is_queued_for_deletion():
+					t.check(label + "the edge only sinks", edge.position.y <= sunk)
+					sunk = edge.position.y
+			t.check(label + "closed, the edge is gone", not seat.locking() and edge.is_queued_for_deletion())
+			_drop(made)
+			ball.free()
+
+
+func _eye() -> Camera3D:
+	var eye := Camera3D.new()
+	eye.far = 1000.0
+	# No frame is drawn here: an interpolated camera would still stand at the origin.
+	eye.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	root.add_child(eye)
+	eye.look_at_from_position(Vector3(0, 8, -120), Vector3(0, 5, 0))
+	eye.make_current()
+	return eye
+
+
+func _line() -> void:
+	var eye := _eye()
+	for case: Array in [["open sight", [_first], "", 3], ["an ordinary part", [_first, _second], "", 0], ["a big fight", [_first], "big", 0], ["an ordinary fight", [_first], "fight", 0]]:
+		var made := _stand(case[1])
+		made[1].player.at = Vector3(0, 1, -110)
+		made[1].player.state.velocity = Vector3(0, 0, 14)
+		if case[2] == "big":
+			made[1].flow.big = true
+		elif case[2] == "fight":
+			made[1].screen_busy.fight = true
+		var starts := 0
+		var was := false
+		for i in 30 * HZ[0]:
+			made[0]._physics_process(1.0 / HZ[0])
+			var now := not get_nodes_in_group(&"pair_loop_showing").is_empty()
+			starts += int(now and not was)
+			was = now
+		t.eq("(h) %s: how often the line comes" % case[0], starts, case[3])
+		_drop(made)
+	eye.free()
+
+
+func _line_ends() -> void:
+	var eye := _eye()
+	for how: String in ["beaten", "another part", "its node gone"]:
+		var made := _showing()
+		t.eq("(i) %s: one line shows before" % how, _lines(), 1)
+		var guard: FakeGuard = made[1].spawner.made[0]
+		match how:
+			"beaten":
+				guard.fall()
+			"another part":
+				made[1].run.parts = [_second]
+				made[1].events.hunt_opened.emit(PAIR)
+				var worn: Node3D = guard.get_meta(Augments.WORN)[0]
+				t.eq("(i) another part: it is the one worn part", [made[0].part_id, String(worn.name), guard.pivot.get_child_count()], [_first, "WornPart", 1])
+			"its node gone":
+				root.remove_child(made[0])
+				t.eq("(i) its node gone: the guard that outlives it shows no back any more", guard.looks_on, 0.0)
+		t.eq("(i) %s: no line in the same tick" % how, _lines(), 0)
+		var next := _showing()
+		t.eq("(i) %s: the next guard's line comes" % how, _lines(), 1)
+		_drop(next)
+		_drop(made)
+	eye.free()
+
+
+func _lines() -> int:
+	return get_nodes_in_group(&"pair_loop_showing").size()
+
+
+# A guard whose line has just come, or never came in five seconds.
+func _showing() -> Array:
+	var made := _stand([_first])
+	made[1].player.at = Vector3(0, 1, -110)
+	made[1].player.state.velocity = Vector3(0, 0, 14)
+	for i in 5 * HZ[0]:
+		made[0]._physics_process(1.0 / HZ[0])
+		if _lines() > 0:
+			break
+	return made

@@ -30,7 +30,8 @@ func _run() -> void:
 	game.camera.set_physics_process(false)
 	game.presentation.process_mode = Node.PROCESS_MODE_DISABLED
 	var before := Engine.physics_ticks_per_second
-	for hz in [60, 90, 120]:
+	# From fast to slow: the arrow holds its last answer by a clock that counts ticks, and a higher rate turns it back.
+	for hz in [120, 90, 60]:
 		Engine.physics_ticks_per_second = hz
 		for stage in [4, 6]:
 			for seed_n in 2:
@@ -50,6 +51,8 @@ func _run() -> void:
 func _route(game, hz: int, stage: int, needs: Array, first: int) -> void:
 	var tag := "%d Hz %d %s first " % [hz, stage, needs[first]]
 	game.flow.enter_stage(stage, Vector3.ZERO, first == 1)
+	# The job alone. How it takes turns with what the park shows first is park_lead_test's.
+	game.world.park_lead.begin("", {})
 	game.player.set_frozen(true)
 	for frame in 3:
 		await physics_frame
@@ -126,6 +129,7 @@ func _route(game, hz: int, stage: int, needs: Array, first: int) -> void:
 
 # With the goal in the picture its lamp is the one answer, and a stop past the edge gets no arrow. With
 # the goal out of the picture the arrow shows the way to the stop, and keeps its side of the boundary.
+# A stop the ball rolls away from has been passed: the arrow then stays with the goal ahead.
 func _screen(marks, body: Node3D, tag: String) -> void:
 	var cam := root.get_camera_3d()
 	var was := cam.global_transform
@@ -136,14 +140,26 @@ func _screen(marks, body: Node3D, tag: String) -> void:
 	var ahead := (goal - cam.global_position).slide(Vector3.UP).normalized()
 	cam.look_at(cam.global_position + ahead)
 	t.eq(tag + "beside the goal's lamp a stop has no arrow, and its mark once it is in view", _forms(marks, body, cam), [nothing, nothing, face, face, nothing])
-	cam.look_at(cam.global_position - ahead)
+	var player = marks.game.player
+	var rolled: Vector3 = player.state.velocity
+	player.set_velocity_now(ahead * 35.0)
+	await _lead_time(marks, cam, ahead)
+	t.eq(tag + "a stop behind the rolling ball leaves the arrow to the goal", _forms(marks, body, cam, [-4.0]), [nothing])
+	player.set_velocity_now(-ahead * 35.0)
+	await _lead_time(marks, cam, ahead)
 	t.eq(tag + "edge arrow keeps its side of the boundary", _forms(marks, body, cam), [edge, edge, face, face, nothing])
-	# A stop that has just left the picture: the one arrow was the goal's and stays with it for LEAD_S.
+	# A stop that has just left the picture: the one arrow may be the goal's and stays with it for LEAD_S.
+	await _lead_time(marks, cam, ahead)
+	t.eq(tag + "and comes back to the stop once the goal has had its time", _forms(marks, body, cam, [-4.0]), [edge])
+	player.set_velocity_now(rolled)
+	cam.global_transform = was
+
+
+# The arrow stays with its last answer for LEAD_S. Wait that out, then look away from the goal again.
+func _lead_time(marks, cam: Camera3D, ahead: Vector3) -> void:
 	for i in ceili(marks.LEAD_S * Engine.physics_ticks_per_second) + 1:
 		await physics_frame
 	cam.look_at(cam.global_position - ahead)
-	t.eq(tag + "and comes back to the stop once the goal has had its time", _forms(marks, body, cam, [-4.0]), [edge])
-	cam.global_transform = was
 
 
 func _forms(marks, body: Node3D, cam: Camera3D, steps := [-4.0, 12.0, 44.0, 12.0, -4.0]) -> Array:

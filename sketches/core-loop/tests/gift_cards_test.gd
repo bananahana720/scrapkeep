@@ -135,9 +135,11 @@ func _up() -> Array:
 	return up
 
 
-# The next card, with the rest wound on. No two at a time.
+# The next card, with the rest wound on. No two at a time. A card that is up already has no rest before it, and would
+# grow old by the winding: the queue would take it for read.
 func _next_up(label: String) -> String:
-	_game.ctx.screen_busy.step(ScreenBusy.GIFT_REST_S)
+	if _up().is_empty():
+		_game.ctx.screen_busy.step(ScreenBusy.GIFT_REST_S)
 	var until := _clock + ScreenBusy.FIND_HOLD + 2.0
 	while _clock < until:
 		await _settle(0.02)
