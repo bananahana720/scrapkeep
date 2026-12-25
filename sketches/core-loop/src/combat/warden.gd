@@ -991,6 +991,11 @@ static func pulse_telegraph(at_stage := 0) -> float:
 	return minf(base, pulse_cycle(at_stage))
 
 
+# No blow opens this guard, only what the ball brings to its place.
+func opened_by_machine() -> bool:
+	return bool(spec.get("strike_relay", false)) and not staggered()
+
+
 # The bolt is aimed by the mount driver. A Warden without one keeps the ordinary pulse.
 func _strikes_relay() -> bool:
 	return bool(spec.get("strike_relay", false)) and mount_driver != null
