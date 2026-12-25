@@ -322,12 +322,15 @@ func _first_start_waits_for_the_park_alone() -> void:
 	driver.post()
 	WorkerThreadPool.wait_for_task_completion(compile)
 
-	# The driver knew Camp as it stood, but not in the light of the scene.
+	# The driver knew Camp as it stood, but not in the light of the scene. The title's own stage is not finished yet.
 	await _covered(true)
+	var stage = _game.presentation.title_stage
+	_game.presentation.title_stage = null
 	_game.screen_key(KEY_SPACE)
 	await _frames(3)
 	RenderingServer.frame_post_draw.emit()
 	await _until(_playing, SCENE_S)
+	_game.presentation.title_stage = stage
 	_t.check("first start: Camp gets ready behind the title", _playing() and not _game.camp_morning.covers())
 	compile = WorkerThreadPool.add_task(driver.wait, true)
 	for i in 120:

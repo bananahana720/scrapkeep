@@ -240,9 +240,10 @@ func play(day: int, pilot: Resource, then: Callable, short := false, waits := Ca
 	_covered = false
 	_to_do.clear()
 	_dark_from = 0.0
-	# The title is a picture of its own over the world. Without it the world would be seen getting ready.
+	# The title is a picture of its own over the world. Without it the world would be seen getting ready. While the
+	# park is still on its way the world is covered, also under a title whose stage is not finished.
 	var stage = _stage()
-	_behind = stage != null and stage.active
+	_behind = waits.is_valid() or stage != null and stage.active
 	_pulled = false
 	_punched = false
 	_landed = 0

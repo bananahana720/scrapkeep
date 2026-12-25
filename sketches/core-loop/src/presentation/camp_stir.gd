@@ -25,8 +25,10 @@ const ROCK_RATE := 5.2
 const ROCK_REST := 1.5
 const CLIP := "phew"
 const IDLE := "idle_loop"
-# The lens: how far round the ball and how much nearer, and how long it takes to set off.
-const ROUND := 0.28
+# The lens: how far round the ball and how much nearer, and how long it takes to set off. It stays on the side from
+# which the crane is in the picture, and goes there first.
+const ROUND := 0.19
+const ASIDE := 0.09
 const NEARER := 0.26
 const SETS_OFF_S := 9.0
 
@@ -94,7 +96,7 @@ func step(delta: float) -> void:
 # Where the lens stands that would stand at `eye`, both from the ball.
 func drift(eye: Vector3) -> Vector3:
 	var off := smoothstep(0.0, SETS_OFF_S, _waited)
-	var round_it := ROUND * (0.75 * sin(_waited * 0.115) + 0.25 * sin(_waited * 0.047 + 0.6))
+	var round_it := -ASIDE - ROUND * (0.75 * sin(_waited * 0.115) + 0.25 * sin(_waited * 0.047 + 0.6))
 	var nearer := NEARER * (0.5 - 0.5 * cos(_waited * 0.083))
 	return eye.rotated(Vector3.UP, round_it * off) * (1.0 - nearer * off)
 
