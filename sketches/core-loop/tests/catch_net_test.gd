@@ -4,6 +4,8 @@ extends SceneTree
 #   - over the Islands, seeded falls from anywhere at 60, 90 and 120 Hz: one throw each, onto a deck, inside the map,
 #     within 8 seconds, still fast (tools/catch_net_probe.gd holds the falls and flies far more of them by hand);
 #   - with a place ahead and one behind, the ball goes to the one ahead;
+#   - thrown back by a cliff while the net stops its fall, it still goes on the way it came; turned round by the stick or by a
+#     dash, it goes where it was turned;
 #   - with every place behind it swings round and comes back;
 #   - what the arc did not need of its speed it has back after a second on the deck;
 #   - it has back what the impact took, also when the impact shows a tick after the touch;
@@ -44,6 +46,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_goes_ahead()
+	_goes_on_after_a_cliff()
 	_pays_after_the_impact()
 	_swings_round()
 	_never_over_open_sky()
@@ -113,7 +116,7 @@ func _ground(points: PackedVector2Array, decks: Array) -> PackedFloat64Array:
 
 # Flies a point through gravity, the air's drag and the net's push until it stands on a deck for a second. The impact
 # leaves it this share of its flat speed, and may show so many ticks after the ball first touches the deck.
-func _fly(net: CatchNet, velocity: Vector3, decks: Array, leaves := 1.0, late := 0, facing := Vector3.BACK) -> Dictionary:
+func _fly(net: CatchNet, velocity: Vector3, decks: Array, leaves := 1.0, late := 0, facing := Vector3.BACK, turn := Callable()) -> Dictionary:
 	var ball := Vector3(0.0, 29.0, 0.0)
 	var throws := 0
 	var clock := 0.0
@@ -125,6 +128,8 @@ func _fly(net: CatchNet, velocity: Vector3, decks: Array, leaves := 1.0, late :=
 		throws += int(CatchNet.THROW in net.facts)
 		var speed := velocity.length()
 		velocity += (push + Vector3.DOWN * GRAVITY - velocity.normalized() * BallRules.air_drag(speed, 16.1)) * TICK
+		if turn.is_valid():
+			velocity = turn.call(clock, velocity)
 		ball += velocity * TICK
 		clock += TICK
 		if velocity.y < 0.0 and ball.y < DECK_Y + 1.0 and _ground(PackedVector2Array([Vector2(ball.x, ball.z)]), decks)[0] > 0.0 and ball.y > DECK_Y - 4.0:
@@ -160,6 +165,19 @@ func _goes_ahead() -> void:
 	_t.check("one throw lands on a deck", lost == 0, "%d of 60 do not" % lost)
 	_t.check("a deck ahead always goes before one behind", back == 0, "%d of 60 went back" % back)
 	_t.check("after a second on the deck it has its speed back", short == 0, "%d of 60 are slower" % short)
+
+
+func _goes_on_after_a_cliff() -> void:
+	var spots := [Vector2(0.0, 240.0), Vector2(0.0, -240.0)]
+	var once := func(clock: float, at: float) -> bool: return clock <= at and clock + TICK > at
+	var turns := {
+		"a cliff": [240.0, func(clock: float, v: Vector3) -> Vector3: return Vector3(v.x, v.y, v.z * -0.3) if once.call(clock, 0.1) else v],
+		"the stick": [-240.0, func(clock: float, v: Vector3) -> Vector3: return v + Vector3.FORWARD * 120.0 * TICK if clock < 0.3 else v],
+		"a dash": [-240.0, func(clock: float, v: Vector3) -> Vector3: return Vector3(v.x, v.y, -30.0) if once.call(clock, 0.1) else v],
+	}
+	for what: String in turns:
+		var done := _fly(_net(spots, spots), Vector3(0.0, -40.0, 24.0), spots, 1.0, 0, Vector3.BACK, turns[what][1])
+		_t.check("turned round by %s it comes down on the right side" % what, done["at"].is_finite() and signf(done["at"].z) == signf(turns[what][0]), str(done["at"]))
 
 
 # The physics tells of the touch a tick before the impact at some clocks. The ball gets back what the impact took either way.

@@ -77,6 +77,9 @@ const AHEAD_DOT := -0.1736
 const OWN_WAY_SPEED := 6.0
 # A ball that hit a cliff comes off it backwards, no faster than this. It goes by where the pilot faces.
 const REBOUND_SPEED := 14.0
+# While the net stops a fall, a cliff changes a ball's level speed this much from one tick to the next. No stick can, and a
+# dash makes the ball faster.
+const BUMP := 7.0
 # A ball that hit something during the throw is this far off the speed it should have, and gets a new arc.
 const STRUCK := 12.0
 # One place is as good as another for 15 degrees of turn, 5 m/s of difference or 6 s of flight.
@@ -165,6 +168,9 @@ var _fast := 0.0
 var _stop_accel := 0.0
 var _brought := Vector3.ZERO
 var _way := Vector2.ZERO
+# The level speed a tick ago while the net stops the fall, and the one the ball had before it hit a cliff there.
+var _level := Vector2.ZERO
+var _unbumped := Vector2.ZERO
 var _want := 0.0
 var _ranked := PackedInt32Array()
 # How many of them lie ahead.
@@ -257,6 +263,8 @@ func step(delta: float, ball: Vector3, velocity: Vector3, facing: Vector3, own_f
 	if state not in [FALLING, HANGING, THROWING] and ball.y < _net_y and velocity.y <= 0.0 and _ground(ball) < _net_y:
 		state = FALLING
 		_brought = Vector3(velocity.x, 0.0, velocity.z)
+		_level = Vector2(velocity.x, velocity.z)
+		_unbumped = Vector2.ZERO
 		_stop_accel = maxf(CATCH_ACCEL, velocity.y * velocity.y / (2.0 * CATCH_DEPTH_M))
 		facts.append(CATCH)
 		_falls += 1
@@ -272,6 +280,10 @@ func step(delta: float, ball: Vector3, velocity: Vector3, facing: Vector3, own_f
 			if not _inside.grow(-RIM_NEAR_M).has_point(Vector2(ball.x, ball.z)) and _ground(ball) < _net_y:
 				return _held_in(ball, velocity)
 		FALLING:
+			var level := Vector2(velocity.x, velocity.z)
+			if _unbumped == Vector2.ZERO and not own_flight and level.distance_to(_level) > BUMP and level.length() < _level.length():
+				_unbumped = _level
+			_level = level
 			if velocity.y < -0.01:
 				return Vector3.UP * (minf(_stop_accel, -velocity.y / delta) + _gravity) + _held_in(ball, velocity)
 			state = HANGING
@@ -404,6 +416,9 @@ func _ground(ball: Vector3) -> float:
 # then for a slow ball, or one out of the fight, those on a deck it has already passed, and last those on the landmark's deck, each group by cost.
 func _rank(ball: Vector3, velocity: Vector3, facing: Vector3) -> void:
 	_way = Vector2(velocity.x, velocity.z) if _rolls == 0 else Vector2(_brought.x, _brought.z)
+	if _rolls == 0 and not _carried and _way.dot(_unbumped) < 0.0:
+		# A cliff threw it back. It goes on the way it came.
+		_way = _unbumped
 	var slow := _way.length() < OWN_WAY_SPEED or _brought.length() < REBOUND_SPEED
 	if slow:
 		_way = Vector2(facing.x, facing.z)

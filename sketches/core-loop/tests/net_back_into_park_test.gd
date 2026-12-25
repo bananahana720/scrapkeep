@@ -7,6 +7,8 @@ extends SceneTree
 #   - a ball that last rolled on the landmark's deck comes back to it: a slow one on whatever side it left, a fast one that
 #     left it beyond the line of arches. Any other fast one keeps its own way, but while the landmark's fight runs it
 #     comes back too;
+#   - a ball that jumps off the front of the Islands' first deck and falls short is not thrown back to it, though it hit the
+#     cliff of the next deck on its way;
 #   - on the third fall in a row between decks it knows, a ball may go over.
 # tools/catch_net_probe.gd flies the real ball off the real decks. tests/catch_net_test.gd holds how falls are counted.
 # Planted fault: `-- --plant-no-spared-deck` flies them with a net that treats the landmark's deck like any other; it must fail.
@@ -21,6 +23,7 @@ const WALL_S := 170.0
 const CHILDREN := 4
 const LEAST_THROWN := 40
 const SLOW := 14.0
+const FIRST_DECK := 0
 
 var _t := T.new("net_back_into_park_test")
 
@@ -36,6 +39,8 @@ func _run() -> void:
 			jobs.append(_job(park, ["--hz=%d" % hz] + (["--no-spared-deck"] if T.plant_active(PLANT) else [])))
 		jobs.append(_job(park, ["--hz=90", "--falls=2"]))
 		jobs.append(_job(park, ["--hz=90", "--fight"]))
+	for hz: int in CLOCKS:
+		jobs.append({"script": "res://tools/catch_net_probe.gd", "args": ["--park=park_islands", "--lip", "--count=120", "--hz=%d" % hz]})
 	var results: Array = ChildRuns.run(jobs, WALL_S, CHILDREN)
 	for park: String in PARKS:
 		for hz: int in CLOCKS:
@@ -45,6 +50,10 @@ func _run() -> void:
 		var fight := _thrown(results.pop_front())
 		_t.check("%s: every ball of the fight stands on a deck" % park, fight[3] and fight[1].size() >= LEAST_THROWN, str(fight[1].size()))
 		_none("%s: while the fight runs none is thrown off the landmark's deck" % park, fight[1].filter(func(f: Array) -> bool: return f[21] != fight[2]))
+	for hz: int in CLOCKS:
+		var front: Array = _falls(results.pop_front()).filter(func(f: Array) -> bool: return f.size() > 21 and f[8] > 0)
+		_t.check("the first gap at %d Hz: enough balls fell short" % hz, front.size() >= LEAST_THROWN, str(front.size()))
+		_none("the first gap at %d Hz: none is thrown back" % hz, front.filter(func(f: Array) -> bool: return f[21] == FIRST_DECK))
 	quit(_t.verdict())
 
 
@@ -68,17 +77,23 @@ func _judge(what: String, result: Dictionary) -> void:
 # The falls off other decks, those off the landmark's, that deck's number, whether every planned ball stands on a deck, and
 # the probe's PLAN line.
 func _thrown(result: Dictionary) -> Array:
-	var falls := []
+	var falls := _falls(result)
 	var plan := [-1, -1, 0.0, 0.0, 0.0, 0.0]
 	for line in String(result["log"]).split("\n"):
 		if line.begins_with("PLAN "):
 			plan = JSON.parse_string(line.trim_prefix("PLAN "))
-		elif line.begins_with("DROP "):
-			falls.append(JSON.parse_string(line.trim_prefix("DROP ")))
 	var goal := int(plan[0])
 	var whole: bool = goal >= 0 and falls.size() == int(plan[1]) and falls.all(func(f: Array) -> bool: return f[7] == "deck")
 	var thrown := falls.filter(func(f: Array) -> bool: return f.size() > 21 and f[8] > 0)
 	return [thrown.filter(func(f: Array) -> bool: return f[20] != goal), thrown.filter(func(f: Array) -> bool: return f[20] == goal), goal, whole, plan]
+
+
+func _falls(result: Dictionary) -> Array:
+	var falls := []
+	for line in String(result["log"]).split("\n"):
+		if line.begins_with("DROP "):
+			falls.append(JSON.parse_string(line.trim_prefix("DROP ")))
+	return falls
 
 
 func _none(what: String, bad: Array) -> void:
