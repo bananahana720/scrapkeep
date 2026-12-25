@@ -56,9 +56,10 @@ const DASHES := 5
 const DASH_LONG_M := 0.4
 const DASH_STEP_M := 0.75
 const DASH_RADIUS := 0.15
-# A ring from the part's double width down to its edge; a better part has a second one after it.
+# A ring from the part's double width down to its edge.
 const LATCH_S := 0.2
-const LATCH_NEXT_S := 0.15
+const RING_BEGINS := 0.25
+const RING_GOES := 0.38
 const LATCH_THIN := 0.96
 # No dash is drawn over the ball, or nearer to the camera than the ball's near side.
 const CLEAR_OF_BALL := 1.4 * Tuning.RADIUS
@@ -84,7 +85,8 @@ var _box := AABB()
 var _landed_s := INF
 var _long_way := Basis.IDENTITY
 var _dashes: Array[MeshInstance3D] = []
-var _latches: Array[MeshInstance3D] = []
+var _latch: MeshInstance3D
+var _latch_gone := false
 
 
 # Call it just before the part is gained. The flight belongs to `parent` and goes with it.
@@ -133,23 +135,21 @@ func dress(part_id: String) -> void:
 	ring.inner_radius = LATCH_THIN
 	ring.rings = 40
 	ring.ring_segments = 6
-	for i in 1 if d == null or String(d.rarity) == "common" else 2:
-		var latch := MeshInstance3D.new()
-		latch.name = "Latch%d" % i
-		latch.mesh = ring
-		latch.material_override = _glowing(Palette.LEDGER_CREAM)
-		latch.scale = Vector3.ONE * _reach
-		add_child(latch)
-		_latches.append(latch)
+	_latch = MeshInstance3D.new()
+	_latch.name = "Latch"
+	_latch.mesh = ring
+	_latch.material_override = _glowing(Palette.LEDGER_CREAM)
+	_latch.scale = Vector3.ONE * _reach
+	add_child(_latch)
 
 
 # From leaving the cache until nothing of it is left to be seen.
 func lasts_s() -> float:
-	return FLY_S + LATE_S + maxf(DASH_FADE_S, LATCH_S + LATCH_NEXT_S * (_latches.size() - 1))
+	return FLY_S + LATE_S + maxf(DASH_FADE_S, LATCH_S)
 
 
-func latches() -> Array[MeshInstance3D]:
-	return _latches
+func latch() -> MeshInstance3D:
+	return _latch
 
 
 # Where it lands, from the ball's middle.
@@ -208,7 +208,7 @@ func _show(seconds: float) -> void:
 		_move(seconds, seconds - _shown_s, eye - ball)
 		_shown_s = seconds
 	_lay_dashes(1.0 - clampf((seconds - _landed_s) / DASH_FADE_S, 0.0, 1.0), eye, ball)
-	_close_latches(seconds - _landed_s, (eye - ball).normalized())
+	_close_latch(seconds - _landed_s, (eye - ball).normalized())
 
 
 # How fast the drawn ball turns, so that the part meets its place on it. The ball rolls in ticks, so one picture may show
@@ -383,24 +383,27 @@ static func _towards(from: Basis, turn: Quaternion, most: float) -> Basis:
 	return from if absf(angle) < 0.0001 else (Basis(turn.get_axis().normalized(), clampf(angle, -most, most)) * from).orthonormalized()
 
 
-# Round the piece on the ball, as the ball carries it. Not to be seen while it would lie over the pilot.
-func _close_latches(since: float, eye: Vector3) -> void:
-	for i in _latches.size():
-		var latch := _latches[i]
-		var by := (since - i * LATCH_NEXT_S) / LATCH_S
-		latch.visible = landed and by >= 0.0 and by <= 1.0
-		if not latch.visible:
-			continue
-		var place: Vector3 = _ctx.build.place_worn(_part_id, _lands).origin
-		var out := place.normalized()
-		var side := out.cross(Vector3.UP if absf(out.y) < 0.9 else Vector3.RIGHT).normalized()
-		var wide := _reach * lerpf(2.0, 1.0, smoothstep(0.0, 1.0, by))
-		latch.transform = Transform3D(Basis(side, out, side.cross(out)).scaled(Vector3.ONE * wide), place)
-		for step in 16:
-			var rim := latch.transform * Vector3(cos(TAU * step / 16.0), 0.0, sin(TAU * step / 16.0))
-			if rim.dot(eye) > 0.0 and rim.slide(eye).length() < PILOT * 1.2:
-				latch.visible = false
-				break
+# Round the piece on the ball, as the ball carries it.
+func _close_latch(since: float, eye: Vector3) -> void:
+	_latch.visible = landed and since <= LATCH_S and not _latch_gone
+	if not _latch.visible:
+		return
+	var place: Vector3 = _ctx.build.place_worn(_part_id, _lands).origin
+	var out := place.normalized()
+	if not _may_ring(out.dot(eye), since == 0.0):
+		_latch_gone = true
+		_latch.visible = false
+		return
+	var side := out.cross(Vector3.UP if absf(out.y) < 0.9 else Vector3.RIGHT).normalized()
+	var wide := _reach * lerpf(2.0, 1.0, smoothstep(0.0, 1.0, since / LATCH_S))
+	_latch.transform = Transform3D(Basis(side, out, side.cross(out)).scaled(Vector3.ONE * wide), place)
+
+
+# On the pilot's side of the ball a ring would frame the pilot and read as a shield. `toward` is 1 for a place right in
+# front of the pilot, 0 at the edge of the ball's picture. It may begin only this side of the first border and is gone
+# for good past the second, so it never blinks.
+func _may_ring(toward: float, begins: bool) -> bool:
+	return toward <= (RING_BEGINS if begins else RING_GOES)
 
 
 # They go out from the far end once the part has landed.

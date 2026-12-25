@@ -8,13 +8,15 @@ extends SceneTree
 #   turns more than 45 degrees from one picture to the next, the change to the worn piece included.
 #   Until its last picture no corner of it cuts into the ball. The same with a ball that is thrown back by something
 #   while the part is on its way, except that the part may then turn up to 60 degrees at a time.
-# - Then a ring closes on it, one for a common part and two for a better one, thin and never over the pilot.
+# - Then one thin ring closes on it, never over the pilot. It stays away while the piece's place is on the pilot's side of
+#   the ball, and once gone it does not come back.
 # - Paused, dead, in the next park, in a fight or with a second part gained on the way: the ball wears every part it holds.
 # - A second one of the same part hides only itself, never the one already worn. A new run starts with none held back.
 # - A half of a hunted pair waits for its landing in the same way. A part gained without a flight is worn at once.
 # Break it to see it red: --plant-lost gives a flight that forgets the piece when it does not land,
 # --plant-front one that flies straight at its place, in front of the ball, --plant-far one that is kept off the pilot
-# but knows of no free spot to land on, --plant-hurried one that is
+# but knows of no free spot to land on, --plant-shield one
+# whose ring closes wherever the piece is, --plant-hurried one that is
 # at its next place at once, however far. --rides=25 tries the rides at one speed only, --no-rides all the rest.
 
 const Game := preload("res://src/game.gd")
@@ -33,6 +35,7 @@ const THROWN_DEG := 60.0
 const CUT_M := 0.05
 const TURNS := 10
 const RISE := 1.8
+const SIDE := 0.45
 
 
 class Lost extends PartFlight:
@@ -49,6 +52,11 @@ class NoFreePlace extends PartFlight:
 class Hurried extends PartFlight:
 	func _kept_up(at: Vector3, _passed: float) -> Vector3:
 		return at
+
+
+class Shield extends PartFlight:
+	func _may_ring(_toward: float, _begins: bool) -> bool:
+		return true
 
 
 class Straight extends PartFlight:
@@ -68,6 +76,9 @@ var _fronts := 0
 var _front := false
 var _far := false
 var _hurried := false
+var _shield := false
+var _rings := 0
+var _ringless := 0
 var _home := Vector3.ZERO
 var _way := Vector3.FORWARD
 
@@ -76,6 +87,7 @@ func _initialize() -> void:
 	_lost = "--plant-lost" in OS.get_cmdline_user_args()
 	_front = "--plant-front" in OS.get_cmdline_user_args()
 	_far = "--plant-far" in OS.get_cmdline_user_args()
+	_shield = "--plant-shield" in OS.get_cmdline_user_args()
 	_hurried = "--plant-hurried" in OS.get_cmdline_user_args()
 	_run.call_deferred()
 
@@ -109,10 +121,11 @@ func _run() -> void:
 		quit(_t.verdict())
 		return
 	_t.check("some of the places were in front of the pilot", _fronts > 0 or "--no-rides" in OS.get_cmdline_user_args(), "%d" % _fronts)
+	_t.check("some landings have a ring, some none", _rings > 0 and _ringless > 0 or "--no-rides" in OS.get_cmdline_user_args(), "%d and %d" % [_rings, _ringless])
 
 	_none()
-	for one in [[COMMON, 1], [ONE, 2]]:
-		_t.eq("%s: rings that close on it" % one[0], _fly(one[0]).latches().size(), one[1])
+	for one in [COMMON, ONE]:
+		_t.eq("%s: rings that close on it" % one, _fly(one).find_children("Latch*", "MeshInstance3D", false, false).size(), 1)
 	await _frames(40)
 	_none()
 
@@ -205,6 +218,8 @@ func _covers(speed: float, side: float, thrown := false) -> void:
 	var cut := 0.0
 	var cut_worn := 0.0
 	var slowest := INF
+	var toward := -1.0
+	var back := 0
 	for turned in TURNS:
 		_none()
 		# Each time the ball has rolled a little further, so the piece's place is somewhere else at the landing.
@@ -239,10 +254,21 @@ func _covers(speed: float, side: float, thrown := false) -> void:
 				if flight.lands_at().distance_to(worn) > 0.02:
 					in_front += 1
 					moved = maxf(moved, worn.slide(eye).length() if worn.dot(eye) > 0.0 else INF)
+		var shown := 0
+		var gone := false
 		while is_instance_valid(flight) and not flight.is_queued_for_deletion():
+			var rung: bool = flight.latch().visible
+			back += int(rung and gone)
+			gone = not rung
+			shown += int(rung)
+			if rung:
+				var lens := (root.get_camera_3d().global_position - flight.global_position).normalized()
+				toward = maxf(toward, flight.latch().position.normalized().dot(lens))
 			var rings := _ringed(flight)
 			ring = Vector3(maxf(ring.x, rings.x), maxf(ring.y, rings.y), ring.z + rings.z)
 			await process_frame
+		_rings += int(shown > 0)
+		_ringless += int(shown == 0)
 		for i in seen.size():
 			pilot = maxf(pilot, seen[i].y)
 			if i < seen.size() - 2:
@@ -256,6 +282,8 @@ func _covers(speed: float, side: float, thrown := false) -> void:
 		pilot < 0.5 and early <= 10.0, "ball %.1f %%, in the last two frames %.1f %%, pilot %.1f %%" % [early, late, pilot])
 	_t.check("%s: the ring closes on it beside the pilot" % ride,
 		ring.y == 0.0 and ring.x <= 10.0, "at most %.1f %% of the ball, %d points over the pilot, seen in %d frames of %d flights" % [ring.x, ring.y, ring.z, TURNS])
+	_t.check("%s: the ring stays off the pilot's side and does not come back" % ride,
+		toward <= SIDE and back == 0, "%.2f toward the lens at most, came back %d times" % [toward, back])
 	_t.check("%s: one frame before landing it is at its place" % ride, far <= NEAR, "%.2f m away at most" % far)
 	_t.check("%s: it lands on the piece, or beside a pilot that the piece would hide" % ride,
 		moved < Tuning.RADIUS * 0.95 and in_front < TURNS, "beside in %d of %d landings, the piece at most %.2f m from the middle of the picture" % [in_front, TURNS, moved])
@@ -273,25 +301,25 @@ func _ringed(flight: PartFlight) -> Vector3:
 	var eye := root.get_camera_3d().global_position
 	var sight := (ball - eye).normalized()
 	var ball_size := tan(asin(Tuning.RADIUS / eye.distance_to(ball)))
-	for latch in flight.latches():
-		if not latch.visible:
+	var latch := flight.latch()
+	if not latch.visible:
+		return out
+	var rim: Array = []
+	for step in 48:
+		for wide: float in [1.0, PartFlight.LATCH_THIN]:
+			var at: Vector3 = latch.global_transform * (Vector3(cos(TAU * step / 48.0), 0.0, sin(TAU * step / 48.0)) * wide)
+			var hit := Geometry3D.segment_intersects_sphere(eye, at, ball, Tuning.RADIUS)
+			var to := at - eye
+			var spot := to.slide(sight) / to.dot(sight) / ball_size
+			rim.append(null if not hit.is_empty() and hit[0].distance_to(at) > 0.01 else Vector2(spot.dot(sight.cross(Vector3.UP).normalized()), spot.dot(sight.cross(Vector3.UP).normalized().cross(sight))))
+	for step in 48:
+		var next := (step + 1) % 48 * 2
+		var band := [rim[step * 2], rim[next], rim[next + 1], rim[step * 2 + 1]]
+		if null in band:
 			continue
-		var rim: Array = []
-		for step in 48:
-			for wide: float in [1.0, PartFlight.LATCH_THIN]:
-				var at: Vector3 = latch.global_transform * (Vector3(cos(TAU * step / 48.0), 0.0, sin(TAU * step / 48.0)) * wide)
-				var hit := Geometry3D.segment_intersects_sphere(eye, at, ball, Tuning.RADIUS)
-				var to := at - eye
-				var spot := to.slide(sight) / to.dot(sight) / ball_size
-				rim.append(null if not hit.is_empty() and hit[0].distance_to(at) > 0.01 else Vector2(spot.dot(sight.cross(Vector3.UP).normalized()), spot.dot(sight.cross(Vector3.UP).normalized().cross(sight))))
-		for step in 48:
-			var next := (step + 1) % 48 * 2
-			var band := [rim[step * 2], rim[next], rim[next + 1], rim[step * 2 + 1]]
-			if null in band:
-				continue
-			out.z = 1.0
-			out.y += float(band[0].length() < 0.5)
-			out.x += _share(PackedVector2Array(band), 1.0)
+		out.z = 1.0
+		out.y += float(band[0].length() < 0.5)
+		out.x += _share(PackedVector2Array(band), 1.0)
 	return out
 
 
@@ -356,7 +384,7 @@ func _open(name_: String, what: Callable) -> void:
 
 func _fly(part_id: String, from := Vector3(-4.0, 0.5, 2.0)) -> PartFlight:
 	var site = _game.world.activities.sites.filter(func(one) -> bool: return is_instance_valid(one))[0]
-	var flight: PartFlight = Lost.new() if _lost else (Straight.new() if _front else (NoFreePlace.new() if _far else (Hurried.new() if _hurried else PartFlight.new())))
+	var flight: PartFlight = Lost.new() if _lost else (Straight.new() if _front else (NoFreePlace.new() if _far else (Hurried.new() if _hurried else (Shield.new() if _shield else PartFlight.new()))))
 	flight.fly(site, part_id, _game.player.shown_position() + from, _game.ctx)
 	_game.events.part_on_its_way_s = PartFlight.FLY_S
 	_game.run.add_part(part_id, "activity_cache")

@@ -80,7 +80,7 @@ func _rides(hz: int) -> void:
 		_t.check("%d Hz: %+.0f m beside the middle, the part is taken once" % [hz, aside], s.done and got.parts == 1 and got.z < -Activities.WALL_DEPTH,
 			"%d parts, ball ends %.1f m on" % [got.parts, -got.z])
 		if aside == 5.0:
-			_t.check("%d Hz: the part flies to the ball and is gone" % hz, got.flew and got.nearest < 1.5 and got.fly_s <= PartFlight.FLY_S + PartFlight.LATCH_S + PartFlight.LATCH_NEXT_S + 0.1,
+			_t.check("%d Hz: the part flies to the ball and is gone" % hz, got.flew and got.nearest < 1.5 and got.fly_s <= PartFlight.FLY_S + PartFlight.LATE_S + PartFlight.LATCH_S + 0.1,
 				"flew %s, %.2f s, ended %.1f m from its place on the ball" % [got.flew, got.fly_s, got.nearest])
 			_t.check("%d Hz: dashes behind it show where it comes from" % hz, got.dashes >= 3, "%d dashes" % got.dashes)
 			_t.check("%d Hz: the part is held at once, its show waits for the arrival" % hz,
