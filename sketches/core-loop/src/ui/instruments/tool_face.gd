@@ -6,7 +6,7 @@ extends RefCounted
 const Kit := preload("res://src/ui/instruments/instrument_kit.gd")
 const Reading := preload("res://src/ui/instruments/instrument_reading.gd")
 const AbilitySlots := preload("res://src/ui/ability_slots.gd")
-const Icons := preload("res://src/ui/icons.gd")
+const ToolMeaning := preload("res://src/ui/instruments/tool_meaning.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const EYES := ["special", "movement", "smash", "ultimate"]
 const BARS := 6
@@ -46,7 +46,7 @@ static func kind(tool: Reading.Tool) -> String:
 
 static func sign_of(tool: Reading.Tool) -> Texture2D:
 	if tool.picture != "":
-		return Icons.shape(tool.picture)
+		return ToolMeaning.sign_of(tool.picture)
 	return tool.entry.gear_mark if tool.entry.has("gear_mark") else AbilitySlots.sign_of(tool.entry)
 
 

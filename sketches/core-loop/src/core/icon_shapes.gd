@@ -8,7 +8,7 @@ const SHAPES := {
 	"shield": "shield", "clamp": "clamp", "burst_ring": "burst_ring", "rings": "rings", "launch": "launch", "target": "target",
 	"ball": "ball", "wall": "wall", "hook": "hook", "smash": "smash", "slam": "slam",
 	"machine": "machine", "crate": "crate", "prize": "prize", "mast": "mast", "flood": "flood", "trap": "trap",
-	"boost": "boost", "plate_slam": "plate_slam", "claw": "claw", "brake": "brake",
+	"boost": "boost", "brake": "brake",
 }
 
 static var _shapes: Dictionary[String, Texture2D] = {}
@@ -58,24 +58,6 @@ static func distance(glyph: String, p: Vector2) -> float:
 		"double_chevron":
 			var q := Vector2(p.y, p.x)
 			return minf(_chevron(q + Vector2(0.0, 0.3)), _chevron(q - Vector2(0.0, 0.3)))
-		"plate_slam":
-			# The ball falls onto a wide plate: the drawing of signs/ways/slam.svg.
-			var side := Vector2(absf(p.x), p.y) * 32.0
-			var wind := minf(_seg(side, Vector2(9, 28), Vector2(9, 20), 2.6), _seg(side, Vector2(0, 30), Vector2(0, 22), 2.6))
-			var spray := minf(_seg(side, Vector2(17, -7), Vector2(23, -1), 2.4), _seg(side, Vector2(24, -9), Vector2(30, -9), 2.4))
-			var plate := _box(side, Vector2(0, -18), Vector2(28, 4.6))
-			return minf(minf(wind, spray), minf(plate, side.distance_to(Vector2(0, 4)) - 11.5)) / 32.0
-		"claw":
-			# The ball, a level line, and an open claw whose two points bite into a wall.
-			var side := Vector2(p.x, absf(p.y))
-			var arm := minf(_seg(side, Vector2(0.24, 0.0), Vector2(0.36, 0.33), 0.075), _seg(side, Vector2(0.36, 0.33), Vector2(0.56, 0.38), 0.075))
-			var tip := Vector2(0.22, -0.16)
-			var bite := side.distance_to(Vector2(0.56, 0.38) + tip * clampf((side - Vector2(0.56, 0.38)).dot(tip) / tip.length_squared(), 0.0, 1.0)) \
-				- lerpf(0.075, 0.03, clampf((side.x - 0.56) / 0.22, 0.0, 1.0))
-			var claw := minf(arm, bite)
-			var wall := maxf(_box(p, Vector2(0.79, 0.0), Vector2(0.19, 0.76)), 0.13 - claw)
-			var line := minf(p.distance_to(Vector2(-0.70, 0.0)) - 0.28, _seg(p, Vector2(-0.5, 0.0), Vector2(0.24, 0.0), 0.085))
-			return minf(minf(claw, wall), line)
 		"boost":
 			# What pushes: a nozzle on the back of the ball, and fire out of it.
 			var flare := lerpf(0.36, 0.20, clampf((p.x + 0.02) / 0.26, 0.0, 1.0))

@@ -496,6 +496,11 @@ func shake_offset(slot: String) -> Vector2:
 	return Vector2(sin(_clock * TAU * SHAKE_HZ) * SHAKE, 0.0)
 
 
+# A refusal or a pulse is on its way in some slot.
+func stirring() -> bool:
+	return not _refusals.is_empty() or not _pulses.is_empty()
+
+
 func flash_color(slot: String) -> Color:
 	return Color(Palette.SLATE, FlashGuard.info(clampf(_refusals.get(slot, 0.0) / SHAKE_TIME, 0.0, 1.0)))
 

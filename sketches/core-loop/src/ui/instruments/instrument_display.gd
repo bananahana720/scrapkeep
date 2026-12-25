@@ -21,8 +21,11 @@ const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const LIGHT_S := 0.35
 const SHADE_TICKS := 9
 const ASK_TICKS := 3
-# What hangs on springs moves every frame. The tools and the light are looked at this often while nothing is on its way.
-const LOOK_S := 0.05
+# What hangs on springs moves every frame. The tools are looked at when one of them changes, when something is on its
+# way, and else this often. The light is looked at when the picture turns.
+const LOOK_S := 0.2
+const LIGHT_LOOK_S := 0.06
+const TURNED := 0.9995
 const SUN_FAR := 90.0
 const G := 9.8
 # Metres a second: a ride at full tilt, and the change of speed in one frame that is felt as a knock.
@@ -43,6 +46,9 @@ var _tick := 0
 var _meaning := ToolMeaning.new()
 var _slam_mark := false
 var _since := 0.0
+var _lit_since := 0.0
+var _lit_from := Vector3.ZERO
+var _tools_were := 0
 var _was_v := Vector3.ZERO
 var _push := 0.0
 # Microseconds of script a frame while the stopwatch runs.
@@ -164,16 +170,41 @@ func _show(delta: float) -> void:
 	_feel_the_ride(delta)
 	reading.swing(delta)
 	_since += delta
-	if delta > 0.0 and _since < LOOK_S and not reading.lively and _look.has_method("swing"):
+	_look_at_light(delta)
+	if delta > 0.0 and _since < LOOK_S and not reading.lively and _look.has_method("swing") and not _tools_changed():
 		_look.swing(reading, delta)
 		return
 	_look_at_tools(_since)
-	_reach += (_reach_to - _reach) * (1.0 - exp(-_since / LIGHT_S))
-	_feed_light()
 	_look.show_reading(reading, delta)
 	if _look.has_method("swing"):
 		_look.swing(reading, delta)
 	_since = 0.0
+
+
+# A cheap look at what a player would see change at once.
+func _tools_changed() -> bool:
+	if _bar.stirring():
+		return true
+	var now := int(_bar.slam_written()) + 2 * int(_slam_mark) + 4 * int(_game.player.kit.hooked)
+	for entry: Dictionary in _bar.slots:
+		now = now * 31 + hash(entry["state"]) + int(entry["charges"]) + 7 * int(entry.get("selected", false))
+	var changed := now != _tools_were
+	_tools_were = now
+	return changed
+
+
+func _look_at_light(delta: float) -> void:
+	_lit_since += delta
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or delta > 0.0 and _lit_since < LIGHT_LOOK_S:
+		return
+	var way := cam.global_basis.z
+	if delta > 0.0 and way.dot(_lit_from) > TURNED and absf(_reach_to - _reach) < 0.01 and _lit_since < 1.0:
+		return
+	_reach += (_reach_to - _reach) * (1.0 - exp(-_lit_since / LIGHT_S))
+	_lit_from = way
+	_lit_since = 0.0
+	_feed_light()
 
 
 func _look_at_tools(delta: float) -> void:

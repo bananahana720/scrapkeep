@@ -26,7 +26,7 @@ const perf = rows.filter((r) => /^inspect perf/.test(r.cmd)).map((r) => r.data.g
 looks.forEach((look, i) => {
   const mine = times.filter((_, n) => n % 3 === i);
   const col = (part, n) => mid(mine.map((t) => t[part][n]).filter((v) => !Number.isNaN(v))) ?? NaN;
-  const at60 = (n) => (col(0, n) + 2 * col(1, n)) / 3 + col(2, n);
+  const at60 = (n) => (col(0, n) + 11 * col(1, n)) / 12 + col(2, n);
   console.log(`script ${look}: full ${col(0, 0)} light ${col(1, 0)} drawing ${col(2, 0)} ms; at rest at 60 a second ${at60(0).toFixed(3)}; with the PC to itself ${at60(1).toFixed(3)} (full ${col(0, 1)} light ${col(1, 1)} drawing ${col(2, 1)})`);
   const diffs = [], base = [];
   for (let at = i * 2; at + 1 < perf.length; at += 6) { base.push(perf[at]); diffs.push(perf[at + 1] - perf[at]); }

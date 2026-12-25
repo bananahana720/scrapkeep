@@ -1,18 +1,21 @@
 extends RefCounted
 
 # What the key of a tool does right now, as a picture, and which tool the world asks for. One picture means
-# one thing: a ball falling onto a plate is the slam, a ball with fire behind it the boost, nothing else.
+# one thing: a ball driven into a block that cracks is the slam, a ball with fire behind it the boost, a claw on a
+# line the hook.
 
 const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const Icons := preload("res://src/ui/icons.gd")
 
-const SLAM := "plate_slam"
+const SLAM := "slam"
 const BRAKE := "brake"
 const GO := "boost"
 const REEL := "reel"
-const HOOK := "claw"
+const HOOK := "hook"
+# Drawings that readers named; the others are shapes.
+const SIGNS := {SLAM: preload("res://assets/ui/instruments/sign_slam.svg"), HOOK: preload("res://assets/ui/instruments/sign_hook.svg")}
 
 # Whether a press of the slam's key would slam: the row's own answer, which leaves out a hop over a bump.
 var _slams := false
@@ -22,6 +25,10 @@ var _grounded := true
 func step(slams: bool, grounded: bool) -> void:
 	_slams = slams
 	_grounded = grounded
+
+
+static func sign_of(shown: String) -> Texture2D:
+	return SIGNS[shown] if SIGNS.has(shown) else Icons.shape(shown)
 
 
 # "" where the picture the tool brought along is right.
