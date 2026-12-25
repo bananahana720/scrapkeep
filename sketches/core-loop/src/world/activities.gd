@@ -185,11 +185,13 @@ const BARS := {"blazing": SpeedTier.BLAZING}
 # tier (1.9) by itself. From 50 m up the Dam's incline a roll meets the cache at 1.92 cruise, a surge at 1.98 or more.
 const CACHE_BAR_X := {"incline_cache": 1.95}
 # A cache has no roof, so a ball can drop in over its walls. It lets that ball out: the walls in its lane sink and
-# stay down until the ball is GATE_CLEAR_M past them, then rise again with the part still sealed in.
+# stay down until the ball is GATE_CLEAR_M past them, then rise again with the part still sealed in. A rising wall
+# sinks again only for a ball within GATE_BACK_M, so one that waits at the edge does not make it bob.
 const GATE_SINK_M := WALL_HEIGHT + WALL_SINK
 const GATE_DROP_S := 0.12
 const GATE_RISE_S := 0.45
 const GATE_CLEAR_M := 1.6
+const GATE_BACK_M := 1.1
 const PEDESTAL_BACK := 4.0
 const CACHE_LANE_OFFSET := 6.0
 const ROOM_LOG_HEIGHT := 4.5
@@ -285,6 +287,7 @@ class Site extends Node3D:
 	var back_wall: StaticBody3D
 	var gate_down := 0.0
 	var gate_layers := {}
+	var gate_rising := false
 	var shell: MeshInstance3D
 	var pedestal := Vector3.ZERO
 	var pending_drop := Vector3.INF
@@ -3111,7 +3114,8 @@ func _watch_gate(s: Site, ball: Vector3, delta: float) -> void:
 			s.gate_layers[wall] = wall.collision_layer
 			wall.collision_layer = 0
 	var was := s.gate_down
-	if _in_cache(s, ball, GATE_CLEAR_M):
+	s.gate_rising = not _in_cache(s, ball, GATE_BACK_M if s.gate_rising else GATE_CLEAR_M)
+	if not s.gate_rising:
 		s.gate_down = minf(1.0, was + delta / GATE_DROP_S)
 	else:
 		s.gate_down = maxf(0.0, was - delta / GATE_RISE_S)
@@ -3123,6 +3127,7 @@ func _watch_gate(s: Site, ball: Vector3, delta: float) -> void:
 		for wall in walls:
 			wall.collision_layer = s.gate_layers[wall]
 		s.gate_layers = {}
+		s.gate_rising = false
 
 
 # Whether the ball is between the cache's walls, or within `margin` of its front or back opening.

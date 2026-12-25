@@ -104,8 +104,11 @@ func _leave(what: String, s, way: float) -> void:
 			took = float(i + 1) / Engine.physics_ticks_per_second
 			break
 	_t.check(what + ": the ball rolls out", took > 0.0, "%.2f s, at %s" % [took, s.to_local(_game.player.shown_position())])
-	await _ticks(SHUT_S)
 	_src.hold = {}
+	# Well clear of the opening: a rock before it may hold the ball in the doorway.
+	var clear: Vector3 = s.global_position + out * 14.0
+	_game.player.reset_to(_game.ctx.terrain.drop_point(clear.x, clear.z, Tuning.RADIUS + 0.05))
+	await _ticks(SHUT_S)
 	_t.check(what + ": the part is still sealed in", not s.done and s.pickup == null and _walls(s) == shut, "%s, was %s" % [_walls(s), shut])
 
 
