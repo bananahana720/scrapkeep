@@ -6,7 +6,7 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 const SEED := 731
 const CEILING := 800
-const MACHINE_CEILING := 876
+const MACHINE_CEILING := 896
 const EROSION_ATLAS_PATH := "res://assets/textures/fx/nb3_fx_erosion_atlas.png"
 const RADIAL_MASKS_PATH := "res://assets/textures/fx/nb3_fx_radial_masks.png"
 const WIND_RIBBON_PATH := "res://assets/textures/fx/nb3_fx_wind_ribbon.png"

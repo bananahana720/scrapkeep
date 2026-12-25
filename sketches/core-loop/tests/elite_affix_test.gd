@@ -2,6 +2,7 @@
 extends SceneTree
 
 # PLANT --plant-blow-up-walls -> [probe up a wall outside tele.contains]
+# PLANT --plant-small-mark -> [stamp: a crown stands on its crest, large enough for 25 m]
 # PLANT --plant-red-crest -> [stamp: neither its crest nor its ring wears the red of a warning]
 
 const T := preload("res://tests/support/t.gd")
@@ -134,9 +135,28 @@ func _no_red_at_rest() -> void:
 				var std_mat := mat as StandardMaterial3D
 				worn.append(std_mat.albedo_color)
 				worn.append(std_mat.emission)
+		_marked_from_afar(id, crown, ring)
 		t.check("%s: neither its crest nor its ring wears the red of a warning" % id,
 			worn.all(func(tone: Color) -> bool: return not tone.is_equal_approx(Palette.HAZARD) and Threat.stance(tone) != Threat.STANCE_HOSTILE), str(worn))
 		body.free()
+
+# At 25 m in a picture 1080 high and a view 75 degrees high a metre is 28 px: the crown is at least 40 px each way, more
+# than the icon of a goal. It is the same for every affix, and its blue is not the colour of another meaning.
+func _marked_from_afar(id: String, crown: MeshInstance3D, ring: StandardMaterial3D) -> void:
+	var mark := crown.get_node("EliteMark") as MeshInstance3D
+	var box := crown.transform * mark.transform * mark.mesh.get_aabb()
+	if id == "stamp" and T.plant_active("--plant-small-mark"):
+		box.size *= 0.5
+	var crest := crown.transform * crown.mesh.get_aabb()
+	var px_per_m := 1080.0 / (2.0 * 25.0 * tan(deg_to_rad(75.0) * 0.5))
+	var above := box.end.y - crest.end.y
+	t.check("%s: a crown stands on its crest, large enough for 25 m" % id, minf(minf(box.size.x, box.size.z), above) * px_per_m >= 40.0,
+		"%.0f x %.0f px, %.2f m over the crest" % [minf(box.size.x, box.size.z) * px_per_m, above * px_per_m, above])
+	var paint := (mark.mesh.surface_get_material(1) as ShaderMaterial).get_shader_parameter("tint_color") as Color
+	t.check("%s: crown and ring are the same blue" % id, paint.is_equal_approx(Palette.COBALT) and Color(ring.albedo_color, 1.0).is_equal_approx(Palette.COBALT))
+	t.check("%s: its crown is built like its crest, for the shaders" % id,
+		mark.mesh.surface_get_format(1) == (crown.mesh as ArrayMesh).surface_get_format(0), "%d, %d" % [mark.mesh.surface_get_format(1), (crown.mesh as ArrayMesh).surface_get_format(0)])
+
 
 func _schedules() -> void:
 	for mode in ["interval", "credit"]:
