@@ -1,4 +1,4 @@
-# smoke: timeout=360s (62 orders, each on a fresh game: 156 s alone at load 6 to 7 on 18 threads, 17 Nov; 360 s, the runner ceiling, is 2.3 times that)
+# smoke: timeout=1800s (in a real park; the figures that follow are from the small old map: 62 orders, each on a fresh game: 156 s alone at load 6 to 7 on 18 threads, 17 Nov; 360 s, the runner ceiling, is 2.3 times that)
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -121,6 +121,7 @@ func _never() -> bool:
 func _boot() -> Node:
 	var game = Game.new()
 	game.test_mode = true
+	game.table = "park"
 	root.add_child(game)
 	while game.flow == null:
 		await physics_frame
@@ -214,7 +215,8 @@ func _plain(value):
 			keys.sort_custom(func(a, b): return str(a) < str(b))
 			for key in keys:
 				var shown = _tags.get(key, key) if typeof(key) == TYPE_INT else key
-				out[str(shown)] = _plain(value[key])
+				# A blow names the global tick it fell on (c7d58f44ac); fresh games start on different ones.
+				out[str(shown)] = Engine.get_physics_frames() - int(value[key]) if str(key) == "frame" else _plain(value[key])
 			return out
 		TYPE_CALLABLE, TYPE_SIGNAL, TYPE_RID:
 			return null
@@ -346,7 +348,14 @@ func _diff(a: Dictionary, b: Dictionary) -> Array:
 		keys[key] = true
 	for key in keys:
 		if not a.has(key) or not b.has(key) or str(a[key]) != str(b[key]):
-			out.append("%s: %s vs %s" % [key, str(a.get(key, "<absent>")).left(120), str(b.get(key, "<absent>")).left(120)])
+			var one = a.get(key, "<absent>")
+			var other = b.get(key, "<absent>")
+			if one is Array and other is Array:
+				# Only the lines that one of the two lacks.
+				var shared: Array = one.filter(func(line): return line in other)
+				one = one.filter(func(line): return not line in shared)
+				other = other.filter(func(line): return not line in shared)
+			out.append("%s: %s vs %s" % [key, str(one).left(240), str(other).left(240)])
 	out.sort()
 	return out
 
