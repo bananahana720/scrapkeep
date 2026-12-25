@@ -87,11 +87,10 @@ func _run() -> void:
 	_game.events.enemy_struck.connect(func(enemy: Node3D, kind: String, _force: float):
 		if kind == "synergy":
 			_struck.append(enemy))
-	_player.reset_to(_on_shelf(0.0, 24.0, 1.1))
-	await _sim(0.4)
-	# On this slope a loose ball rolls into the machines the test sets down, and spends the big wave there.
-	_player.set_frozen(true)
+	await _to_the_start()
 	await _closes()
+	# On this slope the ball has rolled on meanwhile. Among the machines it would spend the big wave by itself.
+	await _to_the_start()
 	await _hits()
 	await _once()
 	await _runs()
@@ -99,6 +98,11 @@ func _run() -> void:
 	await _ends_in_flight()
 	_game.free()
 	quit(t.verdict())
+
+
+func _to_the_start() -> void:
+	_player.reset_to(_on_shelf(0.0, 24.0, 1.1))
+	await _sim(0.4)
 
 
 func _on_shelf(dx: float, dz: float, lift: float) -> Vector3:
@@ -281,14 +285,11 @@ func _rolls() -> void:
 
 
 func _roll(what: Callable) -> Array:
-	_player.set_frozen(false)
 	_player.reset_to(_on_shelf(0.0, 20.0, 1.1), Vector3(9.0, 0.0, 0.0))
 	await _sim(0.2)
 	what.call()
 	await _sim(1.0)
-	var end := [_player.ball_position().snappedf(0.01), _player.state.velocity.snappedf(0.01)]
-	_player.set_frozen(true)
-	return end
+	return [_player.ball_position().snappedf(0.01), _player.state.velocity.snappedf(0.01)]
 
 
 # What Continue would read back from the disk.
