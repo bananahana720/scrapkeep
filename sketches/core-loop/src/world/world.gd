@@ -340,13 +340,17 @@ func _wire_terrain() -> void:
 	terrain.stage_built.connect(_on_stage_built)
 	ctx.events.warden_engaged.connect(_prepare_after)
 	ctx.events.flow_changed.connect(func(state: String):
-		if state == "gates":
+		if state == "gates" or state == "victory":
 			_prepare_after(ctx.run.stage))
 
 
 func _prepare_after(stage: int) -> void:
 	if stage >= 1 and stage < terrain.maps.size():
 		terrain.prepare(stage + 1)
+		# An arena has stopped every park. This one goes on with its building, out of sight.
+		var ground: Node = terrain.park_ground(stage + 1)
+		if ground != null:
+			ground.get_parent().process_mode = Node.PROCESS_MODE_INHERIT
 
 
 func _on_stage_freed(stage: int) -> void:

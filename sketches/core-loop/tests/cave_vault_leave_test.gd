@@ -44,7 +44,7 @@ class Errors extends Logger:
 
 
 class Held extends RefCounted:
-	func calm() -> bool:
+	func can_prepare_stage() -> bool:
 		return false
 
 

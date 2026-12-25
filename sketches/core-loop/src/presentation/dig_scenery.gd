@@ -129,7 +129,7 @@ class ParkBuild extends Node:
 	var flow
 
 	func _process(_delta: float) -> void:
-		if flow != null and not flow.calm():
+		if flow != null and not flow.can_prepare_stage():
 			return
 		if not builder._park_step():
 			finish()
