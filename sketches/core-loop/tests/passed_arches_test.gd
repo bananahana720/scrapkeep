@@ -12,7 +12,9 @@ extends SceneTree
 # thrown it a third time. One that stands behind the arches gets out, whichever way it is pushed, and one that is wedged after it has its card
 # leaves with the park all the same. The card comes as the ball touches the net, from whatever height it falls, and the ball
 # is not seen sinking through the ropes. One that the net throws back may touch the ground deep under it: that is no rolling.
-# Alone it rides a few balls at 90 Hz. All of them: --all --rate=60|90|120 [--park=islands|crown] [--only=past|deep|behind]
+# The lamps that lead to the arches are out from the moment the ball rolls on behind them until the park has ended, and back
+# once for a ball that stops there or turns round. Before the line, and in a park without a net, they stay lit.
+# Alone it rides a few balls at 90 Hz. All of them: --all --rate=60|90|120 [--park=islands|crown] [--only=past|deep|behind|lamp]
 # One share of them, so that several machines can divide them: --share=1/4 to --share=4/4. ROWS says how many it rode.
 
 const Game := preload("res://src/game.gd")
@@ -36,6 +38,11 @@ const THROWS_MOST := 2
 const DEEPER_M := 1.2
 # A ball has its card within so many ticks of touching the net, and sinks no further after it.
 const TOUCH_TICKS := 3.0
+# A lamp goes out within so many ticks of the ball rolling behind the arches, and is back this soon after it stopped there.
+const LAMP_TICKS := 3
+const LAMP_BACK_S := 1.5
+# Parks without a net under them, with water behind the arches and with none.
+const NO_NET := [1, 3]
 const STILL_MPS := 0.5
 const STILL_S := 3.0
 const RIDE_S := 40.0
@@ -154,6 +161,18 @@ func _run() -> void:
 		if only in ["", "past", "deep"]:
 			if _mine():
 				await _falls_deep(park, 12 if all else 6)
+		if only in ["", "past", "lamp"]:
+			for stick: String in ["forward", "nothing"]:
+				if _mine():
+					await _lamps_out(park, stick)
+			if _mine():
+				await _lamps_come_back(park)
+			if _mine():
+				await _lamps_stay(park, true)
+			if _mine():
+				await _lamps_stay(park, false)
+			if _mine():
+				await _lamps_without_a_net(park)
 		if only in ["", "behind"]:
 			var grid: Array = PARKS[park].behind
 			for along: float in grid[0] if all else [grid[0][2]]:
@@ -409,6 +428,118 @@ func _keeps_the_drop(park: String) -> void:
 	t.eq("%s %d Hz and an open arch gives the same" % [park, hz], gains[0], gains[1])
 
 
+func _lamps() -> int:
+	return game.hud.edge_markers.targets().size()
+
+
+# Through a gap and over the edge: no lamp in any step until the park has ended.
+func _lamps_out(park: String, stick: String) -> void:
+	if not await _won(park):
+		return
+	var way := _way(offers[0])
+	game.player.reset_to(_spot(offers, -BEFORE_M, GAP_M), way * 21.0)
+	game.camera.snap(way)
+	var first := _lamps()
+	var behind := 0
+	var steps := 0
+	var lit := 0
+	for i in int(RIDE_S) * hz:
+		game.player.source.hold = _stick(way) if stick == "forward" else {}
+		await physics_frame
+		if game.run.stage != PARKS[park].stage or not game.flow.state in [game.flow.GATES, game.flow.LAUNCH]:
+			break
+		behind += int(_rolls(offers[0].at.y) and (game.player.ball_position() - offers[0].at).dot(way) > 0.0)
+		if behind > LAMP_TICKS:
+			steps += 1
+			lit += int(_lamps() > 0)
+	game.player.source.hold = {}
+	print("PASSED %s %d Hz lamps, %s: %d before the line, lit in %d of %d steps behind it, card %s" % [park, hz, stick, first, lit, steps, cards])
+	t.check("%s %d Hz no lamp leads back a ball on its way out, %s" % [park, hz, stick], first > 0 and steps > hz and lit == 0 and cards.size() == 1, "%d first, lit in %d of %d steps, %s" % [first, lit, steps, cards])
+
+
+# Through a gap, stopped behind it, and back: the lamps go out once and come back once.
+func _lamps_come_back(park: String) -> void:
+	if not await _won(park):
+		return
+	var way := _way(offers[0])
+	game.player.reset_to(_spot(offers, -BEFORE_M, GAP_M), way * 12.0)
+	game.camera.snap(way)
+	var was := true
+	var out := 0
+	var back := 0
+	var slow_s := INF
+	var back_s := INF
+	for i in 15 * hz:
+		var along: float = (game.player.ball_position() - offers[0].at).dot(way)
+		if back > 0 and along < -BEFORE_M or not cards.is_empty() or throws > 0:
+			break
+		game.player.source.hold = _stick(-way) if out > 0 else {}
+		await physics_frame
+		var lit := _lamps() > 0
+		out += int(was and not lit)
+		back += int(lit and not was)
+		if slow_s == INF and out > 0 and game.player.state.velocity.dot(way) < 1.0:
+			slow_s = float(i) / hz
+		if back_s == INF and back > 0:
+			back_s = float(i) / hz
+		was = lit
+	game.player.source.hold = {}
+	print("PASSED %s %d Hz lamps of a ball that turns round: out %d times, back %d times, %.2f s after it was slow" % [park, hz, out, back, back_s - slow_s])
+	t.check("%s %d Hz the lamps come back once for a ball that turns round" % [park, hz], out == 1 and back == 1 and was and back_s - slow_s <= LAMP_BACK_S and cards.is_empty() and throws == 0,
+		"out %d, back %d, after %.2f s, %s, %d throws" % [out, back, back_s - slow_s, cards, throws])
+
+
+# A ball that hops before the line, or falls beside the deck there and is thrown back: the lamps stay lit.
+func _lamps_stay(park: String, hops: bool) -> void:
+	if not await _won(park):
+		return
+	var way := _way(offers[0])
+	var off: Array = PARKS[park].off
+	var at := _spot(offers, off[0], off[1])
+	if hops:
+		game.player.reset_to(_spot(offers, -36.0, GAP_M), way * 8.0)
+		game.player.source.press = {"jump_pressed": true}
+	else:
+		game.player.reset_to(Vector3(at.x, offers[0].at.y, at.z))
+	var steps := 0
+	var dark := 0
+	var air := 0
+	while steps < (2 if hops else 15) * hz and throws == 0:
+		await physics_frame
+		steps += 1
+		dark += int(_lamps() == 0)
+		air += int(not game.player.state.grounded)
+	t.check("%s %d Hz the lamps stay lit for a ball that %s" % [park, hz, "hops before the line" if hops else "falls before the line"], dark == 0 and air > hz / 5 and cards.is_empty() and throws == int(not hops),
+		"dark in %d of %d steps, %d in the air, %d throws" % [dark, steps, air, throws])
+
+
+# Behind the arches of the other parks, the lamps are as many as the arches.
+func _lamps_without_a_net(park: String) -> void:
+	for stage: int in NO_NET:
+		offers = []
+		game.flow.enter_stage(stage, Vector3.ZERO, false)
+		for i in 3:
+			await physics_frame
+		game.flow.unseal()
+		for i in 20 * hz:
+			await physics_frame
+			if not offers.is_empty():
+				break
+		if not t.check("%s %d Hz stage %d opens its arches" % [park, hz, stage], not offers.is_empty()):
+			continue
+		var way := _way(offers[0])
+		game.player.reset_to(_spot(offers, 10.0, GAP_M), way * 12.0)
+		var steps := 0
+		var wrong := 0
+		for i in hz:
+			await physics_frame
+			if game.flow.state != game.flow.GATES:
+				break
+			steps += 1
+			wrong += int(_lamps() != offers.size())
+		t.check("%s %d Hz stage %d keeps its lamps behind the arches" % [park, hz, stage], steps > hz / 4 and wrong == 0, "other than %d in %d of %d steps" % [offers.size(), wrong, steps])
+
+
 # A ball that falls beside the deck before the line, with `turned` after it had been behind the line and rolled back.
 func _thrown_back(park: String, turned: bool) -> void:
 	if not await _won(park):
@@ -535,7 +666,7 @@ func _falls_deep(park: String, falls: int) -> void:
 	for catch in 2:
 		passed.note(PassedArches.NET_CATCH)
 		for tick: Array in [[Vector3.DOWN * 40.0, false], [Vector3.DOWN * 20.0, true], [Vector3.ZERO, true], [Vector3.UP * 50.0, false]]:
-			gives.append(passed.step(under, tick[0], tick[1], false, offers))
+			gives.append(passed.step(1.0 / hz, under, tick[0], tick[1], false, offers))
 	t.check("%s %d Hz the ground under the net is no deck" % [park, hz], gives.max() == -1, str(gives))
 
 
