@@ -34,3 +34,20 @@ stage_entry_stall_guard_test: FAIL (1 of 52 checks)
 [every place that pushes the ball is driven here] ["combat/ball_sense.gd:sense", "dev/heat_yard.gd:_throw", "presentation/great_fight.gd:_throw", "world/great_ball.gd:_place", "world/great_bout.gd:_place", "world/great_climb.gd:_place", "world/wish_thing.gd:_take", "world/world.gd:_lay_heat", "world/world.gd:_roll_great_ball"] -> FAIL
 world_momentum_test: FAIL (1 of 664 checks)
 ```
+
+## 62fb778ff3 (t3/parts-leak-fix)
+
+Import for this commit: second pass crashed (SIGABRT) again; all 4,939 assets have their output files. SCRIPT ERROR lines: 0 in all three.
+
+- machine_parts_no_leak: `machine_parts_no_leak_test: PASS (10 checks)`, exit 0, 40 s, failing lines: none
+- enemy_ground_contact: **RED** `enemy_ground_contact_test: FAIL (1 of 21 checks)`, exit 1, 73 s
+- trough_wreck (run alone): **RED** `trough_wreck_test: FAIL (1 of 162 checks)`, exit 1, 146 s
+
+Failing lines, verbatim:
+
+```
+[hooker stands on the flat] hooker on the flat ((0.0, 44.06798, -117.7511)): sinks 0.76 m, floats 0.01 m, measured 79 frames -> FAIL
+enemy_ground_contact_test: FAIL (1 of 21 checks)
+[span 9 half 1, 25 m/s: no piece of the trough stops the ball] ["Footings_Span10_Body", "Footings_Span10_Body", "Footings_Span10_Body", "Footings_Span10_Body", "Footings_Span10_Body", "Footings_Span10_Body", "Footings_Span10_Body"] -> FAIL
+trough_wreck_test: FAIL (1 of 162 checks)
+```
