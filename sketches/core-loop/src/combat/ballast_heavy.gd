@@ -29,6 +29,7 @@ const BRAKE_DROP := 0.3
 const PRIMARY_WARN := 1.1
 const PRIMARY_LIVE := 0.2
 const TUG_WARN := 0.90
+const TURN_RATE := PI / TUG_WARN
 const TUG_LIVE := 1.60
 const TUG_LENGTH := 16.0
 const TUG_WIDTH := 3.4
@@ -51,6 +52,7 @@ var perch_at := Vector3.ZERO
 var stake: Node3D
 var staked := false
 
+var _heading := 0.0
 var _scan := 0.0
 var _slab: MeshInstance3D
 var _body: MeshInstance3D
@@ -65,6 +67,7 @@ static var _shared: Array = []
 
 
 func _configure(threat: float) -> void:
+	_heading = rotation.y
 	_set_health(HP * threat)
 	scrap_value = 8
 	weight = PLANT_WEIGHT
@@ -198,7 +201,18 @@ func _roam(to_ball: Vector3) -> Vector3:
 	return to.normalized() * walk_speed
 
 
+# A new prediction can be behind us. Jolt gives the wide brakes the
+# angular velocity of the whole turn if we snap to it in one step.
+func _facing(to_ball: Vector3) -> void:
+	if to_ball.length() > 0.5:
+		_heading = _facing_yaw(to_ball)
+		if _gait != null:
+			_gait.committed()
+
+
 func _move_body(delta: float, desired: Vector3) -> void:
+	# Turn once per movement step, even if roam and commit both aimed.
+	rotation.y = rotate_toward(rotation.y, _heading, TURN_RATE * delta)
 	if desired.length_squared() > 0.0 and IslandEdge.falls_ahead(terrain, global_position, desired, EDGE_GUARD, RING_DROP * 0.5):
 		desired = Vector3.ZERO
 	super(delta, desired)

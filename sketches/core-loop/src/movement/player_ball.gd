@@ -31,6 +31,15 @@ const RAM := "ram"
 const SLAM := "slam"
 const BOW_REACH := 1.0
 const CRUSH_PASS := 0.3
+# How long the speed a blow gave is not turned on whoever dealt it.
+const SHOVED_GRACE := 0.4
+# A light machine that survives a ram is thrown aside and lies this long.
+const GIVE_WAY_SPEED := 12.0
+const GIVE_WAY_SECONDS := 1.0
+# From this speed a straight ram breaks a light machine in one blow. Straight: the machine's middle
+# lies no further than this off the ball's line.
+const BREAK_SPEED := 22.0
+const BREAK_ASIDE := 1.2
 const SWARM_BOWL_WEIGHT := 0.6
 # Longer than the gun takes to reload, so holding the trigger on a machine never drops the sprint.
 const SPRINT_FEED_S := 1.2
@@ -98,6 +107,9 @@ var dunk := Dunk.new()
 var redline := Redline.new()
 var _landing_mult := 1.0
 var _strike_target: Node3D
+# Untyped: the dealer may be freed while the grace runs.
+var _shoved_by = null
+var _shoved_left := 0.0
 var _strike_kind := ""
 var _approach_speed := 0.0
 var set_piece_phase := Callable()
@@ -152,6 +164,12 @@ var _speed_bank_rest_braked := false
 var _bow_check_queued := false
 var _crushing := {}
 var _crush_left := {}
+# Bodies a solid contact has just rammed. The bow, which looks again a moment later, leaves each
+# be for the seconds left and for as long as it is still in the bow: one contact is one ram.
+var _rammed := {}
+# The body the ball's own ram is being worked out on, where one is, and the velocity it came with.
+var _meeting_body: Node3D = null
+var _meeting := Vector3.ZERO
 var exceptions
 var _destructibles: Node = null
 var _destructibles_class := Callable()
@@ -179,6 +197,7 @@ func setup(tuning_ref, events_ref, spawn: Vector3) -> void:
 	_rigid.velocity_setting.connect(_keep_spin)
 	_rigid.teleporting.connect(_spin_clear)
 	_rigid.enemy_touched.connect(_on_enemy_touched)
+	_rigid.attacked.connect(_let_through)
 	_rigid.slammed.connect(_on_rigid_slammed)
 	_rigid.pylon_planted.connect(_on_pylon_planted)
 	_rigid.pylon_ejected.connect(func(v: Vector3): events.dismounted.emit(v))
@@ -348,6 +367,7 @@ func visual_root() -> Node3D:
 
 
 func reset_to(point: Vector3, velocity := Vector3.ZERO) -> void:
+	_shoved_left = 0.0
 	_bank_pending = {}
 	_drags.clear()
 	_clear_speed_bank()
@@ -921,6 +941,7 @@ func _physics_process(delta: float) -> void:
 	_was_hooked = kit.hooked
 	_publish_line(delta)
 	dunk.tick(delta)
+	_shoved_left = maxf(0.0, _shoved_left - delta)
 	if redline.mode != Redline.OFF:
 		if carried_by.is_valid() and carried_by.call():
 			redline.hold_fuse()
@@ -1774,6 +1795,11 @@ func _can_bowl(body: Node3D) -> bool:
 
 
 func _step_crush_timers(delta: float) -> void:
+	for id in _rammed.keys():
+		_rammed[id] -= delta
+		var body := instance_from_id(id) as Node3D
+		if _rammed[id] <= 0.0 and (body == null or _bow == null or not _bow.overlaps_body(body)):
+			_rammed.erase(id)
 	if _crush_left.is_empty():
 		return
 	var done: Array = []
@@ -1786,12 +1812,32 @@ func _step_crush_timers(delta: float) -> void:
 		_end_crush(int(id))
 
 
+# A blow from `dealer` is about to push the ball. A ball already fast enough to ram was coming at
+# them by itself; otherwise the speed the blow gives does not ram them for a moment.
+func shoved_by(dealer: Node3D) -> void:
+	if _at_ram_speed(state.planar_speed()):
+		return
+	_shoved_by = dealer
+	_shoved_left = SHOVED_GRACE
+
+
+func _spares(body: Node3D) -> bool:
+	return _shoved_left > 0.0 and is_instance_valid(_shoved_by) and body == _shoved_by
+
+
 func _try_crush(body: Node3D) -> void:
 	if _frozen or not body.is_in_group("enemy"):
 		return
 	var id := body.get_instance_id()
-	if _crushing.has(id):
+	# A smash the line brings home lands even on a body just rammed.
+	if _crushing.has(id) or (_rammed.has(id) and Augments.landing_body(kit) != body):
 		return
+	# The bow reaches all round, and a ball only crushes what it is moving into.
+	if Augments.landing_body(kit) != body:
+		var to: Vector3 = body.global_position - ball_position()
+		to.y = 0.0
+		if _spares(body) or planar_velocity().dot(to) <= 0.0:
+			return
 	var speed := planar_velocity().length()
 	var bowl := should_bowl_swarm(body, speed)
 	if not bowl and (state.tier < SpeedTier.CRUISE or not crush_check.is_valid() or not crush_check.call(body, RAM, speed)):
@@ -1816,7 +1862,9 @@ func _try_crush(body: Node3D) -> void:
 			body.knock(radial + Vector3.UP * 0.35, shove)
 		if body.has_method("flash"):
 			body.flash()
+	_meet(body, state.velocity)
 	struck.emit(body, RAM, _landing_force(RAM, speed))
+	_meet(null)
 	_bowl_if_killed(body, planar_velocity(), Contact.ram_knock(Augments.RAM_KNOCK, speed, heft(), _landing_mult))
 	if landing:
 		_finish_landing(body, closing)
@@ -2285,8 +2333,15 @@ func _rebounding(enemy: Node3D, before: Vector3, normal: Vector3) -> bool:
 
 # A normal collision keeps Jolt's velocity. Only these contacts choose their own exit.
 func _drives_contact(enemy: Node3D, before: Vector3, normal: Vector3) -> bool:
+	var speed := Vector2(before.x, before.z).length()
 	return _stomping(before, normal) or _rebounding(enemy, before, normal) \
-		or should_bowl_swarm(enemy, Vector2(before.x, before.z).length())
+		or should_bowl_swarm(enemy, speed) or _gives_way(enemy, speed)
+
+
+# An attacking body passes through once it has touched, so it cannot carry the ball along.
+func _let_through(body: PhysicsBody3D) -> void:
+	exceptions.hold(body)
+	exceptions.release(body)
 
 
 func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
@@ -2300,9 +2355,12 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 		smash_landing = enemy
 	var to_enemy := enemy.global_position - ball_position()
 	var before := pre_contact_velocity()
+	_meet(enemy, before)
 	var planar := Vector2(before.x, before.z).length()
 	var away := Vector3(to_enemy.x, 0.0, to_enemy.z)
 	away = away.normalized() if away.length() > 0.01 else Vector3.FORWARD
+	var gives := _gives_way(enemy, planar)
+	var sprung := gives and _rebounding(enemy, before, normal)
 	if _stomping(before, normal):
 		refresh_air()
 		kit.rewind_left = 0.0
@@ -2314,10 +2372,12 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 		shockwave.emit(enemy.global_position, 0.6)
 		_strike_body(enemy, STOMP, -before.y, -before.y)
 		redline.spend(STOMP, ball_position(), _landing_force(STOMP, -before.y))
-	elif _rebounding(enemy, before, normal):
+	elif not gives and _rebounding(enemy, before, normal):
 		_rebound(enemy, normal, before, planar, away)
-	elif _at_ram_speed(planar):
-		if _can_bowl(enemy):
+	# A ball moving off from a machine that ran into it is not ramming it.
+	# A smash the line hauls up steeply is a ram too, however little of its speed goes across.
+	elif (_at_ram_speed(planar) and before.dot(away) > 0.0 and not _spares(enemy)) or (landing and _smash_breaks(enemy, before)):
+		if gives or _can_bowl(enemy):
 			var eid := enemy.get_instance_id()
 			_crushing[eid] = true
 			_crush_left[eid] = CRUSH_PASS
@@ -2330,12 +2390,67 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 		enemy.knock(away + Vector3.UP * 0.35, shove)
 		enemy.flash()
 		shockwave.emit(enemy.global_position, 1.0)
+		_rammed[enemy.get_instance_id()] = CRUSH_PASS
 		_strike_body(enemy, RAM, planar, -before.dot(normal))
 		_bowl_if_killed(enemy, away, shove)
+		if gives:
+			_throw_aside(enemy, before)
+		# A body that would have sent the ball back still pays what a rebound pays.
+		if sprung:
+			refresh_air()
+			events.emit_unfelt_rebound(enemy, before.length())
 		redline.spend(RAM, ball_position(), _landing_force(RAM, planar))
 	if landing:
 		_finish_landing(enemy, closing)
 	smash_landing = null
+	_meet(null)
+
+
+# A rolling ball is never stopped by a light machine, one that survives included.
+func _gives_way(enemy: Node3D, speed: float) -> bool:
+	return _at_ram_speed(speed) and enemy.has_method("give_way") and Grip.light(enemy)
+
+
+func _smash_breaks(enemy: Node3D, before: Vector3) -> bool:
+	return before.length() >= BREAK_SPEED and Grip.light(enemy)
+
+
+func _meet(body: Node3D, velocity := Vector3.ZERO) -> void:
+	_meeting_body = body
+	_meeting = velocity
+
+
+# True while the ball's own contact with `enemy` is worked out, where it meets it fast and straight.
+# A special that hits as a ram from elsewhere is not one. A harpoon smash is aimed by its line, so
+# only its speed counts.
+func fast_straight_ram(enemy: Node3D) -> bool:
+	if enemy != _meeting_body:
+		return false
+	if enemy == smash_landing:
+		return _meeting.length() >= BREAK_SPEED
+	var way := Vector3(_meeting.x, 0.0, _meeting.z)
+	# A ball on the ground keeps the speed a slope gives it; in the air only its way across counts.
+	if (_meeting.length() if state.grounded else way.length()) < BREAK_SPEED or way.is_zero_approx():
+		return false
+	var to := enemy.global_position - ball_position()
+	to.y = 0.0
+	return to.dot(way) > 0.0 and absf(way.normalized().cross(to).y) <= BREAK_ASIDE
+
+
+# True while the ball's own contact with `enemy` is worked out and the ball is at cruise or faster.
+func rams_at_cruise(enemy: Node3D) -> bool:
+	return enemy == _meeting_body and state.tier >= SpeedTier.CRUISE
+
+
+# Out of the ball's way: to its own side of the ball's path, and ahead.
+func _throw_aside(enemy: Node3D, before: Vector3) -> void:
+	if not is_instance_valid(enemy) or enemy.is_dead():
+		return
+	var heading := Vector3(before.x, 0.0, before.z).normalized()
+	var side := heading.cross(Vector3.UP)
+	if side.dot(enemy.global_position - ball_position()) < 0.0:
+		side = -side
+	enemy.give_way((side + heading * 0.5).normalized(), GIVE_WAY_SPEED, GIVE_WAY_SECONDS)
 
 
 func _bowl_if_killed(enemy: Node3D, direction: Vector3, shove: float) -> void:
@@ -2399,7 +2514,7 @@ func _rebound(enemy: Node3D, normal: Vector3, before: Vector3, planar: float, aw
 	enemy.knock(away + Vector3.UP * 0.2, 6.0 * _landing_mult)
 	enemy.flash()
 	shockwave.emit(enemy.global_position, 0.8)
-	if _at_ram_speed(planar):
+	if _at_ram_speed(planar) and not _spares(enemy):
 		_strike_body(enemy, RAM, planar, -before.dot(normal))
 		_bowl_if_killed(enemy, away, Contact.ram_knock(Augments.RAM_KNOCK, planar, heft(), _landing_mult))
 		redline.spend(RAM, ball_position(), _landing_force(RAM, planar))

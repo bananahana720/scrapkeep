@@ -7,10 +7,11 @@ extends RefCounted
 # Stage 1 to 6: warning before a hit, least time between two hits, attackers at
 # once, small machines that may attack at once while a Warden or boss is awake,
 # the width of the arc the pack leaves open, and the share of the standard hull
-# (core/damage_rule.gd) an ordinary hit costs (rolling or stopped).
+# (core/damage_rule.gd) an ordinary hit costs (rolling or stopped). "slow_gap" books
+# blows on a slow ball further apart than any two hits have to be, unless its player holds on to a wall.
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const STAGES := [
-	{"warn": 1.5, "gap": 0.6, "attackers": 3, "in_fight": 3, "exit_deg": 90.0, "hit": 0.10},
+	{"warn": 1.5, "gap": 0.6, "slow_gap": 2.0, "attackers": 3, "in_fight": 3, "exit_deg": 90.0, "hit": 0.10},
 	{"warn": 1.4, "gap": 0.55, "attackers": 3, "in_fight": 3, "exit_deg": 84.0, "hit": 0.12},
 	{"warn": 1.3, "gap": 0.45, "attackers": 3, "in_fight": 3, "exit_deg": 78.0, "hit": 0.13},
 	{"warn": 1.2, "gap": 0.45, "attackers": 3, "in_fight": 3, "exit_deg": 72.0, "hit": 0.14},
@@ -51,6 +52,8 @@ static var _anchor := Vector3.ZERO
 static var _ball_at := Vector3.ZERO
 static var _exit_yaw := INF
 static var _loose := 0
+# A booking's number for one attacker and slot, in the order first asked for.
+static var _serials := {}
 static var _big_fight := false
 
 
@@ -58,6 +61,7 @@ static func _reset() -> void:
 	_clock = 0.0
 	_seen_frame = -1
 	_entries = {}
+	_serials = {}
 	_last_hit = -INF
 	_stage = 1
 	_slow_since = -INF
@@ -90,6 +94,10 @@ static func seconds(tick_count: float) -> float:
 
 static func row() -> Dictionary:
 	return STAGES[clampi(_stage, 1, STAGES.size()) - 1]
+
+
+static func _booked_gap() -> float:
+	return float(row().gap if _mounted else row().get("slow_gap", row().gap))
 
 
 static func hit_share(stage: int) -> float:
@@ -147,7 +155,7 @@ static func watch(at: Vector3, speed: float, mounted_now: bool, stage: int, big_
 
 
 static func _key(unit: Object, slot: int) -> int:
-	return unit.get_instance_id() * 4 + slot
+	return _serials.get_or_add([unit.get_instance_id(), slot], _serials.size() + 1)
 
 
 static func entry_of(unit: Object, slot := MAIN) -> Dictionary:
@@ -163,7 +171,7 @@ static func reserve(unit: Node3D, lead: float, slot := MAIN) -> void:
 	var at := t + ticks(lead)
 	if _slow:
 		var rules := row()
-		var gap := ticks(rules.gap)
+		var gap := ticks(_booked_gap())
 		# A second blow comes from an attack already on screen, often with the
 		# ball held, so it keeps the gap without a fresh full warning.
 		var notice: float = lead if slot == FOLLOW_UP else maxf(lead, rules.warn)
@@ -174,24 +182,47 @@ static func reserve(unit: Node3D, lead: float, slot := MAIN) -> void:
 			if at > other - gap and at < other + gap:
 				at = other + gap
 	_write(unit, slot, at, t)
+	plan(unit, lead, slot)
+
+
+# How long before its landing the unit now has to start: it changes as the unit and the ball move.
+static func plan(unit: Node3D, lead: float, slot := MAIN) -> void:
+	var entry := entry_of(unit, slot)
+	if not entry.is_empty():
+		entry.lead = ticks(lead)
+
+
+# Whether the unit waits with a booking on a slow ball and has to start at most this many ticks from now.
+# Every machine asks this on its steps, so it looks only and numbers nobody.
+static func starts_within(unit: Object, tick_count: float) -> bool:
+	if not _slow or _entries.is_empty():
+		return false
+	var entry: Dictionary = _entries.get(_serials.get([unit.get_instance_id(), MAIN], 0), {})
+	return not entry.is_empty() and not entry.started and now() >= float(entry.tick) - float(entry.lead) - tick_count
 
 
 # An attack that goes now and lands `lead` seconds on, whatever else is booked.
 # Later reservations keep their distance from it.
 static func claim(unit: Node3D, lead: float, slot := MAIN, big := false) -> void:
 	var t := now()
-	_write(unit, slot, t + ticks(lead), t, big)
+	_write(unit, slot, t + ticks(lead), t, true, big)
 
 
-static func _write(unit: Node3D, slot: int, at: float, booked: float, big := false) -> void:
+static func _write(unit: Node3D, slot: int, at: float, booked: float, started := false, big := false) -> void:
 	var key := _key(unit, slot)
-	_entries[key] = {"id": key, "unit": unit, "by": unit.get_instance_id(), "tick": at, "booked": booked,
-		"from": unit.global_position, "loose": false, "big": big}
+	_entries[key] = {"id": key, "unit": unit, "tick": at, "booked": booked, "from": unit.global_position, "loose": false,
+		"by": unit.get_instance_id(), "pack": int(unit.get_meta("pack_seq", -1)), "started": started, "big": big, "lead": 0.0}
 
 
 static func due(unit: Object, lead: float, slot := MAIN) -> bool:
 	var entry := entry_of(unit, slot)
 	return not entry.is_empty() and now() >= float(entry.tick) - ticks(lead)
+
+
+# Whether the unit's booked landing has gone by, so that pending() has given its place to somebody else.
+static func passed(unit: Object, slot := MAIN) -> bool:
+	var entry := entry_of(unit, slot)
+	return not entry.is_empty() and now() >= float(entry.tick)
 
 
 # Whether an attack this slow to arrive has missed the unit's booking already.
@@ -208,7 +239,7 @@ static func keeps_gap(unit: Node3D, lead: float, slot := MAIN) -> bool:
 	var lands := now() + ticks(lead)
 	if not _slow or lands <= float(entry.tick) + ticks(LATE_S):
 		return true
-	var gap := ticks(row().gap)
+	var gap := ticks(_booked_gap())
 	var taken: Array = _entries.values().filter(func(e: Dictionary) -> bool: return e.id != entry.id).map(
 		func(e: Dictionary) -> float: return e.tick)
 	taken.sort()
@@ -234,6 +265,7 @@ static func loose(unit: Object, slot := MAIN) -> void:
 	_loose += 1
 	entry.id = -_loose
 	entry.loose = true
+	entry.started = true
 	_entries[entry.id] = entry
 
 
@@ -254,6 +286,16 @@ static func pending() -> int:
 		if entry.tick > t:
 			count += 1
 	return count
+
+
+# Who in this pack has a blow on its way that has not landed, a shell in the air included.
+static func on_their_way(pack: int) -> Array:
+	var t := now()
+	var out: Array = []
+	for entry in _entries.values():
+		if entry.pack == pack and entry.started and entry.tick > t:
+			out.append(entry.by)
+	return out
 
 
 # How many small machines may attack at once, or 0 while no Warden or boss is awake.
@@ -309,7 +351,7 @@ static func next_striker() -> Node3D:
 
 
 static func _prune() -> void:
-	var cutoff := now() - ticks(row().gap)
+	var cutoff := now() - ticks(_booked_gap())
 	for id in _entries.keys():
 		var entry: Dictionary = _entries[id]
 		if entry.tick < cutoff or (not entry.loose and not is_instance_valid(entry.unit)):
@@ -356,10 +398,18 @@ static func around(point: Vector3, spin: float) -> Vector3:
 		var off := angle_difference(_exit_yaw, yaw_to(point))
 		var clear := absf(off) - exit_half()
 		if clear < 0.25:
-			return side * (signf(off) if off != 0.0 else spin)
+			return side * side_from(point, spin)
 		if clear < 0.5 and spin * off < 0.0:
 			return Vector3.ZERO
 	return side * spin * 0.45
+
+
+# Which way round leads away from the way out, or `spin` while there is none.
+static func side_from(point: Vector3, spin: float) -> float:
+	if not exit_open():
+		return spin
+	var off := angle_difference(_exit_yaw, yaw_to(point))
+	return signf(off) if off != 0.0 else spin
 
 
 # On a mount the way out is where the launch goes. On the ground it is the open

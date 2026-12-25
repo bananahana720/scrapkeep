@@ -36,6 +36,8 @@ var rake_shapes: Array = []
 var seized := {}
 var thrown := 0
 var clamp_hurls: Array = []
+# Where the claw last set each body it holds, tows or hurls.
+var _put := {}
 var last_clamp_hurl := {}
 var beat3_lunge := {}
 var last_beat3_lunge := {}
@@ -123,6 +125,7 @@ func _hold(enemy: Node3D) -> void:
 
 
 func _release(enemy: Node3D) -> void:
+	_put.erase(enemy)
 	tow.erase(enemy)
 	hurls = hurls.filter(func(h): return h["enemy"] != enemy)
 	clamp_hurls = clamp_hurls.filter(func(h): return h["enemy"] != enemy)
@@ -150,6 +153,36 @@ func _pull(enemy: Node3D, toward: Vector3, speed: float) -> void:
 	var push: Vector3 = enemy._knock
 	push.y = vertical
 	enemy._knock = push
+
+
+# While the claw holds a body, only the claw moves it: it starts from rest, what it does for itself between two steps
+# of the claw is taken back, and it keeps no speed from the claw's move.
+func _take(enemy: Node3D) -> void:
+	_hold(enemy)
+	enemy.velocity = Vector3.ZERO
+	_put[enemy] = enemy.global_position
+
+
+# `own_height` leaves the body its own fall while the claw moves it only across the ground.
+func _take_back(enemy: Node3D, own_height := false) -> void:
+	if _put.has(enemy):
+		var at: Vector3 = _put[enemy]
+		if own_height:
+			at.y = enemy.global_position.y
+		enemy.global_position = at
+
+
+func _carry_body(enemy: Node3D, travel: Vector3, delta: float) -> void:
+	enemy.velocity = travel / maxf(delta, 0.001)
+	enemy.move_and_slide()
+	enemy.velocity = Vector3.ZERO
+	_put[enemy] = enemy.global_position
+
+
+func _let_go(enemy: Node3D) -> void:
+	if _alive(enemy):
+		enemy.velocity = Vector3.ZERO
+	_put.erase(enemy)
 
 
 func _arrival(target: Vector3) -> Vector3:
@@ -339,7 +372,7 @@ func tech(id: String, beat: int, ball: Vector3, aim: Vector3, heft: float) -> in
 			if _movable(enemy):
 				if id == "redjaw_rend" and tow.size() < 2 + _class():
 					tow.append(enemy)
-					_hold(enemy)
+					_take(enemy)
 					if enemy.has_method("open_ring_out"):
 						enemy.open_ring_out()
 				elif id == "vice_leap":
@@ -348,7 +381,7 @@ func tech(id: String, beat: int, ball: Vector3, aim: Vector3, heft: float) -> in
 					if enemy.has_method("open_ring_out"):
 						enemy.open_ring_out()
 					hurls.append({"enemy": enemy, "from": enemy.global_position, "to": ult.current_leg_target(), "time": 0.0, "seconds": left})
-					_hold(enemy)
+					_take(enemy)
 		for enemy in tow.duplicate():
 			if _alive(enemy):
 				_hit_piece(enemy, CHEW_DAMAGE * heft, ball, false)
@@ -456,11 +489,11 @@ func _step_piece(delta: float) -> void:
 		if not _movable(enemy):
 			tow.remove_at(i)
 			continue
+		_take_back(enemy)
 		var target := ball - heading * 3.0 + side * (0.75 if i % 2 == 0 else -0.75)
 		var distance: float = enemy.global_position.distance_to(target)
 		_pull(enemy, target, minf(90.0, distance / maxf(delta, 0.001)))
-		enemy.velocity = (target - enemy.global_position).limit_length(90.0 * delta) / maxf(delta, 0.001)
-		enemy.move_and_slide()
+		_carry_body(enemy, (target - enemy.global_position).limit_length(90.0 * delta), delta)
 		enemy._knock = Vector3.ZERO
 		for other in _enemies():
 			if other != enemy and not tow.has(other) and not _protected(other) and other.global_position.distance_to(enemy.global_position) <= 1.5:
@@ -470,11 +503,11 @@ func _step_piece(delta: float) -> void:
 		if not _movable(enemy):
 			hurls.erase(h)
 			continue
+		_take_back(enemy)
 		h["time"] = minf(float(h["seconds"]), float(h["time"]) + delta)
 		var f := float(h["time"]) / float(h["seconds"])
 		var next: Vector3 = (h["from"] as Vector3).lerp(h["to"], f) + Vector3.UP * sin(PI * f) * 3.0
-		enemy.velocity = (next - enemy.global_position) / maxf(delta, 0.001)
-		enemy.move_and_slide()
+		_carry_body(enemy, next - enemy.global_position, delta)
 		enemy._knock = Vector3.ZERO
 	if not _vice.is_empty():
 		_vice["clock"] += delta
@@ -494,6 +527,8 @@ func _hold_broken(_kind: String, method: String) -> void:
 
 
 func _clear_piece() -> void:
+	for enemy in _put.keys():
+		_let_go(enemy)
 	tow.clear()
 	hurls.clear()
 	_vice = {}
@@ -554,7 +589,7 @@ func try_seize(candidates: Array) -> Node3D:
 		"heft": _class(),
 		"claw_material": "worn_steel",
 	}
-	_hold(best)
+	_take(best)
 	if combat.ctx.player.tree.knob("clamp_carry"):
 		seized["keep"] = true
 		seized["struck"] = {}
@@ -598,9 +633,9 @@ func _step_carry(held: Node3D, delta: float) -> void:
 	var over := sqrt(Weapons.CARRY_OFFSET * Weapons.CARRY_OFFSET - room * room)
 	seized["lift"] = move_toward(float(seized.get("lift", 0.0)), over, CARRY_LIFT_SPEED * delta)
 	var to: Vector3 = ball + aim * Weapons.CARRY_OFFSET + Vector3.UP * float(seized["lift"])
+	_take_back(held)
 	held.end_throw()
-	held.velocity = ((to - held.global_position) / maxf(delta, 0.001)).limit_length(90.0)
-	held.move_and_slide()
+	_carry_body(held, (to - held.global_position).limit_length(90.0 * delta), delta)
 	seized["room"] = (held.global_position - ball).dot(aim)
 	var speed: float = ctx.player.planar_velocity().length()
 	var now: float = combat.sim_clock()
@@ -708,9 +743,11 @@ func _step_clamp_hurl(delta: float) -> void:
 				_launch_seized()
 			elif float(seized["elapsed"]) >= 0.06:
 				var aim: Vector3 = combat.flat_aim()
+				_take_back(held, true)
 				var hold_pos: Vector3 = ctx.player.ball_position() + aim * Weapons.CLAMP_HURL_HOLD_OFFSET
 				hold_pos.y = held.global_position.y
 				held.global_position = held.global_position.move_toward(hold_pos, 22.0 * delta)
+				_put[held] = held.global_position
 	if clamp_hurls.is_empty():
 		return
 	var live_enemies := _enemies()
@@ -723,6 +760,7 @@ func _step_clamp_hurl(delta: float) -> void:
 		h["left"] = float(h["left"]) - delta
 		var dir: Vector3 = h["dir"]
 		var speed: float = float(h["speed"])
+		_take_back(enemy, true)
 		var prev_pos: Vector3 = enemy.global_position
 		var step_dt: float = maxf(delta, 0.001)
 		var lookahead: Vector3 = prev_pos + dir * (speed * step_dt + Weapons.CLAMP_HURL_WALL_RADIUS * 0.5)
@@ -734,9 +772,14 @@ func _step_clamp_hurl(delta: float) -> void:
 					if not (h["walls_broken"] as Array).has(bid):
 						(h["walls_broken"] as Array).append(bid)
 				last_clamp_hurl["walls_broken"] = (h["walls_broken"] as Array).duplicate()
+		enemy.still_knock()
 		enemy.velocity = Vector3(dir.x * speed, enemy.velocity.y, dir.z * speed)
 		enemy.move_and_slide()
+		if enemy.has_method("slam_if_walled"):
+			enemy.slam_if_walled(dir * speed)
+		enemy.velocity = Vector3(0.0, enemy.velocity.y, 0.0)
 		var after_pos: Vector3 = enemy.global_position
+		_put[enemy] = after_pos
 		var sweep_end: Vector3 = after_pos if after_pos.distance_squared_to(prev_pos) > 0.0001 else lookahead
 		for other in live_enemies:
 			if other == enemy or not _alive(other):
@@ -755,6 +798,7 @@ func _step_clamp_hurl(delta: float) -> void:
 				combat.flung.emit(other)
 		if float(h["left"]) <= 0.0:
 			clamp_hurls.erase(h)
+			_put.erase(enemy)
 
 
 func trigger_beat3_lunge(aim_dir: Vector3) -> Dictionary:

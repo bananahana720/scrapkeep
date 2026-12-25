@@ -13,7 +13,7 @@ const FITTINGS := {
 }
 
 const ROWS := {
-	"line_cutter": {"faction": "fleet", "role": "punisher", "mechanic": "line_cut", "telegraph": Threat.Type.PROJECTILE, "holds": false,
+	"line_cutter": {"faction": "fleet", "role": "punisher", "mechanic": "line_cut", "telegraph": Threat.Type.PROJECTILE, "holds": false, "volley": true,
 		"breaks": ["glide"], "tag": "", "tests": "air", "script": "res://src/combat/line_cutter.gd", "world": 3,
 		"secondary": "boomerang", "secondary_counter": "rebite_and_bat_ringout",
 		"grown": "Every other throw lands on where you will touch down instead of your line.",

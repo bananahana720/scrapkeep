@@ -182,7 +182,10 @@ func _physics_process(delta: float) -> void:
 		hit = true
 		var away: Vector3 = target.ball_position() - landing
 		away.y = 0.0
-		away = away.normalized() if away.length() > 0.1 else Vector3.ZERO
+		# A shell that comes down on the ball sends it on the way the shell was going.
+		if away.length() <= 0.1:
+			away = Vector3(landing.x - origin.x, 0.0, landing.z - origin.z)
+		away = away.normalized()
 		hit_player.emit(DAMAGE, away * SHOVE + Vector3.UP * 3.0)
 	exploded.emit(landing, BLAST_RADIUS, hit)
 	queue_free()

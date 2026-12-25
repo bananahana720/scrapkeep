@@ -3,9 +3,15 @@ extends RefCounted
 # A slow ball books each attack by when it lands (LandingBook); a rolling one is
 # paced by when attacks start.
 const LandingBook := preload("res://src/combat/landing_book.gd")
+const PackMind := preload("res://src/combat/pack_mind.gd")
 const WaitingPlaces := preload("res://src/combat/waiting_places.gd")
 const OnTheHook := preload("res://src/combat/on_the_hook.gd")
+const Roster := preload("res://src/combat/roster.gd")
+const SightLine := preload("res://src/combat/sight_line.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 
+# The most marks one pack has on the ground at once.
+const MARKS_OF_A_PACK := 2
 const START := 6
 const PER_HEFT_CLASS := 1
 const PER_WORLD := 2
@@ -14,6 +20,10 @@ const MIN_GAP := 0.2
 const MAX_VOLLEY_JOIN := 2
 const ATTACKING := "attack_budget"
 const WAITING := "attack_budget_wait"
+const ASKED_META := "attack_budget_asked"
+# A place in the queue counts while its owner still asks. The slowest machine that can attack decides
+# every 16 ticks, about a quarter of this at 60 Hz.
+const LAPSE_S := 1.0
 const OFF_META := "attack_budget_off"
 const LAST_META := "attack_budget_last"
 const VOLLEY_META := "attack_budget_volley"
@@ -32,6 +42,11 @@ const ALLY_LATE := 3
 const ALLY_MIN_GAP := 0.25
 const HEAD_META := "_attack_budget_head"
 const ALLY_HEAD_META := "_attack_budget_ally_head"
+# A machine refused for want of a view looks again this long after.
+const LOOK_AGAIN_S := 0.2
+const BLIND_META := "attack_budget_blind_until"
+# How far above the ball a roof still stops an arc.
+const ROOF_M := 14.0
 
 static var _spatial_query := Callable()
 static var _head_cache := {}
@@ -39,9 +54,12 @@ static var _volley_count := 0
 static var _hold_until := -INF
 static var _peace_until := -INF
 static var _coming_in := {}
+# Looks taken, for the frame budget.
+static var looks := 0
 
 
 static func _reset() -> void:
+	looks = 0
 	_spatial_query = Callable()
 	_head_cache.clear()
 	_volley_count = 0
@@ -49,6 +67,7 @@ static func _reset() -> void:
 	_peace_until = -INF
 	_coming_in.clear()
 	LandingBook._reset()
+	PackMind.forget_all()
 	WaitingPlaces._reset()
 
 
@@ -59,6 +78,7 @@ static func reset_tree(tree: SceneTree) -> void:
 	_peace_until = -INF
 	_coming_in.clear()
 	LandingBook._reset()
+	PackMind.forget_all()
 	WaitingPlaces._reset()
 	if tree == null:
 		return
@@ -194,8 +214,8 @@ static func may_come_in(unit: Node) -> bool:
 # `lead` is the seconds from starting this attack to the earliest it can hurt.
 # A slow ball gets a landing time booked first, and true only once it is time to
 # start; keep asking with the latest lead until then. An attack that does no
-# damage books nothing.
-static func ask(unit: Node, lead := 0.0, hurts := true) -> bool:
+# damage books nothing. One that is not `aimed` at the ball needs no view of it.
+static func ask(unit: Node, lead := 0.0, hurts := true, aimed := true) -> bool:
 	if unit.is_in_group(ATTACKING):
 		return true
 	if clocked_out(unit) or OnTheHook.holds(unit) or _held(unit):
@@ -205,17 +225,27 @@ static func ask(unit: Node, lead := 0.0, hurts := true) -> bool:
 		return true
 	var tree := unit.get_tree()
 	if LandingBook.slow() and hurts:
-		return _ask_slow(unit, tree, lead)
+		return _ask_slow(unit, tree, lead, aimed)
 	_drop_reservation(unit)
+	# One that has just found the ball hidden does not bid: it would win its pack's turn and hold the others up.
+	if aimed and blind(unit):
+		withdraw(unit)
+		return false
+	var joins := _joins_volley(unit, tree)
+	if not (_room(unit) if joins else _its_turn(unit)):
+		withdraw(unit)
+		return false
 	_queue(unit)
 	if cap_for(unit) - attackers(tree) <= 0 or not _fight_room(unit, tree):
 		return false
-	var joins := _joins_volley(unit, tree)
 	if not joins:
 		if not _gap_open(tree):
 			return false
 		if not _is_head(unit, tree, WAITING, HEAD_META):
 			return false
+	if aimed and not has_view(unit):
+		withdraw(unit)
+		return false
 	unit.remove_from_group(WAITING)
 	_invalidate_head(tree, HEAD_META, unit)
 	unit.add_to_group(ATTACKING)
@@ -226,12 +256,36 @@ static func ask(unit: Node, lead := 0.0, hurts := true) -> bool:
 		_volley_count = 1
 	tree.root.set_meta(LAST_META, Engine.get_physics_frames())
 	tree.root.set_meta(VOLLEY_META, volley)
+	_take_turn(unit, lead)
 	if hurts:
 		LandingBook.claim(unit as Node3D, lead)
 	return true
 
 
-static func _ask_slow(unit: Node, tree: SceneTree, lead: float) -> bool:
+static func _its_turn(unit: Node) -> bool:
+	return _room(unit) and PackMind.may(unit as Node3D, int(unit.get_meta(PACK_META, -1)), unit.get("target"))
+
+
+static func _take_turn(unit: Node, lead: float) -> void:
+	PackMind.took(unit as Node3D, int(unit.get_meta(PACK_META, -1)), unit.get("target"), lead)
+
+
+# Whether one more mark of this pack may go on the ground.
+static func _room(unit: Node) -> bool:
+	var pack := int(unit.get_meta(PACK_META, -1))
+	if pack < 0:
+		return true
+	var out := {}
+	for other in unit.get_tree().get_nodes_in_group(ATTACKING):
+		if int(other.get_meta(PACK_META, -1)) == pack:
+			out[other.get_instance_id()] = true
+	for id in LandingBook.on_their_way(pack):
+		out[id] = true
+	out.erase(unit.get_instance_id())
+	return out.size() < MARKS_OF_A_PACK
+
+
+static func _ask_slow(unit: Node, tree: SceneTree, lead: float, aimed := true) -> bool:
 	if LandingBook.entry_of(unit).is_empty():
 		if LandingBook.in_exit((unit as Node3D).global_position):
 			withdraw(unit)
@@ -239,14 +293,37 @@ static func _ask_slow(unit: Node, tree: SceneTree, lead: float) -> bool:
 		_queue(unit)
 		if LandingBook.pending() >= _slow_cap(unit) or not _fight_room(unit, tree) or not _is_head(unit, tree, WAITING, HEAD_META):
 			return false
+		if aimed and not has_view(unit):
+			withdraw(unit)
+			return false
 		unit.remove_from_group(WAITING)
 		_invalidate_head(tree, HEAD_META, unit)
 		LandingBook.reserve(unit as Node3D, lead)
+	if aimed and not unit.is_in_group(ATTACKING) and blind(unit):
+		withdraw(unit)
+		return false
+	# Whoever let its landing go by, whatever held it up, comes back in only where a place is free.
+	if LandingBook.passed(unit) and LandingBook.pending() >= _slow_cap(unit):
+		return false
+	LandingBook.plan(unit as Node3D, lead)
+	# A bid has to stand for a moment before it wins the pack's turn, so it goes in that much before the start.
+	if not LandingBook.due(unit, lead + PackMind.DECIDE_S) or not _its_turn(unit):
+		return false
 	if not LandingBook.due(unit, lead) or not LandingBook.keeps_gap(unit as Node3D, lead):
 		return false
+	if aimed and not unit.is_in_group(ATTACKING) and not has_view(unit):
+		withdraw(unit)
+		return false
 	unit.add_to_group(ATTACKING)
+	_take_turn(unit, lead)
 	_stamp(unit, tree)
 	return true
+
+
+# Whether a machine that looks up only every `pause_ticks` ticks could miss the start of its booked attack,
+# or the moment to bid for it.
+static func starts_soon(unit: Node, pause_ticks: int) -> bool:
+	return LandingBook.starts_within(unit, pause_ticks + LandingBook.ticks(PackMind.DECIDE_S))
 
 
 static func _slow_cap(unit: Node) -> int:
@@ -274,7 +351,7 @@ static func ask_if_slow(unit: Node, lead: float) -> bool:
 		return _ask_slow(unit, unit.get_tree(), lead)
 	if not unit.is_in_group(ATTACKING):
 		withdraw(unit)
-		if not _fight_room(unit, unit.get_tree()):
+		if not _room(unit) or not _fight_room(unit, unit.get_tree()) or not has_view(unit):
 			return false
 		LandingBook.claim(unit as Node3D, lead)
 	return true
@@ -291,14 +368,11 @@ static func ask_follow_up(unit: Node, lead: float) -> bool:
 	if not _fight_room(unit, tree):
 		return false
 	if not LandingBook.slow():
-		if not (_gap_open(tree) or _joins_volley(unit, tree)):
+		if not (_gap_open(tree) or _joins_volley(unit, tree)) or not has_view(unit):
 			return false
 		LandingBook.claim(body, lead, LandingBook.FOLLOW_UP)
-	else:
-		if LandingBook.entry_of(unit, LandingBook.FOLLOW_UP).is_empty():
-			LandingBook.reserve(body, lead, LandingBook.FOLLOW_UP)
-		if not LandingBook.due(unit, lead, LandingBook.FOLLOW_UP):
-			return false
+	elif not _book_in_view(body, lead, LandingBook.FOLLOW_UP):
+		return false
 	_stamp(unit, tree)
 	return true
 
@@ -314,11 +388,60 @@ static func ask_elite(unit: Node, lead: float) -> bool:
 	if not _fight_room(unit, unit.get_tree()):
 		return false
 	if not LandingBook.slow():
+		if not has_view(unit):
+			return false
 		LandingBook.claim(unit as Node3D, lead, LandingBook.ELITE)
 		return true
-	if LandingBook.entry_of(unit, LandingBook.ELITE).is_empty():
-		LandingBook.reserve(unit as Node3D, lead, LandingBook.ELITE)
-	return LandingBook.due(unit, lead, LandingBook.ELITE)
+	return _book_in_view(unit as Node3D, lead, LandingBook.ELITE)
+
+
+# A booked landing for the blow in `slot`, held only while the ball is in view.
+static func _book_in_view(unit: Node3D, lead: float, slot: int) -> bool:
+	if LandingBook.entry_of(unit, slot).is_empty():
+		if not has_view(unit):
+			return false
+		LandingBook.reserve(unit, lead, slot)
+	if not LandingBook.due(unit, lead, slot):
+		return false
+	if not has_view(unit):
+		LandingBook.cancel(unit, slot)
+		return false
+	return true
+
+
+# No attack begins, and no warning appears, while solid ground or a wall stands between the machine and the
+# ball. Looked at when an attack is about to be granted, never every tick.
+static func has_view(unit: Node) -> bool:
+	var target = unit.get("target")
+	if not unit is Node3D or not is_instance_valid(target) or not target.has_method("ball_position"):
+		return true
+	if blind(unit):
+		return false
+	looks += 1
+	if sees_from(unit as Node3D, (unit as Node3D).global_position):
+		return true
+	unit.set_meta(BLIND_META, Engine.get_physics_frames() + ceili(LOOK_AGAIN_S * Engine.physics_ticks_per_second))
+	return false
+
+
+# Whether its last look, a moment ago, found the ball hidden.
+static func blind(unit: Node) -> bool:
+	return Engine.get_physics_frames() < int(unit.get_meta(BLIND_META, 0))
+
+
+# Whether the machine would see the ball if it stood `at` a spot. The ball's middle and its top must both be
+# hidden, so an edge does not disarm it. One that lobs needs only open sky over the ball.
+static func sees_from(unit: Node3D, at: Vector3) -> bool:
+	var space := unit.get_world_3d().direct_space_state
+	var ball: Vector3 = unit.get("target").ball_position()
+	var own: Array[RID] = []
+	if unit is CollisionObject3D:
+		own.append((unit as CollisionObject3D).get_rid())
+	if unit.has_method("lobs") and unit.lobs():
+		return SightLine.clear(space, ball, ball + Vector3.UP * ROOF_M, own)
+	var tall = unit.get("half_height")
+	var eye := at + Vector3.UP * (float(tall) if tall != null else 1.0)
+	return SightLine.clear(space, eye, ball, own) or SightLine.clear(space, eye, ball + Vector3.UP * Tuning.RADIUS, own)
 
 
 # A machine too big to be made to wait: the pack books around its blow.
@@ -361,6 +484,9 @@ static func _is_head(unit: Node, tree: SceneTree, group: String, meta_key: Strin
 	for other in tree.get_nodes_in_group(group):
 		if other == unit or not is_instance_valid(other):
 			continue
+		if group == WAITING and _lapsed(other):
+			other.remove_from_group(WAITING)
+			continue
 		var ticket := _ticket_for(other, group)
 		if _before(ticket, best_ticket):
 			best = other
@@ -389,9 +515,10 @@ static func volley_of(unit: Node) -> Array:
 	return [pack, String(unit.get("kind"))] if pack >= 0 else [-1, unit.get_instance_id()]
 
 
+# Kinds whose row says "volley" strike with their pack mate, as one blow to dodge once. All others take turns.
 static func _joins_volley(unit: Node, tree: SceneTree) -> bool:
 	return not _gap_open(tree) and _volley_count < MAX_VOLLEY_JOIN and int(unit.get_meta(PACK_META, -1)) >= 0 \
-		and tree.root.get_meta(VOLLEY_META, []) == volley_of(unit)
+		and tree.root.get_meta(VOLLEY_META, []) == volley_of(unit) and bool(Roster.row(String(unit.get("kind"))).get("volley", false))
 
 
 static func withdraw(unit: Node) -> void:
@@ -442,6 +569,7 @@ static func clocked_out(unit: Node) -> bool:
 
 # The attack is over or broken off: whatever had not landed never will.
 static func release(unit: Node) -> void:
+	PackMind.ended(unit as Node3D, int(unit.get_meta(PACK_META, -1)))
 	if unit.is_in_group(ATTACKING):
 		unit.remove_from_group(ATTACKING)
 	LandingBook.cancel(unit)
@@ -467,6 +595,12 @@ static func _queue(unit: Node) -> void:
 	if not unit.is_in_group(WAITING):
 		unit.set_meta(WAITING, Engine.get_physics_frames())
 		unit.add_to_group(WAITING)
+	unit.set_meta(ASKED_META, LandingBook.now())
+
+
+# Far off, held, frozen or shut in: whoever has stopped asking does not keep the others waiting.
+static func _lapsed(unit: Node) -> bool:
+	return LandingBook.now() - float(unit.get_meta(ASKED_META, -INF)) > LandingBook.ticks(LAPSE_S)
 
 
 static func _ticket(unit: Node) -> Array:

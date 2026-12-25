@@ -7,6 +7,8 @@ const Contact := preload("res://src/movement/contact.gd")
 const SolidWatch := preload("res://src/movement/solid_watch.gd")
 
 signal enemy_touched(enemy: Node3D, normal: Vector3)
+# An attacking body is on the ball: its contact must not push it beside the attack.
+signal attacked(body: PhysicsBody3D)
 signal slammed(at: Vector3, speed: float, flatness: float)
 signal pylon_planted(at: Vector3, banked_speed: float)
 signal pylon_ejected(velocity: Vector3)
@@ -29,6 +31,7 @@ var external_accel := Vector3.ZERO
 # True for a tick in which the ground under the ball turns it by its own rule.
 var ground_steers := false
 var _submitted := Vector3.INF
+var _submitted_spin := Vector3.ZERO
 var _incoming := Vector3.INF
 var _solved := Vector3.ZERO
 var _launched := false
@@ -50,6 +53,8 @@ var _carve_s := 0.0
 var _bump_wait := 0.0
 var _touching := {}
 var _met: Array = []
+# Bodies touching the ball at an attack's speed this tick.
+var _attacking: Array = []
 var _told := {}
 var _part_normals := {}
 var _held_landing: Node3D = null
@@ -232,6 +237,8 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 
 	var wish := Vector3.ZERO
 	var held: bool = Augments.holding(kit)
+	# A push from outside is in the ball's speed only after the solver's next step.
+	var pushed := Vector3.ZERO
 	var flying := not held and _flies_free(body_state)
 	if flying:
 		# Left to itself the spin dies down or stays behind a change of heading, and the landing pays for it in speed.
@@ -264,6 +271,7 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 
 		if external_accel != Vector3.ZERO:
 			body_state.apply_central_force(external_accel * mass)
+			pushed = external_accel * delta
 
 		var press := Rules.downforce(state, tuning)
 		if press != Vector3.ZERO and external_accel.dot(state.contact_normal) <= 0.0:
@@ -278,6 +286,11 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 	if contact_travel.is_finite():
 		body_state.linear_velocity = contact_travel
 		state.velocity = contact_travel
+		# Its surface has spun the ball too, and the ground would turn that into speed.
+		if not _attacking.is_empty():
+			body_state.angular_velocity = _submitted_spin
+	for body in _attacking:
+		attacked.emit(body)
 	var view: Basis = drive_basis if seen_basis == null else seen_basis
 	Augments.apply(kit, state, tuning, intent, view, body_state, drive_basis)
 	if kit != null and kit.gliding:
@@ -292,6 +305,7 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 		_last_fall_speed = 0.0
 		state.velocity = body_state.linear_velocity
 		_submitted = state.velocity
+		_submitted_spin = body_state.angular_velocity
 		return
 
 	var boost := Rules.boost(state, tuning, intent, wish, -view.z)
@@ -313,7 +327,9 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 		landed.emit(_last_fall_speed)
 	_last_fall_speed = falling
 	state.velocity = body_state.linear_velocity
-	_submitted = state.velocity
+	# What the ball is handed includes the push on its way: a contact on the next step keeps it.
+	_submitted = state.velocity + pushed
+	_submitted_spin = body_state.angular_velocity
 	_land_held(body_state)
 
 
@@ -329,12 +345,15 @@ func _turn_up(body_state: PhysicsDirectBodyState3D, torque: Vector3, flying: boo
 
 
 # Launches on an enemy-contact tick read pre-contact travel unless a world wall blocked it.
+# The ball also keeps that travel against an attacking body, whose push arrives with its hit.
 func _contact_travel(body_state: PhysicsDirectBodyState3D) -> Vector3:
-	if _launched or _met.is_empty() or not _incoming.is_finite() or not drives_contact.is_valid():
+	if _launched or (_met.is_empty() and _attacking.is_empty()) or not _incoming.is_finite() or not drives_contact.is_valid():
 		return Vector3.INF
 	for body in _met:
 		if not is_instance_valid(body):
 			return Vector3.INF
+		if _attacking.has(body):
+			continue
 		var normal := _contact_normal(body_state.transform.origin, body)
 		if not drives_contact.call(body, _incoming, normal):
 			_solid_blocked = true
@@ -454,6 +473,7 @@ func _note_enemies(body_state: PhysicsDirectBodyState3D) -> void:
 	var now := {}
 	var landing = Augments.landing_body(kit)
 	_met.clear()
+	_attacking.clear()
 	_told.clear()
 	_part_normals.clear()
 	_held_landing = null
@@ -462,6 +482,11 @@ func _note_enemies(body_state: PhysicsDirectBodyState3D) -> void:
 		if not (body is CollisionObject3D and body.is_in_group("enemy")):
 			continue
 		var id := body.get_instance_id()
+		# Jolt has just thrown the ball at this body's own speed.
+		var moving := body_state.get_contact_collider_velocity_at_position(i)
+		if moving.length() > Contact.ATTACK_SPEED and moving.dot(body_state.get_contact_local_normal(i)) > 0.0 \
+				and not _attacking.has(body):
+			_attacking.append(body)
 		var index := body_state.get_contact_collider_shape(i)
 		if index > 0 and body.shape_owner_get_owner(body.shape_find_owner(index)) == body:
 			var normal := body_state.get_contact_local_normal(i)

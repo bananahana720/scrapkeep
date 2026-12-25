@@ -49,7 +49,7 @@ const PRIMARY_WARN := 1.1
 const PRIMARY_LIVE := LAND_S
 
 const BUOY_MIN_POPS := 2
-const BUOY_WARN := 0.9
+const BUOY_WARN := TelegraphRecord.SHORT_WARN
 const BUOY_FLIGHT := 0.85
 const BUOY_RETURN_S := 0.35
 const BUOY_RANGE := 16.0
@@ -267,6 +267,10 @@ func attack_lead(_to_ball: Vector3) -> float:
 	return BUOY_WARN if _burst_count() >= BUOY_MIN_POPS else PRIMARY_WARN
 
 
+func strike_lead(to_ball: Vector3) -> float:
+	return BUOY_WARN + BUOY_FLIGHT * 0.4 if _burst_count() >= BUOY_MIN_POPS else attack_lead(to_ball)
+
+
 func _commit(to_ball: Vector3) -> Node3D:
 	var is_buoy := _burst_count() >= BUOY_MIN_POPS
 	_buoy_throw = is_buoy
@@ -277,7 +281,7 @@ func _commit(to_ball: Vector3) -> Node3D:
 	live_seconds = BUOY_FLIGHT if is_buoy else PRIMARY_LIVE
 	var lead_t := (BUOY_WARN + BUOY_FLIGHT * 0.4) if is_buoy else warn_seconds
 	var lead_cap := BUOY_LEAD_REACH if is_buoy else LEAD_REACH
-	var aim := _ahead(lead_t, lead_cap) - global_position
+	var aim := to_ball if _takes_turns() else _ahead(lead_t, lead_cap) - global_position
 	# Where a rolling ball has just been.
 	if not is_buoy and _player().speed_tier() >= SpeedTier.CRUISE:
 		aim -= target.planar_velocity().normalized() * BEHIND
@@ -308,6 +312,16 @@ func _go_live() -> void:
 		_buoy_pos = _origin + _heading * 2.0 + Vector3.UP * 0.65
 		if world_root != null and is_inside_tree():
 			FxLibrary.burst(world_root, "steam_puff", _origin + Vector3.UP * 1.4, 6)
+
+
+# A buoy already batted back is the ball's blow: a knock or a stagger no longer recalls it.
+func interrupt_speed() -> float:
+	return INF if _buoy_returned else super()
+
+
+func _stagger() -> void:
+	if not _buoy_returned:
+		super()
 
 
 func _live(delta: float) -> bool:

@@ -28,9 +28,12 @@ const HordePool := preload("res://src/combat/horde_pool.gd")
 const _Sight := preload("res://src/combat/sight.gd")
 const _Roster := preload("res://src/combat/roster.gd")
 const _EliteAffixes := preload("res://src/combat/elite_affixes.gd")
+const ViewSeeker := preload("res://src/combat/view_seeker.gd")
 
 enum LodTier { NEAR = 0, MID = 1, FAR = 2 }
 enum LodStepMode { NATIVE = 0, BATCHED = 1, MANUAL_TICK = 2 }
+# A machine in the middle distance decides once in this many ticks (HordeSoa steps by the same number), one nearby more often.
+const LONGEST_PAUSE_TICKS := 16
 
 const SOA_FLAG_ALIVE := 1 << 0
 const SOA_FLAG_PRIORITY := 1 << 1
@@ -196,6 +199,7 @@ var _rally_left := 0.0
 # A spot a fight wants nobody standing by, how near is too near, and the pace of walking out of it.
 const WALK_OFF := 9.0
 var _shunned := Vector3.INF
+var view_seeker = ViewSeeker.new()
 var _shun_reach := 0.0
 var _rally_target := Vector3.ZERO
 # Duration, paint mix and time to peak in seconds. All hits respond on
@@ -824,16 +828,16 @@ func _step_arrival(dt: float) -> void:
 		set_meta("clocked_out_until", hold_until)
 
 
-func _arrival_pack_key() -> String:
-	if has_meta("pack_seq"):
-		return "pack:%d" % int(get_meta("pack_seq", 0))
+# Everybody has to be seen for itself: behind a wall one of a pack is as hidden as if it stood there alone, and it
+# must not keep the others quiet. Only a swarm, which moves as one, shares a look.
+func _arrival_key() -> String:
 	var sw = get("swarm")
-	if sw != null:
-		if not sw.has_meta("swarm_serial"):
-			sw.set_meta("swarm_serial", _claim_slot(world_root))
-		return "swarm:%d" % int(sw.get_meta("swarm_serial"))
-	var at := global_position
-	return "cell:%d:%d" % [floori(at.x * 0.125), floori(at.z * 0.125)]
+	if sw == null:
+		var key := "unit:%d" % get_instance_id()
+		return key
+	if not sw.has_meta("swarm_serial"):
+		sw.set_meta("swarm_serial", _claim_slot(world_root))
+	return "swarm:%d" % int(sw.get_meta("swarm_serial"))
 
 
 func _arrival_visible(cam: Camera3D) -> bool:
@@ -852,8 +856,8 @@ func _arrival_visible(cam: Camera3D) -> bool:
 			Vector3(0.0, 0.0, -r),
 		])
 	var frame := Engine.get_physics_frames()
-	var pack_key := _arrival_pack_key()
-	var cached: Dictionary = _arrival_los_cache.get(pack_key, {})
+	var key := _arrival_key()
+	var cached: Dictionary = _arrival_los_cache.get(key, {})
 	if not cached.is_empty() and frame - int(cached.get("frame", -100)) < ARRIVAL_RAY_INTERVAL_TICKS:
 		return bool(cached.get("visible", false))
 	var world := cam.get_world_3d()
@@ -871,14 +875,14 @@ func _arrival_visible(cam: Camera3D) -> bool:
 			ray.hit_from_inside = true
 			rays_fired += 1
 			seen = space.intersect_ray(ray).is_empty()
-			_arrival_los_cache[pack_key] = {
+			_arrival_los_cache[key] = {
 				"frame": frame,
 				"visible": seen,
 				"point_idx": (idx + 1) % _arrival_points.size(),
 			}
 			return seen
 	if rays_fired == 0:
-		_arrival_los_cache[pack_key] = {
+		_arrival_los_cache[key] = {
 			"frame": frame,
 			"visible": false,
 			"point_idx": (start_idx + 1) % _arrival_points.size(),
@@ -906,7 +910,8 @@ func take_rank(rank: Dictionary) -> void:
 	var next := float(rank.get("size", 1.0))
 	var share := float(rank.get("share", 1.0))
 	leads_pack = bool(rank.get("lead", false))
-	if leads_pack:
+	# One that comes alone leads nobody.
+	if leads_pack and int(rank.get("of", 1)) > 1:
 		set_meta("pack_lead", true)
 	global_position.y += half_height * (next - body_size)
 	radius *= next / body_size
@@ -939,6 +944,16 @@ func knockdown(seconds: float, direction := Vector3.UP, force := 14.0) -> void:
 	var push := direction if direction.length_squared() > 0.0001 else Vector3.UP
 	knock(push, force)
 	react("stagger", push, false, true)
+
+
+## Rammed and still standing: thrown `way` across the ground, where it lies for `seconds`. A shove
+## it already has turns that way at its own strength, and `speed` is the least it leaves at.
+func give_way(way: Vector3, speed: float, seconds: float) -> void:
+	if _dead:
+		return
+	knockdown(seconds, Vector3.UP, 0.0)
+	var across := maxf(speed, Vector2(_knock.x, _knock.z).length())
+	_knock = Vector3(way.x * across, maxf(_knock.y, speed * 0.25), way.z * across)
 
 
 func is_knocked_down() -> bool:
@@ -1622,6 +1637,12 @@ func _disconnect_dynamic_signals() -> void:
 			disconnect(&"tree_exiting", cb)
 
 
+# Whether its blows stop at pillars and built walls. Those of a Warden, a small boss and a Rogue go where
+# their marks lie.
+func stops_at_walls() -> bool:
+	return true
+
+
 func _clear_telegraph() -> void:
 	_flush_soa_clocks()
 	_facts_end(false)
@@ -1824,7 +1845,15 @@ func _clear_of(desired: Vector3) -> Vector3:
 	return desired - away * minf(0.0, desired.dot(away))
 
 
+# How fast it goes round what hides the ball from it, 0 while it stays where it is.
+func _round_pace() -> float:
+	return 0.0
+
+
 func _move(delta: float, desired: Vector3) -> void:
+	var round_pace := _round_pace() if lod_tier == LodTier.NEAR else 0.0
+	if round_pace > 0.0:
+		desired = view_seeker.steer(self, _ball(), desired, round_pace)
 	if _shunned.is_finite():
 		desired = _clear_of(desired)
 	if lod_tier != LodTier.FAR:
@@ -1877,7 +1906,7 @@ func _move_body(delta: float, desired: Vector3) -> void:
 		_come_down(falling)
 	if is_on_floor() and velocity.y < 0.0:
 		velocity.y = 0.0
-	_wall_slam()
+	_wall_slam(Vector3(_knock.x, 0.0, _knock.z))
 	_knock = _knock.move_toward(Vector3.ZERO, KNOCK_DECAY * delta)
 	if _rings_out(grounded):
 		return
@@ -1940,8 +1969,18 @@ func _knocked_speed() -> float:
 	return Vector2(_knock.x, _knock.z).length()
 
 
-func _wall_slam() -> void:
-	if _dead or _walled_knock == knocks or _knocked_speed() < Contact.WALL_SLAM_SPEED:
+## Ends the ground travel of a knock and keeps its lift, for a body another system carries across the ground.
+func still_knock() -> void:
+	_knock = Vector3(0.0, _knock.y, 0.0)
+
+
+## A body another system throws calls this after moving it, so a wall it flies into counts as for a knocked one.
+func slam_if_walled(flight: Vector3) -> void:
+	_wall_slam(Vector3(flight.x, 0.0, flight.z))
+
+
+func _wall_slam(flight: Vector3) -> void:
+	if _dead or _walled_knock == knocks or flight.length() < Contact.WALL_SLAM_SPEED:
 		return
 	for i in get_slide_collision_count():
 		var hit := get_slide_collision(i)
@@ -1954,7 +1993,7 @@ func _wall_slam() -> void:
 		if n.length_squared() < 0.01:
 			continue
 		n = n.normalized()
-		var into := -Vector3(_knock.x, 0.0, _knock.z).dot(n)
+		var into := -flight.dot(n)
 		if into < Contact.WALL_SLAM_SPEED:
 			continue
 		_walled_knock = knocks
@@ -2604,6 +2643,7 @@ func _step_elite_attack(dt: float) -> void:
 		elif row.has("offset"):
 			at -= heading * float(row.offset)
 		_elite_warn = Telegraph.ring(world_root, terrain, row.telegraph, at, row.radius, row.reach)
+	_elite_warn.walled = stops_at_walls()
 	_elite_warn.mechanic_tag = row.mechanic_tag
 	_elite_warn.warn_seconds = row.warn_seconds
 
@@ -2744,6 +2784,7 @@ func set_lod_tier(next_tier: int) -> void:
 	if next_tier == LodTier.FAR:
 		_lod_last_step_tick = Engine.get_physics_frames()
 		_lod_steer = Vector3.ZERO
+		_AttackBudget.withdraw(self)
 	_cache_lod_nodes()
 	var near := lod_tier == LodTier.NEAR
 	var far := lod_tier == LodTier.FAR
@@ -2785,8 +2826,10 @@ func _needs_airborne_wake() -> bool:
 	return not is_on_floor()
 
 
+# One with a booked attack looks up every tick from its last pause before the start: a booking forgives
+# far less than a pause.
 func _needs_active_physics() -> bool:
-	return false
+	return _AttackBudget.starts_soon(self, LONGEST_PAUSE_TICKS)
 
 
 func _sync_step_rate(resume := false) -> void:
@@ -2870,10 +2913,10 @@ func step_lod_due(tick_dt: float, slot_tick: int) -> void:
 	if _dead or _hitstop_frozen or lod_tier == LodTier.NEAR or _is_priority:
 		return
 	_flush_soa_clocks()
-	if is_telegraphing() or is_physics_processing():
+	if is_telegraphing() or is_physics_processing() or _needs_active_physics():
 		_sync_step_rate()
 	if _lod_mode == LodStepMode.BATCHED:
-		var due := lod_tier == LodTier.FAR or (slot_tick + 2) % 16 == _unit_serial % 16
+		var due := lod_tier == LodTier.FAR or (slot_tick + 2) % LONGEST_PAUSE_TICKS == _unit_serial % LONGEST_PAUSE_TICKS
 		_step_scheduled(tick_dt, slot_tick, due)
 
 
@@ -3249,7 +3292,7 @@ func _step_scheduled(tick_dt: float, slot_tick: int, due: bool) -> void:
 		_lod_motion_dt = 0.0
 		if _lod_mode == LodStepMode.MANUAL_TICK:
 			_lod_mode = prev_mode
-		if is_telegraphing():
+		if is_telegraphing() or _needs_active_physics():
 			_sync_step_rate()
 
 
@@ -3482,6 +3525,7 @@ func _facts_row(is_lane: bool) -> String:
 
 func _facts_begin(tele: Node3D, managed := false) -> void:
 	_facts_end(false)
+	tele.walled = stops_at_walls()
 	var row := _facts_row(tele.shape == Telegraph.Shape.LANE)
 	if row == "":
 		return

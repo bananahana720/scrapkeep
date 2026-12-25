@@ -19,6 +19,18 @@ const CHASSIS_HEFT := {
 const NEVER_FLAIL := ["vault", "warden", "mind_hand"]
 
 
+# A light machine: a rolling ball is never stopped by one, and a straight fast ram breaks it. Its
+# kind decides, not how far a stage has toughened it.
+static func light(body) -> bool:
+	if not is_instance_valid(body) or body.get("kind") == null:
+		return false
+	var kind := String(body.get("kind"))
+	if kind in NEVER_FLAIL or not Roster.ROWS.has(kind):
+		return false
+	var chassis := String(Roster.ROWS[kind].get("chassis", ""))
+	return chassis != "heavy" and CHASSIS_HEFT.has(chassis)
+
+
 static func heft_of(body) -> float:
 	if not is_instance_valid(body):
 		return INF
