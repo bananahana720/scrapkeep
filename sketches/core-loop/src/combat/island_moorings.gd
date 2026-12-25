@@ -22,6 +22,7 @@ const HOOP_FALLS_S := 0.9
 # crown, so that its flanks stay free for the high sign.
 const IRON_TURNS: Array[float] = [1.05, 1.571, 2.09]
 const IRON_M := 0.34
+const SIGN_GROUP := "island_wheel_signs"
 const EYE_R := 1.1
 const EYE_THICK_M := 0.17
 # The lump throws dust and loose fibres off the rope all round.
@@ -62,6 +63,7 @@ var _hoops := {}
 # For each wheel the irons on its ring, the ropes it leads to and the high sign on it.
 var _wheels: Array[Dictionary] = []
 var _shed: Array[CPUParticles3D] = []
+var _started := false
 var _debris := {}
 # Particles that stand where they are needed and are thrown in so many ticks.
 var _placed := {}
@@ -269,18 +271,52 @@ func call_rope(index: int) -> void:
 
 
 # A high sign on a wheel. It says itself where it stands, in the ring's own space: a ball comes from +z, and y is up. It
-# runs as long as the wheel leads to a rope, and hears meanwhile how far away the ball is.
+# stands bare until the wheels are started, then runs as long as its wheel leads to a rope, and hears meanwhile how far away
+# the ball is. A fight before this one may have left its own.
 func hang_sign(first: String, board: Node3D) -> void:
 	for row in _wheels:
 		if row.first == first:
+			for old in get_tree().get_nodes_in_group(SIGN_GROUP):
+				if old.get_meta("wheel", "") == first:
+					old.queue_free()
+			board.set_meta("wheel", first)
+			board.add_to_group(SIGN_GROUP)
 			row.sign = board
 			row.irons.add_child(board)
-			board.run(_leads(row))
+			board.run(_started and _leads(row))
+
+
+func start_signs() -> void:
+	if not _started:
+		_started = true
+		_run_signs()
+
+
+func _run_signs() -> void:
+	for row in _wheels:
+		if row.sign != null:
+			row.sign.run(_started and _leads(row))
+
+
+# Something heavy came down on the sign of this wheel here.
+func break_sign(first: String, at: Vector3) -> void:
+	for row in _wheels:
+		if row.first == first and row.sign != null:
+			row.sign.break_at(at)
+
+
+# The fight ends, and what is left of the signs stays in the park, bare.
+func leave_signs(park: Node) -> void:
+	for row in _wheels:
+		if row.sign != null:
+			row.sign.run(false)
+			row.sign.reparent(park)
+			row.sign = null
 
 
 func _tell_signs(ball: Vector3) -> void:
 	for row in _wheels:
-		if row.sign != null and _leads(row):
+		if row.sign != null and _started and _leads(row):
 			row.sign.ball_away(ball.distance_to(row.irons.global_position))
 
 
@@ -401,9 +437,7 @@ func part_braid(index: int, at: Vector3, across: Vector3) -> void:
 	_winches[index].run_free(14.0)
 	if _hoops.has(index):
 		_hoops[index].falls = 0.0
-	for row in _wheels:
-		if row.sign != null:
-			row.sign.run(_leads(row))
+	_run_signs()
 	for i in _strands.size():
 		if not _strands[i].parted:
 			_strands[i].jerk(across * JERK_M)

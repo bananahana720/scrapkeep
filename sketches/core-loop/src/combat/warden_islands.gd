@@ -91,6 +91,9 @@ const WHEELS := [
 	{"first": "bullwheel_east_1", "mouth": Vector3(80, 50, 650), "way": Vector3(85, 0, 18), "ropes": [1]},
 	{"first": "bullwheel_west_1", "mouth": Vector3(-140, 50, 492), "way": Vector3(-85, 0, -17), "ropes": [2, 0]},
 ]
+# A wheel's high sign is two posts on the ground, so far to each side of its ring. His hand breaks one that is this near it.
+const POSTS_M := 25.0
+const POST_REACH_M := 1.5
 const FORK := {0: "bullwheel_west_3", 2: "bullwheel_west_5"}
 # A rope is within reach of a ball so near, and so high above the bowl for every metre to it. Once it is, less will do.
 const REACH_M := 235.0
@@ -185,6 +188,8 @@ var _rolls := 0.0
 var _down := 0.0
 var _next_string := 0
 var _near := false
+# Where the posts of the high signs stand that he has not broken.
+var posts: Array[Dictionary] = []
 var _aloft := false
 var _wheel := -1
 var _aboard := -1
@@ -245,6 +250,9 @@ func install(w) -> void:
 	w.add_child(_view)
 	_view.build(w.terrain, FEET, TOPS, HOLDS)
 	_view.hang_hoops(WHEELS)
+	for wheel: Dictionary in WHEELS:
+		for side: float in [-1.0, 1.0]:
+			posts.append({"first": wheel.first, "at": wheel.mouth + wheel.way.normalized().cross(Vector3.UP) * POSTS_M * side})
 
 
 func step(w, delta: float) -> void:
@@ -271,6 +279,7 @@ func step(w, delta: float) -> void:
 		return
 	_since_cut += delta
 	_swing_core(w, at, v, delta)
+	_break_posts(w)
 	if at.distance_to(w.home) < 300.0 and (cuts() > 0 or open()):
 		_attack(w, at, v, delta)
 	_step_marks(w, at, v, delta)
@@ -501,6 +510,18 @@ func _swing_core(w, at: Vector3, v: Vector3, delta: float) -> void:
 		_begin_swing(w)
 
 
+# No post stands between a ball and the hand it is to hit: where he holds it down, it breaks what it touches.
+func _break_posts(w) -> void:
+	if _held < 0.5:
+		return
+	for i in range(posts.size() - 1, -1, -1):
+		var at: Vector3 = posts[i].at
+		at.y = w.global_position.y
+		if at.distance_to(w.global_position) < 3.0 * EYE and w.nearest_point(at).distance_to(at) < POST_REACH_M:
+			_view.break_sign(posts[i].first, at)
+			posts.remove_at(i)
+
+
 func _begin_swing(w) -> void:
 	_swing_from = _hang
 	_turned = w.basis.get_rotation_quaternion()
@@ -542,6 +563,9 @@ func _strike(w, v: Vector3) -> void:
 		_launch = heading * _way_off(w.global_position, heading)
 		# The bar is empty with the blow. The fight ends when he has fallen.
 		w.apply_posture_hit({"knot": true, "dealt": 0.0})
+		var park = _machines(w)
+		if park != null:
+			_view.leave_signs(park)
 		_view.break_chain(w.global_position)
 		_clear_marks()
 		if is_instance_valid(_rig):
@@ -647,9 +671,14 @@ static func _world_of(w):
 	return ctx.root.get("world") if ctx != null and ctx.root != null else null
 
 
-func _run_cables(w) -> void:
+func _machines(w):
 	var world = _world_of(w)
-	var machines = world.contraptions.get(w.fleet.ctx.flow.stage()) if world != null else null
+	return world.contraptions.get(w.fleet.ctx.flow.stage()) if world != null else null
+
+
+func _run_cables(w) -> void:
+	_view.start_signs()
+	var machines = _machines(w)
 	if machines != null:
 		run_cables(machines)
 

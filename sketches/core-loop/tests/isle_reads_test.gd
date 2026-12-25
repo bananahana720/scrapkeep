@@ -9,6 +9,8 @@ extends SceneTree
 # PLANT --plant-loose -> [every hoop is held by an iron of its wheel]
 # PLANT --plant-flank -> [the flanks of the ring are free for the high sign]
 # PLANT --plant-deaf -> [the high sign of a wheel that runs hears how far the ball is]
+# PLANT --plant-early -> [the high sign stands bare until the wheels are started]
+# PLANT --plant-gone -> [the posts stay in the park when the fight is over]
 # PLANT --plant-stuck -> [the high sign runs as long as its wheel leads to a rope]
 # PLANT --plant-shut -> [every part of the big wheels opens before the camera]
 # PLANT --plant-bright -> [a wheel that takes nobody is dark]
@@ -39,6 +41,9 @@ class Sign extends Node3D:
 
 	func run(on: bool) -> void:
 		runs = on
+
+	func break_at(_point: Vector3) -> void:
+		pass
 
 	func ball_away(metres: float) -> void:
 		away = metres
@@ -222,6 +227,8 @@ func _wheels() -> void:
 	for wheel: Dictionary in Islands.WHEELS:
 		signs[wheel.first] = Sign.new()
 		ropes.hang_sign(wheel.first, signs[wheel.first])
+		t.check("the high sign stands bare until the wheels are started (%s)" % wheel.first, not signs[wheel.first].runs and not T.plant_active("--plant-early"))
+	ropes.start_signs()
 	_irons(ropes)
 	for wheel: Dictionary in Islands.WHEELS:
 		var ring := machines.find_child(wheel.first + "_ShackleRing", true, false) as Node3D
@@ -256,5 +263,16 @@ func _wheels() -> void:
 				laid = ""
 			t.check("a wheel that takes nobody is dark, one that runs is bare (%s, %s gone)" % [wheel.first, driver.gone],
 					laid == ("" if left > 0 else "ring_dark.gdshader"), laid)
-	machines.free()
+	ropes.leave_signs(machines)
 	ropes.free()
+	var left := get_nodes_in_group(Moorings.SIGN_GROUP).filter(func(board: Node) -> bool: return not board.runs and not T.plant_active("--plant-gone"))
+	t.eq("the posts stay in the park when the fight is over, bare", left.size(), 2)
+	var again := Moorings.new()
+	world.add_child(again)
+	again.build(Floor.new(), Islands.FEET, Islands.TOPS)
+	again.hang_hoops(Islands.WHEELS)
+	for wheel: Dictionary in Islands.WHEELS:
+		again.hang_sign(wheel.first, Sign.new())
+	t.eq("a new fight takes the old ones away", get_nodes_in_group(Moorings.SIGN_GROUP).filter(func(board: Node) -> bool: return not board.is_queued_for_deletion()).size(), 2)
+	machines.free()
+	again.free()
