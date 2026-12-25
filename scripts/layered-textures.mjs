@@ -1,10 +1,5 @@
 import { stripGdLineComment } from "./sketch-lint-arch.mjs";
 
-// L61: a picture with layers is read by the one loader and held by the one keeper.
-// It reads text and runs nothing. It follows a path written in the call, as res:// or uid://, and a
-// constant, also one of another script. It stays silent for a path that comes from a variable, an array or a
-// dictionary, and for one joined from pieces: those are for the review to catch.
-
 export const KEEPER = "src/core/layered_textures.gd";
 const LOADER = "src/core/background_loads.gd";
 const LAYERED = /^importer="(?:2d_array_texture|cubemap_texture|cubemap_array_texture)"$/m;
@@ -79,7 +74,6 @@ export function lintLayeredTextures({ imports, resources, scripts }) {
   for (const { rel, text, own } of files) {
     if (rel === LOADER) continue;
     const others = new Map([...text.matchAll(SCRIPT)].map((found) => [found[1], found[2]]));
-    // Where the script behind `Other.` is not known, a constant of that name anywhere counts.
     const holder = (before) => {
       const other = before.split(".").at(-2);
       if (!other || other === "self") return own;
@@ -102,7 +96,7 @@ export function lintLayeredTextures({ imports, resources, scripts }) {
         report(
           rel,
           line,
-          `reads ${paths[0]}, which has layers, past the one loader: use BackgroundLoads.scan()`,
+          `reads ${paths[0]}, which has layers, past the one loader: use BackgroundLoads.scan(). This rule cannot follow a path that comes from a variable, an array, a dictionary or joined pieces: look for those yourself`,
         );
     }
     for (const { 1: kept, 2: made, index } of text.matchAll(MADE)) {
