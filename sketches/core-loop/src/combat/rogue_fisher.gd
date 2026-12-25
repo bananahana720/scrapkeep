@@ -198,14 +198,12 @@ var _no_way_down := false
 # Its next leap is out of a tight place, and how long until it asks again whether it stands in one.
 var _gets_out := false
 var _shut_wait := 0.0
-# The ways to the stands ahead it has swept, kept while it does what it does: it asks for them every tick.
-var _swept := {}
 
 
 func _begin(next: int) -> void:
 	act = next as Act
 	_gets_out = false
-	_swept.clear()
+	_stands.clear()
 	_down.clear()
 	_no_way_down = false
 	_holds_cast = false
@@ -781,15 +779,17 @@ func stand_ahead() -> Vector3:
 
 
 func _stand_is_clear(spot: Vector3) -> bool:
-	var key := [spot, global_position.snapped(Vector3.ONE), snappedf(rotation.y, SAME_WAY)]
-	if not _swept.has(key):
-		var may := may_leap_to(spot)
-		if _unanswered:
-			return false
-		_swept[key] = may
-		if may and _asked.has(spot):
-			_stands[spot] = _asked[spot]
-	return _swept[key]
+	# It asks for its stands every tick. An answer holds while it neither moves nor turns far, and is then the one it
+	# leaps by.
+	var had := _known(spot, seconds_over(spot), 0.0)
+	if not had.is_empty():
+		return is_finite(had.answer)
+	var may := may_leap_to(spot)
+	if _unanswered:
+		return false
+	if _asked.has(spot):
+		_stands[spot] = _asked[spot]
+	return may
 
 
 # How long before the ball it would stand there if it leapt now.
