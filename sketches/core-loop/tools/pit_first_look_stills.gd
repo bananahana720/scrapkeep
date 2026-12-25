@@ -113,7 +113,7 @@ func _cage_stills() -> void:
 		if not pit.out.on_its_way():
 			break
 	pit.lesson.end()
-	for id in ["l_before_it", "e_awake_60m", "c_40m", "g_beside_him"]:
+	for id in ["l_before_it", "e_awake_60m", "c_40m", "d_20m", "g_beside_him"]:
 		await _look(id, "q_")
 
 
