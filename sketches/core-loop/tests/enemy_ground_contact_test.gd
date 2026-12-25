@@ -20,6 +20,9 @@ const LIFT_MAX := 0.1
 const FOOTPRINT := 1.5
 # Its frame is this long, and it rocks on its far edge.
 const LONG := {"hooker": 1.8}
+# Machines with a drawn body of their own. It is laid on the slope once, not by the walk and by itself.
+const LIE_ON_SLOPES := ["hooker", "mag_trapper", "ramp_flipper", "drill_crew", "burrower", "lamp_swarm", "prop_crew", "lobber", "foreman"]
+const SLOPE_OFF_MAX := 1.0
 const SLOPE_MIN := 14.0
 const SLOPE_MAX := 26.0
 
@@ -53,6 +56,9 @@ func _run() -> void:
 			if report:
 				print("REPORT ", line)
 			_t.check(kind + " stands on the " + place[0], got.x <= SINK_MAX and got.y <= FLOAT_MAX, line)
+	for kind: String in LIE_ON_SLOPES:
+		var off := await _off_the_slope(kind, slope)
+		_t.check(kind + " lies along the slope", off <= SLOPE_OFF_MAX, "%.1f degrees off a slope of %.1f" % [off, _slope_at(terrain, slope.x, slope.z)])
 	for hz in [60, 90, 120]:
 		for kind: String in Counter.TURNS_WHOLE:
 			await _turns_as_one(kind, flat, hz)
@@ -141,6 +147,23 @@ func _stand(kind: String, at: Vector3) -> Vector2:
 	enemy.free()
 	await physics_frame
 	return Vector2(sink, float_up)
+
+
+# How far the drawn body leans from the ground it stands on, in degrees.
+func _off_the_slope(kind: String, at: Vector3) -> float:
+	var enemy = _game.ctx.spawner.muster(PackMuster.recruit(kind), at + Vector3.UP)
+	enemy.hp = 100000.0
+	if "walk_speed" in enemy:
+		enemy.walk_speed = 0.0
+	var most := INF
+	for i in 120:
+		await physics_frame
+		if i >= 90 and enemy.is_on_floor():
+			var off: float = rad_to_deg(enemy.machine.skeleton.global_basis.y.angle_to(enemy.get_floor_normal()))
+			most = off if most == INF else maxf(most, off)
+	enemy.free()
+	await physics_frame
+	return most
 
 
 # A leader strikes at a ball further up the slope. What it lays down in front of it must not push it off the ground.
