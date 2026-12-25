@@ -14,7 +14,7 @@ const OUT := 4.5
 const FOOT := -1.3
 const TALL := 8.6
 const HOOPS := [0.0, 0.34, 0.68, 1.0]
-const BAR := 0.24
+const BAR := 0.15
 # Fallen open they hang a little under level.
 const OPEN_DEG := 98.0
 # Seconds it takes to fall open, and to close.

@@ -5,15 +5,17 @@ extends SceneTree
 # bars are warm and dark, and open he lights by his form and not flat. Beaten, he lies on a side the fall made flat.
 # None of his paints may ask for a new shader in the middle of the fight.
 # PLANT --plant-clay -> [shut, he is cold zinc and no brown]
+# PLANT --plant-rims -> [shut, no rim or plate of his shines]
+# PLANT --plant-white -> [his coat is cream then: warmer than white and far from the goal's amber]
 # PLANT --plant-pale-bars -> [his bars are warm and much darker than he is]
 # PLANT --plant-edge-on-all -> [the light behind him falls on him alone]
 # PLANT --plant-flat-light -> [open, his light keeps his form: what faces down gets less than half of what faces up]
 # PLANT --plant-studs -> [nothing on him is so small and bright that it is one white dot from far off]
 # PLANT --plant-amber -> [his crown lamps are a warm white, not the goal's amber and not the orange that says hit]
 # PLANT --plant-round -> [the side he lies on is flat]
+# PLANT --plant-shade -> [his shadow goes where he himself is clear for the lens]
 # PLANT --plant-no-marks -> [a scar, dust and a shadow lie on the floor under him]
 # PLANT --plant-wreck-solid -> [nothing of his wreck is solid]
-# PLANT --plant-shade -> [his shadow goes where he himself is clear for the lens]
 # PLANT --plant-hangs -> [nothing hangs in the air beside his wreck]
 
 const Game := preload("res://src/game.gd")
@@ -117,6 +119,8 @@ func _check_brood(game) -> void:
 		await physics_frame
 	checks.check("open, it is cream", warden.staggered() and lamps.emission.s < 0.2 and lamps.emission.r > lamps.emission.b and lamps.emission_energy_multiplier > 1.0)
 	checks.check("and so is the light on his coat", enamel.emission.r > enamel.emission.g and enamel.emission_energy_multiplier > 0.3)
+	var coat := enamel.emission if not T.plant_active("--plant-white") else Color("f7f1e3")
+	checks.check("his coat is cream then: warmer than white and far from the goal's amber", coat.s > 0.2 and coat.s < 0.45 and Palette.AMBER.s > coat.s + 0.2 and coat.v > 0.9, "%s" % coat)
 	checks.check("opening him asks for no new shader", PaintKeep.holds(enamel))
 	var wreck: StandardMaterial3D = enamel.duplicate()
 	HeroAssets.burst_paint(wreck, true)
@@ -194,6 +198,14 @@ func _check_zinc(game, warden: Node3D, rec: Dictionary) -> void:
 	var place := WardenIron.edge_place(warden.global_position, lens.global_position)
 	checks.check("and stands on his far side", place.distance_to(lens.global_position) > warden.global_position.distance_to(lens.global_position))
 	var ramp := enamel.emission_texture.get_image()
+	if T.plant_active("--plant-rims"):
+		enamel.emission_energy_multiplier = 5.0
+	# In linear light, at the brightest point of all of him, his rims included.
+	var shines := 0.0
+	for at: Vector2 in slots[WardenIron.SLOT][Mesh.ARRAY_TEX_UV2]:
+		shines = maxf(shines, ramp.get_pixelv(Vector2i((at * Vector2(ramp.get_size())).clamp(Vector2.ZERO, Vector2(ramp.get_size()) - Vector2.ONE))).srgb_to_linear().r)
+	shines *= enamel.emission_energy_multiplier * enamel.emission.srgb_to_linear().get_luminance()
+	checks.check("shut, no rim or plate of his shines", shines < 0.1, "%.3f" % shines)
 	var sum := {true: 0.0, false: 0.0}
 	var count := {true: 0, false: 0}
 	var normals: PackedVector3Array = slots[WardenIron.SLOT][Mesh.ARRAY_NORMAL]
@@ -269,6 +281,14 @@ func _check_crushed(rec: Dictionary) -> void:
 	checks.check("a scar, dust and a shadow lie on the floor under him", marks.size() == 3 and marks.all(
 		func(mark: Decal) -> bool: return mark.is_visible_in_tree() and absf(mark.global_position.y - rec.ground.height(mark.global_position.x, mark.global_position.z)) < mark.size.y * 0.25),
 		"%s" % [marks.map(func(mark: Decal) -> String: return "%s %.2f" % [mark.is_visible_in_tree(), mark.global_position.y - rec.ground.height(mark.global_position.x, mark.global_position.z)])])
+	var shadow: Decal = marks.filter(func(mark: Decal) -> bool: return mark.modulate.v < 0.01)[0]
+	var lens := rec.body.get_viewport().get_camera_3d() as Camera3D
+	var seen := [0.0, 0.0]
+	for i in 2:
+		lens.global_position = rec.body.global_position + Vector3(0, 6.0, 40.0 if i == 0 else 4.0)
+		HeroAssets.shade_wreck(rec, lens)
+		seen[i] = shadow.modulate.a if not T.plant_active("--plant-shade") else 1.0
+	checks.check("his shadow goes where he himself is clear for the lens", seen[0] > 0.95 and seen[1] < 0.05, "%s" % [seen])
 	if T.plant_active("--plant-wreck-solid"):
 		rec.body.add_child(StaticBody3D.new())
 	checks.check("nothing of his wreck is solid", rec.body.find_children("*", "CollisionObject3D", true, false).is_empty())
@@ -281,14 +301,6 @@ func _pieces(rec: Dictionary) -> Dictionary:
 		if not view.is_visible_in_tree():
 			continue
 		var skel := view.get_node_or_null(view.skeleton) as Skeleton3D if view.skin != null else null
-	var shadow: Decal = marks.filter(func(mark: Decal) -> bool: return mark.modulate.v < 0.01)[0]
-	var lens := rec.body.get_viewport().get_camera_3d() as Camera3D
-	var seen := [0.0, 0.0]
-	for i in 2:
-		lens.global_position = rec.body.global_position + Vector3(0, 6.0, 40.0 if i == 0 else 4.0)
-		HeroAssets.shade_wreck(rec, lens)
-		seen[i] = shadow.modulate.a if not T.plant_active("--plant-shade") else 1.0
-	checks.check("his shadow goes where he himself is clear for the lens", seen[0] > 0.95 and seen[1] < 0.05, "%s" % [seen])
 		for i in view.mesh.get_surface_count():
 			var arrays := view.mesh.surface_get_arrays(i)
 			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]

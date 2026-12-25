@@ -3541,6 +3541,7 @@ func _light_zinc(rec: Dictionary) -> void:
 	if open != rec.get("zinc_open"):
 		rec.zinc_open = open
 		rec.coat = WardenIron.ZINC_OPEN if open else Color.WHITE
+		_edge.light_color = WardenIron.EDGE_OPEN if open else WardenIron.EDGE_LIGHT
 		rec.last_body_flash = -1.0
 		var lamp := WardenIron.lamp_of_zinc(open)
 		rec.materials.ancient_light.albedo_color = lamp
@@ -3730,9 +3731,9 @@ func _keep_cells(rec: Dictionary) -> void:
 		skel.set_bone_global_pose(bone, rec.wreck.seat(skel.get_bone_global_rest(bone)))
 		if cell.lost:
 			skel.set_bone_pose_scale(bone, HIVE_SOCKET * gone)
-
 	# The clip has moved them, too: whoever poses last is seen.
 	_throw_cells(rec)
+
 
 func _throw_cells(rec: Dictionary) -> void:
 	var middle: Vector3 = rec.rest.call(rec.struck_at) if rec.has("struck_at") else rec.body.global_position
@@ -3759,8 +3760,8 @@ func _lie_down(rec: Dictionary, gap: float, at: Vector3, floor_y: float) -> void
 func _wreck_cells(skel: Skeleton3D, lost: Array) -> Array:
 	var gone := lost.map(func(entry): return entry.bone)
 	var cells := []
-	for bone in skel.get_bone_count():
 	var worn := 0
+	for bone in skel.get_bone_count():
 		if skel.get_bone_name(bone).begins_with("Cell"):
 			var bare: bool = skel.get_bone_parent(bone) in gone
 			worn += int(not bare)
@@ -4543,9 +4544,9 @@ func _step_fallen_wardens(delta: float) -> void:
 			_tip_hive(rec)
 		var box := _body_box(rec.body)
 		_drop_fallen(rec, box, delta)
-		if rec.has("drones") and rec.lain >= HIVE_BURST_UNTIL_S:
 		if rec.has("wreck"):
 			_throw_cells(rec)
+		if rec.has("drones") and rec.lain >= HIVE_BURST_UNTIL_S:
 			_drop_drones(rec)
 		var dust_at: float = rec.lies_s - FALLEN_DUST_THICK_S
 		# One that lies for good only goes with the stage.
@@ -4621,9 +4622,9 @@ static func burst_paint(enamel: StandardMaterial3D, zinc := false) -> void:
 # such fade, so it goes as the lens comes near.
 func _clear_lens(rec: Dictionary) -> void:
 	var camera := get_viewport().get_camera_3d()
-	if camera == null or rec.has("open"):
 	if camera != null and rec.has("wreck"):
 		shade_wreck(rec, camera)
+	if camera == null or rec.has("open"):
 		return
 	if not _body_box(rec.body).grow(HIVE_LENS_M.y).has_point(camera.global_position):
 		return
@@ -4647,7 +4648,6 @@ func _clear_lens(rec: Dictionary) -> void:
 		rec.materials[slot] = faded.get(rec.materials[slot], rec.materials[slot])
 
 
-static func _lens_faded(paint: StandardMaterial3D) -> StandardMaterial3D:
 # Where he is clear his shadow is, too. It would lie over the ball's own.
 static func shade_wreck(rec: Dictionary, lens: Camera3D) -> void:
 	var box := _body_box(rec.body)
@@ -4655,6 +4655,7 @@ static func shade_wreck(rec: Dictionary, lens: Camera3D) -> void:
 	rec.wreck.shade(smoothstep(HIVE_LENS_M.x + 1.0, HIVE_LENS_M.y + 2.0, off))
 
 
+static func _lens_faded(paint: StandardMaterial3D) -> StandardMaterial3D:
 	var faded := paint.duplicate() as StandardMaterial3D
 	faded.next_pass = null
 	Palette.fade_scenery(faded)

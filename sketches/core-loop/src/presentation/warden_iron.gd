@@ -25,15 +25,16 @@ const ZINC_PLATE := Color(0.40, 0.52, 0.66)
 const ZINC_STEEL := Color(0.60, 0.72, 0.84)
 const ZINC_RUST := Color(0.30, 0.20, 0.14)
 # Over his plates while he can be hit: the cold goes out of them, so that the cream of his light is cream.
-const ZINC_OPEN := Color(1.35, 1.0, 0.68)
+const ZINC_OPEN := Color(1.5, 1.0, 0.5)
 # How much of the light of a hit or an opening his zinc takes: at most, on what faces down, and on the sides of his cells.
-const FORM_FULL := 0.25
+const FORM_FULL := 0.33
 const FORM_UNDER := 0.32
 const FORM_SIDE := 0.5
 # A cold light behind him, on the far side from the lens, draws his edge against the brown wall. It lights nothing else.
 const EDGE_LAYER := 1 << 16
 const EDGE_LIGHT := Color("bfe0ff")
-const EDGE_ENERGY := 11.0
+const EDGE_OPEN := Color("ffe0a6")
+const EDGE_ENERGY := 20.0
 const EDGE_REACH_M := 14.0
 const EDGE_OFF_M := Vector2(6.5, 3.5)
 # Over his plates once he is beaten: sooted, and still pale enough to lie there as a wreck and not as a hole.

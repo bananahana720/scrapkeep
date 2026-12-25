@@ -13,6 +13,8 @@ const MASK_GLOW := 5.4
 # What zinc gives back while he is shut, and what share of the mask's light that is.
 const ZINC_REST := Color("9fbfd8")
 const ZINC_REST_SHARE := 0.35
+# On cold zinc the cream of a page comes out grey. This is as warm as it can be and still far from the goal's amber.
+const ZINC_CREAM := Color("ffe5b0")
 # Bundles, curl, vertical spread. The vents, hive, lens and stamp draw different paths.
 const STREAMS := {
 	Roster.REACTOR: Vector3(6.0, 0.20, 1.0),
