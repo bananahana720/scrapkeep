@@ -23,6 +23,7 @@ const WARDENS := {
 	"warden swarm": {"family": "swarm", "stage": 4, "mounting": "sinkhole", "stands": 1.6},
 }
 const APART_M := 14.0
+const WAIT_TICKS := 60
 # The share of its speed that a ball has the other way after a straight ram, at least and at most: a low heavy
 # machine is tipped by it, a tall one throws it back. It rolls on past a light one (roll_on_test).
 const BACK := {"lobber": [0.17, 0.28], "ballast_heavy": [0.5, 0.66]}
@@ -43,6 +44,9 @@ func _all() -> void:
 		for link in touched.get_connections():
 			touched.disconnect(link.callable)
 		touched.connect(func(enemy: Node3D, _normal: Vector3): _game.player.touch_body(enemy))
+	# A ball that grows by its kills would become heavier than the ballast machine, and would knock a plate off instead of
+	# ending the machine under it.
+	_game.combat.heft_override = 1.0
 	for hz in rates:
 		Engine.physics_ticks_per_second = hz
 		for kind: String in ALL:
@@ -82,8 +86,6 @@ func _killed(kind: String, hz: int) -> void:
 
 # A straight ram that a machine lives through.
 func _lives(kind: String, hz: int) -> void:
-	# A ball that has grown by its kills is heavier than the ballast machine.
-	_game.player.heft_of = func() -> float: return 1.0
 	for speed: float in [14.0, 26.0, 34.0]:
 		var spot := _spot("open")
 		# The ball goes back first, or the next machine is set down on it.
@@ -181,8 +183,16 @@ func _pass(kind: String, deep: float, hz: int) -> Dictionary:
 # How far to the side of the ball's way this machine may stand and still be touched.
 func _side_of(enemy: Node3D, spot: Vector3, z: float) -> float:
 	_stand(enemy, spot.x, z)
-	for i in 2:
+	# A Warden's parts turn solid some ticks after it is set up, later on a busy machine.
+	for i in WAIT_TICKS:
 		await physics_frame
+		var wide := 0.0 if i == 0 else _widest(enemy, spot, z)
+		if wide > 0.0:
+			return wide
+	return 0.0
+
+
+func _widest(enemy: Node3D, spot: Vector3, z: float) -> float:
 	var wide := 14.0
 	while wide > 0.0:
 		for along in range(-16, 17):
