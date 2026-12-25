@@ -28,11 +28,8 @@ const PARTS := {
 		[Vector3(0, 0.94, 1.72), Vector3(0.8, 0.95, 0.80)],
 		[Vector3(0, 1.56, 2.29), Vector3(0.63, 0.63, 2.24)],
 	],
-	"prop_crew": [
-		[Vector3(0, 0.66, 0.41), Vector3(1.66, 1.08, 0.84)],
-		[Vector3(-2.22, 1.59, -2.94), Vector3(0.52, 3.0, 0.52)],
-		[Vector3(2.22, 1.59, -2.94), Vector3(0.52, 3.0, 0.52)],
-	],
+	# The base and both skids. Its bottom is the base's, above the skids, so slopes do not catch it.
+	"prop_crew": [[Vector3(0, 0.695, 0), Vector3(2.22, 1.01, 1.66)]],
 	"pit_jaw": [
 		[Vector3(0, 0.38, 0.24), Vector2(1.83, 0.66)],
 		[Vector3(0, 0.51, -2.94), Vector3(0.95, 0.83, 1.47)],
