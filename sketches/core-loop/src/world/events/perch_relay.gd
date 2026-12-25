@@ -47,12 +47,12 @@ const PULL_SPIRE_M := 23.0
 const RING_FLAT := 0.3
 const RING_GLOW := 1.35
 const ROAD_M := 40.0
-# How far the road's far end lies under the ground before it rises.
 const ROAD_HALF_M := 8.0
 # A ball that comes at its side would be thrown up at the low end and stopped at the high one. When it is this near, the
 # road lies down before it, and rises again behind it.
 const ASIDE_S := 0.6
 const LIE_S := 0.3
+# How far the road's far end lies under the ground before it rises.
 const ROAD_FLAT := PI / 2.0
 const ROAD_UP := 1.29
 const TOPPLE_S := 0.9
