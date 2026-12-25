@@ -161,7 +161,7 @@ func _locked(game) -> void:
 		t.check(label + " has no ladder", card.tier_button(0) == null and card.tier_button(1) == null and not card.ladder_shown())
 		t.check(label + " keeps the reroll", card.reroll_button != null)
 		t.check(label + " reports the same words", card.UNLOCK_WORDS in card.drawn_words()
-			and not Array(card.drawn_words()).any(func(w): return String(w) in ["Tier", "Crowd", "Hits", "Regen", "Pay"]),
+			and not Array(card.drawn_words()).any(func(w): return String(w) in ["How hard?", "Machines", "Danger", "Healing", "Pay"]),
 			"words %s" % [card.drawn_words()])
 		if not closed:
 			game.run.close_run_tier()
@@ -184,21 +184,21 @@ func _unlock(game) -> void:
 	t.check("the ladder shows", card.ladder_shown())
 	t.check("one opened rung: pips for the base tier and rung 1 only", card.tier_button(0) != null and card.tier_button(1) != null and card.tier_button(2) == null)
 	# At rest: the word, the selected rung's numeral and the four gauges, counted as the word budget counts.
-	t.eq("the ladder's words at rest", Array(card.drawn_words()).slice(-6), ["Tier", "0", "Crowd", "Hits", "Regen", "Pay"])
+	t.eq("the ladder's words at rest", Array(card.drawn_words()).slice(-6), ["How hard?", "0", "Machines", "Danger", "Healing", "Pay"])
 	t.check("and no more than the held tier's line, so the ladder costs the page no more words than a held tier does",
-		WordBudget.words_in(" ".join(Array(card.drawn_words()).slice(-6))) <= WordBudget.words_in("Tier 0 held for this run"))
+		WordBudget.words_in(" ".join(Array(card.drawn_words()).slice(-6))) <= WordBudget.words_in("How hard: 0, held for this run"))
 	t.eq("the card writes no sentence under the tiles", _labels(card), [])
 	t.check("at rest no rung's numbers are written", not RunTier.threat_text(1) in card.drawn_words() and not RunTier.pay_text(1) in card.drawn_words())
 	# The rung looked at (the focus stands in for the mouse here): its numeral, and its contract in words.
 	card.tier_button(1).grab_focus()
-	t.eq("a looked-at rung adds its numeral and its two lines", Array(card.drawn_words()).slice(-9),
-		["Tier", "0", "1", "Crowd", "Hits", "Regen", "Pay", RunTier.threat_text(1), RunTier.pay_text(1)])
-	t.check("rung 1's lines say crowd, pace, plated elite brutes and pay, and no slower regen", "more crowd" in RunTier.threat_text(1)
-		and "shorter intervals" in RunTier.threat_text(1) and "plated elite brutes" in RunTier.threat_text(1) and not "slower regen" in RunTier.threat_text(1))
+	t.eq("a looked-at rung adds its numeral, what it means and its two lines", Array(card.drawn_words()).slice(-10),
+		["How hard?", "0", "1", "Machines", "Danger", "Healing", "Pay", RunTier.HARDER, RunTier.threat_text(1), RunTier.pay_text(1)])
+	t.check("rung 1's lines say crowd, pace, plated elite brutes and pay, and no slower regen", "more machines" in RunTier.threat_text(1)
+		and "less time between" in RunTier.threat_text(1) and "with armour" in RunTier.threat_text(1) and not "slower healing" in RunTier.threat_text(1))
 	card.tier_button(0).grab_focus()
-	t.eq("the base tier's line", Array(card.drawn_words()).slice(-1), ["The standard shift."])
+	t.eq("the base tier's line", Array(card.drawn_words()).slice(-1), [RunTier.NORMAL])
 	card.tier_button(0).release_focus()
-	t.eq("looking away takes the lines off", Array(card.drawn_words()).slice(-6), ["Tier", "0", "Crowd", "Hits", "Regen", "Pay"])
+	t.eq("looking away takes the lines off", Array(card.drawn_words()).slice(-6), ["How hard?", "0", "Machines", "Danger", "Healing", "Pay"])
 	_gauges()
 	# A won run on rung 1, through flow's own run end.
 	game.flow.choose_run_tier(1)
@@ -218,7 +218,7 @@ func _unlock(game) -> void:
 	t.check("every rung has a pip", range(RunTier.TOP + 1).all(func(tier): return card.tier_button(tier) != null))
 	card.tier_button(RunTier.TOP).grab_focus()
 	t.check("the top rung's lines disclose it", RunTier.threat_text(RunTier.TOP) in card.drawn_words()
-		and RunTier.pay_text(RunTier.TOP) in card.drawn_words() and "slower regen" in RunTier.threat_text(RunTier.TOP))
+		and RunTier.pay_text(RunTier.TOP) in card.drawn_words() and "slower healing" in RunTier.threat_text(RunTier.TOP))
 	var picked := []
 	for tier in [2, 5, 0, 3]:
 		card.tier_button(tier).grab_focus()
@@ -227,8 +227,8 @@ func _unlock(game) -> void:
 		# flow redraws the card on a pick: the pips are new buttons, and the focus stays on the rung picked.
 		t.check("the redrawn card keeps a pip for rung %d, still under the focus" % tier, card.tier_button(tier) != null
 			and is_instance_valid(card.tier_button(tier)) and card.tier_button(tier).has_focus())
-		t.eq("and writes the picked rung's numeral once", Array(card.drawn_words()).slice(Array(card.drawn_words()).find("Tier"), Array(card.drawn_words()).find("Crowd")),
-			["Tier", str(tier)])
+		t.eq("and writes the picked rung's numeral once", Array(card.drawn_words()).slice(Array(card.drawn_words()).find("How hard?"), Array(card.drawn_words()).find("Machines")),
+			["How hard?", str(tier)])
 	t.eq("a pip picks its rung, up or down the ladder", picked, [2, 5, 0, 3])
 	# The look is whichever of the focus and the mouse came to a pip last (the focus is on rung 3, just picked):
 	# a mouse over another rung reads that rung before its click, and the stick takes the look back.
@@ -329,8 +329,8 @@ func _late_choice(game) -> void:
 	t.check("engaging stage 1's Warden closes it", not game.run.run_tier_open())
 	t.check("no rung after the engage", not game.flow.choose_run_tier(3) and game.run.selected_run_tier() == 2)
 	t.check("nor back to the base tier", not game.flow.choose_run_tier(0) and game.run.selected_run_tier() == 2)
-	t.check("the card names the held tier", "Tier 2 held for this run" in _labels(card))
-	t.check("and reports it to the word budget", "Tier 2 held for this run" in card.drawn_words()
+	t.check("the card names the held tier", "How hard: 2, held for this run" in _labels(card))
+	t.check("and reports it to the word budget", "How hard: 2, held for this run" in card.drawn_words()
 		and not RunTier.threat_text(2) in card.drawn_words())
 	t.check("and draws no ladder", card.tier_button(0) == null and card.tier_button(2) == null and not card.ladder_shown())
 	t.check("and gives the mouse back to aim (w22 first-timer red team)", card.showing() and not card.wants_pointer())
@@ -369,14 +369,14 @@ func _sorted(values: Array) -> Array:
 func _gauges() -> void:
 	var names: Array = RunTier.meters(0).map(func(m): return m["name"])
 	t.eq("four gauges, the works' two then the pilot's two", [names, RunTier.meters(0).map(func(m): return m["yours"])],
-		[["Crowd", "Hits", "Regen", "Pay"], [false, false, true, true]])
+		[["Machines", "Danger", "Healing", "Pay"], [false, false, true, true]])
 	t.check("the base tier reads at its mark", RunTier.meters(0).all(func(m): return is_equal_approx(m["fill"], m["base"])))
 	var ok := true
 	for tier in range(1, RunTier.TOP + 1):
 		var was: Array = RunTier.meters(tier - 1)
 		var now: Array = RunTier.meters(tier)
 		for i in now.size():
-			if now[i]["name"] == "Regen":
+			if now[i]["name"] == "Healing":
 				ok = ok and now[i]["fill"] <= was[i]["fill"] + 0.0001
 			else:
 				ok = ok and now[i]["fill"] >= was[i]["fill"] - 0.0001
@@ -409,7 +409,7 @@ func _gauges() -> void:
 			t.near("world %d rung %d: the hits gauge reads %sdamage_mult over %speriod_mult" % [world, rung, prefix, prefix],
 				RunTier.meters(rung, world)[1]["fill"], _hits(d, prefix) / top_hits)
 			t.eq("world %d rung %d: the contract names a tighter opening when %spunish_mult turns" % [world, rung, prefix],
-				"tighter boss openings" in RunTier.threat_text(rung, world), world > 1 and d.has(prefix + "punish_mult"))
+				"bosses open for less time" in RunTier.threat_text(rung, world), world > 1 and d.has(prefix + "punish_mult"))
 			for key in RunTier.dials_for_world(rung, world):
 				t.check("world %d rung %d turns no other world's boss: %s" % [world, rung, key],
 					not RunTier.ALL_BOSS_PREFIXES.any(func(other): return other != prefix and String(key).begins_with(other)))

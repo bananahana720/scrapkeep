@@ -40,7 +40,7 @@ const BRIEFING_SCALE := 1.4
 const DEAL_TIME := 0.26
 const STAGGER := 0.055
 const UNLOCK_WORDS := "A win opens harder runs"
-const TIER_WORD := "Tier"
+const TIER_WORD := "How hard?"
 const RUNG := 34.0
 const RUNG_GAP := 10.0
 const RUNG_FONT := UiTokens.BODY
@@ -49,11 +49,15 @@ const METER_ROW := 80.0
 const METER_FONT := UiTokens.BODY
 const METER_BAR := Vector2(110.0, 12.0)
 const METER_GAP := 24.0
-const CONTRACT_ROW := 108.0
-const CONTRACT_STEP := 21.0
+const CONTRACT_ROW := 112.0
+const CONTRACT_STEP := 23.0
 const CONTRACT_FONT := UiTokens.CAPTION
 const CONTROLS_H := 120.0
-const LADDER_H := 146.0
+const LADDER_H := 168.0
+# The page that asks for nothing but the rung: the way on, and the keys at both ends of the row.
+const GO_ROW := 184.0
+const GO_SIZE := Vector2(190.0, 44.0)
+const SIDE_KEYS := [["key_a", "pad_dl"], ["key_d", "pad_dr"]]
 const CONTROLS_W := 780.0
 const LADDER_W := 840.0
 const REROLL_SIZE := Vector2(138.0, 38.0)
@@ -70,6 +74,7 @@ var _tier_buttons := {}
 var _looked := -1
 var covered := Callable()
 var reroll_button: Button
+var go_button: ChoiceButton
 var _tile_buttons: Array[Button] = []
 var _frames: Array = []
 var _drawn := {"frames": [], "gauges": []}
@@ -227,7 +232,7 @@ func extent() -> Vector2:
 		return Vector2(w, _controls_top())
 	var extra_h := 28.0 if not _active_override_names().is_empty() else 0.0
 	if ladder_shown():
-		return Vector2(maxf(w, LADDER_W), _controls_top() + LADDER_H + extra_h)
+		return Vector2(maxf(w, LADDER_W), _controls_top() + (GO_ROW + GO_SIZE.y if _only_shift else LADDER_H) + extra_h)
 	return Vector2(maxf(w, CONTROLS_W), _controls_top() + CONTROLS_H + extra_h)
 
 
@@ -273,8 +278,8 @@ func drawn_words() -> PackedStringArray:
 			out.append_array(_numerals())
 			for meter in RunTier.meters(_shown_tier(), _run_world()):
 				out.append(String(meter["name"]))
-			if _looked_tier() >= 0:
-				out.append_array(RunTier.contract_lines(_looked_tier()))
+			if _explained_tier() >= 0:
+				out.append_array(RunTier.contract_lines(_explained_tier()))
 		if _interactive:
 			out.append_array(_active_override_names())
 	return out
@@ -282,6 +287,11 @@ func drawn_words() -> PackedStringArray:
 
 func _looked_tier() -> int:
 	return _looked if _tier_buttons.has(_looked) else -1
+
+
+# The rung whose meaning is written out. Where the rung is the only question, always one.
+func _explained_tier() -> int:
+	return _shown_tier() if _only_shift else _looked_tier()
 
 
 func _look(tier: int) -> void:
@@ -321,7 +331,7 @@ func ladder_open() -> bool:
 
 
 func _held_words() -> String:
-	return "Tier %d held for this run" % _run.selected_run_tier()
+	return "How hard: %d, held for this run" % _run.selected_run_tier()
 
 
 func offered_tiers() -> Array:
@@ -337,7 +347,8 @@ func ladder_shown() -> bool:
 
 
 func _ladder_width() -> float:
-	return UiDraw.width(TIER_WORD, UiTokens.BODY) + GAP + _pips_width() + 40.0 + KEY + GAP + REROLL_SIZE.x
+	var row := UiDraw.width(TIER_WORD, UiTokens.BODY) + GAP + _pips_width()
+	return row if _only_shift else row + 40.0 + KEY + GAP + REROLL_SIZE.x
 
 
 func _pips_width() -> float:
@@ -398,6 +409,7 @@ func _controls() -> void:
 	_looked = -1
 	_tile_buttons.clear()
 	reroll_button = null
+	go_button = null
 	if not _interactive or not visible:
 		return
 	for index in _tiles.size():
@@ -440,9 +452,27 @@ func _controls() -> void:
 	if held >= 0 and _tier_buttons.has(held) and is_inside_tree():
 		_tier_buttons[held].grab_focus()
 	if _only_shift:
+		_go_button()
 		return
 	var last := _pip_centre(RunTier.TOP)
 	_reroll_at(Vector2(last.x + RUNG * 0.5 + 40.0 + KEY + GAP, last.y - REROLL_SIZE.y * 0.5), REROLL_SIZE)
+
+
+func _go_button() -> void:
+	go_button = ChoiceButton.new("go", "key_enter", "Start")
+	go_button.position = Vector2((size.x - GO_SIZE.x) * 0.5, _controls_top() + GO_ROW)
+	go_button.size = GO_SIZE
+	go_button.custom_minimum_size = GO_SIZE
+	go_button.focus_mode = Control.FOCUS_NONE
+	go_button.add_theme_font_size_override("font_size", UiTokens.BODY)
+	go_button.pressed.connect(_go)
+	add_child(go_button)
+	go_button.set_key("pad_a" if Glyphs.is_pad() else "key_enter")
+
+
+# On with the rung the row stands on.
+func _go() -> void:
+	tier_requested.emit(_focused_tier() if _focused_tier() >= 0 else _run.selected_run_tier())
 
 
 func _focus_ring() -> Array:
@@ -508,6 +538,10 @@ func _input(event: InputEvent) -> void:
 		return
 	if covered.is_valid() and covered.call():
 		return
+	if _briefing and _only_shift and event.is_action_pressed("ui_cancel"):
+		_go()
+		get_viewport().set_input_as_handled()
+		return
 	if _briefing and _focus_key(event):
 		get_viewport().set_input_as_handled()
 		return
@@ -534,6 +568,8 @@ func _process(delta: float) -> void:
 		return
 	if _pad != Glyphs.is_pad():
 		_pad = Glyphs.is_pad()
+		if go_button != null:
+			go_button.set_key("pad_a" if _pad else "key_enter")
 		queue_redraw()
 	if UiTokens.reduced_motion or FlashGuard.on:
 		if _glint != 0.0 or _deal < DEAL_TIME + STAGGER * 2.0:
@@ -654,6 +690,13 @@ func _draw_ladder() -> void:
 		var font := UiFonts.bold()
 		var base := Vector2(at.x - UiDraw.width(numeral, RUNG_FONT) * 0.5, at.y + (font.get_ascent(RUNG_FONT) - font.get_descent(RUNG_FONT)) * 0.5)
 		draw_string(font, base, numeral, HORIZONTAL_ALIGNMENT_LEFT, -1, RUNG_FONT, ink)
+	if _only_shift:
+		for side in 2:
+			var key: String = SIDE_KEYS[side][1 if Glyphs.is_pad() else 0]
+			var end := _pip_centre(RunTier.TOP if side == 1 else 0)
+			# The row's word stands on the left, so that key goes before it.
+			var x_at := end.x + RUNG if side == 1 else end.x - RUNG * 0.5 - GAP * 2.0 - UiDraw.width(TIER_WORD, UiTokens.BODY) - KEY * 0.5
+			Keycap.draw(self, Vector2(x_at + (GAP if side == 1 else 0.0), row_y), key, Palette.SAND, KEY)
 	var meters := RunTier.meters(_shown_tier(), _run_world())
 	var total := METER_GAP * (meters.size() - 1)
 	for meter in meters:
@@ -674,8 +717,10 @@ func _draw_ladder() -> void:
 			draw_rect(Rect2(bar.position + Vector2(bar.size.x * fill, 0.0), Vector2(bar.size.x * (mark - fill), bar.size.y)), Palette.HAZARD, false, 1.5)
 		draw_line(bar.position + Vector2(bar.size.x * mark, -3.0), bar.position + Vector2(bar.size.x * mark, bar.size.y + 3.0), Palette.SAND, 2.0)
 		x += METER_BAR.x + METER_GAP
-	if looked >= 0:
-		var lines := RunTier.contract_lines(looked)
+	if _explained_tier() >= 0:
+		var lines := RunTier.contract_lines(_explained_tier())
 		for i in lines.size():
 			var line_y := _controls_top() + CONTRACT_ROW + i * CONTRACT_STEP
-			UiDraw.text(self, (size.x - UiDraw.width(lines[i], CONTRACT_FONT)) * 0.5, line_y, lines[i], CONTRACT_FONT, Palette.SAND)
+			# What it means first and larger, then its numbers.
+			var font_size := METER_FONT if i == 0 else CONTRACT_FONT
+			UiDraw.text(self, (size.x - UiDraw.width(lines[i], font_size)) * 0.5, line_y, lines[i], font_size, Palette.LEDGER_CREAM if i == 0 else Palette.SAND)

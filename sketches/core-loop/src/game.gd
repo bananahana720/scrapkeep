@@ -2945,7 +2945,7 @@ func screen_key(key: int) -> bool:
 					screens.latch_pressed()
 				return true
 			if flow.supper_due:
-				if key in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER] and screens.accepts_yet():
+				if key in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE] and screens.accepts_yet():
 					flow.go_to_supper()
 				return true
 			# These press the button that has the focus, and nothing else.

@@ -5,6 +5,7 @@ const KeyGate := preload("res://src/ui/key_gate.gd")
 const Game := preload("res://src/game.gd")
 const Profile := preload("res://src/core/profile.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
+const RunTier := preload("res://src/core/run_tier.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The stage 1 start-pick card and the mouse (w22 first-timer red team edge 3), driven as a player.
@@ -62,9 +63,12 @@ func _run() -> void:
 	game.keyboard = Intent.Keyboard.new()
 	game.keyboard.tuning = game.tuning
 	game.player.source = game.keyboard
+	await _rung_page()
 	await _stacked()
 	await _freed_briefed()
 	game.free()
+	# What the park put away as it left goes with the next frame.
+	await _frames(2)
 	quit(t.verdict())
 
 
@@ -228,6 +232,29 @@ func _stacked() -> void:
 	game.freeze_for_dev(false)
 	ws.armed = false
 	game.test_mode = true
+
+
+# The page of a launched game that asks only how hard the run is: its keys are written on it, and Escape goes on as
+# Enter does, with the rung the row stands on.
+func _rung_page() -> void:
+	for way in [["Enter", [KEY_ENTER], 0], ["Escape", [KEY_ESCAPE], 0], ["D, then Enter", [KEY_D, KEY_ENTER], 1], ["D, then Escape", [KEY_D, KEY_ESCAPE], 1]]:
+		game.test_mode = true
+		await _begin(true)
+		game.run.run_tier = 0
+		var ws = game.get_node("Workshop")
+		ws.armed = true
+		game.flow.show_start_card()
+		await _frames(3)
+		var card = game.flow.start_card
+		t.check("%s: the page asks only how hard it is" % way[0], ws.briefing() and card.showing() and card.tiles().is_empty() and paused)
+		t.check("%s: its button shows the key" % way[0], card.go_button != null and card.go_button.is_visible_in_tree() and card.go_button.key == "key_enter")
+		t.check("%s: it says that this is the normal game" % way[0], RunTier.NORMAL in card.drawn_words(), str(card.drawn_words()))
+		for code: Key in way[1]:
+			await _send(_key(code))
+		t.check("%s goes on" % way[0], not card.showing() and not paused and not game.get_node("PauseMenu").is_open())
+		t.eq("%s: with the rung of the row" % way[0], game.run.selected_run_tier(), way[2])
+		ws.armed = false
+	game.run.run_tier = 0
 
 
 func _freed_briefed() -> void:

@@ -734,7 +734,7 @@ func _continue_replay() -> void:
 		# The ladder is drawn (pips and gauges); the rung looked at writes its threat and pay before the press.
 		if card.tier_button(1) != null:
 			card.tier_button(1).grab_focus()
-		t.check(label + " visible pre-choice tier disclosure", card.ladder_shown() and "Crowd" in card.drawn_words() and "Pay" in card.drawn_words()
+		t.check(label + " visible pre-choice tier disclosure", card.ladder_shown() and "Machines" in card.drawn_words() and "Pay" in card.drawn_words()
 			and threat in card.drawn_words() and pay in card.drawn_words() and card.offered_tiers() == [0, 1], "words %s" % [card.drawn_words()])
 		if card.tier_button(1) != null:
 			card.tier_button(1).release_focus()

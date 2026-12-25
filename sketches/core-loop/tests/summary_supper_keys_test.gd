@@ -26,6 +26,10 @@ func _run() -> void:
 	enter.keycode = KEY_KP_ENTER
 	enter.physical_keycode = KEY_KP_ENTER
 	await _accepts("the numpad's Enter", enter)
+	var escape := InputEventKey.new()
+	escape.keycode = KEY_ESCAPE
+	escape.physical_keycode = KEY_ESCAPE
+	await _accepts("Escape", escape)
 	await _too_soon("gamepad A", pad)
 	var space := InputEventKey.new()
 	space.keycode = KEY_SPACE

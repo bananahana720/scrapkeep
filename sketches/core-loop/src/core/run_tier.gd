@@ -8,6 +8,9 @@ const REST_DIAL_FLOOR := 0.75
 const BASE := 0
 const HARD := 1
 const TOP := 5
+# What a rung means, before its numbers.
+const NORMAL := "The normal game"
+const HARDER := "Harder, and it pays more"
 const BANNED_DIAL_SUFFIXES := ["hp_mult", "health_mult", "plating_mult", "posture_max_mult"]
 const BOSS_PREFIX_BY_WORLD := {1: "brindle.", 2: "waking.", 3: "mind."}
 const ALL_BOSS_PREFIXES := ["brindle.", "waking.", "mind."]
@@ -99,26 +102,26 @@ static func dials_for_world(tier: int, world: int) -> Dictionary:
 
 static func threat_text(tier := HARD, world := 1) -> String:
 	var hard := row(tier)
-	var words := "Threat: %d%% more crowd, %d%% shorter intervals" % [roundi((hard.cap_weight - 1.0) * 100.0), roundi((1.0 - hard.interval_weight) * 100.0)]
+	var words := "%d%% more machines, %d%% less time between them" % [roundi((hard.cap_weight - 1.0) * 100.0), roundi((1.0 - hard.interval_weight) * 100.0)]
 	if hard.has("elite_stats"):
-		words += ", plated elite brutes"
+		words += ", big ones with armour"
 	var d := dials_for_world(tier, world)
 	if d.has("warden.pulse_damage_mult"):
-		words += ", harder hits and Warden pulse"
+		words += ", harder hits"
 	var boss_prefix := String(BOSS_PREFIX_BY_WORLD.get(world, "brindle."))
 	if world > 1 and d.has(boss_prefix + "punish_mult"):
-		words += ", tighter boss openings"
+		words += ", bosses open for less time"
 	if d.has("pilot.regen_delay_mult") or d.has("pilot.regen_rate_mult"):
-		words += ", slower regen"
+		words += ", slower healing"
 	return words
 
 static func pay_text(tier := HARD) -> String:
-	return "Pay: %d%% more event cores and rare weight; gain cap %.1fx" % [roundi((row(tier).event_core_multiplier - 1.0) * 100.0), PAY_GAIN_CAP]
+	return "%d%% more cores from events, and more rare finds" % roundi((row(tier).event_core_multiplier - 1.0) * 100.0)
 
 static func contract_lines(tier: int, world := 1) -> PackedStringArray:
 	if tier <= BASE:
-		return PackedStringArray(["The standard shift."])
-	return PackedStringArray([threat_text(tier, world), pay_text(tier)])
+		return PackedStringArray([NORMAL])
+	return PackedStringArray([HARDER, threat_text(tier, world), pay_text(tier)])
 
 static func _readings(tier: int, world := 1) -> Dictionary:
 	var d := dials(tier)
@@ -128,9 +131,9 @@ static func _readings(tier: int, world := 1) -> Dictionary:
 	var boss_prefix := String(BOSS_PREFIX_BY_WORLD.get(world, "brindle."))
 	var boss := float(d.get(boss_prefix + "damage_mult", 1.0)) / float(d.get(boss_prefix + "period_mult", 1.0))
 	return {
-		"Crowd": float(r.cap_weight) / (float(r.interval_weight) * float(d.get("mobs.interval_scale_mult", 1.0))),
-		"Hits": (mobs + pulse + boss) / 3.0,
-		"Regen": float(d.get("pilot.regen_rate_mult", 1.0)) / float(d.get("pilot.regen_delay_mult", 1.0)),
+		"Machines": float(r.cap_weight) / (float(r.interval_weight) * float(d.get("mobs.interval_scale_mult", 1.0))),
+		"Danger": (mobs + pulse + boss) / 3.0,
+		"Healing": float(d.get("pilot.regen_rate_mult", 1.0)) / float(d.get("pilot.regen_delay_mult", 1.0)),
 		"Pay": float(r.event_core_multiplier),
 	}
 
@@ -138,9 +141,9 @@ static func meters(tier: int, world := 1) -> Array:
 	var now := _readings(tier, world)
 	var top := _readings(TOP, world)
 	var out := []
-	for name in ["Crowd", "Hits", "Regen", "Pay"]:
+	for name in ["Machines", "Danger", "Healing", "Pay"]:
 		var whole := maxf(1.0, float(top[name]))
-		out.append({"name": name, "yours": name in ["Regen", "Pay"], "fill": float(now[name]) / whole, "base": 1.0 / whole})
+		out.append({"name": name, "yours": name in ["Healing", "Pay"], "fill": float(now[name]) / whole, "base": 1.0 / whole})
 	return out
 
 
