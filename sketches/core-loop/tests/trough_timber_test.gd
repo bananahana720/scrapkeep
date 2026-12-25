@@ -2,6 +2,7 @@ extends SceneTree
 
 # PLANT --plant-feet -> [(f) every exposed foot sits on the ground]
 # PLANT --plant-between -> [(h) a ball passes between every bent pair]
+# PLANT --plant-footing-solid -> [(k) every block lies in the ground and none is solid]
 # The timber and concrete footings under the Flume's trough, on the park's own row and the real baked terrain.
 # (a) nothing of a cradle stands inside the trough, where a ball would seem to hit it and roll through;
 # (b) where a bend's inside wall is low, the cradle ends at that wall, so the view over it stays open;
@@ -94,6 +95,7 @@ func _check_live_feet(park: Dictionary) -> void:
 	var args := OS.get_cmdline_user_args()
 	var plant_feet := "--plant-feet" in args
 	var plant_between := "--plant-between" in args
+	var plant_solid := "--plant-footing-solid" in args
 	var world := Node3D.new()
 	root.add_child(world)
 	var camera := Camera3D.new()
@@ -203,6 +205,11 @@ func _check_live_feet(park: Dictionary) -> void:
 	var worst_corner := -INF
 	var worst_corner_at := Vector3.ZERO
 	var lips := []
+	# What the ball would touch at the corner of a block's top, whatever it is called. The legs stand there.
+	var solids := {}
+	var touch := PhysicsShapeQueryParameters3D.new()
+	touch.shape = SphereShape3D.new()
+	touch.shape.radius = 0.12
 	var highest_lip := -INF
 	for fv in footing_views:
 		for si in fv.mesh.get_surface_count():
@@ -223,12 +230,27 @@ func _check_live_feet(park: Dictionary) -> void:
 				var cx := (mn.x + mx.x) * 0.5
 				var cz := (mn.z + mx.z) * 0.5
 				var lift := 0.5 if (plant_feet and blocks_checked == 1) else 0.0
+				if plant_solid and blocks_checked == 1:
+					var slab := StaticBody3D.new()
+					slab.name = "Slab"
+					var slab_shape := CollisionShape3D.new()
+					var slab_box := BoxShape3D.new()
+					slab_box.size = mx - mn
+					slab_shape.shape = slab_box
+					slab.add_child(slab_shape)
+					course.add_child(slab)
+					slab.global_position = (mn + mx) * 0.5
+					await physics_frame
 				# The last two triangles of a block are its top.
 				var top_y := 0.0
 				for p: Vector3 in verts.slice(30):
 					top_y += p.y / 6.0
 					var lip := p.y + lift - float(h.call(p.x, p.z))
 					highest_lip = maxf(highest_lip, lip)
+					touch.transform.origin = p
+					for hit in space.intersect_shape(touch):
+						if course.is_ancestor_of(hit.collider) and not leg_bodies.has(hit.collider):
+							solids[hit.collider.name] = true
 					if lip > LIP_M:
 						lips.append("%s#%d(%.1f,%.1f)=%.2fm" % [fv.name, b, p.x, p.z, lip])
 				var block_seat_y := top_y - TroughFeet.OVER_M + lift
@@ -257,8 +279,8 @@ func _check_live_feet(park: Dictionary) -> void:
 	_t.check("(g) every standing leg collider reaches its footing block",
 			feet_checked > 0 and leg_gaps.is_empty(),
 			"%d legs, leg_gaps=%s" % [feet_checked, leg_gaps.slice(0, 5)])
-	_t.check("(k) every block lies in the ground and none is solid", blocks_checked > 0 and lips.is_empty() and footing_bodies.is_empty(),
-			"%d blocks, highest corner %.2f m, over %.2f m: %s, solid: %d" % [blocks_checked, highest_lip, LIP_M, lips.slice(0, 5), footing_bodies.size()])
+	_t.check("(k) every block lies in the ground and none is solid", blocks_checked > 0 and lips.is_empty() and footing_bodies.is_empty() and solids.is_empty(),
+			"%d blocks, highest corner %.2f m, over %.2f m: %s, solid: %d %s" % [blocks_checked, highest_lip, LIP_M, lips.slice(0, 5), footing_bodies.size(), solids.keys()])
 	_t.check("(h) a ball passes between every bent pair (Legs + Footings)", pairs_checked > 0 and pairs_blocked.is_empty(),
 			"%d pairs, blocked: %s" % [pairs_checked, pairs_blocked.slice(0, 5)])
 	_t.check("(j) every span with legs has a footing view", footing_views.size() == bents_by_span.size(),

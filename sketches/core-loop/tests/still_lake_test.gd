@@ -9,6 +9,7 @@ const Shoreline := preload("res://src/presentation/still_lake_edge.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const LakeRows := preload("res://src/core/lake_rows.gd")
 
+const GENTLE := 0.077
 const SHORE := Rect2(-82, 134, 176, 68)
 
 var t := T.new("still_lake_test")
@@ -324,6 +325,28 @@ func _drawn_edge(lake: StillLake) -> void:
 	Shoreline.read(hollow, box, level, out)
 	var low: float = (out["shore"] as Image).get_pixelv(Vector2i((Vector2(90, 200) - box.position) / Shoreline.CELL)).r
 	t.check("low ground in a corner stays under water", low > 0.0, "%.2f m" % low)
+	_wet_ground(box)
+
+
+# On a gentle bank the wet ground ends in bays as well. A wall stays dry.
+# PLANT: WASH_M 0.0 in still_lake_edge.gd -> [the wet ground on a gentle bank has bays of two metres and more].
+func _wet_ground(box: Rect2) -> void:
+	var gentle := func(at: Vector2) -> float: return level + clampf((SHORE.position.y - at.y) * GENTLE, -0.1, 3.0) if SHORE.grow(60.0).has_point(at) else level + 3.0
+	var out := {}
+	Shoreline.read(gentle, box, level, out)
+	var ends := PackedFloat32Array()
+	var last: float = Shoreline.ROWS[-1]
+	for k in out["marks"].size():
+		var at := Vector2(out["verts"][k].x, out["verts"][k].z)
+		if is_equal_approx(out["marks"][k].x, last + out["marks"][k].y) and absf(at.x) < 60.0 and at.y < SHORE.position.y:
+			ends.append(SHORE.position.y - at.y)
+	var spread := Array(ends)
+	spread.sort()
+	t.check("the wet ground on a gentle bank has bays of two metres and more", spread.size() > 50 and spread[-1] - spread[0] > 2.0, "%d ends" % spread.size())
+	t.check("it climbs no more than a third of a metre on the way", spread.size() > 50 and (spread[-1] - last) * GENTLE < Shoreline.WASH_RISE + 0.05)
+	var steep := {}
+	Shoreline.read(_ground, box, level, steep)
+	t.check("a wall stays dry above its foot", Array(steep["marks"]).all(func(mark: Vector2) -> bool: return mark.y < 0.4))
 
 
 # The mirror's eye sees the shafts of light themselves and a plain twin of the roof, and no other eye sees the twin.

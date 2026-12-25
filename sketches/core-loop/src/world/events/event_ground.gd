@@ -516,15 +516,16 @@ static func cave_roof(heights: PackedFloat32Array, holes: PackedByteArray, site:
 			var b := Vector3(at.x + ParkTerrain.STEP, heights[k + 1], at.y)
 			var c := Vector3(at.x, heights[k + ParkTerrain.SIDE], at.y + ParkTerrain.STEP)
 			var d := Vector3(b.x, heights[k + ParkTerrain.SIDE + 1], c.z)
-			var faces: Array = [a, b, d, a, d, c] if holes[cell.y * ParkTerrain.CELLS + cell.x] == GroundSquares.TURNED else [a, b, c, b, d, c]
-			var collider := _roof_cell_collider(PackedVector3Array(faces))
+			var turned: bool = holes[cell.y * ParkTerrain.CELLS + cell.x] == GroundSquares.TURNED
+			var faces := PackedVector3Array([a, b, d, a, d, c] if turned else [a, b, c, b, d, c])
+			var collider := _roof_cell_collider(faces)
 			collider.set_meta("retained", true)
 			bare.add_child(collider)
 			rim.append_array(faces))
 	steps.append(func() -> void: bare.add_child(_roof_rim(heights, rim, surface.vertices, look)))
 	var sides := CaveSides.begin(surface, heights, depth_m, look)
-	for cell: Vector2i in sides.cells:
-		steps.append(func() -> void: sides.side.call(cell))
+	for row: int in sides.rows:
+		steps.append(func() -> void: sides.side.call(row))
 	steps.append(func() -> void:
 		roof["sides"] = sides.body.call()
 		bare.add_child(roof.sides))

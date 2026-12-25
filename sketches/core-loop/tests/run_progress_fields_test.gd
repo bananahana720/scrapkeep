@@ -34,7 +34,7 @@ const NOT_KEPT := {
 	"anomalies": "a report for the log", "metrics": "a report for the log",
 	"run_seed_override": "a tool's wish for the next run", "route_seed": "a tool's wish",
 	"last_kill_triggerless": "about the kill of this tick", "last_kill_source": "about the kill of this tick",
-	"kill_tags": "about the kill of this tick",
+	"_caught": "about the blow of this tick", "kill_tags": "about the kill of this tick",
 	"_stage_entered": "set by entering the park",
 	"_snapshot": "what a retry returns to: the entrance", "_stage_starts": "what a retry returns to: the entrance",
 	"_pocket_draw_entrance_doc": "a cache of the writer",
