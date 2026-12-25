@@ -32,14 +32,14 @@ static func rebounds(weight: float, heft: float, sprinting: bool) -> bool:
 	return weight >= heft * (SPRINT_REBOUND_WEIGHT if sprinting else REBOUND_WEIGHT)
 
 
-static func rebound_velocity(velocity: Vector3, normal: Vector3, jump_speed: float) -> Vector3:
+# `up` is the up of the floor the ball rolls on. The cap keeps it from flying off that floor, and lets it go back up a hill.
+static func rebound_velocity(velocity: Vector3, normal: Vector3, jump_speed: float, up := Vector3.UP) -> Vector3:
 	var n := normal.normalized()
 	var into := velocity.dot(n)
 	if into >= 0.0:
 		return velocity
 	var out := velocity - n * into * (1.0 + RESTITUTION)
-	out.y = minf(out.y, jump_speed * VERTICAL_CAP)
-	return out
+	return out - up * maxf(0.0, out.dot(up) - jump_speed * VERTICAL_CAP)
 
 
 static func contact_cost(velocity: Vector3, normal: Vector3) -> float:

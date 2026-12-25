@@ -79,12 +79,19 @@ static func probe_ground(probe: ShapeCast3D, state, floor_dot := Tuning.MAX_SLOP
 	var on_wall: bool = state.grounded and state.contact_normal.y <= Tuning.MAX_SLOPE_DOT
 	var best := -INF
 	var normal := Vector3.UP
+	var floor_up := Vector3.ZERO
 	if probe.is_colliding():
 		for i in probe.get_collision_count():
 			var n: Vector3 = probe.get_collision_normal(i)
-			if n.y > best and _takes(state, n, floor_dot, take_speed, on_wall, world_face(probe.get_collider(i))):
+			var world := world_face(probe.get_collider(i))
+			if n.y > best and _takes(state, n, floor_dot, take_speed, on_wall, world):
 				best = n.y
 				normal = n
+			# The side of a machine that leans on a hill is no floor.
+			if world and n.y > floor_up.y:
+				floor_up = n
+	if floor_up.y > Tuning.MAX_SLOPE_DOT:
+		state.note_floor(floor_up)
 	_set_ground(state, normal if best > -INF else null)
 
 
@@ -319,7 +326,7 @@ static func jump(state, tuning) -> Vector3:
 	if not from_ground:
 		state.air_actions -= 1
 	state.jump_buffer = 0.0
-	state.coyote = 0.0
+	state.jumped()
 	state.grounded = false
 	state.carving = false
 	var along: float = state.velocity.dot(dir)
