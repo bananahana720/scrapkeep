@@ -1,7 +1,9 @@
 # 2026-10-12 FIXTURE-ADAPT: bd3e0ed added wrapping Tradeoff text; reserve a fixed-height slot above the keys.
+# PLANT --plant-missing-card -> [UI1-2 a card for each pilot who has a body]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Sequence := preload("res://src/ui/ending_sequence.gd")
@@ -70,11 +72,13 @@ func _run() -> void:
 	game.flow.press_start()
 	await _frames(4)
 	var cards: Array = screens.class_cards()
+	if T.plant_active("--plant-missing-card"):
+		cards = cards.slice(1)
 	# The first unlocked card opens (PF-40); the baselines below are the cards at rest.
 	root.gui_release_focus()
 	for i in 40:
 		await process_frame
-	_t.eq("UI1-2 seven cards", cards.size(), 7)
+	_t.eq("UI1-2 a card for each pilot who has a body", cards.size(), ClassDef.all().filter(func(def): return def.body_ready).size())
 	var no_overlap := true
 	for i in cards.size():
 		var r: Rect2 = cards[i].get_global_rect()
@@ -82,7 +86,7 @@ func _run() -> void:
 			no_overlap = false
 		if i + 1 < cards.size() and r.end.x > cards[i + 1].get_global_rect().position.x + 0.5:
 			no_overlap = false
-	_t.check("UI1-2 seven cards fit viewport without overlap or clipping", no_overlap,
+	_t.check("UI1-2 the cards fit viewport without overlap or clipping", no_overlap,
 		str(cards.map(func(c): return c.get_global_rect())))
 	_t.eq("UI1-2 the footer is the Enter cap and start", screens._footer.text(), "Enter start")
 	_t.check("UI1-2 the footer shows", screens._footer.visible)

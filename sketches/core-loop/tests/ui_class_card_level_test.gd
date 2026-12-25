@@ -1,6 +1,8 @@
+# PLANT --plant-missing-card -> [a first pick gives the playable pilot a full column]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The pilot cards level their wrapped text one frame after they are built. Opened from this
@@ -84,7 +86,7 @@ func _check(way: String) -> void:
 	var cards: Array = _game.screens.class_cards()
 	_t.check("%s: the pilot cards are built" % way, cards.size() >= 3, "%d cards" % cards.size())
 	var starter: Rect2 = cards[0].get_global_rect()
-	var waiting := cards.slice(1)
+	var waiting := cards.slice(2 if T.plant_active("--plant-missing-card") else 1)
 	var previous := Vector2(-INF, -INF)
 	var ordered := true
 	var clear := true
@@ -97,7 +99,7 @@ func _check(way: String) -> void:
 		for other in waiting:
 			clear = clear and (other == card or not bounds.intersects(other.get_global_rect()))
 	_t.check("%s: a first pick gives the playable pilot a full column and reads across the rows" % way,
-		ordered and clear and not cards[0].locked and not cards[0].key_cells().is_empty() and waiting.size() == 6
+		ordered and clear and not cards[0].locked and not cards[0].key_cells().is_empty() and waiting.size() == ClassDef.all().filter(func(def): return def.body_ready).size() - 1
 			and waiting.all(func(c): return c.size.y * 2.0 <= starter.size.y), str(starter))
 	var spill := 0.0
 	var tallest := 0.0

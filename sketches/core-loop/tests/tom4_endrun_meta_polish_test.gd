@@ -1,3 +1,4 @@
+# PLANT --plant-no-slide -> [codex banner starts above its place when motion enabled]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -164,14 +165,14 @@ func _test_codex_banner() -> void:
 	banner.now_ms = func(): return clock_ms[0]
 	root.add_child(banner)
 
-	_set_reduced_motion(false)
+	_set_reduced_motion(T.plant_active("--plant-no-slide"))
 	banner.show_discovery("Relay Shard", "synergy", "Arc links jump twice.", "New synergy", "test_banner_1")
 	_t.check("codex banner plays found_chime on UI bus", rec.has_sound("found_chime", "UI"), str(rec.calls))
-	var rest_x: float = banner.rest_position().x
-	_t.check("codex banner starts offscreen when motion enabled", banner._panel.position.x > rest_x + 1.0, str(banner._panel.position))
+	var rest_y: float = banner.rest_position().y
+	_t.check("codex banner starts above its place when motion enabled", banner._panel.position.y < rest_y - 1.0, str(banner._panel.position))
 	clock_ms[0] = 1170
 	banner._process(0.016)
-	_t.check("codex banner overshoots during slide-in when motion enabled", banner._panel.position.x < rest_x, "%s vs %s" % [banner._panel.position.x, rest_x])
+	_t.check("codex banner overshoots during slide-in when motion enabled", banner._panel.position.y > rest_y, "%s vs %s" % [banner._panel.position.y, rest_y])
 	banner.dismiss(true)
 
 	rec.clear()

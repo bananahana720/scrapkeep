@@ -1,3 +1,4 @@
+# PLANT --plant-missing-card -> [pilot trade-offs]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -9,6 +10,7 @@ const Effects := preload("res://src/build/item_effects.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
+const MetTools := preload("res://src/ui/met_tools.gd")
 # Authored row review: parts.gd CATALOGUE/EVOLVED, items.gd TABLE/CELLS;
 # alpha_defs.gd PARTS is a subset. This oracle is literal, independent of PartDef.
 const EXPECTED_LAYERS := {
@@ -90,7 +92,7 @@ func _initialize() -> void:
 	for id in FITTED_PARTS:
 		unique[id] = true
 	# 26 fixed + one per class + four per authored row + two per expected pool + one per fitted part.
-	EXPECTED_CHECKS = FIXED_CHECKS + ClassDef.all().size() + 4 * _authored_rows().size() \
+	EXPECTED_CHECKS = FIXED_CHECKS + _pilots() + 4 * _authored_rows().size() \
 		+ 2 * _expected_pools(_held()).size() + unique.size()
 	print("ui_build_readout_test: EXPECTED_CHECKS=%d" % EXPECTED_CHECKS)
 	if not ResourceLoader.exists("res://src/ui/build_readout.gd"):
@@ -119,6 +121,9 @@ func _process(_delta: float) -> bool:
 		_game.player.source = Intent.Scripted.new()
 		_game.flow.press_start()
 		_check_classes()
+		# The row shows a tool once its player has met it.
+		for slot in ["line", "movement"]:
+			_game.hud.key_glyphs.profile.mark_discovered(MetTools.KEY + slot)
 		_game.flow.choose_class(0)
 		_phase = 1
 		_frames = 0
@@ -184,9 +189,16 @@ func _esc_done() -> void:
 	_completed += 1
 
 
+# The pilots a player can pick: those who have a body.
+func _pilots() -> int:
+	return ClassDef.all().filter(func(def): return def.body_ready).size()
+
+
 func _check_classes() -> void:
 	var cards: Array = _game.screens.class_cards()
-	_report("pilot trade-offs", cards.size() == ClassDef.all().size(), "%d class cards" % cards.size())
+	if "--plant-missing-card" in OS.get_cmdline_user_args():
+		cards = cards.slice(1)
+	_report("pilot trade-offs", cards.size() == _pilots(), "%d class cards" % cards.size())
 	for card in cards:
 		var labels: Array = card.find_children("Tradeoff", "Label", true, false)
 		_report("trade-off %s" % card.def.id, labels.size() == 1 and card.tradeoff_text() != ""
