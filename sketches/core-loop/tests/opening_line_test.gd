@@ -339,8 +339,8 @@ func _plain_ride(index: int, who: String) -> void:
 		if _bubble.in_combat() != fighting:
 			fighting = not fighting
 			told.append("%.1f fight %s, %.0f m/s" % [_clock, "on" if fighting else "over", speed])
-		if fighting and _clock >= due - FRAME_S:
-			due = _clock + AFTER_FIGHT_S
+		if fighting:
+			due = maxf(due, _clock + AFTER_FIGHT_S)
 	_t.check("%s: the first words of a plain ride are up in time" % who, not _picked.is_empty(),
 		"at %.1f s, due by %.1f, %s" % [_clock, due, ", ".join(told)])
 	await _end()
