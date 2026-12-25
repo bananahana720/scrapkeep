@@ -40,8 +40,6 @@ var index := PackedInt32Array()
 var daylight := 1.0
 ## 1 where the water on a ridden face covers the whole plate.
 var sheet := 0.0
-## How white the water on a ridden face foams: 1 as fast water does, 0 not at all.
-var foam := 1.0
 ## Whether what is piled up next hangs outside a channel, as `shell` marks it.
 var outside := false
 
@@ -126,7 +124,7 @@ func point(p: Vector3, n: Vector3, along: Vector3, across: Vector3, uv: Vector2,
 ## A point of a face that balls or water run on: where it lies along the channel and across it, and `rub`, the lanes.
 func ridden(p: Vector3, n: Vector3, along: Vector3, across: Vector3, uv: Vector2, of: Vector2, look: Color, run: float,
 		aside: float, rub: Vector4) -> int:
-	for v: float in [run, aside, 1.0 + foam, sheet]:
+	for v: float in [run, aside, 1.0, sheet]:
 		way.append(v)
 	for v: float in [rub.x, rub.y, rub.z, rub.w]:
 		lane.append(v)

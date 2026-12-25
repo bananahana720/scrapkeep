@@ -499,7 +499,6 @@ func channel(row: Dictionary, ground: Callable, others: Array, below := []) -> v
 		for pile: Iron in [skin, iron, bed]:
 			pile.daylight = _daylight(path[first].at + Vector3.UP)
 		skin.sheet = float(row.get("sheet", false))
-		skin.foam = float(row.get("foam", 1.0))
 		_course(skin, iron, path, lanes, c, first, last, gone, ground)
 		iron.outside = true
 		_rib(iron, path[first], gone)
