@@ -299,10 +299,6 @@ func _recovery(kind: String) -> Dictionary:
 			frames += 1
 			for unit in positions:
 				var flat: Vector3 = unit.global_position - Vector3(positions[unit])
-				# The jaw digs itself aside first, while the ball it threw is in the air (9bcd7fa9b). Then it stands.
-				if unit is PitJaw and unit._leave_t < PitJaw.LEAVE_S:
-					positions[unit] = unit.global_position
-					continue
 				drift = maxf(drift, Vector2(flat.x, flat.z).length())
 			if _warning(enemy, swarm):
 				warned_inside = true
@@ -364,8 +360,10 @@ func _check_recovery(kind: String, id: String, row: Dictionary) -> void:
 	var wanted: float = LONGER_OPEN.get(kind, float(_record.RECOVERY))
 	_test.check(kind + " recovery lasts the shared value", absf(float(m["seconds"]) - wanted) <= _tick + 0.0001 and wanted >= float(_record.RECOVERY),
 		"measured %.3f s, wanted %.2f s, within one tick, RECOVERY %.2f s" % [m["seconds"], wanted, _record.RECOVERY])
-	_test.check(kind + " stands still and starts nothing in recovery", float(m["seconds"]) > 0.0 and float(m["drift"]) <= STILL and not bool(m["warned_inside"]),
-		"drift %.3f m (at most %.2f), warned inside %s" % [m["drift"], STILL, m["warned_inside"]])
+	# The jaw digs itself one place aside while the ball it threw is in the air (9bcd7fa9b), and no further.
+	var still: float = PitJaw.CLEAR + 1.0 + STILL if kind == "pit_jaw" else STILL
+	_test.check(kind + " stands still and starts nothing in recovery", float(m["seconds"]) > 0.0 and float(m["drift"]) <= still and not bool(m["warned_inside"]),
+		"drift %.3f m (at most %.2f), warned inside %s" % [m["drift"], still, m["warned_inside"]])
 
 
 # --- Exceptions and LEGIBILITY ---------------------------------------------------------
