@@ -34,8 +34,9 @@ const FLIES_S := 1.2
 const BREAKS := "trestle_wrecked"
 const RISE_S := 0.5
 const STAYS_S := 12.0
-const WOOD := Color("fff4e2")
-const TIP := Color("a9a8a4")
+# Grey, never cream: cream would say that it can be hit or used.
+const WOOD := Color("c4d0e4")
+const TIP := Color("8f98a6")
 
 var player: Node3D
 # {node, from, to, left, speed, turn}: `to` is where its bars end, `left` how long it still flies, -1 while it stands.
