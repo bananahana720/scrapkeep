@@ -344,6 +344,12 @@ func near_warden() -> bool:
 	return _by_warden
 
 
+# Whether a place lies so near the Warden that a ball standing on it hears of nothing else.
+func lies_by_warden(at: Vector3) -> bool:
+	var warden = game.flow.warden
+	return is_instance_valid(warden) and at.distance_to(warden.global_position) < WARDEN_NEAR.x
+
+
 # False for a side place far behind the ball. `key` keeps the answer steady at the border.
 func worth_turning(at: Vector3, key: String) -> bool:
 	if not at.is_finite() or game.player == null:
