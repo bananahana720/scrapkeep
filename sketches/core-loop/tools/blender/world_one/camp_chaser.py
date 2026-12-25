@@ -80,7 +80,7 @@ def build_whole():
     # Part_3: top pressure dome & relief valve manifold (steel)
     p3 = Part("Part_3")
     gcyl(p3, "steel", 0.56, 0.68, 0.58, (0.0, 4.02, -1.25), ph.C_STEEL, segs=14)
-    gcyl(p3, "steel", 0.72, 0.72, 0.14, (0.0, 3.72, -1.25), ph.C_RUST, segs=14)
+    gcyl(p3, "steel", 0.72, 0.72, 0.14, (0.0, 3.72, -1.25), cc.C_OLD_PAINT, segs=14)
     p3.ring("steel", 0.32, 0.44, 0.10, segs=12, loc=g(0.0, 4.35, -1.25), color=cc.C_BRASS)
     gbeam(p3, "steel", (0.0, 4.18, -1.25), (0.85, 4.18, -1.85), 0.18, ph.C_STEEL_DK)
     cc.finish_part_com(p3, parent=root)
@@ -88,14 +88,14 @@ def build_whole():
     # Part_4: side exhaust stack & flange bracket (steel)
     p4 = Part("Part_4")
     gcyl(p4, "steel", 0.28, 0.34, 1.55, (1.1, 3.95, -2.2), ph.C_STEEL_DK, segs=12)
-    gcyl(p4, "steel", 0.42, 0.36, 0.18, (1.1, 4.72, -2.2), ph.C_RUST, segs=12)
+    gcyl(p4, "steel", 0.42, 0.36, 0.18, (1.1, 4.72, -2.2), cc.C_OLD_PAINT, segs=12)
     cbox(p4, "steel", (0.65, 0.18, 0.65), (1.1, 3.25, -2.2), ph.C_STEEL, ch=0.02)
     cc.finish_part_com(p4, parent=root)
 
     # Part_5: dished rear pressure cap (teal_paint)
     p5 = Part("Part_5")
     gcyl(p5, "teal_paint", 1.88, 1.52, 0.68, (0.0, BARREL_Y, -3.42), ph.C_TEAL_DK, segs=18, rot=RX)
-    ring_g(p5, "teal_paint", 1.84, 2.08, 0.22, segs=18, at=(0.0, BARREL_Y, -3.12), rot=RX, color=ph.C_RUST)
+    ring_g(p5, "teal_paint", 1.84, 2.08, 0.22, segs=18, at=(0.0, BARREL_Y, -3.12), rot=RX, color=cc.C_OLD_PAINT)
     for k in range(6):
         a = k * math.tau / 6
         gbeam(p5, "teal_paint", (0.4 * math.cos(a), BARREL_Y + 0.4 * math.sin(a), -3.72),
@@ -107,7 +107,7 @@ def build_whole():
     hinge_at = (-1.92, BARREL_Y, 2.95)
     # Build in hinged-local coordinates (door extends along +X from hinge, slightly open ~32 deg toward +Z)
     gcyl(door, "teal_paint", 1.66, 1.66, 0.28, (-0.12, BARREL_Y, 3.08), ph.C_TEAL, segs=20, rot=RX)
-    ring_g(door, "teal_paint", 1.56, 1.80, 0.14, segs=20, at=(-0.12, BARREL_Y, 3.20), rot=RX, color=ph.C_RUST)
+    ring_g(door, "teal_paint", 1.56, 1.80, 0.14, segs=20, at=(-0.12, BARREL_Y, 3.20), rot=RX, color=cc.C_OLD_PAINT)
     cbox(door, "teal_paint", (1.2, 0.24, 0.22), (0.85, BARREL_Y, 3.28), cc.C_BRASS, ch=0.02)
     gcyl(door, "teal_paint", 0.22, 0.22, 0.12, (1.35, BARREL_Y, 3.38), cc.C_OLD_PAINT, segs=10, rot=RX)
     door_obj = cc.finish_pivot(door, hinge_at, parent=root)

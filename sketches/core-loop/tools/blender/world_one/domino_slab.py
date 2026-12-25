@@ -214,7 +214,7 @@ def build_domino_wedge():
     # Heavy forged iron nose bumper cap + side strapping bands inviting a high-speed ram!
     cbox(iron, "sluice_iron", (3.08, 0.56, 0.62), (0.0, 0.28, -1.78), fl.C_IRON_BRIGHT, ch=0.03)
     cbox(iron, "sluice_iron", (3.10, 0.34, 4.10), (0.0, 0.52, 0.0), fl.C_IRON_DK, ch=0.025)
-    cbox(iron, "sluice_iron", (3.12, 0.32, 2.80), (0.0, 1.30, 0.62), fl.C_RUST, ch=0.02)
+    cbox(iron, "sluice_iron", (3.12, 0.32, 2.80), (0.0, 1.30, 0.62), fl.C_OLD_PAINT, ch=0.02)
     # Tall iron flag mast bolted solidly into rear heel (pops above 4 m so seen first at 60 m!)
     gcyl(iron, "sluice_iron", 0.10, 0.10, 3.60, (0.0, 3.60, 1.55), fl.C_IRON_DK, segs=8)
 

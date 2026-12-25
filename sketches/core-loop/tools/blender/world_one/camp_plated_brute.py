@@ -40,7 +40,7 @@ def build_whole():
         # Vertical steel guide slot channel facing inward
         cbox(base, "steel", (0.36, 3.55, 0.78), (sx * 2.02, 2.22, 0.30), ph.C_STEEL_DK, ch=0.025)
         # Tall slender steel hoist guide horns rising from header into Part_4/Part_5 (unmistakable silhouette!)
-        gcyl(base, "steel", 0.16, 0.16, 1.45, (px, 5.10, 0.0), ph.C_RUST, segs=8)
+        gcyl(base, "steel", 0.16, 0.16, 1.45, (px, 5.10, 0.0), cc.C_OLD_PAINT, segs=8)
         for sz in (-1.2, 1.2):
             gbolt(base, "steel", (px, 0.45, sz * 1.4), (0, 1, 0), r=0.06, h=0.06)
     # Low recessed bay backing wall ONLY behind lower doorway (leaves wide sky gap between header & stoplogs!)
@@ -60,7 +60,7 @@ def build_whole():
     # Part_2: upper steel stoplog plate (steel, sits at y=2.30..2.94 leaving >= 1.15 m sky gap under header!)
     p2 = Part("Part_2")
     cbox(p2, "steel", (4.06, 0.62, 0.74), (0.0, 2.62, 0.36), ph.C_STEEL, ch=0.035)
-    cbox(p2, "steel", (4.14, 0.14, 0.84), (0.0, 2.62, 0.39), ph.C_RUST, ch=0.02)
+    cbox(p2, "steel", (4.14, 0.14, 0.84), (0.0, 2.62, 0.39), cc.C_OLD_PAINT, ch=0.02)
     for lx in (-1.2, 1.2):
         p2.ring("steel", 0.09, 0.16, 0.06, segs=8, loc=g(lx, 3.00, 0.38), rot=(math.pi / 2, 0, 0), color=cc.C_BRASS)
     cc.finish_part_com(p2, parent=root)
@@ -78,7 +78,7 @@ def build_whole():
         px = sx * 2.78
         pk = Part(f"Part_{idx}")
         cbox(pk, "steel", (0.92, 1.28, 1.12), (px, 5.52, 0.0), ph.C_STEEL_DK, ch=0.04)
-        cbox(pk, "steel", (1.10, 0.24, 1.32), (px, 6.06, 0.0), ph.C_RUST, ch=0.03)
+        cbox(pk, "steel", (1.10, 0.24, 1.32), (px, 6.06, 0.0), cc.C_OLD_PAINT, ch=0.03)
         gcyl(pk, "steel", 0.34, 0.34, 0.48, (px, 5.55, 0.62), cc.C_BRASS, segs=12, rot=(0, math.pi / 2, 0))
         cc.finish_part_com(pk, parent=root)
 
@@ -87,7 +87,7 @@ def build_whole():
     cbox(door, "teal_paint", (3.88, 0.96, 0.40), (0.0, 1.18, 0.44), ph.C_TEAL_DK, ch=0.03)
     cbox(door, "teal_paint", (3.94, 0.20, 0.48), (0.0, 0.80, 0.46), cc.C_OLD_PAINT, ch=0.02)
     for lx in (-1.3, 1.3):
-        cbox(door, "teal_paint", (0.20, 0.82, 0.50), (lx, 1.18, 0.46), ph.C_RUST, ch=0.015)
+        cbox(door, "teal_paint", (0.20, 0.82, 0.50), (lx, 1.18, 0.46), cc.C_OLD_PAINT, ch=0.015)
     door_obj = cc.finish_pivot(door, (0.0, 1.66, 0.35), parent=root)
     door_obj.rotation_euler = (math.radians(16.0), 0.0, 0.0)
 

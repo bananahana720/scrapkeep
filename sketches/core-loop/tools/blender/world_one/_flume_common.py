@@ -49,6 +49,7 @@ C_IRON = (0.58, 0.56, 0.53)
 C_IRON_DK = (0.34, 0.33, 0.31)
 C_IRON_BRIGHT = (0.82, 0.80, 0.76)    # rubbed metal where a band slipped
 C_RUST = (0.54, 0.28, 0.17)
+C_OLD_PAINT = (0.48, 0.32, 0.22)       # worn paint: red is kept for what hurts
 C_CONC = (0.78, 0.76, 0.71)
 C_CONC_DK = (0.56, 0.54, 0.50)
 C_CONC_WET = (0.44, 0.42, 0.38)
