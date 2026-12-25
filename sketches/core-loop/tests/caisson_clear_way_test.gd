@@ -4,10 +4,10 @@ extends SceneTree
 # While the Lamp Warden is open nothing red lies on the last metres to him and nothing there hurts. 24 balls leave a lit
 # tube for him with a mark just laid where he meets them and his rack about to dive, 8 more touch him half a second
 # before he opens. Every danger mark in the tree is looked at, whoever drew it.
-# PLANT --plant-red-stays -> [no red on the last 15 m]
-# PLANT --plant-red-stays -> [and is not hurt for it]
+# PLANT --plant-red-stays -> [60 Hz: no red on the last 15 m]
+# PLANT --plant-red-stays -> [60 Hz: and is not hurt for it]
 # The machines of this park break off the blow they wind up, mark and blow together, and begin again when he shuts or falls.
-# PLANT --plant-red-stays -> [with him open the wound up blow is broken off]
+# PLANT --plant-red-stays -> [60 Hz, burrower: with him open the wound up blow is broken off]
 # Evidence limit: the exit from the tube and the marks are placed by the test, the flight is the game's own.
 
 const T := preload("res://tests/support/t.gd")

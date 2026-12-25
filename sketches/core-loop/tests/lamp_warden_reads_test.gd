@@ -6,13 +6,13 @@ extends SceneTree
 # open before he can be struck and shuts again. Of two lit tubes one is pointed out, and it stays so while the ball swings
 # between them, until the ball is clearly at the other. The first choice is the one the ball rolls towards. A mouth that
 # gives no answer has torn strips before it; they hold nothing, and part for a ball that comes anyway. And the torn plate's lid lies flat. Beaten, he lies beside the plate on the rising floor until the stage goes.
-# PLANT --plant-never-shut -> [a blow on the shut Warden is refused]
-# PLANT --plant-mark-jumps -> [the mark stays on its tube while the ball swings]
-# PLANT --plant-no-curtain -> [strips hang in the dark mouth]
-# PLANT --plant-goes -> [12.0 s after the last blow he still lies there]
+# PLANT --plant-never-shut -> [60 Hz: a blow on the shut Warden is refused]
+# PLANT --plant-mark-jumps -> [60 Hz, 3 pieces: the mark stays on its tube while the ball swings]
+# PLANT --plant-no-curtain -> [60 Hz, 3 pieces: strips hang in the dark mouth]
+# PLANT --plant-goes -> [5.0 s after the last blow he still lies there]
 # PLANT --plant-stuck -> [and four seconds after it they may come]
 # PLANT --plant-solid -> [and gave it no push]
-# PLANT --plant-sinks -> [on the floor, neither over it nor sunk in it]
+# PLANT --plant-sinks -> [5.0 s: on the floor, neither over it nor sunk in it]
 # Evidence limit: the blows are struck by the test and the ball is placed. How it looks is for the drawn run
 # (scripts/caisson-moments.mjs reads).
 
