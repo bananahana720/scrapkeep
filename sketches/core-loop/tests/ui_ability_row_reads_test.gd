@@ -5,7 +5,6 @@ const AbilityBar := preload("res://src/ui/ability_bar.gd")
 const ChainCounter := preload("res://src/ui/chain_counter.gd")
 const ControlsDiagram := preload("res://src/ui/controls_diagram.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
-const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const T := preload("res://tests/support/t.gd")
 
 # W1-06 (PF-21, w37 film 014, 022, 059, 071): the ability row explains itself.
@@ -89,7 +88,7 @@ func _chain() -> void:
 	var wheel := (ChainCounter.SLOT.size.x - ChainCounter.SIGN_W) / ChainCounter.WHEELS
 	var figure := UiFonts.width("8", ChainCounter.FIGURE, true)
 	_t.check("d: a figure fits its wheel and the times sign its room", figure <= wheel - 2.0
-		and UiFonts.width(ChainCounter.TIMES, UiTokens.LABEL, true) <= ChainCounter.SIGN_W, "figure %.1f of %.1f px" % [figure, wheel])
+		and UiFonts.width(ChainCounter.TIMES, ChainCounter.SIGN, true) <= ChainCounter.SIGN_W, "figure %.1f of %.1f px" % [figure, wheel])
 	var lowest := ChainCounter.HOOK.y + ChainCounter.TOP_LINK + ChainCounter.LINK_STEP * (ChainCounter.LINKS - 1) + ChainCounter.CASE_UNDER + ChainCounter.CASE.y * 0.5
 	_t.check("d: the longest chain ends inside its box", lowest <= ChainCounter.BOX.y, "%.1f of %.1f px" % [lowest, ChainCounter.BOX.y])
 	for combo: int in [2, 3, 6, 9]:

@@ -66499,6 +66499,28 @@
    }
   },
   {
+   "id": "instrument_buddy",
+   "path": "res://assets/ui/instruments/buddy.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (buddy). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
+   "id": "instrument_buoy",
+   "path": "res://assets/ui/instruments/buoy.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (buoy). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
    "id": "instrument_cage",
    "path": "res://assets/ui/instruments/cage.png",
    "class": "texture",
@@ -66507,6 +66529,72 @@
    "provenance": {
     "recipe": "tools/blender/instruments/parts.py",
     "note": "Rendered in Blender for the display instruments (cage). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
+   "id": "instrument_cartridge",
+   "path": "res://assets/ui/instruments/cartridge.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (cartridge). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
+   "id": "instrument_chain_arm",
+   "path": "res://assets/ui/instruments/chain_arm.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (chain_arm). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
+   "id": "instrument_chain_case",
+   "path": "res://assets/ui/instruments/chain_case.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (chain_case). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
+   "id": "instrument_chain_edge",
+   "path": "res://assets/ui/instruments/chain_edge.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (chain_edge). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
+   "id": "instrument_chain_link",
+   "path": "res://assets/ui/instruments/chain_link.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (chain_link). Four lights in one sheet: sun left, sun right, sky, own lamp."
+   }
+  },
+  {
+   "id": "instrument_clip",
+   "path": "res://assets/ui/instruments/clip.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/ui/instruments/instrument_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/instruments/parts.py",
+    "note": "Rendered in Blender for the display instruments (clip). Four lights in one sheet: sun left, sun right, sky, own lamp."
    }
   },
   {
@@ -69913,7 +70001,15 @@
   "impeller_vane",
   "impeller_vane_chipped",
   "instrument_arm",
+  "instrument_buddy",
+  "instrument_buoy",
   "instrument_cage",
+  "instrument_cartridge",
+  "instrument_chain_arm",
+  "instrument_chain_case",
+  "instrument_chain_edge",
+  "instrument_chain_link",
+  "instrument_clip",
   "instrument_counter",
   "instrument_counter_flat",
   "instrument_counter_gear",
