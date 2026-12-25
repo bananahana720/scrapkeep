@@ -112,6 +112,8 @@ func _rule() -> void:
 		_t.check("over the rock at %.0f one that slides north on its way west has not" % x, not Gate.leaves(beside, Vector3(-30.0, 0.0, -16.0), Vector3.LEFT))
 		_t.check("over the rock at %.0f one that is steered home has not" % x, not Gate.leaves(beside, Vector3(0.0, 0.0, -20.0), Vector3.BACK))
 		_t.check("over the rock at %.0f one that goes north has" % x, Gate.leaves(beside, Vector3(4.0, 0.0, -20.0), Vector3.FORWARD))
+	_t.check("one that comes across the mouth from the rock beside it has not", not Gate.leaves(Vector3(-32.0, 52.0, -182.0), Vector3(50.0, 0.0, -2.0), Vector3.RIGHT)
+		and not Gate.leaves(Vector3(151.0, 32.0, Gate.FAR_GONE_Z - 1.0), Vector3(-42.0, 0.0, -19.0), Vector3.LEFT))
 	_t.check("but far enough out it has all the same", Gate.leaves(Vector3(0.0, 1.0, Gate.FAR_GONE_Z - 1.0), Vector3(0.0, 0.0, -20.0), Vector3.BACK))
 
 
