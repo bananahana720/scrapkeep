@@ -1,4 +1,4 @@
-# smoke: fixed-fps=90 (one boss arena; gates opened from a grid of ball places and headings)
+# smoke: fixed-fps=90 timeout=600s (one boss arena; gates opened from a grid of ball places and headings)
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -25,7 +25,13 @@ const T := preload("res://tests/support/t.gd")
 # the picture, and the edge marks keep both as their goals. With the picture turned away from both (an
 # arrow is drawn only while no goal is in the picture), one edge arrow points the way.
 #
-# Evidence limit: the gates are placed, not rolled through; the sweep stands for a ball rolling the
+# A ball at rest that faces a wall comes to no place in view. From 128 places and looks, at three clocks, its two gates
+# stand within REST_LIMIT_S, out of view only after RewardGates.REST_S and with the way to them clear; a ball that rolls
+# or looks round gets none out of view. Then the real ball lies so when a second win ends: the gates open out of the picture, one
+# edge arrow points to their side, ball and camera are left alone, the gates stay where they are when the player turns,
+# and the stick alone takes the ball through one.
+#
+# Evidence limit: the other gates are placed, not rolled through; the sweep stands for a ball rolling the
 # lane straight. alpha_flow_run_test rolls a ball into the win's first gate.
 
 const DIR := "user://arena_gate_lane_test/"
@@ -46,6 +52,16 @@ const LOOK_ASIDE_DEG := 40.0
 const FAST_MS := 28.0
 const OPEN_TICKS := 90 * 8
 const EJECT_TICKS := 90 * 20
+
+const REST_RINGS := [8.0, 22.0, 34.0, 46.0]
+const REST_LIMIT_S := 5.0
+const RATES := [60, 90, 120]
+# A player who looks about turns this far from side to side, a ball that creeps rolls this fast to and fro.
+const SWAY_DEG := 14.0
+const SWAY_S := 1.0
+const CREEP_MS := 2.0
+const RIDE_S := 12.0
+const RIDE_MS := 15.0
 
 var _t := T.new("arena_gate_lane_test")
 var _game
@@ -77,6 +93,13 @@ func _run() -> void:
 		if await _waiting_gates(boss):
 			await _sweep(boss)
 			await _two_views(boss)
+			var blocked: Array = []
+			for hz: int in RATES:
+				Engine.physics_ticks_per_second = hz
+				blocked = await _rest_starts(boss, hz)
+			Engine.physics_ticks_per_second = 90
+			await _restless(boss, blocked)
+			await _rest_win(blocked)
 	_game.free()
 	await _frames(2)
 	quit(_t.verdict())
@@ -218,6 +241,203 @@ func _two_views(boss) -> void:
 	gates.close()
 	gates.queue_free()
 	await _frames(1)
+
+
+func _probe_gates(boss, starts: Array) -> Array:
+	var out := []
+	for start in starts:
+		var gates := RewardGates.new()
+		boss.arena.add_child(gates)
+		gates.setup(boss.arena.ground_query())
+		gates.open(["impact_driver", "impact_driver"], start[0], start[1], [], start[1])
+		out.append(gates)
+	return out
+
+
+# The most a gate's middle stands aside of a look, in degrees.
+func _aside(gates, ball: Vector3, look: Vector3) -> float:
+	return gates.offers.map(func(offer): return rad_to_deg(look.angle_to((offer["at"] - ball) * Vector3(1.0, 0.0, 1.0)))).max()
+
+
+# The starts whose gates did not open at once: [ball, look].
+func _rest_starts(boss, hz: int) -> Array:
+	var ground = boss.arena.ground_query()
+	var starts := []
+	var n := 0
+	for ring: float in REST_RINGS:
+		for k in HEADINGS:
+			for h in HEADINGS:
+				n += 1
+				if n % 2 == 1:
+					continue
+				var angle := TAU * (k + 0.25) / HEADINGS
+				var at: Vector3 = boss.arena.point_at(angle, ring)
+				starts.append([ground.drop_point(at.x, at.z, Tuning.RADIUS), Vector3(-cos(angle), 0.0, -sin(angle)).rotated(Vector3.UP, TAU * h / HEADINGS)])
+	var all := _probe_gates(boss, starts)
+	var opened := all.map(func(gates): return 0.0 if gates.is_open() else -1.0)
+	for i in roundi(REST_LIMIT_S * hz):
+		await physics_frame
+		for g in all.size():
+			if opened[g] < 0.0:
+				all[g].step(starts[g][0], starts[g][1], starts[g][1])
+				if all[g].is_open():
+					opened[g] = float(i + 1) / hz
+	var none := 0
+	var early := 0
+	var turned := 0
+	var least := INF
+	var shut_ways: Array[String] = []
+	var blocked := []
+	for g in all.size():
+		var ball: Vector3 = starts[g][0]
+		if opened[g] < 0.0:
+			none += 1
+			blocked.append(starts[g])
+			continue
+		if _aside(all[g], ball, starts[g][1]) > VIEW_DEG:
+			turned += 1
+			blocked.append(starts[g])
+			least = minf(least, opened[g])
+			early += int(opened[g] < RewardGates.REST_S)
+		for offer in all[g].offers:
+			var why := _way_free(boss, ball, offer["at"])
+			if why == "":
+				why = _way_free(boss, offer["at"] - offer["facing"] * RewardGates.RUN_IN, offer["at"] + offer["facing"] * RewardGates.RUN_OUT)
+			if why != "":
+				shut_ways.append("ball %.0v gate %.0v %s" % [ball, offer["at"], why])
+	for gates in all:
+		gates.close()
+		gates.queue_free()
+	_t.check("%d Hz: every ball at rest has its gates within %.0f s" % [hz, REST_LIMIT_S], none == 0 and turned > 0,
+		"%d of %d none, %d out of view, the last after %.2f s" % [none, starts.size(), turned, opened.max()])
+	_t.check("%d Hz: gates out of view open only once the ball has lain still" % hz, early == 0, "%d early, the first after %.2f s" % [early, least])
+	_t.check("%d Hz: the ways to a resting ball's gates are clear" % hz, shut_ways.is_empty(), "%d: %s" % [shut_ways.size(), "; ".join(shut_ways.slice(0, 5))])
+	return blocked
+
+
+# What stops a ball that rolls over the ground from `from` to `to`, looked at in short pieces; what it touches where it
+# starts does not count.
+func _way_free(boss, from: Vector3, to: Vector3) -> String:
+	var body = _game.player.body()
+	var space: PhysicsDirectSpaceState3D = body.get_world_3d().direct_space_state
+	var ground = boss.arena.ground_query()
+	var pieces := ceili(from.distance_to(to) / 1.5)
+	for i in range(1, pieces):
+		var why := _free(space, ground, from.lerp(to, float(i) / pieces), from.lerp(to, float(i + 1) / pieces), body)
+		if why != "":
+			return "%.0f m on: %s" % [from.distance_to(to) * i / pieces, why]
+	return ""
+
+
+# From the same starts a player who keeps looking about, and a ball that creeps to and fro, get no gate out of view.
+func _restless(boss, starts: Array) -> void:
+	for creeps: bool in [false, true]:
+		var all := _probe_gates(boss, starts)
+		var hidden := 0
+		var opened := 0
+		var hz := Engine.physics_ticks_per_second
+		for i in roundi(2.0 * REST_LIMIT_S * hz):
+			await physics_frame
+			var side := 1.0 if int(i / (SWAY_S * hz)) % 2 == 0 else -1.0
+			var part := fmod(i / float(hz), SWAY_S)
+			for g in all.size():
+				if all[g].is_open():
+					continue
+				var look: Vector3 = starts[g][1]
+				var ball: Vector3 = starts[g][0]
+				if creeps:
+					ball += look.cross(Vector3.UP) * CREEP_MS * (part if side > 0.0 else SWAY_S - part)
+				else:
+					look = look.rotated(Vector3.UP, deg_to_rad(SWAY_DEG * 0.5 * side))
+				all[g].step(ball, look, look)
+				if all[g].is_open():
+					opened += 1
+					hidden += int(_aside(all[g], ball, look) > VIEW_DEG)
+		for gates in all:
+			gates.close()
+			gates.queue_free()
+		_t.check("%s gets no gate out of view" % ("a ball that creeps" if creeps else "a player who looks about"), hidden == 0 and not starts.is_empty(),
+			"%d of %d opened, %d out of view" % [opened, starts.size(), hidden])
+
+
+# A win of its own, the ball lying still in one of `starts` on the bowl floor.
+func _rest_win(starts: Array) -> void:
+	_game.flow.show_title()
+	await _frames(2)
+	Harness.start_run(_game)
+	await _frames(5)
+	_game.flow.enter_stage(_game.ctx.stages.last_of(1), Vector3.ZERO, false)
+	Harness.enter(_game, Vector3(0.0, 0.0, 16.0))
+	await _frames(2)
+	var boss = _game.boss
+	boss.jump_to_phase(4)
+	for i in EJECT_TICKS:
+		if boss.scooter_landed():
+			break
+		await physics_frame
+	var near: Array = starts.filter(func(start): return boss.arena.radius_of(start[0]) < REST_RINGS[1] + 1.0)
+	if not _t.check("a start on the bowl floor has no place in view", boss.scooter_landed() and not near.is_empty()):
+		return
+	var look: Vector3 = near[0][1]
+	Harness.defeat(_game)
+	var gates = null
+	var film := 0
+	while film < OPEN_TICKS and gates == null:
+		Harness.put_ball(_game, near[0][0])
+		_game.camera.snap(look)
+		await physics_frame
+		film += 1
+		gates = boss.arena.get_node_or_null("BrindleCobaltGates")
+	var ball: Vector3 = _game.player.shown_position()
+	var ticks := 0
+	while ticks < REST_LIMIT_S * 90 and gates != null and not gates.is_open():
+		await physics_frame
+		ticks += 1
+	if not _t.check("the real ball at rest has its gates in time", gates != null and gates.is_open(),
+		"%.2f s after the win shows the bowl again, which is %.2f s after the catch" % [ticks / 90.0, film / 90.0]):
+		return
+	var now: Vector3 = _game.player.shown_position()
+	_t.check("ball and camera are left alone", now.distance_to(ball) < 1.0 and rad_to_deg(_game.ctx.heading().angle_to(look)) < 2.0,
+		"ball %.2f m, look %.1f deg" % [now.distance_to(ball), rad_to_deg(_game.ctx.heading().angle_to(look))])
+	await process_frame
+	await process_frame
+	var size: Vector2 = root.get_visible_rect().size
+	var cam: Camera3D = root.get_camera_3d()
+	var spots: Array = gates.offers.map(func(offer): return offer["at"])
+	var arrows: Array = _game.hud.edge_markers.markers(size).filter(func(mark): return mark.has("dir"))
+	var side: float = cam.to_local((spots[0] + spots[1]) * 0.5).x
+	_t.check("the gates stand out of the picture and one edge arrow points to their side", arrows.size() == 1
+		and spots.all(func(at): return not _in_picture(cam, at, size)) and (absf(side) < 3.0 or arrows[0]["dir"].x * side > 0.0),
+		"%d arrows %s, gates %.1f m to the right" % [arrows.size(), arrows.map(func(mark): return mark["dir"].snapped(Vector2.ONE * 0.01)), side])
+	_game.camera.snap(((spots[0] + spots[1]) * 0.5 - now) * Vector3(1.0, 0.0, 1.0))
+	await _frames(90)
+	_t.check("the gates stay where they are when the player turns, and stand in the picture then", gates.offers.map(func(offer): return offer["at"]) == spots
+		and spots.all(func(at): return _in_picture(root.get_camera_3d(), at, size)))
+	var took := -1.0
+	for i in roundi(RIDE_S * 90):
+		if boss.brindle_cobalt_picked != "":
+			took = i / 90.0
+			break
+		_ride(gates)
+		await physics_frame
+	_game.player.source.hold = {}
+	_t.check("the stick alone takes the ball through one", took >= 0.0, "after %.1f s, '%s'" % [took, boss.brindle_cobalt_picked])
+
+
+# At the nearest gate, through its front.
+func _ride(gates) -> void:
+	var ball: Vector3 = _game.player.shown_position()
+	var offers: Array = gates.offers.duplicate()
+	if offers.is_empty():
+		return
+	offers.sort_custom(func(a, b): return ball.distance_to(a["at"]) < ball.distance_to(b["at"]))
+	var at: Vector3 = offers[0]["at"]
+	var facing: Vector3 = offers[0]["facing"]
+	var to := (at + facing * (4.0 if (ball - at).dot(facing) < 0.0 else -16.0) - ball) * Vector3(1.0, 0.0, 1.0)
+	var velocity: Vector3 = _game.player.planar_velocity()
+	var push := to.normalized() * maxf(RIDE_MS, velocity.length()) - velocity
+	_game.camera.snap((push if push.length() > 1.0 else to).normalized())
+	_game.player.source.hold = {"move": Vector2(0.0, 1.0)}
 
 
 func _in_picture(cam: Camera3D, at: Vector3, size: Vector2) -> bool:
