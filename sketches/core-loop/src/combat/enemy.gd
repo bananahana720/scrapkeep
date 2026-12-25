@@ -3778,8 +3778,10 @@ func should_step_lod(delta: float) -> float:
 	if _hitstop_frozen or _dead or hangs:
 		return 0.0
 	if at_work():
-		if not is_on_floor() or is_rallying():
+		if is_rallying():
 			_move_body(delta, Vector3.ZERO)
+		# The scene holds it, on a barrel or in the air. Whatever it fell with ends here, and it is let go at rest.
+		velocity = Vector3.ZERO
 		return 0.0
 	_flush_soa_clocks()
 	if _lod_mode == LodStepMode.MANUAL_TICK:
