@@ -114,13 +114,23 @@ func _shape() -> void:
 	var ride := TroughRide.new(trough)
 	var wing := trough.line.at(open_m) + trough.line.side(open_m) * (trough.half_width(open_m) + 1.0) + Vector3.UP
 	t.check("(a) a ball in the mouth starts the ride, one beside a wing does not", ride.enters(_at(ride, open_m)) and not ride.enters(wing))
-	var low := func(x: float, z: float) -> float: return trough.line.at(trough.mouth_m).y - 1.4 + 0.0 * (x + z)
+	var level := trough.line.at(trough.mouth_m).y - 1.4
+	var low := func(_x: float, _z: float) -> float: return level
+	var stand := trough.line.at(trough.spans[0].x)
 	trough.seat_mouth(low)
 	var edge := trough.ring(trough.mouth_m)
 	var highest := -INF
 	for p in edge:
 		highest = maxf(highest, p.y - low.call(p.x, p.z))
 	t.check("(a) the front edge lies in the ground, not a step above it", highest < 0.0, "%.2f m" % highest)
+	var steepest := 0.0
+	for d in range(ceili(trough.mouth_m), floori(trough.spans[0].x) - 3, 3):
+		steepest = maxf(steepest, (trough.ring(d + 3.0)[Trough.PROFILE / 2].y - trough.ring(d)[Trough.PROFILE / 2].y) / 3.0)
+	t.check("(a) from there the floor climbs less than 1 in 20", steepest < 0.05, "%.3f" % steepest)
+	t.check("(a) no edge up the wall a ball rolls on turns it by more than 5 degrees", _edge_deg(trough, bend) < 5.0, "%.1f" % _edge_deg(trough, bend))
+	t.check("(a) and at the breaking bridge the finer wall ends on the drawn one, without a lip", _lip_m(trough, trough.bow_span().x) < 0.005 and _lip_m(trough, trough.bow_span().z) < 0.005,
+		"%.3f and %.3f m" % [_lip_m(trough, trough.bow_span().x), _lip_m(trough, trough.bow_span().z)])
+	t.near("(a) and is at its own height at the first stand", trough.line.at(trough.spans[0].x).distance_to(stand), 0.0, 0.05)
 
 
 # The place on the spans that leans the most, or the least.
@@ -130,6 +140,33 @@ func _leaning(trough: Trough, most: bool) -> float:
 		if (absf(trough.lean(d)) > absf(trough.lean(best))) == most:
 			best = d
 	return best
+
+
+# The sharpest edge between two facets of the solid wall that lie side by side here.
+func _edge_deg(trough: Trough, d: float) -> float:
+	var faces := trough.solid(d, d + Trough.STEP_M)
+	var worst := 0.0
+	var before := Vector3.ZERO
+	for i in range(0, faces.size(), 6):
+		var out := (faces[i + 1] - faces[i]).cross(faces[i + 2] - faces[i])
+		if out.length() < 0.001:
+			continue
+		if before != Vector3.ZERO:
+			worst = maxf(worst, rad_to_deg(before.angle_to(out)))
+		before = out
+	return worst
+
+
+# How far the solid wall stands off the drawn one here.
+func _lip_m(trough: Trough, d: float) -> float:
+	var drawn := trough.ring(d)
+	var worst := 0.0
+	for p in trough.ring(d, Trough.SOLID_CUT):
+		var near := INF
+		for k in Trough.PROFILE:
+			near = minf(near, p.distance_to(Geometry3D.get_closest_point_to_segment(p, drawn[k], drawn[k + 1])))
+		worst = maxf(worst, near)
+	return worst
 
 
 # x: how high the outside wall stands over the floor here, y: the inside one.
