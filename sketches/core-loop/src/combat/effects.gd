@@ -512,9 +512,8 @@ static func flair_lines(entry: Dictionary) -> Array:
 				for barb in [-1.0, 1.0]:
 					out.append([knot, knot + out_dir.rotated(Vector3.UP, deg_to_rad(45.0) * barb) * arm * 0.3, color])
 		"quake":
-			var radius := float(entry["radius"])
-			var eased := 1.0 - pow(1.0 - grown, 2.0)
-			_circle(out, at, radius * lerpf(0.3, 1.0, eased), color)
+			# The blast's true reach, shown from the moment it goes off.
+			_circle(out, at, float(entry["radius"]), color)
 	return out
 
 

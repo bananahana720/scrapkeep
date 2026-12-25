@@ -2,6 +2,7 @@ extends SceneTree
 
 const Measurement := preload("res://tools/pattern_dps.gd")
 const ShotBits := preload("res://src/build/shot_bits.gd")
+const BlowRing := preload("res://src/core/blow_ring.gd")
 const Bolts := preload("res://src/combat/bolts.gd")
 const Combat := preload("res://src/combat/combat.gd")
 const Effects := preload("res://src/combat/effects.gd")
@@ -479,6 +480,7 @@ func _check_hoar() -> void:
 func _quakes_after_slam(parts: Array, at: Vector3) -> Array:
 	_hold(parts)
 	_effects().clear()
+	BlowRing.reset_for_tests()
 	_game.ctx.events.slammed.emit(at, 1.0, 1.0)
 	_tick_combat(Combat.FAULT_DELAY + 0.05)
 	return _marks(["quake"])
@@ -493,29 +495,23 @@ func _check_fault() -> void:
 	var detail := "granted %s, quakes %d" % ["fault_hammer" in _game.run.parts, quakes.size()]
 	if ok:
 		var rims: Array = []
-		var inners: Array = []
 		var colours: Array = []
-		var rim_color := pilot.darkened(0.25)
+		var rim_color := BlowRing.colour(pilot)
 		for share in [1.0, 0.5, 0.05]:
 			var now: Dictionary = quakes[0].duplicate()
 			now["life"] = float(now["span"]) * share
-			var rim := 0.0
-			var inner := 0.0
+			var nearest := INF
+			var farthest := 0.0
 			for seg in Effects.flair_lines(now):
 				var r := _flat((seg[0] as Vector3) - at).length()
-				if seg[2] == rim_color:
-					rim = maxf(rim, r)
-				elif seg[2] == pilot:
-					inner = maxf(inner, r)
+				nearest = minf(nearest, r)
+				farthest = maxf(farthest, r)
 				if not seg[2] in colours:
 					colours.append(seg[2])
-			rims.append(rim)
-			inners.append(inner)
-		ok = is_equal_approx(float(quakes[0]["radius"]), radius) and rims.all(func(r): return absf(r - radius) < 0.01) \
-			and inners[0] < inners[1] and inners[1] < inners[2] and inners[2] < radius \
-			and colours.size() == 2 and pilot in colours and rim_color in colours
-		detail = "committed radius %.2f; darkened pilot rim at %s from detonation to fade, pilot ring (%s) running out %s; colours %s" % [
-			radius, rims, pilot, inners, colours]
+			rims.append(Vector2(nearest, farthest))
+		ok = is_equal_approx(float(quakes[0]["radius"]), radius) and colours == [rim_color] \
+			and rims.all(func(r): return absf(r.x - radius) < 0.01 and absf(r.y - radius) < 0.01)
+		detail = "committed radius %.2f; one ring at %s from detonation to fade; colours %s, pilot %s" % [radius, rims, colours, pilot]
 	_report("fault hammer holds a pilot-tinted rim on the committed radius", ok, detail)
 	var control := _quakes_after_slam([], at + Vector3(0.0, 0.0, 60.0))
 	_report("planted control: no fault hammer, no aftershock ring", control.is_empty() and not "fault_hammer" in _game.run.parts,
@@ -526,6 +522,7 @@ func _check_fault() -> void:
 
 func _check_cap() -> void:
 	_effects().clear()
+	BlowRing.reset_for_tests()
 	var combat = _combat()
 	_effects().shockwave(BALL, 9.0, _game.player.class_color())
 	for i in 100:
@@ -554,12 +551,13 @@ func _check_density() -> void:
 	Density.live().force(0.9)
 	var band: Dictionary = Density.live().band()
 	_effects().bit_hit("pierce", BALL, Vector3.FORWARD)
+	BlowRing.reset_for_tests()
 	_effects().shockwave(BALL, 6.0, _game.player.class_color())
 	var flair: Array = _effects().get("_flair")
 	Density.live().reset()
 	var bit: Dictionary = flair[0]
 	var payoff: Dictionary = flair[1]
-	var rim_color: Color = _game.player.class_color().darkened(0.25)
+	var rim_color: Color = BlowRing.colour(_game.player.class_color())
 	var rim := 0.0
 	for seg in Effects.flair_lines(payoff):
 		if seg[2] == rim_color:
@@ -578,6 +576,7 @@ func _check_reduce_flashes() -> void:
 		_effects().clear()
 		_effects().bit_hit("split", BALL, Vector3.FORWARD, Vector3.ZERO, Combat.GRAPESHOT_ANGLE_DEG)
 		_effects().frost_flash(BALL)
+		BlowRing.reset_for_tests()
 		_effects().shockwave(BALL, 6.0, _game.player.class_color())
 		return (_effects().get("_flair") as Array).duplicate()
 	var brass: Color = ShotBits.TABLE["split"]["color"]
