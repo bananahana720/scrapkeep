@@ -9,7 +9,8 @@ extends SceneTree
 #   landed    title when it stands, then Continue
 #   reopened  the game is closed when it stands, then Continue
 #   next_run  the next run comes to the Islands again
-#   bought    title when it stands, then Continue puts the ball down where it bought: in the way of the road
+#   bought    a forge has sold something in the way of the road, title when it stands, then Continue starts before the
+#             Warden's ground all the same
 #   gates     nobody leaves: the ball is at the gates when it comes down, and rolls back at it
 # `-- --case=falling` plays one of them alone.
 # PLANT --case=won --plant-held -> [0.4 s after the last blow he is far ahead of the ball] [the win is written while the mountain still comes down]
@@ -96,7 +97,7 @@ func _play() -> void:
 		else:
 			t.check(_named("Continue takes the run up"), game.flow.resume_run())
 	if _case == "bought":
-		await _keeps_off_the_ball()
+		await _starts_before_the_warden()
 	elif _case in BEATEN:
 		await _until(func() -> bool: return _rig() != null and _road() != null, 8.0)
 		_tell("again")
@@ -134,17 +135,14 @@ func _stands_beaten() -> void:
 	t.check(_named("its tip is solid"), _rig().tip.collision_layer == Augments.WORLD_MASK and not _passes())
 
 
-# The road waits until the ball has rolled off its strip.
-func _keeps_off_the_ball() -> void:
-	await _until(func() -> bool: return _rig() != null and _tip_up() < 0.0, 8.0)
+func _starts_before_the_warden() -> void:
+	await _until(func() -> bool: return _rig() != null and _road() != null, 8.0)
 	await _wait(1.0)
 	_tell("again")
 	var at: Vector3 = game.player.shown_position()
-	t.check(_named("the ball is where it bought"), at.distance_to(Vector3(0, at.y, 600)) < 5.0, "%.1v" % at)
-	t.check(_named("the mountain stands and no road lies over the ball"), _tip_up() < 0.0 and _road() == null, "tip %.1f m up" % _tip_up())
-	t.check(_named("its tip is solid"), _rig().tip.collision_layer == Augments.WORLD_MASK and not _passes())
-	game.player.reset_to(Vector3(-60, _floor(-60, 430) + 1.0, 430))
-	await _until(func() -> bool: return _road() != null, 3.0)
+	var want: Vector2 = game.flow.gate.before_warden()
+	t.check(_named("the ball is before the Warden's ground"), Vector2(at.x, at.z).distance_to(want) < 5.0, "%.1v" % at)
+	t.check(_named("it lies on the ground, under no road"), absf(at.y - _floor(at.x, at.z)) < 3.0, "%.1f m over the ground" % (at.y - _floor(at.x, at.z)))
 	_stands_beaten()
 
 
