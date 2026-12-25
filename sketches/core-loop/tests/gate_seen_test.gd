@@ -219,10 +219,10 @@ func _row(text: String) -> void:
 
 
 # Gates from before the take rule also wanted the tick's length.
-# Gates from before free gates stepped with the ball's heading as well.
+# Free gates step with the ball's velocity as well; older ones did not.
 func _step(gates, ball: Vector3) -> void:
 	if gates.get_method_argument_count("step") > 1:
-		gates.step(ball, _game.player.planar_velocity().normalized())
+		gates.step(ball, _game.player.planar_velocity())
 	else:
 		gates.step(ball)
 
@@ -239,7 +239,7 @@ func _bowl_case(label: String, arena, at: Vector3, heading: Vector3, wants: bool
 	var picks := RewardGates.roll_cobalt_boss_picks(rng, _game.run.class_id(), _game.run.parts, 2)
 	var ball: Vector3 = _game.player.shown_position()
 	var velocity: Vector3 = _game.player.planar_velocity()
-	gates.open(picks, ball, velocity.normalized(), _game.run.parts)
+	gates.open(picks, ball, velocity, _game.run.parts)
 	# Where no place will do the gates wait for one, and rise as the ball rolls on.
 	var rose := 0.0 if gates.is_open() else -1.0
 	if rose >= 0.0:

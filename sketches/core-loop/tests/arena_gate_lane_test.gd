@@ -185,7 +185,7 @@ func _held_place(boss) -> Array:
 
 
 # Where the player looks another way than the ball rolls, both gates stand in both views or wait; and a fast ball does
-# not get gates it passes while they are shut where farther ones would do.
+# not at once get gates that it passes while they are shut.
 func _two_views(boss) -> void:
 	var ground = boss.arena.ground_query()
 	var gates := RewardGates.new()
@@ -214,7 +214,7 @@ func _two_views(boss) -> void:
 			passed += int(not plan.is_empty() and plan["distance"] < FAST_MS * RewardGates.READY_S)
 	_t.check("gates stand in the player's picture and before the ball at once, or wait", opened > 0 and hidden == 0 and behind == 0,
 		"looking %.0f deg aside %d of %d open, %d gates out of a view; looking back %d open" % [LOOK_ASIDE_DEG, opened, HEADINGS * HEADINGS, hidden, behind])
-	_t.check("a fast ball mostly gets gates that open before it is there", fast > 0 and passed * 2 < fast, "%d of %d nearer than %.0f m" % [passed, fast, FAST_MS * RewardGates.READY_S])
+	_t.check("a fast ball gets gates that open before it is there, or waits for them", fast > 0 and passed == 0, "%d of %d nearer than %.0f m" % [passed, fast, FAST_MS * RewardGates.READY_S])
 	gates.close()
 	gates.queue_free()
 	await _frames(1)

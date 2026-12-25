@@ -52,20 +52,24 @@ const VIEW_DEG := 49.0
 # rolls between two gates.
 const TURN_STEP := 5.0
 const TURN_MOST := 45.0
-const DISTANCES := [18.0, 21.0, 24.0, 27.0, 30.0, 34.0, 38.0]
+const DISTANCES := [18.0, 21.0, 24.0, 27.0, 30.0, 34.0, 38.0, 42.0]
 const SPREADS := [9.0, 8.2, 7.0, 6.1]
 const CLIMB_TOLERANCE := 0.75
 # Where none of those will do: gates higher up a bank, which a ball at 11 m/s still climbs, and gates that face up to
 # this many degrees away from the line on which they stand.
 const FAR_TURN_STEP := 10.0
-const FAR_DISTANCES := [18.0, 24.0, 30.0, 38.0]
+const FAR_DISTANCES := [18.0, 24.0, 30.0, 38.0, 42.0]
 const FAR_SPREADS := [8.2, 6.1]
 const FAR_CLIMB := 2.5
 const SKEWS := [0.0, 15.0, -15.0, 30.0, -30.0]
 # While no place will do the gates wait, and look at this many of the places in each step.
 const TRIES_A_STEP := 60
 # Where the player looks another way than the ball rolls, the gates wait this long for a place that lies in both views.
-const LOOK_S := 3.0
+const LOOK_S := 1.5
+# A ball keeps its speed at least this long before it reaches the gates: READY_S, and a little to spare. Nearer places
+# are tried only after the gates have waited LATE_S.
+const ARRIVE_S := 1.25
+const LATE_S := 2.0
 const ROLLING_MS := 0.5
 const PATH_SAMPLES := 6
 const PROBE_RADIUS := 1.0
@@ -156,8 +160,8 @@ func setup(terrain) -> void:
 
 # Stands the gates up where a ball at `ball` going `heading` sees them and can roll into each. Where no such place is,
 # they wait: the answer is empty, and `step` stands them up as soon as the ball has rolled to where there is one.
-# `heading` is the ball's way, as long as its speed where that is known: gates it would pass while they are still shut
-# then stand only where nothing else will do. `look` is where the player looks, or nothing where that does not count.
+# `heading` is the ball's way, as long as its speed where that is known: then the gates stand no nearer than the ball
+# comes while they are still shut, unless nothing else has done for LATE_S. `look` is where the player looks, or nothing where that does not count.
 func open(part_ids: Array, ball: Vector3, heading: Vector3, held: Array = [], look := Vector3.ZERO) -> Array:
 	_ids = part_ids
 	_held = held.duplicate()
@@ -439,11 +443,11 @@ func _place(ball: Vector3, heading: Vector3, look: Vector3) -> void:
 	_detail.clear()
 	_rows.clear()
 	_above.clear()
+	_waited_s = 0.0
 	var plan := choose_placement(ball, heading, look)
 	_waiting = plan.is_empty()
 	if _waiting:
 		_heading = heading
-		_waited_s = 0.0
 		_next_try = 0
 		_step_at = ball
 		return
@@ -479,15 +483,13 @@ func _places() -> Array[Dictionary]:
 			for turn: float in _both_ways_round(k * TURN_STEP):
 				for distance: float in DISTANCES:
 					for spread: float in SPREADS:
-						_tries.append({"turn": turn, "skew": 0.0, "distance": distance, "spread": spread, "climb": CLIMB_TOLERANCE, "far": false, "late": false})
+						_tries.append({"turn": turn, "skew": 0.0, "distance": distance, "spread": spread, "climb": CLIMB_TOLERANCE, "far": false})
 		for k in floori(TURN_MOST / FAR_TURN_STEP) + 1:
 			for turn: float in _both_ways_round(k * FAR_TURN_STEP):
 				for skew: float in SKEWS:
 					for distance: float in FAR_DISTANCES:
 						for spread: float in FAR_SPREADS:
-							_tries.append({"turn": turn, "skew": skew, "distance": distance, "spread": spread, "climb": FAR_CLIMB, "far": true, "late": false})
-		# Last, the places the ball passes before their gates take anything.
-		_tries.append_array(_tries.map(func(place: Dictionary): return place.merged({"late": true}, true)))
+							_tries.append({"turn": turn, "skew": skew, "distance": distance, "spread": spread, "climb": FAR_CLIMB, "far": true})
 	return _tries
 
 
@@ -502,9 +504,9 @@ func _first_clear(ball: Vector3, heading: Vector3, count: int, from: int, most: 
 		base = Vector3.FORWARD
 	var exclude := _prop_probe_exclude()
 	var seen := Vector3(look.x, 0.0, look.z).normalized()
-	var passes := minf(heading.length() * READY_S, DISTANCES[-1])
+	var nearest := minf(heading.length() * ARRIVE_S, DISTANCES[-1]) if _waited_s < LATE_S else 0.0
 	for place in _places().slice(from, from + most):
-		if (place["distance"] < passes) != place["late"]:
+		if place["distance"] < nearest:
 			continue
 		var out := base.rotated(Vector3.UP, deg_to_rad(place["turn"]))
 		var facing := out.rotated(Vector3.UP, deg_to_rad(place["skew"]))

@@ -103,6 +103,8 @@ func hold(at: Vector3, lean: Basis, delta: float) -> void:
 		if _ctx.player.ball_position().distance_to(at) > AWAKE_M or _ctx.spawner == null:
 			return
 		_body = _ctx.spawner.spawn_enemy(kind, at)
+		if _body == null:
+			return
 		_body.died.connect(_on_died, CONNECT_ONE_SHOT)
 		_body.died.connect(_mark_beaten.unbind(2), CONNECT_ONE_SHOT)
 		phase = HANGING
