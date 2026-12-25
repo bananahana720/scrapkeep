@@ -11,7 +11,8 @@ const T := preload("res://tests/support/t.gd")
 # the line from the camera to the ball for as long as they live, and end by themselves. All that stands or hangs in the
 # room and the whole of the clock's hand thin out before they reach the lens. The weight the player is sent to is never
 # the one behind the machine, from anywhere on the floor, and the mark on it does not flicker. The red line of a strike
-# lies on the ramps too, so all its paint opens round the ball. `-- --plant-closed-line` takes that out again.
+# lies on the ramps too, so all its paint opens round the ball. `-- --plant-closed-line` takes that out again. Paint that has
+# the ball before it cannot cover it, so it warns on whole: `-- --plant-fading-line` lets it fade like any iron.
 #
 # Evidence limit: the camera is a point behind and above the ball, which rolls straight on. Nothing is drawn: of the red
 # line only the shader's text is read.
@@ -102,6 +103,15 @@ func _line() -> void:
 		if not _opens_round_the_ball(Threat.Painter.mark_material(key[0], key[1], key[2], key[3]).shader.code):
 			closed.append(key)
 	_t.check("the red line on a ramp opens round the ball", keys.size() > 0 and closed.is_empty(), "%d looks, closed %s" % [keys.size(), closed])
+	var rule := (load("res://assets/shaders/chase_clearance.gdshaderinc") as ShaderInclude).code.get_slice("float chase_warning(", 1).get_slice("\n}", 0)
+	var fading := []
+	for paint: String in ["telegraph_mark", "telegraph_batch"]:
+		var code := (load("res://assets/shaders/%s.gdshaderinc" % paint) as ShaderInclude).code
+		if T.plant_active("--plant-fading-line"):
+			code = code.replace("chase_warning(", "chase_coverage(")
+		if not "chase_warning(VERTEX, VIEW_MATRIX)" in code or "chase_coverage(" in code:
+			fading.append(paint)
+	_t.check("red paint with the ball before it stays whole", fading.is_empty() and "return max(chase_coverage(chase_eye, chase_view), chase_before)" in rule, "fading %s" % [fading])
 
 
 static func _opens_round_the_ball(code: String) -> bool:
@@ -109,9 +119,9 @@ static func _opens_round_the_ball(code: String) -> bool:
 	if include in code:
 		code = (load(include) as ShaderInclude).code
 	if T.plant_active("--plant-closed-line"):
-		code = code.replace(" * chase_coverage(VERTEX, VIEW_MATRIX)", "")
+		code = code.replace(" * chase_warning(VERTEX, VIEW_MATRIX)", "")
 	var drawn := code.substr(code.find("void fragment()"))
-	return "lens_fade = smoothstep(lens.x, lens.y, length(VERTEX)) * chase_coverage(VERTEX, VIEW_MATRIX)" in drawn and "ALPHA *= a * lens_fade" in drawn
+	return "lens_fade = smoothstep(lens.x, lens.y, length(VERTEX)) * chase_warning(VERTEX, VIEW_MATRIX)" in drawn and "ALPHA *= a * lens_fade" in drawn
 
 
 func _weights() -> void:

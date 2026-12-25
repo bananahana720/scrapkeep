@@ -208,8 +208,8 @@ void fragment() {
 		col = mix(col, min(col * 1.18, vec3(1.0)), rail_lift * 0.4);
 	}
 	ALBEDO = col;
-	// Paint on a ramp between the eye and the ball opens round the ball, as the ramp does.
-	float lens_fade = smoothstep(lens.x, lens.y, length(VERTEX)) * chase_coverage(VERTEX, VIEW_MATRIX);
+	// Paint on a ramp between the eye and the ball opens round the ball. Paint the ball lies before stays whole.
+	float lens_fade = smoothstep(lens.x, lens.y, length(VERTEX)) * chase_warning(VERTEX, VIEW_MATRIX);
 	if (lens_fade <= 0.002) {
 		discard;
 	}

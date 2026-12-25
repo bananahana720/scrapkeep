@@ -85,6 +85,16 @@ bool chase_cut(vec3 chase_eye, mat4 chase_view, vec2 chase_pixel) {
 	return chase_opacity < 1.0 && chase_opacity <= fract(52.982 * fract(dot(chase_pixel, vec2(0.06711, 0.00584))));
 }
 
+// The same for the red paint of a coming blow. A face hides only what lies behind it, so paint with the ball before it
+// warns on undimmed, however near the line of sight it lies.
+float chase_warning(vec3 chase_eye, mat4 chase_view) {
+	vec3 chase_ball = (chase_view * vec4(horde_sight_ball.xyz, 1.0)).xyz;
+	vec3 chase_face = cross(dFdx(chase_eye), dFdy(chase_eye));
+	chase_face *= (dot(chase_face, chase_eye) > 0.0 ? -1.0 : 1.0) / max(length(chase_face), 0.000001);
+	float chase_before = smoothstep(0.1, 0.5, dot(chase_ball - chase_eye, chase_face) / max(horde_sight_ball.w, 0.01));
+	return max(chase_coverage(chase_eye, chase_view), chase_before);
+}
+
 // The same for a surface that balls ride on. A face hides only what lies behind it, so a floor or a bank with the
 // ball in front of it stays whole, however steep. `normal` is the face's own, towards the eye.
 bool chase_cut_ridden(vec3 chase_eye, vec3 normal, mat4 chase_view, vec2 chase_pixel) {
