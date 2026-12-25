@@ -1,8 +1,19 @@
 import not clean (main worktree: second import pass ended with SIGABRT; all 4,939 assets of the first pass are on disk)
 
-# Cloud report: dam night check (in progress)
+# Cloud report: dam night check
 
-The native crowd library (`horde_stepper`) did not load on this Linux (GLIBC too old); every test ran on the slower script path. A red test is run again alone at the end.
+**Result:** job 1 green; all 18 faults caught; job 4 all 7 green; job 3 33 of 36 green; the widened ground-marks loop green, and red with the narrowed mark. No code was changed or repaired.
+
+**Red in job 3, the same alone:**
+- `dam_first_crew`: all 65 checks pass, but `SCRIPT ERROR: Left operand of 'is' is a previously freed instance` at `src/world/world.gd:1316` (`warden_release`, called from `edge_markers.gd`), 17,659 lines in the first run, 14,303 alone.
+- `dam_variety`: `park_crown`'s camp row check (1 of 184, alone 1 of 186).
+- `big_hit`: `boss/waking.gd still only takes health`; the file calls `add_external_accel` at line 299.
+
+The source files, data row and checks behind these three are the same as in trunk `a8c9dc8bd3`, so they are probably red there too (not run on trunk).
+
+**Set-up:** the other two worktrees got a copy of the main import cache; `f29bf85295` was then imported cleanly, `1b0cca786c` (same assets) was not imported again. The native crowd library (`horde_stepper`) did not load on this Linux (GLIBC too old), so every test ran on the slower script path.
+
+**Not proven:** nothing was looked at or listened to; the native crowd path.
 
 ## Job 1: shop-shut test with the changed wait line (change not committed)
 
@@ -26,11 +37,19 @@ The native crowd library (`horde_stepper`) did not load on this Linux (GLIBC too
 | 10 | no-second | 1 | 0 | `[it comes 20 s after the win and no later] { "starts": 0.00833333333333, "stands": 0.9, "reasons": ["win"] } -> FAIL` |
 | 11 | second-too-late | 1 | 0 | `[it comes 20 s after the win and no later] { "starts": 1.00833333333333, "stands": 1.9, "reasons": ["win"] } -> FAIL` |
 | 12 | time-ignored | 1 | 0 | `[it comes 20 s after the win and no later] { "starts": 1.00833333333333, "stands": 1.9, "reasons": ["win"] } -> FAIL` |
+| 13 | far-ignored | 1 | 0 | `[the ball is far from all of them: it comes] { "starts": inf, "stands": inf, "reasons": [] } -> FAIL` |
+| 14 | through-the-ball | 1 | 0 | `[the ball 0 m aside: the fight begins, nothing comes down through it] 1.00 -> FAIL` |
+| 15 | up-through-the-ball | 1 | 0 | `[the ball 0 m aside: after the win nothing comes up through it] { "starts": 3.60833333333333, "stands": 4.5, "reasons": ["win"] } -> FAIL` |
+| 16 | down-through-the-ball | 1 | 0 | `[the ball 0 m aside: the fight begins, nothing comes down through it] 1.00 -> FAIL` |
+| 17 | from-the-middle | 1 | 0 | `[the ball 8 m aside: the fight begins, nothing comes down through it] 1.00 -> FAIL` |
+| 18 | stays-open | 1 | 0 | `[the ball 0 m aside: but the rack is closed, dark and nameless]  -> FAIL` |
 
 ## Job 3: dam, gate-water and big-hit tests (f29bf85295)
 
 | test | commit | exit | checks | SCRIPT ERROR | result line |
 |---|---|---|---|---|---|
+| big_hit | f29bf85295 | 1 | 166 | 0 | `big_hit_test: FAIL (1 of 166 checks)` |
+| big_hit (alone) | f29bf85295 | 1 | 166 | 0 | `big_hit_test: FAIL (1 of 166 checks)` |
 | dam_ask | f29bf85295 | 0 | 115 | 0 | `dam_ask_test: PASS (115 checks)` |
 | dam_asset | f29bf85295 | 0 | 11 | 0 | `dam_asset_test: PASS` |
 | dam_barrel | f29bf85295 | 0 | 30 | 0 | `dam_barrel_test: PASS (30 checks)` |
@@ -42,6 +61,7 @@ The native crowd library (`horde_stepper`) did not load on this Linux (GLIBC too
 | dam_drape_edge | f29bf85295 | 0 | 4 | 0 | `dam_drape_edge_test: PASS (4 checks)` |
 | dam_fair_hits | f29bf85295 | 0 | 42 | 0 | `dam_fair_hits_test: PASS (42 checks)` |
 | dam_first_crew | f29bf85295 | 0 | 65 | 17659 | `dam_first_crew_test: PASS (65 checks)` |
+| dam_first_crew (alone) | f29bf85295 | 0 | 65 | 14303 | `dam_first_crew_test: PASS (65 checks)` |
 | dam_gate_ride | f29bf85295 | 0 | 54 | 0 | `dam_gate_ride_test: PASS (54 checks)` |
 | dam_gate_roar | f29bf85295 | 0 | 5 | 0 | `dam_gate_roar_test: PASS (5 checks)` |
 | dam_gate_side | f29bf85295 | 0 | 42 | 0 | `dam_gate_side_test: PASS (42 checks)` |
@@ -61,18 +81,50 @@ The native crowd library (`horde_stepper`) did not load on this Linux (GLIBC too
 | dam_shop_shut | f29bf85295 | 0 | 30 | 0 | `dam_shop_shut_test: PASS (30 checks)` |
 | dam_sighting | f29bf85295 | 0 | 32 | 0 | `dam_sighting_test: PASS (32 checks)` |
 | dam_variety | f29bf85295 | 1 | 184 | 0 | `dam_variety_test: FAIL (1 of 184 checks)` |
+| dam_variety (alone) | f29bf85295 | 1 | 186 | 0 | `dam_variety_test: FAIL (1 of 186 checks)` |
 | dam_warden | f29bf85295 | 0 | 132 | 0 | `dam_warden_test: PASS (132 checks)` |
 | dam_wash | f29bf85295 | 0 | 99 | 0 | `dam_wash_test: PASS (99 checks)` |
 | dam_water_carries | f29bf85295 | 0 | 57 | 0 | `dam_water_carries_test: PASS (57 checks)` |
 | dam_way_to_yard | f29bf85295 | 0 | 15 | 0 | `dam_way_to_yard_test: PASS (15 checks)` |
 | gate_water | f29bf85295 | 0 | 60 | 0 | `gate_water_test: PASS (60 checks)` |
 
-Red: dam_first_crew
+Red: big_hit
+    [boss/waking.gd still only takes health]  -> FAIL
+    big_hit_test: FAIL (1 of 166 checks)
 
+Red: big_hit (alone)
+    [boss/waking.gd still only takes health]  -> FAIL
+    big_hit_test: FAIL (1 of 166 checks)
+
+Red: dam_first_crew
+    no FAIL line; red for its SCRIPT ERROR lines: `Left operand of 'is' is a previously freed instance.` at res://src/world/world.gd:1316
+
+Red: dam_first_crew (alone)
+    no FAIL line; red for its SCRIPT ERROR lines: `Left operand of 'is' is a previously freed instance.` at res://src/world/world.gd:1316
 
 Red: dam_variety
     [park_crown's authored camp keeps its named part] [{ "id": "free_the_sheet", "activity": "enemy_camp", "site": "yard", "at": [-55.0, -172.0], "home": "alcove_anchor_crew", "pack": ["anchor_crew", "anchor_crew", "anchor_crew"], "pay": { "rarities": ["
     dam_variety_test: FAIL (1 of 184 checks)
+
+Red: dam_variety (alone)
+    [park_crown's authored camp keeps its named part] [{ "id": "free_the_sheet", "activity": "enemy_camp", "site": "yard", "at": [-55.0, -172.0], "home": "alcove_anchor_crew", "pack": ["anchor_crew", "anchor_crew", "anchor_crew"], "pay": { "rarities": ["
+    dam_variety_test: FAIL (1 of 186 checks)
+
+### Job 3, second part: the hit loop across the lane in dam_ground_marks_test (changes not committed)
+
+| test | commit | exit | checks | SCRIPT ERROR | result line |
+|---|---|---|---|---|---|
+| loop widened | f29bf85295 | 0 | 48 | 0 | `dam_ground_marks_test: PASS (48 checks)` |
+| loop widened, drawn mark `HALF_M` instead of `HALF_M * 2.0` | f29bf85295 | 1 | 48 | 0 | `dam_ground_marks_test: FAIL (6 of 48 checks)` |
+
+Red (as expected): narrowed mark
+    [gate 1, ball at -20: it hurts nowhere outside its mark] got [[-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2],
+    [gate 1, ball at 20: it hurts nowhere outside its mark] got [[-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2], 
+    [gate 2, ball at -20: it hurts nowhere outside its mark] got [[-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2],
+    [gate 2, ball at 20: it hurts nowhere outside its mark] got [[-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2], 
+    [gate 3, ball at -20: it hurts nowhere outside its mark] got [[-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2], [-7.9, 2], [7.9, 2],
+
+Both files were put back afterwards.
 
 ## Job 4 (1b0cca786c)
 
