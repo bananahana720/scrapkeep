@@ -17,9 +17,16 @@ for side in before after; do
 done
 # The same probe times both.
 cp "$OUT/after/sketches/core-loop/tools/roof_frame_probe.gd" "$OUT/before/sketches/core-loop/tools/"
+# Imports other checkouts have finished are taken from the store under the real home, not the one set below.
+export SCRAPKEEP_IMPORT_STORE="${SCRAPKEEP_IMPORT_STORE:-$HOME/.cache/scrapkeep/import-store}"
 export HOME="$OUT/user" XDG_DATA_HOME="$OUT/user/data" TMPDIR="$OUT/user/tmp"
 for side in before after; do
-	(cd "$OUT/$side" && npm run -s worktree:deps >/dev/null && node scripts/import-stamp.mjs import >/dev/null)
+	echo "importing $side"
+	(cd "$OUT/$side" && node scripts/import-stamp.mjs import >"$OUT/import-$side.log" 2>&1) || {
+		echo "the import of $side failed:"
+		tail -20 "$OUT/import-$side.log"
+		exit 1
+	}
 done
 G=${1:-${GODOT_BIN:-godot}}
 probe() {
