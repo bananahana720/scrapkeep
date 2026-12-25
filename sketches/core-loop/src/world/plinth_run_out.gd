@@ -17,9 +17,10 @@ const MOST_FALL := 0.2
 const LEAST_STEPS := 3
 
 
-# Rebuilds the slab in `body`, the solid of a housing whose floor lies at y = 0 of `root`, and draws the run-out.
+# Rebuilds the slab in `body`, the solid of a housing whose floor lies at y = 0 of `root`, and draws the run-out
+# in the slab's own stone: `material` with the vertex colour `colour`.
 # `ground` gives the height at (x, z) of the world. Returns the faces of the run-out in the space of `root`.
-static func lay(root: Node3D, body: StaticBody3D, ground: Callable, material: Material) -> PackedVector3Array:
+static func lay(root: Node3D, body: StaticBody3D, ground: Callable, material: Material, colour: Color) -> PackedVector3Array:
 	for shape: CollisionShape3D in body.find_children("*", "CollisionShape3D", false, false):
 		var solid := shape.shape as ConcavePolygonShape3D
 		if solid == null:
@@ -40,7 +41,7 @@ static func lay(root: Node3D, body: StaticBody3D, ground: Callable, material: Ma
 		cut.set_faces(whole)
 		shape.shape = cut
 		shape.transform = Transform3D.IDENTITY
-		_draw(root, laid.apron, material)
+		_draw(root, laid.apron, material, colour)
 		return laid.apron
 	return PackedVector3Array()
 
@@ -143,10 +144,11 @@ static func _takes(rim: PackedVector3Array, out: Vector3, ground: Callable, slop
 	return takes
 
 
-static func _draw(root: Node3D, faces: PackedVector3Array, material: Material) -> void:
+static func _draw(root: Node3D, faces: PackedVector3Array, material: Material, colour: Color) -> void:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for p in faces:
+		tool.set_color(colour)
 		tool.add_vertex(p)
 	tool.generate_normals()
 	var view := MeshInstance3D.new()

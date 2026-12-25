@@ -31,6 +31,7 @@ const HOUSING_LOD_MARGIN_M := 8.0
 
 # Each delivered housing GLB opens toward Godot local -Z with floor at y = 0.0 and
 # skirt reaching y = -2.5 m. Rotating by yaw_deg = 180 aligns the mouth with +Z.
+# foot is the surface and the vertex colour of the model's own floor slab, for the run-out round it.
 # solid_min / solid_max record the collision proxy bounds after that 180° flip.
 const HOUSINGS := {
 	"w1_fin_cave": {
@@ -48,6 +49,7 @@ const HOUSINGS := {
 		"reward_at": Vector3(0.0, 0.0, -4.6),
 		"room_size": Vector3(11.6, 7.6, 8.2),
 		"recess": "world_one",
+		"foot": ["world_rock", Color(0.9, 0.3, 0.2)],
 	},
 	"w1_pump_hut": {
 		"model": "res://assets/models/world_one/w1_pump_hut.glb",
@@ -64,6 +66,7 @@ const HOUSINGS := {
 		"reward_at": Vector3(0.0, 0.0, -4.4),
 		"room_size": Vector3(9.0, 6.5, 8.0),
 		"recess": "world_one",
+		"foot": ["dam_concrete", Color(0.175, 0.139, 0.099)],
 	},
 	"w1_pier": {
 		"model": "res://assets/models/world_one/w1_pier.glb",
@@ -80,6 +83,7 @@ const HOUSINGS := {
 		"reward_at": Vector3(0.0, 0.0, -4.0),
 		"room_size": Vector3(8.0, 6.5, 7.0),
 		"recess": "world_one",
+		"foot": ["dam_concrete", Color(0.128, 0.116, 0.099)],
 	},
 	"w2_adit": {
 		"model": "res://assets/models/world_two/w2_adit.glb",
@@ -96,6 +100,7 @@ const HOUSINGS := {
 		"reward_at": Vector3(0.0, 0.0, -5.6),
 		"room_size": Vector3(13.0, 8.3, 10.5),
 		"recess": "world_two",
+		"foot": ["world_rock", Color(0.93, 0.31, 0.0)],
 	},
 	"w2_column_nook": {
 		"model": "res://assets/models/world_two/w2_column_nook.glb",
@@ -112,6 +117,7 @@ const HOUSINGS := {
 		"reward_at": Vector3(0.0, 0.0, -4.4),
 		"room_size": Vector3(9.0, 6.0, 8.0),
 		"recess": "world_two",
+		"foot": ["world_rock", Color(0.741, 0.587, 0.18)],
 	},
 	"w3_hollow_stone": {
 		"model": "res://assets/models/world_three/w3_hollow_stone.glb",
@@ -128,6 +134,7 @@ const HOUSINGS := {
 		"reward_at": Vector3(0.0, 0.0, -4.0),
 		"room_size": Vector3(9.0, 6.5, 7.0),
 		"recess": "world_three",
+		"foot": ["world_rock", Color(0.52, 0.28, 0.0)],
 	},
 }
 
@@ -1171,8 +1178,17 @@ static func run_out(site: Node3D, housing_id: String, ground: Callable) -> Packe
 	var body := root.get_node_or_null(String(HOUSINGS[housing_id]["solid"])) as StaticBody3D
 	if body == null:
 		return PackedVector3Array()
-	var style: Dictionary = RECESS_STYLES.get(String(HOUSINGS[housing_id].get("recess", "world_one")), RECESS_STYLES["world_one"])
-	return PlinthRunOut.lay(root, body, ground, _recess_material(style))
+	var foot: Array = HOUSINGS[housing_id]["foot"]
+	return PlinthRunOut.lay(root, body, ground, _surface_named(root, foot[0]), foot[1])
+
+
+static func _surface_named(root: Node3D, surface: String) -> Material:
+	for view: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		for i in view.mesh.get_surface_count():
+			var paint := view.mesh.surface_get_material(i)
+			if paint != null and paint.resource_name == surface:
+				return view.get_active_material(i)
+	return null
 
 
 static func _dress_rock(root: Node) -> void:

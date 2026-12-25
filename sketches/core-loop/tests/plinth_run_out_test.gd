@@ -79,5 +79,5 @@ func _edges(body: StaticBody3D, ground: Callable) -> int:
 				count += 1
 			# From inside a wall the way up leads out through its top: that is no floor.
 			var up := mesh.intersect_segment(p + Vector3.UP * 0.4, p + Vector3.UP * 30.0)
-			last = -INF if not up.is_empty() and Vector3(up.normal).y > 0.0 else high
+			last = -INF if not up.is_empty() and Vector3(up.normal).y < 0.0 else high
 	return count
