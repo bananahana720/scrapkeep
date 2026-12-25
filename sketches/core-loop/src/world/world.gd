@@ -2046,6 +2046,12 @@ func _on_reward_chosen(_part_id: String) -> void:
 	ctx.events.launched.emit(velocity)
 
 
+# Whether a ride has the ball just now: a cable, a launcher's arc, or the water out of the park.
+func carries_ball() -> bool:
+	return is_instance_valid(ride) or is_instance_valid(launch) and launch.flying() \
+		or is_instance_valid(ctx.flow) and ctx.flow.ride_carrying()
+
+
 func _hold_ride(delta: float) -> void:
 	ctx.player.end_smash()
 	if ctx.player.intent.jump_pressed:

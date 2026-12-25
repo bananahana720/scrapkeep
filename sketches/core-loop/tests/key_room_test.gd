@@ -28,7 +28,7 @@ class Controls:
 	# The keys ask once where the ball is each time they are laid out.
 	var asked := 0
 	var intent := {"move": Vector2.ZERO}
-	var kit := {"hooked": false}
+	var kit := {"hooked": false, "slamming": false}
 	var warden = null
 
 	func in_play() -> bool:
