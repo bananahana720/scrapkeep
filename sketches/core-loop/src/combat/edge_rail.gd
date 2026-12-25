@@ -1,7 +1,7 @@
 extends Node3D
 
 # What says from afar that the ground ends behind a Hauler: an old rail along that edge, broken open where the machine
-# stands and leaning out over the drop. It has no body. A post that the ball comes to tips over the edge before it.
+# stands and leaning out over the drop. It has no body. A post that the ball comes to flies off before it.
 
 const Beam := preload("res://src/movement/weathered_beam.gd")
 
@@ -22,18 +22,26 @@ const BREAKS_M := 1.2
 # Two rails nearer than this are the same rail.
 const SAME_M := 14.0
 const TOUCH_M := 1.7
-const TIP_S := 1.2
+# A post flies off before the ball that would hit it so soon, faster than the ball comes, and is gone after FLIES_S.
+const SOON_S := 0.08
+const AWAY := 1.3
+const HOP_MPS := 4.0
+const FALLS := 20.0
+const SPIN := 3.0
+const FASTEST := 80.0
+const FLIES_S := 1.2
 const RISE_S := 0.5
 const STAYS_S := 12.0
 const WOOD := Color("e0d3bb")
-const TIP := Color("fff4dc")
+const TIP := Color("bdbcb8")
 
 var player: Node3D
-# {node, from, to, left}: `to` is where its bars end, `left` how long it still tips, -1 while it stands.
+# {node, from, to, left, speed, turn}: `to` is where its bars end, `left` how long it still flies, -1 while it stands.
 var bays: Array[Dictionary] = []
 
 var _owner: WeakRef
 var _out := Vector3.FORWARD
+var _ball_was := Vector3.INF
 var _age := 0.0
 var _alone_s := 0.0
 
@@ -102,7 +110,7 @@ func _bay(foot: Vector3, next: Vector3, along: Vector3, broken: bool) -> void:
 			Beam.lay(bay, from, from - along * (1.5 if up > 2.5 else 0.8) + _out * 0.7 + Vector3.DOWN * 0.8, BAR, Beam.TIMBER, WOOD)
 		if next.is_finite():
 			Beam.lay(bay, from, next - foot + Basis(_out.cross(Vector3.UP).normalized(), -LEAN) * (Vector3.UP * up), BAR, Beam.TIMBER, WOOD)
-	bays.append({"node": bay, "from": foot, "to": next if next.is_finite() else foot, "left": -1.0})
+	bays.append({"node": bay, "from": foot, "to": next if next.is_finite() else foot, "left": -1.0, "speed": Vector3.ZERO, "turn": Vector3.RIGHT})
 
 
 func _physics_process(delta: float) -> void:
@@ -116,16 +124,27 @@ func _physics_process(delta: float) -> void:
 			queue_free()
 			return
 	var ball: Vector3 = player.ball_position() if is_instance_valid(player) else Vector3.INF
+	var pace := (ball - _ball_was) / delta if ball.is_finite() and _ball_was.is_finite() else Vector3.ZERO
+	_ball_was = ball
 	for bay in bays:
 		if bay.left < 0.0:
-			if ball.is_finite() and Geometry3D.get_closest_point_to_segment(ball, bay.from + Vector3.UP, bay.to + Vector3.UP).distance_to(ball) < TOUCH_M:
-				bay.left = TIP_S
-			continue
+			if ball.is_finite() and _meets(ball, pace.limit_length(FASTEST), bay):
+				bay.left = FLIES_S
+				bay.speed = Vector3(pace.x, 0.0, pace.z).limit_length(FASTEST) * AWAY + Vector3.UP * HOP_MPS
+				bay.turn = Vector3.UP.cross(bay.speed).normalized()
+			else:
+				continue
 		if bay.left == 0.0:
 			continue
 		bay.left = maxf(0.0, bay.left - delta)
-		var gone: float = 1.0 - bay.left / TIP_S
+		bay.speed += Vector3.DOWN * FALLS * delta
 		var node: Node3D = bay.node
-		node.global_position = bay.from + _out * 7.0 * gone + Vector3.DOWN * 16.0 * gone * gone
-		node.basis = Basis(_out.cross(Vector3.UP).normalized(), -2.4 * gone)
+		node.global_position += bay.speed * delta
+		node.rotate(bay.turn, SPIN * delta)
 		node.visible = bay.left > 0.0
+
+
+# Whether the ball is at this post or its bars within SOON_S.
+static func _meets(ball: Vector3, pace: Vector3, bay: Dictionary) -> bool:
+	var points := Geometry3D.get_closest_points_between_segments(ball, ball + pace * SOON_S, bay.from + Vector3.UP, bay.to + Vector3.UP)
+	return points[0].distance_to(points[1]) < TOUCH_M
