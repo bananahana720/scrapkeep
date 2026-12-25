@@ -1,6 +1,7 @@
 extends "res://src/combat/creature_counter.gd"
 
 const IslandEdge := preload("res://src/combat/island_edge.gd")
+const EdgeRail := preload("res://src/combat/edge_rail.gd")
 const RosterHighdraft := preload("res://src/combat/roster_highdraft.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const EyeLight := preload("res://src/combat/eye_light.gd")
@@ -221,6 +222,7 @@ func _read_rim() -> void:
 	rim = IslandEdge.nearest_break(terrain, global_position, SEEK, RIM_DROP)
 	if not rim.is_empty():
 		stands_in = post_in(terrain, rim)
+		EdgeRail.raise(world_root, terrain, rim, self, holds.player if holds != null else null)
 	if rim.is_empty() and not beached:
 		_beach()
 
