@@ -10,7 +10,7 @@ const Dress := preload("res://src/world/stocktake_dress.gd")
 # (a) with the launch flag on it is called on about one run seed in three, and on no seed with the flag off;
 # (b) a called run builds one muster site, shown nowhere until it lands;
 # (c) away from its row nothing happens; near it the siren announces it once and nothing starts for siren_s; a ball
-#     the Warden has engaged is neither called on nor landed on;
+#     the Warden has engaged is neither called on nor landed on, nor is it in the calm after that fight;
 # (d) when the siren ends the ring lands on the ground under the moving ball, away from its row, shows, and count 1 begins;
 # (e) the ring then travels: it sets off the way the ball was heading and stays on the circle the site chose, and
 #     every point of that circle is ground a ring fits on;
@@ -144,6 +144,10 @@ func _muster() -> void:
 		await _hold(near)
 	far_quiet = far_quiet and _announced.is_empty()
 	_game.flow._engaged = false
+	# The calm after the fight has to pass first: nothing begins in it.
+	for frame in int(_game.flow.DUEL_CALM_S * Engine.physics_ticks_per_second) - 2:
+		await _hold(near)
+	far_quiet = far_quiet and _announced.is_empty()
 	var siren := float(s.rule["siren_s"])
 	for frame in int((siren - 0.5) * Engine.physics_ticks_per_second):
 		await _hold(near)
