@@ -265,7 +265,7 @@ func open(warden, base: Node3D, floor_at: Vector3, tubes: Array) -> void:
 	_warden = warden
 	cage = Cage.new()
 	cage.build(warden)
-	cage.refused.connect(_show_next)
+	cage.refused.connect(show_next)
 	warden.spec["is_shut"] = shut
 	# Beaten, he stays beside the plate until the player leaves by a gate.
 	warden.spec["lies_s"] = INF
@@ -868,7 +868,7 @@ func _point_out(ball: Vector3, travel: Vector3) -> void:
 
 
 # He cannot be hurt yet: what is to be hit first shows itself once.
-func _show_next() -> void:
+func show_next() -> void:
 	if wants_knock():
 		rig.nod()
 	elif pointed >= 0:

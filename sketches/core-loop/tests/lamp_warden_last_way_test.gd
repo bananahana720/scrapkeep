@@ -94,7 +94,7 @@ func _run() -> void:
 		if T.plant_active("--plant-no-answer"):
 			_fight.cage.answers = false
 		if T.plant_active("--plant-no-next"):
-			_fight.cage.refused.disconnect(_fight._show_next)
+			_fight.cage.refused.disconnect(_fight.show_next)
 		if T.plant_active("--plant-dull"):
 			_warden.remove_meta("shut_sound")
 		_game.events.player_hit.connect(func(amount: float, source: String) -> void:
