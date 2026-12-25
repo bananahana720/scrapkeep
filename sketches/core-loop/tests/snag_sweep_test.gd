@@ -166,6 +166,38 @@ func _check_throws(probe, fixture: Node3D, lip: Node3D) -> void:
 	await physics_frame
 
 
+# Three pieces of ground in a row, the middle one with a hole at its last corner. A hole has no height, and the box of
+# all the ground must still reach over all three, or every piece beside it counts as off the map and is left out.
+func _check_ground_with_a_hole(probe) -> void:
+	var root_node := Node3D.new()
+	var tiles := Node3D.new()
+	tiles.name = "Tiles"
+	root_node.add_child(tiles)
+	var body := StaticBody3D.new()
+	body.collision_layer = 0
+	body.collision_mask = 0
+	tiles.add_child(body)
+	for k in 3:
+		var heights := PackedFloat32Array()
+		heights.resize(25)
+		heights.fill(float(k))
+		if k == 1:
+			heights[24] = NAN
+		var ground := HeightMapShape3D.new()
+		ground.map_width = 5
+		ground.map_depth = 5
+		ground.map_data = heights
+		var holder := CollisionShape3D.new()
+		holder.shape = ground
+		holder.position = Vector3(100.0 * k, 0.0, 0.0)
+		body.add_child(holder)
+	root.add_child(root_node)
+	var box: AABB = probe.ground_bounds(root_node)
+	t.check("a hole in the ground does not take the ground beside it off the map",
+		box.is_finite() and box.position.is_equal_approx(Vector3(-2.0, 0.0, -2.0)) and box.end.is_equal_approx(Vector3(202.0, 2.0, 2.0)), str(box))
+	root_node.free()
+
+
 # A slab 12 m wide that rises from 0.1 to 2.6 m across its width. As a whole it is taller than a ball rides, but where it
 # begins it is low.
 func _check_tilted(probe, fixture: Node3D, lip: Node3D, wall: Dictionary) -> void:
@@ -247,6 +279,7 @@ func _run() -> void:
 	await physics_frame
 	var probe = Probe.new(self, game, source)
 	probe.index_drawn([fixture])
+	_check_ground_with_a_hole(probe)
 	var found := {}
 	for p in probe.pieces(fixture):
 		found[String(p.path).get_file()] = p
