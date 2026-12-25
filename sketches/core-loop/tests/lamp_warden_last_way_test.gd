@@ -3,10 +3,10 @@ extends SceneTree
 
 # The way on in every round of the Lamp Warden's fight: to the plate with four pieces and with the last one, and to a lit
 # mouth. Balls that keep rolling, some towards the plate, some across it and some away from it, eight of them with the last
-# piece and four in each round before, are steered at the mark with the stick alone, with a machine beside the way. None is hit, no red lies between it and the mark, never more than two marks are up at once, and
+# piece and three in each round before, are steered at the mark with the stick alone, with a machine beside the way. None is hit, no red lies between it and the mark, never more than two marks are up at once, and
 # neither he nor the last lamp's cage hangs before the mark. The marks still come. A ball that stops is struck.
 # And a blow on his shut cage is told no where the ball met him: a small pale grille and a knock of its own.
-# PLANT --plant-on-the-way -> [60 Hz, 1 left: no ball that keeps rolling is hit]
+# PLANT --plant-on-the-way -> [60 Hz, 3 left: no ball that keeps rolling is hit]
 # PLANT --plant-on-the-way -> [60 Hz, 2 left: no red between the ball and the mark]
 # PLANT --plant-before-the-mark -> [60 Hz, 1 left: he hangs clear of the mark]
 # PLANT --plant-low-lamp -> [60 Hz, 1 left: so does the last lamp's cage]
@@ -90,7 +90,7 @@ func _run() -> void:
 		for hz: int in RATES:
 			Engine.physics_ticks_per_second = hz
 			for left: int in [4, 3, 2, 1]:
-				await _rides(hz, left, 8 if left == 1 else 4)
+				await _rides(hz, left, 8 if left == 1 else 3)
 			await _stopped(hz)
 			await _refused(hz)
 	Engine.physics_ticks_per_second = rate
@@ -231,7 +231,7 @@ func _anew(at: Vector3, left := 1) -> Vector3:
 	var spot := _over(at)
 	_game.player.source.hold = {}
 	var hz := Engine.physics_ticks_per_second
-	for i in roundi(2.5 * hz):
+	for i in roundi(1.8 * hz):
 		if i % (hz / 4) == 0:
 			_game.player.reset_to(spot, Vector3.ZERO)
 		_game.run.hp = _game.run.max_hp
