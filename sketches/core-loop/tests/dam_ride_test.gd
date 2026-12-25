@@ -15,6 +15,7 @@ var samples: Array = []
 var writes := 0
 # The ball never comes nearer than this to the flare pipe on the crest.
 const PIPE_GAP_M := 1.0
+const PICKUP_MS := 10.0
 var crest := Vector3.ZERO
 var crest_at := Vector3.ZERO
 var aim := Vector2.ZERO
@@ -103,6 +104,7 @@ func _ride(hz: int, lane: int, speed: int, idle := false, matrix := false, kept 
 	var ticks := 0
 	var climbing := 0
 	var held := 0
+	var card_ms := 0.0
 	while game.run.stage == 1 and ticks < hz * (44 if idle else 14):
 		if matrix:
 			_step_lanes(hz)
@@ -119,6 +121,8 @@ func _ride(hz: int, lane: int, speed: int, idle := false, matrix := false, kept 
 		if game.run.stage == 1 and player.shown_position().y > at.y + 10.0:
 			climbing += 1
 			held += int(game.flow.ride_carrying() and game.ctx.screen_busy.held_back())
+		if idle and card_ms == 0.0 and game.flow.state == game.flow.LAUNCH:
+			card_ms = player.state.velocity.length()
 		if idle and ticks == 18 * hz and T.plant_active("--plant-early"):
 			game.build.gates.close()
 			game.events.reward_chosen.emit("")
@@ -133,6 +137,8 @@ func _ride(hz: int, lane: int, speed: int, idle := false, matrix := false, kept 
 			print("ride ", game.flow.state_name(), " ", player.shown_position(), " ", player.state.velocity)
 	if idle:
 		t.check("dry yard waits for idle pickup", ticks >= hz * 20)
+		# The pickup alone pushes at up to PICKUP_MS. Through the arch the river itself has the ball.
+		t.check("after the idle pickup the river takes the ball through the arch", card_ms > PICKUP_MS + 2.0, "%.1f m/s at the card" % card_ms)
 	if matrix:
 		_finish_lanes(hz)
 	if T.plant_active("--plant-cut"):

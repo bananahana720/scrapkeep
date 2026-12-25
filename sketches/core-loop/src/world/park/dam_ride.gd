@@ -26,7 +26,7 @@ var objective := ""
 var _ground := Callable()
 var _idle := 0.0
 var _collecting := false
-# The ball lay still for the idle pickup, and its player has not touched the stick since.
+# No key for the idle pickup's time, whether the ball lay still or rolled, and none since.
 var _picked_up := false
 var _climbed := false
 var _entered := false
@@ -36,6 +36,8 @@ var _behind_s := 0.0
 var _was_past := INF
 var _came_past := false
 var _line_counts := true
+# The ball rolled over the exit line while its player did not press on.
+var _drifted_over := false
 # Where the exit line lies, along the stream from the foot.
 var _line := INF
 var _in_reach := false
@@ -57,8 +59,10 @@ const SHORE_REACH_M := 60.0
 # A ball that got behind the arches without a card gets the nearest arch's, and the water takes it: at once where it
 # crosses the exit line, this far past the arches, at any speed; PRESSED_S after it came past them if it presses on; and
 # RESTED_S after it got there, or after the arches rose around it, whatever else it does. The line does not count for a ball
-# that lay beyond it when they rose. Whoever steers back keeps the choice. The line reaches BESIDE_M past either bank, at
-# any height. Beyond it no water carries a ball that has its card, so after DRY_S it leaves as it would at the river's end.
+# that lay beyond it when they rose. Whoever steers back keeps the choice. A ball that was behind the arches when they rose
+# has not come past them: until its player presses on, neither the line nor RESTED_S counts, only the idle pickup. The line
+# reaches BESIDE_M past either bank, at any height. Beyond it no water carries a ball that has its card, so after DRY_S it
+# leaves as it would at the river's end.
 const EXIT_LINE_M := 19.0
 const PRESSED_S := 2.2
 const RESTED_S := 8.0
@@ -183,17 +187,15 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 		_collecting = false
 		_picked_up = false
 		_run_up = false
-	elif v.length() < 1.5:
-		_idle += delta
 	else:
-		_idle = 0.0
+		_idle += delta
 	if _idle >= pickup:
 		_collecting = true
 		_picked_up = true
 	# The submerged apron starts on the yard side of the arches. Even a missed arch,
 	# a side entry or a dive under the bend is in the same current, but a ball that has
 	# not chosen is carried only up to the arches: past them it rolls back for another go. While its player neither
-	# presses on nor has let it lie for the idle pickup, the water leaves it alone: whoever stops to look keeps the choice.
+	# presses on nor has let go for the idle pickup, the water leaves it alone: whoever stops to look keeps the choice.
 	var over: bool = profile != "channel" and pos.z >= APRON and absf(pos.x) <= width * 0.5 + player.tuning.RADIUS
 	var wet: bool = over and (chosen or offers.is_empty() or pos.z < _arch_line(offers) and _goes_on(player))
 	# Off the side before the crest and back on the dry yard: the water has let go of this ball.
@@ -290,6 +292,7 @@ func _give(delta: float, pos: Vector3, offers: Array, player) -> int:
 		_came_past = false
 		_line_counts = true
 		_in_reach = false
+		_drifted_over = false
 		return -1
 	_came_past = _came_past or was < 0.0
 	var steers := _along(player.held_heading())
@@ -299,9 +302,11 @@ func _give(delta: float, pos: Vector3, offers: Array, player) -> int:
 	_in_reach = _in_reach or beside <= BESIDE_M and past >= EXIT_LINE_M
 	if steers < -ONWARD or beside > 0.0 and not (_in_reach and past >= EXIT_LINE_M):
 		return -1
-	if _line_counts and was < EXIT_LINE_M and past >= EXIT_LINE_M:
+	var waits := not _came_past and steers <= ONWARD
+	_drifted_over = (_drifted_over or _line_counts and was < EXIT_LINE_M) and past >= EXIT_LINE_M
+	if _drifted_over and not waits:
 		_behind_s = RESTED_S
-	_behind_s += delta * (RESTED_S / PRESSED_S if _came_past and steers > ONWARD else 1.0)
+	_behind_s += delta * (RESTED_S / PRESSED_S if _came_past and steers > ONWARD else RESTED_S / pickup if waits else 1.0)
 	if _behind_s < RESTED_S:
 		return -1
 	var nearest := 0

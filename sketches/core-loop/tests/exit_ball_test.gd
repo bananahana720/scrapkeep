@@ -30,6 +30,9 @@ const PARKS := {
 # From the arches' line to the card with the stick held onward, and behind the arches with no key held.
 const PRESSED_S := 3.0
 const RESTED_S := 10.0
+# A ball that was behind the arches when they rose, with no key held: the water waits for the idle pickup.
+const LET_GO_S := 22.0
+const LET_GO_KEEPS_S := 18.0
 # A ball that lay beyond the exit line when the arches rose has at least this long to choose.
 const WAITS_S := 7.0
 # The exit line (DamRide.EXIT_LINE_M), metres past the arches, and where a ball turns round before it.
@@ -415,7 +418,9 @@ func _ride(park: String, start_name: String, arch: int, start: Array, mps: float
 			elif start[0] > LINE_M:
 				t.check(label + " was beyond the line already and is not taken at once", card_s >= WAITS_S, "%.1f s" % card_s)
 		elif stick == "letgo" and line_s >= 0.0:
-			t.check(label + " has its card with no key", card_s - line_s <= RESTED_S, "%.1f s" % (card_s - line_s))
+			t.check(label + " has its card with no key", card_s - line_s <= (RESTED_S if arch >= 0 else LET_GO_S), "%.1f s" % (card_s - line_s))
+			if arch < 0:
+				t.check(label + " keeps the choice until then", card_s - line_s >= LET_GO_KEEPS_S, "%.1f s" % (card_s - line_s))
 
 
 # A player who looks for the way out: to a spot before the nearest arch, then through it. Seconds, or -1.
