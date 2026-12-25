@@ -282,7 +282,8 @@ func _roam(to_ball: Vector3) -> Vector3:
 	var pace := _hurry(to_ball.length())
 	if to.length() <= SETTLE_M:
 		return super._roam(to_ball) if pace > walk_speed else Vector3.ZERO
-	return to.normalized() * pace
+	var way := _firm_way(to.normalized()) if pace > walk_speed else Vector3.ZERO
+	return way * pace if way != Vector3.ZERO else to.normalized() * walk_speed
 
 
 func pack_centre() -> Vector3:

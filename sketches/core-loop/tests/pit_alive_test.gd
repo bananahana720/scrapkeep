@@ -6,6 +6,7 @@ extends SceneTree
 # 2. A group nobody can come from any more does not hold up the next ones.
 # 3. The slow machines of the Dig run to a ball that rolls far off. They walk near it, and to a ball that stands.
 #    Their feet do not slide at a run. A prop crew goes to the middle of its mates, and keeps up with them all the same.
+#    One that runs turns aside before an edge it could only fall over.
 # 4. A machine that leaves its work turns back without a jerk.
 
 const Game := preload("res://src/game.gd")
@@ -22,6 +23,7 @@ const STEP_S := 0.1
 const FAR_M := 45.0
 const NEAR_M := 24.0
 const ROLL_MPS := 14.0
+const EDGES := 6
 
 var _t := T.new("pit_alive_test")
 var _game
@@ -51,6 +53,7 @@ func _run() -> void:
 		await physics_frame
 	await _runs()
 	await _keeps_up()
+	await _edges()
 	await _bounds()
 	await _turns_back()
 	_camps()
@@ -122,6 +125,36 @@ func _runs() -> void:
 		_t.check("%s walks near it" % kind, near[0] <= near[1] + 0.5, "%.1f m/s" % near[0])
 		var still := await _pace(kind, FAR_M, 0.0)
 		_t.check("%s walks to a ball that stands" % kind, still[0] <= still[1] + 0.5, "%.1f m/s" % still[0])
+
+
+# Level ground that ends in a drop, with the ball straight on beyond it: at a run nobody goes over the edge.
+func _edges() -> void:
+	var terrain = _game.ctx.terrain
+	var found := []
+	for z in range(-440, 240, 20):
+		for x in range(-220, 220, 10):
+			for way: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
+				var at := Vector3(x, terrain.height(x, z), z)
+				var level := range(2, 17, 2).all(func(m: int) -> bool: return absf(terrain.height(x + way.x * m, z + way.z * m) - at.y) < 0.5)
+				if found.size() < EDGES and level and terrain.height(x + way.x * 20, z + way.z * 20) < at.y - 8.0 and terrain.height(x + way.x * 24, z + way.z * 24) < at.y - 8.0:
+					if found.all(func(row: Array) -> bool: return row[0].distance_to(at) > 60.0):
+						found.append([at, way])
+	var home: Vector3 = _game.player.ball_position()
+	var over := 0
+	var fastest := 0.0
+	for row: Array in found:
+		var ball: Vector3 = row[0] + row[1] * (FAR_M + 25.0)
+		var unit = _game.combat.spawn_enemy("drill_crew", row[0] + Vector3.UP * 1.2)
+		var lowest := INF
+		for i in WATCH_TICKS * 4:
+			_game.player.reset_to(ball, Vector3(0.0, 0.0, ROLL_MPS))
+			await physics_frame
+			lowest = minf(lowest, unit.global_position.y)
+			fastest = maxf(fastest, Vector2(unit.velocity.x, unit.velocity.z).length())
+		over += int(lowest < row[0].y - 6.0)
+		unit.free()
+	_game.player.reset_to(home, Vector3.ZERO)
+	_t.check("nobody runs over an edge", found.size() == EDGES and over == 0 and fastest >= 7.0, "%d of %d went down, %.1f m/s" % [over, found.size(), fastest])
 
 
 # A prop crew with two mates beside it, on the better of two sides: how far it falls behind them.

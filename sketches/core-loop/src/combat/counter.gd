@@ -53,6 +53,11 @@ const HURRY_BALL_SPEED := 7.0
 const HURRY_FROM_M := 28.0
 const HURRY_FULL_M := 40.0
 const HURRY_LEAD_S := 2.0
+# One that runs looks this far ahead for a drop deeper than it can step down, and turns aside before it.
+const EDGE_LOOK_M := 8.0
+const EDGE_STEP_M := 2.0
+const EDGE_DROP_M := 2.5
+const EDGE_TURNS := [0.0, 0.6, -0.6, 1.2, -1.2, 1.6, -1.6]
 
 var holds
 var fleet
@@ -360,7 +365,9 @@ func _roam(to_ball: Vector3) -> Vector3:
 		go = toward * walk_speed
 		var pace := _hurry(distance)
 		if pace > walk_speed:
-			return _hurry_way(toward) * pace
+			var way := _firm_way(_hurry_way(toward))
+			if way != Vector3.ZERO:
+				return way * pace
 	elif distance < keep_near:
 		go = -toward * walk_speed
 	var room := _waiting_room()
@@ -387,6 +394,35 @@ func _hurry_way(toward: Vector3) -> Vector3:
 	var at: Vector3 = PackPressure.predict(target, HURRY_LEAD_S) - global_position
 	at.y = 0.0
 	return at.normalized() if at.length() > HURRY_FROM_M and at.normalized().dot(toward) > 0.0 else toward
+
+
+# The way nearest to `way` on which one that runs finds ground it can step down to, or zero where there is none.
+func _firm_way(way: Vector3) -> Vector3:
+	if terrain == null:
+		return way
+	for turn: float in EDGE_TURNS:
+		var tried := way.rotated(Vector3.UP, turn * _strafe)
+		if not _edge_ahead(tried):
+			return tried
+	return Vector3.ZERO
+
+
+func _edge_ahead(way: Vector3) -> bool:
+	var at := global_position
+	var floor_y := at.y - half_height
+	for i in ceili(EDGE_LOOK_M / EDGE_STEP_M):
+		at += way * EDGE_STEP_M
+		var next := _ground_below(at)
+		# Only one near the ball stands on what is built over the ground.
+		if lod_tier == LodTier.NEAR and is_inside_tree():
+			var ray := PhysicsRayQueryParameters3D.create(Vector3(at.x, floor_y + EDGE_STEP_M * 2.0, at.z), Vector3(at.x, floor_y - EDGE_STEP_M * 2.0, at.z), 1)
+			var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+			if not hit.is_empty():
+				next = maxf(next, hit.position.y)
+		if next < floor_y - EDGE_DROP_M:
+			return true
+		floor_y = next
+	return false
 
 
 # Zero outside a big fight. One that strikes from close up comes in only while
