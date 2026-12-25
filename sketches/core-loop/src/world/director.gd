@@ -123,6 +123,8 @@ var heft_class := 1
 var play_rect := Rect2(-150.0, -150.0, 300.0, 300.0)
 var terrain = null
 var paused := false
+# A fight is won and nobody comes by himself. Whoever a place has called for (`tag`) still does.
+var at_rest := false
 var arrivals: Array[Dictionary] = []
 # A fight's own limit on its crowd, from the park's data: "large" names the big machines, "large_max" how many of them
 # may be near the ball at once, "attackers" how many machines may strike at once. Empty: no limit of its own.
@@ -477,10 +479,13 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 	stage_time += delta
 	_spike_time = _spike_time + delta if spike else 0.0
 	var now := effective_tier()
-	if now > _last_tier:
-		for t in range(_last_tier + 1, now + 1):
-			_rises.append(t)
-	_last_tier = now
+	if at_rest:
+		arrivals = arrivals.filter(func(a: Dictionary) -> bool: return String(a.get("tag", "")) != "")
+	else:
+		if now > _last_tier:
+			for t in range(_last_tier + 1, now + 1):
+				_rises.append(t)
+		_last_tier = now
 	var due: Array[Dictionary] = []
 	for a in arrivals:
 		a["left"] -= delta
@@ -516,7 +521,7 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 				fallen.append(a)
 	for a in fallen:
 		_succeed(a, due)
-	if paused:
+	if paused or at_rest:
 		return due
 	var quiet := _breathe(delta, ball, _heading(velocity, forward))
 	if not quiet and _park_map != null:

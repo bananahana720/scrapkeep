@@ -495,10 +495,20 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 # Continue accelerating between steering decisions. Holding the first slow
 # step for a full stride leaves a gap when the front rank breaks.
 func _continue_stride(dt: float) -> Vector3:
+	if _leaving != Vector3.ZERO:
+		return _lod_steer
 	if _stride_goal != Vector3.ZERO and _lod_steer != Vector3.ZERO and _lod_steer != _stride_goal \
 			and lod_tier == LodTier.MID and _lod_horde_active and phase == Phase.ROAM:
 		_lod_steer = _ramp(dt, _stride_goal)
 	return _lod_steer
+
+
+func _can_leave() -> bool:
+	return not stunned() and super()
+
+
+func _leave_speed() -> float:
+	return clampf(walk_speed * 1.6, 4.5, WALK_OFF)
 
 
 func _ramp(delta: float, desired: Vector3) -> Vector3:

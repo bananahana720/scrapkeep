@@ -1617,7 +1617,7 @@ func _spawn_miniboss(at: Vector2) -> void:
 	var mb_kind := miniboss_kind_for_world(world_num)
 	var drop := ROGUE_CLEARANCE if mb_kind != MINIBOSS_KIND else 2.4
 	last_miniboss_at = terrain.drop_point(x, z, drop)
-	if ctx.calm or not ctx.can_spawn():
+	if ctx.calm or not ctx.can_spawn() or AttackBudget.at_peace():
 		return
 	var enemy = ctx.spawner.spawn_enemy(mb_kind, last_miniboss_at)
 	if enemy == null and mb_kind != MINIBOSS_KIND:
@@ -1627,7 +1627,7 @@ func _spawn_miniboss(at: Vector2) -> void:
 
 
 func _watch_rogue(ball: Vector3) -> void:
-	if not RogueDirector.wakes(rogue_plan, ball):
+	if AttackBudget.at_peace() or not RogueDirector.wakes(rogue_plan, ball):
 		return
 	var plan: Dictionary = rogue_plan
 	rogue_plan = {}
@@ -1915,8 +1915,10 @@ func _step_director(delta: float) -> void:
 		_director_alive_cached = director_held(true)
 	var alive := _director_alive_cached
 	var ball: Vector3 = ctx.player.ball_position()
-	_step_camp_race(ball)
-	_step_camp_posts(ball)
+	director.at_rest = AttackBudget.at_peace()
+	if not director.at_rest:
+		_step_camp_race(ball)
+		_step_camp_posts(ball)
 	var v: Vector3 = ctx.player.state.velocity
 	var forward: Vector3 = ctx.heading()
 	director.all_packs_elite = ctx.run != null and ctx.run.has_method("override_on") and ctx.run.override_on("all_packs_elite")
@@ -1964,6 +1966,7 @@ func _step_director(delta: float) -> void:
 				landed.get_or_add(int(spawn.get("pack", -1)), []).append(enemy)
 			if spawn.has("tag"):
 				enemy.set_meta("called_by", spawn["tag"])
+				enemy.stands_ground = true
 				director.note_landed(spawn["tag"])
 			if spawn.has("home"):
 				var hid := String(spawn["home"])

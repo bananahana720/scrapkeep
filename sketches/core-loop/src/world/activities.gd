@@ -2242,7 +2242,7 @@ func _spawn_pocket_pack(s: Site, kinds: Array) -> void:
 		return
 	for i in ranks.size():
 		var spot: Vector3 = positions[i]
-		var enemy = PackMuster.send(ctx.spawner, ranks[i], ctx.terrain.drop_point(spot.x, spot.z, SPAWN_CLEARANCE))
+		var enemy = _send(ranks[i], ctx.terrain.drop_point(spot.x, spot.z, SPAWN_CLEARANCE))
 		if enemy != null:
 			_track_attacker(s.pack, enemy)
 			s.spawn_positions.append(enemy.global_position)
@@ -2537,7 +2537,7 @@ func _mouth_clear(s: Site, ball: Vector3) -> bool:
 func _release_crew(s: Site) -> void:
 	var ranks := muster(s.rule.pack)
 	for i in ranks.size():
-		var enemy = PackMuster.send(ctx.spawner, ranks[i], s.crew_exits[i])
+		var enemy = _send(ranks[i], s.crew_exits[i])
 		if enemy != null:
 			_track_attacker(s.pack, enemy)
 			enemy.rally_to(s.crew_exits[i] + s.crew_forward * 4.0, 0.65)
@@ -2563,7 +2563,7 @@ func _spawn_pack(s: Site) -> void:
 	for i in kinds.size():
 		var a := first + TAU * float(i) / kinds.size()
 		var spot := s.global_position + Vector3(cos(a), 0.0, sin(a)) * float(s.rule["ring"])
-		var enemy = PackMuster.send(ctx.spawner, kinds[i], ctx.terrain.drop_point(spot.x, spot.z, SPAWN_CLEARANCE))
+		var enemy = _send(kinds[i], ctx.terrain.drop_point(spot.x, spot.z, SPAWN_CLEARANCE))
 		if enemy != null:
 			_track_attacker(s.pack, enemy)
 	s.started = not s.pack.is_empty()
@@ -2814,7 +2814,7 @@ func _relay_pack(s: Site, ball: Vector3) -> void:
 	for i in kinds.size():
 		var a := first + TAU * float(i) / kinds.size()
 		var spot := s.global_position + Vector3(cos(a), 0.0, sin(a)) * float(s.rule["ring"])
-		var enemy = PackMuster.send(ctx.spawner, kinds[i], ctx.terrain.drop_point(spot.x, spot.z, SPAWN_CLEARANCE))
+		var enemy = _send(kinds[i], ctx.terrain.drop_point(spot.x, spot.z, SPAWN_CLEARANCE))
 		if enemy != null:
 			_track_attacker(s.pack, enemy)
 	s.relay_gap_s = float(s.rule["pack_gap_s"])
@@ -2983,7 +2983,7 @@ func _yard_arrive(s: Site, ball: Vector3) -> void:
 	var entry: Vector3 = ball - s.global_position
 	var a := atan2(entry.z, entry.x) + PI + PACK_TURN * float(s.yard_owed.size() % 5 - 2)
 	var spot := s.global_position + Vector3(cos(a), 0.0, sin(a)) * float(s.rule["ring"])
-	var enemy = PackMuster.send(ctx.spawner, owed[0], ctx.terrain.drop_point(spot.x, spot.z, SPAWN_CLEARANCE), owed[1])
+	var enemy = _send(owed[0], ctx.terrain.drop_point(spot.x, spot.z, SPAWN_CLEARANCE), owed[1])
 	if enemy != null:
 		_track_attacker(s.pack, enemy)
 	s.yard_wait = float(s.rule["arrive_s"])
@@ -3044,6 +3044,14 @@ func carve_near(at: Vector3, reach: float) -> int:
 	return carved
 
 
+# A challenge's own machines hold their ground, also when the park is won.
+func _send(rank: Dictionary, at: Vector3, health := 1.0) -> Node3D:
+	var enemy: Node3D = PackMuster.send(ctx.spawner, rank, at, health)
+	if enemy != null:
+		enemy.stands_ground = true
+	return enemy
+
+
 func _relay_miniboss(s: Site) -> void:
 	var zone: Array = s.relay.miniboss_zone()
 	var rng := RandomNumberGenerator.new()
@@ -3058,6 +3066,7 @@ func _relay_miniboss(s: Site) -> void:
 		enemy = ctx.spawner.spawn_enemy("miniboss", ctx.terrain.drop_point(at.x, at.y, BRUTE_DROP))
 	s.minibosses_sent += 1
 	if enemy != null:
+		enemy.stands_ground = true
 		s.minibosses.append(enemy)
 	s.relay_gap_s = float(s.rule["pack_gap_s"])
 
@@ -3169,7 +3178,7 @@ func _found(s: Site) -> void:
 func _spawn_bounty(s: Site) -> void:
 	var at: Vector3 = ctx.terrain.drop_point(s.global_position.x, s.global_position.z, BRUTE_DROP)
 	var hauler: Dictionary = muster([s.rule["kind"]])[0]
-	var brute = PackMuster.send(ctx.spawner, hauler, at)
+	var brute = _send(hauler, at)
 	if brute == null or not brute.has_method("carry_bounty"):
 		return
 	brute.carry_bounty(s.global_position, _bounty_crate(brute, EventKinds.activity_color(s.id)))
@@ -3621,7 +3630,7 @@ func _raise_guard(w: MendWard, ball: Vector3) -> void:
 	for i in guard.size():
 		var a := first + TAU * float(i) / guard.size()
 		var spot := w.global_position + Vector3(cos(a), 0.0, sin(a)) * MendWard.GUARD_M
-		var enemy = PackMuster.send(ctx.spawner, guard[i], ctx.terrain.drop_point(spot.x, spot.z, SPAWN_CLEARANCE))
+		var enemy = _send(guard[i], ctx.terrain.drop_point(spot.x, spot.z, SPAWN_CLEARANCE))
 		if enemy != null:
 			_track_attacker(w.guard, enemy)
 

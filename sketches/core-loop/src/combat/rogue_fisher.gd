@@ -137,6 +137,15 @@ func in_flight() -> bool:
 	return _airborne
 
 
+# It leaps and does not walk. Once the fight is won it gives up where it is, as when the ball has left it behind.
+func _can_leave() -> bool:
+	return false
+
+
+func is_left_behind() -> bool:
+	return AttackBudget.at_peace() or super()
+
+
 func _physics_process(delta: float) -> void:
 	_update_flash(delta)
 	_pose(delta)
@@ -376,7 +385,7 @@ func _step_slump(delta: float) -> void:
 	_tilt_way = -_flat_to_ball().normalized()
 	if not is_left_behind():
 		_begin(Act.AIM if ball_in_reach() and not _unseen() else Act.LEAP)
-	elif _clock >= _beat_of(FISH.slump_beats) and (_can_catch_up() or stand_ahead().is_finite()):
+	elif not AttackBudget.at_peace() and _clock >= _beat_of(FISH.slump_beats) and (_can_catch_up() or stand_ahead().is_finite()):
 		_begin(Act.LEAP)
 
 

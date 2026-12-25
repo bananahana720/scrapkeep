@@ -2085,6 +2085,8 @@ func _physics_process(delta: float) -> void:
 	if not playing or ctx.run.class_def == null:
 		return
 	_clock += delta
+	if AttackBudget.at_peace():
+		AttackBudget.keep_way(ctx.camera.cam.global_position, ctx.player.ball_position(), ctx.player.planar_velocity())
 	_since_slingshot += delta
 	_watch_ball()
 	var had_overdrive := _overdrive > 0.0

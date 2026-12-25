@@ -245,7 +245,7 @@ func _post(ball: Vector3) -> Vector3:
 	if _frame >= _next_bank:
 		_bank = _clearance(side)
 		_next_bank = _frame + BANK_TICKS
-	return ball + (out * STANDOFF + side * _bank).normalized() * STANDOFF
+	return ball + (out * STANDOFF + side * _bank).normalized() * (AttackBudget.HOME_M if AttackBudget.at_peace() else STANDOFF)
 
 
 # Share the standoff ring between racks. Move a whole triangle sideways;

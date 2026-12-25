@@ -341,6 +341,10 @@ func _enter(next: int) -> void:
 		_discharge.burst(CoreDischarge.Beat.IDLE)
 
 
+func _leave_speed() -> float:
+	return WALK
+
+
 func break_attack() -> void:
 	if state in [State.SLAM_CROUCH, State.SLAM_LEAP, State.CHARGE_BRACE, State.CHARGE, State.CUE]:
 		_open_weak_window()

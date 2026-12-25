@@ -20,6 +20,11 @@ const VOLLEY_META := "attack_budget_volley"
 const PACK_META := "pack_seq"
 const CLOCKED_OUT_META := "clocked_out_until"
 const HOLD_MOST_S := 3.0
+# After a win: how wide the ball's way is kept, how far ahead of the ball, and how far off everybody goes in the end.
+const WAY_M := 18.0
+const WAY_MIDDLE_M := 2.5
+const WAY_AHEAD_S := 1.6
+const HOME_M := 50.0
 # How long one that has left the waiting ring has to get its turn before it gives way to the next, and
 # how long ago it may last have asked and still count as out there.
 const COME_IN_S := 3.0
@@ -39,6 +44,7 @@ static var _volley_count := 0
 static var _hold_until := -INF
 static var _peace_until := -INF
 static var _peace_while := Callable()
+static var _way := PackedVector3Array()
 static var _coming_in := {}
 
 
@@ -49,6 +55,7 @@ static func _reset() -> void:
 	_hold_until = -INF
 	_peace_until = -INF
 	_peace_while = Callable()
+	_way.clear()
 	_coming_in.clear()
 	LandingBook._reset()
 	WaitingPlaces._reset()
@@ -60,6 +67,7 @@ static func reset_tree(tree: SceneTree) -> void:
 	_hold_until = -INF
 	_peace_until = -INF
 	_peace_while = Callable()
+	_way.clear()
 	_coming_in.clear()
 	LandingBook._reset()
 	WaitingPlaces._reset()
@@ -433,6 +441,43 @@ static func keep_peace_while(asked: Callable) -> void:
 
 static func at_peace() -> bool:
 	return LandingBook.now() < _peace_until or _peace_while.is_valid() and _peace_while.call()
+
+
+# While the peace holds the way is the pilot's: from the lens over the ball to where it will be in a moment.
+static func keep_way(lens: Vector3, ball: Vector3, velocity: Vector3) -> void:
+	_way = PackedVector3Array([lens, ball, ball + velocity * WAY_AHEAD_S])
+
+
+# How a machine at `at` gets out of that way, flat. Its length is how far it still has to go, zero for one that stands
+# clear or while there is no peace. One right in the middle keeps to the side it is `going` to.
+static func way_out(at: Vector3, going := Vector3.ZERO) -> Vector3:
+	if _way.is_empty() or not at_peace():
+		return Vector3.ZERO
+	var flat := Vector3(at.x, 0.0, at.z)
+	var nearest := Vector3.INF
+	for i in 2:
+		var a := _way[i] * Vector3(1, 0, 1)
+		var b := _way[i + 1] * Vector3(1, 0, 1)
+		var spot := Geometry3D.get_closest_point_to_segment(flat, a, b)
+		if spot.distance_squared_to(flat) < nearest.distance_squared_to(flat):
+			nearest = spot
+	var out := flat - nearest
+	var far := out.length()
+	if far >= WAY_M:
+		return Vector3.ZERO
+	if far < WAY_MIDDLE_M and going != Vector3.ZERO:
+		out = going
+	elif far < 0.5:
+		out = (_way[2] - _way[1]).cross(Vector3.UP) * Vector3(1, 0, 1)
+	return (out.normalized() if out.length_squared() > 0.01 else Vector3.BACK) * (WAY_M - far)
+
+
+# The same from the ball itself, for whoever has time to walk: nobody keeps standing about.
+static func way_home(at: Vector3) -> Vector3:
+	if _way.is_empty() or not at_peace():
+		return Vector3.ZERO
+	var out := (at - _way[1]) * Vector3(1, 0, 1)
+	return out.normalized() * maxf(0.0, HOME_M - out.length())
 
 
 static func _held(unit: Node) -> bool:

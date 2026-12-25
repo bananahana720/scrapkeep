@@ -3,6 +3,7 @@ extends RefCounted
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
 
 const FLAG_ALIVE := EnemyBase.SOA_FLAG_ALIVE
 const FLAG_PRIORITY := EnemyBase.SOA_FLAG_PRIORITY
@@ -1279,8 +1280,9 @@ func _step_current_roster(tick_dt: float, slot_tick: int, horde_on: bool,
 	_mm_idx.clear()
 	_batch_dirty.fill(0)
 
-	var bx := ball_pos.x
-	var bz := ball_pos.z
+	var far_goal := _far_goal(ball_pos)
+	var bx := far_goal.x
+	var bz := far_goal.z
 	var can_heights: bool = ground_ref != null and ground_ref.has_method("heights")
 
 	for i in n:
@@ -1753,6 +1755,11 @@ func _ensure_native_heightfield(native: Object, ground_ref: Variant) -> bool:
 	return true
 
 
+# Where the far ones walk to: the ball, or nowhere (NAN, which the native step knows too) once the fight is won.
+static func _far_goal(ball_pos: Vector3) -> Vector3:
+	return Vector3(NAN, NAN, NAN) if AttackBudget.at_peace() else ball_pos
+
+
 func _step_native(native: Object, tick_dt: float, slot_tick: int, horde_on: bool,
 		player_ref: Variant, ball_pos: Vector3, flow_cb: Callable, flow_live: bool,
 		uncloaked: bool, ground_ref: Variant, spatial_hash: RefCounted) -> bool:
@@ -1775,9 +1782,10 @@ func _step_native(native: Object, tick_dt: float, slot_tick: int, horde_on: bool
 		_batch_dirty[b_idx] = 0
 
 	var flash_scale := FlashGuard.WHITE_SHARE if FlashGuard.on else 1.0
+	var far_goal := _far_goal(ball_pos)
 	EnemyBase.soa_syncing = true
 	var ev: PackedInt32Array = native.call("step_tick", n, tick_dt, slot_tick, horde_on, flow_live,
-		ball_pos.x, ball_pos.z, _last_ball_spd, flash_scale, _swarm_state, _swarm_high, _swarm_data, _batch_strides, _batch_bufs)
+		far_goal.x, far_goal.z, _last_ball_spd, flash_scale, _swarm_state, _swarm_high, _swarm_data, _batch_strides, _batch_bufs)
 	EnemyBase.soa_syncing = false
 
 	# First mark dirty batches and return ALL MultiMesh buffers before running any GDScript callbacks
@@ -2055,8 +2063,9 @@ func _step_single_batched_after_sync(native: Object, i: int, eb: EnemyBase, tick
 	if is_far and not is_sw:
 		var playing: bool = flow_live if (f & FLAG_FLOW_LIVE) != 0 else eb.soa_in_play_direct()
 		if playing and eb.target != null:
-			var tbx := ball_pos.x
-			var tbz := ball_pos.z
+			var far_goal := _far_goal(ball_pos)
+			var tbx := far_goal.x
+			var tbz := far_goal.z
 			if (f & FLAG_PLAYER_TARGET) == 0:
 				var bp := eb.soa_ball_direct()
 				tbx = bp.x

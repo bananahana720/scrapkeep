@@ -530,6 +530,11 @@ func _needs_airborne_wake() -> bool:
 	return false
 
 
+# It flies: an edge or a wall is nothing to it.
+func _firm_way(way: Vector3) -> Vector3:
+	return way
+
+
 func _move_body(delta: float, desired: Vector3) -> void:
 	if lod_tier != LodTier.FAR:
 		_retarget -= delta

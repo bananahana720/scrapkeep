@@ -394,6 +394,10 @@ func in_the_fight() -> bool:
 	return not is_dead()
 
 
+func _leave_speed() -> float:
+	return WALK
+
+
 func break_attack() -> void:
 	if state in [State.WIND, State.STRIKE, State.CUE]:
 		_open_weak_window()

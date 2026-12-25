@@ -10,6 +10,8 @@ const Telegraph := preload("res://src/combat/telegraph.gd")
 const _TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const _AttackBudget := preload("res://src/combat/attack_budget.gd")
+const _OnTheHook := preload("res://src/combat/on_the_hook.gd")
+const _IslandEdge := preload("res://src/combat/island_edge.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const _Chase := preload("res://src/movement/chase_camera.gd")
 const Contact := preload("res://src/movement/contact.gd")
@@ -195,7 +197,25 @@ var _knockdown_left := 0.0
 var _rally_left := 0.0
 # A spot a fight wants nobody standing by, how near is too near, and the pace of walking out of it.
 const WALK_OFF := 9.0
+# After a win: how fast one gets going, how differently long each takes to make up its mind, and how far it looks
+# before it steps.
+const LEAVE_RAMP := 16.0
+const LEAVE_THINKS_S := 0.7
+const LEAVE_LOOKS_M := 4.0
+const LEAVE_DROP_M := 3.0
+const LEAVE_STUCK_S := 0.6
+const LEAVE_ROUND_M := 10.0
+const LEAVE_ROUNDS := [PI * 0.5, -PI * 0.5, PI]
 var _shunned := Vector3.INF
+# One that somebody called up on purpose stays where it is wanted, also after a win.
+var stands_ground := false
+var _leaving := Vector3.ZERO
+var _leaving_s := 0.0
+# Wedged on its way out: where it last got on, since when it has not, and the way round it tries.
+var _leave_from := Vector3.INF
+var _leave_stuck_s := 0.0
+var _leave_round := Vector3.ZERO
+var _leave_tries := 0
 var _shun_reach := 0.0
 var _rally_target := Vector3.ZERO
 # Duration, paint mix and time to peak in seconds. All hits respond on
@@ -1824,9 +1844,77 @@ func _clear_of(desired: Vector3) -> Vector3:
 	return desired - away * minf(0.0, desired.dot(away))
 
 
+# The fight is won: whoever stands in the ball's way or before the lens steps aside, everybody else walks off at its
+# leisure, and nobody comes closer. Each makes up its own mind.
+func _leaves(delta: float, desired: Vector3) -> Vector3:
+	if not _AttackBudget.at_peace():
+		_leaving_s = 0.0
+		_leaving = Vector3.ZERO
+		return desired
+	if stands_ground or is_swarm or not accepts_crowd_steering or not _can_leave():
+		_leaving = Vector3.ZERO
+		return desired
+	_leaving_s += delta
+	if _leaving_s < fposmod(_unit_serial * 0.37, 1.0) * LEAVE_THINKS_S:
+		return Vector3.ZERO
+	var aside := _AttackBudget.way_out(global_position, _leaving)
+	var home := _AttackBudget.way_home(global_position)
+	var goal := Vector3.ZERO
+	if aside != Vector3.ZERO:
+		goal = _firm_way(aside.normalized()) * _leave_speed()
+	elif home != Vector3.ZERO:
+		goal = _firm_way(home.normalized()) * _leave_speed() * 0.7
+	_rally_left = 0.0
+	_mind_the_wedge(delta, goal)
+	_leaving = _leaving.move_toward(goal, LEAVE_RAMP * delta)
+	return _leaving
+
+
+# Wedged between two walls it tries one side, then the other, then back, and goes straight again once it is well round.
+func _mind_the_wedge(delta: float, goal: Vector3) -> void:
+	var on := (global_position - _leave_from) * Vector3(1, 0, 1)
+	var got_on := not _leave_from.is_finite() or on.length() > (LEAVE_ROUND_M if _leave_round != Vector3.ZERO else 1.0)
+	if goal == Vector3.ZERO or got_on:
+		_leave_from = global_position
+		_leave_stuck_s = 0.0
+		_leave_round = Vector3.ZERO
+		_leave_tries = 0
+		return
+	if _leaving.length() < goal.length() * 0.8 or Vector2(velocity.x, velocity.z).length() > goal.length() * 0.3:
+		_leave_stuck_s = 0.0
+		return
+	_leave_stuck_s += delta
+	if _leave_stuck_s >= LEAVE_STUCK_S:
+		_leave_stuck_s = 0.0
+		var straight: Vector3 = goal if _leave_round == Vector3.ZERO else _leave_round.rotated(Vector3.UP, -LEAVE_ROUNDS[(_leave_tries - 1) % LEAVE_ROUNDS.size()])
+		_leave_round = straight.normalized().rotated(Vector3.UP, LEAVE_ROUNDS[_leave_tries % LEAVE_ROUNDS.size()])
+		_leave_tries += 1
+
+
+func _can_leave() -> bool:
+	return not _OnTheHook.holds(self)
+
+
+func _leave_speed() -> float:
+	return WALK_OFF
+
+
+# The way nearest to the wanted one that has ground under it and no wall across it; zero when there is none.
+func _firm_way(way: Vector3) -> Vector3:
+	var wall := get_wall_normal() if lod_tier == LodTier.NEAR and is_on_wall() else Vector3.ZERO
+	var hand := 1.0 if _unit_serial % 2 == 0 else -1.0
+	var wanted := way if _leave_round == Vector3.ZERO else _leave_round
+	for turn: float in [0.0, 0.8, -0.8, 1.5, -1.5, 2.3, -2.3]:
+		var out := wanted.rotated(Vector3.UP, turn * hand)
+		if out.dot(wall) > -0.5 and not _IslandEdge.falls_ahead(terrain, global_position, out, LEAVE_LOOKS_M, LEAVE_DROP_M):
+			return out
+	return Vector3.ZERO
+
+
 func _move(delta: float, desired: Vector3) -> void:
 	if _shunned.is_finite():
 		desired = _clear_of(desired)
+	desired = _leaves(delta, desired)
 	if lod_tier != LodTier.FAR:
 		_lod_steer = desired
 		if _lod_horde_active and lod_tier == LodTier.MID and desired == Vector3.ZERO:
