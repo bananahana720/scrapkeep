@@ -89,12 +89,18 @@ const HOIST_M := 3.0
 const HOIST_S := 0.45
 # While a Warden that wants the ground fights (its meta "shuts_racks_m", in metres from its home), the racks there are down
 # in it, posts, lamps and all. They come up when the ball has been LEFT_M from its home for LEFT_S on end, and go down
-# again once it is back inside BACK_M. After the win they wait until the wreck is gone.
+# again once it is back inside BACK_M. After the win the prizes come first: the racks wait until the wreck is gone and
+# then until one prize is taken, the ball is PRIZE_M from all of them, or PRIZE_S are over since the win.
+# None begins to move, up or down, with the ball within BALL_M of it: its beam would go through the ball. One that wants
+# to go down is closed until then.
 const SINK_S := 0.9
 const LEFT_M := 150.0
 const LEFT_S := 3.0
 const BACK_M := 110.0
 const WRECK_S := 3.6
+const PRIZE_M := 40.0
+const PRIZE_S := 20.0
+const BALL_M := 8.0
 # Why a rack comes up: the Warden has fallen, or the ball has left the fight.
 const WIN := "win"
 const AWAY := "away"
@@ -177,6 +183,7 @@ class Shut:
 	var gone := 0.0
 	var left := false
 	var won := 0.0
+	var prize_taken := false
 
 
 class Rack extends Node3D:
@@ -198,6 +205,10 @@ class Rack extends Node3D:
 	# Where it stands when it is up, and how far it is down, 0 to 1.
 	var seat := Vector3.ZERO
 	var down := 0.0
+	# Nothing is sold, named or lit, though it may still stand.
+	var closed := false
+	var half := 0.0
+	var bulb: MeshInstance3D
 	# WIN or AWAY from the start of its rise until it stands, "" at any other time.
 	var rises_for := ""
 
@@ -205,6 +216,11 @@ class Rack extends Node3D:
 		down = share
 		global_position = seat + Vector3.DOWN * (BEAM_Y + lift + HOIST_M + LAMP_AT.y + 1.0) * smoothstep(0.0, 1.0, down)
 		visible = down < 1.0
+
+	# From the ball to the row between its posts, over the ground.
+	func off(ball: Vector3) -> float:
+		var at := global_basis.inverse() * (ball - seat)
+		return Vector2(maxf(absf(at.x) - half, 0.0), at.z).length()
 
 	func price(row: Dictionary) -> int:
 		match String(row["kind"]):
@@ -264,6 +280,9 @@ func setup(ctx_ref) -> void:
 	_lamp.visible = false
 	add_child(_lamp)
 	ctx.events.run_started.connect(func(_id: String) -> void: _known = false)
+	ctx.events.reward_chosen.connect(func(_id: String) -> void:
+		if _shut != null:
+			_shut.prize_taken = true)
 	ctx.events.boss_defeated.connect(func() -> void:
 		if _known:
 			_hand_in.call_deferred(ctx.player.shown_position()))
@@ -520,7 +539,7 @@ func step(ball: Vector3, velocity: Vector3, delta: float) -> void:
 	var from := ball if _last == Vector3.INF or _last.distance_to(ball) > SWEEP_MAX_M else _last
 	_last = ball
 	for rack: Rack in racks.duplicate():
-		_make_way(rack, delta)
+		_make_way(rack, ball, delta)
 		if rack.seat.distance_squared_to(ball) > BUILD_M * BUILD_M:
 			continue
 		if rack.sells_next and not ctx.run.start_pick_pending() and rack.hooks.all(func(hook: Hook) -> bool: return hook.hoist >= 1.0):
@@ -551,14 +570,26 @@ func _watch_fight(ball: Vector3, delta: float) -> void:
 		_shut.left = far > BACK_M if _shut.left else _shut.gone >= LEFT_S
 	elif _shut != null:
 		_shut.won += delta
-		if ctx.flow.sealed or _shut.won >= WRECK_S:
+		if ctx.flow.sealed or _prizes_had_their_time(ball):
 			_shut = null
 
 
+func _prizes_had_their_time(ball: Vector3) -> bool:
+	if _shut.won < WRECK_S:
+		return false
+	var gates = ctx.build.gates
+	return _shut.prize_taken or _shut.won >= PRIZE_S or (gates.visible and gates.is_open() and gates.offers.all(func(offer: Dictionary) -> bool:
+		return ball.distance_to(offer["at"]) > PRIZE_M))
+
+
 # One that is hung while the racks are down starts down there.
-func _make_way(rack: Rack, delta: float) -> void:
-	var goal := 1.0 if _is_shut(rack.seat) else 0.0
-	if rack.down == goal:
+func _make_way(rack: Rack, ball: Vector3, delta: float) -> void:
+	rack.closed = _is_shut(rack.seat)
+	var goal := 1.0 if rack.closed else 0.0
+	if rack.bulb != null:
+		_lamp.visible = rack.down == 0.0 and not rack.closed
+		rack.bulb.visible = not rack.closed
+	if rack.down == goal or (rack.down in [0.0, 1.0] and rack.off(ball) < BALL_M):
 		return
 	if goal == 1.0:
 		rack.rises_for = ""
@@ -567,8 +598,6 @@ func _make_way(rack: Rack, delta: float) -> void:
 	rack.sink(move_toward(rack.down, goal, delta / SINK_S))
 	if rack.down == 0.0:
 		_stands_again(rack)
-	if rack.stage in RingRows.LAMP_STAGES:
-		_lamp.visible = rack.down == 0.0
 
 
 func _starts_up(rack: Rack) -> void:
@@ -773,6 +802,7 @@ func _raise(at: Vector3, facing: Vector3, rows: Array, kind: String, stage: int)
 	if stage in RingRows.LAMP_STAGES:
 		_hang_lamp(rack)
 	if _is_shut(at):
+		rack.closed = true
 		rack.sink(1.0)
 	racks.append(rack)
 	return rack
@@ -788,6 +818,7 @@ func _bare(kind: String) -> Rack:
 # A rack that stands in the park fits the ground under it, so it is placed first.
 func _build(rack: Rack, rows: Array) -> void:
 	var half := float(rows.size() - 1) * 0.5 * HOOK_GAP + POST_ROOM
+	rack.half = half
 	var grounds: Array = range(rows.size()).map(func(i: int) -> float: return _rise(rack, _hook_x(i, rows.size())))
 	rack.lift = maxf(0.0, grounds.max())
 	var beam_y := BEAM_Y + rack.lift
@@ -836,6 +867,7 @@ func _hang_lamp(rack: Rack) -> void:
 		view.material_override = part[1]
 		view.position = LAMP_AT
 		rack.beam.add_child(view)
+		rack.bulb = view
 	_lamp.global_position = rack.beam.to_global(LAMP_AT)
 	_lamp.look_at(rack.beam.to_global(Vector3(0.0, -ROPE, 0.0)))
 	_lamp.visible = true
@@ -1049,7 +1081,7 @@ func _sync(rack: Rack) -> void:
 			hook.open = hook.open and ctx.run.hp < ctx.run.max_hp - 0.01
 		elif hook.row["kind"] == GIFT:
 			hook.open = hook.open and ctx.run.start_pick_pending()
-		hook.open = hook.open and rack.down == 0.0
+		hook.open = hook.open and rack.down == 0.0 and not rack.closed
 		var cost := rack.price(hook.row)
 		# Nothing shines on what cannot be had.
 		var lit := 0 if not hook.open else HOLES if cost <= 0 else clampi(floori(float(HOLES) * ctx.run.cogs / cost), 0, HOLES)

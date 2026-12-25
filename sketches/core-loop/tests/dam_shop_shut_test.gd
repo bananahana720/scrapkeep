@@ -3,8 +3,9 @@ extends SceneTree
 
 # A rack of wares stands at the run-up to the Dam's gates and one at the bend. While the Warden there fights they are down in
 # the ground: nothing of them is seen, named, for sale or in the way, and a buy cannot happen by rolling through their place.
-# What is kept of the run knows them at their place all the same. After the win they come up where they stood, once the wreck
-# is gone. They come up at once for a ball that has left the fight, without a flicker at the border, and the next life finds
+# What is kept of the run knows them at their place all the same. After the win they come up where they stood, once a prize is
+# taken, the ball is far from the prizes or their time is over, and never before the wreck is gone. No rack begins to move
+# through a ball beside it; one that wants to go down is closed until the ball is off. They come up at once for a ball that has left the fight, without a flicker at the border, and the next life finds
 # them up. The park's row says how far from the Warden this reaches, and without a word it takes in both.
 # Plants, each must turn this red: --plant-stays-up, --plant-stays-down, --plant-sinks-in-save.
 const Game := preload("res://src/game.gd")
@@ -40,6 +41,8 @@ func _run() -> void:
 		await _leaves("%d Hz, leaving" % hz)
 		if game.run.start_pick_pending():
 			game.run.start_pick["taken"] = "cogs"
+	await _prizes_first()
+	await _near()
 	await _dies()
 	await _row_says()
 	game.free()
@@ -139,9 +142,79 @@ func _leaves(when: String) -> void:
 	await _wait(1.0, _off(160.0))
 	var far := _off(160.0)
 	game.flow.unseal()
+	game.ctx.events.reward_chosen.emit("")
 	rise = await _rise(bend, 5.0, far)
 	t.eq(when + ": a win from far off is a win", rise.reasons, [racks.WIN])
 	t.check(when + ": and waits for the wreck like any other", absf(rise.starts - racks.WRECK_S) < 0.06, str(rise))
+
+
+# A place at least so far from every prize, on the side away from the rack.
+func _from_prizes(metres: float) -> Vector3:
+	var offers: Array = game.build.gates.offers
+	var middle := Vector3.ZERO
+	for offer: Dictionary in offers:
+		middle += offer["at"] / offers.size()
+	var seat: Vector3 = _rack().seat
+	var way := Vector3(middle.x - seat.x, 0.0, middle.z - seat.z)
+	way = way.normalized() if way.length() > 1.0 else Vector3.FORWARD
+	for step in 200:
+		var at: Vector3 = game.ctx.terrain.drop_point(middle.x + way.x * step, middle.z + way.z * step, 1.05)
+		if offers.all(func(offer: Dictionary) -> bool: return at.distance_to(offer["at"]) > metres):
+			return at
+	return Vector3.INF
+
+
+func _prizes_first() -> void:
+	for how: String in ["time", "taken", "far"]:
+		await _begin()
+		await _fight()
+		game.flow.unseal()
+		# Until the wreck is gone and the prizes stand.
+		await _wait(5.0, _off(100.0) if game.flow.warden != null else game.ctx.terrain.drop_point(0.0, 490.0, 1.05))
+		var gates = game.build.gates
+		t.check("prizes, %s: they stand" % how, gates.visible and gates.is_open())
+		if not gates.is_open():
+			continue
+		var rack = _rack()
+		var by := _from_prizes(20.0)
+		var rise := await _rise(rack, 6.0, by)
+		t.check("prizes, %s: while the ball is by them no shop comes" % how, rise.starts == INF and rack.off(by) > racks.BALL_M, str(rise))
+		match how:
+			"taken":
+				game.ctx.events.reward_chosen.emit("")
+				rise = await _rise(rack, 1.5, by)
+				t.check("one is taken: it comes", rise.starts < 0.06 and rise.reasons == [racks.WIN], str(rise))
+			"far":
+				rise = await _rise(rack, 1.5, _from_prizes(racks.PRIZE_M + 2.0))
+				t.check("the ball is far from all of them: it comes", rise.starts < 0.06 and rise.reasons == [racks.WIN], str(rise))
+			"time":
+				rise = await _rise(rack, 11.0, by)
+				t.check("nobody takes one: it comes 20 s after the win", absf(rise.starts + 11.0 - racks.PRIZE_S) < 0.1, str(rise))
+
+
+# The ball stands under the beam, or before a post, as the fight begins and as the rack wants to come back.
+func _near() -> void:
+	for aside: float in [0.0, 8.0]:
+		var what := "the ball %d m aside" % aside
+		await _begin()
+		var rack = _rack()
+		var under: Vector3 = rack.seat + rack.global_basis.x * aside
+		under = game.ctx.terrain.drop_point(under.x, under.z, 1.05)
+		var off: Vector3 = rack.seat - rack.global_basis.z * (racks.BALL_M + 1.0)
+		off = game.ctx.terrain.drop_point(off.x, off.z, 1.05)
+		await _wait(0.5, under)
+		game.ctx.spawner.strike(game.flow.warden, "bolt", 1.0)
+		await _wait(1.5, under)
+		t.check(what + ": the fight begins, nothing comes down through it", game.flow.big_fight_on() and rack.down == 0.0, "%.2f" % rack.down)
+		t.check(what + ": but the rack is closed, dark and nameless", _open_hooks(rack) == 0 and racks.ahead().is_empty() and rack.hooks.all(func(hook) -> bool: return hook.lit <= 0))
+		await _wait(racks.SINK_S + 0.1, off)
+		t.eq(what + ": it goes down once the ball is off", rack.down, 1.0)
+		game.flow.unseal()
+		game.ctx.events.reward_chosen.emit("")
+		var rise := await _rise(rack, racks.WRECK_S + 2.0, under)
+		t.check(what + ": after the win nothing comes up through it", rise.starts == INF, str(rise))
+		rise = await _rise(rack, 1.5, off)
+		t.check(what + ": it comes up once the ball is off", rise.starts < 0.06 and rise.stands < 1.0 and rise.reasons == [racks.WIN], str(rise))
 
 
 func _dies() -> void:
@@ -205,8 +278,9 @@ func _one_fight(when: String) -> void:
 	var now := [Vector3.ZERO] if T.plant_active("--plant-sinks-in-save") else _kept_at()
 	t.eq(when + ": the run keeps it at its place", now, kept)
 	game.flow.unseal()
+	game.ctx.events.reward_chosen.emit("")
 	var rise := await _rise(rack, 5.0, before)
-	t.check(when + ": it waits until the wreck is gone, then takes its time", absf(rise.starts - racks.WRECK_S) < 0.06 and absf(rise.stands - racks.WRECK_S - racks.SINK_S) < 0.06, str(rise))
+	t.check(when + ": with a prize taken at once it waits until the wreck is gone, then takes its time", absf(rise.starts - racks.WRECK_S) < 0.06 and absf(rise.stands - racks.WRECK_S - racks.SINK_S) < 0.06, str(rise))
 	t.eq(when + ": it comes up for the win", rise.reasons, [racks.WIN])
 	rack = _rack()
 	var back: float = -1.0 if T.plant_active("--plant-stays-down") else _stands(rack)
