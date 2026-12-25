@@ -21,6 +21,8 @@ const T := preload("res://tests/support/t.gd")
 
 const SILENT := 0.0001
 const STALL_USEC := 300000
+# Frames of music left to the bar line when the frame stalls: at least one tick at 60 Hz.
+const STALL_LEAD := 1000
 const MAX_SEEK_OFF_MS := 50.0
 
 var t := T.new("music_native_handover_test")
@@ -125,6 +127,14 @@ func _stall_as_the_band_comes_back(hz: int) -> void:
 	Flight.take_off(game)
 	_pump(audio, tick, 2.0)
 	Flight.recall(game)
+	# The band comes back on a bar line, up to 1.4 s on. The frame that stalls is the one just before it.
+	var due: int = audio.ace.sound_from()
+	for i in hz * 2:
+		if due - engine.clock <= STALL_LEAD:
+			break
+		audio.advance_device(tick)
+	t.check("%s: no voice sounds before the stall" % label, due > engine.clock and audio.ace.voices.is_empty(),
+		"due at %d, music at %d, %d voices" % [due, engine.clock, audio.ace.voices.size()])
 	audio.advance_device(STALL_USEC, false)
 	audio.begin_render_draw_window()
 	audio.end_render_draw_window()
