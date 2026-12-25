@@ -14,6 +14,7 @@ extends SceneTree
 # PLANT --plant-amber -> [his crown lamps are a warm white, not the goal's amber and not the orange that says hit]
 # PLANT --plant-round -> [the side he lies on is flat]
 # PLANT --plant-casts -> [and so does the one he throws in the sun]
+# PLANT --plant-gold -> [the last of his light is cream and does not turn to amber]
 # PLANT --plant-shade -> [his shadow goes where he himself is clear for the lens]
 # PLANT --plant-no-marks -> [a scar, dust and a shadow lie on the floor under him]
 # PLANT --plant-wreck-solid -> [nothing of his wreck is solid]
@@ -295,6 +296,8 @@ func _check_crushed(rec: Dictionary) -> void:
 	if T.plant_active("--plant-casts"):
 		casts[1] = casts[0]
 	checks.check("and so does the one he throws in the sun", casts[0] > 0 and casts[1] == 0, "%s" % [casts])
+	var cools: Color = rec.materials.ancient_enamel.emission if not T.plant_active("--plant-gold") else Color("ffe5b0")
+	checks.check("the last of his light is cream and does not turn to amber", cools.s < 0.2 and cools.r > cools.b, "%s" % cools)
 	if T.plant_active("--plant-wreck-solid"):
 		rec.body.add_child(StaticBody3D.new())
 	checks.check("nothing of his wreck is solid", rec.body.find_children("*", "CollisionObject3D", true, false).is_empty())

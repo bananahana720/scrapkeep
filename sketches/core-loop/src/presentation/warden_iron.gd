@@ -39,6 +39,7 @@ const EDGE_REACH_M := 14.0
 const EDGE_OFF_M := Vector2(6.5, 3.5)
 # Over his plates once he is beaten: sooted, and still pale enough to lie there as a wreck and not as a hole.
 const ZINC_BURNT := Color("ccd8e2")
+const ZINC_COOLS := Color("fff0d2")
 # The lights in his cells: cold and pale while he is shut. They turn cream while a blow opens him up.
 const ZINC_LAMP := Color("b4c6d2")
 const ZINC_STRUCK := Color(2.0, 1.85, 1.6)

@@ -14,7 +14,7 @@ const MASK_GLOW := 5.4
 const ZINC_REST := Color("9fbfd8")
 const ZINC_REST_SHARE := 0.35
 # On cold zinc the cream of a page comes out grey. This is as warm as it can be and still far from the goal's amber.
-const ZINC_CREAM := Color("ffe5b0")
+const ZINC_CREAM := Color("ffebc6")
 # Bundles, curl, vertical spread. The vents, hive, lens and stamp draw different paths.
 const STREAMS := {
 	Roster.REACTOR: Vector3(6.0, 0.20, 1.0),
@@ -104,7 +104,8 @@ func step(delta: float, charge: float, exposed: bool, left := -1.0) -> void:
 	var color := open_color if beat == Beat.OPEN else (Palette.SODIUM if beat == Beat.BREAK else Palette.HAZARD)
 	if _armour != null:
 		var heat := (1.0 if left < 0.0 else left) if beat == Beat.OPEN else (progress if beat == Beat.WIND else 1.0 - progress)
-		_fill(color, heat)
+		# On zinc the light of a break would be the goal's amber, all over him.
+		_fill(open_color if beat == Beat.BREAK and mask_rest > 0.0 else color, heat)
 	_mat.set_shader_parameter("beat", beat)
 	_mat.set_shader_parameter("progress", progress)
 	_mat.set_shader_parameter("light_color", color)

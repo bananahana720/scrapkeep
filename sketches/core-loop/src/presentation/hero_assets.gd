@@ -4688,6 +4688,9 @@ func _tip_hive(rec: Dictionary) -> void:
 	# His clip has stopped by the time the last ones go out, so nothing else would do it.
 	_seams_out(rec)
 	rec.materials.ancient_enamel.emission_energy_multiplier = FlashGuard.emit(rec.heat * (1.0 - out))
+	if rec.has("wreck"):
+		# As his light goes down a warm one turns to the goal's amber. This one stays cream to the end.
+		rec.materials.ancient_enamel.emission = WardenIron.ZINC_COOLS
 	for i in rec.pods.size():
 		if out * rec.pods.size() >= i + 1 and is_instance_valid(rec.pods[i]) and rec.pods[i].material_override.emission_enabled:
 			var dark := rec.pods[i].material_override.duplicate() as StandardMaterial3D
