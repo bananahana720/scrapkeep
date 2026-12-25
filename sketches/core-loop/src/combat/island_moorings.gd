@@ -6,6 +6,7 @@ const Rope := preload("res://src/combat/island_rope.gd")
 const Lash := preload("res://src/combat/island_lash.gd")
 const Ballast := preload("res://src/combat/island_ballast.gd")
 const Winch := preload("res://src/combat/island_winch.gd")
+const PalmLight := preload("res://src/combat/palm_light.gd")
 const HempHoop := preload("res://src/combat/hemp_hoop.gd")
 const Braid := preload("res://assets/shaders/island_braid.gdshader")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -65,6 +66,7 @@ var _wheels: Array[Dictionary] = []
 var _shed: Array[CPUParticles3D] = []
 var _started := false
 var _shed_on := -1
+var _palm := PalmLight.new()
 var _debris := {}
 # Particles that stand where they are needed and are thrown in so many ticks.
 var _placed := {}
@@ -135,6 +137,7 @@ func build(terrain, feet: Array, tops: Array, holds: Array = []) -> void:
 	for lash in _lashes:
 		add_child(lash)
 	add_child(_ballast)
+	add_child(_palm)
 	for kind: String in DEBRIS.keys().filter(func(k: String) -> bool: return k != "shed"):
 		_debris[kind] = [_puffs(DEBRIS[kind])]
 		if DEBRIS[kind].bits > 0:
@@ -172,8 +175,17 @@ func pose(point: Vector3, ball: Vector3, gone: Array[bool], hits: int, opened: b
 	_tell_signs(ball)
 	for i in _ropes.size():
 		_rims[i].visible = i >= hits
-		var light := (1.9 if opened else 0.45) if i == hits else 0.0
+		# While he can be rammed the light on his palm is the only one.
+		var light := 0.45 if i == hits and not opened else 0.0
 		_rims[i].material_override.set_shader_parameter("inner_light", light)
+
+
+func light_palm(place: Transform3D, on: bool, delta: float) -> void:
+	_palm.shine(place, on, delta)
+
+
+func palm_lit() -> bool:
+	return _palm.lit()
 
 
 # Each drawn frame, after the mountain has moved.

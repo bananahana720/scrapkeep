@@ -40,6 +40,10 @@ const MEET_WITHIN := 172.0
 const PALM_HEIGHT := 2.9
 # The ring hangs higher than the hand, or it would stand in the ground.
 const RING_RISE := 6.1
+# The gap that is lit while he can be rammed: from the palm's bone, whose y is the way to the fingers and whose z is the
+# way to the back of the hand.
+const PALM := "Palm"
+const GAP := Vector3(0.0, -1.7, -0.3)
 # He keeps before a ball that comes at him and would pass his middle by less than this, and lets every other one go.
 const KEEPS_M := 5.0
 const KEEPS_MPS := 8.0
@@ -216,6 +220,23 @@ func meets() -> Dictionary:
 	return {"at": _meet, "way": _meet_way}
 
 
+# "Hit this now" is said as long as a ram counts: from the cut until the blow, also while he swings round for another try.
+func shows_open() -> bool:
+	return draws_hook()
+
+
+# Low in the middle of his palm, where a ball that rolls straight at him meets it. INF while he cannot be rammed.
+func open_point(w) -> Vector3:
+	return _gap(w).origin if shows_open() else Vector3.INF
+
+
+# x across the palm, y toward the fingers, z out of it.
+func _gap(w) -> Transform3D:
+	var palm: Transform3D = w.bone_place(PALM)
+	var on := palm.basis.orthonormalized()
+	return Transform3D(Basis(-on.x, on.y, -on.z), palm.origin + on * GAP)
+
+
 # The hook's cross says GUARDED on a Warden nobody can hurt. Not while it hangs low, and not over the blow itself.
 func laid_open() -> bool:
 	return open() or _flung >= 0.0 or _fall > 0.0
@@ -289,6 +310,7 @@ func step(w, delta: float) -> void:
 	_view.call_rope(rope_to_cut())
 	_view.advance(delta)
 	_view.pose(w.global_position + Vector3.UP * RING_RISE * _held, at, gone, hits, open(), _rig)
+	_view.light_palm(_gap(w), shows_open(), delta)
 	if open() and _flung < 0.0 and rams(w, at, v):
 		_strike(w, v)
 		return
@@ -556,6 +578,7 @@ func _signal_hit(w, speed: float) -> void:
 func _strike(w, v: Vector3) -> void:
 	_signal_hit(w, v.length())
 	_sound(w, "smash_crack", w.global_position, 0.85)
+	_view.light_palm(_gap(w), false, 0.0)
 	hits += 1
 	_idle = 0.0
 	var heading := v.slide(Vector3.UP).normalized()
@@ -708,7 +731,7 @@ func plate_targets(w) -> Array[Dictionary]:
 	if not _near or _fall > 0.0:
 		return out
 	if open() and _flung < 0.0:
-		out.append({"at": w.global_position, "what": "ram"})
+		out.append({"at": open_point(w), "what": "ram"})
 	elif _aloft or _wheel < 0:
 		var at: Vector3 = w.target.shown_position()
 		out.append({"at": rope_middle(_rope, at.y), "what": "rope"})

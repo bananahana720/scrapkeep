@@ -274,6 +274,10 @@ func family_point() -> String:
 
 
 func family_point_at() -> Vector3:
+	if mount_driver != null and mount_driver.has_method("open_point"):
+		var held_out: Vector3 = mount_driver.open_point(self)
+		if held_out.is_finite():
+			return held_out
 	if mount_driver != null and mount_driver.has_method("core_point"):
 		return mount_driver.core_point()
 	var at: Vector3 = global_position + (_kit.point_offset() if _kit != null else Vector3.UP * 4.0)
@@ -409,7 +413,9 @@ func _step_encounter(delta: float) -> void:
 	_step_shrug(delta)
 	_step_slag(delta)
 	_step_choir(delta)
-	_discharge.step(delta, charge_fraction(), staggered(), open_share())
+	# A fight with a light of its own for the place to hit wants no second one.
+	var own_light: bool = mount_driver != null and mount_driver.has_method("open_point")
+	_discharge.step(delta, charge_fraction(), staggered() and not own_light, open_share())
 	if _discharge.visible:
 		_discharge.global_position = family_point_at()
 
@@ -1059,6 +1065,11 @@ func nearest_point(point: Vector3) -> Vector3:
 	return global_transform * Vector3(flat.x, clampf(local.y, -HALF_HEIGHT, HALF_HEIGHT), flat.y)
 
 
+# Where this bone of his picture is, or he himself when he wears none.
+func bone_place(bone: String) -> Transform3D:
+	return _solid.place_of(bone) if _solid != null else global_transform
+
+
 # Where a blow on his picture lights up, or INF when the plain drum says it.
 func struck_point(from: Vector3) -> Vector3:
 	return _solid.nearest(from) if _solid != null else Vector3.INF
@@ -1250,6 +1261,11 @@ func _is_open() -> bool:
 
 func staggered() -> bool:
 	return _posture.staggered
+
+
+# Whether "hit this now" stands on him. A fight that knows when a blow counts says so itself.
+func shows_open() -> bool:
+	return mount_driver.shows_open() if mount_driver != null and mount_driver.has_method("shows_open") else staggered()
 
 
 func laid_open() -> bool:
