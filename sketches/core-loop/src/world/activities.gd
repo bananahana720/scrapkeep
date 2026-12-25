@@ -117,6 +117,7 @@ const RULES := {
 	"enemy_camp": {
 		"starts": "ring", "ring": 8.0, "pack": ["chaser", "chaser", "chaser"], "finishes": "pack_dead",
 		"pay": {"scrap": PAY_SCRAP, "rarities": ["common"], "cogs": 240, "reward_kind": "starter",
+			"held_by": "Enemy outpost", "held_do": "Smash it for a part",
 			"fallback_rarities": ["common"], "source": "activity_camp", "where": "camp"},
 	},
 	"ambush_altar": {
@@ -339,6 +340,7 @@ class Site extends Node3D:
 	var target_views: Array = []
 	var taken := {}
 	var marks_taken := 0
+	var crew_left := false
 	var next_target := 0
 	var ticks := 0
 	var failed := false
@@ -2632,6 +2634,10 @@ func _watch_ambush(s: Site, ball: Vector3, delta: float) -> void:
 	if s.id == "enemy_camp" and machine_dead:
 		if _alive(s.pack) == 0:
 			_finish(s, s.global_position)
+		elif s.stakes != null and not s.crew_left:
+			# The post is down and its crew still holds it.
+			s.crew_left = true
+			s.stakes.set_stakes(s.rule.pay.merged({"held_do": "Smash its crew for a part"}, true))
 		return
 	if not s.started:
 		if ctx.calm or not ctx.can_spawn() or _warden_first():
