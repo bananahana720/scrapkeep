@@ -15,12 +15,12 @@ const T := preload("res://tests/support/t.gd")
 # that the lamp is in sight from the start.
 #
 # Then a ball rolls down each park's own road to the Warden and touches nothing. Wherever the lamp moves to while it shows
-# the park, the new place is near, on the way to the Warden, before the ball and not behind rock. What the ball has passed
-# is let go of soon. `--seed=N` rides another draw.
+# the park, the new place is near, on the way to the Warden, before the ball and no long way round. No rock stands before
+# the first one. What the ball has passed is let go of soon. `--seed=N` rides another draw.
 #
 # PLANT --plant-no-first-stop -> [park_sinkhole: nothing stands between the start and the first lamp]
 # PLANT --plant-no-road-stop -> [park_pit 11: every place the lamp shows is near]
-# PLANT --plant-no-road-stop -> [park_pit 11: no rock stands before a place the lamp shows]
+# PLANT --plant-no-road-stop -> [park_pit 11: no rock stands before the first place the lamp shows]
 # PLANT --plant-looks-back -> [park_crown 11: every place the lamp shows lies before the ball]
 # PLANT --plant-holds-on -> [park_dam 11: what the ball has passed is let go of]
 
@@ -39,6 +39,11 @@ const RIDE_MPS := 28.0
 const LOOK_M := 15.0
 # A pass takes 40 m of road and half a second. On a bend a place ahead can lie aside for a moment as well.
 const BEHIND_S := 3.5
+# How much longer than the straight line the road to a place may be.
+const ROUND_SHARE := 1.6
+const ROUND_M := 20.0
+# The lamp follows a guard on its feet. Only a farther jump is a new place.
+const JUMP_M := 10.0
 
 var _t := T.new("goal_line_test")
 var _game
@@ -124,7 +129,8 @@ func _ride(stage: int, id: String, run_seed: int) -> void:
 	var road := _road(graph)
 	var at := start
 	var heading := (road.sample_baked(LOOK_M) - start).slide(Vector3.UP).normalized()
-	var faults := {"far": [], "back": [], "behind": [], "rock": []}
+	var faults := {"far": [], "back": [], "behind": [], "round": []}
+	var rock := -1
 	var shown := []
 	var lamp := Vector3.INF
 	var behind_s := 0.0
@@ -134,8 +140,11 @@ func _ride(stage: int, id: String, run_seed: int) -> void:
 		var here: Vector3 = _game.flow.goal_stop() if not lead.leading().is_empty() else Vector3.INF
 		if here.is_finite():
 			var way := (here - at).slide(Vector3.UP)
-			if not here.is_equal_approx(lamp):
-				var text := "%s at %s from %s, %.0f m" % [lead.leading().kind, here.round(), at.round(), way.length()]
+			if here.distance_to(lamp) > JUMP_M:
+				var road_m: float = graph.path_m(_flat(at), _flat(here))
+				var text := "%s at %s from %s, %.0f m, by road %.0f m" % [lead.leading().kind, here.round(), at.round(), way.length(), road_m]
+				if shown.is_empty():
+					rock = _wall(_heights(id, _flat(at), _flat(here)))
 				shown.append(text)
 				if way.length() > near:
 					faults.far.append(text)
@@ -143,8 +152,9 @@ func _ride(stage: int, id: String, run_seed: int) -> void:
 					faults.back.append(text)
 				if way.dot(heading) < 0.0:
 					faults.behind.append(text)
-				if _wall(_heights(id, _flat(at), _flat(here))) >= 0:
-					faults.rock.append(text)
+				# A guard may stand on a ledge no road leads to: it comes down to the ball.
+				if lead.leading().kind != "guard" and road_m > way.length() * ROUND_SHARE + ROUND_M:
+					faults.round.append(text)
 			behind_s = behind_s + 1.0 / Engine.physics_ticks_per_second if way.dot(heading) < 0.0 else 0.0
 			worst_s = maxf(worst_s, behind_s)
 		elif not shown.is_empty():
@@ -161,7 +171,8 @@ func _ride(stage: int, id: String, run_seed: int) -> void:
 	_t.eq(tag + "every place the lamp shows is near", faults.far, [])
 	_t.eq(tag + "every place the lamp shows is on the way to the Warden", faults.back, [])
 	_t.eq(tag + "every place the lamp shows lies before the ball", faults.behind, [])
-	_t.eq(tag + "no rock stands before a place the lamp shows", faults.rock, [])
+	_t.eq(tag + "no place the lamp shows is a long way round", faults.round, [])
+	_t.check(tag + "no rock stands before the first place the lamp shows", rock < 0, "rock after %d m" % rock)
 	_t.check(tag + "what the ball has passed is let go of", worst_s <= BEHIND_S, "%.1f s behind the ball" % worst_s)
 
 
