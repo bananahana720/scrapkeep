@@ -12,6 +12,7 @@ extends SceneTree
 #   - while a run waits behind Continue every way out leads back into it, and the prompt says so;
 #   - on every other side the ground climbs until the ball rolls back, at full boost and with jumps, and nobody is
 #     put back at the start;
+#   - whoever gets over the rim there all the same lies on the rock they see, and can roll home over it;
 #   - a ball that does fall out of the world comes back behind a short dark, with the sound of a fall.
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
@@ -24,11 +25,17 @@ const RATES := [60, 90, 120]
 const SAVED := "user://camp_way_out_test/run.json"
 
 const DRIVE_S := 9.0
+# How often the drive at the rock presses boost, every second time with a jump, and how long that jump is held.
+const BOOST_EVERY_S := 1.0 / 3.0
+const JUMP_HELD_S := 1.0 / 9.0
 # Where the ball is driven at the rock from, and which way: the south, its corners, both sides.
 const AT_THE_ROCK := [[Vector2(-4.0, 95.0), 180.0], [Vector2(10.0, 95.0), 172.0], [Vector2(-25.0, 90.0), 200.0],
 	[Vector2(35.0, 80.0), 150.0], [Vector2(60.0, 30.0), 90.0], [Vector2(-60.0, 30.0), 270.0]]
 # Beyond the line, where the rock under the ball turns a push straight at it to the north.
 const ON_THE_ROCK := [Vector2(-49.0, -119.0), Vector2(135.0, -124.0)]
+# Just beyond the rim: the south, the east, the west.
+const OVER_THE_RIM := [Vector2(-24.0, 200.0), Vector2(200.0, 52.0), Vector2(-200.0, 20.0)]
+const HOME_S := 20.0
 # A round through Camp, past everything and behind the gate.
 const ROUND_MPS := 9.0
 const ROUND := [Vector2(-14.0, -45.0), Vector2(-28.0, -84.0), Vector2(0.0, -92.0), Vector2(26.0, -84.0), Vector2(52.0, -62.0)]
@@ -69,6 +76,7 @@ func _run() -> void:
 	for rate: int in RATES:
 		Engine.physics_ticks_per_second = rate
 		await _on_the_rock(rate)
+		await _over_the_rim(rate)
 		await _way_out("beside the gate at %d Hz" % rate, Vector2(15.0, Gate.GONE_Z + 8.0), Vector3(3.0, 0.0, -19.0), false)
 		await _way_out("far beside the gate, slowly, at %d Hz" % rate, Vector2(48.0, Gate.GONE_Z + 2.0), Vector3(1.0, 0.0, -4.0), false)
 		await _way_out("in the gate, slowly, at %d Hz" % rate, Vector2(0.0, -70.0), Vector3(0.0, 0.0, -2.5), true)
@@ -115,8 +123,7 @@ func _rock() -> void:
 		var last := _here()
 		for i in int(DRIVE_S * Engine.physics_ticks_per_second):
 			_game.camera.snap(way)
-			_source.hold = {"move": Vector2(0.0, 1.0), "shift_held": true, "jump_held": i % 60 < 10}
-			_source.press = {"shift_pressed": true, "jump_pressed": i % 60 == 0} if i % 30 == 0 else {}
+			_press_on(i)
 			await physics_frame
 			if _here().distance_to(last) > 8.0:
 				thrown_back.append([row, last.round()])
@@ -152,6 +159,49 @@ func _on_the_rock(rate: int) -> void:
 		var label := "pushed at the rock at %s at %d Hz" % [at, rate]
 		_t.check("%s no run starts" % label, not _game.launch_take.busy() and _game.flow.state_name() == "title", str(_here().round()))
 		_t.check("%s the slope did turn that push north" % label, turned and beyond, "turned %s, beyond the line %s" % [turned, beyond])
+
+
+# Rolls on outwards from the rim, then steers home.
+func _over_the_rim(rate: int) -> void:
+	for at: Vector2 in OVER_THE_RIM:
+		await _walk_in()
+		var out := Vector3(at.x, 0.0, at.y).normalized()
+		_set_down(at, out * 20.0)
+		var deepest := 0.0
+		var farthest := 0.0
+		var fell := false
+		var home := false
+		for i in int(HOME_S * rate):
+			var back := (Vector3(0.0, 0.0, 20.0) - _here()) * Vector3(1.0, 0.0, 1.0)
+			_game.camera.snap(back.normalized() if i > rate else out)
+			_source.hold = {"move": Vector2(0.0, 1.0), "shift_held": true}
+			_source.press = {"shift_pressed": true} if i > rate and i % roundi(BOOST_EVERY_S * rate) == 0 else {}
+			await physics_frame
+			var here := _here()
+			fell = fell or _hub.has_node("CampRescue")
+			deepest = maxf(deepest, _hub.land.height(here.x, here.z) - here.y)
+			farthest = maxf(farthest, maxf(absf(here.x), absf(here.z)))
+			home = maxf(absf(here.x), absf(here.z)) < _hub.land.SOLID_M - 30.0
+			if fell or home or _game.flow.state_name() != "title":
+				break
+		_source.hold = {}
+		_source.press = {}
+		var label := "over the rim at %s at %d Hz" % [at, rate]
+		_t.check("%s the ball lies on the rock" % label, not fell and deepest < 1.0 and farthest > absf(at[at.abs().max_axis_index()]) + 5.0,
+			"%.1f m under it, as far as %.0f, dark %s" % [deepest, farthest, fell])
+		_t.check("%s it can roll home" % label, home and _game.flow.state_name() == "title", "%s, %s" % [_here().round(), _game.flow.state_name()])
+		if _game.flow.state_name() != "title":
+			_game.flow.show_title()
+			for i in 3:
+				await process_frame
+
+
+# The keys of the drive in its step `i`: the same rhythm in seconds at every rate.
+func _press_on(i: int) -> void:
+	var rate := Engine.physics_ticks_per_second
+	var boost := roundi(BOOST_EVERY_S * rate)
+	_source.hold = {"move": Vector2(0.0, 1.0), "shift_held": true, "jump_held": i % (2 * boost) < roundi(JUMP_HELD_S * rate)}
+	_source.press = {"shift_pressed": true, "jump_pressed": i % (2 * boost) == 0} if i % boost == 0 else {}
 
 
 func _round() -> void:
