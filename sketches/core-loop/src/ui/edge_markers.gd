@@ -77,11 +77,14 @@ const LAMP_FADE := 18.0
 const LAMP_POINT := 46.0
 # The picture of the goal line's arch, dark on the lamp's glass while the lamp is a gate's.
 const GLYPH_PX := 20.0
-# Clear of the arch and what stands on top of it.
+# Clear of the arch and what stands on top of it, and the middle of its opening.
 const ARCH_TOP_M := 9.0
+const ARCH_MIDDLE_M := 3.5
 # The air between a gate's lamp and the names on the arches, and how fast it makes way for them.
 const NAME_AIR := 8.0
 const ASIDE_PX_S := 900.0
+# A ball this near a gate in the picture has its gate: no arrow calls it to the one beside it.
+const AT_GATE_M := Vector2(30.0, 36.0)
 # Between the gauge or the tools and the point of a mark that goes round them. More than half a lamp,
 # which hangs lower than its point when the way is nearly level.
 const CORNER_AIR := 46.0
@@ -180,6 +183,7 @@ var _gate_at := Vector3.INF
 # How far its lamp hangs aside of its place over the arch now, INF while there is none, and on which side it last made way.
 var _aside := Vector2.INF
 var _aside_way := 1.0
+var _at_gate := false
 var _foe_away := false
 var _blow_away := false
 var _water_runs := false
@@ -827,6 +831,9 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		away.clear()
 	elif not away.is_empty():
 		away = [_one_lead(away, ball_at)]
+		_at_gate = away[0].has("over") and _gate_ahead(cam, screen, ball_at)
+		if _at_gate:
+			away.clear()
 	if not fighting():
 		# A machine met on the way has its head at the edge too, and the goal keeps its lamp.
 		var met := _foe_mark(cam, screen, inner_screen)
@@ -862,6 +869,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			"color": marker_color(target), "icon": target["icon"], "scale": lamp_scale(ball.distance_to(at))})
 		if target.has("over"):
 			out.back()["glyph"] = target.icon
+			out.back()["of"] = [at]
 		if target.has("job_step"):
 			out.back()["job_step"] = target.job_step
 		if target.has("head"):
@@ -1029,6 +1037,16 @@ func in_picture(body: Node3D, size: Vector2, behind_rock: bool) -> bool:
 	var at := _face_of(body)
 	return at.is_finite() and not cam.is_position_behind(at) and Rect2(Vector2.ZERO, size).has_point(cam.unproject_position(at)) \
 		and (not behind_rock or in_sight(cam, at))
+
+
+# Is the ball about to go through one of the gates, whichever it is?
+func _gate_ahead(cam: Camera3D, screen: Rect2, ball: Vector3) -> bool:
+	var reach := AT_GATE_M.y if _at_gate else AT_GATE_M.x
+	for at in gate_points:
+		var arch := at + Vector3.UP * ARCH_MIDDLE_M
+		if at.distance_to(ball) <= reach and not cam.is_position_behind(arch) and screen.has_point(cam.unproject_position(arch)):
+			return true
+	return false
 
 
 # Where a gate's lamp hangs so that it covers no name on an arch: over the name, else beside it.

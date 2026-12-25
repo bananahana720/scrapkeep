@@ -1,4 +1,4 @@
-# smoke: fixed-fps=90 timeout=600s (six parks, one won fight each, the first at three clocks)
+# smoke: fixed-fps=90 timeout=900s (six parks, one won fight each at three clocks)
 extends SceneTree
 
 # After a won fight the goal line asks for a gate, and the amber goal lamp has to say where one is. In every park,
@@ -8,13 +8,16 @@ extends SceneTree
 # onto the arch, above every rolling ball. On the way in one amber mark stays up, and its lamp covers no name.
 # PLANT --plant-top    -> [the lamp hangs over the arch]
 # PLANT --plant-dark   -> [on the way in one amber mark is always up]
+# PLANT --plant-turn   -> [its arrow carries the arch]
+# PLANT --plant-call   -> [no arrow calls the ball away]
 # PLANT --plant-low    -> [the mast stands on the arch, above every rolling ball]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 
-const RATES := {1: [60, 90, 120], 2: [90], 3: [90], 4: [90], 5: [90], 6: [90]}
+const RATES := [60, 90, 120]
+const PARKS := [1, 2, 3, 4, 5, 6]
 # Seconds the line may ask before the lamp is there.
 const LATE_S := 0.3
 const RINGS := [15.0, 40.0]
@@ -27,7 +30,12 @@ const BY_NAME_PX := 14.0
 const NEAR_M := [40.0, 32.0, 26.0, 20.0, 15.0, 11.0, 8.0]
 const HIGH_M := [1.05, 12.0, 30.0]
 const NEAR_S := 0.4
-const SETTLE_S := 0.5
+const TURN_DEG := 25.0
+# How far before the arch a ride to another gate begins, and its speed.
+const RIDE_M := 24.0
+const RIDE_MPS := 22.0
+# Long enough for the lamp to slide from one side of the picture to where it belongs after the ball was moved.
+const SETTLE_S := 1.0
 const HALF_ARCH := 4.0
 # Higher than a rolling ball reaches, with air.
 const CLEAR_M := 6.0
@@ -56,8 +64,8 @@ func _run() -> void:
 	_game.flow.choose_class(0)
 	_game.flow.force_warden = true
 	await _ticks(3)
-	for stage: int in RATES:
-		for hz: int in RATES[stage]:
+	for stage: int in PARKS:
+		for hz: int in RATES:
 			Engine.physics_ticks_per_second = hz
 			await _park(stage, hz)
 	Engine.physics_ticks_per_second = 60
@@ -104,6 +112,7 @@ func _park(stage: int, hz: int) -> void:
 			break
 		await physics_frame
 	if hz != 90:
+		await _past_the_marked(label, _game.build.gates.offers.duplicate(), hz)
 		return
 	var offers: Array = _game.build.gates.offers.duplicate()
 	_foot(label, offers)
@@ -140,6 +149,9 @@ func _park(stage: int, hz: int) -> void:
 	_t.check("%s: the lamp hangs over the arch, or its arrow carries the arch" % label, astray.is_empty(), str(astray))
 	_t.check("%s: the lamp keeps its gate" % label, first.is_finite() and hops.is_empty(), str(hops))
 	print("%s: %s" % [label, seen])
+	# In the Dam the slide has carried the ball out by now: its other two clocks ride there.
+	if _game.flow.state_name() == "gates":
+		await _past_the_marked(label, offers, hz)
 
 
 func _marks():
@@ -205,7 +217,9 @@ func _read(offers: Array) -> Dictionary:
 	var held := _nearest(offers, mast.lamp_at()) if mast.visible else Vector3.INF
 	for mark in _marks().shown():
 		if mark.has("dir") and not mark.has("head"):
-			return {"by": "arrow", "gate": held, "wrong": "" if mark.get("glyph", "") == "obj_gate" else "the arrow's lamp has no arch"}
+			var gate: Vector3 = mark.of[0] if mark.has("of") else held
+			var wrong := "" if mark.get("glyph", "") == "obj_gate" else "the arrow's lamp has no arch"
+			return {"by": "arrow", "gate": gate, "wrong": wrong if wrong != "" else _arrow_fault(cam, gate, held, mark.dir)}
 		if mark.has("lamp") and mark.strength > 0.9:
 			var gate: Vector3 = mark.of[0] if mark.has("of") else held
 			var best := INF
@@ -226,11 +240,57 @@ func _read(offers: Array) -> Dictionary:
 			var box := Rect2(mark.lamp, Vector2.ZERO).grow_individual(28.0 * mark.scale, 32.0 * mark.scale, 28.0 * mark.scale, 32.0 * mark.scale)
 			if best > OVER_PX and not T.plant_active("--plant-top") and _game.build.gates.keep_clear_rects().any(func(sign_rect: Rect2): return sign_rect.grow(BY_NAME_PX).intersects(box)):
 				best = 0.0
-			return {"by": "lamp", "gate": gate, "wrong": "" if best <= OVER_PX else "the lamp hangs %.0f px from the nearest arch" % best}
+			return {"by": "lamp", "gate": gate, "wrong": "" if best <= OVER_PX else "the lamp at %s hangs %.0f px from its arch, names %s" % [mark.lamp, best, _game.build.gates.keep_clear_rects()]}
 	if mast.visible and mast.seen(cam, 1.0):
 		var off := Vector2(mast.lamp_at().x - held.x, mast.lamp_at().z - held.z).length()
 		return {"by": "mast", "gate": held, "wrong": "" if off <= OVER_M else "the mast's lamp hangs %.1f m beside the arch" % off}
 	return {}
+
+
+# An arrow points to where its gate would come into the picture, the shorter way round.
+func _arrow_fault(cam: Camera3D, gate: Vector3, held: Vector3, dir: Vector2) -> String:
+	if T.plant_active("--plant-turn"):
+		dir = -dir
+	if not gate.is_equal_approx(held):
+		return "the arrow leads to %s, the mast stands on %s" % [gate, held]
+	var seen := cam.global_transform.affine_inverse() * gate
+	if cam.is_position_behind(gate):
+		if dir.y < -0.05:
+			return "the gate lies behind and the arrow points up"
+	else:
+		var off := rad_to_deg(absf(dir.angle_to(cam.unproject_position(gate) - root.get_visible_rect().size * 0.5)))
+		if off > TURN_DEG:
+			return "the arrow points %.0f deg past its gate" % off
+	return "the gate lies on the other side" if absf(seen.x) > absf(seen.z) * 0.2 and dir.x * seen.x < 0.0 else ""
+
+
+# A player who takes another gate than the marked one is not called away from it on the last metres.
+func _past_the_marked(label: String, offers: Array, hz: int) -> void:
+	var marked: Vector3 = _nearest(offers, _game.world.goal_mast.lamp_at())
+	var called: Array[String] = []
+	var rides := 0
+	for offer in offers:
+		if (offer.at as Vector3).is_equal_approx(marked) or _game.flow.state_name() != "gates":
+			continue
+		var facing: Vector3 = offer.facing
+		var spot: Vector3 = offer.at - facing * RIDE_M
+		spot.y = maxf(_game.ctx.terrain.height(spot.x, spot.z), offer.at.y) + 1.05
+		for i in roundi(SETTLE_S * hz):
+			_hold(spot, offer.at)
+			await physics_frame
+		_game.player.reset_to(spot, facing * RIDE_MPS)
+		_game.player.body().global_position = spot
+		rides += 1
+		for i in 2 * hz:
+			await physics_frame
+			await process_frame
+			var left: float = (offer.at - _game.player.shown_position()).dot(facing)
+			if left <= 0.0 or _game.flow.state_name() != "gates":
+				break
+			if T.plant_active("--plant-call") or _marks().shown().any(func(mark): return mark.has("dir") and not mark.has("head")):
+				called.append("%.0f m before the gate at %s" % [left, (offer.at as Vector3).round()])
+	_t.check("%s: no arrow calls the ball away from the gate it takes" % label, rides > 0 and called.is_empty(),
+		"%d rides, %d ticks: %s" % [rides, called.size(), called.slice(0, 3)])
 
 
 func _nearest(offers: Array, to: Vector3) -> Vector3:
