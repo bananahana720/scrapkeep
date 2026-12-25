@@ -187,6 +187,7 @@ func setup(tuning_ref, events_ref, spawn: Vector3) -> void:
 	_rigid.kit_fact.connect(_on_kit_fact)
 	tree.events = events
 	tree.picked.connect(_on_tree_picked)
+	tree.chain_grew.connect(func(cap: int): chain.cap = cap)
 	events.enemy_killed.connect(func(_kind: String, _at: Vector3, _scrap: int): kit.rewind_left = 0.0)
 	events.player_died.connect(func(): kit.drop_line("reset"))
 	events.player_died.connect(func(): dunk.clear("reset"))

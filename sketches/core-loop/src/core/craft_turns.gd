@@ -1,6 +1,7 @@
 extends RefCounted
 
-# How far the hook chain counts with no turn taken, with one, and so on.
+# How far the hook chain counts in the first world, in the second, and so on. The last is behind the last door.
+# The same for every pilot, whether or not they have a turn there.
 const CHAIN_CAPS := [6, 9, 12, 16, 24]
 
 # Which tool a press belongs to. The key to open and use things belongs to none.
@@ -123,8 +124,9 @@ static func due(class_id: String, world: int, table: Dictionary = ROWS, at_door 
 		return int(row["after_world"]) < world or (at_door and bool(row.get("at_door", false)) and int(row["after_world"]) == world)).size()
 
 
-static func chain_cap(taken: int) -> int:
-	return CHAIN_CAPS[clampi(taken, 0, CHAIN_CAPS.size() - 1)]
+static func chain_cap(world: int, at_door := false) -> int:
+	var door := at_door and world == CHAIN_CAPS.size() - 1
+	return CHAIN_CAPS[clampi(world if door else world - 1, 0, CHAIN_CAPS.size() - 1 if door else CHAIN_CAPS.size() - 2)]
 
 
 static func pair(class_id: String, number: int, table: Dictionary = ROWS) -> Array:
