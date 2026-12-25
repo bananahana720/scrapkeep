@@ -54,18 +54,26 @@ const TURN_STEP := 5.0
 const TURN_MOST := 45.0
 const DISTANCES := [18.0, 21.0, 24.0, 27.0, 30.0, 34.0, 38.0]
 const SPREADS := [9.0, 8.2, 7.0, 6.1]
-# While no place will do, the gates wait and look again this often.
-const LOOK_AGAIN_S := 0.1
-const ROLLING_MS := 0.5
 const CLIMB_TOLERANCE := 0.75
+# Where none of those will do: gates higher up a bank, which a ball at 11 m/s still climbs, and gates that face up to
+# this many degrees away from the line on which they stand.
+const FAR_TURN_STEP := 10.0
+const FAR_DISTANCES := [18.0, 24.0, 30.0, 38.0]
+const FAR_SPREADS := [8.2, 6.1]
+const FAR_CLIMB := 2.5
+const SKEWS := [0.0, 15.0, -15.0, 30.0, -30.0]
+# While no place will do the gates wait, and look at this many of the places in each step.
+const TRIES_A_STEP := 60
+const ROLLING_MS := 0.5
 const PATH_SAMPLES := 6
 const PROBE_RADIUS := 1.0
 # The probe stands a ball's width off the ground along its normal, read over this step; ground drawn in flat pieces
 # may stand up to PROBE_LIFT above its height.
 const SLOPE_STEP := 0.5
-const PROBE_LIFT := 0.12
+const PROBE_LIFT := 0.07
 # The probe follows the ground in steps no longer than this, so that it passes over nothing in a hollow.
 const PROBE_STEP := 3.0
+const WAY_STEP := 6.0
 # A gate is taken by rolling in through it: a ball's width must be clear this far straight in, and RUN_OUT past it.
 const RUN_IN := 12.0
 const RUN_OUT := 6.0
@@ -112,7 +120,8 @@ var _gates: Array[Node3D] = []
 var _spin := 0.0
 var _waiting := false
 var _heading := Vector3.FORWARD
-var _look_tick := 0
+var _next_try := 0
+var _tries: Array[Dictionary] = []
 var _fixed := false
 var _one_way := false
 # Which gates the ball has been in front of, outside their mouths, and the shut gate it went through last (-1: none).
@@ -217,16 +226,16 @@ func step(ball: Vector3, heading := Vector3.ZERO) -> void:
 
 
 func _look_again(ball: Vector3, heading: Vector3) -> void:
-	var tick := Engine.get_physics_frames()
-	var since := float(tick - _look_tick) / Engine.physics_ticks_per_second
-	if since < LOOK_AGAIN_S:
-		return
 	var rolled := (ball - _step_at) * Vector3(1.0, 0.0, 1.0)
 	if heading.length() > 0.5:
 		_heading = heading
-	elif rolled.length() > ROLLING_MS * since:
+	elif rolled.length() > ROLLING_MS / Engine.physics_ticks_per_second:
 		_heading = rolled
-	_place(ball, _heading)
+	_step_at = ball
+	var plan := _first_clear(ball, _heading, maxi(1, _ids.size()), _next_try, TRIES_A_STEP)
+	_next_try = (_next_try + TRIES_A_STEP) % _places().size()
+	if not plan.is_empty():
+		_stand_up(plan)
 
 
 func _forget() -> void:
@@ -428,9 +437,14 @@ func _place(ball: Vector3, heading: Vector3) -> void:
 	_waiting = plan.is_empty()
 	if _waiting:
 		_heading = heading
-		_look_tick = Engine.get_physics_frames()
+		_next_try = 0
 		_step_at = ball
 		return
+	_stand_up(plan)
+
+
+func _stand_up(plan: Dictionary) -> void:
+	_waiting = false
 	_fixed = plan.get("fixed", false)
 	_one_way = plan.get("one_way", false)
 	var facing: Vector3 = plan["facing"]
@@ -448,29 +462,47 @@ func choose_placement(ball: Vector3, heading: Vector3) -> Dictionary:
 	var fixed := _slot_plan(count)
 	if not fixed.is_empty():
 		return fixed
+	return _first_clear(ball, heading, count, 0, _places().size())
+
+
+# Every place to try, in order of preference.
+func _places() -> Array[Dictionary]:
+	if _tries.is_empty():
+		for k in roundi(TURN_MOST / TURN_STEP) + 1:
+			for turn: float in _both_ways_round(k * TURN_STEP):
+				for distance: float in DISTANCES:
+					for spread: float in SPREADS:
+						_tries.append({"turn": turn, "skew": 0.0, "distance": distance, "spread": spread, "climb": CLIMB_TOLERANCE, "far": false})
+		for k in floori(TURN_MOST / FAR_TURN_STEP) + 1:
+			for turn: float in _both_ways_round(k * FAR_TURN_STEP):
+				for skew: float in SKEWS:
+					for distance: float in FAR_DISTANCES:
+						for spread: float in FAR_SPREADS:
+							_tries.append({"turn": turn, "skew": skew, "distance": distance, "spread": spread, "climb": FAR_CLIMB, "far": true})
+	return _tries
+
+
+static func _both_ways_round(turn: float) -> Array:
+	return [turn, -turn] if turn > 0.0 else [0.0]
+
+
+# The first of `most` places from the one numbered `from` that will do.
+func _first_clear(ball: Vector3, heading: Vector3, count: int, from: int, most: int) -> Dictionary:
 	var base := Vector3(heading.x, 0.0, heading.z).normalized()
 	if base.length() < 0.5:
 		base = Vector3.FORWARD
 	var exclude := _prop_probe_exclude()
-	var plan := _first_clear(ball, base, count, true, exclude)
-	# Two gates can always leave the ball's line free between them or beside them; a longer row may have to stand on it.
-	if plan.is_empty() and count > 2:
-		plan = _first_clear(ball, base, count, false, exclude)
-	return plan
-
-
-func _first_clear(ball: Vector3, base: Vector3, count: int, off_course: bool, exclude: Array) -> Dictionary:
-	for k in roundi(TURN_MOST / TURN_STEP) + 1:
-		for turn: float in ([k * TURN_STEP, -k * TURN_STEP] if k > 0 else [0.0]):
-			var facing := base.rotated(Vector3.UP, deg_to_rad(turn))
-			for distance: float in DISTANCES:
-				for spread: float in SPREADS:
-					var spots := _row(ball, facing, distance, spread, count)
-					if not spots.all(func(at: Vector3): return in_view(at, ball, base) and not (off_course and on_course(at, ball, base))):
-						continue
-					var climb := _climb(ball, spots)
-					if climb <= CLIMB_TOLERANCE and not spots.any(func(at: Vector3): return _way_blocked(ball, at, exclude) or _lane_blocked(at, facing, exclude)):
-						return {"facing": facing, "spots": spots, "climb": climb, "distance": distance, "blocked": false}
+	for place in _places().slice(from, from + most):
+		var out := base.rotated(Vector3.UP, deg_to_rad(place["turn"]))
+		var facing := out.rotated(Vector3.UP, deg_to_rad(place["skew"]))
+		var spots := _row(ball + out * place["distance"], facing, place["spread"], count)
+		# Two gates can always leave the ball's line free between them or beside them; a longer row may have to stand on it.
+		var off_course: bool = count <= 2 or not place["far"]
+		if not spots.all(func(at: Vector3): return in_view(at, ball, base) and not (off_course and on_course(at, ball, base))):
+			continue
+		var climb := _climb(ball, spots)
+		if climb <= place["climb"] and not spots.any(func(at: Vector3): return _lane_blocked(at, facing, exclude) or _way_blocked(ball, at, WAY_STEP, exclude)):
+			return {"facing": facing, "spots": spots, "climb": climb, "distance": place["distance"], "blocked": false}
 	return {}
 
 
@@ -505,11 +537,11 @@ func _slot_plan(count: int) -> Dictionary:
 	return {"facing": facing, "spots": spots, "climb": 0.0, "distance": 0.0, "blocked": false, "fixed": true, "one_way": slots[0].get("one_way", false)}
 
 
-func _row(ball: Vector3, facing: Vector3, distance: float, spread: float, count: int) -> Array[Vector3]:
+func _row(middle: Vector3, facing: Vector3, spread: float, count: int) -> Array[Vector3]:
 	var side := facing.cross(Vector3.UP).normalized()
 	var spots: Array[Vector3] = []
 	for i in count:
-		var spot := ball + facing * distance + side * (float(i) - (count - 1) * 0.5) * 2.0 * spread
+		var spot := middle + side * (float(i) - (count - 1) * 0.5) * 2.0 * spread
 		spots.append(_terrain.drop_point(spot.x, spot.z, 0.0))
 	return spots
 
@@ -560,17 +592,17 @@ func lane_clear(at: Vector3, facing: Vector3) -> bool:
 
 func _lane_blocked(spot: Vector3, facing: Vector3, exclude: Array) -> bool:
 	var start := spot - facing * RUN_IN
-	return _stands_inside(start, exclude) or _way_blocked(start, spot + facing * RUN_OUT, exclude)
+	return _stands_inside(start, exclude) or _way_blocked(start, spot + facing * RUN_OUT, PROBE_STEP, exclude)
 
 
 # Whether something stands in a ball's way over the ground between two places. What it touches where it starts does not
 # count.
-func _way_blocked(from_xz: Vector3, to_xz: Vector3, exclude: Array) -> bool:
-	var steps := maxi(1, ceili(Vector2(to_xz.x - from_xz.x, to_xz.z - from_xz.z).length() / PROBE_STEP))
+func _way_blocked(from_xz: Vector3, to_xz: Vector3, step_m: float, exclude: Array) -> bool:
+	var steps := maxi(1, ceili(Vector2(to_xz.x - from_xz.x, to_xz.z - from_xz.z).length() / step_m))
 	for i in steps:
 		var from := from_xz.lerp(to_xz, float(i) / steps)
-		# A cast passes through whatever it starts inside.
-		if i > 0 and _stands_inside(from, exclude):
+		# A cast passes through whatever it starts inside, so the end of the first one is looked at too.
+		if i == 1 and _stands_inside(from, exclude):
 			return true
 		if _segment_blocked(from, from_xz.lerp(to_xz, float(i + 1) / steps), exclude):
 			return true

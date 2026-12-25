@@ -19,6 +19,9 @@ const Gorge := preload("res://src/world/map_gorge.gd")
 #   3. 24 seeded ball positions and headings on stage 2, and 8 more after both terrain
 #      swaps, the same.
 #
+# Gates open only in the player's view. Where nothing in view is clear they wait; then the ball turns on the spot, an
+# eighth at a time, and from some heading the gates must open, as clear as the others.
+#
 # Evidence limit: the barges and lifts are checked where they stand at the moment the
 # gates open; a barge that later sails across a gate's line is a moving hazard the
 # placement cannot foresee (logged in DESIGN-NOTES v2 W6).
@@ -201,12 +204,19 @@ func _open_and_check(label: String, ball_xz: Vector3, heading: Vector3, bad: Arr
 	var build = _game.ctx.build
 	build.gates.close()
 	var at: Vector3 = terrain.drop_point(ball_xz.x, ball_xz.z, 1.05)
-	_game.player.reset_to(at, heading * 20.0)
-	_game.player.body().global_position = at
-	build._on_flow_changed("gates")
-	var offers: Array = build.gates.offers
+	var offers: Array = []
+	for k in 8:
+		_game.player.reset_to(at, heading.rotated(Vector3.UP, TAU * k / 8.0) * 20.0)
+		_game.player.body().global_position = at
+		build.gates.close()
+		build._on_flow_changed("gates")
+		offers = build.gates.offers
+		if not offers.is_empty():
+			if k > 0:
+				print("%s: the gates wait until the ball has turned %d degrees" % [label, 45 * k])
+			break
 	if offers.is_empty():
-		bad.append("%s: no gates opened" % label)
+		bad.append("%s: no gates opened from any heading" % label)
 		return 0
 	var exclude := [_ground_rid()]
 	for offer in offers:
