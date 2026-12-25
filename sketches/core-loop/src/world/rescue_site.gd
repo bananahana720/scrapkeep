@@ -775,6 +775,16 @@ func setup(ctx_ref, interact_ref) -> void:
 				_loading_paths.append(p)
 
 
+# Where a park has a place for the freed pilot's mast, its cage knows it.
+static func _place_masts(specs: Array, rows: Array) -> void:
+	for row: Dictionary in rows:
+		if not row.has("mast"):
+			continue
+		for spec: Dictionary in specs:
+			if spec["id"] == row["id"]:
+				spec["mast"] = Vector2(row["mast"][0], row["mast"][1])
+
+
 func _on_stage_entered(_stage: int, retry: bool) -> void:
 	clear()
 	if retry:
@@ -787,6 +797,8 @@ func _on_stage_entered(_stage: int, retry: bool) -> void:
 	var given = ctx.get("given")
 	if "rescue_sites" in map:
 		specs.append_array(map.rescue_sites)
+	if "park" in map and map.park is Dictionary:
+		_place_masts(specs, map.park.get("rescue_rows", []))
 	var map_id := String(map.park.get("map", "")) if "park" in map and map.park is Dictionary else ""
 	specs.append_array(ShiftVariants.extra_cages(map_id, ctx.run))
 	_settle_loads()

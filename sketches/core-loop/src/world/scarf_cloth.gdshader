@@ -23,9 +23,11 @@ void vertex() {
 }
 
 void fragment() {
-	// Chevrons that point to the torn end, worn thin toward it.
-	float along = UV2.x - abs(UV.y - 0.5) * 1.8;
-	float stripe = smoothstep(0.37, 0.39, abs(fract(along / 1.9) - 0.5));
+	// Two stripes along the cloth and a fringe at its torn ends, as on a knitted scarf: stripes across it look like a warning.
+	if (UV.x > 0.93 && fract(UV.y * 26.0) < 0.42) { discard; }
+	float off = abs(UV.y - 0.5);
+	float soft = max(fwidth(UV.y), 0.01);
+	float stripe = smoothstep(0.17 - soft, 0.17 + soft, off) * (1.0 - smoothstep(0.33 - soft, 0.33 + soft, off));
 	float thread = sin(UV2.x * 190.0) * sin(UV.y * 260.0) * 0.04 * (1.0 - smoothstep(0.2, 0.8, fwidth(UV2.x * 30.0)));
 	vec3 faded = mix(cloth, vec3(dot(cloth, vec3(0.3, 0.6, 0.1))) * 1.15, 0.25 * UV.x);
 	vec3 colour = mix(faded, band, stripe * (0.85 - 0.4 * UV.x)) * (1.0 + thread + fold * 0.25);
