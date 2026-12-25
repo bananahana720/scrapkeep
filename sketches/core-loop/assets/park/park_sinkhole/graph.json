@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "e8f6fc2de08bb9a63f546cbb0611d3fb864141c486d06922fc60f547de244346",
+  "bake_sha256": "bde60791375949845690b614946b07a1f1c46e3852a79f97432e3486713c3e85",
   "beacon_ok": true,
   "breaches": [
     {
@@ -21,29 +21,29 @@
       "rule": "door_to_door"
     }
   ],
-  "bytes": 936115,
-  "edges": 305680,
+  "bytes": 937993,
+  "edges": 305691,
   "files": {
-    "deposits.bin": "e5f9554d02edcbd0126aec3fe03567233ffefacdd80ab4ff98667e0a2353bfa0"
+    "deposits.bin": "94da615386f00549444ab2a93ea37c93007ad4246fff6d310808628e80187f35"
   },
   "first_failed": "",
   "flags": {
     "deck": 22,
-    "door_ok": 40071,
-    "line": 237,
+    "door_ok": 40075,
+    "line": 233,
     "open": 40403,
-    "sight_ok": 5554,
+    "sight_ok": 5559,
     "under": 20
   },
   "full_visit_m": 1562,
   "full_visit_ratio": "1.463",
-  "graph_sha256": "7fa6cdd25f6f5868e7ff01b38c720756bab91dd48a73c58359d061e94f15ee79",
+  "graph_sha256": "60d560287d7753fef691ecde33defb073ab6677a87aa82bb283acaed9c84ae0f",
   "line_errors": [],
   "line_path_nodes": 98,
   "longest_est_m": 2458,
   "map": "park_sinkhole",
   "nodes": 40423,
-  "park_sha256": "c6293451ac698637a981657fbc98c04996a8e378233bf38a6c1960e7ed480701",
+  "park_sha256": "ff77fd5360865c7ee196b41d7e52f6ef0dbf2a17be16b3777d8c069c04ce2d11",
   "pockets": [
     {
       "clear_ring": [],
@@ -184,9 +184,9 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 307,
+      "d_landmark": 306,
       "d_spawn": 824,
-      "detour_m": 95,
+      "detour_m": 99,
       "door_at": [
         80,
         80
@@ -207,7 +207,7 @@
       "site": "crosscut_drift"
     }
   ],
-  "reward_ratio": "0.771",
+  "reward_ratio": "0.772",
   "ride_edges": 8,
   "routes": {
     "bore_shaft": [],
@@ -254,7 +254,7 @@
   "zones": {
     "anchors": [
       {
-        "cost": 1042.3,
+        "cost": 1042.0,
         "d_landmark": 11.3,
         "name": "caisson_exit_ramp_e",
         "on_route": true,
@@ -278,6 +278,22 @@
         "viable": false
       },
       {
+        "cost": 896.6,
+        "d_landmark": 164.1,
+        "name": "still_lake_spit_n2",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
+        "cost": 863.7,
+        "d_landmark": 210.7,
+        "name": "still_lake_spit_s5",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
         "cost": 810.4,
         "d_landmark": 362.6,
         "name": "east_chamber",
@@ -287,7 +303,7 @@
       },
       {
         "cost": 686.6,
-        "d_landmark": 416.0,
+        "d_landmark": 415.8,
         "name": "skylight_2",
         "on_route": false,
         "rank": 0,
@@ -295,7 +311,7 @@
       },
       {
         "cost": 673.6,
-        "d_landmark": 461.5,
+        "d_landmark": 461.3,
         "name": "west_chamber",
         "on_route": false,
         "rank": 2,
@@ -303,7 +319,7 @@
       },
       {
         "cost": 547.6,
-        "d_landmark": 654.8,
+        "d_landmark": 654.7,
         "name": "west_cenote",
         "on_route": false,
         "rank": 3,
@@ -311,7 +327,7 @@
       },
       {
         "cost": 505.6,
-        "d_landmark": 482.0,
+        "d_landmark": 481.8,
         "name": "corkscrew_hill.2",
         "on_route": false,
         "rank": 4,
@@ -319,7 +335,7 @@
       },
       {
         "cost": 450.8,
-        "d_landmark": 477.6,
+        "d_landmark": 477.4,
         "name": "corkscrew_hill",
         "on_route": false,
         "rank": 5,
@@ -327,7 +343,7 @@
       },
       {
         "cost": 82.4,
-        "d_landmark": 975.4,
+        "d_landmark": 975.2,
         "name": "west_tube_roof",
         "on_route": false,
         "rank": 0,
@@ -335,18 +351,18 @@
       },
       {
         "cost": 69.4,
-        "d_landmark": 999.4,
+        "d_landmark": 999.2,
         "name": "crater_breach",
         "on_route": false,
         "rank": 0,
         "viable": false
       }
     ],
-    "count": 134,
+    "count": 152,
     "crossings": {
       "drop": 35,
       "ride": 8,
-      "walk": 277
+      "walk": 315
     },
     "hidden": [
       {
