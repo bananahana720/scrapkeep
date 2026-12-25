@@ -32,6 +32,7 @@ func _initialize() -> void:
 	# hold (waking.gd, mind.gd; tests/boss_phase_hold_test.gd) is multiplied out.
 	ChallengeDials.set_overrides({"waking.phase_min_by_phase": [0.0, 0.0, 0.0, 0.0], "mind.phase_min_by_phase": [0.0, 0.0, 0.0, 0.0]})
 	_game = Game.new()
+	_game.table = "park"
 	_game.test_mode = true
 	root.add_child(_game)
 	_run()

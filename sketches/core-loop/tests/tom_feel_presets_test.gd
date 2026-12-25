@@ -73,6 +73,7 @@ func _check_comfort_zero_gate(cam, juice) -> bool:
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
 	_game = Game.new()
+	_game.table = "park"
 	_game.test_mode = true
 	root.add_child(_game)
 	await _frames(3)
