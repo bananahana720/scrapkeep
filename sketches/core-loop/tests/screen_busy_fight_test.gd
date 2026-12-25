@@ -7,6 +7,7 @@ const StageDefs := preload("res://src/core/stage_defs.gd")
 const T := preload("res://tests/support/t.gd")
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const MachineNear := preload("res://tests/support/machine_near.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
 
 # A named fight is live from its first phase until its own enemy dies, read from the bus and not
 # latched until a pressure emission (PF-19). A mini-boss enters phase one and dies while the stage's
@@ -14,8 +15,8 @@ const MachineNear := preload("res://tests/support/machine_near.gd")
 # within the find's quiet hold plus 60 frames of the death. Planted control: before the death it must NOT
 # show, so the card is really being held by the fight; and the old latch (no clear on death) is the
 # state this test fails in.
-# The crowd score alone is a fight only with a machine near: it holds a card with one at 59 m, and
-# lets the card out once none has been within NEAR_M for CLEAR_S. A named fight needs none near.
+# Machines about the ball are a fight while one attacks, however far off it stands, and CLEAR_S longer; the crowd
+# score with a machine that only stands there is none. A named fight needs no attack.
 
 const SLACK_S := 1.0
 
@@ -71,7 +72,8 @@ func _run() -> void:
 			shown_at = _clock - over_at
 	_t.check("the waiting card shows within the quiet hold plus 60 frames of the death", shown_at >= 0.0, "shown after %.2f s" % shown_at)
 	# Run while the ball is on the ground: a ball in the air holds every new card by itself.
-	await _a_crowd_score_needs_a_machine_near()
+	await _machines_are_a_fight_while_they_attack()
+	await _what_counts_as_an_attack()
 	# A field machine freed without a kill (the arena opens) takes its named fight with it; a
 	# retry inside the arena keeps the Warden's.
 	var busy = _game.ctx.screen_busy
@@ -97,38 +99,76 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# The score counts the stage's clock, running events and machines far off, so it stays high with the ground
-# round the ball clear. The card it holds there comes late, never not at all.
-func _a_crowd_score_needs_a_machine_near() -> void:
+# The score counts the stage's clock, running events and machines far off, so it stays high with nothing at the ball.
+func _machines_are_a_fight_while_they_attack() -> void:
 	var busy = _game.ctx.screen_busy
 	ClearScreen.now(_game)
 	busy.fight_over()
-	var machine = MachineNear.stand(_game, ScreenBusy.NEAR_M - 1.0)
-	# The busy owner sees the machine on its next step; a card raised before that finds no fight.
-	await _settle(0.1)
-	_game.events.pressure_changed.emit(0.45)
+	_game.events.pressure_changed.emit(0.9)
+	var machine = MachineNear.stand(_game, 10.0)
+	await _settle(0.2)
+	_t.check("a machine that only stands by the ball is no fight, however high the score", not busy.fighting())
+	machine.range_m = 200.0
+	machine.attack(true)
+	_t.check("a blow on its way from far off is one at once", busy.fighting())
 	_game.presentation.banner.show_discovery("Magnet Spool", "part", "", "Found", "part:magnet_spool", "part_gained")
 	await _settle(ScreenBusy.CLEAR_S + ScreenBusy.FIND_HOLD + SLACK_S)
-	_t.check("planted control: the score with a machine inside reach holds the card", not _card_up() and busy.fighting(),
+	_t.check("planted control: while it attacks the card waits", not _card_up() and busy.fighting(),
 		"card up %s, fighting %s" % [_card_up(), busy.fighting()])
-	machine.range_m = ScreenBusy.NEAR_M + 1.0
+	machine.attack(false)
 	await _settle(ScreenBusy.CLEAR_S - 1.0)
-	_t.check("a machine just out of reach keeps the fight a while", busy.fighting(), "fighting %s" % busy.fighting())
+	_t.check("after the last blow the fight goes on a while", busy.fighting())
+	paused = true
+	await _settle(ScreenBusy.CLEAR_S)
+	paused = false
+	_t.check("a pause does not run that time out", busy.fighting())
 	var until := _clock + 1.0 + ScreenBusy.FIND_HOLD + SLACK_S
 	while _clock < until and not _card_up():
 		await _settle(0.02)
 		_game.hud.clear_toasts()
-	_t.check("with nothing within reach the fight is over and the card shows", _card_up() and not busy.fighting(),
+	_t.check("then it is over and the card shows", _card_up() and not busy.fighting(),
 		"card up %s, fighting %s, waiting %s" % [_card_up(), busy.fighting(), busy.waiting()])
-	machine.range_m = ScreenBusy.NEAR_M - 1.0
-	await _settle(0.2)
-	_t.check("a machine back inside reach is a fight again at once", busy.fighting(), "fighting %s" % busy.fighting())
 	machine.free()
 	_game.events.pressure_changed.emit(0.0)
 	_game.events.fight_phase_changed.emit("miniboss", 1, 2)
 	await _settle(ScreenBusy.CLEAR_S + 1.0)
-	_t.check("a named fight needs no machine in reach", busy.fighting(), "fighting %s" % busy.fighting())
+	_t.check("a named fight needs no attack", busy.fighting(), "fighting %s" % busy.fighting())
 	_game.events.enemy_killed.emit("miniboss", Vector3.ZERO, 0)
+
+
+func _what_counts_as_an_attack() -> void:
+	var busy = _game.ctx.screen_busy
+	var events = _game.events
+	var machine := Node3D.new()
+	machine.add_to_group("enemy")
+	var part := Node3D.new()
+	machine.add_child(part)
+	var ring := Node3D.new()
+	var shell := Node3D.new()
+	shell.add_to_group("enemy_shot")
+	var mark := Node3D.new()
+	mark.add_to_group(Threat.GROUP)
+	for node in [machine, ring]:
+		_game.add_child(node)
+	var up := func(node: Node) -> void:
+		_game.add_child(node)
+		busy.step(0.0)
+		_game.remove_child(node)
+	for row in [["a blow taken", func(): events.player_hit.emit(1.0, "chaser"), true],
+			["a machine struck", func(): events.enemy_struck.emit(machine, "ram", 1.0), true],
+			["the line in a machine", func(): events.harpoon_bit.emit(machine, Vector3.ZERO), true],
+			["the line in a part of one", func(): events.harpoon_bit.emit(part, Vector3.ZERO), true],
+			["the line in a ring", func(): events.harpoon_bit.emit(ring, Vector3.ZERO), false],
+			["a shell in the air", up.bind(shell), true],
+			["a red warning", up.bind(mark), true]]:
+		busy.fight_over()
+		var before: bool = busy.fighting()
+		row[1].call()
+		_t.check("%s is %s" % [row[0], "a fight" if row[2] else "none"], not before and busy.fighting() == row[2],
+			"before %s, after %s" % [before, busy.fighting()])
+	busy.fight_over()
+	for node in [machine, ring, shell, mark]:
+		node.free()
 
 
 # The flight out of a world's last park is a ride. The arena opens in the middle of it and takes the park away.

@@ -1,7 +1,7 @@
 extends Node
 
 const WhyCallout := preload("res://src/ui/why_callout.gd")
-const MixRows := preload("res://src/presentation/mix_rows.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
 
@@ -23,9 +23,8 @@ const RIDE_TAIL := 1.0
 const FLIGHT_S := 0.35
 const FLIGHT_MPS := 8.0
 const HIT_S := 1.0
-# The crowd score also counts the stage's clock, running events and machines far off, and only lets
-# go below its release line: with no machine within NEAR_M of the ball for CLEAR_S it is no fight.
-const NEAR_M := 60.0
+# Machines about the ball are a fight while one attacks: a blow on its way to the ball, a red warning or a shell in
+# the air, at any distance, and a blow taken or given. CLEAR_S after the last of these the fight is over.
 const CLEAR_S := 5.0
 # After the blow that breaks a Warden or a world's boss the fall is what there is to see: no reward card, no pick
 # of an upgrade and no banner comes up for this long, in game time. What is due waits and comes afterwards.
@@ -39,8 +38,7 @@ var _sources: Array[Callable] = []
 var opening_line := Callable()
 var _starter := ""
 var _win_left := 0.0
-var _combat := false
-var _clear_for := 0.0
+var _since_attack := INF
 # Fights known by name alone. An enemy of this kind that is in the world is followed itself
 # (`_fighters`, instance id to kind): two of a kind each count, and one that goes without dying
 # takes its fight along.
@@ -79,7 +77,10 @@ func setup(ctx) -> void:
 	events.part_gained.connect(func(id: String, source: String):
 		if source == StartPicks.SOURCE:
 			_starter = id)
-	events.pressure_changed.connect(func(pressure: float): _combat = MixRows.combat_after(_combat, pressure))
+	events.enemy_struck.connect(func(_enemy: Node3D, _kind: String, _force: float): _since_attack = 0.0)
+	events.harpoon_bit.connect(func(body: Node3D, _at: Vector3):
+		if _of_a_machine(body):
+			_since_attack = 0.0)
 	events.fight_phase_changed.connect(func(id: String, _phase: int, _phases: int): _name_fight(id))
 	events.boss_arena_entered.connect(func(): _fights["boss"] = true)
 	events.enemy_killed.connect(func(kind: String, _at: Vector3, _scrap: int): _fights.erase(kind))
@@ -97,7 +98,7 @@ func setup(ctx) -> void:
 	events.flow_changed.connect(func(state: String):
 		if state == "title":
 			fight_over())
-	events.player_hit.connect(func(_amount: float, _source: String): _quiet_for = 0.0; _combat_quiet = 0.0; _hit = HIT_S)
+	events.player_hit.connect(func(_amount: float, _source: String): _since_attack = 0.0; _quiet_for = 0.0; _combat_quiet = 0.0; _hit = HIT_S)
 
 
 func _hold_for_win() -> void:
@@ -114,7 +115,7 @@ func add_source(source: Callable) -> void:
 
 
 func fight_over() -> void:
-	_combat = false
+	_since_attack = INF
 	_end_named_fights()
 
 
@@ -149,7 +150,7 @@ func _enemy_fighting() -> bool:
 
 
 func fighting() -> bool:
-	return _combat and _clear_for < CLEAR_S or named_fight()
+	return _since_attack < CLEAR_S or named_fight()
 
 
 # A mini-boss, a rogue, a Warden or a boss. Ordinary machines about the ball are not one.
@@ -162,16 +163,15 @@ func field_fight() -> bool:
 	return named_fight() and not (_fights.has("boss") or _fights.has("warden") or WhyCallout.warden_fight_live(_flow))
 
 
-func _machine_near() -> bool:
-	var player = _ctx.get("player") if _ctx != null else null
-	if not is_instance_valid(player) or not is_inside_tree():
-		return true
-	var at: Vector3 = player.shown_position()
-	for node in get_tree().get_nodes_in_group("enemy"):
-		if node is Node3D and not (node.has_method("is_dead") and node.is_dead()) \
-				and Vector2(node.global_position.x - at.x, node.global_position.z - at.z).length() <= NEAR_M:
-			return true
-	return false
+# The line bites rings and walls too; a part of a machine hangs under it.
+static func _of_a_machine(body: Node) -> bool:
+	while body != null and not body.is_in_group("enemy"):
+		body = body.get_parent()
+	return body != null
+
+
+static func _attack_live(tree: SceneTree, warned: bool) -> bool:
+	return warned or LandingBook.pending() > 0 or tree != null and tree.get_first_node_in_group("enemy_shot") != null
 
 
 func combat_quiet() -> float:
@@ -410,10 +410,10 @@ func step(delta: float) -> void:
 	var thrown: bool = _flow != null and _flow.has_method("in_play") and _flow.in_play() and is_instance_valid(player) \
 		and not player.state.grounded and player.state.velocity.length() >= FLIGHT_MPS
 	_flying = _flying + delta if thrown else 0.0
-	_clear_for = 0.0 if _machine_near() else _clear_for + delta
 	var tree := get_tree() if is_inside_tree() else null
 	var warned := WhyCallout.threat_live(tree)
 	if tree == null or not tree.paused:
+		_since_attack = 0.0 if _attack_live(tree, warned) else _since_attack + delta
 		_gift_rest = maxf(0.0, _gift_rest - delta)
 		_gift_up += delta
 	if held_back() or warned and _gift != "" and _holder == _gift:
