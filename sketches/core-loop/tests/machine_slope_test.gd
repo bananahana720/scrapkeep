@@ -1,7 +1,8 @@
 extends SceneTree
 # smoke: fixed-fps=60 timeout=240s
 # On slopes of 10, 20 and 30 degrees, facing up the slope and across it, every crew machine lies along the ground with all
-# four sides as near to it as on the level, and a rolling ball meets its hull about where it is drawn.
+# four sides as near to it as on the level, and a rolling ball meets its hull about where it is drawn. A kind that stops
+# tilting earlier (MachineBody.TILT_STOP) stands off a steeper slope by the rest. None is drawn further from its hull than MOST_APART.
 # --plant-tilted-twice tips every machine by the slope once more.
 
 const Game := preload("res://src/game.gd")
@@ -20,6 +21,21 @@ const OFF_LEVEL_M := 0.05
 const OFF_CONTACT_M := 0.05
 # From below the ball rolls in under a wide upright hull: so much further than the lean, in metres, on a slope of so many degrees.
 const UNDER_THE_HULL := {"prop_crew": {20.0: 0.05, 30.0: 1.1}}
+# The hull stays upright while the drawing leans: so far, in metres, its corner that ends up furthest from its place on the
+# drawing may be, looking up a slope of so many degrees or across it.
+const MOST_APART := {
+	"chaser": {"up": {10.0: 2.34, 20.0: 2.68, 30.0: 2.68}, "across": {10.0: 0.52, 20.0: 1.05, 30.0: 1.05}},
+	"lobber": {"up": {10.0: 0.83, 20.0: 1.69, 30.0: 1.69}, "across": {10.0: 0.83, 20.0: 1.69, 30.0: 1.70}},
+	"hooker": {"up": {10.0: 0.77, 20.0: 1.53, 30.0: 1.91}, "across": {10.0: 0.77, 20.0: 1.53, 30.0: 1.91}},
+	"ramp_flipper": {"up": {10.0: 0.77, 20.0: 1.52, 30.0: 1.93}, "across": {10.0: 0.77, 20.0: 1.51, 30.0: 1.94}},
+	"mag_trapper": {"up": {10.0: 1.23, 20.0: 2.47, 30.0: 3.10}, "across": {10.0: 0.78, 20.0: 1.58, 30.0: 2.00}},
+	"foreman": {"up": {10.0: 1.11, 20.0: 2.27, 30.0: 2.26}, "across": {10.0: 1.11, 20.0: 2.27, 30.0: 2.27}},
+	"drill_crew": {"up": {10.0: 1.33, 20.0: 2.58, 30.0: 3.18}, "across": {10.0: 0.85, 20.0: 1.71, 30.0: 2.15}},
+	"burrower": {"up": {10.0: 0.77, 20.0: 1.53, 30.0: 1.94}, "across": {10.0: 0.77, 20.0: 1.54, 30.0: 1.94}},
+	"lamp_swarm": {"up": {10.0: 0.77, 20.0: 1.52, 30.0: 1.93}, "across": {10.0: 0.77, 20.0: 1.51, 30.0: 1.89}},
+	"prop_crew": {"up": {10.0: 1.64, 20.0: 3.29, 30.0: 4.11}, "across": {10.0: 1.45, 20.0: 2.83, 30.0: 3.44}},
+}
+const APART_M := 0.03
 # So long it is held where it came to rest before it is measured: a landing or a step still rocks it.
 const RESTED := 45
 # It goes to its own place on the island, whatever it is spawned on.
@@ -80,7 +96,13 @@ func _compare(label: String, level: Dictionary, there: Dictionary) -> void:
 		off.append("%s %+.2f" % [SIDES[i], by])
 		worst = maxf(worst, absf(by))
 	print("%s: %.1f degrees off it, %s m, a ball from %s sinks %.2f m into its %s before the hull stops it (level %.2f), clip %s" % [label, there.off, " ".join(off), there.from, there.contact, there.part, level.contact, there.clip])
-	t.check(label + " lies along it", there.floor and there.off < OFF_DEG, "%.1f degrees off, on the floor %s" % [there.off, there.floor])
+	var short: float = maxf(0.0, there.degrees - rad_to_deg(MachineBody.TILT_STOP.get(there.kind, MachineBody.TILT_MAX)))
+	t.check(label + " lies along it", there.floor and absf(there.off - short) < OFF_DEG, "%.1f degrees off, it stops %.1f short, on the floor %s" % [there.off, short, there.floor])
+	if MOST_APART.has(there.kind):
+		var apart := _apart(level, there)
+		t.check(label + " is drawn near its hull", apart <= MOST_APART[there.kind][there.way][there.degrees] + APART_M, "%.2f m, at most %.2f m" % [apart, MOST_APART[there.kind][there.way][there.degrees]])
+	if short > 0.0:
+		return
 	t.check(label + " has every side down", worst <= OFF_LEVEL_M, " ".join(off))
 	t.check(label + " looks there", there.look > 0.7, "%.2f" % there.look)
 	t.check(label + " has its hull turned with it", there.askew < OFF_DEG, "%.1f degrees" % there.askew)
@@ -89,6 +111,15 @@ func _compare(label: String, level: Dictionary, there: Dictionary) -> void:
 	var under: float = UNDER_THE_HULL.get(there.kind, {}).get(there.degrees, 0.0)
 	t.check(label + " is hit where it is drawn", there.contact <= maxf(level.contact, 0.0) + leans + under + OFF_CONTACT_M,
 		"%s, %.2f m, on the level %.2f m, it leans %.2f m, and %.2f m under its hull" % [there.part, there.contact, level.contact, leans, under])
+
+
+# The hull corner that is furthest from its place on the drawing, as it was on the level.
+func _apart(level: Dictionary, there: Dictionary) -> float:
+	var moved: Transform3D = there.body * level.body.affine_inverse()
+	var worst := 0.0
+	for i in level.corners.size():
+		worst = maxf(worst, there.corners[i].distance_to(moved * level.corners[i]))
+	return worst
 
 
 # All of them on one slab, measured once they stand still.
@@ -140,7 +171,7 @@ func _stand(degrees: float, look: String, top: Vector3) -> Dictionary:
 	for kind: String in units:
 		var unit = units[kind]
 		found[kind] = await _measure(unit, tilt, top, way)
-		found[kind].merge({"kind": kind, "degrees": degrees})
+		found[kind].merge({"kind": kind, "degrees": degrees, "way": look})
 	for kind: String in units:
 		units[kind].free()
 	slab.free()
@@ -159,11 +190,36 @@ func _measure(unit, tilt: Basis, top: Vector3, way: Vector3) -> Dictionary:
 	var askew := rad_to_deg(absf(unit.reaction_pivot.basis.get_euler().y))
 	var row := {"askew": askew, "off": rad_to_deg(machine.global_basis.y.angle_to(tilt.y)), "floor": unit.is_on_floor(), "clip": machine.clip,
 		"look": absf(machine.global_basis.z.slide(Vector3.UP).normalized().dot(way)), "low": [INF, INF, INF, INF]}
+	var bones: Skeleton3D = machine.skeleton
+	row.body = (bones.global_transform * bones.get_bone_global_pose(bones.get_parentless_bones()[0])).orthonormalized()
+	row.body.origin -= unit.global_basis * unit.idle_offset
+	row.corners = _corners(unit)
 	var owners: Array[String] = []
 	var breath: Vector3 = Vector3.ZERO if machine.grounded_idle() else unit.global_basis * unit.idle_offset
 	var faces := _drawn(machine, breath, row.low, top, tilt.y, owners)
 	row.merge(await _contact(unit, faces, tilt, top, owners))
 	return row
+
+
+# The corners of its hull. A round part gives the rims of its straight piece and its two ends.
+func _corners(unit) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for part: int in unit.get_shape_owners():
+		if unit.is_shape_owner_disabled(part):
+			continue
+		var at: Transform3D = unit.global_transform * unit.shape_owner_get_transform(part)
+		for i: int in unit.shape_owner_get_shape_count(part):
+			var shape: Shape3D = unit.shape_owner_get_shape(part, i)
+			if shape is BoxShape3D:
+				for k in 8:
+					out.append(at * (shape.size * (Vector3(k & 1, k >> 1 & 1, k >> 2) - Vector3.ONE * 0.5)))
+				continue
+			var rim: float = shape.height * 0.5 - (shape.radius if shape is CapsuleShape3D else 0.0)
+			for side: float in [-1.0, 1.0]:
+				out.append(at * (Vector3.UP * side * shape.height * 0.5))
+				for k in 8:
+					out.append(at * (Vector3.RIGHT.rotated(Vector3.UP, TAU * k / 8.0) * shape.radius + Vector3.UP * side * rim))
+	return out
 
 
 # The drawn triangles as they stand, in `owners` the part each corner is on, and in `low` how near the left, right, front and
