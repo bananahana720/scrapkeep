@@ -46,6 +46,7 @@ function fill(dir) {
     write(`${maps}/region_0.bin`, "region");
     const bake = JSON.stringify({
       park_sha256: sha(layout),
+      stands_sha256: sha(""),
       tool_sha256: tools.park_bake,
       files: { "ground.bin": sha("ground") },
     });
@@ -139,7 +140,11 @@ test("a stamp's own file counts only for the parks that use that stamp", () =>
     const baked = (id, stamp, sum) =>
       write(
         `assets/park/${id}/bake.json`,
-        JSON.stringify({ park_sha256: layout(id, stamp), tool_sha256: sum }),
+        JSON.stringify({
+          park_sha256: layout(id, stamp),
+          stands_sha256: sha(""),
+          tool_sha256: sum,
+        }),
       );
     baked("park_a", "lay", sha("sharedlay"));
     baked("park_b", "dune", sha("shared"));
@@ -153,6 +158,28 @@ test("a stamp's own file counts only for the parks that use that stamp", () =>
     write("src/lay.gd", "lay");
     layout("park_b", "lay");
     assert.deepEqual(reasons(), [["park_b", ["park_b.json changed", toolChanged]]]);
+  }));
+
+test("a machine that moves makes the ground stale, a new kind of litter does not", () =>
+  withProject((dir, write) => {
+    const props = (at, litter) =>
+      write(
+        "src/world/park/props/park_a.json",
+        JSON.stringify({ templates: {}, litter, spots: [{ at, yaw_deg: 90 }] }),
+      );
+    props([1, -2.5], {});
+    const file = path.join(dir, "assets/park/park_a/bake.json");
+    const info = JSON.parse(readFileSync(file, "utf8"));
+    write(
+      "assets/park/park_a/bake.json",
+      JSON.stringify({ ...info, stands_sha256: sha("100,-250,9000") }),
+    );
+    const ground = () => staleMaps(dir).filter(({ tool }) => tool === "park_bake");
+    assert.deepEqual(ground(), []);
+    props([1, -2.5], { can: 3 });
+    assert.deepEqual(ground(), []);
+    props([1, -3], {});
+    assert.deepEqual(ground()[0].reasons, ["a machine in props/park_a.json moved"]);
   }));
 
 test("editing one tool leaves the maps it does not make alone", () =>

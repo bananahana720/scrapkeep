@@ -27,8 +27,11 @@ const ParkSpill := preload("res://src/world/park/park_spill.gd")
 const ParkLand := preload("res://src/world/park/park_land.gd")
 const ParkRock := preload("res://src/world/park/park_rock.gd")
 
+const ParkFeet := preload("res://tools/support/park_feet.gd")
+const PROPS_DIR := "res://src/world/park/props/"
+
 const BAKE_SCHEMA := "scrapkeep-park-bake/1"
-const TOOL_FILES := ["res://tools/park_bake.gd", "res://src/world/park/park_stamps.gd", "res://src/world/park/park_spill.gd", "res://src/world/park/park_land.gd", "res://src/world/park/park_rock.gd"]
+const TOOL_FILES := ["res://tools/park_bake.gd", "res://src/world/park/park_stamps.gd", "res://src/world/park/park_spill.gd", "res://src/world/park/park_land.gd", "res://src/world/park/park_rock.gd", "res://tools/support/park_feet.gd"]
 # A stamp with a file of its own counts only for the parks that use it, so work on it leaves the other parks fresh.
 const STAMP_FILES := {
 	"lay": "res://src/world/park/park_lay.gd",
@@ -115,11 +118,11 @@ static func bake(park_path: String, out_dir: String) -> Dictionary:
 	ParkSpill.lay(ground, ParkSpill.rows_of(park))
 	ParkRock.lay(ground, park)
 	close_slits(ground)
+	ParkFeet.round_off(ground, _holes(rows), ParkFeet.stands_of(park) + ParkFeet.stands_of(_spots(park)))
 	if APRON_RIMS.has(String(park["map"])):
 		_rim_apron(apron, ground, APRON_RIMS[String(park["map"])])
 
-	var holes := PackedByteArray()
-	holes.resize(CELLS * CELLS)
+	var holes := _holes(rows)
 	var surface := PackedByteArray()
 	surface.resize(CELLS * CELLS)
 	surface.fill(Stamps.SURFACE_DEFAULT)
@@ -128,7 +131,7 @@ static func bake(park_path: String, out_dir: String) -> Dictionary:
 		var box := Stamps.bounds(f)
 		var paints := not String(row["stamp"]).is_empty()
 		var slot := Stamps.surface_slot(String(row["landform"]))
-		if not paints and not bool(row["hole"]):
+		if not paints:
 			continue
 		var j0 := maxi(0, ceili((box[1] + HALF) / STEP - 0.5))
 		var j1 := mini(CELLS - 1, floori((box[3] + HALF) / STEP - 0.5))
@@ -138,10 +141,8 @@ static func bake(park_path: String, out_dir: String) -> Dictionary:
 			var z := -HALF + STEP * j + 1.0
 			for i in range(i0, i1 + 1):
 				var x := -HALF + STEP * i + 1.0
-				if paints and slot >= 0 and Stamps.inside(f, x, z):
+				if slot >= 0 and Stamps.inside(f, x, z):
 					surface[j * CELLS + i] = slot
-				if row["hole"] and Stamps.inside(f, x, z):
-					holes[j * CELLS + i] = 1
 
 	var under := PackedFloat32Array()
 	var surface_counts := {}
@@ -187,6 +188,7 @@ static func bake(park_path: String, out_dir: String) -> Dictionary:
 		files[name] = FileAccess.get_sha256(out_dir + "/" + name)
 	var info := {
 		"schema": BAKE_SCHEMA,
+		"stands_sha256": stands_sha256(park),
 		"map": String(park["map"]),
 		"park_sha256": FileAccess.get_sha256(park_path),
 		"tool_sha256": tool_sha256(park_path),
@@ -200,6 +202,31 @@ static func bake(park_path: String, out_dir: String) -> Dictionary:
 	}
 	errors = _write(out_dir + "/bake.json", (JSON.stringify(info, "  ", true) + "\n").to_utf8_buffer(), false)
 	return {"ok": errors.is_empty(), "errors": errors, "info": info}
+
+
+static func _holes(rows: Array) -> PackedByteArray:
+	var out := PackedByteArray()
+	out.resize(CELLS * CELLS)
+	for row in rows:
+		if not row["hole"]:
+			continue
+		var f := Stamps.frame(row)
+		var box := Stamps.bounds(f)
+		for j in range(maxi(0, ceili((box[1] + HALF) / STEP - 0.5)), mini(CELLS - 1, floori((box[3] + HALF) / STEP - 0.5)) + 1):
+			for i in range(maxi(0, ceili((box[0] + HALF) / STEP - 0.5)), mini(CELLS - 1, floori((box[2] + HALF) / STEP - 0.5)) + 1):
+				if Stamps.inside(f, -HALF + STEP * i + 1.0, -HALF + STEP * j + 1.0):
+					out[j * CELLS + i] = 1
+	return out
+
+
+# Where the park's machines stand, from the file beside its layout.
+static func _spots(park: Dictionary) -> Dictionary:
+	var props = JSON.parse_string(FileAccess.get_file_as_string("%s%s.json" % [PROPS_DIR, park["map"]]))
+	if not props is Dictionary:
+		return {}
+	props.erase("templates")
+	props.erase("litter")
+	return props
 
 
 # What makes the bake in bake_dir stale for park_path; empty means fresh.
@@ -219,12 +246,34 @@ static func freshness(park_path: String, bake_dir: String) -> Array:
 	var tool_sha := tool_sha256(park_path)
 	if info.get("tool_sha256") != tool_sha:
 		stale.append("tool_sha256: bake has %s, the tool is %s; rebake" % [info.get("tool_sha256"), tool_sha])
+	if info.get("stands_sha256") != stands_sha256(JSON.parse_string(FileAccess.get_file_as_string(park_path))):
+		stale.append("a machine in the park's props file moved; rebake")
 	var files: Dictionary = info.get("files", {})
 	for name in OUTPUTS:
 		var got := FileAccess.get_sha256(bake_dir + "/" + name)
 		if got.is_empty() or files.get(name) != got:
 			stale.append("%s: bake.json has %s, the file is %s" % [name, files.get(name), got])
 	return stale
+
+
+# sha256 over where the park's machines stand. scripts/park-bakes.mjs works out the same sum.
+static func stands_sha256(park: Dictionary) -> String:
+	var cm := PackedStringArray()
+	_places(_spots(park), cm)
+	return ",".join(cm).sha256_text()
+
+
+static func _places(what, cm: PackedStringArray) -> void:
+	if what is Dictionary:
+		if what.get("at") is Array:
+			var size = what.get("size")
+			for value in what["at"] + (size if size is Array else []) + [what.get("yaw_deg", 0.0)]:
+				if value is float or value is int:
+					cm.append(str(floori(value * 100.0 + 0.5)))
+		what = what.values()
+	if what is Array:
+		for each in what:
+			_places(each, cm)
 
 
 # sha256 over the bake tool and the stamps it calls for this park. scripts/park-bakes.mjs works out the same sum.

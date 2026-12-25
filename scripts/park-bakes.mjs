@@ -103,6 +103,23 @@ function toolSha({ all, byStamp }, stamps) {
   );
 }
 
+// The places of a park's machines: the ground's feet are not rounded there. tools/park_bake.gd works out the same sum.
+function standsSha(sketchDir, id) {
+  const file = path.join(sketchDir, "src", "world", "park", "props", `${id}.json`);
+  if (!existsSync(file)) return sha256("");
+  const { templates, litter, ...stands } = JSON.parse(readFileSync(file, "utf8"));
+  const cm = [];
+  const collect = (what) => {
+    if (what === null || typeof what !== "object") return;
+    if (Array.isArray(what.at))
+      for (const value of [...what.at, ...(what.size ?? []), what.yaw_deg ?? 0])
+        if (typeof value === "number") cm.push(Math.floor(value * 100 + 0.5));
+    Object.values(what).forEach(collect);
+  };
+  collect(stands);
+  return sha256(cm.join(","));
+}
+
 export function parkIds(sketchDir) {
   const layouts = path.join(sketchDir, "src", "world", "park");
   if (!existsSync(layouts)) return [];
@@ -137,6 +154,8 @@ export function staleMaps(sketchDir, ids = parkIds(sketchDir)) {
           if (info[key] !== fileSha(name === "layout" ? layout : path.join(dir, name)))
             reasons.push(`${name === "layout" ? `${id}.json` : name} changed`);
         }
+        if (tool === "park_bake" && info.stands_sha256 !== standsSha(sketchDir, id))
+          reasons.push(`a machine in props/${id}.json moved`);
         if (info.tool_sha256 !== toolSha(tools[tool], stamps))
           reasons.push(`tools/${tool}.gd or a file it uses changed`);
         for (const [name, want] of Object.entries(info.files ?? {})) {
