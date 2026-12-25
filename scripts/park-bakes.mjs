@@ -29,6 +29,12 @@ const CUT_PARKS = ["park_flume", "park_sinkhole"];
 const STAGES = [
   { tool: "park_bake", meta: "bake.json", hashes: { park_sha256: "layout" } },
   {
+    tool: "park_feet_bake",
+    parks: ["park_sinkhole"],
+    meta: "feet.json",
+    hashes: { bake_json_sha256: "bake.json" },
+  },
+  {
     tool: "park_graph",
     meta: "graph.json",
     hashes: {
@@ -128,6 +134,31 @@ function toolSha({ all, byStamp }, stamps) {
   );
 }
 
+// How wide tools/park_feet_bake.gd keeps the ground for a machine whose row names no size.
+const MACHINE_M = 16;
+
+// The places of a park's machines: the ground's feet are not rounded there. tools/park_feet_bake.gd works out the same sum.
+function standsSha(sketchDir, id) {
+  const file = path.join(sketchDir, "src", "world", "park", "props", `${id}.json`);
+  const props = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+  const { templates: _templates, litter: _litter, ...stands } = props;
+  const works = path.join(sketchDir, "src", "presentation", "work_machine_rows.json");
+  const machines = existsSync(works)
+    ? (JSON.parse(readFileSync(works, "utf8")).maps[id] ?? [])
+    : [];
+  stands.work_machines = machines.map(({ at }) => ({ at, size: [MACHINE_M, 0, MACHINE_M] }));
+  const cm = [];
+  const collect = (what) => {
+    if (what === null || typeof what !== "object") return;
+    if (Array.isArray(what.at))
+      for (const value of [...what.at, ...(what.size ?? []), what.yaw_deg ?? 0])
+        if (typeof value === "number") cm.push(Math.floor(value * 100 + 0.5));
+    Object.values(what).forEach(collect);
+  };
+  collect(stands);
+  return sha256(cm.join(","));
+}
+
 export function parkIds(sketchDir) {
   const layouts = path.join(sketchDir, "src", "world", "park");
   if (!existsSync(layouts)) return [];
@@ -171,6 +202,8 @@ export function staleMaps(sketchDir, ids = parkIds(sketchDir), sameUncut = SAME_
         }
         if (info.tool_sha256 !== now && !keepsOld)
           reasons.push(`tools/${tool}.gd or a file it uses changed`);
+        if (tool === "park_feet_bake" && info.stands_sha256 !== standsSha(sketchDir, id))
+          reasons.push(`a machine of props/${id}.json or work_machine_rows.json moved`);
         for (const [name, want] of Object.entries(info.files ?? {})) {
           if (fileSha(path.join(dir, name)) !== want)
             reasons.push(`${name} does not match ${meta}`);
@@ -182,7 +215,7 @@ export function staleMaps(sketchDir, ids = parkIds(sketchDir), sameUncut = SAME_
       if (rebuildFlora && tool === "park_flora_seat" && reasons.length === 0)
         reasons.push("cliffs.json is rebuilt");
       if (reasons.length > 0) stale.push({ id, tool, meta, reasons });
-      if (tool === "park_bake" && reasons.length > 0) rebuildRest = true;
+      if (["park_bake", "park_feet_bake"].includes(tool) && reasons.length > 0) rebuildRest = true;
       if (tool === "park_split_bake" && reasons.length > 0) rebuildCliffs = true;
       if (tool === "park_cliff_bake" && reasons.length > 0) rebuildFlora = true;
     }
