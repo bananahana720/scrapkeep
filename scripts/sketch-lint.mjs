@@ -3,7 +3,8 @@ import path from "node:path";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import { checkPreset } from "./export-include-check.mjs";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
-import { staleMaps } from "./park-bakes.mjs";
+import { bareCover, measureLinings, offGround } from "./lib/linings.mjs";
+import { parkIds, staleMaps } from "./park-bakes.mjs";
 import { runModelCheck } from "./model-check.mjs";
 import { runPromiseCheck } from "./promise-check.mjs";
 import { walkEntries } from "./lib/fs-walk.mjs";
@@ -2164,6 +2165,10 @@ export function lintL40(file, text) {
 }
 
 export const CONTACT_OWNERS = {
+  "src/boss/waking.gd": {
+    sites: 1,
+    why: "one site only asks whether there is any contact",
+  },
   "src/experimental/dynamic_setpieces.gd": {
     sites: 1,
     why: "legacy experimental pad overlap loop; sort bodies deterministically before promoting out of experimental",
@@ -2666,6 +2671,36 @@ export function lintL32(sketchDir, prefix) {
   );
 }
 
+const BUILD_LININGS =
+  "blender --background --python tools/blender/park/flume_works.py -- --liners, then the same with --cover";
+
+export function lintL60(sketchDir, prefix) {
+  const hung = offGround(measureLinings(sketchDir)).map(({ park, id, model, high, low, at }) =>
+    finding(
+      "L60",
+      `${prefix}/assets/models/park/${model}`,
+      1,
+      `${park}: the drawn lining ${id} is ${high.toFixed(1)} m over to ${(-low).toFixed(1)} m under the ground that holds the ball, worst at (${at.join(", ")}). Its ground changed: ${BUILD_LININGS}`,
+      { unconditional: true },
+    ),
+  );
+  const bare = parkIds(sketchDir).flatMap((park) => {
+    const points = bareCover(sketchDir, park);
+    return points.length === 0
+      ? []
+      : [
+          finding(
+            "L60",
+            `${prefix}/assets/park/${park}/lining_cover.bin`,
+            1,
+            `${points.length} ground points are left undrawn with no lining over them, first at (${points[0].join(", ")}): ${BUILD_LININGS}`,
+            { unconditional: true },
+          ),
+        ];
+  });
+  return [...hung, ...bare];
+}
+
 const RESOURCE_PATH = /^\[ext_resource\b.*\bpath="res:\/\/([^"]+)"/;
 
 export function lintL55(file, text, exists) {
@@ -2903,6 +2938,7 @@ function lintRecords(directory, relative) {
     );
   }
   findings.push(...lintL32(directory, relative));
+  findings.push(...lintL60(directory, relative));
   out.promises = {
     active: promises.active.length,
     stale: promises.stale.length,

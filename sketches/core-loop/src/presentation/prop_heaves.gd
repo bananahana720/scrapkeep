@@ -5,6 +5,7 @@ extends RefCounted
 # it was shoved to. Nothing here touches the ball.
 
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const PropGoods := preload("res://src/core/prop_goods.gd")
 const PropKicks := preload("res://src/presentation/prop_kicks.gd")
 
 # Below this the ball stands. One that still rolls has to get it off the ground too, or it would roll through it.
@@ -72,7 +73,8 @@ func index(instances: Array, eligible: Callable, views: Array) -> void:
 			continue
 		var base := PropKicks.place_of(inst)
 		by_key[PropKicks.key_of(inst["pos"])] = _props.size()
-		_props.append({"base": base, "now": base, "first": base.origin, "box": AABB(), "slots": [], "tags": inst.get("tags", [])})
+		_props.append({"base": base, "now": base, "first": base.origin, "box": AABB(), "slots": [],
+			"stuff": PropGoods.stuff_of(String(inst["kind"]), inst.get("tags", []))})
 	for view: GeometryInstance3D in views:
 		if view is MultiMeshInstance3D:
 			var members: Array = view.get_meta("dress_members", [])
@@ -85,7 +87,7 @@ func index(instances: Array, eligible: Callable, views: Array) -> void:
 
 # One thing drawn as a node of its own, in the metres it stands in.
 func adopt(node: Node3D, box: AABB) -> void:
-	_props.append({"base": node.transform, "now": node.transform, "first": node.position, "box": box, "slots": [[node]], "tags": []})
+	_props.append({"base": node.transform, "now": node.transform, "first": node.position, "box": box, "slots": [[node]], "stuff": "wood"})
 	indexed = true
 
 
@@ -114,11 +116,11 @@ func step(delta: float, ball: Vector3, velocity: Vector3, radius: float) -> Arra
 			_inside[id] = true
 			if not _live.has(id):
 				_live[id] = _heave(prop, flat / speed, speed)
-				out.append({"what": "up", "at": ball, "speed": speed, "tags": prop["tags"]})
+				out.append({"what": "up", "at": ball, "speed": speed, "stuff": prop["stuff"]})
 	for id: int in _live.keys():
 		var hit := _run(id, delta, ball, radius)
 		if hit > 0.0:
-			out.append({"what": "down", "at": _live[id]["edge"], "speed": hit, "tags": _props[id]["tags"]})
+			out.append({"what": "down", "at": _live[id]["edge"], "speed": hit, "stuff": _props[id]["stuff"]})
 		if _live[id].get("done", false):
 			_live.erase(id)
 	return out

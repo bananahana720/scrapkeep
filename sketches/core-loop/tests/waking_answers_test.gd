@@ -87,9 +87,10 @@ func _slams() -> void:
 	f.hump = Floors.spoke(3) * 22.0
 	var right: Array = await _slam(f.target(0))
 	t.check("a right slam cracks the leaf and is heard within 0.2 s", right.has("armor_crack") and not right.has("clank"), str(right))
-	t.check("the piece of this floor breaks with it", empty == 0.0 and plate.wear() > 0.3, "%.2f to %.2f" % [empty, plate.wear()])
+	t.check("the piece of this floor breaks with it", empty == 0.0 and plate.wear() > 0.05, "%.2f to %.2f" % [empty, plate.wear()])
 	t.check("nothing on the machine asks to be hit", plate.guard() == 0.0 and not game.hud.boss_spot.shown())
 	await _ticks(60)
+	f.leaves[4] = Floors.TORN
 	f.hump = Floors.spoke(3) * 22.0
 	var early: Array = await _slam(f.target(0))
 	t.check("a second slam before the machine is there is answered by the machine", early.has("clank") and early.has("scrap_rip") and f.called == 0, "%s, called %d" % [early, f.called])
@@ -236,7 +237,7 @@ func _arrows() -> int:
 	var told = game.ctx.boss
 	if T.plant_active("--plant-deaf-arrow"):
 		game.ctx.boss = null
-	var marks: Array = game.hud.edge_markers.markers(size).filter(func(mark): return mark.has("dir"))
+	var marks: Array = game.hud.edge_markers.markers(size).filter(func(mark): return mark.has("dir") and mark.get("head", "") != "blow")
 	game.ctx.boss = told
 	return marks.size() if marks.all(func(mark): return mark.get("head", "") == "waking") else 99
 

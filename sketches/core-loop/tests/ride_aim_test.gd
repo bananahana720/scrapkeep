@@ -16,6 +16,7 @@ const Arena := preload("res://src/boss/arena.gd")
 
 const BEACON_SECONDS := 0.6
 const APPROACH := 16.0
+# Another speed in front of the arch: --approach=MPS
 const APPROACH_SPEED := 21.0
 const YAW_MAX_DEG := 5.0
 const PAD_TOLERANCE := 6.0
@@ -24,6 +25,7 @@ const TICK_LIMIT := 90 * 90
 var _game
 var _source: Intent.Scripted
 var _failures := 0
+var _approach_mps := APPROACH_SPEED
 var _ticks := 0
 var _started := false
 var _planted := false
@@ -35,6 +37,9 @@ var _bowl := {}
 
 
 func _initialize() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--approach="):
+			_approach_mps = float(arg.trim_prefix("--approach="))
 	_boot()
 
 
@@ -158,7 +163,7 @@ func _on_offered(offers: Array) -> void:
 	var facing: Vector3 = offer["facing"]
 	var start: Vector3 = offer["at"] - facing * APPROACH
 	var at: Vector3 = _game.ctx.terrain.drop_point(start.x, start.z, 1.05)
-	_game.player.reset_to(at, facing * APPROACH_SPEED)
+	_game.player.reset_to(at, facing * _approach_mps)
 	_game.player.body().global_position = at
 	_game.camera.snap(facing)
 	_source.hold = {"move": Vector2(0.0, 1.0)}
