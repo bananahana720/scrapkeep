@@ -166,7 +166,8 @@ func _one_mark(hz: int, left: int) -> void:
 	t.check(label + ": nor while it rolls to and fro over the middle", near.all(func(n: int) -> bool: return n == 0), str(near))
 	t.check(label + ": from mouth to mouth it changes no more than once a way", far.all(func(n: int) -> bool: return n == 0 or n == 1), str(far))
 	var other: int = _fight.alternate if _marked() == _fight.lit else _fight.lit
-	_at_rest(_over(_fight.mouth(other).lerp(_fight.centre, 0.35)))
+	# 11 m before its mouth, 35 m from the other's. The mouths of two lit tubes can stand less than 40 m apart.
+	_at_rest(_over(_fight.mouth(other).lerp(_fight.centre, 0.25)))
 	await _pass(0.15)
 	t.eq(label + ": a ball clearly at the other one moves it", _marked(), other)
 
