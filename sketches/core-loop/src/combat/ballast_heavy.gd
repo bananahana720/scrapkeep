@@ -15,7 +15,7 @@ const PLANT_WEIGHT := 2.4
 # ball keeps its speed (PlayerBall.SWARM_BOWL_WEIGHT).
 const BRACE_WEIGHT := 0.6
 # How long it lies slumped after a slam.
-const SPENT_S := 1.4
+const SLUMP_S := 1.4
 # "Hit here" on its chest, lit only then: from the body's middle, before the plates, and its size beside the lens it is.
 const LENS_AT := Vector3(0.0, 0.5, 0.7)
 const LENS_SIZE := 0.4
@@ -333,7 +333,7 @@ func _go_live() -> void:
 		tugs += 1
 		return
 	slams += 1
-	spent_left = SPENT_S
+	spent_left = SLUMP_S
 	var ring := telegraph()
 	var ball := _real_ball()
 	if ring == null or not ring.contains(ball):
