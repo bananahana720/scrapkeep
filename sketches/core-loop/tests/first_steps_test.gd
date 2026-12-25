@@ -211,6 +211,8 @@ func _physics_process(_delta: float) -> bool:
 	_game.add_child(core)
 	var cam: Camera3D = _game.camera.cam
 	_game.player.reset_to(_game.player.shown_position() + Vector3.UP * 6.0, Vector3.ZERO)
+	# No physics runs between here and the asking, so the fresh ball's brake is let go by hand.
+	_game.player.kit.brake_from_ground = false
 	_game.player.body().gravity_scale = 0.0
 	var below: Vector3 = _game.player.shown_position() + Vector3.DOWN * 5.0
 	core.global_position = below
@@ -323,6 +325,8 @@ func _plate_row(lessons, ahead: Vector3) -> void:
 		var changes := []
 		for tick in hz:
 			player.reset_to(from + ahead * (4.0 + 42.0 * tick / hz) + Vector3.UP * 6.0, ahead * 42.0)
+			# No physics runs between here and the asking, so the fresh ball's brake is let go by hand.
+			player.kit.brake_from_ground = false
 			lessons.step(1.0 / hz)
 			var asked: Array = lessons.shown.filter(func(lesson): return lesson["id"] == "slam")
 			keys.append(asked.size())

@@ -67,6 +67,8 @@ var _side := {}
 var _steered := 0.0
 # The screen's one card was refused to the leading lesson: it is not drawn and its time stands still.
 var _refused := false
+# A held key bounces the ball into the thing again and again: one press is one hit.
+var _hit_held := false
 var _lead_left := 0.0
 var _drive_done := false
 var _was_drawn := {}
@@ -95,8 +97,9 @@ func setup(game_ref, profile_ref) -> void:
 	game.events.run_started.connect(func(_class_id: String): new_run())
 	game.events.warden_engaged.connect(func(_stage: int): _lead_left = 0.0)
 	game.events.slammed.connect(func(at: Vector3, _strength: float, _flatness: float):
-		if game.flow.in_play() and not game.player.harpoon_landing() and _slam_hit(at):
-			profile.add_use("slam"))
+		if not _hit_held and game.flow.in_play() and not game.player.harpoon_landing() and _slam_hit(at):
+			profile.add_use("slam")
+			_hit_held = game.player.intent.brake_held)
 	game.events.strike_deflected.connect(_on_glanced)
 	game.events.enemy_struck.connect(_on_struck)
 	if game.events.has_signal("tree_picked"):
@@ -106,6 +109,7 @@ func setup(game_ref, profile_ref) -> void:
 
 func new_run() -> void:
 	_refused = false
+	_hit_held = false
 	_steered = 0.0
 	_lead_left = 0.0 if retired("roll") else DRIVE_LEAD
 	_drive_done = false
@@ -203,6 +207,8 @@ func step(delta: float, stage_card := false) -> void:
 		_end_chance()
 		return
 	var player = game.player
+	if _hit_held and not player.intent.brake_held:
+		_hit_held = false
 	if _lead_left > 0.0 and visible and not stage_card and not _refused:
 		_lead_left = 0.0 if player.kit.hooked or game.flow.engaged() else maxf(0.0, _lead_left - delta)
 	if _can_teach_drive() and not retired("roll"):

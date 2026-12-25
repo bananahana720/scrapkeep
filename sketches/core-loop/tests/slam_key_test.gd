@@ -32,6 +32,7 @@ var pit
 var lessons
 var bar
 var profile
+var keyboard
 
 
 func _initialize() -> void:
@@ -75,6 +76,9 @@ func _open() -> void:
 	lessons = game.hud.first_steps
 	bar = game.hud.ability_bar
 	profile = game.hud.profile
+	# A test game has no keyboard of its own.
+	keyboard = Intent.Keyboard.new()
+	keyboard.tuning = game.tuning
 
 
 func _skip_at(skip: int) -> Vector3:
@@ -152,7 +156,7 @@ func _ridden() -> void:
 	t.check("after the ride the key is back", lessons.asking() and _keys()["thing"] == ["Ctrl"], str(_keys()))
 
 
-# A player who has never fired, with a machine far off in view: the trigger's hint is due, and the slam's key at
+# A player who has never fired, with a machine far off in view, which is when the trigger is taught, and the slam's key at
 # the thing still stands, down to the last metres of the fall.
 func _never_fired() -> void:
 	_fresh()
@@ -162,13 +166,15 @@ func _never_fired() -> void:
 	await _hover(_beside(0) + Vector3.UP * UP, 0, 0.3)
 	var cam: Camera3D = game.camera.cam
 	var prey: Node3D = game.combat.spawn_enemy("chaser", cam.global_position - cam.global_basis.z * 45.0)
-	await _hover(_beside(0) + Vector3.UP * UP, 0, 0.6)
-	var due: bool = "fire" in game.hud.key_glyphs.shown_verbs()
+	await _wait(0.1)
+	var far: float = prey.global_position.distance_to(player.shown_position()) if is_instance_valid(prey) else 0.0
+	var due: bool = profile.uses("fire") == 0 and far > game.hud.key_glyphs.SHOOT_FROM and far < game.hud.key_glyphs.SHOOT_TO \
+		and cam.global_position.direction_to(prey.global_position).dot(-cam.global_basis.z) > game.hud.key_glyphs.SHOOT_CONE
 	await _hover(_skip_at(0) + Vector3.UP * UP, 0, 0.6)
 	var keys := _keys()
 	t.check("never fired, a far machine in view: Ctrl stands at the thing, and no other hint",
-		due and is_instance_valid(prey) and keys["thing"] == ["Ctrl"] and keys["prompts"].is_empty(),
-		"fire hint due beside the skip %s, over it %s" % [due, keys])
+		due and keys["thing"] == ["Ctrl"] and keys["prompts"].is_empty(),
+		"a far machine in view %s at %.0f m, over the skip %s" % [due, far, keys])
 	await _hover(_skip_at(0) + Vector3.UP * 3.0, 0, 0.3)
 	t.check("low over it, just before the ball lands, the key is still there",
 		not player.state.grounded and _keys()["thing"] == ["Ctrl"], "%s grounded %s" % [_keys()["thing"], player.state.grounded])
@@ -314,7 +320,7 @@ func _press(glyph: String, down: bool) -> void:
 func _slams(glyph: String) -> bool:
 	_fresh()
 	await _hover(_skip_at(0) + Vector3.UP * UP, 0, 0.3)
-	player.source = game.keyboard
+	player.source = keyboard
 	await _wait(0.1)
 	player.body().gravity_scale = 1.0
 	_press(glyph, true)
