@@ -38,7 +38,8 @@ const LOSS := 0.5
 const LOSS_FROM_MPS := 7.0
 const LANDING_MPS := 5.0
 const STEEP_Y := 0.707
-const SQUARE_DOT := 0.82
+# So straight on, any flat wall takes half the speed: measured on the box's own flat side, at 0.81 half of it is left.
+const SQUARE_DOT := 0.8
 const NOTCH_DOT := -0.26
 # The keys of the keyboard, as turns of 45 degrees away from the way the ball was going.
 const KEYS := {4: "back", 2: "side", 6: "other side", 3: "back and side", 5: "back and other side", 1: "on and side", 7: "on and other side"}
