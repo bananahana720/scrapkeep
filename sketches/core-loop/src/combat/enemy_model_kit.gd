@@ -2,6 +2,7 @@ extends RefCounted
 
 const WornPaint := preload("res://src/core/worn_paint.gd")
 const Palette := preload("res://src/core/palette.gd")
+const DIGITS := preload("res://assets/textures/surfaces/worn_digits.webp")
 
 # Inside the chase arm, dissolve foreground armour before it fills the lens.
 # Tall articulated parts can cross the sight line farther down the arm.
@@ -99,9 +100,21 @@ instance uniform float inst_bare = 0.0;
 // Where the blow landed, in the space of the mesh, and how far the flaking goes.
 instance uniform vec4 inst_blow = vec4(0.0, 0.0, 0.0, 1.0);
 instance uniform float inst_dim = 0.0;
+// The old crew number under the paint: its middle in the space of the mesh and half its
+// height, then the number itself and which axes of the mesh are sideways and up (1 to 6).
+instance uniform vec4 inst_stencil : instance_index(9) = vec4(0.0);
+instance uniform vec3 inst_number : instance_index(10) = vec3(0.0);
+uniform sampler2D digits : filter_linear_mipmap_anisotropic, repeat_disable;
 
 varying vec3 v_local_pos;
 varying vec3 v_local_nrm;
+
+vec3 mesh_axis(float code) {
+	vec3 axis = vec3(0.0);
+	int i = int(code + 0.5) - 1;
+	axis[i < 3 ? i : i - 3] = i < 3 ? 1.0 : -1.0;
+	return axis;
+}
 
 void vertex() {
 	v_local_pos = VERTEX;
@@ -150,6 +163,33 @@ void fragment() {
 		float light = dot(col, vec3(0.30, 0.59, 0.11));
 		gone *= smoothstep(0.03, 0.045, light);
 		col = mix(col, clamp(light * 0.5, 0.024, 0.15) * vec3(1.32, 0.93, 0.68), gone);
+		if (inst_stencil.w > 0.0) {
+			vec3 side = mesh_axis(inst_number.y);
+			vec3 up = mesh_axis(inst_number.z);
+			float facing = dot(normalize(v_local_nrm), side);
+			vec3 off = (v_local_pos - inst_stencil.xyz) / inst_stencil.w;
+			vec2 spot = vec2(dot(off, cross(up, side * sign(facing))), dot(off, up));
+			// The paint over it lets go in a ragged patch, and the patch is bare metal.
+			float edge = max(abs(spot.x) - 1.45, abs(spot.y) - 1.15) + 0.22 * sin(spot.x * 5.1 + 2.0 * sin(spot.y * 3.7)) * sin(spot.y * 6.3 + spot.x);
+			float bared = (1.0 - smoothstep(-0.03, 0.03, edge)) * step(0.5, abs(facing)) * smoothstep(0.35, 0.75, inst_bare);
+			vec2 plate = vec2(spot.x / 2.4 + 0.5, spot.y * 0.5 + 0.5);
+			float ink = 0.0;
+			if (plate.x > 0.0 && plate.x < 1.0 && plate.y > 0.0 && plate.y < 1.0) {
+				float place = floor(plate.x * 2.0);
+				float digit = mod(floor(inst_number.x / (place < 1.0 ? 10.0 : 1.0)), 10.0);
+				ink = smoothstep(0.35, 0.65, texture(digits, vec2((digit + fract(plate.x * 2.0)) / 10.0, 1.0 - plate.y)).r);
+				ink *= 0.45 + 0.35 * flake;
+			}
+			gone = max(gone, bared);
+			col = mix(col, mix(vec3(0.062, 0.044, 0.032), vec3(0.50, 0.44, 0.33), ink), bared);
+		}
+	}
+	if (inst_dim > 0.0) {
+		// Eyes and marks painted to look lit go out with the lamps: red and orange turn to cold slag.
+		float hot = smoothstep(0.45, 0.8, (col.r - col.b) / max(col.r, 0.001)) * smoothstep(0.10, 0.28, col.r);
+		col = mix(col, vec3(0.035, 0.033, 0.034) + 0.10 * dot(col, vec3(0.30, 0.59, 0.11)), hot * inst_dim * 0.94);
+		// And nothing on it is bright any more: a white eye that is not lit is a grey one.
+		col *= mix(1.0, min(1.0, 0.16 / max(dot(col, vec3(0.30, 0.59, 0.11)), 0.001)), inst_dim);
 	}
 	float reaction = mask_reaction ? COLOR.a : 1.0;
 	col = mix(col, inst_flash_albedo.rgb, clamp(inst_flash_albedo.a, 0.0, 1.0) * reaction);
@@ -220,6 +260,11 @@ static func enamel_trim(paint: StandardMaterial3D, tint: Color) -> void:
 	paint.emission_enabled = true
 	paint.emission = tint
 	paint.emission_energy_multiplier = 0.32
+	edge_light(paint)
+
+
+# A light along its edges, and none of its own: a hit's flash ends with every glow on this paint switched off.
+static func edge_light(paint: StandardMaterial3D) -> void:
 	paint.rim_enabled = true
 	paint.rim = 0.7
 
@@ -262,7 +307,7 @@ static func _archetype_shader() -> Shader:
 
 
 static func uses_sightline(shader: Shader) -> bool:
-	return shader != null and (shader == _archetype_shader_base or shader == WornPaint.SHADER)
+	return shader != null and (shader == _archetype_shader_base or shader == WornPaint.SHADER or shader.code.contains("elite_attachment_sightline"))
 
 
 # A second pass, such as an ink line or a worn edge, for a body that is open round the ball.
@@ -342,6 +387,7 @@ static func shared_archetype_material(key: String, opts := {}) -> ShaderMaterial
 	if has_finish_rows and opts.has("finish_rows"):
 		mat.set_shader_parameter("finish_rows", opts["finish_rows"])
 	mat.set_shader_parameter("use_uv_atlas", opts.has("atlas"))
+	mat.set_shader_parameter("digits", DIGITS)
 	mat.set_shader_parameter("painted_tex", opts.get("atlas", Palette.painted_texture()))
 	mat.set_shader_parameter("tex_scale", float(opts.get("tex_scale", 0.5)))
 	mat.set_shader_parameter("mat_roughness", float(opts.get("roughness", 0.8)))
@@ -364,12 +410,28 @@ static func wear(view: GeometryInstance3D) -> void:
 	elif view is MeshInstance3D and view.mesh != null:
 		for surface in view.mesh.get_surface_count():
 			view.set_surface_override_material(surface, _wearable(view.get_active_material(surface)))
+	elif view is MultiMeshInstance3D and view.multimesh != null and view.multimesh.mesh != null:
+		view.material_override = _wearable(view.multimesh.mesh.surface_get_material(0))
+
+
+# Two digits on the bared metal of a mesh, on both of its sides. Shows as the paint goes.
+static func stencil(view: GeometryInstance3D, middle: Vector3, half_height: float, side: Vector3, up: Vector3, number: int) -> void:
+	view.set_instance_shader_parameter(&"inst_stencil", Vector4(middle.x, middle.y, middle.z, half_height))
+	view.set_instance_shader_parameter(&"inst_number", Vector3(number, _axis_code(side), _axis_code(up)))
+
+
+static func _axis_code(way: Vector3) -> int:
+	var axis := way.abs().max_axis_index()
+	return axis + (1 if way[axis] > 0.0 else 4)
 
 
 static func _wearable(mat: Material) -> Material:
 	var plain := mat as StandardMaterial3D
 	if plain == null or plain.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
 		return mat
+	# What shone by itself is only its dark glass now.
+	if plain.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
+		return shared_archetype_material("worn|glass", {"albedo": Palette.CHARCOAL, "roughness": 0.3})
 	var opts := {"albedo": plain.albedo_color, "use_vertex_color": plain.vertex_color_use_as_albedo, "metallic": plain.metallic, "roughness": plain.roughness}
 	# Armour with pictures of its own keeps them: without them bare metal turns black.
 	var own := ""

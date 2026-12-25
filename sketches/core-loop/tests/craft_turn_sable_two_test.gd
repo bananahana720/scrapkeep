@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Palette := preload("res://src/core/palette.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Augments := preload("res://src/movement/augments.gd")
@@ -122,6 +123,7 @@ func _fence(hz: int, first: String) -> void:
 	await _wait(0.2)
 	_t.eq("two ends are one, %s" % named, _combat.sable.fence().size(), 2)
 	_t.check("and the wire is seen, %s" % named, _combat.sable.wire_shown())
+	_t.eq("the strip under it is the cream of a strike, %s" % named, _player.indicator.shapes.get("sable_fence", {}).get("color"), Palette.LEDGER_CREAM)
 	var once: float = on.max_hp - on.hp
 	_t.check("a machine on it is shocked, %s" % named, once > 0.0)
 	await _wait(Weapons.FENCE_TICK * 2.0)

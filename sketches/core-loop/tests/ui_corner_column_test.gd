@@ -13,7 +13,8 @@ const MusicCredit := preload("res://src/presentation/music_credit.gd")
 # pill landed on a two-line plate's second line. C1: in play the chip is alone and the plate and the
 # pill wait. C2: each piece ends inside the screen's right edge. C3: on a menu, where the chip is
 # away, the plate takes the top slot. C4: the plate, two lines tall, ends inside the top band
-# (screen_regions.gd). C5: after the run the plate and the pill each come up, one at a time.
+# (screen_regions.gd). C5: after the run the plate and the pill each come up, one at a time: the plate on the
+# end page, and the pill, which asks for a key that page does not answer, once it is left.
 # C7: a marked track on the air. The chip carries its credit folded and swollen, and on every frame
 # of a dial turn, with a wide toast up, stays inside the top band and clear of the toast column.
 
@@ -71,6 +72,7 @@ func _run() -> void:
 	var with_plate: Array = []
 	var with_pill: Array = []
 	var together := false
+	var pill_on_page := false
 	waited = 0.0
 	bound = ScreenBusy.SETTLE * 2.0 + hud.ACH_TOTAL * float(hud.tune_waiting().size() + hud.ach_waiting().size() + 1) + hud.LORE_TOTAL + 2.0
 	while waited < bound and (with_plate.is_empty() or with_pill.is_empty()):
@@ -83,8 +85,13 @@ func _run() -> void:
 			with_plate = now
 		if now_names == ["pill"] and with_pill.is_empty():
 			with_pill = now
+		if game.flow.state_name() == "summary":
+			pill_on_page = pill_on_page or now_names.has("pill")
+			if not with_plate.is_empty():
+				game.flow.show_title()
 	_t.check("C5 after the run the plate and the pill each come up, one at a time", not with_plate.is_empty() and not with_pill.is_empty() and not together,
 		"plate %s, pill %s, together %s, %.2f s of %.2f" % [with_plate, with_pill, together, waited, bound])
+	_t.check("C5 the pill stays off the end page", not pill_on_page and not with_plate.is_empty(), "pill on the page %s" % pill_on_page)
 	for rects in [with_plate, with_pill]:
 		var what: String = rects[0]["name"] if rects.size() == 1 else "none"
 		var rect: Rect2 = rects[0]["rect"] if rects.size() == 1 else Rect2()

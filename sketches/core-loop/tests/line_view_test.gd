@@ -69,6 +69,7 @@ func _run() -> void:
 	_lock(view, player)
 	_lock_at_rim(view, player, camera)
 	_transients(view, player)
+	_star(view, player, camera)
 	_reticle(player)
 	_colours()
 	view.free()
@@ -152,6 +153,29 @@ func _toward_lens(view, player, camera) -> void:
 
 
 # A hook thrown at nothing: the arm on the ball turns to the rope it starts from, and pale barbs mark the hook's end.
+func _star(view, player, camera) -> void:
+	var was: Transform3D = camera.global_transform
+	var ball: Vector3 = player.shown_position()
+	camera.global_position = ball + Vector3(0.0, 2.5, 9.0)
+	camera.look_at(ball)
+	for metres: float in [3.0, 7.0, 25.0]:
+		player.kit.hooked = false
+		_settle(view)
+		player.kit.hooked = true
+		player.kit.on_body = false
+		player.kit.anchor = camera.global_position - camera.global_basis.z * metres
+		var most := 0.0
+		for i in 60:
+			view.step(FRAME)
+			if view.bite_spark_active():
+				most = maxf(most, view.bite_spark.global_basis.x.length() * 0.48 / metres)
+		_t.check("the bite's star is seen and never fills the picture", most > (0.03 if metres > 20.0 else 0.1) and most < 0.18,
+			"%.0f m before the lens: a ray is %.2f of the way to it" % [metres, most])
+	player.kit.hooked = false
+	_settle(view)
+	camera.global_transform = was
+
+
 func _empty_throw(view, player) -> void:
 	var hero := HeroAssets.new()
 	var pod := Node3D.new()
