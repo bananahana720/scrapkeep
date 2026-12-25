@@ -3026,7 +3026,7 @@ func _step_elite_attack(dt: float) -> void:
 			at = _ball() - heading * float(row.length) * 0.5
 		_elite_warn = Telegraph.lane(world_root, terrain, row.telegraph, at, heading, row.length, row.width, row.reach)
 	else:
-		at = at - heading * float(row.offset) if row.has("offset") else _EliteAffixes.ring_at(row, at, _ball())
+		at = at - heading * float(row.offset) if row.has("offset") else _EliteAffixes.ring_at(row, at, _ball(), row.radius)
 		_elite_warn = Telegraph.ring(world_root, terrain, row.telegraph, at, row.radius, row.reach)
 	_elite_warn.mechanic_tag = row.mechanic_tag
 	_elite_warn.warn_seconds = row.warn_seconds

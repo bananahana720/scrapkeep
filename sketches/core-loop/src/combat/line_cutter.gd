@@ -295,14 +295,16 @@ func _live(_delta: float) -> bool:
 	throws += 1
 	var player = _player()
 	var ball := _real_ball()
-	if player == null or not ring.contains(ball):
+	if player == null:
 		return false
 	if aim == "landing":
-		if player.state.grounded:
+		if ring.contains(ball) and player.state.grounded:
 			landing_hits += 1
 			hit_player.emit(LANDING_DAMAGE, Vector3.ZERO)
 		else:
-			dodged += 1
+			_dodge(ball)
+		return false
+	if not ring.contains(ball):
 		return false
 	if player.kit.hooked and not player.kit.gliding and not _over_gap(ball):
 		grazed += 1
@@ -312,10 +314,14 @@ func _live(_delta: float) -> bool:
 		hit_player.emit(STING, Vector3.ZERO)
 		_offer_rebite(player)
 	else:
-		dodged += 1
-		if fleet != null:
-			fleet.discover("line_cut", ball)
+		_dodge(ball)
 	return false
+
+
+func _dodge(ball: Vector3) -> void:
+	dodged += 1
+	if fleet != null:
+		fleet.discover("line_cut", ball)
 
 
 func _live_boomerang(lane: Node3D) -> bool:

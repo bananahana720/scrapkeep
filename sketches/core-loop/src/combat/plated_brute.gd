@@ -37,6 +37,7 @@ const YANK_CANCEL_SPEED := 11.0
 const CHARGE_PAD_DROP := -0.35
 const CHARGE_LEAN_ANGLE := 18.0
 const SLAM_WARN := 1.1
+const AFFIX_GROWN_WARN := 0.3
 const SLAM_LIVE := 0.15
 
 var plates := 1
@@ -351,11 +352,16 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 		_stagger()
 
 
+# A bigger machine draws a bigger mark, and a bigger mark takes longer to leave.
+func _affix_warn() -> float:
+	return float(affix.warn_seconds) + (mark_size - 1.0) * AFFIX_GROWN_WARN
+
+
 func attack_lead(to_ball: Vector3) -> float:
 	if _can_hurl(to_ball):
 		return SLAM_WARN
 	if not affix.is_empty() and _next_affix:
-		return float(affix.warn_seconds)
+		return _affix_warn()
 	if _can_charge(to_ball):
 		return CHARGE_WARN + maxf(0.0, to_ball.length() - CHARGE_HIT_REACH) / CHARGE_SPEED
 	return SLAM_WARN
@@ -386,12 +392,12 @@ func _commit(to_ball: Vector3) -> Node3D:
 	_affix_attack = not affix.is_empty() and _next_affix
 	if not affix.is_empty():
 		_next_affix = not _next_affix
-		warn_seconds = float(affix.warn_seconds) if _affix_attack else SLAM_WARN
+		warn_seconds = _affix_warn() if _affix_attack else SLAM_WARN
 	if _affix_attack:
 		live_seconds = SLAM_LIVE
 		match String(affix.behaviour):
 			"target_stamp", "slag_wake", "pressure_surge", "cave_tremor", "rubble_shell", "burrow_ambush", "line_snare":
-				return _commit_ring(Threat.Type.INSTANT, EliteAffixes.ring_at(affix, global_position, _ball()), affix.radius, affix.reach)
+				return _commit_ring(Threat.Type.INSTANT, EliteAffixes.ring_at(affix, global_position, _ball(), grown(affix.radius)), affix.radius, affix.reach)
 			"rail_strike":
 				return _commit_lane(Threat.Type.LANE, global_position, to_ball, affix.length, affix.width, affix.reach)
 			"rear_blast":
@@ -427,7 +433,7 @@ func _voice(tele: Node3D) -> void:
 	super(tele)
 	if _affix_attack:
 		tele.mechanic_tag = String(affix.mechanic_tag)
-		tele.warn_seconds = float(affix.warn_seconds)
+		tele.warn_seconds = _affix_warn()
 	elif _charging:
 		tele.mechanic_tag = "klaxon"
 		tele.warn_seconds = CHARGE_WARN
