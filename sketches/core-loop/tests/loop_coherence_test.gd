@@ -1,3 +1,4 @@
+# PLANT --plant-lost-sound -> [event kinds sound]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -153,8 +154,14 @@ func _check_event_kinds() -> void:
 		names.append(sig["name"])
 	for kind in names:
 		var row: Dictionary = EventKinds.row(kind)
+		if "--plant-lost-sound" in OS.get_cmdline_user_args() and kind == "boss_defeated":
+			row = row.merged({"sound": ""}, true)
 		if row.is_empty():
 			missing.append("%s (no row)" % kind)
+		elif String(EventKinds.SILENT.get(kind, "")).strip_edges() != "":
+			# Silent on purpose, with its reason. A row that has a sound all the same is a leftover excuse.
+			if String(row.get("sound", "")).strip_edges() != "":
+				missing.append("%s (excused, but has a sound)" % kind)
 		elif String(row.get("sound", "")).strip_edges() == "":
 			missing.append("%s (no sound)" % kind)
 	for kind in EventKinds.ROWS:

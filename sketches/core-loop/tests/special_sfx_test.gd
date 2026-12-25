@@ -1,3 +1,4 @@
+# PLANT --plant-lost-file -> [76 special, score, roster and field tool sounds come from a file]
 extends SceneTree
 
 const Synth := preload("res://src/presentation/synth.gd")
@@ -14,7 +15,9 @@ var _t := T.new("special_sfx_test")
 
 func _initialize() -> void:
 	var ids: Array = SfxBank.FILE_SOUNDS.keys()
-	_t.eq("41 special, score and roster cues plus two field tool sounds", ids.size(), 43)
+	if T.plant_active("--plant-lost-file"):
+		ids.pop_back()
+	_t.eq("76 special, score, roster and field tool sounds come from a file", ids.size(), 76)
 	_t.check("signing and backing out have distinct recordings",
 		SfxBank.samples("field_sign") != SfxBank.samples("field_withdraw"))
 	for id in ids:

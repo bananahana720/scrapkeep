@@ -1,3 +1,4 @@
+# PLANT --plant-flat -> [slam radius on m450]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -17,14 +18,9 @@ const Augments := preload("res://src/movement/augments.gd")
 # Evidence limit: the throw, the slam and the blink run through the real Game; the glide is
 # the real Augments._glide on stand-in state. Nothing here says a wider blast is fun to place.
 
+const AugmentKit := preload("res://src/movement/augment_kit.gd")
 const MASSES := [0.0, 450.0, 990.0]
 const LANDING := Vector3(6.0, 0.0, 6.0)
-
-class Kit:
-	var gliding := false
-	var slamming := false
-	func on(_key: String) -> bool:
-		return true
 
 class Body:
 	var linear_velocity := Vector3.ZERO
@@ -130,7 +126,7 @@ func _throw(mass: float) -> Dictionary:
 
 
 func _slam(mass: float) -> Array:
-	_game.run.mass = mass
+	_game.run.mass = 0.0 if "--plant-flat" in OS.get_cmdline_user_args() else mass
 	_combat.sticky.clear()
 	_game.events.demo_slammed.emit(_player.ball_position() + Vector3.DOWN * 0.9)
 	return _combat.sticky.live(true).duplicate()
@@ -228,12 +224,14 @@ func _glide() -> void:
 	var speeds: Array = []
 	for m in MASSES:
 		_game.run.mass = m
-		var kit := Kit.new()
+		var kit := AugmentKit.new()
+		# Under an open sky everybody has the sail.
+		kit.open_sky = true
 		var body := Body.new()
 		body.linear_velocity = Vector3(0.0, -12.0, -9.0)
 		Augments._glide(kit, Grounded.new(), _player.tuning, Held.new(), Basis.IDENTITY, body, 0.016)
 		speeds.append(body.linear_velocity)
-	_check("glide speed equal", speeds[0].is_equal_approx(speeds[1]) and speeds[1].is_equal_approx(speeds[2]) and speeds[0].length() > 0.0,
+	_check("glide speed equal", speeds[0].is_equal_approx(speeds[1]) and speeds[1].is_equal_approx(speeds[2]) and speeds[0].y > -12.0,
 		"glide velocity %s / %s / %s at mass 0 / 450 / 990" % [speeds[0], speeds[1], speeds[2]])
 
 

@@ -1,3 +1,4 @@
+# PLANT --plant-lost-kind -> [each round adds exactly one element]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -8,6 +9,7 @@ const Parts := preload("res://src/build/parts.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 const Rows := preload("res://src/core/event_kinds.gd")
+const PackMuster := preload("res://src/combat/pack_muster.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const Schema := preload("res://src/world/park/park_schema.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -109,7 +111,7 @@ func _run() -> void:
 func _boot_game() -> void:
 	game = Game.new()
 	game.test_mode = true
-	game.table = "alpha"
+	game.table = "park"
 	root.add_child(game)
 	while game.flow == null:
 		await physics_frame
@@ -387,6 +389,7 @@ func _rounds() -> void:
 	var floor_s: float = Schema._lead_floor({"family": "natural", "kind": "lightning", "effect": {}})
 	var formula := true
 	var additions := true
+	var strangers := []
 	var lead := true
 	var visible := true
 	var payments := true
@@ -414,12 +417,19 @@ func _rounds() -> void:
 			visible = visible and s.fog.announced and saw_geometry
 			lead = lead and announced_at >= 0.0 and spawn_at - announced_at >= floor_s - 0.000001
 			var want: float = (float(owner.base) + float(owner.step) * round_index) * capped
-			formula = formula and absf(s.round_credits - want) / want <= 0.01 and s.pack.size() == floori(want / float(owner.enemy_credit))
+			formula = formula and absf(s.round_credits - want) / want <= 0.01 and s.pack.size() == mini(floori(want / float(owner.enemy_credit)), PackMuster.MAX_PACK)
 			times.append({"D": difficulty, "round": round_index + 1, "announced_s": announced_at, "spawn_s": spawn_at, "lead_floor_s": floor_s, "geometry_before_spawn": saw_geometry, "credits": s.round_credits, "expected_credits": want})
 			var seen := {}
 			for enemy in s.pack:
 				seen[String(enemy.kind)] = true
-			additions = additions and s.round_elements == owner.elements.slice(0, round_index + 1) and seen.keys() == s.round_elements
+			if "--plant-lost-kind" in OS.get_cmdline_user_args():
+				seen.erase(seen.keys().back())
+			# The round's credits decide how many come; a crew too large is cut to the size a pack may have.
+			var called := range(floori(want / float(owner.enemy_credit))).map(func(i): return s.round_elements[i % s.round_elements.size()])
+			var due: Array = acts.muster(called).map(func(rank): return rank.kind)
+			if s.round_elements != owner.elements.slice(0, round_index + 1) or not _same_kinds(seen.keys(), due):
+				additions = false
+				strangers.append([difficulty, round_index + 1, s.round_elements, seen.keys(), due])
 			var wallet_before_clear: int = game.run.cogs
 			_kill(s.pack)
 			acts.step_pocket(s, H, s.global_position)
@@ -432,11 +442,16 @@ func _rounds() -> void:
 		acts.clear()
 	print("round announcement and spawn timeline: " + JSON.stringify(times))
 	t.check("round credits formula within 1 percent with D capped", formula and times.size() == 2 * int(owner.rounds), "below-cap and above-cap D; owning RULES base=%s step=%s cap=%s enemy_credit=%s; threshold 1 percent" % [owner.base, owner.step, owner.difficulty_cap, owner.enemy_credit])
-	t.check("each round adds exactly one element", additions, "actual spawned archetypes match one new owner element per round at both difficulties")
+	t.check("each round adds exactly one element", additions, "spawned kinds match one new owner element per round at both difficulties; not so in %s" % str(strangers))
 	t.check("pay events equal round count", payments, "each difficulty: collected reward count = owner rounds; actual part grants and wallet = collected count x PAY_SCRAP")
 	t.check("round clear adds no bonus cogs before collection", clear_has_no_bonus, "encounter credits fund spawns only; wallet rises on collected rewards")
 	t.check("safe zone announced at least natural family lead", lead, "actual announcement-to-spawn intervals >= owner family floor %.3f s" % floor_s)
 	t.check("safe zone announcement is visible before activation", visible, "six actual telegraphs set announced and expose committed safe-disc geometry before fog or enemies activate")
+
+
+# A crew that came whole, whatever order its machines arrived in.
+static func _same_kinds(a: Array, b: Array) -> bool:
+	return a.all(func(kind): return kind in b) and b.all(func(kind): return kind in a)
 
 
 func _phase_matches(s, phase: String, audio, since: int, count: int) -> bool:
