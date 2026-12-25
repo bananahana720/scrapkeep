@@ -113,6 +113,8 @@ var _rim_parts: Array[int] = []
 # Its solid parts from enemy_footprint.gd, and the same again for a kind that lays one down or swings one away.
 var _solid_parts: Array[int] = []
 var _loose_parts: Array[int] = []
+# Counted by the machine itself, so the same fight goes the same way whenever it starts.
+var _fit_turn := 0
 var _spent_left := 0.0
 
 
@@ -177,6 +179,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 		if _eye != null and is_instance_valid(_eye):
 			_eye.visible = true
 			_eye.go_out()
+	_fit_turn = 0
 	_level_solid()
 	if walk_speed > 0.0 and not kind in GAIT_SKIP:
 		if _gait == null:
@@ -237,7 +240,8 @@ func ground_height(at: Vector3) -> float:
 # Brings its solid in line with what stands on it now. A part comes back only when the ball is `clear` metres off.
 func fit_solid(clear: float) -> void:
 	if not _loose_parts.is_empty():
-		Footprint.refit(self, kind, half_height / body_size, _loose_parts, _real_ball() if clear > 0.0 else Vector3.ZERO, clear)
+		Footprint.refit(self, kind, half_height / body_size, _loose_parts, _real_ball() if clear > 0.0 else Vector3.ZERO, clear, _fit_turn)
+		_fit_turn += 1
 
 
 # One step of its turn towards this heading.

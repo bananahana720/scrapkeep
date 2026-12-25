@@ -135,17 +135,16 @@ static func has_loose_parts(kind: String) -> bool:
 # Makes solid what is there and lets go of what is not. A part that comes back waits until the ball at
 # `ball` is `clear` metres away from it, so it never appears inside the ball. Of a part that hangs into a hillside
 # only what is above the ground is solid, or the hill would lift the machine off its wheels.
-static func refit(body: CharacterBody3D, kind: String, height: float, owners: Array[int], ball: Vector3, clear: float) -> void:
+static func refit(body: CharacterBody3D, kind: String, height: float, owners: Array[int], ball: Vector3, clear: float, turn: int) -> void:
 	var changed := false
-	# Asking for the ground is the dear part, so a part that stays out is measured in turn with the others.
-	var turn := Engine.get_physics_frames() % maxi(owners.size(), 1)
+	# Asking for the ground is the dear part, so a part that stays out is measured when it is its turn.
 	for i in owners.size():
 		var part: Array = PARTS[kind][i]
 		if part.size() < 3:
 			continue
 		var out: bool = body.solid_part_out(part[2])
 		var was_out := body.is_shape_owner_disabled(owners[i])
-		if out and was_out or not out and not was_out and clear > 0.0 and i != turn:
+		if out and was_out or not out and not was_out and clear > 0.0 and i != turn % owners.size():
 			continue
 		var above := _levelled(_part_box(part, height, 1.0), height, body.global_basis.y.length())
 		if not out:
