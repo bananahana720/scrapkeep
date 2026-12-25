@@ -28,12 +28,13 @@ const ROOMS := {
 	},
 }
 
+# A room stands at the end of the lane at `at`. `aside` moves it across that lane, to its door's left, off what runs there.
 const STAGE_ROOMS := {
 	"spillway_dam_vault": {
-		"world": 1, "map": "park_dam", "site": "crest_rail", "at": [146, 659.5], "face": [-1, 0], "skill": "momentum",
+		"world": 1, "map": "park_dam", "site": "crest_rail", "at": [146, 659], "face": [-1, 0], "aside": 4.0, "skill": "momentum",
 		"front": "vault_shutter", "housing": "w1_pier",
-		"name": "East Abutment Vault",
-		"log": "Maintenance tally: east abutment locker bolted shut after the high-water shift. Wrenches still hung by size. Nobody logged the last check-in.",
+		"name": "Crest Vault",
+		"log": "Maintenance tally: crest locker bolted shut after the high-water shift. Wrenches still hung by size. Nobody logged the last check-in.",
 	},
 	"dig_cenote_alcove": {
 		"world": 2, "map": "park_sinkhole", "site": "west_cenote", "at": [-296, -232], "skill": "abilities",
@@ -220,6 +221,8 @@ static func room_sites(map_id: String, profile, sitting := false) -> Array:
 				"at": Vector2(float(r["at"][0]), float(r["at"][1])), "pay": ROOM_PAY.duplicate(true)}
 			if r.has("face"):
 				row["face"] = Vector2(float(r["face"][0]), float(r["face"][1])).normalized()
+			if r.has("aside"):
+				row["aside"] = float(r["aside"])
 			copy_front(row, r)
 			out.append(row)
 	return out
@@ -237,6 +240,8 @@ static func stage_room_sites(map_id: String, profile, sitting := false) -> Array
 				"at": Vector2(float(r["at"][0]), float(r["at"][1])), "pay": ROOM_PAY.duplicate(true)}
 			if r.has("face"):
 				row["face"] = Vector2(float(r["face"][0]), float(r["face"][1])).normalized()
+			if r.has("aside"):
+				row["aside"] = float(r["aside"])
 			copy_front(row, r)
 			out.append(row)
 	return out
