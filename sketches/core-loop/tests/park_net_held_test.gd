@@ -7,11 +7,13 @@ extends SceneTree
 # The hollow under a water tube once held a ball for good, and the net does not know that hollow: a ball there lies on the
 # park's own ground. It is not fetched now either. The hollow is filled with solid rock instead, so what is asked there is
 # that no ball fits, at any height between the ground and the tube.
-# `-- --phase=3` asks one phase, `--places=tubes` or `--places=slab` one kind, `--rate=60` sets the physics steps a second.
+# The phases run side by side, each in a game of its own. `-- --phase=3` asks one,
+# `--places=tubes` or `--places=slab` one kind, `--rate=60` sets the physics steps a second.
 # PLANT --plant-still -> [gets away or is fetched], the ball lies on open ground and nobody steers
 # PLANT --plant-hollow -> [no ball fits under the tube], the rock that fills the hollows is gone
 
 const Augments := preload("res://src/movement/augments.gd")
+const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
@@ -19,6 +21,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const WaterTube := preload("res://src/world/water_tube.gd")
 
 const STAGE := 4
+const PHASES := [2, 3, 4]
 const TUBES := [Vector2(-44.90, 367.40), Vector2(-36.61, 366.39)]
 # So far round each place, and in such steps, a ball is tried. A tube this far over the ground leaves an open way.
 const ROUND_M := 3.0
@@ -62,6 +65,9 @@ func _initialize() -> void:
 			_phase = int(arg.trim_prefix("--phase="))
 		if arg.begins_with("--places="):
 			_places = arg.trim_prefix("--places=")
+	if _phase == 0:
+		_all()
+		return
 	_run.call_deferred()
 
 
@@ -73,20 +79,35 @@ func _physics_process(_delta: float) -> bool:
 
 func _run() -> void:
 	print("[held] physics at %d a second" % Engine.physics_ticks_per_second)
-	for phase in [2, 3, 4] if _phase == 0 else [_phase]:
-		if _places != "slab":
-			await _enter(phase - 1)
-			_strike()
-			await _seconds(6.0)
-			for place: Vector2 in TUBES:
-				_filled("phase %d" % phase, place)
-			_game.free()
-			await physics_frame
+	await _enter(_phase - 1)
+	if _places == "tubes":
+		_strike()
+		await _seconds(6.0)
+	else:
+		await _asked("phase %d" % _phase, SLAB.map(func(place: Vector2) -> Vector3: return Vector3(place.x, SLAB_Y, place.y)))
+	if _places != "slab":
+		for place: Vector2 in TUBES:
+			_filled("phase %d" % _phase, place)
+	_game.free()
+	await physics_frame
+	quit(_t.verdict())
+
+
+# Each phase in a game of its own, side by side.
+func _all() -> void:
+	var jobs := PHASES.map(func(phase: int) -> Dictionary:
+		return {"script": "res://tests/park_net_held_test.gd", "args": ["--phase=%d" % phase] + Array(OS.get_cmdline_user_args())})
+	var at := 0
+	for result: Dictionary in ChildRuns.run(jobs, 800.0, PHASES.size()):
+		var asked := 0
+		for line in String(result["log"]).split("\n"):
+			asked += int("touched" in line)
+			if "[held]" in line or "-> " in line or "SCRIPT ERROR" in line:
+				print(line)
+		_t.check("phase %d: a ball held gets away or is fetched, and can leave" % PHASES[at], result["code"] == 0 and not result["timed_out"])
 		if _places != "tubes":
-			await _enter(phase - 1)
-			await _asked("phase %d" % phase, SLAB.map(func(place: Vector2) -> Vector3: return Vector3(place.x, SLAB_Y, place.y)))
-			_game.free()
-			await physics_frame
+			_t.eq("phase %d: every place was asked" % PHASES[at], asked, SLAB.size())
+		at += 1
 	quit(_t.verdict())
 
 
