@@ -24,10 +24,16 @@ const WAY_M := 1.0
 const WAYS := 16
 const CLIMBS: Array[float] = [0.0, 0.35, 0.7]
 const TRIED_WAY := 0.7
-# Three ways that failed, two of them at least 135 degrees apart, prove it too, though the player never tried the free one.
-# In a corner a ball can roll out of, ways that far apart do not all fail.
+# Three ways that failed all round, with no more than 225 degrees between any two neighbours, prove it too, though the
+# player never tried the free one. In a corner a ball can roll out of, ways that far round do not all fail. Three keys
+# leave 180 degrees, a stick turned by a third each time 120.
 const ROUND := 3
-const ROUND_WIDE := -0.7
+const ROUND_OPEN := deg_to_rad(225.0)
+# Where a jump would bring the ball out, the player gets this much longer to think of it. It is out when it can go up this
+# far at least and then this far to a side.
+const JUMP_S := 3.0
+const JUMP_UP_M := 1.0
+const JUMP_OUT_M := 3.0
 # The ball in its own seat touches what it lies on, so the look around is taken with a slightly smaller one.
 const LOOK_M := -0.1
 const ROOF_M := 0.25
@@ -85,8 +91,8 @@ func step(delta: float, ctx) -> bool:
 	if _held(ctx):
 		_forget()
 	_pen.step(delta, player, ball, way, moved)
-	if _pen.due() and _all_round(_pen.failed()) and not Look.new(player, Pen.MOVING_M).moving_at(ball) \
-			and not _pushed(ctx, ball) and _way_out(ctx, ball, _pen.from).is_finite():
+	if _pen.due() and _all_round(_pen.failed()) and (_pen.waited() or not Look.new(player, Pen.MOVING_M).moving_at(ball)) \
+			and not (_pen.pushed_s < Pen.PENNED_S + JUMP_S and _jumps_out(player, ball)) and not _pushed(ctx, ball) and _way_out(ctx, ball, _pen.from).is_finite():
 		_going = {"from": ball, "failed": _pen.failed(), "pen": true}
 		return _go(ctx, ball)
 	if _tries.is_empty() or ball.distance_to(_still_at) >= STILL_M:
@@ -101,6 +107,8 @@ func step(delta: float, ctx) -> bool:
 		return false
 	_look_s = _pushed_s + LOOK_AGAIN_S
 	if not _wedged(ctx, ball, failed):
+		return false
+	if _pushed_s < STUCK_S + JUMP_S and _jumps_out(player, ball):
 		return false
 	if not _way_out(ctx, ball).is_finite():
 		return false
@@ -249,8 +257,27 @@ func _pushed(ctx, ball: Vector3) -> bool:
 
 
 func _all_round(failed: Array[Dictionary]) -> bool:
-	return failed.size() >= ROUND and failed.any(func(one: Dictionary) -> bool:
-		return failed.any(func(other: Dictionary) -> bool: return one.way.dot(other.way) <= ROUND_WIDE))
+	return failed.size() >= ROUND and _widest_open(failed) <= ROUND_OPEN
+
+
+# The widest angle between two neighbours of these ways.
+func _widest_open(failed: Array[Dictionary]) -> float:
+	var turns := failed.map(func(one: Dictionary) -> float: return atan2(one.way.x, -one.way.z))
+	turns.sort()
+	var widest: float = turns[0] + TAU - turns[-1]
+	for i in range(1, turns.size()):
+		widest = maxf(widest, turns[i] - turns[i - 1])
+	return widest
+
+
+func _jumps_out(player, ball: Vector3) -> bool:
+	var look := Look.new(player, LOOK_M)
+	var speed: float = player.tuning.f("jump_speed")
+	var up := look.free_m(ball, Vector3.UP * speed * speed / (2.0 * player.tuning.f("gravity")))
+	if up < JUMP_UP_M:
+		return false
+	return range(WAYS).any(func(i: int) -> bool:
+		return not look.stops(ball + Vector3.UP * up, Vector3.FORWARD.rotated(Vector3.UP, TAU * i / WAYS) * JUMP_OUT_M))
 
 
 # Keeps the place the ball rolls over, four times a second. A place it comes by again is the last one again.
@@ -321,11 +348,14 @@ class Pen:
 	const SLOW_MPS := 4.0
 	# A boost along the gap may be faster for a moment.
 	const FAST_MOST_S := 0.5
-	# A way has failed when it was held this straight for TRIED_S and gained less than this.
+	# A way has failed when it was held this straight for TRIED_S and gained less than this. Rolling again over ground the
+	# ball already had that way is no gain, so a way that failed stays so until the ball gets further along it.
 	const STRAIGHT := 0.9
 	const GAIN_MPS := 0.5
 	# Whatever moves this near may take the ball along or let it go: a machine, a gate, a lift.
 	const MOVING_M := 3.0
+	# But no longer than this: then it holds the ball like everything else.
+	const MOVING_MOST_S := 15.0
 
 	var from := Vector3.INF
 	var pushed_s := 0.0
@@ -348,8 +378,11 @@ class Pen:
 	func left(ball: Vector3) -> bool:
 		return ball.distance_to(from) >= ROAM_M
 
+	func waited() -> bool:
+		return pushed_s >= MOVING_MOST_S
+
 	func failed() -> Array[Dictionary]:
-		return _ways.filter(func(one: Dictionary) -> bool: return one.failed)
+		return _ways.filter(func(one: Dictionary) -> bool: return one.failed and (one.solid or waited()))
 
 	func step(delta: float, player, ball: Vector3, way: Vector3, moved: Vector3) -> void:
 		if player.state.planar_speed() >= SLOW_MPS:
@@ -365,17 +398,25 @@ class Pen:
 		_s += delta
 		_gain += moved.dot(way)
 		if _s >= TRIED_S:
-			_note(way, _gain < _s * GAIN_MPS and Look.new(player, LOOK_M).ends_at_solid(ball, way * WAY_M))
+			var look := Look.new(player, LOOK_M)
+			_note(way, ball, _s * GAIN_MPS, look.stops(ball, way * WAY_M), look.ends_at_solid(ball, way * WAY_M))
 			_s = 0.0
 			_gain = 0.0
 
-	func _note(way: Vector3, gone_wrong: bool) -> void:
-		_news = _news or gone_wrong
+	func _note(way: Vector3, ball: Vector3, enough: float, stopped: bool, solid: bool) -> void:
+		var gone_wrong := stopped and _gain < enough
 		for one in _ways:
 			if way.dot(one.way) > SAME_WAY:
+				var further: float = ball.dot(one.way) - one.reach
+				one.reach = maxf(one.reach, ball.dot(one.way))
+				gone_wrong = gone_wrong or (further < enough and (stopped or one.failed))
 				one.failed = gone_wrong
+				if stopped:
+					one.solid = solid
+				_news = _news or gone_wrong
 				return
-		_ways.append({"way": way, "failed": gone_wrong})
+		_news = _news or gone_wrong
+		_ways.append({"way": way, "failed": gone_wrong, "solid": solid, "reach": ball.dot(way)})
 
 	# Time to look whether it is one.
 	func due() -> bool:
@@ -405,6 +446,11 @@ class Look:
 		_query.transform = Transform3D(Basis.IDENTITY, from)
 		_query.motion = motion
 		return _space.cast_motion(_query)[0] < 1.0
+
+	func free_m(from: Vector3, motion: Vector3) -> float:
+		_query.transform = Transform3D(Basis.IDENTITY, from)
+		_query.motion = motion
+		return _space.cast_motion(_query)[0] * motion.length()
 
 	# Something is in the way, and all of it stays where it is.
 	func ends_at_solid(from: Vector3, motion: Vector3) -> bool:
