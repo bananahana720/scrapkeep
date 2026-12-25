@@ -1,6 +1,8 @@
 extends RefCounted
 
 # The first piece teaches the shadow. From the second piece on, one rock leads the ball.
+# While the first piece stands no rock lands on a ramp: a player who is still finding out what the skip is for is not
+# thrown off the way to it.
 
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -11,6 +13,8 @@ const WARN := 1.0
 const LEAD := 1.2
 const RADIUS := 5.0
 const BESIDE := 2.0 * RADIUS + 0.5
+# How far the middle of a load stays from the edge of a ramp while the first piece stands.
+const OFF_RAMP := RADIUS + 2.0
 const DROP := 34.0
 const SHOVE := 4.0
 # How high the middle of a load is when it lands.
@@ -69,7 +73,7 @@ func _loose(phase: int) -> void:
 	var warn := WARN if phase == Hoist.Phase.SKIP else LEAD
 	var aim := ball + run * warn
 	# The very first piece drops on the ball, to teach the shadow. Every one after it drops where the ball is going.
-	var first := aim if _taught else ball
+	var first := _place(aim if _taught else ball, phase)
 	# One place, one red mark: a rock waits for the mark that is there to go.
 	if not _unmarked(first):
 		_wait = RETRY
@@ -77,12 +81,17 @@ func _loose(phase: int) -> void:
 	_mark(first, warn)
 	_taught = true
 	var across := ahead.cross(Vector3.UP) * BESIDE * _side
-	for beside: Vector3 in [aim + across, aim - across]:
+	for spot: Vector3 in [aim + across, aim - across]:
+		var beside := _place(spot, phase)
 		if _unmarked(beside):
 			_mark(beside, warn)
 			break
 	if _warden.fleet != null:
 		_warden.fleet.events().world_fact.emit(CREAK, ball)
+
+
+func _place(at: Vector3, phase: int) -> Vector3:
+	return _rig.beside_ramps(at, OFF_RAMP) if phase == Hoist.Phase.SKIP else at
 
 
 func _unmarked(at: Vector3) -> bool:
