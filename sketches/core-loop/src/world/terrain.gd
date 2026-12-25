@@ -177,7 +177,7 @@ static func _read_parks_together(table) -> Dictionary:
 		var id := String(row["map"])
 		if not id.begins_with("park_") or paths.has(id):
 			continue
-		for pattern in PARK_FILES:
+		for pattern: String in PARK_FILES:
 			if FileAccess.file_exists(pattern % id):
 				paths[id] = pattern % id
 				break
@@ -207,7 +207,7 @@ static func map_named(id: String, stage_number: int) -> RefCounted:
 
 
 static func _park_map(id: String, stage_number: int) -> RefCounted:
-	for pattern in PARK_FILES:
+	for pattern: String in PARK_FILES:
 		var path: String = pattern % id
 		if FileAccess.file_exists(path):
 			var park = ParkMap.new(path)
@@ -1070,6 +1070,11 @@ func rolled(delta: float, ball: Vector3, velocity: Vector3, on_floor: bool) -> v
 # Whether the ball has been for a while where no way leads back into the park.
 func strayed() -> bool:
 	return _safe != null and _safe.strayed()
+
+
+# From 0, where a way leads back into the park, to 1, where the ball has strayed.
+func astray(ball: Vector3) -> float:
+	return _safe.astray(ball, map().air().has("net_y")) if _safe != null else 0.0
 
 
 # Where a ball that fell out goes, and how it moves there. In a park that is ground it stood on.
