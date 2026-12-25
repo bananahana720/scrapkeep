@@ -6,9 +6,7 @@ import test from "node:test";
 const src = path.resolve(import.meta.dirname, "../sketches/core-loop/src");
 const TURNS = /camera\.snap\(|camera\.yaw\s*[-+*]?=(?!=)/;
 
-// How often a file may set the view by itself. The boss files and the last ride place the ball for `_arrive` in
-// flow.gd, which sets the view after them; the others start anew (the title, Camp).
-const MAY = {
+const LINES_THAT_SET_THE_VIEW = {
   "core/flow.gd": 5,
   "boss/boss.gd": 1,
   "boss/colossal_boss.gd": 1,
@@ -32,11 +30,9 @@ function sources() {
 function faults(files) {
   const found = [];
   for (const [file, text] of Object.entries(files)) {
-    const lines = text
-      .split("\n")
-      .filter((line) => TURNS.test(line.replace(/#.*/, ""))).length;
-    if (lines > (MAY[file] ?? 0))
-      found.push(`${file}: ${lines} lines set the view, ${MAY[file] ?? 0} may`);
+    const lines = text.split("\n").filter((line) => TURNS.test(line.replace(/#.*/, ""))).length;
+    if (lines > (LINES_THAT_SET_THE_VIEW[file] ?? 0))
+      found.push(`${file}: ${lines} lines set the view, ${LINES_THAT_SET_THE_VIEW[file] ?? 0} may`);
   }
   return found;
 }
