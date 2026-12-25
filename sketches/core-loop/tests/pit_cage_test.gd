@@ -352,6 +352,7 @@ func _wrong_first(hz: int) -> void:
 	t.check("the sign is a ram on the cage, no ramp has its plate, and only the cage is bright, at %d Hz" % hz, pit.job(warden) == "ram_cage"
 		and pit.where_sign(warden).get("head", "") == "ram" and pit.mark_on.at.distance_to(pit.rig.cage_mark(player.shown_position())) < 1.0
 		and not pit.rig.plates_shown() and pit.rig.cream_of(0) + pit.rig.cream_of(1) == 0.0 and pit.rig.cage_bright())
+	t.check("no cable runs from a ramp to him yet, at %d Hz" % hz, not pit.rig.harnessed())
 	t.eq("nothing asks for a slam yet, at %d Hz" % hz, [_asked_to_slam(), pit.takes_slam(pit.rig.skip_mark(0)), pit.takes_slam(pit.rig.skip_mark(0), true)], [0, false, false])
 	heard.clear()
 	game.events.slammed.emit(pit.rig.skip_mark(0), 1.0, 1.0)
@@ -399,15 +400,26 @@ func _second_step(hz: int) -> void:
 	t.check("the sign is the slam on a ramp now, and the ramp has its plate, at %d Hz" % hz, pit.where_sign(warden).get("head", "") == "slam"
 		and pit.job(warden) == "slam_skip" and pit.rig.plates_shown() and not pit.rig.cage_bright())
 	t.eq("and the slam key may ask for that ramp, at %d Hz" % hz, [_asked_to_slam(), pit.takes_slam(pit.rig.skip_mark(pit.mark_on.held))], [1, true])
+	var held: int = pit.mark_on.held
+	var cable: Dictionary = pit.rig.cable(held, 0)
+	t.check("cables run from that ramp's plate to him, at rest, at %d Hz" % hz, pit.rig.harnessed() and cable["leap"] == 0.0
+		and cable["from"].distance_to(pit.rig.plate_mark(held)) < 10.0 and cable["to"].distance_to(warden.look_node().global_position) < 9.0, str(cable))
+	t.check("his lids stand open, at %d Hz" % hz, pit.rig.lids_apart() > 2.0, "%.2f m" % pit.rig.lids_apart())
+	t.eq("nothing of the cables is solid, at %d Hz" % hz, pit.rig.get_node("Harness").find_children("*", "CollisionObject3D", true, false).size(), 0)
 	heard.clear()
-	game.events.slammed.emit(pit.rig.skip_mark(pit.mark_on.held), 1.0, 1.0)
+	game.events.slammed.emit(pit.rig.skip_mark(held), 1.0, 1.0)
 	var opened := false
+	var leapt := 0.0
+	var lids := INF
 	for i in 4 * hz:
 		await physics_frame
+		leapt = maxf(leapt, absf(pit.rig.cable(held, 0)["leap"]))
+		lids = minf(lids, pit.rig.lids_apart())
 		if pit.hoist.is_open():
 			opened = true
 			break
 	await physics_frame
+	t.check("the slam makes the cable leap and him wince, at %d Hz" % hz, leapt > 0.8 and lids < 0.8, "%.2f m, lids %.2f m apart" % [leapt, lids])
 	t.check("one slam brings both down and he lies open on the deck, at %d Hz" % hz, opened and warden.staggered()
 		and absf(warden.global_position.y - warden.HALF_HEIGHT - pit.rig.global_position.y) < 0.3, "%.1f m" % (warden.global_position.y - pit.rig.global_position.y))
 	t.eq("the way down is told once, and its end, at %d Hz" % hz, heard.filter(func(id: String) -> bool: return id in MOVES), ["hoist_cage_down", "hoist_cage_stopped"])
