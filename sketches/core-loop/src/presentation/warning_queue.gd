@@ -2,7 +2,7 @@ extends RefCounted
 
 # Who speaks up when several attacks warn at once. The attack that reaches the ball first is heard in full
 # (MixRows.WARNINGS.full voices), and with it the next one when that lands near and soon after; the others wait further back, still heard, and come forward when one before
-# them has struck or fallen quiet. Warnings of one kind that start together on one side of the ball are one voice for all
+# them has struck or fallen quiet. A Warden's or a boss's attack that lands near leads beside the first from its start, and never waits as low as the others. Warnings of one kind that start together on one side of the ball are one voice for all
 # their attacks. From another side the later one speaks too, further back, so no side is hit unannounced.
 # Holds no player: audio.gd starts, moves and levels what is said here.
 const MixRows := preload("res://src/presentation/mix_rows.gd")
@@ -10,7 +10,7 @@ const MixRows := preload("res://src/presentation/mix_rows.gd")
 # An attack with `lands` counts down to that time (MixRows.COUNTDOWNS); `silent` is a countdown that waits for its turn.
 # One voice: {sound, started, from, attacks, under, beside, back, db, handle}. `under` is a held sound beneath the named warning of its
 # own attack: always further back, and it takes nobody's place. `beside` is the voice it started together with, from another side: it stays behind that one.
-# `beneath` says that it belongs to another voice in one of these two ways. `near` is set once one of its attacks lands close to the ball's way. One attack: {node, id, at, reach, heard, until, left, named}.
+# `beneath` says that it belongs to another voice in one of these two ways. `near` is set once one of its attacks lands close to the ball's way, `chief` while one of them is a Warden's or a boss's. One attack: {node, id, at, reach, heard, until, left, named, chief}.
 var _voices: Array[Dictionary] = []
 
 # An attack whose mark goes with more than this left of its warning was called off. With less, it may have struck unseen.
@@ -62,7 +62,7 @@ func open(sound: String, from: Vector3, one: Dictionary, now: float, under := fa
 	var lands := float(one.get("lands", 0.0))
 	var beside := _together(sound, now, under) if lands == 0.0 else []
 	var voice := {"sound": sound, "started": now, "from": from, "beside": beside[0] if not beside.is_empty() else {}, "attacks": [one], "under": under, "back": under, "beneath": under, "db": 0.0, "handle": {},
-		"near": false, "arrives": 0.0, "place": 0.0, "lands": lands, "silent": false, "skipped": 0.0}
+		"near": false, "chief": one.get("chief", false), "arrives": 0.0, "place": 0.0, "lands": lands, "silent": false, "skipped": 0.0}
 	_voices.append(voice)
 	return voice
 
@@ -121,6 +121,7 @@ func order(now: float, ball: Vector3, velocity: Vector3, sounding: Callable) -> 
 			_voices.remove_at(i)
 			continue
 		if not voice["attacks"].is_empty():
+			voice["chief"] = voice["attacks"].any(func(one: Dictionary) -> bool: return one.get("chief", false))
 			# Once near it stays near, so its level does not go up and down at the edge.
 			voice["near"] = voice["near"] or voice["attacks"].any(func(one: Dictionary) -> bool: return gap(one, ball, velocity) <= float(MixRows.WARNINGS["near_m"]))
 			voice["arrives"] = voice["attacks"].map(func(one: Dictionary) -> float: return arrival(one, now, ball, velocity)).min()
@@ -128,7 +129,7 @@ func order(now: float, ball: Vector3, velocity: Vector3, sounding: Callable) -> 
 			voice["place"] = float(voice["arrives"]) - (0.0 if voice["back"] else float(MixRows.WARNINGS["keeps_place_s"]))
 	var by_place: Array[Dictionary] = []
 	for voice in _voices:
-		var waits: bool = voice["under"] or _voices.any(func(other: Dictionary) -> bool: return is_same(other, voice["beside"]))
+		var waits: bool = voice["under"] or (not _may_lead(voice) and _voices.any(func(other: Dictionary) -> bool: return is_same(other, voice["beside"])))
 		voice["beneath"] = waits
 		if waits:
 			voice["back"] = true
@@ -138,6 +139,10 @@ func order(now: float, ball: Vector3, velocity: Vector3, sounding: Callable) -> 
 		return float(a["place"]) < float(b["place"]) if a["place"] != b["place"] else float(a["started"]) < float(b["started"]))
 	for i in by_place.size():
 		by_place[i]["back"] = i >= int(MixRows.WARNINGS["full"]) and not (i == int(MixRows.WARNINGS["full"]) and _soon_after(by_place[i], by_place[0]))
+	var leaders := by_place.filter(_may_lead)
+	for i in leaders.size():
+		if i == 0 or (i == 1 and _soon_after(leaders[1], leaders[0])):
+			leaders[i]["back"] = false
 	var counting := {}
 	for voice in by_place:
 		if float(voice["lands"]) == 0.0:
@@ -145,9 +150,14 @@ func order(now: float, ball: Vector3, velocity: Vector3, sounding: Callable) -> 
 		var row: Dictionary = MixRows.COUNTDOWNS[voice["sound"]]
 		var ahead := int(counting.get(voice["sound"], 0))
 		counting[voice["sound"]] = ahead + 1
-		voice["back"] = voice["back"] or ahead >= int(row["front"])
-		voice["silent"] = ahead >= int(row["front"]) + int(row["behind"])
+		voice["back"] = voice["back"] or (ahead >= int(row["front"]) and not _may_lead(voice))
+		voice["silent"] = ahead >= int(row["front"]) + int(row["behind"]) and not voice["chief"]
 	return broken
+
+
+# A Warden's or a boss's blow near the ball: the one the fight is about, however many small ones land before it.
+static func _may_lead(voice: Dictionary) -> bool:
+	return voice["chief"] and voice["near"] and bool(MixRows.WARNINGS["chief_leads"])
 
 
 # The danger right behind the first: near the ball too, and so soon that its warning has no time to wait.
