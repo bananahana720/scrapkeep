@@ -54,7 +54,7 @@ var _met: Array = []
 var _told := {}
 # The large machines whose speed was kept from the ball in this tick, and whether the ball came at them.
 var _swept_by := {}
-var _part_normals := {}
+var _face_normals := {}
 var _held_landing: Node3D = null
 # In the air the spin is left to itself. For the test's planted fault.
 var free_spin := false
@@ -102,7 +102,7 @@ func set_active(active: bool) -> void:
 	_held_landing = null
 	if not active:
 		_touching.clear()
-		_part_normals.clear()
+		_face_normals.clear()
 		_solid_blocked = false
 	freeze = not active
 	set_collision_layer_value(2, active)
@@ -153,7 +153,7 @@ func teleport(to: Vector3, new_velocity: Vector3) -> void:
 		push_warning("rigid_ball: teleport to a non-finite point refused")
 		return
 	_touching.clear()
-	_part_normals.clear()
+	_face_normals.clear()
 	_submitted = Vector3.INF
 	_incoming = Vector3.INF
 	_solid_blocked = false
@@ -490,11 +490,11 @@ func _publish_kit(body_state: PhysicsDirectBodyState3D) -> void:
 			kit_fact.emit(fact[0], fact[1])
 
 
-# A hit on an offset foot or gate can be tangential to its face and head-on to
-# the enemy centre. Keep the normal Jolt solved for that part throughout the tick.
+# A ball can run along the face of a machine and still head for its centre. The face
+# decides what the ball pays, so keep the normal Jolt solved throughout the tick.
 func _contact_normal(at: Vector3, enemy: Node3D) -> Vector3:
-	if _part_normals.has(enemy):
-		return _part_normals[enemy]
+	if _face_normals.has(enemy):
+		return _face_normals[enemy]
 	return Contact.normal_between(at, enemy.global_position)
 
 
@@ -504,21 +504,21 @@ func _note_enemies(body_state: PhysicsDirectBodyState3D) -> void:
 	var landing = Augments.landing_body(kit)
 	_met.clear()
 	_told.clear()
-	_part_normals.clear()
+	_face_normals.clear()
 	_held_landing = null
 	for i in body_state.get_contact_count():
 		var body = body_state.get_contact_collider_object(i)
 		if not (body is CollisionObject3D and body.is_in_group("enemy")):
 			continue
 		var id := body.get_instance_id()
-		var index := body_state.get_contact_collider_shape(i)
-		if index > 0 and body.shape_owner_get_owner(body.shape_find_owner(index)) == body:
-			var normal := body_state.get_contact_local_normal(i)
-			var best: Vector3 = _part_normals.get(body, Vector3.ZERO)
-			var speed := normal.dot(_submitted) if _submitted.is_finite() else 0.0
-			var previous := best.dot(_submitted) if _submitted.is_finite() else 0.0
-			if best == Vector3.ZERO or speed < previous or (speed == previous and normal < best):
-				_part_normals[body] = normal
+		var normal := body_state.get_contact_local_normal(i)
+		# Two hulls with one middle have no face between them.
+		var is_face := normal.length_squared() > 0.5
+		var best: Vector3 = _face_normals.get(body, Vector3.ZERO)
+		var speed := normal.dot(_submitted) if _submitted.is_finite() else 0.0
+		var previous := best.dot(_submitted) if _submitted.is_finite() else 0.0
+		if is_face and (best == Vector3.ZERO or speed < previous or (speed == previous and normal < best)):
+			_face_normals[body] = normal
 		if now.has(id):
 			continue
 		now[id] = body

@@ -38,6 +38,7 @@ func _all() -> void:
 				for feet in [0.0, 0.4, 0.8, 1.3, 1.8]:
 					await _rammed(kind, speed, feet, hz)
 		await _lies(hz)
+		await _cornered(hz)
 		for kind in ["chaser", "plated_brute"]:
 			await _slows(kind, hz)
 		await _once(hz)
@@ -290,6 +291,47 @@ func _lies(hz: int) -> void:
 		_t.check(label + "it gave way all the while and is off within a second", solid_on_it == 0 and held > 2 * hz and gone < hz,
 			"held %.2f s, then %.2f s, %d ticks solid on it" % [float(held) / hz, float(gone) / hz, solid_on_it])
 	fence.free()
+
+
+# A machine that stands in a resting ball, between it and a wall or in a corner. It cannot step back, so it comes out past the ball.
+func _cornered(hz: int) -> void:
+	for kind: String in ["lobber", "chaser", "ballast_heavy"]:
+		for corner: bool in [false, true]:
+			var spot := _spot("open")
+			_game.player.reset_to(spot)
+			var enemy := _place(kind, spot)
+			var box := BoxShape3D.new()
+			box.size = Vector3(30.0, 40.0, 1.0)
+			var deep: float = enemy.radius + 0.3
+			var walls := [_solid(box, Transform3D(Basis.IDENTITY, spot + Vector3.BACK * (deep + enemy.radius + 0.6)))]
+			var off := Vector3.BACK * deep
+			if corner:
+				walls.append(_solid(box, Transform3D(Basis(Vector3.UP, PI * 0.5), spot + Vector3.RIGHT * (deep + enemy.radius + 0.6))))
+				off = (Vector3.BACK + Vector3.RIGHT) * deep * 0.7
+			for i in hz:
+				await physics_frame
+			var rest: Vector3 = _game.player.ball_position()
+			var at := rest + off
+			enemy.global_position = Vector3(at.x, _game.ctx.terrain.height(at.x, at.z) + enemy.half_height + 0.02, at.z)
+			enemy.velocity = Vector3.ZERO
+			enemy.steps_off_ball()
+			var gone := 0
+			var jolt := 0.0
+			while _game.player.exceptions.holding(enemy) and gone < hz * 3:
+				var had: Vector3 = _game.player.state.velocity
+				await physics_frame
+				gone += 1
+				jolt = maxf(jolt, _game.player.state.velocity.distance_to(had))
+			for i in 5:
+				var had: Vector3 = _game.player.state.velocity
+				await physics_frame
+				jolt = maxf(jolt, _game.player.state.velocity.distance_to(had))
+			_t.check("%d Hz, a %s between the ball and a %s: it is off within a second" % [hz, kind, "corner" if corner else "wall"],
+				gone > 1 and gone < hz, "%.2f s" % (float(gone) / hz))
+			_t.check("%d Hz, a %s between the ball and a %s: no step jolts the ball" % [hz, kind, "corner" if corner else "wall"],
+				jolt < 0.5, "%.2f m/s" % jolt)
+			for wall in walls:
+				wall.free()
 
 
 func _rammed(kind: String, speed: float, feet: float, hz: int) -> void:
