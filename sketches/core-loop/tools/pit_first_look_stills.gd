@@ -2,12 +2,15 @@ extends "res://tools/pit_warden_stills.gd"
 
 # What a player who comes to the Pit's Warden for the first time has in the picture: the ball in its usual place, the
 # game's own camera and everything the HUD shows. Asleep from afar, then awake, turned away, and beside him.
-#   godot --path sketches/core-loop --fixed-fps 60 --resolution 1600x900 \
+#   godot --path sketches/core-loop --fixed-fps 60 --resolution 1280x720 \
 #     --script res://tools/pit_first_look_stills.gd -- --out=<absolute folder>
 # `--cage-first` shows the fight whose first step is a ram on the cage.
 # LOOK lines say how far the ball is from the mark, which sign stands in the picture and which at its edge.
 
 const LET_IT_SETTLE := 50
+const SIZE := Vector2i(1280, 720)
+# The card that names the place comes on entry, hundreds of metres before the hoist is in sight.
+const CARD_FRAMES := 1800
 
 
 func _tool_tag() -> String:
@@ -15,6 +18,12 @@ func _tool_tag() -> String:
 
 
 func _stills() -> void:
+	root.size = SIZE
+	for i in CARD_FRAMES:
+		if not game.hud.launch_card.visible:
+			break
+		await physics_frame
+	print("LOOK place card gone: %s" % (not game.hud.launch_card.visible))
 	game.player.body().freeze = false
 	pit.lesson.end()
 	if "--cage-first" in OS.get_cmdline_user_args():
