@@ -3,7 +3,8 @@ extends SceneTree
 
 # The hole a cave-in leaves has sides: a real ball rolls across the lid while it sinks and across the floor afterwards,
 # on eight bearings at two speeds and two physics rates, and is followed until it is out. It is never under the ground,
-# never stopped dead, and no single tick takes more than a quarter of its speed. The solid bank has no notch to pinch a
+# never stopped dead, and no single tick takes more than a quarter of its speed. Nobody steers until it has met the
+# side ahead. Then the player pushes on, and it gets out. The solid bank has no notch to pinch a
 # ball, and the drawn rock stays by it.
 # PLANT --plant-open -> the hole has no sides
 # PLANT --plant-loose -> what lies on the lid does not know that it does
@@ -14,6 +15,7 @@ const EventGround := preload("res://src/world/events/event_ground.gd")
 const CaveSides := preload("res://src/world/events/cave_sides.gd")
 const Scatter := preload("res://src/world/scatter.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
+const Intent := preload("res://src/movement/intent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const T := preload("res://tests/support/t.gd")
@@ -49,6 +51,7 @@ var t := T.new("park_cave_sides_test")
 var w: World
 var roof: Dictionary
 var ball: PlayerBall
+var push := Intent.Scripted.new()
 var tuning := Tuning.new()
 
 
@@ -83,6 +86,7 @@ func _run() -> void:
 	w.add_child(events)
 	ball = PlayerBall.new()
 	w.add_child(ball)
+	ball.source = push
 	ball.setup(tuning, events, Vector3(CENTRE.x, _ground(CENTRE) + 5.0, CENTRE.y))
 	_rock(sides)
 	var ramp: Vector2 = Vector2(sides.get_meta("ramp"))
@@ -179,9 +183,9 @@ func _rock(sides: StaticBody3D) -> void:
 	print("ROCK apart %.2f m, sharpest inward fold %.1f degrees, %d triangles" % [apart, sharpest, solid.size() / 3])
 
 
-# A ball nobody steers, followed until it is out. `slowest` is its least speed over the first second and a half, in which
-# it meets the side ahead; `worst` is the largest share of its speed one tick took; `under` counts the ticks it spent
-# below the ground.
+# A ball followed until it is out. After a second and a half the player pushes on, the way it was sent. `slowest` is its
+# least speed before that, while it meets the side ahead; `worst` is the largest share of its speed one tick took;
+# `under` counts the ticks it spent below the ground.
 func _trial(label: String, from: Vector2, velocity: Vector2, sinking: bool) -> Dictionary:
 	EventGround.lower_roof(roof, 0.0 if sinking else DEPTH_M)
 	await physics_frame
@@ -196,7 +200,11 @@ func _trial(label: String, from: Vector2, velocity: Vector2, sinking: bool) -> D
 	var gone := false
 	var worst := 0.0
 	var before := velocity.length()
+	push.hold = {}
 	for tick in int(hz * FOLLOW_S):
+		if tick == hz * 3 / 2 and velocity != Vector2.ZERO:
+			ball.drive_basis = Basis.looking_at(Vector3(velocity.x, 0.0, velocity.y))
+			push.hold = {"move": Vector2(0.0, 1.0)}
 		if sinking:
 			EventGround.lower_roof(roof, DEPTH_M * clampf(float(tick) / hz / FILL_S, 0.0, 1.0))
 		await physics_frame
