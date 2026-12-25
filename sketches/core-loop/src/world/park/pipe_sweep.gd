@@ -4,7 +4,7 @@ extends RefCounted
 ## [length_m, turn_deg, end_pitch_deg, end_half_m, end_wall_m, end_bank_deg]. Turn, pitch, width, wall
 ## and bank change evenly over a leg, so a path never has a kink. Heading 0 runs toward +z and 90 toward
 ## +x. A positive bank turns the section about the path, raising its right-hand side. `walls: "right"`
-## leaves the left side flat, for a curved wall along one side of a deck. `rail: [side, from_m, to_m]` stands a rail
+## leaves the left side flat, for a curved wall along one side of a deck. Each of `rails: [[side, from_m, to_m]]` stands
 ## upright on the left (-1) or right (1) edge over that stretch of the path. `hem_to` is the height of the ground
 ## beside a channel that lies almost flush with it: see `hem`.
 
@@ -188,14 +188,16 @@ static func _ground_at(ground: Callable, p: Vector3) -> float:
 	return float(ground.call(p.x, p.z)) if ground.is_valid() else 0.0
 
 
-## The feet of a channel's rail, one at each step. What is drawn and what is solid both stand on them.
-static func rail(row: Dictionary, path: Array[Frame]) -> PackedVector3Array:
-	var out := PackedVector3Array()
-	if not row.has("rail"):
-		return out
-	for f in path:
-		if f.run >= float(row["rail"][1]) and f.run <= float(row["rail"][2]):
-			out.append(f.at + f.right * signf(float(row["rail"][0])) * f.half)
+## The feet of a channel's rails, for each rail one at each step. What is drawn and what is solid both stand on them.
+static func rails(row: Dictionary, path: Array[Frame]) -> Array[PackedVector3Array]:
+	var out: Array[PackedVector3Array] = []
+	for rail: Array in row.get("rails", []):
+		var feet := PackedVector3Array()
+		for f in path:
+			if f.run >= float(rail[1]) and f.run <= float(rail[2]):
+				feet.append(f.at + f.right * signf(float(rail[0])) * f.half)
+		if feet.size() > 1:
+			out.append(feet)
 	return out
 
 
