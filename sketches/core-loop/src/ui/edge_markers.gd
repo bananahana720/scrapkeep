@@ -6,7 +6,6 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 const FoeShapes := preload("res://src/ui/foe_shapes.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
-const Icons := preload("res://src/ui/icons.gd")
 const Objectives := preload("res://src/core/objectives.gd")
 const Activities := preload("res://src/world/activities.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -61,9 +60,8 @@ const TAG_CLEAR := 2.0
 const InstrumentKit := preload("res://src/ui/instruments/instrument_kit.gd")
 const GLOW := preload("res://assets/ui/signs/glow.svg")
 const LAMP_SIZE := Vector2(56.0, 64.0)
-# The lamp as it is drawn, with its handle, and how far its glass sits below its middle.
+# The lamp as it is drawn, with its handle.
 const HUNG_SIZE := Vector2(51.76, 80.0)
-const GLASS_BELOW_PX := 9.5
 # Far off it is the only thing that says where, so there it is a third larger.
 const LAMP_FAR := 1.35
 const LAMP_GROWS := Vector2(40.0, 120.0)
@@ -84,8 +82,6 @@ const BEHIND := 0.1
 const LAMP_NEAR := 30.0
 const LAMP_FADE := 18.0
 const LAMP_POINT := 46.0
-# The picture of the goal line's arch, dark on the lamp's glass while the lamp is a gate's.
-const GLYPH_PX := 17.0
 # Clear of the arch and what stands on top of it, and the middle of its opening.
 const ARCH_TOP_M := 9.0
 const ARCH_MIDDLE_M := 3.5
@@ -847,7 +843,6 @@ func markers(size: Vector2) -> Array[Dictionary]:
 				hook = Vector2(clampf(lit.over.x, view.position.x, view.end.x), clampf(lit.over.y - HUNG_SIZE.y * scaled * 0.5, hook.y, view.end.y))
 			out.append({"lamp": hook.round(), "strength": snappedf(strength, 0.02), "scale": scaled})
 			if lit.has("over"):
-				out.back()["glyph"] = lit.icon
 				out.back()["lamp"] = _beside_names(hook, scaled, view).round()
 				out.back()["hook"] = hook
 				out.back()["of"] = [lit.at]
@@ -891,7 +886,6 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		out.append({"at": tip, "dir": dir, "size": span,
 			"color": marker_color(target), "icon": target["icon"], "scale": lamp_scale(ball.distance_to(at))})
 		if target.has("over"):
-			out.back()["glyph"] = target.icon
 			out.back()["of"] = [at]
 		if target.has("job_step"):
 			out.back()["job_step"] = target.job_step
@@ -1522,7 +1516,7 @@ func _draw() -> void:
 			# Its cable comes out of the sky and ends short of the plates above.
 			var sky := Color(UiDraw.OUTLINE, 0.0)
 			draw_polyline_colors(PackedVector2Array([hook - Vector2(0.0, CABLE), hook]), PackedColorArray([sky, Color(sky, 0.9 * marker.strength)]), 4.0, true)
-			_draw_lamp(marker.lamp, marker.scale, marker.strength, marker.get("glyph", ""))
+			_draw_lamp(marker.lamp, marker.scale, marker.strength)
 			continue
 		if marker.has("box"):
 			_draw_mark(marker)
@@ -1540,7 +1534,7 @@ func _draw() -> void:
 		var point := PackedVector2Array([at, at - dir * 20.0 + side * 11.0, at - dir * 20.0 - side * 11.0])
 		draw_polyline(PackedVector2Array([point[0], point[1], point[2], point[0], point[1]]), UiDraw.OUTLINE, 5.0, true)
 		draw_colored_polygon(point, Palette.SODIUM)
-		_draw_lamp(body, marker.scale, 1.0, marker.get("glyph", ""))
+		_draw_lamp(body, marker.scale, 1.0)
 		if marker.has("job_step"):
 			var number := str(marker.job_step)
 			UiDraw.text(self, body.x + 24.0, body.y, number, TAG_FONT, Palette.LEDGER_CREAM, true)
@@ -1551,14 +1545,12 @@ static func lamp_scale(far: float) -> float:
 	return snappedf(lerpf(1.0, LAMP_FAR, smoothstep(LAMP_GROWS.x, LAMP_GROWS.y, far)), 0.05)
 
 
-func _draw_lamp(at: Vector2, scaled: float, strength: float, glyph := "") -> void:
+# The glass stays bare: a picture on it turned the brightest amber thing into a dark one.
+func _draw_lamp(at: Vector2, scaled: float, strength: float) -> void:
 	var glow := 150.0 * scaled
 	draw_texture_rect(GLOW, Rect2(at - Vector2.ONE * glow * 0.5, Vector2.ONE * glow), false, Color(Palette.SODIUM, 0.6 * strength))
 	var hung := HUNG_SIZE * scaled
 	draw_texture_rect(InstrumentKit.flat("goal_lamp"), Rect2(at - hung * 0.5, hung), false, Color(1.0, 1.0, 1.0, strength))
-	if glyph != "":
-		var px := Vector2.ONE * GLYPH_PX * scaled
-		draw_texture_rect(Icons.texture(glyph), Rect2(at + Vector2(0.0, GLASS_BELOW_PX * scaled) - px * 0.5, px), false, Color(UiDraw.OUTLINE, strength))
 
 
 # Red, and a ring of teeth where the others are a smooth disc: it reads without its colour too.

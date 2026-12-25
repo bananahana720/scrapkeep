@@ -2,7 +2,7 @@ extends Control
 
 # The name of the one piece the ball is heading for, at any rack. It stands on the beam. Close up the beam leaves the
 # picture, and then the name hangs under the price lights, never on them. The ball comes first: where the name would lie
-# on it, the name goes.
+# on it, the name goes. So does it before a name on a gate: that is where the player is to go.
 
 const Palette := preload("res://src/core/palette.gd")
 const RackWords := preload("res://src/ui/rack_words.gd")
@@ -20,6 +20,8 @@ const BACK_BALL_PX := 30.0
 var racks: Node3D
 var playing := Callable()
 var ball_box := Callable()
+# The names on the gates in the picture.
+var gate_names := Callable()
 var plate: WorldPrompt
 var _named := []
 var _under := false
@@ -58,7 +60,11 @@ func _process(_delta: float) -> void:
 	_under = spot["under"]
 	plate.position = (spot["rect"] as Rect2).position.round()
 	plate.size = spot["rect"].size
-	_off = ball_box.is_valid() and on_ball(spot["rect"], ball_box.call(), _off)
+	var hidden := ball_box.is_valid() and on_ball(spot["rect"], ball_box.call(), _off)
+	if gate_names.is_valid():
+		for sign_rect: Rect2 in gate_names.call():
+			hidden = hidden or on_ball(spot["rect"], sign_rect, _off)
+	_off = hidden
 	plate.visible = not _off and space.has_point(Vector2(clampf(spot["rect"].get_center().x, 0.0, view.x - 1.0), spot["rect"].get_center().y))
 
 
