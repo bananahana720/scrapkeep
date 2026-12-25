@@ -2011,7 +2011,9 @@ func _step_clear_of_iron() -> void:
 		var most := (before.length() + IronExit.SHOVE_MPS) * get_physics_process_delta_time()
 		if from.distance_squared_to(global_position) <= most * most:
 			return
-	iron_exit.settle(self, from, before.length(), _reaction_ball(), _fresh_near)
+	# With no ball there is none to leave room for.
+	var ball := _reaction_ball() if is_instance_valid(target) else Vector3.INF
+	iron_exit.settle(self, from, before.length(), ball, _fresh_near)
 	_fresh_near = false
 	if iron_exit.inside != was_inside:
 		soa_dirty = true
