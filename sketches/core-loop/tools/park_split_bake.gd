@@ -2,7 +2,7 @@ extends SceneTree
 
 # Chooses the diagonal of every 2 m square of a park's solid ground and writes turned.bin beside ground.bin: 800 by 800
 # bytes, zstd, 1 where the square is split from its north-west to its south-east corner instead of the other way.
-# No height changes. The better diagonal is the one across which, and over whose four sides, the ground bends less.
+# No height changes. turned.json beside it says what it was made from. The better diagonal is the one across which, and over whose four sides, the ground bends less.
 #   godot --headless --path . -s res://tools/park_split_bake.gd -- --map=park_flume [--check]
 # Squares that are flat enough to have no diagonal keep the way of the height map.
 
@@ -12,6 +12,12 @@ const STEP := 2.0
 # How far apart the two diagonals pass each other in the middle of a square, in metres, before the choice counts.
 const FLAT_M := 0.1
 const ROUNDS := 20
+# A drawn lining was laid on the ground's old way of splitting. Where the two diagonals are farther apart than this under
+# one, in metres, that way stays.
+const SEEN_M := 0.4
+const TOOL_FILES := [
+	"res://tools/park_split_bake.gd",
+]
 
 var _h: PackedFloat32Array
 var _turned := PackedByteArray()
@@ -38,12 +44,15 @@ func _bake(dir: String, check: bool) -> bool:
 	_h = file.get_buffer(SIDE * SIDE * 4).to_float32_array()
 	_turned = PackedByteArray()
 	_turned.resize(CELLS * CELLS)
+	var covered := _covered(dir)
 	var open := PackedInt32Array()
 	# The outermost squares keep their way, so every square asked has four neighbours.
 	for j in range(1, CELLS - 1):
 		for i in range(1, CELLS - 1):
 			var k := j * SIDE + i
-			if absf(_h[k] + _h[k + SIDE + 1] - _h[k + 1] - _h[k + SIDE]) * 0.5 > FLAT_M:
+			var apart := absf(_h[k] + _h[k + SIDE + 1] - _h[k + 1] - _h[k + SIDE]) * 0.5
+			var lined := covered[k] + covered[k + 1] + covered[k + SIDE] + covered[k + SIDE + 1] == 4
+			if apart > FLAT_M and not (lined and apart > SEEN_M):
 				open.append(j * CELLS + i)
 	var changed := 0
 	for round in ROUNDS:
@@ -63,7 +72,33 @@ func _bake(dir: String, check: bool) -> bool:
 		var was := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 		return was != null and was.get_buffer(CELLS * CELLS) == _turned
 	var out := FileAccess.open_compressed(path, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
-	return out != null and out.store_buffer(_turned)
+	if out == null or not out.store_buffer(_turned):
+		return false
+	out.close()
+	return _write_note(dir)
+
+
+func _write_note(dir: String) -> bool:
+	var tool := HashingContext.new()
+	tool.start(HashingContext.HASH_SHA256)
+	for file: String in TOOL_FILES:
+		tool.update(FileAccess.get_file_as_bytes(file))
+	var lining := dir + "/lining_cover.bin"
+	var note := FileAccess.open(dir + "/turned.json", FileAccess.WRITE)
+	return note != null and note.store_string(JSON.stringify({"map": dir.get_file(), "turned": _turned.count(1),
+			"bake_json_sha256": FileAccess.get_sha256(dir + "/bake.json"),
+			"lining_sha256": FileAccess.get_sha256(lining) if FileAccess.file_exists(lining) else "missing",
+			"tool_sha256": tool.finish().hex_encode(), "files": {"turned.bin": FileAccess.get_sha256(dir + "/turned.bin")}}, "  ") + "\n")
+
+
+# 1 at every point of the height map that lies under a drawn lining.
+func _covered(dir: String) -> PackedByteArray:
+	var out := PackedByteArray()
+	out.resize(SIDE * SIDE)
+	if FileAccess.file_exists(dir + "/lining_cover.bin"):
+		for k in FileAccess.get_file_as_bytes(dir + "/lining_cover.bin").to_int32_array():
+			out[k] = 1
+	return out
 
 
 func _bend(i: int, j: int, turned: int) -> float:

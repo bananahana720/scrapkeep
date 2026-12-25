@@ -46,10 +46,16 @@ const STAGES = [
     needs: "works",
   },
   {
+    tool: "park_split_bake",
+    parks: ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"],
+    meta: "turned.json",
+    hashes: { bake_json_sha256: "bake.json", lining_sha256: "lining_cover.bin" },
+  },
+  {
     tool: "park_cliff_bake",
     parks: ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"],
     meta: "cliffs.json",
-    hashes: { park_sha256: "layout", bake_json_sha256: "bake.json" },
+    hashes: { park_sha256: "layout", bake_json_sha256: "bake.json", turned_sha256: "turned.bin" },
   },
   {
     tool: "park_flora_seat",
@@ -117,6 +123,7 @@ export function staleMaps(sketchDir, ids = parkIds(sketchDir)) {
     const stamps = new Set((park.park_rows ?? []).map((row) => row.stamp));
     let rebuildRest = false;
     let rebuildFlora = false;
+    let rebuildCliffs = false;
     for (const { tool, meta, hashes, needs, parks = [id] } of STAGES) {
       if (!parks.includes(id)) continue;
       if (needs && !(needs in park)) continue;
@@ -138,10 +145,13 @@ export function staleMaps(sketchDir, ids = parkIds(sketchDir)) {
         }
       }
       if (rebuildRest && reasons.length === 0) reasons.push("the bake before it is rebuilt");
+      if (rebuildCliffs && tool === "park_cliff_bake" && reasons.length === 0)
+        reasons.push("turned.bin is rebuilt");
       if (rebuildFlora && tool === "park_flora_seat" && reasons.length === 0)
         reasons.push("cliffs.json is rebuilt");
       if (reasons.length > 0) stale.push({ id, tool, meta, reasons });
       if (tool === "park_bake" && reasons.length > 0) rebuildRest = true;
+      if (tool === "park_split_bake" && reasons.length > 0) rebuildCliffs = true;
       if (tool === "park_cliff_bake" && reasons.length > 0) rebuildFlora = true;
     }
   }

@@ -28,6 +28,7 @@ function fill(dir) {
     "park_bake",
     "park_graph",
     "park_region_bake",
+    "park_split_bake",
     "park_cliff_bake",
     "park_flora_seat",
   ]) {
@@ -68,9 +69,20 @@ function fill(dir) {
       }),
     );
     if (id !== "park_pit") continue;
+    write(`${maps}/turned.bin`, "turned");
+    write(
+      `${maps}/turned.json`,
+      JSON.stringify({
+        bake_json_sha256: sha(bake),
+        lining_sha256: "missing",
+        tool_sha256: tools.park_split_bake,
+        files: { "turned.bin": sha("turned") },
+      }),
+    );
     const cliffs = JSON.stringify({
       park_sha256: sha(layout),
       bake_json_sha256: sha(bake),
+      turned_sha256: sha("turned"),
       tool_sha256: tools.park_cliff_bake,
     });
     write(`${maps}/cliffs.json`, cliffs);
@@ -107,7 +119,7 @@ test("editing one layout makes that park's maps stale, in the order they must be
 test("editing a file two tools share makes every park stale", () =>
   withProject((dir, write) => {
     write("src/shared.gd", "shared, edited");
-    assert.equal(staleMaps(dir).length, 11);
+    assert.equal(staleMaps(dir).length, 12);
   }));
 
 test("a stamp's own file counts only for the parks that use that stamp", () =>
@@ -173,6 +185,21 @@ test("a park whose walls are drawn as rock needs that rock and seated flora, and
       "park_pit park_cliff_bake",
       "park_pit park_flora_seat",
     ]);
+  }));
+
+test("planted fault: a new lining or another cut of the squares marks the rock and the plants on it stale", () =>
+  withProject((dir, write) => {
+    write("assets/park/park_pit/lining_cover.bin", "lining");
+    assert.deepEqual(
+      named(staleMaps(dir)),
+      ["park_pit park_split_bake", "park_pit park_cliff_bake", "park_pit park_flora_seat"],
+    );
+    rmSync(path.join(dir, "assets/park/park_pit/lining_cover.bin"));
+    write("assets/park/park_pit/turned.bin", "turned otherwise");
+    assert.deepEqual(
+      named(staleMaps(dir)),
+      ["park_pit park_split_bake", "park_pit park_cliff_bake", "park_pit park_flora_seat"],
+    );
   }));
 
 test("planted fault: changing cliffs, flora tool, or flora.json marks flora seating stale", () =>

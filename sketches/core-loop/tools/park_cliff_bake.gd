@@ -15,6 +15,7 @@ extends SceneTree
 # --stones lays only the stones anew, beside the rock that is already baked, and keeps the old tool hash.
 
 const CliffShape := preload("res://src/world/park/cliff_shape.gd")
+const GroundSquares := preload("res://src/world/park/ground_squares.gd")
 const CragShape := preload("res://src/world/park/crag_shape.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const CliffMesher := preload("res://tools/cliff_mesher.gd")
@@ -55,6 +56,7 @@ const TOOL_FILES := [
 	"res://tools/park_rubble.gd",
 	"res://src/world/park/rubble.gd",
 	"res://src/world/park/cliff_shape.gd",
+	"res://src/world/park/ground_squares.gd",
 	"res://src/world/park/crag_shape.gd",
 	"res://src/core/rock_beds.gd",
 ]
@@ -171,7 +173,8 @@ static func bake(map_id: String, only := Rect2()) -> String:
 		files[name] = FileAccess.get_sha256(dir + "/" + name)
 	var info := {
 		"schema": BAKE_SCHEMA, "map": map_id, "park_sha256": FileAccess.get_sha256("%s/%s.json" % [PARK_DIR, map_id]),
-		"bake_json_sha256": FileAccess.get_sha256(dir + "/bake.json"), "tool_sha256": "one place only" if only.has_area() else tool_sha256(),
+		"bake_json_sha256": FileAccess.get_sha256(dir + "/bake.json"), "turned_sha256": FileAccess.get_sha256(dir + "/turned.bin"),
+		"tool_sha256": "one place only" if only.has_area() else tool_sha256(),
 		"tiles": meshes.size(), "vertices": corners, "triangles": triangles, "stones": stones, "files": files,
 	}
 	_write_note(dir, info)
@@ -336,7 +339,7 @@ static func read_ground(dir: String) -> CliffShape.Ground:
 		return null
 	var heights := file.get_buffer(CliffShape.SIDE * CliffShape.SIDE * 4).to_float32_array()
 	file.close()
-	return CliffShape.Ground.make(heights, read_skip(dir))
+	return CliffShape.Ground.make(heights, read_skip(dir), GroundSquares.read(dir))
 
 
 # One byte per cell, not zero where no rock is drawn.
