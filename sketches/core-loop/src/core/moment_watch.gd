@@ -580,7 +580,8 @@ func _on_stage_entered(_stage: int, retry: bool) -> void:
 		memory = LineMemory.read(_game.ctx.profile)
 		LineMemory.play_on(memory, Time.get_date_string_from_system())
 		var profile = _game.ctx.profile
-		var won := int(profile.stat("runs_won")) if profile != null else 0
+		# A save from before won runs were counted still knows that there was one.
+		var won := maxi(int(profile.stat("runs_won")), 1 if profile.earned("first_win") else 0) if profile != null else 0
 		var ended := won + (int(profile.stat("deaths")) if profile != null else 0)
 		var new_run := LineMemory.begin(memory, run.run_id, _pilot(), ended, won)
 		director.start_run(int(run.run_seed), int(memory.runs), memory.heard)

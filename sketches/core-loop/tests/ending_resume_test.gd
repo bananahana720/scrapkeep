@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const RunStore := preload("res://src/core/run_store.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
+const LineMemory := preload("res://src/core/line_memory.gd")
 const T := preload("res://tests/support/t.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
@@ -106,11 +107,20 @@ func _run() -> void:
 # A Continue pressed while the park loads runs before the first physics tick.
 func _quick_continue_counts_the_win() -> void:
 	_game = _boot()
+	# A bot's runs are not counted.
+	_game.bot_driven = false
 	_game.request_play("resume")
 	await _frames(2)
 	_t.check("a quick Continue into the ending still counts the won run",
 		_game.flow.state_name() == "victory" and _game.ctx.profile.earned("first_win"),
 		"flow %s, run won %s" % [_game.flow.state_name(), _game.ctx.profile.earned("first_win")])
+	_t.eq("and counts it once", int(_game.ctx.profile.stat("runs_won")), 1)
+	_game.flow.show_title()
+	_game.flow.press_start()
+	_game.flow.choose_class(0)
+	await _frames(5)
+	_t.check("so the crew of the next run knows that one was won", LineMemory.past(_game.ctx.lines.memory, "").get("first_win", false),
+		str(_game.ctx.lines.memory.before))
 	_game.free()
 
 

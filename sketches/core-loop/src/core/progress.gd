@@ -514,6 +514,8 @@ func _record_run_habits() -> void:
 	if _profile == null or _is_bot_driven():
 		return
 	_profile.add_stat("habit.runs_total", 1.0)
+	if _won:
+		_profile.add_stat("runs_won", 1.0)
 	if _run != null:
 		var pilot_id := String(_run.class_id())
 		if pilot_id != "":
