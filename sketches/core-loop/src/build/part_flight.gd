@@ -3,7 +3,7 @@ extends Node3D
 # this is its picture: the piece the ball will wear, seen from its long side, with dashes along the way it came.
 # All of it is measured from the ball, so it keeps up at any speed and nothing is left behind to rush past the camera.
 # What answers at the ball waits for it (SignalWire.listen_part_shown), and so does the piece the ball wears: it lands
-# where that piece will be by then, lying as it lies. A flight that ends before (pause, next park) puts it on at once.
+# where that piece will be by then, lying as it lies, and a thin ring closes round it: latched on. A flight that ends before (pause, next park) puts it on at once.
 
 const Accretion := preload("res://src/build/accretion.gd")
 const Hunts := preload("res://src/build/hunts.gd")
@@ -37,6 +37,10 @@ const DASHES := 5
 const DASH_LONG_M := 0.4
 const DASH_STEP_M := 0.75
 const DASH_RADIUS := 0.15
+# A ring from the part's double width down to its edge; a better part has a second one after it.
+const LATCH_S := 0.2
+const LATCH_NEXT_S := 0.15
+const LATCH_THIN := 0.96
 # No dash is drawn over the ball, or nearer to the camera than the ball's near side.
 const CLEAR_OF_BALL := 1.4 * Tuning.RADIUS
 
@@ -55,6 +59,7 @@ var _piece: Node3D
 var _reach := 0.0
 var _long_way := Basis.IDENTITY
 var _dashes: Array[MeshInstance3D] = []
+var _latches: Array[MeshInstance3D] = []
 
 
 # Call it just before the part is gained. The flight belongs to `parent` and goes with it.
@@ -62,11 +67,6 @@ func fly(parent: Node, part_id: String, at: Vector3, ctx) -> void:
 	dress(part_id)
 	parent.add_child(self)
 	_leave(part_id, at, ctx)
-
-
-# Where the star of a landed part stands, from the ball's middle.
-static func star_at(part_id: String, ctx) -> Vector3:
-	return ctx.build.place_worn(part_id, Transform3D(Basis.IDENTITY, Vector3.UP * LAND_UP * Tuning.RADIUS)).origin
 
 
 # Builds the piece and its dashes, not yet on a way: a park's loading draws one to have it ready.
@@ -102,6 +102,28 @@ func dress(part_id: String) -> void:
 		dash.material_override = glow
 		add_child(dash)
 		_dashes.append(dash)
+	var ring := TorusMesh.new()
+	ring.outer_radius = 1.0
+	ring.inner_radius = LATCH_THIN
+	ring.rings = 40
+	ring.ring_segments = 6
+	for i in 1 if d == null or String(d.rarity) == "common" else 2:
+		var latch := MeshInstance3D.new()
+		latch.name = "Latch%d" % i
+		latch.mesh = ring
+		latch.material_override = _glowing(Palette.LEDGER_CREAM)
+		latch.scale = Vector3.ONE * _reach
+		add_child(latch)
+		_latches.append(latch)
+
+
+# From leaving the cache until nothing of it is left to be seen.
+func lasts_s() -> float:
+	return FLY_S + maxf(DASH_FADE_S, LATCH_S + LATCH_NEXT_S * (_latches.size() - 1))
+
+
+func latches() -> Array[MeshInstance3D]:
+	return _latches
 
 
 func dashes_shown() -> int:
@@ -126,7 +148,7 @@ func _leave(part_id: String, at: Vector3, ctx) -> void:
 	ctx.build.hold_back(part_id)
 	_held = true
 	_show(0.0)
-	var whole := FLY_S + DASH_FADE_S
+	var whole := lasts_s()
 	var way := create_tween()
 	way.tween_method(_show, 0.0, whole, whole)
 	way.tween_callback(queue_free)
@@ -155,6 +177,7 @@ func _show(seconds: float) -> void:
 		_shown_s = seconds
 		_move(minf(seconds / FLY_S, 1.0), eye - ball)
 	_lay_dashes(1.0 - clampf((seconds - FLY_S) / DASH_FADE_S, 0.0, 1.0), eye, ball)
+	_close_latches(seconds - FLY_S, (eye - ball).normalized())
 
 
 # How fast the drawn ball turns, so that the part meets its place on it.
@@ -205,6 +228,26 @@ func _move(t: float, back: Vector3) -> void:
 	var seen := facing * Basis(Vector3.BACK, ROLL * (1.0 - near)) * Basis(Vector3.RIGHT, LEAN) * _long_way
 	_piece.transform = Transform3D(seen.orthonormalized().slerp(_lands.basis, smoothstep(1.0 - SETTLES, 1.0, t))
 		.scaled(Vector3.ONE * lerpf(SIZE_FROM, SIZE_TO, near)), at)
+
+
+# Round the piece on the ball, as the ball carries it. Not to be seen while it would lie over the pilot.
+func _close_latches(since: float, eye: Vector3) -> void:
+	for i in _latches.size():
+		var latch := _latches[i]
+		var by := (since - i * LATCH_NEXT_S) / LATCH_S
+		latch.visible = landed and by >= 0.0 and by <= 1.0
+		if not latch.visible:
+			continue
+		var place: Vector3 = _ctx.build.place_worn(_part_id, _lands).origin
+		var out := place.normalized()
+		var side := out.cross(Vector3.UP if absf(out.y) < 0.9 else Vector3.RIGHT).normalized()
+		var wide := _reach * lerpf(2.0, 1.0, smoothstep(0.0, 1.0, by))
+		latch.transform = Transform3D(Basis(side, out, side.cross(out)).scaled(Vector3.ONE * wide), place)
+		for step in 16:
+			var rim := latch.transform * Vector3(cos(TAU * step / 16.0), 0.0, sin(TAU * step / 16.0))
+			if rim.dot(eye) > 0.0 and rim.slide(eye).length() < PILOT * 1.2:
+				latch.visible = false
+				break
 
 
 # They go out from the far end once the part has landed.

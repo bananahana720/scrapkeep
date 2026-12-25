@@ -5,7 +5,6 @@ const Parts := preload("res://src/build/parts.gd")
 const MakerSets := preload("res://src/build/maker_sets.gd")
 const Relics := preload("res://src/build/relics.gd")
 const Synergies := preload("res://src/build/synergies.gd")
-const PartFlight := preload("res://src/build/part_flight.gd")
 const Hunts := preload("res://src/build/hunts.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
@@ -229,7 +228,7 @@ func _on_part_gained(part_id: String, source: String, gain: Dictionary) -> void:
 		return
 	var find := find_with(part_id, source, gain.held)
 	if gain.flew:
-		find["landed_at"] = PartFlight.star_at(part_id, ctx)
+		find["flew"] = true
 	# The half that opens the hole is heard; the hole on the ball says the rest.
 	if Hunts.pair_of(part_id) != "":
 		find["tier"] = "common"
@@ -365,11 +364,9 @@ func _flare(find: Dictionary) -> void:
 		var ball: Vector3 = ctx.player.shown_position()
 		var tint := RewardGates.rarity_color(find["rarity"])
 		vfx.glyph("reward_rare", ball + Vector3.UP * 0.3, 1.0, float(row["ring_m"]), float(row["flare_s"]), Vector3.ZERO, "ring", tint)
-		# The star of a part that flew here stands where it landed, no wider than the ball.
-		var flew := find.has("landed_at")
-		var star: Dictionary = vfx.glyph("reward_rare", ball + (find["landed_at"] if flew else Vector3.UP * 2.4), 0.4, 0.9 if flew else 1.8, float(row["flare_s"]), Vector3.ZERO, "star", tint)
-		if flew:
-			vfx.ride_ball(star, find["landed_at"])
+		# A part that flew here has a ring of its own where it landed.
+		if not find.get("flew", false):
+			vfx.glyph("reward_rare", ball + Vector3.UP * 2.4, 0.4, 1.8, float(row["flare_s"]), Vector3.ZERO, "star", tint)
 
 
 func _demote(find: Dictionary) -> void:

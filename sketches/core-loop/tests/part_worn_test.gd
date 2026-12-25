@@ -3,6 +3,7 @@ extends SceneTree
 # - The flight lands within a third of a ball of the piece, standing still and rolling, and the piece shows only then.
 # - Seen from the camera it never covers the pilot, and at most a tenth of the ball until its last two frames: standing
 #   still, at 13, 25 and 50 m/s, from either side, at three turns of the ball.
+# - Then a ring closes on it, one for a common part and two for a better one, thin and never over the pilot.
 # - Paused, dead, in the next park, in a fight or with a second part gained on the way: the ball wears every part it holds.
 # - A second one of the same part hides only itself, never the one already worn. A new run starts with none held back.
 # - A half of a hunted pair waits for its landing in the same way. A part gained without a flight is worn at once.
@@ -17,6 +18,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
 const ONE := "spare_frame"
+const COMMON := "boost_coil"
 const NEAR := Tuning.RADIUS * 2.0 / 3.0
 const RISE := 1.8
 
@@ -64,13 +66,19 @@ func _run() -> void:
 		for side in [-1.0, 1.0]:
 			await _covers(speed, side)
 
+	_none()
+	for one in [[COMMON, 1], [ONE, 2]]:
+		_t.eq("%s: rings that close on it" % one[0], _fly(one[0]).latches().size(), one[1])
+	await _frames(40)
+	_none()
+
 	await _open("paused", func(): _game.toggle_pause())
 	_all_worn("paused: worn while the game stands")
 	_game.toggle_pause()
 	await _over("after the pause")
 
 	_none()
-	await _open("a second part", func(): _game.run.add_part("boost_coil", "drop"))
+	await _open("a second part", func(): _game.run.add_part(COMMON, "drop"))
 	await _over("with another part gained on the way")
 
 	_none()
@@ -148,6 +156,7 @@ func _covers(speed: float, side: float) -> void:
 	var early := 0.0
 	var late := 0.0
 	var pilot := 0.0
+	var ring := Vector3.ZERO
 	for turned in 3:
 		_none()
 		var way := Vector3.FORWARD
@@ -160,6 +169,10 @@ func _covers(speed: float, side: float) -> void:
 		while not flight.landed:
 			seen.append(_covered(flight))
 			await process_frame
+		while is_instance_valid(flight) and not flight.is_queued_for_deletion():
+			var rings := _ringed(flight)
+			ring = Vector3(maxf(ring.x, rings.x), maxf(ring.y, rings.y), ring.z + rings.z)
+			await process_frame
 		for i in seen.size():
 			pilot = maxf(pilot, seen[i].y)
 			if i < seen.size() - 2:
@@ -169,6 +182,37 @@ func _covers(speed: float, side: float) -> void:
 	_src.hold = {}
 	_t.check("%.0f m/s from the %s: the part leaves the ball and its pilot to be seen" % [speed, "left" if side < 0.0 else "right"],
 		pilot < 0.5 and early <= 10.0, "ball %.1f %%, in the last two frames %.1f %%, pilot %.1f %%" % [early, late, pilot])
+	_t.check("%.0f m/s from the %s: the ring closes on it beside the pilot" % [speed, "left" if side < 0.0 else "right"],
+		ring.y == 0.0 and ring.x <= 10.0, "at most %.1f %% of the ball, %d points over the pilot, seen in %d frames of 3 flights" % [ring.x, ring.y, ring.z])
+
+
+# The rings that close on a landed part: their share of the ball's picture, their points over the pilot, seen or not.
+func _ringed(flight: PartFlight) -> Vector3:
+	var out := Vector3.ZERO
+	var ball := flight.global_position
+	var eye := root.get_camera_3d().global_position
+	var sight := (ball - eye).normalized()
+	var ball_size := tan(asin(Tuning.RADIUS / eye.distance_to(ball)))
+	for latch in flight.latches():
+		if not latch.visible:
+			continue
+		var rim: Array = []
+		for step in 48:
+			for wide: float in [1.0, PartFlight.LATCH_THIN]:
+				var at: Vector3 = latch.global_transform * (Vector3(cos(TAU * step / 48.0), 0.0, sin(TAU * step / 48.0)) * wide)
+				var hit := Geometry3D.segment_intersects_sphere(eye, at, ball, Tuning.RADIUS)
+				var to := at - eye
+				var spot := to.slide(sight) / to.dot(sight) / ball_size
+				rim.append(null if not hit.is_empty() and hit[0].distance_to(at) > 0.01 else Vector2(spot.dot(sight.cross(Vector3.UP).normalized()), spot.dot(sight.cross(Vector3.UP).normalized().cross(sight))))
+		for step in 48:
+			var next := (step + 1) % 48 * 2
+			var band := [rim[step * 2], rim[next], rim[next + 1], rim[step * 2 + 1]]
+			if null in band:
+				continue
+			out.z = 1.0
+			out.y += float(band[0].length() < 0.5)
+			out.x += 100.0 * _area(PackedVector2Array(band)) / PI
+	return out
 
 
 # How much of the ball's picture, and of the pilot's in its middle, lies behind the flying part: in percent.
