@@ -126,7 +126,7 @@ func _open_spot_drains_seams() -> void:
 					max_other = maxf(max_other, ov.emission_energy_multiplier)
 		var opened_ok: bool = open_mat != null \
 			and open_mat.emission.is_equal_approx(Discharge.OPEN_COLOR) \
-			and open_e > 2.0 and max_other <= 0.15 and max_other < open_e * 0.5
+			and open_e > 1.0 and max_other <= 0.15 and max_other < open_e * 0.5
 		if not opened_ok:
 			detail += "%s(open=%.2f,other=%.2f) " % [spec.family, open_e, max_other]
 		w.posture_model().step(w.stagger_left() + 0.1)
@@ -138,6 +138,34 @@ func _open_spot_drains_seams() -> void:
 		ok = ok and opened_ok and restored_ok
 		w.queue_free()
 		await process_frame
+	# Single shared lamp (>2 m from blow): Sinkhole teal brood seam must drain dark while open and restore on close.
+	var brood := Warden.new()
+	_game.ctx.root.add_child(brood)
+	brood.global_position = _game.ctx.terrain.spawn_point(1) + Vector3.RIGHT * 72.0
+	brood.setup(_game.player, _game.ctx.terrain, _game.ctx.root, Callable(_game.flow, "in_play"), 1.0,
+		{"family": "swarm", "variant": "brood", "stage": 4, "mounting": "sinkhole", "harpoon_anchor": true})
+	for i in 5:
+		await process_frame
+	var brec: Dictionary = assets.warden_of(brood)
+	var bmat := brec.materials.get("ancient_light") as StandardMaterial3D
+	var brest: Color = bmat.emission if bmat != null else Color.BLACK
+	brood.apply_posture_hit({"gain": 100.0})
+	for i in 5:
+		await process_frame
+	if T.plant_active("--plant-lit-lime") and bmat != null:
+		bmat.emission_energy_multiplier = 5.0
+	var b_drained: bool = bmat != null and bmat.emission_energy_multiplier <= 0.15
+	if not b_drained:
+		detail += "brood(e=%.2f) " % (bmat.emission_energy_multiplier if bmat != null else -1.0)
+	brood.posture_model().step(brood.stagger_left() + 0.1)
+	for i in 5:
+		await process_frame
+	var b_restored: bool = bmat != null and bmat.emission.is_equal_approx(brest)
+	if not b_restored:
+		detail += "brood(not-restored) "
+	ok = ok and b_drained and b_restored
+	brood.queue_free()
+	await process_frame
 	_t.check("while open the opened part glows cream and secondary seams dim", ok, detail)
 
 

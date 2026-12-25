@@ -12,7 +12,7 @@ const FILL := Color("8cb5c1")
 # Deeper warm cream for open weak points so edges stay visibly cream (never blown-out white)
 # while remaining distinct from the ball's orange, working amber lamps, and teal ARC.
 const OPEN_COLOR := Color("edd096")
-const MASK_GLOW := 5.4
+const MASK_GLOW := 3.2
 # What zinc gives back while he is shut, and what share of the mask's light that is.
 const ZINC_REST := Color("9fbfd8")
 const ZINC_REST_SHARE := 0.35
