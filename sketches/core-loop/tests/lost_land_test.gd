@@ -2,19 +2,20 @@ extends SceneTree
 # smoke: timeout=300s fixed-fps=90 --table=park (the real parks, 60, 90 and 120 Hz)
 
 # Behind the Flume's ridges lies wide land inside the play area that no way leads back from. The game fetches a ball that
-# got there (safe_ground.gd), five seconds after it is slow and nothing has the player there.
+# got there (lost_land.gd), five seconds after it is slow and nothing has the player there.
 # - Only the Flume has such land. In the other five parks no place counts, so a ball is never fetched from inside them.
 # - Nothing a park offers lies on such land.
 # - A ball that rests or rolls there below PURPOSE_MPS is lost after five seconds. A faster one never is, nor one in a
 #   fight, nor one in the valley, on the start's plateau or on the Islands' high decks.
-# - In the running game the ball is back in the park once, and stays while a fight is on.
+# - In the running game the ball is back in the park once, when the player has let go or pushes and gets nowhere. It stays
+#   while they steer, brake, aim, look about or fight. The wind rises for seconds before, and the picture is dark.
 # PLANT --plant-any-land -> any place without a way back counts, however small: the Islands' high decks take the ball away.
 
 const Activities := preload("res://src/world/activities.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const LostLand := preload("res://src/world/lost_land.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
-const SafeGround := preload("res://src/world/safe_ground.gd")
 const T := preload("res://tests/support/t.gd")
 
 const PARKS := ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"]
@@ -52,7 +53,7 @@ func _open(id: String) -> Array:
 func _counts(graph, node: int) -> bool:
 	if T.plant_active("--plant-any-land"):
 		return not is_finite(graph.d_land[node]) and graph.node_flags[node] & ParkGraph.OPEN != 0
-	return SafeGround.behind(graph, node)
+	return LostLand.is_part(graph, node)
 
 
 func _land(id: String) -> void:
@@ -83,10 +84,10 @@ func _land(id: String) -> void:
 func _lost_after(hz: int, id: String, at: Vector2, speed: float, held: bool) -> float:
 	var opened := _open(id)
 	var graph = opened[2]
-	var keeper := SafeGround.new(graph, opened[1], Vector2.ZERO, Vector3.BACK, func(_at: Vector2, _way: Vector3) -> bool: return true)
+	var keeper := LostLand.new(graph)
 	var ball := Vector3(at.x, graph.py[ParkGraph.lattice_index(at.x, at.y)] + 1.0, at.y)
 	var ticks := 0
-	while not keeper.strayed() and ticks < LIMIT_S * hz:
+	while keeper.share() < 1.0 and ticks < LIMIT_S * hz:
 		keeper.roll(1.0 / hz, ball, Vector3.RIGHT * speed, true, held)
 		ticks += 1
 	return roundf(10.0 * ticks / hz) / 10.0
@@ -114,28 +115,57 @@ func _game_fetches() -> void:
 	var hz := Engine.physics_ticks_per_second
 	for i in 3 * hz:
 		await physics_frame
-	for fight: bool in [true, false]:
+	# Each row: what the player does there, the ball's speed kept up meanwhile (below 0: left alone), the keys held.
+	for row: Array in [
+			["rolls on at 2 m/s", 2.5, {"move": Vector2(0.0, 0.4)}],
+			["rolls on at 10 m/s", 10.0, {"move": Vector2(0.0, 1.0)}],
+			["stands and brakes", 0.0, {"brake_held": true}],
+			["stands and aims a shot", 0.0, {"fire_held": true}],
+			["stands and looks about", 0.0, {}],
+			["is in a fight", 0.0, {}]]:
+		var fight: bool = row[0] == "is in a fight"
 		if fight:
 			game.ctx.events.fight_phase_changed.emit("somebody", 1, 2)
-		else:
-			game.ctx.screen_busy.fight_over()
-		var at: Vector2 = BEHIND[0]
-		game.player.reset_to(game.ctx.terrain.drop_point(at.x, at.y, 1.1), Vector3.ZERO)
-		var before: Vector3 = game.player.ball_position()
-		var after := -1.0
-		var backs := 0
-		for i in 9 * hz:
-			await physics_frame
-			var ball: Vector3 = game.player.ball_position()
-			if ball.distance_to(before) > 8.0:
-				backs += 1
-				after = float(i) / hz if after < 0.0 else after
-			before = ball
+		var seen: Dictionary = await _stay(game, row[1], row[2], row[0] == "stands and looks about")
+		_t.check("in the game a player who %s is left there" % row[0], seen.backs == 0 and seen.wind == 0.0, str(seen))
 		if fight:
-			_t.check("in a fight the ball stays where it is", backs == 0, "%d times, after %.1f s" % [backs, after])
-		else:
-			_t.check("without one it is back in the park once, after five seconds", backs == 1 and after > 4.5 and after < 6.5, "%d times, after %.1f s, now at %s" % [backs, after, before.round()])
-			var graph = _open(WITH_LAND)[2]
-			_t.check("and a way leads on from there", is_finite(graph.d_land[ParkGraph.lattice_index(before.x, before.z)]), str(before.round()))
+			game.ctx.screen_busy.fight_over()
+	for row: Array in [["has let go", -1.0, {}], ["pushes and gets nowhere", 0.0, {"move": Vector2(0.0, 1.0)}]]:
+		var seen: Dictionary = await _stay(game, row[1], row[2], false)
+		_t.check("one who %s is back in the park once, after five seconds" % row[0], seen.backs == 1 and seen.after > 4.5 and seen.after < 6.5, str(seen))
+		_t.check("%s: the wind rises for seconds before, and the picture is dark when the ball goes" % row[0], seen.warned > 3.0 and seen.dark > 0.9, str(seen))
+		var graph = _open(WITH_LAND)[2]
+		_t.check("%s: a way leads on from there" % row[0], is_finite(graph.d_land[ParkGraph.lattice_index(seen.at.x, seen.at.z)]), str(seen.at))
 	game.free()
-	await process_frame
+
+
+# Nine seconds behind the ridges: how often the ball was set back and when, and what was heard and seen before that.
+func _stay(game, speed: float, keys: Dictionary, looks: bool) -> Dictionary:
+	var hz := Engine.physics_ticks_per_second
+	var at: Vector2 = BEHIND[0]
+	var start: Vector3 = game.ctx.terrain.drop_point(at.x, at.y, 1.1)
+	game.player.reset_to(start, Vector3.ZERO)
+	game.player.source.hold = keys
+	var before: Vector3 = game.player.ball_position()
+	var seen := {"backs": 0, "after": -1.0, "wind": 0.0, "warned": 0.0, "dark": 0.0, "at": before}
+	for i in 9 * hz:
+		if speed >= 0.0 and seen.backs == 0:
+			# It rolls to and fro, so that it stays on the same land.
+			game.player.set_velocity_now(Vector3(speed if i / hz % 2 == 0 else -speed, minf(game.player.state.velocity.y, 0.0), 0.0))
+		if looks and i % (hz / 2) == 0:
+			game.camera.look(Vector2(3.0, 0.0))
+		await physics_frame
+		var ball: Vector3 = game.player.ball_position()
+		if ball.distance_to(before) > 8.0:
+			seen.backs += 1
+			if seen.after < 0.0:
+				seen.after = float(i) / hz
+				seen.at = ball.round()
+				game.player.source.hold = {}
+		elif seen.backs == 0:
+			seen.wind = maxf(seen.wind, game.flow.fall.wind)
+			seen.warned += float(game.flow.fall.wind > 0.05) / hz
+		seen.dark = maxf(seen.dark, game.flow.fall.dark)
+		before = ball
+	game.player.source.hold = {}
+	return seen

@@ -35,6 +35,7 @@ const TerrainEventView := preload("res://src/world/terrain_event_view.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Interact := preload("res://src/world/interact.gd")
 const Activities := preload("res://src/world/activities.gd")
+const LostLand := preload("res://src/world/lost_land.gd")
 const SurveyPosts := preload("res://src/world/survey_posts.gd")
 const GoalMast := preload("res://src/world/goal_mast.gd")
 const BowlApproach := preload("res://src/world/bowl_approach.gd")
@@ -98,6 +99,9 @@ const TAILWIND := 0.7
 const SKY_SWEEP_S := 0.4
 const SKY_LOST_M := 6.0
 const EVENT_NEAR_M := 120.0
+const PUSHING := 0.02
+# A ball that is pushed and still slower than this gets nowhere.
+const STUCK_MPS := 2.0
 const SAIL_WIND := 0.5
 const NEUTRAL_WORKS_FACTS := ["shift_over", "launcher_charging", "reactor_vented"]
 
@@ -106,6 +110,7 @@ var terrain
 var flood
 var director
 var events
+var _lost_land: LostLand
 # Where the events stand that are announced or on, by their id.
 var _event_places := {}
 var event_families := {}
@@ -686,6 +691,7 @@ func _on_stage_content_cleared(reason: String) -> void:
 	EventFamilies.release(events, event_families, self if Terrain.worker_builds() and is_inside_tree() else null)
 	events = null
 	_event_places.clear()
+	_lost_land = null
 	rogue_plan = {}
 	rogue = null
 	flood.cycle = null
@@ -1672,18 +1678,38 @@ func _on_rogue_died(_at: Vector3, _scrap: int, body: Node3D) -> void:
 		ctx.given.take(ROGUE)
 
 
-# Whether a fight, a ride or an event near by has the player here, so that nobody sets the ball back.
+# Whether the player steers, aims or looks about, or a fight, a ride or an event near by has them here, so that nobody sets
+# the ball back.
 func _held_at(ball: Vector3) -> bool:
+	var hands = ctx.player.intent
+	if hands.busy_hands() or hands.move.length_squared() >= PUSHING and ctx.player.state.velocity.length() >= STUCK_MPS:
+		return true
+	if ctx.camera != null and ctx.camera.looking():
+		return true
 	var busy = ctx.get("screen_busy")
 	if busy != null and (busy.fighting() or busy.riding()):
 		return true
 	return _event_places.values().any(func(at: Vector3) -> bool: return at.distance_to(ball) < EVENT_NEAR_M)
 
 
+# How lost a ball is on land in the park that no way leads back from, 1 when it is to be set back.
+func lost_share() -> float:
+	return _lost_land.share() if _lost_land != null else 0.0
+
+
+func ball_set_back() -> void:
+	if _lost_land != null:
+		_lost_land.came_back()
+
+
 func _watch_ground(delta: float, ball: Vector3) -> void:
 	codex_world.advance(delta)
 	var grounded: bool = ctx.player.state.grounded
-	terrain.rolled(delta, ball, ctx.player.state.velocity, ctx.player.state.on_floor(), _held_at(ball))
+	terrain.rolled(delta, ball, ctx.player.state.velocity, ctx.player.state.on_floor())
+	if _lost_land == null and "park" in terrain.map():
+		_lost_land = LostLand.new(Activities.shared_graph("res://assets/park/%s/graph.bin" % terrain.map().park["map"]))
+	if _lost_land != null:
+		_lost_land.roll(delta, ball, ctx.player.state.velocity, ctx.player.state.on_floor(), _held_at(ball))
 	if _was_grounded and not grounded:
 		_discover(codex_world.note("airborne", {"at": ball, "off_kicker": terrain.map().near_kicker_lip(Vector2(ball.x, ball.z))}))
 	elif grounded and flood.in_basin(ball) and flood.surface_y() > terrain.height(ball.x, ball.z):

@@ -2173,16 +2173,19 @@ func _rescue_if_fallen(ball: Vector3) -> void:
 	if not _flight_over():
 		return
 	var above: float = ball.y - ctx.terrain.floor_height(ball.x, ball.z) + RESCUE_DEPTH
-	if not ctx.terrain.strayed() and ctx.terrain.contains(ball) and above > 0.0:
+	var world = ctx.root.get("world")
+	var lost_here: float = world.lost_share() if world != null and world.has_method("lost_share") else 0.0
+	if lost_here < 1.0 and not ctx.terrain.strayed() and ctx.terrain.contains(ball) and above > 0.0:
 		if state != LAUNCH:
-			fall.gone(maxf(ctx.terrain.astray(ball), 1.0 - above / (-v.y * UNDER_S) if above < RESCUE_DEPTH and v.y < -UNDER_FALL else 0.0))
+			fall.gone(maxf(maxf(ctx.terrain.astray(ball), lost_here), 1.0 - above / (-v.y * UNDER_S) if above < RESCUE_DEPTH and v.y < -UNDER_FALL else 0.0))
 		return
 	fall.gone(1.0)
 	if not fall.lost():
 		return
 	var back: Dictionary = ctx.terrain.way_back(ball, v)
 	ctx.player.reset_to(back["at"], back["velocity"])
-	var world = ctx.root.get("world")
+	if world != null and world.has_method("ball_set_back"):
+		world.ball_set_back()
 	if world != null and world.has_method("let_ride_go"):
 		world.let_ride_go()
 	fall.went_back()

@@ -1062,9 +1062,9 @@ func contains(point: Vector3) -> bool:
 
 
 # What a park remembers of the ground the ball rolled over, for `way_back`.
-func rolled(delta: float, ball: Vector3, velocity: Vector3, on_floor: bool, held := false) -> void:
+func rolled(delta: float, ball: Vector3, velocity: Vector3, on_floor: bool) -> void:
 	if _safe_ground() != null:
-		_safe.roll(delta, ball, velocity, on_floor, held)
+		_safe.roll(delta, ball, velocity, on_floor)
 
 
 # Whether the ball has been for a while where no way leads back into the park.
