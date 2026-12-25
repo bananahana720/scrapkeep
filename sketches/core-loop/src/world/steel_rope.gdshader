@@ -76,20 +76,28 @@ void fragment() {
 		if (fine > 0.01 && strand_relief > 0.0) {
 			float slope = (0.5 - ph) * 2.0 * fine * strand_relief;
 			vec2 grad_uv = normalize(vec2(1.0 / lay_m, 1.0 / max(TAU * radius_m, 0.05)));
-			vec3 across = normalize(TANGENT * grad_uv.x - BINORMAL * grad_uv.y);
-			NORMAL = normalize(NORMAL + across * slope);
+			vec3 across_raw = TANGENT * grad_uv.x - BINORMAL * grad_uv.y;
+			if (dot(across_raw, across_raw) > 1e-6) {
+				vec3 n_raw = NORMAL + normalize(across_raw) * slope;
+				if (dot(n_raw, n_raw) > 1e-6) {
+					NORMAL = normalize(n_raw);
+				}
+			}
 		}
 	}
 
 	// Distance contrast edge: cool dark silhouette rim past ~22 m so the way stands out against both cloud and pale rock.
-	float edge = pow(1.0 - abs(dot(NORMAL, VIEW)), 1.4);
+	// Guarded against negative pow() / NaN that triggers Forward+ HDR bloom explosions on grazing thin meshes.
+	float ndv = clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0);
+	float one_m = max(1.0 - ndv, 0.0);
+	float edge = one_m * one_m;
 	body = mix(body, far_edge_col, far * (0.34 + 0.56 * edge));
 
 	// Arm-wear band on top (UV.y ≈ 0.25): dark rubbed grease/iron on World 3 hemp; burnished highlight on steel cables.
 	float top = 1.0 - smoothstep(0.08, 0.17, abs(UV.y - 0.25));
 	float top_w = top * mix(0.55, 1.0, worn(along)) * wear_strength * mix(1.0, 0.65, far);
-	ALBEDO = mix(body, top_wear_col, top_w);
-	ROUGHNESS = mix(rough_base, wear_rough, top_w);
-	METALLIC = metal_base * (1.0 - 0.85 * top_w);
-	SPECULAR = mix(spec_base, 0.28, top_w);
+	ALBEDO = clamp(mix(body, top_wear_col, top_w), vec3(0.0), vec3(1.0));
+	ROUGHNESS = clamp(mix(rough_base, wear_rough, top_w), 0.05, 1.0);
+	METALLIC = clamp(metal_base * (1.0 - 0.85 * top_w), 0.0, 1.0);
+	SPECULAR = clamp(mix(spec_base, 0.28, top_w), 0.0, 1.0);
 }

@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_back, diffuse_burley, blend_mix, depth_draw_disabled, unshaded;
+render_mode cull_back, diffuse_burley, blend_mix, depth_draw_never, unshaded;
 
 // One-piece uniform fade variant of ash_hoop.gdshader. Used only while a hoop fades near the camera
 // or between camera and ball; distant hoops stay on the opaque ash_hoop.gdshader.

@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode blend_mix, depth_draw_disabled, cull_back, unshaded;
+render_mode blend_mix, depth_draw_never, cull_back, unshaded;
 
 // Plain, even, shine-free one-piece fade pass for takeoff hoop StandardMaterial3D surfaces.
 // Always paired with hoop_fade_depth.gdshader at render_priority -1 so inner bolts and strips never bleed through.

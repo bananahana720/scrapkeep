@@ -140,7 +140,7 @@ static func _clamp_material(finish: String) -> StandardMaterial3D:
 		return _clamp_mats[key]
 	# Reuse scanned iron PBR (quarry iron for bore, sluice iron elsewhere) so clamps show real metal relief, not flat colour.
 	var pbr_world := 2 if key == "bore" else 1
-	var mat := GuideMarks.make_world_pbr_material(pbr_world, Color.WHITE, 0.62, 0.46, 0.9)
+	var mat := GuideMarks.make_world_pbr_material(pbr_world, Color.WHITE, 0.36, 0.66, 0.9)
 	mat.vertex_color_use_as_albedo = true
 	_clamp_mats[key] = mat
 	return mat
@@ -226,7 +226,7 @@ static func build_end_clamp(from: Vector3, to: Vector3, sag_m: float, finish := 
 	if mast_sy > 0.0:
 		var flat := Vector3(way.x, 0.0, way.z)
 		var drop := 0.18 + 0.55 * mast_sy
-		var top_off := -0.26 if has_arrival_bell else -0.06
+		var top_off := -0.34 if has_arrival_bell else -0.06
 		var saddle := MeshInstance3D.new()
 		saddle.name = "MastSaddle"
 		saddle.mesh = _make_saddle_mesh(finish, top_off, -drop, has_arrival_bell)
@@ -249,9 +249,9 @@ static func _make_saddle_mesh(finish: String, top_y: float, bot_y: float, has_ar
 
 	var h := maxf(0.12, top_y - bot_y)
 	var mid_y := (top_y + bot_y) * 0.5
-	var z_off := 0.14 if has_arrival_bell else 0.02
+	var z_off := 0.02
 	# Solid vertical post/pedestal reaching well into the silver cradle bottom.
-	_add_box(st, Vector3(0.0, mid_y, z_off), Vector3(0.30, h, 0.30), iron_dark)
+	_add_box(st, Vector3(0.0, mid_y, z_off), Vector3(0.26 if has_arrival_bell else 0.30, h, 0.28 if has_arrival_bell else 0.30), iron_dark)
 	# Wide curved-seat foot block resting squarely inside the silver U-trough.
 	_add_box(st, Vector3(0.0, bot_y + 0.09, z_off), Vector3(0.54, 0.18, 0.42), iron)
 	if not has_arrival_bell:

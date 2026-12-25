@@ -1559,6 +1559,7 @@ func _process(delta: float) -> void:
 
 
 func step_sightline_motion(delta: float) -> void:
+	HoopFade.set_ball(_last_ball, Tuning.RADIUS)
 	if MotionPrefs.reduced_motion or delta <= 0.0:
 		return
 	_fx_clock += delta

@@ -9,14 +9,15 @@ const PBR_FADE_SHADER := preload("res://src/world/hoop_fade_pbr.gdshader")
 const ASH_FADE_SHADER := preload("res://assets/materials/highdraft/ash_hoop_fade.gdshader")
 
 const DIST_GONE_M := 1.1
-const DIST_WHOLE_M := 3.6
-const OCC_MARGIN_M := 2.4
-const OCC_MIN_ALPHA := 0.28
+const DIST_WHOLE_M := 4.4
+const OCC_MARGIN_M := 2.6
+const OCC_MIN_ALPHA := 0.25
 const ENTER_FADE := 0.985
 const EXIT_FADE := 0.995
 
 static var _depth_mat: ShaderMaterial
 static var _fade_mats := {}
+static var _ball_world := Vector4.ZERO
 
 var _ring: Node3D
 var _radius := 4.0
@@ -28,6 +29,11 @@ var _alpha := 1.0
 static func reset_for_tests() -> void:
 	_depth_mat = null
 	_fade_mats.clear()
+	_ball_world = Vector4.ZERO
+
+
+static func set_ball(pos: Vector3, radius: float) -> void:
+	_ball_world = Vector4(pos.x, pos.y, pos.z, radius)
 
 
 static func attach(ring: Node3D, radius: float) -> void:
@@ -120,12 +126,16 @@ func _compute_alpha(cam_pos: Vector3) -> float:
 	var normal := _ring.global_basis.z.normalized()
 	# Quick reject when the camera is nowhere near this hoop.
 	var cam_center_d := cam_pos.distance_to(center)
-	var ball_v = RenderingServer.global_shader_parameter_get("horde_sight_ball")
 	var ball_pos := Vector3.ZERO
 	var has_ball := false
-	if ball_v is Vector4 and (ball_v as Vector4).w > 0.0:
-		ball_pos = Vector3(ball_v.x, ball_v.y, ball_v.z)
+	if _ball_world.w > 0.0:
+		ball_pos = Vector3(_ball_world.x, _ball_world.y, _ball_world.z)
 		has_ball = true
+	else:
+		var ball_v = RenderingServer.global_shader_parameter_get(&"horde_sight_ball")
+		if ball_v is Vector4 and (ball_v as Vector4).w > 0.0:
+			ball_pos = Vector3(ball_v.x, ball_v.y, ball_v.z)
+			has_ball = true
 	if cam_center_d > _radius + DIST_WHOLE_M + 2.0 and not has_ball:
 		return 1.0
 
