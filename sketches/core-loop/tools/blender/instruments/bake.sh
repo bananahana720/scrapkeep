@@ -15,6 +15,8 @@ for p in "${parts[@]}"; do rm -f "$work/$p.lamp.png"; done
 BAKE_ART=$work blender -b --factory-startup --python-exit-code 1 --python "$here/parts.py" -- "$work" "${parts[@]}" > "$work/blender.log" 2>&1 || { tail -20 "$work/blender.log"; exit 1; }
 for p in "${parts[@]}"; do
   [ -e "$work/$p.lamp.png" ] || magick "$work/$p.left.png" -channel RGB -evaluate set 0 +channel "$work/$p.lamp.png"
+  # The life ring glows a little by itself: what its lamp picture shows is the ring in the open, in fresh paint.
+  [ "$p" != buoy ] || magick "$work/$p.sky.png" -channel RGB -evaluate multiply 1.36 +channel "$work/$p.lamp.png"
   # Four pictures of one part in one: left and right sun above, sky and its own lamp below.
   montage "$work/$p."{left,right,sky,lamp}.png -background none -tile 2x2 -geometry +0+0 PNG32:"$target/$p.png"
   # Parts that are also drawn on a canvas without the light shader come ready lit.

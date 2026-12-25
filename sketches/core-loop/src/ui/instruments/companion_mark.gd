@@ -17,8 +17,9 @@ const RING_SIZE := Vector2.ONE * 1.5 * UNIT
 # Where the lamp stands and where the ring hangs, in units from the middle, down is more.
 const LAMP := Vector2(0.0, -0.24)
 const RING := Vector2(0.0, 0.03)
-# The ring is lighter than any wall behind it, also in the shade.
-const RING_BRIGHT := 1.6
+# The ring is lighter than any wall behind it, also in the shade: it glows a little by itself.
+const RING_GLOW := 1.0
+const RING_BRIGHT := 1.15
 const THROW_S := 0.45
 const THROW := Vector2(70.0, -150.0)
 const FALL := 620.0
@@ -107,7 +108,7 @@ func _draw_tin(on: CanvasItem) -> void:
 
 
 func _draw_ring(on: CanvasItem) -> void:
-	Kit.part(on, "buoy", Rect2(-RING_SIZE * 0.5, RING_SIZE), 0.0, RING_BRIGHT)
+	Kit.part(on, "buoy", Rect2(-RING_SIZE * 0.5, RING_SIZE), RING_GLOW, RING_BRIGHT)
 
 
 func _draw_glow(on: CanvasItem) -> void:
