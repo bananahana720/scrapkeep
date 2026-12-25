@@ -122,6 +122,7 @@ func _first_start() -> void:
 	await _boot(folder, true)
 	_t.eq("a computer's first start: no scene, no wait for Camp and a Play that says it starts", await _straight(), STRAIGHT)
 	_t.check("and the run begins in the first park", _game.flow.in_stage() and _game.run.stage == 1)
+	_t.check("with the ball in the player's hands", await _until(func(): return _game.flow.hands_on() and not _game.launch_take.busy()))
 	await _fall()
 	_game.flow.show_title()
 	await _until(func(): return _game.screens.button_for("start") != null)

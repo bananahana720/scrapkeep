@@ -14,7 +14,7 @@ extends SceneTree
 #   - pieces of Camp that go up in one burst before a slow one count for how fast it grows;
 #   - a focus that is lost during the scene pauses the run as soon as there is one;
 #   - where Camp cannot show it, the run starts without it, and a save that had no run before gets the whole one next time;
-#   - on a computer's first start, when the driver still works behind a covered view, the scene is drawn all the same,
+#   - on a computer's first start with the day forced (--dawn=on), when the driver still works behind a covered view, the scene is drawn all the same,
 #     and it waits for the driver on a title that goes on moving.
 #
 # PLANT --plant-seen -> [the first run of a save opens with the whole scene]
@@ -28,6 +28,8 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 
 const SCENE_S := 14
 const PATIENCE_S := 6
+# The driver's threads work in real time, which the test's own clock outruns.
+const DRIVER_MS := 30000
 const WHOLE := ["cup", "clock", "ball"]
 const SHORT := ["clock", "ball"]
 
@@ -93,6 +95,15 @@ func _until(done: Callable, seconds: int) -> bool:
 			return true
 		await process_frame
 	return done.call()
+
+
+func _until_real(done: Callable) -> bool:
+	var end := SimClock.display_msec() + DRIVER_MS
+	while not done.call():
+		if SimClock.display_msec() > end:
+			return false
+		await process_frame
+	return true
 
 
 # The game's patience with Camp runs on the wall clock, so the scene is asked for with Camp up already.
@@ -218,7 +229,7 @@ func _run() -> void:
 	_t.check("first start: while the driver compiles Play waits on the title", _game.play_pending() and not _playing()
 		and _game.flow.state_name() == "title" and not _in_park())
 	driver.post()
-	await _until(func(): return _shot() == "cup", SCENE_S)
+	await _until_real(func(): return _shot() == "cup")
 	WorkerThreadPool.wait_for_task_completion(compile)
 	_t.check("first start: the scene is drawn", _shot() == "cup" and not root.disable_3d and _game.camp_hub.root.visible)
 	await _until(_game.camp_morning.stands, SCENE_S)
