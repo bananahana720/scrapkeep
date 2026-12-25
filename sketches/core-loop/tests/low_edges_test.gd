@@ -17,7 +17,7 @@ const WALL_S := 3000.0
 # throws harder than it did, is red. What is repaired comes out.
 const KNOWN := {
 	"park_dam": {
-		"Activities/Find_dam_shift_radio/SecretHousing_w1_pump_hut/w1_pump_hut_solid": 11.0,
+		"Activities/Find_dam_shift_radio/SecretHousing_w1_pump_hut/w1_pump_hut_solid": 5.0,
 		"Activities/Secret_spillway_dam_vault/SecretHousing_w1_pier/w1_pier_solid": 12.0,
 		"PipeWorks/grate_slide": 8.0,
 		"PipeWorks/hall_race": 12.0,
