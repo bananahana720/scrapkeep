@@ -13,6 +13,7 @@ extends SceneTree
 # PLANT --plant-round -> [the side he lies on is flat]
 # PLANT --plant-no-marks -> [a scar, dust and a shadow lie on the floor under him]
 # PLANT --plant-wreck-solid -> [nothing of his wreck is solid]
+# PLANT --plant-shade -> [his shadow goes where he himself is clear for the lens]
 # PLANT --plant-hangs -> [nothing hangs in the air beside his wreck]
 
 const Game := preload("res://src/game.gd")
@@ -280,6 +281,14 @@ func _pieces(rec: Dictionary) -> Dictionary:
 		if not view.is_visible_in_tree():
 			continue
 		var skel := view.get_node_or_null(view.skeleton) as Skeleton3D if view.skin != null else null
+	var shadow: Decal = marks.filter(func(mark: Decal) -> bool: return mark.modulate.v < 0.01)[0]
+	var lens := rec.body.get_viewport().get_camera_3d() as Camera3D
+	var seen := [0.0, 0.0]
+	for i in 2:
+		lens.global_position = rec.body.global_position + Vector3(0, 6.0, 40.0 if i == 0 else 4.0)
+		HeroAssets.shade_wreck(rec, lens)
+		seen[i] = shadow.modulate.a if not T.plant_active("--plant-shade") else 1.0
+	checks.check("his shadow goes where he himself is clear for the lens", seen[0] > 0.95 and seen[1] < 0.05, "%s" % [seen])
 		for i in view.mesh.get_surface_count():
 			var arrays := view.mesh.surface_get_arrays(i)
 			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]

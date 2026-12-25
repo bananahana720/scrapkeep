@@ -54,7 +54,9 @@ const FALLEN_DUST_PUFFS := 48
 # tips over sideways, so that he lies across the player's view. His clip stops while the hull still holds, so he lies there as one wreck.
 const HIVE_BURST_BLEND_S := 0.12
 const HIVE_BURST_UNTIL_S := 0.7
-const HIVE_TEARS_EVERY := 5
+# Of the cells he still wears every so many tears off, and no more than so many.
+const HIVE_TEARS_EVERY := 4
+const HIVE_TEARS_MOST := 9
 const HIVE_SOCKET := Vector3(0.94, 0.45, 0.94)
 const HIVE_LAMPS_OUT_S := 1.5
 # The drones round him drop once his clip has stopped, and are gone within this time.
@@ -3729,14 +3731,14 @@ func _keep_cells(rec: Dictionary) -> void:
 		if cell.lost:
 			skel.set_bone_pose_scale(bone, HIVE_SOCKET * gone)
 
+	# The clip has moved them, too: whoever poses last is seen.
+	_throw_cells(rec)
 
 func _throw_cells(rec: Dictionary) -> void:
-	var since: float = rec.lain - HIVE_BURST_UNTIL_S * 0.4
-	if since < 0.0:
-		return
+	var middle: Vector3 = rec.rest.call(rec.struck_at) if rec.has("struck_at") else rec.body.global_position
 	for i in rec.cells.size():
 		if rec.cells[i].tears:
-			rec.wreck.throw(rec.cells[i].bone, i, since, _floor_under.bind(rec))
+			rec.wreck.throw(rec.cells[i].bone, i, rec.lain, middle, _floor_under.bind(rec))
 
 
 func _floor_under(x: float, z: float, rec: Dictionary) -> float:
@@ -3758,8 +3760,11 @@ func _wreck_cells(skel: Skeleton3D, lost: Array) -> Array:
 	var gone := lost.map(func(entry): return entry.bone)
 	var cells := []
 	for bone in skel.get_bone_count():
+	var worn := 0
 		if skel.get_bone_name(bone).begins_with("Cell"):
-			cells.append({"bone": bone, "lost": skel.get_bone_parent(bone) in gone, "tears": cells.size() % HIVE_TEARS_EVERY == HIVE_TEARS_EVERY - 1})
+			var bare: bool = skel.get_bone_parent(bone) in gone
+			worn += int(not bare)
+			cells.append({"bone": bone, "lost": bare, "tears": not bare and worn % HIVE_TEARS_EVERY == 0 and worn <= HIVE_TEARS_EVERY * HIVE_TEARS_MOST})
 	return cells
 
 
@@ -4539,6 +4544,8 @@ func _step_fallen_wardens(delta: float) -> void:
 		var box := _body_box(rec.body)
 		_drop_fallen(rec, box, delta)
 		if rec.has("drones") and rec.lain >= HIVE_BURST_UNTIL_S:
+		if rec.has("wreck"):
+			_throw_cells(rec)
 			_drop_drones(rec)
 		var dust_at: float = rec.lies_s - FALLEN_DUST_THICK_S
 		# One that lies for good only goes with the stage.
@@ -4615,6 +4622,8 @@ static func burst_paint(enamel: StandardMaterial3D, zinc := false) -> void:
 func _clear_lens(rec: Dictionary) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null or rec.has("open"):
+	if camera != null and rec.has("wreck"):
+		shade_wreck(rec, camera)
 		return
 	if not _body_box(rec.body).grow(HIVE_LENS_M.y).has_point(camera.global_position):
 		return
@@ -4639,6 +4648,13 @@ func _clear_lens(rec: Dictionary) -> void:
 
 
 static func _lens_faded(paint: StandardMaterial3D) -> StandardMaterial3D:
+# Where he is clear his shadow is, too. It would lie over the ball's own.
+static func shade_wreck(rec: Dictionary, lens: Camera3D) -> void:
+	var box := _body_box(rec.body)
+	var off := lens.global_position.distance_to(lens.global_position.clamp(box.position, box.end))
+	rec.wreck.shade(smoothstep(HIVE_LENS_M.x + 1.0, HIVE_LENS_M.y + 2.0, off))
+
+
 	var faded := paint.duplicate() as StandardMaterial3D
 	faded.next_pass = null
 	Palette.fade_scenery(faded)
@@ -4651,7 +4667,6 @@ func _tip_hive(rec: Dictionary) -> void:
 	var share := clampf(rec.lain / HIVE_TIP_S, 0.0, 1.0)
 	if rec.has("wreck"):
 		rec.wreck.tip(share)
-		_throw_cells(rec)
 	else:
 		rec.body.global_basis = Basis(rec.tip_axis, HIVE_TIP * share * share) * rec.stood
 	for player: AnimationPlayer in rec.players:

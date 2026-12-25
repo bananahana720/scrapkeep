@@ -25,16 +25,24 @@ const BLOWS := [
 ]
 const WRINKLE_M := 0.14
 const HULL_BONES := ["Root", "Hull"]
-# The cells that tore off land this far from him, in this time.
-const THROW_M := Vector2(5.2, 8.6)
-const THROW_S := 0.75
-const THROW_HIGH_M := 3.0
+# The cells that tore off leave him at different times after the last blow, land this far from him and fly this long.
+const LEAVES_S := Vector2(0.12, 0.85)
+const THROW_M := Vector2(5.2, 11.0)
+const THROW_S := Vector2(0.5, 1.15)
+const THROW_FALLS := 22.0
+const THROW_TURNS := 2
+const THROW_FASTEST := 22.0
+# The hop after the first touch, as a share of its flight's time and of its way.
+const HOP := 0.4
+const HOP_M := 0.14
 const THROW_FAN := TAU * 0.8
 const LEAN := 0.5
 const CELL_SUNK_M := 0.15
 const SHADOW_M := Vector3(13.5, 2.0, 10.5)
 const DUST_M := Vector3(20.0, 1.2, 16.0)
 const SCAR_M := Vector3(7.0, 1.6, 17.0)
+# What stays of the scar where the lens is near.
+const SCAR_LEFT := 0.3
 const SCAR_TONE := Color(0.16, 0.12, 0.10)
 # The floor's slope under a mark is taken over this far to each side.
 const LEANS_OVER_M := 3.0
@@ -51,6 +59,8 @@ var _view: MeshInstance3D
 var _mesh: Mesh
 var _skin: Skin
 var _marks: Node3D
+var _shadow: Decal
+var _scar: Decal
 var _axis := Vector3.RIGHT
 var _turn := 0.0
 var _stood := Basis.IDENTITY
@@ -80,10 +90,10 @@ func _init(body: Node3D, skel: Skeleton3D) -> void:
 	_marks.visible = false
 	body.add_child(_marks)
 	_mark(_spot_picture("dust"), DUST_M, DUST_TONE, 0.85)
-	var scar := _mark(_spot_picture("scar"), SCAR_M, SCAR_TONE, 0.9)
-	scar.position.z = SCAR_M.z * -0.5 + 1.5
-	scar.set_meta("scar", true)
-	_mark(_spot_picture("shadow"), SHADOW_M, Color.BLACK, 1.0)
+	_scar = _mark(_spot_picture("scar"), SCAR_M, SCAR_TONE, 0.9)
+	_scar.position.z = SCAR_M.z * -0.5 + 1.5
+	_scar.set_meta("scar", true)
+	_shadow = _mark(_spot_picture("shadow"), SHADOW_M, Color.BLACK, 1.0)
 
 
 # The last blow came along `away`. He turns as he falls, so that his flat side comes down.
@@ -146,21 +156,46 @@ func seat(home: Transform3D) -> Transform3D:
 	return Transform3D(home.basis, crush(home.origin)) if landed else home
 
 
-# A cell that tore off flies out and comes to lie on the floor, its face up. `since` counts from when it tore.
-func throw(bone: int, n: int, since: float, ground: Callable) -> void:
+# A cell that tore off sits on him until its own time comes, then flies out from where it sat, tumbles, hops once and comes to
+# lie on the floor, its face up. `lain` counts from the last blow, `middle` is where he himself comes to lie.
+func throw(bone: int, n: int, lain: float, middle: Vector3, ground: Callable) -> void:
+	var since := lain - lerpf(LEAVES_S.x, LEAVES_S.y, _any(n, 1))
+	if since < 0.0:
+		_skel.set_bone_global_pose(bone, seat(_skel.get_bone_global_rest(bone)))
+		return
 	if not _thrown.has(bone):
-		_thrown[bone] = _skel.global_transform * _skel.get_bone_global_rest(bone)
-	var from: Transform3D = _thrown[bone]
-	var share := clampf(since / THROW_S, 0.0, 1.0)
-	var middle := _body.global_transform * MIDDLE
-	var out := _axis.rotated(Vector3.UP, PI + (fposmod(n * 0.618034 + 0.5, 1.0) - 0.5) * THROW_FAN)
-	var spot := middle + out * lerpf(THROW_M.x, THROW_M.y, fposmod(n * 0.754878, 1.0))
+		_thrown[bone] = [_skel.global_transform * seat(_skel.get_bone_global_rest(bone)), middle]
+	var from: Transform3D = _thrown[bone][0]
+	var out := _axis.rotated(Vector3.UP, PI + (_any(n, 2) - 0.5) * THROW_FAN)
+	var spot: Vector3 = _thrown[bone][1] + out * lerpf(THROW_M.x, THROW_M.y, _any(n, 3))
 	spot.y = ground.call(spot.x, spot.z) - CELL_SUNK_M
+	# One that leaves while he is still far off has a long way.
+	var flies := maxf(lerpf(THROW_S.x, THROW_S.y, _any(n, 4)), from.origin.distance_to(spot) / THROW_FASTEST)
+	var hops := flies * HOP
+	var place := from.origin.lerp(spot, minf(since / flies * (1.0 - HOP_M), 1.0 - HOP_M + HOP_M * clampf((since - flies) / hops, 0.0, 1.0)))
+	# So long as it flies its height is a throw's own, from where it sat to the floor.
+	var share := clampf(since / flies, 0.0, 1.0)
+	place.y = lerpf(from.origin.y, spot.y, share) + 0.5 * THROW_FALLS * flies * flies * share * (1.0 - share)
+	var hop := clampf((since - flies) / hops, 0.0, 1.0)
+	place.y += 0.5 * THROW_FALLS * hops * hops * hop * (1.0 - hop)
 	var up := (Vector3.UP + out.rotated(Vector3.UP, n * 1.7) * LEAN).normalized()
 	var lies := Basis(Quaternion(from.basis.y.normalized(), up)) * from.basis
-	var place := from.origin.lerp(spot, share) + Vector3.UP * THROW_HIGH_M * 4.0 * share * (1.0 - share)
-	var turned := from.basis.orthonormalized().slerp(lies.orthonormalized(), share)
+	var done := clampf(since / (flies + hops), 0.0, 1.0)
+	var about := Vector3(_any(n, 5) - 0.5, _any(n, 6) - 0.5, _any(n, 7) - 0.5).normalized()
+	# Whole turns, so that it still ends face up.
+	var turned := Basis(about, TAU * (1 + n % THROW_TURNS) * done) * from.basis.orthonormalized().slerp(lies.orthonormalized(), done)
 	_skel.set_bone_global_pose(bone, _skel.global_transform.affine_inverse() * Transform3D(turned, place))
+
+
+# 0 to 1, the same for the same cell each time.
+static func _any(n: int, what: int) -> float:
+	return fposmod(sin(n * 12.9898 + what * 78.233) * 43758.5453, 1.0)
+
+
+# 0 where the lens is so near that he himself is clear: his dark marks would lie over the ball's own shadow.
+func shade(share: float) -> void:
+	_shadow.modulate.a = share
+	_scar.modulate.a = lerpf(SCAR_LEFT, 1.0, share)
 
 
 # Where a point of his hull goes.

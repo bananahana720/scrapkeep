@@ -65,7 +65,8 @@ const PARTS_NEAR := Vector2(14.0, 26.0)
 # From the last blow until he lies still and his lamps are out. So long no card may cover him.
 const FALLS_S := 2.0
 # Beaten, he lies this far to the side of the plate and towards the gates: in the picture, but not before a gate or its name.
-const LIES_AT := Vector2(23.0, -6.0)
+# On the other side a hut stands there.
+const LIES_AT := Vector2(-21.0, -9.0)
 
 var water := Pool.new()
 var lamps := []
@@ -396,9 +397,8 @@ func falling() -> bool:
 
 
 # Where the beaten Warden comes to lie, and how high the floor stands there now.
-func resting_place(struck_at: Vector3) -> Vector3:
-	var side := -1.0 if struck_at.x < global_position.x else 1.0
-	var at := global_position + Vector3(side * LIES_AT.x, 0.0, LIES_AT.y)
+func resting_place(_struck_at: Vector3) -> Vector3:
+	var at := global_position + Vector3(LIES_AT.x, 0.0, LIES_AT.y)
 	at.y = maxf(_terrain.height(at.x, at.z), surface)
 	return at
 
