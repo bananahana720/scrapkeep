@@ -73,6 +73,7 @@ const SmashKits := preload("res://src/world/smash_kits.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
 const SmashGroups := preload("res://src/world/smash_groups.gd")
+const StoneLine := preload("res://src/world/stone_line.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const Stoplogs := preload("res://src/world/stoplogs.gd")
 const SurgeTank := preload("res://src/world/surge_tank.gd")
@@ -139,6 +140,7 @@ var _entry_skip_frame := -1
 var terrain_view
 var ride
 var smash_groups: SmashGroups
+var stone_line: StoneLine
 var catch_net
 var _sky_sweep := 0.0
 var interact
@@ -795,6 +797,7 @@ func _host_destructibles(map) -> void:
 	if noise != null:
 		pieces.add_child(noise)
 	smash_groups = SmashGroups.install(map, pieces, self, ParkTerrain.draw_regions)
+	stone_line = StoneLine.install(String(map.park.get("map", "")) if "park" in map else "", pieces, ctx.events, ParkTerrain.draw_regions)
 	pieces.paid_before(ctx.given.kept(PIECES))
 
 
@@ -1072,6 +1075,7 @@ func _release_destructibles(immediate := false) -> void:
 	var pieces: Node = ctx.get("destructibles")
 	ctx.destructibles = null
 	smash_groups = null
+	stone_line = null
 	ctx.player.bind_destructibles(null)
 	if is_instance_valid(pieces):
 		if not immediate and Terrain.worker_builds():
@@ -1480,6 +1484,8 @@ func _physics_process(delta: float) -> void:
 	_show_ride()
 	if smash_groups != null:
 		smash_groups.step(delta)
+	if stone_line != null:
+		stone_line.step(delta, player.shown_position(), velocity)
 	_watch_ground(delta, ball)
 	_step_net(delta, player.shown_position(), velocity)
 	if not riding:
@@ -2083,6 +2089,7 @@ func _hold_ride(delta: float) -> void:
 	ctx.player.end_smash()
 	if ctx.player.intent.jump_pressed:
 		ride.let_go()
+	ride.steer(delta, ctx.player.intent.move, ctx.player.held_heading())
 	if ride.jammed(ctx.player.shown_position()):
 		ride = null
 		return

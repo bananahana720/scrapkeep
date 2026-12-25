@@ -549,7 +549,3 @@ class FlatGround:
 
 	func height(_x: float, _z: float) -> float:
 		return 0.0
-
-
-# The impact frame as it was before it yielded (player_fx.gd at f259e8cf), written out again
-# here so a change to the live geometry cannot move this reference with it.

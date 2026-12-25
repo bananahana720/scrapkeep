@@ -169,6 +169,8 @@ var _active_dust: Array[Shard] = []
 var _active_shards: Array[Shard] = []
 var _moving: Array[Piece] = []
 var _dust_mat: ShaderMaterial = null
+# The same dust with the view kept clear round the ball.
+var _clear_dust_mat: ShaderMaterial = null
 var _dust_mesh: ArrayMesh = null
 var _spray_calls := 0
 var _camp_fx_ready := false
@@ -468,6 +470,7 @@ func teardown() -> void:
 	_puff_mesh = null
 	_dust_mesh = null
 	_dust_mat = null
+	_clear_dust_mat = null
 	_material = null
 	_flying_material = null
 	_paid_before = {}
@@ -582,11 +585,11 @@ func settle_broken(id: String) -> void:
 
 
 ## `most`: how many of the shared clouds this call may take.
-func raise_dust(at: Vector3, half: Vector3, dust_kind: String, dir := Vector3.FORWARD, speed := 10.0, most := 10) -> void:
+func raise_dust(at: Vector3, half: Vector3, dust_kind: String, dir := Vector3.FORWARD, speed := 10.0, most := 10, clear_ball := false) -> void:
 	if _no_visuals or most <= 0:
 		return
 	_ensure_camp_fx_pools()
-	_spawn_camp_dust(at.y - half.y, half, dust_kind, at, dir, speed, most)
+	_spawn_camp_dust(at.y - half.y, half, dust_kind, at, dir, speed, most, clear_ball)
 
 
 func on_damage(at: Vector3, radius: float, amount: float, source := "damage", dir := Vector3.FORWARD) -> String:
@@ -1850,6 +1853,8 @@ func _ensure_camp_fx_pools() -> void:
 	if _dust_mat == null:
 		_dust_mat = ShaderMaterial.new()
 		_dust_mat.shader = BREAK_DUST_SHADER
+		_clear_dust_mat = _dust_mat.duplicate()
+		_clear_dust_mat.set_shader_parameter("clear_ball", true)
 	var holder := get_node_or_null("CampDustPool") as Node3D
 	if holder == null:
 		holder = Node3D.new()
@@ -1979,7 +1984,7 @@ func _launch_camp_parts(p: Piece, at: Vector3, dir: Vector3, speed: float) -> vo
 		_camp_debris.append(cd)
 
 
-func _spawn_camp_dust(ground_y: float, half: Vector3, dust_kind: String, at: Vector3, dir: Vector3, speed: float, most := 10) -> void:
+func _spawn_camp_dust(ground_y: float, half: Vector3, dust_kind: String, at: Vector3, dir: Vector3, speed: float, most := 10, clear_ball := false) -> void:
 	if _dust_clouds.is_empty():
 		return
 	var calm := MotionPrefs.reduced_motion
@@ -2005,6 +2010,7 @@ func _spawn_camp_dust(ground_y: float, half: Vector3, dust_kind: String, at: Vec
 		# Start fast forward along the ball's path and roll slightly upward while thinning out.
 		var push := maxf(speed, 10.0) * (0.12 if calm else _fx.randf_range(0.32, 0.65))
 		pick.vel = fwd * push + right * _fx.randf_range(-2.6, 2.6) + Vector3.UP * _fx.randf_range(1.1, 2.5)
+		pick.node.material_override = _clear_dust_mat if clear_ball else _dust_mat
 		pick.node.position = pick.pos
 		pick.node.scale = Vector3.ONE * pick.base
 		pick.node.set_instance_shader_parameter("cloud_tint", tint)
