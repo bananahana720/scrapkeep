@@ -1,5 +1,6 @@
 extends "res://src/combat/creature_counter.gd"
 
+const DustRows := preload("res://src/core/dust_rows.gd")
 const FloorRule := preload("res://src/combat/floor_rule.gd")
 const Spoil := preload("res://src/combat/burrower_spoil.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
@@ -27,9 +28,6 @@ const WALL_SKIM_DAMAGE := 9.0
 const WALL_SKIM_SHOVE := 5.0
 const WALL_SKIM_ARC_H := 4.5
 const AIRBORNE_PIN_RADIUS := 3.2
-# Freshly turned earth tones (darker desaturated grey-brown than the road, never orange).
-const EARTH_TONES := {"park_pit": Color("5e544b"), "park_sinkhole": Color("353230")}
-const EARTH_FALLBACK := Color("5a5149")
 static var _earth_mats := {}
 
 
@@ -198,7 +196,7 @@ static func _earth_hump_mesh(radius: float, peak: float, sink: float) -> ArrayMe
 
 func _earth_material() -> StandardMaterial3D:
 	var map_id := String(terrain.park.get("map", "")) if terrain != null and "park" in terrain and terrain.park is Dictionary else ""
-	var tone: Color = EARTH_TONES.get(map_id, EARTH_FALLBACK)
+	var tone: Color = DustRows.turned(map_id)
 	var key := tone.to_html(false)
 	if not _earth_mats.has(key):
 		var mat := Palette.solid(tone, 0.0).duplicate() as StandardMaterial3D
