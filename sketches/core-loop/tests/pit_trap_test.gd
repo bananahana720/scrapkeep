@@ -92,7 +92,7 @@ func _initialize() -> void:
 	warden = game.flow.warden
 	pit = warden.mount_driver.pit if is_instance_valid(warden) and warden.mount_driver != null else null
 	if t.check("the Pit stands its hoist", pit != null):
-		var parts := OS.get_cmdline_user_args()
+		var parts := T.own_words()
 		if parts.is_empty():
 			parts = PackedStringArray(UNNAMED)
 		var rate := Engine.physics_ticks_per_second
@@ -251,7 +251,7 @@ func _rolls(skip: int, speed: int, hz: int) -> void:
 func _lies(skip: int, hz: int) -> void:
 	var out: Vector3 = pit.rig.bearings[skip]
 	var side: Vector3 = out.cross(Vector3.UP)
-	var hands := _named(HANDS.keys(), OS.get_cmdline_user_args()).map(func(name: String) -> float: return HANDS[name])
+	var hands := _named(HANDS.keys(), T.own_words()).map(func(name: String) -> float: return HANDS[name])
 	var bad := []
 	var tried := 0
 	var hardest := {}

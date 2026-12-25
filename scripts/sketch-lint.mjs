@@ -27,7 +27,7 @@ import { lintShaderText } from "./shader-text.mjs";
 import { lintSignalRed } from "./signal-red.mjs";
 import { lintThreadForms } from "./thread-forms.mjs";
 import { lintOldLook } from "./old-look.mjs";
-import { OLD_MAP_RULE, oldMapStarts } from "./old-maps.mjs";
+import { OLD_MAP_RULE, oldMapStarts, rawWordFilters } from "./old-maps.mjs";
 import { namedParkBranches } from "./park-names.mjs";
 import { PARK_FOLDER, lintPropSizes } from "./prop-sizes.mjs";
 import { BINDINGS, lintKeyDefaults } from "./key-defaults.mjs";
@@ -2742,6 +2742,17 @@ export function lintL61(files, prefix) {
   );
 }
 
+export function lintL62(file) {
+  return rawWordFilters(file.text).map((line) =>
+    finding(
+      "L62",
+      file.path,
+      line,
+      "takes --table=park for the name of one of its parts, so it runs none of them: ask T.own_words() (tests/support/t.gd), which leaves the game's words out",
+    ),
+  );
+}
+
 function lintOldMaps(testFiles, toolFiles, relative) {
   const gdscript = [...testFiles, ...toolFiles]
     .filter((file) => file.path.endsWith(".gd"))
@@ -2913,6 +2924,7 @@ function lintScripts(sketch) {
   ];
   findings.push(...lintL3(flagFiles, tuning));
   if (sketch === "core-loop") findings.push(...lintOldMaps(testFiles, toolFiles, relative));
+  findings.push(...testFiles.filter((file) => file.path.endsWith(".gd")).flatMap(lintL62));
   const tests = walkEntries(path.join(directory, "tests"));
   findings.push(...lintL4(tests, `${relative}/tests`));
   const quarantine = path.join(directory, "tests", "QUARANTINE.tsv");

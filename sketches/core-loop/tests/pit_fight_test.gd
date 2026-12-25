@@ -82,7 +82,7 @@ var pit
 func _initialize() -> void:
 	await _open()
 	if t.check("the Pit's Warden rides the hoist", pit != null):
-		var parts := OS.get_cmdline_user_args()
+		var parts := T.own_words()
 		if parts.is_empty() or "seated" in parts:
 			_seated()
 		# Before anything rolls in: a ball within CALL_REACH wakes the Warden for the rest of the run.

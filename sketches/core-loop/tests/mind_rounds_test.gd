@@ -31,7 +31,7 @@ var mind
 
 
 func _initialize() -> void:
-	var parts := OS.get_cmdline_user_args()
+	var parts := T.own_words()
 	for who in ["reader", "learner", "charger", "idler"]:
 		if parts.is_empty() or who in parts:
 			await _open()

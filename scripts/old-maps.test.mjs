@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { oldMapStarts } from "./old-maps.mjs";
+import { oldMapStarts, rawWordFilters } from "./old-maps.mjs";
 import { applyBaseline, lintL61 } from "./sketch-lint.mjs";
 
 const HEAD = 'extends SceneTree\nconst Game := preload("res://src/game.gd")\n';
@@ -105,4 +105,26 @@ test("the list of today's old maps may only shrink", () => {
   assert.deepEqual(check([one], { "s/tests/a_test.gd": 2 }), ["BASELINE"]);
   const mended = game("tests/a_test.gd", NEW, '_game.table = "park"');
   assert.deepEqual(check([mended], { "s/tests/a_test.gd": 1 }), ["BASELINE"]);
+});
+
+test("a test that takes the game's word for one of its parts is red", () => {
+  const raw = "OS.get_cmdline_user_args()";
+  assert.deepEqual(
+    rawWordFilters(`var parts := ${raw}\nif parts.is_empty() or "a" in parts:`),
+    [2],
+  );
+  assert.deepEqual(
+    rawWordFilters(`var parts: PackedStringArray = ${raw}\nif parts.size() == 0:`),
+    [2],
+  );
+  assert.deepEqual(rawWordFilters(`if ${raw}.is_empty():`), [1]);
+});
+
+test("a test that asks for its own words, or for a flag, is green", () => {
+  assert.deepEqual(rawWordFilters("var parts := T.own_words()\nif parts.is_empty():"), []);
+  assert.deepEqual(
+    rawWordFilters('var args := OS.get_cmdline_user_args()\nif "--child" in args:'),
+    [],
+  );
+  assert.deepEqual(rawWordFilters("# if OS.get_cmdline_user_args().is_empty():"), []);
 });

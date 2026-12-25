@@ -140,3 +140,20 @@ export function oldMapStarts(files) {
     return found;
   });
 }
+
+const RAW_WORDS = "OS\\.get_cmdline_user_args\\(\\)";
+const NO_WORDS = "\\.(?:is_empty\\(\\)|size\\(\\)\\s*(?:==|>|!=)\\s*0)";
+
+// Lines where a test asks "was I given no word?" of all the words, the game's own included. With --table=park added such
+// a test looks for a part of that name, runs none of its parts and used to pass.
+export function rawWordFilters(text) {
+  const lines = text.split("\n").map((line) => line.replace(/^\s*#.*/, ""));
+  const names = [
+    ...lines
+      .join("\n")
+      .matchAll(new RegExp(`(?:var|const) (\\w+)[^\\n]*= ${RAW_WORDS}\\s*$`, "gm")),
+  ];
+  const asked = [RAW_WORDS, ...names.map(([, name]) => `\\b${name}`)].join("|");
+  const filter = new RegExp(`(?:${asked})${NO_WORDS}`);
+  return lines.flatMap((line, at) => (filter.test(line) ? [at + 1] : []));
+}

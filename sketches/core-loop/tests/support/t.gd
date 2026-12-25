@@ -1,6 +1,10 @@
 extends RefCounted
 
 const DID_NOT_RUN := 75
+# Words of the game's own that a runner may add to any test. They choose the ground, never a part of the test.
+const GAME_WORDS := ["--table="]
+# With no word of its own a test runs whole: with a game's word added it makes at least this share of its checks.
+const LEAST_SHARE := 0.5
 
 var refused := false
 var suite := ""
@@ -108,9 +112,46 @@ func near(label: String, got: float, want: float, tolerance: float = 0.0001) -> 
 	return check(label, absf(got - want) <= tolerance, "got %s, want %s within %s" % [got, want, tolerance])
 
 
+# The words after "--" that are meant for the test: which part to run, what to plant.
+static func own_words(words := OS.get_cmdline_user_args()) -> PackedStringArray:
+	var own := PackedStringArray()
+	for word in words:
+		if not GAME_WORDS.any(func(begins): return word.begins_with(begins)):
+			own.append(word)
+	return own
+
+
+# Checks written in a test's file. A check in a loop counts once, so a whole run makes about as many or more.
+static func checks_held(source: String) -> int:
+	var site := RegEx.create_from_string("(?m)^[^#\\n]*\\b_?t\\.(?:check|eq|near)\\(")
+	return site.search_all(source).size()
+
+
+# Why a run that failed nothing still shows nothing: a test that took "--table=park" for the name of one of its parts
+# ran none of them and used to pass.
+static func too_few(made: int, held: int, words: PackedStringArray) -> String:
+	if made == 0:
+		return "made no check"
+	if not words.is_empty() and own_words(words).is_empty() and made < held * LEAST_SHARE:
+		return "made %d of the %d checks it holds, with only %s added" % [made, held, " ".join(words)]
+	return ""
+
+
+# A test that starts itself again leaves part of its checks to its children, so its file says nothing of its own share.
+func _held() -> int:
+	for path: String in ["res://tests/%s.gd" % suite, "res://tests/%s_test.gd" % suite]:
+		if FileAccess.file_exists(path):
+			var source := FileAccess.get_file_as_string(path)
+			return 0 if source.contains(path.get_file()) else checks_held(source)
+	return 0
+
+
 func verdict() -> int:
 	if refused:
 		return DID_NOT_RUN
+	var short := too_few(checks + skips + known_failures + newly_passing, _held(), OS.get_cmdline_user_args())
+	if failures == 0 and short != "":
+		check("the test ran whole", false, short)
 	var notes: Array[String] = []
 	if skips > 0:
 		notes.append("%d skipped" % skips)
