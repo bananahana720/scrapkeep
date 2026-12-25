@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # The rides that press boost, with the trial's boost direction as the game's own: 0 roll, 1 key.
 # The value is written into this checkout's tuning.gd, so that games a test starts by itself have it too.
-# Only for a throw-away checkout: tools/boost_trial_rides.sh VALUE OUTDIR
+# Only for a throw-away checkout: tools/boost_trial_rides.sh VALUE OUTDIR [together|alone]
 set -euo pipefail
 value=$1
 out=$2
+part=${3:-both}
 cd "$(dirname "$0")/.."
 command -v godot >/dev/null
 mkdir -p "$out"
@@ -26,5 +27,5 @@ one() {
 }
 export -f one
 # shellcheck disable=SC2086
-printf '%s\n' $together | xargs -P 3 -I{} bash -c 'one "$1" "$2"' _ {} "$out"
-for name in $alone; do one "$name" "$out"; done
+[ "$part" = alone ] || printf '%s\n' $together | xargs -P 3 -I{} bash -c 'one "$1" "$2"' _ {} "$out"
+[ "$part" = together ] || for name in $alone; do one "$name" "$out"; done
