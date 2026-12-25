@@ -5,9 +5,10 @@ const Game := preload("res://src/game.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const T := preload("res://tests/support/t.gd")
+const WonRun := preload("res://tests/support/won_run.gd")
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
 
-# Enter through the stage Warden as before, then use ordinary pilot inputs.
+# The park's Warden has fallen; the bot takes a gate, rides the park's way out, then fights with ordinary pilot inputs.
 # Floor work replaces the first-stagger band. Measure each descent and the ramp.
 const BUDGET := 240.0
 const RUNS := [["skipper", 0, 4], ["completionist", 1, 4]]
@@ -123,10 +124,8 @@ func _physics_process(delta: float) -> bool:
 				_slabs[_game.ctx.boss.phase] = _slabs.get(_game.ctx.boss.phase, 0) + 1)
 		return false
 	_seconds += delta
-	if flow.state_name() in ["stage", "beacon"] and is_instance_valid(flow.warden):
-		_game.player.smash_landing = flow.warden
-		_game.ctx.spawner.strike(flow.warden, "slam", 1.0e6)
-		_game.player.smash_landing = null
+	if flow.state_name() in ["stage", "beacon"] and is_instance_valid(flow.warden) and not flow.warden.is_queued_for_deletion():
+		WonRun.fell(flow.warden)
 	if flow.state_name() == "boss":
 		if not _entered:
 			_entered = true

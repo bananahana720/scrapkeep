@@ -5,6 +5,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 const ModuleHarness := preload("res://tests/doubles/module_harness.gd")
+const WonRun := preload("res://tests/support/won_run.gd")
 const RunStore := preload("res://src/core/run_store.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -127,7 +128,7 @@ func _clear_stage(s: int) -> bool:
 	if not _t.check("stage %d sealed by a spawned Warden" % s, flow.sealed and is_instance_valid(warden),
 			"sealed %s, Warden %s" % [flow.sealed, warden]):
 		return false
-	_fell(warden)
+	WonRun.fell(warden)
 	await _until(func(): return flow.state_name() not in ["stage", "beacon"])
 	if not _t.check("stage %d Warden broken" % s, flow.state_name() == "gates" and not flow.sealed, "state %s" % flow.state_name()):
 		return false
@@ -159,11 +160,6 @@ func _clear_stage(s: int) -> bool:
 		"state %s on stage %d" % [flow.state_name(), game.run.stage])
 
 
-func _fell(body) -> void:
-	body.died.emit(body.global_position, 0)
-	body.queue_free()
-
-
 func _approach(offer: Dictionary) -> void:
 	var facing: Vector3 = offer["facing"]
 	var start: Vector3 = offer["at"] - facing * GATE_APPROACH
@@ -190,7 +186,7 @@ func _beat_boss(w: int) -> bool:
 		# Its floors are opened by the ball's own work, which waking_bot_fight_test plays; here its body falls.
 		var body = ModuleHarness.target(module)
 		await _until(func(): return not game.ctx.screen_busy.riding())
-		_fell(body)
+		WonRun.fell(body)
 		hits = 1
 	else:
 		game.run.set_max_hp(FIGHT_HP)
