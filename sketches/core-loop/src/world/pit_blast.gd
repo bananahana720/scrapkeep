@@ -155,6 +155,8 @@ func build(blast_rows: Array, ctx: Dictionary, done: Dictionary) -> void:
 		_faces.append(f)
 		if _done.has(f.id):
 			_finish(f)
+		else:
+			_lay_mark(f)
 
 
 func teardown() -> void:
@@ -202,6 +204,8 @@ func wind(id: String) -> bool:
 		return false
 	f.wound += 1
 	f.t = 0.0
+	if f.mark != null:
+		f.mark.stand_by()
 	_light_lamps(f)
 	moment.emit(id, "wound", f.post)
 	return true
@@ -469,16 +473,29 @@ func _pose_strips(f: Face) -> void:
 		f.ball_rides = true
 
 
-# A red lane as long and as wide as the loose rock will run. It stands until the rock has stopped.
+# A red lane as long and as wide as the loose rock will run. It ends where the rock has come to, and is gone when it stops.
 func _mark_ground(f: Face, delta: float) -> void:
-	if f.mark == null and f.fired_s() >= -MARK_S and _ctx.get("terrain") != null:
-		var foot := f.world(Vector3(0.0, 0.0, f.size.x + 0.3))
-		f.mark = Telegraph.secondary_lane(self, _ctx.terrain, Threat.Type.INSTANT, foot, f.basis.z, RUN_M, f.size.z, MARK_S + SLIDE_AT_S)
-		# The rock's own dust is the blow.
-		f.mark.lands_on_live = false
-		f.mark.keep_low(MARK_UP_M)
-	elif f.mark != null:
-		f.mark.step(delta)
+	if f.mark == null or f.fired_s() < -MARK_S:
+		return
+	if not f.mark.visible:
+		f.mark.appear()
+		return
+	# Where the rock has been the danger is over.
+	if f.fired_s() > SLIDE_AT_S:
+		f.mark.begin_at(_run_front(f) + BALL_R)
+	f.mark.step(delta)
+
+
+# Laying it walks the ground and can take longer than a frame, so it is done while the stage loads.
+func _lay_mark(f: Face) -> void:
+	if _ctx.get("terrain") == null:
+		return
+	var foot := f.world(Vector3(0.0, 0.0, f.size.x + 0.3))
+	f.mark = Telegraph.secondary_lane(self, _ctx.terrain, Threat.Type.INSTANT, foot, f.basis.z, RUN_M, f.size.z, MARK_S + SLIDE_AT_S)
+	# The rock's own dust is the blow.
+	f.mark.lands_on_live = false
+	f.mark.keep_low(MARK_UP_M)
+	f.mark.stand_by()
 
 
 func _clear_mark(f: Face) -> void:
