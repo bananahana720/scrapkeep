@@ -11,13 +11,16 @@ signal passed(row: Dictionary)
 
 const FROM := Vector3(-277.5, 0.0, 196.4)
 const WAY := Vector3.BACK
-# Speed, and how far the mark's middle lies to the right of the way: the nearest way out is on the other side.
-const PASSES := [[15.0, 1.5], [25.0, -1.5], [15.0, -1.5], [25.0, 1.5]]
+# Speed, how far the mark's middle lies to the right of the way (the nearest way out is on the other side), and how far
+# it lies beyond the place a ball that just rolls on has reached at the blow. A mark that falls short is best left ahead,
+# one that lies beyond is best left to the side: each of the four places comes three times.
+const PASSES := [
+	[15.0, 1.5, 0.0], [25.0, -1.5, 4.0], [15.0, -1.5, -2.0], [25.0, 1.5, 2.0], [25.0, 1.5, -2.0], [15.0, -1.5, 4.0],
+	[15.0, 1.5, 2.0], [25.0, -1.5, 0.0], [25.0, 1.5, 4.0], [15.0, -1.5, 2.0], [25.0, 1.5, 0.0], [15.0, -1.5, -2.0],
+]
 const WARN_S := 1.0
 const ROLL_S := 0.3
 const AFTER_S := 0.6
-# The middle lies this far beyond the place a ball that just rolls on has reached at the blow.
-const BEYOND_M := 4.0
 const RADIUS := 7.5
 const HURT := 12.0
 const SETTLE_TICKS := 60
@@ -60,13 +63,13 @@ func _begin() -> void:
 	_place(0.0)
 
 
-# The next pass: the ball leaves at once.
-func send() -> void:
-	var plan: Array = PASSES[number % PASSES.size()]
+# The next pass, or one of its own: the ball leaves at once.
+func send(own := []) -> void:
+	var plan: Array = own if not own.is_empty() else PASSES[number % PASSES.size()]
 	number += 1
 	_place(plan[0])
 	_clock = 0.0
-	_row = {"pass": number, "speed": plan[0], "right": plan[1], "shift": "none", "shift_s": -1.0, "keys": ""}
+	_row = {"pass": number, "speed": plan[0], "right": plan[1], "beyond": plan[2], "shift": "none", "shift_s": -1.0, "keys": ""}
 
 
 func _place(speed: float) -> void:
@@ -81,7 +84,7 @@ func _step(delta: float) -> void:
 	var ball: Vector3 = game.player.shown_position()
 	if _mark == null:
 		if _clock >= ROLL_S and not _row.has("out"):
-			var at: Vector3 = ball + WAY * (float(_row["speed"]) * WARN_S + BEYOND_M) + WAY.cross(Vector3.UP) * float(_row["right"])
+			var at: Vector3 = ball + WAY * (float(_row["speed"]) * WARN_S + float(_row["beyond"])) + WAY.cross(Vector3.UP) * float(_row["right"])
 			_mark = Telegraph.ring(self, game.ctx.terrain, Threat.Type.INSTANT, at, RADIUS)
 		elif _clock >= ROLL_S + WARN_S + AFTER_S:
 			_clock = -1.0
@@ -109,8 +112,8 @@ func _strike(ball: Vector3) -> void:
 	_mark = null
 	if not _row["out"]:
 		game.run.damage(HURT, "pulse")
-	print("[dodge] pass %d, %d m/s, mark %s: %s, %.1f m from its edge, keys [%s], shift %s at %.2f s" % [_row["pass"], _row["speed"],
-		"right" if _row["right"] > 0.0 else "left", "OUT" if _row["out"] else "HIT", _row["spare"], _row["keys"], _row["shift"], _row["shift_s"]])
+	print("[dodge] pass %d, %d m/s, mark %s %+d m: %s, %.1f m from its edge, keys [%s], shift %s at %.2f s" % [_row["pass"], _row["speed"],
+		"right" if _row["right"] > 0.0 else "left", _row["beyond"], "OUT" if _row["out"] else "HIT", _row["spare"], _row["keys"], _row["shift"], _row["shift_s"]])
 
 
 func _shift(what: String) -> void:
