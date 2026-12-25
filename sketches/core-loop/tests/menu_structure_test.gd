@@ -19,7 +19,7 @@ const T := preload("res://tests/support/t.gd")
 #   - the control rows name a verb once, and the wording rows read as the brief says.
 # A planted heading must fail the heading check, so a zero from the scan is not a blind scan.
 
-const PAUSE_COLUMN := ["resume", "restart", "notes", "radio", "settings", "quit"]
+const PAUSE_COLUMN := ["resume", "restart", "notes", "help", "radio", "settings", "quit"]
 # The ride after the win is the one place with a way home to offer.
 const RIDE_COLUMN := ["resume", "head_home", "restart", "notes", "radio", "settings", "quit"]
 const FEEL_ROWS := ["shake", "hitstop", "punch", "ceremony"]

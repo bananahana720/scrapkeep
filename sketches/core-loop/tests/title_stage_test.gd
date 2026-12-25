@@ -93,7 +93,7 @@ func _run() -> void:
 	if _capture_dir != "":
 		game.screens.toggle_help()
 		await _capture(game, "help-controls")
-		game.screens._help.page_button.pressed.emit()
+		game.screens._help.show_page(1)
 		await _capture(game, "help-pictures")
 		game.screens.toggle_help()
 	game.flow.press_start()

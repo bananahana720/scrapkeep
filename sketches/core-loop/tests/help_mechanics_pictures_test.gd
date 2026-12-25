@@ -44,6 +44,12 @@ func _run() -> void:
 			continue
 		_t.check("controls keep action on " + key, help.diagram.label_of(key) != "" or ControlsDiagram.ARROWS.has(key))
 	var seen := []
+	# The words the park writes come first, right after the keys.
+	help.page_button.pressed.emit()
+	await process_frame
+	var said: Dictionary = WordBudget.count(help)
+	_t.check("the page of words comes first and fits 40 words", help.words_showing() and not help.diagram.visible
+		and help.page_button.text == "Pictures" and said.hud <= 40, "%d words: %s" % [said.hud, said.items])
 	for p in MechanicsDiagram.PAGES.size():
 		help.page_button.pressed.emit()
 		await process_frame
@@ -129,14 +135,15 @@ func _run() -> void:
 	game.tuning.set_option("actives", "off")
 	_t.check("Rules page keeps Back on screen", root.get_visible_rect().encloses(help.back.get_global_rect()))
 	help.page_button.pressed.emit()
-	_t.check("Controls returns to the keyboard", help.diagram.visible and not help._mechanics.visible and not help._rules.visible and help.page_button.text == "Pictures")
+	_t.check("Controls returns to the keyboard", help.diagram.visible and not help._mechanics.visible and not help._rules.visible and help.page_button.text == "Words")
+	help.page_button.pressed.emit()
 	help.page_button.pressed.emit()
 	help.back.pressed.emit()
 	_t.check("Back from Pictures returns to Controls", game.screens.help_open() and help.diagram.visible)
 	help.back.pressed.emit()
 	_t.check("Back closes help", not game.screens.help_open())
 	game.screens.toggle_help()
-	_t.check("reopening help resets to controls", help.diagram.visible and not help.pictures_showing() and help.page_button.text == "Pictures")
+	_t.check("reopening help resets to controls", help.diagram.visible and not help.pictures_showing() and help.page_button.text == "Words")
 	game.free()
 	await process_frame
 	quit(_t.verdict())

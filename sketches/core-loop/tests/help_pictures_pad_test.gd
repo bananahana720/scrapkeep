@@ -19,6 +19,9 @@ func _run() -> void:
 	_t.check("opening Help focuses its page button, so a pad lands on it", help.page_button.has_focus())
 	Push.pad(root, JOY_BUTTON_A)
 	await process_frame
+	_t.check("gamepad A opens Words", help.words_showing() and not help.diagram.visible)
+	Push.pad(root, JOY_BUTTON_A)
+	await process_frame
 	_t.check("gamepad A opens Pictures", help._mechanics.visible and not help.diagram.visible)
 	_t.check("Help stays open after Pictures", game.screens.help_open())
 	Push.pad(root, JOY_BUTTON_A)

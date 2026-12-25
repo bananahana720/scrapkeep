@@ -50,5 +50,5 @@ func _draw() -> void:
 			Keycap.draw(self, Vector2(x + w * 0.5, mid), String(part["cap"]), Palette.SAND, CAP_H)
 		else:
 			var baseline := mid + (font.get_ascent(FONT) - font.get_descent(FONT)) * 0.5
-			draw_string(font, Vector2(x, baseline), String(part["say"]), HORIZONTAL_ALIGNMENT_LEFT, -1, FONT, Palette.SAND)
+			draw_string(font, Vector2(x, baseline), String(part["say"]), HORIZONTAL_ALIGNMENT_LEFT, -1, FONT, part.get("tint", Palette.SAND))
 		x += w + GAP

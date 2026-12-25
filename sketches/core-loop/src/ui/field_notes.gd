@@ -54,6 +54,15 @@ const FIELD_RULES := [
 	{"id": "active", "verb": "active", "then": "fire your active"},
 ]
 
+# What the park writes without room to explain it.
+const WORD_RULES := [
+	{"id": "mend", "say": "Roll unhurt and your health comes back."},
+	{"id": "cogs", "say": "Cogs buy parts."},
+	{"id": "double", "word": "Double cogs", "then": "That job pays twice."},
+	{"id": "starter", "word": "Starter part", "then": "Clear that place and it is yours."},
+	{"id": "trick", "word": "Rolling Tide", "then": "Three machines crushed within a second."},
+]
+
 const SCREEN_KEYS := [
 	{"keys": "Space", "does": "starts from the title and chooses a pilot on the summary (pad B on the summary)"},
 	{"keys": "H", "does": "how to play from the title, and back"},
@@ -63,6 +72,8 @@ const SCREEN_KEYS := [
 
 static func rule_parts(rule: Dictionary) -> Array:
 	var parts := []
+	if rule.has("word"):
+		parts.append({"say": rule["word"], "tint": Palette.LEDGER_CREAM})
 	if rule.has("say"):
 		parts.append({"say": rule["say"]})
 	for pair in rule.get("keys", []):

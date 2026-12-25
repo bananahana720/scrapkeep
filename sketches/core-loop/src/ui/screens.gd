@@ -728,6 +728,7 @@ func _on_flow_changed(state: String) -> void:
 				_set_compact_title(true)
 			_stamp()
 			_announce_ready()
+			_refusal.text = game.flow.continue_words()
 			if game.flow.saved_run_cause != "":
 				_refusal.text = "The saved run would not load. %s" % continue_refusal()
 				button_for("start").grab_focus()

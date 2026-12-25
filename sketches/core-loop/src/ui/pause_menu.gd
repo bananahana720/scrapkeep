@@ -13,6 +13,7 @@ const BuildRead := preload("res://src/ui/build_read.gd")
 const SettingRow := preload("res://src/ui/setting_row.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const PageShell := preload("res://src/ui/page_shell.gd")
+const HelpPage := preload("res://src/ui/help_page.gd")
 
 
 const LAYER := 6
@@ -24,6 +25,7 @@ const ROWS := [
 	{"id": "head_home", "key": "key_h", "words": "Head home"},
 	{"id": "restart", "key": "key_n", "words": "New run"},
 	{"id": "notes", "key": "key_tab", "words": "Field notes"},
+	{"id": "help", "key": "key_h", "words": "Help"},
 	{"id": "radio", "key": "key_v", "words": "Radio"},
 	{"id": "breath", "key": "key_b", "words": "Music dynamics"},
 	{"id": "settings", "key": "key_g", "words": "Settings"},
@@ -45,6 +47,9 @@ var _menu_frame: PanelContainer
 var _note: Label
 var _page
 var _in_settings := false
+var _help: HelpPage
+# What closing the game keeps, under the row that closes it.
+var _kept: Label
 var _rows := {}
 var _order: Array = []
 var _open := false
@@ -120,6 +125,15 @@ func setup(game_ref) -> void:
 		rows_box.add_child(row)
 		_rows[spec["id"]] = row
 		_order.append(spec["id"])
+	_kept = Label.new()
+	_kept.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_kept.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_kept.custom_minimum_size.x = WIDTH
+	_kept.add_theme_font_override("font", UiFonts.bold())
+	_kept.add_theme_font_size_override("font_size", UiTokens.BODY)
+	_kept.add_theme_color_override("font_color", Palette.SAND)
+	_kept.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rows_box.add_child(_kept)
 	build_read = BuildRead.new()
 	_root.add_child(build_read)
 	_root.resized.connect(_lay_build)
@@ -128,6 +142,12 @@ func setup(game_ref) -> void:
 	_page.setup(game, "key_esc")
 	_page.back_requested.connect(_leave_settings.bind(true))
 	_content.add_child(_page)
+	_help = HelpPage.new()
+	_help.name = "PauseHelp"
+	_help.tuning = game.tuning
+	_help.visible = false
+	_help.back.pressed.connect(_back_from_help)
+	_content.add_child(_help)
 	_show_breath()
 	_set_live(false)
 	game.events.flow_changed.connect(func(_state: String):
@@ -156,6 +176,10 @@ func note_text() -> String:
 	return _note.text
 
 
+func kept_text() -> String:
+	return _kept.text if _kept.is_visible_in_tree() else ""
+
+
 func row(id: String) -> Control:
 	return _rows.get(id)
 
@@ -166,6 +190,14 @@ func settings_page():
 
 func settings_open() -> bool:
 	return _in_settings
+
+
+func help_page() -> HelpPage:
+	return _help
+
+
+func help_open() -> bool:
+	return _help.visible
 
 
 func focused_id() -> String:
@@ -240,6 +272,7 @@ func open() -> void:
 	game.flow.keep_soon()
 	game.capture_mouse(false)
 	sync_glyphs(true)
+	_kept.text = game.flow.quit_words()
 	_show_run_rows()
 	_show_build()
 	_show_radio()
@@ -257,6 +290,7 @@ func close() -> void:
 	_disarm()
 	note("")
 	_leave_settings(false)
+	_leave_help(false)
 	if game.notes_held():
 		game.hold_notes(false)
 	if game.pause_toggled():
@@ -301,6 +335,8 @@ func confirm(id: String) -> void:
 		"notes":
 			game.hold_notes(true)
 			game.notes.show_page(0)
+		"help":
+			_enter_help()
 		"settings":
 			_enter_settings()
 		"quit":
@@ -369,17 +405,16 @@ func step_arm(delta: float) -> void:
 
 # Only the ride after the win has a way home to offer. A saved run is over there, so nothing is left to scrap.
 func _show_run_rows() -> void:
-	_rows["head_home"].visible = game.flow.state == game.flow.LAP
+	var riding: bool = game.flow.state == game.flow.LAP
+	_rows["head_home"].visible = riding
+	# On the ride H goes home, and there is nothing left to be explained.
+	_rows["help"].visible = not riding
 	_rows["restart"].visible = not _restart_shut()
 
 
 func _enter_settings() -> void:
 	_in_settings = true
-	if _menu_frame != null:
-		_menu_frame.visible = false
-	for id in _order:
-		_rows[id].visible = false
-	build_read.visible = false
+	_hide_rows()
 	_page.refresh()
 	_page.visible = true
 	_page.focus_first()
@@ -390,6 +425,40 @@ func _leave_settings(focus_settings: bool) -> void:
 		return
 	_in_settings = false
 	_page.visible = false
+	_bring_rows("settings" if focus_settings else "")
+
+
+func _enter_help() -> void:
+	_hide_rows()
+	_help.visible = true
+	_help.page_button.grab_focus()
+
+
+func _leave_help(focus_help: bool) -> void:
+	if not _help.visible:
+		return
+	_help.visible = false
+	_bring_rows("help" if focus_help else "")
+
+
+# One step back: from the pictures and the rules to the keys, from the keys to the rows.
+func _back_from_help() -> void:
+	if _help.page > 0:
+		_help.show_page(0)
+		_help.page_button.grab_focus()
+	else:
+		_leave_help(true)
+
+
+func _hide_rows() -> void:
+	if _menu_frame != null:
+		_menu_frame.visible = false
+	for id in _order:
+		_rows[id].visible = false
+	build_read.visible = false
+
+
+func _bring_rows(focus_id: String) -> void:
 	if _menu_frame != null:
 		_menu_frame.visible = true
 	for id in _order:
@@ -397,8 +466,8 @@ func _leave_settings(focus_settings: bool) -> void:
 	build_read.visible = true
 	_show_run_rows()
 	_show_breath()
-	if focus_settings:
-		_rows["settings"].grab_focus()
+	if focus_id != "":
+		_rows[focus_id].grab_focus()
 
 
 func _show_build() -> void:
@@ -459,6 +528,11 @@ func _input(event: InputEvent) -> void:
 		elif _page.handle(event):
 			get_viewport().set_input_as_handled()
 		return
+	if _open and _help.visible:
+		if _toggles(event) or event.is_action_pressed("ui_cancel") or (event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_H):
+			_back_from_help()
+			get_viewport().set_input_as_handled()
+		return
 	if _toggles(event):
 		if _open:
 			close()
@@ -504,7 +578,7 @@ func _menu_key(event: InputEvent) -> bool:
 				press("quit")
 				return true
 			KEY_H:
-				press("head_home")
+				press("head_home" if _rows["head_home"].visible else "help")
 				return true
 			KEY_G:
 				press("settings")

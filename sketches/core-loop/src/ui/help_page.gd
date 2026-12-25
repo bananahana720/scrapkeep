@@ -36,6 +36,8 @@ var _mechanics: HBoxContainer
 var _rows: Array[HBoxContainer] = []
 var _rules: VBoxContainer
 var _rules_plate: PanelContainer
+var words := {}
+var _words_plate: PanelContainer
 var _goal: HBoxContainer
 var _goal_plate: PanelContainer
 var _diagram_plate: PanelContainer
@@ -68,22 +70,16 @@ func _init() -> void:
 		_rows.append(row)
 		add_child(row)
 	_mechanics = _rows[0]
-	_rules_plate = PanelContainer.new()
-	_rules_plate.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_rules_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_rules_plate.visible = false
-	PageShell.dress_hand_panel(_rules_plate, UiTokens.Hand.KEEPER, UiTokens.GAP_XL, UiTokens.GAP_L)
-	_rules = _rules_column()
-	_rules.visible = false
-	_rules_plate.add_child(_rules)
-	add_child(_rules_plate)
+	_rules = _column("FieldRules", FieldNotes.FIELD_RULES, rules)
+	_rules_plate = _plate_of(_rules)
+	_words_plate = _plate_of(_column("WordRules", FieldNotes.WORD_RULES, words))
 	credits = VBoxContainer.new()
 	credits.name = "MusicCredits"
 	credits.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	credits.visible = false
 	add_child(credits)
 	var actions := _hbox(18)
-	page_button = ChoiceButton.new("pictures", "", "Pictures")
+	page_button = ChoiceButton.new("pictures", "", "Words")
 	page_button.pressed.connect(toggle_pictures)
 	actions.add_child(page_button)
 	back = ChoiceButton.new("back", "key_esc", "Back")
@@ -94,7 +90,11 @@ func _init() -> void:
 
 
 func toggle_pictures() -> void:
-	show_page((page + 1) % (_rows.size() + 2))
+	var words_page := _rows.size() + 2
+	if page == 0:
+		show_page(words_page)
+	else:
+		show_page(1 if page == words_page else (page + 1) % words_page)
 
 
 func show_page(index: int) -> void:
@@ -109,11 +109,14 @@ func show_page(index: int) -> void:
 	_rules.visible = rules_page
 	if _rules_plate != null:
 		_rules_plate.visible = rules_page
+	_words_plate.visible = words_showing()
 	rules["active"].visible = actives_on()
-	_goal.visible = not rules_page
+	_goal.visible = page <= _rows.size()
 	if _goal_plate != null:
-		_goal_plate.visible = not rules_page
+		_goal_plate.visible = page <= _rows.size()
 	if page == 0:
+		page_button.text = "Words"
+	elif words_showing():
 		page_button.text = "Pictures"
 	elif page < _rows.size():
 		page_button.text = "More"
@@ -124,11 +127,16 @@ func show_page(index: int) -> void:
 
 
 func _show(name: String) -> void:
-	show_page({"controls": 0, "pictures": 1, "rules": _rows.size() + 1}[name])
+	show_page({"controls": 0, "pictures": 1, "rules": _rows.size() + 1, "words": _rows.size() + 2}[name])
 
 
 func pictures_showing() -> bool:
 	return page > 0 and page <= _rows.size()
+
+
+# What the park writes, right after the keys: one press from where Help opens.
+func words_showing() -> bool:
+	return page == _rows.size() + 2
 
 
 func actives_on() -> bool:
@@ -210,19 +218,30 @@ class RuleLine extends CreditsHint:
 		return PackedStringArray([text()])
 
 
-func _rules_column() -> VBoxContainer:
+func _column(id: String, rows: Array, lines: Dictionary) -> VBoxContainer:
 	var column := VBoxContainer.new()
-	column.name = "FieldRules"
+	column.name = id
 	column.add_theme_constant_override("separation", 12)
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for rule in FieldNotes.FIELD_RULES:
+	for row in rows:
 		var line := RuleLine.new()
-		line.name = "Rule_" + String(rule["id"])
-		line.setup(FieldNotes.rule_parts(rule))
+		line.name = "Rule_" + String(row["id"])
+		line.setup(FieldNotes.rule_parts(row))
 		line.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		column.add_child(line)
-		rules[rule["id"]] = line
+		lines[row["id"]] = line
 	return column
+
+
+func _plate_of(column: Control) -> PanelContainer:
+	var plate := PanelContainer.new()
+	plate.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.visible = false
+	PageShell.dress_hand_panel(plate, UiTokens.Hand.KEEPER, UiTokens.GAP_XL, UiTokens.GAP_L)
+	plate.add_child(column)
+	add_child(plate)
+	return plate
 
 
 func _goal_row() -> HBoxContainer:

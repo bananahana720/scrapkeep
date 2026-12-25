@@ -151,12 +151,12 @@ func _process(delta: float) -> bool:
 				"S focused %s, then Feel opened on %s; A took music %.2f to %.2f, D back to %.2f" % [down, on_music, before, lowered, raised])
 			Push.key(root, KEY_ESCAPE)
 			var back_on: String = _menu.focused_id()
-			for i in 4:
+			for i in 5:
 				Push.key(root, KEY_W)
 			var top: String = _menu.focused_id()
 			Push.key(root, KEY_ENTER)
 			_report("enter resumes", top == "resume" and not _menu.is_open() and not paused and not _game.pause_toggled(),
-				"Esc left Settings on %s, W x4 focused %s; Enter left the menu open %s, paused %s" % [back_on, top, _menu.is_open(), paused])
+				"Esc left Settings on %s, W x5 focused %s; Enter left the menu open %s, paused %s" % [back_on, top, _menu.is_open(), paused])
 			_next("mouse_open")
 		"mouse_open":
 			Push.key(root, KEY_P)

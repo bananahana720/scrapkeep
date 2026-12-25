@@ -135,6 +135,14 @@ var last_keep_usec := 0
 var continue_ready := false
 var saved_run_cause := ""
 var saved_run_why := ""
+# What closing the game keeps and where Continue goes on, for the pause menu and the title.
+const KEPT_ALL := "You keep everything you earned."
+const KEPT_BEFORE_FIGHT := "You keep what you earned before this fight. The fight starts again."
+const KEPT_BEFORE_PARK := "You keep what you had when you came to this park."
+const KEPT_WIN := "Your win is saved."
+const KEPT_NONE := "This run is not saved."
+const ON_FROM_ENTRANCE := "You go on from the park's entrance."
+const ON_FROM_SHOP := "You go on from where you last bought something."
 const INVALID_RUN_SENTENCE := "The saved run does not fit this version of the game, so it cannot be continued."
 var run_won := false
 var victory_lap := true
@@ -732,6 +740,34 @@ func saved_run() -> Dictionary:
 func waiting_pilot() -> Resource:
 	var doc := saved_run()
 	return null if doc.is_empty() else ClassDef.by_id(String(doc["class_id"]))
+
+
+# What is left of this run when the game is closed now.
+func quit_words() -> String:
+	if store == null:
+		return KEPT_NONE
+	if state == LAP:
+		return KEPT_WIN
+	if ctx.run.cleared or _launched:
+		return KEPT_ALL
+	return "%s %s" % [KEPT_BEFORE_FIGHT if big_fight_on() else KEPT_ALL, _goes_on(ctx.given.taken(START_AT))]
+
+
+# Where Continue goes on, "" while nothing waits behind it. A park that was finished is not played again.
+func continue_words() -> String:
+	var doc := saved_run()
+	if doc.is_empty():
+		return ""
+	if bool(doc.get("cleared", false)):
+		return KEPT_ALL
+	var held: Dictionary = _progress.read(String(doc.get("run_id", "")), int(doc["stage"])) if _progress != null else {}
+	if held.is_empty():
+		return "%s %s" % [KEPT_BEFORE_PARK, _goes_on(false)]
+	return "%s %s" % [KEPT_ALL, _goes_on(held.given.taken.has(START_AT))]
+
+
+func _goes_on(bought: bool) -> String:
+	return ON_FROM_SHOP if bought else ON_FROM_ENTRANCE
 
 
 func continue_refusal() -> String:
