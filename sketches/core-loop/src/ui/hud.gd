@@ -1718,11 +1718,17 @@ func _step_curse() -> void:
 	_cursed = now
 
 
+# The park the ball is in may have its job done already: a fight begun or a job finished before Continue.
+func _job_open(stage: int) -> bool:
+	var gate = game.flow.gate
+	return gate == null or stage != game.run.stage or not gate.job_remaining().is_empty()
+
+
 func _card_for_stage(stage: int) -> void:
 	var modifier := StageModifier.for_stage(game.run, game.ctx.terrain, stage)
 	launch_card.show_stage(game.ctx.stages, stage, EventKinds.color("stage_entered"),
 		StageModifier.card_line(game.run, game.ctx.terrain, stage, game.ctx.profile,
-			ScrapbookStore.new(game.storage_dir).summaries()))
+			ScrapbookStore.new(game.storage_dir).summaries(), _job_open(stage)))
 	if not modifier.is_empty() and game.player != null:
 		StageModifier.announce(game.player.shown_position())
 
