@@ -4,12 +4,13 @@ const AceStub := preload("res://tests/support/ace_stub.gd")
 const Game := preload("res://src/game.gd")
 const Radio := preload("res://src/core/radio.gd")
 const RadioTakes := preload("res://src/core/radio_takes.gd")
+const TuneRows := preload("res://src/core/tune_rows.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const T := preload("res://tests/support/t.gd")
 
 # A song on the radio plays to its last note, and the next one starts on that frame: the longest take once, a take of
 # two minutes once, a short one round and round whole. A premiere goes back to the score the same way. What cuts in
-# (a skip, the dial, the radio turned off, a Warden, a death, a stage begun again) still cuts at once, in the middle of
+# (a skip, the dial, the radio turned off, a Warden, a death, a run left) still cuts at once, in the middle of
 # a song and also while the next song is already queued behind its last note, which then never starts over it. A song that
 # starts again after a fight plays once more to its end, and a picture that hangs right before an end changes nothing.
 #
@@ -19,6 +20,10 @@ const T := preload("res://tests/support/t.gd")
 const RATE := 44100
 const FAR_HZ := 20
 const AT_ONCE_S := 0.1
+# A song that is cut goes out under the next one in at most this long.
+const FADE_S := 0.85
+const FRAME_EVERY := 50
+const CLOSE_FRAMES := 10
 
 var _t := T.new("radio_song_end_test")
 var _game
@@ -26,6 +31,7 @@ var _audio
 var _deck
 var _hz := 60
 var _since := 0
+var _steps := 0
 
 
 func _initialize() -> void:
@@ -43,25 +49,30 @@ func _run() -> void:
 	var middling: String = takes.filter(func(id): return _seconds(id) > 120.0)[0]
 	_t.check("fixture: a short, a two-minute and a long take", _seconds(short) < 100.0 and _seconds(middling) < 150.0 and _seconds(longest) > 200.0,
 		"%s %.1f s, %s %.1f s, %s %.1f s" % [short, _seconds(short), middling, _seconds(middling), longest, _seconds(longest)])
+	_t.eq("fixture: the long take belongs to the title or summary music, the short one to a park or a Warden", [_runs_on(longest), _runs_on(short)], [true, false])
 	for hz in [60, 90, 120]:
 		_hz = hz
 		await _boot([longest, short, middling])
-		_plays_out(longest, 1)
-		_plays_out(short, 2)
-		_plays_out(middling, 1)
-		_premiere(short)
+		await _plays_out(longest, 1)
+		await _plays_out(short, 2)
+		await _plays_out(middling, 1)
+		await _premiere(short)
 		for left in [Radio.CHANGE_AHEAD + 0.05, 0.3]:
-			_hang(middling, left)
-		_cuts(longest)
+			await _hang(middling, left)
+		await _cuts(longest)
 		await _close()
 		for how in ["a Warden", "a stage begun again", "the next park", "the run left", "a death"]:
 			for late in [false, true]:
 				await _boot([longest, short])
-				_play_cut(how, longest, late)
+				await _play_cut(how, longest, late)
 				await _close()
+		for how in ["a stage begun again", "the next park"]:
+			await _boot([longest, short])
+			await _play_cut(how, short, false)
+			await _close()
 		await _boot([longest, short, middling])
-		_after_a_fight(short, 109.0)
-		_after_a_fight(longest, 200.0)
+		await _after_a_fight(short, 109.0)
+		await _after_a_fight(longest, 200.0)
 		await _close()
 	quit(_t.verdict())
 
@@ -69,13 +80,13 @@ func _run() -> void:
 # On the air until its end, `passes` times; then the next one, with neither a gap nor a note of another pass.
 func _plays_out(id: String, passes: int) -> void:
 	var label := "%d Hz, %s" % [_hz, id]
-	_put_on(id)
+	await _put_on(id)
 	var from := _entered()
 	var end := from + passes * _frames(id)
 	_since = end - RATE
-	_step_to(end - RATE / 5)
+	await _step_to(end - RATE / 5)
 	_t.check("%s: it still sounds just before its last note" % label, _loud(id), "band %s" % _audio.music_state()["pack"])
-	_step(1.0)
+	await _step(1.0)
 	_t.check("%s: then another song is on" % label, _audio.radio_hold not in ["", id], _audio.radio_hold)
 	_t.eq("%s: it starts on the frame the last note ends" % label, _entered() - end, 0)
 	_t.check("%s: and nothing of the old one is left under it" % label, not _loud(id))
@@ -84,16 +95,16 @@ func _plays_out(id: String, passes: int) -> void:
 func _premiere(id: String) -> void:
 	var label := "%d Hz, a premiere of %s" % [_hz, id]
 	_deck.tune(Radio.LIVE)
-	_step(0.5)
+	await _step(0.5)
 	_deck.radio.premiere(id, _deck.context())
 	_since = _audio.engine.clock
-	_step(0.5)
+	await _step(0.5)
 	_t.eq("%s: it is on" % label, _audio.radio_hold, id)
 	var end: int = _entered() + 2 * _frames(id)
 	_since = end - RATE
-	_step_to(end - RATE)
+	await _step_to(end - RATE)
 	_t.eq("%s: it is on to the end" % label, _audio.radio_hold, id)
-	_step(1.5)
+	await _step(1.5)
 	_t.eq("%s: then the dial goes back to the score" % label, [_deck.radio.station, _audio.radio_hold], [Radio.LIVE, ""])
 	_t.eq("%s: which starts on the frame the last note ends" % label, _entered() - end, 0)
 
@@ -103,13 +114,13 @@ func _cuts(id: String) -> void:
 	for late in [false, true]:
 		for how in ["a skip", "the dial", "the radio turned off"]:
 			var label := "%d Hz, %s %s" % [_hz, how, "with the next song queued" if late else "in the middle"]
-			_put_on(id)
+			await _put_on(id)
 			var end := _entered() + _frames(id)
 			if late:
-				_step_to(end - RATE / 5)
+				await _step_to(end - RATE / 5)
 				_t.check("fixture: %s: the next song waits" % label, _audio.radio_hold != id and _loud(id))
 			else:
-				_step(5.0)
+				await _step(5.0)
 			var before: String = _audio.radio_hold
 			var at: int = _audio.engine.clock
 			match how:
@@ -122,23 +133,25 @@ func _cuts(id: String) -> void:
 			if how == "the radio turned off":
 				_t.check("%s: silent at once" % label, _audio.radio_silenced)
 			_since = at
-			_step(AT_ONCE_S if how != "the dial" else 2.5)
-			_t.check("%s: that song is gone" % label, _audio.radio_hold != before and not _loud(id), "radio %s, was %s" % [_audio.radio_hold, before])
 			if how == "a skip":
+				await _step(AT_ONCE_S)
 				_t.check("%s: the next one plays at once" % label, _entered() >= at and _entered() - at <= AT_ONCE_S * RATE, "%d frames after" % (_entered() - at))
+				_t.check("%s: and that song goes out" % label, _goes_out(id) and _goes_out(before))
+			await _step(FADE_S if how == "a skip" else 2.5)
+			_t.check("%s: that song is gone" % label, _audio.radio_hold != before and not _loud(id) and not _loud(before), "radio %s, was %s" % [_audio.radio_hold, before])
 	_deck.tune(Radio.LIVE)
 
 
 # A picture that hangs for 0.6 s, `left` seconds before the last note ends.
 func _hang(id: String, left: float) -> void:
 	var label := "%d Hz, a picture that hangs %.2f s before the end" % [_hz, left]
-	_put_on(id)
+	await _put_on(id)
 	var end := _entered() + _frames(id)
-	_step_to(end - roundi(left * RATE))
+	await _step_to(end - roundi(left * RATE))
 	_since = end - RATE
 	_audio.advance_device(600000)
 	_deck._process(0.6)
-	_step(2.0)
+	await _step(2.0)
 	_t.check("%s: the next song is on" % label, _audio.radio_hold not in ["", id] and _audio.ace.is_heard(), _audio.radio_hold)
 	_t.eq("%s: from the frame the last note ends" % label, _entered() - end, 0)
 	_t.check("%s: and no second pass" % label, not _loud(id))
@@ -146,10 +159,10 @@ func _hang(id: String, left: float) -> void:
 
 # What play does, in the middle of a song or in the last moment, when the next song is already chosen.
 func _play_cut(how: String, id: String, late: bool) -> void:
-	var label := "%d Hz, %s %s" % [_hz, how, "with the next song queued" if late else "in the middle"]
-	_put_on(id)
+	var label := "%d Hz, %s %s of %s" % [_hz, how, "with the next song queued at the end" if late else "in the middle", id]
+	await _put_on(id)
 	var end := _entered() + _frames(id)
-	_step_to(end - RATE / 5 if late else _entered() + 5 * RATE)
+	await _step_to(end - RATE / 5 if late else _entered() + 5 * RATE)
 	var chosen: String = _audio.radio_hold
 	_t.eq("fixture: %s: the next song is %s" % [label, "chosen" if late else "not chosen"], chosen != id, late)
 	var at: int = _audio.engine.clock
@@ -167,47 +180,52 @@ func _play_cut(how: String, id: String, late: bool) -> void:
 			_game.events.player_died.emit()
 	_audio.advance_device(1000000 / _hz)
 	if how in ["a stage begun again", "the next park"]:
-		_step_alone(AT_ONCE_S)
+		await _step_alone(AT_ONCE_S)
+		if _runs_on(chosen):
+			await _step_alone(2.0)
+			_t.check("%s: the song runs on" % label, _audio.radio_hold == chosen and _loud(chosen), _audio.radio_hold)
+			_t.eq("%s: and does not start again" % label, _entries(), [])
+			return
 		_t.check("%s: the song on the radio starts from its beginning" % label, _audio.radio_hold == chosen and _entered() >= at and _entered() - at <= AT_ONCE_S * RATE,
 			"radio %s, %d frames after" % [_audio.radio_hold, _entered() - at])
 		var began := _entered()
-		_step_alone(2.0)
+		await _step_alone(2.0)
 		_t.eq("%s: once" % label, _entries(), [began])
 	else:
 		_t.eq("%s: it takes the air at once" % label, _audio.radio_hold, "")
-		_step_alone(4.0)
+		await _step_alone(4.0)
 		_t.check("%s: no song of the radio is left or comes after it" % label, not _loud(id) and not _loud(chosen), "%s, then %s" % [id, chosen])
 
 
 # `counted` seconds on the air, then a fight cuts in: the song starts again and plays exactly once to its end.
 func _after_a_fight(id: String, counted: float) -> void:
 	var label := "%d Hz, %s cut by a fight after %.0f s" % [_hz, id, counted]
-	_put_on(id)
-	_step(counted - 0.3)
+	await _put_on(id)
+	await _step(counted - 0.3)
 	_since = _audio.engine.clock
 	_game.events.warden_engaged.emit(1)
 	_audio.advance_device(1000000 / _hz)
 	_t.eq("%s: the fight has the air" % label, _audio.radio_hold, "")
-	_step(0.5)
+	await _step(0.5)
 	_t.eq("%s: the song is back" % label, _audio.radio_hold, id)
 	var end := _entered() + _frames(id)
-	_step_to(end - RATE / 5)
+	await _step_to(end - RATE / 5)
 	_t.check("%s: and sounds to its end" % label, _loud(id))
 	_since = end - RATE
-	_step(1.0)
+	await _step(1.0)
 	_t.eq("%s: where the next one starts" % label, [_audio.radio_hold not in ["", id], _entered() - end], [true, 0])
 
 
 func _put_on(id: String) -> void:
 	_deck.cut_in = ""
 	_deck.tune(Radio.LIVE)
-	_step(0.3)
+	await _step(0.3)
 	_since = _audio.engine.clock
 	_deck.tune(Radio.MIXTAPE)
 	for other in 3:
 		if _audio.radio_hold != id:
 			_deck.skip()
-	_step(0.3)
+	await _step(0.3)
 	_t.eq("fixture: %d Hz: %s is on the air" % [_hz, id], _audio.radio_hold, id)
 
 
@@ -227,22 +245,23 @@ func _boot(ids: Array) -> void:
 	_audio.stand_in_device()
 	_deck = _game.radio_deck
 	_deck.set_process(false)
-	for tune in [_audio.score_tune_wanted(), "warden-1-1"]:
+	for tune in [_audio.score_tune_wanted(), "warden-1-1", "roam-1-2"]:
 		_audio.knows_tune(tune)
 		_game.ctx.profile.hear_tune(tune)
 	for id in ids:
 		_game.ctx.profile.hear_tune(id)
 		_deck.radio.add_to(0, id)
-	_step(0.5)
+	await _step(0.5)
 
 
 func _close() -> void:
 	_game.queue_free()
-	await process_frame
+	for i in CLOSE_FRAMES:
+		await process_frame
 
 
 func _step(seconds: float) -> void:
-	_step_to(_audio.engine.clock + roundi(seconds * RATE))
+	await _step_to(_audio.engine.clock + roundi(seconds * RATE))
 
 
 # Two seconds round the frame `until` at the rate under test, the way there faster.
@@ -251,6 +270,7 @@ func _step_to(until: int) -> void:
 		var hz: int = _hz if until - _audio.engine.clock < 2 * RATE else FAR_HZ
 		_audio.advance_device(1000000 / hz)
 		_deck._process(1.0 / hz)
+		await _breathe()
 
 
 # The music goes on and the radio's plan stands still, so that only what is queued can start.
@@ -258,6 +278,14 @@ func _step_alone(seconds: float) -> void:
 	var until: int = _audio.engine.clock + roundi(seconds * RATE)
 	while _audio.engine.clock < until:
 		_audio.advance_device(1000000 / _hz)
+		await _breathe()
+
+
+# Each step replaces the stand-in device's two rings, about 1 MB, and the engine frees the old ones between frames.
+func _breathe() -> void:
+	_steps += 1
+	if _steps % FRAME_EVERY == 0:
+		await process_frame
 
 
 func _entries() -> Array:
@@ -270,6 +298,16 @@ func _entered() -> int:
 		if event[0] == "enter" and event[1] >= _since:
 			return event[1]
 	return -1
+
+
+# A stage that begins leaves a song of the title or summary music playing; every other song starts from its beginning.
+func _runs_on(id: String) -> bool:
+	return TuneRows.row(RadioTakes.record_of(id))["source"]["kind"] == "menu"
+
+
+func _goes_out(id: String) -> bool:
+	var frames := int(_clip(id)["sample_count"])
+	return (_audio.ace.voices + _audio.ace.fading).all(func(v) -> bool: return v.count != frames or v.target == 0.0)
 
 
 # A take is told from the others by its length.
