@@ -217,11 +217,10 @@ func _physics_process(delta: float) -> void:
 			if _wait <= 0.0:
 				_let_fall(load_point())
 		CARRYING:
-			if running:
+			# It falls from where the piece was last placed, so that is done before the ball's distance is measured.
+			if running or _feed != null:
 				_pieces.move_piece(load_id(), load_point())
-			elif not _clear_of_ball():
-				_pieces.move_piece(load_id(), load_point())
-			else:
+			if not running and _clear_of_ball():
 				_pieces.hit_piece(load_id(), "damage", INF, load_point(), Vector3.DOWN, 0.0)
 		FALLING:
 			_fall_mps += GRAVITY * delta
