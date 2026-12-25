@@ -177,7 +177,7 @@ static func _read_parks_together(table) -> Dictionary:
 		var id := String(row["map"])
 		if not id.begins_with("park_") or paths.has(id):
 			continue
-		for pattern in PARK_FILES:
+		for pattern: String in PARK_FILES:
 			if FileAccess.file_exists(pattern % id):
 				paths[id] = pattern % id
 				break
@@ -207,7 +207,7 @@ static func map_named(id: String, stage_number: int) -> RefCounted:
 
 
 static func _park_map(id: String, stage_number: int) -> RefCounted:
-	for pattern in PARK_FILES:
+	for pattern: String in PARK_FILES:
 		var path: String = pattern % id
 		if FileAccess.file_exists(path):
 			var park = ParkMap.new(path)
