@@ -22,9 +22,18 @@ Editing a park's layout file makes all of its maps out of date. Editing a
 file named in a bake tool's TOOL_FILES makes that map out of date in every park.
 A file in STAMP_FILES counts only for the parks that have a row with that stamp.`;
 
+// quirk: only these parks split their squares along the better diagonal.
+const CUT_PARKS = ["park_flume", "park_sinkhole"];
+
 // quirk: these run in this order, because the graph and the region maps are made from the bake.
 const STAGES = [
   { tool: "park_bake", meta: "bake.json", hashes: { park_sha256: "layout" } },
+  {
+    tool: "park_feet_bake",
+    parks: ["park_sinkhole"],
+    meta: "feet.json",
+    hashes: { bake_json_sha256: "bake.json" },
+  },
   {
     tool: "park_graph",
     meta: "graph.json",
@@ -46,10 +55,16 @@ const STAGES = [
     needs: "works",
   },
   {
+    tool: "park_split_bake",
+    parks: CUT_PARKS,
+    meta: "turned.json",
+    hashes: { bake_json_sha256: "bake.json", lining_sha256: "lining_cover.bin" },
+  },
+  {
     tool: "park_cliff_bake",
     parks: ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"],
     meta: "cliffs.json",
-    hashes: { park_sha256: "layout", bake_json_sha256: "bake.json" },
+    hashes: { park_sha256: "layout", bake_json_sha256: "bake.json", turned_sha256: "turned.bin" },
   },
   {
     tool: "park_flora_seat",
@@ -58,6 +73,27 @@ const STAGES = [
     hashes: { park_sha256: "layout", cliffs_json_sha256: "cliffs.json" },
   },
 ];
+
+// quirk: a park without turned.bin comes out of both tool versions the same to the byte, so its map stays good.
+const SAME_UNCUT = {
+  park_cliff_bake: [
+    {
+      was: "40a0aecfb8549481b60507a2637f3a6489d7908f53f008b2aa0c7186782443bd",
+      now: "b4bda5ea827ea0591f715366792469a1edc98f4e212a20fb864e37613243359d",
+    },
+  ],
+  // quirk: the second pair is the same change beside an older terrain.gd.
+  park_flora_seat: [
+    {
+      was: "eef691c71283cb2c022b0df7a671bfaec56bf0158bb7744c772fad59f6affae7",
+      now: "c8547fff5430111b7531f4c4bd4e688e497a1f0bf87dba053e704000ff26beef",
+    },
+    {
+      was: "333fe87da0addaa493e0b8604739d1d72c749b1edc09208a139e85d3d964ed14",
+      now: "ff397d40523fce2684b5bbe061bd9b6eefdf22b61246b33d9c53cf31a4e9b597",
+    },
+  ],
+};
 
 const PLACE_TESTS = [
   "park_schema_test",
@@ -97,6 +133,31 @@ function toolSha({ all, byStamp }, stamps) {
   );
 }
 
+// quirk: tools/park_feet_bake.gd keeps this width for a machine whose row names no size.
+const MACHINE_M = 16;
+
+// quirk: tools/park_feet_bake.gd works out the same sum over the places of a park's machines.
+function standsSha(sketchDir, id) {
+  const file = path.join(sketchDir, "src", "world", "park", "props", `${id}.json`);
+  const props = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+  const { templates: _templates, litter: _litter, ...stands } = props;
+  const works = path.join(sketchDir, "src", "presentation", "work_machine_rows.json");
+  const machines = existsSync(works)
+    ? (JSON.parse(readFileSync(works, "utf8")).maps[id] ?? [])
+    : [];
+  stands.work_machines = machines.map(({ at }) => ({ at, size: [MACHINE_M, 0, MACHINE_M] }));
+  const cm = [];
+  const collect = (what) => {
+    if (what === null || typeof what !== "object") return;
+    if (Array.isArray(what.at))
+      for (const value of [...what.at, ...(what.size ?? []), what.yaw_deg ?? 0])
+        if (typeof value === "number") cm.push(Math.floor(value * 100 + 0.5));
+    Object.values(what).forEach(collect);
+  };
+  collect(stands);
+  return sha256(cm.join(","));
+}
+
 export function parkIds(sketchDir) {
   const layouts = path.join(sketchDir, "src", "world", "park");
   if (!existsSync(layouts)) return [];
@@ -106,7 +167,7 @@ export function parkIds(sketchDir) {
     .sort();
 }
 
-export function staleMaps(sketchDir, ids = parkIds(sketchDir)) {
+export function staleMaps(sketchDir, ids = parkIds(sketchDir), sameUncut = SAME_UNCUT) {
   if (ids.length === 0) return [];
   const tools = {};
   const stale = [];
@@ -115,8 +176,10 @@ export function staleMaps(sketchDir, ids = parkIds(sketchDir)) {
     const dir = path.join(sketchDir, "assets", "park", id);
     const park = JSON.parse(readFileSync(layout, "utf8"));
     const stamps = new Set((park.park_rows ?? []).map((row) => row.stamp));
+    const isUncut = !CUT_PARKS.includes(id) && !existsSync(path.join(dir, "turned.bin"));
     let rebuildRest = false;
     let rebuildFlora = false;
+    let rebuildCliffs = false;
     for (const { tool, meta, hashes, needs, parks = [id] } of STAGES) {
       if (!parks.includes(id)) continue;
       if (needs && !(needs in park)) continue;
@@ -126,22 +189,33 @@ export function staleMaps(sketchDir, ids = parkIds(sketchDir)) {
       const reasons = [];
       if (!info) reasons.push(`${meta} is missing`);
       else {
+        const now = toolSha(tools[tool], stamps);
+        const same = (sameUncut[tool] ?? []).some(
+          (pair) => info.tool_sha256 === pair.was && now === pair.now,
+        );
+        const keepsOld = isUncut && same;
         for (const [key, name] of Object.entries(hashes)) {
+          if (keepsOld && name === "turned.bin") continue;
           if (info[key] !== fileSha(name === "layout" ? layout : path.join(dir, name)))
             reasons.push(`${name === "layout" ? `${id}.json` : name} changed`);
         }
-        if (info.tool_sha256 !== toolSha(tools[tool], stamps))
+        if (info.tool_sha256 !== now && !keepsOld)
           reasons.push(`tools/${tool}.gd or a file it uses changed`);
+        if (tool === "park_feet_bake" && info.stands_sha256 !== standsSha(sketchDir, id))
+          reasons.push(`a machine of props/${id}.json or work_machine_rows.json moved`);
         for (const [name, want] of Object.entries(info.files ?? {})) {
           if (fileSha(path.join(dir, name)) !== want)
             reasons.push(`${name} does not match ${meta}`);
         }
       }
       if (rebuildRest && reasons.length === 0) reasons.push("the bake before it is rebuilt");
+      if (rebuildCliffs && tool === "park_cliff_bake" && reasons.length === 0)
+        reasons.push("turned.bin is rebuilt");
       if (rebuildFlora && tool === "park_flora_seat" && reasons.length === 0)
         reasons.push("cliffs.json is rebuilt");
       if (reasons.length > 0) stale.push({ id, tool, meta, reasons });
-      if (tool === "park_bake" && reasons.length > 0) rebuildRest = true;
+      if (["park_bake", "park_feet_bake"].includes(tool) && reasons.length > 0) rebuildRest = true;
+      if (tool === "park_split_bake" && reasons.length > 0) rebuildCliffs = true;
       if (tool === "park_cliff_bake" && reasons.length > 0) rebuildFlora = true;
     }
   }

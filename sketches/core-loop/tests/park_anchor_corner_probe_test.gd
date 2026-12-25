@@ -1,10 +1,11 @@
 extends SceneTree
+# PLANT --plant-unfitted -> [crown: every kit post has a shape fitted to its height]
 # smoke: timeout=360s
 
 # Forced-contact probe for the fitted anchor posts (coordinator ruling 6331254683 on #241, item 1). "0 stops near a corner"
 # in a bot run proves nothing when the ball never touched a corner, so this test aims scripted balls at them.
 #
-# Setup per park (dam, pit, sinkhole, islands, crown; islands' posts return with clear_zones' spans_park): the park's own rows through
+# Setup per park (all six; a park that stands no kit post, today the Pit and the Dam, has nothing to probe): the park's own rows through
 # ParkRecipes.place_row on a flat ground at y 0 (the posts' turns and box splits do not depend on the ground), with
 # ParkRecipes.clear_zones as the Placer passes them. Targets: up to POSTS_PER_PARK fitted posts, over_limit rows first, then
 # the shortest sizes, then the rest, ride-line posts first within a row. "Fitted" is read from anchor_fit.json directly
@@ -43,7 +44,7 @@ const RunLog := preload("res://src/core/run_log.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
-const PARKS := ["dam", "pit", "sinkhole", "islands", "crown"]
+const PARKS := ["flume", "dam", "pit", "sinkhole", "islands", "crown"]
 const FIT_PATH := "res://src/world/park/anchors/anchor_fit.json"
 const POSTS_PER_PARK := 24
 const MIN_POSTS := 20
@@ -66,6 +67,7 @@ var _cruise := 14.0
 var _head := false
 var _fits := {}
 var _floor: StaticBody3D
+var _standing := 0
 
 
 func _initialize() -> void:
@@ -86,6 +88,7 @@ func _run() -> void:
 	var speeds := [["ride", _ride_speed()], ["slow", _slow_speed()]]
 	for park_name: String in PARKS:
 		await _probe_park(park_name, speeds)
+	_t.check("the parks stand at least %d kit posts between them" % MIN_POSTS, _standing >= MIN_POSTS, "%d" % _standing)
 	quit(_t.verdict())
 
 
@@ -180,10 +183,20 @@ func _probe_park(park_name: String, speeds: Array) -> void:
 	var mask: Dictionary = ParkMap.lane_mask_for(path, park)
 	var zones := ParkRecipes.clear_zones(park)
 	var candidates: Array = []
+	# Every kit post a park stands, so a small park is probed whole and no post is left out unseen.
+	var standing := 0
+	var unfitted: Array = []
 	for row: Dictionary in ParkRecipes.placed_rows(park):
+		if not (ParkRecipes.is_anchor_field(row) and ParkRecipes.ANCHOR_KITS.has(String(row.get("recipe", "")))):
+			continue
+		var count := ParkRecipes.anchor_posts(row, zones).size()
+		standing += count
 		var entry := _fit_entry(row)
-		if not entry.is_empty():
+		if not entry.is_empty() and not T.plant_active("--plant-unfitted"):
 			candidates.append({"row": row, "entry": entry})
+		elif count > 0:
+			unfitted.append(row["id"])
+	_t.check("%s: every kit post has a shape fitted to its height" % park_name, unfitted.is_empty(), str(unfitted))
 	candidates.sort_custom(func(x: Dictionary, y: Dictionary) -> bool:
 		if x["entry"]["over_limit"] != y["entry"]["over_limit"]:
 			return x["entry"]["over_limit"]
@@ -204,6 +217,10 @@ func _probe_park(park_name: String, speeds: Array) -> void:
 		if posts.is_empty():
 			continue
 		var node: Node3D = ParkRecipes.place_row(row, world, ground, Callable(), zones, posts)
+		# A small stand of saguaros is planted (flora.gd), not drawn as posts: park_anchors_test (p) compares those.
+		if node.has_node("Flora"):
+			standing -= posts.size()
+			continue
 		var body := node.get_node_or_null("Collider") as StaticBody3D
 		var view := node.get_node_or_null("Posts") as MultiMeshInstance3D
 		if body == null or view == null:
@@ -214,7 +231,11 @@ func _probe_park(park_name: String, speeds: Array) -> void:
 		posted.append(entry)
 		for k: int in picked:
 			targets.append({"entry": entry, "k": k})
-	# A park with few fitted rows (pit) gets more posts per row until it has MIN_POSTS.
+	_standing += standing
+	if standing == 0:
+		world.free()
+		return
+	# A park with few fitted rows gets more posts per row until it has MIN_POSTS.
 	for bump in [10, 20, 40]:
 		if targets.size() >= MIN_POSTS:
 			break
@@ -233,7 +254,7 @@ func _probe_park(park_name: String, speeds: Array) -> void:
 		var shots := _make_shots(park_name, targets, boxes, pair[0], float(pair[1]))
 		await _fly(shots, world, boxes, drawn, mask)
 		shots_by_speed[pair[0]] = shots
-	_report(park_name, targets, rows_used, shots_by_speed)
+	_report(park_name, targets, rows_used, shots_by_speed, mini(MIN_POSTS, standing))
 	world.free()
 
 
@@ -536,7 +557,7 @@ func _gap_text(gap: float) -> String:
 	return "%.2f" % gap if is_finite(gap) else "none within %.0f m" % QUERY_M
 
 
-func _report(park_name: String, targets: Array, rows_used: Array, by_speed: Dictionary) -> void:
+func _report(park_name: String, targets: Array, rows_used: Array, by_speed: Dictionary, least: int) -> void:
 	var names: Array = []
 	for e: Dictionary in rows_used:
 		names.append("%s%s(size %s, %d posts)" % [e["row"]["id"], "*" if e["entry"]["over_limit"] else "", e["row"]["size"][1], e["picked"].size()])
@@ -586,7 +607,7 @@ func _report(park_name: String, targets: Array, rows_used: Array, by_speed: Dict
 		all_bounces += any_bounces
 		all_shots += shots.size()
 		_t.check("%s %s: the probe touched at least 90%% of its shots (%d of %d)" % [park_name, speed_name, touched, shots.size()], not shots.is_empty() and touched * 10 >= shots.size() * 9)
-	_t.check("%s: at least %d fitted posts targeted (%d)" % [park_name, MIN_POSTS, targets.size()], targets.size() >= MIN_POSTS)
+	_t.check("%s: at least %d fitted posts targeted (%d)" % [park_name, least, targets.size()], targets.size() >= least)
 	_t.check("%s: the bounce rule fires in flight, so a far bounce could be seen (%d bounces at any air)" % [park_name, all_bounces], all_bounces > 0)
 	if _head:
 		_t.check("%s: no stop or bounce more than %.1f m from the visible post lies on a ride line (%d of %d events)" % [park_name, FAR_M, all_line, all_events.size()], all_line <= GATE_ON_LINE)

@@ -297,8 +297,8 @@ func _test_rivet() -> void:
 		dam_kinds.has("zip") and dam_kinds.has("pipe") and dam_kinds.has("canal_lip") and dam_kinds.has("rail"), str(dam_kinds))
 	var flume_map := ParkMap.new("res://src/world/park/park_flume.json")
 	var flume_rails := RideRail.extract_map_rails(flume_map)
-	_t.check("park_flume exposes existing trestle/flume grind rails",
-		flume_rails.any(func(r): return String(r["kind"]) == "trestle"), str(flume_rails.size()))
+	_t.check("park_flume has its cable and no straight rail beside its curved flume",
+		flume_rails.size() > 0 and flume_rails.all(func(r): return String(r["kind"]) == "zip"), str(flume_rails.size()))
 
 	# 2e. Rivet rides existing rail via line_drive Haul AND overdrive_sprint auto-lock at +20% top speed while firing twin revolvers (strictly G0).
 	var rail_start := base_pt + Vector3(0.0, 0.0, 20.0)

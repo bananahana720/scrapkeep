@@ -19,6 +19,8 @@ const Activities := preload("res://src/world/activities.gd")
 # so measured with calm off for its one second.
 
 const SIM_SCALE := 2.0
+# What the drawn panel may stand off its solid; the eye cannot tell a centimetre.
+const PANEL_FIT_M := 0.01
 const APPROACH := 14.0
 const SPEED := 18.0
 const SLOW := 9.0
@@ -136,8 +138,8 @@ func _physics_process(delta: float) -> bool:
 					var b: AABB = v.transform * v.mesh.get_aabb()
 					bounds = b if bounds.size == Vector3.ZERO else bounds.merge(b)
 				_report("the cracked wall wears the fracture panel on both faces", views.size() == 2
-					and views.all(func(v): return not v.mesh is PrimitiveMesh) and bounds.size.is_equal_approx(box)
-					and bounds.get_center().is_equal_approx(Vector3.ZERO), "%d views, bounds %s against collider %s" % [views.size(), bounds, box])
+					and views.all(func(v): return not v.mesh is PrimitiveMesh) and bounds.size.distance_to(box) < PANEL_FIT_M
+					and bounds.get_center().length() < PANEL_FIT_M, "%d views, bounds %s against collider %s" % [views.size(), bounds, box])
 				_phase = "sable_ram"
 				_clock = 0.0
 		"sable_ram":

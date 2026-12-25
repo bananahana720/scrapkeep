@@ -5,7 +5,10 @@ extends RefCounted
 ## and bank change evenly over a leg, so a path never has a kink. Heading 0 runs toward +z and 90 toward
 ## +x. A positive bank turns the section about the path, raising its right-hand side. `walls: "right"`
 ## leaves the left side flat, for a curved wall along one side of a deck. `rail: [side, from_m, to_m]` stands a rail
-## upright on the left (-1) or right (1) edge over that stretch of the path.
+## upright on the left (-1) or right (1) edge over that stretch of the path. `hem_to` is the height of the ground
+## beside a channel that lies almost flush with it: see `hem`.
+
+const RunOut := preload("res://src/world/run_out.gd")
 
 const STEP_M := 1.0
 const ARC := 6
@@ -198,11 +201,14 @@ static func rail(row: Dictionary, path: Array[Frame]) -> PackedVector3Array:
 
 ## Vertical sides from the lip down to `floor_y` and a closed far end, so a ramp or a wedge has no underside to roll into
 ## and a curved wall no hollow behind it that holds a ball.
-## `closed_start` closes the near end too, for a chute that starts high in the air.
-static func skirt(path: Array[Frame], floor_y: float, closed_start := false) -> Array:
+## `closed_start` closes the near end too, for a chute that starts high in the air. No side stands under a `hem`: its
+## upper edge would kick a ball that rolls over it.
+static func skirt(path: Array[Frame], floor_y: float, closed_start := false, hem_y := -INF) -> Array:
 	var out := []
 	for i in path.size() - 1:
 		for side: float in [-1.0, 1.0]:
+			if _runs_out(path[i], side, hem_y) and _runs_out(path[i + 1], side, hem_y):
+				continue
 			var a := lip(path[i], side)
 			var b := lip(path[i + 1], side)
 			out.append_array(_drop(a, b, floor_y, path[i].run))
@@ -212,6 +218,38 @@ static func skirt(path: Array[Frame], floor_y: float, closed_start := false) -> 
 	for end: Frame in ends:
 		out.append_array(_drop(end.at - end.right * end.half, end.at + end.right * end.half, floor_y, end.run))
 	return out
+
+
+## Where a side without a wall lies a little over `ground_y`, its floor runs out so flat until it is under the ground: a
+## ball at speed is thrown up by an edge of a few centimetres. The solid and the drawing both take it.
+static func hem(path: Array[Frame], ground_y: float) -> Array:
+	var out := []
+	for i in path.size() - 1:
+		for side: float in [-1.0, 1.0]:
+			var a := lip(path[i], side)
+			var b := lip(path[i + 1], side)
+			var c := _hem_foot(path[i + 1], side, ground_y)
+			var d := _hem_foot(path[i], side, ground_y)
+			if a.distance_to(d) + b.distance_to(c) < 0.01:
+				continue
+			if side < 0.0:
+				out.append_array([[a, d, c, path[i].run], [a, c, b, path[i].run]])
+			else:
+				out.append_array([[a, b, c, path[i].run], [a, c, d, path[i].run]])
+	return out
+
+
+static func _runs_out(f: Frame, side: float, ground_y: float) -> bool:
+	return lip(f, side).y - ground_y <= RunOut.FROM_M and foot(f, side) <= 0.01
+
+
+static func _hem_foot(f: Frame, side: float, ground_y: float) -> Vector3:
+	var edge := lip(f, side)
+	var over := edge.y - ground_y
+	if over <= 0.0 or not _runs_out(f, side, ground_y):
+		return edge
+	var level := Vector3(f.right.x, 0.0, f.right.z).normalized() * side
+	return edge + level * over / RunOut.SLOPE + Vector3.DOWN * over
 
 
 ## The upper edge of the channel on that side (-1 left, 1 right).

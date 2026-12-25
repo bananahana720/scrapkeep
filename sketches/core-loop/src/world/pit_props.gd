@@ -13,6 +13,7 @@ const SiltBoil := preload("res://src/combat/silt_boil.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Palette := preload("res://src/core/palette.gd")
+const GroundLie := preload("res://src/world/ground_lie.gd")
 const HordeCover := preload("res://src/combat/horde_cover.gd")
 const NearLens := preload("res://src/combat/near_lens.gd")
 
@@ -42,7 +43,12 @@ const PROP_SPOTS := [Vector2(-6.5, 7.0), Vector2(6.5, 7.0), Vector2(-6.5, 14.0),
 const HEAP_AHEAD_M := 11.0
 const HEAP_R := 6.4
 const HEAP_TOP_R := 0.6
+const HEAP_SIDES := 18
 const HEAP_H := 3.25
+# The poured heap from its foot to its top, [radius, height]. Each stretch is a little steeper than the one below it,
+# so a rolling ball is led up the heap. The first one runs on under the ground, for the bins that stand where it falls away.
+# tools/blender/world_two/pit_ore_bin.py draws the same profile.
+const HEAP_CONES := [Vector2(17.0, -0.96), Vector2(10.3, -0.09), Vector2(7.0, 0.338), Vector2(5.9, 0.624), Vector2(4.9, 1.014), Vector2(HEAP_TOP_R, HEAP_H)]
 const POUR_S := 1.2
 const BROW_FALL_S := 0.5
 const BROW_POSTS := 8
@@ -85,21 +91,34 @@ const BEAM_COLOUR := Color(0.33, 0.22, 0.13)
 const POST_HP := 40.0
 const TOPPLE_S := 0.9
 const SLAB_HALF := Vector2(7.2, 5.2)
-## The broken slab lies low enough to roll over, and its sloped sides throw a fast ball.
-const CHUNK_FLAT := 0.42
+## Each piece of the broken slab lies flush on the ground as it is, a tenth of a metre high at its middle.
+const CHUNK_FLAT := 0.05
 const CHUNK_SPREAD_M := 1.8
-const CHUNK_SLOPE_M := 1.3
+const CHUNK_LEAN_M := 1.8
+const CHUNK_SINK_M := 0.06
+const LAID_RINGS := 10
+const LAID_SIDES := 24
+const LAID_UNDER := -0.1
+const LAID_SLOPE := 0.08
 const CHUNK_BREAK_S := 0.35
 ## Speed added to a ball under a landing slab, along its own line. Nothing is ever taken from it.
 const ROOF_PUSH := 9.0
 # A shoring set: two posts and a cap across a drift. Either post brings the lot down into a low
-# heap that a fast ball jumps.
+# heap that a ball rolls over.
 const SET_HALF_W := 4.1
 const SET_POST_X := 3.6
 const SET_TALL := 6.8
 const SET_FALL_S := 0.45
-const HEAP_LOW := 1.1
 const HEAP_DEPTH := 2.0
+# That heap from its crest outward: as flat as a ball rolls over with its speed, the same all round, and running on under the
+# ground, because a drift's floor is not level. tools/blender/world_two/sink_shoring_set.py draws the same shape.
+const LOW_CREST_M := 2.0
+const LOW_HIGH := 0.45
+const LOW_ROUND_M := 1.0
+const LOW_SLOPE := 0.11
+const LOW_UNDER := -0.6
+const LOW_TURN := 5
+const SET_NET_M := 0.5
 
 signal fell(id: String, opens: String)
 
@@ -422,14 +441,22 @@ func _make_bin(l: Load) -> void:
 	stream.scale = Vector3(1.0, (l.origin.y + 4.3 - mouth.y) / 5.35, 1.0)
 	stream.visible = false
 	l.data.stream = stream
-	var cone := ConvexPolygonShape3D.new()
-	var points := PackedVector3Array()
-	for i in 16:
-		var a := TAU * float(i) / 16.0
-		points.append(Vector3(cos(a) * HEAP_R, -0.1, sin(a) * HEAP_R))
-		points.append(Vector3(cos(a) * HEAP_TOP_R, HEAP_H, sin(a) * HEAP_TOP_R))
-	cone.points = points
-	l.data.heap_body = _body(l, cone, Transform3D(l.basis, centre), false)
+	var heap_body: StaticBody3D
+	for k in HEAP_CONES.size() - 1:
+		var cone := ConvexPolygonShape3D.new()
+		var points := PackedVector3Array()
+		for i in HEAP_SIDES:
+			var a := TAU * float(i) / HEAP_SIDES
+			for edge: Vector2 in [HEAP_CONES[k], HEAP_CONES[k + 1]]:
+				points.append(Vector3(cos(a) * edge.x, edge.y, sin(a) * edge.x))
+		cone.points = points
+		if heap_body == null:
+			heap_body = _body(l, cone, Transform3D(l.basis, centre), false)
+		else:
+			var holder := CollisionShape3D.new()
+			holder.shape = cone
+			heap_body.add_child(holder)
+	l.data.heap_body = heap_body
 	_mark(l, "foot", centre + l.fwd() * (HEAP_R + 4.0))
 
 
@@ -1049,6 +1076,7 @@ func _under(l: Load, point: Vector3) -> bool:
 	return false
 
 
+# In the order of the tree, which is the same in every run of a seed.
 func _living() -> Array:
 	var out: Array = []
 	if not is_inside_tree():
@@ -1056,7 +1084,6 @@ func _living() -> Array:
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		if is_instance_valid(enemy) and not DamageDoor.dead(enemy) and not SiltBoil.set_piece(enemy):
 			out.append(enemy)
-	out.sort_custom(func(a: Node, b: Node) -> bool: return a.get_instance_id() < b.get_instance_id())
 	return out
 
 
@@ -1124,8 +1151,8 @@ func _clear_ball(l: Load) -> void:
 		"ore_bin":
 			var rest: Vector3 = l.data.rest
 			var r := Vector2(ball.x - rest.x, ball.z - rest.z).length()
-			var top := rest.y + HEAP_H * clampf((HEAP_R - r) / (HEAP_R - HEAP_TOP_R), 0.0, 1.0)
-			if r < HEAP_R and ball.y - BALL_R < top and ball.y > rest.y - 2.0:
+			var top := rest.y + heap_top(r)
+			if r < HEAP_CONES[0].x and ball.y - BALL_R < top and ball.y > rest.y - 2.0:
 				to = Vector3(ball.x, top + BALL_R + 0.2, ball.z)
 		"shored_brow":
 			if absf(p.x) < 9.8 + BALL_R and p.z > WEDGE[0].x - BALL_R and p.z < WEDGE[1].x and p.y > -1.0:
@@ -1147,6 +1174,16 @@ func _clear_ball(l: Load) -> void:
 						to.y = _height(to) + BALL_R + 0.1
 	if to != Vector3.INF:
 		_ctx.player.shift_to(to)
+
+
+## How high the poured heap is this far from its middle.
+static func heap_top(r: float) -> float:
+	for k in HEAP_CONES.size() - 1:
+		var low: Vector2 = HEAP_CONES[k]
+		var high: Vector2 = HEAP_CONES[k + 1]
+		if r >= high.x:
+			return lerpf(low.y, high.y, clampf((low.x - r) / (low.x - high.x), 0.0, 1.0))
+	return HEAP_H
 
 
 static func _wedge_top(z: float) -> float:
@@ -1287,15 +1324,54 @@ func _make_set(l: Load) -> void:
 	for side in [-1, 1]:
 		_part(l, "post%d" % side, Vector3(side * SET_POST_X, SET_TALL * 0.5, 0.0), Vector3(0.9, SET_TALL, 0.9), 30.0)
 	l.needs = 1
-	# A ridge across the drift with a slope on each face, so a ball at cruise takes it as a kicker.
-	var points := PackedVector3Array()
-	for x in [-SET_HALF_W, SET_HALF_W]:
-		for p: Vector2 in [Vector2(-HEAP_DEPTH, -0.1), Vector2(0.0, HEAP_LOW), Vector2(HEAP_DEPTH, -0.1)]:
-			points.append(Vector3(x, p.y, p.x))
-	var shape := ConvexPolygonShape3D.new()
-	shape.points = points
+	for view: MeshInstance3D in l.after.find_children("*", "MeshInstance3D", true, false):
+		var to_load := l.after.transform.affine_inverse() * l.root.global_transform.affine_inverse() * view.global_transform
+		GroundLie.view(view, to_load, _on_ground.bind(l))
+	var shape := ConcavePolygonShape3D.new()
+	shape.set_faces(_laid_set(l))
 	l.data.heap = {"body": _body(l, shape, Transform3D(l.basis, l.origin), false),
-		"half": Vector2(SET_HALF_W, HEAP_DEPTH), "high": HEAP_LOW}
+		"half": Vector2(LOW_CREST_M + low_reach(0.0), low_reach(0.0)), "high": LOW_HIGH}
+
+
+# A point of the level load at the same height above the ground as it is.
+func _on_ground(at: Vector3, l: Load) -> Vector3:
+	return Vector3(at.x, at.y + _height(l.world(at)) - l.origin.y, at.z)
+
+
+# The low heap over the ground as it is, square by square, down to where it is under the ground on every side.
+func _laid_set(l: Load) -> PackedVector3Array:
+	var faces := PackedVector3Array()
+	var reach := low_reach(LAID_UNDER)
+	var along := ceili((LOW_CREST_M + reach) / SET_NET_M)
+	var across := ceili(reach / SET_NET_M)
+	for i in range(-along, along):
+		for k in range(-across, across):
+			var corners := [Vector2i(i, k), Vector2i(i + 1, k), Vector2i(i + 1, k + 1), Vector2i(i, k + 1)].map(func(c: Vector2i) -> Vector3:
+				var out := Vector2(maxf(absf(c.x * SET_NET_M) - LOW_CREST_M, 0.0), c.y * SET_NET_M).length()
+				return _on_ground(Vector3(c.x * SET_NET_M, low_height(out), c.y * SET_NET_M), l))
+			faces.append_array([corners[0], corners[1], corners[2], corners[0], corners[2], corners[3]])
+	return faces
+
+
+# How far outside its crest the low heap has come down to this height.
+static func low_reach(height: float, high := LOW_HIGH, slope := LOW_SLOPE) -> float:
+	return LOW_ROUND_M * 0.5 + (high - height) / slope
+
+
+# How high the low heap still is this far outside its crest.
+static func low_height(out: float, high := LOW_HIGH, slope := LOW_SLOPE) -> float:
+	return high - slope * (out * out / (2.0 * LOW_ROUND_M) if out < LOW_ROUND_M else out - LOW_ROUND_M * 0.5)
+
+
+static func low_heap(high := LOW_HIGH, crest_m := LOW_CREST_M) -> PackedVector3Array:
+	var points := PackedVector3Array()
+	for out: float in [0.0, LOW_ROUND_M / 3.0, LOW_ROUND_M * 2.0 / 3.0, LOW_ROUND_M, low_reach(LOW_UNDER, high)]:
+		var y := low_height(out, high)
+		for side: float in [1.0, -1.0]:
+			for k in 2 * LOW_TURN + 1:
+				var a := PI * (float(k) / (2 * LOW_TURN) - 0.5)
+				points.append(Vector3(side * (crest_m + cos(a) * out), y, sin(a) * out))
+	return points
 
 
 # --- a roof on timbers ---
@@ -1395,21 +1471,50 @@ func _make_chunks(l: Load) -> void:
 		var box: AABB = node.transform * node.get_aabb()
 		var mid := box.get_center()
 		var out := Vector3(mid.x, 0.0, mid.z).normalized() * CHUNK_SPREAD_M
-		var half := Vector2(box.size.x, box.size.z) * 0.5
 		var h := box.size.y * CHUNK_FLAT
-		var points := PackedVector3Array()
-		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-			points.append(Vector3(corner.x * (half.x + 0.2), -0.1, corner.y * (half.y + 0.2)))
-			points.append(Vector3(corner.x * maxf(0.4, half.x - CHUNK_SLOPE_M), h, corner.y * maxf(0.4, half.y - CHUNK_SLOPE_M)))
-		var shape := ConvexPolygonShape3D.new()
-		shape.points = points
 		var spot := l.world(Vector3(mid.x, 0.0, mid.z) + out)
 		spot.y = _height(spot)
-		var body := _body(l, shape, Transform3D(l.basis, spot), false)
-		chunks.append({"node": node, "home": node.transform, "mid": Vector3(mid.x, 0.0, mid.z), "out": out,
-			"half": half, "high": h, "body": body, "lift": spot.y - l.origin.y})
+		var lean := _lean(spot, CHUNK_LEAN_M)
+		var laid := _laid_heap(spot, h - CHUNK_SINK_M)
+		var shape := ConcavePolygonShape3D.new()
+		shape.set_faces(laid.faces)
+		var body := _body(l, shape, Transform3D(Basis.IDENTITY, spot), false)
+		chunks.append({"node": node, "lean": l.basis.inverse() * lean * l.basis, "home": node.transform, "mid": Vector3(mid.x, 0.0, mid.z), "out": out,
+			"half": Vector2.ONE * low_reach(LAID_UNDER, h, LAID_SLOPE), "high": laid.top, "body": body, "lift": spot.y - l.origin.y})
 	l.data.chunks = chunks
 	l.data.spread = -1.0
+
+
+# A low heap laid over the ground as it is: every point of it is as far above the ground under it as the level heap is,
+# so it leaves no foot in the air below a brow and no hollow above it.
+func _laid_heap(at: Vector3, high: float) -> Dictionary:
+	var rings: Array[PackedVector3Array] = []
+	var top := -INF
+	for i in LAID_RINGS + 1:
+		var out := low_reach(LAID_UNDER, high, LAID_SLOPE) * i / LAID_RINGS
+		var ring := PackedVector3Array()
+		for k in LAID_SIDES:
+			var a := TAU * k / LAID_SIDES
+			var point := Vector3(cos(a) * out, 0.0, sin(a) * out)
+			point.y = _height(at + point) - at.y + low_height(out, high, LAID_SLOPE)
+			top = maxf(top, point.y)
+			ring.append(point)
+		rings.append(ring)
+	var faces := PackedVector3Array()
+	for i in LAID_RINGS:
+		for k in LAID_SIDES:
+			var next := (k + 1) % LAID_SIDES
+			faces.append_array([rings[i][k], rings[i + 1][k], rings[i + 1][next]])
+			if i > 0:
+				faces.append_array([rings[i][k], rings[i + 1][next], rings[i][next]])
+	return {"faces": faces, "top": top}
+
+
+# How the ground leans over this reach.
+func _lean(at: Vector3, reach: float) -> Basis:
+	var along_x := Vector3(2.0 * reach, _height(at + Vector3.RIGHT * reach) - _height(at + Vector3.LEFT * reach), 0.0)
+	var along_z := Vector3(0.0, _height(at + Vector3.BACK * reach) - _height(at + Vector3.FORWARD * reach), 2.0 * reach)
+	return Basis(Quaternion(Vector3.UP, along_z.cross(along_x).normalized()))
 
 
 # `u` 0 is the slab as it hit, 1 the pieces lying apart and flat.
@@ -1417,7 +1522,7 @@ func _pose_chunks(l: Load, u: float) -> void:
 	for c: Dictionary in l.data.chunks:
 		var flat := Basis.from_scale(Vector3(1.0, lerpf(1.0, CHUNK_FLAT, u), 1.0))
 		var at: Vector3 = c.mid + c.out * u + Vector3.UP * float(c.lift) * u
-		(c.node as Node3D).transform = Transform3D(flat, at) * Transform3D(Basis.IDENTITY, -c.mid) * c.home
+		(c.node as Node3D).transform = Transform3D(Basis.IDENTITY.slerp(c.lean, u) * flat, at) * Transform3D(Basis.IDENTITY, -c.mid) * c.home
 
 
 # A heap or a slab piece turns solid only once the ball is clear of it, so a fall never holds or

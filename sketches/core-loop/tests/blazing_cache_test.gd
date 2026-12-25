@@ -13,10 +13,16 @@ const Augments := preload("res://src/movement/augments.gd")
 # the rows are read here, not copied). On the live dam: the bar is that row's and every other cache keeps the ordinary bar; a slam well
 # over cruise's strength leaves the wall; a ram just under the bar leaves it and plays the roll's
 # refused cue. On the line itself, a roll from the incline's top at cruise is refused and the same roll
-# after a surge breaks it, and one part waits on the pedestal.
+# after a surge breaks it, and one part waits on the pedestal. A plain roll that meets the face at 24 m/s leaves it too.
+# PLANT --plant-fast-roll -> [a plain roll at cruising speed does not open it]
 
 const RAM_FRAMES := 150
 const UNDER := 0.9
+# A plain roll's speed at the face, and how far below the bar it has to lie to be a clear question.
+const CRUISING := 24.0
+const CLEAR := 2.0
+# The refused cue rests three seconds after each time (activities.gd, gap_s).
+const CUE_REST := 90 * 4
 const ROLL_M := 50.0
 const ROLL_FRAMES := 90 * 5
 
@@ -83,6 +89,16 @@ func _run() -> void:
 	_t.check("a slam does not break it", not s.done and s.wall.visible, "done %s" % s.done)
 	await _ram(s, _ground(s.global_position + back * 16.0), heading * bar * UNDER)
 	_t.check("a ram just under the bar leaves it", not s.done and s.wall.visible, "ram %.1f m/s against %.1f" % [bar * UNDER, bar])
+	# A plain roll that meets the face at CRUISING, clear of the bar on the low side.
+	_t.check("the plain roll is asked clear of the bar", CRUISING <= bar - CLEAR, "%.1f m/s against %.1f" % [CRUISING, bar])
+	await _frames(CUE_REST)
+	var told_before := _refused
+	await _ram(s, _ground(s.global_position + back * 16.0), heading * (bar + 1.0 if T.plant_active("--plant-fast-roll") else CRUISING))
+	_t.check("a plain roll at cruising speed does not open it", not s.done and s.wall.visible, "%.1f m/s against %.1f" % [CRUISING, bar])
+	_t.check("and is told so", _refused > told_before, "%d cues" % (_refused - told_before))
+	if s.done:
+		quit(_t.verdict())
+		return
 	# The line itself (W1-76): the cache stands ROLL_M down the construction incline. A ball that tops the
 	# incline at cruise and rolls with no input meets the face under the bar and hears the refused cue; the
 	# same roll after a Shift's surge breaks it.

@@ -17,6 +17,7 @@ const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const Bake := preload("res://tools/park_cliff_bake.gd")
 const CliffMesher := preload("res://tools/cliff_mesher.gd")
 const ParkBake := preload("res://tools/park_region_bake.gd")
+const GroundSquares := preload("res://src/world/park/ground_squares.gd")
 const ALLOWED_M := 0.3
 const BALL_TOP_M := 5.0
 # One point in this many is measured, a different set in every tile.
@@ -307,7 +308,7 @@ func _measure(ground: CliffShape.Ground, tiles: Array, places: PackedVector3Arra
 			at.x += push
 			var gap := absf(at.y - shape.h) / shape.steepness if push == 0.0 else INF
 			if gap > ALLOWED_M:
-				gap = _to_ground(ground.heights, at)
+				gap = _to_ground(ground, at)
 			if gap > ALLOWED_M:
 				out.beyond += 1
 			if gap > out.worst:
@@ -535,19 +536,20 @@ func _is_buried(heights: PackedFloat32Array, at: Vector3) -> bool:
 
 
 # Metres to the nearest of the collider's triangles around this point.
-func _to_ground(heights: PackedFloat32Array, at: Vector3) -> float:
+func _to_ground(ground: CliffShape.Ground, at: Vector3) -> float:
 	var i := int((at.x + CliffShape.HALF) / CliffShape.STEP)
 	var j := int((at.z + CliffShape.HALF) / CliffShape.STEP)
 	var best := INF
 	for dj in range(-1, 2):
 		for di in range(-1, 2):
 			var a := Vector2i(clampi(i + di, 0, CliffShape.SIDE - 2), clampi(j + dj, 0, CliffShape.SIDE - 2))
+			var cell := a.y * GroundSquares.CELLS + a.x
 			var corners: Array[Vector3] = []
-			for step: Vector2i in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+			for step in GroundSquares.corners(not ground.squares.is_empty() and ground.squares[cell] == GroundSquares.TURNED):
 				var c := a + step
-				corners.append(Vector3(c.x * CliffShape.STEP - CliffShape.HALF, heights[c.y * CliffShape.SIDE + c.x], c.y * CliffShape.STEP - CliffShape.HALF))
+				corners.append(Vector3(c.x * CliffShape.STEP - CliffShape.HALF, ground.heights[c.y * CliffShape.SIDE + c.x], c.y * CliffShape.STEP - CliffShape.HALF))
 			best = minf(best, _to_triangle(at, corners[0], corners[1], corners[2]))
-			best = minf(best, _to_triangle(at, corners[1], corners[3], corners[2]))
+			best = minf(best, _to_triangle(at, corners[3], corners[4], corners[5]))
 	return best
 
 

@@ -2,10 +2,20 @@ extends RefCounted
 ## Reads the ground round a lake: where it comes up through the water, for still_lake_edge.gdshader, and a coarse copy
 ## of the banks for the mirror. It also says where the water is drawn to end. Safe on a worker.
 
-# The ground's own grid, and how many metres up the bank each row of the strip lies.
+# The ground's own grid, and how many metres up the bank the strip runs at least.
 const CELL := 2.0
-const ROWS: Array[float] = [-0.2, 0.0, 0.15, 0.6, 1.5, 2.8]
-const SPAN := 1.5
+const LAST_M := 2.8
+# The wet ground has bays like the water's own, or it would end in a ruler's line along a gentle bank. The most metres it
+# runs on past that, and the most it climbs on the way.
+const WASH_M := 4.6
+const WASH_RISE := 0.35
+# From this climb on a bank is a wall, and the wet ground does not run on.
+const WALL := 1.0
+# The strip begins out in the water where the bed is this deep, no nearer and no farther than so many metres. There the film
+# of water and the soaked bank pass into each other. The mark counts up to 0 from FOOT_MARK on the way in.
+const FOOT_DEEP := 0.09
+const FOOT_M := Vector2(0.2, 1.4)
+const FOOT_MARK := -0.2
 # The banks' grid and how far they reach past the lake.
 const BANK_CELL := 5.0
 const BANK_REACH := 200.0
@@ -18,8 +28,9 @@ const BAR_DEEP := Vector2(0.11, 0.16)
 
 static func read(height: Callable, box: Rect2, level: float, out: Dictionary) -> void:
 	var over := _ground_over(height, box, level)
-	trace(height, box, level, over, out)
-	out["shore"] = shore_map(over, _grid(box), box.position)
+	var real := _from_waterline(over, _grid(box))
+	trace(box, level, over, real, out)
+	out["shore"] = shore_map(over, real, _grid(box), box.position)
 	out["banks"] = _banks(height, box.grow(BANK_REACH))
 
 
@@ -46,32 +57,57 @@ static func _banks(height: Callable, box: Rect2) -> PackedVector3Array:
 	return out
 
 
-## Follows the water's edge triangle by triangle of the ground's grid and leaves in `out` the strip's `verts` and `marks`,
-## three to a triangle.
-static func trace(height: Callable, box: Rect2, level: float, over: PackedFloat32Array, out: Dictionary) -> void:
-	var wide := _grid(box).x
-	var deep := _grid(box).y
+## Cuts the wet ground out of the ground's own triangles and leaves in `out` the strip's `verts` and `marks`, three to a
+## triangle. It lies on the ground everywhere and has no seam where the bank bends. A mark says how many metres up the bank
+## a place lies, and how far the wet ground runs on there.
+static func trace(box: Rect2, level: float, over: PackedFloat32Array, real: PackedFloat32Array, out: Dictionary) -> void:
+	var grid := _grid(box)
+	var most := LAST_M + WASH_M
 	var verts := PackedVector3Array()
 	var marks := PackedVector2Array()
-	for j in deep - 1:
-		for i in wide - 1:
-			for three: Array in [[Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)], [Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]]:
-				var ends := []
-				for n in 3:
-					var a: Vector2i = (three[n] as Vector2i) + Vector2i(i, j)
-					var b: Vector2i = (three[posmod(n + 1, 3)] as Vector2i) + Vector2i(i, j)
-					var ya := over[a.y * wide + a.x]
-					var yb := over[b.y * wide + b.x]
-					if (ya < 0.0) != (yb < 0.0):
-						ends.append(_up_the_bank(height, box.position + Vector2(a).lerp(Vector2(b), ya / (ya - yb)) * CELL, level))
-				if ends.size() != 2:
+	for j in grid.y - 1:
+		for i in grid.x - 1:
+			var k := j * grid.x + i
+			for three: Array in [[k, k + 1, k + grid.x], [k + 1, k + grid.x + 1, k + grid.x]]:
+				if three.all(func(n: int) -> bool: return real[n] > most):
 					continue
-				for r in ROWS.size() - 1:
-					for corner: Array in [[0, r], [1, r], [1, r + 1], [0, r], [1, r + 1], [0, r + 1]]:
-						verts.append(ends[corner[0]][corner[1]])
-						marks.append(Vector2(ROWS[corner[1]], 0.0))
+				var ground := three.map(func(n: int) -> Array: return _shore_point(n, grid, box.position, over, real))
+				var bank := _cut(_cut(ground, func(p: Array) -> float: return p[1]), func(p: Array) -> float: return LAST_M + p[2] - p[1])
+				var bed := _cut(_cut(ground, func(p: Array) -> float: return -p[1]), func(p: Array) -> float: return p[1] + p[3])
+				for part: Array in [bank, bed]:
+					for n in range(1, part.size() - 1):
+						for p: Array in [part[0], part[n], part[n + 1]]:
+							verts.append(Vector3(p[0].x, level + maxf(p[0].y, 0.0) + 0.02, p[0].z))
+							marks.append(Vector2(p[1] if part == bank else -FOOT_MARK * p[1] / p[3], p[2]))
 	out["verts"] = verts
 	out["marks"] = marks
+
+
+# A point of the ground's grid: where it is above the water's level, how many metres up the bank (below 0 in the water), how
+# far the wet ground runs on, and how far out in the water the strip begins.
+static func _shore_point(k: int, grid: Vector2i, corner: Vector2, over: PackedFloat32Array, real: PackedFloat32Array) -> Array:
+	var flat := corner + Vector2(_cell(k, grid)) * CELL
+	# What the bank climbs from the waterline to here.
+	var steep := maxf(absf(over[k]) / maxf(real[k], 0.01), 0.01)
+	var dry := over[k] >= 0.0
+	return [Vector3(flat.x, over[k], flat.y), real[k] if dry else -real[k],
+		minf(maxf(WASH_M - 1.2 * _bay(flat), 0.0), WASH_RISE / steep * (1.0 - smoothstep(0.5, WALL, steep))) if dry else 0.0,
+		clampf(FOOT_DEEP / steep, FOOT_M.x, FOOT_M.y)]
+
+
+# What is left of a flat shape where `side` is 0 or more.
+static func _cut(shape: Array, side: Callable) -> Array:
+	var out := []
+	for n in shape.size():
+		var a: Array = shape[n]
+		var b: Array = shape[posmod(n + 1, shape.size())]
+		var at: float = side.call(a)
+		var to: float = side.call(b)
+		if at >= 0.0:
+			out.append(a)
+		if (at > 0.0 and to < 0.0) or (at < 0.0 and to > 0.0):
+			out.append(range(a.size()).map(func(m: int) -> Variant: return lerp(a[m], b[m], at / (at - to))))
+	return out
 
 
 static func _grid(box: Rect2) -> Vector2i:
@@ -98,9 +134,9 @@ static func shore_place(box: Rect2) -> Vector4:
 
 
 ## For every point of the ground's grid how many metres it lies inside the drawn edge of the water, below 0 outside. That
-## edge bends into the shallows and never leaves the real water. `over` is the ground above the surface.
-static func shore_map(over: PackedFloat32Array, grid: Vector2i, corner: Vector2) -> Image:
-	var real := _from_waterline(over, grid)
+## edge bends into the shallows and never leaves the real water. `over` is the ground above the surface and `real` how far
+## each point lies from where the two meet.
+static func shore_map(over: PackedFloat32Array, real: PackedFloat32Array, grid: Vector2i, corner: Vector2) -> Image:
 	# What a disc of ROUND_M reaches that stays in the water: that rounds the corners.
 	var gap := PackedFloat32Array()
 	gap.resize(real.size())
@@ -153,13 +189,3 @@ static func _spread(far: PackedFloat32Array, grid: Vector2i) -> void:
 				var to := _cell(k, grid) + step * way
 				if to.x >= 0 and to.y >= 0 and to.x < grid.x and to.y < grid.y:
 					far[k] = minf(far[k], far[to.y * grid.x + to.x] + CELL * Vector2(step).length())
-
-
-static func _up_the_bank(height: Callable, at: Vector2, level: float) -> Array:
-	var climb := Vector2(
-		float(height.call(at + Vector2(SPAN, 0.0))) - float(height.call(at - Vector2(SPAN, 0.0))),
-		float(height.call(at + Vector2(0.0, SPAN))) - float(height.call(at - Vector2(0.0, SPAN)))) / (2.0 * SPAN)
-	var way := climb.normalized() / sqrt(1.0 + climb.length_squared())
-	return ROWS.map(func(far: float) -> Vector3:
-		var to := at + way * far
-		return Vector3(to.x, maxf(float(height.call(to)), level) + 0.02, to.y))

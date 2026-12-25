@@ -2,26 +2,35 @@ extends "res://tests/machine_falls_on_ball_test.gd"
 # smoke: solo fixed-fps=60 timeout=300s
 
 # Behind the curved wall of the powerhouse's channel there is no hollow that holds the ball: the solid back stands where
-# the wall is drawn, a ball rolled at it stays outside, and one that comes down the channel beside it keeps its speed.
+# the wall is drawn, a ball beside it rolls out of the hall by itself, and one that comes down the slide keeps its speed.
 
-# With --plant-hollow the channels stand without their upright faces.
+# With --plant-hollow the channels stand without their upright faces, with --plant-no-floor the sloping floors are gone.
 # PLANT --plant-hollow
+# PLANT --plant-no-floor
 
 const PipeSweep := preload("res://src/world/park/pipe_sweep.gd")
 const PARK := "res://src/world/park/park_dam.json"
 const ROWS := ["hall_race", "grate_slide"]
 # How far the face may stand from the lip.
 const OFF_M := 0.1
-# Rolled at the back of the first channel's wall from the open side of the hall, square and slanting, with the keys held
-# on toward the way out behind it.
-const FROM_Z := [496.0, 500.0, 504.0, 508.0]
-const FROM_X := 124.0
-const SLANTS := [0.0, 0.5, 1.0]
-const ROLLS := [10.0, 18.0]
-const ROLL_S := 3.0
-# Then the keys away from the wall, and how far that has to bring it.
-const AWAY_S := 1.5
-const AWAY_M := 3.0
+# The sloping floors beside the first channel's wall and between two boilers: a ball that missed the slide lands on one,
+# anywhere, and rolls back over the wall into the channel or onto the slide, with no key held.
+const LANDS := [Vector2(120.0, 495.0), Vector2(120.0, 507.0), Vector2(124.0, 501.0), Vector2(126.5, 494.5), Vector2(126.5, 509.0),
+	Vector2(130.0, 500.5), Vector2(138.6, 500.5), Vector2(138.6, 503.0), Vector2(129.5, 517.5), Vector2(133.0, 517.0), Vector2(138.0, 516.5)]
+const ROLLS := [0.0, 4.0, 14.0]
+# What runs without --full: one place on each floor and the far corner of the first, dropped and fast.
+const FEW_LANDS := [Vector2(120.0, 507.0), Vector2(138.6, 503.0), Vector2(133.0, 517.0)]
+const FEW_ROLLS := [0.0, 14.0]
+const DROP_M := 6.0
+const LEAVE_S := 15.0
+# A ball that has lain still for so long has stopped for good.
+const REST_S := 1.0
+const OUT_X := 98.0
+# A fast ball may roll right across the channel and stop on the open floor by the west wall. From there one key held
+# along the channel is enough.
+const ACROSS_X := 108.0
+const KEY_S := 5.0
+const CEILING := 18.0
 # Down the second channel along the edge that the first one's wall runs beside.
 const RIDES := [14.0, 26.0]
 const RIDE_FROM := 12.0
@@ -38,10 +47,15 @@ func _all() -> void:
 	var rows: Array = park.pipe_rows.filter(func(row): return row.id in ROWS)
 	for i in rows.size():
 		_back_is_flat(rows[i])
+	if T.plant_active("--plant-no-floor"):
+		for floor_id in ["hall_apron", "boiler_apron"]:
+			_game.world.pipe_works.get_node(floor_id).free()
+		await physics_frame
+	var full := "--full" in OS.get_cmdline_user_args()
 	for hz in rates:
 		Engine.physics_ticks_per_second = hz
-		for speed in ROLLS:
-			await _stays_out(rows[0], speed, hz)
+		for speed in ROLLS if full else FEW_ROLLS:
+			await _comes_back(speed, hz, LANDS if full else FEW_LANDS)
 		for speed in RIDES:
 			await _rides_past(rows[1], speed, hz)
 
@@ -50,10 +64,12 @@ func _all() -> void:
 func _back_is_flat(row: Dictionary) -> void:
 	var path := PipeSweep.frames(row)
 	var body: Node3D = _game.world.pipe_works.get_node(String(row.id))
-	var shape: ConcavePolygonShape3D = (body.get_child(0) as CollisionShape3D).shape
-	if T.plant_active("--plant-hollow"):
-		shape.set_faces(_without_back(shape.get_faces()))
-	var faces := shape.get_faces()
+	var faces := PackedVector3Array()
+	for solid: CollisionShape3D in body.find_children("*", "CollisionShape3D", true, false):
+		var shape := solid.shape as ConcavePolygonShape3D
+		if T.plant_active("--plant-hollow"):
+			shape.set_faces(_without_back(shape.get_faces()))
+		faces.append_array(shape.get_faces())
 	var hollow := 0
 	var seen := 0
 	for i in range(1, path.size() - 1):
@@ -109,50 +125,40 @@ func _rides_past(row: Dictionary, speed: float, hz: int) -> void:
 	_t.check("%d Hz, down the slide at %.0f m/s: it is not held" % [hz, speed], run >= RIDE_TO and slowest > speed * 0.95, "slowest %.1f m/s, came to %.0f m" % [slowest, run])
 
 
-func _stays_out(row: Dictionary, speed: float, hz: int) -> void:
-	var path := PipeSweep.frames(row)
-	var into := 0
-	var caught := 0
-	var held := 0
-	var tries := 0
-	for z: float in FROM_Z:
-		for slant: float in SLANTS:
+func _comes_back(speed: float, hz: int, lands: Array) -> void:
+	var stayed := []
+	var longest := 0.0
+	var crossed := 0
+	for land: Vector2 in lands:
+		for turn in (1 if speed == 0.0 else 4):
 			for enemy in get_nodes_in_group("enemy"):
 				enemy.free()
-			var way := Vector3(-1.0, 0.0, slant).normalized()
-			_game.player.reset_to(Vector3(FROM_X, Tuning.RADIUS + 0.05, z), way * speed)
-			var inside := 0
-			for i in int(ROLL_S * hz):
-				_hold(way)
+			var way := Vector3.LEFT.rotated(Vector3.UP, TAU * turn / 4.0)
+			var on := _top(Vector3(land.x, CEILING, land.y))
+			_game.player.source.hold = {}
+			_game.player.reset_to(on + Vector3.UP * (Tuning.RADIUS + (DROP_M if speed == 0.0 else 0.05)), way * speed)
+			var ticks := 0
+			var still := 0
+			var last: Vector3 = _game.player.ball_position()
+			while ticks < LEAVE_S * hz and still < REST_S * hz and _game.player.ball_position().x > OUT_X:
 				await physics_frame
-				inside += int(_behind(path, _game.player.ball_position()))
-			var stood: Vector3 = _game.player.ball_position()
-			for i in int(AWAY_S * hz):
-				_hold(Vector3.RIGHT)
-				await physics_frame
-			var left: float = _game.player.ball_position().distance_to(stood)
-			held += int(left < AWAY_M)
-			tries += 1
-			into += int(inside > 0)
-			caught += int(_behind(path, stood))
-			print("ROLL %d Hz %.0f m/s z=%.0f slant=%.1f behind the wall %.2f s, comes to %s, then %.1f m away" % [hz, speed, z, slant, float(inside) / hz, stood, left])
-	_game.player.source.hold = {}
-	_t.check("%d Hz, rolled at the back of the wall at %.0f m/s: it stays outside" % [hz, speed], into == 0, "in the hollow %d of %d times, still there after %.0f s %d times" % [into, tries, ROLL_S, caught])
-	_t.check("%d Hz, after %.0f m/s: keys away from the wall bring it out" % [hz, speed], held == 0, "held %d of %d times" % [held, tries])
-
-
-func _hold(way: Vector3) -> void:
-	var seen: Basis = _game.player.drive_basis
-	_game.player.source.hold = {"move": Vector2(way.dot(seen.x), -way.dot(seen.z))}
-
-
-# Under the curved wall, between its foot and its lip.
-func _behind(path: Array[PipeSweep.Frame], at: Vector3) -> bool:
-	for f in path:
-		var rel := at - f.at
-		if absf(rel.dot(f.forward)) > PipeSweep.STEP_M:
-			continue
-		var across := rel.dot(f.right)
-		if across > PipeSweep.flat(f, 1.0) and across < f.half and rel.dot(f.up) < PipeSweep.rise(f, across):
-			return true
-	return false
+				ticks += 1
+				var now: Vector3 = _game.player.ball_position()
+				still = still + 1 if now.distance_to(last) * hz < 0.05 else 0
+				last = now
+			longest = maxf(longest, float(ticks) / hz)
+			var rested: Vector3 = _game.player.ball_position()
+			if rested.x > OUT_X and rested.x < ACROSS_X:
+				crossed += 1
+				for tick in int(KEY_S * hz):
+					var seen: Basis = _game.player.drive_basis
+					_game.player.source.hold = {"move": Vector2(Vector3.BACK.dot(seen.x), -Vector3.BACK.dot(seen.z))}
+					await physics_frame
+					if _game.player.ball_position().x <= OUT_X:
+						break
+				_game.player.source.hold = {}
+			var at: Vector3 = _game.player.ball_position()
+			if at.x > OUT_X:
+				stayed.append(at.snapped(Vector3.ONE * 0.1))
+			print("BACK %d Hz %.0f m/s from %s way %s: %.1f s, ends at %s with %.1f m/s" % [hz, speed, on, way.snapped(Vector3.ONE), float(ticks) / hz, at, _game.player.planar_velocity().length()])
+	_t.check("%d Hz, on the floor beside the slide at %.0f m/s: it comes out of the hall" % [hz, speed], stayed.is_empty(), "%d stayed %s, %d needed the key, longest %.1f s" % [stayed.size(), stayed, crossed, longest])

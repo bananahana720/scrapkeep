@@ -1,3 +1,4 @@
+# PLANT --plant-old-body -> [dispatcher is a crew machine]
 extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
@@ -18,6 +19,7 @@ const Sticky := preload("res://src/combat/sticky.gd")
 const WeakPart := preload("res://src/boss/weak_part.gd")
 const WeakPoints := preload("res://src/boss/weak_points.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 const OffscreenWindow := preload("res://tools/offscreen_window.gd")
 
 const FORGED_CLIP_KINDS := [
@@ -69,7 +71,7 @@ func _check_18_skeletal_clips() -> void:
 
 	var game := Game.new()
 	game.test_mode = true
-	game.table = "slice"
+	game.table = "park"
 	root.add_child(game)
 	while game.flow == null:
 		await physics_frame
@@ -85,6 +87,11 @@ func _check_18_skeletal_clips() -> void:
 		enemy.free()
 
 	var dt := 1.0 / float(Engine.physics_ticks_per_second)
+	for kind in FORGED_CLIP_KINDS:
+		if MachineBody.built(kind):
+			_check_machine(game, kind)
+	# The clips of those kinds still stand behind the "machines off" switch. The rest play theirs in the parks.
+	MachineBody.enabled = false
 	for special_mode in [false, true]:
 		EnemyMotion.headless_idle = special_mode
 		var subset := ["dispatcher", "foreman", "splitter", "linker"] if special_mode else FORGED_CLIP_KINDS
@@ -131,8 +138,17 @@ func _check_18_skeletal_clips() -> void:
 			enemy.free()
 
 	EnemyMotion.headless_idle = false
+	MachineBody.enabled = true
 	EnemyClips.reset_for_tests()
 	game.free()
+
+
+# What stands in the parks: a machine that poses itself (machine_bodies_test.gd has its poses) and has no clips.
+func _check_machine(game, kind: String) -> void:
+	MachineBody.enabled = not T.plant_active("--plant-old-body")
+	var enemy = game.combat.spawn_enemy(kind, game.ctx.terrain.drop_point(-100.0, -90.0, 2.0))
+	_t.check("%s is a crew machine" % kind, enemy.machine != null and enemy.machine.skin != null and enemy.seated_clips() == null)
+	enemy.free()
 
 
 func _has_array_mesh(node: Node) -> bool:
