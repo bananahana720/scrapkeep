@@ -26,8 +26,6 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 const TABLE := {"DEFS": [{"stage": 1, "world": 1, "map": "park_test"}, {"stage": 2, "world": 1, "map": "park_test"},
 	{"stage": 3, "world": 1, "map": "park_test"}]}
 const BUILD_FRAMES_MAX := 6000
-# A slow machine gets this long before a wait counts as failed.
-const WAIT_S := 120.0
 
 var t := T.new("park_prepare_test")
 
@@ -337,11 +335,9 @@ func _check_dressing_waits(flow: Flow, ctx: Context) -> void:
 	t.check("behind the title it is dressed", flow.can_dress_ahead(5))
 
 
+# Waits as long as it takes: on a slow machine the runner's own limit ends a wait that never comes true, and that is red.
 func _until(done: Callable) -> bool:
-	var end := Time.get_ticks_msec() + WAIT_S * 1000.0
 	while not done.call():
-		if Time.get_ticks_msec() > end:
-			return false
 		await process_frame
 	return true
 
