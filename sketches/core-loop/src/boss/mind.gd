@@ -235,7 +235,8 @@ func mount_offset(_body, elapsed: float) -> Vector3:
 	if not is_instance_valid(pad):
 		return _travel
 	var to := _route(elapsed)
-	if phase == LAST_PHASE:
+	# The machine takes one more step after its arena is gone.
+	if phase == LAST_PHASE and is_instance_valid(pad):
 		to = _step_towards(to)
 	_travel = _travel.move_toward(to, LOOSE_SPEED * get_physics_process_delta_time())
 	return _travel
