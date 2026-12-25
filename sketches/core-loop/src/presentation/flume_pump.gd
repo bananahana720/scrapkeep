@@ -82,6 +82,9 @@ const HANG := 2.5
 const KICK := deg_to_rad(56.0)
 const KICK_TIME := 0.62
 const CREAKS := 2
+# How loud its two warnings are: at their nearest 2 to 3 dB under the ball's own hard blow (borrowed_warnings_test).
+const CREAK_DB := 8.0
+const FLOOD_DB := 9.0
 # Out of the hook's reach in the last round the wheel swings this far on its chain, once in so many seconds. As the hook
 # takes it, it hangs still.
 const SWAY := deg_to_rad(9.0)
@@ -487,7 +490,7 @@ func _ring_in(driver) -> void:
 func _part(driver) -> void:
 	var creaks := ceili(driver.swing.parting() * CREAKS)
 	if creaks > _creaked:
-		_play("guard_creak", _ball.shown_position(), 1.0, 8.0)
+		_warn("guard_creak", _ball.shown_position(), 1.0, CREAK_DB)
 		FxLibrary.burst(self, "steam_jet", driver.grip_point(), 6)
 	_creaked = creaks
 
@@ -759,6 +762,13 @@ func _play(sound_id: String, at: Vector3, pitch := 1.0, volume_db := 3.0) -> voi
 		sound.play_at("ride_sheet", at, volume_db, pitch, "SFX", sound_id)
 
 
+# The same for what tells of harm still to come.
+func _warn(sound_id: String, at: Vector3, pitch: float, volume_db: float) -> void:
+	var sound = Anchor.WorldSound.audio
+	if is_instance_valid(sound):
+		sound.warn_at(sound_id, at, volume_db, pitch)
+
+
 func cue(event: String, driver) -> void:
 	match event:
 		"warn":
@@ -796,7 +806,7 @@ func cue(event: String, driver) -> void:
 			_play("warden_gate_clunk", bent, 1.0, 9.0)
 			FxLibrary.burst(self, "brass_spark", bent + Vector3.UP * 1.5, 16)
 			FxLibrary.burst(self, "steam_puff", bent, 8)
-		"rise": _play("sluice_gush_roar", global_position + Vector3(-26, 1, -22), 0.8)
+		"rise": _warn("sluice_gush_roar", global_position + Vector3(-26, 1, -22), 0.8, FLOOD_DB)
 		"ride": _play("sluice_gush_roar", _steam.global_position)
 		"chunk", "win": _play("destructible_timber", _lid.global_position)
 		"offer": _play("warden_gate_clunk", _lid.global_position)

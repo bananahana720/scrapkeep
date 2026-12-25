@@ -20,6 +20,9 @@ const MASTER_CEILING_DB := -1.5
 #                 long the way back is, the least time from one to the next, and from what strength of a slam
 #                 (0 to 1) and force of a blow on a machine it counts as hard
 #   hurt_kick     the same for being hurt a lot, up into the tune: there the music is what covers the sound of a hurt
+#   hurt_hole     with it, the music, the ambience and every effect but the ball's hits and the warnings lose what is above
+#                 `hz` and drop by `db` (hurt_hole.gd), by `rest_db` where MAKE_ROOM lowers them already. Being hurt a
+#                 little opens none
 #   rest          the lane of every effect that is no warning and nothing the ball strikes: its level where the tune
 #                 lies, and how much of that it gets back below and above; a warning presses it down (`warn_comp`).
 #                 In FIGHT_STATES, in over `in_s` and out over `out_s`, and on the open road the same way while the
@@ -40,6 +43,7 @@ const FIGHT_MIXES := {
 			"synergy_discovered", "special_drop"],
 		"kick": {"hz": 300.0, "db": -6.0, "hold_s": 0.07, "back_s": 0.12, "gap_s": 0.2, "slam_from": 0.5, "force_from": HARD_BLOW_FORCE},
 		"hurt_kick": {"hz": 900.0, "db": -6.0, "hold_s": 0.14, "back_s": 0.12, "gap_s": 0.6},
+		"hurt_hole": {"hz": 900.0, "db": -8.0, "rest_db": 0.0, "hold_s": 0.25, "back_s": 0.4, "gap_s": 0.7},
 		"rest": {"in_s": 1.0, "out_s": 2.0, "gun_s": 1.0, "db": -7.0, "low": {"hz": 200.0, "db": 3.0}, "high": {"hz": 3000.0, "db": 4.5},
 			"warn_comp": {"threshold_db": -30.0, "ratio": 1.4, "attack_us": 1000.0, "release_ms": 150.0, "gain_db": 0.0}},
 		"music_gap": {"from_hz": 1000.0, "to_hz": 6000.0, "db": -4.0},
@@ -67,6 +71,9 @@ static func low_health_after(was: bool, share: float) -> bool:
 # and every other effect in REST_BUS. In a fight FIGHT_MIXES thins out the last and takes the lows from
 # warnings and shots.
 const REST_BUS := "SfxRest"
+# The kind of a sound that is something harmless elsewhere and here tells of harm still to come (audio.gd `warn_at`). It is a
+# warning by its use, not by its name.
+const WARNS := "harm_ahead"
 const LANES := {
 	"warn": {"bus": "SfxWarn"},
 	"shots": {"bus": "SfxShots"},
@@ -196,7 +203,7 @@ const DROP_ROOM_BARS := 2
 const DROP_ROOM_LEAD_S := 0.1
 
 const MAKE_ROOM := {
-	"hurt": {"db": -10.0, "hold_s": 0.35, "blow_keeps": true, "spare": ["blow_taken_1", "blow_taken_2"]},
+	"hurt": {"db": -10.0, "hold_s": 0.35, "blow_keeps": true, "spare": ["blow_taken_1", "blow_taken_2"], "spare_lanes": ["shots"]},
 	"hurt_little": {"db": -8.0, "hold_s": 0.2, "late": true, "only": ["hit_tick", "shot_click", "reclaim_tick", "scrap_tick", "cog_tick",
 		"cable_click", "near_air", "land_tap", "boost_air", "clank", "synergy_hit", "panel_ratchet", "panel_note"]},
 	"near_whoosh": {"db": -8.0, "hold_s": 0.3, "only": ["threat_tear"]},
@@ -228,15 +235,15 @@ const MAKE_ROOM := {
 }
 
 
-# `only` names who steps back, `spare` who does not. With `blow_keeps` a hard blow of the ball that already sounds
-# (HARD_BLOW, `keeps_level`) keeps its level too, and so does its answer whenever it comes. One that starts during the
+# `only` names who steps back, `spare` who does not, `spare_lanes` whole lanes that another row lowers. With `blow_keeps`
+# a hard blow of the ball that already sounds (HARD_BLOW, `keeps_level`) keeps its level too, and so does its answer whenever it comes. One that starts during the
 # hold keeps its level, unless the row says `late`.
-static func room_db(room_for: String, sound: String, warning: bool, sounding := true) -> float:
+static func room_db(room_for: String, sound: String, warning: bool, sounding := true, lane := "") -> float:
 	if sound == room_for or not MAKE_ROOM.has(room_for):
 		return 0.0
 	if MAKE_ROOM[room_for].has("only"):
 		return float(MAKE_ROOM[room_for]["db"]) if (sounding or MAKE_ROOM[room_for].get("late", false)) and sound in MAKE_ROOM[room_for]["only"] else 0.0
-	if warning or sound in MAKE_ROOM[room_for].get("spare", []):
+	if warning or sound in MAKE_ROOM[room_for].get("spare", []) or lane in MAKE_ROOM[room_for].get("spare_lanes", []):
 		return 0.0
 	return float(MAKE_ROOM[room_for]["db"])
 
