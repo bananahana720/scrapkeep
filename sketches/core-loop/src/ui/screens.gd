@@ -40,6 +40,8 @@ const REWARD_CEREMONY_PATH := "res://src/presentation/reward_ceremony.gd"
 const KEEP_CLEAR_GROUP := "word_keep_clear"
 const TITLE_OBJECTIVE := "A machine runs your world \"perfectly\". Take it back. Get heavy, break the Wardens, smash their cores."
 const CAMP_LINE_GROUP := "camp_line"
+const LivingCard := preload("res://src/ui/living_card.gd")
+const FIRST_WAIT := "The first start gets the world ready. Only this once."
 const DAWN_YARD_PATH := "res://assets/ui/title/card.webp"
 # The picture gives way to the live view of the same place, so that whoever stands there does not pop up.
 const PICTURE_FADE_S := 0.5
@@ -101,6 +103,11 @@ var _still_wait := false
 var _dawn_backdrop: Control
 var _dawn_fade: Tween
 var _dawn_sparks: Wordmark.Sparks
+var _dawn_card: LivingCard
+# The keys of the game move the ball in the yard's picture, once whoever pressed Play has let go of them.
+var _yard_plays := false
+var _yard_waits := false
+var _yard_hop_free := false
 var _veil: ColorRect
 var _content: VBoxContainer
 var _title: Label
@@ -320,13 +327,9 @@ func _build_dawn_backdrop() -> void:
 	_dawn_backdrop.visible = false
 	add_child(_dawn_backdrop)
 	if ResourceLoader.exists(DAWN_YARD_PATH):
-		var yard := TextureRect.new()
-		yard.texture = load(DAWN_YARD_PATH)
-		yard.set_anchors_preset(Control.PRESET_FULL_RECT)
-		yard.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		yard.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		yard.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_dawn_backdrop.add_child(yard)
+		_dawn_card = LivingCard.new()
+		_dawn_card.setup(load(DAWN_YARD_PATH))
+		_dawn_backdrop.add_child(_dawn_card)
 	else:
 		var base := ColorRect.new()
 		base.color = Palette.CHARCOAL
@@ -388,6 +391,9 @@ func bind_run_moments() -> void:
 
 
 func on_title_stage_ready() -> void:
+	# The ball in the picture lies in the cradle already.
+	if _dawn_card != null and _dawn_card.waits():
+		game.presentation.title_stage.skip_deck()
 	if _dawn_backdrop.visible and _boarding < 0:
 		_dawn_fade = create_tween()
 		_dawn_fade.tween_property(_dawn_backdrop, "modulate:a", 0.0, PICTURE_FADE_S)
@@ -409,7 +415,7 @@ func sync_play_waiting(waiting: bool, progress: float, label := "") -> void:
 	var show := waiting and ((_state == "title" and _actions.visible) or _boarding >= 0)
 	_play_status_box.visible = show
 	if show:
-		_play_status_label.text = label if label != "" else "Loading"
+		_play_status_label.text = FIRST_WAIT if _yard_waits else label if label != "" else "Loading"
 		_play_status_bar.value = clampf(progress, 0.0, 1.0) * 100.0
 	var primary := _primary_title_button()
 	if waiting:
@@ -2388,6 +2394,39 @@ func _step_dawn(delta: float, reduced: bool) -> void:
 		_dawn_sparks.visible = not reduced
 		if not reduced:
 			_dawn_sparks.advance(delta)
+		if _dawn_card != null:
+			_step_yard(delta, reduced)
+
+
+# A long wait in the picture of the yard. `share` is how much of the world is ready, `plays` whether the player waits for
+# it and may move the ball.
+func wait_in_yard(share: float, plays: bool) -> void:
+	if _dawn_card == null:
+		return
+	_dawn_card.wait_here()
+	_dawn_card.light_up(share)
+	if plays != _yard_plays:
+		_yard_hop_free = false
+	_yard_plays = plays
+	_yard_waits = true
+
+
+# Whether the keys that steer the ball in the game move the one in the picture now.
+func yard_plays() -> bool:
+	return _yard_plays and _dawn_backdrop.visible and _state == "title" and not overlay_open()
+
+
+func _step_yard(delta: float, reduced: bool) -> void:
+	_dawn_card.calm = reduced
+	_dawn_card.look((_dawn_card.get_local_mouse_position() / _dawn_card.size) * 2.0 - Vector2.ONE)
+	var push := Vector2.ZERO
+	var hop := false
+	if yard_plays():
+		push = Vector2(Input.get_axis("cl_left", "cl_right"), Input.get_axis("cl_back", "cl_forward"))
+		hop = _yard_hop_free and Input.is_action_just_pressed("cl_jump")
+		_yard_hop_free = _yard_hop_free or not Input.is_action_pressed("cl_jump")
+	_dawn_card.play(delta, push, hop)
+	_dawn_card.advance(delta)
 
 
 func _step_title(delta: float) -> void:

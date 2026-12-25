@@ -1975,6 +1975,8 @@ func _process(delta: float) -> void:
 	_step_gameplay_bg_load()
 	if not _gameplay_ready:
 		_step_roster()
+	if first_draws != null and flow.state_name() == "title":
+		screens.wait_in_yard(first_park().share, play_pending())
 	if _menu_music != null:
 		_step_menu_music(delta)
 	if _camp_wanted:
@@ -3116,6 +3118,8 @@ func screen_key(key: int) -> bool:
 				return screens.walk_key(key)
 			if screens.walking():
 				return false
+			if screens.yard_plays() and key in [KEY_W, KEY_A, KEY_S, KEY_D, KEY_SPACE]:
+				return true
 			var accept := key in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]
 			if flow.continue_ready and (accept or key == KEY_C):
 				request_play("resume")
