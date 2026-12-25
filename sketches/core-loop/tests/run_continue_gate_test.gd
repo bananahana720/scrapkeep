@@ -112,10 +112,16 @@ func _bought_after_the_win(called: String) -> void:
 	_t.check("%s: the win stands and the way out is open" % called, game.flow.state_name() == "gates" and not game.flow.sealed and not is_instance_valid(game.flow.warden), game.flow.state_name())
 
 
+# A park says the job in a note of its own, some time after its name (first_words.gd). Here the note is asked for at once.
 func _sign_asks() -> bool:
 	var game = _c.game
 	var memo := String(LockRows.job(game.ctx.terrain.map().title, ParkDefs.rotation_seed(game.run)).get("memo", ""))
-	return memo != "" and game.hud.launch_card.line.contains(memo)
+	var sign = game.hud.launch_card
+	var asks: bool = sign.line.contains(memo)
+	game.hud.show_stage_note(game.run.stage)
+	asks = asks or sign.line.contains(memo)
+	sign.hide()
+	return memo != "" and asks
 
 
 func _peace(called: String) -> void:
