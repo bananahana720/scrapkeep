@@ -30,10 +30,12 @@ const FALLS := 20.0
 const SPIN := 3.0
 const FASTEST := 80.0
 const FLIES_S := 1.2
+# What the game answers with a crack of timber and its dust. It pays nothing.
+const BREAKS := "trestle_wrecked"
 const RISE_S := 0.5
 const STAYS_S := 12.0
-const WOOD := Color("e0d3bb")
-const TIP := Color("bdbcb8")
+const WOOD := Color("fff4e2")
+const TIP := Color("a9a8a4")
 
 var player: Node3D
 # {node, from, to, left, speed, turn}: `to` is where its bars end, `left` how long it still flies, -1 while it stands.
@@ -102,14 +104,14 @@ func _bay(foot: Vector3, next: Vector3, along: Vector3, broken: bool) -> void:
 	var tilt := Node3D.new()
 	bay.add_child(tilt)
 	tilt.basis = Basis(_out.cross(Vector3.UP).normalized(), -(BROKEN_LEAN if broken else LEAN))
-	Beam.lay(tilt, Vector3.DOWN * 0.4, Vector3.UP * HEIGHT, THICK, Beam.TIMBER, WOOD)
-	Beam.lay(tilt, Vector3.UP * HEIGHT, Vector3.UP * (HEIGHT + 0.22), THICK * 1.25, Beam.TIMBER, TIP)
+	Beam.lay(tilt, Vector3.DOWN * 0.4, Vector3.UP * HEIGHT, THICK, Beam.ASH, WOOD)
+	Beam.lay(tilt, Vector3.UP * HEIGHT, Vector3.UP * (HEIGHT + 0.22), THICK * 1.25, Beam.ASH, TIP)
 	for up: float in BARS_UP:
 		var from := tilt.basis * (Vector3.UP * up)
 		if broken:
-			Beam.lay(bay, from, from - along * (1.5 if up > 2.5 else 0.8) + _out * 0.7 + Vector3.DOWN * 0.8, BAR, Beam.TIMBER, WOOD)
+			Beam.lay(bay, from, from - along * (1.5 if up > 2.5 else 0.8) + _out * 0.7 + Vector3.DOWN * 0.8, BAR, Beam.ASH, WOOD)
 		if next.is_finite():
-			Beam.lay(bay, from, next - foot + Basis(_out.cross(Vector3.UP).normalized(), -LEAN) * (Vector3.UP * up), BAR, Beam.TIMBER, WOOD)
+			Beam.lay(bay, from, next - foot + Basis(_out.cross(Vector3.UP).normalized(), -LEAN) * (Vector3.UP * up), BAR, Beam.ASH, WOOD)
 	bays.append({"node": bay, "from": foot, "to": next if next.is_finite() else foot, "left": -1.0, "speed": Vector3.ZERO, "turn": Vector3.RIGHT})
 
 
@@ -132,6 +134,7 @@ func _physics_process(delta: float) -> void:
 				bay.left = FLIES_S
 				bay.speed = Vector3(pace.x, 0.0, pace.z).limit_length(FASTEST) * AWAY + Vector3.UP * HOP_MPS
 				bay.turn = Vector3.UP.cross(bay.speed).normalized()
+				_crack(bay.from)
 			else:
 				continue
 		if bay.left == 0.0:
@@ -142,6 +145,12 @@ func _physics_process(delta: float) -> void:
 		node.global_position += bay.speed * delta
 		node.rotate(bay.turn, SPIN * delta)
 		node.visible = bay.left > 0.0
+
+
+func _crack(at: Vector3) -> void:
+	var events := get_parent().get_node_or_null("GameEvents")
+	if events != null:
+		events.world_fact.emit(BREAKS, at + Vector3.UP * BARS_UP[1])
 
 
 # Whether the ball is at this post or its bars within SOON_S.

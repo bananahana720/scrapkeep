@@ -26,11 +26,17 @@ class Ball extends Node3D:
 		return global_position
 
 
+class Events extends Node:
+	signal world_fact(kind: String, at: Vector3)
+
+
 class Keeper extends Node:
 	func is_dead() -> bool:
 		return false
 
 
+var _silent := 0
+var _heard: Array[String] = []
 var _t := T.new("edge_rail_test")
 
 
@@ -50,11 +56,17 @@ func _run() -> void:
 					deepest = maxf(deepest, got[0])
 					flew += int(got[1])
 				_t.check("%d m/s at %d degrees, %d Hz: the ball is never deep in the drawn wood" % [speed, deg, hz], deepest <= DEEP_M and flew == AT_M.size(), "%.2f m, %d of %d hit" % [deepest, flew, AT_M.size()])
+	_t.eq("every post that flies off cracks once, and none that stands", _silent, 0)
 	quit(_t.verdict())
 
 
 func _roll(speed: float, deg: float, off: float, hz: int) -> Array:
+	_heard.clear()
 	var home := Node3D.new()
+	var events := Events.new()
+	events.name = "GameEvents"
+	events.world_fact.connect(func(kind: String, _at: Vector3) -> void: _heard.append(kind))
+	home.add_child(events)
 	root.add_child(home)
 	var ball := Ball.new()
 	var keeper := Keeper.new()
@@ -78,6 +90,8 @@ func _roll(speed: float, deg: float, off: float, hz: int) -> Array:
 				var half: Vector3 = part.mesh.size * 0.5
 				var at: Vector3 = part.global_transform.affine_inverse() * ball.global_position
 				deepest = maxf(deepest, BALL_M - at.distance_to(at.clamp(-half, half)))
-	var flew: bool = rail.bays.any(func(bay): return bay.left >= 0.0)
+	var gone: int = rail.bays.filter(func(bay): return bay.left >= 0.0).size()
+	_silent += int(_heard.count(EdgeRail.BREAKS) != gone)
+	var flew := gone > 0
 	home.free()
 	return [deepest, flew]
