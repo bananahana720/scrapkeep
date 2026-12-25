@@ -40,6 +40,7 @@ func _charges(hz: int) -> void:
 	var wavered := 0
 	var before := 0.0
 	var full := false
+	var ring_stood := false
 	# Long enough for the ticks it missed.
 	for i in int(SECONDS * 1.3 * hz):
 		# Every other tick the ball is just outside, for the first quarter.
@@ -50,6 +51,8 @@ func _charges(hz: int) -> void:
 		wavered += int(out)
 		spent += 0.0 if out else 1.0 / hz
 		worst = maxf(worst, absf(beacon.fraction() - minf(spent / SECONDS, 1.0)))
+		beacon._physics_process(1.0 / hz)
+		ring_stood = ring_stood or beacon.fraction() > 0.5 and beacon.ring_line().visible
 		fell += int(beacon.fraction() < before)
 		before = beacon.fraction()
 		if full:
@@ -57,4 +60,9 @@ func _charges(hz: int) -> void:
 	_t.check(label + "a ball that wavers on the edge never takes charge back", wavered > hz and fell == 0, "back in %d of %d ticks outside" % [fell, wavered])
 	_t.check(label + "the charge is the time spent inside the ring", worst < 0.001, "%.4f off" % worst)
 	_t.check(label + "it is full after that time and no sooner", full and absf(spent - SECONDS) <= 1.01 / hz, "after %.3f s" % spent)
+	_t.check(label + "the ring stands while there is something to charge", ring_stood)
+	beacon.open()
+	for i in hz:
+		beacon._physics_process(1.0 / hz)
+	_t.check(label + "the ring goes when the beacon is lit", not beacon.ring_line().visible)
 	beacon.free()

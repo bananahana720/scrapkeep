@@ -2404,7 +2404,7 @@ func _process(delta: float) -> void:
 	if hud_mid or not playing:
 		danger_mark.show_run(game.combat.near_miss.standing_in() if playing else -1.0)
 		if playing:
-			danger_mark.aim(game.camera.cam, game.player.shown_position(), game.combat.near_miss.escape())
+			danger_mark.aim(game.camera.cam, game.player.shown_position(), game.combat.near_miss.escape(), game.player.planar_velocity())
 		else:
 			danger_mark.aim(null, Vector3.ZERO, {})
 		danger_mark.visible = danger_mark.shown() and not stop_ring.shown()
