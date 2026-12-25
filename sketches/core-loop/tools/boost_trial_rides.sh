@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The rides that press boost, with one of the trial's boost directions as the game's own: 0 roll, 1 key, 2 key_or_none,
-# 3 key45. The value is written into this checkout's tuning.gd, so that games a test starts by itself have it too.
+# The rides that press boost, with the trial's boost direction as the game's own: 0 roll, 1 key.
+# The value is written into this checkout's tuning.gd, so that games a test starts by itself have it too.
 # Only for a throw-away checkout: tools/boost_trial_rides.sh VALUE OUTDIR
 set -euo pipefail
 value=$1

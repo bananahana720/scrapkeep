@@ -12,6 +12,8 @@ var coyote := 0.0
 var jump_buffer := 0.0
 var boost_cooldown := 0.0
 var boost_buffer := 0.0
+# Set on the tick a boost found nothing to push, until the ball has told it.
+var boost_refused := false
 var impact := 0.0
 var tier := 0
 var cruise_boost := 1.0
@@ -65,6 +67,7 @@ func reset() -> void:
 	jump_buffer = 0.0
 	boost_cooldown = 0.0
 	boost_buffer = 0.0
+	boost_refused = false
 	impact = 0.0
 	tier = 0
 	cruise_boost = 1.0

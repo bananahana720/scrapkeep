@@ -12,6 +12,7 @@ signal pylon_planted(at: Vector3, banked_speed: float)
 signal pylon_ejected(velocity: Vector3)
 signal jumped(air: bool)
 signal boosted(direction: Vector3)
+signal boost_refused
 signal kit_fact(kind: String, args: Array)
 signal landed(impact: float)
 signal bumped(at: Vector3, normal: Vector3, speed: float)
@@ -269,6 +270,7 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 		if press != Vector3.ZERO and external_accel.dot(state.contact_normal) <= 0.0:
 			body_state.apply_central_force(press * mass)
 	external_accel = Vector3.ZERO
+	var guided := ground_steers
 	ground_steers = false
 
 	# Passive drag isn't a change of heading chosen by a launch.
@@ -294,7 +296,10 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 		_submitted = state.velocity
 		return
 
-	var boost := Rules.boost(state, tuning, intent, wish, -view.z)
+	var boost := Rules.boost(state, tuning, intent, wish, -view.z, guided)
+	if state.boost_refused:
+		state.boost_refused = false
+		boost_refused.emit()
 	if boost != Vector3.ZERO:
 		body_state.apply_central_impulse(boost * mass)
 		_launched = true

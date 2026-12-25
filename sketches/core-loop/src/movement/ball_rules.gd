@@ -273,36 +273,49 @@ static func stick(state, delta: float) -> Vector3:
 	return -n * Tuning.STICK_ACCEL * delta * 0.12
 
 
-static func boost(state, tuning, intent, wish: Vector3, fallback: Vector3) -> Vector3:
+# `guided` is ground that turns the ball by its own rule, such as a water tube.
+static func boost(state, tuning, intent, wish: Vector3, fallback: Vector3, guided := false) -> Vector3:
 	if intent.boost_pressed and state.boost_cooldown > 0.0:
 		state.boost_buffer = Tuning.BOOST_BUFFER
 	if state.boost_cooldown > 0.0 or not (intent.boost_pressed or state.boost_buffer > 0.0):
 		return Vector3.ZERO
 	state.boost_buffer = 0.0
-	var push := boost_way(state.velocity, tuning.option("boost_steer"), wish, fallback)
-	if push != Vector3.ZERO:
-		state.boost_cooldown = tuning.boost_cooldown()
-	return push * Tuning.BOOST_IMPULSE
+	var dir: Vector3
+	if tuning.on("boost_steer") and not guided and boost_steers(state, intent.move, wish):
+		dir = steered_boost(state.velocity, wish)
+	elif state.velocity.length() > 2.5:
+		dir = state.velocity.normalized()
+	elif wish != Vector3.ZERO:
+		dir = wish
+	else:
+		dir = fallback
+	if dir == Vector3.ZERO:
+		state.boost_refused = true
+		return Vector3.ZERO
+	state.boost_cooldown = tuning.boost_cooldown()
+	return dir * Tuning.BOOST_IMPULSE
 
 
-# Which way a boost pushes, and with what share of its strength. `rule` is a trial, "roll" is the game's.
-#   roll         along the roll, whatever key is held
-#   key          towards the held key, less the part that would brake the ball
-#   key_or_none  the same, but a key held straight back gives no push and spends nothing
-#   key45        towards the held key, at most 45 degrees off the roll
-static func boost_way(velocity: Vector3, rule: String, wish: Vector3, fallback: Vector3) -> Vector3:
-	if velocity.length() <= 2.5:
-		return wish if wish != Vector3.ZERO else fallback
-	var roll := velocity.normalized()
-	if rule == "roll" or wish == Vector3.ZERO:
-		return roll
+# Whether the held key points the boost: on ground that is level or nearly so, and not with W alone. A slope, a wall,
+# a loop and the air keep the boost along the roll, so that no climb and no flight loses by it.
+static func boost_steers(state, move: Vector2, wish: Vector3) -> bool:
+	if wish == Vector3.ZERO or not state.grounded or state.contact_normal.y < Tuning.BOOST_LEVEL_DOT:
+		return false
+	return move.y <= 0.0 or absf(move.x) >= move.length() * Tuning.STEER_KEY
+
+
+# Towards the key, less the part that would brake a rolling ball. Zero with the key straight back: there is nothing to
+# give. A slow ball has no roll worth keeping, and is pushed back.
+static func steered_boost(velocity: Vector3, wish: Vector3) -> Vector3:
+	var speed := velocity.length()
+	if speed < Tuning.BOOST_BACK_UNDER:
+		return wish
+	var roll := velocity / speed
 	var along := wish.dot(roll)
+	if along >= 0.0:
+		return wish
 	var across := wish - roll * along
-	if along < 0.0 and across.length() < Tuning.BOOST_KEY_LEAST:
-		return Vector3.ZERO if rule == "key_or_none" else roll
-	if rule == "key45" and along < sqrt(0.5):
-		return (roll + across.normalized()).normalized()
-	return wish if along >= 0.0 else across
+	return across if across.length() >= Tuning.BOOST_KEY_LEAST else Vector3.ZERO
 
 
 static func jump(state, tuning) -> Vector3:

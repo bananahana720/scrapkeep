@@ -182,6 +182,7 @@ func setup(tuning_ref, events_ref, spawn: Vector3) -> void:
 	_rigid.pylon_ejected.connect(func(v: Vector3): events.dismounted.emit(v))
 	_rigid.jumped.connect(func(air: bool): events.jumped.emit(air))
 	_rigid.boosted.connect(_on_boosted)
+	_rigid.boost_refused.connect(func(): _fail("boost", "straight_back"))
 	_rigid.kit_fact.connect(_on_kit_fact)
 	tree.events = events
 	tree.picked.connect(_on_tree_picked)
