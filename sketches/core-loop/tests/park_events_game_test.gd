@@ -1,4 +1,5 @@
 extends SceneTree
+# PLANT --plant-no-contact -> [real combat loses two Warden chunks]
 
 const Sample := preload("res://tests/support/park_sample.gd")
 const Game := preload("res://src/game.gd")
@@ -162,8 +163,13 @@ func _run() -> void:
 				for hit in 30:
 					if warden.staggered():
 						break
+					# The Dam's Warden feels nothing but the ball against its drum.
+					if warden.has_method("posture_model") and not T.plant_active("--plant-no-contact"):
+						warden.posture_model().contact = true
 					game.combat.strike(warden, "ram", force)
 					await _frames(2)
+				if warden.has_method("posture_model") and not T.plant_active("--plant-no-contact"):
+					warden.posture_model().contact = true
 				game.combat.strike(warden, "ram", force, warden.family_point())
 				await _frames(2)
 				if warden.chunks_left() <= 3 - chunk:
