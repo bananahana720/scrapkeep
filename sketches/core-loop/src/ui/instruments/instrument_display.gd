@@ -265,6 +265,8 @@ func _look_at_tools(delta: float) -> void:
 		if not tool.is_lit():
 			tool.key = 0.0
 	reading.step_tools(delta, not _game.ctx.screen_busy.settling())
+	if _bar.set_piece:
+		reading.hush()
 	if reading.clunked != "":
 		bolted.emit(reading.clunked)
 		if _game.presentation != null and _game.presentation.audio != null:

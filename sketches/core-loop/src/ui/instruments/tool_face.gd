@@ -90,7 +90,7 @@ static func signature(reading: Reading, room: Vector2) -> Array:
 # The same for one tool.
 static func mark(tool: Reading.Tool) -> Array:
 	return [tool.slot, tool.state, snappedf(tool.fill, 0.01), snappedf(tool.glow, 0.01), snappedf(tool.fit, 0.001), snappedf(tool.key, 0.05),
-			tool.picked, tool.picture, snappedf(tool.called, 0.01), snappedf(tool.back, 0.01), snappedf(tool.no, 0.02), snappedf(tool.pulse, 0.02), snappedf(tool.warm, 0.02), snappedf(tool.wake, 0.02), tool.sections, tool.plate]
+			tool.picked, snappedf(tool.left, 0.03), tool.picture, snappedf(tool.called, 0.01), snappedf(tool.back, 0.01), snappedf(tool.no, 0.02), snappedf(tool.pulse, 0.02), snappedf(tool.warm, 0.02), snappedf(tool.wake, 0.02), tool.sections, tool.plate]
 
 
 # What a tube shows, on the pipe and at the ball alike: both ask here and nowhere else.
@@ -181,6 +181,10 @@ static func key_plate(on: CanvasItem, tool: Reading.Tool, at: Vector2) -> void:
 static func cradle(on: CanvasItem, tool: Reading.Tool, box: Rect2) -> void:
 	if not tool.picked or tool.back >= 0.5:
 		return
+	if tool.left > 0.0:
+		# Only for a while: no cradle, a fuse. The neighbours would cover half of a cradle here.
+		fuse(on, Vector2(box.get_center().x, box.end.y + 1.0), 46.0, tool.left)
+		return
 	var out := box.size.x * 0.03
 	var up := box.size.y * 0.30
 	var a := Vector2(box.position.x - out, box.end.y - up)
@@ -191,3 +195,10 @@ static func cradle(on: CanvasItem, tool: Reading.Tool, box: Rect2) -> void:
 	on.draw_polyline(line, Kit.PRINT_DARK, 8.0, true)
 	on.draw_polyline(line, Kit.BRASS * day, 5.0, true)
 	on.draw_polyline(line, Kit.PRINT_CREAM * day, 1.5, true)
+
+
+# How long the picked tool stays in hand: a bright bar in a dark slot that burns down to its middle.
+static func fuse(on: CanvasItem, mid: Vector2, wide: float, left: float) -> void:
+	var half := Vector2(wide * 0.5, 0.0)
+	on.draw_line(mid - half - Vector2(2.0, 0.0), mid + half + Vector2(2.0, 0.0), Kit.PRINT_DARK, 11.0, true)
+	on.draw_line(mid - half * left, mid + half * left, Kit.PRINT_CREAM, 6.0, true)

@@ -51,6 +51,8 @@ class Tool extends RefCounted:
 	var fit := 0.0
 	var key := 0.0
 	var picked := false
+	# How much is left of the time it stays picked, 0 for a tool that stays until another is taken.
+	var left := 0.0
 	var no := 0.0
 	var pulse := 0.0
 	# What its key does now, "" for the picture it came with.
@@ -81,7 +83,7 @@ class Tool extends RefCounted:
 	# Writes into `out` this tool as it stands where another instrument gives the answer: one of those that step back.
 	# `elsewhere` is on while its key stands on that other one.
 	func stood_back(out: Tool, elsewhere := false) -> void:
-		for field: StringName in [&"slot", &"entry", &"state", &"fill", &"sections", &"glow", &"fit", &"picked", &"no", &"pulse", &"picture", &"plate", &"warm", &"wake"]:
+		for field: StringName in [&"slot", &"entry", &"state", &"fill", &"sections", &"glow", &"fit", &"picked", &"left", &"no", &"pulse", &"picture", &"plate", &"warm", &"wake"]:
 			out.set(field, get(field))
 		out.called = 0.0
 		out.back = maxf(back, called)
@@ -211,6 +213,7 @@ func set_tools(list: Array, usable: Callable, sections: Callable) -> void:
 		tool.fill = 1.0 if tool.state >= READY else clampf(1.0 - float(entry["cooldown_frac"]), 0.0, 1.0) if tool.state == FILLING else 0.0
 		tool.sections = sections.call(entry)
 		tool.picked = entry.get("selected", false)
+		tool.left = float(entry.get("select_left", 0.0)) if tool.picked else 0.0
 		order.append(tool)
 	for slot: String in _by_slot.keys():
 		if not seen.has(slot):
@@ -314,7 +317,7 @@ func _listen(tool: Tool, delta: float) -> void:
 	if not tool._was.is_empty() and tool.warm >= 1.0:
 		if now != tool._was and now[0] == tool._was[0] or tool.no > 0.5 or tool.state == WORKING:
 			tool.stirred = 0.0
-		if tool.is_lit() and (tool.back_for == 0.0 or tool.picked and not tool._was[2] or tool.state == WORKING):
+		if tool.is_lit() and (tool.back_for == 0.0 or tool.picked and not tool._was[2] or tool.left > 0.0 or tool.state == WORKING):
 			tool.said = 0.0
 	tool._was = now
 
@@ -340,6 +343,13 @@ func _choose(delta: float) -> void:
 		lively = true
 	for tool in tools:
 		tool.wake = wake
+
+
+# Nothing that happened until now is news any more: after a set piece no tool comes to the ball.
+func hush() -> void:
+	focus = null
+	for tool in tools:
+		tool.said = 99.0
 
 
 # Everything that eases is where it is going: for a look that is put on while the game stands still.

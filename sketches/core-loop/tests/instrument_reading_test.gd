@@ -35,6 +35,7 @@ func _init() -> void:
 	_tool_states()
 	_one_tool_answers()
 	_the_tool_of_the_moment()
+	_a_pick_burns_down()
 	_tubes_warm_up()
 	_sign_cut_from_a_sheet()
 	_light_of_the_place()
@@ -254,6 +255,40 @@ func _the_tool_of_the_moment() -> void:
 		for i in hz * 8:
 			reading.step(1.0 / hz, true)
 		check(reading.focus_there < 0.02 and reading.wake < 0.5, "then it is quiet again at %d Hz" % hz)
+		_tell(reading, [_entry("weapon"), _entry("line", "active"), _entry("special")])
+		reading.step(1.0 / hz, true)
+		reading.hush()
+		_tell(reading, [_entry("weapon"), _entry("line", "cooling", 1.0), _entry("special")])
+		for i in hz / 2:
+			reading.step(1.0 / hz, true)
+		check(reading.focus == null, "a tool that ended behind a set piece does not hang dark at the ball at %d Hz" % hz)
+
+
+# A picked tool stands at the ball for as long as it is in hand, and shows how much of that is left.
+func _a_pick_burns_down() -> void:
+	for hz: int in [60, 90, 120]:
+		var reading := Reading.new()
+		reading.set_health(1.0, 1.0, Vector2.ZERO, 0.0)
+		var row := func(left: float) -> Array:
+			var gun := _entry("weapon")
+			var tool := _entry("special")
+			gun["selected"] = left <= 0.0
+			tool.merge({"selected": left > 0.0, "select_left": left}, true)
+			return [gun, _entry("line"), tool]
+		_tell(reading, row.call(0.0))
+		for i in hz * 8:
+			reading.step(1.0 / hz, true)
+		var marks := {}
+		var gone := 0
+		for i in hz * 3:
+			_tell(reading, row.call(1.0 - i / (hz * 3.0)))
+			reading.step(1.0 / hz, true)
+			marks[ToolFace.mark(reading.tools[2])] = true
+			gone += int(reading.focus == null or reading.focus.slot != "special")
+		check(gone == 0, "a picked tool stays at the ball to its end at %d Hz, missing in %d frames" % [hz, gone])
+		check(marks.size() > 20, "and one sees its time run out at %d Hz, %d steps" % [hz, marks.size()])
+		_tell(reading, row.call(0.0))
+		check(reading.tools[2].left == 0.0 and reading.tools[0].left == 0.0, "the gun has no such time")
 
 
 func _tubes_warm_up() -> void:

@@ -22,6 +22,8 @@ const LAMPS := 5
 const RAIL_M := Vector2(1.0, 1.9)
 const RAIL_AT := Vector3(-1.02, -0.29, 0.40)
 
+const MOST_LEAN := 1.0
+
 # In a set piece the tool stays away.
 var put_away := false
 # The ring that turns with the aim.
@@ -109,13 +111,15 @@ func swing(reading: Reading, _delta: float) -> void:
 		_keys.visible = false
 		return
 	_step_lamps(reading)
+	_lean()
 	_step_key(reading.focus)
 
 
-# The key stands under the tool while the world asks for it, or as long as it has to be told. It follows the ball
+# The key stands under the tool while the world asks for it, or as long as it has to be told, and over it the time a
+# picked tool stays in hand. It follows the ball
 # by its place alone and is drawn anew only when it looks different.
 func _step_key(tool: Reading.Tool) -> void:
-	_keys.visible = _tube.visible and tool.key >= 0.02
+	_keys.visible = _tube.visible and tool != null and (tool.key >= 0.02 or tool.left > 0.0)
 	if not _keys.visible:
 		return
 	var cam := get_viewport().get_camera_3d()
@@ -125,10 +129,20 @@ func _step_key(tool: Reading.Tool) -> void:
 	var foot := _tube.global_position - cam.global_basis.y * TUBE_M.y * 0.66 * _tube.scale.y
 	_keys.visible = not cam.is_position_behind(foot)
 	_keys.position = cam.unproject_position(foot)
-	var now := [tool.plate, snappedf(tool.key, 0.02), snappedf(tool.called, 0.02), Kit.tint()]
+	var now := [tool.plate, snappedf(tool.key, 0.02), snappedf(tool.called, 0.02), snappedf(tool.left, 0.03), Kit.tint()]
 	if now != _key_as:
 		_key_as = now
 		_keys.queue_redraw()
+
+
+# Seen from higher up, as with little motion, the cards lean back so that they are not seen from their edge. They turn
+# to the side with the aim alone.
+func _lean() -> void:
+	var cam := get_viewport().get_camera_3d()
+	var place := _mount.get_parent_node_3d()
+	if cam != null and place != null and place.is_inside_tree():
+		var seen := place.global_basis.orthonormalized().inverse() * cam.global_basis.z
+		_mount.rotation.x = -clampf(atan2(seen.y, maxf(0.05, seen.z)), -MOST_LEAN, MOST_LEAN)
 
 
 # The last lamp is larger, burns red and gives out with the gauge's own.
@@ -189,5 +203,9 @@ static func part_of(sign: Texture2D) -> Vector4:
 
 
 func _draw_key(on: CanvasItem) -> void:
-	if _reading != null and _reading.focus != null:
-		ToolFace.key_plate(on, _reading.focus, Vector2.ZERO)
+	if _reading == null or _reading.focus == null:
+		return
+	var tool := _reading.focus
+	if tool.left > 0.0:
+		ToolFace.fuse(on, Vector2(0.0, -10.0), 44.0, tool.left)
+	ToolFace.key_plate(on, tool, Vector2(0.0, 12.0 if tool.left > 0.0 else 0.0))

@@ -46,6 +46,14 @@ class FakeMeter:
 		return value >= 1.0
 
 
+class _Nobody:
+	func discovered(_id: String) -> bool:
+		return false
+
+	func mark_discovered(_id: String) -> void:
+		pass
+
+
 var _game
 var _failures := 0
 var _phase := "boot"
@@ -91,6 +99,7 @@ func _process(_delta: float) -> bool:
 			_check_meter_live()
 			_check_prompt()
 			_check_fight_words()
+			_check_picked_joins()
 			_check_set_piece()
 			_check_notes()
 			_phase = "pause"
@@ -298,6 +307,18 @@ func _check_fight_words() -> void:
 	var seen: Dictionary = WordBudget.count(_game.hud)
 	print("  fight words: %s" % " | ".join(seen["items"].map(func(i): return "%s %d \"%s\"" % [i["node"], i["words"], i["text"]])))
 	_report("fight budget", seen["hud"] <= FIGHT_BUDGET, "%d HUD words with a full meter (budget %d)" % [seen["hud"], FIGHT_BUDGET])
+
+
+# A tool nobody has met is not on the dash, until it is picked: then one sees what is in hand.
+func _check_picked_joins() -> void:
+	var met := MetTools.new()
+	met.setup(_Nobody.new(), null, Callable())
+	var row := func(picked: bool) -> Array:
+		return [{"id": "w", "slot": "weapon", "state": "ready", "charges": 1, "selected": not picked},
+			{"id": "x", "slot": "special", "state": "ready", "charges": 1, "selected": picked}]
+	var before: int = met.known(row.call(false)).size()
+	var during: Array = met.known(row.call(true)).map(func(e): return e.slot)
+	_report("a picked tool joins the dash", before == 0 and during == ["special"], "%d tools before the pick, %s with it" % [before, during])
 
 
 func _check_set_piece() -> void:
