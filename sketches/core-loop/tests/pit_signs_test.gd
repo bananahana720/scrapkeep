@@ -7,6 +7,10 @@ extends "res://tests/pit_wake_test.gd"
 # there and leads to the ramp, a ram on the right one counts half, and no ore falls before the first slam that counts.
 # `60`, `90` or `120` after `--` runs that rate alone.
 
+const Fight := preload("res://src/combat/pit_fight.gd")
+const Objectives := preload("res://src/core/objectives.gd")
+const FlourishRows := preload("res://src/presentation/flourish_rows.gd")
+
 const VIEW := Vector2(1600.0, 900.0)
 const LOOKS := 24
 const RAM_SPEED := 26.0
@@ -31,6 +35,7 @@ func _initialize() -> void:
 	game.events.world_fact.connect(func(id: String, _at: Vector3) -> void: misses += int(id == "hoist_miss"))
 	game.flow.press_start()
 	game.flow.choose_class(0)
+	await _same_words()
 	var parts := OS.get_cmdline_user_args()
 	var rate := Engine.physics_ticks_per_second
 	for hz: int in RATES:
@@ -47,6 +52,26 @@ func _initialize() -> void:
 				await _cage_first(hz)
 	Engine.physics_ticks_per_second = rate
 	quit(t.verdict())
+
+
+# Card, job and hint say one first step in the same words, whichever of the two it is.
+func _same_words() -> void:
+	await _again()
+	if not t.check("the Pit stands its hoist for the words", pit != null):
+		return
+	pit.lesson.end()
+	var row: Dictionary = game.flow.stage_def()
+	t.check("the stage's own hint begins with the words of the job", String(row.warden_hint).begins_with(Objectives.PIT_SLAM), row.warden_hint)
+	t.eq("the stage the game plays names its first step", row.get("hoist_first_step", ""), "slam")
+	t.eq("the stage's row turns the first step over", [Fight.cage_leads(row), Fight.cage_leads(row.merged({"hoist_first_step": "ram_cage"}, true))], [false, true])
+	for first: Array in [[false, "Slam the ore ramp"], [true, "Ram the hanging cage"]]:
+		pit.begin_with_cage(warden, first[0])
+		await _look(_spot(98.0, 10.0), 0.0, 60)
+		var card: String = warden.get_meta("reveal", "")
+		var told := [Objectives.words(pit.job(warden)), String(warden.get_meta("warden_hint", "")).split(",")[0]]
+		for short in [false, true]:
+			told.append(FlourishRows.pieces(card, short)[0].card[1])
+		t.eq("card, job and hint all say '%s'" % first[1], told, [first[1], first[1], first[1], first[1]])
 
 
 func _spot(r: float, off: float) -> Vector3:
@@ -202,7 +227,7 @@ func _half_counts(hz: int) -> void:
 func _cage_first(hz: int) -> void:
 	await _again()
 	pit.lesson.end()
-	pit.cage_first = true
+	pit.begin_with_cage(warden, true)
 	await _look(_spot(98.0, 10.0), 0.0, hz)
 	t.check("at %d Hz with the other first step the sign says ram, on the cage" % hz, _signs() == ["ram on it"]
 		and pit.mark_on.at.distance_to(pit.rig.cage_top()) < 1.0 and pit.job(warden) == "ram_cage", str(_signs()))

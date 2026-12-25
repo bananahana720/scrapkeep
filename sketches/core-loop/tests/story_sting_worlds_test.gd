@@ -49,8 +49,8 @@ func _world(beat: String) -> int:
 
 
 func _files() -> void:
-	_t.eq("00 World 2 and World 3 have four story beats each",
-		[2, 3].map(func(w): return SpillwayStory.WORLD_STINGS.keys().filter(func(b): return _world(b) == w).size()), [4, 4])
+	_t.eq("00 World 2 and World 3 have four story beats each, and the Pit's Warden a second card for his other first step",
+		[2, 3].map(func(w): return SpillwayStory.WORLD_STINGS.keys().filter(func(b): return _world(b) == w).size()), [5, 4])
 	for beat in _beats():
 		var world := _world(beat)
 		var id := SpillwayStory.sting_id(beat)
