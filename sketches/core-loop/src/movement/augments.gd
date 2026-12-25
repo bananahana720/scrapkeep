@@ -46,6 +46,8 @@ const GRAPPLE_HANDLE_MASK := 1 << 12
 const HANDLES := &"grapple_handles"
 # On a tall machine that is hooked at its own position: where its visible body below that place begins, in the world.
 const BODY_FROM := &"hook_body_from"
+# A solid body with this mark set to true takes no hook.
+const NO_HOLD := &"no_hook_holds"
 # Parts an enemy wears in the open: plain nodes in WORN_GROUP. A hook tears one off and lets go.
 const WORN := &"grapple_worn"
 const WORN_GROUP := &"grapple_worn_part"
@@ -548,6 +550,8 @@ static func _can_hook(hit: Dictionary, walkable: bool) -> bool:
 	var body := hit["collider"] as Node3D
 	if body != null and body.is_in_group("enemy"):
 		return hookable_body(body)
+	if body != null and body.get_meta(NO_HOLD, false):
+		return false
 	return walkable or (hit["normal"] as Vector3).y <= WALKABLE_Y or (body != null and body.is_in_group(STAKE_GROUP))
 
 

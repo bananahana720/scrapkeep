@@ -158,10 +158,11 @@ func install(w) -> void:
 
 
 # While there is something to hold, whoever looks at any part of the pump hooks the wheel, however steeply it hangs over the
-# ball. At other times the pump keeps an empty list of handles, so no hook marks it or takes it.
+# ball. At other times the pump keeps an empty list of handles and his foot takes no line, so no hook marks him or holds.
 func _offer(w) -> void:
 	w.set_harpoon_anchor(_holds())
 	_takes_line = _takes()
+	_skirt.set_meta(Augments.NO_HOLD, not _takes_line)
 	if _takes_line:
 		w.remove_meta(Augments.HANDLES)
 		w.set_meta(Augments.BODY_FROM, grip_foot())
