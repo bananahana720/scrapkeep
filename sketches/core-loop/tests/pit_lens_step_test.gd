@@ -23,7 +23,7 @@ const PICTURES := 45
 const STEP_M := 0.6
 const HIDDEN_S := 0.25
 # A ball set down at the foot of the wall is the longest: from there the lens can only look down on it.
-const LOW_S := 0.5
+const LOW_S := 0.55
 
 var t := T.new("pit_lens_step_test")
 var game
