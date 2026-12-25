@@ -41,6 +41,9 @@ const HELD_ROLL_MS := 1.0
 const WAIT_TICKS := 90 * 2
 # Both gates in the picture, as gate_seen_test has it: within this angle of the ball's heading.
 const VIEW_DEG := 50.0
+# The player looks this far aside of the ball's way; a fast ball rolls at FAST_MS.
+const LOOK_ASIDE_DEG := 40.0
+const FAST_MS := 28.0
 const OPEN_TICKS := 90 * 8
 const EJECT_TICKS := 90 * 20
 
@@ -73,6 +76,7 @@ func _run() -> void:
 	if _t.check("the first world's arena stands", _game.flow.state_name() == "boss" and is_instance_valid(boss.arena), _game.flow.state_name()):
 		if await _waiting_gates(boss):
 			await _sweep(boss)
+			await _two_views(boss)
 	_game.free()
 	await _frames(2)
 	quit(_t.verdict())
@@ -178,6 +182,42 @@ func _held_place(boss) -> Array:
 	gates.queue_free()
 	await _frames(1)
 	return found
+
+
+# Where the player looks another way than the ball rolls, both gates stand in both views or wait; and a fast ball does
+# not get gates it passes while they are shut where farther ones would do.
+func _two_views(boss) -> void:
+	var ground = boss.arena.ground_query()
+	var gates := RewardGates.new()
+	boss.arena.add_child(gates)
+	gates.setup(ground)
+	await _frames(1)
+	var opened := 0
+	var hidden := 0
+	var behind := 0
+	var passed := 0
+	var fast := 0
+	for h in HEADINGS:
+		for k in HEADINGS:
+			var at: Vector3 = boss.arena.point_at(TAU * k / HEADINGS, 2.0 * STEP_M)
+			var ball: Vector3 = ground.drop_point(at.x, at.z, Tuning.RADIUS)
+			var heading := Vector3.FORWARD.rotated(Vector3.UP, TAU * h / HEADINGS)
+			var look := heading.rotated(Vector3.UP, deg_to_rad(LOOK_ASIDE_DEG if k % 2 == 0 else -LOOK_ASIDE_DEG))
+			var plan: Dictionary = gates.choose_placement(ball, heading, look)
+			opened += int(not plan.is_empty())
+			for spot: Vector3 in plan.get("spots", []):
+				var rel := Vector3(spot.x - ball.x, 0.0, spot.z - ball.z)
+				hidden += int(maxf(rel.angle_to(look), rel.angle_to(heading)) > deg_to_rad(VIEW_DEG))
+			behind += int(not gates.choose_placement(ball, heading, -heading).is_empty())
+			plan = gates.choose_placement(ball, heading * FAST_MS)
+			fast += int(not plan.is_empty())
+			passed += int(not plan.is_empty() and plan["distance"] < FAST_MS * RewardGates.READY_S)
+	_t.check("gates stand in the player's picture and before the ball at once, or wait", opened > 0 and hidden == 0 and behind == 0,
+		"looking %.0f deg aside %d of %d open, %d gates out of a view; looking back %d open" % [LOOK_ASIDE_DEG, opened, HEADINGS * HEADINGS, hidden, behind])
+	_t.check("a fast ball mostly gets gates that open before it is there", fast > 0 and passed * 2 < fast, "%d of %d nearer than %.0f m" % [passed, fast, FAST_MS * RewardGates.READY_S])
+	gates.close()
+	gates.queue_free()
+	await _frames(1)
 
 
 func _in_picture(cam: Camera3D, at: Vector3, size: Vector2) -> bool:
