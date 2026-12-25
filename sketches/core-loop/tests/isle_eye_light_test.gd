@@ -5,6 +5,7 @@ extends "res://tests/isle_again_test.gd"
 # palm is lit from the cut until the blow, also while he swings round for another try. It is the only light that says so and
 # his own lamps are dark meanwhile. The mark on the screen has the same place. Six real balls, straight at him and from 3 m
 # beside, slow and fast, strike within a metre of it, at 60, 90 and 120 Hz.
+# `-- --hz=90` runs one rate alone.
 # PLANT --plant-low -> [the blow falls within a metre of the light]
 # PLANT --plant-palm -> [the blow falls within a metre of the light]
 # PLANT --plant-late -> [it is lit from the cut until the blow]
@@ -33,12 +34,17 @@ func _go() -> void:
 	await run.start(5)
 	game = run.game
 	var rate := Engine.physics_ticks_per_second
-	for hz: int in [60, 90, 120]:
+	var rates := [60, 90, 120]
+	for word in OS.get_cmdline_user_args():
+		if word.begins_with("--hz="):
+			rates = rates.filter(func(hz: int) -> bool: return hz == int(word.trim_prefix("--hz=")))
+	t.check("the rate that is asked for exists", not rates.is_empty())
+	for hz: int in rates:
 		Engine.physics_ticks_per_second = hz
 		for n in RAMS.size():
 			# Two blows, then a new fight: the third would end it.
 			if n % 2 == 0:
-				if hz > 60 or n > 0:
+				if hz != rates[0] or n > 0:
 					game.flow.retry_stage()
 					await run.built()
 				await _fight_stands()
