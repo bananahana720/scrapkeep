@@ -63,7 +63,8 @@ static func looped_wav(p: String, should_loop := false) -> AudioStreamWAV:
 		out = out.duplicate()
 		out.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		out.loop_begin = 0
-		out.loop_end = out.data.size() / (2 * (2 if out.stereo else 1))
+		# Not from the size of its data: an imported recording is packed, a fifth as big as its samples.
+		out.loop_end = roundi(out.get_length() * out.mix_rate)
 	return out
 
 

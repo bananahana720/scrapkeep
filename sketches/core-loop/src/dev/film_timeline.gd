@@ -5,6 +5,7 @@ const AppShell := preload("res://src/core/app_shell.gd")
 const SafeStore := preload("res://src/core/safe_store.gd")
 const CoverProbe := preload("res://src/dev/cover_probe.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
+const MixRows := preload("res://src/presentation/mix_rows.gd")
 # Track name: the bus it is read from, and whether at its entry (before the bus's effects) or its
 # end (after them). Every track is taken before its bus's own fader.
 const TRACKS := {
@@ -170,7 +171,10 @@ func _record_buses() -> void:
 				continue
 			var tap := AudioEffectCapture.new()
 			tap.buffer_length = HELD_SECONDS
-			AudioServer.add_bus_effect(bus, tap, 0 if TRACKS[track][1] else -1)
+			var end := AudioServer.get_bus_effect_count(bus)
+			if end > 0 and AudioServer.get_bus_effect(bus, end - 1) is AudioEffectAmplify:
+				end -= 1
+			AudioServer.add_bus_effect(bus, tap, 0 if TRACKS[track][1] else end)
 			_taps[track] = {"tap": tap, "held": PackedByteArray(), "parts": 0, "frames": 0}
 		print("SCRAPKEEP_RECORD %.3f %d" % [_stamp(), AudioServer.get_mix_rate()])
 		get_parent().events.slammed.connect(func(_at: Vector3, strength: float, flatness: float):
@@ -194,7 +198,7 @@ func _record_buses() -> void:
 			print("SCRAPKEEP_DUCK %.3f %.4f" % [_stamp(), _duck])
 	_note_voices()
 	for bus: String in FADERS:
-		var fader := AudioServer.get_bus_volume_linear(AudioServer.get_bus_index(bus))
+		var fader := MixRows.bus_level(bus)
 		if not is_equal_approx(fader, _faders.get(bus, -1.0)):
 			_faders[bus] = fader
 			print("SCRAPKEEP_FADER %.3f %s %.5f" % [_stamp(), bus, fader])

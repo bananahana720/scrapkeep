@@ -219,9 +219,8 @@ func _glide_and_focus() -> void:
 	_check("the way back up is slow", is_equal_approx(audio.mix_db["Music"], deep + MixRows.GLIDE_UP_DB_S * 0.1), str(audio.mix_db["Music"]))
 	audio._flow_state = "summary"
 	audio._tend_mix(10.0)
-	var amb_bus := AudioServer.get_bus_index("Ambient")
 	var want := db_to_linear(MixRows.BUS_DB["Ambient"] + MixRows.STATES["run_over"]["Ambient"]) * float(audio.volumes["SFX"])
-	_check("the snapshot reaches the bus, ambience on the effects slider", absf(AudioServer.get_bus_volume_linear(amb_bus) - want) < 0.001, "%f vs %f" % [AudioServer.get_bus_volume_linear(amb_bus), want])
+	_check("the snapshot reaches the bus, ambience on the effects slider", absf(MixRows.bus_level("Ambient") - want) < 0.001, "%f vs %f" % [MixRows.bus_level("Ambient"), want])
 	_check("no state moves the stinger lane's bus", MixRows.STATES.values().all(func(row: Dictionary): return not row.has("SFX")))
 	_check("a threat row is a telegraph", audio._is_telegraph(EventKinds.THREAT_ROWS.keys()[0], "x"))
 	_check("a reward is not", not audio._is_telegraph("shop_bought", "shop_bell"))
@@ -324,7 +323,7 @@ func _fight_mix() -> void:
 	var warn_shelf := AudioServer.get_bus_effect(AudioServer.get_bus_index("SfxWarn"), 0) as AudioEffectLowShelfFilter
 	var lane := func() -> Array:
 		var gains := range(2).map(func(i): return (AudioServer.get_bus_effect(rest, i) as AudioEffectFilter).gain)
-		return [snappedf(AudioServer.get_bus_volume_db(rest), 0.01), snappedf(gains[0], 0.001), snappedf(gains[1], 0.001), snappedf(pressed.ratio, 0.001)]
+		return [snappedf(linear_to_db(MixRows.bus_level(MixRows.REST_BUS)), 0.01), snappedf(gains[0], 0.001), snappedf(gains[1], 0.001), snappedf(pressed.ratio, 0.001)]
 	var row: Dictionary = MixRows.FIGHT_MIXES["room"]["rest"]
 	for state in ["roam", "menu", "camp", "shop", "victory", "run_over"]:
 		audio.tend_fight_room("miniboss", 10.0)
@@ -344,7 +343,7 @@ func _fight_mix() -> void:
 	_check("they come forward slower than they step back", is_equal_approx(lane.call()[0], float(row["db"]) * 0.5) and row["out_s"] > row["in_s"], str(lane.call()))
 	audio.tend_fight_room("miniboss", 10.0)
 	_check("small effects step out of the tune, and further for a warning", on.call() and AudioServer.get_bus_send(rest) == &"SFX"
-		and AudioServer.get_bus_volume_db(rest) <= -6.0 and pressed.sidechain == &"SfxWarn")
+		and linear_to_db(MixRows.bus_level(MixRows.REST_BUS)) <= -6.0 and pressed.sidechain == &"SfxWarn")
 	_check("what is no warning and no blow plays there", MixRows.lane_bus(MixRows.lane_of("scrap_tick", false)) == MixRows.REST_BUS
 		and MixRows.lane_bus(MixRows.lane_of("core_slam", false)) == "SfxHits" and MixRows.lane_bus(MixRows.lane_of("threat_tick", true)) == "SfxWarn")
 	_check("being hurt has its weight with the hits, though it is protected like a warning", MixRows.lane_of("hurt", true) == "hits")
@@ -359,7 +358,7 @@ func _fight_mix() -> void:
 	_game.ctx.events.slammed.emit(Vector3.ZERO, 1.0, 1.0)
 	_check("the old row opens no hole", open.call() == 0.0)
 	_check("the old row lets small effects through and presses the whole", not range(3).any(func(i): return AudioServer.is_bus_effect_enabled(rest, i))
-		and AudioServer.get_bus_volume_db(rest) == 0.0 and master.threshold == -14.0 and master.ratio == 2.5)
+		and is_zero_approx(linear_to_db(MixRows.bus_level(MixRows.REST_BUS))) and master.threshold == -14.0 and master.ratio == 2.5)
 	fresh.call("room")
 	_check("and the new one is back", on.call() and is_equal_approx(master.ratio, MixRows.MASTER_COMP["ratio"]))
 
