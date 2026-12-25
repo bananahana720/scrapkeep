@@ -65,7 +65,7 @@ func _run() -> void:
 	world.terrain = terrain
 	# Without the hooks the checks below still run, so a red run names each broken rule.
 	if t.check("world.gd wires the terrain's prepare and free hooks", world.has_method("_wire_terrain") and terrain.has_signal("stage_freed")):
-		world._wire_terrain()
+		_wire(world)
 
 	ctx.root = holder
 	var probe := RivetKit.new()
@@ -263,6 +263,11 @@ func _check_background_builds(parent: Node3D) -> void:
 		await process_frame
 
 
+# The world's hooks for a park built ahead, without the rest of its start.
+func _wire(world: Node) -> void:
+	world._wire_terrain()
+
+
 # A boss is fought in an arena, which stops every park. The win lets the next park go on with its building, still out of
 # sight, so that less of it is left for the picture in which the ball comes in. After the last win nothing is built.
 func _check_win_goes_on(holder: Node3D) -> void:
@@ -285,7 +290,7 @@ func _check_win_goes_on(holder: Node3D) -> void:
 	var world := World.new()
 	world.ctx = ctx
 	world.terrain = terrain
-	world._wire_terrain()
+	_wire(world)
 	ctx.run.stage = 1
 	flow.state = Flow.BEACON
 	terrain.use(1)
@@ -298,7 +303,7 @@ func _check_win_goes_on(holder: Node3D) -> void:
 	for frame in 30:
 		await process_frame
 		world._process(0.0)
-	t.check("the arena stops the next park", rows.get_child_count() == 0 and not next.can_process() and world._building.has(2))
+	t.check("the arena stops the next park", rows.get_child_count() == 0 and not next.can_process() and not world.contraptions.has(2))
 	flow.state = Flow.VICTORY
 	events.flow_changed.emit("victory")
 	for frame in BUILD_FRAMES_MAX:
