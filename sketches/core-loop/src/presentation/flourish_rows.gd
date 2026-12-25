@@ -38,12 +38,13 @@ const ROWS := {
 		"short": [
 			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["Counts to three, then pours"]},
 		]},
+	# True from the first round on. The flood comes only in the last one, so the card does not speak of it.
 	"flume_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 1, "warden": ["reactor", "meltdown"],
 		"full": [
-			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": [["Same water, round and round", "Nobody told it the water's gone", "Very proud of its last puddle"]]},
+			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["Swing it open, let go, fly in"]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["Floor floods? Ride the wall"]},
+			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["Swing it open, let go, fly in"]},
 		]},
 	"spillway_clear": {"priority": 0,
 		"full": [
