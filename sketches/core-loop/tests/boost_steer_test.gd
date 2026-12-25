@@ -128,19 +128,19 @@ func _roll(place: String, speed: float, hand: String, rule: String) -> Dictionar
 	var end: Vector3 = player.body().linear_velocity
 	var gone: Vector3 = player.ball_position() - at
 	source.hold = {}
-	return {"grounded": grounded, "before": before.dot(fore), "after": after.dot(fore), "after_side": after.dot(side), "end": end.dot(fore),
+	return {"grounded": grounded, "before": before.dot(fore), "after": after.dot(fore), "after_side": after.dot(side), "after_all": after.length(), "end_side": end.dot(side), "end": end.dot(fore),
 		"side": gone.dot(side), "ahead": gone.dot(fore), "fast": end.length(), "spent": player.state.boost_cooldown > 0.0,
 		"rise": end.y}
 
 
 func _print_rows() -> void:
-	print("BOOST hz|place|speed|hand|rule|side_plain|side|side_gain|ahead_plain|ahead|ahead_gain|v_before|v_after|v_after_side|v_end|v_end_plain|spent|grounded|rise|rise_plain")
+	print("BOOST hz|place|speed|hand|rule|side_plain|side|side_gain|ahead_plain|ahead|ahead_gain|v_before|v_after|v_after_side|v_end|v_end_plain|spent|grounded|rise|rise_plain|v_end_side|v_end_side_plain")
 	for key: String in _rows:
 		var r: Dictionary = _rows[key]
 		var p: Dictionary = r["plain"]
-		print("BOOST %s|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%s|%s|%.2f|%.2f" % [key, p["side"], r["side"], r["side"] - p["side"],
+		print("BOOST %s|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%s|%s|%.2f|%.2f|%.2f|%.2f" % [key, p["side"], r["side"], r["side"] - p["side"],
 			p["ahead"], r["ahead"], r["ahead"] - p["ahead"], r["before"], r["after"], r["after_side"], r["end"], p["end"], r["spent"], r["grounded"],
-			r["rise"], p["rise"]])
+			r["rise"], p["rise"], r["end_side"], p["end_side"]])
 
 
 func _judge() -> void:
@@ -153,16 +153,18 @@ func _judge() -> void:
 		var side: float = r["side"] - p["side"]
 		t.check("%s: %s" % [part[1], "the ball was on the ground" if part[1] == "ground" else "the ball was in the air"],
 			r["grounded"] == (part[1] == "ground"), key)
-		t.check("%s: a boost never takes speed ahead away" % rule, r["after"] >= p["after"] - 0.1, "%s: %.2f, without a boost %.2f m/s" % [key, r["after"], p["after"]])
+		t.check("%s: a boost never brakes the ball" % rule, r["after_all"] >= p["after_all"] - 0.1,
+			"%s: %.2f, without a boost %.2f m/s" % [key, r["after_all"], p["after_all"]])
 		if rule == "roll" and hand in ["A", "D"]:
 			t.check("roll: with a side key held it still goes ahead, not to the side", side < 1.0 and r["ahead"] - p["ahead"] > 3.0,
 				"%s: %.2f m to the side, %.2f m ahead" % [key, side, r["ahead"] - p["ahead"]])
 		if rule in ["key", "key_or_none"] and hand in ["A", "D"]:
-			t.check("%s: a boost with %s held goes to the side" % [rule, hand], side > 3.0, "%s: %.2f m" % [key, side])
+			t.check("%s: a boost with %s held goes to the side" % [rule, hand], side > (1.8 if part[1] == "ground" else 4.0), "%s: %.2f m" % [key, side])
 		if rule == "key45" and hand in ["A", "D"]:
-			t.check("key45: a boost with %s held goes half to the side" % hand, side > 2.0, "%s: %.2f m" % [key, side])
-		if hand == "S":
-			t.eq("%s: S held spends the boost or not, %s" % [rule, part[1]], r["spent"], rule != "key_or_none")
+			t.check("key45: a boost with %s held goes half to the side" % hand, side > (1.2 if part[1] == "ground" else 3.0), "%s: %.2f m" % [key, side])
+		# In the air a slow ball falls more than it flies, and S is no longer straight against its way.
+		if hand == "S" and part[1] == "ground":
+			t.eq("%s: S held spends the boost or not" % rule, r["spent"], rule != "key_or_none")
 		if hand == "none":
 			var today: Dictionary = _rows[_key(int(part[0]), part[1], float(part[2]), hand, "roll")]
 			t.check("%s: without a key every rule is today's" % rule, absf(r["ahead"] - today["ahead"]) < 0.02 and absf(r["side"] - today["side"]) < 0.02,

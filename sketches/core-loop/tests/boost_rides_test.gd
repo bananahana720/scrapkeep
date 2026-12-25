@@ -19,23 +19,24 @@ const W := Vector2(0, 1)
 const A := Vector2(-1, 0)
 const S := Vector2(0, -1)
 const LOOP_R := 12.0
-const PARTS := 72
+const PARTS := 180
 const LOOP_AT := Vector3(0, 0, 0)
 const SLOPE_AT := Vector3(500, 0, 0)
 const AIR_AT := Vector3(-500, 100, 0)
 const SETTLE_S := 1.0 / 15.0
 const LATER_S := 0.5
-# where, the angle there (of the slope, along the loop, or of the flight), the speed, the key
+# where, the angle there (of the slope, along the loop, or of the flight), the speed, the key. Into a loop the ball rolls
+# from the bottom at that speed, because the grip on the wall comes only with the roll up to it.
 const RIDES := {
 	"slope 25 up, W": ["slope", 25.0, 15.0, W],
 	"slope 45 up, W": ["slope", 45.0, 20.0, W],
 	"slope 60 up, W": ["slope", 60.0, 25.0, W],
 	"slope 45 up, A": ["slope", 45.0, 20.0, A],
 	"slope 45 down, S": ["slope", -45.0, 15.0, S],
-	"loop bottom, W": ["loop", 0.0, 27.0, W],
-	"loop upright part, W": ["loop", 85.0, 27.0, W],
-	"loop past upright, W": ["loop", 98.0, 27.0, W],
-	"loop roof, W": ["loop", 165.0, 27.0, W],
+	"loop bottom, W": ["loop", 4.0, 32.0, W],
+	"loop upright part, W": ["loop", 80.0, 32.0, W],
+	"loop past upright, W": ["loop", 96.0, 32.0, W],
+	"loop roof, W": ["loop", 150.0, 32.0, W],
 	"off a ramp, rising, W": ["air", 40.0, 20.0, W],
 	"off a ramp, rising, A": ["air", 40.0, 20.0, A],
 	"off a ramp, rising, S": ["air", 40.0, 20.0, S],
@@ -111,10 +112,8 @@ func _ride(ride: String, rule: String) -> Dictionary:
 			PhysicsServer3D.body_set_state(_slope.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, _slope.global_transform)
 			at = SLOPE_AT + lean.y * 1.02
 		"loop":
-			# It starts as far back along the ring as it rolls before the press.
-			angle -= row[2] * SETTLE_S / (LOOP_R - 1.0)
-			lean = _lean(angle)
-			at = LOOP_AT + _loop_point(angle) + lean.y * 1.52
+			lean = _lean(0.0)
+			at = LOOP_AT + _loop_point(0.0) + lean.y * 1.52
 	_tuning.set_option("boost_steer", "roll" if rule == "" else rule)
 	var way := -lean.z
 	if row[0] == "back":
@@ -124,8 +123,14 @@ func _ride(ride: String, rule: String) -> Dictionary:
 	_player.reset_to(at, way * row[2])
 	_player.state.boost_cooldown = 0.0
 	_player.state.boost_buffer = 0.0
-	for i in roundi(SETTLE_S * hz):
-		await physics_frame
+	if row[0] == "loop":
+		for i in 2 * hz:
+			if _along_loop(_player.ball_position()) >= angle:
+				break
+			await physics_frame
+	else:
+		for i in roundi(SETTLE_S * hz):
+			await physics_frame
 	var from: Vector3 = _player.ball_position()
 	var before: float = _player.body().linear_velocity.length()
 	var grounded: bool = _player.state.grounded
@@ -143,6 +148,11 @@ func _ride(ride: String, rule: String) -> Dictionary:
 # Up is square to the ground, forward is up the slope or on along the ring.
 func _lean(angle: float) -> Basis:
 	return Basis(Vector3.RIGHT, Vector3(0, cos(angle), sin(angle)), Vector3(0, -sin(angle), cos(angle)))
+
+
+# How far round the ring from its lowest point, 0 to TAU.
+func _along_loop(at: Vector3) -> float:
+	return fposmod(atan2(LOOP_AT.z - at.z, LOOP_AT.y + LOOP_R - at.y), TAU)
 
 
 # The middle of a slab of the ring, whose inner face lies half a metre further in.
