@@ -26,6 +26,21 @@ const SPREAD := 9.0
 const WIDTH := 8.0
 const HEIGHT := 7.0
 const SLOPE_BELOW := 4.0
+# How far from a gate's middle a ball still goes through it.
+const REACH := WIDTH * 0.5 + 1.0
+# The gates in a map's slots are one row: a ball that crosses it between two of them goes to the nearer gate, or to the
+# nearest one that is up. The row ends REACH past its outer gates. A map whose slots say "open_gaps" has no such row.
+# The gate a ball is about to go to stands lit from LIT_S before the line, and until LIT_BACK_S if the ball slows.
+# Another gate takes the light, and with it the ball, only once it is nearer by LIT_STAY_M and has been so for LIT_TURN_S.
+const LIT_S := 1.0
+const LIT_BACK_S := 1.3
+const LIT_STAY_M := 1.5
+const LIT_TURN_S := 0.12
+# No gate ahead for this long puts the light out.
+const LIT_HOLD_S := 0.25
+const LIT_FADE_S := 0.12
+# A ball that is further than this from its last step was put somewhere else: it crossed nothing on the way.
+const LEAP_M := 8.0
 # A gate standing in one of the map's slots remembers a ball that came in from outside and went through while the gate
 # was still shut, no flatter to its line than 30 degrees (ONWARD). Once its bar is up the ball gets its card, if it is
 # still behind the gate and the stick presses on (PRESSES) or it rolls on (ROLLS_MS). Steering or rolling back ends it.
@@ -100,6 +115,11 @@ var _spin := 0.0
 var _warned_blocked := false
 var _fixed := false
 var _one_way := false
+var _closed_row := false
+var _lit := -1
+# The gate the ball last headed for, and for how long now.
+var _ahead := -1
+var _ahead_s := 0.0
 # Which gates the ball has been in front of, outside their mouths, and the shut gate it went through last (-1: none).
 var _in_front: Array[bool] = []
 var _passed := -1
@@ -170,47 +190,132 @@ func step(ball: Vector3) -> void:
 	if dt > 0.0 or _step_tick < 0:
 		_step_tick = tick
 		_step_at = ball
+	var leaps := _last_at.is_finite() and ball.distance_to(_last_at) > LEAP_M
+	var from := _last_at if _last_at.is_finite() and not leaps else ball
 	for i in offers.size():
-		var offer: Dictionary = offers[i]
-		var rel: Vector3 = ball - offer["at"]
-		var along: float = rel.dot(offer["facing"])
-		var was: float = _last_side.get(i, along)
-		_last_side[i] = along
-		var mouth := in_mouth(rel, offer["facing"])
+		var mouth := in_mouth(ball - offers[i]["at"], offers[i]["facing"])
 		if dt > 0.0:
 			_slow_s[i] = _slow_s[i] + dt if mouth and speed <= SLOW_MS and dt <= SLOW_GAP_S else 0.0
-		_remember(i, ball, was, along, mouth)
 		if not _armed[i] and _seen_s[i] >= READY_S and (not mouth or _slow_s[i] >= SLOW_S):
 			_armed[i] = true
 			_both_ways[i] = mouth
 			set_gate_state(i, "ready")
-			unbarred.emit(i, offer["at"])
-		var through := was < 0.0 and along >= 0.0
-		if (_both_ways[i] or (_fixed and not _one_way)) and was > 0.0 and along <= 0.0:
-			through = true
-		if through and _armed[i] and inside_arch(rel, offer["facing"]):
-			_choose(i)
-			return
+			unbarred.emit(i, offers[i]["at"])
+	for i in offers.size():
+		var along: float = (ball - (offers[i]["at"] as Vector3)).dot(offers[i]["facing"])
+		var was: float = along if leaps else _last_side.get(i, along)
+		_last_side[i] = along
+		var onward := was < 0.0 and along >= 0.0
+		if onward or (_takes_back(i) and was > 0.0 and along <= 0.0):
+			# Where the ball cut the gate's line: with a crowd alive the steps lie six ticks apart.
+			if gate_at(from.lerp(ball, was / (was - along))) == i:
+				if _armed[i]:
+					_choose(i)
+					return
+				if onward and _remembers(i, ball - from):
+					_passed = i
+					_passed_up_s = -1.0
+		_in_front[i] = along < 0.0 and (_in_front[i] or not in_mouth(ball - offers[i]["at"], offers[i]["facing"]))
 	_give_late(ball, dt)
+	if dt > 0.0 and not offers.is_empty():
+		var ahead := _gate_ahead(ball, (ball - from) / dt)
+		_ahead_s = _ahead_s + dt if ahead == _ahead else 0.0
+		_ahead = ahead
+		if _lit < 0 or _ahead_s >= (LIT_HOLD_S if ahead < 0 else LIT_TURN_S):
+			_light(ahead)
 	_last_at = ball
+
+
+# The gate a ball goes to that cuts the gates' line at `cut`, -1 for none.
+func gate_at(cut: Vector3) -> int:
+	var near := _nearest(cut, false)
+	if near < 0:
+		return -1
+	var rel: Vector3 = cut - offers[near]["at"]
+	if inside_arch(rel, offers[near]["facing"]):
+		return near
+	if not _closed_row or not _in_gap(cut) or rel.y >= HEIGHT or rel.y <= -SLOPE_BELOW:
+		return -1
+	var up := _nearest(cut, true)
+	return up if up >= 0 else near
+
+
+# Which gate stands lit, -1 for none: the one the ball goes to if it rolls on as it does.
+func lit() -> int:
+	return _lit
+
+
+func _nearest(at: Vector3, only_up: bool) -> int:
+	var best := -1
+	var best_m := INF
+	for i in offers.size():
+		var aside := sideways(at - offers[i]["at"], offers[i]["facing"]) - (LIT_STAY_M if i == _lit else 0.0)
+		if aside < best_m and (_armed[i] or not only_up):
+			best = i
+			best_m = aside
+	return best
+
+
+func _in_gap(at: Vector3) -> bool:
+	var sides := offers.map(func(offer: Dictionary) -> float: return (at - offer["at"]).dot(offer["facing"].cross(Vector3.UP)))
+	return sides.min() < 0.0 and sides.max() > 0.0
+
+
+func _takes_back(i: int) -> bool:
+	return _both_ways[i] or (_fixed and not _one_way)
+
+
+# Whether shut gate `i` remembers a ball that goes to it `way`.
+func _remembers(i: int, way: Vector3) -> bool:
+	var level := way * Vector3(1.0, 0.0, 1.0)
+	return _fixed and visible and _in_front[i] and level.dot(offers[i]["facing"]) >= level.length() * ONWARD
+
+
+func _gate_ahead(ball: Vector3, velocity: Vector3) -> int:
+	if _passed >= 0:
+		return _passed
+	var facing: Vector3 = offers[0]["facing"]
+	var along: float = (ball - offers[0]["at"]).dot(facing)
+	var closes := -signf(along) * velocity.dot(facing)
+	if closes <= 0.0 or absf(along) > closes * (LIT_S if _lit < 0 else LIT_BACK_S):
+		return -1
+	var cut := ball + velocity * absf(along) / closes
+	var i := gate_at(cut)
+	if i < 0:
+		return -1
+	if along > 0.0:
+		return i if _armed[i] and _takes_back(i) else -1
+	return i if _armed[i] or _remembers(i, velocity) else -1
+
+
+# The lit gate wears a second, wider frame with an arrow on each post into its mouth, the same from both sides.
+func _light(index: int) -> void:
+	if index == _lit:
+		return
+	for i: int in [_lit, index]:
+		var mark := _gates[i].get_node_or_null("Lit") as Node3D if i >= 0 and i < _gates.size() else null
+		if mark == null:
+			continue
+		var on := i == index
+		if mark.has_meta("fade"):
+			(mark.get_meta("fade") as Tween).kill()
+			mark.remove_meta("fade")
+		mark.visible = on
+		mark.scale = Vector3.ONE
+		if on and not MotionPrefs.reduced_motion and mark.is_inside_tree():
+			mark.scale = Vector3(1.12, 1.06, 1.0)
+			var fade := mark.create_tween()
+			fade.tween_property(mark, "scale", Vector3.ONE, LIT_FADE_S)
+			mark.set_meta("fade", fade)
+	_lit = index
 
 
 func _forget() -> void:
 	_in_front.clear()
 	_passed = -1
+	_lit = -1
+	_ahead = -1
 	_last_at = Vector3.INF
-
-
-func _remember(i: int, ball: Vector3, was: float, along: float, mouth: bool) -> void:
-	if was < 0.0 and along >= 0.0 and _fixed and visible and not _armed[i] and _in_front[i] and _last_at.is_finite():
-		var facing: Vector3 = offers[i]["facing"]
-		var way := (ball - _last_at) * Vector3(1.0, 0.0, 1.0)
-		# Where the ball cut the gate's line: with a crowd alive the steps lie six ticks apart.
-		var cut := _last_at.lerp(ball, was / (was - along)) - (offers[i]["at"] as Vector3)
-		if way.dot(facing) >= way.length() * ONWARD and inside_arch(cut, facing):
-			_passed = i
-			_passed_up_s = -1.0
-	_in_front[i] = along < 0.0 and (_in_front[i] or not mouth)
 
 
 func _give_late(ball: Vector3, dt: float) -> void:
@@ -242,6 +347,7 @@ func _choose(index: int) -> void:
 func take(index: int) -> void:
 	if index < 0 or index >= offers.size() or _seen_s[index] < READY_S:
 		return
+	_light(-1)
 	set_gate_state(index, "taken")
 	var gate: Node3D = _gates.pop_at(index)
 	gate.reparent(get_parent())
@@ -283,7 +389,7 @@ static func sideways(rel: Vector3, facing: Vector3) -> float:
 
 
 static func inside_arch(rel: Vector3, facing: Vector3) -> bool:
-	return sideways(rel, facing) <= WIDTH * 0.5 + 1.0 and rel.y < HEIGHT and rel.y > -SLOPE_BELOW
+	return sideways(rel, facing) <= REACH and rel.y < HEIGHT and rel.y > -SLOPE_BELOW
 
 
 # Whether a ball at `rel` from a gate stands in its mouth. A gate arms only while the ball is out of it, so a ball
@@ -393,6 +499,7 @@ func _place(ball: Vector3, heading: Vector3) -> void:
 	var plan := choose_placement(ball, heading)
 	_fixed = plan.get("fixed", false)
 	_one_way = plan.get("one_way", false)
+	_closed_row = _fixed and not plan.get("open_gaps", false)
 	var facing: Vector3 = plan["facing"]
 	for i in _ids.size():
 		var at: Vector3 = plan["spots"][i]
@@ -453,12 +560,12 @@ func _slot_plan(count: int) -> Dictionary:
 			if slots.size() > 1 and absf(_terrain.height(at.x, at.y) - ground) > SLOT_LINE_DROP:
 				return {}
 			spots.append(_terrain.drop_point(at.x, at.y, 0.0))
-		return {"facing": facing, "spots": spots, "climb": 0.0, "distance": 0.0, "blocked": false, "fixed": true, "one_way": slots[0].get("one_way", false)}
+		return {"facing": facing, "spots": spots, "climb": 0.0, "distance": 0.0, "blocked": false, "fixed": true, "one_way": slots[0].get("one_way", false), "open_gaps": slots[0].get("open_gaps", false)}
 	for i in count:
 		var pick := (slots.size() - 1) / 2 if count == 1 else roundi(float(i) * (slots.size() - 1) / (count - 1))
 		var at: Vector2 = slots[mini(pick, slots.size() - 1)]["at"]
 		spots.append(_terrain.drop_point(at.x, at.y, 0.0))
-	return {"facing": facing, "spots": spots, "climb": 0.0, "distance": 0.0, "blocked": false, "fixed": true, "one_way": slots[0].get("one_way", false)}
+	return {"facing": facing, "spots": spots, "climb": 0.0, "distance": 0.0, "blocked": false, "fixed": true, "one_way": slots[0].get("one_way", false), "open_gaps": slots[0].get("open_gaps", false)}
 
 
 func _candidate(ball: Vector3, ground: float, facing: Vector3, distance: float, spread: float, count: int, exclude: Array) -> Dictionary:
@@ -623,6 +730,18 @@ func _gate_lock_bar_mesh() -> ArrayMesh:
 	)
 
 
+func _gate_lit_mesh() -> ArrayMesh:
+	return _cached_mesh("gate_lit", func(st: SurfaceTool):
+		var side := WIDTH * 0.5 + 0.85
+		CraftMeshes.bevel_box(st, Vector3(0.0, HEIGHT + 0.62, 0.0), Vector3(side * 2.0 + 0.4, 0.4, 0.5), 0.04, 0.8)
+		for sx: float in [-1.0, 1.0]:
+			CraftMeshes.bevel_box(st, Vector3(sx * side, (HEIGHT + 0.8) * 0.5, 0.0), Vector3(0.4, HEIGHT + 0.8, 0.5), 0.04, 0.8)
+			for sy: float in [-1.0, 1.0]:
+				CraftMeshes.bevel_box(st, Vector3.ZERO, Vector3(1.7, 0.42, 0.5), 0.04, 0.8,
+					Transform3D(Basis(Vector3.BACK, -sx * sy * PI * 0.25), Vector3(sx * (side - 0.95), HEIGHT * 0.5 + sy * 0.5, 0.0)))
+	)
+
+
 static func _gate_topper_mesh(rarity: String) -> ArrayMesh:
 	var resolved := ItemGen.resolve_rarity(rarity)
 	var st := SurfaceTool.new()
@@ -757,6 +876,17 @@ func _build_gate(at: Vector3, facing: Vector3, offer: Dictionary) -> Node3D:
 	lock_bar.position = Vector3(0.0, HEIGHT * 0.48, 0.0)
 	lock_bar.visible = false
 	frame.add_child(lock_bar)
+
+	var lit_mark := Node3D.new()
+	lit_mark.name = "Lit"
+	lit_mark.visible = false
+	gate.add_child(lit_mark)
+	var lit_frame := MeshInstance3D.new()
+	lit_frame.name = "LitFrame"
+	lit_frame.mesh = _gate_lit_mesh()
+	lit_frame.material_override = Palette.unshaded(tint.lerp(Color.WHITE, 0.55))
+	lit_frame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lit_mark.add_child(lit_frame)
 
 	var topper_mat := StandardMaterial3D.new()
 	topper_mat.resource_name = "gate_topper"
