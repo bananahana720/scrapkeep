@@ -2447,7 +2447,8 @@ func knows_tune(id: String) -> void:
 	_ear.knows(id)
 
 
-func spin(id: String, live := false, row: Dictionary = {}) -> bool:
+# at: the frame the record starts on, now if it is left out.
+func spin(id: String, live := false, row: Dictionary = {}, at := -1) -> bool:
 	if row.is_empty():
 		row = TuneRows.row(id)
 	if row.is_empty() or not sound_ready:
@@ -2463,21 +2464,22 @@ func spin(id: String, live := false, row: Dictionary = {}) -> bool:
 		_spin_replaced = false
 	spinning = id
 	engine.cancel_pending()
+	var start := maxi(at, engine.clock)
 	if ace_playing():
 		ace.set_bay(false)
 	var source: Dictionary = row["source"]
 	var kind := String(source["kind"])
 	if kind == "menu":
 		var won := bool(source.get("won", true))
-		engine.schedule_mode(engine.clock, MusicEngine.IDLE)
-		engine.menu_theme(source["pack"], won, engine.clock)
-		_ace_named(id if MusicRows.take_manifest(id) != "" else String(source["pack"]), engine.clock, false, won)
+		engine.schedule_mode(start, MusicEngine.IDLE)
+		engine.menu_theme(source["pack"], won, start)
+		_ace_named(id if MusicRows.take_manifest(id) != "" else String(source["pack"]), start, false, won)
 		return true
 	if kind == "boss" or (kind == "pack" and source.has("boss")):
 		_ensure_full_band_bakes()
 		var boss := String(source["boss"])
 		engine.force_track(boss, MusicRows.stage_theme(boss), "1", true)
-		_ace_named(String(source.get("pack", boss)), engine.clock, true, true, _START_OTHER if live else _START_RECORD)
+		_ace_named(String(source.get("pack", boss)), start, true, true, _START_OTHER if live else _START_RECORD)
 		return true
 	var zone := String(source["zone"])
 	var zone_theme := MusicRows.stage_theme(zone)
@@ -2486,7 +2488,7 @@ func spin(id: String, live := false, row: Dictionary = {}) -> bool:
 		_ensure_full_band_bakes()
 	engine.force_track("miniboss" if miniboss else ("warden" if kind == "warden" else "level"), zone_theme)
 	if miniboss:
-		_ace_named("miniboss", engine.clock, true, true, _START_OTHER if live else _START_RECORD)
+		_ace_named("miniboss", start, true, true, _START_OTHER if live else _START_RECORD)
 		return true
 	var tune: String = MusicRows.take_manifest(id) if kind == "pack" and id.begins_with("take-") else (MusicRows.ROWS.get(id, {}).get("ace_manifest", "") if kind == "pack" else "")
 	_select_ace_manifest(tune)
@@ -2496,9 +2498,10 @@ func spin(id: String, live := false, row: Dictionary = {}) -> bool:
 		_ace_flight = false
 		_handover_at = -1
 		_prime_band_parameters()
-		ace.start_level(engine.clock)
+		var fight := kind == "warden" and at > engine.clock
+		ace.start_level(start, fight)
 		engine.grid = ace
-		if kind == "warden":
+		if kind == "warden" and not fight:
 			ace.commit_warden()
 	else:
 		_ace_end()
@@ -2536,7 +2539,8 @@ func _release_spin() -> void:
 		ace.set_bay(false)
 
 
-func radio_play(id: String, record: String, pinned := false) -> bool:
+# after_song: the record waits for the last note of the one that plays. Without it, it cuts in at once.
+func radio_play(id: String, record: String, pinned := false, after_song := false) -> bool:
 	var parent := TuneRows.row(record)
 	if parent.is_empty() or not sound_ready:
 		return false
@@ -2553,7 +2557,11 @@ func radio_play(id: String, record: String, pinned := false) -> bool:
 		row = parent.duplicate()
 		row["source"] = source
 		play_id = id
-	if not spin(play_id, true, row):
+	var at := _hold_to_song_end() if after_song else -1
+	var spun := spin(play_id, true, row, at)
+	if at >= 0:
+		ace.let_go_at_start()
+	if not spun:
 		return false
 	radio_hold = id
 	radio_pinned = pinned
@@ -2571,7 +2579,26 @@ func _radio_respin() -> void:
 		radio_play(_radio_args[0], _radio_args[1], _radio_args[2])
 
 
-func radio_release() -> void:
+# Seconds until the song on the radio has played to its last note: INF while none is known, 0 where no recorded band plays.
+func radio_song_left() -> float:
+	if radio_hold == "":
+		return INF
+	if not ace_playing():
+		return 0.0
+	var end := ace.song_end()
+	return float(end - ace.clock) / Harmony.RATE if end >= 0 else INF
+
+
+# Lets the playing song sound until its end under whatever is started next. Returns that frame, or -1 without one.
+func _hold_to_song_end() -> int:
+	var end := ace.song_end() if ace_playing() else -1
+	if end >= 0:
+		ace.plays_out = true
+	return end
+
+
+# after_song: the score waits for the last note of the song that plays. Without it, it is back on the next bar.
+func radio_release(after_song := false) -> void:
 	if radio_hold == "":
 		return
 	var held_boss := _active_boss_track()
@@ -2602,8 +2629,11 @@ func radio_release() -> void:
 	else:
 		engine.force_track("level", _stage_theme(_stage_now))
 	_moment_playing = ""
-	_ace_return(_stage_now, engine.next_bar())
-	_log_cue(["radio", "score", "bar", engine.next_bar(), 1.0])
+	var at := _hold_to_song_end() if after_song else -1
+	_ace_return(_stage_now, at if at >= 0 else engine.next_bar())
+	if at >= 0:
+		ace.let_go_at_start()
+	_log_cue(["radio", "score", "bar", at if at >= 0 else engine.next_bar(), 1.0])
 
 
 func _radio_drop(reason: String) -> void:
@@ -3476,6 +3506,11 @@ func play_at(kind: String, at: Vector3, db := 0.0, pitch := 1.0, bus := "SFX", s
 	if eff_sound in DANGER_SOUNDS or _is_telegraph(kind, eff_sound):
 		extra_db = _warning_distance_db(eff_sound, at)
 	return play(kind, db + extra_db, pitch, bus, sound_override, priority_override, shot)
+
+
+func _near_ball(at: Vector3, within_m: float) -> bool:
+	var ball = ctx.player if ctx != null else null
+	return ball != null and is_instance_valid(ball) and ball.has_method("shown_position") and at.distance_to(ball.shown_position()) <= within_m
 
 
 func distance_db(at: Vector3) -> float:
@@ -4446,10 +4481,10 @@ func wire_optional() -> void:
 
 
 # A pack calls from where it is. While no fight is on, one call stands for those of its faction that come soon after:
-# they have their marker at the edge of the picture.
+# they have their marker at the edge of the picture. One that arrives close to the ball always calls.
 func _on_pack_arrived(faction: String, at: Vector3, _kinds: Array) -> void:
 	var sound := Rows.sound("pack_arrived", cue_context().merged({"faction": faction}))
-	if not _in_fight() and clock - float(_pack_called_at.get(faction, -INF)) < MixRows.PACK_CALL_APART_S:
+	if not _in_fight() and not _near_ball(at, MixRows.PACK_CALL_NEAR_M) and clock - float(_pack_called_at.get(faction, -INF)) < MixRows.PACK_CALL_APART_S:
 		_log_cue(["pack_arrived", sound, "skip", -1, 1.0])
 		return
 	if play_at("pack_arrived", at, 0.0, 1.0, "SFX", sound):

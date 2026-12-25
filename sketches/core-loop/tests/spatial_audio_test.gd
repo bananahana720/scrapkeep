@@ -355,25 +355,27 @@ func _test_hung_machine(audio) -> void:
 	_reset_pool(audio)
 
 
-# A pack's call comes from the pack, and one call stands for the packs of its faction right behind it.
+# A pack's call comes from the pack, and one call stands for the packs of its faction right behind it, but never for one
+# that arrives close to the ball.
 func _test_pack_calls(audio) -> void:
 	_cam.make_current()
 	_reset_pool(audio)
 	var apart: float = audio.MixRows.PACK_CALL_APART_S
 	var began: float = audio.clock
 	var from := began + apart
-	var near: Vector3 = _cam.global_position + Vector3(12, 0, -8)
-	var far: Vector3 = _cam.global_position + Vector3(-40, 0, 30)
+	var ball: Vector3 = _game.player.shown_position()
+	var near: Vector3 = ball + Vector3(audio.MixRows.PACK_CALL_NEAR_M - 1.0, 0, 0)
+	var far: Vector3 = ball + Vector3(-audio.MixRows.PACK_CALL_NEAR_M - 1.0, 0, 0)
 	var heard: Array = []
-	for row in [["fleet", near, 0.0], ["fleet", far, apart - 0.1], ["swarm", far, apart - 0.1], ["fleet", far, apart + 0.1], ["fleet", near, 2.0 * apart]]:
+	for row in [["fleet", near, 0.0], ["fleet", far, apart - 0.1], ["swarm", far, apart - 0.1], ["fleet", far, apart + 0.1], ["fleet", far, 2.0 * apart], ["fleet", near, 2.0 * apart + 0.05]]:
 		var before: int = audio.cue_log_total
 		audio.clock = from + float(row[2])
 		_game.ctx.events.pack_arrived.emit(row[0], row[1], ["chaser"])
 		heard.append(audio.cues_since(before).filter(func(c): return c[0] == "pack_arrived").map(func(c): return c[2]))
-	_check("outside a fight one pack call in %d s for each faction" % apart, not audio.mix_state() in audio.MixRows.FIGHT_STATES
-		and heard == [["now"], ["skip"], ["now"], ["now"], ["skip"]], "%s: %s" % [audio.mix_state(), heard])
+	_check("outside a fight one pack call in %d s for each faction, and one more for a pack close to the ball" % apart, not audio.mix_state() in audio.MixRows.FIGHT_STATES
+		and heard == [["now"], ["skip"], ["now"], ["now"], ["skip"], ["now"]], "%s: %s" % [audio.mix_state(), heard])
 	var placed: Array = audio.spatial_slots().filter(func(s): return s["playing"] and s["sound"] == "fleet_motif").map(func(s): return s["player"].global_position)
-	_check("each call comes from its pack", placed.size() == 2 and placed[0].is_equal_approx(near) and placed[1].is_equal_approx(far), str(placed))
+	_check("each call comes from its pack", placed.size() == 3 and placed[0].is_equal_approx(near) and placed[1].is_equal_approx(far) and placed[2].is_equal_approx(near), str(placed))
 	# The Reactor's call is also the tick of a vent that charges, and that is a warning: no call may hold it back.
 	_reset_pool(audio)
 	heard.clear()
