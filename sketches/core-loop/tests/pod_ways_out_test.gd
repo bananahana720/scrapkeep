@@ -1,0 +1,227 @@
+extends SceneTree
+
+# A splitter pod's blow can always be left: by a ball that starts from its brakes a third of a second after it sees the
+# ring, with a wall behind it, in a corner, and with three, four or five pods round it (it dashes if they hold it). The blow ends a little inside the
+# ring that is drawn. `--plant-blunt-edge` puts the blow out to the ring again, `--plant-stays` leaves the ball standing.
+
+const Game := preload("res://src/game.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const Pod := preload("res://src/combat/splitter_pod.gd")
+const T := preload("res://tests/support/t.gd")
+const SEEN_S := 0.35
+const WAYS := 24
+# A ball that pushes this long and is still slower than this is held.
+const HELD_S := 0.15
+const HELD_SPEED := 1.5
+const PAST_M := 2.4
+# How near to the ball the pods come down, and how long a case may last.
+const DROP_M := 7.0
+const CASE_S := 9.0
+
+var game
+var t := T.new("pod_ways_out_test")
+var ball := Vector3.ZERO
+var walls: Array[Node] = []
+var pods := []
+var hits := []
+var blows := 0
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	game = Game.new()
+	game.test_mode = true
+	game.table = "park"
+	root.add_child(game)
+	while game.flow == null:
+		await physics_frame
+	game.ctx.calm = true
+	game.ctx.rng.seed = 11
+	game.player.source = Intent.Scripted.new()
+	game.flow.press_start()
+	game.flow.choose_class(0)
+	game.presentation.juice.hit_stop_sink = func(_seconds: float): pass
+	var spawn: Vector3 = game.ctx.terrain.spawn_point(1)
+	ball = game.ctx.terrain.drop_point(spawn.x, spawn.z, 1.05)
+	await _edge()
+	for count in [1, 3, 4, 5]:
+		await _case("%d pods" % count if count > 1 else "one pod", count, [])
+	await _case("a wall behind the ball", 1, [0.0])
+	await _case("a wall and three pods", 3, [0.0])
+	await _case("a corner behind the ball", 1, [-PI * 0.25, PI * 0.25])
+	_clear()
+	game.free()
+	quit(t.verdict())
+
+
+func _clear() -> void:
+	for pod in pods:
+		if is_instance_valid(pod):
+			pod.free()
+	pods.clear()
+	for wall in walls:
+		wall.free()
+	walls.clear()
+	for enemy in get_nodes_in_group("enemy"):
+		enemy.free()
+	game.player.source.hold = {}
+	hits.clear()
+	blows = 0
+
+
+func _pod(at: Vector3) -> Node3D:
+	var pod: Node3D = game.combat.spawn_enemy("splitter_pod", game.ctx.terrain.drop_point(at.x, at.z, 1.0))
+	pod.hp = 1.0e6
+	pod.hit_player.connect(func(amount: float, _shove: Vector3): hits.append(amount))
+	pods.append(pod)
+	return pod
+
+
+# A ball that shows itself on the drawn edge, or a hand's width inside it, is outside. One well inside is hit.
+func _edge() -> void:
+	for edge_m: float in [-0.05, 0.1, 0.6]:
+		var inside_m := edge_m
+		_clear()
+		game.player.reset_to(ball)
+		game.player.source.hold = {"brake_held": true}
+		var pod := _pod(ball + Vector3(6.0, 0.0, 0.0))
+		var ring = null
+		for frame in 720:
+			await physics_frame
+			if ring == null and pod.telegraph() != null:
+				ring = pod.telegraph()
+				if T.plant_active("--plant-blunt-edge"):
+					ring.radius += Pod.EDGE_M
+					inside_m += Pod.EDGE_M
+			if ring != null and pod.blasts == 0:
+				var out: float = ring.radius - inside_m
+				game.player.reset_to(game.ctx.terrain.drop_point(ring.center.x - out, ring.center.z, 1.05))
+			if pod.blasts > 0:
+				break
+		t.eq("a ball %.2f m inside the drawn edge" % edge_m, hits.size() + int(pod.blasts == 0) * 9, int(edge_m > Pod.EDGE_M))
+
+
+func _case(said: String, count: int, behind: Array) -> void:
+	var all_blown := 0
+	for turn in 4:
+		_clear()
+		var toward := Vector3.FORWARD.rotated(Vector3.UP, TAU * turn / 4.0 + 0.3)
+		game.run.set_max_hp(99999.0)
+		game.player.reset_to(ball)
+		game.player.source.hold = {"brake_held": true}
+		for angle in behind:
+			_wall(-toward.rotated(Vector3.UP, angle))
+		for frame in 30:
+			await physics_frame
+		for n in count:
+			var round_m := TAU * n / count if behind.is_empty() else (n - (count - 1) * 0.5) * 0.8
+			_pod(ball + toward.rotated(Vector3.UP, round_m) * (DROP_M + n * 0.4))
+		var spent := await _leave()
+		all_blown += spent
+		t.eq("%s, side %d: nobody is hit" % [said, turn], hits.size(), 0)
+	t.check("%s: pods do blow" % said, all_blown >= 1, "%d in four turns" % all_blown)
+
+
+func _wall(out: Vector3) -> void:
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(24.0, 8.0, 0.6)
+	shape.shape = box
+	body.add_child(shape)
+	body.collision_layer = 1
+	root.add_child(body)
+	body.global_transform = Transform3D(Basis.looking_at(out), ball + out * 1.9)
+	walls.append(body)
+
+
+# The ball stands on its brakes until a ring lies on it, sees it, and takes the way that is out of every ring soonest.
+# Then it brakes again.
+func _leave() -> int:
+	var seen := {}
+	var way := Vector3.ZERO
+	var dashed := false
+	var rolled := 0
+	var rate := Engine.physics_ticks_per_second
+	for frame in int(CASE_S * rate):
+		var at: Vector3 = game.player.shown_position()
+		var rings := pods.filter(func(pod): return is_instance_valid(pod) and pod.telegraph() != null and not pod.spent).map(func(pod): return pod.telegraph())
+		var over := rings.filter(func(ring): return ring.contains(at))
+		for ring in over:
+			seen[ring] = int(seen.get(ring, 0)) + 1
+		var known := over.filter(func(ring): return seen[ring] > int(SEEN_S * rate))
+		if known.is_empty() and over.is_empty():
+			way = Vector3.ZERO
+			dashed = false
+		elif not known.is_empty() and way == Vector3.ZERO:
+			way = _way(at, over)
+			rolled = 0
+		elif way != Vector3.ZERO:
+			rolled += 1
+		if not known.is_empty():
+			# Closed in, or held between two of them: dash between the two that stand widest apart, not at a wall.
+			var held: bool = rolled > int(HELD_S * rate) and game.player.planar_velocity().length() < HELD_SPEED
+			if (way == Vector3.ZERO or held) and not dashed:
+				dashed = true
+				way = _widest(at)
+				if not T.plant_active("--plant-stays"):
+					game.player.source.press["boost_pressed"] = true
+		game.camera.snap(Vector3.FORWARD)
+		if way == Vector3.ZERO or T.plant_active("--plant-stays"):
+			game.player.source.hold = {"brake_held": true}
+		else:
+			game.player.source.hold = {"move": Vector2(way.x, -way.z)}
+		await physics_frame
+		blows = pods.filter(func(pod): return not is_instance_valid(pod) or pod.blasts > 0).size()
+		if blows == pods.size():
+			break
+	return blows
+
+
+func _way(at: Vector3, rings: Array) -> Vector3:
+	var best := INF
+	var pick := Vector3.FORWARD
+	var space := root.world_3d.direct_space_state
+	var body := PhysicsShapeQueryParameters3D.new()
+	body.shape = SphereShape3D.new()
+	body.shape.radius = 0.8
+	body.exclude = [game.player.body().get_rid()]
+	body.transform.origin = at + Vector3.UP * 0.4
+	for n in WAYS:
+		var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * n / WAYS)
+		body.motion = way * 9.0
+		var room: float = 9.0 * space.cast_motion(body)[0]
+		for step in range(1, 36):
+			var there := at + way * step * 0.25
+			if step * 0.25 > room:
+				break
+			if rings.all(func(ring): return not ring.contains(there)):
+				# A way close past another pod counts as longer: that one walks.
+				var past := pods.any(func(pod) -> bool:
+					if not is_instance_valid(pod):
+						return false
+					var to: Vector3 = (pod.global_position - at).slide(Vector3.UP)
+					return to.dot(way) > 0.0 and (to - way * to.dot(way)).length() < PAST_M)
+				var costs := step * 0.25 + (1.5 if past else 0.0)
+				if costs < best:
+					best = costs
+					pick = way
+				break
+	return pick if best < INF else Vector3.ZERO
+
+
+func _widest(at: Vector3) -> Vector3:
+	var best := -INF
+	var pick := Vector3.FORWARD
+	for n in WAYS:
+		var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * n / WAYS)
+		if walls.any(func(wall): return way.dot((wall.global_position - at).normalized()) > 0.3):
+			continue
+		var near: float = pods.filter(func(pod): return is_instance_valid(pod)).map(func(pod): return -absf(way.angle_to((pod.global_position - at).slide(Vector3.UP)))).max()
+		if -near > best:
+			best = -near
+			pick = way
+	return pick
