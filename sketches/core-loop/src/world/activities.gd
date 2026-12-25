@@ -3129,7 +3129,9 @@ func _watch_wall(s: Site, ball: Vector3) -> void:
 	var came := maxf(ahead, s.was_ahead)
 	s.was_ahead = ahead
 	# A blink crosses the front between two ticks.
-	if (came if s.rule.has("boost_only") else ahead) < -1.0 or ahead > WALL_REACH + maxf(0.0, toward) / 30.0 or absf(local.x) > half_w + 1.0 or local.y > tall + 2.0:
+	# A boost can lift the ball high over the whole cache, and the sign asked for it: it opens the wall from up there too.
+	var high := INF if s.lock != null and s.lock.armed() else tall + 2.0
+	if (came if s.rule.has("boost_only") else ahead) < -1.0 or ahead > WALL_REACH + maxf(0.0, toward) / 30.0 or absf(local.x) > half_w + 1.0 or local.y > high:
 		return
 	if _boost_opens(s, toward) if s.rule.has("boost_only") else toward >= ram_bar():
 		_break_wall(s)
