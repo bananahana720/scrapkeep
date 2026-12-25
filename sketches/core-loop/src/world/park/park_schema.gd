@@ -268,6 +268,9 @@ const PIG_FIELDS := {"id": "s", "muzzle": "v2", "period_s": "n", "crew": "s", "r
 # A ball must neither ram a hung machine from the road nor meet the beam after it.
 const HUNG_LOW_M := 7.0
 const HUNG_ROOM_M := 8.0
+# A magnet with a cable of its own sinks this much once its power is gone, and the cable ends at a leg of its beam.
+const FEED_SAG_M := 0.8
+const FEED_LEG_M := 4.0
 const HUNG_SPAN_M := 24.0
 # Or it hangs in the ball's way on purpose, with its feet just off the ground, and slides to where the ball comes.
 const HUNG_IN_WAY_M := 2.6
@@ -487,6 +490,8 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		if rakes[id].has("hangs") and _fields(out, id, rakes[id]["hangs"], HUNG_FIELDS) \
 				and (float(rakes[id]["hangs"]["up_m"]) < HUNG_LOW_M or float(rakes[id]["hangs"]["up_m"]) > float(rakes[id]["rise"]) - HUNG_ROOM_M):
 			_add(out, id, "range", "the machine hangs %d m up or more, and %d m or more under the beam" % [HUNG_LOW_M, HUNG_ROOM_M])
+		if rakes[id].has("feed"):
+			_feed_line(out, id, rakes[id])
 	var pigs := _rows(out, park, "pig_rows", PIG_FIELDS) if park.has("pig_rows") else {}
 	for id in pigs:
 		if float(pigs[id]["period_s"]) <= 0.0:
@@ -869,6 +874,20 @@ static func _sunk_row(out: Array, id: String, row: Dictionary) -> void:
 		_add(out, id, "rect", "rect must be [x, z, width, depth] with both sizes above 0")
 	if float(row["drop_m"]) <= 0.0:
 		_add(out, id, "drop", "drop_m %s must be above 0" % str(row["drop_m"]))
+
+
+static func _feed_line(out: Array, id: String, row: Dictionary) -> void:
+	var line = row["feed"]
+	if not line is Array or line.size() < 2 or not line.all(func(p): return _is_vec(p, 2)):
+		_add(out, id, "points", "feed must be two or more [x, z] points, from the engine to a leg of the beam")
+		return
+	var end := Vector2(line[-1][0], line[-1][1])
+	var half := Vector2.from_angle(-deg_to_rad(float(row["yaw_deg"]))) * float(row["span"]) * 0.5
+	var at := Vector2(row["at"][0], row["at"][1])
+	if minf(end.distance_to(at + half), end.distance_to(at - half)) > FEED_LEG_M:
+		_add(out, id, "range", "the cable ends %d m or less from a leg of the beam" % FEED_LEG_M)
+	if row.has("hangs") and float(row["hangs"]["up_m"]) - FEED_SAG_M < HUNG_LOW_M:
+		_add(out, id, "range", "a machine on a magnet with a cable hangs %.1f m up or more" % (HUNG_LOW_M + FEED_SAG_M))
 
 
 static func _trough_row(out: Array, id: String, row: Dictionary) -> void:
