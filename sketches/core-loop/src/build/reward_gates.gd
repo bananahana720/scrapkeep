@@ -53,6 +53,10 @@ const SPREADS := [SPREAD, 6.0]
 const CLIMB_TOLERANCE := 0.75
 const PATH_SAMPLES := 6
 const PROBE_RADIUS := 1.0
+# The probe stands a ball's width off the ground along its slope, read over this step; ground drawn in flat pieces may
+# stand up to PROBE_LIFT above its height.
+const SLOPE_STEP := 0.5
+const PROBE_LIFT := 0.05
 # A gate is taken by rolling in through it: a ball's width must be clear this far straight in, and RUN_OUT past it.
 const RUN_IN := 12.0
 const RUN_OUT := 6.0
@@ -475,8 +479,7 @@ func _candidate(ball: Vector3, ground: float, facing: Vector3, distance: float, 
 		for k in PATH_SAMPLES + 1:
 			var p := ball.lerp(spot, float(k) / PATH_SAMPLES)
 			climb = maxf(climb, _terrain.height(p.x, p.z) - ground)
-		if _segment_blocked(ball, spot, exclude) or _segment_blocked(spot - facing * RUN_IN, spot, exclude) \
-				or _segment_blocked(spot, spot + facing * RUN_OUT, exclude):
+		if _segment_blocked(ball, spot, exclude) or _lane_blocked(spot, facing, exclude):
 			blocked = true
 	var result := {"facing": facing, "spots": spots, "climb": climb, "distance": distance, "blocked": blocked}
 	if blocked:
@@ -507,6 +510,15 @@ func _prop_probe_exclude() -> Array:
 	return exclude
 
 
+# Whether a ball can roll straight in through a gate standing at `at` and facing `facing`.
+func lane_clear(at: Vector3, facing: Vector3) -> bool:
+	return not _lane_blocked(at, facing, _prop_probe_exclude())
+
+
+func _lane_blocked(spot: Vector3, facing: Vector3, exclude: Array) -> bool:
+	return _segment_blocked(spot - facing * RUN_IN, spot, exclude) or _segment_blocked(spot, spot + facing * RUN_OUT, exclude)
+
+
 func _segment_blocked(from_xz: Vector3, to_xz: Vector3, exclude: Array) -> bool:
 	if not is_inside_tree():
 		return false
@@ -516,8 +528,8 @@ func _segment_blocked(from_xz: Vector3, to_xz: Vector3, exclude: Array) -> bool:
 	var space := world.direct_space_state
 	if space == null:
 		return false
-	var from := Vector3(from_xz.x, _terrain.height(from_xz.x, from_xz.z) + PROBE_RADIUS, from_xz.z)
-	var to := Vector3(to_xz.x, _terrain.height(to_xz.x, to_xz.z) + PROBE_RADIUS, to_xz.z)
+	var from := _probe_centre(from_xz)
+	var to := _probe_centre(to_xz)
 	var sphere := SphereShape3D.new()
 	sphere.radius = PROBE_RADIUS
 	var query := PhysicsShapeQueryParameters3D.new()
@@ -527,6 +539,21 @@ func _segment_blocked(from_xz: Vector3, to_xz: Vector3, exclude: Array) -> bool:
 	query.transform = Transform3D(Basis.IDENTITY, from)
 	query.motion = to - from
 	return space.cast_motion(query)[1] < 1.0
+
+
+# Held straight up over a bank, a ball-sized probe would touch the very ground a ball rolls on, and in a boss bowl that
+# ground is one body with the pieces standing on it.
+func _probe_centre(at: Vector3) -> Vector3:
+	var h: float = _terrain.height(at.x, at.z)
+	var rise_x := maxf(_rise(h, at.x + SLOPE_STEP, at.z), _rise(h, at.x - SLOPE_STEP, at.z))
+	var rise_z := maxf(_rise(h, at.x, at.z + SLOPE_STEP), _rise(h, at.x, at.z - SLOPE_STEP))
+	var slope := Vector2(rise_x, rise_z) / SLOPE_STEP
+	return Vector3(at.x, h + PROBE_RADIUS * sqrt(1.0 + slope.length_squared()) + PROBE_LIFT, at.z)
+
+
+func _rise(h: float, x: float, z: float) -> float:
+	var there: float = _terrain.height(x, z)
+	return absf(there - h) if is_finite(there) else 0.0
 
 
 static func rarity_color(rarity: String) -> Color:
