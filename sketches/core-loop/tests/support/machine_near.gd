@@ -7,8 +7,10 @@ var range_m := 20.0
 var winding := false
 # Where a blow it strikes from afar will land.
 var mark: Node3D
-# Read by whatever walks the machines (world.gd director_held, audio.gd).
+# Read by whatever walks the machines (world.gd director_held, audio.gd, warning_lamps.gd).
 var kind := ""
+var radius := 1.0
+var half_height := 1.0
 var _ball
 var _game
 

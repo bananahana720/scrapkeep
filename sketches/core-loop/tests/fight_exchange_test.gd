@@ -29,7 +29,7 @@ const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const RATES := [60, 90, 120]
 const FLIGHT_S := 1.9
 const PLANTS := {
-	"--plant-crowd": ["and node.winding_up() \\\n", "\\\n"],
+	"--plant-crowd": ["and node.winding_up() \\\n\t\t\t\tand (_near(node.global_position, at, NEAR_M) or", "and (_near(node.global_position, at, 60.0) or"],
 	"--plant-no-reach": ["<= metres", "<= 1000.0"],
 	"--plant-windup": ["(_near(node.global_position, at, NEAR_M) or", "(false or"],
 	"--plant-mark": ["or _mark_near(node.telegraph(), at))", "or false)"],

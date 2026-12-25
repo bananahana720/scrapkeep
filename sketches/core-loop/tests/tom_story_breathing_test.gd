@@ -63,7 +63,7 @@ func _fresh_profile() -> Profile:
 
 
 func _quiet() -> void:
-	_foe.fight(false)
+	_game.ctx.screen_busy.fight_over()
 	_settle_ball()
 	_bubble.stand_down()
 	_bubble.hide()
@@ -273,6 +273,8 @@ func _check_wire_hint() -> void:
 	_stage_card_gone()
 	_bubble._process(0.1)
 	_t.check("The Flume crew is still talking", _bubble.visible and _bubble.caller() != "patch", _bubble.text)
+	# The new stage took the machine away.
+	_foe = MachineNear.stand(_game)
 	_foe.fight(true)
 	events.enemy_killed.emit("rogue_crane", Vector3.ZERO, 0)
 	_foe.fight(false)

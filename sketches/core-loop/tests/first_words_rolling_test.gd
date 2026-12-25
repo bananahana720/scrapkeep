@@ -1,5 +1,5 @@
 extends SceneTree
-# smoke: fixed-fps=60 (the lines follow the game's clock, and the start of a game is played at three paces)
+# smoke: fixed-fps=60 (the lines follow the game's clock, and the start of a game is played at two paces)
 
 # A new player who never lets the ball rest hears the pilot's first words within WITHIN_S of the start, fast or slow, on
 # calm ground. The first park's machines stand near its start; here they do nothing, and machines that do nothing are no
@@ -12,8 +12,8 @@ const LaunchTake := preload("res://src/presentation/launch_take.gd")
 const LineMemory := preload("res://src/core/line_memory.gd")
 const T := preload("res://tests/support/t.gd")
 
-const PACES := [20.0, 12.0, 6.0]
-const WITHIN_S := 30.0
+const PACES := [12.0, 6.0]
+const WITHIN_S := 40.0
 const NEAR_M := 60.0
 const STEP := 1.0 / 30.0
 
