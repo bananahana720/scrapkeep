@@ -31,6 +31,7 @@ var _game
 func _initialize() -> void:
 	_check_window_share_dial()
 	_game = Game.new()
+	_game.table = "park"
 	_game.test_mode = true
 	root.add_child(_game)
 	_run_live.call_deferred()
@@ -783,6 +784,7 @@ func _check_world_one_resume_preserves_saved_tree() -> void:
 	var want_picks: Array[String] = ["t_saw_flurry", "t_heavy_paw"]
 	# Build a genuine Stage 2 World-1 entrance document via Game/RunState/RunStore.
 	var writer = Game.new()
+	writer.table = "park"
 	writer.test_mode = true
 	writer.run_store_path = save_path
 	root.add_child(writer)
@@ -812,6 +814,7 @@ func _check_world_one_resume_preserves_saved_tree() -> void:
 
 	for sd in range(1, 7):
 		var rg = Game.new()
+		rg.table = "park"
 		rg.test_mode = true
 		rg.run_store_path = save_path
 		root.add_child(rg)
@@ -833,6 +836,7 @@ func _check_world_one_resume_preserves_saved_tree() -> void:
 	# and cleanly fills the owed Depth-2 pick once wired.
 	var owed_save_path := OS.get_user_data_dir().path_join("e3-05-resume-owed-%d.json" % OS.get_process_id())
 	var owed_writer = Game.new()
+	owed_writer.table = "park"
 	owed_writer.test_mode = true
 	owed_writer.run_store_path = owed_save_path
 	root.add_child(owed_writer)
@@ -859,6 +863,7 @@ func _check_world_one_resume_preserves_saved_tree() -> void:
 	owed_writer.free()
 
 	var org = Game.new()
+	org.table = "park"
 	org.test_mode = true
 	org.run_store_path = owed_save_path
 	root.add_child(org)

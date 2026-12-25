@@ -43,6 +43,7 @@ func _next_way() -> void:
 		quit(_t.verdict())
 		return
 	_game = Game.new()
+	_game.table = "park"
 	_game.test_mode = true
 	root.add_child(_game)
 	_frame = 0

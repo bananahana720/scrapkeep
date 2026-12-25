@@ -288,6 +288,7 @@ func _launch_card() -> void:
 func _boot() -> void:
 	root.size = Vector2i(1600, 900)
 	_game = Game.new()
+	_game.table = "park"
 	_game.test_mode = true
 	root.add_child(_game)
 	await _frames(3)

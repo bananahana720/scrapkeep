@@ -27,6 +27,7 @@ var game
 
 func _initialize() -> void:
 	game = Game.new()
+	game.table = "park"
 	game.test_mode = true
 	root.add_child(game)
 	_run.call_deferred()

@@ -34,6 +34,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_game = Game.new()
+	_game.table = "park"
 	_game.test_mode = true
 	root.add_child(_game)
 	await physics_frame

@@ -54,6 +54,7 @@ func _run() -> void:
 
 func _die_to(how: String) -> void:
 	var game := Game.new()
+	game.table = "park"
 	game.test_mode = true
 	game.run_store_path = PATH
 	root.add_child(game)

@@ -24,6 +24,7 @@ func _initialize() -> void:
 func _run() -> void:
 	seed(713)
 	var game := Game.new()
+	game.table = "park"
 	game.test_mode = true
 	root.add_child(game)
 	await physics_frame

@@ -23,6 +23,7 @@ func _initialize() -> void:
 	if FileAccess.file_exists(file):
 		DirAccess.remove_absolute(file)
 	_game = Game.new()
+	_game.table = "park"
 	_game.test_mode = true
 	root.add_child(_game)
 	_run.call_deferred()

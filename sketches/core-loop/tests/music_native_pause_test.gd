@@ -41,6 +41,7 @@ func _run() -> void:
 
 func _boot(label: String) -> Game:
 	var game := Game.new()
+	game.table = "park"
 	game.test_mode = true
 	root.add_child(game)
 	game.ctx.calm = true

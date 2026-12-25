@@ -36,6 +36,7 @@ func _frames(count: int) -> void:
 func _run() -> void:
 	root.size = Vector2i(1600, 900)
 	var game := Game.new()
+	game.table = "park"
 	game.test_mode = true
 	root.add_child(game)
 	await _frames(3)
