@@ -3,12 +3,16 @@ extends RefCounted
 # Wide land inside a park that no way leads back from, behind a ridge for instance. A ball that stands or rolls slowly
 # there for LOST_S is lost, and is set back like one that fell out of the park (safe_ground.gd says where to).
 # Only a ball counts that the player has let go of or that gets nowhere, and none in a fight, on a ride or at an event:
-# any of these starts the time again.
+# any of these starts the time again. A machine near by holds the ball too, but only while it comes nearer or strikes:
+# one that cannot get to the ball would shut the player in.
 
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 const LOST_S := 5.0
+const NEARER_M := 1.0
+# With LOST_S after it, a ball beside a machine that does nothing is set back after eleven seconds.
+const FOE_IDLE_S := 6.0
 # The smallest such land in a park has 136 places, the largest that is no trap has 60.
 const PLACES := 100
 const PURPOSE_MPS := 14.0
@@ -17,6 +21,9 @@ const LEVEL_M := 3.0
 
 var _graph
 var _here_s := 0.0
+var _foe_idle_s := 0.0
+# The nearest a machine has come to the ball since it lies here.
+var _foe_m := INF
 # Whether a place is part of such land, for each place asked about so far.
 var _known := {}
 
@@ -27,12 +34,20 @@ func _init(graph) -> void:
 
 
 # `held` takes the ball's place and says whether the player steers, aims or looks about, or a fight, a ride or an event has
-# them there.
-func roll(delta: float, ball: Vector3, velocity: Vector3, on_floor: bool, held: Callable) -> void:
+# them there. `foes` takes it too and says how far off the nearest living machine is, INF for none, and whether one strikes.
+func roll(delta: float, ball: Vector3, velocity: Vector3, on_floor: bool, held: Callable, foes: Callable) -> void:
 	if _graph == null or not on_floor:
 		return
 	var slow := Vector2(velocity.x, velocity.z).length() < PURPOSE_MPS
-	_here_s = _here_s + delta if slow and _on(ball) and not held.call(ball) else 0.0
+	if not slow or not _on(ball) or held.call(ball):
+		came_back()
+		return
+	var foe: Dictionary = foes.call(ball)
+	if foe.strikes or foe.off < _foe_m - NEARER_M:
+		_foe_m = minf(_foe_m, foe.off)
+		_foe_idle_s = 0.0
+	_foe_idle_s += delta
+	_here_s = _here_s + delta if foe.off == INF or _foe_idle_s > FOE_IDLE_S else 0.0
 
 
 # From 0, where the ball is not lost, to 1, where it is.
@@ -42,6 +57,8 @@ func share() -> float:
 
 func came_back() -> void:
 	_here_s = 0.0
+	_foe_idle_s = 0.0
+	_foe_m = INF
 
 
 func _on(ball: Vector3) -> bool:

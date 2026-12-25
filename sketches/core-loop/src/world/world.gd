@@ -1681,8 +1681,9 @@ func _on_rogue_died(_at: Vector3, _scrap: int, body: Node3D) -> void:
 		ctx.given.take(ROGUE)
 
 
-# Whether the player steers, aims or looks about, or a fight, a single machine, a ride or an event near by has them here,
-# so that nobody sets the ball back.
+# Whether the player steers, aims or looks about, or a boss, a ride or an event near by has them here, so that nobody sets
+# the ball back.
+# A fight in the field is not in it: _foes_at knows when that has come to nothing.
 func _held_at(ball: Vector3) -> bool:
 	var hands = ctx.player.intent
 	if hands.busy_hands() or hands.move.length_squared() >= PUSHING and ctx.player.state.velocity.length() >= STUCK_MPS:
@@ -1690,11 +1691,24 @@ func _held_at(ball: Vector3) -> bool:
 	if ctx.camera != null and ctx.camera.looking():
 		return true
 	var busy = ctx.get("screen_busy")
-	if busy != null and (busy.fighting() or busy.riding()):
+	if busy != null and (busy.named_fight() and not busy.field_fight() or busy.riding()):
 		return true
-	return _event_places.values().any(func(at: Vector3) -> bool: return at.distance_to(ball) < EVENT_NEAR_M) \
-		or get_tree().get_nodes_in_group("enemy").any(func(enemy: Node) -> bool:
-			return enemy is Node3D and not (enemy.has_method("is_dead") and enemy.is_dead()) and enemy.global_position.distance_to(ball) < FOE_NEAR_M)
+	return _event_places.values().any(func(at: Vector3) -> bool: return at.distance_to(ball) < EVENT_NEAR_M)
+
+
+# The nearest machine that lives within FOE_NEAR_M of the ball, and whether one strikes. A fight counts as one at the edge.
+func _foes_at(ball: Vector3) -> Dictionary:
+	var busy = ctx.get("screen_busy")
+	var seen := {"off": FOE_NEAR_M if busy != null and busy.fighting() else INF, "strikes": false}
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		if not enemy is Node3D or enemy.has_method("is_dead") and enemy.is_dead():
+			continue
+		var off: float = enemy.global_position.distance_to(ball)
+		if off >= FOE_NEAR_M:
+			continue
+		seen.off = minf(seen.off, off)
+		seen.strikes = seen.strikes or enemy.is_in_group(AttackBudget.ATTACKING) or enemy.has_method("winding_up") and enemy.winding_up()
+	return seen
 
 
 # How lost a ball is on land in the park that no way leads back from, 1 when it is to be set back.
@@ -1712,7 +1726,7 @@ func _watch_ground(delta: float, ball: Vector3) -> void:
 	var grounded: bool = ctx.player.state.grounded
 	terrain.rolled(delta, ball, ctx.player.state.velocity, ctx.player.state.on_floor())
 	if _lost_land != null:
-		_lost_land.roll(delta, ball, ctx.player.state.velocity, ctx.player.state.on_floor(), _held_at)
+		_lost_land.roll(delta, ball, ctx.player.state.velocity, ctx.player.state.on_floor(), _held_at, _foes_at)
 	if _was_grounded and not grounded:
 		_discover(codex_world.note("airborne", {"at": ball, "off_kicker": terrain.map().near_kicker_lip(Vector2(ball.x, ball.z))}))
 	elif grounded and flood.in_basin(ball) and flood.surface_y() > terrain.height(ball.x, ball.z):

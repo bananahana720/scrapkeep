@@ -8,12 +8,13 @@ extends SceneTree
 # - A ball that rests or rolls there below PURPOSE_MPS is lost after five seconds. A faster one never is, nor one in a
 #   fight, nor one in the valley, on the start's plateau or on the Islands' high decks.
 # - In the running game, entered at the Dam as a run is, the ball is back in the park once, when the player has let go or pushes and gets nowhere. It stays
-#   while they steer, brake, aim, look about or fight, or one machine is near. The wind rises for seconds before, and the picture is dark.
+#   while they steer, brake, aim, look about or fight, or a machine comes nearer or strikes. The wind rises for seconds before, and the picture is dark.
 # PLANT --plant-any-land -> any place without a way back counts, however small: the Islands' high decks take the ball away.
 
 const Activities := preload("res://src/world/activities.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const LostLand := preload("res://src/world/lost_land.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const T := preload("res://tests/support/t.gd")
@@ -88,7 +89,7 @@ func _lost_after(hz: int, id: String, at: Vector2, speed: float, held: bool) -> 
 	var ball := Vector3(at.x, graph.py[ParkGraph.lattice_index(at.x, at.y)] + 1.0, at.y)
 	var ticks := 0
 	while keeper.share() < 1.0 and ticks < LIMIT_S * hz:
-		keeper.roll(1.0 / hz, ball, Vector3.RIGHT * speed, true, func(_at: Vector3) -> bool: return held)
+		keeper.roll(1.0 / hz, ball, Vector3.RIGHT * speed, true, func(_at: Vector3) -> bool: return held, func(_at: Vector3) -> Dictionary: return {"off": INF, "strikes": false})
 		ticks += 1
 	return roundf(10.0 * ticks / hz) / 10.0
 
@@ -122,21 +123,32 @@ func _game_fetches() -> void:
 			["rolls on at 10 m/s", 10.0, {"move": Vector2(0.0, 1.0)}],
 			["stands and brakes", 0.0, {"brake_held": true}],
 			["stands and aims a shot", 0.0, {"fire_held": true}],
-			["stands and looks about", 0.0, {}],
-			["is in a fight", 0.0, {}]]:
-		var fight: bool = row[0] == "is in a fight"
-		if fight:
-			game.ctx.events.fight_phase_changed.emit("somebody", 1, 2)
+			["stands and looks about", 0.0, {}]]:
 		var seen: Dictionary = await _stay(game, row[1], row[2], row[0] == "stands and looks about")
 		_t.check("in the game a player who %s is left there" % row[0], seen.backs == 0 and seen.wind == 0.0, str(seen))
+	# Each row: where the machines stand, what they do, and whether the ball is set back in the end.
+	for row: Array in [
+			["a machine 12 m away that cannot get to it", [12.0], "", true],
+			["three machines 45 m away that only wait", [45.0, 47.0, 49.0], "", true],
+			["a machine that comes nearer", [50.0], "nearer", false],
+			["a machine that strikes now and then", [20.0], "strikes", false],
+			["a fight in which a machine strikes", [20.0], "strikes", false],
+			["a fight whose machine cannot get to it", [20.0], "", true]]:
+		var fight: bool = row[0].begins_with("a fight")
+		if fight:
+			game.ctx.events.fight_phase_changed.emit("somebody", 1, 2)
+		var foes: Array = row[1].map(func(off: float): return game.ctx.spawner.spawn_enemy("chaser", game.ctx.terrain.drop_point(BEHIND[0].x + off, BEHIND[0].y, 1.0)))
+		var seen: Dictionary = await _stay(game, -1.0, {}, false, foes, row[2])
+		_t.check("the machines are still there: %s" % row[0], foes.all(func(foe) -> bool: return is_instance_valid(foe) and not foe.is_dead()))
+		if row[3]:
+			_t.check("a ball beside %s is set back once, after eleven seconds" % row[0], seen.backs == 1 and seen.after > 10.0 and seen.after < 12.5, str(seen))
+		else:
+			_t.check("a ball beside %s is left there" % row[0], seen.backs == 0 and seen.wind == 0.0, str(seen))
+		for foe in foes:
+			if is_instance_valid(foe):
+				foe.free()
 		if fight:
 			game.ctx.screen_busy.fight_over()
-	for row: Array in [["one machine 12 m away", 12.0], ["one machine 45 m away", 45.0]]:
-		var foe = game.ctx.spawner.spawn_enemy("chaser", game.ctx.terrain.drop_point(BEHIND[0].x + row[1], BEHIND[0].y, 1.0))
-		var seen: Dictionary = await _stay(game, -1.0, {}, false, foe)
-		_t.check("in the game a ball with %s is left there" % row[0], is_instance_valid(foe) and seen.backs == 0, str(seen))
-		if is_instance_valid(foe):
-			foe.free()
 	for row: Array in [["has let go", -1.0, {}], ["pushes and gets nowhere", 0.0, {"move": Vector2(0.0, 1.0)}]]:
 		var seen: Dictionary = await _stay(game, row[1], row[2], false)
 		_t.check("one who %s is back in the park once, after five seconds" % row[0], seen.backs == 1 and seen.after > 4.5 and seen.after < 6.5, str(seen))
@@ -152,7 +164,7 @@ func _game_fetches() -> void:
 	both = both.filter(func(n: int) -> bool: return LostLand.is_part(flume, n))
 	if _t.check("the Islands have good ground where the Flume's is lost", not both.is_empty(), str(both.size())):
 		var n: int = both[both.size() / 2]
-		var seen: Dictionary = await _stay(game, -1.0, {}, false, null, Vector2(isles.px[n], isles.pz[n]))
+		var seen: Dictionary = await _stay(game, -1.0, {}, false, [], "", Vector2(isles.px[n], isles.pz[n]))
 		_t.check("on the Islands after the Flume a ball on good ground is left alone", seen.backs == 0 and seen.wind == 0.0, str(seen))
 	game.free()
 
@@ -162,21 +174,30 @@ func _settle() -> void:
 		await physics_frame
 
 
-# Nine seconds behind the ridges: how often the ball was set back and when, and what was heard and seen before that.
-func _stay(game, speed: float, keys: Dictionary, looks: bool, foe: Node3D = null, at: Vector2 = BEHIND[0]) -> Dictionary:
+# Nine seconds behind the ridges, with machines near fourteen: how often the ball was set back and when, and what was heard and seen before that.
+func _stay(game, speed: float, keys: Dictionary, looks: bool, foes := [], do := "", at: Vector2 = BEHIND[0]) -> Dictionary:
 	var hz := Engine.physics_ticks_per_second
 	var start: Vector3 = game.ctx.terrain.drop_point(at.x, at.y, 1.1)
 	game.player.reset_to(start, Vector3.ZERO)
+	game.world.ball_set_back()
 	game.player.source.hold = keys
 	var before: Vector3 = game.player.ball_position()
 	var seen := {"backs": 0, "after": -1.0, "wind": 0.0, "warned": 0.0, "dark": 0.0, "at": before}
-	for i in 9 * hz:
+	for foe in foes:
+		foe.set_physics_process(false)
+	for i in (9 if foes.is_empty() else 14) * hz:
 		if speed >= 0.0 and seen.backs == 0:
 			# It rolls to and fro, so that it stays on the same land.
 			game.player.set_velocity_now(Vector3(speed if i / hz % 2 == 0 else -speed, minf(game.player.state.velocity.y, 0.0), 0.0))
-		# The machine keeps its distance, as one that waits does.
-		if is_instance_valid(foe) and i == 0:
-			foe.set_physics_process(false)
+		if i % (4 * hz) == 0:
+			for foe in foes:
+				if do == "nearer":
+					foe.global_position += (before - foe.global_position).limit_length(4.0)
+				elif do == "strikes":
+					foe.add_to_group(AttackBudget.ATTACKING)
+		elif do == "strikes" and i % (4 * hz) == hz / 2:
+			for foe in foes:
+				foe.remove_from_group(AttackBudget.ATTACKING)
 		if looks and i % (hz / 2) == 0:
 			game.camera.look(Vector2(3.0, 0.0))
 		await physics_frame
