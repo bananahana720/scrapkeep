@@ -212,16 +212,17 @@ func _waking_live(player) -> void:
 		player.playing and player.id == "waking_rout" and is_equal_approx(_game.flow._victory_hold, 0.0)
 		and is_equal_approx(_game.flow.victory_veil, Rows.length("waking_rout", false)),
 		"id=%s hold=%.2f veil=%.2f" % [player.id, _game.flow._victory_hold, _game.flow.victory_veil])
-	player.stop_all()
 	_game.hud.clear_achievement_toasts()
-	# The player rolls on in the hall until its scene is over.
-	_game.flow.end_play_out()
-	_game.flow.physics_step(Flow.VICTORY_SECONDS + 0.1)
+	player.advance(Rows.length("waking_rout", false) + 0.01)
 	var waited := 0.0
-	while player.id != "dig_clear" and waited < 20.0:
+	while player.id != "dig_clear" and waited < 6.0:
 		await process_frame
 		waited += _game.get_process_delta_time()
-	_t.eq("36 entering World 3 after Waking defeat plays dig_clear", player.id, "dig_clear")
+	_t.check("36 the win itself says dig_clear, after the rout, and waits for it", player.id == "dig_clear" and _game.flow.state_name() == "victory" and _game.flow.win_still_telling(), "%s in %s" % [player.id, _game.flow.state_name()])
+	# The player leaves the hall in the middle of the word.
+	_game.flow.end_play_out(true)
+	_game.flow.physics_step(0.1)
+	_t.check("36b it does not come along into World 3", _game.run.stage == _game.ctx.stages.first_of(3) and player.id != "dig_clear" and not player.has("dig_clear"), "park %d, %s" % [_game.run.stage, player.id])
 	player.stop_all()
 	mod.exit_arena()
 

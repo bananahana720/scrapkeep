@@ -841,12 +841,9 @@ func _moss_speaking() -> bool:
 	return shop != null and shop.bubble.greeting()
 
 
-# A new place is still showing its name, still owes the stamp for the one before it, or the first driving
-# lesson has not had its time yet. The stamp goes first: a talk has no end for a ball that does not move.
+# A new place is still showing its name, or the first driving lesson has not had its time yet.
 func arriving() -> bool:
-	var presentation = game.get("presentation")
-	return (launch_card != null and launch_card.visible) or (first_steps != null and first_steps.drive_leads()) \
-		or (presentation != null and presentation.clear_pending())
+	return (launch_card != null and launch_card.visible) or (first_steps != null and first_steps.drive_leads())
 
 
 func _hold_crew() -> bool:
