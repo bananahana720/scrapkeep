@@ -15,6 +15,7 @@ const BakeLook := preload("res://src/presentation/bake_look.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Context := preload("res://src/core/context.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
+const Effects := preload("res://src/combat/effects.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const ParkMachines := preload("res://src/world/park_machines.gd")
 const Terrain := preload("res://src/world/terrain.gd")
@@ -253,6 +254,7 @@ func _check_covered_draw() -> void:
 	var planes := flood.find_children("*", "MeshInstance3D", true, false)
 	var foam := flood.find_children("*", "GPUParticles3D", true, false)
 	var powers := warmer.mount("combat_group", 10, "fx_player_1")
+	_check_charge(warmer.mount("combat_group", 10, "fx_effects"))
 	var previews := foam + powers.find_children("*", "GPUParticles3D", true, false)
 	var processes := previews.map(func(p): return weakref(p.process_material))
 	var water: WeakRef
@@ -298,6 +300,29 @@ func _check_covered_draw() -> void:
 		not is_instance_valid(powers) and processes.size() == 4 and processes.all(func(ref): return ref.get_ref() != null))
 
 
+# Everything a demolition charge draws from its pools stands in the warm-up, or the first charge of a fight builds it.
+func _check_charge(warmed: Node3D) -> void:
+	var effects := Effects.new()
+	root.add_child(effects)
+	effects.setup()
+	var owed := _pool_looks(effects)
+	var ready := _pool_looks(warmed)
+	t.check("a charge draws its smoke and its flying bits from pools", owed.size() >= 3, str(owed.values()))
+	var missing := owed.keys().filter(func(look): return not ready.has(look)).map(func(look): return owed[look])
+	t.check("the smoke and the flying bits of a charge are drawn before the first charge", missing.is_empty(), str(missing))
+	effects.free()
+
+
+# What decides how a pool is drawn: its shader, the shape of its mesh and what each piece carries.
+static func _pool_looks(top: Node) -> Dictionary:
+	var out := {}
+	for view: MultiMeshInstance3D in top.find_children("*", "MultiMeshInstance3D", true, false):
+		var many := view.multimesh
+		var mat := view.material_override as ShaderMaterial
+		out[[mat.shader.code.hash(), many.mesh.get_class(), many.use_colors, many.use_custom_data]] = "%s of %s" % [many.mesh.get_class(), view.get_parent().name]
+	return out
+
+
 func _check_stage_extras(warmer: BakeWarm) -> void:
 	warmer.queue_stage_extras(0)
 	var tags := warmer.extra_queue_tags()
@@ -317,6 +342,7 @@ func _check_stage_extras(warmer: BakeWarm) -> void:
 		ActiveDefs.ROWS.keys().all(func(id: String): return tags.has("active:" + id)))
 	t.check("the dam prepares shared combat views and the reactor without Brindle or swarm",
 		tags.has("combat_group:enemy_status") and tags.has("combat_group:fx_horde") and tags.has("combat_group:fx_steam")
+		and tags.has("combat_group:fx_effects")
 		and tags.has("combat_group:misc_reactor_sheet") and not tags.has("combat_group:brindle_status")
 		and not tags.has("combat_group:misc_swarm_pool") and warmer.is_processing() and not warmer.is_warmed())
 	warmer.queue_stage_extras(1, "reactor", "brindle")
