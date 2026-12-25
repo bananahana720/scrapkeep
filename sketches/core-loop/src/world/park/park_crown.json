@@ -1361,7 +1361,7 @@
   {"id": "thrower_landing", "wants": "strike_once", "kind": "launcher", "site": "landing", "recipe": "cannon", "style": "cannon", "at": [0, -437], "radius": 9.0, "target": [0, 73.8, -315], "floor": 46.0, "min_flight": 2.4, "charge": 0.0},
   {"id": "thrower_yard", "wants": "strike", "kind": "launcher", "site": "yard", "recipe": "cannon", "style": "cannon", "at": [0, -77], "radius": 9.0, "target": [0, 105.9, 45], "floor": 46.0, "min_flight": 2.4, "charge": 0.0},
   {"id": "thrower_drum", "wants": "strike", "kind": "launcher", "site": "drum", "recipe": "cannon", "style": "cannon", "at": [0, 233], "radius": 9.0, "target": [0, 136, 350], "floor": 46.0, "min_flight": 2.4, "charge": 0.0},
-  {"id": "raft_line", "kind": "cable", "site": "kite_raft", "recipe": "gauge", "finish": "wind", "from": [-240, 42, -135], "to": [-55, 116, 34], "radius": 12.0, "floor": 26.0},
+  {"id": "raft_line", "kind": "cable", "site": "kite_raft", "recipe": "gauge", "finish": "wind", "from": [-240, 42, -135], "to": [-72, 114.2, 18.5], "radius": 12.0, "floor": 26.0},
   {"id": "drum_locker", "kind": "cracked_wall", "site": "drum", "recipe": "gauge", "finish": "wind", "at": [-66, 104], "size": [10, 6, 1.4], "turn": 1.5708, "cache": {"at": [-58, 104], "face": [-1, 0]}, "codex": {"id": "crown_drum_locker", "title": "Riggers' locker", "category": "world", "name": "Riggers' locker", "hint": "A cracked wall on the Drum Terrace, turned away from the road.", "clue": "Come down off the Drum Terrace's west rim, fast, through the cracked wall", "text": "The drum crew walled up their spare shackles before the storm. They meant to come back on Monday."}}
  ],
  "weather_rows": [

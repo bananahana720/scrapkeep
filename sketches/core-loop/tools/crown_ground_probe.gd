@@ -148,7 +148,7 @@ func _run_set(name: String) -> void:
 			print("CLIMB SUMMARY: %d/6 (>= 40 m/s)" % passed)
 		"side":
 			if not real_ground:
-				lines = [["raft_line", Vector3(-240, 42, -135), Vector3(-55, 116, 34), 12.0, 26.0]]
+				lines = [["raft_line", Vector3(-240, 42, -135), Vector3(-72, 114.2, 18.5), 12.0, 26.0]]
 			var passed := 0
 			var clips := 0
 			for v in [14.0, 26.0]:
