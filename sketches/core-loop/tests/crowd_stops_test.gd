@@ -8,6 +8,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Director := preload("res://src/world/director.gd")
 const Cards := preload("res://src/world/director_cards.gd")
+const Sight := preload("res://src/world/late_sight.gd")
 const Parks := preload("res://src/core/park_defs.gd")
 
 const MOST := 64
@@ -16,10 +17,13 @@ const MOST_BY_GRADE := [64, 80, 83, 86, 90, 93]
 const FAR_M := 200.0
 const NEAR_M := 50.0
 # Longer than the rest a start gives, in which nobody comes and nobody leaves.
-const WAIT_S := 13.0
+const WAIT_S := 20.0
+# When the camera turns round, and how long after it the pack that was ahead must still be there.
+const TURN_S := 1.0
+const UNSEEN_S := 4.5
 
 var _t := T.new("crowd_stops_test")
-# Puts the pack that must stay in the picture behind the camera as well.
+# Puts the pack that must first be in the picture beside the camera as well.
 var _plant := T.plant_active("--plant-unseen")
 var _game
 var _at := Vector3.ZERO
@@ -49,17 +53,19 @@ func _limit() -> void:
 			_t.eq("%s, tier %d: before that it is as large as the clock asks" % [row.map, tier], unlike, [])
 			_t.eq("%s, tier %d: a crowd that may still grow sends nobody away" % [row.map, tier], _sends_away(d, 0.0), false)
 			_t.eq("%s, tier %d: a crowd that may not grow does" % [row.map, tier], _sends_away(d, 900.0), true)
+			d.authored = row.packs.filter(func(pack: Dictionary) -> bool: return pack.kinds.size() > 1)
+			_t.eq("%s, tier %d: one place left is not enough for a pack, so somebody goes" % [row.map, tier], _sends_away(d, 900.0, 1), true)
 	_t.check("machines called for by Overtime still find room", Cards.horde_cap_for(1, 1.0 + 900.0 * Cards.ELAPSED_COEFF_RATE) > MOST)
 
 
-# Whether a full crowd makes room at some step of the next ten seconds.
-func _sends_away(d: Director, from_s: float) -> bool:
+# Whether a crowd with so many places left makes room at some step of the next ten seconds.
+func _sends_away(d: Director, from_s: float, places := 0) -> bool:
 	d.stage_time = from_s
 	d.arrivals.clear()
 	var hz := Engine.physics_ticks_per_second
 	for _i in 10 * hz:
-		d.advance(1.0 / hz, d.cap(), Vector2.ZERO, Vector2.ZERO, Vector2(0.0, 1.0))
-		if d.needs_room(d.cap()):
+		d.advance(1.0 / hz, d.cap() - places, Vector2.ZERO, Vector2.ZERO, Vector2(0.0, 1.0))
+		if d.needs_room(d.cap() - places):
 			return true
 	return false
 
@@ -87,10 +93,14 @@ func _run() -> void:
 		if enemy.has_meta("pack_seq"):
 			_game.world.dismiss(enemy)
 	var ahead: Vector3 = _game.ctx.heading()
-	var away := _pack(9001, -ahead, FAR_M, 3)
-	var seen := _pack(9002, -ahead if _plant else ahead, FAR_M, 3)
-	var elite := _pack(9003, -ahead, FAR_M + 20.0, 2, "elite_pack")
-	var called := _pack(9004, -ahead, FAR_M + 20.0, 2, "called_by")
+	var aside := ahead.cross(Vector3.UP)
+	var away := _pack(9001, aside, FAR_M - 40.0, 3)
+	var open := _open_place(ahead)
+	var seen := _pack(9002, aside if _plant else open, FAR_M if _plant else open.length(), 3)
+	var elite := _pack(9003, aside, FAR_M + 20.0, 2, "elite_pack")
+	var called := _pack(9004, aside, FAR_M + 20.0, 2, "called_by")
+	var wounded := _pack(9005, aside, FAR_M + 20.0, 2)
+	wounded[0].hp *= 0.5
 	var close := []
 	var n := 0
 	while n < MOST and _game.world.director_held() < MOST:
@@ -98,11 +108,16 @@ func _run() -> void:
 		n += 1
 	_game.world.director.paused = false
 	var most := 0
-	for _i in int(WAIT_S * Engine.physics_ticks_per_second):
+	for i in int(WAIT_S * Engine.physics_ticks_per_second):
+		if i == int(TURN_S * Engine.physics_ticks_per_second):
+			_game.camera.yaw += PI
+		if i == int((TURN_S + UNSEEN_S) * Engine.physics_ticks_per_second):
+			_t.eq("a far pack nobody sees leaves", _left(away), 0)
+			_t.eq("one just gone out of the picture stays", _left(seen), 3)
 		await _wait(0.0)
 		most = maxi(most, _game.world.director_held())
-	_t.eq("a far pack nobody sees leaves", _left(away), 0)
-	_t.eq("one in the picture stays", _left(seen), 3)
+	_t.eq("one long out of the picture leaves too", _left(seen), 0)
+	_t.eq("a wounded one stays", _left(wounded), 2)
 	_t.eq("an elite one stays", _left(elite), 2)
 	_t.eq("one that was called for stays", _left(called), 2)
 	_t.eq("those near the ball stay", _left(close), close.size())
@@ -110,6 +125,19 @@ func _run() -> void:
 		"%d now, %d at most" % [_game.world.director_held(), most])
 	_game.free()
 	quit(_t.verdict())
+
+
+# The way to a far place that the player has in the picture and no hill hides.
+func _open_place(ahead: Vector3) -> Vector3:
+	var camera: Camera3D = root.get_camera_3d()
+	for far in range(int(FAR_M) + 40, int(Director.ROOM_M) + 45, -5):
+		for turn in [0.0, 0.1, -0.1, 0.2, -0.2, 0.3, -0.3]:
+			var way := ahead.rotated(Vector3.UP, turn) * far
+			var spot: Vector3 = _game.ctx.terrain.drop_point(_at.x + way.x, _at.z + way.z, 1.5) + Vector3.UP * 2.0
+			if camera.is_position_in_frustum(spot) and Sight.in_the_open(camera, spot):
+				return way
+	_t.check("a far place is in the picture", false)
+	return ahead * FAR_M
 
 
 func _pack(seq: int, way: Vector3, far: float, count: int, mark := "") -> Array:

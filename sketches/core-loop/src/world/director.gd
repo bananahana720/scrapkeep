@@ -594,11 +594,14 @@ static func holds(kind: String, at: Vector2, ball: Vector2) -> bool:
 	return not NEVER_HOLDS.has(kind) and at.distance_to(ball) <= HOLD_M
 
 
-# Whether the next pack is due and finds no room only because the crowd no longer grows. Then a far pack may go for it.
-# A crowd the clock itself holds this small keeps every machine, so nobody comes who would not have come before.
+# Whether the next pack is due and finds no room for all of it, only because the crowd no longer grows. Then a far pack
+# may go for it. A crowd the clock itself holds this small keeps every machine, so nobody comes who would not have come
+# before.
 func needs_room(alive_count: int) -> bool:
-	var there := alive_count + arrivals.size()
-	return mode == "interval" and not paused and not _breathing and not yard_full() and _timer <= ROOM_S and there >= cap() and there < asked_crowd()
+	if mode != "interval" or paused or _breathing or _timer > ROOM_S or yard_full():
+		return false
+	var then: int = alive_count + arrivals.size() + (1 if _next_pack.is_empty() else _next_pack["kinds"].size())
+	return then > cap() and then <= asked_crowd()
 
 
 static func leaves(at: Vector2, ball: Vector2) -> bool:
