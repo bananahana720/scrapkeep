@@ -2,6 +2,7 @@ extends "res://src/combat/creature_counter.gd"
 
 const IslandEdge := preload("res://src/combat/island_edge.gd")
 const RosterHighdraft := preload("res://src/combat/roster_highdraft.gd")
+const NearLens := preload("res://src/combat/near_lens.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 
 const HP := 70.0
@@ -247,6 +248,8 @@ func _hang(center: Vector3, normal: Vector3, low: float, high: float) -> void:
 	nets.append({"center": center, "normal": normal, "side": side, "low": low, "high": high, "live": true,
 		"last": 0.0, "mesh": mesh, "origin": mesh.global_position})
 	_tint(mesh, _mat_slack)
+	for piece in mesh.get_children():
+		piece.set_meta(NearLens.WHOLE, true)
 
 
 func _stay(host: Node3D, foot: Vector3, crown: Vector3) -> void:

@@ -44,7 +44,10 @@ varying flat vec3 ball_view;"""
 const SIGHT_VERTEX := "ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;"
 const SIGHT_FRAGMENT := """float view_dist = length(VERTEX);
 	// A clear line, not a haze: a dot is on the outline or it is not.
-	float near_edge = near_kept.y * step(0.62, 1.0 - abs(dot(normalize(NORMAL), VIEW)));
+	// The rim is a line of few pixels where the surface turns away. By its slant alone a flat side seen from its edge
+	// would count as a whole: boxes left lids in the air.
+	float near_facing = abs(dot(normalize(NORMAL), VIEW));
+	float near_edge = near_kept.y * step(near_facing, min(0.6, 3.0 * fwidth(near_facing)));
 	float coverage = max(smoothstep(lens_fade.x, lens_fade.y, view_dist) * near_kept.x, near_edge) * surface_opacity;
 	// Armour opens in front. Flying scrap also shows through the cage from behind.
 	bool occludes = loose_scrap ? horde_clear_effects : VERTEX.z > ball_view.z;

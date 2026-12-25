@@ -140,8 +140,6 @@ func _goes_down(kind: String) -> void:
 	while absf(body.global_position.y - seat) > 0.001:
 		seat = body.global_position.y
 		await physics_frame
-		if body.manner == "adrift":
-			break
 	await _frames(DOWN_S)
 	var down := upright.angle_to(art.global_basis.y.normalized())
 	var skin := _skin(body)
@@ -150,15 +148,16 @@ func _goes_down(kind: String) -> void:
 	t.eq("%s: and nothing on it can shine by itself" % kind, skin.filter(_shines).map(func(view: Node) -> String: return view.name), [])
 	await _frames(REST_S - DOWN_S)
 	var rest := upright.angle_to(art.global_basis.y.normalized())
-	t.check("%s goes over to one side" % kind, rest > 0.24 and rest < 0.8, "%.0f degrees" % rad_to_deg(rest))
-	t.check("%s is down within a second" % kind, body.manner == "adrift" or down > rest * 0.85, "%.0f of %.0f degrees" % [rad_to_deg(down), rad_to_deg(rest)])
+	# What flew has nothing left to stand on: it goes all the way over.
+	var flat: bool = body.manner == "grounded"
+	t.check("%s goes over to one side" % kind, rest > 1.3 if flat else rest > 0.24 and rest < 0.8, "%.0f degrees" % rad_to_deg(rest))
+	t.check("%s is down within a second" % kind, down > rest * 0.85, "%.0f of %.0f degrees" % [rad_to_deg(down), rad_to_deg(rest)])
 	var slack: Array = body.slack()
 	t.check("%s: something hangs from it" % kind, slack.any(func(part: Dictionary) -> bool: return absf(part.get("goal", 0.0)) > 0.15), str(slack.map(func(part: Dictionary) -> float: return part.get("goal", 0.0))))
 	t.check("%s: and has come to rest" % kind, slack.all(func(part: Dictionary) -> bool: return part.get("still", false)))
-	if body.manner != "adrift":
-		var low := _over_ground(body)
-		t.check("%s lies on the ground" % kind, low > -0.75 and low < 0.15, "%.2f m over it" % low)
-		_rests(body, kind)
+	var low := _over_ground(body)
+	t.check("%s lies on the ground" % kind, low > -0.75 and low < 0.15, "%.2f m over it" % low)
+	_rests(body, kind)
 	t.check("%s has its shadow" % kind, skin.any(func(view: GeometryInstance3D) -> bool: return view.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON))
 	if body.manner == "old_job":
 		_number(kind, skin)
@@ -209,6 +208,8 @@ func _rests(body: Node3D, kind: String) -> void:
 	var drawn := _drawn(body, body.slack())
 	var wide := _touching(drawn)
 	t.check("%s does not stand on one corner" % kind, wide > RESTS_M, "it touches the ground over %.2f m" % wide)
+	if body.manner == "grounded":
+		return
 	var hangs := _hangs(body, drawn)
 	t.check("%s: its raised side is not up in the air" % kind, hangs < HANGS_M, "%.2f m at the most" % hangs)
 	if kind == "plated_brute":

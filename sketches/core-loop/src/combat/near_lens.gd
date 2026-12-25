@@ -30,6 +30,8 @@ const STANDS := &"lens_stand"
 const OWN_RULE := &"own_lens_rule"
 # See leave_to_itself().
 const OPENS_ITSELF := &"opens_itself"
+# What strikes the ball by itself, such as a strung net, is drawn whole at any distance: no part of it goes or opens.
+const WHOLE := &"whole_at_lens"
 # Something longer than this is a building, and its ground may be the ball's.
 const STAND_LONGEST := 14.0
 
@@ -184,7 +186,7 @@ static func _measure(parts: Array, eye: Vector3, ahead: Vector3, ball: Vector3, 
 	var hides := false
 	for part: Variant in parts:
 		# What it laid down at the ball has a rule of its own.
-		if not is_instance_valid(part) or part.top_level or lies_apart(part, apart) or part.get_meta(OWN_RULE, false) or left_to_itself(part) or not part.is_visible_in_tree() or (part is MeshInstance3D and part.mesh == null):
+		if not is_instance_valid(part) or part.top_level or lies_apart(part, apart) or _apart_from_rule(part) or left_to_itself(part) or not part.is_visible_in_tree() or (part is MeshInstance3D and part.mesh == null):
 			continue
 		var box: AABB = part.global_transform * part.get_aabb()
 		# A line to a mate far off is not its body.
@@ -293,7 +295,7 @@ func _show(host: Node3D, state: State) -> void:
 	state.apart = apart
 	var mark := body.telegraph() if goes and body != null else null
 	for part: Variant in (body.drawn_parts() if body != null else state.parts):
-		if not is_instance_valid(part) or part.get_meta(OWN_RULE, false):
+		if not is_instance_valid(part) or _apart_from_rule(part):
 			continue
 		var id: int = part.get_instance_id()
 		var left := left_to_itself(part)
@@ -317,6 +319,10 @@ func _show(host: Node3D, state: State) -> void:
 			RenderingServer.instance_set_layer_mask(part.get_instance(), 0)
 		else:
 			RenderingServer.instance_geometry_set_cast_shadows_setting(part.get_instance(), RenderingServer.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
+
+
+static func _apart_from_rule(part: GeometryInstance3D) -> bool:
+	return part.get_meta(OWN_RULE, false) or part.get_meta(WHOLE, false)
 
 
 static func _knows(part: GeometryInstance3D) -> bool:

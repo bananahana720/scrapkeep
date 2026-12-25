@@ -8,7 +8,6 @@ const Palette := preload("res://src/core/palette.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const GroundBlot := preload("res://src/combat/ground_blot.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
-const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -20,11 +19,11 @@ const NEAR_M := 60.0
 
 # One side gives way: the body goes over by `roll`, away from the road, and by
 # `pitch` onto its back, and ends up `bed` metres deep in the ground it lies on.
-# rise: metres it floats up. drift: metres the wind carries it before it hangs still.
+# falls: nothing holds it up, so it goes all the way over onto its face or its back.
 const MANNERS := {
-	"old_job": {"settle_s": 0.5, "roll": 0.42, "pitch": 0.10, "bed": 0.08, "rise": 0.0, "drift": 0.0, "slide": 1.0},
-	"break": {"settle_s": 0.5, "roll": 0.14, "pitch": 0.32, "bed": 0.12, "rise": 0.0, "drift": 0.0, "slide": 0.8},
-	"adrift": {"settle_s": 0.55, "roll": 0.30, "pitch": 0.20, "bed": 0.0, "rise": 3.4, "drift": 9.0, "slide": 1.0},
+	"old_job": {"settle_s": 0.5, "roll": 0.42, "pitch": 0.10, "bed": 0.08, "falls": false, "bounce": 0.14, "slide": 1.0},
+	"break": {"settle_s": 0.5, "roll": 0.14, "pitch": 0.32, "bed": 0.12, "falls": false, "bounce": 0.14, "slide": 0.8},
+	"grounded": {"settle_s": 0.8, "roll": 0.0, "pitch": deg_to_rad(92.0), "bed": 0.08, "falls": true, "bounce": 0.02, "slide": 1.0},
 }
 # What goes slack: a bone or a node by its name, whichever body the kind wears.
 # turn: which way it falls and how far at most, about the body's own axes (front
@@ -47,7 +46,7 @@ const SLACK_FOR_S := 2.6
 const SLACK_HZ := 1.15
 const SLACK_DAMP := 1.9
 # What a mesh stands on is found by asking which of its points lies farthest
-# down, up and to the eight sides below. No mesh is asked for more points than this.
+# down, up, forwards, backwards and to the eight sides below. No mesh is asked for more points than this.
 const LOOKS := 9
 const POINTS_ASKED := 3000
 const POINTS_META := &"off_shift_points"
@@ -61,7 +60,6 @@ const LEAN_LEAST := 0.28
 # It lies on its own points once its last pose is reached, and gets there softly.
 const RESEAT_S := 0.15
 const BOUNCE_S := 0.24
-const BOUNCE := 0.14
 # Only the nearest few cast a shadow.
 const SHADOWS := 4
 const SHADOW_LOOK_S := 0.3
@@ -73,7 +71,7 @@ const STENCIL := 0.17
 const SHED := {
 	"old_job": {"kit": "Paint", "parts": 3, "size": 0.62},
 	"break": {"kit": "Tools", "parts": 2, "size": 0.7},
-	"adrift": {"kit": "Rigging", "parts": 3, "size": 0.55},
+	"grounded": {"kit": "Rigging", "parts": 3, "size": 0.55},
 }
 # The Fleet's paint has come off after this long, from the blow outwards. The eyes
 # and every lamp are dark sooner than that, and what was painted to glow is dull.
@@ -91,12 +89,11 @@ const CLEAR_S := 0.3
 const DIG_IN_S := 0.2
 const CLEAR_ROOM_M := 1.8
 const CLEAR_MOST_M := 13.0
-const MANNER_OF := {1: "old_job", 2: "break", 3: "adrift"}
+const MANNER_OF := {1: "old_job", 2: "break", 3: "grounded"}
 
 const BUMP_CARRY := 1.12
 const BUMP_FROM := 1.5
 const FRICTION := 17.0
-const AIR_FRICTION := 5.0
 const FALL := 26.0
 const STEP_UP := 1.2
 # Ground that drops away no steeper than this is slid down, not fallen off.
@@ -104,21 +101,15 @@ const DOWNHILL := 0.9
 const LOST_M := 60.0
 const WOBBLE := 0.34
 const WOBBLE_HZ := 2.6
-const DRIFT_S := 7.0
-const BOB_M := 0.3
-const BOB_S := 4.2
-# Once nobody near it is fighting any more it signs off: the lamp goes out, or
-# it gives one slow nod.
+# After this long one that nobody is near no longer moves.
+const REST_S := 7.0
+# Once nobody near it is fighting any more it signs off: the lamp goes out.
 const QUIET_M := 38.0
 const QUIET_LOOK_S := 0.4
 const SIGN_OFF_S := 2.0
 const SIGN_OFF_FOR_S := 0.9
-const NOD := 0.16
-const ROPE_S := 0.5
 # Pale, never orange: orange is the ball's.
 const LAMP_GLOW := 0.7
-
-static var _rope: ArrayMesh
 
 var kind := ""
 var manner := ""
@@ -160,7 +151,6 @@ var _blot: MeshInstance3D
 var _blot_size := Vector2.ONE
 var _blot_off := Vector2.ZERO
 var _shadow_look := 0.0
-var _wind := Vector3.ZERO
 var _touching := false
 var _near := true
 var _quiet := 0.0
@@ -172,11 +162,6 @@ var _shade := -1.0
 var _dim := -1.0
 # The body chips by itself.
 var _own_number := false
-var _line: MeshInstance3D
-
-
-static func _reset() -> void:
-	_rope = null
 
 
 # Only a kind whose row says so stays. Everything else flies apart.
@@ -319,12 +304,8 @@ func _settle_in(art: Node3D) -> void:
 	_blot_size = Vector2.ONE * radius * 2.6
 	if not _own_number:
 		_stencil()
-	match manner:
-		"break":
-			_lamp = _headlamp()
-		"adrift":
-			_wind = away.normalized() if away.length_squared() > 0.01 else -global_basis.z
-			_line = _loose_rope()
+	if manner == "break":
+		_lamp = _headlamp()
 	_mark_blow(away)
 
 
@@ -373,7 +354,7 @@ func age() -> float:
 
 
 func _still() -> bool:
-	return _age > DRIFT_S and velocity == Vector3.ZERO and _fall == 0.0
+	return _age > REST_S and velocity == Vector3.ZERO and _fall == 0.0
 
 
 func _listen(delta: float) -> void:
@@ -437,31 +418,20 @@ func _move(delta: float) -> void:
 		_floor = _floor_under(global_position, _floor)
 		if _thrown <= 0.0 and _brake > 0.0:
 			velocity = velocity.move_toward(Vector3.ZERO, _brake * delta)
-		elif _thrown <= 0.0 and (_aloft() or (_fall == 0.0 and _floor != -INF)):
-			velocity = velocity.move_toward(Vector3.ZERO, (AIR_FRICTION if _aloft() else FRICTION) * delta)
-	if _aloft():
-		var t := minf(1.0, _age / DRIFT_S)
-		if t < 1.0:
-			# Fast off the mark, then slower and slower.
-			global_position += _wind * float(_row.drift) * 2.0 * (1.0 - t) * delta / DRIFT_S
-			_floor = maxf(_floor, _floor_under(global_position, _floor))
+		elif _thrown <= 0.0 and _fall == 0.0 and _floor != -INF:
+			velocity = velocity.move_toward(Vector3.ZERO, FRICTION * delta)
 	var goal := _floor + half_height
 	if _fall < 0.0:
 		_fall += FALL * delta
 		global_position.y = maxf(goal, global_position.y - _fall * delta)
 		return
 	if _floor == -INF:
-		if not _aloft():
-			_fall += FALL * delta
-			global_position.y -= _fall * delta
-			if global_position.y < _seat - LOST_M:
-				queue_free()
+		_fall += FALL * delta
+		global_position.y -= _fall * delta
+		if global_position.y < _seat - LOST_M:
+			queue_free()
 		return
-	if _aloft():
-		var up := smoothstep(0.0, 1.0, minf(1.0, _age / 1.6)) * float(_row.rise)
-		var bob := sin(TAU * _age / BOB_S) * BOB_M * minf(1.0, _age / 2.0) if not MotionPrefs.reduced_motion else 0.0
-		global_position.y = lerpf(global_position.y, goal + up + bob, minf(1.0, delta * 9.0))
-	elif global_position.y > goal + 0.01 and (_fall > 0.0 or global_position.y - goal > step.length() * DOWNHILL + 0.05):
+	if global_position.y > goal + 0.01 and (_fall > 0.0 or global_position.y - goal > step.length() * DOWNHILL + 0.05):
 		_fall += FALL * delta
 		global_position.y = maxf(goal, global_position.y - _fall * delta)
 		if global_position.y <= goal:
@@ -471,8 +441,8 @@ func _move(delta: float) -> void:
 		global_position.y = goal
 
 
-func _aloft() -> bool:
-	return float(_row.rise) > 0.0
+func fell_on_face() -> bool:
+	return _row.falls and _goes_over.y > 0.0
 
 
 func _pose(delta: float) -> void:
@@ -489,8 +459,6 @@ func _pose(delta: float) -> void:
 	_darken_ground()
 	if _lamp != null:
 		_burn_lamp()
-	if _line != null:
-		_whip_rope()
 	_wear()
 
 
@@ -499,7 +467,7 @@ func _gone_over() -> float:
 	var settle := minf(1.0, _sat / float(_row.settle_s))
 	if MotionPrefs.reduced_motion:
 		return settle
-	return settle * settle - BOUNCE * sin(PI * clampf((_sat - float(_row.settle_s)) / BOUNCE_S, 0.0, 1.0))
+	return settle * settle - float(_row.bounce) * sin(PI * clampf((_sat - float(_row.settle_s)) / BOUNCE_S, 0.0, 1.0))
 
 
 # Lays the body on the ground as far as it has gone over, with nothing under it.
@@ -508,10 +476,9 @@ func _lie(gone: float, delta := 0.0) -> void:
 		_goes_over = _both_ways()
 		_weigh()
 	var rock := WOBBLE * exp(-_rocked * 3.4) * cos(TAU * WOBBLE_HZ * _rocked) if delta > 0.0 and not MotionPrefs.reduced_motion else 0.0
-	var nod := NOD * sin(PI * _signed) if _lamp == null and _aloft() else 0.0
-	var ground := Vector3.UP if _aloft() else Vector3.UP.lerp(_normal, clampf(gone, 0.0, 1.0)).normalized()
-	_tilt.basis = Basis(Quaternion(Vector3.UP, ground)) * Basis(_rock_axis, rock) * _gives_way(gone) * Basis(_own.x, nod)
-	if _aloft() or _feet.is_empty():
+	var ground := Vector3.UP.lerp(_normal, clampf(gone, 0.0, 1.0)).normalized()
+	_tilt.basis = Basis(Quaternion(Vector3.UP, ground)) * Basis(_rock_axis, rock) * _gives_way(gone)
+	if _feet.is_empty():
 		return
 	var low := _lowest(_tilt.basis, ground) / ground.y + float(_row.bed) + minf(_lift, CRUSHED_MOST_M)
 	_tilt.position.y = -low * clampf(gone * 2.0, 0.0, 1.0) + _reseat * _reseat_left / RESEAT_S
@@ -533,7 +500,7 @@ func _lowest(turned: Basis, ground: Vector3) -> float:
 func _weigh() -> void:
 	_share = 1.0
 	_lift = 0.0
-	if _aloft() or _feet.is_empty():
+	if _row.falls or _feet.is_empty():
 		return
 	var flat := _lowest(Basis.IDENTITY, Vector3.UP)
 	var lift := maxf(0.0, flat - _lowest(_gives_way(1.0), Vector3.UP))
@@ -545,6 +512,9 @@ func _weigh() -> void:
 # Struck on its flank it would roll one way and pitch back the other: then the
 # smaller of the two gives in, and it goes all the way over.
 func _both_ways() -> Vector2:
+	if _row.falls:
+		# Away from the blow: forwards if it was struck from behind.
+		return Vector2(0.0, float(_row.pitch) * (1.0 if _rock_axis.cross(Vector3.UP).dot(_own.z) > 0.0 else -1.0))
 	var ways := Vector2(_row.roll, _row.pitch)
 	if Vector3.UP.cross(_over).dot(_own.x) < 0.0:
 		ways[ways.min_axis_index()] *= -1.0
@@ -608,7 +578,7 @@ static func learn(body: Node3D) -> void:
 static func _outermost(mesh: Mesh) -> Dictionary:
 	if mesh.has_meta(POINTS_META):
 		return mesh.get_meta(POINTS_META)
-	var ways := PackedVector3Array([Vector3.DOWN, Vector3.UP])
+	var ways := PackedVector3Array([Vector3.DOWN, Vector3.UP, Vector3.FORWARD, Vector3.BACK])
 	for i in LOOKS - 1:
 		ways.append(Vector3(cos(TAU * i / (LOOKS - 1)), -1.0, sin(TAU * i / (LOOKS - 1))))
 	var out := {}
@@ -721,7 +691,7 @@ func _measure_slack() -> void:
 		part.pivot = pivot
 		part.grounded = false
 		var goal: float = part.most
-		if not _aloft() and not ends.is_empty():
+		if not ends.is_empty():
 			# The body may have gone down on top of it: then it is lifted off the ground.
 			goal = -0.5 * part.most
 			for step in range(-11, 25):
@@ -889,37 +859,3 @@ func _burn_lamp() -> void:
 	if left <= 0.0:
 		_lamp.material_override = Palette.solid(Palette.CHARCOAL, 0.0)
 		_lamp = null
-
-
-# Its own rope, still tied to the peg, lashes back as it parts.
-func _loose_rope() -> MeshInstance3D:
-	var line := MeshInstance3D.new()
-	line.name = "PartedRope"
-	line.mesh = _rope_mesh()
-	line.material_override = Palette.solid(Palette.SAND, 0.0)
-	line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	line.visibility_range_end = NEAR_M * 1.5
-	_tilt.add_child(line)
-	return line
-
-
-func _whip_rope() -> void:
-	var t := minf(1.0, _age / ROPE_S)
-	var lash := sin(t * PI * 2.0) * (1.0 - t) * 1.3 + 0.12 * sin(_age * 1.7)
-	_line.position = Vector3.DOWN * half_height * 0.8
-	_line.basis = Basis(Vector3.FORWARD, lash) * Basis.from_scale(Vector3(1.0, lerpf(1.7, 1.0, t), 1.0))
-
-
-static func _rope_mesh() -> ArrayMesh:
-	if _rope != null:
-		return _rope
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 5:
-		PropMeshes.bevel_cyl(st, Vector3(0.06 * sin(i * 1.3), -0.22 - 0.42 * i, 0.06 * cos(i * 1.3)), 0.07, 0.07, 0.46, 6, 0.01, 0.5)
-	# The frayed end is wider than the rope, so the break can be seen.
-	for i in 3:
-		var a := TAU * i / 3.0
-		PropMeshes.bevel_cyl(st, Vector3(0.12 * cos(a), -2.25, 0.12 * sin(a)), 0.05, 0.02, 0.42, 5, 0.01, 0.5)
-	_rope = st.commit()
-	return _rope
