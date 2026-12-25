@@ -56,17 +56,28 @@ const ROW_M := 1.5
 # From the first lamp on the river comes through the gaps of the gate and runs down its lane, in this many seconds to
 # where a run-up begins: so far before the foot of the wave, past the ball of one who waits there.
 const STREAM_S := 0.8
-const STREAM_M := 32.0
+const STREAM_M := 48.0
 # It is one width from the gate to its end and never gets wider: it says where to come in, so all of it lies inside what
-# will carry, and near the ball it does not fill the picture from side to side. With each lamp it is whiter and
-# runs this much faster than the river, in m/s. The wave is
+# will carry, and near the ball it does not fill the picture from side to side. With each lamp more of it is white, it
+# runs this much faster than the river, in m/s, a higher swell runs down it, and the spray stands higher. The wave is
 # wider, spreads by this much a metre past its foot, and does both only once it is there.
 const STREAM_HALF_M := 7.0
 const LANE_HALF_M := 12.0
 const SPREADS := 0.12
-const STREAM_WHITE := [0.6, 0.8, 1.0]
+const STREAM_WHITE := [0.2, 0.5, 0.9]
 const STREAM_HURRIES := [0.0, 8.0, 16.0]
+const SWELLS_M := [0.35, 0.6, 0.95]
+const SPRAY_HIGH := [0.35, 0.65, 1.0]
 const BEAT_S := 0.3
+# What the river throws up along the two sides of the gate that opens next: where it leaves the leaf, how fast it goes out and
+# up, and half its width. It stands wide of the ball before a lens 40 m from the wave, and leaves the lit slats free.
+const SPRAYS := [
+	[Vector2(6.8, 0.4), Vector2(5.4, 15.0), 1.5], [Vector2(7.8, 0.4), Vector2(7.6, 12.0), 1.4],
+	[Vector2(7.4, 0.4), Vector2(3.2, 11.5), 1.2], [Vector2(8.4, 0.4), Vector2(9.0, 8.0), 1.3],
+]
+const SPRAY_ROWS := 14
+const SPRAY_MPS := 3.0
+const GRAVITY := 9.81
 # Each jet: where it leaves the leaf, half its width, and the press it needs. They leave the lit slats free.
 const LEAKS := [
 	[Vector2(0.0, 0.7), 3.4, 0.0], [Vector2(-6.2, 0.9), 1.7, 0.1], [Vector2(6.2, 0.9), 1.7, 0.16],
@@ -149,6 +160,50 @@ static func leaks(front_z: float) -> MeshInstance3D:
 	out.material_override = water
 	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return out
+
+
+# The spray beside one shut gate, for a leaf whose front lies at `front_z`. It is as high as it gets at a scale of 1.
+static func spray(front_z: float) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_uv2(Vector2.ZERO)
+	st.set_normal(Vector3.FORWARD)
+	for jet: Array in SPRAYS:
+		var lasts: float = 2.0 * jet[1].y / GRAVITY
+		for side: float in [-1.0, 1.0]:
+			var spot := func(row: int, edge: float) -> void:
+				var s := lasts * row / SPRAY_ROWS
+				var at: Vector2 = jet[0] + jet[1] * s - Vector2(0.0, 0.5 * GRAVITY * s * s)
+				var way: Vector2 = (jet[1] - Vector2(0.0, GRAVITY * s)).normalized()
+				at += Vector2(-way.y, way.x) * edge * jet[2] * (0.5 + 0.8 * s)
+				st.set_uv(Vector2(edge, 6.0 * s))
+				st.add_vertex(Vector3(at.x * side, at.y, front_z - SPRAY_MPS * s))
+			for row in SPRAY_ROWS:
+				for corner: Array in [[row, -1.0], [row, 1.0], [row + 1, 1.0], [row + 1, 1.0], [row + 1, -1.0], [row, -1.0]]:
+					spot.call(corner[0], corner[1])
+	var out := MeshInstance3D.new()
+	out.mesh = st.commit()
+	var water := ShaderMaterial.new()
+	water.shader = LEAK
+	water.set_shader_parameter("stirred", 0.0)
+	water.set_shader_parameter("flow", 1.0)
+	water.set_shader_parameter("half_m", 1.6)
+	water.set_shader_parameter("fade_m", 22.0)
+	out.material_override = water
+	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return out
+
+
+# How high it stands at this moment of the count, 0 for none.
+static func spray_high(count: Count) -> float:
+	return with_lamps(SPRAY_HIGH, count.time) * smoothstep(0.0, BEAT_S, count.time) if count.counting() else 0.0
+
+
+# The swell that runs down the stream with each lamp, from the gate to its end before the next one: how far, and how high.
+static func swell(count: Count, out: float) -> Vector2:
+	if not count.counting() or count.jammed or count.time <= 0.0:
+		return Vector2(-1e4, 0.0)
+	return Vector2(fmod(count.time, 1.0) * (out + STREAM_M), SWELLS_M[clampi(floori(count.time), 0, 2)])
 
 
 # How hard the river stands against the gate that opens next, 0 to 1.

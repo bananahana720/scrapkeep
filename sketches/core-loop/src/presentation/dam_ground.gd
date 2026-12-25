@@ -115,6 +115,7 @@ func _run_stream(count, base: Vector3, dt: float) -> void:
 		_white = GateWater.with_lamps(GateWater.STREAM_WHITE, count.time)
 	var come := GateWater.stream_m(pour, YARD.end.y - base.z) if wanted else 1e4
 	_pool.material_override.set_shader_parameter("stream", Vector4(_stream_x, Count.SPAN, come, _stream * _white))
+	_pool.material_override.set_shader_parameter("swells", GateWater.swell(count, YARD.end.y - base.z))
 
 
 # The fight is won: the lamps and marks go, and the water leaves the yard from the gates on, `u` from 0 to 1.
@@ -123,6 +124,7 @@ func run_off(u: float) -> void:
 		mark.visible = mark == _pool and _pool.visible and u < 1.0
 	_pool.material_override.set_shader_parameter("lands", Vector3(-1e4, 0.0, 1.0))
 	_pool.material_override.set_shader_parameter("stream", Vector4(0.0, 1.0, 0.0, 0.0))
+	_pool.material_override.set_shader_parameter("swells", Vector2(-1e4, 0.0))
 	_pool.material_override.set_shader_parameter("tail", GateWater.tail_m(u, YARD.size.y))
 
 

@@ -72,6 +72,14 @@ func _initialize() -> void:
 		t.check("the first opening is never brown at %d Hz" % rate, worst == 0.0, str(worst))
 		t.check("the water stands as long as it carries at %d Hz" % rate, not early)
 		t.check("it has run dry before the next one at %d Hz" % rate, left > Water.YARD_DRIES_S, str(left))
+	var beat := Count.new()
+	var swells := []
+	for time: float in [-0.5, 0.5, 1.5, 2.5, 3.5]:
+		beat.time = time
+		swells.append(Water.swell(beat, 72.0))
+	t.check("a swell runs down the stream with each lamp, higher every time, and none without one", swells[0].y == 0.0 and swells[4].y == 0.0
+		and swells[1].y > 0.2 and swells[2].y > swells[1].y + 0.2 and swells[3].y > swells[2].y + 0.2
+		and swells.slice(1, 4).all(func(swell: Vector2) -> bool: return is_equal_approx(swell.x, (72.0 + Water.STREAM_M) * 0.5)), str(swells))
 	var hurting := Count.new()
 	hurting.phase = 2
 	hurting.time = Count.COUNT

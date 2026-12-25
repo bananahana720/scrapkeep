@@ -49,8 +49,10 @@ uniform float spares : hint_range(0.0, 1.0) = 0.0;
 // metre, and how far downstream it starts.
 uniform vec4 lane = vec4(0.0, 1e4, 0.0, 0.0);
 // What a shut gate lets through, in a lane of its own or over what stands here: metres across to its middle, half its width,
-// how many metres it has come, and how white it is, 0 to 1. In a lane of its own its white edge is the edge of the water.
+// how many metres it has come, and how much of it is white, 0 to 1. In a lane of its own its white edge is the edge of the water.
 uniform vec4 stream = vec4(0.0, 1.0, 0.0, 0.0);
+// A swell that runs down that stream: metres downstream, and how high it is.
+uniform vec2 swells = vec2(-1e4, 0.0);
 
 // Fast water full of air throws light back.
 const vec3 AIRED = vec3(0.105, 0.215, 0.140);
@@ -68,6 +70,7 @@ const float WET_M = 1.6;
 const float SHELF_M = 9.0;
 // A stream in its own lane is a film over less of its width, so that it reads as water.
 const float STREAM_SHELF_M = 3.5;
+const float SWELL_M = 4.0;
 
 const float STANDING_M = 10.0;
 const float STANDING_HIGH_M = 0.30;
@@ -76,6 +79,13 @@ varying vec2 at_m;
 varying vec2 bank;
 varying mat3 frame;
 varying vec3 place;
+
+// How high that swell stands here, and how fast it falls off downstream.
+vec2 swell_high(vec2 at) {
+	float off = (at.x - swells.x) / SWELL_M;
+	float high = swells.y * exp(-off * off) * smoothstep(0.0, 2.5, stream.y - abs(at.y - stream.x));
+	return vec2(high, -2.0 * off / SWELL_M * high);
+}
 
 float wave_m() {
 	return wave > -9e3 ? wave : front;
@@ -129,6 +139,9 @@ void vertex() {
 	if (lip_m > 0.0) {
 		VERTEX += NORMAL * wave_high(at_m, TIME * motion, 6.5);
 	}
+	if (swells.y > 0.0) {
+		VERTEX += NORMAL * swell_high(at_m).x;
+	}
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	mat3 to_view = mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX);
 	frame = mat3(normalize(to_view * TANGENT), normalize(to_view * BINORMAL), normalize(to_view * NORMAL));
@@ -179,7 +192,9 @@ void fragment() {
 		ROUGHNESS = 0.5;
 		SPECULAR = 0.35;
 		NORMAL = frame[2];
-		ALPHA = 0.55 * mix(1.0, damp, step(left, 0.0)) * smoothstep(-WET_M, 0.0, shore) * smoothstep(-0.02, 0.08, bank.x) * smoothstep(0.0, 3.0, back) * shown;
+		// Beside a stream the wet sand is a dark line, so that its edge shows without its colour.
+		float beside = step(lane.y, 1e3) * step(0.001, stream.w) * step(shore, 0.0);
+		ALPHA = mix(0.55, 0.9, beside) * mix(1.0, damp, step(left, 0.0)) * smoothstep(-WET_M, mix(0.0, -1.0, beside), shore) * smoothstep(-0.02, 0.08, bank.x) * smoothstep(0.0, 3.0, back) * shown;
 	} else if (falls_m > 0.0 && dot(VIEW, frame[2]) < -0.04) {
 		float streaks = texture(water_foam, run / vec2(38.0, 4.0) + 0.37).b * 0.6 + texture(water_foam, run / vec2(90.0, 9.0)).r * 0.4;
 		float shimmer = smoothstep(0.55, 0.80, streaks) * smoothstep(0.0, 0.5, back) * smoothstep(0.0, 1.5, left) * shown * water_near(VERTEX);
@@ -228,12 +243,21 @@ void fragment() {
 			float fine = texture(water_foam, run / vec2(5.2, 1.7) + 0.71).g;
 			w.cover += (fine - 0.5) * 0.7 * smoothstep(0.02, 0.2, w.cover) + rim * (0.30 + (fine - 0.5) * 0.5) + 0.35 * rim * (1.0 - smoothstep(0.0, 3.5, at_m.x));
 		}
+		float streams = 0.0;
 		if (stream.w > 0.0) {
 			float own = step(lane.y, 1e3);
 			float in_m = mix(stream.y - abs(at_m.y - stream.x), shore - 0.8, own) + (drift - 0.5) * 0.6;
-			float flecks = smoothstep(0.50, 0.80, texture(water_foam, run / vec2(41.0, 5.0) + 0.23).r);
-			float rope = 1.0 - smoothstep(0.5, 1.7, abs(in_m));
-			w.cover = max(w.cover, stream.w * smoothstep(0.0, 8.0, stream.z - at_m.x) * max(0.80 * rope, mix(0.42, 0.75, own) * flecks * step(0.0, in_m)));
+			// Long streaks, and as many of them as `stream` says. Its edge is white as soon as it is there.
+			float least = 1.0 - stream.w;
+			float flecks = smoothstep(least - 0.07, least + 0.07, texture(water_foam, run / vec2(64.0, 5.0) + 0.23).r);
+			float rope = (1.0 - smoothstep(0.7, 1.9, abs(in_m))) * smoothstep(0.0, 0.1, stream.w);
+			vec2 hump = swell_high(at_m);
+			float there = smoothstep(0.0, 8.0, stream.z - at_m.x);
+			w.cover = max(w.cover, there * max(rope, mix(0.5, 0.85, own) * flecks * step(0.0, in_m)));
+			w.cover = max(w.cover, there * smoothstep(0.15, 0.6, hump.x) * smoothstep(-0.1, 0.1, -hump.y));
+			w.lean.x += hump.y;
+			streams = own * there;
+			w.silt = mix(w.silt, MILKY, 0.6 * streams);
 		}
 		w.crest = smoothstep(-0.25, 0.45, swell.z + stands.x);
 		float shade = 1.0;
@@ -262,6 +286,8 @@ void fragment() {
 		}
 		w.silt = mix(w.silt, MILKY, milky * 0.75 * (1.0 - w.stirred));
 		w.swallows = (1.3 + 1.3 * w.stirred + aired + 3.5 * greens * (1.0 - w.stirred)) * (1.0 - 0.92 * thin * (1.0 - w.stirred)) * (1.0 + 0.6 * shelves * smoothstep(8.0, 19.0, shore));
+		// No red ground shows through a stream in patches that stand still.
+		w.swallows += 3.0 * streams;
 		// Where it is a film only, its last foam lies along its edge and those of its threads.
 		w.cover = max(w.cover, shelves * 0.46 * (1.0 - smoothstep(0.2, 1.6, min(left, shore))));
 		WaterFace f = water_face(w, frame, VERTEX, VIEW, SCREEN_UV, FRAGCOORD.xy, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);

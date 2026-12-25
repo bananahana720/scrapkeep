@@ -202,6 +202,7 @@ var _post_tube := _lamp_paint("ffbd38", "tube")
 var _post_dark := _lamp_paint("ffbd38")
 var _post_dark_tube := _lamp_paint("ffbd38", "tube")
 var _leaks: Array[MeshInstance3D] = []
+var _sprays: Array[MeshInstance3D] = []
 var _dimmed := 0.0
 # The lamps of the slope behind the middle gate. They call for a ride that leads nowhere while the Warden lives.
 const RAMP_LAMPS := "sluice_mouth_lamps"
@@ -347,6 +348,10 @@ func build(w) -> void:
 		leak.name = "Leaks"
 		leaf.add_child(leak)
 		_leaks.append(leak)
+		var spray := GateWater.spray(-1.2)
+		spray.name = "Spray"
+		leaf.add_child(spray)
+		_sprays.append(spray)
 		for side in [-1, 1]:
 			_mount(_frame, Jamb, Vector3(x + side * POST_X, 0, Dam.GATE_BEHIND))
 	_mount(_hoist, Carriage, Vector3(0, 23, 0))
@@ -545,6 +550,9 @@ func pose(w, driver) -> void:
 		_post_lamps[i].surface_set_material(2, _post_tube if lit else _post_dark_tube)
 		_leaks[i].visible = lit
 		_leaks[i].material_override.set_shader_parameter("flow", GateWater.press(c) if counting else 1.0)
+		var high := GateWater.spray_high(c) if active else 0.0
+		_sprays[i].visible = high > 0.0
+		_sprays[i].scale.y = maxf(high, 0.01)
 		for k in 3:
 			_ticks[3 * i + k].visible = active and k < beat
 		_gates[i].position.y = -22.0 * GateWater.gate_open(c.time) if active and (open or counting) else 0.0

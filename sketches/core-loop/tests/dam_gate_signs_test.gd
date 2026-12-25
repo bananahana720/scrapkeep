@@ -8,7 +8,7 @@ extends SceneTree
 # Plants, each must turn this red: --plant-dark-gate, --plant-no-leak, --plant-dry-lane, --plant-bright-drum, --plant-mark-at-foot,
 # --plant-gun-sign, --plant-gun-blinks, --plant-gun-mute, --plant-card, --plant-lit-ramp, --plant-hook-sign, --plant-no-throw-sign,
 # --plant-stays-dark, --plant-old-front, --plant-widens, --plant-one-pace,
-# --plant-one-border.
+# --plant-one-border, --plant-low-spray.
 const Game := preload("res://src/game.gd")
 const Count := preload("res://src/combat/dam_count.gd")
 const GateWater := preload("res://src/presentation/gate_water.gd")
@@ -193,7 +193,7 @@ func _lane() -> Vector3:
 			come = maxf(come, out + GateWater.YARD_M)
 		return Vector3(come - out if float(water.get_shader_parameter("tail")) <= 0.0 else -INF, lane.x, lane.y)
 	var stream: Vector4 = water.get_shader_parameter("stream")
-	return Vector3(stream.z - out if stream.w > 0.5 else -INF, stream.x, stream.y)
+	return Vector3(stream.z - out if stream.w > 0.1 else -INF, stream.x, stream.y)
 
 
 # Half the width of the stream, and how much that grows with every metre.
@@ -209,6 +209,19 @@ func _width(phase: int) -> Array:
 func _hurried() -> float:
 	var far = view.find_child("YardWater", true, false).material_override.get_shader_parameter("hurried_m")
 	return 0.0 if far == null or T.plant_active("--plant-one-pace") else float(far)
+
+
+# How high the spray beside this gate is drawn, and how many other gates have any.
+func _thrown(gate: int) -> Array:
+	var high := 0.0
+	var others := 0
+	var all: Array = view.find_children("Spray*", "MeshInstance3D", true, false)
+	for i in all.size():
+		if all[i].is_visible_in_tree() and i == gate:
+			high = (all[i].global_transform * all[i].get_aabb()).size.y * (0.5 if T.plant_active("--plant-low-spray") else 1.0)
+		elif all[i].is_visible_in_tree():
+			others += 1
+	return [snappedf(high, 0.1), others]
 
 
 func _white() -> float:
@@ -239,6 +252,7 @@ func _one_count(phase: int, lane: int) -> void:
 	_check_mark(at)
 	var beats := []
 	var widths := {}
+	var thrown := []
 	for beat: float in [0.85, 1.6, Count.COUNT - 0.2]:
 		while d.count.time < beat:
 			await physics_frame
@@ -248,7 +262,10 @@ func _one_count(phase: int, lane: int) -> void:
 		for i in 6:
 			await physics_frame
 		beats.append([_lane().x, _white(), (_hurried() - ran) / (d.count.time - clock)])
+		thrown.append(_thrown(lane + 1))
 	t.check(at + ": from the first lamp on it reaches all the way, and no further", beats.all(func(beat: Array) -> bool: return absf(beat[0] - GateWater.STREAM_M) < 0.01), str(beats))
+	t.check(at + ": beside the gate that opens next, and no other, spray stands higher with every lamp", thrown.all(func(high: Array) -> bool:
+		return high[1] == 0) and thrown[0][0] > 2.0 and thrown[1][0] > thrown[0][0] + 2.0 and thrown[2][0] > thrown[1][0] + 2.0, str(thrown))
 	t.check(at + ": with every lamp it is whiter", beats[0][1] < beats[1][1] - 0.1 and beats[1][1] < beats[2][1] - 0.1, str(beats))
 	if phase == 1:
 		t.check(at + ": and faster", beats[0][2] < beats[1][2] - 4.0 and beats[1][2] < beats[2][2] - 4.0, str(beats))
