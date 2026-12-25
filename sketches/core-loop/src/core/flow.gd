@@ -13,6 +13,7 @@ const PassedArches := preload("res://src/core/passed_arches.gd")
 const RunStore := preload("res://src/core/run_store.gd")
 const RunProgress := preload("res://src/core/run_progress.gd")
 const ParkGiven := preload("res://src/core/park_given.gd")
+const ChoiceWait := preload("res://src/core/choice_wait.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
 const SHIFT_VARIANTS_PATH := "res://src/core/shift_variants.gd"
 const DEATH_CAUSE_PATH := "res://src/core/death_cause.gd"
@@ -73,6 +74,9 @@ var victory_plan := Callable()
 var victory_veil := 0.0
 # True while the win is still being told (hit, trophy, crew); the stage does not move on under it.
 var victory_waits := Callable()
+# Asked once the win has told all it has to tell and before the ride to the next world: true holds the ride back.
+var before_ride := Callable()
+var choice_wait := ChoiceWait.new()
 const WIN_TELL_CAP := 12.0
 # How much longer the player keeps the ball after a win, while the boss falls.
 var play_out := 0.0
@@ -129,6 +133,7 @@ const KEEP_EVERY_S := 2.0
 const KEEP_HP_SHARE := 0.3
 const WARDEN_BEATEN := "warden"
 const START_AT := "start_at"
+const WARDEN_MET := "warden_met"
 var _progress: RunProgress = null
 var _going_on := {}
 var _keep_wait := KEEP_EVERY_S
@@ -249,6 +254,16 @@ func end_play_out(leaves := false) -> void:
 		return
 	play_out = 0.0
 	_victory_left = -INF if leaves else 0.0
+
+
+# The ball is on its way out of a won place by itself: nothing may keep it there long.
+func win_left() -> bool:
+	return state == VICTORY and _victory_left == -INF
+
+
+# The ride to the next world has waited as long as it may, or the ball is on its way there already.
+func ride_overdue() -> bool:
+	return state == VICTORY and _victory_left < -WIN_TELL_CAP
 
 
 func calm() -> bool:
@@ -496,7 +511,7 @@ func show_start_card() -> void:
 			and not (host != null and host.kit_pick_due()) and not start_pick_waits() and not _turn_park() \
 			and not (gift_on_hooks() and not shift_open())
 	var needs_stop: bool = ctx.run.start_pick.get("deferred", false) or (briefing and start_pick_at_yard())
-	_pick_waits = offered and (choice_blocked() or (needs_stop and not start_pick_open() and not choice_may_open()))
+	_pick_waits = offered and (choice_blocked() or (needs_stop and not start_pick_open() and not _start_pick_may_open()))
 	start_card.set_interactive(interactive)
 	start_card.set_briefing(briefing)
 	if offered and not _pick_waits:
@@ -557,6 +572,45 @@ func choice_may_open() -> bool:
 	return not choice_blocked() and player.state.grounded and not player.kit.mounted
 
 
+# A choice still owed on arrival, or put off: after a while of steering, and in a calm moment.
+func choice_due() -> bool:
+	return _kit_of_the_run() or choice_wait.due() and _choice_calm() and choice_may_open()
+
+
+# The kit a run starts with is chosen at its very start, before the first park has begun.
+func _kit_of_the_run() -> bool:
+	var tree = _tree()
+	return ctx.run.stage == 1 and tree != null and tree.path().is_empty() and tree.pending() and not choice_blocked()
+
+
+# A choice has just been made or put off. The next one waits as long as the first did.
+func choice_closed() -> void:
+	choice_wait.begin(true)
+
+
+# No fight, no ride, no card on the screen and nothing the park has just opened. A hop does not break it.
+func _choice_calm() -> bool:
+	var in_ring: bool = state == BEACON and beacon.in_ring(ctx.player.ball_position())
+	if not in_stage() or state == LAUNCH or in_ring or riding_exit() or choice_blocked():
+		return false
+	var busy = ctx.get("screen_busy")
+	if busy != null and (busy.busy() or busy.card_up()):
+		return false
+	var world = ctx.root.get("world")
+	return world == null or not world.has_method("park_opens") or not world.park_opens()
+
+
+func _step_choice_wait(delta: float) -> void:
+	var busy = ctx.get("screen_busy")
+	var carried: bool = busy != null and busy.held_back()
+	choice_wait.step(delta, ctx.player.state.grounded, 0.0 if carried else ctx.player.intent.move.length(), _choice_calm())
+
+
+# The gift of the first park hangs at its yard. One that was put off is owed like any other choice.
+func _start_pick_may_open() -> bool:
+	return choice_may_open() if ctx.run.stage == 1 else choice_due()
+
+
 func start_pick_open() -> bool:
 	return start_card != null and start_card.visible
 
@@ -574,6 +628,8 @@ func _start_card_covered() -> bool:
 
 func take_start_pick(index: int) -> bool:
 	var taken: bool = in_stage() and not _start_card_covered() and ctx.run.take_start_pick(index)
+	if taken:
+		choice_closed()
 	show_start_card()
 	return taken
 
@@ -858,12 +914,35 @@ func _take_up(held: Dictionary) -> void:
 	if ctx.build != null:
 		ctx.build.recompute(true)
 	ctx.run.hp = clampf(maxf(float(held.now.run.hp), ctx.run.max_hp * KEEP_HP_SHARE), 0.0, ctx.run.max_hp)
+	if _start_before_warden():
+		return
 	var start: Variant = ctx.given.left_of(START_AT)
 	if start is Dictionary:
 		var at := ParkGiven.at_spot(start.get("at"), Vector3.INF)
 		var facing := ParkGiven.at_spot(start.get("facing"))
 		if at.is_finite() and ctx.terrain.contains(at) and facing.length_squared() > 0.01:
 			_place_ball(at, Vector3.ZERO, facing)
+
+
+# Once the Warden's fight has begun in this park, Continue starts before its ground, whatever sold something since.
+func _start_before_warden() -> bool:
+	var at := _before_warden()
+	if not warden_met() or not at.is_finite():
+		return false
+	var goal: Vector3 = _warden_at if warden != null else beacon.global_position
+	_place_ball(ctx.terrain.drop_point(at.x, at.y), Vector3.ZERO, Vector3(goal.x - at.x, 0.0, goal.z - at.y))
+	ctx.player.rest_until_moved()
+	return true
+
+
+# The Warden's fight has begun once in this park, in this game or before the run was closed.
+func warden_met() -> bool:
+	return ctx.given.taken(WARDEN_MET)
+
+
+# INF on a map that names no such place: there the entrance or the last forge stays the place.
+func _before_warden() -> Vector2:
+	return gate.before_warden() if gate != null and gate.has_method("before_warden") else Vector2.INF
 
 
 func _entrance_doc(launch_velocity = null) -> Dictionary:
@@ -1147,6 +1226,7 @@ func enter_stage(index: int, carried: Vector3, retry: bool) -> void:
 	if held.is_empty() or not ctx.given.from_doc(held.given):
 		ctx.given.begin()
 	_keep_wait = KEEP_EVERY_S
+	choice_wait.begin()
 	ctx.events.stage_entered.emit(index, retry)
 	_clear_exit_ride()
 	var at: Vector3 = ctx.terrain.spawn_point(index) + Vector3.UP * height
@@ -1214,6 +1294,7 @@ func retry_stage() -> void:
 	ctx.given.begin()
 	if _progress != null:
 		_progress.drop()
+	choice_wait.begin()
 	ctx.events.stage_entered.emit(ctx.run.stage, true)
 	var velocity: Vector3 = ctx.run.snapshot_value("entry_velocity")
 	_place_ball(ctx.run.snapshot_value("entry_position"), velocity, velocity)
@@ -1565,6 +1646,7 @@ func warn_once(key: String, message: String) -> void:
 func physics_step(delta: float) -> void:
 	ctx.lamps.step(delta)
 	fall.step(delta, Engine.time_scale)
+	choice_wait.watch(delta, ctx.player.state.velocity, ctx.player.intent.brake_held)
 	if state == VICTORY:
 		if not run_ends_after(ctx.run.stage):
 			_prewarm_next_stage_events()
@@ -1573,7 +1655,8 @@ func physics_step(delta: float) -> void:
 		if roams():
 			_rescue_in_arena(ctx.player.ball_position())
 		if _victory_left <= 0.0 and not roams() and (_victory_left < -WIN_TELL_CAP or not win_still_telling()):
-			_advance_from(ctx.run.stage)
+			if run_ends_after(ctx.run.stage) or not before_ride.is_valid() or not before_ride.call():
+				_advance_from(ctx.run.stage)
 		return
 	if state == LAP:
 		if not is_instance_valid(lap) or lap.step(delta):
@@ -1582,7 +1665,8 @@ func physics_step(delta: float) -> void:
 	if not in_play():
 		return
 	_keep_later(delta)
-	if _pick_waits and choice_may_open():
+	_step_choice_wait(delta)
+	if _pick_waits and _start_pick_may_open():
 		show_start_card()
 		return
 	ctx.run.advance(delta, ctx.player.speed_tier() >= SpeedTier.CRUISE, big_fight_on())
@@ -1630,7 +1714,9 @@ func physics_step(delta: float) -> void:
 				var to_warden := Vector2(ball.x - _warden_at.x, ball.z - _warden_at.z).length()
 				var yard_waiting: bool = gate != null and gate.yard_ahead() and not bool(warden.get_meta("starts_on_sight", false))
 				var on_runup := not yard_waiting and to_warden <= float(warden.get_meta("engage_radius", -1.0))
-				var called: bool = on_runup or beacon.phase != beacon.IDLE or bool((load(SHIFT_VARIANTS_PATH) as Script).call("wakes_warden", ctx.run, beacon.radius, to_warden, yard_waiting))
+				# A Warden that was met before the game was closed does not call from afar: the ball comes back within that reach.
+				var from_afar: bool = not warden_met() and bool((load(SHIFT_VARIANTS_PATH) as Script).call("wakes_warden", ctx.run, beacon.radius, to_warden, yard_waiting))
+				var called: bool = on_runup or beacon.phase != beacon.IDLE or from_afar
 				if called and wakes:
 					_engage()
 				else:
@@ -2126,6 +2212,10 @@ func _engage() -> void:
 	if ctx.run.start_pick_pending():
 		ctx.run.defer_start_pick()
 		show_start_card()
+	# Written at once: a game that is killed in the fight comes back before it as well.
+	if _before_warden().is_finite():
+		ctx.given.take(WARDEN_MET)
+		keep_soon()
 
 
 # The blow that just landed, or an empty one.

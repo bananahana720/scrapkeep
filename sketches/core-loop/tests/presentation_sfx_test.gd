@@ -18,7 +18,8 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const DANGER := ["hurt", "death", "enemy_arrive", "klaxon"]
 const REWARD := ["scrap_tick", "part_get", "kill_pop", "gate_through"]
 # The caller's bubble in src/ui listens to it and speaks.
-const HEARD_BY_UI := ["boss_spoke"]
+# The pick card plays "tree_offered" itself, at the moment it opens (workshop.gd).
+const HEARD_BY_UI := ["boss_spoke", "tree_offered"]
 
 var _game
 var _failures := 0
