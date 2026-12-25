@@ -20,7 +20,7 @@ const HOLD_TURNS := 20_000_000
 
 var t := T.new("cave_vault_leave_test")
 var _errors := Errors.new()
-var _looks := [0]
+var _looks := Looks.new()
 # [whether the plan's threads stand still, the turns they may still spend standing]. They stand so that how fast the
 # machine is does not say whether the plan still runs. Every step of the pass gives the turns anew, however long the pass
 # takes: only a step that waits for the plan lets them run out, and then the test fails instead of hanging. The second
@@ -46,6 +46,28 @@ class Errors extends Logger:
 	func seen() -> Array:
 		_lock.lock()
 		var out := [_count, _first]
+		_lock.unlock()
+		return out
+
+
+# Plans on more than one thread look at the ground at once. Unlocked, one of them can find the number half written.
+class Looks extends RefCounted:
+	var _lock := Mutex.new()
+	var _count := 0
+
+	func add() -> void:
+		_lock.lock()
+		_count += 1
+		_lock.unlock()
+
+	func zero() -> void:
+		_lock.lock()
+		_count = 0
+		_lock.unlock()
+
+	func seen() -> int:
+		_lock.lock()
+		var out := _count
 		_lock.unlock()
 		return out
 
@@ -78,7 +100,7 @@ func _run() -> void:
 	var ground := func(x: float, z: float, above: float) -> Vector3:
 		# The plan's thread only: the park's own looks on the main thread are not the plan's.
 		if OS.get_thread_caller_id() != OS.get_main_thread_id():
-			looks[0] += 1
+			looks.add()
 			while hold[0]:
 				gate.lock()
 				hold[1] -= 1
@@ -92,34 +114,34 @@ func _run() -> void:
 	var vault: RefCounted = whole.get_node("DigFx").vault
 	while vault.planning():
 		await process_frame
-	var all: int = _looks[0]
+	var all: int = _looks.seen()
 	whole.get_node("ParkBuild").finish()
 	var roof := _roof(whole)
 	t.check("the whole park has a roof", roof.size() > 20, "%d pieces after %d looks at the ground" % [roof.size(), all])
 
 	for share: float in LEAVE_AT:
-		_looks[0] = 0
+		_looks.zero()
 		var leaving := _park(holder, map, ground)
 		vault = leaving.get_node("DigFx").vault
-		while vault.planning() and _looks[0] < int(all * share):
+		while vault.planning() and _looks.seen() < int(all * share):
 			await process_frame
-		t.check("left at %.0f %%: the plan still runs" % (share * 100.0), vault.planning(), "%d looks" % _looks[0])
-		var before: int = _looks[0]
+		t.check("left at %.0f %%: the plan still runs" % (share * 100.0), vault.planning(), "%d looks" % _looks.seen())
+		var before: int = _looks.seen()
 		leaving.get_parent().free()
 		t.check("left at %.0f %%: the plan has ended" % (share * 100.0), not vault.planning())
 		# A plan nobody ended runs on: let it, so what it prints is counted and the vault outlives it.
 		while vault.planning():
 			await process_frame
-		var late: int = _looks[0] - before
+		var late: int = _looks.seen() - before
 		t.check("left at %.0f %%: the wait is short" % (share * 100.0), late < int(all * LATE_SHARE), "%d of %d looks after leaving" % [late, all])
 
-	_looks[0] = 0
+	_looks.zero()
 	var back := _park(holder, map, ground)
 	vault = back.get_node("DigFx").vault
 	var kept := back.get_parent()
 	holder.remove_child(kept)
 	await process_frame
-	t.check("taken out of the tree: the plan goes on", vault.planning() or _looks[0] >= all)
+	t.check("taken out of the tree: the plan goes on", vault.planning() or _looks.seen() >= all)
 	holder.add_child(kept)
 	back.get_node("ParkBuild").finish()
 	t.check("a park taken out and put back mid-plan gets the same roof", _roof(back) == roof)

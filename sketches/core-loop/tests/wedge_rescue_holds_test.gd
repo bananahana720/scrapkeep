@@ -56,10 +56,17 @@ func _run() -> void:
 			Augments.attach(kit, game.player.ball_position(), game.player.ball_position() + Vector3(0.0, 0.0, 6.0), Vector3.UP)
 		else:
 			kit.hooked = false
+	# Both pin the ball to a place of their own, here the one where it is jammed.
+	var mount := func(on: bool) -> void:
+		kit.mount_point = game.player.ball_position()
+		kit.mounted = on
+	var plant := func(on: bool) -> void:
+		kit.plant_at = game.player.ball_position()
+		kit.plant_time = 99.0 if on else 0.0
 	await _never("on the hook", hook, [["kit.hooked or ", ""]])
 	await _never("on a ride", func(on: bool) -> void: game.ctx.carry.ride("test", on), [["is_instance_valid(busy) and busy.riding()", "false"]])
-	await _never("mounted", func(on: bool) -> void: kit.mounted = on, [["kit.mounted or ", ""]])
-	await _never("planted by a slam", func(on: bool) -> void: kit.plant_time = 99.0 if on else 0.0, [["kit.plant_time > 0.0 or ", ""]])
+	await _never("mounted", mount, [["kit.mounted or ", ""]])
+	await _never("planted by a slam", plant, [["kit.plant_time > 0.0 or ", ""]])
 	await _never("frozen for a scene", func(on: bool) -> void: game.player.set_frozen(on), [["player.frozen() or ", ""]])
 	await _never("in an ultimate", func(on: bool) -> void: game.player.set_piece_phase = (func() -> String: return "flight") if on else Callable(), [[" or player.in_set_piece()", ""]])
 	await _never("a page has the keys", func(on: bool) -> void: game.set_menu_held(on), [["game.has_method(\"menu_held\") and game.menu_held() or ", ""]])
