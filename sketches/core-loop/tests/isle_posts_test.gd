@@ -45,8 +45,9 @@ func _go() -> void:
 			t.check(_named("their sails are down"), sails.global_position.y < _floor(sails.global_position.x, sails.global_position.z) + 7.0, "%.1f m up" % (sails.global_position.y - _floor(sails.global_position.x, sails.global_position.z)))
 	if not _whole().is_empty():
 		await _ram("", "when he is beaten")
-	await _until(func() -> bool: return _tip_up() < 0.0, 20.0)
+	# The posts stand near the park's edge. A ball that rolls on over it has its card and leaves for the next park.
 	game.player.reset_to(Vector3(-60, _floor(-60, 430) + 1.0, 430))
+	await _until(func() -> bool: return _tip_up() < 0.0, 20.0)
 	await _until(func() -> bool: return _road() != null, 3.0)
 	await _wait(0.8)
 	game.flow.show_title()
