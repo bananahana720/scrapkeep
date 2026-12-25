@@ -189,6 +189,20 @@ func _each_ram(hz: int) -> void:
 	t.check("a weak ram pulls him down and sets him swinging in plain sight, at %d Hz" % hz, down > 2.8 and aside > 2.4, "%.1f m down, %.1f m aside" % [down, aside])
 	t.check("he has rung out soon, and what he can be struck on never moved, at %d Hz" % hz, late < 0.2 and body_off < 0.01, "%.2f m, body %.2f m" % [late, body_off])
 	t.eq("two weaker rams do what a hard one does, at %d Hz" % hz, [heard.filter(func(fact: String) -> bool: return fact in CAGE), warden.chunks_left()], [CAGE, 3])
+	await _anew()
+	pit.wake(warden)
+	_before(0.0, 6.0, 14.0)
+	for i in hz:
+		await physics_frame
+		if _heard(CAGE) > 0:
+			break
+	_before(180.0, 46.0, 0.0)
+	var near_off := 0.0
+	for i in 2 * hz:
+		await physics_frame
+		if i > 1:
+			near_off = maxf(near_off, (warden.look_node().global_position - warden.global_position - drawn + struck_at).length())
+	t.check("with a ball near enough to strike him he is drawn where he can be struck, at %d Hz" % hz, _heard(CAGE) > 0 and near_off < 0.5, "%.2f m" % near_off)
 	for speed: float in [14.0, 22.0]:
 		await _anew()
 		_before(0.0, 100.0, speed)
