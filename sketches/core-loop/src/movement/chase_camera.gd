@@ -75,6 +75,11 @@ const TIGHT_LIFT := 0.6
 const MAX_ARM_PITCH := -1.5
 const WORLD_BIT := 1
 const CAMERA_BODY_BIT := 8
+# Only the picture's lens meets what is on this layer: the drawn outline of something it must not be inside of. The ball
+# and the aim know nothing of it.
+const HULL_BIT := 1 << 21
+# Which way round a hull the lens stands changes only when the other side is this much nearer.
+const HULL_SIDE := 0.2
 const PROBE_RADIUS := 0.3
 const CAM_FLOOR_CLEARANCE := 0.35
 const CAM_FLOOR_NORMAL_MIN := 0.35
@@ -308,6 +313,9 @@ var _stone := 0.0  # How far the sky and the far land behind that bank are stone
 var _room_seam := Vector3.ZERO
 var _room_settle := 0.0
 var _query := PhysicsShapeQueryParameters3D.new()
+var _lens_query := PhysicsShapeQueryParameters3D.new()
+# The side of a hull the lens last stood on: 1 right, -1 left, 0 none yet.
+var _hull_side := 0.0
 var _fov_add := 0.0
 var _glance_subject: Node3D
 var _glance_seconds := 0.0
@@ -337,6 +345,19 @@ static func camera_body() -> AnimatableBody3D:
 	return body
 
 
+static func lens_hull(points: PackedVector3Array) -> StaticBody3D:
+	var hull := ConvexPolygonShape3D.new()
+	hull.points = points
+	var shape := CollisionShape3D.new()
+	shape.shape = hull
+	var body := StaticBody3D.new()
+	body.name = "LensHull"
+	body.collision_layer = HULL_BIT
+	body.collision_mask = 0
+	body.add_child(shape)
+	return body
+
+
 func setup(target_ref, tuning_ref) -> void:
 	target = target_ref
 	tuning = tuning_ref
@@ -352,6 +373,8 @@ func setup(target_ref, tuning_ref) -> void:
 	_sight.add_child(_sight_arm)
 	_query.shape = probe
 	_query.collision_mask = arm.collision_mask
+	_lens_query.shape = probe
+	_lens_query.collision_mask = arm.collision_mask | HULL_BIT
 	_wall_ray.collision_mask = WORLD_BIT
 	_floor_ray.collision_mask = WORLD_BIT
 	# SpringArm3D rewrites its direct child's transform each physics tick.
@@ -1710,9 +1733,9 @@ func _frame_ball(ball: Vector3, floor_at: Callable, previous: Vector3) -> LensWa
 			buried = buried or not floor_at.is_valid()
 	cam.global_position = desired
 	var space := get_world_3d().direct_space_state
-	_query.motion = Vector3.ZERO
-	_query.transform = Transform3D(Basis.IDENTITY, desired)
-	var clear := space.intersect_shape(_query, 1).is_empty()
+	_lens_query.motion = Vector3.ZERO
+	_lens_query.transform = Transform3D(Basis.IDENTITY, desired)
+	var clear := space.intersect_shape(_lens_query, 1).is_empty()
 	if floor_at.is_valid() and (not clear or buried):
 		var exit := _cliff_exit(ball, desired, half, floor_at, buried, previous)
 		if exit.is_finite():
@@ -1726,6 +1749,9 @@ func _frame_ball(ball: Vector3, floor_at: Callable, previous: Vector3) -> LensWa
 		return LensWay.LAND
 	if clear:
 		return LensWay.LAND if lifted else LensWay.FREE
+	# Round a hull there is no place that keeps the ball: what it belongs to opens. Beyond it the ball would be a dot.
+	if _hull_at(space) != null:
+		return LensWay.LAND if lifted else LensWay.FREE
 	# A sphere cast ignores initial overlaps. Check the destination itself,
 	# including a moving hull arriving between physics and presentation.
 	for step in range(1, 13):
@@ -1736,8 +1762,8 @@ func _frame_ball(ball: Vector3, floor_at: Callable, previous: Vector3) -> LensWa
 			var extent := offset_local.z * half
 			if extent < 4.5 or extent > 24.0 or absf(offset_local.y) > extent * 0.45 or absf(offset_local.x) > extent * 0.85:
 				continue
-			_query.transform.origin = probe
-			if space.intersect_shape(_query, 1).is_empty() \
+			_lens_query.transform.origin = probe
+			if space.intersect_shape(_lens_query, 1).is_empty() \
 					and not (floor_at.is_valid() and probe.y < maxf(float(floor_at.call(probe.x, probe.z)) + CAM_FLOOR_CLEARANCE, _ramp_over(probe, floor_at))):
 				cam.global_position = probe
 				return LensWay.SIDE
@@ -1754,6 +1780,14 @@ func stay_in_channel() -> void:
 		cam.global_position = channel.call(cam.global_position, target.shown_position(), -cam.global_basis.z)
 
 
+# The hull the lens is in at the place it is asked about.
+func _hull_at(space: PhysicsDirectSpaceState3D) -> Node3D:
+	_lens_query.collision_mask = HULL_BIT
+	var found := space.intersect_shape(_lens_query, 1)
+	_lens_query.collision_mask = arm.collision_mask | HULL_BIT
+	return found[0].collider if not found.is_empty() else null
+
+
 # A height map is a skin. The spring sphere can be wholly behind it and
 # report no overlap. Work in camera space so every point between a safe
 # corner and the requested picture still fits the pod at the same bearing.
@@ -1762,17 +1796,24 @@ func _cliff_exit(ball: Vector3, desired: Vector3, half: float, floor_at: Callabl
 	_sheer = false
 	var space := get_world_3d().direct_space_state
 	var axes := cam.global_basis
+	var hull := _hull_at(space)
 	# The sphere touches a grazing wall before the centre ray does.
-	var hit := {} if buried else space.get_rest_info(_query)
+	var hit := {} if buried else space.get_rest_info(_lens_query)
 	if hit.is_empty():
 		_floor_ray.from = ball
 		_floor_ray.to = desired
 		hit = space.intersect_ray(_floor_ray)
 	var normal: Vector3 = hit.get("normal", Vector3.UP)
 	var face: Vector3 = hit.get("point", hit.get("position", desired))
-	if not buried and face.y > float(floor_at.call(face.x, face.z)) + CAM_FLOOR_CLEARANCE:
+	if hull != null:
+		normal = ((desired - hull.global_position) * Vector3(1, 0, 1)).normalized()
+	elif not buried and face.y > float(floor_at.call(face.x, face.z)) + CAM_FLOOR_CLEARANCE:
 		return Vector3.INF  # Leave non-terrain solids to the regular overlap probes.
-	var side := 1.0 if normal.dot(axes.x) >= 0.0 else -1.0
+	var lean := normal.dot(axes.x)
+	var side := 1.0 if lean >= 0.0 else -1.0
+	if hull != null:
+		side = _hull_side if _hull_side != 0.0 and absf(lean) < HULL_SIDE else side
+		_hull_side = side
 	var back := axes.z / half
 	var high := back + axes.y * 0.45
 	var across := axes.x * (0.85 * side)
@@ -1786,25 +1827,34 @@ func _cliff_exit(ball: Vector3, desired: Vector3, half: float, floor_at: Callabl
 	var opposite := near - across * 4.5
 	var first := near if oblique == 0.0 else edge
 	var second := edge if oblique == 0.0 else near
-	_sheer = normal.y < SHEER
-	for point: Vector3 in [first, second, opposite, near + across * 2.25, near - across * 2.25,
+	_sheer = hull == null and normal.y < SHEER
+	var places: Array[Vector3] = [first, second, opposite, near + across * 2.25, near - across * 2.25,
 			ball + (high + across) * 4.6, ball + (high - across) * 4.6, ball + high * 4.6,
-			ball + (back + across) * 4.5, ball + (back - across) * 4.5]:
+			ball + (back + across) * 4.5, ball + (back - across) * 4.5]
+	var beside := 0
+	if hull != null:
+		# Round a hull the lens keeps its distance from the ball and gives way to the side, no farther than it has to.
+		var at := axes.inverse() * (desired - ball)
+		for way: float in [side, -side]:
+			places.insert(beside, desired + axes.x * (0.85 * way * at.z * half - at.x))
+			beside += 1
+	for i in places.size():
+		var point := places[i]
 		if point.y - float(floor_at.call(point.x, point.z)) < CAM_FLOOR_CLEARANCE:
 			continue
-		_query.transform.origin = point
-		if not space.intersect_shape(_query, 1).is_empty():
+		_lens_query.transform.origin = point
+		if not space.intersect_shape(_lens_query, 1).is_empty():
 			continue
 		# Leave only the lateral shift needed to clear the face. Neighbouring
 		# triangles can have opposite normals even on a straight canyon.
 		var start := point
-		if point != near and oblique < 1.0:
-			_query.motion = near - point
-			start = point.lerp(near, clampf(space.cast_motion(_query)[0] - 0.01, 0.0, 1.0 - oblique))
-			_query.transform.origin = start
-		_query.motion = desired - start
-		var fraction := space.cast_motion(_query)[0]
-		_query.motion = Vector3.ZERO
+		if i >= beside and point != near and oblique < 1.0:
+			_lens_query.motion = near - point
+			start = point.lerp(near, clampf(space.cast_motion(_lens_query)[0] - 0.01, 0.0, 1.0 - oblique))
+			_lens_query.transform.origin = start
+		_lens_query.motion = desired - start
+		var fraction := space.cast_motion(_lens_query)[0]
+		_lens_query.motion = Vector3.ZERO
 		var stop := start.lerp(desired, fraction)
 		if stop.y < float(floor_at.call(stop.x, stop.z)):
 			return point
@@ -1817,8 +1867,8 @@ func _cliff_exit(ball: Vector3, desired: Vector3, half: float, floor_at: Callabl
 			var view := axes.inverse() * eased
 			var extent := view.z * half
 			if extent >= 4.5 and extent <= 24.0 and absf(view.x) <= extent * 0.85 and absf(view.y) <= extent * 0.45:
-				_query.transform.origin = ball + eased
-				if space.intersect_shape(_query, 1).is_empty() and ball.y + eased.y > float(floor_at.call(ball.x + eased.x, ball.z + eased.z)):
+				_lens_query.transform.origin = ball + eased
+				if space.intersect_shape(_lens_query, 1).is_empty() and ball.y + eased.y > float(floor_at.call(ball.x + eased.x, ball.z + eased.z)):
 					return ball + eased
 		return stop
 	return Vector3.INF

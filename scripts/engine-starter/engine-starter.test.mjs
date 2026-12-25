@@ -227,3 +227,19 @@ test("the installer keeps the engine's name and size, and the node scripts see t
     "/home/u/.cache/scrapkeep-engine/godot-tests",
   );
 });
+
+test("the starter and the lock in the game know the same switches and the same agents", () => {
+  const cpp = readFileSync(
+    path.join(here, "../../sketches/core-loop/native/horde_stepper/save_lock.cpp"),
+    "utf8",
+  );
+  const listed = (name) =>
+    [...new RegExp(`${name}\\[\\] = \\{([^}]*)\\}`).exec(cpp)[1].matchAll(/"([^"]+)"/g)].map(
+      (m) => m[1],
+    );
+  const cases = /# tool switches[^\n]*\n([\s\S]*?)\)\n/.exec(template)[1];
+  const words = cases.split("|").map((word) => word.replaceAll(/[\\\s]/g, ""));
+  assert.deepEqual(words.toSorted(), listed("TOOL_SWITCHES").toSorted());
+  const agents = [...template.matchAll(/\$\{([A-Z_]+):-\}/g)].map((m) => m[1]);
+  for (const name of listed("AGENT_SHELLS")) assert.ok(agents.includes(name), name);
+});

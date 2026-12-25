@@ -94,6 +94,7 @@ static var rim_color := Palette.ARC
 # The amount only says whether a blow hurts: combat sizes it by the damage rule.
 signal hit_player(amount: float, shove: Vector3)
 signal died(at: Vector3, scrap_value: int)
+signal noticed(cause: String)
 signal attack_phase(facts: Dictionary)
 
 const LAUNCH_SHOVE := 14.0
@@ -107,6 +108,11 @@ const PHASE_WINDUP := _TelegraphRecord.PHASE_STARTUP
 const PHASE_STRIKE := _TelegraphRecord.PHASE_ACTIVE
 const STRIKE_FRAMES := 2
 const DEFAULT_HIT_FLASH_SECONDS := 0.12
+# How a machine goes whose master has fallen: down, a moment on the ground, then into it. Under a second in all.
+const DROP_S := 0.4
+const DROP_LIES_S := 0.2
+const DROP_SINK_S := 0.3
+const DROP_TILT := 0.6
 const STRIKE_DONE := -1
 const STRIKE_TINT := 0.85
 const STRIKE_GLOW := 1.6
@@ -167,6 +173,12 @@ func lod_slot_id() -> int:
 	return _unit_serial
 var radius := 1.0
 var half_height := 1.5
+# The wide low parts from enemy_footprint.gd in the body's own space, which of them are round, and how far they reach
+# from the middle, 0 without any. Shots and blasts meet them; radius stays what pushes, rams and spacing go by.
+var part_boxes: Array[AABB] = []
+var part_drums: Array[bool] = []
+var body_reach := 0.0
+var _part_reach := 0.0
 # Too near to the lens to be drawn. It fights and is hit as ever, but no mark may hang on it.
 var gone_at_lens := false
 # A ranked body is scaled whole, so its hull, hit shape and far batch agree.
@@ -216,6 +228,7 @@ var _atk := {}
 var _bait_clock := 0.0
 var _player_bait_at := -INF
 var _player_bait_cause := ""
+var _hand_at := -INF
 var affix_attacks := 0
 var _elite_attack := {}
 var _elite_warn: Node3D
@@ -297,6 +310,7 @@ var _clips_tried := false
 var _spec_armour := ""
 var _gait: EnemyGait
 var _work: CampWork
+var _turns_back := false
 var _arrival_ready := true
 var _arrival_seen_s := 0.0
 var _arrival_was_visible := false
@@ -906,6 +920,7 @@ func take_rank(rank: Dictionary) -> void:
 	body_size = next
 	mark_size = 1.0 + (body_size - 1.0) * MARK_GROWTH
 	scale = Vector3.ONE * body_size
+	_tell_reach()
 	_set_health(max_hp * share)
 	if scrap_value > 0:
 		scrap_value = maxi(1, roundi(scrap_value * share))
@@ -918,6 +933,7 @@ func _clear_rank() -> void:
 	leads_pack = false
 	body_size = 1.0
 	mark_size = 1.0
+	_tell_reach()
 	if scale != Vector3.ONE:
 		scale = Vector3.ONE
 
@@ -940,8 +956,7 @@ func knockdown_left() -> float:
 
 
 func knock(direction: Vector3, force: float) -> void:
-	if at_work():
-		_work.alert()
+	notice("hit")
 	if _dead or direction.length_squared() < 0.0001:
 		return
 	_flush_soa_clocks()
@@ -1057,6 +1072,19 @@ func hit_mult(_kind: String, _part: String) -> float:
 	return 1.0
 
 
+func set_parts(boxes: Array[AABB], drums: Array[bool], reach: float) -> void:
+	part_boxes = boxes
+	part_drums = drums
+	_part_reach = reach
+	_tell_reach()
+
+
+func _tell_reach() -> void:
+	body_reach = _part_reach * body_size
+	if _movement_index != null and _movement_index.has_method("note_reach"):
+		_movement_index.note_reach(self)
+
+
 func weak_points() -> Array:
 	return []
 
@@ -1090,6 +1118,17 @@ func player_bait_age() -> float:
 	return _bait_clock - _player_bait_at if _player_bait_at >= 0.0 else INF
 
 
+# The ball, the line, a shot the player fired or something they set off has just touched this machine.
+func note_hand() -> void:
+	_flush_soa_clocks()
+	_hand_at = _bait_clock
+
+
+func had_hand(window := PLAYER_BAIT_WINDOW) -> bool:
+	_flush_soa_clocks()
+	return _bait_clock - _hand_at <= window
+
+
 func clear_player_bait() -> void:
 	_player_bait_at = -INF
 	_player_bait_cause = ""
@@ -1120,7 +1159,7 @@ func apply_elite_cue(affix_id: String, tier := 1) -> void:
 		if kind != "plated_brute":
 			_elite_attack = _EliteAffixes.row(affix_id)
 			_elite_rest = 0.35
-		_elite_cue = _EliteAffixes.attach_affix_rig(_visual_parent(), affix_id, tier, radius / body_size, half_height / body_size, FlashGuard.on)
+		_elite_cue = _EliteAffixes.attach_affix_rig(_visual_parent(), affix_id, tier, radius / body_size, half_height / body_size, FlashGuard.on, _EliteAffixes.mount_y_for(kind, half_height / body_size))
 		_lod_geo_cached = false
 	_refresh_priority()
 	# The director attaches the affix after spawn, sometimes to an already
@@ -1253,8 +1292,8 @@ func impact_look() -> Dictionary:
 func take_damage(amount: float) -> float:
 	if _dead:
 		return 0.0
-	if amount > 0.0 and at_work():
-		_work.alert()
+	if amount > 0.0:
+		notice("hit")
 	var removed := minf(amount, hp)
 	hp -= amount
 	if hp <= 0.0:
@@ -1328,14 +1367,38 @@ func _shed_floor() -> Callable:
 func withdraw() -> void:
 	if _dead:
 		return
+	_recall()
+	visible = false
+	queue_free()
+
+
+# The same in view: its light goes out, it drops where it stands and sinks into the ground.
+func drop_out() -> void:
+	if _dead:
+		return
+	_recall()
+	_go_dark()
+	var floor_y: float = terrain.height(global_position.x, global_position.z) if terrain != null else global_position.y - half_height
+	var fall := create_tween()
+	fall.tween_property(self, "global_position:y", floor_y + half_height * 0.6, DROP_S).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	fall.parallel().tween_property(self, "rotation:z", DROP_TILT, DROP_S).set_ease(Tween.EASE_IN)
+	fall.tween_interval(DROP_LIES_S)
+	fall.tween_property(self, "global_position:y", floor_y - half_height * 2.0, DROP_SINK_S)
+	fall.tween_callback(queue_free)
+
+
+func _go_dark() -> void:
+	if is_instance_valid(machine):
+		machine.go_dark()
+
+
+func _recall() -> void:
 	_leave_combat()
 	_AttackBudget.forget(self)
 	if _movement_index != null:
 		_movement_index.remove(self)
 		track_movement(null)
-	visible = false
 	set_physics_process(false)
-	queue_free()
 
 
 func _leave_combat() -> void:
@@ -1516,6 +1579,7 @@ func reset_for_pool() -> void:
 	_bait_clock = 0.0
 	_player_bait_at = -INF
 	_player_bait_cause = ""
+	_hand_at = -INF
 	_react_row = {}
 	_react_pose = Quaternion.IDENTITY
 	_line_lean = 0.0
@@ -1603,8 +1667,7 @@ func shoved_off(from: Vector3) -> void:
 func drop_everything() -> void:
 	if _dead:
 		return
-	if at_work():
-		_work.alert()
+	notice("hit")
 	break_attack()
 	_clear_elite_warning()
 	_AttackBudget.forget(self)
@@ -1652,34 +1715,53 @@ func _flat_to_ball() -> Vector3:
 	return to
 
 
-# Only assigned on delivery to a nest or an outpost, never on a road spawn.
-func start_work(player, facing: Vector3) -> bool:
-	var task: Dictionary = _Roster.row(kind).get("work", {})
-	if task.is_empty() or _work != null or _dead or is_telegraphing() or not _elite_attack.is_empty():
-		return false
-	if global_position.distance_squared_to(player.shown_position()) <= float(task.alert) ** 2:
-		return false
-	_work = CampWork.new()
-	add_child(_work)
-	_work.setup(task, player, facing, half_height / body_size)
+# Something a pack does at its nest until one of them notices the ball. The
+# scene moves the body; nothing here does while it lasts.
+func can_work() -> bool:
+	return _work == null and not _dead and not is_telegraphing() and _elite_attack.is_empty()
+
+
+func start_work(scene: CampWork) -> void:
+	_work = scene
 	_refresh_priority()
 	soa_dirty = true
 	set_lod_tier(LodTier.NEAR)
 	_sync_step_rate()
-	return true
 
 
 func at_work() -> bool:
-	return _work != null and _work.busy
+	return is_instance_valid(_work) and _work.working(self)
+
+
+func is_at_work() -> bool:
+	return at_work()
+
+
+# "seen", "heard", "hit" or "told".
+func notice(cause: String) -> void:
+	if at_work():
+		_work.wake(self, cause)
+
+
+# Each kind turns to the ball about this fast by itself, so the turn it was
+# left with runs out at the same pace and the body never jerks.
+const WORK_TURN_RATE := 14.0
+
+
+func end_work() -> void:
+	_work = null
+	_turns_back = true
+	velocity = Vector3.ZERO
+	_refresh_priority()
+	_sync_step_rate()
 
 
 func _leave_work() -> void:
-	if _work == null:
-		return
-	_work.queue_free()
+	if is_instance_valid(_work):
+		_work.leave(self)
 	_work = null
-	_refresh_priority()
-	soa_dirty = true
+	_turns_back = false
+	rotation = Vector3.ZERO
 
 
 func can_rally() -> bool:
@@ -1724,6 +1806,9 @@ func _rally_velocity(delta: float, desired: Vector3) -> Vector3:
 # Jolt assigns the whole change of basis to one physics tick, even
 # when the steering decision covers several ticks at a distance.
 func _turn_body(yaw: float, half_turn_seconds: float) -> void:
+	if _turns_back:
+		_turns_back = false
+		rotation = Vector3(0.0, rotation.y, 0.0)
 	var step := get_physics_process_delta_time()
 	rotation.y = rotate_toward(rotation.y, yaw, PI * step / half_turn_seconds)
 
@@ -2429,13 +2514,6 @@ func _advance_lod_clocks(dt: float) -> void:
 
 
 func _lod_base_step(dt: float) -> void:
-	if _work != null:
-		if not _in_play():
-			return
-		if not _work.step(dt):
-			_leave_work()
-		elif at_work():
-			return
 	if not _elite_attack.is_empty() and _in_play() and is_instance_valid(target):
 		_step_elite_attack(dt)
 	if not _clips_tried:
@@ -2443,6 +2521,15 @@ func _lod_base_step(dt: float) -> void:
 		_clips = EnemyClips.seat(self)
 		if is_instance_valid(_clips):
 			_sync_step_rate()
+	if _work != null:
+		if is_instance_valid(_work):
+			return
+		end_work()
+	if _turns_back and not _dead:
+		rotation.y = lerp_angle(rotation.y, 0.0, 1.0 - exp(-WORK_TURN_RATE * dt))
+		if absf(rotation.y) < 0.01:
+			_turns_back = false
+			rotation = Vector3.ZERO
 	if lod_tier == LodTier.FAR:
 		return
 	_step_arrival(dt)
@@ -2472,6 +2559,11 @@ func _lod_base_step(dt: float) -> void:
 
 func step_affix_rig(dt: float) -> void:
 	if _elite_cue != null:
+		if machine != null and is_instance_valid(machine) and machine.has_method("chassis_tilt_transform"):
+			var bone := _EliteAffixes.mount_bone_for(kind)
+			var seat_y := float(_elite_cue.get_meta("mount_y", half_height / body_size))
+			var xform: Transform3D = machine.bone_mount_transform(bone, seat_y, half_height / body_size) if not bone.is_empty() and machine.has_method("bone_mount_transform") else machine.chassis_tilt_transform()
+			_EliteAffixes.sync_rig_to_machine(_elite_cue, xform, half_height / body_size)
 		_EliteAffixes.step_affix_rig(_elite_cue, dt, _affix_progress(), EnemyMotion.motion_scale <= 0.0, FlashGuard.on, _reaction_ball())
 
 

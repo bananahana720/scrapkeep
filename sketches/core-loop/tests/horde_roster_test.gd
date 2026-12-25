@@ -101,12 +101,18 @@ func _roster() -> void:
 		if body.kind != kind:
 			missing.append(kind)
 		var start := body.lod_tier
+		var row: Dictionary = Rogue.ROWS.get(kind, {})
+		var whole: bool = kind in leaders or row.get("drawn_whole", false)
 		body.set_lod_tier(Enemy.LodTier.NEAR)
 		if not _clears_lens(body, body):
 			blocked.append(kind)
-		if not _carries_hit(body, kind in leaders):
+		if row.get("hits_by_parts", false):
+			body.flash()
+			if body.flash_amount() > 0.0:
+				missed.append(kind)
+		elif not _carries_hit(body, whole):
 			missed.append(kind)
-		if kind in leaders:
+		if whole:
 			if not body.is_shadow_caster_kind() or body.is_proxy_rendered() or start != Enemy.LodTier.NEAR:
 				lost.append(kind)
 			continue
@@ -116,7 +122,7 @@ func _roster() -> void:
 		silhouettes[kind] = true
 	_t.check("Every wave actor has a real body", Director.KIND_NAMES.all(func(kind): return kind in kinds))
 	_t.check("Pack leaders and bosses keep their tools from their first frame", lost.is_empty(), str(lost))
-	_t.check("A strike lights every rig on contact and survives a change of distance", missed.is_empty(), str(missed))
+	_t.check("A strike lights every rig on contact and survives a change of distance, save one that sheds a part instead", missed.is_empty(), str(missed))
 	_t.check("Every other rig hands off to one distance batch", missing.is_empty(), str(missing))
 	var baked := {}
 	var bland := []
@@ -151,7 +157,7 @@ func _roster() -> void:
 		_t.check("The distant boar keeps the eyes in its mask", _has_dye(enamel.get("plated_brute", PackedColorArray()), Coat.GLASS))
 
 
-func _carries_hit(body: Enemy, leader: bool) -> bool:
+func _carries_hit(body: Enemy, whole: bool) -> bool:
 	# Sample the visible enamel on the contact frame, including those rigs
 	# whose active material lives on a surface rather than on the whole part.
 	var rest := {}
@@ -172,7 +178,7 @@ func _carries_hit(body: Enemy, leader: bool) -> bool:
 		var struck := paint.albedo_color
 		if struck == rest[paint] or not paint.emission_enabled:
 			continue
-		if leader:
+		if whole:
 			return true
 		body.set_lod_tier(Enemy.LodTier.FAR)
 		var handed_off: bool = body.is_proxy_rendered() and paint.albedo_color == rest[paint] and body.crowd_tint().r > 1.0

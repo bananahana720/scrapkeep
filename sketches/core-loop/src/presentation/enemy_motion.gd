@@ -1,5 +1,8 @@
 extends Node3D
 
+const Footing := preload("res://src/combat/footing.gd")
+# A loose part leaves a face too steep to lie on at this speed.
+const SLIDE_OFF := 4.0
 const AppShell := preload("res://src/core/app_shell.gd")
 const Palette := preload("res://src/core/palette.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
@@ -730,8 +733,10 @@ static func fling_parts(rows: Array, parent: Node, direction: Vector3, land := C
 		var box := _hold(piece, view, world, rolls)
 		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var lane: float = FLING_SIDE[i % FLING_SIDE.size()]
+		# A heavy piece takes none of the ball's speed: it drops behind instead of going down the road with it.
+		var carried := speed * 0.45 if float(held[i].weight) <= 1.0 else 0.0
 		var flight := {"node": piece, "turn": piece.basis, "aabb": box, "landed": false, "bounced": false, "dust": false,
-			"velocity": (way * (4.0 + speed * 0.45) + side * lane + Vector3.UP * float(FLING_UP[i % FLING_UP.size()])) * light * motion_scale,
+			"velocity": (way * (4.0 + carried) + side * lane + Vector3.UP * float(FLING_UP[i % FLING_UP.size()])) * light * motion_scale,
 			"spin": (way.cross(Vector3.UP) * -9.0 + Vector3.UP * lane * 0.4) * light * motion_scale}
 		if rolls:
 			var grown := world.basis.get_scale().x
@@ -916,9 +921,13 @@ func _physics_process(delta: float) -> void:
 			var floor_y := at.y - world.origin.y + low
 			if pose.origin.y < floor_y:
 				pose.origin.y = floor_y
+				# Nothing lies on a face it could not stand on: it goes off downhill and falls on.
+				if Footing.too_steep(ground, at.x, at.z):
+					var off := -Footing.uphill(ground, at.x, at.z).normalized() * SLIDE_OFF
+					v = Vector3(off.x, minf(v.y, 0.0), off.y)
 				# A corner can swing below the floor while the centre is rising.
 				# Clear that corner without consuming the rebound a second time.
-				if v.y <= 0.0:
+				elif v.y <= 0.0:
 					v = _bounce(piece, at, v)
 		mi.transform = pose
 		piece.velocity = v
@@ -952,6 +961,11 @@ func _roll_on(piece: Dictionary, world: Transform3D, delta: float, size: float) 
 	if next.y < under:
 		next.y = under
 		v.y = -v.y * BOUNCE if v.y < -2.5 else 0.0
+	# It runs off a face it could not stand on.
+	if Footing.too_steep(ground, spot.x, spot.z):
+		var off := -Footing.uphill(ground, spot.x, spot.z).normalized() * maxf(speed, SLIDE_OFF)
+		v.x = off.x
+		v.z = off.y
 	piece.velocity = v
 	mi.transform = Transform3D(pose, next)
 
