@@ -7,6 +7,7 @@ extends SceneTree
 # PLANT --plant-one-step -> [60 Hz lobber in a block: the push stays under its pace]
 # PLANT --plant-no-first-step -> [60 Hz lobber in the edge of a block: the push stays under its pace]
 # PLANT --plant-no-late-shove -> [60 Hz lobber in a block that comes later: the push stays under its pace]
+# PLANT --plant-stays-waiting -> [60 Hz a lobber wedged for good: it fights after 1.5 s]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -48,6 +49,15 @@ class NoLateShove:
 			super(body, start, speed, ball, fresh)
 
 
+class StaysWaiting:
+	extends IronExit
+
+	func settle(body: CharacterBody3D, start: Vector3, speed: float, ball: Vector3, fresh: bool) -> void:
+		var waited := waits
+		super(body, start, speed, ball, fresh)
+		waits = inside and (waited or waits)
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -78,6 +88,7 @@ func _run() -> void:
 		await _brushes(hz)
 		await _comes_out(hz, "lobber", "a wedge", func(at): return [
 			_block(at + Vector3.BACK * 1.6, Vector3(12.0, 6.0, 2.0)), _block(at + Vector3.FORWARD * 1.6, Vector3(12.0, 6.0, 2.0))])
+		await _wedged(hz)
 		await _resting_ball(hz)
 		await _rammed(hz)
 	Engine.physics_ticks_per_second = original
@@ -173,6 +184,8 @@ func _machine(kind: String, build: Callable, late := false) -> Array:
 		machine.iron_exit = OneStep.new()
 	if T.plant_active("--plant-no-first-step"):
 		machine.iron_exit = NoFirstStep.new()
+	if T.plant_active("--plant-stays-waiting"):
+		machine.iron_exit = StaysWaiting.new()
 	if T.plant_active("--plant-no-late-shove"):
 		machine.iron_exit = NoLateShove.new()
 	await _ticks(Engine.physics_ticks_per_second)
@@ -240,6 +253,26 @@ func _brushes(hz: int) -> void:
 		await physics_frame
 		fights = fights and machine.in_play()
 	t.check(running, began > FREE_M and fights and _depth(machine) <= FREE_M, "%.2f m deep, %.2f m after" % [began, _depth(machine)])
+	_clear(made)
+	await _ticks(2)
+
+
+# Between two walls too high to climb out of. At 60 Hz the engine throws it from one to the other each step for good.
+func _wedged(hz: int) -> void:
+	var name := "%d Hz a lobber wedged for good" % hz
+	running = name + ": it fights after 1.5 s"
+	game.player.reset_to(spot + Vector3(30.0, Tuning.RADIUS, 0.0))
+	var made: Array = await _machine("lobber", func(at): return [
+		_block(at + Vector3.BACK * 2.85, Vector3(12.0, 60.0, 4.0)), _block(at + Vector3.FORWARD * 2.55, Vector3(12.0, 60.0, 4.0))])
+	var machine: Node3D = made[0]
+	await physics_frame
+	var waited: bool = not machine.in_play()
+	await _ticks(int(1.5 * hz))
+	var fights := true
+	for i in hz / 2:
+		await physics_frame
+		fights = fights and machine.in_play()
+	t.check(running, waited and fights, "waited at first: %s, still in the walls: %s" % [waited, machine.iron_exit.inside])
 	_clear(made)
 	await _ticks(2)
 
