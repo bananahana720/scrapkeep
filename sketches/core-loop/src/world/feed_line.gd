@@ -1,6 +1,6 @@
 extends MeshInstance3D
 
-# The cable from an engine to the machine it runs: flat on the ground, then up the machine. Lamps in it run toward the machine.
+# The cable from an engine to the machine it runs: flat on the ground and on any wall in its way, then up the machine. Lamps in it run toward the machine.
 # Once the engine breaks, its end there is torn, and the lamps go out one after another until the dark has reached the far end.
 # It has no body, throws no shadow and stands less than 5 cm high. While the engine runs no script runs here.
 
@@ -12,8 +12,13 @@ const Paint := preload("res://src/world/feed_line.gdshader")
 const DARK_S := 0.78
 const HIGH_M := 0.045
 const WIDE_M := 0.44
-# Up on the machine it is seen from farther off, and nothing rolls there.
-const CLIMB_WIDE_M := 1.0
+# Up on a wall and on the machine it is seen from farther off, and nothing rolls there.
+const CLIMB_WIDE_M := 1.2
+# Over this much of its way it grows from one width to the other.
+const GROW_M := 3.0
+# How far around a point the lie of the ground is taken, and the ground's upright part from which on it counts as a wall.
+const LIE_M := 0.5
+const WALL := 0.75
 const FLAT := 0.7
 const SUNK_M := 0.04
 # Short enough to follow the creases of the ground, which would swallow so flat a cable.
@@ -37,11 +42,12 @@ func setup(ground_line: Array, climb: Array, ground: Callable, draw: bool) -> vo
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var path := laid(ground_line, ground)
+	var lies := _lies(path, ground)
 	for i in range(1, path.size()):
-		_long += _piece(st, path[i - 1], path[i], _across(path, i - 1), _across(path, i), ground, _long)
+		_long += _piece(st, path[i - 1], path[i], lies[i - 1], lies[i], ground, _long)
 	for part: Array in climb:
-		var side: Vector3 = (part[1] - part[0]).cross(part[2]).normalized()
-		_long += _piece(st, part[0], part[1], side * (CLIMB_WIDE_M / WIDE_M), side * (CLIMB_WIDE_M / WIDE_M), Callable(), _long, part[2])
+		var lie := [(part[1] - part[0]).cross(part[2]).normalized() * CLIMB_WIDE_M, part[2]]
+		_long += _piece(st, part[0], part[1], lie, lie, Callable(), _long)
 	if not draw:
 		return
 	_strands(st, path, ground)
@@ -123,16 +129,40 @@ static func _across(path: PackedVector3Array, i: int) -> Vector3:
 	return Vector3(way.x, 0.0, way.z).cross(Vector3.UP).normalized()
 
 
+# How the cable lies at each point: [across it, as long as it is wide, and away from what it lies on].
+static func _lies(path: PackedVector3Array, ground: Callable) -> Array:
+	var out := []
+	var wide := PackedFloat32Array()
+	for i in path.size():
+		var at := path[i]
+		var rise_x := float(ground.call(at.x + LIE_M, at.z)) - float(ground.call(at.x - LIE_M, at.z))
+		var rise_z := float(ground.call(at.x, at.z + LIE_M)) - float(ground.call(at.x, at.z - LIE_M))
+		var away := Vector3(-rise_x, 2.0 * LIE_M, -rise_z).normalized()
+		var on_wall := away.y <= WALL
+		var way := path[mini(i + 1, path.size() - 1)] - path[maxi(i - 1, 0)]
+		out.append([way.cross(away).normalized() if on_wall else _across(path, i), away if on_wall else Vector3.UP])
+		wide.append(CLIMB_WIDE_M if on_wall else WIDE_M)
+	# It narrows evenly before it comes to flat ground, so nothing wide lies where a ball rolls.
+	for order: Array in [range(1, path.size()), range(path.size() - 2, -1, -1)]:
+		for i: int in order:
+			var before: int = i - 1 if order[0] == 1 else i + 1
+			wide[i] = minf(wide[i], wide[before] + (CLIMB_WIDE_M - WIDE_M) / GROW_M * path[i].distance_to(path[before]))
+	for i in path.size():
+		out[i][0] *= wide[i]
+	return out
+
+
 # One stretch: its middle stands HIGH_M proud and both edges go into the ground. Returns its length.
-static func _piece(st: SurfaceTool, a: Vector3, b: Vector3, side_a: Vector3, side_b: Vector3, ground: Callable, from_m: float, out := Vector3.UP) -> float:
+static func _piece(st: SurfaceTool, a: Vector3, b: Vector3, lie_a: Array, lie_b: Array, ground: Callable, from_m: float) -> float:
 	var long := a.distance_to(b)
-	var ends := [[a, side_a, from_m], [b, side_b, from_m + long]]
+	var ends := [[a, lie_a, from_m], [b, lie_b, from_m + long]]
 	var rows := []
 	for end: Array in ends:
 		var row := []
+		var out: Vector3 = end[1][1]
 		for edge: float in [-1.0, -FLAT, FLAT, 1.0]:
-			var at: Vector3 = end[0] + end[1] * edge * WIDE_M * 0.5
-			if ground.is_valid():
+			var at: Vector3 = end[0] + end[1][0] * edge * 0.5
+			if ground.is_valid() and out == Vector3.UP:
 				at.y = float(ground.call(at.x, at.z))
 			row.append([at + out * (HIGH_M if absf(edge) < 1.0 else -SUNK_M), Vector2(end[2], edge * 0.5 + 0.5)])
 		rows.append(row)

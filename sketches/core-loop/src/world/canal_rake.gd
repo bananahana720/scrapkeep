@@ -5,7 +5,7 @@ extends Node3D
 # whatever stands below. The magnet fetches another until the machine that runs it is wrecked, then it stops for good.
 # A row with `hangs` starts with a machine of that kind stuck to the magnet, `up_m` above the road. It swings across the road
 # until the ball kills it or tears it off by its line, and the scrap follows. For a ball that only passes, the machine alone drops.
-# A row with `feed` shows the cable from that engine, as [x, z] points up to a leg of the beam. The power lasts until the dark in
+# A row with `feed` shows the cable from that engine, as [x, z] points to a place near a leg of the beam. The power lasts until the dark in
 # the cable has reached the magnet, which then sinks a little and hangs still. Its load falls only where it cannot meet the ball.
 
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
@@ -317,18 +317,17 @@ func _process(_delta: float) -> void:
 		_load.position = _load.get_meta("rest")
 
 
-# Up the leg the cable comes to, and along the beam as far as its middle, on the side the cable comes from.
+# From where the cable's line ends up to the beam, and along the beam as far as its middle, on the side the cable comes from.
 func _climb(row: Dictionary) -> Array:
-	var foot := Vector2(row.feed[-1][0], row.feed[-1][1])
+	var foot := Vector3(row.feed[-1][0], 0.0, row.feed[-1][1])
+	foot.y = _ctx.terrain.height(foot.x, foot.z)
 	var from: Vector3 = _yaw.inverse() * (Vector3(row.feed[0][0], 0.0, row.feed[0][1]) - Vector3(_top.x, 0.0, _top.z))
-	var near: Vector3 = _yaw.inverse() * (Vector3(foot.x, 0.0, foot.y) - Vector3(_top.x, 0.0, _top.z))
-	var end := signf(near.x) * float(row.span) * 0.5
+	var along: float = (_yaw.inverse() * (foot - _top)).x
+	var half := float(row.span) * 0.5
 	var side := signf(from.z)
 	var out := _yaw * Vector3(0.0, 0.0, side)
-	var down: float = float(_ctx.terrain.height(foot.x, foot.y)) - _top.y
-	var leg_foot := _top + _yaw * Vector3(end, down, side * (2.4 + LEG_OUT_M))
-	var leg_head := _top + _yaw * Vector3(end, 0.0, side * (1.0 + LEG_OUT_M))
-	return [[leg_foot, leg_head, out], [leg_head, _top + _yaw * Vector3(0.0, 0.0, side * (1.0 + LEG_OUT_M)), out]]
+	var on_beam := _top + _yaw * Vector3(clampf(along, -half, half), 0.0, side * (1.0 + LEG_OUT_M))
+	return [[foot, on_beam, out], [on_beam, _top + _yaw * Vector3(0.0, 0.0, side * (1.0 + LEG_OUT_M)), out]]
 
 
 func _build(span: float) -> void:
