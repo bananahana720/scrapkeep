@@ -46,6 +46,7 @@ func _initialize() -> void:
 			await _anew()
 			if t.check("the stage begins with the cage outside", pit != null and pit.cage_first and pit.out.stage == CageOut.Stage.OUT):
 				await _forward_only(hz)
+				await _nobody_steers(hz)
 				await _each_ram(hz)
 				await _past(hz)
 				await _wrong_first(hz)
@@ -116,6 +117,21 @@ func _forward_only(hz: int) -> void:
 		t.check("%s: the first piece goes within a minute" % id, piece >= 0.0 and warden.chunks_left() == 3, "%.1f s" % piece)
 		t.check("%s: the fight is on before the first ram" % id, named >= 0.0 and named < rammed - 1.0, "%.1f s, ram %.1f s" % [named, rammed])
 		t.eq("%s: nothing red and no harm" % id, [red, game.run.hp >= hp], [0, true])
+
+
+# The same key with nobody at the mouse: a number to read, no check. A player who sees the cage to one side turns to it.
+func _nobody_steers(hz: int) -> void:
+	for deg: float in ARRIVALS:
+		await _anew()
+		_before(deg, FROM, 0.0)
+		player.source.hold = {"move": Vector2(0.0, 1.0)}
+		var nearest := INF
+		for i in 15 * hz:
+			await physics_frame
+			nearest = minf(nearest, (_cage() - player.shown_position()).slide(Vector3.UP).length())
+			if _heard(CAGE) > 0:
+				break
+		print("UNSTEERED from %.0f degrees at %d Hz: nearest %.1f m to the cage, rams %d" % [deg, hz, nearest, _heard(CAGE)])
 
 
 # Each at its own speed straight at the cage: what it is worth, what is heard, and that the ball rolls on as it came.
