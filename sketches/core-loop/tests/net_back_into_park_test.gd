@@ -4,6 +4,7 @@ extends SceneTree
 # A fall never starts the park's last fight: the net gives a ball back to the park it still has to see.
 #   - a ball that last rolled on any other deck is not thrown onto the landmark's, slow or fast, along the park's road or
 #     toward the landmark, in both parks with a net and at 60, 90 and 120 Hz;
+#   - but one that leaps from the deck before it straight at the landmark's, and falls beyond the middle of that gap, always is. The first such ball in the Crown is one a player flew;
 #   - a ball that last rolled on the landmark's deck comes back to it: a slow one on whatever side it left, a fast one that
 #     left it beyond the line of arches. Any other fast one keeps its own way, but while the landmark's fight runs it
 #     comes back too;
@@ -24,6 +25,10 @@ const CHILDREN := 4
 const LEAST_THROWN := 40
 const SLOW := 14.0
 const FIRST_DECK := 0
+# A leap: this fast and this straight at the landmark's deck, and this much of the gap behind it.
+const LEAP := 15.0
+const STRAIGHT := 0.5
+const MIDDLE := 0.5
 
 var _t := T.new("net_back_into_park_test")
 
@@ -37,6 +42,7 @@ func _run() -> void:
 	for park: String in PARKS:
 		for hz: int in CLOCKS:
 			jobs.append(_job(park, ["--hz=%d" % hz] + (["--no-spared-deck"] if T.plant_active(PLANT) else [])))
+			jobs.append({"script": "res://tools/catch_net_probe.gd", "args": ["--toward", "--park=" + park, "--hz=%d" % hz] + (["--no-spared-deck"] if T.plant_active(PLANT) else [])})
 		jobs.append(_job(park, ["--hz=90", "--falls=2"]))
 		jobs.append(_job(park, ["--hz=90", "--fight"]))
 	for hz: int in CLOCKS:
@@ -45,6 +51,9 @@ func _run() -> void:
 	for park: String in PARKS:
 		for hz: int in CLOCKS:
 			_judge("%s at %d Hz" % [park, hz], results.pop_front())
+			var toward := _thrown(results.pop_front())
+			_t.check("%s at %d Hz: every fall on the way to the landmark was flown" % [park, hz], toward[3])
+			_over_or_back("%s at %d Hz on the way to the landmark" % [park, hz], toward, true)
 		var third := _thrown(results.pop_front())
 		_t.check("%s: a third fall may go over" % park, third[0].any(func(f: Array) -> bool: return f[21] == third[2]))
 		var fight := _thrown(results.pop_front())
@@ -66,7 +75,7 @@ func _judge(what: String, result: Dictionary) -> void:
 	var goal: int = thrown[2]
 	_t.check("%s: every ball was flown and stands on a deck" % what, thrown[3], "exit %d" % result["code"])
 	_t.check("%s: the net threw balls of all kinds" % what, thrown[0].size() >= LEAST_THROWN and thrown[1].size() >= LEAST_THROWN, "%d and %d" % [thrown[0].size(), thrown[1].size()])
-	_none("%s: from another deck none lands on the landmark's" % what, thrown[0].filter(func(f: Array) -> bool: return f[21] == goal))
+	_over_or_back(what, thrown, false)
 	var slow: Array = thrown[1].filter(func(f: Array) -> bool: return f[4] <= SLOW)
 	var past: Array = thrown[1].filter(func(f: Array) -> bool: return f[4] > SLOW and Vector2(f[2] - thrown[4][2], f[3] - thrown[4][3]).dot(Vector2(thrown[4][4], thrown[4][5])) > 0.0)
 	_t.check("%s: balls left the landmark's deck both ways" % what, slow.size() > 0 and past.size() > 0, "%d slow, %d past the arches" % [slow.size(), past.size()])
@@ -74,11 +83,20 @@ func _judge(what: String, result: Dictionary) -> void:
 	_none("%s: so does a fast one out past the arches" % what, past.filter(func(f: Array) -> bool: return f[21] != goal))
 
 
+func _over_or_back(what: String, thrown: Array, leaps_wanted: bool) -> void:
+	var leapt := func(f: Array) -> bool:
+		return f[20] == thrown[4][6] and f[24] > MIDDLE and f[25] >= STRAIGHT and f[4] * f[25] >= LEAP
+	var leaps: Array = thrown[0].filter(leapt)
+	_t.check("%s: some leapt at the landmark" % what, not leaps.is_empty() or not leaps_wanted, str(leaps.size()))
+	_none("%s: a leap beyond the middle always lands there" % what, leaps.filter(func(f: Array) -> bool: return f[21] != thrown[2]))
+	_none("%s: no other ball from another deck does" % what, thrown[0].filter(func(f: Array) -> bool: return not leapt.call(f) and f[21] == thrown[2]))
+
+
 # The falls off other decks, those off the landmark's, that deck's number, whether every planned ball stands on a deck, and
 # the probe's PLAN line.
 func _thrown(result: Dictionary) -> Array:
 	var falls := _falls(result)
-	var plan := [-1, -1, 0.0, 0.0, 0.0, 0.0]
+	var plan := [-1, -1, 0.0, 0.0, 0.0, 0.0, -1]
 	for line in String(result["log"]).split("\n"):
 		if line.begins_with("PLAN "):
 			plan = JSON.parse_string(line.trim_prefix("PLAN "))

@@ -13,6 +13,7 @@ extends SceneTree
 #   - a slow ball that falls off a deck is never set down on an earlier one, and no other fall is changed by that;
 #   - a ball is not thrown onto the landmark's deck from another one, except on its third fall in a row with no new deck
 #     between them if it knows the deck before the landmark's, or with nothing else in reach;
+#   - and except after a leap: fast and straight at it, from the deck before it, and caught beyond the middle of that gap;
 #   - planted: a place that stands over open sky is never thrown at.
 
 const CatchNet := preload("res://src/world/catch_net.gd")
@@ -52,6 +53,7 @@ func _run() -> void:
 	_never_over_open_sky()
 	_keeps_the_order_of_the_decks()
 	_spares_the_landmark()
+	_catches_a_leap()
 	_falls_over_the_islands()
 	quit(_t.verdict())
 
@@ -249,6 +251,21 @@ func _spares_the_landmark() -> void:
 	_t.eq("with nothing else in reach the landmark's deck is taken", _lands_on(spots, _known(spots, [far], 1, 0), 1), [goal])
 
 
+func _catches_a_leap() -> void:
+	var far := Vector2(0.0, -700.0)
+	var near := Vector2(0.0, -150.0)
+	for row: Array in [["a leap that falls beyond the middle goes on to the landmark", near, 130.0, Vector3.BACK * 30.0, true],
+			["the same leap that falls before it comes back", near, 170.0, Vector3.BACK * 30.0, false],
+			["one that slipped off slowly comes back", near, 130.0, Vector3.BACK * 10.0, false],
+			["one that left to the side comes back", near, 130.0, Vector3(30.0, 0.0, 10.0), false],
+			["a leap from the deck before that one goes to the next deck", far, -300.0, Vector3.BACK * 30.0, false]]:
+		var goal := Vector2(0.0, 130.0) if row[1] == far else Vector2(0.0, row[2])
+		var spots := [far, near, goal]
+		var net := _known(spots, [], 2, 1)
+		_roll(net, row[1], row[3])
+		_t.eq(row[0], _lands_on(spots, net, 1), [goal if row[4] else near])
+
+
 # A net that has seen the ball roll on these decks, one after the other.
 func _known(spots: Array, rolled: Array, landmark: int, before: int) -> CatchNet:
 	var places := _row(spots, true)
@@ -260,8 +277,8 @@ func _known(spots: Array, rolled: Array, landmark: int, before: int) -> CatchNet
 	return net
 
 
-func _roll(net: CatchNet, deck: Vector2) -> void:
-	net.step(TICK, Vector3(deck.x, DECK_Y + 1.0, deck.y), Vector3.ZERO, Vector3.BACK)
+func _roll(net: CatchNet, deck: Vector2, velocity := Vector3.ZERO) -> void:
+	net.step(TICK, Vector3(deck.x, DECK_Y + 1.0, deck.y), velocity, Vector3.BACK)
 
 
 func _lands_on(spots: Array, net: CatchNet, falls: int) -> Array:

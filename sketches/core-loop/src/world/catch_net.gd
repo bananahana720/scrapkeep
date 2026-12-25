@@ -10,7 +10,8 @@ extends RefCounted
 # For a ball with little speed of its own, a deck that comes before the one it last rolled on goes after all others. Last of
 # all goes the landmark's deck, for every ball that last rolled on another one: a fall should not start the park's last
 # fight. Only a ball that has rolled on the deck before it, and then falls time after time without coming to a deck it does
-# not know, may go over. While that fight runs nothing is left to start, and a hard hit must not cost the player the fight:
+# not know, may go over. And one lucky catch: whoever leaps from the deck before it straight at the landmark's and falls
+# short beyond the middle of the gap is thrown on to it. While that fight runs nothing is left to start, and a hard hit must not cost the player the fight:
 # then the landmark's deck is a deck like any other, and every ball that last rolled on it comes back to it.
 
 const LandingPlaces := preload("res://src/world/park/landing_places.gd")
@@ -154,6 +155,9 @@ var _places := PackedVector3Array()
 var _onward := PackedVector2Array()
 # Where the ball last rolled on a deck.
 var _rolled := Vector3.INF
+# How fast it went then, and where it fell into the net.
+var _left_with := Vector2.ZERO
+var _caught := Vector2.ZERO
 # The decks it has rolled on, where it last asked, and how often it was caught since it came to a new one.
 var _known := {}
 var _asked := Vector3.INF
@@ -265,6 +269,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3, facing: Vector3, own_f
 		_brought = Vector3(velocity.x, 0.0, velocity.z)
 		_level = Vector2(velocity.x, velocity.z)
 		_unbumped = Vector2.ZERO
+		_caught = Vector2(ball.x, ball.z)
 		_stop_accel = maxf(CATCH_ACCEL, velocity.y * velocity.y / (2.0 * CATCH_DEPTH_M))
 		facts.append(CATCH)
 		_falls += 1
@@ -272,6 +277,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3, facing: Vector3, own_f
 		var deck := _ground(ball)
 		if deck > _net_y and ball.y < deck + TOUCH_M:
 			_rolled = ball
+			_left_with = Vector2(velocity.x, velocity.z)
 			_aloft = 0.0
 			_know_deck(ball)
 	match state:
@@ -404,6 +410,22 @@ func _know_deck(ball: Vector3) -> void:
 		_falls = 0
 
 
+# Whether the ball left the deck before the landmark's in a leap at it and fell beyond the middle of that gap.
+func _leapt_over(from_deck: int) -> bool:
+	if from_deck < 0 or from_deck != _landings.deck_before or from_deck == _landings.landmark_deck:
+		return false
+	var left := Vector2(_rolled.x, _rolled.z)
+	var gap := Vector2.INF
+	for i in _places.size():
+		if _landings.deck[i] == _landings.landmark_deck:
+			var to := Vector2(_places[i].x, _places[i].z) - left
+			gap = to if to.length_squared() < gap.length_squared() else gap
+	if not gap.is_finite():
+		return false
+	var toward := gap.normalized()
+	return _left_with.dot(toward) >= maxf(LANDS_SLOW, _left_with.length() * AT_GATE_DOT) and (_caught - left).dot(toward) > gap.length() * 0.5
+
+
 func _may_go_over() -> bool:
 	return _falls >= FALLS_TO_GO_OVER and _known.has(_landings.deck_before)
 
@@ -434,7 +456,8 @@ func _rank(ball: Vector3, velocity: Vector3, facing: Vector3) -> void:
 	var last := PackedFloat64Array()
 	var from_deck := _landings.deck_at(_rolled) if _rolled.is_finite() else -1
 	var from_landmark := from_deck >= 0 and from_deck == _landings.landmark_deck
-	var spared := _landings.landmark_deck if from_deck >= 0 and not (from_landmark or _fight_on or _may_go_over()) else -1
+	var lucky := _leapt_over(from_deck)
+	var spared := _landings.landmark_deck if from_deck >= 0 and not (from_landmark or _fight_on or lucky or _may_go_over()) else -1
 	var keeps_order := slow or from_landmark and _fight_on
 	var nearest := INF
 	_to_deck = Vector2.INF
@@ -463,9 +486,11 @@ func _rank(ball: Vector3, velocity: Vector3, facing: Vector3) -> void:
 		var key := floorf(cost * 1000.0) + (i + 0.5) / _places.size()
 		if spared >= 0 and _landings.deck[i] == spared:
 			last.append(key)
+		elif lucky and _landings.deck[i] == _landings.landmark_deck:
+			ahead.append(key)
 		elif keeps_order and from_deck >= 0 and _landings.is_back(from_deck, _landings.deck[i]):
 			passed.append(key)
-		elif dot >= AHEAD_DOT:
+		elif dot >= AHEAD_DOT and not lucky:
 			ahead.append(key)
 		else:
 			var road := _onward[i] - Vector2(place.x, place.z)

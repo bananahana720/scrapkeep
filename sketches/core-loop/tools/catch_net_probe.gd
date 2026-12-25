@@ -9,11 +9,12 @@ extends SceneTree
 # stands still out there or goes through timber that is only drawn. --trap adds a pocket under both edges that has to be
 # found. --slow lets balls slower than 6 m/s leave every deck on every side, the stick let go, and tells the deck of both
 # ends. --cases flies the falls a player reported. --unled lets a ball steer past its deck.
-# Three plans tell the deck of both ends too, and choose their own count: --ways rolls a ball off every deck, slow and
+# Three plans tell the deck of both ends too, then how much of the gap from where the ball left to the landmark's deck lay
+# behind it when it was caught, and how straight at that deck it left. They choose their own count: --ways rolls a ball off every deck, slow and
 # fast, along the park's road and toward the landmark (off the landmark's deck on every side); --toward drops one all along
 # the straight way from each deck to the landmark; --grid drops one everywhere that last rolled before the landmark.
-# --every=5 flies only each fifth ball of such a plan. --falls=2 lets the net know every deck and catch the ball twice before. --no-spared-deck is the net without its rule for
-# the landmark's deck. --fight tells the net that the fight on the landmark's deck is running.
+# --every=5 flies only each fifth ball of such a plan. --falls=2 lets the net know every deck and catch the ball twice
+# before. --no-spared-deck is the net without its rule for the landmark's deck. --fight tells the net that the fight on the landmark's deck is running.
 const Terrain := preload("res://src/world/terrain.gd")
 const CatchNet := preload("res://src/world/catch_net.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
@@ -42,6 +43,8 @@ const WAY_PLACES := 4
 const TOWARD_SPEEDS := [14.0, 30.0, 45.0]
 const TOWARD_FALL := 30.0
 const TOWARD_EVERY_M := 20.0
+# --toward also flies a leap that a player once made off the last deck before the landmark's: where it fell, and how fast.
+const LEAPT := {"park_crown": [Vector3(27.0, 0.0, 320.0), 30.0]}
 const GRID_M := 40.0
 const GRID_BEYOND_M := 60.0
 # --sides: the speeds at the edge, how far along the deck from the start, and how far to the side a ball aims.
@@ -163,7 +166,7 @@ func _run() -> void:
 		count = plan.size()
 		# The landmark's deck, how many balls, the middle arch and the way out through it.
 		var arch: Vector2 = terrain.map().landing_places().gate
-		print("PLAN ", JSON.stringify([goal_deck, count, arch.x, arch.y, arch.x - terrain.map().landmark.x, arch.y - terrain.map().landmark.z]))
+		print("PLAN ", JSON.stringify([goal_deck, count, arch.x, arch.y, arch.x - terrain.map().landmark.x, arch.y - terrain.map().landmark.z, terrain.map().landing_places().deck_before]))
 	var trials := []
 	for i in mini(only.size() if only else count, POOL):
 		var player := PlayerBall.new()
@@ -301,6 +304,12 @@ func _make_plan() -> void:
 				_plan_fall(from, at, _flat_way(at, goal), TOWARD_SPEEDS[0])
 				_plan_fall(from, at, _flat_way(at, goal), TOWARD_SPEEDS[-1])
 		return
+	if toward and LEAPT.has(park.DEFS[0]["map"]):
+		var leap: Array = LEAPT[park.DEFS[0]["map"]]
+		var here: Vector3 = places.at[on[places.deck_before][0]]
+		for i: int in on[places.deck_before]:
+			here = places.at[i] if places.at[i].distance_to(leap[0]) < here.distance_to(leap[0]) else here
+		_plan_fall(_rim(here, _flat_way(here, leap[0])), leap[0], _flat_way(here, leap[0]), leap[1])
 	for deck: int in on:
 		for k in WAY_PLACES:
 			var i: int = on[deck][(2 * k + 1) * on[deck].size() / (2 * WAY_PLACES)]
@@ -430,6 +439,16 @@ func _decks(from: Vector3, to: Vector3) -> Array:
 	return [a, b, places.step[b] - places.step[a], places.is_back(a, b)]
 
 
+# How far a ball has come from here toward the landmark's deck, as a share of the gap, and how straight its way is.
+func _over_the_gap(from: Vector3, at: Vector3, way: Vector3) -> Array:
+	var places = terrain.map().landing_places()
+	var gap := Vector3.INF
+	for i in places.at.size():
+		if places.deck[i] == goal_deck and Vector3(places.at[i].x - from.x, 0.0, places.at[i].z - from.z).length() < gap.length():
+			gap = Vector3(places.at[i].x - from.x, 0.0, places.at[i].z - from.z)
+	return [(at - from).dot(gap) / gap.length_squared(), way.dot(gap.normalized())]
+
+
 func _done(trial: Dictionary) -> bool:
 	var player: PlayerBall = trial.player
 	var p := player.shown_position()
@@ -466,7 +485,7 @@ func _done(trial: Dictionary) -> bool:
 			return true
 		trial.down = line
 		trial.after = 0
-		trial.decks = _decks(trial.off, p) if trial.off.is_finite() else []
+		trial.decks = _decks(trial.off, p) + trial.get("gap", []) if trial.off.is_finite() else []
 		if lip and trial.has("arc"):
 			print("ARC ", JSON.stringify([trial.start[1], trial.start[4], trial.arc[1], float(trial.ticks - trial.arc[2]) / hz, Vector2(p.x - trial.arc[0].x, p.z - trial.arc[0].z).length(), p.x, p.z]))
 	var before := Time.get_ticks_usec()
@@ -477,6 +496,8 @@ func _done(trial: Dictionary) -> bool:
 		print("TELL %d %.2fs %s at %.0f/%.0f/%.0f going %.0f/%.0f/%.0f" % [trial.start[1], float(trial.ticks) / hz, net.state, p.x, p.y, p.z, v.x, v.y, v.z])
 	if not net.facts.is_empty():
 		costs.append(elapsed)
+	if CatchNet.CATCH in net.facts and not trial.has("gap") and plan:
+		trial.gap = _over_the_gap(trial.off, p, trial.way)
 	if CatchNet.THROW in net.facts:
 		trial.throws += 1
 		trial.arc = [p, p.y, trial.ticks]
