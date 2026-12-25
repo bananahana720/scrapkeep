@@ -9,7 +9,10 @@ const LockRows := preload("res://src/world/lock_rows.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
 const T := preload("res://tests/support/t.gd")
+const StageLocks := preload("res://src/world/stage_locks.gd")
 const RESULT := "ARRIVAL_RUN "
+const SEARCH_M := 60
+const LEVEL_M := 0.04
 const SCRIPT := "res://tests/arrival_census_test.gd"
 
 var t := T.new("arrival_census_test")
@@ -95,7 +98,10 @@ func _yard() -> void:
 	var spot := beacon - Vector3.BACK * (float(lock.within_m) - 50.0)
 	# Keep the observer in the yard. A knockback can otherwise
 	# retire the crew while we are still counting warnings.
-	var stand: Vector3 = game.ctx.terrain.drop_point(spot.x, spot.z, 1.0)
+	var stand := await _level_near(spot)
+	if not t.check("%s has a level place to wait in" % role, stand.is_finite()):
+		_finish("staged")
+		return
 	for wave in lock.waves:
 		game.run.set_max_hp(99999.0)
 		game.player.reset_to(stand)
@@ -133,6 +139,32 @@ func _yard() -> void:
 			if is_instance_valid(enemy) and not enemy.is_dead():
 				enemy._die()
 	_finish("staged")
+
+
+# The nearest place to `spot` where a ball that is put down stays: the crew comes only to one that lies still, and the
+# ground of the parks changes.
+func _level_near(spot: Vector3) -> Vector3:
+	var places: Array[Vector2] = []
+	for x in range(-SEARCH_M, SEARCH_M + 1, 4):
+		for z in range(-SEARCH_M, SEARCH_M + 1, 4):
+			var at := Vector2(spot.x + x, spot.z + z)
+			var lean := Vector2(_height(at + Vector2.RIGHT) - _height(at + Vector2.LEFT), _height(at + Vector2.DOWN) - _height(at + Vector2.UP))
+			if lean.length() < LEVEL_M:
+				places.append(at)
+	var from := Vector2(spot.x, spot.z)
+	places.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_squared_to(from) < b.distance_squared_to(from))
+	for at in places.slice(0, 12):
+		var stand: Vector3 = game.ctx.terrain.drop_point(at.x, at.y, 1.0)
+		game.player.reset_to(stand)
+		for tick in floori(StageLocks.STOP_S * 0.5 * Engine.physics_ticks_per_second):
+			await physics_frame
+		if game.player.shown_position().distance_to(stand) < 0.2:
+			return stand
+	return Vector3.INF
+
+
+func _height(at: Vector2) -> float:
+	return game.ctx.terrain.height(at.x, at.y)
 
 
 func _fixture() -> Dictionary:
