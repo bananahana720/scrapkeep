@@ -273,11 +273,19 @@ func _cull(view: GeometryInstance3D, held: float) -> void:
 		view.visibility_range_begin = maxf(0.0, band.x * held - FADE_M - band.z)
 
 
+# Foot of a stand on the ground: uses precomputed drawn_y at stand[6] when present, else ground().
+static func foot_of(stand: Array, ground: Callable) -> Vector3:
+	var at: Vector3 = ground.call(float(stand[1]), float(stand[2]), 0.0)
+	if stand.size() > 6:
+		at.y = float(stand[6])
+	return at
+
+
 func _plant(stands: Array, ground: Callable, sky: float) -> void:
 	var placed := {}
 	for stand: Array in stands:
 		var species: String = stand[0]
-		var at: Vector3 = ground.call(float(stand[1]), float(stand[2]), 0.0)
+		var at := foot_of(stand, ground)
 		if stand.size() > 5:
 			at.y += float(stand[5])
 		if not placed.has(species):
@@ -300,7 +308,11 @@ static func litter(parent: Node3D, stands: Array, ground: Callable, sky := -INF)
 		var radius := float(Rows.SPECIES[stand[0]].litter) * float(stand[4])
 		if radius <= 0.0:
 			continue
-		var at: Vector3 = ground.call(float(stand[1]), float(stand[2]), 0.0)
+		if stand.size() > 6:
+			var raw_y: float = (ground.call(float(stand[1]), float(stand[2]), 0.0) as Vector3).y
+			if absf(float(stand[6]) - raw_y) > 0.3:
+				continue		# seated on a cliff lip; skip flat ground decal so it cannot stretch down the wall
+		var at := foot_of(stand, ground)
 		var key := Vector2i((Vector2(at.x, at.z) / CELL_M).floor())
 		if not cells.has(key):
 			var patches := SurfaceTool.new()
@@ -407,7 +419,7 @@ func _shed(stands: Array, ground: Callable) -> void:
 	for stand: Array in stands:
 		var row: Dictionary = Rows.SPECIES[stand[0]]
 		var size: float = stand[4]
-		var foot: Vector3 = ground.call(float(stand[1]), float(stand[2]), 0.0)
+		var foot := foot_of(stand, ground)
 		for i in int(row.get("drop", 0)):
 			var crown: Array = row.crown
 			var off := Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * float(crown[0]) * size
@@ -453,7 +465,10 @@ static func _slope(ground: Callable, at: Vector3) -> Vector3:
 static func _patch(st: SurfaceTool, ground: Callable, at: Vector3, radius: float, turn: float, sky: float) -> void:
 	# A tuft needs no finer net than a tree, and each point asks the ground.
 	var cells := clampi(ceili(radius * 3.0), 2, PATCH_CELLS)
+	var step_m := 2.0 * radius / float(cells)
+	var max_quad_dy := step_m * 1.2
 	var points: Array[Vector3] = []
+	var ground_ys: Array[float] = []
 	var reach: Array[float] = []
 	var uvs: Array[Vector2] = []
 	for j in cells + 1:
@@ -463,6 +478,7 @@ static func _patch(st: SurfaceTool, ground: Callable, at: Vector3, radius: float
 			var off := Vector2(u - 0.5, v - 0.5) * 2.0
 			var world := off.rotated(turn) * radius + Vector2(at.x, at.z)
 			var y: float = (ground.call(world.x, world.y, 0.0) as Vector3).y
+			ground_ys.append(y)
 			# A low mound where the roots have held the soil.
 			points.append(Vector3(world.x, y + 0.02 + minf(0.12, 0.07 * radius) * exp(-off.length_squared() * 9.0), world.y))
 			reach.append(minf(1.0, off.length()))
@@ -471,8 +487,10 @@ static func _patch(st: SurfaceTool, ground: Callable, at: Vector3, radius: float
 		for i in cells:
 			var a := j * (cells + 1) + i
 			var b := a + cells + 1
-			if minf(minf(points[a].y, points[a + 1].y), minf(points[b].y, points[b + 1].y)) < sky:
-				continue		# past the lip of a deck
+			var lo := minf(minf(ground_ys[a], ground_ys[a + 1]), minf(ground_ys[b], ground_ys[b + 1]))
+			var hi := maxf(maxf(ground_ys[a], ground_ys[a + 1]), maxf(ground_ys[b], ground_ys[b + 1]))
+			if lo < sky or hi - lo > max_quad_dy:
+				continue		# past the lip of a deck or stretched down a cliff wall
 			for k: int in [a, a + 1, b, a + 1, b + 1, b]:
 				st.set_color(Color(reach[k], 0, 0, 1))
 				st.set_uv(uvs[k])

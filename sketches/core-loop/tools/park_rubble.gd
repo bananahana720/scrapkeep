@@ -6,6 +6,7 @@ extends RefCounted
 # and clear of every line the map is built around. Out on the floor and on the cones
 # below the notches (src/world/park/park_spill.gd) such blocks are sunk until no more
 # than SHOWS_M of them is left to see. Smaller ones may lie anywhere.
+# A park with "road_stones" also gets gravel along the edges of its roads, all of it under SOLID_M.
 # src/world/park/rubble.gd reads what pack() writes.
 
 const CliffShape := preload("res://src/world/park/cliff_shape.gd")
@@ -32,6 +33,17 @@ const SHELF_THIN := 0.01
 const SAME_SHELF_M := 70.0
 const FALLEN_SHARE := 0.4
 const FALLEN := -1
+# assets/shaders draw a road's bed out to some 5.5 metres from its middle and lose it in the ground two metres on.
+const ROAD_HALF_M := 5.5
+const ROAD_FAR_M := 24.0
+# The gravel starts, is thickest from and to, and ends this far from the middle of a road.
+const EDGE_M := Vector4(4.3, 5.2, 6.4, 8.8)
+const EDGE_WANDER_M := 1.5
+const EDGE_STONES_PER_M2 := 0.85
+# The wheels leave nothing big on the bed itself.
+const BED_STONE_M := 0.13
+const EDGE_LEAN := 0.45
+const WORKS_SIDE := 1024
 
 var _shape: CliffShape
 var _skip: PackedByteArray
@@ -83,8 +95,8 @@ func _is_wall(x: float, z: float) -> bool:
 
 
 # Every stone as [x, y, z, size in metres, kind, turn from 0 to 1].
-# "wall_stands" in the park's file asks for the slabs on posts.
-func lay(spill_rows: Array, wall_stands := false) -> Array[PackedFloat32Array]:
+# "wall_stands" in the park's file asks for the slabs on posts, `roads` is what roads_of() read, or empty for no gravel.
+func lay(spill_rows: Array, wall_stands := false, roads := PackedFloat32Array()) -> Array[PackedFloat32Array]:
 	var out: Array[PackedFloat32Array] = []
 	for row: Dictionary in spill_rows:
 		if row.cone_m > 0.0:
@@ -129,7 +141,57 @@ func lay(spill_rows: Array, wall_stands := false) -> Array[PackedFloat32Array]:
 				_drop(out, x, z, up, lerpf(0.07, SOLID_M - 0.01, pow(_rng.randf(), 1.7)))
 	if wall_stands:
 		_shore(out)
+	if not roads.is_empty():
+		_strew(out, roads)
 	return out
+
+
+# Metres from every ground sample to the middle of the nearest road, from the two maps the ground is painted with.
+static func roads_of(dir: String) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(CliffShape.SIDE * CliffShape.SIDE)
+	var lines := FileAccess.open_compressed(dir + "/deposits.bin", FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+	var marks := lines.get_buffer(lines.get_length())
+	for k in out.size():
+		out[k] = marks[k * 4] / 255.0 * ROAD_FAR_M
+	var works := FileAccess.open_compressed(dir + "/works.bin", FileAccess.READ, FileAccess.COMPRESSION_ZSTD) if FileAccess.file_exists(dir + "/works.bin") else null
+	if works == null:
+		return out
+	var origin := Vector2(works.get_float(), works.get_float())
+	var lanes := works.get_buffer(WORKS_SIDE * WORKS_SIDE * 4)
+	for k in out.size():
+		var at := Vector2i(Vector2(k % CliffShape.SIDE, k / CliffShape.SIDE) * CliffShape.STEP - Vector2.ONE * CliffShape.HALF - origin)
+		if at.x >= 0 and at.y >= 0 and at.x < WORKS_SIDE and at.y < WORKS_SIDE:
+			var lane := lanes[(at.y * WORKS_SIDE + at.x) * 4]
+			if lane < 255:
+				out[k] = minf(out[k], lane / 255.0 * 2.0 * ROAD_HALF_M)
+	return out
+
+
+# Gravel in heaps and gaps along both edges of every road, so that no straight line shows between bed and ground.
+func _strew(out: Array[PackedFloat32Array], roads: PackedFloat32Array) -> void:
+	_rng.seed = _salt + 2
+	var heap := FastNoiseLite.new()
+	heap.seed = _salt + 2
+	heap.fractal_type = FastNoiseLite.FRACTAL_NONE
+	heap.frequency = 1.0
+	for k in roads.size():
+		if roads[k] < EDGE_M.x - CliffShape.STEP * 1.5 or roads[k] > EDGE_M.w + CliffShape.STEP * 1.5:
+			continue
+		var from := Vector2(k % CliffShape.SIDE, k / CliffShape.SIDE) * CliffShape.STEP - Vector2.ONE * CliffShape.HALF
+		for n in _count(EDGE_STONES_PER_M2 * 2.2 * CliffShape.STEP * CliffShape.STEP):
+			var at := from + Vector2(_rng.randf(), _rng.randf()) * CliffShape.STEP
+			var away := ParkSpill.height(roads, at)
+			var edge := away + EDGE_WANDER_M * heap.get_noise_2d(at.x / 5.0, at.y / 5.0)
+			var thick := smoothstep(EDGE_M.x, EDGE_M.y, edge) * (1.0 - smoothstep(EDGE_M.z, EDGE_M.w, edge))
+			var big := pow(_rng.randf(), 1.2)
+			if _rng.randf() * 2.2 > thick * 2.2 * smoothstep(-0.2, 0.5, heap.get_noise_2d(at.x / 9.0 + 71.0, at.y / 9.0)):
+				continue
+			var most := lerpf(BED_STONE_M, SOLID_M - 0.01, smoothstep(EDGE_M.x, EDGE_M.y + 0.6, away))
+			_shape.stand_at(at.x, at.y)
+			if _lean() < EDGE_LEAN:
+				var size := lerpf(0.07, most, big)
+				_put(out, at.x, at.y, size, Rubble.STONES + _rng.randi() % 4, size * 0.12)
 
 
 func _count(mean: float) -> int:
