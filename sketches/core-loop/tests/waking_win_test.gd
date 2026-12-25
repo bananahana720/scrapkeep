@@ -24,6 +24,7 @@ const T := preload("res://tests/support/t.gd")
 const WORD := 3.0
 const TROPHY := 4.0
 const KNOCK := 7.0
+# Eleven on purpose: the scene became up to 0.7 s longer when the small bolt moved behind the knock.
 const KEPT := 11.0
 const LINE := 1.98
 const SEEN := 3.0
