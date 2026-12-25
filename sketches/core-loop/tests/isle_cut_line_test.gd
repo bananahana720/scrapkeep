@@ -80,14 +80,17 @@ class Asker extends Node:
 				return i
 		return -1
 
-	# How thick the lump makes it there, from the same paint.
+	# How thick the lumps make it there, from the same paint.
 	static func swell_drawn(view, i: int, height: float) -> float:
 		var paint: ShaderMaterial = view.get_node("Braid%d/Cords" % (i + 1)).material_override
 		var pull: Vector4 = paint.get_shader_parameter("pull")
 		var foot: Vector3 = paint.get_shader_parameter("foot")
 		var head: Vector3 = paint.get_shader_parameter("head")
-		var past := (inverse_lerp(foot.y, head.y, height) - pull.x / 2.2) * foot.distance_to(head) / 10.0
-		return 1.0 + 0.6 * pull.y * exp(-past * past)
+		var swell := 0.0
+		for since: float in [pull.x, pull.x - paint.get_shader_parameter("every_s")]:
+			var past := (inverse_lerp(foot.y, head.y, height) - since / 2.2) * foot.distance_to(head) / 10.0
+			swell += exp(-past * past) if since >= 0.0 else 0.0
+		return 1.0 + 0.6 * pull.y * swell
 
 	# By halving, from what the shader is told in this moment.
 	static func drawn(view, i: int, height: float) -> Vector3:

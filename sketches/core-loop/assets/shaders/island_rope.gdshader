@@ -11,11 +11,11 @@ uniform vec3 pluck;
 uniform vec3 carried;
 // One shiver that runs along it: which way and how far it throws the rope, and how far up the rope it is.
 uniform vec4 shiver;
-// The rope that is to be cut is alive: since when the thick place runs up it, how much of all this is to be seen, a clock
-// for its trembling, and 1 where nothing may move. The thick place needs RUN_S from foot to head and comes every EVERY_S.
-// island_rope.gd says the same.
+// The rope that is to be cut is alive: since when the foremost thick place runs up it, how much of all this is to be seen,
+// a clock for its trembling, and 1 where nothing may move. A thick place needs RUN_S from foot to head and one comes every
+// `every_s`, so the next is out of the winch before the last goes into the eye. island_rope.gd says the same.
 uniform vec4 pull;
-const float EVERY_S = 3.0;
+uniform float every_s = 1.7;
 const float RUN_S = 2.2;
 const float LUMP = 0.6;
 const float LUMP_M = 10.0;
@@ -122,6 +122,15 @@ vec3 line(float s, vec3 way) {
 	return vec3(foot.x, at.y, foot.z) + vec3(way.x, 0.0, way.z) / way.y * beside;
 }
 
+// The thick places at this place on the rope: the foremost, and the next one once it is on its way.
+float lumps(float s) {
+	float whole = distance(foot, head);
+	vec2 since = vec2(pull.x, pull.x - every_s);
+	vec2 past = (vec2(s) - whole * mix(since / RUN_S, vec2(0.5), pull.w)) / LUMP_M;
+	vec2 there = mix(step(vec2(0.0), since), vec2(1.0, 0.0), pull.w);
+	return dot(there, exp(-past * past));
+}
+
 // How thick the bundle and one strand of it are here, as a share of the whole. `lies` is the place on the line and `s` the
 // place on the rope: they differ while the winch winds.
 vec2 thick(float s, float lies, float strand) {
@@ -131,8 +140,7 @@ vec2 thick(float s, float lies, float strand) {
 		bundle *= mix(neck.w, 1.0, pow(clamp((high - neck.x) / (neck.y - neck.x), 0.0, 1.0), 2.4));
 	}
 	if (pull.y > 0.0) {
-		float past = (s - distance(foot, head) * mix(pull.x / RUN_S, 0.5, pull.w)) / LUMP_M;
-		bundle *= 1.0 + LUMP * pull.y * exp(-past * past);
+		bundle *= 1.0 + LUMP * pull.y * lumps(s);
 	}
 	if (open <= 0.0) { return vec2(bundle); }
 	float from_end = abs(s - cut_m) - 1.0;
@@ -191,9 +199,9 @@ void vertex() {
 		vec3 out_from = across * cos(UV2.x) + over * sin(UV2.x);
 		float bundle = thick(s, open > 0.0 && !upper ? s - reeled() : s, 0.0).x;
 		float u = VERTEX.x;
-		float since = mod(pull.x - RUN_S * s / distance(foot, head), EVERY_S);
-		float dip = smoothstep(EVERY_S - 0.25, EVERY_S, since) + 1.0 - smoothstep(0.0, 0.1, since);
-		float over_it = smoothstep(0.0, 0.2, since) * (1.0 - 0.5 * smoothstep(0.7, EVERY_S - 0.2, since));
+		float since = mod(pull.x - RUN_S * s / distance(foot, head), every_s);
+		float dip = smoothstep(every_s - 0.25, every_s, since) + 1.0 - smoothstep(0.0, 0.1, since);
+		float over_it = smoothstep(0.0, 0.2, since) * (1.0 - 0.5 * smoothstep(0.7, every_s - 0.2, since));
 		float up = mix(mix(0.0, 1.2, over_it) - 0.9 * dip, 0.9, pull.w);
 		vec3 hangs = vec3(0.0, -1.0, 0.0);
 		hangs = normalize(hangs + out_from * max(0.0, 0.2 - dot(hangs, out_from)));

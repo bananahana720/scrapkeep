@@ -16,6 +16,8 @@ extends SceneTree
 # PLANT --plant-bright -> [a wheel that takes nobody is dark]
 # PLANT --plant-dumb -> [only the rope that is to be cut is taut]
 # PLANT --plant-swell -> [a lump runs up the rope that is to be cut]
+# PLANT --plant-gap -> [a lump is to be seen on the rope to cut at every moment]
+# PLANT --plant-late -> [the first lump leaves the foot when the rope is called]
 # PLANT --plant-aside -> [the hoops hang on the park's own rings]
 
 const T := preload("res://tests/support/t.gd")
@@ -77,6 +79,8 @@ func _go() -> void:
 		await _drum(hz)
 	Engine.physics_ticks_per_second = rate
 	_calls()
+	for hz in [60, 90, 120]:
+		_always_a_lump(hz)
 	_wheels()
 	_wheel_houses()
 	quit(t.verdict())
@@ -144,7 +148,7 @@ func _wheel_houses() -> void:
 	stood.free()
 
 
-# The one rope that is to be cut pulls taut and stays so, also between two lumps. The others hang slack and nothing runs up them.
+# The one rope that is to be cut pulls taut and stays so. The others hang slack and nothing runs up them.
 func _calls() -> void:
 	var ropes := Moorings.new()
 	world.add_child(ropes)
@@ -175,8 +179,8 @@ func _calls() -> void:
 			untrue += int(shed.any(func(part: CPUParticles3D) -> bool: return part.emitting != runs))
 		t.eq("only the rope that is to be cut is taut, at every moment (%d)" % called, [least, most].map(func(row: Array) -> Array: return row.map(func(v: float) -> bool: return v > 0.99)),
 				[[called == 0, called == 1, called == 2], [called == 0, called == 1, called == 2]])
-		t.check("a lump runs up the rope that is to be cut, with a pause, and up no other (%d)" % called,
-				range(3).all(func(i: int) -> bool: return (ran[i] > 30 and ran[i] < 55) if i == called else ran[i] == 0), str(ran))
+		t.check("a lump runs up the rope that is to be cut, and up no other (%d)" % called,
+				range(3).all(func(i: int) -> bool: return ran[i] == (60 if i == called else 0)), str(ran))
 		t.eq("the slack ropes sag, and dust flies only where a lump runs (%d)" % called, untrue, 0)
 	ropes.call_rope(1)
 	ropes.part_braid(1, Islands.slice_at(1, 90.0), Vector3.RIGHT)
@@ -184,6 +188,49 @@ func _calls() -> void:
 		ropes.advance(0.1)
 	t.check("a rope that is gone calls nobody", cords.call(1).alive() == 0.0 and cords.call(1).lump_height() == -INF)
 	ropes.free()
+
+
+# A minute on each rope as it hangs in the fight. A lump is to be seen where the rope is above the bowl, out of the hole in
+# the winch's lid and not yet in the throat of the eye. There it has its full size.
+func _always_a_lump(hz: int) -> void:
+	for called in 3:
+		var ropes := Moorings.new()
+		world.add_child(ropes)
+		ropes.build(Floor.new(), Islands.FEET, Islands.TOPS, Islands.HOLDS)
+		var cords: Array = range(3).map(func(i: int): return ropes.get_node("Braid%d/Cords" % (i + 1)))
+		if T.plant_active("--plant-gap"):
+			cords[called].every_s = 3.0
+		for k in hz:
+			ropes.advance(1.0 / hz)
+		ropes.call_rope(called)
+		for k in hz / 2 if T.plant_active("--plant-late") else 1:
+			ropes.advance(1.0 / hz)
+		var paint: ShaderMaterial = cords[called].material_override
+		var foot: Vector3 = paint.get_shader_parameter("foot")
+		var head: Vector3 = paint.get_shader_parameter("head")
+		var first: float = cords[called].lump_height()
+		t.check("the first lump leaves the foot when the rope is called (rope %d, %d Hz)" % [called + 1, hz],
+				first >= foot.y and first < lerpf(foot.y, head.y, 0.02), "%.1f m up" % (first - foot.y))
+		for k in 2 * hz:
+			ropes.advance(1.0 / hz)
+		var up := (head - foot).normalized().y
+		var low := maxf(46.0, foot.y + 14.6 * up)
+		var high := head.y - 18.0 * up
+		var bare := 0
+		var elsewhere := 0
+		for tick in 60 * hz:
+			ropes.advance(1.0 / hz)
+			var thickest := 1.0
+			var y := low
+			while y <= high and thickest < 1.55:
+				thickest = maxf(thickest, cords[called].swell_at(y))
+				y += 2.5 * up
+			bare += int(thickest < 1.55)
+			for i in 3:
+				elsewhere += int(i != called and (cords[i].lump_height() > -INF or cords[i].alive() > 0.0))
+		t.eq("a lump is to be seen on the rope to cut at every moment of a minute (rope %d, %d Hz)" % [called + 1, hz], bare, 0)
+		t.eq("a slack rope never has one (rope %d is called, %d Hz)" % [called + 1, hz], elsewhere, 0)
+		ropes.free()
 
 
 # An iron passes over each hoop and a bow goes round its rope, and no iron stands in the way through the ring.

@@ -25,8 +25,9 @@ const SHIVER_M := 1.5
 const SHIVER_MPS := 95.0
 const SHIVER_S := 1.1
 # The rope to cut is taut and trembles, and a thick place runs up it like a swallowed lump. The other ropes sag and hang
-# still. island_rope.gdshader has EVERY_S, RUN_S and LUMP too.
-const EVERY_S := 3.0
+# still. island_rope.gdshader has RUN_S and LUMP too. The next
+# lump is out of the winch before the last one goes into the eye, so one is always to be seen.
+const EVERY_S := 1.7
 const RUN_S := 2.2
 const SAG_M := 10.0
 const TIGHTENS_S := 1.8
@@ -68,6 +69,11 @@ var _shiver := Vector3.ZERO
 var _shivers := INF
 var _knocked_m := 0.0
 var _calls := false
+var every_s := EVERY_S:
+	set(value):
+		every_s = value
+		_paint.set_shader_parameter("every_s", value)
+# How long the foremost lump has been on its way.
 var _call_s := 0.0
 var _alive := 0.0
 var _clock := 0.0
@@ -84,6 +90,7 @@ func build(foot: Vector3, head: Vector3, wound := false, down_to := INF) -> void
 	_droop = Vector3.DOWN.slide((head - foot).normalized()).normalized() * SAG_M
 	_wound = wound
 	_paint.shader = Paint
+	_paint.set_shader_parameter("every_s", every_s)
 	_paint.set_shader_parameter("sag", _droop)
 	_paint.set_shader_parameter("sail", load(SAIL))
 	_paint.set_shader_parameter("foot", foot)
@@ -261,23 +268,34 @@ func alive() -> float:
 	return _tight()
 
 
-# How high the lump that runs up it is, or -INF while none does. Reduced motion: it runs nowhere.
+# How high the foremost lump that runs up it is, or -INF while none does. Reduced motion: it runs nowhere.
 func lump_height() -> float:
-	if not _calls or parted or MotionPrefs.reduced_motion or _call_s >= RUN_S:
+	if not _calls or parted or MotionPrefs.reduced_motion or _call_s < 0.0:
 		return -INF
 	return lerpf(_foot.y, _head.y, _call_s / RUN_S)
 
 
-# How much thicker than ever the lump makes the rope at this height. The shader's `thick` says the same.
+# How much thicker than ever the lumps make the rope at this height. The shader's `lumps` says the same.
 func swell_at(height: float) -> float:
-	var lump := 0.5 if MotionPrefs.reduced_motion else _call_s / RUN_S
-	var past := (inverse_lerp(_foot.y, _head.y, height) - lump) * _length / LUMP_M
-	return 1.0 + LUMP * _tight() * exp(-past * past)
+	var share := inverse_lerp(_foot.y, _head.y, height)
+	if MotionPrefs.reduced_motion:
+		return 1.0 + LUMP * _tight() * _lump(share - 0.5)
+	var swell := 0.0
+	for since: float in [_call_s, _call_s - every_s]:
+		if since >= 0.0:
+			swell += _lump(share - since / RUN_S)
+	return 1.0 + LUMP * _tight() * swell
+
+
+func _lump(past: float) -> float:
+	return exp(-pow(past * _length / LUMP_M, 2.0))
 
 
 func _pull(delta: float) -> void:
 	_alive = move_toward(_alive, 1.0 if _calls and not parted else 0.0, delta / TIGHTENS_S)
-	_call_s = fmod(_call_s + delta, EVERY_S)
+	_call_s += delta
+	while _call_s >= RUN_S:
+		_call_s -= every_s
 	_clock = fmod(_clock + delta, TAU)
 	var still := MotionPrefs.reduced_motion
 	_paint.set_shader_parameter("pull", Vector4(0.0 if still else _call_s, _tight(), _clock, 1.0 if still else 0.0))
