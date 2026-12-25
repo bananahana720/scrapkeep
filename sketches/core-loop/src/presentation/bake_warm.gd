@@ -34,6 +34,7 @@ const MindHand := preload("res://src/combat/mind_hand.gd")
 const WardenSwarm := preload("res://src/combat/warden_swarm.gd")
 const WardenReactor := preload("res://src/combat/warden_reactor.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
+const SwingGantry := preload("res://src/presentation/swing_gantry.gd")
 const Panels := preload("res://src/build/panels.gd")
 const PanelShell := preload("res://src/build/panel_shell.gd")
 const Consumables := preload("res://src/build/consumables.gd")
@@ -70,6 +71,7 @@ const LineView := preload("res://src/presentation/line_view.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const KillMark := preload("res://src/presentation/kill_mark.gd")
 const HitRing := preload("res://src/presentation/hit_ring.gd")
+const Indicator := preload("res://src/movement/indicator.gd")
 const WOG_SIGNAL_SHADER := preload("res://assets/materials/wog_signal.gdshader")
 const CINDER_SHADER := preload("res://assets/materials/dig_stone/cinder.gdshader")
 const CATCH_FLOOR_SHADER := preload("res://assets/materials/highdraft/catch_floor.gdshader")
@@ -176,7 +178,7 @@ const BOSS_DRAWS := {
 	"mind": ["vent", "mind_shaders"],
 }
 const WORLD_EFFECTS := {
-	2: {"shader": CINDER_SHADER, "sources": [PocketFog, CaveIns]},
+	2: {"shader": CINDER_SHADER, "sources": [PocketFog, CaveIns, SwingGantry]},
 	3: {"shader": CATCH_FLOOR_SHADER, "sources": [HighdraftFx], "net_deck": true, "chunks": true},
 }
 const VENT_GLB := "res://assets/models/vfx/boss_shutter_vent.glb"
@@ -1024,6 +1026,7 @@ static func _collect_wave_materials(all_worlds: bool = true) -> Array:
 	var signal_mat := ShaderMaterial.new()
 	signal_mat.shader = WOG_SIGNAL_SHADER
 	out.append({"mat": signal_mat, "box": false})
+	out.append({"mat": Indicator.mark_material(false), "box": false})
 	for mat in Flood.warm_materials():
 		out.append({"mat": mat, "box": false})
 	var brick_mat := CampSurfaces.w1_extra_material("brick")

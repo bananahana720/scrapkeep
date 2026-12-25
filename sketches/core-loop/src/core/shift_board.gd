@@ -151,11 +151,15 @@ static func stamped_ids(profile) -> Array:
 
 
 static func shown(id: String, profile, sitting := false) -> bool:
-	var pilot := String(RUNGS[id].get("pilot", ""))
-	if pilot == "" or sitting:
+	return _pilot_can(String(RUNGS[id].get("pilot", "")), stamped(id, profile), profile, sitting)
+
+
+# A pilot's own rung stands while somebody can choose that pilot. A stamped one stays up for good.
+static func _pilot_can(pilot: String, done: bool, profile, sitting: bool) -> bool:
+	if pilot == "":
 		return true
-	var def = ClassDef.by_id(pilot)
-	return (def != null and def.starter) or (profile != null and profile.has_pilot(pilot))
+	var def := ClassDef.by_id(pilot)
+	return def != null and (def.choosable_by(profile, sitting) or (done and profile.has_pilot(pilot)))
 
 
 # A row marked any_win is done by winning, and may be marked off only after the page is drawn, so a run
@@ -240,11 +244,7 @@ static func world_rung_shown(id: String, profile, sitting := false) -> bool:
 	var gate := String(r.get("gate_rung", ""))
 	if gate != "" and not sitting and not world_rung_stamped(gate, profile):
 		return false
-	var pilot := String(r.get("pilot", ""))
-	if pilot == "" or sitting:
-		return true
-	var def = ClassDef.by_id(pilot)
-	return (def != null and def.starter) or (profile != null and profile.has_pilot(pilot))
+	return _pilot_can(String(r.get("pilot", "")), world_rung_stamped(id, profile), profile, sitting)
 
 
 static func act_rungs(act: int, profile, sitting := false) -> Array:
@@ -350,7 +350,7 @@ static func pays_words(pays: Dictionary) -> String:
 			"item":
 				return "%s can turn up in runs" % item_name(id)
 			"pilot":
-				return "Signs on a pilot"
+				return "Somebody new in Camp" if ClassDef.waits_for_body(id) else "Signs on a pilot"
 			"cosmetic":
 				return "A new look"
 			"tune":
