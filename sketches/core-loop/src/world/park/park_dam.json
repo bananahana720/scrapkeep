@@ -194,7 +194,7 @@
   {"id": "incline_cache", "activity": "cracked_cache", "site": "construction_incline", "at": [6, 436], "face": [-0.1, -0.995], "pack": [], "pay": {"rarities": ["rare"]}, "bar": "blazing", "through": true}
  ],
  "rescue_rows": [
-  {"id": "rivet_cage", "quiet_until": "headrace_pigs", "site": "headrace_step_1", "at": [142, -316], "face": [-1, 0], "quest": "rivet", "pilot": "runner_gunner", "prompt": "free the machinist"}
+  {"id": "rivet_cage", "quiet_until": "headrace_pigs", "site": "headrace_step_1", "at": [142, -316], "face": [-1, 0], "mast": [145, -313], "quest": "rivet", "pilot": "runner_gunner", "prompt": "free the machinist"}
  ],
  "sunk_rows": [
   {"id": "headrace_skin", "rect": [107, -248, 42, 466], "drop_m": 6},
@@ -478,6 +478,7 @@
   {"id": "ring_bend", "kind": "line", "at": [165, 517], "heading_deg": 11, "side": -1}
  ],
  "trace_rows": [
+  {"id": "dam_slot_chalk", "kind": "chalk", "points": [[121, -274], [113.5, -268.5], [106.5, -260], [98, -259], [88, -266], [78, -278], [66, -288], [54, -290], [43, -284], [36, -275]]},
   {"id": "dam_first", "kind": "track", "points": [[124, 281], [127, 293], [131, 304], [136, 321], [140, 342], [143.5, 362], [147, 382]]},
   {"id": "dam_drop_skid", "kind": "skid", "at": [134.3, 33], "yaw_deg": 0, "beside": "grease", "beside_at": [136.6, 30.5]},
   {"id": "dam_slot_track", "kind": "track", "points": [[21.5, -92], [23.5, -80], [25.5, -65], [23.5, -48], [20, -33], [21.5, -21], [21.5, -10]]},
@@ -488,7 +489,7 @@
   {"id": "slot_yard", "form": "yard", "at": [24, 112]}
  ],
  "rake_rows": [
-  {"id": "headrace_rake", "at": [128, -222], "yaw_deg": 0, "span": 50, "rise": 19, "travel": 14, "period_s": 7.5, "scrap": 10, "hangs": {"kind": "chaser", "up_m": 9}, "crew": "activity_camp_domes_camp"}
+  {"id": "headrace_rake", "at": [128, -222], "yaw_deg": 0, "span": 50, "rise": 19, "travel": 14, "period_s": 7.5, "scrap": 10, "hangs": {"kind": "chaser", "up_m": 9}, "crew": "activity_camp_domes_camp", "feed": [[114, -262], [113, -255], [109.5, -248], [107.2, -243.5], [106.7, -240], [106.6, -236], [106.6, -223.6]]}
  ],
  "pig_rows": [
   {"id": "headrace_pigs", "muzzle": [139, -135], "period_s": 3.6, "crew": "camp_culvert_chasers", "perch": {"kind": "chaser", "up_m": 0.2}, "run": [[139, -135, 1], [133, -122, 5], [121.5, -76, 3.5], [121.5, -44, 3.5], [128, -25, 9], [128, 85, 9], [128, 215, 10]], "rack": [133.5, -60], "rack_yaw_deg": 0}
