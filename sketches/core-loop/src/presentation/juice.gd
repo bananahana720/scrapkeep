@@ -19,6 +19,7 @@ const Augments := preload("res://src/movement/augments.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const HitScrape := preload("res://src/presentation/hit_scrape.gd")
+const WardenIron := preload("res://src/presentation/warden_iron.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 
@@ -322,23 +323,22 @@ func _on_fell(at: Vector3, speed: float) -> void:
 		vfx.play_fx("enemy_fell", at, Color.TRANSPARENT, "", Vector3.UP)
 
 
-func on_prop_kicked(at: Vector3, mode: String, speed: float, tags: Array) -> void:
-	var row: Dictionary = EventKinds.juice("prop_kicked")[mode]
+func on_prop_kicked(at: Vector3, mode: String, speed: float, stuff: String) -> void:
+	var all: Dictionary = EventKinds.juice("prop_kicked")
+	var row: Dictionary = all["moves"][mode]
+	var made: Dictionary = all["stuffs"][stuff]
 	var share := clampf((speed - 4.0) / 26.0, 0.0, 1.0)
-	var metal := "machine" in tags or "sign" in tags
-	var sound := String(row["metal"] if metal else row["sound"])
-	if audio != null and sound != "":
-		audio.play("prop_kicked", float(row["db"]) + 4.0 * share, _span(row["pitch"], share), "SFX", sound)
+	if audio != null:
+		audio.play("prop_kicked", float(row["db"]) + float(made["db"]) + 4.0 * share, float(made["pitch"]) * _span(row["pitch"], share), "SFX", String(made["sound"]))
 	if vfx != null and vfx.has_method("burst"):
 		vfx.burst("dust", at - Vector3.UP * 0.4, EventKinds.color("landed"), int(row["dust"]))
 
 
 # A truck, a hut or an engine goes up under the ball, and comes down behind it.
-func on_prop_heaved(at: Vector3, what: String, speed: float, tags: Array) -> void:
+func on_prop_heaved(at: Vector3, what: String, speed: float, stuff: String) -> void:
 	var all: Dictionary = EventKinds.juice("prop_heaved")
 	var row: Dictionary = all[what]
 	var share := clampf(speed / float(all["full_speed"]), 0.0, 1.0)
-	var stuff := "machine" if "machine" in tags else ("soft" if "soft" in tags else "other")
 	if audio != null:
 		audio.play("prop_heaved", _span(row["db"], share), _span(row["pitch"], share), "SFX", String(row[stuff]))
 	if vfx != null:
@@ -637,7 +637,7 @@ func _on_enemy_struck(enemy: Node3D, kind: String, force: float) -> void:
 	var direction := player_pos.direction_to(contact) if contact != player_pos else Vector3.FORWARD
 	_hits.append({"contact": contact, "damage": dealt, "crit": crit, "look": look, "kind": kind,
 		"stop": impact["stop"] != "none", "shake": float(impact["shake"]), "key": key, "world": at, "throw": _throw_of(kind, force), "absorbed": absorbed,
-		"enemy": enemy, "dir": direction, "shear": crit or impact["stop"] == "heavy" or body_plating > 0.0})
+		"enemy": enemy, "iron": WardenIron.worn_by(enemy), "dir": direction, "shear": crit or impact["stop"] == "heavy" or body_plating > 0.0})
 	_queue_flush()
 
 
@@ -856,7 +856,8 @@ func _flush_hits() -> Dictionary:
 		var share := throw_share(lead["throw"])
 		_thump(contact, float(weight["kick"]), int(row["heavy"]["dust"]), "enemy_struck")
 		if vfx != null and vfx.has_method("impact_spray"):
-			vfx.impact_spray(lead["contact"], impact_dir, float(weight["fx_scale"]) * lerpf(0.7, 1.0, share), lead.look.finish)
+			var finish: Dictionary = lead.look.finish.merged({"bare": WardenIron.SHED}) if lead["iron"] else lead.look.finish
+			vfx.impact_spray(lead["contact"], impact_dir, float(weight["fx_scale"]) * lerpf(0.7, 1.0, share), finish)
 		if audio != null and weight["body"] != "":
 			audio.play("enemy_struck", weight["body_db"], weight["body_ratio"], "SFX", weight["body"])
 		rumble("ram", lerpf(0.45, 1.0, share))
@@ -1226,7 +1227,14 @@ func _wire_loop_rumble(events) -> void:
 	var redline = player.get("redline")
 	if redline != null:
 		redline.skimmed.connect(func(_at: Vector3): rumble("heat_skim"))
-		redline.redlined.connect(func(): rumble("heat_redline"))
+		redline.redlined.connect(func():
+			if redline.fuse_left() > 0.0:
+				rumble("heat_redline"))
+		redline.fuse_lit.connect(func(burning: bool):
+			if burning:
+				rumble("heat_redline")
+			else:
+				_stop_rumble("heat_redline"))
 		redline.detonated.connect(_on_redline_blast)
 		redline.cooked_off.connect(_on_redline_blast)
 		redline.changed.connect(func(_value: float, band: int):

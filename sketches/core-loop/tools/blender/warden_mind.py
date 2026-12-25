@@ -998,7 +998,7 @@ def _repaint_porcelain_surface(body):
     C_PORCELAIN = (0.96, 0.94, 0.89)
     C_GLAZE_POOL = (0.83, 0.87, 0.86)
     C_CRAZE = (0.42, 0.41, 0.39)
-    C_CRACK = (0.12, 0.11, 0.12)
+    C_CRACK = (0.13, 0.12, 0.105)
     C_MELTED_AMBER = (0.52, 0.32, 0.16)
     C_SOOT = (0.09, 0.08, 0.08)
     C_COPPER = (0.86, 0.48, 0.24)

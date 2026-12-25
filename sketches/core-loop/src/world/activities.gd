@@ -3,6 +3,7 @@ extends Node3D
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
+const Heavy := preload("res://src/core/heavy.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -35,6 +36,8 @@ const PocketLibrary := preload("res://src/world/pockets/pocket_library.gd")
 const Secrets := preload("res://src/core/secrets.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
 const AmbushAltar := preload("res://src/world/ambush_altar.gd")
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
+const LensRoom := preload("res://src/world/lens_room.gd")
 const CrackedCache := preload("res://src/world/cracked_cache.gd")
 const SecretFronts := preload("res://src/world/secret_fronts.gd")
 const FindKit := preload("res://src/world/find_kit.gd")
@@ -281,6 +284,7 @@ class Site extends Node3D:
 	var pickup_taken := false
 	var double_cogs := false
 	var inside_pickup := true
+	var pickup_ball := Vector3.INF
 	var fired_glow: StandardMaterial3D
 	var hazards: Array = []
 	var fog
@@ -1503,6 +1507,12 @@ func _build_altar(s: Site) -> void:
 	s.view.spill_on_win(Vector3(0.0, 5.4, 1.15), 1.05)
 	s.cap = AmbushAltar.dress(s)
 	if s.cap != null:
+		var views: Array[MeshInstance3D] = []
+		for part: String in ["AltarPost", "AltarBand", "AltarCap"]:
+			var view: MeshInstance3D = s.get_node(part)
+			ClearViewProps.mark(view, {}, 0.0, true)
+			views.append(view)
+		LensRoom.mount(s, AmbushAltar.BLOCKS, views, AmbushAltar.LENS_M)
 		return
 	_mesh_cylinder(s, 0.45, 3.2, Vector3.UP * 1.6, _solid(Palette.VERDIGRIS))
 	s.cap = _mesh_box(s, Vector3(1.4, 0.6, 1.4), Vector3.UP * 3.5, _solid(Palette.BRASS))
@@ -1557,9 +1567,11 @@ func _model_cache(s: Site) -> bool:
 	s.wall = _wall_body(s, Vector3(WALL_HALF_W * 2.0, tall, 1.0), Vector3(0.0, mid, 0.0))
 	var panel := CrackedCache.model_part("CacheWall", s.wall)
 	panel.transform = Transform3D(Basis.from_scale(Vector3(1.0, rise, 1.0)) * panel.basis, Vector3.ZERO)
+	Heavy.mark(s.wall, "rock", tall, [panel], true)
 	for side in [-1.0, 1.0]:
-		_wall_body(s, Vector3(1.0, tall, WALL_DEPTH), Vector3(side * (WALL_HALF_W + 0.5), mid, -WALL_DEPTH * 0.5))
+		Heavy.mark(_wall_body(s, Vector3(1.0, tall, WALL_DEPTH), Vector3(side * (WALL_HALF_W + 0.5), mid, -WALL_DEPTH * 0.5)), "rock", tall, [shell])
 	s.back_wall = _wall_body(s, Vector3(WALL_HALF_W * 2.0 + 2.0, tall, 1.0), Vector3(0.0, mid, -WALL_DEPTH - 0.5))
+	Heavy.mark(s.back_wall, "rock", tall, [shell])
 	var pedestal := CrackedCache.model_part("CachePedestal", s)
 	pedestal.position = s.to_local(s.pedestal)
 	pedestal.material_overlay = s.fired_glow
@@ -1910,6 +1922,9 @@ func _physics_process(delta: float) -> void:
 			if absf(local.x) <= s.footprint.x * 0.5 and absf(local.z) <= s.footprint.z * 0.5 \
 					and local.y >= 0.0 and local.y <= s.footprint.y:
 				_activate_interior_collision(s)
+		var knock: String = s.view.knocked(ball, ctx.player.state.velocity)
+		if knock != "":
+			ctx.events.world_fact.emit(knock, ball)
 		s.view.near(ball)
 		s.view.running(s.started)
 		if s.rule.finishes == "trade":
@@ -3394,7 +3409,9 @@ func _watch_pickup(s: Site, ball: Vector3) -> void:
 		return
 	var at: Vector3 = s.pickup.global_position
 	var now := _planar(ball, at) <= PICKUP_REACH and absf(ball.y - at.y) < PICKUP_HEIGHT
-	if now and not s.inside_pickup:
+	var passed := _rolled_past_part(s, s.pickup_ball, ball)
+	s.pickup_ball = ball
+	if passed or (now and not s.inside_pickup):
 		s.pickup_taken = true
 		s.pickup.queue_free()
 		s.pickup = null
@@ -3409,6 +3426,26 @@ func _watch_pickup(s: Site, ball: Vector3) -> void:
 			_cue(s, "pay")
 		return
 	s.inside_pickup = now
+
+
+# A cache open at both ends: a ball rolls through it and is gone, so its part is taken across the whole lane.
+func _open_through(s: Site) -> bool:
+	return s.done and s.back_wall != null and bool(s.rule.get("through", false))
+
+
+# Whether the ball's way since the last tick crossed the line through the part, between the side walls and
+# below their top. A longer step than half the lane is a ball put down elsewhere, not a roll.
+func _rolled_past_part(s: Site, was: Vector3, ball: Vector3) -> bool:
+	if not _open_through(s) or was.distance_to(ball) > WALL_DEPTH * 0.5:
+		return false
+	var line := s.to_local(s.pickup.global_position).z
+	var from := s.to_local(was)
+	var to := s.to_local(ball)
+	if (from.z > line) == (to.z > line):
+		return false
+	var cross := from.lerp(to, (from.z - line) / (from.z - to.z))
+	var over := s.to_global(cross)
+	return absf(cross.x) < WALL_HALF_W and cross.y < WALL_HEIGHT and over.y > ctx.terrain.height(over.x, over.z)
 
 
 const FAR_RUNG := ["rare"]

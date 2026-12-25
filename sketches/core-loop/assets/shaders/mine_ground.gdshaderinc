@@ -257,21 +257,130 @@ Surface mine_ground(Surface base, vec3 p, vec3 n, float grade, float road, float
 		base.albedo = mix(base.albedo, vec3(0.012), hole);
 		base.roughness = mix(base.roughness, 0.95, cone);
 	}
+	return base;
+}
 
-	// Pit water leaves a white crust, then a wet brown one, then nothing but itself.
-	float pool = laid.a;
-	if (pool > 0.0) {
-		float level = pool + 0.26 * drift + 0.09 * clod + 0.03 * grit;
-		float crust = smoothstep(0.10, 0.24, level + 0.10 * (base.occlusion - 0.8));
-		float mud = smoothstep(0.36, 0.44, level);
-		float water = smoothstep(0.56, 0.575, level);
-		vec3 salt = vec3(0.56, 0.55, 0.51) * (0.86 + 0.40 * grit);
-		base.albedo = mix(base.albedo, salt, crust * (0.72 + 0.5 * clod));
-		base.albedo = mix(base.albedo, vec3(0.115, 0.088, 0.055), mud);
-		base.albedo = mix(base.albedo, vec3(0.030, 0.062, 0.050), water);
-		base.roughness = mix(mix(base.roughness, 0.46, mud), 0.05, water);
-		base.normal = normalize(mix(base.normal, n, max(0.55 * mud, water)));
-		base.occlusion = mix(base.occlusion, 1.0, water);
+// Water that stands in the pit. src/presentation/mine_water.gd keeps the clock and the rings, and mirrors
+// mine_pool_level() for the ball's splash.
+global uniform float mine_water_clock;
+// Four rings on the water, a column each: x, z, seconds old, how strong (0 where there is none).
+global uniform mat4 mine_water_rings;
+// The level at which the ground goes under.
+const float POOL_EDGE = 0.56;
+// The rim of the cut as an oval, middle and half size in metres, and its height over the floor.
+const vec4 PIT_RIM = vec4(-90.0, 110.0, 440.0, 350.0);
+const float PIT_RIM_M = 145.0;
+
+// Grows from 0 at the end of a pool's crust to the middle. A ragged line, the same at every distance.
+float mine_pool_level(float pool, vec2 at) {
+	return pool + 0.26 * (world_patch(at * 0.17 + 9.3) - 0.5) + 0.09 * (world_patch(at * 0.71 + 4.1) - 0.5)
+			+ 0.03 * (world_patch(at * 2.3) - 0.5);
+}
+
+// Slope the rings of a ball give the water, and in z the light on their crests.
+vec3 mine_pool_rings(vec2 at, float pixel) {
+	float crest = 0.0;
+	vec2 slope = vec2(0.0);
+	for (int i = 0; i < 4; i++) {
+		vec4 ring = mine_water_rings[i];
+		if (ring.w <= 0.0) { continue; }
+		vec2 off = at - ring.xy;
+		float r = max(length(off), 0.05);
+		float front = r - 0.8 - 3.8 * ring.z + 0.30 * (world_patch(at * 1.3 + ring.xy) - 0.5);
+		float wide = 0.6 + 0.6 * ring.z;
+		float train = exp(-front * front / (wide * wide)) * ring.w * exp(-1.3 * ring.z) * exp(-5.0 * pixel * pixel);
+		slope += off / r * train * sin(front * 7.5) * 0.40;
+		crest += train * smoothstep(0.72, 1.0, cos(front * 7.5)) * smoothstep(0.25, 0.75, world_patch(at * 2.6 + 5.0));
 	}
+	return vec3(slope, crest);
+}
+
+// Slope of the water, and in z the light on its crests: a breath of wind, and the rings a ball leaves. Waves shorter than two pixels are left out.
+vec3 mine_pool_slope(vec2 at, float pixel) {
+	vec2 slope = vec2(0.0);
+	float turn = 0.7;
+	float size = 1.7;
+	for (int i = 0; i < 4; i++) {
+		vec2 along = vec2(cos(turn), sin(turn));
+		float k = 6.2832 / size;
+		float phase = dot(at, along) * k + mine_water_clock * sqrt(9.8 * k) * 0.5 + 2.6 * world_patch(at * 0.45 + float(i) * 7.0);
+		slope += along * cos(phase) * exp(-0.2 * k * k * pixel * pixel);
+		turn += 2.1;
+		size *= 0.62;
+	}
+	slope *= 0.008 * (0.35 + 1.3 * world_patch(at * 0.16 + vec2(mine_water_clock * 0.11, 2.0)));
+	return vec3(slope, 0.0) + mine_pool_rings(at, pixel);
+}
+
+// What the water mirrors in direction `ray`: rgb the wall of the cut, a how much of the wall stands there.
+// Above the rim the engine's own sky is mirrored.
+vec4 mine_pool_wall(vec3 p, vec3 ray) {
+	vec2 flat_way = normalize(ray.xz + vec2(1e-5, 0.0));
+	vec2 from = (p.xz - PIT_RIM.xy) / PIT_RIM.zw;
+	vec2 way = flat_way / PIT_RIM.zw;
+	float a = dot(way, way);
+	float b = dot(from, way);
+	float reach = (-b + sqrt(max(b * b - a * (dot(from, from) - 1.0), 0.0))) / a;
+	float rise = max(ray.y, 0.0) / max(length(ray.xz), 1e-4);
+	float share = reach * rise / PIT_RIM_M;
+	// The benches climb slowly at first and steeply at the rim.
+	float up = PIT_RIM_M * min(share * share * share, 1.0);
+	float around = atan(flat_way.y, flat_way.x) * 24.0;
+	float seam = world_patch(vec2(around * 0.3, up * 0.55)) - 0.5;
+	vec3 tone = mine_bench_tone(p.y + up + 5.0 * seam) * (0.9 + 0.7 * seam + 0.5 * (world_patch(vec2(around * 2.0, up * 0.16)) - 0.5));
+	return vec4(tone, 1.0 - smoothstep(0.93, 1.0, share + 0.06 * seam));
+}
+
+// Pit water: a thin line of salt, ground that is dark because it is wet, stones and ore that stand out of the
+// shallows, and dark water that mirrors the sky and the walls. `eye` points at the lens. `shine` is what the wall adds
+// to the picture, and its w how much of this place is open water.
+Surface mine_pool(Surface base, vec3 p, vec3 n, vec3 eye, out vec4 shine) {
+	shine = vec4(0.0);
+	vec2 at = (p.xz - world_works_rect.xy) / world_works_rect.zw;
+	if (world_works_rect.z == 0.0 || min(at.x, at.y) < 0.0 || max(at.x, at.y) > 1.0) { return base; }
+	float pool = textureLod(world_works, vec3(at, 0.0), 0.0).a;
+	if (pool <= 0.0) { return base; }
+	vec2 dx = dFdx(p.xz);
+	vec2 dy = dFdy(p.xz);
+	float pixel = max(length(dx), length(dy));
+	float level = mine_pool_level(pool, p.xz);
+	float grit = world_patch(p.xz * 3.1) - 0.5;
+	float clod = world_patch(p.xz * 0.9 + 2.0) - 0.5;
+
+	float salt = smoothstep(0.10, 0.20, level + 0.05 * clod) * (1.0 - smoothstep(0.24, 0.40, level + 0.08 * grit));
+	base.albedo = mix(base.albedo, vec3(0.52, 0.51, 0.47) * (0.86 + 0.40 * grit), salt * (0.38 + 0.5 * clod));
+	float wet = smoothstep(0.30, 0.50, level + 0.10 * clod + 0.05 * grit);
+
+	// Washed ore lies where the ground is wet, more of it toward the water.
+	WorldScan ore = world_flat(world_floor_layers.z, p.xz, dx, dy, 1.5);
+	float strewn = smoothstep(0.52, 0.72, ore.ah.a + 0.45 * smoothstep(0.38, 0.56, level) - 0.22 + 0.5 * clod) * wet;
+	float near = 1.0 - smoothstep(0.03, 0.20, pixel);
+	base.albedo = mix(base.albedo, mine_bench_tone(p.y + world_excavation.z) * (0.22 + 0.85 * ore.ah.a), strewn);
+	base.normal = normalize(mix(base.normal, normalize(n + ore.slope * 1.2 * near), strewn));
+	base.occlusion = mix(base.occlusion, 0.55 + 0.45 * ore.ah.a, strewn);
+	base.albedo *= mix(vec3(1.0), vec3(0.36, 0.32, 0.27), wet);
+	// Soaked through next to the water, and glossy there.
+	float soaked = smoothstep(0.43, 0.55, level + 0.05 * clod);
+	base.albedo *= 1.0 - 0.45 * soaked;
+	base.roughness = mix(mix(base.roughness, 0.42, wet), 0.20, soaked);
+
+	// A stone's height in the scan lifts it out of the shallows.
+	float depth = level - POOL_EDGE;
+	float lift = max(ore.ah.a - 0.50, 0.0) * 0.26;
+	float water = smoothstep(0.0, 0.012 + pixel * 0.02, depth - lift);
+	if (water <= 0.0) { return base; }
+	float deep = 1.0 - exp(-max(depth, 0.0) * 13.0);
+	vec3 slope = mine_pool_slope(p.xz, pixel);
+	vec3 top = normalize(vec3(-slope.x, 1.0, -slope.y));
+	vec3 bed = base.albedo * vec3(0.62, 0.66, 0.56);
+	base.albedo = mix(base.albedo, mix(bed, vec3(0.010, 0.016, 0.013), deep) + vec3(0.10, 0.12, 0.125) * min(slope.z, 1.0), water);
+	base.normal = normalize(mix(base.normal, top, water));
+	base.roughness = mix(base.roughness, 0.03, water);
+	vec3 ray = reflect(-eye, top);
+	vec4 wall = mine_pool_wall(p, ray);
+	float glance = 0.03 + 0.97 * pow(1.0 - clamp(dot(eye, top), 0.0, 1.0), 4.0);
+	shine = vec4(wall.rgb * 1.15 * wall.a * glance * water, water);
+	// Where the wall stands in the mirror, the sky does not.
+	base.occlusion = mix(base.occlusion, 1.0 - wall.a, water);
 	return base;
 }

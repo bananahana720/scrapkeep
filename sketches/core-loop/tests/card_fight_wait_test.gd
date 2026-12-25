@@ -1,3 +1,4 @@
+# smoke: fixed-fps=60
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -18,6 +19,8 @@ var _clock := 0.0
 
 
 func _initialize() -> void:
+	if _t.refused:
+		return
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)
@@ -90,6 +93,7 @@ func _run() -> void:
 	_busy = _game.ctx.screen_busy
 
 	await _talk()
+	await _boss_line()
 	await _part_names()
 	quit(_t.verdict())
 
@@ -108,6 +112,18 @@ func _talk() -> void:
 	_fight(false)
 	said = await _within(8.0, func(): return _bubble.greeting())
 	_t.check("the hello comes once the fight is over", said >= 0.0, "after %.2f s" % said)
+
+
+# The boss's arena opens while the crew's hello still waits out a fight.
+func _boss_line() -> void:
+	await _clear()
+	_enter(5)
+	_fight(true)
+	await _settle(0.5)
+	_t.check("planted control: the hello is waiting", not _bubble.visible, _bubble.text)
+	_game.events.boss_arena_entered.emit()
+	var said := await _within(6.0, func(): return _bubble.visible and _bubble.text != "" and not _bubble.greeting())
+	_t.check("the boss's own line does not wait behind the hello", said >= 0.0, "after %.2f s: %s" % [said, _bubble.text])
 
 
 func _part_names() -> void:

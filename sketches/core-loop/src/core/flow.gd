@@ -72,6 +72,7 @@ const WIN_TELL_CAP := 12.0
 # How much longer the player keeps the ball after a win, while the boss falls.
 var play_out := 0.0
 var _victory_hold := 0.0
+var _win_roams := false
 var _engaged := false
 var _sighted := false
 const SIGHT_SHARE := 3.5
@@ -104,6 +105,8 @@ var _home_boss: Node = null
 var _pieces := {}
 var _world := 0
 var _exit_ride
+# Lets a ball with its card out of a park that holds it. Null where the park's row asks for none.
+var _exit_net
 # The Warden is just falling, and the ride out of its park is not laid yet.
 var _falls := false
 var _launched := false
@@ -227,6 +230,20 @@ func hands_on() -> bool:
 # A win that is played through as a scene of its own: the ball stays the player's, and no card and no chime comes into it.
 func plays_out() -> bool:
 	return state == VICTORY and play_out > 0.0
+
+
+# Such a win on the ground of the fight: the player goes on rolling there, the trophy comes in while they do,
+# and they may leave before the scene is over.
+func roams() -> bool:
+	return plays_out() and _win_roams
+
+
+# The scene of the win is over, or the player leaves it. Who leaves waits for no card.
+func end_play_out(leaves := false) -> void:
+	if not plays_out():
+		return
+	play_out = 0.0
+	_victory_left = -INF if leaves else 0.0
 
 
 func calm() -> bool:
@@ -448,11 +465,20 @@ func launch_from_title(chosen: Resource, keep_kit := false) -> bool:
 	return true
 
 
+# The pilots a player can ever see in the choice. `classes` keeps everybody, for a start by id and for the story.
+func roster() -> Array:
+	return classes.filter(func(def): return def.body_ready)
+
+
 func new_run() -> void:
-	if ctx.run.class_def == null:
+	var next: Resource = ctx.run.class_def
+	# A run from an older save may end with a pilot nobody can choose now.
+	if next != null and not next.body_ready and not _is_bot():
+		next = ctx.root.gate_pilot()
+	if next == null:
 		_set_state(CLASS_SELECT)
 		return
-	_begin_run(ctx.run.class_def, true)
+	_begin_run(next, true)
 
 
 func show_start_card() -> void:
@@ -1039,7 +1065,22 @@ func ride_out() -> Vector3:
 	return _exit_ride.way_out() if riding_exit() else Vector3.INF
 
 
+# The ball lay still past the arches: it leaves by this park's own departure.
+func _caught_by_net(delta: float) -> bool:
+	var goes: bool = _exit_net.step(delta, ctx.player)
+	if riding_exit():
+		_exit_ride.veil = _exit_net.veil
+	if not goes:
+		return false
+	var velocity: Vector3 = _exit_net.leaves_along(ctx.player, not riding_exit()) * exit_speed()
+	ctx.events.launched.emit(velocity)
+	if riding_exit():
+		_finish_stage(velocity)
+	return true
+
+
 func _clear_exit_ride() -> void:
+	_exit_net = null
 	if riding_exit():
 		_exit_ride.clear()
 		_exit_ride = null
@@ -1347,6 +1388,12 @@ func big_fight_on() -> bool:
 	return state == BOSS or (state in [STAGE, BEACON] and sealed and _engaged and is_instance_valid(warden))
 
 
+# In a big fight only machines the player had a hand in count toward an upgrade, when the fight says so.
+func grows_by_hand() -> bool:
+	var fight = _boss_body() if state == BOSS else warden
+	return big_fight_on() and is_instance_valid(fight) and fight.get("grows_by_hand") == true
+
+
 func _fight_gap() -> Dictionary:
 	return _arrival if big_fight_on() else {}
 
@@ -1520,7 +1567,9 @@ func physics_step(delta: float) -> void:
 			_prewarm_next_stage_events()
 		_victory_left -= delta
 		play_out = maxf(0.0, play_out - delta)
-		if _victory_left <= 0.0 and (_victory_left < -WIN_TELL_CAP or not win_still_telling()):
+		if roams():
+			_rescue_in_arena(ctx.player.ball_position())
+		if _victory_left <= 0.0 and not roams() and (_victory_left < -WIN_TELL_CAP or not win_still_telling()):
 			_advance_from(ctx.run.stage)
 		return
 	if state == LAP:
@@ -1539,12 +1588,16 @@ func physics_step(delta: float) -> void:
 		_read_boss_ahead()
 	if state == GATES or state == LAUNCH:
 		_prewarm_next_stage_events()
+	if state == LAUNCH and not _launched and _exit_net != null and _caught_by_net(delta):
+		return
 	if riding_exit() and state in [GATES, LAUNCH]:
 		if _exit_ride.step(delta, ctx.player, ctx.build.gates.offers, state == LAUNCH):
-			var crest: Vector3 = ctx.player.state.velocity
+			var crest: Vector3 = _exit_ride.leaving(ctx.player.state.velocity, ctx.player)
 			ctx.events.launched.emit(crest)
 			_finish_stage(crest)
 			return
+		if _exit_ride.gives >= 0:
+			ctx.build.gates.take(_exit_ride.gives)
 	var ball: Vector3 = ctx.player.ball_position()
 	if state == STAGE and _stop_at.is_finite():
 		_seen_s = _seen_s + delta if _warden_before_the_eyes() else 0.0
@@ -1669,12 +1722,15 @@ func _on_boss_defeated() -> void:
 	_victory_hold = 0.0
 	victory_veil = 0.0
 	play_out = 0.0
+	_win_roams = false
 	if victory_plan.is_valid():
 		var plan: Dictionary = victory_plan.call()
 		_victory_hold = maxf(0.0, float(plan.get("hold", 0.0)))
 		_victory_left += _victory_hold
 		victory_veil = maxf(0.0, float(plan.get("veil", 0.0)))
 		play_out = victory_veil if bool(plan.get("play_out", false)) else 0.0
+		_win_roams = float(plan.get("roams", 0.0)) > 0.0
+		play_out = maxf(play_out, float(plan.get("roams", 0.0)))
 	var boss := String(Worlds.row(ctx.stages.world_of(ctx.run.stage)).get("boss", ""))
 	if bool((load(SECRETS_PATH) as Script).call("note_rout", ctx.profile, boss, ctx.run.run_time)):
 		_save_profile("profile_door_save")
@@ -2190,6 +2246,7 @@ func _set_state(next: int) -> void:
 	if next == GATES and ctx.stages == ParkDefs:
 		var map = ctx.terrain.map()
 		if map.has_method("exit_ride"):
+			_exit_net = map.exit_net()
 			_exit_ride = map.exit_ride(ctx.terrain.park_rows(ctx.run.stage), ctx.tuning.f("cruise"), arrival_heading_after(ctx.run.stage), Callable(ctx.terrain, "height"))
 	state = next
 	ctx.events.flow_changed.emit(NAMES[next])

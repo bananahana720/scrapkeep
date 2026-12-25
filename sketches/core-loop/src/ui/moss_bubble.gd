@@ -52,6 +52,11 @@ const BEAT_PHASE_TOL := 0.14
 const OWED_KINDS := ["patch_trail", "pair_field"]
 # A park's own line that could not be said in this long is no longer about where the ball is.
 const TALK_FRESH_S := 12.0
+# A ball that rolls for this long after a line of the crew's talk could be read has rolled on, however slowly. A
+# shorter stop than ROLL_PAUSE_S is a bump on the way; one that stands longer has come back to listen.
+const ROLLS_ON_S := 5.0
+const ROLLING_MPS := 3.0
+const ROLL_PAUSE_S := 1.0
 
 static var reduced_motion := false
 
@@ -71,6 +76,8 @@ var _tile: CallerTile
 var _lead := 0.0
 var _head := 0.0
 var _clock := 0.0
+var _rolls_for := 0.0
+var _stops_for := 0.0
 var _hold := 0.0
 var _gesture_clock := 0.0
 var _body := Vector2.ZERO
@@ -234,7 +241,7 @@ func _begin_exchange(stage: int, retry := false) -> void:
 		return
 	if stage != _game.run.stage or not _game.flow.in_stage() or _game.flow.engaged():
 		return
-	if _waits() or _screen_fighting() or _reading() or _call_up():
+	if _waits() or _field_fight() or _reading() or _call_up():
 		_hello_due = stage
 		_hello_retry = retry
 		return
@@ -283,6 +290,8 @@ func _on_warden_engaged(_stage: int) -> void:
 
 func _on_boss_arena_entered() -> void:
 	_attack_s = 0.0
+	# A hello that found no moment before the arena has none left, and the boss's line waits behind none.
+	_hello_due = 0
 	_talk.clear()
 	_queue_intro(_zone_of(_game.run.stage), false)
 
@@ -519,7 +528,7 @@ func _advance_exchange() -> void:
 	_exchange_index += 1
 	if _exchange_index >= _exchange.size():
 		_end_exchange()
-	elif _screen_fighting() or not _voice_free():
+	elif not _voice_free():
 		_set_aside()
 	else:
 		_show_exchange_line()
@@ -760,6 +769,11 @@ func in_combat() -> bool:
 func _fight() -> bool:
 	var flow = _game.flow
 	return WhyCallout.warden_fight_live(flow) or (flow.state_name() == "boss" and flow.boss_active)
+
+
+func _field_fight() -> bool:
+	var busy = _busy()
+	return busy != null and busy.field_fight()
 
 
 func _screen_fighting() -> bool:
@@ -1035,6 +1049,8 @@ func _say(line: String, fact: String, mood_now: String, level: float, grumbles: 
 	gesture = hand
 	_gesture_clock = 0.0
 	_clock = 0.0
+	_rolls_for = 0.0
+	_stops_for = 0.0
 	_label.text = words
 	_label.add_theme_color_override("font_color", Palette.LEDGER_CREAM)
 	_label.size = Vector2(TEXT_WIDTH, 0.0)
@@ -1094,7 +1110,7 @@ func _tick_turn() -> void:
 	if _exchange_held:
 		if _rolled_off():
 			_end_exchange()
-		elif not _reading() and not _waits() and not _screen_fighting():
+		elif not _reading() and not _waits() and not _field_fight():
 			_exchange_held = false
 			_show_exchange_line()
 		return
@@ -1103,7 +1119,17 @@ func _tick_turn() -> void:
 
 
 func _rolled_off() -> bool:
-	return _game.player != null and _game.player.state.velocity.length() > _game.ctx.tuning.f("cruise")
+	return _rolls_for >= ROLLS_ON_S or _game.player != null and _game.player.state.velocity.length() > _game.ctx.tuning.f("cruise")
+
+
+func _count_rolling(delta: float) -> void:
+	if _game.player != null and _game.player.state.velocity.length() > ROLLING_MPS:
+		_rolls_for += delta
+		_stops_for = 0.0
+		return
+	_stops_for += delta
+	if _stops_for > ROLL_PAUSE_S:
+		_rolls_for = 0.0
 
 
 var _moss_accum := 0.0
@@ -1125,7 +1151,7 @@ func _process(delta: float) -> void:
 	_tick_call(delta)
 	_tick_talk(delta)
 	_tick_turn()
-	if _hello_due > 0 and not _intro_showing and not _waits() and not _screen_fighting():
+	if _hello_due > 0 and not _intro_showing and not _waits() and not _field_fight():
 		_begin_exchange(_hello_due, _hello_retry)
 	if not _intro_queue.is_empty() and not visible:
 		_age_intro(delta)
@@ -1139,12 +1165,14 @@ func _process(delta: float) -> void:
 	_gesture_clock += delta
 	_seat(delta)
 	# A ball that rolls on ends the talk, but not before the line that is up could be read.
-	if not _exchange.is_empty() and _rolled_off() and _clock >= _hold:
-		_end_exchange()
-		return
-	if not _exchange.is_empty() and _words_wait() and _clock >= _hold:
-		_advance_exchange()
-		return
+	if not _exchange.is_empty() and _clock >= _hold and not get_tree().paused:
+		_count_rolling(delta)
+		if _rolled_off():
+			_end_exchange()
+			return
+		if _words_wait():
+			_advance_exchange()
+			return
 	if _exchange.is_empty() and not sticky and _hold > 0.0 and not get_tree().paused:
 		_hold -= delta
 		if _hold <= 0.0:
