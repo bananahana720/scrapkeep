@@ -123,7 +123,7 @@ const DAMAGE_NUMBERS := false
 const REST_MPS := 2.0
 const REST_LEAVE_MPS := 5.0
 const REST_AFTER_S := 0.8
-const MEND_SEEN_SHARE := 0.9
+const MEND_SEEN_SHARE := 0.92
 const MEND_LESSONS := 3
 const MEND_LINE_S := 3.0
 const BAR_BEHIND_A := 0.5
@@ -1823,19 +1823,21 @@ func _screen_size() -> Vector2:
 	return get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1600.0, 900.0)
 
 
-# Health that comes back says why, until its player has read it a few times. Only a loss one could see is worth a line.
+# Health that comes back says why, once after a blow, until its player has read it a few times. Only a loss one could see is worth a line.
 func _say_mending() -> void:
-	var on: bool = game.flow.in_play() and game.run.regen_needs_roll() and game.run.mends_itself(game.player.speed_tier() >= SpeedTier.CRUISE)
-	if on and not _mending and game.run.hp <= game.run.max_hp * MEND_SEEN_SHARE:
-		_say_mended("mend_roll", "Rolling fast brings health back")
-	_mending = on
+	if not game.flow.in_play() or not game.run.regen_needs_roll() or not game.run.mends_itself():
+		_mending = false
+	elif not _mending and game.player.speed_tier() >= SpeedTier.CRUISE and game.run.hp <= game.run.max_hp * MEND_SEEN_SHARE:
+		_mending = _say_mended("mend_roll", "Rolling fast brings health back")
 
 
-func _say_mended(lesson: String, words: String) -> void:
-	if profile.uses(lesson) >= MEND_LESSONS or _busy == null or not _busy.may_show(PickupLines.SLOT, 0.0, ScreenBusy.Rank.NOTE):
-		return
+# Also in a fight, where most health is lost and won. Whatever else is up keeps its place.
+func _say_mended(lesson: String, words: String) -> bool:
+	if profile.uses(lesson) >= MEND_LESSONS or _busy == null or not _busy.open_to(PickupLines.SLOT, ScreenBusy.Rank.NOTE):
+		return false
 	pickup_lines.show_line(words, Palette.LEDGER_CREAM, 0, MEND_LINE_S)
 	profile.add_use(lesson)
+	return true
 
 
 func _on_mended(at: Vector3) -> void:

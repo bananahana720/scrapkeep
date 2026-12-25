@@ -29,8 +29,18 @@ func _run() -> void:
 	_t.eq("at rest nothing is said, for nothing comes back", await _mending(0.5, SpeedTier.CRUISE - 1), [])
 	_t.eq("a scratch is worth no line", await _mending(0.95, SpeedTier.CRUISE), [])
 	_t.eq("right after a blow nothing is said", await _mending(0.5, SpeedTier.CRUISE, 1.0), [])
+	var busy = game.ctx.screen_busy
+	busy.claim("probe", busy.Rank.EVENT)
+	_t.eq("what is up already stays alone", await _mending(0.5, SpeedTier.CRUISE, 60.0, false), [])
+	busy.done("probe")
+	_t.eq("and the line comes once that has gone", await _rolling(SpeedTier.CRUISE, 60.0), [ROLL])
+	await _rolling(SpeedTier.CRUISE - 1, 60.0)
+	game.hud.pickup_lines.lines.clear()
+	_t.eq("slower and faster again after one blow is one line", await _rolling(SpeedTier.CRUISE, 60.0), [])
+	game.hud.profile.glyph_uses.erase("mend_roll")
+	# The health that has come back until the HUD looks must not hide the first small blow.
 	for i in 3:
-		_t.eq("rolling fast, time %d: it says what brings health back" % (i + 1), await _mending(0.5, SpeedTier.CRUISE), [ROLL])
+		_t.eq("rolling fast, time %d: it says what brings health back" % (i + 1), await _mending(0.9, SpeedTier.CRUISE), [ROLL])
 	_t.eq("after three times the player knows", await _mending(0.5, SpeedTier.CRUISE), [])
 	for i in 4:
 		_clear()
@@ -41,6 +51,11 @@ func _run() -> void:
 	game.hud.profile.glyph_uses.erase("mend_piece")
 	game.run.heal(5.0)
 	_t.eq("health from elsewhere names no piece", _lines(), [])
+	_clear()
+	game.events.fight_phase_changed.emit("probe", 1, 3)
+	game.run.mend_piece(game.player.shown_position())
+	_t.check("a named fight goes on", busy.fighting())
+	_t.eq("in it a broken piece says so too", _lines(), [PIECE])
 	_c.close()
 	quit(_t.verdict())
 
@@ -55,13 +70,19 @@ func _clear() -> void:
 
 
 # What the HUD says while the ball rolls at `tier`, with this share of its health and this long unhurt.
-func _mending(share: float, tier: int, unhurt := 60.0) -> Array:
+func _mending(share: float, tier: int, unhurt := 60.0, clear := true) -> Array:
 	var game = _c.game
 	game.player.state.tier = SpeedTier.CRUISE - 1
 	game.run.since_damage = 0.0
 	await _c.frames(12)
-	_clear()
+	if clear:
+		_clear()
 	game.run.hp = game.run.max_hp * share
+	return await _rolling(tier, unhurt)
+
+
+func _rolling(tier: int, unhurt: float) -> Array:
+	var game = _c.game
 	for i in 12:
 		game.player.state.tier = tier
 		game.run.since_damage = unhurt
