@@ -19,21 +19,21 @@ const TEX_IRON_NRM := "res://assets/textures/pbr/w3_cast_bronze_normal.png"
 const TEX_IRON_RGH := "res://assets/textures/pbr/w3_cast_bronze_roughness.png"
 
 # Material tones: raw linen, earthy ochre-tan, tarred hemp, dark forged iron (no red, no amber, no glow).
-const COL_LINEN := Color(0.87, 0.83, 0.74)
-const COL_OCHRE := Color(0.50, 0.41, 0.28)
-const COL_TAR := Color(0.14, 0.14, 0.13)
+const COL_LINEN := Color(0.95, 0.91, 0.82)
+const COL_OCHRE := Color(0.56, 0.44, 0.28)
+const COL_TAR := Color(0.12, 0.12, 0.12)
 const COL_IRON := Color(0.17, 0.18, 0.19)
-const COL_ASH := Color(0.76, 0.70, 0.60)
+const COL_ASH := Color(0.78, 0.72, 0.62)
 const COL_HEMP := Color(0.32, 0.28, 0.22)
 
 # Geometry anchored on the arch crown at z = -0.2 m (clear of the rotating hemp hoops at z = +1.1, +3.3 m).
 const MAST_Z := -0.2
 const ARCH_R := 8.15
 const PIVOT_Y := 8.95
-const MAST_H := 20.6
+const MAST_H := 21.0
 const CROSS_YARD_Y := 9.8
-const CROSS_YARD_W := 8.4
-const ROTOR_Y := 19.2
+const CROSS_YARD_W := 8.6
+const ROTOR_Y := 19.6
 const ROTOR_Z := 0.85
 const ROTOR_R := 7.6
 const BLADE_COUNT := 4
@@ -344,20 +344,16 @@ static func _make_mast_rope_mesh() -> ArrayMesh:
 
 
 # Swallowtail canvas signal cloth hanging below the cross-yard.
-# High-contrast dark tarred hem + pale raw linen body + muted ochre-tan middle bar for greyscale readability.
+# Flat per-cell colours keep dark tarred hem, raw linen body, and ochre-tan band razor-sharp (no muddy bleed).
 static func _make_banner_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var half_w := CROSS_YARD_W * 0.43
 	var total_h := 6.8
-	var cols := 8
-	var rows := 10
-	var border_u := 0.13
-	var band_lo := 0.36
-	var band_hi := 0.60
+	var cols := 10
+	var rows := 12
 	var verts: Array[Vector3] = []
 	var uvs: Array[Vector2] = []
-	var cols_v: Array[Color] = []
 	for j in rows + 1:
 		var v := float(j) / float(rows)
 		for i in cols + 1:
@@ -368,21 +364,20 @@ static func _make_banner_mesh() -> ArrayMesh:
 			var belly := 0.55 * sin(PI * v) * (1.0 - pow(absf(u * 2.0 - 1.0), 2.5))
 			verts.append(Vector3(x, y, belly))
 			uvs.append(Vector2(u, v))
-			var edge_u := minf(u, 1.0 - u)
-			var edge_v := minf(v, 1.0 - v)
-			var c := COL_LINEN
-			if edge_u < border_u or edge_v < 0.08 or v > 0.90:
-				c = COL_TAR
-			elif v >= band_lo and v <= band_hi:
-				c = COL_OCHRE
-			cols_v.append(c)
 	for j in rows:
+		var vc := (float(j) + 0.5) / float(rows)
 		for i in cols:
+			var uc := (float(i) + 0.5) / float(cols)
 			var a := j * (cols + 1) + i
 			var b := a + 1
 			var c := a + cols + 1
 			var d := c + 1
-			_add_colored_quad(st, verts[a], verts[b], verts[d], verts[c], uvs[a], uvs[b], uvs[d], uvs[c], cols_v[a], cols_v[b], cols_v[d], cols_v[c])
+			var cell_col := COL_LINEN
+			if i == 0 or i == cols - 1 or j == 0 or j == rows - 1:
+				cell_col = COL_TAR
+			elif vc >= 0.34 and vc <= 0.62 and uc > 0.1 and uc < 0.9:
+				cell_col = COL_OCHRE
+			_add_colored_quad(st, verts[a], verts[b], verts[d], verts[c], uvs[a], uvs[b], uvs[d], uvs[c], cell_col, cell_col, cell_col, cell_col)
 	return st.commit()
 
 
@@ -434,17 +429,16 @@ static func _make_rotor_rope_mesh() -> ArrayMesh:
 
 
 # Single tapered canvas jib-sail blade extending along +X from r = 1.65..ROTOR_R.
-# Vertex-coloured: dark tarred leading/outer hem, raw linen core, bold ochre-tan outer stripe.
+# Flat per-cell colours keep dark tarred hem, raw linen core, and ochre-tan band crisp (no dark bleed).
 static func _make_blade_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var r0 := 1.70
 	var r1 := ROTOR_R - 0.25
-	var segs_r := 7
-	var segs_w := 4
+	var segs_r := 9
+	var segs_w := 6
 	var verts: Array[Vector3] = []
 	var uvs: Array[Vector2] = []
-	var cols_v: Array[Color] = []
 	for j in segs_r + 1:
 		var u := float(j) / float(segs_r)
 		var r := lerpf(r0, r1, u)
@@ -456,19 +450,19 @@ static func _make_blade_mesh() -> ArrayMesh:
 			var z := -v * lerpf(0.28, 0.78, u) + sin(PI * v) * 0.34 * sin(PI * (0.15 + u * 0.75))
 			verts.append(Vector3(r, y, z))
 			uvs.append(Vector2(u, v))
-			var c := COL_LINEN
-			if i == 0 or i == segs_w or j == 0 or j == segs_r:
-				c = COL_TAR
-			elif u >= 0.56 and u <= 0.80:
-				c = COL_OCHRE
-			cols_v.append(c)
 	for j in segs_r:
+		var uc := (float(j) + 0.5) / float(segs_r)
 		for i in segs_w:
 			var a := j * (segs_w + 1) + i
 			var b := a + 1
 			var c := a + segs_w + 1
 			var d := c + 1
-			_add_colored_quad(st, verts[a], verts[c], verts[d], verts[b], uvs[a], uvs[c], uvs[d], uvs[b], cols_v[a], cols_v[c], cols_v[d], cols_v[b])
+			var cell_col := COL_LINEN
+			if i == 0 or i == segs_w - 1 or j == 0 or j == segs_r - 1:
+				cell_col = COL_TAR
+			elif uc >= 0.55 and uc <= 0.79:
+				cell_col = COL_OCHRE
+			_add_colored_quad(st, verts[a], verts[c], verts[d], verts[b], uvs[a], uvs[c], uvs[d], uvs[b], cell_col, cell_col, cell_col, cell_col)
 	return st.commit()
 
 
