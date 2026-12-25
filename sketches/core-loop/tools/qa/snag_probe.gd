@@ -333,11 +333,12 @@ func _facing_contact(ball: Vector3, dir: Vector3, cos_max: float) -> Dictionary:
 			var hit_shape := co.shape_owner_get_shape(owner_id, 0)
 			terrain = hit_shape is ConcavePolygonShape3D or hit_shape is HeightMapShape3D
 		contacts_seen += 1
-		return {"at": _v(p), "n": _v(nrm), "hit": path, "terrain": terrain, "moving": other is AnimatableBody3D, "visible": shown(p), "tall": _taller_than_ball(ball, dir, other)}
+		return {"at": _v(p), "n": _v(nrm), "hit": path, "terrain": terrain, "moving": other is AnimatableBody3D, "visible": shown(p), "tall": _taller_than_ball(ball, -flat.normalized(), other)}
 	return {}
 
 
 # Whether what was hit still stands in the way at the height of the ball's top. The rule is for what is lower than the ball.
+# Looks towards the spot that was hit: along the lane it would pass a post that the ball only clips.
 func _taller_than_ball(ball: Vector3, dir: Vector3, other) -> bool:
 	var space: PhysicsDirectSpaceState3D = _game.player.body().get_world_3d().direct_space_state
 	var high := ball + Vector3.UP * Tuning.RADIUS

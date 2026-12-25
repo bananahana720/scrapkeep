@@ -216,6 +216,19 @@ func _run() -> void:
 	t.check("a lip on a moving body: a snag, classed moving and nothing else", _count(on_moving) >= 1 and classes.keys() == [Probe.MOVING], "%d snags, classes %s" % [_count(on_moving), classes.keys()])
 	moving.queue_free()
 
+	# A post the ball only clips with its side is as tall as it is, though the lane runs past it.
+	for height: float in [6.0, 1.4]:
+		var lane: Dictionary = lip_lanes[0]
+		var aside: Vector2 = Vector2(lane.dir.y, -lane.dir.x).normalized() * 0.9
+		var foot: Vector2 = lane.from + Vector2(lane.dir).normalized() * 7.0 + aside
+		var post := _box(fixture, "Post", Vector3(0.6, height, 0.6), Vector3(foot.x, FLOOR_AT.y + height * 0.5, foot.y))
+		await physics_frame
+		await physics_frame
+		var clipped: Dictionary = await probe.roll(found["Lip"], lane)
+		t.check("a post of %.1f m clipped by the ball's side: %s" % [height, "tall" if height > 2.0 else "low"],
+			clipped.has("piece") and bool(clipped.tall) == (height > 2.0), str(clipped))
+		post.free()
+
 	# The same lip on an actor (anything that takes damage: an enemy, a boss piece) is not the map.
 	var script := GDScript.new()
 	script.source_code = "extends StaticBody3D\nfunc take_damage(_amount, _source = null):\n\tpass\n"
