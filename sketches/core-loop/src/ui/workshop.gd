@@ -218,7 +218,11 @@ func open_pick() -> void:
 		return
 	var color: Color = game.run.class_def.color if game.run.class_def != null else Palette.SAND
 	companion_panel.close()
+	var fresh: bool = not pick.is_open()
 	pick.open(t.class_id, depth, nodes, t.path(), color, kind)
+	var audio = _audio()
+	if fresh and audio != null:
+		audio.play("tree_offered")
 	_resync_start_card()
 	_apply_hold()
 

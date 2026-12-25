@@ -24,6 +24,7 @@ func _run() -> void:
 	await _quit_behind_the_boss()
 	await _later_behind_the_boss()
 	await _again_before_the_card()
+	_sounds_with_the_card()
 	_close_game()
 	quit(_t.verdict())
 

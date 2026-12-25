@@ -35,6 +35,9 @@ var _opened: Array = []
 var _was_open := false
 var _speed := 0.0
 var _slowed: Array = []
+var _cards := 0
+var _heard := 0
+var _chimes: Array = []
 
 
 func _open_game(suite: String) -> void:
@@ -89,7 +92,13 @@ func _tick() -> void:
 	var before: float = player.state.velocity.length()
 	await physics_frame
 	var open: bool = _shop.pick.is_open()
+	var audio = _game.presentation.audio
+	for cue in audio.cues_since(_heard):
+		if cue[0] == "tree_offered" and cue[2] != "skip":
+			_chimes.append(open and not _was_open)
+	_heard = audio.cue_log_total
 	if open and not _was_open:
+		_cards += 1
 		_speed = before
 		_opened.append({"stage": _game.run.stage, "state": _game.flow.state_name(), "steered": _steered, "depth": _shop.pick.depth, "page": _game.screens.visible})
 	_was_open = open
@@ -104,6 +113,12 @@ func _play(seconds: float, done := Callable()) -> void:
 		if done.is_valid() and done.call():
 			return
 		await _tick()
+
+
+# The sound of a choice belongs to its card: once for each, in the tick it opens.
+func _sounds_with_the_card() -> void:
+	_t.check("each card opens with its sound, and it is heard at no other time", _cards > 0 and _chimes.size() == _cards and not false in _chimes,
+		"%d cards, heard %s" % [_cards, _chimes])
 
 
 func _card_open() -> bool:
