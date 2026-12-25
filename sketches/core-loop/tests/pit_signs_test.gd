@@ -1,0 +1,217 @@
+# smoke: timeout=600s fixed-fps=60 (the real Pit, the real ball, headless)
+extends "res://tests/pit_wake_test.gd"
+
+# What leads a player who has never seen the hoist to its ramp. One sign at a time, whichever way the ball looks: on the
+# ramp while that is in the picture, else at the edge, and on the Warden himself once the lid is open. The ramp to slam
+# is the one in cream with the burning lamp, and the tower's lamp follows the ball. A blow in the wrong place is answered
+# there and leads to the ramp, a ram on the right one counts half, and no ore falls before the first slam that counts.
+# `60`, `90` or `120` after `--` runs that rate alone.
+
+const VIEW := Vector2(1600.0, 900.0)
+const LOOKS := 24
+const RAM_SPEED := 26.0
+
+var misses := 0
+
+
+func _initialize() -> void:
+	t = T.new("pit_signs_test")
+	seed(1)
+	StageLocks.active = false
+	game = Game.new()
+	game.test_mode = true
+	game.table = "park"
+	root.add_child(game)
+	while game.flow == null:
+		await physics_frame
+	game.ctx.calm = true
+	game.flow.force_warden = true
+	player = game.player
+	player.source = Intent.Scripted.new()
+	game.events.world_fact.connect(func(id: String, _at: Vector3) -> void: misses += int(id == "hoist_miss"))
+	game.flow.press_start()
+	game.flow.choose_class(0)
+	var parts := OS.get_cmdline_user_args()
+	var rate := Engine.physics_ticks_per_second
+	for hz: int in RATES:
+		if parts.is_empty() or str(hz) in parts:
+			Engine.physics_ticks_per_second = hz
+			print("physics steps a second: %d" % Engine.physics_ticks_per_second)
+			await _again()
+			if t.check("the Pit stands its hoist", pit != null):
+				await _one_sign(hz)
+				await _stands_out(hz)
+				await _wrong(hz)
+				await _dry(hz)
+				await _half_counts(hz)
+				await _cage_first(hz)
+	Engine.physics_ticks_per_second = rate
+	quit(t.verdict())
+
+
+func _spot(r: float, off: float) -> Vector3:
+	var out: Vector3 = pit.rig.bearings[0]
+	var at: Vector3 = pit.rig.global_position + out * r + out.cross(Vector3.UP) * off
+	at.y = pit.rig.ground.height(at.x, at.z) + REST
+	return at
+
+
+# The ball lies at `at` and the camera looks `turned` radians away from the tower, for `ticks`.
+func _look(at: Vector3, turned: float, ticks := 3) -> void:
+	player.source.hold = {}
+	for i in ticks:
+		player.reset_to(at, Vector3.ZERO)
+		game.camera.snap((pit.rig.global_position - at).slide(Vector3.UP).normalized().rotated(Vector3.UP, turned))
+		await physics_frame
+	await process_frame
+
+
+# The signs shown now, each with where it stands.
+func _signs() -> Array:
+	return game.hud.edge_markers.markers(VIEW).filter(func(mark): return mark.get("head", "") != "") \
+		.map(func(mark) -> String: return mark.head + (" on it" if mark.has("box") else " at the edge"))
+
+
+func _all_round(hz: int, who: String, at: Vector3, sign_id: String) -> void:
+	await _look(at, 0.0, hz / 2)
+	var wrong := []
+	var seen := {}
+	for k in LOOKS:
+		await _look(at, TAU * k / LOOKS)
+		var signs := _signs()
+		if signs.size() == 1:
+			seen[signs[0]] = true
+		if signs.size() != 1 or not signs[0].begins_with(sign_id):
+			wrong.append("%d deg %s" % [360 * k / LOOKS, signs])
+	t.check("%s at %d Hz: one sign from every side, on the ramp or at the edge" % [who, hz],
+		wrong.is_empty() and seen.has(sign_id + " on it") and seen.has(sign_id + " at the edge"), "%s, seen %s" % [wrong, seen.keys()])
+
+
+func _one_sign(hz: int) -> void:
+	var at := _spot(98.0, 10.0)
+	pit.lesson.end()
+	await _all_round(hz, "asleep", at, "slam")
+	pit.wake(warden)
+	await _all_round(hz, "awake", at, "slam")
+	# To and fro over the border by less than it is wide: the sign changes its place once at the most.
+	var border := 0.0
+	for k in 120:
+		border = deg_to_rad(k)
+		await _look(at, border, 1)
+		if _signs().any(func(sign_at): return sign_at.ends_with("edge")):
+			break
+	var changes := 0
+	var last := ""
+	for k in 40:
+		await _look(at, border + deg_to_rad(0.25) * (k % 2), 1)
+		var now := str(_signs())
+		changes += int(last != "" and now != last)
+		last = now
+	t.check("at %d Hz the sign does not flicker at the border" % hz, changes <= 1, "%d changes at %.0f degrees" % [changes, rad_to_deg(border)])
+	await _look(at, PI, 2)
+	game.events.slammed.emit(pit.rig.skip_mark(pit.mark_on.held), 1.0, 1.0)
+	for i in hz * 3:
+		await _look(at, PI, 1)
+		if pit.hoist.is_open():
+			break
+	await _look(at, PI, hz / 4)
+	t.check("at %d Hz the open lid turns the sign to the Warden" % hz, pit.hoist.is_open() and _signs() == ["hoist at the edge"], str(_signs()))
+
+
+func _stands_out(hz: int) -> void:
+	await _again()
+	await _look(_spot(200.0, 0.0), 0.0, hz)
+	t.check("at %d Hz his lamp is dark from afar" % hz, not pit.rig.eye_lit())
+	pit.lesson.end()
+	for off: float in [-30.0, 30.0]:
+		var at := _spot(98.0, off)
+		await _look(at, 0.0, hz * 2)
+		var held: int = pit.mark_on.held
+		t.check("at %d Hz only the ramp with the sign is cream and lit" % hz, held >= 0 and pit.rig.cream_of(held) == 1.0
+			and pit.rig.cream_of(1 - held) == 0.0 and pit.rig.lamp_lit(held) and not pit.rig.lamp_lit(1 - held))
+		t.check("at %d Hz his lamp looks at the ball" % hz, pit.rig.eye_lit() and pit.rig.eye_off(at) < 0.06, "%.2f rad off" % pit.rig.eye_off(at))
+	var small: float = pit.where_sign(warden).swell
+	await _look(_spot(98.0, 0.0), 0.0, hz * 18)
+	t.check("at %d Hz the sign grows for a player who finds nothing for 20 s" % hz, pit.where_sign(warden).swell > small * 1.2)
+
+
+# Straight through the bars of the cage from the side without a ramp.
+func _through_cage(hz: int, seconds: float) -> void:
+	var middle := _middle()
+	await _roll(middle + Vector2(-22.0, 22.0), Vector2(1.0, -1.0).normalized() * RAM_SPEED, 0.0)
+	for i in roundi(seconds * hz):
+		await physics_frame
+		if pit.rig.in_cage(player.ball_position()):
+			break
+
+
+func _wrong(hz: int) -> void:
+	await _again()
+	pit.lesson.end()
+	await _look(_spot(98.0, 0.0), 0.0, hz)
+	pit.wake(warden)
+	await _look(_spot(98.0, 0.0), 0.0, hz)
+	misses = 0
+	await _through_cage(hz, 2.0)
+	for i in 3:
+		await physics_frame
+	var ball: Vector3 = player.ball_position()
+	var held: int = pit.mark_on.held
+	t.check("at %d Hz a ram on the shut cage is answered there" % hz, misses == 1 and pit.rig.lamp_flares(held) > 0.3
+		and pit.mark_on.at.distance_to(ball) < 12.0, "%d answers, lamp %.2f, sign %.0f m from the ball" % [misses, pit.rig.lamp_flares(held), pit.mark_on.at.distance_to(ball)])
+	for i in hz:
+		await physics_frame
+	t.check("at %d Hz the sign goes from there to the ramp" % hz, pit.mark_on.at.distance_to(pit.rig.crest_mark(pit.mark_on.held)) < 1.0)
+	await _through_cage(hz, 1.0)
+	t.check("at %d Hz a second one within 3 s is not told again" % hz, misses == 1, "%d answers" % misses)
+
+
+func _dry(hz: int) -> void:
+	await _again()
+	pit.lesson.end()
+	await _look(_spot(70.0, 30.0), 0.0, hz)
+	pit.wake(warden)
+	var waited := 0
+	while waited < hz * 70 and pit.ore.falls.is_empty():
+		await _look(_spot(70.0, 30.0), 0.0, 1)
+		waited += 1
+	var seconds := float(waited) / hz
+	t.check("at %d Hz the first ore falls a minute after he woke, if nobody slams" % hz, seconds > 59.0 and seconds < 68.0, "%.1f s" % seconds)
+
+
+# Into the flank of the ramp with the sign, hard.
+func _half_counts(hz: int) -> void:
+	await _again()
+	pit.lesson.end()
+	await _look(_spot(98.0, 0.0), 0.0, hz)
+	var rig = pit.rig
+	var held: int = pit.mark_on.held
+	var out: Vector3 = rig.bearings[held]
+	var from: Vector3 = rig.global_position + out * 58.0 + out.cross(Vector3.UP) * 42.0
+	var rams := 0
+	for i in 8:
+		if pit.awake():
+			break
+		rams += 1
+		var way := -out.cross(Vector3.UP) * RAM_SPEED
+		await _roll(Vector2(from.x, from.z), Vector2(way.x, way.z), 1.2)
+		await _look(_spot(98.0, 0.0), 0.0, hz)
+	t.check("at %d Hz three rams on the flank of the right ramp wake him, not fewer" % hz, pit.awake() and rams == pit.RAMS_WAKE, "%d rams" % rams)
+
+
+func _cage_first(hz: int) -> void:
+	await _again()
+	pit.lesson.end()
+	pit.cage_first = true
+	await _look(_spot(98.0, 10.0), 0.0, hz)
+	t.check("at %d Hz with the other first step the sign says ram, on the cage" % hz, _signs() == ["ram on it"]
+		and pit.mark_on.at.distance_to(pit.rig.cage_top()) < 1.0 and pit.job(warden) == "ram_cage", str(_signs()))
+	await _through_cage(hz, 2.0)
+	var opened := false
+	for i in hz * 3:
+		await physics_frame
+		opened = opened or pit.hoist.is_open()
+	t.check("at %d Hz a ram on the cage opens it" % hz, opened and pit.awake())
+	pit.on_chunk_lost(warden, 3)
+	await _look(_spot(98.0, 10.0), 0.0, hz)
+	t.check("at %d Hz the slam on the ramp is the second step" % hz, pit.where_sign(warden).get("head", "") == "slam")

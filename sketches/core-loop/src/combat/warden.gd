@@ -101,6 +101,8 @@ var goal := Callable()
 # The sign for that place, and whether a camera has this Warden in its picture: a fight that knows better than its mount.
 var goal_sign := Callable()
 var seen_by_camera := Callable()
+# What such a fight says about the boss bar, see plate_claim().
+var bar_claim := ""
 # What the goal line says while the guard holds, or empty for the usual words.
 var guard_words := ""
 var home := Vector3.ZERO
@@ -1303,8 +1305,9 @@ func open_share() -> float:
 # "" leaves the boss bar to the game's own rule; "wait" shows none; "warden" shows this one's.
 func plate_claim() -> String:
 	if mount_driver != null and mount_driver.has_method("plate_claim"):
-		return mount_driver.plate_claim()
-	return ""
+		var claim: String = mount_driver.plate_claim()
+		return claim if claim != "" else bar_claim
+	return bar_claim
 
 
 func tip_row() -> String:

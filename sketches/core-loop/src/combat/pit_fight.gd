@@ -95,6 +95,8 @@ var perches: Array = []
 var mark_on := Mark.new()
 var lesson := Lesson.new()
 
+# The first step is a ram on the cage. The stage's row says so.
+var cage_first := false
 var arrivals := 0
 var slams := 0
 var _has_slammed := false
@@ -147,6 +149,8 @@ func open(warden) -> void:
 	rig.build(deck, bearings, warden.terrain, hoist, warden.fleet.ctx.terrain if warden.fleet != null else null)
 	rig.follow(warden.target)
 	ore = OreFall.new(rig, warden)
+	if warden.fleet != null and warden.fleet.ctx.flow != null:
+		cage_first = warden.fleet.ctx.flow.stage_def().get("hoist_first_step", "") == RAM_CAGE
 	warden.weight = BALL_WEIGHT_UNDER
 	warden.goal = func(_ball: Vector3): return where_now(warden)
 	warden.goal_sign = where_sign.bind(warden)
@@ -154,10 +158,16 @@ func open(warden) -> void:
 	if warden.fleet != null:
 		SignalLifetime.listen(rig, warden.fleet.events().slammed, _on_slammed.bind(warden))
 		SignalLifetime.listen(rig, warden.fleet.events().enemy_struck, _on_struck.bind(warden))
-		SignalLifetime.listen(rig, warden.fleet.events().warden_sighted, func(_stage = 0): rig.stir_tower())
+		SignalLifetime.listen(rig, warden.fleet.events().warden_sighted, _on_named.bind(warden))
 		rig.watch(warden.fleet.ctx.camera)
 	SignalLifetime.listen(rig, warden.tree_exiting, _hold_crews.bind(warden, false))
 	SignalLifetime.listen(rig, warden.tree_exiting, _on_warden_gone.bind(warden))
+
+
+# His name is on the screen: the tower answers to it, and from here on no other machine's bar stands there.
+func _on_named(_stage: int, warden) -> void:
+	rig.stir_tower()
+	warden.bar_claim = "warden"
 
 
 func offset(warden, delta: float) -> Vector3:
@@ -208,8 +218,7 @@ func _wants_slam(warden) -> bool:
 
 # Whether the first step is to ram the cage, and still to be done.
 func _wants_ram(warden) -> bool:
-	return hoist.phase == Hoist.Phase.SKIP and not _opens(warden) and warden.fleet != null and warden.fleet.ctx.flow != null \
-		and warden.fleet.ctx.flow.stage_def().get("hoist_first_step", "") == RAM_CAGE
+	return cage_first and hoist.phase == Hoist.Phase.SKIP and not _opens(warden)
 
 
 # The ramp to strike stands out, and his lamp follows the ball.
