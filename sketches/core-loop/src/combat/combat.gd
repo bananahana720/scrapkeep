@@ -657,7 +657,7 @@ func setup(ctx_ref) -> void:
 	ctx.player.mass_of = func() -> float: return ctx.run.mass
 	_reset_ledger()
 	ctx.events.demo_slammed.connect(_on_demo_slammed)
-	ctx.events.arc_slammed.connect(func(at: Vector3, _faces: int): effects.ring(at, 12.0, ClassDef.SABLE_COLOR))
+	ctx.events.arc_slammed.connect(func(at: Vector3): effects.ring(at, 12.0, ClassDef.SABLE_COLOR))
 	ctx.events.skid_smashed.connect(func(at: Vector3, _hits: int):
 		effects.ring(at, 4.0, ClassDef.RIVET_COLOR)
 		weapon_driver.top_up_cylinder())
@@ -7937,7 +7937,6 @@ func _on_vault_kicked_w47(at: Vector3, _speed: float) -> void:
 	if ctx.run.class_def.id != "pylon_engineer":
 		return
 	weapon_driver.arm_instant_max_charge(Weapons.VAULT_INSTANT_CHARGE_S)
-	effects.ring(at, 2.2, Palette.ARC)
 	if not _beachhead_pylon.is_empty():
 		var pylon_at: Vector3 = _beachhead_pylon["at"]
 		if at.distance_to(pylon_at) <= Weapons.KINETIC_PYLON_VAULT_RADIUS:

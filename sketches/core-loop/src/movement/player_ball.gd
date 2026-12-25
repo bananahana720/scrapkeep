@@ -36,9 +36,6 @@ const SWARM_BOWL_WEIGHT := 0.6
 const SPRINT_FEED_S := 1.2
 const STOMP_SPEED := 3.0
 const CC_IGNORED_GAP_MS := 250
-const FACE_TAG_REACH := 12.0
-const FACE_TAG_SECONDS := 2.0
-const FACE_TAG_RAYS := 16
 const SKID_REACH := 10.0
 const SKID_CONE := 0.35
 const SKID_INNER := 1.5
@@ -48,6 +45,9 @@ const DRAG_SECONDS := 0.4
 const AIM_CONE_LENGTH := 5.0
 const AIM_CONE_HALF := 0.3
 const AIM_CONE_CLEAR := 1.3
+# How long a push off a wall is shown, and how far its arrow reaches: the first of a run, then every other.
+const FIRST_KICK := Vector2(0.6, 8.0)
+const KICK := Vector2(0.35, 6.0)
 const DRY_FIRE_HOLD := 0.25
 const LET_GO_HOLD := 0.15
 # How long after a worn part tears off a press of Ctrl still belongs to the line that let go.
@@ -87,7 +87,9 @@ var hulk_launch := Callable()
 var interact_claim := Callable()
 var talk_claim := Callable()
 var pole_throw := Callable()
-var face_tags: Array = []
+# The push off a wall that is being shown (show_kick), and whether this run had one before.
+var _kick := {}
+var _kicked := false
 var _cc_ignored_at := {}
 var immune_left := 0.0
 var _smashes := {}
@@ -181,7 +183,11 @@ func setup(tuning_ref, events_ref, spawn: Vector3) -> void:
 	_rigid.enemy_touched.connect(_on_enemy_touched)
 	_rigid.slammed.connect(_on_rigid_slammed)
 	_rigid.pylon_planted.connect(_on_pylon_planted)
-	_rigid.pylon_ejected.connect(func(v: Vector3): events.dismounted.emit(v))
+	_rigid.pylon_ejected.connect(func(v: Vector3):
+		# Rolling off along the wall is no push.
+		if kit.mount_normal.y < Augments.WALKABLE_Y and v.length() > 1.0 and v.normalized().dot(kit.mount_normal) > 0.3:
+			show_kick(v)
+		events.dismounted.emit(v))
 	_rigid.jumped.connect(func(air: bool): events.jumped.emit(air))
 	_rigid.boosted.connect(_on_boosted)
 	_rigid.kit_fact.connect(_on_kit_fact)
@@ -199,6 +205,8 @@ func setup(tuning_ref, events_ref, spawn: Vector3) -> void:
 	_smashes = {"arc": _smash_arc, "skid": _smash_skid, "demo": _smash_demo, "rend": _smash_rend, "stamp": _smash_stamp}
 	events.run_started.connect(func(class_id: String):
 		fit_class(ClassDef.by_id(class_id))
+		_kick = {}
+		_kicked = false
 		chain.reset()
 		redline.set_mode(tuning.option("heat"))
 		redline.reset_counts()
@@ -469,7 +477,7 @@ func bank_geometry() -> Dictionary:
 
 func _aim_cone(at: Vector3, dir: Vector3, length: float, more := {}) -> Dictionary:
 	var shape := {"kind": "cone", "aim": true, "apex": at, "dir": dir, "length": length, "half_angle": AIM_CONE_HALF, "clear": AIM_CONE_CLEAR}
-	shape.merge(more)
+	shape.merge(more, true)
 	return yours(shape)
 
 
@@ -929,7 +937,10 @@ func _physics_process(delta: float) -> void:
 	_try_buffered_harpoon()
 	_recheck_bow()
 	_step_crush_timers(delta)
-	_tick_face_tags(delta)
+	if not _kick.is_empty():
+		_kick["age"] += delta
+		if _kick["age"] >= _kick["life"]:
+			_kick = {}
 	_mark_slots()
 
 
@@ -2020,7 +2031,7 @@ func _on_slammed(at: Vector3, speed: float, flatness: float) -> void:
 
 
 func _smash_arc(at: Vector3, _speed: float) -> void:
-	events.arc_slammed.emit(at, tag_faces(at))
+	events.arc_slammed.emit(at)
 
 
 func _smash_skid(at: Vector3, speed: float) -> void:
@@ -2105,35 +2116,6 @@ func _smash_stamp(at: Vector3, _speed: float) -> void:
 		pressure_grant.call(count)
 
 
-func tag_faces(at: Vector3) -> int:
-	face_tags.clear()
-	var space: PhysicsDirectSpaceState3D = _rigid.get_world_3d().direct_space_state
-	var from := at + Vector3.UP * 1.0
-	for i in FACE_TAG_RAYS:
-		var angle := TAU * float(i) / float(FACE_TAG_RAYS)
-		var dir := Vector3(cos(angle), 0.0, sin(angle))
-		var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + dir * FACE_TAG_REACH, Augments.WORLD_MASK))
-		if hit.is_empty() or absf((hit["normal"] as Vector3).y) >= Augments.FACE_MAX_TILT:
-			continue
-		face_tags.append({"point": hit["position"] + (hit["normal"] as Vector3) * 0.1, "left": FACE_TAG_SECONDS})
-	return face_tags.size()
-
-
-func _tick_face_tags(delta: float) -> void:
-	if face_tags.is_empty():
-		return
-	var write := 0
-	for i in face_tags.size():
-		var tag: Dictionary = face_tags[i]
-		tag["left"] = float(tag["left"]) - delta
-		if float(tag["left"]) > 0.0:
-			if write != i:
-				face_tags[write] = tag
-			write += 1
-	if write < face_tags.size():
-		face_tags.resize(write)
-
-
 func _skid_push(at: Vector3, strength: float, reach := SKID_REACH, inner := SKID_INNER) -> int:
 	var ahead := planar_velocity()
 	ahead = ahead.normalized() if ahead.length() > 0.5 else Vector3.FORWARD
@@ -2165,7 +2147,7 @@ func _update_aim_cones(at: Vector3) -> void:
 	else:
 		indicator.clear("bank")
 	var vault_aim: Dictionary = kit.vault_aim if not kit.vault_aim.is_empty() else _kest_wall_aim
-	if not vault_aim.is_empty():
+	if not vault_aim.is_empty() and not _just_kicked(vault_aim["dir"]):
 		indicator.set_shape("vault", _aim_cone(at, vault_aim["dir"], AIM_CONE_LENGTH))
 	else:
 		indicator.clear("vault")
@@ -2174,17 +2156,45 @@ func _update_aim_cones(at: Vector3) -> void:
 		indicator.set_shape("slingshot", _aim_cone(at, kit.slingshot_aim["dir"], AIM_CONE_LENGTH * (1.0 + fill), {"fill": fill}))
 	else:
 		indicator.clear("slingshot")
-	if face_tags.is_empty():
-		indicator.clear("faces")
+	if _kick.is_empty():
+		indicator.clear("kick")
 	else:
-		indicator.set_shape("faces", yours({"kind": "marks", "points": face_tags.map(func(tag): return tag["point"])}))
+		indicator.set_shape("kick", _kick_arrow(at))
+
+
+# The arrow of a push off a wall is on the screen.
+func kick_shown() -> bool:
+	return not _kick.is_empty()
+
+
+# The push that is on the screen went this way, so an arrow that offers the same push stays away.
+func _just_kicked(way: Vector3) -> bool:
+	return not _kick.is_empty() and way.normalized().dot(_kick["dir"]) > 0.8
+
+
+func show_kick(way: Vector3) -> void:
+	var size := KICK if _kicked else FIRST_KICK
+	_kick = {"dir": way.normalized(), "age": 0.0, "life": size.x, "reach": size.y}
+	_kicked = true
+
+
+# The arrow shoots out ahead of the ball, then its tail runs after its head.
+func _kick_arrow(at: Vector3) -> Dictionary:
+	var t := clampf(_kick["age"] / _kick["life"], 0.0, 1.0)
+	var near := Indicator.TOOLS
+	var tip := lerpf(near + Indicator.HEAD.x, _kick["reach"], ease(minf(t * 3.0, 1.0), 0.4))
+	return _aim_cone(at, _kick["dir"], tip, {"solid": true,
+		"clear": lerpf(near, tip - Indicator.HEAD.x, smoothstep(0.45, 1.0, t))})
 
 
 func _on_kit_fact(kind: String, args: Array) -> void:
 	if kind == "gauge_cancelled":
 		indicator.collapse("slingshot")
-	if kind == "vault_kicked" and tree.knob("vault_tags"):
-		tag_faces(ball_position())
+	if kind == "vault_kicked":
+		# A pass round a pole reports itself as a kick too, but has no wall.
+		var aim: Dictionary = kit.vault_aim if not kit.vault_aim.is_empty() else _kest_wall_aim
+		if not aim.is_empty():
+			show_kick(aim["dir"])
 	events.callv("emit_signal", [kind] + args)
 
 
