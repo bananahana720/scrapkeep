@@ -7,8 +7,8 @@ extends SceneTree
 # - Nothing a park offers lies on such land.
 # - A ball that rests or rolls there below PURPOSE_MPS is lost after five seconds. A faster one never is, nor one in a
 #   fight, nor one in the valley, on the start's plateau or on the Islands' high decks.
-# - In the running game the ball is back in the park once, when the player has let go or pushes and gets nowhere. It stays
-#   while they steer, brake, aim, look about or fight. The wind rises for seconds before, and the picture is dark.
+# - In the running game, entered at the Dam as a run is, the ball is back in the park once, when the player has let go or pushes and gets nowhere. It stays
+#   while they steer, brake, aim, look about or fight, or one machine is near. The wind rises for seconds before, and the picture is dark.
 # PLANT --plant-any-land -> any place without a way back counts, however small: the Islands' high decks take the ball away.
 
 const Activities := preload("res://src/world/activities.gd")
@@ -88,7 +88,7 @@ func _lost_after(hz: int, id: String, at: Vector2, speed: float, held: bool) -> 
 	var ball := Vector3(at.x, graph.py[ParkGraph.lattice_index(at.x, at.y)] + 1.0, at.y)
 	var ticks := 0
 	while keeper.share() < 1.0 and ticks < LIMIT_S * hz:
-		keeper.roll(1.0 / hz, ball, Vector3.RIGHT * speed, true, held)
+		keeper.roll(1.0 / hz, ball, Vector3.RIGHT * speed, true, func(_at: Vector3) -> bool: return held)
 		ticks += 1
 	return roundf(10.0 * ticks / hz) / 10.0
 
@@ -111,10 +111,11 @@ func _game_fetches() -> void:
 	game.player.source = Intent.Scripted.new()
 	game.flow.press_start()
 	game.flow.choose_class(0)
+	# The parks one after the other, as in a run: each has its own land.
+	game.flow.enter_stage(1, Vector3.ZERO, false)
+	await _settle()
 	game.flow.enter_stage(2, Vector3.ZERO, false)
-	var hz := Engine.physics_ticks_per_second
-	for i in 3 * hz:
-		await physics_frame
+	await _settle()
 	# Each row: what the player does there, the ball's speed kept up meanwhile (below 0: left alone), the keys held.
 	for row: Array in [
 			["rolls on at 2 m/s", 2.5, {"move": Vector2(0.0, 0.4)}],
@@ -130,19 +131,40 @@ func _game_fetches() -> void:
 		_t.check("in the game a player who %s is left there" % row[0], seen.backs == 0 and seen.wind == 0.0, str(seen))
 		if fight:
 			game.ctx.screen_busy.fight_over()
+	for row: Array in [["one machine 12 m away", 12.0], ["one machine 45 m away", 45.0]]:
+		var foe = game.ctx.spawner.spawn_enemy("chaser", game.ctx.terrain.drop_point(BEHIND[0].x + row[1], BEHIND[0].y, 1.0))
+		var seen: Dictionary = await _stay(game, -1.0, {}, false, foe)
+		_t.check("in the game a ball with %s is left there" % row[0], is_instance_valid(foe) and seen.backs == 0, str(seen))
+		if is_instance_valid(foe):
+			foe.free()
 	for row: Array in [["has let go", -1.0, {}], ["pushes and gets nowhere", 0.0, {"move": Vector2(0.0, 1.0)}]]:
 		var seen: Dictionary = await _stay(game, row[1], row[2], false)
 		_t.check("one who %s is back in the park once, after five seconds" % row[0], seen.backs == 1 and seen.after > 4.5 and seen.after < 6.5, str(seen))
 		_t.check("%s: the wind rises for seconds before, and the picture is dark when the ball goes" % row[0], seen.warned > 3.0 and seen.dark > 0.9, str(seen))
 		var graph = _open(WITH_LAND)[2]
 		_t.check("%s: a way leads on from there" % row[0], is_finite(graph.d_land[ParkGraph.lattice_index(seen.at.x, seen.at.z)]), str(seen.at))
+	game.flow.enter_stage(5, Vector3.ZERO, false)
+	await _settle()
+	var isles = _open("park_islands")[2]
+	var flume = _open(WITH_LAND)[2]
+	var both := range(ParkGraph.SIDE * ParkGraph.SIDE).filter(func(n: int) -> bool:
+		return is_finite(isles.d_land[n]) and isles.node_flags[n] & ParkGraph.OPEN != 0 and absf(isles.py[n] - flume.py[n]) < 3.0 and not is_finite(flume.d_land[n]) and flume.node_flags[n] & ParkGraph.OPEN != 0)
+	both = both.filter(func(n: int) -> bool: return LostLand.is_part(flume, n))
+	if _t.check("the Islands have good ground where the Flume's is lost", not both.is_empty(), str(both.size())):
+		var n: int = both[both.size() / 2]
+		var seen: Dictionary = await _stay(game, -1.0, {}, false, null, Vector2(isles.px[n], isles.pz[n]))
+		_t.check("on the Islands after the Flume a ball on good ground is left alone", seen.backs == 0 and seen.wind == 0.0, str(seen))
 	game.free()
 
 
+func _settle() -> void:
+	for i in 3 * Engine.physics_ticks_per_second:
+		await physics_frame
+
+
 # Nine seconds behind the ridges: how often the ball was set back and when, and what was heard and seen before that.
-func _stay(game, speed: float, keys: Dictionary, looks: bool) -> Dictionary:
+func _stay(game, speed: float, keys: Dictionary, looks: bool, foe: Node3D = null, at: Vector2 = BEHIND[0]) -> Dictionary:
 	var hz := Engine.physics_ticks_per_second
-	var at: Vector2 = BEHIND[0]
 	var start: Vector3 = game.ctx.terrain.drop_point(at.x, at.y, 1.1)
 	game.player.reset_to(start, Vector3.ZERO)
 	game.player.source.hold = keys
@@ -152,6 +174,9 @@ func _stay(game, speed: float, keys: Dictionary, looks: bool) -> Dictionary:
 		if speed >= 0.0 and seen.backs == 0:
 			# It rolls to and fro, so that it stays on the same land.
 			game.player.set_velocity_now(Vector3(speed if i / hz % 2 == 0 else -speed, minf(game.player.state.velocity.y, 0.0), 0.0))
+		# The machine keeps its distance, as one that waits does.
+		if is_instance_valid(foe) and i == 0:
+			foe.set_physics_process(false)
 		if looks and i % (hz / 2) == 0:
 			game.camera.look(Vector2(3.0, 0.0))
 		await physics_frame

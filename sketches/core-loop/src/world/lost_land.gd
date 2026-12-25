@@ -26,12 +26,13 @@ func _init(graph) -> void:
 	_graph = graph
 
 
-# `held`: the player steers, aims or looks about, or a fight, a ride or an event has them there.
-func roll(delta: float, ball: Vector3, velocity: Vector3, on_floor: bool, held: bool) -> void:
+# `held` takes the ball's place and says whether the player steers, aims or looks about, or a fight, a ride or an event has
+# them there.
+func roll(delta: float, ball: Vector3, velocity: Vector3, on_floor: bool, held: Callable) -> void:
 	if _graph == null or not on_floor:
 		return
 	var slow := Vector2(velocity.x, velocity.z).length() < PURPOSE_MPS
-	_here_s = _here_s + delta if slow and not held and _on(ball) else 0.0
+	_here_s = _here_s + delta if slow and _on(ball) and not held.call(ball) else 0.0
 
 
 # From 0, where the ball is not lost, to 1, where it is.
