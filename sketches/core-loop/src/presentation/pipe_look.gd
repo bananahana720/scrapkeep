@@ -679,10 +679,12 @@ static func _across(f: PipeSweep.Frame, share: float) -> float:
 	return share * _reach(f, share)
 
 
-## A rolled angle along the lip: a flat top that a crew could stand on, and a deep face outside.
-func _rim(iron: Iron, path: Array[PipeSweep.Frame], first: int, last: int, side: float, c: int, open := Callable(), stripe := _stripe) -> void:
-	var tone := iron.tone(Iron.Rivets.ROWS, stripe if ((c >> 1) & 1) == 0 else Iron.Paint.TEAL)
-	var face := Iron.shell(iron.tone(Iron.Rivets.EDGE, Iron.Paint.TEAL, 0.9))
+## A rolled angle along the lip: a flat top that a crew could stand on, and a deep face outside. Where the ramp is `low`
+## the face is painted too, because it is what a ball sees that comes from the side.
+func _rim(iron: Iron, path: Array[PipeSweep.Frame], first: int, last: int, side: float, c: int, open := Callable(), low := false) -> void:
+	var paint := Iron.Paint.TEAL if ((c >> 1) & 1) == 1 else Iron.Paint.IRON if low else _stripe
+	var tone := iron.tone(Iron.Rivets.ROWS, paint)
+	var face := Iron.shell(iron.tone(Iron.Rivets.EDGE, paint if low else Iron.Paint.TEAL, 0.9))
 	var length := path[last].run - path[first].run
 	# Corners of the profile, metres out from the lip and up along it.
 	var outline: Array[Vector2] = [Vector2(0.0, 0.0), Vector2(0.0, 0.10), Vector2(0.42, 0.10), Vector2(0.42, -0.62), Vector2(0.36, -0.62),
@@ -814,7 +816,7 @@ func ramp(row: Dictionary) -> void:
 		for side: float in [-1.0, 1.0]:
 			if path[first].run < LOW_SIDE_M:
 				for from in range(first, last):
-					_rim(iron, path, from, from + 1, side, from * 2, Callable(), Iron.Paint.IRON)
+					_rim(iron, path, from, from + 1, side, from * 2, Callable(), true)
 			else:
 				for from in range(first, last, COURSE):
 					_rim(iron, path, from, mini(from + COURSE, last), side, floori(float(from) / COURSE))
@@ -876,7 +878,7 @@ func _deck(deck: Iron, path: Array[PipeSweep.Frame], first: int, last: int) -> v
 				var s := _across(f, lerpf(-1.0, 1.0, (k + float(j) / parts) / slabs))
 				var spot := _spot(f, s)
 				ends.append(deck.ridden(spot.at, spot.out, f.forward, spot.across, Vector2(f.run - path[first].run, of.y * j / parts), of, look,
-					f.run, s, Vector4(0.0, f.half * 0.34, _reach(f, 1.0), 0.0)))
+					f.run, s, Vector4(0.0, f.half * 0.34, _reach(f, 1.0), LOW_SIDE_M)))
 		for i in last - first:
 			for j in parts:
 				var a := i * (parts + 1) + j
