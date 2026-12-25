@@ -9,6 +9,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const Sequence := preload("res://src/ui/ending_sequence.gd")
+const EndingStage := preload("res://src/presentation/ending_stage.gd")
 const BakeWarm := preload("res://src/presentation/bake_warm.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -33,9 +34,24 @@ func _run() -> void:
 		["pylon_engineer", "runner_gunner", "demolitions_caster", "tally"])
 	await _case("a run driven by someone it also freed", "runner_gunner", ["rivet", "dig"],
 		[[], ["demolitions_caster"], []], ["runner_gunner", "demolitions_caster"])
+	_gift_on_the_table()
 	await _record_survives_saving()
 	_last_arena_fetches_what_exists()
 	quit(_t.verdict())
+
+
+# The table keeps a place for what the last boss gives away, empty while there is nothing.
+func _gift_on_the_table() -> void:
+	for gift in [{}, {"model": "res://assets/models/camp/story/story_cup.glb", "size": 1.0}]:
+		var table := EndingStage.new()
+		root.add_child(table)
+		table.row = EndingStage.ROWS["supper"]
+		table.lay(gift)
+		var place = table.find_child("GiftPlace", true, false)
+		_t.check("the gift's place is on the table, %s" % ("empty" if gift.is_empty() else "with the thing in it"),
+			place != null and place.position.y == EndingStage.TABLE_TOP and place.get_child_count() == int(not gift.is_empty()))
+		table.free()
+	_t.eq("a boss without a gift gives an empty one", Worlds.gift_of(1), {})
 
 
 # The last arena loads the ending ahead of time. A file that has moved would be skipped without a

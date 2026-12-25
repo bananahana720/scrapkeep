@@ -35,6 +35,9 @@ const BOSSES := {
 		"built": true, "card_icon": "obj_warden", "card_event_tint": false,
 		"bar": {"closed": true}, "obj_closed": "Break the Mind's guard", "obj_open": "Smash the Mind's core",
 		"victory": "The Mind is quiet.", "stamp": "HIRED", "quiet_hits": true, "finale_lift_semitones": 2, "quiet_phase": 4,
+		# What it gives away at the end: on the table at supper, and hanging in Camp for whoever has earned that deed.
+		# Without a model both places stay empty. The size is for Camp; at supper everything is drawn 1.5 times as big.
+		"gift": {"model": "", "size": 1.0, "earned": "mind_quieted"},
 		"epitaph": "Quarter past nothing by the big clock, second pot on."},
 }
 
@@ -186,6 +189,12 @@ static func boss_of(world: int) -> Dictionary:
 	if r.is_empty():
 		return {}
 	return BOSSES.get(String(r["boss"]), HELD_BOSSES.get(String(r["boss"]), {}))
+
+
+# What the boss of this world gives away at the end; empty for one that gives nothing, or nothing yet.
+static func gift_of(world: int) -> Dictionary:
+	var gift: Dictionary = boss_of(world).get("gift", {})
+	return gift if String(gift.get("model", "")) != "" else {}
 
 
 static func world_of(defs: Array, stage: int) -> int:

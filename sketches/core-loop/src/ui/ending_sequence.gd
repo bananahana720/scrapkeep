@@ -100,6 +100,7 @@ func start(game_ref, lap_stats := {}, prelude_only := false, owed := {}) -> void
 		_build_worlds()
 	if not prelude:
 		supper = _build_picture("supper")
+		supper.lay(Worlds.gift_of(int(told.get("world", Worlds.ROWS.back().id))))
 	if prelude:
 		skip_hint.setup(PRELUDE_HINT)
 	elif after_ride:
@@ -356,7 +357,7 @@ static func home_pilots(of_game) -> Array[String]:
 
 
 static func company(of_game) -> Dictionary:
-	return {"runner": _runner(of_game), "home": home_pilots(of_game)}
+	return {"runner": _runner(of_game), "home": home_pilots(of_game), "world": of_game.ctx.stages.world_of(of_game.run.stage)}
 
 
 func _build_picture(key) -> Node3D:

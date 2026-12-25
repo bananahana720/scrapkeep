@@ -16,6 +16,8 @@ const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 const FIGURE_SCALE := 2.4
+# People at supper are this much bigger than in Camp, and so is what lies on the table.
+const SUPPER_SCALE := FIGURE_SCALE / 1.6
 # How far below its own origin a pilot's seat is, at unit scale: what a crate or stool meets.
 const SIT_DEPTH := 0.43
 # Where on a seated person a neighbour looks.
@@ -82,6 +84,8 @@ const ROWS := {
 	"supper": {"subject": Vector3(0.0, 1.5, 6.0),
 		# Whoever laid the leaves by the repair sheet, if the run got them home.
 		"leaves_from": "tally",
+		# Where on the table the last boss's gift lies.
+		"gift_at": Vector3(0.45, TABLE_TOP, TABLE_Z - 0.6),
 		"camera": [Vector3(1.3, 5.2, -7.2), Vector3(1.6, 3.7, -3.2), Vector3(1.8, 2.0, 7.0), 40.0],
 		# A run that brought nobody home sits closer to the table, so it reads as one runner and a place held.
 		"camera_alone": [Vector3(1.5, 4.9, -6.2), Vector3(1.7, 3.5, -1.8), Vector3(1.9, 2.0, 6.0), 40.0],
@@ -890,6 +894,20 @@ func _build_supper_guests(freed: Array[String], runner: String) -> void:
 	# Far enough from the pot that neither the tin nor the glove sinks into it.
 	_empty_place(-1.5)
 	_mind_at_table(-2.4)
+
+
+# What the last boss gave away, lying on the table. The place is there also when nothing lies in it.
+func lay(gift: Dictionary) -> void:
+	var place := Node3D.new()
+	place.name = "GiftPlace"
+	place.position = row["gift_at"]
+	add_child(place)
+	var packed := load(String(gift.model)) as PackedScene if not gift.is_empty() else null
+	if packed == null:
+		return
+	var thing := packed.instantiate() as Node3D
+	thing.scale = Vector3.ONE * float(gift.size) * SUPPER_SCALE
+	place.add_child(thing)
 
 
 # Three torn leaves laid beside the repair sheet, their edges toward each other.

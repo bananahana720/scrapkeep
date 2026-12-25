@@ -23,6 +23,7 @@ const WorldLook := preload("res://src/presentation/world_look.gd")
 const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const FarLand := preload("res://src/presentation/far_land.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
+const Worlds := preload("res://src/core/worlds.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
 const ScrapbookStore := preload("res://src/core/scrapbook_store.gd")
 const RadioTakes := preload("res://src/core/radio_takes.gd")
@@ -369,6 +370,7 @@ func enter_walk() -> void:
 	_stand_crew()
 	_shelve_records()
 	_shelve_trophies()
+	_hang_gifts()
 	_prompts.visible = true
 	walk_entered.emit()
 
@@ -1229,6 +1231,20 @@ func found_b_sides() -> Array:
 
 func shelved_records() -> Array:
 	return _shelved.duplicate()
+
+
+# What a last boss gave away hangs over the bench from the next visit on.
+func _hang_gifts() -> void:
+	var hook := (yard.places["moss"] as Node3D).get_node("Sockets/gift")
+	for row in Worlds.ROWS:
+		var gift := Worlds.gift_of(int(row.id))
+		var id := "Gift%d" % int(row.id)
+		if gift.is_empty() or hook.has_node(id) or not game.ctx.profile.earned(String(gift.earned)):
+			continue
+		var thing := (load(String(gift.model)) as PackedScene).instantiate() as Node3D
+		thing.name = id
+		thing.scale = Vector3.ONE * float(gift.size)
+		hook.add_child(thing)
 
 
 # The shelves fill with the share of all deeds that are done, the first one at once.
