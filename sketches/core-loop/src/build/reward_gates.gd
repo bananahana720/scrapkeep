@@ -45,6 +45,8 @@ const SPREADS := [SPREAD, 6.0]
 const CLIMB_TOLERANCE := 0.75
 const PATH_SAMPLES := 6
 const PROBE_RADIUS := 1.0
+# A gate is taken by rolling in through it: a ball's width must be clear this far straight in, and RUN_OUT past it.
+const RUN_IN := 12.0
 const RUN_OUT := 6.0
 const BLOCK_PENALTY := 1000.0
 const SLOT_LINE_DROP := 1.5
@@ -399,7 +401,8 @@ func _candidate(ball: Vector3, ground: float, facing: Vector3, distance: float, 
 		for k in PATH_SAMPLES + 1:
 			var p := ball.lerp(spot, float(k) / PATH_SAMPLES)
 			climb = maxf(climb, _terrain.height(p.x, p.z) - ground)
-		if _segment_blocked(ball, spot, exclude) or _segment_blocked(spot, spot + facing * RUN_OUT, exclude):
+		if _segment_blocked(ball, spot, exclude) or _segment_blocked(spot - facing * RUN_IN, spot, exclude) \
+				or _segment_blocked(spot, spot + facing * RUN_OUT, exclude):
 			blocked = true
 	var result := {"facing": facing, "spots": spots, "climb": climb, "distance": distance, "blocked": blocked}
 	if blocked:
