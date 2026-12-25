@@ -99,13 +99,11 @@ func _cage_stills() -> void:
 		for i in 21:
 			await physics_frame
 		await _shot(row[0])
-		for i in 240:
-			if row[0] == "o_lid_springs":
-				break
-			await physics_frame
+		if row[0] == "n_first_hit":
+			await _place_ball("a_130m", 600)
 	for i in 600:
 		await physics_frame
-		if pit.out.way_in() > 0.35:
+		if pit.out.way_in() > 0.5:
 			break
 	await _shot("p_travels")
 	for i in 600:

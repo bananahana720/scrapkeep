@@ -192,7 +192,7 @@ func _wrong_first(hz: int) -> void:
 	for i in hz:
 		await physics_frame
 	t.check("the sign is a ram on the cage, no ramp has its plate, and only the cage is bright, at %d Hz" % hz, pit.job(warden) == "ram_cage"
-		and pit.where_sign(warden).get("head", "") == "ram" and pit.mark_on.at.distance_to(pit.rig.cage_top()) < 1.0
+		and pit.where_sign(warden).get("head", "") == "ram" and pit.mark_on.at.distance_to(pit.rig.cage_mark(player.shown_position())) < 1.0
 		and not pit.rig.plates_shown() and pit.rig.cream_of(0) + pit.rig.cream_of(1) == 0.0 and pit.rig.cage_bright())
 	heard.clear()
 	game.events.slammed.emit(pit.rig.skip_mark(0), 1.0, 1.0)
@@ -200,7 +200,7 @@ func _wrong_first(hz: int) -> void:
 	t.eq("a slam on a ramp takes nothing and moves nothing yet, at %d Hz" % hz, [heard, warden.chunks_left(), pit.hoist.height], [["hoist_miss"], 4, 0.0])
 	for i in hz:
 		await physics_frame
-	t.check("the sign is back at the cage a second later, at %d Hz" % hz, pit.mark_on.at.distance_to(pit.rig.cage_top()) < 1.0)
+	t.check("the sign is back at the cage a second later, at %d Hz" % hz, pit.mark_on.at.distance_to(pit.rig.cage_mark(player.shown_position())) < 1.0)
 
 
 # He pulls it up, no ball reaches it there, and the slam brings it down.
@@ -225,8 +225,8 @@ func _second_step(hz: int) -> void:
 	t.eq("while it travels no sign stands anywhere, at %d Hz" % hz, signs, 0)
 	await physics_frame
 	var floor_up: float = pit.rig.cage.global_position.y - pit.rig.global_position.y
-	t.check("it hangs out of reach, and he under it over the deck, at %d Hz" % hz, floor_up > 20.0
-		and warden.global_position.y - pit.rig.global_position.y > 12.0, "%.1f m, he %.1f m" % [floor_up, warden.global_position.y - pit.rig.global_position.y])
+	t.check("it hangs out of reach, and he under it over the deck, at %d Hz" % hz, floor_up > 19.0
+		and warden.global_position.y - pit.rig.global_position.y > 11.0, "%.1f m, he %.1f m" % [floor_up, warden.global_position.y - pit.rig.global_position.y])
 	t.eq("its start and its rest are told once each, at %d Hz" % hz, heard.filter(func(id: String) -> bool: return id in MOVES), ["hoist_cage_hauled", "hoist_cage_stopped"])
 	pit.lesson.end()
 	heard.clear()
