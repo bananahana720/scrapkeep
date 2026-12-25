@@ -105,10 +105,17 @@ const ROWS := {
 		]},
 	"swarm_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 2, "warden": ["swarm", ""],
 		"full": [
-			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["Slam the " + Objectives.PIT_TARGET]},
+			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": [Objectives.PIT_SLAM]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["Slam the " + Objectives.PIT_TARGET]},
+			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": [Objectives.PIT_SLAM]},
+		]},
+	"hoist_ram_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 2, "warden": ["swarm", ""],
+		"full": [
+			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": [Objectives.PIT_RAM]},
+		],
+		"short": [
+			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": [Objectives.PIT_RAM]},
 		]},
 	"lamp_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 2, "warden": ["swarm", "brood"],
 		"full": [

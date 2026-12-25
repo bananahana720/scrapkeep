@@ -10,6 +10,7 @@ const OreFall := preload("res://src/combat/pit_ore_fall.gd")
 const Perch := preload("res://src/combat/skip_perch.gd")
 const Mark := preload("res://src/combat/pit_mark.gd")
 const Lesson := preload("res://src/combat/pit_lesson.gd")
+const Objectives := preload("res://src/core/objectives.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 
 const DECK_LIFT := 0.05
@@ -150,7 +151,7 @@ func open(warden) -> void:
 	rig.follow(warden.target)
 	ore = OreFall.new(rig, warden)
 	if warden.fleet != null and warden.fleet.ctx.flow != null:
-		cage_first = warden.fleet.ctx.flow.stage_def().get("hoist_first_step", "") == RAM_CAGE
+		begin_with_cage(warden, cage_leads(warden.fleet.ctx.flow.stage_def()))
 	warden.weight = BALL_WEIGHT_UNDER
 	warden.goal = func(_ball: Vector3): return where_now(warden)
 	warden.goal_sign = where_sign.bind(warden)
@@ -162,6 +163,17 @@ func open(warden) -> void:
 		rig.watch(warden.fleet.ctx.camera)
 	SignalLifetime.listen(rig, warden.tree_exiting, _hold_crews.bind(warden, false))
 	SignalLifetime.listen(rig, warden.tree_exiting, _on_warden_gone.bind(warden))
+
+
+static func cage_leads(stage_row: Dictionary) -> bool:
+	return stage_row.get("hoist_first_step", "") == RAM_CAGE
+
+
+# Which step comes first. Sign, job, card and hint all follow.
+func begin_with_cage(warden, on: bool) -> void:
+	cage_first = on
+	warden.set_meta("reveal", "hoist_ram_warden_reveal" if on else "swarm_warden_reveal")
+	warden.set_meta("warden_hint", (Objectives.PIT_RAM if on else Objectives.PIT_SLAM) + ", then ram the Warden.")
 
 
 # His name is on the screen: the tower answers to it, and from here on no other machine's bar stands there.

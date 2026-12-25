@@ -4,6 +4,7 @@ extends "res://tools/pit_warden_stills.gd"
 # game's own camera and everything the HUD shows. Asleep from afar, then awake, turned away, and beside him.
 #   godot --path sketches/core-loop --fixed-fps 60 --resolution 1600x900 \
 #     --script res://tools/pit_first_look_stills.gd -- --out=<absolute folder>
+# `--cage-first` shows the fight whose first step is a ram on the cage.
 # LOOK lines say how far the ball is from the mark, which sign stands in the picture and which at its edge.
 
 const LET_IT_SETTLE := 50
@@ -16,6 +17,8 @@ func _tool_tag() -> String:
 func _stills() -> void:
 	game.player.body().freeze = false
 	pit.lesson.end()
+	if "--cage-first" in OS.get_cmdline_user_args():
+		pit.begin_with_cage(game.flow.warden, true)
 	await _look("a_130m", 128.0, 14.0, 0.0)
 	await _look("b_60m", 98.0, 10.0, 0.0)
 	await _look("c_40m", 78.0, 6.0, 0.0)
