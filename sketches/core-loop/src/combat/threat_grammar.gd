@@ -1627,9 +1627,7 @@ class Painter:
 		if many.is_valid():
 			ground_many = func(points: PackedVector2Array) -> PackedFloat64Array:
 				var heights: PackedFloat64Array = many.call(points)
-				for i in heights.size():
-					heights[i] = reach.held(Vector3(points[i].x, 0.0, points[i].y), heights[i], raw)
-				return heights
+				return reach.held_many(points, heights, raw, many)
 
 	static func lamp_on() -> bool:
 		return look_now() == "lamp"

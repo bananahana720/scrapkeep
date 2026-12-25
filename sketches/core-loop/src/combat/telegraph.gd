@@ -32,6 +32,7 @@ var tall := false
 var _reach := Reach.new()
 # The floor under the mark as it is. The painter's own is held at the walls, the light's is not.
 var _ground := Callable()
+var _ground_many := Callable()
 var terrain
 var progress := 0.0
 var age := 0.0
@@ -203,7 +204,7 @@ func contains(point: Vector3) -> bool:
 	if not _covers(point):
 		return false
 	if not aerial and not tall and terrain != null:
-		_reach.lay_for([center, dir, radius, length, width, half_angle], descriptor, _ground)
+		_reach.lay_for([center, dir, radius, length, width, half_angle], descriptor, _ground, _ground_many)
 		if not _reach.reaches(point, _ground):
 			return false
 	var ground: float = center.y if aerial else (ground_under(terrain, point) if terrain != null else center.y)
@@ -530,7 +531,8 @@ func _build() -> void:
 		if terrain.has_method("heights"):
 			_painter.ground_many = terrain.heights
 		_ground = _painter.ground
-		_reach.lay(d, _painter.ground)
+		_ground_many = _painter.ground_many
+		_reach.lay(d, _ground, _ground_many)
 		_painter.hold(_reach, _painter.ground, _painter.ground_many)
 	_painter.lift = 0.035 if _ground_strike else LIFT
 	_painter.driven = _driven
