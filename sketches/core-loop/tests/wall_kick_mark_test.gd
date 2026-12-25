@@ -13,8 +13,9 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const Indicator := preload("res://src/movement/indicator.gd")
 const T := preload("res://tests/support/t.gd")
 
-const SHELF := Vector3(-45.0, 15.0, 6.0)
-const WALL_X := -52.0
+# From the start of the first park to open, level ground beside it. The wall stands this far to the left of there.
+const TO_SHELF := Vector3(60.0, 0.0, 60.0)
+const TO_WALL := 7.0
 # Only their tools hold on to a wall or kick off it.
 const PUSHERS := ["pylon_engineer", "demolitions_caster", "line_splicer"]
 
@@ -23,11 +24,14 @@ var _game
 var _player
 var _source := Intent.Scripted.new()
 var _pushes := 0
+var _shelf := Vector3.ZERO
+var _wall_x := 0.0
 
 
 func _initialize() -> void:
 	_game = Game.new()
 	_game.test_mode = true
+	_game.table = "park"
 	root.add_child(_game)
 	_run()
 
@@ -45,7 +49,7 @@ func _wall() -> void:
 	shape.shape = box
 	body.add_child(shape)
 	_game.add_child(body)
-	body.global_position = Vector3(WALL_X - 1.0, 15.0, SHELF.z)
+	body.global_position = Vector3(_wall_x - 1.0, _shelf.y + 15.0, _shelf.z)
 
 
 func _run() -> void:
@@ -58,6 +62,9 @@ func _run() -> void:
 	_game.flow.choose_class(0)
 	await _sim(0.6)
 	_game.run.set_max_hp(99999.0)
+	_shelf = _game.ctx.terrain.spawn_point(1) + TO_SHELF
+	_shelf.y = _game.ctx.terrain.height(_shelf.x, _shelf.z)
+	_wall_x = _shelf.x - TO_WALL
 	_wall()
 	_game.events.vault_kicked.connect(func(_at: Vector3, _speed: float): _pushes += 1)
 	_game.events.dismounted.connect(func(_v: Vector3): _pushes += 1)
@@ -95,7 +102,7 @@ func _run() -> void:
 # A push straight away from the lens: the ball hides the head all the while, so no part of the arrow is drawn.
 func _straight_away() -> void:
 	_source.press = {}
-	_player.reset_to(_game.ctx.terrain.drop_point(SHELF.x + 8.0, SHELF.z, 6.0))
+	_player.reset_to(_game.ctx.terrain.drop_point(_shelf.x + 8.0, _shelf.z, 6.0))
 	_game.camera.snap(Vector3.FORWARD, -0.2)
 	await _sim(0.2)
 	if T.plant_active("--plant-cut-head"):
@@ -125,11 +132,11 @@ func _push(hold: bool) -> Dictionary:
 	_source.press = {}
 	_source.hold = {}
 	_player.abilities.refill()
-	_player.reset_to(_game.ctx.terrain.drop_point(WALL_X + 1.8, SHELF.z, 9.0))
+	_player.reset_to(_game.ctx.terrain.drop_point(_wall_x + 1.8, _shelf.z, 9.0))
 	# The wall stands to the left: the ball looks along it.
 	_game.camera.snap(Vector3.FORWARD, -0.2)
 	await _sim(1.3 if _player.kit.vault_faces.size() > 0 else 0.2)
-	_player.reset_to(_game.ctx.terrain.drop_point(WALL_X + 1.8, SHELF.z, 9.0))
+	_player.reset_to(_game.ctx.terrain.drop_point(_wall_x + 1.8, _shelf.z, 9.0))
 	await _sim(0.15)
 	if hold:
 		_source.press = {"mount_pressed": true}

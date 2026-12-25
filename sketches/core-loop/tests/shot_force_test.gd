@@ -106,6 +106,7 @@ func _pin() -> void:
 func _boot(pilot: int) -> void:
 	_game = Game.new()
 	_game.test_mode = true
+	_game.table = "park"
 	root.add_child(_game)
 	while _game.flow == null:
 		await physics_frame
@@ -116,7 +117,8 @@ func _boot(pilot: int) -> void:
 	_game.flow.choose_class(pilot)
 	_game.run.set_max_hp(99999.0)
 	_game.presentation.juice.hit_stop_sink = func(_seconds: float): pass
-	_at = _game.ctx.terrain.spawn_point(1) + Vector3(20.0, 0.0, 40.0)
+	# Open, level ground in the first park: a machine walks its 28 m to the ball here with nothing in its way.
+	_at = _game.ctx.terrain.spawn_point(1) + Vector3(60.0, 0.0, 40.0)
 
 
 func _rows() -> void:
