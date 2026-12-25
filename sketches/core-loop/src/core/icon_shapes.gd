@@ -9,6 +9,7 @@ const SHAPES := {
 	"ball": "ball", "wall": "wall", "hook": "hook", "smash": "smash", "slam": "slam",
 	"machine": "machine", "crate": "crate", "prize": "prize", "mast": "mast", "flood": "flood", "trap": "trap",
 	"boost": "boost", "brake": "brake", "rail": "rail", "cable": "cable",
+	"barrel": "barrel", "chevron_right": "chevron_right", "reel": "reel", "plus": "plus",
 }
 
 static var _shapes: Dictionary[String, Texture2D] = {}
@@ -122,7 +123,8 @@ static func distance(glyph: String, p: Vector2) -> float:
 		"wing":
 			return minf(_seg(p, Vector2(-0.85, -0.1), Vector2(0.0, 0.3), 0.1), _seg(p, Vector2(0.0, 0.3), Vector2(0.85, -0.1), 0.1))
 		"reel":
-			return minf(_ring(p, Vector2(-0.1, 0.2), 0.45, 0.12), _seg(p, Vector2(0.35, 0.2), Vector2(0.35, -0.8), 0.1))
+			# The hub keeps it from reading as a nine.
+			return minf(p.distance_to(Vector2(-0.1, 0.2)) - 0.15, minf(_ring(p, Vector2(-0.1, 0.2), 0.45, 0.12), _seg(p, Vector2(0.35, 0.2), Vector2(0.35, -0.8), 0.1)))
 		"smash":
 			var shaft := _seg(p, Vector2(0.0, 0.8), Vector2(0.0, -0.2), 0.13)
 			var head := _chevron(Vector2(p.x, -(p.y + 0.15)))
