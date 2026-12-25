@@ -744,6 +744,9 @@ static func _landmark(out: Array, landmark: Dictionary, ctx: Dictionary) -> void
 		if not MOUNTINGS.get(family, []).has(landmark["warden"]["mounting"]):
 			_add(out, id, "mounting", "%s is not a mounting of %s (%s)" % [landmark["warden"]["mounting"], family,
 				str(MOUNTINGS.get(family, []))])
+	var shuts = landmark["warden"].get("shuts_racks_m", 1.0) if landmark["warden"] is Dictionary else 1.0
+	if not (_is_num(shuts) and float(shuts) > 0.0):
+		_add(out, id, "shuts_racks_m", "how far from its home the racks shut while it fights is a number of metres over 0")
 	if landmark.has("start_high_m") and not (_is_num(landmark["start_high_m"]) and float(landmark["start_high_m"]) > 0.0):
 		_add(out, id, "start_high_m", "how high a ball may be and still start the fight is a number of metres over 0")
 	if landmark.has("smoke"):
