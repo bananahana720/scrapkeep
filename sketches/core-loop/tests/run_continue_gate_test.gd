@@ -33,6 +33,8 @@ func _run() -> void:
 		await _park(stage)
 	# In overtime a Warden wakes at twice the distance. That is for the first meeting only, where the place lies within it.
 	_t.check("the longer reach of overtime covers some of the places", not _within_overtime.is_empty())
+	# A run only goes forward: a file of an earlier park that already holds a later one's draws is refused. So a new run.
+	await _c.anew()
 	ShiftVariants.force([ShiftVariants.OVERTIME])
 	for stage in _within_overtime:
 		await _park(stage, "%d in overtime" % stage)

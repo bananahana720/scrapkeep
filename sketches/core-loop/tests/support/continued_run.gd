@@ -57,6 +57,13 @@ func start(stage := 1, pilot := 1, draw: Variant = null) -> void:
 	await built()
 
 
+# A new run of a player who has won nothing yet, in place of the one that stands.
+func anew(stage := 1) -> void:
+	close()
+	_profile = PackedByteArray()
+	await start(stage)
+
+
 func built() -> void:
 	for owner in [game.world.activities, game.world.rescue, game.world.interact]:
 		owner.finish_build()
