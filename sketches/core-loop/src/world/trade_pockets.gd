@@ -10,6 +10,11 @@ const FAMILIES := {
 }
 const BASE_CHANCE := 0.45
 const CLEAR_M := 40.0
+const PLACE_TRIES := 64
+# Where the two counters stand beside the stall's middle, and how much higher or lower than it their ground may lie:
+# further is a deck or a cliff, not a slope.
+const COUNTER_X: Array[float] = [-4.0, 4.0]
+const COUNTER_SEAT_M := 4.0
 const POOL_FLOOR := 0.2
 const CURSE_CHANCE := 1.0 / 7.0
 const SACRIFICE_CHANCE := 1.0 / 7.0
@@ -252,14 +257,24 @@ static func candidates(graph, map) -> PackedInt32Array:
 			out.append(n)
 	return out
 
-static func place(graph, map, rng: RandomNumberGenerator, pool: PackedInt32Array) -> Dictionary:
+# A spot that `stands` turns down is drawn again.
+static func place(graph, map, rng: RandomNumberGenerator, pool: PackedInt32Array, stands := Callable()) -> Dictionary:
 	if graph == null or pool.is_empty():
 		return {}
-	var node := pool[rng.randi_range(0, pool.size() - 1)]
-	var p: Vector3 = graph.position(node)
-	return {"node": node, "at": Vector2(p.x, p.z)}
+	for i in PLACE_TRIES:
+		var node := pool[rng.randi_range(0, pool.size() - 1)]
+		var p: Vector3 = graph.position(node)
+		var at := Vector2(p.x, p.z)
+		if not stands.is_valid() or stands.call(at):
+			return {"node": node, "at": at}
+	return {}
 
-static func stage_site(graph, map, run, layout_seed: int, pool: PackedInt32Array) -> Dictionary:
+# Whether each of the stall's counters has ground under it: `height` says how high the ground is at x, z.
+static func counters_stand(at: Vector2, height: Callable) -> bool:
+	var middle: float = height.call(at.x, at.y)
+	return COUNTER_X.all(func(x: float) -> bool: return absf(float(height.call(at.x + x, at.y)) - middle) <= COUNTER_SEAT_M)
+
+static func stage_site(graph, map, run, layout_seed: int, pool: PackedInt32Array, stands := Callable()) -> Dictionary:
 	if graph == null:
 		return {}
 	var key := str(run.stage)
@@ -271,7 +286,7 @@ static func stage_site(graph, map, run, layout_seed: int, pool: PackedInt32Array
 	var offer := draw(run.trade_memory, run.stage, rng, run.hp >= run.max_hp, sealed_kindness)
 	var spec := {}
 	if not offer.is_empty():
-		var spot := place(graph, map, rng, pool)
+		var spot := place(graph, map, rng, pool, stands)
 		if not spot.is_empty():
 			var interior := Library.trade(String(offer.interior_id))
 			offer["tier"] = curse_tier(rng) if offer.curse else 1
