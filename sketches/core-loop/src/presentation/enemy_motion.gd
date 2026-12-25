@@ -462,9 +462,9 @@ static func machine_pieces(machine, most: int, tools := false) -> Array:
 			var row: Dictionary = rows.get(String(part.name), rows[part_name])
 			pieces.append({"node": part, "weight": row.weight, "rolls": row.rolls, "bulk": _bulk(part)})
 	pieces.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.bulk > b.bulk)
-	# One wheel runs on, however small, even at the lowest piece count.
+	# One wheel runs on, however small, as long as the three biggest keep their place.
 	var wheel := pieces.find_custom(func(piece: Dictionary) -> bool: return piece.rolls)
-	if wheel >= most and most >= LOW_MACHINE_PIECES:
+	if wheel >= most and most > LOW_MACHINE_PIECES:
 		pieces.insert(most - 1, pieces.pop_at(wheel))
 	for spare in pieces.slice(most):
 		spare.node.free()

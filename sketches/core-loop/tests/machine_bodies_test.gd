@@ -16,12 +16,9 @@ const T := preload("res://tests/support/t.gd")
 const NEAR_TRIANGLES := 10000
 # The skin and the glass of its lamp.
 const DRAWS := 2
-# What the game lights on its own is one more: the clamps that say whether the armour would break.
-const LIT_APART := {"plated_brute": 1}
 const ANSWERS := {
 	"chaser": ["gather", "crouch", "lean", "hop", "open", "stumble", "hang"],
 	"lobber": ["wave", "hang"],
-	"boom_tender": ["brace", "hang"],
 	"hooker": ["wave", "hang"],
 	"ramp_flipper": ["gather", "crouch", "lean", "hop", "open", "stumble", "hang"],
 	"mag_trapper": ["wave", "hang"],
@@ -34,7 +31,7 @@ const ANSWERS := {
 }
 
 # Metres from the ball at which each starts a blow by itself.
-const CLOSE := {"chaser": 8.0, "lobber": 15.0, "boom_tender": 8.0, "plated_brute": 5.0, "hooker": 15.0, "ramp_flipper": 15.0, "mag_trapper": 15.0, "dispatcher": 20.0, "foreman": 15.0, "drill_crew": 15.0, "burrower": 15.0, "lamp_swarm": 15.0, "prop_crew": 9.0}
+const CLOSE := {"chaser": 8.0, "lobber": 15.0, "hooker": 15.0, "ramp_flipper": 15.0, "mag_trapper": 15.0, "dispatcher": 20.0, "foreman": 15.0, "drill_crew": 15.0, "burrower": 15.0, "lamp_swarm": 15.0, "prop_crew": 9.0}
 
 # The longest of them, the boom tender, is 8.5 m from its middle to the tip.
 const REACH := 9.0
@@ -123,8 +120,6 @@ func _run() -> void:
 	await _all_move()
 	await _throw()
 	await _interrupted()
-	await _own_blows()
-	await _armour_off()
 	await _reduced_motion()
 	_game.free()
 	_game = null
@@ -171,14 +166,12 @@ func _stands(kind: String) -> void:
 	var draws := 0
 	var triangles := 0
 	for part: MeshInstance3D in enemy.visual_root().find_children("*", "MeshInstance3D", true, false):
-		if part.get_parent().name == "PlateCrack":
-			continue
 		# What it lays down in an attack is hidden while it carries its own. Its skin counts even while it is buried.
 		if part != enemy.machine.skin and not part.is_visible_in_tree():
 			continue
 		draws += part.mesh.get_surface_count()
 		triangles += part.mesh.get_faces().size() / 3
-	_t.check("%s is one skinned mesh" % kind, draws <= DRAWS + int(LIT_APART.get(kind, 0)) and triangles > 1000 and triangles <= NEAR_TRIANGLES,
+	_t.check("%s is one skinned mesh" % kind, draws <= DRAWS and triangles > 1000 and triangles <= NEAR_TRIANGLES,
 		"%d draws, %d triangles" % [draws, triangles])
 	_t.eq("%s adds no body of its own to the physics" % kind, machine.find_children("*", "CollisionObject3D", true, false).size(), 0)
 	_t.check("%s carries one warning lamp" % kind, machine.find_children("WarningLamp", "Node3D", true, false).size() == 1)
@@ -415,44 +408,6 @@ func _interrupted() -> void:
 			enemy.machine.clip != "windup" and _red(enemy) < 0.01,
 			"%s, lamp %s" % [enemy.machine.clip, _red(enemy)])
 		enemy.free()
-
-
-# The plated brute shows which of its blows is coming, and ends each in its own pose. Its hurl needs a ball on a
-# line in the air and is not covered here.
-func _own_blows() -> void:
-	for blow in ["windup", "charge"]:
-		var brute = await _spawn("plated_brute", 14.0 if blow == "charge" else CLOSE.plated_brute)
-		# A slam that has landed readies the charge.
-		if blow == "charge":
-			brute.trigger_live()
-		await _until_windup(brute, 600)
-		var seen := {}
-		var red := false
-		for i in 3 * Engine.physics_ticks_per_second:
-			await physics_frame
-			seen[brute.machine.clip] = true
-			red = red or brute.machine.clip == blow and _red(brute) > 0.99
-			if seen.has("spent"):
-				break
-		var others := MachineBody.BLOWS.keys().filter(func(other: String) -> bool: return other != blow and seen.has(other))
-		_t.check("the brute's %s has its own wind-up and its own blow" % blow,
-			seen.has(blow) and seen.has(MachineBody.BLOWS[blow]) and red and others.is_empty(), str(seen.keys()))
-		brute.free()
-
-
-# The stoplogs and their clamps go together and are back in its next life.
-func _armour_off() -> void:
-	var brute = await _spawn("plated_brute", 40.0)
-	var clamps := brute.find_child("BrutePlates", true, false) as MeshInstance3D
-	var whole: int = brute.machine.parts().size()
-	var worn := clamps.is_visible_in_tree()
-	brute.strip_plate()
-	var flying: Array = _game.find_children("LooseParts*", "Node3D", true, false).map(func(node: Node) -> int: return node.get_child_count())
-	_t.check("a brute's armour comes off whole", worn and not clamps.is_visible_in_tree()
-		and brute.machine.parts().size() == whole - brute.LOGS.size() and flying == [brute.LOGS.size()], "%d parts left of %d, flying %s" % [brute.machine.parts().size(), whole, flying])
-	brute.machine.settle()
-	_t.check("and is on again in its next life", clamps.is_visible_in_tree() and brute.machine.parts().size() == whole)
-	brute.free()
 
 
 # Nothing trembles or sways at rest with reduced motion.

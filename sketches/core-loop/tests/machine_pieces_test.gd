@@ -99,16 +99,12 @@ func _breaks(kind: String) -> void:
 	EnemyMotion.scatter(enemy, kind, Vector3.RIGHT, Callable(game.ctx.terrain, "height"))
 	var out := _flying("LooseParts")
 	t.check("%s breaks into its own pieces" % kind, out.size() >= 3 and out.size() <= EnemyMotion.MACHINE_PIECES and out.all(func(mesh: Mesh) -> bool: return mesh in file), "%d pieces" % out.size())
-	var want_top: Array = file.slice(0, 2 if wheels and out.size() == EnemyMotion.LOW_MACHINE_PIECES else 3)
-	var runs := false
-	if wheels:
-		for node in _holders("LooseParts"):
-			runs = runs or node.get_children().any(func(piece: Node) -> bool: return piece.has_meta("rim"))
-	var top_ok: bool = want_top.all(func(mesh: Mesh) -> bool: return mesh in out) and (not wheels or out.size() != EnemyMotion.LOW_MACHINE_PIECES or runs)
-	t.check("%s: two biggest and a wheel (or three biggest)" % kind, top_ok,
-		"%d pieces, wheels=%s, wheel_runs=%s" % [out.size(), wheels, runs])
+	t.check("%s: the three biggest are among them" % kind, file.slice(0, 3).all(func(mesh: Mesh) -> bool: return mesh in out))
 	t.check("%s: nothing of the old kit" % kind, _flying("DeathScatter").is_empty())
 	if wheels:
+		var runs := false
+		for node in _holders("LooseParts"):
+			runs = runs or node.get_children().any(func(piece: Node) -> bool: return piece.has_meta("rim"))
 		t.check("%s: a wheel runs on" % kind, runs)
 	enemy.queue_free()
 	await _all_gone()
@@ -126,9 +122,6 @@ func _breaks(kind: String) -> void:
 	var stays := OffShift.manner_of(kind) != ""
 	t.check("%s beaten: only its own parts fly" % kind, not seen.has("old") and seen.size() >= (1 if stays else 3) and seen.keys().all(func(mesh) -> bool: return mesh in file), str(seen.size()))
 	t.eq("%s beaten: stays or not" % kind, OffShift.standing(self).size(), 1 if stays else 0)
-	# Let the clip's split and the close-together wreck cap clear before the next kind.
-	var split := EnemyMotion.split_time(kind)
-	await _frames((split if is_finite(split) else 0.0) + EnemyMotion.TOGETHER_S)
 
 
 func _few_on_low(kind: String) -> void:

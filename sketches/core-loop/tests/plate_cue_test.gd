@@ -53,14 +53,6 @@ func _added(mat: StandardMaterial3D, u: float, v: float) -> float:
 	return mat.emission_energy_multiplier * px.r
 
 
-func _area(mesh: Mesh) -> float:
-	var faces := mesh.get_faces()
-	var sum := 0.0
-	for i in range(0, faces.size(), 3):
-		sum += (faces[i + 1] - faces[i]).cross(faces[i + 2] - faces[i]).length() * 0.5
-	return sum
-
-
 func _draws(node: Node) -> int:
 	var n := 0
 	for m in node.find_children("*", "MeshInstance3D", true, false):
@@ -102,39 +94,73 @@ func _run() -> void:
 	game.ctx.calm = true
 	var brute: Node3D = game.ctx.spawner.spawn_enemy("plated_brute", Vector3(0, 30, 0))
 	await process_frame
-	# The clamps that hold the stoplogs are the trim and the logs are the plate.
-	var plate := brute.find_child("BrutePlates", true, false) as MeshInstance3D
+	var plate := brute.get_node("ReactionPivot/BrutePlates") as MeshInstance3D
 	var mat := plate.material_override as StandardMaterial3D
+	var arrays := plate.mesh.surface_get_arrays(0)
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var lit_rim := 0
+	var lit_face := 0
+	var dark_rim := 0
+	var dark_face := 0
 	brute.set_tint("slate")
 	var slate_albedo := mat.albedo_color
 	var slate_body_on: bool = brute._material.emission_enabled
 	var slate_body_albedo: Color = brute._material.albedo_color
-	var slate_rim := _added(mat, 0.5, 0.5)
+	var slate_rim_sum := 0.0
+	var slate_face_sum := 0.0
 	var slate_color := mat.emission
 	var slate_energy := mat.emission_energy_multiplier
+	for i in uvs.size():
+		if colors[i].r < 0.5:
+			slate_rim_sum += _added(mat, uvs[i].x, uvs[i].y)
+		else:
+			slate_face_sum += _added(mat, uvs[i].x, uvs[i].y)
 	var slate_draws := _draws(brute)
 	brute.set_tint("amber")
-	var lit_area := _area(plate.mesh)
-	var total_area := lit_area
-	for part in brute.machine.parts():
-		if part.name in brute.LOGS and part.mesh != plate.mesh:
-			total_area += _area(part.mesh)
+	var total_area := 0.0
+	var lit_area := 0.0
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	for t in idx.size() / 3:
+		var a := verts[idx[t * 3]]
+		var b := verts[idx[t * 3 + 1]]
+		var c := verts[idx[t * 3 + 2]]
+		var area := (b - a).cross(c - a).length() * 0.5
+		var lit_verts := 0
+		for k in 3:
+			if _added(mat, uvs[idx[t * 3 + k]].x, uvs[idx[t * 3 + k]].y) > 0.0:
+				lit_verts += 1
+		total_area += area
+		lit_area += area * lit_verts / 3.0
+	for i in uvs.size():
+		var light := _added(mat, uvs[i].x, uvs[i].y)
+		var rim: bool = colors[i].r < 0.5
+		if light > 0.0:
+			if rim:
+				lit_rim += 1
+			else:
+				lit_face += 1
+		elif rim:
+			dark_rim += 1
+		else:
+			dark_face += 1
 	_check(brute.tint_state == "amber" and mat.emission_enabled, "amber: the plate material emits (state follows tint_state)")
-	_check(_added(mat, 0.1, 0.1) > 0.0 and is_equal_approx(_added(mat, 0.1, 0.1), _added(mat, 0.9, 0.9)), "amber: the clamps are lit all over")
-	_check(not brute.machine.skin.material_override is StandardMaterial3D, "amber: the machine's own paint does not take the light")
+	_check(lit_rim > 0 and dark_rim == 0, "amber: every rim and bolt vertex is lit (%d lit, %d dark)" % [lit_rim, dark_rim])
+	_check(lit_face == 0 and dark_face > 0, "amber: no plate-face vertex is lit (%d lit, %d dark)" % [lit_face, dark_face])
 	var frac := lit_area / total_area
 	print("plate group: lit area %.3f of %.3f m2 = %.1f%% (ceiling %.0f%%)" % [lit_area, total_area, frac * 100.0, LIT_CEILING * 100.0])
-	_check(total_area > lit_area and frac <= LIT_CEILING, "amber: lit area is trim, at most %.0f%% of the plate group's face area (%.1f%%)" % [LIT_CEILING * 100.0, frac * 100.0])
+	_check(frac > 0.0 and frac <= LIT_CEILING, "amber: lit area is trim, at most %.0f%% of the plate group's face area (%.1f%%)" % [LIT_CEILING * 100.0, frac * 100.0])
 	_check(mat.albedo_color == slate_albedo and mat.albedo_color == Enemy.PLATE_CLOSED, "plate faces keep the resting albedo in both states")
 	_check(not brute._material.emission_enabled and brute._material.albedo_color == slate_body_albedo and not slate_body_on,
 		"body keeps its resting finish and never glows in either state")
-	_check(slate_rim > 0.0, "slate: the clamps carry light")
+	_check(slate_rim_sum > 0.0 and is_zero_approx(slate_face_sum), "slate: the rim carries light and no plate face does")
 	_check(slate_color == EventKinds.role_color("slate") and slate_energy > 0.0 and slate_energy < Enemy.PLATE_GLOW_LIVE,
 		"slate: the rim is the slate role colour at energy %.2f, below the live rim's %.2f" % [slate_energy, Enemy.PLATE_GLOW_LIVE])
 	_check(mat.emission == EventKinds.state_color("will_break"), "amber: the rim is the live colour, not the class colour")
-	_check(_draws(brute) == slate_draws and slate_draws <= 3, "draws per brute unchanged across states (%d)" % slate_draws)
+	_check(_draws(brute) == slate_draws and slate_draws == 3, "draws per brute unchanged across states (%d)" % slate_draws)
 	# The crack glyph is the third part of the cue (its strokes are counted apart, as in the asset test).
-	var crack := brute.find_child("PlateCrack", true, false) as Node3D
+	var crack := brute.get_node("ReactionPivot/BrutePlates/PlateCrack") as Node3D
 	_check(crack.visible, "amber: the crack glyph shows")
 	# The glyph must read on the slab's face from the ball's side at both capture cameras: on the
 	# camera-facing side of the slab face (z = 1.35), its box inside the frame and big enough to see.

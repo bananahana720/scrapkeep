@@ -51,7 +51,7 @@ def chaser():
     spots = {"WheelRL": (-0.86, -0.96, 0.34), "WheelRR": (0.86, -0.96, 0.34), "WheelFL": (-1.0, 0.10, 0.34), "WheelFR": (1.0, 0.10, 0.34)}
     for name, at in spots.items():
         wheels(m, {name: at}, "ChaserLeg" + name[-2:], 0.34, 0.17, spokes=5, tyre="rubber", hub=0.08, rim=0.10, segs=14)
-    m.lamp("ChaserBody", (0, 0.05, 2.48), (0, 1, -0.05), 1.9, (0, -0.28, 1.36), bends=True)
+    m.lamp("ChaserBody", (0, 0.05, 2.48), (0, 1, -0.05), 1.9, (0, -0.28, 1.36))
     for s in (-1, 1):
         b.box((0.05, 0.50, 0.38), (s * 0.36, -0.42, 1.12), mat="painted", paint="petrol", ch=0.012)
         b.number((s * 0.387, -0.42, 1.12), (s, 0, 0), 0.32)
@@ -107,9 +107,8 @@ def chaser():
     # Its turn next: flat on all four springs, nose and head down towards the ball. The wind-up rears up out of this.
     m.pose("gather", ChaserBody=((0, -0.12, -0.20), (-19, 0, 0)), ChaserRam=((0, -0.34, 0), (0, 0, 0)), ChaserDisc=((0, 0, 0), (-40, 0, 0)),
            ChaserLegFR=((0, 0, 0), (0, -40, 0)), ChaserLegFL=((0, 0, 0), (0, 40, 0)), ChaserLegRR=((0, 0, 0), (0, -12, 0)), ChaserLegRL=((0, 0, 0), (0, 12, 0)))
-    # On a hook. The game goes to and fro between this and its mirror, so opposite legs kick. The cable comes down through
-    # the middle: the mast bends back from it, and the lamp looks past it at whoever comes.
-    m.pose("hang", ChaserBody=((0, 0, 0), (0, 0, -9)), ChaserRam=((0, 0.35, 0), (0, 0, 0)), ChaserDisc=((0, 0, 0), (-58, 0, 12)), Mast=((0, 0, 0), (50, 0, 0)), Look=((0, 0, 0), (-65, 0, 0)),
+    # On a hook. The game goes to and fro between this and its mirror, so opposite legs kick.
+    m.pose("hang", ChaserBody=((0, 0, 0), (0, 0, -9)), ChaserRam=((0, 0.35, 0), (0, 0, 0)), ChaserDisc=((0, 0, 0), (-58, 0, 12)),
            ChaserLegFR=((0, 0, 0), (0, -42, 0)), ChaserLegRL=((0, 0, 0), (0, 42, 0)), ChaserLegFL=((0, 0, 0), (0, -20, 0)), ChaserLegRR=((0, 0, 0), (0, 20, 0)))
     return m
 
@@ -278,19 +277,6 @@ def mag_trapper():
     return m
 
 
-def _heap(slope, hull):
-    """The string on the ground: its first length comes down by slope from a hull tipped by hull, the others lie flat, turned to and fro."""
-    down = Matrix.Rotation(math.radians(slope), 3, "X")
-    moves, was = {"Boom": ((0, 0, 0), (hull - slope, 0, 0))}, 0
-    for name, way, slip in (("Link2", 36, 0), ("Link3", -42, 0.1), ("Link4", -88, 0), ("Link5", -130, 0)):
-        turn = Matrix.Rotation(math.radians(way - was), 3, "Z")
-        turn = down @ turn if name == "Link2" else turn
-        # Where two of them fold sharply the rope between them is drawn out, or they would stick in each other.
-        moves[name] = ((0, slip, 0), tuple(math.degrees(a) for a in turn.to_euler()))
-        was = way
-    return moves
-
-
 def boom_tender():
     """The river boom: five barrel floats on a spar. Stands it up and drops it into the lane in front."""
     m = Machine("boom_tender")
@@ -333,45 +319,34 @@ def boom_tender():
         h.plate([(-0.26, 0), (0.30, 0), (0.18, 0.34), (-0.12, 0.34)], 0.08, Matrix(((0, 0, 1, s * 0.22), (1, 0, 0, 1.45), (0, 1, 0, 0.98), (0, 0, 0, 1))), "painted", "red_lead", edge=0.02)
     a = m.part("Boom", (0, TENDER_HINGE[0], TENDER_HINGE[1]), "TenderHull")
     hy, hz = TENDER_HINGE
-    # Pulled tight by the reel it stands like a mast. Let go it is a chain of floats and lies as it falls.
-    a.rod((0, hy - 0.45, hz), (0, TENDER_JOINTS[0], hz), 0.085, 10, "timber")
-    links = [a]
-    for i, (y, far) in enumerate(zip(TENDER_JOINTS, TENDER_JOINTS[1:] + (7.75,))):
-        link = m.part("Link%d" % (i + 2), (0, y, hz), links[-1].name)
-        link.disc((0, y, hz), (1, 0, 0), 0.13, 0.14, 12, "cast")
-        link.rod((0, y, hz), (0, far, hz), 0.085, 10, "timber")
-        links.append(link)
+    a.rod((0, hy - 0.45, hz), (0, 7.75, hz), 0.085, 10, "timber")
     a.disc((0, hy, hz), (1, 0, 0), 0.17, 0.34, 14, "cast")
     a.box((0.36, 0.34, 0.36), (0, hy - 0.42, hz), mat="cast", ch=0.04)
-    links[-1].disc((0, 7.72, hz), (0, 1, 0), 0.13, 0.12, 12, "cast")
+    a.disc((0, 7.72, hz), (0, 1, 0), 0.13, 0.12, 12, "cast")
     # The floats lie where the game counts them, measured from the middle of the machine.
     for i, y in enumerate((2.07, 3.37, 4.67, 5.97, 7.27)):
-        f = m.part("Float%d" % (i + 1), (0, y, hz), links[i].name)
+        f = m.part("Float%d" % (i + 1), (0, y, hz), "Boom")
         f.lathe([(-0.50, 0.10), (-0.50, 0.26), (-0.44, 0.36), (-0.24, 0.43), (0.24, 0.43), (0.44, 0.36), (0.50, 0.26), (0.50, 0.10)], (0, y, hz), (0, y + 1, hz), 18, "painted", "ochre" if i % 2 else "cream")
         for q in (-0.27, 0.27):
             f.lathe([(q - 0.035, 0.42), (q - 0.035, 0.455), (q + 0.035, 0.455), (q + 0.035, 0.42)], (0, y, hz), (0, y + 1, hz), 18, "rust")
     # The buoy at the tip, which it throws once two floats are gone.
-    k = m.part("Buoy", (0, 8.12, hz), links[-1].name)
+    k = m.part("Buoy", (0, 8.12, hz), "Boom")
     k.lathe([(-0.36, 0.0), (-0.34, 0.16), (-0.20, 0.34), (0.0, 0.40), (0.20, 0.34), (0.34, 0.16), (0.36, 0.0)], (0, 8.12, hz), (0, 9.12, hz), 16, "painted", "red_lead", smooth=60)
     k.lathe([(-0.06, 0.38), (-0.06, 0.425), (0.06, 0.425), (0.06, 0.38)], (0, 8.12, hz), (0, 9.12, hz), 16, "painted", "cream")
-    m.load, m.sprung, m.sway, m.spent = "Buoy", "TenderHull", 0.4, 3.0
+    m.load, m.sprung = "Buoy", "TenderHull"
     m.look.append(["load", "Buoy", 0.3])
     m.breaks = [["Part_Hull", "TenderTracks", 1.6], ["Part_Spar", "Boom", 0.8], ["Part_Reel", "TenderReel", 0.6]] + [["Part_Float%d" % (i + 1), "Float%d" % (i + 1), 0.3] for i in range(5)]
     m.rolling, m.tools = ["Part_Reel"] + ["Part_Float%d" % (i + 1) for i in range(5)], ["Part_Spar"]
-    # Down in the lane: the first length slopes from the bow to the ground, the other floats lie on it.
-    slope = math.degrees(math.asin((hz - 0.45) / (TENDER_JOINTS[0] - hy)))
-    lying = {"Link2": ((0, 0, 0), (slope, 0, 0))}
+    # Down in the lane the last float lies on the ground.
+    down = -4.4
     m.pose("rest", Boom=((0, 0, 0), (36, 0, 0)))
     m.pose("notice", Boom=((0, 0, 0), (46, 0, 0)), TenderHull=((0, 0, 0.02), (2, 0, 0)))
     m.pose("windup", TenderHull=((0, -0.06, 0.02), (6, 0, 0)), Boom=((0, 0, 0), (80, 0, 0)), TenderReel=((0, 0, 0), (-150, 0, 0)))
     for name in ("release", "strike"):
-        m.pose(name, TenderHull=((0, 0.05, -0.02), (-3, 0, 0)), Boom=((0, 0, 0), (3 - slope, 0, 0)), **lying)
-    # Nothing left in it: hull and lamp hang over the bow, and the floats lie in a heap as they fell, the last two
-    # curled round to the side, so that the line is broken from everywhere, until the reel drags them all up again.
-    pin = 0.48 + (hz - 0.5) * math.cos(math.radians(9)) - hy * math.sin(math.radians(9))
-    m.pose("spent", TenderHull=((0, 0, -0.02), (-9, 0, 0)), Look=((0, 0, 0), (-28, 0, 12)), **_heap(math.degrees(math.asin((pin - 0.45) / (TENDER_JOINTS[0] - hy))), 9))
-    m.pose("off", TenderHull=((0, 0, -0.05), (-2, 4, 0)), **_heap(slope, 2))
+        m.pose(name, TenderHull=((0, 0.05, -0.02), (-3, 0, 0)), Boom=((0, 0, 0), (down + 3, 0, 0)))
+    m.pose("spent", TenderHull=((0, 0.02, -0.02), (-2, 0, 0)), Boom=((0, 0, 0), (down + 2, 0, 0)))
     m.pose("work", Boom=((0, 0, 0), (14, 0, 0)), TenderReel=((0, 0, 0), (120, 0, 0)))
+    m.pose("off", TenderHull=((0, 0, -0.05), (-2, 4, 0)), Boom=((0, 0, 0), (down + 2, 0, 0)))
     # A ball comes at it: down on its springs, the spar low in front like a barrier.
     m.pose("brace", TenderHull=((0, -0.10, -0.10), (-5, 0, 0)), Boom=((0, 0, 0), (13, 0, 0)))
     return m
@@ -379,8 +354,6 @@ def boom_tender():
 
 # Forward and up, of the pin its spar turns on.
 TENDER_HINGE = (1.45, 1.18)
-# Where the string of floats bends, halfway between one float and the next.
-TENDER_JOINTS = (2.72, 4.02, 5.32, 6.62)
 
 
 # How far out in front of the winch its hook hangs.
@@ -685,31 +658,16 @@ def plated_brute():
         b.box((0.30, 1.30, 0.24), (s * 1.62, 0, 3.62), mat="cast", ch=0.04)
     b.beam((-1.75, -0.30, 3.60), (1.75, -0.30, 3.60), 0.26, 0.38, "painted", "petrol")
     b.beam((-1.75, 0.30, 3.60), (1.75, 0.30, 3.60), 0.26, 0.38, "painted", "petrol")
-    b.lathe([(0, 0), (0, 0.34), (0.07, 0.34), (0.07, 0.22), (1.33, 0.22), (1.33, 0.34), (1.4, 0.34), (1.4, 0)], (-0.7, 0, 4.02), (1, 0, 4.02), 10, "cast")
+    b.lathe([(0, 0), (0, 0.34), (0.07, 0.34), (0.07, 0.22), (1.33, 0.22), (1.33, 0.34), (1.4, 0.34), (1.4, 0)], (-0.7, 0, 4.02), (1, 0, 4.02), 20, "cast")
     # Boiler between the legs.
-    b.lathe([(0, 0), (0, 0.55), (0.06, 0.62), (1.50, 0.62), (1.62, 0.52), (1.78, 0.28), (1.80, 0)], (0, -0.42, 0.55), None, 14, "rust")
+    b.lathe([(0, 0), (0, 0.55), (0.06, 0.62), (1.50, 0.62), (1.62, 0.52), (1.78, 0.28), (1.80, 0)], (0, -0.42, 0.55), None, 24, "rust")
     for z in (0.75, 1.35, 1.95):
-        b.lathe([(-0.04, 0.622), (-0.04, 0.655), (0.04, 0.655), (0.04, 0.622)], (0, -0.42, z), None, 14, "painted", "petrol")
+        b.lathe([(-0.04, 0.622), (-0.04, 0.655), (0.04, 0.655), (0.04, 0.622)], (0, -0.42, z), None, 24, "painted", "petrol")
     b.beam((-1.6, -0.42, 0.62), (1.6, -0.42, 0.62), 0.24, 0.20, "cast")
     b.beam((-1.6, 0.42, 0.62), (1.6, 0.42, 0.62), 0.18, 0.18, "cast")
     for s in (-1, 1):
-        # The rack the stoplogs ride in: two arms out in front, two posts.
-        b.beam((s * 0.86, 0.36, 0.60), (s * 0.86, 1.06, 0.60), 0.16, 0.14, "cast")
-        b.beam((s * 0.86, 0.83, 0.53), (s * 0.86, 0.83, 2.36), 0.12, 0.14, "cast")
-    b.lathe([(0, 0.10), (0.9, 0.10), (0.9, 0.14), (1.0, 0.14), (1.0, 0.08)], (0.0, -0.55, 2.3), None, 10, "rust")
-    # The soft side, bare once the stoplogs are gone: the fire door, its pipes and its gauge.
-    b.disc((0, 0.24, 1.18), (0, 1, 0), 0.44, 0.10, 12, "cast")
-    b.disc((0, 0.32, 1.18), (0, 1, 0), 0.34, 0.07, 12, "steel")
-    b.box((0.72, 0.05, 0.09), (0, 0.38, 1.18), mat="cast", ch=0.015)
-    b.tube([(-0.12, 0.44, 1.18), (0, 0.44, 1.30), (0.12, 0.44, 1.18), (0, 0.44, 1.06)], 0.022, 6, "steel", steps=2, close=True)
-    for z in (0.98, 1.38):
-        b.box((0.20, 0.09, 0.10), (-0.44, 0.29, z), mat="cast", ch=0.02)
-    for s in (-1, 1):
-        b.tube([(s * 0.56, 0.20, 0.70), (s * 0.60, 0.30, 1.00), (s * 0.60, 0.30, 1.85), (s * 0.34, 0.16, 2.12), (s * 0.20, -0.10, 2.22)], 0.055, 6, "brass", steps=2)
-        b.lathe([(-0.05, 0), (-0.05, 0.095), (0.05, 0.095), (0.05, 0)], (s * 0.60, 0.30, 1.45), None, 8, "brass")
-    b.disc((0, 0.20, 1.86), (0, 1, 0), 0.17, 0.17, 12, "brass")
-    b.disc((0, 0.295, 1.86), (0, 1, 0), 0.14, 0.02, 12, "enamel", "cream")
-    b.box((0.02, 0.015, 0.12), (0.03, 0.312, 1.89), (0, 35, 0), "painted", "graphite", ch=0.003)
+        b.beam((s * 0.86, 0.57, 0.53), (s * 0.86, 0.57, 2.36), 0.12, 0.14, "cast")
+    b.lathe([(0, 0.10), (0.9, 0.10), (0.9, 0.14), (1.0, 0.14), (1.0, 0.08)], (0.0, -0.55, 2.3), None, 12, "rust")
     m.lamp("BruteBody", (0, 0.62, 3.98), (0, 1, -0.5), 1.35, (0, 0.40, 3.7))
     b.number((-0.95, 0.432, 3.60), (0, 1, 0), 0.30)
     b.number((0.95, -0.432, 3.60), (0, -1, 0), 0.30)
@@ -718,66 +676,25 @@ def plated_brute():
         p = m.part(name, (s * 1.62, 0, 1.4), "BruteBody")
         p.box((0.98, 1.02, 1.05), (s * 1.62, 0, 1.20), mat="cast", ch=0.09, inset=0.10)
         p.box((1.08, 1.12, 0.22), (s * 1.62, 0, 0.66), mat="steel", ch=0.05)
-        p.tube([(s * 1.62, -0.16, 1.70), (s * 1.62, -0.16, 1.95), (s * 1.62, 0.16, 1.95), (s * 1.62, 0.16, 1.70)], 0.055, 6, "steel", steps=3)
-        # A stamp's rod: it slides up through the head of the gantry, and stands over it when the weight is drawn.
-        p.rod((s * 1.62, 0, 1.6), (s * 1.62, 0, 3.86), 0.075, 8, "steel")
-        p.lathe([(0, 0), (0, 0.17), (0.05, 0.20), (0.17, 0.20), (0.22, 0.15), (0.22, 0)], (s * 1.62, 0, 3.80), None, 10, "cast")
-    # Stoplogs across the front, and the face the crew gave them: sight ports, a jaw that stands out, log hooks for tusks.
-    for i, (z, tall, out) in enumerate(((0.93, 0.54, 0.12), (1.50, 0.52, 0.0), (2.12, 0.64, 0.05))):
-        g = m.part("BrutePlate%d" % (i + 1), (0, 0.98, z), "BruteBody")
-        y = 1.0 + out
-        g.box((2.42, 0.20 + out, tall), (0, y - out * 0.5, z), mat="timber", ch=0.045)
+        p.tube([(s * 1.62, -0.16, 1.70), (s * 1.62, -0.16, 1.95), (s * 1.62, 0.16, 1.95), (s * 1.62, 0.16, 1.70)], 0.055, 8, "steel", steps=3)
+        p.rod((s * 1.62, 0, 1.9), (s * 1.62, 0, 3.6), 0.035, 7, "rope")
+    # Stoplogs across the front.
+    for i in range(3):
+        g = m.part("BrutePlate%d" % (i + 1), (0, 0.72, 0.95 + 0.56 * i), "BruteBody")
+        z = 0.95 + 0.56 * i
+        g.box((2.02, 0.20, 0.52), (0, 0.74, z), mat="timber", ch=0.04)
         for s in (-1, 1):
-            g.box((0.18, 0.27 + out, tall + 0.02), (s * 1.09, y - out * 0.5, z), mat="rust", ch=0.03)
-            for d in (-0.15, 0.15):
-                g.nut((s * 1.09, y + 0.135, z + d), (0, 1, 0), 0.045, 0.04)
-        if i == 0:
-            for k in range(6):
-                g.box((0.20, 0.11, 0.26), (-0.70 + 0.28 * k, y + 0.12, z + 0.17), mat="steel", ch=0.03)
-            for s in (-1, 1):
-                g.tube([(s * 1.02, y + 0.06, z - 0.16), (s * 1.06, y + 0.34, z - 0.12), (s * 1.10, y + 0.42, z + 0.16), (s * 1.06, y + 0.36, z + 0.56)], 0.085, 8, "steel", steps=3)
-        elif i == 1:
-            # The ring they are lifted by.
-            g.box((0.26, 0.07, 0.24), (0, y + 0.12, z), mat="cast", ch=0.03)
-            g.tube([(-0.17, y + 0.20, z - 0.03), (-0.15, y + 0.20, z - 0.24), (0.15, y + 0.20, z - 0.24), (0.17, y + 0.20, z - 0.03), (0, y + 0.20, z + 0.05)], 0.032, 7, "steel", steps=3, close=True)
-        else:
-            for s in (-1, 1):
-                c = (s * 0.54, y, z - 0.03)
-                g.lathe([(0.08, 0.19), (0.08, 0.27), (0.17, 0.27), (0.20, 0.24), (0.20, 0.19), (0.11, 0.17), (0.11, 0)], c, (c[0], c[1] + 1, c[2]), 12, "steel")
-                g.disc((c[0], y + 0.115, c[2]), (0, 1, 0), 0.185, 0.02, 12, "rubber")
-                # Brows.
-                g.box((0.76, 0.24, 0.14), (s * 0.53, y + 0.16, z + 0.28), (0, s * -14, 0), "cast", ch=0.03)
-    m.socket("Exhaust", (0, -0.55, 3.32), "BruteBody", (0, 0, 1))
-    m.socket("PlateMark", (0, 1.53, 1.62), "BrutePlate2")
-    # Two steel clamps hold all three, so they go together. The game lights them: they say whether a hit would break them loose.
-    f = m.part("BruteFrame", (0, 0.98, 1.50), "BrutePlate2")
-    for s in (-1, 1):
-        f.beam((s * 1.27, 1.06, 0.56), (s * 1.27, 1.06, 2.55), 0.10, 0.16, "steel", up=(0, 1, 0))
-        for z in (0.60, 2.51):
-            f.beam((s * 1.24, 1.06, z), (s * 0.98, 1.06, z), 0.16, 0.08, "steel")
-    m.breaks = [["Part_WeightL", "SlamPadLeft", 1.4], ["Part_WeightR", "SlamPadRight", 1.4], ["Part_Gantry", "BruteBody", 1.6], ["Part_Frame", "BruteFrame", 0.4], ["Part_LogA", "BrutePlate1", 0.5], ["Part_LogB", "BrutePlate2", 0.5], ["Part_LogC", "BrutePlate3", 0.5]]
-    m.rolling, m.tools = [], ["Part_Frame", "Part_LogA", "Part_LogB", "Part_LogC"]
-    def stand(name, body, turn, left, right, brow=0):
-        m.pose(name, BruteBody=(body, turn), SlamPadLeft=((0, 0, left), (0, 0, 0)), SlamPadRight=((0, 0, right), (0, 0, 0)), BrutePlate3=((0, 0, 0), (brow, 0, 0)))
+            g.box((0.16, 0.26, 0.54), (s * 0.86, 0.74, z), mat="rust", ch=0.03)
+            g.box((0.10, 0.12, 0.20), (s * 0.45, 0.88, z), mat="steel", ch=0.03)
+    m.breaks = [["Part_WeightL", "SlamPadLeft", 1.4], ["Part_WeightR", "SlamPadRight", 1.4], ["Part_Gantry", "BruteBody", 1.6], ["Part_LogA", "BrutePlate1", 0.5], ["Part_LogB", "BrutePlate2", 0.5], ["Part_LogC", "BrutePlate3", 0.5]]
+    m.rolling, m.tools = [], ["Part_LogA", "Part_LogB", "Part_LogC"]
     m.pose("rest")
-    stand("notice", (0, 0, 0), (3, 0, 0), 0.35, 0, 5)
-    # Slam: both weights drawn, both rods stand over it.
-    stand("windup", (0, -0.10, 0.12), (11, 0, 0), 1.95, 1.95, -8)
-    stand("strike", (0, 0.10, 0.02), (-9, 0, 0), -0.45, -0.45, -8)
-    stand("spent", (0, 0.04, -0.02), (-6, 0, 0), -0.45, -0.45, 6)
-    # Charge: head down, up on its toes, and the weights swung out from the gantry like a bull's shoulders.
-    def shoulders(name, body, turn, swing):
-        far, up = 2.6 * math.sin(math.radians(swing)), 2.6 * (1 - math.cos(math.radians(swing))) - 0.40
-        m.pose(name, BruteBody=(body, turn), SlamPadLeft=((-far, 0, up), (0, swing, 0)), SlamPadRight=((far, 0, up), (0, -swing, 0)), BrutePlate3=((0, 0, 0), (-12, 0, 0)))
-    shoulders("charge", (0, 0.12, 0.20), (-19, 0, 0), 20)
-    shoulders("rush", (0, 0.20, 0.27), (-24, 0, 0), 9)
-    # Hurl: one weight drawn, and it leans away from it.
-    stand("hurl", (0.18, -0.05, 0.26), (4, 10, 0), 1.95, -0.40, -8)
-    stand("hurled", (-0.10, 0.10, 0.12), (-6, -5, 0), -0.45, -0.40, 0)
-    stand("work", (0, 0, 0), (0, 0, 0), 0.6, 0)
-    stand("off", (0, 0, -0.10), (-3, 0, 2), -0.45, -0.45, 8)
-    # Drawn at its real size, then brought to the body the ball hits: 3.1 m wide, its middle a little ahead of its feet.
-    m.fit(0.72, 0.28)
+    m.pose("notice", BruteBody=((0, 0, 0), (3, 0, 0)), SlamPadLeft=((0, 0, 0.35), (0, 0, 0)))
+    m.pose("windup", BruteBody=((0, -0.10, 0), (11, 0, 0)), SlamPadLeft=((0, 0, 1.95), (0, 0, 0)), SlamPadRight=((0, 0, 1.95), (0, 0, 0)))
+    m.pose("strike", BruteBody=((0, 0.10, -0.08), (-9, 0, 0)), SlamPadLeft=((0, 0, -0.45), (0, 0, 0)), SlamPadRight=((0, 0, -0.45), (0, 0, 0)))
+    m.pose("spent", BruteBody=((0, 0.04, -0.10), (-6, 0, 0)), SlamPadLeft=((0, 0, -0.45), (0, 0, 0)), SlamPadRight=((0, 0, -0.45), (0, 0, 0)))
+    m.pose("work", SlamPadLeft=((0, 0, 0.6), (0, 0, 0)))
+    m.pose("off", BruteBody=((0, 0, -0.10), (-3, 0, 2)), SlamPadLeft=((0, 0, -0.45), (0, 0, 0)), SlamPadRight=((0, 0, -0.45), (0, 0, 0)))
     return m
 
 

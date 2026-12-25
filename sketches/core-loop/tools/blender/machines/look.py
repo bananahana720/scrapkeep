@@ -1,6 +1,6 @@
 """Quick pictures of a machine while it is being built. Never proof: proof is the game.
 
-  blender -b -P look.py -- OUT [--kinds chaser,lobber] [--black] [--poses rest,windup] [--size 480] [--turn 35] [--without BrutePlate1]
+  blender -b -P look.py -- OUT [--kinds chaser,lobber] [--black] [--poses rest,windup] [--size 480] [--turn 35]
 """
 import math
 import os
@@ -43,8 +43,6 @@ for kind in opt.get("kinds", ",".join(world_one.ALL)).split(","):
             edge = 0.55 * w
             show.data[i].color = (*[(b * (1 - edge) + 0.5 * edge) * sky * (1 - 0.6 * oil) for b in base], 1)
         mesh.color_attributes.active_color = show
-    for name in filter(None, opt.get("without", "").split(",")):
-        m.objects[name].hide_render = True
     sc = bpy.context.scene
     sc.render.engine = "BLENDER_WORKBENCH"
     sc.display.shading.light = "FLAT" if black else "STUDIO"

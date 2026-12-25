@@ -401,11 +401,6 @@ func attack_progress() -> float:
 	return float(tele.progress) if tele != null and is_instance_valid(tele) else float(_atk.get("progress", 1.0))
 
 
-# Which wind-up a crew machine shows, for a kind that has more than one.
-func windup_name() -> String:
-	return "windup"
-
-
 func seated_clips() -> Node:
 	return _clips
 

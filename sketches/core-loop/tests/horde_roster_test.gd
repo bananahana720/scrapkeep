@@ -12,7 +12,6 @@ const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
-const MachineBody := preload("res://src/presentation/machine_body.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("horde_roster_test")
@@ -128,7 +127,6 @@ func _roster() -> void:
 	var bland := []
 	var enamel := {}
 	var lobber: Mesh
-	var brute: Mesh
 	for batch in _game.find_children("HordeFarProxy*", "MultiMeshInstance3D", true, false):
 		var mm: MultiMesh = batch.multimesh
 		var shell := mm.mesh
@@ -136,7 +134,6 @@ func _roster() -> void:
 		var paint: PackedColorArray = shell.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
 		if name == "plated_brute":
 			enamel[name] = paint
-			brute = shell
 		elif name == "lobber":
 			lobber = shell
 		var varied := false
@@ -151,10 +148,7 @@ func _roster() -> void:
 	_t.check("The three worlds keep their own painted silhouettes", baked == silhouettes and bland.is_empty(), str(bland))
 
 	_t.check("The distant lobber keeps its lamp, its cream bucket and its stones", _is_made_of(lobber, [[8, 0], [0, 3], [12, -1]]))
-	if MachineBody.built("plated_brute"):
-		_t.check("The distant plated brute keeps its lamp, its cream gantry and its steel plates", _is_made_of(brute, [[8, 0], [0, 3], [1, 0]]))
-	else:
-		_t.check("The distant boar keeps the eyes in its mask", _has_dye(enamel.get("plated_brute", PackedColorArray()), Coat.GLASS))
+	_t.check("The distant boar keeps the eyes in its mask", _has_dye(enamel.get("plated_brute", PackedColorArray()), Coat.GLASS))
 
 
 func _carries_hit(body: Enemy, whole: bool) -> bool:
@@ -215,10 +209,7 @@ func _has_dye(paint: PackedColorArray, finish: int) -> bool:
 
 
 func _tools() -> void:
-	var tender := _game.find_child("HordeFarProxy_boom_tender", true, false) as MultiMeshInstance3D
-	_t.check("The distant boom tender keeps its cream and its ochre floats",
-		tender != null and _is_made_of(tender.multimesh.mesh, [[0, 3], [0, 4]]))
-	for id in ["reactor_relic"]:
+	for id in ["reactor_relic", "boom_tender"]:
 		var unit := _spawn(id)
 		unit.set_lod_tier(Enemy.LodTier.NEAR)
 		var rig := unit.visual_root()

@@ -1,6 +1,5 @@
 extends SceneTree
 
-const MachineBody := preload("res://src/presentation/machine_body.gd")
 const Game := preload("res://src/game.gd")
 const BruteMask := preload("res://src/combat/brute_mask.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -28,8 +27,6 @@ var game
 
 
 func _initialize() -> void:
-	# The boar still stands behind the "machines off" switch. This is its test.
-	MachineBody.enabled = false
 	game = Game.new()
 	game.test_mode = true
 	root.add_child(game)

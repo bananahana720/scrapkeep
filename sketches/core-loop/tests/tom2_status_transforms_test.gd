@@ -174,7 +174,7 @@ func _check_persistence_and_governors(_delta: float) -> void:
 
 func _check_crack_geometry_and_planted_trap() -> void:
 	_brute.set_tint("amber")
-	var crack := _brute.find_child("PlateCrack", true, false) as Node3D
+	var crack := _brute.get_node("ReactionPivot/BrutePlates/PlateCrack") as Node3D
 	var has_box := false
 	var has_array_mesh := false
 	for child in crack.get_children():

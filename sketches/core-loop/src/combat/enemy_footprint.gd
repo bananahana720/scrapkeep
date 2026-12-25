@@ -9,38 +9,30 @@ const PARTS := {
 		[Vector3(-2.45, 0.78, -0.25), Vector3(1.12, 1.35, 1.48)],
 		[Vector3(2.45, 0.78, -0.25), Vector3(1.12, 1.35, 1.48)],
 	],
-	# Catch the suspended disc on +Z and the rear cart body on -Z.
-	"mag_trapper": [
-		[Vector3(0, 1.29, 1.94), Vector3(2.64, 0.58, 2.64)],
-		[Vector3(0, 1.02, -0.64), Vector3(2.08, 1.57, 2.14)],
-	],
-	# Hull only; thin overhanging davit and harpoon stay free.
-	"hooker": [[Vector3(0.05, 1.00, -0.27), Vector3(2.24, 2.00, 2.81)]],
-	# Hull only; the tilted flap box is mounted and toggled by ramp_flipper via MachineBody.lend.
-	"ramp_flipper": [[Vector3(0, 0.64, -0.41), Vector3(2.38, 1.26, 3.14)]],
-	# Stand only; the three hanging lamps stay free.
-	"lamp_swarm": [[Vector3(0, 0.97, -0.24), Vector3(2.10, 1.95, 1.85)]],
+	# Catch the suspended disc, leaving the wheels to carry the cart up slopes.
+	"mag_trapper": [[Vector3(0, 1.26, -1.94), Vector3(2.76, 0.96, 2.12)]],
+	"hooker": [[Vector3(0.94, 1.30, 0), Vector3(0.48, 0.85, 0.44)]],
 	"netcaster": [[Vector3(0, 1.55, -0.24), Vector3(2.72, 0.64, 0.54)]],
 	"plated_brute": [
 		[Vector3(0, 1.15, 0.28), Vector3(3.13, 1.85, 1.75)],
 		[Vector3(0, 1.03, 1.25), Vector3(1.8, 1.59, 0.48)],
 	],
 	"jolt_layer": [[Vector3(0, 1.53, -0.86), Vector3(0.38, 0.6, 0.44)]],
-	# Hull only; swinging boom and floats are tracked/popped separately.
-	"boom_tender": [[Vector3(0, 0.94, -0.08), Vector3(2.44, 1.89, 3.35)]],
+	"boom_tender": [[Vector3(0, 0.76, 0), Vector3(2.27, 1.28, 3.02)]],
 	"linker": [
 		[Vector3(-0.8, 1.55, 0), Vector3(0.6, 0.44, 0.28)],
 		[Vector3(1.73, 1.42, 0.41), Vector3(1.81, 0.48, 0.52)],
 	],
-	# Hull + hub plus three tapering boxes inside the auger cone so the full drill bit is solid at ball height.
 	"drill_crew": [
-		[Vector3(0, 1.00, 0.31), Vector3(2.32, 2.00, 3.34)],
-		[Vector3(0, 1.02, 2.44), Vector3(0.42, 0.42, 0.92)],
-		[Vector3(0, 1.02, 3.40), Vector3(0.24, 0.24, 1.00)],
-		[Vector3(0, 1.02, 4.08), Vector3(0.14, 0.14, 0.35)],
+		[Vector3(0, 1.35, 0.22), Vector3(2.22, 1.22, 2.56)],
+		[Vector3(0, 0.94, 1.72), Vector3(0.8, 0.95, 0.80)],
+		[Vector3(0, 1.56, 2.29), Vector3(0.63, 0.63, 2.24)],
 	],
-	# Hull + skids; overhead crib sits above rolling height and posts stay inside.
-	"prop_crew": [[Vector3(0, 0.83, 0.01), Vector3(2.46, 1.66, 2.18)]],
+	"prop_crew": [
+		[Vector3(0, 0.66, 0.41), Vector3(1.66, 1.08, 0.84)],
+		[Vector3(-2.22, 1.59, -2.94), Vector3(0.52, 3.0, 0.52)],
+		[Vector3(2.22, 1.59, -2.94), Vector3(0.52, 3.0, 0.52)],
+	],
 	"pit_jaw": [
 		[Vector3(0, 0.38, 0.24), Vector2(1.83, 0.66)],
 		[Vector3(0, 0.51, -2.94), Vector3(0.95, 0.83, 1.47)],

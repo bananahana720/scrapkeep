@@ -97,9 +97,6 @@ const PAD_SETTLE := 0.56
 const PAD_REACH := Vector3(0.4, 0.0, 0.64)
 const SLAM_PITCH := 13.5
 const DOWNSWING := 0.14
-const LOGS := ["Part_Frame", "Part_LogA", "Part_LogB", "Part_LogC"]
-# Where a dropped weight meets the ground, on its right side.
-const WEIGHT_EDGE := Vector3(1.55, -1.0, 0.3)
 
 
 func _configure(threat: float) -> void:
@@ -147,8 +144,6 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 
 func _reset_tool_for_pool() -> void:
 	_slam_recovery = false
-	if machine != null:
-		return
 	_boots.reset()
 	_contacts.hide()
 	if is_instance_valid(_plate):
@@ -195,33 +190,8 @@ static func _dress_painted(mat: StandardMaterial3D) -> StandardMaterial3D:
 	return mat
 
 
-func windup_name() -> String:
-	return "charge" if _charging else "hurl" if _hurl else "windup"
-
-
-func apply_elite_cue(affix_id: String, tier := 1) -> void:
-	super(affix_id, tier)
-	if _elite_cue != null and machine != null:
-		var crown := _elite_cue.get_node_or_null("AffixCrown") as Node3D
-		if crown != null:
-			# Seat the crest on top of the gantry drum (y_glb ~3.05 m) instead of half_height (2.20 m).
-			crown.position.y = 1.96
-
-
 func _build_tool() -> void:
 	_crew.free()
-	if EnemyClips.has_machine(kind):
-		_crew = null
-		machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height, PI)
-		bounty_seat = Vector3(0.0, 1.92, 0.15)
-		var paint := _plate_material(mask_texture([Color.WHITE], 1))
-		EnemyModelKit.fade_at_lens(paint)
-		_plate = machine.show_apart("Part_Frame", paint)
-		_plate.name = "BrutePlates"
-		var mark := _add_crack(machine.skeleton.get_node("OnPlateMark/PlateMark"), Vector3.ZERO, GLYPH_SIZE)
-		mark.name = "PlateCrack"
-		mark.rotation.y = PI
-		return
 	var parts := _parts()
 	_dress_painted(_material)
 	_windup_rig = parts["rig"].instantiate() as Skeleton3D
@@ -534,17 +504,16 @@ func _go_live() -> void:
 func _shed_grit() -> void:
 	if world_root == null or not world_root.is_inside_tree() or lod_tier != LodTier.NEAR or EnemyMotion.motion_scale <= 0.0:
 		return
-	var stand: Node3D = _crew if machine == null else reaction_pivot
-	var edge := WEIGHT_EDGE if machine != null else Vector3(1.6, PAD_PLANT - 0.31, 0.72) + PAD_REACH
 	for side in [-1.0, 1.0]:
-		var at := stand.to_global(edge * Vector3(side, 1.0, 1.0))
-		var outward: Vector3 = stand.global_basis.x.normalized() * side
+		var edge := Vector3(1.6, PAD_PLANT - 0.31, 0.72) + PAD_REACH
+		var at := _crew.to_global(edge * Vector3(side, 1.0, 1.0))
+		var outward: Vector3 = _crew.global_basis.x.normalized() * side
 		var fan := Basis(Quaternion(Vector3.UP, (outward + Vector3.UP * 0.85).normalized()))
 		for spray in [FxLibrary.burst(world_root, "crack_debris", at, 22, Palette.SANDSTONE.darkened(0.28)),
 				FxLibrary.burst(world_root, "brass_spark", at, 16), FxLibrary.burst(world_root, "steam_jet", at, 8, Palette.SANDSTONE),
 				FxLibrary.burst(world_root, "steam_puff", at + Vector3.UP * 0.25, 10, Palette.SAND.darkened(0.12))]:
 			spray.global_basis = fan
-	var center := stand.to_global(Vector3(0.0, PAD_PLANT - 0.24, 1.35))
+	var center := _crew.to_global(Vector3(0.0, PAD_PLANT - 0.24, 1.35))
 	FxLibrary.burst(world_root, "steam_puff", center, 12, Palette.SANDSTONE.lightened(0.10))
 
 
@@ -652,7 +621,9 @@ func strip_outer_plate() -> bool:
 		return false
 	plates = 0
 	plates_popped += 1
-	_drop_plate()
+	if _plate != null:
+		_fling_plate()
+		_plate.visible = false
 	if fleet != null:
 		fleet.discover("plate_peel", global_position)
 	return true
@@ -695,30 +666,6 @@ class FlungPlate extends Node3D:
 			queue_free()
 
 
-func _drop_plate() -> void:
-	if machine != null:
-		_throw_logs()
-	elif _plate != null:
-		_fling_plate()
-		_plate.visible = false
-
-
-# The stoplogs it wears for armour go all at once with the clamps that hold them, and its face with them.
-func _throw_logs() -> void:
-	var loose := []
-	for part in machine.parts():
-		if part.name in LOGS:
-			loose.append({"node": machine.take_off(part.name), "weight": part.weight, "rolls": part.rolls})
-	if loose.is_empty() or world_root == null or not is_inside_tree():
-		for row in loose:
-			row.node.free()
-		return
-	var at: Vector3 = loose[0].node.transform.origin
-	FxLibrary.burst(world_root, "brass_spark", at, 14)
-	FxLibrary.burst(world_root, "plate_chunks", at, 10)
-	EnemyMotion.fling_parts(loose, get_parent(), _shed_way(Vector3.ZERO), _shed_floor())
-
-
 func _fling_plate() -> void:
 	if _plate == null or world_root == null or not is_inside_tree():
 		return
@@ -754,7 +701,9 @@ func on_struck(hit_kind: String, _part: String, result: Dictionary) -> void:
 		plates -= 1
 		plates_popped += 1
 		_absorb = true
-		_drop_plate()
+		if _plate != null:
+			_fling_plate()
+			_plate.visible = false
 
 
 func absorbs_hit(result: Dictionary) -> bool:
