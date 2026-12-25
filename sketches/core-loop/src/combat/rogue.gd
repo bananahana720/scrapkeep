@@ -82,6 +82,11 @@ const LOOK_M := 60.0
 const LOOK_STEP_M := 3.0
 const CLIMBS := 0.8
 const HIDDEN_WORTH := 30.0
+# How much faster than the pace of its charge it may go while it catches up.
+const HAUL_HURRIES := 1.25
+# Below SolidWatch.LIMIT_MPS.
+const PUSHED_MPS := 45.0
+const SET_DOWN_TICKS := 3
 # Rammed on its way home it is thrown out of the ball's line: at least this far to the side, most of it in a quarter of
 # a second, and ahead of the ball until the line is clear. The blow takes its feet, so it leans back and rocks upright.
 const THROWN_M := 4.0
@@ -138,6 +143,7 @@ var _detour_s := 0.0
 var _tried: Array[Vector3] = []
 var _blocked_s := 0.0
 # Since when it was thrown, INF when it was not, which way the ball came, to which side it goes and how far.
+var _set_down := 0
 var _thrown_s := INF
 var _thrown_way := Vector3.ZERO
 var _thrown_side := Vector3.ZERO
@@ -543,7 +549,38 @@ func _covers_beside(side: Vector3) -> float:
 	return reach + Tuning.RADIUS - (global_position - _ball()).dot(side)
 
 
+# Wedged in the ground it is pushed out, but no faster than the ball may be met.
+func _slide_body() -> void:
+	var before := global_position
+	super._slide_body()
+	if not is_flung():
+		global_position = before + (global_position - before).limit_length(PUSHED_MPS * get_physics_process_delta_time())
+
+
+# It fell through the world and is set down again. For the ball it is solid only once it stands there: the
+# physics take the way it was moved for speed.
+func _rescue() -> void:
+	var before := global_position
+	super._rescue()
+	if global_position.distance_to(before) > PUSHED_MPS * get_physics_process_delta_time() and target.get("exceptions") != null:
+		target.exceptions.hold(self)
+		_set_down = SET_DOWN_TICKS
+
+
+func _let_it_be_solid() -> void:
+	if _set_down <= 0:
+		return
+	_set_down -= 1
+	if _set_down > 0:
+		return
+	if is_on_floor():
+		target.exceptions.release(self)
+	else:
+		_set_down = 1
+
+
 func _move(delta: float, desired: Vector3) -> void:
+	_let_it_be_solid()
 	if not is_flung():
 		super._move(delta, desired)
 		return
@@ -828,7 +865,9 @@ func _strike(delta: float) -> void:
 			var want: Vector3 = _home + shape.dir * shape.length * out
 			var step := want - global_position
 			step.y = 0.0
-			_move(delta, step / maxf(delta, 0.0001))
+			# Held back on its way, it goes on at the pace of its charge and never makes up for it at one stroke.
+			var pace: float = shape.length * 2.0 / _seconds("strike")
+			_move(delta, (step / maxf(delta, 0.0001)).limit_length(pace * HAUL_HURRIES))
 			var leg := 0 if t < 0.5 else 1
 			if _hits_this_strike <= leg and _flat_to_ball().length() <= radius + 1.6 and shape.contains(_ball()):
 				_hits_this_strike = leg
