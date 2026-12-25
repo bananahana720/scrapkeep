@@ -80,6 +80,12 @@ func struck(i: int) -> void:
 		_answering = minf(_answering, ANSWER_SECONDS)
 
 
+# This ramp is next, whatever was held before.
+func start_at(i: int) -> void:
+	_take(i)
+	hide()
+
+
 func drop() -> void:
 	_take(-1)
 
