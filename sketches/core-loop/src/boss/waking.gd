@@ -1023,7 +1023,10 @@ static func bank_profile() -> PackedVector2Array:
 	for j in BANK_STEPS.y + 1:
 		var a := lerpf(BANK_TURN, BANK_LIP, float(j) / BANK_STEPS.y)
 		out.append(from + BANK_CURL * Vector2(sin(a), -cos(a)))
-	out.append(Vector2(PAD_RADIUS, BANK_RISE))
+	var lip := out[-1]
+	for j in range(1, Rim.LEDGE_STEPS + 1):
+		var share := float(j) / Rim.LEDGE_STEPS
+		out.append(Vector2(lerpf(lip.x, PAD_RADIUS, share), lerpf(lip.y, BANK_RISE, Rim.ledge_climb(share))))
 	return out
 
 
@@ -1038,8 +1041,8 @@ func _bank_rise_at(point: Vector3) -> float:
 		return BANK_BEND - sqrt(BANK_BEND * BANK_BEND - out * out)
 	var middle := (BANK_BEND - BANK_CURL) * sin(BANK_TURN)
 	if out > middle + BANK_CURL:
-		var lip := bank_profile()[-2]
-		return lerpf(lip.y, BANK_RISE, (r - lip.x) / (PAD_RADIUS - lip.x))
+		var lip := bank_profile()[-1 - Rim.LEDGE_STEPS]
+		return lerpf(lip.y, BANK_RISE, Rim.ledge_climb((r - lip.x) / (PAD_RADIUS - lip.x)))
 	var x := out - middle
 	return BANK_BEND - (BANK_BEND - BANK_CURL) * cos(BANK_TURN) - sqrt(BANK_CURL * BANK_CURL - x * x)
 
