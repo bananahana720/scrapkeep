@@ -69,7 +69,7 @@ C_LAMP_CORE = (1.00, 0.88, 0.56)     # lamp filament core
 C_ARMOUR_CREAM = (0.88, 0.84, 0.74)  # stolen player ball hull cream
 C_ARMOUR_ORANGE = (0.88, 0.44, 0.18) # stolen player ball accent orange
 C_HAZARD = (0.86, 0.34, 0.16)        # warning stripes / rocket bottle
-C_PENNANT = (0.92, 0.64, 0.18)       # admiral amber pennant
+C_PENNANT = (0.62, 0.82, 0.62)       # admiral pennant: on the ochre paint set this comes out sand
 
 
 def setup_foundry_slots():

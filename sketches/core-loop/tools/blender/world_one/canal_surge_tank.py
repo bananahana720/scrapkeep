@@ -24,7 +24,7 @@ HALF = 4.0
 SEGS = 36
 COURSES = [-3.4, -1.2, 1.2, 3.4]
 # Rust on the sluice iron slot.
-BLOOM = "b06a42"
+BLOOM = "8a6246"
 
 
 def round_point(x, a, r=R):
@@ -116,7 +116,7 @@ def heads(b):
         b.bolt("sluice_iron", (HALF + 0.14, 0.36 * math.cos(a), 0.36 * math.sin(a)), (1, 0, 0), 0.07, c.IRON_EDGE)
     b.beam("sluice_iron", (HALF + 0.17, -0.3, 0), (HALF + 0.17, 0.3, 0), 0.1, color=c.PAINT_RUST)
     b.cyl("sluice_iron", (-HALF + 0.05, 0, 0), (-HALF - 0.16, 0, 0), 0.34, 10, c.IRON_DARK, smooth=False)
-    b.cyl("sluice_iron", (-HALF - 0.14, 0, 0), (-HALF - 0.24, 0, 0), 0.44, 10, c.RUST, smooth=False)
+    b.cyl("sluice_iron", (-HALF - 0.14, 0, 0), (-HALF - 0.24, 0, 0), 0.44, 10, c.PAINT_RUST, smooth=False)
 
 
 def on_drum_stroke(b, mat, path, width, colour, key, wear=0.3):
@@ -165,7 +165,7 @@ def tank():
     for x, a in ((-2.4, 0.15), (0.6, 3.5)):
         base = round_point(x, a, R - 0.1)
         b.cyl("sluice_iron", base, round_point(x, a, R + 0.14), 0.42, 12, c.IRON_DARK, smooth=False)
-        b.cyl("sluice_iron", round_point(x, a, R + 0.02), round_point(x, a, R + 0.1), 0.55, 12, c.RUST, smooth=False)
+        b.cyl("sluice_iron", round_point(x, a, R + 0.02), round_point(x, a, R + 0.1), 0.55, 12, c.PAINT_RUST, smooth=False)
         for k in range(6):
             turn = TAU * k / 6
             d = V(math.cos(turn), -math.sin(turn) * math.sin(a), math.sin(turn) * math.cos(a)) * 0.48

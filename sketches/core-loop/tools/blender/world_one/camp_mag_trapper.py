@@ -57,7 +57,7 @@ def build_whole():
     # Part_2: rooftop winch gearbox & pulley block (steel)
     p2 = Part("Part_2")
     cbox(p2, "steel", (1.42, 0.54, 1.24), (0.0, 4.96, -0.10), ph.C_STEEL_DK, ch=0.035)
-    gcyl(p2, "steel", 0.32, 0.32, 0.82, (0.0, 4.96, -0.10), ph.C_RUST, segs=12, rot=(0, math.pi / 2, 0))
+    gcyl(p2, "steel", 0.32, 0.32, 0.82, (0.0, 4.96, -0.10), cc.C_OLD_PAINT, segs=12, rot=(0, math.pi / 2, 0))
     cc.finish_part_com(p2, parent=root)
 
     # Part_3: huge suspended round electromagnet disc + twin chain slings (steel)
@@ -68,7 +68,7 @@ def build_whole():
     for k in range(6):
         a = k * math.tau / 6
         gbeam(p3, "steel", (0.35 * math.cos(a), 2.82, 0.35 * math.sin(a)),
-              (1.42 * math.cos(a), 2.82, 1.42 * math.sin(a)), 0.10, ph.C_RUST)
+              (1.42 * math.cos(a), 2.82, 1.42 * math.sin(a)), 0.10, cc.C_OLD_PAINT)
     # Twin chain links hanging up to cross-girder
     for sx in (-0.65, 0.65):
         for ky in range(6):
@@ -84,7 +84,7 @@ def build_whole():
         pk = Part(f"Part_{idx}")
         cbox(pk, "teal_paint", (0.58, 3.65, 0.64), (px, 2.45, 0.72), ph.C_TEAL, ch=0.03, rot=(-0.10, 0, 0))
         cbox(pk, "teal_paint", (0.58, 3.65, 0.64), (px, 2.45, -0.72), ph.C_TEAL_DK, ch=0.03, rot=(0.10, 0, 0))
-        gbeam(pk, "teal_paint", (px, 2.35, -0.68), (px, 3.95, 0.55), 0.24, ph.C_RUST)
+        gbeam(pk, "teal_paint", (px, 2.35, -0.68), (px, 3.95, 0.55), 0.24, cc.C_OLD_PAINT)
         cc.finish_part_com(pk, parent=root)
 
     # Door: hinged deploy bay hatch on front face (+Z), pivot at top edge!

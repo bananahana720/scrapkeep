@@ -70,7 +70,7 @@ def build_whole():
     # Concentric thick steel reinforcing bands spaced strictly along the exact barrel axis!
     for off in (-1.15, 0.0, 1.15):
         ring_g(p2, "steel", 1.20, 1.40, 0.28, segs=18,
-               at=(0.0, base_y + off * ca, base_z + off * sa), rot=TILT, color=ph.C_RUST)
+               at=(0.0, base_y + off * ca, base_z + off * sa), rot=TILT, color=cc.C_OLD_PAINT)
     # Inner dark breech plug cap far down inside the bore
     gcyl(p2, "steel", 0.90, 0.90, 0.25,
          (0.0, base_y - 1.55 * ca, base_z - 1.55 * sa), ph.C_STEEL_DK, segs=16, rot=TILT)
@@ -90,7 +90,7 @@ def build_whole():
     p4 = Part("Part_4")
     for sx in (-1.0, 1.0):
         gcyl(p4, "steel", 0.52, 0.52, 0.36, (sx * 1.65, 2.75, 0.05), ph.C_STEEL_DK, segs=12, rot=(0, math.pi / 2, 0))
-        cbox(p4, "steel", (0.28, 0.78, 0.92), (sx * 1.78, 2.65, -0.35), ph.C_RUST, ch=0.03)
+        cbox(p4, "steel", (0.28, 0.78, 0.92), (sx * 1.78, 2.65, -0.35), cc.C_OLD_PAINT, ch=0.03)
     cc.finish_part_com(p4, parent=root)
 
     # Part_5: three loaded conical bung plugs on rack (timber)
