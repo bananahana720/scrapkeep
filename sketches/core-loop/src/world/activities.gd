@@ -284,6 +284,7 @@ class Site extends Node3D:
 	var pickup_taken := false
 	var double_cogs := false
 	var inside_pickup := true
+	var pickup_ball := Vector3.INF
 	var fired_glow: StandardMaterial3D
 	var hazards: Array = []
 	var fog
@@ -3403,7 +3404,9 @@ func _watch_pickup(s: Site, ball: Vector3) -> void:
 		return
 	var at: Vector3 = s.pickup.global_position
 	var now := _planar(ball, at) <= PICKUP_REACH and absf(ball.y - at.y) < PICKUP_HEIGHT
-	if now and not s.inside_pickup:
+	var passed := _rolled_past_part(s, s.pickup_ball, ball)
+	s.pickup_ball = ball
+	if passed or (now and not s.inside_pickup):
 		s.pickup_taken = true
 		s.pickup.queue_free()
 		s.pickup = null
@@ -3418,6 +3421,26 @@ func _watch_pickup(s: Site, ball: Vector3) -> void:
 			_cue(s, "pay")
 		return
 	s.inside_pickup = now
+
+
+# A cache open at both ends: a ball rolls through it and is gone, so its part is taken across the whole lane.
+func _open_through(s: Site) -> bool:
+	return s.done and s.back_wall != null and bool(s.rule.get("through", false))
+
+
+# Whether the ball's way since the last tick crossed the line through the part, between the side walls and
+# below their top. A longer step than half the lane is a ball put down elsewhere, not a roll.
+func _rolled_past_part(s: Site, was: Vector3, ball: Vector3) -> bool:
+	if not _open_through(s) or was.distance_to(ball) > WALL_DEPTH * 0.5:
+		return false
+	var line := s.to_local(s.pickup.global_position).z
+	var from := s.to_local(was)
+	var to := s.to_local(ball)
+	if (from.z > line) == (to.z > line):
+		return false
+	var cross := from.lerp(to, (from.z - line) / (from.z - to.z))
+	var over := s.to_global(cross)
+	return absf(cross.x) < WALL_HALF_W and cross.y < WALL_HEIGHT and over.y > ctx.terrain.height(over.x, over.z)
 
 
 const FAR_RUNG := ["rare"]

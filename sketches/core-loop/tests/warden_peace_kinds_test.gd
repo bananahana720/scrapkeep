@@ -115,8 +115,10 @@ func _meets(kind: String, stopped_in: String, now := Callable(), longest := SHOW
 		_set_ball()
 		await _pass(0.2)
 		var foe = _game.combat.spawn_enemy(kind, _game.ctx.terrain.drop_point(_ball.x + AT_M, _ball.z, 1.5))
+		# By its number: a machine that is gone cannot be held by the callable.
+		var id: int = foe.get_instance_id()
 		shown = await _until(longest, func() -> bool:
-			return stopped_in in _phases if now.is_null() else is_instance_valid(foe) and now.call(foe))
+			return stopped_in in _phases if now.is_null() else is_instance_id_valid(id) and now.call(instance_from_id(id)))
 		if shown:
 			break
 	if not t.check(label + ": it strikes at a ball", shown, "" if shown else str(_phases.slice(-12))):

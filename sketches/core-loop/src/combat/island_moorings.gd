@@ -8,6 +8,11 @@ const Winch := preload("res://src/combat/island_winch.gd")
 const Braid := preload("res://assets/shaders/island_braid.gdshader")
 
 const JERK_M := 13.0
+# The iron eye (iw_tie.glb): from its middle to the outside of its plate, and from the rope's end to there.
+const PLATE_M := 6.2
+const EYE_M := PLATE_M + 4.5
+# The rope without a winch is drawn down to here: under the lowest cloud, and inside the rock of the deck before the gap.
+const UNDER_THE_CLOUD_Y := -70.0
 # What flies where a blow meets the ground, and where a rope is cut: how many pieces, how large a patch, how fast, and their surface.
 const DEBRIS := {
 	"pluck": {"bits": 34, "puffs": 52, "piece": Vector3(0.09, 0.8, 0.09), "patch": Vector3(1.2, 0.1, 22), "skin": "w1_mooring_rope"},
@@ -37,7 +42,9 @@ var _placed := {}
 # Two, because one may still be drawn in when the next is thrown.
 var _lashes: Array[Lash] = [Lash.new(), Lash.new()]
 var _ballast := Ballast.new()
-var _tops: Array = []
+# Where the ropes hold on to the mountain while it hangs upright, and what knows how it hangs.
+var _holds: Array = []
+var _rig
 var _wind: Node3D
 var _dark := _dye(Palette.CHARCOAL)
 var _gold := _dye(Palette.AMBER)
@@ -62,11 +69,13 @@ func _shape(key: String) -> Mesh:
 	return _shapes[key]
 
 
-func build(terrain, feet: Array, tops: Array) -> void:
+# Each rope runs along the line from its foot through its top. `holds` says where on the rock it ends: on that line or
+# beside it. Without them it ends at its top.
+func build(terrain, feet: Array, tops: Array, holds: Array = []) -> void:
 	name = "Moorings"
 	top_level = true
 	global_transform = Transform3D.IDENTITY
-	_tops = tops
+	_holds = holds if not holds.is_empty() else tops
 	for i in feet.size():
 		var foot: Vector3 = feet[i]
 		var deck: float = terrain.height(foot.x, foot.z)
@@ -80,9 +89,12 @@ func build(terrain, feet: Array, tops: Array) -> void:
 		var cords := Rope.new()
 		cords.name = "Cords"
 		rope.add_child(cords)
-		cords.build(foot, tops[i], on_deck)
+		var line: Vector3 = (tops[i] - foot).normalized()
+		cords.build(foot, foot + line * ((_holds[i] - foot).dot(line) - EYE_M), on_deck, UNDER_THE_CLOUD_Y)
 		_strands.append(cords)
 		_lines.append(_mesh(rope, _shape("tie"), _iron, "Tie"))
+		# It is moved each drawn frame.
+		_lines[i].physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		var winch := Winch.new()
 		winch.build(_iron)
 		rope.add_child(winch)
@@ -90,6 +102,7 @@ func build(terrain, feet: Array, tops: Array) -> void:
 		# A rope that comes up out of the cloud is tied somewhere below it.
 		winch.set_there(on_deck)
 		_winches.append(winch)
+	_hang_on()
 	for lash in _lashes:
 		add_child(lash)
 	add_child(_ballast)
@@ -121,12 +134,46 @@ func pose(point: Vector3, ball: Vector3, gone: Array[bool], hits: int, opened: b
 	var aim := ball - point
 	if aim.cross(Vector3.UP).length() > 0.1:
 		eye.look_at(point + aim, Vector3.UP, true)
+	_rig = rig
 	for i in _ropes.size():
 		_rims[i].visible = i >= hits
 		var light := (1.9 if opened else 0.45) if i == hits else 0.0
 		_rims[i].material_override.set_shader_parameter("inner_light", light)
-		if _ropes[i].visible and is_instance_valid(rig):
-			_span(_lines[i], _tops[i], rig.tie_point(_tops[i]), 9.0)
+
+
+# Each drawn frame, after the mountain has moved.
+func _process(_delta: float) -> void:
+	_hang_on()
+
+
+# Every eye sits on the rock, whichever way it leans, and the rope's end goes with it. That holds for a cut one too.
+func _hang_on() -> void:
+	for i in _strands.size():
+		var hold := hold_of(i)
+		var up := _strands[i].way_up(hold)
+		_strands[i].hold_at(hold - up * EYE_M)
+		_span(_lines[i], hold - up * EYE_M, hold - up * (EYE_M - 9.0), 9.0)
+
+
+# The middle of a drawn rope at this height, for the fight: where the mountain stands in this tick, not between two.
+func middle_of(index: int, height: float) -> Vector3:
+	var hold: Vector3 = _rig.stands(_holds[index]) if is_instance_valid(_rig) else _holds[index]
+	return _strands[index].middle_at(height, hold - _strands[index].way_up(hold) * EYE_M)
+
+
+# Where on the rock the eye of this rope belongs now.
+func hold_of(index: int) -> Vector3:
+	return _rig.carried(_holds[index]) if is_instance_valid(_rig) else _holds[index]
+
+
+# Where the plate of its drawn eye is.
+func eye_plate(index: int) -> Vector3:
+	return _lines[index].global_transform * Vector3(0.0, PLATE_M, 0.0)
+
+
+# And where the rope runs into it.
+func eye_foot(index: int) -> Vector3:
+	return _lines[index].global_transform * Vector3(0.0, PLATE_M - EYE_M, 0.0)
 
 
 func advance(delta: float) -> void:

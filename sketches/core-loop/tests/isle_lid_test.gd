@@ -131,7 +131,7 @@ func _hop(i: int, row: Array, player: Player, tuning: Tuning, driver, hz: int) -
 			answered.append(Engine.get_physics_frames())
 		var at := player.shown_position()
 		top = maxf(top, at.y - foot.y)
-		if at.distance_to(Islands.slice_at(i, at.y)) <= Islands.BRAID + Tuning.RADIUS:
+		if at.distance_to(driver.rope_middle(i, at.y)) <= Islands.BRAID + Tuning.RADIUS:
 			inside = maxf(inside, at.y - foot.y)
 		if left == 0 and player.state.velocity.y < 0.0:
 			break

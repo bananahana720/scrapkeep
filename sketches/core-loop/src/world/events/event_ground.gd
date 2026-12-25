@@ -28,7 +28,7 @@ class Surface:
 	# Water only: which way along its longer side it falls, 1 or -1, or 0 for a basin.
 	var downhill := 0.0
 	func finish() -> Surface:
-		if mesh == null:
+		if not is_instance_valid(mesh):
 			mesh = ArrayMesh.new()
 		if not arrays.is_empty() and not vertices.is_empty():
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
@@ -44,11 +44,11 @@ class Surface:
 		return out
 	func height(point: Vector2) -> float:
 		var cell := Vector2i(floori(point.x / ParkTerrain.STEP), floori(point.y / ParkTerrain.STEP))
-		for delta in CORNERS:
-			var faces = cells.get(cell + delta)
-			if faces == null:
+		for delta: Vector2i in CORNERS:
+			var faces: Variant = cells.get(cell + delta)
+			if typeof(faces) == TYPE_NIL:
 				continue
-			for k in faces:
+			for k: int in faces:
 				var a := vertices[k]
 				var b := Vector2(vertices[k + 1].x - a.x, vertices[k + 1].z - a.z)
 				var c := Vector2(vertices[k + 2].x - a.x, vertices[k + 2].z - a.z)
@@ -357,7 +357,7 @@ static func water_surface(world, geometry: Dictionary, runs: bool, deep_m: float
 		return (local.x if long_x else local.y) + reach
 	var levels := _levels(ground.vertices, along, reach * 2.0 if runs else 0.0)
 	var deepest := 0.0
-	for p in ground.vertices:
+	for p: Vector3 in ground.vertices:
 		deepest = maxf(deepest, _level_at(levels, along.call(p)) - p.y)
 	for i in levels.size():
 		levels[i] -= deepest
@@ -396,8 +396,8 @@ static func _levels(ground: PackedVector3Array, along: Callable, long_m: float) 
 	var bins: Array[PackedFloat32Array] = []
 	for i in ceili(long_m / WATER_CELL_M) + 1:
 		bins.append(PackedFloat32Array())
-	for p in ground:
-		bins[clampi(roundi(along.call(p) / WATER_CELL_M), 0, bins.size() - 1) if long_m > 0.0 else 0].append(p.y)
+	for p: Vector3 in ground:
+		bins[clampi(roundi(float(along.call(p)) / WATER_CELL_M), 0, bins.size() - 1) if long_m > 0.0 else 0].append(p.y)
 	var out := PackedFloat32Array()
 	for bin in bins:
 		bin.sort()
@@ -940,11 +940,11 @@ static func restore_map(world, overlay_map: OverlayMap) -> void:
 
 
 static func kind_of_span(row: Dictionary) -> bool:
-	return row.kind == "collapse" and row.effect.get("swap", "") == "trestle_ramp"
+	return String(row.kind) == "collapse" and str(row.effect.get("swap", "")) == "trestle_ramp"
 
 
 static func span_site(park: Dictionary, event_site: Dictionary) -> Dictionary:
-	var span: Dictionary = park.park_rows.filter(func(r): return r.id == "flume_hollow_reach")[0]
+	var span: Dictionary = park.park_rows.filter(func(r: Dictionary) -> bool: return String(r.id) == "flume_hollow_reach")[0]
 	var site := event_site.duplicate(true)
 	site.id = span.id
 	site.y = float(span.y) + float(span.size[1])

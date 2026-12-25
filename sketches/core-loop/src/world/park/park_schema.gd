@@ -73,6 +73,9 @@ const CONTRAPTION_KEYS := {
 const ROPE_SAG_M := 2.0
 # "hoop" on a cable: what the ring at its start is made of.
 const CABLE_HOOPS := ["ash"]
+# "mast" on a cable: what the masts at its two ends are made of.
+const CABLE_MASTS := ["iron"]
+# "ends_at_walls" on a glaze: its canvas goes into the foot of a terrace that stands in its way, and never up the wall.
 const CONTRAPTION_KINDS := ["barge", "lift", "launcher", "cable", "valve", "cracked_wall", "thermal", "cinder", "glaze", "sluice_valve", "water_tube", "catch_wall"]
 const CONTRAPTION_RECIPES := ["", "gauge", "geyser_vent", "cannon", "trebuchet", "lift_platform", "barge", "dust_devil"]
 
@@ -175,7 +178,7 @@ const TRACE_CLOTH := ["patch", "split_sail"]
 const TRACE_POINTS := ["track", "circle"]
 const TRACE_SPOT_FIELDS := {"at": "v2", "yaw_deg": "n"}
 const TRACE_BESIDE_FIELDS := {
-	"beside": ["crumbs", "glove", "boot_print", "grease", "hello"],
+	"beside": ["crumbs", "glove", "boot_print", "grease", "hello", "punched_board"],
 	"beside_at": "v2",
 }
 const MUSIC_LAYER_PREFIX := "layer_"
@@ -383,7 +386,7 @@ static var _checking := Mutex.new()
 
 static func load_park(path: String, ctx: Dictionary = {}) -> Dictionary:
 	var read := read_file(path)
-	if not read["errors"].is_empty():
+	if not (read["errors"] as Array).is_empty():
 		return read
 	_checking.lock()
 	var errors := validate(read["data"], ctx)
@@ -444,8 +447,9 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		_fields(out, "air", park["air"], AIR_FIELDS)
 	if park.has("far_rooms"):
 		_fields(out, "park", park, {"far_rooms": "b"})
-	if park.has("wall_stands"):
-		_fields(out, "park", park, {"wall_stands": "b"})
+	for flag: String in ["wall_stands", "road_stones"]:
+		if park.has(flag):
+			_fields(out, "park", park, {flag: "b"})
 	if park.has("fall_rows"):
 		_fall_rows(out, park, homes)
 	if park.has("outer_places"):
@@ -608,6 +612,10 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 			_add(out, id, "sag", "sag_m draws a cable as a steel rope that hangs 0 to %s m" % ROPE_SAG_M)
 		if row.has("hoop") and not (row["kind"] == "cable" and row["hoop"] in CABLE_HOOPS):
 			_add(out, id, "hoop", "only a cable has a hoop, made of one of %s" % str(CABLE_HOOPS))
+		if row.has("mast") and not (row["kind"] == "cable" and row["mast"] in CABLE_MASTS):
+			_add(out, id, "mast", "only a cable has masts, made of one of %s" % str(CABLE_MASTS))
+		if row.has("ends_at_walls") and not (row["kind"] == "glaze" and row["ends_at_walls"] is bool):
+			_add(out, id, "ends_at_walls", "only the canvas of a glaze ends at walls")
 		for key in CONTRAPTION_KEYS[row["kind"]]:
 			if not row.has(key):
 				_add(out, id, "missing", "%s contraption needs %s" % [row["kind"], key])
@@ -1179,6 +1187,9 @@ static func _park_row(out: Array, id: String, row: Dictionary, homes: Dictionary
 		_add(out, id, "wall", "wall needs a radius over its curl and an arc that runs forward")
 	if row.has("roped") and not row["roped"] is bool:
 		_add(out, id, "type", "roped %s is no bool" % str(row["roped"]))
+	# A canopy's low end with nothing in front of it to land on: torn cloths hang down there.
+	if row.has("hem") and (not row["hem"] is bool or row["stamp"] != "canopy"):
+		_add(out, id, "hem", "hem is a bool and belongs to a canopy")
 	if row.has("stones_off_m"):
 		if row["element"] != "ground":
 			_add(out, id, "stones_off_m", "stones_off_m belongs on a ground row; loose stones already keep off a %s" % row["element"])
@@ -1565,7 +1576,7 @@ static func _is_num(value) -> bool:
 
 
 static func _is_vec(value, n: int) -> bool:
-	if not value is Array or value.size() != n:
+	if not value is Array or (value as Array).size() != n:
 		return false
 	for v in value:
 		if not _is_num(v):

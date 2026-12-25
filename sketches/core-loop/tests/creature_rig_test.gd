@@ -394,8 +394,15 @@ func _crown() -> void:
 	root.add_child(parent)
 	var rig := Elite.attach_affix_rig(parent, "stamp")
 	var crown := rig.get_node("AffixCrown") as Node3D
-	Elite.step_affix_rig(rig, 0.1, 1.0, plant)
-	checks.check("elite crown tips on warning", crown.rotation.x < -0.25)
-	Elite.step_affix_rig(rig, 0.1, 1.0, not plant)
-	checks.check("calm crown stays upright", is_zero_approx(crown.rotation.x))
+	Elite.step_affix_rig(rig, 0.1, 1.0, false)
+	checks.check("bolted stamp attachment stays upright on warning", is_zero_approx(crown.rotation.x) and is_zero_approx(crown.rotation.y))
+	Elite.step_affix_rig(rig, 0.1, 1.0, true)
+	checks.check("calm bolted attachment stays upright", is_zero_approx(crown.rotation.x))
+	var auger := Elite.attach_affix_rig(parent, "burrow_ambush")
+	var auger_crown := auger.get_node("AffixCrown") as Node3D
+	Elite.step_affix_rig(auger, 0.1, 1.0, plant)
+	checks.check("auger turns when active", absf(auger_crown.rotation.y) > 0.05)
+	var held := auger_crown.rotation.y
+	Elite.step_affix_rig(auger, 0.1, 1.0, not plant)
+	checks.check("calm auger stops turning", is_equal_approx(auger_crown.rotation.y, held))
 	parent.free()
