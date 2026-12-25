@@ -14,7 +14,8 @@ for side in before after; do
 	ref=$BEFORE
 	[ $side = after ] && ref=$AFTER
 	[ -d "$OUT/$side" ] || git -C "$ROOT" worktree add -q --detach "$OUT/$side" "$ref"
-	git -C "$OUT/$side" checkout -q --detach "$ref"
+	# These are this script's own checkouts. -f: an import leaves untracked files a newer commit may hold.
+	git -C "$OUT/$side" checkout -q -f --detach "$ref"
 done
 # Imports other checkouts have finished are taken from the store under the real home, not the one set below.
 export SCRAPKEEP_IMPORT_STORE="${SCRAPKEEP_IMPORT_STORE:-$HOME/.cache/scrapkeep/import-store}"
