@@ -1,9 +1,10 @@
 extends Node3D
 
-# The ride home of a park. When its Warden is beaten, one of the park's own lifts throws whoever rolls onto it up to a
-# road the way in never used. Lamps hang over that road. Each one the ball passes while it burns pays at once, and
-# behind the ball they go out one after another, from the top down. Whoever passes enough of them gets a find at the
-# end, whoever passes all of them a better one. Machines stand on the road where a row says so.
+# The ride home of a park. When its Warden is beaten, one of the park's own lifts throws the ball up to a road the way
+# in never used. A ball that rests on the lift or slams onto it is thrown, one that rolls across is not.
+# Lamps hang over that road. Each one the ball passes while it burns pays at once, and behind the ball they go out one
+# after another, from the top down. Whoever passes enough of them gets a find at the end, whoever passes all of them a
+# better one. Machines stand on the road where a row says so, and nobody strikes while the ride lasts.
 # Nobody has to take it: the gates stand open as ever, and leaving the road ends nothing but the lamps left behind.
 # It has no body and never touches the ball; only the lift throws, as it does elsewhere. Nothing here is saved.
 #
@@ -122,6 +123,14 @@ func lamps() -> int:
 	return _seen.size()
 
 
+func lamp_at(i: int) -> Vector3:
+	return _at[i]
+
+
+func end_at() -> Vector3:
+	return _ground(_road.at(_road.total))
+
+
 # A point on the road this far ahead of a ball, for whoever wants to follow it.
 func ahead_of(ball: Vector3, metres: float) -> Vector3:
 	return _ground(_road.at(_road.project(Vector2(ball.x, ball.z)).x + metres))
@@ -154,6 +163,9 @@ func dark_m() -> float:
 
 func _start() -> void:
 	_rolling = true
+	# The road belongs to the player: machines on it can be hit, and nobody strikes until the ride is over.
+	if _ctx.spawner.has_method("hold_blows_while"):
+		_ctx.spawner.hold_blows_while(rolling)
 	_ctx.root.world.aim_lift(String(_row.lift), Vector3.ZERO, Vector3.ZERO)
 	if _over_lift != null:
 		_over_lift.visible = false

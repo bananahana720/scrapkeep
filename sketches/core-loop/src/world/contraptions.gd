@@ -1824,7 +1824,13 @@ func barge_position(index: int) -> Vector3:
 	return barges[index]["body"].global_position
 
 
-# What a lift with an aim does to the ball that rolls onto it, at any speed.
+# A ball that rolls across an aimed lift on its way elsewhere is let be. One that rests on it or slams onto it wants up.
+func _slammed_lift(l: Dictionary) -> bool:
+	return _slams.any(func(at: Vector3) -> bool:
+		return Vector2(at.x - l["home"].x, at.z - l["home"].z).length() <= float(l["spec"]["radius"]) + Tuning.RADIUS \
+			and absf(at.y - l["home"].y) <= LIFT_CATCH_M)
+
+
 func _lift_throw(l: Dictionary, ball: Vector3, velocity: Vector3) -> Array:
 	var ride = RideRail.arc("lift", ball, l["aim"]["to"], Vector2(velocity.x, velocity.z).length(), LIFT_THROW_MPS, LIFT_MIN_FLIGHT_S, gravity,
 		{"release_heading": l["aim"]["heading"]})
@@ -1841,15 +1847,17 @@ func _step_weighed(l: Dictionary, delta: float, ball: Vector3, velocity: Vector3
 	if not (held and cycle.phase in [SteamCycle.HOLDING, SteamCycle.RETURNING]):
 		cycle.step(delta)
 	var on := not riding and out <= radius and absf(ball.y - top - Tuning.RADIUS) <= LIFT_ON_M - Tuning.RADIUS
-	if on and not l["aim"].is_empty() and cycle.trigger():
-		facts.append_array(_lift_throw(l, ball, velocity))
 	# A ball that rolls across fast gets no answer: nothing moves or sounds that could read as a hit.
 	var taken := on and Vector2(velocity.x, velocity.z).length() < float(weigh["slow_mps"])
 	if taken and not l["laden"]:
 		facts.append({"kind": "fact", "fact": "lift_weighed", "at": ball})
 	l["laden"] = taken
 	l["rested"] = l["rested"] + delta if taken else 0.0
-	if l["rested"] >= float(weigh["rest_s"]) - delta * 0.5 and cycle.trigger():
+	var asks: bool = l["rested"] >= float(weigh["rest_s"]) - delta * 0.5 or not l["aim"].is_empty() and not riding and _slammed_lift(l)
+	if asks and not l["aim"].is_empty() and cycle.trigger():
+		facts.append_array(_lift_throw(l, ball, velocity))
+		_puff(l["home"] + Vector3.UP * 0.5, 4.0)
+	elif asks and cycle.trigger():
 		facts.append({"kind": "fact", "fact": "lift_fired", "at": l["home"]})
 		_puff(l["home"] + Vector3.UP * 0.5, 4.0)
 	_place_lift(l)

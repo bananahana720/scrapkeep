@@ -4520,7 +4520,12 @@ func _home_ride(delta: float) -> bool:
 	else:
 		_goal = "ride home lift"
 		_ride_wait += delta
-		_drive(ride.lift_at(), null, delta)
+		# It has to rest on the plate for a moment.
+		var off := _flat(ball, ride.lift_at())
+		if off < 3.5 or off < 1.1 * game.player.planar_velocity().length() and game.player.planar_velocity().length() > 9.0:
+			source.hold = {"brake_held": true}
+		else:
+			_drive(ride.lift_at(), null, delta)
 	return true
 
 
@@ -5057,8 +5062,7 @@ func _takes_time(state: String, delta: float) -> bool:
 func _guesses(warden: Node3D, delta: float) -> bool:
 	if band == null or warden != game.flow.warden or _guess_left <= 0.0:
 		return false
-	if _note.get("warden_engaged_s") != null:
-		_guess_left -= delta
+	_guess_left -= delta
 	return true
 
 
