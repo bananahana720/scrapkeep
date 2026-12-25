@@ -1,0 +1,381 @@
+extends SceneTree
+# The ball 1, 2 and 4 m from a wall or a building, the view turned all the way round, level, up and down. How high the
+# ball stands in the picture, how much of it is dark and how much is dotted. Worked out from what is drawn, not drawn.
+const Highdraft := preload("res://src/presentation/highdraft_scenery.gd")
+const Game := preload("res://src/game.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
+const Sites := preload("res://tools/support/cliff_sites.gd")
+const Sight := preload("res://tests/support/clear_sight.gd")
+const Indoors := preload("res://src/presentation/lens_indoors.gd")
+const COLS := 16
+const ROWS := 9
+const STEP_DEG := 30
+const TURN_DEG_S := 90.0
+const REACH_M := 45.0
+# What a stranger met in the third park.
+const PLACES := {3: [["place 113 s", Vector3(-146.9, -99.0, 361.4)], ["place 139 s", Vector3(-14.8, -95.3, 211.9)], ["place 186 s", Vector3(-101.3, -99.0, 223.7)]],
+	4: [["place bank 22.5 s", Vector3(9.18, -114.903, 364.287)], ["place bank 24.9 s", Vector3(14.079, -104.36, 323.27)], ["place bank 60.1 s", Vector3(-26.201, -98.909, 322.97)]]}
+var told := {"stage": "1", "walls": "8", "houses": "6", "slopes": "6"}
+var game
+var look: Node
+var known := {}
+var shapes := {}
+var paints := {}
+var near: Array = []
+var rows: Array = []
+func _initialize() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.contains("="): told[arg.get_slice("=", 0).trim_prefix("--")] = arg.substr(arg.find("=") + 1)
+	_run.call_deferred()
+func _run() -> void:
+	var stage := int(told.stage)
+	game = Game.new()
+	game.test_mode = true
+	game.table = "park"
+	root.add_child(game)
+	while game.flow == null: await process_frame
+	Highdraft.hook(game.ctx, false)
+	game.player.source = Intent.Scripted.new()
+	game.ctx.calm = true
+	seed(16427)
+	game.flow.press_start()
+	game.flow.choose_class(0)
+	if stage > 1: game.flow.enter_stage(stage, Vector3.ZERO, false)
+	game.run.set_max_hp(99999.0)
+	var ter = game.ctx.terrain
+	var waited := 0
+	while not (ter.is_ready(stage) and ter.rows_ready(stage)) and waited < 60000:
+		await process_frame
+		waited += 1
+	for i in 120: await process_frame
+	look = root.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n.has_method("cliff_cut"))[0]
+	var places := []
+	for site: Dictionary in Sites.find(ter.park_ground(stage), int(told.walls) * 8):
+		if places.size() >= int(told.walls): break
+		var here := _face_of(site.at, site.wall)
+		# Behind the park's rim nobody rolls.
+		if here.is_finite() and maxf(absf(here.x), absf(here.z)) < 640.0: places.append(["rock", here, -(site.wall as Vector3)])
+	var rocks := places.size()
+	places.append_array(_houses(int(told.houses)))
+	print("HEAD Shares are worked out from the drawn shapes and the rules in their paints, 16 by 9 lines of sight, as far as the ball. Dark is what something solid covers nearer than the ball, a wall at the side too, or a wall's dark stone. It is not the brightness of a picture.")
+	print("PARK %s stage %d: %d walls, %d buildings, ball radius %.2f" % [game.ctx.terrain.park_ground(stage).title if "title" in ter.park_ground(stage) else "?", stage, rocks, places.size() - rocks, Tuning.RADIUS])
+	for place: Array in places:
+		for off: float in [1.0, 2.0, 4.0]:
+			var at: Vector3 = place[1] + (place[2] as Vector3) * off
+			at.y = ter.floor_height(at.x, at.z) + Tuning.RADIUS + 0.03
+			if at.y > place[1].y + 6.0 or at.y < place[1].y - 6.0: continue
+			await _round(place[0], off, at, place[2])
+	for place: Array in PLACES.get(stage, []):
+		var at: Vector3 = place[1]
+		var stands: float = ter.floor_height(at.x, at.z) + Tuning.RADIUS + 0.03
+		print("PLACE %d %s: logged at %.1f, on the ground there it would be %.1f" % [stage, place[0], at.y, stands])
+		await _round(place[0], 0.0, at, Vector3.BACK)
+		if absf(at.y - stands) > 0.5: await _round(place[0] + " on the ground", 0.0, Vector3(at.x, stands, at.z), Vector3.BACK)
+	var slopes := _slopes(int(told.slopes))
+	if stage == 3: slopes.push_front(["slope 139 s", Vector3(-14.8, -95.3, 211.9), _uphill(Vector3(-14.8, 0, 211.9))])
+	print("SLOPES %d" % slopes.size())
+	for slope: Array in slopes:
+		for pitch: float in [0.0, 0.14, -0.14]: await _half_turn(slope[0], slope[1], slope[2], pitch)
+	_sum(stage)
+	print("DONE stage %d" % stage)
+	quit()
+# Where the wall's own face begins, at the height of a ball before it.
+func _face_of(at: Vector3, wall: Vector3) -> Vector3:
+	var ter = game.ctx.terrain
+	var from := at - wall * 4.0
+	from.y = ter.floor_height(from.x, from.z) + 1.0
+	var ray := PhysicsRayQueryParameters3D.create(from, from + wall * 14.0, 1)
+	ray.exclude = [game.player.body().get_rid()]
+	var hit := root.world_3d.direct_space_state.intersect_ray(ray)
+	return hit.position if not hit.is_empty() and (hit.normal as Vector3).y < 0.6 else Vector3.INF
+func _houses(count: int) -> Array:
+	var ter = game.ctx.terrain
+	var all := []
+	var seen := {}
+	for body: StaticBody3D in root.find_children("*", "StaticBody3D", true, false):
+		if body.collision_layer & 1 == 0 or not body.is_visible_in_tree(): continue
+		var box := _box(body)
+		if box.size.x < 3.0 or box.size.z < 3.0 or box.size.y < 2.5 or box.size.x > 40.0 or box.size.z > 40.0 or box.size.y > 40.0: continue
+		var key := box.position.snappedf(8.0)
+		if seen.has(key): continue
+		seen[key] = true
+		var middle := box.get_center()
+		for way: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
+			var from := middle + way * (box.size.length() * 0.5 + 6.0)
+			from.y = ter.floor_height(from.x, from.z) + 1.0
+			if from.y < box.position.y - 2.0 or from.y > box.end.y: continue
+			var ray := PhysicsRayQueryParameters3D.create(from, Vector3(middle.x, from.y, middle.z), 1)
+			ray.exclude = [game.player.body().get_rid()]
+			var hit := root.world_3d.direct_space_state.intersect_ray(ray)
+			if hit.is_empty() or hit.collider != body or absf((hit.normal as Vector3).y) > 0.3: continue
+			all.append(["house " + str(body.get_path()).right(60), hit.position, (hit.normal as Vector3).slide(Vector3.UP).normalized()])
+			break
+	# Spread over the park, the same every time.
+	var picked := []
+	for i in count:
+		if all.is_empty(): break
+		var best := -1.0
+		var pick := 0
+		for k in all.size():
+			var gap := INF
+			for one in picked: gap = minf(gap, (one[1] as Vector3).distance_squared_to(all[k][1]))
+			if gap > best:
+				best = gap
+				pick = k
+		picked.append(all.pop_at(pick))
+	return picked
+func _box(body: StaticBody3D) -> AABB:
+	var out := AABB()
+	for piece: Node in body.get_children():
+		if piece is CollisionShape3D and piece.shape != null and not piece.disabled:
+			var box: AABB = piece.global_transform * piece.shape.get_debug_mesh().get_aabb()
+			out = box if out.size == Vector3.ZERO else out.merge(box)
+	return out
+func _uphill(at: Vector3) -> Vector3:
+	var ter = game.ctx.terrain
+	return Vector3(ter.floor_height(at.x + 2.0, at.z) - ter.floor_height(at.x - 2.0, at.z), 0.0, ter.floor_height(at.x, at.z + 2.0) - ter.floor_height(at.x, at.z - 2.0)) / 4.0
+# Even slopes of 20 to 40 degrees, 16 m long, spread over the park.
+func _slopes(count: int) -> Array:
+	var ter = game.ctx.terrain
+	var all := []
+	for x in range(-720, 721, 12):
+		for z in range(-720, 721, 12):
+			var at := Vector3(x, 0, z)
+			var up := _uphill(at)
+			var steep := up.length()
+			if steep < 0.36 or steep > 0.84: continue
+			var way := up / steep
+			var fits := true
+			for m: float in [-8.0, -4.0, 4.0, 8.0]:
+				var there := _uphill(at + way * m)
+				fits = fits and there.length() > 0.3 and there.length() < 0.95 and there.normalized().dot(way) > 0.85
+			if not fits: continue
+			at.y = ter.floor_height(at.x, at.z)
+			var ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 12.0, at - Vector3.UP, 1)
+			var hit := root.world_3d.direct_space_state.intersect_ray(ray)
+			if hit.is_empty() or absf(hit.position.y - at.y) > 0.6: continue
+			all.append(["slope", at, up])
+	var picked := []
+	while picked.size() < count and not all.is_empty():
+		var best := -1.0
+		var pick := 0
+		for k in all.size():
+			var gap := INF
+			for one in picked: gap = minf(gap, (one[1] as Vector3).distance_squared_to(all[k][1]))
+			if gap > best:
+				best = gap
+				pick = k
+		var got: Array = all.pop_at(pick)
+		got[0] = "slope of %.0f degrees" % rad_to_deg(atan((got[2] as Vector3).length()))
+		picked.append(got)
+	return picked
+# Up the slope at 10 m/s, and in the middle of it half a turn in 0.6 s, as with a quick hand.
+func _half_turn(what: String, middle: Vector3, up: Vector3, pitch: float) -> void:
+	var ter = game.ctx.terrain
+	var c = game.camera
+	var body: RigidBody3D = game.player.body()
+	var way := up.normalized() if up.length() > 0.05 else Vector3.BACK
+	_gather(middle)
+	var begin := atan2(-way.x, -way.z)
+	var over := 0
+	var longest := 0
+	var first := rows.size()
+	for i in range(-90, 96):
+		var at := middle + way * (maxf(i, -48.0) - 18.0) / 60.0 * 8.0
+		at.y = ter.floor_height(at.x, at.z) + Tuning.RADIUS / cos(atan(up.length()))
+		if i == -90:
+			game.player.reset_to(at, Vector3.ZERO)
+			c.snap(way, 0.0)
+		body.global_position = at
+		body.linear_velocity = (way * 8.0 + Vector3.UP * up.length() * 8.0) if i >= -48 else Vector3.ZERO
+		var f := clampf(i / 36.0, 0.0, 1.0)
+		c.yaw = begin + PI * f
+		c.pitch = pitch * f
+		game.run.hp = game.run.max_hp
+		await process_frame
+		if i < 0: continue
+		over = over + 1 if _height() > 0.25 else 0
+		longest = maxi(longest, over)
+		if i % 8 == 0: _view(what, 0.0, at, pitch, int(180.0 * f))
+	if rows.size() > first: rows[-1].longest = longest / 60.0
+func _round(what: String, off: float, at: Vector3, away: Vector3) -> void:
+	var c = game.camera
+	var body: RigidBody3D = game.player.body()
+	_gather(at)
+	for pitch: float in [0.0, 0.35, -0.35] + ([0.6] if what.begins_with("place") else []):
+		game.player.reset_to(at, Vector3.ZERO)
+		var begin := atan2(-away.x, -away.z)
+		c.snap(Vector3.FORWARD.rotated(Vector3.UP, begin), pitch)
+		var per := STEP_DEG / TURN_DEG_S * 60.0
+		var over := 0
+		var longest := 0
+		for i in range(-50, int(per * 360 / STEP_DEG)):
+			body.global_position = at
+			body.linear_velocity = Vector3.ZERO
+			c.yaw = begin + deg_to_rad(maxf(i, 0.0) / 60.0 * TURN_DEG_S)
+			c.pitch = pitch
+			game.run.hp = game.run.max_hp
+			await process_frame
+			if i < 0: continue
+			over = over + 1 if _height() > 0.25 else 0
+			longest = maxi(longest, over)
+			if i % int(per) == 0: _view(what, off, at, pitch, i / int(per) * STEP_DEG)
+		if rows.size() > 0: rows[-1].longest = longest / 60.0
+func _height() -> float:
+	var cam: Camera3D = game.camera.cam
+	var far := cam.global_position.distance_to(game.player.shown_position())
+	return tan(asin(minf(Tuning.RADIUS / maxf(far, Tuning.RADIUS), 0.99))) / tan(deg_to_rad(cam.fov) * 0.5)
+# What is drawn round the place.
+func _gather(at: Vector3) -> void:
+	near.clear()
+	for part: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
+		if part is GPUParticles3D or part is CPUParticles3D or game.player.is_ancestor_of(part) or not part.is_inside_tree(): continue
+		if part is MeshInstance3D and part.mesh != null:
+			var box: AABB = part.global_transform * part.mesh.get_aabb()
+			if box.grow(14.0).has_point(at): near.append([part, part.mesh, part.global_transform, box])
+		elif part is MultiMeshInstance3D and part.multimesh != null and part.multimesh.mesh != null:
+			var all: AABB = part.global_transform * part.get_aabb()
+			if not all.grow(14.0).has_point(at): continue
+			var own: AABB = part.multimesh.mesh.get_aabb()
+			for k in part.multimesh.instance_count:
+				var place: Transform3D = part.global_transform * part.multimesh.get_instance_transform(k)
+				var box: AABB = place * own
+				if box.grow(14.0).has_point(at): near.append([part, part.multimesh.mesh, place, box])
+func _paint(part: GeometryInstance3D, mesh: Mesh) -> Dictionary:
+	var paint: Material = part.material_override
+	if paint == null and part is MeshInstance3D: paint = part.get_active_material(0)
+	if paint == null: paint = mesh.surface_get_material(0)
+	if paint == null: return {"rule": "plain", "both": false}
+	if paints.has(paint): return paints[paint]
+	var out := {"rule": "plain", "both": false}
+	if paint is ShaderMaterial and paint.shader != null:
+		var code: String = paint.shader.code
+		out.both = "cull_disabled" in code
+		out.front = "cull_front" in code
+		out.name = paint.shader.resource_path.get_file()
+		if "blend_add" in code or "blend_mix" in code: out.rule = "glass"
+		elif "cliff_lens.gdshaderinc" in code or "rock_opens(" in code: out.rule = "cliff"
+		elif "wall_carries(" in code: out.rule = "carried"
+		elif "chase_c" in code: out.rule = "hole"
+	elif paint is BaseMaterial3D:
+		out.both = paint.cull_mode == BaseMaterial3D.CULL_DISABLED
+		out.front = paint.cull_mode == BaseMaterial3D.CULL_FRONT
+		if paint.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA: out.rule = "glass"
+		if paint.distance_fade_mode != BaseMaterial3D.DISTANCE_FADE_DISABLED: out.fade = [paint.distance_fade_min_distance, paint.distance_fade_max_distance]
+	paints[paint] = out
+	return out
+func _under(at: Vector3) -> bool:
+	return game.ctx.terrain.floor_height(at.x, at.z) > at.y
+# What stays drawn of a face there: 0 nothing, 1 all of it.
+func _kept(rule: Dictionary, eye: Vector3, ball: Vector3, at: Vector3, face: Vector3) -> float:
+	var cam: Camera3D = game.camera.cam
+	var cut: Vector4 = look.cliff_cut()
+	var back := eye - at
+	var far := back.length()
+	back /= maxf(far, 0.01)
+	match rule.rule:
+		"glass": return 0.0
+		"cliff":
+			if cut.w > 0.0 and _under(at + back * minf(8.0, far * 0.6)) and _under(at + back * minf(16.0, far * 0.8)) and _under(at + back * minf(28.0, far)): return 0.0
+			var into := cam.global_transform.affine_inverse()
+			var p := into * at
+			var b := into * ball
+			var share := p.z / b.z
+			var off := Vector2(p.x - b.x * share, p.y - b.y * share).length() / share
+			return smoothstep(1.02, 1.1, off) if at.y > ball.y - 0.6 else 1.0
+		"carried", "hole":
+			if rule.rule == "carried" and cut.w > 0.0 and _under(at + back * minf(2.5, far * 0.6)) and _under(at + back * minf(8.0, far * 0.9)): return 0.0
+			return Sight.kept(cam, ball, at, Vector4.ZERO, 0.4, false, face)
+	if rule.has("fade"): return smoothstep(minf(rule.fade[0], rule.fade[1]), maxf(rule.fade[0], rule.fade[1]), far)
+	return 1.0
+func _view(what: String, off: float, at: Vector3, pitch: float, turn: int) -> void:
+	var cam: Camera3D = game.camera.cam
+	var eye := cam.global_position
+	var ball: Vector3 = game.player.shown_position()
+	var size := cam.get_viewport().get_visible_rect().size
+	var depth := -(cam.global_basis.inverse() * (ball - eye)).z
+	var close := []
+	for row in near:
+		if not is_instance_valid(row[0]): continue
+		var part: GeometryInstance3D = row[0]
+		if not part.is_visible_in_tree() or part.layers == 0 or part.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: continue
+		if (row[3] as AABB).grow(depth).has_point(eye): close.append(row)
+	var dark := 0
+	var dotted := 0
+	var stone := 0
+	var who := {}
+	for r in ROWS:
+		for q in COLS:
+			var way := cam.project_ray_normal(Vector2((q + 0.5) / COLS, (r + 0.5) / ROWS) * size)
+			var reach := depth / maxf(way.dot(-cam.global_basis.z), 0.05) * 0.97
+			var solid := false
+			var dots := false
+			for row in close:
+				if (row[3] as AABB).grow(0.05).intersects_segment(eye, eye + way * reach) == null: continue
+				var mesh: Mesh = row[1]
+				if not shapes.has(mesh): shapes[mesh] = mesh.generate_triangle_mesh()
+				var tri: TriangleMesh = shapes[mesh]
+				if tri == null: continue
+				var rule := _paint(row[0], mesh)
+				var into: Transform3D = (row[2] as Transform3D).affine_inverse()
+				var from := eye + way * 0.06
+				for layer in 6:
+					var hit := tri.intersect_segment(into * from, into * (eye + way * reach))
+					if hit.is_empty(): break
+					var spot: Vector3 = (row[2] as Transform3D) * (hit.position as Vector3)
+					var face: Vector3 = ((row[2] as Transform3D).basis.inverse().transposed() * (hit.normal as Vector3)).normalized()
+					var front := face.dot(way) < 0.0
+					if rule.both or front != rule.get("front", false):
+						var kept := _kept(rule, eye, ball, spot, face)
+						if game.combat.near_lens.hides(row[0]) or game.combat.view_cover.covers(row[0]): kept = minf(kept, 0.5)
+						if kept >= 0.95:
+							solid = true
+							var name := "%s [%s]" % [str((row[0] as Node).get_path()).right(70), rule.get("name", rule.rule)]
+							who[name] = who.get(name, 0) + 1
+						elif kept > 0.05: dots = true
+					if solid: break
+					from = spot + way * 0.02
+				if solid: break
+			# In the ground nothing is drawn, and where the line stays in it the player sees dark stone.
+			var within: bool = game.camera.stone_behind() > 0.0
+			if within:
+				for m: float in [0.5, 2.0, 4.0, 6.0, 9.0]: within = within and _under(eye + way * m)
+			dark += int(solid or within)
+			stone += int(within)
+			dotted += int(dots and not solid and not within)
+	var top := ""
+	for name: String in who:
+		if top == "" or who[name] > who[top]: top = name
+	rows.append({"what": what, "off": off, "at": at, "pitch": rad_to_deg(pitch), "turn": turn, "yaw": rad_to_deg(game.camera.yaw), "high": _height(), "dark": dark / float(COLS * ROWS), "stone": stone / float(COLS * ROWS), "dotted": dotted / float(COLS * ROWS),
+		"far": eye.distance_to(ball), "up": eye.y - ball.y, "in": cam.is_position_in_frustum(ball), "rock": _under(eye), "house": look._indoors.building() != null, "top": top, "longest": 0.0})
+func _tell(label: String, row: Dictionary) -> void:
+	print("%s ball %.0f%% dark %.0f%% (stone %.0f%%) dotted %.0f%% | %s, %.0f m off, turned %d, pitch %.0f | ball %s yaw %.0f | lens %.1f m away, %.1f over the ball, in rock %s, building gone %s | %s" % [label, row.high * 100, row.dark * 100, row.stone * 100, row.dotted * 100, row.what, row.off, row.turn, row.pitch, (row.at as Vector3).snappedf(0.1), row.yaw, row.far, row.up, row.rock, row.house, row.top])
+func _sum(stage: int) -> void:
+	var named := {}
+	for row: Dictionary in rows:
+		if (row.what as String).begins_with("place") or row.what == "slope 139 s": named[row.what] = true
+	for one: String in named:
+		var here := rows.filter(func(row: Dictionary) -> bool: return row.what == one)
+		for key: String in ["high", "dark", "dotted"]:
+			here.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a[key] > b[key])
+			if not here.is_empty(): _tell("WORST %d %s %s" % [stage, one, key], here[0])
+	for kind: String in ["rock", "house", "place", "slope"]:
+		var own := rows.filter(func(row: Dictionary) -> bool: return (row.what as String).begins_with(kind))
+		if own.is_empty(): continue
+		for off: float in [0.0, 1.0, 2.0, 4.0]:
+			var here := own.filter(func(row: Dictionary) -> bool: return row.off == off)
+			if here.is_empty(): continue
+			var line := "SUM %d %s %.0f m: %d views" % [stage, kind, off, here.size()]
+			for key: String in ["high", "dark", "dotted"]:
+				var all := here.map(func(row: Dictionary) -> float: return row[key])
+				all.sort()
+				line += ", %s middle %.0f%% worst %.0f%%" % [key, all[all.size() / 2] * 100, all[-1] * 100]
+			print("%s, ball over a quarter in %d (longest %.1f s), dark over 5%% in %d, dotted over 5%% in %d, ball out in %d, lens in rock %d" % [line, here.filter(func(row: Dictionary) -> bool: return row.high > 0.25).size(),
+				here.reduce(func(m: float, row: Dictionary) -> float: return maxf(m, row.longest), 0.0),
+				here.filter(func(row: Dictionary) -> bool: return row.dark > 0.05).size(), here.filter(func(row: Dictionary) -> bool: return row.dotted > 0.05).size(),
+				here.filter(func(row: Dictionary) -> bool: return not row["in"]).size(), here.filter(func(row: Dictionary) -> bool: return row.rock).size()])
+		for key: String in ["high", "dark", "dotted"]:
+			var worst := own.duplicate()
+			worst.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a[key] > b[key])
+			for i in mini(3 if kind != "place" else 1, worst.size()): _tell("WORST %d %s %s" % [stage, kind, key], worst[i])
