@@ -1185,7 +1185,12 @@ func enter_stage(index: int, carried: Vector3, retry: bool) -> void:
 	ctx.events.stage_entered.emit(index, retry)
 	_clear_exit_ride()
 	var at: Vector3 = ctx.terrain.spawn_point(index) + Vector3.UP * height
-	_place_ball(at, velocity, heading, over_crest)
+	# A chute that stands in this park takes over from the one the ball went into. Whoever tries again starts below it.
+	var chute: Dictionary = ctx.terrain.map_for(index).way_in() if over_crest and ctx.stages == ParkDefs else {}
+	if chute.is_empty():
+		_place_ball(at, velocity, heading, over_crest)
+	else:
+		_place_ball(chute.at, chute.way * velocity.length(), heading, true)
 	_place_beacon()
 	ctx.run.set_snapshot_entry(at, velocity, ctx.camera.yaw)
 	if store != null:

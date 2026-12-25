@@ -7,6 +7,7 @@ extends RefCounted
 const ROWS := {
 	"park_dam": {"reach_m": 102.0},
 	"park_flume": {"reach_m": 79.0},
+	"park_pit": {"reach_m": 100.0},
 }
 
 # Lying still means staying this close to one spot, so a ball that shivers or rocks in a corner counts too.

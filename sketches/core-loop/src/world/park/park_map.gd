@@ -3,6 +3,7 @@ extends "res://src/world/stage_map.gd"
 
 const DamRide := preload("res://src/world/park/dam_ride.gd")
 const ExitNet := preload("res://src/world/park/exit_net.gd")
+const OreRide := preload("res://src/world/park/ore_ride.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
@@ -139,10 +140,18 @@ func fight_sites() -> Array:
 
 func exit_ride(rows, cruise: float, heading: Vector3, ground := Callable()):
 	var exit: Dictionary = park.get("exit", {})
+	var mouth := OreRide.mouth_of(title)
+	if not mouth.is_empty():
+		return OreRide.new(mouth, cruise * float(exit["speed_cruise"]), ground)
 	if not exit.has("river"):
 		return null
 	var rig = rows.landmark.get_node_or_null("DamRig") if rows != null and rows.landmark != null else null
 	return DamRide.new(exit, cruise, rig, heading, ground)
+
+
+# Where a ball comes in that rolled into the chute of the park before, {"at", "way"}, or {} without one.
+func way_in() -> Dictionary:
+	return (load("res://src/world/ore_chute.gd") as Script).entry(self)
 
 
 # The net under this park's way out, or null where the park has no row for one.
