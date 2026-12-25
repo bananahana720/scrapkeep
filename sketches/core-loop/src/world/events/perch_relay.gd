@@ -68,6 +68,8 @@ var _rings: Array[MeshInstance3D] = []
 var _arrows: Array[Node3D] = []
 var _center := Vector3.ZERO
 var _gap_arrow: Node3D
+# The ring of a bolt that lies between the halves of the spire.
+var _gap_ring: MeshInstance3D
 var _beam: MeshInstance3D
 var _call_wait := 0.0
 var _beat := 0.0
@@ -124,6 +126,9 @@ func start(hand, carry, terrain, rows) -> void:
 	_gap_arrow.global_position = _center
 	_gap_arrow.visible = false
 	Rig.arrows(_gap_arrow, SOURCE, 2, GAP + 9.5)
+	_gap_ring = _ring(_center)
+	_gap_ring.material_override.albedo_color = SOURCE
+	_gap_ring.hide()
 	_beam = Rig.beam()
 	add_child(_beam)
 	mind.start_relay(hand, _center, Vector3(_center.x, hand.home.y, _center.z) - _onward * STAND_M)
@@ -222,6 +227,8 @@ func _show_feet() -> void:
 	_gap_arrow.visible = _split and goal == _center
 	if _gap_arrow.visible:
 		Rig.tint(_gap_arrow, SINK if carrying else SOURCE)
+	# A ball that brings the last bolt has the whole lane for it, and no ring.
+	_gap_ring.visible = _gap_arrow.visible and not carrying
 	if is_instance_valid(_hand):
 		_hand.guard_words = _hand.spec.get("fetch_line" if not carrying else ("last_line" if destination == _center else "guard_line"), "")
 	_beam.visible = goal.is_finite()
@@ -293,7 +300,7 @@ func step(delta: float, ball: Vector3) -> void:
 		_flash()
 		bolt.emit(source + Vector3.UP, destination + Vector3.UP)
 	if _carry.seconds_left() == 0.0:
-		if _carry.live() and _inside(ball, source, GAP if _split else FOOT) and _carry.take():
+		if _carry.live() and _inside(ball, source, FOOT) and _carry.take():
 			bolt.emit(source + Vector3.UP * 4.0, ball)
 			bolt.emit(ball, destination + Vector3.UP * 4.0)
 			_call_wait = 0.0
@@ -614,6 +621,7 @@ func won() -> void:
 	for marker in _arrows:
 		marker.hide()
 	_gap_arrow.hide()
+	_gap_ring.hide()
 	_beam.hide()
 	_rig.light_post(-1)
 	if _slabs.is_empty() or not is_instance_valid(_hand):
