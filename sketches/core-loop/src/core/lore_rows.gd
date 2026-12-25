@@ -42,7 +42,7 @@ const CALLS := [
 	{"id": "call.spillway.relay", "on": "activity_done", "arg": [0, "hold_the_relay"], "world": 1, "speaker": "pump_crew",
 		"text": ["Relay's back. It never stopped sending. Nobody says to whom.", "Relay's up. Signal's clean. Cleaner than we ever got it.", "Relay's ours again. Still sending somewhere. We're listening."]},
 	{"id": "call.spillway.surge", "on": "activity_done", "arg": [0, "surge_run"], "world": 1, "speaker": "flume_crew",
-		"text": ["Sluice shut behind you. We never opened it.", "You beat the surge. The sluice shut itself. Polite of it.", "Surge spent. We'll mark the water line. Lower, for once."]},
+		"text": ["The surge took his crew. The Pump fights alone now.", "That surge washed his helpers out. Nobody comes for him now.", "His crew went with the water. He fights alone."]},
 	{"id": "call.spillway.gamble", "on": "trade_taken", "arg": [0, "trade_risk"], "world": 1, "speaker": "moss",
 		"text": ["Keeper's gamble, was it? The kettle's on either way.", "A gamble. There's cake if it goes wrong.", "Took the gamble, then. My grandmother did too. Mostly won."]},
 	{"id": "call.spillway.kindness", "on": "trade_taken", "arg": [0, "trade_safe"], "world": 1, "speaker": "mind",

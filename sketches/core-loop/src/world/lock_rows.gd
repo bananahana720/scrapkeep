@@ -14,7 +14,7 @@ const STORM := {"needs": ["hold_the_relay", "hauler_bounty"], "memo": "Relay + h
 
 #   helps      what a job that is done changes at the Warden's place, whichever job the run asks for:
 #              nobody_comes: no crew in the yard, and no machine joins his fight
-#   help_sign  x, z of the crew's sign by the road in. Its lamp goes out once their help is taken from him
+#   help_sign  x, z of the crew's sign, in the picture with the Warden for a ball that comes in or off the ride. Its lamp goes out once their help is taken from him
 const ROWS := {
 	"park_dam": {
 		# One job on purpose: the Dam's first minutes belong to the ride.
@@ -26,7 +26,7 @@ const ROWS := {
 	},
 	"park_flume": {
 		# The flood outrun on the way takes the yard's crew along, and nobody comes to help the pump.
-		"helps": {"surge_run": "nobody_comes"}, "help_sign": Vector2(182.0, 424.0),
+		"helps": {"surge_run": "nobody_comes"}, "help_sign": Vector2(201.0, 527.0),
 		"jobs": [SURGE, CAMP], "solid_edge_kits": true, "before_warden": Vector2(240.0, 415.0),
 		"lock": {"id": "forecourt_crew", "within_m": 210.0, "radius_m": 26.0, "wave_gap_s": 3.5,
 			"waves": [["chaser", "chaser", "lobber"], ["chaser", "lobber", "lobber"], ["chaser", "chaser", "lobber", "lobber"], ["lobber", "chaser", "chaser"], ["chaser", "lobber", "lobber"], ["lobber", "chaser", "chaser", "lobber"], ["chaser", "chaser", "chaser", "lobber", "ramp_flipper"]],

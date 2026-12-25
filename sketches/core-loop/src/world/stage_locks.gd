@@ -31,6 +31,10 @@ const UNSEEN_M := 60.0
 const GONE_M := 160.0
 # Under this name a job that is done keeps new crews out of the Warden's fight.
 const HOLDS := "job_done"
+# From the Warden: nobody is sent to a ball this near, nor again until it is this far, and whoever stands this near leaves.
+const HELP_NEAR_M := 240.0
+const HELP_FAR_M := 260.0
+const HELP_CLEAR_M := 110.0
 
 
 class CrewClock:
@@ -62,6 +66,9 @@ var _leave_from := Vector3.ZERO
 var overtime: Node3D
 # The jobs that are done and changed something here.
 var _helped: Array = []
+# Nobody is sent now, and those that stood in the yard were sent away.
+var _held := false
+var _cleared := false
 var _sign: Node3D
 
 
@@ -236,7 +243,7 @@ func _clear() -> void:
 	overtime.clear()
 
 
-# The sign of the crew that waits by the road in: a lit machine, seen from far off.
+# The sign of the crew that waits for the Warden's call: a lit machine, seen from far off.
 func _stand_sign() -> void:
 	if not row.has("help_sign"):
 		return
@@ -267,7 +274,7 @@ func _step_sign(ball: Vector3, velocity: Vector3) -> void:
 func _tag_sign(id: String) -> void:
 	if is_instance_valid(_sign):
 		_sign.set_state(CrewSign.DONE)
-		_sign.flag(_shape_of(id), Palette.ARC)
+		_sign.flag(_shape_of(id), Palette.ARC, true)
 
 
 static func _shape_of(id: String) -> String:
@@ -289,19 +296,30 @@ func _take_help(id: String) -> void:
 		ctx.flow.show_start_card()
 
 
-func _hold_crews() -> void:
-	if "nobody_comes" in helps_won():
-		ctx.root.world.director.hold_crews(HOLDS, true)
+# While the ball is near the Warden, awake or not, no machine is sent. From his first blow on those that are there walk off.
+func _step_help(ball: Vector3) -> void:
+	if not "nobody_comes" in helps_won() or not ctx.flow.sealed or not is_instance_valid(ctx.flow.warden):
+		return
+	var at: Vector3 = ctx.flow.warden.global_position
+	var fights: bool = ctx.flow.engaged()
+	if fights and not _cleared:
+		send_off(at, HELP_CLEAR_M)
+	_cleared = fights
+	var near: bool = fights or _flat(ball, at) <= (HELP_FAR_M if _held else HELP_NEAR_M)
+	if near != _held:
+		_held = near
+		ctx.root.world.director.hold_crews(HOLDS, near)
 
 
 func _let_crews_come() -> void:
+	_held = false
+	_cleared = false
 	var world = ctx.root.get("world") if ctx.get("root") != null else null
 	if world != null and world.director != null:
 		world.director.hold_crews(HOLDS, false)
 
 
 func _on_warden_engaged(_stage: int) -> void:
-	_hold_crews()
 	_job_left.clear()
 	_first_stop = ""
 	if yard_ahead():
@@ -377,6 +395,7 @@ func _on_activity_done(id: String, _at: Vector3) -> void:
 func _physics_process(delta: float) -> void:
 	if not _leaving.is_empty():
 		_step_leaving(ctx.player.shown_position())
+	_step_help(ctx.player.shown_position())
 	if is_instance_valid(_sign):
 		_step_sign(ctx.player.shown_position(), ctx.player.body().linear_velocity)
 	if not yard_ahead() or not ctx.flow.in_stage():
