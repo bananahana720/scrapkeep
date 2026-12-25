@@ -21,6 +21,8 @@ const YARD_WIDE := 48.0
 const YARD_LOW := 4.0
 # So far from its home its fight is what the player looks at.
 const QUIET_M := 110.0
+# A ball that leaves has to be this much farther before it no longer does, so that nothing flickers at the border.
+const QUIET_KEPT_M := 10.0
 # The last blow throws its helpers this far off and keeps them down until the river has come.
 const CLEARS := 70.0
 const CLEAR_FORCE := 46.0
@@ -89,6 +91,7 @@ var _beyond := false
 var _coming := false
 # A lamp has counted in this fight.
 var _tolled := false
+var _quiet := false
 var _running := false
 var _struck := false
 var _entry_speed := 0.0
@@ -252,8 +255,8 @@ func gate(w) -> Vector3:
 
 
 # From the first lamp of the fight until its end the eye belongs to the gates and their stream, all over the yard.
-func hushes_shoot_sign(w, at: Vector3) -> bool:
-	return _tolled and w.hp > 0.0 and at.distance_to(w.home) < QUIET_M
+func hushes_shoot_sign(w) -> bool:
+	return _quiet and w.hp > 0.0
 
 
 # A hook thrown at the gates or the slope behind them takes the ball out of the fight: no sign asks for it there. One
@@ -293,6 +296,7 @@ func step(w, delta: float) -> void:
 	var before := count.lamps()
 	var asleep: bool = not ctx.flow.engaged()
 	_tolled = _tolled or count.counting()
+	_quiet = _tolled and ball.distance_to(w.home) < QUIET_M + (QUIET_KEPT_M if _quiet else 0.0)
 	if asleep and not in_picture(w):
 		count.rest()
 		_tolled = false

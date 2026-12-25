@@ -7,7 +7,8 @@ extends SceneTree
 # Warden has fallen, the yard was left or the run is lost. A hook thrown at the drum keeps its sign, whatever stands behind.
 # Plants, each must turn this red: --plant-dark-gate, --plant-no-leak, --plant-dry-lane, --plant-bright-drum, --plant-mark-at-foot,
 # --plant-gun-sign, --plant-gun-blinks, --plant-gun-mute, --plant-card, --plant-lit-ramp, --plant-hook-sign, --plant-no-throw-sign,
-# --plant-stays-dark, --plant-old-front, --plant-widens, --plant-one-pace.
+# --plant-stays-dark, --plant-old-front, --plant-widens, --plant-one-pace,
+# --plant-one-border.
 const Game := preload("res://src/game.gd")
 const Count := preload("res://src/combat/dam_count.gd")
 const GateWater := preload("res://src/presentation/gate_water.gd")
@@ -112,12 +113,26 @@ func _gun_sign() -> void:
 			stood = not stood
 			turns.append(d.count.time)
 	t.check("%d Hz: it goes with the first lamp and stays away in the fight" % hz, turns.size() == 1 and absf(turns[0]) < 0.1, str(turns))
+	await _over_the_border()
 	w.hp = 0.0
 	for i in hz:
 		await stays.call()
 	t.check("%d Hz: after the fight it is there again for who has not fired" % hz, _signs_gun() and not T.plant_active("--plant-gun-mute"))
 	w.hp = hp
 	t.check("%d Hz: no picture card comes" % hz, not card and not T.plant_active("--plant-card"))
+
+
+# The player rolls out of the fight and back in, and dawdles at each border on the way.
+func _over_the_border() -> void:
+	var quiet := []
+	for far: float in [100.0, 108.0, 112.0, 108.0, 112.0, 118.0, 124.0, 118.0, 124.0, 112.0, 108.0, 112.0, 100.0]:
+		for i in hz / 2:
+			game.player.reset_to(game.ctx.terrain.drop_point(home.x, home.z - far, 1.05), Vector3.ZERO)
+			await physics_frame
+		var is_quiet: bool = game.player.shown_position().distance_to(home) < 110.0 if T.plant_active("--plant-one-border") else w.hushes_shoot_sign()
+		if quiet.is_empty() or quiet.back() != is_quiet:
+			quiet.append(is_quiet)
+	t.eq("%d Hz: out of the fight and back the gun's sign is let in once and hushed once" % hz, quiet, [true, false, true])
 
 
 func _signs_gun() -> bool:

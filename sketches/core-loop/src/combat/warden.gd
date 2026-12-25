@@ -294,9 +294,9 @@ func hook_leads_away(at: Vector3) -> bool:
 	return mount_driver != null and mount_driver.has_method("hook_leads_away") and mount_driver.hook_leads_away(self, at)
 
 
-# Whether no sign for the gun may stand before a ball at this place now.
-func hushes_shoot_sign(at: Vector3) -> bool:
-	return mount_driver != null and mount_driver.has_method("hushes_shoot_sign") and mount_driver.hushes_shoot_sign(self, at)
+# Whether no sign for the gun may stand before the ball now.
+func hushes_shoot_sign() -> bool:
+	return mount_driver != null and mount_driver.has_method("hushes_shoot_sign") and mount_driver.hushes_shoot_sign(self)
 
 
 # Whether the water at that place runs now. Null: the way there is not water.
