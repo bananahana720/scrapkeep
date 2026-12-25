@@ -993,7 +993,9 @@ func _step_combat_group(group_id: String) -> Node3D:
 			if harpoon_head != null:
 				holder.add_child(harpoon_head)
 		"misc_word_ring":
-			holder.add_child(Vfx.ring_view(0, Color.WHITE))
+			# Each further ring round the ball is a little wider, so each has a mesh of its own to make.
+			for i in Vfx.MAX_RINGS:
+				holder.add_child(Vfx.ring_view(i, Color.WHITE))
 			var sound_word := PlayerFx.word_label(PlayerFx.word_font())
 			sound_word.text = "A"
 			holder.add_child(sound_word)
