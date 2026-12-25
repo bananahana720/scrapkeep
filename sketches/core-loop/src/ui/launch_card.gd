@@ -138,6 +138,9 @@ func show_stage(table, stage: int, tint: Color, subline: String) -> void:
 
 
 func show_card(icon: String, text: String, tint: Color, subline := "", world_name := "") -> void:
+	# The card before may have run out while it waited; its time is not to be started again.
+	if _tween != null:
+		_tween.kill()
 	wait(false)
 	_part = null
 	icon_id = icon
@@ -147,8 +150,6 @@ func show_card(icon: String, text: String, tint: Color, subline := "", world_nam
 	color = tint
 	custom_minimum_size = extent()
 	visible = true
-	if _tween != null:
-		_tween.kill()
 	_tween = create_tween().set_trans(UiTokens.hand(UiTokens.Hand.KEEPER).trans)
 	_tween.tween_property(self, "modulate:a", 1.0, FADE_IN * (1.0 - modulate.a))
 	_tween.tween_interval(HOLD)
