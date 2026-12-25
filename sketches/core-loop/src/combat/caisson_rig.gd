@@ -8,6 +8,7 @@ const LOW := preload("res://assets/models/world_two/bc_run_lamp_low.glb")
 const TALL := preload("res://assets/models/world_two/bc_run_lamp_tall.glb")
 const BEAM := preload("res://assets/models/world_two/bc_warning_beam.glb")
 const Palette := preload("res://src/core/palette.gd")
+const Pool := preload("res://src/combat/caisson_pool.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -19,6 +20,8 @@ const DANGER := 8.0
 const WARM := Color(1.0, 0.52, 0.12)
 const LINE_M := 6.0
 const LINE_SLACK_M := 1.5
+# What clear_view() hid is given back when nobody has asked for it this long, however the fight ended.
+const UNASKED_S := 0.1
 # Warm lamps round the plate say "here" for as long as it waits to be knocked.
 const PLATE_LAMPS := 8
 const PLATE_RING := 9.6
@@ -26,13 +29,15 @@ const PLATE_RING := 9.6
 const CLIMB_LAMPS := 7
 const TUBE_OUT_S := 0.55
 const LAMP_OUT_S := 0.4
+const CAGE_OUT_S := 0.4
 # The frame over each mouth, metres from the middle of the trough and above its floor. Its shape
 # names the way before any lamp does: round goes in, pointed goes high.
 const ROUND_CROWN: Array[Vector2] = [Vector2(15, 9), Vector2(13.9, 12.4), Vector2(10.6, 15.4), Vector2(5.7, 17.3), Vector2(0, 18)]
 const POINTED_CROWN: Array[Vector2] = [Vector2(15, 9), Vector2(11.25, 13.5), Vector2(7.5, 18), Vector2(3.75, 22.5), Vector2(0, 27)]
-# Metres of water over the bowl's middle. The ball rolls on the floor, and a player who looks up at
-# the Warden brings the lens down to it: deeper water would stand over the lens and tint the whole cave.
+# How far up the bowl the water reaches at the start, in metres over its middle. The water itself is only a film.
 const POOL_DEEP := 0.9
+# It stands round the plate and leaves it bare.
+const PLATE_M := 8.7
 
 # A row of dark iron bars lies in the floor from the plate to each mouth, a glass arrow on every one. A
 # blow on the plate runs along it: bar after bar jumps and its arrow lights, up to the mouth.
@@ -43,7 +48,7 @@ const HOP_S := 0.24
 const HOP_M := 1.3
 const SWELL_S := 0.4
 
-var water: MeshInstance3D
+var water := Pool.new()
 var lamps := []
 var lantern: Node3D
 var strings := []
@@ -65,6 +70,9 @@ var level := 0.0
 var full := 0.0
 var dark := -1.0
 var falls := []
+# The parts clear_view() last looked at, and since when nobody has asked for it.
+var _looked: Array = []
+var _unasked := 0.0
 var _box := BoxMesh.new()
 var _glow: StandardMaterial3D
 var _iron: StandardMaterial3D
@@ -91,12 +99,10 @@ func build(centre: Vector3, ways: Array, terrain, bowl: Vector2) -> void:
 	deck.name = "CaissonDeck"
 	get_parent().add_child(deck)
 	deck.build(centre, bowl.x)
-	var wet := Palette.water(Color(0.06, 0.54, 0.79))
-	wet.albedo_color.a = 0.29
-	water = _disc(bowl.x - 0.5, 0.06, wet)
 	water.name = "Pool"
+	add_child(water)
 	full = minf(bowl.y - 0.4, POOL_DEEP)
-	water.position.y = full
+	water.lay(func(x: float, z: float) -> float: return maxf(terrain.height(x, z), centre.y), PLATE_M, bowl.x - 0.5 - PLATE_M, full)
 	level = full
 	for i in 7:
 		var p := centre + Vector3(0, 0, (36.0 - 5.0 * i) * bowl.x / 40.0)
@@ -193,6 +199,15 @@ func _row(mesh: Mesh, count: int) -> MultiMesh:
 # The blow sets out from the plate for this mouth.
 func send(index: int) -> void:
 	seams[index].age = 0.0
+
+
+# Whether the seventh lamp's cage is drawn, and lit.
+func cage_shown() -> bool:
+	return lantern.is_visible_in_tree()
+
+
+func cage_lit() -> bool:
+	return cage_shown() and lantern.get_child(0).material_override == _glow
 
 
 # How far the blow has come along the seam: 0 at the plate, 1 at the mouth, below 0 while none runs.
@@ -419,19 +434,6 @@ func kick(index: int) -> void:
 	kicks[index] = 0.0
 
 
-func _disc(radius: float, depth: float, material: Material) -> MeshInstance3D:
-	var disc := CylinderMesh.new()
-	disc.top_radius = radius
-	disc.bottom_radius = radius
-	disc.height = depth
-	var node := MeshInstance3D.new()
-	node.mesh = disc
-	node.material_override = material
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(node)
-	return node
-
-
 # Only the glass lights up. Keep the stake in the bank between answers.
 func _lamp(at: Vector3, tall: bool, label: String) -> MeshInstance3D:
 	var post := (TALL if tall else LOW).instantiate() as Node3D
@@ -450,6 +452,9 @@ func _lamp(at: Vector3, tall: bool, label: String) -> MeshInstance3D:
 func drain(left: int) -> void:
 	deck.set_stage(left)
 	lantern.visible = left <= 1
+	lantern.scale = Vector3.ONE
+	for rib: MeshInstance3D in lantern.get_children():
+		rib.material_override = _glow if left > 0 else _iron
 	level = 0.0 if left <= 1 else (left - 1) * full / 3.0
 	if left == 1:
 		for i in lamps.size() - 1:
@@ -463,15 +468,20 @@ func drain(left: int) -> void:
 
 
 # The last break: every light that was on goes out, one after another, tube by tube and then
-# down the line of lamps, and the seventh stays. It runs on its own, the fight being over.
+# down the line of lamps, and the seventh stays. Its cage says where the fight goes on, so with the last blow it is dark and
+# folds away, clear of the gates. It runs on its own, the fight being over.
 func _process(delta: float) -> void:
+	_unasked += delta
+	if _unasked > UNASKED_S:
+		leave_view()
 	if dark < 0.0:
 		return
 	dark += delta
 	deck.fold(dark)
 	for seam in seams:
 		_lay(seam, dark < TUBE_OUT_S)
-	lantern.rotate_y(delta * 0.85)
+	lantern.visible = dark < CAGE_OUT_S
+	lantern.scale = Vector3.ONE * maxf(0.01, 1.0 - dark / CAGE_OUT_S)
 	for i in strings.size():
 		var on := dark < TUBE_OUT_S * (i + 1)
 		spills[i].visible = on
@@ -490,13 +500,15 @@ func _process(delta: float) -> void:
 # from the lens to the ball is not drawn, and comes back once it is well clear of it. Only its layers
 # change, so whatever the Warden itself shows or hides stays its own.
 func clear_view(body: Node3D, ball: Vector3) -> void:
+	_unasked = 0.0
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return
 	var lens := camera.global_position
 	# The reach around the line ends at the ball, so what stands behind the ball stays whole.
 	var end := ball.move_toward(lens, LINE_M)
-	for part: GeometryInstance3D in body.find_children("*", "GeometryInstance3D", true, false):
+	_looked = body.find_children("*", "GeometryInstance3D", true, false)
+	for part: GeometryInstance3D in _looked:
 		var gone := part.has_meta("clear_layers")
 		var reach := LINE_M + (LINE_SLACK_M if gone else 0.0)
 		var box := (part.global_transform * part.get_aabb()).grow(reach)
@@ -514,6 +526,21 @@ func beckon(on: bool) -> void:
 		bulb.visible = on
 
 
+# He is beaten, left or set aside: what clear_view() took off its layers gets them back, and nothing else. Whoever gave a
+# part other layers since wants it so.
+func leave_view() -> void:
+	for part: Variant in _looked:
+		if is_instance_valid(part) and part.has_meta("clear_layers"):
+			if part.layers == 0:
+				part.layers = part.get_meta("clear_layers")
+			part.remove_meta("clear_layers")
+	_looked = []
+
+
+func _exit_tree() -> void:
+	leave_view()
+
+
 # The pool closes over the floor once the fight is won. The lamps ride up with it.
 func float_on(surface: float) -> void:
 	for lamp in lamps:
@@ -526,8 +553,7 @@ func float_on(surface: float) -> void:
 func pose(delta: float, lit: int, age: float, alternate := -1) -> void:
 	if lantern.visible and dark < 0.0:
 		lantern.rotate_y(delta * 0.85)
-	water.position.y = move_toward(water.position.y, level, delta * 5.0)
-	water.visible = water.position.y > 0.1
+	water.stand(move_toward(water.level, level, delta * 5.0))
 	flash = maxf(0.0, flash - delta)
 	deck.light(_glow if flash > 0.0 else null)
 	if dark >= 0.0:

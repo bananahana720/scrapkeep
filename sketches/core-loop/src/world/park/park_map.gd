@@ -2,6 +2,7 @@ extends "res://src/world/stage_map.gd"
 
 
 const DamRide := preload("res://src/world/park/dam_ride.gd")
+const ExitNet := preload("res://src/world/park/exit_net.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
@@ -142,6 +143,11 @@ func exit_ride(rows, cruise: float, heading: Vector3, ground := Callable()):
 		return null
 	var rig = rows.landmark.get_node_or_null("DamRig") if rows != null and rows.landmark != null else null
 	return DamRide.new(exit, cruise, rig, heading, ground)
+
+
+# The net under this park's way out, or null where the park has no row for one.
+func exit_net():
+	return ExitNet.new(ExitNet.ROWS[title], gate_slots) if ExitNet.ROWS.has(title) and not gate_slots.is_empty() else null
 
 
 func handover() -> Dictionary:

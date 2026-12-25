@@ -17,7 +17,7 @@
     {"id": "gypsum_net", "name": "Gypsum Net Span", "rect": [-380, 160, 760, 560], "grade": "islands_net"}
   ],
   "cable_rows": [],
-  "landmark": {"id": "hanging_isle", "kind": "sky_island", "at": [0, 520], "size": [180, 318, 180], "yaw_deg": 0, "recipe": "landmark_sky_island", "budget": "hero_landmark", "sight_top": [0, 400, 520], "sight_share": 0.85, "beacon": [0, 530], "reach_m": 120, "warden": {"mounting": "under_island", "anchor": [0, 66, 520], "path": [], "hardpoints": 3, "family": "mind", "harpoon_anchor": true}, "bay_dock": {"at": [0, 628], "facing_deg": 0}, "gate_slots": [{"at": [-20, 668], "facing_deg": 0}, {"at": [0, 668], "facing_deg": 0}, {"at": [20, 668], "facing_deg": 0}], "light": "ancient_beam", "music": "landmark_hum", "fragment": "ancient_keel_grip"},
+  "landmark": {"id": "hanging_isle", "kind": "sky_island", "at": [0, 520], "size": [180, 318, 180], "yaw_deg": 0, "recipe": "landmark_sky_island", "budget": "hero_landmark", "sight_top": [0, 400, 520], "sight_share": 0.85, "beacon": [0, 530], "goal_stops": [{"at": [0, -400], "until": [-380, -400, 380, -140]}, {"at": [0, -110], "until": [-380, -140, 380, 10]}, {"at": [-67, 45], "until": [-380, 10, 380, 720]}], "reach_m": 120, "warden": {"mounting": "under_island", "anchor": [0, 66, 520], "path": [], "hardpoints": 3, "family": "mind", "harpoon_anchor": true}, "bay_dock": {"at": [0, 628], "facing_deg": 0}, "gate_slots": [{"at": [-20, 668], "facing_deg": 0}, {"at": [0, 668], "facing_deg": 0}, {"at": [20, 668], "facing_deg": 0}], "light": "ancient_beam", "music": "landmark_hum", "fragment": "ancient_keel_grip"},
   "waymarks": ["drop_in", "tram_halt", "loom_deck", "landmark"],
   "routes": [
     {"id": "main", "from": "drop_in", "to": "landmark", "via": ["lookout_mesa", "glide_halt", "tram_halt", "glide_fins", "loom_deck", "glide_bowl", "net_bowl"]},
@@ -103,21 +103,21 @@
   "contraption_rows": [
     {"id": "lookout_slipstream", "kind": "glaze", "site": "lookout_mesa", "recipe": "geyser_vent", "finish": "wind", "strips": [[0, -652, 0, 76, 0, 36]], "push": 9, "cap": 26, "sheen": true},
     {"id": "loom_quay_canvas", "kind": "glaze", "site": "loom_deck", "recipe": "geyser_vent", "finish": "wind", "strips": [[-130, -40, 270, 88, 0, 30]], "push": 9, "cap": 26, "sheen": true},
-    {"id": "loom_kite_canvas", "kind": "glaze", "site": "loom_deck", "recipe": "geyser_vent", "finish": "wind", "strips": [[99, -40, 90, 80, 0, 30]], "push": 9, "cap": 26, "sheen": true},
-    {"id": "tramway", "kind": "cable", "site": "tram_halt", "recipe": "gauge", "finish": "wind", "from": [0, 80, -400], "to": [0, 122, -335], "radius": 8.0, "floor": 24.0, "car": {"beat": "tram_halt", "at_m": 42, "size": 2.2, "pulls": 34}},
-    {"id": "stray_line", "kind": "cable", "site": "stray_rock", "recipe": "gauge", "finish": "wind", "from": [-150, 65, 161], "to": [-146, 79, 112], "radius": 5.0, "floor": 20.0},
-    {"id": "long_tram", "kind": "cable", "site": "loom_deck", "recipe": "gauge", "finish": "wind", "from": [-67, 79, 45], "to": [-34, 76, 345], "radius": 12.0, "floor": 28.0},
-    {"id": "roost_line", "kind": "cable", "site": "mooring_mesa", "recipe": "gauge", "finish": "wind", "from": [-285, 67, 115], "to": [-165, 98, 330], "radius": 12.0, "floor": 28.0},
-    {"id": "kite_string", "kind": "cable", "site": "kite_roost", "recipe": "gauge", "finish": "wind", "from": [284, 68, 18], "to": [200, 105, 130], "radius": 16.0, "floor": 34.0},
-    {"id": "bullwheel_east_1", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "hoop": "ash", "from": [80, 50, 650], "to": [165, 64, 668], "radius": 7.0, "floor": 30.0},
-    {"id": "bullwheel_east_2", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "hoop": "ash", "from": [165, 64, 668], "to": [222, 74, 630], "radius": 7.0, "floor": 30.0},
-    {"id": "bullwheel_east_3", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "hoop": "ash", "from": [222, 74, 630], "to": [227.0, 84, 580.8], "radius": 7.0, "floor": 30.0},
-    {"id": "bullwheel_east_4", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "hoop": "ash", "from": [227.0, 84, 580.8], "to": [183.5, 92, 569.2], "radius": 7.0, "floor": 30.0},
-    {"id": "bullwheel_west_1", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "hoop": "ash", "from": [-140, 50, 492], "to": [-225, 64, 475], "radius": 7.0, "floor": 30.0},
-    {"id": "bullwheel_west_2", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "hoop": "ash", "from": [-225, 64, 475], "to": [-155, 74, 345], "radius": 7.0, "floor": 30.0},
-    {"id": "bullwheel_west_3", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "hoop": "ash", "from": [-155, 74, 345], "to": [-61.25, 84, 298], "radius": 7.0, "floor": 30.0},
-    {"id": "bullwheel_west_4", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "hoop": "ash", "from": [-61.25, 84, 298], "to": [-44, 92, 325], "radius": 7.0, "floor": 30.0},
-    {"id": "bullwheel_west_5", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "hoop": "ash", "from": [-155, 74, 345], "to": [-134, 86, 384], "radius": 7.0, "floor": 30.0},
+    {"id": "loom_kite_canvas", "kind": "glaze", "site": "loom_deck", "recipe": "geyser_vent", "finish": "wind", "strips": [[99, -40, 90, 80, 0, 30]], "push": 9, "cap": 26, "sheen": true, "ends_at_walls": true},
+    {"id": "tramway", "kind": "cable", "site": "tram_halt", "recipe": "gauge", "finish": "wind", "hoop": "ash", "mast": "iron", "from": [0, 80, -400], "to": [0, 122, -335], "radius": 8.0, "floor": 24.0, "car": {"beat": "tram_halt", "at_m": 42, "size": 2.2, "pulls": 34}},
+    {"id": "stray_line", "kind": "cable", "site": "stray_rock", "recipe": "gauge", "finish": "wind", "hoop": "ash", "mast": "iron", "from": [-150, 65, 161], "to": [-146, 79, 112], "radius": 5.0, "floor": 20.0},
+    {"id": "long_tram", "kind": "cable", "site": "loom_deck", "recipe": "gauge", "finish": "wind", "hoop": "ash", "mast": "iron", "from": [-67, 79, 45], "to": [-34, 76, 345], "radius": 12.0, "floor": 28.0},
+    {"id": "roost_line", "kind": "cable", "site": "mooring_mesa", "recipe": "gauge", "finish": "wind", "hoop": "ash", "mast": "iron", "from": [-285, 67, 115], "to": [-165, 98, 330], "radius": 12.0, "floor": 28.0},
+    {"id": "kite_string", "kind": "cable", "site": "kite_roost", "recipe": "gauge", "finish": "wind", "hoop": "ash", "mast": "iron", "from": [284, 68, 18], "to": [200, 105, 130], "radius": 16.0, "floor": 34.0},
+    {"id": "bullwheel_east_1", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "hoop": "ash", "mast": "iron", "from": [80, 50, 650], "to": [165, 64, 668], "radius": 7.0, "floor": 30.0},
+    {"id": "bullwheel_east_2", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "hoop": "ash", "mast": "iron", "from": [165, 64, 668], "to": [222, 74, 630], "radius": 7.0, "floor": 30.0},
+    {"id": "bullwheel_east_3", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "hoop": "ash", "mast": "iron", "from": [222, 74, 630], "to": [227.0, 84, 580.8], "radius": 7.0, "floor": 30.0},
+    {"id": "bullwheel_east_4", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "hoop": "ash", "mast": "iron", "from": [227.0, 84, 580.8], "to": [183.5, 92, 569.2], "radius": 7.0, "floor": 30.0},
+    {"id": "bullwheel_west_1", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "hoop": "ash", "mast": "iron", "from": [-140, 50, 492], "to": [-225, 64, 475], "radius": 7.0, "floor": 30.0},
+    {"id": "bullwheel_west_2", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "hoop": "ash", "mast": "iron", "from": [-225, 64, 475], "to": [-155, 74, 345], "radius": 7.0, "floor": 30.0},
+    {"id": "bullwheel_west_3", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "hoop": "ash", "mast": "iron", "from": [-155, 74, 345], "to": [-61.25, 84, 298], "radius": 7.0, "floor": 30.0},
+    {"id": "bullwheel_west_4", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "hoop": "ash", "mast": "iron", "from": [-61.25, 84, 298], "to": [-44, 92, 325], "radius": 7.0, "floor": 30.0},
+    {"id": "bullwheel_west_5", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "hoop": "ash", "mast": "iron", "from": [-155, 74, 345], "to": [-134, 86, 384], "radius": 7.0, "floor": 30.0},
     {"id": "saddle_seam", "kind": "cracked_wall", "site": "loom_deck", "recipe": "gauge", "finish": "wind", "at": [-160, 32], "size": [10, 6, 1.4], "turn": 1.2, "cache": {"at": [-166, 38]}}
   ],
   "weather_rows": [
@@ -129,10 +129,10 @@
   ],
   "activity_rows": [
     {"id": "camp_anvil", "activity": "enemy_camp", "site": "loom_yard", "at": [104, 62], "pack": ["ballast_heavy", "ballast_heavy", "line_cutter"], "pay": {"named": "rivet_plating"}},
-    {"id": "cache_east_wing", "activity": "cracked_cache", "site": "kite_roost", "at": [312, -62], "pack": [], "pay": {"rarities": ["rare"]}},
+    {"id": "cache_east_wing", "activity": "cracked_cache", "site": "kite_roost", "at": [312, -62], "face": [0, -1], "through": true, "pack": [], "pay": {"rarities": ["rare"]}},
     {"id": "bounty_ore_bench", "activity": "hauler_bounty", "site": "mooring_mesa", "at": [-250, 40], "pack": [], "pay": {"rarities": ["common", "rare"]}},
     {"id": "loom_relay", "activity": "hold_the_relay", "site": "loom_deck", "at": [104, 6], "pack": ["line_cutter", "kite_drone", "kite_drone"], "pay": {"rarities": ["common", "rare"]}},
-    {"id": "net_span_cache", "activity": "cracked_cache", "site": "loom_deck", "at": [104, 104], "pack": [], "pay": {"rarities": ["rare"]}, "bar": "blazing"}
+    {"id": "net_span_cache", "activity": "cracked_cache", "site": "loom_deck", "at": [104, 104], "face": [1, 0], "through": true, "pack": [], "pay": {"rarities": ["rare"]}, "bar": "blazing"}
   ],
   "rescue_rows": [
     {"id": "tally_cage", "site": "mooring_mesa", "at": [-288, -83], "face": [0, 1], "quest": "isles", "pilot": "tally", "prompt": "free the bookkeeper", "hang": [0, 0.6, -14]}

@@ -126,7 +126,7 @@ func plan_victory() -> Dictionary:
 	_play(rout, paid[rout])
 	for id in _chain:
 		_playing[id] = {"held": paid[id]}
-	return {"hold": hold, "veil": veil, "play_out": bool(row.get("play_out", false))}
+	return {"hold": hold, "veil": veil, "play_out": bool(row.get("play_out", false)), "roams": float(row.get("roams", 0.0))}
 
 
 static func matching(on: String, boss: String) -> Array[String]:

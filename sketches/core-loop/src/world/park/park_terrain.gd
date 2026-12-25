@@ -4,6 +4,9 @@ extends Node3D
 signal built
 
 static var draw_regions := true
+# The whole ground is one body. Where two bodies meet on level ground, a fast ball also hits the hidden edge of the next
+# one and hops. Within one body the engine takes such inner edges out. false gives every tile its own body.
+static var one_body := true
 
 const ShapeBounds := preload("res://src/core/shape_bounds.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
@@ -74,6 +77,7 @@ static var build_tasks := maxi(1, OS.get_processor_count() / 2)
 
 static func reset_for_tests() -> void:
 	draw_regions = true
+	one_body = true
 	build_tasks = maxi(1, OS.get_processor_count() / 2)
 	_generated_shader_code = ""
 	_override_shaders.clear()
@@ -97,9 +101,9 @@ var under := PackedFloat32Array()
 var terrain3d: Node3D
 # Id of the camera terrain3d follows. Its get_camera() crashes once that camera is freed.
 var _followed := 0
-var tiles: Array[StaticBody3D] = []
-# The height map of each tile, also after its shape has moved into a neighbour's body.
-var _floors: Array[HeightMapShape3D] = []
+var _tile_shapes: Array[Array] = []
+# The body that takes the next shapes. It enters the tree with all of them: in there each shape would build it anew.
+var _open_body: StaticBody3D
 var worker_pieces := 0
 var phase := Phase.IDLE
 var slowest_usec := 0
@@ -193,18 +197,17 @@ static func slot_target(slot: int) -> Color:
 
 
 static func slot_tint(slot: int, map_id := "") -> Color:
-	match slot:
-		SLOT_CONCRETE:
-			return MULT_CONCRETE
-		SLOT_TAILINGS:
-			return MULT_TAILINGS
-		SLOT_BASALT:
-			if not map_id.is_empty():
-				var ground: Dictionary = ParkDefs.FLOOR_PATCHES.get(map_id, {}).get("ground", {})
-				if ground.has("basalt"):
-					var b: Color = ground["basalt"]
-					return Color(b.r, b.g, b.b, float(COLOR_ALPHA_BYTE) / 255.0)
-			return MULT_BASALT
+	if slot == SLOT_CONCRETE:
+		return MULT_CONCRETE
+	if slot == SLOT_TAILINGS:
+		return MULT_TAILINGS
+	if slot == SLOT_BASALT:
+		if not map_id.is_empty():
+			var ground: Dictionary = ParkDefs.FLOOR_PATCHES.get(map_id, {}).get("ground", {})
+			if ground.has("basalt"):
+				var b: Color = ground["basalt"]
+				return Color(b.r, b.g, b.b, float(COLOR_ALPHA_BYTE) / 255.0)
+		return MULT_BASALT
 	return Color(1.0, 1.0, 1.0, float(COLOR_ALPHA_BYTE) / 255.0)
 
 
@@ -680,7 +683,9 @@ func start(id: String, map: RefCounted, threaded: bool, render: Node3D = null) -
 	_build = _make_build_state()
 	if threaded:
 		phase = Phase.LOADING
-		_task = WorkerThreadPool.add_task(_load_state.bind(_build), false, "park_terrain load %s" % id)
+		if _build.surface != null:
+			_build.surface.ask(id)
+		_read_when_scans_are_here(false)
 		BuildBudget.mark_priority(1)
 		set_process(true)
 	else:
@@ -688,6 +693,14 @@ func start(id: String, map: RefCounted, threaded: bool, render: Node3D = null) -
 		_adopt_load(_build)
 		_start_build(-1)
 		finish()
+
+
+func _read_when_scans_are_here(block: bool) -> void:
+	if _build.surface != null:
+		if not block and not _build.surface.has_arrived():
+			return
+		_build.surface.receive()
+	_task = WorkerThreadPool.add_task(_load_state.bind(_build), false, "park_terrain load %s" % map_id)
 
 
 func _make_build_state() -> BuildState:
@@ -776,7 +789,7 @@ func _ready() -> void:
 
 
 func has_active_workers() -> bool:
-	return _task != -1 or _group != -1 or _shape_group != -1 or _shape_space.is_valid()
+	return phase == Phase.LOADING or _group != -1 or _shape_group != -1 or _shape_space.is_valid()
 
 
 # Terrain3D 1.0.2 recentres only on physics ticks. A camera can cut after the
@@ -820,6 +833,8 @@ func stop_build() -> void:
 		elif holder_group != null:
 			(holder_group as Node).free()
 	_holders.clear()
+	if is_instance_valid(_open_body):
+		_open_body.free()
 	if phase != Phase.READY:
 		phase = Phase.IDLE
 
@@ -869,7 +884,9 @@ func meter(frames: int) -> void:
 func _pump(block := false) -> void:
 	match phase:
 		Phase.LOADING:
-			if block or WorkerThreadPool.is_task_completed(_task):
+			if _task == -1:
+				_read_when_scans_are_here(block)
+			if _task != -1 and (block or WorkerThreadPool.is_task_completed(_task)):
 				WorkerThreadPool.wait_for_task_completion(_task)
 				_task = -1
 				_adopt_load(_build)
@@ -906,7 +923,7 @@ static func _load_state(state: BuildState) -> void:
 	if state.cancel.is_stopped():
 		return
 	if is_instance_valid(state.surface):
-		var park: Dictionary = state.map.park if is_instance_valid(state.map) and "park" in state.map else {}
+		var park: Dictionary = state.map.park if is_instance_valid(state.map) and typeof(state.map.get("park")) == TYPE_DICTIONARY else {}
 		var tracks: Array = park.get("trace_rows", []).filter(func(row: Dictionary) -> bool: return String(row["kind"]) == "track").map(func(row: Dictionary) -> Array: return row["points"])
 		state.surface.load_park(state.map_id, park.get("park_rows", []), tracks)
 	var dir := bake_dir(state.map_id)
@@ -1001,7 +1018,7 @@ static func _load_tints_state(state: BuildState, path: String) -> void:
 	state.tints = feather(image, state.cancel if OS.get_thread_caller_id() != OS.get_main_thread_id() else null)
 	if state.cancel.is_stopped():
 		return
-	if is_instance_valid(state.map) and "park" in state.map:
+	if is_instance_valid(state.map) and typeof(state.map.get("park")) == TYPE_DICTIONARY:
 		var patch: Dictionary = FLOOR_PATCHES.get(state.map_id, {})
 		var ground_cfg: Dictionary = patch.get("ground", {})
 		var wear := paint_wear(state.tints, (state.map.park.get("wear_rows", []) as Array) + (patch.get("aprons", []) as Array), state.cancel, bool(ground_cfg.get("cloth_load", false)))
@@ -1600,8 +1617,7 @@ func _attach_step(deadline: int) -> void:
 			_shapes_ahead(deadline)
 			return
 		_map_wait = 0
-		terrain3d.data.update_maps(MAP_TYPES[_next_map], true, false)
-		_next_map += 1
+		_next_map = renew_map(terrain3d.data, _next_map)
 		if deadline >= 0:
 			return
 	if _next_map < MAP_TYPES.size():
@@ -1624,6 +1640,15 @@ func _attach_step(deadline: int) -> void:
 	phase = Phase.READY
 	set_process(false)
 	built.emit()
+
+
+# Uploads one ground map, in the order of MAP_TYPES, and returns which comes next.
+# A Terrain3D without any maps makes all three at the first call. Asked for the next ones, it would throw away
+# two that the card has only just been given. Freeing an array that soon can crash the graphics driver (Godot 4.7.2).
+static func renew_map(data: Object, at: int) -> int:
+	var makes_all: bool = not data.get_height_maps_rid().is_valid()
+	data.update_maps(MAP_TYPES[at], true, false)
+	return MAP_TYPES.size() if makes_all else at + 1
 
 
 static func tile_fits(added: int, now: int, deadline: int, last_usec: int) -> bool:
@@ -1710,38 +1735,36 @@ func _add_tile(t: int) -> void:
 		_holders[t] = null
 	else:
 		group = _holder(tile)
-	var body := StaticBody3D.new()
-	body.name = "Tile%d_%d" % [t % TILES_PER_SIDE, t / TILES_PER_SIDE]
+	if _open_body == null:
+		_open_body = StaticBody3D.new()
+		_open_body.name = "TileAll" if one_body else "Tile%d_%d" % [t % TILES_PER_SIDE, t / TILES_PER_SIDE]
 	for h in group:
-		body.add_child(h)
-	_tiles_root.add_child(body)
-	# Remember bounds after set_shape() and tree entry so debug-color setup cannot fire shape.changed and clear them.
+		_open_body.add_child(h)
+	# Remember bounds after set_shape() so debug-color setup cannot fire shape.changed and clear them.
 	ShapeBounds.remember(group[0].shape, tile.bounds)
 	if group.size() > 1:
 		ShapeBounds.remember(group[1].shape, tile.collar_bounds)
-	ShapeBounds.seal_static(body)
-	tiles.append(body)
-	_floors.append(group[0].shape)
+	_tile_shapes.append(group)
+	if one_body and _tile_shapes.size() < TILE_COUNT:
+		return
+	_tiles_root.add_child(_open_body)
+	ShapeBounds.seal_static(_open_body)
+	_open_body = null
 
 
-# Makes one body of all ground tiles this circle touches. Where two bodies meet on level ground, a fast ball also hits the
-# hidden edge of the next one and hops. Within one body the engine takes such inner edges out.
-func join_tiles(at: Vector2, radius_m: float) -> void:
-	assert(tiles.size() == TILE_COUNT, "park terrain: tiles joined before all of them stand")
-	var low := Vector2i(((at - Vector2.ONE * radius_m + Vector2.ONE * HALF) / TILE_M).floor()).clampi(0, TILES_PER_SIDE - 1)
-	var high := Vector2i(((at + Vector2.ONE * radius_m + Vector2.ONE * HALF) / TILE_M).floor()).clampi(0, TILES_PER_SIDE - 1)
-	var one := tiles[low.y * TILES_PER_SIDE + low.x]
-	for ty in range(low.y, high.y + 1):
-		for tx in range(low.x, high.x + 1):
-			var body := tiles[ty * TILES_PER_SIDE + tx]
-			if body != one:
-				for shape in body.get_children():
-					shape.reparent(one)
+func tile_count() -> int:
+	return _tile_shapes.size()
 
 
+# What is solid in one tile, counted row by row: its height map, then the rim of its holes if it has any.
+func tile_shapes(t: int) -> Array[CollisionShape3D]:
+	return _tile_shapes[t]
+
+
+# One call costs about 1.5 ms, because the whole ground is one body and is put together again: never call it in a fight.
 func carve_heights(center: Vector2, radius_m: float, depth_m: float) -> Dictionary:
 	var started := Time.get_ticks_usec()
-	if tiles.size() != TILE_COUNT or heights.size() != SIDE * SIDE or radius_m <= 0.0:
+	if _tile_shapes.size() != TILE_COUNT or heights.size() != SIDE * SIDE or radius_m <= 0.0:
 		return {"usec": 0, "vertices": 0, "shapes": 0, "mode": "option_b_100x81"}
 	var i0 := maxi(0, floori((center.x - radius_m + HALF) / STEP))
 	var i1 := mini(CELLS, ceili((center.x + radius_m + HALF) / STEP))
@@ -1777,7 +1800,7 @@ func carve_heights(center: Vector2, radius_m: float, depth_m: float) -> Dictiona
 			var ti0 := tx * TILE_CELLS
 			var li_lo := maxi(0, i0 - ti0)
 			var li_hi := mini(TILE_CELLS, i1 - ti0)
-			var hm := _floors[ty * TILES_PER_SIDE + tx]
+			var hm: HeightMapShape3D = _tile_shapes[ty * TILES_PER_SIDE + tx][0].shape
 			var old_bounds := ShapeBounds.of(hm)
 			var min_y := old_bounds.position.y
 			var max_y := old_bounds.end.y

@@ -280,11 +280,9 @@ func _look_at_trophy(moment: String, screen: Rect2, ball: Rect2) -> void:
 
 
 # While a ride or a fall holds the screen back, no card comes up and nothing on the hushed list
-# shows; what was due then comes once it lets go. A pilot's first words that were up before it
-# finish, and nothing else comes up under it.
+# shows; what was due then comes once it lets go.
 func _held_back(moment: String, hold: Callable, hushed: Array) -> void:
 	_everything()
-	var first_words: bool = _busy().kept()
 	hold.call(true)
 	await _watch(moment, 1.0)
 	_everything()
@@ -292,10 +290,8 @@ func _held_back(moment: String, hold: Callable, hushed: Array) -> void:
 	var words := []
 	for i in 90:
 		await process_frame
-		first_words = first_words and _busy().kept()
 		for card in _cards():
-			if not (first_words and card["name"] == "crew line"):
-				shown.append(card["name"])
+			shown.append(card["name"])
 		for name in hushed:
 			var node: CanvasItem = _game.hud.card_nodes()[name]
 			if node != null and node.is_visible_in_tree() and _alpha(node) > SEEN_ALPHA:
@@ -307,8 +303,7 @@ func _held_back(moment: String, hold: Callable, hushed: Array) -> void:
 	for i in 600:
 		await process_frame
 		_look(moment)
-		first_words = first_words and _busy().kept()
-		came = came or not (first_words or _cards().is_empty())
+		came = came or not _cards().is_empty()
 	_t.check("%s: what waited comes afterwards" % moment, came, "waiting %s" % [_busy().waiting()])
 
 
@@ -719,7 +714,7 @@ func _run() -> void:
 	_game.player.reset_to(_game.world.activities.sites[0].global_position + Vector3.UP * 30.0)
 	_game.hud.clear_toasts()
 	ClearScreen.cards(_game)
-	await _held_back("a ride through a tube", func(on: bool): _busy().ride("test", on), ["job line", "key prompts", "radio chip"])
+	await _held_back("a ride through a tube", func(on: bool): _game.ctx.carry.ride("test", on), ["job line", "key prompts", "radio chip"])
 	var faller := Faller.new()
 	_game.add_child(faller)
 	await _held_back("a big enemy falling", func(on: bool):

@@ -20,8 +20,10 @@ const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 #   - when the fight ends the synergy and the find come one at a time, oldest first, with the rest between two small
 #     gifts between them, not before the screen has been quiet for two seconds; the five unlock notes stay waiting;
 #   - a death is not a run end: after a death and a retry the notes are still kept;
-#   - when the run ends a banner card or a crate still waiting is dropped; the ended run's page keeps the notes back,
-#     and once it is closed they come up, one at a time;
+#   - when the run ends the unlock cards come up on the end page, one at a time, and a banner card
+#     or a crate still waiting is dropped;
+#   - the field note's pill asks for a key the end page does not answer, so it waits until the page
+#     is left;
 #   - planted control: with no fight a synergy card shows, so the "none shows" check can see a card.
 
 const SETTLE_S := ScreenBusy.SETTLE
@@ -129,7 +131,6 @@ func _run() -> void:
 	# The hello is asked for at the end of the frame: put away after it, it cannot come before the cards.
 	await _frames(3)
 	ClearScreen.now(_game)
-	ClearScreen.openings_heard(_game)
 	await _settle(1.0)
 	_t.check("the look card exists", _look_id() != "", "row '%s'" % _look_id())
 	_t.check("a fleet-grade part exists", _rare_part() != "", "part '%s'" % _rare_part())
@@ -204,8 +205,6 @@ func _run() -> void:
 	var crate_waits: Array = _crate_state()
 	_game.flow._end_run(false)
 	_game.events.pressure_changed.emit(0.0)
-	_t.eq("the ended run's page is not covered by a note", await _collect(SETTLE_S + SLACK_S), [])
-	_game.flow.show_title()
 	var late: Array = []
 	var two := false
 	var waiting: int = _game.hud.tune_waiting().size() + _game.hud.ach_waiting().size()
@@ -217,9 +216,14 @@ func _run() -> void:
 		late.append_array(now)
 	_t.eq("a crate was waiting before the run ended", crate_waits, [1, false])
 	_t.check("after the run the unlock notes come up, one at a time",
-		["record", "achievement", "note"].all(func(kind): return kind in late) and not two, "seen %s, two at once %s" % [late.filter(func(k): return k != "note"), two])
+		["record", "achievement"].all(func(kind): return kind in late) and not two, "seen %s, two at once %s" % [late, two])
+	_t.check("the field note's pill stays off the end page", not "note" in late and _game.flow.state_name() == "summary",
+		"seen %s in %s" % [late, _game.flow.state_name()])
 	_t.check("the waiting banner and crate are dropped", not "synergy" in late and not "fleet grade" in late
 		and _crate_state() + [_game.presentation.banner.queued()] == [0, false, 0], "seen %s, crate %s" % [late.has("synergy"), _crate_state()])
+	_game.flow.show_title()
+	var after: Array = await _collect(SETTLE_S + _game.hud.LORE_TOTAL)
+	_t.check("the field note comes once the end page is left", "note" in after, "seen %s" % [after])
 	_game.presentation.ceremony.crest_armed = false
 
 	quit(_t.verdict())
