@@ -909,7 +909,7 @@ func _take_up(held: Dictionary) -> void:
 		return
 	if held.now.run.has("codex_run") and ctx.get("codex") != null:
 		ctx.codex.resume_marks(held.now.run.codex_run)
-	_keep_found_pieces()
+	persist_companion()
 	if ctx.progress != null:
 		ctx.progress.reconcile_settled()
 	if ctx.build != null and ctx.build.has_method("sync_relics"):
@@ -1079,13 +1079,19 @@ func profile_companion() -> Dictionary:
 	return fixed[0]
 
 
+# A piece the player's own save knows and the run does not was found after the run was last saved. It comes back the
+# way the player left the companion there: fitted, if it was.
 func _keep_found_pieces() -> void:
 	if ctx.profile == null:
 		return
 	var companion_script := load(COMPANION_PATH) as Script
-	for id in profile_companion().get("owned", []):
-		if not ctx.run.companion.get("owned", []).has(id):
-			ctx.run.companion = companion_script.call("with_piece", ctx.run.companion, String(id))
+	var left := profile_companion()
+	var known: Array = ctx.run.companion.get("owned", [])
+	var found: Array = left.get("owned", []).filter(func(id): return not known.has(id))
+	for id in found:
+		ctx.run.companion = companion_script.call("with_piece", ctx.run.companion, String(id))
+	if found.any(func(id): return left.get("sockets", []).has(id)):
+		ctx.run.fit_companion(left["sockets"])
 
 
 func persist_companion() -> void:
