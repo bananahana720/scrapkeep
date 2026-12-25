@@ -333,11 +333,13 @@ func _make(row: Dictionary) -> Load:
 func _make_cart(l: Load) -> void:
 	var cart := _model("pit_ore_cart", l.origin, l.basis, l.root)
 	l.whole = cart
+	# Whichever part the ball meets first pays: the others go with it and pay nothing.
+	var give := {"scrap_reward": int(l.row.get("scrap_reward", 0))}
 	for side in [-1.0, 1.0]:
 		var chock := _model("pit_ore_chock", l.world(Vector3(side * 1.1, 0.0, 2.35)), l.basis, l.root)
 		l.data["chock%d" % int(side)] = chock
-		_part(l, "chock%d" % int(side), Vector3(side * 1.1, 0.25, 2.35), Vector3(0.6, 0.5, 0.9), 10.0)
-	_part(l, "cart", Vector3(0.0, CART_SIZE.y * 0.5, 0.0), CART_SIZE, 40.0)
+		_part(l, "chock%d" % int(side), Vector3(side * 1.1, 0.25, 2.35), Vector3(0.6, 0.5, 0.9), 10.0, give)
+	_part(l, "cart", Vector3(0.0, CART_SIZE.y * 0.5, 0.0), CART_SIZE, 40.0, give)
 
 
 func _lay_rails(l: Load) -> void:
@@ -578,7 +580,7 @@ func _part(l: Load, part: String, centre: Vector3, size: Vector3, hp: float, ext
 		"yaw_deg": rad_to_deg(l.basis.get_euler().y), "hp": hp, "scrap_reward": 0, "family": "timber",
 		"dust_kind": DUST[l.kind], "drawn": false,
 		"on_break": func(id: String, at: Vector3) -> void: _knocked(id, at)}
-	row.merge(extra)
+	row.merge(extra, true)
 	_ctx.pieces.add_piece(row)
 
 
