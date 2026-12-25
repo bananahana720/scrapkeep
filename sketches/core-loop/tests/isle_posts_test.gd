@@ -5,6 +5,8 @@ extends "res://tests/isle_again_test.gd"
 # ball breaks one, as it breaks other things of the park. A retry builds them new. When the Warden is beaten the ones that are
 # left stay in the park with their sails down, and a ball still breaks them. When the park is loaded again with the Warden
 # beaten, from the title or by a game that was closed, none is built and nothing stands in their places.
+# What the park can break is what is seen: no post is left in its list whose sign has gone, and none is seen that is not in it.
+# PLANT --plant-ghost -> [the park lists the posts that are seen, and no other]
 # PLANT --plant-built -> [no post is built]
 # PLANT --plant-few -> [four posts stand]
 # PLANT --plant-hard -> [a ball breaks a post]
@@ -35,6 +37,7 @@ func _go() -> void:
 	await _wait(3.0)
 	var left := _signs()
 	t.check(_named("the posts that are left stay when he is beaten"), left.size() == 2 and _whole().size() >= 1 and not T.plant_active("--plant-lost"), "%d signs, whole: %s" % [left.size(), _whole()])
+	_no_ghost("when he is beaten")
 	for board: Node3D in left:
 		for sails: Node3D in board.find_children("*Carriage", "Node3D", true, false):
 			t.check(_named("their sails are down"), sails.global_position.y < _floor(sails.global_position.x, sails.global_position.z) + 7.0, "%.1f m up" % (sails.global_position.y - _floor(sails.global_position.x, sails.global_position.z)))
@@ -68,6 +71,7 @@ func _none_stand(when: String) -> void:
 			game.world.contraptions[5].add_child(board)
 	await _wait(0.5)
 	t.check(_named("no post is built %s" % when), _signs().is_empty() and _whole().is_empty(), "%d signs, %s" % [_signs().size(), _whole()])
+	_no_ghost(when)
 	for wheel: Dictionary in Islands.WHEELS:
 		for side: float in [-1.0, 1.0]:
 			var at: Vector3 = wheel.mouth + wheel.way.normalized().cross(Vector3.UP) * Islands.POSTS_M * side
@@ -101,6 +105,7 @@ func _whole() -> Array:
 func _stand_whole(when: String) -> void:
 	var count := _whole().size() - (1 if T.plant_active("--plant-few") else 0)
 	t.check(_named("four posts stand %s" % when), count == 4 and _signs().size() == 2, "%d in the park's list, %d signs" % [count, _signs().size()])
+	_no_ghost(when)
 	for board: Node3D in _signs():
 		for foot: MeshInstance3D in board.find_children("Foot", "MeshInstance3D", true, false):
 			var at: Vector3 = foot.global_transform * foot.get_aabb().position
@@ -108,6 +113,22 @@ func _stand_whole(when: String) -> void:
 			# The foot goes 1 m into the ground.
 			var over := at.y + 1.0 - _floor(post.x, post.z)
 			t.check(_named("a post stands on the ground %s" % when), absf(over) < 0.6, "%.2f m over it at (%.0f, %.0f)" % [over, post.x, post.z])
+
+
+func _no_ghost(when: String) -> void:
+	var pieces = game.ctx.destructibles
+	var seen: Array[Vector2] = []
+	for board: Node3D in _signs():
+		for shaft: Node3D in board.find_children("*Shaft", "Node3D", true, false):
+			if shaft.is_visible_in_tree():
+				seen.append(Vector2(shaft.global_position.x, shaft.global_position.z))
+	var listed := _whole().map(func(id: String) -> Vector2:
+		var at: Vector3 = pieces.bounds_of(id).get_center()
+		return Vector2(at.x, at.z))
+	if T.plant_active("--plant-ghost"):
+		listed.append(Vector2.ZERO)
+	t.check(_named("the park lists the posts that are seen, and no other, %s" % when), seen.size() == listed.size()
+			and seen.all(func(at: Vector2) -> bool: return listed.any(func(other: Vector2) -> bool: return at.distance_to(other) < 0.5)), "seen %s, listed %s" % [seen, listed])
 
 
 func _ram(side: String, when: String) -> void:
