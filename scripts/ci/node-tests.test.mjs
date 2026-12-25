@@ -331,7 +331,11 @@ test("a node test that needs Godot runs once in the Godot job of every pull requ
   assert.ok(ENGINE_TESTS.length > 0);
   assert.deepEqual(picked(true), [...ENGINE_TESTS]);
   assert.deepEqual(picked(false), []);
-  for (const changed of ["scripts/cards.mjs", "sketches/core-loop/src/ui/badge.gd", ".github/workflows/ci.yml"]) {
+  for (const changed of [
+    "scripts/cards.mjs",
+    "sketches/core-loop/src/ui/badge.gd",
+    ".github/workflows/ci.yml",
+  ]) {
     const { node, godot } = classifyAffected([changed]);
     assert.deepEqual({ node, godot }, { node: true, godot: true }, changed);
   }
