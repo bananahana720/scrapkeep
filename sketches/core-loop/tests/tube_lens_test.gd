@@ -4,11 +4,14 @@ extends SceneTree
 # The lens in park_sinkhole's corkscrew where the ride is hardest to show. Rules:
 # - when the tube takes the lens or gives it back, the eye does not step against the ball, whichever way the
 #   player looks, for a ball that rolls in, out, or back out after it was sent in backwards
+# - beside a return tube's mouth the eye never jumps, for a ball that slants in at its edge or slips back out of it,
+#   with the view to a side. (With the view back into the tube, its wall may still cut the eye short.)
 # - the look stays the player's own: nothing here turns it
 # - with the view 50 degrees to a side some of the ball is seen all the way, with 35 most of it
 # - the picture opens for that only when it must: a ride looked at within 25 degrees opens it a little at most
 # Plants: without the easing the eye steps by more than half a metre, and a picture that never opens loses the
-# whole ball at 50 degrees.
+# whole ball at 50 degrees. A lens put into the bore in one picture jumps, and so does one held to its
+# pace only when the whole step is gone.
 
 const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
@@ -26,6 +29,10 @@ const TILT := -0.30
 const STEP_MOST := 0.15
 # Pictures watched after a change. A ball lands soon after it leaves, and a landing shakes the lens by design.
 const NEAR_CHANGE := 4
+# A metre of eye in one picture reads as a cut.
+const JUMP_MOST := 1.0
+const BRUSH_S := 3.0
+const RETURN_TUBE := "ring_tube_2"
 const RIDE_S := 16.0
 const BOOSTED := 38.0
 const LITTLE_DEG := 10.0
@@ -36,6 +43,20 @@ class StepLens extends Chase:
 		pass
 
 
+# In the bore at once.
+class SnapLens extends Chase:
+	func _ease_room(ball: Vector3, floor_at: Callable) -> void:
+		super(ball, floor_at)
+		cam.global_position = _inside(cam.global_position)
+
+
+# Not held to its pace while anything is left of the step from the mouth.
+class LateFollowLens extends Chase:
+	func _follow_lens(ball: Vector3, floor_at: Callable, way: LensWay) -> void:
+		if _room_seam == Vector3.ZERO:
+			super(ball, floor_at, way)
+
+
 class FixedPicture extends Chase:
 	func _open_picture(_seen: Vector3) -> void:
 		pass
@@ -44,6 +65,8 @@ class FixedPicture extends Chase:
 # Keeps the longest step of the eye against the ball just after the lens changes hands, and how far the picture opened.
 class Watch extends TubeTest.Picture:
 	var step := 0.0
+	# The longest step at any time since the first change.
+	var jump := 0.0
 	var where := ""
 	var changes := 0
 	var opened := 0.0
@@ -65,6 +88,8 @@ class Watch extends TubeTest.Picture:
 			if _eye.distance_to(_was) > step:
 				step = _eye.distance_to(_was)
 				where = "%d m, %d pictures after" % [tube.metres(lens.target.shown_position()), _since]
+		if changes > 0 and _was.is_finite():
+			jump = maxf(jump, _eye.distance_to(_was))
 		_was = _eye
 		opened = maxf(opened, lens.cam.fov - Chase.FOV_CAP)
 		turned = maxf(turned, Vector2(lens.yaw, lens.pitch).distance_to(look))
@@ -86,14 +111,8 @@ func _run() -> void:
 	terrain = Terrain.new({"DEFS": Parks.DEFS.filter(func(d): return d["map"] == "park_sinkhole")})
 	terrain.build(world)
 	terrain.use(1)
-	var spec: Dictionary = terrain.map().contraptions.filter(func(c): return c["kind"] == WaterTube.KIND)[0]
-	var tube := WaterTube.new()
-	world.add_child(tube)
-	tube.plan(spec, terrain.ground_callable(1))
-	while not tube.planned():
-		await physics_frame
-	tube.build()
-	await physics_frame
+	var specs: Array = terrain.map().contraptions.filter(func(c): return c["kind"] == WaterTube.KIND)
+	var tube := await _tube(specs[0])
 
 	var ways := _changes(tube.course)
 	var eased := await _watch(tube, ways, [0.0, 60.0, 180.0], func() -> Chase: return Chase.new())
@@ -112,7 +131,42 @@ func _run() -> void:
 	t.check("50 degrees to a side some of the ball is seen all the way", far.all(func(w): return w.most < 1.0 and w.some_s < 0.65), str(far))
 	var fixed := await _watch(tube, rolls, [50.0], func() -> Chase: return FixedPicture.new())
 	t.check("plant: a picture that never opens loses all of it", fixed.any(func(w): return w.most >= 1.0), str(fixed))
+
+	var back := await _tube(specs.filter(func(c): return c["id"] == RETURN_TUBE)[0])
+	var into := _slants(back.course, [55.0, -55.0], 20.0, false)
+	var away := _slants(back.course, [95.0, -95.0, -120.0], 22.0, true)
+	var mouth := await _watch(back, into + away, [90.0, -90.0], func() -> Chase: return Chase.new(), BRUSH_S)
+	t.check("the return tube takes the lens of balls at its mouth", mouth.filter(func(w): return w.changes > 0).size() >= mouth.size() / 2, str(mouth))
+	t.check("beside the mouth the eye never jumps", mouth.all(func(w): return w.jump < JUMP_MOST), str(mouth))
+	var snapped := await _watch(back, into, [90.0, -90.0], func() -> Chase: return SnapLens.new(), BRUSH_S)
+	t.check("plant: a lens put into the bore at once jumps", snapped.any(func(w): return w.jump > JUMP_MOST), str(snapped))
+	var long := await _watch(back, away, [90.0, 180.0, -90.0], func() -> Chase: return LateFollowLens.new(), BRUSH_S)
+	t.check("plant: a lens held to its pace only after the whole step jumps", long.any(func(w): return w.jump > JUMP_MOST), str(long))
 	quit(t.verdict())
+
+
+func _tube(spec: Dictionary) -> WaterTube:
+	var tube := WaterTube.new()
+	world.add_child(tube)
+	tube.plan(spec, terrain.ground_callable(1))
+	while not tube.planned():
+		await physics_frame
+	tube.build()
+	await physics_frame
+	return tube
+
+
+# Balls that slant in at the mouth's edges, or slip back out from just inside it.
+func _slants(way: WaterTube.Course, turns: Array, speed: float, out_again: bool) -> Array:
+	var out := []
+	var mouth := way.frame(-way.mouth_m)
+	for turn: float in turns:
+		var go := mouth.basis.z.rotated(Vector3.UP, deg_to_rad(turn))
+		for at: Vector3 in ([3.0, 10.0].map(func(deep: float) -> Vector3: return way.frame(-way.mouth_m + deep).origin) if out_again
+				else [-3.0, 0.0, 3.0].map(func(side: float) -> Vector3: return mouth.origin + mouth.basis.x * side - go * speed * 0.7)):
+			var bed := way.bed(at) if out_again else maxf(terrain.height(at.x, at.z), way.bed(mouth.origin))
+			out.append({"at": Vector3(at.x, bed + 1.1, at.z), "v": go * speed, "move": Vector2.ZERO})
+	return out
 
 
 # In through the mouth, out over the lip, and in at the lip backwards and out again by itself.
@@ -134,7 +188,7 @@ func _boosted(way: WaterTube.Course) -> Array:
 		return {"at": at + Vector3.UP * 2.0 + way.first.x * x, "v": way.first.z * BOOSTED, "move": Vector2(0, 1)})
 
 
-func _watch(tube: WaterTube, starts: Array, looks: Array, make: Callable) -> Array:
+func _watch(tube: WaterTube, starts: Array, looks: Array, make: Callable, seconds := RIDE_S) -> Array:
 	var rides := []
 	for start: Dictionary in starts:
 		for look: float in looks:
@@ -160,7 +214,7 @@ func _watch(tube: WaterTube, starts: Array, looks: Array, make: Callable) -> Arr
 			watch.look = Vector2(lens.yaw, lens.pitch)
 			world.add_child(watch)
 			rides.append({"look": look, "v": start.v.round(), "ball": ball, "events": events, "watch": watch})
-	for k in int(RIDE_S * Engine.physics_ticks_per_second):
+	for k in int(seconds * Engine.physics_ticks_per_second):
 		await physics_frame
 		for ride in rides:
 			ride.ball.add_external_accel(tube.push(ride.ball.ball_position(), ride.ball.state.velocity)
@@ -170,7 +224,7 @@ func _watch(tube: WaterTube, starts: Array, looks: Array, make: Callable) -> Arr
 	var out := []
 	for ride in rides:
 		var w: Watch = ride.watch
-		out.append({"look": ride.look, "v": ride.v, "changes": w.changes, "step": snappedf(w.step, 0.01), "where": w.where, "turned": w.turned,
+		out.append({"look": ride.look, "v": ride.v, "changes": w.changes, "step": snappedf(w.step, 0.01), "where": w.where, "turned": w.turned, "jump": snappedf(w.jump, 0.01),
 			"most": snappedf(w.most, 0.01), "some_s": snappedf(w.some_s, 0.01), "opened": snappedf(w.opened, 0.1)})
 		w.lens.free()
 		w.free()

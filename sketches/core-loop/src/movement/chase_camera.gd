@@ -17,6 +17,11 @@ const ROOM_CLEAR_M := 7.0
 const ROOM_CROWD_COST := 4.0
 const ROOM_LET_GO := 4.0
 const ROOM_SEAM := 4.0
+# Out in the open the lens is held to its pace again once less than this is left of that step, for beside a mouth the
+# rock cuts the step short in one picture and lets it go in the next.
+const ROOM_SEAM_LAST_M := 1.0
+# A lens this near to its place in the room is in.
+const ROOM_IN_M := 0.1
 # The arms feel the rock again only from their next physics step, so the eye waits for them.
 const ROOM_SETTLE_S := 0.05
 # On the ceiling, with the view turned far to a side or steeply down, no place in the room has the
@@ -288,6 +293,8 @@ var _room_wide := 0.0
 # room held it then, and what is left of the step between the two ways of holding it.
 var _room_eye := Vector3.INF
 var _room_had := false
+# The lens is still on its way into the room, through its wall or its mouth.
+var _room_late := false
 # The same place in the player's yaw alone, for a lens the ground holds.
 var _land_eye := Vector3.INF
 var _lens_way := LensWay.FREE
@@ -500,6 +507,7 @@ func forget_lens() -> void:
 	_opened = 0.0
 	_room_seam = Vector3.ZERO
 	_room_settle = 0.0
+	_room_late = false
 
 
 func glance_at(subject: Node3D, seconds := GLANCE_SECONDS) -> void:
@@ -1062,7 +1070,7 @@ func frame_pod(floor_at := Callable(), cut_rock := Callable(), previous := Vecto
 	_ease_room(ball, floor_at)
 	if way != LensWay.ROOM:
 		# The step out of a room is the room's own to walk off.
-		if _lens_way != LensWay.ROOM and _room_seam == Vector3.ZERO:
+		if _lens_way != LensWay.ROOM and _room_settle <= 0.0 and _room_seam.length() < ROOM_SEAM_LAST_M:
 			_lens_lags = _lens_lags or way != _lens_way
 			_follow_lens(ball, floor_at, way)
 		if not _in_rock:
@@ -1202,6 +1210,7 @@ func _ease_room(ball: Vector3, floor_at: Callable) -> void:
 	var delta := _picture_step()
 	if held != _room_had and _room_eye.is_finite():
 		_room_settle = ROOM_SETTLE_S
+		_room_late = held
 	_room_had = held
 	if _room_settle > 0.0 and _room_eye.is_finite():
 		_room_settle -= delta
@@ -1212,7 +1221,9 @@ func _ease_room(ball: Vector3, floor_at: Callable) -> void:
 			_room_seam = Vector3.ZERO
 		var motion := view * _room_seam
 		if held:
-			cam.global_position = _inside(at + motion)
+			var place := _inside(at + motion)
+			_room_late = _room_late and place.distance_to(at + motion) > ROOM_IN_M
+			cam.global_position = at + motion if _room_late else place
 		else:
 			_query.transform = Transform3D(Basis.IDENTITY, at)
 			_query.motion = motion
