@@ -154,6 +154,10 @@ func _floor(at: Vector3) -> Vector3:
 
 
 # A player who only follows the arrows, and the lamp while none are lit.
+static func _warm(paint: Material) -> bool:
+	return paint is BaseMaterial3D and paint.emission_enabled and paint.emission.r > paint.emission.b * 2.0
+
+
 func _behind_the_ridge() -> void:
 	var game = _c.game
 	game.flow.enter_stage(RIDGE_STAGE, Vector3(0.0, 0.0, 14.0), false)
@@ -175,6 +179,10 @@ func _behind_the_ridge() -> void:
 		await _c.ticks(Engine.physics_ticks_per_second)
 		if i > 2 and is_equal_approx(was, _floor(pool).y):
 			break
+	# The fight's own lamps are as warm as the way to a gate. They are out by now, and the one that stays is pale.
+	var warm: Array = game.find_children("Lamp", "MeshInstance3D", true, false).filter(func(lamp: MeshInstance3D) -> bool:
+		return lamp.is_visible_in_tree() and "/Caisson/" in str(lamp.get_path()) and _warm(lamp.material_override))
+	_t.check(name + "no lamp of the fight burns warm", warm.is_empty(), "%d do" % warm.size())
 	var on := _floor(pool) + Vector3.UP * 1.1
 	_t.check(name + "(premise) a floor lies over the pool", on.y > pool.y + 2.0, "%.1f over %.1f" % [on.y, pool.y])
 	var over_pool: Array = []

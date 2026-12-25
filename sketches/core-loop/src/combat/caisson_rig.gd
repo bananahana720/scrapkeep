@@ -19,6 +19,8 @@ const ROOF_DEG := 35.0
 const WARN := 1.2
 const DANGER := 8.0
 const WARM := Color(1.0, 0.52, 0.12)
+# The seventh lamp once the fight is won. Warm light is the goal's then.
+const PALE := Color("e4ecef")
 const LINE_M := 6.0
 const LINE_SLACK_M := 1.5
 # What clear_view() hid is given back when nobody has asked for it this long, however the fight ended.
@@ -105,6 +107,7 @@ var _unasked := 0.0
 var _box := BoxMesh.new()
 var _glow: StandardMaterial3D
 var _iron: StandardMaterial3D
+var _pale: StandardMaterial3D
 var _globe := SphereMesh.new()
 
 
@@ -116,6 +119,9 @@ func build(centre: Vector3, ways: Array, terrain, bowl: Vector2) -> void:
 	Palette.fade_scenery(_glow)
 	_glow.distance_fade_min_distance = 6.0
 	_glow.distance_fade_max_distance = 11.0
+	_pale = _glow.duplicate()
+	_pale.albedo_color = PALE
+	_pale.emission = PALE
 	_iron = Paint.weathered_material(Color(0.28, 0.25, 0.23), 0.7, 0.4).duplicate()
 	Palette.fade_scenery(_iron)
 	_globe.radius = 0.6
@@ -564,8 +570,10 @@ func drain(left: int) -> void:
 			lamps[i].visible = false
 	# A rig drained to an earlier phase is a fight again: nothing of the ending runs on.
 	dark = 0.0 if left == 0 else -1.0
+	lamps.back().material_override = _glow if left > 0 else _pale
 	if left == 0:
 		call_off()
+		beckon(false)
 
 
 # What was still to fall or to spout does not come, and its mark is gone.
@@ -576,7 +584,7 @@ func call_off() -> void:
 
 
 # The last break: every light that was on goes out, one after another, tube by tube and then
-# down the line of lamps, and the seventh stays. Its cage says where the fight goes on, so with the last blow it is dark and
+# down the line of lamps, and the seventh stays, pale. Its cage says where the fight goes on, so with the last blow it is dark and
 # folds away, clear of the gates. It runs on its own, the fight being over.
 func _process(delta: float) -> void:
 	_unasked += delta
