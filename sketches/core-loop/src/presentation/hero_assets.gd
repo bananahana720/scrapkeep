@@ -3735,7 +3735,11 @@ func _track_lens(rec: Dictionary) -> void:
 	var parent := skel.get_bone_parent(lens)
 	var parent_pose := skel.get_bone_global_pose(parent) if parent >= 0 else Transform3D.IDENTITY
 	var origin: Vector3 = parent_pose * skel.get_bone_pose_position(lens)
-	var dir: Vector3 = skel.global_transform.affine_inverse() * (target.ball_position() as Vector3) - origin
+	var look_to: Vector3 = target.ball_position()
+	var driver = rec.warden.mount_driver
+	if driver != null and driver.has_method("gaze") and driver.gaze().is_finite():
+		look_to = driver.gaze()
+	var dir: Vector3 = skel.global_transform.affine_inverse() * look_to - origin
 	if dir.length() < 0.1:
 		return
 	dir = dir.normalized()

@@ -168,11 +168,15 @@ var palm_height := PALM_HEIGHT
 var ropes_running := 0
 # Whether a line still brings him stones.
 var _fed := true
+# He does not know yet that he has none left: before his next blow he reaches for one.
+var _reaches := false
 
 # Which ropes are gone, how many blows the Warden took for them, and how often each attack came.
 var gone: Array[bool] = [false, false, false]
 var hits := 0
 var plucks := 0
+# How often he reached for a stone that was not there.
+var reached := 0
 var stones := 0
 # How many blows of each kind met the ball.
 var struck := {"pluck": 0, "ballast": 0}
@@ -337,6 +341,7 @@ func step(w, delta: float) -> void:
 		_attack(w, at, v, delta)
 	if _fed and not _has_stones(w):
 		_lose_stones(v)
+	_step_reach(w, at, v, delta)
 	_step_marks(w, at, v, delta)
 	_find_way(w, at, v, delta)
 	_view.call_rope(rope_to_cut())
@@ -813,6 +818,7 @@ static func _world_of(w):
 # The line that brought his stones tears out of the mountain: it is pulled over the way the ball went, and rocks back.
 func _lose_stones(v: Vector3) -> void:
 	_fed = false
+	_reaches = true
 	var way := _way_of(v)
 	_lean_speed += way * PULL_DEG_S
 	for i in FEET.size():
@@ -901,9 +907,16 @@ func _attack(w, at: Vector3, v: Vector3, delta: float) -> void:
 		_reload = maxf(_reload, QUIET_S)
 		return
 	_reload = maxf(0.0, _reload - delta)
+	var string := _next_string if _next_string >= 0 and not gone[_next_string] else _next_rope(0)
+	# He does it in the pause before a blow, so nobody waits for it, and not while a ram still throws him about.
+	if _reaches and _down > 0.0 and string >= 0 and _flung < 0.0 and _hazards.is_empty() and maxf(_reload, down_s - _down) <= Moorings.EmptyHook.WHOLE_S:
+		_reaches = false
+		reached += 1
+		_view.empty_hook().show_to(at, v, _way_of(v), w.terrain)
+		_sound(w, "zipline_snap", at.move_toward(_view.empty_hook().place(), HEARD_M), 0.8)
+		_quiet_band(w, Moorings.EmptyHook.HAULED_S)
 	if _reload > 0.00001 or _down < down_s:
 		return
-	var string := _next_string if _next_string >= 0 and not gone[_next_string] else _next_rope(0)
 	var warn := PLUCK_WARN
 	var pause: float = between_s[clampi(cuts() - 1, 0, 1)]
 	# Without stones his ropes come one after the other, at the same pace.
@@ -930,6 +943,28 @@ func _watch_pace(pace: float, delta: float) -> void:
 	elif _rolls >= ROLLS_S or _down < down_s:
 		_stands = false
 		_reload = maxf(_reload, between_s[clampi(cuts() - 1, 0, 1)] + (0.0 if _hazards.is_empty() else PLUCK_WARN))
+
+
+# What the empty hook does is heard: it stops with a clank, rattles as he shakes it, and goes up on its chain.
+func _step_reach(w, at: Vector3, v: Vector3, delta: float) -> void:
+	var hook := _view.empty_hook()
+	if not hook.up():
+		return
+	var near: Vector3 = at.move_toward(hook.place(), FALL_HEARD_M)
+	match hook.advance(delta, w.global_transform * CHAIN_AT, at, v):
+		"stops":
+			_sound(w, "hook_slack", near, 0.62, "slammed", 11.0)
+			_sound(w, "chain_crash", near, 1.25, "slammed", 12.0)
+		"shaken":
+			_sound(w, "hook_slack", near, 0.85, "slammed", 11.0)
+			_sound(w, "grown_rattle", near, 0.7, "slammed", 14.0)
+		"hauled":
+			_sound(w, "chain_crash", near, 1.6, "slammed", 8.0)
+
+
+# What his eye looks at instead of the ball, or INF.
+func gaze() -> Vector3:
+	return _view.empty_hook().place() if _view.empty_hook().up() else Vector3.INF
 
 
 func _throw_rope(w, string: int, at: Vector3, v: Vector3) -> void:

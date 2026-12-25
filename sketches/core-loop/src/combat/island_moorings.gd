@@ -5,6 +5,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Rope := preload("res://src/combat/island_rope.gd")
 const Lash := preload("res://src/combat/island_lash.gd")
 const Ballast := preload("res://src/combat/island_ballast.gd")
+const EmptyHook := preload("res://src/combat/island_empty_hook.gd")
 const Winch := preload("res://src/combat/island_winch.gd")
 const EyeLight := preload("res://src/combat/eye_light.gd")
 const HempHoop := preload("res://src/combat/hemp_hoop.gd")
@@ -93,6 +94,7 @@ var _placed := {}
 # Two, because one may still be drawn in when the next is thrown.
 var _lashes: Array[Lash] = [Lash.new(), Lash.new()]
 var _ballast := Ballast.new()
+var _empty := EmptyHook.new()
 # Where the ropes hold on to the mountain while it hangs upright, and what knows how it hangs.
 var _holds: Array = []
 var _rig
@@ -157,6 +159,7 @@ func build(terrain, feet: Array, tops: Array, holds: Array = []) -> void:
 	for lash in _lashes:
 		add_child(lash)
 	add_child(_ballast)
+	add_child(_empty)
 	add_child(_glass)
 	for kind: String in DEBRIS.keys().filter(func(k: String) -> bool: return k != "shed"):
 		_debris[kind] = [_puffs(DEBRIS[kind])]
@@ -607,6 +610,12 @@ func call_back() -> void:
 	for lash in _lashes:
 		lash.call_back()
 	_ballast.call_back()
+	_empty.call_back()
+
+
+# The hook his stones hung on comes down with nothing on it (island_empty_hook.gd).
+func empty_hook() -> EmptyHook:
+	return _empty
 
 
 # Splinters or chips and low dust, thrown up where a blow met the ground: to both sides and on ahead of the ball, so

@@ -39,7 +39,7 @@ func _init() -> void:
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in PIECES.size():
 		var piece := Node3D.new()
-		_part(piece, _boulder(_planes(20 + i, 14), PIECES[i][0]), rock)
+		part(piece, _boulder(_planes(20 + i, 14), PIECES[i][0]), rock)
 		add_child(piece)
 		_pieces.append(piece)
 	var soft := GradientTexture2D.new()
@@ -59,14 +59,14 @@ func _init() -> void:
 static func netted(hangs := 0.0, cords: Material = null) -> Node3D:
 	var whole := Node3D.new()
 	var planes := _planes(3, 22)
-	_part(whole, _boulder(planes, RADIUS), granite())
-	_part(whole, _net(planes), cords if cords != null else scanned("w1_mooring_rope", 0.0))
+	part(whole, _boulder(planes, RADIUS), granite())
+	part(whole, _net(planes), cords if cords != null else scanned("w1_mooring_rope", 0.0))
 	var ring := TorusMesh.new()
 	ring.inner_radius = 0.42
 	ring.outer_radius = 0.72
 	ring.rings = 20
 	ring.ring_segments = 8
-	var eye := _part(whole, ring, scanned("nb3_w2_quarry_iron", 0.7))
+	var eye := part(whole, ring, scanned("nb3_w2_quarry_iron", 0.7))
 	eye.position = Vector3.UP * (RADIUS + 0.5)
 	eye.rotation.x = PI * 0.5
 	if hangs > 0.0:
@@ -74,7 +74,7 @@ static func netted(hangs := 0.0, cords: Material = null) -> Node3D:
 		cord.top_radius = 0.1
 		cord.bottom_radius = 0.1
 		cord.height = hangs - RADIUS
-		_part(whole, cord, scanned("w1_mooring_rope", 0.0)).position.y = RADIUS + cord.height * 0.5
+		part(whole, cord, scanned("w1_mooring_rope", 0.0)).position.y = RADIUS + cord.height * 0.5
 	return whole
 
 
@@ -159,7 +159,7 @@ func _hide() -> void:
 		part.visible = false
 
 
-static func _part(parent: Node3D, shape: Mesh, look: Material) -> MeshInstance3D:
+static func part(parent: Node3D, shape: Mesh, look: Material) -> MeshInstance3D:
 	var view := MeshInstance3D.new()
 	view.mesh = shape
 	view.material_override = look
@@ -234,6 +234,11 @@ static func _boulder(planes: Array[Plane], size: float) -> ArrayMesh:
 				tool.add_vertex(corner * size)
 	tool.generate_normals()
 	return tool.commit()
+
+
+# The net of a stone with nothing in it.
+static func bare_net() -> ArrayMesh:
+	return _net(_planes(3, 22))
 
 
 # Cords round the stone: five from pole to pole and three across, each lying on the stone.
