@@ -102,6 +102,7 @@ func _look(way: Vector3) -> void:
 
 func _calm() -> void:
 	f.next_attack = INF
+	f.stray = -INF
 	f.climb_slabs = Floors.CLIMB_SLABS.size()
 	f.riding = false
 	f.built_angle = 0.0

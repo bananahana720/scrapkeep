@@ -3,7 +3,7 @@ extends SceneTree
 # smoke: fixed-fps=60
 # The winches of the Islands' ropes are as solid as they look. A ball meets the drawn iron and timber, wherever it comes
 # from. It bounces off, is shut in nowhere, and can always leave. When the rope is cut the drum turns, but nothing solid
-# moves, so a ball that leans on it stays where it is.
+# moves, so a ball that leans on it stays where it is. None of its three models has a part in plain paint (--plant-plain).
 
 const T := preload("res://tests/support/t.gd")
 const Winch := preload("res://src/combat/island_winch.gd")
@@ -46,12 +46,39 @@ func _initialize() -> void:
 
 func _go() -> void:
 	physics_interpolation = false
+	_dressed()
 	await _fits()
 	await _stops()
 	await _lets_go()
 	await _stands_still()
 	_goes_through_the_lid()
 	quit(t.verdict())
+
+
+# Whole or broken, every part of it is ash, worn iron or hemp, with a grain and edges to wear.
+func _dressed() -> void:
+	for state: String in ["", "_one_broken", "_both_broken"]:
+		var model: Node = load(Winch.MODEL.replace(".glb", state + ".glb")).instantiate()
+		var plain: Array[String] = []
+		var parts := 0
+		for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			for surface in view.mesh.get_surface_count():
+				parts += 1
+				var slot := view.mesh.surface_get_material(surface).resource_name
+				var arrays := view.mesh.surface_get_arrays(surface)
+				var laid: bool = arrays[Mesh.ARRAY_TEX_UV] != null and arrays[Mesh.ARRAY_TEX_UV2] != null and arrays[Mesh.ARRAY_TANGENT] != null
+				if not Winch.LOOKS.has(slot) or not laid or T.plant_active("--plant-plain"):
+					plain.append("%s %s" % [view.name, slot])
+		model.free()
+		t.check("winch%s: no part is plain paint" % state, parts == 6 and plain.is_empty(), "%d parts, plain: %s" % [parts, plain])
+	var winch := Winch.new()
+	winch.build(null)
+	var bare := 0
+	for view: MeshInstance3D in winch.find_children("*", "MeshInstance3D", true, false):
+		for surface in view.mesh.get_surface_count():
+			bare += int(view.get_active_material(surface) as ShaderMaterial == null)
+	t.check("the winch wears it", bare == 0, "%d parts bare" % bare)
+	winch.free()
 
 
 func _open() -> void:

@@ -134,13 +134,41 @@ func _run() -> void:
 		calls += 1
 	t.check("the landing's finish rebuilds every map without a wait", finish.terrain3d.data.calls == [2, 0, 1] and finish.phase == ParkTerrain.Phase.READY and calls == ParkTerrain.MAP_TYPES.size(), "%d calls" % calls)
 	finish.queue_free()
+
+	# The real add-on, in a slot no park has used yet and then in the same slot again.
+	var slot := ParkTerrain.make_render(root, "Slot")
+	for at: Vector2i in ParkTerrain.REGIONS:
+		var region: Object = ClassDB.instantiate("Terrain3DRegion")
+		region.set_region_size(ParkTerrain.REGION_SIZE)
+		region.set_location(at)
+		region.sanitize_maps()
+		slot.data.add_region(region, false)
+	t.check("a new slot has no maps", _maps_of(slot).all(func(map: RID) -> bool: return not map.is_valid()))
+	var next := ParkTerrain.renew_map(slot.data, 0)
+	var made := _maps_of(slot)
+	t.check("its first call makes all three", made.all(func(map: RID) -> bool: return map.is_valid()), str(made))
+	t.eq("so none of them is asked for again", next, ParkTerrain.MAP_TYPES.size())
+	next = 0
+	while next < ParkTerrain.MAP_TYPES.size():
+		next = ParkTerrain.renew_map(slot.data, next)
+	var renewed := _maps_of(slot)
+	t.check("the next park in that slot gets three of its own", range(3).all(func(i: int) -> bool: return renewed[i].is_valid() and renewed[i] != made[i]), str(renewed))
+	slot.queue_free()
 	await process_frame
 	quit(t.verdict())
 
 
+func _maps_of(render: Node3D) -> Array[RID]:
+	return [render.data.get_color_maps_rid(), render.data.get_height_maps_rid(), render.data.get_control_maps_rid()]
+
+
+# A slot that already carried a park.
 class FakeMaps:
 	extends RefCounted
 	var calls: Array = []
+	var held := PlaceholderTexture2D.new()
+	func get_height_maps_rid() -> RID:
+		return held.get_rid()
 	func update_maps(type: int, _all_regions: bool, _generate_mips: bool) -> void:
 		calls.append(type)
 

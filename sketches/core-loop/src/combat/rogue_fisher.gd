@@ -259,7 +259,7 @@ func _step_leap(delta: float) -> void:
 			_throws = 0
 			if is_left_behind():
 				_slump()
-			elif _finds_a_spot(Act.CAST):
+			elif not AttackBudget.at_peace() and _finds_a_spot(Act.CAST):
 				begin_act(Act.CAST)
 			else:
 				_begin(Act.AIM)
@@ -346,7 +346,7 @@ func _step_aim(delta: float) -> void:
 			return
 		# With a gate or a wall before every spot it does not throw yet, and in the end goes where it can.
 		_look_in = float(FISH.looks_again)
-		if _finds_a_spot(Act.LIFT):
+		if not AttackBudget.at_peace() and _finds_a_spot(Act.LIFT):
 			_look_in = 0.0
 			_throws += 1
 			begin_act(Act.LIFT)

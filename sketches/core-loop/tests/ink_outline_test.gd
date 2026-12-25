@@ -484,6 +484,7 @@ func _mounted() -> void:
 	await process_frame
 	var single_pass_ok := true
 	var single_pass_mats := 0
+	var without: Array[String] = []
 	for view: MeshInstance3D in chaser.find_children("*", "MeshInstance3D", true, false):
 		if view.mesh == null:
 			continue
@@ -491,10 +492,12 @@ func _mounted() -> void:
 			var mat := view.get_active_material(i)
 			if mat is ShaderMaterial:
 				single_pass_mats += 1
-				single_pass_ok = single_pass_ok and bool((mat as ShaderMaterial).get_shader_parameter("single_pass_outline"))
+				if (mat as ShaderMaterial).get_shader_parameter("single_pass_outline") != true:
+					single_pass_ok = false
+					without.append("%s surface %d, %s" % [view.name, i, (mat as ShaderMaterial).shader.resource_path])
 	var census := _census(chaser)
 	_t.check("a spawned chaser in HORDE_OUTLINE_MODE=single draws the single-pass archetype outline",
-		single_pass_ok and single_pass_mats >= 3 and census.lined == 0, "mats=%d census=%s" % [single_pass_mats, census])
+		single_pass_ok and single_pass_mats >= 3 and census.lined == 0, "mats=%d census=%s without=%s" % [single_pass_mats, census, without])
 	EnemyModelKit.reset_for_tests()
 	Chaser.reset_for_tests()
 	EnemyModelKit.single_pass_outline_enabled = false

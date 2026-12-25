@@ -1,21 +1,6 @@
 {
   "about": "Props that stood at the wrong size when the check arrived, with how many times too big (or small) each is. It may only shrink: lint refuses a new entry or a worse factor, and asks for a better one to be written down.",
   "offences": {
-    "crown/dish_stones/a": [
-      3.83
-    ],
-    "crown/dish_stones/c": [
-      1.7
-    ],
-    "crown/loom_frame/a": [
-      2.1
-    ],
-    "crown/loom_frame/b": [
-      1.83
-    ],
-    "crown/loom_frame/c": [
-      1.44
-    ],
     "dam/compressor_cart/a": [
       1.42
     ],
