@@ -10,7 +10,7 @@ const CageOut := preload("res://src/combat/pit_cage_out.gd")
 const Harness := preload("res://src/combat/pit_harness.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
-const PARTS := ["forward_only", "nobody_steers", "turns_back", "each_ram", "he_answers", "waits_beside", "each_slam", "past", "wrong_first", "sign_in_time", "second_step", "slam_on_the_way", "led_round", "beside_the_plate", "one_mark", "single_slams", "safe_plate", "counts", "too_late", "last_blow"]
+const PARTS := ["forward_only", "nobody_steers", "turns_back", "each_ram", "he_answers", "waits_beside", "each_slam", "past", "wrong_first", "sign_in_time", "second_step", "slam_on_the_way", "led_round", "beside_the_plate", "one_mark", "single_slams", "safe_plate", "counts", "too_late", "marked_way", "last_blow"]
 const FROM := 110.0
 const ARRIVALS := [0.0, 55.0, -55.0]
 const FIRST_PIECE := 60.0
@@ -981,3 +981,47 @@ func _too_late(hz: int) -> void:
 			t.check("counts, for the ball was on its way, %s" % id, took and slow > speed * 0.85, "took %s, %.1f m/s" % [took, slow])
 		else:
 			t.check("takes nothing and answers dull, %s" % id, not took and not lit and told[0] > 0 and futile[0] == told[0], "took %s, lit %s, %d of %d" % [took, lit, futile[0], told[0]])
+
+
+# A ball that follows the sign, round a ramp and up to its plate, has no red mark on its way and is not hurt there. One that
+# stands about is aimed at.
+func _marked_way(hz: int) -> void:
+	var hurt := [0]
+	var note := func(_a = null, _b = null, _c = null) -> void: hurt[0] += 1
+	game.events.player_hit.connect(note)
+	for from: Vector2 in [Vector2(12.0, -14.0), Vector2(-40.0, 12.0), Vector2(34.0, -30.0), Vector2(30.0, 34.0)]:
+		await _to_the_slam()
+		warden.lose_piece()
+		pit.ore._wait = 0.3
+		pit.mark_on.start_at(0)
+		player.reset_to(_by_ramp(from.x, from.y), Vector3.ZERO)
+		player.source.hold = {"move": Vector2(0.0, 1.0)}
+		hurt[0] = 0
+		var hits: int = pit.ore.hits
+		var rocks: int = pit.ore.landed
+		var nearest := INF
+		var there := -1.0
+		for i in 14 * hz:
+			var at: Vector3 = pit.mark_on.at
+			if at.is_finite() and i % maxi(1, hz / 4) == 0:
+				game.camera.snap((at - player.shown_position()).slide(Vector3.UP).normalized())
+			await physics_frame
+			for fall: Dictionary in pit.ore.falls:
+				if not fall["down"] and fall["age"] > 0.1:
+					nearest = minf(nearest, pit.ore.way_gap(fall["at"], player.shown_position(), pit.mark_on.at))
+			if pit.where_sign(warden).get("head", "") == "slam" and player.shown_position().distance_to(pit.mark_on.at) < 6.0:
+				there = i / float(hz)
+				break
+		var id := "from %.0f m out and %.0f m beside, at %d Hz" % [from.x, from.y, hz]
+		print("WAY %s: at the plate after %.1f s, nearest red edge %.1f m from the way, %d rocks, %d hits" % [id, there, nearest, pit.ore.landed - rocks, pit.ore.hits - hits])
+		t.check("nothing red on the marked way %s" % id, there > 0.0 and nearest > 0.0 and pit.ore.hits == hits, "%.1f s, %.1f m, %d hits" % [there, nearest, pit.ore.hits - hits])
+	player.source.hold = {}
+	await _to_the_slam()
+	warden.lose_piece()
+	var on := false
+	for i in 14 * hz:
+		player.reset_to(_by_ramp(-30.0, 30.0), Vector3.ZERO)
+		await physics_frame
+		on = on or pit.ore.falls.any(func(fall: Dictionary) -> bool: return fall["at"].distance_to(player.shown_position()) < pit.OreFall.RADIUS)
+	t.check("a ball that stands about is aimed at, at %d Hz" % hz, on)
+	game.events.player_hit.disconnect(note)

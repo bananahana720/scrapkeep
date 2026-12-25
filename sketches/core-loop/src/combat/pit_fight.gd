@@ -73,7 +73,7 @@ const GO_SPEED := 8.0
 const WAITS_FOR := 0.6
 const WAITS_NEAR := 4.0
 const WAITS_LAST := 0.1
-# At the last piece a ball that has not made for the hole for this long may be aimed at again. It makes for it at
+# A ball that has not made for the place with the sign for this long may be aimed at again. It makes for it at
 # GO_SPEED or more, this straight.
 const DAWDLES := 3.0
 const MAKES_FOR := 0.7
@@ -694,19 +694,25 @@ func _opens(warden) -> bool:
 	return warden.staggered() or hoist.is_open() or hoist.coming()
 
 
-# Where the ball should go now with nothing red on the way: to the open Warden, and at the last piece to the props, as
-# long as it does go there. INF for nowhere.
+# Where the ball should go now with nothing red on the way: to the open Warden, and to the place with the sign, be it a
+# ramp, the way round one or the props, as long as the ball does go there. INF for nowhere.
 func _goal(warden, delta: float) -> Vector3:
-	if hoist.phase == Hoist.Phase.PROP and hoist.hanging():
-		var run: Vector3 = warden.target.planar_velocity()
-		var way: Vector3 = (rig.hole() - warden.target.ball_position()).slide(Vector3.UP)
-		var goes := run.length() >= GO_SPEED and run.normalized().dot(way.normalized()) >= MAKES_FOR
-		_dawdled = 0.0 if goes or _since_prop <= DAWDLES else _dawdled + delta
-		return rig.hole() if _dawdled < DAWDLES else Vector3.INF
-	_dawdled = 0.0
-	if hoist.phase >= Hoist.Phase.PROP:
-		return rig.hole()
-	return warden.strike_point_at() if _opens(warden) else Vector3.INF
+	if _opens(warden) or (hoist.phase >= Hoist.Phase.PROP and not hoist.hanging()):
+		_dawdled = 0.0
+		return warden.strike_point_at() if hoist.phase < Hoist.Phase.PROP else rig.hole()
+	var at := Vector3.INF
+	if hoist.hanging():
+		at = rig.hole()
+	elif out != null and _wants_slam(warden) and not _wants_ram(warden) and mark_on.at.is_finite():
+		at = mark_on.at
+	if not at.is_finite():
+		_dawdled = 0.0
+		return at
+	var run: Vector3 = warden.target.planar_velocity()
+	var way: Vector3 = (at - warden.target.ball_position()).slide(Vector3.UP)
+	var goes := run.length() >= GO_SPEED and run.normalized().dot(way.normalized()) >= MAKES_FOR
+	_dawdled = 0.0 if goes or minf(_since_prop, _since_slam) <= DAWDLES else _dawdled + delta
+	return at if _dawdled < DAWDLES else Vector3.INF
 
 
 func _worth(i: int) -> bool:
