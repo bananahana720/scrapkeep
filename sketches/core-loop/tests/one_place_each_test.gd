@@ -105,7 +105,9 @@ func _round_a_ball(hz: int) -> void:
 		close += _closer_than(walking, CLOSE_M)
 	_t.check("%d Hz: chasers that circle a ball do not run as one" % hz, pairs > 0 and close <= pairs * 0.02,
 		"%d of %d pairs closer than %.1f m" % [close, pairs, CLOSE_M])
-	# On one spot again, this time near enough to strike at once.
+	# On one spot again, this time near enough to strike at once. A new pack: moving one that touches the ball
+	# would look like a solid at 400 m/s, and the game stops for that.
+	await _yard.begin(hz, false, ["chaser", "chaser", "chaser", "chaser"])
 	var begun := [0, 0]
 	for enemy in _yard.pack:
 		enemy.attack_phase.connect(func(facts: Dictionary):
