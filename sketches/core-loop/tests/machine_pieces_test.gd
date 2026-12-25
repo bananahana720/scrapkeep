@@ -1,4 +1,5 @@
 extends SceneTree
+# PLANT --plant-together -> [ramp_flipper: a wheel runs on]
 
 # Every kind whose body is a crew machine breaks into the pieces of its own
 # file, and one whose file is missing breaks like the old bodies.
@@ -91,6 +92,9 @@ func _all_gone() -> void:
 
 func _breaks(kind: String) -> void:
 	await _all_gone()
+	# Machines that break right after another shed fewer pieces.
+	if not T.plant_active("--plant-together"):
+		await _frames(EnemyMotion.TOGETHER_S + 0.1)
 	var file := _in_file(kind)
 	var enemy = game.combat.spawn_enemy(kind, at)
 	await _frames(0.2)
