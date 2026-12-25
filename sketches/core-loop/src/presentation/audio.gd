@@ -6620,7 +6620,7 @@ func _answer_armour(enemy: Node3D, shot: bool) -> void:
 		play_at("enemy_struck", enemy.global_position, 0.0, 1.0, "SFX", answer, -1, shot)
 
 
-# The hit changes nothing. Its only sound is the dull answer when it is told as deflected.
+# The hit changes nothing. Its only sound is the dull answer when it is told as deflected, or its own of whoever is shut in.
 func _is_futile(enemy: Node3D) -> bool:
 	var spawner = ctx.get("spawner") if ctx != null else null
 	return spawner != null and spawner.has_method("pending_strike_result") and spawner.pending_strike_result(enemy).get("futile", false)
@@ -7232,7 +7232,7 @@ func _on_deflected(enemy: Node3D, kind: String, punch: float, plating: float) ->
 	if not _admit_horde_event("strike_deflected", 1):
 		return
 	if _is_futile(enemy):
-		play_at("strike_deflected", enemy.global_position, 0.0, 1.0, "SFX", ARMOUR_ANSWERS["resisted"], -1, shot)
+		play_at("strike_deflected", enemy.global_position, 0.0, 1.0, "SFX", String(enemy.get_meta("shut_sound", ARMOUR_ANSWERS["resisted"])), -1, shot)
 		return
 	var closeness := clampf(punch / maxf(plating, 1.0), 0.0, 1.0)
 	play("strike_deflected", 0.0, Harmony.ratio(lerpf(-7.0, 0.0, closeness)) * _warden_ladder(enemy), "SFX", "", -1, shot)

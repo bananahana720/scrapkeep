@@ -28,6 +28,10 @@ const PLATE_LAMPS := 8
 const PLATE_RING := 9.6
 # Lamps up each side of the high mouth, from its floor to the way out.
 const CLIMB_LAMPS := 7
+# The last lamp's cage over its lamp: at rest, and while the plate waits to be knocked.
+const LANTERN_LOW := 2.4
+const LANTERN_HIGH := 11.0
+const LANTERN_MPS := 16.0
 const TUBE_OUT_S := 0.55
 const LAMP_OUT_S := 0.4
 const CAGE_OUT_S := 0.4
@@ -70,6 +74,8 @@ const LIES_AT := Vector2(23.0, -6.0)
 var water := Pool.new()
 var lamps := []
 var lantern: Node3D
+# False leaves it down there, for the proof.
+var lifts_lantern := true
 var strings := []
 var beckons := []
 var arches := []
@@ -276,7 +282,7 @@ func _last_light() -> void:
 	lantern = Node3D.new()
 	lantern.name = "SeventhLantern"
 	add_child(lantern)
-	lantern.global_position = lamps.back().global_position + Vector3.UP * 2.4
+	lantern.global_position = lamps.back().global_position + Vector3.UP * LANTERN_LOW
 	for plane in 2:
 		for i in 4:
 			var rib := MeshInstance3D.new()
@@ -562,10 +568,26 @@ func drain(left: int) -> void:
 	if left == 1:
 		for i in lamps.size() - 1:
 			lamps[i].visible = false
+		# The arrows of the blow before are out at once: the plate's mark is what counts now.
+		for seam in seams:
+			seam.age = -1.0
+			_lay(seam, false)
 	# A rig drained to an earlier phase is a fight again: nothing of the ending runs on.
 	dark = 0.0 if left == 0 else -1.0
 	if left == 0:
 		call_off()
+
+
+# The marks `wrong` says are in a wrong place go, with what was to come down there, while they are young. True if any went.
+func take_up(wrong: Callable, before: float) -> bool:
+	var stays := falls.filter(func(fall): return fall.age >= WARN * before or not wrong.call(fall.ring.center))
+	if stays.size() == falls.size():
+		return false
+	for fall in falls:
+		if fall not in stays:
+			fall.holder.queue_free()
+	falls = stays
+	return true
 
 
 # What was still to fall or to spout does not come, and its mark is gone.
@@ -630,7 +652,9 @@ func clear_view(body: Node3D, ball: Vector3) -> void:
 			part.remove_meta("clear_layers")
 
 
-func beckon(on: bool) -> void:
+# While the plate waits, the last lamp's cage hangs high over its post: down there it stands before the plate's mark.
+func beckon(on: bool, delta := INF) -> void:
+	lantern.global_position.y = move_toward(lantern.global_position.y, lamps.back().global_position.y + (LANTERN_HIGH if on and lifts_lantern else LANTERN_LOW), delta * LANTERN_MPS)
 	for bulb in beckons:
 		bulb.visible = on
 
@@ -658,7 +682,7 @@ func float_on(at_y: float) -> void:
 		while post.get_parent() != self:
 			post = post.get_parent()
 		post.global_position.y += maxf(0.0, at_y + 1.5 - lamp.global_position.y)
-	lantern.global_position.y = lamps.back().global_position.y + 2.4
+	lantern.global_position.y = lamps.back().global_position.y + LANTERN_LOW
 
 func pose(delta: float, lit: int, age: float, alternate := -1) -> void:
 	if lantern.visible and dark < 0.0:
@@ -701,12 +725,14 @@ func telegraphs(ball: Vector3) -> Array:
 		"cause": "caisson_jet" if fall.stone == null else "warden", "covers": fall.ring.contains(ball)})
 
 
+# At most two marks at a time, and never one on the other.
+func has_room(at: Vector3) -> bool:
+	return falls.size() < 2 and falls.all(func(fall): return ((at - fall.ring.center) * Vector3(1, 0, 1)).length() > DANGER * 2.0 + 1.0)
+
+
 func loosen(terrain, at: Vector3, vent := false) -> bool:
-	if falls.size() >= 2:
+	if not has_room(at):
 		return false
-	for fall in falls:
-		if ((at - fall.ring.center) * Vector3(1, 0, 1)).length() <= DANGER * 2.0 + 1.0:
-			return false
 	var holder := Node3D.new()
 	holder.name = "RoofFall"
 	add_child(holder, true)

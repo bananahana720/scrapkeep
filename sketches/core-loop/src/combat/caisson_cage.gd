@@ -1,12 +1,14 @@
 extends Node3D
 
 # The iron cage round the Lamp Warden, as round a miner's lamp. While it stands shut a blow on him does not count: the
-# cage rings white and shakes. When he can be struck its six sides fall open like petals, below his crown.
+# cage rings white and shakes, and where the ball met it a small pale grille stands for a moment, drawn over everything:
+# from close by the cage itself is out of the picture. When he can be struck its six sides fall open like petals, below his crown.
 
 const Paint := preload("res://src/core/craft_prop_meshes.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const ImpactLook := preload("res://src/combat/impact_look.gd")
 
 const SIDES := 6
 # From his middle: how far out the sides stand, where they are hinged and how high they reach.
@@ -26,6 +28,19 @@ const SHAKE_DEG := 4.0
 # Automatic weapons do not make it flicker.
 const RINGS_AGAIN_S := 0.6
 const GONE_S := 0.4
+# The small grille: how long it stands, how wide and tall, how thick its bars, and how much of a dark edge they have.
+const NO_S := 0.55
+const NO_WIDE := 3.0
+const NO_TALL := 2.6
+const NO_BAR := 0.34
+const NO_EDGE := 0.16
+# It stands this far over the contact, so the ball between it and the lens does not cover it.
+const NO_OVER := 2.1
+# It jolts from side to side, as the shut cage does.
+const NO_JOLT_M := 0.35
+const NO_PRIORITY := 6
+# What a blow on the shut cage sounds like, for whoever plays the answer.
+const NO_SOUND := "cage_shut"
 const IRON := Color(0.24, 0.23, 0.23)
 const WHITE := Color("eef4f8")
 
@@ -36,6 +51,11 @@ var _open := 0.0
 # Seconds since it last rang. It stays a number: the shake is worked out from it.
 var _rung := RINGS_AGAIN_S
 var _gone := -1.0
+# False leaves the small grille out, for the proof.
+var shows_refusal := true
+var _no: Node3D
+var _no_at := Vector3.ZERO
+var _no_age := NO_S
 
 
 func build(warden: Node3D) -> void:
@@ -60,6 +80,10 @@ func build(warden: Node3D) -> void:
 		_petals.append(petal)
 	if warden.fleet != null:
 		warden.fleet.events().strike_deflected.connect(_on_deflected)
+	warden.set_meta("shut_sound", NO_SOUND)
+	_no = _grille()
+	# Beside him and not on him: what is part of him is taken out of the picture near the lens.
+	warden.get_parent().add_child(_no)
 	_pose()
 
 
@@ -70,6 +94,15 @@ func open_share() -> float:
 
 func ringing() -> bool:
 	return _rung < RINGS_S
+
+
+# Where the small grille stands now, or INF while there is none.
+func refusal() -> Vector3:
+	return _no.global_position if is_instance_valid(_no) and _no.visible else Vector3.INF
+
+
+func refusal_paints() -> Array:
+	return _no.get_children().map(func(view): return view.material_override)
 
 
 func pose(delta: float, open: bool) -> void:
@@ -90,7 +123,13 @@ func stand() -> void:
 	visible = true
 
 
+func _exit_tree() -> void:
+	if is_instance_valid(_no):
+		_no.queue_free()
+
+
 func _process(delta: float) -> void:
+	_show_refusal(delta)
 	if _gone < 0.0:
 		return
 	_gone += delta
@@ -101,6 +140,9 @@ func _process(delta: float) -> void:
 func _on_deflected(enemy: Node3D, _kind: String, _punch: float, _plating: float) -> void:
 	if enemy == _warden and _rung >= RINGS_AGAIN_S and enemy.hit_is_futile(_warden.fleet.combat.pending_strike_result(enemy)):
 		_rung = 0.0
+		_no_at = ImpactLook.current(enemy).get("at", ImpactLook.contact_point(enemy, _warden.target.shown_position()))
+		_no_age = 0.0
+		_show_refusal(0.0)
 		_pose()
 
 
@@ -111,6 +153,52 @@ func _pose() -> void:
 		petal.rotation.x = deg_to_rad(OPEN_DEG * _open + shake)
 	_iron.albedo_color = IRON.lerp(WHITE, ring)
 	_iron.emission_energy_multiplier = FlashGuard.emit(RINGS * ring, 0.0)
+
+
+# It faces the lens, stands at once, jolts and shrinks away. With less motion asked for it only stands and goes.
+func _show_refusal(delta: float) -> void:
+	if not is_instance_valid(_no):
+		return
+	_no_age += delta
+	_no.visible = _no_age < NO_S and shows_refusal
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if not _no.visible or camera == null:
+		return
+	var share := _no_age / NO_S
+	var size := 1.0
+	var jolt := 0.0
+	if not MotionPrefs.reduced_motion:
+		size = maxf(0.05, 1.0 - smoothstep(0.75, 1.0, share))
+		jolt = NO_JOLT_M * (1.0 - share) * sin(share * TAU * 3.0)
+	var facing := camera.global_basis.orthonormalized()
+	_no.global_transform = Transform3D(facing.scaled(Vector3.ONE * size), _no_at + Vector3.UP * NO_OVER + facing.x * jolt)
+
+
+# Three bars and two hoops, pale on a dark edge.
+static func _grille() -> Node3D:
+	var holder := Node3D.new()
+	holder.name = "ShutGrille"
+	holder.visible = false
+	for layer in 2:
+		var edge := NO_EDGE if layer == 0 else 0.0
+		var st := SurfaceTool.new()
+		var box := BoxMesh.new()
+		for x: float in [-0.5, 0.0, 0.5]:
+			st.append_from(box, 0, Transform3D(Basis.from_scale(Vector3(NO_BAR + edge * 2.0, NO_TALL + edge * 2.0, 0.05)), Vector3(x * (NO_WIDE - NO_BAR), 0.0, 0.0)))
+		for y: float in [-0.3, 0.3]:
+			st.append_from(box, 0, Transform3D(Basis.from_scale(Vector3(NO_WIDE + 0.5 + edge * 2.0, NO_BAR + edge * 2.0, 0.05)), Vector3(0.0, y * NO_TALL, 0.0)))
+		var view := MeshInstance3D.new()
+		view.name = "Edge" if layer == 0 else "Bars"
+		view.mesh = st.commit()
+		var paint := Palette.unshaded(IRON.darkened(0.6) if layer == 0 else WHITE)
+		paint.no_depth_test = true
+		paint.render_priority = NO_PRIORITY + layer
+		view.material_override = paint
+		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		view.set_meta("no_shadow", true)
+		view.set_meta("no_ink", true)
+		holder.add_child(view)
+	return holder
 
 
 # One side: a post in the middle and one on its edge, held by the hoops. The next side brings the other edge.

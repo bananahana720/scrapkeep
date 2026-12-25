@@ -144,7 +144,11 @@ func _counter(hz: int) -> void:
 		t.eq("%d Hz, %d left: marks in the first second" % [hz, left], marks.size(), 2 if left == 1 else 1)
 		if not marks.is_empty():
 			var reach: Vector3 = marks[0].ring.center - start
-			t.check("the first mark leads a rolling ball", reach.dot(velocity.normalized()) > Rig.DANGER, str(reach))
+			if left == 1:
+				# On the last way it lies beside where the ball rolls; lamp_warden_last_way_test follows whole rides.
+				t.check("the first mark lies beside a rolling ball", reach.length() > Rig.DANGER * 0.8 and reach.length() < 30.0, str(reach))
+			else:
+				t.check("the first mark leads a rolling ball", reach.dot(velocity.normalized()) > Rig.DANGER, str(reach))
 		if t.check("two replies inside 1.5 seconds", knocks.size() == 2, str(knocks)):
 			t.check("separate places", knocks[0][1].distance_to(knocks[1][1]) > Rig.DANGER * 2.0)
 	fight.rig.drain(0)

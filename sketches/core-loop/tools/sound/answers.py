@@ -2,6 +2,7 @@
 
 Dull says: it does not give. A bright crack says: it gives way.
 glance: armour that shrugs the blow off. Blunt, low, short.
+refusal: iron bars that stay shut, knocked twice, the second time lower. Not blunt like the glance: a cage is hollow.
 bite: the blow breaks the armour. A short crack, and chips drop off.
 overdrive_on, overdrive_off: the shell itself runs hot, then lets go. Rubbed metal, no notes."""
 import os
@@ -52,6 +53,16 @@ def glance(rng):
     return band(soft(out / np.max(np.abs(out)), 2.2), hi=2200)
 
 
+def refusal(rng):
+    out = np.zeros(secs(0.42))
+    for when, pitch, gain in ((0.0, 1.0, 1.0), (0.13, 0.8, 0.85)):
+        bars = [(f * pitch, d, g) for f, d, g in ((370, 0.2, 1), (590, 0.17, 0.9), (985, 0.13, 0.7), (1430, 0.1, 0.5), (2210, 0.06, 0.3))]
+        lay(out, modes(0.24, bars, rng, 0.0008), when, 0.8 * gain)
+        lay(out, crowd(rng, 0.09, 420 * pitch, 1900 * pitch, 26, 0.07, 0.0006), when, 0.9 * gain)
+        lay(out, burst(rng, 0.02, 900, 3200, 0.014, 0.0004), when, 0.6 * gain)
+    return band(soft(out / np.max(np.abs(out)), 1.8), LOW_HZ, 4200)
+
+
 def bite(rng):
     """No glide: a falling note up there is heard as a warning."""
     out = np.zeros(secs(0.2))
@@ -94,7 +105,7 @@ def overdrive_off(rng):
 def main():
     folder = sys.argv[1]
     os.makedirs(folder, exist_ok=True)
-    for i, (name, make, peak) in enumerate((("glance", glance, 0.9), ("bite", bite, 0.9), ("overdrive_on", overdrive_on, 0.8), ("overdrive_off", overdrive_off, 0.8))):
+    for i, (name, make, peak) in enumerate((("glance", glance, 0.9), ("bite", bite, 0.9), ("overdrive_on", overdrive_on, 0.8), ("overdrive_off", overdrive_off, 0.8), ("refusal", refusal, 0.9))):
         save(f"{folder}/{name}.wav", finish(make(np.random.default_rng([47, i])), peak, 6, 0.02))
 
 
