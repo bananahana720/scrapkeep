@@ -12,6 +12,8 @@ var _radius: float
 # physics server would otherwise keep.
 var _held := {}
 var _pending := {}
+# Those let through only because they moved too fast. Whoever holds the body for a reason of its own takes it over.
+var _lent := {}
 var _query: PhysicsShapeQueryParameters3D
 
 
@@ -24,6 +26,7 @@ func hold(body: PhysicsBody3D) -> void:
 	_purge()
 	var id := body.get_instance_id()
 	_pending.erase(id)
+	_lent.erase(id)
 	if not _held.has(id):
 		_ball.add_collision_exception_with(body)
 		_held[id] = {"body": body, "rid": body.get_rid()}
@@ -34,12 +37,28 @@ func release(body) -> void:
 	if not is_instance_valid(body):
 		return
 	var id: int = body.get_instance_id()
-	if not _held.has(id):
+	if not _held.has(id) or _lent.has(id):
 		return
 	if clear_of(body):
 		_end(id)
 	elif not _pending.has(id):
 		_pending[id] = 0.0
+
+
+func lend(body: PhysicsBody3D) -> void:
+	if not holding(body):
+		hold(body)
+		_lent[body.get_instance_id()] = true
+
+
+# Only once it is clear of the ball, however long that takes: a solid that comes back on top of the ball throws it.
+func take_back(body: PhysicsBody3D) -> void:
+	if _lent.has(body.get_instance_id()) and clear_of(body):
+		_end(body.get_instance_id())
+
+
+func lent(body) -> bool:
+	return is_instance_valid(body) and _lent.has(body.get_instance_id())
 
 
 func holding(body) -> bool:
@@ -72,6 +91,7 @@ func _end(id: int) -> void:
 	var entry: Dictionary = _held[id]
 	_held.erase(id)
 	_pending.erase(id)
+	_lent.erase(id)
 	if is_instance_valid(_ball):
 		PhysicsServer3D.body_remove_collision_exception(_ball.get_rid(), entry["rid"])
 

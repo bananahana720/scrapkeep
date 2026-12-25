@@ -1,0 +1,65 @@
+extends Node
+
+# A machine is solid and moves itself with unlimited force, so the ball it touches is thrown at the machine's own speed.
+# Machines are set on by many hands: a leap, a fall, a step at a distance, a lift, a way out of the ground. So the rule
+# stands here once, after all of them and before the engine's step: one that comes at the ball faster than
+# SolidWatch.MOST_MPS lets it pass, and is solid again when it is slower and clear of the ball. The ball is never touched.
+# A ram is not lost by it: it lands once, when the two hulls meet.
+
+const SolidWatch := preload("res://src/movement/solid_watch.gd")
+const ExceptionHold := preload("res://src/movement/exception_hold.gd")
+
+const GROUP := &"enemy"
+# Beyond this no machine's body reaches the ball. The largest are 20 m wide.
+const NEAR_M := 40.0
+const AFTER_ALL := 100000
+
+var _ball: Node3D
+var _exceptions: ExceptionHold
+# instance id -> where it stood after the last step
+var _was := {}
+# The ids of those that pass and have not met the ball yet.
+var _unmet := {}
+var _met: Callable
+
+
+# `met` is told of a body that passes, in the tick its hull meets the ball.
+func _init(ball: Node3D, exceptions: ExceptionHold, met: Callable) -> void:
+	_ball = ball
+	_exceptions = exceptions
+	_met = met
+	process_physics_priority = AFTER_ALL
+
+
+func _physics_process(delta: float) -> void:
+	var ball := _ball.global_position
+	var now := {}
+	var most := SolidWatch.MOST_MPS * delta
+	for node in get_tree().get_nodes_in_group(GROUP):
+		var body := node as PhysicsBody3D
+		if body == null:
+			continue
+		var at := body.global_transform
+		var id := body.get_instance_id()
+		now[id] = at
+		# One that becomes solid in this very tick strikes with this tick's step too.
+		if body.collision_layer == 0 or not _was.has(id) or at.origin.distance_squared_to(ball) > NEAR_M * NEAR_M:
+			continue
+		if stride_at(ball, _was[id], at) > most:
+			if not _exceptions.holding(body):
+				_exceptions.lend(body)
+				_unmet[id] = true
+		elif _exceptions.lent(body):
+			_exceptions.take_back(body)
+		if _unmet.has(id):
+			if not _exceptions.lent(body):
+				_unmet.erase(id)
+			elif not _exceptions.clear_of(body):
+				_unmet.erase(id)
+				_met.call_deferred(body)
+	_was = now
+
+
+# How far the body's own matter that is now at `point` has come, by its travel and its turn together.
+static func stride_at(point: Vector3, from: Transform3D, to: Transform3D) -> float:
+	return (from * (to.affine_inverse() * point)).distance_to(point)
