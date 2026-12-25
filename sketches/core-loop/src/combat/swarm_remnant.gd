@@ -182,6 +182,8 @@ func _batch_stride(delta: float, playing: bool) -> Vector3:
 		return Vector3.ZERO
 	var tick := Engine.get_physics_frames()
 	if swarm.step_due(tick):
+		if "beside" in target and target.beside.is_finite():
+			swarm.met(_player().ball_position(), _player().planar_velocity().length())
 		swarm.step(delta, _ball(), target.planar_velocity().length())
 	if _lod_horde_active and _lod_horde_rank >= 2 and not _is_priority and not is_telegraphing() and swarm.state != Swarm.State.DIVING and _knocked_speed() < 1.0:
 		var stride := 8 if _lod_horde_rank >= 8 else 6
@@ -206,7 +208,7 @@ func _batch_stride(delta: float, playing: bool) -> Vector3:
 			to_slot.y = 0.0
 			desired = (to_slot * SLOT_GAIN).limit_length(MAX_SPEED)
 			if lod_tier != LodTier.FAR and swarm.state == swarm.State.DIVING:
-				_dive_check(_ball())
+				_dive_check(_player().ball_position())
 	_flight = desired
 	return desired
 
@@ -231,6 +233,11 @@ func _spread() -> Vector3:
 			var dir := away / gap if gap > 0.01 else Vector3.RIGHT.rotated(Vector3.UP, float(index))
 			push += dir * (SPREAD - gap) * SPREAD_GAIN
 	return push
+
+
+# What it aims at can be a spot beside the ball. What it strikes and what bursts the rack is the ball itself.
+func _player():
+	return target.player if "player" in target else target
 
 
 func break_attack() -> void:

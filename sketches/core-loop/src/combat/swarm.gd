@@ -167,6 +167,13 @@ func step(delta: float, ball: Vector3, ball_speed: float) -> void:
 				_reform()
 
 
+# A ball that rolls fast into the rack bursts it, also while the rack is sent to a spot beside it.
+func met(ball: Vector3, ball_speed: float) -> void:
+	if state in [State.FORMING, State.LOCKED] and not recovering() and ball_speed >= SCATTER_SPEED \
+			and ((ball - centre) * Vector3(1, 0, 1)).length() <= _radius():
+		scatter(ball)
+
+
 func scatter(at: Vector3) -> void:
 	if state == State.SCATTERED:
 		return
