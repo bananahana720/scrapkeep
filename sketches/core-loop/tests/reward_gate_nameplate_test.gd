@@ -189,6 +189,13 @@ func _fit_part() -> void:
 	over["over"] = true
 	var stood: Dictionary = RewardGates.fit_names([over], space)[0]
 	_t.check("B. a name beside the gates stands on its beam", stood["shown"] and is_equal_approx((stood["rect"] as Rect2).end.y, 300.0 - RewardGates.NAME_DROP), str(stood))
+	# A thing for sale comes nearer than the gate behind it: the gate's name was there first and stays.
+	var far_gate := _entry(0, 440.0, 90.0, 140.0, true)
+	var wares := Dictionary(_entry(RewardGates.BESIDE, 400.0, 88.0))
+	wares["over"] = true
+	wares["col"] = Vector2(400.0, 400.0)
+	var both := RewardGates.fit_names([far_gate, wares], space)
+	_t.check("B. a name for sale never takes the place of a gate's name", both[0]["shown"] and not both[1]["shown"], str(both))
 	_price_part(space)
 
 

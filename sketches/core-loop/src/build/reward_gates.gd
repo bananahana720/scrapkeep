@@ -1737,6 +1737,9 @@ static func fit_names(entries: Array, space := Rect2(Vector2.ZERO, Vector2.INF),
 	order.sort_custom(func(a, b):
 		var ea: Dictionary = entries[a]
 		var eb: Dictionary = entries[b]
+		# What is for sale gives way to the gates' own names, however near it comes.
+		if bool(ea.get("over", false)) != bool(eb.get("over", false)):
+			return bool(eb.get("over", false))
 		var da := snappedf(float(ea["dist"]), NAME_TIE_M)
 		var db := snappedf(float(eb["dist"]), NAME_TIE_M)
 		if da != db:
