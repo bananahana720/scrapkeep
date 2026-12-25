@@ -7,6 +7,7 @@ extends SceneTree
 #   - the cup shakes on both blows of the deep beat, the card gets one hole more, two tins lie in the ball;
 #   - Camp never burns more than its six lamps for it;
 #   - any key or button ends it, a held one and one pressed for the menu do not;
+#   - on a computer's first start, when the park is covered while shaders compile, the scene is seen all the same;
 #   - afterwards everything it moved is back, and the player's lens sees again.
 
 const T := preload("res://tests/support/t.gd")
@@ -64,6 +65,32 @@ func _key(echo := false) -> InputEventKey:
 	key.pressed = true
 	key.echo = echo
 	return key
+
+
+# The compiles of a first start keep the park's picture off. The scene comes before the park. A quick player starts before
+# the title's stage stands.
+func _first_start(quick: bool) -> void:
+	var was := root.disable_3d
+	var stage = _game.presentation.title_stage
+	var who := "a quick player's first start" if quick else "a first start"
+	_game.first_draws = Node.new()
+	_game.flow.press_start()
+	_game.cover_park(true)
+	_t.check("%s: the park is covered" % who, root.disable_3d)
+	if quick:
+		_game.presentation.title_stage = null
+	_begin(1)
+	var dark := [0]
+	_through(60.0, func(): dark[0] += int(_day._shot != "" and root.disable_3d))
+	_t.check("%s shows the scene" % who, dark[0] == 0, "%d steps without a picture" % dark[0])
+	_day.leave()
+	_t.check("%s: the park is covered again behind it" % who, root.disable_3d)
+	_game.presentation.title_stage = stage
+	_game.first_draws.free()
+	_game.first_draws = null
+	_game.cover_park(false)
+	_t.check("%s: until the compiles are done" % who, not root.disable_3d)
+	_game.cover_park(was)
 
 
 func _run() -> void:
@@ -162,6 +189,9 @@ func _run() -> void:
 	_t.check("Camp is dark, the ball gone and the menu back", not _hub.root.visible and not _hub.root.has_node("MorningBall") and _game.screens.visible)
 	_t.check("the player's lens sees", _game.camera.cam.current)
 	_t.check("no beat falls outside a stage any more", not _game.ctx.deep_beat.in_scene and not _game.ctx.deep_beat.falling())
+	_first_start(false)
+	_first_start(true)
+	await process_frame
 	_hub.enter_walk()
 	_t.check("in a walk it does not play", not _begin(4))
 	_hub.leave_walk()

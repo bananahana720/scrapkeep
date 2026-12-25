@@ -222,6 +222,7 @@ func leave() -> void:
 	_lens.queue_free()
 	_hub.darken_yard()
 	_game.camera.cam.current = true
+	_game.cover_park(false)
 	var stage = _stage()
 	if stage != null:
 		stage.set_camp_walk(false)
@@ -275,6 +276,8 @@ func _set_up() -> void:
 	var stage = _stage()
 	if stage != null:
 		stage.set_camp_walk(true)
+	# A quick player is here before the title's stage stands, and nobody else lifts the cover then.
+	_game.cover_park(false)
 	_hub.light_yard(WorldLook.CAMP_DAWN)
 	_hub.stove.rest()
 	_cup_rest = _hub.yard.cup.transform
