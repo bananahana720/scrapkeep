@@ -602,6 +602,9 @@ func _beside_ball(id: String, cam: Camera3D, ball: Vector3, at: Vector2, offset:
 	var across := Vector2(cam.unproject_position(ball + cam.global_basis.x * Tuning.RADIUS).x - offset.x, at.y)
 	var taken := KeyRoom.machines(cam, ball, get_tree().get_nodes_in_group("enemy"))
 	taken.append_array(game.hud.key_glyphs.last_rects())
+	taken.append_array(game.hud.gauge_rects())
+	for sign in game.hud.prompt_rects:
+		taken.append(game.hud.prompt_rects[sign])
 	var spot := KeyRoom.pick([_row(at, parts), _row(across, parts)], _side.get(id, -1), taken)
 	_side[id] = spot
 	return Vector2.INF if spot < 0 else [at, across][spot]

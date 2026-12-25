@@ -33,6 +33,8 @@ const LEAVE_MAX_S := 0.6
 # After the blow that breaks a Warden or a world's boss the fall is what there is to see: no reward card, no pick
 # of an upgrade and no banner comes up for this long, in game time. What is due waits and comes afterwards.
 const WIN_S := 4.0
+# A card that waits for the words of a choice comes back once they are this far from its place.
+const CHOICE_ROOM := 24.0
 
 # Told the moment a higher claim takes the card from `key`: its owner takes the words down then,
 # so no frame is ever drawn with both.
@@ -46,6 +48,8 @@ var _combat := false
 var _clear_for := 0.0
 # Cards still fading, key to the seconds left.
 var _leaving := {}
+# Cards whose place lies over the words of a choice, by key.
+var _aside := {}
 # Fights known by name alone. An enemy of this kind that is in the world is followed itself
 # (`_fighters`, instance id to kind): two of a kind each count, and one that goes without dying
 # takes its fight along.
@@ -347,6 +351,20 @@ func may_show_gift(key: String, earned := false) -> bool:
 	return true
 
 
+# Danger first, then the words the player chooses by, then the goal, then hints, then talk. A hint asks here with the
+# box it stands in: true while the name of a gate or a rack lies there. It waits, and one that is up steps down.
+func gives_way(key: String, box: Rect2) -> bool:
+	if not is_inside_tree() or not box.has_area():
+		return false
+	if not ScreenCards.over_choice(get_tree(), box.grow(CHOICE_ROOM if _aside.has(key) else 0.0)):
+		_aside.erase(key)
+		return false
+	_aside[key] = true
+	if key == _holder:
+		_hush()
+	return true
+
+
 # Whether the gift's card that is taken down now went before anybody could read it.
 func gift_unread(key: String) -> bool:
 	return key == _gift and _gift_up < GIFT_READ_S
@@ -413,6 +431,7 @@ func drop_all() -> void:
 	_gift_rest = 0.0
 	_holder = ""
 	_leaving.clear()
+	_aside.clear()
 	_win_left = 0.0
 	_kept = false
 

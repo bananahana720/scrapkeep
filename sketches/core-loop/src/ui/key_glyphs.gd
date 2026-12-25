@@ -869,6 +869,7 @@ func _machines(cam: Camera3D, ball: Vector3) -> Array[Rect2]:
 	out.append_array(game.hud.first_steps.last_rects())
 	out.append_array(_red_marks())
 	out.append_array(_find_words())
+	out.append_array(_tools())
 	return out
 
 
@@ -885,7 +886,9 @@ func _red_marks() -> Array[Rect2]:
 
 # The instruments a mark gives way to.
 func _tools() -> Array[Rect2]:
-	var out: Array[Rect2] = [game.hud.ability_bar.drawn_rect()]
+	var out: Array[Rect2] = game.hud.gauge_rects()
+	if game.hud.pickup_lines.showing():
+		out.append(game.hud.pickup_lines.rect())
 	if game.hud.boss_bar_up():
 		out.append(game.hud.boss_plate.get_global_rect())
 	return out
@@ -923,6 +926,8 @@ func _clear_sight(cam: Camera3D, ball: Vector3, placed: Array) -> void:
 		var right := rect.position.x
 		var left: float = item.anchor_x - (wanted.end.x - item.anchor_x)
 		var beside := _on_machine(verb)
+		if beside and verb != PULL:
+			rect.position.y = maxf(KeyRoom.above(rect, _tools()).position.y, area.position.y)
 		var nearer := 0.0
 		if beside:
 			# It belongs to its mark, so it goes round the ball and the aim one by one, on the shorter way.

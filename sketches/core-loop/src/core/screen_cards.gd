@@ -7,6 +7,8 @@ const GROUP := "screen_card"
 const OWNER := "screen_owner"
 # A big enemy's fall joins this and answers falling() until it lies still.
 const FALLING := "big_fall"
+# The words of a choice in the world (a gate's or a rack's name) join this and answer keep_clear_rects().
+const CHOICE := "speech_keep_clear"
 
 
 static func rects(tree: SceneTree) -> Array[Rect2]:
@@ -14,6 +16,11 @@ static func rects(tree: SceneTree) -> Array[Rect2]:
 	for node in tree.get_nodes_in_group(GROUP):
 		out.append_array(node.card_rects())
 	return out
+
+
+static func over_choice(tree: SceneTree, box: Rect2) -> bool:
+	return tree.get_nodes_in_group(CHOICE).any(func(node) -> bool:
+		return node.keep_clear_rects().any(func(words: Rect2) -> bool: return box.intersects(words)))
 
 
 # The player is on a ride, thrown or just hit: no comic word goes up.

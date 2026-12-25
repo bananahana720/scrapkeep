@@ -667,6 +667,9 @@ func setup(game_ref, menu_profile = null) -> void:
 	add_child(danger_mark)
 	hurt_mark = HurtMark.new()
 	add_child(hurt_mark)
+	# Danger lies on top of every sign, the edge marks (1) included.
+	danger_mark.z_index = 2
+	hurt_mark.z_index = 2
 	hurt_mark.setup(game)
 	hurt_mark.in_sight = edge_markers.in_sight
 	way_picture = WayPicture.new()
@@ -1037,6 +1040,15 @@ func _drop_tune_cards() -> void:
 		_free_slot(_ach_entry["key"])
 		_ach_entry = {}
 		_ach_panel.visible = false
+
+
+# The gauge, the purse and the friend in the bottom left corner, and the tools beside them.
+func gauge_rects() -> Array[Rect2]:
+	var out: Array[Rect2] = [ability_bar.drawn_rect()]
+	for piece in [_health, _cogs, _companion]:
+		if piece != null and piece.is_visible_in_tree():
+			out.append(piece.get_global_rect())
+	return out
 
 
 # The boxes a card of the HUD's is drawn in, by name, whether or not it is up this frame.
@@ -1582,9 +1594,9 @@ func _step_cards() -> void:
 		_busy.done(RADIO_KEY)
 	if part_name.visible and part_name.bought:
 		_busy.done(PART_KEY)
-	elif part_name.visible and not _busy.holds(PART_KEY):
+	elif part_name.visible and (_busy.gives_way(PART_KEY, part_name.rect()) or not _busy.holds(PART_KEY)):
 		part_name.clear()
-	elif not part_name.visible:
+	elif not part_name.visible and not _busy.gives_way(PART_KEY, part_name.last_rect()):
 		_name_next()
 
 
@@ -1815,8 +1827,8 @@ func layout(size: Vector2) -> void:
 	if pickup_lines != null:
 		pickup_lines.layout(size, PanelFx.POP_ROWS)
 		# Over the gauge and the purse, not across them.
-		for piece in [_health, _cogs]:
-			if piece != null:
+		for piece in [_health, _cogs, _companion]:
+			if piece != null and piece.visible:
 				pickup_lines.position.y = minf(pickup_lines.position.y, piece.position.y - pickup_lines.size.y)
 	if nixie_rail != null:
 		nixie_rail.place(Vector2(size.x - MARGIN, bottom.end.y - NixieRail.FLOOR))
@@ -2524,7 +2536,7 @@ func _process(delta: float) -> void:
 		consumable_slot.set_piece = ability_bar.set_piece
 	if (hud_mid or not playing) and part_name.visible:
 		_seat_part_name()
-	if (hud_mid or not playing) and not _piece_sizes_match():
+	if (hud_mid or hud_slow or not playing) and not _piece_sizes_match():
 		layout(size)
 
 
@@ -2792,6 +2804,18 @@ func _step_bar(delta: float) -> void:
 	ability_bar.modulate.a = move_toward(ability_bar.modulate.a, BAR_BEHIND_A if _bar_covers else 1.0, delta / BAR_FADE_S)
 
 
+func _toast_y() -> float:
+	return maxf(_toast_top(), _heading.position.y + _heading.size.y + PLATE_GAP if _heading.visible else 0.0)
+
+
+# A message waits while the name of a gate or a rack stands in its place. A tool flying in waits for nothing.
+func _toast_gives_way() -> bool:
+	if _busy == null or _toast.has("kit"):
+		return false
+	var plate := _toast_plate.get_combined_minimum_size()
+	return _busy.gives_way(TOAST_KEY, Rect2(Vector2((_screen_size().x - plate.x) * 0.5, _toast_y()), plate))
+
+
 func _step_toast(delta: float) -> void:
 	if launch_card == null or _toast_row == null:
 		return
@@ -2803,7 +2827,7 @@ func _step_toast(delta: float) -> void:
 	if not _after_kit.is_empty() and _toast.is_empty() and not kit_confirming() and not launch_card.showing():
 		_show_toast(_after_kit.pop_front())
 	_toast_row.visible = not _toast.is_empty() and not launch_card.showing() and not _quiet
-	if _toast_row.visible and not _take_toast_slot():
+	if _toast_row.visible and (_toast_gives_way() or not _take_toast_slot()):
 		_toast_row.visible = false
 		# Behind words that keep the card it does not grow old: it comes after them.
 		if not _busy.kept():
@@ -2816,7 +2840,7 @@ func _step_toast(delta: float) -> void:
 		return
 	if not _toast_row.visible:
 		return
-	_toasts.position.y = maxf(_toast_top(), _heading.position.y + _heading.size.y + PLATE_GAP if _heading.visible else 0.0)
+	_toasts.position.y = _toast_y()
 	# A kit flying in waits for no card, so it stands under one.
 	var presentation = game.get("presentation")
 	var card: Rect2 = presentation.banner.card_rect() if presentation != null and presentation.get("banner") != null else Rect2()
