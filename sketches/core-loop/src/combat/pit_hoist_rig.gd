@@ -90,7 +90,8 @@ const LOAD := [[Vector3(0.0, 0.0, 0.0), 0.75], [Vector3(1.8, 0.7, 0.2), 0.55], [
 const PLANKS := 15
 # The road of sleepers up a ramp, and how little they and the ore stand over what the ball rolls on.
 const ROAD := 7.2
-const SLEEPER_WIDE := 1.0
+const SLEEPER_WIDE := 1.5
+const LOG_WIDE := 1.2
 const SLEEPER_THICK := 0.4
 const SLEEPER_UP := 0.1
 const LOG_TO := 70.0
@@ -368,7 +369,7 @@ func _timbers(out: Vector3) -> PackedVector3Array:
 		var edge := range(STEPS + 1).map(func(k: int) -> Vector3:
 			var r := lerpf(CREST, LOG_TO, float(k) / STEPS)
 			return _lane_point(out, r, half_width(r) * hand))
-		Look.beam(faces, edge, 0.7, 0.7, Vector3.UP)
+		Look.beam(faces, edge, LOG_WIDE, 0.7, Vector3.UP)
 		for k in POSTS:
 			var r := lerpf(CREST + 0.6, LOG_TO, float(k) / POSTS)
 			var half := half_width(r)
