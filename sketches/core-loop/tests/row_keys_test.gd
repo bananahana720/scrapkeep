@@ -311,7 +311,12 @@ func _press_shown(label: String, state: String, slot: String, glyph: String) -> 
 		return
 	await _state(state)
 	if slot in SELECTS:
+		# The tool in hand has the trigger under it. With another in hand its own number stands there.
+		if player.abilities.selected == slot:
+			t.eq("%s: the %s tool in hand has the trigger" % [label, slot], glyph, Glyphs.of("fire"))
 		player.abilities.selected = SELECTS[(SELECTS.find(slot) + 1) % SELECTS.size()]
+		await _wait(0.1)
+		glyph = _written()[slot].key
 	var did := await _press(glyph)
 	var ok := true
 	match slot:

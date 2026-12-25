@@ -50,8 +50,9 @@ const SILENCED := [SPECIAL, LINE]
 const VARIANT_CAST := 0.5
 const UNSTARTED := ""
 
+# "did": what the first use tells a new player, four words at most (tool_tries.gd).
 const ABILITIES := {
-	"arc_caster": {"icon": "ab_sable_weapon", "cooldown": 0.0, "mounted": "pylon_turret"},
+	"arc_caster": {"icon": "ab_sable_weapon", "cooldown": 0.0, "mounted": "pylon_turret", "did": "Lightning jumps between machines"},
 	"arc_ring": {"icon": "ab_sable_weapon", "cooldown": 0.0, "mounted": "pylon_turret", "pattern": "arc_caster", "mutation": "arc_ring"},
 	"grapple": {"icon": "ab_sable_move", "cooldown": 0.0, "augments": ["grapple", "pylon", "vault"]},
 	"detonation_gauge": {"icon": "ab_sable_special", "cooldown": 5.0, "charge_max": 1.0, "plant_discharge": true},
@@ -90,7 +91,7 @@ const ABILITIES := {
 	"cannon_rush_wake": {"icon": "ab_cannon_smash", "cooldown": 0.0, "flavour": "rush", "family": "rush", "mutation": "cannon_rush_wake"},
 	"line_reel": {"icon": "ab_sable_reel", "cooldown": 8.0, "line": true, "load_seconds": 4.0},
 	"ult_default": {"icon": "ab_sable_reel", "cooldown": 0.0, "paths": ["line", "arc"], "beats": 0},
-	"bank_shot": {"icon": "ab_sable_line", "cooldown": 8.0, "line": true, "load_seconds": 4.0},
+	"bank_shot": {"icon": "ab_sable_line", "cooldown": 8.0, "line": true, "load_seconds": 4.0, "did": "Thrown where you look"},
 	"forked_lead": {"icon": "ab_patch_weapon", "cooldown": 0.0},
 	"wire_skip": {"icon": "ab_patch_move", "cooldown": 0.0, "augments": ["grapple", "pylon", "vault"]},
 	"cross_connect": {"icon": "ab_patch_special", "cooldown": 5.0},

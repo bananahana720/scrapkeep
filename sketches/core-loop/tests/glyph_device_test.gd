@@ -148,9 +148,9 @@ func _device_switch() -> void:
 	var cam: Camera3D = _game.camera.cam
 	var point := cam.global_position - cam.global_transform.basis.z * 6.0
 	_game.note_device(_key_event())
-	_t.eq("S4-4 bar on the keyboard", _bar_keys(), ["key_1", "key_2", "key_3", "key_rmb", "key_ctrl", "key_f"])
+	_t.eq("S4-4 bar on the keyboard", _bar_keys(), ["key_lmb", "key_2", "key_3", "key_rmb", "key_ctrl", "key_f"])
 	_game.note_device(_pad_event())
-	_t.eq("S4-4 bar on the pad", _bar_keys(), ["pad_dl", "pad_du", "pad_dr", "pad_lt", "pad_x", "pad_dd"])
+	_t.eq("S4-4 bar on the pad", _bar_keys(), ["pad_rt", "pad_du", "pad_dr", "pad_lt", "pad_x", "pad_dd"])
 	glyphs.new_run()
 	glyphs.step(0.016, _view(point))
 	glyphs._process(0.0)
@@ -158,4 +158,4 @@ func _device_switch() -> void:
 	_game.note_device(_key_event())
 	glyphs._process(0.0)
 	_t.eq("S4-4 prompt back on the keyboard", glyphs._placed.map(func(p): return p["glyph"]), ["key_space"])
-	_t.eq("S4-4 bar back on the keyboard", _bar_keys(), ["key_1", "key_2", "key_3", "key_rmb", "key_ctrl", "key_f"])
+	_t.eq("S4-4 bar back on the keyboard", _bar_keys(), ["key_lmb", "key_2", "key_3", "key_rmb", "key_ctrl", "key_f"])

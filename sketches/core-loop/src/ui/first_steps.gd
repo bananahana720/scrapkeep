@@ -14,6 +14,7 @@ const CraftTurns := preload("res://src/core/craft_turns.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const AbilitySlots := preload("res://src/ui/ability_slots.gd")
+const ToolTries := preload("res://src/ui/tool_tries.gd")
 
 const RETIRE_AFTER := {"roll": 3, "slam": 3, "plate": 1}
 # The key of a craft turn is asked for (key_glyphs.gd) while its move would do something, until it has been done once.
@@ -91,9 +92,10 @@ var _plate_retired := false
 var _moves: TurnMoves
 var _turn := {}
 var _turn_rest := 0.0
+var _tries: ToolTries
 
 
-func setup(game_ref, profile_ref) -> void:
+func setup(game_ref, profile_ref, veteran := Callable()) -> void:
 	game = game_ref
 	profile = profile_ref
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -101,6 +103,7 @@ func setup(game_ref, profile_ref) -> void:
 	game.events.run_started.connect(func(_class_id: String): new_run())
 	game.events.stage_entered.connect(func(_stage: int, _retry: bool): _still_for = 0.0)
 	game.events.warden_engaged.connect(func(_stage: int): _lead_left = 0.0)
+	_tries = ToolTries.new(game, profile, veteran)
 	game.events.slammed.connect(func(at: Vector3, _strength: float, _flatness: float):
 		if not _hit_held and game.flow.in_play() and not game.player.harpoon_landing() and _slam_hit(at):
 			profile.add_use("slam")
@@ -255,6 +258,8 @@ func step(delta: float, stage_card := false) -> void:
 		else:
 			_add("plate", player.shown_position(), Vector2.ZERO, "streak", [])
 	_teach_turn(delta)
+	if game.get("combat") != null:
+		_tries.step(delta, not _turn.is_empty() or _turn_hushed())
 	var drawn_now := {}
 	for lesson in shown:
 		drawn_now[lesson["id"]] = true

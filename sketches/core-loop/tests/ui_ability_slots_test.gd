@@ -28,9 +28,9 @@ const AbilityState := preload("res://src/core/ability_state.gd")
 const PILOTS := ["sable", "rivet", "kest"]
 # The bar is slots 1, 2 and 3 on the number keys, then the move and the slam on the keys that
 # really do them: Sable's hook is on the mouse button, and a ball in the air slams on Ctrl.
-const KEYS := {"sable": ["key_1", "key_2", "key_3", "key_rmb", "key_ctrl"],
-	"rivet": ["key_1", "key_2", "key_3", "key_shift", "key_ctrl"],
-	"kest": ["key_1", "key_2", "key_3", "key_shift", "key_ctrl"]}
+const KEYS := {"sable": ["key_lmb", "key_2", "key_3", "key_rmb", "key_ctrl"],
+	"rivet": ["key_lmb", "key_2", "key_3", "key_shift", "key_ctrl"],
+	"kest": ["key_lmb", "key_2", "key_3", "key_shift", "key_ctrl"]}
 # Re-pinned 2026-10-24 (#445, actives on by default): a run opens with the starter active racked,
 # so its F chip follows the five class slots (active_rack.gd slot_record).
 const ACTIVE_CHIP := {"id": "active_scrap_rocket", "icon": "cat_damage", "key": "key_f"}

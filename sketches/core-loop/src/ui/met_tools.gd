@@ -4,6 +4,8 @@ extends RefCounted
 # offers it, or the moment it is fitted. Before that it is not there, so a new player never faces
 # a row of unknown pictures. Whoever has finished a run knows them all.
 
+const ToolTries := preload("res://src/ui/tool_tries.gd")
+
 const KEY := "tool:"
 # So often a tool has to be really used before its key leaves it. Holding the key down is one use.
 const LEARNED := 3
@@ -25,7 +27,9 @@ func setup(profile, events, veteran: Callable) -> void:
 	if events != null and events.has_signal("prompt_shown"):
 		events.prompt_shown.connect(func(verb: String):
 			if VERBS.has(verb):
-				meet(VERBS[verb]))
+				meet(VERBS[verb])
+			elif verb.begins_with(ToolTries.KEY):
+				meet(verb.get_slice(":", 1)))
 
 
 func met(slot: String) -> bool:

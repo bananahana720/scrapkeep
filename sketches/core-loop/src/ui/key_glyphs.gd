@@ -20,7 +20,7 @@ const PigRun := preload("res://src/world/pig_run.gd")
 const BOOST_REST := 20.0
 
 const PROMPT_VERBS := ["winch", "interact", "jump", "harpoon", "boost", "ultimate"]
-const BALL_VERBS := ["boost", "interact", "jump", LUNCH]
+const BALL_VERBS := ["boost", "interact", "jump", LUNCH, ANSWER]
 const RETICLE_VERBS := ["ultimate", "recall", "bail"]
 # These have one place only, and wait while a find is to be read there. A way out never waits.
 const LEAVES_FINDS := ["ultimate", SHOOT]
@@ -71,7 +71,13 @@ const PULL_EMPTIES_S := 0.4
 const PULL_ENTERS := 90.0
 const PULL_LEAVES := 40.0
 # The key and a picture say what a press does. Only a way out keeps its word: it is read once, in a hurry.
-const WORDED := [LETGO, PULL, "recall", "bail"]
+const WORDED := [LETGO, PULL, "recall", "bail", ANSWER]
+# What a tool's first use did, beside the ball. It counts as told once it has stood there for ANSWER_READ.
+const ANSWER := "answer"
+const ANSWER_SHOWN := 3.0
+const ANSWER_READ := 1.5
+# A key that comes once for good has at least this long for the next step of its move.
+const STEP_SHOWN := 3.0
 const PICTURES := {LETGO: "arrow", "ultimate": "star", LUNCH: "plus", "boost": "ball"}
 # The boost key stands at the foot of a hump that throws the ball, for one who rolls up to it.
 const HUMP_FROM := 50.0
@@ -130,6 +136,7 @@ var _left_of_anchor := {}
 var _place := {}
 var _covered := {}
 var _lessons := {}
+var _answer := {}
 var _was_drawn := {}
 var _boost_rest := 0.0
 var _lunch_left := 0.0
@@ -184,6 +191,7 @@ func new_run() -> void:
 	_place.clear()
 	_covered.clear()
 	_lessons.clear()
+	_answer = {}
 	_escape = ""
 	_escaped.clear()
 	_placed.clear()
@@ -257,6 +265,27 @@ func teach(id: String, action: String, icon := "", at := Vector3.INF) -> void:
 	_lessons[id].merge({"icon": icon, "at": at, "held": false}, true)
 
 
+# The same for a key that comes once for good: when it has stood there for LESSON_SHOWN, in as many pieces as it takes, it
+# counts as learned. Its picture `mark` stands beside it on the thing as well.
+func teach_once(id: String, action: String, mark: Texture2D, at := Vector3.INF) -> void:
+	if profile.uses(id) > 0:
+		return
+	var left := LESSON_SHOWN
+	if _lessons.has(id):
+		left = _lessons[id].left if _lessons[id].action == action else maxf(_lessons[id].left, STEP_SHOWN)
+	_lessons[id] = {"action": action, "left": left, "rest": 0.0, "icon": "", "mark": mark, "at": at, "held": false, "once": true}
+
+
+# Says beside the ball what a press has just done: the key of `action`, its picture and the words.
+func answer(id: String, action: String, mark: Texture2D, words: String) -> void:
+	_answer = {"id": id, "action": action, "mark": mark, "words": words, "left": ANSWER_SHOWN, "read": 0.0}
+
+
+# A blow to get away from, or a red mark in the picture.
+func warned() -> bool:
+	return urgent != "" or not _red_marks().is_empty()
+
+
 # Something else comes first: the key goes at once and keeps the time it has left until teach() is called again.
 func hold(id: String) -> void:
 	if _lessons.has(id):
@@ -288,14 +317,31 @@ func _lesson_now(delta: float, view: Dictionary, alone: bool) -> String:
 		var lesson: Dictionary = _lessons[id]
 		if lesson.rest > 0.0 or lesson.held:
 			continue
-		if not _covered.has(id):
+		if _was_drawn.has(id) if lesson.has("once") else not _covered.has(id):
 			lesson.left -= delta
+		if lesson.left <= 0.0 and lesson.has("once"):
+			profile.add_use(id)
+			continue
 		if lesson.left <= 0.0:
 			lesson.left = LESSON_SHOWN
 			lesson.rest = LESSON_REST
 			continue
 		return id
 	return ""
+
+
+func _answer_now(delta: float, view: Dictionary) -> bool:
+	if _answer.is_empty():
+		return false
+	_answer.left -= delta
+	if _was_drawn.has(ANSWER):
+		_answer.read += delta
+		if _answer.read >= ANSWER_READ and profile.uses(_answer.id) == 0:
+			profile.add_use(_answer.id)
+	if _answer.left <= 0.0 or warned():
+		_answer = {}
+		return false
+	return not view.get("hushed", false)
 
 
 func returned(verb: String, reason := "") -> void:
@@ -476,6 +522,9 @@ func step(delta: float, view: Dictionary) -> void:
 	if not pull.is_empty() and urgent == "" and (pull["on"] or _lunch_left <= 0.0):
 		_points[PULL] = pull["at"]
 		candidates = [{"verb": PULL, "state": "", "word": pull["word"]}]
+	elif _answer_now(delta, view) and _lunch_left <= 0.0:
+		_points[ANSWER] = _points["boost"]
+		candidates = [{"verb": ANSWER, "state": "", "word": _answer.words}]
 	var lesson := _lesson_now(delta, view, candidates.is_empty())
 	if lesson != "":
 		_points[lesson] = _lessons[lesson].at if _lessons[lesson].at.is_finite() else _points["boost"]
@@ -655,7 +704,14 @@ static func _order(verb: String) -> int:
 
 
 func _glyph(verb: String) -> String:
+	if verb == ANSWER:
+		return Glyphs.of_step(_answer.action) if not _answer.is_empty() else ""
 	return Glyphs.of_step(_lessons[verb].action) if _lessons.has(verb) else glyph_of(verb)
+
+
+# The picture of the tool itself, for a key that names one.
+func _mark(verb: String) -> Texture2D:
+	return _answer.get("mark") if verb == ANSWER else (_lessons[verb].get("mark") if _lessons.has(verb) else null)
 
 
 static func glyph_of(verb: String) -> String:
@@ -721,6 +777,11 @@ func shown_verbs() -> Array[String]:
 	return out
 
 
+# Whether a key stands there with the picture of the tool it works.
+func shows_tool_picture() -> bool:
+	return visible and _placed.any(func(item: Dictionary) -> bool: return item.get("mark") != null)
+
+
 func drawn_words() -> PackedStringArray:
 	var out := PackedStringArray()
 	if not visible:
@@ -769,7 +830,7 @@ static func _bounds(item: Dictionary) -> Rect2:
 		return round_it
 	var size := Keycap.size_of(item["glyph"], KEY_H)
 	var left := at - size * 0.5
-	if PICTURES.has(item["verb"]) or item["icon"] != "":
+	if PICTURES.has(item["verb"]) or item["icon"] != "" or item.get("mark") != null:
 		size.x += 5.0 + KEY_H * 0.9
 	if item["word"] != "":
 		size.x += 5.0 + UiDraw.width(item["word"], WORD_SIZE)
@@ -1048,7 +1109,7 @@ func _placements() -> Array:
 			at += PULL_OFFSET if verb == PULL else THING_OFFSET
 		var alone := on_thing(verb)
 		out.append({"verb": verb, "at": at, "anchor_x": anchor_x, "word": prompt["word"] if verb in WORDED else "",
-			"glyph": _glyph(verb), "hold": _holds(verb), "face": _drawn_face() if verb == PULL else {}, "icon": "" if alone or PICTURES.has(verb) else (_lessons[verb].icon if _lessons.has(verb) else icon_of(verb, _line))})
+			"glyph": _glyph(verb), "hold": _holds(verb), "face": _drawn_face() if verb == PULL else {}, "mark": _mark(verb), "icon": "" if alone or verb == ANSWER or PICTURES.has(verb) else (_lessons[verb].icon if _lessons.has(verb) else icon_of(verb, _line))})
 	if not out.is_empty():
 		_clear_sight(cam, ball, out)
 	return out.filter(func(item: Dictionary): return not item.get("off", false))
@@ -1094,7 +1155,7 @@ func _process(_delta: float) -> void:
 		label.position = item.at
 		label.scale = Vector2.ONE * (URGENT_SCALE if item.verb == urgent else 1.0)
 		if i >= previous.size() or item.glyph != previous[i].glyph or item.word != previous[i].word \
-				or item.icon != previous[i].icon or item.verb != previous[i].verb \
+				or item.icon != previous[i].icon or item.get("mark") != previous[i].get("mark") or item.verb != previous[i].verb \
 				or (item.face != previous[i].face if item.verb == PULL else item.get("hold", false)):
 			label.queue_redraw()
 
@@ -1134,9 +1195,11 @@ func _draw_hint(canvas: Node2D, index: int) -> void:
 	InstrumentKit.tag(canvas, bounds.grow_individual(PLATE_PAD + InstrumentKit.TAG_ROOM, PLATE_PAD, PLATE_PAD + InstrumentKit.TAG_ROOM, PLATE_PAD))
 	var cap := _draw_key(canvas, Vector2.ZERO, placed.glyph)
 	var edge := cap.end.x + 5.0
-	if PICTURES.has(placed.verb) or placed.icon != "":
+	if PICTURES.has(placed.verb) or placed.icon != "" or placed.get("mark") != null:
 		var box := Rect2(Vector2(edge, -KEY_H * 0.45), Vector2(KEY_H * 0.9, KEY_H * 0.9))
-		if PICTURES.has(placed.verb):
+		if placed.get("mark") != null:
+			canvas.draw_texture_rect(placed.mark, box, false, cream)
+		elif PICTURES.has(placed.verb):
 			canvas.draw_texture_rect(Icons.shape(PICTURES[placed.verb]), box, false, cream)
 		else:
 			canvas.draw_texture_rect(Icons.texture(placed.icon), box, false, Icons.tint(placed.icon, cream))

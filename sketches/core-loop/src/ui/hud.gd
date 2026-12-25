@@ -496,8 +496,9 @@ func setup(game_ref, menu_profile = null) -> void:
 	key_glyphs.setup(game, profile)
 	first_steps = FirstSteps.new()
 	instruments.add_child(first_steps)
-	first_steps.setup(game, profile)
-	_met.setup(profile, game.events, func() -> bool: return game.ctx.profile != null and game.ctx.profile.stat("habit.runs_total") > 0.0)
+	var veteran := func() -> bool: return game.ctx.profile != null and game.ctx.profile.stat("habit.runs_total") > 0.0
+	first_steps.setup(game, profile, veteran)
+	_met.setup(profile, game.events, veteran)
 
 	_heading = CenterContainer.new()
 	_heading.mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -1,0 +1,305 @@
+extends SceneTree
+
+const Game := preload("res://src/game.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const AbilityState := preload("res://src/core/ability_state.gd")
+const AbilitySlots := preload("res://src/ui/ability_slots.gd")
+const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
+const Glyphs := preload("res://src/ui/glyphs.gd")
+const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
+const ToolTries := preload("res://src/ui/tool_tries.gd")
+const T := preload("res://tests/support/t.gd")
+
+# smoke: timeout=420s
+# What a new player's tools do is shown at their first use (tool_tries.gd):
+#   - the key and the picture stand on a machine the rack reaches, and on the place the hook would bite for the line;
+#   - the first use says beside the ball what it did, in four words at most, and only once;
+#   - nothing of it before half a minute, under a warning, in a Warden's fight or for who has finished a run;
+#   - a key that stood there its whole time never comes back, in a new run neither;
+#   - the tool in hand has the trigger under it in the row, the others their number;
+#   - none of it slows or turns the ball.
+#
+#   --plant-early    the half minute is not waited for
+#   --plant-warned   a warning is not looked at
+#   --plant-again    the first use is not counted
+
+const START := Vector3(0.0, 401.5, 0.0)
+
+var _t := T.new("tool_first_use_test")
+var _game
+var _player
+var _profile
+var _source := Intent.Scripted.new()
+var _saves := 0
+# The ball is fast and stays where it is. One that stands is shown the way out by a rule of its own (stop_warning.gd).
+var _rolling := false
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _plant(flag: String, was: String, now: String) -> void:
+	if not T.plant_active(flag):
+		return
+	var script: GDScript = ToolTries
+	_t.check("the plant finds its place", script.source_code.contains(was))
+	script.source_code = script.source_code.replace(was, now)
+	script.reload()
+
+
+func _run() -> void:
+	_plant("--plant-early", "game.run.run_time >= EARLIEST and ", "")
+	_plant("--plant-warned", " \\\n\t\tand not game.hud.key_glyphs.warned() and LandingBook.next_striker() == null", "")
+	_plant("--plant-again", "profile.uses(DID + id) > 0 or ", "")
+	_words()
+	_game = Game.new()
+	_game.test_mode = true
+	root.add_child(_game)
+	while _game.flow == null:
+		await physics_frame
+	_game.ctx.calm = true
+	_player = _game.player
+	_player.source = _source
+	_profile = _game.hud.profile
+	var deck := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(900.0, 1.0, 900.0)
+	shape.shape = box
+	deck.add_child(shape)
+	root.add_child(deck)
+	deck.global_position = Vector3(0.0, 400.0, 0.0)
+	Glyphs.device = "kbm"
+	for hz in [60, 90, 120] if not T.plant_active("--short") else []:
+		Engine.physics_ticks_per_second = hz
+		await _rack(hz)
+		await _line(hz)
+	Engine.physics_ticks_per_second = 90
+	await _quiet()
+	await _once()
+	await _row()
+	_game.free()
+	quit(_t.verdict())
+
+
+func _words() -> void:
+	var rows: Array = ActiveDefs.ROWS.values() + AbilityState.ABILITIES.values().filter(func(row): return row.has("did"))
+	_t.check("every rack tool says what it did, and from where it reaches", ActiveDefs.ROWS.values().all(func(row): return row.has("did") and row.has("near")))
+	for row in rows:
+		_t.check("four words at most: %s" % row["did"], row["did"].split(" ").size() <= 4)
+	_t.check("the first pilot's gun and line say it too", ToolTries.words_of("weapon", "arc_caster") != "" and ToolTries.words_of("line", "bank_shot") != "")
+
+
+func _hush() -> void:
+	var bubble = _game.get_node("Workshop").bubble
+	if bubble.greeting():
+		bubble.hush()
+	var busy = _game.ctx.screen_busy
+	busy.claim("test", busy.Rank.VICTORY)
+	busy.done("test")
+	busy.drop_all()
+
+
+# A new save in which only the keys everybody begins with are learned.
+func _new_run(seconds := 31.0) -> void:
+	_source.hold = {}
+	_game.flow.show_title()
+	_game.flow.press_start()
+	if not _game.flow.launch_from_title(ClassDef.by_id("pylon_engineer")):
+		_game.flow.choose_class(0)
+	_game.flow.enter_stage(1, Vector3.ZERO, false)
+	_game.combat.actives.rack(ActiveDefs.STARTER)
+	_player.reset_to(START)
+	_game.camera.snap(Vector3.FORWARD, 0.0)
+	_player.abilities.refill()
+	_player.abilities.snap_back()
+	for i in 2 * Engine.physics_ticks_per_second:
+		_hush()
+		await physics_frame
+	_saves += 1
+	_profile.path = "user://tool_first_use_test_%d.json" % _saves
+	DirAccess.remove_absolute(_profile.path)
+	_profile.glyph_uses = {"roll": 99, "slam": 99, "plate": 99}
+	for verb: String in KeyGlyphs.RETIRE_AFTER:
+		_profile.glyph_uses[verb] = 99
+	_game.hud.key_glyphs.new_run()
+	_game.run.run_time = seconds
+
+
+func _machine(at: Vector3) -> Node3D:
+	var enemy: Node3D = _game.combat.spawn_enemy("chaser", at)
+	enemy.global_position = at
+	enemy.live = func() -> bool: return false
+	enemy.hp = 100000.0
+	enemy.max_hp = 100000.0
+	return enemy
+
+
+func _keys() -> Array:
+	var keys = _game.hud.key_glyphs
+	return keys.shown_glyphs() if keys.shown_prompts().any(func(id): return id.begins_with(ToolTries.KEY)) else []
+
+
+func _said() -> PackedStringArray:
+	var keys = _game.hud.key_glyphs
+	return keys.drawn_words() if KeyGlyphs.ANSWER in keys.shown_prompts() else PackedStringArray()
+
+
+# Whether `what` was true at any tick of these seconds, or for `first` at which it first was.
+func _seen(what: Callable, seconds: float, first := false) -> bool:
+	var seen := false
+	for i in roundi(seconds * Engine.physics_ticks_per_second):
+		_hush()
+		if _rolling:
+			_player.reset_to(START, Vector3(0.0, 0.0, -12.0))
+		await physics_frame
+		seen = seen or what.call()
+		if seen and first:
+			return true
+	return seen
+
+
+func _key_up() -> bool:
+	return not _keys().is_empty()
+
+
+func _answered() -> bool:
+	return not _said().is_empty()
+
+
+func _press(fields: Dictionary) -> void:
+	_source.press = fields
+	_hush()
+	await physics_frame
+
+
+func _rack(hz: int) -> void:
+	await _new_run()
+	_profile.glyph_uses[ToolTries.KEY + "line:bank_shot"] = 1
+	_t.check("%d Hz: no machine, no key" % hz, not await _seen(_key_up, 1.0))
+	var machine := _machine(START + Vector3(3.0, -0.5, 14.0))
+	_t.check("%d Hz: one behind the ball neither" % hz, not await _seen(_key_up, 1.0))
+	machine.global_position = START + Vector3(3.0, -0.5, -14.0)
+	_t.check("%d Hz: one ahead has the key on it" % hz, await _seen(_key_up, 1.5, true))
+	_t.eq("%d Hz: it is the rack's" % hz, _keys(), ["key_f"])
+	var id := ToolTries.KEY + "active:" + ActiveDefs.STARTER
+	_t.check("%d Hz: it stands at the machine" % hz, get_nodes_in_group("enemy").any(func(one):
+		return _game.hud.key_glyphs.prompt_point(id).distance_to(one.global_position) < 1.5),
+		"key at %s, machine at %s" % [_game.hud.key_glyphs.prompt_point(id), machine.global_position if is_instance_valid(machine) else "gone"])
+	_hush()
+	await physics_frame
+	_hush()
+	await process_frame
+	await process_frame
+	_t.check("%d Hz: with the tool's picture" % hz, _game.hud.key_glyphs.shows_tool_picture())
+	_player.set_velocity_now(Vector3(0.0, 0.0, -9.0), "test")
+	await physics_frame
+	var before: Vector3 = _player.state.velocity
+	await _press({"active_pressed": true})
+	_t.check("%d Hz: the ball rolls on" % hz, _player.state.velocity.distance_to(before) < 0.6, "%s, was %s" % [_player.state.velocity, before])
+	_t.check("%d Hz: the first use says what it did" % hz, await _seen(_answered, 0.5, true))
+	_t.check("%d Hz: in its own words" % hz, "Rockets chase machines" in _said(), str(_said()))
+	_t.check("%d Hz: the key on the machine is gone" % hz, _keys().is_empty())
+	await _seen(_answered, 3.5)
+	_t.check("%d Hz: and the words go" % hz, not _answered())
+	_game.combat.actives.rack(ActiveDefs.STARTER)
+	await _press({"active_pressed": true})
+	_t.check("%d Hz: the second use says nothing, and the key stays away" % hz, not await _seen(func(): return _answered() or _key_up(), 2.0))
+	if is_instance_valid(machine):
+		machine.free()
+
+
+func _line(hz: int) -> void:
+	await _new_run()
+	var block := _block(START + Vector3(0.0, 4.0, -16.0))
+	_t.check("%d Hz: a place to hook has the key" % hz, await _seen(_key_up, 2.0, true), str(_player.kit.aim))
+	_t.eq("%d Hz: it is the line tool's number" % hz, _keys(), ["key_3"])
+	await _press({"slot_pick": 2})
+	await _seen(_key_up, 0.1)
+	_t.eq("%d Hz: with the tool in hand the trigger" % hz, _keys(), ["key_lmb"])
+	await _press({"fire_pressed": true, "fire_held": true})
+	await _seen(_key_up, 0.2)
+	_t.eq("%d Hz: loaded, the hook" % hz, _keys(), ["key_rmb"])
+	await _press({"harpoon_pressed": true})
+	_t.check("%d Hz: the throw says what it did" % hz, await _seen(_answered, 1.5, true))
+	_t.check("%d Hz: that the ball goes where one looks" % hz, "Thrown where you look" in _said(), str(_said()))
+	block.free()
+
+
+func _block(at: Vector3) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(12.0, 10.0, 2.0)
+	shape.shape = box
+	body.add_child(shape)
+	root.add_child(body)
+	body.global_position = at
+	return body
+
+
+func _quiet() -> void:
+	await _new_run(10.0)
+	var machine := _machine(START + Vector3(3.0, -0.5, -14.0))
+	_t.check("nothing in the first half minute", not await _seen(_key_up, 2.0))
+	await _press({"active_pressed": true})
+	_t.check("a use says nothing then", not await _seen(_answered, 1.0))
+	_t.eq("so the next one still will", _profile.uses(ToolTries.DID + ActiveDefs.STARTER), 0)
+	machine.free()
+
+	await _new_run()
+	machine = _machine(START + Vector3(3.0, -0.5, -14.0))
+	_t.check("the key is there", await _seen(_key_up, 1.5, true))
+	_rolling = true
+	_t.check("and stays with a ball that rolls", not await _seen(func(): return _keys().is_empty(), 0.3))
+	# Somebody else's blow: a machine that stands still has its own taken back.
+	var striker := Node3D.new()
+	root.add_child(striker)
+	LandingBook.claim(striker, 0.6)
+	_t.check("a blow on its way takes it down", not await _seen(_key_up, 0.05) or _keys().is_empty(), str(LandingBook.next_striker()))
+	_t.check("and nothing comes before it has landed", not await _seen(_key_up, 0.4), str(LandingBook.next_striker()))
+	_t.check("then it comes back", await _seen(_key_up, 7.0, true))
+	_rolling = false
+	striker.free()
+	machine.free()
+
+	await _new_run()
+	machine = _machine(START + Vector3(3.0, -0.5, -14.0))
+	_game.ctx.profile.add_stat("habit.runs_total", 1.0)
+	_t.check("who has finished a run is taught nothing", not await _seen(_key_up, 1.5))
+	_game.ctx.profile.add_stat("habit.runs_total", -1.0)
+	machine.free()
+
+
+func _once() -> void:
+	await _new_run()
+	var machine := _machine(START + Vector3(3.0, -0.5, -14.0))
+	_t.check("the key is there again", await _seen(_key_up, 1.5, true))
+	await _seen(_key_up, KeyGlyphs.LESSON_SHOWN + 0.5)
+	_t.check("after its whole time it is gone", _keys().is_empty())
+	var uses: Dictionary = _profile.glyph_uses.duplicate()
+	await _new_run()
+	_profile.glyph_uses = uses
+	_t.check("and in the next run too", not await _seen(_key_up, 2.0))
+	if is_instance_valid(machine):
+		machine.free()
+
+
+func _row() -> void:
+	await _new_run()
+	_t.eq("the gun in hand has the trigger under it", _row_key("weapon"), "key_lmb")
+	_t.eq("the line tool its number", _row_key("line"), "key_3")
+	await _press({"slot_pick": 2})
+	await physics_frame
+	_t.eq("with the line tool in hand the gun has its number", _row_key("weapon"), "key_1")
+	_t.eq("and the line tool the trigger", _row_key("line"), "key_lmb")
+
+
+func _row_key(slot: String) -> String:
+	for entry in AbilitySlots.new().slots(_game):
+		if entry.get("slot", "") == slot:
+			return entry["key"]
+	return ""

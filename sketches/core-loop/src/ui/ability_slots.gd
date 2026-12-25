@@ -36,6 +36,9 @@ func slots(game, arriving: Texture2D = null) -> Array:
 	var tree = game.player.get("tree")
 	if tree is UpgradeTree:
 		_fit_marks(tree, by_slot, arriving)
+	# The tool in hand works by the trigger. Its number would only bring it to hand, where it already is.
+	if by_slot.has(abilities.selected):
+		by_slot[abilities.selected]["key"] = Glyphs.of("fire")
 	var kit = game.player.get("kit")
 	# A standing line makes this tool the winch, with the winch's picture and key. Otherwise it is the slam.
 	if by_slot.has(AbilityState.SMASH) and kit != null:
