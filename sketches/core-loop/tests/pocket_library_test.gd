@@ -189,7 +189,8 @@ func _wiring(entries: Array) -> void:
 	var index: int = game.ctx.terrain.stage - 1
 	var previous = game.ctx.terrain.maps[index]
 	var covered := 0
-	for definition in ParkDefs.DEFS.duplicate(true) + StageDefs.DEFS.duplicate(true):
+	# The parks a player gets. The maps from before them (stage_defs.gd) build these sites without an interior.
+	for definition in ParkDefs.DEFS.duplicate(true):
 		if StageDefs.world_of(int(definition.stage)) != 1:
 			continue
 		var stage_index: int = int(definition.stage) - 1
@@ -232,7 +233,7 @@ func _wiring(entries: Array) -> void:
 		game.ctx.terrain.stage = index + 1
 		acts.clear()
 		await physics_frame
-	t.eq("world one live coverage", covered, 9)
+	t.eq("the two parks of world one have six such places", covered, 6)
 	game.ctx.terrain.maps[index] = previous
 
 func _unchanged() -> void:
