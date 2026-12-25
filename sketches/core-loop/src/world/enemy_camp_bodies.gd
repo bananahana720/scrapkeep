@@ -10,7 +10,7 @@ const LAMP_DARK_COLOR := Color("2e2a24")
 # Single world -> GLB material name -> game surface table.
 # World 1 maps onto SpillwayScenery.w1_pbr_material(kind); timber is temporarily allowed to keep
 # its GLB material until the building artist's branch adds W1_PBR_SETS["timber"].
-# World 2 maps onto DigScenery.NB3_W2_PBR[kind]. Any other name fails loudly in camp_surfaces.gd.
+# World 2 maps onto DigSurfaces.NB3_W2_PBR[kind]. Any other name fails loudly in camp_surfaces.gd.
 const MATERIAL_SURFACES := {
 	1: {
 		"steel": {"source": "w1", "kind": "sluice_iron", "keep_vcol": true},
