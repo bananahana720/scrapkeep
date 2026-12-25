@@ -130,7 +130,7 @@ func _run() -> void:
 		w["t"] = 1.0
 
 	# PF-26: the fight stays visible: what stands in it is on the list that every mark keeps off.
-	var fight := Node3D.new()
+	var fight := Foe.new()
 	var fight_shape := MeshInstance3D.new()
 	var fight_box := BoxMesh.new()
 	fight_box.size = Vector3(1.5, 1.5, 1.5)
@@ -161,8 +161,14 @@ func _run() -> void:
 	fight.global_position = wcam.project_position(wcam.unproject_position(ball + Vector3(3, 2, 0)), 150.0)
 	await _frames(2)
 	var dot := PlayerFx.foe_rect(fight, wcam)
+	# The park's own machines may stand in the view, so the list is read with and without the dot.
+	var with_dot: Array[Rect2] = fx._fight_rects().duplicate()
+	fight.remove_from_group("enemy")
+	await _frames(2)
+	var without: int = fx._fight_rects().size()
+	fight.add_to_group("enemy")
 	t.check("PF-26: a foe smaller than FOE_MIN_PX is not in the avoid list", dot.has_area() and maxf(dot.size.x, dot.size.y) < PlayerFx.FOE_MIN_PX
-		and fx._fight_rects().size() == fx._warnings().size(), "%s rects %d warnings %d" % [dot, fx._fight_rects().size(), fx._warnings().size()])
+		and with_dot.size() == without, "%s, %d places with it, %d without" % [dot, with_dot.size(), without])
 	fight.free()
 	await _frames(2)
 	# The box clip: a box that passes beside the camera and crosses the near plane with nothing of it on screen adds
@@ -185,7 +191,7 @@ func _run() -> void:
 	# Cost: forty foes in the view, one refresh per drawn frame however many marks ask in it.
 	var crowd: Array = []
 	for i in 40:
-		var c := Node3D.new()
+		var c := Foe.new()
 		var cm := MeshInstance3D.new()
 		var cb := BoxMesh.new()
 		cb.size = Vector3(1.5, 1.5, 1.5)
@@ -603,6 +609,11 @@ func _rivet_fire(fx) -> void:
 	fx.reduced_motion = false
 	ring.free()
 	fx._marker_wait.clear()
+
+
+# What the world counts as a machine has a kind.
+class Foe extends Node3D:
+	var kind := "chaser"
 
 
 class FlatGround:
