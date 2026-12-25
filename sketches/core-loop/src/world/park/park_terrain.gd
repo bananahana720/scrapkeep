@@ -7,6 +7,8 @@ static var draw_regions := true
 # The whole ground is one body. Where two bodies meet on level ground, a fast ball also hits the hidden edge of the next
 # one and hops. Within one body the engine takes such inner edges out. false gives every tile its own body.
 static var one_body := true
+# false splits every square of the solid ground the same way again.
+static var turn_squares := true
 
 const ShapeBounds := preload("res://src/core/shape_bounds.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
@@ -78,6 +80,7 @@ static var build_tasks := maxi(1, OS.get_processor_count() / 2)
 static func reset_for_tests() -> void:
 	draw_regions = true
 	one_body = true
+	turn_squares = true
 	build_tasks = maxi(1, OS.get_processor_count() / 2)
 	_generated_shader_code = ""
 	_override_shaders.clear()
@@ -158,6 +161,8 @@ class BuildState extends RefCounted:
 	var holes := PackedByteArray()
 	var under := PackedFloat32Array()
 	var hole_cells := PackedInt32Array()
+	# One byte for each square: 1 where it is split from its north-west to its south-east corner.
+	var turned := PackedByteArray()
 	var apron := PackedFloat32Array()
 	var apron_rows := PackedInt32Array()
 	var surface_slots := PackedByteArray()
@@ -932,6 +937,8 @@ static func _load_state(state: BuildState) -> void:
 		if state.cancel.is_stopped():
 			return
 		state.holes = FileAccess.get_file_as_bytes(dir + "/holes.bin")
+		if turn_squares and FileAccess.file_exists(dir + "/turned.bin"):
+			state.turned = _read_zstd(dir + "/turned.bin", CELLS * CELLS)
 		var floors := FileAccess.get_file_as_bytes(dir + "/under.bin").to_float32_array()
 		state.under.resize(CELLS * CELLS)
 		state.hole_cells.clear()
@@ -1499,6 +1506,22 @@ static func _outside_state(state: BuildState, x: int, z: int) -> float:
 	return state.apron[start + ia] if ia < left else state.apron[start + left + ia - (APRON_HALF + int(HALF) + 1)]
 
 
+# The squares of this tile that are split along the other diagonal. A height map splits every square the same way, so on
+# a bank that runs across that diagonal single triangles stand out of its foot like teeth. These squares leave the
+# height map and go into the mesh that also closes the rim of a hole.
+static func _turned_in(state: BuildState, i0: int, j0: int) -> Array[int]:
+	var out: Array[int] = []
+	if state.turned.is_empty():
+		return out
+	for cj in range(j0, j0 + TILE_CELLS):
+		var row := cj * CELLS
+		var k := state.turned.find(1, row + i0)
+		while k >= 0 and k < row + i0 + TILE_CELLS:
+			out.append(k)
+			k = state.turned.find(1, k + 1)
+	return out
+
+
 static func _build_heightmap_tile_state(state: BuildState, tx: int, ty: int) -> CollisionTile:
 	var i0 := tx * TILE_CELLS
 	var j0 := ty * TILE_CELLS
@@ -1523,8 +1546,8 @@ static func _build_heightmap_tile_state(state: BuildState, tx: int, ty: int) -> 
 		lo = 0.0
 		hi = 0.0
 	var collar := PackedVector3Array()
-	if not state.hole_cells.is_empty():
-		var tile_holes: Array[int] = []
+	if not state.hole_cells.is_empty() or not state.turned.is_empty():
+		var tile_holes: Array[int] = _turned_in(state, i0, j0)
 		for hc in state.hole_cells:
 			var cj := floori(float(hc) / CELLS)
 			var ci := hc - cj * CELLS
@@ -1571,12 +1594,10 @@ static func _build_heightmap_tile_state(state: BuildState, tx: int, ty: int) -> 
 				var vb := Vector3(x + STEP, h[a + 1], z)
 				var vc := Vector3(x, h[a + SIDE], z + STEP)
 				var vd := Vector3(x + STEP, h[a + SIDE + 1], z + STEP)
-				collar.append(va)
-				collar.append(vb)
-				collar.append(vc)
-				collar.append(vb)
-				collar.append(vd)
-				collar.append(vc)
+				if not state.turned.is_empty() and state.turned[tc] == 1:
+					collar.append_array([va, vb, vd, va, vd, vc])
+				else:
+					collar.append_array([va, vb, vc, vb, vd, vc])
 	var cx := -HALF + (float(tx) + 0.5) * TILE_M
 	var cz := -HALF + (float(ty) + 0.5) * TILE_M
 	var span := float(TILE_CELLS)
