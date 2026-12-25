@@ -7,11 +7,15 @@ extends RefCounted
 const Scatter := preload("res://src/world/scatter.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 
-# How much ground a bank takes from its edge down to the floor: about 35 degrees, and 20 on the long ramp.
-const BANK_M := 3.6
-const RAMP_M := 7.0
+# How much ground a bank takes from its edge down to the floor, which makes it 18 degrees steep: the lid still sinks while
+# a ball crosses it, and a ball that meets a steeper bank halfway down loses more than a twentieth of its speed.
+const BANK_M := 10.5
+const RAMP_M := 12.0
+const RAMP_SHARE := 0.35
+# This share of a bank is its foot, which bends up out of the floor.
+const FOOT := 0.4
 # A corner is round out to this many banks from its two sides.
-const ROUND := 2.0
+const ROUND := 1.5
 const SPACING_M := 1.0
 # How far the drawn rock stands from the solid bank at most.
 const RAGGED_M := 0.25
@@ -37,11 +41,12 @@ static func build(lid, heights: PackedFloat32Array, depth_m: float, look: Materi
 	if cells.size() != roundi(size.x * size.y / (ParkTerrain.STEP * ParkTerrain.STEP)):
 		push_error("cave_sides: the hole of a cave-in must be a rectangle")
 	var ramp := _ramp_side(cells, heights)
-	var ramp_m := minf(RAMP_M, 0.2 * size.dot(Vector2(absi(ramp.x), absi(ramp.y))))
+	var ramp_m := minf(RAMP_M, RAMP_SHARE * size.dot(Vector2(absi(ramp.x), absi(ramp.y))))
 	# In the order of OUT: the ground each bank takes.
 	var banks := PackedFloat32Array()
 	for out: Vector2i in OUT:
 		banks.append(maxf(ramp_m, BANK_M) if out == ramp else BANK_M)
+	var bank := _height.bind(lid, low, high, banks, depth_m)
 	var solid := PackedVector3Array()
 	var drawn := PackedVector3Array()
 	var across := roundi(size.x / SPACING_M)
@@ -53,14 +58,13 @@ static func build(lid, heights: PackedFloat32Array, depth_m: float, look: Materi
 				continue
 			for k in [0, 1, 2, 0, 2, 3]:
 				var at := low + Vector2(corners[k]) * SPACING_M
-				var y: float = lid.height(at)
-				var point := Vector3(at.x, y - LIP_UNDER_M - (depth_m + FOOT_UNDER_M) * clampf(_share(at, low, high, banks), 0.0, 1.0), at.y)
+				var point := Vector3(at.x, bank.call(at), at.y)
 				solid.append(point)
 				# The edge itself stays where the ground ends.
 				if at.x > low.x and at.x < high.x and at.y > low.y and at.y < high.y:
 					var off := Vector3(_chance(at, 5) - 0.5, _chance(at, 6) - 0.5, _chance(at, 7) - 0.5) * 2.0 * RAGGED_M
 					point += off.limit_length(RAGGED_M)
-					point.y = minf(point.y, y - LIP_UNDER_M)
+					point.y = minf(point.y, lid.height(at) - LIP_UNDER_M)
 				drawn.append(point)
 	var rubble: Array[Transform3D] = []
 	for cell: Vector2i in cells:
@@ -78,6 +82,7 @@ static func build(lid, heights: PackedFloat32Array, depth_m: float, look: Materi
 	var body := StaticBody3D.new()
 	body.name = "Sides"
 	body.set_meta("ramp", ramp)
+	body.set_meta("height", bank)
 	var view := MeshInstance3D.new()
 	view.name = "Faces"
 	view.mesh = _mesh(drawn)
@@ -104,6 +109,13 @@ static func open(sides: Node3D, is_open: bool) -> void:
 	for child in sides.get_children():
 		if child is CollisionShape3D:
 			child.disabled = not is_open
+
+
+# Where the solid bank lies over a point of the hole.
+static func _height(at: Vector2, lid, low: Vector2, high: Vector2, banks: PackedFloat32Array, depth_m: float) -> float:
+	var up := 1.0 - clampf(_share(at, low, high, banks), 0.0, 1.0)
+	var rise := up * up / (2.0 * FOOT) if up < FOOT else up - 0.5 * FOOT
+	return lid.height(at) - LIP_UNDER_M - (depth_m + FOOT_UNDER_M) * (1.0 - rise / (1.0 - 0.5 * FOOT))
 
 
 # How far down its bank a point of the hole lies: 0 at the edge, 1 at the floor. Where two sides meet the two are

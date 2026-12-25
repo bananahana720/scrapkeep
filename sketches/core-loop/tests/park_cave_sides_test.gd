@@ -1,9 +1,9 @@
 # smoke: fixed-fps=60
 extends SceneTree
 
-# The hole a cave-in leaves has sides: a real ball rolls across the lid while it sinks and across the floor afterwards,
+# The hole a cave-in leaves has sides: a real ball rolls across the lid while it sinks, across the floor afterwards and in from outside,
 # on eight bearings at two speeds and two physics rates, and is followed until it is out. It is never under the ground,
-# never stopped dead, and no single tick takes more than a quarter of its speed. The solid bank has no notch to pinch a
+# never stopped dead, and no single tick takes more than a seventh of its speed. The solid bank has no notch to pinch a
 # ball, and the drawn rock stays by it.
 # PLANT --plant-open -> the hole has no sides
 # PLANT --plant-loose -> what lies on the lid does not know that it does
@@ -75,6 +75,15 @@ func _run() -> void:
 	t.check("under the whole lid the sides are not solid", shape.disabled)
 	EventGround.lower_roof(roof, 0.01)
 	t.check("once the lid starts down they are", not shape.disabled)
+	EventGround.lower_roof(roof, DEPTH_M)
+	# What stands in the hole stands on the bank, not in it.
+	var bank := CENTRE + Vector2(HALF.x - 2.0, 0.0)
+	var hit := root.get_world_3d().direct_space_state
+	await physics_frame
+	await physics_frame
+	for at: Vector2 in [bank, CENTRE]:
+		var ray := PhysicsRayQueryParameters3D.create(Vector3(at.x, _ground(at) + 5.0, at.y), Vector3(at.x, _ground(at) - 5.0, at.y))
+		t.near("the ground at (%.0f, %.0f) is where the solid is" % [at.x, at.y], _ground(at), float((hit.intersect_ray(ray).get("position", Vector3.INF) as Vector3).y), 0.1)
 	EventGround.lower_roof(roof, 0.0)
 
 	_loose_things()
@@ -97,10 +106,11 @@ func _run() -> void:
 				var label := "%s at %d, %d Hz" % [bearing, int(speed), hz]
 				var across := await _trial("across " + label, CENTRE - way * reach, way * speed, true)
 				var floored := await _trial("floor " + label, CENTRE - way * reach * 0.4, way * speed, false)
-				for trial: Dictionary in [across, floored]:
+				var into := await _trial("into " + label, CENTRE - way * (reach + 13.0), way * speed, false)
+				for trial: Dictionary in [across, floored, into]:
 					t.check("%s: never under the ground" % trial.label, trial.under == 0, str(trial))
-					t.check("%s: never stopped dead" % trial.label, trial.slowest > speed * 0.3, str(trial))
-					t.check("%s: no tick takes a quarter of the speed" % trial.label, trial.worst <= 0.25, str(trial))
+					t.check("%s: never stopped dead" % trial.label, trial.slowest > speed * 0.6, str(trial))
+					t.check("%s: no tick takes a seventh of the speed" % trial.label, trial.worst <= 0.14, str(trial))
 					t.check("%s: gets out" % trial.label, trial.out, str(trial))
 				if way == ramp:
 					t.check("%s: the ramp lets it out without a jump" % floored.label, floored.left, str(floored))
