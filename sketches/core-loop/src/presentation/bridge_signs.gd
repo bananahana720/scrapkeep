@@ -50,7 +50,9 @@ func _ready() -> void:
 # For one drawn frame. `falls`: the near half is on its way down over a rider in the canyon. `ride` may be null.
 func show_signs(ride: TroughRide, falls: bool, ball: Vector3, velocity: Vector3, looks: Vector3, delta: float) -> void:
 	var groans := ride != null and ride.near_groans_s >= 0.0 and ride.fallen[_trough.break_span - 1] == 0
-	var beams := _beams(ride, ball, velocity, looks) if ride != null and ride.phase == TroughRide.RUNNING and (falls or groans) else []
+	var beams: Array[Transform3D] = []
+	if ride != null and ride.phase == TroughRide.RUNNING and (falls or groans):
+		beams = _beams(ride, ball, velocity, looks)
 	for i in _places.size():
 		var on: bool = beams.size() > FALLS[i][2]
 		_idle_s[i] = 0.0 if on else _idle_s[i] + delta
