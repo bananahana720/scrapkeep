@@ -196,9 +196,7 @@ static func _on_box(box: AABB, at: Vector3, grow: float) -> bool:
 
 # Whether a fresh press now would slam.
 func _would_slam(player) -> bool:
-	return not player.slam_key_busy() and not player.state.grounded and not player.kit.slamming \
-		and player.kit.on(Augments.SLAM) and not player.in_set_piece() \
-		and not AbilitySlots.ride_holds_slam(game)
+	return not player.slam_key_busy() and player.would_slam() and not AbilitySlots.ride_holds_slam(game)
 
 
 func step(delta: float, stage_card := false) -> void:

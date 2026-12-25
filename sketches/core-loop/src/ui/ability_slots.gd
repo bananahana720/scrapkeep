@@ -8,7 +8,6 @@ const EquipmentMarks := preload("res://src/ui/equipment_marks.gd")
 const KitArt := preload("res://src/ui/kit_art.gd")
 const ClassKit := preload("res://src/ui/class_kit.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
-const Augments := preload("res://src/movement/augments.gd")
 
 
 const FIELDS := ["id", "icon", "key", "cooldown_frac", "charges", "max_charges", "state"]
@@ -70,13 +69,11 @@ func slots(game, arriving: Texture2D = null) -> Array:
 
 
 # The bound key that slams as things stand, as Glyphs writes it: the one source for whoever shows the slam.
-# "" while a press would not slam: on the ground, on a held line, on a mount, on a ride, or with Ctrl held since
+# "" while a press would not slam: on flat ground, on a held line, on a mount, on a ride, or with Ctrl held since
 # the ground.
 static func slam_key(game) -> String:
 	var player = game.player
-	var kit = player.kit
-	var slams: bool = not player.state.grounded and not player.slam_key_busy() and kit.on(Augments.SLAM) and not player.in_set_piece() \
-		and not ride_holds_slam(game)
+	var slams: bool = not player.slam_key_busy() and player.would_slam() and not ride_holds_slam(game)
 	return Glyphs.of("haul") if slams else ""
 
 

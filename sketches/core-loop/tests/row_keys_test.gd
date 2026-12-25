@@ -54,8 +54,8 @@ class Holder:
 		func slam_key_busy() -> bool:
 			return false
 
-		func in_set_piece() -> bool:
-			return false
+		func would_slam() -> bool:
+			return not state.grounded and not kit.hooked
 
 	class Fake:
 		var player := Ball.new()
