@@ -1,3 +1,4 @@
+# smoke: fixed-fps=120 (three clocks; the ball's way is compared to a hundredth of a metre a second)
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -13,6 +14,8 @@ const Util := preload("res://tools/alpha_gate/probe_util.gd")
 # Rolls the ball through one hook at 60, 90 and 120 Hz and prints one measured row per case: the speed in the last
 # step before the hook, at least 24 m/s, and the speed behind it. A hit never leaves slower than it came, bought or not,
 # and never leaves on another heading than the bare roll.
+# Nothing but the hook may change the roll: the park's crews, gusts and passing machines stand still, and the view, which
+# the push follows, keeps the heading it starts with.
 # "bare" is the same roll without a rack: rolling past a rack may not differ from it.
 # Also: price on the tag is the price paid, the second buy costs 1.6 times as much, too poor changes nothing,
 # rolling past costs nothing, a whole ball finds a charge cell where a hurt one finds the repair, a buy hands in ledger leaves,
@@ -74,6 +77,7 @@ func _initialize() -> void:
 			_cases.append({"hz": hz, "kind": kind})
 	_game = Game.new()
 	_game.test_mode = true
+	_game.table = "park"
 	root.add_child(_game)
 
 
@@ -91,7 +95,11 @@ func _physics_process(_delta: float) -> bool:
 			_game.flow.press_start()
 			_game.flow.choose_class(0)
 			_racks = _game.build.racks
-			_game.events.world_fact.connect(func(kind: String, _at: Vector3): _heard.append(kind))
+			_game.world.set_physics_process(false)
+			_game.flow.set_physics_process(false)
+			_game.camera.set_process(false)
+			_game.camera.set_physics_process(false)
+			_game.events.world_fact.connect(_on_fact)
 			_swap = _place_mate(OLD, true)
 			_other = _place_mate(OLD, false)
 			_phase = "settle"
@@ -128,6 +136,12 @@ func _physics_process(_delta: float) -> bool:
 	return false
 
 
+# The scraper that travels the pipes tells of itself whatever the ball does.
+func _on_fact(kind: String, _at: Vector3) -> void:
+	if not kind.begins_with("pig_"):
+		_heard.append(kind)
+
+
 func _place_mate(id: String, same: bool) -> String:
 	var rows: Dictionary = HookRacks.Parts.GRAPPLE_MUTATIONS
 	var mine: Dictionary = rows[HookRacks.Parts.grapple_mutation_id_of(id)]
@@ -144,6 +158,8 @@ func _start_next() -> void:
 	_game.build.scrap.clear()
 	_game.build.gates.close()
 	_racks.clear()
+	for enemy in get_nodes_in_group("enemy"):
+		enemy.queue_free()
 	var run = _game.run
 	for id in run.parts.duplicate():
 		run.remove_part(id)
