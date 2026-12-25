@@ -79,6 +79,8 @@ const POLE_EXIT_CAP := 60.0
 const WALKABLE_Y := 0.7
 # How squarely the view faces into a mount for a hemmed-in launch to turn round.
 const INTO_FACE := -0.5
+# The sine of the angle off straight away from which on the look steers a launch off a face in full.
+const EJECT_SIDE_FULL := 0.5
 const FACE_REACH := 1.5
 const FACE_MAX_TILT := 0.866
 const FACE_RAYS := 8
@@ -911,13 +913,14 @@ static func _slingshot_shown(kit, tuning, aim: Basis, fraction: float) -> float:
 	return speed + mass_room(kit, speed)
 
 
+# The part of the look along the face steers the way out. It grows in over the first 30 degrees off straight away, so that
+# a hair's breadth of look or slope never throws the ball another way.
 static func eject_direction(normal: Vector3, aim: Basis) -> Vector3:
 	var n := normal.normalized()
 	var look: Vector3 = -aim.z
 	var along := look - n * look.dot(n)
-	if along.length_squared() > 0.01:
-		return (along.normalized() * 0.8 + n * 0.6 + Vector3.UP * 0.35).normalized()
-	return (n + Vector3.UP * 0.65).normalized()
+	var side := smoothstep(0.0, EJECT_SIDE_FULL, along.length())
+	return (along.normalized() * 0.8 * side + n * (1.0 - 0.4 * side) + Vector3.UP * (0.65 - 0.3 * side)).normalized()
 
 
 static func _mount_spot(kit, body_state) -> Dictionary:

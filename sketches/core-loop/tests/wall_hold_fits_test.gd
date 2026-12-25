@@ -7,6 +7,7 @@ extends SceneTree
 # where it always did.
 # A jump from a hold never goes lower than the look, whichever way the player looks, and is as fast as ever.
 # A kick off the same walls in the air keeps the same rule.
+# Looking a little beside straight away sends the ball nearly the same way.
 # PLANT --plant-usual-place -> red: the ball hangs at the usual distance, whatever is there.
 # PLANT --plant-low-jump -> red: a jump or a kick straight away from a face that slopes back goes down along it.
 
@@ -29,6 +30,8 @@ const GAP_M := 0.3
 const PLAYED := 4
 const LOOKS := 48
 const JUMPS := 2
+const BESIDE_DEG := 7.0
+const NEAR_DEG := 20.0
 const KICK_UP_M := 2.0
 const KICK_IN := 20.0
 const LEVEL := 0.001
@@ -101,7 +104,8 @@ func _park(map: String) -> int:
 	var refused := 0
 	var cramped := []
 	var low := []
-	var low_away := []
+	var low_away := 0
+	var sloping := []
 	var was_low := 0
 	var turned := 0
 	var kicks_low := []
@@ -130,6 +134,8 @@ func _park(map: String) -> int:
 		var into := -Vector3(face["normal"].x, 0.0, face["normal"].z).normalized()
 		if Augments.mount_exit_direction(face["normal"], Basis.looking_at(into)).y <= 0.0:
 			down.append(foot.snapped(Vector3.ONE * 0.1))
+		if face["normal"].y > 0.1 and face["normal"].y < Augments.WALKABLE_Y:
+			sloping.append(foot)
 		for i in LOOKS:
 			var look := Basis.looking_at((-into).rotated(Vector3.UP, TAU * i / LOOKS))
 			var before := _before(face["normal"], look)
@@ -137,7 +143,7 @@ func _park(map: String) -> int:
 			if before.y < -LEVEL:
 				was_low += 1
 				if i == 0:
-					low_away.append(foot)
+					low_away += 1
 			elif jump.distance_to(before) > 2.0 * LEVEL:
 				turned += 1
 			if jump.y < -LEVEL:
@@ -155,7 +161,7 @@ func _park(map: String) -> int:
 	print("HOLD %s: %d feet, %d hold, %d places cramped at the usual distance, %d refused" % [map, feet.size(), held, cramped.size(), refused])
 	_t.check("%s: the ball has room wherever it hangs" % map, held > 0 and wrong.is_empty(), "%d of %d without, %s" % [wrong.size(), held, wrong.slice(0, 6)])
 	_t.check("%s: where it had room it hangs as before" % map, moved == 0, "%d moved" % moved)
-	print("JUMP %s: straight away %d of %d went down before, all looks %d of %d" % [map, low_away.size(), held, was_low, held * LOOKS])
+	print("JUMP %s: straight away %d of %d went down before, all looks %d of %d" % [map, low_away, held, was_low, held * LOOKS])
 	_t.check("%s: no jump goes lower than the look" % map, low.is_empty(), "%d of %d lower, %s" % [low.size(), held * LOOKS, low.slice(0, 6)])
 	_t.check("%s: every other jump goes where it went" % map, turned == 0, "%d turned" % turned)
 	print("KICK %s: all looks %d of %d went down before, %d others turned off a face that leans over" % [map, kicks_were_low, held * LOOKS, kicks_turned])
@@ -166,9 +172,12 @@ func _park(map: String) -> int:
 		Engine.physics_ticks_per_second = hz
 		for i in mini(PLAYED, cramped.size()):
 			await _play(map, cramped[i * cramped.size() / mini(PLAYED, cramped.size())], hz)
-		for i in mini(JUMPS, low_away.size()):
-			var foot: Vector3 = low_away[i * low_away.size() / mini(JUMPS, low_away.size())]
-			await _jump_away(map, foot, hz)
+		for i in mini(JUMPS, sloping.size()):
+			var foot: Vector3 = sloping[i * sloping.size() / mini(JUMPS, sloping.size())]
+			var straight: Vector3 = await _jump_away(map, foot, hz)
+			var beside: Vector3 = await _jump_away(map, foot, hz, BESIDE_DEG)
+			_t.check("%s, %d Hz, %d degrees beside straight away at %s: nearly the same way" % [map, hz, BESIDE_DEG, foot.snapped(Vector3.ONE * 0.1)],
+					straight.angle_to(beside) < deg_to_rad(NEAR_DEG), "%.1f degrees apart" % rad_to_deg(straight.angle_to(beside)))
 			await _kick_away(map, foot, hz)
 	return cramped.size()
 
@@ -181,7 +190,7 @@ func _before(normal: Vector3, look: Basis) -> Vector3:
 	return Augments.eject_direction(out if normal.y < 0.0 else normal, look)
 
 
-func _jump_away(map: String, foot: Vector3, hz: int) -> void:
+func _jump_away(map: String, foot: Vector3, hz: int, beside := 0.0) -> Vector3:
 	var player = _game.player
 	var kit = player.kit
 	kit.mounted = false
@@ -193,7 +202,7 @@ func _jump_away(map: String, foot: Vector3, hz: int) -> void:
 	for i in int(HOLD_S * hz):
 		await physics_frame
 		if kit.mounted:
-			_game.camera.yaw = atan2(-kit.mount_normal.x, -kit.mount_normal.z)
+			_game.camera.yaw = atan2(-kit.mount_normal.x, -kit.mount_normal.z) + deg_to_rad(beside)
 	var normal: Vector3 = kit.mount_normal
 	var hung: bool = kit.mounted
 	player.source.press = {"jump_pressed": true}
@@ -203,9 +212,10 @@ func _jump_away(map: String, foot: Vector3, hz: int) -> void:
 			break
 	var shot: Vector3 = kit.dismount_velocity
 	var jump: float = player.tuning.f("jump_speed")
-	_t.check("%s, %d Hz, jump straight away at %s: not lower than the look, not slower" % [map, hz, foot.snapped(Vector3.ONE * 0.1)],
+	_t.check("%s, %d Hz, jump %d degrees beside straight away at %s: not lower than the look, not slower" % [map, hz, beside, foot.snapped(Vector3.ONE * 0.1)],
 			hung and not kit.mounted and shot.y >= -LEVEL * shot.length() and shot.length() >= jump - 0.01 and shot.normalized().dot(normal) > 0.5,
 			"hung %s, %.1f m/s, %.1f degrees up" % [hung, shot.length(), rad_to_deg(asin(clampf(shot.normalized().y, -1.0, 1.0)))])
+	return shot
 
 
 func _leaning() -> void:
