@@ -320,6 +320,9 @@ func _bar_keys() -> void:
 	glyphs.new_run()
 	var cam: Camera3D = _game.camera.cam
 	var ahead: Vector3 = cam.global_position - cam.global_transform.basis.z * 5.0
+	# Z stands on the bar only while a line is hooked, as the view below says it is.
+	_game.player.kit.hooked = true
+	_game.player.kit.on_body = true
 	var ready := {"harpoon": false, "winch": true, "boost": true, "interact": false, "jump": false}
 	var view := {"ready": ready, "line": "body", "charging": false, "mounted": false, "airborne": false, "winching": false,
 		"points": {"harpoon": ahead, "winch": ahead, "boost": ahead, "interact": ahead, "jump": ahead}}
@@ -385,6 +388,8 @@ func _bar_keys() -> void:
 	var off_screen: bool = not cam.is_position_behind(aside) and not cam.get_viewport().get_visible_rect().has_point(cam.unproject_position(aside))
 	_report("O1-7 bar keys off the screen", off_screen and not "key_z" in aside_glyphs and not "key_z" in aside_hidden and "Z" in bar.drawn_words(),
 		"the winch prompt anchored off the side of the screen: glyphs told to the bar %s, caps hidden %s, Z drawn on the bar %s" % [aside_glyphs, aside_hidden, "Z" in bar.drawn_words()])
+	_game.player.kit.hooked = false
+	_game.player.kit.on_body = false
 	glyphs.set_physics_process(true)
 
 

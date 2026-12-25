@@ -80,6 +80,10 @@ const HordePool := preload("res://src/combat/horde_pool.gd")
 const HordeSoA := preload("res://src/combat/horde_soa.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 
+const Footing := preload("res://src/combat/footing.gd")
+# How far under a new machine a floor may be that carries it, and how level that floor is.
+const FOOTHOLD_M := 4.0
+const FOOTHOLD_UP := 0.5
 const HORDE_NEAR_CAP := 24
 const DEFAULT_LOD_PRESET := "A"
 const HORDE_MID_CAP := 14
@@ -100,6 +104,7 @@ const MASS_K_RADIUS := 0.25
 const MASS_K_SATURATION := 990.0
 const SYNERGY := "synergy"
 const DEBRIS := "debris"
+const WARDEN_FELL_S := 8.0
 # What items and devices do by themselves. Every other strike is the player's own.
 const BY_ITSELF := ["item_proc", "persistent_actor"]
 # Falls the ball causes without a strike before them.
@@ -855,6 +860,54 @@ func clear_ground(kind: String) -> Dictionary:
 	return {"centre": map.landmark, "radius": radii[map.title], "instead": Roster.row(kind)["stand_in"]}
 
 
+# Whether a new machine of `kind` is one to move off a face: it drives or stands on the floor, and nothing else holds it.
+# Flyers, burrowers (still under the ground), Wardens and their pieces, and whatever is perched keep their place.
+func _sent_to_the_floor(kind: String, at: Vector3, perch: Vector3) -> bool:
+	if ctx.flow == null or ctx.flow.in_arena or perch.is_finite() or kind in ["warden", "vault"] or Roster.is_boss_piece(kind):
+		return false
+	var row := Roster.row(kind)
+	if String(row.get("move_class", "")) == "airborne" or String(row.get("chassis", "")) == "burrower":
+		return false
+	if not Footing.too_steep(ground.height, at.x, at.z):
+		return false
+	# A level deck or rock under it carries it.
+	var down := _world_hit(at + Vector3.UP * 0.5, at + Vector3.DOWN * FOOTHOLD_M)
+	return down.is_empty() or down.normal.y < FOOTHOLD_UP or down.position.y < ground.height(down.position.x, down.position.z) + 0.5
+
+
+func _world_hit(from: Vector3, to: Vector3) -> Dictionary:
+	var space := (ctx.root as Node3D).get_world_3d().direct_space_state
+	return space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1))
+
+
+# A place a machine sent for at `from` may be given instead: dry, not over a hole, no nearer the ball than the spawn rule
+# allows, and with no gate or wall between.
+func _may_stand(spot: Vector3, from: Vector3) -> bool:
+	if ground.on_water(spot):
+		return false
+	var terrain = ctx.terrain
+	if terrain.has_method("map") and ground.height(spot.x, spot.z) < terrain.map().sky_below():
+		return false
+	var ball: Vector3 = ctx.player.ball_position()
+	var gap := Vector2(spot.x - ball.x, spot.z - ball.z).length()
+	if gap < minf(Footing.MIN_GAP, Vector2(from.x - ball.x, from.z - ball.z).length()):
+		return false
+	var start := spot + Vector3.UP * 1.5
+	var goal := Vector3(from.x, maxf(from.y, ground.height(from.x, from.z)) + 1.5, from.z)
+	var way := (goal - start).normalized()
+	for i in 8:
+		var hit := _world_hit(start, goal)
+		if hit.is_empty():
+			return true
+		# The face itself is in the way of its own foot; anything that stands over the ground is a wall or a gate.
+		if hit.position.y > ground.height(hit.position.x, hit.position.z) + 0.75:
+			return false
+		start = hit.position + way * 0.2
+		if (goal - start).dot(way) <= 0.0:
+			return true
+	return true
+
+
 func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF, health_scale: float = 1.0, director_world := 0, rank := {}) -> Node3D:
 	var clear := clear_ground(kind)
 	if not clear.is_empty() and Vector2(at.x - clear["centre"].x, at.z - clear["centre"].z).length() < clear["radius"]:
@@ -889,6 +942,8 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 			enemy.set("pooled_archetype", true)
 	if enemy is EnemyBase:
 		(enemy as EnemyBase).shove_body = bowl_body
+	if _sent_to_the_floor(kind, at, perch):
+		at = Footing.settle(ground.height, at, _may_stand.bind(at))
 	enemy.position = ctx.root.global_transform.affine_inverse() * at
 	if enemy.get_parent() == null:
 		ctx.root.add_child(enemy)
@@ -6117,6 +6172,20 @@ func hold_blows_while(asked: Callable) -> void:
 			shot.call_off()
 
 
+# A Warden has fallen: what the crews had begun is called off and nobody starts a blow for a while, so the pilot may
+# look at the gates. They go on moving and can be hit, with their lamps out and their heads to him.
+func warden_fell(at: Vector3) -> void:
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		if enemy is EnemyBase and enemy.kind != "warden":
+			enemy.drop_everything()
+			if is_instance_valid(enemy.machine):
+				enemy.machine.daze(at, func() -> bool: return AttackBudget.at_peace())
+	for shot in get_tree().get_nodes_in_group("enemy_shot"):
+		if shot.has_method("call_off"):
+			shot.call_off()
+	AttackBudget.make_peace(WARDEN_FELL_S)
+
+
 func blows_live() -> bool:
 	if not ctx.flow.in_play():
 		return false
@@ -6137,7 +6206,7 @@ func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 	_hit_body = null
 	var shooter := _hit_shooter
 	_hit_shooter = null
-	if not blows_live() or (ctx.run != null and (ctx.run.shielded() or (big > 0.0 and not ctx.run.claim_big_hit()))):
+	if not blows_live() or AttackBudget.at_peace() or (ctx.run != null and (ctx.run.shielded() or (big > 0.0 and not ctx.run.claim_big_hit()))):
 		# Refused whole: nothing that goes with the blow happens either.
 		if big > 0.0 and is_instance_valid(body):
 			body.blow_landed = false

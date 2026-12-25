@@ -19,6 +19,7 @@ const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const GlideSail := preload("res://src/movement/glide_sail.gd")
 const CodexStyle := preload("res://src/presentation/codex_style.gd")
 const Combat := preload("res://src/combat/combat.gd")
+const OffShift := preload("res://src/combat/off_shift.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const HarpoonPhysicsRig := preload("res://src/presentation/harpoon_physics_rig.gd")
@@ -34,6 +35,7 @@ const MindHand := preload("res://src/combat/mind_hand.gd")
 const WardenSwarm := preload("res://src/combat/warden_swarm.gd")
 const WardenReactor := preload("res://src/combat/warden_reactor.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
+const SwingGantry := preload("res://src/presentation/swing_gantry.gd")
 const Panels := preload("res://src/build/panels.gd")
 const PanelShell := preload("res://src/build/panel_shell.gd")
 const Consumables := preload("res://src/build/consumables.gd")
@@ -42,6 +44,7 @@ const Palette := preload("res://src/core/palette.gd")
 const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
 const TierMark := preload("res://src/build/tier_mark.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
+const EliteAttachmentMaterials := preload("res://src/combat/elite_attachment_materials.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 const GrappleMark := preload("res://src/presentation/grapple_mark.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
@@ -180,7 +183,7 @@ const BOSS_DRAWS := {
 	"mind": ["vent", "mind_shaders"],
 }
 const WORLD_EFFECTS := {
-	2: {"shader": CINDER_SHADER, "sources": [PocketFog, CaveIns]},
+	2: {"shader": CINDER_SHADER, "sources": [PocketFog, CaveIns, SwingGantry]},
 	3: {"shader": CATCH_FLOOR_SHADER, "sources": [HighdraftFx], "net_deck": true, "chunks": true},
 }
 const VENT_GLB := "res://assets/models/vfx/boss_shutter_vent.glb"
@@ -800,6 +803,15 @@ func _step_combat_group(group_id: String) -> Node3D:
 		"enemy_status":
 			for view in Enemy.warm_status_views():
 				holder.add_child(view)
+			var quad := QuadMesh.new()
+			quad.size = Vector2(0.25, 0.25)
+			for mat in EliteAttachmentMaterials.all_materials():
+				_stage_kept.append(mat)
+				var ea_view := MeshInstance3D.new()
+				ea_view.mesh = quad
+				ea_view.material_override = mat
+				ea_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				holder.add_child(ea_view)
 		"element_field_0":
 			for view in ElementField.warm_views_part(0):
 				holder.add_child(view)
@@ -1445,6 +1457,8 @@ static func death_warm(holder: Node3D) -> void:
 	var body := holder.get_child(0) as Node3D if holder.get_child_count() > 0 else null
 	if body != null and body.get("kind") is String:
 		EnemyMotion.scatter_alone(body, body.kind, Vector3.FORWARD)
+		if OffShift.manner_of(body.kind) != "":
+			OffShift.learn(body)
 	_uncull(holder)
 
 
