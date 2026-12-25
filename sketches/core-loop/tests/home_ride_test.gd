@@ -3,11 +3,15 @@ extends "res://tests/support/stay_rig.gd"
 
 # The ride home (src/world/home_ride.gd) in the Pit: the lift throws nobody up the hill before the Warden is beaten.
 # Then it lets a ball be that rolls across, and throws one that rests on it and one that slams onto it at speed, onto
-# the road, where it lands rolling. A machine beside that road strikes nobody. Lamps the ball
-# passes pay, lamps it comes to too late do not, and the find at the end goes by their number.
+# the road, where it lands rolling. A machine beside that road strikes nobody and no new crew comes. Lamps the ball
+# rolls through pay and take no speed from it, lamps it comes to too late do not pay, and the find at the end goes by
+# their number. Then the ride is closed and all is as before.
 
 const PIT := 3
 const FLIGHT_S := 9.0
+# How far before a lamp the ball sets off, outside its reach, and how fast.
+const ROLL_IN := 11.0
+const ROLL := 22.0
 
 
 func _initialize() -> void:
@@ -82,11 +86,16 @@ func _road(ride, speed: float) -> void:
 	t.check("%d m/s: a machine beside the road strikes nobody" % speed, is_instance_valid(foe) and g.run.hp >= hull, "%.0f of %.0f" % [g.run.hp, hull])
 	t.check("%d m/s: no blow counts during the ride" % speed, not g.ctx.spawner.blows_live())
 	foe.queue_free()
+	var crews = g.world.director
+	t.check("%d m/s: no new crews come" % speed, crews.paused)
+	crews.hold_crews("fight", true)
+	crews.hold_crews("fight", false)
+	t.check("%d m/s: nor when a fight lets them go meanwhile" % speed, crews.paused)
+	var worst := 1.0
 	for i in ride.lamps():
 		if all or i % 2 == 0:
-			g.player.reset_to(ride.lamp_at(i) + Vector3.UP * 1.5)
-			await physics_frame
-			await physics_frame
+			worst = minf(worst, await _through(ride, i))
+	t.check("%d m/s: no lamp takes speed from the ball" % speed, worst >= 0.95, "%.3f of it left at the worst" % worst)
 	var want: int = ride.lamps() if all else ride.lamps() / 2
 	if over.is_empty():
 		t.eq("%d m/s: the lamps passed" % speed, ride.passed(), want)
@@ -94,8 +103,30 @@ func _road(ride, speed: float) -> void:
 		await physics_frame
 		await physics_frame
 	t.eq("%d m/s: the ride is over once, with these lamps" % speed, over, [[want, ride.lamps()]])
+	t.check("%d m/s: then it is closed" % speed, not ride.waits() and not ride.rolling())
+	# The Warden still stands here, and the road ends in his yard: his fight holds the crews on its own.
+	crews.hold_crews("fight", false)
+	t.check("%d m/s: and the ride holds no crew back any more" % speed, not crews.paused)
 	t.eq("%d m/s: each lamp paid" % speed, g.run.cogs - cogs, want * int(ride.row_of("park_pit").cogs))
 	t.eq("%d m/s: one find at the end" % speed, g.run.parts.size() - parts, 1)
+
+
+# Rolls the ball through a lamp. Returns what is left of its speed two steps after the lamp has paid.
+func _through(ride, i: int) -> float:
+	var lamp: Vector3 = ride.lamp_at(i)
+	var from: Vector3 = ride.ahead_of(lamp, -ROLL_IN)
+	var way := Vector3(lamp.x - from.x, 0.0, lamp.z - from.z).normalized()
+	g.player.reset_to(from + Vector3.UP * 1.5, way * ROLL)
+	var had: int = ride.passed()
+	var before := ROLL
+	for k in _hz():
+		before = g.player.planar_velocity().length()
+		await physics_frame
+		if ride.passed() > had or not ride.rolling():
+			break
+	await physics_frame
+	await physics_frame
+	return g.player.planar_velocity().length() / before
 
 
 func _hz() -> int:

@@ -45,6 +45,8 @@ const CREW_SIDE := 3.0
 const DROP_UP := 1.0
 # So wide the road is cleared round each lamp.
 const CLEAR_M := 40.0
+# Under this name the ride keeps new crews away.
+const HOLDS := "home_ride"
 # The ring lies this far over the plate.
 const OVER_LIFT := 3.0
 
@@ -172,7 +174,7 @@ func dark_m() -> float:
 # there would stop the ball.
 func _clear_road() -> void:
 	_cleared = true
-	_ctx.root.world.director.paused = true
+	_ctx.root.world.director.hold_crews(HOLDS, true)
 	if _ctx.flow.gate != null and _ctx.flow.gate.has_method("send_off"):
 		for at in _at:
 			_ctx.flow.gate.send_off(at, CLEAR_M)
@@ -180,7 +182,7 @@ func _clear_road() -> void:
 
 func _exit_tree() -> void:
 	if _cleared and _open:
-		_ctx.root.world.director.paused = false
+		_ctx.root.world.director.hold_crews(HOLDS, false)
 
 
 func _start() -> void:
@@ -217,7 +219,7 @@ func _call_crew(group: Dictionary, i: int) -> void:
 func _finish(ball: Vector3) -> void:
 	_open = false
 	_rolling = false
-	_ctx.root.world.director.paused = false
+	_ctx.root.world.director.hold_crews(HOLDS, false)
 	for view in _views:
 		view.visible = false
 	var best := {}
