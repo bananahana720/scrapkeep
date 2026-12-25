@@ -3,6 +3,7 @@ extends Node3D
 # The plants of a park: one batch per cell, species and step of detail, plus the
 # litter and contact shade draped over the ground under them.
 
+const ParkGrowth := preload("res://src/core/park_growth.gd")
 const Rows := preload("res://src/world/flora_rows.gd")
 const LEAF := preload("res://assets/shaders/flora_leaf.gdshader")
 const BARK := preload("res://assets/shaders/flora_bark.gdshader")
@@ -31,6 +32,7 @@ const CRUSHED := Vector3(1.15, 0.2, 1.15)
 const SCRAPS := [[Rect2(0.5, 0.75, 0.25, 0.25), 48, LEAF_M], [Rect2(0.0, 0.5, 0.25, 0.25), 12, 0.3]]
 
 var _materials: Array[ShaderMaterial] = []
+var _leaves := Vector3.ONE		# what the leaves' own colours are taken times
 var _shrubs := {}		# Vector2i -> the shrubs and cacti still standing there
 var _tips := {}		# species -> the highest point of its mesh, from its foot
 
@@ -62,6 +64,24 @@ static func build(parent: Node3D, stands: Array, ground: Callable, sky := -INF) 
 	parent.add_child(holder)
 	holder._plant(stands, ground, sky)
 	return holder
+
+
+# Each park's plants are as it grows them from the moment it is built.
+static func hook(terrain) -> void:
+	terrain.stage_built.connect(_on_stage_built.bind(weakref(terrain)))
+	# The first park can stand behind the title before anybody listens.
+	for stage in range(1, terrain.maps.size() + 1):
+		if terrain.is_ready(stage):
+			_on_stage_built(stage, weakref(terrain))
+
+
+static func _on_stage_built(stage: int, terrain_ref: WeakRef) -> void:
+	var terrain = terrain_ref.get_ref()
+	if terrain == null or not "park" in terrain.map_for(stage):
+		return
+	var plants: Node = terrain.geometry_root(stage).get_node_or_null("Flora")
+	if plants != null:
+		plants.grow_as(terrain.map_for(stage).park["map"])
 
 
 # For whoever has its own spots: { species: [Transform3D] }, each the foot of one
@@ -213,7 +233,7 @@ func _puff(at: Vector3, velocity: Vector3, tile: Rect2, count: int, across: floa
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	material.roughness = 1.0
-	material.albedo_color = Color(1.7, 1.55, 1.2)		# the sheet is painted dark, as for the plants
+	material.albedo_color = Color(1.7 * _leaves.x, 1.55 * _leaves.y, 1.2 * _leaves.z)		# the sheet is painted dark, as for the plants
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE * across
 	quad.material = material
@@ -243,12 +263,19 @@ func _puff(at: Vector3, velocity: Vector3, tile: Rect2, count: int, across: floa
 
 # Another light than the one the plants were matched to: the leaves' colour, and the bark's, times these.
 func shade(by: Vector3, bark := Vector3.ONE) -> void:
+	_leaves *= by
 	for material in _materials:
 		if material.shader == BARK:
 			material.set_shader_parameter("shade", bark)
 		var tint = material.get_shader_parameter("tint")
 		if tint is Vector3:
 			material.set_shader_parameter("tint", tint * by)
+
+
+# The plants as this park grows them, where park_growth.gd says so.
+func grow_as(map_id: String) -> void:
+	var growth := ParkGrowth.of(map_id)
+	shade(growth.get("leaves", Vector3.ONE) / _leaves, growth.get("bark", Vector3.ONE))
 
 
 # Each step of detail holds this many times as far: for a small place with few plants, seen from standing still.

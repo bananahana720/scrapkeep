@@ -14,6 +14,7 @@ const DRAW_M := 1500.0
 
 const FRAME_USEC := 1500
 
+var _map_id := ""
 var _path := ""
 var _pack: Resource
 var _next := 0
@@ -64,6 +65,7 @@ func start(map_id: String, threaded: bool) -> void:
 	# A park behind the menu or a pause goes on loading.
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_paint.shader = load(PAINTS.get(ParkDefs.ROCK_OF.get(map_id, ""), ROCK))
+	_map_id = map_id
 	_path = "res://assets/park/%s/cliffs.res" % map_id
 	if threaded and ResourceLoader.exists(_path):
 		BackgroundLoads.request(_path)
@@ -127,5 +129,5 @@ func _hang(until: int) -> void:
 		if until >= 0 and Time.get_ticks_usec() > until:
 			return
 	if _pack.has_meta(&"plants"):
-		Flora.perch(self, _pack.get_meta(&"plants"))
+		Flora.perch(self, _pack.get_meta(&"plants")).grow_as(_map_id)
 	_pack = null
