@@ -231,7 +231,8 @@ func _point_out() -> void:
 		points = _launch_path(at, aim["dir"] * float(aim["speed"]))
 	elif LandingBook.exit_open():
 		var press: Vector3 = player.boost_heading()
-		if absf(angle_difference(LandingBook.exit_yaw(), atan2(press.x, press.z))) <= off:
+		var out: Vector3 = game.combat.open_way()
+		if absf(angle_difference(atan2(out.x, out.z), atan2(press.x, press.z))) <= off:
 			urgent = "boost"
 		# In a warning the arrow on the floor (way_out_paint.gd) stands there already.
 		if game.combat.near_miss.escape().is_empty():

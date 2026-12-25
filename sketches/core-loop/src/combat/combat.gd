@@ -6124,9 +6124,9 @@ func _watch_ball() -> void:
 
 
 # The one way out that every sign shows, level: out of the warning the ball stands in, else through the gap the pack
-# leaves round a stopped ball. ZERO while there is neither.
+# leaves round a stopped ball. On a mount it is where the launch goes. ZERO while there is none.
 func open_way() -> Vector3:
-	var out: Vector3 = near_miss.escape().get("dir", Vector3.ZERO)
+	var out: Vector3 = Vector3.ZERO if LandingBook.launch_leads() else near_miss.escape().get("dir", Vector3.ZERO)
 	if out == Vector3.ZERO and LandingBook.exit_open():
 		out = Vector3(sin(LandingBook.exit_yaw()), 0.0, cos(LandingBook.exit_yaw()))
 	return out

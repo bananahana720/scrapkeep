@@ -25,6 +25,7 @@ const RING_M := 6.0
 const WITHIN := deg_to_rad(15.0)
 const TURNED := deg_to_rad(60.0)
 const ALLOWED_S := 0.1
+const LANE_OFF := deg_to_rad(30.0)
 const WALL_UP := Vector2(0.35, 0.72)
 
 var _t := T.new("one_way_out_signs_test")
@@ -88,6 +89,7 @@ func _run() -> void:
 				await _case("floor", floor_at, speed, hz)
 				await _case("wall", wall_at, speed, hz)
 			await _boost_key(floor_at, hz)
+			await _on_a_mount(floor_at, hz)
 	_frame.free()
 	_game.free()
 	quit(_t.verdict())
@@ -220,11 +222,12 @@ func _case(where: String, at: Vector3, speed: float, hz: int) -> void:
 	await _frames(2)
 
 
-# A slow ball in the red. The view is turned so far off the way out, and the key for that way is held or not.
+# A slow ball in the red. The view is turned so far off the way out, and the key for that way is held or not. The lane the
+# pack leaves may lie LANE_OFF beside the arrow: the key goes by the arrow, which is what the player sees.
 func _boost_key(at: Vector3, hz: int) -> void:
 	var start := at + Vector3.UP * (Tuning.RADIUS + 0.05)
 	var out := Vector3.RIGHT
-	var rows := [[0.0, false, true], [90.0, false, false], [90.0, true, true]]
+	var rows := [[0.0, false, true], [90.0, false, false], [90.0, true, true], [40.0, false, true, -LANE_OFF], [65.0, false, false, LANE_OFF]]
 	if hz == 60:
 		rows.append_array([[30.0, false, true], [-30.0, false, true], [70.0, false, false], [180.0, false, false]])
 	for row: Array in rows:
@@ -233,6 +236,8 @@ func _boost_key(at: Vector3, hz: int) -> void:
 			_game.player.reset_to(start)
 			_game.camera.snap(out.rotated(Vector3.UP, deg_to_rad(row[0])))
 			await physics_frame
+		if row.size() > 3:
+			LandingBook.lead_out(out.rotated(Vector3.UP, row[3]))
 		var mark: Node3D = Telegraph.ring(_game.combat, _game.ctx.terrain, Threat.Type.INSTANT, at - out * 2.5, RING_M)
 		var striker := Node3D.new()
 		_game.add_child(striker)
@@ -242,6 +247,7 @@ func _boost_key(at: Vector3, hz: int) -> void:
 			_source.hold["move"] = Vector2.RIGHT
 		var warned := 0
 		var shown := 0
+		var lane := 0.0
 		for tick in int(WARN * hz) - 2:
 			mark.set_progress(float(tick) / hz / WARN)
 			await physics_frame
@@ -249,15 +255,46 @@ func _boost_key(at: Vector3, hz: int) -> void:
 			if not LandingBook.exit_open() or not LandingBook.stopped() or not _game.hud.stop_ring.shown():
 				continue
 			warned += 1
+			lane = maxf(lane, absf(angle_difference(LandingBook.exit_yaw(), atan2(out.x, out.z))))
 			var key: bool = _game.hud.stop_warning.urgent == "boost"
 			shown += int(key or OS.get_cmdline_user_args().has("--plant-key-always"))
 		_source.hold.erase("move")
+		if row.size() > 3:
+			_t.check("%d Hz, view %d degrees off: the pack's lane lies beside the arrow" % [hz, int(row[0])], lane > LANE_OFF * 0.8, "%.0f degrees" % rad_to_deg(lane))
 		_t.check("%d Hz, view %d degrees off, key %s: the boost key shows only where a press leads out" % [hz, int(row[0]), "held" if row[1] else "free"],
 			warned > 0 and (shown > 0 if row[2] else shown == 0), "%d of %d ticks, press goes %s, way %s" % [shown, warned, _game.player.boost_heading().snappedf(0.01), _game.combat.open_way().snappedf(0.01)])
 		LandingBook.cancel(striker)
 		mark.free()
 		striker.free()
 		await _frames(2)
+
+
+# A ball that hangs on a mount in the red leaves by its launch: ring and lane go that way, and no arrow lies on the floor.
+func _on_a_mount(at: Vector3, hz: int) -> void:
+	var start := at + Vector3.UP * (Tuning.RADIUS + 0.05)
+	for i in int(1.3 * hz):
+		_game.player.reset_to(start)
+		await physics_frame
+	var mark: Node3D = Telegraph.ring(_game.combat, _game.ctx.terrain, Threat.Type.INSTANT, at - Vector3.RIGHT * 2.5, RING_M)
+	mark.set_progress(0.2)
+	var striker := Node3D.new()
+	_game.add_child(striker)
+	striker.global_position = at + Vector3(0.0, 1.0, 8.0)
+	LandingBook.claim(striker, WARN)
+	var paint: MeshInstance3D = _game.combat.near_miss.get_node("WayOutPaint")
+	await _frames(int(0.2 * hz))
+	await _frame.ended
+	_t.check("%d Hz, off the mount: the arrow on the floor is there" % hz, paint.visible)
+	# The book as a mount leaves it, asked before the next tick reads the ball again.
+	LandingBook.watch(start, 0.0, true, 1, false)
+	LandingBook.choose_exit(Vector3.LEFT * 20.0, [], Callable())
+	paint._process(0.0)
+	_t.check("%d Hz, on a mount: the ring points where the launch goes" % hz, _game.combat.open_way().angle_to(Vector3.LEFT) < 0.01, str(_game.combat.open_way()))
+	_t.check("%d Hz, on a mount: no other arrow on the floor" % hz, not paint.visible)
+	LandingBook.cancel(striker)
+	mark.free()
+	striker.free()
+	await _frames(2)
 
 
 # Whether the ball rests on the red: its nearest spot of the ground lies in the mark.

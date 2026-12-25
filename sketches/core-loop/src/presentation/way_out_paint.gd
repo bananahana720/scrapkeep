@@ -2,6 +2,7 @@ extends MeshInstance3D
 
 const Palette := preload("res://src/core/palette.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
 
@@ -102,7 +103,7 @@ func _process(delta: float) -> void:
 		_wo_accum = 0.0
 	else:
 		_wo_accum = 0.0
-	paint(_watch.escape(), ball.call(), horde_on)
+	paint({} if LandingBook.launch_leads() else _watch.escape(), ball.call(), horde_on)
 
 
 func paint(escape: Dictionary, at: Vector3, crowded := false) -> void:

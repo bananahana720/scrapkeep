@@ -1603,7 +1603,7 @@ func physics_step(delta: float) -> void:
 			ctx.build.gates.take(_exit_ride.gives)
 	var ball: Vector3 = ctx.player.ball_position()
 	if state == GATES and not riding_exit() and ctx.build != null:
-		var gives: int = _passed.step(delta, ball, ctx.player.state.velocity, ctx.player.state.grounded, ctx.player.kit.gliding or ctx.player.kit.hooked, ctx.build.gates.offers)
+		var gives: int = _passed.step(delta, ball, ctx.player.state.velocity, ctx.player.state.grounded, ctx.player.kit.gliding or ctx.player.kit.hooked, ctx.build.gates.offers, ctx.terrain.map().sky_below())
 		if gives >= 0:
 			ctx.build.gates.take(gives)
 	if state == STAGE and _stop_at.is_finite():

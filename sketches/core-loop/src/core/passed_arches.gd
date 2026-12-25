@@ -30,15 +30,15 @@ func note(fact: String) -> void:
 
 
 # The arch whose card the ball leaves with now, or -1. `offers` are the arches as they stand, `own_flight` says that a sail or a
-# hook carries the ball. It is said once for each catch.
-func step(delta: float, ball: Vector3, velocity: Vector3, grounded: bool, own_flight: bool, offers: Array) -> int:
+# hook carries the ball. No deck lies under `net_y`. It is said once for each catch.
+func step(delta: float, ball: Vector3, velocity: Vector3, grounded: bool, own_flight: bool, offers: Array, net_y := -INF) -> int:
 	if offers.is_empty():
 		_caught = false
 		leaving = false
 		return -1
 	if grounded:
-		# A deep fall touches the ground under the net before it is stopped. That is no deck.
-		if not _caught:
+		# A deep fall touches the ground under the net, and may lie there while the net picks a deck. That is no deck.
+		if not _caught and ball.y > net_y:
 			_rolled = ball
 	elif own_flight:
 		_rolled = Vector3.INF

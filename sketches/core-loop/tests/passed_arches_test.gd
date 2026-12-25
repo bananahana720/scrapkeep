@@ -665,8 +665,8 @@ func _falls_deep(park: String, falls: int) -> void:
 	var gives: Array[int] = []
 	for catch in 2:
 		passed.note(PassedArches.NET_CATCH)
-		for tick: Array in [[Vector3.DOWN * 40.0, false], [Vector3.DOWN * 20.0, true], [Vector3.ZERO, true], [Vector3.UP * 50.0, false]]:
-			gives.append(passed.step(1.0 / hz, under, tick[0], tick[1], false, offers))
+		for tick: Array in [[Vector3.DOWN * 40.0, false], [Vector3.DOWN * 20.0, true], [Vector3.ZERO, true], [Vector3.ZERO, true], [Vector3.UP * 50.0, false]]:
+			gives.append(passed.step(1.0 / hz, under, tick[0], tick[1], false, offers, game.ctx.terrain.map().sky_below()))
 	t.check("%s %d Hz the ground under the net is no deck" % [park, hz], gives.max() == -1, str(gives))
 
 

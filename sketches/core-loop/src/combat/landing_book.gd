@@ -320,6 +320,11 @@ static func exit_open() -> bool:
 	return _stopped and _exit_yaw != INF
 
 
+# Whether the way out is the launch off a mount. A ball that hangs there does not roll out of a warning.
+static func launch_leads() -> bool:
+	return _mounted and exit_open()
+
+
 static func exit_yaw() -> float:
 	return _exit_yaw
 

@@ -154,6 +154,9 @@ func _late_side(sideways: float, half := HALF) -> String:
 func _ground() -> void:
 	var floor_box := _box(Vector3(0.0, -0.5, -20.0), Vector3(40.0, 1.0, 60.0))
 	_t.check("open ground: the nearer side", await _shown(1.0) == ["right"])
+	# Where a ball touches a hollow bank, the spot reckoned from its middle lies a little under the ground.
+	await _settle()
+	_t.check("from a spot a little under the ground the ball can roll", NearMiss.WayOut.can_roll(Vector3(0.0, -0.1, -20.0), Vector3(4.0, 0.0, -20.0), _ball))
 	var wall := _box(Vector3(HALF + 0.5, 2.0, -20.0), Vector3(0.4, 4.0, 60.0))
 	var seen := await _shown(1.0)
 	_t.check("a wall on the nearer side: the other side", seen == ["left"], str(seen))
