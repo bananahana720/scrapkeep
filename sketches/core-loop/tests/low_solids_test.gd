@@ -9,6 +9,9 @@ const Intent := preload("res://src/movement/intent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Events := preload("res://src/core/game_events.gd")
 const PitProps := preload("res://src/world/pit_props.gd")
+const Recipes := preload("res://src/world/park/park_recipes.gd")
+const TerrainFaces := preload("res://src/combat/terrain_faces.gd")
+const ShapeBounds := preload("res://src/core/shape_bounds.gd")
 
 const SWELLS := ["skylight_lip", "haulage_bed"]
 const RATES := [60, 90, 120]
@@ -52,6 +55,11 @@ func _run() -> void:
 	for id: String in pieces:
 		var high := _high(pieces[id])
 		t.check("the %s is lower than the ball" % id, high > 0.0 and high <= HIGH_MOST, "%.2f" % high)
+	var bed: Shape3D = pieces["haulage_bed"]
+	t.check("the rail bed is one closed body", bed is ConvexPolygonShape3D)
+	var drawn := TerrainFaces.new()
+	var entry: Dictionary = drawn.request(bed, Transform3D.IDENTITY, ShapeBounds.faces_of(bed))
+	t.check("a danger mark lies on the rail bed", drawn.readable(entry) and not drawn.merged_faces_near(entry, AABB(Vector3.ONE * -3.0, Vector3.ONE * 6.0)).is_empty())
 	var step := BoxShape3D.new()
 	step.size = Vector3(16, 0.6, 4)
 	var alone: float = (await _cross(null))[0].slowest
@@ -95,11 +103,13 @@ func _high(shape: Shape3D) -> float:
 	return high
 
 
+# The solid that the park gives the piece.
 func _shape_of(id: String) -> Shape3D:
-	var model: Node = (load("res://assets/models/park/%s.glb" % id) as PackedScene).instantiate()
-	var found := model.find_children("*", "CollisionShape3D", true, false)
+	var row := {"id": id, "recipe": id, "at": [0.0, 0.0], "y": 0.0, "yaw_deg": 0.0, "size": [4.0, 0.5, 16.0]}
+	var piece: Node3D = Recipes.place(row, world)
+	var found := piece.find_children("*", "CollisionShape3D", true, false)
 	var shape: Shape3D = found[0].shape if found.size() == 1 else null
-	model.free()
+	piece.free()
 	return shape
 
 

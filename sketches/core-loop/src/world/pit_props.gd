@@ -114,7 +114,7 @@ const HEAP_DEPTH := 2.0
 const LOW_CREST_M := 2.0
 const LOW_HIGH := 0.55
 const LOW_ROUND_M := 1.0
-const LOW_SLOPE := 0.19
+const LOW_SLOPE := 0.17
 const LOW_UNDER := -0.6
 const LOW_TURN := 5
 
