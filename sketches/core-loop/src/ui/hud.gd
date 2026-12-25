@@ -1360,6 +1360,15 @@ func boss_bar_up() -> bool:
 	return boss_plate != null and not boss_plate.rogue() and boss_plate.active() and boss_plate.in_mind()
 
 
+func rogue_bar_up() -> bool:
+	return boss_plate != null and boss_plate.rogue() and boss_plate.active() and boss_plate.in_mind()
+
+
+# A rogue met on the way has its bar on the screen, or its head at the edge. It is no goal, so the goal line stays by it.
+func rogue_asks() -> bool:
+	return rogue_bar_up() or (not edge_markers.fighting() and edge_markers.shown().any(func(mark): return mark.has("head")))
+
+
 func _on_rogue_changed() -> void:
 	if boss_plate == null or boss_plate.rogue():
 		_seat_boss_plate()
@@ -2606,6 +2615,7 @@ func _process(delta: float) -> void:
 			_objective.set_objective(reading["icon"], reading["words"], reading["color"], reading["progress"], reading["distance"], reading.get("done", ""), reading["step"])
 		else:
 			_objective.set_objective("", "", Palette.SAND)
+		_objective.stays = rogue_asks()
 		# Kit confirmations hide the objective, so align notices when the goal changes.
 		if edge_markers.objective_id != goal["id"]:
 			_toast_row.alignment = BoxContainer.ALIGNMENT_BEGIN if goal["id"] in OPEN_ROWS else BoxContainer.ALIGNMENT_CENTER
