@@ -172,7 +172,7 @@ func _record_buses() -> void:
 			var tap := AudioEffectCapture.new()
 			tap.buffer_length = HELD_SECONDS
 			var end := AudioServer.get_bus_effect_count(bus)
-			if end > 0 and AudioServer.get_bus_effect(bus, end - 1) is AudioEffectAmplify:
+			if end > 0 and AudioServer.get_bus_effect(bus, end - 1).resource_name == MixRows.GLIDER:
 				end -= 1
 			AudioServer.add_bus_effect(bus, tap, 0 if TRACKS[track][1] else end)
 			_taps[track] = {"tap": tap, "held": PackedByteArray(), "parts": 0, "frames": 0}
