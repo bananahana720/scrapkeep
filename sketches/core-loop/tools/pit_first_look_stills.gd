@@ -7,6 +7,7 @@ extends "res://tools/pit_warden_stills.gd"
 # `--only=c_40m,g_beside_him` draws those alone, awake, in that order, once his name's card has gone from the side.
 # `--cage` shows the fight as its stage has it, from the way in to the slam on the ramp, with the real ball ramming the cage.
 # With `--first-step` as well it ends when the cage is on its way up.
+# With `--ramp` as well it draws only the ramp, once the cage has been rammed.
 # LOOK lines say how far the ball is from the mark, which sign stands in the picture and which at its edge.
 
 const ObjectiveView := preload("res://src/ui/objective_view.gd")
@@ -91,6 +92,16 @@ func _cage_stills() -> void:
 	pit.begin_with_cage(warden, true)
 	_no_words()
 	await _place_ball("a_130m", NAME_CARD_FRAMES)
+	if "--ramp" in OS.get_cmdline_user_args():
+		var from := await _place_ball("l_before_it", LET_IT_SETTLE)
+		game.player.reset_to(from, _flat(rig.global_position - from).normalized() * 22.0)
+		for i in 300:
+			await physics_frame
+			if pit.out.on_its_way():
+				break
+		await _cage_home()
+		await _look("c_40m", "q_")
+		return
 	for id in ["k_way_in", "l_before_it", "m_at_it"]:
 		if id != "k_way_in":
 			pit.wake(warden)
@@ -126,13 +137,17 @@ func _cage_stills() -> void:
 		await _shot("p_travels_%d" % roundi(share * 100.0))
 	if "--first-step" in OS.get_cmdline_user_args():
 		return
+	await _cage_home()
+	for id in ["l_before_it", "e_awake_60m", "c_40m", "d_20m", "g_beside_him"]:
+		await _look(id, "q_")
+
+
+func _cage_home() -> void:
 	for i in 600:
 		await physics_frame
 		if not pit.out.on_its_way():
 			break
 	pit.lesson.end()
-	for id in ["l_before_it", "e_awake_60m", "c_40m", "d_20m", "g_beside_him"]:
-		await _look(id, "q_")
 
 
 # A reader of these pictures is to find out by the picture alone: neither the job's line nor anybody's words are in it.
