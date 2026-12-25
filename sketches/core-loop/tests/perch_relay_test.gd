@@ -300,6 +300,7 @@ func _fight(row: Dictionary, hz: int) -> void:
 	mind.mount_offset(hand, 43.6)
 	t.check("it lies in sight before it climbs", mind.phase == "climb" and is_equal_approx((hand.home + mind.mount_offset(hand, 43.6)).y, pulled.y))
 	late += mind.lie_s - mind.LIE_SECONDS
+	print("LATER by %.2f s in all" % late)
 	mind.mount_offset(hand, late + 45.8)
 	t.check("and climbs back to the post it was torn from", mind.phase == "perched" and mind.perch == 1)
 	roller.at = Vector3(0, 129, 400)
@@ -329,6 +330,7 @@ func _fight(row: Dictionary, hz: int) -> void:
 	relay.step(dt, a)
 	t.check("floor impact removes second", crash.y < -20 and hand.hp == 700 and mind.phase == "climb")
 	late += mind.lie_s - mind.LIE_SECONDS
+	print("LATER by %.2f s in all" % late)
 	t.check("the torn glass glows when the spire splits", _glow() == 1.0)
 	t.check("the crack ends where the foot has gone", rows.part("crack").mesh.get_aabb().position.y == relay.FOOT_HIGH_M
 			and rows.part("crack").get_active_material(0) == rows.part("crack").get_node("CrackLight").material)
@@ -414,6 +416,7 @@ func _fight(row: Dictionary, hz: int) -> void:
 	relay.step(dt, b)
 	t.check("one chunk is left for the finish", hand.chunks_left() == 1)
 	late += mind.lie_s - mind.LIE_SECONDS
+	print("LATER by %.2f s in all" % late)
 	mind.mount_offset(hand, late + 80.1)
 	mind.mount_offset(hand, late + 82.7)
 	t.check("the last bolt lies before the spire, on the line to the gates", relay.source == Vector3(0, 128, 400) and relay.destination == Vector3(0, 128, 470))
@@ -887,6 +890,7 @@ func _waits(row: Dictionary, hz: int) -> void:
 			mind.mount_offset(hand, 38.0)
 			relay.step(dt, relay.source)
 			var late: float = mind.lie_s - mind.LIE_SECONDS
+			print("LATER by %.2f s before the next bolt" % late)
 			mind.mount_offset(hand, late + 40.8)
 			mind.mount_offset(hand, late + 45.0)
 			now = late + 45.0
