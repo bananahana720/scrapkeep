@@ -1,14 +1,18 @@
 extends SceneTree
 # The ball wears a part that flies to it (build/part_flight.gd) from the landing on, and it always comes to wear it:
-# - The flight lands within a third of a ball of the piece, standing still and rolling, and the piece shows only then.
+# - The piece shows only when the flight lands, standing still and rolling.
 # - Seen from the camera it never covers the pilot, and at most a tenth of the ball until its last two frames: standing
-#   still, at 13, 25 and 50 m/s, from either side, at three turns of the ball.
+#   still, at 13, 25 and 50 m/s, from either side, at ten turns of the ball.
+# - One frame before it lands it is within 0.3 m of its place, also when that place is in front of the pilot. Then it lands
+#   beside the pilot, at the nearest free spot. Drawn 60 times a second it never moves more than 0.5 m past the ball or
+#   turns more than 45 degrees from one picture to the next, the change to the worn piece included.
 # - Then a ring closes on it, one for a common part and two for a better one, thin and never over the pilot.
 # - Paused, dead, in the next park, in a fight or with a second part gained on the way: the ball wears every part it holds.
 # - A second one of the same part hides only itself, never the one already worn. A new run starts with none held back.
 # - A half of a hunted pair waits for its landing in the same way. A part gained without a flight is worn at once.
 # Break it to see it red: --plant-lost gives a flight that forgets the piece when it does not land,
-# --plant-front one that flies straight at its place, in front of the ball.
+# --plant-front one that flies straight at its place, in front of the ball, --plant-far one that is kept off the pilot
+# but knows of no free spot to land on.
 
 const Game := preload("res://src/game.gd")
 const Hunts := preload("res://src/build/hunts.gd")
@@ -19,7 +23,10 @@ const T := preload("res://tests/support/t.gd")
 
 const ONE := "spare_frame"
 const COMMON := "boost_coil"
-const NEAR := Tuning.RADIUS * 2.0 / 3.0
+const NEAR := 0.3
+const STEP_M := 0.5
+const STEP_DEG := 45.0
+const TURNS := 10
 const RISE := 1.8
 
 
@@ -27,6 +34,11 @@ class Lost extends PartFlight:
 	func put_on() -> void:
 		if landed:
 			super()
+
+
+class NoFreePlace extends PartFlight:
+	func free_place(place: Vector3, _eye: Vector3) -> Vector3:
+		return place
 
 
 class Straight extends PartFlight:
@@ -39,12 +51,15 @@ var _t := T.new("part_worn_test")
 var _game
 var _src := Intent.Scripted.new()
 var _lost := false
+var _fronts := 0
 var _front := false
+var _far := false
 
 
 func _initialize() -> void:
 	_lost = "--plant-lost" in OS.get_cmdline_user_args()
 	_front = "--plant-front" in OS.get_cmdline_user_args()
+	_far = "--plant-far" in OS.get_cmdline_user_args()
 	_run.call_deferred()
 
 
@@ -65,6 +80,7 @@ func _run() -> void:
 	for speed in [0.0, 13.0, 25.0, 50.0]:
 		for side in [-1.0, 1.0]:
 			await _covers(speed, side)
+	_t.check("some of the places were in front of the pilot", _fronts > 0, "%d" % _fronts)
 
 	_none()
 	for one in [[COMMON, 1], [ONE, 2]]:
@@ -131,18 +147,9 @@ func _lands(speed: float) -> void:
 	await _frames(6)
 	var flight := _fly(ONE)
 	var early := false
-	var last := Vector3.ZERO
 	while not flight.landed:
 		early = early or _hidden() == 0 and _game.build.accretion.piece_count() > 0
-		last = flight.piece().global_position
 		await process_frame
-	var gap: float = last.distance_to(_game.build.accretion.piece_of(ONE).global_position)
-	# A piece straight in front of the pilot is reached from beside: the shell is cut open there.
-	var eye := (root.get_camera_3d().global_position - flight.global_position).normalized()
-	var worn: Vector3 = _game.build.accretion.piece_of(ONE).global_position - flight.global_position
-	var front: bool = worn.dot(eye) > 0.0 and worn.slide(eye).length() < Tuning.RADIUS
-	_t.check("at %.0f m/s it lands where the ball wears it" % speed, gap < (2.0 * Tuning.RADIUS if front else NEAR),
-		"%.2f m apart one frame before, in front of the pilot: %s" % [gap, front])
 	_t.check("at %.0f m/s the ball wears it from the landing on" % speed, not early and _hidden() == 0, "early %s, %d hidden" % [early, _hidden()])
 	_src.hold = {}
 
@@ -157,18 +164,39 @@ func _covers(speed: float, side: float) -> void:
 	var late := 0.0
 	var pilot := 0.0
 	var ring := Vector3.ZERO
-	for turned in 3:
+	var far := 0.0
+	var in_front := 0
+	var moved := 0.0
+	var step := 0.0
+	var turn := 0.0
+	for turned in TURNS:
 		_none()
 		var way := Vector3.FORWARD
+		# Each time the ball has rolled a little further, so the piece's place is somewhere else at the landing.
+		_game.player.reset_to(_game.player.ball_position(), way * 13.0)
+		_src.hold = {"move": Vector2(0.0, 1.0)}
+		await _frames(3 * turned + 1)
 		_game.player.reset_to(_game.player.ball_position(), way * speed)
 		_game.camera.snap(way)
 		_src.hold = {"move": Vector2(0.0, 1.0)} if speed > 0.0 else {}
-		await _frames(6 + 2 * turned)
+		await _frames(6)
 		var flight := _fly(ONE, Vector3(side * (3.0 if speed > 0.0 else 1.2), 0.3, 0.15 if speed > 0.0 else 0.8))
 		var seen: Array[Vector2] = []
 		while not flight.landed:
 			seen.append(_covered(flight))
+			var last := flight.piece().global_position - flight.global_position
+			var lay := flight.piece().global_basis.orthonormalized()
 			await process_frame
+			var now := flight.piece().global_position - flight.global_position
+			step = maxf(step, now.distance_to(last))
+			turn = maxf(turn, rad_to_deg(Quaternion(lay).angle_to(Quaternion(flight.piece().global_basis.orthonormalized()))))
+			if flight.landed:
+				var eye := (root.get_camera_3d().global_position - flight.global_position).normalized()
+				var worn: Vector3 = _game.build.accretion.piece_of(ONE).global_position - flight.global_position
+				far = maxf(far, last.distance_to(flight.lands_at()))
+				if flight.lands_at().distance_to(worn) > 0.02:
+					in_front += 1
+					moved = maxf(moved, worn.slide(eye).length() if worn.dot(eye) > 0.0 else INF)
 		while is_instance_valid(flight) and not flight.is_queued_for_deletion():
 			var rings := _ringed(flight)
 			ring = Vector3(maxf(ring.x, rings.x), maxf(ring.y, rings.y), ring.z + rings.z)
@@ -183,7 +211,13 @@ func _covers(speed: float, side: float) -> void:
 	_t.check("%.0f m/s from the %s: the part leaves the ball and its pilot to be seen" % [speed, "left" if side < 0.0 else "right"],
 		pilot < 0.5 and early <= 10.0, "ball %.1f %%, in the last two frames %.1f %%, pilot %.1f %%" % [early, late, pilot])
 	_t.check("%.0f m/s from the %s: the ring closes on it beside the pilot" % [speed, "left" if side < 0.0 else "right"],
-		ring.y == 0.0 and ring.x <= 10.0, "at most %.1f %% of the ball, %d points over the pilot, seen in %d frames of 3 flights" % [ring.x, ring.y, ring.z])
+		ring.y == 0.0 and ring.x <= 10.0, "at most %.1f %% of the ball, %d points over the pilot, seen in %d frames of %d flights" % [ring.x, ring.y, ring.z, TURNS])
+	_t.check("%.0f m/s from the %s: one frame before landing it is at its place" % [speed, "left" if side < 0.0 else "right"], far <= NEAR, "%.2f m away at most" % far)
+	_t.check("%.0f m/s from the %s: it lands on the piece, or beside a pilot that the piece would hide" % [speed, "left" if side < 0.0 else "right"],
+		moved < Tuning.RADIUS * 0.95 and in_front < TURNS, "beside in %d of %d landings, the piece at most %.2f m from the middle of the picture" % [in_front, TURNS, moved])
+	_t.check("%.0f m/s from the %s: it moves and turns evenly" % [speed, "left" if side < 0.0 else "right"],
+		step <= STEP_M and turn <= STEP_DEG, "at most %.2f m and %.0f degrees from picture to picture" % [step, turn])
+	_fronts += in_front
 
 
 # The rings that close on a landed part: their share of the ball's picture, their points over the pilot, seen or not.
@@ -267,7 +301,7 @@ func _open(name_: String, what: Callable) -> void:
 
 func _fly(part_id: String, from := Vector3(-4.0, 0.5, 2.0)) -> PartFlight:
 	var site = _game.world.activities.sites.filter(func(one) -> bool: return is_instance_valid(one))[0]
-	var flight: PartFlight = Lost.new() if _lost else (Straight.new() if _front else PartFlight.new())
+	var flight: PartFlight = Lost.new() if _lost else (Straight.new() if _front else (NoFreePlace.new() if _far else PartFlight.new()))
 	flight.fly(site, part_id, _game.player.shown_position() + from, _game.ctx)
 	_game.events.part_on_its_way_s = PartFlight.FLY_S
 	_game.run.add_part(part_id, "activity_cache")
