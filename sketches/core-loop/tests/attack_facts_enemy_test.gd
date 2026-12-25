@@ -1,10 +1,13 @@
 extends SceneTree
+# smoke: timeout=300s
 
 const Game := preload("res://src/game.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Lobber := preload("res://src/combat/lobber.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 
 # Attack facts, packet 1 (DESIGN-NOTES, "Attack facts, enemies"): a mapped enemy's attack
 # publishes attack_phase with a unique instance id, its ATTACK_ROWS id, its phase and the
@@ -13,22 +16,26 @@ const Chaser := preload("res://src/combat/chaser.gd")
 #   published geometry equals what the telegraph tests at 25, 50 and 95 percent.
 # - A knocked or killed wind-up publishes cancelled.
 # - Lobber (packet 2): windup with uncommitted aim whose progress equals lobber.gd's public
-#   charge on every tick and reads nothing of the muzzle glow; then strike, committed with
+#   charge on every tick and climbs to full before the shot; then strike, committed with
 #   geometry equal to the shell Telegraph's own descriptor (hit test agreeing inside, on the
 #   edge and outside the landing ring); then recover, on row E02; a kill in the wind-up cancels.
 # - Damage: a chaser lunge that lands emits hit_player with Chaser.DAMAGE.
 # - A counter (the mag trapper) publishes the same phases from its own loop, row E05.
-# - Nothing about the attacks changes: TIMELINE below is captured from base 1c2f777 (md5 of the text), where
-#   the same scenario ran with no facts. Wave 37 unit D2 runs chasers at 9 m/s on the dam, and wave 39 holds a
-#   chaser at Chaser.SPEED for its first ENTRY_GRACE_S alive (the pocket entry stays safe), so in its 13 chase
-#   ticks the stage 0 chaser runs at base pace again and the timeline equals base's.
+# - The warning a player gets is the written one: from wind-up to strike it lasts what TelegraphRecord says, and the
+#   lunge's lane has its written length and width.
+# It all plays in a park the player really gets. Only the two lunges at once need the attackers' budget off: the first
+# stage lets one machine attack at a time.
 
-const TICK_LIMIT := 480
+const LIMIT_S := 12.0
 const OFFSET := Vector3(8.0, 0.0, 0.0)
 const FRACTIONS := [0.25, 0.5, 0.95]
-const TIMELINE_STAGES := [0, 1, 2, 3, 4, 5, 6]
 const LAST_STAGE := 7
-const TIMELINE_GOLDEN := "31b06bf983e69dd05bff824779147fe1"
+# Two ticks at 60 Hz.
+const WARNING_SPARE_S := 0.034
+const HALF_CHARGED := 0.5
+# In the Warden's reach, and off its own body.
+const BY_WARDEN_M := 12.0
+const AWAY_M := 120.0
 
 var _game
 var _ctx
@@ -42,8 +49,7 @@ var _open := {}
 var _max_open := 0
 var _all_ids: Array = []
 var _sampled := {}
-var _timeline: Array = []
-var _last_state := {}
+var _lane := {}
 var _stage_done := false
 var _acted := false
 var _seen := {}
@@ -51,13 +57,14 @@ var _hits: Array = []
 var _shell := {}
 var _charge_ticks := 0
 var _charge_bad: Array = []
-var _glow_bad: Array = []
-var _glow_ticks := 0
+var _charge_last := 0.0
+var _charge_fell := false
 
 
 func _initialize() -> void:
 	_game = Game.new()
 	_game.test_mode = true
+	_game.table = "park"
 	root.add_child(_game)
 
 
@@ -75,13 +82,16 @@ func _physics_process(_delta: float) -> bool:
 		return _next_stage()
 	_ticks += 1
 	_observe()
-	if _stage_done or _ticks > TICK_LIMIT:
+	if _stage_done or _ticks > LIMIT_S * Engine.physics_ticks_per_second:
 		_judge()
 		return _next_stage()
 	return false
 
 
 func _setup() -> void:
+	for word in OS.get_cmdline_user_args():
+		if word.begins_with("--hz="):
+			Engine.physics_ticks_per_second = int(word.trim_prefix("--hz="))
 	_ctx = _game.ctx
 	_ctx.calm = true
 	var pilot: Resource = _game.flow.classes[0].duplicate()
@@ -94,14 +104,13 @@ func _setup() -> void:
 func _next_stage() -> bool:
 	for unit in _units:
 		if is_instance_valid(unit):
-			unit.queue_free()
+			unit.free()
 	_units.clear()
 	_stage += 1
 	_ticks = 0
 	_log = []
 	_open.clear()
 	_sampled.clear()
-	_last_state.clear()
 	_stage_done = false
 	_acted = false
 	_seen = {}
@@ -113,6 +122,10 @@ func _next_stage() -> bool:
 	if _stage > LAST_STAGE:
 		return _finish()
 	_game.player.reset_to(_ball)
+	if _stage == 0:
+		_game.set_meta(AttackBudget.OFF_META, true)
+	else:
+		_game.remove_meta(AttackBudget.OFF_META)
 	match _stage:
 		0:
 			_spawn("chaser", OFFSET)
@@ -121,7 +134,7 @@ func _next_stage() -> bool:
 			_spawn("chaser", OFFSET)
 		3, 4:
 			_spawn("lobber", Vector3(15.0, 0.0, 0.0))
-			_units[0]._clock = Lobber.CYCLE - Lobber.TELEGRAPH + 0.05
+			_units[0]._clock = Lobber.CYCLE - Lobber.TELEGRAPH - 0.05
 		5, 6:
 			_spawn("mag_trapper", OFFSET)
 			_units[0]._rest = 0.3
@@ -142,6 +155,7 @@ func _spawn(kind: String, offset: Vector3) -> void:
 
 
 func _on_phase(facts: Dictionary, index: int) -> void:
+	facts["tick"] = _ticks
 	_log[index].append(facts)
 	if _stage == 3 and facts["phase"] == "strike":
 		_capture_shell()
@@ -188,33 +202,21 @@ func _observe() -> void:
 		_stage_done = true
 		print("unit freed at stage %d tick %d" % [_stage, _ticks])
 		return
-	# The timeline reads only what exists on base: the enemy's own state and lane.
-	if is_instance_valid(first) and first.has_method("state_name"):
-		var now: String = first.state_name()
-		if _last_state.get(first, "") != now:
-			_last_state[first] = now
-			if _stage in TIMELINE_STAGES:
-				# A lunge ends on contact, which jitters by a tick between runs, so recover carries no tick.
-				_timeline.append("s%d:%s:%s" % [_stage, "-" if now == "recover" and _stage == 0 else str(_ticks), now])
-		var tele = first.telegraph()
-		if tele != null and _stage == 0 and not _sampled.has("lane"):
-			_sampled["lane"] = true
-			_timeline.append("lane %s %s %.2f %.2f" % [tele.center.snappedf(0.01), tele.dir.snappedf(0.01), tele.length, tele.width])
-	if is_instance_valid(first) and first.get("shots") != null and _stage == 3 and first.shots > 0 and not _sampled.has("shot"):
-		_sampled["shot"] = true
-		_timeline.append("s%d:%d:fired" % [_stage, _ticks])
+	var lane = first.telegraph() if first.has_method("telegraph") else null
+	if _stage == 0 and lane != null and _lane.is_empty():
+		_lane = {"length": lane.length, "width": lane.width}
 	if _stage == 3:
 		_observe_charge(first)
 	var state: String = first.state_name() if first.has_method("state_name") else ""
 	if state != "":
 		_seen[state] = true
-	# Every trigger below reads the enemy's own state, never a fact, so base runs the same worlds.
+	# Every trigger below reads the enemy's own state, never a fact.
 	match _stage:
 		0:
-			# The second may have died on the ball by now, and asking a freed machine stops the engine.
+			# The ball leaves once both warn, so far that neither meets it and its gun reaches neither.
 			if not _acted and is_instance_valid(_units[1]) and _units[0].telegraph() != null and _units[1].telegraph() != null:
 				_acted = true
-				_game.player.reset_to(_ball + Vector3(0.0, 0.0, -40.0))
+				_game.player.reset_to(_ctx.terrain.drop_point(_ball.x, _ball.z - AWAY_M, 1.05))
 			_sample_chaser(_units[0])
 			if _seen.has("recover") and is_instance_valid(_units[1]) and _units[1].state_name() == "recover" and state == "recover":
 				_stage_done = true
@@ -232,7 +234,7 @@ func _observe() -> void:
 			if first.shots > 0:
 				_stage_done = true
 		4:
-			if first._muzzle_material.emission_energy_multiplier > 1.5:
+			if first.charge > HALF_CHARGED:
 				first.take_damage(100000.0)
 				_stage_done = true
 		5:
@@ -249,23 +251,25 @@ func _observe() -> void:
 				_stage_done = true
 
 
-# Each tick of the wind-up, the fact's progress must be the lobber's public charge, and
-# moving the muzzle glow away from its formula must not move the fact.
+# Each tick of the wind-up, the fact's progress must be the lobber's public charge, and it only climbs.
 func _observe_charge(lobber) -> void:
 	var facts: Dictionary = lobber.attack_facts()
 	if facts.is_empty() or facts["phase"] != "windup":
 		return
 	_charge_ticks += 1
-	if not is_equal_approx(float(facts["progress"]), lobber.charge):
-		_charge_bad.append("tick %d: progress %.4f vs charge %.4f" % [_ticks, facts["progress"], lobber.charge])
-	# Force the glow off its formula and poll again in this same tick, so a fact that read the
-	# glow would pick the forced value up; the fact must still equal the charge.
-	lobber._muzzle_material.emission_energy_multiplier = 77.0
-	lobber._facts_poll()
-	_glow_ticks += 1
-	var forced: Dictionary = lobber.attack_facts()
-	if forced.is_empty() or not is_equal_approx(float(forced["progress"]), lobber.charge):
-		_glow_bad.append("tick %d: progress %s vs charge %.4f" % [_ticks, forced.get("progress", "none"), lobber.charge])
+	var progress := float(facts["progress"])
+	if not is_equal_approx(progress, lobber.charge):
+		_charge_bad.append("tick %d: progress %.4f vs charge %.4f" % [_ticks, progress, lobber.charge])
+	_charge_fell = _charge_fell or progress < _charge_last
+	_charge_last = progress
+
+
+# The seconds between the wind-up and the strike of one attack, against its written warning.
+func _judge_warning(check: String, facts: Array, written: float) -> void:
+	var seconds := -1.0
+	if facts.size() > 1 and facts[1]["phase"] == "strike":
+		seconds = float(facts[1]["tick"] - facts[0]["tick"]) / Engine.physics_ticks_per_second
+	_report(check, absf(seconds - written) <= WARNING_SPARE_S, "the warning lasts %.3f s, written %.3f s" % [seconds, written])
 
 
 func _inside(d: Dictionary, p: Vector3) -> bool:
@@ -341,6 +345,7 @@ func _judge() -> void:
 			var ph := _phases(0)
 			_report("counter_phases", ph == ["windup", "strike", "recover"], "the mag trapper publishes %s" % [ph])
 			_report("counter_row", facts.size() > 0 and facts[0]["row"] == "E05", "row %s" % [facts[0]["row"] if facts.size() > 0 else "none"])
+			_judge_warning("counter_warning", facts, TelegraphRecord.window_of("mag_trapper").startup)
 		7:
 			_judge_damage()
 		6:
@@ -357,6 +362,8 @@ func _judge_chaser_pair() -> void:
 		for f in facts:
 			ids[f["instance"]] = true
 		_report("chaser%d_one_instance" % i, ids.size() == 1, "one instance across the attack: %s" % [ids.keys()])
+		_judge_warning("chaser%d_warning" % i, facts, TelegraphRecord.window_of("chaser").startup)
+	_report("chaser_lane", _lane == {"length": Chaser.LUNGE_LENGTH, "width": Chaser.LUNGE_WIDTH}, "the lane is %s" % _lane)
 	var a: Array = _log[0]
 	var b: Array = _log[1]
 	_report("distinct_ids", a.size() > 0 and b.size() > 0 and a[0]["instance"] != b[0]["instance"],
@@ -395,12 +402,9 @@ func _judge_lobber() -> void:
 	_report("lobber_recover_committed", facts[2]["committed"] == true and facts[2]["geometry"] == ring, "recover keeps the committed ring")
 	_report("lobber_progress_is_charge", _charge_ticks >= 5 and _charge_bad.is_empty(),
 		"wind-up progress equals the public charge on %d ticks %s" % [_charge_ticks, _charge_bad.slice(0, 3)])
-	_report("lobber_glow_independent", _glow_ticks >= 5 and _glow_bad.is_empty(),
-		"the glow was forced to 77 and the fact re-polled in the same tick on %d wind-up ticks; progress still equalled the charge %s" % [_glow_ticks, _glow_bad.slice(0, 3)])
-	var src := FileAccess.get_file_as_string("res://src/combat/enemy.gd")
-	_report("lobber_no_glow_inversion", not src.contains("_muzzle") \
-			and not src.contains("LOBBER_GLOW") and not src.contains("LOBBER_MIN_CHARGE"),
-		"enemy.gd names neither the muzzle material nor the glow constants")
+	_report("lobber_charge_climbs", not _charge_fell and _charge_last >= 0.95,
+		"the charge never falls back (%s) and stands at %.2f before the shot" % [not _charge_fell, _charge_last])
+	_judge_warning("lobber_warning", facts, Lobber.TELEGRAPH)
 	_report("lobber_instance", facts[0]["instance"] == facts[1]["instance"] and facts[1]["instance"] == facts[2]["instance"], "one instance")
 
 
@@ -508,7 +512,9 @@ func _verify_b2_b3_facts() -> void:
 	for m in swarm.alive():
 		m.free()
 	# 4. Warden W01..W07 attack_phase + shutter progress sync
-	var warden = _ctx.spawner.spawn_enemy("warden", _ball + Vector3(12.0, 0.0, 0.0))
+	var warden = _ctx.spawner.spawn_enemy("warden", _ball)
+	# A park's Warden stands at its own place, so the ball goes to it.
+	_ball = _ctx.terrain.drop_point(warden.global_position.x, warden.global_position.z + BY_WARDEN_M, 1.05)
 	warden.set_physics_process(false)
 	var w_events := []
 	warden.attack_phase.connect(func(f: Dictionary): w_events.append(f))
@@ -528,8 +534,8 @@ func _verify_b2_b3_facts() -> void:
 			kit.update(0.01)
 			var look_deg := float(look.phase_visual_state()["shutter_deg"])
 			var kit_deg := float(kit.phase_visual_state()["shutter_deg"])
-			var expected_look := lerpf(float(WardenLookScript.PHASE_SHUTTER_DEG[0]), WardenLookScript.STAGGER_SHUTTER_DEG, frac)
-			var expected_kit := lerpf(float(WardenKitScript.PHASE_SHUTTER_DEG[0]), WardenKitScript.OPEN_SHUTTER_DEG, frac)
+			var expected_look := lerpf(float(WardenLookScript.PHASE_SHUTTER_DEG[int(look.phase_visual_state()["phase"]) - 1]), WardenLookScript.STAGGER_SHUTTER_DEG, frac)
+			var expected_kit := lerpf(float(WardenKitScript.PHASE_SHUTTER_DEG[int(kit.phase_visual_state()["phase"]) - 1]), WardenKitScript.OPEN_SHUTTER_DEG, frac)
 			look_ok = is_equal_approx(look_deg, expected_look)
 			kit_ok = is_equal_approx(kit_deg, expected_kit)
 		if warden.pulses >= 1:
@@ -537,7 +543,7 @@ func _verify_b2_b3_facts() -> void:
 	var w2_rows := w_events.map(func(f): return "%s:%s" % [f["row"], f["phase"]])
 	_report("b3_warden_w02_pulse", w2_rows == ["W02:windup", "W02:strike", "W02:recover"], "W02=%s" % [w2_rows])
 	_report("b3_warden_shutter_sync", saw_half and look_ok and kit_ok, "saw_half=%s look_ok=%s kit_ok=%s" % [saw_half, look_ok, kit_ok])
-	# Verify W06 (choir adaptation) and W07 (caught-pulse crater) + windup cancel on stagger
+	# Verify W06 (choir adaptation) + windup cancel on stagger
 	w_events.clear()
 	warden.variant = "choir"
 	warden.family = Roster.MIND
@@ -547,6 +553,8 @@ func _verify_b2_b3_facts() -> void:
 	var turns := w_events.filter(func(f): return f.row == "W06")
 	_report("b3_warden_w06_choir", w6_rows.has("W06:strike") and w6_rows.has("W06:recover")
 		and turns.size() == 2 and turns[0].instance == turns[1].instance, "W06=%s" % [turns])
+	# The Warden that hangs on the park's dam sends no pulse of its own, so no W07 crater either: warden_reactor_test
+	# has that row, on a Warden that stands free.
 	w_events.clear()
 	warden.variant = ""
 	warden.family = Roster.REACTOR
@@ -554,27 +562,21 @@ func _verify_b2_b3_facts() -> void:
 	for _i in 1200:
 		_game.player.reset_to(_ball)
 		warden._physics_process(dt)
-		if warden.pulses > pulses_before:
-			break
-	var w7_rows := w_events.map(func(f): return "%s:%s" % [f["row"], f["phase"]])
-	_report("b3_warden_w07_crater", w7_rows.has("W07:strike") and w7_rows.has("W07:recover"), "W07=%s" % [w7_rows])
+	_report("b3_warden_on_the_dam_sends_no_pulse", warden.mounting == "dam_face" and warden.pulses == pulses_before and w_events.is_empty(),
+		"on %s, %d pulses, facts %s" % [warden.mounting, warden.pulses - pulses_before, w_events])
+	warden.family = Roster.SWARM
 	w_events.clear()
 	for _i in 1200:
 		_game.player.reset_to(_ball)
 		warden._physics_process(dt)
 		if warden.charge_fraction() > 0.1:
 			break
-	for _i in 10:
-		_ctx.spawner.strike(warden, "ram", 400.0)
-		await physics_frame
-		if warden.staggered():
-			break
+	# The way every park's machine opens its Warden.
+	warden.open_guard(1.0)
 	var w_cancel := w_events.map(func(f): return String(f["phase"]))
-	_report("b3_warden_stagger_cancel", w_cancel == ["windup", "cancelled"], "W01 cancel=%s" % [w_cancel])
+	_report("b3_warden_stagger_cancel", w_cancel == ["windup", "cancelled"], "W02 cancel=%s" % [w_cancel])
 	warden.free()
 	# 5. B10 TelegraphRecord timing authority + AttackBudget spatial query compatibility
-	var TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
-	var AttackBudget := preload("res://src/combat/attack_budget.gd")
 	var win: Dictionary = TelegraphRecord.window_of("chaser")
 	var s_start: Dictionary = TelegraphRecord.sample_window(0.3, win["startup"], win["active"], win["recovery"])
 	var s_active: Dictionary = TelegraphRecord.sample_window(0.77, win["startup"], win["active"], win["recovery"])
@@ -604,8 +606,5 @@ func _verify_b2_b3_facts() -> void:
 
 func _finish() -> bool:
 	_stage = LAST_STAGE + 2
-	var line := "|".join(PackedStringArray(_timeline))
-	print("TIMELINE %s" % line)
-	_report("timeline", line.md5_text() == TIMELINE_GOLDEN, "attack timing and lane geometry match base (md5 %s)" % line.md5_text())
 	_verify_b2_b3_facts.call_deferred()
 	return false

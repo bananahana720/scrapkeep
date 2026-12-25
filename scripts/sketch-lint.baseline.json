@@ -306,7 +306,7 @@
     "sketches/core-loop/tests/arrival_census_test.gd": 1,
     "sketches/core-loop/tests/assist_sting_test.gd": 1,
     "sketches/core-loop/tests/attack_budget_test.gd": 1,
-    "sketches/core-loop/tests/attack_facts_enemy_test.gd": 5,
+    "sketches/core-loop/tests/attack_facts_enemy_test.gd": 2,
     "sketches/core-loop/tests/audio_achievement_test.gd": 1,
     "sketches/core-loop/tests/audio_armor_test.gd": 6,
     "sketches/core-loop/tests/audio_bake_cancel_test.gd": 15,
