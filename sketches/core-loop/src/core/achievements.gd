@@ -5,7 +5,7 @@ const Cosmetics := preload("res://src/core/cosmetics.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const RowCheck := preload("res://src/core/row_check.gd")
 
-const FIELDS := ["name", "text", "on", "where", "at_least", "sum", "count", "need", "min", "max", "hidden", "beat", "pilot", "reward"]
+const FIELDS := ["name", "text", "on", "where", "at_least", "sum", "count", "need", "min", "max", "hidden", "beat", "pilot", "kit", "reward"]
 const SUMMARY_KEYS := ["class", "stages", "scrap", "mass", "heft", "parts", "kills", "events_won", "time", "retries", "save_used"]
 const EVALUATOR_KEYS := ["class", "won", "world"]
 const MASTERY_EVALUATOR_KEYS := ["class", "won", "world", "run_tier"]
@@ -136,24 +136,24 @@ const ROWS := {
 		"where": {"ultimate_id": "foundry_cutter"}, "at_least": {"hits": 6}, "count": 1, "reward": {"cosmetic": "shell_rivet_calibrated"}},
 	# --- end runner_gunner ---
 	# --- demolitions_caster (Kest): P-C Kest adds its grant rows here ---
-	"ach_kest_blast_vault": {"name": "Blast Vault", "text": "Let your own Cable Charge throw you clear.", "hidden": true, "on": "synergy_discovered", "where": {"synergy_id": "kest_blast_vault"}, "count": 1, "reward": {"cosmetic": "trail_kest_fuse_smoke"}},
-	"ach_kest_homecoming": {"name": "Homecoming", "text": "Fly Kest into the Highdraft.", "on": "synergy_discovered", "where": {"synergy_id": "kest_homecoming"}, "count": 1, "reward": {"cosmetic": "paint_kest_rigger"}},
-	"ach_kest_tick_tick_boom": {"name": "Tick, Tick, Boom", "text": "Strike eight machines with one Windhover.", "on": "synergy_discovered", "where": {"synergy_id": "kest_tick_tick_boom"}, "count": 1, "reward": {"cosmetic": "shell_kest_roost"}},
+	"ach_kest_blast_vault": {"name": "Blast Vault", "text": "Let your own Cable Charge throw you clear.", "kit": "demolitions_caster", "hidden": true, "on": "synergy_discovered", "where": {"synergy_id": "kest_blast_vault"}, "count": 1, "reward": {"cosmetic": "trail_kest_fuse_smoke"}},
+	"ach_kest_homecoming": {"name": "Homecoming", "text": "Fly Kest into the Highdraft.", "kit": "demolitions_caster", "on": "synergy_discovered", "where": {"synergy_id": "kest_homecoming"}, "count": 1, "reward": {"cosmetic": "paint_kest_rigger"}},
+	"ach_kest_tick_tick_boom": {"name": "Tick, Tick, Boom", "text": "Strike eight machines with one Windhover.", "kit": "demolitions_caster", "on": "synergy_discovered", "where": {"synergy_id": "kest_tick_tick_boom"}, "count": 1, "reward": {"cosmetic": "shell_kest_roost"}},
 	# --- end demolitions_caster ---
 	# --- tarn (Tarn): P-C Tarn adds its grant rows here ---
-	"ach_tarn_dragged": {"name": "Ten Dragged", "text": "Drag ten machines into your claws in one stage.", "on": "synergy_discovered",
+	"ach_tarn_dragged": {"name": "Ten Dragged", "text": "Drag ten machines into your claws in one stage.", "kit": "tarn", "on": "synergy_discovered",
 		"where": {"synergy_id": "tarn_dragged"}, "count": 1, "reward": {"cosmetic": "trail_tarn_claw_marks"}},
-	"ach_tarn_six_at_once": {"name": "Six at Once", "text": "Land Redjaw Rend on six machines at once.", "on": "ultimate_landed",
+	"ach_tarn_six_at_once": {"name": "Six at Once", "text": "Land Redjaw Rend on six machines at once.", "kit": "tarn", "on": "ultimate_landed",
 		"where": {"ultimate_id": "redjaw_rend"}, "at_least": {"hits": 6}, "count": 1, "reward": {"cosmetic": "shell_tarn_redjaw_teeth"}},
-	"ach_tarn_hold_still": {"name": "Hold Still", "text": "Break a hold with Redjaw Rend three times.", "hidden": true, "on": "synergy_discovered",
+	"ach_tarn_hold_still": {"name": "Hold Still", "text": "Break a hold with Redjaw Rend three times.", "kit": "tarn", "hidden": true, "on": "synergy_discovered",
 		"where": {"synergy_id": "tarn_hold_still"}, "count": 1, "reward": {"cosmetic": "outfit_tarn_steady_cap"}},
 	# --- end tarn ---
 	# --- tally (Tally): P-C Tally adds its grant rows here ---
-	"ach_tally_punch_tape": {"name": "Punch Tape", "text": "Fire the ledger clip ten times in one stage.", "on": "synergy_discovered",
+	"ach_tally_punch_tape": {"name": "Punch Tape", "text": "Fire the ledger clip ten times in one stage.", "kit": "tally", "on": "synergy_discovered",
 		"where": {"synergy_id": "tally_punch_tape"}, "count": 1, "reward": {"cosmetic": "trail_tally_punch_tape"}},
-	"ach_tally_eyeshade": {"name": "Eyeshade", "text": "Settle twenty clips with Plate Return in one run.", "on": "synergy_discovered",
+	"ach_tally_eyeshade": {"name": "Eyeshade", "text": "Settle twenty clips with Plate Return in one run.", "kit": "tally", "on": "synergy_discovered",
 		"where": {"synergy_id": "tally_eyeshade"}, "count": 1, "reward": {"cosmetic": "outfit_tally_eyeshade"}},
-	"ach_tally_books_balanced": {"name": "Books Balanced", "text": "Settle six clips with one landing.", "hidden": true, "on": "synergy_discovered",
+	"ach_tally_books_balanced": {"name": "Books Balanced", "text": "Settle six clips with one landing.", "kit": "tally", "hidden": true, "on": "synergy_discovered",
 		"where": {"synergy_id": "tally_books_balanced"}, "count": 1, "reward": {"cosmetic": "shell_tally_abacus"}},
 	# --- end tally ---
 	# --- remembered_cannon (the Cannon): P-C Cannon adds its grant rows here ---
@@ -275,6 +275,11 @@ static func toast_text(id: String) -> String:
 	return title
 
 
+# The one pilot who can earn a row, "" when anybody can: "pilot" has to ride for it, "kit" owns the move it asks for.
+static func rider_of(id: String) -> String:
+	return String(row(id).get("pilot", row(id).get("kit", "")))
+
+
 static func for_pilot(pilot_id: String) -> String:
 	for id in ROWS:
 		if ROWS[id].get("reward", {}).get("pilot", "") == pilot_id and pilot_id != "":
@@ -354,6 +359,8 @@ static func _validate_row_common(id: String, r: Dictionary, signals: Dictionary,
 				problems.append("%s: %s needs a need key to compare" % [id, bound])
 	if r.has("pilot") and not pilots.has(str(r["pilot"])):
 		problems.append("%s: pilot %s is not a ClassDef id" % [id, r["pilot"]])
+	if r.has("kit") and not pilots.has(str(r["kit"])):
+		problems.append("%s: kit %s is not a ClassDef id" % [id, r["kit"]])
 	if r.has("hidden") and not (r["hidden"] is bool):
 		problems.append("%s: hidden must be a bool" % id)
 	return problems

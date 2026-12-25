@@ -21,6 +21,8 @@ const SINK := 3.0
 const OPEN_SECONDS := 4.5
 const OPEN_PER_SPARE := 0.12
 const OPEN_MAX := 6.0
+# The first piece waits for a player who has yet to learn where to look.
+const FIRST_OPEN := 9.0
 # The window's own clock waits for the ball to be moving again, this long after the blow at the most.
 const HOLD_MOST := 3.0
 const SKIP_RETURN := 5.0
@@ -32,6 +34,9 @@ const FALL := 26.0
 const DEEP := -10.0
 const PROP_BREAK := 9.0
 const PROP_CHIPS := 3
+# With every timber that goes the hanging cage comes down a step, this far and this fast.
+const SETTLE := 1.6
+const SETTLE_SPEED := 12.0
 
 const STRUCK := "struck"
 const ARRIVED := "arrived"
@@ -43,6 +48,12 @@ const CHIPPED := "chipped"
 const PROP_OUT := "prop_out"
 const THROUGH := "through"
 const BOTTOM := "bottom"
+const RAISED := "raised"
+
+# What a pass at a skip was worth: the cage comes level or a slam drove it, it only stirred, or nothing moved.
+const COUNTED := "counted"
+const WEAK := "weak"
+const NOTHING := "nothing"
 
 var phase := Phase.SKIP
 var height := 0.0
@@ -96,8 +107,22 @@ func strike(skip: int, punch: float, heft: float, guarded := false, at_least := 
 	_hang = 0.0
 	idle = 0.0
 	_since_blow = 0.0
-	_events.append({"kind": STRUCK, "skip": skip, "thrown": thrown, "guarded": guarded})
+	var answer := COUNTED if reach() >= 1.0 or at_least > 0.0 else WEAK
+	_events.append({"kind": STRUCK, "skip": skip, "thrown": thrown, "guarded": guarded, "reach": reach(),
+		"answer": NOTHING if guarded and answer == WEAK else answer})
 	return thrown
+
+
+# The slam that a ball's own contact with the skip began a moment ago.
+func raise(at_least: float) -> void:
+	speed = maxf(speed, at_least)
+	_events.append({"kind": RAISED, "skip": last_skip, "reach": reach(), "answer": COUNTED})
+
+
+# How much of the way up the cage will go as it moves now, 1.0 for level.
+func reach() -> float:
+	var top := height + speed * speed / (2.0 * SAG)
+	return 1.0 if top >= LEVEL * CATCH_SHARE else maxf(0.0, top / LEVEL)
 
 
 # What a slam on a free skip is worth at least: one brings the first piece level, and every later one shows.
@@ -201,7 +226,7 @@ func _step_cage(delta: float) -> void:
 
 
 func _arrive() -> void:
-	open_left = minf(OPEN_MAX, OPEN_SECONDS + speed * OPEN_PER_SPARE)
+	open_left = FIRST_OPEN if phase == Phase.SKIP else minf(OPEN_MAX, OPEN_SECONDS + speed * OPEN_PER_SPARE)
 	height = LEVEL
 	speed = 0.0
 	idle = 0.0
@@ -211,6 +236,7 @@ func _arrive() -> void:
 
 func _step_snap(delta: float) -> void:
 	if speed <= 0.0:
+		height = move_toward(height, HUNG - chips * SETTLE, SETTLE_SPEED * delta)
 		return
 	_climb(delta)
 	if speed <= 0.0:

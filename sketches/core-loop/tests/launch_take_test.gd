@@ -4,6 +4,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const LaunchTake := preload("res://src/presentation/launch_take.gd")
 const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
+const Patience := preload("res://src/core/patience.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The launch take (launch_take.gd, world 1 unit 17) on the real game:
@@ -29,6 +30,13 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
+# In frames short enough to count in full, until the cover lets go.
+func _wait(seconds: float) -> void:
+	for i in ceili(seconds / Patience.LONGEST_FRAME_S):
+		if _take.covering():
+			_take.advance(Patience.LONGEST_FRAME_S)
+
+
 func _frames(n: int) -> void:
 	for i in n:
 		await process_frame
@@ -49,6 +57,12 @@ func _step_while(phase: int, max_steps := 200) -> int:
 	return steps
 
 
+func _write_cache(bytes: int) -> void:
+	var file := FileAccess.open(_take.driver_file, FileAccess.WRITE)
+	file.store_buffer(PackedByteArray(range(bytes)))
+	file.close()
+
+
 func _run() -> void:
 	while _game.flow == null:
 		await process_frame
@@ -65,7 +79,58 @@ func _run() -> void:
 	var played: bool = _take.play(func(): ran[0] = true)
 	_t.check("not live, on_cover runs at once and nothing shows", not played and ran[0] and not _take.busy() and not _take._layer.visible, "")
 
-	# A long draw with new pipelines must block the release even after the
+	# The word stands on the bare panel only. A first start waits long, so it drops the rays as well.
+	_take.force_live = true
+	_take.live = true
+	var park := {"map": "park_dam"}
+	for row: Array in [["a swipe without a picture", {}, false], ["a swipe with a picture", park, false], ["a first start", park, true]]:
+		_take.destination(row[1])
+		_take.first_start = row[2]
+		_take.play(func(): pass, Callable(), func(): return false)
+		_take.set_process(false)
+		_take.advance(1.0)
+		_take.advance(1.0)
+		var on: Dictionary = _take.dressing()
+		_t.check("%s covers with the right things on it" % row[0],
+			_take.covering() and on.word == row[1].is_empty() and on.rays == (not row[2] and not _take.reduced_motion), str(on))
+		_take.advance(LaunchTake.HOLD_MAX_S)
+		_take.advance(1.0)
+	_t.check("the next take is an ordinary one again", not _take.busy() and not _take.first_start)
+
+	# A busy machine draws slowly as well. Only a pipeline file that changed since the launch began says the driver is new.
+	_take.force_live = true
+	_take.live = true
+	_take.driver_file = "user://launch_take_test.cache"
+	_write_cache(4)
+	_take.play(func(): pass, Callable(), func(): return true)
+	_take.set_process(false)
+	_take.advance(1.0)
+	_take.advance(1.0)
+	_take.observe_draw(1, LaunchTake.COLD_DRAW_US + 1)
+	_take.advance(3.0)
+	_t.check("after a slow draw the cover waits for word of the driver", _take.covering() and not _take.settling and not paused)
+	for i in LaunchTake.DOUBT_DRAWS:
+		_take.observe_draw(2, LaunchTake.COLD_DRAW_US + 1)
+	_take.advance(STEP)
+	_t.check("slow draws alone do not make the driver cold", _take.phase == LaunchTake.REVEAL and not _take.settling)
+	_take.advance(1.0)
+	_take.play(func(): pass, Callable(), func(): return true)
+	_take.set_process(false)
+	_take.advance(1.0)
+	_take.advance(1.0)
+	_write_cache(9)
+	_take.observe_draw(3, 1000)
+	_t.check("a file written again without a slow draw is no reason to wait", not _take.settling)
+	_take.observe_draw(4, LaunchTake.COLD_DRAW_US + 1)
+	_t.check("a slow draw and a file written again make a cold driver", _take.settling and paused)
+	for i in LaunchTake.QUIET_DRAWS:
+		_take.observe_draw(4, 1000)
+	_take.advance(0.2)
+	_t.check("which settles like any other", _take.phase == LaunchTake.REVEAL and not paused)
+	_take.advance(1.0)
+	DirAccess.remove_absolute(_take.driver_file)
+
+	# A driver that keeps no such file: a long draw with new pipelines must block the release even after the
 	# ordinary hold times out. Inject the draw without actually sleeping.
 	_take.force_live = true
 	_take.live = true
@@ -83,6 +148,7 @@ func _run() -> void:
 	_take.observe_draw(1, LaunchTake.COLD_DRAW_US + 1)
 	_take.advance(3.0)
 	_t.check("cold cover suspends the simulation past the normal timeout", _take.covering() and paused)
+	_t.check("a wait that turns out long drops the word and the rays", _take.dressing() == {"word": false, "rays": false})
 	_take.show_preparation(4, 6)
 	_take.show_preparation(2, 6)
 	var mark = _take.find_child("FirstStartProgress", true, false)
@@ -112,10 +178,39 @@ func _run() -> void:
 	_take.advance(1.0)
 	_take.advance(1.0)
 	_take.observe_draw(3, LaunchTake.COLD_DRAW_US + 1)
-	_take.advance(LaunchTake.SETTLE_MAX_S * 0.5)
+	_wait(Patience.FRAMES_MAX_S * 0.5)
 	_t.check("a cold cover still waits for a slow scene", _take.covering() and paused)
-	_take.advance(LaunchTake.SETTLE_MAX_S)
+	_take.driver_busy = func(): return true
+	_take.advance(Patience.FRAMES_MAX_S * 3.0)
+	_t.check("it never lets go while shaders compile", _take.covering() and paused)
+	_take.driver_busy = Callable()
+	_take.advance(STEP)
+	_take.advance(Patience.REAL_MAX_S + 20.0)
+	_t.check("one frame that stands for long does not use up the patience", _take.covering() and paused)
+	var busy := [false]
+	_take.driver_busy = func(): return busy[0]
+	for i in 40:
+		busy[0] = true
+		_take.advance(STEP)
+		busy[0] = false
+		_take.advance(Patience.REAL_MAX_S + 20.0)
+	_t.check("frames the driver compiled in do not count, though it is free again at their end", _take.covering() and paused)
+	_take.driver_busy = Callable()
+	_wait(Patience.FRAMES_MAX_S)
 	_t.check("a scene that never gets ready cannot hold the player for good", _take.phase == LaunchTake.REVEAL and not paused)
+	_take.advance(1.0)
+
+	# The same with three frames a second.
+	_take.play(func(): pass, Callable(), func(): return false)
+	_take.set_process(false)
+	_take.advance(1.0)
+	_take.advance(1.0)
+	_take.observe_draw(4, LaunchTake.COLD_DRAW_US + 1)
+	var held := 0.0
+	while _take.covering() and held < Patience.REAL_MAX_S * 2.0:
+		_take.advance(1.0 / 3.0)
+		held += 1.0 / 3.0
+	_t.check("a slow PC does not hold the player for longer than the real time allowed", held > Patience.FRAMES_MAX_S and held <= Patience.REAL_MAX_S + 1.0, str(held))
 	_take.advance(1.0)
 
 	# Pilot select, live.

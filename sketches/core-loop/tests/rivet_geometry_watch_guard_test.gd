@@ -180,8 +180,8 @@ func _check_real_park_seal_and_stage_swap() -> void:
 	await process_frame
 
 	var ground1 = terrain.park_ground(1)
-	var all_tiles_sealed: bool = ground1 != null and ground1.tiles.size() == ParkTerrain.TILE_COUNT \
-			and ground1.tiles.all(func(tile): return ShapeBounds.is_sealed(tile))
+	var all_tiles_sealed: bool = ground1 != null and ground1.tile_count() == ParkTerrain.TILE_COUNT \
+			and range(ParkTerrain.TILE_COUNT).all(func(k): return ShapeBounds.is_sealed(ground1.tile_shapes(k)[0].get_parent()))
 	_t.check("park_dam seals all 100 ParkTerrain heightmap tiles", all_tiles_sealed)
 
 	# The crown's hoodoo fields are the many-post bodies; the dam has none.
@@ -235,7 +235,7 @@ func _check_real_park_seal_and_stage_swap() -> void:
 	var sp2: Vector3 = terrain.spawn_point(2)
 	var q2 := AABB(sp2 - Vector3.ONE * 200.0, Vector3.ONE * 400.0)
 	var s2_shapes := kit.world_shapes_in(q2, true)
-	var s2_tile_shape: Shape3D = terrain.park_ground(2).tiles[0].get_child(0).shape
+	var s2_tile_shape: Shape3D = terrain.park_ground(2).tile_shapes(0)[0].shape
 	var around_all := AABB(Vector3(-900, -900, -900), Vector3.ONE * 1800)
 	var s2_all := kit.world_shapes_in(around_all, true)
 	_t.check("after terrain.use(2), RivetKit re-syncs and sees Stage 2 ground",

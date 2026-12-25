@@ -35,6 +35,19 @@ static func mask(map_id: String) -> Texture2D:
 	return ImageTexture.create_from_image(image)
 
 
+# White where a drawn lining covers the ground, from lining_cover.bin of tools/blender/park/flume_works.py. The drawn floor
+# halves its cells another way than the solid one, so on a steep bank it would come through the stone.
+static func linings(map_id: String) -> Texture2D:
+	var path := "res://assets/park/%s/lining_cover.bin" % map_id
+	if not FileAccess.file_exists(path):
+		return null
+	var cover := PackedByteArray()
+	cover.resize(SIDE * SIDE)
+	for at in FileAccess.get_file_as_bytes(path).to_int32_array():
+		cover[at] = 255
+	return ImageTexture.create_from_image(Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_R8, cover))
+
+
 func start(map_id: String, threaded: bool) -> void:
 	name = "Cliffs"
 	# A park behind the menu or a pause goes on loading.

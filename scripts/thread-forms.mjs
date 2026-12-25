@@ -307,7 +307,10 @@ export function threadForms(files) {
   const byClass = new Map(files.filter((f) => f.className).map((file) => [file.className, file]));
   const byName = new Map();
   for (const file of files)
-    for (const fn of file.functions) byName.set(fn.name, [...(byName.get(fn.name) ?? []), fn]);
+    for (const fn of file.functions) {
+      if (byName.has(fn.name)) byName.get(fn.name).push(fn);
+      else byName.set(fn.name, [fn]);
+    }
 
   const scriptOf = (name, file) => byRel.get(file.consts.get(name)) ?? byClass.get(name);
   const project = {
@@ -430,8 +433,11 @@ export function threadForms(files) {
     const rare = !TOO_COMMON.has(whole.name) && byName.get(whole.name).length <= 2;
     const call = new RegExp(`(?:\\b(\\w+)\\.)?\\b${whole.name}\\(`, "g");
     const given = [];
-    for (const other of files)
-      for (const text of other.lines)
+    for (const other of files) {
+      other.code ??= other.lines.join("\n");
+      if (!other.code.includes(`${whole.name}(`)) continue;
+      for (const text of other.lines) {
+        if (!text.includes(`${whole.name}(`)) continue;
         for (const m of text.matchAll(call)) {
           if (!rare && scriptOf(other.types.get(m[1]), other) !== file) continue;
           const open = m.index + m[0].length - 1;
@@ -442,6 +448,8 @@ export function threadForms(files) {
             if (script) given.push(...inFile(script, part[2]));
           }
         }
+      }
+    }
     return given;
   }
 

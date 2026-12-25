@@ -39,6 +39,7 @@ func _process(_delta: float) -> bool:
 	_t.check("the pressure makes it a fight", _audio.mix_state() in MixRows.FIGHT_STATES, _audio.mix_state())
 	_share()
 	_warning_first()
+	_turned_away()
 	_stand_ins()
 	_one_slam()
 	_hard_blows()
@@ -111,6 +112,20 @@ func _warning_first() -> void:
 	_t.eq("nothing small starts with it", _heard("scrap_collected", "scrap_tick", MixRows.WARNING_FREE_S * 0.5), [])
 	_t.eq("a blow does", _heard("enemy_struck", "hit_thwack", 0.0), ["ball_blow"])
 	_t.eq("after its start the small ones are back", _heard("scrap_collected", "scrap_tick", MixRows.WARNING_FREE_S), ["scrap_tick"])
+
+
+# A blow of the ball that a guard turns away is told even when a small sound or a warning has just begun; a shot's is not.
+func _turned_away() -> void:
+	var guard := Node3D.new()
+	_game.add_child(guard)
+	for before: Array in [["scrap_collected", "scrap_tick"], ["threat_instant", "threat_tick"]]:
+		for by: Array in [["ram", ["clank"]], ["rocket", []]]:
+			_heard(before[0], before[1])
+			_audio.clock += MixRows.WARNING_FREE_S * 0.5
+			_audio.cue_log.clear()
+			_game.ctx.events.strike_deflected.emit(guard, by[0], 45.0, 105.0)
+			var heard: Array = _audio.cue_log.filter(func(c): return c[2] == "now").map(func(c): return c[1])
+			_t.eq("a %s turned away right after %s" % [by[0], before[1]], heard, by[1])
 
 
 func _stand_ins() -> void:

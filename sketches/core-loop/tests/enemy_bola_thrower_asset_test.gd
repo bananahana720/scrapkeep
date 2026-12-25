@@ -160,28 +160,28 @@ func _check_shape(bola: Node3D) -> void:
 	_check(crossing == 0, "nothing crosses the loop's opening (%d vertices inside 0.6 m)" % crossing)
 
 
-# The resting body is Fleet oxide (RUST); the hit flashes through the existing event
+# The resting body is brass yellow; the hit flashes through the existing event
 # (enemy.flash() sets _flash, _update_flash lerps _material from _base_color).
 func _check_paint(bola: Node3D) -> void:
 	var body := bola.find_child("BolaThrowerBody", true, false) as MeshInstance3D
 	var found := false
 	for s in body.mesh.get_surface_count():
 		var mat := body.get_surface_override_material(s) as StandardMaterial3D
-		if mat != null and mat == bola._material and mat.albedo_color.is_equal_approx(Palette.RUST):
+		if mat != null and mat == bola._material and mat.albedo_color.is_equal_approx(Palette.BRASS):
 			found = true
-	_check(found, "the resting body surface is the Fleet oxide colour (RUST) on the enemy's own material")
+	_check(found, "the resting body surface is brass yellow on the enemy's own material")
 	bola.flash()
 	bola._update_flash(0.0)
 	var hit: Color = bola._material.albedo_color
-	_check(not hit.is_equal_approx(Palette.RUST) and bola._material.emission_enabled, "a hit flashes the body through the existing event")
+	_check(not hit.is_equal_approx(Palette.BRASS) and bola._material.emission_enabled, "a hit flashes the body through the existing event")
 	for i in 20:
 		bola._update_flash(0.1)
-	_check(bola._material.albedo_color.is_equal_approx(Palette.RUST) and not bola._material.emission_enabled, "the body returns to oxide after the flash")
+	_check(bola._material.albedo_color.is_equal_approx(Palette.BRASS) and not bola._material.emission_enabled, "the body returns to brass yellow after the flash")
 	var second: Node3D = game.ctx.spawner.spawn_enemy("bola_thrower", Vector3(20, 30, 0))
 	second.flash()
 	second._update_flash(0.0)
 	bola._update_flash(0.0)
-	_check(second._material != bola._material and bola._material.albedo_color.is_equal_approx(Palette.RUST),
+	_check(second._material != bola._material and bola._material.albedo_color.is_equal_approx(Palette.BRASS),
 		"a second thrower's flash leaves this one's body unlit")
 
 

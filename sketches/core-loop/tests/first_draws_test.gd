@@ -33,6 +33,7 @@ func _run() -> void:
 	await _asks_for_the_first_meshes()
 	await _waits_for_the_driver()
 	await _parks_views_until_drawn()
+	await _knows_a_busy_driver()
 	_keeps_the_pilot_dark()
 	quit(t.verdict())
 
@@ -78,6 +79,30 @@ func _asks_for_the_first_meshes() -> void:
 	stone.queue_free()
 
 
+func _knows_a_busy_driver() -> void:
+	var draws := FirstDraws.new()
+	root.add_child(draws)
+	var driver := Semaphore.new()
+	var compiles: Array[int] = []
+	for i in OS.get_processor_count():
+		compiles.append(WorkerThreadPool.add_task(driver.wait, true))
+	t.check("compiles that hold every worker are noticed", await _becomes(draws.holds_workers))
+	for i in compiles.size():
+		driver.post()
+	for id in compiles:
+		WorkerThreadPool.wait_for_task_completion(id)
+	t.check("free workers too", await _becomes(func(): return not draws.holds_workers()))
+	draws.free()
+
+
+func _becomes(answer: Callable) -> bool:
+	for i in 2000:
+		if answer.call():
+			return true
+		await process_frame
+	return false
+
+
 func _waits_for_the_driver() -> void:
 	var draws := FirstDraws.new()
 	root.add_child(draws)
@@ -104,6 +129,16 @@ func _waits_for_the_driver() -> void:
 	WorkerThreadPool.wait_for_task_completion(compile)
 	draws.mark()
 	t.check("a new mark starts the wait again", not draws.settled())
+	var room := view.find_children("*", "ReflectionProbe", false, false)[0] as ReflectionProbe
+	t.check("no room is asked for where none stands", not room.visible)
+	draws.mark(true)
+	t.check("a room in the park is asked for", room.visible)
+	t.check("its light draws nothing, so no picture waits for the queue", room.cull_mask == 0)
+	RenderingServer.frame_post_draw.emit()
+	RenderingServer.frame_post_draw.emit()
+	t.check("its light is drawn a frame later, so the wait goes on", not _settles_undrawn(draws))
+	RenderingServer.frame_post_draw.emit()
+	t.check("and then it settles", _settles_undrawn(draws))
 	draws.finish()
 	for i in 200:
 		await process_frame
@@ -119,6 +154,15 @@ func _falls(stone: RigidBody3D) -> bool:
 	for i in 5:
 		await physics_frame
 	return stone.global_position.y < from
+
+
+# Without a frame between, since each frame counts as drawn.
+func _settles_undrawn(draws: FirstDraws) -> bool:
+	for i in 1000:
+		if draws.settled():
+			return true
+		WorkerThreadPool.wait_for_task_completion(WorkerThreadPool.add_task(func(): pass))
+	return false
 
 
 func _settles(draws: FirstDraws, frames: int) -> bool:
