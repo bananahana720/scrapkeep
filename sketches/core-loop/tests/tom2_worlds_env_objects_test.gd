@@ -269,7 +269,7 @@ func _check_wake_wobble() -> void:
 	mm.set_instance_transform(0, rest)
 	var view := MultiMeshInstance3D.new()
 	view.multimesh = mm
-	var inst := {"pos": Vector3.ZERO, "basis": Basis.IDENTITY, "scale": 1.0, "height": 1.5, "tags": ["plant"]}
+	var inst := {"pos": Vector3.ZERO, "basis": Basis.IDENTITY, "scale": 1.0, "height": 1.5, "tags": ["plant"], "kind": "sage_scrub"}
 	view.set_meta("dress_members", [inst])
 
 	var pk := PropKicks.new()

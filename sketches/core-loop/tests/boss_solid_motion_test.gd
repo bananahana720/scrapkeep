@@ -1,5 +1,8 @@
 extends SceneTree
 
+# smoke: timeout=300s fixed-fps=60 (every wait is counted in physics frames; none reads the wall clock)
+# PLANT --plant-old-drum -> [waking built solid parts]
+
 const T := preload("res://tests/support/t.gd")
 const Probe := preload("res://tests/support/solid_probe.gd")
 const Worlds := preload("res://src/core/worlds.gd")
@@ -11,6 +14,7 @@ const Posture := preload("res://src/combat/boss_posture.gd")
 var t := T.new("boss_solid_motion_test")
 var pending: Array[PhysicsBody3D] = []
 var probes: Array[Probe] = []
+var woken: Array[Node] = []
 
 
 func _initialize() -> void:
@@ -20,6 +24,7 @@ func _initialize() -> void:
 func _run() -> void:
 	seed(713)
 	var game := Game.new()
+	game.table = "park"
 	game.test_mode = true
 	root.add_child(game)
 	await physics_frame
@@ -51,6 +56,7 @@ func _run() -> void:
 func _added(node: Node) -> void:
 	if node is PhysicsBody3D:
 		node.process_mode = Node.PROCESS_MODE_ALWAYS
+		woken.append(node)
 	if node is AnimatableBody3D or node is CharacterBody3D:
 		pending.append(node)
 
@@ -64,15 +70,24 @@ func _collect(id: String) -> void:
 			var name := String(part.kind) if part is CharacterBody3D else String(part.name)
 			# Keep one ball seated through floor drops and landings, even
 			# when the passing ball happens to be between contacts.
-			for seated in [true, false]:
-				var probe := Probe.new()
-				probe.setup(part, id + "/" + name)
-				probe.seated = seated
-				root.add_child(probe)
-				probes.append(probe)
+			for only in _targets(part):
+				for seated in [true, false]:
+					var probe := Probe.new()
+					probe.only = only
+					probe.setup(part, id + "/" + name + ("" if only == null or String(only.name).begins_with("@") else "/" + String(only.name)))
+					probe.seated = seated
+					root.add_child(probe)
+					probes.append(probe)
 			pending.remove_at(i)
 			if part is CharacterBody3D:
 				part.live = Callable()
+
+
+# A machine of stacked shapes, like the Mind's tower on its drum, is narrower at one height than at
+# another, so each shape gets its own ball.
+func _targets(part: PhysicsBody3D) -> Array:
+	var shapes := part.get_children().filter(func(child: Node) -> bool: return child is CollisionShape3D and child.shape != null and not child.disabled)
+	return shapes if part is CharacterBody3D and shapes.size() > 1 else [null]
 
 
 func _fight(boss, id: String, hz: int) -> void:
@@ -98,7 +113,9 @@ func _fight(boss, id: String, hz: int) -> void:
 				probe.sample(tick, hz)
 			await physics_frame
 			tick += 1
-	t.check(id + " built solid parts", not probes.is_empty())
+	# The Waking's drum left the hall's floors: nothing solid moves there any more, so there is nothing to roll against.
+	var none_moves := id == "waking" and not T.plant_active("--plant-old-drum")
+	t.check(id + (" moves nothing solid" if none_moves else " built solid parts"), probes.is_empty() == none_moves, "%d probes" % probes.size())
 	var measured := {}
 	for probe in probes:
 		if measured.has(probe.label):
@@ -112,6 +129,11 @@ func _fight(boss, id: String, hz: int) -> void:
 	probes.clear()
 	node_added.disconnect(_added)
 	pending.clear()
+	# Nothing of the machine takes another step once its hall is gone.
+	for node in woken:
+		if is_instance_valid(node):
+			node.process_mode = Node.PROCESS_MODE_INHERIT
+	woken.clear()
 	boss.process_mode = Node.PROCESS_MODE_INHERIT
 	boss.exit_arena()
 	await physics_frame

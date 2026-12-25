@@ -1,4 +1,4 @@
-# smoke: bots timeout=1720s (in-process hand cases, then 64 capped bot runs in child processes, 16 at a time)
+# smoke: bots timeout=1720s (in-process hand cases, then 64 capped bot runs in child processes, 4 at a time)
 # 2026-10-12, W13 smoke triage: PASS in 674.124 s alone; 1.5x rounded up to 10 s is 1020 s, beyond the 360 s ordinary cap.
 # 2026-10-24, w18 shard 5 on 3d466be2: PASS in 1146.0 s solo on a 4-core cloud box; 1.5x rounded up to 10 s is 1720 s,
 # under the 1800 s bot ceiling. Only the cap changes.
@@ -41,7 +41,8 @@ const CAMPER_MEDIAN_S := 180.0
 # Ticks per capped run: the completionist past its band, the camper past its own.
 const COMPLETIONIST_TICKS := 9000
 const CAMPER_TICKS := 16650
-const PARALLEL := 16
+# Each game takes close to 1 GB: 16 at once reached 15.3 GB and lost a 16 GB test machine.
+const PARALLEL := 4
 const DT := 1.0 / 90.0
 const MASTERY_SHOTS := [WeaponDriver.SHOT_HOT, WeaponDriver.SHOT_CHARGED, WeaponDriver.SHOT_SNAP,
 	WeaponDriver.SHOT_BEAT_3, WeaponDriver.SHOT_STAMP, WeaponDriver.SHOT_RAIL]
