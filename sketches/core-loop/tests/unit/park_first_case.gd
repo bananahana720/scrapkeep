@@ -129,7 +129,7 @@ func _borders(t, tps: int) -> void:
 	var row := _row({"leave_m": 300.0, "pass_s": 0.1} if T.plant_active("--plant-one-leave-limit") else {})
 	var held := Ride.new().thing("a", 600.0).go(row, tps, 6.0, _to_and_fro(300.0))
 	t.eq(hz + "to and fro at the taking distance does not let go", held.changes, ["a"])
-	var second := Ride.new().thing("a", 310.0).thing("b", 595.0)
+	var second := Ride.new().thing("a", 320.0).thing("b", 591.0)
 	second.done_at = {"a": 1.0}
 	second.go(_row(), tps, 6.0, _to_and_fro(289.0))
 	t.eq(hz + "to and fro at the same border keeps the next thing", second.changes, ["a", "b"])

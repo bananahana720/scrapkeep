@@ -243,7 +243,7 @@ func _reached_once(t) -> void:
 	for id in CASES:
 		t.eq("reading reaches " + id, Objectives.choose(CASES[id]), id)
 	var reached := {}
-	var extras := MOUNTS + PHASES + JOBS
+	var extras := MOUNTS + PHASES + JOBS + [{"lead": true}]
 	var reading := {"state": "", "sealed": false, "fight": "", "engaged": false,
 		"staggered": false, "struggling": false, "lesson": "", "distance": 0.0,
 		"site_at_hand": false, "yard_locked": false}

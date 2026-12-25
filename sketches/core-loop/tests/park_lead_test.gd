@@ -19,7 +19,7 @@ const T := preload("res://tests/support/t.gd")
 # PLANT --plant-no-lead -> [park_pit: the lamp shows the park first]
 # PLANT --plant-short-reach -> [park_islands: from the guard the lamp goes straight to the outpost]
 # PLANT --plant-two-leaders -> [an untouched job of two parts leaves the lamp alone]
-# PLANT --plant-back-wall -> [park_flume: no cache shows the road its back]
+# PLANT --plant-back-wall -> [park_islands: no cache shows the road its back]
 
 const ARRIVES_S := 2.0
 # Posts for parks that have no guard of their own yet: the first thing there, and from it the lamp goes straight on to
@@ -95,13 +95,17 @@ func _guard_first(map_id: String) -> void:
 	_t.eq(map_id + ": from the guard the lamp goes straight to the outpost", _game.world.park_lead.leading().get("kind", ""), "enemy_camp")
 
 
-# Wins an outpost: the ball wakes its crew, and the crew falls.
+# Wins an outpost: the ball wakes its crew, the crew falls and its machine breaks.
 func _win(site) -> void:
 	for i in 40:
 		await _hold(site.global_position + Vector3.UP * 1.2, 0.2)
 		for foe in site.pack:
 			if is_instance_valid(foe) and not foe.is_dead():
 				foe.take_damage(100000.0)
+		# An outpost is won once its machine is broken as well.
+		var pieces = _game.world.activities._camp_destructibles()
+		if site.started and pieces.has_piece(site.camp_piece_id) and pieces.state_of(site.camp_piece_id) == "intact":
+			pieces.hit_piece(site.camp_piece_id, "ram", 200.0, site.global_position, Vector3.FORWARD, 18.0, false, "ram")
 		if site.done:
 			break
 	_t.check("the outpost can be won", site.done)
