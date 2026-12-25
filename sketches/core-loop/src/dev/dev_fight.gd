@@ -357,6 +357,7 @@ func register_extra(commands) -> void:
 	commands.add("tune", "[key [value] | reset | dump | interp [on|off]]", "read or override movement and gameplay tuning", _cmd_tune)
 	commands.add("quality", "<high|low|target>", "apply a graphics quality preset", _cmd_quality)
 	commands.add("damage", "<amount>", "deal damage to the player hull", _cmd_damage)
+	commands.add("hull", "<amount>", "set the player hull, past armour and without a blow", _cmd_hull)
 	commands.add("hurt", "<amount>", "alias for damage", _cmd_damage)
 	commands.add("warden", "[engage|stagger|break]", "inspect or drive the stage Warden", _cmd_warden)
 	commands.add("beacon", "[unseal]", "inspect or unseal the stage beacon", _cmd_beacon)
@@ -844,6 +845,18 @@ func _cmd_quality(args: Array[String]):
 	if not GraphicsPreset.apply(preset):
 		return "!unknown quality preset '%s' (%s)" % [args[0], ", ".join(GraphicsPreset.PRESETS.keys())]
 	return {"ok": true, "text": "quality %s" % GraphicsPreset.current, "data": {"preset": GraphicsPreset.current}}
+
+
+func _cmd_hull(args: Array[String]):
+	var c = ctx()
+	if c == null or c.run == null:
+		return "!no run state yet"
+	if args.is_empty() or not args[0].is_valid_float() or args[0].to_float() <= 0.0:
+		return "!hull <amount above 0>"
+	c.run.hp = minf(args[0].to_float(), c.run.max_hp)
+	# As after a blow: it does not mend at once.
+	c.run.since_damage = 0.0
+	return {"ok": true, "text": "hull %.1f/%.1f" % [c.run.hp, c.run.max_hp], "data": {"hp": c.run.hp, "max_hp": c.run.max_hp}}
 
 
 func _cmd_damage(args: Array[String]):

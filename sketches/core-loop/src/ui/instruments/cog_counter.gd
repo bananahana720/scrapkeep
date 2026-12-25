@@ -48,7 +48,8 @@ func _init() -> void:
 	_wheels.add_child(_figures)
 	_gear.position = EYE_AT * SIZE
 	add_child(_case)
-	for part: CanvasItem in [_gear, _wheels, _front]:
+	# The baked case has its floor in the windows, so gear and wheels lie on it.
+	for part: CanvasItem in [_front, _gear, _wheels]:
 		_case.add_child(part)
 
 
@@ -121,7 +122,6 @@ static func _light() -> Color:
 
 func _draw_wheels(on: CanvasItem) -> void:
 	var room := _wheels.size
-	on.draw_rect(Rect2(Vector2.ZERO, room), Color("14120f"))
 	var count := maxi(WHEELS, str(maxi(amount, ceili(_shown))).length())
 	var wide := room.x / count
 	var font := UiFonts.mono()
@@ -153,7 +153,6 @@ func _draw_wheels(on: CanvasItem) -> void:
 
 func _draw_gear(on: CanvasItem) -> void:
 	var side := GEAR * SIZE.y
-	on.draw_circle(Vector2.ZERO, side * 0.5, Color("14120f"))
 	on.draw_texture_rect(Kit.flat("counter_gear"), Rect2(-Vector2.ONE * side * 0.5, Vector2.ONE * side), false, _light())
 
 

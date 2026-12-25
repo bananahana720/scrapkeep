@@ -11,6 +11,10 @@ const Needle := preload("res://src/ui/instruments/needle.gd")
 const LAMP_SHADER := preload("res://assets/shaders/instrument_lamps_3d.gdshader")
 const TOOL_SHADER := preload("res://assets/shaders/instrument_tool_3d.gdshader")
 
+const Threat := preload("res://src/combat/threat_grammar.gd")
+
+# The red ground of a blow never paints over the lamps or the tool: that is when they are looked at.
+const OVER_DANGER := Threat.LINE_PRIORITY + 1
 const RIM := 62.0
 const EDGE := 12.0
 const STAY_S := 2.6
@@ -62,7 +66,7 @@ func _hang(on: MeshInstance3D, mat: ShaderMaterial, metres: Vector2, shader: Sha
 	on.mesh = card
 	on.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mat.shader = shader
-	mat.render_priority = 20
+	mat.render_priority = OVER_DANGER
 	on.material_override = mat
 	_mount.add_child(on)
 	Kit.follow_light(mat)
