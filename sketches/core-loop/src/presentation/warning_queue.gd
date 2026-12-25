@@ -173,10 +173,11 @@ func breathe(voice: Dictionary, now: float) -> void:
 	var row := MixRows.BREATH
 	var ahead := func(sound: String) -> bool: return row["leads_to"].get(sound, "") != voice["sound"]
 	var before := _voices.filter(func(other: Dictionary) -> bool: return float(other["started"]) < now and not other["silent"])
-	if not voice["near"] or voice["beneath"] or voice["chief"] or before.any(func(other: Dictionary) -> bool: return other["chief"]):
+	if voice["beneath"] or voice["chief"] or before.any(func(other: Dictionary) -> bool: return other["chief"]):
 		return
 	if not _heard.keys().any(func(sound: String) -> bool: return ahead.call(sound) and now - float(_heard[sound]) <= float(row["just_s"])):
 		return
+	# Itself among them, so one that lands far off gets none.
 	if _voices.any(func(other: Dictionary) -> bool: return not other["beneath"] and not _soon_after(voice, other)):
 		return
 	var gap := minf(float(row["gap_s"]), _first_blow(voice, now) * float(row["share"]))
