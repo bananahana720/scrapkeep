@@ -305,12 +305,12 @@ static func _vertex_coloured(source: Material) -> Material:
 	var base := source as BaseMaterial3D
 	if base.vertex_color_use_as_albedo:
 		return source
-	var key := base.get_instance_id()
-	if not _coloured.has(key):
+	# Keyed by the paint itself: held here, it is the same one when the park is built again.
+	if not _coloured.has(base):
 		var copy := base.duplicate() as BaseMaterial3D
 		copy.vertex_color_use_as_albedo = true
-		_coloured[key] = copy
-	return _coloured[key]
+		_coloured[base] = copy
+	return _coloured[base]
 
 
 static func _loop(scene: Node, choices: Array[String]) -> void:

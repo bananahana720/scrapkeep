@@ -1,5 +1,6 @@
 extends Node
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Beacon := preload("res://src/core/beacon.gd")
@@ -11,6 +12,7 @@ const BakeLook := preload("res://src/presentation/bake_look.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Scatter := preload("res://src/world/scatter.gd")
 const Terrain := preload("res://src/world/terrain.gd")
+const DeathLeavings := preload("res://src/world/death_leavings.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
@@ -893,6 +895,7 @@ func _step_combat_group(group_id: String) -> Node3D:
 				BallLooks.ride("cutaway", roll_warm)
 		"enemy_motion_core":
 			EnemyMotion.warm_views(holder)
+			DeathLeavings.warm_views(holder)
 			var arc_mark := Combat.arc_mark_view()
 			arc_mark.set_instance_shader_parameter("left", 1.0)
 			holder.add_child(arc_mark)
@@ -1044,8 +1047,8 @@ static func _collect_wave_materials(all_worlds: bool = true) -> Array:
 	var gm := ShaderMaterial.new()
 	gm.shader = Vfx.GLYPH_SHADER
 	out.append({"mat": gm, "box": false})
-	for look_spec in [["puff", "mix"], ["glow", "mix"], ["glow", "add"], ["streak", "mix"], ["streak", "add"], ["chunk", "mix"], ["star", "mix"], ["bead", "mix"]]:
-		var lm := FxLibrary.look_material(String(look_spec[0]), String(look_spec[1]))
+	for look_spec in [["puff", "mix"], ["glow", "mix"], ["glow", "add"], ["glow", "add", true], ["streak", "mix"], ["streak", "add"], ["chunk", "mix"], ["star", "mix"], ["bead", "mix"]]:
+		var lm := FxLibrary.look_material(String(look_spec[0]), String(look_spec[1]), look_spec.size() > 2)
 		if lm != null:
 			out.append({"mat": lm, "box": false})
 	var signal_mat := ShaderMaterial.new()
@@ -1558,7 +1561,7 @@ func is_asked() -> bool:
 static func unready_kit_meshes(kits: Array) -> Array:
 	var out := []
 	for kit in kits:
-		if kit is Script and _has_parts_fn(kit):
+		if kit is Script:
 			for mesh in kit_meshes(kit):
 				if mesh is ArrayMesh and not (mesh.has_meta("bake_safe") or mesh.get_meta("bake_tangents_ok", false)):
 					out.append(kind_of(kit))
@@ -1567,14 +1570,9 @@ static func unready_kit_meshes(kits: Array) -> Array:
 
 
 static func kit_meshes(kit: Script) -> Array:
-	return meshes(kit.call("_parts"))
-
-
-static func _has_parts_fn(kit: Script) -> bool:
-	for method in kit.get_script_method_list():
-		if String(method.get("name", "")) == "_parts":
-			return true
-	return false
+	# Asked by name: a list of a script's functions takes the engine about 6 ms.
+	var parts = kit.get("_parts")
+	return meshes(parts.call()) if parts is Callable else []
 
 
 static func warm(item) -> void:
@@ -1583,9 +1581,8 @@ static func warm(item) -> void:
 		return
 	_warm[item] = true
 	if item is Script:
-		if _has_parts_fn(item):
-			for mesh in kit_meshes(item):
-				BakeLook.tangent_safe(mesh)
+		for mesh in kit_meshes(item):
+			BakeLook.tangent_safe(mesh)
 	elif ResourceLoader.exists(item):
 		var scene := _held.get(item) as PackedScene
 		if scene == null:

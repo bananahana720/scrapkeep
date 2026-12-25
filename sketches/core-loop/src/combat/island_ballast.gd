@@ -4,10 +4,13 @@ extends Node3D
 # ground from the first moment, the stone follows, slow at first, and breaks into pieces that lie there and sink.
 # It is only drawn. The ring on the ground decides who is hit, and a ball rolls through the pieces.
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const Rock := preload("res://assets/shaders/ballast_rock.gdshader")
 const Scan := preload("res://assets/shaders/island_scan.gdshader")
 const SKIN := "res://assets/textures/pbr/%s_%s.png"
 const RADIUS := 2.4
+# What is no larger than this thins as if it were: a cloud of bits before the lens is one thing.
+const SMALL_M := 4.0
 const DROP_M := 26.0
 const SHADE_M := Vector2(3.6, 6.4)
 const SHADE_ALPHA := Vector2(0.8, 0.95)
@@ -31,15 +34,16 @@ var _broken := -1.0
 
 func _init() -> void:
 	name = "Ballast"
-	var rock := granite()
+	var rock := granite(RADIUS * 2.0)
 	_whole = netted()
 	add_child(_whole)
 	# While it falls it has one shadow, the one that lies where it lands. The sun's would lie far off to the side.
 	for part: GeometryInstance3D in _whole.get_children():
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var bits := granite()
 	for i in PIECES.size():
 		var piece := Node3D.new()
-		_part(piece, _boulder(_planes(20 + i, 14), PIECES[i][0]), rock)
+		_part(piece, _boulder(_planes(20 + i, 14), PIECES[i][0]), bits)
 		add_child(piece)
 		_pieces.append(piece)
 	var soft := GradientTexture2D.new()
@@ -59,14 +63,14 @@ func _init() -> void:
 static func netted(hangs := 0.0, cords: Material = null) -> Node3D:
 	var whole := Node3D.new()
 	var planes := _planes(3, 22)
-	_part(whole, _boulder(planes, RADIUS), granite())
-	_part(whole, _net(planes), cords if cords != null else scanned("w1_mooring_rope", 0.0))
+	_part(whole, _boulder(planes, RADIUS), granite(RADIUS * 2.0))
+	_part(whole, _net(planes), cords if cords != null else scanned("w1_mooring_rope", 0.0, RADIUS * 2.0))
 	var ring := TorusMesh.new()
 	ring.inner_radius = 0.42
 	ring.outer_radius = 0.72
 	ring.rings = 20
 	ring.ring_segments = 8
-	var eye := _part(whole, ring, scanned("nb3_w2_quarry_iron", 0.7))
+	var eye := _part(whole, ring, scanned("nb3_w2_quarry_iron", 0.7, RADIUS * 2.0))
 	eye.position = Vector3.UP * (RADIUS + 0.5)
 	eye.rotation.x = PI * 0.5
 	if hangs > 0.0:
@@ -171,19 +175,21 @@ static func _part(parent: Node3D, shape: Mesh, look: Material) -> MeshInstance3D
 static func chip(kind: int, size: float) -> MeshInstance3D:
 	var view := MeshInstance3D.new()
 	view.mesh = _boulder(_planes(20 + kind, 14), size)
-	view.material_override = granite()
+	view.material_override = granite(size)
 	return view
 
 
-static func granite() -> ShaderMaterial:
+static func granite(size := SMALL_M) -> ShaderMaterial:
 	var look := ShaderMaterial.new()
 	look.shader = Rock
+	LoosePaint.own(look, LoosePaint.clearance(size))
 	return look
 
 
-static func scanned(skin: String, metal: float) -> ShaderMaterial:
+static func scanned(skin: String, metal: float, size := SMALL_M) -> ShaderMaterial:
 	var look := ShaderMaterial.new()
 	look.shader = Scan
+	LoosePaint.own(look, LoosePaint.clearance(size))
 	look.set_shader_parameter("metal", metal)
 	look.set_shader_parameter("pigment", load(SKIN % [skin, "albedo"]))
 	look.set_shader_parameter("relief", load(SKIN % [skin, "normal"]))

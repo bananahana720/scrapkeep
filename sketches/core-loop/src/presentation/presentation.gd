@@ -359,10 +359,6 @@ func reading() -> bool:
 
 
 # A clear's stamp is due, waiting for the card or playing.
-func clear_pending() -> bool:
-	return flourish_cues != null and flourish_cues.clear_pending()
-
-
 func close_up() -> bool:
 	return flourish != null and flourish.close_up()
 

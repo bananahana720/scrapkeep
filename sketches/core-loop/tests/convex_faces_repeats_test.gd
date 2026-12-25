@@ -4,7 +4,7 @@ extends SceneTree
 # A hull read off a mesh lists each corner once a triangle. The face search runs on a worker thread,
 # and one that does not end keeps the game from quitting. Without the repeat removal the spoil heap
 # below takes hours, so this test runs into its time limit.
-# PLANT: drop the repeat removal in SectorCarver.convex_faces_uncached -> the test does not end
+# Planted by hand: drop the repeat removal in SectorCarver.convex_faces_uncached, and the test does not end.
 
 const T := preload("res://tests/support/t.gd")
 const SectorCarver := preload("res://src/combat/sector_carver.gd")

@@ -6,6 +6,7 @@ extends Node3D
 # loads and unpacks on a worker thread with the park. No collision, no shadows.
 
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
+const BuildBudget := preload("res://src/core/build_budget.gd")
 const RockBeds := preload("res://src/core/rock_beds.gd")
 
 const NAME := "FarLand"
@@ -40,11 +41,22 @@ const LEVELS := {"Collar": [1400.0, 2, 6, 7], "Near": [3072.0, 0, 1, 4], "Wide":
 # Up to how many metres a pillar of size 1 shows each of its meshes. The last goes on to the horizon.
 const PILLAR_NUMBERS := 7
 const PILLAR_LEVELS := [620.0, 1300.0, INF]
+# How many pillars stand up at once, and how long a picture may take over them: little while the ball is still in the
+# park before, more once this land is the one to look at.
+const PILLARS_AT_ONCE := 4
+const AHEAD_USEC := 2000
+const HERE_USEC := 8000
 
 var _bundle := ""
 var _files := {}
 var _maps := {}
 var _unpacking := -1
+# What is left to stand up, piece by piece, in this order.
+var _jobs: Array[Callable] = []
+var _reading := -1
+var _stands := false
+# The ball is still in the park before.
+var _ahead := false
 var _row: Dictionary
 var _map := ""
 var _paints: Array[ShaderMaterial] = []
@@ -63,15 +75,40 @@ var _pillars := []
 
 # `guests` are views of the place's own that stand out there, drawn in this land's light and air.
 static func stand(stage_root: Node3D, map: String, environment: Environment, guests: Array[MeshInstance3D] = []) -> void:
-	if not ROWS.has(map) or stage_root == null or stage_root.get_node_or_null(NAME) != null:
+	var ahead := stage_root.get_node_or_null(NAME) if stage_root != null else null
+	if not ROWS.has(map) or stage_root == null or ahead != null:
 		for view in guests:
 			view.free()
+		if ahead != null:
+			ahead.arrive(environment)
 		return
 	var land: Node3D = new()
 	land.name = NAME
 	stage_root.add_child(land)
 	land._guests = guests
 	land.start(map, environment)
+
+
+# The land of a park the ball is not in yet: it loads, unpacks and stands up behind what goes on here.
+static func stand_ahead(stage_root: Node3D, map: String) -> void:
+	if not ROWS.has(map) or stage_root == null or stage_root.get_node_or_null(NAME) != null:
+		return
+	var land: Node3D = new()
+	land.name = NAME
+	stage_root.add_child(land)
+	land._ahead = true
+	land.start(map, null)
+
+
+# The ball is here now, and so are this park's sun and air.
+func arrive(environment: Environment) -> void:
+	if not _ahead:
+		return
+	_ahead = false
+	_environment = environment
+	_seen.clear()
+	follow_light()
+	_enter_tree()
 
 
 # An arena that hides its stage takes the stage's land along, and with it come the clock towers. An arena without a
@@ -141,16 +178,16 @@ static func files(map: String) -> Array[String]:
 
 
 func is_ready() -> bool:
-	return not _paints.is_empty()
+	return _stands
 
 
 func is_coming() -> bool:
-	return not _bundle.is_empty()
+	return not _bundle.is_empty() or not _jobs.is_empty()
 
 
 # Whether there is still something to load or unpack before it stands.
 func is_pending() -> bool:
-	return not is_ready() and not _bundle.is_empty()
+	return not is_ready() and is_coming()
 
 
 func _process(_delta: float) -> void:
@@ -159,17 +196,34 @@ func _process(_delta: float) -> void:
 
 func prepare_frame() -> void:
 	if not is_ready():
-		if _bundle.is_empty():
+		if not is_coming():
+			return
+		if not _jobs.is_empty():
+			_stand_a_little()
 			return
 		if _unpacking < 0:
 			if BackgroundLoads.status(_bundle) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 				return
 			_take()
 			_unpacking = WorkerThreadPool.add_task(_unpack.bind(_files, _maps), false, "far land maps")
-		if not WorkerThreadPool.is_task_completed(_unpacking):
-			return
-		finish()
+		if WorkerThreadPool.is_task_completed(_unpacking):
+			_plan()
+		return
 	follow_light()
+
+
+func _stand_a_little() -> void:
+	var room := AHEAD_USEC if _ahead else HERE_USEC
+	if _ahead and BuildBudget.priority_active():
+		return
+	if _reading >= 0:
+		if not WorkerThreadPool.is_task_completed(_reading):
+			return
+		_read_out()
+	while not _jobs.is_empty() and _reading < 0 and BuildBudget.has_room(room):
+		var from := Time.get_ticks_usec()
+		_jobs.pop_front().call()
+		BuildBudget.record(Time.get_ticks_usec() - from)
 
 
 # Taken here: the unpacking runs on a worker, and loads belong to the main thread.
@@ -183,6 +237,7 @@ static func _unpack(files: Dictionary, into: Dictionary) -> void:
 	for key: String in files:
 		if key == "stand":
 			into.sea_banks = _banks(files.stand)
+			into.sea_sheet = _sea_sheet()
 		if key == "pillar_solids":
 			into[key] = files[key].map(_solid)
 		if not key.ends_with("_maps"):
@@ -251,8 +306,17 @@ static func _round(quarters: Array) -> ImageTexture:
 
 
 func finish() -> void:
-	if is_ready() or _bundle.is_empty():
+	if is_ready() or not is_coming():
 		return
+	if _jobs.is_empty():
+		_plan()
+	_read_out()
+	while not _jobs.is_empty():
+		_jobs.pop_front().call()
+		_read_out()
+
+
+func _plan() -> void:
 	if _unpacking < 0:
 		_take()
 		_unpack(_files, _maps)
@@ -260,59 +324,98 @@ func finish() -> void:
 		WorkerThreadPool.wait_for_task_completion(_unpacking)
 		_unpacking = -1
 	_bundle = ""
+	for key: String in _files:
+		if key.ends_with("_shader"):
+			_jobs.append(_read_shader.bind(_files[key]))
 	for ring: String in LEVELS:
-		_ring(ring)
+		_jobs.append(_ring.bind(ring))
 	for scene: PackedScene in _files.get("works", []):
-		var works := scene.instantiate()
-		for view: MeshInstance3D in works.find_children("*", "MeshInstance3D", true, false):
-			view.material_override = _iron()
-			view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(works)
+		_jobs.append(_stand_works.bind(scene))
 	if _row.has("lake"):
-		const MIDDLE := Vector2(700, 6560)
-		var level := _placed() * Vector3(MIDDLE.x, _row.lake, MIDDLE.y)
-		for paint in _paints:
-			paint.set_shader_parameter("lake_level", level.y)
-		var water := _sheet("Lake", _files.water_shader, Vector2(9000, 11500), Vector2i(11, 13), level)
-		water.set_shader_parameter("sheet_at", MIDDLE)
-		water.set_shader_parameter("clear", _maps.own_maps)
-		water.set_shader_parameter("shape_near", _maps.near_maps)
-		water.set_shader_parameter("shape_wide", _maps.wide_maps)
+		_jobs.append(_lay_lake)
 	if _files.has("towers"):
-		_stand_towers()
-	if _files.has("signs"):
-		_stand_signs()
+		_jobs.append(_stand_towers)
+	for scene: PackedScene in _files.get("signs", []):
+		_jobs.append(_stand_signs.bind(scene))
 	if _row.has("sea"):
-		_stand_pillars()
-		var cloud := _sheet("CloudSea", _files.cloud_shader, Vector2(25000, 25000), Vector2i.ZERO, Vector3.ZERO)
-		get_node("CloudSea").mesh = _sea_mesh()
-		_inside_cloud()
-		cloud.render_priority = Material.RENDER_PRIORITY_MIN + 1
-		for paint in _paints:
-			paint.set_shader_parameter("sea_level", _row.sea)
-			paint.set_shader_parameter("sea_shape", _maps.sea_maps)
-			# High air is clean of dust. Its haze is pale and lies thickest just over the cloud.
-			paint.set_shader_parameter("air_density", _row.air)
-			paint.set_shader_parameter("air_colours", Vector3(0.86, 1.0, 1.22))
-			paint.set_shader_parameter("air_tint", _row.haze)
-			paint.set_shader_parameter("air_floor", _row.sea)
-			paint.set_shader_parameter("sea_banks", _maps.sea_banks)
-			paint.set_shader_parameter("air_dust", _row.air)
-			paint.set_shader_parameter("air_dust_top", 60.0)
+		_jobs.append(_plan_pillars)
+		_jobs.append(_lay_sea)
+	_jobs.append(_dome)
+	_jobs.append(_all_stands)
+
+
+# A shader is read when it is first used, 5 to 30 ms each. One at a time, on a worker where loads may run on one.
+func _read_shader(shader: Shader) -> void:
+	if BackgroundLoads.lanes() > 0:
+		_reading = WorkerThreadPool.add_task(func() -> void: shader.get_rid(), false, "far land shader")
+	else:
+		shader.get_rid()
+
+
+func _read_out() -> void:
+	if _reading >= 0:
+		WorkerThreadPool.wait_for_task_completion(_reading)
+		_reading = -1
+
+
+func _stand_works(scene: PackedScene) -> void:
+	var works := scene.instantiate()
+	for view: MeshInstance3D in works.find_children("*", "MeshInstance3D", true, false):
+		view.material_override = _iron()
+		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(works)
+
+
+func _lay_lake() -> void:
+	const MIDDLE := Vector2(700, 6560)
+	var level := _placed() * Vector3(MIDDLE.x, _row.lake, MIDDLE.y)
+	for paint in _paints:
+		paint.set_shader_parameter("lake_level", level.y)
+	var water := _sheet("Lake", _files.water_shader, Vector2(9000, 11500), Vector2i(11, 13), level)
+	water.set_shader_parameter("sheet_at", MIDDLE)
+	water.set_shader_parameter("clear", _maps.own_maps)
+	water.set_shader_parameter("shape_near", _maps.near_maps)
+	water.set_shader_parameter("shape_wide", _maps.wide_maps)
+
+
+func _lay_sea() -> void:
+	var cloud := _sheet("CloudSea", _files.cloud_shader, Vector2(25000, 25000), Vector2i.ZERO, Vector3.ZERO)
+	var sheet := ArrayMesh.new()
+	sheet.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _maps.sea_sheet)
+	get_node("CloudSea").mesh = sheet
+	_inside_cloud()
+	cloud.render_priority = Material.RENDER_PRIORITY_MIN + 1
+	for paint in _paints:
+		paint.set_shader_parameter("sea_level", _row.sea)
+		paint.set_shader_parameter("sea_shape", _maps.sea_maps)
+		# High air is clean of dust. Its haze is pale and lies thickest just over the cloud.
+		paint.set_shader_parameter("air_density", _row.air)
+		paint.set_shader_parameter("air_colours", Vector3(0.86, 1.0, 1.22))
+		paint.set_shader_parameter("air_tint", _row.haze)
+		paint.set_shader_parameter("air_floor", _row.sea)
+		paint.set_shader_parameter("sea_banks", _maps.sea_banks)
+		paint.set_shader_parameter("air_dust", _row.air)
+		paint.set_shader_parameter("air_dust_top", 60.0)
+
+
+func _all_stands() -> void:
 	for view in _guests:
 		_always_drawn(view)
 		add_child(view)
 		_paints.append(view.material_override)
-	_dome()
+	for each in _paints:
+		each.set_shader_parameter("sky_light", _files.light)
+		each.set_shader_parameter("bank_strata", load("res://assets/textures/pbr/nb3_w2_basalt_strata_albedo.png"))
 	_files = {}
 	_maps = {}
+	_stands = true
 	follow_light()
 	_enter_tree()
 
 
 # Also when the land moves to another parent.
 func _enter_tree() -> void:
-	if is_ready() and not RenderingServer.frame_pre_draw.is_connected(_show_slices):
+	if is_ready() and not _ahead and not RenderingServer.frame_pre_draw.is_connected(_show_slices):
 		RenderingServer.frame_pre_draw.connect(_show_slices)
 
 
@@ -340,19 +443,25 @@ func _ring(ring: String) -> void:
 		paint.set_shader_parameter("country_dip", Vector3(RockBeds.DIP.x, RockBeds.DIP.y, RockBeds.PERIOD))
 		paint.set_shader_parameter("country_share", 1.0)
 	_paints.append(paint)
+	var next: Array[Callable] = []
 	for scene: PackedScene in slices:
-		var model := scene.instantiate()
-		if ring != "Collar":
-			model.transform = _placed()
-		for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-			view.material_override = paint
-			_always_drawn(view)
-			_slices.append(view)
-		add_child(model)
+		next.append(_slice.bind(scene, paint, ring != "Collar"))
+	_jobs = next + _jobs
+
+
+func _slice(scene: PackedScene, paint: ShaderMaterial, shared: bool) -> void:
+	var model := scene.instantiate()
+	if shared:
+		model.transform = _placed()
+	for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		view.material_override = paint
+		_always_drawn(view)
+		_slices.append(view)
+	add_child(model)
 
 
 # Small cells near the park, wider ones farther out: 24 m to 420 m, as sea_cell in far_cloud.gdshaderinc has it.
-static func _sea_mesh() -> ArrayMesh:
+static func _sea_sheet() -> Array:
 	var line := PackedFloat32Array([0.0])
 	while line[-1] < 12500.0:
 		line.append(line[-1] + clampf(0.16 * (line[-1] - 900.0), 24.0, 420.0))
@@ -372,13 +481,11 @@ static func _sea_mesh() -> ArrayMesh:
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = points
 	arrays[Mesh.ARRAY_INDEX] = index
-	var sheet := ArrayMesh.new()
-	sheet.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return sheet
+	return arrays
 
 
 # Rows of kind, x, foot, z, yaw, size and how much taller than wide (tools/far_stand.py).
-func _stand_pillars() -> void:
+func _plan_pillars() -> void:
 	var levels := []
 	for scene: PackedScene in _files.pillars:
 		var model := scene.instantiate()
@@ -393,6 +500,13 @@ func _stand_pillars() -> void:
 			_paints.append(paint)
 			return paint))
 	var stand: PackedFloat32Array = _files.stand
+	var next: Array[Callable] = []
+	for first in range(0, stand.size(), PILLAR_NUMBERS * PILLARS_AT_ONCE):
+		next.append(_stand_pillars.bind(stand.slice(first, first + PILLAR_NUMBERS * PILLARS_AT_ONCE), levels, paints))
+	_jobs = next + _jobs
+
+
+func _stand_pillars(stand: PackedFloat32Array, levels: Array, paints: Array) -> void:
 	for at in range(0, stand.size(), PILLAR_NUMBERS):
 		var kind := int(stand[at])
 		var size := stand[at + 5]
@@ -446,23 +560,22 @@ func _stand_towers() -> void:
 
 
 # What the run has set going, far behind the first lip: a mine's wheel that turns and a thread of falling water.
-func _stand_signs() -> void:
-	for scene: PackedScene in _files.signs:
-		var model := scene.instantiate()
-		for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-			view.owner = null
-			view.get_parent().remove_child(view)
-			var paint := ShaderMaterial.new()
-			paint.shader = _files.fall_shader if view.name == "Fall" else _files.sign_shader
-			view.material_override = paint
-			if view.name != "Fall":
-				view.transform = _files.signs_at[int(view.name == "Wheel")]
-				paint.set_shader_parameter("turns", view.name == "Wheel")
-			_always_drawn(view)
-			_slices.append(view)
-			add_child(view)
-			_paints.append(paint)
-		model.free()
+func _stand_signs(scene: PackedScene) -> void:
+	var model := scene.instantiate()
+	for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		view.owner = null
+		view.get_parent().remove_child(view)
+		var paint := ShaderMaterial.new()
+		paint.shader = _files.fall_shader if view.name == "Fall" else _files.sign_shader
+		view.material_override = paint
+		if view.name != "Fall":
+			view.transform = _files.signs_at[int(view.name == "Wheel")]
+			paint.set_shader_parameter("turns", view.name == "Wheel")
+		_always_drawn(view)
+		_slices.append(view)
+		add_child(view)
+		_paints.append(paint)
+	model.free()
 
 
 # The nearer a pillar the finer its mesh. It turns coarse a little farther out than it turned fine.
@@ -574,9 +687,6 @@ func _dome() -> void:
 	_always_drawn(dome)
 	add_child(dome)
 	_paints.append(paint)
-	for each in _paints:
-		each.set_shader_parameter("sky_light", _files.light)
-		each.set_shader_parameter("bank_strata", load("res://assets/textures/pbr/nb3_w2_basalt_strata_albedo.png"))
 
 
 # Guests join the tree once the land is unpacked. A place left before that still holds them.
@@ -596,6 +706,7 @@ func _exit_tree() -> void:
 	elif not _bundle.is_empty():
 		BackgroundLoads.drop(_bundle)
 	_bundle = ""
+	_read_out()
 	# Guests that still wait for the land's files are nobody's children yet.
 	for view in _guests:
 		if is_instance_valid(view) and view.get_parent() == null:
@@ -616,7 +727,7 @@ func _own_sky() -> Dictionary:
 
 
 func follow_light() -> void:
-	if _environment == null or _paints.is_empty():
+	if _environment == null or not _stands or not is_inside_tree():
 		return
 	var sun: DirectionalLight3D
 	for light in get_tree().root.find_children("*", "DirectionalLight3D", true, false) if _seen.is_empty() else [_seen[0].get_ref()]:

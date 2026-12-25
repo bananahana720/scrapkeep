@@ -13,7 +13,7 @@ const T := preload("res://tests/support/t.gd")
 #   ceiling and never aside, and reaches about half as far;
 # - "one big shot": rolling loads the gun, an early shot is feeble, a full one is far stronger, wider
 #   and longer, and the next one starts empty again; at 60, 90 and 120 Hz.
-# Plant: --plant-no-turn plays both sides without the turn.
+# PLANT --plant-no-turn -> [rolling loads it at 60 Hz], [full, the shot has 6.0 times the damage at 60 Hz]: both sides are played without the turn
 
 const CANNON := "remembered_cannon"
 const KICK := "turn_c_kick"

@@ -1,5 +1,6 @@
 extends Node
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const SeatedPose := preload("res://src/presentation/seated_pose.gd")
 const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
@@ -54,9 +55,11 @@ const FALLEN_DUST_PUFFS := 48
 # tips over sideways, so that he lies across the player's view. His clip stops while the hull still holds, so he lies there as one wreck.
 const HIVE_BURST_BLEND_S := 0.12
 const HIVE_BURST_UNTIL_S := 0.7
-const HIVE_LAMPS_OUT_S := 0.5
+const HIVE_LAMPS_OUT_S := 1.5
 const HIVE_TIP_S := 0.7
 const HIVE_TIP := 1.45
+# Where his fight gives him a resting place, the blow carries him there in this time.
+const HIVE_THROWN_S := 1.0
 # The last blow heats his armour, and the clock that cools it goes with him, so the wreck cools here. His
 # own paint is so near to black that he would be a hole without that heat: the wreck is dull ash all over,
 # and the light that is there gives him his shape and one lit edge.
@@ -321,6 +324,7 @@ func _watch_host_child(host: Node, cb: Callable) -> void:
 		return
 	if not host.child_entered_tree.is_connected(cb):
 		host.child_entered_tree.connect(cb)
+		_watched_hosts = _watched_hosts.filter(func(entry): return is_instance_valid(entry["node"]))
 		_watched_hosts.append({"node": host, "cb": cb})
 
 
@@ -3687,12 +3691,16 @@ func _hold_body(id: int) -> void:
 			for i in rec.lost.size():
 				if i != falling and rec.lost[i].bone >= 0:
 					skel.set_bone_pose_scale(rec.lost[i].bone, Vector3.ZERO)
-			var lamps: Array = rec.get("lamps", [])
-			for i in lamps.size():
-				if rec.lain * lamps.size() >= HIVE_LAMPS_OUT_S * i:
-					skel.set_bone_pose_scale(lamps[i], Vector3.ZERO)
+			_seams_out(rec)
 		"mind":
 			_hold_mind(rec, current, falling)
+
+
+func _seams_out(rec: Dictionary) -> void:
+	var lamps: Array = rec.get("lamps", [])
+	for i in lamps.size():
+		if rec.lain * lamps.size() >= HIVE_LAMPS_OUT_S * i:
+			rec.skeleton.set_bone_pose_scale(lamps[i], Vector3.ZERO)
 
 
 func _hold_mind(rec: Dictionary, current: String, falling: int) -> void:
@@ -4360,6 +4368,7 @@ func _throw_warden_segment(rec: Dictionary, index: int) -> void:
 		Palette.override_surface(fragment, surface, skin)
 	add_child(fragment)
 	fragment.global_transform = segment.global_transform
+	LoosePaint.wear(fragment)
 	var centre := segment.to_global(segment.mesh.get_aabb().get_center())
 	var normal: Vector3 = (centre - rec.base.global_position) * Vector3(1, 0, 1)
 	normal = normal.normalized()
@@ -4429,6 +4438,7 @@ func _warden_died(_at: Vector3, _scrap: int, id: int) -> void:
 	_update_warden(rec)
 	rec.ground = rec.warden.terrain
 	rec.lies_s = rec.warden.lies_seconds()
+	rec.rest = rec.warden.resting_place()
 	var authored: bool = rec.get("body") != null
 	var away: Vector3 = -rec.warden.flat_to_ball()
 	rec.warden.hide_placeholder_body()
@@ -4463,6 +4473,9 @@ func _step_fallen_wardens(delta: float) -> void:
 		var box := _body_box(rec.body)
 		_drop_fallen(rec, box, delta)
 		var dust_at: float = rec.lies_s - FALLEN_DUST_THICK_S
+		# One that lies for good only goes with the stage.
+		if is_inf(rec.lies_s):
+			continue
 		if rec.lain >= rec.lies_s or (rec.over and not rec.has("dust") and not _in_picture(box)):
 			rec.body.queue_free()
 			_fallen_wardens.erase(id)
@@ -4535,6 +4548,8 @@ func _tip_hive(rec: Dictionary) -> void:
 		if player.is_playing() and rec.lain >= HIVE_BURST_UNTIL_S:
 			player.pause()
 	var out := clampf(rec.lain / HIVE_LAMPS_OUT_S, 0.0, 1.0)
+	# His clip has stopped by the time the last ones go out, so nothing else would do it.
+	_seams_out(rec)
 	rec.materials.ancient_enamel.emission_energy_multiplier = FlashGuard.emit(rec.heat * (1.0 - out))
 	for i in rec.pods.size():
 		if out * rec.pods.size() >= i + 1 and is_instance_valid(rec.pods[i]) and rec.pods[i].material_override.emission_enabled:
@@ -4553,6 +4568,13 @@ func _tip_hive(rec: Dictionary) -> void:
 func _drop_fallen(rec: Dictionary, box: AABB, delta: float) -> void:
 	var at := box.get_center()
 	var floor_y: float = rec.ground.height(at.x, at.z)
+	if rec.rest.is_valid():
+		if not rec.has("struck_at"):
+			rec.struck_at = at
+		var spot: Vector3 = rec.rest.call(rec.struck_at)
+		var on: Vector3 = rec.struck_at.lerp(spot, smoothstep(0.0, HIVE_THROWN_S, rec.lain))
+		rec.body.global_position += (on - at) * Vector3(1, 0, 1)
+		floor_y = maxf(rec.ground.height(on.x, on.z), spot.y)
 	var gap := box.position.y - floor_y if floor_y >= ctx.terrain.map().sky_below() else INF
 	if rec.has("tip_axis"):
 		gap += HIVE_SUNK_M

@@ -1473,6 +1473,20 @@ func _dispatch_scenery_stage_entered(stage: int, retry: bool) -> void:
 			script.call("on_stage_entered", stage, retry, ctx)
 	if ctx.terrain != null:
 		load(FAR_LAND_PATH).stand(ctx.terrain.geometry_root(stage), String(ctx.stages.of(stage).get("map", "")), ctx.terrain.environment)
+		if ctx.terrain.has_signal("stage_built") and not ctx.terrain.stage_built.is_connected(_stand_land_ahead):
+			ctx.terrain.stage_built.connect(_stand_land_ahead)
+
+
+# The next park is up behind the fight here. Its far land follows now, so that it is there when the ball comes.
+func _stand_land_ahead(stage: int) -> void:
+	if run != null and stage == run.stage + 1 and flow != null and flow.in_play():
+		load(FAR_LAND_PATH).stand_ahead(ctx.terrain.geometry_root(stage), String(ctx.stages.of(stage).get("map", "")))
+
+
+# Whether the land beyond this park stands to the horizon.
+func far_land_stands() -> bool:
+	var land: Node = ctx.terrain.geometry_root(run.stage).get_node_or_null("FarLand")
+	return land == null or not land.is_pending()
 
 
 func _ensure_next_world_scenery(stage: int) -> void:
@@ -2210,8 +2224,8 @@ func play_launch_take(on_cover: Callable, flight_over: Callable, ready_check: Ca
 	if launch_take.busy() or not _take_live():
 		return false
 	launch_take.live = true
-	var next: Dictionary = ctx.stages.of(run.stage + 1)
-	if ctx.stages.is_world_last(run.stage) and ctx.stages.BOSS != "":
+	var next: Dictionary = {} if ctx.stages.is_run_last(run.stage) else ctx.stages.of(run.stage + 1)
+	if flow.state != flow.VICTORY and ctx.stages.is_world_last(run.stage) and ctx.stages.BOSS != "":
 		var boss: Dictionary = flow.boss_row(ctx.stages.world_of(run.stage))
 		if boss.get("built", false):
 			next = boss

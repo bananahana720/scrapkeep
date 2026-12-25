@@ -13,6 +13,7 @@ const GameEvents := preload("res://src/core/game_events.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const BallCarry := preload("res://src/core/ball_carry.gd")
 const ChoiceWait := preload("res://src/core/choice_wait.gd")
+const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const T := preload("res://tests/support/t.gd")
 
 # A pick waits for the ball to be down as well, so it may open a little after the hold.
@@ -102,6 +103,8 @@ func _fresh() -> void:
 	while tree.pending():
 		tree.pick(String(tree.offered(tree.class_id, tree.next_depth())[0]["id"]))
 	_game.ctx.calm = true
+	# A pilot's first words go before any card that waits, and would be timed here in its place.
+	ClearScreen.openings_heard(_game)
 	for site in _game.world.activities.sites:
 		if site.brute != null and is_instance_valid(site.brute):
 			site.brute.queue_free()

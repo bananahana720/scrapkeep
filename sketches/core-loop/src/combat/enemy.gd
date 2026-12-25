@@ -1,5 +1,6 @@
 extends CharacterBody3D
 
+const _SpeedTier := preload("res://src/movement/speed_tier.gd")
 const CampWork := preload("res://src/combat/camp_work.gd")
 const OffShift := preload("res://src/combat/off_shift.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
@@ -71,6 +72,13 @@ const RALLY_MIN_SPEED := 8.0
 const RALLY_INTERRUPT_KNOCK := 5.0
 const RING_OUT_WORLD := 3
 const RING_OUT_DROP := 6.0
+# A machine that walks square into something solid keeps to one side along it for so long, and longer each time it
+# meets it again.
+const SKIRT_S := Vector2(0.6, 4.0)
+# move_and_slide() stops a body this square to a wall. Any flatter and it slides along by itself.
+const SQUARE_ON := 0.95
+# How far before its own edge a machine that walks stops at open sky.
+const EDGE_KEEP_M := 1.5
 const PLAYER_BAIT_WINDOW := 4.0
 const ARRIVAL_LEAD_S := 0.68
 const ARRIVAL_CLOCK_HOLD_FRAMES := 2
@@ -121,9 +129,15 @@ const HELD_TINT := 0.25
 const PHASE_RECOVER := _TelegraphRecord.PHASE_RECOVERY
 const PHASE_CANCELLED := _TelegraphRecord.PHASE_CANCELLED
 const FACTS_UNMAPPED := {}
+# The scripts with a move of their own that a body far from the ball needs too. Asking the engine for a script's functions
+# costs up to 50 ms a script, in the middle of play. enemy_far_moves_test keeps this list right.
+const OWN_FAR_MOVES := [
+	"res://src/combat/ballast_heavy.gd", "res://src/combat/burrower.gd", "res://src/combat/cable_crew.gd",
+	"res://src/combat/dispatcher.gd", "res://src/combat/kite_drone.gd", "res://src/combat/pit_jaw.gd",
+	"res://src/combat/swarm_remnant.gd", "res://src/combat/vault.gd", "res://src/combat/winch_drone.gd",
+]
 static var _attack_serial := 0
 static var _variables_by_script := {}
-static var _standard_far_by_script := {}
 static var _facts_row_cache := {}
 static var _arrival_los_cache := {}
 static var _crack_mat: StandardMaterial3D = null
@@ -156,6 +170,14 @@ var ringed_out := false
 var shove_body := Callable()
 var _shed_parts: Array[Node3D] = []
 var _ring_from := INF
+# Ground lower than this is open sky. -INF where there is none.
+var _sky_line := -INF
+# The last deck it stood on, for the kinds that are never rung out.
+var _last_deck := Vector3.INF
+var _in_tube_cb := Callable()
+var _skirt := Vector3.ZERO
+var _skirt_left := 0.0
+var _skirt_next := SKIRT_S.x
 var weight := 1.0
 var accepts_crowd_steering := true
 var threat_level := 1.0
@@ -197,6 +219,14 @@ var _rally_left := 0.0
 const WALK_OFF := 9.0
 var _shunned := Vector3.INF
 var _shun_reach := 0.0
+# Whether the ball passes through this body, because it came down on it.
+var _off_ball := false
+# The ball came at ram speed, and its ram lands once, when the two hulls really meet.
+var _ram_owed := false
+# How far the feet may stand below the ball's middle while the body still lies on the ball and not beside it.
+const ON_BALL_M := 0.5
+# Rise over run from the ball's middle to the body's, from which on the body lies on the ball: 30 degrees.
+const OVER_BALL_SLOPE := 0.58
 var _rally_target := Vector3.ZERO
 # Duration, paint mix and time to peak in seconds. All hits respond on
 # contact. A sweep rolls the highlights along the line without delaying damage.
@@ -722,7 +752,7 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 		_has_phys_proc = has_method("_physics_process")
 		_has_proxy_transform_method = has_method("proxy_transform")
 		_has_custom_mid_stride = _is_custom_mid_script(get_script())
-		_standard_far_move = _is_standard_far_script(get_script())
+		_standard_far_move = is_standard_far_script(get_script())
 	spawn_epoch += 1
 	_dead = false
 	_hitstop_frozen = false
@@ -744,6 +774,11 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	target = target_ref
 	terrain = terrain_ref
 	_terrain_height_cb = Callable(terrain, "height") if terrain != null else Callable()
+	_sky_line = terrain.sky_below() if terrain != null and terrain.has_method("sky_below") else -INF
+	_last_deck = Vector3.INF
+	_skirt_left = 0.0
+	_skirt_next = SKIRT_S.x
+	_in_tube_cb = Callable(terrain, "in_tube") if terrain != null and terrain.has_method("has_tubes") and terrain.has_tubes() else Callable()
 	world_root = root_ref
 	live = live_ref
 	spec = spec_ref
@@ -853,37 +888,43 @@ func _arrival_visible(cam: Camera3D) -> bool:
 		])
 	var frame := Engine.get_physics_frames()
 	var pack_key := _arrival_pack_key()
-	var cached: Dictionary = _arrival_los_cache.get(pack_key, {})
-	if not cached.is_empty() and frame - int(cached.get("frame", -100)) < ARRIVAL_RAY_INTERVAL_TICKS:
-		return bool(cached.get("visible", false))
+	var cached: Dictionary = _arrival_los_cache.get_or_add(pack_key, {"frame": -100, "visible": false, "point_idx": 0, "by": 0, "asked": {}, "looks": {}})
+	var me := get_instance_id()
+	cached["asked"][me] = frame
+	if frame - int(cached["frame"]) < ARRIVAL_RAY_INTERVAL_TICKS or not _arrival_my_look(cached, me, frame):
+		return bool(cached["visible"])
 	var world := cam.get_world_3d()
 	if world == null or world.direct_space_state == null:
 		return false
-	var space := world.direct_space_state
-	var start_idx := int(cached.get("point_idx", 0)) % _arrival_points.size()
-	var seen := false
-	var rays_fired := 0
+	var start_idx := int(cached["point_idx"]) % _arrival_points.size()
+	cached["frame"] = frame
+	cached["visible"] = false
+	cached["point_idx"] = (start_idx + 1) % _arrival_points.size()
+	cached["by"] = me
+	cached["looks"][me] = frame
 	for offset in _arrival_points.size():
 		var idx := (start_idx + offset) % _arrival_points.size()
 		var point := to_global(_arrival_points[idx])
 		if cam.is_position_in_frustum(point):
 			var ray := PhysicsRayQueryParameters3D.create(cam.global_position, point, 1)
 			ray.hit_from_inside = true
-			rays_fired += 1
-			seen = space.intersect_ray(ray).is_empty()
-			_arrival_los_cache[pack_key] = {
-				"frame": frame,
-				"visible": seen,
-				"point_idx": (idx + 1) % _arrival_points.size(),
-			}
-			return seen
-	if rays_fired == 0:
-		_arrival_los_cache[pack_key] = {
-			"frame": frame,
-			"visible": false,
-			"point_idx": (start_idx + 1) % _arrival_points.size(),
-		}
-	return false
+			cached["visible"] = world.direct_space_state.intersect_ray(ray).is_empty()
+			cached["point_idx"] = (idx + 1) % _arrival_points.size()
+			break
+	return bool(cached["visible"])
+
+
+# A pack has one look at a time. Whoever was seen last keeps it. While nobody is seen it goes round, so one behind the
+# camera or a wall does not hide those in plain sight.
+static func _arrival_my_look(cached: Dictionary, me: int, frame: int) -> bool:
+	var asked: Dictionary = cached["asked"]
+	var looks: Dictionary = cached["looks"]
+	for other: int in asked:
+		if other == me or frame - int(asked[other]) > ARRIVAL_RAY_INTERVAL_TICKS * 2:
+			continue
+		if other == int(cached["by"]) if cached["visible"] else int(looks.get(other, -1)) < int(looks.get(me, -1)):
+			return false
+	return true
 
 
 func _set_health(value: float) -> void:
@@ -1500,6 +1541,7 @@ func _release_status_rig_to_pool() -> void:
 const LIFE_TAGS: Array[StringName] = [
 	&"elite_affix", &"elite_stat", &"elite_shove", &"elite_pack", &"affix_world", &"affix_biome", &"affix_shape_carrier", &"affix_caption_px",
 	&"yard_crew", &"pack_seq", &"home_id", &"sandbox_slot", &"hazard_struck", &"armour_read", &"panel_reel_at", &"clocked_out_until", &"_juice_number_key", &"pack_lead",
+	&"called_by", &"dispatched_by", &"foreman", &"overtime_boosted", &"enemy_name", &"_syn_num_ms",
 ]
 
 
@@ -1531,6 +1573,7 @@ func reset_for_pool() -> void:
 		for child in get_children():
 			if child is CollisionShape3D:
 				(child as CollisionShape3D).disabled = true
+	_leave_ball()
 	remove_from_group("enemy")
 	remove_from_group("windup_subject")
 	_AttackBudget.forget(self)
@@ -1840,8 +1883,14 @@ func _move(delta: float, desired: Vector3) -> void:
 
 func _move_body(delta: float, desired: Vector3) -> void:
 	_tell_fall()
+	_leave_ball()
+	if _sky_line > -INF and _back_on_deck():
+		return
+	# While it owes the ball its ram it stays on its way: stepping aside, it would dodge a blow that lands.
+	if _off_ball and not _keeps_charging() and (not _ram_owed or _ball_is_slow()):
+		desired = _way_off_ball() * WALK_OFF
 	if lod_tier != LodTier.NEAR and _knock == Vector3.ZERO and _rally_left <= 0.0 and _reel_left <= 0.0:
-		_move_distant(delta, desired + _lod_separation if accepts_crowd_steering else Vector3.ZERO)
+		_move_distant(delta, _short_of_sky(desired + _lod_separation, delta) if accepts_crowd_steering else Vector3.ZERO)
 		return
 	if _knocked_speed() >= RALLY_INTERRUPT_KNOCK:
 		_rally_left = 0.0
@@ -1853,6 +1902,7 @@ func _move_body(delta: float, desired: Vector3) -> void:
 				horizontal = Vector3.ZERO
 		else:
 			horizontal = Vector3.ZERO
+		horizontal = _short_of_sky(_round_block(horizontal, delta), delta)
 	elif _rally_left > 0.0:
 		_rally_left = maxf(0.0, _rally_left - delta)
 	_reel_left = maxf(0.0, _reel_left - delta)
@@ -1872,7 +1922,7 @@ func _move_body(delta: float, desired: Vector3) -> void:
 	velocity.y -= GRAVITY * delta
 	var grounded := is_on_floor()
 	var falling := -velocity.y
-	_slide_body()
+	_sweep()
 	if _falls and is_on_floor():
 		_come_down(falling)
 	if is_on_floor() and velocity.y < 0.0:
@@ -1890,12 +1940,126 @@ func _slide_body() -> void:
 	move_and_slide()
 
 
+# The outer ranks are moved without a sweep, so is_on_floor() still tells what the last sweep found, or nothing at all.
+func _on_its_feet() -> bool:
+	return is_on_floor() if lod_tier == LodTier.NEAR else is_zero_approx(velocity.y) and not _falls
+
+
+# The sweep only sees the world, and the solver gives a body that moves itself unlimited force: a ball between it and
+# the ground is pressed through the ground. So a body that comes down on the ball lets it pass.
+func _sweep() -> void:
+	_leave_ball()
+	var from := global_position.y
+	_slide_body()
+	if global_position.y < from:
+		_come_onto_ball()
+
+
+# A scene that places this body itself does it here, so that it gives way to the ball there too. From the side a ball at
+# ram speed still rams it.
+func place_in_scene(at: Transform3D) -> void:
+	_leave_ball()
+	velocity = Vector3.ZERO
+	global_transform = at
+	if _ball_is_slow() or _over_ball():
+		_let_ball_pass()
+
+
+# Not on the hook, where touching is the landing, and not beside a ball fast enough to ram: that contact is the ram.
+func _come_onto_ball() -> void:
+	var player = _ball_owner()
+	if _off_ball or collision_layer == 0 or _line_lean_goal != 0.0 or player == null or player.exceptions.holding(self):
+		return
+	var off: Vector3 = global_position - player.ball_position()
+	var rams: bool = player.speed_tier() >= _SpeedTier.CRUISE
+	if off.y - half_height < -ON_BALL_M or (rams and off.slide(Vector3.UP).length() > radius and not _over_ball()):
+		return
+	if not player.exceptions.clear_of(self):
+		_off_ball = true
+		player.exceptions.hold(self)
+		_ram_owed = rams and not player.touches(self)
+
+
+# A body in a charge, or carried by a scene, moves with unlimited force too: where it touches a slow ball the solver
+# throws the ball at more than the body's own speed. A blow has its written shove, so the body itself lets a ball too
+# slow to ram pass.
+func _lets_slow_ball_pass() -> void:
+	if _ball_is_slow():
+		_let_ball_pass()
+
+
+func _let_ball_pass() -> void:
+	var player = _ball_owner()
+	if _off_ball or collision_layer == 0 or player == null or player.exceptions.holding(self) or player.exceptions.clear_of(self):
+		return
+	_off_ball = true
+	player.exceptions.hold(self)
+
+
+func _ball_is_slow() -> bool:
+	var player = _ball_owner()
+	return player != null and player.speed_tier() < _SpeedTier.CRUISE
+
+
+# Whether a touch now would press the ball down more than push it aside.
+func _over_ball() -> bool:
+	var player = _ball_owner()
+	if player == null:
+		return false
+	var off: Vector3 = global_position - player.ball_position()
+	return off.y > off.slide(Vector3.UP).length() * OVER_BALL_SLOPE
+
+
+# Whether it keeps to its own way while the ball passes through it.
+func _keeps_charging() -> bool:
+	return false
+
+
+# Held until it is clear, never on a clock: a hold that runs out sets the ball beside the body. Asked before the body
+# moves, while it stands where the engine has it: let go in the step that takes it clear, it would still meet the ball.
+func _leave_ball() -> void:
+	if not _off_ball:
+		return
+	var player = _ball_owner()
+	if player == null:
+		_off_ball = false
+		return
+	if _ram_owed:
+		var out: Vector3 = player.exceptions.way_out_of(self)
+		if out != Vector3.ZERO:
+			_ram_owed = false
+			player.ram_in_passing.call_deferred(self, out)
+	if player.exceptions.clear_of(self):
+		_off_ball = false
+		_ram_owed = false
+		player.exceptions.release(self)
+
+
+# Straight away from a resting ball, and out of the way of a rolling one: never on ahead of it.
+func _way_off_ball() -> Vector3:
+	var player = _ball_owner()
+	var out: Vector3 = (global_position - player.ball_position()) * Vector3(1, 0, 1)
+	var rolls: Vector3 = player.planar_velocity()
+	if rolls.length() > 1.0:
+		out = out.slide(rolls.normalized())
+	if out.length() < 0.1:
+		out = Vector3.UP.cross(rolls) if rolls.length() > 1.0 else Vector3.BACK
+	return out.normalized()
+
+
+func _ball_owner():
+	var player = target.get("player") if is_instance_valid(target) and "player" in target else target
+	return player if is_instance_valid(player) and player.get("exceptions") != null else null
+
+
 func _move_distant(delta: float, horizontal: Vector3) -> void:
 	var pos := global_position
 	var next_velocity := Vector3(horizontal.x, velocity.y, horizontal.z)
 	pos.x += next_velocity.x * delta
 	pos.z += next_velocity.z * delta
 	var floor_y: float = _ground_below(pos) + half_height if terrain != null else pos.y
+	if floor_y < _sky_line:
+		floor_y = maxf(floor_y, _bridge_under(pos) + half_height)
 	if next_velocity.y > 0.0 or pos.y > floor_y + 0.05:
 		next_velocity.y -= GRAVITY * delta
 		pos.y += next_velocity.y * delta
@@ -1910,6 +2074,71 @@ func _move_distant(delta: float, horizontal: Vector3) -> void:
 		next_velocity.y = 0.0
 	velocity = next_velocity
 	global_position = pos
+
+
+# An attack that has begun goes where its warning says, wall or no wall.
+func _committed() -> bool:
+	return is_in_group(_AttackBudget.ATTACKING) or _braced()
+
+
+# Its way with something solid square in front of it: along that, always to the same side, until it is past.
+# While the ball passes through it, it keeps the way that takes it off the ball.
+func _round_block(way: Vector3, delta: float) -> Vector3:
+	var pace := Vector2(way.x, way.z).length()
+	if pace < 0.5 or _committed() or _off_ball:
+		_skirt_left = 0.0
+		return way
+	_skirt_left -= delta
+	if _skirt_left < -SKIRT_S.x:
+		_skirt_next = SKIRT_S.x
+	if _skirt_left <= 0.0:
+		for i in get_slide_collision_count():
+			var hit := get_slide_collision(i)
+			var wall := Vector3(hit.get_normal().x, 0.0, hit.get_normal().z)
+			if hit.get_normal().y < 0.5 and hit.get_collider() is StaticBody3D and -way.dot(wall.normalized()) > pace * SQUARE_ON:
+				_skirt = wall.normalized().cross(Vector3.UP if _unit_serial % 2 == 0 else Vector3.DOWN)
+				_skirt_left = _skirt_next
+				_skirt_next = minf(_skirt_next * 2.0, SKIRT_S.y)
+				break
+	return _skirt * pace if _skirt_left > 0.0 else way
+
+
+# It walks as far as the deck or the bridge goes. An attack under way and a knock still carry it over the rim.
+func _short_of_sky(way: Vector3, delta: float) -> Vector3:
+	if _sky_line == -INF or (way.x == 0.0 and way.z == 0.0):
+		return way
+	var flat := Vector3(way.x, 0.0, way.z)
+	var reach := radius + maxf(EDGE_KEEP_M, flat.length() * delta)
+	var ahead := global_position + flat.normalized() * reach
+	# A bridge may climb as steeply as a machine can walk, 45 degrees.
+	if terrain.height(ahead.x, ahead.z) >= _sky_line or _bridge_under(ahead, reach) > -INF or is_in_group(_AttackBudget.ATTACKING):
+		return way
+	return Vector3.ZERO
+
+
+# The height of something solid close under its feet at that place, or up to `climb` over them, or -INF.
+func _bridge_under(at: Vector3, climb := 0.0) -> float:
+	if not is_inside_tree():
+		return -INF
+	var ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP * climb, at + Vector3.DOWN * (half_height + RING_OUT_DROP * 0.5), 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	return (hit["position"] as Vector3).y if not hit.is_empty() else -INF
+
+
+# The kinds that are never rung out would live on under the net, where no ball can go. They come back up.
+func _back_on_deck() -> bool:
+	if ring_outs_here():
+		return false
+	var at := global_position
+	if at.y < _sky_line and _last_deck.is_finite():
+		global_position = _last_deck + Vector3.UP * 0.5
+		velocity = Vector3.ZERO
+		_knock = Vector3.ZERO
+		reset_physics_interpolation()
+		return true
+	if terrain.height(at.x, at.z) >= _sky_line and at.y >= _sky_line:
+		_last_deck = at
+	return false
 
 
 static var _knocked_watch: Array = []
@@ -2920,6 +3149,11 @@ func _spaced_approach(desired: Vector3, tick: int) -> Vector3:
 	return (desired - forward * yield_to_front + side * across).limit_length(speed)
 
 
+# The crowd's bulk step knows the ground by its height alone. Over open sky and in a tube a machine takes its own steps.
+func _floor_is_height() -> bool:
+	return _standard_far_move and _sky_line == -INF and not (_in_tube_cb.is_valid() and _in_tube_cb.call(global_position))
+
+
 func soa_pack_flags(player_ref: Variant, flow_cb: Callable, uncloaked: bool) -> int:
 	var f := 0
 	if not _dead:
@@ -2953,7 +3187,7 @@ func soa_pack_flags(player_ref: Variant, flow_cb: Callable, uncloaked: bool) -> 
 	if _clips_tried:
 		f |= SOA_FLAG_CLIPS_READY
 	if not _dead and not _hitstop_frozen and not _is_priority and not is_telegraphing() and _lod_mode == LodStepMode.BATCHED \
-			and _clips_tried and _knock == Vector3.ZERO and _reel_left <= 0.0 and _knockdown_left <= 0.0 and _rally_left <= 0.0 and (_standard_far_move or is_swarm):
+			and _clips_tried and _knock == Vector3.ZERO and _reel_left <= 0.0 and _knockdown_left <= 0.0 and _rally_left <= 0.0 and (_floor_is_height() or is_swarm):
 		f |= SOA_FLAG_CAN_FAST
 	if is_instance_valid(_proxy) and proxy_slot >= 0:
 		f |= SOA_FLAG_PROXIED
@@ -3388,28 +3622,14 @@ static func _is_custom_mid_script(script: Script) -> bool:
 	return false
 
 
-static func _is_standard_far_script(script: Script) -> bool:
-	if script == null:
-		return true
-	if _standard_far_by_script.has(script):
-		return bool(_standard_far_by_script[script])
-	var standard := true
+## Whether a body far from the ball may go by the shared far move: no script of its own changes how it moves.
+static func is_standard_far_script(script: Script) -> bool:
 	var cur := script
-	while cur != null and cur.resource_path != "res://src/combat/enemy.gd":
-		var base := cur.get_base_script()
-		if cur.resource_path != "res://src/combat/chaser.gd" and cur.resource_path != "res://src/combat/plated_brute.gd":
-			var cur_methods := cur.get_script_method_list()
-			var own_count := cur_methods.size() - (base.get_script_method_list().size() if base != null else 0)
-			for i in range(maxi(0, own_count)):
-				var mname := String(cur_methods[i]["name"])
-				if mname == "_move" or mname == "_move_body" or mname == "_move_distant":
-					standard = false
-					break
-			if not standard:
-				break
-		cur = base
-	_standard_far_by_script[script] = standard
-	return standard
+	while cur != null:
+		if cur.resource_path in OWN_FAR_MOVES:
+			return false
+		cur = cur.get_base_script()
+	return true
 
 
 func is_proxy_rendered() -> bool:
@@ -4255,7 +4475,6 @@ static func reset_for_tests() -> void:
 	_heat_wisp_mesh_cache = null
 	_attack_serial = 0
 	_variables_by_script.clear()
-	_standard_far_by_script.clear()
 	_facts_row_cache.clear()
 	soa_syncing = false
 	_soa_scratch = null
