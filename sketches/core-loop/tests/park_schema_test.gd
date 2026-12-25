@@ -110,6 +110,7 @@ func _planted_rows() -> void:
 	var stay_errors := ParkSchema.validate(crown)
 	_report("strikes as a word fails as %s [type]" % stay["id"], stay_errors.any(func(e): return e["id"] == stay["id"] and e["rule"] == "type"), ParkSchema.describe(stay_errors))
 	_plant("wall_stands not a flag", "park", "type", func(p): p["wall_stands"] = "some")
+	_plant("road_stones not a flag", "park", "type", func(p): p["road_stones"] = "some")
 	# A machine on a magnet hangs out of a rolling ball's reach and clear of the beam. A quiet cage waits for one that exists.
 	var rake := {"id": "rake", "at": [0, 0], "yaw_deg": 0, "span": 50, "rise": 19, "travel": 14, "period_s": 7.5, "scrap": 1, "crew": "c"}
 	for up: float in [3.0, 15.0]:

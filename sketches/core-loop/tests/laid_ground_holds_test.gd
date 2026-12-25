@@ -27,8 +27,8 @@ const LIFT_M := 2.0
 # hold one fault of many rows. A line covers every bare top of its piece.
 const KNOWN := {
 	"park_flume/Landmark_penstock_tower/*": "World 1, 23 December, repair due 26 December: the ball rolls into the tower's foot",
-	"park_sinkhole/Landmark_sinkhole/landmark_sinkhole": "World 2, 23 December: the ball falls through the wooden floor",
-	"park_sinkhole/Landmark_sinkhole/landmark_sinkhole_rock": "World 2, 23 December: a rock wall open to the west",
+	"park_sinkhole/Landmark_sinkhole/landmark_sinkhole": "no ground: the stone courses on the face of the south wall",
+	"park_sinkhole/Landmark_sinkhole/landmark_sinkhole_rock": "no ground: the back of the hole's side walls, whose body faces the hole. No way on the ground leads behind them; a ball that leaves a water tube halfway is not tested",
 	"park_sinkhole/*/drift_wash_levee": "World 2, 23 December: loose stones, the ball sinks in",
 	"park_sinkhole/*/gallery_wash_levee": "World 2, 23 December: loose stones, the ball sinks in",
 	"park_sinkhole/*/lava_wash_levee": "World 2, 23 December: loose stones, the ball sinks in",
