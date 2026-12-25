@@ -153,7 +153,7 @@ func _rings_out(_grounded: bool) -> bool:
 func _read_rim() -> void:
 	if not rim.is_empty():
 		return
-	rim = IslandEdge.nearest_rim(terrain, global_position, SEEK, RIM_DROP)
+	rim = IslandEdge.nearest_break(terrain, global_position, SEEK, RIM_DROP)
 	if rim.is_empty() and not beached:
 		_beach()
 
@@ -177,6 +177,14 @@ func take_damage(amount: float) -> float:
 func _post() -> Vector3:
 	var at: Vector3 = rim["at"]
 	return at - (rim["dir"] as Vector3) * POST_IN
+
+
+# It carries its crate to the edge, so a ball beside that edge has not led it away.
+func _past_leash(to_ball: Vector3) -> bool:
+	if not super(to_ball):
+		return false
+	var ball := global_position + to_ball
+	return rim.is_empty() or Vector2(ball.x - rim.at.x, ball.z - rim.at.z).length() > bounty_leash
 
 
 func _roam(to_ball: Vector3) -> Vector3:

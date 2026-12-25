@@ -44,6 +44,7 @@ const DangerMark := preload("res://src/ui/danger_mark.gd")
 const HurtMark := preload("res://src/ui/hurt_mark.gd")
 const WayPicture := preload("res://src/ui/way_picture.gd")
 const BossPlate := preload("res://src/ui/boss_plate.gd")
+const BossPosture := preload("res://src/combat/boss_posture.gd")
 const BossSpot := preload("res://src/ui/boss_spot.gd")
 const ChainCounter := preload("res://src/ui/chain_counter.gd")
 const NixieRail := preload("res://src/ui/nixie_rail.gd")
@@ -229,6 +230,10 @@ var _plate_claim := ""
 var boss_spot: Control
 var _engaged := false
 var _struggle := Objectives.Struggle.new()
+# The Warden's guard is as far down as blows get it, and waits for what opens it.
+var _guard_waits := false
+# The most lines a waiting guard writes in one fight: what to fetch, where to bring it, and the last place.
+const GUARD_LINES := 3
 var _stuck := Objectives.StuckLine.new()
 var _done := Objectives.Done.new()
 var _site = null
@@ -1997,7 +2002,7 @@ func _place_boss_spot(delta: float) -> void:
 	if game == null or game.flow == null or not game.flow.in_play():
 		return
 	if boss_plate != null:
-		boss_spot.step(delta, boss_plate.body(), game.camera.cam, boss_plate.guard(), boss_plate.open_left(), ball_rect(), game.player.shown_position())
+		boss_spot.step(delta, boss_plate.body(), game.camera.cam, boss_plate.guard(), boss_plate.open_left(), ball_rect(), game.player.shown_position(), _guard_waits)
 	else:
 		boss_spot.step(delta, null, null, 0.0, 0.0)
 
@@ -2029,7 +2034,7 @@ func objective_reading() -> Dictionary:
 		"fight": warden.fight() if warden != null and warden.has_method("fight") else "plating",
 		# A fight with words of its own opens the core with its machine, and the machine takes the piece.
 		"staggered": warden != null and warden.has_method("staggered") and warden.staggered() and not warden.get("guard_words"),
-		"struggling": _struggle.struggling,
+		"struggling": _struggle.struggling and not (warden != null and warden.get("guard_words")),
 		"distance": distance,
 		"card": launch_card.showing(),
 		"site_at_hand": site != null,
@@ -2343,7 +2348,7 @@ func _process(delta: float) -> void:
 	if hud_mid or not playing:
 		danger_mark.show_run(game.combat.near_miss.standing_in() if playing else -1.0)
 		if playing:
-			danger_mark.aim(game.camera.cam, game.player.shown_position(), game.combat.near_miss.escape(), game.player.state.velocity)
+			danger_mark.aim(game.camera.cam, game.player.shown_position(), game.combat.near_miss.escape(), game.player.planar_velocity())
 		else:
 			danger_mark.aim(null, Vector3.ZERO, {})
 		danger_mark.visible = danger_mark.shown() and not stop_ring.shown()
@@ -2597,8 +2602,9 @@ func _physics_process(delta: float) -> void:
 		var read: Dictionary = boss.plate_reading() if in_fight else {}
 		var row: Dictionary = game.flow.boss_row(game.ctx.stages.world_of(game.run.stage)) if in_fight else {}
 		var marked: bool = Threat.warning_up(get_tree()) if row.get("help_beside_fire", false) else get_tree().get_node_count_in_group(Threat.GROUP) > 0
+		_step_guard_waits()
 		_stuck.step(delta, KeyGlyphs.fight_live(game.flow) and (_struggle.struggling or _fight_lost()),
-			marked, str(read.get("phase", "")), row.get("help_lines", 1))
+			marked, _asked_words() if _guard_waits else str(read.get("phase", "")), GUARD_LINES if _guard_waits else row.get("help_lines", 1))
 	_hud_phys_tick += 1
 	var horde_on: bool = game.combat != null and game.combat.spatial_hash.size() > game.combat.HORDE_NEAR_CAP
 	var slow_phys: bool = not horde_on or (_hud_phys_tick % 6) == 0
@@ -2617,7 +2623,23 @@ func _physics_process(delta: float) -> void:
 
 
 # Whether the fight itself says that the player has found nothing to do in it for a while.
+func guard_waits() -> bool:
+	return _guard_waits
+
+
+func _step_guard_waits() -> void:
+	var warden = game.flow.warden
+	_guard_waits = is_instance_valid(warden) and warden.has_method("opened_by_machine") and warden.opened_by_machine() \
+		and BossPosture.at_cap(warden.posture(), _guard_waits)
+
+
+func _asked_words() -> String:
+	return str(game.flow.warden.guard_words)
+
+
 func _fight_lost() -> bool:
+	if _guard_waits:
+		return true
 	var boss = game.ctx.boss
 	if is_instance_valid(boss) and boss.has_method("plate_reading") and boss.plate_reading().get("stuck", false):
 		return true

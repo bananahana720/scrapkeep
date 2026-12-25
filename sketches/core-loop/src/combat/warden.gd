@@ -100,6 +100,8 @@ var mount_driver = null
 var goal := Callable()
 # What the goal line says while the guard holds, or empty for the usual words.
 var guard_words := ""
+# The place this fight sends the ball to is where its bolt lies.
+var fetch_bolt := false
 var home := Vector3.ZERO
 var mount_velocity := Vector3.ZERO
 var shrugs := 0
@@ -989,6 +991,11 @@ func cycle_now() -> float:
 static func pulse_telegraph(at_stage := 0) -> float:
 	var base := float(TelegraphRecord.window_of("W01").get("startup", PULSE_TELEGRAPH))
 	return minf(base, pulse_cycle(at_stage))
+
+
+# No blow opens this guard, only what the ball brings to its place.
+func opened_by_machine() -> bool:
+	return bool(spec.get("strike_relay", false)) and not staggered()
 
 
 # The bolt is aimed by the mount driver. A Warden without one keeps the ordinary pulse.

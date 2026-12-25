@@ -306,6 +306,10 @@ const COMMAND_GRID_RANGE := 20.0
 const PACK_RELAY_MAX_NODES := 3
 const COMMAND_GRID_MAX_NODES := 5
 const PACK_RELAY_TETHER_DAMAGE := 16.0
+# Steering counts as against the escape lane from this share of the held way that points back along it.
+const AGAINST_LANE := 0.1
+# How much of the way from the ball's speed to the slam's own its one push goes, at any tick rate.
+const TETHER_SLAM_SHARE := 2.0 / 3.0
 const BAITED_KILL_RADIUS := 7.5
 const BAITED_KILL_DAMAGE := 24.0
 const MAX_DUNK_SPLASH_TARGETS := 5
@@ -467,6 +471,14 @@ func _stage_table():
 	return stage_defs if stage_defs != null else ctx.stages
 
 
+# A fence that breaks at the speed the ball has that way does not stop it.
+func _ball_can_roll(from: Vector3, to: Vector3) -> bool:
+	var pace: float = ctx.player.planar_velocity().dot((to - from).slide(Vector3.UP).normalized())
+	return NearMiss.WayOut.can_roll(from, to, ctx.player.active_body(), func(body: Object) -> bool:
+		return body.has_meta("destructible_id") and is_instance_valid(ctx.destructibles) \
+			and ctx.destructibles.gives_way(String(body.get_meta("destructible_id")), pace, ctx.run.heft_class()))
+
+
 func setup(ctx_ref) -> void:
 	ctx = ctx_ref
 	name = "Combat"
@@ -529,8 +541,8 @@ func setup(ctx_ref) -> void:
 		if not ctx.terrain.surface_changed.is_connected(_clear_cannon_ground_cache):
 			ctx.terrain.surface_changed.connect(_clear_cannon_ground_cache)
 	near_miss.setup(ctx.events, Callable(ctx.player, "ball_position"), Callable(ctx.player, "planar_velocity"),
-		func() -> float: return ctx.tuning.f("cruise"),
-		func(from: Vector3, to: Vector3) -> bool: return NearMiss.WayOut.can_roll(from, to, ctx.player.active_body()))
+		func(along: float, across: float) -> float: return BallRules.push_towards(ctx.tuning, along, across),
+		_ball_can_roll, Callable(ctx.player, "held_heading"), Callable(ground, "height"))
 	var way_out := WayOutPaint.new()
 	near_miss.add_child(way_out)
 	way_out.setup(near_miss, Callable(ctx.player, "ball_position"), Callable(ground, "height"))
@@ -1633,15 +1645,25 @@ func _step_escape_lane() -> void:
 	if _clock >= float(escape_lane["until"]):
 		escape_lane = {}
 		return
+	# What the lane gave last tick. The ball shows a push only on the second tick after it.
+	var given: Vector3 = escape_lane.get("given", Vector3.ZERO)
+	escape_lane["given"] = Vector3.ZERO
 	var dir: Vector3 = escape_lane["dir"]
 	var rel: Vector3 = ctx.player.ball_position() - Vector3(escape_lane["from"])
 	rel.y = 0.0
 	var along := rel.dot(dir)
 	if along < -0.5 or along > float(escape_lane["length"]) or (rel - dir * along).length() > float(escape_lane["half_width"]):
 		return
-	var short: float = float(escape_lane["hold"]) - ctx.player.planar_velocity().dot(dir)
+	# The player who brakes, or holds the way back, wants out of the lane's push.
+	if ctx.player.intent.brake_held or ctx.player.held_heading().dot(dir) < -AGAINST_LANE:
+		return
+	var going: Vector3 = ctx.player.planar_velocity() + given
+	var short := float(escape_lane["hold"]) - going.length()
 	if short > 0.0:
-		ctx.player.add_external_accel(dir * short * (1.0 - float(escape_lane["friction"])) / get_physics_process_delta_time())
+		# A ball on its way back out of the lane is not braked.
+		var push := DamageRule.never_brake(dir * short * (1.0 - float(escape_lane["friction"])), going)
+		escape_lane["given"] = push
+		ctx.player.add_external_accel(push / get_physics_process_delta_time())
 
 
 func escape_phase() -> String:
@@ -6101,6 +6123,7 @@ func _watch_ball() -> void:
 	var mounted: bool = player.kit.mounted
 	LandingBook.watch(player.shown_position(), player.state.velocity.length(), mounted, ctx.run.stage, ctx.flow != null and ctx.flow.big_fight_on())
 	player.set_hemmed_in(mounted and LandingBook.under_attack())
+	LandingBook.lead_out(near_miss.escape().get("dir", Vector3.ZERO))
 	if not LandingBook.stopped() or (LandingBook.exit_open() and not mounted):
 		return
 	var launch := Vector3.ZERO
@@ -6112,6 +6135,15 @@ func _watch_ball() -> void:
 			if enemy is Node3D:
 				bodies.append((enemy as Node3D).global_position)
 	LandingBook.choose_exit(launch, bodies, _room_along)
+
+
+# The one way out that every sign shows, level: out of the warning the ball stands in, else through the gap the pack
+# leaves round a stopped ball. On a mount it is where the launch goes. ZERO while there is none.
+func open_way() -> Vector3:
+	var out: Vector3 = Vector3.ZERO if LandingBook.launch_leads() else near_miss.escape().get("dir", Vector3.ZERO)
+	if out == Vector3.ZERO and LandingBook.exit_open():
+		out = Vector3(sin(LandingBook.exit_yaw()), 0.0, cos(LandingBook.exit_yaw()))
+	return out
 
 
 # How far the ball could roll along a heading before rock stops it.
@@ -7604,7 +7636,7 @@ func trigger_tether_slam() -> Dictionary:
 	if to_mid.length_squared() > 0.01:
 		var spd := maxf(ctx.player.state.velocity.length(), yank_speed)
 		var dv: Vector3 = to_mid.normalized() * spd - ctx.player.state.velocity
-		ctx.player.add_external_accel(dv * 60.0)
+		ctx.player.add_external_accel(dv * TETHER_SLAM_SHARE / get_physics_process_delta_time())
 	var yanked_target := false
 	if target != null and target.is_in_group("enemy") and not _fights_posture(target) and _target_class(target) != "boss":
 		var pull_dir := mid - target.global_position
