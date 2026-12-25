@@ -28,6 +28,8 @@ const STOPPED_AFTER := 1.0
 # or distance than staying.
 const GO_SPEED := 9.0
 const GO_DIST := 8.0
+# How long after a hit the way a slow ball moves is still the hit's doing.
+const THROWN_S := 1.0
 # How near a body has to be to stand in the way out.
 const EXIT_REACH := 12.0
 # Right under the ball a unit stands in no one's way.
@@ -132,14 +134,18 @@ static func watch(at: Vector3, speed: float, mounted_now: bool, stage: int, big_
 		_stopped = true
 		_slow_since = minf(_slow_since if _slow_since > -INF else t, t)
 		return
+	var thrown := _slow and t - _last_hit < ticks(THROWN_S)
 	if _stopped:
+		if thrown:
+			_anchor = at
+			return
 		if speed >= GO_SPEED or Vector2(at.x - _anchor.x, at.z - _anchor.z).length() >= GO_DIST:
 			_stopped = false
 			_slow = false
 			_slow_since = -INF
 			_exit_yaw = INF
 		return
-	if speed >= SLOW_SPEED:
+	if speed >= SLOW_SPEED and not thrown:
 		_slow = false
 		_slow_since = -INF
 		return

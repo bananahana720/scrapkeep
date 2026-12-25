@@ -52,11 +52,30 @@ func _run() -> void:
 		await _watch(stage, 14.0, float(row.gap) + 0.05)
 		_t.check("stage %d: a rolling ball can be hit again after the short gap" % stage, shut and LandingBook.open(),
 			"shut at first %s, open after %.2f s %s" % [shut, float(row.gap) + 0.05, LandingBook.open()])
+	await _thrown()
 	AttackBudget.reset_tree(self)
 	await _at_a_wall(units)
 	for unit in units:
 		unit.free()
 	quit(_t.verdict())
+
+
+# A hit throws a slow ball faster than a slow ball rolls. It stays one all the same, or every hit would open the short
+# gap for the next. A ball that still goes a moment later was driven, and one that rolled when it was hit never counts.
+func _thrown() -> void:
+	for stands in [LandingBook.SLOW_AFTER + 0.1, LandingBook.STOPPED_AFTER + 0.4]:
+		AttackBudget.reset_tree(self)
+		await _watch(3, 0.0, stands)
+		LandingBook.landed()
+		await _watch(3, 12.0, LandingBook.THROWN_S - 0.1)
+		_t.check("stood %.2f s: a hit that throws the ball leaves it slow" % stands, LandingBook.slow(), "slow %s" % LandingBook.slow())
+		await _watch(3, 12.0, 0.2)
+		_t.check("stood %.2f s: a ball that drives on is not" % stands, not LandingBook.slow(), "slow %s" % LandingBook.slow())
+	AttackBudget.reset_tree(self)
+	await _watch(3, 12.0, 0.5)
+	LandingBook.landed()
+	await _watch(3, 12.0, 0.2)
+	_t.check("a hit does not make a rolling ball slow", not LandingBook.slow(), "slow %s" % LandingBook.slow())
 
 
 func _watch(stage: int, speed: float, seconds: float) -> void:
