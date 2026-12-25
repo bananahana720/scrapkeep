@@ -13,11 +13,19 @@ const Bake := preload("res://tools/park_graph.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
 const DigScenery := preload("res://src/presentation/dig_scenery.gd")
+const SwingGantry := preload("res://src/presentation/swing_gantry.gd")
+const MineTrack := preload("res://src/world/mine_track.gd")
 
 const MAX_AIR_M := 0.5
 const ARCH_FOOT_XS: Array[float] = [-16.19, -11.5, -6.80, 6.78, 11.5, 16.23]
 const ARCH_FOOT_ZS: Array[float] = [-3.85, 0.0, 3.85]
 const ARCH_FOOT_BOTTOM_Y := -1.0
+
+# What each has a step of its own for: two of a park's in one step would be a long frame.
+const STEP_EACH := {
+	"park_pit": ["OldWorksCommandCables", "PitSwingGantries", "PitHill3Trace", "PitSeepStreak", "PitRadioClue", "PitAditTracks", "PitAditLamp"],
+	"park_sinkhole": ["LampPosts", "LampStringWire"],
+}
 
 var _t := T.new("dig_scenery_grounding_test")
 
@@ -248,7 +256,50 @@ func _check_stage(stage: int) -> void:
 		_t.check("planted: old Pit adit arch (-385, 185) fails grounding check (> %.1fm air)" % MAX_AIR_M,
 			planted_air > MAX_AIR_M, "planted_air=%.2fm" % planted_air)
 
+	await _check_steps(map_id, map, ground, stage, scenery)
 	stage_root.free()
+
+
+func _check_steps(map_id: String, map: ParkMap, ground: Callable, stage: int, whole: Node3D) -> void:
+	var stage_root := Node3D.new()
+	root.add_child(stage_root)
+	# One step a frame, as in a park that is built while another is played.
+	var scenery := DigScenery.build_ahead(stage_root, map, ground, stage, null)
+	var step_of := {}
+	var step := 0
+	while scenery.has_node("ParkBuild") and step < 5000:
+		await process_frame
+		step += 1
+		for piece: String in STEP_EACH[map_id]:
+			if not step_of.has(piece) and scenery.find_child(piece, true, false) != null:
+				step_of[piece] = step
+	_t.check("%s is finished step by step" % map_id, not scenery.has_node("ParkBuild"), "%d frames" % step)
+	_t.check("%s builds each of its long pieces" % map_id, step_of.size() == STEP_EACH[map_id].size(), str(step_of))
+	_t.check("%s builds no two of them in one step" % map_id, _all_apart(step_of), str(step_of))
+	_t.check("planted: two pieces in one step are found", not _all_apart({"a": 3, "b": 3, "c": 4}))
+	_t.check("%s built in steps has as many nodes as built at once" % map_id, _count(scenery) == _count(whole), "%d vs %d" % [_count(scenery), _count(whole)])
+	stage_root.free()
+
+	var asked := SwingGantry.files() + MineTrack.files()
+	var worn: Array[String] = []
+	for material: StandardMaterial3D in SwingGantry.warm_materials():
+		for picture: Texture2D in [material.albedo_texture, material.normal_texture, material.roughness_texture]:
+			if picture != null:
+				worn.append(picture.resource_path)
+	_t.check("every picture the frames wear is asked for before their step", worn.size() >= 6 and worn.all(func(path: String) -> bool: return path in asked),
+		str(worn.filter(func(path: String) -> bool: return not path in asked)))
+	_t.check("every picture asked for is there", asked.all(func(path: String) -> bool: return ResourceLoader.exists(path)), str(asked))
+
+
+static func _all_apart(step_of: Dictionary) -> bool:
+	var steps := {}
+	for step: int in step_of.values():
+		steps[step] = true
+	return steps.size() == step_of.size()
+
+
+static func _count(scenery: Node) -> int:
+	return scenery.find_children("*", "Node3D", true, false).size()
 
 
 static func _placements(mmi: MultiMeshInstance3D) -> Array:

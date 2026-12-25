@@ -4,6 +4,7 @@ extends RefCounted
 # world-specific destructible fronts drawn at natural scale (1, 1, 1), or
 # "own" when a park builds the place itself. Rows without "front" are untouched.
 
+const Heavy := preload("res://src/core/heavy.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
@@ -128,6 +129,9 @@ const HOUSINGS := {
 		"recess": "world_three",
 	},
 }
+
+# What a front is made of, by the sound it breaks with.
+const STUFF := {"wood": "wood", "scrap": "metal", "glass": "metal"}
 
 const FRONTS := {
 	"brick_infill": {
@@ -508,6 +512,9 @@ static func build(site: Node3D, info: Dictionary, make_wall: Callable) -> Dictio
 		elif bool(row.get("back_wall", true)) and not bool(info.get("workshop", false)):
 			_build_recess(site, sz, sink, back_pos, String(row.get("recess", "world_one")))
 
+	var sound := String(row.get("sound", "destructible_rock"))
+	Heavy.mark(wall, STUFF.get(sound.trim_prefix("destructible_"), "rock"), sz.y, Heavy.views(wall), true)
+
 	var board_node := Node3D.new()
 	board_node.name = "FrontBoardMount"
 	board_node.position = back_pos
@@ -543,7 +550,7 @@ static func build(site: Node3D, info: Dictionary, make_wall: Callable) -> Dictio
 		"break_mode": break_mode,
 		"falls": bricks,
 		"repeat_x": repeat_x,
-		"sound": String(row.get("sound", "destructible_rock")),
+		"sound": sound,
 		"board_node": board_node,
 		"board_pos": back_pos,
 		"board_nodes": [],

@@ -6,7 +6,7 @@ extends Node
 # It starts from what that file holds, so an entry stays until someone takes it out. Some entries
 # are only a shader's text: the poster of the boot card, which is gone before the sweep begins, the
 # ground shaders Terrain3D writes for itself, and materials changed or replaced within one frame,
-# which the sweep never sees.
+# which the sweep never sees. tools/unshipped_shaders.gd finds those in an export.
 
 const OUT := "res://assets/generated/code_materials.tres"
 const CodeMaterials := preload("res://src/presentation/code_materials.gd")
@@ -34,7 +34,7 @@ func _ready() -> void:
 			_keep(bare(mat))
 	_shipped = _found.size()
 	_wearer = self
-	_text(TitleReveal.POSTER)
+	take_text(TitleReveal.POSTER)
 	get_tree().node_added.connect(func(node: Node): _look.call_deferred(weakref(node)))
 
 
@@ -99,7 +99,7 @@ func _look(ref: WeakRef) -> void:
 	elif node is GPUParticles2D:
 		_take(node.process_material)
 	elif node != null and node.is_class("Terrain3D") and node.material != null:
-		_text(RenderingServer.shader_get_code(node.material.get_shader_rid()))
+		take_text(RenderingServer.shader_get_code(node.material.get_shader_rid()))
 
 
 func _mesh(mesh: Mesh) -> void:
@@ -123,7 +123,7 @@ func _take(mat: Material) -> void:
 		_keep(bare(mat))
 
 
-func _text(code: String) -> void:
+func take_text(code: String) -> void:
 	if code == "":
 		return
 	var mat := ShaderMaterial.new()

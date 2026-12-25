@@ -43,6 +43,11 @@ static func build(look: ThrowLook, high: float, half: float, reach: float) -> Ar
 	return timber.mesh(look, weld.mesh())
 
 
+## The pictures it wears, for whoever asks for them before they are needed.
+static func files() -> Array[String]:
+	return ThrowLook.iron_files() + ThrowLook.post_files() + [SawnTimber.RINGS]
+
+
 ## Drawn once out of sight, so the first frame that comes into view costs nothing.
 static func warm_materials() -> Array:
 	var look := ThrowLook.new()

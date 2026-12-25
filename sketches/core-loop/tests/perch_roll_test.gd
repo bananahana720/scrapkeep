@@ -1,4 +1,11 @@
+# smoke: fixed-fps=120
+# PLANT --plant-wide-circle -> [roll turn at 14 m/s 60 Hz]
 extends SceneTree
+
+# The answers to the Crown Warden's circle, given 0.18 s after it appears by a ball at 14 to 28 m/s. Rolling on is hit. A
+# turn and a boost leave the circle with room to spare, a jump passes over it, and from 20 m/s the brake gets out too.
+# At 14 m/s nothing is promised for the brake: the circle falls short of where the ball would be, so that rolling on and
+# boosting differ, and a slow ball that stops there is meant to be pressed. Its distance is only printed.
 
 const Player := preload("res://src/movement/player_ball.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -9,7 +16,13 @@ const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const T := preload("res://tests/support/t.gd")
 
+const SPARE_M := 2.0
+const OVER_M := 1.0
+const TOP_M := 3.0
+const BRAKE_FROM := 20
+
 var t := T.new("perch_roll_test")
+var _circle := Mind.MARK_M + (3.0 if T.plant_active("--plant-wide-circle") else 0.0)
 
 
 class Hand extends Node:
@@ -47,7 +60,7 @@ func _run() -> void:
 	for hz in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
 		for speed in [14, 20, 24, 28]:
-			for key in ["straight", "turn", "brake", "jump"]:
+			for key in ["straight", "turn", "boost", "brake", "jump"]:
 				await _dodge(hz, speed, key)
 	Engine.physics_ticks_per_second = normal
 	floor_body.free()
@@ -75,12 +88,14 @@ func _dodge(hz: int, speed: int, key: String) -> void:
 	hand.target = player
 	var mind := Mind.new()
 	var point := mind.aim(hand)
-	var ring := Telegraph.ring(root, hand, Threat.Type.INSTANT, point, Mind.MARK_M, 3.0)
+	var ring := Telegraph.ring(root, hand, Threat.Type.INSTANT, point, _circle, TOP_M)
 	for tick in ceili(hz * Mind.MARK_S):
 		if tick == roundi(0.18 * hz):
 			match key:
 				"turn":
 					player.source.hold = {"move": Vector2.RIGHT}
+				"boost":
+					player.source.press = {"boost_pressed": true}
 				"brake":
 					player.source.hold = {"brake_held": true}
 		if key == "jump" and tick == roundi((Mind.MARK_S - 0.48) * hz):
@@ -90,8 +105,16 @@ func _dodge(hz: int, speed: int, key: String) -> void:
 	var flat := Vector2(end.x - point.x, end.z - point.z).length()
 	print("DRIVE %d %d %s actual=%.2f delta=%.2f height=%.2f" % [hz, speed, key, speed_in.length(), flat, end.y])
 	mind.strike_ground(hand, ring)
-	t.check("roll %s at %d m/s %d Hz" % [key, speed, hz], absf(speed_in.length() - speed) < 0.3 \
-			and hand.hits == (1 if key == "straight" else 0) and hand.landed.all(func(attack): return attack == "pulse"))
+	var right := hand.hits == (1 if key == "straight" else 0)
+	match key:
+		"turn", "boost":
+			right = right and flat - _circle >= SPARE_M
+		"jump":
+			right = right and end.y - TOP_M >= OVER_M
+		"brake":
+			right = right or speed < BRAKE_FROM
+	t.check("roll %s at %d m/s %d Hz" % [key, speed, hz], absf(speed_in.length() - speed) < 0.3 and right \
+			and hand.landed.all(func(attack): return attack == "pulse"), "%.2f m from the middle, %.2f m up" % [flat, end.y])
 	ring.free()
 	hand.free()
 	player.free()
