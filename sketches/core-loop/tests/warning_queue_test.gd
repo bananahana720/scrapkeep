@@ -23,6 +23,8 @@ const CHIEF_S := 2.0
 const SMALL_S := 1.0
 const CHIEF_LEAST_DB := -9.0
 const SMALL_LANDS_DB := -3.0
+# Before the ring begins they hush each other for their first words (second_warning_test), so the first is measured to its blow.
+const SMALL_FULL_S := 0.14
 # A warning alone and near, over its level in the bank.
 const FULL := 3.0
 
@@ -391,7 +393,8 @@ func _chief_among_small() -> void:
 			var name := "among small attacks every %.2f s at %d Hz" % [every, hz]
 			_t.check("a Warden's ring %s is in full without a break from its start" % name, full >= CHIEF_S - 0.05, "%.2f s of %.1f, lowest %.1f dB" % [full, CHIEF_S, own.min()])
 			_t.check("a Warden's ring %s never waits lower than 9 dB" % name, own.min() >= CHIEF_LEAST_DB - 0.01, "%.1f dB" % own.min())
-			_t.check("the small attack that lands first %s is still in full" % name, heard[0].min() >= -0.01, "%.1f dB" % heard[0].min())
+			var lands_full := _in_full_at_end(heard[0], hz)
+			_t.check("the small attack that lands first %s is still in full as it lands" % name, lands_full >= SMALL_FULL_S, "for its last %.2f s" % lands_full)
 			var ends := heard.map(func(levels): return levels.back())
 			_t.check("every small attack %s is heard as it lands" % name, ends.min() >= SMALL_LANDS_DB, str(ends))
 
@@ -437,6 +440,9 @@ func _together() -> void:
 	_t.near("heard from the nearer", _slot("threat_tick")["player"].global_position.x, near.at.x, 0.01)
 	_audio.clock += 0.1
 	_audio.warn_threat_now(later)
+	# It has its breath first (second_warning_test).
+	_audio.clock += 0.2
+	_audio.advance_warnings(0.2)
 	_t.eq("one that comes later speaks for itself", _starts(), ["threat_tick", "threat_tick"])
 	for mark in [far, near, later]:
 		mark.free()

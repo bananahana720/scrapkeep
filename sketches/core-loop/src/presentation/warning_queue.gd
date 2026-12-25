@@ -11,7 +11,10 @@ const MixRows := preload("res://src/presentation/mix_rows.gd")
 # One voice: {sound, started, from, attacks, under, beside, back, db, handle}. `under` is a held sound beneath the named warning of its
 # own attack: always further back, and it takes nobody's place. `beside` is the voice it started together with, from another side: it stays behind that one.
 # `beneath` says that it belongs to another voice in one of these two ways. `near` is set once one of its attacks lands close to the ball's way, `chief` while one of them is a Warden's or a boss's. One attack: {node, id, at, reach, heard, until, left, named, chief}.
+# `speaks_at`, `says_until` and `hushed_until` are the breath a second danger is given (MixRows.BREATH). `then` is what starts with it.
 var _voices: Array[Dictionary] = []
+# When each sound was last heard as a warning.
+var _heard := {}
 
 # An attack whose mark goes with more than this left of its warning was called off. With less, it may have struck unseen.
 const CALLED_OFF_S := 0.15
@@ -62,7 +65,8 @@ func open(sound: String, from: Vector3, one: Dictionary, now: float, under := fa
 	var lands := float(one.get("lands", 0.0))
 	var beside := _together(sound, now, under) if lands == 0.0 else []
 	var voice := {"sound": sound, "started": now, "from": from, "beside": beside[0] if not beside.is_empty() else {}, "attacks": [one], "under": under, "back": under, "beneath": under, "db": 0.0, "handle": {},
-		"near": false, "chief": one.get("chief", false), "arrives": 0.0, "place": 0.0, "lands": lands, "silent": false, "skipped": 0.0}
+		"near": false, "chief": one.get("chief", false), "arrives": 0.0, "place": 0.0, "lands": lands, "silent": false, "skipped": 0.0,
+		"speaks_at": now, "says_until": now, "hushed_until": now, "then": []}
 	_voices.append(voice)
 	return voice
 
@@ -99,6 +103,7 @@ func close(voice: Dictionary) -> void:
 
 func clear() -> void:
 	_voices.clear()
+	_heard.clear()
 
 
 func voices() -> Array[Dictionary]:
@@ -109,6 +114,9 @@ func voices() -> Array[Dictionary]:
 # countdowns whose attack was broken off.
 func order(now: float, ball: Vector3, velocity: Vector3, sounding: Callable) -> Array[Dictionary]:
 	var broken: Array[Dictionary] = []
+	for voice in _voices:
+		if float(voice["started"]) < now and float(voice["speaks_at"]) <= now and not voice["silent"] and sounding.call(voice):
+			_heard[voice["sound"]] = now
 	for i in range(_voices.size() - 1, -1, -1):
 		var voice: Dictionary = _voices[i]
 		voice["attacks"] = voice["attacks"].filter(func(one: Dictionary) -> bool: return _still_coming(one, now))
@@ -153,6 +161,51 @@ func order(now: float, ball: Vector3, velocity: Vector3, sounding: Callable) -> 
 		voice["back"] = voice["back"] or (ahead >= int(row["front"]) and not _may_lead(voice))
 		voice["silent"] = ahead >= int(row["front"]) + int(row["behind"]) and not voice["chief"]
 	return broken
+
+
+# Gives a voice that has just been opened its breath, when it needs one. To be asked once, after order().
+func breathe(voice: Dictionary, now: float) -> void:
+	if voice["under"]:
+		for other in _voices:
+			if float(other["speaks_at"]) > now:
+				voice["speaks_at"] = maxf(float(voice["speaks_at"]), float(other["speaks_at"]))
+		return
+	var row := MixRows.BREATH
+	var ahead := func(sound: String) -> bool: return row["leads_to"].get(sound, "") != voice["sound"]
+	var before := _voices.filter(func(other: Dictionary) -> bool: return float(other["started"]) < now and not other["silent"])
+	if voice["beneath"] or voice["chief"] or before.any(func(other: Dictionary) -> bool: return other["chief"]):
+		return
+	if not _heard.keys().any(func(sound: String) -> bool: return ahead.call(sound) and now - float(_heard[sound]) <= float(row["just_s"])):
+		return
+	# Itself among them, so one that lands far off gets none.
+	if _voices.any(func(other: Dictionary) -> bool: return not other["beneath"] and not _soon_after(voice, other)):
+		return
+	var gap := minf(float(row["gap_s"]), _first_blow(voice, now) * float(row["share"]))
+	var near := before.filter(func(other: Dictionary) -> bool: return other["near"] and not other["under"])
+	var last: float = before.map(func(other: Dictionary) -> float: return other["speaks_at"]).max() if not before.is_empty() else -100.0
+	if last > now:
+		voice["speaks_at"] = last if last - now <= gap else now
+		return
+	if now - last < float(row["apart_s"]) or near.size() > int(row["most"]):
+		return
+	var said := now + gap + float(row["say_s"])
+	var hushed := before.filter(func(other: Dictionary) -> bool: return not other["near"] or now + _first_blow(other, now) > said)
+	if hushed.is_empty() and not before.is_empty():
+		return
+	voice["speaks_at"] = now + gap
+	voice["says_until"] = said
+	for other in hushed:
+		other["hushed_until"] = said
+
+
+# Whether others have the word now, or this is a wind-up in its last moments.
+static func hushed(voice: Dictionary, now: float) -> bool:
+	return now < float(voice["hushed_until"]) or (MixRows.BREATH["leads_to"].has(voice["sound"]) and not voice["attacks"].is_empty()
+		and voice["attacks"].all(func(one: Dictionary) -> bool: return float(one["until"]) - now < float(MixRows.BREATH["gap_s"])))
+
+
+static func _first_blow(voice: Dictionary, now: float) -> float:
+	return voice["attacks"].map(func(one: Dictionary) -> float: return _left(one, now)).min() if not voice["attacks"].is_empty() else 0.0
 
 
 # A Warden's or a boss's blow near the ball: the one the fight is about, however many small ones land before it.

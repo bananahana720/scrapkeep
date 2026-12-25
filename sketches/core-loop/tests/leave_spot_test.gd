@@ -83,7 +83,8 @@ func _clean() -> void:
 	# With fixed frames the game runs ahead of the sound: what has landed may still be playing.
 	for voice in _voices():
 		_audio.end_attack_warning({"handle": {"slot": _audio.spatial_slots().find(voice), "seq": voice["seq"], "sound": SOUND}})
-	await _frames(12)
+	# A shell right behind another warning waits for a breath (second_warning_test). Each of these is the first.
+	await _frames(24)
 	_audio.clear_sound_gap()
 	_audio.cue_log.clear()
 

@@ -3610,9 +3610,13 @@ func _play_spatial(kind: String, at: Vector3, sound: String, db: float, pitch: f
 	return true
 
 
+func _spatial_ready() -> bool:
+	return sound_ready and (live_output or allow_spatial_without_live_output) and is_inside_tree() and get_viewport() != null and get_viewport().get_camera_3d() != null
+
+
 func play_at(kind: String, at: Vector3, db := 0.0, pitch := 1.0, bus := "SFX", sound_override := "", priority_override := -1, shot := false) -> bool:
 	_last_spatial_handle = {}
-	if bus == "SFX" and sound_ready and (live_output or allow_spatial_without_live_output) and is_inside_tree() and get_viewport() != null and get_viewport().get_camera_3d() != null:
+	if bus == "SFX" and _spatial_ready():
 		var sound: String = sound_override if sound_override != "" else Rows.sound(kind, cue_context())
 		var part := _fight_part(kind, sound, shot)
 		sound = part.get("as", sound)
@@ -4017,7 +4021,9 @@ func _warn_threat(node) -> void:
 		for layer in [threat.get("owner_voice"), threat.get("mechanic_tag")]:
 			# In a fight one warning is one sound; only a layer that warns of something itself stays.
 			if layer is String and layer != "" and (layer in DANGER_SOUNDS or not _in_fight()):
-				if has_pos:
+				if has_pos and float(voice.get("speaks_at", clock)) > clock:
+					voice["then"].append(play_at.bind(kind, at_pos, base_db, 1.0, "SFX", layer, layer_prio))
+				elif has_pos:
 					play_at(kind, at_pos, base_db, 1.0, "SFX", layer, layer_prio)
 				else:
 					play(kind, db, 1.0, "SFX", layer, layer_prio)
@@ -4089,6 +4095,9 @@ func _say_warning(kind: String, sound: String, at: Vector3, db: float, priority:
 		return voice
 	voice = _warnings.open(sound, at, one, clock, under)
 	_order_warnings()
+	# Only a player of the pool can be held.
+	if _spatial_ready():
+		_warnings.breathe(voice, clock)
 	voice["db"] = _warning_level(voice)
 	if not play_at(kind, at, db + float(voice["db"]), pitch, "SFX", sound, priority):
 		_warnings.close(voice)
@@ -4096,7 +4105,28 @@ func _say_warning(kind: String, sound: String, at: Vector3, db: float, priority:
 	voice["handle"] = _last_spatial_handle.duplicate()
 	if one.has("lands"):
 		voice["skipped"] = _play_last(voice["handle"], float(one["lands"]) - clock)
+	if float(voice["speaks_at"]) > clock:
+		_hold_start(voice, kind, pitch)
 	return voice
+
+
+# A voice in its breath already has its player, silent. In the log it begins where it is heard.
+func _hold_start(voice: Dictionary, kind: String, pitch: float) -> void:
+	for i in range(cue_log.size() - 1, -1, -1):
+		if cue_log[i][1] == voice["sound"] and cue_log[i][2] == "now":
+			cue_log[i][2] = "waits"
+			break
+	voice["then"].push_front(_speak_up.bind(voice, kind, pitch))
+
+
+func _speak_up(voice: Dictionary, kind: String, pitch: float) -> void:
+	var speaker := _spatial_voice(voice["handle"])
+	if speaker == null:
+		return
+	if voice["sound"] not in MixRows.BREATH["climbs"]:
+		speaker.play()
+	_make_room(kind, voice["sound"])
+	_log_cue([kind, voice["sound"], "now", engine.clock, pitch, speaker.volume_db])
 
 
 # A recording longer than the time there is starts late, so its end falls on the end of that time. Returns how late.
@@ -4112,10 +4142,15 @@ func _play_last(handle: Dictionary, seconds: float) -> float:
 func _warning_level(voice: Dictionary) -> float:
 	if voice["silent"]:
 		return MixRows.COUNTDOWN_SILENT_DB
+	if clock < float(voice["speaks_at"]):
+		return MixRows.COUNTDOWN_SILENT_DB
 	var grown := 0.0
 	if float(voice["lands"]) > 0.0:
-		grown = MixRows.countdown_db(voice["sound"], clock - float(voice["started"]), float(voice["lands"]) - float(voice["started"]))
-	return grown + MixRows.warning_place_db(voice["sound"], voice["back"], voice["beneath"], voice["near"], voice["chief"], _fight_room)
+		var from := float(voice["speaks_at"]) + (float(MixRows.BREATH["hold_s"]) if float(voice["speaks_at"]) > float(voice["started"]) else 0.0)
+		grown = MixRows.countdown_db(voice["sound"], maxf(0.0, clock - from), float(voice["lands"]) - from)
+	var back: bool = voice["back"] and clock >= float(voice["says_until"])
+	return grown + MixRows.warning_place_db(voice["sound"], back, voice["beneath"], voice["near"], voice["chief"], _fight_room) \
+		+ (float(MixRows.BREATH["hush_db"]) if WarningQueue.hushed(voice, clock) else 0.0)
 
 
 func warning_voices() -> Array[Dictionary]:
@@ -4128,9 +4163,21 @@ func advance_warnings(delta: float) -> void:
 		return
 	_order_warnings()
 	for voice in _warnings.voices():
-		var next := move_toward(float(voice["db"]), _warning_level(voice), float(MixRows.WARNINGS["step_db_s"]) * delta)
+		var level := _warning_level(voice)
+		var speaks: bool = clock >= float(voice["speaks_at"]) and not voice["then"].is_empty()
+		var step := float(MixRows.WARNINGS["step_db_s"])
+		if WarningQueue.hushed(voice, clock):
+			step = float(MixRows.BREATH["hush_db_s"])
+		elif clock < float(voice["hushed_until"]) + float(MixRows.BREATH["back_s"]):
+			step = float(MixRows.BREATH["back_db_s"])
+		var next := level if speaks else move_toward(float(voice["db"]), level, step * delta)
 		_shift_voice(voice["handle"], next - float(voice["db"]))
 		voice["db"] = next
+		if speaks:
+			var then: Array = voice["then"]
+			voice["then"] = []
+			for start: Callable in then:
+				start.call()
 
 
 # A held voice falls away from the moment it is let go, in a few frames, where a hard stop would click.
