@@ -15,8 +15,9 @@ const LOG_CALLED := Color(1.0, 0.97, 1.0)
 # The cream on a strike plate, bare and called. Nothing else near the hoist is as light as the called one.
 const PLATE_BARE := Color(0.5, 0.44, 0.38)
 const PLATE_CALLED := Color(1.9, 1.82, 1.55)
-# Orange is only on what to strike now: the cage outside, then the ring on the plate of the ramp.
-const TO_STRIKE := Color(1.5, 0.52, 0.07)
+# Orange is only on what to strike now: the cage outside, then the ring on the plate of the ramp. It is nearer to amber
+# than to the red of danger, and never so bright that it glows.
+const TO_STRIKE := Color(1.25, 0.72, 0.1)
 const WORN_STEEL := Color(0.62, 0.6, 0.57)
 
 # The park's own stones, broken off the same rock as the walls.

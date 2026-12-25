@@ -8,6 +8,8 @@ extends "res://tools/pit_warden_stills.gd"
 # `--cage` shows the fight as its stage has it, from the way in to the slam on the ramp, with the real ball ramming the cage.
 # LOOK lines say how far the ball is from the mark, which sign stands in the picture and which at its edge.
 
+const ObjectiveView := preload("res://src/ui/objective_view.gd")
+
 const LET_IT_SETTLE := 50
 const SIZE := Vector2i(1280, 720)
 # The card that names the place comes on entry, hundreds of metres before the hoist is in sight.
@@ -84,11 +86,19 @@ func _look(id: String, before := "") -> void:
 func _cage_stills() -> void:
 	var warden = game.flow.warden
 	pit.begin_with_cage(warden, true)
+	_no_words()
 	await _place_ball("a_130m", NAME_CARD_FRAMES)
 	for id in ["k_way_in", "l_before_it", "m_at_it"]:
 		if id != "k_way_in":
 			pit.wake(warden)
 		await _look(id)
+		if id == "k_way_in":
+			var devils: Array = game.find_children("DustDevil", "", true, false)
+			for devil in devils:
+				devil.visible = false
+			await _look(id, "still_air_")
+			for devil in devils:
+				devil.visible = true
 	for row: Array in [["n_first_hit", 14.0], ["o_lid_springs", 14.0]]:
 		var at := await _place_ball("l_before_it", LET_IT_SETTLE)
 		game.player.reset_to(at, _flat(rig.global_position - at).normalized() * row[1])
@@ -113,6 +123,15 @@ func _cage_stills() -> void:
 	pit.lesson.end()
 	for id in ["l_before_it", "e_awake_60m", "c_40m", "d_20m", "g_beside_him"]:
 		await _look(id, "q_")
+
+
+# A reader of these pictures is to find out by the picture alone: neither the job's line nor anybody's words are in it.
+func _no_words() -> void:
+	game.hud.find_children("*", "Control", true, false).filter(func(node) -> bool:
+		return node.get_script() == ObjectiveView).map(func(node) -> void: node.modulate.a = 0.0)
+	for player in game.find_children("FlourishPlayer", "", true, false):
+		for layer in player.find_children("*", "CanvasLayer", true, false):
+			layer.offset = Vector2(0.0, 1e5)
 
 
 func _shot(id: String) -> void:
