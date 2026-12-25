@@ -602,8 +602,11 @@ static func _slam(kit, state, tuning, intent, body_state, step: float) -> void:
 		kit.slamming = true
 		kit.slam_buffer = 0.0
 		kit.brake_from_ground = false
-		kit.slam_fall = maxf(0.0, -v.y)
+		# What rises stops at once and all that goes sideways stays. Already falling, it lands with force from the next step on.
+		v.y = move_toward(minf(v.y, 0.0), -tuning.f("slam_speed"), tuning.f("slam_speed") * SLAM_RAMP * step)
+		kit.slam_fall = -v.y
 		kit.slam_velocity = v
+		body_state.linear_velocity = v
 
 
 static func _plant(kit, state, tuning, body_state) -> void:

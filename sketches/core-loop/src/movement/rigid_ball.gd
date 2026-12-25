@@ -301,7 +301,8 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 		boosted.emit(boost.normalized())
 
 	var was_grounded: bool = state.grounded or state.coyote > 0.0
-	var jump := Rules.jump(state, tuning)
+	# A slam is not jumped out of in the air. The press waits for the landing, where it ends the slam's hold.
+	var jump := Vector3.ZERO if kit != null and kit.slamming else Rules.jump(state, tuning)
 	if jump != Vector3.ZERO:
 		body_state.apply_central_impulse(jump * mass)
 		_launched = true
