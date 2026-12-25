@@ -36,6 +36,8 @@ const NO_BAR := 0.34
 const NO_EDGE := 0.16
 # It stands this far over the contact, so the ball between it and the lens does not cover it.
 const NO_OVER := 2.1
+# With the lens at his cage it stays a sign and does not fill the picture: at most this share of its height.
+const NO_SHARE := 0.22
 # It jolts from side to side, as the shut cage does.
 const NO_JOLT_M := 0.35
 const NO_PRIORITY := 6
@@ -171,6 +173,8 @@ func _show_refusal(delta: float) -> void:
 		size = maxf(0.05, 1.0 - smoothstep(0.75, 1.0, share))
 		jolt = NO_JOLT_M * (1.0 - share) * sin(share * TAU * 3.0)
 	var facing := camera.global_basis.orthonormalized()
+	var depth := maxf((_no_at + Vector3.UP * NO_OVER - camera.global_position).dot(-facing.z), 1.0)
+	size *= minf(1.0, NO_SHARE * 2.0 * tan(deg_to_rad(camera.fov) * 0.5) * depth / NO_TALL)
 	_no.global_transform = Transform3D(facing.scaled(Vector3.ONE * size), _no_at + Vector3.UP * NO_OVER + facing.x * jolt)
 
 

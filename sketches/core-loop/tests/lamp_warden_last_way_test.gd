@@ -21,6 +21,7 @@ const Fight := preload("res://src/combat/caisson_fight.gd")
 const Rig := preload("res://src/combat/caisson_rig.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const Cage := preload("res://src/combat/caisson_cage.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 
 const FLAT := Vector3(1, 0, 1)
@@ -208,13 +209,13 @@ func _refused(hz: int) -> void:
 	var hidden: int = _fight.cage.find_children("CageSide*", "MeshInstance3D", true, false).filter(func(side): return side.layers == 0).size()
 	var tall := 0.0
 	if spot.is_finite():
-		var up := cam.global_basis.y
+		var up: Vector3 = cam.global_basis.y * _warden.get_parent().find_child("ShutGrille", true, false).scale.y * Cage.NO_TALL * 0.5
 		tall = absf(cam.unproject_position(spot + up).y - cam.unproject_position(spot - up).y) / root.get_visible_rect().size.y
-	print("LAST %d Hz: grille %s, ball %s, %d cage sides hidden, two metres of it are %.0f %% of the picture's height" % [hz, spot, ball, hidden, tall * 100.0])
+	print("LAST %d Hz: grille %s, ball %s, %d cage sides hidden, it is %.0f %% of the picture's height" % [hz, spot, ball, hidden, tall * 100.0])
 	t.check("%d Hz: a blow on the shut cage puts up the grille" % hz, spot.is_finite())
 	t.check("%d Hz: close to him his own cage is out of the picture" % hz, hidden > 0, str(hidden))
 	t.check("%d Hz: the grille stands by the ball and in the picture" % hz, spot.is_finite() and spot.distance_to(ball) < 7.0
-		and cam.is_position_in_frustum(spot) and tall > 0.05, "%s, %.1f m, %.2f" % [spot, spot.distance_to(ball), tall])
+		and cam.is_position_in_frustum(spot) and tall > 0.08 and tall < 0.3, "%s, %.1f m, %.2f" % [spot, spot.distance_to(ball), tall])
 	var paints: Array = _fight.cage.refusal_paints()
 	t.check("%d Hz: nothing covers it, and it is no warning colour" % hz, paints.size() == 2 and paints.all(func(paint: StandardMaterial3D) -> bool: return paint.no_depth_test and paint.albedo_color.s < 0.15), str(paints.size()))
 	var cues: Array = _game.presentation.audio.cue_log.filter(func(cue): return cue[0] == "strike_deflected")
