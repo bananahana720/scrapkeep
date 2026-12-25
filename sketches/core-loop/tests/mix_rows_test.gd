@@ -173,6 +173,10 @@ func _states() -> void:
 func _boss_arc() -> void:
 	var track := [-20.5, -19.2, -17.3, -17.7]
 	var heard := range(4).map(func(i): return track[i] + MixRows.state_db("boss_%d" % (i + 1), "Music", "waking"))
+	_check("the Waking keeps its four levels", range(4).all(func(i): return is_equal_approx(MixRows.state_db("boss_%d" % (i + 1), "Music", "waking"), [-2.2, -1.8, -2.0, 0.0][i])),
+		str(range(1, 5).map(func(i): return MixRows.state_db("boss_%d" % i, "Music", "waking"))))
+	_check("a boss begins above the open road and climbs from there", MixRows.state_db("roam", "Music") < MixRows.state_db("boss_1", "Music")
+		and MixRows.state_db("boss_1", "Music") < MixRows.state_db("boss_2", "Music"))
 	_check("the Waking starts as loud as the Warden before it", heard[0] >= -22.75, str(heard))
 	_check("each phase of the Waking is a step louder", range(3).all(func(i): return heard[i + 1] - heard[i] >= 1.45 and heard[i + 1] - heard[i] <= 2.05), str(heard))
 	_check("no step lifts the music over its row", range(1, 5).all(func(i): return MixRows.state_db("boss_%d" % i, "Music", "waking") <= 0.0))

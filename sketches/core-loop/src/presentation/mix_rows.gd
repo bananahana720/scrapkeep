@@ -122,7 +122,7 @@ const STATES := {
 	"combat": {"Music": -1.5, "Ambient": -5.0},
 	"shop": {"Music": -8.0, "Ambient": -6.0},
 	"miniboss": {"Ambient": -10.0},
-	"boss_1": {"Music": -3.5, "Ambient": -14.0},
+	"boss_1": {"Music": -2.0, "Ambient": -14.0},
 	"boss_2": {"Music": -1.5, "Ambient": -14.0},
 	"boss_3": {"Ambient": -16.0},
 	"boss_4": {"Ambient": -18.0},
@@ -132,7 +132,7 @@ const STATES := {
 # A boss whose phases climb in their own steps, on top of the shared rows: each phase of the Waking is
 # 1.5 to 2 dB above the one before, the last one full.
 const BOSS_STEPS := {
-	"waking": {"boss_1": 1.3, "boss_2": -0.3, "boss_3": -2.0, "boss_4": 0.0},
+	"waking": {"boss_1": -0.2, "boss_2": -0.3, "boss_3": -2.0, "boss_4": 0.0},
 }
 # The music draws breath as the boss's core opens, in its late phases. The next warning ends it.
 const BOSS_BREATH := {
