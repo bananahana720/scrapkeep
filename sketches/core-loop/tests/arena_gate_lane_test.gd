@@ -259,7 +259,7 @@ func _aside(gates, ball: Vector3, look: Vector3) -> float:
 	return gates.offers.map(func(offer): return rad_to_deg(look.angle_to((offer["at"] - ball) * Vector3(1.0, 0.0, 1.0)))).max()
 
 
-# The starts whose gates did not open at once: [ball, look].
+# The starts with no place in view: [ball, look, how far aside a gate stands].
 func _rest_starts(boss, hz: int) -> Array:
 	var ground = boss.arena.ground_query()
 	var starts := []
@@ -292,11 +292,11 @@ func _rest_starts(boss, hz: int) -> Array:
 		var ball: Vector3 = starts[g][0]
 		if opened[g] < 0.0:
 			none += 1
-			blocked.append(starts[g])
+			blocked.append(starts[g] + [0.0])
 			continue
 		if _aside(all[g], ball, starts[g][1]) > VIEW_DEG:
 			turned += 1
-			blocked.append(starts[g])
+			blocked.append(starts[g] + [_aside(all[g], ball, starts[g][1])])
 			least = minf(least, opened[g])
 			early += int(opened[g] < RewardGates.REST_S)
 		for offer in all[g].offers:
@@ -316,14 +316,14 @@ func _rest_starts(boss, hz: int) -> Array:
 
 
 # What stops a ball that rolls over the ground from `from` to `to`, looked at in short pieces; what it touches where it
-# starts, and an edge that it would only brush, do not count.
+# starts does not count. Ground drawn in flat pieces stands up to PROBE_LIFT above its height.
 func _way_free(boss, from: Vector3, to: Vector3) -> String:
 	var body = _game.player.body()
 	var space: PhysicsDirectSpaceState3D = body.get_world_3d().direct_space_state
 	var ground = boss.arena.ground_query()
 	var pieces := ceili(from.distance_to(to) / 1.5)
 	for i in range(1, pieces):
-		var why := _free(space, ground, from.lerp(to, float(i) / pieces), from.lerp(to, float(i + 1) / pieces), body, RewardGates.PROBE_RADIUS)
+		var why := _free(space, ground, from.lerp(to, float(i) / pieces), from.lerp(to, float(i + 1) / pieces), body, RewardGates.PROBE_LIFT)
 		if why != "":
 			return "%.0f m on: %s" % [from.distance_to(to) * i / pieces, why]
 	return ""
@@ -378,6 +378,8 @@ func _rest_win(starts: Array) -> void:
 	var near: Array = starts.filter(func(start): return boss.arena.radius_of(start[0]) < REST_RINGS[1] + 1.0)
 	if not _t.check("a start on the bowl floor has no place in view", boss.scooter_landed() and not near.is_empty()):
 		return
+	# The one that turns the player most.
+	near.sort_custom(func(a, b): return a[2] > b[2])
 	var look: Vector3 = near[0][1]
 	Harness.defeat(_game)
 	var gates = null
@@ -499,11 +501,11 @@ func _sweep(boss) -> void:
 
 # Empty when a ball-sized sphere resting on the bowl's ground rolls free from `from` to `to`; else what it starts
 # inside, or how far it got and what stopped it.
-func _free(space: PhysicsDirectSpaceState3D, ground, from: Vector3, to: Vector3, body, radius := Tuning.RADIUS) -> String:
-	var a := _resting(ground, from)
-	var b := _resting(ground, to)
+func _free(space: PhysicsDirectSpaceState3D, ground, from: Vector3, to: Vector3, body, lift := LIFT_M) -> String:
+	var a := _resting(ground, from, lift)
+	var b := _resting(ground, to, lift)
 	var sphere := SphereShape3D.new()
-	sphere.radius = radius
+	sphere.radius = Tuning.RADIUS
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = sphere
 	query.collision_mask = body.collision_mask
@@ -522,12 +524,12 @@ func _free(space: PhysicsDirectSpaceState3D, ground, from: Vector3, to: Vector3,
 	return "free for %.1f of %.1f m, then %s" % [a.distance_to(b) * part[0], a.distance_to(b), ", ".join(names)]
 
 
-# The middle of a ball resting on the ground at `at`: a radius and LIFT_M off it along its normal.
-func _resting(ground, at: Vector3) -> Vector3:
+# The middle of a ball resting on the ground at `at`: a radius and `lift` off it along its normal.
+func _resting(ground, at: Vector3, lift: float) -> Vector3:
 	var dx: float = (ground.height(at.x + NORMAL_STEP, at.z) - ground.height(at.x - NORMAL_STEP, at.z)) / (2.0 * NORMAL_STEP)
 	var dz: float = (ground.height(at.x, at.z + NORMAL_STEP) - ground.height(at.x, at.z - NORMAL_STEP)) / (2.0 * NORMAL_STEP)
 	var normal := Vector3(-dx, 1.0, -dz).normalized()
-	return Vector3(at.x, ground.height(at.x, at.z), at.z) + normal * (Tuning.RADIUS + LIFT_M)
+	return Vector3(at.x, ground.height(at.x, at.z), at.z) + normal * (Tuning.RADIUS + lift)
 
 
 func _frames(n: int) -> void:
