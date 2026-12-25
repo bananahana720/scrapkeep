@@ -682,8 +682,11 @@ func _read_in(path: String) -> void:
 	_read.append(load(path))
 
 
-# How much of Camp stands, 0 to 1. The last part is the far land, which a worker unpacks.
+# How much of Camp stands, 0 to 1, and nothing before the first piece is asked for. The last part is the far land,
+# which a worker unpacks.
 func how_built() -> float:
+	if root == null:
+		return 0.0
 	return 1.0 if built else (1.0 - FAR_LAND_PART) * (1.0 - float(_to_build.size()) / maxf(_pieces_of_it, 1.0))
 
 

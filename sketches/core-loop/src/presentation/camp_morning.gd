@@ -21,7 +21,6 @@ const Stir := preload("res://src/presentation/camp_stir.gd")
 
 # Over the menus and under the launch.
 const LAYER := 118
-const SEEN := "camp_morning"
 const DARK_S := 0.35
 const SHORT_DARK_S := 0.10
 const LIGHT_S := 0.45
@@ -174,13 +173,8 @@ func days() -> int:
 	return int(_game.ctx.profile.stat(Secrets.DOOR_RUNS)) if _game.ctx.profile != null else 0
 
 
-# Whether this save had its first day. A run it once began counts too, from before there was a scene, but not one
-# that had to begin without it.
 func seen() -> bool:
-	if _game.screens.ui_profile.seen(SEEN):
-		return true
-	var profile = _game.ctx.profile
-	return profile != null and profile.began_a_run() and not _game.screens.ui_profile.seen(_game.DAY_OWED)
+	return _game.had_first_day()
 
 
 # How the clock's card looks on the given day.
@@ -416,7 +410,9 @@ func _step_behind() -> void:
 		_up = true
 		_to_do = _pieces()
 	if not _to_do.is_empty():
-		_to_do.pop_front().call()
+		# Two a frame when nothing but this scene holds the run up.
+		for i in 1 if _waits.is_valid() else mini(2, _to_do.size()):
+			_to_do.pop_front().call()
 		return
 	if not _warm_up() or not _game.driver_knows(&"scene"):
 		_dark_from = _clock_s
@@ -454,7 +450,7 @@ func _cover() -> void:
 	darkened.emit()
 
 
-# Each is one frame's work while somebody still looks at the title.
+# Small enough for one or two a frame while somebody still looks at the title.
 func _pieces() -> Array[Callable]:
 	var pieces: Array[Callable] = [_light_camp, _clear_camp, _lend_lamp, _stand_ball]
 	for sound: String in SOUNDS:
@@ -754,7 +750,7 @@ func _end() -> void:
 		return
 	_ended = true
 	if _was_shown:
-		_game.screens.ui_profile.mark_seen(SEEN)
+		_game.screens.ui_profile.mark_seen(_game.DAY_SEEN)
 	else:
 		# The computer stood still for longer than the scene may take, before anybody saw it.
 		_game.owe_day()
