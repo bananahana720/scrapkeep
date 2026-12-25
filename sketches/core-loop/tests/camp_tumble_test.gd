@@ -29,6 +29,8 @@ const AFTER_S := 0.3
 # A resting ball may be nudged this much by a body that lands beside it.
 const NUDGE := 1.0
 const RAM_SLACK := 1.5
+# The physics layer of the machines.
+const MACHINES := 4
 # The ram whose share of the ball's speed is the measure.
 const RAM_SPEED := 14.0
 
@@ -78,12 +80,14 @@ func _under(scene: String, line: PackedVector3Array, speed: float, hz: int) -> v
 			for i in mini(got.going.size(), alone.going.size()):
 				var now: float = (got.going[i] - alone.going[i]).length()
 				if change <= NUDGE and now > NUDGE:
-					meets = alone.going[i].length()
+					meets = alone.going[maxi(0, i - 1)].length()
 				change = maxf(change, now)
-			var fast: bool = meets >= _game.ctx.tuning.f("cruise") * SpeedTier.MULTIPLES[SpeedTier.CRUISE]
-			if fast:
+			if change > NUDGE and (got.rams > 0) != (meets >= _game.ctx.tuning.f("cruise") * SpeedTier.MULTIPLES[SpeedTier.CRUISE]):
+				print("CLASS %d %s %.0f m/s meets=%.2f aside=%.1f: %d rams at %.1f m/s, change %.2f, machine near %s" % [hz, scene, speed, part, aside, got.rams, meets, change, got.near])
+			if got.rams > 0:
 				over = maxf(over, change - meets * _ram_share[hz])
-			else:
+			elif got.near:
+				# A machine that never came near has changed nothing: that is the ground, on a fast ball in two rides.
 				slow_most = maxf(slow_most, change)
 			cases += 1
 			under += int(got.deepest > 0.0)
@@ -111,6 +115,12 @@ func _aim(mark: Vector3, speed: float, step: int, hz: int) -> Dictionary:
 	return put
 
 
+func _clear_but(one) -> void:
+	for enemy in get_nodes_in_group("enemy"):
+		if enemy != one:
+			enemy.free()
+
+
 func _roll_alone(put: Dictionary, steps: int) -> Dictionary:
 	for enemy in get_nodes_in_group("enemy"):
 		enemy.free()
@@ -120,12 +130,17 @@ func _roll_alone(put: Dictionary, steps: int) -> Dictionary:
 	var going := PackedVector3Array()
 	var path := PackedVector3Array()
 	var deepest := -INF
+	# The park sends machines in meanwhile, and the ball ran into them.
+	var ball: RigidBody3D = _game.player.body()
+	var mask := ball.collision_mask
+	ball.collision_mask = mask & ~MACHINES
 	for i in steps:
 		await physics_frame
 		var at: Vector3 = _game.player.ball_position()
 		going.append(_game.player.state.velocity)
 		path.append(at)
 		deepest = maxf(deepest, _game.ctx.terrain.height(at.x, at.z) - at.y)
+	ball.collision_mask = mask
 	return {"going": going, "path": path, "deepest": deepest}
 
 
@@ -173,17 +188,18 @@ func _ride(scene: String, put: Dictionary, hz: int) -> Dictionary:
 					faller = enemy
 		if faller != null:
 			break
-	var out := {"machine": PackedVector3Array(), "going": PackedVector3Array(), "deepest": -INF, "held": 0}
+	var out := {"machine": PackedVector3Array(), "going": PackedVector3Array(), "deepest": -INF, "held": 0, "rams": 0, "near": false}
 	if faller == null:
 		return out
-	for enemy in made[1]:
-		if enemy != faller and is_instance_valid(enemy):
-			enemy.free()
+	var count := func(enemy: Node3D, kind: String, _force: float): out.rams += int(enemy == faller and kind == "ram")
+	_game.player.struck.connect(count)
+	_clear_but(faller)
 	faller.hp = 100000.0
 	var spot := _ground(put.at) if not put.is_empty() else _ground(_game.player.shown_position() + AWAY)
 	_game.player.reset_to(spot, Vector3(0.0, 0.0, put.get("speed", 0.0)))
 	var left := -1
 	for i in 3 * hz:
+		_clear_but(faller)
 		await physics_frame
 		if not is_instance_valid(faller):
 			break
@@ -194,6 +210,7 @@ func _ride(scene: String, put: Dictionary, hz: int) -> Dictionary:
 		var at: Vector3 = _game.player.ball_position()
 		out.deepest = maxf(out.deepest, _game.ctx.terrain.height(at.x, at.z) - at.y)
 		out.going.append(_game.player.state.velocity)
+		out.near = out.near or not _game.player.exceptions.clear_of(faller)
 		out.held += int(_game.player.exceptions.holding(faller))
 		if _trace:
 			print("  %d ball %s going %s machine %s held %s" % [i, at - spot, out.going[-1], faller.global_position - at, _game.player.exceptions.holding(faller)])
@@ -201,6 +218,7 @@ func _ride(scene: String, put: Dictionary, hz: int) -> Dictionary:
 			left -= 1
 			if left < 0:
 				break
+	_game.player.struck.disconnect(count)
 	return out
 
 

@@ -4,6 +4,13 @@ extends "res://tests/machine_falls_on_ball_test.gd"
 # What a machine that gives way leaves as it was: a ram on it while it falls and one from the side. And a machine that stays on a wedged ball for seconds never gets the ball set beside it.
 
 const LIES_S := 3.6
+const GRID_DROP := 3.0
+const GRID_ASIDE := [0.0, 0.5, 1.0, 1.5, 2.0, 2.4]
+const GRID_AHEAD := [-2.4, -1.6, -0.8, 0.0, 0.8, 1.6, 2.4]
+const FEW_ASIDE := [0.0, 1.0, 2.0]
+const FEW_AHEAD := [-1.6, 0.0, 1.6]
+# The solver and this test may differ by so much about where a hull begins.
+const TOUCH_M := 0.08
 
 var _struck := {}
 
@@ -23,6 +30,77 @@ func _all() -> void:
 				for feet in [0.0, 0.4, 0.8, 1.3, 1.8]:
 					await _rammed(kind, speed, feet, hz)
 		await _lies(hz)
+		var full := "--full" in OS.get_cmdline_user_args()
+		for kind in ["chaser", "plated_brute", "ballast_heavy"] if full else ["chaser", "plated_brute"]:
+			for speed in [14.0, 26.0] if full else [14.0]:
+				await _grid(kind, speed, hz, GRID_ASIDE if full else FEW_ASIDE, GRID_AHEAD if full else FEW_AHEAD)
+
+
+# A machine falls 3 m beside a rolling ball, at offsets all around it; --full plays 42 and a third machine. A real touch is one ram, a near miss is none, and
+# a machine that gave way has not changed the ball.
+func _grid(kind: String, speed: float, hz: int, asides: Array, aheads: Array) -> void:
+	var spot := _spot("open")
+	for enemy in get_nodes_in_group("enemy"):
+		enemy.free()
+	_game.player.reset_to(spot, Vector3(0.0, 0.0, speed))
+	var steps := int(1.0 * hz)
+	var alone := PackedVector3Array()
+	for i in steps:
+		await physics_frame
+		alone.append(_game.player.state.velocity)
+	var falls := 0
+	var missed := 0
+	var ghosts := 0
+	var twice := 0
+	var pushed := 0
+	var gave := 0
+	var most := 0.0
+	for aside in asides:
+		for ahead in aheads:
+			var enemy := _place(kind, spot)
+			enemy.knockdown(2.0, Vector3.UP, 0.01)
+			var meets: float = spot.z + speed * sqrt(2.0 * GRID_DROP / Enemy.GRAVITY) + ahead
+			enemy.global_position = Vector3(spot.x + aside, _game.ctx.terrain.height(spot.x + aside, meets) + Tuning.RADIUS * 2.0 + enemy.half_height + GRID_DROP, meets)
+			_game.player.reset_to(spot, Vector3(0.0, 0.0, speed))
+			_struck.clear()
+			var touched := false
+			var near := false
+			var held := 0
+			var solid := false
+			var change := 0.0
+			for i in steps:
+				await physics_frame
+				touched = touched or _meets(enemy, -TOUCH_M)
+				near = near or _meets(enemy, TOUCH_M)
+				held += int(_game.player.exceptions.holding(enemy))
+				solid = solid or _game.player.touches(enemy)
+				if not solid:
+					change = maxf(change, (_game.player.state.velocity - alone[i]).length())
+			var rams := int(_struck.get(enemy.get_instance_id(), 0))
+			falls += 1
+			missed += int(rams == 0 and touched)
+			ghosts += int(rams > 0 and not near)
+			twice += int(rams > 1)
+			gave += int(held > 0)
+			pushed += int(held > 0 and change > NUDGE_MPS)
+			most = maxf(most, change)
+			print("GRID %d %s %.0f m/s aside=%.1f ahead=%.1f touched=%s near=%s rams=%d held=%d solid=%s change=%.2f" % [hz, kind, speed, aside, ahead, touched, near, rams, held, solid, change])
+	var label := "%d Hz, %s falls beside a ball at %.0f m/s, %d falls, %d gave way: " % [hz, kind, speed, falls, gave]
+	_t.check(label + "every touch is a ram", missed == 0, "%d missed" % missed)
+	_t.check(label + "no near miss is one", ghosts == 0, "%d counted" % ghosts)
+	_t.check(label + "none counts twice", twice == 0, "%d did" % twice)
+	_t.check(label + "the ball rolls on as it was", pushed == 0, "%d pushed, %.1f m/s at most" % [pushed, most])
+
+
+# Whether a ball larger by `more` would overlap the hull that the engine has for this body.
+func _meets(enemy: Node3D, more: float) -> bool:
+	var sphere := SphereShape3D.new()
+	sphere.radius = Tuning.RADIUS + more
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = sphere
+	query.collision_mask = enemy.collision_layer
+	query.transform.origin = _game.player.ball_position()
+	return root.world_3d.direct_space_state.intersect_shape(query, 16).any(func(hit: Dictionary) -> bool: return hit.collider == enemy)
 
 
 func _place(kind: String, at: Vector3) -> Node3D:
