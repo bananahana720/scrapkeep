@@ -137,12 +137,15 @@ func _pose(enemy, pose: String) -> void:
 	match pose:
 		"strike":
 			enemy.attack_phase.emit({"phase": TelegraphRecord.PHASE_ACTIVE})
+			enemy.phase = enemy.Phase.LIVE
 			if enemy.machine.shows_load():
 				enemy.machine.show_load(0.0)
 			seconds = 0.1
 		"spent":
 			seconds = 0.4
+			enemy.stagger()
 		"windup":
+			enemy.phase = enemy.Phase.WARN
 			enemy.set_windup_fact_progress(1.0)
 	for i in int(seconds / POSE_STEP):
 		enemy.machine._physics_process(POSE_STEP)
@@ -245,17 +248,18 @@ func _solid_waits_for_the_ball(hz: int) -> void:
 	Engine.physics_ticks_per_second = hz_before
 	enemy.rotation.y = 0.0
 	var whole: float = enemy.body_reach
-	enemy.machine.show_load(0.0)
+	enemy.phase = enemy.Phase.WARN
+	enemy.set_windup_fact_progress(1.0)
 	enemy.fit_solid(Tuning.RADIUS)
-	var thrown: float = enemy.body_reach
+	var raised: float = enemy.body_reach
 	game.player.reset_to(Vector3(0.0, FLOOR_Y + Tuning.RADIUS, 4.6))
-	enemy.machine.show_load(1.0)
+	enemy.phase = enemy.Phase.ROAM
 	enemy.fit_solid(Tuning.RADIUS)
 	var under: float = enemy.body_reach
 	game.player.reset_to(away)
 	enemy.fit_solid(Tuning.RADIUS)
-	t.check("a disc comes back when the ball is out from under it at %d Hz" % hz, thrown < whole and under == thrown and enemy.body_reach == whole,
-		"reach whole %.2f, thrown %.2f, ball under it %.2f, ball gone %.2f" % [whole, thrown, under, enemy.body_reach])
+	t.check("a disc comes back when the ball is out from under it at %d Hz" % hz, raised < whole and under == raised and enemy.body_reach == whole,
+		"reach whole %.2f, raised %.2f, ball under it %.2f, ball gone %.2f" % [whole, raised, under, enemy.body_reach])
 	enemy.free()
 
 

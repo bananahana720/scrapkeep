@@ -60,6 +60,7 @@ var _slam_bus: Node
 var _pile: Pile
 var _taken := false
 var _bare := false
+var _spent_left := 0.0
 
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
@@ -97,6 +98,8 @@ const DEPLOYED_PROFILE := 1.5
 const DISC_RADIUS := 1.05
 # So far along the wind-up a ball fits under the disc.
 const DISC_CLEARS_AT := 0.6
+# So long after the blow the tail stands up (SPENT_HOLD in machine_body.gd).
+const SPENT_S := 0.6
 
 static func _dress_painted(mat: StandardMaterial3D) -> StandardMaterial3D:
 	mat.albedo_texture = Palette.painted_texture()
@@ -458,6 +461,7 @@ func _live(delta: float) -> bool:
 
 
 func _on_end() -> void:
+	_spent_left = SPENT_S if phase == Phase.LIVE else 0.0
 	_polarity_flip = false
 	_flip_t = 0.0
 	_deployed_disc = null
@@ -473,22 +477,27 @@ func _on_end() -> void:
 	_taken = false
 
 
-# The winding magnet lifts the disc over the ball's head. In the blow it comes down without it.
+# The winding magnet lifts the disc over the ball's head. In the blow it comes down without it. Told by the fight
+# and not by the picture, so the same fight goes the same way however the machine is drawn.
 func solid_part_out(part: String) -> bool:
-	if machine == null:
-		return part in ["magnet_down", "magnet_spent"]
-	var raised: bool = machine.clip == "windup" and attack_progress() > DISC_CLEARS_AT
-	var down: bool = machine.clip in ["strike", "spent"]
+	var raised := phase == Phase.WARN and attack_progress() > DISC_CLEARS_AT
+	var striking := phase == Phase.LIVE
+	var spent := phase == Phase.ROAM and _spent_left > 0.0
 	match part:
 		"tail":
-			return machine.clip == "spent"
+			return spent
 		"disc":
-			return raised or down or not machine.shows_load()
+			return raised or striking or spent or _bare and recovering()
 		"magnet_up":
-			return raised or down
+			return raised or striking or spent
 		"magnet_down":
-			return machine.clip != "strike"
-	return machine.clip != "spent"
+			return not striking
+	return not spent
+
+
+func _step_timers(delta: float) -> void:
+	super(delta)
+	_spent_left = maxf(0.0, _spent_left - delta)
 
 
 func _exit_tree() -> void:

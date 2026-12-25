@@ -19,7 +19,7 @@ const PARTS := {
 		[Vector3(0, 1.3, 1.94), Vector2(1.32, 0.6), "disc"],
 		[Vector3(0, 1.35, 2.15), Vector2(0.62, 0.7), "magnet_up"],
 		[Vector3(0, 1.0, 2.46), Vector3(1.6, 1.4, 1.5), "magnet_down"],
-		[Vector3(0, 1.0, 2.96), Vector3(1.6, 1.4, 1.5), "magnet_spent"],
+		[Vector3(0, 1.0, 3.03), Vector3(1.6, 1.4, 1.64), "magnet_spent"],
 	],
 	# The frame with its drum. The arm with the harpoon has no solid: it swings out of the ball's way (machine_body.gd).
 	"hooker": [[Vector3(0, 0.95, -0.2), Vector3(1.84, 1.3, 2.5)]],
