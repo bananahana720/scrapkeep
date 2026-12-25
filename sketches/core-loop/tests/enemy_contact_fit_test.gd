@@ -9,6 +9,7 @@ const Footprint := preload("res://src/combat/enemy_footprint.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
+const Warden := preload("res://src/combat/warden.gd")
 const Camps := preload("res://src/world/enemy_camp_bodies.gd")
 const Pieces := preload("res://src/world/destructibles.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -30,6 +31,14 @@ const POSE_STEP := 0.02
 const WOUND_UP := {"drill_crew": 0.8}
 # Machines whose solid follows their drawing through a blow.
 const FITTED := ["mag_trapper", "hooker", "ramp_flipper", "drill_crew", "lamp_swarm"]
+# The Wardens that wear a body, each with the heights from his middle at which a ball meets him. One that is part of its
+# place, at the Dam and in the Flume, has neither body nor solid without that place.
+const WARDENS := [
+	{"family": "mind", "stage": 5, "mounting": "under_island", "heights": [-5.0, -1.0, 2.0]},
+	{"family": "mind", "stage": 6, "mounting": "spires", "heights": [-1.0, 3.0, 6.0]},
+	{"family": "swarm", "stage": 3, "mounting": "headframe", "heights": [-0.5, 2.0, 5.0]},
+	{"family": "swarm", "stage": 4, "mounting": "sinkhole", "heights": [-0.5, 2.0, 5.0]},
+]
 const NON_BODY := {
 	"DeckContact": "anchor crew projected shadow",
 	"DrillContacts": "drill crew projected shadows",
@@ -56,6 +65,8 @@ func _run() -> void:
 	await process_frame
 	game.ctx.calm = true
 	for kind in Roster.ROWS.keys() + Rogue.ROWS.keys():
+		if kind == "warden":
+			continue
 		var enemy = game.ctx.spawner.spawn_enemy(kind, Vector3.UP * FLOOR_Y)
 		if not t.check(kind + " spawned its own model", enemy != null and enemy.kind == kind):
 			continue
@@ -79,6 +90,8 @@ func _run() -> void:
 				enemy.global_position = Vector3.UP * (FLOOR_Y + enemy.half_height)
 				await _measure(kind + str(factor), enemy)
 		enemy.free()
+	for row in WARDENS:
+		await _warden(row)
 	for kind in Footprint.PARTS:
 		if PackMuster.governs(kind) and Roster.is_world_kind(kind):
 			await _ranked_contacts(kind)
@@ -102,6 +115,26 @@ func _run() -> void:
 	await _glance()
 	game.free()
 	quit(t.verdict())
+
+
+# He is spawned bare. Only a fight gives him his body, and the solid that goes with it.
+func _warden(row: Dictionary) -> void:
+	var up := Vector3.UP * (FLOOR_Y + 20.0)
+	var spec: Dictionary = game.ctx.spawner.fleet.dress("warden", {"family": row.family, "stage": row.stage, "plating": 90.0, "hp": 9999.0})
+	spec.merge({"harpoon_anchor": true, "family": row.family, "mounting": row.mounting, "variant": "", "park_landmark": true,
+		"anchor": [up.x, up.y, up.z]}, true)
+	spec.erase("fleet")
+	var warden = Warden.new()
+	game.ctx.root.add_child(warden)
+	warden.setup(game.player, game.ctx.terrain, game.ctx.root, func() -> bool: return false, 1.0, spec)
+	for i in 20:
+		await physics_frame
+	warden.set_physics_process(false)
+	warden.collision_layer = SOLID
+	if t.check("warden %s wears a body with its solid" % row.mounting, warden.has_node("HeroWarden") and warden.get_shape_owners().size() > 1):
+		for height: float in row.heights:
+			await _measure("warden %s at %.1f m" % [row.mounting, height], warden, 0.0, warden.global_position + Vector3.UP * height)
+	warden.free()
 
 
 # A full-size ball can pass under a raised tool even when the entire
@@ -162,7 +195,8 @@ func _pose(enemy, pose: String) -> void:
 func _faces(body: Node3D) -> PackedVector3Array:
 	var faces := PackedVector3Array()
 	for node in body.find_children("*", "GeometryInstance3D", true, false):
-		if node.name in NON_BODY or not node.is_visible_in_tree():
+		# A body that wears another is hidden by its layers.
+		if node.name in NON_BODY or not node.is_visible_in_tree() or node.layers == 0:
 			continue
 		var mesh: Mesh
 		var poses := [Transform3D.IDENTITY]
@@ -378,7 +412,7 @@ func _arm_gives_way(kind: String, hz: int) -> void:
 
 
 # Cast the same rolling sphere against the body and a second layer made from its visible mesh.
-func _measure(label: String, body: Node3D, both_ways := 0.0) -> void:
+func _measure(label: String, body: Node3D, both_ways := 0.0, middle := Vector3.UP * (FLOOR_Y + Tuning.RADIUS)) -> void:
 	await physics_frame
 	var faces := _faces(body)
 	if not t.check(label + " has visible triangles", not faces.is_empty()):
@@ -402,7 +436,7 @@ func _measure(label: String, body: Node3D, both_ways := 0.0) -> void:
 	for side in 8:
 		var direction := Vector3.FORWARD.rotated(Vector3.UP, TAU * side / 8.0)
 		query.motion = -direction * START
-		query.transform = Transform3D(Basis.IDENTITY, Vector3.UP * (FLOOR_Y + Tuning.RADIUS) + direction * START)
+		query.transform = Transform3D(Basis.IDENTITY, middle + direction * START)
 		var drawn := _reach(DRAWN)
 		var solid := _reach(SOLID)
 		sides.append("%.3f/%.3f" % [drawn, solid])
