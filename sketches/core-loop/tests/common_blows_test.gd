@@ -25,9 +25,12 @@ const PACKS := {1: AlphaDefs.PACKS_DAM, 2: AlphaDefs.PACKS_FLUME}
 const EVERYDAY := ["chaser", "hooker", "plated_brute", "mag_trapper"]
 const RATES := [60, 90, 120]
 const SPEEDS := [0.0, 10.0, 20.0]
-const ANSWERS := ["left", "right", "on", "back", "jump", "boost", "boost_side"]
+# "aside" is plain steering off the mark by its nearer edge, whichever side of the ball that is.
+const ANSWERS := ["aside", "left", "right", "on", "back", "jump", "boost", "boost_side"]
 const WARN_S := 0.6
 const REACT_S := 0.3
+# A mark that lies across the way of a rolling ball is a warning to it as soon as the ball will be on it this soon.
+const AHEAD_S := 1.0
 # A ball that rolls goes straight across a place of this size, close by the machine, and then from the other side.
 const REACH_M := 28.0
 const BESIDE_M := 3.0
@@ -85,12 +88,14 @@ func _run() -> void:
 	game.presentation.juice.hit_stop_sink = func(_seconds: float): pass
 	game.presentation.audio.bake_now()
 	game.events.player_blow.connect(_on_blow)
+	# Speeds that are not in the list may be asked for by name.
+	var speeds: Array = SPEEDS if _arg("speed", "") == "" else Array(_arg("speed", "").split_floats(","))
 	var wide := "--all" in OS.get_cmdline_user_args() or _arg("kind", "") != "" or _arg("hz", "") != ""
 	for park in KINDS:
 		if _arg("park", str(park)) != str(park):
 			continue
 		await _enter(park)
-		var crews := {"elite": AlphaDefs.ELITE_SPILLWAY.kinds}
+		var crews := {"elite": AlphaDefs.ELITE_SPILLWAY.kinds, "chasers": ["chaser", "chaser", "chaser"]}
 		for pack: Dictionary in PACKS[park]:
 			crews[pack.id] = pack.kinds
 		for kind: String in KINDS[park] + crews.keys():
@@ -100,8 +105,8 @@ func _run() -> void:
 			if not wide and not kind in EVERYDAY:
 				continue
 			for hz in RATES:
-				for speed: float in SPEEDS:
-					if _arg("hz", str(hz)) == str(hz) and (wide or hz == 90) and float(_arg("speed", str(speed))) == speed:
+				for speed: float in speeds:
+					if _arg("hz", str(hz)) == str(hz) and (wide or hz == 90):
 						await _judge(kind, hz, speed)
 	game.free()
 	quit(_t.verdict())
@@ -285,9 +290,16 @@ func _drive(speed: float) -> void:
 
 func _live_mark() -> Dictionary:
 	var best := {}
+	var ball: Vector3 = game.player.shown_position()
+	var rolls: Vector3 = game.player.state.velocity.slide(Vector3.UP)
 	for id in _marks:
 		var mark: Dictionary = _marks[id]
-		if mark.hostile and not mark.hidden and mark.last == _clock and mark.gap <= 1.5 and (best.is_empty() or mark.from < best.from):
+		if not is_instance_valid(mark.node) or not mark.hostile or mark.hidden or mark.last != _clock:
+			continue
+		var gap: float = mark.gap
+		for i in 10:
+			gap = minf(gap, mark.node.gap_to(ball + rolls * AHEAD_S * (i + 1) / 10.0))
+		if gap <= 1.5 and (best.is_empty() or mark.from < best.from):
 			best = mark
 	return best
 
@@ -304,6 +316,8 @@ func _judge(kind: String, hz: int, speed: float) -> void:
 		await _tick()
 		if speed <= 0.0 and not _blows.is_empty() and _clock - int(_blows[-1].tick) == hz / 2:
 			_put(0.0)
+		if _arg("answers", "") != "" and not _blows.is_empty():
+			break
 	var blows := _blows.duplicate()
 	for blow in blows:
 		print("BLOW %s: %s warned %.2f s, still for %.2f s, seen %s, sound %+.2f s, hull %.0f, %s, gap %.1f, machine in the picture %s" % [label, blow.attack if blow.attack != "" else blow.source,
@@ -317,10 +331,10 @@ func _judge(kind: String, hz: int, speed: float) -> void:
 	_t.check("%s: heard in time" % label, blows.all(func(b): return b.sound <= maxf(0.1, b.warned - WARN_S)), str(blows.map(func(b): return snappedf(b.sound, 0.01))))
 	var clean := []
 	var lines := []
-	for answer: String in ANSWERS:
+	for answer: String in _arg("answers", ",".join(ANSWERS)).split(","):
 		var hits := 0
 		var tried := 0
-		for n in TRIALS:
+		for n in int(_arg("trials", str(TRIALS))):
 			var hit := await _answer(speed, answer, n)
 			tried += int(hit >= 0)
 			hits += maxi(0, hit)
@@ -329,6 +343,18 @@ func _judge(kind: String, hz: int, speed: float) -> void:
 			clean.append(answer)
 	print("WAY %s: %s" % [label, ", ".join(lines)])
 	_t.check("%s: there is a way out" % label, not clean.is_empty(), ", ".join(clean))
+
+
+# The way off the mark by the edge the ball is nearer to, or is already rolling to.
+func _off_the_mark(mark: Dictionary, rolls: Vector3) -> Vector3:
+	if not is_instance_valid(mark.node):
+		return Vector3.RIGHT
+	var from: Vector3 = (game.player.ball_position() + rolls * 0.3 - mark.node.center).slide(Vector3.UP)
+	if mark.node.shape == Telegraph.Shape.LANE:
+		from = from.slide(mark.node.dir.slide(Vector3.UP).normalized())
+		if from.length() < 0.01:
+			from = mark.node.dir.cross(Vector3.UP)
+	return from.normalized() if from.length() > 0.01 else Vector3.RIGHT
 
 
 # 1 when the blow lands although the player answers, 0 when it does not, -1 when nothing was aimed at the ball.
@@ -351,7 +377,7 @@ func _answer(speed: float, answer: String, n: int) -> int:
 	var flat: Vector3 = game.player.state.velocity.slide(Vector3.UP)
 	var away: Vector3 = (game.player.ball_position() - (_unit.global_position if is_instance_valid(_unit) else _spot)).slide(Vector3.UP).normalized()
 	var ahead := flat.normalized() if speed > 0.0 else away
-	var way: Vector3 = {"left": ahead.rotated(Vector3.UP, PI * 0.5), "right": ahead.rotated(Vector3.UP, -PI * 0.5), "back": -ahead,
+	var way: Vector3 = {"left": ahead.rotated(Vector3.UP, PI * 0.5), "right": ahead.rotated(Vector3.UP, -PI * 0.5), "back": -ahead, "aside": _off_the_mark(mark, flat),
 		"boost_side": ahead.rotated(Vector3.UP, PI * 0.5)}.get(answer, ahead)
 	if answer == "jump":
 		_source.press = {"jump_pressed": true}

@@ -75,7 +75,7 @@ func _samples() -> void:
 	var rests := true
 	var endpoints := true
 	for progress in SAMPLES:
-		enemy._clock = enemy.WINDUP * progress
+		enemy._clock = enemy.wind_s * progress
 		enemy._pose()
 		var body := _relative(enemy, "ChaserBody")
 		var fin: Node3D = enemy._pose_parts["ChaserFin"].node
@@ -89,7 +89,7 @@ func _samples() -> void:
 	var monotonic := true
 	var previous := [0.0, 0.0, 0.0]
 	for i in 61:
-		enemy._clock = enemy.WINDUP * float(i) / 60.0
+		enemy._clock = enemy.wind_s * float(i) / 60.0
 		enemy._pose()
 		var body := _relative(enemy, "ChaserBody")
 		var fin: Node3D = enemy._pose_parts["ChaserFin"].node
@@ -217,7 +217,7 @@ func _cycle() -> void:
 		pivot_identity = pivot_identity and enemy.reaction_pivot.transform == Transform3D.IDENTITY
 		if _brace(enemy) and first_full < 0:
 			first_full = frame
-			early = enemy.state == enemy.State.WINDUP and not is_equal_approx(enemy._clock / enemy.WINDUP, 1.0)
+			early = enemy.state == enemy.State.WINDUP and not is_equal_approx(enemy._clock / enemy.wind_s, 1.0)
 		if enemy.state == enemy.State.LUNGE and release < 0:
 			release = frame
 			release_braced = _brace(enemy)

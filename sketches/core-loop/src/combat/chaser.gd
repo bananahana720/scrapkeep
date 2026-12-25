@@ -26,6 +26,9 @@ const FRONT_SPACING := 2.45
 const FAR_RANK_TICKS := 16
 const LUNGE_RANGE := 10.0
 const WINDUP := 0.6
+# A ball this slow gets a longer warning: whoever answers half a second late still steers or jumps clear.
+const PATIENT_BELOW := 12.0
+const PATIENT_WINDUP := 0.9
 const LUNGE_TIME := 0.34
 const LUNGE_LENGTH := 11.0
 const LUNGE_PAST := 1.0
@@ -102,6 +105,8 @@ var _vault_launch := Vector3.ZERO
 var _vault_parried := false
 var _mesh: Node3D
 var windup_pose_enabled := true
+# How long this wind-up warns. Read by the cues that go with it.
+var wind_s := WINDUP
 var _pose_parts: Dictionary = {}
 var _boots: RatStride
 var _parts_off_rest := false
@@ -432,7 +437,7 @@ func _physics_process(delta: float) -> void:
 		State.WINDUP:
 			_move(step_dt, Vector3.ZERO)
 			var tele := telegraph()
-			var dur := VAULT_WINDUP if _vaulting else WINDUP
+			var dur := VAULT_WINDUP if _vaulting else wind_s
 			if tele != null:
 				tele.set_progress(_clock / dur)
 			if _knocked_speed() >= INTERRUPT or tele == null:
@@ -560,7 +565,7 @@ func _lead_chase(delta: float, to_ball: Vector3, lead: float) -> void:
 			_begin_vault()
 		return
 	var aim := _led_aim(lead)
-	if _rest <= 0.0 and aim.length() < LUNGE_RANGE and is_on_floor() and _knocked_speed() < 1.0:
+	if _rest <= 0.0 and aim.length() < LUNGE_RANGE and _still_there() and is_on_floor() and _knocked_speed() < 1.0:
 		if AttackBudget.ask(self, _lunge_lead(aim)):
 			_begin_windup(aim)
 	else:
@@ -577,7 +582,7 @@ func _flank(delta: float, to_ball: Vector3) -> void:
 		if AttackBudget.ask(self, PackPressure.PRESSURE_CUE_S + _lunge_lead(ahead)):
 			state = State.CALL
 			_clock = 0.0
-			pressure_cue.emit("flank_call", global_position, PackPressure.PRESSURE_CUE_S + WINDUP)
+			pressure_cue.emit("flank_call", global_position, PackPressure.PRESSURE_CUE_S + _wind_for())
 	else:
 		AttackBudget.withdraw(self)
 
@@ -613,8 +618,19 @@ func _give_room(desired: Vector3) -> Vector3:
 	return PackPressure.elbow_room(desired, global_position, target, _pace(), room)
 
 
+# The warning a lunge at the ball gives if it is laid now.
+func _wind_for() -> float:
+	var rolls: Vector3 = target.planar_velocity() if target != null and target.has_method("planar_velocity") else Vector3.ZERO
+	return PATIENT_WINDUP if _flat(rolls).length() <= PATIENT_BELOW else WINDUP
+
+
+# In the longer warning a ball that rolls straight on may be past the end of the lane: then it runs on until it is nearer.
+func _still_there() -> bool:
+	return _wind_for() == WINDUP or _led_aim(1.0).length() < LUNGE_LENGTH
+
+
 func _lunge_lead(to_ball: Vector3) -> float:
-	return _gather + WINDUP + maxf(0.0, to_ball.length() - hit_reach()) / LUNGE_SPEED
+	return _gather + _wind_for() + maxf(0.0, to_ball.length() - hit_reach()) / LUNGE_SPEED
 
 
 # Close to the waiting ring and go round it, leaving the way out open.
@@ -691,9 +707,10 @@ func _flank_point() -> Vector3:
 
 func _led_aim(lead: float) -> Vector3:
 	var now := _ball()
-	var t := WINDUP + _flat(now - global_position).length() / LUNGE_SPEED
+	var wind := _wind_for()
+	var t := wind + _flat(now - global_position).length() / LUNGE_SPEED
 	var at := PackPressure.predict(target, t)
-	t = WINDUP + _flat(at - global_position).length() / LUNGE_SPEED
+	t = wind + _flat(at - global_position).length() / LUNGE_SPEED
 	at = PackPressure.predict(target, t)
 	return _flat(now.lerp(at, lead) - global_position)
 
@@ -800,10 +817,11 @@ func _begin_windup(to_ball: Vector3) -> void:
 	_vault_parried = false
 	_clock = 0.0
 	_landed = false
+	wind_s = _wind_for()
 	# At a stopped ball the lunge ends just past it, so the body stays on its own side and
 	# out of the way the pack leaves open.
 	var length := minf(to_ball.length() + LUNGE_PAST, LUNGE_LENGTH) if LandingBook.stopped() else LUNGE_LENGTH
-	_commit_lane(Threat.Type.LANE, global_position, to_ball, length, LUNGE_WIDTH, 3.5, WINDUP).run_body(0.0, hit_reach())
+	_commit_lane(Threat.Type.LANE, global_position, to_ball, length, LUNGE_WIDTH, 3.5, wind_s).run_body(0.0, hit_reach())
 
 
 func _begin_vault() -> void:
@@ -1008,7 +1026,7 @@ func _pose() -> void:
 				pitch = lerpf(deg_to_rad(24.0), deg_to_rad(-28.0), arc_t)
 				flare = deg_to_rad(20.0) * (1.0 - arc_t)
 		elif state == State.WINDUP:
-			var t := smoothstep(0.0, 1.0, clampf(_clock / WINDUP, 0.0, 1.0))
+			var t := smoothstep(0.0, 1.0, clampf(_clock / wind_s, 0.0, 1.0))
 			shift = (GATHER_SHIFT * _low).lerp(REAR_SHIFT, t)
 			pitch = deg_to_rad(lerpf(GATHER_PITCH * _low, REAR_PITCH, t))
 			flare = deg_to_rad(lerpf(GATHER_FLARE * _low, 32.0, t))
