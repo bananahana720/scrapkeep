@@ -194,7 +194,7 @@
   {"id": "cache_lip", "activity": "cracked_cache", "site": "pit", "at": [240, 112], "face": [0, -1], "through": true, "pack": [], "pay": {"rarities": ["rare"]}},
   {"id": "switchback_camp_site", "activity": "enemy_camp", "site": "switchback_camp", "at": [180, -160], "pack": ["burrower", "burrower", "drill_crew"], "pay": {"named": "rivet_plating"}},
   {"id": "bench3_altar", "activity": "ambush_altar", "site": "pit", "at": [-205, -20], "pack": ["drill_crew", "lamp_swarm", "drill_crew"], "pay": {"rarities": ["common", "rare"]}},
-  {"id": "moab_rim_relay", "activity": "hold_the_relay", "site": "pit", "at": [130, -240], "pack": [], "pay": {"rarities": ["common", "rare"]}},
+  {"id": "moab_rim_relay", "activity": "hold_the_relay", "site": "pit", "at": [-36, -324], "pack": [], "pay": {"rarities": ["common", "rare"]}},
   {"id": "copper_bench_blazing_cache", "activity": "cracked_cache", "site": "pit", "at": [230, 5], "face": [0, -1], "through": true, "pack": [], "pay": {"rarities": ["rare"]}, "bar": "blazing"}
  ],
  "rescue_rows": [
