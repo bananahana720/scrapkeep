@@ -5,13 +5,14 @@ extends SceneTree
 # - before the first smash nothing is written; a danger warning and the keys for a ball that lies still do not count
 # - before it one voice speaks at most, and no second one begins within 6 s of the arrival, smash or not
 # - after it the park's name comes first, then the goal, then the foreman's note, one at a time
-# - the goal does not come in a fight, unless that goes on for 40 s after the smash; then the line comes once. And it never stands on the screen together with the crew's hello
+# - the goal does not come in a fight, unless that goes on for 40 s after the smash, or without one after those 25 s; then the line comes once. And it never stands on the screen together with the crew's hello
 # - who smashes nothing reads the goal after 25 s
 # - the first goal is read to its end, whatever the ball rolls past; a bigger card takes it down at once
 # - the foreman's note does not come in the first ten seconds, however early the smash
 # - two orders never start within 6 s, at 60, 90 and 120 pictures a second
 # - every park has the rule in its row, also those outside the run, and a stage tried again names nothing twice
 # - what a machine breaks far off is not the player's first smash
+# - a starting part chosen before the park's name comes has its picture on that name, and on no later one
 # - a run that is cursed on arrival says so after the park's name, and a Warden's fight ends the quiet at once
 # Planted: a second voice at once, no gap between orders, a goal that never comes by itself, a name that comes at once.
 
@@ -21,6 +22,8 @@ const FirstWords := preload("res://src/ui/first_words.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ObjectiveView := preload("res://src/ui/objective_view.gd")
+const PartCard := preload("res://src/ui/part_card.gd")
+const StartPicks := preload("res://src/core/start_picks.gd")
 const StageModifier := preload("res://src/world/events/stage_modifier.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -166,6 +169,8 @@ func _clock(hz: int) -> void:
 	_t.check("%d Hz: a goal that would change while the first is read lets it be read" % hz, passing["shown_s"] >= SAY_S - tick, str(passing))
 	var fought := _stay(FirstWords.new(), hz, 5.0, 70.0, INF, false, true)
 	_t.check("%d Hz: in a fight that never stops the goal comes 40 s after the smash" % hz, fought["goal"].size() == 1 and absf(fought["goal"][0] - 5.0 - FIGHT_GOAL_S) < tick, str(fought))
+	var unbroken := _stay(FirstWords.new(), hz, INF, 90.0, INF, false, true)
+	_t.check("%d Hz: and in one with nothing smashed, 40 s after it was due" % hz, unbroken["goal"].size() == 1 and absf(unbroken["goal"][0] - GOAL_S - FIGHT_GOAL_S) < tick, str(unbroken))
 	var again := _stay(FirstWords.new(), hz, INF, 20.0, INF, true)
 	_t.check("%d Hz: a stage tried again has the goal at once and no second name or note" % hz, again["goal"][0] < 0.1 and again["name"].is_empty() and again["note"].is_empty(), str(again))
 
@@ -187,7 +192,7 @@ func _planted() -> void:
 	_t.check("planted, a goal that never comes by itself is found out", never["goal"].is_empty())
 	var cut := _stay(_bent("return reading and _goal_left", "return false and _goal_left"), 90, 1.0, 14.0, 4.0)
 	_t.check("planted, a first goal cut off by the next one is found out", cut["shown_s"] < SAY_S - 0.1, "%.2f s" % cut["shown_s"])
-	var held := _stay(_bent("return goal_due() and _smashed", "return false and _smashed"), 90, 5.0, 70.0, INF, false, true)
+	var held := _stay(_bent("return goal_due() and _wanted_for", "return false and _wanted_for"), 90, 5.0, 70.0, INF, false, true)
 	_t.check("planted, a fight that holds the goal back for ever is found out", held["goal"].is_empty())
 	var early := _stay(_bent("return _name_left and _smashed", "return _name_left"), 90, 4.0, 40.0)
 	_t.check("planted, a name before the smash is found out", early["name"][0] < 3.9)
@@ -218,6 +223,7 @@ func _run() -> void:
 	await _smash_and_fight()
 	await _fight_without_end()
 	await _cursed_run()
+	await _chosen_part()
 	await _try_again()
 	_warden_fight()
 	quit(_t.verdict())
@@ -362,6 +368,30 @@ func _cursed_run() -> void:
 	var curse := cards.find_custom(func(card: String) -> bool: return card.contains(StageModifier.CURSE.line))
 	_t.check("the curse has its card after the park's name, which is read first", cards.size() > 1 and cards[0] == _game.ctx.stages.of(2).name and starts[0][0] > 3.0 and curse > 0 and starts[1][0] - starts[0][0] > 1.8, str(starts))
 	_t.check("and the goal comes too, one at a time", seen["first"].has("goal") and seen["most"] == 1, "%s, %d at once" % [seen["first"], seen["most"]])
+
+
+# The starting part is chosen as the ball arrives, and the park writes its name later.
+func _chosen_part() -> void:
+	_game.flow.enter_stage(2, Vector3.ZERO, false)
+	var card = _game.hud.launch_card
+	var marks := []
+	StartPicks.apply(_game.run, "pylon_engineer", "long_barrel")
+	await _watch("chosen part", 6.0, func(clock: float):
+		if clock > 2.0 and clock < 2.02:
+			_smash()
+		if card.showing() and marks.is_empty():
+			marks.append(card.starter_mark()))
+	var picked := PartCard.for_id("long_barrel").mark as AtlasTexture
+	var shown: AtlasTexture = marks[0] if not marks.is_empty() else null
+	_t.check("a part chosen before the park's name is pictured on it when it comes", shown != null and shown.atlas == picked.atlas and shown.region == picked.region, str(marks))
+	_game.flow.enter_stage(2, Vector3.ZERO, false)
+	marks.clear()
+	await _watch("no part", 6.0, func(clock: float):
+		if clock > 2.0 and clock < 2.02:
+			_smash()
+		if card.showing() and marks.is_empty():
+			marks.append(card.starter_mark()))
+	_t.eq("and not on the next name", marks, [null])
 
 
 func _warden_fight() -> void:

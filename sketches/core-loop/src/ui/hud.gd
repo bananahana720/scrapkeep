@@ -246,6 +246,8 @@ var _slots := AbilitySlots.new()
 var _heading: CenterContainer
 var _objective: Control
 var first_words := FirstWords.new()
+# The picture of a starting part chosen before the park has written its name. It waits for that card.
+var _start_mark: Texture2D
 # The first goal is on the screen and being read.
 var _goal_up := false
 # There is a first goal to show, due or not.
@@ -727,7 +729,9 @@ func setup(game_ref, menu_profile = null) -> void:
 			if Hunts.pair_of(part_id) == "":
 				_name_part(part_id)
 		elif source == StartPicks.SOURCE and launch_card.showing() and launch_card.title == game.ctx.stages.of(game.run.stage).name:
-			launch_card.stamp_part(EquipmentMarks.for_id(part_id)))
+			launch_card.stamp_part(EquipmentMarks.for_id(part_id))
+		elif source == StartPicks.SOURCE and first_words.name_left():
+			_start_mark = EquipmentMarks.for_id(part_id))
 	game.events.field_tool.connect(func(id: String, phase: String, _at: Vector3):
 		if phase == "fit":
 			if not id in _tools_unsaid:
@@ -1710,6 +1714,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_done.clear()
 	_site = null
 	first_words.begin(_quiet_start(stage), retry)
+	_start_mark = null
 	_goal_up = false
 	_goal_wanted = false
 	# The same goal as in the stay before is said again.
@@ -1794,6 +1799,8 @@ func _step_first_words(delta: float) -> void:
 	if first_words.name_due():
 		first_words.name_given()
 		launch_card.show_card("obj_beacon", game.ctx.stages.of(game.run.stage).name, EventKinds.color("stage_entered"))
+		launch_card.stamp_part(_start_mark)
+		_start_mark = null
 	elif first_words.note_due() and not reading and not _busy.named_fight():
 		first_words.note_given()
 		show_stage_note(game.run.stage)

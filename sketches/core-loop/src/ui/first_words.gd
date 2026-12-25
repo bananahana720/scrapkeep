@@ -4,7 +4,7 @@ extends RefCounted
 # place without one is not ruled by this.
 # Before the first smash nothing is written, and one voice speaks. After it comes the park's name, then the goal, then the
 # foreman's note, each once the one before is gone. A named fight holds the goal back until `fight_goal_s` after the smash at
-# most. Who smashes nothing gets the goal after `goal_s` all the same.
+# most. Who smashes nothing gets the goal after `goal_s` all the same, and in such a fight `fight_goal_s` after that.
 # Orders, which are the goal line and the note, start at least `order_gap_s` apart for the whole stay in the park.
 # The card slot itself belongs to screen_busy.gd. This only says what is due.
 
@@ -14,7 +14,8 @@ var _row := {}
 var _clock := 0.0
 var _since_order := INF
 var _smashed := false
-var _since_smash := 0.0
+# Since the smash, or without one since `goal_s`.
+var _wanted_for := 0.0
 var _name_left := false
 var _goal_left := false
 var _note_left := false
@@ -30,7 +31,7 @@ func begin(row: Dictionary, again: bool) -> void:
 	_order = []
 	_spoken = false
 	_smashed = again or row.is_empty()
-	_since_smash = 0.0
+	_wanted_for = 0.0
 	_name_left = not _smashed
 	_goal_left = not row.is_empty()
 	_note_left = not _smashed
@@ -39,8 +40,8 @@ func begin(row: Dictionary, again: bool) -> void:
 func step(delta: float) -> void:
 	_clock += delta
 	_since_order += delta
-	if _smashed:
-		_since_smash += delta
+	if _smashed or _late():
+		_wanted_for += delta
 
 
 func ruled() -> bool:
@@ -75,6 +76,11 @@ func _late() -> bool:
 	return _clock >= float(_row.get("goal_s", 0.0)) - EPS
 
 
+# The park's name has not come yet.
+func name_left() -> bool:
+	return _name_left
+
+
 func name_due() -> bool:
 	return _name_left and _smashed
 
@@ -94,7 +100,7 @@ func goal_due() -> bool:
 
 # The goal has waited long enough for a fight to end.
 func goal_overdue() -> bool:
-	return goal_due() and _smashed and _since_smash >= float(_row.get("fight_goal_s", INF)) - EPS
+	return goal_due() and _wanted_for >= float(_row.get("fight_goal_s", INF)) - EPS
 
 
 func goal_given() -> void:
