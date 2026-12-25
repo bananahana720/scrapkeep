@@ -38,6 +38,9 @@ class _Gates:
 	func keep_clear_rects() -> Array[Rect2]:
 		return owner_test._signs
 
+	func is_open() -> bool:
+		return false
+
 
 class _Build:
 	var gates

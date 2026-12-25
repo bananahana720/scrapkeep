@@ -23,6 +23,8 @@ signal unbarred(index: int, at: Vector3)
 # The lamps on the ground have led to this gate, and it calls.
 signal calls(at: Vector3)
 
+# The names are laid out once the camera stands for this frame, and before the marks that keep clear of them.
+const AFTER_LENS := 110
 const SPREAD := 9.0
 const WIDTH := 8.0
 const HEIGHT := 7.0
@@ -224,6 +226,7 @@ func _init() -> void:
 
 
 func setup(terrain) -> void:
+	process_priority = AFTER_LENS
 	_terrain = terrain
 	visible = false
 	if _way == null:
