@@ -1843,6 +1843,16 @@ static func _holder(tile: CollisionTile) -> Array[CollisionShape3D]:
 	return out
 
 
+# The bodies the ball rolls on, for a query that asks about everything else.
+func tile_rids() -> Array[RID]:
+	var out: Array[RID] = []
+	if _tiles_root != null:
+		for body in _tiles_root.get_children():
+			if body is CollisionObject3D:
+				out.append((body as CollisionObject3D).get_rid())
+	return out
+
+
 func _add_tile(t: int) -> void:
 	var tile := _collision_tiles[t]
 	var group: Array[CollisionShape3D]
