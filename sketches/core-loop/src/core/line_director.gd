@@ -457,14 +457,20 @@ func _pick(scene: Dictionary, alone: Array) -> Dictionary:
 		"over": candidates.slice(1).map(func(c): return c.row.id),
 		"also_waiting": _waiting.keys().filter(func(m): return m != best.moment)}
 	_said_now(row, best.moment, scene)
-	# Whatever else happened in the same breath is not saved for later, save what is first or patient.
 	for moment in _waiting.keys():
-		if moment == best.moment or not (MOMENTS[moment].get("first", false) or MOMENTS[moment].has("patient")):
+		if moment == best.moment or not _outlasts(moment):
 			if moment != best.moment:
 				var fitted := candidates.any(func(c): return c.moment == moment)
 				dropped.emit(moment, "outranked" if fitted else String(_waiting[moment].why))
 			_waiting.erase(moment)
 	return row
+
+
+# Whatever else happened in the same breath as the line just picked is not saved for later, save what is first or
+# patient, and a boss's words behind the last call.
+func _outlasts(moment: String) -> bool:
+	var rule: Dictionary = MOMENTS[moment]
+	return rule.get("first", false) or rule.has("patient") or rule.get("boss", false) and last_pick.detail.get("last_call", false)
 
 
 static func _leads(rule: Dictionary) -> bool:

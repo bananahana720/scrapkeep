@@ -37,6 +37,7 @@ const ThingRows := preload("res://src/core/thing_rows.gd")
 #   --plant-keeps-waiting   what waited before a scene is said after it
 #   --plant-never-ends      a death in mid-scene leaves everybody dumb
 #   --plant-no-boss-gap     the boss talks as often as it is hit
+#   --plant-loses-the-boss  the last call throws away the boss's words that wait behind it
 #   --plant-drops-the-beat  a scene's quiet swallows the boss's phase line too
 
 const HZ := [60.0, 90.0, 120.0]
@@ -177,6 +178,11 @@ class NeverEnds extends Hush:
 		pass
 
 
+class LosesTheBoss extends Director:
+	func _outlasts(moment: String) -> bool:
+		return MOMENTS[moment].get("first", false) or MOMENTS[moment].has("patient")
+
+
 class DropsTheBeat extends Director:
 	func notice(moment: String, detail: Dictionary = {}) -> void:
 		if not (quiet.is_valid() and quiet.call()):
@@ -237,7 +243,8 @@ func _director(rows: Array, seed_of_run := 7, heard := {}, run_no := 1) -> Direc
 		"--plant-any-park": AnyPark, "--plant-no-lead": NoLead, "--plant-old-ties": OldTies,
 		"--plant-driver-only": DriverOnly, "--plant-rests-at-cage": RestsAtCage,
 		"--plant-picks-again": PicksAgain, "--plant-no-patience": NoPatience, "--plant-drops-farewell": DropsFarewell,
-		"--plant-keeps-farewell": KeepsFarewell, "--plant-keeps-waiting": KeepsWaiting, "--plant-no-boss-gap": NoBossGap, "--plant-drops-the-beat": DropsTheBeat}
+		"--plant-keeps-farewell": KeepsFarewell, "--plant-keeps-waiting": KeepsWaiting, "--plant-no-boss-gap": NoBossGap, "--plant-drops-the-beat": DropsTheBeat,
+		"--plant-loses-the-boss": LosesTheBoss}
 	for plant in plants:
 		if T.plant_active(plant):
 			script = plants[plant]
@@ -938,6 +945,17 @@ func _turn() -> void:
 		director.notice("turn", {"things": ["knocks"], "last_call": true})
 		_t.eq("the last call waits for nothing but words: %s" % held, _play(director, 0.1, busy.merged(held, true)),
 			["turn"] if held.is_empty() else [])
+	rows = [_row("turn", "turn", "tally"), _row("beat", "boss_beat", "brindle"), _row("land", "same_hole", "tally")]
+	director = _director(rows)
+	director.notice("boss_beat")
+	director.notice("same_hole")
+	director.notice("turn", {"last_call": true})
+	var door := scene.merged({"boss": "brindle"}, true)
+	var talk := door.merged({"speaking": true}, true)
+	_t.eq("the last call goes before a boss's words", _play(director, 0.1, door), ["turn"])
+	_t.check("those wait until it has been read, longer than their own time",
+		_play(director, float(MomentRows.ROWS.boss_beat.wait) + 1.0, talk).is_empty() and director.is_waiting("boss_beat"))
+	_t.eq("and then they come, the moment beside them does not", _play(director, 30.0, door), ["beat"])
 
 
 # A warning is due from a moment after the blow, while nobody has said it in this act, and goes up as soon as the line
