@@ -5,7 +5,7 @@ extends SceneTree
 # the world. Asked at the foot of what is steep near the ways of all six parks, and played at the places where the ball
 # does not fit at the usual distance from the face, mostly under faces that lean over it. Everywhere else the ball hangs
 # where it always did.
-# PLANT --plant-usual-place -> red: the ball hangs at the usual distance, whatever is there.
+# PLANT --plant-usual-place -> [park_dam: the ball has room wherever it hangs]: the ball hangs at the usual distance, whatever is there.
 
 const Augments := preload("res://src/movement/augments.gd")
 const Game := preload("res://src/game.gd")
