@@ -25,6 +25,15 @@ const OUT := [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
 
 # `lid` is the unbroken cap: its cells are the hole and its height is the ground that was there.
 static func build(lid, heights: PackedFloat32Array, depth_m: float, look: Material) -> StaticBody3D:
+	var work := begin(lid, heights, depth_m, look)
+	for cell: Vector2i in work.cells:
+		work.side.call(cell)
+	return work.body.call()
+
+
+# The same build a cell at a time, for a caller that may not hold the frame: call `side` once for every one of
+# `cells`, in their order, and then `body`.
+static func begin(lid, heights: PackedFloat32Array, depth_m: float, look: Material) -> Dictionary:
 	var cells := {}
 	var low := Vector2.INF
 	var high := -Vector2.INF
@@ -36,7 +45,10 @@ static func build(lid, heights: PackedFloat32Array, depth_m: float, look: Materi
 	var ramp_m := minf(RAMP_M, 0.4 * (high - low).dot(Vector2(absi(ramp.x), absi(ramp.y))))
 	var faces := PackedVector3Array()
 	var rubble: Array[Transform3D] = []
-	for cell: Vector2i in cells:
+	# The faces go into a list of one, which the two halves share.
+	var drawn := [faces]
+	var side := func(cell: Vector2i) -> void:
+		var own := PackedVector3Array()
 		for out: Vector2i in OUT:
 			if cells.has(cell + out):
 				continue
@@ -51,14 +63,19 @@ static func build(lid, heights: PackedFloat32Array, depth_m: float, look: Materi
 			for k in 2:
 				for row in profiles[k].size() - 1:
 					# One winding all round: a facet that stands upright still looks into the hole.
-					_face(faces, profiles[k][row], profiles[k + 1][row], profiles[k + 1][row + 1])
-					_face(faces, profiles[k][row], profiles[k + 1][row + 1], profiles[k][row + 1])
+					_face(own, profiles[k][row], profiles[k + 1][row], profiles[k + 1][row + 1])
+					_face(own, profiles[k][row], profiles[k + 1][row + 1], profiles[k][row + 1])
 			if out != ramp and _chance(mid, 1) < RUBBLE_SHARE:
 				var foot: Vector3 = profiles[1][profiles[1].size() - 1]
 				var spot := Vector2(foot.x, foot.z) - Vector2(out) * lerpf(-0.2, 0.7, _chance(mid, 2))
 				var size := lerpf(RUBBLE_M.x, RUBBLE_M.y, _chance(mid, 3))
 				rubble.append(Transform3D(Basis(Vector3.UP, TAU * _chance(mid, 4)).scaled(Vector3.ONE * size),
 						Vector3(spot.x, foot.y + FOOT_UNDER_M, spot.y)))
+		drawn[0].append_array(own)
+	return {"cells": cells.keys(), "side": side, "body": func() -> StaticBody3D: return _body(drawn[0], rubble, low, ramp, look)}
+
+
+static func _body(faces: PackedVector3Array, rubble: Array[Transform3D], low: Vector2, ramp: Vector2i, look: Material) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.name = "Sides"
 	body.set_meta("ramp", ramp)
