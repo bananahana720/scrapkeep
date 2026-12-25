@@ -742,7 +742,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			continue
 		taken.append(mark_rect(box, tag, under, shift))
 		out.append({"box": box, "color": group["color"], "tag": tag, "under": under, "shift": shift, "here": group.get("here", false), "ring": group.get("ring", false),
-			"of": group["targets"].map(func(target): return target["at"])})
+			"job": group["targets"][0].has("job_step"), "of": group["targets"].map(func(target): return target["at"])})
 	_off_words = off_words
 	var view := view_rect(size)
 	taken.append_array(sign_rects)
