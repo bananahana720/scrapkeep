@@ -444,11 +444,10 @@ func _gates_part() -> void:
 	gates.open(["impact_driver", "brace_frame", "chain_arc"], Vector3.ZERO, Vector3.FORWARD)
 	_stand(gates, [-16.0, 0.0, 16.0], 0.0, 0.0)
 	_cam.position = Vector3(0.0, 8.0, 40.0)
-	gates._ball = _cam.position
-	for i in roundi((RewardGates.READY_S + 0.5) * Engine.physics_ticks_per_second):
-		await physics_frame
+	for i in 200:
+		await process_frame
 	await process_frame
-	var spent: Node3D = gates._gates[1]
+	var spent := gates.find_children("Name", "Label", true, false)[1].get_parent() as Node3D
 	var named_before := _name_of(spent).visible
 	gates.take(1)
 	_t.check("C. a taken gate stands on and drops its name at once", named_before and is_instance_valid(spent) and spent.is_inside_tree() and not spent.is_queued_for_deletion() and not _name_of(spent).visible, "named before: %s" % named_before)

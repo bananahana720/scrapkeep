@@ -9,7 +9,7 @@ const T := preload("res://tests/support/t.gd")
 # after the Warden breaks, at rest or still rolling away from them, keeps the choice for LOOK_S after the arches show:
 # the water takes no ball that does not press on (the idle pickup comes only later). A player who holds the stick
 # toward the arches gets a card. Turning the view counts as choosing: whoever only looks round keeps the choice past the
-# idle pickup too. --plant-blind takes the look away from the river: that ride goes red. --part=<n> of 2 runs every second start.
+# idle pickup too. Its fault is planted by hand: a river that never asks for the look takes that ball. --part=<n> of 2 runs every second start.
 
 const LOOK_S := 15.0
 const SHOWN_LATEST_S := 6.0
@@ -83,8 +83,6 @@ func _win(start: Array, presses: bool, looks := false) -> void:
 	_game.flow.unseal()
 	if presses:
 		_source.hold = {"move": Vector2(0.0, 1.0)}
-	if looks and T.plant_active("--plant-blind"):
-		_game.flow._exit_ride.looks = Callable()
 	var hz := Engine.physics_ticks_per_second
 	var watched := LOOKS_S if looks else PRESS_S if presses else LOOK_S
 	var shown := -1
