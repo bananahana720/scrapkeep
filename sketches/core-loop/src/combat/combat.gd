@@ -110,6 +110,8 @@ const WARDEN_FELL_S := 8.0
 # While the gates stand the peace is given again in pieces this long. A strike this soon after the win still belongs to it.
 const GATES_PEACE_S := 0.5
 const GATES_FIRST_S := 1.5
+# A ram ends it only this soon after the player drove the ball: one left alone may roll down into a machine.
+const GATES_PUSH_S := 2.0
 const ARRIVAL_S := 8.0
 const ARRIVAL_STILL_S := 20.0
 const ARRIVAL_ROLLS_MPS := 1.0
@@ -431,6 +433,7 @@ var _arriving := false
 # The gates stand and the player has struck nobody since the win. Counted from when they came up.
 var _gates_quiet := false
 var _gates_stood_s := -1.0
+var _since_push_s := INF
 var _awaits_roll := false
 var _hit_attack := ""
 var _hit_big := 0.0
@@ -658,10 +661,11 @@ func setup(ctx_ref) -> void:
 	ctx.events.harpoon_smashed.connect(_on_mutation_smash)
 	ctx.events.slammed.connect(_ground_fault)
 	ctx.events.enemy_struck.connect(_dispatch_reaction_hit)
-	ctx.events.enemy_struck.connect(func(_enemy: Node3D, _kind: String, _force: float):
+	ctx.events.enemy_struck.connect(func(_enemy: Node3D, kind: String, _force: float):
 		if _by_hand:
 			_end_arrival()
-			_break_gates_quiet())
+			if kind != "ram" or _since_push_s < GATES_PUSH_S:
+				_break_gates_quiet())
 	ctx.events.line_state_changed.connect(_dispatch_reaction_line)
 	ctx.events.slammed.connect(_on_slam_crack)
 	ctx.events.dismounted.connect(_on_dismounted_sentry)
@@ -6213,6 +6217,9 @@ func _end_arrival() -> void:
 # After a win nobody starts a blow for as long as the gates stand, so the player may read them, also after a Continue
 # there. It ends with the way out, or when the player strikes a machine first.
 func _watch_gates(delta: float) -> void:
+	var intent = ctx.player.intent
+	var drives: bool = intent.move != Vector2.ZERO or intent.winch_held or intent.starts_a_move()
+	_since_push_s = 0.0 if drives else _since_push_s + delta
 	if not ctx.flow.calm():
 		_gates_quiet = false
 		_gates_stood_s = -1.0

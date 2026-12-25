@@ -585,6 +585,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	add_child(rack_name)
 	if game.build != null:
 		rack_name.racks = game.build.racks
+		game.build.racks.sell_by_sign(false, rack_name.shows)
 		game.build.racks.bought.connect(func(row: Dictionary) -> void:
 			# In a fight the piece that flies onto the ball says it alone.
 			if _busy != null and _busy.fighting():
@@ -1902,6 +1903,16 @@ func hull_cap_shown() -> float:
 	return _health.cap
 
 
+# What the shops say on the screen now: the price lights on their boards, and the sign of the piece the ball heads for.
+func _prices() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	if game.build != null:
+		out = game.build.racks.price_rects(game.camera.cam, game.player.shown_position())
+	if rack_name.rect().has_area():
+		out.append(rack_name.rect())
+	return out
+
+
 func _ball_readouts() -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	for rect in prompt_rects.values():
@@ -2417,6 +2428,8 @@ func _process(delta: float) -> void:
 		var crew = game.get_node_or_null("Workshop")
 		if crew != null:
 			signs.append_array(crew.bubble.card_rects())
+		edge_markers.price_rects = _prices()
+		signs.append_array(edge_markers.price_rects)
 		edge_markers.sign_rects = signs
 		var tbl = game.ctx.stages
 		var world: int = tbl.world_of(run.stage)

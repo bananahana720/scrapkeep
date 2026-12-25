@@ -576,7 +576,8 @@ func claims(face_in_reach := false) -> bool:
 	var racks = _racks()
 	if racks != null and racks.can_buy():
 		return true
-	return not face_in_reach and (_call_available() or racks != null and racks.in_reach())
+	# With too few cogs the key only makes the lights swell, so a pole that can be thrown goes first.
+	return not face_in_reach and (_call_available() or racks != null and racks.in_reach() and not ctx.player.pole_ready())
 
 
 # Where the parts for sale hang. They have no body and no ring, and the use key buys there when no device wants it.

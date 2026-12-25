@@ -1026,6 +1026,11 @@ static func taken_look(part_id: String) -> Dictionary:
 	}
 
 
+# Whether the name and the price of the thing beside the gates stand on the screen now.
+func tells_beside(row: Dictionary) -> bool:
+	return _beside_name != null and _beside_name.is_visible_in_tree() and _detail.get(BESIDE, false) and _beside_of.get("id", "") == row["id"]
+
+
 func _name_beside() -> void:
 	var what := {"id": beside["id"], "price": beside["price"], "purse": beside["purse"], "key": beside["key"]} if not beside.is_empty() else {}
 	if what == _beside_of:

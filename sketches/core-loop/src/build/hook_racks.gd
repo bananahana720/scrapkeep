@@ -2,7 +2,7 @@ extends Node3D
 
 # One sprung rack stands on the shoulder of each park's road: two real parts and one repair. A dear piece hangs alone
 # beside the free gates. Rolling through costs nothing: the hook holds and rings. A piece with a price is bought with the
-# use key, near it, at any speed. Only the gift, which is free, comes off when it is hit.
+# use key while its sign shows it, at any speed. Only the gift, which is free, comes off when it is hit.
 # Nothing here has a body, so a rack never stops or turns the ball. Every price comes from ring_rows.gd.
 
 const Palette := preload("res://src/core/palette.gd")
@@ -206,6 +206,9 @@ var _ahead: Hook
 # The piece the use key buys now.
 var _in_reach: Hook
 var _bought_s := 0.0
+# What each sign on the screen shows now, by whether it is the one of a dear piece: it takes a row and answers whether that
+# piece and its price can be read there.
+var _signs := {}
 # Something else in the park answers the use key just now.
 var key_busy := false
 var _spots: Array = []
@@ -384,8 +387,21 @@ func _deal(rack: Rack, hook: Hook) -> Dictionary:
 	return {"price": rack.price(hook.row), "purse": ctx.run.cogs, "key": hook == _in_reach and can_buy()}
 
 
-# A piece with a price is near enough for the use key, whether the purse has enough or not.
+# From now on the use key takes a dear piece, or one of the others, only while this sign shows it. A rack without a sign
+# sells to whoever is near.
+func sell_by_sign(dear: bool, shows: Callable) -> void:
+	_signs[dear] = shows
+
+
+# A piece with a price is near enough for the use key and its sign can be read, whether the purse has enough or not.
 func in_reach() -> bool:
+	if not _is_near():
+		return false
+	var shows: Callable = _signs.get(_rack_of(_in_reach).kind == DEAR, Callable())
+	return not shows.is_valid() or shows.call(_in_reach.row)
+
+
+func _is_near() -> bool:
 	return is_instance_valid(_in_reach) and _in_reach.open and ctx.flow.in_stage() and ctx.run.alive()
 
 
@@ -437,11 +453,36 @@ func _name_points(rack: Rack, hook: Hook) -> Dictionary:
 	return {"top": rack.to_global(Vector3(hook.position.x, beam + BEAM_HALF_M, 0.0)), "low": rack.to_global(Vector3(hook.position.x, beam + hook.level + low, 0.0))}
 
 
+# Where the prices stand on the screen, on the boards near enough to be read.
+func price_rects(eye: Camera3D, ball: Vector3) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for rack in racks:
+		if rack.global_position.distance_to(ball) > NAME_KEEP_M:
+			continue
+		for hook in rack.hooks:
+			if not hook.open or not hook.is_visible_in_tree() or rack.price(hook.row) <= 0:
+				continue
+			var corners := [Vector2(-0.5, -0.5), Vector2(-0.5, 0.5), Vector2(0.5, 0.5), Vector2(0.5, -0.5)].map(func(corner: Vector2) -> Vector3:
+				return hook.tag.to_global(Vector3(TAG.x * corner.x, _light_row() + HOLE_ROW_M * corner.y, 0.0)))
+			if corners.any(eye.is_position_behind):
+				continue
+			var box := Rect2(eye.unproject_position(corners[0]), Vector2.ZERO)
+			for corner: Vector3 in corners:
+				box = box.expand(eye.unproject_position(corner))
+			out.append(box)
+	return out
+
+
+# The height of the price lights under the hook.
+static func _light_row() -> float:
+	return TAG_Y + (TAG.y - HOLE_ROW_M) * 0.5 - 0.07
+
+
 func _look_ahead(ball: Vector3, velocity: Vector3, eye: Camera3D) -> void:
 	var before := _ahead if is_instance_valid(_ahead) else null
 	_ahead = null
 	# Under the hooks the sign names what the key buys.
-	if in_reach() and _rack_of(_in_reach).kind != DEAR:
+	if _is_near() and _rack_of(_in_reach).kind != DEAR:
 		_ahead = _in_reach
 		return
 	var way := Vector3(velocity.x, 0.0, velocity.z)
@@ -475,7 +516,8 @@ func _look_for_reach(ball: Vector3) -> void:
 		for hook in rack.hooks:
 			if not hook.open or hook.part == null or hook.spent or hook.hoist > 0.0 or rack.price(hook.row) <= 0:
 				continue
-			var off := hook.at() - ball
+			# From where it hangs at rest, so that a piece still swinging can be had too.
+			var off := hook.global_position + Vector3.DOWN * ROPE - ball
 			var far := Vector2(off.x, off.z).length()
 			if far > (BUY_KEEP_M if hook == before else BUY_M) or absf(off.y) > BUY_HIGH_M:
 				continue
@@ -925,7 +967,7 @@ func _metal(paint: StandardMaterial3D, painted := 0.0) -> StandardMaterial3D:
 func _hang_tag(hook: Hook) -> void:
 	hook.tag = Node3D.new()
 	hook.add_child(hook.tag)
-	var row_y := TAG_Y + (TAG.y - HOLE_ROW_M) * 0.5 - 0.07
+	var row_y := _light_row()
 	_box(hook.tag, Vector3(TAG.x + 0.16, HOLE_ROW_M + 0.16, 0.24), Vector3(0.0, row_y, 0.0), _dark)
 	hook.leaf = Node3D.new()
 	hook.leaf.visible = false

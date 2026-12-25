@@ -274,6 +274,7 @@ func setup(ctx_ref) -> void:
 	racks.name = "HookRacks"
 	ctx.root.add_child(racks)
 	racks.setup(ctx)
+	racks.sell_by_sign(true, gates.tells_beside)
 	lanes = Lanes.new()
 	makers = MakerBonuses.new(self)
 	ctx.build = self

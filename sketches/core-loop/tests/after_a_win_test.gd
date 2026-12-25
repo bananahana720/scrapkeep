@@ -2,13 +2,16 @@
 extends SceneTree
 
 # After a win the player reads the gates in quiet, in every park: for as long as the gates stand no machine and no named
-# foe starts a blow, none lands and nothing marks the ground, also after a Continue there. The player's own strike ends it.
+# foe starts a blow, none lands and nothing marks the ground, also after a Continue there. A blow already begun is called
+# off. The player's own strike ends it, but not a ball left alone that rolls into a machine.
 # A card about a knock or a kill does not come up then, neither one that waited for the end of the fight nor a new one.
 # What is sold beside the gates says its price, what the purse holds and the key that buys it. Rolling through it costs
 # nothing, and the key buys it. No two pieces a rack, the stall or a gate can hold read the same.
 # `--hz=60` plays at one tick rate only, `--park=1` in one park.
 # PLANT --plant-short-peace -> [nobody starts a blow while the gates stand]
 # PLANT --plant-lasting-peace -> [a strike ends the quiet]
+# PLANT --plant-begun-blow -> [a blow begun before the win is called off]
+# PLANT --plant-lone-ram -> [a ball that rolls by itself keeps the quiet]
 # PLANT --plant-late-card -> [the waiting card does not come up after the win]
 # PLANT --plant-hit-buys -> [rolling through the stall costs nothing]
 # PLANT --plant-same-name -> [no two pieces read the same]
@@ -70,11 +73,13 @@ func _play() -> void:
 					break
 				await physics_frame
 			_spot = _game.player.ball_position()
+			await _begins_a_blow(label)
 			await _wins(label)
 			await _quiet(label)
 			if stage == 1:
 				await _stall(label)
 				await _again(label)
+			await _rolls_alone(label)
 			await _strikes_first(label)
 		_run.close()
 	Engine.physics_ticks_per_second = usual
@@ -113,7 +118,12 @@ func _wins(label: String) -> void:
 	banner.quiet(true)
 	banner.show_discovery.callv(deed)
 	t.check(label + ": a card waits for the end of the fight", banner.has_queued(id))
+	var marks := _marks()
 	_game.flow.unseal()
+	await _run.ticks(1)
+	if not T.plant_active("--plant-begun-blow"):
+		marks = _marks()
+	t.eq(label + ": a blow begun before the win is called off", marks, 0)
 	banner.quiet(false)
 	if T.plant_active("--plant-late-card"):
 		banner.show_discovery.callv(deed + ["synergy_discovered", null, true])
@@ -124,6 +134,24 @@ func _wins(label: String) -> void:
 	banner.show_discovery.callv(PLACE + ["place " + id])
 	t.check(label + ": a place that is found still has its card", banner.has_queued("place " + id))
 	banner.dismiss(true)
+
+
+func _marks() -> int:
+	return get_nodes_in_group("enemy").filter(func(foe: Node) -> bool: return foe.kind != "warden" and foe.telegraph() != null).size()
+
+
+# A machine stands before the ball with its blow marked on the ground.
+func _begins_a_blow(label: String) -> void:
+	AttackBudget.end_peace()
+	var foe = _game.combat.spawn_enemy("drill_crew", _game.ctx.terrain.drop_point(_spot.x + 5.0, _spot.z, 1.5))
+	for i in _ticks(8.0):
+		if foe.telegraph() != null:
+			break
+		if i % _ticks(0.25) == 0:
+			_game.player.reset_to(_spot, Vector3.ZERO)
+			foe.prime_attack()
+		await physics_frame
+	t.check(label + ": a machine has begun its blow", foe.telegraph() != null)
 
 
 func _stands() -> void:
@@ -152,14 +180,22 @@ func _quiet(label: String) -> void:
 		if i % _ticks(0.5) == 0:
 			_game.player.reset_to(_spot, Vector3.ZERO)
 		await physics_frame
-		marks = maxi(marks, get_nodes_in_group("enemy").filter(func(foe: Node) -> bool: return foe.kind != "warden" and foe.telegraph() != null).size())
+		marks = maxi(marks, _marks())
 	t.eq(label + ": nobody starts a blow while the gates stand", _blows, [] as Array[String])
 	t.eq(label + ": none lands", _hits, [] as Array[String])
 	t.eq(label + ": nothing marks the ground", marks, 0)
 
 
-func _strikes_first(label: String) -> void:
-	t.check(label + ": there is a quiet to end", _game.flow.state_name() == "gates" and AttackBudget.at_peace())
+# The same ram, with nobody at the stick for longer than a push lasts.
+func _rolls_alone(label: String) -> void:
+	await _stands()
+	await _run.ticks(_ticks(2.2))
+	var struck := await _rams(T.plant_active("--plant-lone-ram"))
+	t.check(label + ": a ball that rolls by itself keeps the quiet", struck > 0 and AttackBudget.at_peace(), "%d strikes" % struck)
+
+
+# Rams a machine beside the ball at 20 m/s and says how often it was struck.
+func _rams(driven: bool) -> int:
 	for other in get_nodes_in_group("enemy"):
 		if other.kind != "warden":
 			other.withdraw()
@@ -168,6 +204,8 @@ func _strikes_first(label: String) -> void:
 	var struck := [0]
 	var count := func(_enemy: Node3D, _kind: String, _force: float) -> void: struck[0] += 1
 	_game.events.enemy_struck.connect(count)
+	if driven:
+		_source.hold["move"] = Vector2(0.0, 1.0)
 	# Something of the park may stand between the ball and the machine on one side.
 	for side in 4:
 		var way := Vector3.RIGHT.rotated(Vector3.UP, TAU * side / 4)
@@ -181,12 +219,19 @@ func _strikes_first(label: String) -> void:
 			await physics_frame
 		if struck[0] > 0:
 			break
+	_source.hold.erase("move")
 	_game.events.enemy_struck.disconnect(count)
 	await _run.ticks(2)
+	return struck[0]
+
+
+func _strikes_first(label: String) -> void:
+	t.check(label + ": there is a quiet to end", _game.flow.state_name() == "gates" and AttackBudget.at_peace())
+	var struck := await _rams(true)
 	if T.plant_active("--plant-lasting-peace"):
 		AttackBudget.make_peace(60.0)
-	t.check(label + ": a strike ends the quiet", struck[0] > 0 and not AttackBudget.at_peace(), "%d strikes" % struck[0])
-	_game.player.reset_to(ball, Vector3.ZERO)
+	t.check(label + ": a strike ends the quiet", struck > 0 and not AttackBudget.at_peace(), "%d strikes" % struck)
+	_game.player.reset_to(_spot, Vector3.ZERO)
 	_surround()
 	_blows.clear()
 	for i in _ticks(ANSWER_S):
@@ -252,8 +297,17 @@ func _stall(label: String) -> void:
 # Six metres before the piece, on the way to it.
 func _rolls_at(hook, way: Vector3) -> void:
 	var from: Vector3 = hook.at() - way * 7.0
-	_game.player.reset_to(_game.ctx.terrain.drop_point(from.x, from.z, 1.05), way * 14.0)
-	await _run.ticks(3)
+	from = _game.ctx.terrain.drop_point(from.x, from.z, 1.05)
+	# The lens has a long way to come, and the sign has to be read before the key goes with it.
+	for i in _ticks(2.0):
+		if i % 4 == 0:
+			_game.player.reset_to(from, Vector3.ZERO)
+			_game.camera.snap(way)
+		await physics_frame
+	_game.player.reset_to(from, way * 14.0)
+	for i in 3:
+		await _run.ticks(1)
+		await process_frame
 
 
 func _names() -> void:

@@ -69,6 +69,7 @@ class Mark:
 class Display:
 	var stop_warning := Warning.new()
 	var danger_mark := Mark.new()
+	var rack_name := Mark.new()
 	var hurt_mark := Mark.new()
 	var first_steps
 	var key_glyphs

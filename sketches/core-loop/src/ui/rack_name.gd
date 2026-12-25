@@ -82,6 +82,11 @@ static func on_ball(name_rect: Rect2, ball: Rect2, was: bool) -> bool:
 	return ball.has_area() and name_rect.intersects(ball.grow(BACK_BALL_PX if was else OFF_BALL_PX))
 
 
+# Whether this piece is the one the sign shows now.
+func shows(row: Dictionary) -> bool:
+	return plate.is_visible_in_tree() and _named == [row["kind"], row["id"]]
+
+
 func rect() -> Rect2:
 	return Rect2(plate.position, plate.size) if plate.visible else Rect2()
 

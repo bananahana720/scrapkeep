@@ -100,6 +100,9 @@ func _physics_process(_delta: float) -> bool:
 			_game.flow.press_start()
 			_game.flow.choose_class(0)
 			_racks = _game.build.racks
+			# The racks alone: what the signs have to say about a purchase is in buys_by_sign_test.
+			for dear in [true, false]:
+				_racks.sell_by_sign(dear, Callable())
 			_game.events.world_fact.connect(func(kind: String, _at: Vector3): _heard.append(kind))
 			_swap = _place_mate(OLD, true)
 			_other = _place_mate(OLD, false)
