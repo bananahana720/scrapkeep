@@ -81,6 +81,7 @@ const SHOOT_FROM := 25.0
 const SHOOT_TO := 70.0
 const SHOOT_CONE := 0.9
 const LOOK_PERIOD := 0.25
+const QUIET_LOOK_S := 0.033
 const READ_AS := {"interact": "mount", "go": "boost", "bite": "hook"}
 const ULTIMATE_WORD := "ULTIMATE"
 const MAX_PROMPTS := 1
@@ -1000,7 +1001,15 @@ func _physics_process(delta: float) -> void:
 			return
 		delta = _phys_accum
 		_phys_accum = 0.0
+	elif shown.is_empty() and _pull.is_empty() and _held <= 0.0:
+		# With no key on the screen it is enough to look every QUIET_LOOK_S.
+		_phys_accum += delta
+		if _phys_accum < QUIET_LOOK_S:
+			return
+		delta = _phys_accum
+		_phys_accum = 0.0
 	else:
+		delta += _phys_accum
 		_phys_accum = 0.0
 	var view := view_of(game.player)
 	view["fight"] = fight_live(game.flow)
