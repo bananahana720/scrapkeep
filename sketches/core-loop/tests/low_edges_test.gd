@@ -35,9 +35,8 @@ const KNOWN := {
 		"Park_gap_table_kicker": 7.0,
 		# Its plate launches a ball that comes up it. Its side is a wall that starts at nothing and grows to 3 m.
 		"Park_mesa_entry_kicker": 14.0,
-		# A trough 2 m deep, level with the yard: a ball that flies across it meets the far rim. Flat would be no trough,
-		# and a sloped rim would be a ramp.
-		"Park_pour_channel": 17.0,
+		# A trough 2 m deep over a cliff. A ball that comes over the cliff's notch meets the outside of its near wall.
+		"Park_pour_channel": 5.0,
 		"Park_spill_leap_kicker": 11.0,
 	},
 	"park_crown": {

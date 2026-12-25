@@ -18,6 +18,7 @@ const HeadframeRig := preload("res://src/world/park/headframe_rig.gd")
 const CribSpill := preload("res://src/world/park/crib_spill.gd")
 const Footings := preload("res://src/world/park/footings.gd")
 const RunOut := preload("res://src/world/run_out.gd")
+const TroughBank := preload("res://src/world/park/trough_bank.gd")
 
 const BUDGETS_PATH := "res://assets/asset_budgets.json"
 const GLB_DIR := "res://assets/models/park/"
@@ -66,6 +67,8 @@ const TROUGHS := ["flume_pour_spout"]
 const SUNK_OVER_M := 1.5
 # So much of the wall stays over the trough's floor, or it holds no ball.
 const SUNK_LEAVES_M := 1.0
+# How far from the middle the top of a trough's wall reaches, in its model: the outer and the inner edge.
+const TROUGH_CREST := Vector2(4.0, 1.9)
 
 const ROWS := {
 	"half_pipe_concrete": {"family": "half_pipes", "budget": "landform"},
@@ -484,6 +487,13 @@ static func sunk_walls(row: Dictionary, faces: PackedVector3Array, place: Transf
 	return Transform3D(Basis.from_scale(Vector3(1.0, shrink, 1.0)), Vector3.UP * bed * (1.0 - shrink))
 
 
+static func _top(faces: PackedVector3Array) -> float:
+	var top := -INF
+	for v in faces:
+		top = maxf(top, v.y)
+	return top
+
+
 static func col_faces(scene: Node) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	for source: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
@@ -743,6 +753,7 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 	var body := _body(node)
 	var at_origin := Transform3D(Basis.IDENTITY, ride_frame(row)["origin"])
 	var baked := false
+	var bend := Callable()
 	if fits_seat(row) and not (parts.get("base", []) as Array).is_empty():
 		var lip := origin(String(row.get("recipe", ""))) == ORIGIN_ENTRY_LIP
 		var fit := seat_fit(row, authored_ends(parts["base"][0], lip), ground)
@@ -762,6 +773,7 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 		if sunk != Transform3D.IDENTITY:
 			at_origin *= sunk
 			baked = true
+			bend = TroughBank.bend.bind(TROUGH_CREST.x, TROUGH_CREST.y, float(row["size"][1]), _top(col_faces(parts["base"][0])), sunk.basis.y.y)
 	var fits := [[at_origin, "", 0.0]]
 	var tiles: Array[Transform3D] = []
 	if fits_tile(row) and not (parts.get("base", []) as Array).is_empty():
@@ -808,7 +820,7 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 			coarser = drawn
 	for scene: Node in parts.get("base", []):
 		for f: Array in fits:
-			for view in _views(scene, node, body, f[0], baked, f[1]):
+			for view in _views(scene, node, body, f[0], baked, f[1], "", bend):
 				# The loose stones beside a road stay off where a drawn wall already stands in their place.
 				if row.get("no_levee", false) and String(view.name).ends_with("_levee"):
 					view.free()
@@ -827,7 +839,7 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 	for k in shells.size():
 		var sr: Array = shell_ranges[k] if k < shell_ranges.size() else [0.0, 0.0]
 		for f: Array in fits:
-			for view in _views(shells[k], node, body, f[0], baked, f[1]):
+			for view in _views(shells[k], node, body, f[0], baked, f[1], "", bend):
 				view.position.y += float(f[2])
 				_range(view, 0.0, float(sr[0]), float(sr[1]))
 				view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1048,7 +1060,7 @@ static func _body(node: Node3D) -> StaticBody3D:
 	return body
 
 
-static func _views(scene: Node, node: Node3D, body: StaticBody3D, at_origin: Transform3D, baked := false, suffix := "", level := "") -> Array[MeshInstance3D]:
+static func _views(scene: Node, node: Node3D, body: StaticBody3D, at_origin: Transform3D, baked := false, suffix := "", level := "", bend := Callable()) -> Array[MeshInstance3D]:
 	var out: Array[MeshInstance3D] = []
 	for source: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		if source.mesh == null:
@@ -1062,7 +1074,7 @@ static func _views(scene: Node, node: Node3D, body: StaticBody3D, at_origin: Tra
 			if baked:
 				var moved := ConcavePolygonShape3D.new()
 				moved.backface_collision = trimesh.backface_collision
-				moved.set_faces(xf * trimesh.get_faces())
+				moved.set_faces(xf * (TroughBank.bent(trimesh.get_faces(), bend) if bend.is_valid() else trimesh.get_faces()))
 				shape.shape = moved
 			else:
 				shape.shape = trimesh
@@ -1071,7 +1083,7 @@ static func _views(scene: Node, node: Node3D, body: StaticBody3D, at_origin: Tra
 			continue
 		var view := MeshInstance3D.new()
 		view.name = String(source.name).trim_suffix(level) + level + suffix
-		view.mesh = source.mesh
+		view.mesh = TroughBank.bent_mesh(source.mesh, bend) if bend.is_valid() else source.mesh
 		for i in source.mesh.get_surface_count():
 			var original := source.mesh.surface_get_material(i)
 			var slot := String(original.resource_name) if original != null else ""
