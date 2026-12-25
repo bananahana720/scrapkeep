@@ -57,6 +57,7 @@ var _rims: Array[MeshInstance3D] = []
 var _ropes: Array[Node3D] = []
 var _lines: Array[MeshInstance3D] = []
 var _strands: Array[Rope] = []
+var _ball_was := Vector3.ZERO
 var _tail: Array[MeshInstance3D] = []
 var _winches: Array[Winch] = []
 # One hemp hoop for each rope, on the ring of the wheel that leads to it. It turns while its rope holds.
@@ -173,6 +174,9 @@ func pose(point: Vector3, ball: Vector3, gone: Array[bool], hits: int, opened: b
 		eye.look_at(point + aim, Vector3.UP, true)
 	_rig = rig
 	_tell_signs(ball)
+	for strand in _strands:
+		strand.heed(ball, ball - _ball_was)
+	_ball_was = ball
 	for i in _ropes.size():
 		_rims[i].visible = i >= hits
 		# While he can be rammed the light in his eye is the only one.

@@ -8,6 +8,16 @@ const Paint := preload("res://assets/shaders/island_rope.gdshader")
 const SAIL := "res://assets/textures/pbr/nb3_w3_sailcloth_canopy_albedo.png"
 const HEMP := "res://assets/textures/pbr/w1_mooring_rope_%s.png"
 const STEP := 2.0
+# Nearer to the lens than the first it is not drawn, and from the second on it is whole. A rope the ball flies at stays whole
+# until it is close, so the player sees what is struck. One the ball only passes would fill the picture, and opens early.
+const LENS_STRUCK := Vector2(10.0, 16.0)
+const LENS_PASSED := Vector2(20.0, 27.0)
+const LENS_TURNS_S := 0.25
+# The ball flies at it when its way comes within the first of these of the rope's outside, and passes it again beyond the
+# second, so a way along the edge never flickers. So many metres of its way count.
+const STRUCK_WITHIN_M := Vector2(2.0, 4.0)
+const LOOKS_AHEAD_M := 60.0
+const PIECES := 12
 # From the rope's middle to its outside.
 const ORBIT_AND_STRAND_M := 11.2
 const SIDES := 12
@@ -79,6 +89,9 @@ var _alive := 0.0
 var _clock := 0.0
 var _droop := Vector3.ZERO
 var _wound := false
+var _passed := false
+# How far the lens' two distances have gone over from the first pair to the second.
+var _opens := 0.0
 
 
 # `wound`: a winch stands at its foot. `down_to`: without one it runs on along its line to this height, out of sight.
@@ -90,6 +103,7 @@ func build(foot: Vector3, head: Vector3, wound := false, down_to := INF) -> void
 	_droop = Vector3.DOWN.slide((head - foot).normalized()).normalized() * SAG_M
 	_wound = wound
 	_paint.shader = Paint
+	_paint.set_shader_parameter("lens", LENS_STRUCK)
 	_paint.set_shader_parameter("every_s", every_s)
 	_paint.set_shader_parameter("sag", _droop)
 	_paint.set_shader_parameter("sail", load(SAIL))
@@ -321,7 +335,39 @@ func part(at: Vector3) -> void:
 	_paint.set_shader_parameter("aside", _side if (at - middle).dot(_side) < 0.0 else -_side)
 
 
+# Where the ball is, and which way it moves.
+func heed(ball: Vector3, way: Vector3) -> void:
+	_passed = parted or how_near(ball, way) > ORBIT_AND_STRAND_M + (STRUCK_WITHIN_M.x if _passed else STRUCK_WITHIN_M.y)
+
+
+# How near to the rope's middle the ball's way comes, or where it lies when it does not move.
+func how_near(ball: Vector3, way: Vector3) -> float:
+	var end := ball + way.normalized() * LOOKS_AHEAD_M
+	var least := INF
+	var from := _foot
+	for piece in PIECES:
+		var share := (piece + 1) / float(PIECES)
+		var to := _foot.lerp(_head, share) + _sag(share)
+		var pair := Geometry3D.get_closest_points_between_segments(ball, end, from, to)
+		least = minf(least, pair[0].distance_to(pair[1]))
+		from = to
+	return least
+
+
+# From which distance on the lens sees it whole.
+func whole_from() -> float:
+	return LENS_STRUCK.lerp(LENS_PASSED, _opens).y
+
+
+func _open_early(delta: float) -> void:
+	var goal := 1.0 if _passed else 0.0
+	if _opens != goal:
+		_opens = move_toward(_opens, goal, delta / LENS_TURNS_S)
+		_paint.set_shader_parameter("lens", LENS_STRUCK.lerp(LENS_PASSED, _opens))
+
+
 func advance(delta: float) -> void:
+	_open_early(delta)
 	var ring := Vector3.ZERO
 	if _ringing < 6.0:
 		_ringing += delta
