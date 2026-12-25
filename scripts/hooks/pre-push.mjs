@@ -12,6 +12,7 @@ import { gitLines } from "../lib/git.mjs";
 import { holdsNeverPublic } from "../lib/never-public.mjs";
 import { loadPrivateWords, scanCommits } from "../lib/private-words.mjs";
 import { takePlace } from "../lib/push-places.mjs";
+import { quietFile, quietUntil } from "../lib/quiet.mjs";
 import { NOT_COMPLETE } from "../load-check.mjs";
 import { lostAssets } from "../merge-lost-assets.mjs";
 
@@ -19,16 +20,6 @@ const root = REPO_ROOT;
 const ZERO_SHA = "0000000000000000000000000000000000000000";
 export const HOOK_BUDGET_S = 60;
 export const HIGH_LOAD_RATIO = 0.5;
-
-export function quietFile(env = process.env, home = os.userInfo().homedir) {
-  return env.SCRAPKEEP_QUIET_FILE || path.join(home, ".cache", "scrapkeep-engine", "quiet-until");
-}
-
-export function quietUntil(file, now = Date.now()) {
-  if (!existsSync(file)) return null;
-  const until = Number(readFileSync(file, "utf8").trim()) * 1000;
-  return until > now ? new Date(until) : null;
-}
 
 export function isHighLoad({ loadStart, loadEnd, cpus }) {
   if (!Number.isFinite(cpus) || cpus <= 0) return false;
