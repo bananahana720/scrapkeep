@@ -4,8 +4,9 @@ extends SceneTree
 # late tick long due: it comes to a ball that rolls slowly with the machine's arm before its eyes, and to no ball
 # that is fast, in the air, looks away, stands too far from the arm to notice it, has a fight on or a warning running
 # anywhere in the park. A warning that begins while the machines stand still ends the wait at once. Neither the ball nor the camera is touched by it.
-# Plants, each must turn this red: --plant-hasty (a late tick does not mind how fast the ball is),
-# --plant-careless (it minds no warning), --plant-farsighted (it takes machines 5 m beyond its limit).
+# PLANT --plant-hasty -> [not to a fast ball beside the machine at 60 Hz]: a late tick does not mind how fast the ball is
+# PLANT --plant-careless -> [a warning ends the wait at once at 60 Hz]: it minds no warning
+# PLANT --plant-farsighted -> [it comes as far out as its limit and no farther]: it takes machines 5 m beyond its limit
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")

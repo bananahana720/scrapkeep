@@ -1,5 +1,6 @@
 extends Node3D
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const Footing := preload("res://src/combat/footing.gd")
 # A loose part leaves a face too steep to lie on at this speed.
 const SLIDE_OFF := 4.0
@@ -264,6 +265,7 @@ static func _build_tag_material() -> StandardMaterial3D:
 	_tag_material.albedo_texture = Palette.painted_texture()
 	_tag_material.uv1_triplanar = true
 	_tag_material.uv1_scale = Vector3.ONE / 1.4
+	LoosePaint.own(_tag_material, 0.0, true)
 	return _tag_material
 
 
@@ -678,6 +680,7 @@ static func _open_round_ball(wreckage: Node3D) -> void:
 	for view: MeshInstance3D in wreckage.find_children("*", "MeshInstance3D", true, false):
 		if not view is ShellBurst:
 			EnemyModelKit.wear(view)
+			LoosePaint.wear_view(view, LoosePaint.size_of(view, [view]))
 
 
 # One part of an older body on its own, off a machine that may still be alive.

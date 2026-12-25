@@ -301,6 +301,12 @@ static func _gives(row_id: String) -> bool:
 	return Rows.row(row_id).has("pilot")
 
 
+# The card that had the slot is still fading: taking the slot started that, so the words wait it out.
+func _old_card_leaving() -> bool:
+	var busy = _busy()
+	return busy != null and reading() and busy.clearing(SLOT)
+
+
 func _slot_free() -> bool:
 	var busy = _busy()
 	return busy == null or busy.showing() in ["", SLOT]
@@ -361,7 +367,7 @@ func _sync_layer() -> bool:
 		_free_card()
 		_gave_way = true
 	_behind_card = not paused and not covering and _gave_way and not _slot_free()
-	_card_waiting = covering or _behind_card or (not paused and not _has_card())
+	_card_waiting = covering or _behind_card or (not paused and (not _has_card() or _old_card_leaving()))
 	if not paused and not _card_waiting:
 		_gave_way = false
 	paused = paused or _card_waiting

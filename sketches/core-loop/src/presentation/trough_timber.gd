@@ -4,6 +4,7 @@ extends RefCounted
 # wall where the trough's wall is low. Models are read on the main thread, bake() runs on the course's worker, view() is
 # the main thread's again. Every piece of the trestle is one mesh, so a span that falls takes its timber along.
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const BEAM := preload("res://src/presentation/trough_beam.gdshader")
 const CRADLE := preload("res://assets/models/world_one/trough_cradle.glb")
@@ -251,6 +252,7 @@ func _material(slot: String) -> ShaderMaterial:
 		var out := ShaderMaterial.new()
 		out.shader = BEAM
 		out.set_shader_parameter("iron", slot.contains("iron"))
+		out.set_shader_parameter("lens_fade", LoosePaint.WHOLE)
 		dress_shell(out)
 		_materials[slot] = out
 	return _materials[slot]

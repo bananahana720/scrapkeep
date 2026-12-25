@@ -56,3 +56,9 @@ static func set_ground(dust: Color, amount: float, wet: float) -> void:
 	mat.set_shader_parameter("dust_color", dust)
 	mat.set_shader_parameter("dust_amount", amount)
 	mat.set_shader_parameter("wet", wet)
+
+
+# A copy of the paint, such as one that thins further off, stands on the same ground.
+static func share_ground(copy: ShaderMaterial) -> void:
+	for field: StringName in [&"dust_color", &"dust_amount", &"wet"]:
+		copy.set_shader_parameter(field, material().get_shader_parameter(field))

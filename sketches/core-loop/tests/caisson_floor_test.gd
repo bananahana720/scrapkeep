@@ -4,7 +4,7 @@ extends SceneTree
 # (a) both of its materials are on the park's warm list by name.
 # (b) every surface of every wedge differs from a material on that list, or from one in a listed model, in numbers and
 #     picture only. The lamps in the bulged boards keep the model's own.
-# PLANT --plant-own-shader -> (b) one wedge asks for a shader of its own
+# PLANT --plant-own-shader -> [(b) every surface is drawn with a warmed shader]: one wedge asks for a shader of its own
 
 const T := preload("res://tests/support/t.gd")
 const Deck := preload("res://src/combat/caisson_deck.gd")

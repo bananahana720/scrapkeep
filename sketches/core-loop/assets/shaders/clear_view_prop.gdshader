@@ -4,6 +4,7 @@ render_mode cull_disabled, diffuse_burley;
 // Posts, catwalk and ladders lean in over the bowl's lip. They open with the wall behind them.
 #define CHASE_LIP_INSET 1.8
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
+#include "res://assets/shaders/loose_fade.gdshaderinc"
 
 instance uniform float rout_fade = 0.0;
 // Nothing of this body is drawn nearer to the lens than this.
@@ -61,7 +62,7 @@ bool hides_ball(vec3 eye, mat4 view, vec2 pixel) {
 }
 
 void fragment() {
-	if (!IN_SHADOW_PASS && (length(VERTEX) < clear_m || (!FRONT_FACING && !double_sided)
+	if (!IN_SHADOW_PASS && (length(VERTEX) < clear_m || lens_cut(VERTEX, FRAGCOORD.xy) || (!FRONT_FACING && !double_sided)
 			|| (slender ? hides_ball(VERTEX, VIEW_MATRIX, FRAGCOORD.xy) : chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)))) { discard; }
 	if (!IN_SHADOW_PASS && rout_fade > 0.0 && fract(52.982 * fract(dot(FRAGCOORD.xy, vec2(0.06711, 0.00584)))) < rout_fade) { discard; }
 	// NORMAL already faces the lens on both sides: the engine turns it for back faces in a cull_disabled shader.

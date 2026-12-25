@@ -3,6 +3,7 @@ extends RefCounted
 const MakerSets := preload("res://src/build/maker_sets.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const Palette := preload("res://src/core/palette.gd")
+const Parts := preload("res://src/build/parts.gd")
 
 
 const STEAM_RADIUS := 7.0
@@ -321,7 +322,8 @@ func _on_landed(impact: float) -> void:
 func _on_part_gained(part_id: String, source: String) -> void:
 	var was_live := _live_without(part_id, MakerSets.MOSS)
 	refresh()
-	if not was_live or not _spare_armed or source in MOSS_SOURCES_SKIPPED or MakerSets.maker_of(part_id) == "":
+	if not was_live or not _spare_armed or source in MOSS_SOURCES_SKIPPED or MakerSets.maker_of(part_id) == "" \
+			or Parts.stacked_out(part_id, ctx.run.parts):
 		return
 	_spare_armed = false
 	ctx.run.add_part(part_id, "spare")

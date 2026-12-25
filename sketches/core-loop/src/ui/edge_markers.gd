@@ -339,7 +339,7 @@ func targets() -> Array[Dictionary]:
 				out.append_array(cage_targets())
 				out.append_array(_pocket_targets_now())
 		"gates":
-			var gate := _lamp_gate()
+			var gate := _lamp_gate() if not flow.leaves_by_the_net() else Vector3.INF
 			if gate.is_finite():
 				out.append({"at": gate, "kind": "reward_offered", "icon": "obj_gate", "over": gate + Vector3.UP * ARCH_TOP_M})
 		"victory":
