@@ -8,6 +8,7 @@
  "exit": {"kind": "drop", "speed_cruise": 1.0, "opens": "warden_broken"},
  "arrives": {"kind": "land", "speed_cruise": 0.95, "from": "pit headframe gate"},
  "play_rect": [-375, -650, 650, 1090],
+ "road_stones": true,
  "approach": {"to": "waking_shaft", "smoke": [0, -1100], "far_card": {"at": [0, -1080], "to": "waking_shaft", "size": [340, 150], "yaw_deg": 0}},
  "district_rows": [
   {"id": "malpais_basalt_tube", "name": "Malpais Basalt Tube", "rect": [-375, -650, 650, 470], "grade": "sinkhole_malpais_tube"},
@@ -15,7 +16,7 @@
   {"id": "deep_caisson_gallery", "name": "Deep Caisson Gallery", "rect": [-375, 200, 650, 240], "grade": "sinkhole_caisson_gallery"}
  ],
  "cable_rows": [],
- "landmark": {"id": "sinkhole", "kind": "sinkhole", "at": [0, 350], "size": [250, 120, 250], "yaw_deg": 0, "recipe": "landmark_sinkhole", "budget": "hero_landmark", "sight_top": [0, 140, 388], "sight_share": 0.85, "beacon": [0, 350], "reach_m": 45, "warden": {"family": "swarm", "mounting": "sinkhole", "anchor": [0, -99, 388], "path": [], "hardpoints": 3, "hardpoint_offsets": [[0, 1.6, 0], [20, 3, 5], [-20, 3, 5]], "harpoon_anchor": true}, "bay_dock": {"at": [0, 320], "facing_deg": 0}, "gate_slots": [{"at": [0, 305], "facing_deg": 180}], "light": "ancient_beam", "music": "landmark_hum", "fragment": "ancient_brood_count", "goal_stops": [{"at": [0, -338], "until": [-404, -350, 300, 20]}, {"at": [-12, 48], "until": [-404, 34, 300, 1090]}]},
+ "landmark": {"id": "sinkhole", "kind": "sinkhole", "at": [0, 350], "size": [250, 120, 250], "yaw_deg": 0, "recipe": "landmark_sinkhole", "budget": "hero_landmark", "sight_top": [0, 140, 388], "sight_share": 0.85, "beacon": [0, 350], "reach_m": 45, "warden": {"family": "swarm", "mounting": "sinkhole", "anchor": [0, -99, 388], "path": [], "hardpoints": 3, "hardpoint_offsets": [[0, 1.6, 0], [20, 3, 5], [-20, 3, 5]], "harpoon_anchor": true}, "bay_dock": {"at": [0, 320], "facing_deg": 0}, "gate_slots": [{"at": [0, 305], "facing_deg": 180}], "light": "ancient_beam", "music": "landmark_hum", "fragment": "ancient_brood_count", "goal_stops": [{"at": [-182, -470], "until": [-404, -486, 300, -350]}, {"at": [0, -338], "until": [-404, -350, 300, 20]}, {"at": [-12, 48], "until": [-404, 34, 300, 1090]}]},
  "waymarks": ["drop_in", "tube_mouth", "great_room", "landmark"],
  "routes": [
   {"id": "main", "from": "drop_in", "to": "landmark", "via": ["crater_breach", "lava_channel_12", "lava_channel_13", "lava_channel_14", "lava_channel_15", "lava_channel_16", "lava_channel_17", "lava_channel_18", "lava_channel_19", "lava_channel_20", "lava_channel_21", "tube_mouth", "corkscrew_approach", "great_room", "great_room_floor", "main_tube_lower_1", "main_tube_lower_2", "main_tube_lower_3", "main_tube_lower_4", "main_tube_lower_5", "main_tube_lower_6", "main_tube_lower_7", "main_tube_lower_8", "main_tube_lower_9", "main_tube_lower_10", "main_tube_lower_11", "gallery_ring", "caisson_bowl"]},
@@ -94,6 +95,7 @@
   {"id": "still_lake_level", "element": "ground", "landform": "lava_tube", "society": "none", "at": [5, 167], "y": null, "size": [102, -2.782, 206], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "ramp", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
   {"id": "still_lake_bed", "element": "ground", "landform": "lava_tube", "society": "none", "at": [5, 167], "y": null, "size": [102, -4.0, 206], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "talus_mesa", "hole": false, "budget": "landform", "routes": [], "fragment": "", "side_slope": 3.5, "end_slope": 3.5},
   {"id": "still_lake_way_in", "element": "ground", "landform": "lava_tube", "society": "none", "at": [-38, 134], "y": null, "size": [36, 2.782, 88], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "ramp", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
+  {"id": "still_lake_shore", "element": "ground", "landform": "lava_tube", "society": "none", "at": [58, 123], "y": null, "size": [14, 2.782, 102], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "ramp", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
   {"id": "still_lake_sill", "element": "ground", "landform": "lava_tube", "society": "none", "at": [81.6, 214.5], "y": null, "size": [26, 0.34, 9], "yaw_deg": 76.9, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "ridge", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
   {"id": "crosscut_drift", "element": "tunnel", "landform": "adit", "society": "mining", "at": [80, 82], "y": null, "size": [68, 4, 14], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "wash", "hole": false, "budget": "park_large", "routes": ["crosscut", "crosscut_east", "crosscut_return"], "fragment": ""},
   {"id": "west_cenote", "element": "flooded_cavern", "landform": "cenote_pool", "society": "none", "at": [-318, -205], "y": null, "size": [60, 0, 50], "yaw_deg": 0, "verb": "drop", "ride_fact": "", "home": "", "recipe": "", "stamp": "", "hole": false, "budget": "park_large", "routes": ["west_gallery", "cenote_floor"], "fragment": "lava_cone_note"},
@@ -155,6 +157,8 @@
   {"id": "gallery_ring_22", "element": "ledge", "landform": "sinkhole", "society": "mining", "at": [-37.8, 312.2], "y": null, "size": [16.1, 0, 15.0], "yaw_deg": 135.0, "verb": "roll", "ride_fact": "ride_ledge", "home": "", "recipe": "landmark", "stamp": "plateau", "hole": false, "budget": "landform", "routes": ["gallery_lap"], "fragment": ""},
   {"id": "gallery_ring_23", "element": "ledge", "landform": "sinkhole", "society": "mining", "at": [-26.8, 303.7], "y": null, "size": [16.1, 0, 15.0], "yaw_deg": 120.0, "verb": "roll", "ride_fact": "ride_ledge", "home": "", "recipe": "landmark", "stamp": "plateau", "hole": false, "budget": "landform", "routes": ["gallery_lap"], "fragment": ""},
   {"id": "gallery_ring_24", "element": "ledge", "landform": "sinkhole", "society": "mining", "at": [-13.8, 298.3], "y": null, "size": [16.1, 0, 15.0], "yaw_deg": 105.0, "verb": "roll", "ride_fact": "ride_ledge", "home": "", "recipe": "landmark", "stamp": "plateau", "hole": false, "budget": "landform", "routes": ["gallery_lap"], "fragment": ""},
+  {"id": "gallery_ring_way_up", "element": "ground", "landform": "sinkhole", "society": "none", "at": [0, 350], "y": null, "size": [164, 0, 164], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "lay", "hole": false, "budget": "landform", "routes": [], "fragment": "", "lay": {"path": [[0, 350, -99.96]], "ring_m": 61, "section": [[0, 0], [1, 0]], "blend_m": 20, "sector": [136, 180, 2]}},
+  {"id": "gallery_ring_floor", "element": "ground", "landform": "sinkhole", "society": "none", "at": [0, 350], "y": null, "size": [123, 0, 123], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "lay", "hole": false, "budget": "landform", "routes": [], "fragment": "", "lay": {"path": [[0, 350, -99.96]], "ring_m": 52, "section": [[0, 0], [9.5, 0]], "sector": [136, 183, 3]}},
   {"id": "skylight_1", "element": "drop", "landform": "lava_tube", "society": "none", "at": [-50, -8], "y": null, "size": [3.0, 0.5, 18], "yaw_deg": 0.0, "verb": "drop", "ride_fact": "ride_hop", "home": "roof_prop_crew", "recipe": "skylight_lip", "stamp": "", "hole": false, "budget": "park_large", "routes": [], "fragment": "", "fit": "seat"},
   {"id": "skylight_2", "element": "drop", "landform": "lava_tube", "society": "none", "at": [33, -41], "y": null, "size": [4.0, 0.5, 18], "yaw_deg": 33.7, "verb": "drop", "ride_fact": "ride_hop", "home": "", "recipe": "skylight_lip", "stamp": "", "hole": false, "budget": "park_large", "routes": [], "fragment": "", "fit": "seat"},
   {"id": "skylight_3", "element": "drop", "landform": "lava_tube", "society": "none", "at": [-46, -13], "y": null, "size": [4.0, 0.5, 18], "yaw_deg": -26.6, "verb": "drop", "ride_fact": "ride_hop", "home": "", "recipe": "skylight_lip", "stamp": "", "hole": false, "budget": "park_large", "routes": [], "fragment": "", "fit": "seat"},
@@ -223,7 +227,7 @@
  "activity_rows": [
   {"id": "great_room_camp", "activity": "enemy_camp", "site": "great_room", "at": [0, -20], "pack": ["burrower", "drill_crew", "lamp_swarm"], "pay": {"named": "pylon_capacitor", "rarities": ["common"]}},
   {"id": "east_chamber_bounty", "activity": "hauler_bounty", "site": "east_chamber", "at": [185, 34], "pack": [], "pay": {"rarities": ["common", "rare"]}},
-  {"id": "west_chamber_cache", "activity": "cracked_cache", "site": "west_chamber", "at": [-226, -18], "pack": [], "pay": {"rarities": ["rare"]}},
+  {"id": "west_chamber_cache", "activity": "cracked_cache", "site": "west_chamber", "at": [-226, -18], "face": [0, -1], "through": true, "pack": [], "pay": {"rarities": ["rare"]}},
   {"id": "malpais_ridge_relay", "activity": "hold_the_relay", "site": "lava_channel_18", "at": [-108, -388], "pack": [], "pay": {"rarities": ["common", "rare"]}},
   {"id": "caisson_balcony_cache", "activity": "cracked_cache", "site": "main_tube_lower_9", "at": [50.8, 230.2], "face": [1, -1], "pack": [], "pay": {"rarities": ["rare"]}, "bar": "blazing"}
  ],
@@ -339,7 +343,7 @@
  ],
  "survival_rows": [
   {"id": "cenote_great_room_yard", "form": "yard", "at": [18, -16]},
-  {"id": "malpais_cinder_bowl", "form": "muster", "at": [150, -215]}
+  {"id": "malpais_cinder_bowl", "form": "muster", "at": [-225, -170]}
  ],
  "fall_rows": [
   {"id": "great_roof_crew", "kind": "roof_slab", "at": [-50, -6], "yaw_deg": 60, "group": "great_roof", "posts": [[-1.6, -34], [1.6, -15], [14, -33], [27, -19], [-19, -27], [-16, -4]], "needs": 2, "falls_on": "roof_prop_crew"},

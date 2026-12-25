@@ -81,9 +81,11 @@ const LATCH_DIM := 0.12
 const BODY_WIDTH := 1000.0
 # How far the plate behind a block of numbers reaches past it.
 const PLATE_PAD := Vector2(UiTokens.GAP_XXL, UiTokens.GAP_L + UiTokens.GAP_XS)
-# The run ledger's window onto its lines; a won run's page has room for more of them.
+# The run ledger's window onto its lines; the rest scrolls.
 const LEDGER_WINDOW := 116.0
-const LEDGER_WINDOW_WON := 232.0
+# A won run's page keeps this much of the screen clear above its title and under its buttons, which is
+# 24 px on a 720 high window.
+const WON_FOOT := 30.0
 # A won run's numbers stand on the place just left, dimmed enough to read them.
 const WON_VEIL := 0.7
 const MEMO_FONT := UiTokens.BODY
@@ -897,7 +899,8 @@ func _step_veil_wait(delta: float) -> void:
 		return
 	_veil_wait -= delta
 	# "World reclaimed" is the last beat of a win: it follows the trophy and the new crew member.
-	if _state == "victory" and game.flow.win_still_telling():
+	# It darkens the picture, so where the player still rolls through the scene of the win it stays away.
+	if _state == "victory" and (game.flow.win_still_telling() or game.flow.roams()):
 		# Held just short of due, so it comes on the first frame after the telling ends.
 		_veil_wait = maxf(_veil_wait, 0.001)
 		return
@@ -1933,6 +1936,9 @@ func _fit_comic() -> void:
 	var line_h := _body.get_line_height() + _body.get_theme_constant("line_spacing")
 	var height := comic_height(_screen().y, _body.get_line_count() + _memo_lines(line_h), line_h)
 	height = minf(height, maxf(COMIC_MIN_HEIGHT, _screen().y - 470.0))
+	if game.flow.run_won:
+		var rest := _content.get_combined_minimum_size().y - _comic_row.get_combined_minimum_size().y
+		height = maxf(COMIC_MIN_HEIGHT, minf(height, _screen().y - 2.0 * WON_FOOT - rest))
 	comic.custom_minimum_size = Vector2(height * 0.75, height)
 
 
@@ -2062,8 +2068,9 @@ func _run_ledger() -> void:
 	plate.bg_color = Palette.CHARCOAL.lerp(Palette.COPPER, 0.09)
 	plate.border_width_left = 5
 	_recap.add_theme_stylebox_override("panel", plate)
-	var window := LEDGER_WINDOW_WON if game.flow.run_won else LEDGER_WINDOW
-	_recap.custom_minimum_size = Vector2(396.0, window + plate.get_margin(SIDE_TOP) + plate.get_margin(SIDE_BOTTOM))
+	# A won run's box is as tall as what is in it: its page has a comic page and three buttons to hold.
+	var held := 0.0 if game.flow.run_won else LEDGER_WINDOW + plate.get_margin(SIDE_TOP) + plate.get_margin(SIDE_BOTTOM)
+	_recap.custom_minimum_size = Vector2(396.0, held)
 	_recap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var scroll := ScrollContainer.new()
 	scroll.focus_mode = Control.FOCUS_ALL
@@ -2138,7 +2145,7 @@ func _run_ledger() -> void:
 	column.add_child(text)
 	# The window ends under the last line that fits whole, so no line is cut through; the rest scrolls.
 	scroll.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	column.sort_children.connect(func(): _end_on_a_line.call_deferred(scroll, column, window))
+	column.sort_children.connect(func(): _end_on_a_line.call_deferred(scroll, column))
 
 
 static func whole_lines(column: Control, window: float) -> float:
@@ -2155,9 +2162,10 @@ static func whole_lines(column: Control, window: float) -> float:
 	return end
 
 
-func _end_on_a_line(scroll, column, window: float) -> void:
+func _end_on_a_line(scroll, column) -> void:
 	if is_instance_valid(scroll) and is_instance_valid(column):
-		scroll.custom_minimum_size.y = whole_lines(column, window)
+		scroll.custom_minimum_size.y = whole_lines(column, LEDGER_WINDOW)
+		_fit_comic()
 
 
 func _summary_stats() -> void:
@@ -2245,9 +2253,9 @@ func _announce_ready() -> void:
 
 
 func ready_line(ms: int) -> String:
-	var open: int = game.flow.classes.filter(func(def): return game.pilot_unlocked(def)).size()
+	var open: int = game.flow.roster().filter(game.pilot_choosable).size()
 	var launch_set: String = game.tuning.option("profile") if game.tuning != null else "default"
-	return "SCRAPKEEP_MENU_READY ms=%d profile=%s pilots=%d/%d stages=%d" % [ms, launch_set, open, game.flow.classes.size(), game.flow.run_stage_count()]
+	return "SCRAPKEEP_MENU_READY ms=%d profile=%s pilots=%d/%d stages=%d" % [ms, launch_set, open, game.flow.roster().size(), game.flow.run_stage_count()]
 
 
 func _unstamp() -> void:
@@ -2303,11 +2311,11 @@ func _layout_backdrop() -> void:
 			_content.anchor_top = 0.62
 		elif _seal != null:
 			_veil.color = Color((load(VICTORY_SEAL_PATH) as Script).get("INK"), 0.91)
-		# The number plates reach past their rows; a won run's page has the height to give them.
+		# The number plates reach past their rows; a won run's page gives them more room than a lost one.
 		var won_page: bool = _state == "summary" and game.flow.run_won
 		if won_page:
 			_veil.color = Color((load(VICTORY_SEAL_PATH) as Script).get("INK"), WON_VEIL)
-		var gap := PLATE_PAD.y + UiTokens.GAP_S if won_page else float(UiTokens.GAP_S)
+		var gap := float(UiTokens.GAP_L if won_page else UiTokens.GAP_S)
 		_content.add_theme_constant_override("separation", int(gap) if _state in END_STATES else 24)
 		if not _walking:
 			_content.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -2544,7 +2552,7 @@ func _card_width(count: int) -> float:
 
 
 func roster_ready() -> bool:
-	return not _deck.is_empty() and _deck.size() == game.flow.classes.size()
+	return not _deck.is_empty() and _deck.size() == game.flow.roster().size()
 
 
 func roster_visible() -> bool:
@@ -2590,17 +2598,27 @@ func release_cockpit() -> Control:
 	return shot
 
 
+# Where a pilot's card lies in the deck. A card that is still to come is dealt now; -1 is a pilot with no card.
+func _seat_of(def: Resource) -> int:
+	var here := func(card): return card.def == def
+	var seat := _deck.find_custom(here)
+	while seat < 0 and _deal_card():
+		seat = _deck.find_custom(here)
+	return seat
+
+
 func wait_for_park(index: int) -> void:
-	if _boarding == index:
+	var seat := _seat_of(game.flow.classes[index])
+	if seat < 0 or _boarding == seat:
 		return
-	_boarding = index
+	_boarding = seat
 	end_prologue()
 	_choices.hide()
 	_shot = Boarding.new()
 	_shot.name = "Boarding"
 	_shot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_shot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	_shot.texture = _deck[index].portrait_texture()
+	_shot.texture = _deck[seat].portrait_texture()
 	_shot.custom_minimum_size = Vector2(760, 500)
 	_shot.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_shot.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2614,8 +2632,8 @@ func wait_for_park(index: int) -> void:
 
 
 func _deal_card() -> bool:
-	var classes: Array = game.flow.classes
-	var pilots: Array = classes.filter(game.pilot_unlocked)
+	var classes: Array = game.flow.roster()
+	var pilots: Array = classes.filter(game.pilot_choosable)
 	var waiting: Array = classes.filter(func(def): return def not in pilots)
 	var seats := ceili(waiting.size() * 0.5)
 	var columns := pilots.size() + seats
@@ -2653,7 +2671,7 @@ func _deal_card() -> bool:
 
 func _lock_card(card) -> void:
 	var class_card := load(CLASS_CARD_PATH) as Script
-	var lock := [not game.pilot_unlocked(card.def), String(class_card.call("unlock_hint", card.def, game.progress))]
+	var lock := [not game.pilot_choosable(card.def), String(class_card.call("unlock_hint", card.def, game.progress))]
 	if _deck_lock.get(card) != lock:
 		_deck_lock[card] = lock
 		card.set_locked(lock[0], lock[1])
@@ -2682,7 +2700,7 @@ func _deal_cards(delta: float) -> void:
 			stage.reset_intro_idle()
 	if _deal_wait > 0.0 or (stage != null and stage.intro_playing()):
 		return
-	if _deck.size() < game.flow.classes.size():
+	if _deck.size() < game.flow.roster().size():
 		_deal_card()
 
 

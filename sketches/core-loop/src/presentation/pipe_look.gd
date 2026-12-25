@@ -5,6 +5,7 @@ extends Node3D
 
 const AppShell := preload("res://src/core/app_shell.gd")
 const PipeSweep := preload("res://src/world/park/pipe_sweep.gd")
+const Heavy := preload("res://src/core/heavy.gd")
 const PipeWorks := preload("res://src/world/park/pipe_works.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const SpillwayScenery := preload("res://src/presentation/spillway_scenery.gd")
@@ -59,6 +60,8 @@ const SHARDS := 34
 const MISSING := 0.07
 const FLOOR_M := 3.0
 const MODELS := "res://assets/models/world_one/"
+## The light of a room is in it, so the first start can tell that one stands.
+const ROOM_GROUP := &"room_light"
 ## What the walls of the hall throw back at each other, in place of the open sky.
 const HALL_AMBIENT := Color(0.40, 0.36, 0.31)
 const HALL_AMBIENT_ENERGY := 1.0
@@ -162,7 +165,11 @@ static func raise(rows: Array, ground: Callable, ahead := false) -> Raised:
 			"post":
 				jobs.append(part.post.bind(row))
 			"runner":
-				jobs.append(TurbineRunner.stand.bind(part, row, deg_to_rad(float(row["tilt_deg"])), part._dice))
+				# The iron on its own, so that it can give on its pad under a blow.
+				var iron := Node3D.new()
+				iron.name = "Iron"
+				part.add_child(iron)
+				jobs.append(TurbineRunner.stand.bind(part, iron, row, deg_to_rad(float(row["tilt_deg"])), part._dice))
 	if hall.size != Vector3.ZERO:
 		var part := script.new() as Node3D
 		part.name = "hall"
@@ -214,6 +221,10 @@ static func dress(works: Node3D, rows: Array, ground: Callable, raised: Raised =
 				of[id].crane(row, works.crane(id))
 	raised.finish()
 	var parts := raised.parts
+	# Only now: until here a thread hung the pad beside this iron.
+	for row: Dictionary in rows:
+		if row["kind"] == "runner" and row.has("solid") and works.has_node(String(row["id"])):
+			Heavy.draw(works.get_node(String(row["id"])).get_child(-1) as Node3D, of[String(row["id"])].get_node("Iron"))
 	for row: Dictionary in rows:
 		if row.get("kind", "") == "pipe" and row.has("smoke_m") and of.has(String(row["id"])):
 			ChimneySmoke.over(of[String(row["id"])], Vector3(row["from"][0], row["from"][1], row["from"][2]), float(row["radius"]), float(row["smoke_m"]))
@@ -266,6 +277,7 @@ static func dress(works: Node3D, rows: Array, ground: Callable, raised: Raised =
 ## Keeps the light of the sky out of the room, for the ball and the enemies in it too.
 static func _indoors(hall: AABB) -> ReflectionProbe:
 	var probe := ReflectionProbe.new()
+	probe.add_to_group(ROOM_GROUP)
 	probe.interior = true
 	probe.box_projection = true
 	probe.size = hall.size
@@ -878,7 +890,7 @@ func _side_wall(walls: Iron, a: PipeSweep.Frame, b: PipeSweep.Frame, side: float
 				var foot: Vector3 = corner[0]
 				var lip: Vector3 = corner[1]
 				if lip.y - floor_y > 0.1:
-					walls.flat(foot, lip - foot, out * float(part[2]), corner[2], walls.pour(Iron.Scan.BOARDS, 0.8))
+					walls.flat(foot, lip - foot, out * float(part[2]), corner[2], Iron.shell(walls.pour(Iron.Scan.BOARDS, 0.8)))
 
 
 ## A wall or a roof of the building, told apart by the side it is thinnest on.

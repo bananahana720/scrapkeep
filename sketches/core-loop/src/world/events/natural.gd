@@ -25,6 +25,7 @@ const StormSeek := preload("res://src/world/events/storm_seek.gd")
 const SiltBoil := preload("res://src/combat/silt_boil.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Crest := preload("res://src/world/events/ground_mark.gdshader")
+const EdgeLine := preload("res://src/world/events/footprint_line.gdshader")
 const FOAM := preload("res://assets/textures/fx/nb3_fx_wind_ribbon.png")
 const FOAM_SET := "spill_flood"
 const FOAM_PARKS := ["park_dam", "park_flume"]
@@ -740,7 +741,7 @@ func _hazard(row: Dictionary, state: Dictionary, ctx: Dictionary) -> void:
 		return
 	if hits_enemies:
 		HazardHits.strike(get_tree(), func(point: Vector3) -> bool: return _in_strike(state, point), row.kind,
-			ENEMY_STRIKE_DAMAGE, ENEMY_TOSS, state.struck)
+			ENEMY_STRIKE_DAMAGE, ENEMY_TOSS, state.struck, Callable(), true)
 		if row.kind == "lightning" and state.phase == "live" and not _seek_exempt(ctx.ball):
 			_seek(row, state, ctx)
 	if state.hit or not _in_strike(state, ctx.ball):
@@ -772,7 +773,7 @@ func _seek(row: Dictionary, state: Dictionary, ctx: Dictionary) -> void:
 			_publish("lightning_mark_landed", hazard.centre)
 			if hazard.contains(ball):
 				_strike_ball(row, ball)
-			HazardHits.strike(get_tree(), hazard.contains, row.kind, ENEMY_STRIKE_DAMAGE, ENEMY_TOSS, {}))
+			HazardHits.strike(get_tree(), hazard.contains, row.kind, ENEMY_STRIKE_DAMAGE, ENEMY_TOSS, {}, Callable(), true))
 	if seek.tells > told:
 		_publish("lightning_mark", seek.pending().centre)
 
@@ -808,7 +809,7 @@ func _flood(row: Dictionary, state: Dictionary, ctx: Dictionary) -> void:
 		state.sweep_s = FLOOD_SWEEP_S
 		var at: Vector3 = state.at
 		HazardHits.strike(get_tree(), deep, row.kind, FLOOD_ENEMY_DAMAGE, FLOOD_TOSS, {},
-			func(point: Vector3) -> Vector3: return Vector3(point.x - at.x, 0.5, point.z - at.z))
+			func(point: Vector3) -> Vector3: return Vector3(point.x - at.x, 0.5, point.z - at.z), true)
 	var ball: Vector3 = ctx.ball
 	var velocity: Vector3 = ctx.get("velocity", Vector3.ZERO)
 	var slow := SpeedTier.of(Vector2(velocity.x, velocity.z).length(), _cruise()) < SpeedTier.CRUISE
@@ -848,6 +849,9 @@ func _mark(row: Dictionary, geometry: Dictionary, landed := false) -> Node3D:
 	mesh.mesh = surfaces.Style.mesh
 	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mesh.material_override = _ink(spec, geometry)
+	if surfaces.has("CrawlingCrack"):
+		# A sheet of dust stands metres tall. Solid red, it read as a bar across the view and hid the edge line.
+		_thin(mesh.material_override as StandardMaterial3D)
 	mark.add_child(mesh)
 	if surfaces.has("Footprint"):
 		var boundary := Node3D.new()
@@ -856,9 +860,32 @@ func _mark(row: Dictionary, geometry: Dictionary, landed := false) -> Node3D:
 		var outline := MeshInstance3D.new()
 		outline.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		outline.mesh = surfaces.Footprint.mesh
-		outline.material_override = Palette.unshaded(spec.color)
+		outline.material_override = _edge_line(spec, geometry)
 		boundary.add_child(outline)
 	return mark
+
+
+# See-through by a texture, so the material keeps the row's colour.
+static func _thin(material: StandardMaterial3D) -> void:
+	var haze := Gradient.new()
+	haze.offsets = PackedFloat32Array([0.0])
+	haze.colors = PackedColorArray([Color(1.0, 1.0, 1.0, 0.22)])
+	var texture := GradientTexture1D.new()
+	texture.gradient = haze
+	texture.width = 4
+	material.albedo_texture = texture
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+
+
+static func _edge_line(spec: Dictionary, geometry: Dictionary) -> ShaderMaterial:
+	var line := ShaderMaterial.new()
+	line.shader = EdgeLine
+	line.set_shader_parameter("tone", spec.color)
+	line.set_shader_parameter("rim_tone", Palette.CHARCOAL)
+	line.set_shader_parameter("centre", Vector2(geometry.at.x, geometry.at.z))
+	line.set_shader_parameter("axis", Vector2.RIGHT.rotated(-geometry.yaw))
+	line.set_shader_parameter("half", geometry.half)
+	return line
 
 
 static func _ink(spec: Dictionary, geometry: Dictionary) -> Material:

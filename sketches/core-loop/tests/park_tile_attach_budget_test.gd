@@ -30,8 +30,8 @@ func _run() -> void:
 	t.check("never more than TILES_PER_FRAME a frame", not ParkTerrain.tile_fits(ParkTerrain.TILES_PER_FRAME, 0, budget, 0))
 
 	# Rule (#512 4080 probe, w29 seed 3): a played attach adds no body until every tile's Jolt shape is built on the
-	# pool. It makes TILES_PER_FRAME holders a step, starts the build on the step that makes the last, then adds
-	# TILES_PER_FRAME bodies a step, which take the built shapes (no Jolt build on the main thread).
+	# pool. It makes TILES_PER_FRAME holders a step, starts the build on the step that makes the last, then puts the shapes of
+	# TILES_PER_FRAME tiles a step into the body, built as they are (no Jolt build on the main thread).
 	# The holder cap is wall-clock (SHAPE_BUDGET_USEC), so a loaded box may make fewer in a step; never more, never none.
 	var steps := 0
 	var odd_steps := 0
@@ -60,27 +60,26 @@ func _run() -> void:
 		tile_steps += 1
 	# One more step than the tile frames: the ground reports built on a frame that adds no tile.
 	t.check("frame by frame, the step drains every tile and reports the ground built a frame later",
-		ground.phase == ParkTerrain.Phase.READY and ground.tiles.size() == ParkTerrain.TILE_COUNT and tile_steps == ceili(float(ParkTerrain.TILE_COUNT) / ParkTerrain.TILES_PER_FRAME) + 1,
-		"%d steps, %d tiles" % [tile_steps, ground.tiles.size()])
-	if ground.tiles.is_empty():
+		ground.phase == ParkTerrain.Phase.READY and ground.tile_count() == ParkTerrain.TILE_COUNT and tile_steps == ceili(float(ParkTerrain.TILE_COUNT) / ParkTerrain.TILES_PER_FRAME) + 1,
+		"%d steps, %d tiles" % [tile_steps, ground.tile_count()])
+	if ground.tile_count() == 0:
 		quit(t.verdict())
 		return
-	var first: CollisionShape3D = ground.tiles[0].get_child(0)
+	var first: CollisionShape3D = ground.tile_shapes(0)[0]
 	t.eq("the collider stores the bounds of the baked heightfield", first.shape.get_meta(ShapeBounds.BOUNDS, AABB()), _tile_bounds(0))
 	t.check("a prebuilt tile carries its heights as built", first.shape is HeightMapShape3D and (first.shape as HeightMapShape3D).map_data == _full_tile(0) and ground._holders.all(func(h): return h == null))
 
 	# The prebuilt tile collides as a cold one: rays down on the wave and across cell diagonals hit the same point and normal.
 	var cold_twin := _ground()
-	cold_twin._add_tile(0)
+	cold_twin._attach_step(-1)
 	var space := root.get_world_3d().direct_space_state
 	var ray_misses := 0
 	for k in 40:
 		var at := Vector3(1.3 + k * 3.7, 20.0, 0.7 + k * 3.9)
 		var hits := []
-		for body: StaticBody3D in [ground.tiles[0], cold_twin.tiles[0]]:
-			var other: StaticBody3D = cold_twin.tiles[0] if body == ground.tiles[0] else ground.tiles[0]
+		for other: Node3D in [cold_twin, ground]:
 			var q := PhysicsRayQueryParameters3D.create(at, at + Vector3.DOWN * 40.0)
-			q.exclude = [other.get_rid()]
+			q.exclude = [other.tile_shapes(0)[0].get_parent().get_rid()]
 			hits.append(space.intersect_ray(q))
 		if hits[0].is_empty() or hits[1].is_empty() or hits[0]["position"] != hits[1]["position"] or hits[0]["normal"] != hits[1]["normal"]:
 			ray_misses += 1
@@ -94,7 +93,7 @@ func _run() -> void:
 		mid._attach_step(1 << 62)
 	mid.finish()
 	t.check("finish mid-make adds every tile and leaves no build behind",
-		mid.phase == ParkTerrain.Phase.READY and mid.tiles.size() == ParkTerrain.TILE_COUNT and mid._shape_group == -1 and not mid._shape_space.is_valid())
+		mid.phase == ParkTerrain.Phase.READY and mid.tile_count() == ParkTerrain.TILE_COUNT and mid._shape_group == -1 and not mid._shape_space.is_valid())
 	mid.queue_free()
 
 	# A stage freed while the pool builds its shapes waits for the build and frees the space (no RID leak at exit).
@@ -106,7 +105,7 @@ func _run() -> void:
 	var landing := _ground()
 	landing._attach_step(-1)
 	t.check("the landing's finish adds every tile at once, whatever the cost",
-		landing.phase == ParkTerrain.Phase.READY and landing.tiles.size() == ParkTerrain.TILE_COUNT)
+		landing.phase == ParkTerrain.Phase.READY and landing.tile_count() == ParkTerrain.TILE_COUNT)
 	landing.queue_free()
 
 	# Rule (flume Warden prebuild on the 4080, #512 probe rows): the region maps rebuild colour

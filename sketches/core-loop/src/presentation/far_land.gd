@@ -32,6 +32,9 @@ const ROWS := {
 	"hole": {"land": "plateau", "sky": "golden", "y": -162.0, "beds": true, "lake": 124.0},
 	"camp": {"land": "plateau", "sky": "evening", "y": -150.0, "beds": true, "home": Vector3(3000.0, 0.0, 3000.0), "sun": LATE},
 }
+# What the far shaders call the sky values of a look (time_sky.gdshader).
+const OWN_SKY := {"own_sky": "own_sky", "own_top": "top_tint", "own_horizon": "horizon_tint", "own_recolor": "recolor",
+	"own_highlight": "highlight", "own_energy": "energy"}
 # Each ring's half width, its first layer of shape (slopes, open sky, shore), its sun layer in the park's own file
 # and its marks: washes and tracks, or in mining country spoil at 0 and lava at 1.
 const LEVELS := {"Collar": [1400.0, 2, 6, 7], "Near": [3072.0, 0, 1, 4], "Wide": [12288.0, 0, 0, 4]}
@@ -104,14 +107,14 @@ static func lend(stage_root: Node3D, arena: Node3D, map: String, environment: En
 	return land
 
 
+# The arena's own land goes with the arena, and so does land whose stage is gone or has new land by now.
 func give_back(stage_root: Node3D) -> void:
 	show_towers(false)
-	if stage_root == null or top_level:
-		return
-	if stage_root.has_node(NAME):
+	if top_level or stage_root == null or stage_root.has_node(NAME):
 		queue_free()
 	else:
-		reparent(stage_root)
+		# The whole game may be on its way out, and then the land has no place in the world to keep.
+		reparent(stage_root, false)
 		transform = Transform3D.IDENTITY
 
 
@@ -691,6 +694,17 @@ func _exit_tree() -> void:
 
 
 # The far land takes the park's own sun, sky and fog, so weather and districts reach it too.
+# The sky values of a look that brings its own sky, by the names the far shaders know. Any other look leaves the scan as it is.
+func _own_sky() -> Dictionary:
+	var paint := _environment.sky.sky_material as ShaderMaterial if _environment.sky != null else null
+	if paint == null or not paint.get_shader_parameter("own_sky"):
+		return {"own_sky": 0.0}
+	var values := {}
+	for key: String in OWN_SKY:
+		values[key] = paint.get_shader_parameter(OWN_SKY[key])
+	return values
+
+
 func follow_light() -> void:
 	if _environment == null or _paints.is_empty():
 		return
@@ -704,7 +718,7 @@ func follow_light() -> void:
 	var own: Dictionary = _row.get("sun", {})
 	var way := Basis.from_euler(own.rotation * (PI / 180.0)).z if own.has("rotation") else sun.global_basis.z
 	var now := [weakref(sun), own.get("colour", sun.light_color), own.get("energy", sun.light_energy), way, _environment.fog_light_color,
-		_environment.fog_density if _environment.fog_enabled else 0.0, _environment.ambient_light_color, _environment.ambient_light_energy]
+		_environment.fog_density if _environment.fog_enabled else 0.0, _environment.ambient_light_color, _environment.ambient_light_energy, _own_sky()]
 	if _seen.size() == now.size() and _seen.slice(1) == now.slice(1):
 		return
 	_seen = now
@@ -724,4 +738,6 @@ func follow_light() -> void:
 			paint.set_shader_parameter("fill_energy", fill.light_energy if fill.visible else 0.0)
 			paint.set_shader_parameter("fill_way", fill.global_basis.z)
 		paint.set_shader_parameter("sky_turn", SKIES[_row.sky] + atan2(way.x, way.z) / TAU)
+		for key: String in _seen[8]:
+			paint.set_shader_parameter(key, _seen[8][key])
 		paint.set_shader_parameter("sky_colour", _environment.ambient_light_color)
