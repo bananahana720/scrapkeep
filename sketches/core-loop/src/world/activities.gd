@@ -960,7 +960,7 @@ func _plan(map, entry_data: Dictionary) -> Dictionary:
 			out.append({"kind": "row", "id": String(variant_spec["id"]), "at": variant_spec["at"], "spec": variant_spec})
 	if _graph != null:
 		var pool: PackedInt32Array = entry_data.pool
-		var trade_spec := TradePockets.stage_site(_graph, map, ctx.run, ctx.rng.seed, pool)
+		var trade_spec := TradePockets.stage_site(_graph, map, ctx.run, ctx.rng.seed, pool, TradePockets.counters_stand.bind(ctx.terrain.height))
 		if not trade_spec.is_empty():
 			out.append({"kind": "trade", "id": trade_spec.id, "at": trade_spec.at, "spec": trade_spec})
 		if _draw_map != _graph_map:
@@ -1422,11 +1422,11 @@ func _build_trade(s: Site) -> void:
 		spec["id"] = "trade_%d_%s_%d" % [ctx.run.stage, s.trade.interior_id, i]
 		var device := StakeDevices.new()
 		s.add_child(device)
-		device.position = Vector3(-4.0 if i == 0 else 4.0, 0.0, 0.0)
+		device.position = Vector3(TradePockets.COUNTER_X[i], 0.0, 0.0)
 		# Each counter stands on its own ground, not at the height of the stall's middle.
 		var stand := s.transform * device.position
 		var drop: float = ctx.terrain.height(stand.x, stand.z) - stand.y
-		if absf(drop) <= COUNTER_SEAT_M:
+		if absf(drop) <= TradePockets.COUNTER_SEAT_M:
 			device.position.y += drop
 		device.setup(ctx, ctx.root.get_node("Interact"), spec)
 		if _site_parent == null:
@@ -3653,8 +3653,6 @@ const PLATE_H := 0.1
 const PLATE_FACE_RADIUS := 0.78
 const PLATE_FACE_RAISE := 0.06
 const PLATE_GLOW := 0.6
-# How far a trade counter may settle from its stall's height; further is a deck, not a slope.
-const COUNTER_SEAT_M := 4.0
 
 
 func _build_housing_props() -> void:
