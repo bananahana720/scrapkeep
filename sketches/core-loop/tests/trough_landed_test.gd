@@ -7,6 +7,8 @@ extends SceneTree
 #     At 60, 90 and 120 steps a second; `-- hz=60` takes one of them.
 # (c) Heard by a ball that fell into the canyon at the broken bridge: the near half groans from its own place, and a
 #     second later or more it falls and booms where it lands, each once. At the same rates.
+#     Seen by it without turning the camera: chips come off the beams above, 4 to 18 m ahead, from the groan until the
+#     landing, and then the dust rolls past it from the side of the fall and is gone.
 # (b) The hoops of a half of the bridge that went to pieces early go with it and never come back.
 
 const Game := preload("res://src/game.gd")
@@ -26,6 +28,7 @@ const AWAY_TICKS := 12
 const BELOW_M := 34.0
 const BEFORE_M := 75.0
 const HEARS_S := 12.0
+const CHIPS_M := Vector2(4.0, 18.0)
 
 var _game
 var _course
@@ -150,6 +153,11 @@ func _heard_below(hz: int) -> void:
 	var solid_s := INF
 	var wreck: CollisionShape3D = _course.get_node("Bridge/NearHalfWreck").get_child(0)
 	var until: float = clock[0] + HEARS_S
+	var signs = _course.get_node("Flood/BridgeSigns")
+	var flat := func(v: Vector3) -> Vector3: return Vector3(v.x, 0.0, v.z)
+	var fall_side: Vector3 = flat.call(trough.line.at((near.x + near.y) * 0.5) - spot).normalized()
+	var chips := {"first": INF, "last": -INF, "odd": 0, "seen": 0}
+	var dust := {"first": INF, "last": -INF, "from": -INF, "to": INF, "on_ball": 0}
 	while clock[0] < until:
 		_game.player.reset_to(spot, Vector3.ZERO)
 		await physics_frame
@@ -158,6 +166,19 @@ func _heard_below(hz: int) -> void:
 			down = clock[0]
 		if solid_s == INF and not wreck.disabled:
 			solid_s = clock[0]
+		for from: Vector3 in signs.trickles():
+			chips.first = minf(chips.first, clock[0])
+			chips.last = maxf(chips.last, clock[0])
+			var off: float = flat.call(from - spot).length()
+			chips.odd += int(off < CHIPS_M.x or off > CHIPS_M.y or from.y < spot.y + 4.0)
+			chips.seen += int(_game.camera.cam.is_position_in_frustum(Vector3(from.x, spot.y + 2.0, from.z)))
+		for at: Vector3 in signs.clouds():
+			dust.first = minf(dust.first, clock[0])
+			dust.last = maxf(dust.last, clock[0])
+			var gap: float = flat.call(at - spot).dot(fall_side)
+			dust.from = maxf(dust.from, gap)
+			dust.to = minf(dust.to, gap)
+			dust.on_ball += int(flat.call(at - spot).length() < 8.0)
 	_game.ctx.events.world_fact.disconnect(hear)
 	var middle: Vector3 = trough.line.at((near.x + near.y) * 0.5)
 	var groans := heard.filter(func(one: Array) -> bool: return one[0] == "trestle_groan" and one[2].distance_to(middle) < 1.0)
@@ -166,6 +187,10 @@ func _heard_below(hz: int) -> void:
 	_t.check("(c) %d Hz: the near half groans once, from its own place, when the ball is down" % hz, groans.size() == 1 and down < INF and groans[0][1] >= down + 0.45, said.left(700))
 	_t.check("(c) %d Hz: it booms once where it lands, as it lands, and lower than it stood" % hz,
 		groans.size() == 1 and booms.size() == 1 and booms[0][1] >= groans[0][1] + 1.0 and absf(booms[0][1] - solid_s) < 0.05 and booms[0][2].y < middle.y - 3.0, said.left(700))
+	var groan_s: float = groans[0][1] if groans.size() == 1 else INF
+	_t.check("(c) %d Hz: chips fall ahead in the picture from the groan until it lands" % hz, absf(chips.first - groan_s) < 0.1 and absf(chips.last - solid_s) < 0.1 and chips.odd == 0 and chips.seen > 0, "groan %.2f, solid %.2f, %s" % [groan_s, solid_s, chips])
+	_t.check("(c) %d Hz: the dust of the landing comes from the side of the fall, goes past the ball and is gone" % hz,
+		absf(dust.first - solid_s) < 0.1 and dust.from > 15.0 and dust.to < -15.0 and dust.on_ball == 0 and dust.last < solid_s + 5.0 and signs.get_children().all(func(a: Node3D) -> bool: return not a.visible), "solid %.2f, %s" % [solid_s, dust])
 
 
 func _early(title: String) -> void:

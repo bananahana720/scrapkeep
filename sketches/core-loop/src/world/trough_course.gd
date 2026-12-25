@@ -644,6 +644,10 @@ func _process(delta: float) -> void:
 		_flood.show_ride(model, _ctx.player.shown_position(), _ctx.player.state.velocity, delta)
 		_flood.show_bow(model.sag, model.tip)
 		_flood.show_lift(_lift if _lift_armed else Vector3.INF, model.on_ground_line)
+		if _bridge != null:
+			var velocity: Vector3 = _ctx.player.state.velocity
+			var looks: Vector3 = -_ctx.camera.cam.global_basis.z if _ctx.camera != null else velocity
+			_flood.show_near_half(model, _ctx.player.shown_position(), velocity, looks, _bridge.near_lies(), _bridge.near_landed_s(), delta)
 
 
 # For the fight at the end of the ride: one of the held spans comes down, as soon as one is clear of the player.

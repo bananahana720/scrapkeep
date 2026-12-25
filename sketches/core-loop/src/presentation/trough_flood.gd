@@ -8,6 +8,7 @@ const TroughRide := preload("res://src/world/trough_ride.gd")
 const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const Anchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 const FloodDrift := preload("res://src/presentation/flood_drift.gd")
+const BridgeSigns := preload("res://src/presentation/bridge_signs.gd")
 const WATER := preload("res://src/world/trough_water.gdshader")
 const FALL := preload("res://src/world/trough_fall.gdshader")
 
@@ -44,6 +45,7 @@ var _lip: Node3D
 var _splash: Node3D
 var _dust: Array[Node3D] = []
 var _way_back: Node3D
+var _signs: BridgeSigns
 var _flow := 0.0
 var _slip := 0.0
 var _was_caught := false
@@ -80,6 +82,10 @@ func setup(of: Trough, sheets: Array, fall: Mesh, shell: ShaderMaterial) -> void
 	_drift = FloodDrift.new()
 	_drift.setup(of, shell.get_shader_parameter("boards_ah"))
 	add_child(_drift)
+	if of.break_span > 0:
+		_signs = BridgeSigns.new()
+		_signs.setup(of)
+		add_child(_signs)
 	if fall != null:
 		var curtain := ShaderMaterial.new()
 		curtain.shader = FALL
@@ -192,6 +198,7 @@ func _show_dust(ride: TroughRide) -> void:
 	for i in _dust.size():
 		var late := ride.breaking_s - DUST_S[i] if ride != null and ride.breaking_s >= 0.0 else -1.0
 		_dust[i].set_level(clampf(1.0 - late / DUST_FOR_S, 0.0, 1.0) if late >= 0.0 else 0.0, late < 0.0 or late > DUST_FOR_S)
+		_dust[i].visible = late >= 0.0 and late < DUST_FOR_S * 2.0
 
 
 func _show_splash(ride: TroughRide, ball: Vector3, velocity: Vector3, delta: float) -> void:
@@ -214,6 +221,12 @@ func show_bow(sag: float, tip: float) -> void:
 		_sheets[0].material_override.set_shader_parameter("bow", Vector2(sag, tip))
 		_fall.position.y = up_m
 		_lip.position.y = _trough.line.at(_trough.spans[_trough.break_span].x).y - 3.0 + up_m
+
+
+# The near half of the bridge calls, falls and has lain at `lies` for `landed_s` seconds, or below 0.
+func show_near_half(ride: TroughRide, ball: Vector3, velocity: Vector3, looks: Vector3, lies: Vector3, landed_s: float, delta: float) -> void:
+	if _signs != null:
+		_signs.show_signs(ride, ball, velocity, looks, lies, landed_s, delta)
 
 
 # The lift that throws back onto the trough blows a tall plume, so a rider who fell out sees and hears where it stands.
