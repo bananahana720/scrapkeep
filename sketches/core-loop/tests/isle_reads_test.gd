@@ -263,10 +263,15 @@ func _wheels() -> void:
 				laid = ""
 			t.check("a wheel that takes nobody is dark, one that runs is bare (%s, %s gone)" % [wheel.first, driver.gone],
 					laid == ("" if left > 0 else "ring_dark.gdshader"), laid)
-	ropes.leave_signs(machines)
+	var events := Events.new()
+	root.add_child(events)
+	ropes.leave_signs(machines, events.stage_entered)
 	ropes.free()
 	var left := get_nodes_in_group(Moorings.SIGN_GROUP).filter(func(board: Node) -> bool: return not board.runs and not T.plant_active("--plant-gone"))
 	t.eq("the posts stay in the park when the fight is over, bare", left.size(), 2)
+	events.stage_entered.emit(5, false)
+	t.eq("they go when the park is entered again", get_nodes_in_group(Moorings.SIGN_GROUP).filter(func(board: Node) -> bool: return not board.is_queued_for_deletion()).size(), 0)
+	events.free()
 	var again := Moorings.new()
 	world.add_child(again)
 	again.build(Floor.new(), Islands.FEET, Islands.TOPS)

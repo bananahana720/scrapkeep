@@ -3,7 +3,9 @@ extends "res://tests/isle_again_test.gd"
 
 # The four posts by the Islands' two starting wheels in the real game: they stand on the ground when the fight is built, and a
 # ball breaks one, as it breaks other things of the park. A retry builds them new. When the Warden is beaten the ones that are
-# left stay in the park with their sails down, and a ball still breaks them.
+# left stay in the park with their sails down, and a ball still breaks them. When the park is loaded again with the Warden
+# beaten, from the title or by a game that was closed, none is built and nothing stands in their places.
+# PLANT --plant-built -> [no post is built]
 # PLANT --plant-few -> [four posts stand]
 # PLANT --plant-hard -> [a ball breaks a post]
 # PLANT --plant-lost -> [the posts that are left stay when he is beaten]
@@ -38,9 +40,52 @@ func _go() -> void:
 			t.check(_named("their sails are down"), sails.global_position.y < _floor(sails.global_position.x, sails.global_position.z) + 7.0, "%.1f m up" % (sails.global_position.y - _floor(sails.global_position.x, sails.global_position.z)))
 	if not _whole().is_empty():
 		await _ram("", "when he is beaten")
+	await _until(func() -> bool: return _tip_up() < 0.0, 20.0)
+	game.player.reset_to(Vector3(-60, _floor(-60, 430) + 1.0, 430))
+	await _until(func() -> bool: return _road() != null, 3.0)
+	await _wait(0.8)
+	game.flow.show_title()
+	await _wait(0.5)
+	t.check(_named("Continue takes the run up from the title"), game.flow.resume_run())
+	await _none_stand("after the title")
+	t.check(_named("Continue takes the run up in a new game"), await run.again())
+	game = run.game
+	await run.built()
+	await _none_stand("in a new game")
 	run.close()
 	await _wait(0.1)
 	quit(t.verdict())
+
+
+func _none_stand(when: String) -> void:
+	await _until(func() -> bool: return _rig() != null and _road() != null, 8.0)
+	t.check(_named("the Warden is beaten %s" % when), not game.flow.sealed and not is_instance_valid(game.flow.warden))
+	if T.plant_active("--plant-built"):
+		for wheel: Dictionary in Islands.WHEELS:
+			var board: Node3D = _rig().wheel_sign()
+			board.add_to_group(Moorings.SIGN_GROUP)
+			board.transform = Transform3D(Basis.looking_at(wheel.way), wheel.mouth)
+			game.world.contraptions[5].add_child(board)
+	await _wait(0.5)
+	t.check(_named("no post is built %s" % when), _signs().is_empty() and _whole().is_empty(), "%d signs, %s" % [_signs().size(), _whole()])
+	for wheel: Dictionary in Islands.WHEELS:
+		for side: float in [-1.0, 1.0]:
+			var at: Vector3 = wheel.mouth + wheel.way.normalized().cross(Vector3.UP) * Islands.POSTS_M * side
+			at.y = _floor(at.x, at.z) + 3.0
+			var probe := PhysicsShapeQueryParameters3D.new()
+			probe.shape = SphereShape3D.new()
+			probe.shape.radius = 1.2
+			probe.transform.origin = at
+			var met := []
+			for hit in game.player.body().get_world_3d().direct_space_state.intersect_shape(probe):
+				met.append(hit.collider.name)
+			var way := Vector3.BACK
+			game.run.hp = game.run.max_hp
+			game.player.reset_to(Vector3(at.x, _floor(at.x, at.z - 5.0) + Tuning.RADIUS * 1.05, at.z - 5.0), way * 8.0)
+			await _until(func() -> bool: return game.player.shown_position().z > at.z + 3.0, 3.0)
+			var end: Vector3 = game.player.shown_position()
+			t.check(_named("nothing stands in a post's place %s" % when), met.is_empty() and end.z > at.z + 3.0 and absf(end.x - at.x) < 1.5,
+					"(%.0f, %.0f): %s, the ball came %.1f m past it, %.1f m aside" % [at.x, at.z, met, end.z - at.z, end.x - at.x])
 
 
 func _signs() -> Array[Node]:

@@ -567,7 +567,7 @@ func _strike(w, v: Vector3) -> void:
 		w.apply_posture_hit({"knot": true, "dealt": 0.0})
 		var park = _machines(w)
 		if park != null:
-			_view.leave_signs(park)
+			_view.leave_signs(park, w.fleet.ctx.events.stage_entered)
 		_view.break_chain(w.global_position)
 		_clear_marks()
 		if is_instance_valid(_rig):

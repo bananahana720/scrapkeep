@@ -305,12 +305,14 @@ func break_sign(first: String, at: Vector3) -> void:
 			row.sign.break_at(at)
 
 
-# The fight ends, and what is left of the signs stays in the park, bare.
-func leave_signs(park: Node) -> void:
+# The fight ends, and what is left of the signs stays in the park, bare, for this visit. When the park is entered again its
+# list of breakable things is a new one, and no post may stand that a ball cannot break.
+func leave_signs(park: Node, entered: Signal) -> void:
 	for row in _wheels:
 		if row.sign != null:
 			row.sign.run(false)
 			row.sign.reparent(park)
+			entered.connect(row.sign.queue_free.unbind(2))
 			row.sign = null
 
 
