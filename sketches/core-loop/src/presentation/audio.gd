@@ -477,6 +477,12 @@ func _lane_of(kind: String, sound: String) -> String:
 	return MixRows.lane_of(sound, _is_telegraph(kind, sound) or sound.ends_with("_tell"), shot)
 
 
+# The lane a voice was started in. The same sound may since have started in another one.
+func _lane_of_voice(id: int) -> String:
+	var lane := id >> LANE_SHIFT
+	return "" if lane == 0 else String(MixRows.LANES.keys()[lane - 1])
+
+
 func _voices_of(id: int) -> AudioStreamPlaybackPolyphonic:
 	var lane := id >> LANE_SHIFT
 	return _sfx if lane == 0 else _lanes[lane - 1]
@@ -3057,7 +3063,7 @@ func _duck_voices_for_room(kind: String) -> void:
 	var blow_keeps := _room_keeps_blow()
 	for id in _voice_db:
 		var vrow: Array = _voice_db[id]
-		var room := 0.0 if blow_keeps and vrow[3] else _room_offset(vrow[0], true, vrow[4])
+		var room := 0.0 if blow_keeps and vrow[3] else _room_offset(vrow[0], true, vrow[4], _lane_of_voice(id))
 		if room != 0.0 and not _roomed.has(id) and _voice_live(id):
 			_roomed[id] = vrow[1]
 			_voice_level(id, float(vrow[1]) + room)
@@ -3071,7 +3077,7 @@ func _duck_spatial_for_room(kind: String) -> void:
 		if not is_instance_valid(p) or not p.playing or _spatial_roomed.has(i):
 			continue
 		var snd := String(slot["sound"])
-		var room := _room_offset(snd, true, String(slot["kind"]))
+		var room := _room_offset(snd, true, String(slot["kind"]), String(slot.get("lane", "")))
 		if room != 0.0:
 			var base_vol := float(slot.get("base_db", p.volume_db))
 			_spatial_roomed[i] = [base_vol, int(slot["seq"]), snd]
@@ -3090,8 +3096,8 @@ func room_state() -> Dictionary:
 	return {"for": _room_for, "until_ms": _room_until_ms}
 
 
-func room_offset_of(sound: String, sounding := true, kind := "") -> float:
-	return _room_offset(sound, sounding, kind)
+func room_offset_of(sound: String, sounding := true, kind := "", lane := "") -> float:
+	return _room_offset(sound, sounding, kind, lane)
 
 
 func reset_room_for_tests() -> void:
@@ -3114,10 +3120,10 @@ func set_voices_for_tests(voices: AudioStreamPlaybackPolyphonic) -> void:
 	_sfx = voices
 
 
-func _room_offset(sound: String, sounding := true, kind := "") -> float:
+func _room_offset(sound: String, sounding := true, kind := "", lane := "") -> float:
 	if SimClock.display_msec() >= _room_until_ms:
 		return 0.0
-	return MixRows.room_db(_room_for, sound, sound in DANGER_SOUNDS or kind == MixRows.WARNS, sounding, _lane_of(kind, sound))
+	return MixRows.room_db(_room_for, sound, sound in DANGER_SOUNDS or kind == MixRows.WARNS, sounding, lane)
 
 
 # The answers that wait, one for each hard blow at most: [when the blow landed, place in the list, the call that plays it].
@@ -3216,7 +3222,7 @@ func blow_hush_db() -> float:
 
 # How far a sound that starts now is turned down for the room another one holds.
 func start_room_of(kind: String, sound: String) -> float:
-	return 0.0 if _of_hard_blow(kind, sound) or _blow_answering and _room_keeps_blow() else _room_offset(sound, false, kind)
+	return 0.0 if _of_hard_blow(kind, sound) or _blow_answering and _room_keeps_blow() else _room_offset(sound, false, kind, _lane_of(kind, sound))
 
 
 # Whether the room that is held now leaves a hard blow of the ball and its answer whole.
@@ -3494,11 +3500,13 @@ func _play_spatial(kind: String, at: Vector3, sound: String, db: float, pitch: f
 		chosen.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 		chosen.unit_size = SPATIAL_UNIT_M
 	var base_volume: float = SfxBank.trim_db(tier["id"]) + PRIORITY_DB[clampi(priority, 0, PRIORITY_DB.size() - 1)] + db + crowd_adj + dist_adj + story_duck_db(kind)
-	var room := _room_offset(sound, false, kind)
+	var lane := _lane_of(kind, sound)
+	var room := _room_offset(sound, false, kind, lane)
 	_spatial_seq += 1
 	slot["playing"] = true
 	slot["priority"] = priority
 	slot["kind"] = kind
+	slot["lane"] = lane
 	slot["sound"] = sound
 	slot["seq"] = _spatial_seq
 	slot["base_db"] = base_volume
@@ -3507,7 +3515,7 @@ func _play_spatial(kind: String, at: Vector3, sound: String, db: float, pitch: f
 	else:
 		_spatial_roomed.erase(chosen_idx)
 	chosen.global_position = at
-	chosen.bus = MixRows.lane_bus(_lane_of(kind, sound))
+	chosen.bus = MixRows.lane_bus(lane)
 	chosen.stream = SfxBank.stream(tier["id"])
 	chosen.volume_db = base_volume + room
 	chosen.pitch_scale = use_pitch

@@ -279,13 +279,8 @@ func _goes_on() -> void:
 
 func _each_once() -> void:
 	_fresh()
-	_audio.play("enemy_struck", 0.0, 1.0, "SFX", "hit_thwack", -1, not _planted("shots_twice"))
 	_blow(_full)
 	_t.near("a small effect loses what its room takes and no more", _taken("scrap_tick", MixRows.REST_BUS), float(MixRows.MAKE_ROOM["hurt"]["db"]), 0.001)
-	_t.near("what a shot hits loses what the hole takes and no more", _taken("hit_thwack", MixRows.LANES["shots"]["bus"]), float(_row["db"]), 0.001)
-	_audio.clear_sound_gap()
-	_audio.play("enemy_struck", 0.0, 1.0, "SFX", "hit_thwack")
-	_t.near("the same sound of the ball's own hit loses what its room takes", _audio.room_offset_of("hit_thwack"), float(MixRows.MAKE_ROOM["hurt"]["db"]), 0.001)
 	_audio.reset_room_for_tests()
 
 
@@ -333,6 +328,7 @@ func _in_the_game() -> void:
 	_game.flow.choose_class(1)
 	await _frames(3)
 	_audio.allow_spatial_without_live_output = true
+	_same_sound_twice()
 	_gate_count()
 	await _another_song()
 	_game.flow.enter_stage(2, Vector3.ZERO, false)
@@ -353,15 +349,42 @@ func _frames(n: int) -> void:
 func _heard(sound: String, play: Callable) -> Dictionary:
 	_fresh()
 	_blow(_full)
-	for slot in _audio.spatial_slots():
-		slot["player"].stop()
-		slot["playing"] = false
-		slot["sound"] = ""
+	_silence()
 	play.call()
 	for slot in _audio.spatial_slots():
 		if slot["playing"] and slot["sound"] == sound:
 			return {"bus": String(slot["player"].bus), "down": snappedf(slot["player"].volume_db - slot["base_db"], 0.001)}
 	return {}
+
+
+# Armour gives way to a shot and to the ball with the same sound, and both still sound when the hurt comes. Each goes by who made it, not by who came last.
+func _same_sound_twice() -> void:
+	for shot_first: bool in [true, false]:
+		_fresh()
+		_audio.reset_room_for_tests()
+		_silence()
+		for shot: bool in [shot_first, not shot_first]:
+			_audio.clear_sound_gap()
+			_audio.play_at("enemy_struck", _game.player.shown_position(), 0.0, 1.0, "SFX", "armor_gives", -1, shot)
+		var slots: Array = _audio.spatial_slots().filter(func(slot): return slot["playing"] and slot["sound"] == "armor_gives")
+		if _planted("shots_twice"):
+			for slot in slots:
+				slot["lane"] = "hits" if shot_first else "shots"
+		_blow(_full)
+		var lost := {}
+		for slot in slots:
+			var at: int = HurtHole.buses().find(String(slot["player"].bus))
+			lost[String(slot["player"].bus)] = snappedf(slot["player"].volume_db - slot["base_db"] + (_audio.hurt_hole.snapshot()[at][1] if at >= 0 else 0.0), 0.001)
+		_t.eq("what a shot hits loses what the hole takes and no more, the ball's own hit what its room takes (%s first)" % ("the shot" if shot_first else "the ball"),
+			lost, {MixRows.LANES["shots"]["bus"]: float(_row["db"]), MixRows.LANES["hits"]["bus"]: float(MixRows.MAKE_ROOM["hurt"]["db"])})
+	_audio.reset_room_for_tests()
+
+
+func _silence() -> void:
+	for slot in _audio.spatial_slots():
+		slot["player"].stop()
+		slot["playing"] = false
+		slot["sound"] = ""
 
 
 func _warns(name: String, sound: String, play: Callable) -> void:
