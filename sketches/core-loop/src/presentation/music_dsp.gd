@@ -26,6 +26,11 @@ const LPF_CLOSED_HZ := 2800.0
 const HPF_REST_HZ := 20.0
 const HPF_BUILD_MAX_HZ := 320.0
 
+# Both filters stay on the bus all the time: switched on or off mid-play they click. At rest they stand outside what is heard,
+# the low one here and the high one at this share of the mix rate.
+const HPF_OPEN_HZ := 8.0
+const LPF_OPEN_SHARE := 0.49
+
 const GLIDE_DOWN_S := 0.08
 const GLIDE_UP_S := 0.45
 
@@ -56,6 +61,9 @@ var warned := 0.0
 var lpf_hz := LPF_REST_HZ
 var hpf_hz := HPF_REST_HZ
 var _dirty := true
+# What the mix last asked for, and how long the filters have glided towards it since.
+var _state := {}
+var _glided := 0.0
 
 
 func setup() -> void:
@@ -111,6 +119,8 @@ static func _ensure_effect(bus_idx: int, match_fn: Callable, factory: Callable) 
 
 func reset() -> void:
 	warned = 0.0
+	_state = {}
+	_glided = 0.0
 	lpf_hz = LPF_REST_HZ
 	hpf_hz = HPF_REST_HZ
 	_kick_age = INF
@@ -154,6 +164,8 @@ func set_gap(row: Dictionary, share: float) -> void:
 func step_moments(delta: float) -> void:
 	_step_kick(delta)
 	_step_dip(delta)
+	_glided += delta
+	_glide(delta)
 
 
 func _step_kick(delta: float) -> void:
@@ -208,25 +220,34 @@ func _tend_low_health(low: bool, dt: float) -> void:
 func step(delta: float, state: Dictionary) -> void:
 	if _music_idx < 0 or _lpf == null or _hpf == null:
 		return
-	var dt := maxf(delta, 0.0)
+	_state = state
+	_tend_low_health(bool(state.get("low_hull", false)), maxf(delta, 0.0))
+	# The time step_moments() has glided already is not glided twice.
+	_glide(maxf(delta - _glided, 0.0))
+	_glided = 0.0
+
+
+# In a crowded fight step() comes twice a second, and a filter that goes all its way in one such step clicks.
+func _glide(dt: float) -> void:
+	if _music_idx < 0 or _lpf == null or _hpf == null:
+		return
 	var prev_warned := warned
 	var prev_lpf := lpf_hz
 	var prev_hpf := hpf_hz
 
-	var want_warned := 1.0 if bool(state.get("focus", false)) else 0.0
+	var want_warned := 1.0 if bool(_state.get("focus", false)) else 0.0
 	warned = move_toward(warned, want_warned, dt / (GLIDE_DOWN_S if want_warned > warned else GLIDE_UP_S))
 
-	_tend_low_health(bool(state.get("low_hull", false)), dt)
 	var want_lpf := LPF_REST_HZ
-	if bool(state.get("slowed", false)):
+	if bool(_state.get("slowed", false)):
 		want_lpf = minf(want_lpf, LPF_SLOW_HZ)
-	var closed := clampf(float(state.get("closed", 0.0)), 0.0, 1.0)
+	var closed := clampf(float(_state.get("closed", 0.0)), 0.0, 1.0)
 	want_lpf = minf(want_lpf, LPF_REST_HZ * pow(LPF_CLOSED_HZ / LPF_REST_HZ, closed))
 	_open_hz = want_lpf
 	if is_inf(_dip_age):
 		_glide_lpf(want_lpf, dt)
 
-	var tension := clampf(float(state.get("build_tension", 0.0)), 0.0, 1.0)
+	var tension := clampf(float(_state.get("build_tension", 0.0)), 0.0, 1.0)
 	var want_hpf := lerpf(HPF_REST_HZ, HPF_BUILD_MAX_HZ, tension)
 	var hpf_time := GLIDE_UP_S if want_hpf > hpf_hz else GLIDE_DOWN_S
 	hpf_hz = _glide_hz(hpf_hz, want_hpf, dt, hpf_time)
@@ -254,11 +275,21 @@ func _apply() -> void:
 	for name: String in _warning_shelves:
 		_warning_shelves[name].gain = shelf_gain(WARNING_SHELVES[name]["db"] * warned)
 	if _lpf != null:
-		_lpf.cutoff_hz = clampf(lpf_hz, 20.0, LPF_REST_HZ)
-		AudioServer.set_bus_effect_enabled(_music_idx, _lpf_idx, lpf_hz < LPF_REST_HZ - 100.0)
+		_lpf.cutoff_hz = clampf(lpf_hz, 20.0, LPF_REST_HZ) if _lpf_works() else open_hz()
 	if _hpf != null:
-		_hpf.cutoff_hz = clampf(hpf_hz, HPF_REST_HZ, 2000.0)
-		AudioServer.set_bus_effect_enabled(_music_idx, _hpf_idx, hpf_hz > HPF_REST_HZ + 5.0)
+		_hpf.cutoff_hz = clampf(hpf_hz, HPF_REST_HZ, 2000.0) if _hpf_works() else HPF_OPEN_HZ
+
+
+static func open_hz() -> float:
+	return AudioServer.get_mix_rate() * LPF_OPEN_SHARE
+
+
+func _lpf_works() -> bool:
+	return lpf_hz < LPF_REST_HZ - 100.0
+
+
+func _hpf_works() -> bool:
+	return hpf_hz > HPF_REST_HZ + 5.0
 
 
 func snapshot() -> Dictionary:
@@ -267,9 +298,9 @@ func snapshot() -> Dictionary:
 		"warning_db": _warning_shelves.values().map(func(shelf): return linear_to_db(shelf.gain) * 2.0),
 		"gap_db": _gap_shelves.map(func(shelf): return linear_to_db(shelf.gain) * 2.0),
 		"lpf_hz": _lpf.cutoff_hz if _lpf != null else LPF_REST_HZ,
-		"lpf_enabled": _music_idx >= 0 and _lpf_idx >= 0 and AudioServer.is_bus_effect_enabled(_music_idx, _lpf_idx),
+		"lpf_enabled": _music_idx >= 0 and _lpf_idx >= 0 and _lpf_works(),
 		"hpf_hz": _hpf.cutoff_hz if _hpf != null else HPF_REST_HZ,
-		"hpf_enabled": _music_idx >= 0 and _hpf_idx >= 0 and AudioServer.is_bus_effect_enabled(_music_idx, _hpf_idx),
+		"hpf_enabled": _music_idx >= 0 and _hpf_idx >= 0 and _hpf_works(),
 		"kick_hz": _kick.cutoff_hz if _kick != null else 0.0,
 		"kick_db": linear_to_db(_kick.gain) * 2.0 if _kick != null else 0.0,
 		"stinger_bus": STINGER_BUS,
