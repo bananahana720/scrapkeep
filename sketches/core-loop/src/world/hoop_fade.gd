@@ -7,6 +7,7 @@ extends Node
 # A post, such as the mast at a cable's end, fades by the same rules, and what is fixed to it fades as one with it.
 # What thins wears its own paint, lit as ever, and keeps its shadow: at the change nothing but what lies behind it shows.
 
+const LensWatch := preload("res://src/world/lens_watch.gd")
 const DEPTH_SHADER := preload("res://src/world/hoop_fade_depth.gdshader")
 # A paint whose values change while it is seen brings its own twin along, under this name.
 const TWIN := &"thins_as"
@@ -28,6 +29,8 @@ const EXIT_FADE := 0.995
 const FADE_S := 0.12
 # A lens faster than this has been set down somewhere else, and what stands there is seen at once as it should be.
 const CUT_MPS := 140.0
+# Farther from the lens than this, and not between it and the ball, nothing thins, however fast the lens comes.
+const WAKES_M := DIST_WHOLE_M + OCC_MARGIN_M + CUT_MPS * FADE_S
 
 # It is drawn after everything else that is see-through, first its depth and then its colour, or its depth would cut the
 # glass out of the ball behind it. The dark of a dead hoop goes over its colour.
@@ -60,10 +63,12 @@ static func reset_for_tests() -> void:
 	_dark_mats.clear()
 	_fade_mats.clear()
 	_ball_world = Vector4.ZERO
+	LensWatch.reset_for_tests()
 
 
 static func set_ball(pos: Vector3, radius: float) -> void:
 	_ball_world = Vector4(pos.x, pos.y, pos.z, radius)
+	LensWatch.set_ball(pos if radius > 0.0 else Vector3.INF)
 
 
 static func attach(ring: Node3D, radius: float) -> void:
@@ -73,8 +78,8 @@ static func attach(ring: Node3D, radius: float) -> void:
 	ctrl.name = "HoopFade"
 	ctrl._ring = ring
 	ctrl._radius = radius
-	ring.add_child(ctrl)
 	ctrl._take(ring)
+	ring.add_child(ctrl)
 
 
 # `radius`: from the post's middle to its outside, in metres. `height`: in the post's own scale.
@@ -84,8 +89,8 @@ static func attach_post(post: Node3D, radius: float, height: float) -> void:
 	ctrl._ring = post
 	ctrl._radius = radius
 	ctrl._post_h = height
-	post.add_child(ctrl)
 	ctrl._take(post)
+	post.add_child(ctrl)
 
 
 # `part` hangs on the post and is seen as long as the post is.
@@ -164,6 +169,45 @@ func _take(part: Node3D) -> void:
 			"opaque": opaque,
 			"faded": faded,
 		})
+		if is_inside_tree():
+			_make_ready(_entries.back())
+
+
+func _ready() -> void:
+	set_process(false)
+
+
+func _enter_tree() -> void:
+	var top := _ring.to_global(Vector3.UP * _post_h)
+	LensWatch.join(self, _ring.global_position, top, _radius + WAKES_M, true)
+	for e in _entries:
+		_make_ready(e)
+
+
+func _exit_tree() -> void:
+	LensWatch.leave(self)
+
+
+func near_lens(near: bool) -> void:
+	set_process(near)
+	_eye_was = Vector3.INF
+	if near:
+		_process(get_process_delta_time())
+	else:
+		_apply(1.0)
+
+
+# Before play: its paints are compiled.
+func _make_ready(e: Dictionary) -> void:
+	var mesh: Mesh = e["view"].mesh
+	LensWatch.ready_paint(self, mesh, _get_depth_mat(), DEPTH_SHADER)
+	for i in e["faded"].size():
+		var paint: Material = e["faded"][i]
+		if paint != null:
+			LensWatch.ready_paint(self, mesh, paint, paint.shader if paint is ShaderMaterial else e["opaque"][i])
+	if _post_h <= 0.0:
+		for thins: bool in [false, true]:
+			LensWatch.ready_paint(self, mesh, _dark_mat(thins), _dark_mat(thins), true)
 
 
 func _process(delta: float) -> void:
@@ -263,7 +307,7 @@ func _apply(target: float) -> void:
 	else:
 		return
 	for e in _entries:
-		var view: MeshInstance3D = e["view"]
+		var view = e["view"]
 		if is_instance_valid(view):
 			view.set_instance_shader_parameter("hoop_alpha", _alpha)
 			for paint: Material in e["faded"]:
@@ -276,7 +320,7 @@ func _apply(target: float) -> void:
 func _begin() -> void:
 	_is_fading = true
 	for e in _entries:
-		var view: MeshInstance3D = e["view"]
+		var view = e["view"]
 		if not is_instance_valid(view):
 			continue
 		var depth := _copy_of(view, "_DepthPre")
@@ -301,7 +345,7 @@ func _end() -> void:
 			if is_instance_valid(copy):
 				copy.queue_free()
 		e["copies"] = []
-		var view: MeshInstance3D = e["view"]
+		var view = e["view"]
 		if is_instance_valid(view):
 			_dress(view, e["opaque"], view.material_override != null)
 	if _dark:

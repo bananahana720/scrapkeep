@@ -3,11 +3,12 @@ extends RefCounted
 # The drawn twisted rope and end tie-down clamp of a cable ride. Drawing only; the ride keeps its straight line and anchors.
 
 const GuideMarks := preload("res://src/world/guide_marks.gd")
+const LensWatch := preload("res://src/world/lens_watch.gd")
 const SHADER := preload("res://src/world/steel_rope.gdshader")
 const NEAR_SHADER := preload("res://src/world/steel_rope_near.gdshader")
 # No rope is thinned farther from the lens than the first (ROPE_WHOLE_M in the shader). It takes the paint that can fade
 # a little before and gives it back a little after.
-const NEAR_M := Vector2(10.0, 11.0)
+const NEAR_M := Vector2(10.0, 10.0 + LensWatch.SLACK_M)
 const HEMP_PATH := "res://assets/textures/pbr/w1_mooring_rope_%s.png"
 const RADIUS_M := 0.085
 const SIDES := 8
@@ -102,7 +103,6 @@ class NearLens extends Node:
 	var _to: Vector3
 	var _slack := 0.0
 	var _paints: Array[Material] = []
-	var _near := false
 
 	func _init(view: MeshInstance3D, to: Vector3, sag_m: float, far: Material, near: Material) -> void:
 		name = "NearLens"
@@ -111,16 +111,15 @@ class NearLens extends Node:
 		_slack = absf(sag_m)
 		_paints = [far, near]
 
-	func _process(_delta: float) -> void:
-		var lens := get_viewport().get_camera_3d()
-		if lens == null:
-			return
-		var eye := _view.to_local(lens.global_position)
-		var off := eye.distance_to(Geometry3D.get_closest_point_to_segment(eye, Vector3.ZERO, _to)) - _slack
-		var near := off < (NEAR_M.y if _near else NEAR_M.x)
-		if near != _near:
-			_near = near
-			_view.material_override = _paints[int(near)]
+	func _enter_tree() -> void:
+		LensWatch.join(self, _view.global_position, _view.to_global(_to), NEAR_M.x + _slack, false)
+		LensWatch.ready_paint(self, _view.mesh, _paints[1], NEAR_SHADER)
+
+	func _exit_tree() -> void:
+		LensWatch.leave(self)
+
+	func near_lens(near: bool) -> void:
+		_view.material_override = _paints[int(near)]
 
 
 static func reset_for_tests() -> void:
