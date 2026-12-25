@@ -2053,6 +2053,11 @@ func _come_onto_ball() -> void:
 		_ram_owed = rams and not player.touches(self)
 
 
+# Whether it stays solid where a common machine would let the ball pass (fast_solids.gd).
+func throws_hard() -> bool:
+	return _Roster.is_warden_or_boss(kind)
+
+
 # It passed through the ball at speed (fast_solids.gd) and has come to stand in it: from here on it walks out of it.
 func steps_off_ball() -> void:
 	var player = _ball_owner()

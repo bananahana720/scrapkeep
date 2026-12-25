@@ -4,14 +4,12 @@ extends SceneTree
 # What you see is what you hit. The real ball flies through and beside a dressed Warden from eight sides at 14, 24 and
 # 30 m/s. Every tick compares it with the drawn mesh: half a metre into the picture must be a contact, half a metre
 # clear of it must not. `-- hz=60` runs another clock, `-- only=spires` one Warden, `-- speed=24` one speed without the
-# slow rolls and the rams, `-- speed=0` those alone, `-- drum` puts the old drum back. On his way from post to post he
-# comes faster than a ball may be thrown: there he lets it pass (fast_solids.gd), and only there.
+# slow rolls and the rams, `-- speed=0` those alone, `-- drum` puts the old drum back.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const Solid := preload("res://src/combat/warden_solid.gd")
-const FastSolids := preload("res://src/movement/fast_solids.gd")
 const Hoist := preload("res://src/combat/pit_hoist.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Picture := preload("res://tests/support/picture_body.gd")
@@ -283,7 +281,6 @@ func _latch(warden, out: Vector3, line: float, cut := false) -> bool:
 func _watch(warden, picture: Picture, seconds: float) -> Dictionary:
 	var got := {"met": false, "deep": false, "close": false}
 	var was_near := false
-	var flies_through := false
 	for i in ceili(seconds * Engine.physics_ticks_per_second):
 		await physics_frame
 		picture.follow()
@@ -300,8 +297,7 @@ func _watch(warden, picture: Picture, seconds: float) -> Dictionary:
 					"phase": warden.mount_driver.get("phase"), "tick": i})
 			return got
 		was_near = is_near
-		flies_through = _player.exceptions.lent(warden) and (flies_through or warden.mount_velocity.length() >= FastSolids.THROWS_MPS)
-		got.deep = got.deep or (not flies_through and picture.near(ball, _player.tuning.RADIUS - SLACK))
+		got.deep = got.deep or picture.near(ball, _player.tuning.RADIUS - SLACK)
 	return got
 
 

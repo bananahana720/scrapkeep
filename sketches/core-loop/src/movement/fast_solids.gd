@@ -5,6 +5,8 @@ extends Node
 # stands here once, after all of them and before the engine's step: one whose next touch would throw the ball harder than
 # an ordinary ram lets it pass, and is solid again when it is slower and clear of the ball. The ball is never touched.
 # A blow keeps its written shove, and a ram is not lost by it: it lands once, when the two hulls meet.
+# Wardens and bosses are so large that a ball inside them is seen. They strike it up to SolidWatch.MOST_MPS, and their
+# fights say themselves when it may pass.
 
 const SolidWatch := preload("res://src/movement/solid_watch.gd")
 const ExceptionHold := preload("res://src/movement/exception_hold.gd")
@@ -51,14 +53,15 @@ func _physics_process(delta: float) -> void:
 		if body.collision_layer == 0 or not _was.has(id) or at.origin.distance_squared_to(ball) > NEAR_M * NEAR_M:
 			continue
 		var stride := stride_at(ball, _was[id], at)
-		if stride > most or (stride > throws and (_exceptions.lent(body) or _comes_at(body, ball, _was[id], at, reach))):
+		var big := body.has_method("throws_hard") and body.throws_hard()
+		if stride > most or (stride > throws and not big and (_exceptions.lent(body) or _comes_at(body, ball, _was[id], at, reach))):
 			if not _exceptions.holding(body):
 				_exceptions.lend(body)
 				_unmet[id] = true
 		elif _exceptions.lent(body):
 			_exceptions.take_back(body)
 			# It came to stand in the ball, and what was owed there has been told.
-			if not _unmet.has(id) and _exceptions.lent(body) and body.has_method("steps_off_ball"):
+			if not big and not _unmet.has(id) and _exceptions.lent(body) and body.has_method("steps_off_ball"):
 				body.steps_off_ball()
 		if _unmet.has(id):
 			if not _exceptions.lent(body):
