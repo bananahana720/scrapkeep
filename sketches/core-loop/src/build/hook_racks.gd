@@ -216,6 +216,8 @@ var racks: Array[Rack] = []
 var _ahead: Hook
 # The piece the use key buys now.
 var _in_reach: Hook
+# Whether the player sees the sign of this piece with the key on it. Unset where nothing draws a sign.
+var sign_offers := Callable()
 var _bought_s := 0.0
 # Something else in the park answers the use key just now.
 var key_busy := false
@@ -389,7 +391,7 @@ func dear_on_sale() -> Dictionary:
 
 # What the sign says about the trade: the price, what is in the purse, and whether the use key buys it now.
 func _deal(rack: Rack, hook: Hook) -> Dictionary:
-	return {"price": rack.price(hook.row), "purse": ctx.run.cogs, "key": hook == _in_reach and can_buy()}
+	return {"price": rack.price(hook.row), "purse": ctx.run.cogs, "key": hook == _in_reach and _affordable()}
 
 
 # A piece is near enough for the use key, whether the purse has enough or not.
@@ -397,13 +399,24 @@ func in_reach() -> bool:
 	return is_instance_valid(_in_reach) and _in_reach.open and ctx.flow.in_stage() and ctx.run.alive()
 
 
-# The piece the use key buys now, by its row. Empty when it buys none.
+# The piece that is on the use key, by its row, whether its sign is drawn yet or not. Empty when there is none.
 func on_the_key() -> Dictionary:
-	return _in_reach.row if can_buy() else {}
+	return _in_reach.row if _affordable() else {}
 
 
+# What no sign offers the key does not take: past the hooks, behind the player, it would be a piece nobody saw.
+# A dear piece is named by the gates it hangs beside.
 func can_buy() -> bool:
-	return in_reach() and not key_busy and ctx.run.cogs >= _rack_of(_in_reach).price(_in_reach.row)
+	return _affordable() and (not sign_offers.is_valid() or _rack_of(_in_reach).kind == DEAR or sign_offers.call(_in_reach.row))
+
+
+# A piece hangs near enough, and the purse is too small for it.
+func too_dear() -> bool:
+	return in_reach() and ctx.run.cogs < _rack_of(_in_reach).price(_in_reach.row)
+
+
+func _affordable() -> bool:
+	return in_reach() and not key_busy and not too_dear()
 
 
 # The use key. False when nothing was bought. With too few cogs the empty lights swell.

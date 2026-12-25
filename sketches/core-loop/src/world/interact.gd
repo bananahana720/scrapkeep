@@ -576,7 +576,7 @@ func claims(face_in_reach := false) -> bool:
 	var racks = _racks()
 	if racks != null and racks.can_buy():
 		return true
-	return not face_in_reach and (_call_available() or racks != null and racks.in_reach())
+	return not face_in_reach and (_call_available() or racks != null and racks.too_dear())
 
 
 # Where the parts for sale hang. They have no body and no ring, and the use key buys there when no device wants it.
@@ -627,7 +627,7 @@ func _physics_process(delta: float) -> void:
 		racks.buy()
 	elif intent.interact_pressed and _call_available():
 		ctx.build.called_shot.call_shot()
-	elif intent.interact_pressed and racks != null and racks.in_reach():
+	elif intent.interact_pressed and racks != null and racks.too_dear():
 		racks.buy()
 	elif intent.interact_pressed and target == null:
 		var refused = _find_refused(ball)

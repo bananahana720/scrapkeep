@@ -1,10 +1,10 @@
 extends SceneTree
-# smoke: fixed-fps=60 timeout=240s
+# smoke: fixed-fps=60 timeout=300s
 
 # While a Warden fights every rack in the park is wound up: the use key buys nothing, a ball that rolls through gets
 # nothing and keeps its speed. A piece bought in the step before the fight is paid once and stays the player's. Once the
 # Warden is broken the hooks come down again, but never on the ball or in front of it. After Continue in the middle of a
-# fight they hang until the Warden stirs again. On the first park, at 60, 90 and 120 Hz.
+# fight they hang until the Warden stirs again. On the first park, at 60, 90 and 120 Hz, and once on the third.
 
 const Continued := preload("res://tests/support/continued_run.gd")
 const HookRacks := preload("res://src/build/hook_racks.gd")
@@ -12,6 +12,8 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
 const RATES := [60, 90, 120]
+# A park with another Warden, played once.
+const LATER := 3
 const SPEED := 20.0
 const APPROACH := 8.0
 const PAST := 6.0
@@ -26,6 +28,7 @@ var _c
 var _game
 var _racks
 var _start := Vector3.ZERO
+var _in := ""
 
 
 func _initialize() -> void:
@@ -39,6 +42,11 @@ func _run() -> void:
 		await _at(hz)
 	Engine.physics_ticks_per_second = RATES[0]
 	await _after_continue()
+	Engine.physics_ticks_per_second = RATES[1]
+	_game.flow.enter_stage(LATER, Vector3(0.0, 0.0, 14.0), false)
+	await _c.built()
+	_in = "park %d, " % LATER
+	await _at(RATES[1])
 	# A park that is still being built leaves things behind when the game goes.
 	await _c.built()
 	_c.close()
@@ -65,7 +73,7 @@ func _at(hz: int) -> void:
 	Engine.physics_ticks_per_second = hz
 	await _enter()
 	var warden = _game.flow.warden
-	if not _t.check("%d Hz: a Warden stands in the park" % hz, is_instance_valid(warden) and _game.flow.sealed):
+	if not _t.check(_in + "%d Hz: a Warden stands in the park" % hz, is_instance_valid(warden) and _game.flow.sealed):
 		return
 	var foot := _foot()
 	var rack = _racks.hang_shop(foot, Vector3.BACK, 1)
@@ -77,21 +85,21 @@ func _at(hz: int) -> void:
 	await _steps(2)
 	var price: int = rack.price(_racks.on_the_key()) if not _racks.on_the_key().is_empty() else -1
 	var had: int = _game.run.parts.size()
-	_t.check("%d Hz: before the fight the use key buys" % hz, _racks.buy(), str(price))
+	_t.check(_in + "%d Hz: before the fight the use key buys" % hz, _racks.buy(), str(price))
 	_game.flow.begin_fight()
 	await _seconds(SETTLE_S)
-	_t.check("%d Hz: the Warden fights" % hz, _game.flow.engaged() and not warden.is_dead())
-	_t.eq("%d Hz: the piece bought as the fight began is paid once" % hz, _game.run.cogs, COGS - price)
-	_t.eq("%d Hz: and it is on the ball" % hz, _game.run.parts.size(), had + 1)
-	_t.check("%d Hz: in the fight every hook is wound up" % hz, _up(rack) and _up(gift))
+	_t.check(_in + "%d Hz: the Warden fights" % hz, _game.flow.engaged() and not warden.is_dead())
+	_t.eq(_in + "%d Hz: the piece bought as the fight began is paid once" % hz, _game.run.cogs, COGS - price)
+	_t.eq(_in + "%d Hz: and it is on the ball" % hz, _game.run.parts.size(), had + 1)
+	_t.check(_in + "%d Hz: in the fight every hook is wound up" % hz, _up(rack) and _up(gift))
 	_game.player.reset_to(_under(rack))
 	await _steps(2)
-	_t.check("%d Hz: in the fight the use key buys nothing" % hz, not _racks.in_reach() and not _racks.buy() and _game.run.cogs == COGS - price)
+	_t.check(_in + "%d Hz: in the fight the use key buys nothing" % hz, not _racks.in_reach() and not _racks.buy() and _game.run.cogs == COGS - price)
 	var through := await _roll(rack)
 	_racks.racks.erase(rack)
 	var bare := await _roll(rack)
 	_racks.racks.append(rack)
-	_t.check("%d Hz: in the fight a roll through it keeps its speed" % hz, absf(through - bare) <= SAME, "%.3f, without a rack %.3f" % [through, bare])
+	_t.check(_in + "%d Hz: in the fight a roll through it keeps its speed" % hz, absf(through - bare) <= SAME, "%.3f, without a rack %.3f" % [through, bare])
 
 	var under := _under(rack)
 	_game.player.reset_to(under)
@@ -100,14 +108,14 @@ func _at(hz: int) -> void:
 	for i in hz * 2:
 		await physics_frame
 		_game.player.reset_to(under)
-	_t.check("%d Hz: the Warden is broken" % hz, not _game.ctx.screen_busy.gate_fight())
-	_t.check("%d Hz: no hook comes down on the ball under it" % hz, rack.hooks[1].hoist >= 1.0 and not rack.hooks[1].open)
+	_t.check(_in + "%d Hz: the Warden is broken" % hz, not _game.ctx.screen_busy.gate_fight())
+	_t.check(_in + "%d Hz: no hook comes down on the ball under it" % hz, rack.hooks[1].hoist >= 1.0 and not rack.hooks[1].open)
 	_roll_from(under - _way(rack) * 20.0, _way(rack))
 	await _steps(3)
-	_t.check("%d Hz: nor in front of a ball that rolls there" % hz, rack.hooks[1].hoist >= 1.0)
+	_t.check(_in + "%d Hz: nor in front of a ball that rolls there" % hz, rack.hooks[1].hoist >= 1.0)
 	_game.player.reset_to(under - _way(rack) * 20.0)
 	await _seconds(SETTLE_S)
-	_t.check("%d Hz: with the way free they hang again" % hz, rack.hooks[1].open and rack.hooks[1].hoist <= 0.0)
+	_t.check(_in + "%d Hz: with the way free they hang again" % hz, rack.hooks[1].open and rack.hooks[1].hoist <= 0.0)
 
 
 func _after_continue() -> void:

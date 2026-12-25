@@ -83,6 +83,11 @@ static func on_ball(name_rect: Rect2, ball: Rect2, was: bool) -> bool:
 	return ball.has_area() and name_rect.intersects(ball.grow(BACK_BALL_PX if was else OFF_BALL_PX))
 
 
+# The player sees this piece named, with the key on its sign.
+func offers(row: Dictionary) -> bool:
+	return plate.is_visible_in_tree() and plate.keycap != "" and _named == [row["kind"], row["id"]]
+
+
 func rect() -> Rect2:
 	return Rect2(plate.position, plate.size) if plate.visible else Rect2()
 
