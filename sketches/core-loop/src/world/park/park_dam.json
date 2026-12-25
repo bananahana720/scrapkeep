@@ -551,7 +551,7 @@
   {"id": "stack_middle", "kind": "pipe", "from": [131.0, 52.0, 554.4], "to": [131.0, 19.9, 554.4], "radius": 2.0, "chimney": true, "smoke_m": 44.0},
   {"id": "stack_short", "kind": "pipe", "from": [137.4, 37.0, 547.0], "to": [137.4, 19.9, 547.0], "radius": 2.0, "chimney": true, "torn": true},
   {"id": "outlet_pond", "kind": "pipe", "from": [-48, 11.0, 565.6], "to": [-48, 11.4, 574.8], "radius": 4.35, "outlet": true},
-  {"id": "old_runner", "kind": "runner", "at": [93.8, 0, 489.4], "yaw_deg": 270, "tilt_deg": 36, "radius": 6.6, "solid": [11.2, 12.5, 10.4]},
+  {"id": "old_runner", "kind": "runner", "at": [92.5, 0, 489.75], "yaw_deg": 270, "tilt_deg": 36, "radius": 6.6, "solid": [11.9, 12.5, 13.0]},
   {"id": "gauge_coats", "kind": "prop", "model": "ph_control_coats", "at": [126.0, 0, 556.6], "yaw_deg": 180},
   {"id": "gantry", "kind": "crane", "x": 99, "rails_x": [90, 170], "rail_y": 62, "hook_y": 36, "park_z": 535, "travel_z": [500, 600], "haul_mps": 14, "share": 0.3, "drag": 1.0, "brake": 8, "return_s": 3, "return_speed": 14}
  ],

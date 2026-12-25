@@ -14,10 +14,10 @@ const T := preload("res://tests/support/t.gd")
 const WHEEL := "old_runner"
 const AS_IT_STOOD := {"at": [90.0, 0, 493.0], "yaw_deg": 150, "solid": [13.0, 12.5, 13.0]}
 # Put in at run time, so the rides are the same before and after the Dam is baked with it.
-const AGAINST_THE_WALL := {"at": [93.8, 0, 489.4], "yaw_deg": 270, "solid": [11.2, 12.5, 10.4]}
+const AGAINST_THE_WALL := {"at": [92.5, 0, 489.75], "yaw_deg": 270, "solid": [11.9, 12.5, 13.0]}
 
 # Where a ball's middle is when it is in the old notches, the new corner, against the new north face and at the wheel.
-const AIMS := [Vector2(97.7, 489.5), Vector2(97.7, 492.5), Vector2(97.7, 496.0), Vector2(97.7, 482.8), Vector2(93.8, 489.4)]
+const AIMS := [Vector2(97.7, 489.5), Vector2(97.7, 492.5), Vector2(97.7, 496.7), Vector2(97.7, 482.8), Vector2(92.5, 489.75)]
 const BEARINGS_DEG := [-90.0, -70.0, -45.0, -20.0, 0.0, 20.0, 45.0, 70.0, 90.0]
 const RUNS_M := [9.0, 16.0]
 # The start the search names for this place, and the ground round it.
