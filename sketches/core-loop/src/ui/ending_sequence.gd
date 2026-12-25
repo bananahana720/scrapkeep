@@ -30,9 +30,12 @@ const COPY_HEIGHT := 110.0
 const SHADE_FROM := 0.68
 const CREDITS_WIDTH := 0.34
 const CREDITS_MARGIN := 24.0
-const SKIP_HINT := [{"say": "Any key skips to the summary"}]
-const PRELUDE_HINT := [{"say": "Any key skips to the victory lap"}]
-const SUPPER_HINT := [{"say": "Any key goes to the title"}]
+# How to leave each part of the ending, by where the held key leads.
+const HINTS := {
+	"summary": [{"say": "Hold any key to skip to the summary"}],
+	"lap": [{"say": "Hold any key to skip to the victory lap"}],
+	"title": [{"say": "Hold any key to go to the title"}],
+}
 const TOTAL_SECONDS := WORLD_SECONDS * 3.0 + CREDITS_SECONDS + HOLD_SECONDS
 const MUSIC_HEAD := "\n\nMusic\n"
 const CREDITS := "SCRAPKEEP\n\nCreator and director\nAndrew\n\nMade with\nGodot and Blender\n\nMusic\nACE-Step\n\nAI collaborators\nClaude and Codex\n\nThank you for bringing\nthe crew home."
@@ -102,9 +105,9 @@ func start(game_ref, lap_stats := {}, prelude_only := false, owed := {}) -> void
 		supper = _build_picture("supper")
 		supper.lay(Worlds.gift_of(int(told.get("world", Worlds.ROWS.back().id))))
 	if prelude:
-		skip_hint.setup(PRELUDE_HINT)
+		skip_hint.setup(HINTS["lap"])
 	elif after_ride:
-		skip_hint.setup(SUPPER_HINT)
+		skip_hint.setup(HINTS["title"])
 	prepare_usec = Time.get_ticks_usec() - began
 	active = true
 	EnemyModelKit.hold_silhouette(true)
@@ -208,7 +211,7 @@ func _build_view() -> void:
 	skip_hint.offset_top = -HINT_BAND
 	skip_hint.offset_bottom = 0.0
 	skip_hint.filled = 0.0
-	skip_hint.setup(SKIP_HINT)
+	skip_hint.setup(HINTS["summary"])
 	add_child(skip_hint)
 	move_child(_copy, -1)
 	move_child(skip_hint, -1)

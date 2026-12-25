@@ -1233,12 +1233,12 @@ func shelved_records() -> Array:
 	return _shelved.duplicate()
 
 
-# What a last boss gave away hangs over the bench from the next visit on.
+# What each boss gave away hangs over the bench from the next visit on, each on its own hook.
 func _hang_gifts() -> void:
-	var hook := (yard.places["moss"] as Node3D).get_node("Sockets/gift")
 	for row in Worlds.ROWS:
 		var gift := Worlds.gift_of(int(row.id))
 		var id := "Gift%d" % int(row.id)
+		var hook := (yard.places["moss"] as Node3D).get_node("Sockets/gift%d" % int(row.id))
 		if gift.is_empty() or hook.has_node(id) or not game.ctx.profile.earned(String(gift.earned)):
 			continue
 		var thing := (load(String(gift.model)) as PackedScene).instantiate() as Node3D

@@ -182,7 +182,7 @@ func _run() -> void:
 	# Every socket a feature reads: socket() answers IDENTITY for a missing one, which puts the
 	# station or sensor at the world origin, about 4 km from the camp, without an error.
 	var wanted := {"camp_launch_gate": ["launch", "launch_trigger"], "camp_skee_lane": ["lip", "score", "mouth"] + CampSkee.RINGS.keys(),
-		"camp_moss_stall": ["interact"], "camp_radio": ["interact"], "camp_trophies": ["interact"], "camp_shift_board": ["interact"], "camp_lockers": ["interact"],
+		"camp_moss_stall": ["interact", "gift1", "gift2", "gift3"], "camp_radio": ["interact"], "camp_trophies": ["interact"], "camp_shift_board": ["interact"], "camp_lockers": ["interact"],
 		"camp_pet_pen": ["interact", "bench", "pet_home"]}
 	for stem in wanted:
 		for socket_name in wanted[stem]:

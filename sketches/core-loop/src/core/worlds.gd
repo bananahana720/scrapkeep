@@ -23,20 +23,23 @@ const ROWS := [
 	{"id": 3, "name": "The Highdraft", "boss": "mind", "final": true, "scenery": "highdraft_scenery", "world_one_rules": false, "sign": "pennant", "wind": Vector3(110, 0, -30), "ending_log": ENDING_LOG_3, "hotwire_cap": 2, "panel_drop": {"chance": 0.07, "pity": 0.015}, "park_dusk_sun_color": Color("f0b478")},
 ]
 
+# "gift" is what a boss gives away at the end: the last one's lies on the table at supper, and each hangs in Camp for
+# whoever has earned that deed. Without a model its places stay empty. The size is for Camp; at supper everything is drawn
+# 1.5 times as big.
 const BOSSES := {
 	"brindle": {"name": "Admiral Brindle", "title": "SPILLWAY RECLAIMED", "script": "res://src/boss/boss.gd", "big_hit": 1.5, "kind": "brindle", "music": "brindle",
 		"built": true, "bar": {"closed": true}, "card_icon": "fac_fleet", "card_event_tint": true, "help_lines": 4, "help_beside_fire": true,
+		"gift": {"model": "", "size": 1.0, "earned": "brindle_routed"},
 		"victory": "Back on the crew's books, kettle and all.", "epitaph": "The crane's stopped and we've hung the ham on it."},
 	"waking": {"name": "The Waking", "title": "THE WAKING STILLED", "script": "res://src/boss/waking.gd", "big_hit": 1.6, "kind": "waking", "music": "waking",
 		"built": true, "card_icon": "obj_warden", "card_event_tint": false,
 		"bar": {"closed": true}, "obj_closed": "Crack a floor plate", "obj_open": "Slam the cracked plate",
+		"gift": {"model": "", "size": 1.0, "earned": "waking_stilled"},
 		"victory": "The Waking is stilled.", "epitaph": "Don't slam anything, the big one's only just nodded off."},
 	"mind": {"name": "The Mind", "title": "THE MIND QUIETED", "script": "res://src/boss/mind.gd", "big_hit": 1.6, "kind": "mind", "music": "mind",
 		"built": true, "card_icon": "obj_warden", "card_event_tint": false,
 		"bar": {"closed": true}, "obj_closed": "Break the Mind's guard", "obj_open": "Smash the Mind's core",
 		"victory": "The Mind is quiet.", "stamp": "HIRED", "quiet_hits": true, "finale_lift_semitones": 2, "quiet_phase": 4,
-		# What it gives away at the end: on the table at supper, and hanging in Camp for whoever has earned that deed.
-		# Without a model both places stay empty. The size is for Camp; at supper everything is drawn 1.5 times as big.
 		"gift": {"model": "", "size": 1.0, "earned": "mind_quieted"},
 		"epitaph": "Quarter past nothing by the big clock, second pot on."},
 }

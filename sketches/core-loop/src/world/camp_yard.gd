@@ -701,7 +701,8 @@ func _moss() -> void:
 	kit.box(Vector3(4.9, 0.1, 1.45), Transform3D(Basis(Vector3.UP, 0.02), Vector3(0.0, 1.55, 0.0)), "plank", true)
 	kit.box(Vector3(0.5, 0.42, 0.7), Transform3D(Basis(Vector3.UP, 0.4), Vector3(1.8, 1.8, 0.1)), "iron")
 	kit.box(Vector3(1.2, 0.7, 0.55), Transform3D(Basis(Vector3.UP, -0.3), Vector3(-1.5, 1.94, -0.2)), "timber")
-	_hold(kit, "moss", {"interact": Vector3(0.0, 1.0, 2.6), "seat": Vector3(0.0, 0.0, -1.5), "lamp": Vector3(0.0, 3.3, 0.2), "gift": Vector3(-0.95, 3.1, 0.55)})
+	_hold(kit, "moss", {"interact": Vector3(0.0, 1.0, 2.6), "seat": Vector3(0.0, 0.0, -1.5), "lamp": Vector3(0.0, 3.3, 0.2),
+		"gift1": Vector3(-1.75, 3.1, 0.55), "gift2": Vector3(1.05, 3.1, 0.55), "gift3": Vector3(-0.95, 3.1, 0.55)})
 
 
 # A small generator on a sled, its cable run to the bulbs, and the board to lie on under it.

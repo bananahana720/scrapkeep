@@ -8,6 +8,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Worlds := preload("res://src/core/worlds.gd")
+const Achievements := preload("res://src/core/achievements.gd")
 const Sequence := preload("res://src/ui/ending_sequence.gd")
 const EndingStage := preload("res://src/presentation/ending_stage.gd")
 const BakeWarm := preload("res://src/presentation/bake_warm.gd")
@@ -51,7 +52,10 @@ func _gift_on_the_table() -> void:
 		_t.check("the gift's place is on the table, %s" % ("empty" if gift.is_empty() else "with the thing in it"),
 			place != null and place.position.y == EndingStage.TABLE_TOP and place.get_child_count() == int(not gift.is_empty()))
 		table.free()
-	_t.eq("a boss without a gift gives an empty one", Worlds.gift_of(1), {})
+	for world: Dictionary in Worlds.ROWS:
+		var gift: Dictionary = Worlds.boss_of(int(world.id)).get("gift", {})
+		_t.check("world %d: what its boss gives has a deed behind it" % int(world.id), Achievements.ROWS.has(String(gift.get("earned", ""))), str(gift))
+		_t.check("world %d: only a model puts something in the place" % int(world.id), Worlds.gift_of(int(world.id)).is_empty() == (String(gift.get("model", "")) == ""))
 
 
 # The last arena loads the ending ahead of time. A file that has moved would be skipped without a
