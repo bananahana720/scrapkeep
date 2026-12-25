@@ -99,6 +99,8 @@ const DEEDS := {
 	"ram": preload("res://assets/ui/signs/ways/ram.svg"),
 }
 const DEED_RIM := 4.0
+# A plate that left its place for want of room comes back once it has this much air on every side.
+const DEED_CLEAR := 20.0
 # Water that starts to run out of the picture calls once: its sign swells and is itself again.
 const CALL_S := 0.35
 const CALL_SWELLS := 0.5
@@ -137,6 +139,7 @@ var keep_clear: Array[Rect2] = []
 # The words of the finds at the gates: no mark lies on them.
 var find_words := Callable()
 var _off_words := false
+var _deed_away := false
 var sign_rects: Array[Rect2] = []
 # The gauge and the tools, which stand in the bottom left corner.
 var corner_rects: Array[Rect2] = []
@@ -377,6 +380,10 @@ func where_now():
 	return warden.where_now() if engaged and _stands(warden) and warden.has_method("where_now") else null
 
 
+func _ball_gap(target: Dictionary) -> float:
+	return game.player.shown_position().distance_to(target["at"])
+
+
 # The sign of what a fight wants done at that place, as a target carries it.
 func _deed() -> Dictionary:
 	var warden = game.flow.warden
@@ -400,13 +407,19 @@ func _mount_marks() -> Array[Dictionary]:
 	if driver == null or not driver.has_method("plate_targets"):
 		return out
 	var deed := _deed()
+	var nearest := {}
 	for target in driver.plate_targets(warden):
 		out.append({"at": target["at"], "kind": "warden_engaged", "icon": _row_icon(), "mark": true,
 			"tag": Objectives.tag(target["what"])})
 		# A way to take, not a thing to hit.
-		if target.get("go", false) or not deed.is_empty():
+		if target.get("go", false):
 			out.back()["go"] = true
-		out.back().merge(deed)
+		if nearest.is_empty() or _ball_gap(out.back()) < _ball_gap(nearest):
+			nearest = out.back()
+	# One sign for one deed: of several places to do it the nearest carries it.
+	if not deed.is_empty() and not nearest.is_empty():
+		nearest["go"] = true
+		nearest.merge(deed)
 	return out
 
 
@@ -720,13 +733,24 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	var off_words := false
 	var taken: Array[Rect2] = covered.duplicate()
 	taken.append_array(words)
+	var deed_away := false
 	for group in groups:
+		if group.head != "":
+			# Whole on its place or at the edge, never cut off and never under a panel.
+			var air := DEED_CLEAR if _deed_away else 0.0
+			var stands := _slid(group.box, room.grow(-air))
+			if not _free(mark_rect(stands, "").grow(air), room, taken):
+				deed_away = true
+				for target in group.targets:
+					next_latched[_latch_key(target)] = true
+				away.append_array(group.targets)
+				continue
 		var box := _slid(group["box"], room)
 		if group.get("here", false) and BossSpot.over_words(BossSpot.room_of(box.get_center(), box.size.x * 0.5), words, _off_words):
 			off_words = true
 			continue
 		if covered.any(func(panel: Rect2): return panel.intersects(mark_rect(box, ""))):
-			if group.targets[0].has("job_step") or group.head != "":
+			if group.targets[0].has("job_step"):
 				away.append_array(group.targets)
 			continue
 		var tag: String = group["tag"]
@@ -744,6 +768,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		taken.append(mark_rect(box, tag, under, shift))
 		out.append({"box": box, "color": group["color"], "tag": tag, "under": under, "shift": shift, "here": group.get("here", false), "ring": group.get("ring", false), "head": group.head})
 	_off_words = off_words
+	_deed_away = deed_away
 	var view := view_rect(size)
 	taken.append_array(sign_rects)
 	# Making way for a sign must not push a mark onto the gauge or the tools.

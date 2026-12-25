@@ -63,10 +63,25 @@ class Guided:
 		return null if "--plant-no-water" in OS.get_cmdline_user_args() else runs
 
 
+# A fight that also says what to do at its place.
+class Asking:
+	extends Guided
+
+	func where_sign() -> Dictionary:
+		return {"head": "slam", "swell": 1.15}
+
+
 class Rigged:
 	extends Node3D
 	var mount_driver = Driver.new()
 	var hp := 1.0
+
+
+class Asked:
+	extends Rigged
+
+	func where_sign() -> Dictionary:
+		return {"head": "slam", "swell": 1.15}
 
 
 class Driver:
@@ -163,6 +178,7 @@ func _run() -> void:
 	_t.check("but a wave that is there stays", shown.any(func(m): return m.get("head", "") == EdgeMarkers.WAVE))
 	_t.eq("and is the one sign of its place", shown.size(), 1)
 	await _calls(warden)
+	_deeds()
 
 	warden.runs = null
 	warden.place = Vector3(60.0, 0.0, 0.0)
@@ -444,6 +460,76 @@ func _high_behind(plain: Node3D, hz: int) -> void:
 			tilted["bottom" if mark.dir.y > 0.0 else "top"] += 1
 	_t.check("%d Hz: looking up does not throw it to the top" % hz, tilted.top == 0 and tilted.bottom > hz, str(tilted))
 	_cam.global_transform = game_lens
+
+
+# The plate with the deed: one, whole, on its place or at the edge, and it changes sides at most once at a border.
+func _deeds() -> void:
+	var warden := Asking.new()
+	root.add_child(warden)
+	warden.runs = null
+	var whole := Rect2(Vector2.ZERO, SIZE)
+	var seat := Vector2(SIZE.x * 0.7, SIZE.y * 0.45)
+	var at := func(point: Vector2) -> Vector3: return _cam.project_position(point, 40.0)
+	warden.place = at.call(seat)
+	var shown := _shown(warden)
+	_t.check("the deed stands on its place", shown.size() == 1 and shown[0].get("head", "") == "slam" and shown[0].has("box"), str(shown))
+	# Every 60 Hz frame of half a second, a few pixels to either side of each border.
+	for border: Array in [["the side", Vector2(SIZE.x, seat.y), Vector2(6.0, 0.0)], ["the top", Vector2(seat.x, 0.0), Vector2(0.0, 6.0)]]:
+		var sides := []
+		for i in 30:
+			warden.place = at.call(border[1] + border[2] * (1.0 if i % 2 == 0 else -1.0))
+			shown = _shown(warden)
+			sides.append(shown.size() == 1 and not shown[0].has("box"))
+		_t.check("to and fro over %s it changes once at the most" % border[0], _changes(sides) <= 1, str(sides))
+	warden.place = at.call(seat)
+	_shown(warden)
+	var plate: Rect2 = _shown(warden)[0].box
+	var sides := []
+	for i in 30:
+		var gap := 8.0 if i % 2 == 0 else -4.0
+		_marks.covered = [Rect2(plate.end.x + EdgeMarkers.MARK_STROKE + gap, plate.position.y, 200.0, plate.size.y)]
+		shown = _shown(warden)
+		sides.append(shown[0].has("box") if shown.size() == 1 else null)
+	_t.check("beside a panel that touches it now and then it changes once at the most", not null in sides and _changes(sides) <= 1, str(sides))
+	_marks.covered = [plate.grow(60.0)]
+	shown = _shown(warden)
+	_t.check("under a panel it goes to the edge", shown.size() == 1 and shown[0].get("head", "") == "slam" and not shown[0].has("box"), str(shown))
+	_marks.covered = []
+	var cut := []
+	for y in range(int(SIZE.y), -60, -10):
+		for x in [SIZE.x * 0.5, seat.x]:
+			warden.place = at.call(Vector2(x, y))
+			shown = _shown(warden)
+			if shown.size() != 1 or (shown[0].has("box") and not whole.encloses(shown[0].box)):
+				cut.append([x, y, shown])
+	_t.check("wherever its place is, there is one plate and none is cut off", cut.is_empty(), str(cut).left(400))
+	# The ball itself high in the picture, right before the place.
+	var lens := _cam.global_transform
+	for tilt in 12:
+		_cam.look_at_from_position(Vector3(0.0, 3.0, 9.0), Vector3(0.0, 1.0 - tilt * 0.7, 0.0))
+		warden.place = Vector3(0.0, 1.0, -2.0)
+		shown = _shown(warden)
+		if shown.size() != 1 or (shown[0].has("box") and not whole.encloses(shown[0].box)):
+			cut.append([tilt, shown])
+	_t.check("nor over a ball that is high in the picture", cut.is_empty(), str(cut).left(400))
+	_cam.global_transform = lens
+	warden.free()
+
+	var many := Asked.new()
+	root.add_child(many)
+	many.global_position = Vector3(0.0, 0.0, -30.0)
+	many.mount_driver.places = [Vector3(-14.0, 1.0, -30.0), Vector3(8.0, 1.0, -14.0)]
+	_shown(many, true, "slam_skip")
+	var plates := _marks.targets().filter(func(target): return target.has("head"))
+	_t.check("of several places for one deed the nearest alone carries it", plates.size() == 1 and plates[0].at.x > 0.0, str(plates))
+	many.free()
+
+
+static func _changes(rows: Array) -> int:
+	var out := 0
+	for i in range(1, rows.size()):
+		out += int(rows[i] != rows[i - 1])
+	return out
 
 
 # What the fight wants hit now: one ring on it, as on an open boss, and only in the picture.
