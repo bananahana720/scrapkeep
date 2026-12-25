@@ -14,6 +14,8 @@ const BARS := 6
 const TUBE_SIGN := 0.68
 const EYE_SIGN := 0.38
 const EYE_HUB := 0.215
+const FUSE_CELLS := 3
+const FUSE_GAP := 4.0
 
 static var _add: CanvasItemMaterial
 
@@ -183,7 +185,7 @@ static func cradle(on: CanvasItem, tool: Reading.Tool, box: Rect2) -> void:
 		return
 	if tool.left > 0.0:
 		# Only for a while: no cradle, a fuse. The neighbours would cover half of a cradle here.
-		fuse(on, Vector2(box.get_center().x, box.end.y + 1.0), 46.0, tool.left)
+		fuse(on, Vector2(box.get_center().x, box.end.y + 6.0), Vector2(50.0, 9.0), tool.left)
 		return
 	var out := box.size.x * 0.03
 	var up := box.size.y * 0.30
@@ -197,8 +199,13 @@ static func cradle(on: CanvasItem, tool: Reading.Tool, box: Rect2) -> void:
 	on.draw_polyline(line, Kit.PRINT_CREAM * day, 1.5, true)
 
 
-# How long the picked tool stays in hand: a bright bar in a dark slot that burns down to its middle.
-static func fuse(on: CanvasItem, mid: Vector2, wide: float, left: float) -> void:
-	var half := Vector2(wide * 0.5, 0.0)
-	on.draw_line(mid - half - Vector2(2.0, 0.0), mid + half + Vector2(2.0, 0.0), Kit.PRINT_DARK, 11.0, true)
-	on.draw_line(mid - half * left, mid + half * left, Kit.PRINT_CREAM, 6.0, true)
+# How long the picked tool stays in hand: a cell for every second, and they go out one after the other.
+static func fuse(on: CanvasItem, mid: Vector2, room: Vector2, left: float) -> void:
+	var from := mid - room * 0.5
+	on.draw_rect(Rect2(from, room).grow(3.0), Kit.PRINT_DARK)
+	var wide := (room.x - FUSE_GAP * (FUSE_CELLS - 1)) / FUSE_CELLS
+	for i in FUSE_CELLS:
+		var cell := Rect2(from + Vector2((wide + FUSE_GAP) * i, 0.0), Vector2(wide, room.y))
+		on.draw_rect(cell, Color(Kit.PRINT_CREAM, 0.18))
+		cell.size.x *= clampf(left * FUSE_CELLS - i, 0.0, 1.0)
+		on.draw_rect(cell, Kit.PRINT_CREAM)

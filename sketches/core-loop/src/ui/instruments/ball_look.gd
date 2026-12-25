@@ -116,8 +116,7 @@ func swing(reading: Reading, _delta: float) -> void:
 
 
 # The key stands under the tool while the world asks for it, or as long as it has to be told, and over it the time a
-# picked tool stays in hand. It follows the ball
-# by its place alone and is drawn anew only when it looks different.
+# picked tool stays in hand. It follows the ball by its place alone and is drawn anew only when it looks different.
 func _step_key(tool: Reading.Tool) -> void:
 	_keys.visible = _tube.visible and tool != null and (tool.key >= 0.02 or tool.left > 0.0)
 	if not _keys.visible:
@@ -207,5 +206,5 @@ func _draw_key(on: CanvasItem) -> void:
 		return
 	var tool := _reading.focus
 	if tool.left > 0.0:
-		ToolFace.fuse(on, Vector2(0.0, -10.0), 44.0, tool.left)
-	ToolFace.key_plate(on, tool, Vector2(0.0, 12.0 if tool.left > 0.0 else 0.0))
+		ToolFace.fuse(on, Vector2(0.0, -4.0), Vector2(78.0, 14.0), tool.left)
+	ToolFace.key_plate(on, tool, Vector2(0.0, 24.0 if tool.left > 0.0 else 0.0))
