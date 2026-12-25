@@ -14,6 +14,7 @@ const YardMap := preload("res://src/dev/yard_map.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
+const Roster := preload("res://src/combat/roster.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Cruise, and too fast for a blow within reach to be led all the way.
@@ -55,6 +56,7 @@ func _run() -> void:
 		for i in ROUND.size():
 			await _round(hz, ROUND[i], BLOWS[i])
 	Engine.physics_ticks_per_second = hz_before
+	Roster.ROWS["chaser"].erase("outlasts_fast_ram")
 	quit(_t.verdict())
 
 
@@ -75,7 +77,8 @@ func _again(at: Vector2) -> Array:
 	for i in roundi(1.6 * Engine.physics_ticks_per_second):
 		_game.player.set_velocity_now(Vector3(0.0, _game.player.state.velocity.y, 0.0))
 		await physics_frame
-	# None dies, so that every one of them is there to the end.
+	# None dies, so that every one of them is there to the end. A fast ram would break one whatever its health.
+	Roster.ROWS["chaser"]["outlasts_fast_ram"] = true
 	for enemy in _yard.pack:
 		enemy.hp = 1.0e6
 	return _yard.pack.filter(func(enemy): return enemy.kind == "chaser")
