@@ -661,7 +661,13 @@ func _game_part() -> void:
 	other.queue_free()
 	await process_frame
 	var without: int = gates.keep_clear_rects().size()
-	racks.hang_dear(dear_at, dear_facing, dear_id, 1)
+	var piece = racks.hang_dear(dear_at, dear_facing, dear_id, 1).hooks[0]
+	# It hangs wound up at first and swings down as it comes up for sale. Its name is read where it hangs then.
+	for _i in 240:
+		if piece.open and piece.hoist <= 0.0:
+			break
+		await process_frame
+	_t.check("G. the dear piece has come down for sale", piece.open and piece.hoist <= 0.0, "hoist %.2f" % piece.hoist)
 	# The player looks so that the piece hangs in the bubble's column, whatever the camera settled on.
 	for _i in 90:
 		await process_frame

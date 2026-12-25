@@ -1185,6 +1185,11 @@ func arrival_point(part_id: String) -> Vector3:
 	return pair_seat.global_position if Hunts.pair_of(part_id) != "" else ctx.player.shown_position()
 
 
+# How a part drawn on its own must stand at the end of its way, so that the ball's own takes over unseen.
+func arrival_pose(part_id: String) -> Transform3D:
+	return pair_seat.arrival_pose(part_id) if Hunts.pair_of(part_id) != "" else Transform3D(Basis.IDENTITY, ctx.player.shown_position())
+
+
 # The look of a pair's trick without its damage, for a guard that wears half of it.
 func show_trick(synergy_id: String, at: Vector3) -> void:
 	match synergy_id:

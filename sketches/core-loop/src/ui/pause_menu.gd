@@ -131,7 +131,7 @@ func setup(game_ref) -> void:
 	_show_breath()
 	_set_live(false)
 	game.events.flow_changed.connect(func(_state: String):
-		if _open and not game.flow.in_play():
+		if _open and not _pausable():
 			close())
 
 
@@ -176,7 +176,12 @@ func focused_id() -> String:
 
 
 func can_open() -> bool:
-	return game.flow.in_play() and not _screen_holds() and not game.notes_held()
+	return _pausable() and not _screen_holds() and not game.notes_held()
+
+
+# In play, and while a won fight's gates wait for the ball.
+func _pausable() -> bool:
+	return game.flow.in_play() or game.flow.has_method("choice_open") and game.flow.choice_open()
 
 
 func _screen_holds() -> bool:
@@ -217,7 +222,7 @@ func sync_glyphs(force := false) -> void:
 
 
 func open() -> void:
-	if _open or not game.flow.in_play() or game.notes_held():
+	if _open or not _pausable() or game.notes_held():
 		return
 	var workshop = game.workshop()
 	if _screen_holds() and not workshop.pick.is_open():

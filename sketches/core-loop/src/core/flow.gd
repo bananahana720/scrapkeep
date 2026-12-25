@@ -127,6 +127,7 @@ const KEEP_EVERY_S := 2.0
 const KEEP_HP_SHARE := 0.3
 const WARDEN_BEATEN := "warden"
 const START_AT := "start_at"
+const WARDEN_MET := "warden_met"
 var _progress: RunProgress = null
 var _going_on := {}
 var _keep_wait := KEEP_EVERY_S
@@ -231,7 +232,23 @@ func hands_on() -> bool:
 
 # A win that is played through as a scene of its own: the ball stays the player's, and no card and no chime comes into it.
 func plays_out() -> bool:
-	return state == VICTORY and play_out > 0.0
+	return state == VICTORY and (play_out > 0.0 or choice_open())
+
+
+# A win that offers a choice of gates: the ball stays the player's, and the win's clock, its trophy and
+# what comes after wait until a gate is taken or the choice's time is up.
+func choice_open() -> bool:
+	if state != VICTORY:
+		return false
+	var boss := _boss_module()
+	return boss != null and boss.has_method("choice_open") and boss.choice_open()
+
+
+func choice_points() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	if choice_open():
+		out.assign(_boss_module().choice_points())
+	return out
 
 
 # Such a win on the ground of the fight: the player goes on rolling there, the trophy comes in while they do,
@@ -855,12 +872,35 @@ func _take_up(held: Dictionary) -> void:
 	if ctx.build != null:
 		ctx.build.recompute(true)
 	ctx.run.hp = clampf(maxf(float(held.now.run.hp), ctx.run.max_hp * KEEP_HP_SHARE), 0.0, ctx.run.max_hp)
+	if _start_before_warden():
+		return
 	var start: Variant = ctx.given.left_of(START_AT)
 	if start is Dictionary:
 		var at := ParkGiven.at_spot(start.get("at"), Vector3.INF)
 		var facing := ParkGiven.at_spot(start.get("facing"))
 		if at.is_finite() and ctx.terrain.contains(at) and facing.length_squared() > 0.01:
 			_place_ball(at, Vector3.ZERO, facing)
+
+
+# Once the Warden's fight has begun in this park, Continue starts before its ground, whatever sold something since.
+func _start_before_warden() -> bool:
+	var at := _before_warden()
+	if not warden_met() or not at.is_finite():
+		return false
+	var goal: Vector3 = _warden_at if warden != null else beacon.global_position
+	_place_ball(ctx.terrain.drop_point(at.x, at.y), Vector3.ZERO, Vector3(goal.x - at.x, 0.0, goal.z - at.y))
+	ctx.player.rest_until_moved()
+	return true
+
+
+# The Warden's fight has begun once in this park, in this game or before the run was closed.
+func warden_met() -> bool:
+	return ctx.given.taken(WARDEN_MET)
+
+
+# INF on a map that names no such place: there the entrance or the last forge stays the place.
+func _before_warden() -> Vector2:
+	return gate.before_warden() if gate != null and gate.has_method("before_warden") else Vector2.INF
 
 
 func _entrance_doc(launch_velocity = null) -> Dictionary:
@@ -1560,6 +1600,8 @@ func physics_step(delta: float) -> void:
 	if state == VICTORY:
 		if not run_ends_after(ctx.run.stage):
 			_prewarm_next_stage_events()
+		if choice_open():
+			return
 		_victory_left -= delta
 		play_out = maxf(0.0, play_out - delta)
 		if roams():
@@ -1618,7 +1660,9 @@ func physics_step(delta: float) -> void:
 				var to_warden := Vector2(ball.x - _warden_at.x, ball.z - _warden_at.z).length()
 				var yard_waiting: bool = gate != null and gate.yard_ahead() and not bool(warden.get_meta("starts_on_sight", false))
 				var on_runup := not yard_waiting and to_warden <= float(warden.get_meta("engage_radius", -1.0))
-				var called: bool = on_runup or beacon.phase != beacon.IDLE or bool((load(SHIFT_VARIANTS_PATH) as Script).call("wakes_warden", ctx.run, beacon.radius, to_warden, yard_waiting))
+				# A Warden that was met before the game was closed does not call from afar: the ball comes back within that reach.
+				var from_afar: bool = not warden_met() and bool((load(SHIFT_VARIANTS_PATH) as Script).call("wakes_warden", ctx.run, beacon.radius, to_warden, yard_waiting))
+				var called: bool = on_runup or beacon.phase != beacon.IDLE or from_afar
 				if called and wakes:
 					_engage()
 				else:
@@ -1734,7 +1778,7 @@ func _on_boss_defeated() -> void:
 
 
 func win_still_telling() -> bool:
-	return victory_waits.is_valid() and bool(victory_waits.call())
+	return choice_open() or victory_waits.is_valid() and bool(victory_waits.call())
 
 
 func cut_victory(seconds: float) -> void:
@@ -2114,6 +2158,10 @@ func _engage() -> void:
 	if ctx.run.start_pick_pending():
 		ctx.run.defer_start_pick()
 		show_start_card()
+	# Written at once: a game that is killed in the fight comes back before it as well.
+	if _before_warden().is_finite():
+		ctx.given.take(WARDEN_MET)
+		keep_soon()
 
 
 # The blow that just landed, or an empty one.

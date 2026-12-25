@@ -312,6 +312,10 @@ func targets() -> Array[Dictionary]:
 		"gates":
 			for at in gate_points:
 				out.append({"at": at, "kind": "reward_offered", "icon": _glyph("obj_gate")})
+		"victory":
+			if flow.has_method("choice_points"):
+				for at in flow.choice_points():
+					out.append({"at": at, "kind": "reward_offered", "icon": _glyph("obj_gate")})
 		"launch":
 			var out_at: Vector3 = flow.ride_out()
 			if out_at.is_finite():
@@ -340,6 +344,12 @@ func near_warden() -> bool:
 	var far: float = game.player.shown_position().distance_to(warden.global_position)
 	_by_warden = engaged or far < (WARDEN_NEAR.y if _by_warden else WARDEN_NEAR.x)
 	return _by_warden
+
+
+# Whether a place lies so near the Warden that a ball standing on it hears of nothing else.
+func lies_by_warden(at: Vector3) -> bool:
+	var warden = game.flow.warden
+	return is_instance_valid(warden) and at.distance_to(warden.global_position) < WARDEN_NEAR.x
 
 
 # False for a side place far behind the ball. `key` keeps the answer steady at the border.
@@ -644,7 +654,7 @@ static func job_view(size: Vector2, tag: String) -> Rect2:
 
 func markers(size: Vector2) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	if game == null or not game.flow.in_play():
+	if game == null or not (game.flow.in_play() or game.flow.has_method("choice_open") and game.flow.choice_open()):
 		return out
 	var cam := _projection_camera()
 	var screen := Rect2(Vector2.ZERO, size)

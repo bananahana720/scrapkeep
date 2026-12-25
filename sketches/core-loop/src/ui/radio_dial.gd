@@ -23,6 +23,9 @@ const BLURB_Y := 80.0
 const MARGIN := 18.0
 const CREDIT_GAP := 12.0
 const SWELL := 2.6
+const READ_S := 2.0
+# A card that was cut short waits this long before it tries again, so that it does not blink between other cards.
+const REST_S := 12.0
 const FADE := 0.3
 const METER := [3, 5, 0, 6]
 const LAYERS := 4
@@ -36,6 +39,11 @@ var hold_peek := Callable()
 var may_open := Callable()
 var _peek_held := false
 var _swell := 0.0
+# A card nobody asked for that had to wait. One at most: it reads what is on the air when it opens.
+var _owed := false
+# The card that is open came without a press.
+var _by_itself := false
+var _rest := 0.0
 var _light := 0.0
 var _teach := 0.0
 var _peek := 0.0
@@ -53,12 +61,35 @@ func _init() -> void:
 
 func swell(asked := false) -> void:
 	if may_open.is_valid() and not may_open.call(asked):
+		_owed = _owed or not asked
 		return
+	_owed = false
+	_by_itself = not asked
 	_swell = SWELL
 
 
-# Another card took the screen: folds back to the chip.
+func waits() -> bool:
+	return _owed
+
+
+# There is nothing left to announce: the radio is off.
+func forget() -> void:
+	_owed = false
+	_rest = 0.0
+
+
+# The place it was meant for is gone: a card that is open or waits does not come along into the next one.
+func drop() -> void:
+	forget()
+	_swell = 0.0
+
+
+# Another card took the screen: folds back to the chip. A card that came by itself and was not up long enough to be read
+# waits for its turn again.
 func fold() -> void:
+	if _by_itself and _swell > SWELL - READ_S:
+		_owed = true
+		_rest = REST_S
 	_swell = 0.0
 
 
@@ -223,6 +254,7 @@ var _dial_poll_accum := 0.0
 
 
 func _process(delta: float) -> void:
+	_rest = maxf(0.0, _rest - delta)
 	var tree := get_tree() if is_inside_tree() else null
 	var root := tree.root if tree != null else null
 	var horde_on := root != null and bool(root.get_meta("horde_active", false))
@@ -240,7 +272,10 @@ func _process(delta: float) -> void:
 		_peek = 0.0
 		_peek_held = false
 		_dial_accum = 0.0
+		drop()
 		return
+	if _owed and _rest <= 0.0:
+		swell()
 	_swell = maxf(0.0, _swell - delta)
 	_teach = maxf(0.0, _teach - delta)
 	_light = move_toward(_light, 1.0 if wanted() else 0.0, delta / FADE)

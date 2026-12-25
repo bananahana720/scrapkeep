@@ -59,6 +59,10 @@ var _carry = null
 var _ride_tail := 0.0
 var _ctx = null
 var _flying := 0.0
+# Until a park's first smash (first_words.gd): what somebody says comes up, and everything written waits.
+var only_speech := false
+# A park's first seconds and its first words (first_words.gd): a gift's card waits, and so does the radio's.
+var view_first := false
 var _hit := 0.0
 var _gift := ""
 var _gift_up := 0.0
@@ -248,8 +252,8 @@ func settling() -> bool:
 	return _flying >= FLIGHT_S or _hit > 0.0
 
 
-func _not_now(rank: Rank) -> bool:
-	return settling() and rank < Rank.BOSS
+func _not_now(rank: Rank, spoken := false) -> bool:
+	return settling() and rank < Rank.BOSS or only_speech and rank < Rank.LINE and not spoken
 
 
 # Takes the card now: nothing waits for quiet, and only a higher rank holds it off.
@@ -281,9 +285,9 @@ func trophy_up() -> bool:
 	return _holder != "" and _rank == Rank.VICTORY
 
 
-# Whether a claim at this rank would be given the card now.
-func open_to(key: String, rank: Rank) -> bool:
-	return not held_back() and (_holder == key or not _not_now(rank) and (_holder == "" or rank > _rank))
+# Whether a claim at this rank would be given the card now. `spoken`: for what somebody says, whatever it gives way to.
+func open_to(key: String, rank: Rank, spoken := false) -> bool:
+	return not held_back() and (_holder == key or not _not_now(rank, spoken) and (_holder == "" or rank > _rank))
 
 
 func holds(key: String) -> bool:
@@ -316,7 +320,7 @@ func may_show(key: String, hold := SETTLE, rank := Rank.FIND) -> bool:
 
 # The same for a small gift's card. `earned`: the player worked for this one, so it does not wait out the rest.
 func may_show_gift(key: String, earned := false) -> bool:
-	if key != _holder and _gift_rest > 0.0 and not earned:
+	if key != _holder and (view_first or _gift_rest > 0.0 and not earned):
 		_asked.erase(key)
 		return false
 	if not may_show(key, FIND_HOLD):
@@ -368,6 +372,8 @@ func showing() -> String:
 
 
 func drop_all() -> void:
+	only_speech = false
+	view_first = false
 	_starter = ""
 	_waiting.clear()
 	_asked.clear()
