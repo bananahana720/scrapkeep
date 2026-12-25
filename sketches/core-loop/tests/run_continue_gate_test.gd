@@ -111,6 +111,7 @@ func _peace(called: String) -> void:
 				if d < nearest:
 					nearest = d
 					who = "%s at %.1f s" % [enemy.name, float(i) / Engine.physics_ticks_per_second]
+	_t.eq("%s: the park's card promises no job that the fight ended" % called, flow.gate.job_words(), "")
 	_t.check("%s: the Warden is whole and asleep" % called, not woke and flow.sealed and is_equal_approx(flow.warden_integrity(), 1.0))
 	_t.check("%s: no machine comes near" % called, nearest > 45.0, "%s, %.0f m" % [who, nearest])
 	_t.check("%s: nothing hurts the ball" % called, game.run.hp >= hp, "%s after %s" % [game.run.hp, hp])
