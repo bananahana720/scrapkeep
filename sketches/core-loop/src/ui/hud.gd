@@ -714,6 +714,11 @@ func setup(game_ref, menu_profile = null) -> void:
 	game.events.stage_entered.connect(func(_stage: int, retry: bool):
 		if retry:
 			_drop_waiting_names())
+	# A message kept for after the gates stays behind with them: past them it would come up over a boss or the next park.
+	game.events.reward_chosen.connect(func(_part_id: String): _drop_owed())
+	game.events.launched.connect(func(_velocity: Vector3): _drop_owed())
+	game.events.boss_arena_entered.connect(_drop_owed)
+	game.events.stage_entered.connect(func(_stage: int, _retry: bool): _drop_owed())
 	part_name.said.connect(func(id: String): _parts_unsaid.erase(id))
 	game.events.part_gained.connect(func(part_id: String, source: String):
 		if not source in EventKinds.CHOSEN_SOURCES:
@@ -2816,6 +2821,13 @@ func _toast_gives_way() -> bool:
 		return false
 	var plate := _toast_plate.get_combined_minimum_size()
 	return _busy.gives_way(TOAST_KEY, Rect2(Vector2((_screen_size().x - plate.x) * 0.5, _toast_y()), plate))
+
+
+func _drop_owed() -> void:
+	if _toast.has("owed") and not _toast.has("queued"):
+		_toast = {}
+	if _held_toast.has("owed") and not _held_toast.has("queued"):
+		_held_toast = {}
 
 
 func _step_toast(delta: float) -> void:
