@@ -16,7 +16,8 @@ const REEL := "reel"
 const HOOK := "hook"
 # Drawings that readers named; the others are shapes.
 const ROCKET := "rocket"
-const SIGNS := {ROCKET: preload("res://assets/ui/instruments/sign_rocket.svg"), SLAM: preload("res://assets/ui/instruments/sign_slam.svg"), HOOK: preload("res://assets/ui/instruments/sign_hook.svg")}
+const SIGNS := {ROCKET: preload("res://assets/ui/instruments/sign_rocket.svg"), SLAM: preload("res://assets/ui/instruments/sign_slam.svg"), HOOK: preload("res://assets/ui/instruments/sign_hook.svg"),
+		REEL: preload("res://assets/ui/instruments/sign_reel.svg")}
 
 # Found gear whose own picture is too fine for a tube.
 const PLAIN := {"active_scrap_rockets": ROCKET}

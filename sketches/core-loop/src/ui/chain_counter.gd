@@ -1,7 +1,8 @@
 extends Control
 
-# How many throws of the hook hang together. An arm on the end of the pipe holds a real chain, a link for every throw,
-# and at its end a small counter. Each new link drops it a bit further and makes it swing. When the chain ends it falls off.
+# How many throws of the hook hang together. An arm on the end of the pipe holds a real chain, a link for every machine it
+# bit, and at its end a small counter. Each new link drops it a bit further and makes it swing. When the chain ends it
+# falls off, and only then the arm pulls in.
 
 const Kit := preload("res://src/ui/instruments/instrument_kit.gd")
 const Needle := preload("res://src/ui/instruments/needle.gd")
@@ -12,7 +13,10 @@ const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
 const PULSE := 0.14
-const FALL := 0.3
+const FALL := 0.42
+# The arm waits this long before it pulls in: by then the counter is out of the picture.
+const ARM_STAYS := 0.28
+const ARM_S := 0.12
 const TIMES := "×"
 const FAST_CHAIN_S := 0.55
 const TIER_COMBOS := [2, 4, 6, 8]
@@ -21,10 +25,10 @@ const FAST_BONUS_SWELL := 0.08
 const INK := Palette.LEDGER_CREAM
 
 # The end of the pipe lies at PIPE_AT in the box.
-const BOX := Vector2(100.0, 148.0)
+const BOX := Vector2(131.0, 148.0)
 const PIPE_AT := Vector2(4.0, 12.0)
-const ARM := Rect2(6.0, 1.0, 55.8, 21.7)
-const HOOK := Vector2(51.5, 18.0)
+const ARM := Rect2(6.0, 1.0, 86.8, 21.7)
+const HOOK := Vector2(82.5, 18.0)
 const LINK := Vector2(15.5, 24.8)
 const LINKS := 6
 const LINK_STEP := 13.0
@@ -39,7 +43,8 @@ const SIGN := 30
 const FIGURE := 23
 const WHEELS := 2
 const SWING := [2.2, 2.8, 3.4, 4.2]
-const GRAVITY := 900.0
+const DROPS_AT := 160.0
+const GRAVITY := 3000.0
 
 var shown := 0
 var _combo := 0
@@ -111,7 +116,7 @@ func drawn_words() -> PackedStringArray:
 func word_colors() -> Array[Color]:
 	if not showing():
 		return []
-	return [Color(INK, 1.0 - _fall / FALL if _fall >= 0.0 else 1.0)]
+	return [Color(INK, 1.0 - smoothstep(0.6, 1.0, _fall / ARM_STAYS) if _fall >= 0.0 else 1.0)]
 
 
 func current_tier() -> int:
@@ -212,15 +217,15 @@ func _process(delta: float) -> void:
 		if _rolled != shown:
 			_rolled = CogCounter.rolled(_rolled, shown, delta)
 			_figures.queue_redraw()
-	_out = move_toward(_out, 0.0 if _fall >= 0.0 else 1.0, delta / 0.12)
-	_arm.position.x = -34.0 * (1.0 - _out)
+	_out = move_toward(_out, 0.0 if _fall >= ARM_STAYS else 1.0, delta / ARM_S)
+	_arm.position.x = -60.0 * (1.0 - _out)
 	_arm.modulate.a = _out
 	if _fall >= 0.0:
 		_off += delta
 	var gone := 0.0 if UiTokens.reduced_motion else _off
-	_hanging.position = HOOK + Vector2(0.0, 0.5 * GRAVITY * gone * gone)
-	_hanging.rotation = _sway.at + gone * 1.4
-	_hanging.modulate.a = _out if _fall < 0.0 else clampf(1.0 - _off / FALL, 0.0, 1.0)
+	_hanging.position = HOOK + Vector2(0.0, DROPS_AT * gone + 0.5 * GRAVITY * gone * gone)
+	_hanging.rotation = _sway.at + gone * 1.2
+	_hanging.modulate.a = _out if _fall < 0.0 else 1.0 - smoothstep(0.6, 1.0, _off / ARM_STAYS)
 	_case.position = Vector2(0.0, TOP_LINK + _drop.at + CASE_UNDER)
 	_case.scale = Vector2.ONE * draw_scale()
 

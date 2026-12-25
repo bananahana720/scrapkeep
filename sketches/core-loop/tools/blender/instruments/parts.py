@@ -366,7 +366,7 @@ def buoy(m):
         for k in range(9):
             a = a0 + math.radians(-15 + 30 * k / 8)
             ring.append((math.cos(a) * r, math.sin(a) * r, 0.10))
-        wire(ring, t * 1.09, m["teal"])
+        wire(ring, t * 1.09, paint("band", (0.10, 0.46, 0.40), chips=0.3, seed=8.0))
     rope = []
     for k in range(97):
         a = math.tau * k / 96
@@ -376,11 +376,11 @@ def buoy(m):
 
 
 def chain_arm(m):
-    # Screwed into the blind end of the pipe: an arm with a hook for the chain.
-    lathe([(0.16, -0.10), (0.20, -0.08), (0.20, 0.06), (0.09, 0.10)], m["brass"], (-0.78, 0.08, 0), 48, "X")
-    box((1.18, 0.11, 0.12), (-0.18, 0.08, 0), m["steel"], 0.03)
-    wire([(0.36, 0.08, 0), (0.60, 0.09, 0), (0.72, -0.04, 0), (0.62, -0.20, 0), (0.46, -0.20, 0), (0.42, -0.10, 0)], 0.055, m["steel"])
-    return 1.8, 0.7, 128, None
+    # Screwed into the blind end of the pipe: a long arm with a stay under it and a hook for the chain.
+    lathe([(0.16, -0.10), (0.20, -0.08), (0.20, 0.06), (0.09, 0.10)], m["brass"], (-1.28, 0.08, 0), 48, "X")
+    box((2.18, 0.11, 0.12), (-0.18, 0.08, 0), m["steel"], 0.03)
+    wire([(0.86, 0.08, 0), (1.10, 0.09, 0), (1.22, -0.04, 0), (1.12, -0.20, 0), (0.96, -0.20, 0), (0.92, -0.10, 0)], 0.055, m["steel"])
+    return 2.8, 0.7, 128, None
 
 
 def chain_link(m):
@@ -406,26 +406,25 @@ def chain_case(m):
 
 
 def clip(m):
-    # The holder of a single-use cartridge: a black back on two bolts, two brass springs that grip. Empty, it shows the hole.
-    plate(rounded(1.24, 1.24, 0.14), 0.06, (0, 0, -0.30), m["black"], 0.02)
-    plate(rounded(0.74, 0.92, 0.10), 0.03, (0, 0, -0.255), m["dark"], 0.004)
-    for x in (-0.53, 0.53):
-        for y in (-0.51, 0.51):
+    # The holder of a single-use cartridge: a black back on four bolts, two pairs of brass springs that grip from the sides.
+    plate(rounded(1.54, 1.24, 0.14), 0.06, (0, 0, -0.30), m["black"], 0.02)
+    plate(rounded(1.02, 1.02, 0.10), 0.03, (0, 0, -0.255), m["dark"], 0.004)
+    for x in (-0.68, 0.68):
+        for y in (-0.52, 0.52):
             screw((x, y, -0.25), 0.05, m["steel"], m["dark"])
-    for y in (-0.30, 0.30):
+    for y in (-0.28, 0.28):
         for s in (-1, 1):
-            wire([(s * 0.20, y, -0.24), (s * 0.44, y, -0.22), (s * 0.53, y, -0.02), (s * 0.46, y, 0.12), (s * 0.52, y, 0.20)], 0.045, m["brass"])
-    return 1.3, 1.3, 128, None
+            wire([(s * 0.40, y, -0.24), (s * 0.60, y, -0.22), (s * 0.68, y, -0.02), (s * 0.60, y, 0.12), (s * 0.66, y, 0.20)], 0.045, m["brass"])
+    return 1.6, 1.3, 128, None
 
 
 def cartridge(m):
-    # A tin with two turned caps and a paper label. Its picture is printed on by the game.
-    lathe([(0.37, -0.40), (0.37, 0.40)], m["steel"], (0, 0, 0), 64, "Y")
+    # A wide tin with two thin caps. Its picture is printed on by the game and takes all the room between them.
+    lathe([(0.50, -0.46), (0.50, 0.46)], m["steel"], (0, 0, 0), 64, "Y")
     for s in (-1, 1):
-        ring = [(0.37, 0.36 * s), (0.41, 0.38 * s), (0.41, 0.49 * s), (0.36, 0.54 * s), (0.0001, 0.54 * s)]
+        ring = [(0.50, 0.44 * s), (0.54, 0.455 * s), (0.54, 0.53 * s), (0.49, 0.56 * s), (0.0001, 0.56 * s)]
         lathe(ring if s > 0 else ring[::-1], m["brass"], (0, 0, 0), 64, "Y")
-    lathe([(0.378, -0.31), (0.378, 0.31)], plain("label", (0.80, 0.73, 0.58), 0.5), (0, 0, 0), 64, "Y")
-    return 1.0, 1.2, 128, None
+    return 1.2, 1.2, 128, None
 
 
 # Every function of this file that makes a part: it takes the materials, `m`.
