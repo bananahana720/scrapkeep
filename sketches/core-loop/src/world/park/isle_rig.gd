@@ -117,8 +117,13 @@ const LEAN_BURIED_M := 0.8
 # Corners this close are one.
 const WELD_M := 0.002
 
-static var _cut := {}
 const STONE_DUST := Color(0.5, 0.485, 0.455)
+
+static var _cut := {}
+
+
+static func _reset() -> void:
+	_cut.clear()
 
 
 static func attach(node: Node3D, tip_shape: CollisionShape3D = null) -> Node:
