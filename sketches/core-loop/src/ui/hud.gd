@@ -291,7 +291,7 @@ var _plate_floor := Vector2.ZERO
 var boss_plate: Control
 # What the Warden's fight says of the bar, as last seated.
 var _plate_claim := ""
-# The rogue that was out when the Warden fell. Its bar does not take the place of his.
+# The rogue that was out when the Warden fell. Its bar does not take the place of his while that is being said.
 var _passed_rogue = null
 var boss_spot: Control
 var _engaged := false
@@ -2330,6 +2330,9 @@ func _process(delta: float) -> void:
 	var phys_ticks := pf - _hud_last_pframe if _hud_last_pframe >= 0 else 1
 	var ran_phys := phys_ticks != 0
 	if ran_phys and _warden_claim() != _plate_claim:
+		_seat_boss_plate()
+	if _passed_rogue != null and not _done.showing():
+		_passed_rogue = null
 		_seat_boss_plate()
 	_hud_last_pframe = pf
 	var horde_on: bool = game.combat != null and game.combat.spatial_hash.size() > game.combat.HORDE_NEAR_CAP

@@ -7,7 +7,8 @@ extends SceneTree
 # (b) a ball that only rolls through a relay's ring starts nothing, and one that stays in it starts it once;
 # (c) a Warden's fight calls a running relay and a crew on its way off, and none starts by itself while it runs;
 # (d) neither his fight nor the line that says he is beaten is written over by how a job went, and no bar of a rogue
-#     comes in place of his.
+#     comes in place of his. That bar is back once the line has gone;
+# (e) the ring of a relay shows that it wakes, and one that made way for the Warden keeps its charge and its stake.
 # --stage=N plays one park only, --hz=N one rate.
 
 const Game := preload("res://src/game.gd")
@@ -25,6 +26,7 @@ const PASS_MPS := 28.0
 const AWAY_M := 40.0
 const TURNS := 8
 const SAME_WAY := 0.05
+const CHARGE := 0.5
 
 var _t := T.new("side_job_goal_test")
 var _game
@@ -215,14 +217,22 @@ func _pass(tag: String) -> void:
 	# On its line each tick: the ground there is not the matter here.
 	var gone := -ring - 10.0
 	var inside := 0
+	var woke := 0
 	while gone < ring + 10.0:
 		_put(at + Vector3(gone, 0.0, 6.0), Vector3(PASS_MPS, 0.0, 0.0))
 		await physics_frame
 		inside += int(absf(gone) < ring - 6.0)
+		woke = maxi(woke, relay.view.ring.woken)
 		gone += PASS_MPS / Engine.physics_ticks_per_second
 	_t.check(tag + "a ball that rolls through the relay's ring starts nothing", inside > 0 and not relay.started and _begun.is_empty(), str(_begun))
+	await _seconds(0.6)
+	_t.check(tag + "its ring wakes under that ball and sleeps again behind it", woke > 0 and relay.view.ring.woken == 0, "%d, then %d" % [woke, relay.view.ring.woken])
 	_put(at + Vector3(6.0, 0.0, 0.0))
+	await _seconds(float(relay.rule.stay_s) * 0.5)
+	var half: int = relay.view.ring.woken
 	await _until(func() -> bool: return relay.started, START_S)
+	await physics_frame
+	_t.check(tag + "the ring fills until the job starts", half in range(6, 15) and relay.view.ring.woken == relay.view.ring.multimesh.instance_count, "%d half way" % half)
 	_t.eq(tag + "a ball that stays in it starts it once", _begun.count("hold_the_relay"), 1)
 
 
@@ -235,6 +245,7 @@ func _fight(tag: String) -> void:
 		_put(relay.global_position + Vector3(6.0, 0.0, 0.0))
 		await _until(func() -> bool: return relay.started, START_S)
 		_t.check(tag + "(premise) the relay runs when the fight begins", relay.started)
+		relay.relay.held = float(relay.relay.rule["T"]) * CHARGE
 	var camp = activities.site("enemy_camp")
 	if camp != null:
 		camp.warning_left = 0.5
@@ -242,6 +253,8 @@ func _fight(tag: String) -> void:
 	_t.check(tag + "(premise) the fight runs", _game.flow.big_fight_on())
 	await _seconds(0.2)
 	if relay != null:
+		_t.check(tag + "it keeps its charge, and its stake is fixed", relay.relay.progress() >= CHARGE and not relay.relay.set_stakes(2) and not relay.stake_post.ready_now(),
+			"%.2f" % relay.relay.progress())
 		_t.check(tag + "the relay steps back without a word of loss", not relay.started and _ended.has("hold_the_relay canceled"), str(_ended))
 	# Every job is offered a ball in its ring, long enough for any to start.
 	_begun.clear()
@@ -272,3 +285,14 @@ func _fight(tag: String) -> void:
 	var plate = _game.hud.boss_plate
 	_t.check(tag + "nor does the bar of a rogue take the place of his", is_instance_valid(rogue) and rogue.in_the_fight() and (plate == null or not plate.rogue()),
 		"out %s, plate %s" % [is_instance_valid(rogue) and rogue.in_the_fight(), plate != null and plate.rogue()])
+	_put(at + Vector3(40.0, 0.0, 0.0))
+	await _until(func() -> bool: return _game.hud.boss_plate != null and _game.hud.boss_plate.rogue(), START_S)
+	plate = _game.hud.boss_plate
+	_t.check(tag + "once that line has gone the rogue's bar is back", not _game.hud.plate_shown().has("done") and is_instance_valid(rogue) and plate != null and plate.rogue(),
+		"plate %s" % [plate != null])
+	if relay == null or relay.started:
+		return
+	relay.relay_cooldown = 0.0
+	_put(relay.global_position + Vector3(6.0, 0.0, 0.0))
+	await _until(func() -> bool: return relay.started, START_S)
+	_t.check(tag + "the relay goes on with the charge it had", relay.started and relay.relay.progress() >= CHARGE, "%s %.2f" % [relay.started, relay.relay.progress()])

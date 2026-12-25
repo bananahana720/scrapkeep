@@ -253,6 +253,7 @@ const POCKET_SAFE_M := 4.0
 const POCKET_DAMAGE_PER_S := 8.0
 const MARK_SPACING_M := 80.0
 const MARK_POOL_SIZE := 16
+const RELAY_SLEEP := 4.0
 const RELAY_PROGRESS_STEP := 0.01
 const SURGE_WORDS := {
 	"open": "Head gate: wheel turning. Stay ahead of the water.",
@@ -2668,23 +2669,25 @@ func _watch_relay(s: Site, delta: float, ball: Vector3) -> void:
 	var relay = s.relay
 	# Its ring lies across the road, so a ball that only rolls through starts nothing.
 	var inside := _planar(ball, s.global_position) <= float(s.rule["ring"]) and absf(ball.y - s.global_position.y) <= HoldRelay.REACH_UP
-	s.relay_stay = s.relay_stay + delta if inside else 0.0
+	# It wakes while the ball stays and falls asleep faster than it woke.
+	var stay_s := float(s.rule["stay_s"])
+	s.relay_stay = minf(s.relay_stay + delta, stay_s) if inside else maxf(0.0, s.relay_stay - delta * RELAY_SLEEP)
+	var rests: bool = s.relay_cooldown > 0.0 or not ctx.can_spawn() or _warden_first()
+	s.view.ring.wake(1.0 if s.started else 0.0 if rests else s.relay_stay / stay_s)
 	if not s.started:
 		s.view.say(relay.stake_line())
 		s.relay_cooldown -= delta
-		if s.relay_cooldown > 0.0:
-			return
-		if not ctx.can_spawn() or _warden_first():
-			return
-		if s.relay_stay < float(s.rule["stay_s"]):
+		if rests or not inside or s.relay_stay < stay_s:
 			return
 		s.started = true
+		# One that made way for a Warden goes on with the crew it had left to send.
+		if not relay.kept:
+			s.relay_credit = relay.pack_credit(relay_pack_cost(s) * int(s.rule["waves"]))
+			s.minibosses_sent = 0
 		relay.begin()
-		s.relay_credit = relay.pack_credit(relay_pack_cost(s) * int(s.rule["waves"]))
 		s.relay_wave_s = 0.0
 		s.relay_gap_s = 0.0
 		s.relay_wave_left = 0
-		s.minibosses_sent = 0
 		s.relay_shown = -1.0
 		ctx.events.event_started.emit(s.id)
 	var outcome: String = relay.step(delta, ball, ctx.player.state.velocity)
