@@ -6,6 +6,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
+const WaveCross := preload("res://src/world/wave_cross.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Rows := preload("res://src/presentation/rows.gd")
@@ -210,10 +211,17 @@ func _lock() -> void:
 	_t.check("the start pick waits for the yard", game.flow.start_pick_waits() and game.flow.start_pick_at_yard())
 	_t.check("no start card over the drop", not _card_as_played(game))
 	_stops(game)
-	await _enter_yard(game, row)
+	await _stop_in_yard(game, row)
 	if not _t.eq("a stop brings the crew", locks.lock_state, "fighting"):
 		game.free()
 		return
+	_t.check("the first crew's places are marked before anybody is there", locks.has_wave_marks() and locks.crew_alive().is_empty())
+	_t.eq("the whistle for it plays", [_count("arena_wave"), _count("yard_started")], [1, 0])
+	var crosses := _crosses(locks)
+	var lead: int = await _landed(locks)
+	_t.near("it lands 1.5 s later", float(lead) / Engine.physics_ticks_per_second, StageLocks.LEAD_S, 0.1)
+	_t.check("each where a mark stood", locks.crew_alive().size() == crosses.size() and locks.crew_alive().all(func(enemy):
+		return crosses.any(func(at: Vector3): return Vector2(at.x, at.z).distance_to(Vector2(enemy.global_position.x, enemy.global_position.z)) < 1.0)), str(crosses))
 	_t.eq("the slam plays", _count("yard_started"), 1)
 	var waves: Array = row["waves"]
 	var crew: Array = locks.crew_alive()
@@ -250,7 +258,7 @@ func _lock() -> void:
 			if w == 0:
 				game.hud._process(0.0)
 				_t.near("one wave down fills the bar by its share of the crew", game.hud.objective_reading()["progress"], float((waves[0] as Array).size()) / crew_total)
-			_t.eq("wave %d down: the next whistles in" % (w + 1), _count("arena_wave"), w + 1)
+			_t.eq("wave %d down: the next whistles in" % (w + 1), _count("arena_wave"), w + 2)
 			# The gap runs on game time. The kill's hit stop can slow the rest of a frame that runs
 			# several ticks (game.gd hit_stop), so a loaded box lands the wave a few ticks late:
 			# wait for it, and check it lands no sooner than the gap and no later than one slowed frame after.
@@ -314,19 +322,25 @@ func _sentry() -> void:
 	game.player.reset_to(ground, Vector3.ZERO)
 	for i in 6:
 		await physics_frame
+	var mark := _crosses(locks)
+	var ball: Vector3 = game.player.shown_position()
+	_t.check("its place is marked before it is there", mark.size() == 1 and _lobbers(game).is_empty(), str(mark))
+	for i in ceili(StageLocks.LEAD_S * Engine.physics_ticks_per_second):
+		await physics_frame
 	var lobbers := _lobbers(game)
 	_t.eq("one lobber lands", lobbers.size(), 1)
+	_t.check("where the mark stood, and the mark is gone", lobbers.size() == 1 and mark.size() == 1 and _crosses(locks).is_empty()
+			and Vector2(lobbers[0].global_position.x - mark[0].x, lobbers[0].global_position.z - mark[0].z).length() < 1.0)
 	_t.eq("the yard is still armed", locks.lock_state, "armed")
 	if lobbers.size() == 1:
 		var at: Vector3 = lobbers[0].global_position
-		var ball: Vector3 = game.player.shown_position()
 		var ahead := Vector3(warden.x - ball.x, 0.0, warden.z - ball.z).normalized().dot(Vector3(at.x - ball.x, 0.0, at.z - ball.z))
 		_t.near("it stands ahead_m up the line to the warden", ahead, float(sentry["ahead_m"]), 3.0)
 		_t.check("it is in shell range of the ball", Vector2(at.x - ball.x, at.z - ball.z).length() < 75.0)
 		_t.check("it is no crew", not lobbers[0].has_meta("yard_crew"))
 	var spot2 := warden + Vector3(0.0, 0.0, -float(sentry["within_m"]) + 30.0)
 	game.player.reset_to(game.ctx.terrain.drop_point(spot2.x, spot2.z, 1.0), Vector3.ZERO)
-	for i in 6:
+	for i in ceili(StageLocks.LEAD_S * Engine.physics_ticks_per_second) + 6:
 		await physics_frame
 	_t.eq("it lands once", _lobbers(game).size(), lobbers.size())
 	var spot3: Vector3 = game.flow.beacon.global_position + Vector3(0.0, 0.0, -float(row["within_m"]) + 50.0)
@@ -335,7 +349,7 @@ func _sentry() -> void:
 	while locks.lock_state == "armed" and waited < 240:
 		await physics_frame
 		waited += 1
-	await physics_frame
+	await _landed(locks)
 	_t.eq("the crew arrives", locks.lock_state, "fighting")
 	_t.check("a distant sentry leaves as the crew arrives", lobbers.size() == 1 and not is_instance_valid(lobbers[0]))
 	_t.eq("the crew is the first wave alone", locks.crew_alive().size(), (row["waves"][0] as Array).size())
@@ -345,6 +359,28 @@ func _sentry() -> void:
 
 
 func _enter_yard(game, row: Dictionary) -> void:
+	await _stop_in_yard(game, row)
+	await _landed(game.flow.gate)
+
+
+# Waits for the crew to land and returns after how many ticks it did.
+func _landed(locks) -> int:
+	var ticks := 0
+	while locks.lock_active() and locks.crew_alive().is_empty() and ticks < 400:
+		await physics_frame
+		ticks += 1
+	return ticks
+
+
+func _crosses(locks) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for marks in locks.get_children().filter(func(child): return child is WaveCross):
+		for cross: Node3D in marks.get_children():
+			out.append(cross.global_position)
+	return out
+
+
+func _stop_in_yard(game, row: Dictionary) -> void:
 	# Land on the level apron below the slope where the fight can start.
 	var beacon: Vector3 = game.flow.beacon.global_position
 	var spot := beacon + Vector3(0.0, 0.0, -float(row["within_m"]) + 50.0)
