@@ -175,8 +175,8 @@ func _piece(ground, middle: Vector3, way: Vector3) -> StaticBody3D:
 
 func _slope_deg(ground, at: Vector3) -> float:
 	var h: float = ground.height(at.x, at.z)
-	var gx := (ground.height(at.x + SLOPE_STEP, at.z) - h) / SLOPE_STEP
-	var gz := (ground.height(at.x, at.z + SLOPE_STEP) - h) / SLOPE_STEP
+	var gx: float = (ground.height(at.x + SLOPE_STEP, at.z) - h) / SLOPE_STEP
+	var gz: float = (ground.height(at.x, at.z + SLOPE_STEP) - h) / SLOPE_STEP
 	return rad_to_deg(atan(Vector2(gx, gz).length()))
 
 
