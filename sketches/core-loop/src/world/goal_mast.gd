@@ -16,6 +16,8 @@ const LANTERN_M := 2.0
 # How far beside the place it stands, so that it is never in the way of what happens there.
 const BESIDE_M := 13.0
 const TRIES := 12
+# Over a gate it stands just outside the arch's post.
+const GATE_BESIDE_M := 5.6
 # A place that drifts less than this keeps its mast.
 const MOVED_M := 40.0
 # Lamp on, lamp half shut: a beat nothing else in the park has.
@@ -87,6 +89,29 @@ func stand_at(at: Vector3, from: Vector3, ground: Callable) -> void:
 	# The arm stands across the way there, so that whoever comes sees the lamp hang from it.
 	var to := at - from
 	rotation.y = atan2(-to.z, to.x) + PI * 0.5
+
+
+# Raise it over a gate: the foot beside the arch, on the side whose floor is level with it, clear of
+# every way through, and the arm reaching back so that the lantern hangs right over the arch.
+func stand_over(at: Vector3, facing: Vector3, ground: Callable) -> void:
+	if visible and _at == at:
+		return
+	_at = at
+	visible = true
+	_seen = false
+	_look = 0.0
+	for part in _mast_parts:
+		part.visible = true
+	scale = Vector3.ONE
+	var side := facing.cross(Vector3.UP).normalized() * GATE_BESIDE_M
+	var foot := at + side
+	foot.y = ground.call(foot.x, foot.z)
+	var other := at - side
+	other.y = ground.call(other.x, other.z)
+	if absf(other.y - at.y) < absf(foot.y - at.y):
+		foot = other
+	global_position = foot
+	rotation.y = atan2(foot.z - at.z, at.x - foot.x)
 
 
 func leave() -> void:
