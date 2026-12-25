@@ -1,0 +1,148 @@
+{
+  "assets": [
+    {
+      "id": "part_picture_turn_s_standing.png",
+      "path": "res://assets/ui/parts/turn_s_standing.png",
+      "class": "texture",
+      "ships": true,
+      "loader": "res://src/ui/makers.gd",
+      "provenance": {
+        "recipe": "tools/bake_part_pictures.gd",
+        "source": "assets/ui/parts/sources.json (hash of the kit each picture was drawn from)",
+        "note": "The part pole_rack of assets/models/ball_turns.glb, alone, for the card of this craft turn"
+      }
+    },
+    {
+      "id": "part_picture_turn_s_pass.png",
+      "path": "res://assets/ui/parts/turn_s_pass.png",
+      "class": "texture",
+      "ships": true,
+      "loader": "res://src/ui/makers.gd",
+      "provenance": {
+        "recipe": "tools/bake_part_pictures.gd",
+        "source": "assets/ui/parts/sources.json (hash of the kit each picture was drawn from)",
+        "note": "The part coil of assets/models/ball_turns.glb, alone, for the card of this craft turn"
+      }
+    },
+    {
+      "id": "part_picture_turn_s_fence.png",
+      "path": "res://assets/ui/parts/turn_s_fence.png",
+      "class": "texture",
+      "ships": true,
+      "loader": "res://src/ui/makers.gd",
+      "provenance": {
+        "recipe": "tools/bake_part_pictures.gd",
+        "source": "assets/ui/parts/sources.json (hash of the kit each picture was drawn from)",
+        "note": "The part fence_post of assets/models/ball_turns.glb, alone, for the card of this craft turn"
+      }
+    },
+    {
+      "id": "part_picture_turn_s_drum.png",
+      "path": "res://assets/ui/parts/turn_s_drum.png",
+      "class": "texture",
+      "ships": true,
+      "loader": "res://src/ui/makers.gd",
+      "provenance": {
+        "recipe": "tools/bake_part_pictures.gd",
+        "source": "assets/ui/parts/sources.json (hash of the kit each picture was drawn from)",
+        "note": "The part storm_drum of assets/models/ball_turns.glb, alone, for the card of this craft turn"
+      }
+    },
+    {
+      "id": "part_picture_turn_s_ride.png",
+      "path": "res://assets/ui/parts/turn_s_ride.png",
+      "class": "texture",
+      "ships": true,
+      "loader": "res://src/ui/makers.gd",
+      "provenance": {
+        "recipe": "tools/bake_part_pictures.gd",
+        "source": "assets/ui/parts/sources.json (hash of the kit each picture was drawn from)",
+        "note": "The part trolley of assets/models/ball_turns.glb, alone, for the card of this craft turn"
+      }
+    },
+    {
+      "id": "part_picture_turn_s_home.png",
+      "path": "res://assets/ui/parts/turn_s_home.png",
+      "class": "texture",
+      "ships": true,
+      "loader": "res://src/ui/makers.gd",
+      "provenance": {
+        "recipe": "tools/bake_part_pictures.gd",
+        "source": "assets/ui/parts/sources.json (hash of the kit each picture was drawn from)",
+        "note": "The part crown_rod of assets/models/ball_turns.glb, alone, for the card of this craft turn"
+      }
+    },
+    {
+      "id": "part_picture_turn_s_yard.png",
+      "path": "res://assets/ui/parts/turn_s_yard.png",
+      "class": "texture",
+      "ships": true,
+      "loader": "res://src/ui/makers.gd",
+      "provenance": {
+        "recipe": "tools/bake_part_pictures.gd",
+        "source": "assets/ui/parts/sources.json (hash of the kit each picture was drawn from)",
+        "note": "The part yard_claws_r of assets/models/ball_turns.glb, alone, for the card of this craft turn"
+      }
+    },
+    {
+      "id": "part_picture_turn_s_storm.png",
+      "path": "res://assets/ui/parts/turn_s_storm.png",
+      "class": "texture",
+      "ships": true,
+      "loader": "res://src/ui/makers.gd",
+      "provenance": {
+        "recipe": "tools/bake_part_pictures.gd",
+        "source": "assets/ui/parts/sources.json (hash of the kit each picture was drawn from)",
+        "note": "The part storm_fins_r of assets/models/ball_turns.glb, alone, for the card of this craft turn"
+      }
+    },
+    {
+      "id": "part_picture_turn_r_through.png",
+      "path": "res://assets/ui/parts/turn_r_through.png",
+      "class": "texture",
+      "ships": true,
+      "loader": "res://src/ui/makers.gd",
+      "provenance": {
+        "recipe": "tools/bake_part_pictures.gd",
+        "source": "assets/ui/parts/sources.json (hash of the kit each picture was drawn from)",
+        "note": "The part ram_horn_l of assets/models/ball_turns.glb, alone, for the card of this craft turn"
+      }
+    },
+    {
+      "id": "part_picture_turn_r_trigger.png",
+      "path": "res://assets/ui/parts/turn_r_trigger.png",
+      "class": "texture",
+      "ships": true,
+      "loader": "res://src/ui/makers.gd",
+      "provenance": {
+        "recipe": "tools/bake_part_pictures.gd",
+        "source": "assets/ui/parts/sources.json (hash of the kit each picture was drawn from)",
+        "note": "The part barrels of assets/models/ball_turns.glb, alone, for the card of this craft turn"
+      }
+    },
+    {
+      "id": "part_picture_turn_c_kick.png",
+      "path": "res://assets/ui/parts/turn_c_kick.png",
+      "class": "texture",
+      "ships": true,
+      "loader": "res://src/ui/makers.gd",
+      "provenance": {
+        "recipe": "tools/bake_part_pictures.gd",
+        "source": "assets/ui/parts/sources.json (hash of the kit each picture was drawn from)",
+        "note": "The part stub_gun of assets/models/ball_turns.glb, alone, for the card of this craft turn"
+      }
+    },
+    {
+      "id": "part_picture_turn_c_load.png",
+      "path": "res://assets/ui/parts/turn_c_load.png",
+      "class": "texture",
+      "ships": true,
+      "loader": "res://src/ui/makers.gd",
+      "provenance": {
+        "recipe": "tools/bake_part_pictures.gd",
+        "source": "assets/ui/parts/sources.json (hash of the kit each picture was drawn from)",
+        "note": "The part shell_rack of assets/models/ball_turns.glb, alone, for the card of this craft turn"
+      }
+    }
+  ]
+}
