@@ -262,7 +262,7 @@ static func _cut(heights: PackedFloat32Array, side: int, step: float, seen: Arra
 			var a := points[faces[f]]
 			var b := points[faces[f + 1]]
 			var c := points[faces[f + 2]]
-			var least := a.min(b).min(c) / step
+			var least := (a.min(b).min(c) - Vector3.ONE * 0.02) / step
 			var most := a.max(b).max(c) / step
 			var up := (c - a).cross(b - a)
 			if absf(up.y) < 0.0001:
@@ -271,7 +271,8 @@ static func _cut(heights: PackedFloat32Array, side: int, step: float, seen: Arra
 				for i in range(maxi(ceili(least.x), -half), mini(floori(most.x), half) + 1):
 					var x := i * step
 					var z := j * step
-					if Geometry2D.point_is_inside_triangle(Vector2(x, z), Vector2(a.x, a.z), Vector2(b.x, b.z), Vector2(c.x, c.z)):
+					# A little beside the point, where no edge of the ground's net runs: on an edge both faces would miss it.
+					if Geometry2D.point_is_inside_triangle(Vector2(x + 0.007, z + 0.011), Vector2(a.x, a.z), Vector2(b.x, b.z), Vector2(c.x, c.z)):
 						var k := (j + half) * side + i + half
 						top[k] = maxf(top[k], a.y - ((x - a.x) * up.x + (z - a.z) * up.z) / up.y)
 	var out := heights.duplicate()

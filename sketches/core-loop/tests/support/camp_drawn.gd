@@ -4,6 +4,8 @@ extends RefCounted
 
 const RADIUS := 1.0
 const REACH_M := 6.0
+# From here on the ground is drawn back behind the cliffs, see camp_ground.gdshader.
+const BEHIND := 225.0
 
 var _land: Node3D
 # Each drawn piece as [its mesh, from the land's metres into the mesh's].
@@ -61,13 +63,18 @@ func nearest(at: Vector3, normal: Vector3) -> float:
 	return least
 
 
+# Whether the rock stands before the ground there, which is then drawn back behind it.
+func is_hidden(at: Vector3) -> bool:
+	return _covered(at) > BEHIND
+
+
 # The ground's faces where camp_ground.gdshader puts them: back behind the cliffs.
 func _drawn_back(arrays: Array, to_land: Transform3D) -> PackedVector3Array:
 	var points: PackedVector3Array = to_land * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 	for p in points.size():
 		var n := normals[p]
-		points[p] -= n * lerpf(1.8, 2.7, smoothstep(0.8, 0.45, n.y)) * smoothstep(225.0, 252.0, _covered(points[p]))
+		points[p] -= n * lerpf(1.8, 2.7, smoothstep(0.8, 0.45, n.y)) * smoothstep(BEHIND, 252.0, _covered(points[p]))
 	var out := PackedVector3Array()
 	for index: int in arrays[Mesh.ARRAY_INDEX]:
 		out.append(points[index])

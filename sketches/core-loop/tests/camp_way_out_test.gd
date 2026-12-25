@@ -39,7 +39,7 @@ const BACK_S := 25.0
 const AT_THE_ROCK := [[Vector2(-4.0, 95.0), 180.0], [Vector2(10.0, 95.0), 172.0], [Vector2(-25.0, 90.0), 200.0],
 	[Vector2(35.0, 80.0), 150.0], [Vector2(60.0, 30.0), 90.0], [Vector2(-60.0, 30.0), 270.0]]
 # Beyond the line, where the rock under the ball turns a push straight at it to the north.
-const ON_THE_ROCK := [Vector2(-49.0, -119.0), Vector2(135.0, -124.0)]
+const ON_THE_ROCK := [Vector2(-46.0, -122.0), Vector2(141.0, -119.0)]
 # Just beyond the rim: the south, the east, the west.
 const OVER_THE_RIM := [Vector2(-24.0, 200.0), Vector2(200.0, 52.0), Vector2(-200.0, 20.0)]
 const HOME_S := 20.0
@@ -192,6 +192,10 @@ func _up_the_rock(row: Array) -> void:
 	_t.check("%s there is rock under the ball all the way" % label, nothing == 0 and sunk < APART_M, "%d steps over nothing, %.2f m sunk" % [nothing, sunk])
 	_t.check("%s it is the rock one sees beyond the rim" % label, apart <= APART_M, "%.2f m at %s" % [apart, apart_at.round()])
 	_t.check("%s the ball comes back" % label, end == "in Camp" or end == "run" and last.z < Gate.GONE_Z or end == "dark" and maxf(absf(last.x), last.z) > _hub.TOO_FAR_M - 5.0, "%s at %s" % [end, last.round()])
+	await _back_to_camp()
+
+
+func _back_to_camp() -> void:
 	if _game.launch_take.busy():
 		_game.launch_take.set_process(false)
 		await _ride_out()
@@ -211,6 +215,7 @@ func _solid_under() -> bool:
 func _rock() -> void:
 	var thrown_back := []
 	var too_far := []
+	var started := []
 	for row: Array in AT_THE_ROCK:
 		var turn := deg_to_rad(row[1])
 		var way := Vector3(sin(turn), 0.0, -cos(turn))
@@ -221,6 +226,13 @@ func _rock() -> void:
 			_game.camera.snap(way)
 			_press_on(i)
 			await physics_frame
+			# The wall may lead the ball along itself and out over the line in the north: that is the way out.
+			if _game.launch_take.busy() or _game.flow.state_name() != "title":
+				if last.z > Gate.GONE_Z:
+					started.append([row, last.round()])
+				await _back_to_camp()
+				await _walk_in()
+				break
 			if _here().distance_to(last) > 8.0:
 				thrown_back.append([row, last.round()])
 				break
@@ -230,7 +242,7 @@ func _rock() -> void:
 	_source.hold = {}
 	_t.check("nobody is put back at the sides", thrown_back.is_empty(), str(thrown_back))
 	_t.check("the rock holds a ball at full boost", too_far.is_empty(), str(too_far))
-	_t.eq("and none of that starts a run", _game.flow.state_name(), "title")
+	_t.check("and none of that starts a run short of the line in the north", started.is_empty(), str(started))
 
 
 # The player pushes at the rock, not on: only the slope under the ball points that push to the north.
