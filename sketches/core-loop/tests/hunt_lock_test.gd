@@ -89,12 +89,13 @@ func _run() -> void:
 			_struck.append(enemy))
 	_player.reset_to(_on_shelf(0.0, 24.0, 1.1))
 	await _sim(0.4)
+	# On this slope a loose ball rolls into the machines the test sets down, and spends the big wave there.
+	_player.set_frozen(true)
 	await _closes()
 	await _hits()
 	await _once()
 	await _runs()
 	await _names()
-	await _closes_in_flight()
 	await _ends_in_flight()
 	_game.free()
 	quit(t.verdict())
@@ -160,6 +161,7 @@ func _closes() -> void:
 		t.check("(a) %s: it burns" % source, _build.pair_seat.charged())
 		t.eq("(a) %s: the lock is heard, the pickup is not" % source, [_heard("hunt_closed") - locks, _heard("part_gained") - pickups], [1, 0])
 		t.eq("(a) %s: no marks of an ordinary pair" % source, _armed, [])
+	await _closes_in_flight()
 	_open_again()
 	_game.run.add_part(_second, "test")
 	await _turn_home()
@@ -279,11 +281,14 @@ func _rolls() -> void:
 
 
 func _roll(what: Callable) -> Array:
+	_player.set_frozen(false)
 	_player.reset_to(_on_shelf(0.0, 20.0, 1.1), Vector3(9.0, 0.0, 0.0))
 	await _sim(0.2)
 	what.call()
 	await _sim(1.0)
-	return [_player.ball_position().snappedf(0.01), _player.state.velocity.snappedf(0.01)]
+	var end := [_player.ball_position().snappedf(0.01), _player.state.velocity.snappedf(0.01)]
+	_player.set_frozen(true)
+	return end
 
 
 # What Continue would read back from the disk.

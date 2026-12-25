@@ -255,7 +255,7 @@ func _ringed(flight: PartFlight) -> Vector3:
 				continue
 			out.z = 1.0
 			out.y += float(band[0].length() < 0.5)
-			out.x += 100.0 * _area(PackedVector2Array(band)) / PI
+			out.x += _share(PackedVector2Array(band), 1.0)
 	return out
 
 
