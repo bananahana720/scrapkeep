@@ -66,6 +66,7 @@ func _under(scene: String, line: PackedVector3Array, speed: float, hz: int) -> v
 	var cases := 0
 	var slow_most := 0.0
 	var over := -INF
+	var passed := 0.0
 	var touched := 0
 	if not _ram_share.has(hz):
 		_ram_share[hz] = await _standing_ram(RAM_SPEED, hz) / RAM_SPEED
@@ -84,7 +85,10 @@ func _under(scene: String, line: PackedVector3Array, speed: float, hz: int) -> v
 				change = maxf(change, now)
 			if change > NUDGE and (got.rams > 0) != (meets >= _game.ctx.tuning.f("cruise") * SpeedTier.MULTIPLES[SpeedTier.CRUISE]):
 				print("CLASS %d %s %.0f m/s meets=%.2f aside=%.1f: %d rams at %.1f m/s, change %.2f, machine near %s" % [hz, scene, speed, part, aside, got.rams, meets, change, got.near])
-			if got.rams > 0:
+			if got.rams > 0 and got.solid_rams == 0:
+				# The machine gave way and the blow was only told, so the ball rolls on as it was.
+				passed = maxf(passed, change)
+			elif got.rams > 0:
 				over = maxf(over, change - meets * _ram_share[hz])
 			elif got.near:
 				# A machine that never came near has changed nothing: that is the ground, on a fast ball in two rides.
@@ -93,12 +97,13 @@ func _under(scene: String, line: PackedVector3Array, speed: float, hz: int) -> v
 			under += int(got.deepest > 0.0)
 			sunk = maxf(sunk, got.deepest - alone.deepest)
 			touched += int(got.held > 0 or change > 0.1)
-			print("FALL %d %s %.0f m/s meets=%.2f aside=%.1f deepest=%.2f change=%.2f held=%d at=%.1f sinks=%.2f" % [hz, scene, speed, part, aside, got.deepest, change, got.held, meets, got.deepest - alone.deepest])
+			print("FALL %d %s %.0f m/s meets=%.2f aside=%.1f deepest=%.2f change=%.2f held=%d rams=%d solid=%d at=%.1f sinks=%.2f" % [hz, scene, speed, part, aside, got.deepest, change, got.held, got.rams, got.solid_rams, meets, got.deepest - alone.deepest])
 	var label := "%d Hz, %s, ball let go at %.0f m/s: " % [hz, scene, speed]
 	_t.check(label + "the machine comes down on it", touched > 0, "%d of %d" % [touched, cases])
 	_t.check(label + "never under the ground", under == 0, "under in %d of %d" % [under, cases])
 	_t.check(label + "never pressed into it", sunk <= SINKS, "%.2f m deeper than alone" % sunk)
 	_t.check(label + "a slow ball goes on as if it were alone", slow_most <= NUDGE, "%.1f m/s" % slow_most)
+	_t.check(label + "a machine that gave way and was rammed changes nothing", passed <= NUDGE, "%.1f m/s" % passed)
 	_t.check(label + "a fast one loses no more than in a ram", over <= RAM_SLACK, "%.1f m/s more" % over)
 
 
@@ -188,10 +193,13 @@ func _ride(scene: String, put: Dictionary, hz: int) -> Dictionary:
 					faller = enemy
 		if faller != null:
 			break
-	var out := {"machine": PackedVector3Array(), "going": PackedVector3Array(), "deepest": -INF, "held": 0, "rams": 0, "near": false}
+	var out := {"machine": PackedVector3Array(), "going": PackedVector3Array(), "deepest": -INF, "held": 0, "rams": 0, "solid_rams": 0, "near": false}
 	if faller == null:
 		return out
-	var count := func(enemy: Node3D, kind: String, _force: float): out.rams += int(enemy == faller and kind == "ram")
+	var count := func(enemy: Node3D, kind: String, _force: float):
+		if enemy == faller and kind == "ram":
+			out.rams += 1
+			out.solid_rams += int(not _game.player.exceptions.holding(faller))
 	_game.player.struck.connect(count)
 	_clear_but(faller)
 	faller.hp = 100000.0

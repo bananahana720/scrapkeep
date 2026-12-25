@@ -1851,7 +1851,8 @@ func _move(delta: float, desired: Vector3) -> void:
 func _move_body(delta: float, desired: Vector3) -> void:
 	_tell_fall()
 	_leave_ball()
-	if _off_ball and not _keeps_charging():
+	# While it owes the ball its ram it stays on its way: stepping aside, it would dodge a blow that lands.
+	if _off_ball and not _keeps_charging() and (not _ram_owed or _ball_is_slow()):
 		desired = _way_off_ball() * WALK_OFF
 	if lod_tier != LodTier.NEAR and _knock == Vector3.ZERO and _rally_left <= 0.0 and _reel_left <= 0.0:
 		_move_distant(delta, desired + _lod_separation if accepts_crowd_steering else Vector3.ZERO)

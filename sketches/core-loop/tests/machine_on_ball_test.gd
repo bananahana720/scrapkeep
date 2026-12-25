@@ -11,6 +11,7 @@ const FEW_ASIDE := [0.0, 1.0, 2.0]
 const FEW_AHEAD := [-1.6, 0.0, 1.6]
 # The solver and this test may differ by so much about where a hull begins.
 const TOUCH_M := 0.08
+const PRESSED_M := 0.15
 
 var _struck := {}
 
@@ -30,6 +31,8 @@ func _all() -> void:
 				for feet in [0.0, 0.4, 0.8, 1.3, 1.8]:
 					await _rammed(kind, speed, feet, hz)
 		await _lies(hz)
+		for kind in ["chaser", "plated_brute"]:
+			await _slows(kind, hz)
 		var full := "--full" in OS.get_cmdline_user_args()
 		for kind in ["chaser", "plated_brute", "ballast_heavy"] if full else ["chaser", "plated_brute"]:
 			for speed in [14.0, 26.0] if full else [14.0]:
@@ -37,7 +40,8 @@ func _all() -> void:
 
 
 # A machine falls 3 m beside a rolling ball, at offsets all around it; --full plays 42 and a third machine. A real touch is one ram, a near miss is none, and
-# a machine that gave way has not changed the ball.
+# a machine that gave way has not changed the ball. Each fall is played before that with a ball that passes through all: a hull that it meets on its own way
+# is one that it rams.
 func _grid(kind: String, speed: float, hz: int, asides: Array, aheads: Array) -> void:
 	var spot := _spot("open")
 	for enemy in get_nodes_in_group("enemy"):
@@ -49,6 +53,8 @@ func _grid(kind: String, speed: float, hz: int, asides: Array, aheads: Array) ->
 		await physics_frame
 		alone.append(_game.player.state.velocity)
 	var falls := 0
+	var crossed := 0
+	var dodged := 0
 	var missed := 0
 	var ghosts := 0
 	var twice := 0
@@ -57,12 +63,13 @@ func _grid(kind: String, speed: float, hz: int, asides: Array, aheads: Array) ->
 	var most := 0.0
 	for aside in asides:
 		for ahead in aheads:
-			var enemy := _place(kind, spot)
-			enemy.knockdown(2.0, Vector3.UP, 0.01)
-			var meets: float = spot.z + speed * sqrt(2.0 * GRID_DROP / Enemy.GRAVITY) + ahead
-			enemy.global_position = Vector3(spot.x + aside, _game.ctx.terrain.height(spot.x + aside, meets) + Tuning.RADIUS * 2.0 + enemy.half_height + GRID_DROP, meets)
-			_game.player.reset_to(spot, Vector3(0.0, 0.0, speed))
-			_struck.clear()
+			var enemy := _drop(kind, spot, speed, aside, ahead)
+			_game.player.exceptions.hold(enemy)
+			var crosses := false
+			for i in steps:
+				await physics_frame
+				crosses = crosses or _meets(enemy, -TOUCH_M)
+			enemy = _drop(kind, spot, speed, aside, ahead)
 			var touched := false
 			var near := false
 			var held := 0
@@ -78,18 +85,71 @@ func _grid(kind: String, speed: float, hz: int, asides: Array, aheads: Array) ->
 					change = maxf(change, (_game.player.state.velocity - alone[i]).length())
 			var rams := int(_struck.get(enemy.get_instance_id(), 0))
 			falls += 1
+			crossed += int(crosses)
+			dodged += int(crosses and rams == 0)
 			missed += int(rams == 0 and touched)
 			ghosts += int(rams > 0 and not near)
-			twice += int(rams > 1)
+			# A solid side ram that touches again after it is two rams, with or without the rule.
+			twice += int(held > 0 and rams > 1)
 			gave += int(held > 0)
 			pushed += int(held > 0 and change > NUDGE_MPS)
 			most = maxf(most, change)
-			print("GRID %d %s %.0f m/s aside=%.1f ahead=%.1f touched=%s near=%s rams=%d held=%d solid=%s change=%.2f" % [hz, kind, speed, aside, ahead, touched, near, rams, held, solid, change])
+			print("GRID %d %s %.0f m/s aside=%.1f ahead=%.1f touched=%s near=%s rams=%d held=%d solid=%s change=%.2f crosses=%s" % [hz, kind, speed, aside, ahead, touched, near, rams, held, solid, change, crosses])
 	var label := "%d Hz, %s falls beside a ball at %.0f m/s, %d falls, %d gave way: " % [hz, kind, speed, falls, gave]
+	_t.check(label + "none steps out of the way of its ram", crossed > 0 and dodged == 0, "%d of %d" % [dodged, crossed])
 	_t.check(label + "every touch is a ram", missed == 0, "%d missed" % missed)
 	_t.check(label + "no near miss is one", ghosts == 0, "%d counted" % ghosts)
 	_t.check(label + "none counts twice", twice == 0, "%d did" % twice)
 	_t.check(label + "the ball rolls on as it was", pushed == 0, "%d pushed, %.1f m/s at most" % [pushed, most])
+
+
+func _drop(kind: String, spot: Vector3, speed: float, aside: float, ahead: float) -> Node3D:
+	seed(7)
+	var enemy := _place(kind, spot)
+	enemy.knockdown(2.0, Vector3.UP, 0.01)
+	var meets: float = spot.z + speed * sqrt(2.0 * GRID_DROP / Enemy.GRAVITY) + ahead
+	enemy.global_position = Vector3(spot.x + aside, _game.ctx.terrain.height(spot.x + aside, meets) + Tuning.RADIUS * 2.0 + enemy.half_height + GRID_DROP, meets)
+	_game.player.reset_to(spot, Vector3(0.0, 0.0, speed))
+	_struck.clear()
+	return enemy
+
+
+# The ball loses its speed under a machine that has just given way to it and still waits for its ram.
+func _slows(kind: String, hz: int) -> void:
+	var spot := _spot("open")
+	for left in [0.0, 3.0]:
+		var caught := 0
+		var stayed := 0
+		var deepest := -INF
+		var most := 0.0
+		var longest := 0
+		for aside in FEW_ASIDE:
+			for ahead in FEW_AHEAD:
+				var enemy := _drop(kind, spot, 14.0, aside, ahead)
+				var waits := false
+				for i in hz:
+					await physics_frame
+					if _game.player.exceptions.holding(enemy):
+						waits = _struck.is_empty()
+						break
+				if not waits:
+					continue
+				caught += 1
+				_game.player.set_velocity_now(Vector3(0.0, 0.0, left))
+				var held := 0
+				for i in 2 * hz:
+					await physics_frame
+					var at: Vector3 = _game.player.ball_position()
+					deepest = maxf(deepest, _game.ctx.terrain.height(at.x, at.z) + Tuning.RADIUS - at.y)
+					held += int(_game.player.exceptions.holding(enemy))
+					if held > 0 and _game.player.exceptions.holding(enemy):
+						most = maxf(most, _game.player.state.velocity.length() - left)
+				stayed += int(_game.player.exceptions.holding(enemy))
+				longest = maxi(longest, held)
+		var label := "%d Hz, %s, ball slowed to %.0f m/s under it, %d times: " % [hz, kind, left, caught]
+		_t.check(label + "never pressed into the ground", caught > 0 and deepest <= PRESSED_M, "%.2f m deep" % deepest)
+		_t.check(label + "not pushed", most <= NUDGE_MPS, "%.2f m/s" % most)
+		_t.check(label + "off it within a second", stayed == 0 and longest < hz, "%.2f s, %d stayed" % [float(longest) / hz, stayed])
 
 
 # Whether a ball larger by `more` would overlap the hull that the engine has for this body.
