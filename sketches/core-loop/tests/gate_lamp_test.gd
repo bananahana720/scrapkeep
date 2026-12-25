@@ -4,10 +4,10 @@ extends SceneTree
 # After a won fight the goal line asks for a gate, and the amber goal lamp has to say where one is. In every park,
 # from the moment the line asks and wherever the ball lies round the fight's place, looking at the gates or away
 # from them: one gate has the lamp and keeps it. In the picture the lamp hangs over that gate's arch, on the yard
-# mast or on the screen; outside the picture an arrow with the arch on its lamp points to it. The mast stands beside
-# the arch, out of every way through.
+# mast or on the screen; outside the picture an arrow with the arch on its lamp points to it. The mast is bolted
+# onto the arch, above every rolling ball.
 # PLANT --plant-top    -> [the lamp hangs over the arch]
-# PLANT --plant-mouth  -> [the mast stands clear of every way through]
+# PLANT --plant-low    -> [the mast stands on the arch, above every rolling ball]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -25,7 +25,8 @@ const OVER_PX := 45.0
 const CLOSE_M := 48.0
 const SETTLE_S := 0.5
 const HALF_ARCH := 4.0
-const FOOT := 1.0
+# Higher than a rolling ball reaches, with air.
+const CLEAR_M := 6.0
 
 var _t := T.new("gate_lamp_test")
 var _game
@@ -191,20 +192,19 @@ func _nearest(offers: Array, to: Vector3) -> Vector3:
 	return best
 
 
+# Nothing of the mast is drawn where a ball rolls: all of it is up on the arch.
 func _foot(label: String, offers: Array) -> void:
 	var mast = _game.world.goal_mast
-	var foot: Vector3 = mast.global_position
-	if T.plant_active("--plant-mouth"):
-		foot = offers[0].at
-	var blocked: Array[String] = []
-	for offer in offers:
-		var rel: Vector3 = foot - offer.at
-		var beside := absf(rel.dot((offer.facing as Vector3).cross(Vector3.UP).normalized()))
-		if beside < HALF_ARCH + FOOT * 0.5:
-			blocked.append("%.1f m beside the middle of a gate" % beside)
-	_t.check("%s: the mast stands clear of every way through" % label, mast.visible and blocked.is_empty(), str(blocked) if mast.visible else "no mast stands")
-	_t.check("%s: the mast stands on the ground" % label, mast.visible and absf(foot.y - _nearest(offers, foot).y) <= 1.5,
-		"%.1f m off the gate's floor" % (foot.y - _nearest(offers, foot).y))
+	var low := INF
+	for part: Node in mast.find_children("*", "MeshInstance3D", true, false):
+		if part.is_visible_in_tree() and part.name != "Flare":
+			low = minf(low, (part.global_transform * part.get_aabb()).position.y)
+	if T.plant_active("--plant-low"):
+		low -= CLEAR_M
+	var gate := _nearest(offers, mast.lamp_at())
+	_t.check("%s: the mast stands on the arch, above every rolling ball" % label, mast.visible and is_finite(low) and low - gate.y >= CLEAR_M,
+		"its lowest part is %.1f m above the gate's floor" % (low - gate.y) if mast.visible else "no mast stands")
+	_t.check("%s: the mast stands on the post, not beside it" % label, mast.visible and Vector2(mast.global_position.x - gate.x, mast.global_position.z - gate.z).length() <= HALF_ARCH + 0.6)
 
 
 func _put(at: Vector3, look: Vector3) -> void:

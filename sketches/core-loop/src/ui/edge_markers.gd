@@ -1296,11 +1296,14 @@ func _step_mast(delta: float) -> void:
 		return
 	var gate := _lamp_gate()
 	if gate.is_finite():
-		for offer in game.build.gates.offers:
-			if gate.is_equal_approx(offer["at"]):
-				mast.stand_over(gate, offer["facing"], Callable(game.world.terrain, "height"))
-		_step_hung(mast, delta)
+		# Its pole is bolted onto the arch, so it comes with the arch.
 		var risen := not gate_points.is_empty()
+		if not risen:
+			mast.leave()
+		for offer in game.build.gates.offers if risen else []:
+			if gate.is_equal_approx(offer["at"]):
+				mast.stand_over(gate, offer["facing"])
+		_step_hung(mast, delta)
 		var shut := 0.0 if risen and in_sight(_projection_camera(), gate + Vector3.UP * ARCH_MIDDLE_M) else 1.0
 		_gate_shut = move_toward(_gate_shut, shut, delta / CABLE_S)
 		return
