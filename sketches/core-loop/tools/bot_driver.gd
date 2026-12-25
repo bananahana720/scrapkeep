@@ -468,6 +468,11 @@ static func class_index_for(seed_number: int, pilot := "") -> int:
 	return -1
 
 
+# What the bot is doing now, for the tools that watch it.
+func goal_now() -> String:
+	return _goal
+
+
 func _init(game_ref, policy_name: String, seed_number: int) -> void:
 	game = game_ref
 	game.bot_driven = true
