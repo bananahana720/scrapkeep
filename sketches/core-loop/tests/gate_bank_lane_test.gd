@@ -163,6 +163,8 @@ func _piece(ground, middle: Vector3, way: Vector3) -> StaticBody3D:
 	body.name = "RaisedPiece"
 	body.collision_layer = 1
 	body.collision_mask = 0
+	# Its transform is the world's, wherever it hangs in the tree.
+	body.top_level = true
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = PIECE_SIZE
