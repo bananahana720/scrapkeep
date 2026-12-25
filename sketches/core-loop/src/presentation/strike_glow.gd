@@ -112,7 +112,7 @@ func _process(delta: float) -> void:
 	_pool.position.y = -0.4
 	_pool.light_energy = FlashGuard.spike(1.2, 2.8 + hot)
 	var phase := 0.0 if MotionPrefs.reduced_motion else -left * 2.4
-	var goal: Vector3 = _ctx.root.world.strike_target()
+	var goal: Vector3 = field.leads_to(_ctx.root.world.strike_target())
 	if goal.is_finite():
 		_point_to(goal, ball, left, hot)
 		return

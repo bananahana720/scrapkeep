@@ -2,7 +2,9 @@ extends Node3D
 
 const Relay := preload("res://src/world/events/perch_relay.gd")
 const Strike := preload("res://src/world/events/carried_strike.gd")
+const StormRun := preload("res://src/world/events/storm_run.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Parts := preload("res://src/world/crown_parts.gd")
 const StrikeRig := preload("res://src/world/strike_rig.gd")
@@ -46,6 +48,8 @@ var relay: Relay
 # The cups on the posts of a Warden who hops between them.
 var _posts: Relay.Rig
 var carry: Strike
+# The jars on the way up, for a ball that has a bolt already.
+var road := StormRun.new()
 var arcs: Array[Vector3] = []
 var _arc_left := 0.0
 var _world
@@ -89,9 +93,13 @@ func setup(world, needles: Array, jars := [], rests_on := []) -> void:
 	events.stage_cleared.connect(release.unbind(1))
 	if is_instance_valid(world.ctx.destructibles):
 		world.ctx.destructibles.jar_smashed.connect(_smash)
+		var feet: Array[Vector3] = []
 		for xz in jars:
-			var at := Vector3(xz[0], world.terrain.height(xz[0], xz[1]) + 2.0, xz[1])
-			_add_jar(world.ctx.destructibles, at)
+			var foot := Vector3(xz[0], world.terrain.height(xz[0], xz[1]), xz[1])
+			feet.append(foot)
+			_add_jar(world.ctx.destructibles, foot + Vector3.UP * 2.0)
+		road.setup(feet)
+	add_child(road)
 	if not AppShell.headless():
 		_voice = _loop_voice(18, 95)
 		_hum = _loop_voice(HUM_UNIT_M, HUM_FAR_M)
@@ -153,6 +161,7 @@ func _engage(stage: int) -> void:
 	add_child(relay)
 	relay.bolt.connect(_relay_bolt)
 	relay.called.connect(_post_calls)
+	relay.brought.connect(func(at): StormRun.pay(_world.ctx.run, at))
 	relay.fracture.connect(func(at): _world.ctx.events.world_fact.emit("crust_crack_landed", at))
 	_world.ctx.events.beacon_unsealed.connect(relay.won.unbind(1))
 	relay.posts = _posts
@@ -226,6 +235,7 @@ func release() -> void:
 		_posts.queue_free()
 		_posts = null
 	carry.reset()
+	road.rest()
 	_pops.clear()
 	arcs.clear()
 	_contacts.clear()
@@ -261,6 +271,7 @@ func _physics_process(delta: float) -> void:
 	_lower_rails(delta, ball)
 	_press_rails(delta, ball, ctx.player.planar_velocity())
 	_watch_landing(delta)
+	_lead(delta, ball)
 	if relay != null:
 		if carry.tick_fuse(delta):
 			_miss(ctx, ball)
@@ -289,6 +300,21 @@ func _physics_process(delta: float) -> void:
 		_crack(carry.needle())
 	_needles(ball, ctx.player.planar_velocity())
 	_sound(ball)
+
+
+func _lead(delta: float, ball: Vector3) -> void:
+	var leads: bool = relay == null and not _thrown and carry.seconds_left() > 0.0
+	var warned: Array[Vector3] = []
+	if leads:
+		for mark in get_tree().get_nodes_in_group(Threat.GROUP):
+			if mark is Node3D and mark.is_inside_tree() and mark.visible:
+				warned.append(mark.global_position)
+	road.step(delta, ball, leads, warned)
+
+
+# Where the bolt on the ball leads: to the next jars while there are some ahead, else to `onward`.
+func leads_to(onward: Vector3) -> Vector3:
+	return road.goal if road.leads() else onward
 
 
 func _needles(ball: Vector3, velocity: Vector3) -> void:
@@ -429,6 +455,7 @@ func _jump_chain(ball: Vector3) -> void:
 
 
 func _pop(_id: String, at: Vector3) -> void:
+	road.jar_gone(at)
 	_pops.append(at)
 
 

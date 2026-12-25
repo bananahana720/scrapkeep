@@ -4,6 +4,8 @@ signal bolt(from: Vector3, to: Vector3)
 signal fracture(at: Vector3)
 # One beat of the post that waits for the bolt, and how much of the fuse is gone.
 signal called(at: Vector3, burnt: float)
+# The bolt that hit him came up the road with the ball.
+signal brought(at: Vector3)
 
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const HitMarks := preload("res://src/core/hit_marks.gd")
@@ -356,6 +358,8 @@ func _deliver(ball: Vector3, at: Vector3) -> void:
 		return
 	_carry.spend()
 	bolt.emit(ball, at)
+	if not source.is_finite():
+		brought.emit(at)
 	if _hand.fleet != null:
 		_hand.fleet.discover("bolt_home", at)
 	if at != top:

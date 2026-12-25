@@ -25,6 +25,7 @@ const NAMES := {
 	"brindle_hooked": "yes or no",
 	"lamp_taken": "yes or no",
 	"bolt_home": "yes or no",
+	"storm_run": "yes or no",
 	"rival_1": "finished, spared or missed",
 	"rival_2": "finished, spared or missed",
 	"rival_3": "finished, spared or missed",
