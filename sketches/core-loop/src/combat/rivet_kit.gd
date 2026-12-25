@@ -8,6 +8,7 @@ const Ultimate := preload("res://src/combat/ultimate.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
+const MovementTuning := preload("res://src/movement/tuning.gd")
 const RideRail := preload("res://src/world/ride_rail.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -396,13 +397,30 @@ func on_world(anchor: Vector3, _fraction: float, _mult: float) -> void:
 func map_rails() -> Array:
 	var stage_idx := int(ctx.flow.stage()) if ctx != null and ctx.flow != null and ctx.flow.has_method("stage") else -1
 	if stage_idx != _cached_stage:
-		_cached_stage = stage_idx
 		_cached_rails.clear()
-		if ctx != null and ctx.terrain != null and ctx.terrain.has_method("map"):
-			_cached_rails = RideRail.extract_map_rails(ctx.terrain.map())
+		if stage_idx > 0 and ctx.terrain != null and ctx.terrain.has_method("map"):
+			# What stands in the park comes in over several frames, and a rail can lie on it.
+			if not ctx.terrain.rows_ready(stage_idx):
+				return _extra_rails
+			_cached_rails = RideRail.extract_map_rails(ctx.terrain.map(), _rail_surface.bind(ctx.terrain.park_rows(stage_idx)))
+		_cached_stage = stage_idx
 	if _extra_rails.is_empty():
 		return _cached_rails
 	return _cached_rails + _extra_rails.filter(func(rail: Dictionary) -> bool: return rail.get("clear", true))
+
+
+# How high a rail's bed may stand over the ground.
+const RAIL_BED_M := 4.0
+
+
+# The top of the ground, or of what the park has standing on it.
+func _rail_surface(x: float, z: float, rows: Node) -> float:
+	var ground: float = ctx.terrain.height(x, z)
+	if rows == null:
+		return ground
+	var ray := PhysicsRayQueryParameters3D.create(Vector3(x, ground + RAIL_BED_M, z), Vector3(x, ground, z))
+	var hit: Dictionary = ctx.player.get_world_3d().direct_space_state.intersect_ray(ray)
+	return hit["position"].y if not hit.is_empty() and rows.is_ancestor_of(hit["collider"]) else ground
 
 
 func set_extra_rails(rails: Array) -> void:
@@ -464,8 +482,8 @@ func _step_rail_grind(delta: float) -> void:
 	var vel: Vector3 = player.planar_velocity()
 	var heading := vel.normalized() if vel.length() > 0.5 else _flat(combat.flat_aim()).normalized()
 	var hit := RideRail.find_nearest_rail(map_rails(), ball, heading, Weapons.RIVET_RAIL_SNAP_RADIUS)
-	# At the end of a rail the nearest end left to ride to lies behind the ball.
-	if not hit.is_empty() and hit["dir"].dot(heading) > 0.0:
+	# Never from a distance: the ball rolls onto the rail itself, and nothing turns it toward one.
+	if RideRail.on_touch(hit, ball, vel, MovementTuning.RADIUS):
 		_start_rail_ride(hit, "sprint")
 
 
@@ -688,9 +706,11 @@ func _terrain_entry(shape: Shape3D, transform: Transform3D) -> Dictionary:
 	var entry := terrain.cached(shape, transform)
 	if not entry.is_empty():
 		return entry
-	if shape is ConvexPolygonShape3D and not SectorCarver.convex_kept(shape.points):
+	var local_faces = ShapeBounds.faces_of(shape)
+	if local_faces.is_empty() and shape is ConvexPolygonShape3D and not SectorCarver.convex_kept(shape.points):
 		return terrain.request(shape, transform, SectorCarver.convex_faces.bind(shape.points))
-	var local_faces = (shape as ConcavePolygonShape3D).get_faces() if shape is ConcavePolygonShape3D else SectorCarver.collider_faces(shape)
+	if local_faces.is_empty() and not shape is ConcavePolygonShape3D:
+		local_faces = SectorCarver.collider_faces(shape)
 	if local_faces.is_empty():
 		return {}
 	return terrain.request(shape, transform, local_faces)

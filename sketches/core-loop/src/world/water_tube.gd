@@ -19,12 +19,15 @@ extends Node3D
 #   roof               half width of the rock back laid over it, 0 for none (needs the ground)
 #   bank_y             set the return mouth floor flush to the bank, easing up to the bore
 #   open_m             hold the full width this far into the mouth before narrowing in the lead
+#   bank_road [x, widens]  a road that passes a return mouth's bank at a slant: the bank ends on that side x metres off
+#                      the middle line at the mouth's rim, in the tube's own x, and so much further out each metre on
 #   apron_m            length of the shaped ground that lifts a ball over the rim, 0 for none
 #   windows            up to two barred openings to look out of, solid to the ball. Each is seen from
 #                      `from` [x, y] off the middle line `at` metres down, runs outward along `out` and
 #                      is as wide as `along` and `across`, all in the tube's own axes
 #   find               something high on the wall, see tube_find.gd
 
+const Augments := preload("res://src/movement/augments.gd")
 const SweptRock := preload("res://src/world/swept_rock.gd")
 const TubeFind := preload("res://src/world/tube_find.gd")
 const BoreSkin := preload("res://src/world/water_tube.gdshader")
@@ -50,6 +53,8 @@ const ROOF_SIDE_M := 5.0
 const FOOT_AHEAD_M := 6.0
 const APRON_SPAN := 32
 const APRON_FLANK_M := 11.0
+# A bank cut short by `bank_road` comes down to the ground over this many metres.
+const BANK_FALL_M := 4.0
 # Beside the opening the apron keeps rising outward for APRON_CATCH_M, up to the walls that stand there,
 # so all of it leans toward the middle and no ball can come to rest between wall and slope.
 const APRON_CATCH_M := 6.0
@@ -58,6 +63,26 @@ const APRON_SINK := 0.3
 # Beside the rim the apron runs on this far into the rock behind it. Without it a ball that comes down
 # the rock drops between the two and ends under the tube.
 const APRON_LAP_M := 6.0
+# Where less than SKIRT_UNDER_M is free below a tube, a ball would wedge there, so rock fills the space
+# down to the ground: a face SKIRT_DEG steep from SKIRT_OVER_M above the lowest of the
+# wall, and a nose as steep at both ends of the run, so no ball gets under.
+const SKIRT_UNDER_M := 2.5
+const SKIRT_OVER_M := 2.4
+const SKIRT_DEG := 40.0
+const SKIRT_SINK := 0.15
+# So far outside the wall of the bore the rock ends. Flush with it, its edge stops a ball that rolls over it, and between
+# two stations of a turning tube a straight edge cuts the round wall.
+const SKIRT_CLEAR := 0.3
+# What lies under a bank, the way in and the rock of a low stretch is filled solid, from FILL_UNDER_M below the surface
+# that is seen down into the ground, in columns FILL_M wide: no ball fits in there, however it got there.
+const FILL_M := 1.0
+const FILL_UNDER_M := 0.2
+# Under the way in the fill stays this far below what a ball rolls on, so it never meets it: less room than a ball needs.
+const FILL_WAY_IN_M := 0.9
+const FILL_DEEP_M := 0.5
+const FILL_LEVEL_M := 0.15
+const FILL_OVER_M := 0.2
+const BED_M := 2.0
 # At a return mouth only the lowest eight strips carry water. The bank
 # continues across both sides of the opening, without a standing collar.
 const TROUGH_SIDE := 4
@@ -129,6 +154,7 @@ class Course extends RefCounted:
 	var apron_m: float
 	var bank_rise: float
 	var open_m: float
+	var bank_road := Vector2.ZERO
 	var _tops := PackedFloat32Array()
 	# No point inside lies further than this from the middle.
 	var _widest: float
@@ -144,6 +170,8 @@ class Course extends RefCounted:
 		lead = float(spec["lead_m"])
 		apron_m = float(spec.get("apron_m", 0.0))
 		open_m = float(spec.get("open_m", 0.0))
+		if spec.has("bank_road"):
+			bank_road = Vector2(spec["bank_road"][0], spec["bank_road"][1])
 		bank_rise = start.y - bore.y - float(spec.get("bank_y", start.y - bore.y))
 		turn = float(spec["turn_m"]) + EASE_M
 		turn_rate = TAU * float(spec["turns"]) / float(spec["turn_m"])
@@ -509,7 +537,7 @@ var _lit := 0.0
 var _lit_to := -INF
 
 
-# Starts the heavy part on a worker. `ground` is read here, on the caller's thread.
+# Starts the heavy part on a worker. `ground` is read here and on that worker, so it must only read what never changes.
 func plan(row: Dictionary, ground: Callable) -> void:
 	spec = row
 	course = Course.new(row)
@@ -529,7 +557,7 @@ func plan(row: Dictionary, ground: Callable) -> void:
 		var ahead := course.frame(course.total + FOOT_AHEAD_M).origin
 		foot = (ground.call(ahead.x, ahead.z, 0.0) as Vector3).y - 1.0
 	_job = {"out": {}}
-	_job["task"] = WorkerThreadPool.add_task(_shape.bind(course, beds, roof, foot, _apron_bed(ground), row.get("windows", []), row.get("find", {}), _job["out"]), true, "water tube")
+	_job["task"] = WorkerThreadPool.add_task(_shape.bind(course, beds, roof, foot, _apron_bed(ground), ground, row.get("windows", []), row.get("find", {}), _job["out"]), true, "water tube")
 
 
 # The ground in front of the mouth, one row of heights per station, away from the rim first.
@@ -589,7 +617,8 @@ func _bank(ground: Callable) -> Array[PackedVector3Array]:
 				var join := smoothstep(course.apron_m, course.apron_m - 4.0, depth)
 				point.y = lerpf(point.y, maxf(point.y, ramp), join * smoothstep(16.0, 10.0, lane))
 				var cross_slope := smoothstep(6.0, 10.0, lane)
-				var crown := smoothstep(0.0, 4.2, depth) * smoothstep(5.6, 4.2, depth)
+				# Its near side runs out as far as the apron does: a ball that comes a little beside the mouth meets it first.
+				var crown := smoothstep(0.0, 4.2, depth) * smoothstep(maxf(course.apron_m, 5.6), 4.2, depth)
 				point.y += 1.4 * crown * cross_slope * smoothstep(1.0, 0.4, distance)
 			# Round the outside of the bank back towards the water.
 			if course.open_m > 0.0 and distance > 0.0:
@@ -597,11 +626,25 @@ func _bank(ground: Callable) -> Array[PackedVector3Array]:
 				var rim := smoothstep(-course.mouth_m - course.apron_m, -course.mouth_m, s)
 				var bank := 4.4 * shoulder * rim * smoothstep(seam, course.throat(), s)
 				point.y = minf(course.start.y - course.bore.y * 0.55, point.y + bank)
+			if course.bank_road != Vector2.ZERO:
+				var out_m := (point - course.start).dot(course.first.x) * signf(course.bank_road.x)
+				var ends := absf(course.bank_road.x) + (s + course.mouth_m) * course.bank_road.y
+				point.y = lerpf(minf(y, point.y), point.y, smoothstep(ends, ends - BANK_FALL_M, out_m))
 			# The dry sheet under the water starts below it: flush, its edge catches a ball on the floor.
 			if absi(i) < TROUGH_SIDE and s >= seam - 0.01:
 				point.y -= APRON_SINK
 			row.append(point)
 		out.append(row)
+	return out
+
+
+static func _nose(row: PackedVector3Array, way: Vector3, bed: Callable, lean: float) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var level := Vector3(way.x, 0.0, way.z).normalized()
+	for p in row:
+		var at := p + level * maxf(p.y - float(bed.call(p)) + SKIRT_SINK, 0.0) / lean
+		at.y = minf(p.y, float(bed.call(at)) - SKIRT_SINK)
+		out.append(at)
 	return out
 
 
@@ -636,6 +679,12 @@ func build_next() -> bool:
 			add_child(made.body(course.bend_at, Vector3.ZERO, course.bend_axis * course.water / course.bend_r, far_grip))
 		"rock":
 			add_child(made.body())
+		"skirt":
+			var skirt: StaticBody3D = made.body()
+			skirt.name = "Skirt"
+			add_child(skirt)
+		"fill":
+			add_child(_solid(made))
 		"bore_mesh":
 			_bore = _iron()
 			_bore.set_shader_parameter("cut_bore", cuts_foreground())
@@ -672,6 +721,20 @@ func build_next() -> bool:
 			add_child(_find)
 			_find.build(made, course.seat(float(made["at"]), float(made["share"])), _plate())
 	return not _made.is_empty()
+
+
+# Never seen: it only takes the room under what is.
+static func _solid(columns: Array) -> StaticBody3D:
+	var out := StaticBody3D.new()
+	out.name = "Fill"
+	out.collision_layer = Augments.WORLD_MASK
+	for column: Array in columns:
+		var shape := BoxShape3D.new()
+		shape.size = column[1]
+		var owner_id := out.create_shape_owner(out)
+		out.shape_owner_set_transform(owner_id, Transform3D(Basis.IDENTITY, column[0]))
+		out.shape_owner_add_shape(owner_id, shape)
+	return out
 
 
 static func _plate() -> StandardMaterial3D:
@@ -877,7 +940,8 @@ func hold_lens(point: Vector3, calm := 0.0) -> Vector3:
 
 
 static func _shape(way: Course, beds: PackedVector2Array, roof: float, foot: float,
-		apron: Array[PackedVector3Array], windows: Array, find: Dictionary, out: Dictionary) -> void:
+		apron: Array[PackedVector3Array], ground: Callable,
+		windows: Array, find: Dictionary, out: Dictionary) -> void:
 	var cuts := {"lead": Vector2(-way.mouth_m, way.lead), "turn": Vector2(way.lead, way.lead + way.turn),
 		"tail": Vector2(way.lead + way.turn, way.straight), "bend": Vector2(way.straight, way.total - way.return_m),
 		"return": Vector2(way.total - way.return_m, way.total)}
@@ -893,7 +957,7 @@ static func _shape(way: Course, beds: PackedVector2Array, roof: float, foot: flo
 			# The open mouth of a return tube is a trough in the park's stone, not iron.
 			var flare := SweptRock.new()
 			cut.x = way.throat()
-			_open_flare(way, flare, cut.x)
+			_open_flare(way, flare, cut.x, TROUGH_SIDE)
 			wall.add(flare)
 			out["flare_mesh"] = flare.arrays()
 		for s in Course.stations(cut.x, cut.y):
@@ -936,6 +1000,14 @@ static func _shape(way: Course, beds: PackedVector2Array, roof: float, foot: flo
 		_face(way, way.total, last, rock, false)
 	if foot < INF:
 		_lay_foot(way, foot, rock)
+	var skirt := _skirt(way, ground)
+	var bed := _beds(way, ground)
+	var walls := SweptRock.new()
+	for run: Array[PackedVector3Array] in skirt:
+		_lay_skirt(run, walls)
+	var over := walls.faces.duplicate()
+	if not walls.faces.is_empty():
+		out["skirt"] = walls
 	var wash := SweptRock.new()
 	var rim := _lay_apron(way, apron, wash)
 	if not wash.faces.is_empty():
@@ -947,6 +1019,8 @@ static func _shape(way: Course, beds: PackedVector2Array, roof: float, foot: flo
 	var dry := SweptRock.new()
 	dry.add(rock)
 	dry.add(lap)
+	dry.add(walls)
+	over.append_array(lap.faces)
 	if not dry.faces.is_empty():
 		out["rock_mesh"] = dry.arrays()
 	# The lap follows the wash it joins: a ball's contacts depend on the order of a body's faces.
@@ -954,10 +1028,241 @@ static func _shape(way: Course, beds: PackedVector2Array, roof: float, foot: flo
 	collars.add(wash)
 	collars.add(lap)
 	out["rock"] = collars
+	over.append_array(wash.faces)
+	if out.has("flare_mesh"):
+		over.append_array(out["flare_mesh"][Mesh.ARRAY_VERTEX])
+	# The belly of the pipe where rock stands under it. The rock is filled up to its own faces and the pipe between them,
+	# over any bank that runs on in there.
+	var shut := walls.faces.duplicate()
+	var hull := walls.faces.duplicate()
+	if not skirt.is_empty():
+		var last := PackedVector3Array()
+		for s: float in Course.stations(way.throat(), way.total - way.return_m):
+			var ring := way.ring(s)
+			var low := INF
+			var high := INF
+			for point in ring:
+				low = minf(low, point.y - _bed_at(bed, point.x, point.z))
+				high = minf(high, point.y + SKIRT_OVER_M)
+			if low < SKIRT_UNDER_M and not last.is_empty():
+				var belly := SweptRock.new()
+				belly.join(last, ring, Vector2(s - STEP_M, s), true)
+				over.append_array(belly.faces)
+				hull.append_array(belly.faces)
+				for k in range(0, belly.faces.size(), 3):
+					if maxf(belly.faces[k].y, maxf(belly.faces[k + 1].y, belly.faces[k + 2].y)) < high:
+						shut.append_array(belly.faces.slice(k, k + 3))
+			last = ring if low < SKIRT_UNDER_M else PackedVector3Array()
+	# Where a ball comes to a mouth, up to where a return tube's bore closes or an iron mouth, the fill keeps its distance.
+	var ahead := way.bank_end() if way.return_m > 0.0 else -way.mouth_m
+	var fill := _fill(over, shut, hull, bed, way, Vector2(ahead, INF), FILL_UNDER_M)
+	if way.return_m > 0.0:
+		# What a ball rolls in on: the banks and the lower half of the bore. Its upper half is no floor.
+		var way_in := SweptRock.new()
+		way_in.add(wash)
+		# Beside a bank that is cut short the upper half of that would hang over the open road.
+		_open_flare(way, way_in, ahead, SIDES / 4 if way.bank_road == Vector2.ZERO else TROUGH_SIDE)
+		fill.append_array(_fill(way_in.faces, PackedVector3Array(), PackedVector3Array(), bed, way, Vector2(-INF, ahead), FILL_WAY_IN_M))
+	if not fill.is_empty():
+		out["fill"] = fill
 	if not windows.is_empty():
 		out["window_mesh"] = _panes(way, windows, beds, roof)
 	if not find.is_empty():
 		out["find"] = find
+
+
+# Columns under the lowest of `over` that stands clear of the ground: [middle, size] for each, those of one height in a
+# row taken together. A sheet at or under the ground, such as a bank's buried edge, does not count, so what hangs over it
+# is still filled under. Under `shut` a column goes up to `hull`, whatever hangs lower. Only columns
+# between `reach.x` and `reach.y` metres along the way in, their tops `under` below.
+static func _fill(over: PackedVector3Array, shut: PackedVector3Array, hull: PackedVector3Array, bed: Dictionary,
+		way: Course, reach: Vector2, under: float) -> Array:
+	var rect: Rect2 = bed["rect"]
+	var half := FILL_M * 0.5
+	var wide := ceili(rect.size.x / half) + 1
+	var deep := ceili(rect.size.y / half) + 1
+	var low := _lowest(over, bed, FILL_OVER_M)
+	var inside := _lowest(shut, bed, -INF)
+	var pipe := _lowest(hull, bed, -INF)
+	for k in low.size():
+		if inside[k] < INF:
+			low[k] = pipe[k]
+	var out: Array = []
+	for j in range(0, deep - 2, 2):
+		var z := rect.position.y + j * half
+		var run := PackedFloat32Array()
+		for i in range(0, wide - 2, 2):
+			var top := INF
+			var open := false
+			for at: int in [j * wide + i, j * wide + i + 2, (j + 1) * wide + i + 1, (j + 2) * wide + i, (j + 2) * wide + i + 2]:
+				open = open or low[at] == INF
+				top = minf(top, low[at])
+			var x := rect.position.x + i * half
+			var ground := _bed_at(bed, x + half, z + half)
+			top -= under
+			var along := (Vector3(x + half, 0.0, z + half) - Vector3(way.start.x, 0.0, way.start.z)).dot(way.first.z)
+			if open or top <= ground or along - half < reach.x or along - half >= reach.y:
+				continue
+			if not run.is_empty() and absf(run[1] - x) < 0.01 and absf(run[2] - top) < FILL_LEVEL_M:
+				run = PackedFloat32Array([run[0], x + FILL_M, minf(run[2], top), minf(run[3], ground - FILL_DEEP_M)])
+				continue
+			if not run.is_empty():
+				out.append(_column(run, z))
+			run = PackedFloat32Array([x, x + FILL_M, top, ground - FILL_DEEP_M])
+		if not run.is_empty():
+			out.append(_column(run, z))
+	return out
+
+
+# The lowest of `over` that stands more than `clear` over the ground, over each point of a grid twice as fine as the columns.
+static func _lowest(over: PackedVector3Array, bed: Dictionary, clear: float) -> PackedFloat32Array:
+	var rect: Rect2 = bed["rect"]
+	var half := FILL_M * 0.5
+	var wide := ceili(rect.size.x / half) + 1
+	var deep := ceili(rect.size.y / half) + 1
+	var low := PackedFloat32Array()
+	low.resize(wide * deep)
+	low.fill(INF)
+	for k in range(0, over.size(), 3):
+		var a := over[k]
+		var b := over[k + 1]
+		var c := over[k + 2]
+		var area := (b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z)
+		if absf(area) < 0.001:
+			continue
+		var from_x := maxi(0, ceili((minf(a.x, minf(b.x, c.x)) - rect.position.x) / half - 0.001))
+		var to_x := mini(wide - 1, floori((maxf(a.x, maxf(b.x, c.x)) - rect.position.x) / half + 0.001))
+		var from_z := maxi(0, ceili((minf(a.z, minf(b.z, c.z)) - rect.position.y) / half - 0.001))
+		var to_z := mini(deep - 1, floori((maxf(a.z, maxf(b.z, c.z)) - rect.position.y) / half + 0.001))
+		for j in range(from_z, to_z + 1):
+			var z := rect.position.y + j * half
+			for i in range(from_x, to_x + 1):
+				var x := rect.position.x + i * half
+				var u := ((x - a.x) * (c.z - a.z) - (c.x - a.x) * (z - a.z)) / area
+				var v := ((b.x - a.x) * (z - a.z) - (x - a.x) * (b.z - a.z)) / area
+				if u >= -0.001 and v >= -0.001 and u + v <= 1.001:
+					var y := a.y + (b.y - a.y) * u + (c.y - a.y) * v
+					if y > _bed_at(bed, x, z) + clear:
+						low[j * wide + i] = minf(low[j * wide + i], y)
+	return low
+
+
+# `run` is [from x, to x, top, foot].
+static func _column(run: PackedFloat32Array, z: float) -> Array:
+	return [Vector3((run[0] + run[1]) * 0.5, (run[2] + run[3]) * 0.5, z + FILL_M * 0.5), Vector3(run[1] - run[0], run[2] - run[3], FILL_M)]
+
+
+static func _bed_at(bed: Dictionary, x: float, z: float) -> float:
+	var rect: Rect2 = bed["rect"]
+	var wide: int = bed["wide"]
+	var u := clampf((x - rect.position.x) / BED_M, 0.0, wide - 1.001)
+	var v := clampf((z - rect.position.y) / BED_M, 0.0, int(bed["deep"]) - 1.001)
+	var i := int(u)
+	var j := int(v)
+	var h: PackedFloat32Array = bed["heights"]
+	return lerpf(lerpf(h[j * wide + i], h[j * wide + i + 1], u - i),
+			lerpf(h[(j + 1) * wide + i], h[(j + 1) * wide + i + 1], u - i), v - j)
+
+
+# The rock under the low stretches of a tube, one list of rows for each run of low stations. A row is the face
+# on one side from the ground up to the wall, the wall's underside, and the face down the other side.
+# The first and last row of a run are the feet of its noses.
+static func _skirt(way: Course, ground: Callable) -> Array:
+	var out: Array = []
+	var lean := tan(deg_to_rad(SKIRT_DEG))
+	var bed := func(at: Vector3) -> float:
+		return (ground.call(at.x, at.z, 0.0) as Vector3).y
+	var run: Array[PackedVector3Array] = []
+	var ways := PackedVector3Array()
+	var stations := Course.stations(way.throat(), way.total - way.return_m)
+	for j in stations.size() + 1:
+		var low := INF
+		var ring := PackedVector3Array()
+		var f := Transform3D()
+		var floor_y := 0.0
+		if j < stations.size():
+			f = way.frame(stations[j])
+			ring = way.ring(stations[j])
+			floor_y = bed.call(f.origin)
+			for point in ring:
+				low = minf(low, point.y - floor_y)
+		if low >= SKIRT_UNDER_M:
+			if run.size() > 1:
+				run.push_front(_nose(run[0], -ways[0], bed, lean))
+				run.push_back(_nose(run[-1], ways[-1], bed, lean))
+				out.append(run)
+			run = []
+			ways.clear()
+			continue
+		var side := f.basis.x
+		var middle := f.origin + Vector3.UP * way.lift(stations[j])
+		var high := floor_y + low + SKIRT_OVER_M
+		var under: Array[Vector3] = []
+		var reach := Vector2(INF, -INF)
+		# On a climb the ring leans, so its wall is not beside the middle line.
+		var ends := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
+		for i in ring.size():
+			var a := ring[i]
+			var b := ring[posmod(i + 1, ring.size())]
+			if (a.y - high) * (b.y - high) <= 0.0 and a.y != b.y:
+				var cut := a.lerp(b, (high - a.y) / (b.y - a.y))
+				var across := (cut - f.origin).dot(side)
+				if across < reach.x:
+					ends[0] = cut + (cut - middle).normalized() * SKIRT_CLEAR
+				if across > reach.y:
+					ends[1] = cut + (cut - middle).normalized() * SKIRT_CLEAR
+				reach = Vector2(minf(reach.x, across), maxf(reach.y, across))
+			if a.y < high:
+				under.append(a + (a - middle).normalized() * SKIRT_CLEAR)
+		var across_of := func(p: Vector3) -> float: return (p - f.origin).dot(side)
+		under.sort_custom(func(a: Vector3, b: Vector3) -> bool: return across_of.call(a) < across_of.call(b))
+		var flat := Vector3(f.origin.x, 0.0, f.origin.z)
+		var feet: Array[Vector3] = []
+		var tops: Array[Vector3] = []
+		for hand: float in [-1.0, 1.0]:
+			var top := ends[0 if hand < 0.0 else 1]
+			var foot := -INF
+			# The face starts where it only grazes the wall: a leaning oval bulges out below the height it is meant to reach.
+			for p: Vector3 in [top] + under:
+				var far: float = across_of.call(p) * hand + (p.y - floor_y + SKIRT_SINK) / lean
+				if far > foot:
+					foot = far
+					top = p
+			var down := flat + side * foot * hand
+			down.y = bed.call(down) - SKIRT_SINK
+			feet.append(down)
+			tops.append(top)
+		var row := PackedVector3Array([feet[0], tops[0]])
+		row.append_array(PackedVector3Array(under))
+		row.append_array(PackedVector3Array([tops[1], feet[1]]))
+		run.append(row)
+		ways.append(f.basis.z)
+	return out
+
+
+# The ground under the whole tube every BED_M, for the fill.
+static func _beds(way: Course, ground: Callable) -> Dictionary:
+	var rect := way.bounds()
+	var wide := ceili(rect.size.x / BED_M) + 1
+	var deep := ceili(rect.size.y / BED_M) + 1
+	var heights := PackedFloat32Array()
+	heights.resize(wide * deep)
+	for j in deep:
+		for i in wide:
+			heights[j * wide + i] = (ground.call(rect.position.x + i * BED_M, rect.position.y + j * BED_M, 0.0) as Vector3).y
+	return {"rect": rect, "wide": wide, "deep": deep, "heights": heights}
+
+
+static func _lay_skirt(run: Array[PackedVector3Array], rock: SweptRock) -> void:
+	# The noses have as many points as the rows they stand under. Between two rows the underside can
+	# have more or fewer, so there only the two faces are joined.
+	rock.join(run[0], run[1], Vector2(0.0, STEP_M), true, false)
+	for j in range(1, run.size() - 2):
+		for ends: Array in [[0, 1], [-2, -1]]:
+			rock.join(PackedVector3Array([run[j][ends[0]], run[j][ends[1]]]),
+				PackedVector3Array([run[j + 1][ends[0]], run[j + 1][ends[1]]]),
+				Vector2(j * STEP_M, (j + 1) * STEP_M), true, false)
+	rock.join(run[-2], run[-1], Vector2(0.0, STEP_M), true, false)
 
 
 # The glass, which is the bore's own wall near each window, and the iron duct from there out
@@ -1074,13 +1379,14 @@ static func _face(way: Course, s: float, row: PackedVector3Array, rock: SweptRoc
 
 # Keep the same vertices as the complete oval where the trough runs
 # into the closed bore. The dry shoulders meet the ends of this arc.
-static func _open_flare(way: Course, wall: SweptRock, throat: float) -> void:
+# It runs from the mouth to `to`, `side` strips wide on either side of the middle.
+static func _open_flare(way: Course, wall: SweptRock, to: float, side: int) -> void:
 	var last := PackedVector3Array()
 	var last_s := 0.0
-	for s in Course.stations(-way.mouth_m, throat):
+	for s in Course.stations(-way.mouth_m, to):
 		var ring := way.ring(s)
-		var row := ring.slice(SIDES - TROUGH_SIDE)
-		row.append_array(ring.slice(0, TROUGH_SIDE + 1))
+		var row := ring.slice(SIDES - side)
+		row.append_array(ring.slice(0, side + 1))
 		if not last.is_empty():
 			wall.join(last, row, Vector2(last_s, s), true, false)
 		last = row
