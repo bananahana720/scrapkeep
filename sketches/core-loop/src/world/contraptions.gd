@@ -1108,6 +1108,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 			riding = true
 	for c in cables:
 		c["rest"] = maxf(0.0, c["rest"] - delta)
+		c["shunned"] = maxf(0.0, c["shunned"] - delta)
 		var c_bite: Node3D = c.get("bite_body")
 		var hooked_cable: bool = kit != null and c_bite != null and bool(kit.hooked) and kit.anchor_body == c_bite
 		var was_hooked: bool = bool(c.get("bite_was_hooked", false))
@@ -1116,7 +1117,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		var base_r: float = float(c["spec"]["radius"])
 		var grapple_auto := hooked_cable and dist_from <= maxf(base_r * CABLE_SNAP_SCALE, 8.5)
 		var grapple_release := was_hooked and not hooked_cable and dist_from <= maxf(base_r * CABLE_RELEASE_SNAP_SCALE, 12.0)
-		var touch_ride := dist_from <= base_r
+		var touch_ride: bool = dist_from <= base_r and c["shunned"] <= 0.0
 		var car: TramCar = c.get("car")
 		if car != null:
 			car.listen(_ctx_field("deep_beat"))
@@ -2321,7 +2322,7 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 		car.name = String(spec["id"]) + "_Car"
 		car.setup(from, to, spec["car"])
 		add_child(car)
-	return {"spec": spec, "still": false, "lamps": lamps, "ring": ring, "from": from, "to": to, "rest": 0.0, "bite_body": bite_body, "bite_collar": collar,
+	return {"spec": spec, "still": false, "lamps": lamps, "ring": ring, "from": from, "to": to, "rest": 0.0, "shunned": 0.0, "bite_body": bite_body, "bite_collar": collar,
 		"bite_was_hooked": false, "car": car}
 
 
@@ -3236,6 +3237,13 @@ func beckon(id: String, on: bool) -> void:
 			_beckon.set_shader_parameter("strength", FlashGuard.info(1.6) if FlashGuard.on else 1.6)
 		for view: MeshInstance3D in c["ring"].find_children("*", "MeshInstance3D", true, false):
 			view.material_overlay = _beckon if on else null
+
+
+# For a moment this cable, or every one without an id, takes no ball that only touches it. A hook still gets on.
+func shun_cable(id := "") -> void:
+	for c in cables:
+		if id == "" or String(c["spec"]["id"]) == id:
+			c["shunned"] = CABLE_REST
 
 
 func has_cable(id: String) -> bool:

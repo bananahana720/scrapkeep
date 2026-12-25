@@ -431,6 +431,10 @@ func ridden_rail() -> String:
 	return String(rail_ride["hit"].get("id", "")) if not rail_ride.is_empty() else ""
 
 
+func _world() -> Node:
+	return ctx.root.get_node_or_null("World") if ctx.root != null else null
+
+
 func riding() -> bool:
 	return not rail_ride.is_empty() or not haul.is_empty()
 
@@ -459,6 +463,10 @@ func _start_rail_ride(hit: Dictionary, via: String) -> void:
 	var sprint_top := float(player.tuning.f("cruise")) * Augments.SPRINT_CRUISE
 	var top_base := maxf(Weapons.LINE_HAUL_SPEED, sprint_top) if via == "haul" else sprint_top
 	var ride = RideRail.rivet_grind(hit, ball, planar, top_base)
+	# One ride at a time: this one is never slower than the cable's own.
+	var world: Node = _world()
+	if world != null and world.on_cable():
+		world.let_ride_go()
 	rail_ride = {"ride": ride, "hit": hit, "via": via, "spark_t": 0.0}
 	last_rail_ride = {
 		"id": String(hit.get("id", "")),
@@ -486,10 +494,20 @@ func _step_rail_grind(delta: float) -> void:
 	_rail_regrab_cd = maxf(0.0, _rail_regrab_cd - delta)
 	var player = ctx.player
 	if not rail_ride.is_empty():
+		# High on a cable only a jump lets go, as for every pilot. A rail on the ground ends with the sprint.
 		if not _rivet() or player.in_set_piece() or player.intent.jump_pressed \
-				or (String(rail_ride.get("via", "")) == "sprint" and not player.kit.sprinting):
+				or (String(rail_ride.get("via", "")) == "sprint" and not player.kit.sprinting
+					and rail_ride["ride"].rail_kind != "zip"):
+			if player.intent.jump_pressed and _world() != null:
+				_world().shun_cables()
 			_end_rail_ride(false)
 			return
+		if _world() != null:
+			# At a wheel the next cable takes the ball on, at the speed it has.
+			if _world().on_cable():
+				_end_rail_ride(false)
+				return
+			_world().shun_cables(ridden_rail())
 		var ride = rail_ride["ride"]
 		var v = ride.step(delta)
 		if v == null:
