@@ -18,7 +18,7 @@ import {
 } from "./sketch-lint-arch.mjs";
 export { lintL25File, stripGdLineComment };
 import { CONTEXT_FILE, contextNames, contextReads } from "./sketch-lint-context.mjs";
-import { NO_ROW, trackedAssets, unlisted } from "./asset-rows.mjs";
+import { NO_ROW, goneModels, trackedAssets, unlisted } from "./asset-rows.mjs";
 import { solidShapeFindings } from "./solid-shapes.mjs";
 import { definedMethods, methodFindings } from "./sketch-lint-methods.mjs";
 import { WORD_RULES, lintWords } from "./sketch-lint-words.mjs";
@@ -2954,6 +2954,19 @@ function lintRecords(directory, relative, { skipModelCheck }) {
     stale: promises.stale.length,
     baselined: promises.baselineCount,
   };
+  if (!skipModelCheck)
+    for (const file of goneModels(root))
+      findings.push(
+        finding(
+          "L33",
+          file,
+          1,
+          "git tracks this model and it is not here: put it back, or git rm it",
+          {
+            unconditional: true,
+          },
+        ),
+      );
   const modelsDir = path.join(directory, "assets", "models");
   if (!skipModelCheck && existsSync(modelsDir)) {
     const models = runModelCheck({ sketchDir: directory, modelsDir });
