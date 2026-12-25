@@ -25,8 +25,8 @@ const SPECS := {
 	# One pressure ring on the first card, grit on the others. The grit hops less than half a metre.
 	"slam_ring": {"pool": 2, "max": 48, "life": 0.42, "speed": [0.8, 2.6], "radial": [4.0, 12.0], "spread": 0.0, "gravity": -9.0,
 		"size": 0.2, "colour": "SAND", "attach": "world", "blend": "mix", "shape": "ring", "ring_m": 0.6, "look": "front"},
-	"slam_dust": {"pool": 2, "max": 24, "life": 0.8, "speed": [1.2, 3.6], "radial": [1.4, 4.0], "spread": 70.0, "gravity": 0.6, "tail": 0.6,
-		"size": 0.55, "colour": "SANDSTONE", "attach": "world", "blend": "mix", "shape": "ring", "ring_m": 1.2},
+	"slam_dust": {"pool": 2, "max": 24, "life": 0.8, "speed": [2.0, 5.5], "spread": 70.0, "gravity": 1.0,
+		"size": 0.7, "colour": "SANDSTONE", "attach": "world", "blend": "mix", "shape": "ring", "ring_m": 1.2},
 	"latch_ring": {"pool": 2, "max": 24, "life": 0.2, "speed": [0.0, 0.0], "radial": [-7.0, -6.5], "spread": 0.0, "gravity": 0.0,
 		"size": 0.42, "colour": "row", "attach": "world", "blend": "mix", "shape": "ring", "ring_m": 1.2, "glow": 1.5},
 	"latch_halo": {"pool": 2, "max": 24, "life": 0.2, "speed": [0.0, 0.0], "radial": [-7.0, -6.5], "spread": 0.0, "gravity": 0.0,
@@ -139,7 +139,6 @@ const _PUFF_VERTEX := "varying flat float v_soft;\nvarying flat vec2 v_light;" +
 	v_light = vec2(-0.53 * c - 0.85 * s, 0.85 * c - 0.53 * s);
 }
 """
-const _LOOKS := {
 # The first card is the ring: it lies on the ground round the blow, as wide as its age says. It is drawn a little
 # nearer to the eye, at the same size, so uneven ground does not cut it. Every other card is a chip of grit.
 const _FRONT_VERTEX := "// The ring lasts this share of its life and runs this many metres from the middle.\nconst float RING_GONE = 0.62;\nconst float RING_M = 4.2;\n// The middle of the blow: a particle knows only its own place.\ninstance uniform vec3 middle = vec3(0.0);\n// The share of the chips that fly.\ninstance uniform float grit = 1.0;\nvarying flat float v_ring;" + _FACING + """	v_ring = INSTANCE_ID == 0 ? 1.0 : 0.0;
@@ -154,7 +153,7 @@ const _FRONT_VERTEX := "// The ring lasts this share of its life and runs this m
 	}
 }
 """
-	"puff": ["unshaded, cull_disabled, blend_mix, depth_draw_never", "puff", """
+const _LOOKS := {
 	"front": ["unshaded, cull_disabled, blend_mix, depth_draw_never", "front", """
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
@@ -182,6 +181,7 @@ void fragment() {
 	ALPHA *= horde_coverage(VERTEX, horde_ball_view);
 }
 """],
+	"puff": ["unshaded, cull_disabled, blend_mix, depth_draw_never", "puff", """
 uniform vec2 lens_fade = vec2(1.5, 4.0);
 uniform sampler2D erosion_mask : filter_linear_mipmap, repeat_enable, hint_default_white;
 uniform sampler2D depth_texture : hint_depth_texture, repeat_disable, filter_nearest;
@@ -778,7 +778,7 @@ static func _process_material(id: String) -> ParticleProcessMaterial:
 		pm.emission_ring_height = 0.0
 	var fade := Curve.new()
 	fade.add_point(Vector2(0.0, 1.0))
-	var tail := 0.88 if look(id) == "star" else (0.0 if s["blend"] == "add" or s.get("grow", false) else 0.35)
+	var tail: float = 0.88 if look(id) == "star" else (0.0 if s["blend"] == "add" or s.get("grow", false) else 0.35)
 	fade.add_point(Vector2(1.0, tail))
 	var fade_tex := CurveTexture.new()
 	fade_tex.curve = fade
@@ -857,32 +857,22 @@ static func fire(p: GPUParticles3D, id: String, kind: String, count: int, at: Ve
 	if not p.visible:
 		p.visible = true
 	p.amount_ratio = clampf(float(count) / float(p.amount), 0.0, 1.0)
+	if look(id) == "front":
+		# A share of the particles is drawn by lot, and the ring must not be the one left out.
+		p.set_instance_shader_parameter("grit", p.amount_ratio)
+		p.amount_ratio = 1.0
 	if toward.length() > 0.01 and spec(id).get("forward", false):
 		p.global_transform = Transform3D(Basis.looking_at(toward.normalized(), Vector3.UP), at)
 	else:
 		p.global_transform = Transform3D(Basis.IDENTITY, at)
+	place(p, at)
 	p.set_instance_shader_parameter("tint", tint if tint.a > 0.0 else colour(id, kind))
 	p.set_instance_shader_parameter("fx_style", style if style >= 0.0 else style_of(id))
 	set_heat(p, look(id))
 	p.restart()
 	p.emitting = true
 
-	if look(id) == "front":
-		# A share of the particles is drawn by lot, and the ring must not be the one left out.
-		p.set_instance_shader_parameter("grit", p.amount_ratio)
-		p.amount_ratio = 1.0
 
-static func burst(parent: Node, id: String, at: Vector3, count := -1, tint := Color.TRANSPARENT, toward := Vector3.ZERO, isolate := false) -> GPUParticles3D:
-	if parent == null or not parent.is_inside_tree():
-		return null
-	place(p, at)
-	var pools: Dictionary = parent.get_meta("_fx_burst_pools") if parent.has_meta("_fx_burst_pools") else {}
-	var entry: Dictionary = pools.get(id, {})
-	if entry.is_empty():
-		var list: Array = []
-		for _i in BURST_POOL_CAP:
-			var inst := build(id)
-			inst.one_shot = true
 ## Moves an effect that has just been fired, with the ring it may have.
 static func place(p: GPUParticles3D, at: Vector3) -> void:
 	p.global_position = at
@@ -890,6 +880,16 @@ static func place(p: GPUParticles3D, at: Vector3) -> void:
 		p.set_instance_shader_parameter("middle", at)
 
 
+static func burst(parent: Node, id: String, at: Vector3, count := -1, tint := Color.TRANSPARENT, toward := Vector3.ZERO, isolate := false) -> GPUParticles3D:
+	if parent == null or not parent.is_inside_tree():
+		return null
+	var pools: Dictionary = parent.get_meta("_fx_burst_pools") if parent.has_meta("_fx_burst_pools") else {}
+	var entry: Dictionary = pools.get(id, {})
+	if entry.is_empty():
+		var list: Array = []
+		for _i in BURST_POOL_CAP:
+			var inst := build(id)
+			inst.one_shot = true
 			inst.explosiveness = float(spec(id).get("explosive", 1.0))
 			inst.top_level = isolate
 			parent.add_child(inst)
