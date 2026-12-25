@@ -431,7 +431,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.node == 'true'
     runs-on: ${{ vars.CI_RUNNER_LARGE || vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 15
+    # A clean import alone takes 14 to 16 minutes. A pull request needs one when no import near its own is kept.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -496,6 +497,16 @@ jobs:
           godot-zip-sha512: ${{ env.GODOT_ZIP_SHA512 }}
           godot-bin-sha256: ${{ env.GODOT_BIN_SHA256 }}
           import-cache-hit: ${{ steps.import-cache.outputs.cache-hit }}
+
+      # Before the proofs, so that a red proof still leaves the import for the next run. With Godot jobs, shard 1 keeps it.
+      - name: Save Godot import cache
+        if: >-
+          steps.import-cache.outputs.cache-hit != 'true' && matrix.proof.name == 'behaviour'
+          && github.event_name == 'pull_request' && github.base_ref != 'main' && needs.changes.outputs.godot != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: sketches/core-loop/.godot
+          key: ${{ steps.import-cache.outputs.cache-primary-key }}
 
       - name: Run the planted-fault proofs of the completeness gate
         env:
