@@ -397,13 +397,30 @@ func on_world(anchor: Vector3, _fraction: float, _mult: float) -> void:
 func map_rails() -> Array:
 	var stage_idx := int(ctx.flow.stage()) if ctx != null and ctx.flow != null and ctx.flow.has_method("stage") else -1
 	if stage_idx != _cached_stage:
-		_cached_stage = stage_idx
 		_cached_rails.clear()
-		if ctx != null and ctx.terrain != null and ctx.terrain.has_method("map"):
-			_cached_rails = RideRail.extract_map_rails(ctx.terrain.map())
+		if stage_idx > 0 and ctx.terrain != null and ctx.terrain.has_method("map"):
+			# What stands in the park comes in over several frames, and a rail can lie on it.
+			if not ctx.terrain.rows_ready(stage_idx):
+				return _extra_rails
+			_cached_rails = RideRail.extract_map_rails(ctx.terrain.map(), _rail_surface.bind(ctx.terrain.park_rows(stage_idx)))
+		_cached_stage = stage_idx
 	if _extra_rails.is_empty():
 		return _cached_rails
 	return _cached_rails + _extra_rails.filter(func(rail: Dictionary) -> bool: return rail.get("clear", true))
+
+
+# How high a rail's bed may stand over the ground.
+const RAIL_BED_M := 4.0
+
+
+# The top of the ground, or of what the park has standing on it.
+func _rail_surface(x: float, z: float, rows: Node) -> float:
+	var ground: float = ctx.terrain.height(x, z)
+	if rows == null:
+		return ground
+	var ray := PhysicsRayQueryParameters3D.create(Vector3(x, ground + RAIL_BED_M, z), Vector3(x, ground, z))
+	var hit: Dictionary = ctx.player.get_world_3d().direct_space_state.intersect_ray(ray)
+	return hit["position"].y if not hit.is_empty() and rows.is_ancestor_of(hit["collider"]) else ground
 
 
 func set_extra_rails(rails: Array) -> void:
