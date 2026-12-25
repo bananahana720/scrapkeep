@@ -35,3 +35,8 @@ func rects() -> Array[Rect2]:
 func show_reading(reading: Reading, delta: float) -> void:
 	_dash.show_reading(reading, delta)
 	_ball.show_reading(reading, delta)
+
+
+func swing(reading: Reading, delta: float) -> void:
+	_dash.swing(reading, delta)
+	_ball.swing(reading, delta)

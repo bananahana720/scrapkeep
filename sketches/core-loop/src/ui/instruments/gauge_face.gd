@@ -16,6 +16,9 @@ const FOLDED := 2.5
 var radius := 84.0
 var _mat := ShaderMaterial.new()
 var _flag := ToolFace.Layer.new(_draw_flag)
+var _told := []
+var _hand := INF
+var _shut := INF
 
 
 func _init(rim := 84.0) -> void:
@@ -72,7 +75,23 @@ static func lamp_of(reading: Reading) -> float:
 
 
 func show_reading(reading: Reading) -> void:
-	tell(_mat, reading)
+	var now := [reading.cap, reading.lost, reading.gift, reading.low, reading.crack, reading.beds, reading.plates, lamp_of(reading), snappedf(reading.wake, 0.01)]
+	if now != _told:
+		_told = now
+		tell(_mat, reading)
+	swing(reading)
+
+
+# The hand, the disc behind it and the flag, for every frame.
+func swing(reading: Reading) -> void:
+	var hand := clampf(reading.hand(), -0.03, 1.03)
+	if absf(hand - _hand) > 0.0004:
+		_hand = hand
+		_mat.set_shader_parameter("needle", hand)
+	var shut := clampf(reading.shutter.at, 0.0, 1.0)
+	if absf(shut - _shut) > 0.0004:
+		_shut = shut
+		_mat.set_shader_parameter("shutter", shut)
 	_flag.visible = reading.flag.at > 0.02
 	_flag.rotation = lerpf(FOLDED, 0.0, reading.flag.at)
 

@@ -19,6 +19,8 @@ const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const LIGHT_S := 0.35
 const SHADE_TICKS := 9
 const ASK_TICKS := 3
+# What hangs on springs moves every frame. The tools and the light are looked at this often while nothing is on its way.
+const LOOK_S := 0.05
 const SUN_FAR := 90.0
 const G := 9.8
 # Metres a second: a ride at full tilt, and the change of speed in one frame that is felt as a knock.
@@ -38,6 +40,7 @@ var _reach_to := 1.0
 var _tick := 0
 var _meaning := ToolMeaning.new()
 var _slam_mark := false
+var _since := 0.0
 var _was_v := Vector3.ZERO
 var _push := 0.0
 # Microseconds of script a frame while the stopwatch runs: working out, then drawing.
@@ -109,20 +112,22 @@ func _weapon_ring() -> Node3D:
 	return hero.weapon_ring_of(_game.player) if hero != null else null
 
 
-# Starts the stopwatch; the next call stops it and gives the middle and the slow end, in milliseconds.
+# Starts the stopwatch; the next call stops it and gives the work of a frame and its drawing, in milliseconds.
 func stopwatch() -> String:
 	_timing = not _timing
 	if _timing:
 		_worked.clear()
 		_drew.clear()
 		return "stopwatch on"
-	var whole: Array[int] = []
-	for i in mini(_worked.size(), _drew.size()):
-		whole.append(_worked[i] + _drew[i])
-	if whole.is_empty():
+	if _drew.is_empty():
 		return "stopwatch: no frame"
-	whole.sort()
-	return "script ms: middle %.4f p95 %.4f frames %d" % [whole[whole.size() / 2] / 1000.0, whole[whole.size() * 95 / 100] / 1000.0, whole.size()]
+	var all := 0
+	for us in _worked:
+		all += us
+	_worked.sort()
+	_drew.sort()
+	return "script ms: mean %.4f middle %.4f p95 %.4f drawing %.4f frames %d" % [all / 1000.0 / _worked.size(),
+		_worked[_worked.size() / 2] / 1000.0, _worked[_worked.size() * 95 / 100] / 1000.0, _drew[_drew.size() / 2] / 1000.0, _worked.size()]
 
 
 # What a frame asks to have redrawn is drawn from the same queue, in turn, so two marks around it time the drawing.
@@ -153,8 +158,24 @@ func _show(delta: float) -> void:
 	reading.plates = _gauge.plates_on() if _gauge.armour >= 0.0 else 0
 	reading.beds = _gauge.beds()
 	reading.set_health(_gauge.filled(), _gauge.cap, _gauge.low(), _gauge.lost(), _gauge.gift_glow())
-	var kit = _game.player.kit
 	_meaning.step(_game.player, delta)
+	_feel_the_ride(delta)
+	reading.swing(delta)
+	_since += delta
+	if delta > 0.0 and _since < LOOK_S and not reading.lively and _look.has_method("swing"):
+		_look.swing(reading, delta)
+		return
+	_look_at_tools(_since)
+	_reach += (_reach_to - _reach) * (1.0 - exp(-_since / LIGHT_S))
+	_feed_light()
+	_look.show_reading(reading, delta)
+	if _look.has_method("swing"):
+		_look.swing(reading, delta)
+	_since = 0.0
+
+
+func _look_at_tools(delta: float) -> void:
+	var kit = _game.player.kit
 	var asked := _meaning.asked(_game.player, _slam_mark)
 	reading.set_tools(ToolMeaning.with_asked(_bar.slots, asked, _game), AbilityBar.usable, _bar.charge_sections)
 	reading.ask(asked)
@@ -170,15 +191,11 @@ func _show(delta: float) -> void:
 		# One key at a time: the one the world waits for.
 		if asked != "":
 			tool.key = 1.0 if tool.slot == asked else 0.0
-	_feel_the_ride(delta)
-	reading.step(delta, not _game.ctx.screen_busy.settling())
+	reading.step_tools(delta, not _game.ctx.screen_busy.settling())
 	if reading.clunked != "":
 		bolted.emit(reading.clunked)
 		if _game.presentation != null and _game.presentation.audio != null:
 			_game.presentation.audio.play("ability_ready", 2.0, 0.9, "UI", "anchor_clunk")
-	_reach += (_reach_to - _reach) * (1.0 - exp(-delta / LIGHT_S))
-	_feed_light()
-	_look.show_reading(reading, delta)
 
 
 # Is the ball in the sun? One ray, ten times a second.

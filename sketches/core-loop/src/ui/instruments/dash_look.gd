@@ -27,6 +27,8 @@ const GROW := 0.55
 # One instrument on its socket. It swings as a whole, so a ride redraws nothing.
 class Hanger extends Node2D:
 	var tool: Reading.Tool
+	# How much of a rattle reaches it.
+	var loose := 0.05
 	var _back := ToolFace.Layer.new(_draw_body)
 	var _eye := ToolFace.Layer.new(_draw_eye)
 	var _fire := ToolFace.Layer.new(_draw_fire)
@@ -106,6 +108,7 @@ var _board := Control.new()
 var _pipe := ToolFace.Layer.new(_draw_pipe)
 var _hangers := {}
 var _long := Needle.new(2.4, 0.8)
+var _want := 0.0
 var _reading: Reading
 var _sig := []
 var _fresh := true
@@ -128,14 +131,11 @@ func rects() -> Array[Rect2]:
 	return out
 
 
-func show_reading(reading: Reading, delta: float) -> void:
+func show_reading(reading: Reading, _delta: float) -> void:
 	_reading = reading
 	gauge.position = Vector2(EDGE.x, size.y - EDGE.y - gauge.size.y)
 	gauge.show_reading(reading)
-	# After a blow the whole board rattles on its screws.
 	_board.pivot_offset = gauge.position + gauge.size * 0.5
-	_board.position = Vector2(reading.rattle.at * 2.4, -absf(reading.rattle.at) * 1.6)
-	_board.rotation = reading.rattle.at * 0.012
 	var seen := {}
 	var x := _first()
 	for tool in reading.tools:
@@ -147,7 +147,7 @@ func show_reading(reading: Reading, delta: float) -> void:
 			_board.add_child(hanger)
 		var wide: float = STEP[ToolFace.kind(tool)]
 		hanger.position = Vector2(x + wide * 0.5, size.y - PIPE_UP + MOUTH) + ToolFace.jolt(tool)
-		hanger.rotation = reading.sway.at + reading.rattle.at * (0.05 + 0.012 * (int(x) % 5))
+		hanger.loose = 0.05 + 0.012 * (int(x) % 5)
 		hanger.z_index = 1 if answers and tool.called > 0.05 else 0
 		hanger.follow(tool, answers)
 		x += wide
@@ -155,13 +155,28 @@ func show_reading(reading: Reading, delta: float) -> void:
 		if not seen.has(slot):
 			_hangers[slot].queue_free()
 			_hangers.erase(slot)
-	var want := x - _first() + (STEP["tube"] if reading.tools.size() < SOCKETS else 0.0)
+	_want = x - _first() + (STEP["tube"] if reading.tools.size() < SOCKETS else 0.0)
 	if _fresh or reading.reduced:
 		_fresh = false
-		_long.jump(want)
-	else:
-		_long.step(want, delta)
-	var sig := [size, snappedf(_long.at, 0.25), reading.tools.map(func(t: Reading.Tool) -> String: return t.slot), snappedf(reading.wake, 0.02)]
+		_long.jump(_want)
+	_draw_pipe_anew()
+
+
+# What rides on springs, for every frame. After a blow the whole board rattles on its screws.
+func swing(reading: Reading, delta: float) -> void:
+	gauge.swing(reading)
+	var knock := reading.rattle.at
+	_board.position = Vector2(knock * 2.4, -absf(knock) * 1.6)
+	_board.rotation = knock * 0.012
+	for hanger: Hanger in _hangers.values():
+		hanger.rotation = reading.sway.at + knock * hanger.loose
+	if delta > 0.0 and not _long.still(_want):
+		_long.step(_want, delta)
+		_draw_pipe_anew()
+
+
+func _draw_pipe_anew() -> void:
+	var sig := [size, snappedf(_long.at, 0.25), _hangers.keys(), snappedf(_reading.wake, 0.02)]
 	if sig != _sig:
 		_sig = sig
 		_pipe.queue_redraw()

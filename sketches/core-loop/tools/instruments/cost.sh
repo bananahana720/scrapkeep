@@ -25,7 +25,8 @@ const times = rows.filter((r) => /^script ms/.test(r.text ?? "")).map((r) => r.t
 const perf = rows.filter((r) => /^inspect perf/.test(r.cmd)).map((r) => r.data.gpu_ms);
 looks.forEach((look, i) => {
   const mine = times.filter((_, n) => n % 3 === i);
-  console.log(`script ${look}: middle ${mid(mine.map((t) => t[0])).toFixed(3)} ms, p95 ${mid(mine.map((t) => t[1])).toFixed(3)} (rounds ${mine.map((t) => t[0].toFixed(3)).join(" ")})`);
+  const col = (n) => mid(mine.map((t) => t[n])).toFixed(3);
+  console.log(`script ${look}: work mean ${col(0)} ms, middle ${col(1)}, p95 ${col(2)}, drawing ${col(3)} (means ${mine.map((t) => t[0].toFixed(3)).join(" ")})`);
   const diffs = [], base = [];
   for (let at = i * 2; at + 1 < perf.length; at += 6) { base.push(perf[at]); diffs.push(perf[at + 1] - perf[at]); }
   console.log(`graphics ${look}: ${mid(diffs).toFixed(3)} ms against ${mid(base).toFixed(3)} (pairs ${diffs.map((d) => d.toFixed(2)).join(" ")})`);

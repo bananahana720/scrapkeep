@@ -83,6 +83,8 @@ var shake := 0.0
 var tools: Array[Tool] = []
 var reduced := false
 var clunked := ""
+# Something is on its way that the eye follows: a tool being fitted, called, lighting up or stepping back.
+var lively := true
 var clock := 0.0
 # The whole board shakes on its screws after a blow, and what hangs swings with the ride.
 var rattle := Needle.new(8.5, 0.10)
@@ -201,10 +203,15 @@ func refit() -> String:
 
 
 func step(delta: float, may_fit: bool) -> void:
+	swing(delta)
+	step_tools(delta, may_fit)
+
+
+# What hangs on springs, for every frame.
+func swing(delta: float) -> void:
 	clock += delta
 	unhurt += delta
 	shake = maxf(0.0, shake - delta * 3.0)
-	clunked = ""
 	if reduced:
 		needle.jump(share)
 		shutter.jump(share)
@@ -217,6 +224,12 @@ func step(delta: float, may_fit: bool) -> void:
 		flag.step(1.0 if low else 0.0, delta)
 		sway.step(clampf(-_push * 0.10, -0.20, 0.20), delta)
 		rattle.step(0.0, delta)
+
+
+# The tools, for as long a step as one likes.
+func step_tools(delta: float, may_fit: bool) -> void:
+	clunked = ""
+	lively = false
 	_wait = maxf(0.0, _wait - delta)
 	var near := 1.0 if reduced else 1.0 - exp(-CALL * delta)
 	for tool in tools:
@@ -240,6 +253,9 @@ func step(delta: float, may_fit: bool) -> void:
 			want = [0.0, 0.32, 1.0, 1.0][tool.state]
 		var rate := WARM if want > tool.glow else COOL
 		tool.glow = want + (tool.glow - want) * exp(-rate * delta)
+		if absf(tool.glow - want) > 0.02 or tool.fit < 1.0 and tool.fit > 0.0 or tool.fit >= SEATED and tool.warm < 1.0 \
+				or absf(tool.called - roundf(tool.called)) > 0.02 or absf(tool.back - roundf(tool.back)) > 0.02 or tool.no > 0.0 or tool.pulse > 0.0:
+			lively = true
 		_listen(tool, delta)
 	_choose(delta)
 
@@ -278,6 +294,8 @@ func _choose(delta: float) -> void:
 	focus_there += ((1.0 if best != null else 0.0) - focus_there) * step_by
 	var stirred := not dims or best != null or low or unhurt < AWAKE_S
 	wake += ((1.0 if stirred else ASLEEP) - wake) * (1.0 if reduced else 1.0 - exp(-(12.0 if stirred else 2.0) * delta))
+	if absf(focus_there - (1.0 if best != null else 0.0)) > 0.02 or absf(wake - (1.0 if stirred else ASLEEP)) > 0.02:
+		lively = true
 	for tool in tools:
 		tool.wake = wake
 

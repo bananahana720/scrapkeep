@@ -19,6 +19,7 @@ func _init() -> void:
 	_needle_swings_alike()
 	_new_tool_waits_for_quiet()
 	_glass_cracks_and_is_replaced()
+	_rest_and_motion()
 	_tool_states()
 	_one_tool_answers()
 	_the_tool_of_the_moment()
@@ -135,6 +136,25 @@ func _tubes_warm_up() -> void:
 		reading.step(0.1, true)
 	check(Reading.filament(reading.tools[0].warm) == 1.0, "and burns steadily after a while")
 	check(reading.tools[0].said > 1.0, "warming up is not news")
+
+
+# The display looks at the tools less often while nothing moves; what the eye follows makes it look every frame.
+func _rest_and_motion() -> void:
+	var reading := Reading.new()
+	_tell(reading, [_entry("weapon"), _entry("line"), _entry("smash")])
+	for i in 180:
+		reading.step(1.0 / 60, true)
+	check(not reading.lively, "at rest nothing has to be followed")
+	reading.ask("smash")
+	reading.step(1.0 / 60, true)
+	check(reading.lively, "a tool that is called is followed every frame")
+	for i in 60:
+		reading.step(1.0 / 60, true)
+	check(not reading.lively, "and is at rest once it stands there")
+	var now := _entry("line", "cooling", 1.0)
+	_tell(reading, [_entry("weapon"), now, _entry("smash")])
+	reading.step(1.0 / 60, true)
+	check(reading.lively, "a tool that goes out is followed too")
 
 
 func _tool_states() -> void:

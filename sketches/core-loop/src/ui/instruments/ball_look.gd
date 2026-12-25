@@ -45,6 +45,9 @@ var _swing := Needle.new(1.9, 0.62)
 var _keys := ToolFace.Layer.new(_draw_key)
 var _reading: Reading
 var _fresh := true
+var _gauge_out := 0.0
+var _lamps_as := []
+var _key_drawn := false
 
 
 func _init() -> void:
@@ -102,7 +105,7 @@ func rects() -> Array[Rect2]:
 	return [Rect2(gauge.position, gauge.size)] if gauge.visible else []
 
 
-func show_reading(reading: Reading, delta: float) -> void:
+func show_reading(reading: Reading, _delta: float) -> void:
 	_reading = reading
 	var place: Node3D = _ring.call()
 	if _mount.get_parent() != place:
@@ -111,31 +114,46 @@ func show_reading(reading: Reading, delta: float) -> void:
 			place.add_child(_mount)
 	_step_lamps(reading)
 	_step_tube(reading)
-	_step_gauge(reading, delta)
-	_keys.queue_redraw()
+	_call_gauge(reading)
 
 
-func _step_gauge(reading: Reading, delta: float) -> void:
-	var box: Rect2 = _ball_box.call()
-	var hidden := not box.has_area() or not Rect2(Vector2.ZERO, size).intersects(box)
-	var out := 1.0 if corner and (hidden or reading.low or reading.unhurt < STAY_S) else 0.0
-	if reading.reduced or _fresh:
-		_fresh = false
-		_swing.jump(out)
-	else:
-		_swing.step(out, delta)
+# What rides on springs, for every frame, and the key plate, which follows the ball over the screen.
+func swing(reading: Reading, delta: float) -> void:
+	if delta > 0.0 and not _swing.still(_gauge_out):
+		_swing.step(_gauge_out, delta)
 	gauge.visible = _swing.at > 0.01
 	if gauge.visible:
+		gauge.swing(reading)
+		gauge.rotation = -1.7 * (1.0 - _swing.at) + reading.rattle.at * 0.02
+	var key := _tube.visible and reading.focus.key >= 0.02
+	if key or _key_drawn:
+		_key_drawn = key
+		_keys.queue_redraw()
+
+
+func _call_gauge(reading: Reading) -> void:
+	if not corner:
+		return
+	var box: Rect2 = _ball_box.call()
+	var hidden := not box.has_area() or not Rect2(Vector2.ZERO, size).intersects(box)
+	_gauge_out = 1.0 if hidden or reading.low or reading.unhurt < STAY_S else 0.0
+	if reading.reduced or _fresh:
+		_fresh = false
+		_swing.jump(_gauge_out)
+	if _gauge_out > 0.0 or gauge.visible:
 		gauge.show_reading(reading)
 		gauge.pivot_offset = Vector2(gauge.size.x * 0.5, gauge.size.y * 1.9)
 		gauge.position = Vector2(EDGE, size.y - EDGE - gauge.size.y)
-		gauge.rotation = -1.7 * (1.0 - _swing.at) + reading.rattle.at * 0.02
 
 
 # The last lamp is larger, burns red and gives out with the gauge's own.
 func _step_lamps(reading: Reading) -> void:
 	var lit := maxi(1, ceili(clampf(reading.shutter.at, 0.0, 1.0) * LAMPS - 0.05))
 	var dip := GaugeFace.lamp_of(reading) < 0.45
+	var now := [lit, reading.low, reading.low and dip]
+	if now == _lamps_as:
+		return
+	_lamps_as = now
 	for i in LAMPS:
 		var on := i < lit and not (reading.low and dip)
 		_lamps[i].material_override = _out if not on else _alarm if reading.low else _burning
