@@ -599,13 +599,13 @@ func _check_last_line() -> void:
 	flourish.stop_all()
 	ClearScreen.now(_game)
 	await _settle()
-	_busy().ride("test", true)
+	_game.ctx.carry.ride("test", true)
 	var riding: Array = [bubble.open_for_line(false), bubble.open_for_last(NEEDS)]
 	bubble.say_last("cannon", "Words that have to be read now.")
 	for i in 30:
 		bubble._process(STEP)
 	riding.append(bubble.still_up("Words that have to be read now."))
-	_busy().ride("test", false)
+	_game.ctx.carry.ride("test", false)
 	_t.eq("on a ride it may start, any other may not, and it stays", riding, [false, true, true])
 	bubble.stand_down()
 	_game.world.set_physics_process(true)
