@@ -81,6 +81,8 @@ func _killed(kind: String, hz: int) -> void:
 
 # A straight ram that a machine lives through.
 func _lives(kind: String, hz: int) -> void:
+	# A ball that has grown by its kills is heavier than the ballast machine.
+	_game.player.heft_of = func() -> float: return 1.0
 	for speed: float in [14.0, 26.0, 34.0]:
 		var spot := _spot("open")
 		var enemy := _place(kind, spot)
