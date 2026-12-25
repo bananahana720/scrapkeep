@@ -1,5 +1,7 @@
 extends SceneTree
 # smoke: solo timeout=360s fixed-fps=90
+# Needs a faster machine: dozens of whole rides through the bores. On a 4-core box without a graphics card it is still at the
+# landings, 107 checks in and none red, after 3,000 s; a run that hits its limit there says nothing about the game.
 
 # The ride asks for the hit. The real game and the real Warden: a ball is put in a lit mouth, a
 # player's keys and view are held on it, and it has to take a square off the Warden. The keys
