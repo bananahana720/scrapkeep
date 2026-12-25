@@ -61,6 +61,15 @@ class FakeKeepClear:
 		return [rect]
 
 
+# Stands in for a big enemy on its way down.
+class Faller:
+	extends Node
+	var down := false
+
+	func falling() -> bool:
+		return not down
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -305,6 +314,17 @@ func _gates_part() -> void:
 	var rects := gates.keep_clear_rects()
 	var same := rects.size() == 3 and gates._gates.all(func(g): return rects.has(Rect2(_name_of(g).position, _name_of(g).size)))
 	_t.check("E. keep_clear_rects returns each shown name's rect", same, "%d rects" % rects.size())
+	var faller := Faller.new()
+	faller.add_to_group("big_fall")
+	root.add_child(faller)
+	await process_frame
+	await process_frame
+	_t.check("E. no name stands before a big enemy that still falls", _named(gates).is_empty() and gates.keep_clear_rects().is_empty(), "%d names" % _named(gates).size())
+	faller.down = true
+	await process_frame
+	await process_frame
+	_t.check("E. they come when it lies still", gates.keep_clear_rects().size() == rects.size(), "%d rects" % gates.keep_clear_rects().size())
+	faller.free()
 	_t.check("E. the gates join the groups word_keep_clear and speech_keep_clear", gates.is_in_group("word_keep_clear") and gates.is_in_group("speech_keep_clear"))
 	var behind := gates._gates[1] as Node3D
 	behind.global_position = Vector3(0.0, 0.0, 40.0)

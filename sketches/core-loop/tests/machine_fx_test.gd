@@ -11,6 +11,7 @@ const Motion := preload("res://src/presentation/enemy_motion.gd")
 const MachineFx := preload("res://src/presentation/machine_fx.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const Density := preload("res://src/presentation/density.gd")
+const Roster := preload("res://src/combat/roster.gd")
 
 const WORD_REACH := 8.0
 
@@ -54,6 +55,30 @@ func _words_over(at: Vector3) -> Array:
 
 func _cues(audio) -> Array:
 	return audio.cue_log.map(func(cue: Array): return cue[0])
+
+
+# What the last burst of motes was told: whether some of them stay to be seen right before the lens.
+func _motes_left(fx) -> float:
+	return fx.bursts("seam_motes").back().get_instance_shader_parameter("near_left")
+
+
+# An ancient machine arrives without a sound or a sign at the edge: only there the motes stay. The next burst from the
+# same pool, a hit or a death, goes out before the lens as everything loose does.
+func _motes_that_stay(game, fx) -> void:
+	var body := FakeSpecial.new()
+	body.kind = "reactor_relic"
+	body.faction = Roster.REACTOR
+	game.ctx.root.add_child(body)
+	for i in fx.bursts("seam_motes").size():
+		if i == 0:
+			game.events.enemy_spawned.emit(body, body.kind)
+		else:
+			fx.fire(MachineFx.MOMENTS["ancient"]["arrive"], Vector3.ZERO, Color.TRANSPARENT, "P5", 1.0)
+		t.eq("an ancient arrival leaves motes before the lens (%d)" % i, _motes_left(fx), 1.0)
+	for i in fx.bursts("seam_motes").size():
+		fx.fire(MachineFx.MOMENTS["ancient"]["death"], Vector3.ZERO)
+		t.eq("an ancient death leaves none (%d)" % i, _motes_left(fx), 0.0)
+	body.queue_free()
 
 
 func _run() -> void:
@@ -108,6 +133,7 @@ func _run() -> void:
 	game.ctx.spawner.strike(chaser, "ram", 99999.0)
 	await _frames(2)
 	t.check("a dead crew unit sighs steam", _moments(fx, "death").size() >= 1)
+	_motes_that_stay(game, fx)
 
 	# A special: spawn, presence, a tell with its effects and sound, then the break.
 	var foreman := FakeSpecial.new()

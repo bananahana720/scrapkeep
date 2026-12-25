@@ -1,7 +1,7 @@
 extends SceneTree
 # Loading prepares every machine that can appear in a park; one it does not know freezes the picture when it first
 # opens for the ball. Each source is read from its own table here and must be in the list.
-# Plant: -- --plant=missing (the hammer is taken off the list).
+# PLANT --plant=missing -> [park 1, activities: all prepared]: the hammer is taken off the list
 
 const T := preload("res://tests/support/t.gd")
 const ParkMachines := preload("res://src/world/park_machines.gd")
