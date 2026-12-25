@@ -41,9 +41,9 @@ const CLAP := "onbeat_clap"
 # Known exception: the whistle that a plain mark in the air gives is as loud as the blow (measured 0.24 dB over it). It
 # may not grow louder than this, 0.1 dB for the takes included. A sound that keeps the rule leaves this table.
 const KNOWN_OVER_DB := {"threat_whistle": 0.35}
-# Known exception: outside the fight's mix those that are lifted in it are over the blow, which is softer there (measured
-# 1.6 dB at most). They may not grow louder than this.
-const CALM_OVER_DB := 1.8
+# Known exception: outside the fight's mix the hum is less than 1 dB under the blow, which is softer there (measured 0.7 dB
+# under it). It may not grow louder than this. The others that a fight lifts keep the rule there too.
+const CALM_OVER_DB := {"threat_hum": -0.5}
 const CALM_WAIT_S := 3.0
 const QUIET_DB := 15.0
 const QUIET_BELOW_DB := -60.0
@@ -238,8 +238,8 @@ func _before_the_fight(ball: Vector3, hard: Callable) -> void:
 			if _plant == "calm_loud":
 				_shift_all(3.0)
 		var level := await _loudest(sound, say, 1.0, [sound], func() -> void: _audio.end_attack_warning(said["attack"], true))
-		print("known exception: %s before the fight's mix is in: %+.1f dB against the hard blow there" % [sound, level - blow])
-		_t.check("%s before the fight's mix is in, a known exception, is no louder than it was" % sound, level - blow <= CALM_OVER_DB, "%+.1f dB" % (level - blow))
+		print("%s before the fight's mix is in: %+.1f dB against the hard blow there" % [sound, level - blow])
+		_t.check("%s before the fight's mix is in stays under the hard blow there" % sound, level - blow <= CALM_OVER_DB.get(sound, -UNDER_DB), "%+.1f dB, limit %+.1f dB" % [level - blow, CALM_OVER_DB.get(sound, -UNDER_DB)])
 
 
 func _hold_mix() -> void:
