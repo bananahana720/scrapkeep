@@ -59,6 +59,11 @@ const YIELDS := 6.5
 const YIELDS_M := 7.5
 const YIELDS_S := 0.25
 const RETURNS_S := 0.3
+# The eye sees a slow ball coming and shuts its slats before it: a blow is a matter of being there first. It does so this
+# many seconds ahead of the touch, only before a ball that is this much too slow, and looks out again so long after.
+const BLINKS_AHEAD_S := 0.4
+const BLINKS_UNDER := 1.0
+const BLINK_S := 0.45
 # The eye turns to the ball, this fast at most, and follows it round the yard. A ball meets it when it touches the drum
 # at least this share of the way round to it, so a ball from above does not.
 const FACE := 0.25
@@ -143,6 +148,7 @@ var _backs := 1.0
 var _backed := 0.0
 # From the slow ball to the drum, over the ground.
 var _from_slow := 0.0
+var _blink := 0.0
 var _yielding := false
 var _leaping := false
 # From the drum to the ball a step ago, how near this pass has come, and whether the drum has had its answer in it.
@@ -546,6 +552,22 @@ func _yield(w, ball: Vector3, v: Vector3, delta: float) -> void:
 	if _yielding:
 		_backed = clampf((ball.z - crest(w).z) * _backs + HOLDS_M, 0.0, BACKS_M)
 	_yields = move_toward(_yields, float(_yielding), delta / (YIELDS_S if _yielding else RETURNS_S))
+	_blink = maxf(0.0, _blink - delta)
+	if not sheet_live() or w.hp <= 0.0 or _hard(w, ball, v):
+		_blink = 0.0
+	elif _in_the_eye(w, ball) and (touches(w, ball) or _comes_slowly(w, ball, v)):
+		_blink = BLINK_S
+
+
+func _comes_slowly(w, ball: Vector3, v: Vector3) -> bool:
+	var to: Vector3 = w.family_point_at() - ball
+	var closing := v.dot(to.normalized())
+	return v.length() < HITS_AT - BLINKS_UNDER and closing > 1.0 and to.length() - CORE_RADIUS - Tuning.RADIUS < closing * BLINKS_AHEAD_S
+
+
+# Whether the open eye has shut its slats before a slow ball.
+func blinks() -> bool:
+	return _blink > 0.0
 
 
 # The one blow that counts.
@@ -616,8 +638,6 @@ func _ask(w, struck: bool) -> void:
 		_reset_sheet(w)
 	if _view != null and (struck or opens):
 		_view.recoil(ball, struck, Count.nearest(across) if opens else NO_GATE)
-	if _view != null and struck and _in_the_eye(w, ball) and not _hard(w, ball, ctx.player.body().linear_velocity):
-		_view.faster(ball)
 	_log(w, ("shrug" if struck else "flinch") + (" opens" if opens else ""))
 
 
