@@ -32,6 +32,14 @@ const FADE_SECONDS := 1.2
 # On its way in it draws together again.
 const WIDER := 1.6
 const DRAWS_IN := Vector2(0.1, 0.7)
+# He hangs in bars of his own, in the cage's own colours: so far out from his middle at each height under his cage's floor.
+# They are the thing to hit from when he drops until he is up again.
+const HIVE := [[-1.0, 3.7], [-2.2, 4.25], [-4.2, 4.3], [-6.2, 3.7], [-7.9, 2.9]]
+const HIVE_BARS := 8
+const HIVE_BAR := 0.3
+# Its hoops, by row, and how tall each is: broad ones at both ends, so that the colour carries over the whole pit floor.
+const HIVE_HOOPS := {0: 0.9, 2: 0.45, 4: 1.3}
+const HIVE_LIGHTS := 0.25
 
 var out: CageOut
 var posts: Array[Node3D] = []
@@ -45,6 +53,8 @@ var _rope: Array[MeshInstance3D] = []
 var _rider_rope: MeshInstance3D
 var _paint: StandardMaterial3D
 var _shown := 0.0
+var _hive: MeshInstance3D
+var _hive_shown := 0.0
 
 
 # `way`: from the shaft towards the frame. `land`: the height of the ground at a point, in this node's own space.
@@ -77,6 +87,8 @@ func build(way: Vector3, land: Callable, look: Look, cage: Node3D, roof: MeshIns
 	ClearViewProps.mark(self)
 	_paint = Look.at_lens(look.to_strike())
 	roof.material_override = _paint
+	_hive = Look.view(_hive_bars(), Look.at_lens(look.to_strike()))
+	add_child(_hive)
 	var wide := 2.0 * radius * sin(PI / Look.CAGE_SIDES) + 0.1
 	for k in Look.CAGE_SIDES:
 		var turn := Basis(Vector3.UP, -TAU * (k + 0.5) / Look.CAGE_SIDES - PI * 0.5)
@@ -84,6 +96,17 @@ func build(way: Vector3, land: Callable, look: Look, cage: Node3D, roof: MeshIns
 		plate.transform = Transform3D(turn, turn.z * radius * cos(PI / Look.CAGE_SIDES) + Vector3.UP * PLATE_UP)
 		cage.add_child(plate)
 		plates.append(plate)
+
+
+static func _hive_bars() -> ArrayMesh:
+	var faces := PackedVector3Array()
+	var point := func(k: float, row: Array) -> Vector3: return Vector3.RIGHT.rotated(Vector3.UP, TAU * k / HIVE_BARS) * row[1] + Vector3.UP * row[0]
+	for k in HIVE_BARS:
+		Look.beam(faces, HIVE.map(func(row: Array) -> Vector3: return point.call(k, row)), HIVE_BAR, HIVE_BAR, Vector3.RIGHT.rotated(Vector3.UP, TAU * k / HIVE_BARS))
+	for at: int in HIVE_HOOPS:
+		var row: Array = HIVE[at]
+		Look.beam(faces, range(HIVE_BARS * 2 + 1).map(func(k: int) -> Vector3: return point.call(k * 0.5, row)), HIVE_BAR, HIVE_HOOPS[at], Vector3.UP)
+	return Look.skin(faces, true)
 
 
 # Where the cage is drawn now, its floor at the origin of the answer. `home`: where it belongs at its Warden.
@@ -112,8 +135,9 @@ func at_rest_place() -> Vector3:
 	return _foot
 
 
-# `eye`: the ring on the cage's roof. `rider`: the top of the Warden. `sheave`: the wheel over him.
-func pose(eye: Vector3, rider: Vector3, sheave: Vector3, tied: bool) -> void:
+# `hung`: the floor of his cage, that he hangs under. `eye`: the ring on the cage's roof. `rider`: the top of the Warden. `sheave`: the wheel over him.
+func pose(eye: Vector3, rider: Vector3, sheave: Vector3, tied: bool, hung: Vector3) -> void:
+	_hive.position = hung
 	_rider_rope.visible = tied
 	Look.span(_rider_rope, rider, sheave)
 	var away := out.stage != CageOut.Stage.HOME and tied
@@ -155,9 +179,16 @@ func loose_plates() -> Array[Node3D]:
 
 
 # Bright while it is the thing to strike, then plain worn steel.
-func step(delta: float, to_strike: bool, beat: float) -> void:
+func step(delta: float, to_strike: bool, beat: float, open: bool) -> void:
+	_hive_shown = move_toward(_hive_shown, 1.0 if open else 0.0, delta / HIVE_LIGHTS)
+	(_hive.material_override as StandardMaterial3D).albedo_color = Look.WORN_STEEL.lerp(Look.TO_STRIKE, _hive_shown)
 	_shown = move_toward(_shown, 1.0 if to_strike else 0.0, delta / FADE_SECONDS)
 	_paint.albedo_color = Look.WORN_STEEL.lerp(Look.TO_STRIKE, _shown) * (1.0 + beat * _shown)
+
+
+# Whether he himself is painted as the thing to strike now.
+func hive_bright() -> bool:
+	return _hive_shown > 0.5
 
 
 func bright() -> bool:
