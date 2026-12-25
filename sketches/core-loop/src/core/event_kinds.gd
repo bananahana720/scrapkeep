@@ -999,7 +999,7 @@ const ANCIENT_LIGHT := Palette.ANCIENT
 const WORLD_ROWS := {
 	"hook_taken": {"group": "economy", "color": Palette.AMBER, "shape": "diamond", "sound": "smash_crack", "db": 11.0, "hud": "", "objective": "", "priority": 2},
 	"hook_held": {"group": "economy", "color": Palette.SAND, "shape": "ring", "sound": "clank", "sound_next": "bench_clank", "db": 11.0, "hud": "", "objective": "", "priority": 2},
-	"gate_unbarred": {"group": "economy", "color": Palette.AMBER, "shape": "bar", "sound": "clank", "hud": "", "objective": "", "priority": 1},
+	"gate_unbarred": {"group": "economy", "color": Palette.AMBER, "shape": "bar", "sound": "gate_bar_clear", "hud": "", "objective": "", "priority": 1},
 	"ground_slump": {"group": "event", "color": Palette.HAZARD, "shape": "bar", "pattern": "dust_crack", "dust_height_m": 3.0, "crack_width_m": 0.3, "sound": "threat_tick", "sound_next": "rock_grind_dust_hiss", "hud": "", "objective": "", "priority": 2},
 	"ground_slump_landed": {"group": "event", "color": Palette.HAZARD, "shape": "bar", "pattern": "dust_crack", "dust_height_m": 3.0, "crack_width_m": 0.3, "sound": "slam_boom", "sound_next": "rockfall_boom", "hud": "", "objective": "", "priority": 2},
 	"flood_rising": {"group": "event", "color": Palette.HAZARD, "shape": "wave", "sound": "threat_whistle", "sound_next": "flood_falling_pure", "hud": "", "objective": "", "priority": 2},

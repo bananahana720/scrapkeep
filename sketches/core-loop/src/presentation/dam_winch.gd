@@ -575,7 +575,7 @@ func release(root: Node3D, player, events) -> void:
 		_core.rotation = Vector3(-0.9 * u, _core.rotation.y, -side * 1.9 * u), 0.0, 1.0, FALL_SECONDS)
 	fall.tween_callback(func():
 		_play("destructible_timber", _core.global_position, 0.6)
-		_play("warden_gate_refused", _core.global_position, 0.55)
+		_play("winch_down", _core.global_position)
 		Fx.burst(self, "brass_spark", _core.global_position + Vector3.DOWN * 2.0, 18, Color("ffc078"), Vector3.UP, true))
 	var dark := create_tween()
 	dark.tween_interval(FALL_SECONDS + 0.25)
@@ -644,7 +644,7 @@ static func _faded_db(far: float) -> float:
 func clunk(driver, w) -> void:
 	var sound = preload("res://src/presentation/world_fx/world_fx_anchor.gd").WorldSound.audio
 	if is_instance_valid(sound):
-		sound.play_at("warden_gate_refused", driver.crest(w), 5.0, 0.78 + 0.14 * driver.count.lamps(), "SFX", "warden_gate_clunk")
+		sound.play_at("warden_gate_clunk", driver.crest(w), 5.0, 0.78 + 0.14 * driver.count.lamps(), "SFX", "warden_gate_clunk")
 		if driver.count.live():
 			var foot: Vector3 = driver.foot(w)
 			var camera := get_viewport().get_camera_3d()

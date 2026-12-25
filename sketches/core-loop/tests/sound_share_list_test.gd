@@ -231,6 +231,10 @@ func _bank() -> void:
 	var blocked_ok: bool = not audio.play("guard_critical")
 	audio.clear_sound_gap("guard_creak")
 	var retry_ok: bool = audio.play("guard_critical")
+	# The gates of one offer unlock in the same step.
+	var first_bar: bool = audio.play("world_fact", 0.0, 1.0, "SFX", "gate_bar_clear")
+	var second_bar: bool = audio.play("world_fact", 0.0, 1.0, "SFX", "gate_bar_clear")
+	_t.check("the gates of one offer slide their bars with one sound", first_bar and not second_bar, "first %s, second %s" % [first_bar, second_bar])
 	audio.free()
 	_t.check("W1-119: Audio.play enforces MIN_GAP_MS and admits again once clear", first_ok and blocked_ok and retry_ok,
 		"first=%s blocked=%s retry=%s" % [first_ok, blocked_ok, retry_ok])
