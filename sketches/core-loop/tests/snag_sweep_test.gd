@@ -166,18 +166,48 @@ func _check_throws(probe, fixture: Node3D, lip: Node3D) -> void:
 	await physics_frame
 
 
+# A slab 12 m wide that rises from 0.1 to 2.6 m across its width. As a whole it is taller than a ball rides, but where it
+# begins it is low.
+func _check_tilted(probe, fixture: Node3D, lip: Node3D, wall: Dictionary) -> void:
+	lip.position.y -= 50.0
+	var slab := _hull(fixture, "Tilted", [Vector3(-6, 0, -3), Vector3(-6, 0, 3), Vector3(6, 0, -3), Vector3(6, 0, 3),
+		Vector3(-6, 0.1, -3), Vector3(-6, 0.1, 3), Vector3(6, 2.6, -3), Vector3(6, 2.6, 3)])
+	await physics_frame
+	await physics_frame
+	var piece := {}
+	for p in probe.pieces(fixture):
+		if String(p.path).get_file() == "Tilted":
+			piece = p
+	var across: Array = probe.low_lanes(piece).filter(func(lane): return absf(lane.dir.y) > 0.5)
+	t.check("a tilted slab is tall as a whole and low where it begins", not Probe.is_low(piece) and across.size() == 2
+		and across.all(func(lane): return lane.from.x < FLOOR_AT.x), str(across))
+	var thrown := 0
+	for lane in across:
+		thrown += int((await probe.roll_fast(piece, lane)).has("piece"))
+	t.check("a ball of 26 m/s is thrown up at the slab's low part", thrown == 2, "%d of 2 lanes" % thrown)
+	t.check("a wall that is tall from end to end has no low lane", probe.low_lanes(wall).is_empty() and not probe.fast_lanes(wall).is_empty())
+	slab.free()
+	lip.position.y += 50.0
+	await physics_frame
+	await physics_frame
+
+
 # A plate 12 m wide and 6 m long, its two ends running out to the floor over `run_out` metres and on to `sunk` under it.
 func _plate(parent: Node, height: float, run_out: float, sunk: float) -> StaticBody3D:
-	var body := StaticBody3D.new()
-	body.name = "Plate"
-	body.position = FLOOR_AT
-	var points := PackedVector3Array()
+	var points: Array[Vector3] = []
 	for x: float in [-6.0, 6.0]:
 		for end: float in [-1.0, 1.0]:
 			points.append(Vector3(x, height, end * 3.0))
 			points.append(Vector3(x, -sunk, end * (3.0 + run_out * (height + sunk) / height)))
+	return _hull(parent, "Plate", points)
+
+
+func _hull(parent: Node, name: String, points: Array) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.name = name
+	body.position = FLOOR_AT
 	var hull := ConvexPolygonShape3D.new()
-	hull.points = points
+	hull.points = PackedVector3Array(points)
 	var shape := CollisionShape3D.new()
 	shape.shape = hull
 	body.add_child(shape)
@@ -260,6 +290,7 @@ func _run() -> void:
 
 	await _check_mild(probe, fixture, lip)
 	await _check_throws(probe, fixture, lip)
+	await _check_tilted(probe, fixture, lip, found["Wall"])
 
 	var again: Array = await _snags(probe, found["Lip"], lip_lanes)
 	t.check("two runs of the same lanes give identical rows", JSON.stringify(again) == JSON.stringify(with_lip) and _count(again) >= 1)
