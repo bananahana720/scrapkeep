@@ -44,6 +44,12 @@ const MARK_PULSE := 0.08
 const MARK_HZ := 1.2
 const SIGHT_SLACK_M := 2.5
 const HIDDEN_ALPHA := 0.35
+# A post or a ridge the ball rolls past does not count: a mark dims once its place has been covered this long, and is
+# full again once it has been clear this long.
+const DIM_AFTER_S := 0.3
+const FULL_AFTER_S := 0.15
+# A place of the same kind farther off than this from one frame to the next is another place.
+const SAME_PLACE_M := 4.0
 const AVOID_GROW := 16.0
 const TAG_FONT := UiTokens.BODY
 const TAG_PAD := Vector2(8.0, 4.0)
@@ -52,9 +58,12 @@ const TAG_SLIDE := 0.45
 const TAG_CLEAR := 2.0
 # One goal, one lamp: a real one on its mast at the place. While that one is out of sight, one on a
 # cable from the top of the picture, over the way to it, or at the edge with an arrow.
-const LAMP := preload("res://assets/ui/signs/goal_lamp.svg")
+const InstrumentKit := preload("res://src/ui/instruments/instrument_kit.gd")
 const GLOW := preload("res://assets/ui/signs/glow.svg")
 const LAMP_SIZE := Vector2(56.0, 64.0)
+# The lamp as it is drawn, with its handle, and how far its glass sits below its middle.
+const HUNG_SIZE := Vector2(51.76, 80.0)
+const GLASS_BELOW_PX := 9.5
 # Far off it is the only thing that says where, so there it is a third larger.
 const LAMP_FAR := 1.35
 const LAMP_GROWS := Vector2(40.0, 120.0)
@@ -76,7 +85,7 @@ const LAMP_NEAR := 30.0
 const LAMP_FADE := 18.0
 const LAMP_POINT := 46.0
 # The picture of the goal line's arch, dark on the lamp's glass while the lamp is a gate's.
-const GLYPH_PX := 20.0
+const GLYPH_PX := 17.0
 # Clear of the arch and what stands on top of it, and the middle of its opening.
 const ARCH_TOP_M := 9.0
 const ARCH_MIDDLE_M := 3.5
@@ -187,6 +196,9 @@ var _aside := Vector2.INF
 var _aside_way := 1.0
 var _at_gate := false
 var _foe_away := false
+var _clock_s := 0.0
+# For each mark in the picture {key, at, seen, since}: whether it is drawn as in sight, and when that last was so.
+var _sights: Array[Dictionary] = []
 var _blow_away := false
 var _water_runs := false
 var _called_at := -INF
@@ -715,6 +727,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	var away: Array[Dictionary] = []
 	var groups: Array[Dictionary] = []
 	var next_latched := {}
+	var next_sights: Array[Dictionary] = []
 	var ball_at: Vector3 = game.player.shown_position()
 	var lit := {}
 	var all := targets()
@@ -739,7 +752,10 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			away.append(target)
 		elif is_mark:
 			var half := clampf(cam.unproject_position(at + cam.global_transform.basis.x * MARK_RADIUS_M).distance_to(projected), MARK_MIN, MARK_MAX)
-			var seen := job or in_sight(cam, at)
+			var seen := job
+			if not job:
+				next_sights.append(_steady_sight(key, at, in_sight(cam, at)))
+				seen = next_sights.back().seen
 			var color := marker_color(target)
 			var strike := fighting() and not target.has("go")
 			if strike:
@@ -756,6 +772,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 				lit.at = at
 				lit.over = cam.unproject_position(target.over) if not cam.is_position_behind(target.over) else Vector2(projected.x, 0.0)
 	_edge_latched = next_latched
+	_sights = next_sights
 	var room := view_rect(size)
 	var centre := size * 0.5
 	groups.sort_custom(func(a, b):
@@ -827,7 +844,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			var hook := Vector2(clampf(lit.lamp.x, view.position.x, view.end.x), view.position.y + LAMP_SIZE.y * scaled * 0.5)
 			if lit.has("over"):
 				# A gate's lamp hangs on the gate itself, right over its arch.
-				hook = Vector2(clampf(lit.over.x, view.position.x, view.end.x), clampf(lit.over.y - LAMP_SIZE.y * scaled * 0.5, hook.y, view.end.y))
+				hook = Vector2(clampf(lit.over.x, view.position.x, view.end.x), clampf(lit.over.y - HUNG_SIZE.y * scaled * 0.5, hook.y, view.end.y))
 			out.append({"lamp": hook.round(), "strength": snappedf(strength, 0.02), "scale": scaled})
 			if lit.has("over"):
 				out.back()["glyph"] = lit.icon
@@ -1057,7 +1074,7 @@ func _gate_ahead(cam: Camera3D, screen: Rect2, ball: Vector3) -> bool:
 
 # Where a gate's lamp hangs so that it covers no name on an arch: over the name, else beside it, else right under it.
 func _beside_names(hook: Vector2, scaled: float, view: Rect2) -> Vector2:
-	var half := LAMP_SIZE * scaled * 0.5
+	var half := HUNG_SIZE * scaled * 0.5
 	var names: Array[Rect2] = []
 	if game.build != null and game.build.gates != null:
 		for sign_rect: Rect2 in game.build.gates.keep_clear_rects():
@@ -1196,6 +1213,17 @@ static func edge_footprint(tip: Vector2, dir: Vector2, span: float, head := fals
 	var badge := Vector2.ONE * span * 0.62
 	var bounds := Rect2(icon - badge, 2.0 * badge)
 	return bounds.expand(tip).expand(root + fin).expand(root - fin).grow(1.0)
+
+
+# What the mark at this place shows, now that its way is `clear` or not. A place without a memory answers at once.
+func _steady_sight(key: String, at: Vector3, clear: bool) -> Dictionary:
+	var held := {}
+	for sight in _sights:
+		if sight.key == key and sight.at.distance_to(at) < (SAME_PLACE_M if held.is_empty() else held.at.distance_to(at)):
+			held = sight
+	if held.is_empty() or held.seen == clear or _clock_s - held.since >= (FULL_AFTER_S if clear else DIM_AFTER_S):
+		return {"key": key, "at": at, "seen": clear, "since": _clock_s}
+	return {"key": key, "at": at, "seen": held.seen, "since": held.since}
 
 
 func in_sight(cam: Camera3D, at: Vector3) -> bool:
@@ -1454,6 +1482,7 @@ func _process(delta: float) -> void:
 	if game == null:
 		return
 	step_incoming(delta)
+	_clock_s += delta
 	_step_mast(delta)
 	var combat = game.get("combat")
 	var sh = combat.get("spatial_hash") if combat != null else null
@@ -1525,12 +1554,11 @@ static func lamp_scale(far: float) -> float:
 func _draw_lamp(at: Vector2, scaled: float, strength: float, glyph := "") -> void:
 	var glow := 150.0 * scaled
 	draw_texture_rect(GLOW, Rect2(at - Vector2.ONE * glow * 0.5, Vector2.ONE * glow), false, Color(Palette.SODIUM, 0.6 * strength))
-	var box := LAMP_SIZE * scaled
-	draw_texture_rect(LAMP, Rect2(at - box * 0.5, box), false, Color(1.0, 1.0, 1.0, strength))
+	var hung := HUNG_SIZE * scaled
+	draw_texture_rect(InstrumentKit.flat("goal_lamp"), Rect2(at - hung * 0.5, hung), false, Color(1.0, 1.0, 1.0, strength))
 	if glyph != "":
 		var px := Vector2.ONE * GLYPH_PX * scaled
-		# The glass sits a little below the middle of the lamp.
-		draw_texture_rect(Icons.texture(glyph), Rect2(at + Vector2(0.0, 4.0 * scaled) - px * 0.5, px), false, Color(UiDraw.OUTLINE, strength))
+		draw_texture_rect(Icons.texture(glyph), Rect2(at + Vector2(0.0, GLASS_BELOW_PX * scaled) - px * 0.5, px), false, Color(UiDraw.OUTLINE, strength))
 
 
 # Red, and a ring of teeth where the others are a smooth disc: it reads without its colour too.

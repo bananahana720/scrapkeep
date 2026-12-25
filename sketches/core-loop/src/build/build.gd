@@ -246,6 +246,8 @@ func setup(ctx_ref) -> void:
 	gates.chosen.connect(_on_gate_chosen)
 	gates.unbarred.connect(_on_gate_unbarred)
 	gates.calls.connect(func(at: Vector3) -> void: ctx.events.world_fact.emit("gate_calls", at))
+	if ctx.player != null and ctx.player.has_signal("put_elsewhere"):
+		ctx.player.put_elsewhere.connect(gates.ball_put_down)
 	field = ElementField.new()
 	field.name = "ElementField"
 	ctx.root.add_child(field)

@@ -87,9 +87,6 @@ func _park(stage: int) -> void:
 	var middle: Vector3 = gates.offers[gates.offers.size() / 2]["at"]
 	var away: Vector3 = -gates.offers[0]["facing"]
 	var spot: Vector3 = game.ctx.terrain.drop_point(middle.x + away.x * 45.0, middle.z + away.z * 45.0, 1.1)
-	if T.plant_active("--plant-no-way"):
-		gates.way_lamps()
-		gates.get_node("GateWay").queue_free()
 	var called: Array = []
 	game.events.world_fact.connect(func(kind: String, at: Vector3) -> void:
 		if kind == "gate_calls":
@@ -98,6 +95,8 @@ func _park(stage: int) -> void:
 	var lamps: Array = []
 	for i in 6 * Engine.physics_ticks_per_second:
 		await _c.roll_to(spot, 1)
+		if T.plant_active("--plant-no-way"):
+			gates.get_node("GateWay").stop()
 		if called.size() == 1 and lamps.is_empty():
 			lamps = gates.way_lamps()
 	var goal: Vector3 = gates.goal_at(spot)

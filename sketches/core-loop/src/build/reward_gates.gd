@@ -294,6 +294,13 @@ func is_open() -> bool:
 	return not offers.is_empty()
 
 
+# The ball was put down elsewhere, as after a fall: it went through no arch on the way.
+func ball_put_down() -> void:
+	_last_side.clear()
+	_last_at = Vector3.INF
+	_way_ball = Vector3.INF
+
+
 # `heading` is where the ball goes, or where the player looks from a ball at rest; without it the ball's own way counts.
 func step(ball: Vector3, heading := Vector3.ZERO, look := Vector3.ZERO) -> void:
 	if offers.is_empty():

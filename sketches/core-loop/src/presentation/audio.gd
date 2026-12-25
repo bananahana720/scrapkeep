@@ -1143,6 +1143,7 @@ var _live_sfx := 0
 var _live_ranks: Array[int] = [0, 0, 0]
 var _small_at := -100.0
 var _warned_at := -100.0
+var _pack_called_at := {}
 var _hard_blow_at := -100.0
 var _live_frame := -1
 
@@ -2447,7 +2448,8 @@ func knows_tune(id: String) -> void:
 	_ear.knows(id)
 
 
-func spin(id: String, live := false, row: Dictionary = {}) -> bool:
+# at: the frame the record starts on, now if it is left out.
+func spin(id: String, live := false, row: Dictionary = {}, at := -1) -> bool:
 	if row.is_empty():
 		row = TuneRows.row(id)
 	if row.is_empty() or not sound_ready:
@@ -2463,21 +2465,22 @@ func spin(id: String, live := false, row: Dictionary = {}) -> bool:
 		_spin_replaced = false
 	spinning = id
 	engine.cancel_pending()
+	var start := maxi(at, engine.clock)
 	if ace_playing():
 		ace.set_bay(false)
 	var source: Dictionary = row["source"]
 	var kind := String(source["kind"])
 	if kind == "menu":
 		var won := bool(source.get("won", true))
-		engine.schedule_mode(engine.clock, MusicEngine.IDLE)
-		engine.menu_theme(source["pack"], won, engine.clock)
-		_ace_named(id if MusicRows.take_manifest(id) != "" else String(source["pack"]), engine.clock, false, won)
+		engine.schedule_mode(start, MusicEngine.IDLE)
+		engine.menu_theme(source["pack"], won, start)
+		_ace_named(id if MusicRows.take_manifest(id) != "" else String(source["pack"]), start, false, won)
 		return true
 	if kind == "boss" or (kind == "pack" and source.has("boss")):
 		_ensure_full_band_bakes()
 		var boss := String(source["boss"])
 		engine.force_track(boss, MusicRows.stage_theme(boss), "1", true)
-		_ace_named(String(source.get("pack", boss)), engine.clock, true, true, _START_OTHER if live else _START_RECORD)
+		_ace_named(String(source.get("pack", boss)), start, true, true, _START_OTHER if live else _START_RECORD)
 		return true
 	var zone := String(source["zone"])
 	var zone_theme := MusicRows.stage_theme(zone)
@@ -2486,7 +2489,7 @@ func spin(id: String, live := false, row: Dictionary = {}) -> bool:
 		_ensure_full_band_bakes()
 	engine.force_track("miniboss" if miniboss else ("warden" if kind == "warden" else "level"), zone_theme)
 	if miniboss:
-		_ace_named("miniboss", engine.clock, true, true, _START_OTHER if live else _START_RECORD)
+		_ace_named("miniboss", start, true, true, _START_OTHER if live else _START_RECORD)
 		return true
 	var tune: String = MusicRows.take_manifest(id) if kind == "pack" and id.begins_with("take-") else (MusicRows.ROWS.get(id, {}).get("ace_manifest", "") if kind == "pack" else "")
 	_select_ace_manifest(tune)
@@ -2496,9 +2499,10 @@ func spin(id: String, live := false, row: Dictionary = {}) -> bool:
 		_ace_flight = false
 		_handover_at = -1
 		_prime_band_parameters()
-		ace.start_level(engine.clock)
+		var fight := kind == "warden" and at > engine.clock
+		ace.start_level(start, fight)
 		engine.grid = ace
-		if kind == "warden":
+		if kind == "warden" and not fight:
 			ace.commit_warden()
 	else:
 		_ace_end()
@@ -2536,7 +2540,8 @@ func _release_spin() -> void:
 		ace.set_bay(false)
 
 
-func radio_play(id: String, record: String, pinned := false) -> bool:
+# after_song: the record waits for the last note of the one that plays. Without it, it cuts in at once.
+func radio_play(id: String, record: String, pinned := false, after_song := false) -> bool:
 	var parent := TuneRows.row(record)
 	if parent.is_empty() or not sound_ready:
 		return false
@@ -2553,7 +2558,11 @@ func radio_play(id: String, record: String, pinned := false) -> bool:
 		row = parent.duplicate()
 		row["source"] = source
 		play_id = id
-	if not spin(play_id, true, row):
+	var at := _hold_to_song_end() if after_song else -1
+	var spun := spin(play_id, true, row, at)
+	if at >= 0:
+		ace.let_go_at_start()
+	if not spun:
 		return false
 	radio_hold = id
 	radio_pinned = pinned
@@ -2571,7 +2580,26 @@ func _radio_respin() -> void:
 		radio_play(_radio_args[0], _radio_args[1], _radio_args[2])
 
 
-func radio_release() -> void:
+# Seconds until the song on the radio has played to its last note: INF while none is known, 0 where no recorded band plays.
+func radio_song_left() -> float:
+	if radio_hold == "":
+		return INF
+	if not ace_playing():
+		return 0.0
+	var end := ace.song_end()
+	return float(end - ace.clock) / Harmony.RATE if end >= 0 else INF
+
+
+# Lets the playing song sound until its end under whatever is started next. Returns that frame, or -1 without one.
+func _hold_to_song_end() -> int:
+	var end := ace.song_end() if ace_playing() else -1
+	if end >= 0:
+		ace.plays_out = true
+	return end
+
+
+# after_song: the score waits for the last note of the song that plays. Without it, it is back on the next bar.
+func radio_release(after_song := false) -> void:
 	if radio_hold == "":
 		return
 	var held_boss := _active_boss_track()
@@ -2602,8 +2630,11 @@ func radio_release() -> void:
 	else:
 		engine.force_track("level", _stage_theme(_stage_now))
 	_moment_playing = ""
-	_ace_return(_stage_now, engine.next_bar())
-	_log_cue(["radio", "score", "bar", engine.next_bar(), 1.0])
+	var at := _hold_to_song_end() if after_song else -1
+	_ace_return(_stage_now, at if at >= 0 else engine.next_bar())
+	if at >= 0:
+		ace.let_go_at_start()
+	_log_cue(["radio", "score", "bar", at if at >= 0 else engine.next_bar(), 1.0])
 
 
 func _radio_drop(reason: String) -> void:
@@ -3040,6 +3071,7 @@ func reset_room_for_tests() -> void:
 	_last_start.clear()
 	_small_at = -100.0
 	_warned_at = -100.0
+	_pack_called_at.clear()
 	_room_until_ms = -1
 	_room_for = ""
 	_restore_roomed()
@@ -3293,6 +3325,8 @@ const DANGER_FAR_DB := 4.0
 const SPATIAL_POOL_SIZE := 16
 const SPATIAL_UNIT_M := 18.0
 const SPATIAL_MAX_M := 140.0
+# What a 3D player takes off its highs as it gets quieter, the engine's own default.
+const SPATIAL_DULL_DB := -24.0
 const WEATHER_EVENT_POOL_SIZE := 4
 
 
@@ -3330,6 +3364,11 @@ static func danger_distance_db(raw_distance_db: float, is_danger: bool) -> float
 	if is_danger:
 		return maxf(-DANGER_FAR_DB, raw_distance_db)
 	return raw_distance_db
+
+
+# What a warning loses by its distance from the ball.
+func _warning_distance_db(sound: String, at: Vector3) -> float:
+	return 0.0 if MixRows.keeps_level(sound) else danger_distance_db(distance_db(at), true)
 
 
 func spatial_pool_size() -> int:
@@ -3407,14 +3446,18 @@ func _play_spatial(kind: String, at: Vector3, sound: String, db: float, pitch: f
 	if sound in KEYED_SOUNDS or sound in KEST_SOUNDS:
 		use_pitch *= Harmony.ratio(live_key())
 	var dist_adj := 0.0
+	# Without rolloff a player still fades in a line from the camera to its `max_distance`, and dulls with its level. So a
+	# warning loses up to DANGER_FAR_DB by its distance from the ball, and that fade on top. One that keeps its level
+	# loses neither. All of them keep their side.
+	var keeps := MixRows.keeps_level(sound)
+	chosen.max_distance = 0.0 if keeps else SPATIAL_MAX_M
+	chosen.attenuation_filter_db = 0.0 if keeps else SPATIAL_DULL_DB
 	if is_danger:
-		# Disable 3D rolloff so warnings keep full stereo panning with <= 4 dB loss at range.
 		chosen.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
-		dist_adj = danger_distance_db(distance_db(at), true)
+		dist_adj = _warning_distance_db(sound, at)
 	else:
 		chosen.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 		chosen.unit_size = SPATIAL_UNIT_M
-		chosen.max_distance = SPATIAL_MAX_M
 	var base_volume: float = SfxBank.trim_db(tier["id"]) + PRIORITY_DB[clampi(priority, 0, PRIORITY_DB.size() - 1)] + db + crowd_adj + dist_adj + story_duck_db(kind)
 	var room := _room_offset(sound, false)
 	_spatial_seq += 1
@@ -3462,8 +3505,13 @@ func play_at(kind: String, at: Vector3, db := 0.0, pitch := 1.0, bus := "SFX", s
 	var extra_db := distance_db(at)
 	var eff_sound: String = sound_override if sound_override != "" else Rows.sound(kind, cue_context())
 	if eff_sound in DANGER_SOUNDS or _is_telegraph(kind, eff_sound):
-		extra_db = danger_distance_db(extra_db, true)
+		extra_db = _warning_distance_db(eff_sound, at)
 	return play(kind, db + extra_db, pitch, bus, sound_override, priority_override, shot)
+
+
+func _near_ball(at: Vector3, within_m: float) -> bool:
+	var ball = ctx.player if ctx != null else null
+	return ball != null and is_instance_valid(ball) and ball.has_method("shown_position") and at.distance_to(ball.shown_position()) <= within_m
 
 
 func distance_db(at: Vector3) -> float:
@@ -3982,7 +4030,7 @@ func _bring_nearer(voice: Dictionary, at: Vector3) -> void:
 	var here: Vector3 = ball.shown_position()
 	if at.distance_to(here) >= (voice["from"] as Vector3).distance_to(here):
 		return
-	_shift_voice(voice["handle"], danger_distance_db(distance_db(at), true) - danger_distance_db(distance_db(voice["from"]), true))
+	_shift_voice(voice["handle"], _warning_distance_db(voice["sound"], at) - _warning_distance_db(voice["sound"], voice["from"]))
 	voice["from"] = at
 	speaker.global_position = at
 
@@ -4118,6 +4166,7 @@ func _connect_all(events) -> void:
 		_boss_phase = 1
 		_phase_music_done = 0
 		_hull_seen = 0.0
+		_harm_at.clear()
 		_parameter_armour_peak = 100.0
 		_parameter_armour_built = false
 		_parameter_armour_arena_entered = false
@@ -4319,6 +4368,7 @@ func wire_optional() -> void:
 	_listen_optional(events, "near_miss", _on_near_miss)
 	_listen_optional(events, "synergy_discovered", _on_synergy)
 	_listen_optional(events, "line_state_changed", _on_line_state)
+	_listen_optional(events, "hook_went_slack", _on_hook_slack)
 	_listen_optional(events, "grapple_released", _stop_hum, true)
 	_listen_optional(events, "hook_thrown_empty", func(): play("hook_thrown_empty", 0.0, Harmony.ratio(_pitch_rng.randf_range(-0.7, 0.7))))
 	_listen_optional(events, "verb_failed", _on_verb_failed)
@@ -4419,8 +4469,7 @@ func wire_optional() -> void:
 		play("stage_content_cleared"))
 	_listen_optional(events, "hold_started", func(kind: String, _at: Vector3):
 		play("hold_started", 0.0, 1.0, "SFX", Rows.sound("hold_started", cue_context().merged({"hold": kind}))))
-	_listen_optional(events, "pack_arrived", func(faction: String, _at: Vector3, _kinds: Array):
-		play("pack_arrived", 0.0, 1.0, "SFX", Rows.sound("pack_arrived", cue_context().merged({"faction": faction}))))
+	_listen_optional(events, "pack_arrived", _on_pack_arrived)
 	for kind in CHARACTER_KINDS + ENEMY_KINDS:
 		if events.has_signal(kind) and not _character_wired.has(kind):
 			_character_wired[kind] = true
@@ -4432,6 +4481,17 @@ func wire_optional() -> void:
 				events.connect(kind, _play_horde_gated.bind(kind).unbind(_argc(events, kind)))
 			else:
 				events.connect(kind, play.bind(kind).unbind(_argc(events, kind)))
+
+
+# A pack calls from where it is. While no fight is on, one call stands for those of its faction that come soon after:
+# they have their marker at the edge of the picture. One that arrives close to the ball always calls.
+func _on_pack_arrived(faction: String, at: Vector3, _kinds: Array) -> void:
+	var sound := Rows.sound("pack_arrived", cue_context().merged({"faction": faction}))
+	if not _in_fight() and not _near_ball(at, MixRows.PACK_CALL_NEAR_M) and clock - float(_pack_called_at.get(faction, -INF)) < MixRows.PACK_CALL_APART_S:
+		_log_cue(["pack_arrived", sound, "skip", -1, 1.0])
+		return
+	if play_at("pack_arrived", at, 0.0, 1.0, "SFX", sound):
+		_pack_called_at[faction] = clock
 
 
 func _play_horde_gated(kind: String) -> void:
@@ -4545,6 +4605,14 @@ func _on_chain_state(state: String, cause: String) -> void:
 				_grammar_cue("line_state_changed", sound)
 
 
+# The end of the line whose sound the slack hook has just taken, or "". The event comes right before that end.
+var _slack_end := ""
+
+
+func _on_hook_slack(reason: String, at: Vector3) -> void:
+	_slack_end = EventKinds.SLACK_ENDS.get(reason, "") if play_at("hook_went_slack", at) else ""
+
+
 func _on_line_state(state: String, _target: Node3D, _at: Vector3, cause: String) -> void:
 	if state.begins_with("chain_"):
 		_on_chain_state(state, cause)
@@ -4557,7 +4625,9 @@ func _on_line_state(state: String, _target: Node3D, _at: Vector3, cause: String)
 	_line_was = state
 	if docked:
 		_grammar_cue("line_state_changed", EventKinds.line_sound("rewinding"))
-	if state == "rewinding":
+	var told := state == _slack_end
+	_slack_end = ""
+	if state == "rewinding" or told:
 		return
 	var sound := EventKinds.line_sound(state)
 	if sound == EventKinds.NONE or sound == "":
@@ -5319,6 +5389,9 @@ var _blow_from := Vector3.INF
 var _blow_cost := -1.0
 var _little_hurts: Array[float] = []
 var _hurt_kick_at := -100.0
+# When each source last hurt the ball, and when the harm that goes on was last heard.
+var _harm_at := {}
+var _harm_heard_at := -100.0
 
 
 # A marked blow is felt in the shell under whatever the hit sounds like: dull and close, never the crack of our own.
@@ -5367,7 +5440,11 @@ func _on_blow_glanced(from: Vector3) -> void:
 	_side_play("blow_glanced")
 
 
-func _on_player_hit(amount: float, _source: String) -> void:
+func _on_player_hit(amount: float, source: String) -> void:
+	var goes_on := _harm_goes_on(amount, source)
+	_harm_at[source] = clock
+	if not goes_on:
+		_harm_heard_at = clock
 	var cost := _blow_cost if _blow_cost >= 0.0 else amount
 	_blow_cost = -1.0
 	if _armor_on():
@@ -5377,14 +5454,32 @@ func _on_player_hit(amount: float, _source: String) -> void:
 		var shed := _shed_heard
 		_shed_heard = false
 		if took <= 0.0001 or cost <= 0.0:
-			if not shed:
+			if goes_on and shed:
+				_tell_harm()
+			elif not goes_on and not shed:
 				_side_play("armor_deflect", 0.0, 1.0, "SFX", "armor_deflect")
 			return
 	if DamageRule.hurt(cost, _ordinary_hit(), ctx.run.took_last_health()) == DamageRule.Hurt.LOT:
 		_side_play("player_hit")
 		_kick_for_hurt()
+	elif goes_on:
+		_tell_harm()
 	else:
 		_side_play("player_hit", _little_hurt_db(), 1.0, "SFX", "hurt_little", 1)
+
+
+# Whether this is one more tick of a harm that lasts, and not a hit (MixRows.HURT_GOES_ON).
+func _harm_goes_on(amount: float, source: String) -> bool:
+	var row: Dictionary = MixRows.HURT_GOES_ON["sources"].get(source, MixRows.HURT_GOES_ON)
+	return amount <= float(row["tick_hp"]) and _harm_at.has(source) and clock - float(_harm_at[source]) <= float(row["within_s"])
+
+
+func _tell_harm() -> void:
+	var row: Dictionary = MixRows.HURT_GOES_ON
+	if clock - _harm_heard_at < float(row["every_s"]):
+		return
+	_harm_heard_at = clock
+	_side_play("player_hit", float(row["db"]), 1.0, "SFX", row["sound"], 1)
 
 
 func _ordinary_hit() -> float:
@@ -5430,8 +5525,10 @@ func _wire_armor() -> void:
 		field.recovered.connect(_on_spill_recovered)
 
 
-func _on_armor_hit(removed: float, _spill: int, _source: String) -> void:
+func _on_armor_hit(removed: float, _spill: int, source: String) -> void:
 	_shed_heard = true
+	if _harm_goes_on(removed / ctx.run.scrap_per_hp, source):
+		return
 	var size := clampf(removed / ARMOR_SHED_FULL, 0.0, 1.0)
 	var sound := "armor_shed_small" if removed < ARMOR_SHED_BIG_FROM * 0.4 else ("armor_shed_big" if removed >= ARMOR_SHED_BIG_FROM else "armor_shed")
 	play("armor_hit", lerpf(-2.0, 2.0, size), Harmony.ratio(lerpf(2.0, -3.0, size)), "SFX", sound)
@@ -7952,8 +8049,17 @@ func _tend_set() -> void:
 	if at == _set_bar_at or at - ace.clock > ace.grid_bar / 2:
 		return
 	_set_bar_at = at
-	var plan := set_director.read(set_room(at))
+	var room := set_room(at)
+	var plan := set_director.read(room)
 	var ramp := grid_unit(4)
+	if plan.answer != "" and not engine.stinger_ready(SfxBank.SET_ANSWER + plan.answer, at, false, ramp):
+		set_director.take_back()
+		return
+	var coming := set_director.coming(room)
+	if not coming.is_empty():
+		SfxBank.forget_melodies(SfxBank.SET_ANSWER, coming)
+	for id in coming:
+		engine.warm_stinger(SfxBank.SET_ANSWER + id, at + ace.grid_bar, false, ramp)
 	if not plan.trims.is_empty() or plan.sweep > 0.0:
 		ace.trim_bar(at, plan.trims, ace.grid_bar, ramp, plan.sweep, ace.trim_epoch)
 	if plan.answer != "":
