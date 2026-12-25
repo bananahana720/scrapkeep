@@ -236,6 +236,16 @@ static func bind(environment: Environment, sun: DirectionalLight3D, viewport: Vi
 	_worlds.append(world)
 	_apply_world(world)
 
+# The sun over the world this viewport shows.
+static func sun_of(viewport: Viewport) -> DirectionalLight3D:
+	for world in _worlds:
+		if world.viewport.get_ref() == viewport:
+			var sun: DirectionalLight3D = world.sun.get_ref()
+			if is_instance_valid(sun) and sun.is_inside_tree():
+				return sun
+	return null
+
+
 static func register_scenery(view: GeometryInstance3D) -> void:
 	_scenery.append(weakref(view))
 	_apply_scenery(view)
