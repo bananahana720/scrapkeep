@@ -52,7 +52,7 @@ const ON_ITS_WAY := 8.0
 const QUIET_S := 0.2
 # So long after a blow that broke him the ball may still lean on him without being told no.
 const AFTER_BREAK_S := 0.6
-# The last piece: the way to the plate and on to the mouth is reckoned for a ball that keeps rolling and is steered there.
+# The way to the plate and on to the lit mouth is reckoned for a ball that keeps rolling and is steered there.
 const WAY_S := 5.0
 const WAY_TICK := 0.1
 # How hard it is turned, in m/s each second: at once, or as slowly as a fast ball comes round. The way is all between.
@@ -95,7 +95,7 @@ var point_gain := POINT_GAIN_M
 var cage: Cage
 # False leaves the marks where they lie, for the proof that they lay in the way.
 var clears_open := true
-# False puts the last piece's marks before the ball again, and him before the plate: the same proof for each.
+# False puts the marks before the ball again, and him before the last plate: the same proof for each.
 var spares_way := true
 var hangs_aside := true
 var _warden
@@ -114,7 +114,7 @@ var _side := 1.0
 var _aside := PI * 0.5
 var _came_from := Vector3.BACK
 var _owes_roof := false
-# The ways on from here, one for each of WAY_TURNS, and how old they are.
+# The ways on from here, one for each of WAY_TURNS and one to the other lit mouth, and how old they are.
 var _ways_on: Array[PackedVector3Array] = []
 var _ways_age := INF
 var _next_mark := 6.0
@@ -370,30 +370,40 @@ func _bowl_foes(warden) -> Array:
 
 
 func _spares(warden) -> bool:
-	return spares_way and _left == 1 and _still < STILL_S and not warden.staggered()
+	return spares_way and _still < STILL_S and not warden.is_dead() and not warden.staggered() and (lit >= 0 or _reply >= 0.0 or wants_knock())
 
 
-# Where a ball that keeps rolling goes from here if it is steered at the plate, and from the plate at the mouth that answers.
-func way_on(ball: Vector3, travel: Vector3, turn: float) -> PackedVector3Array:
+# The mouths the ball may make for, first the one it is shown.
+func _onward(ball: Vector3, travel: Vector3) -> Array[int]:
+	if lit >= 0:
+		var mouths: Array[int] = [pointed if pointed >= 0 else lit]
+		if alternate >= 0:
+			mouths.append(alternate if mouths[0] == lit else lit)
+		return mouths
+	return [answering if answering >= 0 else (LONG if _left == 1 else ahead(ball, travel))]
+
+
+# Where a ball that keeps rolling goes from here if it is steered at the plate, and from the plate at the mouth `to`.
+func way_on(ball: Vector3, travel: Vector3, turn: float, to := LONG) -> PackedVector3Array:
 	var way := PackedVector3Array([ball])
 	var at := ball * Vector3(1, 0, 1)
 	var speed := travel * Vector3(1, 0, 1)
 	var cruise := maxf(speed.length(), WAY_CRUISE)
 	var hub := centre * Vector3(1, 0, 1)
-	var lip := mouth(LONG)
-	var plate := lit < 0 and _reply < 0.0
+	var lip := mouth(to)
+	var plate := wants_knock()
 	# Until the answer is heard nobody knows where to turn.
 	var rolls_on := maxf(_reply, 0.0)
 	for i in roundi(WAY_S / WAY_TICK):
 		if plate and at.distance_to(hub) < KNOCK_REACH:
 			plate = false
 			rolls_on = ANSWER
-		var to := hub if plate else approach(LONG, Vector3(at.x, lip.y, at.z)) * Vector3(1, 0, 1)
+		var next := hub if plate else approach(to, Vector3(at.x, lip.y, at.z)) * Vector3(1, 0, 1)
 		if not plate and at.distance_to(lip * Vector3(1, 0, 1)) < 3.0:
 			break
 		rolls_on -= WAY_TICK
 		if rolls_on <= 0.0:
-			speed += ((to - at).normalized() * cruise - speed).limit_length(turn * WAY_TICK)
+			speed += ((next - at).normalized() * cruise - speed).limit_length(turn * WAY_TICK)
 		at += speed * WAY_TICK
 		way.append(Vector3(at.x, centre.y, at.z))
 	return way
@@ -419,8 +429,12 @@ func _nearest(at: Vector3) -> Vector3:
 func _look_on(warden, ball: Vector3) -> void:
 	_ways_age = 0.0
 	_ways_on.clear()
+	var travel: Vector3 = warden.target.planar_velocity()
+	var mouths := _onward(ball, travel)
 	for turn in WAY_TURNS:
-		_ways_on.append(way_on(ball, warden.target.planar_velocity(), turn))
+		_ways_on.append(way_on(ball, travel, turn, mouths[0]))
+	if mouths.size() > 1:
+		_ways_on.append(way_on(ball, travel, WAY_TURNS[1], mouths[1]))
 
 
 # A place for the next mark that leaves the way free: where the ball will be if that is off it, or else beside it, to one
@@ -443,10 +457,10 @@ func _beside_way(warden, ball: Vector3, lead: Vector3) -> Vector3:
 	return Vector3.INF
 
 
-# On the last way his machines make room like his own marks: none stands on it, a blow whose mark lies on it is broken off
-# and wound up again later, and none begins one while two marks lie there already.
+# His machines make room like his own marks: none stands on the way, a blow whose mark lies on it is broken off and wound up
+# again later, and none begins one while a mark of his is up or two of theirs are.
 func _spare_way(warden, ball: Vector3, delta: float) -> void:
-	if not _spares(warden) or not (lit >= 0 or _reply >= 0.0 or wants_knock()):
+	if not _spares(warden):
 		return
 	_ways_age += delta
 	if _ways_age >= WAY_TICK:
@@ -461,18 +475,19 @@ func _spare_way(warden, ball: Vector3, delta: float) -> void:
 		if not foe.is_telegraphing():
 			continue
 		var mark = foe.telegraph()
-		if red >= MOST_RED or (mark != null and mark.has_method("contains") and _on_way(warden.terrain, mark)):
+		if red >= MOST_RED or (mark != null and mark.has_method("gap_to") and _on_way(mark)):
 			foe.break_attack()
 		else:
 			red += 1
-	if red >= MOST_RED:
+	if red >= MOST_RED or not rig.falls.is_empty():
 		AttackBudget.hold_new(QUIET_S)
 
 
-func _on_way(terrain, mark) -> bool:
+# What is drawn red counts, also where it does not strike yet.
+func _on_way(mark) -> bool:
 	for way in _ways_on:
 		for p in way:
-			if mark.contains(Vector3(p.x, terrain.height(p.x, p.z) + 1.0, p.z)):
+			if mark.gap_to(p) <= 0.0:
 				return true
 	return false
 
@@ -521,10 +536,11 @@ func _floor(warden, ball: Vector3, speed: float, delta: float) -> void:
 		rig.flash = 0.18
 		_sound(warden, centre, speed)
 		if rig.falls.is_empty() and (_left == 4 or _age > 1.5):
+			var at := ball
 			if _spares(warden):
-				_next_mark = 0.0
-			else:
-				rig.loosen(warden.terrain, ball)
+				at = _beside_way(warden, ball, ball) if red_up(warden) < MOST_RED else Vector3.INF
+			if at.is_finite():
+				rig.loosen(warden.terrain, at)
 	_inside = contact or (_inside and distance < KNOCK_REACH + 2.5)
 	if _reply >= 0.0:
 		_reply -= delta
@@ -571,9 +587,8 @@ func _on_line(ball: Vector3, speed: Vector3) -> bool:
 	return line.length() <= 64.0 and line.dot(speed) >= 0.5 * line.length() * speed.length()
 
 
-# The first answer splits the climb. Read the vent, jump it or take
-# either side. After a break the tender leads the roll with the next
-# blow. At the bottom the roof also comes down on the line behind it.
+# The first answer splits the climb with a vent. After a break the tender leads the roll with the next blow. For a ball that
+# rolls both lie beside its way; on one that stopped they come down. At the bottom the roof comes down as well.
 func _mark(warden, ball: Vector3) -> void:
 	var travel: Vector3 = warden.target.planar_velocity()
 	var aim := ball + travel.limit_length(18.0) * Rig.WARN

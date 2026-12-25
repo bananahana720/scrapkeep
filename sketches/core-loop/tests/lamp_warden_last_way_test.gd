@@ -1,15 +1,15 @@
-# smoke: solo timeout=480s fixed-fps=120
+# smoke: solo timeout=900s fixed-fps=120
 extends SceneTree
 
-# The Lamp Warden's last piece: the ball has to strike the plate once more and take the high tube. Eight balls that keep
-# rolling, some towards the plate, some across it and some away from it, are steered at the mark with the stick alone, with
-# a machine beside the way. None is hit, no red lies between it and the mark, never more than two marks are up at once, and
+# The way on in every round of the Lamp Warden's fight: to the plate with four pieces and with the last one, and to a lit
+# mouth. Balls that keep rolling, some towards the plate, some across it and some away from it, eight of them with the last
+# piece and four in each round before, are steered at the mark with the stick alone, with a machine beside the way. None is hit, no red lies between it and the mark, never more than two marks are up at once, and
 # neither he nor the last lamp's cage hangs before the mark. The marks still come. A ball that stops is struck.
 # And a blow on his shut cage is told no where the ball met him: a small pale grille and a knock of its own.
-# PLANT --plant-on-the-way -> [60 Hz: no ball that keeps rolling is hit]
-# PLANT --plant-on-the-way -> [60 Hz: no red between the ball and the mark]
-# PLANT --plant-before-the-mark -> [60 Hz: he hangs clear of the mark]
-# PLANT --plant-low-lamp -> [60 Hz: so does the last lamp's cage]
+# PLANT --plant-on-the-way -> [60 Hz, 1 left: no ball that keeps rolling is hit]
+# PLANT --plant-on-the-way -> [60 Hz, 2 left: no red between the ball and the mark]
+# PLANT --plant-before-the-mark -> [60 Hz, 1 left: he hangs clear of the mark]
+# PLANT --plant-low-lamp -> [60 Hz, 1 left: so does the last lamp's cage]
 # PLANT --plant-no-grille -> [60 Hz: a blow on the shut cage puts up the grille]
 # PLANT --plant-dull -> [60 Hz: and sounds like nothing else]
 # Evidence limit: the start of each ride is placed and the blow on the cage is struck by the test. The steering is a
@@ -25,7 +25,6 @@ const StageLocks := preload("res://src/world/stage_locks.gd")
 
 const FLAT := Vector3(1, 0, 1)
 const RATES := [60, 90, 120]
-const RIDES := 8
 const FROM_M := 33.0
 const RIDE_S := 12.0
 const HEADING := 0.92
@@ -90,7 +89,8 @@ func _run() -> void:
 				_hits.append([source, snappedf(amount, 0.1)]))
 		for hz: int in RATES:
 			Engine.physics_ticks_per_second = hz
-			await _rides(hz)
+			for left: int in [4, 3, 2, 1]:
+				await _rides(hz, left, 8 if left == 1 else 4)
 			await _stopped(hz)
 			await _refused(hz)
 	Engine.physics_ticks_per_second = rate
@@ -99,7 +99,8 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-func _rides(hz: int) -> void:
+func _rides(hz: int, left: int, rides: int) -> void:
+	var label := "%d Hz, %d left" % [hz, left]
 	var hits := []
 	var red := []
 	var most := 0
@@ -110,9 +111,9 @@ func _rides(hz: int) -> void:
 	var laid := 0
 	var rolled := 0.0
 	var walked := 0
-	for k in RIDES:
-		var out := Vector3.BACK.rotated(Vector3.UP, TAU * k / RIDES)
-		var ball := await _anew(_fight.centre + out * FROM_M)
+	for k in rides:
+		var out := Vector3.BACK.rotated(Vector3.UP, TAU * k / rides)
+		var ball := await _anew(_fight.centre + out * FROM_M, left)
 		var kind: String = MACHINES[k % MACHINES.size()]
 		_warden.fleet.combat.spawn_enemy(kind, _over(_fight.centre + out * 17.0 + out.cross(Vector3.UP) * 5.0))
 		var start: Vector3 = [-out, out.cross(Vector3.UP), (out * 0.5 - out.cross(Vector3.UP)).normalized()][k % 3]
@@ -129,16 +130,17 @@ func _rides(hz: int) -> void:
 			most = maxi(most, up.size())
 			for fall in _fight.rig.falls:
 				known[fall.ring.get_instance_id()] = true
-			if _fight.riding == Fight.LONG:
+			if _fight.riding >= 0 and _fight.riding in [_fight.lit, _fight.alternate]:
 				in_time = true
 				break
 			rolled += 1.0 / hz
-			if not _fight.wants_knock():
+			if not _fight.wants_knock() and _fight.pointed < 0:
 				continue
-			var to: Vector3 = (_fight.centre - ball) * FLAT
+			var goal: Vector3 = _fight.centre if _fight.wants_knock() else _fight.mouth(_fight.pointed)
+			var to: Vector3 = (goal - ball) * FLAT
 			var lens: Vector3 = _game.camera.cam.global_position
 			var mark: Vector3 = _fight.centre + Vector3.UP
-			if i > hz / 2:
+			if i > hz / 2 and left == 1 and _fight.wants_knock():
 				he_near = minf(he_near, _beside(lens, mark, _warden.global_position))
 				lamp_near = minf(lamp_near, _beside(lens, mark, _fight.rig.lantern.global_position))
 			if to.length() > 2.0 and _game.player.planar_velocity().normalized().dot(to.normalized()) > HEADING:
@@ -147,22 +149,23 @@ func _rides(hz: int) -> void:
 					if range(21).any(func(step: int) -> bool: return sign.gap_to(ball + to * (step / 20.0)) <= 0.0):
 						red.append([k, i, String(sign.get_parent().name)])
 						break
-		struck += int(_fight.lit == Fight.LONG)
+		struck += int(_fight.lit >= 0)
 		inside += int(in_time)
 		laid += known.size()
 		if not _hits.is_empty():
 			hits.append([k, kind, _hits.duplicate()])
 		_call_home()
-	print("LAST %d Hz: %d struck the plate, %d in the tube, %.1f s rolled, %d marks laid, most %d at once, red on %d of %d ticks, he %.1f m and lamp %.1f m from the line, hits %s" \
-		% [hz, struck, inside, rolled, laid, most, red.size(), walked, he_near, lamp_near, hits])
-	t.eq("%d Hz: every ball strikes the plate" % hz, struck, RIDES)
-	t.check("%d Hz: most of them take the tube that answers" % hz, inside * 4 >= RIDES * 3, "%d of %d" % [inside, RIDES])
-	t.check("%d Hz: no ball that keeps rolling is hit" % hz, hits.is_empty(), str(hits))
-	t.check("%d Hz: no red between the ball and the mark" % hz, walked > hz and red.is_empty(), "%d of %d ticks, %s" % [red.size(), walked, red.slice(0, 4)])
-	t.check("%d Hz: never more than two marks at once" % hz, most <= Fight.MOST_RED, str(most))
-	t.check("%d Hz: he hangs clear of the mark" % hz, he_near >= HE_CLEAR_M, "%.1f m" % he_near)
-	t.check("%d Hz: so does the last lamp's cage" % hz, lamp_near >= LAMP_CLEAR_M, "%.1f m" % lamp_near)
-	t.check("%d Hz: the marks still come" % hz, laid >= rolled / 1.5, "%d in %.1f s" % [laid, rolled])
+	print("LAST %s: %d struck the plate, %d in the tube, %.1f s rolled, %d marks laid, most %d at once, red on %d of %d ticks, he %.1f m and lamp %.1f m from the line, hits %s" \
+		% [label, struck, inside, rolled, laid, most, red.size(), walked, he_near, lamp_near, hits])
+	t.eq("%s: a mouth is lit for every ball" % label, struck, rides)
+	t.check("%s: most of them take a tube that answers" % label, inside * 4 >= rides * 3, "%d of %d" % [inside, rides])
+	t.check("%s: no ball that keeps rolling is hit" % label, hits.is_empty(), str(hits))
+	t.check("%s: no red between the ball and the mark" % label, walked > hz and red.is_empty(), "%d of %d ticks, %s" % [red.size(), walked, red.slice(0, 4)])
+	t.check("%s: never more than two marks at once" % label, most <= Fight.MOST_RED, str(most))
+	if left == 1:
+		t.check("%s: he hangs clear of the mark" % label, he_near >= HE_CLEAR_M, "%.1f m" % he_near)
+		t.check("%s: so does the last lamp's cage" % label, lamp_near >= LAMP_CLEAR_M, "%.1f m" % lamp_near)
+	t.check("%s: the marks still come" % label, laid >= rolled / (4.0 if left == 4 else 1.5), "%d in %.1f s" % [laid, rolled])
 
 
 # A ball that lies still is struck where it lies, again and again.
@@ -209,6 +212,8 @@ func _refused(hz: int) -> void:
 	var paints: Array = _fight.cage.refusal_paints()
 	t.check("%d Hz: nothing covers it, and it is no warning colour" % hz, paints.size() == 2 and paints.all(func(paint: StandardMaterial3D) -> bool: return paint.no_depth_test and paint.albedo_color.s < 0.15), str(paints.size()))
 	var cues: Array = _game.presentation.audio.cue_log.filter(func(cue): return cue[0] == "strike_deflected")
+	# One blow may strike him twice; the second is told and not played.
+	cues = cues.filter(func(cue): return cue[2] != "skip")
 	t.check("%d Hz: and sounds like nothing else" % hz, cues.size() == 1 and "cage_shut" in cues[0], str(cues))
 	for i in hz:
 		await physics_frame
@@ -216,13 +221,13 @@ func _refused(hz: int) -> void:
 	_call_home()
 
 
-# One piece left, the ball at rest at `at` and he where he belongs.
-func _anew(at: Vector3) -> Vector3:
+# So many pieces left, the ball at rest at `at` and he where he belongs.
+func _anew(at: Vector3, left := 1) -> Vector3:
 	_warden.close_guard()
-	_warden.posture_model().chunks = 1
+	_warden.posture_model().chunks = left
 	_warden.hp = _warden.max_hp
-	_fight.rig.drain(1)
-	_fight.lose(1)
+	_fight.rig.drain(left)
+	_fight.lose(left)
 	var spot := _over(at)
 	_game.player.source.hold = {}
 	var hz := Engine.physics_ticks_per_second
@@ -232,7 +237,7 @@ func _anew(at: Vector3) -> Vector3:
 		_game.run.hp = _game.run.max_hp
 		_fight.rig.call_off()
 		await physics_frame
-	_fight.lose(1)
+	_fight.lose(left)
 	_fight.rig.call_off()
 	return spot
 
