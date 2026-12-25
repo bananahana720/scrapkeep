@@ -3,6 +3,8 @@ extends SceneTree
 # PLANT --plant-late-front -> [the front is at the foot when the sheet starts to carry]
 # PLANT --plant-brown-ride -> [the first opening is never brown]
 # PLANT --plant-dry-outlet -> [the water begins in the outlet]
+# PLANT --plant-no-blow -> [after a blow the wave hangs for a moment]
+# PLANT --plant-long-shut -> [a gate that shuts on its own leaves no ramp]
 
 # The water out of the first Warden's gate is drawn as it plays: it reaches the foot with the moment it carries, is brown
 # only while the breakout hurts, and its face is the slope the ball rides on.
@@ -32,7 +34,7 @@ func _initialize() -> void:
 		var left := 0.0
 		for i in 9 * rate:
 			count.advance(1.0 / rate, 0.0)
-			now.step(count.time, Water.runs(count), 1.0 / rate)
+			now.step(count.time, Water.runs(count), count.phase, 1.0 / rate)
 			if Water.runs(count):
 				worst = maxf(worst, Water.hurts(count))
 			early = early or (count.live() and now.dry > 0.0)
@@ -46,9 +48,47 @@ func _initialize() -> void:
 	t.near("a breakout that hurts is brown", Water.hurts(hurting), 1.0, 0.01)
 	hurting.time = Count.COUNT + Water.HURTS_S
 	t.near("and clear again when it no longer does", Water.hurts(hurting), 0.0, 0.01)
+	_shuts(t, "--plant-no-blow" in args, "--plant-long-shut" in args)
 	_face(t)
 	_outlet(t, 8.0 if "--plant-dry-outlet" in args else 0.0)
 	quit(t.verdict())
+
+
+# After a blow the wave hangs and then drops, the rider is past it. A gate that shuts on its own takes it down at once: it
+# carries nobody any more and may not look as if it did. Both ways it is drawn round the ball.
+func _shuts(t, no_blow: bool, long_shut: bool) -> void:
+	for rate: int in RATES:
+		for blow: bool in [true, false]:
+			var water := Water.sheet_material()
+			var count := Count.new()
+			var now := Water.Pour.new()
+			count.time = Count.COUNT + 1.0
+			now.step(count.time, Water.runs(count), count.phase, 1.0 / rate)
+			Water.pour(water, count, now)
+			t.eq("a wave that carries is drawn whole at %d Hz" % rate, water.get_shader_parameter("spares"), 0.0)
+			if (blow and not no_blow) or (long_shut and not blow):
+				count.lose_chunk()
+			else:
+				count.time = Count.COUNT + count.duration
+				count.advance(1.0 / rate, 0.0)
+			t.check("the gate has shut at %d Hz" % rate, not Water.runs(count))
+			var stood := {}
+			var gone := INF
+			for i in 2 * rate:
+				count.advance(1.0 / rate, 0.0)
+				now.step(count.time, Water.runs(count), count.phase, 1.0 / rate)
+				var drawn := Water.pour(water, count, now)
+				if drawn and water.get_shader_parameter("spares") != 1.0:
+					t.check("a falling wave leaves the ball dry at %d Hz" % rate, false)
+				stood[i + 1] = water.get_shader_parameter("upright") if drawn else 0.0
+				if not drawn and gone == INF:
+					gone = (i + 1.0) / rate
+			if blow:
+				t.check("after a blow the wave hangs for a moment at %d Hz" % rate, stood[int(0.3 * rate)] > 0.9, str(stood[int(0.3 * rate)]))
+				t.near("and is gone after a good second at %d Hz" % rate, gone, 1.2, 0.03)
+			else:
+				t.check("a gate that shuts on its own leaves no ramp at %d Hz" % rate, stood[int(0.3 * rate)] < 0.35, str(stood[int(0.3 * rate)]))
+				t.near("and its wave is gone in half a second at %d Hz" % rate, gone, 0.45, 0.03)
 
 
 # The rider is held on `top * u * u`. Only the last metres, where the yard's water lies over it, go lower.

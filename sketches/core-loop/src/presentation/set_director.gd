@@ -233,7 +233,7 @@ static func has_answer(id: String) -> bool:
 static func _row(id: String) -> Dictionary:
 	for book in BOOK:
 		for row in BOOK[book]:
-			if row.id == id:
+			if String(row.id) == id:
 				return row
 	return {}
 
@@ -261,7 +261,7 @@ static func answer_score(id: String) -> Array:
 				phrase = 1.12
 			elif midi == peak_midi:
 				phrase = 1.08
-			elif dur == 1 and step % 2 == 1:
+			elif dur == 1 and posmod(step, 2) == 1:
 				phrase = 0.86
 		score.append([step, midi, dur, voice, base_gain * phrase])
 	var land: Array = cells[count - 1]
@@ -293,6 +293,6 @@ static func answer_score(id: String) -> Array:
 static func _book_of(id: String) -> String:
 	for book in BOOK:
 		for row in BOOK[book]:
-			if row.id == id:
+			if String(row.id) == id:
 				return book
 	return ""

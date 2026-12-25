@@ -172,8 +172,8 @@ static func _bevel_box(st: SurfaceTool, center: Vector3, size: Vector3, bevel :=
 	if b <= 0.0001:
 		return
 
-	for sy in [-1.0, 1.0]:
-		for sz in [-1.0, 1.0]:
+	for sy: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
 			var n: Vector3 = (xf.basis * Vector3(0.0, sy, sz)).normalized()
 			_add_quad(st,
 				xf * (center + Vector3(-xi, sy * h.y, sz * zi)),
@@ -181,8 +181,8 @@ static func _bevel_box(st: SurfaceTool, center: Vector3, size: Vector3, bevel :=
 				xf * (center + Vector3(xi, sy * yi, sz * h.z)),
 				xf * (center + Vector3(-xi, sy * yi, sz * h.z)),
 				n, uv_scale)
-	for sx in [-1.0, 1.0]:
-		for sy in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
+		for sy: float in [-1.0, 1.0]:
 			var n: Vector3 = (xf.basis * Vector3(sx, sy, 0.0)).normalized()
 			_add_quad(st,
 				xf * (center + Vector3(sx * xi, sy * h.y, -zi)),
@@ -190,8 +190,8 @@ static func _bevel_box(st: SurfaceTool, center: Vector3, size: Vector3, bevel :=
 				xf * (center + Vector3(sx * h.x, sy * yi, zi)),
 				xf * (center + Vector3(sx * h.x, sy * yi, -zi)),
 				n, uv_scale)
-	for sx in [-1.0, 1.0]:
-		for sz in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
 			var n: Vector3 = (xf.basis * Vector3(sx, 0.0, sz)).normalized()
 			_add_quad(st,
 				xf * (center + Vector3(sx * h.x, -yi, sz * zi)),
@@ -199,9 +199,9 @@ static func _bevel_box(st: SurfaceTool, center: Vector3, size: Vector3, bevel :=
 				xf * (center + Vector3(sx * xi, yi, sz * h.z)),
 				xf * (center + Vector3(sx * xi, -yi, sz * h.z)),
 				n, uv_scale)
-	for sx in [-1.0, 1.0]:
-		for sy in [-1.0, 1.0]:
-			for sz in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
+		for sy: float in [-1.0, 1.0]:
+			for sz: float in [-1.0, 1.0]:
 				var n: Vector3 = (xf.basis * Vector3(sx, sy, sz)).normalized()
 				_add_tri(st,
 					xf * (center + Vector3(sx * h.x, sy * yi, sz * zi)),
@@ -1218,16 +1218,6 @@ static func launch_flight_ring(radius: float) -> ArrayMesh:
 	)
 
 
-static func launch_landing_pad(radius: float) -> ArrayMesh:
-	var key := "launch_landing_pad:%.2f" % radius
-	return _cached(key, func(st: SurfaceTool):
-		_bevel_cyl(st, Vector3(0.0, -0.02, 0.0), radius, radius * 0.96, 0.16, 24, 0.035, 0.2)
-		_bevel_ring(st, Vector3(0.0, 0.05, 0.0), radius * 0.82, radius * 0.96, 0.10, 24, 0.022, 0.3)
-		_bevel_ring(st, Vector3(0.0, 0.05, 0.0), radius * 0.38, radius * 0.48, 0.09, 16, 0.02, 0.4)
-	)
-
-
-
 static func scrap_beacon_column(r_bot: float, r_top: float, height: float) -> ArrayMesh:
 	var key := "scrap_beacon_column:%.3f:%.3f:%.2f" % [r_bot, r_top, height]
 	return _cached(key, func(st: SurfaceTool):
@@ -1386,6 +1376,8 @@ varying vec3 v_world_p;
 
 void vertex() {
 	v_local_y = VERTEX.y;
+	// The body's own roundness, not the facet's: facets that each fade on their own show as stacked sheets.
+	NORMAL = normalize(VERTEX);
 	v_world_p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 

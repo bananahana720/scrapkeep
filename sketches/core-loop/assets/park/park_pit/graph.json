@@ -1,11 +1,11 @@
 {
-  "bake_sha256": "cce842ed4980c9a766cbf20adba9c29ee581ba739319aac1d0aff8ee57b46428",
+  "bake_sha256": "192bf77b5f60270be116c666465689ad19bc1eeb6724b0ded2f7c95b9ffd0186",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 844981,
-  "edges": 303913,
+  "bytes": 847401,
+  "edges": 304025,
   "files": {
-    "deposits.bin": "7d0fa532a296a957dbfabd3eb1d4ad117d885b5a454a18ffd4c1ede6cd8a077d"
+    "deposits.bin": "276956335873e8f590ab93dfbac88b5377cccebfbfc600bf10c43c8b938c1950"
   },
   "first_failed": "",
   "flags": {
@@ -13,18 +13,18 @@
     "door_ok": 40049,
     "line": 287,
     "open": 40422,
-    "sight_ok": 6128,
+    "sight_ok": 6126,
     "under": 0
   },
   "full_visit_m": 1761,
   "full_visit_ratio": "1.923",
-  "graph_sha256": "c54dd9ee2ef57d041c1c0a61e5a38da68372687854cb3f3cbc7dd9bd01236050",
+  "graph_sha256": "5857fe0b27a2fa0754c8a03a83818079919a1766b6ce3d5b1b48924ca7fc5439",
   "line_errors": [],
   "line_path_nodes": 109,
-  "longest_est_m": 3270,
+  "longest_est_m": 3347,
   "map": "park_pit",
   "nodes": 40433,
-  "park_sha256": "a8f70ee84704602134bc60264a69a903dab5ce0e85e5a2836d6dc91821507232",
+  "park_sha256": "7342761b59191b94d7b1329e27a3e35e5233bd66279220821c005dfc2c58a98a",
   "pockets": [
     {
       "clear_ring": [],
@@ -206,12 +206,12 @@
   "schema": "scrapkeep-park-graph/1",
   "spawn": {
     "d_landmark": 916,
-    "farther_share": "0.237",
+    "farther_share": "0.225",
     "ok": true,
     "run": true
   },
   "spawn_beacon_m": 916,
-  "spawn_beacon_share": "0.280",
+  "spawn_beacon_share": "0.274",
   "stage_checked": [
     "beacon_ok",
     "spawn"
@@ -224,15 +224,47 @@
       "value": 1.923
     }
   ],
-  "tool_sha256": "dafb5ecb1785fe25f40e98cdc3fe50db767e227d9533d16114603088bdebcabb",
+  "tool_sha256": "e1a3836fba7c279b484f281c75f2d38a578d487767c61226531ef9cad3bf8897",
   "zones": {
     "anchors": [
+      {
+        "cost": 1279.2,
+        "d_landmark": 221.4,
+        "name": "pit.3",
+        "on_route": false,
+        "rank": 1,
+        "viable": true
+      },
+      {
+        "cost": 1193.1,
+        "d_landmark": 194.1,
+        "name": "pit_bench_2.3",
+        "on_route": false,
+        "rank": 2,
+        "viable": true
+      },
+      {
+        "cost": 1138.9,
+        "d_landmark": 166.8,
+        "name": "pit_bench_3.4",
+        "on_route": false,
+        "rank": 3,
+        "viable": true
+      },
+      {
+        "cost": 1108.7,
+        "d_landmark": 139.6,
+        "name": "pit_bench_4.3",
+        "on_route": false,
+        "rank": 4,
+        "viable": true
+      },
       {
         "cost": 1049.2,
         "d_landmark": 380.0,
         "name": "barge_apron",
         "on_route": false,
-        "rank": 1,
+        "rank": 5,
         "viable": true
       },
       {
@@ -296,7 +328,7 @@
         "d_landmark": 369.4,
         "name": "conveyor_gallery",
         "on_route": false,
-        "rank": 2,
+        "rank": 6,
         "viable": true
       },
       {
@@ -328,7 +360,7 @@
         "d_landmark": 599.4,
         "name": "lip_berm_2_1",
         "on_route": false,
-        "rank": 3,
+        "rank": 7,
         "viable": true
       },
       {
@@ -344,7 +376,7 @@
         "d_landmark": 502.9,
         "name": "bench2_camp_lane",
         "on_route": false,
-        "rank": 4,
+        "rank": 8,
         "viable": true
       },
       {
@@ -360,7 +392,7 @@
         "d_landmark": 558.3,
         "name": "lip_berm_2_5",
         "on_route": false,
-        "rank": 5,
+        "rank": 9,
         "viable": true
       },
       {
@@ -376,7 +408,7 @@
         "d_landmark": 548.3,
         "name": "lip_berm_2_2",
         "on_route": false,
-        "rank": 6,
+        "rank": 10,
         "viable": true
       },
       {
@@ -396,18 +428,18 @@
         "viable": false
       }
     ],
-    "count": 114,
+    "count": 132,
     "crossings": {
-      "drop": 67,
+      "drop": 81,
       "ride": 5,
-      "walk": 189
+      "walk": 236
     },
     "hidden": [
       {
         "count": 1,
         "id": "adit_valve",
         "zones": [
-          "pit_bench_3"
+          "pit_bench_3.3"
         ]
       }
     ]

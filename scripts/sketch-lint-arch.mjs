@@ -424,6 +424,7 @@ function collectOwnPrivateMembers(text) {
 }
 
 const DOT_PRIVATE_RE = /([A-Za-z_][A-Za-z0-9_]*|\)|\]|\})\s*\.\s*(_[A-Za-z][A-Za-z0-9_]*)\b/g;
+const PRIVATE_MEMBER_RE = /\.\s*_[A-Za-z]/;
 const REFLECT_PRIVATE_RE =
   /([A-Za-z_][A-Za-z0-9_]*|\)|\]|\})\s*\.\s*(get|set|call|call_deferred|has_method)\s*\(\s*["'](_[A-Za-z][A-Za-z0-9_]*)["']/g;
 
@@ -446,7 +447,7 @@ function lintPrivateReachIn(filePath, text, rule) {
     const lineNumber = index + 1;
 
     const stripped = blankGdStrings(code);
-    if (stripped.includes("_")) {
+    if (PRIVATE_MEMBER_RE.test(stripped)) {
       for (const match of stripped.matchAll(DOT_PRIVATE_RE)) {
         const receiver = match[1];
         const member = match[2];

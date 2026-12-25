@@ -337,9 +337,9 @@ static func _crop_bytes_task(w: int, h: int, bytes: PackedByteArray, out: Dictio
 		var x_src := PackedInt32Array()
 		x_src.resize(tw)
 		for tx in tw:
-			x_src[tx] = mini(w - 1, x0 + (tx * cw) / tw) * 4
+			x_src[tx] = mini(w - 1, x0 + floori(float(tx * cw) / tw)) * 4
 		for ty in th:
-			var sy := mini(h - 1, y0 + (ty * ch) / th)
+			var sy := mini(h - 1, y0 + floori(float(ty * ch) / th))
 			var row_off := sy * w * 4
 			var dst_row := ty * tw * 4
 			for tx in tw:
@@ -363,9 +363,9 @@ static func _crop_bytes_task(w: int, h: int, bytes: PackedByteArray, out: Dictio
 		var x_src := PackedInt32Array()
 		x_src.resize(tw)
 		for tx in tw:
-			x_src[tx] = mini(w - 1, x0 + (tx * cw) / tw) * 8
+			x_src[tx] = mini(w - 1, x0 + floori(float(tx * cw) / tw)) * 8
 		for ty in th:
-			var sy := mini(h - 1, y0 + (ty * ch) / th)
+			var sy := mini(h - 1, y0 + floori(float(ty * ch) / th))
 			var row_off := sy * w * 8
 			var dst_row := ty * tw * 4
 			for tx in tw:
@@ -386,7 +386,7 @@ static func _crop_image_task(image: Image, out: Dictionary) -> void:
 
 
 static func _crop_and_resize(image: Image) -> Image:
-	if image == null or image.is_empty():
+	if not is_instance_valid(image) or image.is_empty():
 		return null
 	var size := Vector2(image.get_size())
 	var cropped := image.get_region(Rect2i(Vector2i(size * SHOT_CROP.position), Vector2i(size * SHOT_CROP.size)))
@@ -398,7 +398,7 @@ static func _crop_and_resize(image: Image) -> Image:
 static func _save_page(page: Dictionary, writer) -> String:
 	var saved := String(writer.save(page))
 	if saved == "":
-		push_warning("run_moments: scrapbook refused the page: %s" % writer.last_error)
+		push_warning("run_moments: scrapbook refused the page: %s" % str(writer.last_error))
 	return saved
 
 

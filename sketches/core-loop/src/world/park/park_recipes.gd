@@ -236,7 +236,7 @@ static func ride_frame(row: Dictionary) -> Dictionary:
 
 static func paths(recipe: String, budget: String) -> Dictionary:
 	var out := {"base": GLB_DIR + recipe + ".glb", "shells": []}
-	for shell in [recipe + "_detail1", recipe + "_detail2"]:
+	for shell: String in [recipe + "_detail1", recipe + "_detail2"]:
 		if not SHELLS_LEFT_OUT.has(shell):
 			out["shells"].append(GLB_DIR + shell + ".glb")
 	if budget == "hero_landmark":
@@ -345,7 +345,10 @@ static func surface_lifts(rows: Array) -> Dictionary:
 	var rank := func(i: int) -> float:
 		var liner := 0.0 if String(rows[i].get("element", "")) == "grind_line" else 1.0e9
 		return liner - float(rows[i]["size"][0]) * float(rows[i]["size"][2])
-	order.sort_custom(func(a: int, b: int) -> bool: return rank.call(a) < rank.call(b) or (rank.call(a) == rank.call(b) and a < b))
+	order.sort_custom(func(a: int, b: int) -> bool:
+		var of_a: float = rank.call(a)
+		var of_b: float = rank.call(b)
+		return of_a < of_b or (of_a == of_b and a < b))
 	for i in order:
 		var row: Dictionary = rows[i]
 		var mine := _footprint(row, SURFACE_MARGIN_M)
@@ -795,6 +798,8 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 				view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if baked and fits_seat(row) and DRAPED.has(String(row.get("recipe", ""))) and ground.is_valid():
 		drape(node, row, at_origin, ground)
+	if row.recipe == "viga_pivot":
+		load("res://src/world/park/harvester_rig.gd").attach(node)
 	RecipeProps.dress_rock(node)
 	if body.get_shape_owners().is_empty():
 		body.collision_layer = 0
@@ -1039,6 +1044,11 @@ static func _views(scene: Node, node: Node3D, body: StaticBody3D, at_origin: Tra
 				view.set_surface_override_material(i, RecipeProps.slot_material(slot, String(source.name)))
 			elif slot == "world_rock" or slot == "world_rock_loose":
 				pass
+			elif slot == "harvester_matte" and original is BaseMaterial3D:
+				original.vertex_color_use_as_albedo = true
+				original.roughness = 0.92
+				original.metallic = 0.0
+				view.set_surface_override_material(i, RecipeProps.scenery_finish(original))
 			elif original is BaseMaterial3D:
 				# Imported trim (including the luminous nest) keeps its vertex
 				# paint. Share one faded copy across instances of each surface.
@@ -1193,7 +1203,7 @@ static func clear_zones(park: Dictionary) -> Array:
 		ends[row["id"]] = [_v2(row["at"]) - half, _v2(row["at"]) + half]
 		if is_anchor_field(row):
 			fields[row.id] = _zone(row)
-		elif row["element"] != "ground" and row["element"] != "anchor_field" and not spans_park(row, park) and not is_deck(row):
+		elif not String(row["element"]) in ["ground", "anchor_field"] and not spans_park(row, park) and not is_deck(row):
 			out.append(_zone(row))
 	for row: Dictionary in park.get("activity_rows", []):
 		places[row["id"]] = [_v2(row["at"])]
@@ -1215,7 +1225,7 @@ static func clear_zones(park: Dictionary) -> Array:
 		var chain: Array = pair[0]
 		var at: Dictionary = pair[1]
 		for k in range(1, chain.size()):
-			if not at.has(chain[k - 1]) or not at.has(chain[k]) or chain[k - 1] == chain[k]:
+			if not at.has(chain[k - 1]) or not at.has(chain[k]) or String(chain[k - 1]) == String(chain[k]):
 				continue
 			var best := INF
 			var leg := []
@@ -1231,13 +1241,13 @@ static func clear_zones(park: Dictionary) -> Array:
 
 # A canvas deck over open sky is the ground there, not a feature to keep clear.
 static func is_deck(row: Dictionary) -> bool:
-	return row["element"] == "sky_island" and String(row.get("stamp", "")) == "canopy"
+	return String(row["element"]) == "sky_island" and String(row.get("stamp", "")) == "canopy"
 
 
 static func spans_park(row: Dictionary, park: Dictionary) -> bool:
 	var recipe := String(row.get("recipe", ""))
 	var band := row.has("edge_kit") or recipe == "" or recipe == SCATTER_DRESSED or recipe.begins_with(GREYBOX) or recipe.begins_with("mesa_shelf_edge")
-	if not park.has("play_rect") or not band or String(row.get("stamp", "")) == "" or row.get("y") != null:
+	if not park.has("play_rect") or not band or String(row.get("stamp", "")) == "" or typeof(row.get("y")) != TYPE_NIL:
 		return false
 	var rect: Array = park["play_rect"]
 	var yaw := deg_to_rad(float(row.get("yaw_deg", 0.0)))
@@ -1295,7 +1305,7 @@ static func anchor_posts(row: Dictionary, zones: Array = [], pitch := ANCHOR_PIT
 	var radius := Vector2(half_l, half_w).length() + ANCHOR_POST_M + ANCHOR_STAND_JITTER_M
 	for id in fields:
 		var field: Dictionary = fields[id]
-		if id != row.get("id") and at.distance_to(field.at) <= radius + field.size.length() * 0.5:
+		if String(id) != String(row.get("id", "")) and at.distance_to(field.at) <= radius + (field.size as Vector2).length() * 0.5:
 			neighbours.append(field)
 	var open := OPEN_STANDS.has(row.get("landform", ""))
 	var rng := RandomNumberGenerator.new()
@@ -1304,7 +1314,7 @@ static func anchor_posts(row: Dictionary, zones: Array = [], pitch := ANCHOR_PIT
 	var order: Array[Vector2i] = []
 	for j in rows + 1:
 		var lz := -rows * pitch * 0.5 + j * pitch
-		var lx := -cols * pitch * 0.5 + (pitch * 0.5 if j % 2 == 1 else 0.0)
+		var lx := -cols * pitch * 0.5 + (pitch * 0.5 if (j & 1) == 1 else 0.0)
 		var c := 0
 		while lx <= half_w + 0.001:
 			var p := at + across * lx + along * lz
@@ -1318,7 +1328,7 @@ static func anchor_posts(row: Dictionary, zones: Array = [], pitch := ANCHOR_PIT
 		var p: Vector2 = spot[0]
 		var turn := rng.randf() * TAU
 		var reach := sqrt(rng.randf()) * ANCHOR_STAND_JITTER_M * clampf(float(spot[2]) / pitch, 0.0, 1.0)
-		if not spot[1]:
+		if not bool(spot[1]):
 			continue
 		var moved := p + Vector2(cos(turn), sin(turn)) * reach
 		var shared := open and in_clear(neighbours, p, ANCHOR_POST_M + ANCHOR_STAND_JITTER_M)
@@ -1388,7 +1398,7 @@ static func field_posts(rows: Array, zones: Array) -> Dictionary:
 				var cell := Vector2i(floori(p.x / ANCHOR_POST_M), floori(p.y / ANCHOR_POST_M))
 				mine[cell] = (mine.get(cell, []) as Array) + [p]
 		for cell: Vector2i in mine:
-			kept[cell] = (kept.get(cell, []) as Array) + mine[cell]
+			kept[cell] = (kept.get(cell, []) as Array) + (mine[cell] as Array)
 		out[i] = posts
 	var by_row := {}
 	for i: int in all:
@@ -1397,10 +1407,10 @@ static func field_posts(rows: Array, zones: Array) -> Dictionary:
 
 
 static func _stand_neighbours(spots: Dictionary, key: Vector2i) -> bool:
-	var shift := 0 if key.x % 2 == 1 else -1
+	var shift := 0 if (key.x & 1) == 1 else -1
 	for n: Vector2i in [Vector2i(key.x, key.y - 1), Vector2i(key.x, key.y + 1), Vector2i(key.x - 1, key.y + shift),
 			Vector2i(key.x - 1, key.y + shift + 1), Vector2i(key.x + 1, key.y + shift), Vector2i(key.x + 1, key.y + shift + 1)]:
-		if spots.has(n) and not spots[n][1]:
+		if spots.has(n) and not bool(spots[n][1]):
 			return false
 	return true
 
@@ -1846,39 +1856,51 @@ static func anchor_hulls(row: Dictionary, fit: Array, variant := -1) -> Array:
 		var highs := PackedFloat64Array()
 		_tri_spans(tris, lows, highs)
 		for b: Dictionary in fit:
-			out.append(_band_hull(tris, float(b["h"][0]), float(b["h"][1]), lows, highs))
+			var part: Array = b.get("part", [0, 0])
+			out.append(_band_hull(tris, float(b["h"][0]), float(b["h"][1]), lows, highs, Vector2(part[0], part[1])))
 	_anchor_hulls[key] = out
 	_anchor_hull_lock.unlock()
 	return out
 
 
-static func _band_hull(tris: PackedVector3Array, lo: float, hi: float, lows := PackedFloat64Array(), highs := PackedFloat64Array()) -> ConvexPolygonShape3D:
+# `part` takes only one quarter of the band, by the signs of its x and z.
+static func _band_hull(tris: PackedVector3Array, lo: float, hi: float, lows := PackedFloat64Array(), highs := PackedFloat64Array(), part := Vector2.ZERO) -> ConvexPolygonShape3D:
 	if lows.is_empty():
 		_tri_spans(tris, lows, highs)
+	var planes := [[Vector3.AXIS_Y, lo, 1.0], [Vector3.AXIS_Y, hi, -1.0]]
+	if part != Vector2.ZERO:
+		planes += [[Vector3.AXIS_X, 0.0, part.x], [Vector3.AXIS_Z, 0.0, part.y]]
 	var pts := PackedVector3Array()
 	for t in tris.size() / 3:
 		if highs[t] < lo or lows[t] > hi:
 			continue
-		if lows[t] >= lo and highs[t] <= hi:
+		if part != Vector2.ZERO:
+			var a := tris[t * 3]
+			var b := tris[t * 3 + 1]
+			var c := tris[t * 3 + 2]
+			if maxf(a.x * part.x, maxf(b.x * part.x, c.x * part.x)) < 0.0 or maxf(a.z * part.y, maxf(b.z * part.y, c.z * part.y)) < 0.0:
+				continue
+		if part == Vector2.ZERO and lows[t] >= lo and highs[t] <= hi:
 			pts.append(tris[t * 3])
 			pts.append(tris[t * 3 + 1])
 			pts.append(tris[t * 3 + 2])
 			continue
 		var poly: Array = [tris[t * 3], tris[t * 3 + 1], tris[t * 3 + 2]]
-		for plane in 2:
-			var edge := lo if plane == 0 else hi
-			var way := 1.0 if plane == 0 else -1.0
+		for plane: Array in planes:
+			var axis: int = plane[0]
+			var edge: float = plane[1]
+			var way: float = plane[2]
 			var next := []
 			for i in poly.size():
 				var a: Vector3 = poly[i]
 				var c: Vector3 = poly[(i + 1) % poly.size()]
-				var da := (a.y - edge) * way
-				var dc := (c.y - edge) * way
+				var da := (a[axis] - edge) * way
+				var dc := (c[axis] - edge) * way
 				if da >= 0.0:
 					next.append(a)
 				if (da >= 0.0) != (dc >= 0.0):
 					var cut := a.lerp(c, da / (da - dc))
-					cut.y = edge
+					cut[axis] = edge
 					next.append(cut)
 			poly = next
 			if poly.is_empty():
@@ -2085,7 +2107,7 @@ static func stands_in(row: Dictionary) -> bool:
 
 static func _wash_variant_path(row: Dictionary, recipe: String) -> String:
 	var at: Array = row.get("at", [0.0, 0.0])
-	var idx := absi(roundi(float(at[0]) * 7.0 + float(at[1]) * 13.0)) % 4
+	var idx := posmod(absi(roundi(float(at[0]) * 7.0 + float(at[1]) * 13.0)), 4)
 	if idx == 0:
 		return ""
 	var candidate := GLB_DIR + "%s_v%d.glb" % [recipe, idx]
@@ -2210,7 +2232,7 @@ class Placer extends Node3D:
 		if wanted.is_empty():
 			return
 		for slot: Dictionary in Slots.SLOTS.values():
-			if slot.kind != "resource" or not ResourceLoader.exists(slot.path):
+			if String(slot.kind) != "resource" or not ResourceLoader.exists(slot.path):
 				continue
 			# The dummy renderer owns mesh RIDs on the main thread. Split multi-texture
 			# materials there too, so a single load cannot decode a whole atlas in one tick.

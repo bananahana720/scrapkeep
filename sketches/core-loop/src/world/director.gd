@@ -3,6 +3,7 @@ extends RefCounted
 enum { CHASER, LOBBER }
 
 const Roster := preload("res://src/combat/roster.gd")
+const Footing := preload("res://src/combat/footing.gd")
 const Nemesis := preload("res://src/combat/nemesis.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Cards := preload("res://src/world/director_cards.gd")
@@ -79,7 +80,7 @@ const AHEAD_SHARE := 0.6
 const AHEAD_CONE := 0.6108652
 const AHEAD_RANGE := Vector2(60.0, 90.0)
 const FLANK_RANGE := Vector2(45.0, 70.0)
-const MIN_GAP := 25.0
+const MIN_GAP := Footing.MIN_GAP
 const RIM_SEEK := 24.0
 const SLOPE_SAMPLE_M := 1.8
 const MAX_OVERLOOK_SLOPE_M := 2.0
@@ -1084,7 +1085,7 @@ static func read_park(map_id: String) -> Dictionary:
 	if not map_id.begins_with("park_") or not FileAccess.file_exists(path):
 		return {}
 	var map = load("res://src/world/park/park_map.gd").new(path)
-	if not map.ok:
+	if not bool(map.ok):
 		return {}
 	return _park_of(map)
 

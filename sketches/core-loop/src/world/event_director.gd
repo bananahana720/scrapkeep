@@ -12,6 +12,7 @@ const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const NaturalFootprint := preload("res://src/world/events/natural_footprint.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
 
 
 signal site_changed(action: String, state: Dictionary, at: Vector3)
@@ -108,16 +109,17 @@ func call_of(id: String) -> String:
 
 func _init(seed_value: int, def: Dictionary, map, cruise: float, height: Callable) -> void:
 	rng.seed = seed_value
-	if "park" in map and not map.park.is_empty():
+	var park: Variant = map.get("park")
+	if typeof(park) == TYPE_DICTIONARY and not (park as Dictionary).is_empty():
 		var mix: Dictionary = ParkDefs.EVENT_RHYTHMS.get(def.get("map", ""), {})
 		var alternate := bool(def.get("alternate_opening", posmod(seed_value, 2) == 0))
 		var opening := String(mix.get("alternate" if alternate else "opening", ""))
-		_build_park(map.park, height, mix, opening, String(def.get("map", "")))
+		_build_park(park, height, mix, opening, String(def.get("map", "")))
 		return
 	var mix: Dictionary = def.get("event_mix", {})
 	if mix.is_empty():
 		return
-	if mix.has("flood") and not map.basin.is_empty():
+	if mix.has("flood") and not bool(map.basin.is_empty()):
 		var w: float = maxf(0.1, mix["flood"])
 		flood = FloodCycle.new()
 		flood.first_dry = rng.randf_range(FLOOD_FIRST.x, FLOOD_FIRST.y) / w
@@ -133,10 +135,10 @@ func _init(seed_value: int, def: Dictionary, map, cruise: float, height: Callabl
 
 
 func _build_terrain(mix: Dictionary, map, cruise: float, height: Callable) -> void:
-	if not "terrain_sites" in map:
+	if typeof(map.get("terrain_sites")) == TYPE_NIL:
 		return
 	for id in ["cave_in", "impact"]:
-		if not mix.has(id) or not map.terrain_sites.has(id):
+		if not mix.has(id) or not bool(map.terrain_sites.has(id)):
 			continue
 		var site: Dictionary = map.terrain_sites[id]
 		var first: Vector2 = site.get("first", Vector2(30.0, 60.0))
@@ -154,17 +156,17 @@ func terrain_event(id: String):
 func _build_offers(mix: Dictionary, threat: float, map, cruise: float, height: Callable) -> void:
 	var weighted := []
 	for id in PARTICIPATORY:
-		if not map.sites.has(id):
+		if not bool(map.sites.has(id)):
 			continue
 		var weight := -1.0
 		if mix.has(id):
 			weight = mix[id]
-		elif id in map.unique_events:
+		elif (map.unique_events as Array).has(id):
 			weight = 1.0
 		if weight <= 0.0:
 			continue
 		weighted.append([weight + rng.randf() * 0.3, id])
-	weighted.sort_custom(func(a, b): return a[0] > b[0])
+	weighted.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) > float(b[0]))
 	var at := rng.randf_range(FIRST_OFFER.x, FIRST_OFFER.y)
 	for entry in weighted:
 		var id: String = entry[1]
@@ -316,14 +318,7 @@ func push(ball: Vector3, velocity: Vector3) -> Vector3:
 
 
 static func never_brake(push_accel: Vector3, velocity: Vector3) -> Vector3:
-	var flat := Vector3(velocity.x, 0.0, velocity.z)
-	if flat.length() < 0.5:
-		return push_accel
-	var along := flat.normalized()
-	var against := push_accel.dot(along)
-	if against < 0.0:
-		push_accel -= along * against
-	return push_accel
+	return DamageRule.never_brake(push_accel, velocity)
 
 
 func spike() -> bool:
@@ -543,14 +538,14 @@ func _build_park(park: Dictionary, height: Callable, mix: Dictionary, opening: S
 	if mix.has("first_s"):
 		_park_next_s = _park_delay(opening, mix.first_s)
 		_park_gap_s = mix.gap_s
-	for row in _park.get("event_rows", []):
+	for row: Dictionary in _park.get("event_rows", []):
 		if not _park_sites.has(row.site) or EventKinds.world_row(row.telegraph.form).is_empty() or not PARK_LAND_FACTS.has(row.telegraph.form):
 			push_error("event_director: unsupported park site or form for " + str(row.id))
 			continue
-		if (row.kind in ParkSchema.WATER_KINDS or row.effect.get("material") == "water") and row.effect.has("depth_m"):
+		if (String(row.kind) in ParkSchema.WATER_KINDS or str(row.effect.get("material")) == "water") and row.effect.has("depth_m"):
 			row.effect.depth_m = minf(float(row.effect.depth_m), ParkSchema.MAX_EVENT_WATER_M)
 		_park_states.append(_park_state(row, false))
-		if row.id == opening and row.trigger.on == "clock_tier" and not row.get("off", false):
+		if String(row.id) == opening and String(row.trigger.on) == "clock_tier" and not bool(row.get("off", false)):
 			_park_opening = row.id
 	for row in _park.get("weather_rows", []):
 		_park_states.append(_park_state(row, true))
@@ -561,7 +556,7 @@ func _build_park(park: Dictionary, height: Callable, mix: Dictionary, opening: S
 # table says, for a test that needs one as its example.
 func _park_switch(map_id: String) -> void:
 	var on: Array = _park.get("events_on", [])
-	for row in _park.get("event_rows", []) + _park.get("weather_rows", []):
+	for row in (_park.get("event_rows", []) as Array) + (_park.get("weather_rows", []) as Array):
 		if on.has(row.id):
 			continue
 		if ParkEvents.OFF.get(map_id, []).has(row.id):
@@ -718,7 +713,7 @@ func _park_weight(state: Dictionary) -> float:
 
 
 static func _park_ground(row: Dictionary) -> bool:
-	return row.kind in ParkSchema.GROUND_KINDS or row.family in ParkSchema.ARRIVAL_FAMILIES or str(row.effect.get("swap", "")) != ""
+	return String(row.kind) in ParkSchema.GROUND_KINDS or String(row.family) in ParkSchema.ARRIVAL_FAMILIES or str(row.effect.get("swap", "")) != ""
 
 
 # An all-stage sky sets the background. Only passing fronts compete for the weather slot.
@@ -996,7 +991,7 @@ func _landmark_reachable(open: Dictionary) -> bool:
 
 
 func _park_read_lines() -> void:
-	var path := "res://assets/park/%s/lines.json" % _park.get("map", "")
+	var path := "res://assets/park/%s/lines.json" % String(_park.get("map", ""))
 	if not FileAccess.file_exists(path):
 		return
 	var read := ParkSchema.read_file(path)
@@ -1005,15 +1000,15 @@ func _park_read_lines() -> void:
 		for point in pilot.get("waypoints", []):
 			if point is Array:
 				points.append(Vector2(float(point[0]), float(point[1])))
-			elif point == "drop_in":
+			elif str(point) == "drop_in":
 				points.append(Vector2(float(_park.spawn.at[0]), float(_park.spawn.at[1])))
-			elif point == "landmark":
+			elif str(point) == "landmark":
 				points.append(Vector2(float(_park.landmark.beacon[0]), float(_park.landmark.beacon[1])))
 			elif _park_sites.has(point):
 				var at: Array = _park_sites[point].at
 				points.append(Vector2(float(at[0]), float(at[1])))
 			else:
 				for activity in _park.get("activity_rows", []):
-					if activity.id == point:
+					if String(activity.id) == str(point):
 						points.append(Vector2(float(activity.at[0]), float(activity.at[1])))
 		_park_pilot_lines.append(points)

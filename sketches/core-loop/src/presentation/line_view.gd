@@ -10,10 +10,22 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Parts := preload("res://src/build/parts.gd")
 const BITE_SPARK_TIME := 0.24
+# A ray of the bite's star is this long before it is scaled, and at most this share of its distance to the lens: a bite
+# close by never covers the ball.
+const BITE_SPARK_RAY := 0.48
+const BITE_SPARK_MOST := 0.17
 const LOAD_SPARK_TIME := 0.28
 const CAST_SPEED := 112.0
 const CAST_MAX_TIME := 0.25
 const CAST_START := 0.38
+const HOOK_MARK_M := 0.55
+# A hook that is stopped close by is home again at once, instead of standing on the arm as a stub.
+const EMPTY_HOME_SPEED := 40.0
+const EMPTY_HOME_MIN_S := 0.08
+# A rope towards the lens: from which share of the ball's depth it thins, where it is gone, how wide it stays over the ball.
+const LENS_THINS := 0.7
+const LENS_GONE := 0.3
+const OVER_BALL := 0.2
 
 
 const MIN_PX := 6.0
@@ -76,6 +88,13 @@ const EMPTY_RISE := 0.06
 const DRY_DROP := 0.35
 const LET_GO_TIME := 0.15
 const BROKE_TIME := 0.3
+# A hook that came off with its work not done: the rope falls for this long, then it is drawn home. The whole of it is
+# dull, so it never looks like a release that worked.
+const SLACK_FALL := 0.5
+const SLACK_TIME := 0.75
+const SLACK_DROP := 22.0
+const SLACK_SAG := 0.3
+const SLACK_SAG_MOST := 5.0
 const SMASH_FLASH := 0.12
 const POP_TIME := 0.1
 
@@ -168,6 +187,7 @@ var _dry_out := DRY_REACH_AT
 var _dry_time := DRY_TIME
 var _let_go_age := -1.0
 var _broke_age := -1.0
+var _slack_age := -1.0
 var _gone_anchor := Vector3.ZERO
 var _pop_age := -1.0
 var _pop_at := Vector3.ZERO
@@ -232,6 +252,8 @@ func setup(player_ref, camera_ref: Camera3D, events_ref, live_chords: Array = []
 	bite_spark.visible = false
 	add_child(bite_spark)
 	events.line_state_changed.connect(_on_line_state)
+	if events.has_signal("hook_went_slack"):
+		events.hook_went_slack.connect(_on_slack)
 	if events.has_signal("grapple_fired"):
 		events.grapple_fired.connect(_on_grapple_fired)
 	if events.has_signal("harpoon_bit"):
@@ -490,6 +512,10 @@ func _advance(delta: float) -> void:
 		_broke_age += delta
 		if _broke_age >= BROKE_TIME:
 			_broke_age = -1.0
+	if _slack_age >= 0.0:
+		_slack_age += delta
+		if _slack_age >= SLACK_TIME:
+			_slack_age = -1.0
 	if _pop_age >= 0.0:
 		_pop_age += delta
 		if _pop_age >= POP_TIME:
@@ -540,7 +566,13 @@ func empty_way() -> float:
 		return -1.0
 	age += Engine.get_physics_interpolation_fraction() / Engine.physics_ticks_per_second
 	var out := _sent_s if _sent_s > 0.0 else clampf(player.kit.empty_reach / CAST_SPEED, 0.06, CAST_MAX_TIME)
-	return age / out if age < out else minf(2.0, 1.0 + (age - out) / (Tuning.EMPTY_THROW_S - out))
+	var back := Tuning.EMPTY_THROW_S - out
+	if _sent_s <= 0.0:
+		back = clampf(player.kit.empty_reach / EMPTY_HOME_SPEED, EMPTY_HOME_MIN_S, back)
+	if age < out:
+		return age / out
+	# At home it is drawn once more, or the rope would end on its way.
+	return minf(2.0, 1.0 + (age - out) / back) if age < out + back + 1.0 / Engine.physics_ticks_per_second else -1.0
 
 
 func has_fixed_eye() -> bool:
@@ -594,6 +626,17 @@ func _on_line_state(state: String, target: Node3D, at: Vector3, cause: String) -
 			_broke_age = 0.0
 			if cable_solver != null:
 				cable_solver.trigger_broke()
+
+
+# The line's own end follows in the same tick (_on_line_state) and says where the hook was. The falling rope is drawn
+# instead of it.
+func _on_slack(_reason: String, _at: Vector3) -> void:
+	_slack_age = 0.0
+
+
+# How far a hook that came off undone is on its way: 0 as it slips, 1 as it is home again. -1: none is.
+func slack_way() -> float:
+	return _slack_age / SLACK_TIME if _slack_age >= 0.0 else -1.0
 
 
 # The throw that just found no hold was meant for something: the rope flies there for all to see. A hook that is out
@@ -668,6 +711,34 @@ func focal_px(lens: Camera3D = camera) -> float:
 	return lens.get_camera_projection()[1][1] * REF_HEIGHT * 0.5
 
 
+# The level direction in which the rope leaves the ball.
+func rope_way() -> Vector3:
+	return Vector3(-sin(_fairlead_yaw), 0.0, -cos(_fairlead_yaw))
+
+
+# Where the hook is while it is out and holds nothing, Vector3.INF at any other time.
+func loose_hook() -> Vector3:
+	return cable_tip if cable.visible and not player.kit.hooked else Vector3.INF
+
+
+# How much of its width the rope keeps at this place. It runs out before the lens would cut it open, and over the ball it
+# is a wire that still shows the way.
+func rope_share(at: Vector3) -> float:
+	var lens := _line_lens()
+	var eye := lens.global_position
+	var ahead := -lens.global_basis.z
+	var ball: Vector3 = player.shown_position() - eye
+	var depth := ball.dot(ahead)
+	if depth <= 0.0:
+		return 1.0
+	var deep := (at - eye).dot(ahead)
+	var gone := clampf((cable_tip - eye).dot(ahead) / depth, LENS_GONE, LENS_THINS - 0.1)
+	var share := smoothstep(gone, LENS_THINS, deep / depth)
+	var beside := ball.cross(eye.direction_to(at)).length()
+	var over := smoothstep(0.0, 1.0, depth - deep) * smoothstep(FAIRLEAD_RADIUS + 0.1, FAIRLEAD_RADIUS - 0.1, beside)
+	return share * lerpf(1.0, OVER_BALL, over)
+
+
 # How many metres one pixel covers at this place.
 func metres_per_px(at: Vector3) -> float:
 	var lens := _line_lens()
@@ -687,11 +758,13 @@ func _advance_cast(toward: Vector3, delta: float) -> bool:
 		cast_progress = 1.0
 		return true
 	cable_tip = cable_origin.lerp(toward, _cast_travel(cast_progress))
-	_draw_cast_wake()
+	_draw_hook_mark(HOOK_MARK_M, sin(PI * cast_progress))
 	return false
 
 
-func _draw_cast_wake() -> void:
+# Pale barbs round the end of a rope in flight: the pilots' hooks are dark, and so is much of the ground.
+# `limp`: the claw hangs open and grey, its barbs spread and its point gone.
+func _draw_hook_mark(most_m: float, swell: float, limp := false) -> void:
 	var lens := _line_lens()
 	var to_eye := lens.global_position - cable_tip
 	var side := (cable_tip - cable_origin).cross(to_eye).normalized()
@@ -699,17 +772,19 @@ func _draw_cast_wake() -> void:
 		return
 	var along := to_eye.normalized().cross(side)
 	var pixel := to_eye.length() / focal_px(lens)
-	var span := minf(0.55, 16.0 * pixel) * (0.72 + 0.28 * sin(PI * cast_progress))
-	var tip := cable_tip + along * span * 0.9
-	var brass := EventKinds.role_color("amber")
-	var glint := brass.lightened(FlashGuard.whiten(0.85))
+	var span := minf(most_m, 16.0 * pixel) * (0.72 + 0.28 * swell) * rope_share(cable_tip)
+	if span < pixel:
+		return
+	var tip := cable_tip + along * span * (0.15 if limp else 0.9)
+	var brass := EventKinds.line_color("dry_fire") if limp else EventKinds.role_color("amber")
+	var glint := brass.lightened(0.2) if limp else brass.lightened(FlashGuard.whiten(0.85))
 	var ink := EventKinds.role_color("slate").darkened(0.8)
 	var wake: ImmediateMesh = _cast_wake.mesh
 	wake.clear_surfaces()
 	wake.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	for hand in [-1.0, 1.0]:
 		var out := side * span * float(hand)
-		var shoulder := cable_tip + out - along * span * 0.65
+		var shoulder := cable_tip + out * (1.35 if limp else 1.0) + along * span * (0.75 if limp else -0.65)
 		var barb := cable_tip + out * 0.48 - along * span * 0.42
 		wake.surface_set_color(ink)
 		wake.surface_add_vertex(tip + along * pixel * 3.0)
@@ -724,7 +799,7 @@ func _draw_cast_wake() -> void:
 		wake.surface_set_color(glint)
 		wake.surface_add_vertex(barb)
 		wake.surface_set_color(Color(brass, 0.0))
-		wake.surface_add_vertex(cable_tip + out * 1.18 - along * span * (3.7 if hand > 0.0 else 2.9))
+		wake.surface_add_vertex(cable_tip + out * 1.18 - along * span * (0.6 if limp else (3.7 if hand > 0.0 else 2.9)))
 	wake.surface_end()
 	_cast_wake.visible = true
 
@@ -756,7 +831,7 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 	_sent_new = false
 	_empty_age_was = kit.empty_age
 	var way := -1.0 if kit.hooked else empty_way()
-	var toward: Vector3 = kit.anchor if kit.hooked else centre + kit.empty_way if way >= 0.0 else (_gone_anchor if _broke_age >= 0.0 or _let_go_age >= 0.0 else centre + _dry_dir)
+	var toward: Vector3 = kit.anchor if kit.hooked else centre + kit.empty_way if way >= 0.0 else (_gone_anchor if _broke_age >= 0.0 or _let_go_age >= 0.0 or _slack_age >= 0.0 else centre + _dry_dir)
 	_cast_wake.visible = false
 	_swage.visible = false
 	if _dunk_runner != null:
@@ -799,6 +874,7 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 		_dry_age = -1.0
 		_let_go_age = -1.0
 		_broke_age = -1.0
+		_slack_age = -1.0
 		var casting := cast_progress < 1.0
 		var bite := arrived or (fresh and not casting)
 		var gap: float = centre.distance_to(kit.anchor)
@@ -860,6 +936,7 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 			flight_dir = toward - ball
 			flight_live = not casting
 	elif way >= 0.0:
+		_slack_age = -1.0
 		var home := maxf(0.0, way - 1.0)
 		var throw: Vector3 = _sent_at - ball if _sent_s > 0.0 else kit.empty_way * kit.empty_reach
 		var rise := throw.length() * EMPTY_RISE * sin(PI * home)
@@ -875,9 +952,15 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 		cable_tip = tip
 		cable_solver.step(delta, ball, tip, false)
 		_ribbon_points(mesh, _solve_points(ball, tip, rise * 0.25, false), cable_radius, _cable_ink)
+		_draw_hook_mark(INF, sin(PI * 0.5 * way))
 		show_flight_head = true
 		flight_tip = tip
 		flight_dir = throw
+	elif _slack_age >= 0.0:
+		_draw_slack(mesh, ball, centre)
+		show_flight_head = true
+		flight_tip = cable_tip
+		flight_dir = Vector3.DOWN + ball.direction_to(cable_tip) * 0.3
 	elif _broke_age >= 0.0:
 		cable_tension = 0.0
 		_cable_material.emission_enabled = true
@@ -958,6 +1041,7 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 			if (on_socket or tracking) and not HarpoonPhysicsRig.is_reduced_motion(MotionPrefs.reduced_motion):
 				size *= 2.35 if on_socket else 1.8
 				spark_col = EventKinds.role_color("amber").lightened(0.38)
+			size = minf(size, BITE_SPARK_MOST / BITE_SPARK_RAY * _line_lens().global_position.distance_to(bite_spark.global_position))
 			var spokes := Basis(Vector3.RIGHT, -atan2(1.0, 0.45))
 			bite_spark.global_basis = (_line_lens().global_basis * spokes).scaled(Vector3.ONE * size)
 			_bite_spark_mat.albedo_color = Color(spark_col.r, spark_col.g, spark_col.b, FlashGuard.alpha(1.0 - u))
@@ -965,6 +1049,36 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 			_bite_spark_mat.emission_energy_multiplier = FlashGuard.spike(1.0, 3.2 * (1.0 - u * 0.6))
 		else:
 			bite_spark.visible = false
+
+
+func _draw_slack(mesh: ImmediateMesh, ball: Vector3, centre: Vector3) -> void:
+	var points := slack_points(ball, centre)
+	cable_tip = points[-1]
+	cable_tension = 0.0
+	cable_taut = false
+	cable_radius = SLACK_RADIUS
+	_cable_material.albedo_color = EventKinds.line_color("dry_fire")
+	_cable_material.emission_energy_multiplier = 0.0
+	_ribbon_points(mesh, points, cable_radius, _cable_ink)
+	_draw_hook_mark(INF, 1.0, true)
+
+
+# The rope of a hook that came off undone, from the ball to its claw: it hangs through and comes to lie on the floor the
+# ball rolls on.
+func slack_points(ball: Vector3, centre: Vector3) -> Array[Vector3]:
+	var back := smoothstep(SLACK_FALL, SLACK_TIME, _slack_age)
+	var low := minf(centre.y - Tuning.RADIUS * 0.9, _gone_anchor.y) if player.state.grounded else -INF
+	var fallen := _gone_anchor + Vector3.DOWN * 0.5 * SLACK_DROP * _slack_age * _slack_age
+	fallen.y = maxf(fallen.y, low)
+	var tip := fallen.lerp(ball, back)
+	var sag := minf(ball.distance_to(tip) * SLACK_SAG, SLACK_SAG_MOST) * smoothstep(0.0, 0.25, _slack_age) * (1.0 - back)
+	var points: Array[Vector3] = []
+	for index in SEGMENTS + 1:
+		var part := float(index) / SEGMENTS
+		var point := ball.lerp(tip, part) + Vector3.DOWN * sag * 4.0 * part * (1.0 - part)
+		point.y = maxf(point.y, minf(low, ball.y))
+		points.append(point)
+	return points
 
 
 func _solve_points(from: Vector3, to: Vector3, sag: float, taut: bool) -> Array[Vector3]:
@@ -1008,7 +1122,7 @@ func _draw_bridle(points: Array[Vector3], centre: Vector3, bank: Basis, sag: flo
 		var axis := segment / length
 		_swage.global_position = joint
 		_swage.global_basis = Basis.looking_at(axis, Vector3.UP if absf(axis.y) < 0.99 else Vector3.RIGHT)
-		_swage.visible = true
+		_fit_to_rope(_swage)
 		for angle in [-BRIDLE_ANGLE, BRIDLE_ANGLE]:
 			var root := fairlead_point(centre, _fairlead_yaw + angle, bank)
 			_ribbon(cable.mesh, root, joint, sag * 0.125, STAY_RADIUS, _cable_ink, 5)
@@ -1040,7 +1154,7 @@ func _draw_fittings(points: Array[Vector3], span: float) -> void:
 		_seat_fitting(_dunk_runner, points, lerpf(0.84, 0.36, remaining))
 
 
-static func _seat_fitting(fitting: MeshInstance3D, points: Array[Vector3], fraction: float) -> void:
+func _seat_fitting(fitting: MeshInstance3D, points: Array[Vector3], fraction: float) -> void:
 	var sample := fraction * (points.size() - 1)
 	var index := floori(sample)
 	var axis := points[index].direction_to(points[index + 1])
@@ -1048,7 +1162,14 @@ static func _seat_fitting(fitting: MeshInstance3D, points: Array[Vector3], fract
 		return
 	fitting.global_position = points[index].lerp(points[index + 1], sample - index)
 	fitting.global_basis = Basis.looking_at(axis, Vector3.UP if absf(axis.y) < 0.99 else Vector3.RIGHT)
-	fitting.visible = true
+	_fit_to_rope(fitting)
+
+
+func _fit_to_rope(fitting: MeshInstance3D) -> void:
+	var share := rope_share(fitting.global_position)
+	fitting.visible = share > 0.05
+	if fitting.visible:
+		fitting.scale = Vector3.ONE * share
 
 
 # Keep the fairlead, cast and sockets on the normal rig. Shape the same
@@ -1089,6 +1210,7 @@ func _ribbon_points(mesh: ImmediateMesh, points: Array[Vector3], radius: float, 
 		var pixel := dist / focal
 		var half := maxf(radius, MIN_PX * 0.5 * pixel)
 		var width := radius
+		var share := rope_share(point) if mesh == cable.mesh else 1.0
 		if heat >= 0.0:
 			var along := float(index) / (points.size() - 1)
 			var front := heat - (1.0 - along)
@@ -1107,10 +1229,11 @@ func _ribbon_points(mesh: ImmediateMesh, points: Array[Vector3], radius: float, 
 			var scale_px := 0.5 * pixel * width / TAUT_RADIUS
 			half = clampf(width, TAUT_MIN_PX * scale_px, TAUT_MAX_PX * scale_px)
 			var backing := point - (to_eye / dist) * 0.014
-			var edge := side * (half + INK_PX * pixel * minf(radius / SLACK_RADIUS, 1.0))
+			var edge := side * (half + INK_PX * pixel * minf(radius / SLACK_RADIUS, 1.0)) * share
 			ink.surface_add_vertex(backing + edge)
 			ink.surface_add_vertex(backing - edge)
 			mesh.surface_set_uv(Vector2(0.0, to_tip / SERVING_SPACING))
+		half *= share
 		mesh.surface_add_vertex(point + side * half)
 		if ink != null:
 			mesh.surface_set_uv(Vector2(1.0, to_tip / SERVING_SPACING))
@@ -1337,7 +1460,9 @@ func _seat_barb(kit, ball: Vector3, delta: float) -> void:
 	var gap: float = ball.distance_to(kit.anchor)
 	collar_radius = clampf(COLLAR_MIN + gap * COLLAR_PER_METRE, COLLAR_MIN, COLLAR_MAX)
 	collar_scale = motion_factor("latched_body")
-	collar.visible = true
+	# A held pull has a ring of its own beside the key (key_glyphs.gd). Never two rings on one thing.
+	collar.visible = not (is_instance_valid(kit.anchor_body) and kit.anchor_body.has_method("held_pull")
+		and not kit.anchor_body.held_pull().is_empty())
 	var mesh: ImmediateMesh = collar.mesh
 	mesh.clear_surfaces()
 	var collar_ink := collar.get_node_or_null("CollarInk") as MeshInstance3D

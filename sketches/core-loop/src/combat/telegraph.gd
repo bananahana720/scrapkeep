@@ -56,9 +56,12 @@ var _body_reach := -1.0
 var _driven := false
 var _lamplit := false
 var _dark := false
+var _from_m := 0.0
 var _fine_lines := false
 var _ground_strike := false
 var _crowd_warning := false
+# The ball's own strike: a thin ring on the ground, never a filled or standing mark.
+var _own := false
 var _fill_tint := Color(-1.0, -1.0, -1.0, -1.0)
 var _bound := AABB()
 var _bound_centre := Vector3.ZERO
@@ -72,6 +75,22 @@ static func ring(parent: Node, terrain_ref, threat_type: int, at: Vector3, ring_
 		tint := Palette.HAZARD, ground_strike := false) -> Node3D:
 	var node: Node3D = load("res://src/combat/telegraph.gd").new()
 	node._ground_strike = ground_strike
+	node.type = threat_type
+	node.color = tint
+	node.shape = Shape.RING
+	node.terrain = terrain_ref
+	node.radius = ring_radius
+	node.reach_up = reach
+	node.center = Vector3(at.x, ground_under(terrain_ref, at), at.z)
+	parent.add_child(node)
+	node._build()
+	return node
+
+
+static func own_ring(parent: Node, terrain_ref, at: Vector3, ring_radius: float, reach: float, tint: Color,
+		threat_type := Threat.Type.INSTANT) -> Node3D:
+	var node: Node3D = load("res://src/combat/telegraph.gd").new()
+	node._own = true
 	node.type = threat_type
 	node.color = tint
 	node.shape = Shape.RING
@@ -203,7 +222,7 @@ func _covers(point: Vector3) -> bool:
 		var out := flat.length()
 		return out <= radius and (out < 0.01 or flat.dot(dir) >= out * cos(half_angle))
 	var along := flat.dot(dir)
-	if along < 0.0 or along > length:
+	if along < _from_m or along > length:
 		return false
 	return (flat - dir * along).length() <= width * 0.5
 
@@ -213,7 +232,7 @@ func _covers(point: Vector3) -> bool:
 func gap_to(point: Vector3) -> float:
 	var flat := Vector3(point.x - center.x, 0.0, point.z - center.z)
 	if shape == Shape.LANE:
-		flat -= dir * clampf(flat.dot(dir), 0.0, length)
+		flat -= dir * clampf(flat.dot(dir), minf(_from_m, length), length)
 		return maxf(0.0, flat.length() - width * 0.5)
 	return maxf(0.0, flat.length() - radius)
 
@@ -269,6 +288,11 @@ func _horde_active() -> bool:
 		return false
 	var tree := get_tree()
 	return tree != null and tree.root != null and bool(tree.root.get_meta("horde_active", false))
+
+
+# How long what was lobbed at this mark is in the air, 0 without a throw (Threat.lob_bump turned round).
+func flight_seconds(gravity: float) -> float:
+	return sqrt(2.0 * bump / gravity) if has_flight else 0.0
 
 
 func set_progress(value: float) -> void:
@@ -334,6 +358,9 @@ func descriptor() -> Dictionary:
 		d["tall"] = true
 	if _lamplit:
 		d["lamplit"] = true
+	if _own:
+		d["outline_only"] = true
+		d["own"] = true
 	match shape:
 		Shape.RING:
 			d["form"] = "radial"
@@ -422,6 +449,32 @@ func soften(strength: float) -> void:
 		_shine()
 
 
+# Laid ahead of time: nobody sees it and it warns of nothing until appear(). Again after appear() it
+# starts over.
+func stand_by() -> void:
+	visible = false
+	remove_from_group("telegraph")
+	if is_in_group(Threat.GROUP):
+		remove_from_group(Threat.GROUP)
+	age = 0.0
+	set_progress(0.0)
+
+
+func appear() -> void:
+	visible = true
+	add_to_group("telegraph")
+	if is_hostile():
+		add_to_group(Threat.GROUP)
+
+
+# The blow has passed the first `metres` of a street: they are dark and no danger any more.
+func begin_at(metres: float) -> void:
+	_from_m = metres
+	if _light != null:
+		_light.from_m = metres
+		_shine()
+
+
 # Only the floor shows the mark, up to `metres` over it: no wall and nothing that falls through it.
 func keep_low(metres: float) -> void:
 	if _light != null:
@@ -506,7 +559,16 @@ func _build() -> void:
 
 # What the mesh painter still draws: all of a mark in the air, only what stands up from a floor one.
 func _meshed(marks: Array) -> Array:
-	return marks if _light == null else GroundLight.standing(marks)
+	if _light == null:
+		return marks
+	if _own:
+		# Nothing but the thin line a sent-back shell flies along.
+		var line := marks.filter(func(m: Dictionary) -> bool: return m["role"] in ["trace", "trace_under"])
+		for m: Dictionary in line:
+			if m["role"] == "trace":
+				m["tone"] = Color(Palette.LEDGER_CREAM, (m["tone"] as Color).a)
+		return line
+	return GroundLight.standing(marks)
 
 
 func _shine() -> void:

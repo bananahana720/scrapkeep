@@ -149,11 +149,11 @@ static func bake(of: Trough, bents: Array, hoops: Array, timber: RefCounted) -> 
 				out.tip.append(of.bow(uvs[k].x, 0.0, 1.0))
 		out.pieces.append({"stands": stands, "faces": world, "deck": _shape(world), "wreck": _shape(fallen), "mesh": _mesh(piece.arrays)})
 		for bent: Dictionary in bents[i]:
-			var knee: float = lerpf(LEG_TOP.y, -bent.tall, 0.5)
-			out.bents.append({"bent": bent, "piece": i, "knee_y": knee, "meshes": timber.bake_broken(bent, knee) if timber != null else []})
+			var knee: float = lerpf(LEG_TOP.y, -float(bent.tall), 0.5)
+			out.bents.append({"bent": bent, "piece": i, "knee_y": knee, "meshes": timber.bake_broken(bent, knee) if is_instance_valid(timber) else []})
 		for hoop: Dictionary in hoops[i]:
-			out.hoops.append({"frame": hoop.frame, "piece": i, "mesh": timber.bake([{"frame": Transform3D.IDENTITY, "walls": hoop.walls, "band": true}]) if timber != null else null})
-	if timber != null:
+			out.hoops.append({"frame": hoop.frame, "piece": i, "mesh": timber.bake([{"frame": Transform3D.IDENTITY, "walls": hoop.walls, "band": true}]) if is_instance_valid(timber) else null})
+	if is_instance_valid(timber):
 		out["splinter"] = timber.bake_splinter()
 	return out
 

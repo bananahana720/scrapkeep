@@ -35,8 +35,8 @@ const DULL := 0.32
 const BLADE_SHINE := Vector2(0.46, 0.20)
 
 
-## `tilt` leans the crown over to the way the row looks.
-static func stand(part: Node3D, row: Dictionary, tilt: float, dice: RandomNumberGenerator) -> void:
+## `tilt` leans the crown over to the way the row looks. The iron goes under `wheel`, its pad under `part`.
+static func stand(part: Node3D, wheel: Node3D, row: Dictionary, tilt: float, dice: RandomNumberGenerator) -> void:
 	dice.seed = hash(String(row["id"]))
 	var radius := float(row["radius"])
 	var foot := Vector3(row["at"][0], row["at"][1], row["at"][2])
@@ -50,7 +50,7 @@ static func stand(part: Node3D, row: Dictionary, tilt: float, dice: RandomNumber
 	_spin(bare, CROWN, middle, turn, radius, DULL, 0.8)
 	for n in BLADES:
 		_blade(bare, middle, turn, radius, TAU * n / BLADES)
-	bare.show(part)
+	bare.show(wheel)
 	var iron := Iron.new(dice)
 	for k in BOLTS:
 		var out := turn * Vector3(cos(TAU * k / BOLTS), 0.0, sin(TAU * k / BOLTS))
@@ -69,7 +69,7 @@ static func stand(part: Node3D, row: Dictionary, tilt: float, dice: RandomNumber
 		last_low = low
 		iron.box(head, Vector3(POST_R * 1.9 * radius, 0.07, POST_R * 2.4 * radius), turn * Basis(Vector3.UP, -TAU * (k + 0.5) / POSTS + PI * 0.5),
 			Iron.Paint.IRON, Iron.Rivets.GRID)
-	iron.show(part)
+	iron.show(wheel)
 	var stone := Iron.new(dice)
 	var half := radius * PAD
 	var deep := Vector3.DOWN * 1.5
@@ -92,19 +92,19 @@ static func _spin(iron: Iron, profile: Array, middle: Vector3, turn: Basis, radi
 	var look := iron.tone(Iron.Rivets.NONE, Iron.Paint.IRON, open)
 	var outs: Array[Vector2] = []
 	for i in profile.size() - 1:
-		var on: Vector2 = (profile[i + 1] - profile[i]).normalized()
+		var on := ((profile[i + 1] as Vector2) - (profile[i] as Vector2)).normalized()
 		outs.append(Vector2(on.y, -on.x))
 	var last := profile.size() - 1
 	var run := 0.0
 	for i in last:
 		var before: Vector2 = outs[posmod(i - 1, last)]
-		var after: Vector2 = outs[(i + 1) % last]
+		var after: Vector2 = outs[posmod(i + 1, last)]
 		var ends := [outs[i], outs[i]]
 		if before.dot(outs[i]) > 0.75:
 			ends[0] = (before + outs[i]).normalized()
 		if after.dot(outs[i]) > 0.75:
 			ends[1] = (after + outs[i]).normalized()
-		var length: float = profile[i].distance_to(profile[i + 1]) * radius
+		var length := (profile[i] as Vector2).distance_to(profile[i + 1]) * radius
 		var ring := PackedInt32Array()
 		for k in AROUND + 1:
 			var angle := TAU * k / AROUND
@@ -123,7 +123,7 @@ static func _spin(iron: Iron, profile: Array, middle: Vector3, turn: Basis, radi
 
 ## The two faces of one blade and the round edges between them.
 static func _blade(iron: Iron, middle: Vector3, turn: Basis, radius: float, from: float) -> void:
-	var skin := []
+	var skin: Array[PackedVector3Array] = []
 	for i in BLADE_ALONG + 1:
 		var u := float(i) / BLADE_ALONG
 		var line := PackedVector3Array()
@@ -157,10 +157,10 @@ static func _blade(iron: Iron, middle: Vector3, turn: Basis, radius: float, from
 			var corners := PackedInt32Array()
 			for spot: Array in [[0, j], [1, j], [1, j + 1], [0, j + 1]]:
 				var p: Vector3 = iron.at[faces[spot[0]][i][spot[1]]]
-				var out: Vector3 = (skin[i][spot[1]] - skin[1 if i == 0 else i - 1][spot[1]]).normalized()
+				var out: Vector3 = (skin[i][int(spot[1])] - skin[1 if i == 0 else i - 1][int(spot[1])]).normalized()
 				var across: Vector3 = (skin[i][j + 1] - skin[i][j]).normalized()
-				corners.append(iron.ridden(p, out, across, out.cross(across), Vector2(spot[1] * 0.5, spot[0] * 0.1) + Iron.NO_EDGE * 0.5,
-					Iron.NO_EDGE, look, spot[1] * 0.5, 0.0, _worn(SHINE + 0.1)))
+				corners.append(iron.ridden(p, out, across, out.cross(across), Vector2(float(spot[1]) * 0.5, float(spot[0]) * 0.1) + Iron.NO_EDGE * 0.5,
+					Iron.NO_EDGE, look, float(spot[1]) * 0.5, 0.0, _worn(SHINE + 0.1)))
 			iron.quad(corners[0], corners[1], corners[2], corners[3])
 
 

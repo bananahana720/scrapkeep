@@ -88,13 +88,13 @@ static func _path(graph, sources: PackedInt32Array, targets: PackedInt32Array) -
 
 static func prepare(graph, map, include_w2w3 := false) -> Dictionary:
 	var out := {"anchors": [], "fits": {}, "routes": PackedByteArray(), "from_line": PackedFloat32Array()}
-	if graph == null or map == null or map.park.is_empty():
+	if not is_instance_valid(graph) or typeof(map) == TYPE_NIL or map.park.is_empty():
 		return out
 	var line := PackedInt32Array()
 	var routes := PackedByteArray()
 	routes.resize(graph.node_count())
 	for n in graph.node_count():
-		if graph.flags(n) & Graph.LINE != 0:
+		if int(graph.flags(n)) & Graph.LINE != 0:
 			line.append(n)
 			routes[n] = 1
 	var index := Placement.Index.new(graph, map.park)
@@ -108,15 +108,16 @@ static func prepare(graph, map, include_w2w3 := false) -> Dictionary:
 			for n in steps[key]:
 				routes[n] = 1
 	out.routes = routes
-	out.from_line = graph.search(line)
+	var from_line: PackedFloat32Array = graph.search(line)
+	out.from_line = from_line
 	var hazards := PackedInt32Array()
 	for home in map.park.home_rows:
 		hazards.append_array(index.row_nodes(home.site))
 	for event in map.park.event_rows:
-		if event.kind in Placement.DESTRUCTIVE_EVENTS:
+		if String(event.kind) in Placement.DESTRUCTIVE_EVENTS:
 			hazards.append_array(index.row_nodes(event.site))
 	for c in map.park.contraption_rows:
-		if c.kind in Placement.HAZARD_CONTRAPTIONS:
+		if String(c.kind) in Placement.HAZARD_CONTRAPTIONS:
 			hazards.append_array(graph.disc_nodes(Vector2(c.at[0], c.at[1]), float(c.get("radius", 0.0))))
 	var hazard_out: PackedFloat32Array = graph.search(hazards, false, Placement.RING_M)
 	var hazard_in: PackedFloat32Array = graph.search(hazards, true, Placement.RING_M)
@@ -135,7 +136,7 @@ static func prepare(graph, map, include_w2w3 := false) -> Dictionary:
 		var f: int = graph.flags(n)
 		if f & Graph.DOOR_OK == 0 or f & (Graph.LINE | Graph.WARDEN | Graph.GUARDED | Graph.UNDER | Graph.DECK) != 0:
 			continue
-		if out.from_line[n] < Placement.DETOUR_MIN_M or out.from_line[n] > Placement.DETOUR_MAX_M:
+		if from_line[n] < Placement.DETOUR_MIN_M or from_line[n] > Placement.DETOUR_MAX_M:
 			continue
 		var p: Vector3 = graph.position(n)
 		var at := Vector2(p.x, p.z)
@@ -143,13 +144,15 @@ static func prepare(graph, map, include_w2w3 := false) -> Dictionary:
 		var footprint_ok := {}
 		for turn in 4:
 			for size in Library.FOOTPRINTS:
-				var half: float = Library.FOOTPRINTS[size] * 0.5
+				var half: float = float(Library.FOOTPRINTS[size]) * 0.5
 				var door := at + Vector2(0, half).rotated(turn * PI * 0.5)
 				var dn: int = graph.nearest(door)
 				var df: int = graph.flags(dn)
 				if df & (Graph.OPEN | Graph.DOOR_OK | Graph.SIGHT_OK) != (Graph.OPEN | Graph.DOOR_OK | Graph.SIGHT_OK) or df & (Graph.LINE | Graph.WARDEN | Graph.GUARDED | Graph.UNDER | Graph.DECK) != 0:
 					continue
-				if graph.d_spawn_node(dn) < Placement.DOOR_SPAWN_M or graph.d_landmark_node(dn) < Placement.DOOR_BEACON_M or graph.d_spawn_node(dn) == INF or graph.d_landmark_node(dn) == INF:
+				var d_spawn: float = graph.d_spawn_node(dn)
+				var d_landmark: float = graph.d_landmark_node(dn)
+				if d_spawn < Placement.DOOR_SPAWN_M or d_landmark < Placement.DOOR_BEACON_M or d_spawn == INF or d_landmark == INF:
 					continue
 				if hazard_out[dn] <= Placement.RING_M or hazard_in[dn] <= Placement.RING_M:
 					continue
@@ -161,21 +164,22 @@ static func prepare(graph, map, include_w2w3 := false) -> Dictionary:
 					var low := INF
 					var high := -INF
 					for k in graph.box_nodes(box.position - Vector2.ONE * Graph.STEP_M, box.end + Vector2.ONE * Graph.STEP_M):
-						if routes[k] == 1 or graph.flags(k) & Graph.OPEN == 0 or graph.flags(k) & (Graph.UNDER | Graph.DECK | Graph.GUARDED | Graph.WARDEN) != 0:
+						var bits: int = graph.flags(k)
+						if routes[k] == 1 or bits & Graph.OPEN == 0 or bits & (Graph.UNDER | Graph.DECK | Graph.GUARDED | Graph.WARDEN) != 0:
 							fits = false
 							break
 						low = minf(low, graph.py[k])
 						high = maxf(high, graph.py[k])
 					if tidy:
-						fits = fits and high - low <= level_limit and not keep_out.any(func(k): return _box_distance(box, k.at) <= k.radius)
+						fits = fits and high - low <= level_limit and not keep_out.any(func(k): return _box_distance(box, k.at) <= float(k.radius))
 					footprint_ok[size] = fits
 				if footprint_ok[size]:
 					sizes.get_or_add(size, []).append(turn)
 		if not sizes.is_empty():
 			out.anchors.append({"node": n, "at": at})
 			out.fits[n] = sizes
-	out.anchors.sort_custom(func(a, b): return out.from_line[a.node] < out.from_line[b.node])
-	out["vertical_anchors"] = _cache_sites(graph, map, line, out.from_line, keep_out, doors)
+	out.anchors.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return from_line[int(a.node)] < from_line[int(b.node)])
+	out["vertical_anchors"] = _cache_sites(graph, map, line, from_line, keep_out, doors)
 	return out
 
 
@@ -189,8 +193,8 @@ static func _cache_sites(graph, map, line: PackedInt32Array, from_line: PackedFl
 		if row.has("edge_kit"):
 			continue
 		var patch := Stamps.frame(row)
-		patch.length += CACHE_HALF * 2.0
-		patch.width += CACHE_HALF * 2.0
+		patch.length = float(patch.length) + CACHE_HALF * 2.0
+		patch.width = float(patch.width) + CACHE_HALF * 2.0
 		for n in graph.inside_nodes(patch):
 			occupied[n] = 1
 	var out := []
@@ -205,7 +209,7 @@ static func _cache_sites(graph, map, line: PackedInt32Array, from_line: PackedFl
 		var p: Vector3 = graph.position(n)
 		var at := Vector2(p.x, p.z)
 		var box := Rect2(at - Vector2.ONE * CACHE_HALF, Vector2.ONE * CACHE_HALF * 2.0)
-		if not map.play_rect.encloses(box) or not _on_ground(graph, box):
+		if not bool(map.play_rect.encloses(box)) or not _on_ground(graph, box):
 			continue
 		if keep_out.any(func(k): return _box_distance(box, k.at) <= float(k.radius)):
 			continue
@@ -294,11 +298,11 @@ static func _pick_perches(prepared: Dictionary, seed_value: int, placed_sites: A
 static func secret_spots(map_id: String) -> Array:
 	var out := []
 	for find in Secrets.FINDS.values():
-		if find.map == map_id:
+		if String(find.map) == map_id:
 			for spot in find.spots:
 				out.append(Vector2(spot.at[0], spot.at[1]))
 	for row in Secrets.all_rooms().values() + [Secrets.DOOR]:
-		if row.map == map_id:
+		if String(row.map) == map_id:
 			out.append(Vector2(row.at[0], row.at[1]))
 	return out
 

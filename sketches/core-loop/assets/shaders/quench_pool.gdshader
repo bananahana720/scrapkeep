@@ -6,7 +6,7 @@ render_mode depth_draw_never;
 #include "res://assets/shaders/world_surface.gdshaderinc"
 
 uniform vec2 half_m = vec2(8.0);
-uniform vec3 deep : source_color = vec3(0.35, 0.55, 0.8);
+uniform vec3 bath_colour : source_color = vec3(0.35, 0.55, 0.8);
 uniform vec3 foam : source_color = vec3(0.86, 0.93, 1.0);
 uniform float motion = 1.0;
 
@@ -41,7 +41,7 @@ void fragment() {
 	line = max(line, 0.22 * ring * (1.0 - smoothstep(0.15, 0.6, length(fwidth(at.xz)))));
 	vec3 up = normalize(vec3(here - swell(at.xz + vec2(0.3, 0.0), t), 1.6, here - swell(at.xz + vec2(0.0, 0.3), t)));
 	NORMAL = normalize((VIEW_MATRIX * vec4(up, 0.0)).xyz);
-	ALBEDO = mix(deep * (0.45 + 0.4 * here), foam, line);
+	ALBEDO = mix(bath_colour * (0.45 + 0.4 * here), foam, line);
 	EMISSION = ALBEDO * mix(0.16, 0.4, line);
 	ROUGHNESS = 0.12;
 	ALPHA = mix(0.8, 0.95, line) * smoothstep(0.0, lap, d);

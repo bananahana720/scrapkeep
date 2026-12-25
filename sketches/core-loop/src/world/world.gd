@@ -5,6 +5,12 @@ signal rogue_changed
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const DeathLeavings := preload("res://src/world/death_leavings.gd")
 const OffShift := preload("res://src/combat/off_shift.gd")
+const CampWork := preload("res://src/combat/camp_work.gd")
+# Nearer than this the ball would see them set their things up.
+const WORK_FROM_M := 48.0
+# A pack that lives there waits for the ball, and so does the first one of a
+# park. Any other was sent after the ball and stops for this long at most.
+const WORK_MOST_S := 6.0
 const PackMuster := preload("res://src/combat/pack_muster.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Terrain := preload("res://src/world/terrain.gd")
@@ -200,7 +206,13 @@ static func _read_maps(table) -> RefCounted:
 	return Terrain.new(table)
 
 
+var _race_ready := false
+var _posts_up := {}
+var _first_pack := true
+
+
 func setup(ctx_ref, staged := false) -> void:
+	CampWork.warm()
 	ctx = ctx_ref
 	name = "World"
 	if staged:
@@ -259,7 +271,6 @@ func setup(ctx_ref, staged := false) -> void:
 	ctx.events.line_state_changed.connect(_on_line_state_changed)
 	ctx.events.slammed.connect(_on_slammed)
 	ctx.events.jumped.connect(_on_jumped)
-	ctx.events.landed.connect(func(_impact: float): launch.clear_landing())
 	ctx.events.element_resolved.connect(_on_element_resolved)
 	ctx.events.run_started.connect(func(_class_id: String):
 		_picks_opened.clear()
@@ -538,6 +549,9 @@ func _element_field():
 
 
 func _on_stage_entered(stage: int, retry: bool) -> void:
+	_race_ready = retry
+	_posts_up.clear()
+	_first_pack = true
 	_loose_chunk = false
 	cinder_heat.reset()
 	cinder_heat.bind_field(_element_field())
@@ -668,6 +682,7 @@ func warden_chunk_loose() -> bool:
 func _on_stage_content_cleared(reason: String) -> void:
 	if is_inside_tree():
 		OffShift.clear(get_tree())
+		CampWork.clear(get_tree())
 	if reason == "arena":
 		_loose_chunk = warden_chunk_loose()
 	cinder_heat.unbind_field()
@@ -694,7 +709,6 @@ func _on_stage_content_cleared(reason: String) -> void:
 	flood.cycle = null
 	flood.configure({}, 0.0, Vector3.ZERO)
 	launch.stop()
-	launch.clear_landing()
 	ride = null
 	_show_ride()
 	terrain_view.clear()
@@ -739,6 +753,8 @@ func _host_destructibles(map) -> void:
 		rows.append(r)
 	var pieces := Destructibles.new()
 	pieces.name = "Destructibles"
+	var look: Dictionary = preload("res://src/world/guide_marks.gd").WORLD_LOOKS.get(ctx.stages.world_of(ctx.run.stage), {})
+	pieces.plain_iron_tint = look.get("plain_iron", null)
 	var plain := rows.filter(func(row): return not CrownWorks.owns(row))
 	pieces.build({"destructible_rows": plain}, {"ctx": ctx, "root": ctx.root, "owned_ids": _contraption_ids(map),
 		"no_visuals": not ParkTerrain.draw_regions, "defer_skip": Terrain.worker_builds()})
@@ -1352,7 +1368,6 @@ static func _contraption_ids(map) -> Array:
 
 
 func _mark_landing(stage: int, retry: bool) -> void:
-	launch.clear_landing()
 	launch.gravity = ctx.tuning.f("gravity")
 	var next: Vector3 = ctx.flow.arrival_heading_after(stage) if ctx.flow != null and ctx.flow.has_method("arrival_heading_after") else Vector3.ZERO
 	launch.aim(next, ctx.camera)
@@ -1363,7 +1378,6 @@ func _mark_landing(stage: int, retry: bool) -> void:
 
 
 func mark_arrival(entry: Vector3, velocity: Vector3, height: Callable) -> void:
-	launch.clear_landing()
 	launch.gravity = ctx.tuning.f("gravity")
 	launch.mark_landing(entry, velocity, height, ctx.tuning)
 
@@ -1420,9 +1434,10 @@ func _physics_process(delta: float) -> void:
 		blasts.step(delta)
 	if draft != null and not riding:
 		_step_draft(delta, player.shown_position(), player.body().linear_velocity)
-	var screen = ctx.get("screen_busy")
-	if screen != null:
-		screen.ride("world", riding)
+	var carry = ctx.get("carry")
+	if carry != null:
+		carry.ride("world", riding)
+		carry.ride("tube", contraptions.has(ctx.flow.stage()) and contraptions[ctx.flow.stage()].in_tube(ball), false)
 	if is_instance_valid(neutral_works):
 		neutral_works.set_calm(ctx.calm)
 		neutral_works.step(delta, ball, velocity, ctx.tuning.f("cruise"))
@@ -1867,6 +1882,48 @@ func leader_fell(leader: Node3D, kind: String, away: Vector3, threat: float) -> 
 	return DeathLeavings.leave(leader, kind, away, threat, ctx.spawner, terrain)
 
 
+func _camp_rows(table: Dictionary, none: Variant) -> Variant:
+	var map = terrain.map()
+	return table.get(String(map.title), none) if "title" in map else none
+
+
+# Set up while the ball is still far off, and only once for each stage.
+func _step_camp_race(ball: Vector3) -> void:
+	if _race_ready or ctx.calm or ctx.spawner == null:
+		return
+	var row: Dictionary = _camp_rows(CampWork.Acts.RACES, {})
+	if row.is_empty() or Vector2(ball.x, ball.z).distance_to(row.from) > float(row.sets_up_m):
+		return
+	_race_ready = true
+	if Vector2(ball.x, ball.z).distance_to(row.from) < float(row.starts_m):
+		return
+	var pack := []
+	for i in row.kinds.size():
+		var enemy: Node3D = ctx.spawner.spawn_enemy(row.kinds[i], terrain.drop_point(row.from.x + 4.0 * i - 2.0, row.from.y, 1.5))
+		if enemy != null:
+			pack.append(enemy)
+	if not pack.is_empty():
+		CampWork.line_up(row, pack, ctx.root, ctx.player, terrain, ctx.events)
+
+
+func _step_camp_posts(ball: Vector3) -> void:
+	if ctx.calm or ctx.spawner == null:
+		return
+	for row in _camp_rows(CampWork.Acts.POSTS, []):
+		var away := Vector2(ball.x, ball.z).distance_to(row.at)
+		if _posts_up.has(row.id) or away > float(row.sets_up_m):
+			continue
+		_posts_up[row.id] = true
+		if away < WORK_FROM_M:
+			continue
+		var pack := []
+		for i in row.kinds.size():
+			var enemy: Node3D = ctx.spawner.spawn_enemy(row.kinds[i], terrain.drop_point(row.at.x + 4.0 * i - 2.0, row.at.y, 1.5))
+			if enemy != null:
+				pack.append(enemy)
+		CampWork.gather(pack, ctx.root, ctx.player, terrain, ctx.events, Vector3(row.way.x, 0.0, row.way.y), INF, Vector2.INF, row)
+
+
 func _step_director(delta: float) -> void:
 	if crown_works != null and crown_works.quiet():
 		return
@@ -1883,6 +1940,8 @@ func _step_director(delta: float) -> void:
 		_director_alive_cached = director_held(true)
 	var alive := _director_alive_cached
 	var ball: Vector3 = ctx.player.ball_position()
+	_step_camp_race(ball)
+	_step_camp_posts(ball)
 	var v: Vector3 = ctx.player.state.velocity
 	var forward: Vector3 = ctx.heading()
 	director.all_packs_elite = ctx.run != null and ctx.run.has_method("override_on") and ctx.run.override_on("all_packs_elite")
@@ -1906,6 +1965,8 @@ func _step_director(delta: float) -> void:
 			break
 	var double_shift: bool = ctx.run != null and ctx.run.has_method("override_on") and ctx.run.override_on("half_guard_double_count")
 	view.show_arrivals(arrival_sites(warnings, double_shift))
+	var landed := {}
+	var live_here := {}
 	for spawn in arrival_sites(due, double_shift):
 		if ctx.spawner == null or (ctx.calm and not spawn.get("requested", false)):
 			continue
@@ -1928,17 +1989,31 @@ func _step_director(delta: float) -> void:
 			enemy = ctx.spawner.spawn_enemy(kind_name, point, affix, perch, hp_mult)
 		if enemy != null:
 			enemy.set_meta("pack_seq", int(spawn.get("pack", -1)))
+			if not spawn.has("forward") and point.distance_to(ball) > WORK_FROM_M:
+				landed.get_or_add(int(spawn.get("pack", -1)), []).append(enemy)
 			if spawn.has("tag"):
 				enemy.set_meta("called_by", spawn["tag"])
 				director.note_landed(spawn["tag"])
 			if spawn.has("home"):
 				var hid := String(spawn["home"])
 				track_home_enemy(enemy, hid)
+				live_here[int(spawn.get("pack", -1))] = true
 				if spawn.has("forward"):
 					var forward2: Vector2 = spawn.forward
 					enemy.rally_to(point + Vector3(forward2.x, 0.0, forward2.y) * 4.0, 0.65)
 		if spawn.get("elite", false) and enemy != null:
 			enemy.set_meta("elite_pack", true)
+	for pack_id in landed:
+		var pack: Array = landed[pack_id]
+		var middle := Vector2.ZERO
+		for enemy in pack:
+			middle += Vector2(enemy.global_position.x, enemy.global_position.z) / pack.size()
+		var place: Vector2 = CampWork.beside_the_lane(_camp_rows(CampWork.Acts.LANES, []), middle, Vector2(ball.x, ball.z))
+		# Side on to the way the ball comes, so that the whole scene can be read.
+		var to := Vector3(ball.x - place.x, 0.0, ball.z - place.y).normalized()
+		var waits: bool = _first_pack or live_here.has(pack_id)
+		_first_pack = false
+		CampWork.gather(pack, ctx.root, ctx.player, terrain, ctx.events, -to, INF if waits else WORK_MOST_S, place)
 	var pressure: float = minf(1.0, director.pressure(alive) + events.pressure_bonus())
 	if absf(pressure - _pressure) >= PRESSURE_STEP:
 		_pressure = pressure
@@ -1977,6 +2052,11 @@ func _hold_ride(delta: float) -> void:
 func aim_lift(id: String, to: Vector3, heading: Vector3) -> Vector3:
 	var stage: int = ctx.flow.stage()
 	return contraptions[stage].aim_lift(id, to, heading) if contraptions.has(stage) else Vector3.INF
+
+
+# A ball that was put elsewhere is no longer on the line or in the lift that carried it.
+func let_ride_go() -> void:
+	ride = null
 
 
 func _show_ride() -> void:

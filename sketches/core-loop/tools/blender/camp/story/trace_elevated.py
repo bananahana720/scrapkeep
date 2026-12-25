@@ -126,49 +126,19 @@ def _add_draped_paper(b, cx, top_y, z_back, z_front, width, drape_drop):
             lp[b.col] = (0.08, 0.0, 0.08, 1.0)
 
 
-def _add_brass_button(root, center_g):
-    """Exact 4-hole bored brass button (3.8 cm dia) on its thin soft thread, lit side up!"""
+def _add_brass_button(b, center_g):
+    """The 4-hole brass button (3.8 cm across) on its thread, as much of it as shows from a rolling ball."""
     cx, cy, cz = center_g
-    r_out = 0.019
-    r_well = 0.0125
-    thick = 0.0046
-    hole_r = 0.0019
-    off = 0.0046
-
-    wb = sc.Builder("crate_button_well", (0.0, 0.0, 0.0))
+    r_out, r_well, floor, off = 0.019, 0.0125, 0.0046, 0.0046
+    b.lathe("brass_aged", [(r_out * 0.94, 0.000), (r_out, 0.0070), (r_out * 0.80, 0.0084), (r_well, floor)], center_g=center_g, segs=14)
     for qx in (-1.0, 1.0):
         for qz in (-1.0, 1.0):
-            hx, hz = qx * off, qz * off
-            qcx, qcz = qx * (r_well * 0.50), qz * (r_well * 0.50)
-            wb.plate_with_round_hole("brass_aged", r_well * 1.02, r_well * 1.02, thick,
-                                     hole_r=hole_r, hole_xy=(hx - qcx, hz - qcz),
-                                     segs=14, center_g=(qcx, qcz, thick * 0.5), rings=1)
-    wo = wb.to_object(parent=root)
-    wo.rotation_euler = (math.radians(90.0), 0.0, 0.0)
-    wo.location = sc.g(cx, cy, cz)
-    bpy.context.view_layer.objects.active = wo
-    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-
-    rb = sc.Builder("crate_button_rim", (cx, cy, cz))
-    rb.lathe("brass_aged", [
-        (r_well * 0.88, 0.000),
-        (r_out * 0.90, 0.000),
-        (r_out, 0.0032),
-        (r_out, 0.0074),
-        (r_out * 0.80, 0.0084),
-        (r_well * 0.90, 0.0056),
-        (r_well * 0.88, 0.000),
-    ], center_g=(cx, cy, cz), segs=24, smooth=True, close_caps=False)
-    bmesh.ops.remove_doubles(rb.bm, verts=rb.bm.verts[:], dist=1e-5)
-    bmesh.ops.recalc_face_normals(rb.bm, faces=rb.bm.faces[:])
-    # Short soft dark cotton thread arching cleanly over brass rim onto crate top
-    rb.swept_tube("thread_dark", [
-        (cx - off, cy + 0.0018, cz - off), (cx - off, cy + 0.0056, cz - off), (cx, cy + 0.0068, cz),
-        (cx + off, cy + 0.0058, cz + off), (cx + 0.008, cy + 0.0084, cz + 0.008), (cx + 0.011, cy + 0.0094, cz + 0.011),
-        (cx + 0.0145, cy + 0.0080, cz + 0.0145), (cx + 0.0175, cy + 0.0030, cz + 0.0165),
-        (cx + 0.0215, cy + 0.0009, cz + 0.0155), (cx + 0.0265, cy + 0.0008, cz + 0.0115),
-    ], radius=0.00060, segs=6)
-    rb.to_object(parent=root)
+            b.uv_quad("thread_dark", 0.0036, 0.0036, (cx + qx * off, cy + floor + 0.0004, cz + qz * off), rot_g=(-math.pi * 0.5, 0.0, 0.0))
+    # Short soft dark cotton thread over the brass rim onto the crate
+    b.swept_tube("thread_dark", [
+        (cx - off, cy + 0.0052, cz - off), (cx, cy + 0.0068, cz), (cx + 0.0125, cy + 0.0092, cz + 0.0125),
+        (cx + 0.0175, cy + 0.0030, cz + 0.0165), (cx + 0.0265, cy + 0.0008, cz + 0.0115),
+    ], radius=0.0006, segs=3)
 
 
 def build_trace_lunch_crate():
@@ -181,7 +151,7 @@ def build_trace_lunch_crate():
     # Four sturdy vertical corner posts (straight vertical grain + end-grain growth rings!)
     for sx in (-1.0, 1.0):
         for sz in (-1.0, 1.0):
-            b.box("oak_dark", (0.052, H - 0.028, 0.052), (sx * (W * 0.5 - 0.030), (H - 0.028) * 0.5, sz * (D * 0.5 - 0.030)), ch=0.005)
+            b.box("oak_dark", (0.052, H - 0.028, 0.052), (sx * (W * 0.5 - 0.030), (H - 0.028) * 0.5, sz * (D * 0.5 - 0.030)))
     # Side horizontal weathered slats (4 tiers with crisp narrow shadow gaps on all 4 sides!)
     for tier in range(4):
         sy = 0.11 + tier * 0.19
@@ -215,7 +185,7 @@ def build_trace_lunch_crate():
     ]
     for i, (cx, cz, sz, sl) in enumerate(crumbs):
         b.box(sl, (sz * 1.2, sz * 0.65, sz * 0.9), (cx, H + 0.004 + sz * 0.32, cz),
-              rot_g=(0.15 * sc.hn(11, i), sc.hn(19, i) * math.tau, 0.1 * sc.hn(23, i)), ch=sz * 0.16)
+              rot_g=(0.15 * sc.hn(11, i), sc.hn(19, i) * math.tau, 0.1 * sc.hn(23, i)))
 
     # Lush real cushion dandelion heads resting on the paper with thin limp stems!
     dbm = bmesh.new()
@@ -225,6 +195,8 @@ def build_trace_lunch_crate():
                              (-0.07, -0.03, 0.018, -0.60), (-0.11, 0.13, 0.019, 2.35)):
         gm.add_dandelion_head(dbm, duv, dcol, 0, (fx, H + 0.013, fz), radius=rad, stem_b=b, yaw=yaw)
 
+    # Brass 4-hole button on soft thread sitting right beside the pale paper, lit side up!
+    _add_brass_button(b, (+0.205, H, +0.075))
     b.to_object(parent=root)
     bmesh.ops.recalc_face_normals(dbm, faces=dbm.faces[:])
     dm = bpy.data.meshes.new("crate_dandelions")
@@ -234,9 +206,6 @@ def build_trace_lunch_crate():
     dobj = bpy.data.objects.new("crate_dandelions", dm)
     bpy.context.scene.collection.objects.link(dobj)
     dobj.parent = root
-
-    # Brass 4-hole button on soft thread sitting right beside the pale paper, lit side up!
-    _add_brass_button(root, (+0.205, H, +0.075))
 
     print(f"BUDGET trace_lunch_crate near={sc.tri_count(root)}")
     sc.export_with_lods("trace_lunch_crate", root, lod1_ratio=0.52, lod2_ratio=0.28)

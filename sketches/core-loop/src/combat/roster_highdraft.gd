@@ -14,7 +14,6 @@ const FITTINGS := {
 
 const ROWS := {
 	"line_cutter": {"faction": "fleet", "role": "punisher", "mechanic": "line_cut", "telegraph": Threat.Type.PROJECTILE, "holds": false,
-		"work": {"tool": "shears", "spot": 1.95, "cue": "splice", "sound": "field_splice", "alert": 40.0},
 		"breaks": ["glide"], "tag": "", "tests": "air", "script": "res://src/combat/line_cutter.gd", "world": 3,
 		"secondary": "boomerang", "secondary_counter": "rebite_and_bat_ringout",
 		"grown": "Every other throw lands on where you will touch down instead of your line.",
@@ -23,13 +22,12 @@ const ROWS := {
 		"breaks": ["speed"], "tag": "", "tests": "heft", "script": "res://src/combat/anchor_crew.gd", "world": 3,
 		"line": "Take an anchor crew's cable at speed and winch and crew come along, over the rim too."},
 	"kite_drone": {"faction": "fleet", "role": "punisher", "mechanic": "thermal_dive", "telegraph": Threat.Type.INSTANT, "holds": false,
-		"work": {"tool": "yard", "spot": 1.65, "cue": "sail", "sound": "field_mooring_reel_active", "alert": 42.0},
+		"work": {"act": "soar", "sound": "field_mooring_reel_active", "alert": 38.0},
 		"breaks": ["glide"], "tag": "", "tests": "air", "script": "res://src/combat/kite_drone.gd", "world": 3,
 		"secondary": "slipstream", "secondary_counter": "ride_wake_20m_chasm",
 		"grown": "Circles over the gaps instead, and the kill drops you toward the next island.",
 		"line": "Circles high in a thermal and dives on the spot it marks; ride the same thermal up and ram it in the air to kill it outright."},
 	"ballast_heavy": {"stays": true, "faction": "fleet", "role": "punisher", "mechanic": "ring_out", "telegraph": Threat.Type.INSTANT, "holds": false,
-		"work": {"tool": "drum", "spot": 2.0, "cue": "lash", "sound": "field_mooring_reel_fit", "alert": 35.0},
 		"breaks": ["speed"], "tag": "", "tests": "contact", "script": "res://src/combat/ballast_heavy.gd", "world": 3,
 		"chassis": "heavy", "move_class": "ground", "threat_feature": "Ballast slab hoisted overhead in the brace",
 		"secondary": "counter_tug", "secondary_counter": "roll_stake_catapult_heavy",

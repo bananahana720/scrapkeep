@@ -311,7 +311,7 @@ static func _returns_count_ready_ticks(t, glyphs, profile) -> void:
 
 static func _icons_and_ball_verbs(t, glyphs) -> void:
 	t.eq("the haul prompt wears the reel on a world line", glyphs.icon_of("winch", "world"), Icons.REEL)
-	t.eq("the haul prompt wears the smash glyph on a body", glyphs.icon_of("winch", "body"), "ab_sable_smash")
+	t.eq("the haul prompt wears the reel on a body too", glyphs.icon_of("winch", "body"), Icons.REEL)
 	t.eq("the mount prompt keeps its turret icon", glyphs.icon_of("interact", ""), "ab_sable_mount")
 	t.eq("the slingshot prompt keeps its launch icon", glyphs.icon_of("jump", ""), "ab_sable_vault")
 	t.check("the reel glyph draws, apart from the smash glyph", Icons.glyph_of(Icons.REEL) == "reel" and Icons.glyph_of(Icons.REEL) != Icons.glyph_of("ab_sable_smash"),

@@ -125,8 +125,9 @@ func _waking(mod) -> void:
 	var original_y: float = mod.ground_height_at(mod.arena_center())
 	var intact := not pieces.visible
 	var leaf := f.sector(f.hump) as int
-	var row: Dictionary = mod.find_children("*", "Node3D", true, false).filter(func(n): return "leaves" in n)[0].leaves[1][leaf]
-	var plain: Material = row.ring.material_override
+	var view: Node3D = mod.find_children("*", "Node3D", true, false).filter(func(n): return "leaves" in n)[0]
+	var row: Dictionary = view.leaves[1][leaf]
+	var plain: bool = view.ring_lit(leaf)
 	var wound := false
 	var full := false
 	var gone := false
@@ -146,13 +147,14 @@ func _waking(mod) -> void:
 			gone = mod.blow() == null
 			break
 	_t.check("the first bite fills its mark, strikes when it is full and clears the floor", wound and full and gone)
+	f.leaves[posmod(leaf + 3, f.LEAVES)] = f.TORN
 	f.leaves[leaf] = f.CRACK
 	f.hump = f.target(leaf)
 	await physics_frame
 	await physics_frame
 	if T.plant_active("--plant-closed-jaws"):
 		row.jaws.hide()
-	_t.check("a leaf that can go opens its jaws and lights its ring", f.ready(leaf) and row.jaws.visible and row.ring.material_override != plain)
+	_t.check("a leaf that can go opens its jaws and lights its ring", f.ready(leaf) and row.jaws.visible and view.ring_lit(leaf) and not plain)
 	var at: Vector3 = mod.arena_center() + f.target(leaf)
 	at.y = original_y
 	mod.ctx.player.reset_to(at + Vector3.UP, Vector3.ZERO)

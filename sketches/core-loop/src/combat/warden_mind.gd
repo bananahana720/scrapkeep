@@ -30,6 +30,9 @@ const RIM_M := 126.0
 const FOOT_M := 14.0
 const GAP_M := 8.0
 const MARK_S := 1.45
+# The circle falls short of where the ball will be, so rolling on is hit and a boost gets out.
+const LEAD_SHARE := 0.8
+const LEAD_SHORT_M := 8.1
 # The first hop comes soon, because it is what leaves the bolt.
 const FIRST_HOP_S := 2.5
 const PERCH_OFFSETS := [Vector3.ZERO, Vector3(39.0, 0.0, -67.5), Vector3(-39.0, 0.0, -67.5)]
@@ -79,6 +82,12 @@ var _posts := 0
 var _pull := Vector3.INF
 
 
+func install(warden) -> void:
+	# The park's beacon stands where the spire splits, right in the lane of the last bolts.
+	if warden.spec.get("strike_relay", false):
+		warden.set_meta("hides_beacon", true)
+
+
 func mount_offset(warden, clock: float) -> Vector3:
 	var delta := maxf(0.0, clock - _clock)
 	_clock = clock
@@ -108,7 +117,8 @@ func start_relay(warden, center: Vector3, stand: Vector3) -> void:
 func aim(hand) -> Vector3:
 	var mark := _flat(hand.target.shown_position())
 	if hand.chunks_left() < 4:
-		mark += hand.target.planar_velocity() * MARK_S
+		var way: Vector3 = hand.target.planar_velocity() * MARK_S
+		mark += way.limit_length(maxf(way.length() * LEAD_SHARE, way.length() - LEAD_SHORT_M))
 	mark = _hub + (mark - _hub).limit_length(RIM_M)
 	var post := _flat(hand.home + perch_offsets[perch])
 	mark = _clear(mark, post, FOOT_M)

@@ -91,9 +91,9 @@ var ctx
 const PropKicks := preload("res://src/presentation/prop_kicks.gd")
 const PropHeaves := preload("res://src/presentation/prop_heaves.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
-signal prop_kicked(at: Vector3, mode: String, speed: float, tags: Array)
+signal prop_kicked(at: Vector3, mode: String, speed: float, stuff: String)
 # A big thing went "up" under the ball or came "down" again. `speed` is the ball's, or that of the edge that lands.
-signal prop_heaved(at: Vector3, what: String, speed: float, tags: Array)
+signal prop_heaved(at: Vector3, what: String, speed: float, stuff: String)
 var kicks := PropKicks.new()
 var heaves := PropHeaves.new()
 var _ground := Callable()
@@ -154,7 +154,12 @@ class Context:
 		var fact = row.get("ride_fact")
 		if element.is_empty() or (home is String and not (home as String).is_empty()):
 			return true
-		return element in RIDE_ELEMENTS or (fact != null and not (fact is String and (fact as String).is_empty()) and not (fact is bool and not fact) and not element in OPEN_ELEMENTS)
+		var told := typeof(fact) != TYPE_NIL
+		if fact is String:
+			told = not (fact as String).is_empty()
+		elif fact is bool:
+			told = bool(fact)
+		return element in RIDE_ELEMENTS or (told and not element in OPEN_ELEMENTS)
 
 	func keepout_at(p: Vector2, margin: float, low_ok := false) -> String:
 		var what: String = sites.blocked_by_keepout(p, margin)
@@ -264,12 +269,12 @@ static func context(park_map, ground: Callable, stage := -1) -> Context:
 		var site := String(home.get("site", ""))
 		var found := {}
 		for row: Dictionary in park_map.park.get("park_rows", []):
-			if row["id"] == site:
+			if String(row["id"]) == site:
 				found = row
 				break
 		if found.is_empty():
 			for row: Dictionary in park_map.park.get("activity_rows", []):
-				if row["id"] == site:
+				if String(row["id"]) == site:
 					found = {"at": row["at"], "point": true}
 					break
 		if not found.is_empty():
@@ -280,7 +285,7 @@ static func context(park_map, ground: Callable, stage := -1) -> Context:
 		var event_site := String(ev.get("site", ""))
 		var event_row := {}
 		for row: Dictionary in park_map.park.get("park_rows", []):
-			if row["id"] == event_site:
+			if String(row["id"]) == event_site:
 				event_row = row
 				break
 		if not event_row.is_empty():
@@ -289,7 +294,7 @@ static func context(park_map, ground: Callable, stage := -1) -> Context:
 			var half = ParkMap.footprint_half_extents(site)
 			if effect.has("footprint_m"):
 				var footprint = effect["footprint_m"]
-				half = (footprint if footprint is Vector2 else Vector2(float(footprint[0]), float(footprint[1]))).abs() * 0.5
+				half = ((footprint if footprint is Vector2 else Vector2(float(footprint[0]), float(footprint[1]))) as Vector2).abs() * 0.5
 			var lightning: bool = String(ev.get("kind", "")) == "lightning"
 			var hazard_m = effect.get("hazard_m")
 			c.events.append({"id": String(ev.get("id", event_site)), "site": site, "half": half,
@@ -313,13 +318,13 @@ static func context(park_map, ground: Callable, stage := -1) -> Context:
 
 
 static func kicker_keepouts(keepouts: Array, kickers: Array, park_rows: Array) -> Array:
-	var out := keepouts.filter(func(row: Dictionary) -> bool: return row["what"] != "kicker ramp")
+	var out := keepouts.filter(func(row: Dictionary) -> bool: return String(row["what"]) != "kicker ramp")
 	for kicker: Dictionary in kickers:
 		var length := _kicker_length(kicker, park_rows)
 		var dir: Vector2 = kicker["dir"]
 		var side := Vector2(-dir.y, dir.x) * float(kicker["width"]) * 0.5
 		var radius := length * 0.5 + KICK_MARGIN_M
-		var body: Vector2 = kicker["at"] - dir * length * 0.5
+		var body: Vector2 = (kicker["at"] as Vector2) - dir * length * 0.5
 		out.append({"what": "kicker ramp", "points": PackedVector2Array([body - side, body + side]), "radius": radius, "ride": true})
 		var run := kicker_runout(kicker, park_rows)
 		out.append({"what": "kicker run-out", "points": run["points"], "radius": run["radius"], "ride": true})
@@ -329,7 +334,7 @@ static func kicker_keepouts(keepouts: Array, kickers: Array, park_rows: Array) -
 static func _kicker_length(kicker: Dictionary, park_rows: Array) -> float:
 	var length := 12.0
 	for row: Dictionary in park_rows:
-		if row["id"] == kicker.get("id"):
+		if String(row["id"]) == str(kicker.get("id")):
 			length = float(row["size"][0])
 	return length
 
@@ -337,7 +342,7 @@ static func _kicker_length(kicker: Dictionary, park_rows: Array) -> float:
 static func kicker_runout(kicker: Dictionary, park_rows: Array) -> Dictionary:
 	var dir: Vector2 = kicker["dir"]
 	var side := Vector2(-dir.y, dir.x) * float(kicker["width"]) * 0.5
-	var run: Vector2 = kicker["at"] + dir * KICK_RUNOUT_M * 0.5
+	var run: Vector2 = (kicker["at"] as Vector2) + dir * KICK_RUNOUT_M * 0.5
 	var radius := _kicker_length(kicker, park_rows) * 0.5 + KICK_MARGIN_M
 	return {"points": PackedVector2Array([run - side, run + side]), "radius": maxf(radius, KICK_RUNOUT_M * 0.5)}
 
@@ -530,14 +535,14 @@ static func _place(park: Dictionary, id: String) -> Vector2:
 		return _pair(park.get("landmark", {}).get("beacon"))
 	for table in ["park_rows", "activity_rows"]:
 		for row in park.get(table, []):
-			if row is Dictionary and row.get("id") == id:
+			if row is Dictionary and String((row as Dictionary).get("id", "")) == id:
 				return _pair(row.get("at"))
 	return Vector2.INF
 
 
 static func file_errors(file: Dictionary, kit: Dictionary, park_map = null) -> Array:
 	var errors := []
-	if file.get("schema") != FILE_SCHEMA:
+	if str(file.get("schema")) != FILE_SCHEMA:
 		errors.append("schema is not " + FILE_SCHEMA)
 	if not file.get("map") is String or not String(file.get("map", "")).begins_with("park_"):
 		errors.append("map is not a park id")
@@ -551,7 +556,7 @@ static func file_errors(file: Dictionary, kit: Dictionary, park_map = null) -> A
 	for tid in templates:
 		var props = templates[tid].get("props") if templates[tid] is Dictionary else null
 		if not props is Array or (props as Array).is_empty():
-			errors.append("template %s has no props" % tid)
+			errors.append("template %s has no props" % str(tid))
 			continue
 		for i in (props as Array).size():
 			var prop = props[i]
@@ -580,7 +585,7 @@ static func file_errors(file: Dictionary, kit: Dictionary, park_map = null) -> A
 		if seen.has(id):
 			errors.append("spot id %s repeats" % id)
 		seen[id] = true
-		if not templates.has(spot.get("template", "")):
+		if not bool(templates.has(spot.get("template", ""))):
 			errors.append("spot %s names no template" % id)
 		if _pair(spot.get("at")) == Vector2.INF:
 			errors.append("spot %s has no at [x, z]" % id)
@@ -618,7 +623,7 @@ static func file_errors(file: Dictionary, kit: Dictionary, park_map = null) -> A
 	if file.get("ground_rows") is Array and file.get("low_ground_rows") is Array:
 		for id in file["ground_rows"]:
 			if id is String and (file["low_ground_rows"] as Array).has(id):
-				errors.append("row %s is in both ground_rows and low_ground_rows; a ground row has no height cap, so list it in one" % id)
+				errors.append("row %s is in both ground_rows and low_ground_rows; a ground row has no height cap, so list it in one" % str(id))
 	return errors
 
 
@@ -781,7 +786,7 @@ static func _low_ground_row_errors(ids, park_map) -> Array:
 	var errors := []
 	var rows := {}
 	var home_sites := {}
-	if park_map != null:
+	if is_instance_valid(park_map):
 		for row: Dictionary in park_map.park.get("park_rows", []):
 			rows[row["id"]] = row
 		for home: Dictionary in park_map.park.get("home_rows", []):
@@ -790,10 +795,10 @@ static func _low_ground_row_errors(ids, park_map) -> Array:
 		if not id is String:
 			errors.append("low_ground_rows entry %s is not a row id" % str(id))
 			continue
-		if park_map == null:
+		if not is_instance_valid(park_map):
 			continue
 		if not rows.has(id):
-			errors.append("low_ground_rows names %s, which is no park row" % id)
+			errors.append("low_ground_rows names %s, which is no park row" % str(id))
 			continue
 		var row: Dictionary = rows[id]
 		var element := String(row.get("element", ""))
@@ -815,19 +820,19 @@ static func _ground_row_errors(ids, park_map) -> Array:
 		return ["ground_rows is not a non-empty list of park row ids"]
 	var errors := []
 	var rows := {}
-	if park_map != null:
+	if is_instance_valid(park_map):
 		for row: Dictionary in park_map.park.get("park_rows", []):
 			rows[row["id"]] = row
 	var home_sites := {}
-	if park_map != null:
+	if is_instance_valid(park_map):
 		for home: Dictionary in park_map.park.get("home_rows", []):
 			home_sites[String(home.get("site", ""))] = String(home.get("id", ""))
 	for id in ids:
 		if not id is String:
 			errors.append("ground_rows entry %s is not a row id" % str(id))
-		elif park_map != null and not rows.has(id):
-			errors.append("ground_rows names %s, which is no park row" % id)
-		elif park_map != null:
+		elif is_instance_valid(park_map) and not rows.has(id):
+			errors.append("ground_rows names %s, which is no park row" % str(id))
+		elif is_instance_valid(park_map):
 			var home = rows[id].get("home")
 			if home is String and not (home as String).is_empty():
 				errors.append("ground_rows lists %s, a row with a home (%s); a home row can never be a placement surface" % [id, home])
@@ -846,7 +851,7 @@ static func _kind_errors(label: String, kinds: Dictionary, kind, v) -> Array:
 
 static func kit_errors(kit: Dictionary, min_kinds := 0, min_variants := 1) -> Array:
 	var errors := []
-	if kit.get("schema") != KIT_SCHEMA:
+	if str(kit.get("schema")) != KIT_SCHEMA:
 		errors.append("kit schema is not " + KIT_SCHEMA)
 	var kinds = kit.get("kinds")
 	if not kinds is Dictionary:
@@ -855,11 +860,11 @@ static func kit_errors(kit: Dictionary, min_kinds := 0, min_variants := 1) -> Ar
 		errors.append("kit has %d kinds, want at least %d" % [(kinds as Dictionary).size(), min_kinds])
 	for kind in kinds:
 		var def = kinds[kind]
-		if not def is Dictionary or not def.get("class") in [HERO, PROP]:
-			errors.append("kind %s has no class dress_hero or dress_prop" % kind)
+		if not def is Dictionary or not str(def.get("class")) in [HERO, PROP]:
+			errors.append("kind %s has no class dress_hero or dress_prop" % str(kind))
 			continue
 		if not def.get("tags") is Array:
-			errors.append("kind %s has no tags" % kind)
+			errors.append("kind %s has no tags" % str(kind))
 		var brief := float(BRIEF_LINE_KINDS.get(kind, 0.0))
 		if brief > 0.0 and not ((def.get("line_clear_m") is float or def.get("line_clear_m") is int) and float(def["line_clear_m"]) >= brief):
 			errors.append("kind %s is a brief line kind and needs line_clear_m of at least %.0f" % [kind, brief])
@@ -886,7 +891,7 @@ static func kit_errors(kit: Dictionary, min_kinds := 0, min_variants := 1) -> Ar
 
 
 static func expand(file: Dictionary, kit: Dictionary, park_map, ground: Callable, c: Context = null) -> Array:
-	if c == null:
+	if not is_instance_valid(c):
 		c = context(park_map, ground)
 	var out := []
 	c.use_ground_rows(file.get("ground_rows"))
@@ -911,7 +916,7 @@ static func expand(file: Dictionary, kit: Dictionary, park_map, ground: Callable
 			if v == "*":
 				var keys := variants.keys()
 				keys.sort()
-				v = String(keys[rng.randi() % keys.size()])
+				v = String(keys[posmod(rng.randi(), keys.size())])
 			var offset := Vector3(_pair(prop["at"]).x, 0.0, _pair(prop["at"]).y)
 			var flat := Basis(Vector3.UP, spot_yaw) * offset
 			var inst := _instance(String(spot["id"]), String(prop["kind"]), v, kit, Vector2(origin.x + flat.x, origin.y + flat.z),
@@ -926,7 +931,7 @@ static func expand(file: Dictionary, kit: Dictionary, park_map, ground: Callable
 
 # A file's "high_ground" names the kinds that stand only above a height: nothing grows where the diggers still were.
 static func _too_low(inst: Dictionary, high: Dictionary) -> bool:
-	return not high.is_empty() and inst["pos"].y < float(high["above_y"]) and (high["kinds"] as Array).has(inst["kind"])
+	return not high.is_empty() and (inst["pos"] as Vector3).y < float(high["above_y"]) and (high["kinds"] as Array).has(inst["kind"])
 
 
 static func _instance(vignette: String, kind: String, v: String, kit: Dictionary, at: Vector2, yaw: float, scale: float, tilt: float, ground: Callable, litter: bool) -> Dictionary:
@@ -1018,13 +1023,13 @@ static func _litter(litter: Dictionary, id: String, kit: Dictionary, c: Context,
 				var variants: Dictionary = kit["kinds"][kind]["variants"]
 				var names := variants.keys()
 				names.sort()
-				var inst := _instance("litter", kind, String(names[vr % names.size()]), kit, at, yaw, scale, 0.0, ground, true)
+				var inst := _instance("litter", kind, String(names[posmod(vr, names.size())]), kit, at, yaw, scale, 0.0, ground, true)
 				if not check_one(inst, c).is_empty():
 					continue
 				if _meets(feet, at, float(inst["radius"])):
 					continue
 				placed.append(at)
-				if LakeRows.wet(id, at, _height(ground, at)) and not kind in LakeRows.of(id)["stands"]:
+				if LakeRows.wet(id, at, _height(ground, at)) and not (LakeRows.of(id)["stands"] as Array).has(kind):
 					continue
 				out.append(inst)
 			carried = fmod(carried + length, spacing)
@@ -1071,11 +1076,11 @@ static func check_one(inst: Dictionary, c: Context) -> Array:
 	var p := Vector2(pos.x, pos.z)
 	var r: float = inst["radius"]
 	var height: float = inst["height"]
-	var hero: bool = inst["class"] == HERO
+	var hero: bool = String(inst["class"]) == HERO
 	var tall: bool = tier_of(inst) == "tall"
 	var fail := func(rule: String, detail: String) -> void:
 		out.append({"vignette": inst["vignette"], "kind": inst["kind"], "pos": pos, "rule": rule, "detail": detail})
-	if pos.y < c.map.sky_below():
+	if pos.y < float(c.map.sky_below()):
 		fail.call("open_sky", "under the net, where nobody rolls")
 	var edge := c.line_distance(p) - r
 	var tier_need := LINE_CLEAR_TALL_M if tall else (LINE_CLEAR_MID_M if height > LOW_HEIGHT_M else LINE_CLEAR_LOW_M)
@@ -1105,7 +1110,7 @@ static func check_one(inst: Dictionary, c: Context) -> Array:
 	if tall:
 		for row: Dictionary in c.scatter_rows:
 			if ParkMap.footprint_contains(row, p, r):
-				fail.call("scatter_row", "tall or hero inside scatter-dressed row %s" % row.get("id", "?"))
+				fail.call("scatter_row", "tall or hero inside scatter-dressed row %s" % str(row.get("id", "?")))
 				break
 	if not c.rect.grow(-r).has_point(p):
 		fail.call("play_rect", "outside the play rect")
@@ -1336,7 +1341,7 @@ static func _find_stand_in(variants: Dictionary, v: String) -> Array:
 	keys.sort()
 	for key in keys:
 		var sister: Dictionary = variants[key]
-		if key == v or not _all_generated(sister["lod"]):
+		if String(key) == v or not _all_generated(sister["lod"]):
 			continue
 		if float(sister["radius"]) <= float(own["radius"]) * STAND_IN_RADIUS \
 				and absf(float(sister["height"]) - float(own["height"])) <= float(own["height"]) * STAND_IN_HEIGHT:
@@ -1518,7 +1523,7 @@ static func heavable(inst: Dictionary) -> bool:
 
 static func tier_of(inst: Dictionary) -> String:
 	var height := float(inst["height"])
-	if inst["class"] == HERO or height > TALL_HEIGHT_M or "tall" in inst["tags"]:
+	if String(inst["class"]) == HERO or height > TALL_HEIGHT_M or (inst["tags"] as Array).has("tall"):
 		return "tall"
 	return "mid" if height > LOW_HEIGHT_M else "low"
 
@@ -1648,11 +1653,11 @@ func _kick(delta: float) -> void:
 		kicks.index(instances, kickable, views.filter(func(v): return v is MultiMeshInstance3D))
 	var height := func(x: float, z: float) -> float: return (_ground.call(x, z, 0.0) as Vector3).y
 	for kick: Dictionary in kicks.step(delta, ctx.player.shown_position(), ctx.player.state.velocity, Tuning.RADIUS, height):
-		prop_kicked.emit(kick["at"], kick["mode"], kick["speed"], kick["tags"])
+		prop_kicked.emit(kick["at"], kick["mode"], kick["speed"], kick["stuff"])
 	if not heaves.indexed:
 		heaves.index(instances, heavable, views)
 	for heave: Dictionary in heaves.step(delta, ctx.player.shown_position(), ctx.player.state.velocity, Tuning.RADIUS):
-		prop_heaved.emit(heave["at"], heave["what"], heave["speed"], heave["tags"])
+		prop_heaved.emit(heave["at"], heave["what"], heave["speed"], heave["stuff"])
 
 
 # Throws the nearest small things straight up and says where they stand, nearest first.

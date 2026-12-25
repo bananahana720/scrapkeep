@@ -2,6 +2,16 @@ extends "res://src/presentation/equipment_atlas.gd"
 
 # Each illustrated choice carries the same silhouette from its panel to the fitted slot.
 const PICTURES := preload("res://assets/ui/kit_pictures.svg")
+# The craft turns of the pilots one can play have a sheet of their own. Its frames count on from the shared one.
+const TURN_PICTURES := preload("res://assets/ui/kit_turns.svg")
+const TURN_MARKS := preload("res://assets/ui/kit_turn_marks.svg")
+const TURN_GRID := Vector2i(4, 3)
+const SHARED := COLUMNS * ROWS
+enum {
+	POLES_STAND = SHARED, WALL_PASS, WIRE_FENCE, STORM_HIT,
+	WIRE_RIDE, CALL_HOME, YARD_HOOK, STORM_THROUGH,
+	HORN_SPRINT, LASER_SPRINT, SHOT_ONWARD, ROW_SHOT,
+}
 const PALETTES := [
 	[Color("80ffdf"), Color("122a30")],
 	[Color("ffbd67"), Color("321e27")],
@@ -21,6 +31,9 @@ const TONES := [
 	0, 6, 1, 0, 5, 7,
 	6, 1, 3, 4, 1, 5,
 	3, 5, 4, 7, 0, 6,
+	0, 5, 3, 1,
+	7, 6, 4, 2,
+	5, 3, 0, 1,
 ]
 const LIGHTS := [
 	[Vector2(116, 177), Vector2(297, 72), Vector2(368, 158)],
@@ -71,10 +84,25 @@ const LIGHTS := [
 	[Vector2(151, 70), Vector2(304, 127), Vector2(328, 210)],
 	[Vector2(97, 150), Vector2(216, 84), Vector2(301, 196)],
 	[Vector2(127, 89), Vector2(281, 109), Vector2(185, 199)],
+	[Vector2(236, 60), Vector2(108, 148), Vector2(312, 92)],
+	[Vector2(142, 146), Vector2(327, 64), Vector2(230, 108)],
+	[Vector2(212, 120), Vector2(100, 62), Vector2(362, 62)],
+	[Vector2(236, 136), Vector2(154, 144), Vector2(338, 80)],
+	[Vector2(238, 130), Vector2(230, 68), Vector2(370, 86)],
+	[Vector2(212, 222), Vector2(212, 138), Vector2(382, 108)],
+	[Vector2(316, 132), Vector2(212, 40), Vector2(212, 234)],
+	[Vector2(196, 108), Vector2(306, 130), Vector2(204, 178)],
+	[Vector2(300, 140), Vector2(218, 132), Vector2(110, 60)],
+	[Vector2(300, 80), Vector2(138, 158), Vector2(308, 122)],
+	[Vector2(372, 94), Vector2(174, 138), Vector2(230, 128)],
+	[Vector2(238, 140), Vector2(318, 100), Vector2(60, 232)],
 ]
 
 
 static func face(frame: int) -> Dictionary:
 	var palette: Array = PALETTES[TONES[frame]]
-	return {"picture": choice_tile(PICTURES, frame), "mark": mark(frame), "lights": LIGHTS[frame],
+	var turn := frame - SHARED
+	var picture := choice_tile(PICTURES, frame) if turn < 0 else choice_tile(TURN_PICTURES, turn, TURN_GRID)
+	var emblem := mark(frame) if turn < 0 else choice_tile(TURN_MARKS, turn, TURN_GRID)
+	return {"picture": picture, "mark": emblem, "lights": LIGHTS[frame],
 		"ink": palette[0], "shadow": palette[1]}

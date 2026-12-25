@@ -18,7 +18,7 @@ signal booted(game)
 
 var tree: SceneTree
 var path := ""
-var table := Game.LAUNCH_TABLE
+var table: String = Game.LAUNCH_TABLE
 var game
 # A test game sweeps its folder when it goes. A player's profile is still there when the game is started again.
 var _profile := PackedByteArray()

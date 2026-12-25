@@ -73,6 +73,9 @@ const CONTRAPTION_KEYS := {
 const ROPE_SAG_M := 2.0
 # "hoop" on a cable: what the ring at its start is made of.
 const CABLE_HOOPS := ["ash"]
+# "mast" on a cable: what the masts at its two ends are made of.
+const CABLE_MASTS := ["iron"]
+# "ends_at_walls" on a glaze: its canvas goes into the foot of a terrace that stands in its way, and never up the wall.
 const CONTRAPTION_KINDS := ["barge", "lift", "launcher", "cable", "valve", "cracked_wall", "thermal", "cinder", "glaze", "sluice_valve", "water_tube", "catch_wall"]
 const CONTRAPTION_RECIPES := ["", "gauge", "geyser_vent", "cannon", "trebuchet", "lift_platform", "barge", "dust_devil"]
 
@@ -175,7 +178,7 @@ const TRACE_CLOTH := ["patch", "split_sail"]
 const TRACE_POINTS := ["track", "circle"]
 const TRACE_SPOT_FIELDS := {"at": "v2", "yaw_deg": "n"}
 const TRACE_BESIDE_FIELDS := {
-	"beside": ["crumbs", "glove", "boot_print", "grease", "hello"],
+	"beside": ["crumbs", "glove", "boot_print", "grease", "hello", "punched_board"],
 	"beside_at": "v2",
 }
 const MUSIC_LAYER_PREFIX := "layer_"
@@ -376,11 +379,19 @@ static func read_file(path: String) -> Dictionary:
 	return {"data": parsed, "errors": []}
 
 
+# Parks are read on several threads, and Godot 4.7.2 crashes when two of them run the same operator on an untyped
+# value for the first time. The rows of a plan are untyped throughout, so one plan is checked at a time.
+static var _checking := Mutex.new()
+
+
 static func load_park(path: String, ctx: Dictionary = {}) -> Dictionary:
 	var read := read_file(path)
-	if not read["errors"].is_empty():
+	if not (read["errors"] as Array).is_empty():
 		return read
-	return {"data": read["data"], "errors": validate(read["data"], ctx)}
+	_checking.lock()
+	var errors := validate(read["data"], ctx)
+	_checking.unlock()
+	return {"data": read["data"], "errors": errors}
 
 
 static func describe(errors: Array) -> String:
@@ -436,8 +447,9 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		_fields(out, "air", park["air"], AIR_FIELDS)
 	if park.has("far_rooms"):
 		_fields(out, "park", park, {"far_rooms": "b"})
-	if park.has("wall_stands"):
-		_fields(out, "park", park, {"wall_stands": "b"})
+	for flag: String in ["wall_stands", "road_stones"]:
+		if park.has(flag):
+			_fields(out, "park", park, {flag: "b"})
 	if park.has("fall_rows"):
 		_fall_rows(out, park, homes)
 	if park.has("outer_places"):
@@ -603,6 +615,10 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 			_add(out, id, "sag", "sag_m draws a cable as a steel rope that hangs 0 to %s m" % ROPE_SAG_M)
 		if row.has("hoop") and not (row["kind"] == "cable" and row["hoop"] in CABLE_HOOPS):
 			_add(out, id, "hoop", "only a cable has a hoop, made of one of %s" % str(CABLE_HOOPS))
+		if row.has("mast") and not (row["kind"] == "cable" and row["mast"] in CABLE_MASTS):
+			_add(out, id, "mast", "only a cable has masts, made of one of %s" % str(CABLE_MASTS))
+		if row.has("ends_at_walls") and not (row["kind"] == "glaze" and row["ends_at_walls"] is bool):
+			_add(out, id, "ends_at_walls", "only the canvas of a glaze ends at walls")
 		for key in CONTRAPTION_KEYS[row["kind"]]:
 			if not row.has(key):
 				_add(out, id, "missing", "%s contraption needs %s" % [row["kind"], key])
@@ -952,6 +968,9 @@ static func _stay_row(out: Array, id: String, row: Dictionary, events: Dictionar
 			_add(out, id, "off", "calls %s, which is off in this park and not started by hand" % call_row["event"])
 		if float(call_row["every_s"]) != 0.0 and float(call_row["every_s"]) < STAY_MIN_EVERY_S:
 			_add(out, id, "range", "a call comes once (0) or at least %d s apart" % int(STAY_MIN_EVERY_S))
+	if not row.get("strikes", []) is Array:
+		_add(out, id, "type", "strikes %s is not a list" % str(row["strikes"]))
+		return
 	for strike in row.get("strikes", []):
 		if _fields(out, id, strike, STAY_STRIKE_FIELDS) and not events.values().any(func(event): return event["effect"].has("needles")):
 			_add(out, id, "strikes", "no storm with needles in this park")
@@ -983,6 +1002,10 @@ static func _release(out: Array, park: Dictionary, contraptions: Dictionary, act
 		_add(out, "release", "range", "the yard needs a width and a length")
 	elif _is_vec(stand, 3) and not Rect2(yard[0], yard[1], yard[2], yard[3]).has_point(Vector2(stand[0], stand[2])):
 		_add(out, "release", "yard", "the Warden's stand is not in its yard")
+	var smash = park.get("destructible_rows", [])
+	if not smash is Array or (smash as Array).any(func(piece): return not piece is Dictionary):
+		_add(out, "destructible_rows", "type", "destructible_rows is not a list of rows")
+		return
 	var pieces: Array = park.get("destructible_rows", []).map(func(piece): return piece.get("id", ""))
 	for id in jobs:
 		_fields(out, id, jobs[id]["outlet"], JOB_OUTLET_FIELDS)
@@ -1167,6 +1190,9 @@ static func _park_row(out: Array, id: String, row: Dictionary, homes: Dictionary
 		_add(out, id, "wall", "wall needs a radius over its curl and an arc that runs forward")
 	if row.has("roped") and not row["roped"] is bool:
 		_add(out, id, "type", "roped %s is no bool" % str(row["roped"]))
+	# A canopy's low end with nothing in front of it to land on: torn cloths hang down there.
+	if row.has("hem") and (not row["hem"] is bool or row["stamp"] != "canopy"):
+		_add(out, id, "hem", "hem is a bool and belongs to a canopy")
 	if row.has("stones_off_m"):
 		if row["element"] != "ground":
 			_add(out, id, "stones_off_m", "stones_off_m belongs on a ground row; loose stones already keep off a %s" % row["element"])
@@ -1553,7 +1579,7 @@ static func _is_num(value) -> bool:
 
 
 static func _is_vec(value, n: int) -> bool:
-	if not value is Array or value.size() != n:
+	if not value is Array or (value as Array).size() != n:
 		return false
 	for v in value:
 		if not _is_num(v):

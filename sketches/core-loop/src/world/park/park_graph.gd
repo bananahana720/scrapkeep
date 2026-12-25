@@ -55,7 +55,7 @@ var _hn := PackedInt32Array()
 
 static func read(path: String):
 	var file := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
-	if file == null:
+	if not is_instance_valid(file):
 		return null
 	var bytes := PackedByteArray()
 	while not file.eof_reached():
@@ -70,7 +70,7 @@ static func read(path: String):
 static func from_bytes(bytes: PackedByteArray):
 	var s := StreamPeerBuffer.new()
 	s.data_array = bytes
-	if bytes.size() < 24 or s.get_data(4)[1].get_string_from_ascii() != MAGIC:
+	if bytes.size() < 24 or (s.get_data(4)[1] as PackedByteArray).get_string_from_ascii() != MAGIC:
 		return null
 	var version := s.get_u32()
 	if version < MIN_VERSION or version > VERSION:
@@ -94,7 +94,7 @@ static func from_bytes(bytes: PackedByteArray):
 	g.to = _ints(s, edges)
 	g.length = _floats(s, edges)
 	g.ride = _ints(s, edges)
-	if g.off[nodes] != edges:
+	if int(g.off[nodes]) != edges:
 		return null
 	if version >= 2:
 		g.node_zone = _ints(s, nodes)
@@ -297,8 +297,8 @@ func nearest(at) -> int:
 			best_d = d
 			best = n
 	var c := lattice_index(p.x, p.z)
-	var ci := c % SIDE
-	var cj := c / SIDE
+	var ci := posmod(c, SIDE)
+	var cj := floori(float(c) / SIDE)
 	for dj in range(-2, 3):
 		for di in range(-2, 3):
 			var i := ci + di
@@ -529,7 +529,7 @@ func inside_nodes(f: Dictionary) -> PackedInt32Array:
 
 
 func footprint_nodes(row: Dictionary, start: int, count: int) -> PackedInt32Array:
-	if row["y"] != null:
+	if typeof(row["y"]) != TYPE_NIL:
 		var deck := PackedInt32Array()
 		for o in range(start, start + count):
 			deck.append(o)
@@ -544,7 +544,7 @@ func site_node(park: Dictionary, row_index: Dictionary, deck_start: PackedInt32A
 	if row_index.has(site):
 		var k: int = row_index[site]
 		var row: Dictionary = park["park_rows"][k]
-		if row["y"] != null and deck_count[k] > 0:
+		if typeof(row["y"]) != TYPE_NIL and deck_count[k] > 0:
 			var deck := PackedInt32Array()
 			for o in range(deck_start[k], deck_start[k] + deck_count[k]):
 				deck.append(o)
