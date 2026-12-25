@@ -505,13 +505,25 @@ func _deeds() -> void:
 	_t.check("wherever its place is, there is one plate and none is cut off", cut.is_empty(), str(cut).left(400))
 	# The ball itself high in the picture, right before the place.
 	var lens := _cam.global_transform
+	var on_ball := []
+	var beside_ball := 0
 	for tilt in 12:
 		_cam.look_at_from_position(Vector3(0.0, 3.0, 9.0), Vector3(0.0, 1.0 - tilt * 0.7, 0.0))
 		warden.place = Vector3(0.0, 1.0, -2.0)
 		shown = _shown(warden)
 		if shown.size() != 1 or (shown[0].has("box") and not whole.encloses(shown[0].box)):
 			cut.append([tilt, shown])
+		if shown.size() == 1 and shown[0].has("box"):
+			beside_ball += 1
+			var ball := Ball.new().shown_position()
+			var middle := _cam.unproject_position(ball)
+			var wide := middle.distance_to(_cam.unproject_position(ball + _cam.global_basis.x * EdgeMarkers.Tuning.RADIUS))
+			var half: float = shown[0].box.size.x * 0.5
+			var point: Vector2 = shown[0].box.get_center() + Vector2.DOWN * half * (EdgeMarkers.HEAD_DISC + EdgeMarkers.HEAD_POINT) / EdgeMarkers.HEAD_DISC
+			if point.distance_to(middle) < wide or shown[0].box.get_center().distance_to(middle) < wide + half:
+				on_ball.append([tilt, snappedf(point.distance_to(middle) - wide, 0.1)])
 	_t.check("nor over a ball that is high in the picture", cut.is_empty(), str(cut).left(400))
+	_t.check("and neither the plate nor its point lies on the ball", on_ball.is_empty() and beside_ball > 0, "%s of %d" % [on_ball, beside_ball])
 	_cam.global_transform = lens
 	warden.free()
 

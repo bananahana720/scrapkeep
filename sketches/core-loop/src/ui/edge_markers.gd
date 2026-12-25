@@ -713,7 +713,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 				projected = _off_ball(projected, half + BossSpot.RIM, cam, ball_at)
 			elif deed:
 				half = HEAD_DISC * target.swell
-				projected = _over_ball(projected + Vector2.UP * (half + HEAD_POINT * target.swell), half, cam, ball_at)
+				projected = _over_ball(projected + Vector2.UP * (half + HEAD_POINT * target.swell), _deed_reach(half), cam, ball_at)
 			_group(groups, {"head": target.get("head", ""), "box": Rect2(projected - Vector2(half, half), Vector2(half, half) * 2.0), "here": strike, "ring": strike and not _here_close,
 				"color": color if seen else Color(color, color.a * HIDDEN_ALPHA),
 				"tag": String(target.get("tag", "")) if seen and job else "", "seen": seen, "targets": [target]})
@@ -739,7 +739,10 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			# Whole on its place or at the edge, never cut off and never under a panel.
 			var air := DEED_CLEAR if _deed_away else 0.0
 			var stands := _slid(group.box, room.grow(-air))
-			if not _free(mark_rect(stands, "").grow(air), room, taken):
+			var middle := stands.get_center()
+			# Slid down from the top it may come to lie on the ball again.
+			var on_ball := _off_ball(middle, _deed_reach(stands.size.x * 0.5) - 1.0, cam, ball_at) != middle
+			if on_ball or not _free(mark_rect(stands, "").grow(air), room, taken):
 				deed_away = true
 				for target in group.targets:
 					next_latched[_latch_key(target)] = true
@@ -863,6 +866,11 @@ func _off_ball(at: Vector2, reach: float, cam: Camera3D, ball: Vector3) -> Vecto
 	var middle := cam.unproject_position(ball)
 	var room := middle.distance_to(cam.unproject_position(ball + cam.global_basis.x * Tuning.RADIUS)) + reach
 	return at if at.distance_to(middle) >= room else BossSpot.clear_of(at, middle, room)
+
+
+# From the middle of a plate this wide to the end of its point, dark edge and all.
+static func _deed_reach(half: float) -> float:
+	return half * (HEAD_DISC + HEAD_POINT) / HEAD_DISC + DEED_RIM * 1.6
 
 
 # A plate that would lie on the ball goes up until it stands clear of it, never aside or under it.
