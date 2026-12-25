@@ -82,6 +82,8 @@ const LATCH_DIM := 0.12
 const BODY_WIDTH := 1000.0
 # How far the plate behind a block of numbers reaches past it.
 const PLATE_PAD := Vector2(UiTokens.GAP_XXL, UiTokens.GAP_L + UiTokens.GAP_XS)
+# Paper has no rivets to keep clear of, so it ends before the lines over it and the sheet beside it.
+const PAPER_PAD := Vector2(UiTokens.GAP_XL, UiTokens.GAP_S)
 # The run ledger's window onto its lines; the rest scrolls.
 const LEDGER_WINDOW := 116.0
 # A won run's page keeps this much of the screen clear above its title and under its buttons, which is
@@ -2201,7 +2203,7 @@ func _summary_stats() -> void:
 		group.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		group.add_theme_constant_override("separation", UiTokens.GAP_S)
 		group.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var sheet := PageShell.attach_plate_backing(group, UiTokens.Hand.KEEPER, 0.0, PLATE_PAD)
+		var sheet := PageShell.attach_plate_backing(group, UiTokens.Hand.KEEPER, 0.0, PLATE_PAD if Makers.pages == "" else PAPER_PAD)
 		if block[0] != "":
 			var head := _label(STAT_WORD_FONT)
 			head.text = block[0]
