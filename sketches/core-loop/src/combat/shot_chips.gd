@@ -1,9 +1,10 @@
 extends Node3D
 
-# What a charge knocks off the thing it lay against: sparks and torn bits from metal, stones from rock, splinters from
-# wood, clods from sand, drops from water. Everything flies out to both sides and up, so it shows the hit and does not
-# hide it. Two fixed pools, one of them for soft puffs; the shader does the flying, so a charge costs a few writes and
-# the frames after it next to nothing. Drawn under every danger mark, and gives off no light.
+# What a shot or a charge knocks off the thing it hits: sparks and torn bits from metal, shards and dust from rock,
+# splinters from wood, clods from sand, drops from water. Everything flies from the point of contact to one side and
+# a little up, off metal also back the way the shot came, so it shows the hit and does not hide it. Two fixed pools; the shader does the
+# flying, so a shot costs a few writes and the frames after it next to nothing. Drawn under every danger mark, and
+# gives off no light.
 
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -16,27 +17,35 @@ const CLOCK := 8.0
 const FALL := 22.0
 # How far from its middle a charge's pieces start, in reaches: past the machine it lies under.
 const BLAST_START := 0.4
+# So many hits in one picture throw all they have, the next ones a share of it, and those past MOST_HITS nothing: against a
+# pack nobody counts the bits, and each of them costs time in the very picture in which everything lands.
+const FULL_HITS := 2
+const MOST_HITS := 4
+const CROWDED := 0.34
 const NONE := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO)
 
 # One row per layer of what flies. "streak" lies along its flight, "tumble" turns over, "puff" is soft and faces the eye.
-# `out` and `up` are metres a second, `dark` is how far the tone goes towards charcoal, `big` how much larger the pieces
-# are than `size`. Clods and stones are few, because dark lumps over a machine hide it.
+# `out` and `up` are metres a second, `dark` is how far the tone goes towards charcoal. `back` is how fast it
+# bounces back off a machine, `off` its rise there, small enough that it soon falls. `charge` is how many a charge
+# throws, `big` how much larger they are then: clods and stones are few, because dark lumps over a machine hide it.
 const THROWN := {
 	"metal": [
-		{"shape": "streak", "count": 14, "big": 1.4, "size": Vector3(0.09, 0.09, 0.7), "out": Vector2(4.0, 9.0), "up": Vector2(0.5, 4.0), "life": 0.3, "tone": Palette.SAND, "dark": 0.0},
-		{"shape": "tumble", "count": 6, "big": 1.6, "size": Vector3(0.26, 0.06, 0.18), "out": Vector2(2.5, 5.5), "up": Vector2(2.5, 5.0), "life": 0.6, "tone": Palette.STEEL, "dark": 0.2},
+		{"shape": "streak", "count": 7, "charge": 14, "big": 1.4, "size": Vector3(0.09, 0.09, 0.7), "out": Vector2(4.0, 9.0), "back": Vector2(4.0, 8.0), "off": Vector2(-2.5, 1.5), "up": Vector2(0.5, 4.0), "life": 0.3, "tone": Palette.SAND, "dark": 0.0},
+		{"shape": "tumble", "count": 3, "charge": 6, "big": 1.6, "size": Vector3(0.26, 0.06, 0.18), "out": Vector2(2.5, 5.5), "back": Vector2(2.0, 4.0), "off": Vector2(-1.0, 2.0), "up": Vector2(2.5, 5.0), "life": 0.6, "tone": Palette.STEEL, "dark": 0.2},
 	],
 	"rock": [
-		{"shape": "tumble", "count": 4, "big": 1.8, "size": Vector3(0.2, 0.14, 0.26), "out": Vector2(1.5, 5.0), "up": Vector2(4.0, 9.0), "life": 0.7, "tone": Palette.SANDSTONE, "dark": 0.3},
+		{"shape": "tumble", "count": 6, "charge": 4, "big": 1.8, "size": Vector3(0.2, 0.14, 0.26), "out": Vector2(1.5, 5.0), "up": Vector2(4.0, 9.0), "life": 0.7, "tone": Palette.SANDSTONE, "dark": 0.3},
+		{"shape": "puff", "count": 3, "charge": 0, "big": 1.0, "size": Vector3.ONE * 0.9, "out": Vector2(0.5, 1.6), "up": Vector2(0.8, 2.4), "life": 0.5, "tone": Palette.SANDSTONE, "dark": 0.1},
 	],
 	"wood": [
-		{"shape": "tumble", "count": 16, "big": 1.6, "size": Vector3(0.07, 0.05, 0.5), "out": Vector2(2.0, 6.0), "up": Vector2(4.5, 9.5), "life": 0.7, "tone": Palette.SAND, "dark": 0.15},
+		{"shape": "tumble", "count": 8, "charge": 16, "big": 1.6, "size": Vector3(0.07, 0.05, 0.5), "out": Vector2(2.0, 6.0), "up": Vector2(4.5, 9.5), "life": 0.7, "tone": Palette.SAND, "dark": 0.15},
 	],
 	"sand": [
-		{"shape": "tumble", "count": 4, "big": 2.4, "size": Vector3(0.14, 0.12, 0.14), "out": Vector2(1.0, 3.5), "up": Vector2(4.0, 8.0), "life": 0.6, "tone": Palette.SANDSTONE, "dark": 0.2},
+		{"shape": "tumble", "count": 4, "charge": 4, "big": 2.4, "size": Vector3(0.14, 0.12, 0.14), "out": Vector2(1.0, 3.5), "up": Vector2(4.0, 8.0), "life": 0.6, "tone": Palette.SANDSTONE, "dark": 0.2},
+		{"shape": "puff", "count": 3, "charge": 0, "big": 1.0, "size": Vector3.ONE * 0.8, "out": Vector2(0.4, 1.4), "up": Vector2(1.4, 3.6), "life": 0.5, "tone": Palette.SAND, "dark": 0.1},
 	],
 	"water": [
-		{"shape": "streak", "count": 26, "big": 1.5, "size": Vector3(0.1, 0.1, 0.45), "out": Vector2(0.5, 2.5), "up": Vector2(7.0, 12.0), "life": 0.7, "tone": Palette.ICE, "dark": 0.1},
+		{"shape": "streak", "count": 9, "charge": 26, "big": 1.5, "size": Vector3(0.1, 0.1, 0.45), "out": Vector2(0.5, 2.5), "up": Vector2(7.0, 12.0), "life": 0.7, "tone": Palette.ICE, "dark": 0.1},
 	],
 }
 
@@ -78,8 +87,10 @@ void fragment() {
 }
 """
 
-# The flight of every piece the latest charge threw.
+# The flight of every piece the latest hit threw.
 var last: Array[Vector3] = []
+# The colour each of them has, as it is drawn.
+var last_tones: Array[Color] = []
 
 var _hard: MultiMesh
 var _soft: MultiMesh
@@ -88,6 +99,8 @@ var _next := {}
 # Which hit each place in a pool belongs to, so a spent hit never takes away a newer one's piece.
 var _owner := {}
 var _hits := 0
+var _in_picture := 0
+var _opacity := -1.0
 var _thrown: Array = []
 var _now := 0.0
 var _side := 1.0
@@ -111,6 +124,34 @@ func build() -> void:
 	set_process(false)
 
 
+# A shot flying along `flight` met `stuff` at this point. `normal` is the wall it met; off a
+# machine, which gives none, the bits bounce back towards the shooter and to both sides. `share` scales how much comes off,
+# `sparks` how strongly this gun makes it fly: more pieces, larger ones, and further out past the machine's sides.
+# `tone` is the pilot's colour; without one each piece keeps its own.
+func strike(stuff: String, at: Vector3, flight: Vector3, normal := Vector3.ZERO, share := 1.0, sparks := 1.0, tone := Color.TRANSPARENT) -> void:
+	_in_picture += 1
+	if _in_picture > MOST_HITS:
+		last.clear()
+		last_tones.clear()
+		return
+	if _in_picture > FULL_HITS:
+		share *= CROWDED
+	var across := flight.cross(Vector3.UP).normalized()
+	if across == Vector3.ZERO:
+		across = Vector3.RIGHT
+	if normal == Vector3.ZERO:
+		var back := -Vector3(flight.x, 0.0, flight.z).normalized()
+		_throw(stuff, at, "count", share * sparks, func(out: float, row: Dictionary) -> Vector3:
+			_side = -_side
+			out *= sqrt(sparks)
+			return across * _side * out + back * _rng.randf_range(row["back"].x, row["back"].y) if row.has("back") else across * _side * out, 0.0, sqrt(sparks), "off", tone)
+		return
+	var off := Vector3(normal.x, 0.0, normal.z)
+	_throw(stuff, at, "count", share, func(out: float, _row: Dictionary) -> Vector3:
+		var way := 1.0 if _rng.randf() < 0.5 else -1.0
+		return across * way * out + off * _rng.randf_range(1.0, 3.0))
+
+
 # A charge went off on `stuff`. Its pieces leave to both sides of `sight`, the way the player looks at it, and start
 # clear of the middle, so none of them ever stands between the player and what the charge hit.
 func blast(stuff: String, at: Vector3, reach: float, sight := Vector3.FORWARD) -> void:
@@ -118,7 +159,7 @@ func blast(stuff: String, at: Vector3, reach: float, sight := Vector3.FORWARD) -
 	if across == Vector3.ZERO:
 		across = Vector3.RIGHT
 	var hard := clampf(reach / 3.0, 0.8, 1.6)
-	_throw(stuff, at, func(out: float) -> Vector3:
+	_throw(stuff, at, "charge", 1.0, func(out: float, _row: Dictionary) -> Vector3:
 		_side = -_side
 		return across.rotated(Vector3.UP, _rng.randf_range(-0.6, 0.6)) * _side * (out + 3.0) * hard, reach * BLAST_START)
 
@@ -127,6 +168,7 @@ func clear() -> void:
 	for burst in _thrown:
 		_drop(burst)
 	_thrown.clear()
+	_in_picture = 0
 	last.clear()
 	hide()
 	set_process(false)
@@ -142,7 +184,12 @@ func warm_views() -> Array[Node3D]:
 	var out: Array[Node3D] = []
 	for child in get_children():
 		var view := child.duplicate() as MultiMeshInstance3D
-		var one: MultiMesh = view.multimesh.duplicate()
+		var many: MultiMesh = child.multimesh
+		var one := MultiMesh.new()
+		one.transform_format = many.transform_format
+		one.use_colors = many.use_colors
+		one.use_custom_data = many.use_custom_data
+		one.mesh = many.mesh
 		one.instance_count = 1
 		one.set_instance_transform(0, Transform3D.IDENTITY)
 		view.multimesh = one
@@ -151,37 +198,49 @@ func warm_views() -> Array[Node3D]:
 	return out
 
 
-func _throw(stuff: String, at: Vector3, way: Callable, start: float) -> void:
+func _throw(stuff: String, at: Vector3, many_of: String, times: float, way: Callable, start := 0.0, larger := 1.0,
+		rise := "up", own := Color.TRANSPARENT) -> void:
 	build()
 	last.clear()
+	last_tones.clear()
 	_hits += 1
 	for row: Dictionary in THROWN.get(stuff, []):
+		if int(row[many_of]) == 0:
+			continue
+		var big := float(row["big"]) if many_of == "charge" else larger
 		var many := _soft if row["shape"] == "puff" else _hard
-		var tone: Color = (row["tone"] as Color).lerp(Palette.CHARCOAL, float(row["dark"])).srgb_to_linear()
+		var lift: Vector2 = row.get(rise, row["up"])
+		var tone: Color = (own if own.a > 0.0 else row["tone"] as Color).lerp(Palette.CHARCOAL, float(row["dark"])).srgb_to_linear()
 		tone.a = float(row["life"]) + (2.0 if row["shape"] == "streak" else 0.0)
 		var spots := PackedInt32Array()
 		# Half as many streaks when flashes are reduced: they are the brightest thing here.
-		var count := float(row["count"]) * (0.5 if FlashGuard.on and row["shape"] == "streak" else 1.0)
+		var count := float(row[many_of]) * times * (0.5 if FlashGuard.on and row["shape"] == "streak" else 1.0)
 		for i in maxi(1, roundi(count)):
-			var flight: Vector3 = way.call(_rng.randf_range(row["out"].x, row["out"].y))
+			var flight: Vector3 = way.call(_rng.randf_range(row["out"].x, row["out"].y), row)
 			var from := at + Vector3(flight.x, 0.0, flight.z).normalized() * start
-			flight.y = _rng.randf_range(row["up"].x, row["up"].y)
+			flight.y = _rng.randf_range(lift.x, lift.y)
 			var spot: int = _next[many]
 			_next[many] = (spot + 1) % many.instance_count
-			many.set_instance_transform(spot, Transform3D(Basis.from_scale(row["size"] * float(row["big"]) * _rng.randf_range(0.75, 1.3)), from))
+			many.set_instance_transform(spot, Transform3D(Basis.from_scale(row["size"] * big * _rng.randf_range(0.75, 1.3)), from))
 			many.set_instance_color(spot, tone)
 			many.set_instance_custom_data(spot, Color(flight.x, flight.y, flight.z, _now))
 			_owner[many][spot] = _hits
 			spots.append(spot)
 			last.append(flight)
+			last_tones.append(tone)
 		_thrown.append({"many": many, "at": spots, "left": float(row["life"]), "hit": _hits})
-	for look in _looks:
-		look.set_shader_parameter("opacity", FlashGuard.info(1.0))
-	show()
-	set_process(true)
+	var shows := FlashGuard.info(1.0)
+	if shows != _opacity:
+		_opacity = shows
+		for look in _looks:
+			look.set_shader_parameter("opacity", shows)
+	if not visible:
+		show()
+		set_process(true)
 
 
 func _process(delta: float) -> void:
+	_in_picture = 0
 	_now = fmod(_now + delta, CLOCK)
 	for look in _looks:
 		look.set_shader_parameter("now", _now)

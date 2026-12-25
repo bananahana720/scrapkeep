@@ -29,7 +29,7 @@ const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const LIMIT_S := 12.0
 const OFFSET := Vector3(8.0, 0.0, 0.0)
 const FRACTIONS := [0.25, 0.5, 0.95]
-const LAST_STAGE := 7
+const LAST_STAGE := 8
 # Two ticks at 60 Hz.
 const WARNING_SPARE_S := 0.034
 const HALF_CHARGED := 0.5
@@ -142,6 +142,8 @@ func _next_stage() -> bool:
 			_hits = []
 			_spawn("chaser", OFFSET)
 			_units[0].hit_player.connect(func(amount: float, shove: Vector3) -> void: _hits.append([amount, shove.snappedf(0.01)]))
+		8:
+			_spawn("chaser", OFFSET)
 	return false
 
 
@@ -249,6 +251,12 @@ func _observe() -> void:
 		7:
 			if not _hits.is_empty() and state == "recover":
 				_stage_done = true
+		8:
+			# A ball that is fast as the wind-up begins: it leaves, and only the length of this warning is asked for.
+			if state == "chase":
+				_game.player.reset_to(_ball, Vector3.LEFT * (Chaser.PATIENT_BELOW + 2.0))
+			elif _seen.has("recover"):
+				_stage_done = true
 
 
 # Each tick of the wind-up, the fact's progress must be the lobber's public charge, and it only climbs.
@@ -348,6 +356,8 @@ func _judge() -> void:
 			_judge_warning("counter_warning", facts, TelegraphRecord.window_of("mag_trapper").startup)
 		7:
 			_judge_damage()
+		8:
+			_judge_warning("chaser_fast_ball_warning", _log[0], TelegraphRecord.window_of("chaser").startup)
 		6:
 			_report("counter_cancel", _phases(0) == ["windup", "cancelled"], "a knocked counter wind-up publishes %s" % [_phases(0)])
 
@@ -362,7 +372,7 @@ func _judge_chaser_pair() -> void:
 		for f in facts:
 			ids[f["instance"]] = true
 		_report("chaser%d_one_instance" % i, ids.size() == 1, "one instance across the attack: %s" % [ids.keys()])
-		_judge_warning("chaser%d_warning" % i, facts, TelegraphRecord.window_of("chaser").startup)
+		_judge_warning("chaser%d_warning" % i, facts, Chaser.PATIENT_WINDUP)
 	_report("chaser_lane", _lane == {"length": Chaser.LUNGE_LENGTH, "width": Chaser.LUNGE_WIDTH}, "the lane is %s" % _lane)
 	var a: Array = _log[0]
 	var b: Array = _log[1]

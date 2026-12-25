@@ -118,7 +118,12 @@ func warm_views() -> Array[Node3D]:
 	var out: Array[Node3D] = []
 	for child in get_children():
 		var view := child.duplicate() as MultiMeshInstance3D
-		var one: MultiMesh = view.multimesh.duplicate()
+		var many: MultiMesh = child.multimesh
+		var one := MultiMesh.new()
+		one.transform_format = many.transform_format
+		one.use_colors = many.use_colors
+		one.use_custom_data = many.use_custom_data
+		one.mesh = many.mesh
 		one.instance_count = 1
 		one.set_instance_transform(0, Transform3D.IDENTITY)
 		view.multimesh = one

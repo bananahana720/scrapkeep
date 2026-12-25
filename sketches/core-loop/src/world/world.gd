@@ -1804,9 +1804,10 @@ func director_held(dismiss_left := false) -> int:
 		if limited:
 			_tell_yard(enemy, spot, ball)
 		var kind = enemy.get("kind")
-		if Director.holds(String(kind) if kind != null else "", spot, ball):
+		var named := String(kind) if kind != null else ""
+		if Director.holds(named, spot, ball):
 			held += 1
-			if director.is_large(String(kind)):
+			if director.is_large(named):
 				large += 1
 	director.large_near = large
 	return Director.held_count(held, total, director.total_cap())
@@ -2024,6 +2025,12 @@ func _on_reward_chosen(_part_id: String) -> void:
 	player.set_velocity_now(start)
 	launch.fire(player.ball_position(), velocity, start)
 	ctx.events.launched.emit(velocity)
+
+
+# Whether a ride has the ball just now: a cable, a launcher's arc, or the water out of the park.
+func carries_ball() -> bool:
+	return is_instance_valid(ride) or is_instance_valid(launch) and launch.flying() \
+		or is_instance_valid(ctx.flow) and ctx.flow.ride_carrying()
 
 
 func _hold_ride(delta: float) -> void:

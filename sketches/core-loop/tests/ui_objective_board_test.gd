@@ -328,6 +328,7 @@ func _bar_keys() -> void:
 		"points": {"harpoon": ahead, "winch": ahead, "boost": ahead, "interact": ahead, "jump": ahead}}
 	# A tool stands on the bar once the player has met it.
 	_game.events.prompt_shown.emit("boost")
+	_game.events.prompt_shown.emit("slam")
 	glyphs.step(2.0, view)
 	_hud._process(0.0)
 	var bar = _hud.ability_bar

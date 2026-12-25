@@ -9,6 +9,7 @@ const Footprint := preload("res://src/combat/enemy_footprint.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
+const Warden := preload("res://src/combat/warden.gd")
 const Camps := preload("res://src/world/enemy_camp_bodies.gd")
 const Pieces := preload("res://src/world/destructibles.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -19,7 +20,7 @@ const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 
 const SOLID := 1 << 27
 const DRAWN := 1 << 28
-const FLOOR_Y := 50.0
+const FLOOR_Y := 400.0
 const START := 12.0
 const LIMIT := 0.25
 # Over the whole blow the drawing and the solid may be this far apart, either way. Only the round hull in the middle
@@ -30,6 +31,14 @@ const POSE_STEP := 0.02
 const WOUND_UP := {"drill_crew": 0.8}
 # Machines whose solid follows their drawing through a blow.
 const FITTED := ["mag_trapper", "hooker", "ramp_flipper", "drill_crew", "lamp_swarm"]
+# The Wardens that wear a body, each with the heights from his middle at which a ball meets him. One that is part of its
+# place, at the Dam and in the Flume, has neither body nor solid without that place.
+const WARDENS := [
+	{"family": "mind", "stage": 5, "mounting": "under_island", "heights": [-5.0, -1.0, 2.0]},
+	{"family": "mind", "stage": 6, "mounting": "spires", "heights": [-1.0, 3.0, 6.0]},
+	{"family": "swarm", "stage": 3, "mounting": "headframe", "heights": [-0.5, 2.0, 5.0]},
+	{"family": "swarm", "stage": 4, "mounting": "sinkhole", "heights": [-0.5, 2.0, 5.0]},
+]
 const NON_BODY := {
 	"DeckContact": "anchor crew projected shadow",
 	"DrillContacts": "drill crew projected shadows",
@@ -56,6 +65,8 @@ func _run() -> void:
 	await process_frame
 	game.ctx.calm = true
 	for kind in Roster.ROWS.keys() + Rogue.ROWS.keys():
+		if kind == "warden":
+			continue
 		var enemy = game.ctx.spawner.spawn_enemy(kind, Vector3.UP * FLOOR_Y)
 		if not t.check(kind + " spawned its own model", enemy != null and enemy.kind == kind):
 			continue
@@ -79,6 +90,8 @@ func _run() -> void:
 				enemy.global_position = Vector3.UP * (FLOOR_Y + enemy.half_height)
 				await _measure(kind + str(factor), enemy)
 		enemy.free()
+	for row in WARDENS:
+		await _warden(row)
 	for kind in Footprint.PARTS:
 		if PackMuster.governs(kind) and Roster.is_world_kind(kind):
 			await _ranked_contacts(kind)
@@ -87,6 +100,7 @@ func _run() -> void:
 	for hz in [60, 90, 120]:
 		_solid_waits_for_the_ball(hz)
 		_back_follows_the_picture(hz)
+		_two_let_the_ball_out(hz)
 	for kind in MachineBody.GIVES_WAY:
 		for hz in [60, 90, 120]:
 			_arm_gives_way(kind, hz)
@@ -101,6 +115,26 @@ func _run() -> void:
 	await _glance()
 	game.free()
 	quit(t.verdict())
+
+
+# He is spawned bare. Only a fight gives him his body, and the solid that goes with it.
+func _warden(row: Dictionary) -> void:
+	var up := Vector3.UP * (FLOOR_Y + 20.0)
+	var spec: Dictionary = game.ctx.spawner.fleet.dress("warden", {"family": row.family, "stage": row.stage, "plating": 90.0, "hp": 9999.0})
+	spec.merge({"harpoon_anchor": true, "family": row.family, "mounting": row.mounting, "variant": "", "park_landmark": true,
+		"anchor": [up.x, up.y, up.z]}, true)
+	spec.erase("fleet")
+	var warden = Warden.new()
+	game.ctx.root.add_child(warden)
+	warden.setup(game.player, game.ctx.terrain, game.ctx.root, func() -> bool: return false, 1.0, spec)
+	for i in 20:
+		await physics_frame
+	warden.set_physics_process(false)
+	warden.collision_layer = SOLID
+	if t.check("warden %s wears a body with its solid" % row.mounting, warden.has_node("HeroWarden") and warden.get_shape_owners().size() > 1):
+		for height: float in row.heights:
+			await _measure("warden %s at %.1f m" % [row.mounting, height], warden, 0.0, warden.global_position + Vector3.UP * height)
+	warden.free()
 
 
 # A full-size ball can pass under a raised tool even when the entire
@@ -161,7 +195,8 @@ func _pose(enemy, pose: String) -> void:
 func _faces(body: Node3D) -> PackedVector3Array:
 	var faces := PackedVector3Array()
 	for node in body.find_children("*", "GeometryInstance3D", true, false):
-		if node.name in NON_BODY or not node.is_visible_in_tree():
+		# A body that wears another is hidden by its layers.
+		if node.name in NON_BODY or not node.is_visible_in_tree() or node.layers == 0:
 			continue
 		var mesh: Mesh
 		var poses := [Transform3D.IDENTITY]
@@ -298,6 +333,41 @@ func _back_follows_the_picture(hz: int) -> void:
 	enemy.free()
 
 
+# Two machines with the ball between them part, and stand still when it is not between them.
+func _two_let_the_ball_out(hz: int) -> void:
+	var hz_before := Engine.physics_ticks_per_second
+	Engine.physics_ticks_per_second = hz
+	var beside := _parted("mag_trapper", 3.6, [0.0, 0.0], Vector2(-3.6, 3.6), hz)
+	var held := _parted("mag_trapper", 3.6, [0.0, 0.0], Vector2(-1.6, 1.8), hz)
+	t.check("two machines let the ball out between them at %d Hz" % hz, absf(beside) < 0.01 and held > 0.5,
+		"apart by %.2f m with the ball beside them, %.2f with it between them" % [beside, held])
+	# It touches the second one and lies past it, so parting would drive that one into it.
+	var past := _parted("drill_crew", 3.5, [PI * 0.25, PI * 1.25], Vector2(3.0, 5.0), hz)
+	t.check("two machines do not part towards a ball past them at %d Hz" % hz, absf(past) < 0.01, "apart by %.2f m" % past)
+	Engine.physics_ticks_per_second = hz_before
+
+
+# How far two of a kind move apart in a fifth of a second. The second stands `apart` metres along z from the first, and
+# the ball is placed from the first one's middle.
+func _parted(kind: String, apart: float, turns: Array, ball: Vector2, hz: int) -> float:
+	var pair := []
+	for i in 2:
+		var enemy = game.ctx.spawner.muster(PackMuster.recruit(kind), Vector3.UP * FLOOR_Y)
+		enemy.set_physics_process(false)
+		enemy.walk_speed = 0.0
+		enemy.rotation.y = turns[i]
+		enemy.global_position = Vector3(0.0, FLOOR_Y + enemy.half_height, apart * i)
+		pair.append(enemy)
+	game.player.reset_to(Vector3(ball.x, FLOOR_Y + Tuning.RADIUS, ball.y))
+	for i in hz / 5:
+		for enemy in pair:
+			enemy._physics_process(1.0 / hz)
+	var moved: float = pair[0].global_position.distance_to(pair[1].global_position) - apart
+	for enemy in pair:
+		enemy.free()
+	return moved
+
+
 # An arm without a solid must get out of the way of a ball that rolls through it, and come back when the ball is gone.
 func _arm_gives_way(kind: String, hz: int) -> void:
 	EnemyClips.headless = true
@@ -342,7 +412,7 @@ func _arm_gives_way(kind: String, hz: int) -> void:
 
 
 # Cast the same rolling sphere against the body and a second layer made from its visible mesh.
-func _measure(label: String, body: Node3D, both_ways := 0.0) -> void:
+func _measure(label: String, body: Node3D, both_ways := 0.0, middle := Vector3.UP * (FLOOR_Y + Tuning.RADIUS)) -> void:
 	await physics_frame
 	var faces := _faces(body)
 	if not t.check(label + " has visible triangles", not faces.is_empty()):
@@ -366,7 +436,7 @@ func _measure(label: String, body: Node3D, both_ways := 0.0) -> void:
 	for side in 8:
 		var direction := Vector3.FORWARD.rotated(Vector3.UP, TAU * side / 8.0)
 		query.motion = -direction * START
-		query.transform = Transform3D(Basis.IDENTITY, Vector3.UP * (FLOOR_Y + Tuning.RADIUS) + direction * START)
+		query.transform = Transform3D(Basis.IDENTITY, middle + direction * START)
 		var drawn := _reach(DRAWN)
 		var solid := _reach(SOLID)
 		sides.append("%.3f/%.3f" % [drawn, solid])
@@ -404,7 +474,7 @@ func _reach(mask: int) -> float:
 
 func _glance() -> void:
 	var hz_before := Engine.physics_ticks_per_second
-	var crane = game.ctx.spawner.spawn_enemy("rogue_crane", Vector3.UP * 53.6)
+	var crane = game.ctx.spawner.spawn_enemy("rogue_crane", Vector3.UP * (FLOOR_Y + 3.6))
 	crane.set_physics_process(false)
 	for hz in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
@@ -414,7 +484,7 @@ func _glance() -> void:
 		world.add_child(events)
 		var player := PlayerBall.new()
 		world.add_child(player)
-		var start := Vector3(2.39, 51.0, -7.82)
+		var start := Vector3(2.39, FLOOR_Y + 1.0, -7.82)
 		player.setup(Tuning.new(), events, start)
 		player.source = Intent.Scripted.new()
 		player.fit_class(ClassDef.by_id("runner_gunner"))

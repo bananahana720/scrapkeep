@@ -20,8 +20,14 @@ const LIFT_MAX := 0.1
 const FOOTPRINT := 1.5
 # Its frame is this long, and it rocks on its far edge.
 const LONG := {"hooker": 1.8}
+# Machines with a drawn body of their own. It is laid on the slope once, not by the walk and by itself.
+const LIE_ON_SLOPES := ["hooker", "mag_trapper", "ramp_flipper", "drill_crew", "burrower", "lamp_swarm", "prop_crew", "lobber", "foreman"]
+const SLOPE_OFF_MAX := 1.0
 const SLOPE_MIN := 14.0
 const SLOPE_MAX := 26.0
+# The parks land machines on ground up to about 34 degrees.
+const STEEP_MIN := 28.0
+const STEEP_MAX := 32.0
 
 var _game
 var _t := T.new("enemy_ground_contact_test")
@@ -41,10 +47,11 @@ func _run() -> void:
 	EnemyClips.headless = true
 	var terrain = _game.ctx.terrain
 	var ball: Vector3 = _game.player.ball_position()
-	var slope := _find(terrain, ball, true)
-	var flat := _find(terrain, ball, false)
-	_t.check("the slice has a slope and a flat to stand on", slope != Vector3.INF and flat != Vector3.INF, "%s %s" % [slope, flat])
-	if slope == Vector3.INF or flat == Vector3.INF:
+	var slope := _find(terrain, ball, SLOPE_MIN, SLOPE_MAX)
+	var flat := _find(terrain, ball, 0.0, 6.0)
+	var steep := _find(terrain, ball, STEEP_MIN, STEEP_MAX)
+	_t.check("the slice has a slope, a steep slope and a flat to stand on", slope != Vector3.INF and steep != Vector3.INF and flat != Vector3.INF, "%s %s %s" % [slope, steep, flat])
+	if slope == Vector3.INF or steep == Vector3.INF or flat == Vector3.INF:
 		quit(_t.verdict())
 		return
 	for kind in KINDS:
@@ -58,6 +65,11 @@ func _run() -> void:
 				print("REPORT ", line)
 			var ok: bool = not freed and measured > 0 and got.x <= SINK_MAX and got.y <= FLOAT_MAX
 			_t.check(kind + " stands on the " + place[0], ok, line)
+	for kind: String in LIE_ON_SLOPES:
+		for place in [["slope", slope], ["steep slope", steep]]:
+			var at: Vector3 = place[1]
+			var off := await _off_the_slope(kind, at)
+			_t.check("%s lies along the %s" % [kind, place[0]], off <= SLOPE_OFF_MAX, "%.1f degrees off a slope of %.1f" % [off, _slope_at(terrain, at.x, at.z)])
 	for hz in [60, 90, 120]:
 		for kind: String in Counter.TURNS_WHOLE:
 			await _turns_as_one(kind, flat, hz)
@@ -98,16 +110,16 @@ func _slope_at(terrain, x: float, z: float) -> float:
 	return rad_to_deg(atan(Vector2(dx, dz).length() / (2.0 * e)))
 
 
-# A spot 12 to 90 m from the ball whose ground, 2 m around, is a steady slope (or flat).
-func _find(terrain, ball: Vector3, sloped: bool) -> Vector3:
-	for r in range(12, 90, 3):
+# A spot 12 to 300 m from the ball whose ground, 2 m around, slopes between these degrees.
+func _find(terrain, ball: Vector3, least: float, most: float) -> Vector3:
+	for r in range(12, 300, 3):
 		for a in 24:
 			var x := ball.x + cos(TAU * a / 24.0) * r
 			var z := ball.z + sin(TAU * a / 24.0) * r
 			var steady := true
 			for o in [Vector2.ZERO, Vector2(1.5, 0), Vector2(-1.5, 0), Vector2(0, 1.5), Vector2(0, -1.5)]:
 				var s := _slope_at(terrain, x + o.x, z + o.y)
-				steady = steady and (s >= SLOPE_MIN and s <= SLOPE_MAX if sloped else s < 6.0)
+				steady = steady and s >= least and s <= most
 			if steady:
 				return Vector3(x, terrain.height(x, z), z)
 	return Vector3.INF
@@ -161,6 +173,23 @@ func _stand(kind: String, at: Vector3) -> Vector2:
 		enemy.free()
 	await physics_frame
 	return Vector2(sink, float_up)
+
+
+# How far the drawn body leans from the ground it stands on, in degrees.
+func _off_the_slope(kind: String, at: Vector3) -> float:
+	var enemy = _game.ctx.spawner.muster(PackMuster.recruit(kind), at + Vector3.UP)
+	enemy.hp = 100000.0
+	if "walk_speed" in enemy:
+		enemy.walk_speed = 0.0
+	var most := INF
+	for i in 120:
+		await physics_frame
+		if i >= 90 and enemy.is_on_floor():
+			var off: float = rad_to_deg(enemy.machine.skeleton.global_basis.y.angle_to(enemy.get_floor_normal()))
+			most = off if most == INF else maxf(most, off)
+	enemy.free()
+	await physics_frame
+	return most
 
 
 # A leader strikes at a ball further up the slope. What it lays down in front of it must not push it off the ground.

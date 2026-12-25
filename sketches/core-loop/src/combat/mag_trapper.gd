@@ -57,6 +57,10 @@ var _flip_center := Vector3.ZERO
 var _deployed_disc: MeshInstance3D
 var _deployed_base := Transform3D.IDENTITY
 var _thrown_from := Transform3D.IDENTITY
+var _disc_wide := DISC_RADIUS
+var _disc_top := 0.0
+var _sunk := 0.0
+var _rim: MeshInstance3D
 var _slam_bus: Node
 var _pile: Pile
 var _taken := false
@@ -101,7 +105,18 @@ const DISC_RADIUS := 1.05
 const FLIGHT_S := 0.5
 const HANG_HIGH := 3.4
 const OVER_AT := 0.5
+# The hanger stays up until the disc is out from under it.
+const CLEAR_AT := 0.2
 const DROP_AT := 0.75
+# The disc has no solid. So deep it may reach into the ball (a slow ball rolls 0.1 m more before the next step at 60 Hz), so far from a ball that stands it lands, and so fast it
+# comes up again when the ball is gone.
+const DISC_IN_BALL := 0.2
+const BESIDE := 1.1
+const DISC_RISES := 3.0
+# Where a rolling ball takes the pile along: a cream rim on the floor, with points that show the way in.
+const RIM_WIDE := 0.2
+const RIM_HIGH := 0.07
+const RIM_POINTS := 6
 
 static func _dress_painted(mat: StandardMaterial3D) -> StandardMaterial3D:
 	mat.albedo_texture = Palette.painted_texture()
@@ -183,15 +198,113 @@ func _commit(_to_ball: Vector3) -> Node3D:
 	var aim: Vector3 = _ball() + (motion * LEAD_ROLLING).limit_length(LEAD_MOST) if _player().speed_tier() >= SpeedTier.CRUISE else _ball() + motion * LEAD
 	_facing(aim - global_position)
 	if machine != null:
-		machine.throw_at(1.0 - FLIGHT_S / warn_seconds)
-	return _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, aim, grown(PIT_RADIUS), PIT_REACH, Palette.HAZARD, true))
+		machine.throw_at(1.0 - FLIGHT_S / warn_seconds, CLEAR_AT * FLIGHT_S / warn_seconds)
+	var pit := Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, aim, grown(PIT_RADIUS), PIT_REACH, Palette.HAZARD, true)
+	pit.lands_dry = true
+	return _seat_strike(pit)
 
 
 func _go_live() -> void:
 	if not is_instance_valid(_deployed_disc):
 		_throw_disc()
-	if is_instance_valid(_deployed_disc):
-		_deployed_disc.global_transform = _deployed_base
+	_sunk = 0.0
+	_lay_disc(0.0)
+	_show_rim()
+
+
+# Under a ball that rolls over it the disc goes down into the floor: the machine gives way, never the ball.
+func _lay_disc(delta: float) -> void:
+	if not is_instance_valid(_deployed_disc):
+		return
+	var ball := _ball()
+	var deep := 0.0
+	var beside := maxf(0.0, _off_disc(ball) - _disc_wide)
+	var keep := Tuning.RADIUS - DISC_IN_BALL
+	if beside < keep:
+		deep = clampf(_deployed_base.origin.y + _disc_top - (ball.y - sqrt(keep * keep - beside * beside)), 0.0, _disc_top * 2.0)
+	_sunk = deep if deep > _sunk else move_toward(_sunk, deep, DISC_RISES * delta)
+	_deployed_disc.global_transform = _deployed_base.translated(Vector3.DOWN * _sunk)
+
+
+func _off_disc(point: Vector3) -> float:
+	return Vector2(point.x - _deployed_base.origin.x, point.z - _deployed_base.origin.z).length()
+
+
+# A ball that got under the falling disc after all: the disc slips off its side.
+func _slip_off(high: float) -> void:
+	var ball := _ball()
+	var over := maxf(0.0, _deployed_base.origin.y + high - _disc_top - ball.y)
+	var keep := Tuning.RADIUS - DISC_IN_BALL
+	if over >= keep:
+		return
+	var short := _disc_wide + sqrt(keep * keep - over * over) - _off_disc(ball)
+	if short > 0.0:
+		var away := _deployed_base.origin - ball
+		away.y = 0.0
+		if away.length() < 0.05:
+			away = _flat_way(global_position - ball)
+		_deployed_base.origin += away.normalized() * short
+
+
+static func _flat_way(way: Vector3) -> Vector3:
+	way.y = 0.0
+	return way.normalized() if way.length() > 0.05 else Vector3.FORWARD
+
+
+# The middle of the mark, or beside a ball that will stand there or roll slowly, to the crane's side if there is room.
+func _seat_spot(middle: Vector3) -> Vector3:
+	var player = _player()
+	if player != null and player.speed_tier() >= SpeedTier.CRUISE:
+		return middle
+	var ball: Vector3 = _ball() + target.planar_velocity() * FLIGHT_S - middle
+	ball.y = 0.0
+	var room := _disc_wide + BESIDE
+	if ball.length() >= room:
+		return middle
+	var way := _flat_way(global_position - middle)
+	var near := ball + way * room
+	var far := ball - way * room
+	return middle + (near if near.length() <= maxf(far.length(), grown(PIT_RADIUS) - _disc_wide) else far)
+
+
+func _show_rim() -> void:
+	var pit := telegraph()
+	if pit == null:
+		return
+	_rim = MeshInstance3D.new()
+	_rim.name = "RollInRim"
+	_rim.mesh = EnemyModelKit.cached_mesh("mag_roll_in_rim", _build_rim)
+	_rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pit.add_child(_rim)
+	_rim.global_transform = Transform3D(_floor_turn(pit.center, PILE_RADIUS), pit.center + Vector3.UP * RIM_HIGH * 0.5)
+
+
+static func _build_rim() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.append_from(CraftGeo.bevel_ring(PILE_RADIUS, RIM_HIGH, RIM_WIDE, 36), 0, Transform3D.IDENTITY)
+	var point := PrismMesh.new()
+	point.size = Vector3(0.75, 0.7, RIM_HIGH)
+	# The ring has no index list, so the points must not have one either.
+	var loose := SurfaceTool.new()
+	loose.create_from(point, 0)
+	loose.deindex()
+	var flat_point := loose.commit()
+	for i in RIM_POINTS:
+		# A prism points up: laid on the floor it points to the middle.
+		var at := Transform3D(Basis(Vector3.UP, TAU * i / RIM_POINTS), Vector3.ZERO) \
+			* Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3.BACK * (PILE_RADIUS + 0.65))
+		st.append_from(flat_point, 0, at)
+	st.set_material(_dress_painted(Palette.solid(Palette.LEDGER_CREAM)))
+	return st.commit()
+
+
+func _floor_turn(at: Vector3, reach: float) -> Basis:
+	var x := Vector3.RIGHT * reach
+	var z := Vector3.BACK * reach
+	var rise_x := Telegraph.ground_under(terrain, at + x) - Telegraph.ground_under(terrain, at - x)
+	var rise_z := Telegraph.ground_under(terrain, at + z) - Telegraph.ground_under(terrain, at - z)
+	return Basis(Quaternion(Vector3.UP, Vector3(-rise_x, 2.0 * reach, -rise_z).normalized()))
 
 
 # Only a picture on its way to where it will lie. It touches nothing.
@@ -203,10 +316,12 @@ func _fly_disc() -> void:
 		_throw_disc()
 	if not is_instance_valid(_deployed_disc):
 		return
+	var down := clampf((u - DROP_AT) / (1.0 - DROP_AT), 0.0, 1.0)
+	if down > 0.0:
+		_slip_off(HANG_HIGH * (1.0 - down * down))
 	var over := _deployed_base.translated(Vector3.UP * HANG_HIGH)
 	var on := _thrown_from.interpolate_with(over, smoothstep(0.0, OVER_AT, u))
 	on.basis = on.basis * Basis(Vector3.UP, TAU * u * _creature_motion())
-	var down := clampf((u - DROP_AT) / (1.0 - DROP_AT), 0.0, 1.0)
 	on.origin.y -= HANG_HIGH * down * down
 	_deployed_disc.global_transform = on
 
@@ -229,18 +344,18 @@ func _throw_disc() -> void:
 		disc.name = "DeployedDisc"
 		disc.mesh = _top_disc.mesh
 	pit.add_child(disc)
-	var at: Vector3 = pit.center
-	var x := Vector3.RIGHT * DISC_RADIUS
-	var z := Vector3.BACK * DISC_RADIUS
-	var rise_x := Telegraph.ground_under(terrain, at + x) - Telegraph.ground_under(terrain, at - x)
-	var rise_z := Telegraph.ground_under(terrain, at + z) - Telegraph.ground_under(terrain, at - z)
-	var normal := Vector3(-rise_x, 2.0 * DISC_RADIUS, -rise_z).normalized()
-	var basis := Basis(Quaternion(Vector3.UP, normal)).scaled_local(Vector3(1.0, DEPLOYED_PROFILE, 1.0) * mark_size)
+	var box := disc.mesh.get_aabb()
+	_disc_wide = box.size.x * 0.5 * mark_size
+	var at := _seat_spot(pit.center)
+	at.y = Telegraph.ground_under(terrain, at)
+	var turn := _floor_turn(at, DISC_RADIUS)
+	var basis := turn.scaled_local(Vector3(1.0, DEPLOYED_PROFILE, 1.0) * mark_size)
+	_disc_top = box.size.y * 0.5 * basis.y.length()
 	var lift := basis.y * CASING_HALF_HEIGHT
 	if machine != null:
 		# The machine's disc is thicker than the old one: raised by its own underside, and straight up, so it
 		# lies on the slope and stays on the pit's centre.
-		lift = Vector3.UP * (-disc.mesh.get_aabb().position.y * basis.y.length() / normal.y)
+		lift = Vector3.UP * (-disc.mesh.get_aabb().position.y * basis.y.length() / turn.y.y)
 	_deployed_disc = disc
 	_deployed_base = Transform3D(basis, at + lift)
 
@@ -288,7 +403,8 @@ func _start_polarity_flip(pit: Node3D) -> void:
 	_voice(_telegraph)
 	if saved_disc != null:
 		_telegraph.add_child(saved_disc)
-		saved_disc.global_transform = _deployed_base
+		saved_disc.global_transform = _deployed_base.translated(Vector3.DOWN * _sunk)
+	_show_rim()
 	_polarity_flip = true
 	_flip_t = 0.0
 	_flip_center = center
@@ -320,7 +436,8 @@ class PuntedDisc extends Node3D:
 		_visual = MeshInstance3D.new()
 		_visual.name = "PuntedDiscMesh"
 		_visual.mesh = disc_mesh
-		var disc_mat := Palette.solid(Palette.AMBER, 1.4)
+		# The player's own now.
+		var disc_mat := Palette.solid(Palette.ARC, 1.4)
 		disc_mat.albedo_texture = Palette.painted_texture()
 		disc_mat.uv1_triplanar = true
 		disc_mat.uv1_scale = Vector3.ONE / 1.4
@@ -471,9 +588,12 @@ func _live(delta: float) -> bool:
 		_flip_t += delta
 		var u := clampf(_flip_t / REPULSE_WARN, 0.0, 1.0)
 		pit.set_progress(u)
+		_lay_disc(delta)
 		if is_instance_valid(_deployed_disc):
-			var flip_basis := _deployed_base.basis.rotated(Vector3.RIGHT, PI * u).rotated(Vector3.UP, TAU * 2.0 * u)
-			_deployed_disc.global_transform = Transform3D(flip_basis, _deployed_base.origin + Vector3.UP * (0.75 * sin(u * PI)))
+			# It turns over as far as the ball leaves it room.
+			var free := smoothstep(_disc_wide + Tuning.RADIUS - DISC_IN_BALL, _disc_wide + BESIDE - 0.05, _off_disc(ball)) if ball.y < _deployed_base.origin.y + _disc_wide + Tuning.RADIUS + 0.75 else 1.0
+			var flip_basis := _deployed_base.basis.rotated(Vector3.RIGHT, PI * u * free).rotated(Vector3.UP, TAU * 2.0 * u)
+			_deployed_disc.global_transform = Transform3D(flip_basis, _deployed_base.origin + Vector3.UP * (0.75 * sin(u * PI) * free - _sunk))
 		if _flip_t >= REPULSE_WARN:
 			repulse_blasts += 1
 			var rolls: bool = player != null and player.speed_tier() >= SpeedTier.CRUISE
@@ -488,6 +608,7 @@ func _live(delta: float) -> bool:
 				FxLibrary.burst(world_root, "slam_dust", pit.center, 12)
 			return false
 		return true
+	_lay_disc(delta)
 	if _t >= GATHER_S and AttackBudget.ask_follow_up(self, REPULSE_WARN):
 		_start_polarity_flip(pit)
 	return true

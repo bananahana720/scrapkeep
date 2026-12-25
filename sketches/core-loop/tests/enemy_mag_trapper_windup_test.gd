@@ -350,7 +350,9 @@ func _trace(enabled: bool) -> Array:
 				if warn_full[i] and int(full_frames[i]) < int(_strike_frames[0]) - 1 - early:
 					pre_release_full = true
 			if enemy.machine != null:
-				delta = int(full_frames.back()) - (int(_strike_frames[0]) - thrown)
+				# The arm waits up there until the disc is out from under it.
+				var waits := roundi(MagTrapper.CLEAR_AT * thrown)
+				delta = int(full_frames.back()) - (int(_strike_frames[0]) - thrown + waits)
 				pre_release_full = pre_release_full or full_frames.size() != int(full_frames.back()) - int(full_frames[0]) + 1
 		_check("WG-3 release frame", not pre_release_full and not full_frames.is_empty() and abs(delta) <= 1,
 			"strike frames %s; full frames %s; difference %d physics frames" % [_strike_frames, full_frames, delta])

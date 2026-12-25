@@ -107,6 +107,15 @@ func call_of(id: String) -> String:
 	return id.replace("_", " ").capitalize()
 
 
+# The colour of an event that does nothing to the ball, or null: only danger is red, on the floor and at the screen edge.
+func harmless_tone(id: String) -> Variant:
+	for row in _park.get("event_rows", []):
+		if row["id"] == id:
+			var sign: Dictionary = EventKinds.world_row(row.get("telegraph", {}).get("form", ""))
+			return sign.color if sign.get("harmless", false) else null
+	return null
+
+
 func _init(seed_value: int, def: Dictionary, map, cruise: float, height: Callable) -> void:
 	rng.seed = seed_value
 	var park: Variant = map.get("park")

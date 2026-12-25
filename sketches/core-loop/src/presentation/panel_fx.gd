@@ -55,7 +55,7 @@ func setup(ctx_ref, audio_ref, vfx_ref = null) -> void:
 	add_child(vanes)
 	vanes.setup(ctx)
 	if vfx_ref != null:
-		vanes.landed.connect(vfx_ref.landing_ring)
+		vanes.landed.connect(vfx_ref.landing_light)
 
 
 func _on_run_started(_class_id: String) -> void:
