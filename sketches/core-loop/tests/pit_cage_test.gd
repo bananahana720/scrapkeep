@@ -10,7 +10,7 @@ const CageOut := preload("res://src/combat/pit_cage_out.gd")
 const Harness := preload("res://src/combat/pit_harness.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
-const PARTS := ["forward_only", "nobody_steers", "turns_back", "each_ram", "he_answers", "waits_beside", "each_slam", "past", "wrong_first", "sign_in_time", "second_step", "slam_on_the_way", "led_round", "beside_the_plate", "one_mark", "single_slams", "safe_plate", "counts", "too_late", "marked_way", "way_out", "last_blow"]
+const PARTS := ["forward_only", "nobody_steers", "turns_back", "each_ram", "he_answers", "waits_beside", "each_slam", "past", "wrong_first", "sign_in_time", "second_step", "slam_on_the_way", "led_round", "beside_the_plate", "one_mark", "single_slams", "safe_plate", "counts", "own_shares", "too_late", "marked_way", "way_out", "last_blow"]
 const FROM := 110.0
 const ARRIVALS := [0.0, 55.0, -55.0]
 const FIRST_PIECE := 60.0
@@ -818,6 +818,47 @@ func _counts(hz: int) -> void:
 	await _strike_timbers(pit.rig.bearings[0].cross(Vector3.UP), 9.0, 6.0)
 	await physics_frame
 	t.eq("the sign at the timbers says how many are gone, at %d Hz" % hz, [pit.where_sign(warden).get("marks"), pit.rig.timbers_left()], [Vector2i(1, 3), 2])
+
+
+# A slam soon after a piece is the first of the next two, however deep he still hangs, and with no slam at all the sign and
+# the plate count none.
+func _own_shares(hz: int) -> void:
+	for after: float in [-1.0, 0.5, 1.0, 1.4, 1.8]:
+		await _to_the_slam()
+		player.reset_to(_by_ramp(52.5, 0.0), Vector3.ZERO)
+		_slam_plate()
+		for i in 3 * hz:
+			await physics_frame
+			if pit.hoist.is_open():
+				break
+		var id := "%.1f s after the piece, at %d Hz" % [after, hz] if after > 0.0 else "no slam after the piece, at %d Hz" % hz
+		if not t.check("he is open to be struck, %s" % id, pit.hoist.is_open()):
+			continue
+		warden.lose_piece()
+		var most := 0
+		var shown := 0
+		for i in roundi((after if after > 0.0 else 4.0) * hz):
+			await physics_frame
+			most = maxi(most, maxi(pit.hoist.shares_done(), int(pit.where_sign(warden).get("marks", Vector2i.ZERO).x)))
+			shown = maxi(shown, pit.rig.shares_closed(0))
+		t.eq("nothing is counted that nobody made, %s" % id, [most, shown], [0, 0])
+		if after < 0.0:
+			continue
+		_slam_plate()
+		var opened := false
+		for i in 3 * hz:
+			await physics_frame
+			opened = opened or pit.hoist.is_open()
+		t.eq("one slam is one of two, %s" % id, [opened, pit.hoist.shares_done()], [false, 1])
+		_slam_plate()
+		for i in 3 * hz:
+			await physics_frame
+			opened = opened or pit.hoist.is_open()
+		t.check("and the second brings him down, %s" % id, opened)
+
+
+func _slam_plate() -> void:
+	game.events.slammed.emit(pit.rig.plate_mark(0) - Vector3.UP * pit.rig.TIP_UP, 1.0, 1.0)
 
 
 # With one piece left the timbers under him carry the sign and its colour before the blow. A slow blow brings him down a

@@ -107,6 +107,8 @@ var _blow_share := 0
 var _slammed := false
 # Where he really is. The sums below say where he is bound for.
 var _at := 0.0
+# A piece went a moment ago: he and the skip go back no faster than they sink, while the shares already start from none.
+var _winds_back := false
 var _since_blow := INF
 var last_skip := 0
 var _events: Array = []
@@ -293,6 +295,10 @@ func lose_chunk(left: int) -> void:
 	else:
 		phase = Phase.SWARM
 		speed = 0.0
+		if from_above:
+			# The next piece takes its own shares. What the last one has let down counts for none of them.
+			height = 0.0
+			_winds_back = true
 
 
 # True when this blow took the prop out.
@@ -330,7 +336,8 @@ func step(delta: float) -> void:
 			_step_idle(delta)
 		Phase.FALLING:
 			_step_fall(delta)
-	_at = clampf(_aim(), _at if blocked else _at - DOWN_MOST * delta, _at + UP_MOST * delta)
+	_at = clampf(_aim(), _at if blocked else _at - DOWN_MOST * delta, _at + (SINK * LIFT / LEVEL if _winds_back else UP_MOST) * delta)
+	_winds_back = _winds_back and phase == Phase.SWARM and _at < _aim()
 	_step_skips(delta)
 
 
@@ -470,6 +477,7 @@ func _step_skips(delta: float) -> void:
 			drops[i] = minf(SKIP_DROP, drops[i] + SKIP_RETURN * 2.0 * delta)
 		elif i == last_skip:
 			# Take up slack over time when switching to the other skip.
-			drops[i] = move_toward(drops[i], height / LEVEL * SKIP_DROP, SKIP_TRAVEL * delta)
+			var pays_out := height / LEVEL * SKIP_DROP
+			drops[i] = move_toward(drops[i], pays_out, (SINK * SKIP_DROP / LEVEL if _winds_back and pays_out < drops[i] else SKIP_TRAVEL) * delta)
 		else:
 			drops[i] = maxf(0.0, drops[i] - SKIP_RETURN * delta)
