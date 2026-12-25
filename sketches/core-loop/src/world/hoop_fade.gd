@@ -5,6 +5,7 @@ extends Node
 # transparent-pass cost and zero extra nodes; a fading hoop creates a sibling DepthPre copy beside each
 # view (inheriting transform and visibility natively) and frees it as soon as the hoop is whole again.
 # A post, such as the mast at a cable's end, fades by the same rules, and what is fixed to it fades as one with it.
+# So does a thing as broad as a big wheel, by what it fills: a few upright drums round its middle.
 # What thins wears its own paint, lit as ever, and keeps its shadow: at the change nothing but what lies behind it shows.
 
 const EvenFade := preload("res://src/core/even_fade.gd")
@@ -41,9 +42,12 @@ const WAKES_M := DIST_WHOLE_M + OCC_MARGIN_M + CUT_MPS * FADE_S
 const DEPTH_TURN := 1
 const COLOUR_TURN := 2
 const DARK_TURN := 3
+# What bears no mark of its own comes so much later, after the ball's line too: that is drawn in two turns, first its dark
+# rim through everything and then its colour, and a depth that comes before them leaves only the dark.
+const AFTER_LINE := 11
 const GONE := 0.02
 
-static var _depth_mat: ShaderMaterial
+static var _depth_mats := {}
 static var _dark_mats: Array[ShaderMaterial] = []
 static var _fade_mats := {}
 static var _ball_world := Vector4.ZERO
@@ -52,18 +56,29 @@ var _ring: Node3D
 var _radius := 4.0
 # From the post's foot to its top, in its own metres. Zero: this is a hoop.
 var _post := Vector3.ZERO
+# Of a broad thing: each as its outside, its foot and its top, in its own metres.
+var _drums: Array[Vector3] = []
 var _entries: Array[Dictionary] = []
 var _is_fading := false
 var _alpha := 1.0
 var _dark := false
+var _later := 0
 var _eye_was := Vector3.INF
 var _ball_was := Vector3.INF
+# This picture's lens and ball, where both are when it has had time to thin, and how long the picture lasts.
+var _eye := Vector3.INF
+var _ball := Vector3.INF
+var _eye_ahead := Vector3.INF
+var _ball_ahead := Vector3.INF
+var _step_s := 0.0
+# The lens has moved here, and has not been set down here.
+var _rolls := false
 var _calm_s := 0.0
 var _own_paints := {}
 
 
 static func reset_for_tests() -> void:
-	_depth_mat = null
+	_depth_mats.clear()
 	_dark_mats.clear()
 	_fade_mats.clear()
 	_ball_world = Vector4.ZERO
@@ -102,6 +117,25 @@ static func attach_beam(beam: Node3D, radius: float, reach: Vector3) -> void:
 	beam.add_child(ctrl)
 
 
+# `drums`: what the thing fills, upright round its own middle, each as its outside, its foot and its top in metres.
+# A ball that rolls in under it and a lens that follows are both inside it.
+static func attach_drums(thing: Node3D, drums: Array[Vector3]) -> void:
+	var outside := 0.0
+	var top := 0.0
+	for drum in drums:
+		outside = maxf(outside, drum.x)
+		top = maxf(top, drum.z)
+	var ctrl := new()
+	ctrl.name = "PostFade"
+	ctrl._ring = thing
+	ctrl._radius = outside
+	ctrl._post = Vector3.UP * top
+	ctrl._drums = drums
+	ctrl._later = AFTER_LINE
+	ctrl._take(thing)
+	thing.add_child(ctrl)
+
+
 # `part` hangs on the post and is seen as long as the post is.
 static func fix_to_post(post: Node3D, part: Node3D) -> void:
 	var ctrl := post.get_node_or_null(^"PostFade")
@@ -120,12 +154,13 @@ static func darken(ring: Node3D, dark: bool) -> void:
 		view.material_overlay = _dark_mat(false) if dark else null
 
 
-static func _get_depth_mat() -> ShaderMaterial:
-	if _depth_mat == null or not is_instance_valid(_depth_mat):
-		_depth_mat = ShaderMaterial.new()
-		_depth_mat.shader = DEPTH_SHADER
-		_depth_mat.render_priority = DEPTH_TURN
-	return _depth_mat
+static func _get_depth_mat(later := 0) -> ShaderMaterial:
+	if not _depth_mats.has(later):
+		var mat := ShaderMaterial.new()
+		mat.shader = DEPTH_SHADER
+		mat.render_priority = DEPTH_TURN + later
+		_depth_mats[later] = mat
+	return _depth_mats[later]
 
 
 static func _dark_mat(thins: bool) -> ShaderMaterial:
@@ -143,7 +178,7 @@ func _fade_material_for(src: Material) -> Material:
 	if src is BaseMaterial3D:
 		if not _own_paints.has(src):
 			var own := src.duplicate() as BaseMaterial3D
-			own.render_priority = COLOUR_TURN
+			own.render_priority = COLOUR_TURN + _later
 			own.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			_own_paints[src] = own
 		return _own_paints[src]
@@ -182,6 +217,17 @@ func _take(part: Node3D) -> void:
 			_make_ready(_entries.back())
 
 
+# It looks no more for itself and stays seen as much as this.
+func hold(seen: float) -> void:
+	set_process(false)
+	_apply(seen)
+
+
+# Whether this part of the thing thins with it.
+func takes(view: MeshInstance3D) -> bool:
+	return _entries.any(func(e: Dictionary) -> bool: return e["view"] == view)
+
+
 func _ready() -> void:
 	set_process(false)
 
@@ -209,7 +255,7 @@ func near_lens(near: bool) -> void:
 # Before play: its paints are compiled.
 func _make_ready(e: Dictionary) -> void:
 	var mesh: Mesh = e["view"].mesh
-	LensWatch.ready_paint(self, mesh, _get_depth_mat(), DEPTH_SHADER)
+	LensWatch.ready_paint(self, mesh, _get_depth_mat(_later), DEPTH_SHADER)
 	for i in e["faded"].size():
 		var paint: Material = e["faded"][i]
 		if paint != null:
@@ -220,34 +266,54 @@ func _make_ready(e: Dictionary) -> void:
 
 
 func _process(delta: float) -> void:
-	if _ring == null or not is_instance_valid(_ring):
+	if not _look(delta):
 		return
+	var seen := _seen_from(_eye, _ball)
+	if _rolls:
+		seen = minf(seen, _seen_from(_eye_ahead, _ball_ahead))
+		_calm_s = 0.0 if seen < _alpha else _calm_s + _step_s
+		seen = _stepped(_alpha, seen, _calm_s)
+	_apply(seen)
+
+
+# Where the lens and the ball are. False when there is nothing to do.
+func _look(delta: float) -> bool:
+	if _ring == null or not is_instance_valid(_ring):
+		return false
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		_apply(1.0)
-		return
+		return false
 	# A blow that slows the game does not slow the lens.
-	delta /= maxf(Engine.time_scale, 0.001)
-	if delta <= 0.0:
-		return
-	var eye := cam.global_position
-	var ball := Vector3(_ball_world.x, _ball_world.y, _ball_world.z) if _ball_world.w > 0.0 else Vector3.INF
-	var seen := _seen_from(eye, ball)
-	var rolls := _eye_was.is_finite() and eye.distance_to(_eye_was) < CUT_MPS * delta
-	if rolls:
-		var ahead := FADE_S / delta
-		var ball_ahead := ball + (ball - _ball_was) * ahead if ball.is_finite() and _ball_was.is_finite() else ball
-		seen = minf(seen, _seen_from(eye + (eye - _eye_was) * ahead, ball_ahead))
-		_calm_s = 0.0 if seen < _alpha else _calm_s + delta
-		seen = EvenFade.seen(move_toward(EvenFade.gone(_alpha), EvenFade.gone(seen), delta / FADE_S)) if seen < _alpha or _calm_s >= FADE_S else _alpha
-	_eye_was = eye
-	_ball_was = ball
-	_apply(seen)
+	_step_s = delta / maxf(Engine.time_scale, 0.001)
+	if _step_s <= 0.0:
+		return false
+	_eye = cam.global_position
+	_ball = Vector3(_ball_world.x, _ball_world.y, _ball_world.z) if _ball_world.w > 0.0 else Vector3.INF
+	_rolls = _eye_was.is_finite() and _eye.distance_to(_eye_was) < CUT_MPS * _step_s
+	if _rolls:
+		var ahead := FADE_S / _step_s
+		_eye_ahead = _eye + (_eye - _eye_was) * ahead
+		_ball_ahead = _ball + (_ball - _ball_was) * ahead if _ball.is_finite() and _ball_was.is_finite() else _ball
+	_eye_was = _eye
+	_ball_was = _ball
+	return true
+
+
+# One picture's step from what was seen to what should be.
+func _stepped(was: float, wanted: float, calm_s: float) -> float:
+	if wanted >= was and calm_s < FADE_S:
+		return was
+	return EvenFade.seen(move_toward(EvenFade.gone(was), EvenFade.gone(wanted), _step_s / FADE_S))
 
 
 # `ball`: INF where there is none.
 func _seen_from(eye: Vector3, ball: Vector3) -> float:
-	return _compute_post_alpha(eye, ball) if _post != Vector3.ZERO else _compute_alpha(eye, ball)
+	if not _drums.is_empty():
+		return _drums_seen(eye, ball)
+	if _post != Vector3.ZERO:
+		return _post_seen(eye, ball, _ring.global_position, _ring.to_global(_post), _radius)
+	return _compute_alpha(eye, ball)
 
 
 func _compute_alpha(cam_pos: Vector3, ball_pos: Vector3) -> float:
@@ -294,18 +360,53 @@ func _compute_alpha(cam_pos: Vector3, ball_pos: Vector3) -> float:
 	return minf(by_dist, by_occ)
 
 
-func _compute_post_alpha(eye: Vector3, ball: Vector3) -> float:
-	var foot := _ring.global_position
-	var top := _ring.to_global(_post)
-	var off := eye.distance_to(Geometry3D.get_closest_point_to_segment(eye, foot, top)) - _radius
+static func _post_seen(eye: Vector3, ball: Vector3, foot: Vector3, top: Vector3, radius: float) -> float:
+	var off := eye.distance_to(Geometry3D.get_closest_point_to_segment(eye, foot, top)) - radius
 	var by_dist := smoothstep(DIST_GONE_M, DIST_WHOLE_M, off)
 	if not ball.is_finite() or off > eye.distance_to(ball) + OCC_MARGIN_M:
 		return by_dist
 	var pair := Geometry3D.get_closest_points_between_segments(eye, ball, foot, top)
-	var beside := pair[0].distance_to(pair[1]) - _radius
+	var beside := pair[0].distance_to(pair[1]) - radius
 	# Beside the ball or behind it the post hides nothing. A ball that touches it from behind has it wholly before it.
-	var before := smoothstep(0.0, _ball_world.w + _radius, pair[0].distance_to(ball))
+	var before := smoothstep(0.0, _ball_world.w + radius, pair[0].distance_to(ball))
 	return minf(by_dist, lerpf(1.0, lerpf(OCC_MIN_ALPHA, 1.0, smoothstep(0.0, OCC_MARGIN_M, beside)), before))
+
+
+func _drums_seen(eye: Vector3, ball: Vector3) -> float:
+	var from := _ring.to_local(eye)
+	var to := _ring.to_local(ball) if ball.is_finite() else ball
+	var seen := 1.0
+	for drum in _drums:
+		seen = minf(seen, smoothstep(DIST_GONE_M, DIST_WHOLE_M, _drum_gap(from, drum)))
+		if not to.is_finite():
+			continue
+		var pair := Geometry3D.get_closest_points_between_segments(from, to, Vector3.UP * drum.y, Vector3.UP * drum.z)
+		if pair[0].distance_to(pair[1]) > drum.x + OCC_MARGIN_M:
+			continue
+		var at := _drum_met(from, to, drum)
+		# The ball in front of it is hidden by nothing. Once it is wholly in under it or behind it, it is.
+		var before := smoothstep(0.0, _ball_world.w * 2.0, at.distance_to(to))
+		seen = minf(seen, lerpf(1.0, lerpf(OCC_MIN_ALPHA, 1.0, smoothstep(0.0, OCC_MARGIN_M, _drum_gap(at, drum))), before))
+	return seen
+
+
+# How far a place is from a drum. In it: 0.
+static func _drum_gap(at: Vector3, drum: Vector3) -> float:
+	return Vector2(maxf(0.0, Vector2(at.x, at.z).length() - drum.x), maxf(0.0, maxf(drum.y - at.y, at.y - drum.z))).length()
+
+
+# Where the line of sight comes nearest to a drum, or goes into it. Along a line the gap falls and then rises, so each
+# round leaves out the third where it cannot be.
+static func _drum_met(from: Vector3, to: Vector3, drum: Vector3) -> Vector3:
+	var a := from
+	var b := to
+	for k in 12:
+		var third := (b - a) / 3.0
+		if _drum_gap(a + third, drum) <= _drum_gap(b - third, drum):
+			b -= third
+		else:
+			a += third
+	return a
 
 
 func _apply(target: float) -> void:
@@ -340,7 +441,7 @@ func _begin() -> void:
 		if not is_instance_valid(view):
 			continue
 		var depth := _copy_of(view, "_DepthPre")
-		depth.material_override = _get_depth_mat()
+		depth.material_override = _get_depth_mat(_later)
 		depth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		e["copies"] = [depth]
 		if view.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:

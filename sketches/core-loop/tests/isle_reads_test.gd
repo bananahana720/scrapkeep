@@ -135,17 +135,17 @@ func _wheel_houses() -> void:
 			return row.has("wheel") and foot.distance_to(Vector2(row["wheel"][0], row["wheel"][1])) < 40.0))
 	var wheels := Scenery.build_park(stood, map, null, land.ground_callable(1)).find_child("HdBullwheels", true, false)
 	if t.check("big wheels stand by the other cables", wheels != null and wheels.get_child_count() > 0):
+		# How it thins is wheel_fade_test's.
 		var looked := 0
 		var shut: Array[String] = []
-		for view: MultiMeshInstance3D in wheels.get_children():
-			for s in view.multimesh.mesh.get_surface_count():
-				var look: Material = view.material_override if view.material_override != null else view.multimesh.mesh.surface_get_material(s)
-				looked += 1
-				if T.plant_active("--plant-shut") and s == 0:
-					look = StandardMaterial3D.new()
-				if not (look is ShaderMaterial and "chase_cut(" in look.shader.code):
-					shut.append("%s %d" % [view.name, s])
-		t.check("every part of the big wheels opens before the camera", looked >= 5 and shut.is_empty(), "%d looked at, shut: %s" % [looked, shut])
+		for wheel: Node3D in wheels.get_children():
+			var fade := wheel.get_node_or_null(^"PostFade")
+			var parts := wheel.find_children("*", "MeshInstance3D", true, false)
+			looked += parts.size()
+			for part in parts:
+				if fade == null or not fade.takes(part) or T.plant_active("--plant-shut"):
+					shut.append(part.name)
+		t.check("every part of the big wheels thins before the camera", looked >= 5 and shut.is_empty(), "%d looked at, shut: %s" % [looked, shut])
 	stood.free()
 
 
