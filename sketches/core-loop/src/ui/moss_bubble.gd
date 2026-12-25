@@ -11,6 +11,7 @@ const LoreRows := preload("res://src/core/lore_rows.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
 const PrologueRows := preload("res://src/core/prologue_rows.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
+const InstrumentKit := preload("res://src/ui/instruments/instrument_kit.gd")
 const CallerTile := preload("res://src/ui/caller_tile.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
@@ -21,8 +22,6 @@ const TEXT_WIDTH := 330.0
 const FONT := UiTokens.BODY
 const PAD := Vector2(24.0, 18.0)
 const TAIL := 28.0
-const RADIUS := 18.0
-const TOOTH := 16.0
 const MAX_EXASPERATION := 5
 const SLOT := "moss"
 const HOLD_BASE := 1.6
@@ -1217,39 +1216,6 @@ static func seat_y(base_y: float, box: Rect2, rects: Array[Rect2], limit_y: floa
 	return minf(y, maxf(base_y, limit_y - box.size.y))
 
 
-func outline(e: float) -> PackedVector2Array:
-	var r := maxf(3.0, RADIUS - e * 3.0)
-	var box := Rect2(Vector2(TAIL + _lead, 0.0), _body)
-	var corners := [
-		[box.position + Vector2(r, r), PI, PI * 1.5],
-		[Vector2(box.end.x - r, box.position.y + r), PI * 1.5, TAU],
-		[box.end - Vector2(r, r), 0.0, PI * 0.5],
-		[Vector2(box.position.x + r, box.end.y - r), PI * 0.5, PI],
-	]
-	var ring := PackedVector2Array()
-	for c in corners:
-		for step in 5:
-			var a: float = lerpf(c[1], c[2], step / 4.0)
-			ring.append(c[0] + Vector2(cos(a), sin(a)) * r)
-	if e <= 0.05:
-		return ring
-	var toothed := PackedVector2Array()
-	var amp := e * 1.6
-	for i in ring.size():
-		var a := ring[i]
-		var b := ring[(i + 1) % ring.size()]
-		toothed.append(a)
-		var n := int(a.distance_to(b) / TOOTH)
-		if n < 1:
-			continue
-		var normal := (b - a).orthogonal().normalized()
-		for k in n:
-			var rise := a.lerp(b, (k + 0.3) / n)
-			var fall := a.lerp(b, (k + 0.7) / n)
-			toothed.append_array([rise, rise + normal * amp, fall + normal * amp, fall])
-	return toothed
-
-
 func _draw() -> void:
 	if text == "":
 		return
@@ -1267,27 +1233,7 @@ func _draw() -> void:
 		var star := Icons.shape(String(row().get("shape", "star")))
 		var burst := _body.y * 1.6
 		draw_texture_rect(star, Rect2(root + Vector2(TAIL + _lead + _body.x - burst * 0.5, -burst * 0.3), Vector2(burst, burst)), false, Color(lifted_edge, 0.35))
-	var mid_y := _body.y * 0.5
-	var wag := 0.0 if reduced_motion else sin(_clock * TAU * 3.0) * e * 1.5
-	var tip := -4.0 if _lead == 0.0 else PLATE_AT.x + CallerTile.SIDE + 2.0
-	var tail := PackedVector2Array([root + Vector2(TAIL + _lead + 4.0, mid_y - 10.0), root + Vector2(tip, mid_y + 8.0 + wag), root + Vector2(TAIL + _lead + 4.0, mid_y + 10.0)])
-	draw_colored_polygon(tail, UiTokens.hand_fill(UiTokens.Hand.KEEPER))
-	draw_line(tail[0], tail[1], UiDraw.OUTLINE, 4.5, true)
-	draw_line(tail[1], tail[2], UiDraw.OUTLINE, 4.5, true)
-	draw_line(tail[0], tail[1], Palette.COPPER, 2.2, true)
-	draw_line(tail[1], tail[2], Palette.COPPER, 2.2, true)
-	if e <= 0.05:
-		var box := Rect2(root + Vector2(TAIL + _lead, 0.0), _body)
-		UiDraw.hand_plate(self, box, UiTokens.Hand.KEEPER, 1.0, Color(lifted_edge, 0.55) if mood != "beat" else Color(0.0, 0.0, 0.0, 0.0), bubble_xform)
-	else:
-		var body := outline(e)
-		var shifted := PackedVector2Array()
-		for p in body:
-			shifted.append(p + root)
-		draw_colored_polygon(shifted, Color(UiTokens.hand_fill(UiTokens.Hand.KEEPER), 0.96))
-		shifted.append(shifted[0])
-		draw_polyline(shifted, UiDraw.OUTLINE, 5.5 + e * 0.3, true)
-		draw_polyline(shifted, lifted_edge, 3.0 if mood == "relent" else 2.2 + e * 0.3, true)
+	InstrumentKit.speaker(self, Rect2(root + Vector2(TAIL + _lead, 0.0), _body), _lead)
 	var glyph := String(row().get("shape", "none"))
 	if glyph != "none" and mood in ["refuse", "bark"]:
 		var badge := Rect2(root + Vector2(TAIL + _lead + _body.x - 16.0, -10.0), Vector2(24.0, 24.0))
