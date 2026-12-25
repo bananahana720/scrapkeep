@@ -136,7 +136,7 @@ func _run(entry: Dictionary) -> Dictionary:
 				out.mark_telegraph = handler.active.has(row.id) and is_instance_valid(handler.active[row.id].mark)
 				if out.mark_telegraph:
 					var warning: Node3D = handler.active[row.id].mark
-					# PLANT --plant-solid-patch -> the warning patch is solid red again
+					# PLANT --plant-solid-patch -> [warns with a thin fill in a rimmed edge line, which goes at land]: it is solid red again
 					var fill: StandardMaterial3D = warning.get_node("Vessel").material_override
 					if "--plant-solid-patch" in OS.get_cmdline_user_args():
 						fill.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED

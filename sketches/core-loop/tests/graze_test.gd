@@ -7,10 +7,10 @@ extends "res://tests/machine_on_ball_test.gd"
 # - The speed that is left is what the ball had along the machine's side at least, less SPARE.
 # - The spin stays that of a rolling ball. A straight ram that ends a machine takes nothing from the ball.
 # A straight ram on a machine that lives sends the ball back along the ground by the share in BACK, and never up.
-# PLANT LEAN_COSTS 0 in contact.gd -> the lobber throws the ball back too hard.
-# PLANT no _bounces_back() in player_ball.gd -> the chaser stops the ball dead at 34 m/s.
-# PLANT friction 1 on the machine (--friction) -> the grazes go red.
-# PLANT --centre -> the machine pushes from its centre and not from its face, and the lobber's graze goes red.
+# Seen red by hand: LEAN_COSTS 0 in contact.gd (the lobber throws the ball back too hard) and no _bounces_back() in
+# player_ball.gd (the chaser stops the ball dead at 34 m/s).
+# PLANT --plant-friction -> [90 Hz, a ball grazes a chaser: it pays for the turn alone]: the machine has friction 1
+# PLANT --plant-centre -> [90 Hz, a ball grazes a lobber: it pays for the turn alone]: it pushes from its centre, not its face
 
 const Warden := preload("res://src/combat/warden.gd")
 
@@ -39,7 +39,7 @@ func _all() -> void:
 	_game.player.struck.connect(func(enemy: Node3D, kind: String, _force: float):
 		if kind == "ram":
 			_struck[enemy.get_instance_id()] = int(_struck.get(enemy.get_instance_id(), 0)) + 1)
-	if "--centre" in OS.get_cmdline_user_args():
+	if "--plant-centre" in OS.get_cmdline_user_args():
 		var touched: Signal = _game.player.body().enemy_touched
 		for link in touched.get_connections():
 			touched.disconnect(link.callable)
@@ -131,7 +131,7 @@ func _pass(kind: String, deep: float, hz: int) -> Dictionary:
 	for part: Node in [enemy] + enemy.find_children("*", "", true, false):
 		part.set_physics_process(false)
 		part.set_process(false)
-	if "--friction" in OS.get_cmdline_user_args():
+	if "--plant-friction" in OS.get_cmdline_user_args():
 		PhysicsServer3D.body_set_param(enemy.get_rid(), PhysicsServer3D.BODY_PARAM_FRICTION, 1.0)
 	var z := spot.z + APART_M
 	var wide := await _side_of(enemy, spot, z)
