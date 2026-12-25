@@ -15,7 +15,7 @@ func _initialize() -> void:
 				FilmTimeline.picture_rate(speed / rate, speed), float(rate))
 		# The sound of a film: one picture's worth of samples with every picture.
 		var pictures: int = rate * 40
-		var sound_s := pictures * (48000.0 / rate) / 48000.0
+		var sound_s: float = pictures * (48000.0 / rate) / 48000.0
 		t.check("%d pictures a second: 40 s of sound are 40 s in the log" % rate,
 			absf(FilmTimeline.film_time(pictures, float(rate)) - sound_s) < 0.001, "%.3f s" % FilmTimeline.film_time(pictures, float(rate)))
 	t.eq("a game that stands still gives no rate", FilmTimeline.picture_rate(0.0, 0.0), 60.0)
