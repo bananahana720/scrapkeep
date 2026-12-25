@@ -72,8 +72,14 @@ func _ready() -> void:
 
 func ask_meshes(first: Resource) -> void:
 	_first = first
-	PhysicsServer3D.set_active(false)
+	_rest_physics(true)
 	set_process(true)
+
+
+# The tree's pause rests physics as well, and wakes it itself when it ends. Woken here under an open card,
+# the ball would roll away behind it.
+func _rest_physics(rest: bool) -> void:
+	PhysicsServer3D.set_active(not rest and not get_tree().paused)
 
 
 func asking() -> bool:
@@ -100,7 +106,7 @@ func mark(rooms := false) -> void:
 	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_frames_to_ask = ROOM_FRAMES if rooms else 1
 	_freed = {}
-	PhysicsServer3D.set_active(false)
+	_rest_physics(true)
 	set_process(true)
 
 
@@ -115,7 +121,7 @@ func settled() -> bool:
 	if freed >= OS.get_processor_count():
 		_collect()
 		_marked = false
-		PhysicsServer3D.set_active(true)
+		_rest_physics(false)
 		return true
 	if _probes.all(WorkerThreadPool.is_task_completed):
 		_collect()
@@ -158,7 +164,7 @@ func _collect() -> void:
 # A probe can still stand behind a long compile. Leave once it has answered.
 func finish() -> void:
 	_leaving = true
-	PhysicsServer3D.set_active(true)
+	_rest_physics(false)
 	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	set_process(true)
 
@@ -178,7 +184,7 @@ func _process(_delta: float) -> void:
 
 func _exit_tree() -> void:
 	_leaving = true
-	PhysicsServer3D.set_active(true)
+	_rest_physics(false)
 	_collect()
 	for mesh in _meshes:
 		RenderingServer.free_rid(mesh)
