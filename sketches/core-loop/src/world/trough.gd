@@ -12,7 +12,9 @@ const PROFILE := 20
 const CUT: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 1), Vector2i(1, 0), Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)]
 # The solid wall of a trough that is ridden has this many facets for each drawn one. On the drawn ones alone a fast ball
 # that climbs a bend lost over 1 m/s at an edge.
-const SOLID_CUT := 3
+const SOLID_CUT := 4
+# The flat floor ends this far up the curl. Farther up, the wall would start with an edge of its own.
+const FOOT_RAD := 0.05
 # The bridge that breaks keeps the drawn facets. Over this far on both sides of it the finer ones straighten into them, or
 # there would be a lip of 5 cm across the ball's way.
 const SEAM_M := 12.0
@@ -389,7 +391,7 @@ func ring(d: float, cut := 1) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	for k in PROFILE * cut + 1:
 		var a := _angle(d, float(k) / cut, arc)
-		out.append(at + side * (radius * sin(a) + floor_half * clampf(a / 0.12, -1.0, 1.0)) + Vector3.UP * radius * (1.0 - cos(a)))
+		out.append(at + side * (radius * sin(a) + floor_half * clampf(a / FOOT_RAD, -1.0, 1.0)) + Vector3.UP * radius * (1.0 - cos(a)))
 	if d < mouth_m + APRON_M and not _apron.is_empty():
 		var sunk := 1.0 - smoothstep(mouth_m, mouth_m + APRON_M, d)
 		for k in out.size():

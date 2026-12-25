@@ -10,7 +10,8 @@ extends SceneTree
 # (c) before the ride the goal is the way in, and from the siren to the end it is the end of the trough: ahead of the ball
 #     all the way and never moved back. Near the Warden, who stands beside that end, only the Warden is marked.
 # (d) the mouth is no ramp: until its walls have closed no tenth of a second costs the ball more than 1 m/s, and up to a
-#     brisk pace it never leaves the floor.
+#     brisk pace it never leaves the floor. Read on the floor only, not up the curl beside it.
+# Machines are kept out of the trough: one that stands in the way takes speed too, and says nothing about the trough.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -27,6 +28,7 @@ const BLOW_S := 0.1
 const BLOW_MPS := 1.0
 const STAYS_DOWN_TO_MPS := 24.0
 const HOP_S := 0.05
+const KEEPS_OFF_M := 12.0
 # Further down they look this far.
 const LOOKS_M := 45.0
 
@@ -66,6 +68,13 @@ func _goal() -> Vector3:
 	return Vector3.INF
 
 
+func _no_machines() -> void:
+	for machine in get_nodes_in_group("enemy"):
+		if _course.trough.room_inside(machine.global_position) > -KEEPS_OFF_M:
+			machine.remove_from_group("enemy")
+			machine.queue_free()
+
+
 func _ride(plan: Array, whole: bool) -> void:
 	_game.flow.enter_stage(2, Vector3.ZERO, _course != null)
 	for i in 4:
@@ -97,6 +106,7 @@ func _ride(plan: Array, whole: bool) -> void:
 	var behind := 0
 	var speeds := []
 	var blow := Vector2.ZERO
+	var settles := 0
 	var air := 0
 	var hop := 0
 	for frame in 75 * hz:
@@ -105,6 +115,7 @@ func _ride(plan: Array, whole: bool) -> void:
 		var looks: Vector3 = line.at(on.x + (float(plan[2]) if on.x < PAST_M else LOOKS_M)) - ball
 		_game.camera.yaw = rotate_toward(_game.camera.yaw, atan2(-looks.x, -looks.z), deg_to_rad(TURNS_DEG) / hz)
 		_game.player.source.hold = {"move": Vector2(0, 1)}
+		_no_machines()
 		await physics_frame
 		var time := float(frame) / hz
 		if _calls > 0 and called < 0.0:
@@ -114,11 +125,17 @@ func _ride(plan: Array, whole: bool) -> void:
 			top = maxf(top, _game.player.state.velocity.length())
 			later = on.x - _course.model.front
 		if on.x > _course.trough.mouth_m - 2.0 and on.x < _course.trough.mouth_m + _course.trough.mouth_len_m:
+			# Up the curl a ball swaps speed for height, and off it it jumps and comes down hard, on any floor. So only the
+			# floor is read, and anew after a landing.
+			var on_floor: bool = absf(on.y) <= _course.trough.half_width(on.x) - _course.trough.radius
+			settles = settles - 1 if on_floor and _game.player.state.grounded else roundi(BLOW_S * hz)
+			if settles > 0:
+				speeds.clear()
 			speeds.append(_game.player.state.velocity.length())
 			var lost: float = speeds[maxi(speeds.size() - 1 - roundi(BLOW_S * hz), 0)] - speeds[-1]
 			if lost > blow.x:
 				blow = Vector2(lost, on.x)
-			air = 0 if _game.player.state.grounded else air + 1
+			air = 0 if _game.player.state.grounded or not on_floor else air + 1
 			hop = maxi(hop, air)
 		if on.x > _course.trough.mouth_m + 8.0 and on.x < PAST_M and out == "" and not _course.model.in_trough(on) and absf(on.y) > _course.trough.half_width(on.x):
 			out = "%.0f m along at %s" % [on.x, ball.round()]
