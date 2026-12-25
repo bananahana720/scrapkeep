@@ -26,6 +26,9 @@ const vec3 SLAB = vec3(0.0420, 0.0331, 0.0245);
 const vec3 CRUST = vec3(0.0957, 0.0682, 0.0431);
 const float GAIN = 0.30;
 
+// Rock that breaks is dried out and pale, so it stands out from the solid rock beside it.
+uniform vec3 bleach = vec3(1.0);
+
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	side = MODEL_NORMAL_MATRIX * NORMAL;
@@ -85,7 +88,7 @@ void fragment() {
 
 	vec3 slope = coarse.slope + 0.6 * pores.slope;
 	slope -= n * dot(n, slope);
-	ALBEDO = rock;
+	ALBEDO = rock * bleach;
 	NORMAL = normalize(mat3(VIEW_MATRIX) * normalize(n + lean + slope * mix(0.12, 0.34, fine)));
 	ROUGHNESS = mix(0.72, 0.92, dust);
 	SPECULAR = 0.36;
