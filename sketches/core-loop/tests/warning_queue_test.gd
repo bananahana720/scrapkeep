@@ -328,15 +328,16 @@ func _turns() -> void:
 	var level := func(i: int) -> float:
 		return float(_audio.spatial_slots()[int(_audio.lane_hums[marks[i].get_instance_id()]["slot"])]["base_db"])
 	_audio.advance_warnings(1.0)
-	var full: float = level.call(0)
+	var lifted := snappedf(MixRows.WARNINGS["near_db"]["threat_hum"], 0.1)
+	var full: float = level.call(0) - lifted
 	var stand := func(i: int) -> float: return snappedf(level.call(i) - full, 0.1)
-	_t.eq("of four the first is in full, the others 14 dB lower", range(4).map(stand), [0.0, BACK, BACK, BACK])
+	_t.eq("of four the first is in front, the others 14 dB below full", range(4).map(stand), [lifted, BACK, BACK, BACK])
 	marks[0].struck = true
 	_audio.advance_warnings(0.02)
 	var rising: float = level.call(1) - full
 	_t.check("the next one comes forward without a jump", rising > BACK and rising < 0.0, "%.1f dB" % rising)
 	_audio.advance_warnings(1.0)
-	_t.eq("when one has struck the next is in full", range(1, 4).map(stand), [0.0, BACK, BACK])
+	_t.eq("when one has struck the next is in front", range(1, 4).map(stand), [lifted, BACK, BACK])
 	for mark in marks:
 		mark.free()
 
