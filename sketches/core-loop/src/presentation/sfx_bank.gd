@@ -141,7 +141,11 @@ const TRIM_DB := {
 	"callout_chime": -8.0, "shop_bell": -6.0, "bench_clank": -7.0, "babble": -8.0,
 	"near_whoosh": -6.0, "crit_ping": -5.0, "bomb_blast_1": 0.0, "bomb_blast_2": 0.0, "bomb_blast_3": 0.0, "blow_taken_1": -2.0, "blow_taken_2": -2.0, "hoist_nudge": -7.0, "hoist_prop_out": 0.0,
 	"pool_low_swell": -9.0, "pigs_loose": -7.0, "hoist_miss": -8.0, "hoist_struck": -5.0, "hoist_through": -4.0,
-	"lob_draw": -1.0, "leave_spot": -7.0,
+	"lob_draw": -1.0,
+	# About 1.25 dB under the ball's hard blow. warning_under_blow_test asks for 1 dB, and takes differ by 0.05 dB.
+	"leave_spot": -9.9,
+	# Calculated, not yet measured: 3 and 1.5 dB under the ball's own boost.
+	"thermal_updraft_swell": -6.0, "net_throw_snap": -3.5,
 	"isle_down": -3.0, "offshift_sit": -11.0, "arena_lock_slam": -8.0, "warden_gate_release": -8.0,
 	"rarity_tick": -9.0, "rarity_bell": -5.0, "reveal_clank": -4.0, "ceremony_build": -3.0, "ceremony_resolve": -1.0,
 	"rung_coil": -9.0,
@@ -184,7 +188,7 @@ const TRIM_DB := {
 	"companion_chirp_ready": -8.0, "companion_chirp_spent": -9.0,
 	"lock_tick": -22.0, "dry_tick": -25.0, "line_bite": -7.0, "anchor_clunk": -12.0, "smash_whistle": -9.0, "smash_crack": -3.0,
 	"seal_ratchet": -16.0,
-	"dock_click": -15.0, "line_zip": -10.0, "hook_throw": -10.0, "sling_kick": -5.0, "line_twang": -9.0, "line_hum": -17.0, "find_drip": -14.0, "find_radio": -12.0,
+	"dock_click": -15.0, "line_zip": -10.0, "hook_throw": -10.0, "sling_kick": -5.0, "line_twang": -9.0, "hook_slack": -7.5, "line_hum": -17.0, "find_drip": -14.0, "find_radio": -12.0,
 	"find_patch": -12.0,
 	"verb_fail_jump": -18.0, "verb_fail_fire": -18.0, "verb_fail_haul": -18.0, "verb_fail_winch": -18.0, "verb_fail_boost": -18.0,
 	"verb_fail_special": -18.0, "verb_fail_interact": -18.0,
@@ -402,6 +406,20 @@ static func break_midis(variant := 0) -> Array:
 	for note in BREAK_PHRASES[variant]["notes"]:
 		midis.append(Harmony.note_midi(String(note)))
 	return midis
+
+
+# A melody made from notes while the game runs. It has no finished copy.
+static func is_melody(id: String) -> bool:
+	return id.begins_with(PILOT_QUOTE) or id.begins_with(SET_ANSWER)
+
+
+# Lets go of the made melodies of one family but these. One that is sounding keeps its own hold on its samples.
+static func forget_melodies(family: String, but: Array[String]) -> void:
+	_cache_lock.lock()
+	for key: String in _samples.keys():
+		if key.begins_with(family) and not key.trim_prefix(family).get_slice("@", 0) in but:
+			_samples.erase(key)
+	_cache_lock.unlock()
 
 
 static func has_recipe(id: String) -> bool:
@@ -690,13 +708,14 @@ const FILE_SOUNDS := {
 	"prop_crew_strain": "foley/prop_crew_strain.wav", "prop_crew_collapse": "foley/prop_crew_collapse.wav",
 	"ballast_brace_tell": "foley/ballast_brace_tell.wav", "ballast_brace_slam": "foley/ballast_brace_slam.wav",
 	"gap_net_charge_tell": "foley/gap_net_charge_tell.wav", "gap_net_charge_live": "foley/gap_net_charge_live.wav",
-	"ring_out_fall": "foley/ring_out_fall.wav", "hurt": "foley/hurt.wav", "hurt_little": "foley/hurt_little.wav", "blow_slid": "foley/blow_slid.wav", "warden_wrong_way": "foley/warden_wrong_way.wav",
+	"ring_out_fall": "foley/ring_out_fall.wav", "hurt": "foley/hurt.wav", "hook_slack": "foley/hook_slack.wav", "hurt_little": "foley/hurt_little.wav", "blow_slid": "foley/blow_slid.wav", "warden_wrong_way": "foley/warden_wrong_way.wav",
 	"bomb_blast_1": "foley/bomb_blast_1.wav", "bomb_blast_2": "foley/bomb_blast_2.wav", "bomb_blast_3": "foley/bomb_blast_3.wav",
 	"blow_taken_1": "foley/blow_taken_1.wav", "blow_taken_2": "foley/blow_taken_2.wav",
 	"hoist_nudge": "foley/hoist_nudge.wav", "hoist_prop_out": "foley/hoist_prop_out.wav",
 	"pool_low_swell": "foley/pool_low_swell.wav", "pigs_loose": "foley/pigs_loose.wav", "hoist_miss": "foley/hoist_miss.wav",
 	"hoist_struck": "foley/hoist_struck.wav", "hoist_through": "foley/hoist_through.wav", "isle_down": "foley/isle_down.wav", "offshift_sit": "foley/offshift_sit.wav",
 	"lob_draw": "foley/lob_draw.wav",
+	"thermal_updraft_swell": "foley/thermal_updraft_swell.wav", "net_throw_snap": "foley/net_throw_snap.wav",
 	"leave_spot": "foley/leave_spot.wav",
 	"arena_lock_slam": "baked_sfx/arena_lock_slam.wav", "warden_gate_release": "baked_sfx/warden_gate_release.wav",
 	"armor_holds": "foley/armor_holds.wav", "cage_shut": "foley/cage_shut.wav", "armor_gives": "foley/armor_gives.wav",

@@ -2,6 +2,8 @@ extends RefCounted
 
 const Tuning := preload("res://src/movement/tuning.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const BallState := preload("res://src/movement/ball_state.gd")
+const Intent := preload("res://src/movement/intent.gd")
 
 
 static func make_probe(owner_body: CollisionObject3D) -> ShapeCast3D:
@@ -206,6 +208,20 @@ static func side_push(state, tuning, wish: Vector3, held: Vector3, move: Vector2
 	return n.cross(travel) * across * back * upright * share
 
 
+# How hard the keys push a ball on level ground towards one way, in m/s2 along that way, while it already rolls
+# `along` it and `across` it and the camera looks where it rolls. For whoever has to know beforehand where a ball can get to.
+static func push_towards(tuning, along: float, across: float) -> float:
+	var way := Vector3.FORWARD
+	var state := BallState.new()
+	state.grounded = true
+	state.velocity = way * along + Vector3.RIGHT * across
+	var look := Basis.looking_at(state.velocity) if state.velocity.length() > 0.5 else Basis.IDENTITY
+	var intent := Intent.new()
+	intent.move = Vector2(way.dot(look.x), -way.dot(look.z))
+	var push := drive_accel(state, tuning, way, intent) + side_push(state, tuning, way, way, intent.move)
+	return push.dot(way)
+
+
 # cruise_boost jumps when a sprint starts or ends. The part across follows it, so the turn does not.
 static func tick_steer(state, delta: float) -> void:
 	state.steer_boost = move_toward(state.steer_boost, state.cruise_boost, Tuning.STEER_FOLLOW * delta)
@@ -279,15 +295,15 @@ static func boost(state, tuning, intent, wish: Vector3, fallback: Vector3) -> Ve
 	if state.boost_cooldown > 0.0 or not (intent.boost_pressed or state.boost_buffer > 0.0):
 		return Vector3.ZERO
 	state.boost_buffer = 0.0
-	var dir: Vector3
-	if state.velocity.length() > 2.5:
-		dir = state.velocity.normalized()
-	elif wish != Vector3.ZERO:
-		dir = wish
-	else:
-		dir = fallback
 	state.boost_cooldown = tuning.boost_cooldown()
-	return dir * Tuning.BOOST_IMPULSE
+	return boost_way(state.velocity, wish, fallback) * Tuning.BOOST_IMPULSE
+
+
+# Where a boost goes: on along a roll, from a slow ball the way the keys hold, with no key held the way the view looks.
+static func boost_way(velocity: Vector3, wish: Vector3, fallback: Vector3) -> Vector3:
+	if velocity.length() > 2.5:
+		return velocity.normalized()
+	return wish if wish != Vector3.ZERO else fallback
 
 
 static func jump(state, tuning) -> Vector3:

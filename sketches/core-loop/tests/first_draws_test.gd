@@ -5,6 +5,7 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const FirstDraws := preload("res://src/presentation/first_draws.gd")
+const OwnJobs := preload("res://src/core/own_jobs.gd")
 const BakeWarm := preload("res://src/presentation/bake_warm.gd")
 const CodeMaterials := preload("res://tools/code_materials.gd")
 
@@ -32,6 +33,7 @@ func _initialize() -> void:
 func _run() -> void:
 	await _asks_for_the_first_meshes()
 	await _waits_for_the_driver()
+	await _leaves_a_pause_alone()
 	await _parks_views_until_drawn()
 	await _knows_a_busy_driver()
 	_keeps_the_pilot_dark()
@@ -127,6 +129,23 @@ func _waits_for_the_driver() -> void:
 		await process_frame
 	t.check("physics comes back even when nobody asks", await _falls(stone))
 	WorkerThreadPool.wait_for_task_completion(compile)
+	var bell := Semaphore.new()
+	var music := WorkerThreadPool.add_task(OwnJobs.run.bind(bell.wait))
+	while OwnJobs.threads().is_empty():
+		await process_frame
+	draws.mark()
+	RenderingServer.frame_post_draw.emit()
+	t.check("a long job of the game's own does not hold the cover", await _settles(draws, 600))
+	compile = WorkerThreadPool.add_task(driver.wait, true)
+	draws.mark()
+	RenderingServer.frame_post_draw.emit()
+	t.check("a compile beside it still does", not await _settles(draws, 120))
+	driver.post()
+	t.check("until it is done", await _settles(draws, 600))
+	WorkerThreadPool.wait_for_task_completion(compile)
+	bell.post()
+	WorkerThreadPool.wait_for_task_completion(music)
+	t.check("a job that is over is forgotten", OwnJobs.threads().is_empty())
 	draws.mark()
 	t.check("a new mark starts the wait again", not draws.settled())
 	var room := view.find_children("*", "ReflectionProbe", false, false)[0] as ReflectionProbe
@@ -146,6 +165,51 @@ func _waits_for_the_driver() -> void:
 			break
 	t.check("it leaves by itself", not is_instance_valid(draws))
 	t.check("physics runs after a wait that was cut short", await _falls(stone))
+	stone.queue_free()
+
+
+# A card can hold the game while the park behind it is still being drawn for the first time.
+func _leaves_a_pause_alone() -> void:
+	var stone := RigidBody3D.new()
+	root.add_child(stone)
+	stone.linear_velocity = Vector3(11, 0, 0)
+	var draws := FirstDraws.new()
+	root.add_child(draws)
+	paused = true
+	draws.mark()
+	RenderingServer.frame_post_draw.emit()
+	t.check("a marked park settles under a card", await _settles(draws, 600))
+	t.check("the card still holds the ball then", not await _falls(stone))
+	draws.finish()
+	t.check("and when the views leave", not await _falls(stone))
+	for i in 200:
+		await process_frame
+		if not is_instance_valid(draws):
+			break
+	t.check("and when they are gone", not is_instance_valid(draws) and not await _falls(stone))
+	t.check("it keeps its speed", is_equal_approx(stone.linear_velocity.x, 11.0))
+	paused = false
+	t.check("it falls once the card closes", await _falls(stone))
+	t.check("with the speed it had", stone.linear_velocity.x > 10.5)
+	draws = FirstDraws.new()
+	root.add_child(draws)
+	paused = true
+	draws.mark()
+	RenderingServer.frame_post_draw.emit()
+	paused = false
+	t.check("a card that closes before the park has settled lets it settle", await _settles(draws, 600))
+	t.check("and the ball rolls", await _falls(stone))
+	draws.mark()
+	RenderingServer.frame_post_draw.emit()
+	paused = true
+	t.check("a card that opens after the mark lets it settle too", await _settles(draws, 600))
+	t.check("and holds the ball", not await _falls(stone))
+	draws.mark()
+	RenderingServer.frame_post_draw.emit()
+	draws.free()
+	t.check("views freed under a card leave it held", not await _falls(stone))
+	paused = false
+	t.check("and it rolls after that card as well", await _falls(stone))
 	stone.queue_free()
 
 

@@ -1200,6 +1200,12 @@ func _aim_of(velocity: Vector3) -> Vector3:
 	return velocity
 
 
+# The ring that carries the weapon and turns with the aim; null until the shell is on.
+func weapon_ring_of(player: Node) -> Node3D:
+	var ring = shell_of(player).get("weapon_ring")
+	return ring if is_instance_valid(ring) else null
+
+
 func steer_weapon_ring(pod: Node3D, aim: Vector3, delta: float, ring_ref: Node3D = null) -> void:
 	var ring := ring_ref if is_instance_valid(ring_ref) else pod.get_node_or_null("WeaponRing") as Node3D
 	if ring == null or not ring.is_inside_tree():

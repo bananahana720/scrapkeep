@@ -30,6 +30,9 @@ const PATH_HALF := 0.42
 const PATH_LONG := 0.55
 const PATH_RUN_M_PER_S := 3.0
 const WORLD_MASK := 1
+# The boost key shows while a press would send the ball this close to the way out, and stays up to the wider angle.
+const BOOST_SHOWS := deg_to_rad(45.0)
+const BOOST_KEEPS := deg_to_rad(55.0)
 # A dark arrowhead with a bright one on it: how much bigger, and its colour.
 const ARROW_LAYERS := [[1.45, Color(Palette.CHARCOAL, 0.8)], [1.0, Color(Palette.SAND, 0.95)]]
 const ARROW_LIFT := 0.12
@@ -213,6 +216,7 @@ func _place_pair(pair: Array, cam: Camera3D, from: Vector3, near: float) -> bool
 # boost's run through the gap on the ground.
 func _point_out() -> void:
 	_path_mesh.clear_surfaces()
+	var off := BOOST_KEEPS if urgent == "boost" else BOOST_SHOWS
 	urgent = ""
 	if not _armed or not LandingBook.stopped():
 		return
@@ -226,8 +230,13 @@ func _point_out() -> void:
 		urgent = "jump"
 		points = _launch_path(at, aim["dir"] * float(aim["speed"]))
 	elif LandingBook.exit_open():
-		urgent = "boost"
-		_draw_arrows(way_out(ground_path(at, LandingBook.exit_yaw())))
+		var press: Vector3 = player.boost_heading()
+		var out: Vector3 = game.combat.open_way()
+		if absf(angle_difference(atan2(out.x, out.z), atan2(press.x, press.z))) <= off:
+			urgent = "boost"
+		# In a warning the arrow on the floor (way_out_paint.gd) stands there already.
+		if game.combat.near_miss.escape().is_empty():
+			_draw_arrows(way_out(ground_path(at, LandingBook.exit_yaw())))
 		return
 	_draw_arrows(_facing_arrows(points))
 
