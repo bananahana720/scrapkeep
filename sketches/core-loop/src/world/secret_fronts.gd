@@ -433,16 +433,16 @@ static func room_of(state: Dictionary) -> Vector3:
 
 
 # Whether a ball at `local` (the room's frame), moving `out_mps` towards the front's outer face, is
-# shut in the room behind it and against the front.
+# shut in the room behind it and against the front. Only the slab right behind the front counts, no
+# wider and no higher than the front, so that no ball outside the room's walls or on its roof is in it.
 static func opens_from_inside(state: Dictionary, local: Vector3, out_mps: float) -> bool:
-	if bool(state.get("opened", false)) or String(state.get("front", "")) == OWN or out_mps < -INSIDE_AWAY_MPS:
+	if bool(state.get("opened", false)) or not bool(state.get("shut_room", false)) or out_mps < -INSIDE_AWAY_MPS:
 		return false
 	var sz: Vector3 = state["size"]
-	var room := room_of(state)
-	var deep := room.z + 1.5 if room != Vector3.ZERO else absf((state["board_pos"] as Vector3).z) + 0.5
+	var sink := float(state["sink"])
 	var behind := -sz.z * 0.5 - local.z
-	return behind >= 0.0 and behind <= INSIDE_REACH_M + maxf(0.0, out_mps) / 30.0 and local.z > -deep \
-		and absf(local.x) <= maxf(sz.x, room.x) * 0.5 and local.y > -2.0 and local.y < maxf(sz.y, room.y)
+	return behind >= 0.0 and behind <= INSIDE_REACH_M + maxf(0.0, out_mps) / 30.0 \
+		and absf(local.x) <= sz.x * 0.5 and local.y > -sink - 1.0 and local.y < sz.y - sink
 
 
 # Whether the ball that opens the front stands behind it.
@@ -557,6 +557,9 @@ static func build(site: Node3D, info: Dictionary, make_wall: Callable) -> Dictio
 	var state := {
 		"front": id,
 		"housing": h_id,
+		# Whether there is a closed room behind the front; a workshop or an own front has none.
+		"shut_room": id != OWN and (has_housing
+			or (bool(row.get("back_wall", true)) and not bool(info.get("workshop", false)))),
 		"housing_root": housing_root,
 		"housing_solids": housing_solids,
 		"housing_solid_tris": housing_tris,

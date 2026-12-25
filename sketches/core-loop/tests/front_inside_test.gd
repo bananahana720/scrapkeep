@@ -2,6 +2,8 @@ extends SceneTree
 
 # A hidden room's front opens for a ball shut in behind it, however slowly it rolls, and still opens
 # from outside. Every room with a front on every park:
+#   - a ball outside the room (beside it, on its roof, behind it, slow against the front, fast past
+#     the corner) leaves it standing and is paid nothing;
 #   - a ball lying inside, clear of the front, leaves it standing;
 #   - steered at the front it opens it, rolls out, and the loose pieces fly away from it;
 #   - the park entered again, a ram from outside opens it, and the pieces fly into the room.
@@ -10,6 +12,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
+const SecretFronts := preload("res://src/world/secret_fronts.gd")
 
 const PARKS := 6
 const MUST_HOLD := ["brick_infill", "crust_wall", "barred_window", "caisson_plate"]
@@ -83,6 +86,49 @@ func _drive(state: Dictionary, wish: Vector3, seconds: float) -> float:
 	return top
 
 
+# Balls outside the room, each left to the physics for a while: the front stands and nothing is paid.
+func _outside_rows(room: Node3D, name: String) -> void:
+	var state: Dictionary = room.get_meta("front_state")
+	var sz: Vector3 = state["size"]
+	var half := sz.z * 0.5
+	var side := sz.x * 0.5 + 1.4
+	var back := -absf((state["board_pos"] as Vector3).z) - 1.8
+	var roof := sz.y - float(state.get("sink", 0.0)) + 2.0
+	var mouth := half + 1.6
+	var home: Dictionary = SecretFronts.HOUSINGS.get(String(state.get("housing", "")), {})
+	if not home.is_empty():
+		side = (home["solid_max"] as Vector3).x + 1.1
+		back = (home["solid_min"] as Vector3).z - 1.1
+		roof = (home["solid_max"] as Vector3).y + 1.5
+		mouth = maxf(mouth, (home["solid_max"] as Vector3).z + 1.1)
+	var basis := room.global_basis.orthonormalized()
+	# [what, where in the room's frame (y is above the ground), velocity in the room's frame]
+	var rows := [
+		["along the left side", Vector3(-side, 0.0, -half - 1.0), Vector3(0.0, 0.0, -6.0)],
+		["along the right side", Vector3(side, 0.0, -half - 1.0), Vector3(0.0, 0.0, 6.0)],
+		["over the roof and lying on it", Vector3(0.0, roof, -half - 1.0), Vector3.ZERO],
+		["rolling over the roof", Vector3(0.0, roof, -half - 1.0), Vector3(0.0, 0.0, 8.0)],
+		["along the back wall", Vector3(-2.0, 0.0, back), Vector3(6.0, 0.0, 0.0)],
+		["slowly against the outer face", Vector3(0.0, 0.0, half + 2.5), Vector3(0.0, 0.0, -7.0)],
+		["at 40 m/s past the front's corner", Vector3(sz.x * 0.5 + 5.0, 0.0, mouth), Vector3(-40.0, 0.0, 0.0)],
+	]
+	_opened_facts = 0
+	for row: Array in rows:
+		var local: Vector3 = row[1]
+		var at := room.to_global(Vector3(local.x, 0.0, local.z))
+		var floor_y := maxf(room.global_position.y - float(state.get("sink", 0.0)), _game.ctx.terrain.height(at.x, at.z))
+		at.y = floor_y + Tuning.RADIUS + 0.1 if local.y <= 0.0 else room.global_position.y + local.y
+		_game.player.reset_to(at, basis * (row[2] as Vector3))
+		for tick in Engine.physics_ticks_per_second:
+			await physics_frame
+		_t.check("%s: stands for a ball %s" % [name, row[0]], not bool(state.get("opened", false)),
+			"ball at %s" % room.to_local(_game.player.ball_position()))
+		if bool(state.get("opened", false)):
+			break
+	_t.check("%s: and pays nothing for any of them" % name, _opened_facts == 0 and room.get("done") != true,
+		"%d openings" % _opened_facts)
+
+
 func _from_inside(room: Node3D, name: String) -> void:
 	var state: Dictionary = room.get_meta("front_state")
 	var half: float = (state["size"] as Vector3).z * 0.5
@@ -152,6 +198,7 @@ func _run() -> void:
 			if room == null:
 				continue
 			held[String(room.get_meta("front"))] = true
+			await _outside_rows(room, "stage %d %s (%s)" % [stage, name, room.get_meta("front")])
 			await _from_inside(room, "stage %d %s (%s)" % [stage, name, room.get_meta("front")])
 		# Entered afresh for the other side; two entries, as the same stage twice may keep its state.
 		await _enter(stage % PARKS + 1)
