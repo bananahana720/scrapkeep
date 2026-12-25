@@ -114,7 +114,8 @@ static func entries(class_def) -> Dictionary:
 	if class_def == null:
 		return out
 	for record in ClassKit.keys(class_def):
-		var key: String = record["key"]
+		# This is a picture of the keyboard: the key bound now, also while a pad is in use.
+		var key: String = Bindings.live_cap_for_action(record["action"], record["key"])
 		if record["slot"] == "extra" and out.has(key):
 			out[key]["extra"] = record["words"]
 			out[key]["extra_icon"] = record["icon"]

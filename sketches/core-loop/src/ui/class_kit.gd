@@ -122,22 +122,23 @@ static func keys(def, live := false) -> Array[Dictionary]:
 	for slot in BAR_ROW:
 		var ability := String(def.get("%s_id" % slot))
 		var key := _slot_key(slot, def, live)
-		out.append(_record(def, slot, ability, key, "bar"))
+		var action := "cl_bay_%d" % int(AbilityState.NUMBER[slot]) if AbilityState.NUMBER.has(slot) else _action(slot_verb(slot, def))
+		out.append(_record(def, slot, ability, key, "bar", action))
 	var movement_id := String(def.movement_id)
 	var movement: Dictionary = AbilityState.ABILITIES.get(movement_id, {})
 	var grapple: bool = "grapple" in movement.get("augments", [])
 	if grapple:
-		out.append(_record(def, AbilityState.MOVEMENT, movement_id, _verb_key("harpoon", live), "chip"))
+		out.append(_record(def, AbilityState.MOVEMENT, movement_id, _verb_key("harpoon", live), "chip", _action("harpoon")))
 		out.append(_shared(def, "boost", "chip", live))
 	else:
 		out.append(_shared(def, "harpoon", "chip", live))
-		out.append(_record(def, AbilityState.MOVEMENT, movement_id, _verb_key("boost", live), "chip"))
-	out.append(_record(def, AbilityState.SMASH, String(def.smash_id), _verb_key("haul", live), "chip"))
+		out.append(_record(def, AbilityState.MOVEMENT, movement_id, _verb_key("boost", live), "chip", _action("boost")))
+	out.append(_record(def, AbilityState.SMASH, String(def.smash_id), _verb_key("haul", live), "chip", _action("haul")))
 	for grant in movement.get("augments", []):
 		if EXTRAS.has(grant):
 			var extra: Dictionary = EXTRAS[grant]
 			out.append({"slot": "extra", "ability": grant, "icon": extra["icon"], "key": _verb_key(extra["verb"], live),
-				"words": extra["words"], "card": extra["card"], "row": "extra"})
+				"action": _action(extra["verb"]), "words": extra["words"], "card": extra["card"], "row": "extra"})
 	return out
 
 
@@ -146,16 +147,21 @@ static func fallback_icon(def, slot: String, fallback: String) -> String:
 	return "ab_%s_%s" % [pilot, ROLES.get(slot, fallback)]
 
 
-static func _record(def, slot: String, ability: String, key: String, row_name: String) -> Dictionary:
+# The input action whose key the record shows.
+static func _action(verb: String) -> String:
+	return Bindings.VERBS[verb]["actions"].keys()[0]
+
+
+static func _record(def, slot: String, ability: String, key: String, row_name: String, action: String) -> Dictionary:
 	var fallback := fallback_icon(def, slot, slot)
 	return {"slot": slot, "ability": ability,
 		"icon": AbilityState.icon_for(AbilityState.icons_for(def), slot, ability, fallback),
-		"key": key, "words": WORDS.get(ability, ability.replace("_", " ")), "card": true, "row": row_name}
+		"key": key, "action": action, "words": WORDS.get(ability, ability.replace("_", " ")), "card": true, "row": row_name}
 
 
 static func _shared(_def, verb: String, row_name: String, live := false) -> Dictionary:
 	return {"slot": verb, "ability": verb, "icon": Bindings.icon(verb), "key": _verb_key(verb, live),
-		"words": WORDS.get(verb, verb), "card": true, "row": row_name}
+		"action": _action(verb), "words": WORDS.get(verb, verb), "card": true, "row": row_name}
 
 
 static func slot_verb(slot: String, def) -> String:
