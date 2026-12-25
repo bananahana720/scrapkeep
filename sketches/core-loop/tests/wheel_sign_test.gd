@@ -6,9 +6,11 @@ extends SceneTree
 # PLANT --plant-stowed-high -> [after run(false) sails and banner lie below ring crown]
 # PLANT --plant-no-break -> [break_at breaks only nearest post with zero scrap]
 # PLANT --plant-no-terrain -> [feet sit within 0.1 m of real ground.gd slope without ground body]
+# PLANT --plant-exit-tree -> [parent.queue_free settles real destructibles pieces]
 
 const T := preload("res://tests/support/t.gd")
 const Ground := preload("res://src/combat/ground.gd")
+const Destructibles := preload("res://src/world/destructibles.gd")
 const WheelSign := preload("res://src/world/park/wheel_sign.gd")
 
 const RING_CROWN_Y := 8.6
@@ -66,6 +68,7 @@ func _run() -> void:
 	var plant_high := T.plant_active("--plant-stowed-high")
 	var plant_no_break := T.plant_active("--plant-no-break")
 	var plant_no_terrain := T.plant_active("--plant-no-terrain")
+	var plant_exit_tree := T.plant_active("--plant-exit-tree")
 
 	var dest := FakeDestructibles.new()
 	root.add_child(dest)
@@ -224,7 +227,62 @@ func _run() -> void:
 	t.eq("reparent does not double-register destructibles", dest.added.size(), before_added)
 	t.check("reparent preserves world transform", sign_rep.global_transform.origin.distance_to(before_xf.origin) < 0.001)
 
-	# 8. Speed retention through a passable post at 60, 90, and 120 Hz (>= 90% of 28 m/s).
+	# 8. Real destructibles.gd PREDELETE cleanup when parent is freed (queue_free, free, reparent).
+	var real_dest := Destructibles.new()
+	real_dest.build([], {"no_visuals": true, "root": root, "terrain": real_ground})
+	var p1 := FakeHost.new()
+	p1.ctx = {"destructibles": real_dest, "terrain": real_ground}
+	root.add_child(p1)
+	if plant_exit_tree:
+		# Simulate pre-PREDELETE _exit_tree bug leaving pieces behind in real destructibles.
+		real_dest.add_piece({"id": "wheel_sign_plant_l", "tier": 2, "family": "timber", "at": Vector3(85.0, 50.0, 625.0), "size": Vector3(3.3, 25.0, 3.3), "passable": true, "scrap_reward": 2})
+		real_dest.add_piece({"id": "wheel_sign_plant_r", "tier": 2, "family": "timber", "at": Vector3(75.0, 50.0, 675.0), "size": Vector3(3.3, 25.0, 3.3), "passable": true, "scrap_reward": 2})
+	else:
+		var s_p1 := WheelSign.new()
+		s_p1.transform = Transform3D(Basis.looking_at(Vector3(85, 0, 18).normalized()), Vector3(80, 50, 650))
+		p1.add_child(s_p1)
+	await process_frame
+	var ids_p1: Array[String] = real_dest.ids().duplicate()
+	t.eq("real destructibles accepted all posts (no refusals)", real_dest.refusals().size(), 0)
+	t.eq("real destructibles registered 2 intact posts for parent queue_free", real_dest.intact_count(), 2)
+	p1.queue_free()
+	await process_frame
+	var alive_after_qf := 0
+	for id: String in ids_p1:
+		if real_dest.state_of(id) == "intact":
+			alive_after_qf += 1
+	t.eq("parent.queue_free settles real destructibles pieces", alive_after_qf, 0)
+
+	var p2 := FakeHost.new()
+	p2.ctx = {"destructibles": real_dest, "terrain": real_ground}
+	root.add_child(p2)
+	var s_p2 := WheelSign.new()
+	s_p2.transform = Transform3D(Basis.looking_at(Vector3(85, 0, 18).normalized()), Vector3(80, 50, 650))
+	p2.add_child(s_p2)
+	await process_frame
+	var alive_before_f := real_dest.intact_count()
+	p2.free()
+	t.eq("parent.free synchronously settles real destructibles pieces", real_dest.intact_count(), alive_before_f - 2)
+
+	var p3 := FakeHost.new()
+	p3.ctx = {"destructibles": real_dest, "terrain": real_ground}
+	root.add_child(p3)
+	var s_p3 := WheelSign.new()
+	s_p3.transform = Transform3D(Basis.looking_at(Vector3(85, 0, 18).normalized()), Vector3(80, 50, 650))
+	p3.add_child(s_p3)
+	await process_frame
+	var alive_before_rep := real_dest.intact_count()
+	var rep_holder := Node3D.new()
+	root.add_child(rep_holder)
+	s_p3.reparent(rep_holder, true)
+	await process_frame
+	t.eq("reparent keeps real destructibles pieces intact", real_dest.intact_count(), alive_before_rep)
+	p3.free()
+	rep_holder.free()
+	real_dest.teardown()
+	real_dest.free()
+
+	# 9. Speed retention through a passable post at 60, 90, and 120 Hz (>= 90% of 28 m/s).
 	var prev_hz := Engine.physics_ticks_per_second
 	for hz: int in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz

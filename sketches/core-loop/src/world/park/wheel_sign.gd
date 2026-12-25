@@ -139,15 +139,20 @@ func _ready() -> void:
 	_apply_pose()
 
 
-func _exit_tree() -> void:
-	if not is_queued_for_deletion():
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_settle_all_posts()
+
+
+func _settle_all_posts() -> void:
+	if _destructibles == null or not is_instance_valid(_destructibles):
 		return
-	var dest = _find_destructibles()
-	if dest != null and dest.has_method("settle_broken"):
-		for p: Dictionary in _posts:
-			var pid := String(p["piece_id"])
-			if pid != "" and not bool(p["broken"]):
-				dest.settle_broken(pid)
+	if not _destructibles.has_method("settle_broken"):
+		return
+	for p: Dictionary in _posts:
+		var pid := String(p["piece_id"])
+		if pid != "" and not bool(p["broken"]):
+			_destructibles.settle_broken(pid)
 
 
 func _process(delta: float) -> void:
