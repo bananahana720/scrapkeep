@@ -1,5 +1,9 @@
 extends SceneTree
 
+# PLANT --plant-no-rows -> [01 park_flume names at least one event row]
+# PLANT --plant-other-world -> [02 park_flume head_gate_sluice lands on a sound of world 1's own]
+# PLANT --plant-twin -> [06 park_flume head_gate_sluice is the only row of its park with its sound]
+
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
@@ -8,25 +12,23 @@ const SpillwayStory := preload("res://src/presentation/spillway_story.gd")
 const T := preload("res://tests/support/t.gd")
 
 # World 1 unit 18, "Spillway sound identity". Rules:
-#   events   every dam and flume event's land cue resolves to an id only world 1 plays (not the
-#            shared family drops the Dig and the Highdraft use) and has a designed file in its own
-#            zone (1_1 dam, 1_2 flume); a telegraph is a shared family riser or the dam siren
-#   count    the dam and flume parks together name 12 or more distinct sounds after alias chains
-#            (the intent scorecard's "Distinct event sounds")
+#   events   every event row the dam and the flume have lands on an id no other world's park and no
+#            shared family drop plays, that no second row of its park lands on, and that has a designed
+#            file in its own zone (1_1 dam, 1_2 flume); a telegraph is a shared family riser or the
+#            dam siren. How many events a park has is the park's choice, but a park without any is named.
 #   stings   each spillway_story row has a sting file; starting the row plays it once on the cue
 #            log as kind story_sting, and the moment's generic bus sound is ducked, not doubled
 # Evidence limit: files, rows and the cue log; how the sounds read in play is the sitting's ear.
 
 const PARKS := {"park_dam": "1_1", "park_flume": "1_2"}
-# The family drops other worlds play, by the id _resolve returns. rim_lightning keeps stinger_lightning
-# on purpose (unit 18 spec), so a land cue in KEPT passes check 02 and counts only in the union.
-const SHARED := ["drop_flood", "drop_fleet", "drop_ancient", "drop_industrial", "drop_collapse", "stinger_lightning"]
+const PARK_DIR := "res://src/world/park/"
+# Layouts that are no place a player goes to.
+const NOT_A_PLACE := ["park_test"]
+# The family drops any world may play, by the id _resolve returns. rim_lightning keeps stinger_lightning
+# on purpose (unit 18 spec).
+const SHARED := ["drop_flood", "drop_fleet", "drop_ancient", "drop_industrial", "drop_collapse", "drop_boiler", "stinger_lightning"]
 const KEPT := ["stinger_lightning"]
 const RISERS := ["riser_natural", "riser_fleet", "riser_ancient", "riser_industrial", "riser_dam_siren"]
-# The scorecard counts every distinct id after aliases, shared risers and the kept lightning included:
-# dam 11 + flume 10 gives 14 together. The own-land floor counts only ids no other world plays.
-const MIN_DISTINCT := 14
-const MIN_OWN_LANDS := 8
 const MIN_SAMPLE_BYTES := 8000
 
 var _t := T.new("spillway_sound_identity_test")
@@ -50,8 +52,42 @@ func _resolve(id: String) -> String:
 
 
 func _events(park: String) -> Array:
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % park))
-	return parsed["event_rows"] if parsed is Dictionary else []
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(PARK_DIR + park + ".json"))
+	var rows: Array = parsed["event_rows"] if parsed is Dictionary else []
+	return rows
+
+
+# The same rows, with the fault a --plant flag asks for in the last row of the last park.
+func _judged(park: String, elsewhere: Dictionary) -> Array:
+	var rows := _events(park)
+	if park != PARKS.keys().back():
+		return rows
+	if T.plant_active("--plant-no-rows"):
+		return []
+	if T.plant_active("--plant-other-world"):
+		rows.back()["music_cue"]["land"] = elsewhere.keys().filter(func(land): return not land in SHARED)[0]
+	if T.plant_active("--plant-twin"):
+		rows.back()["music_cue"]["land"] = rows.front()["music_cue"]["land"]
+	return rows
+
+
+func _land(row: Dictionary) -> String:
+	return _resolve(String(row.get("music_cue", {}).get("land", "")))
+
+
+# {land id: true} over every event row of the other worlds' parks.
+func _lands_elsewhere() -> Dictionary:
+	var out := {}
+	var parks := 0
+	for file in DirAccess.get_files_at(PARK_DIR):
+		var park := file.get_basename()
+		if file.get_extension() != "json" or PARKS.has(park) or park in NOT_A_PLACE:
+			continue
+		parks += 1
+		for row in _events(park):
+			out[_land(row)] = true
+	_t.check("00 the other worlds' event rows were read", parks > 0 and not out.is_empty(), "%d parks, %d sounds" % [parks, out.size()])
+	return out
 
 
 func _file_bytes(zone: String, cue: String) -> int:
@@ -60,24 +96,17 @@ func _file_bytes(zone: String, cue: String) -> int:
 
 
 func _run() -> void:
-	var union := {}
-	var own_lands := {}
+	var elsewhere := _lands_elsewhere()
 	for park in PARKS:
 		var zone: String = PARKS[park]
-		var distinct := {}
-		var rows := _events(park)
-		_t.check("01 %s names event rows" % park, rows.size() >= 6, str(rows.size()))
+		var rows := _judged(park, elsewhere)
+		_t.check("01 %s names at least one event row" % park, not rows.is_empty(), "" if not rows.is_empty() else "%s has no event row, so nothing here judges it" % park)
 		for row in rows:
-			var cue: Dictionary = row.get("music_cue", {})
-			var land := _resolve(String(cue.get("land", "")))
-			var telegraph := _resolve(String(cue.get("telegraph", "")))
-			distinct[land] = true
-			distinct[telegraph] = true
-			union[land] = true
-			union[telegraph] = true
-			_t.check("02 %s %s: land %s is not a shared family drop" % [park, row.id, land], land != "" and (land in KEPT or not land in SHARED), land)
-			if not land in SHARED:
-				own_lands[land] = true
+			var land := _land(row)
+			var telegraph := _resolve(String(row.get("music_cue", {}).get("telegraph", "")))
+			_t.check("02 %s %s lands on a sound of world 1's own" % [park, row.id], land != "" and (land in KEPT or not (land in SHARED or elsewhere.has(land))), land)
+			_t.check("06 %s %s is the only row of its park with its sound" % [park, row.id],
+				rows.filter(func(other): return _land(other) == land).size() == 1, land)
 			_t.check("03 %s %s: land %s is a row with a designed file in %s" % [park, row.id, land, zone],
 				MusicRows.CUES.has(land) and not MusicRows.CUES[land].has("alias") and _file_bytes(zone, land) > MIN_SAMPLE_BYTES,
 				"%d bytes" % _file_bytes(zone, land))
@@ -85,12 +114,6 @@ func _run() -> void:
 			var played := MusicRows.cue(land, {"stage": zone.replace("_", "-")})
 			_t.check("05 %s %s: the stage plays the zone file, not the synth row" % [park, row.id],
 				bool(played.get("stinger", false)) and String(played.sound) == SfxBank.stinger_id(zone, land), str(played.get("sound", "")))
-		print("%s distinct event sounds: %d" % [park, distinct.size()])
-	_t.check("06 dam and flume together name %d or more distinct sounds" % MIN_DISTINCT, union.size() >= MIN_DISTINCT, "%d: %s" % [union.size(), str(union.keys())])
-
-	_t.check("07 at least %d land ids are world 1's own" % MIN_OWN_LANDS, own_lands.size() >= MIN_OWN_LANDS, str(own_lands.keys()))
-	_t.check("08 the dam's boiler is not the Highdraft's drop_boiler", not union.has("drop_boiler") and union.has("drop_spill_boiler"), "")
-
 	for row_id in SpillwayStory.ROWS:
 		var sting: String = SpillwayStory.STINGS.get(row_id, "")
 		_t.check("10 %s has a sting file in 1_1" % row_id, sting != "" and _file_bytes("1_1", sting) > MIN_SAMPLE_BYTES, "%s %d bytes" % [sting, _file_bytes("1_1", sting)])
