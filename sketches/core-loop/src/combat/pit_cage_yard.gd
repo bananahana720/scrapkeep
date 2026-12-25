@@ -158,6 +158,10 @@ func pose(eye: Vector3, rider: Vector3, sheave: Vector3, tied: bool, hung: Vecto
 		from = to
 
 
+func topple(lean: Basis, middle: Vector3) -> void:
+	_hive.transform = Transform3D(lean, middle + lean * (_hive.position - middle))
+
+
 # The plate a ball coming this way meets is bent in, and those beside it a little.
 func dent(velocity: Vector3) -> void:
 	var from := -velocity.slide(Vector3.UP).normalized()
@@ -176,6 +180,25 @@ func loose_plates() -> Array[Node3D]:
 		loose.append(plates[k])
 		plates[k] = null
 	return loose
+
+
+# All that is still on his cage: its plates, and his bars in as many pieces as they have sides.
+func break_up() -> Array:
+	var parts: Array = plates.filter(func(plate) -> bool: return is_instance_valid(plate))
+	plates.clear()
+	for k in HIVE_BARS:
+		var faces := PackedVector3Array()
+		var side := Vector3.RIGHT.rotated(Vector3.UP, TAU * k / HIVE_BARS)
+		Look.beam(faces, HIVE.map(func(row: Array) -> Vector3: return side * row[1] + Vector3.UP * row[0]), HIVE_BAR, HIVE_BAR, side)
+		for at: int in HIVE_HOOPS:
+			var row: Array = HIVE[at]
+			Look.beam(faces, range(3).map(func(j: int) -> Vector3: return side.rotated(Vector3.UP, TAU * j * 0.5 / HIVE_BARS) * row[1] + Vector3.UP * row[0]), HIVE_BAR, HIVE_HOOPS[at], Vector3.UP)
+		var bar := Look.view(Look.skin(faces, true), _hive.material_override)
+		bar.transform = _hive.transform
+		add_child(bar)
+		parts.append(bar)
+	_hive.visible = false
+	return parts
 
 
 # Bright while it is the thing to strike, then plain worn steel.

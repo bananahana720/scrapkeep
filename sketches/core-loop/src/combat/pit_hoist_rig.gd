@@ -146,6 +146,7 @@ const PIECE_SECONDS := 2.4
 const KNOCK := 6.0
 # He hangs this far under the floor of his cage, the top of his head measured, and his lamp stands this far over that.
 const RIDER_UNDER := Hoist.LEVEL - 3.2
+const RIDER_TALL := 1.6
 const EYE_OVER_HIM := 2.4
 # He drops out from under his lamp: with him on the deck it is held up on his cage, clear of all of him, and a little further out.
 const EYE_OVER_OPEN := 7.6
@@ -236,6 +237,9 @@ var _pieces: Array = []
 var _roof: MeshInstance3D
 var _frame: MeshInstance3D
 var _yard: CageYard
+# How far off his shaft he and his cage are on his last way.
+var cast := Vector3.ZERO
+var lean := Basis.IDENTITY
 var _harness: Harness
 var _hole_lid: MeshInstance3D
 var _strike_cage := false
@@ -744,7 +748,8 @@ func _step_strikes(delta: float) -> void:
 
 
 func _step_cage_out(delta: float) -> void:
-	_roof.basis = _roof.basis.slerp(Basis(Vector3.RIGHT, _ajar), 1.0 - exp(-9.0 * delta))
+	if is_instance_valid(_roof):
+		_roof.basis = _roof.basis.slerp(Basis(Vector3.RIGHT, _ajar), 1.0 - exp(-9.0 * delta))
 	if _yard != null:
 		_yard.step(delta, _strike_cage, _loudness() if _strike_cage else 0.0, _hoist.is_open() or _hoist.coming())
 		_harness.step(delta)
@@ -1077,11 +1082,11 @@ func rider_shift() -> Vector3:
 
 
 func rider_top() -> Vector3:
-	return Vector3.UP * (_hoist.ride() - RIDER_UNDER) + rider_shift()
+	return Vector3.UP * (_hoist.ride() - RIDER_UNDER) + rider_shift() + cast
 
 
 func pose() -> void:
-	var home := _answer.cage_shake() + Vector3.UP * _hoist.ride()
+	var home := _answer.cage_shake() + Vector3.UP * _hoist.ride() + cast
 	cage.transform = _yard.cage_place(home).scaled_local(Vector3(_yard.wide(), 1.0, _yard.wide())) if _is_out() else Transform3D(Basis.IDENTITY, home)
 	var sheave := Vector3.UP * Look.SHEAVE_UP
 	var tied := _hoist.phase < Hoist.Phase.PROP
@@ -1097,7 +1102,7 @@ func pose() -> void:
 	_answer.pose(_rope_ends(), _cage_eye(), sheave, tied)
 	if _yard == null:
 		return
-	_yard.pose(_cage_eye(), rider_top(), sheave, tied, Vector3.UP * _hoist.ride() + rider_shift())
+	_yard.pose(_cage_eye(), rider_top(), sheave, tied, Vector3.UP * _hoist.ride() + rider_shift() + cast)
 	_harness.visible = tied
 	if _harness.visible:
 		_harness.pose(range(skips.size()).map(func(i: int) -> Array: return range(2).map(func(hand: int) -> Vector3: return _rope_eye(i, hand))), rider_top())
@@ -1110,6 +1115,16 @@ func pose() -> void:
 		if is_instance_valid(props[k]) and props[k].get_parent() == cage:
 			props[k].visible = not tied
 			props[k].position.y = -Hoist.LEVEL * (1.0 - up)
+	if cast != Vector3.ZERO:
+		_topple()
+
+
+# He, his cage and his lamp lean over as one, round his own middle.
+func _topple() -> void:
+	var middle := rider_top() + Vector3.DOWN * RIDER_TALL
+	for part: Node3D in [cage, _eye]:
+		part.transform = Transform3D(lean, middle - lean * middle) * part.transform
+	_yard.topple(lean, middle)
 
 
 func _rope_eye(i: int, hand: int) -> Vector3:
@@ -1451,8 +1466,19 @@ func _throw_prop(k: int) -> void:
 		return
 	props[k] = null
 	prop.reparent(self)
-	var away := prop_offset(k).normalized()
-	_let_fly(prop, _last_velocity * 0.6 + away * 5.0, away.cross(Vector3.UP) * 0.9)
+	var away := _aside(prop, k)
+	_let_fly(prop, _last_velocity * 0.6 + away * 13.0 + Vector3.UP * 9.0, away.cross(Vector3.UP) * -4.0)
+
+
+# Off to the nearer side of the picture and a little into it, so that nothing thrown crosses the middle of it.
+func _aside(node: Node3D, k: int) -> Vector3:
+	var lens := get_viewport().get_camera_3d()
+	if lens == null:
+		return prop_offset(k).normalized()
+	var right := lens.global_basis.x.slide(Vector3.UP).normalized()
+	var off := (node.global_position - lens.global_position).dot(right)
+	var side := signf(off) if absf(off) > 0.5 else (1.0 if k % 2 == 0 else -1.0)
+	return (right * side + Vector3.UP.cross(right) * 0.35).normalized()
 
 
 func break_deck() -> void:
@@ -1463,6 +1489,20 @@ func break_deck() -> void:
 	for leaf in _leaves:
 		_let_fly(leaf, Vector3.DOWN * 14.0, Vector3.RIGHT.rotated(Vector3.UP, _pieces.size()) * 1.4)
 	_leaves.clear()
+
+
+# His cage breaks up where he comes down, at `at`: the parts fly on, away from the ball's side, and nothing of it stays.
+func break_cage(at: Vector3, ball: Vector3) -> void:
+	var away := (at - ball).slide(Vector3.UP).normalized()
+	var parts: Array = [_frame, _roof] + _yard.break_up()
+	for k in parts.size():
+		if not is_instance_valid(parts[k]) or not parts[k].is_visible_in_tree():
+			continue
+		var out := away.rotated(Vector3.UP, lerpf(-1.3, 1.3, (k + 0.5) / parts.size()))
+		parts[k].reparent(self)
+		_let_fly(parts[k], out * (6.0 + k % 4 * 2.0) + Vector3.UP * (9.0 + k % 3 * 3.0), out.cross(Vector3.UP) * (3.0 + k % 3))
+	cage.visible = false
+	_eye.visible = false
 
 
 func make_rock(radius: float) -> Node3D:
