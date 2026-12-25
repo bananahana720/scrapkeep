@@ -522,8 +522,8 @@ func _tell_watch() -> void:
 		return
 	_watch_told = true
 	var c: Dictionary = _watch.counts
-	print("self-play: watch stuck=%d hung=%d wedged=%d fell=%d objectives=%d blank_max=%.1f bar_off_max=%.1f stages=%s" % [int(c.get("stuck", 0)),
-		int(c.get("hung", 0)), int(c.get("wedged", 0)), int(c.get("fell", 0)), _watch.plates, _watch.blank_max, _watch.bar_off_max,
+	print("self-play: watch stuck=%d hung=%d wedged=%d fell=%d objectives=%d blank_max=%.1f unhelped_max=%.1f bar_off_max=%.1f stages=%s" % [int(c.get("stuck", 0)),
+		int(c.get("hung", 0)), int(c.get("wedged", 0)), int(c.get("fell", 0)), _watch.plates, _watch.blank_max, _watch.unhelped_max, _watch.bar_off_max,
 		",".join(_stages.map(func(n): return str(n)))])
 	var record: Dictionary = _driver.record(_now())
 	var casts: Dictionary = record.get("slot_casts", {})

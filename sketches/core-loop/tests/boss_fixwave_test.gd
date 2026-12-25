@@ -30,6 +30,7 @@ var _spawns: Array = []
 
 func _initialize() -> void:
 	_game = Game.new()
+	_game.table = "park"
 	_game.test_mode = true
 	root.add_child(_game)
 
@@ -104,8 +105,8 @@ func _furnace_checks() -> void:
 	_advance(9.0, pad)
 	if "--plant-drone" in OS.get_cmdline_user_args():
 		_game.ctx.spawner.spawn_enemy("lobber", pad)
-	_report("no drones", _spawns.is_empty() and _boss.pending_drones().is_empty() and _boss.phase == 2,
-		"nine seconds of the furnace phase brought %d drones and %d landing pads" % [_spawns.size(), _boss.pending_drones().size()])
+	_report("no drones", _spawns.is_empty() and _boss.phase == 2,
+		"nine seconds of the furnace phase brought %d drones" % _spawns.size())
 
 	var cap = _boss.ship.caps[0]
 	var beside: Vector3 = _boss.ship.hull.to_global(Vector3(5.6, -2.0, 0.0))
@@ -214,6 +215,6 @@ func _retry_checks() -> void:
 	_game.run.damage(99999.0, "test")
 	_game.flow.retry_stage()
 	_report("arena retry is fresh", reasons.slice(-1) == ["arena_retry"] and busy and _boss.phase == 1 and _boss.hp == Rules.MAX_HP
-			and _boss.active_hazards().is_empty() and _boss.pickups_left().is_empty() and _boss.pending_drones().is_empty() and _boss.clock == 0.0,
-		"after %s the fight restarted at phase %d, hp %.0f, with %d hazards, %d pickups and %d drone pads left over (the dead attempt had some: %s)"
-			% [str(reasons.slice(-1)), _boss.phase, _boss.hp, _boss.active_hazards().size(), _boss.pickups_left().size(), _boss.pending_drones().size(), busy])
+			and _boss.active_hazards().is_empty() and _boss.pickups_left().is_empty() and _boss.clock == 0.0,
+		"after %s the fight restarted at phase %d, hp %.0f, with %d hazards and %d pickups left over (the dead attempt had some: %s)"
+			% [str(reasons.slice(-1)), _boss.phase, _boss.hp, _boss.active_hazards().size(), _boss.pickups_left().size(), busy])

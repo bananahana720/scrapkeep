@@ -1,3 +1,4 @@
+# PLANT --plant-bare-stands -> [ArenaBowlYard weathers FleetStands surface with triplanar texture]
 extends SceneTree
 
 
@@ -254,6 +255,8 @@ func _check_showcase_gantry_and_yard_upgrades() -> bool:
 	var stands_mesh := PropMeshes.bevel_prop_box(Vector3(2.0, 1.0, 2.0))
 	var raw_mat := StandardMaterial3D.new()
 	raw_mat.vertex_color_use_as_albedo = true
+	if "--plant-bare-stands" in OS.get_cmdline_user_args():
+		raw_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	stands_mesh.surface_set_material(0, raw_mat)
 	stands.mesh = stands_mesh
 	yard.add_child(stands)
@@ -261,9 +264,10 @@ func _check_showcase_gantry_and_yard_upgrades() -> bool:
 	yard.melt_material.emission_enabled = true
 	root.add_child(yard)
 	yard.bind(null)
-	var stands_override := stands.get_surface_override_material(0) as StandardMaterial3D
+	# The weathered paint also opens for the lens, so it is the clear-view paint that carries the texture.
+	var stands_override := stands.get_surface_override_material(0) as ShaderMaterial
 	_t.check("ArenaBowlYard weathers FleetStands surface with triplanar texture",
-		stands_override != null and stands_override.albedo_texture != null and stands_override.uv1_triplanar)
+		stands_override != null and stands_override.get_shader_parameter("pigment") is Texture2D and stands_override.get_shader_parameter("triplanar") == true)
 	_t.check("ArenaBowlYard weathers melt_material with triplanar texture",
 		yard.melt_material.albedo_texture != null and yard.melt_material.uv1_triplanar)
 	yard.free()

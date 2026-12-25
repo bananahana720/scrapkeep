@@ -1,3 +1,4 @@
+# PLANT --plant-sheet -> [hoist_boiler the live light falls on all of its ground, landed pieces too]
 extends SceneTree
 
 const Director := preload("res://src/world/event_director.gd")
@@ -137,26 +138,23 @@ func _route_checks(w: World, row: Dictionary) -> void:
 	t.eq("%s director opens routes after land" % row.id, opened, row.route_change.opens.size())
 	t.eq("%s director closes routes after land" % row.id, closed, row.route_change.closes.size())
 
-# Check the actual live fill triangles, independently of Hazard.contains().
-func _painted(hazard, point: Vector3) -> bool:
-	var painter = hazard.painter()
-	var fill: Dictionary = painter.drawn_layers().get("fill", {}) if painter != null else {}
-	var vertices: PackedVector3Array = fill.get("vertices", PackedVector3Array())
-	if vertices.is_empty():
+# Whether the light that marks the blow falls on this point of the ground, read from what the light is
+# drawn with (ground_light.gd) and not from Hazard.contains().
+func _painted(w: World, hazard, point: Vector3) -> bool:
+	var light: MeshInstance3D = hazard.light()
+	if light == null or not light.visible or light.mesh == null:
 		return false
-	var p := Vector2(point.x, point.z)
-	for k in range(0, vertices.size(), 3):
-		var a := Vector2(vertices[k].x, vertices[k].z)
-		var b := Vector2(vertices[k + 1].x, vertices[k + 1].z) - a
-		var c := Vector2(vertices[k + 2].x, vertices[k + 2].z) - a
-		var det := b.cross(c)
-		if absf(det) < 0.000001:
-			continue
-		var u := (p - a).cross(c) / det
-		var v := b.cross(p - a) / det
-		if u >= -0.00001 and v >= -0.00001 and u + v <= 1.00001:
-			return true
-	return false
+	var origin: Vector4 = light.get_instance_shader_parameter("origin")
+	var extent: Vector4 = light.get_instance_shader_parameter("extent")
+	var band: Vector4 = light.get_instance_shader_parameter("band")
+	var slope: Vector2 = light.get_instance_shader_parameter("slope")
+	var flat := Vector2(point.x - origin.x, point.z - origin.z)
+	if flat.length() < extent.x or flat.length() > extent.y or absf(angle_difference(extent.z, flat.angle())) > extent.w + 0.001:
+		return false
+	var at := Vector3(point.x, w.terrain.height(point.x, point.z), point.z)
+	var above := at.y - origin.y - slope.dot(flat)
+	return above >= band.x and above <= band.y \
+		and light.mesh.get_aabb().grow(0.01).has_point(light.global_transform.affine_inverse() * at)
 
 func _damage(w: World, point: Vector3) -> int:
 	point.y = w.terrain.height(point.x, point.z)
@@ -165,20 +163,21 @@ func _damage(w: World, point: Vector3) -> int:
 	return before - w.ctx.run.mass
 
 func _fill_ground_checks(w: World, hazard, row: Dictionary) -> void:
-	var painter = hazard.painter()
-	var fill: Dictionary = painter.drawn_layers().get("fill", {})
-	var vertices: PackedVector3Array = fill.get("vertices", PackedVector3Array())
+	var zone: Dictionary = hazard.descriptor()
 	var raised := 0
-	var max_error := 0.0
-	for vertex in vertices:
-		var height := w.terrain.height(vertex.x, vertex.z)
-		var base_height := 12.0 + 0.05 * vertex.x - 0.03 * vertex.z
-		if height > base_height + 0.01:
-			raised += 1
-		max_error = maxf(max_error, absf(vertex.y - height - float(painter.lift)))
-	t.check("%s live fill samples raised swap ground" % row.id, raised > 0, "raised vertices=%d" % raised)
-	t.check("%s live fill vertices follow landed ground plus painter lift" % row.id,
-		max_error < 0.0001, "max error=%.6f vertices=%d" % [max_error, vertices.size()])
+	var spots := 0
+	var dark := 0
+	for ring in 12:
+		for turn in 48:
+			var out := lerpf(float(zone.r_in), float(zone.r_out), (ring + 0.5) / 12.0)
+			var angle := lerpf(float(zone.a0), float(zone.a1), (turn + 0.5) / 48.0)
+			var spot: Vector3 = zone.centre + Vector3(cos(angle), 0.0, sin(angle)) * out
+			var base_height := 12.0 + 0.05 * spot.x - 0.03 * spot.z
+			spots += 1
+			raised += int(w.terrain.height(spot.x, spot.z) > base_height + 0.01)
+			dark += int(not _painted(w, hazard, spot))
+	t.check("%s live fill samples raised swap ground" % row.id, raised > 0, "%d of %d spots raised" % [raised, spots])
+	t.check("%s the live light falls on all of its ground, landed pieces too" % row.id, dark == 0, "%d of %d spots dark" % [dark, spots])
 
 func _run() -> void:
 	_commit_source_checks()
@@ -192,6 +191,10 @@ func _run() -> void:
 			continue
 		var state: Dictionary = w.event_families.industrial.active[row.id]
 		var hazard = state.hazard
+		if T.plant_active("--plant-sheet"):
+			# A window as thin as a sheet, as if no piece had landed on the ground.
+			var band: Vector4 = hazard.light().get_instance_shader_parameter("band")
+			hazard.light().set_instance_shader_parameter("band", Vector4(-0.1, 0.1, band.z, band.w))
 		_fill_ground_checks(w, hazard, row)
 		var centre: Vector3 = state.at
 		var size: Array = row.effect.hazard_m
@@ -208,12 +211,12 @@ func _run() -> void:
 		_route_checks(w, row)
 		t.near("%s hazard follows the ground under its drawn footprint" % row.id, float(hazard.ground_at(inside)), w.terrain.height(inside.x, inside.z))
 		t.near("%s drawn outer radius matches hazard_m" % row.id, float(hazard.descriptor().r_out), outer)
-		t.check("%s inside probe is drawn in the live fill" % row.id, _painted(hazard, inside))
-		t.check("%s outside probe is outside the live fill" % row.id, not _painted(hazard, outside))
+		t.check("%s inside probe is drawn in the live fill" % row.id, _painted(w, hazard, inside))
+		t.check("%s outside probe is outside the live fill" % row.id, not _painted(w, hazard, outside))
 		t.eq("%s probe 1 m outside takes none" % row.id, _damage(w, outside), 0)
 		if ring:
 			t.near("%s declared fallout eye is 0.4 of the outer radius" % row.id, float(hazard.r_in), outer * 0.4)
-			t.check("%s eye probe is outside the live fill" % row.id, not _painted(hazard, eye))
+			t.check("%s eye probe is outside the live fill" % row.id, not _painted(w, hazard, eye))
 			t.eq("%s eye probe takes none" % row.id, _damage(w, eye), 0)
 		t.eq("%s inside probe takes exactly the row damage" % row.id, _damage(w, inside), damage)
 		t.eq("%s second contact takes none in one activation" % row.id, _damage(w, inside), 0)
