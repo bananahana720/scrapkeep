@@ -1,9 +1,12 @@
 # PLANT --plant-nearest-edge -> [one direction until the blow]
+# PLANT --plant-forgets-the-open-side -> [a mark right over a stopped ball: the way out is the side the pack leaves open]
 extends SceneTree
 
 # A ball that hardly moves in the middle of a red mark, where every side is about as far. It rolls to and fro over the
 # middle line, and the way out (near_miss.gd escape) stays the one it was shown first until the blow lands. Every
-# shape a warning can have (telegraph.gd, hazard.gd), at 60, 90 and 120 Hz.
+# shape a warning can have (telegraph.gd, hazard.gd), at 60, 90 and 120 Hz. A mark right over a ball that has stopped
+# does not turn the way out away from the side the pack already leaves open (landing_book.gd), or whoever stands on the
+# new side may not strike and the arrow jumps. A side that is really sooner still wins.
 #
 # Evidence limit: level open ground, no signs drawn. one_way_out_signs_test.gd has those.
 
@@ -11,6 +14,7 @@ const Hazard := preload("res://src/boss/hazard.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const NearMiss := preload("res://src/combat/near_miss.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
 const T := preload("res://tests/support/t.gd")
 
 const WARN := 1.6
@@ -43,6 +47,8 @@ func _run() -> void:
 	for row: Array in _marks():
 		for hz in [60, 90, 120]:
 			_still(row, hz)
+	for hz in [60, 90, 120]:
+		_stopped(hz)
 	quit(_t.verdict())
 
 
@@ -109,3 +115,38 @@ func _still(row: Array, hz: int) -> void:
 	_t.check("%s, %d Hz: one direction until the blow" % [row[0], hz], shown.size() == 1 and missing == 0, "shown %s, %d of %d ticks without" % [shown, missing, ticks])
 	watch.free()
 	mark.free()
+
+
+func _stopped(hz: int) -> void:
+	Engine.physics_ticks_per_second = hz
+	var astray := []
+	for i in 12:
+		var open := Vector3.BACK.rotated(Vector3.UP, TAU * i / 12.0 + 0.1)
+		var way := _first_way(open, 0.0)
+		if way.angle_to(open) > 0.01:
+			astray.append([open, way])
+	_t.check("%d Hz: a mark right over a stopped ball: the way out is the side the pack leaves open" % hz, astray.is_empty(), "%d of 12: %s" % [astray.size(), astray.slice(0, 3)])
+	var sooner := _first_way(Vector3.LEFT, 2.0)
+	_t.check("%d Hz: beside the middle the sooner side is the way out" % hz, sooner.angle_to(Vector3.RIGHT) < SAME, str(sooner))
+
+
+# The way first shown to a ball that lies `off` metres right of a ring's middle, while the pack leaves `open` free.
+func _first_way(open: Vector3, off: float) -> Vector3:
+	_at = Vector3(off, 1.0, 0.0)
+	_speed = Vector3.ZERO
+	# A ball that comes off a mount has stopped at once.
+	LandingBook.watch(_at, 0.0, true, 1)
+	LandingBook.watch(_at, 0.0, false, 1)
+	if not T.plant_active("--plant-forgets-the-open-side"):
+		LandingBook.lead_out(open)
+	var mark: Node3D = Telegraph.ring(root, _Level.new(), Threat.Type.INSTANT, Vector3.ZERO, 6.0)
+	var watch := NearMiss.new()
+	watch.setup(_Bus.new(), func() -> Vector3: return _at, func() -> Vector3: return _speed)
+	root.add_child(watch)
+	watch.set_physics_process(false)
+	watch.step(1.0 / Engine.physics_ticks_per_second)
+	var way: Vector3 = watch.escape().get("dir", Vector3.ZERO)
+	watch.free()
+	mark.free()
+	LandingBook.watch(_at, LandingBook.GO_SPEED, false, 1)
+	return way
