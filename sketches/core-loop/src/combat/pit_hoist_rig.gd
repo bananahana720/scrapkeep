@@ -6,6 +6,7 @@ extends Node3D
 const Hoist := preload("res://src/combat/pit_hoist.gd")
 const Look := preload("res://src/combat/pit_hoist_look.gd")
 const Answer := preload("res://src/combat/pit_answer.gd")
+const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const ClearViewProps := preload("res://src/movement/clear_view_props.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 
@@ -214,6 +215,7 @@ func build(at: Vector3, bearings_deg: Array, terrain, hoist: Hoist, park = null)
 	_build_answer()
 	pose()
 	add_to_group(COVERS)
+	add_to_group(ChaseCamera.FILLED_RAMP)
 
 
 # The narrowest bowl of the layout round the headframe is the machine's own: a wider one is the mine itself.
