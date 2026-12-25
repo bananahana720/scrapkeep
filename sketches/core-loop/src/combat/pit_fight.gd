@@ -221,7 +221,8 @@ func offset(warden, delta: float) -> Vector3:
 		_on_event(warden, event)
 	rig.pose()
 	_tell_moves(warden)
-	return Vector3.UP * (hoist.ride() - rig.dip())
+	warden.draw_beside(rig.rider_shift())
+	return Vector3.UP * hoist.ride()
 
 
 # Says when the cage starts on its way up or down and when it is at rest again. Its swing after a ram is no such way.

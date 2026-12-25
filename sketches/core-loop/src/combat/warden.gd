@@ -769,6 +769,7 @@ func _nearest_hardpoint(offset: Vector3) -> int:
 
 
 var _mount_home := Vector3.INF
+var _drawn_beside := Vector3.ZERO
 
 
 func _step_mounting(delta: float) -> void:
@@ -790,6 +791,17 @@ func _step_mounting(delta: float) -> void:
 	if flat.length_squared() > 0.0:
 		_carry_ring(telegraph(), flat)
 		_carry_ring(_core_ring, flat)
+
+
+# Draws him so far off the place where he can be struck, along the world's axes. What he can be struck on stays where it is.
+func draw_beside(shift: Vector3) -> void:
+	if shift == _drawn_beside:
+		return
+	var by := global_basis.inverse() * (shift - _drawn_beside)
+	_drawn_beside = shift
+	for part: Node3D in [_look, _kit, get_node_or_null("HeroWarden")]:
+		if part != null:
+			part.position += by
 
 
 # Where its mount puts it right now, for whoever brings it there.
@@ -1198,6 +1210,7 @@ func foot_drop() -> float:
 
 
 func fit_camera_shell() -> void:
+	draw_beside(Vector3.ZERO)
 	_hero_dress_dirty = true
 	_dress_hero_materials()
 	if family == Roster.MIND:

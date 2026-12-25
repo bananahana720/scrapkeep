@@ -211,6 +211,8 @@ var _beat := 0.0
 var _knock_from := Vector3.ZERO
 var _eye: Node3D
 var _eye_lit := false
+# Where his lamp looks, apart from what a ram has just knocked it aside by.
+var _gaze := Quaternion.IDENTITY
 var _looked := INF
 var _shards := 0
 
@@ -526,18 +528,18 @@ func _build_answer() -> void:
 	_answer.build(_gantries, lamps, arrows, _track_point, Vector3.UP * (dished(Answer.RING_OUT) + 0.1), _look.dark_iron())
 
 
-# The Warden's own lamp: he is the tower, and it looks at the ball. A small headlight in a deep square hood on an arm that
-# swings round with it, duller than the ramp and with nothing round on it, for what is round and light is there to be hit.
+# The Warden's own lamp: he is the tower, and it looks at the ball. A lit pane in a broad dark frame under a deep hood, to be
+# seen as an eye from the foot of the ramps, with nothing round on it, for what is round and light is there to be hit.
 func _build_eye() -> void:
 	_eye = Node3D.new()
 	_eye.name = "Eye"
 	_eye.position = Vector3.UP * EYE_UP
 	add_child(_eye)
 	var head := Vector3.BACK * EYE_ARM
-	for part: Array in [[Vector3(0.6, 0.6, EYE_ARM), head * 0.5], [Vector3(3.4, 2.4, 2.0), head], [Vector3(4.0, 0.35, 3.6), head + Vector3(0.0, 1.35, 0.8)]]:
+	for part: Array in [[Vector3(0.6, 0.6, EYE_ARM), head * 0.5], [Vector3(6.0, 4.2, 2.2), head], [Vector3(6.6, 0.45, 4.4), head + Vector3(0.0, 2.3, 1.0)]]:
 		_eye.add_child(Look.view(Look.box(part[0]), _look.dark_iron(), part[1]))
-	for part: Array in [["Lit", Look.dull_cream()], ["Dark", _look.dark_glass()]]:
-		var glass := Look.view(Look.box(Vector3(2.9, 1.7, 0.2)), part[1], head + Vector3.BACK * 1.05)
+	for part: Array in [["Lit", Look.lit_cream()], ["Dark", _look.dark_glass()]]:
+		var glass := Look.view(Look.box(Vector3(4.4, 2.6, 0.2)), part[1], head + Vector3.BACK * 1.15)
 		glass.name = part[0]
 		glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_eye.add_child(glass)
@@ -576,7 +578,8 @@ func _step_eye(delta: float) -> void:
 	if way.slide(Vector3.UP).length() < 0.5:
 		return
 	var goal := Basis.looking_at(-way.normalized()).get_rotation_quaternion()
-	_eye.quaternion = _eye.quaternion.slerp(goal, 1.0 - exp(-EYE_TURNS * delta))
+	_gaze = _gaze.slerp(goal, 1.0 - exp(-EYE_TURNS * delta))
+	_eye.quaternion = Quaternion(Vector3.UP, _yard.out.jolt() if _yard != null else 0.0) * _gaze
 
 
 # Whether the camera has the tower in its picture, from its lamp down to the ramps.
@@ -896,13 +899,16 @@ func call_cage(on: bool, louder := false) -> void:
 	_louder = louder
 
 
-# How far under his place he is drawn just after a ram.
-func dip() -> float:
-	return _yard.out.dip() if _yard != null and _hoist.phase < Hoist.Phase.PROP else 0.0
+# How far off his place he is drawn just after a ram.
+func rider_shift() -> Vector3:
+	if _yard == null or _hoist.phase >= Hoist.Phase.PROP:
+		return Vector3.ZERO
+	var aside := _yard.out.sway()
+	return Vector3(aside.x, -_yard.out.dip(), aside.y)
 
 
 func rider_top() -> Vector3:
-	return Vector3.UP * (_hoist.ride() - dip() - RIDER_UNDER)
+	return Vector3.UP * (_hoist.ride() - RIDER_UNDER) + rider_shift()
 
 
 func pose() -> void:
