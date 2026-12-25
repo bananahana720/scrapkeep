@@ -14,8 +14,8 @@ const Parks := preload("res://src/core/park_defs.gd")
 const MOST := 64
 # The same for the harder grades a player can pick: a quarter to not quite half more, as their card says.
 const MOST_BY_GRADE := [64, 80, 83, 86, 90, 93]
-# From here on the music has all its voices.
-const LOUD := 0.8
+# From here on the park counts as full.
+const FULL := 0.8
 const FAR_M := 200.0
 const NEAR_M := 50.0
 # Longer than the rest a start gives, in which nobody comes and nobody leaves.
@@ -54,13 +54,13 @@ func _limit() -> void:
 			_t.check("%s, tier %d: the crowd stops at %d" % [row.map, tier, limit], most == limit, "%d" % most)
 			_t.eq("%s, tier %d: before that it is as large as the clock asks" % [row.map, tier], unlike, [])
 			d.stage_time = 900.0
-			_t.check("%s, tier %d: with the crowd at its limit the music is loud" % [row.map, tier], d.pressure(limit) >= LOUD, "%.2f" % d.pressure(limit))
-			_t.check("%s, tier %d: with a tenth of them beaten it is not" % [row.map, tier], d.pressure(limit * 9 / 10) < LOUD, "%.2f" % d.pressure(limit * 9 / 10))
+			_t.check("%s, tier %d: with the crowd at its limit the park counts as full" % [row.map, tier], d.pressure(limit) >= FULL, "%.2f" % d.pressure(limit))
+			_t.check("%s, tier %d: with a tenth of them beaten it is not" % [row.map, tier], d.pressure(limit * 9 / 10) < FULL, "%.2f" % d.pressure(limit * 9 / 10))
 			d.spike = true
-			_t.check("%s, tier %d: the last push makes it loud, even with a third of them beaten" % [row.map, tier], d.pressure(limit * 2 / 3) >= LOUD, "%.2f" % d.pressure(limit * 2 / 3))
+			_t.check("%s, tier %d: the last push makes it count as full, even with a third of them beaten" % [row.map, tier], d.pressure(limit * 2 / 3) >= FULL, "%.2f" % d.pressure(limit * 2 / 3))
 			d.spike = false
 			d.stage_time = 0.0
-			_t.check("%s, tier %d: a small crowd at the start sounds as full as it is" % [row.map, tier], is_equal_approx(d.pressure(d.asked_crowd()), 0.7), "%.2f" % d.pressure(d.asked_crowd()))
+			_t.check("%s, tier %d: a small crowd at the start counts for as much as it is" % [row.map, tier], is_equal_approx(d.pressure(d.asked_crowd()), 0.7), "%.2f" % d.pressure(d.asked_crowd()))
 			_t.eq("%s, tier %d: a crowd that may still grow sends nobody away" % [row.map, tier], _sends_away(d, 0.0), false)
 			_t.eq("%s, tier %d: a crowd that may not grow does" % [row.map, tier], _sends_away(d, 900.0), true)
 			d.authored = row.packs.filter(func(pack: Dictionary) -> bool: return pack.kinds.size() > 1)
