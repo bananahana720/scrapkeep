@@ -289,6 +289,9 @@ func _ask_ahead() -> void:
 	for stem: String in MINE_LEFTOVERS:
 		for level in ["", "_lod1", "_lod2"]:
 			_models.append(_mech(stem + level + ".glb"))
+	var cart := cart_dir + "ore_cart_body.glb"
+	_models.append_array([cart, cart_dir + "ore_cart_wheel.glb"])
+	_jobs.append(_sockets.bind(cart, "socket_wheel_"))
 	files.append_array(_models)
 	for path: String in files:
 		if ResourceLoader.exists(path):
@@ -341,10 +344,11 @@ func _park_step() -> bool:
 				_park_rim_row(_batches, _sites, _rng, _rim_rows.pop_front())
 		1:
 			_park_carts(_batches, _sites, _rng)
-			_park_valley_canon(_batches, _sites, _landmark_kind)
-			var floor_patch: Dictionary = ParkDefs.FLOOR_PATCHES.get(_sites.map.title, {})
-			if floor_patch.has("cartway"):
-				_jobs.append(_build_bank_hoist.bind(_scenery, _sites, floor_patch.cartway))
+			_jobs.append(func() -> void:
+				_park_valley_canon(_batches, _sites, _landmark_kind)
+				var floor_patch: Dictionary = ParkDefs.FLOOR_PATCHES.get(_sites.map.title, {})
+				if floor_patch.has("cartway"):
+					_jobs.append(_build_bank_hoist.bind(_scenery, _sites, floor_patch.cartway)))
 			_phase = 2
 		2:
 			_leave_clear(_batches)
