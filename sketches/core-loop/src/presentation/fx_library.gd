@@ -22,10 +22,11 @@ const SPECS := {
 		"size": Vector3(0.17, 0.17, 0.8), "colour": "row", "attach": "world", "blend": "mix", "shape": "point", "align": true},
 	"crit_halo": {"pool": 2, "max": 24, "life": 0.4, "speed": [9.0, 19.0], "spread": 180.0, "gravity": -12.0,
 		"size": Vector3(0.3, 0.3, 1.1), "colour": "row", "attach": "world", "blend": "add", "shape": "point", "align": true, "glow": 2.5},
-	"slam_ring": {"pool": 2, "max": 48, "life": 0.42, "speed": [0.0, 0.0], "radial": [11.0, 12.0], "spread": 0.0, "gravity": 0.0,
-		"size": 0.5, "colour": "row", "attach": "world", "blend": "add", "shape": "ring", "ring_m": 0.6},
-	"slam_dust": {"pool": 2, "max": 24, "life": 0.8, "speed": [2.0, 5.5], "spread": 70.0, "gravity": 1.0,
-		"size": 0.7, "colour": "SANDSTONE", "attach": "world", "blend": "mix", "shape": "ring", "ring_m": 1.2},
+	# One pressure ring on the first card, grit on the others. The grit hops less than half a metre.
+	"slam_ring": {"pool": 2, "max": 48, "life": 0.42, "speed": [0.8, 2.6], "radial": [4.0, 12.0], "spread": 0.0, "gravity": -9.0,
+		"size": 0.2, "colour": "SAND", "attach": "world", "blend": "mix", "shape": "ring", "ring_m": 0.6, "look": "front"},
+	"slam_dust": {"pool": 2, "max": 24, "life": 0.8, "speed": [1.2, 3.6], "radial": [1.4, 4.0], "spread": 70.0, "gravity": 0.6, "tail": 0.6,
+		"size": 0.55, "colour": "SANDSTONE", "attach": "world", "blend": "mix", "shape": "ring", "ring_m": 1.2},
 	"latch_ring": {"pool": 2, "max": 24, "life": 0.2, "speed": [0.0, 0.0], "radial": [-7.0, -6.5], "spread": 0.0, "gravity": 0.0,
 		"size": 0.42, "colour": "row", "attach": "world", "blend": "mix", "shape": "ring", "ring_m": 1.2, "glow": 1.5},
 	"latch_halo": {"pool": 2, "max": 24, "life": 0.2, "speed": [0.0, 0.0], "radial": [-7.0, -6.5], "spread": 0.0, "gravity": 0.0,
@@ -139,7 +140,48 @@ const _PUFF_VERTEX := "varying flat float v_soft;\nvarying flat vec2 v_light;" +
 }
 """
 const _LOOKS := {
+# The first card is the ring: it lies on the ground round the blow, as wide as its age says. It is drawn a little
+# nearer to the eye, at the same size, so uneven ground does not cut it. Every other card is a chip of grit.
+const _FRONT_VERTEX := "// The ring lasts this share of its life and runs this many metres from the middle.\nconst float RING_GONE = 0.62;\nconst float RING_M = 4.2;\n// The middle of the blow: a particle knows only its own place.\ninstance uniform vec3 middle = vec3(0.0);\n// The share of the chips that fly.\ninstance uniform float grit = 1.0;\nvarying flat float v_ring;" + _FACING + """	v_ring = INSTANCE_ID == 0 ? 1.0 : 0.0;
+	if (v_ring > 0.5) {
+		float open = 1.0 - pow(1.0 - clamp(v_life / RING_GONE, 0.0, 1.0), 2.5);
+		vec2 flat_at = sign(VERTEX.xy) * mix(0.9, RING_M, open);
+		vec3 lies = (VIEW_MATRIX * vec4(middle + vec3(flat_at.x, 0.05, flat_at.y), 1.0)).xyz;
+		MODELVIEW_MATRIX = mat4(1.0);
+		VERTEX = lies * (1.0 - min(0.4, 0.5 / max(0.01, length(lies))));
+	} else if (v_seed > grit) {
+		VERTEX = vec3(0.0);
+	}
+}
+"""
 	"puff": ["unshaded, cull_disabled, blend_mix, depth_draw_never", "puff", """
+	"front": ["unshaded, cull_disabled, blend_mix, depth_draw_never", "front", """
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	vec3 base = tint.rgb * COLOR.rgb;
+	if (v_ring > 0.5) {
+		float r = length(p);
+		float aa = max(fwidth(r), 0.003);
+		float age = clamp(v_life / RING_GONE, 0.0, 1.0);
+		float lip = mix(0.075, 0.03, age);
+		float wake = mix(0.22, 0.10, age);
+		// Hard outside, a pale lip, and a short drag of dust behind it that is darker than sand.
+		float front = 1.0 - smoothstep(1.0 - aa, 1.0, r);
+		float on_lip = smoothstep(1.0 - lip - aa, 1.0 - lip, r);
+		float drag = smoothstep(1.0 - lip - wake, 1.0 - lip, r);
+		ALBEDO = mix(base * vec3(0.30, 0.24, 0.20), mix(base, vec3(0.93, 0.86, 0.70), 0.7), on_lip);
+		ALPHA = front * mix(drag * drag * 0.5, 0.92, on_lip) * (1.0 - smoothstep(0.45, 1.0, age));
+	} else {
+		// A broken chip: a lit face above, a dark one below.
+		vec2 q = vec2(p.x + p.y * (v_seed - 0.5), p.y * (1.15 + v_seed * 0.7));
+		float edge = max(abs(q.x) * 0.85 + abs(q.y) * 0.55, abs(q.y) + q.x * 0.22);
+		float aa = max(fwidth(edge), 0.02);
+		ALBEDO = mix(base * vec3(0.20, 0.155, 0.13), base * (0.8 + 0.3 * v_seed), step(p.y, 0.25 * p.x - 0.05));
+		ALPHA = 1.0 - smoothstep(0.86 - aa, 0.86, edge);
+	}
+	ALPHA *= horde_coverage(VERTEX, horde_ball_view);
+}
+"""],
 uniform vec2 lens_fade = vec2(1.5, 4.0);
 uniform sampler2D erosion_mask : filter_linear_mipmap, repeat_enable, hint_default_white;
 uniform sampler2D depth_texture : hint_depth_texture, repeat_disable, filter_nearest;
@@ -467,7 +509,7 @@ void vertex() {
 	NORMAL = turn * NORMAL;
 }
 """
-const HEAT := {"glow": 0.55, "streak": 0.7, "bead": 0.35, "puff": 0.0, "chunk": 0.0, "star": 0.0}
+const HEAT := {"glow": 0.55, "streak": 0.7, "bead": 0.35, "puff": 0.0, "chunk": 0.0, "star": 0.0, "front": 0.0}
 
 const _EROSION_ATLAS: Texture2D = preload(EROSION_ATLAS_PATH)
 const _RADIAL_MASKS: Texture2D = preload(RADIAL_MASKS_PATH)
@@ -573,7 +615,7 @@ static func look_material(kind: String, blend := "mix") -> ShaderMaterial:
 			modes = modes % ("blend_add, depth_draw_never" if blend == "add" else "blend_mix, depth_draw_opaque")
 			var ink := "\n\tfloat s_ink = max(smoothstep(w * 0.48, w * 0.54, across), 1.0 - smoothstep(0.13, max(0.24, aa * 2.2), band));\n\tALBEDO = mix(ALBEDO, ink_colour, s_ink);\n\tALBEDO = mix(ALBEDO, vec3(0.014, 0.013, 0.011), s_ink * 0.88);"
 			body = body % (["min(COLOR.rgb, vec3(1.0))", "", " * (1.0 - smoothstep(0.0, 1.0, across)) * 0.86"] if blend == "add" else ["COLOR.rgb", ink, ""])
-		var vertex: String = {"billboard": _BILLBOARD, "puff": _PUFF_VERTEX, "streak": _STREAK_VERTEX, "chunk": _CHUNK_VERTEX}[row[1]]
+		var vertex: String = {"billboard": _BILLBOARD, "puff": _PUFF_VERTEX, "front": _FRONT_VERTEX, "streak": _STREAK_VERTEX, "chunk": _CHUNK_VERTEX}[row[1]]
 		var shader := Shader.new()
 		shader.code = (_HEAD % modes) + vertex + body
 		var mat := ShaderMaterial.new()
@@ -825,10 +867,15 @@ static func fire(p: GPUParticles3D, id: String, kind: String, count: int, at: Ve
 	p.restart()
 	p.emitting = true
 
+	if look(id) == "front":
+		# A share of the particles is drawn by lot, and the ring must not be the one left out.
+		p.set_instance_shader_parameter("grit", p.amount_ratio)
+		p.amount_ratio = 1.0
 
 static func burst(parent: Node, id: String, at: Vector3, count := -1, tint := Color.TRANSPARENT, toward := Vector3.ZERO, isolate := false) -> GPUParticles3D:
 	if parent == null or not parent.is_inside_tree():
 		return null
+	place(p, at)
 	var pools: Dictionary = parent.get_meta("_fx_burst_pools") if parent.has_meta("_fx_burst_pools") else {}
 	var entry: Dictionary = pools.get(id, {})
 	if entry.is_empty():
@@ -836,6 +883,13 @@ static func burst(parent: Node, id: String, at: Vector3, count := -1, tint := Co
 		for _i in BURST_POOL_CAP:
 			var inst := build(id)
 			inst.one_shot = true
+## Moves an effect that has just been fired, with the ring it may have.
+static func place(p: GPUParticles3D, at: Vector3) -> void:
+	p.global_position = at
+	if p.get_meta("fx_look", "") == "front":
+		p.set_instance_shader_parameter("middle", at)
+
+
 			inst.explosiveness = float(spec(id).get("explosive", 1.0))
 			inst.top_level = isolate
 			parent.add_child(inst)

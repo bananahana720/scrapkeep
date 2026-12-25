@@ -71,7 +71,7 @@ func _run() -> void:
 		t.check("%s draws on its look's mesh, not a primitive ball or box" % id,
 			not (e.draw_pass_1 is SphereMesh) and not (e.draw_pass_1 is BoxMesh))
 		e.free()
-	t.check("every look in use: puff, glow, streak, chunk, bead, star", looks.size() == 6, str(looks.keys()))
+	t.check("every look in use: puff, glow, streak, chunk, bead, star, front", looks.size() == 7, str(looks.keys()))
 	# FX-02: hits and stuns read on sand. The solid hit and crit sparks wear a charcoal rim, the
 	# additive ones stay pure light, and a stun is a ring of solid inked stars twice the old glow's size.
 	t.check("a solid spark wears an ink rim", FxLibrary.look("spark_core") == "streak"

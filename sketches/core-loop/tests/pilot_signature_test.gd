@@ -491,8 +491,7 @@ func _check_contacts() -> void:
 				ground += 1
 			elif absf(node.global_position.x - at.x) > 1.4:
 				sides += 1
-	_t.check("rings follow slope, points split and unrelated cue stays", ground == 2 and sides == 5 and untouched == 1)
-	_t.check("stamp clear of the seat", effects.kill_mark.get_child(0).global_position.x < at.x - 1.5)
+	_t.check("ring follows slope, no star stands beside it and unrelated cue stays", ground == 1 and sides == 0 and untouched == 1)
 	_t.check("dust splits to opposite ground strikes", effects.root.get_node("Fx_slam_dust_0").global_position.x > at.x + 1.4 and effects.root.get_node("Burst_dust_0").global_position.x < at.x - 1.4)
 	_t.check("debris clears shell and outer band follows floor", effects.root.get_node("Burst_debris_0").global_position.x > at.x + 1.4 and effects.root.get_node("Fx_slam_ring_0").global_position.is_equal_approx(floor_hit))
 	record.pod.free()

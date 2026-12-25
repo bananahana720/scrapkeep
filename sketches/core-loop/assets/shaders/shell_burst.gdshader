@@ -128,22 +128,17 @@ void fragment() {
 	} else if (family > 4.5) {
 		discard;
 	} else if (family > 3.5) {
-		// Expanding luminous shockwave ring + crisp serrated force-crown (replaces flat sticker fill).
+		// One hard pressure ring: pale in the middle of its width, dark at both edges, no teeth.
 		float radius = length(p);
 		if (radius > 1.0) { discard; }
-		float a = atan(p.y, p.x + 0.00001);
-		float tooth = abs(fract(a * 2.22817 + 0.12) - 0.5) * 2.0;
-		float seam = 0.80 + 0.14 * tooth * tooth + 0.045 * sin(a * 6.0);
-		float d = radius / seam;
-		float hole = mix(0.18, 0.92, smoothstep(0.08, 1.0, age));
+		float d = radius / 0.87;
+		float hole = mix(0.40, 0.94, smoothstep(0.0, 0.8, age));
 		if (d > 1.0 || d < hole) { discard; }
 		float k = (d - hole) / (1.0 - hole);
 		vec3 soot = vec3(0.020, 0.030, 0.068);
-		vec3 rim_c = form == 0 ? vec3(0.18, 1.85, 3.30) : accent.rgb * 1.92;
-		// Thin glowing shockwave shell opening briskly from a luminous white-cyan core.
-		color = mix(soot, rim_c, smoothstep(0.08, 0.24, k));
-		color = mix(color, hot * 1.25, smoothstep(0.38, 0.62, k));
-		color = mix(color, rim_c, smoothstep(0.76, 0.84, k));
+		// Dust, then cream. What broke is told by the pieces, so the ring has no colour of its own.
+		color = mix(soot, vec3(0.36, 0.26, 0.16), smoothstep(0.08, 0.24, k));
+		color = mix(color, vec3(0.93, 0.86, 0.70), smoothstep(0.38, 0.62, k));
 		color = mix(color, ink, smoothstep(0.88, 0.96, k));
 		alpha *= mix(0.92, 0.72, age);
 	} else if (family > 2.5) {

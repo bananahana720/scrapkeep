@@ -236,7 +236,7 @@ func advance(delta: float) -> void:
 	if before < _flight and _clock >= _flight:
 		var floor_hit := _strike + Vector3.DOWN * 0.88
 		landed.emit(floor_hit, _downhill)
-		FxLibrary.burst(_arena, "slam_ring", floor_hit, 48, Palette.AMBER)
+		FxLibrary.burst(_arena, "slam_ring", floor_hit, 48)
 		FxLibrary.burst(_arena, "slam_dust", floor_hit)
 		if _audio != null:
 			_audio.play_at("slammed", floor_hit, 0.0, 0.74, "SFX", "womp")
