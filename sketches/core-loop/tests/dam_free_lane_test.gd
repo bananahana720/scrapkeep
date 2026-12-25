@@ -81,9 +81,12 @@ func _run() -> void:
 		await _called(hz, "a ball that comes in fast", func(w):
 			var foot: Vector3 = w.where_lane()
 			_yard.game.player.reset_to(_yard.game.ctx.terrain.drop_point(foot.x, foot.z - BEGINS_M - 20.0, 1.05), Vector3.BACK * 28.0))
+		# Held: a machine that knocks the ball past the water ends the word that the way is free, and rightly so.
+		_yard.held = true
 		await _called(hz, "a jammed gate", func(w):
 			w.mount_driver.count.time = -3.0
 			w.mount_driver.jam_gates(3.0))
+		_yard.held = false
 		await _behind(hz)
 	_yard.game.free()
 	quit(_t.verdict())
