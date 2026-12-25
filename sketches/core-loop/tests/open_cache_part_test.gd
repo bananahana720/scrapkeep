@@ -6,7 +6,8 @@ extends SceneTree
 # - A ball that stops beside the part gets it, as in every cache.
 # - Nothing for a ball past the outside, over the top, against the sealed back, or put down on the other side.
 # - A cache with a shut back wall keeps its reach round the part.
-# - The part flies to the ball and is gone; the ball is as fast one second later as without the cache.
+# - The part's sign is gone with it. The part flies to the ball and is gone; the ball is as fast one second later as
+#   without the cache.
 # Break the rule to see it red: WALL_HALF_W * 2.0 in _rolled_past_part gives the part past the outside, and a
 # _watch_pickup that forgets the part is taken gives it twice.
 
@@ -80,6 +81,7 @@ func _rides(hz: int) -> void:
 		_t.check("%d Hz: %+.0f m beside the middle, the part is taken once" % [hz, aside], s.done and got.parts == 1 and got.z < -Activities.WALL_DEPTH,
 			"%d parts, ball ends %.1f m on" % [got.parts, -got.z])
 		if aside == 5.0:
+			_t.check("%d Hz: the part's sign is gone with it" % hz, s.pickup == null and s.find_child("Pay*", false, false) == null, "sign %s" % s.find_child("Pay*", false, false))
 			_t.check("%d Hz: the part flies to the ball and is gone" % hz, got.flew and got.nearest < 1.5 and got.fly_s <= PartFlight.FLY_S + PartFlight.LATE_S + PartFlight.LATCH_S + 0.1,
 				"flew %s, %.2f s, ended %.1f m from its place on the ball" % [got.flew, got.fly_s, got.nearest])
 			_t.check("%d Hz: dashes behind it show where it comes from" % hz, got.dashes >= 3, "%d dashes" % got.dashes)

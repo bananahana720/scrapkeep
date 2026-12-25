@@ -1,4 +1,4 @@
-# smoke: timeout=600s fixed-fps=60
+# smoke: timeout=360s fixed-fps=60
 extends SceneTree
 # The ball wears a part that flies to it (build/part_flight.gd) from the landing on, and it always comes to wear it:
 # - The piece shows only when the flight lands, standing still and rolling.
@@ -9,9 +9,10 @@ extends SceneTree
 #   turns more than 45 degrees from one picture to the next, the change to the worn piece included.
 #   Until its last picture no corner of it cuts into the ball. The same with a ball that is thrown back by something
 #   while the part is on its way, except that the part may then turn up to 60 degrees at a time.
-#   All rides with frame smoothing, as the game is delivered, and again without it, when the ball is drawn in ticks.
-# - Where pictures last unevenly it still lands once, from no farther off than it may unless its time has run out, and
-#   goes no farther in a picture than its pace or the ball's own turn in it.
+#   All rides with frame smoothing, as the game is delivered. part_worn_ticks_test has them without it, when the ball is
+#   drawn in ticks.
+# - Where pictures last unevenly (the four part_worn_uneven tests) it still lands once, from no farther off than it may
+#   unless its time has run out, and goes no farther in a picture than its pace or the ball's own turn in it.
 # - Then one thin ring closes on it, never over the pilot. It stays away while the piece's place is on the pilot's side of
 #   the ball, and once gone it does not come back.
 # - Paused, dead, in the next park, in a fight or with a second part gained on the way: the ball wears every part it holds.
@@ -23,7 +24,7 @@ extends SceneTree
 # whose ring closes wherever the piece is, --plant-hurried one that is
 # at its next place at once, however far, --plant-late one that lands a picture later than it reckons,
 # --plant-hasty one that lands at the end of its time wherever it is after a long picture. --rides=25 tries the rides at one speed only, --no-rides all the rest.
-# --uneven adds 40 pictures a second and pictures of any length, --trace prints every one of them.
+# In the uneven files --uneven adds 40 pictures a second and pictures of any length, --trace prints every one of them.
 # --hz=120 has the ball rolled in that many ticks a second.
 
 const Game := preload("res://src/game.gd")
@@ -111,7 +112,7 @@ class Straight extends PartFlight:
 		return at.normalized() * maxf(at.length(), _lands.origin.length())
 
 
-var _t := T.new("part_worn_test")
+var _t := T.new(_suite())
 var _game
 var _src := Intent.Scripted.new()
 var _lost := false
@@ -125,6 +126,30 @@ var _rings := 0
 var _ringless := 0
 var _home := Vector3.ZERO
 var _way := Vector3.FORWARD
+
+
+func _suite() -> String:
+	return "part_worn_test"
+
+
+# With frame smoothing, or with the ball drawn in ticks.
+func _smooth() -> bool:
+	return true
+
+
+# Rides whose pictures last unevenly, in place of those with even ones.
+func _uneven() -> bool:
+	return false
+
+
+# How fast the ball rolls, in m/s.
+func _speeds() -> Array:
+	return [0.0, 13.0, 25.0, 50.0]
+
+
+# What else may happen while a part is on its way.
+func _with_events() -> bool:
+	return true
 
 
 func _initialize() -> void:
@@ -159,30 +184,33 @@ func _run() -> void:
 			only = float(arg.trim_prefix("--rides="))
 		if arg.begins_with("--hz="):
 			Engine.physics_ticks_per_second = int(arg.trim_prefix("--hz="))
-	for smooth in [true, false]:
-		if _game.interpolating() != smooth:
-			_game.toggle_interpolation()
-		for speed in [0.0, 13.0, 25.0, 50.0]:
-			if "--no-rides" not in OS.get_cmdline_user_args() and (only < 0.0 or speed == only):
-				await _lands(speed)
-				for side in [-1.0, 1.0]:
-					await _covers(speed, side)
-					if speed > 0.0:
-						await _covers(speed, side, true)
-		for speed in [25.0, 50.0]:
-			if "--no-rides" in OS.get_cmdline_user_args() or only >= 0.0 and speed != only:
-				continue
+	if _game.interpolating() != _smooth():
+		_game.toggle_interpolation()
+	var rides := "--no-rides" not in OS.get_cmdline_user_args()
+	for speed: float in _speeds():
+		if not rides or only >= 0.0 and speed != only:
+			continue
+		if _uneven():
 			for drawn in [DOUBLED, HALTED] if "--uneven" not in OS.get_cmdline_user_args() else [DOUBLED, HALTED, SLOW, ANYHOW]:
 				await _unevenly(drawn, speed)
 				await _unevenly(drawn, speed, true)
+			continue
+		await _lands(speed)
+		for side in [-1.0, 1.0]:
+			await _covers(speed, side)
+			if speed > 0.0:
+				await _covers(speed, side, true)
 	Engine.physics_ticks_per_second = ticks
-	if only >= 0.0:
-		_game.free()
-		quit(_t.verdict())
-		return
-	_t.check("some of the places were in front of the pilot", _fronts > 0 or "--no-rides" in OS.get_cmdline_user_args(), "%d" % _fronts)
-	_t.check("some landings have a ring, some none", _rings > 0 and _ringless > 0 or "--no-rides" in OS.get_cmdline_user_args(), "%d and %d" % [_rings, _ringless])
+	if rides and only < 0.0 and not _uneven():
+		_t.check("some of the places were in front of the pilot", _fronts > 0, "%d" % _fronts)
+		_t.check("some landings have a ring, some none", _rings > 0 and _ringless > 0, "%d and %d" % [_rings, _ringless])
+	if only < 0.0 and _with_events():
+		await _events()
+	_game.free()
+	quit(_t.verdict())
 
+
+func _events() -> void:
 	_none()
 	for one in [COMMON, ONE]:
 		_t.eq("%s: rings that close on it" % one, _fly(one).find_children("Latch*", "MeshInstance3D", false, false).size(), 1)
@@ -236,8 +264,6 @@ func _run() -> void:
 	_game.flow.choose_class(0)
 	_game.run.add_part(ONE, "drop")
 	await _over("in a new run")
-	_game.free()
-	quit(_t.verdict())
 
 
 func _lands(speed: float) -> void:
