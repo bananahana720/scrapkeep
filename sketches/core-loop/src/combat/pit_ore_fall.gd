@@ -27,6 +27,8 @@ const SHOVE := 4.0
 const SITS := 0.9
 const REST := 2.5
 const RETRY := 0.1
+# So long after a slam the next fall is called.
+const SHAKEN := 0.6
 const MADE_UP := 0.6
 const GAP := {Hoist.Phase.SKIP: 6.0, Hoist.Phase.SWARM: 5.0, Hoist.Phase.PROP: 2.75}
 const FACT := "hoist_ore"
@@ -53,7 +55,7 @@ func _init(rig, warden) -> void:
 
 # A slam brings the next fall early, once the ball has had time to leave the skip.
 func shake() -> void:
-	_wait = minf(_wait, WARN)
+	_wait = minf(_wait, SHAKEN)
 
 
 # `core` is what the ball should go for now, INF for nothing.
