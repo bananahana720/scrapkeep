@@ -9,11 +9,17 @@ const Intent := preload("res://src/movement/intent.gd")
 # mesh and the solid shapes themselves are measured, far more of them than the crane asks about. It must still allow leaps: how many, over the
 # trough and beside it, is printed. Each flight is first asked as in a fight, over several steps, and must get the answer
 # that is had at once.
+# It is also asked for leaps across and along beneath the highest held spans, where its top would come up through
+# the floor.
 # Plants: clear_seconds() takes the first arc its body is clear on, without hangs_into_a_trough(); and _try_outline()
 # calls a flight clear when its work runs out.
 
 # How far down from the mouth, how far out from the wall, and every how many of its corners is measured.
 const DOWN_M := [40.0, 90.0, 150.0, 260.0]
+# How far the floor is over the ground where it is asked to leap beneath, and how far apart those places are.
+const HELD_OVER_M := Vector2(5.0, 14.0)
+const HELD_APART_M := 25.0
+const HELD_PLACES := 5
 const OUT_M := [12.0, 20.0]
 const FACING := [0.0, PI * 0.5, PI, -PI * 0.5]
 const ALONG_M := 25.0
@@ -26,8 +32,8 @@ var failures := 0
 var game
 var course
 var drawn: Array = []
-var flown := {"over": 0, "beside": 0}
-var refused := {"over": 0, "beside": 0}
+var flown := {"over": 0, "beside": 0, "beneath": 0}
+var refused := {"over": 0, "beside": 0, "beneath": 0}
 var dipped := 0
 var worst := 0.0
 var unlike := 0
@@ -76,11 +82,21 @@ func _run() -> void:
 				for facing: float in FACING:
 					_tries(rogue, "over", from, facing, _beside(d, -side, out))
 					_tries(rogue, "beside", from, facing, _beside(d + ALONG_M, side, out))
+	var held := _held_spans()
+	for d: float in held:
+		for side in [-1.0, 1.0]:
+			for out: float in OUT_M:
+				var from := _beside(d, side, out)
+				for facing: float in FACING:
+					_tries(rogue, "beneath", from, facing, _beside(d, -side, out))
+					_tries(rogue, "beneath", from, facing, _beside(d + ALONG_M, side, -2.0))
 	print("     flown %d over the trough and %d beside it; refused %d and %d" % [flown.over, flown.beside, refused.over, refused.beside])
+	print("     beneath the held spans at %s m: flown %d, refused %d" % [held.map(func(d): return int(d)), flown.beneath, refused.beneath])
 	_check(dipped == 0, "on no tick of any flight it allows is a drawn or solid part between the walls under the higher edge (%d ticks, %.1f m at the most)" % [dipped, worst])
 	_check(unlike == 0 and steps_most > 1, "asked over several steps every flight gets the answer had at once (%d do not; %d steps at the most)" % [unlike, steps_most])
 	_check(flown.over > 0, "it still leaps over the trough (%d times)" % flown.over)
 	_check(flown.beside > 0, "and beside it (%d times)" % flown.beside)
+	_check(held.size() > 1, "there are held spans to leap beneath (%d places)" % held.size())
 	print("crane_trough_legs_test: %s" % ("PASS" if failures == 0 else "FAIL"))
 	rogue.free()
 	game.free()
@@ -139,6 +155,25 @@ func _crane() -> Node3D:
 							solid.append(rogue.shape_owner_get_transform(id) * (box.size * Vector3(x, y, z)))
 	drawn.append([rogue, solid])
 	return rogue
+
+
+# How far down from the mouth the floor is well over the ground, the highest first.
+func _held_spans() -> Array:
+	var trough = course.trough
+	var high: Array = []
+	var d := 0.0
+	while trough.mouth_m + d < trough.line.total - ALONG_M:
+		var at: Vector3 = trough.line.at(trough.mouth_m + d)
+		var over: float = at.y - game.ctx.terrain.height(at.x, at.z)
+		if over >= HELD_OVER_M.x and over <= HELD_OVER_M.y:
+			high.append([over, d])
+		d += 5.0
+	high.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	var held: Array = []
+	for row: Array in high:
+		if held.size() < HELD_PLACES and held.all(func(other: float) -> bool: return absf(other - row[1]) >= HELD_APART_M):
+			held.append(row[1])
+	return held
 
 
 # Where it stands on the ground this far out from a wall.

@@ -54,9 +54,12 @@ const CUT := &"cut_at_feet"
 # The corners of its feet, the lowest it has; the sides of its solid body, the boom and both sides of the leaf.
 const OUTLINE: Array[Vector3] = [Vector3(-1.9, -3.6, -2.2), Vector3(1.9, -3.6, -2.2), Vector3(-1.9, -3.6, 2.2), Vector3(1.9, -3.6, 2.2),
 	Vector3(-2.4, 0.0, 0.0), Vector3(2.4, 0.0, 0.0), Vector3(0.0, 0.0, -2.4), Vector3(0.0, 0.0, 2.4),
-	Vector3(0.0, 3.1, -4.7), Vector3(0.0, 3.1, -7.2), Vector3(-1.3, -3.46, -7.07), Vector3(1.3, -3.46, -7.07)]
+	Vector3(0.0, 4.2, 0.6), Vector3(-1.0, 3.75, 1.0), Vector3(1.0, 3.75, 1.0), Vector3(0.0, 3.75, -4.7), Vector3(0.0, 3.75, -7.2),
+	Vector3(-1.3, -3.46, -7.07), Vector3(1.3, -3.46, -7.07)]
 # In flight none of it comes between a trough's walls lower than this over the higher edge, asked every so far.
 const OVER_EDGE_M := 0.5
+# From beneath, its upper parts stay this far under the wood: no two flights are quite alike.
+const UNDER_ROOM_M := 0.6
 # Within this much over its own reach of the lens its feet are a part apart, and whole again beyond the second.
 const APART_M := Vector2(6.0, 8.0)
 # A ball that rises this fast, or whose underside is this far over the ground, is in the air.
@@ -462,7 +465,9 @@ func _outline_in(troughs: Array, at: Vector3, turned: Basis) -> bool:
 		var place := at + turned * part
 		for trough in troughs:
 			# A part well above the lowest is asked about where it is too: the lowest may be under the trough's floor.
-			if trough.under_edge(Vector3(place.x, low, place.z)) > 0.0 or place.y - low > 2.0 * OVER_EDGE_M and trough.under_edge(place) > 0.0:
+			if trough.under_edge(Vector3(place.x, low, place.z)) > 0.0:
+				return true
+			if place.y - low > 2.0 * OVER_EDGE_M and (trough.under_edge(place) > 0.0 or trough.under_edge(place + Vector3.UP * UNDER_ROOM_M) > 0.0):
 				return true
 	return false
 
