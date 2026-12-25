@@ -31,6 +31,7 @@ func _initialize() -> void:
 		root.add_child(fixture)
 	else:
 		game = Game.new()
+		game.table = "park"
 		game.test_mode = true
 		root.add_child(game)
 	_run.call_deferred()

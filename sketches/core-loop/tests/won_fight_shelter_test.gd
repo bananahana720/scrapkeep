@@ -43,6 +43,7 @@ func _enter(world: int) -> void:
 	_deaths = 0
 	_falls = 0
 	_game = Game.new()
+	_game.table = "park"
 	_game.test_mode = true
 	root.add_child(_game)
 	while _game.flow == null:

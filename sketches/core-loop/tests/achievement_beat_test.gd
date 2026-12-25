@@ -73,6 +73,7 @@ func _run() -> void:
 	_t.check("the table validates", table_beat.is_empty(), "%s" % [table_beat])
 
 	_game = Game.new()
+	_game.table = "park"
 	_game.test_mode = true
 	root.add_child(_game)
 	_game.ctx.calm = true

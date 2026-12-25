@@ -84,6 +84,7 @@ func _initialize() -> void:
 	_check("reward ladder", ladder_ok and notes[5] == 12 and notes[10] == 24, "rungs climb the D minor pentatonic, in D Dorian, home at rungs 5 and 10: %s" % [notes])
 
 	_game = Game.new()
+	_game.table = "park"
 	_game.test_mode = true
 	root.add_child(_game)
 

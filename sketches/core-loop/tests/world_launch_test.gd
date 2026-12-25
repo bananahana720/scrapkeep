@@ -45,6 +45,7 @@ func _initialize() -> void:
 			_approach_mps = float(arg.trim_prefix("--approach="))
 	_check_pure()
 	_game = Game.new()
+	_game.table = "park"
 	_game.test_mode = true
 	root.add_child(_game)
 

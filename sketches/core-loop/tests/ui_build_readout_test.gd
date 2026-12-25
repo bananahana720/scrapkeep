@@ -101,6 +101,7 @@ func _initialize() -> void:
 		return
 	_readout = load("res://src/ui/build_readout.gd")
 	_game = Game.new()
+	_game.table = "park"
 	_game.test_mode = true
 	root.add_child(_game)
 
