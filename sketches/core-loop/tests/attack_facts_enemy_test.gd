@@ -211,7 +211,8 @@ func _observe() -> void:
 	# Every trigger below reads the enemy's own state, never a fact, so base runs the same worlds.
 	match _stage:
 		0:
-			if not _acted and _units[0].telegraph() != null and _units[1].telegraph() != null:
+			# The second may have died on the ball by now, and asking a freed machine stops the engine.
+			if not _acted and is_instance_valid(_units[1]) and _units[0].telegraph() != null and _units[1].telegraph() != null:
 				_acted = true
 				_game.player.reset_to(_ball + Vector3(0.0, 0.0, -40.0))
 			_sample_chaser(_units[0])
