@@ -4,7 +4,8 @@ extends RefCounted
 const COUNT := 3.0
 const OPEN := 3.0
 const RESET := 3.5
-# The first opening of a fight is a gift: long enough to see it from the far end of the yard and still roll up on it.
+# Until the water has carried the ball once every opening is a gift: all three gates together, so that whoever rolls at
+# the dam ends on the wave, and long enough to see it from the far end of the yard and still roll up on it.
 const GIFT_OPEN := 8.0
 const HELP := 20.0
 const HELP_OPEN := 6.0
@@ -54,6 +55,8 @@ var idle := 0.0
 var dry := 0.0
 var turns := 0
 var jammed := false
+# This opening is a gift: all gates, but nothing has burst.
+var given := false
 var helped := false
 var broken := false
 var _pending := 0.0
@@ -66,6 +69,8 @@ var _gift := false
 
 func _init(gift := false) -> void:
 	_gift = gift
+	jammed = gift
+	given = gift
 	duration = GIFT_OPEN if gift else OPEN
 
 
@@ -111,10 +116,11 @@ func _begin(next: int, delay: float) -> void:
 	time = -delay
 	_delay = delay
 	_followed = false
-	jammed = phase == 3 or _pending > 0.0
+	given = _gift and _pending <= 0.0
+	jammed = phase == 3 or _pending > 0.0 or _gift
 	if jammed:
 		lane = 0
-	duration = (_pending if _pending > 0.0 else JAM) if jammed else GIFT_OPEN if _gift else OPEN
+	duration = _pending if _pending > 0.0 else GIFT_OPEN if _gift else JAM if jammed else OPEN
 	_pending = 0.0
 	if _asked:
 		_pause = ASKED_PAUSE
@@ -125,16 +131,16 @@ func _begin(next: int, delay: float) -> void:
 
 # The keeper can see an incoming roll before the fight banner. Count
 # down to one second short of the lip, then let the clock run normally.
-# The first water waits for its roll even if a ball that stood before another gate has already moved the turn there.
+# A gift waits for its roll at every turn.
 func approach(distance: float, across: float, velocity: Vector3) -> void:
-	if jammed or phase != 1 or (turns != 0 and not _gift) or time >= COUNT or velocity.z < 6.0 or distance < -22.0 or distance > 135.0:
+	if (jammed and not _gift) or phase != 1 or (turns != 0 and not _gift) or time >= COUNT or velocity.z < 6.0 or distance < -22.0 or distance > 135.0:
 		return
 	var eta := maxf(0.0, distance / velocity.z)
 	var aim := across + velocity.x * minf(eta, 2.0)
 	if absf(aim) > 42.0:
 		return
 	# Up to the start of the count it may still be another gate, after that the lamps keep their word.
-	if time <= FAR_OFF:
+	if time <= FAR_OFF and not jammed:
 		lane = nearest(aim)
 		from_x = lane * PITCH
 	time = clampf(COUNT + 1.0 - eta, maxf(FAR_OFF, time), COUNT)
@@ -190,8 +196,6 @@ func advance(dt: float, across: float) -> void:
 		if absf(across - PITCH * lane) > 0.6 * PITCH and nearest(across) != lane:
 			_begin(nearest(across), 1.0)
 		_followed = true
-	if time >= COUNT:
-		_gift = false
 	if stuck() and not jammed:
 		duration = maxf(HELP_OPEN, duration)
 	# Lamps that count keep their word: before the ball the help is a longer opening, elsewhere it waits for the dark.
@@ -205,7 +209,13 @@ func advance(dt: float, across: float) -> void:
 		_begin(_next(across), RESET)
 
 
+# The water has the ball: whoever plays has seen what it does.
+func carries() -> void:
+	_gift = false
+
+
 func lose_chunk() -> void:
+	_gift = false
 	phase += 1
 	idle = 0.0
 	dry = 0.0

@@ -50,13 +50,22 @@ func _openings(c, hz: int, seconds: float, across: float) -> Array:
 	return out
 
 
-# The first water of a fight comes to the ball and stands long, once.
+# Until the water has carried the ball once, every water comes through all gates and stands long.
 func _gift(hz: int) -> void:
 	for across: float in [-60.0, -22.0, 0.0, 22.0, 60.0]:
 		var at := "%d Hz, from %.0f m: " % [hz, across]
-		var open := _openings(Count.new(true), hz, 60.0, across)
-		t.check(at + "the first water comes to the ball and stands for eight seconds", open[0][0] == signi(int(across)) and absf(open[0][1] - Count.GIFT_OPEN) < 0.05, str(open))
-		t.check(at + "no later one does so again", open.size() > 3 and open.slice(1).all(func(one): return one[1] < Count.GIFT_OPEN - 1.0), str(open))
+		var c := Count.new(true)
+		var gates := []
+		var stood := []
+		for i in 2:
+			gates.append(c.jammed)
+			stood.append_array(_openings(c, hz, Count.COUNT + Count.GIFT_OPEN + 0.5, across))
+			_openings(c, hz, Count.RESET - 0.5, across)
+		t.check(at + "all three gates open and stand for eight seconds", gates == [true, true] and stood.size() == 2 and stood.all(func(one): return absf(one[1] - Count.GIFT_OPEN) < 0.05), str([gates, stood]))
+		c.carries()
+		_openings(c, hz, Count.COUNT + Count.GIFT_OPEN + Count.RESET, across)
+		var open := _openings(c, hz, 40.0, across)
+		t.check(at + "once it has carried, one gate opens, before the ball and shorter", not c.jammed and open.size() > 2 and open.all(func(one): return one[0] == signi(int(across)) and one[1] < Count.GIFT_OPEN - 1.0), str(open))
 	var won := Count.new(true)
 	_openings(won, hz, 4.0, 0.0)
 	won.lose_chunk()

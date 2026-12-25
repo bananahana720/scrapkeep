@@ -504,13 +504,14 @@ func pose(w, driver) -> void:
 	_ground.pose(w, driver, base)
 	_glance.pose(get_physics_process_delta_time())
 	_lesson.pose(w, driver, get_physics_process_delta_time())
-	var spin := 15.0 if c.jammed else (6.0 if open else 0.7)
+	var bursts: bool = c.jammed and not c.given
+	var spin := 15.0 if bursts else (6.0 if open else 0.7)
 	for drum in _drums:
 		if not MotionPrefs.reduced_motion:
 			drum.rotate_object_local(Vector3.BACK, spin * get_physics_process_delta_time())
-	if c.jammed and not _runaway:
+	if bursts and not _runaway:
 		_play("boiler_burst", point + global_position, 0.87)
-	if c.jammed:
+	if bursts:
 		_ratchet -= get_physics_process_delta_time()
 		if _ratchet <= 0.0:
 			_play("ride_cable_clink", _hoist.global_position + Vector3.UP * 22.0, 0.9 + 0.23 * sin(c.time * 2.1))
@@ -518,7 +519,7 @@ func pose(w, driver) -> void:
 	if c.turns != _last_turn and c.phase == 2:
 		_play("foley_w1_contraption", point + global_position, 0.8)
 	_last_turn = c.turns
-	_runaway = c.jammed
+	_runaway = bursts
 	# Hoist the entire bank clear before the chase camera crosses the rail.
 	# It comes back down behind the rider as they roll out for another pass.
 	if w.fleet != null:

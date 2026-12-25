@@ -408,6 +408,7 @@ func step(w, delta: float) -> void:
 		if rel.z > Count.RUN - 7.0 or rel.y > Count.RISE:
 			return
 		riding = true
+		count.carries()
 		_entry_speed = speed
 		w.fleet.events().world_fact.emit("ride_sheet", ball)
 		_log(w, "ride")

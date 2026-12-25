@@ -104,6 +104,8 @@ func _clock() -> void:
 			lamps.append(tick)
 		if d.sheet_live() != live:
 			(opened if not live else shut).append(tick)
+			# As if it had carried somebody. Until then every water stands as long as the first.
+			d.count.carries()
 		live = d.sheet_live()
 		lit = d.count.lamps()
 	t.check("the gate opened twice", opened.size() >= 2, str(opened))
