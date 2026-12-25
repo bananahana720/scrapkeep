@@ -107,8 +107,11 @@ func _park(stage: int) -> void:
 			await _count(stage, "%s%s" % [name, " down the river" if courses == "river" else ""], home, hang_s, courses == "river")
 	for hz in RATES:
 		Engine.physics_ticks_per_second = hz
+		var held: Array = _game.run.parts.duplicate()
 		await _on_purpose("%s at %d Hz" % [name, hz], stage, home)
+		_give_back(held)
 		await _passing("%s at %d Hz" % [name, hz], stage, home)
+		_give_back(held)
 	Engine.physics_ticks_per_second = RATES[0]
 
 
@@ -318,6 +321,14 @@ func _enter(stage: int) -> void:
 	if not settled:
 		await _ticks(3)
 		_open_state = _game.flow.state_name()
+
+
+# A run hangs a dear piece only while it lacks one of the world's relics: what a check bought is handed back, so the
+# next clock finds a piece to hang as the first did.
+func _give_back(held: Array) -> void:
+	for id in _game.run.parts.duplicate():
+		if not held.has(id):
+			_game.run.remove_part(id)
 
 
 func _rise() -> void:
