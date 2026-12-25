@@ -1,5 +1,6 @@
 # PLANT --plant-nearer-edge -> [a fast one the way on]
 # PLANT --plant-open-ground -> [a wall on the nearer side: the other side]
+# PLANT --plant-no-cruise -> [24 m/s: no way out asks the ball to turn round]
 # PLANT --plant-all-solid -> [a fence that gives way is no wall]
 extends SceneTree
 
@@ -40,6 +41,7 @@ func _run() -> void:
 		_rolling(hz)
 		_beside_another(hz)
 	_turning_back()
+	_never_back()
 	await _ground()
 	quit(_t.verdict())
 
@@ -136,6 +138,25 @@ func _turning_back() -> void:
 	_t.eq("a slow ball is shown the short way back", _late_side(1.0), "left")
 	_t.eq("a fast one the way on", _late_side(CRUISE + 2.0), "right")
 	_t.check("above cruise never back, however wide the line", _late_side(CRUISE + 2.0, 12.0) != "left")
+
+
+# Anywhere in a lane, a ring or a band and rolling any way over open ground, there is a way out that keeps the roll.
+func _never_back() -> void:
+	var soonest: bool = OS.get_cmdline_user_args().has("--plant-no-cruise")
+	for speed: float in [10.0, 16.0, 24.0, 45.0]:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 5
+		var back := 0
+		for i in 600:
+			var middle := Vector3(0.0, 0.0, -20.0)
+			var shape := [{"form": "lane", "centre": Vector3.ZERO, "dir": Vector3.FORWARD, "half_width": rng.randf_range(2.0, 10.0), "length": 40.0, "back": 0.0},
+				{"form": "radial", "centre": middle, "r_out": 12.0}, {"form": "radial", "centre": middle, "r_out": 14.0, "r_in": 6.0}][i % 3] as Dictionary
+			var off := Vector3.RIGHT.rotated(Vector3.UP, rng.randf() * TAU) * rng.randf_range(6.1, 11.9)
+			var at := middle + off if i % 3 > 0 else Vector3(rng.randf_range(-0.9, 0.9) * float(shape["half_width"]), 0.0, rng.randf_range(-38.0, -2.0))
+			var rolling := Vector3.RIGHT.rotated(Vector3.UP, rng.randf() * TAU) * speed
+			var out: Vector3 = NearMiss.WayOut.nearest(shape, at)["dir"] if soonest else NearMiss.WayOut.new().pick(shape, at, rolling, 3.0, 0.0)["dir"]
+			back += int(out == Vector3.ZERO or out.dot(rolling.normalized()) < -0.3)
+		_t.eq("%d m/s: no way out asks the ball to turn round" % speed, back, 0)
 
 
 func _late_side(sideways: float, half := HALF) -> String:
