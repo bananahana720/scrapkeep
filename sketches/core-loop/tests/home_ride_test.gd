@@ -42,10 +42,14 @@ func _across(ride) -> void:
 		t.check("a ball that rolls across at %d m/s is let be" % speed, not carried and ride.waits())
 
 
-# A machine of an ordinary pack is on the road when the ball is thrown.
+# A machine of a pack that stays at its post, however far off the ball is, is on the road when the ball is thrown.
 func _throw(ride, speed: float) -> void:
 	var stood = g.ctx.spawner.spawn_enemy("drill_crew", ride.lamp_at(5) + Vector3.UP)
 	stood.set_meta("pack_seq", 1)
+	stood.set_meta("yard_crew", true)
+	for i in _hz():
+		await physics_frame
+	t.check("%d m/s: a crew stands on the road before the throw" % speed, is_instance_valid(stood) and not stood.is_queued_for_deletion())
 	var lift: Vector3 = ride.lift_at()
 	g.player.reset_to(lift + Vector3.UP * 1.5, Vector3(0.0, 0.0, -speed))
 	if speed > 0.0:
@@ -76,6 +80,7 @@ func _road(ride, speed: float) -> void:
 	for i in 4 * _hz():
 		await physics_frame
 	t.check("%d m/s: a machine beside the road strikes nobody" % speed, is_instance_valid(foe) and g.run.hp >= hull, "%.0f of %.0f" % [g.run.hp, hull])
+	t.check("%d m/s: no blow counts during the ride" % speed, not g.ctx.spawner.blows_live())
 	foe.queue_free()
 	for i in ride.lamps():
 		if all or i % 2 == 0:
