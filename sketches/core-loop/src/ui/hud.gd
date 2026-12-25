@@ -865,13 +865,20 @@ func moving_messages() -> Array[String]:
 
 # The marks there is room for beside them.
 func _make_room(marks: Array[Dictionary], delta: float) -> Array[Dictionary]:
+	var fight: bool = edge_markers.fighting()
+	var named := boss_bar_up() or rogue_bar_up()
 	var kind := func(mark: Dictionary) -> String:
-		return "" if edge_markers.fighting() else MessageRoom.ROGUE if mark.has("head") else MessageRoom.SIDE if mark.has("box") else ""
+		if fight:
+			# Warnings stay, and where to hit or roll. A job's mark is neither, nor the head of a machine whose bar is up.
+			if mark.get("job", false):
+				return MessageRoom.SIDE
+			return MessageRoom.ROGUE if named and mark.get("head", EdgeMarkers.BLOW) != EdgeMarkers.BLOW else ""
+		return MessageRoom.ROGUE if mark.has("head") else MessageRoom.SIDE if mark.has("box") else ""
 	var asking := marks.map(kind).filter(func(who): return who != "")
 	var fixed := moving_messages().size() + marks.size() - asking.size()
 	if chain_counter.showing():
 		asking.append(MessageRoom.CHAIN)
-	_room.step(delta, fixed, asking)
+	_room.step(delta, fixed, asking, MessageRoom.FIGHT_ORDER if fight else MessageRoom.ORDER)
 	chain_counter.gives_way = not _room.shows(MessageRoom.CHAIN)
 	return marks.filter(func(mark): return _room.shows(kind.call(mark)))
 
