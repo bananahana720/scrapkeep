@@ -4130,6 +4130,7 @@ func _connect_all(events) -> void:
 		_boss_phase = 1
 		_phase_music_done = 0
 		_hull_seen = 0.0
+		_harm_at.clear()
 		_parameter_armour_peak = 100.0
 		_parameter_armour_built = false
 		_parameter_armour_arena_entered = false
@@ -5350,6 +5351,9 @@ var _blow_from := Vector3.INF
 var _blow_cost := -1.0
 var _little_hurts: Array[float] = []
 var _hurt_kick_at := -100.0
+# When each source last hurt the ball, and when the harm that goes on was last heard.
+var _harm_at := {}
+var _harm_heard_at := -100.0
 
 
 # A marked blow is felt in the shell under whatever the hit sounds like: dull and close, never the crack of our own.
@@ -5398,7 +5402,11 @@ func _on_blow_glanced(from: Vector3) -> void:
 	_side_play("blow_glanced")
 
 
-func _on_player_hit(amount: float, _source: String) -> void:
+func _on_player_hit(amount: float, source: String) -> void:
+	var goes_on := _harm_goes_on(amount, source)
+	_harm_at[source] = clock
+	if not goes_on:
+		_harm_heard_at = clock
 	var cost := _blow_cost if _blow_cost >= 0.0 else amount
 	_blow_cost = -1.0
 	if _armor_on():
@@ -5408,14 +5416,32 @@ func _on_player_hit(amount: float, _source: String) -> void:
 		var shed := _shed_heard
 		_shed_heard = false
 		if took <= 0.0001 or cost <= 0.0:
-			if not shed:
+			if goes_on and shed:
+				_tell_harm()
+			elif not goes_on and not shed:
 				_side_play("armor_deflect", 0.0, 1.0, "SFX", "armor_deflect")
 			return
 	if DamageRule.hurt(cost, _ordinary_hit(), ctx.run.took_last_health()) == DamageRule.Hurt.LOT:
 		_side_play("player_hit")
 		_kick_for_hurt()
+	elif goes_on:
+		_tell_harm()
 	else:
 		_side_play("player_hit", _little_hurt_db(), 1.0, "SFX", "hurt_little", 1)
+
+
+# Whether this is one more tick of a harm that lasts, and not a hit (MixRows.HURT_GOES_ON).
+func _harm_goes_on(amount: float, source: String) -> bool:
+	var row: Dictionary = MixRows.HURT_GOES_ON
+	return amount <= float(row["tick_hp"]) and _harm_at.has(source) and clock - float(_harm_at[source]) <= float(row["within_s"])
+
+
+func _tell_harm() -> void:
+	var row: Dictionary = MixRows.HURT_GOES_ON
+	if clock - _harm_heard_at < float(row["every_s"]):
+		return
+	_harm_heard_at = clock
+	_side_play("player_hit", float(row["db"]), 1.0, "SFX", row["sound"], 1)
 
 
 func _ordinary_hit() -> float:
@@ -5461,8 +5487,10 @@ func _wire_armor() -> void:
 		field.recovered.connect(_on_spill_recovered)
 
 
-func _on_armor_hit(removed: float, _spill: int, _source: String) -> void:
+func _on_armor_hit(removed: float, _spill: int, source: String) -> void:
 	_shed_heard = true
+	if _harm_goes_on(removed / ctx.run.scrap_per_hp, source):
+		return
 	var size := clampf(removed / ARMOR_SHED_FULL, 0.0, 1.0)
 	var sound := "armor_shed_small" if removed < ARMOR_SHED_BIG_FROM * 0.4 else ("armor_shed_big" if removed >= ARMOR_SHED_BIG_FROM else "armor_shed")
 	play("armor_hit", lerpf(-2.0, 2.0, size), Harmony.ratio(lerpf(2.0, -3.0, size)), "SFX", sound)

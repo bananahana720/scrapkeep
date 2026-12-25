@@ -264,6 +264,11 @@ const GUN := {"own": {"tap_charge": ["cadence_sable_bolt"], "lock": ["cadence_ca
 # Being hurt has three steps, nothing, a little and a lot, and DamageRule.hurt picks one for the picture and the sound.
 # Several little ones within `again_s` get quieter, and the first after `pause_s` without one is full again.
 const HURT := {"again_s": 10.0, "again_db": -3.0, "least_db": -9.0, "pause_s": 3.0}
+# Harm that goes on (a charged field, a hull that drains) is reported in every physics tick. A report of at most `tick_hp`
+# from a source that hurt the ball within the last `within_s` is no new hit, whatever the tick rate: it has no sound of its
+# own, and `sound` comes again every `every_s` for as long as the harm lasts. The time is three of its own knocks, so the
+# pairs run on evenly. `db` lifts it over a fight's music, and it does not get quieter as separate little hits do.
+const HURT_GOES_ON := {"tick_hp": 1.0, "within_s": 0.12, "every_s": 0.345, "sound": "hurt_little", "db": 3.0}
 const LIGHT_HIT := "hit_tick"
 # The blow that opens a hole in the music's lows is the blow that fills it, so both read this one number. A ram in
 # passing is 8 to 39, a hook into a smash 53 to 172 (60 blows of six bot runs): one blow in five is hard.
