@@ -1,6 +1,8 @@
+# smoke: fixed-fps=90 (one picture per tick: a press takes what the last picture showed, so a slow machine would decide)
 extends SceneTree
 
 const AimPose := preload("res://tools/support/aim_pose.gd")
+const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Augments := preload("res://src/movement/augments.gd")
@@ -30,6 +32,7 @@ func _check(label: String, ok: bool, detail: String) -> void:
 
 
 func _initialize() -> void:
+	T.new("harpoon_rough_look_test")
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)

@@ -144,7 +144,7 @@ func setup(ctx_ref, row: Dictionary, threaded: bool) -> void:
 
 
 func _exit_tree() -> void:
-	_tell_the_screen(false)
+	_tell_who_carries(false)
 	if _ctx != null and is_instance_valid(_ctx.camera) and _ctx.camera.channel == _keep_lens:
 		_ctx.camera.channel = Callable()
 	if _task != -1:
@@ -578,7 +578,7 @@ func _physics_process(delta: float) -> void:
 	_ram(delta)
 	var ball: Vector3 = _ctx.player.ball_position()
 	_aim_lift()
-	_tell_the_screen(model.phase == TroughRide.RUNNING and not model.finished())
+	_tell_who_carries(model.phase == TroughRide.RUNNING and not model.finished())
 	if model.phase == TroughRide.RUNNING:
 		var velocity: Vector3 = _ctx.player.state.velocity
 		_ctx.player.add_external_accel(EventDirector.never_brake(model.push(ball, velocity), velocity))
@@ -627,11 +627,11 @@ func _aim_lift() -> void:
 		_lift_past = Vector2(trough.line.locate(_lift).x, trough.ground_line.locate(_lift).x)
 
 
-# During the ride only danger speaks. Cards wait until it is over.
-func _tell_the_screen(on: bool) -> void:
-	var screen = _ctx.get("screen_busy") if _ctx != null else null
-	if is_instance_valid(screen) and screen.has_method("ride"):
-		screen.ride("trough %d" % get_instance_id(), on)
+# During the ride only danger speaks: cards wait until it is over, and the shell's fuse stands still.
+func _tell_who_carries(on: bool) -> void:
+	var carry = _ctx.get("carry") if _ctx != null else null
+	if carry != null:
+		carry.ride("trough %d" % get_instance_id(), on)
 
 
 func _process(delta: float) -> void:

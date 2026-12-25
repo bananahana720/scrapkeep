@@ -94,11 +94,11 @@ const MOTIF_HEADS := [[69, 72, 74, 76], [74, 77, 79, 81], [62, 65, 69, 72]]
 
 const MOTIFS := {
 	"sable": {"family": "class", "cells": [[0, 62, 1], [1, 65, 1], [2, 69, 1], [3, 72, 1], [4, 76, 2]], "voice": "mallet", "band": "bell", "band_octave": 12},
-	"rivet": {"family": "class", "cells": [[0, 69, 1], [1, 69, 1], [2, 69, 1], [4, 74, 2]], "voice": "clav", "band": "clav", "band_octave": 12, "roll": true},
+	"rivet": {"family": "class", "cells": [[0, 69, 1], [1, 69, 1], [2, 69, 1], [4, 74, 2]], "voice": "clav", "band": "clav", "band_octave": 12, "roll": true, "skill_sounds": "punch"},
 	"kest": {"family": "class", "cells": [[0, 62, 2], [2, 57, 2], [4, 53, 2], [6, 50, 4]], "voice": "tom", "band": "tom", "band_octave": 12, "boom": true},
-	"tarn": {"family": "class", "cells": [[0, 50, 1], [2, 50, 1], [3, 51, 1], [4, 57, 3]], "voice": "reese", "band": "fbass", "band_octave": 12},
-	"tally": {"family": "class", "cells": [[0, 62, 1], [1, 64, 1], [2, 65, 1], [3, 67, 1], [5, 74, 3]], "voice": "keys", "band": "beep", "band_octave": 0},
-	"cannon": {"family": "class", "cells": [[0, 59, 2], [2, 64, 1], [3, 67, 1], [4, 74, 4]], "voice": "chime", "band": "talk", "band_octave": 0},
+	"tarn": {"family": "class", "cells": [[0, 50, 1], [2, 50, 1], [3, 51, 1], [4, 57, 3]], "voice": "reese", "band": "fbass", "band_octave": 12, "skill_sounds": "claw"},
+	"tally": {"family": "class", "cells": [[0, 62, 1], [1, 64, 1], [2, 65, 1], [3, 67, 1], [5, 74, 3]], "voice": "keys", "band": "beep", "band_octave": 0, "skill_sounds": "clips"},
+	"cannon": {"family": "class", "cells": [[0, 59, 2], [2, 64, 1], [3, 67, 1], [4, 74, 4]], "voice": "chime", "band": "talk", "band_octave": 0, "skill_sounds": "chimes"},
 	"patch": {"family": "class", "cells": [[0, 65, 1], [1, 69, 1], [2, 67, 1], [3, 72, 1], [4, 74, 2]], "voice": "clav", "band": "mallet", "band_octave": 12},
 	"fleet": {"family": "fleet", "cells": [[0, 50, 2], [4, 50, 2], [6, 51, 2], [8, 50, 4]], "voice": "brass", "stamps": [0, 4]},
 	"reactor": {"family": "ancient", "cells": [[0, 44, 16], [0, 56, 16]], "voice": "sub"},

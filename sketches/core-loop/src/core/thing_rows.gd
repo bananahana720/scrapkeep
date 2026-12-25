@@ -28,8 +28,13 @@ const SHOWN_BY_MOMENT := ["net", "seventh_lamp",
 	"punched_board", "washer",
 	"crown_perches", "dam_first", "flume_low", "pit_lip"]
 
+# Drawn, but not yet readable from a rolling ball: no line names it until it is.
+const UNREADABLE := ["punched_board"]
+
 
 static func stands(thing: String, place: String, detail: Dictionary) -> bool:
+	if thing in UNREADABLE:
+		return false
 	if String(detail.get("into", "")) == thing or (detail.get("things", []) as Array).has(thing):
 		return true
 	return (THINGS.get(thing, {}) as Dictionary).has(place)
