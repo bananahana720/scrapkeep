@@ -6,8 +6,9 @@ extends SceneTree
 #           once more past it, steered at a point beside the middle. 0 degrees is a ball that rolls the way the cable runs;
 #   wants   lined up behind the hoop: slow to fast, in the middle and to both sides, straight and at 45 degrees. The straight
 #           ones ride to the end;
-#   aside   on the cable: Space, the stick aside, back, for a moment, wobbling, and forward with the camera turned. Told with the
-#           place where the ball rests ten seconds later (or --rest=2), and whether the park goes on from there;
+#   aside   on the cable: Space, the stick aside, back, for a moment, wobbling, and forward with the camera turned. "ended" is a
+#           ride that was over by itself. Told with the place where the ball rests ten seconds later (or --rest=2), and whether
+#           the park goes on from there;
 #   chain   from one hoop to the next: rides the first cable to its end and steers for the hoop that is nearest from there.
 #   leaps   only when it is asked for: from the nearest pieces of ground round the hoop the ball really leaves, steered at the hoop:
 #           rolling, with a jump and with a dash at the edge. Told with which cable took it, how it came past the hoop's plane,
@@ -38,6 +39,7 @@ const ARRIVED_M := 9.0
 const SHARES := [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
 const HOLD_S := 0.7
 const TOUCH_S := 0.2
+const END_S := 0.05
 const CHAIN_M := 60.0
 const CHAIN_S := 8.0
 const LEAP_SPEEDS := [8.0, 14.0, 28.0]
@@ -170,6 +172,9 @@ func _aside(id: String, c: Dictionary) -> void:
 			var ride = _g.world.ride
 			while _g.world.ride == ride and ride.time < ride.flight * share:
 				await physics_frame
+			if _g.world.ride != ride:
+				print("ASIDE ", JSON.stringify([id, share, how, "ended before", null, null, [_row(_ball())]]))
+				continue
 			var speed: float = _g.player.state.velocity.length()
 			var off := await _pushes(how, way, ride)
 			var kept: float = _g.player.state.velocity.length()
@@ -179,10 +184,15 @@ func _aside(id: String, c: Dictionary) -> void:
 				for i in int(_rest_s * _hz):
 					await physics_frame
 				rest = [_row(_ball()), _leads_on(_ball()), _g.player.state.on_floor()]
-			print("ASIDE ", JSON.stringify([id, share, how, "off" if off else "on", snappedf(speed, 0.1), snappedf(kept, 0.1), rest]))
+			print("ASIDE ", JSON.stringify([id, share, how, ("ended" if _ended(ride) else "off") if off else "on", snappedf(speed, 0.1), snappedf(kept, 0.1), rest]))
 
 
-# Whether the ride ended before its time.
+# Over by itself, at the cable's end or against something solid, not because the rider let go.
+func _ended(ride) -> bool:
+	return ride.active or ride.time >= ride.flight - END_S
+
+
+# Whether the ride ended while the stick was held.
 func _pushes(how: String, way: Vector3, ride) -> bool:
 	var sideways := {"left": Vector2(-1.0, 0.0), "right": Vector2(1.0, 0.0), "back": Vector2(0.0, -1.0), "touch": Vector2(0.0, -1.0)}
 	var ticks := int(HOLD_S * _hz)
@@ -301,6 +311,10 @@ func _out(at: Vector3) -> void:
 
 # Puts the ball right behind the hoop on its way through.
 func _board(c: Dictionary, speed := 20.0) -> bool:
+	var start := _ground(c["from"] - _way(c) * LINE_M, c["from"].y)
+	if start.is_finite():
+		await _put(start, _way(c) * speed)
+		return await _taken(c, c["from"], 3.0 * LINE_M / speed)
 	await _put(c["from"] - _way(c) * 2.0, _way(c) * speed + Vector3.UP)
 	for i in _hz / 2:
 		_g.camera.snap(_way(c))
