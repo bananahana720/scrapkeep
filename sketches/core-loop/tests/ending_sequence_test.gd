@@ -5,6 +5,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const Sequence := preload("res://src/ui/ending_sequence.gd")
+const HoldToSkip := preload("res://src/ui/hold_to_skip.gd")
 const Profile := preload("res://src/core/profile.gd")
 const RunStore := preload("res://src/core/run_store.gd")
 const RunLog := preload("res://src/core/run_log.gd")
@@ -168,6 +169,36 @@ func _set_space(down: bool) -> void:
 	Input.flush_buffered_events()
 
 
+# A second of the pictures' own clock, frame by frame.
+func _wait_held() -> void:
+	var step := 0.02
+	for i in ceili(HoldToSkip.SECONDS / step) + 1:
+		if is_instance_valid(_game.screens.ending_sequence) and _game.screens.ending_sequence.active:
+			_game.screens.ending_sequence._process(step)
+
+
+func _hold(press: InputEvent) -> void:
+	press.pressed = true
+	root.push_input(press)
+	_wait_held()
+	var up := press.duplicate()
+	up.pressed = false
+	root.push_input(up)
+
+
+func _key_event(code: Key) -> InputEventKey:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.physical_keycode = code
+	return event
+
+
+func _pad_event(button: JoyButton) -> InputEventJoypadButton:
+	var event := InputEventJoypadButton.new()
+	event.button_index = button
+	return event
+
+
 func _force_win() -> void:
 	_game.flow._set_state(_game.flow.BOSS)
 	_game.events.boss_defeated.emit()
@@ -189,8 +220,7 @@ func _before_sequence(won: bool) -> void:
 
 
 func _skip_checks() -> void:
-	# A second final win: a press in the first moment is the end of the fight and is ignored, then
-	# a real Space press (a confirm key) skips.
+	# A second final win: a tap does nothing, a real Space press (a confirm key) held for a second skips.
 	_game.flow.new_run()
 	_game.flow.enter_stage(StageDefs.COUNT, Vector3.ZERO, false)
 	_force_win()
@@ -201,11 +231,11 @@ func _skip_checks() -> void:
 	# summary's latch, not a 0.75 s time lock, keeps the held skip press from starting a run; the
 	# release reopens it for a fresh press (the input latch design, wave 19).
 	_set_space(true)
-	_t.check("a press inside the guard does not skip", _game.screens.ending_open())
+	_t.check("a press alone does not skip", _game.screens.ending_open())
 	_set_space(false)
-	_game.screens.ending_sequence.advance(Sequence.SKIP_GUARD + 0.05)
 	_set_space(true)
-	_t.check("END-1 confirm skips past the guard", not _game.screens.ending_open() and _game.screens._actions.visible)
+	_wait_held()
+	_t.check("END-1 a held confirm skips", not _game.screens.ending_open() and _game.screens._actions.visible)
 	_t.eq("END-1 confirm leaves summary", _game.flow.state_name(), "summary")
 	_game.screen_key(KEY_SPACE)
 	_t.eq("skip press cannot start another run", _game.flow.state_name(), "summary")
@@ -216,14 +246,16 @@ func _skip_checks() -> void:
 		_force_win()
 		_game.screens.ending_sequence.advance(time)
 		Push.key(root, KEY_ESCAPE)
-		_t.check("back skips at %.1f seconds" % time, not _game.screens.ending_open())
+		_t.check("a tap on back leaves it up at %.1f seconds" % time, _game.screens.ending_open())
+		_hold(_key_event(KEY_ESCAPE))
+		_t.check("back held skips at %.1f seconds" % time, not _game.screens.ending_open())
 	_force_win()
 	_game.screens.ending_sequence.advance(15.0)
-	Push.pad(root, JOY_BUTTON_A)
+	_hold(_pad_event(JOY_BUTTON_A))
 	_t.check("pad confirm skips copy", not _game.screens.ending_open())
 	_force_win()
 	_game.screens.ending_sequence.advance(38.0)
-	Push.pad(root, JOY_BUTTON_B)
+	_hold(_pad_event(JOY_BUTTON_B))
 	_t.check("pad back skips credits", not _game.screens.ending_open())
 	_t.check("credits name creator and tools", Sequence.CREDITS.contains("Andrew") \
 		and Sequence.CREDITS.contains("Godot") and Sequence.CREDITS.contains("Blender") \

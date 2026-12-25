@@ -5,18 +5,20 @@ const Roster := preload("res://src/combat/roster.gd")
 const SEEN_PREFIX := "flourish:"
 const MAX_SECONDS := 6.0
 const MAX_SHORT_SECONDS := 2.5
-const MAX_PLAY_OUT_SECONDS := 15.5
+const MAX_PLAY_OUT_SECONDS := 24.0
 const LAND := 0.84
 const LAND_SHORT := 0.58
 const LEDGER_LINE := "One ball, on loan. Not returned."
 const COLLAPSE := {"full": [{"kind": "collapse", "seconds": LAND}], "short": [{"kind": "collapse", "seconds": LAND_SHORT}]}
 const LINE_WORD_CAP := 14
-const SLOTS := ["ticket", "left_top", "left_low", "column", "centre"]
+const SLOTS := ["ticket", "left_top", "left_low", "column", "centre", "spoken"]
 const KINDS := ["card", "stamp", "caption", "sfx_word", "speed_lines", "inset"]
 
 # A freeing writes no strip and no word: the freed one comes out and shows it. Only a rammed cage is told, in one line
 # beside the ball.
 const CAGE_LINE := [{"kind": "caption", "way": "rammed", "at": 0.0, "for": 2.0, "slot": "left_low", "text": "Opened from outside."}]
+
+const SPOKEN_LAST := [{"kind": "caption", "at": 0.0, "waits": 4.0, "near": 25.0, "for": 4.0, "slot": "spoken", "text": "That was never me. I was following."}]
 
 const ROWS := {
 	# The first time a player meets it, the row runs without its ticket, so Moss is heard first.
@@ -171,11 +173,12 @@ const ROWS := {
 		"short": [
 			{"kind": "stamp", "at": 0.0, "for": 1.2, "text": "SHIFT COMPLETE", "colour": "AMBER"},
 		]},
-	# The ball is the player's until the row ends. The line comes after the second beat from below, as mind_rest.gd has it,
-	# and the rest of the row is the last glove being held out, with nothing written.
-	"mind_hired": {"priority": 3, "on": "rout", "boss": "mind", "settle": 2.8, "hold_cap": 13.0, "play_out": true,
-		"full": [{"kind": "caption", "at": 10.1, "for": 2.5, "slot": "left_low", "text": "That was never me. I was following."}],
-		"short": [{"kind": "caption", "at": 10.1, "for": 2.5, "slot": "left_low", "text": "That was never me. I was following."}]},
+	# The ball is the player's until the row ends. When the line comes is not written here: it waits until it may be said
+	# (`flourish_player.may_say`), then up to `waits` seconds for the ball to be `near` the speaker with the speaker in the
+	# picture. `reserve` is the longest the row may take; it is over `settle` after its line. It keeps its own clock
+	# whatever else holds the screen (`own_clock`).
+	"mind_hired": {"priority": 3, "on": "rout", "boss": "mind", "settle": 1.3, "reserve": MAX_PLAY_OUT_SECONDS, "hold_cap": 21.5, "play_out": true, "own_clock": true,
+		"full": SPOKEN_LAST, "short": SPOKEN_LAST},
 }
 
 
@@ -211,6 +214,8 @@ static func reveal_of(family: String, variant: String) -> String:
 
 
 static func length(id: String, short: bool) -> float:
+	if row(id).has("reserve"):
+		return float(row(id).reserve)
 	var end := 0.0
 	for piece in pieces(id, short):
 		end = maxf(end, float(piece.at) + float(piece["for"]))

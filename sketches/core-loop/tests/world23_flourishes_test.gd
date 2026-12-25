@@ -110,9 +110,9 @@ func _row_contracts() -> void:
 	var waking_shared := waking_card.slice(2).filter(func(field): return field in waking_title.slice(2))
 	_t.eq("11 waking_arrival card stats are fresh vs title reel", waking_shared, [])
 	for form in [false, true]:
-		var written := Rows.pieces("mind_hired", form).map(func(p): return float(p.at))
-		_t.check("12 mind_hired (%s) writes nothing before the second beat from below, and is over in 14 to 16 s" % ("short" if form else "full"),
-			written.min() > MindRest.BEATS[1] and Rows.length("mind_hired", form) >= 14.0 and Rows.length("mind_hired", form) <= 16.0, "%s, %.2f s" % [written, Rows.length("mind_hired", form)])
+		var last: Dictionary = Rows.pieces("mind_hired", form)[0]
+		_t.check("12 mind_hired (%s) waits four seconds for a view, stands four, and is seen from 25 m" % ("short" if form else "full"),
+			last.waits == 4.0 and last["for"] == 4.0 and last.near == 25.0, str(last))
 	var hired_kinds := [false, true].map(func(form): return Rows.pieces("mind_hired", form).map(func(p): return p.kind))
 	_t.eq("13 the Mind's end shows one line of speech and no stamp or card", hired_kinds, [["caption"], ["caption"]])
 	var hired_lines := [false, true].map(func(form): return Rows.pieces("mind_hired", form).filter(func(p): return p.kind == "caption").map(func(p): return p.text))
@@ -149,7 +149,8 @@ func _layout_sweep(player) -> void:
 					if not node is Control:
 						continue
 					var rect: Rect2 = node.get_global_rect()
-					for band in ["top", "toasts", "prompts", "bottom"]:
+					# The gauge and its corner are gone when a line is said to the player, and the line stands there.
+					for band in ["top", "toasts", "prompts"] + ([] if node.name.begins_with("FlourishSpoken") else ["bottom"]):
 						if rect.intersects(ScreenRegions.rect(band, size)):
 							clashes.append("%s %s %s over %s" % [id, form, node.name, band])
 					if not String(node.get_meta("flourish_kind", "")) in ["stamp", "sfx_word"]:
@@ -248,8 +249,8 @@ func _mind_live(player) -> void:
 	_t.check("44 the Mind's fall starts with nothing written, and the ball stays with the player", player.playing and player.id == "mind_hired"
 		and player.live_kinds().is_empty() and _game.flow.hands_on(), "id=%s kinds=%s" % [player.id, player.live_kinds()])
 	player.advance(MindRest.OFFER_AT + 0.01)
-	_t.check("46 nothing is written while the glove is held out, and the win waits for the whole row",
-		player.playing and player.id == "mind_hired" and player.live_kinds().is_empty()
+	_t.check("46 nothing is written before the machine's silence is over, however late, and the win waits for the whole row",
+		player.playing and player.id == "mind_hired" and player.live_kinds().is_empty() and not mod.rest.silence_over()
 		and is_equal_approx(_game.flow._victory_hold, Rows.length("mind_hired", false) - Flow.VICTORY_SECONDS)
 		and is_equal_approx(_game.flow.victory_veil, Rows.length("mind_hired", false)),
 		"id=%s kinds=%s hold=%.2f" % [player.id, player.live_kinds(), _game.flow._victory_hold])

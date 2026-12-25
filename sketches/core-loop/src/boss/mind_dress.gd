@@ -320,7 +320,7 @@ func show_rest(delta: float, red: float, turning: float, down: float) -> void:
 	kit.position = _stood + Vector3.DOWN * REST_SINK * gone
 	kit.rotation.z = REST_LEAN * gone
 	_axle = _axle.move_toward(Vector3(_axle.x, _lens.global_position.y - REST_DIAL_SINK * gone, _axle.z), REST_DIAL_RATE * delta)
-	_dial.rest(_axle, red, _race, down)
+	_dial.rest(delta, _axle, module.ctx.player.shown_position(), red, _race, down)
 
 
 func _step_lens(warden, delta: float) -> void:

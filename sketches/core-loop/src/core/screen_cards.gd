@@ -7,6 +7,8 @@ const GROUP := "screen_card"
 const OWNER := "screen_owner"
 # A big enemy's fall joins this and answers falling() until it lies still.
 const FALLING := "big_fall"
+# Whoever says the last line of a win joins this, and may answer speak(seconds).
+const SPEAKER := "win_speaker"
 
 
 static func rects(tree: SceneTree) -> Array[Rect2]:

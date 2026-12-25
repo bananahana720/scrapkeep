@@ -9,8 +9,17 @@ const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const CAP_H := 24.0
 const FONT := UiTokens.BODY
 const GAP := float(UiTokens.GAP_S)
+const RING_R := 11.0
+const RING_WIDTH := 4.0
 
 var parts: Array = []
+# A hint for something that is held shows a ring in front of its words, filled by this much; below 0 it has none.
+var filled := -1.0:
+	set(value):
+		if value == filled:
+			return
+		filled = value
+		queue_redraw()
 
 
 func setup(rows: Array) -> void:
@@ -31,6 +40,8 @@ func _width() -> float:
 	var total := 0.0
 	for part in parts:
 		total += _part_width(part) + GAP
+	if filled >= 0.0:
+		total += RING_R * 2.0 + GAP
 	return maxf(0.0, total - GAP)
 
 
@@ -44,6 +55,12 @@ func _draw() -> void:
 	var x := (size.x - _width()) * 0.5
 	var mid := size.y * 0.5
 	var font := UiFonts.bold()
+	if filled >= 0.0:
+		var centre := Vector2(x + RING_R, mid)
+		draw_arc(centre, RING_R - RING_WIDTH * 0.5, 0.0, TAU, 32, Color(Palette.SAND, 0.4), RING_WIDTH * 0.5, true)
+		if filled > 0.0:
+			draw_arc(centre, RING_R - RING_WIDTH * 0.5, -PI * 0.5, -PI * 0.5 + TAU * filled, 32, Palette.AMBER, RING_WIDTH, true)
+		x += RING_R * 2.0 + GAP
 	for part in parts:
 		var w := _part_width(part)
 		if part.has("cap"):

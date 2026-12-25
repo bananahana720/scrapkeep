@@ -37,6 +37,7 @@ var _arena_seen := false
 var _lap
 var _stats := {}
 var _prelude_seen := false
+var _held: InputEventKey
 
 
 func _initialize() -> void:
@@ -168,12 +169,15 @@ func _credits_tick() -> void:
 	_clock += 1.0 / Engine.physics_ticks_per_second
 	if _clock < 1.0:
 		return
-	var key := InputEventKey.new()
-	key.physical_keycode = KEY_W
-	key.pressed = true
-	_game.screens._input(key)
+	if is_instance_valid(seq) and seq.active and _clock < 4.0:
+		if _held == null:
+			_held = InputEventKey.new()
+			_held.physical_keycode = KEY_W
+			_held.pressed = true
+			_game.screens._input(_held)
+		return
 	_t.check("the lap is freed once supper starts", not is_instance_valid(_lap))
-	_t.check("any key skips the credits", not is_instance_valid(seq) or not seq.active)
+	_t.check("a held key skips the credits", not is_instance_valid(seq) or not seq.active)
 	_t.eq("supper ends at the title", _game.flow.state_name(), "title")
 	_finish()
 

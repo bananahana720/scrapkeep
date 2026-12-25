@@ -562,7 +562,7 @@ func _step_rest(delta: float) -> void:
 	var ball: Vector3 = ctx.player.ball_position()
 	hands.show_rest(delta, _in_sight(ball, HANDS_AHEAD, 0.0), ball - _hub(), ctx.player.planar_velocity(), rest.turning(), rest.sky())
 	if is_instance_valid(_dress):
-		_dress.show_rest(delta, rest.red(), rest.turning(), rest.looks_down())
+		_dress.show_rest(delta, rest.red(), rest.turning(), 0.0 if rest.silence_over() else rest.looks_down())
 	if is_instance_valid(_arena_dress):
 		_arena_dress.show_rest(lerpf(MindRest.DARK, 1.0, rest.red()), rest.sky(), ctx.lamps.share())
 

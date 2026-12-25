@@ -3,6 +3,11 @@ extends RefCounted
 
 const WORLD_REACH := 60.0
 const CAPTION_MIN_PX := 15
+# Where a line somebody says to the player stands while the ball rolls: in the middle, this far up from the foot.
+const SPOKEN_PX := 26
+const SPOKEN_UP := 150.0
+const SPOKEN_HEIGHT := 80.0
+const SPOKEN_SIDE := 120.0
 # A licence line (a control with licence_words(), such as the music credit) is not teaching text:
 # its words count under "licence", against this cap of their own, and never toward a page's cap.
 const LICENCE_CAP := 8

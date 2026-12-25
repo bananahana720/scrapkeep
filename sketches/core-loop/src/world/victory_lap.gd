@@ -8,6 +8,7 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const Worlds := preload("res://src/core/worlds.gd")
+const WordBudget := preload("res://src/core/word_budget.gd")
 
 
 signal finished
@@ -313,20 +314,16 @@ func _caption_rows() -> Array:
 	return rows
 
 
-const CAPTION_UP := 150.0
-const CAPTION_HEIGHT := 80.0
-
-
 func _build_overlay() -> void:
 	_layer = CanvasLayer.new()
 	_layer.layer = 4
 	add_child(_layer)
 	_word = _label(64, Palette.AMBER, Control.PRESET_CENTER_TOP, 90.0)
 	# The crew's lines under the ball. The lap shows no skill slots.
-	_caption = _label(26, Palette.SAND, Control.PRESET_BOTTOM_WIDE, -CAPTION_UP)
-	_caption.offset_left = 120.0
-	_caption.offset_right = -120.0
-	_caption.offset_bottom = -CAPTION_UP + CAPTION_HEIGHT
+	_caption = _label(WordBudget.SPOKEN_PX, Palette.SAND, Control.PRESET_BOTTOM_WIDE, -WordBudget.SPOKEN_UP)
+	_caption.offset_left = WordBudget.SPOKEN_SIDE
+	_caption.offset_right = -WordBudget.SPOKEN_SIDE
+	_caption.offset_bottom = -WordBudget.SPOKEN_UP + WordBudget.SPOKEN_HEIGHT
 	_caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_fade = ColorRect.new()
 	_fade.color = Color(Palette.CHARCOAL, 0.0)

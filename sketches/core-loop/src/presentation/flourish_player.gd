@@ -30,6 +30,10 @@ const FACT_KINDS := ["card", "caption", "stamp", "inset"]
 const WRITTEN := ["card", "caption"]
 const HOLDS_VOICES := ["card", "caption", "stamp"]
 const SLOT := "flourish"
+const WORLD_LAYER := 1
+# A speaker is in the picture this far in from its edges, and whatever stands this near them does not hide them.
+const SEEN_INSET := 0.06
+const SEEN_SLACK_M := 6.0
 const NO_TICKET := ".no_ticket"
 # A win's beats move on at any key, driving keys included.
 const WIN_BEATS := ["rout", "sign_on"]
@@ -64,6 +68,11 @@ var played: Array = []
 var hold_intro := Callable()
 # Told the plate's rects and whether it is already waiting: true while play is behind them.
 var in_the_way := Callable()
+# Whether a line that `waits` may be said yet. Without it nothing keeps the line back.
+var may_say := Callable()
+# When the waiting line was first allowed, and when it was said.
+var _allowed_at := INF
+var _said_at := INF
 var _card_waiting := false
 # The plate gave the card slot up for the view and has not had it back; `_behind_card` says that
 # only another card stands in its way now.
@@ -144,7 +153,13 @@ func play(row_id: String, seed_value := -1, anchors := {}, form := "") -> bool:
 
 
 func length() -> float:
-	return Rows.length(id, short) if id != "" else 0.0
+	if id == "":
+		return 0.0
+	var longest := Rows.length(id, short)
+	for piece in _pieces:
+		if piece.has("waits") and _said_at < INF:
+			return minf(longest, _said_at + float(piece["for"]) + float(Rows.row(id).get("settle", 0.0)))
+	return longest
 
 
 func skip() -> void:
@@ -168,7 +183,11 @@ func reading(row_id := "") -> bool:
 	if not playing or (row_id != "" and id != row_id):
 		return false
 	var quiet := float(Rows.row(id).get("quiet", 0.0))
-	return _pieces.any(func(piece): return String(piece.kind) in HOLDS_VOICES and clock < float(piece.at) + float(piece["for"]) + quiet)
+	return _pieces.any(func(piece): return String(piece.kind) in HOLDS_VOICES and clock < _ends(piece) + quiet)
+
+
+func _ends(piece: Dictionary) -> float:
+	return (_said_at if piece.has("waits") else float(piece.at)) + float(piece["for"])
 
 
 func holding_rout() -> bool:
@@ -224,6 +243,8 @@ func _start(row_id: String, seed_value: int, anchors: Dictionary, form: String) 
 	_started.fill(false)
 	_anchors = anchors
 	clock = 0.0
+	_allowed_at = INF
+	_said_at = INF
 	_wall = 0.0
 	_wait = Rows.wait(row_id)
 	_waited = 0.0
@@ -352,6 +373,8 @@ func _sync_layer() -> bool:
 		_gave_way = true
 	_behind_card = not paused and not covering and _gave_way and not _slot_free()
 	_card_waiting = covering or _behind_card or (not paused and not _has_card())
+	if Rows.row(id).get("own_clock", false):
+		_card_waiting = false
 	if not paused and not _card_waiting:
 		_gave_way = false
 	paused = paused or _card_waiting
@@ -421,12 +444,14 @@ func _advance(delta: float) -> void:
 			var piece: Dictionary = _pieces[i]
 			if (String(piece.kind) == "sfx_word") != words_pass:
 				continue
-			if not _started[i] and clock >= float(piece.at):
+			if not _started[i] and _due(piece):
 				_started[i] = true
+				if piece.has("waits"):
+					_said_at = clock
 				var node := _build(piece) if not (_ticketless and piece.get("slot", "") == "ticket") else null
 				if node != null:
 					node.set_meta("flourish_kind", String(piece.kind))
-					_live.append({"piece": piece, "node": node, "end": float(piece.at) + float(piece["for"])})
+					_live.append({"piece": piece, "node": node, "end": _ends(piece)})
 					if String(piece.kind) in FACT_KINDS:
 						_yield_words(node)
 	for entry in _live.duplicate():
@@ -445,6 +470,38 @@ func _advance(delta: float) -> void:
 		_free_card()
 	if _lines != null and String(_lines.get("mode")) != "":
 		_lines.queue_redraw()
+
+
+func _due(piece: Dictionary) -> bool:
+	if clock < float(piece.at) or not piece.has("waits"):
+		return clock >= float(piece.at)
+	# However long it is kept back, the row has the time left to say it whole.
+	if clock >= Rows.length(id, short) - float(piece["for"]) - float(Rows.row(id).get("settle", 0.0)):
+		return true
+	if may_say.is_valid() and not bool(may_say.call()):
+		return false
+	_allowed_at = minf(_allowed_at, clock)
+	return clock >= _allowed_at + float(piece.waits) or _before_the_speaker(float(piece.near))
+
+
+# The ball is near whoever speaks, and the player sees them.
+func _before_the_speaker(near: float) -> bool:
+	var who := _speaker()
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if who == null or camera == null or ctx == null or ctx.get("player") == null:
+		return false
+	var at := who.global_position
+	if ctx.player.shown_position().distance_to(at) > near or camera.is_position_behind(at):
+		return false
+	var screen := _screen()
+	if not Rect2(screen * SEEN_INSET, screen * (1.0 - 2.0 * SEEN_INSET)).has_point(camera.unproject_position(at)):
+		return false
+	var hit := camera.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(camera.global_position, at, WORLD_LAYER))
+	return hit.is_empty() or hit["position"].distance_to(at) <= SEEN_SLACK_M
+
+
+func _speaker() -> Node3D:
+	return get_tree().get_first_node_in_group(ScreenCards.SPEAKER) as Node3D if is_inside_tree() else null
 
 
 func _finish(cut: String, next := true) -> void:
@@ -561,6 +618,8 @@ func _build(piece: Dictionary) -> Node:
 		"stamp":
 			return _stamp(piece)
 		"caption":
+			if piece.get("slot", "") == "spoken":
+				return _spoken(String(piece.text), float(piece["for"]))
 			return _caption(String(piece.text), String(piece.get("slot", "left_top")))
 		"sfx_word":
 			var label := _label(String(piece.text), int(72 * _scale()), SFX_FILL, int(10 * _scale()))
@@ -716,6 +775,24 @@ func _caption(text: String, slot: String) -> Control:
 	_overlay.add_child(plate)
 	_seat(plate, _column_at(slot))
 	return plate
+
+
+# A line said to the player: in the middle, low, straight on the picture, and the speaker's lamp goes with it.
+func _spoken(text: String, seconds: float) -> Control:
+	var line := _label(text, WordBudget.SPOKEN_PX, Palette.SAND, 6)
+	line.name = "FlourishSpoken"
+	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_overlay.add_child(line)
+	line.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	line.offset_left = WordBudget.SPOKEN_SIDE
+	line.offset_right = -WordBudget.SPOKEN_SIDE
+	line.offset_top = -WordBudget.SPOKEN_UP
+	line.offset_bottom = -WordBudget.SPOKEN_UP + WordBudget.SPOKEN_HEIGHT
+	var who := _speaker()
+	if who != null and who.has_method("speak"):
+		who.speak(seconds)
+	return line
 
 
 func _anchor(name: String) -> Node3D:

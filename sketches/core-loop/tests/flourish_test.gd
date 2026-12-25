@@ -207,9 +207,10 @@ func _seeds() -> void:
 	_t.eq("22b a rammed cage is told in one two-second line, the same for all three pilots", rammed, [told, told, told, told, told, told])
 
 
-# A line after a boss has fallen stands on the boss's own dark plate, over any ground.
+# A line after a boss has fallen stands on the boss's own dark plate, over any ground. What the boss says to the player
+# stands in the middle with an outline of its own, as the crew's lines do.
 func _last_lines() -> void:
-	for id in ["brindle_rout", "mind_hired"]:
+	for id in ["brindle_rout"]:
 		var line: Dictionary = Rows.pieces(id, false).filter(func(p): return p.kind == "caption")[0]
 		var player := FlourishPlayer.new()
 		root.add_child(player)

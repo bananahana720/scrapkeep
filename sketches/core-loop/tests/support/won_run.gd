@@ -40,11 +40,23 @@ static func skip_pictures(game) -> void:
 	await frames(game, 120)
 	if not is_instance_valid(game.screens.ending_sequence):
 		return
+	await hold_key(game, KEY_W)
+	await frames(game, 5)
+
+
+# A key held until the scene it leaves has gone, for three seconds at the longest, and let go.
+static func hold_key(game, code: Key) -> void:
 	var key := InputEventKey.new()
-	key.physical_keycode = KEY_W
+	key.physical_keycode = code
 	key.pressed = true
 	game.screens._input(key)
-	await frames(game, 5)
+	for i in Engine.physics_ticks_per_second * 3:
+		if not is_instance_valid(game.screens.ending_sequence) or not game.screens.ending_sequence.active:
+			break
+		await game.get_tree().physics_frame
+	var up := key.duplicate()
+	up.pressed = false
+	game.screens._input(up)
 
 
 # From the last win through the pictures and the ride in the hole, left early, to the run's numbers.

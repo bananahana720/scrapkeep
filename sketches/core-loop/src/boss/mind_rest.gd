@@ -20,6 +20,8 @@ const SILENCE := 3.0
 # When each first blow falls. A pair and its free second have to be over before the next is asked for.
 const BEATS := [7.3, 9.2, 12.65]
 const BEAT_STRENGTH := [1.0, 1.0, 0.7]
+# How long after its first blow a pair has been heard out.
+const HEARD_OUT := 0.9
 const LOOKS_DOWN := 0.35
 const LOOK_SECONDS := 0.9
 const DUE := 11.1
@@ -98,6 +100,11 @@ func lamps_sink() -> bool:
 # How far the machine has bent its face to the floor.
 func looks_down() -> float:
 	return smoothstep(BEATS[0] + LOOKS_DOWN, BEATS[0] + LOOKS_DOWN + LOOK_SECONDS, clock)
+
+
+# The second pair from below has been heard out: from here on the machine may speak.
+func silence_over() -> bool:
+	return on() and clock >= BEATS[1] + HEARD_OUT
 
 
 func offering() -> bool:

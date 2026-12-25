@@ -64,9 +64,18 @@ func setup(ctx_ref, player_ref) -> void:
 	events.flow_changed.connect(_on_flow_changed)
 	if player != null and player.has_signal("finished"):
 		player.finished.connect(_on_finished)
+	if player != null and "may_say" in player:
+		player.may_say = _may_say
 	if ctx.flow != null and "victory_plan" in ctx.flow:
 		ctx.flow.victory_plan = plan_victory
 		ctx.flow.victory_waits = _telling_win
+
+
+# A beaten boss that goes quiet first says itself when its silence is over.
+func _may_say() -> bool:
+	var boss = ctx.get("boss")
+	var rest = boss.get("rest") if is_instance_valid(boss) else null
+	return rest == null or not rest.has_method("silence_over") or rest.silence_over()
 
 
 func _boss_id() -> String:
@@ -390,6 +399,10 @@ func _on_finished(id: String, skipped: bool) -> void:
 		player.played.back()["held"] = snappedf(held, 0.01)
 	elif skipped:
 		held = 0.0
+	# The win was given the longest this row may take. The row is over, so the win goes on.
+	if _victory_ids.has(id) and FlourishRows.row(id).has("reserve") and ctx.flow != null and ctx.flow.plays_out():
+		ctx.flow.end_play_out()
+		ctx.flow.cut_victory(0.0)
 	if cut in ["", "skipped"] and id == _chain_from and not _chain.is_empty():
 		_next_beat()
 

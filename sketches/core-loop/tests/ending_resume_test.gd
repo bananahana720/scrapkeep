@@ -4,6 +4,7 @@ const Game := preload("res://src/game.gd")
 const RunStore := preload("res://src/core/run_store.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const T := preload("res://tests/support/t.gd")
+const WonRun := preload("res://tests/support/won_run.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
 
@@ -84,12 +85,9 @@ func _run() -> void:
 		in_beat and marked and resumed and _game.flow.state_name() == "victory" and is_instance_valid(seq) and seq.prelude,
 		"in beat %s, marked %s, resumed %s, flow %s, pictures %s" % [in_beat, marked, resumed, _game.flow.state_name(), is_instance_valid(seq)])
 	await _frames(120)
-	var key := InputEventKey.new()
-	key.physical_keycode = KEY_W
-	key.pressed = true
-	_game.screens._input(key)
+	await WonRun.hold_key(_game, KEY_W)
 	await _frames(2)
-	_t.eq("a key hands the pictures over to the hole", _game.flow.state_name(), "lap")
+	_t.eq("a held key hands the pictures over to the hole", _game.flow.state_name(), "lap")
 	var lap = _game.flow.lap
 	var at: Vector3 = _game.player.ball_position()
 	_t.check("the ball is live above the hole", is_instance_valid(lap) and not _game.player.frozen()

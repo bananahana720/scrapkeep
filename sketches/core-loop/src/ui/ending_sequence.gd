@@ -8,6 +8,7 @@ const Palette := preload("res://src/core/palette.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const CompanionBody := preload("res://src/presentation/companion_body.gd")
 const CreditsHint := preload("res://src/ui/credits_hint.gd")
+const HoldToSkip := preload("res://src/ui/hold_to_skip.gd")
 const QUIET_GUN_PATH := "res://src/presentation/quiet_gun.gd"
 const EndingStage := preload("res://src/presentation/ending_stage.gd")
 const RescueSite := preload("res://src/world/rescue_site.gd")
@@ -32,7 +33,6 @@ const CREDITS_MARGIN := 24.0
 const SKIP_HINT := [{"say": "Any key skips to the summary"}]
 const PRELUDE_HINT := [{"say": "Any key skips to the victory lap"}]
 const SUPPER_HINT := [{"say": "Any key goes to the title"}]
-const SKIP_GUARD := 0.75
 const TOTAL_SECONDS := WORLD_SECONDS * 3.0 + CREDITS_SECONDS + HOLD_SECONDS
 const MUSIC_HEAD := "\n\nMusic\n"
 const CREDITS := "SCRAPKEEP\n\nCreator and director\nAndrew\n\nMade with\nGodot and Blender\n\nMusic\nACE-Step\n\nAI collaborators\nClaude and Codex\n\nThank you for bringing\nthe crew home."
@@ -60,6 +60,7 @@ var _copy: Label
 var _credits: Label
 var _credits_clip: Control
 var skip_hint
+var _hold := HoldToSkip.new()
 var _picture: TextureRect
 var _shade: TextureRect
 var _credits_back: TextureRect
@@ -72,7 +73,6 @@ var prelude := false
 # Who ran and who is home, for the pictures.
 var runner_id := ""
 var pilots_home: Array[String] = []
-var _opened_at := 0.0
 var _credits_source := CREDITS
 var _credits_pages: PackedStringArray = PackedStringArray()
 
@@ -112,7 +112,6 @@ func start(game_ref, lap_stats := {}, prelude_only := false, owed := {}) -> void
 	_credits.text = _credits_source
 	if after_ride:
 		elapsed = WORLD_SECONDS * 3.0
-		_opened_at = elapsed
 	advance(0.0)
 	var audio = game.audio()
 	if audio != null:
@@ -207,6 +206,7 @@ func _build_view() -> void:
 	skip_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	skip_hint.offset_top = -HINT_BAND
 	skip_hint.offset_bottom = 0.0
+	skip_hint.filled = 0.0
 	skip_hint.setup(SKIP_HINT)
 	add_child(skip_hint)
 	move_child(_copy, -1)
@@ -460,6 +460,11 @@ func _build_crew() -> void:
 
 
 func _process(delta: float) -> void:
+	var held_long: bool = _hold.step(delta)
+	skip_hint.filled = _hold.share()
+	if held_long:
+		skip()
+		return
 	advance(delta)
 
 
@@ -606,12 +611,7 @@ func _light(light: Dictionary) -> void:
 
 
 func handle(event: InputEvent) -> void:
-	if elapsed - _opened_at < SKIP_GUARD:
-		return
-	var pressed: bool = (event is InputEventKey and event.pressed and not event.echo) \
-		or ((event is InputEventMouseButton or event is InputEventJoypadButton or event is InputEventAction) and event.pressed)
-	if pressed:
-		skip()
+	_hold.hear(event)
 
 
 func skip() -> void:
@@ -622,6 +622,8 @@ func skip() -> void:
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_hold.let_go()
 	if what == NOTIFICATION_VISIBILITY_CHANGED and viewport != null:
 		viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE if active and visible else SubViewport.UPDATE_DISABLED
 

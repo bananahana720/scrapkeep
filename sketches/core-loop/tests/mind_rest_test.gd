@@ -65,8 +65,11 @@ func _clock(rate: int) -> void:
 	var started := []
 	var worst := 1.0
 	var beats := []
+	var over := INF
 	while rest.clock < 15.0:
 		var before := rest.red()
+		if rest.silence_over():
+			over = minf(over, rest.clock)
 		for k in rest.step(1.0 / rate):
 			started.append([k, snappedf(rest.clock, 0.05)])
 		worst = maxf(worst, rest.red() - before + 1.0)
@@ -75,6 +78,7 @@ func _clock(rate: int) -> void:
 	_t.eq("%d Hz: four gloves start down in turn" % rate, started.map(func(s): return s[0]), [0, 1, 2, 3])
 	_t.check("%d Hz: the light only ever goes down, to nothing" % rate, is_equal_approx(worst, 1.0) and is_zero_approx(rest.red()), "%.3f %.3f" % [worst, rest.red()])
 	_t.check("%d Hz: the hands stand still and the sky is back" % rate, is_zero_approx(rest.turning()) and is_equal_approx(rest.sky(), 1.0))
+	_t.check("%d Hz: the silence is over once the second pair has been heard out" % rate, absf(over - (MindRest.BEATS[1] + MindRest.HEARD_OUT)) <= 1.5 / rate, "%.2f s" % over)
 	_t.eq("%d Hz: something below beats three times" % rate, beats, MindRest.BEATS.map(func(at): return snappedf(at, 0.05)))
 	var even: float = MindRest.BEATS[1] - MindRest.BEATS[0]
 	_t.check("the third beat is far too late, and the lights drop where it was due",
@@ -116,7 +120,7 @@ func _fall(game, mod) -> void:
 	var faced := 0.0
 	var stood := []
 	var after := []
-	while game.flow.state_name() == "victory" and seconds < 18.0:
+	while game.flow.state_name() == "victory" and seconds < 26.0:
 		await physics_frame
 		seconds += tick
 		if game.flow.hands_on():
@@ -159,7 +163,7 @@ func _fall(game, mod) -> void:
 	_t.check("the wind comes back only when the last glove is held out", wind >= MindRest.OFFER_AT and wind < MindRest.OFFER_AT + 0.3, "%.2f s" % wind)
 	for k in range(1, landed.size()):
 		_t.check("glove %d lands well after the one before" % k, landed[k] - landed[k - 1] > 0.5, "%s" % [landed])
-	_t.check("the whole of it takes 14 to 16 s", seconds >= 14.0 and seconds <= 16.0, "%.2f s" % seconds)
+	_t.check("the whole of it takes 14 to 20 s", seconds >= 14.0 and seconds <= 20.0, "%.2f s" % seconds)
 	_t.check("the ball is the player's until the victory is shown", held_until >= seconds - 0.4, "%.2f of %.2f s" % [held_until, seconds])
 	_t.check("and is never stopped on the open floor", slowest > 5.0, "%.1f m/s" % slowest)
 	_t.check("the last glove never comes between the player's eyes and the ball", clear > GLOVE_R, "%.1f m" % clear)
@@ -180,7 +184,7 @@ func _at_the_wall(game, mod) -> void:
 	var offered := false
 	var clear := INF
 	var ticks := 0
-	while game.flow.state_name() == "victory" and ticks < 1620:
+	while game.flow.state_name() == "victory" and ticks < 2340:
 		await physics_frame
 		ticks += 1
 		if game.flow.hands_on() and mod.rest.offering():
