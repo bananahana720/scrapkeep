@@ -298,7 +298,7 @@ func _mark_seen(key: String) -> void:
 
 func _input(event: InputEvent) -> void:
 	# The press that answers a choice does not take away a find nobody can see behind it.
-	if not showing() or not visible or _style_name == "banner":
+	if not showing() or not visible or _style_name == "banner" and not _trick_up():
 		return
 	var pressed := false
 	if event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton:
@@ -406,6 +406,7 @@ func show_next() -> void:
 	# On the card the pictures say it, and the sentence waits in the logbook. The small banner draws none.
 	_body.visible = item[2] != "" and _pictures.is_empty() and not (style == "card" and _ingredients.size() == 2)
 	if item[9] != null:
+		_hold = CARD_HOLD
 		_title.add_theme_font_size_override("font_size", TRICK_LINE_PX)
 		_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_title.custom_minimum_size = Vector2(WIDTH - 92.0, 0.0)
@@ -416,12 +417,16 @@ func show_next() -> void:
 	if _style_name == "card":
 		cards_shown += 1
 	shown += 1
-	last_title = item[0]
+	last_title = item[0] if item[9] == null else item[2]
 	_started_ms = int(now_ms.call())
 	visible = true
 	_place(1.0 if MotionPrefs.reduced_motion else 0.0)
 	_play_discovery_cue(_style_name, String(item[5]))
 	came_up.emit(item[6])
+
+
+func _trick_up() -> bool:
+	return showing() and _up.size() > 9 and _up[9] != null
 
 
 func _waits_for_calm(item: Array) -> bool:
@@ -455,7 +460,7 @@ func _process(delta: float) -> void:
 		show_next()
 		return
 	# A machine attacks: a trick steps down at once, and comes again if nobody can have read it.
-	if _up.size() > 9 and _up[9] != null and _busy != null and not _busy.attack_calm():
+	if _trick_up() and _busy != null and not _busy.attack_calm():
 		var again := _up if _busy.gift_unread(_slot) else []
 		dismiss(false)
 		_wait_again(again)

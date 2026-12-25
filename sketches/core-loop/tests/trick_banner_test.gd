@@ -10,6 +10,7 @@ const CombatEntries := preload("res://src/combat/codex_entries.gd")
 const BossEntries := preload("res://src/boss/codex_entries.gd")
 const WorldEntries := preload("res://src/world/codex_world.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("trick_banner_test")
@@ -45,6 +46,11 @@ func _go() -> void:
 	await _too_late()
 	_run.close()
 	quit(_t.verdict())
+
+
+func _screen() -> String:
+	var busy = _game.ctx.screen_busy
+	return "holder '%s', waiting %s, settled %s, attack calm %s, banner queue %d '%s'" % [busy.showing(), busy.waiting(), busy.settled(), busy.attack_calm(), _banner().queued(), _banner().words()]
 
 
 func _every_line() -> void:
@@ -106,20 +112,21 @@ func _attack(on: bool) -> void:
 func _shown_after(line: String, seconds: float) -> float:
 	var tick := 1.0 / Engine.physics_ticks_per_second
 	for i in roundi(seconds / tick):
-		if _banner().showing() and _banner().last_title == line:
+		if _banner().showing() and _banner().words().begins_with(line):
 			return i * tick
 		await _quiet_s(tick)
 	return -1.0
 
 
 func _earn(id: String) -> void:
+	_game.ctx.screen_busy.step(ScreenBusy.GIFT_REST_S)
 	_game.events.synergy_discovered.emit(id, "enemy", true)
 
 
 func _calm() -> void:
 	_earn("counter_ram")
 	var at := await _shown_after(TrickLines.of("counter_ram"), 8.0)
-	_t.check("in a calm park the trick is said at once", at >= 0.0 and at < 1.0, "%.2f s" % at)
+	_t.check("in a calm park the trick is said at once", at >= 0.0 and at < 1.0, "%.2f s; %s" % [at, _screen()])
 	var words: String = _banner().words()
 	_t.check("the line is what the player did, the name under it", words == "%s / Counter-ram" % TrickLines.of("counter_ram"), words)
 	var card: Rect2 = _banner().card_rect()
@@ -137,7 +144,7 @@ func _one_fight() -> void:
 	_t.check("nothing comes while a machine attacks", during < 0.0 and not _banner().showing(), "%.2f s, '%s'" % [during, _banner().last_title])
 	_attack(false)
 	var after := await _shown_after(TrickLines.of("chain"), 12.0)
-	_t.check("after three quiet seconds one trick comes", after >= 2.9 and after < 5.0, "%.2f s" % after)
+	_t.check("after three quiet seconds one trick comes", after >= 2.9 and after < 5.0, "%.2f s; %s" % [after, _screen()])
 	await _quiet_s(5.0)
 	var second := await _shown_after(TrickLines.of("crush_chain"), 30.0)
 	_t.check("the second trick of the same fight goes to the logbook", second < 0.0, "%.2f s" % second)
@@ -146,7 +153,7 @@ func _one_fight() -> void:
 func _attacked_while_up() -> void:
 	_earn("parting_shot")
 	var at := await _shown_after(TrickLines.of("parting_shot"), 8.0)
-	_t.check("planted control: the trick is up", at >= 0.0, "%.2f s" % at)
+	_t.check("planted control: the trick is up", at >= 0.0, "%.2f s; %s" % [at, _screen()])
 	_attack(true)
 	await _wait_s(0.3)
 	_t.check("an attack takes it down", not _banner().showing(), _banner().last_title)
