@@ -83,19 +83,18 @@ def shoring_rib(soup, x, y, z, side, h, steel_col, timber_col):
         soup.box(Vector((x, by, z)), (0.44, 0.12, 0.44), COL["steel_dark"])
 
 RECIPES = {
-    "skylight_lip": {"shape": "swell", "length": 4.0, "height": 0.3, "flat": 0.0, "width": 18.0, "look": "lip"},
+    "skylight_lip": {"shape": "swell", "length": 4.0, "height": 0.3, "slope": 0.15, "flat": 0.0, "width": 18.0, "look": "lip"},
     "tube_mouth_lip": {"shape": "wedge", "length": 4.0, "height": 0.5, "width": 16.0, "look": "mouth"},
     "breach_lip": {"shape": "wedge", "length": 3.0, "height": 0.5, "width": 8.0, "look": "breach"},
     "miners_cap": {"shape": "wedge", "length": 4.0, "height": 0.5, "width": 18.0, "look": "cap"},
     "great_room_deck": {"shape": "box", "length": 8.0, "height": 0.5, "width": 44.0, "look": "deck"},
-    "haulage_bed": {"shape": "swell", "length": 4.0, "height": 0.3, "flat": 0.5, "width": 16.0, "look": "rails"},
+    "haulage_bed": {"shape": "swell", "length": 4.0, "height": 0.3, "slope": 0.0875, "flat": 0.5, "width": 16.0, "look": "rails"},
 }
 
 
-# A swell falls away from its crest: rounded over CREST_M, then at SWELL_SLOPE until it is SWELL_DEEP under the seat, then
+# A swell falls away from its crest: rounded over CREST_M, then at its own slope until it is SWELL_DEEP under the seat, then
 # steeper down to SWELL_FOOT, for the places where the ground drops away beside it.
 CREST_M = 1.0
-SWELL_SLOPE = 0.15
 SWELL_DEEP = -0.6
 SWELL_FOOT = -3.0
 SWELL_TURN = 4
@@ -104,18 +103,18 @@ SWELL_TURN = 4
 def swell_y(spec, d):
     """The swell's height d metres outside its crest."""
     if d <= CREST_M:
-        return spec["height"] - SWELL_SLOPE * d * d / (2 * CREST_M)
-    y = spec["height"] - SWELL_SLOPE * (d - CREST_M / 2)
+        return spec["height"] - spec["slope"] * d * d / (2 * CREST_M)
+    y = spec["height"] - spec["slope"] * (d - CREST_M / 2)
     if y >= SWELL_DEEP:
         return y
-    return max(SWELL_DEEP - (SWELL_DEEP - y) / SWELL_SLOPE, SWELL_FOOT)
+    return max(SWELL_DEEP - (SWELL_DEEP - y) / spec["slope"], SWELL_FOOT)
 
 
 def swell_rings(spec):
     """Outlines from the crest outward: the crest's rectangle grown by d, with round corners."""
-    seat = CREST_M / 2 + spec["height"] / SWELL_SLOPE
+    seat = CREST_M / 2 + spec["height"] / spec["slope"]
     cx, cz = spec["width"] / 2 - seat, spec["flat"]
-    deep = CREST_M / 2 + (spec["height"] - SWELL_DEEP) / SWELL_SLOPE
+    deep = CREST_M / 2 + (spec["height"] - SWELL_DEEP) / spec["slope"]
     grown = [0.0, .25, .5, .75, CREST_M, 1.75, seat, seat + 1.3, seat + 2.6, deep, deep + SWELL_DEEP - SWELL_FOOT]
     rings = []
     for d in grown:
@@ -146,7 +145,7 @@ def swell(soup, spec, color_fn):
 
 def on_swell(spec, x, z):
     """Where a thing lies at x, z on the swell, and how far it leans along z in degrees."""
-    cx = spec["width"] / 2 - CREST_M / 2 - spec["height"] / SWELL_SLOPE
+    cx = spec["width"] / 2 - CREST_M / 2 - spec["height"] / spec["slope"]
     out = lambda at: math.hypot(max(abs(x) - cx, 0), max(abs(at) - spec["flat"], 0))
     lean = (swell_y(spec, out(z + .05)) - swell_y(spec, out(z - .05))) / .1
     return Vector((x, swell_y(spec, out(z)), z)), -math.degrees(math.atan(lean))
@@ -214,7 +213,7 @@ def base_mesh(spec):
     hw, hl = spec["width"] / 2, spec["length"] / 2
     if spec["look"] == "rails":
         # The ties and rails lie on the swell and run down with it into the ground.
-        reach = CREST_M / 2 + spec["height"] / SWELL_SLOPE + spec["flat"]
+        reach = CREST_M / 2 + spec["height"] / spec["slope"] + spec["flat"]
         for k in range(int(spec["length"] / 0.8)):
             z = -hl + 0.4 + k * 0.8
             at, lean = on_swell(spec, 0, z)

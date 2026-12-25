@@ -18,7 +18,6 @@ const KEPT := 0.95
 const WAYS := 12
 const BESIDE := [-5.0, 0.0, 5.0]
 const HIGH_MOST := 0.6
-const SLAB_HIGH := 0.5
 
 var t := T.new("low_solids_test")
 var world: Node3D
@@ -41,9 +40,6 @@ func _run() -> void:
 	var heap := ConvexPolygonShape3D.new()
 	heap.points = PitProps.low_heap()
 	pieces["fallen timber set"] = heap
-	var slab := ConvexPolygonShape3D.new()
-	slab.points = PitProps.low_heap(SLAB_HIGH, 0.0)
-	pieces["piece of a fallen roof slab"] = slab
 	var usual := Engine.physics_ticks_per_second
 	for rate: int in RATES:
 		Engine.physics_ticks_per_second = rate

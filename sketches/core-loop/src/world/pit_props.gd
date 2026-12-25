@@ -90,9 +90,15 @@ const BEAM_COLOUR := Color(0.33, 0.22, 0.13)
 const POST_HP := 40.0
 const TOPPLE_S := 0.9
 const SLAB_HALF := Vector2(7.2, 5.2)
-## Each piece of the broken slab lies as a low heap, so a ball rolls over it and keeps its speed.
-const CHUNK_FLAT := 0.14
+## Each piece of the broken slab lies flush on the ground as it is, a tenth of a metre high at its middle.
+const CHUNK_FLAT := 0.05
 const CHUNK_SPREAD_M := 1.8
+const CHUNK_LEAN_M := 1.8
+const CHUNK_SINK_M := 0.06
+const LAID_RINGS := 10
+const LAID_SIDES := 24
+const LAID_UNDER := -0.1
+const LAID_SLOPE := 0.08
 const CHUNK_BREAK_S := 0.35
 ## Speed added to a ball under a landing slab, along its own line. Nothing is ever taken from it.
 const ROOF_PUSH := 9.0
@@ -1323,14 +1329,19 @@ func _make_set(l: Load) -> void:
 
 
 # How far outside its crest the low heap has come down to this height.
-static func low_reach(height: float, high := LOW_HIGH) -> float:
-	return LOW_ROUND_M * 0.5 + (high - height) / LOW_SLOPE
+static func low_reach(height: float, high := LOW_HIGH, slope := LOW_SLOPE) -> float:
+	return LOW_ROUND_M * 0.5 + (high - height) / slope
+
+
+# How high the low heap still is this far outside its crest.
+static func low_height(out: float, high := LOW_HIGH, slope := LOW_SLOPE) -> float:
+	return high - slope * (out * out / (2.0 * LOW_ROUND_M) if out < LOW_ROUND_M else out - LOW_ROUND_M * 0.5)
 
 
 static func low_heap(high := LOW_HIGH, crest_m := LOW_CREST_M) -> PackedVector3Array:
 	var points := PackedVector3Array()
 	for out: float in [0.0, LOW_ROUND_M / 3.0, LOW_ROUND_M * 2.0 / 3.0, LOW_ROUND_M, low_reach(LOW_UNDER, high)]:
-		var y := high - LOW_SLOPE * (out * out / (2.0 * LOW_ROUND_M) if out < LOW_ROUND_M else out - LOW_ROUND_M * 0.5)
+		var y := low_height(out, high)
 		for side: float in [1.0, -1.0]:
 			for k in 2 * LOW_TURN + 1:
 				var a := PI * (float(k) / (2 * LOW_TURN) - 0.5)
@@ -1436,19 +1447,45 @@ func _make_chunks(l: Load) -> void:
 		var mid := box.get_center()
 		var out := Vector3(mid.x, 0.0, mid.z).normalized() * CHUNK_SPREAD_M
 		var h := box.size.y * CHUNK_FLAT
-		var shape := ConvexPolygonShape3D.new()
-		shape.points = low_heap(h, 0.0)
 		var spot := l.world(Vector3(mid.x, 0.0, mid.z) + out)
 		spot.y = _height(spot)
-		var lean := _lean(spot, low_reach(0.0, h))
-		var body := _body(l, shape, Transform3D(lean * l.basis, spot), false)
+		var lean := _lean(spot, CHUNK_LEAN_M)
+		var laid := _laid_heap(spot, h - CHUNK_SINK_M)
+		var shape := ConcavePolygonShape3D.new()
+		shape.set_faces(laid.faces)
+		var body := _body(l, shape, Transform3D(Basis.IDENTITY, spot), false)
 		chunks.append({"node": node, "lean": l.basis.inverse() * lean * l.basis, "home": node.transform, "mid": Vector3(mid.x, 0.0, mid.z), "out": out,
-			"half": Vector2.ONE * low_reach(0.0, h), "high": h, "body": body, "lift": spot.y - l.origin.y})
+			"half": Vector2.ONE * low_reach(LAID_UNDER, h, LAID_SLOPE), "high": laid.top, "body": body, "lift": spot.y - l.origin.y})
 	l.data.chunks = chunks
 	l.data.spread = -1.0
 
 
-# How the ground leans over this reach. A level piece on a slope makes a hollow above it that can hold a ball.
+# A low heap laid over the ground as it is: every point of it is as far above the ground under it as the level heap is,
+# so it leaves no foot in the air below a brow and no hollow above it.
+func _laid_heap(at: Vector3, high: float) -> Dictionary:
+	var rings: Array[PackedVector3Array] = []
+	var top := -INF
+	for i in LAID_RINGS + 1:
+		var out := low_reach(LAID_UNDER, high, LAID_SLOPE) * i / LAID_RINGS
+		var ring := PackedVector3Array()
+		for k in LAID_SIDES:
+			var a := TAU * k / LAID_SIDES
+			var point := Vector3(cos(a) * out, 0.0, sin(a) * out)
+			point.y = _height(at + point) - at.y + low_height(out, high, LAID_SLOPE)
+			top = maxf(top, point.y)
+			ring.append(point)
+		rings.append(ring)
+	var faces := PackedVector3Array()
+	for i in LAID_RINGS:
+		for k in LAID_SIDES:
+			var next := (k + 1) % LAID_SIDES
+			faces.append_array([rings[i][k], rings[i + 1][k], rings[i + 1][next]])
+			if i > 0:
+				faces.append_array([rings[i][k], rings[i + 1][next], rings[i][next]])
+	return {"faces": faces, "top": top}
+
+
+# How the ground leans over this reach.
 func _lean(at: Vector3, reach: float) -> Basis:
 	var along_x := Vector3(2.0 * reach, _height(at + Vector3.RIGHT * reach) - _height(at + Vector3.LEFT * reach), 0.0)
 	var along_z := Vector3(0.0, _height(at + Vector3.BACK * reach) - _height(at + Vector3.FORWARD * reach), 2.0 * reach)

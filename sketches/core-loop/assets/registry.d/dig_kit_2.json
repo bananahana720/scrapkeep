@@ -53,7 +53,7 @@
    "loader": "src/world/sinkhole_props.gd (World 2 Sinkhole broken roof slab chunks)",
    "provenance": {
     "recipe": "tools/blender/world_two/sink_roof_slab.py",
-    "note": "Six separate interlocking chunk nodes (Chunk_1..Chunk_6) fitting the 14 x 3 x 10 m footprint, each highest in its middle. pit_props.gd lays them flat as low heaps a ball rolls over. Origin bottom center."
+    "note": "Six separate interlocking chunk nodes (Chunk_1..Chunk_6) fitting the 14 x 3 x 10 m footprint, each highest in its middle. pit_props.gd lays them flush on the ground. Origin bottom center."
    },
    "exception": {
     "tris": 2500,
