@@ -2673,7 +2673,7 @@ func _watch_relay(s: Site, delta: float, ball: Vector3) -> void:
 	var stay_s := float(s.rule["stay_s"])
 	s.relay_stay = minf(s.relay_stay + delta, stay_s) if inside else maxf(0.0, s.relay_stay - delta * RELAY_SLEEP)
 	var rests: bool = s.relay_cooldown > 0.0 or not ctx.can_spawn() or _warden_first()
-	s.view.ring.wake(1.0 if s.started else 0.0 if rests else s.relay_stay / stay_s)
+	s.view.wake(1.0 if s.started else 0.0 if rests else s.relay_stay / stay_s)
 	if not s.started:
 		s.view.say(relay.stake_line())
 		s.relay_cooldown -= delta

@@ -8,7 +8,7 @@ extends SceneTree
 # (c) a Warden's fight calls a running relay and a crew on its way off, and none starts by itself while it runs;
 # (d) neither his fight nor the line that says he is beaten is written over by how a job went, and no bar of a rogue
 #     comes in place of his. That bar is back once the line has gone;
-# (e) the ring of a relay shows that it wakes, and one that made way for the Warden keeps its charge and its stake;
+# (e) the post and the ring of a relay show that it wakes, and one that made way for the Warden keeps its charge and its stake;
 # (f) with more than five moving messages the chain counter gives way first, then the rogue's head, then a job's mark.
 # --stage=N plays one park only, --hz=N one rate.
 
@@ -225,17 +225,18 @@ func _pass(tag: String) -> void:
 		_put(at + Vector3(gone, 0.0, 6.0), Vector3(PASS_MPS, 0.0, 0.0))
 		await physics_frame
 		inside += int(absf(gone) < ring - 6.0)
-		woke = maxi(woke, relay.view.ring.woken)
+		woke = maxi(woke, relay.view.sign_post.bands_lit())
 		gone += PASS_MPS / Engine.physics_ticks_per_second
 	_t.check(tag + "a ball that rolls through the relay's ring starts nothing", inside > 0 and not relay.started and _begun.is_empty(), str(_begun))
 	await _seconds(0.6)
-	_t.check(tag + "its ring wakes under that ball and sleeps again behind it", woke > 0 and relay.view.ring.woken == 0, "%d, then %d" % [woke, relay.view.ring.woken])
+	_t.check(tag + "its post lights up band by band for that ball and goes dark again behind it", woke > 1 and relay.view.sign_post.bands_lit() == 0 and relay.view.ring.woken == 0, "%d, then %d" % [woke, relay.view.sign_post.bands_lit()])
 	_put(at + Vector3(6.0, 0.0, 0.0))
 	await _seconds(float(relay.rule.stay_s) * 0.5)
 	var half: int = relay.view.ring.woken
+	var bands: int = relay.view.sign_post.bands_lit()
 	await _until(func() -> bool: return relay.started, START_S)
 	await physics_frame
-	_t.check(tag + "the ring fills until the job starts", half in range(6, 15) and relay.view.ring.woken == relay.view.ring.multimesh.instance_count, "%d half way" % half)
+	_t.check(tag + "the post and the ring fill until the job starts", bands in [2, 3] and relay.view.sign_post.bands_lit() == 5 and half in range(6, 15) and relay.view.ring.woken == relay.view.ring.multimesh.instance_count, "%d dashes, %d bands half way" % [half, bands])
 	_t.eq(tag + "a ball that stays in it starts it once", _begun.count("hold_the_relay"), 1)
 
 

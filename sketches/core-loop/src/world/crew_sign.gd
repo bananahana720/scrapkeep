@@ -48,6 +48,10 @@ const LANTERN_ENERGY := 0.7
 const PENNANT_HANG_RAD := -1.35
 const TIMBER := Color("6e4c32")
 const CLOTH := Color("4a4238")
+# Lit bands on the post, from the foot up: how far the place has woken.
+const BANDS := 5
+const BAND_FOOT_M := 0.9
+const BAND_M := 0.62
 
 var state := WAITING
 var shape := "disc"
@@ -74,6 +78,7 @@ var _spar: Node3D
 var _stays: Array[Node3D] = []
 var _collar: Node3D
 var _stirred: Array[ShaderMaterial] = []
+var _bands: Array[Node3D] = []
 
 
 # `how` is the world's row: its "sign" names the build, its "wind" turns a pennant.
@@ -312,6 +317,27 @@ func flag(glyph: String, tint := Color.WHITE) -> void:
 	_lean.add_child(_flag)
 
 
+# Band after band lights up the post as `share` goes from 0 to 1, and goes out again from the top.
+func climb(share: float) -> void:
+	var lit := ceili(clampf(share, 0.0, 1.0) * BANDS)
+	if _bands.is_empty():
+		if lit == 0:
+			return
+		var paint := Palette.unshaded(Palette.LEDGER_CREAM)
+		var top := _centre - _width * 0.5 * BACKING - BAND_M
+		for i in BANDS:
+			var band := _part("Band%d" % i, PropMeshes.cached_mesh("crew_sign_band", _band_mesh), paint)
+			band.position.y = lerpf(BAND_FOOT_M, top, float(i) / (BANDS - 1))
+			_lean.add_child(band)
+			_bands.append(band)
+	for i in BANDS:
+		_bands[i].visible = i < lit
+
+
+func bands_lit() -> int:
+	return _bands.filter(func(band): return band.visible).size()
+
+
 func lamp_lit() -> bool:
 	return state != DONE
 
@@ -452,6 +478,13 @@ static func _backing_mesh(side: float, thick: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(side, side, thick), 0.02)
+	return st.commit()
+
+
+static func _band_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	PropMeshes.bevel_cyl(st, Vector3.ZERO, BAND_M * 0.7, BAND_M * 0.7, BAND_M, 12, 0.04)
 	return st.commit()
 
 
