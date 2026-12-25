@@ -10,6 +10,7 @@ const Rig := preload("res://src/combat/pit_hoist_rig.gd")
 const OreFall := preload("res://src/combat/pit_ore_fall.gd")
 const Perch := preload("res://src/combat/skip_perch.gd")
 const CageOut := preload("res://src/combat/pit_cage_out.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const Mark := preload("res://src/combat/pit_mark.gd")
 const Lesson := preload("res://src/combat/pit_lesson.gd")
 const Objectives := preload("res://src/core/objectives.gd")
@@ -29,6 +30,10 @@ const CREWS_BACK := 170.0
 const CREWS_CLEAR := 90.0
 const CLEAR_EVERY := 0.5
 const KILL_FORCE := 60.0
+# He stops this far over a ball that is under him.
+const OVER_BALL := 0.6
+# He is put in his place first and is solid from this step on: a solid that is put somewhere strikes what lies on its way.
+const SOLID_FROM := 3
 # A slam and the ball's own contact with the plate are one blow when they land this close together.
 const ONE_BLOW := 0.25
 const MISS_REACH := 75.0
@@ -147,6 +152,7 @@ var _since_wrong := INF
 var _clear_wait := 0.0
 var _moving := 0
 var _rode := 0.0
+var _placed := 0
 
 
 static func fits(warden) -> bool:
@@ -218,6 +224,8 @@ func _quiet_lifts(warden, on: bool) -> void:
 
 
 func offset(warden, delta: float) -> Vector3:
+	_turn_solid(warden, delta)
+	hoist.blocked = _ball_under(warden)
 	hoist.step(delta)
 	if out != null:
 		out.step(delta)
@@ -227,6 +235,20 @@ func offset(warden, delta: float) -> Vector3:
 	_tell_moves(warden)
 	warden.draw_beside(rig.rider_shift())
 	return Vector3.UP * hoist.ride()
+
+
+func _turn_solid(warden, delta: float) -> void:
+	if _placed >= SOLID_FROM or delta <= 0.0:
+		return
+	_placed += 1
+	warden.set_collision_layer_value(3, _placed >= SOLID_FROM)
+
+
+# It is the machine that gives way, never the ball. One beside him is not under him: that is a ram.
+func _ball_under(warden) -> bool:
+	var ball: Vector3 = warden.target.ball_position() - warden.global_position
+	return Vector2(ball.x, ball.z).length() < warden.RADIUS + Tuning.RADIUS and ball.y < -warden.HALF_HEIGHT \
+		and ball.y > -warden.HALF_HEIGHT - Tuning.RADIUS - OVER_BALL
 
 
 # Says when the cage starts on its way up or down and when it is at rest again. Its swing after a ram is no such way.
