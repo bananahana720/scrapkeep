@@ -18,6 +18,7 @@ const LIFT := 0.035
 
 var _t := T.new("ground_mark_test")
 var _plant := T.plant_active("--plant-wrong-mark")
+var _plant_one_ground := T.plant_active("--plant-one-ground")
 var _world := Node3D.new()
 var _bent := 0
 var _flat := 0
@@ -126,6 +127,7 @@ func _run() -> void:
 	rng.seed = 1223
 	var steps := Steps.new()
 	_t.eq("a sheer step: every mark is fitted by the rules", _misfits(steps, Vector3.ZERO, rng), [])
+	_t.eq("two answers that differ: what is cut is read point by point", _mixed(steps, rng), [])
 	var terrain := Terrain.new(Parks)
 	terrain.build(_world)
 	var ctx := Ctx.new()
@@ -182,4 +184,29 @@ func _misfits(ground, at: Vector3, rng: RandomNumberGenerator) -> Array:
 				_bent += 1
 			if got[i].tris != want[i]:
 				out.append([at, marks[i].role, got[i].tris.size(), want[i].size()])
+	return out
+
+
+# A ground such as a cannon's, whose answer for many points is not the one point by point: after the first reading of the
+# whole mark the many points are never asked again.
+func _mixed(ground, rng: RandomNumberGenerator) -> Array:
+	var out := []
+	var one := func(point: Vector3) -> float: return ground.height(point.x, point.z)
+	for shape in _shapes(Vector3.ZERO, rng):
+		for m in Threat.marks(shape, false):
+			if m.abs or m.has("height") or m.has("c0") or m.tris.is_empty():
+				continue
+			var plain := Plain.new()
+			plain.tolerance = maxf(0.04, 0.32 - LIFT)
+			plain.ground = one
+			var asked := [0]
+			var many := func(points: PackedVector2Array) -> PackedFloat64Array:
+				asked[0] += 1
+				var heights := PackedFloat64Array()
+				for p in points:
+					heights.append(ground.height(p.x, p.y) + 3.0 * sin(p.x * 9.0) * float(asked[0] > 1))
+				return heights
+			var got := GroundMark.new().fit([m], one, many, LIFT, _plant_one_ground)
+			if got[0].tris != plain.mesh(m.tris):
+				out.append([m.role, asked[0]])
 	return out

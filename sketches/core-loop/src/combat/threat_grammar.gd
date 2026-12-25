@@ -1552,6 +1552,8 @@ class Painter:
 
 	var ground := Callable()
 	var ground_many := Callable()
+	# `ground_many` gives the heights `ground` gives point by point (see GroundMark.fit).
+	var same_ground := false
 	var flat_ground := false
 	var floor_y := 0.0
 	var lift := 0.2
@@ -1622,12 +1624,13 @@ class Painter:
 		return look_now() in ["clear", "edges", "tape", "lamp"]
 
 	# Paint goes no further up a wall than the blow whose floor `reach` laid.
-	func hold(reach, raw: Callable, many := Callable()) -> void:
+	func hold(reach, raw: Callable, many := Callable(), same := false) -> void:
+		same_ground = same
 		ground = func(point: Vector3) -> float: return reach.held(point, float(raw.call(point)), raw)
 		if many.is_valid():
 			ground_many = func(points: PackedVector2Array) -> PackedFloat64Array:
 				var heights: PackedFloat64Array = many.call(points)
-				return reach.held_many(points, heights, raw, many)
+				return reach.held_many(points, heights, raw, many if same else Callable())
 
 	static func lamp_on() -> bool:
 		return look_now() == "lamp"
@@ -2260,7 +2263,7 @@ class Painter:
 
 	func paint(all: Array, layers: Array) -> void:
 		if not flat_ground and not _ground_planar and ground.is_valid():
-			all = GroundMark.new().fit(all, ground, ground_many, lift)
+			all = GroundMark.new().fit(all, ground, ground_many, lift, same_ground)
 		if batching_enabled and is_inside_tree():
 			var driven_list: Array = []
 			var batch_list: Array = []
@@ -3011,7 +3014,7 @@ static func _edge_points(d: Dictionary, rng: RandomNumberGenerator) -> Array:
 	return out
 
 
-static func flash(parent: Node, d: Dictionary, floor_y: float, lift: float, ground := Callable(), ground_many := Callable()) -> Node3D:
+static func flash(parent: Node, d: Dictionary, floor_y: float, lift: float, ground := Callable(), ground_many := Callable(), same_ground := false) -> Node3D:
 	var instant := int(d["type"]) == Type.INSTANT
 	var landed := landing(d)
 	if not instant and landed.is_empty():
@@ -3021,6 +3024,7 @@ static func flash(parent: Node, d: Dictionary, floor_y: float, lift: float, grou
 	node.lift = lift
 	node.ground = ground
 	node.ground_many = ground_many
+	node.same_ground = same_ground
 	parent.add_child(node)
 	var fill: Array = []
 	if instant:

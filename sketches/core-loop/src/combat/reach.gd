@@ -232,7 +232,7 @@ func held(point: Vector3, height: float, ground: Callable) -> float:
 	return under + CLIMB_M
 
 
-# `held` for many points and their heights.
+# `held` for many points and their heights. Without `many` the slopes are read point by point from `ground`.
 func held_many(points: PackedVector2Array, heights: PackedFloat64Array, ground: Callable, many: Callable) -> PackedFloat64Array:
 	if heights.size() != points.size():
 		return heights
@@ -259,6 +259,10 @@ func held_many(points: PackedVector2Array, heights: PackedFloat64Array, ground: 
 	for n in high.size():
 		var i := high[n]
 		var point := Vector3(points[i].x, 0.0, points[i].y)
+		if not many.is_valid():
+			if not reaches(point, ground):
+				heights[i] = floors[n] + CLIMB_M
+			continue
 		if heights[i] > ceiling or heights[i] - maxf(floors[n], from.y) > CLIMB_M + WALL_GRADE * aside(point):
 			heights[i] = floors[n] + CLIMB_M
 			continue

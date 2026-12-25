@@ -336,7 +336,7 @@ func land() -> void:
 		# The grammar still cracks the ground and throws dust; the light is its flash, and an
 		# instant is the only type it would fill as well.
 		d["type"] = Threat.Type.PROJECTILE
-	var flash := Threat.flash(get_parent(), d, center.y, _painter.lift if floor else LIFT, _painter.ground if floor else Callable(), _painter.ground_many if floor else Callable())
+	var flash := Threat.flash(get_parent(), d, center.y, _painter.lift if floor else LIFT, _painter.ground if floor else Callable(), _painter.ground_many if floor else Callable(), floor and _painter.same_ground)
 	if lit and flash != null:
 		GroundLight.strike(flash, zone, _ground, _light)
 
@@ -533,7 +533,7 @@ func _build() -> void:
 		_ground = _painter.ground
 		_ground_many = _painter.ground_many
 		_reach.lay(d, _ground, _ground_many)
-		_painter.hold(_reach, _painter.ground, _painter.ground_many)
+		_painter.hold(_reach, _painter.ground, _painter.ground_many, true)
 	_painter.lift = 0.035 if _ground_strike else LIFT
 	_painter.driven = _driven
 	_painter.centre = center

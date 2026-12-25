@@ -8,13 +8,17 @@ const FITS := -1
 const DROPPED := -2
 var _tolerance: float
 var _ground: Callable
+var _same_ground := true
 var _heights := {}
 var _built := {}
 # The triangles still to fit, three corners each, in the order they are drawn.
 var _loose := PackedVector3Array()
 
 
-func fit(marks: Array, ground: Callable, many: Callable, lift: float) -> Array:
+# `same_ground`: `many` gives the heights that `ground` gives point by point. An owner whose two answers differ says
+# no, and what is cut is then read point by point from `ground` alone.
+func fit(marks: Array, ground: Callable, many: Callable, lift: float, same_ground := true) -> Array:
+	_same_ground = same_ground
 	_tolerance = maxf(0.04, 0.32 - lift)
 	_ground = ground
 	var result := marks.duplicate()
@@ -129,8 +133,7 @@ func _mesh(v: PackedVector3Array, many: Callable) -> PackedVector3Array:
 				_heights[at[n + k]] = ys[n + k]
 			n += 7
 			whole.append(v.slice(kept, i))
-			_loose.append_array([a, b, c])
-			before.append(_loose.size() / 3)
+			_cut(whole, before, PackedVector3Array([a, b, c]))
 			i += 3
 			kept = i
 			goes_on = false
@@ -165,12 +168,11 @@ func _mesh(v: PackedVector3Array, many: Callable) -> PackedVector3Array:
 			whole.append(v.slice(kept, i))
 			kept = i + 6
 			if along and not across:
-				_rows(b, c, d, a)
+				_cut(whole, before, _rows(b, c, d, a))
 			elif across:
-				_rows(a, b, c, d)
+				_cut(whole, before, _rows(a, b, c, d))
 			else:
-				_loose.append_array([a, b, c, a, c, d])
-			before.append(_loose.size() / 3)
+				_cut(whole, before, PackedVector3Array([a, b, c, a, c, d]))
 		n += 8
 		i += 6
 	if kept == 0:
@@ -179,16 +181,60 @@ func _mesh(v: PackedVector3Array, many: Callable) -> PackedVector3Array:
 	return _fitted(whole, before, many)
 
 
-func _rows(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
+# The next triangles to fit: put aside for `_fitted`, or cut at once where the ground answers one by one.
+func _cut(whole: Array[PackedVector3Array], before: PackedInt32Array, tris: PackedVector3Array) -> void:
+	if _same_ground:
+		_loose.append_array(tris)
+	else:
+		for k in range(0, tris.size(), 3):
+			_triangle(whole[-1], tris[k], tris[k + 1], tris[k + 2])
+	before.append(_loose.size() / 3)
+
+
+func _bent(a: Vector3, b: Vector3) -> bool:
+	return absf((_y(a) + _y(b)) * 0.5 - _y((a + b) * 0.5)) > _tolerance
+
+
+func _triangle(out: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, depth := 0) -> void:
+	var ab := _bent(a, b)
+	var bc := _bent(b, c)
+	var ca := _bent(c, a)
+	if not (ab or bc or ca) and absf((_y(a) + _y(b) + _y(c)) / 3.0 - _y((a + b + c) / 3.0)) <= _tolerance:
+		out.append(a)
+		out.append(b)
+		out.append(c)
+		return
+	if depth >= 6:
+		return
+	var x := a.distance_squared_to(b) if ab else 0.0
+	var y := b.distance_squared_to(c) if bc else 0.0
+	var z := c.distance_squared_to(a) if ca else 0.0
+	if y > x and y >= z:
+		_halves(out, b, c, a, depth)
+	elif z > x:
+		_halves(out, c, a, b, depth)
+	else:
+		_halves(out, a, b, c, depth)
+
+
+func _halves(out: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, depth: int) -> void:
+	var mid := (a + b) * 0.5
+	_triangle(out, a, mid, c, depth + 1)
+	_triangle(out, mid, b, c, depth + 1)
+
+
+func _rows(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> PackedVector3Array:
+	var out := PackedVector3Array()
 	var n := maxi(2, ceili(maxf(a.distance_to(b), d.distance_to(c)) / STEP))
 	var prev := a
 	var far := d
 	for i in range(1, n + 1):
 		var p := a.lerp(b, float(i) / n)
 		var q := d.lerp(c, float(i) / n)
-		_loose.append_array([prev, p, q, prev, q, far])
+		out.append_array([prev, p, q, prev, q, far])
 		prev = p
 		far = q
+	return out
 
 
 # A park ledge or the lip of the Waking's shaft can break even a two-metre row. Split the offending
