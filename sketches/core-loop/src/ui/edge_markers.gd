@@ -44,6 +44,12 @@ const MARK_PULSE := 0.08
 const MARK_HZ := 1.2
 const SIGHT_SLACK_M := 2.5
 const HIDDEN_ALPHA := 0.35
+# A post or a ridge the ball rolls past does not count: a mark dims once its place has been covered this long, and is
+# full again once it has been clear this long.
+const DIM_AFTER_S := 0.3
+const FULL_AFTER_S := 0.15
+# A place of the same kind farther off than this from one frame to the next is another place.
+const SAME_PLACE_M := 4.0
 const AVOID_GROW := 16.0
 const TAG_FONT := UiTokens.BODY
 const TAG_PAD := Vector2(8.0, 4.0)
@@ -169,6 +175,9 @@ var _edge_latched := {}
 var _breath_bucket := -1
 var _hung := 1.0
 var _foe_away := false
+var _clock_s := 0.0
+# For each mark in the picture {key, at, seen, since}: whether it is drawn as in sight, and when that last was so.
+var _sights: Array[Dictionary] = []
 var _blow_away := false
 var _water_runs := false
 var _called_at := -INF
@@ -652,6 +661,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	var away: Array[Dictionary] = []
 	var groups: Array[Dictionary] = []
 	var next_latched := {}
+	var next_sights: Array[Dictionary] = []
 	var ball_at: Vector3 = game.player.shown_position()
 	var lit := {}
 	var all := targets()
@@ -676,7 +686,10 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			away.append(target)
 		elif is_mark:
 			var half := clampf(cam.unproject_position(at + cam.global_transform.basis.x * MARK_RADIUS_M).distance_to(projected), MARK_MIN, MARK_MAX)
-			var seen := job or in_sight(cam, at)
+			var seen := job
+			if not job:
+				next_sights.append(_steady_sight(key, at, in_sight(cam, at)))
+				seen = next_sights.back().seen
 			var color := marker_color(target)
 			var strike := fighting() and not target.has("go")
 			if strike:
@@ -689,6 +702,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		elif lit.is_empty() or at.distance_squared_to(ball_at) < lit.m:
 			lit = {"lamp": projected, "m": at.distance_squared_to(ball_at)}
 	_edge_latched = next_latched
+	_sights = next_sights
 	var room := view_rect(size)
 	var centre := size * 0.5
 	groups.sort_custom(func(a, b):
@@ -1048,6 +1062,17 @@ static func edge_footprint(tip: Vector2, dir: Vector2, span: float, head := fals
 	return bounds.expand(tip).expand(root + fin).expand(root - fin).grow(1.0)
 
 
+# What the mark at this place shows, now that its way is `clear` or not. A place without a memory answers at once.
+func _steady_sight(key: String, at: Vector3, clear: bool) -> Dictionary:
+	var held := {}
+	for sight in _sights:
+		if sight.key == key and sight.at.distance_to(at) < (SAME_PLACE_M if held.is_empty() else held.at.distance_to(at)):
+			held = sight
+	if held.is_empty() or held.seen == clear or _clock_s - held.since >= (FULL_AFTER_S if clear else DIM_AFTER_S):
+		return {"key": key, "at": at, "seen": clear, "since": _clock_s}
+	return {"key": key, "at": at, "seen": held.seen, "since": held.since}
+
+
 func in_sight(cam: Camera3D, at: Vector3) -> bool:
 	if not cam.is_inside_tree():
 		return true
@@ -1279,6 +1304,7 @@ func _process(delta: float) -> void:
 	if game == null:
 		return
 	step_incoming(delta)
+	_clock_s += delta
 	_step_mast(delta)
 	var combat = game.get("combat")
 	var sh = combat.get("spatial_hash") if combat != null else null
