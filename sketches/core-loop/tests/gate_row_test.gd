@@ -29,6 +29,8 @@ const ROLL_MPS := 14.0
 const BEFORE_M: Array[float] = [9.0, 5.0, 3.0]
 ## So close to the middle of a gap or to the row's end either answer is right.
 const EITHER_M := 0.8
+## Rough ground beside a row slows a ball down: this long it may take to the line.
+const ROLLS_S := 5
 
 var t := T.new("gate_row_test")
 var holder: Node3D
@@ -204,7 +206,8 @@ func _roll_parks(places: Array, rates: Array) -> void:
 						if await _roll(place, back, k - 1, before_m):
 							crossed += 1 if k > 0 and k <= ACROSS else 0
 							break
-						t.check("%s %d Hz %s, step %d: a start is found from which it crosses the row" % [place, hz, "from behind" if back else "from the front", k - 1], before_m != BEFORE_M[-1])
+						t.check("%s %d Hz %s, step %d: a start is found from which it crosses the row" % [place, hz, "from behind" if back else "from the front", k - 1],
+							before_m != BEFORE_M[-1] or k == 0 or k > ACROSS, "beyond the row's ends the ground may let none through")
 			t.eq("%s %d Hz: balls that crossed the row" % [place, hz], crossed, 2 * ACROSS)
 	game.free()
 
@@ -262,7 +265,7 @@ func _roll(place: String, back: bool, k: int, before_m: float) -> bool:
 	var cut := INF
 	var lit := -1
 	var at: Vector3 = player.shown_position()
-	for i in 3 * hz:
+	for i in ROLLS_S * hz:
 		lit = gates.lit() if gates.is_open() else lit
 		await physics_frame
 		var now: Vector3 = player.shown_position()

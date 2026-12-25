@@ -68,6 +68,9 @@ const READY_S := 1.0
 const SLOW_MS := 3.0
 const SLOW_S := 1.0
 const SLOW_GAP_S := 0.25
+# So many gates find a place sooner or later. A longer row is shortened by one for every FEWER_S it waits.
+const ROW_SURE := 4
+const FEWER_S := 0.5
 # How long a lifting bar takes to rise out of the arch, and where it rests while the gate is shut.
 const BAR_LIFT_S := 0.4
 const BAR_REST := Vector3(0.0, HEIGHT * 0.48, 0.0)
@@ -368,7 +371,7 @@ func _look_again(ball: Vector3, heading: Vector3, look: Vector3) -> void:
 	if resting != was_resting:
 		_next_try = 0
 	var places := _rest_places() if resting else _places()
-	var plan := _first_clear(ball, looks if resting else _heading, maxi(1, _ids.size()), places.slice(_next_try, _next_try + TRIES_A_STEP),
+	var plan := _first_clear(ball, looks if resting else _heading, _asked(), places.slice(_next_try, _next_try + TRIES_A_STEP),
 		look if _waited_s < LOOK_S else Vector3.ZERO)
 	_next_try = (_next_try + TRIES_A_STEP) % places.size()
 	if not plan.is_empty():
@@ -477,16 +480,24 @@ func _light(index: int) -> void:
 	_lit = index
 
 
-# How long the ball has been at rest under one look; several steps in one tick count no time.
+# How long the ball has been at rest under one look; several steps in one tick count no time, and neither does a pause.
 func _count_rest(rolled_m: float, looks: Vector3) -> void:
 	var tick := Engine.get_physics_frames()
 	var dt := float(tick - _rest_tick) / Engine.physics_ticks_per_second
 	_rest_tick = tick
+	if dt > SLOW_GAP_S:
+		return
 	if _rest_look == Vector3.ZERO or rolled_m > REST_MS * dt or looks.angle_to(_rest_look) > deg_to_rad(REST_TURN_DEG):
 		_rest_s = 0.0
 		_rest_look = looks
 	else:
 		_rest_s += dt
+
+
+# How many gates to look for a place for. Where fewer stand than were asked for, the first parts of the list go: the ones
+# earned on top come last.
+func _asked() -> int:
+	return maxi(clampi(_ids.size(), 1, ROW_SURE), _ids.size() - floori(_waited_s / FEWER_S))
 
 
 func _forget() -> void:
@@ -712,6 +723,7 @@ func _stand_up(plan: Dictionary) -> void:
 	_one_way = plan.get("one_way", false)
 	_closed_row = _fixed and not plan.get("open_gaps", false)
 	var facing: Vector3 = plan["facing"]
+	_ids = _ids.slice(_ids.size() - (plan["spots"] as Array).size())
 	for i in _ids.size():
 		var at: Vector3 = plan["spots"][i]
 		var rec := _build_offer_record(String(_ids[i]), at, facing)
@@ -726,9 +738,10 @@ func _stand_up(plan: Dictionary) -> void:
 # Where the gates would stand for a ball at `ball` going `heading`, or nothing where no place will do.
 func choose_placement(ball: Vector3, heading: Vector3, look := Vector3.ZERO) -> Dictionary:
 	var count := maxi(1, _ids.size())
-	var fixed := _slot_plan(count)
-	if not fixed.is_empty():
-		return fixed
+	for shown in range(count, 0, -1):
+		var fixed := _slot_plan(shown)
+		if not fixed.is_empty():
+			return fixed
 	return _first_clear(ball, heading, count, _places(), look)
 
 
@@ -782,10 +795,12 @@ func _first_clear(ball: Vector3, heading: Vector3, count: int, places: Array[Dic
 		var out := base.rotated(Vector3.UP, deg_to_rad(place["turn"]))
 		var facing := out.rotated(Vector3.UP, deg_to_rad(place["skew"]))
 		var spots := _row(ball + out * place["distance"], facing, place["spread"], count)
-		var ahead := out if place.get("behind", false) else base
+		var rests: bool = place.get("behind", false)
+		var ahead := out if rests else base
 		# Two gates can always leave the ball's line free between them or beside them; a longer row may have to stand on it.
 		var off_course: bool = count <= 2 or not place["far"]
-		if not spots.all(func(at: Vector3): return in_view(at, ball, ahead) and not (off_course and on_course(at, ball, ahead))):
+		# Nor does one stand on the look of a ball at rest: whoever rolls off straight ahead would take a card unasked.
+		if not spots.all(func(at: Vector3): return in_view(at, ball, ahead) and not (off_course and on_course(at, ball, ahead)) and not (rests and on_course(at, ball, base))):
 			continue
 		if seen != Vector3.ZERO and not spots.all(func(at: Vector3): return in_view(at, ball, seen)):
 			continue
