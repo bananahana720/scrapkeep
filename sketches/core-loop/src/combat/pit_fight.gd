@@ -293,7 +293,7 @@ func step(warden, delta: float) -> void:
 
 # Whether a blow on a ramp is what the fight wants now.
 func _wants_slam(warden) -> bool:
-	return hoist.phase <= Hoist.Phase.SWARM and not _opens(warden) and not _hauling()
+	return hoist.phase <= Hoist.Phase.SWARM and not _opens(warden)
 
 
 # Whether the first step is to ram the cage, and still to be done.
@@ -306,7 +306,7 @@ func _cage_step() -> bool:
 	return out != null and hoist.phase == Hoist.Phase.SKIP
 
 
-# The cage is on its way from where it was struck to its Warden. It is what to look at, and no sign stands anywhere.
+# The cage is on its way from where it was struck to its Warden. That is only to look at: the ramp can be slammed already.
 func _hauling() -> bool:
 	return out != null and out.on_its_way()
 
@@ -335,6 +335,9 @@ func _meet_cage(warden, ball: Vector3, slam: bool) -> void:
 	if ram == CageOut.RUNG:
 		_awake_for = 0.0
 		warden.lose_piece()
+		# The ramp behind the cage is lit in this same step, so that a fast ball has all the way there to read it.
+		mark_on.start_at(0)
+		rig.light_ramp(0)
 
 
 # The ramp to strike stands out, and his lamp follows the ball.
@@ -343,7 +346,6 @@ func _call(warden, delta: float) -> void:
 	var on: bool = _wants_slam(warden) and mark_on.held >= 0
 	_unhelped = _unhelped + delta if on and (_called or _awake) else 0.0
 	var ram := _wants_ram(warden)
-	rig.show_plates(not ram and not _hauling())
 	rig.call_ramp(mark_on.held if on and not ram else -1, _louder())
 	rig.call_cage(ram, _louder())
 
@@ -529,9 +531,7 @@ func _hold_mark(warden, delta: float) -> void:
 		open.append(_worth(i))
 	if not lesson.busy():
 		mark_on.step(delta, warden.target.ball_position(), warden.target.body().linear_velocity, marks, rig.bearings, open)
-	if _hauling():
-		mark_on.hide()
-	elif _wants_ram(warden):
+	if _wants_ram(warden):
 		mark_on.point_at("cage", rig.cage_mark(warden.target.ball_position()), delta)
 	else:
 		mark_on.point_at("skip%d" % mark_on.held, rig.plate_mark(mark_on.held), delta)
@@ -770,6 +770,8 @@ func _on_slammed(at: Vector3, _strength: float, _flatness: float, warden) -> voi
 		_miss(at, warden)
 		return
 	_has_slammed = true
+	if out != null:
+		out.snap_home()
 	var fresh := _since_blow > ONE_BLOW
 	_since_blow = 0.0
 	if not fresh:

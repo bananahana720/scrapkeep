@@ -34,6 +34,8 @@ const BACK := 0.03
 # picture before a ball that rolls on.
 const PAUSE := 0.4
 const HAUL_SECONDS := 3.0
+# A slam on a ramp does not wait for it: then all that is left of its way takes this long.
+const SNAP_SECONDS := 0.25
 # He hangs on the same rope: any ram jerks him up, holds him there and sets him swinging, the more of it to one side, for
 # straight away from the ball nobody there would see it. It has rung out after two seconds. His lamp is knocked off the ball
 # and whips back to it. Then it looks at the ramp: what comes next is there.
@@ -69,6 +71,7 @@ var _went := false
 var _rate := Vector2.ZERO
 var _left := 0.0
 var _share := 0.0
+var _snaps := false
 var _fresh := true
 var _blow := Vector2.RIGHT
 
@@ -123,7 +126,7 @@ func step(delta: float) -> void:
 		if _left <= 0.0:
 			stage = Stage.HAULED
 	elif stage == Stage.HAULED:
-		_share = minf(1.0, _share + delta / HAUL_SECONDS)
+		_share = minf(1.0, _share + delta / (SNAP_SECONDS if _snaps else HAUL_SECONDS))
 		if _share >= 1.0:
 			stage = Stage.HOME
 
@@ -131,6 +134,13 @@ func step(delta: float) -> void:
 # How much of its way in it has come, 0 to 1, fast at first and slow at its end.
 func way_in() -> float:
 	return 1.0 - pow(1.0 - _share, 3.0)
+
+
+# He is about to drop: whatever is left of its way in goes at once.
+func snap_home() -> void:
+	if on_its_way():
+		stage = Stage.HAULED
+		_snaps = true
 
 
 # From the ram that springs it until it hangs at its Warden.

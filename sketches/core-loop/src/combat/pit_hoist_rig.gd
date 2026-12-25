@@ -401,20 +401,11 @@ func _build_lane(deg: float) -> void:
 	plate.add_child(Look.view(Look.skin(_plate_paint(out, IRON_PAINT)), _look.dark_iron()))
 	ramp.add_child(plate)
 	var bare: Array[Transform3D] = []
-	var under: Array[Transform3D] = []
-	for place in _ore_places(out):
-		(under if _on_plate(out, place.origin, PLATE_CLEAR) else bare).append(place)
+	bare.assign(_ore_places(out).filter(func(place: Transform3D) -> bool: return not _on_plate(out, place.origin, PLATE_CLEAR)))
 	for heap in Look.stones(bare, _look.ore()):
 		ramp.add_child(heap)
-	# Without a plate the ore lies there as everywhere else.
-	var cover := Node3D.new()
-	cover.name = "PlateCover"
-	cover.visible = false
-	for heap in Look.stones(under, _look.ore()):
-		cover.add_child(heap)
-	ramp.add_child(cover)
 	ClearViewProps.mark(ramp, _open_paints)
-	_strikes.append({"logs": logs.material_override, "cream": cream.material_override, "ring": ring.material_override, "plate": plate, "cover": cover, "share": 0.0})
+	_strikes.append({"logs": logs.material_override, "cream": cream.material_override, "ring": ring.material_override, "plate": plate, "share": 0.0})
 	_place(ramp)
 	var skip := AnimatableBody3D.new()
 	skip.name = "Skip%d" % int(deg)
@@ -662,15 +653,16 @@ func call_ramp(i: int, louder := false) -> void:
 	_louder = louder
 
 
-# Whether the ramps have their plates at all. While the first step is something else they are plain heaps of ore.
-func show_plates(on: bool) -> void:
-	for row in _strikes:
-		row["plate"].visible = on
-		row["cover"].visible = not on
+# That ramp is the one from this step on, and its plate flares: nothing of it fades in.
+func light_ramp(i: int) -> void:
+	call_ramp(i)
+	_strikes[i]["share"] = 1.0
+	flare()
+	_step_strikes(0.0)
 
 
 func plates_shown() -> bool:
-	return _strikes.all(func(row: Dictionary) -> bool: return row["plate"].visible and not row["cover"].visible)
+	return _strikes.all(func(row: Dictionary) -> bool: return row["plate"].is_visible_in_tree())
 
 
 # The plate of the ramp to strike flares.
@@ -945,7 +937,7 @@ func _cable_line(hand: float, out: Vector3) -> Array:
 		return _lane_point(out, PLATE_AT, off * hand) + Vector3.UP * PLATE_UP)
 
 
-# Whether the cables run from the ramps to him: from when a slam is what he waits for until his own rope is gone.
+# Whether the cables run from the ramps to him: until his own rope is gone.
 func harnessed() -> bool:
 	return _yard != null and _harness.visible
 
@@ -1033,7 +1025,7 @@ func pose() -> void:
 	if _yard == null:
 		return
 	_yard.pose(_cage_eye(), rider_top(), sheave, tied)
-	_harness.visible = tied and plates_shown()
+	_harness.visible = tied
 	if _harness.visible:
 		_harness.pose(range(skips.size()).map(func(i: int) -> Array: return range(2).map(func(hand: int) -> Vector3: return _rope_eye(i, hand))), rider_top())
 	_hole_lid.visible = tied
