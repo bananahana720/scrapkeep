@@ -48,6 +48,11 @@ const RING_FLAT := 0.3
 const RING_GLOW := 1.35
 const ROAD_M := 40.0
 # How far the road's far end lies under the ground before it rises.
+const ROAD_HALF_M := 8.0
+# A ball that comes at its side would be thrown up at the low end and stopped at the high one. When it is this near, the
+# road lies down before it, and rises again behind it.
+const ASIDE_S := 0.6
+const LIE_S := 0.3
 const ROAD_FLAT := PI / 2.0
 const ROAD_UP := 1.29
 const TOPPLE_S := 0.9
@@ -100,6 +105,9 @@ var _rise := 0.0
 # The road lies where the ball has just been, and rises once the ball is out of that place.
 var _road_waits := false
 var _toe := Vector3.INF
+var aside_s := ASIDE_S
+var _lies := 0.0
+var _ball_was := Vector3.INF
 var _ahead := Vector3.BACK
 var _slabs: Array[StaticBody3D] = []
 # Everything that tips over: the piece, how it stood, the edge it turns on, the axis, the angle and the seconds.
@@ -301,7 +309,13 @@ func step(delta: float, ball: Vector3) -> void:
 	_rig.step(delta)
 	_tip(delta)
 	_harden(ball)
-	if _road_waits and _off_road(ball):
+	var aside := _comes_aside(ball, delta)
+	if aside and not _road_waits:
+		_lie_down()
+	if _lies > 0.0:
+		_lies = maxf(0.0, _lies - delta)
+		_raise_to(_lies / LIE_S)
+	elif _road_waits and not aside and _off_road(ball):
 		_road_waits = false
 		_rise = RISE_S
 	if _rise > 0.0:
@@ -687,6 +701,30 @@ func _off_road(ball: Vector3) -> bool:
 	return along < -ROAD_AHEAD_M or along > ROAD_M + LEG_ROOM_M or absf(from.dot(_ahead.cross(Vector3.UP))) > GAP + LEG_ROOM_M
 
 
+# Whether the ball is about to run into the road from its side.
+func _comes_aside(ball: Vector3, delta: float) -> bool:
+	var pace := (ball - _ball_was) / delta if _ball_was.is_finite() else Vector3.ZERO
+	_ball_was = ball
+	if active or not _toe.is_finite() or _slabs.is_empty() or _rise > 0.0:
+		return false
+	var side := _ahead.cross(Vector3.UP)
+	var from := ball - _toe
+	var off := from.dot(side)
+	var inward := -signf(off) * pace.dot(side)
+	if absf(off) < ROAD_HALF_M or absf(off) - ROAD_HALF_M > inward * aside_s:
+		return false
+	var along := from.dot(_ahead) + pace.dot(_ahead) * (absf(off) - ROAD_HALF_M) / inward
+	return along > -LEG_ROOM_M and along < ROAD_M and from.y < maxf(along, 0.0) * sin(PI * 0.5 - ROAD_UP) + ROAD_ROOM_M
+
+
+func _lie_down() -> void:
+	_road_waits = true
+	_lies = LIE_S
+	for slab in _slabs:
+		slab.collision_layer = 0
+		_hollow.erase(slab)
+
+
 # The road heaves up out of the ground on its near edge, ahead of the ball.
 func _raise(delta: float) -> void:
 	_rise = maxf(0.0, _rise - delta)
@@ -706,6 +744,8 @@ func _raise_to(share: float) -> void:
 func restore() -> void:
 	active = false
 	_rise = 0.0
+	_lies = 0.0
+	_toe = Vector3.INF
 	_road_waits = false
 	for row in _tipping:
 		if is_instance_valid(row.piece):
