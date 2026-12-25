@@ -19,6 +19,7 @@ const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const Objectives := preload("res://src/core/objectives.gd")
 const MessageRoom := preload("res://src/ui/message_room.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const LockRows := preload("res://src/world/lock_rows.gd")
 const T := preload("res://tests/support/t.gd")
 
 const PARKS := 6
@@ -33,8 +34,6 @@ const CHARGE := 0.5
 const FILL_S := 4.0
 
 var _t := T.new("side_job_goal_test")
-# How often the goal line spoke of a relay left behind half full.
-var _relay_lines := 0
 var _game
 var _size := Vector2.ZERO
 var _begun: Array[String] = []
@@ -73,8 +72,6 @@ func _run() -> void:
 		Engine.physics_ticks_per_second = hz
 		for stage in _asked("stage", range(1, PARKS + 1)):
 			await _park(stage, hz)
-	if OS.get_cmdline_user_args().is_empty():
-		_t.check("the relay had the goal line in some parks", _relay_lines > 0)
 	Engine.physics_ticks_per_second = usual
 	_game.free()
 	quit(_t.verdict())
@@ -253,12 +250,13 @@ func _pass(tag: String) -> void:
 	_t.check(tag + "and stand still while it is away", not relay.relay.inside and relay.relay.progress() >= held and _fits(relay, _shows(relay)), "%s after %s" % [_shows(relay), full])
 	var line: Dictionary = _game.hud.objective_reading()
 	# While the lamp leads to a thing of the park the line speaks of that thing: lamp and line name one goal.
-	var leads: Dictionary = _game.world.park_lead.leading()
-	if leads.is_empty():
-		_t.check(tag + "the goal line goes on saying how full it is, far outside the ring", line.id == "find_activity" and line.words.contains("%d%%" % int(relay.relay.progress() * 100.0)), line.words)
-		_relay_lines += 1
-	else:
+	if not _game.world.park_lead.leading().is_empty():
 		_t.eq(tag + "the lamp leads elsewhere, and the goal line says the same", line.id, "park_first")
+		var map_id := String(_game.ctx.stages.of(_game.run.stage).get("map", ""))
+		_game.world.park_lead.begin(map_id, {})
+		line = _game.hud.objective_reading()
+		_game.world.park_lead.begin(map_id, LockRows.park_first(map_id))
+	_t.check(tag + "else the goal line goes on saying how full it is, far outside the ring", line.id == "find_activity" and line.words.contains("%d%%" % int(relay.relay.progress() * 100.0)), line.words)
 	relay.relay.elapsed = 1000.0
 	await _seconds(0.7)
 	_t.check(tag + "a lost one stands dark and open", not relay.started and _shows(relay) == [0.0, 0] and relay.view.sign_post.bands_lit() == 0 and relay.view.ring.woken == 0, str(_shows(relay)))

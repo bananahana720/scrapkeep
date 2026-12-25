@@ -1555,7 +1555,8 @@ func _process(delta: float) -> void:
 func keep_clear_rects() -> Array[Rect2]:
 	if offers.is_empty():
 		return []
-	if _name_frame != Engine.get_process_frames():
+	# As they are drawn: whoever asks before the camera stands gets the last frame's.
+	if _name_frame < Engine.get_process_frames() - 1:
 		_place_names()
 	return _name_rects.duplicate()
 
