@@ -135,7 +135,9 @@ func status() -> String:
 func ring_role(role: String) -> void:
 	if ring == null:
 		return
-	ring.material_override = _paint(EventKinds.role_color(role))
+	var paint := _paint(EventKinds.role_color(role))
+	if ring.material_override != paint:
+		ring.material_override = paint
 
 
 func lit() -> bool:

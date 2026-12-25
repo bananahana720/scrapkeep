@@ -1814,7 +1814,7 @@ func _order_may_show(reading: Dictionary) -> bool:
 	if not _first_words_rule():
 		return true
 	var done: bool = reading.get("done", "") != ""
-	var words := "" if done else String(reading["words"])
+	var words := "" if done else _order_name(reading)
 	var first: bool = first_words.goal_left() and words != ""
 	var free := not first or _goal_may_come()
 	var may: bool = first_words.order(words if free else "", int(reading["step"])) and free
@@ -1825,6 +1825,11 @@ func _order_may_show(reading: Dictionary) -> bool:
 		_goal_up = false
 		_busy.done(GOAL_KEY)
 	return may or done
+
+
+# A job's line counts while the ball is at it. Each new number in it is the same order, and the line stands.
+static func _order_name(reading: Dictionary) -> String:
+	return String(reading["job"]) if reading.get("job", "") != "" and reading["words"] != "" else String(reading["words"])
 
 
 # Whether a line that is no danger call may begin now, as far as a park's first words go.
@@ -2274,10 +2279,12 @@ func objective_reading() -> Dictionary:
 	var color := row_color(id)
 	# In a fight the lamp and the mark on the machine say it. Words come only for one who is stuck.
 	var shown: bool = KeyGlyphs.fight_live(flow) and not _stuck.saying
+	var job := ""
 	if id in ["park_first", "find_activity"]:
 		words = Objectives.lead_words(lead.kind) if id == "park_first" else Objectives.activity_words(String(site.id), activities.called(String(site.id)))
 		# What is written nowhere in the world: a stake, a count, a surge's state.
 		var at_it: bool = site != null and (id == "find_activity" or site == lead.site)
+		job = "%s:%d" % [site.id, site.get_instance_id()] if at_it else ""
 		# A relay keeps what it has while the ball is away, and its line goes on saying so.
 		var said: String = "" if not at_it else site.relay.status() if site.relay != null and site.started else site.view.status() if site.view != null else ""
 		if said != "":
@@ -2294,7 +2301,7 @@ func objective_reading() -> Dictionary:
 				words = game.ctx.boss.goal_words()
 			icon = "cat_damage" if boss_open else "obj_warden"
 			color = EventKinds.state_color("open") if boss_open else Palette.ANCIENT
-	return {"id": id, "icon": icon, "words": "" if shown else words, "color": color,
+	return {"id": id, "icon": icon, "words": "" if shown else words, "job": job, "color": color,
 		"progress": gate.yard_fraction() if id == "break_yard_crew" \
 			else game.beacon.fraction() if id in RING_ROWS else -1.0,
 		"distance": int(distance) if id == "find_warden" and distance < INF else -1,
@@ -2616,7 +2623,7 @@ func _process(delta: float) -> void:
 
 		var goal := objective_reading()
 		var reading := plate_shown(goal)
-		if _goal_up and first_words.keeps(String(reading["words"]), int(reading["step"]), _objective.saying()):
+		if _goal_up and first_words.keeps(_order_name(reading), int(reading["step"]), _objective.saying()):
 			pass
 		elif _order_may_show(reading):
 			_objective.set_objective(reading["icon"], reading["words"], reading["color"], reading["progress"], reading["distance"], reading.get("done", ""), reading["step"])

@@ -10,10 +10,13 @@ extends SceneTree
 # (d) neither his fight nor the line that says he is beaten is written over by how a job went, and no bar of a rogue
 #     comes in place of his. That bar is back once the line has gone;
 # (e) the post and the ring of a relay show that it wakes, then how full it is: they fill while the ball stays, stand
-#     still while it is away and empty when the job is lost. One that made way for the Warden keeps its charge and its stake;
+#     still while it is away and empty when the job is lost. Its line, where the lamp leads to nothing else, stands on the
+#     screen while its numbers change, inside the ring and outside it. Its ring is no goal's: cream, then the player's own.
+#     One that made way for the Warden keeps its charge and its stake;
 # (f) with more than five moving messages the chain counter gives way first, then the rogue's head, then a job's mark;
 #     in a fight a job's mark goes before that head.
 # --stage=N plays one park only, --hz=N one rate.
+# PLANT --plant-each-number -> [park_pit 90 Hz: in the ring its line stands while its numbers change], [park_pit 90 Hz: outside it its line stands while its numbers change]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -22,6 +25,8 @@ const Objectives := preload("res://src/core/objectives.gd")
 const ObjectiveView := preload("res://src/ui/objective_view.gd")
 const MessageRoom := preload("res://src/ui/message_room.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const LockRows := preload("res://src/world/lock_rows.gd")
+const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
 
 const PARKS := 6
@@ -40,6 +45,8 @@ const TURNS := 8
 const SAME_WAY := 0.05
 const CHARGE := 0.5
 const FILL_S := 4.0
+# Longer than two orders lie apart.
+const LINE_S := 8.0
 
 var _t := T.new("side_job_goal_test")
 var _game
@@ -49,6 +56,12 @@ var _ended: Array[String] = []
 
 
 func _initialize() -> void:
+	if T.plant_active("--plant-each-number"):
+		var hud: GDScript = load("res://src/ui/hud.gd")
+		var bent := hud.source_code.replace('return String(reading["job"]) if', 'return String(reading["words"]) if')
+		assert(bent != hud.source_code)
+		hud.source_code = bent
+		hud.reload()
 	_run.call_deferred()
 
 
@@ -325,10 +338,44 @@ func _pass(tag: String) -> void:
 	var led: Dictionary = _game.world.park_lead.leading()
 	var said: String = "%d%%" % int(relay.relay.progress() * 100.0) if led.is_empty() else Objectives.lead_words(led.kind)
 	_t.check(tag + "the goal line goes on saying how full it is, far outside the ring, or what the lamp shows", line.id == ("find_activity" if led.is_empty() else "park_first") and line.words.contains(said), line.words)
+	await _line_stands(tag, relay, near)
 	relay.relay.elapsed = 1000.0
 	await _seconds(0.7)
+	var paint: Color = relay.view.ring.material_override.albedo_color
+	_t.check(tag + "and its ring is cream again", paint.is_equal_approx(Palette.LEDGER_CREAM), str(paint))
 	_t.check(tag + "a lost one stands dark and open", not relay.started and _shows(relay) == [0.0, 0] and relay.view.sign_post.bands_lit() == 0 and relay.view.ring.woken == 0, str(_shows(relay)))
 	relay.relay_cooldown = 0.0
+
+
+# In a park as a player has it, past its first goal: what is really drawn, tick by tick.
+func _line_stands(tag: String, relay, near: Vector3) -> void:
+	var lead = _game.world.park_lead
+	lead.begin("", {})
+	# A ball held in one place is no match for a rogue that rams it.
+	_game.world.rogue_plan = {}
+	if is_instance_valid(_game.world.rogue):
+		_game.world.rogue.queue_free()
+	_game.world.rogue = null
+	_game.hud.first_words.begin(LockRows.QUIET_START, true)
+	_game.hud.first_words.goal_given()
+	_t.check(tag + "(premise) the relay runs and this park's first words are ruled", relay.started and _game.hud.first_words.ruled())
+	var line := _goal_line()
+	for place in [["in the ring", near], ["outside it", relay.global_position + Vector3(float(relay.rule.ring) + 16.0, 0.0, 0.0)]]:
+		await _stay(place[1], SETTLE_S)
+		var ticks := ceili(LINE_S * Engine.physics_ticks_per_second)
+		var up := 0
+		var said := {}
+		for i in ticks:
+			_put(place[1])
+			await physics_frame
+			var words: String = " ".join(line.drawn_words())
+			if words.begins_with("Relay ") and words.contains("%") and line.is_visible_in_tree() and line.modulate.a > 0.9:
+				up += 1
+				said[words] = true
+		_t.check(tag + "%s its line stands while its numbers change" % place[0], up == ticks and said.size() > 3, "up %d of %d ticks, %d wordings" % [up, ticks, said.size()])
+	var paint: Color = relay.view.ring.material_override.albedo_color
+	_t.check(tag + "a relay that runs has the player's own colour on its ring, not the goal's", paint.is_equal_approx(Palette.live()), str(paint))
+	lead.begin(String(_game.ctx.stages.of(_game.run.stage).get("map", "")), LockRows.park_first(String(_game.ctx.stages.of(_game.run.stage).get("map", ""))))
 
 
 # The ball stays there whatever a machine or the ground does to it.
