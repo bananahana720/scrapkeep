@@ -3679,6 +3679,11 @@ func _luck_id(s: Site) -> String:
 	return s.id
 
 
+# The glints of a find, where something small was won.
+func cheer(at: Vector3) -> void:
+	WorldFx.fire("find_taken", at)
+
+
 # Pays for a thing found out in the park that has no site of its own.
 func pay_find(id: String, at: Vector3, rarities: Array) -> void:
 	if _given() != null:
