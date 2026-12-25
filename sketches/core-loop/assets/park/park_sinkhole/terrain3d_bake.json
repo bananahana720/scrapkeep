@@ -1,5 +1,5 @@
 {
-  "bake_json_sha256": "bde60791375949845690b614946b07a1f1c46e3852a79f97432e3486713c3e85",
+  "bake_json_sha256": "d782be9e680bcc4ef9ac850c1b64d0e3f274520f3294ad82abd034e4de47f117",
   "bite_masked": 0,
   "color_bytes": 5592404,
   "files": {
@@ -7,14 +7,14 @@
     "region_col_0.bin": "e10b4131cfbede5f5b5a6aa76791716284dcb79b0b144dbebb7c2a8b003fe656",
     "region_col_1.bin": "33c719a0f2b128c4768a3ce3730780b253fe7cb724038198149b7e63c67ef6f3",
     "region_col_2.bin": "d18489f259b491fb389b4f12f3b163d641a52e6308b8a0eb9a41e12182431270",
-    "region_col_3.bin": "24ec3cd02bd9903a27d329e205ed0bef5708cb0ed01048f4d04e0b7eb4b49061",
+    "region_col_3.bin": "0586b210e5b372b1272cf1b14e62cc4719576752fcacd2814896de672c282290",
     "region_h_0.bin": "3853a14928c911e1fa46fe92478d0c0a5110487e6fd7e6e537ec77f1cb0c99fc",
     "region_h_1.bin": "fe906d677840b1a28fe4dbd06531d1d77bc3f325ec3b60ec1fdacf89bc4b31f4",
     "region_h_2.bin": "00a06b08ae656d95cbbd95e2a157568df37febdc8337bba411dd3b5682785140",
-    "region_h_3.bin": "caba28e81256b2bc9a870d9ed6eb21368c31b373fa5422eda4a4c8156584ecc1"
+    "region_h_3.bin": "72336da1d91646843ee94e930a44517ab6ce81fcef7e0c7f0004a6c7e493b142"
   },
   "map": "park_sinkhole",
-  "park_sha256": "ff77fd5360865c7ee196b41d7e52f6ef0dbf2a17be16b3777d8c069c04ce2d11",
+  "park_sha256": "e45896f3328eacce99e2a9525a31c0c8482526fa508a4219a0d202d16f63da65",
   "region_size": 1024,
   "regions": [
     {
