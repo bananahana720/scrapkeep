@@ -18,7 +18,7 @@ const SLOPE_MAX := 26.0
 
 var _game
 var _t := T.new("enemy_ground_contact_test")
-var _last_stand := {"measured": 0, "freed": false, "knocked": 0.0}
+var _last_stand := {"measured": 0, "freed": false, "knocked": false}
 var report := false
 
 
@@ -43,12 +43,12 @@ func _run() -> void:
 			var got := await _stand(kind, place[1])
 			var measured := int(_last_stand["measured"])
 			var freed := bool(_last_stand["freed"])
-			var hit := float(_last_stand["knocked"])
-			var line := "%s on the %s (%s): sinks %.2f m, floats %.2f m, measured %d frames, knocked at %.1f m/s%s" % [
-				kind, place[0], place[1], got.x, got.y, measured, hit, ", freed early" if freed else ""]
+			var hit := bool(_last_stand["knocked"])
+			var line := "%s on the %s (%s): sinks %.2f m, floats %.2f m, measured %d frames%s%s" % [
+				kind, place[0], place[1], got.x, got.y, measured, ", knocked" if hit else "", ", freed early" if freed else ""]
 			if report:
 				print("REPORT ", line)
-			var ok: bool = not freed and measured > 0 and hit == 0.0 and got.x <= SINK_MAX and got.y <= FLOAT_MAX
+			var ok: bool = not freed and measured > 0 and not hit and got.x <= SINK_MAX and got.y <= FLOAT_MAX
 			_t.check(kind + " stands on the " + place[0], ok, line)
 	EnemyMotion.headless_idle = false
 	quit(_t.verdict())
@@ -109,7 +109,7 @@ func _stand(kind: String, at: Vector3) -> Vector2:
 	var sink := 0.0
 	var float_up := 0.0
 	var measured := 0
-	var knocked := 0.0
+	var knocked := false
 	var freed := false
 	var plant_free := T.plant_active("--plant-free-early")
 	var plant_air := T.plant_active("--plant-hold-air")
@@ -123,7 +123,7 @@ func _stand(kind: String, at: Vector3) -> Vector2:
 		if not is_instance_valid(enemy):
 			freed = true
 			break
-		knocked = maxf(knocked, enemy._knocked_speed())
+		knocked = knocked or enemy.is_knocked()
 		if i < 60 or not enemy.is_on_floor():
 			continue
 		var lowest := INF
