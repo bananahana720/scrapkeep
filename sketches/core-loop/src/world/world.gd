@@ -2008,6 +2008,7 @@ func _on_reward_chosen(_part_id: String) -> void:
 func _hold_ride(delta: float) -> void:
 	if ctx.player.intent.jump_pressed:
 		ride.let_go()
+	ride.steer(delta, ctx.player.intent.move, ctx.player.held_heading())
 	if ride.jammed(ctx.player.shown_position()):
 		ride = null
 		return
