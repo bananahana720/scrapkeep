@@ -47,6 +47,12 @@ class Title extends Node:
 	func set_camp_walk(on: bool) -> void:
 		active = not on
 
+	func step_intro_idle(_delta: float) -> void:
+		pass
+
+	func thump() -> float:
+		return 0.0
+
 
 func _initialize() -> void:
 	_run.call_deferred()

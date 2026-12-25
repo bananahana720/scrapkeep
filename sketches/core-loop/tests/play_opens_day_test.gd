@@ -435,7 +435,7 @@ func _waits_for_driver() -> void:
 	_game.screen_key(KEY_G)
 	await _frames(3)
 	_t.check("and can still be taken back", not _game.play_pending() and _runs[0] == 0)
-	_game.screen_key(KEY_ESCAPE)
+	_game.screen_key(KEY_G)
 	await _frames(3)
 	_game.screen_key(KEY_SPACE)
 	await _frames(3)
