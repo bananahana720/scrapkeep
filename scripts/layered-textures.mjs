@@ -1,9 +1,5 @@
 import { stripGdLineComment } from "./sketch-lint-arch.mjs";
 
-// L61. A texture with several layers that is freed soon after its upload crashes the graphics driver (Godot 4.7.2).
-// So all of them are read by BackgroundLoads and held by LayeredTextures, and this names every other way in.
-// It does not follow a path handed over in a variable or an argument: load(path) is not named.
-
 export const KEEPER = "src/core/layered_textures.gd";
 const LOADER = "src/core/background_loads.gd";
 const LAYERED = /^importer="(?:2d_array_texture|cubemap_texture|cubemap_array_texture)"$/m;
@@ -15,7 +11,6 @@ const CONST = /^\s*const\s+([A-Z][A-Z\d_]*)\b[^=\n]*=\s*"res:\/\/([^"]+)"/gm;
 
 const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-// "a_%s.webp" stands for every file of that folder it can become.
 function matcher(paths) {
   return (name) => {
     if (!name.includes("%")) return paths.has(name) ? [name] : [];
@@ -29,7 +24,6 @@ function wholeRun(keeper) {
   return new Set([...list.matchAll(/"res:\/\/([^"]+)"/g)].map((found) => found[1]));
 }
 
-// Every list holds { rel, text }.
 export function lintLayeredTextures({ imports, resources, scripts }) {
   const layered = new Set(
     imports.filter(({ text }) => LAYERED.test(text)).map(({ rel }) => rel.replace(/\.import$/, "")),
