@@ -173,9 +173,12 @@ func hold_ride() -> bool:
 	if pick.visible:
 		return true
 	var world = game.get("world")
+	# Whoever leaves while the trophy is still up is owed the turn: it does not lie over the trophy.
+	if game.flow.win_still_telling():
+		return false
 	if _asked_ahead or world == null or not world.has_method("offer_turn_ahead") or not world.offer_turn_ahead() or not armed:
 		return false
-	if game.screens != null and not game.screens.clear_won_page():
+	if game.screens != null and not game.flow.win_left() and not game.screens.clear_won_page():
 		return true
 	_asked_ahead = true
 	open_pick()

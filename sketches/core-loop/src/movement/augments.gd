@@ -55,6 +55,8 @@ const STAKE_GROUP := "sable_stake"
 const MIN_ROPE := 2.5
 const ANCHOR_GROUP := "harpoon_anchor"
 const WORLD_ANCHOR_GROUP := "world_anchor"
+# A beaten machine that lies about as a hook point (off_shift.gd).
+const BEATEN_GROUP := "off_shift"
 const REEL_GRACE := 0.25
 const SWING_APEX_IMPULSE := 0.25
 const SWING_APEX_MIN_SPEED := 6.0

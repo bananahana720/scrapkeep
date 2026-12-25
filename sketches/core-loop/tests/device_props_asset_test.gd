@@ -5,6 +5,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Cache := preload("res://src/world/cracked_cache.gd")
 const Bet := preload("res://src/world/bet_crate.gd")
+const ClearView := preload("res://src/movement/clear_view_props.gd")
 const Altar := preload("res://src/world/ambush_altar.gd")
 const Device := preload("res://src/world/device.gd")
 const Interactables := preload("res://src/world/interactables.gd")
@@ -133,8 +134,12 @@ func _run() -> void:
 			var part := device.find_child(part_name, true, false) as MeshInstance3D
 			_check(part != null, row[1] + " runtime part " + part_name)
 			if part != null and not device is Cache:
-				var paint := part.material_override as BaseMaterial3D
-				_check(paint != null and not paint.vertex_color_use_as_albedo and not paint.albedo_color.is_equal_approx(Palette.HAZARD),
+				var flat := part.material_override as BaseMaterial3D
+				var cut := part.material_override as ShaderMaterial
+				var known := flat != null or (cut != null and cut.shader == ClearView.PAINT)
+				var colour: Color = flat.albedo_color if flat != null else (cut.get_shader_parameter("paint") if known else Color.BLACK)
+				var tinted: bool = flat.vertex_color_use_as_albedo if flat != null else known and cut.get_shader_parameter("vertex_paint")
+				_check(known and not tinted and not colour.is_equal_approx(Palette.HAZARD),
 					row[1] + " " + part_name + " waits without danger red")
 		if device is Cache:
 			_check_cache(device)
