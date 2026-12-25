@@ -33,7 +33,6 @@ extends SceneTree
 # PLANT --plant-anybody-first -> [Sable: a crew's line waits behind the find, though the first words are owed]
 # PLANT --plant-old-rest -> [Sable: the first words of a plain ride are up in time]
 # PLANT --plant-old-rest -> [Rivet: the first words of a plain ride are up in time]
-# PLANT --plant-old-rest -> [Cannon: the first words of a plain ride are up in time]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
