@@ -5,6 +5,8 @@ extends SceneTree
 # - A ball a little off free ground gets its crew within a second, in a ring that holds it.
 # - No ring comes down while the ball is high over the ground.
 # - A landing held up by bad ground past MUSTER_LATE_S gives a second, short call before it lands.
+# - A ball that comes to rest a little off free ground after such a delay gets its crew after one or two calls.
+# - A Warden's fight that begins during the siren drops the call.
 # - Near a structure the ground is no room for a ring, and no machine lands on one.
 
 const Game := preload("res://src/game.gd")
@@ -14,7 +16,7 @@ const T := preload("res://tests/support/t.gd")
 const RATES := [60, 90, 120]
 const SPEED := 28.0
 const HIGH_M := 12.0
-const EXPECTED_CHECKS := 18
+const EXPECTED_CHECKS := 24
 
 var _t := T.new("muster_behind_test")
 
@@ -79,6 +81,26 @@ func _pick_off(game, s, least: float, most: float, reach := 80, step := 8) -> Ve
 				if free < INF or off > most:
 					break
 			if free >= least and free <= most:
+				return p
+	return Vector2.INF
+
+
+# A place without room, with none within a short roll at most of the eight bearings the search asks, but at one or two.
+func _pick_beside(game, s, step: int) -> Vector2:
+	var row := Vector2(s.global_position.x, s.global_position.z)
+	var acts = game.world.activities
+	for ox in range(-300, 301, step):
+		for oz in range(-300, 301, step):
+			var p := row + Vector2(ox, oz)
+			if acts.clear_ground(PackedVector2Array([p]), float(s.rule["ring"]), s):
+				continue
+			var level: float = game.ctx.terrain.height(p.x, p.y)
+			var free := 0
+			for off in acts.MUSTER_WIDE_M:
+				for k in 8:
+					var at: Vector2 = p + Vector2.from_angle(TAU * k / 8.0) * off
+					free += int(absf(game.ctx.terrain.height(at.x, at.y) - level) < 7.0 and acts.clear_ground(PackedVector2Array([at]), float(s.rule["ring"]), s))
+			if free in [1, 2]:
 				return p
 	return Vector2.INF
 
@@ -173,7 +195,7 @@ func _run_at_hz(hz: int) -> bool:
 		await _until_siren_ends(game, s, spot, 2)
 		# The ball sets off just before the siren ends, so the ring lands under it at full speed.
 		var vel := Vector3(way.x, 0.0, way.y) * SPEED
-		for tick in 6:
+		for tick in 6 + int(game.world.activities.MUSTER_DUE_S * hz):
 			await _hold_at(game, spot + way * SPEED * tick / hz, vel, 1)
 			if not s.pack.is_empty():
 				break
@@ -244,6 +266,35 @@ func _run_at_hz(hz: int) -> bool:
 	var off := beside.distance_to(Vector2(s.global_position.x, s.global_position.z))
 	_t.check("%d Hz: a ball a little off free ground gets its crew within a second, in a ring that holds it" % hz,
 		s.started and ticks <= hz and off > 1.0 and off < float(s.rule["ring"]), "%.2f s, %.1f m off the middle" % [float(ticks) / hz, off])
+
+	var rests := []
+	for k in 4:
+		announced.clear()
+		s = await _fresh_stage(game, called_seed)
+		clear = _pick_spot(game, s, true)
+		var rest := _pick_beside(game, s, 20 + 7 * k)
+		await _until_siren_ends(game, s, clear, 2)
+		await _hold_at(game, clear, Vector3.ZERO, int((acts.MUSTER_LATE_S + 0.2) * hz), HIGH_M)
+		ticks = 0
+		while not s.started and ticks < 8 * hz:
+			await _hold_at(game, rest, Vector3.ZERO, 1)
+			ticks += 1
+		rests.append({"at": rest, "landed": s.started, "calls": announced.size() - 1, "s": snappedf(float(ticks) / hz, 0.01)})
+	_t.check("%d Hz: a ball that rests off free ground after a late landing gets its crew after one or two calls" % hz,
+		rests.all(func(r): return r.landed and r.calls in [1, 2] and r.at != Vector2.INF), "%s" % [rests])
+
+	var ended := []
+	var hears := func(id: String, how: String) -> void: if id == "stocktake_muster": ended.append(how)
+	s = await _fresh_stage(game, called_seed)
+	game.events.event_ended.connect(hears)
+	clear = _pick_spot(game, s, true)
+	await _until_siren_ends(game, s, clear, 3 * hz)
+	game.flow.open_warden_fight()
+	await _hold_at(game, clear, Vector3.ZERO, 4 * hz)
+	_t.check("%d Hz: a Warden's fight that begins during the siren drops the call, and no crew comes" % hz,
+		game.flow.engaged() and not s.yard_called and not s.started and ended == ["canceled"],
+		"engaged %s, called %s, landed %s, ended %s" % [game.flow.engaged(), s.yard_called, s.started, ended])
+	game.events.event_ended.disconnect(hears)
 
 	var walls := 0
 	var missed := []

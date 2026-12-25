@@ -4,6 +4,7 @@ const GroundRoom := preload("res://src/world/ground_room.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
+const MusterRoute := preload("res://src/world/muster_route.gd")
 const Heavy := preload("res://src/core/heavy.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
@@ -168,6 +169,9 @@ const MUSTER_CHECK_S := 0.2
 # A landing this late gets a second, shorter call first.
 const MUSTER_LATE_S := 2.0
 const MUSTER_RECALL_S := 1.5
+# Its call still counts this long after it: time for the search to go round all places once at any tick rate, and for
+# the way.
+const MUSTER_RECALL_KEEPS_S := 0.9
 const MUSTER_ROOM_M := 6.0
 # A ball a little off free ground gets its ring at the nearest free place that still holds it, looked for at these
 # bearings from its way.
@@ -176,6 +180,20 @@ const MUSTER_NEAR_M := [9.0, 18.0]
 # With no such place for this long, one a short roll away will do.
 const MUSTER_WIDEN_S := 0.4
 const MUSTER_WIDE_M := [9.0, 18.0, 27.0, 36.0]
+# The ring's place and way are worked out this long before it lands, for where the ball is going, this many points of
+# the way a second.
+const MUSTER_PLAN_S := 1.0
+const MUSTER_PLAN_RATE := 360.0
+# A place found only when the ring is due gets its way at this rate, and the ring waits for it no longer than this.
+const MUSTER_DUE_RATE := 1080.0
+const MUSTER_DUE_S := 0.25
+# A ball this far off, or turned this far from, what the plan expected gets a new plan. Too late for a whole new one,
+# the plan bears more.
+const MUSTER_PLAN_OFF_M := 4.0
+const MUSTER_PLAN_TURN := PI / 9.0
+const MUSTER_PLAN_LATE_S := 0.4
+const MUSTER_PLAN_LATE_OFF_M := 9.0
+const MUSTER_PLAN_LATE_TURN := PI / 4.0
 const MUSTER_SIDES := 12
 # The middle of a ring, where the player drives, holds nothing solid this far out.
 const MUSTER_PATH_M := 12.0
@@ -365,6 +383,8 @@ class Site extends Node3D:
 	var yard_siren := -1.0
 	var yard_recall := -1.0
 	var yard_seeks := 0
+	var yard_route: MusterRoute
+	var yard_due := 0.0
 	var yard_stood := false
 	var yard_check_wait := 0.0
 	var yard_checks := 0
@@ -2858,10 +2878,13 @@ func _watch_yard(s: Site, delta: float, ball: Vector3) -> void:
 		elif _planar(ball, s.global_position) > float(s.rule["ring"]) or absf(ball.y - s.global_position.y) > RING_HEIGHT:
 			return
 		s.started = true
-		var going: Vector3 = ctx.player.planar_velocity()
 		var landed := Vector2(s.global_position.x, s.global_position.z)
-		var heading := Vector2(going.x, going.z)
-		yard.begin(landed, heading, func(lap: PackedVector2Array) -> bool: return clear_ground(lap, float(s.rule["ring"]), s))
+		var route: MusterRoute = s.yard_route
+		s.yard_route = null
+		if route == null:
+			route = _route_to(s, landed, landed)
+		route.finish(_ring_fits(s))
+		yard.begin_on(route.place, route.heading, route.way)
 		_yard_owe(s)
 		ctx.events.event_started.emit(s.id)
 	elif s.rule.has("siren_s"):
@@ -2901,6 +2924,9 @@ func _watch_yard(s: Site, delta: float, ball: Vector3) -> void:
 
 func _muster_lands(s: Site, delta: float, ball: Vector3) -> bool:
 	if ctx.flow.engaged():
+		# A crew comes only at the end of its own siren, so a Warden's fight drops the call.
+		if s.yard_called:
+			_drop_call(s)
 		return false
 	if not s.yard_called:
 		var close: bool = _planar(ball, s.global_position) <= float(s.rule["call_m"])
@@ -2927,51 +2953,120 @@ func _muster_lands(s: Site, delta: float, ball: Vector3) -> bool:
 		s.yard_called = true
 		s.yard_siren = siren_s
 		s.yard_check_wait = 0.0
+		s.yard_recall = -MUSTER_RECALL_KEEPS_S
 		s.yard_seeks = 0
+		s.yard_due = 0.0
+		s.yard_route = null
 		ctx.events.event_announced.emit(s.id, s.yard_siren, Vector3.INF)
 		return false
 	s.yard_siren -= delta
-	if s.yard_siren > 0.0:
+	s.yard_recall -= delta
+	var left: float = maxf(s.yard_siren, s.yard_recall)
+	if left > 0.0:
+		if left <= MUSTER_PLAN_S:
+			_muster_plan(s, delta, ball, left)
 		return false
 	var over := _muster_place(s, ball)
-	var lands := over != Vector2.INF
-	var recalled := false
-	if s.yard_recall > 0.0:
-		s.yard_recall -= delta
-		if s.yard_recall > 0.0:
-			return false
-		recalled = true
-	if lands and not recalled and s.yard_siren < -MUSTER_LATE_S:
-		lands = false
+	if over == Vector2.INF:
+		if s.yard_siren < -MUSTER_WAIT_S:
+			_drop_call(s)
+			s.yard_stood = true
+		return false
+	if s.yard_siren < -MUSTER_LATE_S and s.yard_recall <= -MUSTER_RECALL_KEEPS_S:
 		var going: Vector3 = ctx.player.planar_velocity() * MUSTER_RECALL_S
 		if clear_ground(PackedVector2Array([over + Vector2(going.x, going.z)]), float(s.rule["ring"]), s):
 			s.yard_recall = MUSTER_RECALL_S
 			ctx.events.event_announced.emit(s.id, MUSTER_RECALL_S, Vector3.INF)
-			return false
-	if not lands:
-		if s.yard_siren < -MUSTER_WAIT_S:
-			s.yard_called = false
+		elif s.yard_siren < -MUSTER_WAIT_S:
+			_drop_call(s)
 			s.yard_stood = true
-			s.yard_check_wait = 0.0
-			ctx.events.event_ended.emit(s.id, "canceled")
 		return false
+	if s.yard_route == null or s.yard_route.place != over:
+		s.yard_route = _route_to(s, over, Vector2(ball.x, ball.z))
+	if not s.yard_route.done:
+		s.yard_route.step(ceili(delta * MUSTER_DUE_RATE), _ring_fits(s))
+		s.yard_due += delta
+		if not s.yard_route.done and s.yard_due < MUSTER_DUE_S:
+			return false
 	s.global_position = ctx.terrain.drop_point(over.x, over.y, 0.0)
 	s.view.ring.seat(ctx.terrain.height)
 	s.visible = true
 	return true
 
 
+func _drop_call(s: Site) -> void:
+	s.yard_called = false
+	s.yard_check_wait = 0.0
+	s.yard_route = null
+	ctx.events.event_ended.emit(s.id, "canceled")
+
+
+func _ring_fits(s: Site) -> Callable:
+	return func(points: PackedVector2Array) -> bool: return clear_ground(points, float(s.rule["ring"]), s)
+
+
+# Chooses the place for where the ball will be when the ring lands, `left` seconds from now, then its way, a little each
+# tick. It starts over when the ball goes elsewhere.
+func _muster_plan(s: Site, delta: float, ball: Vector3, left: float) -> void:
+	var rolls: Vector3 = ctx.player.planar_velocity()
+	var going := Vector2(rolls.x, rolls.z)
+	var expected := Vector2(ball.x, ball.z) + going * left
+	if s.yard_route != null and not _plan_holds(s, expected, going, left):
+		s.yard_route = null
+	if s.yard_route != null:
+		s.yard_route.step(ceili(delta * MUSTER_PLAN_RATE), _ring_fits(s))
+		return
+	var place := _muster_spot(s, expected, ctx.terrain.height(expected.x, expected.y))
+	if place != Vector2.INF:
+		s.yard_route = _route_to(s, place, expected)
+
+
+func _route_to(s: Site, place: Vector2, expected: Vector2) -> MusterRoute:
+	var rolls: Vector3 = ctx.player.planar_velocity()
+	var route := MusterRoute.new(s.yard.form, place, Vector2(rolls.x, rolls.z))
+	route.expected = expected
+	return route
+
+
+func _plan_holds(s: Site, expected: Vector2, going: Vector2, left: float) -> bool:
+	var route: MusterRoute = s.yard_route
+	var late := left < MUSTER_PLAN_LATE_S
+	var off := route.expected.distance_to(expected)
+	var turned := 0.0
+	if going.length() > MUSTER_ROLLS_MPS:
+		# A plan for a ball that stood still knows no heading.
+		turned = absf(route.heading.angle_to(going)) if route.heading.length() > MUSTER_ROLLS_MPS else PI
+	return (off <= (MUSTER_PLAN_LATE_OFF_M if late else MUSTER_PLAN_OFF_M)
+		and turned <= (MUSTER_PLAN_LATE_TURN if late else MUSTER_PLAN_TURN)
+		and route.place.distance_to(expected) <= maxf(float(s.rule["ring"]) - MUSTER_PLAN_OFF_M,
+			route.place.distance_to(route.expected) + MUSTER_PLAN_OFF_M))
+
+
 func _high(ball: Vector3) -> bool:
 	return ball.y - ctx.terrain.height(ball.x, ball.z) > RING_HEIGHT
 
 
-# Where the ring comes down: under the ball, or else at a free place beside it that still holds it, or at last a short
-# roll away. One such place is asked about each tick, ahead of the ball first, so that no frame pays for the whole search.
+# Where the ring comes down: the planned place while the ball is where the plan expected it, or else one found now.
 func _muster_place(s: Site, ball: Vector3) -> Vector2:
 	if _high(ball):
 		return Vector2.INF
-	var ring := float(s.rule["ring"])
+	var rolls: Vector3 = ctx.player.planar_velocity()
 	var under := Vector2(ball.x, ball.z)
+	var route: MusterRoute = s.yard_route
+	if route != null and _plan_holds(s, under, Vector2(rolls.x, rolls.z), 0.0) and _on_level(route.place, ball.y) \
+			and clear_ground(PackedVector2Array([route.place]), float(s.rule["ring"]), s):
+		return route.place
+	return _muster_spot(s, under, ball.y)
+
+
+func _on_level(at: Vector2, level: float) -> bool:
+	return absf(ctx.terrain.height(at.x, at.y) - level) <= RING_HEIGHT
+
+
+# Free ground for a ball at `under`: right there, or else beside it where the ring still holds it, or at last a short
+# roll away. One such place is asked about each tick, ahead of the ball first, so that no frame pays for the whole search.
+func _muster_spot(s: Site, under: Vector2, level: float) -> Vector2:
+	var ring := float(s.rule["ring"])
 	if clear_ground(PackedVector2Array([under]), ring, s):
 		return under
 	var rolls: Vector3 = ctx.player.planar_velocity()
@@ -2981,7 +3076,7 @@ func _muster_place(s: Site, ball: Vector3) -> Vector2:
 	var off: float = offs[s.yard_seeks / MUSTER_SEEK.size() % offs.size()]
 	s.yard_seeks += 1
 	var at := under + Vector2.from_angle(ahead + PI * 0.25 * turn) * off
-	if absf(ctx.terrain.height(at.x, at.y) - ball.y) <= RING_HEIGHT and clear_ground(PackedVector2Array([at]), ring, s):
+	if _on_level(at, level) and clear_ground(PackedVector2Array([at]), ring, s):
 		return at
 	return Vector2.INF
 
