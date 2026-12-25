@@ -152,6 +152,7 @@ func _pass(hz: int, row: Array) -> void:
 	var first := ""
 	var cage := -1.0
 	var hops := 0
+	var strays: Array[String] = []
 	var held_from := -1.0
 	var flared := false
 	for i in roundi(RUN_SECONDS * hz):
@@ -182,6 +183,7 @@ func _pass(hz: int, row: Array) -> void:
 			held_from = clock if held_from < 0.0 else held_from
 			if marks.size() != 1 or marks[0].distance_to(rig.plate_mark(skip)) > 0.1:
 				hops += 1
+				strays.append("%.0f m out %s" % [along, "none" if marks.is_empty() else "%.1f m off" % marks[0].distance_to(rig.plate_mark(skip))])
 		if along < -Rig.DECK_RADIUS or (told >= 0.0 and clock - told > 1.0):
 			break
 	var id := "%s %.0f m/s%s at %d Hz" % [row[0], row[1], ", crew on the skip" if row[3] else "", hz]
@@ -189,7 +191,7 @@ func _pass(hz: int, row: Array) -> void:
 		"%s, met at %.2f s, answered %.3f s later" % [first if first != "" else "nothing", met, told - met])
 	t.eq("%s: answered once" % id, heard.filter(func(kind): return kind in TOLD), [row[4]])
 	if not row[3]:
-		t.check("%s: the mark stays on the skip ahead" % id, held_from >= 0.0 and hops == 0, "%d ticks with another mark" % hops)
+		t.check("%s: the mark stays on the skip ahead" % id, held_from >= 0.0 and hops == 0, "%d ticks with another mark, first and last %s" % [hops, strays.slice(0, 1) + strays.slice(-1)])
 	else:
 		t.check("%s: the crew that held it flares up" % id, flared)
 	if row[4] == "hoist_struck":
