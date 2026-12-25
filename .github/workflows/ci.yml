@@ -384,6 +384,7 @@ jobs:
               node scripts/sketch-fast.mjs --base "$PR_BASE_SHA" --no-base-check --budget 120 --width "$(nproc)" --ci-godot-only "${shard_args[@]}"
           else
             echo "Cache seeded for Godot ${GODOT_VERSION} (${CACHE_KEY}) on ${REF_NAME}"
+            if [[ "$MATRIX_SHARD" == "1" ]]; then node scripts/ci/node-tests.mjs --engine; fi
           fi
 
   godot-full:
@@ -436,7 +437,10 @@ jobs:
         run: |
           set -euo pipefail
           tests="$(node scripts/ci/shard-plan.mjs --shard "${{ matrix.shard }}/16")"
+          engine=0
+          if [[ "${{ matrix.shard }}" == "1" ]]; then node scripts/ci/node-tests.mjs --engine || engine=$?; fi
           node scripts/gate/shard.mjs run --tests "$tests" --out "${{ runner.temp }}/godot-shard-${{ matrix.shard }}"
+          exit "$engine"
 
       - name: Publish Godot shard receipt
         if: always()

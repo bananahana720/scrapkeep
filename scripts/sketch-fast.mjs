@@ -706,7 +706,11 @@ export function reportNodeStage(node, nodeTests, { stage, log }) {
     log(
       (node.stdout || "")
         .split("\n")
-        .filter((line) => /^not ok|error:|location:/.test(line.trim()))
+        .filter(
+          (line, at, lines) =>
+            /^not ok|error:|location:/.test(line.trim()) ||
+            /error: \|-?$/.test(lines[at - 1] ?? ""),
+        )
         .slice(0, 40)
         .join("\n"),
     );

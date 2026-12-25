@@ -340,3 +340,19 @@ test("a node test that needs Godot runs once in the Godot job of every pull requ
     assert.deepEqual({ node, godot }, { node: true, godot: true }, changed);
   }
 });
+
+test("the Godot tests of node also run where no pull request picks them", () => {
+  const jobs = readFileSync(path.join(root, ".github/workflows/ci.yml"), "utf8").split(
+    /^ {2}(?=\S)/m,
+  );
+  for (const name of ["godot-affected:", "godot-full:"]) {
+    const job = jobs.find((text) => text.startsWith(name));
+    assert.match(job ?? "", /== "1" \]\]; then node scripts\/ci\/node-tests\.mjs --engine/, name);
+  }
+  const { stdout } = spawnSync(
+    process.execPath,
+    ["scripts/ci/node-tests.mjs", "--engine", "--dry-run"],
+    { cwd: root, encoding: "utf8" },
+  );
+  assert.deepEqual(JSON.parse(stdout).firstFiles, [...ENGINE_TESTS]);
+});
