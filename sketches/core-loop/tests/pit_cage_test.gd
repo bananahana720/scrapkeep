@@ -7,6 +7,7 @@ extends "res://tests/pit_wake_test.gd"
 # `60`, `90` or `120` after `--` runs that rate alone.
 
 const CageOut := preload("res://src/combat/pit_cage_out.gd")
+const Harness := preload("res://src/combat/pit_harness.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
 const FROM := 110.0
@@ -467,7 +468,9 @@ func _second_step(hz: int) -> void:
 	t.check("cables run from that ramp's plate to him, at rest, at %d Hz" % hz, pit.rig.harnessed() and cable["leap"] == 0.0
 		and cable["from"].distance_to(pit.rig.plate_mark(held)) < 10.0 and cable["to"].distance_to(warden.look_node().global_position) < 9.0, str(cable))
 	t.check("his lids stand open, at %d Hz" % hz, pit.rig.lids_apart() > 2.0, "%.2f m" % pit.rig.lids_apart())
-	t.eq("nothing of the cables is solid, at %d Hz" % hz, pit.rig.get_node("Harness").find_children("*", "CollisionObject3D", true, false).size(), 0)
+	# By script, not by name: the fight is begun anew here, and the harness before this one still holds the name when it is built.
+	var harnesses: Array = pit.rig.get_children().filter(func(node: Node) -> bool: return node.get_script() == Harness)
+	t.eq("nothing of the cables is solid, at %d Hz" % hz, harnesses.map(func(node: Node) -> int: return node.find_children("*", "CollisionObject3D", true, false).size()), [0])
 	heard.clear()
 	game.events.slammed.emit(pit.rig.skip_mark(held), 1.0, 1.0)
 	var opened := false
