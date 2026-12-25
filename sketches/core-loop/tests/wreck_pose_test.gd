@@ -21,6 +21,8 @@ const REST_S := 3.6
 # It touches the ground over this much of its own width at least.
 const RESTS_M := 0.7
 const TOUCHES_M := 0.05
+# What touches the ground stands round the middle of the body, or no farther from under it than this.
+const CARRIED_M := 0.15
 # What it stood on while it was upright: this much of it from below. None of that hangs higher than HANGS_M.
 const SOLES_M := 0.3
 const HANGS_M := 0.7
@@ -232,10 +234,13 @@ func _over_ground(body: Node3D) -> float:
 
 # One corner on the ground is not enough: a good part of the body has to be down there with it.
 func _rests(body: Node3D, kind: String) -> void:
-	var drawn := _drawn(body, body.slack())
+	# What could hang but did not move holds it up like the rest of it.
+	var drawn := _drawn(body, body.slack().filter(func(part: Dictionary) -> bool: return not is_zero_approx(part.get("goal", 0.0))))
 	var wide := _touching(drawn)
 	t.check("%s does not stand on one corner" % kind, wide > RESTS_M, "it touches the ground over %.2f m" % wide)
 	if body.manner == "grounded":
+		var off := _off_its_feet(drawn)
+		t.check("%s: what touches the ground carries it" % kind, off < CARRIED_M, "its middle is %.2f m outside" % off)
 		return
 	var hangs := _hangs(body, drawn)
 	t.check("%s: its raised side is not up in the air" % kind, hangs < HANGS_M, "%.2f m at the most" % hangs)
@@ -282,6 +287,26 @@ func _touching(points: PackedVector3Array) -> float:
 			to = maxf(to, at.dot(way))
 		wide = maxf(wide, to - from) if not down.is_empty() else 0.0
 	return wide
+
+
+# How far the middle of it, seen from above, lies outside of all that touches the ground. On the tip of one arm, or
+# on a single edge, a body would fall over.
+func _off_its_feet(points: PackedVector3Array) -> float:
+	var down := PackedVector2Array()
+	var box := AABB(points[0], Vector3.ZERO)
+	for at in points:
+		box = box.expand(at)
+		if at.y - float(game.ctx.terrain.height(at.x, at.z)) < TOUCHES_M:
+			down.append(Vector2(at.x, at.z))
+	var middle := Vector2(box.get_center().x, box.get_center().z)
+	var most := -INF
+	for turn in 32:
+		var way := Vector2.RIGHT.rotated(TAU * turn / 32.0)
+		var reach := -INF
+		for at in down:
+			reach = maxf(reach, at.dot(way))
+		most = maxf(most, middle.dot(way) - reach)
+	return most
 
 
 func _heights(points: PackedVector3Array) -> PackedFloat32Array:
@@ -374,7 +399,7 @@ func _nearest_cast_shadows() -> void:
 # On a slope it slides down, brakes and goes over all the same, and its boom lies along the ground.
 func _on_a_slope() -> void:
 	var flat := ball
-	for kind in ["plated_brute", "boom_tender"]:
+	for kind in ["plated_brute", "boom_tender", "anchor_crew", "ballast_heavy"]:
 		OffShift.clear(self)
 		await _frames(0.05)
 		ball = game.ctx.terrain.drop_point(SLOPE.x, SLOPE.y - 12.0, 1.05)
