@@ -69,7 +69,7 @@ const RALLY_ARRIVE := 0.5
 # This near the middle of another a machine hides it: a player sees one and is struck by two.
 const SAME_PLACE_M := 0.8
 # The longest a machine waits with its attack until it stands clear, and how fast it steps out.
-const PART_MOST_S := 1.0
+const PART_MOST_S := 0.5
 const PART_MPS := 4.0
 const RALLY_MAX_SPEED := 48.0
 const RALLY_MIN_SPEED := 8.0
