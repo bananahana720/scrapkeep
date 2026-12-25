@@ -254,9 +254,10 @@ func where_lane(w):
 	return run_up(w) if _beyond else foot(w)
 
 
-# Whether that place can be used now.
-func where_open(_w) -> bool:
-	return sheet_live() and not _beyond
+# Whether that place can be used now. Null on the way back to the run-up: no water waits there, so the sign that leads
+# to it is the goal's lamp and not the wave.
+func where_open(_w):
+	return null if _beyond else sheet_live()
 
 
 # On the leaf that opens next, low enough to stay clear of the drum before it.

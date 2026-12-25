@@ -59,6 +59,7 @@ func _run() -> void:
 			var w = game.flow.warden
 			var mark: Vector3 = w.where_now()
 			t.check(says + "the goal mark leads to the run-up", mark.z < w.mount_driver.foot(w).z - 9.0, str(mark))
+			t.check(says + "under the goal's lamp, not the sign for water", w.where_open() == null)
 			await _hold(Vector2(mark.x, mark.z), 12)
 			t.check(says + "there the fight begins", game.flow.engaged())
 		for at: Vector2 in BEFORE:
