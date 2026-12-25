@@ -1896,7 +1896,7 @@ func _move_body(delta: float, desired: Vector3) -> void:
 				horizontal = Vector3.ZERO
 		else:
 			horizontal = Vector3.ZERO
-		horizontal = _short_of_sky(_round_block(horizontal, delta), delta)
+		horizontal = _short_of_sky(horizontal, delta)
 	elif _rally_left > 0.0:
 		_rally_left = maxf(0.0, _rally_left - delta)
 	_reel_left = maxf(0.0, _reel_left - delta)
