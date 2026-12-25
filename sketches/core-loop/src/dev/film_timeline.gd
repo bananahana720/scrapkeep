@@ -20,6 +20,8 @@ const PART_SECONDS := 20.0
 var play_frames := 0
 var _playing := false
 var _movie := false
+# Pictures of the film in a second, read from the first one: a film is not always made at 60.
+var _rate := 0.0
 var _speed := false
 var _cover: CoverProbe
 var _seen := 0
@@ -67,6 +69,9 @@ func _exit_tree() -> void:
 
 func _drawn() -> void:
 	var game := get_parent()
+	if _movie and _rate == 0.0 and get_process_delta_time() > 0.0:
+		_rate = picture_rate(get_process_delta_time(), Engine.time_scale)
+		print("SCRAPKEEP_RATE %d" % _rate)
 	_note_music(game)
 	if _bus_dir != "":
 		_record_buses()
@@ -82,7 +87,7 @@ func _drawn() -> void:
 			print("SCRAPKEEP_SPEED %d %.3f" % [Engine.get_process_frames(), game.player.planar_velocity().length()])
 		if _cover != null:
 			_seen += 1
-			_cover.sample(game, _seen / 60.0)
+			_cover.sample(game, _seen / _rate)
 		if _movie:
 			play_frames -= 1
 		if play_frames <= 0 or (not _movie and _play_usec * 60.0 / 1e6 >= play_frames):
@@ -121,7 +126,17 @@ func _stamp() -> float:
 	if _bus_dir != "" and not _movie:
 		var master: Dictionary = _taps.get("master_out", {})
 		return 0.0 if master.is_empty() else (master.frames + master.tap.get_frames_available()) / AudioServer.get_mix_rate()
-	return Engine.get_process_frames() / 60.0 if _movie else Time.get_unix_time_from_system()
+	return film_time(Engine.get_process_frames(), _rate) if _movie else Time.get_unix_time_from_system()
+
+
+# A film's step is one whole picture long, whatever the game's own speed does to it.
+static func picture_rate(step: float, time_scale: float) -> float:
+	return float(roundi(time_scale / step)) if step > 0.0 and time_scale > 0.0 else 60.0
+
+
+# Seconds of film, and so of its sound, after this many pictures.
+static func film_time(pictures: int, rate: float) -> float:
+	return pictures / (rate if rate > 0.0 else 60.0)
 
 
 # What the music does from this picture on, so a loudness curve can name its places.
