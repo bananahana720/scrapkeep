@@ -9,6 +9,7 @@ const RackWords := preload("res://src/ui/rack_words.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 
+const FREE := "Free"
 const SPEECH_GROUP := "speech_keep_clear"
 const GAP := 8.0
 # This much more room than it needs before a name goes back up onto the beam.
@@ -53,7 +54,7 @@ func _process(_delta: float) -> void:
 		_effect = words["effect"]
 		plate.set_parts(words["name"], _effect)
 		plate.set_mark(words["mark"])
-	var says := _effect if what["price"] <= 0 else "%s\n%s" % [_effect, WorldPrompt.price_line(what["price"], what["purse"])]
+	var says := "%s\n%s" % [_effect, FREE if what["price"] <= 0 else WorldPrompt.price_line(what["price"], what["purse"])]
 	if says != plate.parts()["detail"]:
 		plate.set_parts(plate.parts()["title"], says)
 	plate.set_key("interact" if what["key"] else "")

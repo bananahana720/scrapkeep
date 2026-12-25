@@ -26,6 +26,7 @@ const SPEED := 24.0
 const ANSWER_S := 0.3
 # The ball is right in front of the piece.
 const KEY_AT := 2.0
+const KEY_WELL_BEFORE_M := 15.0
 const GONE_S := 1.2
 const VIEW := Vector2(1280.0, 720.0)
 
@@ -40,6 +41,7 @@ var _want := {}
 var _seen_before := false
 var _sold := 0
 var _key_seen := false
+var _key_from := 0.0
 var _since := -1
 var _piece: Node3D
 var _way := []
@@ -89,6 +91,7 @@ func _physics_process(_delta: float) -> bool:
 				var lit: Array = _rack.hooks.map(func(hook) -> int: return hook.lit)
 				_t.eq("what winds up unhad shines no more", lit, [0, 0, 0])
 				_t.check("and is named no more", _racks.ahead().is_empty(), str(_racks.ahead()))
+				_t.check("nor does it hang in sight out of reach", _rack.hooks.all(func(hook) -> bool: return not hook.visible or hook.part == null))
 				quit(_t.verdict())
 				return true
 	return false
@@ -146,6 +149,11 @@ func _judge_heading() -> void:
 		_t.eq("%s: a small weave does not change the name" % kind, _named(from.call(20.0, first * 0.4), way), 0)
 		_t.eq("%s: a real turn does" % kind, _named(from.call(20.0), way), 1)
 		_t.eq("%s: rolling away names nothing" % kind, _named(from.call(20.0), -way), -1)
+		# Five metres before the rack the middle piece is nearer, but the ball turns to the one beside it.
+		_named(from.call(30.0), -way)
+		var turning := Vector3(first, 0.0, 6.0).normalized() * SPEED
+		_t.eq("%s: the sign names the piece the ball turns to" % kind, _named(from.call(5.0, first * 0.4), turning), 0)
+		_t.check("%s: and the key takes that one, not the nearest" % kind, _racks.on_the_key() == _rack.hooks[0].row, str(_racks.on_the_key().get("id")))
 
 
 # The name stands clear of all five lights of its piece from the farthest place to the nearest, at a rack and beside the gates.
@@ -237,11 +245,12 @@ func _roll_done() -> bool:
 		_put_the_ball_under(plate)
 	if _racks.sold == _sold:
 		var lines: Array = [_want["name"], _want["effect"]]
-		if _phase != "gift":
-			lines.append("%d cogs, you have %d" % [_rack.price(_rack.hooks[1].row), _game.run.cogs])
+		lines.append("Free" if _phase == "gift" else "%d cogs, you have %d" % [_rack.price(_rack.hooks[1].row), _game.run.cogs])
 		_seen_before = _seen_before or plate.visible and Array(plate.shown_lines()) == lines
-		_key_seen = _key_seen or plate.visible and plate.keycap != ""
-		if _phase != "gift" and _game.player.shown_position().z > AT.y - KEY_AT:
+		if not _key_seen and plate.visible and plate.keycap != "":
+			_key_seen = true
+			_key_from = AT.y - _game.player.shown_position().z
+		if _game.player.shown_position().z > AT.y - KEY_AT:
 			_source.press["mount_pressed"] = true
 		return _wait > 3 * Engine.physics_ticks_per_second
 	_since += 1
@@ -306,7 +315,9 @@ func _put_the_ball_under(plate) -> void:
 
 
 func _judge_answer(what: String) -> void:
-	_t.eq("%s: the sign shows a key only for what has a price" % what, _key_seen, _phase == "shop")
+	_t.check("%s: the sign shows the key" % what, _key_seen)
+	if _phase == "gift":
+		_t.check("a gift has its key well before the ball is there", _key_from >= KEY_WELL_BEFORE_M, "%.1f m" % _key_from)
 	_t.check("%s is named before the hit" % what, _seen_before, str(_want))
 	var name_plate = _game.hud.part_name
 	_t.eq("%s: name and effect stand at the ball %.1f s after the hit" % [what, ANSWER_S], Array(name_plate.drawn_words()) if name_plate.visible else [], [_want["name"], _want["effect"]])
