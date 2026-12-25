@@ -351,18 +351,17 @@ test("winProofLine formats a won row", () => {
   };
   assert.equal(
     winProofLine(won, "/x/proof.pck"),
-    "win proof: won at stage 6, 34170 ticks, 86.65 s wall, policy skipper seed 13 table park, pack /x/proof.pck",
+    "win proof: won at stage 6, 34170 ticks, 86.65 s wall, policy skipper seed 1 pilot runner_gunner table park, pack /x/proof.pck",
   );
 });
 
-test("WIN_PROOFS plays Rivet's seed 13 first, then the cannon, Tally and the engineer pinned by --pilot", () => {
+test("WIN_PROOFS plays the three pilots a player can choose, each pinned by --pilot, Rivet first", () => {
   assert.deepEqual(
     WIN_PROOFS.map((proof) => [proof.label, proof.seed, proof.pilot ?? null]),
     [
-      ["win proof", 13, null],
+      ["win proof", 1, "runner_gunner"],
+      ["win proof (sable)", 4, "pylon_engineer"],
       ["win proof (cannon)", 2, "remembered_cannon"],
-      ["win proof (tally)", 4, "tally"],
-      ["win proof (engineer)", 2, "pylon_engineer"],
     ],
   );
   assert.equal(new Set(WIN_PROOFS.map((proof) => proof.dir)).size, WIN_PROOFS.length);
@@ -374,9 +373,8 @@ test("every win proof gets 1800 s, for the parks are large", () => {
     WIN_PROOFS.map((proof) => [proof.dir, winProofTimeoutMs(proof)]),
     [
       ["", 1_800_000],
+      ["sable", 1_800_000],
       ["cannon", 1_800_000],
-      ["tally", 1_800_000],
-      ["engineer", 1_800_000],
     ],
   );
 });
@@ -389,7 +387,7 @@ test("winProofLine formats the cannon proof with its pilot", () => {
     wall_seconds: 180.84,
   };
   assert.equal(
-    winProofLine(won, "/x/proof.pck", WIN_PROOFS[1]),
+    winProofLine(won, "/x/proof.pck", WIN_PROOFS[2]),
     "win proof (cannon): won at stage 6, 34249 ticks, 180.84 s wall, policy completionist seed 2 pilot remembered_cannon table park, pack /x/proof.pck",
   );
   assert.equal(winProofLine(won, "/x/proof.pck", WIN_PROOFS[0]), winProofLine(won, "/x/proof.pck"));
@@ -632,23 +630,23 @@ test("a won row below stage 6 fails the win proof", () => {
   assert.equal(winProofFailures("", 0, row("won", 5)).length, 1);
 });
 
-test("every win proof plays the parks a player gets, and the engineer's pins its pilot and seed", () => {
+test("every win proof plays the parks a player gets, and Sable's pins its pilot and seed", () => {
   assert.deepEqual([...new Set(WIN_PROOFS.map((proof) => proof.table))], ["park"]);
-  const park = WIN_PROOFS.find((proof) => proof.dir === "engineer");
+  const park = WIN_PROOFS.find((proof) => proof.dir === "sable");
   assert.equal(park.pilot, "pylon_engineer");
-  assert.equal(park.seed, 2);
+  assert.equal(park.seed, 4);
   assert.equal(WIN_PROOFS.filter((proof) => proof.dir === park.dir).length, 1);
   assert.throws(() => parseArgs(["--win-proof", "--park-win-proof"]), /unknown argument/);
   const won = { outcome: "won", stage_reached: 6, ticks: 1, wall_seconds: 2 };
   assert.match(winProofLine(won, "/x/proof.pck", park), /pilot pylon_engineer table park, pack/);
 });
 
-test("only the engineer's proof retries, up to 3 tries, and every try's outcome reaches the summary", async () => {
+test("only Sable's proof retries, up to 3 tries, and every try's outcome reaches the summary", async () => {
   assert.deepEqual(
     WIN_PROOFS.filter((proof) => (proof.tries ?? 1) > 1).map((proof) => [proof.label, proof.tries]),
-    [["win proof (engineer)", 3]],
+    [["win proof (sable)", 3]],
   );
-  const park = WIN_PROOFS.find((proof) => proof.dir === "engineer");
+  const park = WIN_PROOFS.find((proof) => proof.dir === "sable");
   const scripted = (results) => {
     const seen = [];
     return {
@@ -664,7 +662,7 @@ test("only the engineer's proof retries, up to 3 tries, and every try's outcome 
     failure: "stalled " + stage,
     summary: "outcome stalled at stage " + stage,
   });
-  const win = { ok: true, line: "win proof (engineer): won at stage 6" };
+  const win = { ok: true, line: "win proof (sable): won at stage 6" };
 
   const second = scripted([stall(6), win, win]);
   const passed = await playProofTries(park, second.play);
@@ -672,7 +670,7 @@ test("only the engineer's proof retries, up to 3 tries, and every try's outcome 
   assert.deepEqual(second.seen, [1, 2]);
   assert.equal(
     passed.line,
-    "win proof (engineer): won at stage 6 (try 2 of 3; try 1: outcome stalled at stage 6)",
+    "win proof (sable): won at stage 6 (try 2 of 3; try 1: outcome stalled at stage 6)",
   );
 
   const never = scripted([stall(6), stall(3), stall(6)]);
@@ -692,7 +690,7 @@ test("only the engineer's proof retries, up to 3 tries, and every try's outcome 
   const first = scripted([win]);
   assert.equal(
     (await playProofTries(park, first.play)).line,
-    "win proof (engineer): won at stage 6 (try 1 of 3)",
+    "win proof (sable): won at stage 6 (try 1 of 3)",
   );
 
   for (const file of ["./sketch-export.mjs", "./cloud/export-headless.mjs"])

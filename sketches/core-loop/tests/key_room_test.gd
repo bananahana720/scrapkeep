@@ -50,6 +50,18 @@ class Controls:
 	func slam_key_busy() -> bool:
 		return true
 
+	func is_frozen() -> bool:
+		return false
+
+	func planar_velocity() -> Vector3:
+		return Vector3.ZERO
+
+	func waits(_what: String) -> bool:
+		return false
+
+	func showing() -> String:
+		return ""
+
 	func shown_position() -> Vector3:
 		asked += 1
 		return ball
@@ -110,6 +122,8 @@ class Play:
 	var flow := camera
 	var player := camera
 	var events := camera
+	var opening := camera
+	var ctx := {"screen_busy": camera}
 
 
 var _t := T.new("key_room_test")
@@ -300,6 +314,8 @@ func _steer_keys(size: Vector2i) -> void:
 	_place([])
 	_game.camera.used.clear()
 	_steps.new_run()
+	# The driving keys come to a ball that has lain still for a while.
+	_steps.step(FirstSteps.DRIVE_WAIT)
 	_steps.step(0.016)
 	var ball := _game.camera.cam.unproject_position(_game.player.ball)
 	var usual := _steps.word_rects()
@@ -335,6 +351,8 @@ func _gauges() -> void:
 	gauges.clear()
 	_keys.new_run()
 	_steps.new_run()
+	# The driving keys come to a ball that has lain still for a while.
+	_steps.step(FirstSteps.DRIVE_WAIT)
 	_steps.step(0.016)
 	gauges.append(_steps.word_rects()[0])
 	var steer := _steps.word_rects()

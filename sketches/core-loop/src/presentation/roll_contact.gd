@@ -256,7 +256,7 @@ func _fall(delta: float, at: Vector3, point: Vector3, normal: Vector3, gap: floa
 				point = last
 				normal = _up
 		_foot = point
-		_up = normal if gap <= HOP else _up.slerp(normal, 1.0 - exp(-12.0 * delta)).normalized()
+		_up = normal if gap <= HOP else _up.lerp(normal, 1.0 - exp(-12.0 * delta)).normalized()
 		_share = minf(1.0, _share + delta / FADE_S)
 		gap = maxf(0.0, (at - _foot).dot(_up) - Tuning.RADIUS)
 	_shadow(_foot, _up, gap, at.y - _foot.y - Tuning.RADIUS, _share)

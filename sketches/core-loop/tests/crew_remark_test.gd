@@ -6,6 +6,7 @@ extends SceneTree
 # run and through the rules for whose turn it is, and never while a warning lies on the ground.
 
 const T := preload("res://tests/support/t.gd")
+const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
@@ -19,6 +20,7 @@ const CLEAR_TICKS := 400
 
 var _t := T.new("crew_remark_test")
 var _game
+var _lines
 var _said: Array = []
 
 
@@ -37,10 +39,13 @@ func _run() -> void:
 	_game.player.source = Intent.Scripted.new()
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
+	# The pilot's own first line would be said before any remark.
+	ClearScreen.openings_heard(_game)
 	_game.run.set_max_hp(99999.0)
 	_game.ctx.calm = true
 	await _ticks(SETTLE_TICKS)
-	var director = _game.find_child("Lines", true, false).director
+	_lines = _game.find_child("Lines", true, false)
+	var director = _lines.director
 	director.picked.connect(func(_id: String, moment: String): _said.append(moment))
 	var mark := _warning()
 	await _overhear(director)
@@ -59,6 +64,12 @@ func _run() -> void:
 func _overhear(director) -> void:
 	for kind in ["chaser", "lobber", "plated_brute", "ramp_flipper"]:
 		for moment in ["pack_idle", "pack_work"]:
+			# The line before is read to its end.
+			for i in CLEAR_TICKS * 2:
+				if not _lines.speaking():
+					break
+				await physics_frame
+			await _ticks(2)
 			director.start_run(SEED, 1, director.heard)
 			_game.events.emit_signal(moment, kind, _game.player.shown_position() + Vector3(20.0, 0.0, 0.0))
 			await _ticks(LISTEN_TICKS)
