@@ -60,6 +60,8 @@ const GOVERNOR_SPIN := 7.0
 const PHASE_TWO_AT := 0.5
 const PHASE_TWO_WIND := 0.75
 const TURN_SECONDS := 2.0
+# Its far end is up to 4.4 m out and solid: at this turn it makes 40 m/s, under what the ball bears (SolidWatch.LIMIT_MPS).
+const FACING_TOP_RAD := 9.0
 const CUE_LEAD := 0.5
 const CUED_TOTAL := CUE_LEAD + ChallengeDials.TELL_FLOOR
 const RIGHT_UNDER := 1.5
@@ -884,7 +886,9 @@ func _pose(delta: float) -> void:
 			to = shown.dir if shown.shape == Telegraph.Shape.LANE else shown.global_position - global_position
 			to.y = 0.0
 		if to.length() > 0.5:
-			rotation.y = lerp_angle(rotation.y, atan2(-to.x, -to.z), 1.0 - exp(-8.0 * delta))
+			var turn := angle_difference(rotation.y, atan2(-to.x, -to.z)) * (1.0 - exp(-8.0 * delta))
+			var most := FACING_TOP_RAD * minf(delta, get_physics_process_delta_time())
+			rotation.y += clampf(turn, -most, most)
 
 
 # Its lamp burns from the first of the mark until the blow is over.
