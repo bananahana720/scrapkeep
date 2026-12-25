@@ -145,7 +145,7 @@ func _check_pocket_library() -> void:
 func _check_pocket_builds() -> void:
 	var game = Game.new()
 	game.test_mode = true
-	game.table = "alpha"
+	game.table = "park"
 	root.add_child(game)
 	while game.flow == null:
 		await physics_frame
@@ -192,8 +192,9 @@ func _check_pocket_builds() -> void:
 			var prev: Array = bands[1 if difficulty == 5 else 5]
 			for cur in bands[difficulty]:
 				var rises: bool = not prev.is_empty() and int(cur.count) > 0
+				# Every crew is mustered up to the same six machines, so a harder room is stronger, never smaller.
 				for low in prev:
-					rises = rises and int(cur.count) > int(low.count) and float(cur.health) > float(low.health)
+					rises = rises and int(cur.count) >= int(low.count) and float(cur.health) > float(low.health)
 				_t.check("W%d %s rises over lower difficulty band" % [world, cur.id], rises, JSON.stringify({"cur": cur, "prev": prev}))
 
 	game.free()

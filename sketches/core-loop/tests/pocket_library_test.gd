@@ -1,3 +1,4 @@
+# PLANT --plant-flat-bands -> [ambush_gallery health rises at least as fast as count]
 extends SceneTree
 
 const CrewSign := preload("res://src/world/crew_sign.gd")
@@ -30,7 +31,7 @@ func _run() -> void:
 	_schema(entries)
 	game = Game.new()
 	game.test_mode = true
-	game.table = "alpha"
+	game.table = "park"
 	root.add_child(game)
 	while game.flow == null:
 		await physics_frame
@@ -142,7 +143,7 @@ func _built_stock(entries: Array) -> void:
 			acts._spawn_pocket_pack(s, s.rule.pack)
 			var health := 0.0
 			for enemy in s.pack:
-				health += enemy.max_hp
+				health += 60.0 if "--plant-flat-bands" in OS.get_cmdline_user_args() else enemy.max_hp
 				var local: Vector3 = s.to_local(enemy.global_position)
 				var start := Vector2(entry.entry_spot[0], entry.entry_spot[1])
 				var point := Vector2(local.x, local.z)
@@ -159,8 +160,9 @@ func _built_stock(entries: Array) -> void:
 		var previous: Array = bands[1 if difficulty == 5 else 5]
 		for current in bands[difficulty]:
 			var rises: bool = not previous.is_empty() and current.count > 0
+			# Every crew is mustered up to the same six machines, so a harder room is stronger, never smaller.
 			for lower in previous:
-				rises = rises and current.count > lower.count and current.health > lower.health and current.health / lower.health >= float(current.count) / lower.count - 0.000001
+				rises = rises and current.count >= lower.count and current.health > lower.health and current.health / lower.health >= float(current.count) / lower.count - 0.000001
 			t.check(current.id + " health rises at least as fast as count", rises, JSON.stringify({"current": current, "previous": previous}))
 	print("pocket health bands: " + JSON.stringify(bands))
 
@@ -214,7 +216,8 @@ func _wiring(entries: Array) -> void:
 			if not authored_pack.is_empty():
 				t.eq(row_id + " stage-authored named pack survives library merge", s.rule.pack, authored_pack)
 				t.eq(row_id + " stage-authored pack keeps baseline word", s.view.text, expected_word)
-			t.check(row_id + " stage-entry merge reaches built pocket", s.interior.get("id", "") == entry.id and s.rule.ring == entry.ring and s.difficulty == SCALE[int(entry.difficulty)] and s.footprint == Vector3(side, 8, side) and s.view.text.begins_with(expected_word) and (expected_pack.is_empty() or s.rule.pack == expected_pack))
+			t.check(row_id + " stage-entry merge reaches built pocket", s.interior.get("id", "") == entry.id and s.rule.ring == entry.ring and s.difficulty == SCALE[int(entry.difficulty)] and s.footprint == Vector3(side, 8, side) and s.view.text.begins_with(expected_word) and (expected_pack.is_empty() or s.rule.pack == expected_pack),
+				"%s in %s: interior %s, ring %s, want %s ring %s" % [definition.map, row_id, s.interior.get("id", ""), s.rule.ring, entry.id, entry.ring])
 			t.eq(row_id + " stage-entry hazard footprints", s.hazards.size(), entry.hazards.size())
 			var expected_at: Vector3 = game.ctx.terrain.drop_point(spec.at.x, spec.at.y, 0)
 			if spec.id == "cracked_cache":
