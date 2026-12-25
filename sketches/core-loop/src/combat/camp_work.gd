@@ -602,11 +602,11 @@ func _startle(hand: Dictionary, ball: Vector3, delta: float) -> void:
 	var t := clampf(hand.woken / TURN_S, 0.0, 1.0)
 	var hop := sin(PI * clampf(hand.woken / START_S, 0.0, 1.0)) * START_UP
 	var last := sin(PI * clampf((hand.woken - delta) / START_S, 0.0, 1.0)) * START_UP
-	enemy.global_position.y += hop - last
 	# To where the ball was when it woke, one way round: a ball that passes behind it does not flip the turn.
 	if not hand.has("faces"):
 		hand.faces = Basis(Vector3.UP, atan2(-to.x, -to.z) + hand.front)
-	enemy.global_basis = (Basis(Vector3.UP, hand.yaw) * hand.lean).orthonormalized().slerp(hand.faces, smoothstep(0.0, 1.0, t))
+	var turned: Basis = (Basis(Vector3.UP, hand.yaw) * hand.lean).orthonormalized().slerp(hand.faces, smoothstep(0.0, 1.0, t))
+	enemy.place_in_scene(Transform3D(turned, enemy.global_position + Vector3.UP * (hop - last)))
 	if t >= 1.0:
 		_pack.erase(hand)
 		enemy.end_work()

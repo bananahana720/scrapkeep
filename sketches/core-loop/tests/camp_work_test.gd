@@ -22,6 +22,13 @@ const ACT_TOP_MPS := 22.0
 # How upright each still is when it leans far enough to be woken in the middle of it.
 const LEANS := {"chaser": 0.5, "kite_drone": -0.5, "hooker": 0.985}
 const MEET_MPS := 12.0
+# A ball lies this close to a machine that turns up beside it, on so many sides. By itself it creeps down the slope there
+# at 0.5 m/s and 0.15 m in this time.
+const REST_RADIUS := 1.03
+const REST_SIDES := 12
+const REST_S := 0.6
+const REST_MPS := 0.8
+const REST_MOVED_M := 0.25
 const TICK_RATES := [60, 90, 120]
 const RACE_BALL := Vector2(124.0, 170.0)
 # The barrel act where the canal passes it: how far off the ball starts, and how
@@ -75,6 +82,10 @@ func _run() -> void:
 		await _nobody_snaps_upright()
 		quit(t.verdict())
 		return
+	if "--only=rests" in OS.get_cmdline_user_args():
+		await _a_ball_at_rest_stays()
+		quit(t.verdict())
+		return
 	if "--only=throws" in OS.get_cmdline_user_args():
 		await _the_ball_is_not_thrown()
 		quit(t.verdict())
@@ -92,6 +103,7 @@ func _run() -> void:
 	await _no_fall_is_saved_up()
 	await _the_ball_is_not_thrown()
 	await _nobody_snaps_upright()
+	await _a_ball_at_rest_stays()
 	await _who_has_no_trade_just_comes()
 	await _they_face_their_work()
 	await _the_tower_comes_down()
@@ -329,6 +341,66 @@ func _nobody_snaps_upright() -> void:
 			t.check("%s rights itself without a snap, %d Hz" % [kind, hz], fastest < ACT_TOP_MPS and leans.global_basis.y.y > 0.98,
 				"from %.0f degrees, %.1f m/s" % [rad_to_deg(from), fastest])
 	Engine.physics_ticks_per_second = 90
+
+
+# A ball that lies right beside a leaning machine stays where it is while the machine turns up. `--hz=90` asks at one rate.
+func _a_ball_at_rest_stays() -> void:
+	for hz: int in TICK_RATES:
+		if Array(OS.get_cmdline_user_args()).any(func(arg: String): return arg.begins_with("--hz=") and arg != "--hz=%d" % hz):
+			continue
+		Engine.physics_ticks_per_second = hz
+		var pushed: Array[String] = []
+		var asked := 0
+		for side in REST_SIDES:
+			var leans: Node3D = await _leaning("chaser", hz)
+			if leans == null:
+				continue
+			asked += 1
+			var at := _beside_it(leans, Vector3.FORWARD.rotated(Vector3.UP, TAU * side / REST_SIDES))
+			game.player.reset_to(at)
+			leans.notice("hit")
+			var fastest := 0.0
+			for i in ceili(REST_S * hz):
+				await physics_frame
+				fastest = maxf(fastest, game.player.state.velocity.slide(Vector3.UP).length())
+			var moved: float = (game.player.shown_position() - at).slide(Vector3.UP).length()
+			if fastest > REST_MPS or moved > REST_MOVED_M:
+				pushed.append("side %d: %.1f m/s, %.2f m" % [side * 360 / REST_SIDES, fastest, moved])
+		t.check("a ball at rest beside a leaning chaser stays there while it turns up, %d Hz" % hz, asked == REST_SIDES and pushed.is_empty(),
+			"%d sides, pushed at %s" % [asked, pushed])
+	Engine.physics_ticks_per_second = 90
+
+
+# One of a fresh pair in the middle of its lean, or null when nobody leans in time.
+func _leaning(kind: String, hz: int) -> Node3D:
+	var pack: Array = (await _pack([kind, kind]))[1]
+	for i in 14 * hz:
+		await physics_frame
+		for enemy in pack:
+			if enemy.global_basis.y.y < LEANS[kind]:
+				return enemy
+	return null
+
+
+# The nearest place on the ground on that side where the ball touches nothing.
+func _beside_it(body: Node3D, way: Vector3) -> Vector3:
+	var round_one := SphereShape3D.new()
+	round_one.radius = REST_RADIUS
+	var ask := PhysicsShapeQueryParameters3D.new()
+	ask.shape = round_one
+	ask.exclude = [game.player.body().get_rid()]
+	ask.collision_mask = body.collision_layer
+	var space: PhysicsDirectSpaceState3D = game.player.body().get_world_3d().direct_space_state
+	var out := 0.0
+	var at := Vector3.ZERO
+	while out < 8.0:
+		var spot := body.global_position + way * out
+		at = game.ctx.terrain.drop_point(spot.x, spot.z, 1.05)
+		ask.transform.origin = at
+		if space.intersect_shape(ask, 1).is_empty():
+			break
+		out += 0.02
+	return at
 
 
 # The ball meets the one on the barrel while it is still up there, from the side and from below.
