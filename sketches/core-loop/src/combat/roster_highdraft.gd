@@ -17,7 +17,7 @@ const ROWS := {
 		"breaks": ["glide"], "tag": "", "tests": "air", "script": "res://src/combat/line_cutter.gd", "world": 3,
 		"secondary": "boomerang", "secondary_counter": "rebite_and_bat_ringout",
 		"grown": "Every other throw lands on where you will touch down instead of your line.",
-		"line": "Throws a spinning cutter that severs your line over a gap. Hook a fresh line within half a second and the swing keeps a kick."},
+		"line": "Throws a spinning cutter at the spot you roll to, or through your line over a gap. Hook a fresh line within half a second and the swing keeps a kick."},
 	"anchor_crew": {"stays": true, "faction": "fleet", "role": "controller", "mechanic": "deck_winch", "telegraph": Threat.Type.LANE, "holds": false,
 		"breaks": ["speed"], "tag": "", "tests": "heft", "script": "res://src/combat/anchor_crew.gd", "world": 3,
 		"line": "Take an anchor crew's cable at speed and winch and crew come along, over the rim too."},
