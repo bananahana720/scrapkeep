@@ -38,4 +38,4 @@ func run(t) -> void:
 		if text.contains("\"kind\": \"cone\""):
 			cones += 1
 			aims += 1 if text.contains("\"aim\": true") and text.contains("\"clear\": AIM_CONE_CLEAR") else 0
-	t.check("the ball builds its cones in one place, as aim marks that start clear of it", cones == 1 and aims == 1 and source.count("_aim_cone(") == 5, "%d cones, %d aim, %d uses" % [cones, aims, source.count("_aim_cone(") - 1])
+	t.check("the ball builds its cones in one place, as aim marks that start clear of it", cones == 1 and aims == 1 and source.count("_aim_cone(") == 6, "%d cones, %d aim, %d uses" % [cones, aims, source.count("_aim_cone(") - 1])

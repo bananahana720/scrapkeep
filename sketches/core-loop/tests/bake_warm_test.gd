@@ -262,8 +262,8 @@ func _check_covered_draw() -> void:
 		var mat = plane.material_override
 		if mat is ShaderMaterial and mat.shader == FloodWater.WATER:
 			water = weakref(mat)
-	t.check("the first flood draws water, crest, boundary and both foam emitters",
-		planes.size() == 3 and foam.size() == 2 and foam.all(func(p): return p.emitting))
+	t.check("the first flood draws water, crest, boundary, danger ground with its edge, and both foam emitters",
+		planes.size() == 5 and foam.size() == 2 and foam.all(func(p): return p.emitting))
 	var single := false
 	var batch := false
 	for child in props.get_children():
