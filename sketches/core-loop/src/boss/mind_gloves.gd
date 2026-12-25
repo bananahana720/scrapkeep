@@ -58,6 +58,8 @@ const SLAP_FALLS_AT := 0.86
 const SLAP_TIP := 3.5
 const SLAP_STAYS := 0.35
 const SLAP_SETTLE := 9.0
+# An arrow this near a strike's edge points through it.
+const ARROW_CLEAR := 1.2
 
 signal landed(at)
 
@@ -238,6 +240,8 @@ func step(delta: float, cover: String, left: int, lone: bool, open: bool) -> voi
 	_from_above.position.y = 8.6 + bob
 	_from_sides.visible = open and cover != MindGuard.SIDES and not lone
 	_from_sides.scale = Vector3.ONE + Vector3(1.0, 0.0, 1.0) * 0.12 * bob
+	for arrow: Node3D in _from_sides.get_children():
+		arrow.visible = not _under_slap(arrow.global_position)
 	_from_behind.visible = lone
 	_from_behind.position = -facing * (ARROW_R + bob) + Vector3.UP * 0.4
 	_from_behind.rotation.y = atan2(-facing.z, facing.x)
@@ -248,6 +252,16 @@ func step(delta: float, cover: String, left: int, lone: bool, open: bool) -> voi
 # Where the last glove is, seen from the machine.
 func lone_at() -> Vector3:
 	return _hands[0].position if not _hands.is_empty() else Vector3.ZERO
+
+
+func _under_slap(at: Vector3) -> bool:
+	return is_instance_valid(_slap) and _slap.lane_along(at) > -ARROW_CLEAR and _slap.lane_along(at) < _slap.length \
+		and absf(_slap.lane_lateral(at)) < _slap.half_width + ARROW_CLEAR
+
+
+# The arrows on the floor that point in from the sides.
+func side_arrows() -> Array[Node]:
+	return _from_sides.get_children()
 
 
 # The arrow that lies behind the last glove and points at the open side.
