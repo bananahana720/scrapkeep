@@ -631,7 +631,7 @@ func _aim_lift() -> void:
 func _tell_who_carries(on: bool) -> void:
 	var carry = _ctx.get("carry") if _ctx != null else null
 	if carry != null:
-		carry.ride("trough %d" % get_instance_id(), on)
+		carry.ride("trough %s" % trough.id, on)
 
 
 func _process(delta: float) -> void:
@@ -797,13 +797,13 @@ func _shatter(reach: Vector2, stands: Transform3D, node: Node3D, wreck: StaticBo
 	(wreck.get_child(0) as CollisionShape3D).disabled = true
 
 
+# In the order of the tree, which is the same in every run of a seed.
 func _enemies_under(reach: Vector2, stands: Transform3D, now: Transform3D) -> Array[Node3D]:
 	var out: Array[Node3D] = []
 	for enemy: Node3D in get_tree().get_nodes_in_group("enemy"):
 		if not DamageDoor.dead(enemy) and not SiltBoil.set_piece(enemy) and enemy.global_position.distance_squared_to(now.origin) < NEAR_M * NEAR_M \
 				and TroughBurst.covers(trough, reach, stands, now, enemy.global_position):
 			out.append(enemy)
-	out.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.get_instance_id() < b.get_instance_id())
 	return out
 
 
