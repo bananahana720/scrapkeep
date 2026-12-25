@@ -333,7 +333,12 @@ func _check_plated_brute_bulldoze() -> void:
 
 	# Now player orbits 11 m away with a Tier 5 Heft Destructible wall directly in the charge lane!
 	# Square the brute on the spawn line first, so the lane misses the ledge beside it.
-	brute.global_position.z = _ball_at.z
+	# On the ground there, not at its old height: that lies inside the slope.
+	var foot: Vector3 = _game.ctx.terrain.drop_point(brute.global_position.x, _ball_at.z + 1.5, 1.8)
+	brute.global_position = foot
+	brute.reset_physics_interpolation()
+	await _settle(brute)
+	await _frames(10)
 	var wall_pos: Vector3 = brute.global_position + Vector3(-5.0, 0.0, 0.0)
 	var wall_y: float = _game.ctx.terrain.height(wall_pos.x, wall_pos.z) + 1.5
 	var props := Destructibles.new()
