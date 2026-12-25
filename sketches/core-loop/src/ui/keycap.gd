@@ -8,7 +8,7 @@ const InstrumentKit := preload("res://src/ui/instruments/instrument_kit.gd")
 
 
 const MOUSE := ["key_lmb", "key_rmb"]
-const SIDES := {"key_lmb": "L", "key_rmb": "R"}
+const SIDES := {"key_lmb": "Left", "key_rmb": "Right"}
 const LABELS := {"key_ctrl": "Ctrl", "key_space": "Space", "key_shift": "Shift", "key_tab": "Tab",
 	"pad_a": "A", "pad_b": "B", "pad_x": "X", "pad_y": "Y", "pad_lb": "LB", "pad_rb": "RB",
 	"pad_lt": "LT", "pad_rt": "RT", "pad_ls": "L", "pad_rs": "R", "pad_start": "Start", "pad_back": "Back",
@@ -19,7 +19,7 @@ const LABELS := {"key_ctrl": "Ctrl", "key_space": "Space", "key_shift": "Shift",
 	"pad_dl": "D-pad left", "pad_du": "D-pad up", "pad_dr": "D-pad right", "pad_dd": "D-pad down"}
 const PAD_ROUND := ["pad_a", "pad_b", "pad_x", "pad_y", "pad_ls", "pad_rs", "key_l3", "key_r3"]
 const PAD := 7.0
-# The mouse at this share of the key's height, and beside it the letter of the button, on the side where that button is.
+# The mouse at this share of the key's height, and beside it the word for the button, on the side where that button is. A bare R reads as the R key.
 const MOUSE_W := 0.66
 const MOUSE_GAP := 2.0
 const MOUSE_CORNER := 6
@@ -110,7 +110,7 @@ static func _draw_made(canvas: CanvasItem, rect: Rect2, key: String, alpha: floa
 		text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(InstrumentKit.PRINT_DARK, alpha))
 
 
-# Two buttons, the one to press filled to its edge and the other dark, and its letter outside on the same side.
+# Two buttons, the one to press filled to its edge and the other dark, and its word outside on the same side.
 static func _draw_mouse(canvas: CanvasItem, rect: Rect2, key: String, alpha: float) -> void:
 	var left := key == "key_lmb"
 	var cream := Color(Palette.LEDGER_CREAM, alpha)

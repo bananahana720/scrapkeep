@@ -22,7 +22,7 @@ func _initialize() -> void:
 		"%d lettered key SVGs; drawn without a letter: %s" % [lettered.size(), without])
 	var blank := lettered.filter(func(key): return Keycap.label(key).strip_edges().is_empty())
 	_check("every lettered key has a label", blank.is_empty(), "blank labels: %s" % [blank])
-	_check("the two mouse buttons have a letter each", Keycap.words("key_lmb") == PackedStringArray(["L"]) and Keycap.words("key_rmb") == PackedStringArray(["R"]),
+	_check("the two mouse buttons are named", Keycap.words("key_lmb") == PackedStringArray(["Left"]) and Keycap.words("key_rmb") == PackedStringArray(["Right"]),
 		"%s %s" % [Keycap.words("key_lmb"), Keycap.words("key_rmb")])
 	print("ui_keycap_text_test: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(0 if failures == 0 else 1)
