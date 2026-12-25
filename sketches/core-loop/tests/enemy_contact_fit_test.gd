@@ -303,26 +303,35 @@ func _back_follows_the_picture(hz: int) -> void:
 func _two_let_the_ball_out(hz: int) -> void:
 	var hz_before := Engine.physics_ticks_per_second
 	Engine.physics_ticks_per_second = hz
+	var beside := _parted("mag_trapper", 3.6, [0.0, 0.0], Vector2(-3.6, 3.6), hz)
+	var held := _parted("mag_trapper", 3.6, [0.0, 0.0], Vector2(-1.6, 1.8), hz)
+	t.check("two machines let the ball out between them at %d Hz" % hz, absf(beside) < 0.01 and held > 0.5,
+		"apart by %.2f m with the ball beside them, %.2f with it between them" % [beside, held])
+	# It touches the second one and lies past it, so parting would drive that one into it.
+	var past := _parted("drill_crew", 3.5, [PI * 0.25, PI * 1.25], Vector2(3.0, 5.0), hz)
+	t.check("two machines do not part towards a ball past them at %d Hz" % hz, absf(past) < 0.01, "apart by %.2f m" % past)
+	Engine.physics_ticks_per_second = hz_before
+
+
+# How far two of a kind move apart in a fifth of a second. The second stands `apart` metres along z from the first, and
+# the ball is placed from the first one's middle.
+func _parted(kind: String, apart: float, turns: Array, ball: Vector2, hz: int) -> float:
 	var pair := []
-	for side in [-1.0, 1.0]:
-		var enemy = game.ctx.spawner.muster(PackMuster.recruit("mag_trapper"), Vector3.UP * FLOOR_Y)
+	for i in 2:
+		var enemy = game.ctx.spawner.muster(PackMuster.recruit(kind), Vector3.UP * FLOOR_Y)
 		enemy.set_physics_process(false)
 		enemy.walk_speed = 0.0
-		enemy.global_position = Vector3(0.0, FLOOR_Y + enemy.half_height, side * 1.8)
+		enemy.rotation.y = turns[i]
+		enemy.global_position = Vector3(0.0, FLOOR_Y + enemy.half_height, apart * i)
 		pair.append(enemy)
-	var moved := []
-	for ball in [Vector3(-3.6, FLOOR_Y + Tuning.RADIUS, 1.8), Vector3(-1.6, FLOOR_Y + Tuning.RADIUS, 0.0)]:
-		game.player.reset_to(ball)
-		var before: float = pair[1].global_position.z - pair[0].global_position.z
-		for i in hz / 5:
-			for enemy in pair:
-				enemy._physics_process(1.0 / hz)
-		moved.append(pair[1].global_position.z - pair[0].global_position.z - before)
-	t.check("two machines let the ball out between them at %d Hz" % hz, absf(moved[0]) < 0.01 and moved[1] > 0.5,
-		"apart by %.2f m with the ball beside them, %.2f with it between them" % moved)
-	Engine.physics_ticks_per_second = hz_before
+	game.player.reset_to(Vector3(ball.x, FLOOR_Y + Tuning.RADIUS, ball.y))
+	for i in hz / 5:
+		for enemy in pair:
+			enemy._physics_process(1.0 / hz)
+	var moved: float = pair[0].global_position.distance_to(pair[1].global_position) - apart
 	for enemy in pair:
 		enemy.free()
+	return moved
 
 
 # An arm without a solid must get out of the way of a ball that rolls through it, and come back when the ball is gone.
