@@ -216,6 +216,16 @@ func _with_its_layers() -> void:
 
 
 func _from_its_stroke() -> void:
+	_fresh()
+	_begin("threat_wave", Vector3(6.0, 0.0, 0.0), 1.5)
+	_step(0.4, 120)
+	_audio.rev_start(7, _ball + Vector3(-6.0, 0.0, 0.0), 1.0)
+	var engine: Dictionary = _audio.warning_voices().back()
+	var held: AudioStreamPlayer3D = _audio.spatial_slots()[engine["handle"]["slot"]]["player"]
+	var first_run := held.get_stream_playback()
+	_step(LONGEST_S + 0.02, 120)
+	_t.check("an engine on a slow ball fires up after the breath", held.get_stream_playback() != first_run and engine["db"] >= -0.01, "%.1f dB" % engine["db"])
+	_audio.rev_stop(7)
 	for kind: String in ["threat_lane", "threat_instant"]:
 		_fresh()
 		var first := _begin("threat_wave", Vector3(6.0, 0.0, 0.0), 1.5)
