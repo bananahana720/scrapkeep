@@ -130,15 +130,22 @@ func _in_a_warden_fight() -> void:
 	rack = game.ctx.terrain.drop_point(rack.x, rack.z, 1.0)
 	game.player.reset_to(rack)
 	game.events.world_fact.emit("forge_sold", rack)
+	_t.eq("after a sale the row names the rack", _open().row("entrance").text, PauseMenu.BACK_WORDS.rack)
+	_menu().close()
+	await _both_ways("after a sale", _by_mouse)
+	game = _c.game
+	_t.check("the ball stands at the rack", game.player.shown_position().distance_to(rack) < 3.0)
 	game.events.enemy_struck.emit(game.flow.warden, "ram", 10.0)
 	game.flow.warden.hp *= 0.5
 	_t.check("the Warden is awake", game.flow.engaged())
-	_t.eq("after a sale the row names the rack", _open().row("entrance").text, PauseMenu.RACK_WORDS)
+	_t.eq("once the Warden's fight has begun the row names its ground", _open().row("entrance").text, PauseMenu.BACK_WORDS.warden)
 	_menu().close()
 	await _both_ways("in a Warden fight", _by_pad)
 	game = _c.game
 	_t.check("the Warden is whole and asleep", not game.flow.engaged() and is_equal_approx(game.flow.warden_integrity(), 1.0))
-	_t.check("the ball stands at the rack", game.player.shown_position().distance_to(rack) < 3.0)
+	var before: Vector2 = game.flow.gate.before_warden()
+	var ball: Vector3 = game.player.shown_position()
+	_t.check("the ball stands before the Warden's ground", Vector2(ball.x, ball.z).distance_to(before) < 3.0, "%s, not at %s" % [ball, before])
 
 
 func _way_out_open() -> void:

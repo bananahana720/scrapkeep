@@ -32,7 +32,8 @@ const ROWS := [
 ]
 const VALUE_ROWS := ["radio", "breath"]
 const NO_WAY_BACK := "This run is not saved, so there is no way back."
-const RACK_WORDS := "Back to the last parts rack"
+# The same row, where it does not lead to the entrance.
+const BACK_WORDS := {"rack": "Back to the last parts rack", "warden": "Back to the Warden's ground"}
 const ARM_WORDS := {"restart": "Scrap this run? Press again", "entrance": "Go back there? Press again", "quit": "Quit to desktop? Press again"}
 const ARM_SECONDS := 3.0
 const ARM_GUARD := 0.35
@@ -356,9 +357,8 @@ func _disarm() -> void:
 
 
 func _row_words(id: String) -> String:
-	if id == "entrance" and game.flow.back_leads_to_rack():
-		return RACK_WORDS
-	return String(ROWS[_order.find(id)]["words"])
+	var own := String(ROWS[_order.find(id)]["words"])
+	return BACK_WORDS.get(game.flow.back_leads_to(), own) if id == "entrance" else own
 
 
 func armed() -> String:
