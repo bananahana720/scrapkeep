@@ -2210,8 +2210,8 @@ func play_launch_take(on_cover: Callable, flight_over: Callable, ready_check: Ca
 	if launch_take.busy() or not _take_live():
 		return false
 	launch_take.live = true
-	var next: Dictionary = ctx.stages.of(run.stage + 1)
-	if ctx.stages.is_world_last(run.stage) and ctx.stages.BOSS != "":
+	var next: Dictionary = {} if ctx.stages.is_run_last(run.stage) else ctx.stages.of(run.stage + 1)
+	if flow.state != flow.VICTORY and ctx.stages.is_world_last(run.stage) and ctx.stages.BOSS != "":
 		var boss: Dictionary = flow.boss_row(ctx.stages.world_of(run.stage))
 		if boss.get("built", false):
 			next = boss

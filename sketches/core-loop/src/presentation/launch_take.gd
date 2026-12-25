@@ -432,6 +432,12 @@ func _set_progress(value: float) -> void:
 	_word.pivot_offset = _word.size * 0.5
 
 
+# Where the picture on the panel leads, by its file's name. Empty on the bare panel.
+func leads_to() -> String:
+	var picture: Texture2D = _material.get_shader_parameter("destination")
+	return picture.resource_path.get_file().get_basename() if picture != null else ""
+
+
 # What stands on the panel besides the picture.
 func dressing() -> Dictionary:
 	return {"word": _word.visible, "rays": float(_material.get_shader_parameter("lines")) > 0.0}

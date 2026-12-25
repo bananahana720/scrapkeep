@@ -39,6 +39,8 @@ const HELD_TOOL := "active"
 const FORGE_SOLD := "forge_sold"
 const BOSS_WON_KEY := "boss_won"
 const LAUNCH_FLIGHT := 0.6
+# As long as the picture takes to close.
+const RIDE_FLIGHT := 0.24
 const ENTRY_LIFT := 14.0
 const FIRST_DROP_SPEED := 0.8
 const RESCUE_DEPTH := 14.0
@@ -123,6 +125,8 @@ var _falls := false
 var _launched := false
 var _flight := 0.0
 var _seam_take := false
+# The picture that covers the way from a fallen boss into the next world is running.
+var _ride_take := false
 var _taken_part := ""
 var _last_percent := -1
 
@@ -1725,9 +1729,14 @@ func physics_step(delta: float) -> void:
 		# The ball still rolls while the win is told, so it can still go over the edge. The ending has no floor to go back to.
 		if not is_instance_valid(lap) and (roams() or not ctx.player.in_set_piece()):
 			_rescue_in_arena(ctx.player.ball_position())
-		if _victory_left <= 0.0 and not roams() and (_victory_left < -WIN_TELL_CAP or not win_still_telling()):
+		if _ride_take:
+			_flight += delta
+		elif _victory_left <= 0.0 and not roams() and (_victory_left < -WIN_TELL_CAP or not win_still_telling()):
 			if run_ends_after(ctx.run.stage) or not before_ride.is_valid() or not before_ride.call():
-				_advance_from(ctx.run.stage)
+				_flight = 0.0
+				_ride_take = _play_ride_take()
+				if not _ride_take:
+					_advance_from(ctx.run.stage)
 		return
 	if state == LAP:
 		if not is_instance_valid(lap) or lap.step(delta):
@@ -2132,9 +2141,29 @@ func _play_seam_take() -> bool:
 	var root = ctx.root
 	var taken := _taken_part
 	_taken_part = ""
-	if root == null or not root.has_method("play_launch_take") or ctx.stages.is_run_last(ctx.run.stage):
+	if root == null or not root.has_method("play_launch_take") or (ctx.stages.is_run_last(ctx.run.stage) and _world_boss(ctx.stages.world_of(ctx.run.stage)) == null):
 		return false
 	return root.play_launch_take(_cut_under_cover, _flight_over, _next_drawn, LAUNCH_FLIGHT, taken)
+
+
+# The win is over and its words are said: the same picture as between two parks covers the change of world.
+func _play_ride_take() -> bool:
+	var root = ctx.root
+	if root == null or not root.has_method("play_launch_take") or run_ends_after(ctx.run.stage):
+		return false
+	return root.play_launch_take(_ride_under_cover, _ride_covered, _next_drawn, RIDE_FLIGHT)
+
+
+func _ride_covered() -> bool:
+	return _flight >= RIDE_FLIGHT or state != VICTORY
+
+
+# Whoever left the run in the meantime stays where they are.
+func _ride_under_cover() -> void:
+	var goes := _ride_take and state == VICTORY
+	_ride_take = false
+	if goes:
+		_advance_from(ctx.run.stage)
 
 
 func _untake() -> void:
