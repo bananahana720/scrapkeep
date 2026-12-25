@@ -40,13 +40,12 @@ static func of(heights: PackedFloat32Array, squares: PackedByteArray, covered: P
 	return out
 
 
-# As the ground round it is lit: by its slope at this corner.
+# As Terrain3D lights this corner of the ground round it: by the way to the next point east and south, not to both sides.
 static func _normal(heights: PackedFloat32Array, i: int, j: int) -> Vector3:
-	var west := heights[j * SIDE + maxi(i - 1, 0)]
+	var here := heights[j * SIDE + i]
 	var east := heights[j * SIDE + mini(i + 1, SIDE - 1)]
-	var north := heights[maxi(j - 1, 0) * SIDE + i]
 	var south := heights[mini(j + 1, SIDE - 1) * SIDE + i]
-	return Vector3(west - east, 2.0 * GroundSquares.STEP, north - south).normalized()
+	return Vector3(here - east, GroundSquares.STEP, here - south).normalized()
 
 
 func picture() -> Texture2D:
