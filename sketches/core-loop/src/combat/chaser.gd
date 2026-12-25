@@ -48,6 +48,10 @@ const GATHER_PITCH := -22.0
 const GATHER_FLARE := -26.0
 const VAULT_WINDUP := 0.70
 const VAULT_FLIGHT := 0.42
+# The flight always takes the same time, so a ball far up a cliff asked for 120 m/s. A leap that needs more than this
+# does not begin: it stays under what the ball bears from a machine (SolidWatch.LIMIT_MPS).
+const VAULT_MOST_MPS := 55.0
+const VAULT_AGAIN_S := 1.0
 const VAULT_AIR_MIN := 1.5
 const VAULT_BALL_RADIUS := 1.05
 const VAULT_BANK_DIST := 10.0
@@ -809,11 +813,6 @@ func _begin_windup(to_ball: Vector3) -> void:
 func _begin_vault() -> void:
 	if _gathers(true):
 		return
-	state = State.WINDUP
-	_vaulting = true
-	_vault_parried = false
-	_clock = 0.0
-	_landed = false
 	var ball := _ball()
 	var pv: Vector3 = target.planar_velocity() if target != null and target.has_method("planar_velocity") else Vector3.ZERO
 	var aim := ball
@@ -823,11 +822,21 @@ func _begin_vault() -> void:
 			offset = offset.normalized() * VAULT_RANGE
 		aim = Vector3(global_position.x + offset.x, ball.y, global_position.z + offset.z)
 	var land_y: float = Telegraph.ground_under(terrain, aim) if terrain != null else aim.y
+	var to := Vector3(aim.x, land_y + half_height, aim.z)
+	var launch := (to - global_position) / VAULT_FLIGHT + Vector3.UP * 0.5 * GRAVITY * VAULT_FLIGHT
+	if launch.length() > VAULT_MOST_MPS:
+		_end_attack(State.CHASE)
+		_vault_cd = VAULT_AGAIN_S
+		return
+	state = State.WINDUP
+	_vaulting = true
+	_vault_parried = false
+	_clock = 0.0
+	_landed = false
 	_vault_from = global_position
-	_vault_to = Vector3(aim.x, land_y + half_height, aim.z)
+	_vault_to = to
 	var landing := Vector3(aim.x, land_y, aim.z)
-	_vault_launch = (_vault_to - _vault_from) / VAULT_FLIGHT
-	_vault_launch.y += 0.5 * GRAVITY * VAULT_FLIGHT
+	_vault_launch = launch
 	_clear_telegraph()
 	_telegraph = Telegraph.secondary_ring(world_root, terrain, Threat.Type.PROJECTILE, landing, grown(VAULT_RADIUS), VAULT_WINDUP, VAULT_REACH)
 	_telegraph.owner_voice = "clank"
