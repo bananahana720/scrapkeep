@@ -54,8 +54,11 @@ const PARTS := {
 		[Vector3(0, 1.0, 3.7), Vector3(0.8, 0.7, 1.3), "strike"],
 		[Vector3(0, 1.0, 4.98), Vector3(0.36, 0.4, 1.26), "strike"],
 	],
-	# The three feet of its stand, which turns for a blow. After it the stand hangs over, with a lamp low on one side.
+	# Two lamps that hang within the ball's reach at rest, and the three feet of its stand, which turns for a blow. After it
+	# the stand hangs over, with a lamp low on one side.
 	"lamp_swarm": [
+		[Vector3(0.3, 2.05, -1.5), Vector2(0.4, 0.8), "rest"],
+		[Vector3(-1.42, 2.1, 0.58), Vector2(0.4, 0.8), "rest"],
 		[Vector3(0, 0.7, -0.84), Vector3(0.36, 0.5, 0.36), "rest"],
 		[Vector3(-0.73, 0.7, 0.42), Vector3(0.36, 0.5, 0.36), "rest"],
 		[Vector3(0.73, 0.7, 0.42), Vector3(0.36, 0.5, 0.36), "rest"],
@@ -64,6 +67,14 @@ const PARTS := {
 		[Vector3(0.42, 0.7, 0.73), Vector3(0.36, 0.5, 0.36), "windup strike"],
 		[Vector3(-0.84, 1.05, -0.92), Vector2(0.4, 0.9), "spent"],
 		[Vector3(-0.6, 0.8, 0.6), Vector2(0.4, 0.6), "spent"],
+	],
+	# The barrel and the wheels. Round, because they go round with the picture: swing_to().
+	"chaser": [
+		[Vector3(0, 0.95, 0.75), Vector2(0.62, 0.8)],
+		[Vector3(-0.7, 0.72, 0.92), Vector2(0.3, 0.5)],
+		[Vector3(0.7, 0.72, 0.92), Vector2(0.3, 0.5)],
+		[Vector3(-0.78, 0.72, -0.35), Vector2(0.3, 0.5)],
+		[Vector3(0.78, 0.72, -0.35), Vector2(0.3, 0.5)],
 	],
 	"prop_crew": [
 		[Vector3(0, 0.66, 0.41), Vector3(1.66, 1.08, 0.84)],
@@ -125,17 +136,21 @@ static func has_loose_parts(kind: String) -> bool:
 # only what is above the ground is solid, or the hill would lift the machine off its wheels.
 static func refit(body: CharacterBody3D, kind: String, height: float, owners: Array[int], ball: Vector3, clear: float) -> void:
 	var changed := false
+	# Asking for the ground is the dear part, so a part that stays out is measured in turn with the others.
+	var turn := Engine.get_physics_frames() % maxi(owners.size(), 1)
 	for i in owners.size():
 		var part: Array = PARTS[kind][i]
 		if part.size() < 3:
 			continue
-		var whole := _part_box(part, height, 1.0)
-		var above := whole
-		if not body.solid_part_out(part[2]):
-			above.position.y = clampf(_ground_under(body, whole), whole.position.y, whole.end.y)
-			above.size.y = whole.end.y - above.position.y
-		var out: bool = body.solid_part_out(part[2]) or above.size.y < THIN
+		var out: bool = body.solid_part_out(part[2])
 		var was_out := body.is_shape_owner_disabled(owners[i])
+		if out and was_out or not out and not was_out and clear > 0.0 and i != turn:
+			continue
+		var above := _part_box(part, height, 1.0)
+		if not out:
+			var foot := clampf(_ground_under(body, above), above.position.y, above.end.y)
+			above = AABB(Vector3(above.position.x, foot, above.position.z), Vector3(above.size.x, above.end.y - foot, above.size.z))
+			out = above.size.y < THIN
 		var was := _solid_box(body, owners[i])
 		if out and was_out or not out and not was_out and absf(was.size.y - above.size.y) < CUT_STEP:
 			continue
@@ -172,6 +187,24 @@ static func _solid_box(body: CharacterBody3D, owner: int) -> AABB:
 	var shape := body.shape_owner_get_shape(owner, 0)
 	var size: Vector3 = Vector3(shape.radius * 2.0, shape.height, shape.radius * 2.0) if shape is CylinderShape3D else shape.size
 	return AABB(body.shape_owner_get_transform(owner).origin - size * 0.5, size)
+
+
+# Turns round parts about the body's middle to this heading, unless that would press them into the ball at `ball`.
+static func swing_to(body: CharacterBody3D, kind: String, height: float, owners: Array[int], yaw: float, ball: Vector3, clear: float) -> bool:
+	var inside := body.global_transform.affine_inverse() * ball
+	var size := body.global_basis.x.length()
+	var turned: Array[Vector3] = []
+	for i in owners.size():
+		var at: Vector3 = (PARTS[kind][i][0] as Vector3).rotated(Vector3.UP, yaw) - Vector3.UP * height
+		var was := _solid_box(body, owners[i])
+		var gap := _gap_to(AABB(at - was.size * 0.5, was.size), true, inside)
+		if gap * size < clear and gap < _gap_to(was, true, inside):
+			return false
+		turned.append(at)
+	for i in owners.size():
+		body.shape_owner_set_transform(owners[i], Transform3D(Basis.IDENTITY, turned[i]))
+	_tell_parts(body, kind, height, 1.0, owners)
+	return true
 
 
 static func _part_box(part: Array, height: float, factor: float) -> AABB:

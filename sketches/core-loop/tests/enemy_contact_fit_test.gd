@@ -86,6 +86,7 @@ func _run() -> void:
 		await _through_a_blow(kind)
 	for hz in [60, 90, 120]:
 		_solid_waits_for_the_ball(hz)
+		_back_follows_the_picture(hz)
 	for kind in MachineBody.GIVES_WAY:
 		for hz in [60, 90, 120]:
 			_arm_gives_way(kind, hz)
@@ -264,6 +265,36 @@ func _solid_waits_for_the_ball(hz: int) -> void:
 	enemy.fit_solid(Tuning.RADIUS)
 	t.check("a disc comes back when the ball is out from under it at %d Hz" % hz, raised < whole and under == raised and enemy.body_reach == whole,
 		"reach whole %.2f, raised %.2f, ball under it %.2f, ball gone %.2f" % [whole, raised, under, enemy.body_reach])
+	enemy.free()
+
+
+# The chaser turns its picture only. The solid at its back goes along, but never into a ball that lies at its side.
+func _back_follows_the_picture(hz: int) -> void:
+	var hz_before := Engine.physics_ticks_per_second
+	Engine.physics_ticks_per_second = hz
+	var enemy = game.ctx.spawner.muster(PackMuster.recruit("chaser"), Vector3.UP * FLOOR_Y)
+	enemy.set_physics_process(false)
+	enemy.global_position = Vector3.UP * (FLOOR_Y + enemy.half_height)
+	var behind := Vector3(0.0, FLOOR_Y + Tuning.RADIUS, 20.0)
+	var beside := Vector3(1.4 + Tuning.RADIUS, FLOOR_Y + Tuning.RADIUS, 0.3)
+	var least := INF
+	game.player.reset_to(Vector3(0.0, FLOOR_Y + Tuning.RADIUS, -9.0))
+	for i in hz * 2:
+		enemy._pose()
+	var ahead := Footprint.gap(enemy, behind)
+	game.player.reset_to(beside)
+	var start := Footprint.gap(enemy, beside)
+	for i in hz * 2:
+		enemy._pose()
+		least = minf(least, Footprint.gap(enemy, beside))
+	# Far off it follows in big steps, so it may lag by up to half a radian there.
+	game.player.reset_to(behind * Vector3(1.0, 1.0, 0.5))
+	for i in hz * 2:
+		enemy._pose()
+	var turned := Footprint.gap(enemy, behind)
+	t.check("a chaser's back follows its picture and waits for the ball at %d Hz" % hz, start >= Tuning.RADIUS and least >= Tuning.RADIUS - 0.02 and turned > ahead + 0.5,
+		"beside it %.2f m from the ball's middle, least %.2f, to a spot behind it %.2f, turned away %.2f" % [start, least, ahead, turned])
+	Engine.physics_ticks_per_second = hz_before
 	enemy.free()
 
 
