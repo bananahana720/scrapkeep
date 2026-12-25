@@ -1,12 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  clippedRuns,
-  FPS,
-  readSound,
-  silences,
-  stops,
-} from "./lib/world2-ride.mjs";
+import { clippedRuns, FPS, readSound, silences, stops } from "./lib/world2-ride.mjs";
 
 const rate = 1000;
 const tone = (seconds, level) =>
@@ -18,9 +12,7 @@ const sound = (...parts) => ({
 });
 
 test("a gap in the sound is found with its place, a quiet tone is none", () => {
-  const [gap, ...more] = silences(
-    sound(tone(2, 8000), tone(4, 10), tone(1, 8000)),
-  );
+  const [gap, ...more] = silences(sound(tone(2, 8000), tone(4, 10), tone(1, 8000)));
   assert.equal(more.length, 0);
   assert.ok(Math.abs(gap.from - 2) < 0.06 && Math.abs(gap.to - 6) < 0.06);
   assert.deepEqual(silences(sound(tone(3, 400))), []);
