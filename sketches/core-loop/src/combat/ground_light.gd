@@ -206,6 +206,7 @@ func show_zone(d: Dictionary, ground := Callable()) -> void:
 		front = FlashGuard.rate(LAMP_HZ)
 		front_half = 0.0 if MotionPrefs.reduced_motion else 1.0
 	set_instance_shader_parameter("own_ground", d.has("own"))
+	set_instance_shader_parameter("danger", Threat.stance(d["tone"]) == Threat.STANCE_HOSTILE)
 	if d.has("outline_only") or hollow:
 		share = 0.0
 	# A zone that stays dangerous stays full and its bars creep.
