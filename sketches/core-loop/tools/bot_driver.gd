@@ -389,7 +389,7 @@ var _ring_fight = null
 var _warden_hp_at := -1.0
 var _warden_kinds := {}
 var _hoist_run := false
-var _hoist_skip := 0
+var _hoist_skip := -1
 var _harpoon_held := false
 var _line_hold_off := 0.0
 var _pass_bite_frame := -100000
@@ -2864,11 +2864,17 @@ func _hoist_fight(target: Node3D, delta: float) -> void:
 	if target.staggered() or pit.job(target) == "knock_prop":
 		_goal = "hoist %s" % pit.job(target)
 		_hoist_run = false
+		_hoist_skip = -1
 		_boost_clock = maxf(_boost_clock, delta)
 		_act(middle, target, delta, target)
 		return
+	# The nearest run-up changes with every swing across the bottom, so one is kept until the ball has been there.
 	if not _hoist_run:
-		_hoist_skip = pit.best_skip(ball)
+		var best: int = pit.best_skip(ball)
+		if _hoist_skip < 0 or pit.guarded(_hoist_skip) and not pit.guarded(best) \
+				or _stalled("run_up", _flat(ball, pit.rig.run_up(_hoist_skip)), delta):
+			_hoist_skip = best
+			_closing.erase("run_up")
 	var out: Vector3 = pit.rig.bearings[_hoist_skip]
 	var local := ball - middle
 	var along := local.dot(out)
@@ -2876,6 +2882,7 @@ func _hoist_fight(target: Node3D, delta: float) -> void:
 	var start: Vector3 = pit.rig.run_up(_hoist_skip)
 	if _hoist_run and (along < HOIST_DONE or off > HOIST_LANE):
 		_hoist_run = false
+		_hoist_skip = -1
 	elif not _hoist_run and _flat(ball, start) < HOIST_START:
 		_hoist_run = true
 	_goal = "hoist %s" % ("run" if _hoist_run else "line up")
@@ -5444,7 +5451,8 @@ func _drive(steer: Vector3, aim, delta: float, cornering := false) -> void:
 		heading = _detour
 	elif player.state.grounded and not _ignore_walls and not _recover_climb:
 		heading = _around_walls(ball, heading)
-	var hold := {"fire_held": _throw_hold(aim)}
+	# Tarn's third claw swipe, tapped in time, throws the ball where the camera looks, whichever way it rolls.
+	var hold := {"fire_held": _throw_hold(aim) and not (_hoist_lines_up and class_id() == "tarn")}
 	var look_at: Vector3 = ball + heading
 	var aiming := _aim_valid(aim)
 	if aiming:
