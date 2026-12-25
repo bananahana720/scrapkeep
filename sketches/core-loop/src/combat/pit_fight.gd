@@ -701,7 +701,7 @@ func _opens(warden) -> bool:
 # Where the ball should go now with nothing red on the way: to the open Warden, and to the place with the sign, be it a
 # ramp, the way round one or the props, as long as the ball does go there. INF for nowhere.
 func _goal(warden, delta: float) -> Vector3:
-	if _opens(warden) or (hoist.phase >= Hoist.Phase.PROP and not hoist.hanging()):
+	if not hoist.hanging() and (_opens(warden) or hoist.phase >= Hoist.Phase.PROP):
 		_dawdled = 0.0
 		return warden.strike_point_at() if hoist.phase < Hoist.Phase.PROP else rig.hole()
 	var at := Vector3.INF

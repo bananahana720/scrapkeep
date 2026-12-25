@@ -1336,6 +1336,10 @@ func keep_clear(eye: Vector3, ball: Vector3) -> void:
 	_answer.keep_clear(eye, ball)
 
 
+func cage_shake() -> Vector3:
+	return _answer.cage_shake()
+
+
 func hook_shown() -> bool:
 	return _answer.hook_shown()
 
