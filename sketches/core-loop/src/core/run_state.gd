@@ -1433,7 +1433,7 @@ const ENTRANCE_KEYS := {
 	"entry_position": "vec3", "entry_velocity": "vec3", "camera_yaw": "num",
 	"tree_picks": "strs", "tree_allowed": "int", "retries_spent": "dict",
 }
-const ENTRANCE_OPTIONAL := {"cogs": "int", "earned_cogs": "int", "spent_cogs": "int", "companion": "dict", "settled": "strs", "hunts_met": "strs", "hunts_hit": "strs", "relics": "dict", "start_pick": "dict", "run_tier": "int", "event_core_grants": "int", "run_tallies": "dict", "seen_wardens": "strs", "trade_memory": "dict", "trade_contracts": "dict", "curses": "dict", "pocket_draw_cache": "dict", "part_offers": "dict", "tree_late_skipped": "bool", "craft_turns": "strs", "death_save_spent": "bool", "panels": "strs", "consumables": "strs", "consumable_slots": "int", "scrap_ingots": "dict", "arrived_core": "int", "cleared": "bool", "pick_opened": "bool", "landed": "bool", "carried_core": "int", "core_seat": "str", "brew": "int", "brew_stage": "int", "codex_run": "discoveries", "lamps": "num", "sails_out": "bool"}
+const ENTRANCE_OPTIONAL := {"cogs": "int", "earned_cogs": "int", "spent_cogs": "int", "companion": "dict", "settled": "strs", "hunts_met": "strs", "hunts_hit": "strs", "relics": "dict", "start_pick": "dict", "run_tier": "int", "event_core_grants": "int", "run_tallies": "dict", "seen_wardens": "strs", "trade_memory": "dict", "trade_contracts": "dict", "curses": "dict", "pocket_draw_cache": "dict", "part_offers": "dict", "tree_late_skipped": "bool", "craft_turns": "strs", "death_save_spent": "bool", "panels": "strs", "consumables": "strs", "consumable_slots": "int", "scrap_ingots": "dict", "arrived_core": "int", "cleared": "bool", "pick_opened": "bool", "landed": "bool", "carried_core": "int", "core_seat": "str", "brew": "int", "brew_stage": "int", "codex_run": "discoveries", "lamps": "num", "sails_out": "bool", "owed_picks": "dict", "ultimate_charge": "num"}
 
 
 func to_entrance_doc(tree = null) -> Dictionary:
@@ -1586,7 +1586,10 @@ func take_up_now(doc: Dictionary) -> bool:
 	var ran := run_time
 	var totals := tallies()
 	var met := _seen_wardens
+	# Drawn on the way in and already standing. The saved list leaves out what is drawn again each time.
+	var drawn := pocket_draw_cache
 	from_entrance_doc(doc.run)
+	pocket_draw_cache = drawn
 	_snapshot = entrance
 	_stage_starts = starts
 	cleared = false

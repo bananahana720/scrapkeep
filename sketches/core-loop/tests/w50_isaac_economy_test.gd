@@ -509,6 +509,11 @@ func _check_salvage_magnet_companion() -> void:
 	_t.near("planted: unseated cog_scoop keeps 1.0 vacuum scale", Companion.vacuum_scale(run.companion), 1.0)
 	run.companion = doc
 	_t.near("seated cog_scoop widens vacuum scale", Companion.vacuum_scale(run.companion), Companion.COG_SCOOP_VACUUM_MULT)
+	_game.build.recompute()
+	await physics_frame
+	await physics_frame
+	_t.near("and the scrap on the ground still feels it a tick later", _game.build.scrap.magnet_scale,
+		_game.build.sheet.magnet * Companion.COG_SCOOP_VACUUM_MULT)
 	Companion.reset_salvage_stage(run)
 	var cogs_start: int = run.cogs
 	for _k in Companion.COG_SCOOP_STREAK_STEP:

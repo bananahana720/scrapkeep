@@ -1,0 +1,291 @@
+extends RefCounted
+
+# The last way out for a ball that solid bodies hold fast: under a low deck, in a corner that closes. The player has pushed
+# for STUCK_S, two clearly different ways have failed, and nothing gives. The ball is then set down, at rest, on the last
+# place it rolled over freely. step() is all there is to call, once a physics tick.
+# It asks what it sees and never what it is told: a push into a wall proves nothing while there is a way beside it that
+# was not tried, and a push over free ground that goes nowhere proves that the ball is held.
+
+const STILL_M := 0.5
+const STUCK_S := 4.0
+# A way has failed when the last stretch this long of pushing it gained less than a ball that is only slow would have.
+const TRIED_S := 0.75
+const CREEP_MPS := STILL_M / STUCK_S
+# Two pushes less than 60 degrees apart are the same way.
+const SAME_WAY := 0.5
+# A boost with no key held pushes ahead for this long.
+const BOOST_S := 0.5
+const LOOK_AGAIN_S := 0.5
+
+# How far a way has to be free to be one, and how a slope the ball could climb is told from a wall.
+const WAY_M := 1.0
+const WAYS := 16
+const CLIMBS: Array[float] = [0.0, 0.35, 0.7]
+const TRIED_WAY := 0.7
+# The ball in its own seat touches what it lies on, so the look around is taken with a slightly smaller one.
+const LOOK_M := -0.1
+const ROOF_M := 0.25
+
+const AWAY_M := 3.0
+const ROLLING_MPS := 3.0
+const NOTE_EVERY_S := 0.25
+const APART_M := 2.0
+const PLACES := 16
+const FIRM_UP := 0.94
+const FIRM_M := 0.45
+const ROOM_M := 0.3
+const SEAT_M := 0.02
+# A floor that lies higher or lower than this is another place.
+const SAME_M := 0.1
+# More than any ball rolls in a tick: it was put somewhere else.
+const JUMP_M := 3.0
+
+var _last := Vector3.INF
+var _last_tick := -2
+var _where := Vector2i.ZERO
+var _still_at := Vector3.INF
+var _pushed_s := 0.0
+var _look_s := 0.0
+var _boost_s := 0.0
+# Every way pushed since the ball last moved, and the stretch it is pushed now: {"way", "s", "gain", "failed"}.
+var _tries: Array[Dictionary] = []
+# Where the ball rolled freely, the last one last: {"at", "floor", "lay"}.
+var _places: Array[Dictionary] = []
+var _note_s := 0.0
+var _hp := INF
+
+
+# True on the tick the ball was set free.
+func step(delta: float, ctx) -> bool:
+	var player = ctx.player
+	var ball: Vector3 = player.ball_position()
+	if not ball.is_finite():
+		return false
+	var moved := _follow(ctx, ball)
+	_note(delta, ctx, ball)
+	var way := _push_way(delta, player)
+	if way == Vector3.ZERO:
+		return false
+	if _tries.is_empty() or ball.distance_to(_still_at) >= STILL_M or _held(ctx):
+		_forget()
+		_still_at = ball
+	_pushed_s += delta
+	_try(way, delta, moved.dot(way))
+	if _pushed_s < STUCK_S or _pushed_s < _look_s:
+		return false
+	var failed := _tries.filter(func(one: Dictionary) -> bool: return one.failed)
+	if failed.size() < 2:
+		return false
+	_look_s = _pushed_s + LOOK_AGAIN_S
+	if not _wedged(ctx, ball, failed):
+		return false
+	var to := _way_out(ctx, ball)
+	if not to.is_finite():
+		return false
+	_tell(ctx, ball, to, failed)
+	player.reset_to(to, Vector3.ZERO)
+	_forget()
+	_last = to
+	return true
+
+
+# One line in the log for every rescue: each one is a hole somewhere in a park. Ways are in degrees, 0 is north (-z).
+func _tell(ctx, from: Vector3, to: Vector3, failed: Array[Dictionary]) -> void:
+	var terrain = ctx.get("terrain")
+	var park := "arena" if ctx.flow.in_arena else String(terrain.map().park.get("map", "none")) if terrain != null else "none"
+	var ways := failed.map(func(one: Dictionary) -> int: return posmod(roundi(rad_to_deg(atan2(one.way.x, -one.way.z))), 360))
+	print("wedge_rescue park=%s from=%.1v to=%.1v pushed_s=%.1f failed=%s" % [park, from, to, _pushed_s, ways])
+
+
+func _forget() -> void:
+	_tries.clear()
+	_pushed_s = 0.0
+	_look_s = 0.0
+
+
+# How far the ball came since the last tick. A tick left out, as in a pause or a scene, ends what was tried before it.
+func _follow(ctx, ball: Vector3) -> Vector3:
+	var tick := Engine.get_physics_frames()
+	var where := Vector2i(ctx.run.stage, int(ctx.flow.in_arena))
+	var moved := ball - _last if _last.is_finite() else Vector3.ZERO
+	if where != _where or moved.length() > JUMP_M:
+		_places.clear()
+		_forget()
+		moved = Vector3.ZERO
+	elif tick - _last_tick > 1:
+		_forget()
+	_where = where
+	_last = ball
+	_last_tick = tick
+	return moved
+
+
+# The level way the player pushes now, zero for none. A brake is held to stay, so it is no push.
+func _push_way(delta: float, player) -> Vector3:
+	var intent = player.intent
+	_boost_s = maxf(0.0, _boost_s - delta)
+	if intent.boost_pressed or intent.shift_pressed or intent.movement_pressed:
+		_boost_s = BOOST_S
+	if intent.brake_held:
+		return Vector3.ZERO
+	var held: Vector3 = player.held_heading()
+	if intent.move.length_squared() >= 0.02:
+		return held.normalized()
+	if _boost_s <= 0.0:
+		return Vector3.ZERO
+	var ahead: Vector3 = -player.view_basis().z
+	return Vector3(ahead.x, 0.0, ahead.z).normalized()
+
+
+func _try(way: Vector3, delta: float, gain: float) -> void:
+	var nearest := {}
+	var most := SAME_WAY
+	for one in _tries:
+		var same: float = way.dot(one.way)
+		if same > most:
+			most = same
+			nearest = one
+	if nearest.is_empty():
+		nearest = {"way": way, "s": 0.0, "gain": 0.0, "failed": false}
+		_tries.append(nearest)
+	nearest.s += delta
+	nearest.gain += gain
+	if nearest.s >= TRIED_S:
+		nearest.failed = nearest.gain < nearest.s * CREEP_MPS
+		nearest.s = 0.0
+		nearest.gain = 0.0
+
+
+# Something has the ball, or the player has something else in hand.
+func _held(ctx) -> bool:
+	var player = ctx.player
+	var kit = player.kit
+	if player.frozen() or kit.hooked or kit.mounted or kit.plant_time > 0.0 or player.in_set_piece():
+		return true
+	if ctx.flow.ride_carrying() or ctx.flow.start_pick_open():
+		return true
+	var busy = ctx.get("screen_busy")
+	if is_instance_valid(busy) and busy.riding():
+		return true
+	var fleet = ctx.spawner.get("fleet") if is_instance_valid(ctx.get("spawner")) else null
+	if is_instance_valid(fleet) and fleet.holds.holding():
+		return true
+	var game = ctx.root
+	var take = game.get("launch_take")
+	return game.has_method("menu_held") and game.menu_held() or is_instance_valid(take) and take.busy()
+
+
+func _wedged(ctx, ball: Vector3, failed: Array[Dictionary]) -> bool:
+	var look := Look.new(ctx.player, LOOK_M)
+	var touched := look.stops(ball, Vector3.UP * ROOF_M)
+	var untried := false
+	for i in WAYS:
+		var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / WAYS)
+		if look.stops(ball, way * WAY_M):
+			touched = true
+			if CLIMBS.all(func(climb: float) -> bool: return look.stops(ball, (way * cos(climb) + Vector3.UP * sin(climb)) * WAY_M)):
+				continue
+		if not failed.any(func(one: Dictionary) -> bool: return way.dot(one.way) >= TRIED_WAY):
+			untried = true
+	if not touched:
+		return false
+	if not untried:
+		return true
+	# Water and wind can hold a ball on open ground too.
+	var world = ctx.root.get("world")
+	if is_instance_valid(world) and world.pushes_at(ball):
+		return false
+	return failed.any(func(one: Dictionary) -> bool: return not look.stops(ball, one.way * WAY_M))
+
+
+# Keeps the place the ball rolls over, four times a second. A place it comes by again is the last one again.
+func _note(delta: float, ctx, ball: Vector3) -> void:
+	_note_s -= delta
+	if _note_s > 0.0:
+		return
+	_note_s = NOTE_EVERY_S
+	var state = ctx.player.state
+	var hurt: bool = ctx.run.hp < _hp
+	_hp = ctx.run.hp
+	if hurt or not state.on_floor() or state.contact_normal.y < FIRM_UP or state.planar_speed() < ROLLING_MPS or _held(ctx):
+		return
+	for i in _places.size():
+		if _places[i].at.distance_to(ball) < APART_M:
+			var known: Dictionary = _places.pop_at(i)
+			if _sound(ctx, known):
+				_places.append(known)
+				return
+			break
+	var place := _survey(ctx, ball)
+	if place.is_empty():
+		return
+	_places.append(place)
+	if _places.size() > PLACES:
+		_places.pop_front()
+
+
+# The last free place far enough off, INF while it is not to be had: whatever lies on it now may pass.
+func _way_out(ctx, ball: Vector3) -> Vector3:
+	for i in range(_places.size() - 1, -1, -1):
+		if _places[i].at.distance_to(ball) > AWAY_M:
+			return _places[i].at if _sound(ctx, _places[i]) else Vector3.INF
+	return Vector3.INF
+
+
+func _sound(ctx, place: Dictionary) -> bool:
+	var now := _survey(ctx, place.at)
+	return not now.is_empty() and absf(now.at.y - place.at.y) < SAME_M and (now.floor != place.floor or now.lay.is_equal_approx(place.lay))
+
+
+# The seat of a ball at `at`, empty where it has no firm ground all round, no room, or would come to harm.
+func _survey(ctx, at: Vector3) -> Dictionary:
+	var look := Look.new(ctx.player)
+	var place := {}
+	for side: Vector3 in [Vector3.ZERO, Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
+		var hit := look.floor_under(at + side * look.radius)
+		if hit.is_empty() or hit.normal.y < FIRM_UP:
+			return {}
+		if place.is_empty():
+			place = {"at": Vector3(at.x, hit.position.y + look.radius / hit.normal.y + SEAT_M, at.z),
+				"floor": hit.collider_id, "lay": hit.collider.global_transform}
+	if not look.fits(place.at) or not Look.new(ctx.player, ROOM_M).fits(place.at + Vector3.UP * (ROOM_M + 0.1)):
+		return {}
+	var world = ctx.root.get("world")
+	if is_instance_valid(world) and (world.carries_at(place.at) or world.harms_at(place.at)):
+		return {}
+	return place
+
+
+# What stands round the ball, for whatever can stop it. `more` makes the one that looks larger than the real one.
+class Look:
+	var radius: float
+	var _space: PhysicsDirectSpaceState3D
+	var _query := PhysicsShapeQueryParameters3D.new()
+
+	func _init(player, more := 0.0) -> void:
+		var body: RigidBody3D = player.body()
+		radius = body.shape_owner_get_shape(0, 0).radius + more
+		var ball := SphereShape3D.new()
+		ball.radius = radius
+		_query.shape = ball
+		_query.collision_mask = body.collision_mask
+		_query.exclude = [body.get_rid()]
+		_space = body.get_world_3d().direct_space_state
+
+	func stops(from: Vector3, motion: Vector3) -> bool:
+		_query.transform = Transform3D(Basis.IDENTITY, from)
+		_query.motion = motion
+		return _space.cast_motion(_query)[0] < 1.0
+
+	func fits(at: Vector3) -> bool:
+		_query.transform = Transform3D(Basis.IDENTITY, at)
+		_query.motion = Vector3.ZERO
+		return _space.intersect_shape(_query, 1).is_empty()
+
+	# Ground that stays where it is, or nothing.
+	func floor_under(at: Vector3) -> Dictionary:
+		var ray := PhysicsRayQueryParameters3D.create(at, at + Vector3.DOWN * (radius + FIRM_M), _query.collision_mask, _query.exclude)
+		var hit := _space.intersect_ray(ray)
+		if hit.is_empty() or not hit.collider is StaticBody3D or hit.collider is AnimatableBody3D or hit.collider.is_in_group("enemy"):
+			return {}
+		return hit

@@ -11,9 +11,9 @@ extends SceneTree
 # 6. The rail cart leaves by itself or when its chocks go, and takes no speed from a ball it passes or lies in front of.
 # 7. The rail cart throws the same puffs at 60, 90 and 120 Hz and in slow motion, and none while the ball is far off.
 #    Two carts side by side never hold more than half of the dust clouds, and still raise dust.
-# PLANT --plant-puffs -> (7) a puff is found by looking one 60 Hz tick back, whatever the tick is
-# PLANT --plant-far   -> (7) the far ball is near after all
-# PLANT --plant-share -> (7) a cart no longer looks how many clouds are in the air
+# PLANT --plant-puffs -> [the same puffs at 120 Hz], [the same puffs at a fifth of the speed]: (7) a puff is found by looking one 60 Hz tick back, whatever the tick is
+# PLANT --plant-far -> [a cart far from the ball throws none]: (7) the far ball is near after all
+# PLANT --plant-share -> [two carts leave half of the clouds free]: (7) a cart no longer looks how many clouds are in the air
 
 const Game := preload("res://src/game.gd")
 const Ground := preload("res://tests/support/pit_falls_map.gd")

@@ -3,14 +3,18 @@ extends RefCounted
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 
 const SEED := 731
+const SCALE := [0.6, 1.2]
 const CEILING := 800
 const MACHINE_CEILING := 876
 const EROSION_ATLAS_PATH := "res://assets/textures/fx/nb3_fx_erosion_atlas.png"
 const RADIAL_MASKS_PATH := "res://assets/textures/fx/nb3_fx_radial_masks.png"
 const WIND_RIBBON_PATH := "res://assets/textures/fx/nb3_fx_wind_ribbon.png"
 
+# "lens": this light is up to two metres long and comes off machines that stand or arrive right before the lens.
+# It thins there as all that flies loose does.
 const SPECS := {
 	"roll_dust": {"pool": 1, "max": 48, "life": 0.4, "speed": [0.0, 0.0], "spin": 0.0, "spread": 0.0, "gravity": -2.0,
 		"size": 0.52, "scale": [0.55, 1.4], "colour": "SANDSTONE", "attach": "ball", "blend": "mix", "shape": "point"},
@@ -57,15 +61,15 @@ const SPECS := {
 	"steam_jet": {"pool": 16, "max": 10, "life": 0.6, "speed": [3.0, 6.0], "spread": 12.0, "gravity": 0.8, "grow": true,
 		"size": 0.8, "colour": "LEDGER", "alpha": 0.75, "attach": "persist", "blend": "mix", "shape": "point", "owner": "machine"},
 	"brass_spark": {"pool": 6, "max": 16, "life": 0.35, "speed": [6.0, 13.0], "spread": 70.0, "gravity": -16.0,
-		"size": Vector3(0.28, 0.28, 1.15), "colour": "BRASS", "attach": "world", "blend": "add", "shape": "point", "align": true, "glow": 1.35, "owner": "machine"},
+		"size": Vector3(0.28, 0.28, 1.15), "colour": "BRASS", "attach": "world", "blend": "add", "shape": "point", "align": true, "lens": true, "glow": 1.35, "owner": "machine"},
 	"steel_spark": {"pool": 2, "max": 10, "life": 0.22, "speed": [6.0, 11.0], "spread": 60.0, "gravity": -16.0,
-		"size": Vector3(0.24, 0.24, 0.95), "colour": "SLATE_INK", "attach": "world", "blend": "add", "shape": "point", "align": true, "glow": 1.1, "owner": "machine"},
+		"size": Vector3(0.24, 0.24, 0.95), "colour": "SLATE_INK", "attach": "world", "blend": "add", "shape": "point", "align": true, "lens": true, "glow": 1.1, "owner": "machine"},
 	"arc_fizz": {"pool": 6, "max": 14, "life": 0.18, "speed": [10.0, 18.0], "spread": 180.0, "gravity": 0.0,
-		"size": Vector3(0.55, 0.55, 1.65), "colour": "ANCIENT", "attach": "world", "blend": "add", "shape": "point", "align": true, "glow": 1.5, "owner": "machine"},
+		"size": Vector3(0.55, 0.55, 1.65), "colour": "ANCIENT", "attach": "world", "blend": "add", "shape": "point", "align": true, "lens": true, "glow": 1.5, "owner": "machine"},
 	"arc_crawl": {"pool": 12, "max": 10, "life": 0.25, "speed": [0.5, 1.5], "spread": 180.0, "gravity": 0.0,
-		"size": 0.72, "colour": "ANCIENT", "attach": "persist", "blend": "add", "shape": "ring", "ring_m": 1.1, "glow": 2.0, "owner": "machine"},
+		"size": 0.72, "colour": "ANCIENT", "attach": "persist", "blend": "add", "shape": "ring", "ring_m": 1.1, "lens": true, "glow": 2.0, "owner": "machine"},
 	"seam_motes": {"pool": 6, "max": 12, "life": 0.9, "speed": [1.0, 3.0], "spread": 25.0, "gravity": 2.5,
-		"size": 0.52, "colour": "ANCIENT", "attach": "world", "blend": "add", "shape": "ring", "ring_m": 0.8, "glow": 1.9, "owner": "machine"},
+		"size": 0.52, "colour": "ANCIENT", "attach": "world", "blend": "add", "shape": "ring", "ring_m": 0.8, "lens": true, "glow": 1.9, "owner": "machine"},
 	"daze_halo": {"pool": 6, "max": 6, "life": 1.2, "speed": [0.0, 0.0], "spread": 0.0, "gravity": 0.0, "local": true, "scale": [2.15, 2.35],
 		"size": 0.6, "colour": "SAND", "attach": "persist", "blend": "mix", "shape": "ring", "ring_m": 1.35, "look": "star", "warm": true, "owner": "machine"},
 	"fuse_sputter": {"pool": 4, "max": 6, "life": 0.3, "speed": [1.5, 3.5], "spread": 50.0, "gravity": -6.0,
@@ -117,6 +121,14 @@ float seed_of(int id) {
 }
 """
 const LENS_FADE := Vector2(1.5, 4.0)
+# What is left right before the lens of a burst that nothing else tells of: pieces no larger than this share of their way
+# off, and none of them on the ball. `near_left` 0: nothing is left.
+const NEAR_SHARE := 0.06
+const _NEAR_LEFT := """
+uniform vec2 lens_fade = vec2(-1.0, 0.0);
+uniform float near_scale = 0.0;
+instance uniform float near_left = 0.0;
+"""
 const _BILLBOARD := """
 void vertex() {
 	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
@@ -582,11 +594,23 @@ static func look(id: String) -> String:
 
 
 static func _material(id: String) -> ShaderMaterial:
-	return look_material(look(id), spec(id)["blend"])
+	var s := spec(id)
+	if not s.get("lens", false):
+		return look_material(look(id), s["blend"])
+	# With distances of its own: the player's own light keeps its look.
+	var key: String = "lens:" + id
+	if not _shaders.has(key):
+		var thins := look_material(look(id), s["blend"], true).duplicate() as ShaderMaterial
+		var drawn: Vector2 = (look_mesh(look(id), s["size"], s["blend"]) as QuadMesh).size
+		LoosePaint.own(thins, LoosePaint.clearance(maxf(drawn.x, drawn.y) * float(s.get("scale", SCALE)[1])), true)
+		if look(id) != "streak":
+			thins.set_shader_parameter("near_scale", NEAR_SHARE / maxf(drawn.x, drawn.y))
+		_shaders[key] = thins
+	return _shaders[key]
 
 
-static func look_material(kind: String, blend := "mix") -> ShaderMaterial:
-	var key := kind + ":" + (blend if kind == "streak" else "")
+static func look_material(kind: String, blend := "mix", lens := false) -> ShaderMaterial:
+	var key := kind + ":" + (blend if kind == "streak" else ("lens" if lens else ""))
 	if not _shaders.has(key):
 		var row: Array = _LOOKS[kind]
 		var modes: String = row[0]
@@ -594,8 +618,20 @@ static func look_material(kind: String, blend := "mix") -> ShaderMaterial:
 		if kind == "streak":
 			modes = modes % ("blend_add, depth_draw_never" if blend == "add" else "blend_mix, depth_draw_opaque")
 			var ink := "\n\tfloat s_ink = max(smoothstep(w * 0.48, w * 0.54, across), 1.0 - smoothstep(0.13, max(0.24, aa * 2.2), band));\n\tALBEDO = mix(ALBEDO, ink_colour, s_ink);\n\tALBEDO = mix(ALBEDO, vec3(0.014, 0.013, 0.011), s_ink * 0.88);"
-			body = body % (["min(COLOR.rgb, vec3(1.0))", "", " * (1.0 - smoothstep(0.0, 1.0, across)) * 0.86"] if blend == "add" else ["COLOR.rgb", ink, ""])
+			body = body % (["min(COLOR.rgb, vec3(1.0))", "", " * (1.0 - smoothstep(0.0, 1.0, across)) * 0.86 * smoothstep(lens_fade.x, lens_fade.y, length(VERTEX))"] if blend == "add" else ["COLOR.rgb", ink, ""])
+		if kind == "streak" and blend == "add":
+			body = "\nuniform vec2 lens_fade = vec2(-1.0, 0.0);" + body
+		elif lens:
+			body = body.trim_suffix("}\n") + """	float off_ball = horde_sight_ball.w <= 0.0 || horde_ball_view.z >= 0.0 ? 1.0 : rim_coverage(VERTEX, horde_ball_view, horde_sight_ball.w);
+	ALPHA *= max(smoothstep(lens_fade.x, lens_fade.y, length(VERTEX)), near_left * off_ball);
+}
+"""
 		var vertex: String = {"billboard": _BILLBOARD, "streak": _STREAK_VERTEX, "chunk": _CHUNK_VERTEX}[row[1]]
+		if lens and kind != "streak":
+			vertex = _NEAR_LEFT + vertex.replace("	float k = length(MODEL_MATRIX[0].xyz);\n", """	float k = length(MODEL_MATRIX[0].xyz);
+	float off = length((VIEW_MATRIX * MODEL_MATRIX[3]).xyz);
+	k = mix(k, mix(min(k, near_scale * off), k, smoothstep(lens_fade.x, lens_fade.y, off)), near_left);
+""")
 		var shader := Shader.new()
 		shader.code = (_HEAD % modes) + vertex + body
 		var mat := ShaderMaterial.new()
@@ -748,7 +784,7 @@ static func _process_material(id: String) -> ParticleProcessMaterial:
 	var glow: float = s.get("glow", 1.0)
 	pm.color = Color(glow, glow, glow)
 	pm.particle_flag_align_y = s.get("align", false)
-	var sc: Array = s.get("scale", [0.6, 1.2])
+	var sc: Array = s.get("scale", SCALE)
 	pm.scale_min = sc[0]
 	pm.scale_max = sc[1]
 	if s.has("spin"):
@@ -837,7 +873,7 @@ static func build(id: String) -> GPUParticles3D:
 	return p
 
 
-static func fire(p: GPUParticles3D, id: String, kind: String, count: int, at: Vector3, tint := Color.TRANSPARENT, toward := Vector3.ZERO, style := -1.0) -> void:
+static func fire(p: GPUParticles3D, id: String, kind: String, count: int, at: Vector3, tint := Color.TRANSPARENT, toward := Vector3.ZERO, style := -1.0, near_left := 0.0) -> void:
 	if not p.visible:
 		p.visible = true
 	p.amount_ratio = clampf(float(count) / float(p.amount), 0.0, 1.0)
@@ -847,6 +883,8 @@ static func fire(p: GPUParticles3D, id: String, kind: String, count: int, at: Ve
 		p.global_transform = Transform3D(Basis.IDENTITY, at)
 	p.set_instance_shader_parameter("tint", tint if tint.a > 0.0 else colour(id, kind))
 	p.set_instance_shader_parameter("fx_style", style if style >= 0.0 else style_of(id))
+	if spec(id).get("lens", false) and look(id) != "streak":
+		p.set_instance_shader_parameter("near_left", near_left)
 	set_heat(p, look(id))
 	p.restart()
 	p.emitting = true

@@ -15,8 +15,9 @@ const T := preload("res://tests/support/t.gd")
 # - A retry with a turn on offer brings the card back.
 # - Continue with a turn on offer and not chosen offers it again, also the last one at its door.
 # - The press that picks a card picks no tool, and neither jumps nor boosts, also when it is over in no time.
-# Plants: --plant-deaf cuts the kits off from the three facts, --plant-no-offer never asks again,
-# --plant-press-twice lets the press that chose the card count again.
+# PLANT --plant-deaf -> [the wire, gone after death], [beacons, gone after retry], [the drum, gone after next stage]: the kits do not hear of death, retry and the next stage
+# PLANT --plant-no-offer -> [which offers it again]: the card is never offered again
+# PLANT --plant-press-twice -> [the press that chose it picks no tool]: the press that chose the card counts again
 
 const DIR := "user://craft_turn_lifecycle_test/"
 const PATH := DIR + "run.json"

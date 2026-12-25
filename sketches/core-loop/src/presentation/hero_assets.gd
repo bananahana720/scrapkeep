@@ -1,5 +1,6 @@
 extends Node
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const SeatedPose := preload("res://src/presentation/seated_pose.gd")
 const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
@@ -320,6 +321,7 @@ func _watch_host_child(host: Node, cb: Callable) -> void:
 		return
 	if not host.child_entered_tree.is_connected(cb):
 		host.child_entered_tree.connect(cb)
+		_watched_hosts = _watched_hosts.filter(func(entry): return is_instance_valid(entry["node"]))
 		_watched_hosts.append({"node": host, "cb": cb})
 
 
@@ -4343,6 +4345,7 @@ func _throw_warden_segment(rec: Dictionary, index: int) -> void:
 		Palette.override_surface(fragment, surface, skin)
 	add_child(fragment)
 	fragment.global_transform = segment.global_transform
+	LoosePaint.wear(fragment)
 	var centre := segment.to_global(segment.mesh.get_aabb().get_center())
 	var normal: Vector3 = (centre - rec.base.global_position) * Vector3(1, 0, 1)
 	normal = normal.normalized()

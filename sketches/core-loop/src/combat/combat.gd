@@ -1,5 +1,6 @@
 extends Node
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
 const Footprint := preload("res://src/combat/enemy_footprint.gd")
 const ImpactLook := preload("res://src/combat/impact_look.gd")
@@ -2055,6 +2056,7 @@ func _process(delta: float) -> void:
 		var ball: Vector3 = ctx.player.shown_position()
 		EnemyModelKit.set_ball_silhouette(ball, BallTuning.RADIUS, true)
 		var camera := get_viewport().get_camera_3d()
+		LoosePaint.look(ball.distance_to(camera.global_position) if camera != null and ctx.camera != null and camera == ctx.camera.cam else INF)
 		if camera != null:
 			# The crowd list is empty while a fight is small, and its machines hide the ball and come up to the lens too.
 			var bodies: Array = spatial_hash.all() if _lod_candidates.is_empty() else _lod_candidates

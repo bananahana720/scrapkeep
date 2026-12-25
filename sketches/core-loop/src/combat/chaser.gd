@@ -333,6 +333,9 @@ func knockdown(seconds: float, direction := Vector3.UP, force := 14.0) -> void:
 	if _dead:
 		return
 	AttackBudget.withdraw(self)
+	# What it was winding up is off: its lane goes and its turn is free for another.
+	if state in [State.WINDUP, State.LUNGE, State.CALL, State.GATHER]:
+		_end_attack(State.RECOVER)
 	state = State.RECOVER
 	_rest = maxf(_rest, seconds)
 	_interrupted_left = maxf(_interrupted_left, seconds)
@@ -631,6 +634,11 @@ func _circle(to_ball: Vector3) -> Vector3:
 	var closing := to_ball / far * clampf((far - WAIT_RING) * 0.5, -0.6, 1.0)
 	var drift := LandingBook.around(global_position, spin) if far < LandingBook.EXIT_REACH else Vector3.ZERO
 	return ((closing if drift.length() < 0.9 else Vector3.ZERO) + drift).limit_length(1.0) * _pace()
+
+
+# A jump aside ends at the wall it meets.
+func _committed() -> bool:
+	return state not in [State.CHASE, State.RECOVER] or super()
 
 
 # Lean, hop, stand there off balance. A hit or something in the way ends it early.
