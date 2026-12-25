@@ -10,7 +10,6 @@ const GateWater := preload("res://src/presentation/gate_water.gd")
 const Ground := preload("res://src/presentation/dam_ground.gd")
 const Urge := preload("res://src/presentation/dam_urge.gd")
 const Glance := preload("res://src/presentation/dam_glance.gd")
-const Lesson := preload("res://src/presentation/dam_barrel.gd")
 const Shutter := preload("res://src/presentation/dam_shutter.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Fx := preload("res://src/presentation/fx_library.gd")
@@ -187,7 +186,6 @@ var _bar := Node3D.new()
 var _ground := Ground.new()
 var _glance := Glance.new()
 var _urge := Urge.new()
-var _lesson := Lesson.new()
 var _shutter := Shutter.new()
 var _swings := Vector3.BACK
 var _shove := 1.0
@@ -338,7 +336,7 @@ func build(w) -> void:
 	_terrain = w.terrain
 	top_level = true
 	global_position = Vector3(w.home.x, 0, w.home.z)
-	for node in [_core, _frame, _rack, _drift, _ground, _lesson]:
+	for node in [_core, _frame, _rack, _drift, _ground]:
 		add_child(node)
 	# Draw lit glass after transparent steam, still depth-tested against iron.
 	_lamp.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -349,10 +347,6 @@ func build(w) -> void:
 	_glance.build(w, _core, _play)
 	add_child(_urge)
 	_urge.build(_core, _play)
-	_lesson.wear(_coat)
-	_lesson.struck.connect(func(at: Vector3):
-		_play("bay_bell_ring", at, 0.62)
-		_play("destructible_timber", at, 0.8))
 	add_child(_heads)
 	_frame.add_child(_hoist)
 	_frame.add_child(_bar)
@@ -523,7 +517,6 @@ func pose(w, driver) -> void:
 		var ball: Vector3 = w.fleet.ctx.player.shown_position()
 		_ball_at = ball
 		_core.global_position = framed_eye(camera, ball, _core.global_position).lerp(_core.global_position, driver.lowered())
-		_core.global_position = _lesson.meets(_core.global_position, driver.crest(w), ball)
 	_shrugged = minf(SHRUG, _shrugged + get_physics_process_delta_time())
 	# A rider meets the drum where it really is. One it swings from as they pass has missed it.
 	var sway := 0.0 if driver.riding and _shove == 1.0 else _shove * _swing(_shrugged / SHRUG)
@@ -546,7 +539,6 @@ func pose(w, driver) -> void:
 	_ground.pose(w, driver, base)
 	_glance.pose(get_physics_process_delta_time())
 	_urge.pose(_ball_at, get_physics_process_delta_time())
-	_lesson.pose(w, driver, get_physics_process_delta_time())
 	var bursts: bool = c.jammed and not c.given
 	var spin := 15.0 if bursts else (6.0 if open else 0.7)
 	for drum in _drums:
@@ -576,7 +568,7 @@ func pose(w, driver) -> void:
 	# Turn before the carriage finishes travelling, then face the approach.
 	var lead := clampf((base.x - point.x) / Count.PITCH, -1.0, 1.0)
 	_core.rotation.y = -0.72 * lead + driver.looks
-	_core.rotation.x = (-0.25 * smoothstep(0.0, 2.8, c.time) if counting else 0.0) - 0.45 * _lesson.swing() - NOSE_UP * sway
+	_core.rotation.x = (-0.25 * smoothstep(0.0, 2.8, c.time) if counting else 0.0) - NOSE_UP * sway
 	if _knocked < KNOCK_S and not MotionPrefs.reduced_motion:
 		_core.rotation.x -= TAU * (1.0 - _knock_left() * exp(-2.6 * _knocked))
 	if beat > 0 and beat != _beat:
@@ -590,7 +582,7 @@ func pose(w, driver) -> void:
 	var breath := 0.0 if MotionPrefs.reduced_motion else 0.07 * sin(_clock * 9.0)
 	# Never before a ball that is on its way in.
 	_snap = 0.0 if driver.riding else maxf(0.0, _snap - get_physics_process_delta_time())
-	_shutter.pose(open and not _lesson.blinks() and _snap == 0.0, get_physics_process_delta_time() * (SNAP_FAST if _snap > 0.0 else 1.0))
+	_shutter.pose(open and _snap == 0.0, get_physics_process_delta_time() * (SNAP_FAST if _snap > 0.0 else 1.0))
 	_eye.scale = Vector3.ONE * maxf(0.01, (1.0 + breath) * (1.0 - _shutter.shut()))
 	_eye.visible = _shutter.shut() < 1.0
 	for i in 3:
@@ -856,7 +848,7 @@ func release(root: Node3D, player, events) -> void:
 	events.run_ended.connect(queue_free.unbind(1))
 	events.flow_changed.connect(_on_flow_changed)
 	reparent(root, true)
-	for gone: Node3D in _cables + _gate_wires + [_rack, _drift, _lesson, _urge]:
+	for gone: Node3D in _cables + _gate_wires + [_rack, _drift, _urge]:
 		gone.visible = false
 	create_tween().tween_method(_run_off, 0.0, GateWater.YARD_DRIES_S, GateWater.YARD_DRIES_S)
 	# Whoever rolls up to the wreck looks through it.

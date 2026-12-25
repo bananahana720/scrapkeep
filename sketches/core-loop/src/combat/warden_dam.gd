@@ -316,7 +316,7 @@ func where_lane(w):
 
 
 # Whether that place can be used now. Null on the way back to the run-up before the fight: no water waits there, so the
-# sign that leads to it is the goal's lamp and not the wave.
+# sign that leads to it is the goal's lamp and not the drum's head.
 func where_open(w):
 	return null if _beyond and not w.fleet.ctx.flow.engaged() else sheet_live()
 
