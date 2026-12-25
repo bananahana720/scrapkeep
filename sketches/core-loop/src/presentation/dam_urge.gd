@@ -11,9 +11,10 @@ const NearLens := preload("res://src/combat/near_lens.gd")
 const RUNS := [Vector2(0.12, 0.26), Vector2(0.36, 0.18), Vector2(0.52, 0.1)]
 const LASTS := 1.4
 const PITCHES := [0.8, 1.05, 1.4]
-# Of the way from the ball to the middle of the eye: where they set off and where each one stops, the first the farthest.
-const FROM := 0.2
-const STOPS := [0.72, 0.54, 0.36]
+# Of the way from over the ball to the middle of the eye: where each one stops, the first the farthest.
+const STOPS := [1.0, 0.62, 0.24]
+# From the ball's middle up in the picture to where they set off, so that it covers none of them.
+const OVER := 2.3
 # Half its width, its depth and its stroke, in metres at `NEAR` metres from the lens.
 const HALF := 0.85
 const DEEP := 0.7
@@ -52,6 +53,13 @@ func start(_ball: Vector3) -> void:
 	_ticked = 0
 
 
+# The blow has counted.
+func stop() -> void:
+	_age = INF
+	for head in _heads:
+		head.visible = false
+
+
 func running() -> bool:
 	return _age < LASTS
 
@@ -71,7 +79,8 @@ func pose(ball: Vector3, dt: float) -> void:
 		var along: float = 1.0 if MotionPrefs.reduced_motion else minf(u, 1.0)
 		_heads[i].visible = lens != null and running() and u >= 0.0
 		if _heads[i].visible:
-			_point(_heads[i], lens, ball.lerp(eye, lerpf(FROM, STOPS[i], along)), eye - ball)
+			var from := ball + lens.global_basis.y * OVER
+			_point(_heads[i], lens, from.lerp(eye, STOPS[i] * along), eye - from)
 
 
 # Flat to the lens, its tip the way it runs in the picture.

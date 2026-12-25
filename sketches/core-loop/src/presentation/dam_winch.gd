@@ -774,6 +774,7 @@ func says_faster() -> bool:
 
 
 func knock(velocity: Vector3) -> void:
+	_urge.stop()
 	_knocked = 0.0
 	_snap = KNOCK_S
 	var flat := Vector3(velocity.x, 0.0, velocity.z)

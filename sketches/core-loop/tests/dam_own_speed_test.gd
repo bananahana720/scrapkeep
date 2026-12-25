@@ -114,6 +114,8 @@ func _finds_speed() -> void:
 		told = told or view.says_faster()
 		if w.chunks_left() < parts:
 			break
+	await physics_frame
+	t.check("%d Hz: and the arrowheads are gone with the blow" % hz, not view.says_faster())
 	t.check("%d Hz: a ball that was told and then finds the speed takes the part off within a second and a half" % hz,
 		told and w.chunks_left() == parts - 1 and after < hz * 1.5, "told %s parts %d after %.2f s" % [told, w.chunks_left(), float(after) / hz])
 
