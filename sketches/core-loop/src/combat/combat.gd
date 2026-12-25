@@ -107,6 +107,9 @@ const SYNERGY := "synergy"
 const STUFF_REACH := 1.5
 const DEBRIS := "debris"
 const WARDEN_FELL_S := 8.0
+const ARRIVAL_S := 8.0
+const ARRIVAL_STILL_S := 20.0
+const ARRIVAL_ROLLS_MPS := 1.0
 # What items and devices do by themselves. Every other strike is the player's own.
 const BY_ITSELF := ["item_proc", "persistent_actor"]
 # Falls the ball causes without a strike before them.
@@ -421,6 +424,8 @@ var actives
 var ally_husks
 var last_player_hit := {}
 var _peace: Array[Callable] = []
+var _arriving := false
+var _awaits_roll := false
 var _hit_attack := ""
 var _hit_big := 0.0
 var _hit_from := Vector3.INF
@@ -647,6 +652,9 @@ func setup(ctx_ref) -> void:
 	ctx.events.harpoon_smashed.connect(_on_mutation_smash)
 	ctx.events.slammed.connect(_ground_fault)
 	ctx.events.enemy_struck.connect(_dispatch_reaction_hit)
+	ctx.events.enemy_struck.connect(func(_enemy: Node3D, _kind: String, _force: float):
+		if _by_hand:
+			_end_arrival())
 	ctx.events.line_state_changed.connect(_dispatch_reaction_line)
 	ctx.events.slammed.connect(_on_slam_crack)
 	ctx.events.dismounted.connect(_on_dismounted_sentry)
@@ -664,6 +672,7 @@ func setup(ctx_ref) -> void:
 	ctx.events.blink_used.connect(_on_blink)
 	ctx.events.line_state_changed.connect(_on_chain_state)
 	ctx.events.stage_entered.connect(_on_stage_entered)
+	ctx.events.warden_engaged.connect(func(_stage: int): _end_arrival())
 	ctx.events.threat_rose.connect(_on_threat_rose)
 	ctx.events.escape_window.connect(func(_seconds: float): _escape_act())
 	ctx.events.stage_content_cleared.connect(_on_stage_content_cleared)
@@ -2075,6 +2084,7 @@ func _physics_process(delta: float) -> void:
 	_clock += delta
 	_since_slingshot += delta
 	_watch_ball()
+	_watch_arrival()
 	var had_overdrive := _overdrive > 0.0
 	_overdrive = maxf(0.0, _overdrive - delta)
 	if had_overdrive and _overdrive <= 0.0:
@@ -6148,6 +6158,8 @@ func hold_blows_while(asked: Callable) -> void:
 # A Warden has fallen: what the crews had begun is called off and nobody starts a blow for a while, so the pilot may
 # look at the gates. They go on moving and can be hit, with their lamps out and their heads to him.
 func warden_fell(at: Vector3) -> void:
+	# First of all, for a crew that is called off in a peace keeps its turn.
+	AttackBudget.make_peace(WARDEN_FELL_S)
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		if enemy is EnemyBase and enemy.kind != "warden":
 			enemy.drop_everything()
@@ -6156,7 +6168,38 @@ func warden_fell(at: Vector3) -> void:
 	for shot in get_tree().get_nodes_in_group("enemy_shot"):
 		if shot.has_method("call_off"):
 			shot.call_off()
-	AttackBudget.make_peace(WARDEN_FELL_S)
+
+
+# Whoever comes into a park sees it and feels the ball before anybody strikes: the peace is counted from the first
+# roll in open view, and a ball that never rolls has a longer one that ends by itself. The player's first strike on a
+# machine ends it: whoever is struck may answer.
+func _begin_arrival() -> void:
+	_awaits_roll = ctx.root != null and ctx.root.get("bot_driven") == false
+	_arriving = _awaits_roll
+	if _arriving:
+		AttackBudget.make_peace(ARRIVAL_STILL_S)
+
+
+func _watch_arrival() -> void:
+	if not _arriving:
+		return
+	if not AttackBudget.at_peace():
+		_arriving = false
+		return
+	if not _awaits_roll:
+		return
+	var take = ctx.root.get("launch_take")
+	if take != null and take.busy() or not ctx.player.state.grounded or ctx.player.planar_velocity().length() < ARRIVAL_ROLLS_MPS:
+		return
+	_awaits_roll = false
+	AttackBudget.end_peace()
+	AttackBudget.make_peace(ARRIVAL_S)
+
+
+func _end_arrival() -> void:
+	if _arriving:
+		_arriving = false
+		AttackBudget.end_peace()
 
 
 func blows_live() -> bool:
@@ -6444,6 +6487,7 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 	_since_slingshot = INF
 	_rebuild_patterns()
 	consumables.lay_again()
+	_begin_arrival()
 
 
 func _on_player_died() -> void:
