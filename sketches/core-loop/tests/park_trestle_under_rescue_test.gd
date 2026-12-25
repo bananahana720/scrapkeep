@@ -2,7 +2,9 @@ extends SceneTree
 
 # A ball in the hollow under the Flume's trough is on the floor, not fallen: flow._rescue_if_fallen must leave it there
 # while the trough stands over it and while the spans come down round it. A ball dropped well under that floor is still
-# rescued. This boots the real flume stage on the park table and lets the real spans fall.
+# rescued. While the ball lies down there its ride goes on: only spans behind it come down, and what lies ahead waits for
+# the lift to throw it back up. Once it has left the canyon the flood takes the rest, all but the ones held for the Warden.
+# This boots the real flume stage on the park table and lets the real spans fall.
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
@@ -14,8 +16,12 @@ const ASIDE_M := 26.0
 const RESCUE_DEPTH := 14.0
 # The ball goes back once the picture is dark (fall_watch.gd).
 const DARK_S := 0.3
-# Long enough for the water to run the whole trough after the ride is lost.
+# Long enough for the water to run the whole trough.
 const FALL_S := 48.0
+const DOWN_BEHIND := 2
+# On the rock this far beside the trough, where a ball has left the canyon.
+const AWAY_M := 160.0
+const AWAY_S := 12.0
 
 var t := T.new("park_trestle_under_rescue_test")
 var game
@@ -53,7 +59,19 @@ func _run() -> void:
 	var fallen: PackedByteArray = course.model.fallen
 	await _rests(line.at(SPOT_M) + line.side(SPOT_M) * ASIDE_M, FALL_S, "beside the spans as they fall")
 	fallen = course.model.fallen
-	t.check("the ride was lost at once, and every span still came down", not site.surge_live and not fallen.has(0), str(fallen))
+	t.check("while the ball lies in the hollow its ride goes on", site.surge_live)
+	t.eq("the spans behind it are down and none over it or ahead of it", range(fallen.size()).filter(func(i: int) -> bool: return fallen[i] == 1), range(DOWN_BEHIND))
+	t.check("the last of them ended clear behind the ball", course.trough.spans[DOWN_BEHIND - 1].y < SPOT_M, str(course.trough.spans[DOWN_BEHIND - 1]))
+	var away: Vector3 = line.at(SPOT_M) + line.side(SPOT_M) * AWAY_M
+	away.y = game.ctx.terrain.floor_height(away.x, away.z) + Tuning.RADIUS + 0.2
+	var beside: float = absf(course.trough.ground_line.locate(away).y)
+	t.check("that place lies out of the canyon", beside > course.model.GROUND_OUT_M, "%.0f m" % beside)
+	for i in int(AWAY_S * Engine.physics_ticks_per_second):
+		game.player.reset_to(away, Vector3.ZERO)
+		await physics_frame
+	fallen = course.model.fallen
+	t.check("the ball left the canyon and its ride is lost, not won", not site.surge_live and course.model.finished() and course.model.progress() < 1.0, "%.2f" % course.model.progress())
+	t.check("then the flood took every span but the held ones", course.model.standing() == 0 and course.model.held_standing() == course.trough.held_spans and course.trough.held_spans > 0, str(fallen))
 	var spot: Vector3 = line.at(SPOT_M)
 	var floor_y: float = game.ctx.terrain.floor_height(spot.x, spot.z)
 	# The rescue still catches a real fall: a ball well under the floor is put back on the map.

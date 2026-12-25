@@ -40,6 +40,7 @@ const BrindleAtWork := preload("res://src/presentation/brindle_at_work.gd")
 const WorkMachines := preload("res://src/presentation/work_machines.gd")
 const GroundTraces := preload("res://src/presentation/ground_traces.gd")
 const StoneMarks := preload("res://src/presentation/stone_marks.gd")
+const HeavyKnock := preload("res://src/presentation/heavy_knock.gd")
 const TraceSight := preload("res://src/presentation/trace_sight.gd")
 const TraceThings := preload("res://src/presentation/trace_things.gd")
 const SiteMarkers := preload("res://src/presentation/site_markers.gd")
@@ -100,6 +101,7 @@ var park_props: Node3D
 var ambient_life: Node3D
 var neighbours: Node3D
 var stone_marks: StoneMarks
+var heavy_knock: HeavyKnock
 var brindle_at_work: Node3D
 var work_machines: Node3D
 var site_markers: Node3D
@@ -370,7 +372,7 @@ func names_boss() -> bool:
 func _process(_delta: float) -> void:
 	var previous := _cliff_cut
 	_cliff_cut = Vector4.ZERO
-	if ctx != null and ctx.camera != null and ctx.flow != null and ctx.flow.in_play():
+	if ctx != null and ctx.camera != null and ctx.flow != null and (ctx.flow.in_play() or ctx.flow.roams()):
 		var stage: bool = ctx.flow.in_stage()
 		ctx.camera.frame_pod(ctx.terrain.floor_height if stage else Callable(), _cut_rock, _last_eye)
 		ctx.camera.stay_in_channel()
@@ -777,6 +779,10 @@ func _sync_dressing() -> void:
 		stone_marks = StoneMarks.new()
 		add_child(stone_marks)
 		stone_marks.setup(ctx, vfx, audio)
+	if not is_instance_valid(heavy_knock):
+		heavy_knock = HeavyKnock.new()
+		add_child(heavy_knock)
+		heavy_knock.setup(ctx, audio)
 	if not is_instance_valid(brindle_at_work):
 		brindle_at_work = BrindleAtWork.new()
 		add_child(brindle_at_work)
