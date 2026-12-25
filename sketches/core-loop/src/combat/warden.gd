@@ -424,7 +424,7 @@ func _step_encounter(delta: float) -> void:
 	var own_light: bool = mount_driver != null and mount_driver.has_method("open_point")
 	_discharge.step(delta, charge_fraction(), staggered() and not own_light, open_share())
 	if _discharge.visible:
-		_discharge.global_position = family_point_at()
+		_discharge.global_position = strike_point_at()
 
 
 func _step_slag(delta: float) -> void:

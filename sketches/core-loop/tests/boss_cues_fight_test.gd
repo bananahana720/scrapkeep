@@ -7,7 +7,8 @@ extends SceneTree
 # PLANT --plant-stuck-halo -> [the Mind draws its halo up and snaps it down on the live lane]
 # PLANT --plant-muted-slam -> [the miniboss draws in its slam and shows the weak window on landing]
 # PLANT --plant-close-works -> [the hanging machinery clears the full boss camera arm]
-# PLANT --plant-dark-hive -> [the Warden lights only its own enamel when stagger opens]
+# PLANT --plant-dark-hive -> [the Warden keeps unmasked enamel at rest and opens warm cream streams]
+# PLANT --plant-family-point -> [the last boss places its open light on strike_point]
 # PLANT --plant-still-dial -> [the Foreman winds the dial at lens height and releases it on impact]
 # PLANT --plant-orbiting-clock -> [the Foreman dial stays on the mast as the active socket moves]
 
@@ -65,14 +66,23 @@ func _warden() -> void:
 	var assets = _game.presentation.hero_assets
 	var plate: StandardMaterial3D = assets.warden_of(hive).materials.ancient_enamel
 	var shared: StandardMaterial3D = assets.material("ancient_enamel")
-	var rest := plate.emission_energy_multiplier
+	var rest_color := plate.emission
+	var rest_energy := plate.emission_energy_multiplier
 	hive.apply_posture_hit({"gain": 100.0})
 	for i in 5:
 		await process_frame
+	var socket := hive.find_child("CoreDischarge", true, false) as MultiMeshInstance3D
+	var cue := socket.material_override as ShaderMaterial if socket != null else null
+	var cream: Color = cue.get_shader_parameter("light_color") if cue != null else Color.BLACK
 	if T.plant_active("--plant-dark-hive"):
-		plate.emission_enabled = false
-	_t.check("the Warden lights only its own enamel when stagger opens",
-		plate != shared and plate.emission_enabled and rest > 0.0 and plate.emission_energy_multiplier > rest)
+		plate.emission_energy_multiplier = 0.84
+	_t.check("the Warden keeps unmasked enamel at rest and opens warm cream streams",
+		plate != shared and plate.emission.is_equal_approx(rest_color)
+		and is_equal_approx(plate.emission_energy_multiplier, rest_energy)
+		and socket != null and socket.visible
+		and socket.global_position.is_equal_approx(hive.family_point_at())
+		and cue.get_shader_parameter("beat") == Discharge.Beat.OPEN
+		and cream.is_equal_approx(Discharge.OPEN_COLOR))
 	hive.queue_free()
 	await process_frame
 
@@ -214,3 +224,11 @@ func _mind(mod) -> void:
 	_t.check("the Mind draws its halo up and snaps it down on the live lane", rose and struck)
 	_t.check("the Foreman winds the dial at lens height and releases it on impact", loaded and recoiled)
 	_t.check("the Foreman dial stays on the mast as the active socket moves", centered)
+	var socket := mod.warden.find_child("CoreDischarge", true, false) as MultiMeshInstance3D
+	mod.warden.apply_posture_hit({"gain": 100.0})
+	await physics_frame
+	if T.plant_active("--plant-family-point") and socket != null:
+		socket.global_position = mod.warden.family_point_at()
+	var dist_m: float = socket.global_position.distance_to(mod.strike_point()) if socket != null else INF
+	_t.check("the last boss places its open light on strike_point", socket != null and socket.visible and dist_m < 0.5,
+		"dist %.2f m" % dist_m)

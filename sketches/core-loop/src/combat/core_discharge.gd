@@ -9,6 +9,8 @@ const Roster := preload("res://src/combat/roster.gd")
 enum Beat { IDLE, WIND, PULSE, OPEN, BREAK }
 const DURATION := {Beat.PULSE: 0.46, Beat.OPEN: 0.56, Beat.BREAK: 0.78}
 const FILL := Color("8cb5c1")
+# Warm ivory cream for open weak points: clearly distinct from teal ARC, the ball's orange, and amber work lamps.
+const OPEN_COLOR := Color("fff2d4")
 const MASK_GLOW := 5.4
 # What zinc gives back while he is shut, and what share of the mask's light that is.
 const ZINC_REST := Color("9fbfd8")
@@ -24,7 +26,7 @@ const STREAMS := {
 }
 
 # The light of an opening, and what his armour gives back at rest. A Warden may bring his own.
-var open_color := Palette.ARC
+var open_color := OPEN_COLOR
 var rest_color := FILL
 var _mat := ShaderMaterial.new()
 var _armour: StandardMaterial3D
@@ -69,10 +71,15 @@ func bind_armour(enamel: StandardMaterial3D) -> void:
 	_fill(rest_color, 0.0)
 
 
-func _fill(color: Color, heat: float) -> void:
+func _fill(color: Color, heat: float, beat := Beat.IDLE) -> void:
 	if _masked:
 		_armour.emission = rest_color.lerp(color, heat) if mask_rest > 0.0 else color
 		_armour.emission_energy_multiplier = FlashGuard.spike(mask_rest, lerpf(mask_rest, MASK_GLOW, heat))
+		return
+	if beat == Beat.OPEN:
+		# Leave unmasked armour at rest so paint and rust stay readable while streams mark the open spot.
+		_armour.emission = rest_color
+		_armour.emission_energy_multiplier = FlashGuard.spike(0.08, 0.08)
 		return
 	_armour.emission = rest_color.lerp(color, heat * 0.68)
 	_armour.emission_energy_multiplier = FlashGuard.spike(0.08, lerpf(0.08, 0.84, heat))
@@ -102,11 +109,13 @@ func step(delta: float, charge: float, exposed: bool, left := -1.0) -> void:
 			_fill(rest_color, 0.0)
 		return
 	var color := open_color if beat == Beat.OPEN else (Palette.SODIUM if beat == Beat.BREAK else Palette.HAZARD)
+	var open_left := 1.0 if left < 0.0 else clampf(left, 0.0, 1.0)
 	if _armour != null:
-		var heat := (1.0 if left < 0.0 else left) if beat == Beat.OPEN else (progress if beat == Beat.WIND else 1.0 - progress)
-		_fill(color, heat)
+		var heat := open_left if beat == Beat.OPEN else (progress if beat == Beat.WIND else 1.0 - progress)
+		_fill(color, heat, beat)
 	_mat.set_shader_parameter("beat", beat)
 	_mat.set_shader_parameter("progress", progress)
+	_mat.set_shader_parameter("open_left", open_left)
 	_mat.set_shader_parameter("light_color", color)
 	_mat.set_shader_parameter("intensity", FlashGuard.info(1.0))
 	_mat.set_shader_parameter("calm", MotionPrefs.reduced_motion)
