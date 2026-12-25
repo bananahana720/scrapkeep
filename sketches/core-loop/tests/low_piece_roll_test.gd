@@ -36,8 +36,10 @@ const LEAST := 0.9
 # A loss counts against the piece only where the ball touches it: a ball that goes another way over the piece may meet a
 # bank or a camp's things that the other ball passed.
 const TOUCH_M := 1.15
+const NEAR_M := 1.6
 const KNOCK_MPS := 0.1
 const PIECE_LAYER := 1 << 20
+const CAMP := "Destructible_"
 # A swell of 1 in 6 lifts a ball of 26 m/s at 4 to 5 m/s; a step or a steep face throws it at 10 and more.
 const THROW_MPS := 6.0
 const PROUD_M := 0.7
@@ -245,7 +247,14 @@ func _touches(at: Vector3) -> bool:
 	(asked.shape as SphereShape3D).radius = TOUCH_M
 	asked.transform.origin = at
 	asked.collision_mask = PIECE_LAYER
-	return not _game.get_world_3d().direct_space_state.intersect_shape(asked, 1).is_empty()
+	var space: PhysicsDirectSpaceState3D = _game.get_world_3d().direct_space_state
+	if space.intersect_shape(asked, 1).is_empty():
+		return false
+	# A camp's things stand on one of the pieces.
+	asked.collision_mask = 1
+	(asked.shape as SphereShape3D).radius = NEAR_M
+	return not space.intersect_shape(asked, 32).any(func(hit: Dictionary) -> bool:
+		return String(hit["collider"].name).begins_with(CAMP))
 
 
 func _falls() -> Node:
