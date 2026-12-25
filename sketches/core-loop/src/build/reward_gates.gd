@@ -9,6 +9,7 @@ const Icons := preload("res://src/ui/icons.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ActiveOffers := preload("res://src/combat/actives/active_offers.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
+const ScreenCards := preload("res://src/core/screen_cards.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const Consumables := preload("res://src/build/consumables.gd")
 const CraftMeshes := preload("res://src/core/craft_prop_meshes.gd")
@@ -1177,8 +1178,8 @@ func _place_names() -> void:
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	var view := get_viewport().get_visible_rect()
 	# The screen labels are CanvasItems. Hiding the arch's Node3D alone
-	# leaves the choices floating above the falling drum.
-	if not visible or (is_inside_tree() and (get_tree().paused or (playing.is_valid() and not playing.call()))):
+	# leaves the choices floating above the falling drum. Nor do they stand before a big enemy that still falls.
+	if not visible or (is_inside_tree() and (get_tree().paused or ScreenCards.falls(get_tree()) or (playing.is_valid() and not playing.call()))):
 		for gate in _gates:
 			var hidden := gate.get_node_or_null("Name") as Label
 			if hidden != null:

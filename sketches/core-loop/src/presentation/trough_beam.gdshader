@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode diffuse_burley;
 
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
+#include "res://assets/shaders/loose_fade.gdshaderinc"
 
 // The beams and the iron under the trough. UV is metres along the beam and across it, so the grain always runs the
 // way the tree grew. UV2.x is this beam's own luck, UV2.y is 1 on a sawn end. The colour's alpha is how dry it is.
@@ -26,7 +27,7 @@ float cloud(vec2 p) {
 }
 
 void fragment() {
-	if (chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) {
+	if (chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy) || (!IN_SHADOW_PASS && lens_cut(VERTEX, FRAGCOORD.xy))) {
 		discard;
 	}
 	float luck = UV2.x;

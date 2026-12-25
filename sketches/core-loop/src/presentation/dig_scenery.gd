@@ -1837,6 +1837,8 @@ static func basalt_cliff_material() -> ShaderMaterial:
 	if _basalt_cliff == null:
 		_basalt_cliff = ShaderMaterial.new()
 		_basalt_cliff.shader = BASALT_CLIFF_SHADER
+		# Plates of it burst out of a wall.
+		_basalt_cliff.set_shader_parameter("lens_fade", Vector2(-1.0, 0.0))
 	return _basalt_cliff
 
 

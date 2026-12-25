@@ -14,6 +14,7 @@ const Chain := preload("res://src/combat/chain.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
 const TurnRig := preload("res://src/presentation/turn_rig.gd")
 const Poles := preload("res://src/combat/standing_poles.gd")
+const ChoiceWait := preload("res://src/core/choice_wait.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The turn of the craft: one choice of two in the first park behind a fallen boss.
@@ -27,9 +28,15 @@ const T := preload("res://tests/support/t.gd")
 # - something solid between ball and pole ends the line, and the ball keeps its speed;
 # - put off, the card comes back at the next stop and not in the same one.
 # - every turn taken lets the chain count further, in blow and in scrap, up to 24 with all four.
-# Plants: --plant-lid keeps the chain at six, --plant-stop pins the ball on the wall, --plant-taken-pole evicts by age alone,
-# --plant-pressed hides the wall from the line,
-# --plant-dropped-turn saves the run without its turn, --plant-lost-later forgets a turn put off.
+# PLANT --plant-lid -> [a chain of forty hits harder with every turn]: the chain stays at six
+# PLANT --plant-stop -> [lap 0: the wall takes no speed at 60 Hz]: the ball is pinned on the wall
+# PLANT --plant-hang -> [ahead: the pole takes no speed at 60 Hz]: the ball hangs on the pole as without the turn
+# PLANT --plant-taken-pole -> [never the one on the line]: the oldest pole goes, whoever hangs on it
+# PLANT --plant-lost-pole -> [the hook finds the pole just thrown, off the aim]
+# PLANT --plant-pressed -> [behind a wall from the start: the line lets go at 60 Hz]: the line does not see the wall
+# PLANT --plant-dropped-turn -> [a saved run keeps the turn]: the run is saved without its turn
+# PLANT --plant-second-card -> [neither opens in the park of the turn]
+# PLANT --plant-lost-later -> [put off, it stays away for this stop]: a turn put off is forgotten
 
 const SABLE := "pylon_engineer"
 const STANDING := "turn_s_standing"
@@ -371,6 +378,7 @@ func _put_off() -> void:
 	await process_frame
 	await process_frame
 	_game.player.source.hold = {"brake_held": true}
+	_game.flow.choice_wait.step(ChoiceWait.STEERED_S, true, 1.0, true)
 	await _until(func(): return shop.pick.is_open())
 	_t.check("the next stop brings it back", shop.pick.is_open() and shop.pick.depth < 0)
 	shop.open_pick()
@@ -400,9 +408,11 @@ func _only_the_turn() -> void:
 		await physics_frame
 	_t.check("neither opens in the park of the turn", flow.slow() and not shop.pick.is_open() and not flow.start_pick_open())
 	_game.run.stage = 4
+	_game.flow.choice_wait.step(ChoiceWait.STEERED_S, true, 1.0, true)
 	await _until(func(): return shop.pick.is_open())
 	_t.check("the upgrade opens in the next park", shop.pick.is_open() and shop.pick.depth > 0)
 	shop.choose(0)
+	_game.flow.choice_wait.step(ChoiceWait.STEERED_S, true, 1.0, true)
 	await _until(func(): return flow.start_pick_open())
 	_t.check("then the gift", flow.start_pick_open(), "due %s, waiting %s, pending %s, held back %s, slow %s, picks %s of %s" % [
 		shop.kit_pick_due(), _game.run.start_pick_pending(), tree.pending(), flow.pick_waiting(), flow.slow(), tree.picks.size(), tree.allowed])

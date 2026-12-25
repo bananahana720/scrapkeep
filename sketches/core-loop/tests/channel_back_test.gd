@@ -4,7 +4,8 @@ extends "res://tests/machine_falls_on_ball_test.gd"
 # Behind the curved wall of the powerhouse's channel there is no hollow that holds the ball: the solid back stands where
 # the wall is drawn, a ball rolled at it stays outside, and one that comes down the channel beside it keeps its speed.
 
-# PLANT --plant-hollow -> red: the channels stand without their upright faces.
+# With --plant-hollow the channels stand without their upright faces.
+# PLANT --plant-hollow
 
 const PipeSweep := preload("res://src/world/park/pipe_sweep.gd")
 const PARK := "res://src/world/park/park_dam.json"

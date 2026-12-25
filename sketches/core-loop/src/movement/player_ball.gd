@@ -35,6 +35,8 @@ const SWARM_BOWL_WEIGHT := 0.6
 # Longer than the gun takes to reload, so holding the trigger on a machine never drops the sprint.
 const SPRINT_FEED_S := 1.2
 const STOMP_SPEED := 3.0
+# The share of its speed that a ball keeps when it rams a solid machine coming down on it.
+const RAM_KEEPS := 0.25
 const CC_IGNORED_GAP_MS := 250
 const FACE_TAG_REACH := 12.0
 const FACE_TAG_SECONDS := 2.0
@@ -128,6 +130,7 @@ var _spin_held := false
 var _spin_freeze := false
 var _spin_offset := Basis.IDENTITY
 var _frozen := false
+var _resting := false
 var _storm := false
 var _was_hooked := false
 var _brake_was_held := false
@@ -151,6 +154,8 @@ var _speed_bank_rest_ticks := 0
 var _speed_bank_rest_braked := false
 var _bow_check_queued := false
 var _crushing := {}
+# Those rammed in passing, and how long that ram still counts for them once they are apart again.
+var _rammed_left := {}
 var _crush_left := {}
 var exceptions
 var _destructibles: Node = null
@@ -317,6 +322,11 @@ func held_heading() -> Vector3:
 	return Rules.level_way(intent, drive_basis)
 
 
+# Where a boost pressed now would go.
+func boost_heading() -> Vector3:
+	return Rules.boost_way(state.velocity, drive_heading(), -view_basis().z)
+
+
 func add_external_accel(accel: Vector3) -> void:
 	if _frozen:
 		return
@@ -336,6 +346,18 @@ func set_frozen(frozen: bool) -> void:
 		_rigid.external_accel = Vector3.ZERO
 
 
+# A ball that was just put down waits on its slope for the player's first move. A hit sets it going as well.
+func rest_until_moved() -> void:
+	_resting = true
+	_rigid.set_resting(true)
+
+
+func _end_rest() -> void:
+	if _resting:
+		_resting = false
+		_rigid.set_resting(false)
+
+
 func frozen() -> bool:
 	return _frozen
 
@@ -349,6 +371,7 @@ func visual_root() -> Node3D:
 
 
 func reset_to(point: Vector3, velocity := Vector3.ZERO) -> void:
+	_end_rest()
 	_bank_pending = {}
 	_drags.clear()
 	_clear_speed_bank()
@@ -907,6 +930,8 @@ func _physics_process(delta: float) -> void:
 	_step_storm()
 	_step_drags(delta)
 	source.poll(intent)
+	if _resting and (intent.move != Vector2.ZERO or intent.starts_a_move() or intent.special_pressed or intent.ultimate_pressed or intent.active_pressed or intent.winch_held):
+		_end_rest()
 	_route_slots(delta)
 	abilities.movement_key = _burst_key()
 	_read_mass()
@@ -1038,6 +1063,7 @@ func _bank_push(planar: Vector3, dv: float) -> void:
 func add_velocity(push: Vector3) -> void:
 	if _frozen or not push.is_finite():
 		return
+	_end_rest()
 	_rigid.add_velocity(push)
 	var axis := Rules.roll_axis(push, state.contact_normal if state.grounded else Vector3.UP)
 	if axis != Vector3.ZERO:
@@ -1412,6 +1438,12 @@ func spend_slam() -> void:
 	Augments.spend_slam(kit)
 
 
+## Something else carries or throws the ball from here: neither a slam nor its landing drags on that.
+func end_smash() -> void:
+	Augments.spend_slam(kit)
+	kit.plant_time = 0.0
+
+
 func slam_key_busy() -> bool:
 	return kit.hooked or kit.mounted or _ctrl_claimed or kit.brake_from_ground
 
@@ -1783,6 +1815,11 @@ func _can_bowl(body: Node3D) -> bool:
 
 
 func _step_crush_timers(delta: float) -> void:
+	for id in _rammed_left.keys():
+		if not exceptions.holding(instance_from_id(id)):
+			_rammed_left[id] -= delta
+			if _rammed_left[id] <= 0.0:
+				_rammed_left.erase(id)
 	if _crush_left.is_empty():
 		return
 	var done: Array = []
@@ -1799,7 +1836,7 @@ func _try_crush(body: Node3D) -> void:
 	if _frozen or not body.is_in_group("enemy"):
 		return
 	var id := body.get_instance_id()
-	if _crushing.has(id):
+	if _crushing.has(id) or _rammed_left.has(id):
 		return
 	var speed := planar_velocity().length()
 	var bowl := should_bowl_swarm(body, speed)
@@ -2241,6 +2278,34 @@ func touch_body(body, normal := Vector3.ZERO) -> void:
 		return
 	var n := normal.normalized() if normal.length() > 0.01 else Contact.normal_between(ball_position(), body.global_position)
 	_on_enemy_touched(body, n)
+
+
+# A ram on a body that gives way: it counts and shoves like any other, and the ball rolls on as it was.
+# `body` is untyped for the same reason as in touch_body().
+func ram_in_passing(body, normal: Vector3) -> void:
+	if not is_instance_valid(body):
+		return
+	var before := pre_contact_velocity()
+	var planar := Vector2(before.x, before.z).length()
+	if _frozen or not _at_ram_speed(planar) or _crushing.has(body.get_instance_id()) or _rammed_left.has(body.get_instance_id()):
+		return
+	_rammed_left[body.get_instance_id()] = CRUSH_PASS
+	var to_enemy: Vector3 = body.global_position - ball_position()
+	var away := _aside(body, Vector3(to_enemy.x, 0.0, to_enemy.z).normalized())
+	var shove: float = Augments.RAM_KNOCK * _landing_mult if body.get("swarm") != null else Contact.ram_knock(Augments.RAM_KNOCK, planar, heft(), _landing_mult)
+	_ran_through(body)
+	if _rebounds_off(body):
+		body.knock(away + Vector3.UP * 0.2, 6.0 * _landing_mult)
+	else:
+		body.knock(away + Vector3.UP * 0.35, shove)
+	body.flash()
+	shockwave.emit(body.global_position, 1.0)
+	_strike_body(body, RAM, planar, -before.dot(normal))
+	# A fast ball that rolls on over a machine it has just rammed strikes it once more, if that ends it.
+	if not body.is_dead() and crush_check.is_valid() and crush_check.call(body, RAM, planar * RAM_KEEPS):
+		_strike_body(body, RAM, planar * RAM_KEEPS, -before.dot(normal) * RAM_KEEPS)
+	_bowl_if_killed(body, away, shove)
+	redline.spend(RAM, ball_position(), _landing_force(RAM, planar))
 
 
 # Strikes are synchronous. Keep the approach available only while resolving this contact.

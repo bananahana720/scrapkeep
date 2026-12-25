@@ -1,5 +1,6 @@
 extends Node3D
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
 const Palette := preload("res://src/core/palette.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
@@ -300,6 +301,8 @@ static func _pickup_material(color: Color) -> ShaderMaterial:
 	material.set_shader_parameter("body_tone", 0.72)
 	material.set_shader_parameter("ink_strength", 0.94)
 	material.set_shader_parameter("glint_strength", 0.42)
+	# It bursts out of a wreck and flies past the lens.
+	LoosePaint.own(material)
 	return _track_flash_material(material)
 
 
@@ -1084,6 +1087,12 @@ func pull_along_segment(from: Vector3, to: Vector3, radius: float, step_dist: fl
 	if pulled > 0:
 		_sync_multimeshes()
 	return pulled
+
+
+# Everything already flying to the ball is there at once.
+func bring_caught(ball: Vector3) -> void:
+	for item in _caught:
+		item.global_position = ball
 
 
 # Loose pickups drift by `drift` (metres a second, zero where nothing moves them) and stay on the ground as they go. A rib

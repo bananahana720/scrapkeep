@@ -1,5 +1,6 @@
 extends Node3D
 
+const LoosePaint := preload("res://src/core/loose_paint.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
@@ -324,6 +325,7 @@ func _burst(row: Dictionary, index: int, ball: Vector3, velocity: Vector3) -> vo
 			var piece := Node3D.new()
 			add_child(piece)
 			ModelKit.whole(PIECES % "abcd"[k], piece)
+			LoosePaint.wear(piece)
 			piece.global_position = crate.global_position + Vector3.UP * CRATE_M * 0.5
 			var out := (way + Vector3.UP.cross(way) * (float(k) - 1.5) * 0.5 + Vector3.UP * (0.4 + 0.2 * (k % 2))).normalized()
 			var fly := piece.create_tween()

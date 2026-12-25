@@ -1,9 +1,9 @@
 extends SceneTree
 # smoke: fixed-fps=60
 # A machine between lens and ball is cut open round the ball in a fight of any size, through the running game.
-# Plant: -- --plant=crowd (only the crowd list is handed over, which is empty in a small fight)
-# or --plant=apart (a part it lays down wears a plain paint)
-# or --plant=paint (the coat loses the glow mask and the layers over the paint).
+# PLANT --plant=crowd -> [1 alive: the machine before the ball is open]: only the crowd list is handed over, which is empty in a small fight
+# PLANT --plant=apart -> [pit_jaw: all of it opens round the ball by itself]: a part it lays down wears a plain paint
+# PLANT --plant=paint -> [MinibossArmour: both layers open with the hole]: the coat loses the glow mask and the layers over the paint
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
