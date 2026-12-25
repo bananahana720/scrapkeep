@@ -228,6 +228,17 @@ func _flash() -> void:
 		bolt.emit(source + Vector3.UP * 70.0, source)
 
 
+# For a player who has done nothing for a while: from where the bolt is to the post it belongs to. One that came from
+# the road is on the ball.
+func _help(ball: Vector3) -> void:
+	if source.is_finite():
+		_flash()
+		bolt.emit(source + Vector3.UP, destination + Vector3.UP)
+	else:
+		bolt.emit(destination + Vector3.UP * 70.0, destination)
+		bolt.emit(ball, destination + Vector3.UP)
+
+
 # One place at a time: first where the bolt is, then, with the bolt on the ball, the post it belongs to.
 func _show_feet() -> void:
 	var goal := target()
@@ -322,8 +333,7 @@ func step(delta: float, ball: Vector3) -> void:
 		_call(delta)
 	if _idle + 0.000001 >= (FIRST_HELP_S if _hand.chunks_left() == BossPosture.CHUNKS else HELP_S):
 		_idle = 0.0
-		_flash()
-		bolt.emit(source + Vector3.UP, destination + Vector3.UP)
+		_help(ball)
 	if _carry.seconds_left() == 0.0:
 		if _carry.live() and _inside(ball, source, FOOT) and _carry.take():
 			bolt.emit(source + Vector3.UP * 4.0, ball)
