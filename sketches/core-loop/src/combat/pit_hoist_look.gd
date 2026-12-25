@@ -11,7 +11,7 @@ const CAGE_SIDES := 8
 const CAGE_BARS := 3.2
 const CAGE_PITCH := 2.6
 const RIB_BARE := Color(0.56, 0.51, 0.47)
-const RIB_CALLED := Color(1.3, 1.2, 0.98)
+const RIB_CALLED := Color(1.22, 1.2, 1.3)
 
 # The park's own stones, broken off the same rock as the walls.
 const STONES := [
