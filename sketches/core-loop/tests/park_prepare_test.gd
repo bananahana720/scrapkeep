@@ -226,6 +226,7 @@ func _run() -> void:
 	holder.add_child(menu)
 	await _check_background_builds(menu)
 	menu.queue_free()
+	await _check_win_goes_on(holder)
 	await _check_tick_builds(holder)
 	_finish(holder, events, world)
 
@@ -260,6 +261,58 @@ func _check_background_builds(parent: Node3D) -> void:
 		t.check("a released render slot has no visible or stale regions",
 			not slot.visible and slot.data.get_region_count() == 0)
 		await process_frame
+
+
+# A boss is fought in an arena, which stops every park. The win lets the next park go on with its building, still out of
+# sight, so that less of it is left for the picture in which the ball comes in. After the last win nothing is built.
+func _check_win_goes_on(holder: Node3D) -> void:
+	var place := Node3D.new()
+	holder.add_child(place)
+	var events := GameEvents.new()
+	place.add_child(events)
+	var ctx := Context.new()
+	ctx.events = events
+	ctx.run = RunState.new(events)
+	ctx.tuning = Tuning.new()
+	ctx.root = place
+	var flow := Flow.new()
+	flow.ctx = ctx
+	ctx.flow = flow
+	place.add_child(flow)
+	var terrain := Terrain.new(TABLE)
+	terrain.build(place)
+	ctx.terrain = terrain
+	var world := World.new()
+	world.ctx = ctx
+	world.terrain = terrain
+	world._wire_terrain()
+	ctx.run.stage = 1
+	flow.state = Flow.BEACON
+	terrain.use(1)
+	events.warden_engaged.emit(1)
+	await _wait_ready(terrain, 2)
+	flow.state = Flow.BOSS
+	terrain.park_all()
+	var rows = terrain.park_rows(2)
+	var next: Node3D = terrain.park_ground(2).get_parent()
+	for frame in 30:
+		await process_frame
+		world._process(0.0)
+	t.check("the arena stops the next park", rows.get_child_count() == 0 and not next.can_process() and world._building.has(2))
+	flow.state = Flow.VICTORY
+	events.flow_changed.emit("victory")
+	for frame in BUILD_FRAMES_MAX:
+		if rows.is_ready() and world.contraptions.has(2):
+			break
+		await process_frame
+		world._process(0.0)
+	t.check("after the win the next park puts up its rows and machines", rows.is_ready() and world.contraptions.has(2))
+	t.check("it stays out of sight and out of the way", not next.visible and _parked(next))
+	ctx.run.stage = ctx.stages.COUNT
+	t.check("after the last win nothing is prepared", flow.run_ends_after(ctx.run.stage) and not flow.can_prepare_stage())
+	world.free()
+	place.queue_free()
+	await process_frame
 
 
 func _parked(root: Node) -> bool:

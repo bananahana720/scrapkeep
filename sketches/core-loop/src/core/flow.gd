@@ -253,7 +253,12 @@ func calm() -> bool:
 
 
 func can_prepare_stage() -> bool:
-	return state == TITLE or state == CLASS_SELECT or calm()
+	return state == TITLE or state == CLASS_SELECT or calm() or _between_worlds()
+
+
+# A world is won and the ride goes on in the next one. Nothing is fought here.
+func _between_worlds() -> bool:
+	return state == VICTORY and not run_ends_after(ctx.run.stage)
 
 
 func in_stage() -> bool:
