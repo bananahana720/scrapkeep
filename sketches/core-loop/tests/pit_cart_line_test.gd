@@ -7,6 +7,7 @@ extends SceneTree
 # 2. Its rails stop no ball, straight or aslant, and nowhere hang over the ground.
 # 3. It always breaks up at the same place, short of the Warden's ground.
 # 4. A slow ball that comes past beside it is not held up, and one that rolls into it sends it off.
+# 5. It pays its scrap once, from behind and from the front, where a chock lies before it.
 # PLANT --plant-wall -> (1) a solid stays where the cart stood
 
 const Game := preload("res://src/game.gd")
@@ -105,7 +106,7 @@ func _roll(from: Vector2, way: Vector2, speed: float, seconds: float) -> Diction
 		up.append(v.y)
 		if hit < 0 and _game.world.falls.state_of(CART) != "held":
 			hit = i
-	return {"flat": flat, "up": up, "hit": hit, "at": _game.player.shown_position()}
+	return {"flat": flat, "up": up, "hit": hit, "at": _game.player.shown_position(), "scrap": int(_game.ctx.destructibles.loot().scrap)}
 
 
 func _check_hit(hz: int, speed: float, off: float) -> Vector3:
@@ -126,6 +127,7 @@ func _check_hit(hz: int, speed: float, off: float) -> Vector3:
 		least = minf(least, got.flat[i] / bare.flat[i])
 		thrown = maxf(thrown, got.up[i] - bare.up[i])
 	_t.check("%s: the hit takes at most a twentieth of the speed" % tag, least >= KEEP, "least share %.3f" % least)
+	_t.eq("%s: the cart pays its scrap once" % tag, got.scrap - bare.scrap, int(_row.scrap_reward))
 	_t.check("%s: the ball is not thrown up" % tag, thrown < 0.5, "%.2f m/s" % thrown)
 	print("MEASURE %s: keeps %.1f %%, up %.2f m/s, side %.2f m, without the cart %.1f m/s at the end, with it %.1f" % [
 		tag, least * 100.0, thrown, got.at.x - bare.at.x, bare.flat[-1], got.flat[-1]])
@@ -227,6 +229,12 @@ func _check_past() -> void:
 	await _fresh()
 	var past := await _roll(Vector2(3.2, -158.0), Vector2(0.0, 1.0), 4.0, 3.5)
 	_t.check("a slow ball gets past beside the cart", past.at.z > -148.0 and _game.world.falls.state_of(CART) == "held", str(past.at))
+	_t.eq("a cart nobody touched pays nothing", past.scrap, 0)
+	for off: float in [0.0, 1.1]:
+		await _fresh()
+		var front := await _roll(Vector2(off, -143.0), Vector2(0.0, -1.0), 12.0, 1.0)
+		_t.check("met from the front, %.1f m off, the cart goes" % off, front.hit >= 0)
+		_t.eq("met from the front, %.1f m off, it pays its scrap once" % off, front.scrap, int(_row.scrap_reward))
 	for speed: float in [2.0, 4.0, 8.0]:
 		await _fresh_bare()
 		var bare := await _roll(Vector2(0.0, -156.5), Vector2(0.0, 1.0), speed, 2.0)
