@@ -18,6 +18,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Parts := preload("res://src/build/parts.gd")
+const RewardGates := preload("res://src/build/reward_gates.gd")
 const T := preload("res://tests/support/t.gd")
 
 const BEFORE_M := 16.0
@@ -29,6 +30,9 @@ const PARKS := {
 # From the arches' line to the card with the stick held onward, and behind the arches with no key held.
 const PRESSED_S := 3.0
 const RESTED_S := 10.0
+# A ball that was behind the arches when they rose, with no key held: the water waits for the idle pickup.
+const LET_GO_S := 22.0
+const LET_GO_KEEPS_S := 18.0
 # A ball that lay beyond the exit line when the arches rose has at least this long to choose.
 const WAITS_S := 7.0
 # The exit line (DamRide.EXIT_LINE_M), metres past the arches, and where a ball turns round before it.
@@ -336,16 +340,26 @@ func _ride(park: String, start_name: String, arch: int, start: Array, mps: float
 		before_mps = player.state.velocity.length()
 		await physics_frame
 		ticks += 1
-		# Steering back: the first arch whose line the ball crosses inside its mouth, from the ball's own way alone. The map
-		# says which arches give a card only on the way out; a ball that rolls back through one of those goes on looking.
+		# Steering back: the arch nearest to where the ball first crosses the row, from the ball's own way alone. The row has
+		# no gap: it ends half a mouth past its outer arches. The map says which arches give a card only on the way out; a
+		# ball that rolls back through one of those goes on looking.
 		if rolled.is_empty() and steer == "back":
 			var was_past: float = (p - shown[0].at).dot(way)
 			var is_past: float = (player.shown_position() - shown[0].at).dot(way)
 			if (was_past >= 0.0) != (is_past >= 0.0):
 				# Asked where the ball is after the step, as the gates do: slantwise past a post that decides.
-				for offer: Dictionary in shown:
-					if absf((player.shown_position() - offer.at).dot(side)) < MOUTH_HALF_M and (is_past >= 0.0 or not _one_way(offer)):
-						rolled = offer
+				var aside := shown.map(func(offer: Dictionary) -> float: return (player.shown_position() - offer.at).dot(side))
+				var near := 0
+				for i in shown.size():
+					if absf(aside[i]) < absf(aside[near]):
+						near = i
+				# Between two arches the one that stands lit keeps the ball until the other is nearer by LIT_STAY_M.
+				var lit: int = game.build.gates.lit()
+				if lit >= 0 and absf(aside[lit]) - absf(aside[near]) < RewardGates.LIT_STAY_M:
+					near = lit
+				var in_row: bool = absf(aside[near]) < MOUTH_HALF_M or aside.min() < 0.0 and aside.max() > 0.0
+				if in_row and (is_past >= 0.0 or not _one_way(shown[near])):
+					rolled = shown[near]
 		if line_s < 0.0 and (player.shown_position() - shown[0].at).dot(way) >= 0.0:
 			line_s = float(ticks) / hz
 		if card_s < 0.0 and not cards.is_empty():
@@ -404,7 +418,9 @@ func _ride(park: String, start_name: String, arch: int, start: Array, mps: float
 			elif start[0] > LINE_M:
 				t.check(label + " was beyond the line already and is not taken at once", card_s >= WAITS_S, "%.1f s" % card_s)
 		elif stick == "letgo" and line_s >= 0.0:
-			t.check(label + " has its card with no key", card_s - line_s <= RESTED_S, "%.1f s" % (card_s - line_s))
+			t.check(label + " has its card with no key", card_s - line_s <= (RESTED_S if arch >= 0 else LET_GO_S), "%.1f s" % (card_s - line_s))
+			if arch < 0:
+				t.check(label + " keeps the choice until then", card_s - line_s >= LET_GO_KEEPS_S, "%.1f s" % (card_s - line_s))
 
 
 # A player who looks for the way out: to a spot before the nearest arch, then through it. Seconds, or -1.

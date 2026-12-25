@@ -13,11 +13,19 @@ const Bake := preload("res://tools/park_graph.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
 const DigScenery := preload("res://src/presentation/dig_scenery.gd")
+const SwingGantry := preload("res://src/presentation/swing_gantry.gd")
+const MineTrack := preload("res://src/world/mine_track.gd")
 
 const MAX_AIR_M := 0.5
 const ARCH_FOOT_XS: Array[float] = [-16.19, -11.5, -6.80, 6.78, 11.5, 16.23]
 const ARCH_FOOT_ZS: Array[float] = [-3.85, 0.0, 3.85]
 const ARCH_FOOT_BOTTOM_Y := -1.0
+
+# What each has a step of its own for: two of a park's in one step would be a long frame.
+const STEP_EACH := {
+	"park_pit": ["OldWorksCommandCables", "PitSwingGantries", "PitHill3Trace", "PitSeepStreak", "PitRadioClue", "PitAditTracks", "PitAditLamp"],
+	"park_sinkhole": ["LampPosts", "LampStringWire"],
+}
 
 var _t := T.new("dig_scenery_grounding_test")
 
@@ -30,6 +38,11 @@ func _run() -> void:
 	for stage in [3, 4]:
 		await _check_stage(stage)
 	quit(_t.verdict())
+
+
+func _wears_scan(material: Material) -> bool:
+	var look := material as StandardMaterial3D
+	return look != null and look.albedo_texture != null and look.normal_enabled
 
 
 func _flat_surfaces(mesh: Mesh) -> int:
@@ -190,16 +203,25 @@ func _check_stage(stage: int) -> void:
 		if air > MAX_AIR_M:
 			bad.append("PitAditLamp@%s air=%.2fm" % [_xz(adit_lamp.position), air])
 
-	var adit_tracks := scenery.find_child("PitAditTracks", true, false) as MeshInstance3D
-	if adit_tracks != null and adit_tracks.mesh != null:
-		var tb := adit_tracks.mesh.get_aabb()
-		for frac: float in [0.0, 0.25, 0.5, 0.75, 1.0]:
+	var adit_tracks := scenery.find_child("PitAditTracks", true, false)
+	if adit_tracks != null:
+		var rails: Array = adit_tracks.get_node("Rails").get_meta("placements")
+		var sleepers: Array = adit_tracks.get_node("Sleepers").get_meta("placements")
+		_t.check("%s the adit's track has its rails and sleepers" % map_id, rails.size() >= 14 and sleepers.size() > 25, "%d, %d" % [rails.size(), sleepers.size()])
+		for xf: Transform3D in rails + sleepers:
 			checked += 1
-			var tx: float = lerpf(tb.position.x, tb.end.x, frac)
-			var tz := tb.get_center().z
-			var air := tb.position.y - float(ground_h.call(tx, tz))
+			# A sleeper is 0.18 m thick round its middle, a rail stands on its foot.
+			var air := xf.origin.y - (0.09 if xf in sleepers else 0.0) - float(ground_h.call(xf.origin.x, xf.origin.z))
 			if air > MAX_AIR_M:
-				bad.append("PitAditTracks@(%d,%d) air=%.2fm" % [int(tx), int(tz), air])
+				bad.append("PitAditTracks@%s air=%.2fm" % [_xz(xf.origin), air])
+
+	# What the ball rolls over or past close by wears a scan, not one flat colour.
+	for part: String in ["Rails", "Sleepers", "LampPosts"]:
+		var from: Node = adit_tracks if part != "LampPosts" else scenery
+		var view := from.find_child(part, true, false) as MultiMeshInstance3D if from != null else null
+		if view != null:
+			_t.check("%s %s wear a scan" % [map_id, part], _wears_scan(view.material_override))
+	_t.check("a part in one flat colour is caught", not _wears_scan(StandardMaterial3D.new()))
 
 	var carts := scenery.find_children("CartRails*", "Node3D", true, false)
 	for cart: Node3D in carts:
@@ -234,7 +256,53 @@ func _check_stage(stage: int) -> void:
 		_t.check("planted: old Pit adit arch (-385, 185) fails grounding check (> %.1fm air)" % MAX_AIR_M,
 			planted_air > MAX_AIR_M, "planted_air=%.2fm" % planted_air)
 
+	await _check_steps(map_id, map, ground, stage, scenery)
 	stage_root.free()
+
+
+func _check_steps(map_id: String, map: ParkMap, ground: Callable, stage: int, whole: Node3D) -> void:
+	var stage_root := Node3D.new()
+	root.add_child(stage_root)
+	# One step a frame, as in a park that is built while another is played.
+	var scenery := DigScenery.build_ahead(stage_root, map, ground, stage, null)
+	var step_of := {}
+	var step := 0
+	while scenery.has_node("ParkBuild") and step < 5000:
+		await process_frame
+		step += 1
+		for piece: String in STEP_EACH[map_id]:
+			if not step_of.has(piece) and scenery.find_child(piece, true, false) != null:
+				step_of[piece] = step
+	_t.check("%s is finished step by step" % map_id, not scenery.has_node("ParkBuild"), "%d frames" % step)
+	_t.check("%s builds each of its long pieces" % map_id, step_of.size() == STEP_EACH[map_id].size(), str(step_of))
+	_t.check("%s builds no two of them in one step" % map_id, _all_apart(step_of), str(step_of))
+	_t.check("planted: two pieces in one step are found", not _all_apart({"a": 3, "b": 3, "c": 4}))
+	_t.check("%s built in steps has as many nodes as built at once" % map_id, _count(scenery) == _count(whole), "%d vs %d" % [_count(scenery), _count(whole)])
+	stage_root.free()
+
+	var asked: Array[String] = SwingGantry.files()
+	asked.append_array(MineTrack.files())
+	var worn: Array[String] = []
+	for material: StandardMaterial3D in SwingGantry.warm_materials():
+		for picture: Texture2D in [material.albedo_texture, material.normal_texture, material.roughness_texture]:
+			if picture != null:
+				worn.append(picture.resource_path)
+	_t.check("every picture the frames wear is asked for before their step", worn.size() >= 6 and worn.all(func(path: String) -> bool: return path in asked),
+		str(worn.filter(func(path: String) -> bool: return not path in asked)))
+	_t.check("every picture asked for is there", asked.all(func(path: String) -> bool: return ResourceLoader.exists(path)), str(asked))
+
+
+static func _all_apart(step_of: Dictionary) -> bool:
+	var steps := {}
+	for step: int in step_of.values():
+		steps[step] = true
+	return steps.size() == step_of.size()
+
+
+static func _count(scenery: Node) -> int:
+	# Without what the lake holds: its shore comes from a thread, some frames after the lake.
+	var lake := scenery.get_node_or_null("StillLake")
+	return scenery.find_children("*", "Node3D", true, false).filter(func(node: Node) -> bool: return lake == null or not lake.is_ancestor_of(node)).size()
 
 
 static func _placements(mmi: MultiMeshInstance3D) -> Array:
