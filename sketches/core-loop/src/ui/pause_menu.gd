@@ -27,10 +27,13 @@ const ROWS := [
 	{"id": "radio", "key": "key_v", "words": "Radio"},
 	{"id": "breath", "key": "key_b", "words": "Music dynamics"},
 	{"id": "settings", "key": "key_g", "words": "Settings"},
+	{"id": "entrance", "key": "key_e", "words": "Back to the park's entrance"},
 	{"id": "quit", "key": "key_x", "words": "Quit"},
 ]
 const VALUE_ROWS := ["radio", "breath"]
-const ARM_WORDS := {"restart": "Scrap this run? Press again", "quit": "Quit to desktop? Press again"}
+const NO_WAY_BACK := "This run is not saved, so there is no way back."
+const RACK_WORDS := "Back to the last parts rack"
+const ARM_WORDS := {"restart": "Scrap this run? Press again", "entrance": "Go back there? Press again", "quit": "Quit to desktop? Press again"}
 const ARM_SECONDS := 3.0
 const ARM_GUARD := 0.35
 
@@ -293,6 +296,12 @@ func confirm(id: String) -> void:
 				return
 			close()
 			game.flow.new_run()
+		"entrance":
+			close()
+			if not game.flow.go_back():
+				open()
+				var why: String = game.flow.continue_refusal()
+				note(why if why != "" else NO_WAY_BACK)
 		"notes":
 			game.hold_notes(true)
 			game.notes.show_page(0)
@@ -323,7 +332,7 @@ func _restart_shut() -> bool:
 func _confirms(id: String) -> bool:
 	if _armed == id:
 		return _armed_for >= ARM_GUARD
-	if id == "restart" and _restart_shut():
+	if id == "restart" and _restart_shut() or id == "entrance" and not game.flow.can_go_back():
 		return false
 	_disarm()
 	_armed = id
@@ -347,6 +356,8 @@ func _disarm() -> void:
 
 
 func _row_words(id: String) -> String:
+	if id == "entrance" and game.flow.back_leads_to_rack():
+		return RACK_WORDS
 	return String(ROWS[_order.find(id)]["words"])
 
 
@@ -366,6 +377,8 @@ func step_arm(delta: float) -> void:
 func _show_run_rows() -> void:
 	_rows["head_home"].visible = game.flow.state == game.flow.LAP
 	_rows["restart"].visible = not _restart_shut()
+	_rows["entrance"].visible = game.flow.can_go_back()
+	_rows["entrance"].text = _row_words("entrance")
 
 
 func _enter_settings() -> void:
@@ -494,6 +507,9 @@ func _menu_key(event: InputEvent) -> bool:
 		match code:
 			KEY_N:
 				press("restart")
+				return true
+			KEY_E:
+				press("entrance")
 				return true
 			KEY_X:
 				press("quit")

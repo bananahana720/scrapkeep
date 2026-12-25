@@ -453,15 +453,19 @@ func _is_bot() -> bool:
 
 func show_title() -> void:
 	keep_now()
-	_clear_exit_ride()
-	_pending_replace = ""
-	_flush_pending()
-	_drop_lap()
+	_leave_run()
 	if ctx.player != null:
 		ctx.player.set_frozen(true)
 	state = TITLE
 	fall.forget()
 	ctx.events.flow_changed.emit(NAMES[TITLE])
+
+
+func _leave_run() -> void:
+	_clear_exit_ride()
+	_pending_replace = ""
+	_flush_pending()
+	_drop_lap()
 
 
 func open_class_select() -> void:
@@ -839,6 +843,29 @@ func resume_run() -> bool:
 		enter_stage(ctx.run.stage, Vector3(p[0], p[1], p[2]), false)
 	show_start_card()
 	return true
+
+
+# Quitting and Continue in one, without the title between them. Offered while the run sits in a park that is saved: a
+# boss hall, the ride after the win and a run that is over have no way back to an entrance.
+func can_go_back() -> bool:
+	return _park_open()
+
+
+# Continue starts at the last rack that sold something, and at the park's entrance before that.
+func back_leads_to_rack() -> bool:
+	return ctx.given.taken(START_AT)
+
+
+# False when the save cannot be read back: the run then goes on where it is.
+func go_back() -> bool:
+	if not can_go_back():
+		return false
+	keep_now()
+	if String(saved_run().get("run_id", "")) != ctx.run.run_id:
+		return false
+	_leave_run()
+	state = TITLE
+	return resume_run()
 
 
 func _read_progress() -> Dictionary:
