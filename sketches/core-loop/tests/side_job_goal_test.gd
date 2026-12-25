@@ -16,6 +16,8 @@ extends SceneTree
 # (f) with more than five moving messages the chain counter gives way first, then the rogue's head, then a job's mark;
 #     in a fight a job's mark goes before that head.
 # --stage=N plays one park only, --hz=N one rate.
+# (g) the ring of every side job is cream while it waits and the player's own while it runs. Amber is the goal's.
+# PLANT --plant-amber-jobs -> [park_dam 90 Hz: enemy_camp: before it: its ring is cream]
 # PLANT --plant-each-number -> [park_pit 90 Hz: in the ring its line stands while its numbers change], [park_pit 90 Hz: outside it its line stands while its numbers change]
 
 const Game := preload("res://src/game.gd")
@@ -62,6 +64,12 @@ func _initialize() -> void:
 		assert(bent != hud.source_code)
 		hud.source_code = bent
 		hud.reload()
+	if T.plant_active("--plant-amber-jobs"):
+		var view: GDScript = load("res://src/world/activity_view.gd")
+		var amber := view.source_code.replace("EventKinds.JOB_WAITS", '"amber"')
+		assert(amber != view.source_code)
+		view.source_code = amber
+		view.reload()
 	_run.call_deferred()
 
 
@@ -149,6 +157,7 @@ func _park(stage: int, hz: int) -> void:
 # (a)
 func _beside_job(tag: String, site) -> void:
 	var name := "%s%s: " % [tag, site.id]
+	_ring_fits(name + "before it: ", site)
 	if site.id == "hauler_bounty":
 		await _until(func() -> bool: return is_instance_valid(site.brute), START_S)
 		_put(site.brute.global_position + Vector3(12.0, 0.0, 0.0))
@@ -164,10 +173,19 @@ func _beside_job(tag: String, site) -> void:
 	# Clear of its machines.
 	_put(site.global_position + Vector3(AWAY_M, 0.0, 0.0))
 	await _lamp_stays(name, true)
+	_ring_fits(name + "while it runs: ", site)
 	site.done = true
 	site.bounty_active = false
 	_clear_machines()
 	await _seconds(0.1)
+
+
+# Cream while the job waits, the player's own while it runs, never the goal's. The way out of a yard is the player's own
+# only while its gate stands open.
+func _ring_fits(name: String, site) -> void:
+	var own: bool = site.yard.gate_open if site.yard != null else site.started or site.bounty_active
+	var paint: Color = site.view.ring.material_override.albedo_color
+	_t.check(name + "its ring is %s" % ("the player's own" if own else "cream"), paint.is_equal_approx(Palette.live() if own else Palette.LEDGER_CREAM), str(paint))
 
 
 # Only the Warden and the haulers that still wait stay.

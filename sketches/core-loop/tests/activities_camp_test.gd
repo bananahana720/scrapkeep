@@ -111,7 +111,7 @@ func _camp(stage: int, kind: String, named: String) -> void:
 	_report("zone reward resolved", s.rule.pay.named == named, str(s.rule.pay))
 	var row := EventKinds.activity_row("enemy_camp")
 	_report("camp signpost row", row.get("word") == "Outpost" and row.get("shape") == "machine" and row.get("motion") == "steady"
-		and row.get("sound") == "found_chime" and row.get("color") == "amber", str(row))
+		and row.get("sound") == "found_chime" and row.get("color") == EventKinds.JOB_WAITS, str(row))
 	_game.hud._engaged = false
 	var warden: Vector3 = _game.flow.warden.global_position
 	_game.player.reset_to(_ground(warden + Vector3(20.0, 0.0, 0.0)), Vector3.ZERO)

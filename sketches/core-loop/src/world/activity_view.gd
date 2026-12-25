@@ -44,11 +44,10 @@ func build(activity_id: String, ring_radius: float, tell := {}, tell_audio = nul
 		row["word"] = tell.word
 	cue_record = row
 	_tell_audio = tell_audio
-	var color := EventKinds.role_color(String(row.color))
 	sign_post = CrewSign.make(String(row.get("shape", "none")), Palette.LEDGER_CREAM, CrewSign.WIDTH_M, CrewSign.CENTRE_M, world_row)
 	sign_post.name = "CrewSign"
 	add_child(sign_post)
-	ring = make_ring(ring_radius, color)
+	ring = make_ring(ring_radius, EventKinds.role_color(EventKinds.JOB_WAITS))
 	ring.name = "Ring"
 	add_child(ring)
 	text = String(row.get("word", ""))
@@ -81,6 +80,11 @@ func near(ball: Vector3) -> void:
 func running(on: bool) -> void:
 	if shown and sign_post != null:
 		sign_post.set_state(CrewSign.RUNNING if on else CrewSign.WAITING)
+
+
+# The ring is the player's own while the job is under way, and only usable before and after.
+func mine(on: bool) -> void:
+	ring_role(EventKinds.JOB_RUNS if on else EventKinds.JOB_WAITS)
 
 
 # A site that starts once the ball has stayed, and then fills while it stays: its post and its ring show how far it

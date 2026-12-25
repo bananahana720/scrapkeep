@@ -1930,6 +1930,8 @@ func _physics_process(delta: float) -> void:
 			ctx.events.world_fact.emit(knock, ball)
 		s.view.near(ball)
 		s.view.running(s.started)
+		# In a yard the way out is the player's own, and only while its gate stands open.
+		s.view.mine(s.yard.gate_open if s.yard != null else s.started or s.bounty_active)
 		if s.rule.finishes == "trade":
 			_watch_trade(s, ball)
 			continue
@@ -2684,8 +2686,6 @@ func _watch_relay(s: Site, delta: float, ball: Vector3) -> void:
 	s.relay_stay = minf(s.relay_stay + delta, stay_s) if inside else maxf(0.0, s.relay_stay - delta * RELAY_SLEEP)
 	var rests: bool = s.relay_cooldown > 0.0 or not ctx.can_spawn() or _warden_first()
 	s.view.wake(1.0 if s.started else 0.0 if rests else s.relay_stay / stay_s, relay.progress() if s.started or relay.kept else 0.0)
-	# Amber is the goal's, and its lamp is up all the while: the ring is cream until it fills, then the player's own.
-	s.view.ring_role("live" if s.started else "cream")
 	if not s.started:
 		s.view.say(relay.stake_line())
 		s.relay_cooldown -= delta
@@ -2905,10 +2905,7 @@ func _watch_yard(s: Site, delta: float, ball: Vector3) -> void:
 	if s.yard_wait <= 0.0 and not s.yard_owed.is_empty():
 		_yard_arrive(s, ball)
 	match yard.step(delta, yard_standing(s)):
-		"gate":
-			s.view.ring_role("live")
 		"count":
-			s.view.ring_role("amber")
 			s.yard_may_bank = false
 			_yard_owe(s)
 		"pile":

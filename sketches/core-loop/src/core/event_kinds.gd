@@ -823,13 +823,16 @@ const TAG_GLYPHS := {
 }
 
 const ACTIVITY_FIELDS := ["color", "motion", "shape", "sound", "word"]
+# Amber is the goal's alone. Every side job is cream while it waits, and the player's own colour while it runs.
+const JOB_WAITS := "cream"
+const JOB_RUNS := "live"
 const ACTIVITY_ROWS := {
-	"enemy_camp": {"color": "amber", "motion": "steady", "shape": "machine", "sound": "found_chime", "word": "Outpost"},
-	"surge_run": {"color": "amber", "motion": "steady", "shape": "flood", "sound": "found_chime", "word": "Surge"},
-	"ambush_altar": {"color": "amber", "motion": "steady", "shape": "trap", "sound": "found_chime", "word": "Ambush"},
-	"cracked_cache": {"color": "amber", "motion": "steady", "shape": "crate", "sound": "found_chime", "word": "Cache"},
-	"hauler_bounty": {"color": "amber", "motion": "steady", "shape": "prize", "sound": "found_chime", "word": "Bounty"},
-	"hold_the_relay": {"color": "cream", "motion": "steady", "shape": "mast", "sound": "found_chime", "word": "Relay"},
+	"enemy_camp": {"color": JOB_WAITS, "motion": "steady", "shape": "machine", "sound": "found_chime", "word": "Outpost"},
+	"surge_run": {"color": JOB_WAITS, "motion": "steady", "shape": "flood", "sound": "found_chime", "word": "Surge"},
+	"ambush_altar": {"color": JOB_WAITS, "motion": "steady", "shape": "trap", "sound": "found_chime", "word": "Ambush"},
+	"cracked_cache": {"color": JOB_WAITS, "motion": "steady", "shape": "crate", "sound": "found_chime", "word": "Cache"},
+	"hauler_bounty": {"color": JOB_WAITS, "motion": "steady", "shape": "prize", "sound": "found_chime", "word": "Bounty"},
+	"hold_the_relay": {"color": JOB_WAITS, "motion": "steady", "shape": "mast", "sound": "found_chime", "word": "Relay"},
 }
 
 

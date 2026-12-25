@@ -7,7 +7,7 @@ const Objectives := preload("res://src/core/objectives.gd")
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 const Activities := preload("res://src/world/activities.gd")
 
-# Activity signposting: every unfinished activity site gets one amber edge target in its own
+# Activity signposting: every unfinished activity site gets one cream edge target in its own
 # row's colour while the Warden fight is not engaged; a finished site gets none; engaging the
 # fight hides them, and the goal's lamp with them; disengaging brings them back. The Warden is the
 # plate's goal from the drop; the find_activity row comes before the Warden rows only when the
@@ -52,10 +52,10 @@ func _run() -> void:
 		var hit := false
 		for target in targets:
 			if target["at"] == site.global_position and EdgeMarkers.marker_color(target) == EventKinds.activity_color(site.id) \
-					and EventKinds.activity_color(site.id) == EventKinds.role_color("amber"):
+					and EventKinds.activity_color(site.id) == EventKinds.role_color("cream"):
 				hit = true
 		ok = ok and hit
-	_t.check("a_one_amber_target_per_site", ok, "%d targets for %d sites" % [targets.size(), sites.size()])
+	_t.check("a_one_cream_target_per_site", ok, "%d targets for %d sites" % [targets.size(), sites.size()])
 
 	# The Warden is the goal from the drop: sites stand, none is started, and the plate gives the
 	# metres to the Warden (second first-timer film, PF-11: the row named whichever site lay ahead,
