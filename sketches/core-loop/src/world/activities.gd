@@ -1,5 +1,6 @@
 extends Node3D
 
+const GroundRoom := preload("res://src/world/ground_room.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
@@ -167,7 +168,18 @@ const MUSTER_CHECK_S := 0.2
 # A landing this late gets a second, shorter call first.
 const MUSTER_LATE_S := 2.0
 const MUSTER_RECALL_S := 1.5
-const MUSTER_MIDDLE_M := 4.0
+const MUSTER_ROOM_M := 6.0
+# A ball a little off free ground gets its ring at the nearest free place that still holds it, looked for this often.
+const MUSTER_SEEK_S := 0.1
+const MUSTER_NEAR_M := [9.0, 18.0]
+# With no such place for this long, one a short roll away will do.
+const MUSTER_WIDEN_S := 0.4
+const MUSTER_WIDE_M := [9.0, 18.0, 27.0, 36.0]
+const MUSTER_SIDES := 12
+# The middle of a ring, where the player drives, holds nothing solid this far out.
+const MUSTER_PATH_M := 12.0
+# The room a machine needs where it lands.
+const MACHINE_ROOM_M := 2.5
 const MUSTER_ROLLS_MPS := 0.5
 const CONTRAPTION_M := 6.0
 const SURVIVAL_KINDS := ["stocktake_yard", "stocktake_muster"]
@@ -351,6 +363,7 @@ class Site extends Node3D:
 	var yard_called := false
 	var yard_siren := -1.0
 	var yard_recall := -1.0
+	var yard_seeks := 0
 	var yard_stood := false
 	var yard_check_wait := 0.0
 	var yard_checks := 0
@@ -2908,18 +2921,23 @@ func _muster_lands(s: Site, delta: float, ball: Vector3) -> bool:
 		var projected := now + Vector2(vel.x, vel.z) * siren_s
 		s.yard_check_wait = MUSTER_CHECK_S
 		s.yard_checks += 1
-		if not clear_ground(PackedVector2Array([now, projected]), float(s.rule["ring"]), s):
+		if _high(ball) or not clear_ground(PackedVector2Array([now, projected]), float(s.rule["ring"]), s):
 			return false
 		s.yard_called = true
 		s.yard_siren = siren_s
 		s.yard_check_wait = 0.0
+		s.yard_seeks = 0
 		ctx.events.event_announced.emit(s.id, s.yard_siren, Vector3.INF)
 		return false
 	s.yard_siren -= delta
 	if s.yard_siren > 0.0:
 		return false
-	var over := Vector2(ball.x, ball.z)
-	var lands := clear_ground(PackedVector2Array([over]), float(s.rule["ring"]), s)
+	var over := Vector2.INF
+	s.yard_check_wait -= delta
+	if s.yard_check_wait <= 0.0 or (s.yard_recall > 0.0 and s.yard_recall <= delta):
+		s.yard_check_wait = MUSTER_SEEK_S
+		over = _muster_place(s, ball)
+	var lands := over != Vector2.INF
 	var recalled := false
 	if s.yard_recall > 0.0:
 		s.yard_recall -= delta
@@ -2940,10 +2958,35 @@ func _muster_lands(s: Site, delta: float, ball: Vector3) -> bool:
 			s.yard_check_wait = 0.0
 			ctx.events.event_ended.emit(s.id, "canceled")
 		return false
-	s.global_position = ctx.terrain.drop_point(ball.x, ball.z, 0.0)
+	s.global_position = ctx.terrain.drop_point(over.x, over.y, 0.0)
 	s.view.ring.seat(ctx.terrain.height)
 	s.visible = true
 	return true
+
+
+func _high(ball: Vector3) -> bool:
+	return ball.y - ctx.terrain.height(ball.x, ball.z) > RING_HEIGHT
+
+
+# Where the ring comes down: under the ball, or else at a free place beside it that still holds it, or at last a short
+# roll away. One distance is tried each time, ahead of the ball first.
+func _muster_place(s: Site, ball: Vector3) -> Vector2:
+	if _high(ball):
+		return Vector2.INF
+	var ring := float(s.rule["ring"])
+	var under := Vector2(ball.x, ball.z)
+	if clear_ground(PackedVector2Array([under]), ring, s):
+		return under
+	var rolls: Vector3 = ctx.player.planar_velocity()
+	var ahead := atan2(rolls.z, rolls.x)
+	var offs: Array = MUSTER_WIDE_M if s.yard_siren < -MUSTER_WIDEN_S else MUSTER_NEAR_M
+	var off: float = offs[s.yard_seeks % offs.size()]
+	s.yard_seeks += 1
+	for k in [0, 1, -1, 2, -2, 3, -3, 4]:
+		var at := under + Vector2.from_angle(ahead + PI * 0.25 * k) * off
+		if absf(ctx.terrain.height(at.x, at.y) - ball.y) <= RING_HEIGHT and clear_ground(PackedVector2Array([at]), ring, s):
+			return at
+	return Vector2.INF
 
 
 func clear_ground(points: PackedVector2Array, ring: float, but: Site = null) -> bool:
@@ -2992,6 +3035,8 @@ func ground_fault(points: PackedVector2Array, ring: float, but: Site = null) -> 
 			var slope: float = absf(across[k] - across[k + 1]) / (2.0 * reads[k].length())
 			if lump > RING_RISE_M or slope > RING_SLOPE:
 				return "rise"
+		if not GroundRoom.clear(get_world_3d().direct_space_state, ctx.terrain, p, minf(ring, MUSTER_PATH_M), MUSTER_ROOM_M):
+			return "solid"
 	return ""
 
 
@@ -3024,17 +3069,39 @@ func _yard_owe(s: Site) -> void:
 
 func _yard_arrive(s: Site, ball: Vector3) -> void:
 	var owed: Array = s.yard_owed.pop_front()
-	var entry: Vector3 = ball - s.global_position
-	var rolls: Vector3 = ctx.player.planar_velocity()
-	# In the middle no side is opposite the ball, so take the side it rolls away from.
-	if Vector2(entry.x, entry.z).length() < MUSTER_MIDDLE_M and rolls.length() > MUSTER_ROLLS_MPS:
-		entry = rolls
-	var a := atan2(entry.z, entry.x) + PI + PACK_TURN * float(s.yard_owed.size() % 5 - 2)
-	var spot := s.global_position + Vector3(cos(a), 0.0, sin(a)) * float(s.rule["ring"])
+	var spot := _muster_side(s, ball) if s.rule.has("siren_s") else _yard_side(s, ball, s.yard_owed.size() % 5 - 2)
 	var enemy = PackMuster.send(ctx.spawner, owed[0], ctx.terrain.drop_point(spot.x, spot.z, SPAWN_CLEARANCE), owed[1])
 	if enemy != null:
 		_track_attacker(s.pack, enemy)
 	s.yard_wait = float(s.rule["arrive_s"])
+
+
+# Opposite the ball across the ring.
+func _yard_side(s: Site, ball: Vector3, turn: int) -> Vector3:
+	var entry: Vector3 = ball - s.global_position
+	var a := atan2(entry.z, entry.x) + PI + PACK_TURN * float(turn)
+	return s.global_position + Vector3(cos(a), 0.0, sin(a)) * float(s.rule["ring"])
+
+
+# The first count lands behind the ball, never on its way; later ones opposite it across the ring. Each stands on the
+# ball's level and on nothing solid.
+func _muster_side(s: Site, ball: Vector3) -> Vector3:
+	var middle := Vector2(s.global_position.x, s.global_position.z)
+	var from := Vector2(ball.x, ball.z)
+	var rolls: Vector3 = ctx.player.planar_velocity()
+	var side := middle - from
+	if (s.yard.count == 1 and rolls.length() > MUSTER_ROLLS_MPS) or side.length() < RING_MIN_RUN_M:
+		side = -Vector2(rolls.x, rolls.z)
+		middle = from
+	var turn: float = PACK_TURN * [-1, 1, 0][s.yard_owed.size() % 3]
+	var best := middle + Vector2.from_angle(side.angle() + turn) * float(s.rule["ring"])
+	for k in MUSTER_SIDES:
+		var step: float = TAU / MUSTER_SIDES * ceilf(k * 0.5) * (1.0 if k % 2 == 0 else -1.0)
+		var at := middle + Vector2.from_angle(side.angle() + turn + step) * float(s.rule["ring"])
+		if absf(ctx.terrain.height(at.x, at.y) - ball.y) <= RING_HEIGHT and GroundRoom.clear(get_world_3d().direct_space_state, ctx.terrain, at, MACHINE_ROOM_M, MUSTER_ROOM_M):
+			best = at
+			break
+	return Vector3(best.x, 0.0, best.y)
 
 
 func _yard_pay(s: Site, pay: Dictionary, ball: Vector3) -> void:
