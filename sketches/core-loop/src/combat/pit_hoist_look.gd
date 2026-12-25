@@ -168,13 +168,7 @@ static func lit_cream() -> StandardMaterial3D:
 	return mat
 
 
-# The glass of his headlight when it burns, and when it does not. Duller than a called strike plate.
-static func dull_cream() -> StandardMaterial3D:
-	var mat := Palette.unshaded(Palette.LEDGER_CREAM.darkened(0.22))
-	mat.resource_name = "pit_hoist_dull_cream"
-	return mat
-
-
+# The glass of his lamp when it does not burn.
 func dark_glass() -> StandardMaterial3D:
 	return _plain("dark_glass", Palette.CHARCOAL.lightened(0.05), 0.0)
 

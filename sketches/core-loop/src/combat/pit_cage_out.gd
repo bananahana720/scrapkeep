@@ -28,10 +28,18 @@ const MOST := 0.95
 # picture before a ball that rolls on.
 const PAUSE := 0.4
 const HAUL_SECONDS := 3.0
-# He hangs on the same rope: a ram pulls him down by up to this much.
+# He hangs on the same rope: any ram pulls him down and sets him swinging, the more of it to one side, for straight away from
+# the ball nobody there would see it. It has rung out after two seconds. His lamp is knocked off the ball and whips back.
 const DIP := 5.0
-const DIP_DAMP := 2.0
 const DIP_TURNS := 6.0
+const SWAY := 5.0
+const SWAY_TURNS := 5.0
+const SWAY_WAY := Vector2(0.45, 0.9)
+const RINGS := 2.0
+const RUNG_OUT := 4.0
+const JOLT := 1.6
+const JOLT_TURNS := 9.0
+const JOLT_DAMP := 4.0
 
 const NONE := ""
 const DULL := "dull"
@@ -48,7 +56,7 @@ var _rate := Vector2.ZERO
 var _left := 0.0
 var _share := 0.0
 var _fresh := true
-var _dip := 0.0
+var _blow := Vector2.RIGHT
 
 
 # `long`: metres from the wheel it hangs on down to its floor.
@@ -77,10 +85,9 @@ func meet(inside: bool, gap: float, velocity: Vector3, slam := false) -> String:
 	if speed < WEAK:
 		return NONE
 	_fresh = false
+	since_ram = 0.0
 	_kick(velocity, maxf(speed * AHEAD, LEAST_KICK))
 	hits += worth(speed)
-	since_ram = 0.0
-	_dip = DIP * (1.0 if speed >= HARD else 0.6)
 	if hits < NEEDS:
 		return DULL
 	stage = Stage.SPRUNG
@@ -119,12 +126,28 @@ func on_its_way() -> bool:
 
 # How far the last ram pulls its Warden down now.
 func dip() -> float:
-	return _dip * exp(-DIP_DAMP * since_ram) * sin(DIP_TURNS * since_ram) if since_ram < 4.0 else 0.0
+	return DIP * _ringing(DIP_TURNS, RINGS)
+
+
+# How far he swings off his place now, in metres along x and z.
+func sway() -> Vector2:
+	return (_blow * SWAY_WAY.x + _blow.orthogonal() * SWAY_WAY.y) * SWAY * _ringing(SWAY_TURNS, RINGS)
+
+
+# How far his lamp is knocked aside now, in radians.
+func jolt() -> float:
+	return JOLT * _ringing(JOLT_TURNS, JOLT_DAMP)
+
+
+func _ringing(turns: float, damp: float) -> float:
+	return exp(-damp * since_ram) * sin(turns * since_ram) if since_ram < RUNG_OUT else 0.0
 
 
 func _kick(velocity: Vector3, speed: float) -> void:
 	var way := Vector2(velocity.x, velocity.z)
 	way = way.normalized() if way.length() > 0.5 else Vector2.RIGHT
+	if since_ram == 0.0:
+		_blow = way
 	_rate = way * speed / _long
 
 

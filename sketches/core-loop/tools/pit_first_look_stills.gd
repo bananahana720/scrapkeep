@@ -8,6 +8,7 @@ extends "res://tools/pit_warden_stills.gd"
 # `--cage` shows the fight as its stage has it, from the way in to the slam on the ramp, with the real ball ramming the cage.
 # With `--first-step` as well it ends when the cage is on its way up.
 # With `--ramp` as well it draws only the ramp, once the cage has been rammed.
+# `--strip` before it: eight pictures of the first hit in motion.
 # LOOK lines say how far the ball is from the mark, which sign stands in the picture and which at its edge.
 
 const ObjectiveView := preload("res://src/ui/objective_view.gd")
@@ -92,6 +93,8 @@ func _cage_stills() -> void:
 	pit.begin_with_cage(warden, true)
 	_no_words()
 	await _place_ball("a_130m", NAME_CARD_FRAMES)
+	if "--strip" in OS.get_cmdline_user_args():
+		await _strip()
 	if "--ramp" in OS.get_cmdline_user_args():
 		var from := await _place_ball("l_before_it", LET_IT_SETTLE)
 		game.player.reset_to(from, _flat(rig.global_position - from).normalized() * 22.0)
@@ -100,7 +103,8 @@ func _cage_stills() -> void:
 			if pit.out.on_its_way():
 				break
 		await _cage_home()
-		await _look("c_40m", "q_")
+		for id in ["c_40m", "d_20m"]:
+			await _look(id, "q_")
 		return
 	for id in ["k_way_in", "l_before_it", "m_at_it"]:
 		if id != "k_way_in":
@@ -140,6 +144,22 @@ func _cage_stills() -> void:
 	await _cage_home()
 	for id in ["l_before_it", "e_awake_60m", "c_40m", "d_20m", "g_beside_him"]:
 		await _look(id, "q_")
+
+
+# The first hit in motion, from just before it on.
+func _strip() -> void:
+	var from := await _place_ball("l_before_it", LET_IT_SETTLE)
+	game.player.reset_to(from, _flat(rig.global_position - from).normalized() * 14.0)
+	for i in 600:
+		await physics_frame
+		if pit.out.since_ram < 1.0:
+			break
+	for k in 8:
+		await _save("s_%d" % k)
+		print("STRIP %d: %.2f s after the hit, he is drawn %s off" % [k, pit.out.since_ram, rig.rider_shift()])
+		for i in 8:
+			await physics_frame
+	await _place_ball("a_130m", 600)
 
 
 func _cage_home() -> void:

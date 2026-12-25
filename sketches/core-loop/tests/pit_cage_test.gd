@@ -168,16 +168,26 @@ func _each_ram(hz: int) -> void:
 		t.eq("%s: the piece goes when it rings, not before" % id, warden.chunks_left(), 3 if row[1] == CAGE[1] else 4)
 	await _anew()
 	pit.wake(warden)
-	var hung: float = warden.global_position.y
-	var lowest := hung
+	var struck_at: Vector3 = warden.global_position
+	var drawn: Vector3 = warden.look_node().global_position
+	var down := 0.0
+	var aside := 0.0
+	var late := 0.0
+	var body_off := 0.0
 	for k in 2:
 		_before(0.0, 12.0, 14.0)
 		for i in roundi(4.0 * hz):
 			await physics_frame
-			lowest = minf(lowest, warden.global_position.y)
+			if k == 0:
+				var off: Vector3 = warden.look_node().global_position - drawn
+				down = maxf(down, -off.y)
+				aside = maxf(aside, off.slide(Vector3.UP).length())
+				late = off.length() if pit.out.since_ram > 2.5 else 0.0
+				body_off = maxf(body_off, warden.global_position.distance_to(struck_at))
 			if warden.chunks_left() < 4:
 				break
-	t.check("a ram on the cage pulls him down in plain sight, at %d Hz" % hz, hung - lowest > 1.5, "%.1f m" % (hung - lowest))
+	t.check("a weak ram pulls him down and sets him swinging in plain sight, at %d Hz" % hz, down > 2.8 and aside > 2.4, "%.1f m down, %.1f m aside" % [down, aside])
+	t.check("he has rung out soon, and what he can be struck on never moved, at %d Hz" % hz, late < 0.2 and body_off < 0.01, "%.2f m, body %.2f m" % [late, body_off])
 	t.eq("two weaker rams do what a hard one does, at %d Hz" % hz, [heard.filter(func(fact: String) -> bool: return fact in CAGE), warden.chunks_left()], [CAGE, 3])
 	for speed: float in [14.0, 22.0]:
 		await _anew()
