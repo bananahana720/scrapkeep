@@ -9,7 +9,8 @@ extends SceneTree
 # - A ball that flies in over the front of a cache open at both ends leaves it at the back and keeps its speed.
 # - The walls are heard: a latch and a grind as they go down, one clunk as they close.
 # - Every cache of the other five parks lets a ball out too.
-# PLANT --plant-shut -> the walls never sink, and every pilot is locked in.
+# With --plant-shut the walls never sink, and every pilot is locked in.
+# PLANT --plant-shut -> [pylon_engineer, 90 Hz, rim_cache, front: the ball rolls out]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
