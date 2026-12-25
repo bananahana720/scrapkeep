@@ -125,7 +125,8 @@ static func _on_stage_built(stage: int, ctx) -> void:
 	var root: Node3D = ctx.terrain.geometry_root(stage)
 	if root.visible or root.get_node_or_null(NODE_NAME) != null:
 		return
-	var scenery := build_ahead(root, map, ctx.terrain.ground_callable(stage), ctx.flow, ctx.player)
+	var scenery := build_ahead(root, map, ctx.terrain.ground_callable(stage),
+			ctx.flow.can_dress_ahead.bind(stage) if ctx.flow != null else Callable(), ctx.player)
 	scenery.get_node("ParkBuild").dress_machines = _dress_machines.bind(scenery, weakref(ctx), stage)
 
 
@@ -298,13 +299,13 @@ static func build_park(stage_root: Node3D, map, contraptions = null, ground := C
 	return stage_root.get_node(NODE_NAME)
 
 
-# Starts a park's scenery under `stage_root`, a piece in a picture. `flow` holds the pieces back while a fight goes on.
-static func build_ahead(stage_root: Node3D, map, ground: Callable, flow, player = null) -> Node3D:
+# Starts a park's scenery under `stage_root`, a piece in a picture, in the pictures in which `may_go` says yes.
+static func build_ahead(stage_root: Node3D, map, ground: Callable, may_go := Callable(), player = null) -> Node3D:
 	var build := ParkBuild.new()
 	build.name = "ParkBuild"
 	build.fetch(HEAVY.get(landmark_kind(map), []))
 	build.steps = _begin_park(stage_root, map, null, ground, player)
-	build.flow = flow
+	build.may_go = may_go
 	var scenery: Node3D = stage_root.get_node(NODE_NAME)
 	scenery.add_child(build)
 	return scenery
@@ -333,17 +334,17 @@ static func _begin_park(stage_root: Node3D, map, contraptions, ground: Callable,
 	return steps
 
 
-# Puts up a park's pieces ahead, one in a picture and only between fights, once their files are in.
+# Puts up a park's pieces ahead, one in a picture and only when it may, once their files are in.
 class ParkBuild extends Node:
 	var _asked := {}
 	var _held: Array[Resource] = []
 	var steps: Array[Callable] = []
-	var flow
+	var may_go := Callable()
 	# Dresses the park's machines. False while they are not in yet: then the entry dresses them.
 	var dress_machines := func() -> bool: return true
 
 	func _process(_delta: float) -> void:
-		if (flow != null and not flow.can_prepare_stage()) or BuildBudget.priority_active() or not BuildBudget.has_room():
+		if (may_go.is_valid() and not may_go.call()) or BuildBudget.priority_active() or not BuildBudget.has_room():
 			return
 		for path: String in _asked.keys():
 			if BackgroundLoads.status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:

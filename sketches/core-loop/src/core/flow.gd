@@ -256,6 +256,11 @@ func can_prepare_stage() -> bool:
 	return state == TITLE or state == CLASS_SELECT or calm() or _between_worlds()
 
 
+# The scenery of a park behind an arena waits for the win: the ride to the boss needs its pictures for itself.
+func can_dress_ahead(stage: int) -> bool:
+	return can_prepare_stage() and not (calm() and ctx.stages.world_of(stage) != ctx.stages.world_of(ctx.run.stage))
+
+
 # A world is won and the ride goes on in the next one. Nothing is fought here.
 func _between_worlds() -> bool:
 	return state == VICTORY and not run_ends_after(ctx.run.stage)
