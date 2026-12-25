@@ -100,6 +100,12 @@ const ACTION_BUFFER_S := 0.12
 const EMPTY_THROW_S := 0.6
 const HOOK_TAP_S := 0.1
 const SLAM_BUFFER_S := 0.10
+# How long after a climb its end can still turn out to be a lip: over a round crest the ball rolls on before it is free.
+const SLAM_CREST_S := 0.2
+# Only a climb this long has such an end, so a bump in level ground does not count. A break in it up to
+# SLAM_CLIMB_BREAK_S is an edge between two faces of the same climb.
+const SLAM_CLIMB_S := 0.2
+const SLAM_CLIMB_BREAK_S := 0.05
 const MAX_SLOPE_DOT := 0.45
 const STICK_ACCEL := 22.0
 const STICK_SPEED := 18.0

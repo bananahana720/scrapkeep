@@ -1416,18 +1416,30 @@ func _slam_open() -> bool:
 	return kit.on(Augments.SLAM) and not Augments.holding(kit) and not in_set_piece()
 
 
-# In the air, about to jump, or on the way up a climb.
+# In the air, about to jump, or on a climb.
 func _leaves_ground() -> bool:
-	return not state.grounded or state.jump_buffer > 0.0 or intent.jump_pressed or state.velocity.y > 0.5
+	return not state.grounded or state.jump_buffer > 0.0 or intent.jump_pressed or _on_climb()
+
+
+# On the way up, or so shortly after a real climb that its end can still be a lip.
+func _on_climb() -> bool:
+	return state.velocity.y > 0.5 or _crest_s > 0.0
 
 
 # Seconds since the slam's key went down on the ground, below zero once that press is over.
 var _slam_waits := -1.0
+# How long the ball has rolled uphill in one piece, the seconds since it last did, and those left in which the end of a
+# real climb can still be a lip.
+var _climb_s := 0.0
+var _since_climb := INF
+var _crest_s := 0.0
 
 
-# A press made on a climb waits for the first free step as long as the key stays down and the ball climbs, and does not
-# brake meanwhile. After that it has only what a press has anyway, and a key still down is the brake again.
+# A press made on a climb waits for the first free step as long as the key stays down, and does not brake meanwhile. It
+# waits until shortly after the climb, for a round crest, and outlasts a short dip on the way. After that it is over, and
+# a key still down is the brake again.
 func _wait_for_slam(delta: float) -> void:
+	_time_climb(delta)
 	if _slam_waits < 0.0 or kit.slam_buffer <= 0.0:
 		_slam_waits = -1.0
 		kit.slam_buffer = maxf(0.0, kit.slam_buffer - delta)
@@ -1436,10 +1448,24 @@ func _wait_for_slam(delta: float) -> void:
 	if not intent.brake_held or kit.hooked:
 		kit.slam_buffer = maxf(0.0, Tuning.SLAM_BUFFER_S - _slam_waits)
 		_slam_waits = -1.0
-	elif state.grounded and state.velocity.y <= 0.5:
+	elif state.grounded and not _on_climb() and _since_climb > Tuning.SLAM_BUFFER_S:
 		_slam_waits = -1.0
+		kit.slam_buffer = 0.0
 	else:
 		kit.slam_buffer = Tuning.SLAM_BUFFER_S
+
+
+func _time_climb(delta: float) -> void:
+	if not state.grounded or state.velocity.y <= 0.5:
+		_since_climb += delta
+		_crest_s = maxf(0.0, _crest_s - delta)
+		return
+	if _since_climb > Tuning.SLAM_CLIMB_BREAK_S:
+		_climb_s = 0.0
+	_climb_s += delta
+	_since_climb = 0.0
+	if _climb_s >= Tuning.SLAM_CLIMB_S:
+		_crest_s = Tuning.SLAM_CREST_S
 
 
 func _read_ctrl(delta := 0.0) -> void:
@@ -1491,7 +1517,7 @@ func _ctrl_idle() -> bool:
 		return false
 	if not state.grounded:
 		return not kit.on(Augments.SLAM)
-	if kit.on(Augments.SLAM) and (state.jump_buffer > 0.0 or intent.jump_pressed or state.velocity.y > 0.5):
+	if kit.on(Augments.SLAM) and (state.jump_buffer > 0.0 or intent.jump_pressed or _on_climb()):
 		return false
 	return planar_velocity().length() <= REFUSE_REST
 

@@ -4,7 +4,8 @@ extends SceneTree
 # A slam pressed on the way up a ramp waits for the lip as long as its key is held. In the air a press answers at once:
 # what rises stops rising, all sideways speed stays, and near the ground it is a short slam and never nothing. A key held
 # since before the climb, or pressed on the flat, stays a brake. While a press waits it does not brake, and where the climb
-# ends without a lip the waiting ends too. The real ball on a real ramp at 60, 90 and 120 Hz.
+# ends without a lip the waiting ends shortly after it. A bump in level ground is no climb. The real ball on a real ramp at
+# 60, 90 and 120 Hz. The round crest of the Pit's hoist has its own test, slam_over_hoist_test.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -23,8 +24,14 @@ const HILL_PITCH := 2.4
 const HILL_CLIMB := FLAT + 20.0
 const HILL_ROUND := 6.0
 const HILL_TOP := HILL_CLIMB + HILL_ROUND
-const HILL_END := HILL_TOP + 9.0
+const HILL_END := HILL_TOP + 16.0
 const HILL_PRESS := FLAT + 8.0
+# Level ground with a bump every few metres. The ball rolls over the low ones, and every third is high enough for a hop.
+const ROUGH := Vector3(0.0, 150.0, 0.0)
+const BUMP := 0.04
+const HIGH_BUMP := 0.1
+const BUMP_GAP := 4.0
+const ROUGH_END := 60.0
 
 var _t := preload("res://tests/support/t.gd").new("slam_from_ramp_test")
 var _source := Intent.Scripted.new()
@@ -60,6 +67,7 @@ func _run() -> void:
 	_slab(TRACK + HEADING * 74.0 + Vector3.DOWN * 2.0, Vector3(64.0, 1.0, 88.0), 0.0)
 	_slab(FLOOR, Vector3(64.0, 1.0, 64.0), 0.0)
 	_build_hill()
+	_build_rough()
 	var only := OS.get_cmdline_user_args()
 	for hz: int in [60, 90, 120]:
 		if not only.is_empty() and not only.has("--hz=%d" % hz):
@@ -70,6 +78,7 @@ func _run() -> void:
 		if _player.has_method("would_slam"):
 			await _question()
 		await _hill()
+		await _rough()
 		await _air()
 		await _near_ground()
 		await _with_a_jump()
@@ -106,6 +115,26 @@ func _build_hill() -> void:
 		faces.append_array([near - side, far - side, far + side, near - side, far + side, near + side])
 		from = to
 		low = high
+	_strip(HILL, faces)
+
+
+func _build_rough() -> void:
+	var faces := PackedVector3Array()
+	var side := Vector3.RIGHT * 6.0
+	var rise := func(far: float) -> float:
+		var high := HIGH_BUMP if posmod(floori(far / BUMP_GAP), 3) == 2 else BUMP
+		return high * (1.0 - cos(TAU * maxf(0.0, far) / BUMP_GAP))
+	var from := -20.0
+	while from < ROUGH_END:
+		var to := from + 0.25
+		var near: Vector3 = HEADING * from + Vector3.UP * rise.call(from)
+		var far: Vector3 = HEADING * to + Vector3.UP * rise.call(to)
+		faces.append_array([near - side, far - side, far + side, near - side, far + side, near + side])
+		from = to
+	_strip(ROUGH, faces)
+
+
+func _strip(at: Vector3, faces: PackedVector3Array) -> void:
 	var body := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	shape.shape = ConcavePolygonShape3D.new()
@@ -113,7 +142,7 @@ func _build_hill() -> void:
 	shape.shape.set_faces(faces)
 	body.add_child(shape)
 	_game.ctx.root.add_child(body)
-	body.global_position = HILL
+	body.global_position = at
 
 
 func _put(at: Vector3, velocity: Vector3) -> void:
@@ -196,12 +225,17 @@ func _ramp() -> void:
 # Over the hill with the key down from `press` metres along the track on. Returns the speed at the end of its top.
 func _over_the_hill(press: float) -> Dictionary:
 	await _put(HILL + Vector3.UP * 1.02, HEADING * SPEED)
-	var out := {"crest": 0.0, "end": 0.0, "slammed": false, "free": 0, "hop": 0}
-	for i in int(4.0 * _hz):
+	var out := {"crest": 0.0, "end": 0.0, "slammed": false, "free": 0, "hop": 0, "brakes": INF}
+	var climbed := 0
+	for i in int(7.0 * _hz):
 		var far: float = (_player.ball_position() - HILL).dot(HEADING)
 		_source.hold = {"move": Vector2(0.0, 1.0), "brake_held": far >= press}
 		await physics_frame
 		var state = _player.state
+		if state.velocity.y > 0.5:
+			climbed = i
+		if out.brakes == INF and _player.intent.brake_held:
+			out.brakes = float(i - climbed) / _hz
 		out.slammed = out.slammed or _player.kit.slamming
 		if far > HILL_END + 1.0:
 			out.free += int(not state.grounded)
@@ -222,7 +256,38 @@ func _hill() -> void:
 	var ride := await _over_the_hill(HILL_PRESS)
 	_t.check("%d Hz: pressed on the climb, it does not brake there" % _hz, ride.crest > free.crest * 0.97 and ride.crest < free.crest * 1.005, "%.2f m/s, free %.2f" % [ride.crest, free.crest])
 	_t.check("%d Hz: on the flat top the held key is the brake again" % _hz, ride.end < free.end * 0.9, "%.2f m/s at its end, free %.2f" % [ride.end, free.end])
+	_t.check("%d Hz: and no later than 0.2 s after the climb" % _hz, ride.brakes > 0.0 and ride.brakes < 0.2 + 2.5 / _hz, "%.3f s" % ride.brakes)
 	_t.check("%d Hz: and over the edge behind it no slam" % _hz, not ride.slammed and ride.free > 0, str(ride))
+
+
+# Pressed on the ground just past a bump: a brake, also when a later bump throws the ball up a little.
+func _rough() -> void:
+	for speed: float in [16.0, 25.0]:
+		var after := 0
+		var slams := 0
+		for bump in 6:
+			await _put(ROUGH - HEADING * 16.0 + Vector3.UP * 1.02, HEADING * speed)
+			var rose := -1
+			var met := 0
+			var pressed := false
+			for i in int(3.0 * _hz):
+				_source.hold = {"move": Vector2(0.0, 1.0), "brake_held": pressed}
+				await physics_frame
+				var state = _player.state
+				if (_player.ball_position() - ROUGH).dot(HEADING) > ROUGH_END - 4.0:
+					break
+				if state.grounded and state.velocity.y > 0.5:
+					rose = i
+				elif not pressed and state.grounded and rose >= 0 and i - rose <= maxi(1, _hz / 30):
+					rose = -1
+					pressed = met == bump
+					met += 1
+				if pressed and _player.kit.slamming:
+					slams += 1
+					break
+			after += int(pressed)
+		_t.check("%d Hz: premise: at %.0f m/s there are bumps to press after" % [_hz, speed], after >= 4, "%d of 6" % after)
+		_t.eq("%d Hz: at %.0f m/s a press right after a bump in level ground is a brake" % [_hz, speed], slams, 0)
 
 
 func _air() -> void:
