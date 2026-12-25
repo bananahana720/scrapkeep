@@ -17,6 +17,8 @@ const HEAP_AT_M := 14.0
 const SETTLE_S := 3
 const WATCH_S := 8
 const DOOR_AT_M := 70.0
+const STRIKE_AT_M := 5.0
+const STRIKE_S := 6
 
 var _t := T.new("one_place_each_test")
 var _yard := HandsOff.new()
@@ -103,6 +105,19 @@ func _round_a_ball(hz: int) -> void:
 		close += _closer_than(walking, CLOSE_M)
 	_t.check("%d Hz: chasers that circle a ball do not run as one" % hz, pairs > 0 and close <= pairs * 0.02,
 		"%d of %d pairs closer than %.1f m" % [close, pairs, CLOSE_M])
+	# On one spot again, this time near enough to strike at once.
+	var begun := [0, 0]
+	for enemy in _yard.pack:
+		enemy.attack_phase.connect(func(facts: Dictionary):
+			if facts.phase == enemy.PHASE_WINDUP:
+				begun[0] += 1
+				begun[1] += int(_yard.pack.any(func(other) -> bool: return other != enemy and _closer_than([enemy, other], CLOSE_M) > 0)))
+	for enemy in _yard.pack:
+		_yard.put_off(enemy, STRIKE_AT_M)
+		enemy.global_position = _yard.pack[0].global_position
+	for i in STRIKE_S * hz:
+		await _yard.tick()
+	_t.check("%d Hz: no chaser begins a warning inside another" % hz, begun[0] >= 2 and begun[1] == 0, "%d of %d warnings" % [begun[1], begun[0]])
 
 
 # Two waves of one camp and two dispatchers for one spot, sent the way the game sends them.
