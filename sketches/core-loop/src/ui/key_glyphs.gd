@@ -276,7 +276,8 @@ func teach_once(id: String, action: String, mark: Texture2D, at := Vector3.INF) 
 	_lessons[id] = {"action": action, "left": left, "rest": 0.0, "icon": "", "mark": mark, "at": at, "held": false, "once": true}
 
 
-# Says beside the ball what a press has just done: the key of `action`, its picture and the words.
+# Says beside the ball what a press has just done: the key of `action`, its picture and the words. Read once, `id` is known;
+# without one it may come again.
 func answer(id: String, action: String, mark: Texture2D, words: String) -> void:
 	_answer = {"id": id, "action": action, "mark": mark, "words": words, "left": ANSWER_SHOWN, "read": 0.0}
 
@@ -311,10 +312,13 @@ func _lesson_now(delta: float, view: Dictionary, alone: bool) -> String:
 			_lessons.erase(id)
 	for id: String in _lessons:
 		_lessons[id].rest = maxf(0.0, _lessons[id].rest - delta)
-	if not alone or view.get("hushed", false) or view.get("learning_drive", false):
+	if not alone or view.get("learning_drive", false):
 		return ""
 	for id: String in _lessons:
 		var lesson: Dictionary = _lessons[id]
+		# A boss's bar keeps only the lessons that come again.
+		if view.get("card" if lesson.has("once") else "hushed", false):
+			continue
 		if lesson.rest > 0.0 or lesson.held:
 			continue
 		if _was_drawn.has(id) if lesson.has("once") else not _covered.has(id):
@@ -336,12 +340,12 @@ func _answer_now(delta: float, view: Dictionary) -> bool:
 	_answer.left -= delta
 	if _was_drawn.has(ANSWER):
 		_answer.read += delta
-		if _answer.read >= ANSWER_READ and profile.uses(_answer.id) == 0:
+		if _answer.read >= ANSWER_READ and _answer.id != "" and profile.uses(_answer.id) == 0:
 			profile.add_use(_answer.id)
 	if _answer.left <= 0.0 or warned():
 		_answer = {}
 		return false
-	return not view.get("hushed", false)
+	return not view.get("card", false)
 
 
 func returned(verb: String, reason := "") -> void:
@@ -1067,7 +1071,8 @@ func _physics_process(delta: float) -> void:
 	var view := view_of(game.player)
 	view["fight"] = fight_live(game.flow)
 	var busy = game.ctx.get("screen_busy")
-	view["hushed"] = game.hud.boss_bar_up() or busy != null and busy.showing() != ""
+	view["card"] = busy != null and busy.showing() != ""
+	view["hushed"] = game.hud.boss_bar_up() or view["card"]
 	var prey := _far_machine(delta)
 	if prey.is_finite():
 		view["prey"] = prey

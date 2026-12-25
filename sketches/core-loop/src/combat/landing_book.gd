@@ -296,6 +296,12 @@ static func incoming() -> Array:
 	return out
 
 
+# Whether a hit lands within the time a ball is warned of one, however fast the ball is.
+static func due_soon() -> bool:
+	var until := now() + ticks(row().warn)
+	return _entries.values().any(func(entry: Dictionary) -> bool: return entry.tick >= now() and entry.tick <= until)
+
+
 # The machine whose hit lands first, null while none is on its way.
 static func next_striker() -> Node3D:
 	var first: Node3D = null

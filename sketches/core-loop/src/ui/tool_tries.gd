@@ -9,10 +9,14 @@ const LandingBook := preload("res://src/combat/landing_book.gd")
 
 # What a new player's tools do, shown out there: the first time a tool would do something to a thing in view, its key
 # and its picture stand on that thing, and the first use says what it did. Only tools with a "did" in their row
-# (ability_state.gd, active_defs.gd) have either. Each comes once for good, and never before EARLIEST, under a warning
-# or in a Warden's fight. A gun has no key of its own here: the trigger has a lesson already (key_glyphs.gd).
+# (ability_state.gd, active_defs.gd) have either. Each comes once for good, and never before EARLIEST or under a warning.
+# In a fight they come too, between two blows: that is where most tools are used first. A gun has no key of its own here: the trigger has a lesson already (key_glyphs.gd).
 const KEY := "try:"
 const DID := "did:"
+# A line tool used with no line out waits for the hook, and says so.
+const LOADED := "Now hook something"
+# An answer that a warning kept back is still about that press for so long.
+const LATE := 4.0
 const EARLIEST := 30.0
 const LOOK_PERIOD := 0.25
 const REST := 5.0
@@ -29,6 +33,7 @@ var _rest := 0.0
 var _gap := 0.0
 var _look := 0.0
 var _prey: Node3D
+var _late := {}
 
 
 func _init(game_ref, profile_ref, veteran: Callable) -> void:
@@ -37,6 +42,7 @@ func _init(game_ref, profile_ref, veteran: Callable) -> void:
 	_veteran = veteran
 	game.events.run_started.connect(func(_class_id: String): _forget())
 	game.events.active_fired.connect(func(id: String, _at: Vector3, _count: int): _used("active", id))
+	game.events.line_skill_loaded.connect(func(id: String, seconds: float): _tell(AbilityState.LINE, id, "harpoon", LOADED, seconds))
 	game.events.line_skill_fired.connect(func(id: String, _target: Node3D, _at: Vector3, _on: String): _used(AbilityState.LINE, id))
 	game.events.shot_fired.connect(func(id: String, _from: Vector3, _to: Vector3): _used(AbilityState.WEAPON, id))
 
@@ -52,6 +58,12 @@ func step(delta: float, hushed: bool) -> void:
 	_look = maxf(0.0, _look - delta)
 	var keys = game.hud.key_glyphs
 	var speaks := not hushed and may_speak()
+	if not _late.is_empty():
+		_late.left -= delta
+		if _late.left <= 0.0:
+			_late = {}
+		elif speaks:
+			_say()
 	var offer := _offer() if speaks else {}
 	_gap = _gap + delta if offer.is_empty() else 0.0
 	if speaks and offer.is_empty() and _gap <= GAP:
@@ -66,10 +78,10 @@ func step(delta: float, hushed: bool) -> void:
 	keys.teach_once(_now, offer["press"], offer["mark"], offer["at"])
 
 
-# A blow on its way, a red mark or a Warden's fight: nothing is explained now.
+# A blow about to land or a red mark: nothing is explained now.
 func may_speak() -> bool:
-	return game.run.run_time >= EARLIEST and not game.flow.engaged() and not (_veteran.is_valid() and _veteran.call()) \
-		and not game.hud.key_glyphs.warned() and LandingBook.next_striker() == null
+	return game.run.run_time >= EARLIEST and not (_veteran.is_valid() and _veteran.call()) \
+		and not game.hud.key_glyphs.warned() and not LandingBook.due_soon()
 
 
 func _forget() -> void:
@@ -78,6 +90,7 @@ func _forget() -> void:
 	_gap = 0.0
 	_look = 0.0
 	_prey = null
+	_late = {}
 
 
 func _offer() -> Dictionary:
@@ -102,10 +115,10 @@ func _rack_offer() -> Dictionary:
 func _line_offer() -> Dictionary:
 	var player = game.player
 	var id: String = player.abilities.id_of(AbilityState.LINE)
-	if not _open(AbilityState.LINE, id) or profile.uses("harpoon") == 0:
+	var loaded: bool = not game.combat.line_load().is_empty()
+	if not _open(AbilityState.LINE, id) or profile.uses("harpoon") == 0 and not loaded:
 		return {}
 	var kit = player.kit
-	var loaded: bool = not game.combat.line_load().is_empty()
 	var press := ""
 	if loaded:
 		press = "harpoon" if not kit.hooked and player.verb_ready("harpoon") else ""
@@ -140,11 +153,20 @@ func _mark(slot: String, id: String) -> Texture2D:
 
 
 func _used(slot: String, id: String) -> void:
-	if not game.flow.in_play():
-		return
-	if profile.uses(KEY + slot + ":" + id) == 0 and words_of(slot, id) != "":
+	_tell(slot, id, "active" if slot == "active" else "fire", words_of(slot, id), LATE)
+
+
+func _tell(slot: String, id: String, press: String, words: String, seconds: float) -> void:
+	if game.flow.in_play() and words_of(slot, id) != "" and profile.uses(DID + id) == 0:
+		_late = {"slot": slot, "id": id, "press": press, "words": words, "left": seconds}
+
+
+func _say() -> void:
+	var slot: String = _late.slot
+	var id: String = _late.id
+	var done: bool = _late.words != LOADED
+	if done and profile.uses(KEY + slot + ":" + id) == 0:
 		game.hud.key_glyphs.hold(KEY + slot + ":" + id)
 		profile.add_use(KEY + slot + ":" + id)
-	if words_of(slot, id) == "" or profile.uses(DID + id) > 0 or not may_speak():
-		return
-	game.hud.key_glyphs.answer(DID + id, "active" if slot == "active" else "fire", _mark(slot, id), words_of(slot, id))
+	game.hud.key_glyphs.answer(DID + id if done else "", _late.press, _mark(slot, id), _late.words)
+	_late = {}

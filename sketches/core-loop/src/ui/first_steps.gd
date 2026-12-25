@@ -259,7 +259,7 @@ func step(delta: float, stage_card := false) -> void:
 			_add("plate", player.shown_position(), Vector2.ZERO, "streak", [])
 	_teach_turn(delta)
 	if game.get("combat") != null:
-		_tries.step(delta, not _turn.is_empty() or _turn_hushed())
+		_tries.step(delta, not _turn.is_empty() or _others_first())
 	var drawn_now := {}
 	for lesson in shown:
 		drawn_now[lesson["id"]] = true
@@ -485,8 +485,12 @@ func _end_turn() -> void:
 # A Warden, another card or voice line, another lesson, and whatever can be opened right here come first. Behind
 # another key the turn's own waits by itself (key_glyphs.gd).
 func _turn_hushed() -> bool:
+	return game.flow.engaged() or _others_first()
+
+
+func _others_first() -> bool:
 	var busy = game.ctx.get("screen_busy")
-	return not shown.is_empty() or game.flow.engaged() or game.player.thing_in_front() \
+	return not shown.is_empty() or game.player.thing_in_front() \
 		or game.hud.launch_card.showing() or game.hud.holding_dialogue() \
 		or busy != null and (busy.showing() != "" or busy.held_back())
 

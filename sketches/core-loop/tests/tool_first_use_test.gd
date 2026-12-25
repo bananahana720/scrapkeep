@@ -16,7 +16,8 @@ const T := preload("res://tests/support/t.gd")
 # What a new player's tools do is shown at their first use (tool_tries.gd):
 #   - the key and the picture stand on a machine the rack reaches, and on the place the hook would bite for the line;
 #   - the first use says beside the ball what it did, in four words at most, and only once;
-#   - nothing of it before half a minute, under a warning, in a Warden's fight or for who has finished a run;
+#   - nothing of it before half a minute, under a warning or for who has won a run, and a lost one is none;
+#   - an answer that a warning kept back follows it, and in a Warden's fight it comes too;
 #   - a key that stood there its whole time never comes back, in a new run neither;
 #   - the tool in hand has the trigger under it in the row, the others their number;
 #   - none of it slows or turns the ball.
@@ -52,7 +53,7 @@ func _plant(flag: String, was: String, now: String) -> void:
 
 func _run() -> void:
 	_plant("--plant-early", "game.run.run_time >= EARLIEST and ", "")
-	_plant("--plant-warned", " \\\n\t\tand not game.hud.key_glyphs.warned() and LandingBook.next_striker() == null", "")
+	_plant("--plant-warned", " \\\n\t\tand not game.hud.key_glyphs.warned() and not LandingBook.due_soon()", "")
 	_plant("--plant-again", "profile.uses(DID + id) > 0 or ", "")
 	_words()
 	_game = Game.new()
@@ -81,6 +82,7 @@ func _run() -> void:
 	await _quiet()
 	await _once()
 	await _row()
+	await _won()
 	_game.free()
 	quit(_t.verdict())
 
@@ -221,8 +223,8 @@ func _line(hz: int) -> void:
 	await _seen(_key_up, 0.1)
 	_t.eq("%d Hz: with the tool in hand the trigger" % hz, _keys(), ["key_lmb"])
 	await _press({"fire_pressed": true, "fire_held": true})
-	await _seen(_key_up, 0.2)
-	_t.eq("%d Hz: loaded, the hook" % hz, _keys(), ["key_rmb"])
+	_t.check("%d Hz: loaded, it asks for the hook" % hz, await _seen(_answered, 0.3, true) and ToolTries.LOADED in _said(), str(_said()))
+	_t.eq("%d Hz: with the hook's key" % hz, _game.hud.key_glyphs.shown_glyphs(), ["key_rmb"])
 	await _press({"harpoon_pressed": true})
 	_t.check("%d Hz: the throw says what it did" % hz, await _seen(_answered, 1.5, true))
 	_t.check("%d Hz: that the ball goes where one looks" % hz, "Thrown where you look" in _said(), str(_said()))
@@ -262,15 +264,29 @@ func _quiet() -> void:
 	_t.check("a blow on its way takes it down", not await _seen(_key_up, 0.05) or _keys().is_empty(), str(LandingBook.next_striker()))
 	_t.check("and nothing comes before it has landed", not await _seen(_key_up, 0.4), str(LandingBook.next_striker()))
 	_t.check("then it comes back", await _seen(_key_up, 7.0, true))
+	LandingBook.claim(striker, 0.6)
+	await _press({"active_pressed": true})
+	_t.check("a use under a warning says nothing at once", not await _seen(_answered, 0.4))
+	_t.check("but once the blow is over", await _seen(_answered, 1.0, true))
 	_rolling = false
 	striker.free()
 	machine.free()
 
 	await _new_run()
+	_game.flow.warden = _machine(START + Vector3(3.0, -0.5, -14.0))
+	_game.flow.sealed = true
+	_game.events.enemy_struck.emit(_game.flow.warden, "arc", 1.0)
+	_t.check("in a Warden's fight the key comes too", await _seen(_key_up, 1.5, true) and _game.flow.engaged())
+	await _press({"active_pressed": true})
+	_t.check("and the answer", await _seen(_answered, 0.5, true))
+
+	await _new_run()
 	machine = _machine(START + Vector3(3.0, -0.5, -14.0))
 	_game.ctx.profile.add_stat("habit.runs_total", 1.0)
-	_t.check("who has finished a run is taught nothing", not await _seen(_key_up, 1.5))
-	_game.ctx.profile.add_stat("habit.runs_total", -1.0)
+	_game.ctx.profile.add_stat("deaths", 1.0)
+	_t.check("one lost run teaches nobody: the key stands on the machine", await _seen(_key_up, 1.5, true))
+	await _seen(_key_up, 0.3)
+	_t.check("and under the tool, never used", "active_" + ActiveDefs.STARTER in _game.hud.ability_bar.learning, str(_game.hud.ability_bar.learning))
 	machine.free()
 
 
@@ -286,6 +302,14 @@ func _once() -> void:
 	_t.check("and in the next run too", not await _seen(_key_up, 2.0))
 	if is_instance_valid(machine):
 		machine.free()
+
+
+func _won() -> void:
+	await _new_run()
+	_game.ctx.profile.earn("first_win", 1.0)
+	_machine(START + Vector3(3.0, -0.5, -14.0))
+	_t.check("who has won a run is taught nothing", not await _seen(_key_up, 1.5))
+	_t.check("nor has any key to learn", _game.hud.ability_bar.learning.is_empty(), str(_game.hud.ability_bar.learning))
 
 
 func _row() -> void:
