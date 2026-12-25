@@ -357,7 +357,7 @@ func _ride(park: String, start_name: String, arch: int, start: Array, mps: float
 				var lit: int = game.build.gates.lit()
 				if lit >= 0 and absf(aside[lit]) - absf(aside[near]) < RewardGates.LIT_STAY_M:
 					near = lit
-				var in_row: bool = absf(aside[near]) < MOUTH_HALF_M or aside.min() < 0.0 and aside.max() > 0.0
+				var in_row: bool = absf(aside[near]) < RewardGates.REACH_END_M or aside.min() < 0.0 and aside.max() > 0.0
 				if in_row and (is_past >= 0.0 or not _one_way(shown[near])):
 					rolled = shown[near]
 		if line_s < 0.0 and (player.shown_position() - shown[0].at).dot(way) >= 0.0:
