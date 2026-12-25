@@ -96,9 +96,12 @@ const LINK_RADIUS := 0.16
 const CASING_HALF_HEIGHT := 0.10
 const DEPLOYED_PROFILE := 1.5
 const DISC_RADIUS := 1.05
-# The disc is in the air for the last part of the warning and lands as it ends.
-const FLIGHT_S := 0.45
-const FLIGHT_ARC := 2.2
+# The disc is in the air for the last part of the warning: it flies up over the mark, hangs there for a moment and drops,
+# so that it lands as the warning ends.
+const FLIGHT_S := 0.5
+const HANG_HIGH := 3.4
+const OVER_AT := 0.5
+const DROP_AT := 0.75
 
 static func _dress_painted(mat: StandardMaterial3D) -> StandardMaterial3D:
 	mat.albedo_texture = Palette.painted_texture()
@@ -200,9 +203,11 @@ func _fly_disc() -> void:
 		_throw_disc()
 	if not is_instance_valid(_deployed_disc):
 		return
-	var on := _thrown_from.interpolate_with(_deployed_base, minf(u, 1.0))
+	var over := _deployed_base.translated(Vector3.UP * HANG_HIGH)
+	var on := _thrown_from.interpolate_with(over, smoothstep(0.0, OVER_AT, u))
 	on.basis = on.basis * Basis(Vector3.UP, TAU * u * _creature_motion())
-	on.origin += Vector3.UP * FLIGHT_ARC * 4.0 * u * (1.0 - u)
+	var down := clampf((u - DROP_AT) / (1.0 - DROP_AT), 0.0, 1.0)
+	on.origin.y -= HANG_HIGH * down * down
 	_deployed_disc.global_transform = on
 
 
@@ -504,6 +509,18 @@ func _on_end() -> void:
 	if _taken:
 		recover_left = BARE_S
 	_taken = false
+
+
+# The magnet is solid only while it is down.
+func solid_part_out(part: String) -> bool:
+	var striking := solid_pose() == "strike"
+	var spent := solid_pose() == "spent"
+	match part:
+		"tail":
+			return spent
+		"magnet_down":
+			return not striking
+	return not spent
 
 
 func _exit_tree() -> void:

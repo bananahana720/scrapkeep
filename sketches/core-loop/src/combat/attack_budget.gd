@@ -271,7 +271,9 @@ static func ask_if_slow(unit: Node, lead: float) -> bool:
 		return false
 	if not unit.is_inside_tree() or _off(unit):
 		return true
-	if _held(unit) and not unit.is_in_group(ATTACKING):
+	# A thrower the camera has not found yet is clocked out. It must not book: it drops the booking on its next step and
+	# books again, so its blow never comes and its place is never free.
+	if (clocked_out(unit) or _held(unit)) and not unit.is_in_group(ATTACKING):
 		withdraw(unit)
 		return false
 	if LandingBook.slow():

@@ -3,6 +3,7 @@ extends SceneTree
 # PLANT --plant-deployed -> [W1-126 one disc seats at the committed centre]
 # PLANT --plant-floating -> [W1-126 one disc seats at the committed centre]
 # PLANT --plant-no-flight -> [the disc flies from the crane to the marked circle]
+# PLANT --plant-no-flight -> [the disc hangs over the mark before it drops]
 # PLANT --plant-machine-floating -> [machine: W1-126 one disc seats at the committed centre]
 # PLANT --plant-machine-idle-stack -> [machine: WG-1 clock samples]
 # PLANT --plant-machine-keeps-disc -> [machine: WG-4 one disc leaves]
@@ -364,11 +365,16 @@ func _trace(enabled: bool) -> Array:
 		var longest := 0.0
 		for i in range(1, flown.size()):
 			longest = maxf(longest, flown[i].distance_to(flown[i - 1]))
+		var hung := 0
+		for at in flown:
+			hung += int(Vector2(at.x - seat_at.x, at.z - seat_at.z).length() < 0.5 and at.y > seat_at.y + 2.5)
 		var way: float = flown[0].distance_to(seat_at) if not flown.is_empty() else 0.0
 		var per_tick := way / (MagTrapper.FLIGHT_S * Engine.physics_ticks_per_second)
 		_check("the disc flies from the crane to the marked circle", way > 8.0 and flown.size() >= roundi(MagTrapper.FLIGHT_S * Engine.physics_ticks_per_second) - 1
-			and longest < per_tick * 1.7 and flown.back().distance_to(seat_at) < per_tick * 1.7 and above and flight_quiet,
+			and longest < per_tick * 3.3 and flown.back().distance_to(seat_at) < per_tick * 1.7 and above and flight_quiet,
 			"%.1f m in %d frames, at most %.2f m in one, %.2f m to its place as it lands" % [way, flown.size(), longest, flown.back().distance_to(seat_at) if not flown.is_empty() else INF])
+		_check("the disc hangs over the mark before it drops", hung >= ceili(0.15 * Engine.physics_ticks_per_second),
+			"%d frames at %d Hz" % [hung, Engine.physics_ticks_per_second])
 		_check("W1-126 the disc only flies and lies", quiet and deployed != null and deployed.get_ref() == null,
 			"no disc before it is thrown and no remnant after the pit expires")
 		_check("WG-6 unhit pivot identity", pivot_identity, "identity immediately after _pose over %d real physics frames" % FRAMES)
