@@ -160,172 +160,172 @@
 [ext_resource type="Shader" path="res://src/world/water_burst.gdshader" id="137_fv0ob"]
 [ext_resource type="Shader" path="res://src/world/water_burst_floor.gdshader" id="138_6b7av"]
 
-[sub_resource type="PanoramaSkyMaterial" id="PanoramaSkyMaterial_vioty"]
+[sub_resource type="PanoramaSkyMaterial" id="PanoramaSkyMaterial_v8mci"]
 
-[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_n5bpt"]
+[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_vioty"]
 
-[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_vfp2b"]
-color_ramp = SubResource("PlaceholderTexture2D_n5bpt")
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_n5bpt"]
+color_ramp = SubResource("PlaceholderTexture2D_vioty")
+
+[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_vfp2b"]
 
 [sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_mtdfi"]
 
-[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_qyoqu"]
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_qyoqu"]
+scale_curve = SubResource("PlaceholderTexture2D_mtdfi")
+alpha_curve = SubResource("PlaceholderTexture2D_vfp2b")
 
-[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_scil3"]
-scale_curve = SubResource("PlaceholderTexture2D_qyoqu")
-alpha_curve = SubResource("PlaceholderTexture2D_mtdfi")
+[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_scil3"]
 
 [sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_byjj7"]
 
-[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_nfvc2"]
-
-[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_xenwt"]
-scale_curve = SubResource("PlaceholderTexture2D_nfvc2")
-alpha_curve = SubResource("PlaceholderTexture2D_byjj7")
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_nfvc2"]
+scale_curve = SubResource("PlaceholderTexture2D_byjj7")
+alpha_curve = SubResource("PlaceholderTexture2D_scil3")
 turbulence_enabled = true
 
-[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_qviog"]
+[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_xenwt"]
 
-[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_w320d"]
-scale_curve = SubResource("PlaceholderTexture2D_qviog")
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_qviog"]
+scale_curve = SubResource("PlaceholderTexture2D_xenwt")
 
-[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_hh7d0"]
+[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_w320d"]
 
-[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_ekhmu"]
-scale_curve = SubResource("PlaceholderTexture2D_hh7d0")
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_hh7d0"]
+scale_curve = SubResource("PlaceholderTexture2D_w320d")
 turbulence_enabled = true
 
-[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_gmjqp"]
+[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_ekhmu"]
 
-[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_xo581"]
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_gmjqp"]
 emission_shape = 1
 emission_sphere_radius = 1.0
-color_ramp = SubResource("PlaceholderTexture2D_gmjqp")
+color_ramp = SubResource("PlaceholderTexture2D_ekhmu")
+
+[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_xo581"]
 
 [sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_ntk3v"]
 
-[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_ptgdt"]
-
-[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_lkeb4"]
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_ptgdt"]
 emission_shape = 1
 emission_sphere_radius = 1.0
-scale_curve = SubResource("PlaceholderTexture2D_ptgdt")
-alpha_curve = SubResource("PlaceholderTexture2D_ntk3v")
+scale_curve = SubResource("PlaceholderTexture2D_ntk3v")
+alpha_curve = SubResource("PlaceholderTexture2D_xo581")
+
+[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_lkeb4"]
 
 [sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_l6ynr"]
 
-[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_tb68h"]
-
-[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_yccfb"]
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_tb68h"]
 emission_shape = 1
 emission_sphere_radius = 1.0
-scale_curve = SubResource("PlaceholderTexture2D_tb68h")
-alpha_curve = SubResource("PlaceholderTexture2D_l6ynr")
+scale_curve = SubResource("PlaceholderTexture2D_l6ynr")
+alpha_curve = SubResource("PlaceholderTexture2D_lkeb4")
 turbulence_enabled = true
+
+[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_yccfb"]
 
 [sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_haswy"]
 
 [sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_gdp2o"]
 
-[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_k258u"]
-
-[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_0bade"]
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_k258u"]
 emission_shape = 1
 emission_sphere_radius = 1.0
-scale_curve = SubResource("PlaceholderTexture2D_k258u")
-color_ramp = SubResource("PlaceholderTexture2D_gdp2o")
-alpha_curve = SubResource("PlaceholderTexture2D_haswy")
+scale_curve = SubResource("PlaceholderTexture2D_gdp2o")
+color_ramp = SubResource("PlaceholderTexture2D_haswy")
+alpha_curve = SubResource("PlaceholderTexture2D_yccfb")
+
+[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_0bade"]
 
 [sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_tgbsb"]
 
 [sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_y3x0e"]
 
-[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_78jql"]
-
-[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_xdwut"]
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_78jql"]
 emission_shape = 1
 emission_sphere_radius = 1.0
-scale_curve = SubResource("PlaceholderTexture2D_78jql")
-color_ramp = SubResource("PlaceholderTexture2D_y3x0e")
-alpha_curve = SubResource("PlaceholderTexture2D_tgbsb")
+scale_curve = SubResource("PlaceholderTexture2D_y3x0e")
+color_ramp = SubResource("PlaceholderTexture2D_tgbsb")
+alpha_curve = SubResource("PlaceholderTexture2D_0bade")
 turbulence_enabled = true
+
+[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_xdwut"]
 
 [sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_sgw4u"]
 
-[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_8flh3"]
-
-[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_nbi2a"]
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_8flh3"]
 emission_shape = 1
 emission_sphere_radius = 1.0
-scale_curve = SubResource("PlaceholderTexture2D_8flh3")
-color_ramp = SubResource("PlaceholderTexture2D_sgw4u")
+scale_curve = SubResource("PlaceholderTexture2D_sgw4u")
+color_ramp = SubResource("PlaceholderTexture2D_xdwut")
+
+[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_nbi2a"]
 
 [sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_ldhg0"]
 
-[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_s64tq"]
-
-[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_pv1go"]
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_s64tq"]
 emission_shape = 3
 emission_box_extents = Vector3(1, 1, 1)
-scale_curve = SubResource("PlaceholderTexture2D_s64tq")
-alpha_curve = SubResource("PlaceholderTexture2D_ldhg0")
+scale_curve = SubResource("PlaceholderTexture2D_ldhg0")
+alpha_curve = SubResource("PlaceholderTexture2D_nbi2a")
+
+[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_pv1go"]
 
 [sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_jygec"]
 
-[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_csuv8"]
-
-[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_si0d1"]
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_csuv8"]
 emission_shape = 3
 emission_box_extents = Vector3(1, 1, 1)
-scale_curve = SubResource("PlaceholderTexture2D_csuv8")
-alpha_curve = SubResource("PlaceholderTexture2D_jygec")
+scale_curve = SubResource("PlaceholderTexture2D_jygec")
+alpha_curve = SubResource("PlaceholderTexture2D_pv1go")
 turbulence_enabled = true
+
+[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_si0d1"]
 
 [sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_qjyfv"]
 
 [sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_dcidi"]
 
-[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_kh7mb"]
-
-[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_rstsb"]
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_kh7mb"]
 emission_shape = 3
 emission_box_extents = Vector3(1, 1, 1)
-scale_curve = SubResource("PlaceholderTexture2D_kh7mb")
-color_initial_ramp = SubResource("PlaceholderTexture2D_dcidi")
-alpha_curve = SubResource("PlaceholderTexture2D_qjyfv")
+scale_curve = SubResource("PlaceholderTexture2D_dcidi")
+color_initial_ramp = SubResource("PlaceholderTexture2D_qjyfv")
+alpha_curve = SubResource("PlaceholderTexture2D_si0d1")
+
+[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_rstsb"]
 
 [sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_6ywg2"]
 
-[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_rqga3"]
-
-[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_mblhq"]
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_rqga3"]
 emission_shape = 6
 emission_ring_axis = Vector3(0, 0, 1)
 emission_ring_height = 1.0
 emission_ring_radius = 1.0
 emission_ring_inner_radius = 0.0
 emission_ring_cone_angle = 90.0
-scale_curve = SubResource("PlaceholderTexture2D_rqga3")
-alpha_curve = SubResource("PlaceholderTexture2D_6ywg2")
+scale_curve = SubResource("PlaceholderTexture2D_6ywg2")
+alpha_curve = SubResource("PlaceholderTexture2D_rstsb")
 
-[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_32d7y"]
+[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_mblhq"]
 
-[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_py4i1"]
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_32d7y"]
 emission_shape = 6
 emission_ring_axis = Vector3(0, 0, 1)
 emission_ring_height = 1.0
 emission_ring_radius = 1.0
 emission_ring_inner_radius = 0.0
 emission_ring_cone_angle = 90.0
-scale_curve = SubResource("PlaceholderTexture2D_32d7y")
+scale_curve = SubResource("PlaceholderTexture2D_mblhq")
+
+[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_py4i1"]
 
 [sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_52vq8"]
 
 [sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_6y7nd"]
 
-[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_xn00x"]
-
-[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_id6o4"]
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_xn00x"]
 particle_flag_rotate_y = true
 emission_shape = 6
 emission_ring_axis = Vector3(0, 0, 1)
@@ -333,72 +333,72 @@ emission_ring_height = 1.0
 emission_ring_radius = 1.0
 emission_ring_inner_radius = 0.0
 emission_ring_cone_angle = 90.0
-scale_curve = SubResource("PlaceholderTexture2D_xn00x")
-color_initial_ramp = SubResource("PlaceholderTexture2D_6y7nd")
-alpha_curve = SubResource("PlaceholderTexture2D_52vq8")
+scale_curve = SubResource("PlaceholderTexture2D_6y7nd")
+color_initial_ramp = SubResource("PlaceholderTexture2D_52vq8")
+alpha_curve = SubResource("PlaceholderTexture2D_py4i1")
+
+[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_id6o4"]
 
 [sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_x5hls"]
 
-[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_utorr"]
-
-[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_fe7nv"]
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_utorr"]
 particle_flag_align_y = true
-scale_curve = SubResource("PlaceholderTexture2D_utorr")
-alpha_curve = SubResource("PlaceholderTexture2D_x5hls")
+scale_curve = SubResource("PlaceholderTexture2D_x5hls")
+alpha_curve = SubResource("PlaceholderTexture2D_id6o4")
+
+[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_fe7nv"]
 
 [sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_6bkma"]
 
-[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_t4d5s"]
-
-[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_kg8lg"]
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_t4d5s"]
 particle_flag_align_y = true
-scale_curve = SubResource("PlaceholderTexture2D_t4d5s")
-color_ramp = SubResource("PlaceholderTexture2D_6bkma")
+scale_curve = SubResource("PlaceholderTexture2D_6bkma")
+color_ramp = SubResource("PlaceholderTexture2D_fe7nv")
 
-[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_718c6"]
+[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_kg8lg"]
 
-[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_x0vy4"]
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_718c6"]
 particle_flag_align_y = true
-scale_curve = SubResource("PlaceholderTexture2D_718c6")
+scale_curve = SubResource("PlaceholderTexture2D_kg8lg")
+
+[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_x0vy4"]
 
 [sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_2eug7"]
 
-[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_up5yw"]
-
-[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_vqkvq"]
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_up5yw"]
 particle_flag_align_y = true
 emission_shape = 1
 emission_sphere_radius = 1.0
-scale_curve = SubResource("PlaceholderTexture2D_up5yw")
-alpha_curve = SubResource("PlaceholderTexture2D_2eug7")
+scale_curve = SubResource("PlaceholderTexture2D_2eug7")
+alpha_curve = SubResource("PlaceholderTexture2D_x0vy4")
+
+[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_vqkvq"]
 
 [sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_jbwli"]
 
-[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_n3r8j"]
-
-[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_lreec"]
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_n3r8j"]
 particle_flag_align_y = true
 emission_shape = 1
 emission_sphere_radius = 1.0
-scale_curve = SubResource("PlaceholderTexture2D_n3r8j")
-color_ramp = SubResource("PlaceholderTexture2D_jbwli")
+scale_curve = SubResource("PlaceholderTexture2D_jbwli")
+color_ramp = SubResource("PlaceholderTexture2D_vqkvq")
+
+[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_lreec"]
 
 [sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_xjt5q"]
 
-[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_k0wya"]
-
-[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_bvor3"]
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_k0wya"]
 particle_flag_align_y = true
 emission_shape = 3
 emission_box_extents = Vector3(1, 1, 1)
-scale_curve = SubResource("PlaceholderTexture2D_k0wya")
-alpha_curve = SubResource("PlaceholderTexture2D_xjt5q")
+scale_curve = SubResource("PlaceholderTexture2D_xjt5q")
+alpha_curve = SubResource("PlaceholderTexture2D_lreec")
+
+[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_bvor3"]
 
 [sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_7mx3d"]
 
-[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_ue1hi"]
-
-[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_oiv5m"]
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_ue1hi"]
 particle_flag_align_y = true
 emission_shape = 6
 emission_ring_axis = Vector3(0, 0, 1)
@@ -406,16 +406,16 @@ emission_ring_height = 1.0
 emission_ring_radius = 1.0
 emission_ring_inner_radius = 0.0
 emission_ring_cone_angle = 90.0
-scale_curve = SubResource("PlaceholderTexture2D_ue1hi")
-alpha_curve = SubResource("PlaceholderTexture2D_7mx3d")
+scale_curve = SubResource("PlaceholderTexture2D_7mx3d")
+alpha_curve = SubResource("PlaceholderTexture2D_bvor3")
+
+[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_oiv5m"]
 
 [sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_4ggwx"]
 
 [sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_xjhy6"]
 
-[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_l6lgm"]
-
-[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_b56d0"]
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_l6lgm"]
 particle_flag_align_y = true
 emission_shape = 6
 emission_ring_axis = Vector3(0, 0, 1)
@@ -423,58 +423,63 @@ emission_ring_height = 1.0
 emission_ring_radius = 1.0
 emission_ring_inner_radius = 0.0
 emission_ring_cone_angle = 90.0
-scale_curve = SubResource("PlaceholderTexture2D_l6lgm")
-color_ramp = SubResource("PlaceholderTexture2D_xjhy6")
-alpha_curve = SubResource("PlaceholderTexture2D_4ggwx")
+scale_curve = SubResource("PlaceholderTexture2D_xjhy6")
+color_ramp = SubResource("PlaceholderTexture2D_4ggwx")
+alpha_curve = SubResource("PlaceholderTexture2D_oiv5m")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_b56d0"]
+shading_mode = 0
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_kamw6"]
 shading_mode = 0
+distance_fade_mode = 2
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_rwu32"]
 shading_mode = 0
-distance_fade_mode = 2
+texture_filter = 5
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ndwc1"]
 shading_mode = 0
-texture_filter = 5
+vertex_color_use_as_albedo = true
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_qetbk"]
 shading_mode = 0
 vertex_color_use_as_albedo = true
+texture_filter = 5
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_rwnhr"]
 shading_mode = 0
 vertex_color_use_as_albedo = true
-texture_filter = 5
+vertex_color_is_srgb = true
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_p7io1"]
 shading_mode = 0
 vertex_color_use_as_albedo = true
 vertex_color_is_srgb = true
+distance_fade_mode = 2
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_kdyde"]
-shading_mode = 0
-vertex_color_use_as_albedo = true
-vertex_color_is_srgb = true
-distance_fade_mode = 2
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_b7hny"]
+distance_fade_mode = 2
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_8rufa"]
-distance_fade_mode = 2
+uv1_triplanar = true
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ua7w7"]
 uv1_triplanar = true
+distance_fade_mode = 2
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_u8gp8"]
 uv1_triplanar = true
-distance_fade_mode = 2
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_nlggq"]
-uv1_triplanar = true
 uv1_world_triplanar = true
 
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_nlggq"]
+detail_blend_mode = 3
+detail_uv_layer = 1
+
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_aru4n"]
+detail_enabled = true
 detail_blend_mode = 3
 detail_uv_layer = 1
 
@@ -482,47 +487,52 @@ detail_uv_layer = 1
 detail_enabled = true
 detail_blend_mode = 3
 detail_uv_layer = 1
+distance_fade_mode = 2
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_8lrac"]
 detail_enabled = true
 detail_blend_mode = 3
 detail_uv_layer = 1
-distance_fade_mode = 2
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_vatam"]
-detail_enabled = true
-detail_blend_mode = 3
-detail_uv_layer = 1
 texture_filter = 5
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ooy0i"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_vatam"]
 rim_enabled = true
 detail_enabled = true
 detail_blend_mode = 3
 detail_uv_layer = 1
 
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ooy0i"]
+normal_enabled = true
+
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_vx06o"]
 normal_enabled = true
+uv1_triplanar = true
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_l0o64"]
 normal_enabled = true
 uv1_triplanar = true
+distance_fade_mode = 2
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pckbf"]
 normal_enabled = true
 uv1_triplanar = true
-distance_fade_mode = 2
+texture_filter = 5
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_be7jy"]
 normal_enabled = true
 uv1_triplanar = true
+uv1_world_triplanar = true
 texture_filter = 5
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_j2bwt"]
 normal_enabled = true
+detail_enabled = true
+detail_blend_mode = 3
+detail_uv_layer = 1
 uv1_triplanar = true
 uv1_world_triplanar = true
-texture_filter = 5
+uv2_triplanar = true
+uv2_world_triplanar = true
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wc565"]
 normal_enabled = true
@@ -533,6 +543,7 @@ uv1_triplanar = true
 uv1_world_triplanar = true
 uv2_triplanar = true
 uv2_world_triplanar = true
+distance_fade_mode = 2
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_nrhrw"]
 normal_enabled = true
@@ -543,10 +554,11 @@ uv1_triplanar = true
 uv1_world_triplanar = true
 uv2_triplanar = true
 uv2_world_triplanar = true
-distance_fade_mode = 2
+texture_filter = 5
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_e5rjn"]
 normal_enabled = true
+rim_enabled = true
 detail_enabled = true
 detail_blend_mode = 3
 detail_uv_layer = 1
@@ -554,7 +566,6 @@ uv1_triplanar = true
 uv1_world_triplanar = true
 uv2_triplanar = true
 uv2_world_triplanar = true
-texture_filter = 5
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_6xman"]
 normal_enabled = true
@@ -566,62 +577,57 @@ uv1_triplanar = true
 uv1_world_triplanar = true
 uv2_triplanar = true
 uv2_world_triplanar = true
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ifqfc"]
-normal_enabled = true
-rim_enabled = true
-detail_enabled = true
-detail_blend_mode = 3
-detail_uv_layer = 1
-uv1_triplanar = true
-uv1_world_triplanar = true
-uv2_triplanar = true
-uv2_world_triplanar = true
 distance_fade_mode = 2
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_iayih"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ifqfc"]
 normal_enabled = true
 rim_enabled = true
 backlight_enabled = true
 uv1_triplanar = true
 texture_filter = 5
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_butve"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_iayih"]
 emission_operator = 1
 texture_filter = 0
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1k147"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_butve"]
 emission_operator = 1
 uv1_triplanar = true
 texture_filter = 5
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_f0lye"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1k147"]
 emission_operator = 1
 detail_enabled = true
 detail_blend_mode = 3
 detail_uv_layer = 1
 texture_filter = 0
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_sb7nh"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_f0lye"]
 emission_operator = 1
 normal_enabled = true
 uv1_triplanar = true
 texture_filter = 5
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_8y2e6"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_sb7nh"]
 emission_enabled = true
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_juq5l"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_8y2e6"]
 emission_enabled = true
 distance_fade_mode = 2
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_drlw1"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_juq5l"]
 emission_enabled = true
 uv1_triplanar = true
 texture_filter = 5
 
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_drlw1"]
+emission_enabled = true
+detail_blend_mode = 3
+detail_uv_layer = 1
+
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_55h5a"]
 emission_enabled = true
+detail_enabled = true
 detail_blend_mode = 3
 detail_uv_layer = 1
 
@@ -630,48 +636,53 @@ emission_enabled = true
 detail_enabled = true
 detail_blend_mode = 3
 detail_uv_layer = 1
+distance_fade_mode = 2
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_qhukk"]
 emission_enabled = true
 detail_enabled = true
 detail_blend_mode = 3
 detail_uv_layer = 1
-distance_fade_mode = 2
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_fvbak"]
-emission_enabled = true
-detail_enabled = true
-detail_blend_mode = 3
-detail_uv_layer = 1
 texture_filter = 5
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_67hn1"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_fvbak"]
 emission_enabled = true
 rim_enabled = true
 detail_enabled = true
 detail_blend_mode = 3
 detail_uv_layer = 1
 
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_67hn1"]
+emission_enabled = true
+normal_enabled = true
+
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_3ms02"]
 emission_enabled = true
 normal_enabled = true
+uv1_triplanar = true
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_jkxu8"]
 emission_enabled = true
 normal_enabled = true
 uv1_triplanar = true
+distance_fade_mode = 2
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_fnrtj"]
 emission_enabled = true
 normal_enabled = true
 uv1_triplanar = true
-distance_fade_mode = 2
+texture_filter = 5
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_rgkex"]
 emission_enabled = true
 normal_enabled = true
+detail_enabled = true
+detail_blend_mode = 3
+detail_uv_layer = 1
 uv1_triplanar = true
-texture_filter = 5
+uv1_world_triplanar = true
+uv2_triplanar = true
+uv2_world_triplanar = true
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_6sga7"]
 emission_enabled = true
@@ -683,6 +694,7 @@ uv1_triplanar = true
 uv1_world_triplanar = true
 uv2_triplanar = true
 uv2_world_triplanar = true
+distance_fade_mode = 2
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_x8tb8"]
 emission_enabled = true
@@ -694,21 +706,9 @@ uv1_triplanar = true
 uv1_world_triplanar = true
 uv2_triplanar = true
 uv2_world_triplanar = true
-distance_fade_mode = 2
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_alte7"]
-emission_enabled = true
-normal_enabled = true
-detail_enabled = true
-detail_blend_mode = 3
-detail_uv_layer = 1
-uv1_triplanar = true
-uv1_world_triplanar = true
-uv2_triplanar = true
-uv2_world_triplanar = true
 texture_filter = 5
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_e0ba6"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_alte7"]
 emission_enabled = true
 normal_enabled = true
 rim_enabled = true
@@ -721,7 +721,7 @@ uv2_triplanar = true
 uv2_world_triplanar = true
 distance_fade_mode = 2
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_jm33q"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_e0ba6"]
 emission_enabled = true
 emission_operator = 1
 detail_enabled = true
@@ -729,21 +729,21 @@ detail_blend_mode = 3
 detail_uv_layer = 1
 texture_filter = 0
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_npxu3"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_jm33q"]
 emission_enabled = true
 emission_operator = 1
 normal_enabled = true
 uv1_triplanar = true
 texture_filter = 5
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_odmkw"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_npxu3"]
 metallic_texture_channel = 2
 roughness_texture_channel = 1
 emission_operator = 1
 rim_enabled = true
 texture_filter = 0
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_rme21"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_odmkw"]
 metallic_texture_channel = 2
 roughness_texture_channel = 1
 emission_operator = 1
@@ -751,31 +751,35 @@ emission_on_uv2 = true
 rim_enabled = true
 texture_filter = 0
 distance_fade_mode = 2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_rme21"]
+metallic_texture_channel = 2
+roughness_texture_channel = 1
+emission_enabled = true
+emission_operator = 1
+rim_enabled = true
+texture_filter = 0
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hnp7b"]
 metallic_texture_channel = 2
 roughness_texture_channel = 1
 emission_enabled = true
 emission_operator = 1
-rim_enabled = true
-texture_filter = 0
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_s761h"]
-metallic_texture_channel = 2
-roughness_texture_channel = 1
-emission_enabled = true
-emission_operator = 1
 emission_on_uv2 = true
 rim_enabled = true
 texture_filter = 0
 distance_fade_mode = 2
 
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_s761h"]
+vertex_color_use_as_albedo = true
+
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_8hu3j"]
 vertex_color_use_as_albedo = true
+distance_fade_mode = 2
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_n2avw"]
 vertex_color_use_as_albedo = true
-distance_fade_mode = 2
+texture_filter = 5
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_jt41l"]
 vertex_color_use_as_albedo = true
@@ -53425,4 +53429,4 @@ shader_parameter/tint = Color(0, 0, 0, 1)
 
 [resource]
 script = ExtResource("65_b4e7q")
-materials = Array[Material]([SubResource("PanoramaSkyMaterial_vioty"), SubResource("ParticleProcessMaterial_vfp2b"), SubResource("ParticleProcessMaterial_scil3"), SubResource("ParticleProcessMaterial_xenwt"), SubResource("ParticleProcessMaterial_w320d"), SubResource("ParticleProcessMaterial_ekhmu"), SubResource("ParticleProcessMaterial_xo581"), SubResource("ParticleProcessMaterial_lkeb4"), SubResource("ParticleProcessMaterial_yccfb"), SubResource("ParticleProcessMaterial_0bade"), SubResource("ParticleProcessMaterial_xdwut"), SubResource("ParticleProcessMaterial_nbi2a"), SubResource("ParticleProcessMaterial_pv1go"), SubResource("ParticleProcessMaterial_si0d1"), SubResource("ParticleProcessMaterial_rstsb"), SubResource("ParticleProcessMaterial_mblhq"), SubResource("ParticleProcessMaterial_py4i1"), SubResource("ParticleProcessMaterial_id6o4"), SubResource("ParticleProcessMaterial_fe7nv"), SubResource("ParticleProcessMaterial_kg8lg"), SubResource("ParticleProcessMaterial_x0vy4"), SubResource("ParticleProcessMaterial_vqkvq"), SubResource("ParticleProcessMaterial_lreec"), SubResource("ParticleProcessMaterial_bvor3"), SubResource("ParticleProcessMaterial_oiv5m"), SubResource("ParticleProcessMaterial_b56d0"), SubResource("StandardMaterial3D_kamw6"), SubResource("StandardMaterial3D_rwu32"), SubResource("StandardMaterial3D_ndwc1"), SubResource("StandardMaterial3D_qetbk"), SubResource("StandardMaterial3D_rwnhr"), SubResource("StandardMaterial3D_p7io1"), SubResource("StandardMaterial3D_kdyde"), SubResource("StandardMaterial3D_b7hny"), SubResource("StandardMaterial3D_8rufa"), SubResource("StandardMaterial3D_ua7w7"), SubResource("StandardMaterial3D_u8gp8"), SubResource("StandardMaterial3D_nlggq"), SubResource("StandardMaterial3D_aru4n"), SubResource("StandardMaterial3D_yagwn"), SubResource("StandardMaterial3D_8lrac"), SubResource("StandardMaterial3D_vatam"), SubResource("StandardMaterial3D_ooy0i"), SubResource("StandardMaterial3D_vx06o"), SubResource("StandardMaterial3D_l0o64"), SubResource("StandardMaterial3D_pckbf"), SubResource("StandardMaterial3D_be7jy"), SubResource("StandardMaterial3D_j2bwt"), SubResource("StandardMaterial3D_wc565"), SubResource("StandardMaterial3D_nrhrw"), SubResource("StandardMaterial3D_e5rjn"), SubResource("StandardMaterial3D_6xman"), SubResource("StandardMaterial3D_ifqfc"), SubResource("StandardMaterial3D_iayih"), SubResource("StandardMaterial3D_butve"), SubResource("StandardMaterial3D_1k147"), SubResource("StandardMaterial3D_f0lye"), SubResource("StandardMaterial3D_sb7nh"), SubResource("StandardMaterial3D_8y2e6"), SubResource("StandardMaterial3D_juq5l"), SubResource("StandardMaterial3D_drlw1"), SubResource("StandardMaterial3D_55h5a"), SubResource("StandardMaterial3D_f731t"), SubResource("StandardMaterial3D_qhukk"), SubResource("StandardMaterial3D_fvbak"), SubResource("StandardMaterial3D_67hn1"), SubResource("StandardMaterial3D_3ms02"), SubResource("StandardMaterial3D_jkxu8"), SubResource("StandardMaterial3D_fnrtj"), SubResource("StandardMaterial3D_rgkex"), SubResource("StandardMaterial3D_6sga7"), SubResource("StandardMaterial3D_x8tb8"), SubResource("StandardMaterial3D_alte7"), SubResource("StandardMaterial3D_e0ba6"), SubResource("StandardMaterial3D_jm33q"), SubResource("StandardMaterial3D_npxu3"), SubResource("StandardMaterial3D_odmkw"), SubResource("StandardMaterial3D_rme21"), SubResource("StandardMaterial3D_hnp7b"), SubResource("StandardMaterial3D_s761h"), SubResource("StandardMaterial3D_8hu3j"), SubResource("StandardMaterial3D_n2avw"), SubResource("StandardMaterial3D_jt41l"), SubResource("StandardMaterial3D_80g3y"), SubResource("StandardMaterial3D_31xt7"), SubResource("StandardMaterial3D_ev1hn"), SubResource("StandardMaterial3D_ahnvr"), SubResource("StandardMaterial3D_cmltp"), SubResource("StandardMaterial3D_mas38"), SubResource("StandardMaterial3D_s4wr6"), SubResource("StandardMaterial3D_cvi1k"), SubResource("StandardMaterial3D_cjtw6"), SubResource("StandardMaterial3D_acoxu"), SubResource("StandardMaterial3D_7md72"), SubResource("StandardMaterial3D_dbs2g"), SubResource("StandardMaterial3D_q064m"), SubResource("StandardMaterial3D_eiyh6"), SubResource("StandardMaterial3D_6hoxg"), SubResource("StandardMaterial3D_3cdyo"), SubResource("StandardMaterial3D_rix0d"), SubResource("StandardMaterial3D_35c32"), SubResource("StandardMaterial3D_w0vpa"), SubResource("StandardMaterial3D_t46rq"), SubResource("StandardMaterial3D_27l3a"), SubResource("StandardMaterial3D_51lrg"), SubResource("StandardMaterial3D_onxee"), SubResource("StandardMaterial3D_pcn5q"), SubResource("StandardMaterial3D_t3ogg"), SubResource("StandardMaterial3D_2fgmp"), SubResource("StandardMaterial3D_fp5t3"), SubResource("StandardMaterial3D_na7ce"), SubResource("StandardMaterial3D_pai8h"), SubResource("StandardMaterial3D_1hvjw"), SubResource("StandardMaterial3D_pp86l"), SubResource("StandardMaterial3D_arhj7"), SubResource("StandardMaterial3D_f3htu"), SubResource("StandardMaterial3D_uxlkm"), SubResource("StandardMaterial3D_woptw"), SubResource("StandardMaterial3D_iuoyx"), SubResource("StandardMaterial3D_0ps5y"), SubResource("StandardMaterial3D_wbb2h"), SubResource("StandardMaterial3D_bonxq"), SubResource("StandardMaterial3D_qs4ob"), SubResource("StandardMaterial3D_l5kx8"), SubResource("StandardMaterial3D_6np2h"), SubResource("StandardMaterial3D_1k2rt"), SubResource("StandardMaterial3D_d8o7o"), SubResource("StandardMaterial3D_yxrbf"), SubResource("StandardMaterial3D_o3tjt"), SubResource("StandardMaterial3D_alhio"), SubResource("StandardMaterial3D_kl2hp"), SubResource("StandardMaterial3D_u4ctw"), SubResource("StandardMaterial3D_7h3c1"), SubResource("StandardMaterial3D_vrs0q"), SubResource("StandardMaterial3D_q2hax"), SubResource("StandardMaterial3D_ncqj3"), SubResource("StandardMaterial3D_vm0d1"), SubResource("StandardMaterial3D_w07bi"), SubResource("StandardMaterial3D_jpy4s"), SubResource("StandardMaterial3D_21lbr"), SubResource("StandardMaterial3D_1xavh"), SubResource("StandardMaterial3D_q1tqb"), SubResource("StandardMaterial3D_afcl2"), SubResource("StandardMaterial3D_q1hub"), SubResource("StandardMaterial3D_hetmu"), SubResource("StandardMaterial3D_x02hq"), SubResource("StandardMaterial3D_1u7vf"), SubResource("StandardMaterial3D_6i22i"), SubResource("StandardMaterial3D_yaft6"), SubResource("StandardMaterial3D_d3rg2"), SubResource("StandardMaterial3D_yrveq"), SubResource("StandardMaterial3D_hb4a2"), SubResource("StandardMaterial3D_np66p"), SubResource("StandardMaterial3D_6a3tk"), SubResource("StandardMaterial3D_pyelx"), SubResource("StandardMaterial3D_qnoir"), SubResource("StandardMaterial3D_2jebr"), SubResource("StandardMaterial3D_ktc4f"), SubResource("StandardMaterial3D_0m6r6"), SubResource("StandardMaterial3D_4hd3w"), SubResource("StandardMaterial3D_r2t6l"), SubResource("StandardMaterial3D_6ruwe"), SubResource("StandardMaterial3D_26hxg"), SubResource("StandardMaterial3D_3kvli"), SubResource("StandardMaterial3D_t4k2j"), SubResource("StandardMaterial3D_mnphf"), SubResource("StandardMaterial3D_ori3i"), SubResource("StandardMaterial3D_ytnm8"), SubResource("StandardMaterial3D_p8rmv"), SubResource("StandardMaterial3D_sg4yt"), SubResource("StandardMaterial3D_fy1h0"), SubResource("StandardMaterial3D_t15qt"), SubResource("StandardMaterial3D_cwwo2"), SubResource("StandardMaterial3D_kf0e5"), SubResource("StandardMaterial3D_c1ia5"), SubResource("StandardMaterial3D_kfb2k"), SubResource("StandardMaterial3D_syurs"), SubResource("StandardMaterial3D_4hh7q"), SubResource("StandardMaterial3D_vitmf"), SubResource("StandardMaterial3D_n3ile"), SubResource("StandardMaterial3D_7vodw"), SubResource("StandardMaterial3D_s32x5"), SubResource("StandardMaterial3D_57r0i"), SubResource("StandardMaterial3D_ri636"), SubResource("StandardMaterial3D_r6og2"), SubResource("StandardMaterial3D_swn6x"), SubResource("StandardMaterial3D_31jh1"), SubResource("StandardMaterial3D_xw6i5"), SubResource("StandardMaterial3D_k23xn"), SubResource("StandardMaterial3D_e1gv8"), SubResource("StandardMaterial3D_nhvsy"), SubResource("StandardMaterial3D_o2gmt"), SubResource("StandardMaterial3D_8h7ag"), SubResource("StandardMaterial3D_l1p3w"), SubResource("StandardMaterial3D_x8vmd"), SubResource("StandardMaterial3D_gq8h8"), SubResource("StandardMaterial3D_26kkq"), SubResource("StandardMaterial3D_0hemv"), SubResource("StandardMaterial3D_7pcuj"), SubResource("StandardMaterial3D_fqu8t"), SubResource("StandardMaterial3D_a18a3"), SubResource("StandardMaterial3D_823vs"), SubResource("StandardMaterial3D_21jln"), SubResource("StandardMaterial3D_1vn7s"), SubResource("StandardMaterial3D_ycv4l"), SubResource("StandardMaterial3D_0cxih"), SubResource("StandardMaterial3D_6kp06"), SubResource("StandardMaterial3D_xvocq"), SubResource("StandardMaterial3D_w8wbi"), SubResource("StandardMaterial3D_vw3ut"), SubResource("StandardMaterial3D_x6q7j"), SubResource("StandardMaterial3D_fc8b3"), SubResource("StandardMaterial3D_ywcck"), SubResource("StandardMaterial3D_i8pjb"), SubResource("StandardMaterial3D_lplc6"), SubResource("StandardMaterial3D_ajbji"), SubResource("StandardMaterial3D_diafq"), SubResource("StandardMaterial3D_g2b8o"), SubResource("StandardMaterial3D_lep4s"), SubResource("StandardMaterial3D_bxt63"), SubResource("StandardMaterial3D_mmtjy"), SubResource("StandardMaterial3D_vedkc"), SubResource("StandardMaterial3D_8tiow"), SubResource("StandardMaterial3D_ryadj"), SubResource("StandardMaterial3D_ysuad"), SubResource("StandardMaterial3D_d44ot"), SubResource("StandardMaterial3D_ummaw"), SubResource("StandardMaterial3D_prm68"), SubResource("StandardMaterial3D_af5xx"), SubResource("StandardMaterial3D_m5fhf"), SubResource("StandardMaterial3D_0kdip"), SubResource("StandardMaterial3D_37nop"), SubResource("StandardMaterial3D_ixvwa"), SubResource("StandardMaterial3D_1tyem"), SubResource("StandardMaterial3D_kr83v"), SubResource("StandardMaterial3D_8jt1s"), SubResource("StandardMaterial3D_k7ldk"), SubResource("StandardMaterial3D_ofsj6"), SubResource("StandardMaterial3D_n0i75"), SubResource("StandardMaterial3D_on6u1"), SubResource("StandardMaterial3D_em75s"), SubResource("StandardMaterial3D_ecdab"), SubResource("StandardMaterial3D_x3b6v"), SubResource("StandardMaterial3D_kp7nj"), SubResource("StandardMaterial3D_gn1oc"), SubResource("StandardMaterial3D_wc3ax"), SubResource("StandardMaterial3D_a0i2h"), SubResource("StandardMaterial3D_6w80q"), SubResource("StandardMaterial3D_deuc5"), SubResource("StandardMaterial3D_45le2"), SubResource("ShaderMaterial_efeck"), SubResource("ShaderMaterial_c0ir4"), SubResource("ShaderMaterial_kpds5"), SubResource("ShaderMaterial_auhc1"), SubResource("ShaderMaterial_ii4fs"), SubResource("ShaderMaterial_ecw21"), SubResource("ShaderMaterial_84ysw"), SubResource("ShaderMaterial_7vlg6"), SubResource("ShaderMaterial_mfk0x"), SubResource("ShaderMaterial_c45xy"), SubResource("ShaderMaterial_8g8uf"), SubResource("ShaderMaterial_clhgc"), SubResource("ShaderMaterial_hok4j"), SubResource("ShaderMaterial_kurpg"), SubResource("ShaderMaterial_equ8c"), SubResource("ShaderMaterial_df1tr"), SubResource("ShaderMaterial_ats15"), SubResource("ShaderMaterial_vf2si"), SubResource("ShaderMaterial_vflss"), SubResource("ShaderMaterial_d2b7p"), SubResource("ShaderMaterial_j5ava"), SubResource("ShaderMaterial_i28dm"), SubResource("ShaderMaterial_3jmgw"), SubResource("ShaderMaterial_4xkcf"), SubResource("ShaderMaterial_oj8aw"), SubResource("ShaderMaterial_2xqjo"), SubResource("ShaderMaterial_xsmsu"), SubResource("ShaderMaterial_1usnt"), SubResource("ShaderMaterial_fsjik"), SubResource("ShaderMaterial_hbahe"), SubResource("ShaderMaterial_34f1c"), SubResource("ShaderMaterial_tvle6"), SubResource("ShaderMaterial_jcnn5"), SubResource("ShaderMaterial_n0ika"), SubResource("ShaderMaterial_ir5ur"), SubResource("ShaderMaterial_a4gvq"), SubResource("ShaderMaterial_c4qkt"), SubResource("ShaderMaterial_q2xwy"), SubResource("ShaderMaterial_wsbk0"), SubResource("ShaderMaterial_oel8x"), SubResource("ShaderMaterial_t8j4x"), SubResource("ShaderMaterial_phvq1"), SubResource("ShaderMaterial_4xni4"), SubResource("ShaderMaterial_hxibe"), SubResource("ShaderMaterial_8smkf"), SubResource("ShaderMaterial_hcgax"), SubResource("ShaderMaterial_r6ulu"), SubResource("ShaderMaterial_637h1"), SubResource("ShaderMaterial_trkop"), SubResource("ShaderMaterial_l213x"), SubResource("ShaderMaterial_y8t7m"), SubResource("ShaderMaterial_k1t7x"), SubResource("ShaderMaterial_n3ots"), SubResource("ShaderMaterial_ukrrl"), SubResource("ShaderMaterial_m7fta"), SubResource("ShaderMaterial_w2ci6"), SubResource("ShaderMaterial_0jno2"), SubResource("ShaderMaterial_g0hk1"), SubResource("ShaderMaterial_ww4ua"), SubResource("ShaderMaterial_udrvw"), SubResource("ShaderMaterial_5tuwt"), SubResource("ShaderMaterial_hariu"), SubResource("ShaderMaterial_3gpuo"), SubResource("ShaderMaterial_i2u4k"), SubResource("ShaderMaterial_epc55"), SubResource("ShaderMaterial_dq6o7"), SubResource("ShaderMaterial_j1r1d"), SubResource("ShaderMaterial_4uogi"), SubResource("ShaderMaterial_xk18u"), SubResource("ShaderMaterial_pdn2m"), SubResource("ShaderMaterial_k6lri"), SubResource("ShaderMaterial_s80lm"), SubResource("ShaderMaterial_6sgdg"), SubResource("ShaderMaterial_k7ch0"), SubResource("ShaderMaterial_omeks"), SubResource("ShaderMaterial_n3tk4"), SubResource("ShaderMaterial_yjhg4"), SubResource("ShaderMaterial_1xv88"), SubResource("ShaderMaterial_42m7q"), SubResource("ShaderMaterial_an2xw"), SubResource("ShaderMaterial_8r81p"), SubResource("ShaderMaterial_inqrq"), SubResource("ShaderMaterial_erpe5"), SubResource("ShaderMaterial_s4xit"), SubResource("ShaderMaterial_l4pre"), SubResource("ShaderMaterial_tr5c7"), SubResource("ShaderMaterial_fuotg"), SubResource("ShaderMaterial_m1cd8"), SubResource("ShaderMaterial_eh03h"), SubResource("ShaderMaterial_n4ghd"), SubResource("ShaderMaterial_1n04t"), SubResource("ShaderMaterial_kukp0"), SubResource("ShaderMaterial_wewiu"), SubResource("ShaderMaterial_x22j8"), SubResource("ShaderMaterial_6m4hk"), SubResource("ShaderMaterial_utah7"), SubResource("ShaderMaterial_rtcmv"), SubResource("ShaderMaterial_ka3jm"), SubResource("ShaderMaterial_08vo4"), SubResource("ShaderMaterial_wobmn"), SubResource("ShaderMaterial_2ys25"), SubResource("ShaderMaterial_lcxgh"), SubResource("ShaderMaterial_pux8s"), SubResource("ShaderMaterial_qohva"), SubResource("ShaderMaterial_f46uh"), SubResource("ShaderMaterial_gm6mg"), SubResource("ShaderMaterial_rvyuu"), SubResource("ShaderMaterial_3nlqq"), SubResource("ShaderMaterial_x61va"), SubResource("ShaderMaterial_w7tev"), SubResource("ShaderMaterial_pkon0"), SubResource("ShaderMaterial_tv46g"), SubResource("ShaderMaterial_5r5f5"), SubResource("ShaderMaterial_5ngwc"), SubResource("ShaderMaterial_so7l1"), SubResource("ShaderMaterial_bxheb"), SubResource("ShaderMaterial_3fgxv"), SubResource("ShaderMaterial_rnlof"), SubResource("ShaderMaterial_tpopb"), SubResource("ShaderMaterial_qqogv"), SubResource("ShaderMaterial_xegdj"), SubResource("ShaderMaterial_eu3cp"), SubResource("ShaderMaterial_ccnpi"), SubResource("ShaderMaterial_7gclq"), SubResource("ShaderMaterial_rthog"), SubResource("ShaderMaterial_s8c4t"), SubResource("ShaderMaterial_w8ilh"), SubResource("ShaderMaterial_fnaqd"), SubResource("ShaderMaterial_h5g0x"), SubResource("ShaderMaterial_6n62h"), SubResource("ShaderMaterial_gqpts"), SubResource("ShaderMaterial_utndc"), SubResource("ShaderMaterial_irhlw"), SubResource("ShaderMaterial_5qqyt"), SubResource("ShaderMaterial_qr06n"), SubResource("ShaderMaterial_p4hon"), SubResource("ShaderMaterial_wiout"), SubResource("ShaderMaterial_awl8j"), SubResource("ShaderMaterial_c57ol"), SubResource("ShaderMaterial_1jefa"), SubResource("ShaderMaterial_ydv0m"), SubResource("ShaderMaterial_k7gfs"), SubResource("ShaderMaterial_w51lq"), SubResource("ShaderMaterial_bv2lj"), SubResource("ShaderMaterial_7qfoa"), SubResource("ShaderMaterial_j5e7m"), SubResource("ShaderMaterial_5q53g"), SubResource("ShaderMaterial_mdi0g"), SubResource("ShaderMaterial_4wplc"), SubResource("ShaderMaterial_k0qg7"), SubResource("ShaderMaterial_155wq"), SubResource("ShaderMaterial_a2mm0"), SubResource("ShaderMaterial_lfnxa"), SubResource("ShaderMaterial_wayie"), SubResource("ShaderMaterial_27ytx"), SubResource("ShaderMaterial_sv47k"), SubResource("ShaderMaterial_2iy4i"), SubResource("ShaderMaterial_tfnho"), SubResource("ShaderMaterial_dwx2n"), SubResource("ShaderMaterial_35yyi"), SubResource("ShaderMaterial_fng2p"), SubResource("ShaderMaterial_y1kac"), SubResource("ShaderMaterial_l05yg"), SubResource("ShaderMaterial_nhj3h"), SubResource("ShaderMaterial_6w3s5"), SubResource("ShaderMaterial_p41y1"), SubResource("ShaderMaterial_188yy"), SubResource("ShaderMaterial_8w0bj"), SubResource("ShaderMaterial_redye"), SubResource("ShaderMaterial_troev"), SubResource("ShaderMaterial_gulfv"), SubResource("ShaderMaterial_iap8o"), SubResource("ShaderMaterial_exso6"), SubResource("ShaderMaterial_68x3h"), SubResource("ShaderMaterial_fbp65"), SubResource("ShaderMaterial_yovwe"), SubResource("ShaderMaterial_vn516"), SubResource("ShaderMaterial_fahit"), SubResource("ShaderMaterial_ctfrj"), SubResource("ShaderMaterial_jhcx0"), SubResource("ShaderMaterial_edkvq"), SubResource("ShaderMaterial_w22um"), SubResource("ShaderMaterial_leq3h"), SubResource("ShaderMaterial_k1nso"), SubResource("ShaderMaterial_2eesc"), SubResource("ShaderMaterial_7ooys"), SubResource("ShaderMaterial_wiq7r"), SubResource("ShaderMaterial_bamkk"), SubResource("ShaderMaterial_lsf78"), SubResource("ShaderMaterial_aya0y"), SubResource("ShaderMaterial_88g0b"), SubResource("ShaderMaterial_x565t"), SubResource("ShaderMaterial_8b6ws"), SubResource("ShaderMaterial_4ouwo"), SubResource("ShaderMaterial_gjxq6"), SubResource("ShaderMaterial_sdvpt"), SubResource("ShaderMaterial_4yxkg"), SubResource("ShaderMaterial_c18e2"), SubResource("ShaderMaterial_337ek"), SubResource("ShaderMaterial_phfgu"), SubResource("ShaderMaterial_dmtmv"), SubResource("ShaderMaterial_2x0uo"), SubResource("ShaderMaterial_sk3yn"), SubResource("ShaderMaterial_8amr0"), SubResource("ShaderMaterial_odovy"), SubResource("ShaderMaterial_tldff"), SubResource("ShaderMaterial_ixsm5"), SubResource("ShaderMaterial_nocol"), SubResource("ShaderMaterial_7rwuv"), SubResource("ShaderMaterial_hx24h"), SubResource("ShaderMaterial_kenle"), SubResource("ShaderMaterial_syisr"), SubResource("ShaderMaterial_qkcau"), SubResource("ShaderMaterial_o864m"), SubResource("ShaderMaterial_bb863"), SubResource("ShaderMaterial_ifnf8"), SubResource("ShaderMaterial_mpotd"), SubResource("ShaderMaterial_inc45"), SubResource("ShaderMaterial_lpaoq"), SubResource("ShaderMaterial_xccku"), SubResource("ShaderMaterial_v8rk2"), SubResource("ShaderMaterial_w0cyd"), SubResource("ShaderMaterial_feaos"), SubResource("ShaderMaterial_x670p"), SubResource("ShaderMaterial_1ylo1"), SubResource("ShaderMaterial_mgwop"), SubResource("ShaderMaterial_28dnl"), SubResource("ShaderMaterial_hlffy"), SubResource("ShaderMaterial_7sg1e"), SubResource("ShaderMaterial_du3wx"), SubResource("ShaderMaterial_a0ss7"), SubResource("ShaderMaterial_3hylq"), SubResource("ShaderMaterial_cf212"), SubResource("ShaderMaterial_3wrtc"), SubResource("ShaderMaterial_ubgm4"), SubResource("ShaderMaterial_2nk4n"), SubResource("ShaderMaterial_ap3cp"), SubResource("ShaderMaterial_4ajba"), SubResource("ShaderMaterial_877ti"), SubResource("ShaderMaterial_w86b0"), SubResource("ShaderMaterial_qewy1"), SubResource("ShaderMaterial_dnvhf"), SubResource("ShaderMaterial_o5rf0"), SubResource("ShaderMaterial_giy3w"), SubResource("ShaderMaterial_le5eo"), SubResource("ShaderMaterial_v52jw"), SubResource("ShaderMaterial_feejc"), SubResource("ShaderMaterial_5onr0"), SubResource("ShaderMaterial_lsfvk"), SubResource("ShaderMaterial_y2a2x"), SubResource("ShaderMaterial_f2u2g"), SubResource("ShaderMaterial_y1p4f"), SubResource("ShaderMaterial_yofei"), SubResource("ShaderMaterial_guaw2"), SubResource("ShaderMaterial_5e1pb"), SubResource("ShaderMaterial_2wsuk"), SubResource("ShaderMaterial_c70vx"), SubResource("ShaderMaterial_bloyk"), SubResource("ShaderMaterial_qcycd"), SubResource("ShaderMaterial_j60gt"), SubResource("ShaderMaterial_qapet"), SubResource("ShaderMaterial_8t1am"), SubResource("ShaderMaterial_i7lf5"), SubResource("ShaderMaterial_0hga5"), SubResource("ShaderMaterial_aeovf"), SubResource("ShaderMaterial_pjabg"), SubResource("ShaderMaterial_s30mx"), SubResource("ShaderMaterial_2oov4"), SubResource("ShaderMaterial_7lfdj"), SubResource("ShaderMaterial_1nvcl"), SubResource("ShaderMaterial_l7h8w"), SubResource("ShaderMaterial_l06yb"), SubResource("ShaderMaterial_fheam"), SubResource("ShaderMaterial_hxweh"), SubResource("ShaderMaterial_lk0ao"), SubResource("ShaderMaterial_11xvk"), SubResource("ShaderMaterial_ra8kq"), SubResource("ShaderMaterial_1tuto"), SubResource("ShaderMaterial_njtlb"), SubResource("ShaderMaterial_mi61y"), SubResource("ShaderMaterial_f1ju3"), SubResource("ShaderMaterial_ssdj6"), SubResource("ShaderMaterial_b26nm"), SubResource("ShaderMaterial_dqm4g"), SubResource("ShaderMaterial_3qne8"), SubResource("ShaderMaterial_2u0xc"), SubResource("ShaderMaterial_g3ksg"), SubResource("ShaderMaterial_fv5xm"), SubResource("ShaderMaterial_23cre"), SubResource("ShaderMaterial_kfpcl"), SubResource("ShaderMaterial_km1j0"), SubResource("ShaderMaterial_vvw2b"), SubResource("ShaderMaterial_isluh"), SubResource("ShaderMaterial_1p4u2"), SubResource("ShaderMaterial_urmwc"), SubResource("ShaderMaterial_jvmyl"), SubResource("ShaderMaterial_6arie"), SubResource("ShaderMaterial_nd0bh"), SubResource("ShaderMaterial_m1wcu"), SubResource("ShaderMaterial_hwu7i"), SubResource("ShaderMaterial_f8s0d"), SubResource("ShaderMaterial_tj2o7"), SubResource("ShaderMaterial_njxaa"), SubResource("ShaderMaterial_4bxkg")])
+materials = Array[Material]([SubResource("PanoramaSkyMaterial_v8mci"), SubResource("ParticleProcessMaterial_n5bpt"), SubResource("ParticleProcessMaterial_qyoqu"), SubResource("ParticleProcessMaterial_nfvc2"), SubResource("ParticleProcessMaterial_qviog"), SubResource("ParticleProcessMaterial_hh7d0"), SubResource("ParticleProcessMaterial_gmjqp"), SubResource("ParticleProcessMaterial_ptgdt"), SubResource("ParticleProcessMaterial_tb68h"), SubResource("ParticleProcessMaterial_k258u"), SubResource("ParticleProcessMaterial_78jql"), SubResource("ParticleProcessMaterial_8flh3"), SubResource("ParticleProcessMaterial_s64tq"), SubResource("ParticleProcessMaterial_csuv8"), SubResource("ParticleProcessMaterial_kh7mb"), SubResource("ParticleProcessMaterial_rqga3"), SubResource("ParticleProcessMaterial_32d7y"), SubResource("ParticleProcessMaterial_xn00x"), SubResource("ParticleProcessMaterial_utorr"), SubResource("ParticleProcessMaterial_t4d5s"), SubResource("ParticleProcessMaterial_718c6"), SubResource("ParticleProcessMaterial_up5yw"), SubResource("ParticleProcessMaterial_n3r8j"), SubResource("ParticleProcessMaterial_k0wya"), SubResource("ParticleProcessMaterial_ue1hi"), SubResource("ParticleProcessMaterial_l6lgm"), SubResource("StandardMaterial3D_b56d0"), SubResource("StandardMaterial3D_kamw6"), SubResource("StandardMaterial3D_rwu32"), SubResource("StandardMaterial3D_ndwc1"), SubResource("StandardMaterial3D_qetbk"), SubResource("StandardMaterial3D_rwnhr"), SubResource("StandardMaterial3D_p7io1"), SubResource("StandardMaterial3D_kdyde"), SubResource("StandardMaterial3D_b7hny"), SubResource("StandardMaterial3D_8rufa"), SubResource("StandardMaterial3D_ua7w7"), SubResource("StandardMaterial3D_u8gp8"), SubResource("StandardMaterial3D_nlggq"), SubResource("StandardMaterial3D_aru4n"), SubResource("StandardMaterial3D_yagwn"), SubResource("StandardMaterial3D_8lrac"), SubResource("StandardMaterial3D_vatam"), SubResource("StandardMaterial3D_ooy0i"), SubResource("StandardMaterial3D_vx06o"), SubResource("StandardMaterial3D_l0o64"), SubResource("StandardMaterial3D_pckbf"), SubResource("StandardMaterial3D_be7jy"), SubResource("StandardMaterial3D_j2bwt"), SubResource("StandardMaterial3D_wc565"), SubResource("StandardMaterial3D_nrhrw"), SubResource("StandardMaterial3D_e5rjn"), SubResource("StandardMaterial3D_6xman"), SubResource("StandardMaterial3D_ifqfc"), SubResource("StandardMaterial3D_iayih"), SubResource("StandardMaterial3D_butve"), SubResource("StandardMaterial3D_1k147"), SubResource("StandardMaterial3D_f0lye"), SubResource("StandardMaterial3D_sb7nh"), SubResource("StandardMaterial3D_8y2e6"), SubResource("StandardMaterial3D_juq5l"), SubResource("StandardMaterial3D_drlw1"), SubResource("StandardMaterial3D_55h5a"), SubResource("StandardMaterial3D_f731t"), SubResource("StandardMaterial3D_qhukk"), SubResource("StandardMaterial3D_fvbak"), SubResource("StandardMaterial3D_67hn1"), SubResource("StandardMaterial3D_3ms02"), SubResource("StandardMaterial3D_jkxu8"), SubResource("StandardMaterial3D_fnrtj"), SubResource("StandardMaterial3D_rgkex"), SubResource("StandardMaterial3D_6sga7"), SubResource("StandardMaterial3D_x8tb8"), SubResource("StandardMaterial3D_alte7"), SubResource("StandardMaterial3D_e0ba6"), SubResource("StandardMaterial3D_jm33q"), SubResource("StandardMaterial3D_npxu3"), SubResource("StandardMaterial3D_odmkw"), SubResource("StandardMaterial3D_rme21"), SubResource("StandardMaterial3D_hnp7b"), SubResource("StandardMaterial3D_s761h"), SubResource("StandardMaterial3D_8hu3j"), SubResource("StandardMaterial3D_n2avw"), SubResource("StandardMaterial3D_jt41l"), SubResource("StandardMaterial3D_80g3y"), SubResource("StandardMaterial3D_31xt7"), SubResource("StandardMaterial3D_ev1hn"), SubResource("StandardMaterial3D_ahnvr"), SubResource("StandardMaterial3D_cmltp"), SubResource("StandardMaterial3D_mas38"), SubResource("StandardMaterial3D_s4wr6"), SubResource("StandardMaterial3D_cvi1k"), SubResource("StandardMaterial3D_cjtw6"), SubResource("StandardMaterial3D_acoxu"), SubResource("StandardMaterial3D_7md72"), SubResource("StandardMaterial3D_dbs2g"), SubResource("StandardMaterial3D_q064m"), SubResource("StandardMaterial3D_eiyh6"), SubResource("StandardMaterial3D_6hoxg"), SubResource("StandardMaterial3D_3cdyo"), SubResource("StandardMaterial3D_rix0d"), SubResource("StandardMaterial3D_35c32"), SubResource("StandardMaterial3D_w0vpa"), SubResource("StandardMaterial3D_t46rq"), SubResource("StandardMaterial3D_27l3a"), SubResource("StandardMaterial3D_51lrg"), SubResource("StandardMaterial3D_onxee"), SubResource("StandardMaterial3D_pcn5q"), SubResource("StandardMaterial3D_t3ogg"), SubResource("StandardMaterial3D_2fgmp"), SubResource("StandardMaterial3D_fp5t3"), SubResource("StandardMaterial3D_na7ce"), SubResource("StandardMaterial3D_pai8h"), SubResource("StandardMaterial3D_1hvjw"), SubResource("StandardMaterial3D_pp86l"), SubResource("StandardMaterial3D_arhj7"), SubResource("StandardMaterial3D_f3htu"), SubResource("StandardMaterial3D_uxlkm"), SubResource("StandardMaterial3D_woptw"), SubResource("StandardMaterial3D_iuoyx"), SubResource("StandardMaterial3D_0ps5y"), SubResource("StandardMaterial3D_wbb2h"), SubResource("StandardMaterial3D_bonxq"), SubResource("StandardMaterial3D_qs4ob"), SubResource("StandardMaterial3D_l5kx8"), SubResource("StandardMaterial3D_6np2h"), SubResource("StandardMaterial3D_1k2rt"), SubResource("StandardMaterial3D_d8o7o"), SubResource("StandardMaterial3D_yxrbf"), SubResource("StandardMaterial3D_o3tjt"), SubResource("StandardMaterial3D_alhio"), SubResource("StandardMaterial3D_kl2hp"), SubResource("StandardMaterial3D_u4ctw"), SubResource("StandardMaterial3D_7h3c1"), SubResource("StandardMaterial3D_vrs0q"), SubResource("StandardMaterial3D_q2hax"), SubResource("StandardMaterial3D_ncqj3"), SubResource("StandardMaterial3D_vm0d1"), SubResource("StandardMaterial3D_w07bi"), SubResource("StandardMaterial3D_jpy4s"), SubResource("StandardMaterial3D_21lbr"), SubResource("StandardMaterial3D_1xavh"), SubResource("StandardMaterial3D_q1tqb"), SubResource("StandardMaterial3D_afcl2"), SubResource("StandardMaterial3D_q1hub"), SubResource("StandardMaterial3D_hetmu"), SubResource("StandardMaterial3D_x02hq"), SubResource("StandardMaterial3D_1u7vf"), SubResource("StandardMaterial3D_6i22i"), SubResource("StandardMaterial3D_yaft6"), SubResource("StandardMaterial3D_d3rg2"), SubResource("StandardMaterial3D_yrveq"), SubResource("StandardMaterial3D_hb4a2"), SubResource("StandardMaterial3D_np66p"), SubResource("StandardMaterial3D_6a3tk"), SubResource("StandardMaterial3D_pyelx"), SubResource("StandardMaterial3D_qnoir"), SubResource("StandardMaterial3D_2jebr"), SubResource("StandardMaterial3D_ktc4f"), SubResource("StandardMaterial3D_0m6r6"), SubResource("StandardMaterial3D_4hd3w"), SubResource("StandardMaterial3D_r2t6l"), SubResource("StandardMaterial3D_6ruwe"), SubResource("StandardMaterial3D_26hxg"), SubResource("StandardMaterial3D_3kvli"), SubResource("StandardMaterial3D_t4k2j"), SubResource("StandardMaterial3D_mnphf"), SubResource("StandardMaterial3D_ori3i"), SubResource("StandardMaterial3D_ytnm8"), SubResource("StandardMaterial3D_p8rmv"), SubResource("StandardMaterial3D_sg4yt"), SubResource("StandardMaterial3D_fy1h0"), SubResource("StandardMaterial3D_t15qt"), SubResource("StandardMaterial3D_cwwo2"), SubResource("StandardMaterial3D_kf0e5"), SubResource("StandardMaterial3D_c1ia5"), SubResource("StandardMaterial3D_kfb2k"), SubResource("StandardMaterial3D_syurs"), SubResource("StandardMaterial3D_4hh7q"), SubResource("StandardMaterial3D_vitmf"), SubResource("StandardMaterial3D_n3ile"), SubResource("StandardMaterial3D_7vodw"), SubResource("StandardMaterial3D_s32x5"), SubResource("StandardMaterial3D_57r0i"), SubResource("StandardMaterial3D_ri636"), SubResource("StandardMaterial3D_r6og2"), SubResource("StandardMaterial3D_swn6x"), SubResource("StandardMaterial3D_31jh1"), SubResource("StandardMaterial3D_xw6i5"), SubResource("StandardMaterial3D_k23xn"), SubResource("StandardMaterial3D_e1gv8"), SubResource("StandardMaterial3D_nhvsy"), SubResource("StandardMaterial3D_o2gmt"), SubResource("StandardMaterial3D_8h7ag"), SubResource("StandardMaterial3D_l1p3w"), SubResource("StandardMaterial3D_x8vmd"), SubResource("StandardMaterial3D_gq8h8"), SubResource("StandardMaterial3D_26kkq"), SubResource("StandardMaterial3D_0hemv"), SubResource("StandardMaterial3D_7pcuj"), SubResource("StandardMaterial3D_fqu8t"), SubResource("StandardMaterial3D_a18a3"), SubResource("StandardMaterial3D_823vs"), SubResource("StandardMaterial3D_21jln"), SubResource("StandardMaterial3D_1vn7s"), SubResource("StandardMaterial3D_ycv4l"), SubResource("StandardMaterial3D_0cxih"), SubResource("StandardMaterial3D_6kp06"), SubResource("StandardMaterial3D_xvocq"), SubResource("StandardMaterial3D_w8wbi"), SubResource("StandardMaterial3D_vw3ut"), SubResource("StandardMaterial3D_x6q7j"), SubResource("StandardMaterial3D_fc8b3"), SubResource("StandardMaterial3D_ywcck"), SubResource("StandardMaterial3D_i8pjb"), SubResource("StandardMaterial3D_lplc6"), SubResource("StandardMaterial3D_ajbji"), SubResource("StandardMaterial3D_diafq"), SubResource("StandardMaterial3D_g2b8o"), SubResource("StandardMaterial3D_lep4s"), SubResource("StandardMaterial3D_bxt63"), SubResource("StandardMaterial3D_mmtjy"), SubResource("StandardMaterial3D_vedkc"), SubResource("StandardMaterial3D_8tiow"), SubResource("StandardMaterial3D_ryadj"), SubResource("StandardMaterial3D_ysuad"), SubResource("StandardMaterial3D_d44ot"), SubResource("StandardMaterial3D_ummaw"), SubResource("StandardMaterial3D_prm68"), SubResource("StandardMaterial3D_af5xx"), SubResource("StandardMaterial3D_m5fhf"), SubResource("StandardMaterial3D_0kdip"), SubResource("StandardMaterial3D_37nop"), SubResource("StandardMaterial3D_ixvwa"), SubResource("StandardMaterial3D_1tyem"), SubResource("StandardMaterial3D_kr83v"), SubResource("StandardMaterial3D_8jt1s"), SubResource("StandardMaterial3D_k7ldk"), SubResource("StandardMaterial3D_ofsj6"), SubResource("StandardMaterial3D_n0i75"), SubResource("StandardMaterial3D_on6u1"), SubResource("StandardMaterial3D_em75s"), SubResource("StandardMaterial3D_ecdab"), SubResource("StandardMaterial3D_x3b6v"), SubResource("StandardMaterial3D_kp7nj"), SubResource("StandardMaterial3D_gn1oc"), SubResource("StandardMaterial3D_wc3ax"), SubResource("StandardMaterial3D_a0i2h"), SubResource("StandardMaterial3D_6w80q"), SubResource("StandardMaterial3D_deuc5"), SubResource("StandardMaterial3D_45le2"), SubResource("ShaderMaterial_efeck"), SubResource("ShaderMaterial_c0ir4"), SubResource("ShaderMaterial_kpds5"), SubResource("ShaderMaterial_auhc1"), SubResource("ShaderMaterial_ii4fs"), SubResource("ShaderMaterial_ecw21"), SubResource("ShaderMaterial_84ysw"), SubResource("ShaderMaterial_7vlg6"), SubResource("ShaderMaterial_mfk0x"), SubResource("ShaderMaterial_c45xy"), SubResource("ShaderMaterial_8g8uf"), SubResource("ShaderMaterial_clhgc"), SubResource("ShaderMaterial_hok4j"), SubResource("ShaderMaterial_kurpg"), SubResource("ShaderMaterial_equ8c"), SubResource("ShaderMaterial_df1tr"), SubResource("ShaderMaterial_ats15"), SubResource("ShaderMaterial_vf2si"), SubResource("ShaderMaterial_vflss"), SubResource("ShaderMaterial_d2b7p"), SubResource("ShaderMaterial_j5ava"), SubResource("ShaderMaterial_i28dm"), SubResource("ShaderMaterial_3jmgw"), SubResource("ShaderMaterial_4xkcf"), SubResource("ShaderMaterial_oj8aw"), SubResource("ShaderMaterial_2xqjo"), SubResource("ShaderMaterial_xsmsu"), SubResource("ShaderMaterial_1usnt"), SubResource("ShaderMaterial_fsjik"), SubResource("ShaderMaterial_hbahe"), SubResource("ShaderMaterial_34f1c"), SubResource("ShaderMaterial_tvle6"), SubResource("ShaderMaterial_jcnn5"), SubResource("ShaderMaterial_n0ika"), SubResource("ShaderMaterial_ir5ur"), SubResource("ShaderMaterial_a4gvq"), SubResource("ShaderMaterial_c4qkt"), SubResource("ShaderMaterial_q2xwy"), SubResource("ShaderMaterial_wsbk0"), SubResource("ShaderMaterial_oel8x"), SubResource("ShaderMaterial_t8j4x"), SubResource("ShaderMaterial_phvq1"), SubResource("ShaderMaterial_4xni4"), SubResource("ShaderMaterial_hxibe"), SubResource("ShaderMaterial_8smkf"), SubResource("ShaderMaterial_hcgax"), SubResource("ShaderMaterial_r6ulu"), SubResource("ShaderMaterial_637h1"), SubResource("ShaderMaterial_trkop"), SubResource("ShaderMaterial_l213x"), SubResource("ShaderMaterial_y8t7m"), SubResource("ShaderMaterial_k1t7x"), SubResource("ShaderMaterial_n3ots"), SubResource("ShaderMaterial_ukrrl"), SubResource("ShaderMaterial_m7fta"), SubResource("ShaderMaterial_w2ci6"), SubResource("ShaderMaterial_0jno2"), SubResource("ShaderMaterial_g0hk1"), SubResource("ShaderMaterial_ww4ua"), SubResource("ShaderMaterial_udrvw"), SubResource("ShaderMaterial_5tuwt"), SubResource("ShaderMaterial_hariu"), SubResource("ShaderMaterial_3gpuo"), SubResource("ShaderMaterial_i2u4k"), SubResource("ShaderMaterial_epc55"), SubResource("ShaderMaterial_dq6o7"), SubResource("ShaderMaterial_j1r1d"), SubResource("ShaderMaterial_4uogi"), SubResource("ShaderMaterial_xk18u"), SubResource("ShaderMaterial_pdn2m"), SubResource("ShaderMaterial_k6lri"), SubResource("ShaderMaterial_s80lm"), SubResource("ShaderMaterial_6sgdg"), SubResource("ShaderMaterial_k7ch0"), SubResource("ShaderMaterial_omeks"), SubResource("ShaderMaterial_n3tk4"), SubResource("ShaderMaterial_yjhg4"), SubResource("ShaderMaterial_1xv88"), SubResource("ShaderMaterial_42m7q"), SubResource("ShaderMaterial_an2xw"), SubResource("ShaderMaterial_8r81p"), SubResource("ShaderMaterial_inqrq"), SubResource("ShaderMaterial_erpe5"), SubResource("ShaderMaterial_s4xit"), SubResource("ShaderMaterial_l4pre"), SubResource("ShaderMaterial_tr5c7"), SubResource("ShaderMaterial_fuotg"), SubResource("ShaderMaterial_m1cd8"), SubResource("ShaderMaterial_eh03h"), SubResource("ShaderMaterial_n4ghd"), SubResource("ShaderMaterial_1n04t"), SubResource("ShaderMaterial_kukp0"), SubResource("ShaderMaterial_wewiu"), SubResource("ShaderMaterial_x22j8"), SubResource("ShaderMaterial_6m4hk"), SubResource("ShaderMaterial_utah7"), SubResource("ShaderMaterial_rtcmv"), SubResource("ShaderMaterial_ka3jm"), SubResource("ShaderMaterial_08vo4"), SubResource("ShaderMaterial_wobmn"), SubResource("ShaderMaterial_2ys25"), SubResource("ShaderMaterial_lcxgh"), SubResource("ShaderMaterial_pux8s"), SubResource("ShaderMaterial_qohva"), SubResource("ShaderMaterial_f46uh"), SubResource("ShaderMaterial_gm6mg"), SubResource("ShaderMaterial_rvyuu"), SubResource("ShaderMaterial_3nlqq"), SubResource("ShaderMaterial_x61va"), SubResource("ShaderMaterial_w7tev"), SubResource("ShaderMaterial_pkon0"), SubResource("ShaderMaterial_tv46g"), SubResource("ShaderMaterial_5r5f5"), SubResource("ShaderMaterial_5ngwc"), SubResource("ShaderMaterial_so7l1"), SubResource("ShaderMaterial_bxheb"), SubResource("ShaderMaterial_3fgxv"), SubResource("ShaderMaterial_rnlof"), SubResource("ShaderMaterial_tpopb"), SubResource("ShaderMaterial_qqogv"), SubResource("ShaderMaterial_xegdj"), SubResource("ShaderMaterial_eu3cp"), SubResource("ShaderMaterial_ccnpi"), SubResource("ShaderMaterial_7gclq"), SubResource("ShaderMaterial_rthog"), SubResource("ShaderMaterial_s8c4t"), SubResource("ShaderMaterial_w8ilh"), SubResource("ShaderMaterial_fnaqd"), SubResource("ShaderMaterial_h5g0x"), SubResource("ShaderMaterial_6n62h"), SubResource("ShaderMaterial_gqpts"), SubResource("ShaderMaterial_utndc"), SubResource("ShaderMaterial_irhlw"), SubResource("ShaderMaterial_5qqyt"), SubResource("ShaderMaterial_qr06n"), SubResource("ShaderMaterial_p4hon"), SubResource("ShaderMaterial_wiout"), SubResource("ShaderMaterial_awl8j"), SubResource("ShaderMaterial_c57ol"), SubResource("ShaderMaterial_1jefa"), SubResource("ShaderMaterial_ydv0m"), SubResource("ShaderMaterial_k7gfs"), SubResource("ShaderMaterial_w51lq"), SubResource("ShaderMaterial_bv2lj"), SubResource("ShaderMaterial_7qfoa"), SubResource("ShaderMaterial_j5e7m"), SubResource("ShaderMaterial_5q53g"), SubResource("ShaderMaterial_mdi0g"), SubResource("ShaderMaterial_4wplc"), SubResource("ShaderMaterial_k0qg7"), SubResource("ShaderMaterial_155wq"), SubResource("ShaderMaterial_a2mm0"), SubResource("ShaderMaterial_lfnxa"), SubResource("ShaderMaterial_wayie"), SubResource("ShaderMaterial_27ytx"), SubResource("ShaderMaterial_sv47k"), SubResource("ShaderMaterial_2iy4i"), SubResource("ShaderMaterial_tfnho"), SubResource("ShaderMaterial_dwx2n"), SubResource("ShaderMaterial_35yyi"), SubResource("ShaderMaterial_fng2p"), SubResource("ShaderMaterial_y1kac"), SubResource("ShaderMaterial_l05yg"), SubResource("ShaderMaterial_nhj3h"), SubResource("ShaderMaterial_6w3s5"), SubResource("ShaderMaterial_p41y1"), SubResource("ShaderMaterial_188yy"), SubResource("ShaderMaterial_8w0bj"), SubResource("ShaderMaterial_redye"), SubResource("ShaderMaterial_troev"), SubResource("ShaderMaterial_gulfv"), SubResource("ShaderMaterial_iap8o"), SubResource("ShaderMaterial_exso6"), SubResource("ShaderMaterial_68x3h"), SubResource("ShaderMaterial_fbp65"), SubResource("ShaderMaterial_yovwe"), SubResource("ShaderMaterial_vn516"), SubResource("ShaderMaterial_fahit"), SubResource("ShaderMaterial_ctfrj"), SubResource("ShaderMaterial_jhcx0"), SubResource("ShaderMaterial_edkvq"), SubResource("ShaderMaterial_w22um"), SubResource("ShaderMaterial_leq3h"), SubResource("ShaderMaterial_k1nso"), SubResource("ShaderMaterial_2eesc"), SubResource("ShaderMaterial_7ooys"), SubResource("ShaderMaterial_wiq7r"), SubResource("ShaderMaterial_bamkk"), SubResource("ShaderMaterial_lsf78"), SubResource("ShaderMaterial_aya0y"), SubResource("ShaderMaterial_88g0b"), SubResource("ShaderMaterial_x565t"), SubResource("ShaderMaterial_8b6ws"), SubResource("ShaderMaterial_4ouwo"), SubResource("ShaderMaterial_gjxq6"), SubResource("ShaderMaterial_sdvpt"), SubResource("ShaderMaterial_4yxkg"), SubResource("ShaderMaterial_c18e2"), SubResource("ShaderMaterial_337ek"), SubResource("ShaderMaterial_phfgu"), SubResource("ShaderMaterial_dmtmv"), SubResource("ShaderMaterial_2x0uo"), SubResource("ShaderMaterial_sk3yn"), SubResource("ShaderMaterial_8amr0"), SubResource("ShaderMaterial_odovy"), SubResource("ShaderMaterial_tldff"), SubResource("ShaderMaterial_ixsm5"), SubResource("ShaderMaterial_nocol"), SubResource("ShaderMaterial_7rwuv"), SubResource("ShaderMaterial_hx24h"), SubResource("ShaderMaterial_kenle"), SubResource("ShaderMaterial_syisr"), SubResource("ShaderMaterial_qkcau"), SubResource("ShaderMaterial_o864m"), SubResource("ShaderMaterial_bb863"), SubResource("ShaderMaterial_ifnf8"), SubResource("ShaderMaterial_mpotd"), SubResource("ShaderMaterial_inc45"), SubResource("ShaderMaterial_lpaoq"), SubResource("ShaderMaterial_xccku"), SubResource("ShaderMaterial_v8rk2"), SubResource("ShaderMaterial_w0cyd"), SubResource("ShaderMaterial_feaos"), SubResource("ShaderMaterial_x670p"), SubResource("ShaderMaterial_1ylo1"), SubResource("ShaderMaterial_mgwop"), SubResource("ShaderMaterial_28dnl"), SubResource("ShaderMaterial_hlffy"), SubResource("ShaderMaterial_7sg1e"), SubResource("ShaderMaterial_du3wx"), SubResource("ShaderMaterial_a0ss7"), SubResource("ShaderMaterial_3hylq"), SubResource("ShaderMaterial_cf212"), SubResource("ShaderMaterial_3wrtc"), SubResource("ShaderMaterial_ubgm4"), SubResource("ShaderMaterial_2nk4n"), SubResource("ShaderMaterial_ap3cp"), SubResource("ShaderMaterial_4ajba"), SubResource("ShaderMaterial_877ti"), SubResource("ShaderMaterial_w86b0"), SubResource("ShaderMaterial_qewy1"), SubResource("ShaderMaterial_dnvhf"), SubResource("ShaderMaterial_o5rf0"), SubResource("ShaderMaterial_giy3w"), SubResource("ShaderMaterial_le5eo"), SubResource("ShaderMaterial_v52jw"), SubResource("ShaderMaterial_feejc"), SubResource("ShaderMaterial_5onr0"), SubResource("ShaderMaterial_lsfvk"), SubResource("ShaderMaterial_y2a2x"), SubResource("ShaderMaterial_f2u2g"), SubResource("ShaderMaterial_y1p4f"), SubResource("ShaderMaterial_yofei"), SubResource("ShaderMaterial_guaw2"), SubResource("ShaderMaterial_5e1pb"), SubResource("ShaderMaterial_2wsuk"), SubResource("ShaderMaterial_c70vx"), SubResource("ShaderMaterial_bloyk"), SubResource("ShaderMaterial_qcycd"), SubResource("ShaderMaterial_j60gt"), SubResource("ShaderMaterial_qapet"), SubResource("ShaderMaterial_8t1am"), SubResource("ShaderMaterial_i7lf5"), SubResource("ShaderMaterial_0hga5"), SubResource("ShaderMaterial_aeovf"), SubResource("ShaderMaterial_pjabg"), SubResource("ShaderMaterial_s30mx"), SubResource("ShaderMaterial_2oov4"), SubResource("ShaderMaterial_7lfdj"), SubResource("ShaderMaterial_1nvcl"), SubResource("ShaderMaterial_l7h8w"), SubResource("ShaderMaterial_l06yb"), SubResource("ShaderMaterial_fheam"), SubResource("ShaderMaterial_hxweh"), SubResource("ShaderMaterial_lk0ao"), SubResource("ShaderMaterial_11xvk"), SubResource("ShaderMaterial_ra8kq"), SubResource("ShaderMaterial_1tuto"), SubResource("ShaderMaterial_njtlb"), SubResource("ShaderMaterial_mi61y"), SubResource("ShaderMaterial_f1ju3"), SubResource("ShaderMaterial_ssdj6"), SubResource("ShaderMaterial_b26nm"), SubResource("ShaderMaterial_dqm4g"), SubResource("ShaderMaterial_3qne8"), SubResource("ShaderMaterial_2u0xc"), SubResource("ShaderMaterial_g3ksg"), SubResource("ShaderMaterial_fv5xm"), SubResource("ShaderMaterial_23cre"), SubResource("ShaderMaterial_kfpcl"), SubResource("ShaderMaterial_km1j0"), SubResource("ShaderMaterial_vvw2b"), SubResource("ShaderMaterial_isluh"), SubResource("ShaderMaterial_1p4u2"), SubResource("ShaderMaterial_urmwc"), SubResource("ShaderMaterial_jvmyl"), SubResource("ShaderMaterial_6arie"), SubResource("ShaderMaterial_nd0bh"), SubResource("ShaderMaterial_m1wcu"), SubResource("ShaderMaterial_hwu7i"), SubResource("ShaderMaterial_f8s0d"), SubResource("ShaderMaterial_tj2o7"), SubResource("ShaderMaterial_njxaa"), SubResource("ShaderMaterial_4bxkg")])
