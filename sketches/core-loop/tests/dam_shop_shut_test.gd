@@ -182,14 +182,18 @@ func _prizes_first() -> void:
 		match how:
 			"taken":
 				game.ctx.events.reward_chosen.emit("")
-				rise = await _rise(rack, 1.5, by)
-				t.check("one is taken: it comes", rise.starts < 0.06 and rise.reasons == [racks.WIN], str(rise))
+				rise = await _rise(rack, 2.5, by)
+				t.check("one is taken: it comes a second later", absf(rise.starts - racks.TAKEN_S) < 0.06 and rise.reasons == [racks.WIN], str(rise))
 			"far":
 				rise = await _rise(rack, 1.5, _from_prizes(racks.PRIZE_M + 2.0))
 				t.check("the ball is far from all of them: it comes", rise.starts < 0.06 and rise.reasons == [racks.WIN], str(rise))
 			"time":
-				rise = await _rise(rack, 11.0, by)
-				t.check("nobody takes one: it comes 20 s after the win", absf(rise.starts + 11.0 - racks.PRIZE_S) < 0.1, str(rise))
+				rise = await _rise(rack, 8.5, by)
+				t.check("nobody has taken one: still no shop", rise.starts == INF, str(rise))
+				# Taken so late that the second would end after the 20 s.
+				game.ctx.events.reward_chosen.emit("")
+				rise = await _rise(rack, 2.5, by)
+				t.check("it comes 20 s after the win and no later", absf(rise.starts + 19.5 - racks.PRIZE_S) < 0.1, str(rise))
 
 
 # The ball stands under the beam, or before a post, as the fight begins and as the rack wants to come back.
@@ -210,11 +214,13 @@ func _near() -> void:
 		await _wait(racks.SINK_S + 0.1, off)
 		t.eq(what + ": it goes down once the ball is off", rack.down, 1.0)
 		game.flow.unseal()
-		game.ctx.events.reward_chosen.emit("")
-		var rise := await _rise(rack, racks.WRECK_S + 2.0, under)
+		# Once with a prize taken, once until the prizes' time is over.
+		if aside == 0.0:
+			game.ctx.events.reward_chosen.emit("")
+		var rise := await _rise(rack, (racks.WRECK_S if aside == 0.0 else racks.PRIZE_S) + 2.0, under)
 		t.check(what + ": after the win nothing comes up through it", rise.starts == INF, str(rise))
 		rise = await _rise(rack, 1.5, off)
-		t.check(what + ": it comes up once the ball is off", rise.starts < 0.06 and rise.stands < 1.0 and rise.reasons == [racks.WIN], str(rise))
+		t.check(what + ": it is not forgotten and comes up once the ball is off", rise.starts < 0.06 and rise.stands < 1.0 and rise.reasons == [racks.WIN], str(rise))
 
 
 func _dies() -> void:

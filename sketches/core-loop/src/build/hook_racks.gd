@@ -90,7 +90,8 @@ const HOIST_S := 0.45
 # While a Warden that wants the ground fights (its meta "shuts_racks_m", in metres from its home), the racks there are down
 # in it, posts, lamps and all. They come up when the ball has been LEFT_M from its home for LEFT_S on end, and go down
 # again once it is back inside BACK_M. After the win the prizes come first: the racks wait until the wreck is gone and
-# then until one prize is taken, the ball is PRIZE_M from all of them, or PRIZE_S are over since the win.
+# then until one prize was taken and has had TAKEN_S for its own sound, the ball is PRIZE_M from all of them, or PRIZE_S
+# are over since the win.
 # None begins to move, up or down, with the ball within BALL_M of it: its beam would go through the ball. One that wants
 # to go down is closed until then.
 const SINK_S := 0.9
@@ -100,6 +101,7 @@ const BACK_M := 110.0
 const WRECK_S := 3.6
 const PRIZE_M := 40.0
 const PRIZE_S := 20.0
+const TAKEN_S := 1.0
 const BALL_M := 8.0
 # Why a rack comes up: the Warden has fallen, or the ball has left the fight.
 const WIN := "win"
@@ -183,7 +185,7 @@ class Shut:
 	var gone := 0.0
 	var left := false
 	var won := 0.0
-	var prize_taken := false
+	var taken_at := INF
 
 
 class Rack extends Node3D:
@@ -281,8 +283,8 @@ func setup(ctx_ref) -> void:
 	add_child(_lamp)
 	ctx.events.run_started.connect(func(_id: String) -> void: _known = false)
 	ctx.events.reward_chosen.connect(func(_id: String) -> void:
-		if _shut != null:
-			_shut.prize_taken = true)
+		if _shut != null and not ctx.flow.sealed:
+			_shut.taken_at = minf(_shut.taken_at, _shut.won))
 	ctx.events.boss_defeated.connect(func() -> void:
 		if _known:
 			_hand_in.call_deferred(ctx.player.shown_position()))
@@ -578,7 +580,7 @@ func _prizes_had_their_time(ball: Vector3) -> bool:
 	if _shut.won < WRECK_S:
 		return false
 	var gates = ctx.build.gates
-	return _shut.prize_taken or _shut.won >= PRIZE_S or (gates.visible and gates.is_open() and gates.offers.all(func(offer: Dictionary) -> bool:
+	return _shut.won >= minf(_shut.taken_at + TAKEN_S, PRIZE_S) or (gates.visible and gates.is_open() and gates.offers.all(func(offer: Dictionary) -> bool:
 		return ball.distance_to(offer["at"]) > PRIZE_M))
 
 
