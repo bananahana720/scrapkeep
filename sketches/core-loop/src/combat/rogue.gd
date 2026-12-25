@@ -96,7 +96,7 @@ const THROWN_MOST_M := 7.0
 const THROWN_CLEAR_M := 0.5
 const THROWN_RATE := 9.0
 const THROWN_S := 0.55
-const THROWN_ROOM_M := 5.0
+const THROWN_MIDDLE_M := 0.6
 const LEANS := 0.3
 const LEANS_IN_S := 0.09
 const ROCKS_S := 1.1
@@ -516,21 +516,23 @@ func _throw_aside(direction: Vector3) -> void:
 	var rolls: Vector3 = target.planar_velocity()
 	_thrown_way = Vector3(rolls.x, 0.0, rolls.z).normalized() if rolls.length() > STANDS else -_flat_to_ball().normalized()
 	_thrown_side = Vector3(-_thrown_way.z, 0.0, _thrown_way.x)
-	if direction.dot(_thrown_side) < 0.0:
+	# To the side it stands on with all of its solids, so an arm does not sweep the ball's line. The blow says which only
+	# when the ball meets the middle: off the middle it can point across.
+	var across := _covers_beside(_thrown_side) - _covers_beside(-_thrown_side)
+	if (across if absf(across) > THROWN_MIDDLE_M else -direction.dot(_thrown_side)) > 0.0:
 		_thrown_side = -_thrown_side
-	# To the other side where rock stands on this one, or where an arm on this side would sweep the ball's line.
-	var here := _room_beside(_thrown_side)
-	var there := _room_beside(-_thrown_side)
-	if (there and not here) or (there == here and _covers_beside(-_thrown_side) < _covers_beside(_thrown_side) - 1.0):
+	# To the other side only where rock stands in its way on this one.
+	if not _room_beside(_thrown_side) and _room_beside(-_thrown_side):
 		_thrown_side = -_thrown_side
 	_thrown_left = clampf(_covers_beside(_thrown_side) + THROWN_CLEAR_M, THROWN_M, THROWN_MOST_M)
 	_thrown_s = 0.0
 	_detour_s = 0.0
 
 
+# Whether no rock stands on the way that takes it out of the ball's line. Rock further off is no reason to cross that line.
 func _room_beside(side: Vector3) -> bool:
 	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(global_position,
-		global_position + side * (THROWN_ROOM_M + radius), Hitscan.WORLD)).is_empty()
+		global_position + side * (maxf(0.0, _covers_beside(side)) + THROWN_CLEAR_M + radius), Hitscan.WORLD)).is_empty()
 
 
 # How far it still has to go to that side until the ball rolls past all of its solids.
