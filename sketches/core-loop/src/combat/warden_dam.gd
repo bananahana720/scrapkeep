@@ -242,6 +242,13 @@ func where_now(w):
 	return run_up(w) if _beyond else gate(w)
 
 
+# Where the water meets the ball, short of the gate: from there the free way goes up the ramp ("lane_on").
+func where_lane(w):
+	if riding:
+		return null
+	return run_up(w) if _beyond else foot(w)
+
+
 # Whether that place can be used now.
 func where_open(_w) -> bool:
 	return sheet_live() and not _beyond

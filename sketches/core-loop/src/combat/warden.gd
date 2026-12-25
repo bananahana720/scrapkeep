@@ -289,6 +289,11 @@ func where_now():
 	return mount_driver.where_now(self) if mount_driver != null and mount_driver.has_method("where_now") else null
 
 
+# Where the way to it ends that is kept free of other machines. Null: at where_now().
+func where_lane():
+	return mount_driver.where_lane(self) if mount_driver != null and mount_driver.has_method("where_lane") else null
+
+
 # Whether a hook thrown there only takes the ball out of the fight.
 func hook_leads_away(at: Vector3) -> bool:
 	return mount_driver != null and mount_driver.has_method("hook_leads_away") and mount_driver.hook_leads_away(self, at)

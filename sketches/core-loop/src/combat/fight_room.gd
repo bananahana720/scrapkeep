@@ -72,12 +72,15 @@ static func watch(ball: Vector3, warden, crowd: Dictionary) -> void:
 	_ways = ways
 
 
-# The way is kept free from where_clears() on, a Warden's word that it will open soon, or else while where_open().
+# The way is kept free from where_clears() on, a Warden's word that it will open soon, or else while where_open(). It
+# ends at where_lane(), for a Warden whose mark hangs further on than the point the ball rolls to, or else at where_now().
 # While the ball is carried through the opening the Warden names no place any more: the last one still counts.
 static func _see_opening(warden) -> void:
 	_opening = _says(warden, "where_open") == true
 	var clears = _says(warden, "where_clears")
-	var goal = _says(warden, "where_now")
+	var goal = _says(warden, "where_lane")
+	if goal == null:
+		goal = _says(warden, "where_now")
 	if not (_opening if clears == null else clears == true) or (goal is Vector3 and not goal.is_finite()):
 		_goal = Vector3.INF
 	elif goal != null:

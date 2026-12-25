@@ -3,7 +3,7 @@ extends SceneTree
 
 # Plants, each must turn this red: --plant-no-call (the wave's sign does not swell when the water starts),
 # --plant-always-swollen (it is large all the time), --plant-sign-gone (it goes out 0.6 s after the water starts),
-# --plant-one-row (the crowd's row has no number of its own for each phase), --plant-still-extra (one more machine comes to
+# --plant-two-at-first (the crowd's row lets two strike at once in the first phase), --plant-still-extra (one more machine comes to
 # a ball that stands still in every phase).
 
 const Game := preload("res://src/game.gd")
@@ -114,8 +114,8 @@ func _run() -> void:
 	d = w.mount_driver
 	p.body().velocity_setting.connect(func(): writes += 1)
 	game.events.fight_phase_changed.connect(func(_fight, phase, total): phases.append([phase, total]))
-	if T.plant_active("--plant-one-row"):
-		w.spec = w.spec.merged({"crowd": w.spec.crowd.merged({"by_phase": []}, true)}, true)
+	if T.plant_active("--plant-two-at-first"):
+		w.spec = w.spec.merged({"crowd": w.spec.crowd.merged({"by_phase": [{"attackers": 2}, {}, {}]}, true)}, true)
 	if T.plant_active("--plant-still-extra"):
 		w.spec = w.spec.merged({"crowd": w.spec.crowd.merged({"still_extra": 1}, true)}, true)
 	game.ctx.spawner.strike(w, "ram", 400.0)
@@ -123,7 +123,7 @@ func _run() -> void:
 	for i in 2:
 		await _roll(w, d, i)
 		limits.append(await _limits(w))
-	t.eq("attackers for a ball that rolls and for one that stands, in each phase of the fight", limits, [[2, 3], [1, 1], [1, 1]])
+	t.eq("attackers for a ball that rolls and for one that stands, in each phase of the fight", limits, [[1, 1], [1, 1], [1, 1]])
 	var helper = game.ctx.spawner.spawn_enemy("plated_brute", game.ctx.terrain.drop_point(9, 556, 1.2))
 	var view = _winch(w)
 	await _roll(w, d, 2)
