@@ -164,6 +164,7 @@ func _one_sign(hz: int) -> void:
 			break
 	await _look(at, PI, hz / 4)
 	t.check("at %d Hz the open lid turns the sign to the Warden" % hz, pit.hoist.is_open() and _signs() == ["hoist at the edge"], str(_signs()))
+	t.check("at %d Hz his lamp is dark while he lies open" % hz, warden.staggered() and not pit.rig.eye_lit())
 
 
 func _stands_out(hz: int) -> void:

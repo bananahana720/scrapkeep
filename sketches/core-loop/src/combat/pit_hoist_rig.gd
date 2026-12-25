@@ -542,7 +542,7 @@ func _build_eye() -> void:
 	var head := Vector3.BACK * EYE_ARM
 	for part: Array in [[Vector3(0.6, 0.6, EYE_ARM), head * 0.5], [Vector3(6.0, 4.2, 2.2), head], [Vector3(6.6, 0.45, 4.4), head + Vector3(0.0, 2.3, 1.0)]]:
 		_eye.add_child(Look.view(Look.box(part[0]), _look.dark_iron(), part[1]))
-	for part: Array in [["Lit", Look.lit_cream()], ["Dark", _look.dark_glass()]]:
+	for part: Array in [["Lit", Look.cold_eye()], ["Dark", _look.dark_glass()]]:
 		var glass := Look.view(Look.box(Vector3(4.4, 2.6, 0.2)), part[1], head + Vector3.BACK * 1.15)
 		glass.name = part[0]
 		glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -550,7 +550,7 @@ func _build_eye() -> void:
 	watch_ball(false)
 
 
-# From when he has something to say his lamp burns and follows the ball.
+# From when he has something to say his lamp burns and follows the ball. While he lies open it is dark.
 func watch_ball(on: bool) -> void:
 	_eye_lit = on
 	_eye.get_node("Lit").visible = on

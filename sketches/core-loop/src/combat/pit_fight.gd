@@ -338,7 +338,7 @@ func _meet_cage(warden, ball: Vector3, slam: bool) -> void:
 
 # The ramp to strike stands out, and his lamp follows the ball.
 func _call(warden, delta: float) -> void:
-	rig.watch_ball((_called or _awake) and hoist.phase <= Hoist.Phase.PROP)
+	rig.watch_ball((_called or _awake) and hoist.phase <= Hoist.Phase.PROP and not warden.staggered())
 	var on: bool = _wants_slam(warden) and mark_on.held >= 0
 	_unhelped = _unhelped + delta if on and (_called or _awake) else 0.0
 	var ram := _wants_ram(warden)

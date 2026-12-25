@@ -168,7 +168,14 @@ static func lit_cream() -> StandardMaterial3D:
 	return mat
 
 
-# The glass of his lamp when it does not burn.
+# The glass of his lamp. Lit it is cold and pale: warm cream light means the place to strike now. The same kind of paint as
+# the lit cream, so nothing new is compiled for it.
+static func cold_eye() -> StandardMaterial3D:
+	var mat := Palette.unshaded(Palette.ICE)
+	mat.resource_name = "pit_hoist_cold_eye"
+	return mat
+
+
 func dark_glass() -> StandardMaterial3D:
 	return _plain("dark_glass", Palette.CHARCOAL.lightened(0.05), 0.0)
 
