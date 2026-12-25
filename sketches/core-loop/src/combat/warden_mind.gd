@@ -22,6 +22,8 @@ const FALL_ACCEL_FRACTION := 0.6
 const CLIMB_SECONDS := 2.0
 # A hand pulled down by a delivery lies this long before it climbs back.
 const LIE_SECONDS := 0.7
+# What a mark on the ground is called on the death card.
+const GROUND_ATTACK := "W10"
 # A mark on neither the slow ball's way nor its ball keeps this much ground between them.
 const WAY_ROOM_M := 2.5
 # How far apart the places are that a mark tries when its own is taken, and how many lie round each circle.
@@ -245,7 +247,7 @@ func strike_ground(hand, ring, cross_mark = null) -> void:
 	if is_instance_valid(cross_mark):
 		lightning_at.emit(cross_mark.center)
 	if ring.contains(ball) or (is_instance_valid(cross_mark) and cross_mark.contains(ball)):
-		hand.landed_attack = "pulse"
+		hand.landed_attack = GROUND_ATTACK
 		hand.deal_big_hit(Vector3.UP * 4.0)
 		hand.landed_attack = ""
 

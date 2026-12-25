@@ -27,7 +27,7 @@ const ROWS := {
 	"plated_brute": "The brute marks its slam on the floor and its hurl in the air. Leave the mark.",
 	"warden": "Back off the Warden as its ring fills. Jump any slag it leaves.",
 	"warden_caisson": "He only opens when you come flying out of the lit tube.",
-	"warden_pulse": "Its circle lands short of where you roll. Boost on or turn before it closes.",
+	"W10": "Its circle lands short of where you roll. Boost on or turn before it closes.",
 	"warden_counter": "A staggered Warden charges one counter-pulse. Hit the core, then clear its ring.",
 	"waking_bite": "The mark lies where you are heading. Turn, jump or boost before its bars are full.",
 	"waking_fall": "A slab lands where you are heading. Change your line before its bars are full.",

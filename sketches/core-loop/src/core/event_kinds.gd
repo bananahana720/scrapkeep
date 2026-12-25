@@ -630,6 +630,8 @@ const ATTACK_ROWS := {
 		"pose": "w08_rope_runs_out", "warn": NONE, "release": NONE, "floor": "B", "open": []},
 	"W09": {"label": "Ballast stone", "group": "warden", "owner_kind": "warden", "owner": "warden", "allegiance": "hostile", "threat": "threat_instant", "glyph": "ring", "color": Palette.HAZARD,
 		"pose": "w09_stone_lets_go", "warn": NONE, "release": NONE, "floor": "B", "open": []},
+	"W10": {"label": "Lightning mark", "group": "warden", "owner_kind": "warden", "owner": "warden", "allegiance": "hostile", "threat": "threat_instant", "glyph": "ring", "color": Palette.HAZARD,
+		"pose": "w10_hand_points", "warn": NONE, "release": NONE, "floor": "B", "open": []},
 	"B01": {"label": "Crane sweep", "group": "brindle", "owner_kind": "boss", "owner": "brindle", "allegiance": "hostile", "threat": "threat_wave", "glyph": "wave", "color": Palette.HAZARD,
 		"pose": "b01_crane_windback", "warn": "atk_b01_warn", "release": "atk_b01_release", "floor": "B", "open": []},
 	"B02": {"label": "Furnace slag", "group": "brindle", "owner_kind": "boss", "owner": "brindle", "allegiance": "hostile", "threat": "threat_instant", "glyph": "ring", "color": Palette.HAZARD,

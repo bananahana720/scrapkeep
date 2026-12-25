@@ -114,7 +114,7 @@ func _dodge(hz: int, speed: int, key: String) -> void:
 		"brake":
 			right = right or speed < BRAKE_FROM
 	t.check("roll %s at %d m/s %d Hz" % [key, speed, hz], absf(speed_in.length() - speed) < 0.3 and right \
-			and hand.landed.all(func(attack): return attack == "pulse"), "%.2f m from the middle, %.2f m up" % [flat, end.y])
+			and hand.landed.all(func(attack): return attack == mind.GROUND_ATTACK), "%.2f m from the middle, %.2f m up" % [flat, end.y])
 	ring.free()
 	hand.free()
 	player.free()

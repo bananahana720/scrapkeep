@@ -19,6 +19,7 @@ const ROWS := {
 	"E39": "The cable tender's whip goes all round. Get outside the ring.",
 	"B01": "His crane arm sweeps the floor. Hop it like a skipping rope.",
 	"B02": "Hot slag in a ring, was it. Jump it. Mind your hem.",
+	"W10": "It landed on the mark, and so did you. Turn off sooner.",
 	"B03": "He charges like the milk cart. Sideways, and let him hit the wall.",
 	"chaser": "The crouching one sprang at you. Hit it first, while it's crouched.",
 	"lobber": "The one that lobs shells got you. Roll at the shell. Knock it back.",

@@ -384,5 +384,6 @@ func _lines() -> void:
 			if words.length() > MossMornings.LONGEST or MorningCard.wrapped(words, MorningCard.CARD.size.x - MorningCard.LINE_AT.x * 2.0).size() > 3:
 				long.append(key)
 	_t.eq("M7 every line fits the card", long, [])
+	_t.eq("M7 the mark that lightning strikes has its own line", MossMornings.line({"by": "warden", "attack": "W10"}), MossMornings.ROWS["W10"])
 	_t.eq("M7 nothing known is said plainly", MossMornings.line({}), MossMornings.PLAIN)
 	_t.check("M7 a card of thirty-two holes is followed by a fresh one", MorningCard.holes_shown(32) == 32 and MorningCard.holes_shown(33) == 1)
