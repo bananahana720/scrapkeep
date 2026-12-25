@@ -5,7 +5,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const WordBudget := preload("res://src/ui/word_budget.gd")
 
 # The fight the word-budget tests share (playtest entry 7: "so much words";
-# design-v3/LEGIBILITY.md section 4), on the slice table: a stage-1 fight with a posture Warden
+# design-v3/LEGIBILITY.md section 4), in the first park: a fight with a posture Warden
 # engaged, a boss plate mounted (a stand-in Control that reports two words), two prompts, one
 # named callout and a part name on screen. The words a player can read on the HUD must stay at
 # or under the budget. repeat_find primes the ceremony and the banner so the pickup is a
@@ -42,7 +42,7 @@ func _init(tree: SceneTree, test_name: String, repeat_find: bool) -> void:
 	_repeat_find = repeat_find
 	game = Game.new()
 	game.test_mode = true
-	game.table = "slice"
+	game.table = "park"
 	tree.root.add_child(game)
 
 
