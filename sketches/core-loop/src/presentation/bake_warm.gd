@@ -64,6 +64,7 @@ const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
 const SecretFronts := preload("res://src/world/secret_fronts.gd")
 const Holds := preload("res://src/combat/holds.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
+const Bolts := preload("res://src/combat/bolts.gd")
 const Effects := preload("res://src/combat/effects.gd")
 const ElementField := preload("res://src/build/element_field.gd")
 const W50AssetHooks := preload("res://src/presentation/w50_asset_hooks.gd")
@@ -903,6 +904,7 @@ func _step_combat_group(group_id: String) -> Node3D:
 			_add_warm_views(holder, ElementField.extra_warm_views_part(epart))
 		"fx_effects":
 			_add_warm_views(holder, Effects.warm_views())
+			_add_warm_views(holder, Bolts.warm_views())
 		"fx_horde":
 			_add_warm_views(holder, HordePool.warm_views())
 		"fx_steam":

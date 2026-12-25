@@ -169,10 +169,12 @@ func _bolt(element: String) -> void:
 	juice.flush()
 	var views := spray.get_children().filter(func(c): return c.visible)
 	var accents: Array = juice.audio.cues_since(mark).filter(func(c): return c[1] == sound and c[2] == "now")
-	_t.check(element + " cuts at the actual bolt collision and sounds in the same flush",
-		points.size() == 1 and views.size() == 1 and views[0].global_position.is_equal_approx(points[0])
+	# The bolt meets a point inside the machine; what one sees of the hit stands on the plate in front of it.
+	var plate: Vector3 = target.armour_at(points[0], Vector3.FORWARD) if not points.is_empty() else Vector3.INF
+	_t.check(element + " cuts at the plate the bolt met and sounds in the same flush",
+		points.size() == 1 and views.size() == 1 and views[0].global_position.is_equal_approx(plate)
 		and views[0].get_instance_shader_parameter("form") == Impact.FINISH[element].form and accents.size() == 1,
-		"contacts %s, sprays %d, accents %s" % [points, views.size(), accents])
+		"contacts %s, plate %s, sprays %d, accents %s" % [points, plate, views.size(), accents])
 	juice.audio.sound_ready = was_ready
 	target.free()
 

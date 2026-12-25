@@ -65,6 +65,8 @@ void fragment() {
 	float core_mix = clamp((spine * 0.92 + nose_hot * 0.45 + fin_energy * 0.18 + collar_bevel * 0.14) * flash_scale, 0.0, 0.94);
 	float hdr_gain = mix(1.15, 2.75, clamp(spine * 0.85 + nose_hot * 0.25, 0.0, 1.0)) * (1.0 + bit_boost * 0.26) * flash_scale;
 	vec3 body_col = mix(vivid_tint * flute_shade * (1.35 + bit_flair * 0.22), core_warm, core_mix) * hdr_gain;
+	// The head is white all round, not only where it faces the eye: it is what the eye follows. No brighter than white.
+	body_col = mix(body_col, core_warm, smoothstep(0.24, 0.16, axial));
 	body_col = mix(body_col, collar_ink, collar_groove * 0.94);
 
 	float tail_fade = smoothstep(1.0, 0.93, axial);
@@ -73,5 +75,5 @@ void fragment() {
 		discard;
 	}
 	ALBEDO = body_col;
-	ALPHA = alpha * friendly_coverage(VERTEX, horde_ball_view);
+	ALPHA = alpha * shot_coverage(VERTEX, horde_ball_view);
 }
