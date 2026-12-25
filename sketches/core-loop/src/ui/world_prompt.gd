@@ -13,6 +13,8 @@ const Keycap := preload("res://src/ui/keycap.gd")
 
 const DETAIL_RANGE := 12.0
 const HELD_DETAIL_M := 26.0
+const WINS := {"starter": "a part", "maker": "a part", "offense": "a strong weapon", "movement": "a part for speed or heat",
+	"curse": "a rare part with a curse"}
 const TITLE_WORDS := 3
 const TITLE_SIZE := UiTokens.BODY
 const DETAIL_SIZE := UiTokens.CAPTION
@@ -96,20 +98,14 @@ func sign_margin() -> float:
 	return SIGN_MARK + ICON_GAP if _equipment != null else 0.0
 
 
+# First what to do, and only close by what that wins. A prize or a "+240" alone reads as a shop and its price.
 func set_stakes(pay: Dictionary) -> void:
 	route_preview = true
-	var prize: String = {
-		"starter": "Starter part", "maker": "Maker part", "offense": "High-impact weapon",
-		"movement": "Speed or heat", "curse": "Rare · +1 curse",
-	}[pay.reward_kind]
-	var detail := "+%d for a fast finish" % pay.speed_bonus if pay.has("speed_bonus") else ""
-	detail_range = reach
-	if pay.has("held_by"):
-		# A prize alone reads as a shop. First who holds it, and only close by what to do for what.
-		detail_range = HELD_DETAIL_M
-		set_parts(pay.held_by, "%s, +%d cogs" % [pay.held_do, pay.cogs], "trg_on_smash")
-		return
-	set_parts("%s · +%d cogs" % [prize, pay.cogs], detail, "res_scrap")
+	detail_range = HELD_DETAIL_M
+	var win := "You win %s and %d cogs" % [WINS[pay.reward_kind], pay.cogs]
+	if pay.has("speed_bonus"):
+		win += "\n%d more for a fast finish" % pay.speed_bonus
+	set_parts(pay.get("ask", "Win " + WINS[pay.reward_kind]), win, "trg_on_smash")
 
 
 func set_trade(offer: Dictionary, counter: String) -> void:

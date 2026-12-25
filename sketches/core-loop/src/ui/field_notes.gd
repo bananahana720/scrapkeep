@@ -59,7 +59,6 @@ const WORD_RULES := [
 	{"id": "mend", "say": "Roll unhurt and your health comes back."},
 	{"id": "cogs", "say": "Cogs buy parts."},
 	{"id": "double", "word": "Double cogs", "then": "That job pays twice."},
-	{"id": "starter", "word": "Starter part", "then": "Clear that place and it is yours."},
 	{"id": "trick", "word": "Rolling Tide", "then": "Three machines crushed within a second."},
 ]
 

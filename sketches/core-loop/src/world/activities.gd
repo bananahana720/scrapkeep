@@ -113,12 +113,12 @@ const RULES := {
 	"enemy_camp": {
 		"starts": "ring", "ring": 8.0, "pack": ["chaser", "chaser", "chaser"], "finishes": "pack_dead",
 		"pay": {"scrap": PAY_SCRAP, "rarities": ["common"], "cogs": 240, "reward_kind": "starter",
-			"held_by": "Enemy outpost", "held_do": "Smash it for a part",
+			"ask": "Ram the outpost",
 			"fallback_rarities": ["common"], "source": "activity_camp", "where": "camp"},
 	},
 	"ambush_altar": {
 		"starts": "ring", "ring": 8.0, "pack": ["chaser", "chaser", "lobber"], "finishes": "pack_dead",
-		"pay": {"scrap": PAY_SCRAP, "rarities": PAY_RARITIES, "cogs": 140, "reward_kind": "curse", "curse": 1,
+		"pay": {"scrap": PAY_SCRAP, "rarities": PAY_RARITIES, "cogs": 140, "ask": "Roll in and fight", "reward_kind": "curse", "curse": 1,
 			"fallback_rarities": ["rare"], "source": "activity_ambush", "where": "altar"},
 	},
 	"cracked_cache": {
@@ -130,7 +130,7 @@ const RULES := {
 		"starts": "ring", "ring": HoldRelay.RULE["radius"], "finishes": "relay", "pack": ["chaser", "chaser", "lobber"],
 		"waves": 3, "wave_s": 6.0, "pack_gap_s": 0.5, "miniboss_at": 0.35, "miniboss_step": 0.12,
 		"post_out": 26.0, "retry_s": 12.0, "budget": {"start": 6, "per_class": 1, "per_world": 2, "cap": 12},
-		"pay": {"scrap": PAY_SCRAP, "rarities": PAY_RARITIES, "cogs": 150, "reward_kind": "maker", "maker_policy": "target",
+		"pay": {"scrap": PAY_SCRAP, "rarities": PAY_RARITIES, "cogs": 150, "ask": "Hold the relay", "reward_kind": "maker", "maker_policy": "target",
 			"fallback_rarities": PAY_RARITIES, "source": "activity_relay", "where": "relay"},
 	},
 	"stocktake_yard": {
@@ -146,13 +146,13 @@ const RULES := {
 	},
 	"surge_run": {
 		"starts": "ring", "ring": 7.0, "finishes": "surge", "fallback_s": 10.0, "retry_s": 12.0,
-		"pay": {"scrap": PAY_SCRAP, "rarities": PAY_RARITIES, "cogs": 160, "reward_kind": "movement", "speed_bonus": 100,
+		"pay": {"scrap": PAY_SCRAP, "rarities": PAY_RARITIES, "cogs": 160, "ask": "Outrun the surge", "reward_kind": "movement", "speed_bonus": 100,
 			"fallback_rarities": PAY_RARITIES, "source": "activity_surge", "where": "ball"},
 	},
 	"hauler_bounty": {
 		"starts": "near_or_hit", "ring": 4.0, "wake": 30.0, "leash": 40.0, "return_speed": 9.0, "kind": "plated_brute",
 		"finishes": "brute_dead",
-		"pay": {"scrap": PAY_SCRAP, "rarities": PAY_RARITIES, "cogs": 120, "reward_kind": "offense",
+		"pay": {"scrap": PAY_SCRAP, "rarities": PAY_RARITIES, "cogs": 120, "ask": "Break the hauler", "reward_kind": "offense",
 			"fallback_rarities": ["rare"], "source": "activity_bounty", "where": "fall"},
 	},
 }
@@ -202,6 +202,8 @@ const LET_GO_M := 100.0
 var ctx
 var sites: Array = []
 var job_pays := Callable()
+# Whether the use key has nothing else to do here.
+var use_free := Callable()
 var _keep_map
 var _keep_rows: Array = []
 var _piece_paid := false
@@ -1904,6 +1906,7 @@ func _physics_process(delta: float) -> void:
 			if is_instance_valid(bs) and bs.brute == null and not bs.done:
 				_spawn_bounty(bs)
 	var ball: Vector3 = ctx.player.ball_position()
+	_answer_use(ball)
 	# A fallen rogue can reveal a room during play. Keep stone out of a rider's path.
 	if not _wire_waiting.is_empty() and Vector2(ball.x, ball.z).distance_to(_wire_waiting.at) > Secrets.RADIO_HEAR_M:
 		var room := _build(_wire_waiting.id, _wire_waiting.at, _wire_waiting)
@@ -2477,6 +2480,25 @@ func _knockdown_pack(s: Site, at: Vector3) -> void:
 			pieces.spawn_sparks(enemy.global_position + Vector3.UP * 0.9, 8, Vector3.UP, 12.0)
 
 
+# The use key does nothing at a place that is won by driving, so its answer says what does.
+func _answer_use(ball: Vector3) -> void:
+	if not ctx.player.intent.interact_pressed or ctx.player.use_taken() or ctx.player.mount_ready() or not use_free.is_valid() or not use_free.call():
+		return
+	if ask_near(ball) != "":
+		ctx.events.verb_failed.emit("interact", "ask", ball)
+
+
+# What the sign of the nearest place still to be won asks for, "" with none in sight of its words.
+func ask_near(at: Vector3) -> String:
+	var best := StakeDevices.WorldPrompt.HELD_DETAIL_M
+	var out := ""
+	for s in sites:
+		if is_instance_valid(s) and not s.done and s.stakes != null and _planar(at, s.global_position) < best:
+			best = _planar(at, s.global_position)
+			out = String(s.stakes.parts()["title"])
+	return out
+
+
 func _is_camp_machine_broken(s: Site) -> bool:
 	if s.camp_piece_id == "":
 		return true
@@ -2500,7 +2522,7 @@ func _watch_ambush(s: Site, ball: Vector3, delta: float) -> void:
 		elif s.stakes != null and not s.crew_left:
 			# The post is down and its crew still holds it.
 			s.crew_left = true
-			s.stakes.set_stakes(s.rule.pay.merged({"held_do": "Smash its crew for a part"}, true))
+			s.stakes.set_stakes(s.rule.pay.merged({"ask": "Ram its crew"}, true))
 		return
 	if not s.started:
 		if ctx.calm or not ctx.can_spawn():

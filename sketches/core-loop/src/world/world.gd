@@ -286,6 +286,7 @@ func setup(ctx_ref, staged := false) -> void:
 	for entry in CodexWorld.ENTRIES:
 		ctx.codex.declare(entry)
 	activities = Activities.new()
+	activities.use_free = func() -> bool: return interact != null and interact.target == null
 	ctx.root.add_child(activities)
 	activities.setup(ctx)
 	survey_posts = SurveyPosts.new()

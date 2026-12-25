@@ -98,10 +98,10 @@ func _help() -> void:
 	_t.check("H opens Help over the paused run", menu.help_open() and help.is_visible_in_tree() and paused and help.diagram.visible)
 	help.page_button.pressed.emit()
 	await _c.frames(2)
-	for id in ["double", "starter", "trick"]:
+	for id in ["double", "trick"]:
 		_t.check("Help explains \"%s\"" % id, help.words[id].is_visible_in_tree())
-	_t.eq("it explains the words as the park writes them", ["double", "starter", "trick"].map(func(id): return help.words[id].parts[0]["say"]),
-		["Double cogs", "Starter part", "Rolling Tide"])
+	_t.eq("it explains the words as the park writes them", ["double", "trick"].map(func(id): return help.words[id].parts[0]["say"]),
+		["Double cogs", "Rolling Tide"])
 	_t.check("the page of words keeps the budget of the rules page", WordBudget.words_in(" ".join(help.words.values().map(func(line): return line.text()))) <= 40)
 	Push.key(root, KEY_ESCAPE)
 	_t.check("Escape goes back to the keys", menu.help_open() and help.page == 0)

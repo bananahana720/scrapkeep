@@ -2758,11 +2758,13 @@ func _sync_called_shot_cue(playing: bool) -> void:
 	_called_shot_row.visible = active
 
 
-func _on_verb_failed(verb: String, reason: String, _at: Vector3) -> void:
+func _on_verb_failed(verb: String, reason: String, at: Vector3) -> void:
 	match verb:
 		"interact":
 			if reason == "full_hull":
 				toast("Full hull", Palette.SAND, "diamond", 2, 1.4)
+			elif reason == "ask":
+				toast(game.world.activities.ask_near(at), Palette.SAND, "diamond", 2, 1.4)
 		"haul", "winch":
 			ability_bar.refuse(AbilitySlots.AbilityState.SMASH)
 		"boost":
