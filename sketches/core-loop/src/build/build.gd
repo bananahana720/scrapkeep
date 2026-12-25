@@ -1859,6 +1859,12 @@ func _on_gate_chosen(part_id: String) -> void:
 		scrap.pull_along_segment(_warden_dropped[0], _warden_dropped[1], WARDEN_LINE_WIDE, 0.0)
 	if ctx.get("given") != null:
 		ctx.given.take(GATE_CARDS)
+	# The card ends the park, and without a river there is no time for what the Warden dropped to fly to the ball.
+	if not _warden_dropped.is_empty() and not ctx.flow.riding_exit():
+		var ball: Vector3 = ctx.player.ball_position()
+		scrap.pull_along_segment(_warden_dropped[0], _warden_dropped[1], WARDEN_LINE_WIDE, 0.0)
+		scrap.bring_caught(ball)
+		collect_pickups(ball, ctx.player.planar_velocity().length(), 0.0)
 	if ActiveOffers.is_offer(part_id):
 		var rack = active_rack()
 		if rack != null and not scrapless():

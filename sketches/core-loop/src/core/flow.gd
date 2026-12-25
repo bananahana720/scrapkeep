@@ -9,6 +9,7 @@ const SECRETS_PATH := "res://src/core/secrets.gd"
 const COMPANION_PATH := "res://src/core/companion.gd"
 const RUN_STATE_PATH := "res://src/core/run_state.gd"
 const GoalStops := preload("res://src/core/goal_stops.gd")
+const PassedArches := preload("res://src/core/passed_arches.gd")
 const RunStore := preload("res://src/core/run_store.gd")
 const RunProgress := preload("res://src/core/run_progress.gd")
 const ParkGiven := preload("res://src/core/park_given.gd")
@@ -109,6 +110,7 @@ var _world := 0
 var _exit_ride
 # Lets a ball with its card out of a park that holds it. Null where the park's row asks for none.
 var _exit_net
+var _passed := PassedArches.new()
 # The Warden is just falling, and the ride out of its park is not laid yet.
 var _falls := false
 var _launched := false
@@ -183,6 +185,7 @@ func bind_gameplay(ctx_ref, beacon_ref) -> void:
 		ctx.events.reward_chosen.connect(_on_reward_chosen)
 		ctx.events.launched.connect(_on_launched)
 		ctx.events.world_fact.connect(_mark_start)
+		ctx.events.world_fact.connect(func(fact: String, _at: Vector3): _passed.note(fact))
 		ctx.events.enemy_killed.connect(_on_enemy_killed)
 		ctx.events.enemy_struck.connect(_on_enemy_struck)
 		ctx.events.boss_defeated.connect(_on_boss_defeated)
@@ -1594,6 +1597,10 @@ func physics_step(delta: float) -> void:
 		if _exit_ride.gives >= 0:
 			ctx.build.gates.take(_exit_ride.gives)
 	var ball: Vector3 = ctx.player.ball_position()
+	if state == GATES and not riding_exit() and ctx.build != null:
+		var gives: int = _passed.step(ball, ctx.player.state.velocity, ctx.player.state.grounded, ctx.player.kit.gliding or ctx.player.kit.hooked, ctx.build.gates.offers)
+		if gives >= 0:
+			ctx.build.gates.take(gives)
 	if state == STAGE and _stop_at.is_finite():
 		_seen_s = _seen_s + delta if _warden_before_the_eyes() else 0.0
 		if _seen_s >= SEEN_S:
@@ -2254,6 +2261,7 @@ func _set_state(next: int) -> void:
 	if next not in [GATES, LAUNCH]:
 		_clear_exit_ride()
 	if next == GATES:
+		_passed = PassedArches.new()
 		# The beacon a Warden hid stays hidden after its fall.
 		ctx.given.take(WARDEN_BEATEN, {"beacon_hidden": not beacon.visible})
 	if next == GATES and ctx.stages == ParkDefs:

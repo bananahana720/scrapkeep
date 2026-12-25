@@ -1086,6 +1086,12 @@ func pull_along_segment(from: Vector3, to: Vector3, radius: float, step_dist: fl
 	return pulled
 
 
+# Everything already flying to the ball is there at once.
+func bring_caught(ball: Vector3) -> void:
+	for item in _caught:
+		item.global_position = ball
+
+
 # Loose pickups drift by `drift` (metres a second, zero where nothing moves them) and stay on the ground as they go. A rib
 # cache is tied to its lamp post and stays.
 func carry(drift: Callable, ground: Callable, delta: float) -> int:
