@@ -6,11 +6,15 @@ const DrillRig := preload("res://src/combat/drill_crew_rig.gd")
 
 const PLATING := 22.0
 const HP := 90.0
-const LEAD := 0.8
 const BORE_RADIUS := 3.0
 const BORE_DAMAGE := 11.0
 const BORE_SHOVE := 7.0
 const PRIMARY_WARN := 1.2
+# A ball at cruise is warned this long, and the bore comes up where it will be by then if it rolls straight on:
+# turning is what saves it, an easy turn too.
+const LEAD := 1.35
+# How much level ground beside the ring counts as a way out of it.
+const ROOM_BESIDE := 1.5
 const PRIMARY_LIVE := 0.2
 
 const JET_WARN := 0.90
@@ -228,7 +232,9 @@ func _use_core_jet() -> bool:
 
 
 func attack_lead(_to_ball: Vector3) -> float:
-	return JET_WARN if _use_core_jet() else PRIMARY_WARN
+	if _use_core_jet():
+		return JET_WARN
+	return LEAD if _at_cruise() else PRIMARY_WARN
 
 
 func _commit(to_ball: Vector3) -> Node3D:
@@ -245,11 +251,33 @@ func _commit(to_ball: Vector3) -> Node3D:
 		_jet_hit = false
 		_facing(_jet_dir)
 		return _commit_lane(Threat.Type.LANE, global_position, _jet_dir, JET_LENGTH, JET_WIDTH, 3.0)
-	warn_seconds = PRIMARY_WARN
+	warn_seconds = LEAD if _at_cruise() else PRIMARY_WARN
 	live_seconds = PRIMARY_LIVE
-	var aim: Vector3 = _ball() + target.planar_velocity() * LEAD
+	var roll: Vector3 = target.planar_velocity()
+	var aim: Vector3 = _ball() + roll * warn_seconds
+	if _at_cruise() and not _way_out(aim, roll):
+		return null
 	_facing(aim - global_position)
 	return _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, aim, grown(BORE_RADIUS), 2.0, Palette.HAZARD, true))
+
+
+func _at_cruise() -> bool:
+	var player = _player()
+	return player != null and player.planar_velocity().length() >= SpeedTier.MULTIPLES[SpeedTier.CRUISE] * player.tuning.tier_cruise()
+
+
+# Whether a ball that rolls into the ring at `aim` can leave its way to one side: no wall there and no drop.
+func _way_out(aim: Vector3, roll: Vector3) -> bool:
+	if terrain == null or not is_inside_tree():
+		return true
+	var side := Vector3(roll.z, 0.0, -roll.x).normalized() * (grown(BORE_RADIUS) + ROOM_BESIDE)
+	var floor_y := _ground_below(aim)
+	for way: Vector3 in [side, -side]:
+		var out := aim + way
+		var ray := PhysicsRayQueryParameters3D.create(Vector3(aim.x, floor_y + 1.0, aim.z), Vector3(out.x, floor_y + 1.0, out.z), 1)
+		if absf(_ground_below(out) - floor_y) < EDGE_DROP_M and get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+			return true
+	return false
 
 
 func _open_rubble_shortcuts() -> int:
@@ -310,7 +338,8 @@ func _go_live() -> void:
 	var out: Vector3 = ball - ring.center
 	out.y = 0.0
 	var dir := out.normalized() if out.length() > 0.1 else Vector3.FORWARD
-	hit_player.emit(BORE_DAMAGE, dir * BORE_SHOVE + Vector3.UP * 5.0)
+	# Nothing takes a rolling ball's way or speed.
+	hit_player.emit(BORE_DAMAGE, Vector3.ZERO if _at_cruise() else dir * BORE_SHOVE + Vector3.UP * 5.0)
 
 
 func _live(_delta: float) -> bool:

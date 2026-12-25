@@ -8,7 +8,7 @@ const Motion := preload("res://src/presentation/enemy_motion.gd")
 const Prefs := preload("res://src/core/motion_prefs.gd")
 const T := preload("res://tests/support/t.gd")
 const GLB := "res://assets/models/world_two/enemy_drill_crew.glb"
-const BASE_CONSTANTS := {"PLATING": 22.0, "HP": 90.0, "LEAD": 0.8, "BORE_RADIUS": 3.0,
+const BASE_CONSTANTS := {"PLATING": 22.0, "HP": 90.0, "LEAD": 1.35, "BORE_RADIUS": 3.0,
 	"BORE_DAMAGE": 11.0, "BORE_SHOVE": 7.0}
 var t := T.new("enemy_drill_crew_asset_test")
 var game
