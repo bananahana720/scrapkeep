@@ -6,6 +6,7 @@ const Augments := preload("res://src/movement/augments.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const CraftTurns := preload("res://src/core/craft_turns.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
+const ChoiceWait := preload("res://src/core/choice_wait.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Sable's fourth turn, both sides, each with both first turns, on a flat floor in the real game.
@@ -130,7 +131,10 @@ func _door() -> void:
 	var shop = _game.get_node("Workshop")
 	var stages = _game.ctx.stages
 	_game.ctx.stages = LastWorld
+	var stage: int = _game.run.stage
 	for side in 2:
+		# A park gives one turn, so the other side is taken in the next one.
+		_game.run.stage = stage + side
 		_player.tree.restore_turns([STANDING, FENCE, HOME])
 		_player.reset_to(START)
 		shop.armed = true
@@ -141,7 +145,8 @@ func _door() -> void:
 		_t.check("no last turn before its door", not _player.tree.turn_pending() and not shop.pick.is_open())
 		if not T.plant_active("--plant-shut-door"):
 			_t.check("the door has one to give", _game.world.offer_last_turn())
-		for i in 2 * Engine.physics_ticks_per_second:
+		_game.flow.choice_wait.step(ChoiceWait.STEERED_S, true, 1.0, true)
+		for i in 15 * Engine.physics_ticks_per_second:
 			if shop.pick.is_open():
 				break
 			await physics_frame
@@ -155,6 +160,7 @@ func _door() -> void:
 		_t.check("the door has no second one", not _game.world.offer_last_turn())
 		shop.close_all()
 		shop.armed = false
+	_game.run.stage = stage
 	_game.ctx.stages = stages
 
 

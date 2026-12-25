@@ -14,6 +14,7 @@ const Chain := preload("res://src/combat/chain.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
 const TurnRig := preload("res://src/presentation/turn_rig.gd")
 const Poles := preload("res://src/combat/standing_poles.gd")
+const ChoiceWait := preload("res://src/core/choice_wait.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The turn of the craft: one choice of two in the first park behind a fallen boss.
@@ -353,6 +354,7 @@ func _put_off() -> void:
 	await process_frame
 	await process_frame
 	_game.player.source.hold = {"brake_held": true}
+	_game.flow.choice_wait.step(ChoiceWait.STEERED_S, true, 1.0, true)
 	await _until(func(): return shop.pick.is_open())
 	_t.check("the next stop brings it back", shop.pick.is_open() and shop.pick.depth < 0)
 	shop.open_pick()
@@ -382,9 +384,11 @@ func _only_the_turn() -> void:
 		await physics_frame
 	_t.check("neither opens in the park of the turn", flow.slow() and not shop.pick.is_open() and not flow.start_pick_open())
 	_game.run.stage = 4
+	_game.flow.choice_wait.step(ChoiceWait.STEERED_S, true, 1.0, true)
 	await _until(func(): return shop.pick.is_open())
 	_t.check("the upgrade opens in the next park", shop.pick.is_open() and shop.pick.depth > 0)
 	shop.choose(0)
+	_game.flow.choice_wait.step(ChoiceWait.STEERED_S, true, 1.0, true)
 	await _until(func(): return flow.start_pick_open())
 	_t.check("then the gift", flow.start_pick_open(), "due %s, waiting %s, pending %s, held back %s, slow %s, picks %s of %s" % [
 		shop.kit_pick_due(), _game.run.start_pick_pending(), tree.pending(), flow.pick_waiting(), flow.slow(), tree.picks.size(), tree.allowed])
