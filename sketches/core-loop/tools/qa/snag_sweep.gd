@@ -73,6 +73,9 @@ func _run() -> void:
 	while waited < 3000 and not (terrain.rows_ready(stage) and terrain.is_ready(stage) and game.flow.state_name() == "stage"):
 		await process_frame
 		waited += 1
+	# A lane through the goal would finish the park and take its ground away.
+	if not arena:
+		game.flow.beacon.radius = 0.0
 	if game.presentation.park_props != null:
 		game.presentation.park_props.finish()
 	for i in 30:
@@ -160,6 +163,10 @@ func _run() -> void:
 		quit(2)
 		return
 	print("snag_sweep: %s shard %s done, %s" % [map_id, meta["shard"], _wall()])
+	if not arena and game.flow.state_name() != "stage":
+		printerr("snag_sweep: FAIL, the park was left during the sweep (now %s)" % game.flow.state_name())
+		quit(1)
+		return
 	quit(_verdict(meta, snags, controls))
 
 
