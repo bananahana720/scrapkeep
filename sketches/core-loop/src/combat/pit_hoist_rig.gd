@@ -136,6 +136,9 @@ const KNOCK := 6.0
 # He hangs this far under the floor of his cage, the top of his head measured, and his lamp stands this far over that.
 const RIDER_UNDER := Hoist.LEVEL - 3.2
 const EYE_OVER_HIM := 2.4
+# He drops out from under his lamp: with him on the deck it is held up on his cage, clear of all of him, and a little further out.
+const EYE_OVER_OPEN := 7.6
+const EYE_OUT := 1.4
 # A ball nearer than the first distance could strike him with something: there he is drawn where he can be struck, but for
 # this much. Past the second one he swings as he likes. No lock of the player's reaches further than 42 m.
 const FREE_SWING := Vector2(58.0, 72.0)
@@ -697,13 +700,18 @@ func _step_strikes(delta: float) -> void:
 func _step_cage_out(delta: float) -> void:
 	_roof.basis = _roof.basis.slerp(Basis(Vector3.RIGHT, _ajar), 1.0 - exp(-9.0 * delta))
 	if _yard != null:
-		_yard.step(delta, _strike_cage, _loudness() if _strike_cage else 0.0)
+		_yard.step(delta, _strike_cage, _loudness() if _strike_cage else 0.0, _hoist.is_open() or _hoist.coming())
 		_harness.step(delta)
 
 
 # Whether the cage is painted as the thing to strike now.
 func cage_bright() -> bool:
 	return _yard != null and _yard.bright()
+
+
+# Whether he is: from when he drops until he goes up again.
+func hive_bright() -> bool:
+	return _yard != null and _yard.hive_bright()
 
 
 # Where the sign stands on a ramp.
@@ -1024,12 +1032,13 @@ func pose() -> void:
 	_answer.pose(_rope_ends(), _cage_eye(), sheave, tied)
 	if _yard == null:
 		return
-	_yard.pose(_cage_eye(), rider_top(), sheave, tied)
+	_yard.pose(_cage_eye(), rider_top(), sheave, tied, Vector3.UP * _hoist.ride() + rider_shift())
 	_harness.visible = tied
 	if _harness.visible:
 		_harness.pose(range(skips.size()).map(func(i: int) -> Array: return range(2).map(func(hand: int) -> Vector3: return _rope_eye(i, hand))), rider_top())
 	_hole_lid.visible = tied
-	_eye.position = rider_top() + Vector3.UP * EYE_OVER_HIM
+	var down := smoothstep(0.0, 1.0, _hoist.height / Hoist.LEVEL) if tied else 1.0
+	_eye.position = rider_top() + Vector3.UP * lerpf(EYE_OVER_HIM, EYE_OVER_OPEN, down) + _eye.basis.z.slide(Vector3.UP) * EYE_OUT * down
 	# The timbers stand in the shaft until the cage flies up on them.
 	var up := clampf((_hoist.ride() - Hoist.LEVEL) / (Hoist.HUNG - Hoist.SETTLE * Hoist.PROP_CHIPS - Hoist.LEVEL), 0.0, 1.0)
 	for k in props.size():

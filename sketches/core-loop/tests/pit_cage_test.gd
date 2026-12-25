@@ -27,6 +27,9 @@ const ONWARD := [17.0, 23.0, 30.0]
 const READS := 1.5
 const READS_UP_TO := 23.0
 const BASKET_TALL := 3.6
+# Half the height of his lamp's housing, and how far under the floor of his cage the top of him is.
+const LAMP_HALF := 2.1
+const HIVE_UNDER := 1.0
 const MOVES := ["hoist_cage_hauled", "hoist_cage_down", "hoist_cage_stopped"]
 
 var heard: Array[String] = []
@@ -499,6 +502,7 @@ func _second_step(hz: int) -> void:
 	# By script, not by name: the fight is begun anew here, and the harness before this one still holds the name when it is built.
 	var harnesses: Array = pit.rig.get_children().filter(func(node: Node) -> bool: return node.get_script() == Harness)
 	t.eq("nothing of the cables is solid, at %d Hz" % hz, harnesses.map(func(node: Node) -> int: return node.find_children("*", "CollisionObject3D", true, false).size()), [0])
+	t.check("his own bars are plain steel while he hangs up there, at %d Hz" % hz, not pit.rig.hive_bright())
 	heard.clear()
 	game.events.slammed.emit(pit.rig.skip_mark(held), 1.0, 1.0)
 	var opened := false
@@ -515,6 +519,8 @@ func _second_step(hz: int) -> void:
 	t.check("the slam makes the cable leap and him wince, at %d Hz" % hz, leapt > 0.8 and lids < 0.8, "%.2f m, lids %.2f m apart" % [leapt, lids])
 	t.check("one slam brings both down and he lies open on the deck, at %d Hz" % hz, opened and warden.staggered()
 		and absf(warden.global_position.y - warden.HALF_HEIGHT - pit.rig.global_position.y) < 0.3, "%.1f m" % (warden.global_position.y - pit.rig.global_position.y))
+	t.check("his bars are in the colour of a thing to hit, and his lamp is clear over all of him, at %d Hz" % hz, pit.rig.hive_bright()
+		and pit.rig.eye_at().y - LAMP_HALF >= pit.rig.cage.global_position.y - HIVE_UNDER, "lamp %.1f m, cage %.1f m up" % [pit.rig.eye_at().y, pit.rig.cage.global_position.y])
 	t.eq("the way down is told once, and its end, at %d Hz" % hz, heard.filter(func(id: String) -> bool: return id in MOVES), ["hoist_cage_down", "hoist_cage_stopped"])
 	for i in 16 * hz:
 		await physics_frame
