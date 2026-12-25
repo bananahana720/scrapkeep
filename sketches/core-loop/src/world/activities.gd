@@ -44,7 +44,7 @@ const FindKit := preload("res://src/world/find_kit.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const BoostLock := preload("res://src/world/boost_lock.gd")
 const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const WorldFxAnchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 const StageModifier := preload("res://src/world/events/stage_modifier.gd")
@@ -180,10 +180,14 @@ const WALL_CONTACT := 1.2
 const SLAM_REACH := 7.0
 const SLAM_MIN_PER_CRUISE := 1.0
 const RAM_MIN_PER_CRUISE := 0.85
-const BARS := {"blazing": SpeedTier.BLAZING}
-# The least speed that breaks a blazing cache, in cruises, for a cache on a slope that brings a plain roll to the blazing
-# tier (1.9) by itself. From 50 m up the Dam's incline a roll meets the cache at 1.92 cruise, a surge at 1.98 or more.
-const CACHE_BAR_X := {"incline_cache": 1.95}
+# A cache whose row bars it with "blazing" opens for a boost: an ordinary ram's speed is enough, but only within
+# BOOST_HIT_S after a boost, a dash or a blink, or on a sprint. Speed alone cannot tell the two apart, because a slope
+# brings a plain roll as fast as a boosted one. Where such a cache is open at both ends, any other ball rolls straight
+# through: its walls start down GATE_LEAD_S before the ball is there.
+const BOOST_BAR := "blazing"
+const BOOST_HIT_S := 1.5
+const GATE_LEAD_S := 0.2
+const GATE_LEAD_MS := 0.3
 # A cache has no roof, so a ball can drop in over its walls. It lets that ball out: the walls in its lane sink and
 # stay down until the ball is GATE_CLEAR_M past them, then rise again with the part still sealed in. A rising wall
 # sinks again only for a ball within GATE_BACK_M, so one that waits at the edge does not make it bob.
@@ -196,7 +200,11 @@ const GATE_CLUNK := "warden_gate_clunk"
 const GATE_GRIND := "ride_rolling_metal"
 const GATE_DOWN_PITCH := 1.2
 const GATE_SHUT_PITCH := 0.7
+const LOCK_RATTLE := "reveal_clank"
+const LOCK_PITCH := 0.8
 const PEDESTAL_BACK := 4.0
+# The front wall's relief stands out this far.
+const CACHE_FACE_Z := 0.68
 const CACHE_LANE_OFFSET := 6.0
 const ROOM_LOG_HEIGHT := 4.5
 const ROOM_LOG_WIDTH_PX := 1240.0
@@ -258,6 +266,8 @@ var _ahead_frame_usec := 0
 const AHEAD_FRAME_BUDGET_USEC := 8000
 var _loading_glbs: Array[String] = []
 var _pending_stage_id := -1
+# Runs on to -GATE_LEAD_S, so a boost that counted when the ball came up to a wall still counts when it is there.
+var _boost_left := -GATE_LEAD_S
 static var _interior_block: StandardMaterial3D
 static var _wall: PhysicsMaterial
 var _owns_shared := false
@@ -292,6 +302,8 @@ class Site extends Node3D:
 	var gate_down := 0.0
 	var gate_layers := {}
 	var gate_rising := false
+	var lock: BoostLock
+	var was_ahead := 0.0
 	var shell: MeshInstance3D
 	var pedestal := Vector3.ZERO
 	var pending_drop := Vector3.INF
@@ -448,6 +460,8 @@ func setup(ctx_ref) -> void:
 	ctx.events.flow_changed.connect(_on_flow_changed)
 	if ctx.terrain != null and ctx.terrain.has_signal("surface_changed"):
 		ctx.terrain.surface_changed.connect(_on_surface_changed)
+	ctx.events.boosted.connect(func(_dir: Vector3): _boost_left = BOOST_HIT_S)
+	ctx.events.dashed.connect(func(_dir: Vector3): _boost_left = BOOST_HIT_S)
 	ctx.events.slammed.connect(func(at: Vector3, strength: float, _flatness: float): _slammed(at, strength))
 	ctx.events.world_fact.connect(_on_world_fact)
 	ctx.events.player_died.connect(_forfeit_yards)
@@ -735,6 +749,8 @@ func _stand_over(s: Site, over: Dictionary) -> void:
 		s.wall.position += Vector3.DOWN * 400.0
 		s.wall.visible = false
 		_open_back_wall(s)
+		if s.lock != null:
+			s.lock.give()
 		if s.has_meta("front_state"):
 			SecretFronts.stand_open(s, s.get_meta("front_state"))
 	if s.stake_post != null:
@@ -1316,10 +1332,9 @@ func _build_site(id: String, at: Vector2, spec: Dictionary) -> Site:
 		s.rule["workshop"] = spec["workshop"]
 	if spec.has("size"):
 		s.rule["size"] = spec["size"]
-	if BARS.has(spec.get("bar", "")):
+	if String(spec.get("bar", "")) == BOOST_BAR:
 		s.rule = s.rule.duplicate(true)
-		s.rule["bar_tier"] = BARS[spec["bar"]]
-		s.rule["bar_x"] = float(CACHE_BAR_X.get(spec.get("row", ""), SpeedTier.MULTIPLES[BARS[spec["bar"]]]))
+		s.rule["boost_only"] = true
 	if bool(spec.get("through", false)):
 		s.rule = s.rule.duplicate(true)
 		s.rule["through"] = true
@@ -1565,6 +1580,9 @@ func _build_cache(s: Site) -> void:
 	s.view.spill_on_win(Vector3(0.0, WALL_HEIGHT * 0.5, 1.75), 1.36)
 	if not _model_cache(s):
 		_greybox_cache(s)
+	if s.rule.has("boost_only"):
+		s.lock = BoostLock.new()
+		s.lock.setup(s, s.wall, ActivityView.gem(s.id), WALL_HALF_W + 0.5, WALL_HEIGHT, PEDESTAL_BACK, CACHE_FACE_Z)
 
 
 func _model_cache(s: Site) -> bool:
@@ -1923,6 +1941,7 @@ func _physics_process(delta: float) -> void:
 			if is_instance_valid(bs) and bs.brute == null and not bs.done:
 				_spawn_bounty(bs)
 	var ball: Vector3 = ctx.player.ball_position()
+	_boost_left = BOOST_HIT_S if ctx.player.kit.sprinting else maxf(-GATE_LEAD_S, _boost_left - delta)
 	# A fallen rogue can reveal a room during play. Keep stone out of a rider's path.
 	if not _wire_waiting.is_empty() and Vector2(ball.x, ball.z).distance_to(_wire_waiting.at) > Secrets.RADIO_HEAR_M:
 		var room := _build(_wire_waiting.id, _wire_waiting.at, _wire_waiting)
@@ -1949,6 +1968,9 @@ func _physics_process(delta: float) -> void:
 			step_pocket(s, delta, ball)
 			_watch_pickup(s, ball)
 			continue
+		if s.lock != null:
+			s.lock.arm(_boost_left > 0.0)
+			s.lock.step(delta, ball, ctx.player.state.velocity)
 		if s.pending_drop != Vector3.INF:
 			_finish_on_surface(s, s.pending_drop)
 		elif not s.done:
@@ -3096,9 +3118,12 @@ func _watch_wall(s: Site, ball: Vector3) -> void:
 		tall = fsz.y
 		front_z = fsz.z * 0.5
 	var ahead := local.z - front_z
-	if ahead < -1.0 or ahead > WALL_REACH + maxf(0.0, toward) / 30.0 or absf(local.x) > half_w + 1.0 or local.y > tall + 2.0:
+	var came := maxf(ahead, s.was_ahead)
+	s.was_ahead = ahead
+	# A blink crosses the front between two ticks.
+	if (came if s.rule.has("boost_only") else ahead) < -1.0 or ahead > WALL_REACH + maxf(0.0, toward) / 30.0 or absf(local.x) > half_w + 1.0 or local.y > tall + 2.0:
 		return
-	if toward >= ram_bar(s):
+	if toward >= ram_bar() and (not s.rule.has("boost_only") or _boost_left > -GATE_LEAD_S):
 		_break_wall(s)
 	elif ahead <= WALL_CONTACT and local.y < tall and s.gate_layers.is_empty():
 		_refuse_ram(s, toward)
@@ -3108,7 +3133,8 @@ func _watch_gate(s: Site, ball: Vector3, delta: float) -> void:
 	if s.wall == null or s.back_wall == null:
 		return
 	var shut := s.gate_layers.is_empty()
-	if shut and not _in_cache(s, ball, 0.0):
+	var comes := _rolls_through(s, ball)
+	if shut and not comes and not _in_cache(s, ball, 0.0):
 		return
 	var walls: Array[StaticBody3D] = [s.wall]
 	if bool(s.rule.get("through", false)):
@@ -3119,8 +3145,10 @@ func _watch_gate(s: Site, ball: Vector3, delta: float) -> void:
 			wall.collision_layer = 0
 		_gate_sound(s, GATE_CLUNK, GATE_DOWN_PITCH)
 		_gate_sound(s, GATE_GRIND, GATE_DOWN_PITCH)
+		if comes:
+			_refuse_ram(s, ctx.player.planar_velocity().length())
 	var was := s.gate_down
-	s.gate_rising = not _in_cache(s, ball, GATE_BACK_M if s.gate_rising else GATE_CLEAR_M)
+	s.gate_rising = not comes and not _in_cache(s, ball, GATE_BACK_M if s.gate_rising else GATE_CLEAR_M)
 	if not s.gate_rising:
 		s.gate_down = minf(1.0, was + delta / GATE_DROP_S)
 	else:
@@ -3151,7 +3179,25 @@ func _in_cache(s: Site, ball: Vector3, margin: float) -> bool:
 			and local.y < WALL_HEIGHT + Tuning.RADIUS and local.y > -WALL_SINK
 
 
+# Whether the ball comes up to a cache for a boost that is open at both ends, and will not break it.
+func _rolls_through(s: Site, ball: Vector3) -> bool:
+	if not s.rule.has("boost_only") or not bool(s.rule.get("through", false)):
+		return false
+	var local := s.to_local(ball)
+	var way: Vector3 = s.global_basis.inverse() * ctx.player.state.velocity
+	var middle := -WALL_DEPTH * 0.5
+	var in_front := local.z > middle
+	var closing := -way.z if in_front else way.z
+	if closing < GATE_LEAD_MS or (in_front and _boost_left > 0.0 and closing >= ram_bar()):
+		return false
+	var after := maxf(0.0, absf(local.z - middle) - WALL_DEPTH * 0.5 - 1.0 - Tuning.RADIUS) / closing
+	return after < GATE_LEAD_S and absf(local.x + way.x * after) < WALL_HALF_W + Tuning.RADIUS \
+			and minf(local.y, local.y + way.y * after) < WALL_HEIGHT + Tuning.RADIUS
+
+
 func _refuse_ram(s: Site, toward: float) -> void:
+	if s.lock != null and s.lock.refuse(s.global_basis.inverse() * ctx.player.state.velocity):
+		_gate_sound(s, LOCK_RATTLE, LOCK_PITCH)
 	var cue: Dictionary = s.rule.get("refused", {})
 	if cue.is_empty() or toward < ctx.tuning.f("cruise") * float(cue["floor"]):
 		return
@@ -3164,9 +3210,8 @@ func _refuse_ram(s: Site, toward: float) -> void:
 	ctx.events.verb_failed.emit("roll", "under_bar", ctx.player.ball_position())
 
 
-func ram_bar(s: Site) -> float:
-	if s.rule.has("bar_tier"):
-		return ctx.tuning.tier_cruise() * float(s.rule["bar_x"])
+# The least speed of a ram that breaks a cache's wall.
+func ram_bar() -> float:
 	return ctx.tuning.f("cruise") * RAM_MIN_PER_CRUISE
 
 
@@ -3174,7 +3219,7 @@ func _slammed(at: Vector3, strength: float) -> void:
 	if strength < ctx.player.slam_strength(ctx.tuning.f("cruise")) * SLAM_MIN_PER_CRUISE:
 		return
 	for s in sites:
-		if s.wall == null or s.done or s.rule.has("bar_tier"):
+		if s.wall == null or s.done or s.rule.has("boost_only"):
 			continue
 		var local: Vector3 = s.to_local(at)
 		if local.z > 0.5 and local.z < 0.5 + SLAM_REACH and absf(local.x) <= WALL_HALF_W + 1.0:
@@ -3206,6 +3251,8 @@ func _break_wall(s: Site) -> void:
 	s.wall.position += Vector3.DOWN * 400.0
 	s.wall.visible = false
 	_open_back_wall(s)
+	if s.lock != null:
+		s.lock.give()
 	if s.has_meta("front_state"):
 		var rolling: bool = ctx != null and ctx.player != null and ctx.player.state != null
 		var ball_v: Vector3 = ctx.player.state.velocity if rolling else Vector3.ZERO

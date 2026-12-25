@@ -15,6 +15,7 @@ const AimReticle := preload("res://src/ui/aim_reticle.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const PigRun := preload("res://src/world/pig_run.gd")
+const BoostLock := preload("res://src/world/boost_lock.gd")
 # Done once, the boost key is not said again at the next hump.
 const BOOST_REST := 20.0
 
@@ -405,9 +406,12 @@ func step(delta: float, view: Dictionary) -> void:
 		if profile.uses("ultimate") == 0:
 			ready["ultimate"] = false
 	_boost_rest = maxf(0.0, _boost_rest - delta)
-	_hump = view.get("hump", Vector3.INF)
+	# A cache that opens only for a boost: its key goes first and is never left out, there is no other way in.
+	var lock: Vector3 = view.get("boost_lock", Vector3.INF)
+	_hump = lock if lock.is_finite() else view.get("hump", Vector3.INF)
 	_face = view.get("face", Vector3.INF)
-	if not _hump.is_finite() or (_boost_rest > 0.0 and _forced["boost"] <= 0.0) or view.get("learning_drive", false) or view["line"] != "":
+	if not _hump.is_finite() or view["line"] != "" or (not lock.is_finite() and (
+		(_boost_rest > 0.0 and _forced["boost"] <= 0.0) or view.get("learning_drive", false))):
 		ready["boost"] = false
 	# Keep the first steer legible. A deliberate attempt, a mount or a live
 	# line still gets its own prompt, and hidden hints keep their first turn.
@@ -455,7 +459,7 @@ func step(delta: float, view: Dictionary) -> void:
 	for verb in PROMPT_VERBS:
 		if not ready[verb] or (verb == "winch" and line != "body" and _stood < LINE_STAND and not teach_pull):
 			continue
-		if _first[verb] or _forced[verb] > 0.0 or _revived[verb] or not retired(verb, line) or (verb == "jump" and vault_open):
+		if _first[verb] or _forced[verb] > 0.0 or _revived[verb] or not retired(verb, line) or (verb == "jump" and vault_open) or (verb == "boost" and lock.is_finite()):
 			var word := word_for(verb, line, _word_state(verb, view))
 			assert(word != "", "the %s prompt has no word (a key and an icon alone read as nothing)" % verb)
 			candidates.append({"verb": verb, "state": _state_of(verb, view), "word": word})
@@ -476,6 +480,8 @@ func step(delta: float, view: Dictionary) -> void:
 	if lesson != "":
 		_points[lesson] = _lessons[lesson].at if _lessons[lesson].at.is_finite() else _points["boost"]
 		candidates.append({"verb": lesson, "state": "", "word": ""})
+	if lock.is_finite() and ready["boost"] and urgent == "":
+		candidates = candidates.filter(func(prompt): return prompt["verb"] == "boost")
 	if candidates.size() > 1:
 		candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 			var ra: int = Bindings.STATES.find(a["state"])
@@ -624,6 +630,13 @@ func _hump_ahead() -> Vector3:
 		var at: Vector3 = run.sign_place()
 		if at.distance_to(ball) <= HUMP_FROM and run.before_hump(ball) and (way.length() < 1.0 or way.normalized().dot(ball.direction_to(at)) > HUMP_CONE):
 			return at
+	return Vector3.INF
+
+
+func _lock_ahead() -> Vector3:
+	for lock in get_tree().get_nodes_in_group(BoostLock.GROUP):
+		if lock.asks(game.player.shown_position(), game.player.planar_velocity()):
+			return lock.sign_place()
 	return Vector3.INF
 
 
@@ -1007,6 +1020,7 @@ func _physics_process(delta: float) -> void:
 	if prey.is_finite():
 		view["prey"] = prey
 	view["hump"] = _hump_ahead()
+	view["boost_lock"] = _lock_ahead()
 	view["pull"] = _read_pull(delta)
 	if view["ready"]["interact"]:
 		view["face"] = game.player.mount_spot()

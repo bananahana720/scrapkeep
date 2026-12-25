@@ -1,168 +1,233 @@
 extends SceneTree
-# smoke: timeout=600s fixed-fps=90 (the live dam, every pilot, 60, 90 and 120 Hz)
+# smoke: timeout=900s fixed-fps=90 --table=park (the real parks, every pilot, 60, 90 and 120 Hz)
+
+# A cache for a boost (its park row says `bar: "blazing"`). On the live Dam, where the slope brings a plain roll as fast
+# as a boosted one:
+# - Every pilot opens it with the pilot's own boost key, pressed once on the way down, and one part comes out.
+# - Without a boost a slow and a fast roll both go straight through and leave with at least 95 % of the speed the same
+#   roll has through the open cache. The part stays sealed in, and the cage above swings.
+# - The boost is ready again before a second try could reach the wall: nobody waits long.
+# - The sign names the key only while a press counts, and shows when a boost would open the cache.
+# - A slam does not open it, and a plain cache still opens for an ordinary ram.
+# - The Sinkhole's cache has rock behind it, so it is not open at both ends: a plain roll is stopped by its front.
+# PLANT --plant-any-speed -> the row's rule is gone, and a plain roll takes the part.
+# PLANT --plant-no-way-through -> the walls stay up before a plain roll, and it is stopped.
 
 const Game := preload("res://src/game.gd")
-const Activities := preload("res://src/world/activities.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
+const Activities := preload("res://src/world/activities.gd")
+const Glyphs := preload("res://src/ui/glyphs.gd")
 const T := preload("res://tests/support/t.gd")
-const Augments := preload("res://src/movement/augments.gd")
 
-# W1-76, the dam's blazing cache: the park row's `bar: "blazing"` raises the cracked cache's wall to
-# a ram at the blazing tier of the unmodded cruise or, on a slope, at the row's own CACHE_BAR_X above it (ram_bar and
-# the rows are read here, not copied). On the live dam: the bar is that row's and every other cache keeps the ordinary bar; a slam well
-# over cruise's strength leaves the wall; a ram just under the bar leaves it and plays the roll's
-# refused cue. On the line itself, a roll from the incline's top at cruise is refused and the same roll
-# after a surge breaks it, and one part waits on the pedestal.
-
-const RAM_FRAMES := 150
-const UNDER := 0.9
+const RATES := [60, 90, 120]
 const ROLL_M := 50.0
-const ROLL_FRAMES := 90 * 5
+const PRESS_M := 26.0
+const FAST_MS := 40.0
+const KEEPS := 0.95
+const PAST_M := -12.0
+const ROLL_S := 6.0
+const READY_S := 5.0
 
 var _t := T.new("blazing_cache_test")
 var _game
-var _refused := 0
-var _done: Array = []
+var _src := Intent.Scripted.new()
 
 
 func _initialize() -> void:
-	_run()
-
-
-func _frames(count: int) -> void:
-	for i in count:
-		await physics_frame
+	_run.call_deferred()
 
 
 func _run() -> void:
-	_game = Game.new()
-	_game.test_mode = true
-	_game.table = "park"
-	root.add_child(_game)
-	while _game.flow == null:
-		await physics_frame
-	_game.events.activity_done.connect(func(id: String, _at: Vector3): _done.append(id))
-	_game.events.verb_failed.connect(func(verb: String, _reason: String, _at: Vector3):
-		if verb == "roll":
-			_refused += 1)
-	_game.flow.press_start()
-	_game.flow.choose_class(0)
-	_game.run.set_max_hp(99999.0)
-	_game.ctx.calm = true
-	var acts = _game.world.activities
-	var waited := 0
-	while waited < 600 and not acts.is_built():
+	var before := Engine.physics_ticks_per_second
+	var pilots: Array = ClassDef.all()
+	# One pilot alone, for a quick look: --pilot=<id>.
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--pilot="):
+			pilots = pilots.filter(func(def): return def.id == arg.trim_prefix("--pilot="))
+	for i in pilots.size():
+		await _start(pilots[i].id)
+		for hz: int in RATES:
+			Engine.physics_ticks_per_second = hz
+			await _stage(1)
+			await _pilot("%s, %d Hz" % [pilots[i].id, hz])
+		Engine.physics_ticks_per_second = before
+		if i == 0:
+			await _stage(1)
+			await _other_ways()
+			await _stage(4)
+			await _balcony()
+		_game.free()
 		await process_frame
-		waited += 1
-	await _frames(30)
-	var barred: Array = acts.sites.filter(func(x): return x.rule.has("bar_tier"))
-	var plain: Array = acts.sites.filter(func(x): return x.id == "cracked_cache" and not x.rule.has("bar_tier"))
-	_t.check("the dam stands one blazing cache beside its plain ones", barred.size() == 1 and plain.size() >= 1,
-		"%d barred, %d plain" % [barred.size(), plain.size()])
-	if barred.size() != 1 or plain.is_empty():
-		quit(_t.verdict())
-		return
-	var s = barred[0]
-	var bar: float = acts.ram_bar(s)
-	var blazing: float = _game.ctx.tuning.tier_cruise() * SpeedTier.MULTIPLES[Activities.BARS["blazing"]]
-	var row_bar: float = _game.ctx.tuning.tier_cruise() * Activities.CACHE_BAR_X[s.row_id]
-	_t.check("the bar is the cache's own row and never under the blazing tier", is_equal_approx(bar, row_bar) and bar >= blazing
-		and Activities.BARS["blazing"] == SpeedTier.BLAZING, "bar %.2f m/s, row %.2f m/s, blazing %.2f m/s" % [bar, row_bar, blazing])
-	var ordinary: float = _game.ctx.tuning.f("cruise") * Activities.RAM_MIN_PER_CRUISE
-	_t.check("every plain cache keeps the ordinary bar", plain.all(func(x): return is_equal_approx(acts.ram_bar(x), ordinary)), "%.2f m/s" % ordinary)
-	var back: Vector3 = s.global_basis.z
-	var heading := -back
-	# A slam half again over the strength that breaks an ordinary wall.
-	var slam_at: Vector3 = s.global_position + back * 3.0
-	_put(_ground(s.global_position + back * 40.0))
-	await _frames(3)
-	var cruise: float = _game.ctx.tuning.f("cruise")
-	acts._slammed(slam_at, _game.player.slam_strength(cruise) * Activities.SLAM_MIN_PER_CRUISE * 1.5)
-	await _frames(2)
-	_t.check("a slam does not break it", not s.done and s.wall.visible, "done %s" % s.done)
-	await _ram(s, _ground(s.global_position + back * 16.0), heading * bar * UNDER)
-	_t.check("a ram just under the bar leaves it", not s.done and s.wall.visible, "ram %.1f m/s against %.1f" % [bar * UNDER, bar])
-	# The line itself (W1-76): the cache stands ROLL_M down the construction incline. A ball that tops the
-	# incline at cruise and rolls with no input meets the face under the bar and hears the refused cue; the
-	# same roll after a Shift's surge breaks it.
-	var tier: float = _game.ctx.tuning.tier_cruise()
-	# The refused cue rests for 3 s after the ram above.
-	await _frames(300)
-	var refused_before := _refused
-	await _roll(s, back, tier)
-	_t.check("a roll down the incline at cruise is refused", not s.done and s.wall.visible and _refused > refused_before,
-		"done %s, %d cues" % [s.done, _refused - refused_before])
-	# A Shift's surge leaves the ball at the dash floor times SURGE_SCALE (augments.gd), 20.8 m/s at base.
-	var surge: float = _game.ctx.tuning.f("dash_impulse") * Augments.SURGE_SCALE
-	await _roll(s, back, surge)
-	_t.check("the same roll after a surge breaks it", s.done and not s.wall.visible and _done.count("cracked_cache") == 1,
-		"start %.1f m/s: done %s" % [surge, s.done])
-	_t.check("one part waits on the pedestal", s.pickup != null, "pickup %s" % [s.pickup])
-	_game.free()
-	await process_frame
-	for def in ClassDef.all():
-		await _pilot(def.id)
 	quit(_t.verdict())
 
 
-# Both rolls for every pilot at every rate: the row's bar stands between them.
-func _pilot(id: String) -> void:
+func _start(pilot: String) -> void:
 	_game = Game.new()
 	_game.test_mode = true
 	_game.table = "park"
 	root.add_child(_game)
 	_game.ctx.calm = true
+	_game.flow.force_warden = false
+	_game.player.source = _src
 	_game.flow.press_start()
-	_game.flow.choose_class(_game.flow.classes.find_custom(func(def): return def.id == id))
-	var rate := Engine.physics_ticks_per_second
-	for hz: int in [60, 90, 120]:
-		Engine.physics_ticks_per_second = hz
-		_game.flow.enter_stage(1, Vector3.ZERO, false)
-		var acts = _game.world.activities
-		await _frames(3)
-		var waited := 0
-		while waited < 600 and not acts.is_built():
-			await physics_frame
-			waited += 1
-		var s = acts.sites.filter(func(x): return x.rule.has("bar_tier"))[0]
-		var back: Vector3 = s.global_basis.z
-		await _roll(s, back, _game.ctx.tuning.tier_cruise())
-		_t.check("%s, %d Hz: a roll at cruise is refused" % [id, hz], not s.done)
-		await _roll(s, back, _game.ctx.tuning.f("dash_impulse") * Augments.SURGE_SCALE)
-		_t.check("%s, %d Hz: the roll after a surge breaks it" % [id, hz], s.done)
-	Engine.physics_ticks_per_second = rate
-	_game.free()
-	await process_frame
+	_game.flow.choose_class(_game.flow.classes.find_custom(func(def): return def.id == pilot))
+	_game.run.set_max_hp(99999.0)
 
 
-func _ground(at: Vector3) -> Vector3:
-	return _game.ctx.terrain.drop_point(at.x, at.z, 1.05)
+func _stage(stage: int) -> void:
+	_game.flow.enter_stage(stage, Vector3.ZERO, false)
+	var waited := 0
+	while waited < 900 and not (waited > 2 and _game.world.activities.is_built()):
+		await physics_frame
+		waited += 1
+	for s in _barred():
+		s.set_meta("boost_cache", true)
+		if T.plant_active("--plant-any-speed"):
+			s.rule.erase("boost_only")
+		if T.plant_active("--plant-no-way-through"):
+			s.rule["through"] = false
 
 
-func _put(at: Vector3, velocity := Vector3.ZERO) -> void:
-	_game.player.reset_to(at, velocity)
-	_game.player.set_velocity_now(velocity)
+func _barred() -> Array:
+	return _game.world.activities.sites.filter(func(s): return is_instance_valid(s) and (s.rule.has("boost_only") or s.has_meta("boost_cache")))
 
 
-# Holds the ram's speed until the ball is 6 m from the face, as activities_test does.
-func _ram(s, start: Vector3, velocity: Vector3) -> void:
-	_put(start, velocity)
+func _pilot(who: String) -> void:
+	var barred := _barred()
+	if not _t.check(who + ": the Dam has one cache for a boost", barred.size() == 1, str(barred.size())):
+		return
+	var s = barred[0]
+	var slow := await _roll(s, _game.ctx.tuning.f("cruise"), false)
+	_t.check(who + ": a plain roll goes through and leaves the part", slow.past and not s.done and s.pickup == null and s.wall.visible, str(slow))
+	_t.check(who + ": the cage swings, and the sign stays dull", slow.swung and not slow.lit, str(slow))
+	var fast := await _roll(s, FAST_MS, false)
+	_t.check(who + ": a fast roll goes through and leaves the part", fast.past and not s.done and s.pickup == null, str(fast))
+	await _until_ready()
+	var parts: int = _game.run.parts.size()
+	var hit := await _roll(s, _game.ctx.tuning.f("cruise"), true)
+	_t.check(who + ": one press of the boost key opens it", s.done and not s.wall.visible and hit.past, str(hit))
+	_t.check(who + ": the sign glows on the way to the wall", hit.lit, str(hit))
+	_t.check(who + ": the part comes out", _game.run.parts.size() > parts or s.pickup != null, "%d parts, %d before" % [_game.run.parts.size(), parts])
+	_src.hold = {}
+	var wait := await _until_ready()
+	_t.check(who + ": the boost is soon ready again", wait <= READY_S, "%.1f s" % wait)
+	var slow_open := await _roll(s, _game.ctx.tuning.f("cruise"), false)
+	var fast_open := await _roll(s, FAST_MS, false)
+	_t.check(who + ": a plain roll keeps its speed", slow.out >= slow_open.out * KEEPS, "%.1f m/s, %.1f through the open cache" % [slow.out, slow_open.out])
+	_t.check(who + ": a fast roll keeps its speed", fast.out >= fast_open.out * KEEPS, "%.1f m/s, %.1f through the open cache" % [fast.out, fast_open.out])
+
+
+# From ROLL_M up the lane at `speed`, held down the lane, to well behind the cache. With `boosted` the pilot's boost key is
+# pressed once, PRESS_M before the wall, and held as a player holds it.
+func _roll(s, speed: float, boosted: bool) -> Dictionary:
+	var into: Vector3 = -s.global_basis.z.normalized()
+	var from: Vector3 = s.global_position - into * ROLL_M
+	_src.hold = {}
+	_game.player.reset_to(_game.ctx.terrain.drop_point(from.x, from.z, Tuning.RADIUS + 0.05), into * speed)
+	_game.player.set_velocity_now(into * speed)
+	_game.camera.snap(into)
+	var seen := {"past": false, "out": 0.0, "lit": false, "swung": false, "at": 0.0}
+	var pressed := false
+	for i in int(ROLL_S * Engine.physics_ticks_per_second):
+		var z: float = s.to_local(_game.player.shown_position()).z
+		var hold := {"move": _stick(into)}
+		if boosted and z < PRESS_M and z > 0.0:
+			hold["shift_held"] = true
+			hold["shift_pressed"] = not pressed
+			pressed = true
+		_src.hold = hold
+		await physics_frame
+		z = s.to_local(_game.player.shown_position()).z
+		seen.at = z
+		if s.lock != null:
+			seen.lit = seen.lit or (z > 0.0 and s.lock.armed())
+			seen.swung = seen.swung or s.lock.swinging()
+		if z < PAST_M:
+			seen.past = true
+			seen.out = _game.player.state.velocity.dot(into)
+			break
+	_src.hold = {}
+	return seen
+
+
+# How long until the pilot's boost can be used again, in seconds.
+func _until_ready() -> float:
+	var waited := 0
+	while not _game.player.verb_ready("boost") and waited < 20 * Engine.physics_ticks_per_second:
+		await physics_frame
+		waited += 1
+	return float(waited) / Engine.physics_ticks_per_second
+
+
+func _other_ways() -> void:
+	var acts = _game.world.activities
+	var s = _barred()[0]
+	_game.player.reset_to(_game.ctx.terrain.drop_point(s.global_position.x, s.global_position.z + 40.0, 2.0))
+	await _until_ready()
+	acts._slammed(s.to_global(Vector3(0.0, 0.0, 3.0)), _game.player.slam_strength(_game.ctx.tuning.f("cruise")) * Activities.SLAM_MIN_PER_CRUISE * 1.5)
 	await physics_frame
-	for i in RAM_FRAMES:
-		if s.to_local(_game.player.ball_position()).z > 6.0:
-			_game.player.set_velocity_now(velocity)
+	_t.check("a slam does not open it", not s.done and s.wall.visible)
+	var plain = acts.sites.filter(func(x): return is_instance_valid(x) and x.row_id == "rim_cache")[0]
+	_t.check("a plain cache carries no cage and no sign", plain.lock == null and s.lock != null)
+	var glyphs = _game.hud.key_glyphs
+	var key: String = Glyphs.of("boost")
+	var into: Vector3 = -s.global_basis.z.normalized()
+	for row: Array in [[90.0, false], [24.0, true], [-4.0, false]]:
+		var at: Vector3 = s.global_position - into * float(row[0])
+		for i in 20:
+			_game.player.reset_to(_game.ctx.terrain.drop_point(at.x, at.z, 1.05), into * 24.0)
+			_game.camera.snap(into)
+			await physics_frame
+		_t.check("%.0f m before the wall the boost's key %s" % [row[0], "stands at the sign" if row[1] else "is not asked for"],
+			(key in glyphs.shown_glyphs() and glyphs.prompt_point("boost").is_equal_approx(s.lock.sign_place())) == row[1],
+			"%s, key %s" % [glyphs.shown_glyphs(), key])
+	_game.player.reset_to(_game.ctx.terrain.drop_point(plain.global_position.x, plain.global_position.z + 40.0, 2.0))
+	await _until_ready()
+	var way: Vector3 = -plain.global_basis.z.normalized()
+	var ram: float = acts.ram_bar() + 2.0
+	_game.player.reset_to(_game.ctx.terrain.drop_point(plain.global_position.x - way.x * 7.0, plain.global_position.z - way.z * 7.0, 1.05), way * ram)
+	for i in 60:
+		_game.player.set_velocity_now(way * ram)
 		await physics_frame
-		var l: Vector3 = s.to_local(_game.player.ball_position())
-		if l.z < -1.0 or s.done:
+		if plain.done:
 			break
+	_t.check("a plain cache opens for an ordinary ram", plain.done, "%.1f m/s" % ram)
 
 
-# A roll from ROLL_M up the line at `speed`, then no input until the wall breaks or the ball stops.
-func _roll(s, back: Vector3, speed: float) -> void:
-	var dir := Vector3(-back.x, 0.0, -back.z).normalized()
-	_put(_ground(s.global_position + back * ROLL_M), dir * speed)
-	for i in ROLL_FRAMES * Engine.physics_ticks_per_second / 90:
-		await physics_frame
-		if s.done or (i > 30 and _game.player.planar_velocity().length() < 1.0):
+func _balcony() -> void:
+	var s = _barred()[0]
+	_t.check("the Sinkhole's cache is closed at the back", not bool(s.rule.get("through", false)), s.row_id)
+	var into: Vector3 = -s.global_basis.z.normalized()
+	var acts = _game.world.activities
+	await _until_ready()
+	await _ram(s, into, acts.ram_bar() * 1.6, false)
+	_t.check("the Sinkhole's front holds a plain ram, and the cage swings", not s.done and s.wall.visible and s.wall.collision_layer != 0 and s.lock.swinging(),
+		"done %s" % s.done)
+	await _until_ready()
+	await _ram(s, into, acts.ram_bar() * 1.1, true)
+	_t.check("a boost opens it, and its back wall stands", s.done and not s.wall.visible and s.back_wall.visible and s.back_wall.collision_layer != 0,
+		"done %s" % s.done)
+
+
+func _ram(s, into: Vector3, speed: float, boosted: bool) -> void:
+	for i in 5 * Engine.physics_ticks_per_second:
+		if not s.lock.swinging():
 			break
+		await physics_frame
+	var from: Vector3 = s.global_position - into * 11.0
+	_game.player.reset_to(_game.ctx.terrain.drop_point(from.x, from.z, 1.05), into * speed)
+	_game.player.set_velocity_now(into * speed)
+	_game.camera.snap(into)
+	for i in Engine.physics_ticks_per_second:
+		_src.hold = {"move": _stick(into), "shift_held": boosted, "shift_pressed": boosted and i == 1}
+		await physics_frame
+		if s.done or s.lock.swinging():
+			break
+	_src.hold = {}
+
+
+func _stick(wish: Vector3) -> Vector2:
+	var yaw: float = _game.camera.yaw
+	return Vector2(wish.dot(Vector3(cos(yaw), 0.0, -sin(yaw))), wish.dot(Vector3(-sin(yaw), 0.0, -cos(yaw)))).normalized()
