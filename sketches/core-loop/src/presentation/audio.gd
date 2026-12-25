@@ -1095,6 +1095,7 @@ func _open_fight_room() -> void:
 		var lows: AudioEffectFilter = MixRows.effect_of(MixRows.LANES[lane]["bus"], "AudioEffectLowShelfFilter")
 		lows.cutoff_hz = float(row["hz"])
 		lows.gain = MusicDsp.shelf_gain(float(row["db"]) * _fight_room)
+	music_dsp.set_gap(fight_mix().get("music_gap", {}), _fight_room)
 	var rest: Dictionary = fight_mix().get("rest", {})
 	var bus := AudioServer.get_bus_index(MixRows.REST_BUS)
 	AudioServer.set_bus_volume_db(bus, float(rest.get("db", 0.0)) * _fight_room + (blow_hush_db() if _hushed else 0.0))

@@ -23,6 +23,8 @@ const MASTER_CEILING_DB := -1.5
 #   rest          the lane of every effect that is no warning and nothing the ball strikes: its level where the tune
 #                 lies, and how much of that it gets back below and above; a warning presses it down (`warn_comp`).
 #                 Only in FIGHT_STATES, in over `in_s` and out over `out_s`; anywhere else the lane changes nothing
+#   music_gap     the room for warnings in a fight: the music is this much lower between these two Hz, and as it was
+#                 beside them. It comes and goes with `rest`
 #   warn, shots   with it, warnings and what a shot hits leave the lows to the bass and the ball's own hits: how much
 #                 below which `hz`. Without a row for shots their hits are in the lane of the ball's
 const FIGHT_MIXES := {
@@ -39,6 +41,7 @@ const FIGHT_MIXES := {
 		"hurt_kick": {"hz": 900.0, "db": -6.0, "hold_s": 0.14, "back_s": 0.12, "gap_s": 0.6},
 		"rest": {"in_s": 1.0, "out_s": 2.0, "db": -7.0, "low": {"hz": 200.0, "db": 3.0}, "high": {"hz": 3000.0, "db": 4.5},
 			"warn_comp": {"threshold_db": -30.0, "ratio": 1.4, "attack_us": 1000.0, "release_ms": 150.0, "gain_db": 0.0}},
+		"music_gap": {"from_hz": 1000.0, "to_hz": 6000.0, "db": -4.0},
 		"warn": {"hz": 300.0, "db": -6.0},
 		"shots": {"hz": 300.0, "db": -9.0}},
 }

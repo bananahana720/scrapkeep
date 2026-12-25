@@ -336,6 +336,9 @@ func _fight_mix() -> void:
 		_check("%s thins them bit by bit" % state, is_equal_approx(lane.call()[0], float(row["db"]) * 0.5), str(lane.call()))
 		audio.tend_fight_room(state, float(row["in_s"]) * 0.5)
 		_check("and wholly after %.0f s" % float(row["in_s"]), is_equal_approx(lane.call()[0], float(row["db"])) and lane.call()[1] > 1.0 and is_equal_approx(lane.call()[3], float(row["warn_comp"]["ratio"])), str(lane.call()))
+	var gap: Dictionary = MixRows.FIGHT_MIXES["room"]["music_gap"]
+	var gap_db: Array = audio.music_dsp.snapshot()["gap_db"]
+	_check("a fight's music leaves warnings a gap, and is whole above it", is_equal_approx(gap_db[0], float(gap["db"])) and gap_db[0] < 0.0 and is_equal_approx(gap_db[1], -gap_db[0]), str(gap_db))
 	_check("a warning gives up lows alone, under its own place", is_equal_approx(linear_to_db(warn_shelf.gain) * 2.0, float(warn_row["db"])) and warn_row["db"] < 0.0 and warn_shelf.cutoff_hz <= 300.0)
 	audio.tend_fight_room("roam", float(row["out_s"]) * 0.5)
 	_check("they come forward slower than they step back", is_equal_approx(lane.call()[0], float(row["db"]) * 0.5) and row["out_s"] > row["in_s"], str(lane.call()))
