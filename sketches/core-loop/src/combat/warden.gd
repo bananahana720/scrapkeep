@@ -1306,6 +1306,11 @@ func _lies_open() -> bool:
 	return mount_driver != null and mount_driver.has_method("lies") and mount_driver.lies()
 
 
+# Whether a ram knocks the lightning out of it now. True from lying down until it leaves the ground or has been rammed.
+func ram_counts() -> bool:
+	return mount_driver != null and mount_driver.has_method("ram_counts") and mount_driver.ram_counts()
+
+
 # Whether a ram has knocked its light out.
 func gone_dark() -> bool:
 	return mount_driver != null and mount_driver.has_method("dark") and mount_driver.dark()

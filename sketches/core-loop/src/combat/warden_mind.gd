@@ -231,9 +231,14 @@ func lies() -> bool:
 	return _relay and (phase == "down" or phase == "climb" and _phase_t < 0.0)
 
 
+# Whether a ram would count now: from the moment the hand lies down until it leaves the ground or a ram has counted.
+func ram_counts() -> bool:
+	return lies() and not drained and not last_stand()
+
+
 # True for the one ram of a fall that counts. `way` points from the ball to the hand.
 func ram(way := Vector3.ZERO) -> bool:
-	if drained or not lies():
+	if not ram_counts():
 		return false
 	drained = true
 	_drained_at = _clock

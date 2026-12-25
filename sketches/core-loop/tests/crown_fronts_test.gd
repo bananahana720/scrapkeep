@@ -125,7 +125,7 @@ func _fly(row: Dictionary, hz: int, spawn: Vector3) -> void:
 				trial["end"] = "past"
 			elif down < 0.0 and out < -6.0:
 				trial["end"] = "deck"
-			elif down > 6.0 and out < -BEHIND_M:
+			elif down > 3.0 and out < -BEHIND_M:
 				trial["end"] = "behind"
 			elif trial["still"] > STILL_S * hz:
 				trial["end"] = "lies"
