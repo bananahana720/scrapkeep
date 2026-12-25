@@ -2,10 +2,11 @@ extends Node3D
 
 # A dry timber trough on stilts, built from one chute_rows entry: the same half round as the ride's trough
 # (trough.gd) with no flood in it, a trickle along its floor, and the light things along it that burst when
-# rolled through. Nothing here but the trough and its legs has a body, so nothing can take the ball's speed.
+# rolled through. Nothing here but the trough and the posts it stands on has a body, so nothing can take the ball's speed.
 
 const Trough := preload("res://src/world/trough.gd")
 const DominoFall := preload("res://src/world/domino_fall.gd")
+const TroughCourse := preload("res://src/world/trough_course.gd")
 const SetPieceModels := preload("res://src/world/set_piece_models.gd")
 
 # What trough.gd asks for and only the ride uses: no mouth, no spans, no second way down.
@@ -15,6 +16,8 @@ const CRADLE_EVERY_M := 12.0
 const CAP_BEAM_M := 1.62
 const LEG_KITS := [12, 24, 48]
 const LEG_MIN_M := 1.5
+# A leg model ends in a sill with a beam close over it, this high in all. They go under the ground: a ball rolls there.
+const SILL_M := 1.0
 const BOARDS := 6
 const BOARD_M := Vector3(3.0, 4.96, 0.4)
 const RAIL_M := Vector3(10.0, 1.6, 1.4)
@@ -32,12 +35,26 @@ const PLANKS := [Color(0.62, 0.60, 0.57), Color(0.55, 0.53, 0.51)]
 const HOOP := Color(0.40, 0.38, 0.37)
 const FLOOR := Color(0.47, 0.47, 0.48)
 
+# Shows the plates under the posts. Presentation sets it, so a game without pictures has the same posts.
+static var _plates_view := Callable()
+
 var trough: Trough
+# Every pair of legs: where its model hangs, which one and how far stretched, and its two feet on the ground.
+var stands: Array[Dictionary] = []
 
 var _ground := Callable()
 var _flying: Array[Dictionary] = []
 var _water: StandardMaterial3D
 var _material := Callable()
+
+
+static func reset_for_tests() -> void:
+	_plates_view = Callable()
+
+
+# `make` takes the feet as [place, way across] and the ground, and gives back a view.
+static func set_plates_view(make: Callable) -> void:
+	_plates_view = make
 
 
 static func trough_of(row: Dictionary) -> Trough:
@@ -58,7 +75,9 @@ func setup(row: Dictionary, ground: Callable, pieces: Node, dress: Callable) -> 
 	var total := trough.line.total
 	var shell := trough.piece(0.0, total)
 	_add_body("Deck", shell.faces)
-	var legs := PackedVector3Array()
+	var legs := StaticBody3D.new()
+	legs.name = "Legs"
+	add_child(legs)
 	var batches := {}
 	var frames := _frames()
 	for part in frames.cradle:
@@ -69,22 +88,20 @@ func setup(row: Dictionary, ground: Callable, pieces: Node, dress: Callable) -> 
 		var flat := DominoFall.heading_yaw(Vector2(along.x, along.z))
 		if draw:
 			_append(batches, frames.cradle, Transform3D(Basis.looking_at(along, Vector3.UP), at))
-		var top := at.y - CAP_BEAM_M
-		var tall := top - float(_ground.call(at.x, at.z))
-		if tall < LEG_MIN_M:
+		var stand := _stand(Transform3D(Basis(Vector3.UP, flat), at + Vector3.DOWN * CAP_BEAM_M))
+		if stand.is_empty():
 			continue
-		var kit: int = LEG_KITS[LEG_KITS.size() - 1]
-		for size: int in LEG_KITS:
-			if tall <= size * 1.4:
-				kit = size
-				break
-		var place := Transform3D(Basis(Vector3.UP, flat).scaled_local(Vector3(1.0, tall / kit, 1.0)), Vector3(at.x, top, at.z))
-		for part in frames.legs[kit]:
-			legs.append_array(place * (part[0] as Mesh).get_faces())
+		stands.append(stand)
+		for post in TroughCourse.posts_of(stand.place.origin, stand.side, stand.feet):
+			legs.add_child(post)
 		if draw:
-			_append(batches, frames.legs[kit], place)
-	if not legs.is_empty():
-		_add_body("Legs", legs)
+			_append(batches, frames.legs[stand.kit], stand.place)
+	if draw and _plates_view.is_valid() and not stands.is_empty():
+		var feet := []
+		for stand in stands:
+			for foot: Vector3 in stand.feet:
+				feet.append([foot, stand.side])
+		add_child(_plates_view.call(feet, _ground))
 	_breakables(row, pieces, draw)
 	if not draw:
 		return
@@ -101,6 +118,27 @@ func setup(row: Dictionary, ground: Callable, pieces: Node, dress: Callable) -> 
 		add_child(view)
 	_trickle()
 	_head_gate(row)
+
+
+# The legs under one cradle, stretched so far that the model's sill lies in the ground at the lowest place under them.
+func _stand(cap: Transform3D) -> Dictionary:
+	var side := cap.basis.x
+	var low := float(_ground.call(cap.origin.x, cap.origin.z))
+	var out := {}
+	for _it in 5:
+		var tall := cap.origin.y - low
+		if tall < LEG_MIN_M:
+			return {}
+		var kit: int = LEG_KITS[-1]
+		for size: int in LEG_KITS:
+			if tall <= size * 1.4:
+				kit = size
+				break
+		var stretch := tall / (kit - SILL_M)
+		var feet := TroughCourse.feet_of(cap.origin, side, TroughCourse.LEG_SPLAY / stretch, _ground)
+		out = {"kit": kit, "stretch": stretch, "side": side, "feet": feet, "place": cap.scaled_local(Vector3(1.0, stretch, 1.0))}
+		low = minf(low, minf(feet[0].y, feet[1].y))
+	return out
 
 
 func _every(step: float, first: float) -> Array:

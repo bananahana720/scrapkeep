@@ -137,6 +137,12 @@ func bake_beam(size: Vector3) -> ArrayMesh:
 	return mesh_of({"timber_beam": beam})
 
 
+# A flat plate under every post of a trestle that has no timber of ours: `places` as [foot, way across].
+static func plates(places: Array, ground: Callable) -> MeshInstance3D:
+	var timber := new()
+	return timber.feet.view(timber.feet.bake(places.map(func(at: Array) -> Transform3D: return timber.feet.lie(at[0], at[1], ground))), timber)
+
+
 # The dust of a piece that goes: a node to add once, and blow() for each time.
 func puff() -> GPUParticles3D:
 	return FxLibrary.build("timber_dust")

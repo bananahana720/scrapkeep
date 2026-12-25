@@ -184,23 +184,46 @@ func _bents() -> Array:
 		return trough.bents(span.x, span.y, ceili((span.y - span.x) / TroughBridge.BENT_EVERY_M) if _in_bridge(trough, trough.spans.find(span)) else BENTS_PER_SPAN).map(func(bent: Dictionary) -> Dictionary:
 			var at: Vector3 = bent.at
 			var side: Vector3 = bent.side
-			var feet: Array[Vector3] = []
+			var feet := feet_of(at + Vector3.DOWN * LEG_TOP_M, side, LEG_SPLAY, _ground)
 			var blocks: Array[Transform3D] = []
-			for way: float in [-1.0, 1.0]:
-				var leg_y := float(_ground.call(at.x, at.z))
-				var foot := Vector3.ZERO
-				for _it in 4:
-					foot = at + side * way * (LEG_HALF_M + (at.y - LEG_TOP_M - leg_y) * LEG_SPLAY)
-					leg_y = float(_ground.call(foot.x, foot.z))
-				foot.y = leg_y
-				feet.append(foot)
-				if _timber != null:
+			if _timber != null:
+				for foot in feet:
 					blocks.append(_timber.feet.lie(foot, side, _ground))
 			bent["feet"] = feet
 			bent["blocks"] = blocks
 			bent["tall"] = at.y - minf(feet[0].y, feet[1].y)
 			bent["frame"] = _upright(bent)
 			return bent))
+
+
+# Where the left and the right post of a pair meet the ground. `top` is the middle of the beam they hang under, `side` the
+# way across, `splay` how much each spreads per metre down.
+static func feet_of(top: Vector3, side: Vector3, splay: float, ground: Callable) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for way: float in [-1.0, 1.0]:
+		var leg_y := float(ground.call(top.x, top.z))
+		var foot := Vector3.ZERO
+		for _it in 4:
+			foot = top + side * way * (LEG_HALF_M + (top.y - leg_y) * splay)
+			leg_y = float(ground.call(foot.x, foot.z))
+		foot.y = leg_y
+		out.append(foot)
+	return out
+
+
+# The solid posts of a pair, down into the ground. Nothing else of the timber stops a ball.
+static func posts_of(top: Vector3, side: Vector3, feet: Array[Vector3]) -> Array[CollisionShape3D]:
+	var out: Array[CollisionShape3D] = []
+	for i in feet.size():
+		var head := top + side * (LEG_HALF_M * (i * 2.0 - 1.0))
+		var foot := feet[i] + Vector3.DOWN * 0.5
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(LEG_M, foot.distance_to(head), LEG_M)
+		var holder := CollisionShape3D.new()
+		holder.shape = shape
+		holder.transform = _beam(foot, head, LEG_M).orthonormalized()
+		out.append(holder)
+	return out
 
 
 static func _upright(bent: Dictionary) -> Transform3D:
@@ -480,14 +503,8 @@ func _stand_legs(bents: Array, body: StaticBody3D) -> void:
 	for bent: Dictionary in bents:
 		if bent.tall < LEG_TOP_M:
 			continue
-		for i in 2:
-			var top: Vector3 = bent.at + bent.side * (LEG_HALF_M * (i * 2.0 - 1.0)) + Vector3.DOWN * LEG_TOP_M
-			var foot: Vector3 = bent.feet[i] + Vector3.DOWN * 0.5
-			var shape := BoxShape3D.new()
-			shape.size = Vector3(LEG_M, foot.distance_to(top), LEG_M)
-			var holder := _holder(shape)
-			body.add_child(holder)
-			holder.transform = _beam(foot, top, LEG_M).orthonormalized()
+		for post in posts_of(bent.at + Vector3.DOWN * LEG_TOP_M, bent.side, bent.feet):
+			body.add_child(post)
 
 
 static func _beam(a: Vector3, b: Vector3, thick: float) -> Transform3D:

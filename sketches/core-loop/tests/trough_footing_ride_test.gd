@@ -3,7 +3,8 @@ extends SceneTree
 
 # PLANT --plant-blocks -> [span 1 at 25 m/s: the ball keeps its speed]
 # The real ball rolls across the blocks under the Flume's trough after a span and its legs are down, from both sides, at 15
-# and at 25 m/s. In every span it is the block on the evenest ground with a clear way.
+# and at 25 m/s. In every span it is the block on the evenest ground with a clear way. Then along the Flume's
+# first trough, between the pairs of legs on the evenest ground, where a sill lay across the ball's way.
 # (a) in no single step does it lose more than 5 % of its speed;
 # (b) nor in all, without what the slope itself takes, and the block does not throw it off the ground.
 
@@ -25,9 +26,11 @@ const SPANS_LEAST := 3
 # The last corners of a drawn block are its top.
 const BLOCK_VERTS := 36
 const TOP_VERTS := 6
+const PAIRS := 3
 const AWAY := Vector3(230.0, 1.05, 480.0)
 # A block as it was: this high out of the ground, and solid.
 const OLD_BLOCK_M := Vector3(1.8, 0.55, 1.7)
+const OLD_SILL_M := Vector3(1.4, 0.68, 17.6)
 
 var _game
 var _course
@@ -54,20 +57,42 @@ func _run() -> void:
 			print("span %d: no block with a clear way on even ground" % (i + 1))
 			continue
 		ridden += 1
-		if "--plant-blocks" in OS.get_cmdline_user_args():
-			await _plant(block)
-		for mps: float in SPEEDS:
-			var said := []
-			var good := true
-			for way: Vector3 in [block.side, -block.side]:
-				var ride: Dictionary = await _across(block.foot, way, mps)
-				good = good and ride.step >= KEEPS and ride.all >= KEEPS and ride.thrown <= THROWN_MPS and ride.past >= PAST_M
-				said.append("worst step keeps %.1f %%, all in all %.1f %%, off the ground at %.1f m/s, %.1f m past" % [ride.step * 100.0, ride.all * 100.0, ride.thrown, ride.past])
-			_t.check("span %d at %.0f m/s: the ball keeps its speed across a footing" % [i + 1, mps], good, "at (%.0f, %.0f): %s" % [block.foot.x, block.foot.z, " | ".join(said)])
+		await _both_ways("span %d" % (i + 1), "a footing", block, OLD_BLOCK_M)
 	_t.check("at least %d spans have such a block" % SPANS_LEAST, ridden >= SPANS_LEAST, "%d" % ridden)
+	var pairs := _even_pairs()
+	for i in pairs.size():
+		await _both_ways("first trough, pair %d" % (i + 1), "the ground between two legs", pairs[i], OLD_SILL_M)
+	_t.check("the first trough has %d pairs of legs to ride through" % PAIRS, pairs.size() == PAIRS, "%d" % pairs.size())
 	_game.free()
 	await physics_frame
 	quit(_t.verdict())
+
+
+func _both_ways(label: String, over: String, block: Dictionary, old: Vector3) -> void:
+	if "--plant-blocks" in OS.get_cmdline_user_args():
+		await _plant(block, old)
+	for mps: float in SPEEDS:
+		var said := []
+		var good := true
+		for way: Vector3 in [block.side, -block.side]:
+			var ride: Dictionary = await _across(block.foot, way, mps)
+			good = good and ride.step >= KEEPS and ride.all >= KEEPS and ride.thrown <= THROWN_MPS and ride.past >= PAST_M
+			said.append("worst step keeps %.1f %%, all in all %.1f %%, off the ground at %.1f m/s, %.1f m past" % [ride.step * 100.0, ride.all * 100.0, ride.thrown, ride.past])
+		_t.check("%s at %.0f m/s: the ball keeps its speed across %s" % [label, mps, over], good, "at (%.0f, %.0f): %s" % [block.foot.x, block.foot.z, " | ".join(said)])
+
+
+# The places in the middle between two legs, evenest first, and the way along the trough there.
+func _even_pairs() -> Array:
+	var out := []
+	for stand: Dictionary in _game.ctx.root.get_node("FlumeChute").stands:
+		var middle: Vector3 = stand.place.origin
+		var foot := Vector3(middle.x, _high(middle), middle.z)
+		var way: Vector3 = stand.side.cross(Vector3.UP).normalized()
+		var uneven := _uneven(foot, way)
+		if uneven < UNEVEN_M and _clear(foot, way) and _clear(foot, -way):
+			out.append({"foot": foot, "side": way, "uneven": uneven})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.uneven < b.uneven)
+	return out.slice(0, PAIRS)
 
 
 func _boot() -> void:
@@ -173,15 +198,15 @@ func _across(foot: Vector3, way: Vector3, mps: float) -> Dictionary:
 	return out
 
 
-func _plant(block: Dictionary) -> void:
+func _plant(block: Dictionary, size: Vector3) -> void:
 	var body := StaticBody3D.new()
 	body.name = "Footings_Planted"
 	var shape := CollisionShape3D.new()
 	shape.shape = BoxShape3D.new()
-	(shape.shape as BoxShape3D).size = OLD_BLOCK_M
+	(shape.shape as BoxShape3D).size = size
 	body.add_child(shape)
 	_course.add_child(body)
-	body.global_transform = Transform3D(Basis(block.side, Vector3.UP, block.side.cross(Vector3.UP)), block.foot + Vector3.UP * OLD_BLOCK_M.y * 0.5)
+	body.global_transform = Transform3D(Basis(block.side, Vector3.UP, block.side.cross(Vector3.UP)), block.foot + Vector3.UP * size.y * 0.5)
 	await physics_frame
 
 
