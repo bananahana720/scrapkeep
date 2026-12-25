@@ -2,12 +2,17 @@ extends Node3D
 
 # A machine without weapons that runs off when the ball comes in sight of it (runner_rows.gd). It has a pace of its own,
 # never tied to the ball's: a ball that keeps boosting always gains on it. Each ram makes it leap ahead and run faster,
-# and the third ends the chase. At the end of its road it turns round, so one that was missed comes back.
+# and the third ends the chase. It wears a part in the open: the third ram knocks it off, a hook tears it off at once,
+# and either way it flies to the ball. What it has given is kept with the park, so Continue pays nothing twice. At the end
+# of its road it turns round, so one that was missed comes back.
 # It has no body and never touches the ball: a ram costs no speed, and rolling on costs nothing.
 
 const RunnerRows := preload("res://src/world/runner_rows.gd")
 const Route := preload("res://src/world/route.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
+const PairSeat := preload("res://src/build/pair_seat.gd")
+const Parts := preload("res://src/build/parts.gd")
+const Augments := preload("res://src/movement/augments.gd")
 
 # Metres a second before the first ram, after it and after the second.
 const PACE := [16.0, 19.0, 22.0]
@@ -33,12 +38,24 @@ const AWAY_MPS := 40.0
 const AWAY_LEAST_S := 1.5
 const AWAY_MOST_S := 8.0
 const AWAY_M := 160.0
+# The part stands upright on the machine and turns its outline to the ball. Beyond TRUE_M it is drawn larger the farther
+# it is, so that it can be told from the far end of a straight. The hook reaches nowhere near that far.
+const WORN_SIZE := 3.4
+const TRUE_M := 45.0
+const FAR_SIZE := 2.2
+const BITE_M := 1.5
+const LOOSE_SIZE := 1.8
+const FLY_S := 0.55
+const FLY_RISE := 2.5
+const SOURCE := "runner"
+const GIVEN := "runner:"
 
 enum { STANDING, RUNNING, LEAVING, GONE }
 
 var state := STANDING
 var rams := 0
 var pace: Array = PACE
+var part_id := ""
 
 var _ctx
 var _row := {}
@@ -50,6 +67,9 @@ var _rest := 0.0
 var _leap := 0.0
 var _left_s := 0.0
 var _drop := 0.0
+var _part: Node3D
+var _flown := -1.0
+var _from := Vector3.ZERO
 
 
 static func rows_in(park: Dictionary) -> Array:
@@ -63,6 +83,13 @@ func setup(ctx_ref, row: Dictionary, draw: bool) -> void:
 	_row = row
 	_draw = draw
 	_route = Route.new(RunnerRows.road(row))
+	var given: Variant = _ctx.given.left_of(GIVEN + String(row.id), 0)
+	if given is bool:
+		state = GONE
+		return
+	rams = int(given)
+	_wear()
+	_ctx.events.harpoon_bit.connect(_on_hooked)
 	if draw:
 		_build()
 	global_position = _on_road()
@@ -78,9 +105,13 @@ func set_off(metres: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if state == GONE or not _ctx.flow.in_stage():
+	if not _ctx.flow.in_stage():
 		return
 	var ball: Vector3 = _ctx.player.shown_position()
+	if _flown >= 0.0:
+		_fly(delta)
+	elif _part != null:
+		_turn_part(ball)
 	match state:
 		STANDING:
 			if ball.distance_to(global_position) < SIGHT_M and _sees(ball):
@@ -95,6 +126,9 @@ func _physics_process(delta: float) -> void:
 			if _left_s > AWAY_LEAST_S and (ball.distance_to(global_position) > AWAY_M or not _sees(ball)) or _left_s > AWAY_MOST_S:
 				state = GONE
 				visible = false
+				if _part != null:
+					_part.queue_free()
+					_part = null
 
 
 func _run(delta: float, speed: float) -> void:
@@ -134,13 +168,75 @@ func _feel(ball: Vector3) -> void:
 	rams += 1
 	_rest = RAM_REST_S
 	_leap = LEAP_S
-	match rams:
-		1:
-			_ctx.run.add_scrap(SCRAP, global_position)
-		2:
-			_ctx.build.job_paid(ball)
-		RAMS:
-			state = LEAVING
+	if rams == RAMS:
+		_come_off()
+		return
+	_ctx.given.take(GIVEN + String(_row.id), rams)
+	if rams == 1:
+		_ctx.run.add_scrap(SCRAP, global_position)
+	else:
+		_ctx.build.job_paid(ball)
+
+
+func _wear() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([_ctx.run.run_seed, _ctx.run.stage, _row.id])
+	part_id = Parts.roll(rng, _row.rarities, _ctx.run.class_id(), _ctx.run.parts, 1)[0]
+	# The hook finds it like any marked hook point and tears it off like any worn part. The ball never meets it.
+	var bite := StaticBody3D.new()
+	bite.name = "WornPart"
+	bite.collision_layer = Augments.GRAPPLE_HANDLE_MASK
+	bite.collision_mask = 0
+	for group in [Augments.WORLD_ANCHOR_GROUP, Augments.WORN_GROUP]:
+		bite.add_to_group(group)
+	var shape := CollisionShape3D.new()
+	shape.shape = SphereShape3D.new()
+	shape.shape.radius = BITE_M
+	bite.add_child(shape)
+	var view := PairSeat.loose_view(part_id)
+	view.basis = Basis(Vector3.RIGHT, PI * 0.5) * WORN_SIZE
+	view.visible = _draw
+	bite.add_child(view)
+	add_child(bite)
+	bite.position.y = float(_row.seat)
+	_part = bite
+
+
+func _turn_part(ball: Vector3) -> void:
+	var to := ball - _part.global_position
+	_part.global_basis = Basis(Vector3.UP, atan2(to.x, to.z))
+	var larger := clampf(to.length() / TRUE_M, 1.0, FAR_SIZE)
+	_part.get_child(1).basis = Basis(Vector3.RIGHT, PI * 0.5) * WORN_SIZE * larger
+	_part.position.y = float(_row.seat) + larger - 1.0
+
+
+func _on_hooked(bitten: Node3D, _at: Vector3) -> void:
+	if _part != null and bitten == _part and _flown < 0.0:
+		_come_off()
+
+
+func _come_off() -> void:
+	state = LEAVING
+	_flown = 0.0
+	_part.remove_from_group(Augments.WORN_GROUP)
+	_part.remove_from_group(Augments.WORLD_ANCHOR_GROUP)
+	_part.collision_layer = 0
+	_part.top_level = true
+	_from = _part.global_position
+
+
+func _fly(delta: float) -> void:
+	_flown += delta
+	var t := minf(_flown / FLY_S, 1.0)
+	_part.global_position = _from.lerp(_ctx.build.arrival_point(part_id), t * t) + Vector3.UP * sin(t * PI) * FLY_RISE
+	_part.get_child(1).basis = Basis(Vector3.RIGHT, PI * 0.5) * lerpf(WORN_SIZE, LOOSE_SIZE, t)
+	if t < 1.0:
+		return
+	_flown = -1.0
+	_part.queue_free()
+	_part = null
+	_ctx.given.take(GIVEN + String(_row.id))
+	_ctx.run.add_part(part_id, SOURCE)
 
 
 func _sees(ball: Vector3) -> bool:
