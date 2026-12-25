@@ -8,7 +8,7 @@ const CoverProbe := preload("res://src/dev/cover_probe.gd")
 # end (after them). Every track is taken before its bus's own fader.
 const TRACKS := {
 	"master_out": ["Master", false], "master_in": ["Master", true],
-	"music": ["Music", false], "stinger": ["StingerMusic", false],
+	"music": ["Music", false], "tune": ["AceOther", false], "drums": ["AceDrums", false], "bass": ["AceBass", false], "stinger": ["StingerMusic", false],
 	"sfx": ["SFX", false], "sfx_in": ["SFX", true], "warn": ["SfxWarn", false], "rest_in": ["SfxRest", true], "rest": ["SfxRest", false], "hits": ["SfxHits", false], "shots": ["SfxShots", false],
 	"ui": ["UI", false], "ambient": ["Ambient", false],
 }
@@ -30,6 +30,8 @@ var _taps := {}
 var _faders := {}
 var _duck := -1.0
 var _cues := 0
+# Every voice that plays outside the cue log: its node, and what was last written about it.
+var _voices := {}
 # Without a picture play is timed by the clock: a busy machine draws out the steps, never the sound.
 var _play_usec := 0
 var _play_ticks := 0
@@ -168,11 +170,38 @@ func _record_buses() -> void:
 		if band.ace != null and not is_equal_approx(band.ace.duck_level, _duck):
 			_duck = band.ace.duck_level
 			print("SCRAPKEEP_DUCK %.3f %.4f" % [_stamp(), _duck])
+	_note_voices()
 	for bus: String in FADERS:
 		var fader := AudioServer.get_bus_volume_linear(AudioServer.get_bus_index(bus))
 		if not is_equal_approx(fader, _faders.get(bus, -1.0)):
 			_faders[bus] = fader
 			print("SCRAPKEEP_FADER %.3f %s %.5f" % [_stamp(), bus, fader])
+
+
+# Every player of the tree that sounds, with its recording, bus, level, pitch and way to the lens. A line when it starts,
+# when it ends, and when its level has moved by 1 dB.
+func _note_voices() -> void:
+	var camera := get_viewport().get_camera_3d()
+	var now := {}
+	for type in ["AudioStreamPlayer", "AudioStreamPlayer2D", "AudioStreamPlayer3D"]:
+		for voice in get_tree().root.find_children("*", type, true, false):
+			if not voice.playing or voice.stream == null or voice.stream is AudioStreamPolyphonic or voice.stream is AudioStreamGenerator:
+				continue
+			var id: int = voice.get_instance_id()
+			var far: float = voice.global_position.distance_to(camera.global_position) if voice is AudioStreamPlayer3D and camera != null else -1.0
+			var stream := String(voice.stream.resource_path).get_file()
+			if stream == "":
+				stream = "made:%d" % voice.stream.get_instance_id()
+			now[id] = [stream, voice.volume_db]
+			var was: Array = _voices.get(id, [])
+			if was.is_empty() or was[0] != stream or absf(was[1] - voice.volume_db) >= 1.0:
+				print("SCRAPKEEP_VOICE %.3f %d %s %s %.1f pitch %.2f far %.1f at %.2f %s" % [_stamp(), id, stream, voice.bus, voice.volume_db, voice.pitch_scale, far, voice.get_playback_position(), voice.get_path()])
+			else:
+				now[id] = was
+	for id in _voices:
+		if not now.has(id):
+			print("SCRAPKEEP_VOICE_END %.3f %d" % [_stamp(), id])
+	_voices = now
 
 
 # Written in parts as it is played (music-000.f32: stereo, 32-bit floats, no head), so a run that is
