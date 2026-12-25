@@ -12,6 +12,12 @@ extends SceneTree
 #       Puts the finds of all parts into groups of 6 m. With the starts it also names those that no ride left.
 #   --map=park_dam --replay=groups.json --out=real.json [--shard=0/4] [--top=60] [--only=g1,g2]
 #       Repeats each group with the real player ball and keeps the ride that shows it.
+#   --map=park_dam --places=places.json --out=again.json [--shard=0/4] [--only=dam1,dam2]
+#       Repeats places of an older report, each in a park entered anew: [{id, at, dir, speed, velocity, was}]. A start in
+#       the ground or more than 1 m above it goes to 1.05 m above it. A place that does not show itself is ridden twice
+#       more, 1 m to either side.
+#   --map=park_dam --drawn=again.json --out=drawn.json
+#       Compares the solid ground with what is drawn within 3 m of each find: [{id, find}].
 #   --map=park_dam --same=24
 #       Rides the same starts with the real player ball and with a crowd ball and says how far apart they are.
 #   --map=park_dam --plant=1
@@ -24,6 +30,8 @@ const BallState := preload("res://src/movement/ball_state.gd")
 const RigidBall := preload("res://src/movement/rigid_ball.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
+const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
+const Drawn := preload("res://tools/qa/drawn_without_body.gd")
 
 const GRID_M := 15.0
 const DIRS := 8
@@ -145,6 +153,10 @@ func _run() -> void:
 		await _compare(int(_set["same"]))
 	elif _set.has("replay"):
 		code = await _replay()
+	elif _set.has("places"):
+		await _again()
+	elif _set.has("drawn"):
+		await _against_the_drawing()
 	else:
 		var starts := _starts(float(_set.get("grid", str(GRID_M))))
 		if _set.has("starts"):
@@ -589,10 +601,17 @@ func _contacts(r: Rider) -> Array:
 		if other is CollisionObject3D:
 			var co := other as CollisionObject3D
 			var holder := co.shape_owner_get_owner(co.shape_find_owner(body.get_contact_collider_shape(i)))
-			if holder is Node and holder != co and co.get_shape_owners().size() > 1:
+			if other.name == &"TileAll":
+				name = name.replace("TileAll", _tile_at(body.get_contact_local_position(i)))
+			elif holder is Node and holder != co and co.get_shape_owners().size() > 1:
 				name += ":" + String((holder as Node).name)
 		out.append({"n": body.get_contact_local_normal(i), "p": body.get_contact_local_position(i), "who": name, "file": _file_of(other)})
 	return out
+
+
+# The ground is one body of 100 tiles. Its shapes have no names of their own.
+static func _tile_at(p: Vector3) -> String:
+	return "Tile%d_%d" % [floori((p.x + ParkTerrain.HALF) / ParkTerrain.TILE_M), floori((p.z + ParkTerrain.HALF) / ParkTerrain.TILE_M)]
 
 
 func _name_of(other: Object) -> String:
@@ -746,6 +765,269 @@ func _replay() -> int:
 		f.store_string(JSON.stringify({"map": _set["map"], "rows": rows}))
 		f.close()
 	return 0
+
+
+# --- places of an older report ------------------------------------------------------------------------------------------
+
+# Where a ball rests over the ground at this start, and why the start had to move: "" when it stays as it was.
+func _seat_of(at: Vector3) -> Array:
+	var ball := SphereShape3D.new()
+	# A start in the middle of a ride may touch the ground.
+	ball.radius = Tuning.RADIUS - 0.05
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = ball
+	q.collision_mask = WORLD
+	q.exclude = [_game.player.body().get_rid()]
+	q.transform = Transform3D(Basis.IDENTITY, at)
+	var why := ""
+	var ground := _bed(at.x, at.z)
+	var in_ground := _space.intersect_shape(q, 8).filter(func(h): return h.collider.name == &"TileAll")
+	var under := _ray(at, at + Vector3.DOWN * 600.0)
+	if not in_ground.is_empty() or at.y < ground:
+		why = "lay in the ground"
+	elif under.is_empty() or at.y - Tuning.RADIUS - under.position.y > 1.0:
+		why = "hung over the ground"
+		if not under.is_empty():
+			ground = under.position.y
+	if why == "":
+		return [at, ""]
+	return [Vector3(at.x, ground + 1.05, at.z), "%s, ground %.2f" % [why, ground]]
+
+
+# One ride. Says how it ended, all that it found, and how near it came to the place.
+func _ride_again(job: Dictionary, was: Vector3) -> Dictionary:
+	await _enter()
+	_finds.clear()
+	var r := Rider.new()
+	r.ball = _game.player.body()
+	r.state = _game.player.state
+	var seat := _seat_of(job.at)
+	job["at"] = seat[0]
+	_seat(r, job)
+	var nearest := INF
+	var speeds := PackedFloat32Array()
+	while r.live:
+		await physics_frame
+		var count := _finds.size()
+		_step(r)
+		var at := r.ball.global_position
+		nearest = minf(nearest, at.distance_to(was))
+		if not r.escaping:
+			speeds.append(r.ball.linear_velocity.length())
+		for f in _finds.slice(count):
+			if not f.has("speeds"):
+				# A stop is called after 3 s of standing, or 6 s in one spot: the speed in the 2 s before that.
+				var end := maxi(0, speeds.size() - int((SLOW_S if r.why == "stopped" else PEN_S) * _hz))
+				var fastest := 0.0
+				for v in speeds.slice(maxi(0, end - 2 * _hz), end + 1):
+					fastest = maxf(fastest, v)
+				f["speeds"] = [snappedf(fastest, 0.1), snappedf(speeds[-1], 0.1)]
+	if r.job["how"] == "trapped":
+		_finds[-1]["jump_frees"] = await _jump_out(r)
+	_source.hold = {}
+	return {"command": _command(job), "moved_start": seat[1], "how": r.job["how"], "nearest_m": snappedf(nearest, 0.1), "finds": _finds.duplicate(true)}
+
+
+func _again() -> void:
+	_real = true
+	var shard := String(_set.get("shard", "0/1")).split("/")
+	var places: Array = JSON.parse_string(FileAccess.get_file_as_string(String(_set["places"])))
+	var rows := []
+	for i in places.size():
+		var p: Dictionary = places[i]
+		if i % int(shard[1]) != int(shard[0]) or (_set.has("only") and p["id"] not in String(_set["only"]).split(",")):
+			continue
+		var was := _vec(p["was"])
+		var velocity := _vec(p["velocity"]) if p.has("velocity") else Vector3.ZERO
+		var ahead := velocity if p.has("velocity") else way_of(int(p["dir"]))
+		var side := Vector3(ahead.x, 0.0, ahead.z).normalized().cross(Vector3.UP)
+		var row := {"id": p["id"], "was": p["was"], "rides": []}
+		for shift: float in [0.0, -1.0, 1.0]:
+			var at := _vec(p["at"])
+			if shift != 0.0:
+				# As high over the ground as the first ride of this place started.
+				var first := _vec(row["rides"][0]["at"])
+				at = first + side * shift
+				at.y += _bed(at.x, at.z) - _bed(first.x, first.z)
+			var job := {"at": at, "dir": int(p["dir"]), "speed": float(p["speed"])}
+			if p.has("velocity"):
+				job["velocity"] = velocity
+			var ride: Dictionary = await _ride_again(job, was)
+			ride["shift_m"] = shift
+			ride["at"] = _v(job["at"])
+			row["rides"].append(ride)
+			var here: Array = ride["finds"].filter(func(f): return _vec(f["at"]).distance_to(was) <= GROUP_M * 1.5)
+			print("stuck_search: place %s shift %+.0f: %s, came within %.1f m, %s, %s%s" % [p["id"], shift, "STILL THERE" if not here.is_empty() else "no find here",
+				ride["nearest_m"], ride["how"], ride["command"], "" if ride["moved_start"] == "" else " (start %s)" % ride["moved_start"]])
+			for f in ride["finds"]:
+				print("find: %s" % JSON.stringify(f))
+			if not here.is_empty():
+				row["find"] = here[0]
+				break
+		rows.append(row)
+		var f := FileAccess.open(String(_set["out"]), FileAccess.WRITE)
+		f.store_string(JSON.stringify(rows, " "))
+		f.close()
+
+
+# --- what is drawn against what is solid -------------------------------------------------------------------------------
+
+const LOOK_M := 3.0
+const LOOK_STEP_M := 0.5
+
+
+func _solid_ground(x: float, z: float) -> Dictionary:
+	var q := PhysicsRayQueryParameters3D.create(Vector3(x, 700.0, z), Vector3(x, -700.0, z), WORLD)
+	q.hit_back_faces = false
+	var skip: Array[RID] = [_game.player.body().get_rid()]
+	for i in 40:
+		q.exclude = skip
+		var hit := _space.intersect_ray(q)
+		if hit.is_empty() or hit.collider.name == &"TileAll":
+			return hit
+		skip.append(hit.rid)
+	return {}
+
+
+# The drawn ground at its finest. It draws 1 m cells and halves them one way or the other, so in the middle of a cell
+# there are two heights. [] where its shader leaves it out because rock is drawn there instead.
+func _drawn_ground(x: float, z: float, bare: Image, lined: Image) -> Array:
+	for cover: Image in [bare, lined]:
+		if cover != null and _pixel(cover, x, z) * 255.0 > (220.0 if cover == bare else 229.0):
+			return []
+	var data: Object = _terrain_node().terrain3d.data
+	var x0 := floorf(x)
+	var z0 := floorf(z)
+	var u := x - x0
+	var v := z - z0
+	var a: float = data.get_height(Vector3(x0, 0.0, z0))
+	var b: float = data.get_height(Vector3(x0 + 1.0, 0.0, z0))
+	var c: float = data.get_height(Vector3(x0, 0.0, z0 + 1.0))
+	var d: float = data.get_height(Vector3(x0 + 1.0, 0.0, z0 + 1.0))
+	var one := a + (b - a) * u + (c - a) * v if u + v <= 1.0 else d + (c - d) * (1.0 - u) + (b - d) * (1.0 - v)
+	var other := a + (b - a) * u + (d - b) * v if u >= v else a + (c - a) * v + (d - c) * u
+	return [one, other]
+
+
+# As the shader reads it: one point every 2 m, smooth between them.
+static func _pixel(image: Image, x: float, z: float) -> float:
+	var at := (Vector2(x, z) + Vector2.ONE * 800.0) * 0.5
+	var i := Vector2i(at.floor())
+	var share := at - Vector2(i)
+	var last := image.get_width() - 1
+	var get_at := func(dx: int, dz: int) -> float: return image.get_pixel(clampi(i.x + dx, 0, last), clampi(i.y + dz, 0, last)).r
+	return lerpf(lerpf(get_at.call(0, 0), get_at.call(1, 0), share.x), lerpf(get_at.call(0, 1), get_at.call(1, 1), share.x), share.y)
+
+
+func _terrain_node() -> Node3D:
+	return _terrain.geometry_root(_stage).find_child("Ground", true, false)
+
+
+# Where the pieces of a MultiMesh stand. A headless engine keeps no such numbers, except where the game noted them.
+static func _stands_of(view: MultiMeshInstance3D) -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	var many := view.multimesh
+	var numbers := many.buffer
+	if numbers.is_empty() and view.has_meta("instance_buffer"):
+		numbers = view.get_meta("instance_buffer")
+	if many.instance_count <= 0 or numbers.size() < many.instance_count * 12:
+		return out
+	var wide := numbers.size() / many.instance_count
+	for i in many.instance_count if many.visible_instance_count < 0 else mini(many.visible_instance_count, many.instance_count):
+		var n := numbers.slice(i * wide, i * wide + 12)
+		out.append(view.global_transform * Transform3D(Vector3(n[0], n[4], n[8]), Vector3(n[1], n[5], n[9]), Vector3(n[2], n[6], n[10]), Vector3(n[3], n[7], n[11])))
+	return out
+
+
+# The heights of every drawn piece at each point: [{Vector2: [[height, what, looks up]]}, MultiMeshes unread]
+func _drawn_pieces(centre: Vector3, points: Array) -> Array:
+	var out := {}
+	for p: Vector2 in points:
+		out[p] = []
+	var reach := Rect2(centre.x, centre.z, 0.0, 0.0).grow(LOOK_M)
+	var unread := {}
+	for view: GeometryInstance3D in _game.find_children("*", "GeometryInstance3D", true, false):
+		if not view.is_visible_in_tree() or view.layers == 0 or view.visibility_range_begin > 10.0 or _game.player.body().is_ancestor_of(view) \
+				or view.get_world_3d() != _game.get_world_3d():
+			continue
+		var mesh: Mesh = null
+		var stands: Array[Transform3D] = []
+		if view is MeshInstance3D:
+			mesh = view.mesh
+			stands = [view.global_transform]
+		elif view is MultiMeshInstance3D and view.multimesh != null and view.multimesh.transform_format == MultiMesh.TRANSFORM_3D:
+			mesh = view.multimesh.mesh
+			stands = _stands_of(view)
+			if stands.is_empty() and view.multimesh.instance_count > 0:
+				unread[_name_of(view)] = true
+		if mesh == null:
+			continue
+		var faces := PackedVector3Array()
+		var what := _name_of(view)
+		for stand in stands:
+			var box: AABB = stand * mesh.get_aabb()
+			if not Rect2(box.position.x, box.position.z, box.size.x, box.size.z).intersects(reach, true) \
+					or box.end.y < centre.y - 12.0 or box.position.y > centre.y + 12.0:
+				continue
+			if faces.is_empty():
+				faces = mesh.get_faces()
+			for i in range(0, faces.size() - 2, 3):
+				var a := stand * faces[i]
+				var b := stand * faces[i + 1]
+				var c := stand * faces[i + 2]
+				var flat := Rect2(a.x, a.z, 0.0, 0.0).expand(Vector2(b.x, b.z)).expand(Vector2(c.x, c.z))
+				if not flat.intersects(reach, true):
+					continue
+				# Godot winds its faces clockwise.
+				var up := (c - a).cross(b - a).y
+				if absf(up) < 1e-7:
+					continue
+				for p: Vector2 in points:
+					if not flat.grow(0.001).has_point(p):
+						continue
+					var share := Geometry3D.get_triangle_barycentric_coords(Vector3(p.x, 0.0, p.y), Vector3(a.x, 0.0, a.z), Vector3(b.x, 0.0, b.z), Vector3(c.x, 0.0, c.z))
+					if minf(share.x, minf(share.y, share.z)) >= -0.0005:
+						out[p].append([a.y * share.x + b.y * share.y + c.y * share.z, what, up > 0.0])
+	return [out, unread.keys()]
+
+
+func _against_the_drawing() -> void:
+	if not await Drawn.whole(_game, _stage):
+		printerr("stuck_search: the park was not whole")
+	var bare_file := FileAccess.open_compressed("res://assets/park/%s/cliff_mask.bin" % _set["map"], FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+	var bare := Image.create_from_data(ParkTerrain.SIDE, ParkTerrain.SIDE, false, Image.FORMAT_R8, bare_file.get_buffer(ParkTerrain.SIDE * ParkTerrain.SIDE))
+	var lining: Texture2D = ParkTerrain.CliffSkin.linings(String(_set["map"]))
+	var lined: Image = lining.get_image() if lining != null else null
+	var rows := []
+	for row: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(String(_set["drawn"]))):
+		if not row.has("find"):
+			continue
+		var centre := _vec(row["find"]["at"])
+		var points := []
+		var steps := int(LOOK_M / LOOK_STEP_M)
+		for i in range(-steps, steps + 1):
+			for j in range(-steps, steps + 1):
+				var p := (Vector2(centre.x, centre.z) / LOOK_STEP_M).round() * LOOK_STEP_M + Vector2(i, j) * LOOK_STEP_M
+				if p.distance_to(Vector2(centre.x, centre.z)) <= LOOK_M:
+					points.append(p)
+		for c in row["find"]["contacts"]:
+			points.append(Vector2(c["p"][0], c["p"][2]))
+		var pieces := _drawn_pieces(centre, points)
+		var table := []
+		for p: Vector2 in points:
+			var hit := _solid_ground(p.x, p.y)
+			if hit.is_empty():
+				continue
+			var drawn: Array = pieces[0][p]
+			for y in _drawn_ground(p.x, p.y, bare, lined):
+				drawn.append([y, "Terrain3D", true])
+			table.append({"x": p.x, "z": p.y, "solid": snappedf(hit.position.y, 0.001), "slope": snappedf(rad_to_deg(acos(clampf(hit.normal.y, -1.0, 1.0))), 0.1),
+				"drawn": drawn.map(func(d): return [snappedf(d[0], 0.001), d[1], d[2]])})
+		rows.append({"id": row["id"], "at": row["find"]["at"], "points": table, "contacts": row["find"]["contacts"].size(), "unread": pieces[1]})
+		print("stuck_search: %s at %s, %d points, %d MultiMeshes unread" % [row["id"], centre, table.size(), pieces[1].size()])
+	var f := FileAccess.open(String(_set["out"]), FileAccess.WRITE)
+	f.store_string(JSON.stringify(rows))
+	f.close()
 
 
 # --- groups -----------------------------------------------------------------------------------------------------------
