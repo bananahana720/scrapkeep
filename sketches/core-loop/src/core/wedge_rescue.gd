@@ -2,7 +2,8 @@ extends RefCounted
 
 # The last way out for a ball that solid bodies hold fast: under a low deck, in a corner that closes. The player has pushed
 # for STUCK_S, two clearly different ways have failed, and nothing gives. The ball is then set down, at rest, on the last
-# place it rolled over freely. step() is all there is to call, once a physics tick.
+# place it rolled over freely, as a ball that fell out of a park is: the picture closes first (fall_watch.gd). In an arena
+# it stays open. A ball that comes loose meanwhile is left where it is. step() is all there is to call, once a physics tick.
 # It asks what it sees and never what it is told: a push into a wall proves nothing while there is a way beside it that
 # was not tried, and a push over free ground that goes nowhere proves that the ball is held.
 
@@ -46,6 +47,8 @@ var _where := Vector2i.ZERO
 var _still_at := Vector3.INF
 var _pushed_s := 0.0
 var _look_s := 0.0
+# Where the ball lies held and the ways that failed, while the picture closes over it: {"from", "failed"}.
+var _going := {}
 var _boost_s := 0.0
 # Every way pushed since the ball last moved, and the stretch it is pushed now: {"way", "s", "gain", "failed"}.
 var _tries: Array[Dictionary] = []
@@ -63,6 +66,11 @@ func step(delta: float, ctx) -> bool:
 		return false
 	var moved := _follow(ctx, ball)
 	_note(delta, ctx, ball)
+	if not _going.is_empty():
+		if ball.distance_to(_going.from) < STILL_M and not _held(ctx) and _wedged(ctx, ball, _going.failed):
+			return _go(ctx, ball)
+		_going = {}
+		return false
 	var way := _push_way(delta, player)
 	if way == Vector3.ZERO:
 		return false
@@ -79,11 +87,28 @@ func step(delta: float, ctx) -> bool:
 	_look_s = _pushed_s + LOOK_AGAIN_S
 	if not _wedged(ctx, ball, failed):
 		return false
+	if not _way_out(ctx, ball).is_finite():
+		return false
+	_going = {"from": ball, "failed": failed}
+	return _go(ctx, ball)
+
+
+# Waits for the dark and sets the ball down.
+func _go(ctx, ball: Vector3) -> bool:
+	var fall = ctx.flow.get("fall")
+	if fall != null and not ctx.flow.in_arena and not fall.lost():
+		return false
 	var to := _way_out(ctx, ball)
 	if not to.is_finite():
+		_going = {}
 		return false
-	_tell(ctx, ball, to, failed)
-	player.reset_to(to, Vector3.ZERO)
+	_tell(ctx, ball, to, _going.failed)
+	ctx.player.reset_to(to, Vector3.ZERO)
+	if fall != null:
+		if ctx.flow.in_arena:
+			fall.set_down()
+		else:
+			fall.went_back()
 	_forget()
 	_last = to
 	return true
@@ -98,6 +123,7 @@ func _tell(ctx, from: Vector3, to: Vector3, failed: Array[Dictionary]) -> void:
 
 
 func _forget() -> void:
+	_going = {}
 	_tries.clear()
 	_pushed_s = 0.0
 	_look_s = 0.0

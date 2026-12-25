@@ -8,7 +8,7 @@ extends RefCounted
 # with it instead, while that keeps the whole of it within MOST_S.
 # All times are real ones, which no slow motion stretches.
 
-# The ball is back where it stood. `shown` says whether the picture was dark.
+# The ball is back where it stood. `shown` says whether its landing is to be seen and heard.
 signal back(shown: bool)
 signal forgotten
 
@@ -79,6 +79,11 @@ func went_back() -> void:
 	_broke_off = false
 	_since_s = 0.0
 	back.emit(shown)
+
+
+# The ball was set down where the picture must stay open, as in a boss's arena: only the landing is seen and heard.
+func set_down() -> void:
+	back.emit(true)
 
 
 # The ball is somewhere else now, or its run is over: the picture opens, and the next fall is the first one.

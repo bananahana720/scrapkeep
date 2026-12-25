@@ -170,6 +170,11 @@ func _box(size: Vector3, lies: Transform3D) -> StaticBody3D:
 func clear() -> void:
 	source.hold = {}
 	source.press = {}
+	lift()
+
+
+# Takes away what stands on the pad.
+func lift() -> void:
 	for body in _bodies:
 		if is_instance_valid(body):
 			body.free()
