@@ -1,3 +1,4 @@
+# PLANT --plant-braked -> [landing in stage 2]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -100,6 +101,9 @@ func _step() -> void:
 		return
 	var player = _game.player
 	match _phase:
+		"shut":
+			if _game.ctx.build.gates.armed(0):
+				_roll_at_gate()
 		"to_beacon":
 			_wait += 1
 			if _wait == 2:
@@ -121,7 +125,7 @@ func _step() -> void:
 		"rolling":
 			_wait += 1
 			if _wait == ROLL_ON:
-				_record["roll_on"] = _planar()
+				_record["roll_on"] = _planar() * (0.3 if "--plant-braked" in OS.get_cmdline_user_args() else 1.0)
 				_records.append(_record)
 				_record = {}
 				if _records.size() == _launches_wanted():
@@ -147,9 +151,14 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 
 
 func _on_offered(offers: Array) -> void:
-	if _phase == "approach" or _phase == "flight":
+	if _phase in ["shut", "approach", "flight"]:
 		return
 	_offer = offers[0]
+	_phase = "shut"
+
+
+# The gates stand shut until they have been seen (reward_gates READY_S), so the ball rolls once the first one is open.
+func _roll_at_gate() -> void:
 	var facing: Vector3 = _offer["facing"]
 	var start: Vector3 = _offer["at"] - facing * APPROACH
 	var at: Vector3 = _game.ctx.terrain.drop_point(start.x, start.z, 1.05)

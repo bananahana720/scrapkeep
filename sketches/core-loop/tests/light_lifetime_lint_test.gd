@@ -1,4 +1,5 @@
 # smoke: solo (boots alpha and walks stages, the first boss, the Dig and two Waking entries)
+# PLANT --plant-lost-light -> [Waking light survives exit]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -128,10 +129,12 @@ func _waking_lifetime() -> void:
 	var lights := _waking_lights()
 	_t.eq("Waking makes all 50 arena lights", lights.size(), 50)
 	var ids := lights.map(func(light): return light.get_instance_id())
-	mod._dropping = 1
-	mod._drop_left = 0.0
+	mod.jump_to_phase(2)
+	_t.eq("Waking floor drops", mod.phase, 2)
 	await _check("Waking floor drop preserves every light")
 	mod.exit_arena()
+	if T.plant_active("--plant-lost-light"):
+		instance_from_id(ids[0]).free()
 	await _check("Waking exit preserves every light")
 	for id in ids:
 		var light = instance_from_id(id)

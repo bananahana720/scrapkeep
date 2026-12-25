@@ -1,3 +1,4 @@
+# PLANT --plant-no-prime -> [primer prime plays primer_set]
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -9,6 +10,10 @@ const T := preload("res://tests/support/t.gd")
 # SPIL-9's body: the game builds the real assembled GLB for the seated pair (not the plain
 # hull), keeps a fallback when the model is missing, follows the ball, and plays each
 # module's beat from combat state without changing any of that state.
+
+class Foe extends Node3D:
+	var kind := "chaser"
+
 
 class FakeCombat extends RefCounted:
 	var primed_ids := {}
@@ -125,13 +130,14 @@ func _run() -> void:
 	_t.check("keeps up with the ball", body.global_position.distance_to(moved) < 4.0, "distance %.2f" % body.global_position.distance_to(moved))
 
 	# Beats follow combat state.
-	var enemy := Node3D.new()
+	var enemy := Foe.new()
 	enemy.add_to_group("enemy")
 	root.add_child(enemy)
 	var fake := FakeCombat.new()
 	body.combat = fake
 	await _frames(2)
-	fake.primed_ids[enemy.get_instance_id()] = true
+	if not T.plant_active("--plant-no-prime"):
+		fake.primed_ids[enemy.get_instance_id()] = true
 	await _frames(2)
 	_t.eq("primer prime plays primer_set", String(anim[0].current_animation), "primer_set")
 	await _frames(40)
