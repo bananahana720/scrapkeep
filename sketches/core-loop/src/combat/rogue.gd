@@ -48,7 +48,7 @@ const MODELS := {
 	"rogue_skip": {"path": "res://assets/models/rogues/haul_skip.glb", "prefix": "HaulSkip", "bone": "Skip",
 		"moving": ["Bucket", "Wheel0", "Wheel1", "Wheel2", "Wheel3"], "reach": 0.0},
 	"rogue_tender": {"path": "res://assets/models/rogues/cable_tender.glb", "prefix": "CableTender", "bone": "Tender",
-		"moving": ["Spool", "Harpoon"], "reach": 6.0,
+		"moving": ["Spool", "Boom", "Harpoon"], "reach": 6.0,
 		"lamp": {"path": "res://assets/models/rogues/tender_lamp.glb", "bulb": Vector3(0.0, 3.68, 0.0), "foot": 3.30}},
 }
 const MODEL_PARTS := {"Hull": "fleet_paint", "Armour": "part_state", "Core": "core_state"}
@@ -77,6 +77,13 @@ const BLOCKED_S := 0.5
 const DETOUR_S := 3.0
 const DETOUR_DEG := 60.0
 const WAYS_ROUND := [0.0, 35.0, -35.0, 70.0, -70.0, 105.0, -105.0]
+# On its way home it is locked down: the skip turns its bucket over like a lid, the tender stands its boom up.
+const FOLD_S := 0.8
+const LID_UP := 1.35
+const LID_SWING := 1.0
+const BOOM_UP := 1.5
+const BOOM_PART := 1
+const BOOM_CLEAR_M := 2.0
 const ATTACK_IDS := {"sweep": "E34", "drop": "E35", "haul": "E36", "dump": "E37", "harpoon": "E38", "whip": "E39"}
 const CARVE_COLLAPSE_REACH := 12.0
 
@@ -136,6 +143,7 @@ var _spin := 0.0
 var _roll := 0.0
 var _tip := 0.0
 var _lift := 0.0
+var _fold := 0.0
 var _last := Vector3.INF
 var wind_lane := 0.0
 var wind_ring := 0.0
@@ -169,6 +177,7 @@ func go_home() -> bool:
 		return false
 	leaving = true
 	sent_home = true
+	set_diegetic_statuses({})
 	_start_leaving()
 	return true
 
@@ -179,6 +188,8 @@ func fight_on() -> bool:
 		return false
 	leaving = false
 	sent_home = false
+	# It opens up first, and then it may strike.
+	_enter(State.STALK)
 	return true
 
 
@@ -366,6 +377,20 @@ func take_damage(amount: float) -> float:
 	if not _dead and phase == 1 and hp <= max_hp * PHASE_TWO_AT:
 		enter_phase(2)
 	return removed
+
+
+# On its way home nothing reaches it, and a hit is answered like that.
+func absorbs_hit(result: Dictionary) -> bool:
+	return leaving or super.absorbs_hit(result)
+
+
+func hit_is_futile(result: Dictionary) -> bool:
+	return leaving or super.hit_is_futile(result)
+
+
+# Nor does a hit bend it: what is locked down stands as it stood.
+func set_diegetic_statuses(statuses: Dictionary, dense := false) -> void:
+	super.set_diegetic_statuses({} if leaving else statuses, dense)
 
 
 func _wind_scale() -> float:
@@ -864,7 +889,9 @@ func _pose_model(delta: float, blend: float) -> void:
 		_open = 0.25 if MotionPrefs.reduced_motion else (0.25 + 0.15 * sin(_clock * turn_hz))
 		_bone("PlateLeft", Vector3.ZERO, Quaternion(Vector3.UP, -_open))
 		_bone("PlateRight", Vector3.ZERO, Quaternion(Vector3.UP, _open))
-	if not MotionPrefs.reduced_motion:
+	_fold = move_toward(_fold, 1.0 if leaving else 0.0, delta / FOLD_S)
+	var fold := smoothstep(0.0, 1.0, _fold)
+	if not MotionPrefs.reduced_motion and not leaving:
 		_spin = fmod(_spin + GOVERNOR_SPIN * delta * (0.3 if weak else (4.0 if turning else 1.0)), TAU)
 	_bone("Governor", Vector3.ZERO, Quaternion(Vector3.UP, _spin))
 	var shown := telegraph()
@@ -889,15 +916,31 @@ func _pose_model(delta: float, blend: float) -> void:
 				_bone(wheel, Vector3.ZERO, Quaternion(Vector3.RIGHT, -_roll))
 			var tipped := attack == "dump" and state != State.STALK
 			_tip = lerpf(_tip, (-0.7 * (fill if state == State.WIND else 1.0)) if tipped else 0.0, blend)
-			_bone("Bucket", Vector3.ZERO, Quaternion(Vector3.RIGHT, _tip))
+			_bone("Bucket", Vector3.UP * (LID_UP * fold + LID_SWING * sin(PI * fold)), Quaternion(Vector3.BACK, PI * fold) * Quaternion(Vector3.RIGHT, _tip))
 		"rogue_tender":
-			_bone("Harpoon", Vector3(0.0, 0.0, reach))
+			var up := Quaternion(Vector3.RIGHT, BOOM_UP * fold)
+			var pivot := _rig.get_bone_rest(_bones["Boom"]).origin
+			var tip := _rig.get_bone_rest(_bones["Harpoon"]).origin
+			_bone("Boom", Vector3.ZERO, up)
+			_bone("Harpoon", pivot + up * (tip + Vector3(0.0, 0.0, reach) - pivot) - tip, up)
+			_move_boom(up, pivot * site_scale)
 			var reel := 3.0 if attack == "harpoon" and state == State.STRIKE else 1.0
 			if attack == "whip" and state != State.STALK and state != State.WEAK:
 				reel = 1.0 + 3.0 * (fill if state == State.WIND else 1.0)
-			_roll = fmod(_roll + GOVERNOR_SPIN * 0.4 * reel * delta, TAU)
+			_roll = fmod(_roll + GOVERNOR_SPIN * 0.4 * (0.0 if leaving else reel) * delta, TAU)
 			_bone("Spool", Vector3.ZERO, Quaternion(Vector3.RIGHT, _roll))
 	_last = global_position
+
+
+# What the ball meets of the boom goes where it is drawn. In between, and while the ball is right there, it meets nothing,
+# so the boom never swings into it.
+func _move_boom(up: Quaternion, pivot: Vector3) -> void:
+	var id: int = _feet[BOOM_PART]
+	if _fold > 0.0 and _fold < 1.0:
+		shape_owner_set_disabled(id, true)
+	elif is_shape_owner_disabled(id) and is_instance_valid(target):
+		Footprint.turn_part(self, id, BOOM_PART, up, pivot, site_scale)
+		shape_owner_set_disabled(id, Footprint.gap(self, _ball()) < BOOM_CLEAR_M)
 
 
 func _box(size: Vector3, at: Vector3, material: Material) -> MeshInstance3D:
