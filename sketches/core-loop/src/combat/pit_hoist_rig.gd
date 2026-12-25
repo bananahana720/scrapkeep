@@ -8,6 +8,7 @@ const Look := preload("res://src/combat/pit_hoist_look.gd")
 const Answer := preload("res://src/combat/pit_answer.gd")
 const CageYard := preload("res://src/combat/pit_cage_yard.gd")
 const CageOut := preload("res://src/combat/pit_cage_out.gd")
+const Harness := preload("res://src/combat/pit_harness.gd")
 const ClearViewProps := preload("res://src/movement/clear_view_props.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 
@@ -110,6 +111,9 @@ enum { RAYS_PAINT, RING_PAINT, IRON_PAINT }
 const RAY_SHARE := 0.55
 # The sign's tip stands here, just inside the plate's upper edge, so the plate itself stays in sight under it.
 const PLATE_TIP := 47.5
+# Where the cable from the plate ends beyond the edge of the slope, and in how many steps it follows it.
+const CABLE_OUT := 0.9
+const CABLE_STEPS := 6
 # A ball further in than this has the lower half of a ramp behind it.
 const CLIMB_FROM := (CREST + FOOT) * 0.5
 const SLAM_HIGH := 5.0
@@ -161,6 +165,14 @@ const EYE_ARM := 3.6
 const EYE_TURNS := 4.0
 # After a ram on the cage it turns quicker: there is a second in which to be seen.
 const EYE_HURRIES := 9.0
+# His window: a dark pupil that is ahead of the lamp's own turn, and two lids that all but shut when he is struck.
+const PUPIL := 0.8
+const PUPIL_ROOM := Vector2(1.2, 0.35)
+const PUPIL_LEADS := 3.0
+const LID := 1.1
+const LIDS_OPEN := 2.1
+const LIDS_WINCE := 0.6
+const WINCES := Vector2(0.5, 1.1)
 const LOOKS_SECONDS := 1.2
 # What has to be in the picture for the tower to be seen.
 const TOWER_SEEN := 22.0
@@ -205,6 +217,7 @@ var _pieces: Array = []
 var _roof: MeshInstance3D
 var _frame: MeshInstance3D
 var _yard: CageYard
+var _harness: Harness
 var _hole_lid: MeshInstance3D
 var _strike_cage := false
 var _ajar := 0.0
@@ -219,6 +232,9 @@ var _beat := 0.0
 var _knock_from := Vector3.ZERO
 var _eye: Node3D
 var _eye_lit := false
+var _pupil: Node3D
+var _lids: Array[MeshInstance3D] = []
+var _since_struck := INF
 # Where his lamp looks, apart from what a ram has just knocked it aside by.
 var _gaze := Quaternion.IDENTITY
 var _looked := INF
@@ -551,6 +567,15 @@ func _build_eye() -> void:
 		glass.name = part[0]
 		glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_eye.add_child(glass)
+	var front := head + Vector3.BACK * 1.32
+	_pupil = Look.view(Look.drum(PUPIL, 0.1, 20), _look.dark_iron(), front)
+	_pupil.basis = Basis(Vector3.RIGHT, PI * 0.5)
+	_eye.add_child(_pupil)
+	for hand in 2:
+		var lid := Look.view(Look.box(Vector3(4.7, LID, 0.16)), _look.dark_iron(), front + Vector3.BACK * 0.14)
+		_eye.add_child(lid)
+		_lids.append(lid)
+	_pose_lids()
 	watch_ball(false)
 
 
@@ -566,11 +591,11 @@ func look_round() -> void:
 	_looked = 0.0
 
 
-# How far off the ball his lamp points, in radians.
 func eye_at() -> Vector3:
 	return _eye.global_position
 
 
+# How far off the ball his lamp points, in radians.
 func eye_off(ball: Vector3) -> float:
 	return _eye.global_basis.z.angle_to(ball - _eye.global_position)
 
@@ -579,8 +604,26 @@ func eye_lit() -> bool:
 	return _eye_lit
 
 
+# He has been struck, or what he hangs on has.
+func wince() -> void:
+	_since_struck = 0.0
+
+
+# How far his lids stand apart now.
+func lids_apart() -> float:
+	return lerpf(LIDS_WINCE, LIDS_OPEN, smoothstep(WINCES.x, WINCES.y, _since_struck))
+
+
+func _pose_lids() -> void:
+	var middle := (lids_apart() + LID) * 0.5
+	_lids[0].position.y = middle
+	_lids[1].position.y = -middle
+
+
 func _step_eye(delta: float) -> void:
 	_looked += delta
+	_since_struck += delta
+	_pose_lids()
 	if not _eye_lit or not _last_ball.is_finite():
 		return
 	var at := _last_ball
@@ -595,6 +638,9 @@ func _step_eye(delta: float) -> void:
 	var goal := Basis.looking_at(-way.normalized()).get_rotation_quaternion()
 	_gaze = _gaze.slerp(goal, 1.0 - exp(-(EYE_HURRIES if hurries else EYE_TURNS) * delta))
 	_eye.quaternion = Quaternion(Vector3.UP, _yard.out.jolt() if _yard != null else 0.0) * _gaze
+	var ahead := _eye.quaternion.inverse() * way.normalized() * PUPIL_LEADS
+	_pupil.position.x = clampf(ahead.x, -PUPIL_ROOM.x, PUPIL_ROOM.x)
+	_pupil.position.y = clampf(ahead.y, -PUPIL_ROOM.y, PUPIL_ROOM.y)
 
 
 # Whether the camera has the tower in its picture, from its lamp down to the ramps.
@@ -658,6 +704,7 @@ func _step_cage_out(delta: float) -> void:
 	_roof.basis = _roof.basis.slerp(Basis(Vector3.RIGHT, _ajar), 1.0 - exp(-9.0 * delta))
 	if _yard != null:
 		_yard.step(delta, _strike_cage, _loudness() if _strike_cage else 0.0)
+		_harness.step(delta)
 
 
 # Whether the cage is painted as the thing to strike now.
@@ -704,6 +751,10 @@ func _track_point(i: int, r: float, off: float) -> Vector3:
 
 # The hoist's answer to a pass at skip `i`, drawn from the gantry to the platform.
 func answer(i: int, what: String, reach: float) -> void:
+	if _yard != null and what != Hoist.NOTHING:
+		_harness.pluck(i)
+	if what == Hoist.COUNTED:
+		wince()
 	_answer.say(i, what, reach)
 	_answer.pose(_rope_ends(), _cage_eye(), Vector3.UP * Look.SHEAVE_UP, _hoist.phase < Hoist.Phase.PROP)
 
@@ -859,6 +910,7 @@ func hang_out(on: bool) -> CageOut:
 			if is_instance_valid(plate):
 				plate.queue_free()
 		_yard.queue_free()
+		_harness.queue_free()
 		_hole_lid.queue_free()
 		_yard = null
 		_eye.position = Vector3.UP * EYE_UP
@@ -873,12 +925,32 @@ func hang_out(on: bool) -> CageOut:
 		_yard.build(bearings[0], _land_at, _look, cage, _roof, HATCH - 0.3)
 		for hinge in _yard.posts:
 			_posts.append({"under": _yard, "hinge": hinge, "long": _yard.post_long, "lean": Vector3.ZERO, "speed": Vector3.ZERO, "side": 0.0})
+		_harness = Harness.new()
+		add_child(_harness)
+		_harness.build(_look, bearings.map(func(out: Vector3) -> Array: return [-1.0, 1.0].map(_cable_line.bind(out))))
 		_hole_lid = Look.view(Look.drum(HATCH + 0.2, LID_THICK), _look.dark_iron(), Vector3.UP * (0.02 - LID_THICK * 0.5))
 		add_child(_hole_lid)
 	_frame.mesh = Look.cage_frame(HATCH - 0.3, Hoist.LEVEL, on)
 	_ajar = 0.0
 	pose()
 	return _yard.out if on else null
+
+
+# From the plate's iron over the slope to beyond its edge, between two of the rays.
+func _cable_line(hand: float, out: Vector3) -> Array:
+	return range(CABLE_STEPS + 1).map(func(k: int) -> Vector3:
+		var off := lerpf(PLATE_HALF.y * PLATE_RING.y, half_width(PLATE_AT) + CABLE_OUT, float(k) / CABLE_STEPS)
+		return _lane_point(out, PLATE_AT, off * hand) + Vector3.UP * PLATE_UP)
+
+
+# Whether the cables run from the ramps to him: from when a slam is what he waits for until his own rope is gone.
+func harnessed() -> bool:
+	return _yard != null and _harness.visible
+
+
+# Both ends of the cable on one side of ramp `i`, in the world, and how far its middle is off its line now.
+func cable(i: int, hand: int) -> Dictionary:
+	return {"from": to_global(_cable_line(hand * 2.0 - 1.0, bearings[i])[0]), "to": to_global(rider_top()), "leap": _harness.leaps(i)}
 
 
 func _is_out() -> bool:
@@ -910,6 +982,7 @@ func to_cage_out(ball: Vector3) -> Vector3:
 
 # It is bent in where the ball met it. `sprung`: its lid flies up and every second plate comes off.
 func ram_cage(velocity: Vector3, sprung: bool) -> void:
+	wince()
 	_yard.dent(velocity)
 	if not sprung:
 		return
@@ -958,6 +1031,9 @@ func pose() -> void:
 	if _yard == null:
 		return
 	_yard.pose(_cage_eye(), rider_top(), sheave, tied)
+	_harness.visible = tied and plates_shown()
+	if _harness.visible:
+		_harness.pose(range(skips.size()).map(func(i: int) -> Array: return range(2).map(func(hand: int) -> Vector3: return _rope_eye(i, hand))), rider_top())
 	_hole_lid.visible = tied
 	_eye.position = rider_top() + Vector3.UP * EYE_OVER_HIM
 	# The timbers stand in the shaft until the cage flies up on them.

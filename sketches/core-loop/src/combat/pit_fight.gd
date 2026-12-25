@@ -400,6 +400,7 @@ func _teach(warden, delta: float) -> void:
 func on_chunk_lost(warden, left: int) -> void:
 	_since_taken = 0.0
 	rig.stir_tower()
+	rig.wince()
 	hoist.lose_chunk(left)
 	if left == 3 and not hoist.teaches:
 		_seat(warden, hoist.last_skip)
