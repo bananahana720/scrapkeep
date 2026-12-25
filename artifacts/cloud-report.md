@@ -179,3 +179,23 @@ The native `horde_stepper` library does not load here (needs GLIBC 2.43): crowds
 [the nearest 12 of 28 are drawn whole]  -> FAIL
 [all of them take up a new pose within a second] 1 stood frozen -> FAIL
 ```
+
+### b8fb57f77b enemy_body_cues: RED
+`enemy_body_cues_test: FAIL (3 of 27 checks)` · exit 1 · 40 s · SCRIPT ERROR lines: 0
+```
+[BC-1 chaser wind-up wears will_break] emission (0.0, 0.0, 0.0, 1.0), row colour (0.5451, 0.9412, 0.8275, 1.0) -> FAIL
+[BC-1 chaser cue pulses as the row says] row motion pulse, swung false -> FAIL
+[BC-1 chaser break wears interrupted] state recover, emission (0.0, 0.0, 0.0, 1.0), row colour (0.5451, 0.9412, 0.8275, 1.0), row shape star -> FAIL
+```
+
+### b8fb57f77b contact_order: green
+`contact_order_test: PASS` · exit 0 · 42 s · SCRIPT ERROR lines: 0
+
+### b8fb57f77b trough_wreck: RED
+`trough_wreck_test: FAIL (1 of 162 checks)` · exit 1 · 138 s · SCRIPT ERROR lines: 0
+```
+[span 9 half 1, 25 m/s: no piece of the trough stops the ball] ["Footings_Span10_Body", "Footings_Span10_Body", "Footings_Span10_Body", "Footings_Span10_Body", "Footings_Span10_Body", "Footings_Span10_Body", "Footings_Span10_Body"] -> FAIL
+```
+
+### b8fb57f77b attack_budget: green
+`attack_budget_test: PASS (24 checks)` · exit 0 · 176 s · SCRIPT ERROR lines: 0
