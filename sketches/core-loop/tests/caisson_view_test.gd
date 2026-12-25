@@ -93,7 +93,12 @@ func _run() -> void:
 	_warden.hp = 0.0
 	_warden.take_damage(0.0)
 	_t.check("the last blow: it falls while he is hidden", not _gone.is_empty() and _gone.all(func(part) -> bool: return part.layers == 0))
-	await _wait()
+	# The wreck too makes way for a ball that stands in it (wreck_lens.gd), so the ball leaves.
+	var figure_at := _middle(figure)
+	for i in 60:
+		_game.player.reset_to(figure_at + Vector3(0.0, 0.0, -30.0), Vector3.ZERO)
+		_game.ctx.camera.snap(Vector3.FORWARD, 0.0)
+		await process_frame
 	_t.check("the last blow: his wreck is there", _parts.all(func(part) -> bool: return is_instance_valid(part) and part.is_inside_tree()))
 	_back("the last blow", [changed])
 	_t.eq("the last blow: a part that was off its layers before the fight took it stays off", changed.layers, 0)

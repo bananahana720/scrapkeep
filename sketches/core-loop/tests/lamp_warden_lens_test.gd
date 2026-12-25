@@ -2,7 +2,7 @@
 extends SceneTree
 
 # The Sinkhole's Warden lies beaten and the ball rolls past and through him. The lens may be anywhere in him, but nothing of
-# him is drawn right before it: every part this near wears paint that is gone there.
+# him is drawn right before it: of every part this near only the shadow is left.
 # PLANT --plant-solid -> [90 Hz, 14 m/s, way 0: nothing of him is drawn at the lens]
 
 const Game := preload("res://src/game.gd")
@@ -114,16 +114,14 @@ func _look(seen: Dictionary) -> void:
 		if not part.is_visible_in_tree() or part.mesh == null:
 			continue
 		if T.plant_active("--plant-solid"):
-			part.material_override = StandardMaterial3D.new()
+			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			part.layers = 1
 		var box: AABB = part.global_transform * part.get_aabb()
 		if cam.global_position.clamp(box.position, box.end).distance_to(cam.global_position) > CLEAR_M:
 			continue
 		near = true
-		for i in part.mesh.get_surface_count():
-			var paint := part.get_active_material(i) as BaseMaterial3D
-			var gone := paint != null and paint.distance_fade_mode != BaseMaterial3D.DISTANCE_FADE_DISABLED and paint.distance_fade_min_distance >= CLEAR_M
-			if not gone:
-				drawn = true
-				seen.by = part.name
+		if part.layers != 0 and part.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+			drawn = true
+			seen.by = part.name
 	seen.near += int(near)
 	seen.drawn += int(drawn)

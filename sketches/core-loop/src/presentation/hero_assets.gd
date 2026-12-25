@@ -21,6 +21,7 @@ const WARDEN_MANTLES := {
 }
 const HordeCover := preload("res://src/combat/horde_cover.gd")
 const PaintKeep := preload("res://src/core/paint_keep.gd")
+const WreckLens := preload("res://src/presentation/wreck_lens.gd")
 const WardenIron := preload("res://src/presentation/warden_iron.gd")
 const WARDEN_ENAMEL := Color("a4b2bc")
 const WARDEN_GLOW := {"meltdown": Color("ff5620"), "brood": Color("39ffc6")}
@@ -65,8 +66,6 @@ const HIVE_POD_DULL := 0.75
 const HIVE_SUNK_M := 0.7
 # A little longer than his last clip, which lasts 3 s.
 const HIVE_LIES_OVER_S := 3.1
-# He is whole from this far off the lens and gone at the nearer distance, so he never fills the picture.
-const HIVE_LENS_M := Vector2(7.0, 11.0)
 const WARDEN_REACTOR_PULSE_EXTRA := {"dam_face": "gates_open", "flume": "pour"}
 const MIND_CHUNK_FINGERS := [
 	{"clip": "chunk_lost", "seam": "ancient_light_seam3"},
@@ -3293,7 +3292,7 @@ func _dress_warden_body(warden) -> void:
 		var wreck := rec.materials.ancient_enamel.duplicate() as StandardMaterial3D
 		burst_paint(wreck)
 		PaintKeep.hold(wreck)
-		PaintKeep.hold(_lens_faded(wreck))
+	WreckLens.learn(body)
 	warden.died.connect(_warden_died.bind(id), CONNECT_ONE_SHOT)
 	warden.tree_exiting.connect(_forget_warden.bind(id), CONNECT_ONE_SHOT)
 	_play_body(rec, ["idle"])
@@ -4418,6 +4417,7 @@ func _warden_died(_at: Vector3, _scrap: int, id: int) -> void:
 	rec.hidden.clear()
 	_forget_warden(id)
 	if authored:
+		rec.lens_rule = WreckLens.new(rec.body, rec.warden.gone_at_lens)
 		rec.warden = null
 		rec.over = false
 		rec.lain = 0.0
@@ -4439,12 +4439,18 @@ func _step_fallen_wardens(delta: float) -> void:
 			_tip_hive(rec)
 		var box := _body_box(rec.body)
 		_drop_fallen(rec, box, delta)
+		var lens := get_viewport().get_camera_3d()
+		if lens != ctx.camera.cam:
+			rec.lens_rule.show_whole()
+		else:
+			rec.lens_rule.step(lens.global_position, -lens.global_basis.z, ctx.player.shown_position(), delta)
 		var dust_at: float = rec.lies_s - FALLEN_DUST_THICK_S
 		if rec.lain >= rec.lies_s or (rec.over and not rec.has("dust") and not _in_picture(box)):
 			rec.body.queue_free()
 			_fallen_wardens.erase(id)
 		elif rec.lain >= dust_at and not rec.has("dust"):
-			rec.dust = _fallen_dust(rec.body)
+			# The dust hides how he goes. A player who stands in him sees nothing of him, and needs none.
+			rec.dust = _fallen_dust(rec.body) if rec.lens_rule.seen() else null
 
 
 func _burst_hive(rec: Dictionary, away: Vector3) -> void:
@@ -4468,43 +4474,6 @@ static func burst_paint(enamel: StandardMaterial3D) -> void:
 	enamel.albedo_color = HIVE_ASH
 
 
-# A player who rolls through him sees the way, not his side or his inside. The ink round him has no
-# such fade, so it goes as the lens comes near.
-func _clear_lens(rec: Dictionary) -> void:
-	var camera := get_viewport().get_camera_3d()
-	if camera == null or rec.has("open"):
-		return
-	if not _body_box(rec.body).grow(HIVE_LENS_M.y).has_point(camera.global_position):
-		return
-	rec.open = true
-	var faded := {}
-	for part: MeshInstance3D in rec.body.find_children("*", "MeshInstance3D", true, false):
-		# The see-through list would paint its own fade over this one.
-		part.remove_from_group(HordeCover.HULL_GROUP)
-		if part.material_override is StandardMaterial3D:
-			part.material_override = _lens_faded(part.material_override)
-			continue
-		for i in part.mesh.get_surface_count():
-			var paint := part.get_active_material(i) as StandardMaterial3D
-			if paint == null:
-				continue
-			if not faded.has(paint):
-				faded[paint] = _lens_faded(paint)
-			Palette.override_surface(part, i, faded[paint])
-	# What still dims him must reach the paint he now wears.
-	for slot in rec.materials:
-		rec.materials[slot] = faded.get(rec.materials[slot], rec.materials[slot])
-
-
-static func _lens_faded(paint: StandardMaterial3D) -> StandardMaterial3D:
-	var faded := paint.duplicate() as StandardMaterial3D
-	faded.next_pass = null
-	Palette.fade_scenery(faded)
-	faded.distance_fade_min_distance = HIVE_LENS_M.x
-	faded.distance_fade_max_distance = HIVE_LENS_M.y
-	return faded
-
-
 func _tip_hive(rec: Dictionary) -> void:
 	var share := clampf(rec.lain / HIVE_TIP_S, 0.0, 1.0)
 	rec.body.global_basis = Basis(rec.tip_axis, HIVE_TIP * share * share) * rec.stood
@@ -4522,7 +4491,6 @@ func _tip_hive(rec: Dictionary) -> void:
 	if out >= 1.0:
 		rec.materials.ancient_light.emission_energy_multiplier = 0.0
 		rec.materials.ancient_light.albedo_color = Palette.CHARCOAL
-	_clear_lens(rec)
 	rec.over = rec.lain >= HIVE_LIES_OVER_S
 
 
