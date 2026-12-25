@@ -24,6 +24,7 @@ const ChainState := preload("res://src/combat/chain.gd")
 const Dunk := preload("res://src/combat/dunk.gd")
 const Redline := preload("res://src/combat/redline.gd")
 const ExceptionHold := preload("res://src/movement/exception_hold.gd")
+const FastSolids := preload("res://src/movement/fast_solids.gd")
 
 
 const STOMP := "stomp"
@@ -172,6 +173,7 @@ func setup(tuning_ref, events_ref, spawn: Vector3) -> void:
 	_rigid.name = "RigidBall"
 	add_child(_rigid)
 	exceptions = ExceptionHold.new(_rigid, Tuning.RADIUS)
+	add_child(FastSolids.new(_rigid, exceptions, _meets_in_passing))
 	_rigid.setup(tuning, state)
 	_rigid.intent = intent
 	_rigid.kit = kit
@@ -2232,6 +2234,12 @@ func touch_body(body, normal := Vector3.ZERO) -> void:
 		return
 	var n := normal.normalized() if normal.length() > 0.01 else Contact.normal_between(ball_position(), body.global_position)
 	_on_enemy_touched(body, n)
+
+
+# A machine too fast to be solid passes through the ball. If the ball came at ram speed, its ram lands all the same.
+func _meets_in_passing(body) -> void:
+	if is_instance_valid(body) and speed_tier() >= SpeedTier.CRUISE and not touches(body):
+		touch_body(body)
 
 
 # Strikes are synchronous. Keep the approach available only while resolving this contact.
