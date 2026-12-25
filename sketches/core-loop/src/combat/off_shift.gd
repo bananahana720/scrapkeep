@@ -52,10 +52,15 @@ const SLACK_FOR_S := 2.6
 const SLACK_HZ := 1.15
 const SLACK_DAMP := 1.9
 # What a mesh stands on is found by asking which of its points lies farthest
-# down, up, forwards and backwards, each of these also a little up and down, and to the eight sides below. No mesh is asked for more points than this.
+# down, up, forwards, backwards and to the eight sides below. No mesh is asked for more points than this.
 const LOOKS := 9
 const POINTS_ASKED := 3000
 const POINTS_META := &"off_shift_points"
+# What falls flat may lie on any of its tips, so its whole hull is asked for once, and the points it can lie on are kept.
+const ALL_ROUND_META := &"off_shift_all_round"
+const HULL_META := &"off_shift_hull"
+const HULL_LOOK := 8
+const HULL_SIDE := 0.35
 # The side that gives way is crushed, so that the other side is not left up in
 # the air: the body sinks in as far as its middle was lifted, and no deeper than
 # CRUSHED_MOST_M. A wide one goes over less far, so that its middle is lifted no
@@ -145,6 +150,8 @@ var _own := Basis.IDENTITY
 var _goes_over := Vector2.ZERO
 var _normal := Vector3.UP
 var _feet := PackedVector3Array()
+# The middle of what is drawn, for one that falls flat.
+var _middle := Vector3.ZERO
 # How far it goes over of what its row says, and what is left of the last correction.
 var _share := 1.0
 var _lift := 0.0
@@ -536,7 +543,7 @@ func _comes_to_rest(pitch: float) -> float:
 			if at.y + half_height < low + TOUCH_M:
 				var along := at.dot(_own.z)
 				ends = Vector2(minf(ends.x, along), maxf(ends.y, along))
-		var firm := low + WIDE_WORTH * minf(ends.y - ends.x, radius * 2.0)
+		var firm := low - (turned * _middle).y + WIDE_WORTH * minf(ends.y - ends.x, radius * 2.0)
 		if firm > most:
 			most = firm
 			best = turn
@@ -568,7 +575,7 @@ func _reach_of(view: GeometryInstance3D, bones: Array[int] = [], but := true) ->
 	if view is MultiMeshInstance3D:
 		var many: MultiMesh = view.multimesh
 		if many != null and many.mesh != null:
-			var outer: PackedVector3Array = _outermost(many.mesh).get(-1, PackedVector3Array())
+			var outer: PackedVector3Array = _hull(many.mesh) if _row.falls else _outermost(many.mesh).get(-1, PackedVector3Array())
 			for i in many.instance_count if many.visible_instance_count < 0 else many.visible_instance_count:
 				var at := many.get_instance_transform(i)
 				if at.basis.x.length_squared() > 0.0001:
@@ -578,7 +585,9 @@ func _reach_of(view: GeometryInstance3D, bones: Array[int] = [], but := true) ->
 	if not view is MeshInstance3D or view.mesh == null or view.mesh is ImmediateMesh:
 		return out
 	var rig := view.get_node_or_null(view.skeleton) as Skeleton3D if not view.skeleton.is_empty() else null
-	var points := _outermost(view.mesh)
+	if _row.falls and rig == null:
+		return into * _hull(view.mesh) if but else out
+	var points := _outermost(view.mesh, _row.falls)
 	if rig != null:
 		into = _tilt.global_transform.affine_inverse() * rig.global_transform
 	for bind: int in points:
@@ -606,21 +615,51 @@ static func _hangs_from(rig: Skeleton3D, bone: int, bones: Array[int]) -> bool:
 
 # Reads the points of everything a body wears before anybody beats it, so that no blow waits for it.
 static func learn(body: Node3D) -> void:
+	var falls: bool = MANNERS[manner_of(body.kind)].falls
 	for view in body.find_children("*", "GeometryInstance3D", true, false):
 		if view is MeshInstance3D and view.mesh != null and not view.mesh is ImmediateMesh:
-			_outermost(view.mesh)
+			_hull(view.mesh) if falls and view.skeleton.is_empty() else _outermost(view.mesh, falls)
 		elif view is MultiMeshInstance3D and view.multimesh != null and view.multimesh.mesh != null:
-			_outermost(view.multimesh.mesh)
+			_hull(view.multimesh.mesh) if falls else _outermost(view.multimesh.mesh)
 
 
-# The outermost points of a mesh for each of its binds, or for -1 if it has no bones. Kept on the mesh.
-static func _outermost(mesh: Mesh) -> Dictionary:
-	if mesh.has_meta(POINTS_META):
-		return mesh.get_meta(POINTS_META)
-	var ways := PackedVector3Array([Vector3.DOWN, Vector3.UP, Vector3.FORWARD, Vector3.BACK,
-		Vector3(0.0, 0.35, 1.0), Vector3(0.0, -0.35, 1.0), Vector3(0.0, 0.35, -1.0), Vector3(0.0, -0.35, -1.0)])
+static func _hull(mesh: Mesh) -> PackedVector3Array:
+	if not mesh.has_meta(HULL_META):
+		var shape := mesh.create_convex_shape(true, false)
+		mesh.set_meta(HULL_META, shape.points if shape != null else PackedVector3Array())
+	return mesh.get_meta(HULL_META)
+
+
+# Of all points only those that can come to lie lowest while it falls, on its face or on its back.
+func _can_touch(points: PackedVector3Array) -> PackedVector3Array:
+	var kept := {}
+	for degree in range(0, RESTS_TO + HULL_LOOK + 1, HULL_LOOK):
+		for side: float in [-1.0, 1.0]:
+			for lean: float in [-HULL_SIDE, 0.0, HULL_SIDE]:
+				var way := (Basis(_own.x, side * deg_to_rad(degree)).inverse() * Vector3.UP + _own.x * lean).normalized()
+				var lowest := INF
+				var at := Vector3.ZERO
+				for point in points:
+					var high := way.dot(point)
+					if high < lowest:
+						lowest = high
+						at = point
+				kept[at] = true
+	return PackedVector3Array(kept.keys())
+
+
+# The outermost points of a mesh for each of its binds, or for -1 if it has no bones. Kept on the mesh. all_round: to
+# every side and from every point, for one that may lie on any of them.
+static func _outermost(mesh: Mesh, all_round := false) -> Dictionary:
+	var kept := ALL_ROUND_META if all_round else POINTS_META
+	if mesh.has_meta(kept):
+		return mesh.get_meta(kept)
+	var ways := PackedVector3Array([Vector3.DOWN, Vector3.UP, Vector3.FORWARD, Vector3.BACK])
 	for i in LOOKS - 1:
 		ways.append(Vector3(cos(TAU * i / (LOOKS - 1)), -1.0, sin(TAU * i / (LOOKS - 1))))
+		if all_round:
+			ways.append(Vector3(cos(TAU * i / (LOOKS - 1)), 0.0, sin(TAU * i / (LOOKS - 1))))
+			ways.append(Vector3(cos(TAU * i / (LOOKS - 1)), 1.0, sin(TAU * i / (LOOKS - 1))))
 	var out := {}
 	var best := {}
 	for surface in mesh.get_surface_count():
@@ -629,7 +668,7 @@ static func _outermost(mesh: Mesh) -> Dictionary:
 		var binds: PackedInt32Array = arrays[Mesh.ARRAY_BONES] if arrays[Mesh.ARRAY_BONES] != null else PackedInt32Array()
 		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS] if not binds.is_empty() else PackedFloat32Array()
 		var per := binds.size() / maxi(points.size(), 1)
-		for i in range(0, points.size(), maxi(1, ceili(float(points.size()) / POINTS_ASKED))):
+		for i in range(0, points.size(), 1 if all_round else maxi(1, ceili(float(points.size()) / POINTS_ASKED))):
 			var bind := -1
 			var most := 0.0
 			for slot in range(i * per, i * per + per):
@@ -651,7 +690,7 @@ static func _outermost(mesh: Mesh) -> Dictionary:
 				if reach > best[bind][way]:
 					best[bind][way] = reach
 					out[bind][way] = point
-	mesh.set_meta(POINTS_META, out)
+	mesh.set_meta(kept, out)
 	return out
 
 
@@ -668,17 +707,23 @@ func _go_slack() -> void:
 	_find_feet()
 
 
-# The points of the body itself, without what only hangs from it.
+# The points of the body itself, without what only hangs from it. What falls flat may come down on that too.
 func _find_feet() -> void:
 	_feet.clear()
 	for view in _skin:
-		if view.is_visible_in_tree() and not _slack.any(func(part: Dictionary) -> bool: return part.has("node") and (part.node == view or part.node.is_ancestor_of(view))):
+		if view.is_visible_in_tree() and (_row.falls or not _slack.any(func(part: Dictionary) -> bool: return part.has("node") and (part.node == view or part.node.is_ancestor_of(view)))):
 			var rig: Skeleton3D = view.get_node_or_null(view.skeleton) as Skeleton3D if view is MeshInstance3D and not view.skeleton.is_empty() else null
 			var hanging: Array[int] = []
 			for part in _slack:
-				if part.has("rig") and part.rig == rig:
+				if part.has("rig") and part.rig == rig and not _row.falls:
 					hanging.append(part.bone)
 			_feet.append_array(_reach_of(view, hanging))
+	if _row.falls and not _feet.is_empty():
+		var box := AABB(_feet[0], Vector3.ZERO)
+		for foot in _feet:
+			box = box.expand(foot)
+		_middle = box.get_center()
+		_feet = _can_touch(_feet)
 
 
 func _find_slack(row: Dictionary) -> Dictionary:
@@ -738,7 +783,9 @@ func _measure_slack() -> void:
 		if not ends.is_empty():
 			# The body may have gone down on top of it: then it is lifted off the ground.
 			goal = -0.5 * part.most
-			for step in range(-11, 25):
+			if _row.falls:
+				goal = _folds(part, pivot, ends)
+			for step in range(-11, 25) if not _row.falls else []:
 				var angle: float = part.most * step / 24.0
 				var turn := Basis(part.axis, angle)
 				var low := INF
@@ -749,6 +796,25 @@ func _measure_slack() -> void:
 					break
 				goal = angle
 		part.goal = goal
+
+
+# Under a body that lies on its face or back a part may have to fold either way. It hangs as far as the ground lets it,
+# and where it is under the body whatever it does, it goes where it is least in the ground.
+func _folds(part: Dictionary, pivot: Vector3, ends: PackedVector3Array) -> float:
+	var goal := 0.0
+	var least := -INF
+	for step in range(-24, 25):
+		var angle: float = part.most * step / 24.0
+		var turn := Basis(part.axis, angle)
+		var low := INF
+		for end in ends:
+			low = minf(low, _normal.dot(_tilt.basis * (pivot + turn * (end - pivot)) + _tilt.position + Vector3.UP * half_height))
+		low = minf(low, -float(_row.bed))
+		if low >= least:
+			least = low
+			goal = angle
+	part.grounded = least < 0.0
+	return goal
 
 
 # It drops, swings like something hanging by one bolt, and comes to rest. What
