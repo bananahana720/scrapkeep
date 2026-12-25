@@ -1355,7 +1355,7 @@ func confirm_kit(text: String, mark: Texture2D, ink: Color, slot := "") -> void:
 	if ability_bar != null:
 		# A tool the player never had joins the row now, before its place there can light up.
 		ability_bar.update_slots(_tools(), ability_bar.tint, ability_bar.motif)
-		if ability_bar.confirm_fit(slot, ink):
+		if ability_bar.confirm_fit(slot):
 			_sync_objective()
 			return
 	# One tool the player just chose needs no receipt. A pair or a deal does.
@@ -2339,7 +2339,6 @@ func _process(delta: float) -> void:
 		_hud_last_quiet = false
 	way_picture.visible = playing
 	if playing:
-		_health.follow(game.camera.cam, game.player.shown_position(), Tuning.RADIUS)
 		_step_way_picture(delta)
 	if hud_mid or not playing:
 		danger_mark.show_run(game.combat.near_miss.standing_in() if playing else -1.0)
@@ -2404,7 +2403,7 @@ func _process(delta: float) -> void:
 		edge_markers.foe_open = boss_spot.open()
 		edge_markers.yard_locked = reading["id"] == "break_yard_crew"
 		edge_markers.keep_clear = _ball_readouts()
-		edge_markers.corner_rects.assign(instrument_display.corners([_rect_of(_health), _rect_of(ability_bar)]))
+		edge_markers.corner_rects.assign(instrument_display.corners())
 		var signs: Array[Rect2] = []
 		for panel in corner_rects():
 			signs.append(panel.rect)
@@ -2720,7 +2719,7 @@ static func bar_behind(ball: Rect2, bar: Rect2, was: bool) -> bool:
 
 # The tools have one place. A ball that rolls behind them shows through.
 func _step_bar(delta: float) -> void:
-	_bar_covers = bar_behind(ball_rect(), ability_bar.drawn_rect(), _bar_covers)
+	_bar_covers = bar_behind(ball_rect(), instrument_display.tools_rect(), _bar_covers)
 	ability_bar.modulate.a = move_toward(ability_bar.modulate.a, BAR_BEHIND_A if _bar_covers else 1.0, delta / BAR_FADE_S)
 
 

@@ -12,7 +12,6 @@ const DevFight := preload("res://src/dev/dev_fight.gd")
 const DevOverlay := preload("res://src/dev/dev_overlay.gd")
 const FrameRead := preload("res://src/presentation/frame_read.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
-const InstrumentKit := preload("res://src/ui/instruments/instrument_kit.gd")
 const SafeStore := preload("res://src/core/safe_store.gd")
 const TreePick := preload("res://src/ui/tree_pick.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -393,17 +392,13 @@ func _register() -> void:
 		hud.visible = DevCommands.flag(args, 0, hud.visible)
 		overlay.hud_shown(hud.visible)
 		return "HUD %s" % ("shown" if hud.visible else "hidden"))
-	commands.add("instruments", "[today|dash|ball|both|mast|refit|time]", "swap the display for one of the instrument looks; `time` starts and stops the stopwatch on its script", func(args: Array[String]):
-		var look := DevCommands.word(args, 0, "today")
-		if look == "refit":
-			return "bolting on: %s" % game.hud.instrument_display.refit()
-		if look == "time":
-			return game.hud.instrument_display.stopwatch()
-		look = "" if look == "today" else look
-		if not look in InstrumentKit.LOOKS:
-			return "!looks: today dash ball both mast"
-		game.hud.instrument_display.wear(look)
-		return "display: %s" % DevCommands.word(args, 0, "today"))
+	commands.add("instruments", "<refit|time>", "refit: bolt the last tool on again; time: start and stop the stopwatch on the display's script", func(args: Array[String]):
+		match DevCommands.word(args, 0, ""):
+			"refit":
+				return "bolting on: %s" % game.hud.instrument_display.refit()
+			"time":
+				return game.hud.instrument_display.stopwatch()
+		return "!instruments refit or time")
 	commands.add("used", "<lesson>", "count one use of a key lesson (slam, roll, plate ...), as if the player had done it", func(args: Array[String]):
 		return "used %d times" % game.hud.first_steps.profile.add_use(args[0]) if not args.is_empty() else "!used <lesson>")
 	commands.add("spawn", "<kind> [count] [affix] [arrive]", "summon enemies ahead, or use arrive for a warned wave around the ball", func(args: Array[String]):

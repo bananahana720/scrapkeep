@@ -11,14 +11,6 @@ const SHEEN_SHADER := preload("res://assets/shaders/instrument_sheen.gdshader")
 const EYE_SHADER := preload("res://assets/shaders/instrument_eye.gdshader")
 const FOLDER := "res://assets/ui/instruments/%s.png"
 
-const TODAY := ""
-const DASH := "dash"
-const BALL := "ball"
-const MAST := "mast"
-const BOTH := "both"
-const LOOKS := [TODAY, DASH, BALL, BOTH, MAST]
-const ARG := "--instruments="
-
 # Who made it says what it is made of. The four makers of drawing 09 share the metals.
 const BRASS := Color("c99a52")
 const STEEL := Color("a9aaa5")
@@ -46,7 +38,6 @@ const LIGHT := {"sun_left": Vector3.ONE * 0.8, "sun_right": Vector3.ONE * 0.1, "
 
 const VIEW := {"up_view": Vector3.UP, "sun_view": Vector3(0.3, 0.6, 0.7)}
 
-static var look := TODAY
 static var _parts := {}
 static var _materials: Array[ShaderMaterial] = []
 static var _lit: ShaderMaterial
@@ -57,16 +48,6 @@ static var _light := LIGHT.duplicate()
 static var _tint := Color.WHITE
 static var _view := VIEW.duplicate()
 
-
-static func on() -> bool:
-	return look != TODAY
-
-
-static func from_args(args: PackedStringArray) -> String:
-	for arg in args:
-		if arg.begins_with(ARG) and arg.trim_prefix(ARG) in LOOKS:
-			return arg.trim_prefix(ARG)
-	return TODAY
 
 
 static func texture(name: String) -> Texture2D:
@@ -224,7 +205,6 @@ static func _made(shader: Shader) -> ShaderMaterial:
 
 
 static func reset_for_tests() -> void:
-	look = TODAY
 	_light = LIGHT.duplicate()
 	_view = VIEW.duplicate()
 	_tint = Color.WHITE

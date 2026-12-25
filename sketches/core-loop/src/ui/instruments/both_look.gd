@@ -1,7 +1,7 @@
 extends Control
 
-# Look D, both: the ball carries the hull and the one tool of the moment, the dash in the corner holds the whole
-# set and sleeps until something changes.
+# The ball carries the hull and the one tool of the moment, the dash in the corner holds the whole set and sleeps until
+# something changes.
 
 const Reading := preload("res://src/ui/instruments/instrument_reading.gd")
 const DashLook := preload("res://src/ui/instruments/dash_look.gd")
@@ -13,15 +13,14 @@ var _ball := BallLook.new()
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_ball.corner = false
 	_dash.answers = false
 	for look: Control in [_dash, _ball]:
 		add_child(look)
 		look.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
-func seat(ring: Callable, ball_box: Callable) -> void:
-	_ball.seat(ring, ball_box)
+func seat(ring: Callable) -> void:
+	_ball.seat(ring)
 
 
 func take_off() -> void:
@@ -30,6 +29,17 @@ func take_off() -> void:
 
 func rects() -> Array[Rect2]:
 	return _dash.rects()
+
+
+func tools_rect() -> Rect2:
+	return _dash.tools_rect()
+
+
+# How clearly the dash stands there while the ball rolls behind it. In a set piece the tools are put away.
+func fade(there: float, put_away: bool) -> void:
+	_dash.modulate.a = there
+	_dash.put_away = put_away
+	_ball.put_away = put_away
 
 
 # The ball first, that is where the player looks. The dash follows with show_rest(), a frame later.

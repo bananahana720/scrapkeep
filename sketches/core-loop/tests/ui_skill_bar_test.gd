@@ -11,39 +11,26 @@ const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 const FieldNotes := preload("res://src/ui/field_notes.gd")
 const Palette := preload("res://src/core/palette.gd")
 const WordBudget := preload("res://src/ui/word_budget.gd")
-const Keycap := preload("res://src/ui/keycap.gd")
+const Reading := preload("res://src/ui/instruments/instrument_reading.gd")
+const ToolFace := preload("res://src/ui/instruments/tool_face.gd")
+const DashLook := preload("res://src/ui/instruments/dash_look.gd")
 
 # The skill bar's HUD (design-v3/SKILL-BAR.md sections 5 and 10, unit B2), on the real game:
 #   - the bar draws three numbered slots and two chips at 0.75 scale, 24 px right of slot 3, and
 #     the chain counter sits right of the chips;
-#   - the mouse glyph sits over the selected slot and slides there in 0.12 s on a pick and home
-#     on a snap; its underline drains with the pick's timeout;
-#   - selected and active are distinct: the colours the bar draws a selected slot's keycap with
-#     (cream fill, charcoal digit) differ from an active slot's (charcoal cap, teal digit; the
-#     disc wears a teal ring besides). Headless Godot runs the dummy renderer, which has no pixels
-#     to sample, so the smoke checks the colours the control draws with (slot_look);
-#   - re-pinned 2026-10-11 (B2 fix round, gate finding 2): on a real renderer the test also draws
-#     two bars and the reticle into a 1920x1080 SubViewport, samples the keycap fill of
-#     slot 2 selected+ready and slot 2 active (slot 1 selected), asserts they differ,
-#     and saves the frame as the 1080p blind still of both rings at a full meter. Run it windowed
-#     on workspace 10 (the PNG lands under --out=, default artifacts/local/w13-b2-pixel/):
-#       claude-open godot --path sketches/core-loop --resolution 1920x1080 --script res://tests/ui_skill_bar_test.gd -- --out=/abs/dir
-#     Headless it prints a SKIP line for the pixel case and the data checks above stand;
-#   - a refused pick shakes the slot 3 px and flashes slate, and the glyph stays put; a loaded
+#   - the gun in hand and a tool at work are drawn differently on the dash (instruments/tool_face.gd);
+#   - a refused pick shakes the slot 3 px and flashes slate; a loaded
 #     line skill wears the hook badge on slot 3;
 #   - the ring round the sight sweeps 270 degrees clockwise round a gap at six o'clock and shows only
 #     how long the big one still runs; whether it is ready stands on its disc in the row;
 #   - the Q prompt follows LEGIBILITY's rules: first full meter of a run, retired after 3 uses,
 #     back after a refused press and after 90 s unused;
-#   - during the set piece the bar dims to 40 percent;
+#   - during the set piece the tools are put away;
 #   - Q does nothing on the pause menu and X held 0.6 s only asks;
 #   - the field notes retire the special row and add select and ultimate;
 #   - with a full meter in a fight the HUD reads 25 words or fewer.
 
 const FIGHT_BUDGET := 25
-const PIXEL_SIZE := Vector2i(1920, 1080)
-const PIXEL_BACK := Color(0.32, 0.36, 0.34)
-const PIXEL_TOLERANCE := 0.04
 
 
 # A stand-in for B3's UltimateMeter: only what ability_state.ultimate() reads.
@@ -64,8 +51,6 @@ var _failures := 0
 var _phase := "boot"
 var _wait := 0
 var _quits := 0
-var _pixel_view: SubViewport
-var _pixel_bars: Array = []
 
 
 func _initialize() -> void:
@@ -100,7 +85,6 @@ func _process(_delta: float) -> bool:
 				return false
 			_meet_the_row()
 			_check_layout()
-			_check_glyph()
 			_check_looks()
 			_check_refusal()
 			_check_meter_static()
@@ -109,20 +93,8 @@ func _process(_delta: float) -> bool:
 			_check_fight_words()
 			_check_set_piece()
 			_check_notes()
-			_phase = "pixels"
+			_phase = "pause"
 			_wait = 0
-		"pixels":
-			if DisplayServer.get_name() == "headless":
-				print("[selected vs active pixels] SKIP: headless runs the dummy renderer; run windowed for the pixel case and the 1080p still")
-				_phase = "pause"
-				_wait = 0
-				return false
-			if _wait == 1:
-				_build_pixel_view()
-			if _wait == 6:
-				_check_pixels()
-				_phase = "pause"
-				_wait = 0
 		"pause":
 			if _wait == 1:
 				_open_pause()
@@ -188,62 +160,28 @@ func _check_layout() -> void:
 		"chain at x %.0f, last chip ends at %.0f" % [chain.position.x, bar.position.x + f.end.x])
 
 
-func _check_glyph() -> void:
-	var bar = _bar()
-	var abilities = _game.player.abilities
-	var rects: Dictionary = bar.slot_rects()
-	bar.step(1.0)
-	var home: float = bar.glyph_x
-	var took: String = abilities.select(AbilityState.SPECIAL)
-	_refresh()
-	bar.step(AbilityBar.GLYPH_SLIDE * 0.5)
-	var mid: float = bar.glyph_x
-	bar.step(AbilityBar.GLYPH_SLIDE * 0.5 + 0.001)
-	var there: float = bar.glyph_x
-	var under: float = bar.underline_share()
-	abilities._select_held = AbilityState.SELECT_TIMEOUT * 0.5
-	_refresh()
-	var drained: float = bar.underline_share()
-	abilities.snap_back("deselect")
-	_refresh()
-	bar.step(AbilityBar.GLYPH_SLIDE + 0.001)
-	var back: float = bar.glyph_x
-	var w: float = (rects["weapon"] as Rect2).get_center().x
-	var s: float = (rects["special"] as Rect2).get_center().x
-	_report("glyph slides", took == "" and absf(home - w) < 0.5 and mid > w + 1.0 and mid < s - 1.0 and absf(there - s) < 0.5
-			and absf(back - w) < 0.5,
-		"home %.1f (slot 1 at %.1f), half way %.1f, after 0.12 s %.1f (slot 2 at %.1f), snapped back to %.1f"
-			% [home, w, mid, there, s, back])
-	_report("underline drains", is_equal_approx(under, 1.0) and absf(drained - 0.5) < 0.01,
-		"underline %.2f at the pick, %.2f half way through the timeout" % [under, drained])
-
-
+# The gun in hand and a tool at work are two things on the dash: a cradle, and burning glass.
 func _check_looks() -> void:
-	var bar = _bar()
 	var base := {"slot": "special", "id": "x", "icon": "ab_sable_special", "key": "key_2", "cooldown_frac": 0.0,
 		"charges": 1, "max_charges": 1, "number": 2, "group": "bar", "select_left": 1.0}
-	var picked: Dictionary = base.duplicate()
-	picked.merge({"state": "ready", "selected": true})
-	var active: Dictionary = base.duplicate()
-	active.merge({"state": "active", "selected": false})
-	var both: Dictionary = base.duplicate()
-	both.merge({"state": "active", "selected": true})
-	var a: Dictionary = bar.slot_look(picked)
-	var b: Dictionary = bar.slot_look(active)
-	var c: Dictionary = bar.slot_look(both)
-	_report("selected reads", a["cap_fill"] == Palette.LEDGER_CREAM and a["cap_ink"] == Palette.CHARCOAL and a["glyph"],
-		"selected: cap %s ink %s glyph %s" % [a["cap_fill"].to_html(false), a["cap_ink"].to_html(false), a["glyph"]])
-	_report("active reads", Color(b["cap_fill"], 1.0) == Palette.CHARCOAL and b["cap_ink"] == Palette.ARC and not b["glyph"],
-		"active: cap %s ink %s glyph %s" % [b["cap_fill"].to_html(false), b["cap_ink"].to_html(false), b["glyph"]])
-	_report("selected and active distinct", a["cap_fill"] != b["cap_fill"] and a["cap_ink"] != b["cap_ink"]
-			and c["cap_fill"] == a["cap_fill"] and c["glyph"],
-		"both at once: cap %s, glyph %s" % [c["cap_fill"].to_html(false), c["glyph"]])
+	var marks := {}
+	for look: Array in [["plain", "ready", false], ["picked", "ready", true], ["active", "active", false], ["both", "active", true]]:
+		var entry: Dictionary = base.duplicate()
+		entry.merge({"state": look[1], "selected": look[2]})
+		var reading := Reading.new()
+		reading.set_tools([entry], AbilityBar.usable, _bar().charge_sections)
+		marks[look[0]] = {"tool": reading.tools[0], "mark": ToolFace.mark(reading.tools[0])}
+	_report("selected reads", marks["picked"].tool.picked and marks["both"].tool.picked and not marks["active"].tool.picked, "the gun in hand has the cradle")
+	_report("active reads", marks["active"].tool.state == Reading.WORKING and marks["both"].tool.state == Reading.WORKING and marks["picked"].tool.state == Reading.READY, "a tool at work burns")
+	var seen := {}
+	for look: String in marks:
+		seen[marks[look].mark] = true
+	_report("selected and active distinct", seen.size() == 4, "%d different drawings of four" % seen.size())
 
 
 func _check_refusal() -> void:
 	var bar = _bar()
 	bar.step(1.0)
-	var before: float = bar.glyph_x
 	var events = _game.events
 	_game.player.intent.slot_pick = 2
 	events.verb_failed.emit("select", "cooling", Vector3.ZERO)
@@ -255,9 +193,9 @@ func _check_refusal() -> void:
 	var flash: Color = bar.flash_color("line")
 	var other: float = bar.shake_offset("special").length()
 	_report("refused pick", widest > 1.0 and widest <= AbilityBar.SHAKE + 0.01 and Color(flash, 1.0).is_equal_approx(Palette.SLATE)
-			and flash.a > 0.0 and other == 0.0 and is_equal_approx(bar.glyph_x, before),
-		"slot 3 shook %.1f px (cap %.0f), flash %s, slot 2 still, glyph %.1f -> %.1f"
-			% [widest, AbilityBar.SHAKE, flash.to_html(), before, bar.glyph_x])
+			and flash.a > 0.0 and other == 0.0,
+		"slot 3 shook %.1f px (cap %.0f), flash %s, slot 2 still"
+			% [widest, AbilityBar.SHAKE, flash.to_html()])
 	bar.step(1.0)
 	_report("refusal ends", bar.shake_offset("line") == Vector2.ZERO and bar.flash_color("line").a == 0.0, "after 1 s the slot is still")
 	bar.line_loaded = true
@@ -364,18 +302,17 @@ func _check_fight_words() -> void:
 
 func _check_set_piece() -> void:
 	var meter = _game.player.abilities.meter
-	var before: float = _bar().self_modulate.a
+	var before := _tools_shown()
 	meter.locked = true
 	_refresh()
-	var during: float = _bar().self_modulate.a
+	var during := _tools_shown()
 	meter.locked = false
 	meter.value = 0.0
 	_refresh()
-	var after: float = _bar().self_modulate.a
+	var after := _tools_shown()
 	# None of the tools answers during a set piece, so none is shown.
-	_report("no tools during a set piece", is_equal_approx(before, 1.0) and is_equal_approx(during, 0.0) and is_equal_approx(after, 1.0)
-			and is_equal_approx(_bar().modulate.a, 1.0),
-		"bar marks alpha %.2f before, %.2f during the set piece, %.2f after" % [before, during, after])
+	_report("no tools during a set piece", before > 0 and during == 0 and after == before,
+		"%d tools on the dash before, %d during the set piece, %d after" % [before, during, after])
 	_game.player.abilities.meter = null
 	_refresh()
 
@@ -398,79 +335,14 @@ func _check_notes() -> void:
 # Two bars and the reticle in a fixed 1920x1080 SubViewport, so the window's size never
 # changes the frame: bar A has slot 2 selected and ready, bar B has slot 2 active with slot 1
 # selected; the reticle shows the gauge and the meter both full.
-func _build_pixel_view() -> void:
-	_pixel_view = SubViewport.new()
-	_pixel_view.size = PIXEL_SIZE
-	_pixel_view.transparent_bg = false
-	_pixel_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	root.add_child(_pixel_view)
-	var back := ColorRect.new()
-	back.color = PIXEL_BACK
-	back.size = Vector2(PIXEL_SIZE)
-	_pixel_view.add_child(back)
-	var tint: Color = _game.run.class_def.color
-	var shape: String = _game.run.class_def.shape
-	var live: Array = AbilitySlots.new().slots(_game)
-	var picked: Array = []
-	var active: Array = []
-	for entry in live:
-		var slot := AbilityBar.slot_name(entry)
-		var a: Dictionary = (entry as Dictionary).duplicate(true)
-		a.merge({"state": "ready", "selected": slot == "special", "select_left": 0.0}, true)
-		picked.append(a)
-		var b: Dictionary = (entry as Dictionary).duplicate(true)
-		b.merge({"state": "active" if slot == "special" else "ready", "selected": slot == "weapon", "select_left": 0.0}, true)
-		active.append(b)
-	var y := 960.0
-	for list in [picked, active]:
-		var bar := AbilityBar.new()
-		bar.position = Vector2(160.0 + 520.0 * _pixel_bars.size(), y)
-		_pixel_view.add_child(bar)
-		bar.update_slots(list, tint, shape)
-		bar.step(1.0)
-		_pixel_bars.append(bar)
-	var reticle := AimReticle.new()
-	_pixel_view.add_child(reticle)
-	reticle.setup(_game.player, null)
-	reticle.gauge = 1.0
-	reticle.gauge_color = tint
-	reticle.meter = 1.0
-	reticle.meter_active = true
-	reticle.meter_color = AimReticle.meter_fill_color(tint)
-
-
-func _check_pixels() -> void:
-	var image: Image = _pixel_view.get_texture().get_image()
-	var at := func(bar: Control, local: Vector2) -> Color:
-		var p := bar.position + local
-		return image.get_pixel(int(p.x), int(p.y))
-	var rects: Dictionary = (_pixel_bars[0] as Control).call("slot_rects")
-	var cx: float = (rects["special"] as Rect2).get_center().x
-	var cap: Vector2 = Keycap.size_of("key_2", AbilityBar.KEY_H)
-	# Inside the keycap, past its 2 px border and clear of the digit.
-	var cap_at := Vector2(cx - cap.x * 0.5 + 4.0, AbilityBar.SLOT + AbilityBar.KEY_GAP + AbilityBar.KEY_H * 0.5)
-	var sel_cap: Color = at.call(_pixel_bars[0], cap_at)
-	var act_cap: Color = at.call(_pixel_bars[1], cap_at)
-	var ok := _near(sel_cap, Palette.LEDGER_CREAM) and _far(act_cap, Palette.LEDGER_CREAM) and act_cap.get_luminance() < 0.3
-	_report("selected vs active pixels", ok,
-		"keycap fill: selected %s (cream %s), active %s" % [sel_cap.to_html(false), Palette.LEDGER_CREAM.to_html(false), act_cap.to_html(false)])
-	var out := ProjectSettings.globalize_path("res://").path_join("../../artifacts/local/w13-b2-pixel").simplify_path()
-	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--out="):
-			out = arg.trim_prefix("--out=")
-	DirAccess.make_dir_recursive_absolute(out)
-	var path := out.path_join("skill_bar_1080p.png")
-	var saved := image.save_png(path)
-	_report("1080p still", saved == OK and image.get_size() == PIXEL_SIZE, "%dx%d saved to %s (error %d)" % [image.get_width(), image.get_height(), path, saved])
-	_pixel_view.queue_free()
-
-
-func _near(a: Color, b: Color) -> bool:
-	return absf(a.r - b.r) <= PIXEL_TOLERANCE and absf(a.g - b.g) <= PIXEL_TOLERANCE and absf(a.b - b.b) <= PIXEL_TOLERANCE
-
-
-func _far(a: Color, b: Color) -> bool:
-	return absf(a.r - b.r) + absf(a.g - b.g) + absf(a.b - b.b) > 0.3
+func _tools_shown() -> int:
+	# The ball's own tube comes first, the dash a frame later.
+	for i in 3:
+		_game.hud.instrument_display.call("_process", 0.1)
+	var shown := 0
+	for node in _game.hud.instrument_display.find_children("*", "Node2D", true, false):
+		shown += int(node is DashLook.Hanger and node.is_visible_in_tree() and not node.is_queued_for_deletion())
+	return shown
 
 
 func _open_pause() -> void:

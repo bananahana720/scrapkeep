@@ -376,5 +376,4 @@ func _light_of_the_place() -> void:
 	var day := Kit.tint().get_luminance()
 	Kit.set_light(Color.WHITE, 1.0, 0.0, Color(0.1, 0.1, 0.12))
 	check(Kit.tint().get_luminance() < day * 0.7, "a sign is darker in the dark")
-	check(Kit.from_args([Kit.ARG + "mast"]) == Kit.MAST and Kit.from_args([Kit.ARG + "x"]) == Kit.TODAY, "the switch knows its looks")
 	Kit.reset_for_tests()

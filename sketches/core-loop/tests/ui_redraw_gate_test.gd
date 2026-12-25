@@ -3,16 +3,16 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const Hud := preload("res://src/ui/hud.gd")
-const BallGauge := preload("res://src/ui/ball_gauge.gd")
+const GaugeFace := preload("res://src/ui/instruments/gauge_face.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Palette := preload("res://src/core/palette.gd")
 
 # The HUD redraws only when a shown value changes (perf-lab H4). In a calm, idle scene
-# the gauges, objective, ability bar, key glyphs, edge markers and the part name each draw
+# the dash, objective, key glyphs, edge markers and the part name each draw
 # (almost) nothing over a second of frames; a reading that changes draws on the next frame;
 # an unchanged one, however often it is set, does not; a mounted plate relays the top out.
-# While the ball mends by itself only the arc is drawn anew, at the gauge's slow pace; with little
-# health left only what moves is: steam at that pace, the heart in its thumps.
+# The gauge's hand, disc and lamps are told to its shader: while the ball mends, and with little
+# health left, its face is not drawn anew and what it is told changes.
 
 const WARM := 120
 const WINDOW := 60
@@ -29,6 +29,10 @@ var _runs := 0
 var _plate: Control
 var _late := ""
 var _late_s := 0.0
+var _face: Control
+var _who := {}
+var _from := 0.0
+var _lamps := {}
 
 
 func _initialize() -> void:
@@ -56,14 +60,23 @@ func _count(label: String) -> int:
 func _reset() -> void:
 	for label in _draws:
 		_draws[label] = 0
+	_who.clear()
 
 
-func _watch_gauge(gauge: Control) -> void:
-	_watch("health", gauge)
-	for part in gauge.find_children("*", "Node2D", true, false):
-		if part.has_method("hold"):
-			_watch("health " + part.name, part)
-			part.draw.connect(func(): _draws["health"] += 1)
+# Everything the dash and the ball's own tubes are drawn from, under one name.
+func _watch_display(display: Control) -> void:
+	_draws["display"] = 0
+	for part in display.find_children("*", "CanvasItem", true, false):
+		var path := String(display.get_path_to(part))
+		part.draw.connect(func():
+			_draws["display"] += 1
+			_who[path] = int(_who.get(path, 0)) + 1)
+		if part is GaugeFace:
+			_face = part
+
+
+func _told(what: String) -> float:
+	return (_face.material as ShaderMaterial).get_shader_parameter(what)
 
 
 # The gauge in its two long states, `LONG` seconds each, however many frames that is.
@@ -71,7 +84,7 @@ func _gauge_at_work(delta: float) -> bool:
 	var run = _game.run
 	if _late == "":
 		_late = "mending"
-		_late_s = -0.5
+		_late_s = -1.5
 		run.hp = run.max_hp * 0.6
 	run.since_damage = 99.0 if _late == "mending" else 0.0
 	if _late == "mending":
@@ -80,19 +93,20 @@ func _gauge_at_work(delta: float) -> bool:
 	_late_s += delta
 	if was < 0.0 and _late_s >= 0.0:
 		_reset()
+		_from = _told("needle")
+		_lamps.clear()
+	_lamps[snappedf(_told("lamp"), 0.05)] = true
 	if _late_s < LONG:
 		return false
-	var paced := ceili((_late_s + delta) * BallGauge.SLOW_HZ) + 1
-	var drawn := {}
-	for part in ["Body", "Arcs", "Heart", "Steam"]:
-		drawn[part] = _count("health " + part)
+	var faces := _count("face")
 	if _late == "mending":
-		_report("mending", drawn["Arcs"] > 10 and drawn["Arcs"] <= paced and drawn["Body"] + drawn["Heart"] + drawn["Steam"] == 0, "%s in %.2f s, at most %d of the arc" % [drawn, _late_s, paced])
+		var rose := _told("needle") - _from
+		_report("mending", faces == 0 and rose > 0.01, "the face drew %d times in %.2f s, the hand rose %.3f" % [faces, _late_s, rose])
 		_late = "low"
 		_late_s = -1.0
 		run.hp = run.max_hp * 0.2
 		return false
-	_report("little left", drawn["Steam"] > 10 and drawn["Steam"] <= paced and drawn["Heart"] > 0 and drawn["Body"] + drawn["Arcs"] == 0, "%s in %.2f s, at most %d of the steam" % [drawn, _late_s, paced])
+	_report("little left", faces == 0 and _lamps.size() > 3, "the face drew %d times in %.2f s, its lamps showed %d steps" % [faces, _late_s, _lamps.size()])
 	return true
 
 
@@ -113,10 +127,10 @@ func _process(delta: float) -> bool:
 	var hud = _game.hud
 	if _frame == 1:
 		hud.launch_card.visible = false
-		_watch_gauge(hud._health)
+		_watch_display(hud.instrument_display)
+		_watch("face", _face)
 		_watch("part_name", hud.part_name)
 		_watch("objective", hud._objective)
-		_watch("ability_bar", hud.ability_bar)
 		_watch("key_glyphs", hud.key_glyphs)
 		_watch("edge_markers", hud.edge_markers)
 		# A chevron follows the camera, which still settles on the dam, so the idle scene keeps
@@ -143,7 +157,7 @@ func _process(delta: float) -> bool:
 		_runs = hud.layout_runs
 	if _frame == WARM + WINDOW:
 		for label in _draws:
-			_report("idle " + label, _count(label) <= 2, "%s drew %d times over %d idle frames" % [label, _count(label), WINDOW])
+			_report("idle " + label, _count(label) <= 2, "%s drew %d times over %d idle frames%s" % [label, _count(label), WINDOW, " by %s" % _who if label == "display" else ""])
 		_report("idle layout", hud.layout_runs == _runs, "layout ran %d times over %d idle frames" % [hud.layout_runs - _runs, WINDOW])
 		_reset()
 		# Same reading set again and again: no draw.
@@ -153,7 +167,7 @@ func _process(delta: float) -> bool:
 			gauge.set_armour(gauge.armour)
 		return false
 	if _frame == WARM + WINDOW + 2:
-		_report("same reading", _count("health") == 0, "health drew %d times for 5 identical readings" % _count("health"))
+		_report("same reading", _count("face") == 0 and _count("display") <= 2, "the face drew %d times and the whole display %d for 5 identical readings" % [_count("face"), _count("display")])
 		hud.part_name.show_part("boost_coil")
 		_plate = Control.new()
 		_plate.custom_minimum_size = Vector2(420.0, 44.0)
@@ -168,9 +182,10 @@ func _process(delta: float) -> bool:
 			"layout ran %d times after the plate's minimum size changed, the objective at %.1f against the plate's end plus the gap %.1f" % [hud.layout_runs - _runs, hud.objective_rect().position.y, under])
 		# The run itself loses it: the display reads the run and would set a bare gauge back.
 		_game.run.hp = _game.run.max_hp * 0.4
+		_from = _told("needle")
 		return false
 	if _frame == WARM + WINDOW + 6:
-		_report("changed fraction", _count("health") >= 1, "health drew %d times after its fill changed" % _count("health"))
+		_report("changed fraction", _told("needle") < _from, "the hand went from %.3f to %.3f" % [_from, _told("needle")])
 		_reset()
 		var bar = hud.ability_bar
 		var slots: Array = bar.slots.duplicate(true)
@@ -179,7 +194,7 @@ func _process(delta: float) -> bool:
 		bar.update_slots(slots, bar.tint, bar.motif)
 		return false
 	if _frame == LATE:
-		_report("changed slot", _count("ability_bar") >= 1, "ability bar drew %d times after a slot went cooling" % _count("ability_bar"))
+		_report("changed slot", _count("display") >= 1, "the dash drew %d times after a slot went cooling" % _count("display"))
 		return false
 	if _frame > LATE and _gauge_at_work(delta):
 		print("ui_redraw_gate_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))

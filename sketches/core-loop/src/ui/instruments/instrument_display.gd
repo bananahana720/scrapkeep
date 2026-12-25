@@ -1,14 +1,11 @@
 extends Control
 
-# The display as instruments, behind the switch `--instruments=dash|ball|both|mast`. It reads what the gauge and
-# the row of tools already know, feeds the light of the place to every part and hands both to one look.
+# The display while the ball rides: instruments somebody made and bolted on. It reads what the gauge and the row of
+# tools already know, feeds the light of the place to every part and hands both to what is drawn.
 
 const Kit := preload("res://src/ui/instruments/instrument_kit.gd")
 const Reading := preload("res://src/ui/instruments/instrument_reading.gd")
-const DashLook := preload("res://src/ui/instruments/dash_look.gd")
-const BallLook := preload("res://src/ui/instruments/ball_look.gd")
 const BothLook := preload("res://src/ui/instruments/both_look.gd")
-const MastLook := preload("res://src/ui/instruments/mast_look.gd")
 const Needle := preload("res://src/ui/instruments/needle.gd")
 const ToolMeaning := preload("res://src/ui/instruments/tool_meaning.gd")
 const AbilityBar := preload("res://src/ui/ability_bar.gd")
@@ -47,7 +44,7 @@ var reading := Reading.new()
 var _game
 var _gauge: BallGauge
 var _bar: AbilityBar
-var _look: Control
+var _look := BothLook.new()
 var _reach := 1.0
 var _reach_to := 1.0
 var _tick := 0
@@ -82,43 +79,10 @@ func setup(game_ref, gauge: BallGauge, bar: AbilityBar) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_game.events.run_started.connect(func(_id: String) -> void: reading.reset())
-	wear(Kit.from_args(OS.get_cmdline_user_args()))
-
-
-# Puts one of the looks on, or today's display back.
-func wear(look: String) -> void:
-	Kit.look = look
-	if _look != null:
-		if _look.has_method("take_off"):
-			_look.take_off()
-		remove_child(_look)
-		_look.queue_free()
-		_look = null
-	match look:
-		Kit.DASH: _look = DashLook.new()
-		Kit.BALL: _look = BallLook.new()
-		Kit.BOTH: _look = BothLook.new()
-		Kit.MAST: _look = MastLook.new()
-	reading.dims = look == Kit.BOTH
-	reading.settle()
-	if _look != null and _look.has_method("seat"):
-		_look.seat(_weapon_ring, _game.hud.ball_rect)
-	if _look != null:
-		add_child(_look)
-		_look.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var today := 1.0 if _look == null else 0.0
-	_gauge.modulate.a = today
-	_bar.modulate.a = today
-	# The display fades its row in and out by itself; this one stays.
-	_bar.self_modulate.a = today
-	_gauge.self_modulate.a = today
-	# Key plates, the goal lamp and speech are drawn by others and change their dress too.
-	_game.hud.propagate_call("queue_redraw")
-	set_process(_look != null)
-	set_physics_process(_look != null)
-	# A look put on while the game stands still is drawn once.
-	if _look != null and is_inside_tree():
-		_show(0.0)
+	reading.dims = true
+	_look.seat(_weapon_ring)
+	add_child(_look)
+	_look.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 # Takes the last tool off, so that one can watch it being bolted on.
@@ -126,9 +90,14 @@ func refit() -> String:
 	return reading.refit()
 
 
-# The corners that signs keep clear of: the look's own, or `today` without one.
-func corners(today: Array) -> Array:
-	return _look.rects() if _look != null else today
+# The corners that signs keep clear of.
+func corners() -> Array[Rect2]:
+	return _look.rects()
+
+
+# What the tools cover on the screen.
+func tools_rect() -> Rect2:
+	return _look.tools_rect() if visible else Rect2()
 
 
 func _weapon_ring() -> Node3D:
@@ -182,8 +151,10 @@ func _show(delta: float) -> void:
 	_camp_s = -1.0
 	visible = _gauge.visible and _gauge.fraction >= 0.0
 	if not visible:
+		_look.take_off()
 		return
 	reading.reduced = UiTokens.reduced_motion
+	_look.fade(_bar.modulate.a, _bar.set_piece)
 	reading.plates = _gauge.plates_on() if _gauge.armour >= 0.0 else 0
 	reading.beds = _gauge.beds()
 	reading.set_health(_gauge.filled(), _gauge.cap, _gauge.lost(), _gauge.gift_glow())
@@ -196,25 +167,25 @@ func _show(delta: float) -> void:
 		_look.show_rest(reading, delta)
 		_look.swing(reading, delta)
 		return
-	if delta > 0.0 and _since < LOOK_S and not reading.lively and _look.has_method("swing") and not _tools_changed():
+	if delta > 0.0 and _since < LOOK_S and not reading.lively and not _tools_changed():
 		_look.swing(reading, delta)
 		return
 	_look_at_tools(_since)
 	_look.show_reading(reading, delta)
-	_rest_due = _look.has_method("show_rest")
-	if _rest_due and delta <= 0.0:
-		_rest_due = false
+	_rest_due = delta > 0.0
+	if not _rest_due:
 		_look.show_rest(reading, delta)
-	if _look.has_method("swing"):
-		_look.swing(reading, delta)
+	_look.swing(reading, delta)
+	_gauge.goal = get_global_transform_with_canvas() * _look.rects()[0].get_center()
 	_since = 0.0
 
 
 # Whoever comes to Camp with broken glass sees it changed, once, and the hull filled for the next ride.
 func _show_camp(delta: float) -> void:
 	if _camp_s < 0.0:
-		if reading.crack < CAMP_WORTH or not _look.has_method("alone"):
+		if reading.crack < CAMP_WORTH:
 			visible = false
+			_look.take_off()
 			return
 		_camp_s = 0.0
 		_camp_up.jump(0.0)
