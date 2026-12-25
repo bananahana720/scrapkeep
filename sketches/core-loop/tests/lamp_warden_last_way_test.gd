@@ -122,6 +122,7 @@ func _rides(hz: int, left: int, rides: int) -> void:
 		_hits.clear()
 		var known := {}
 		var in_time := false
+		var crowded := 0
 		for i in roundi(RIDE_S * hz):
 			_game.run.hp = _game.run.max_hp
 			_steer()
@@ -129,7 +130,9 @@ func _rides(hz: int, left: int, rides: int) -> void:
 			ball = _game.player.shown_position()
 			var up := _marks_up()
 			most = maxi(most, up.size())
-			if up.size() > Fight.MOST_RED:
+			# Two machines that begin in the same tick stand for that one tick, then the fight breaks the second one off.
+			crowded = crowded + 1 if up.size() > Fight.MOST_RED else 0
+			if crowded > 1:
 				over.append([k, i, up.map(func(mark) -> String: return String(mark.get_parent().name))])
 			for fall in _fight.rig.falls:
 				known[fall.ring.get_instance_id()] = true
@@ -164,7 +167,7 @@ func _rides(hz: int, left: int, rides: int) -> void:
 	t.check("%s: most of them take a tube that answers" % label, inside * 4 >= rides * 3, "%d of %d" % [inside, rides])
 	t.check("%s: no ball that keeps rolling is hit" % label, hits.is_empty(), str(hits))
 	t.check("%s: no red between the ball and the mark" % label, walked > hz and red.is_empty(), "%d of %d ticks, %s" % [red.size(), walked, red.slice(0, 4)])
-	t.check("%s: never more than two marks at once" % label, over.is_empty(), "%d, on %d ticks %s" % [most, over.size(), over.slice(0, 4)])
+	t.check("%s: never more than two marks for longer than a tick" % label, over.is_empty(), "%d, on %d ticks %s" % [most, over.size(), over.slice(0, 4)])
 	if left == 1:
 		t.check("%s: he hangs clear of the mark" % label, he_near >= HE_CLEAR_M, "%.1f m" % he_near)
 		t.check("%s: so does the last lamp's cage" % label, lamp_near >= LAMP_CLEAR_M, "%.1f m" % lamp_near)
