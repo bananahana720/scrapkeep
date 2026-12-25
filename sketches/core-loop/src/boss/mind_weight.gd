@@ -112,6 +112,11 @@ func down() -> bool:
 	return _down
 
 
+# On the floor it holds no line any more. Held on, the ball would be pulled to and fro through it.
+func is_dead() -> bool:
+	return _down
+
+
 # The chain lets go for good.
 func let_go() -> void:
 	if not _wound:

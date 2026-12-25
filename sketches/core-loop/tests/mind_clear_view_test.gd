@@ -5,6 +5,9 @@ const MindBelow := preload("res://src/boss/mind_below.gd")
 const DeepBeat := preload("res://src/core/deep_beat.gd")
 const MindClockHand := preload("res://src/boss/mind_clock_hand.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
+const Augments := preload("res://src/movement/augments.gd")
+const AugmentKit := preload("res://src/movement/augment_kit.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The Mind's room never covers the ball. A cabinet's cards, burst by a ball at three speeds from eight sides, stay out of
@@ -142,9 +145,16 @@ func _weights() -> void:
 		_t.check("planted: a single weight would be", alone > 0, "%d of %d places" % [alone, LAP])
 		_t.check("and changes once on each side of a lap, %d m out" % r, turns <= 2, "%d changes" % turns)
 	var held: Node3D = room.weights[0]
+	var kit := AugmentKit.new()
+	var tuning := Tuning.new()
+	var out := Vector3.RIGHT * 10.0
+	Augments.attach(kit, held.global_position + out, held.global_position, Vector3.ZERO, held)
+	Augments.commit_smash(kit, tuning, Vector3.ZERO)
+	_t.check("a line holds a weight that hangs", Augments._follow(kit, tuning, held.global_position + out) and kit.hooked)
 	for i in 90:
 		room.step(TICK, Vector3.RIGHT * 30.0, held)
 	_t.check("one weight pulled down draws the other up", held.down() and room.weight_to_hook(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO) == null)
+	_t.check("a weight on the floor lets the line go", kit.hooked and not Augments._follow(kit, tuning, held.global_position + out) and not kit.hooked)
 	for i in int((MindRoom.WEIGHT_REST + 1.0) / TICK):
 		room.step(TICK, Vector3.RIGHT * 30.0, null)
 	_t.check("after a rest both hang again", room.weights.all(func(weight): return weight.hookable()))
