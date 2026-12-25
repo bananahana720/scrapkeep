@@ -25,6 +25,12 @@ const MANNERS := {
 	"break": {"settle_s": 0.5, "roll": 0.14, "pitch": 0.32, "bed": 0.12, "falls": false, "bounce": 0.14, "slide": 0.8},
 	"grounded": {"settle_s": 0.8, "roll": 0.0, "pitch": deg_to_rad(92.0), "bed": 0.08, "falls": true, "bounce": 0.02, "slide": 1.0},
 }
+# Between these, in degrees, a machine that falls all the way finds the pose it lies in.
+const RESTS_FROM := 76
+const RESTS_TO := 120
+# A point this near the ground touches it, and a metre more between its ends is worth this much height.
+const TOUCH_M := 0.05
+const WIDE_WORTH := 0.05
 # What goes slack: a bone or a node by its name, whichever body the kind wears.
 # turn: which way it falls and how far at most, about the body's own axes (front
 # is -z). at: where a node hangs from, as a share of its own box. tip: how far a
@@ -46,7 +52,7 @@ const SLACK_FOR_S := 2.6
 const SLACK_HZ := 1.15
 const SLACK_DAMP := 1.9
 # What a mesh stands on is found by asking which of its points lies farthest
-# down, up, forwards, backwards and to the eight sides below. No mesh is asked for more points than this.
+# down, up, forwards and backwards, each of these also a little up and down, and to the eight sides below. No mesh is asked for more points than this.
 const LOOKS := 9
 const POINTS_ASKED := 3000
 const POINTS_META := &"off_shift_points"
@@ -144,6 +150,7 @@ var _share := 1.0
 var _lift := 0.0
 var _reseat := 0.0
 var _reseat_left := 0.0
+var _reseat_pitch := 0.0
 var _slack: Array[Dictionary] = []
 var _measured := false
 var _casts := false
@@ -476,6 +483,9 @@ func _lie(gone: float, delta := 0.0) -> void:
 		_goes_over = _both_ways()
 		_weigh()
 	var rock := WOBBLE * exp(-_rocked * 3.4) * cos(TAU * WOBBLE_HZ * _rocked) if delta > 0.0 and not MotionPrefs.reduced_motion else 0.0
+	# What lies flat has nothing to rock on until the ball pushes it: it goes down in one move.
+	if _row.falls and bumps == 0:
+		rock *= 1.0 - clampf(gone, 0.0, 1.0)
 	var ground := Vector3.UP.lerp(_normal, clampf(gone, 0.0, 1.0)).normalized()
 	_tilt.basis = Basis(Quaternion(Vector3.UP, ground)) * Basis(_rock_axis, rock) * _gives_way(gone)
 	if _feet.is_empty():
@@ -485,7 +495,7 @@ func _lie(gone: float, delta := 0.0) -> void:
 
 
 func _gives_way(gone: float) -> Basis:
-	return Basis(Vector3.UP.cross(_over).normalized(), _goes_over.x * _share * gone) * Basis(_own.x, _goes_over.y * _share * gone)
+	return Basis(Vector3.UP.cross(_over).normalized(), _goes_over.x * _share * gone) * Basis(_own.x, (_goes_over.y + _reseat_pitch * _reseat_left / RESEAT_S) * _share * gone)
 
 
 # How low the body reaches over the ground it lies on, while it is held at its own height.
@@ -509,12 +519,41 @@ func _weigh() -> void:
 	_lift = maxf(0.0, flat - _lowest(_gives_way(1.0), Vector3.UP))
 
 
+# Fallen flat it would balance on one tip: it goes on, or stops short, until its middle is as low as it gets and it
+# lies on two. Of two such poses it takes the one with its ends farther apart.
+func _comes_to_rest(pitch: float) -> float:
+	if _feet.is_empty():
+		return pitch
+	var best := pitch
+	var most := -INF
+	for degree in range(RESTS_FROM, RESTS_TO + 1):
+		var turn := deg_to_rad(degree) * signf(pitch)
+		var turned := Basis(_own.x, turn)
+		var low := _lowest(turned, Vector3.UP)
+		var ends := Vector2(INF, -INF)
+		for foot in _feet:
+			var at := turned * foot
+			if at.y + half_height < low + TOUCH_M:
+				var along := at.dot(_own.z)
+				ends = Vector2(minf(ends.x, along), maxf(ends.y, along))
+		var firm := low + WIDE_WORTH * minf(ends.y - ends.x, radius * 2.0)
+		if firm > most:
+			most = firm
+			best = turn
+	return best
+
+
+# How far it leans once it is down, in radians, on level ground.
+func rests_at() -> float:
+	return absf(_goes_over.y) if _row.falls else Quaternion(_gives_way(1.0)).get_angle()
+
+
 # Struck on its flank it would roll one way and pitch back the other: then the
 # smaller of the two gives in, and it goes all the way over.
 func _both_ways() -> Vector2:
 	if _row.falls:
 		# Away from the blow: forwards if it was struck from behind.
-		return Vector2(0.0, float(_row.pitch) * (1.0 if _rock_axis.cross(Vector3.UP).dot(_own.z) > 0.0 else -1.0))
+		return Vector2(0.0, _comes_to_rest(float(_row.pitch) * (1.0 if _rock_axis.cross(Vector3.UP).dot(_own.z) > 0.0 else -1.0)))
 	var ways := Vector2(_row.roll, _row.pitch)
 	if Vector3.UP.cross(_over).dot(_own.x) < 0.0:
 		ways[ways.min_axis_index()] *= -1.0
@@ -578,7 +617,8 @@ static func learn(body: Node3D) -> void:
 static func _outermost(mesh: Mesh) -> Dictionary:
 	if mesh.has_meta(POINTS_META):
 		return mesh.get_meta(POINTS_META)
-	var ways := PackedVector3Array([Vector3.DOWN, Vector3.UP, Vector3.FORWARD, Vector3.BACK])
+	var ways := PackedVector3Array([Vector3.DOWN, Vector3.UP, Vector3.FORWARD, Vector3.BACK,
+		Vector3(0.0, 0.35, 1.0), Vector3(0.0, -0.35, 1.0), Vector3(0.0, 0.35, -1.0), Vector3(0.0, -0.35, -1.0)])
 	for i in LOOKS - 1:
 		ways.append(Vector3(cos(TAU * i / (LOOKS - 1)), -1.0, sin(TAU * i / (LOOKS - 1))))
 	var out := {}
@@ -660,6 +700,10 @@ func _measure_slack() -> void:
 	_weigh()
 	_lie(gone)
 	_reseat = was - _tilt.position.y
+	if _row.falls:
+		_reseat_pitch = _goes_over.y
+		_goes_over.y = _comes_to_rest(_goes_over.y)
+		_reseat_pitch -= _goes_over.y
 	_lie(1.0)
 	_reseat_left = RESEAT_S
 	for part in _slack:

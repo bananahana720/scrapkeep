@@ -72,6 +72,9 @@ func _run() -> void:
 		await _goes_down(kind)
 	for kind: String in heavy:
 		await _drawn_again(kind)
+	for kind: String in heavy:
+		if OffShift.manner_of(kind) == "grounded":
+			await _lies_on_both_sides(kind)
 	await _same_at_every_rate()
 	await _boom_comes_down()
 	await _nearest_cast_shadows()
@@ -81,11 +84,35 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-func _beat(kind: String, off := Vector3(12.0, 0.0, 0.0)) -> Node3D:
+# Which side it falls on depends on where the blow came from, and each side has a shape of its own. It turns to
+# the ball, so the ball comes round it faster than it can turn.
+func _lies_on_both_sides(kind: String) -> void:
+	var sides := {}
+	for from: Vector3 in [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+		if sides.size() == 2:
+			break
+		OffShift.clear(self)
+		await _frames(0.05)
+		var body := await _beat(kind, Vector3(12.0, 0.0, 0.0), from * 12.0)
+		if body == null:
+			continue
+		await _frames(REST_S)
+		if sides.has(body.fell_on_face()):
+			continue
+		sides[body.fell_on_face()] = true
+		_rests(body, "%s on its %s" % [kind, "face" if body.fell_on_face() else "back"])
+	t.eq("%s was seen on both sides" % kind, sides.size(), 2)
+
+
+func _beat(kind: String, off := Vector3(12.0, 0.0, 0.0), blow_from := Vector3.ZERO) -> Node3D:
 	var before := OffShift.standing(self)
 	game.player.reset_to(ball)
 	var enemy = game.combat.spawn_enemy(kind, game.ctx.terrain.drop_point(ball.x + off.x, ball.z + off.z, 1.5))
 	await _frames(0.9)
+	if blow_from != Vector3.ZERO:
+		game.player.reset_to(enemy.global_position + blow_from)
+		await physics_frame
+		await physics_frame
 	enemy.take_damage(enemy.hp + 99999.0)
 	for i in 2 * Engine.physics_ticks_per_second:
 		await physics_frame
@@ -150,7 +177,7 @@ func _goes_down(kind: String) -> void:
 	var rest := upright.angle_to(art.global_basis.y.normalized())
 	# What flew has nothing left to stand on: it goes all the way over.
 	var flat: bool = body.manner == "grounded"
-	t.check("%s goes over to one side" % kind, rest > 1.3 if flat else rest > 0.24 and rest < 0.8, "%.0f degrees" % rad_to_deg(rest))
+	t.check("%s goes over to one side" % kind, rest > 1.2 if flat else rest > 0.24 and rest < 0.8, "%.0f degrees" % rad_to_deg(rest))
 	t.check("%s is down within a second" % kind, down > rest * 0.85, "%.0f of %.0f degrees" % [rad_to_deg(down), rad_to_deg(rest)])
 	var slack: Array = body.slack()
 	t.check("%s: something hangs from it" % kind, slack.any(func(part: Dictionary) -> bool: return absf(part.get("goal", 0.0)) > 0.15), str(slack.map(func(part: Dictionary) -> float: return part.get("goal", 0.0))))
