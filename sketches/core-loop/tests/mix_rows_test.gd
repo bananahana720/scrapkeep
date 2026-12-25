@@ -318,6 +318,9 @@ func _fight_mix() -> void:
 	var rest := AudioServer.get_bus_index(MixRows.REST_BUS)
 	var master := AudioServer.get_bus_effect(AudioServer.get_bus_index("Master"), 0) as AudioEffectCompressor
 	var on := func(): return range(AudioServer.get_bus_effect_count(rest)).all(func(i): return AudioServer.is_bus_effect_enabled(rest, i))
+	var gliders_on := func() -> bool: return MixRows.GLIDED.all(func(bus: String):
+		var at := AudioServer.get_bus_index(bus)
+		return range(AudioServer.get_bus_effect_count(at)).any(func(i): return AudioServer.get_bus_effect(at, i) == MixRows.glider(bus) and AudioServer.is_bus_effect_enabled(at, i)))
 	var pressed := AudioServer.get_bus_effect(rest, 2) as AudioEffectCompressor
 	var warn_row: Dictionary = MixRows.FIGHT_MIXES["room"]["warn"]
 	var warn_shelf := AudioServer.get_bus_effect(AudioServer.get_bus_index("SfxWarn"), 0) as AudioEffectLowShelfFilter
@@ -367,8 +370,9 @@ func _fight_mix() -> void:
 	_check("the old row opens no hole", open.call() == 0.0)
 	_check("the old row lets small effects through and presses the whole", not range(3).any(func(i): return AudioServer.is_bus_effect_enabled(rest, i))
 		and is_zero_approx(linear_to_db(MixRows.bus_level(MixRows.REST_BUS))) and master.threshold == -14.0 and master.ratio == 2.5)
+	_check("in the old mix too, the amplifier of every lane that moves is on", gliders_on.call())
 	fresh.call("room")
-	_check("and the new one is back", on.call() and is_equal_approx(master.ratio, MixRows.MASTER_COMP["ratio"]))
+	_check("and the new one is back", on.call() and gliders_on.call() and is_equal_approx(master.ratio, MixRows.MASTER_COMP["ratio"]))
 
 
 # Things of the world play their own warnings. One that can hit the ball is in the warnings' lane and keeps its loudness there.

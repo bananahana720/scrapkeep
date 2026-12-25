@@ -1095,7 +1095,9 @@ func tend_fight_mix() -> void:
 	_set_compressor(MixRows.effect_of("Master", "AudioEffectCompressor"), row["master_comp"])
 	var bus := AudioServer.get_bus_index(MixRows.REST_BUS)
 	for i in AudioServer.get_bus_effect_count(bus):
-		if not AudioServer.get_bus_effect(bus, i) is AudioEffectCapture:
+		var effect := AudioServer.get_bus_effect(bus, i)
+		# The glider moves the bus in every mix: under a hard blow these effects step back in the old one too.
+		if not (effect is AudioEffectCapture or effect is AudioEffectAmplify):
 			AudioServer.set_bus_effect_enabled(bus, i, row.has("rest"))
 	if row.has("rest"):
 		var pressed: AudioEffectCompressor = MixRows.effect_of(MixRows.REST_BUS, "AudioEffectCompressor")
