@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "5ff1d661f2445ec689ada3317a60798405605da317e3b113538e2901ab238ff4",
+  "bake_sha256": "366e9f3c74d1bfcee32273b879e1276217058f161764be3f0316ab60684933c1",
   "beacon_ok": true,
   "breaches": [
     {
@@ -21,29 +21,29 @@
       "rule": "door_to_door"
     }
   ],
-  "bytes": 934488,
-  "edges": 305624,
+  "bytes": 935490,
+  "edges": 305680,
   "files": {
-    "deposits.bin": "c6eaa9bbf521c74308613fce667b0f38f6344e4d7ea54e3c40efa1fa8af54b62"
+    "deposits.bin": "7cd7f7920e42ee4684351f66be4f009d8b93a5b58f4d70cbf231e0ebcd01b8d7"
   },
   "first_failed": "",
   "flags": {
     "deck": 22,
-    "door_ok": 40069,
-    "line": 239,
+    "door_ok": 40071,
+    "line": 237,
     "open": 40403,
-    "sight_ok": 5553,
+    "sight_ok": 5554,
     "under": 20
   },
   "full_visit_m": 1562,
   "full_visit_ratio": "1.463",
-  "graph_sha256": "03224002eeccb18fc6fd004d3979028a12d674b39172458ba16044648ab726ac",
+  "graph_sha256": "20c0179a397f48edcf63f504558442806d260437afc1711f0b441b596f2d5839",
   "line_errors": [],
   "line_path_nodes": 98,
   "longest_est_m": 2458,
   "map": "park_sinkhole",
   "nodes": 40423,
-  "park_sha256": "c6293451ac698637a981657fbc98c04996a8e378233bf38a6c1960e7ed480701",
+  "park_sha256": "7181db97e5ed5a025008aa4e59888734c4a6f19cdb20c498b025f9f565a71de7",
   "pockets": [
     {
       "clear_ring": [],
@@ -157,14 +157,14 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 140,
-      "d_spawn": 964,
-      "detour_m": 55,
+      "d_landmark": 147,
+      "d_spawn": 971,
+      "detour_m": 74,
       "door_at": [
-        48,
+        64,
         232
       ],
-      "door_m": 55,
+      "door_m": 74,
       "flags": [
         "open",
         "door_ok",
@@ -191,7 +191,7 @@
         80,
         80
       ],
-      "door_m": 87,
+      "door_m": 91,
       "flags": [
         "open",
         "door_ok"
@@ -254,7 +254,7 @@
   "zones": {
     "anchors": [
       {
-        "cost": 1042.2,
+        "cost": 1042.3,
         "d_landmark": 11.3,
         "name": "caisson_exit_ramp_e",
         "on_route": true,
@@ -262,7 +262,7 @@
         "viable": false
       },
       {
-        "cost": 955.8,
+        "cost": 955.6,
         "d_landmark": 205.3,
         "name": "bore_rails",
         "on_route": false,
@@ -310,7 +310,7 @@
         "viable": true
       },
       {
-        "cost": 505.7,
+        "cost": 505.6,
         "d_landmark": 482.0,
         "name": "corkscrew_hill.2",
         "on_route": false,
@@ -318,7 +318,7 @@
         "viable": true
       },
       {
-        "cost": 451.0,
+        "cost": 450.8,
         "d_landmark": 477.6,
         "name": "corkscrew_hill",
         "on_route": false,
@@ -342,11 +342,11 @@
         "viable": false
       }
     ],
-    "count": 134,
+    "count": 135,
     "crossings": {
       "drop": 35,
       "ride": 8,
-      "walk": 277
+      "walk": 280
     },
     "hidden": [
       {

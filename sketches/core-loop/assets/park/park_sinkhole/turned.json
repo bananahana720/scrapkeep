@@ -1,0 +1,10 @@
+{
+  "bake_json_sha256": "366e9f3c74d1bfcee32273b879e1276217058f161764be3f0316ab60684933c1",
+  "files": {
+    "turned.bin": "f4617ac6dd5d5cdd19ce7c072104c479bdedaf9edf4da3c1bbbbc97b182b0380"
+  },
+  "lining_sha256": "missing",
+  "map": "park_sinkhole",
+  "tool_sha256": "40dd20db9961e46953b04913b05b1c10d33a16bf61c4306024739faf67a56375",
+  "turned": 13957
+}
