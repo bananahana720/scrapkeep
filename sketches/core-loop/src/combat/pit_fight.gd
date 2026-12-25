@@ -32,6 +32,7 @@ const CLEAR_EVERY := 0.5
 const KILL_FORCE := 60.0
 # He stops this far over a ball that is under him.
 const OVER_BALL := 0.6
+const OVER_PLAYER := 9.0
 # He is put in his place first and is solid from this step on: a solid that is put somewhere strikes what lies on its way.
 const SOLID_FROM := 3
 # A slam and the ball's own contact with the plate are one blow when they land this close together.
@@ -232,7 +233,7 @@ func _quiet_lifts(warden, on: bool) -> void:
 
 func offset(warden, delta: float) -> Vector3:
 	_turn_solid(warden, delta)
-	hoist.blocked = _ball_under(warden)
+	hoist.blocked = _over_player(warden) if hoist.phase == Hoist.Phase.FALLING else _ball_under(warden)
 	hoist.step(delta)
 	if out != null:
 		out.step(delta)
@@ -256,6 +257,16 @@ func _ball_under(warden) -> bool:
 	var ball: Vector3 = warden.target.ball_position() - warden.global_position
 	return Vector2(ball.x, ball.z).length() < warden.RADIUS + Tuning.RADIUS and ball.y < -warden.HALF_HEIGHT \
 		and ball.y > -warden.HALF_HEIGHT - Tuning.RADIUS - OVER_BALL
+
+
+# On his last way down he never comes onto the ball or into its picture, and the deck stays whole under it: with either of
+# them on the deck he is beaten in the air over it.
+func _over_player(warden) -> bool:
+	var ball: Vector3 = warden.target.ball_position()
+	var lens: Camera3D = rig.get_viewport().get_camera_3d()
+	return warden.global_position.y - ball.y < OVER_PLAYER \
+		and [ball, lens.global_position if lens != null else ball].any(func(at: Vector3) -> bool:
+			return Vector2(at.x - rig.global_position.x, at.z - rig.global_position.z).length() < rig.DECK_RADIUS + 1.0)
 
 
 # Says when the cage starts on its way up or down and when it is at rest again. Its swing after a ram is no such way.
@@ -496,14 +507,14 @@ func job(warden) -> String:
 
 # Where to go while the lid is shut: the ramp to slam. Null while the machine itself is the thing to strike.
 func where_now(warden):
-	return mark_on.at if (_awake or _called) and _wants_slam(warden) and mark_on.at.is_finite() else null
+	return mark_on.at if (_awake or _called) and (_wants_slam(warden) or hoist.hanging()) and mark_on.at.is_finite() else null
 
 
 # What to do there, for the sign on it. It stands larger for a player who has not found it.
 func where_sign(warden) -> Dictionary:
 	if where_now(warden) == null:
 		return {}
-	var head := "ram" if _wants_ram(warden) else "slam"
+	var head := "ram" if _wants_ram(warden) or hoist.hanging() else "slam"
 	if _leads_round(warden):
 		head = "round_right" if _round < 0.0 else "round_left"
 	return {"head": head, "swell": LOUDER if _louder() else SIGN_SIZE}
@@ -516,7 +527,7 @@ func _leads_round(warden) -> bool:
 
 func targets(warden) -> Array:
 	if hoist.phase == Hoist.Phase.PROP:
-		return [{"what": "prop", "at": rig.global_position + Vector3.UP * 2.5}] if hoist.hanging() else []
+		return [{"what": "prop", "at": rig.prop_mark()}] if hoist.hanging() else []
 	if hoist.phase > Hoist.Phase.PROP:
 		return []
 	if not mark_on.at.is_finite() or _leads_round(warden):
@@ -560,7 +571,10 @@ func _worth(i: int) -> bool:
 func _hold_mark(warden, delta: float) -> void:
 	if hoist.phase > Hoist.Phase.SWARM:
 		mark_on.drop()
-		mark_on.hide()
+		if hoist.hanging():
+			mark_on.point_at("prop", rig.prop_mark(), delta)
+		else:
+			mark_on.hide()
 		return
 	if _opens(warden):
 		mark_on.drop()
@@ -920,7 +934,7 @@ func _dust(warden, at: Vector3) -> void:
 
 # The guard bar is the cage's height, so a player sees every blow count.
 func _show_height(warden) -> void:
-	one_sign = _wants_slam(warden) and not _line_on(warden)
+	one_sign = (_wants_slam(warden) or hoist.hanging()) and not _line_on(warden)
 	if one_sign:
 		warden.set_meta(ONE_SIGN, true)
 	else:
@@ -961,6 +975,9 @@ func _on_event(warden, event: Dictionary) -> void:
 			_say(warden, event)
 		Hoist.CHIPPED, Hoist.PROP_OUT:
 			_dust(warden, rig.hole())
+			rig.stir_tower()
+			if event["kind"] == Hoist.PROP_OUT:
+				warden.open_guard(Hoist.OPEN_MAX)
 		Hoist.NUDGED:
 			if _wants_ram(warden):
 				out.nudge(rig.to_cage_out(warden.target.ball_position()))
@@ -971,7 +988,6 @@ func _on_event(warden, event: Dictionary) -> void:
 					perch.scatter(perch.centre)
 		Hoist.THROUGH:
 			rig.break_deck()
-			warden.open_guard(Hoist.OPEN_MAX)
 		Hoist.BOTTOM:
 			_finish.call_deferred(warden)
 	rig.show_event(event)

@@ -54,7 +54,7 @@ const DEEP := -10.0
 const PROP_BREAK := 9.0
 const PROP_CHIPS := 3
 # With every timber that goes the hanging cage comes down a step, this far and this fast.
-const SETTLE := 1.6
+const SETTLE := 3.0
 const SETTLE_SPEED := 12.0
 
 const STRUCK := "struck"
@@ -271,6 +271,9 @@ func settled() -> bool:
 
 # The Warden lost a piece. The machine changes with it: 3 and 2 left bring the swarm, 1 left snaps the rope.
 func lose_chunk(left: int) -> void:
+	# On his last way down nothing takes him back up.
+	if phase >= Phase.FALLING:
+		return
 	idle = 0.0
 	open_left = 0.0
 	hold_left = 0.0
@@ -278,8 +281,7 @@ func lose_chunk(left: int) -> void:
 	teaches = from_above and left == 3
 	_kept = 0
 	if left <= 0:
-		if phase < Phase.FALLING:
-			_let_go()
+		_let_go()
 	elif left == 1:
 		_carry = ride() - height
 		phase = Phase.PROP
@@ -410,13 +412,15 @@ func _let_go() -> void:
 	height = _at
 	_carry = 0.0
 	phase = Phase.FALLING
-	speed = 0.0
+	# He comes down with the blow itself, not after it.
+	speed = -DOWN_MOST
 	_events.append({"kind": PROP_OUT})
 
 
 func _step_fall(delta: float) -> void:
+	# With the ball in his way his way ends: he is beaten over it.
 	if blocked:
-		speed = 0.0
+		_settle()
 		return
 	var before := height
 	var next := maxf(speed - FALL * delta, -DOWN_MOST)
@@ -426,9 +430,13 @@ func _step_fall(delta: float) -> void:
 		_events.append({"kind": THROUGH})
 	if height <= DEEP:
 		height = DEEP
-		speed = 0.0
-		phase = Phase.DOWN
-		_events.append({"kind": BOTTOM})
+		_settle()
+
+
+func _settle() -> void:
+	speed = 0.0
+	phase = Phase.DOWN
+	_events.append({"kind": BOTTOM})
 
 
 func _step_idle(delta: float) -> void:

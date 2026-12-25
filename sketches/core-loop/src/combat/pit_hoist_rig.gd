@@ -45,6 +45,7 @@ const DECK_RADIUS := 13.0
 const DECK_RINGS := 8
 const DECK_SIDES := 40
 const HATCH := 3.4
+const OFF_DECK := 10.0
 const LEAVES := 8
 const TOUCH := 1.25
 # The lens stands this far over the iron, comes no nearer the ball than this to get out of it, and goes back this fast.
@@ -131,6 +132,7 @@ const SLAM_HIGH := 5.0
 # A ball this far over the iron, measured to its middle, is still on its way up a ramp.
 const CLIMB_HIGH := 2.5
 const PROP_RADIUS := 0.8
+const PROP_SIGN := 3.5
 const PROP_GAP := 1.2
 const PROP_REACH := PROP_GAP + PROP_RADIUS + TOUCH
 const SPLINTERS := 9
@@ -198,6 +200,7 @@ const PIECE_FALL := 26.0
 var skips: Array[AnimatableBody3D] = []
 var bearings: Array[Vector3] = []
 var deck: StaticBody3D
+var _beaten := false
 var cage: Node3D
 var props: Array[MeshInstance3D] = []
 var _worn: Array[Array] = []
@@ -1382,6 +1385,23 @@ func hole() -> Vector3:
 	return global_position + Vector3.UP
 
 
+# Where the sign stands on the props, at the height of the ball's own blow and clear of the planks.
+func prop_mark() -> Vector3:
+	return global_position + Vector3.UP * PROP_SIGN
+
+
+# The props are the thing to strike now, in the colour of it.
+func call_props(now := true) -> void:
+	var paint := Look.at_lens(_look.to_strike() if now else _look.timber(), 4.75)
+	for prop in props:
+		if is_instance_valid(prop):
+			prop.material_override = paint
+
+
+func props_bright() -> bool:
+	return props.all(func(prop) -> bool: return not is_instance_valid(prop) or prop.material_override.resource_name == "pit_hoist_to_strike")
+
+
 # How many timbers still hold the cage.
 func timbers_left() -> int:
 	return props.filter(func(prop): return is_instance_valid(prop)).size()
@@ -1397,9 +1417,14 @@ func show_event(event: Dictionary) -> void:
 			wince()
 		Hoist.SANK, Hoist.SNAPPED:
 			_answer.sink()
+		Hoist.HANGS:
+			call_props()
 		Hoist.CHIPPED:
+			_answer.refuse(Vector3.INF)
+			wince()
 			_wear_props(Hoist.PROP_CHIPS - int(event["left"]))
 		Hoist.PROP_OUT:
+			call_props(false)
 			for k in props.size():
 				_throw_prop(k)
 
@@ -1481,11 +1506,25 @@ func _let_fly(node: Node3D, velocity: Vector3, spin: Vector3) -> void:
 
 # Called when the Warden goes and the shaft is open: the iron covers it no longer and stays until the stage goes.
 func outlive(warden) -> void:
-	remove_from_group(COVERS)
+	_beaten = true
 	if warden.fleet != null:
 		var events = warden.fleet.events()
 		SignalLifetime.listen(self, events.stage_content_cleared, func(_reason = ""): queue_free())
 		SignalLifetime.listen(self, events.stage_entered, func(_stage = 0, _retry = false): queue_free())
+
+
+# The deck a beaten Warden left whole falls in once the ball and its picture are well off it, and the shaft is open.
+func _open_shaft() -> void:
+	var lens := get_viewport().get_camera_3d()
+	if deck != null and lens != null and _flat_gap(lens.global_position) < DECK_RADIUS + OFF_DECK:
+		return
+	break_deck()
+	remove_from_group(COVERS)
+	_beaten = false
+
+
+func _flat_gap(at: Vector3) -> float:
+	return Vector2(at.x - global_position.x, at.z - global_position.z).length()
 
 
 # A point on or right beside a ramp or its skip, moved off it to the nearer side by `room` more. One at the wide mouth
@@ -1516,6 +1555,8 @@ func _jolt(delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	_answer.step(delta)
+	if _beaten:
+		_open_shaft()
 	var lens := get_viewport().get_camera_3d()
 	if lens != null and _last_ball.is_finite():
 		keep_clear(lens.global_position, _last_ball)

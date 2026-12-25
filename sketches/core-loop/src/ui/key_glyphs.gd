@@ -538,7 +538,7 @@ func on_thing(verb: String) -> bool:
 	return false
 
 
-func _far_machine(delta: float) -> Vector3:
+func far_machine(delta: float) -> Vector3:
 	if retired(SHOOT):
 		return Vector3.INF
 	var cam: Camera3D = game.camera.cam
@@ -1008,7 +1008,7 @@ func _physics_process(delta: float) -> void:
 	view["fight"] = fight_live(game.flow)
 	var busy = game.ctx.get("screen_busy")
 	view["hushed"] = game.hud.boss_bar_up() or busy != null and busy.showing() != ""
-	var prey := _far_machine(delta)
+	var prey := far_machine(delta)
 	if prey.is_finite():
 		view["prey"] = prey
 	view["hump"] = _hump_ahead()

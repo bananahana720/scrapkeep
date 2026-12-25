@@ -10,7 +10,7 @@ const CageOut := preload("res://src/combat/pit_cage_out.gd")
 const Harness := preload("res://src/combat/pit_harness.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
-const PARTS := ["forward_only", "nobody_steers", "turns_back", "each_ram", "he_answers", "waits_beside", "each_slam", "past", "wrong_first", "sign_in_time", "second_step", "slam_on_the_way", "led_round", "beside_the_plate", "one_mark", "single_slams", "safe_plate"]
+const PARTS := ["forward_only", "nobody_steers", "turns_back", "each_ram", "he_answers", "waits_beside", "each_slam", "past", "wrong_first", "sign_in_time", "second_step", "slam_on_the_way", "led_round", "beside_the_plate", "one_mark", "single_slams", "safe_plate", "last_blow"]
 const FROM := 110.0
 const ARRIVALS := [0.0, 55.0, -55.0]
 const FIRST_PIECE := 60.0
@@ -694,7 +694,7 @@ func _marks_on_him(down := -1.0) -> Dictionary:
 			var eye: Vector3 = game.camera.cam.global_position
 			var aim: Dictionary = game.aim_along(eye, eye.direction_to(warden.global_position))
 			marks["hook"] += int(aim.get("body") == warden or aim.get("beyond", {}).get("body") == warden)
-			marks["key"] += int(game.hud.key_glyphs._far_machine(9.0).distance_to(warden.global_position) < 1.0)
+			marks["key"] += int(game.hud.key_glyphs.far_machine(9.0).distance_to(warden.global_position) < 1.0)
 			marks["ring"] += int(warden.posture() > 0.0 and not warden.staggered())
 	return marks
 
@@ -742,11 +742,20 @@ func _safe_plate(hz: int) -> void:
 		await _to_the_slam()
 		if left == 2:
 			warden.lose_piece()
-		pit._has_slammed = true
+		else:
+			# The first slam opens him. It is about the time after he has gone up again.
+			game.events.slammed.emit(pit.rig.plate_mark(0) - Vector3.UP * pit.rig.TIP_UP, 1.0, 1.0)
+			for i in 25 * hz:
+				await physics_frame
+				if i > hz and pit.where_sign(warden).get("head") == "slam":
+					break
 		player.source.hold = {}
 		var on := {}
 		var rocks: int = pit.ore.landed
-		var hp: float = game.run.hp
+		var harms := []
+		var note := func(_amount: float, _source: String) -> void:
+			harms.append(roundf(warden.target.ball_position().distance_to(pit.rig.plate_mark(0))))
+		game.events.player_hit.connect(note)
 		var slammed := -1
 		for i in 30 * hz:
 			if i % (6 * hz) == 0:
@@ -763,6 +772,62 @@ func _safe_plate(hz: int) -> void:
 					if not mark.is_queued_for_deletion() and mark.has_method("gap_to") and mark.gap_to(plate) < 4.0:
 						on[mark.name.rstrip("0123456789@")] = "%.1f m from the middle" % mark.gap_to(plate)
 		var id := "with %d pieces left, at %d Hz" % [left, hz]
-		print("PLATE %s: %d rocks came down, red on a plate %s" % [id, pit.ore.landed - rocks, on])
-		t.eq("nothing red on a plate %s, and no harm there" % id, [on, game.run.hp >= hp], [{}, true])
+		game.events.player_hit.disconnect(note)
+		print("PLATE %s: %d rocks came down, red on a plate %s, harm so far from it %s" % [id, pit.ore.landed - rocks, on, harms])
+		t.eq("nothing red on a plate %s, and no harm there" % id, [on, harms.any(func(m: float) -> bool: return m < 12.0)], [{}, false])
 		t.check("rocks still come down beside the ramps %s" % id, pit.ore.landed - rocks >= 3, "%d" % (pit.ore.landed - rocks))
+
+
+# With one piece left the timbers under him carry the sign and its colour before the blow. The blow is answered in the same
+# moment, he starts down with it, and it is over in the air above the ball. A slow blow brings him down a clear step.
+func _last_blow(hz: int) -> void:
+	for speed: float in [6.0, 23.0, 30.0]:
+		await _to_the_slam()
+		warden.lose_piece()
+		warden.lose_piece()
+		player.source.hold = {}
+		var side: Vector3 = pit.rig.bearings[0].cross(Vector3.UP)
+		var far := 9.0 if speed < 10.0 else 40.0
+		var at: Vector3 = pit.rig.global_position + side * far
+		at.y = pit.rig.ground.height(at.x, at.z) + REST
+		for i in 6 * hz:
+			player.reset_to(at, Vector3.ZERO)
+			game.camera.snap(-side)
+			await physics_frame
+			if pit.hoist.hanging() and i > 4 * hz:
+				break
+		var id := "at %.0f m/s, at %d Hz" % [speed, hz]
+		t.eq("the timbers are called before the blow, %s" % id, [pit.hoist.hanging(), pit.where_sign(warden).get("head"), pit.rig.props_bright()], [true, "ram", true])
+		var marked = pit.where_now(warden)
+		t.check("the sign stands at them, %s" % id, marked != null and marked.distance_to(pit.rig.prop_mark()) < 0.5, str(marked))
+		heard.clear()
+		var ball = warden.target
+		player.reset_to(at, -side * speed)
+		var high: float = warden.global_position.y
+		var struck := -1
+		var down := 0.0
+		var over := -1
+		var gap := INF
+		var low := INF
+		for i in 5 * hz:
+			await physics_frame
+			if is_instance_valid(warden):
+				low = minf(low, warden.global_position.y - ball.ball_position().y)
+			if struck < 0:
+				if _heard(["hoist_prop_crack", "hoist_prop_out"]) > 0:
+					struck = i
+				else:
+					high = warden.global_position.y
+				continue
+			if not is_instance_valid(warden) or warden.is_dead():
+				over = i
+				gap = (ball.ball_position() - pit.rig.global_position).length()
+				break
+			if i - struck <= roundi(0.4 * hz):
+				down = high - warden.global_position.y
+		var after := (over - struck) / float(hz) if over >= 0 else INF
+		print("LAST %s: down %.1f m after 0.4 s, over after %.2f s, the ball %.0f m off" % [id, down, after, gap])
+		t.check("he comes down with the blow, %s" % id, struck >= 0 and down >= 3.0, "%.1f m in 0.4 s" % down)
+		if speed > 10.0:
+			t.check("and it is over within a second, with the ball still near, %s" % id, after <= 1.0 and gap < 25.0, "%.2f s, %.0f m" % [after, gap])
+			t.check("never on the ball or in its picture, and the deck under it is whole, %s" % id, low >= 7.0 and pit.rig.deck != null, "%.1f m over the ball" % low)

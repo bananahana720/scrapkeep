@@ -577,6 +577,9 @@ func anchor_velocity() -> Vector3:
 # The hook means this Warden before the small machines around it. One whose fight says when it lies open is no target
 # for the hook until then, and it may say that apart.
 func draws_hook() -> bool:
+	# The one sign of its fight stands somewhere else now.
+	if has_meta("one_sign"):
+		return false
 	if mount_driver != null and mount_driver.has_method("draws_hook"):
 		return mount_driver.draws_hook()
 	return mount_driver == null or not mount_driver.has_method("laid_open") or mount_driver.laid_open()
