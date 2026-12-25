@@ -73,9 +73,7 @@ func _spin(hz: int, bearing: int) -> Dictionary:
 	at.y = _boss.arena.ground(at) + 1.02
 	# A ball that came fast makes him flee faster still.
 	Harness.put_ball(_game, at, ahead * FAST)
-	_boss._eject["flee"] = FAST + 4.0
-	_boss._eject["boost_until"] = _boss.clock + 1.0
-	_boss._eject["spun_at"] = _boss.clock
+	_boss.scooter_flees()
 	var got := {"touch": 0.0, "swings": 0.0, "gains": 0.0, "lent": false}
 	var body: RigidBody3D = _game.player.body()
 	var was: Transform3D = _boss.scooter.global_transform
