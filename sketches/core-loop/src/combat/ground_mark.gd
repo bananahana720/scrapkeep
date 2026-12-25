@@ -39,8 +39,23 @@ func fit(marks: Array, ground: Callable, many: Callable, lift: float, same_groun
 	return result
 
 
+# Some whole cells of a mark. The parts of a mark, one after another, are the mark `fit` gives.
+func fit_part(tris: PackedVector3Array, ground: Callable, many: Callable, lift: float) -> PackedVector3Array:
+	_tolerance = maxf(0.04, 0.32 - lift)
+	_ground = ground
+	_same_ground = true
+	return _mesh(tris, many)
+
+
+# The heights of the ground at these points as it is now.
+func read(at: PackedVector3Array, ground: Callable, many: Callable) -> PackedFloat64Array:
+	_ground = ground
+	_heights.clear()
+	return _read(at, many)
+
+
 func _on_floor(m: Dictionary) -> bool:
-	return not m.abs and not m.has("height") and not m.has("c0") and not m.tris.is_empty()
+	return not m.has("fitted") and not m.abs and not m.has("height") and not m.has("c0") and not m.tris.is_empty()
 
 
 # Where the ground is read: for a cell A B C / A C D its corners, the middles of its sides and of its

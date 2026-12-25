@@ -3014,9 +3014,11 @@ static func _edge_points(d: Dictionary, rng: RandomNumberGenerator) -> Array:
 	return out
 
 
-static func flash(parent: Node, d: Dictionary, floor_y: float, lift: float, ground := Callable(), ground_many := Callable(), same_ground := false) -> Node3D:
+# `prepared`: what `landing` gives for `d`, where the owner has it already (landing_fit.gd).
+static func flash(parent: Node, d: Dictionary, floor_y: float, lift: float, ground := Callable(), ground_many := Callable(), same_ground := false,
+		prepared := []) -> Node3D:
 	var instant := int(d["type"]) == Type.INSTANT
-	var landed := landing(d)
+	var landed := landing(d) if prepared.is_empty() else prepared
 	if not instant and landed.is_empty():
 		return null
 	var node := Flash.new()
