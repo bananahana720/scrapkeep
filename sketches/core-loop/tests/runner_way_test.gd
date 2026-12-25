@@ -19,7 +19,7 @@ const ROLLS_MPS := 5.0
 const RIDE_S := 90.0
 const WARDEN_M := 150.0
 # By road: which point is moved, and where to. Into the wall of the pit, and out over the edge of the deck.
-const PLANTED := {"bench_cart": [13, Vector2(226, 12)], "deck_bucket": [4, Vector2(162, 20)]}
+const PLANTED := {"bench_cart": [13, Vector2(226, 12)], "deck_bucket": [12, Vector2(162, 24)]}
 # Longer than the whole ride takes, or the clock alone would end it.
 const PLANTED_S := 45.0
 

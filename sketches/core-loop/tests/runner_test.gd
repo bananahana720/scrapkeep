@@ -146,7 +146,7 @@ func _missed(row: Dictionary, stage: int, rate: int) -> void:
 	await _ticks(3)
 	var wait: Vector2 = WAITS.map(func(back: float): return road[1] + Vector2(0.0, back)).filter(func(at: Vector2):
 		return at.distance_to(route.at(route.project(at).x)) >= CLEAR_M)[0]
-	_game.player.reset_to(_game.ctx.terrain.drop_point(wait.x, wait.y, 1.2))
+	var lies: Vector3 = _game.ctx.terrain.drop_point(wait.x, wait.y, 1.2)
 	var end_s := 0.0
 	var back_s := 0.0
 	var clock := 0.0
@@ -156,6 +156,8 @@ func _missed(row: Dictionary, stage: int, rate: int) -> void:
 	var before := runner.global_position
 	# The road may cross itself near that point, so it is looked for only when the machine can be there.
 	while clock < 150.0 and back_s == 0.0:
+		# It lies still: left alone it would roll down the slope and off the deck.
+		_game.player.reset_to(lies)
 		await physics_frame
 		clock += 1.0 / rate
 		var at := Vector2(runner.global_position.x, runner.global_position.z)

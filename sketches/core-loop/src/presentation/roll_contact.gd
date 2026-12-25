@@ -62,11 +62,11 @@ func _init(dust: GPUParticles3D) -> void:
 	_dust.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_dust.fixed_fps = 0
 	_dust.draw_order = GPUParticles3D.DRAW_ORDER_INDEX
-	_dust.material_override = _wake_material()
+	_dust.material_override = wake_material()
 	clear()
 
 
-static func _wake_material() -> ShaderMaterial:
+static func wake_material() -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = WAKE
 	mat.set_shader_parameter("sand", FxLibrary.colour("roll_dust", "rolling"))
@@ -77,7 +77,7 @@ static func _wake_material() -> ShaderMaterial:
 # The dust as the ball raises it and as a landing throws it, drawn once before play.
 static func warm_views() -> Array[Node3D]:
 	var trail := FxLibrary.build("roll_dust")
-	trail.material_override = _wake_material()
+	trail.material_override = wake_material()
 	trail.visible = true
 	trail.process_mode = Node.PROCESS_MODE_ALWAYS
 	trail.preprocess = 0.1

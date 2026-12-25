@@ -240,11 +240,11 @@ func _hush() -> void:
 
 
 func busy() -> bool:
-	return fighting() or _taken_up()
+	return fighting() or taken_up()
 
 
 # Busy with anything but an exchange of blows.
-func _taken_up() -> bool:
+func taken_up() -> bool:
 	if named_fight() or held_back() or _flow != null and _flow.has_method("plays_out") and _flow.plays_out():
 		return true
 	for source in _sources:
@@ -454,7 +454,7 @@ func step(delta: float) -> void:
 		_gift_up += delta
 	if held_back() or warned and _gift != "" and _holder == _gift:
 		_hush()
-	if _taken_up() or warned:
+	if taken_up() or warned:
 		_quiet_for = 0.0
 	else:
 		_quiet_for += delta

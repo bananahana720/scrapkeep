@@ -5,8 +5,9 @@ extends Node3D
 # makes it leap ahead and run faster, and the third ends the chase. It wears a part in the open: the third ram knocks it
 # off, a hook tears it off at once, and either way it flies to the ball. What it has given is kept with the park, so
 # Continue pays nothing twice. At the end of its road it turns round, so one that was missed comes back.
-# One thing at a time: it starts only in a calm moment, the park's rival waits for its first run and while it is chased, it stops while the
-# rival is there and nobody is after it, and it drives off for good when the Warden wakes.
+# One thing at a time: it starts and is chased during an ordinary exchange of blows, but not during a named fight, a shop or
+# a choice. The park's rival waits for its first run and while it is chased, it stops while the rival is there and nobody is
+# after it, and it drives off for good when the Warden wakes.
 # It has no body and never touches the ball: a ram costs no speed, and rolling on costs nothing.
 
 const RunnerRows := preload("res://src/world/runner_rows.gd")
@@ -29,14 +30,15 @@ const HOP_M := 1.6
 const SCRAP := 8
 const SIGHT_M := 125.0
 const EYE_M := 2.5
+const SEEN_THROUGH := 12
 const PARK_S := 10.0
 # So long after it bolts the player may still be making up their mind. Then a ball this near to it is after it; one that
 # rolls on leaves it behind within seconds.
 const DECIDE_S := 4.0
 const CHASED_M := 70.0
 # A ball this near will see it soon, so the rival leaves it the first turn, but only for so long.
-const FIRST_M := 200.0
-const FIRST_S := 10.0
+const FIRST_M := 270.0
+const FIRST_S := 14.0
 # Bends are rounded: the machine keeps to the middle of the stretch of road this far behind and ahead of it.
 const ROUND_M := 9.0
 const TURN_RATE := 6.0
@@ -164,7 +166,7 @@ func has_the_road() -> bool:
 
 func _calm_moment() -> bool:
 	return _ctx.run.stage_time >= PARK_S and _ctx.flow.sealed and _ctx.root.world.rogue == null \
-		and not _ctx.screen_busy.busy() and not _ctx.flow.start_pick_open()
+		and not _ctx.screen_busy.taken_up() and not _ctx.flow.start_pick_open()
 
 
 # A ball that has rolled past it would not see it go: it waits until that ball comes back.
@@ -278,6 +280,14 @@ func _fly(delta: float) -> void:
 	_ctx.run.add_part(part_id, SOURCE)
 
 
+# What the ball can break hides little: it is low, or an open frame.
 func _sees(ball: Vector3) -> bool:
 	var ray := PhysicsRayQueryParameters3D.create(ball + Vector3.UP * EYE_M, global_position + Vector3.UP * EYE_M, 1)
-	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+	for i in SEEN_THROUGH:
+		var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+		if hit.is_empty():
+			return true
+		if not hit.collider.has_meta("destructible_id"):
+			return false
+		ray.exclude = ray.exclude + [hit.rid]
+	return false

@@ -12,8 +12,13 @@ const Kit := preload("res://src/build/shape_kit.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
-const WHEEL := "res://assets/models/dig_mechanical/cart_wheel.glb"
-const WHEEL_R := 0.3
+# As shares of a wheel's radius: how wide it is, its rim, the dark dish in that, and the hub.
+const TYRE_W := 0.62
+const RIM_R := 0.8
+const DISH_R := 0.6
+const HUB_R := 0.24
+const SPOKES := 5
+const TYRE := Color(0.13, 0.13, 0.14)
 const PART_M := 4.2
 # Its paint is clean and bright: the one new thing on a worn machine.
 const PART_GLOW := 0.1
@@ -107,7 +112,7 @@ func step(delta: float, moved: Vector3, ball: Vector3) -> void:
 	var before := _rolled
 	_rolled += ground.length()
 	for wheel in _wheels:
-		wheel.rotation.x = -_rolled / (WHEEL_R * float(_row.wheel.size))
+		wheel.rotation.x = -_rolled / float(_row.wheel.r)
 	if _dust != null:
 		_dust.emitting = ground.length() / delta > DUST_MPS
 	if floorf(before / KNOCK_M) != floorf(_rolled / KNOCK_M):
@@ -169,17 +174,39 @@ func _draw_body() -> void:
 		model.position.y = -_body.position.y
 	_finish(model)
 	_body.add_child(model)
-	var size := float(_row.wheel.size)
+	var radius := float(_row.wheel.r)
+	var made := _wheel(radius)
+	var tread := made.mesh
+	made.free()
 	for x: float in [-1.0, 1.0]:
 		for z: float in [-1.0, 1.0]:
-			var wheel := (load(WHEEL) as PackedScene).instantiate() as Node3D
-			_finish(wheel)
-			wheel.scale = Vector3.ONE * size
-			wheel.position = Vector3(x * float(_row.wheel.x), WHEEL_R * size, z * float(_row.wheel.z))
+			var wheel := MeshInstance3D.new()
+			wheel.mesh = tread
+			wheel.position = Vector3(x * float(_row.wheel.x), radius, z * float(_row.wheel.z))
 			_tilt.add_child(wheel)
 			_wheels.append(wheel)
 	if _row.has("hung"):
-		_draw_frame(Vector3(float(_row.wheel.x) - 0.3, float(_row.pivot), float(_row.wheel.z)), WHEEL_R * size)
+		_draw_frame(Vector3(float(_row.wheel.x) - 0.3, float(_row.pivot), float(_row.wheel.z)), radius)
+
+
+# A dark tyre with a bright rim, spokes and a hub on both faces, so that it is seen to turn.
+static func _wheel(radius: float) -> MeshInstance3D:
+	var piece := Node3D.new()
+	var tyre := Palette.solid(TYRE, 0.0, false)
+	var steel := Palette.solid(Palette.STEEL_QUIET, 0.0, false)
+	Palette.apply_look_pbr(steel, "rusted-salvaged-plate")
+	var half := radius * TYRE_W * 0.5
+	Kit.rod(piece, Vector3.LEFT * half, Vector3.RIGHT * half, radius, radius, tyre)
+	for face: float in [-1.0, 1.0]:
+		var out := Vector3.RIGHT * face
+		Kit.rod(piece, Vector3.ZERO, out * (half + radius * 0.05), radius * RIM_R, radius * RIM_R, steel)
+		Kit.rod(piece, Vector3.ZERO, out * (half + radius * 0.07), radius * DISH_R, radius * DISH_R, tyre)
+		Kit.rod(piece, Vector3.ZERO, out * (half + radius * 0.24), radius * HUB_R, radius * HUB_R * 0.8, steel, 10)
+		for i in SPOKES:
+			var turn := TAU * i / SPOKES
+			Kit.rod(piece, out * (half + radius * 0.08), out * (half + radius * 0.08) + Vector3(0.0, cos(turn), sin(turn)) * radius * 0.7,
+				radius * 0.09, radius * 0.07, steel, 6)
+	return Kit.weld(piece)
 
 
 # Two trestles on wheels and the bar between them.
@@ -234,7 +261,7 @@ static func _cradle(piece: Node3D, radius: float, thick: float, mat: Material) -
 func _draw_dust() -> void:
 	var shown = _ctx.root.get("presentation")
 	if shown != null and shown.get("vfx") != null:
-		_dust = shown.vfx.wheel_dust()
+		_dust = shown.vfx.wheel_dust(_row.dust)
 		_dust.position = Vector3(0.0, DUST_UP, float(_row.wheel.z))
 		add_child(_dust)
 

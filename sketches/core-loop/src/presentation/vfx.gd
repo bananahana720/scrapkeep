@@ -1863,23 +1863,28 @@ func impact_spray(at: Vector3, direction: Vector3, power: float, finish := {}) -
 	spawned["impact_spray"] = spawned.get("impact_spray", 0) + 1
 
 
-# The dust behind a machine on wheels, for its owner to place and to switch on while it drives. It stays low and small, so
-# it never hides the machine from whoever follows.
-func wheel_dust() -> GPUParticles3D:
-	var dust := FxLibrary.build("timber_dust")
-	dust.one_shot = false
-	dust.explosiveness = 0.0
-	dust.lifetime = 0.6
-	dust.amount = 8
+# How much of the ground a puff of it hides.
+const WHEEL_DUST_DENSE := 0.45
+
+
+# The dust behind a machine on wheels: the soft puffs the ball itself raises, low, thin and few, so they never hide the
+# machine from whoever follows. Its owner places it and switches it on while it drives.
+func wheel_dust(tone: Color) -> GPUParticles3D:
+	var dust := FxLibrary.build("roll_dust")
+	dust.lifetime = 0.9
+	dust.amount = 28
 	# A fast machine is far ahead before a puff is gone.
 	dust.visibility_aabb = AABB(Vector3.ONE * -30.0, Vector3.ONE * 60.0)
-	dust.set_instance_shader_parameter("tint", Palette.SANDSTONE)
+	dust.material_override = RollContact.wake_material()
+	var haze := dust.material_override as ShaderMaterial
+	haze.set_shader_parameter("dense", WHEEL_DUST_DENSE)
+	haze.set_shader_parameter("sand", tone)
 	var puffs := dust.process_material.duplicate() as ParticleProcessMaterial
-	puffs.scale_min = 0.5
-	puffs.scale_max = 1.0
-	puffs.spread = 25.0
-	puffs.initial_velocity_min = 0.0
-	puffs.initial_velocity_max = 1.0
+	puffs.scale_min = 1.8
+	puffs.scale_max = 3.2
+	puffs.spread = 80.0
+	puffs.initial_velocity_min = 0.6
+	puffs.initial_velocity_max = 1.8
 	dust.process_material = puffs
 	dust.visible = true
 	return dust
