@@ -17,7 +17,8 @@ const KITES := 3
 const KITE_SCALE := 1.05
 const TAIL_M := 8.5
 const CORD := 0.16
-const WOOD := Color("d8c8ad")
+# The broken rail's grey wood: brown comes out red in the evening light, and red is danger.
+const WOOD := Color("c4d0e4")
 const HEMP := Color("fff0d0")
 # The cut end swings out in this time.
 const FALL_S := 0.9
@@ -39,9 +40,9 @@ func build(pieces, world, draw: bool) -> void:
 		var row := {"id": "kite_line_pole_%d" % side, "tier": 1, "at": foot + Vector3.UP * POLE.y * 0.5, "size": POLE, "on_break": _pole_down}
 		if draw:
 			var pole := Node3D.new()
-			Beam.lay(pole, Vector3.DOWN * POLE.y * 0.5, Vector3.UP * POLE.y * 0.5, POLE.x, Beam.TIMBER, WOOD)
+			Beam.lay(pole, Vector3.DOWN * POLE.y * 0.5, Vector3.UP * POLE.y * 0.5, POLE.x, Beam.ASH, WOOD)
 			var arm := Vector3(0, LINE_UP_M - POLE.y * 0.5, 0)
-			Beam.lay(pole, arm, arm + Vector3(-side * 2.0, 0, 0), 0.35, Beam.TIMBER, WOOD)
+			Beam.lay(pole, arm, arm + Vector3(-side * 2.0, 0, 0), 0.35, Beam.ASH, WOOD)
 			row["visual"] = pole
 		pieces.add_piece(row)
 	add_child(_whole)
