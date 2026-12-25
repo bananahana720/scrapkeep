@@ -66,6 +66,10 @@ func _warned(phase: int) -> void:
 		var by_timber := 0
 		var in_lane := 0
 		var short := []
+		# From the dark on, so that the warning before the first hit is counted whole.
+		while d.count.time >= 0.0:
+			game.player.reset_to(game.ctx.terrain.drop_point(w.home.x, 505, 1.05))
+			await physics_frame
 		hits = 0
 		var timber: bool = phase == 2 and beside
 		for tick in hz * 60:
