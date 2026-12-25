@@ -366,7 +366,7 @@
   {"id": "ring_line", "kind": "line", "at": [-226, -294], "heading_deg": -6, "side": -1}
  ],
  "survival_rows": [
-  {"id": "fields_muster", "form": "muster", "at": [-145, 55]},
+  {"id": "fields_muster", "form": "muster", "at": [-180, -350]},
   {"id": "bench_yard", "form": "yard", "at": [195, 345]}
  ],
  "destructible_rows": [
