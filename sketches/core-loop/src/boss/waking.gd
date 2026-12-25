@@ -71,6 +71,8 @@ var _finale := Finale.new()
 var _lens := Lens.new()
 # Where the last scene plays, from the middle of the hall. Not given, it picks its own place.
 var stage_at := Vector3.INF
+# When the machine's small bolt springs out at the latest, in seconds after the hit.
+var bolt_by := Finale.SPRING_BY
 var _quiet := false
 var _promised := false
 # The ball has rolled out through the way out.
@@ -717,6 +719,7 @@ func seat_bolt() -> void:
 	_trace("crest")
 	_clear_blow()
 	_clear_strips()
+	_finale.spring_by = bolt_by
 	_finale.tick(0.0001)
 	_sound("slam_boom", _center + floors.ramp_at(WakingFloors.RAMP_ARC), 0.62, 2.0)
 	_sieve.drive_home(floors)
@@ -728,7 +731,7 @@ func seat_bolt() -> void:
 func _play_finale(delta: float, ball: Vector3) -> void:
 	var eye: Camera3D = ctx.camera.get("cam") if ctx.camera != null else null
 	var gate := _finale.needs(delta)
-	var beats := _finale.tick(delta, gate == "" or _sieve.finale_seen(gate, eye))
+	var beats := _finale.tick(delta, gate == "" or _sieve.finale_seen(gate, eye), _sieve.finale_seen("machine", eye))
 	floors.follow((ball - _center) * Vector3(1, 0, 1))
 	if beats.has("win"):
 		_win(ball)
@@ -744,10 +747,11 @@ func _play_finale(delta: float, ball: Vector3) -> void:
 		ctx.deep_beat.fall(KNOCK_PLACE, at)
 	for beat in beats:
 		match beat:
+			"hush":
+				_still(true)
 			"place":
 				_trace("place")
 				_sound("seal_ratchet", at, 1.25)
-				_still(true)
 			"speak":
 				ctx.events.boss_spoke.emit("waking.downstairs")
 			"over":
@@ -775,11 +779,6 @@ func _win(ball: Vector3) -> void:
 # Whether the end still plays, from the blow until its last word is said.
 func scene_running() -> bool:
 	return _finale.running() and not _finale.over()
-
-
-# When the knock from below is asked for, on the scene's own clock (seating()).
-func knock_due() -> float:
-	return _finale.knock_at()
 
 
 # Where the player may leave once the fight is won, INF before.

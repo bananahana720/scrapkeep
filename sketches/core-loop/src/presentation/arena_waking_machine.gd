@@ -598,7 +598,7 @@ func _facing() -> Vector3:
 # It picks its place for the last scene once, on free ground, where whoever goes on rolling will
 # have it before their eyes.
 func take_stage(ball: Vector3, travel: Vector3, eye: Camera3D) -> void:
-	set_stage(Stage.place(ball, travel, global_transform.affine_inverse() * eye.global_transform, Stage.half_of(eye), Finale.GLIDE, Finale.PLACE - Finale.GO) if eye != null else Vector3.ZERO)
+	set_stage(Stage.place(ball, travel, global_transform.affine_inverse() * eye.global_transform, Stage.half_of(eye), Finale.GLIDE, Finale.HUSH - Finale.GO) if eye != null else Vector3.ZERO)
 
 
 func set_stage(at: Vector3) -> void:
@@ -638,12 +638,12 @@ func drive_home(f: Floors) -> void:
 	_goal_ring.hide()
 
 
-# One clock, one picture at a time: it stands still and goes dark, moves aside, picks up the
-# small bolt that fell out of its own brow, puts it back, stops.
+# One clock, one picture at a time: it stands still and goes dark, and moves aside. After the knock it
+# picks up the small bolt that fell out of its own brow, puts it back, stops.
 func play_finale(f: Floors, scene: Finale) -> void:
 	var t := scene.clock
 	var way := smoothstep(Finale.GO, Finale.GO + Finale.GLIDE, t)
-	if _to.is_finite() and t < Finale.PLACE:
+	if _to.is_finite() and t < Finale.HUSH:
 		_head.position = _left.lerp(_to + Vector3.UP * AT_REST, way) + Vector3.UP * 1.6 * sin(PI * way)
 		# It turns to the ball on its way. Once it stands it does not move from there.
 		if way > 0.0 and way < 1.0:
@@ -664,23 +664,24 @@ func play_finale(f: Floors, scene: Finale) -> void:
 		_look.light_energy = Guard.info(2.4) * (1.0 - 0.85 * dark + wakes * 0.6)
 	if _glow != null:
 		_glow.visible = false
+	var out := scene.bolt()
 	for i in _jaws.size():
-		var hold := smoothstep(Finale.PICK, Finale.PICK + 0.5, t) * (1.0 - smoothstep(Finale.PLACE, Finale.PLACE + 0.4, t))
+		var hold := smoothstep(Finale.PICK, Finale.PICK + 0.5, out) * (1.0 - smoothstep(Finale.PLACE, Finale.PLACE + 0.4, out))
 		_jaws[i].rotation.z = (1 if i else -1) * (0.12 + 0.62 * dark - 0.5 * hold)
-	_place_last(t, _stage)
+	_place_last(out, _stage)
 
 
-# The bolt springs out of its brow once it stands. It takes it from the deck, holds it
+# The bolt springs out of its brow, `t` seconds ago. It takes it from the deck, holds it
 # before its own eye and turns it home.
 func _place_last(t: float, deck: Vector3) -> void:
 	var socket := _head.to_global(Vector3(0, 3.2, 6.5)) if is_inside_tree() else _head.transform * Vector3(0, 3.2, 6.5)
 	if is_inside_tree():
 		socket = to_local(socket)
 	var lying := deck + _head.basis.x * 3.4 + _head.basis.z * 1.2 + Vector3.UP * 0.1
-	_last.visible = t >= Finale.SPRING
+	_last.visible = t >= 0.0
 	_last.scale = Vector3.ONE * 0.72
 	if t < Finale.LOOSE:
-		var u := clampf((t - Finale.SPRING) / (Finale.LOOSE - Finale.SPRING), 0.0, 1.0)
+		var u := clampf(t / Finale.LOOSE, 0.0, 1.0)
 		_last.position = socket.lerp(lying, u) + Vector3.UP * 5.0 * u * (1.0 - u)
 		_last.rotation = Vector3(u * 9.0, u * 4.0, 0)
 	elif t < Finale.PICK:

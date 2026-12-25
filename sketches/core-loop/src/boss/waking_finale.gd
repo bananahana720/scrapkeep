@@ -11,11 +11,8 @@ const WIN := 0.4
 # The machine stands still where it was stilled, then moves aside to free ground.
 const GO := 0.9
 const GLIDE := 1.5
-# The small bolt springs out of its brow, lies there, is picked up and put back.
-const SPRING := 2.6
-const LOOSE := 3.1
-const PICK := 3.7
-const PLACE := 5.1
+# Here the music goes, and the place it moves aside to is chosen for the time until then.
+const HUSH := 5.1
 # Then nothing at all happens until the scene asks for the knock. It lands about seven seconds after the hit.
 const KNOCK := 6.6
 # How long it waits for the next blow. If none comes, the bolts lie still and the scene goes on.
@@ -24,8 +21,9 @@ const GAP := 0.698
 # The bolts lie still again before anybody says a word.
 const REST := 0.4
 const LINE_TIME := 2.0
-# The hall lets everybody go by itself this long after the hit, less than ten seconds after the way out
-# has opened, whatever the scene has waited for.
+# The last word has been said this long after the hit, whatever the scene has waited for. The hall lets
+# everybody go then, or when the small bolt is back and has been seen there: less than eleven seconds after
+# the way out has opened.
 const LAST := 10.2
 # Nobody is taken on before this, so whoever is thrown out through the way out by the last blow itself
 # still sees and hears what it did.
@@ -33,9 +31,14 @@ const SEEN := 3.0
 # The hop is for the eyes. It waits until it is in the picture, but never longer than this:
 # whoever looks away on purpose is not kept.
 const HELD := 0.3
-# The bolt springs out when the ball has come back far enough for the machine to be in the picture. A slow ball
-# takes longer over that. This wait is taken out of the silence before the knock, so the scene is no longer for it.
-const HELD_PICK := 1.0
+# The knock shakes the small bolt out of the machine's brow. It waits until the machine has been in the
+# picture this long, but goes by itself this long after the hit: a ball rolls back slowly from the rim.
+const LOOKED := 0.3
+const SPRING_BY := 8.0
+# From then on: it lies there, is picked up, and is back in its place.
+const LOOSE := 0.5
+const PICK := 1.1
+const PLACE := 2.5
 const LONG_BEAT := 0.6
 const SHORT_BEAT := 0.3
 
@@ -49,15 +52,25 @@ var _held := {}
 var _long_at := INF
 var _short_at := INF
 var _done_at := INF
+# When the small bolt springs out at the latest, and when it did.
+var spring_by := SPRING_BY
+var _looked := 0.0
+var _sprung_at := INF
+var _placed_at := INF
 
 
 func running() -> bool:
 	return clock > 0.0
 
 
-# Its last word has been said.
+# Its last word has been said, and the machine has its bolt back.
 func over() -> bool:
-	return _spent >= _said_at + LINE_TIME
+	return _spent >= maxf(_said_at + LINE_TIME, _placed_at + REST)
+
+
+# Seconds since the small bolt sprang out, below 0 before.
+func bolt() -> float:
+	return clock - _sprung_at if is_finite(_sprung_at) else -1.0
 
 
 # What the blow did has been seen, so whoever has left may go.
@@ -65,25 +78,24 @@ func seen() -> bool:
 	return _spent >= SEEN
 
 
-# What must be in the picture before the clock goes on past now: "pick", "knock" or "".
+# What must be in the picture before the clock goes on past now: "knock" or "".
 func needs(delta: float) -> String:
-	if clock < SPRING and SPRING <= clock + delta:
-		return "pick"
 	return "knock" if clock < knock_at() and knock_at() <= clock + delta else ""
 
 
 # When the scene asks for the knock, on its own clock.
 func knock_at() -> float:
-	return KNOCK - minf(_held.get("pick", 0.0), HELD_PICK)
+	return KNOCK
 
 
-# Each beat once, in order, whatever the clock rate.
-func tick(delta: float, in_picture := true) -> Array[String]:
+# Each beat once, in order, whatever the clock rate. `machine_seen`: whether the machine is in the picture.
+func tick(delta: float, in_picture := true, machine_seen := true) -> Array[String]:
 	waiting = ""
 	var was_over := over()
 	_spent += delta
+	_looked = _looked + delta if machine_seen else 0.0
 	var gate := needs(delta)
-	if gate != "" and not in_picture and _held.get(gate, 0.0) < (HELD_PICK if gate == "pick" else HELD):
+	if gate != "" and not in_picture and _held.get(gate, 0.0) < HELD:
 		_held[gate] = _held.get(gate, 0.0) + delta
 		waiting = gate
 		return []
@@ -92,13 +104,18 @@ func tick(delta: float, in_picture := true) -> Array[String]:
 	if not is_finite(_done_at) and clock > (_long_at if is_finite(_long_at) else knock_at()) + PATIENCE:
 		_done_at = clock
 	var out: Array[String] = []
-	for beat: Array in [["win", WIN], ["go", GO], ["place", PLACE], ["knock", knock_at()]]:
+	for beat: Array in [["win", WIN], ["go", GO], ["hush", HUSH], ["knock", knock_at()]]:
 		if from < beat[1] and beat[1] <= clock:
 			out.append(beat[0])
+	if not is_finite(_sprung_at) and (_spent >= spring_by or is_finite(_done_at) and _looked >= LOOKED):
+		_sprung_at = clock
 	# The line has its full time, whatever came before it took.
 	if not is_finite(_said_at) and (clock >= _done_at + REST or _spent >= LAST - LINE_TIME):
 		_said_at = _spent
 		out.append("speak")
+	if not is_finite(_placed_at) and bolt() >= PLACE:
+		_placed_at = _spent
+		out.append("place")
 	if over() and not was_over:
 		out.append("over")
 	return out

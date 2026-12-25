@@ -34,7 +34,7 @@ func _run() -> void:
 			["starts another run", func(): game.events.run_started.emit("")], ["leaves by the way out", func(): game.flow.end_play_out(true)]]:
 		await _scene()
 		Harness.module(game, 2).seat_bolt()
-		while Harness.module(game, 2).seating() < Finale.PLACE + 0.3:
+		while Harness.module(game, 2).seating() < Finale.HUSH + 0.3:
 			await physics_frame
 		var quiet := _silent() and _muted("Music")
 		way[1].call()

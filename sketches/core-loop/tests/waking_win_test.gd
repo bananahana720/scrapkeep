@@ -3,7 +3,7 @@
 # PLANT --plant-hasty -> [a ball thrown out at once is taken on once the blow has been seen at 60 Hz, a ball thrown out at once is taken on once the blow has been seen at 90 Hz, a ball thrown out at once is taken on once the blow has been seen at 120 Hz]
 # PLANT --plant-dark-trophy -> [the trophy never darkens the next stage and shows its name at the edge there at 60 Hz, the trophy never darkens the next stage and shows its name at the edge there at 90 Hz, the trophy never darkens the next stage and shows its name at the edge there at 120 Hz]
 # PLANT --plant-last-in-line -> [the trophy never darkens the next stage and shows its name at the edge there at 60 Hz, the trophy never darkens the next stage and shows its name at the edge there at 90 Hz, the trophy never darkens the next stage and shows its name at the edge there at 120 Hz, trophy, lesson and stamp are each seen once after a fight that comes first, the trophy before any find, a trophy that comes late goes by itself, and keeps no arch shut, waiting or up]
-# PLANT --plant-kept -> [whoever does nothing is out within ten seconds of the way out opening at 60 Hz, whoever does nothing is out within ten seconds of the way out opening at 90 Hz, whoever does nothing is out within ten seconds of the way out opening at 120 Hz]
+# PLANT --plant-kept -> [whoever does nothing is out within eleven seconds of the way out opening at 60 Hz, whoever does nothing is out within eleven seconds of the way out opening at 90 Hz, whoever does nothing is out within eleven seconds of the way out opening at 120 Hz]
 # PLANT --plant-late-win -> [the word of the win stands within three seconds at 60 Hz, the word of the win stands within three seconds at 90 Hz, the word of the win stands within three seconds at 120 Hz, the trophy is up within four seconds at 60 Hz, the trophy is up within four seconds at 90 Hz, the trophy is up within four seconds at 120 Hz, the way out stands open with the word at 60 Hz, the way out stands open with the word at 90 Hz, the way out stands open with the word at 120 Hz]
 extends SceneTree
 
@@ -24,7 +24,7 @@ const T := preload("res://tests/support/t.gd")
 const WORD := 3.0
 const TROPHY := 4.0
 const KNOCK := 7.0
-const KEPT := 10.0
+const KEPT := 11.0
 const LINE := 1.98
 const SEEN := 3.0
 
@@ -157,7 +157,7 @@ func _whole(hz: int) -> void:
 	t.check("the way out stands open with the word at %d Hz" % hz, out.door <= WORD and out.door <= out.word, "%.2f s" % out.door)
 	if not T.plant_active("--plant-late-win"):
 		t.check("the last line stands its full time at %d Hz" % hz, out.gone - out.line >= LINE, "%.2f s" % (out.gone - out.line))
-		t.check("whoever does nothing is out within ten seconds of the way out opening at %d Hz" % hz, out.gone - out.door < KEPT, "%.2f s" % (out.gone - out.door))
+		t.check("whoever does nothing is out within eleven seconds of the way out opening at %d Hz" % hz, out.gone - out.door < KEPT, "%.2f s" % (out.gone - out.door))
 	t.check("the quiet scene comes after the win, whole and in order, at %d Hz" % hz,
 		out.trophy < out.quiet and out.quiet < out.knock and out.knock < out.line and out.line < out.gone and out.gone < 20.0, str(out))
 	if not T.plant_active("--plant-late-win"):

@@ -431,32 +431,32 @@ func _finale(hz: int) -> void:
 			else:
 				ups.short = maxf(ups.short, up)
 		_t.eq("each beat once and in order at %d Hz" % hz, beats,
-			["win", "go", "place", "knock", "speak", "over"])
+			["win", "go", "hush", "knock", "speak", "place", "over"])
 		if answered:
 			_t.check("two hops, the first high and the second low", ups.long > 0.9 and ups.short > 0.4 and ups.short < ups.long * 0.6, str(ups))
 		else:
 			_t.check("no knock, no hop: the scene goes on without one", ups.long == 0.0 and ups.short == 0.0, str(ups))
 		_t.check("nothing stirs before the knock, and the bolts lie still before the line", quiet == 0.0 and not spoke_over)
-	# Nobody ever looks: the bolt waits its second, the knock its moment, and nothing hangs.
+	# Nobody ever looks: the knock waits its moment, the bolt its few seconds, and nothing hangs.
 	var blind := Finale.new()
 	var asked := 0.0
 	var spent := 0.0
 	var order: Array = []
 	while spent < 15.0 and not blind.over():
 		spent += 1.0 / hz
-		for beat in blind.tick(1.0 / hz, false):
+		for beat in blind.tick(1.0 / hz, false, false):
 			order.append(beat)
 			if beat == "knock":
 				asked = spent
 	_t.check("a player who never looks still gets the whole scene in its time at %d Hz" % hz,
-		order == ["win", "go", "place", "knock", "speak", "over"] and absf(asked - Finale.KNOCK - Finale.HELD) < 0.1 and spent < Finale.LAST + 0.1, "%s, knock at %.2f s, over at %.2f s" % [order, asked, spent])
+		order == ["win", "go", "hush", "knock", "speak", "place", "over"] and absf(asked - Finale.KNOCK - Finale.HELD) < 0.1 and spent < Finale.SPRING_BY + Finale.PLACE + Finale.REST + 0.1, "%s, knock at %.2f s, over at %.2f s" % [order, asked, spent])
 	var cut := Finale.new()
 	while cut.clock < Finale.KNOCK:
 		cut.tick(1.0 / hz)
 	var heard := [cut.blow(2), cut.blow(1), cut.blow(1), cut.blow(2), cut.blow(1), cut.blow(2)]
 	_t.eq("a knock cut off comes again from its long blow, and ends with one short", heard, [false, true, true, true, false, false])
 	_t.check("nothing at all happens for a while before the knock, which comes about seven seconds after the hit",
-		Finale.KNOCK - Finale.PLACE >= 1.5 and absf(Finale.KNOCK - 7.0) < 0.5)
+		Finale.KNOCK - Finale.HUSH >= 1.5 and absf(Finale.KNOCK - 7.0) < 0.5)
 
 
 # Rolling with the sweep is the way through. Whoever meets the arm otherwise is hit at any

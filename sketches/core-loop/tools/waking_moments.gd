@@ -449,7 +449,7 @@ func _ending() -> void:
 	f.ride_angle = 5.0
 	game.ctx.camera.snap((ahead * Vector3(1, 0, 1)).normalized())
 	boss.seat_bolt()
-	var due := [0.1, 0.5, 1.0, 1.8, 2.9, 3.4, 4.6, 6.9, 7.1, 7.25, 7.4, 7.6, 7.8, 8.1, 10.0]
+	var due := [0.1, 0.5, 1.0, 1.8, 2.9, 3.4, 4.6, 6.9, 7.1, 7.25, 7.4, 7.6, 7.8, 8.1, 8.6, 9.3, 9.9, 10.4]
 	for i in 1400:
 		await physics_frame
 		if due.is_empty():
@@ -472,7 +472,7 @@ func _win() -> void:
 		await _in_both("win-goal-%.1f" % from)
 	_put_on_ramp(4.0, 22.0)
 	var since := -1.0
-	var due := [0.0, 0.25, 0.5, 1.0, 2.0, 3.0, 4.0, 5.5, 7.0, 7.3, 7.8, 9.0, 10.5, 12.0]
+	var due := [0.0, 0.25, 0.5, 1.0, 2.0, 3.0, 4.0, 5.5, 7.0, 7.3, 7.8, 8.2, 8.7, 9.3, 9.9, 10.5, 12.0]
 	var near := [4.4, 4.7, 4.9, 5.0, 5.08, 5.15]
 	for i in 3000:
 		if due.is_empty():

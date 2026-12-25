@@ -1,5 +1,5 @@
 # smoke: timeout=600s
-# PLANT --plant-hang -> [whoever never looks waits a second at most for the bolt, and the knock is no later for it]
+# PLANT --plant-bolt-first -> [the machine is seen picking up its bolt in a third of the rides, the small bolt springs out after the knock, at eight seconds at the latest, and the scene is little longer for it]
 # PLANT --plant-late-answer -> [the first sound comes within a second of the last blow, the first light comes within a second of the last blow, the machine gives way within a second of the last blow]
 # PLANT --plant-still-fights -> [nothing in the hall looks like a target after the win]
 extends SceneTree
@@ -14,19 +14,26 @@ const T := preload("res://tests/support/t.gd")
 # The quiet scene after the win as the player's own camera sees it, with nobody at the controls: the ball
 # leaves the last bolt to six sides, and rolls along the bank from six places. The machine moves aside to
 # free ground, clear of the bank all round, and does not move from there. The bolts hop when some of them
-# are in the picture, or a second later. The view is never turned.
+# are in the picture, or a second later. After that knock the machine picks up its small bolt: seen is a ride
+# that has machine, hammer and bolt in the picture for half a second in all while the bolt moves. The view is
+# never turned.
+# --plant-bolt-first lets the bolt spring out before the knock, while the slow balls are still at the rim.
 # --plant-old-place puts it where it used to stand: beyond the ball along the view, wall or no wall.
 #
 # Evidence limit: points on the screen, headless. Whether something stands before them is for the film.
 
 const LEVEL := 0.6
+const WATCHED := 0.5
+# What the scene took before the bolt came last, and what it may be longer.
+const WHOLE := 10.2 + 1.5
 
 var t := T.new("waking_ending_test")
 var game
 var boss
-var waited_out := {"pick": 0, "knock": 0}
+var waited_out := {"knock": 0}
+var by_speed := {}
 var seen_at := {"pick": 0, "knock": 0}
-var longest := {"wait": 0.0, "knock": 0.0}
+var bolt_went := {"after_knock": INF, "latest": 0.0, "whole": 0.0}
 
 
 func _initialize() -> void:
@@ -44,9 +51,10 @@ func _run() -> void:
 		await _roll_on(side, 26.0 if side % 2 == 0 else 14.0, false)
 		await _roll_on(side, 24.0 if side % 2 == 1 else 12.0, true)
 	# The ball rolls away over the whole hall and nobody turns the view after the machine.
-	t.check("the machine is seen picking up its bolt in a third of the rides", seen_at.pick >= 4, "%d of 12" % seen_at.pick)
+	t.check("the machine is seen picking up its bolt in a third of the rides", seen_at.pick >= 4, "%d of 12, by speed %s" % [seen_at.pick, by_speed])
 	t.check("the hop of the bolts is seen, or comes after a second", seen_at.knock >= 8 and seen_at.knock + waited_out.knock == 12, "seen %d, waited out %d" % [seen_at.knock, waited_out.knock])
-	t.check("whoever never looks waits a second at most for the bolt, and the knock is no later for it", longest.wait < Finale.HELD_PICK + 0.05 and longest.knock < Finale.KNOCK + Finale.HELD + 0.1, str(longest))
+	t.check("the small bolt springs out after the knock, at eight seconds at the latest, and the scene is little longer for it",
+		bolt_went.after_knock > 0.0 and bolt_went.latest < Finale.SPRING_BY + 0.05 and bolt_went.whole < WHOLE, str(bolt_went))
 	t.check("every check was reached", t.checks == 56, "%d of 56" % t.checks)
 	game.free()
 	quit(t.verdict())
@@ -112,6 +120,8 @@ func _roll_on(side: int, speed: float, along_bank: bool) -> void:
 		way = way.cross(Vector3.UP)
 	game.player.reset_to(boss.arena_center() + from, way * speed)
 	game.ctx.camera.snap(way)
+	if T.plant_active("--plant-bolt-first"):
+		boss.bolt_by = 2.6
 	boss.seat_bolt()
 	var eye := root.get_camera_3d()
 	var yaw: float = game.ctx.camera.yaw
@@ -121,38 +131,39 @@ func _roll_on(side: int, speed: float, along_bank: bool) -> void:
 	var stood := Vector3.INF
 	var strayed := 0.0
 	var held := 0.0
-	var pick_held := 0.0
+	var knocked := INF
+	var sprung := INF
+	var bolt_at := Vector3.INF
 	var watched := 0.0
 	var rolled := ""
 	var rock := 0.0
 	var turned := 0.0
 	var stirred := 0.0
 	var hit_at: Vector3 = boss.machine_at()
-	while boss.scene_running() and boss.seating() < Finale.KNOCK + 0.5 and clock < 25.0:
+	while boss.scene_running() and clock < 25.0:
 		var before: float = boss.seating()
 		if T.plant_active("--plant-old-place"):
 			boss.stage_at = (game.player.shown_position() - boss.arena_center()) * Vector3(1, 0, 1) + way * 20.0
-		if T.plant_active("--plant-hang") and clock > 2.4:
-			boss.set_physics_process(clock > 4.4)
 		await physics_frame
 		clock += 1.0 / Engine.physics_ticks_per_second
 		turned = maxf(turned, absf(angle_difference(yaw, game.ctx.camera.yaw)))
 		var now: float = boss.seating()
-		if now == before and before < Finale.SPRING:
-			pick_held += 1.0 / Engine.physics_ticks_per_second
-		elif now == before and before < boss.knock_due():
+		if now == before and before < Finale.KNOCK:
 			held += 1.0 / Engine.physics_ticks_per_second
-		watched += float(now >= Finale.SPRING and now < Finale.PLACE and _shown(eye, "pick")) / Engine.physics_ticks_per_second
-		for at: float in [2.6, 3.6, 5.1]:
+		var props: Array[Vector3] = boss.finale_props()
+		if props.size() > 1:
+			sprung = minf(sprung, clock)
+			var moves := bolt_at.is_finite() and bolt_at.distance_to(props[1]) > 0.001
+			bolt_at = props[1]
+			watched += float(moves and _shown(eye, "pick")) / Engine.physics_ticks_per_second
+		if boss.bolts_up() > 0.0:
+			knocked = minf(knocked, clock)
+		for at: float in [2.6, 5.1, 8.0, 10.0]:
 			if clock >= at and clock - 1.0 / Engine.physics_ticks_per_second < at:
 				rolled += ", ball at %.1f s %s" % [at, _polar(game.player.shown_position())]
-		if now >= Finale.SPRING and now < Finale.PLACE and not passed.has("pick") and _shown(eye, "pick"):
-			passed["pick"] = true
-			seen_at.pick += 1
-		for beat: Array in [["knock", boss.knock_due()]]:
+		for beat: Array in [["knock", Finale.KNOCK]]:
 			if before < beat[1] and now >= beat[1]:
 				passed[beat[0]] = _shown(eye, beat[0])
-				longest.knock = maxf(longest.knock, clock)
 				seen_at[beat[0]] += int(passed[beat[0]])
 				waited_out[beat[0]] += int(not passed[beat[0]] and held >= Finale.HELD - 0.05)
 		if now < Finale.GO:
@@ -169,8 +180,13 @@ func _roll_on(side: int, speed: float, along_bank: bool) -> void:
 	t.check("the blow finds it where it stood, and it does not stir: %s" % name, stirred < 0.05, "%.2f m" % stirred)
 	t.check("once aside it stands still: %s" % name, strayed < 0.05, "%.2f m" % strayed)
 	t.check("the view is left alone: %s" % name, turned < 0.02, "%.3f rad" % turned)
-	longest.wait = maxf(longest.wait, pick_held)
-	print("RIDE %s: pick %s after a wait of %.2f s, watched %.1f s, knock %s after %.1f s, whole %.1f s, place %s%s" % [name, passed.get("pick"), pick_held, watched, passed.get("knock"), held, clock, _polar(stood), rolled])
+	passed["pick"] = watched >= WATCHED
+	seen_at.pick += int(watched >= WATCHED)
+	by_speed[int(speed)] = by_speed.get(int(speed), 0) + int(watched >= WATCHED)
+	bolt_went.after_knock = minf(bolt_went.after_knock, sprung - knocked)
+	bolt_went.latest = maxf(bolt_went.latest, sprung)
+	bolt_went.whole = maxf(bolt_went.whole, clock)
+	print("RIDE %s: pick %s, %.2f s of it in the picture, bolt out at %.2f s, first hop at %.2f s, knock %s after %.1f s, whole %.1f s, place %s%s" % [name, passed.get("pick"), watched, sprung, knocked, passed.get("knock"), held, clock, _polar(stood), rolled])
 
 
 # How far out and at which angle round the hall, to set two rides side by side.
@@ -182,7 +198,7 @@ func _polar(at: Vector3) -> String:
 # Asked of the camera itself, not of the rule the scene goes by.
 func _shown(eye: Camera3D, beat: String) -> bool:
 	if beat == "pick":
-		return eye.is_position_in_frustum(boss.machine_at()) and eye.is_position_in_frustum(boss.finale_props()[0])
+		return eye.is_position_in_frustum(boss.machine_at()) and boss.finale_props().all(eye.is_position_in_frustum)
 	var there := 0
 	for at: Vector3 in boss.loose_bolts():
 		there += int(eye.is_position_in_frustum(at) and at.distance_to(eye.global_position) < 34.0)
