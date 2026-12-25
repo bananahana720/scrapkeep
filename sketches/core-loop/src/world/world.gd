@@ -309,6 +309,7 @@ func setup(ctx_ref, staged := false) -> void:
 	ctx.events.tree_picked.connect(func(_class_id: String, _node_id: String, depth: int):
 		if depth < 0 and ctx.flow.in_stage():
 			_turn_taken_in = ctx.run.stage)
+	ctx.events.hung_machine_ended.connect(_attackers_changed.unbind(3))
 	ctx.events.heft_class_changed.connect(_on_class_rise)
 	ctx.events.stage_cleared.connect(_open_pick)
 	ctx.events.warden_engaged.connect(_on_park_warden_engaged)
@@ -2003,6 +2004,7 @@ func _spawn_vault() -> void:
 
 func _author_director(def := {}) -> void:
 	director.author(def, ctx.stages)
+	_attackers_changed()
 	_director_scan_tick = 0
 	_director_alive_cached = -1
 	_pack_seen.clear()
@@ -2020,8 +2022,27 @@ func _hold_crowd() -> void:
 		director.near_warden(spec, Vector2(off.x, off.z).length())
 
 
+# How long one count of the free machines holds.
+const ATTACKERS_S := 0.1
+var _attackers := 0
+var _attackers_until := -1
+
+
 # The machines free to fight near the ball: none that somebody holds, none that guards a site.
 func attackers() -> int:
+	var now := Engine.get_physics_frames()
+	if now >= _attackers_until:
+		_attackers = _count_attackers()
+		_attackers_until = now + maxi(1, floori(ATTACKERS_S * Engine.physics_ticks_per_second + 0.001))
+	return _attackers
+
+
+# After this the next question counts anew, so that two machines let go together never both take the last place.
+func _attackers_changed() -> void:
+	_attackers_until = -1
+
+
+func _count_attackers() -> int:
 	var at: Vector3 = ctx.player.shown_position()
 	return get_tree().get_nodes_in_group("enemy").filter(func(enemy: Node) -> bool:
 		return enemy is Node3D and enemy.get("hangs") != true and not (enemy.has_method("is_dead") and enemy.is_dead()) \
