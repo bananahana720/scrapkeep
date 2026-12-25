@@ -22,7 +22,10 @@ func _initialize() -> void:
 		PackedStringArray(["seated"]))
 	t.check("no check at all is not a pass", T.too_few(0, 0, []) != "")
 	t.check("a tenth of the checks is not a pass when only the ground was named", T.too_few(1, 10, park) != "")
-	t.eq("half of them is", T.too_few(5, 10, park), "")
+	t.check("half of them is not", T.too_few(5, 10, park) != "")
+	t.check("one of the two a file holds is not", T.too_few(1, 2, park) != "")
+	t.eq("more than half is", T.too_few(6, 10, park), "")
+	t.eq("the only check a file holds is", T.too_few(1, 1, park), "")
 	t.eq("a part named in the test's own word is", T.too_few(1, 10, ["--table=park", "seated"]), "")
 	t.eq("a run with no words is judged by its checks alone", T.too_few(1, 10, []), "")
 

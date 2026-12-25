@@ -3,7 +3,8 @@ extends RefCounted
 const DID_NOT_RUN := 75
 # Words of the game's own that a runner may add to any test. They choose the ground, never a part of the test.
 const GAME_WORDS := ["--table="]
-# With no word of its own a test runs whole: with a game's word added it makes at least this share of its checks.
+# With no word of its own a test runs whole: with a game's word added it makes more than this share of its checks. Half
+# is too few: a file that holds two checks, the second in a loop, made only the first when it ran none of its parts.
 const LEAST_SHARE := 0.5
 
 var refused := false
@@ -132,7 +133,7 @@ static func checks_held(source: String) -> int:
 static func too_few(made: int, held: int, words: PackedStringArray) -> String:
 	if made == 0:
 		return "made no check"
-	if not words.is_empty() and own_words(words).is_empty() and made < held * LEAST_SHARE:
+	if not words.is_empty() and own_words(words).is_empty() and made <= held * LEAST_SHARE:
 		return "made %d of the %d checks it holds, with only %s added" % [made, held, " ".join(words)]
 	return ""
 
