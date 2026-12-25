@@ -26,6 +26,7 @@ function fill(dir) {
   const tools = {};
   for (const tool of [
     "park_bake",
+    "park_feet_bake",
     "park_graph",
     "park_region_bake",
     "park_split_bake",
@@ -69,6 +70,14 @@ function fill(dir) {
       }),
     );
     if (id !== "park_sinkhole") continue;
+    write(
+      `${maps}/feet.json`,
+      JSON.stringify({
+        bake_json_sha256: sha(bake),
+        stands_sha256: sha(""),
+        tool_sha256: tools.park_feet_bake,
+      }),
+    );
     write(`${maps}/turned.bin`, "turned");
     write(
       `${maps}/turned.json`,
@@ -119,7 +128,7 @@ test("editing one layout makes that park's maps stale, in the order they must be
 test("editing a file two tools share makes every park stale", () =>
   withProject((dir, write) => {
     write("src/shared.gd", "shared, edited");
-    assert.equal(staleMaps(dir).length, 12);
+    assert.equal(staleMaps(dir).length, 13);
   }));
 
 test("a stamp's own file counts only for the parks that use that stamp", () =>
@@ -225,6 +234,34 @@ test("an uncut park keeps the rock of the tool before, until that tool changes a
     assert.equal(reasons({ was: "older", now }).length, 2);
     write(`${maps}/turned.bin`, "turned");
     assert.equal(reasons({ was: "before", now }).length, 2);
+  }));
+
+test("a machine that moves makes the rounded ground stale, a new kind of litter does not", () =>
+  withProject((dir, write) => {
+    const props = (at, litter) =>
+      write(
+        "src/world/park/props/park_sinkhole.json",
+        JSON.stringify({ templates: {}, litter, spots: [{ at, yaw_deg: 90 }] }),
+      );
+    props([1, -2.5], {});
+    const file = path.join(dir, "assets/park/park_sinkhole/feet.json");
+    const info = JSON.parse(readFileSync(file, "utf8"));
+    write(
+      "assets/park/park_sinkhole/feet.json",
+      JSON.stringify({ ...info, stands_sha256: sha("100,-250,9000") }),
+    );
+    assert.deepEqual(staleMaps(dir), []);
+    props([1, -2.5], { can: 3 });
+    assert.deepEqual(staleMaps(dir), []);
+    const moved = ["a machine of props/park_sinkhole.json or work_machine_rows.json moved"];
+    props([1, -3], {});
+    assert.equal(staleMaps(dir)[0].tool, "park_feet_bake");
+    assert.deepEqual(staleMaps(dir)[0].reasons, moved);
+    assert.equal(staleMaps(dir)[1].tool, "park_graph");
+    props([1, -2.5], {});
+    const works = { maps: { park_sinkhole: [{ at: [7, 8] }] } };
+    write("src/presentation/work_machine_rows.json", JSON.stringify(works));
+    assert.deepEqual(staleMaps(dir)[0].reasons, moved);
   }));
 
 test("planted fault: changing cliffs, flora tool, or flora.json marks flora seating stale", () =>
