@@ -51,3 +51,10 @@ enemy_ground_contact_test: FAIL (1 of 21 checks)
 [span 9 half 1, 25 m/s: no piece of the trough stops the ball] ["Footings_Span10_Body", "Footings_Span10_Body", "Footings_Span10_Body", "Footings_Span10_Body", "Footings_Span10_Body", "Footings_Span10_Body", "Footings_Span10_Body"] -> FAIL
 trough_wreck_test: FAIL (1 of 162 checks)
 ```
+
+## 2422282ec0 (t3/no-red-at-rest)
+
+Import for this commit: second pass crashed (SIGABRT) again; all 4,939 assets have their output files. Both exit 0, SCRIPT ERROR lines: 0, failing lines: none.
+
+- elite_affix (run alone): `elite_affix_test: PASS (19275 checks)`, 262 s
+- tom3_specials_companions: `tom3_specials_companions_test: PASS (86 checks)`, 4 s
