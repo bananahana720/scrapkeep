@@ -16,6 +16,8 @@ const FLAP_CENTER := Vector3(0.0, 1.71, -0.65)
 const FLAP_PITCH := 0.650
 const FLAP_FRONT_SIZE := Vector3(3.50, 0.97, 1.18)
 const FLAP_FRONT_CENTER := Vector3(0.0, 0.785, 0.79)
+# Shots ask for upright boxes only, so for them the high half is this many steps.
+const FLAP_STEPS := 3
 
 const PLATE_RADIUS := 3.6
 const LEAD := 0.9
@@ -54,6 +56,8 @@ var _plate: MeshInstance3D
 var _plate_at := Vector3.ZERO
 var _laid: LaidPart
 var _flap_owners: Array[int] = []
+# Its low parts without the flap: boxes, which of them are round, reach.
+var _hull_parts := []
 var _side := Vector3.RIGHT
 var _kicker_dir := Vector3.FORWARD
 var _fold_t := 0.0
@@ -130,9 +134,44 @@ func _show_plate() -> void:
 		return
 	var out := _plate.top_level or _fold_t > 0.0
 	_plate.visible = out
-	machine.lend("Part_Flap", out)
+	carry_flap(not out)
+
+
+# What it carries is drawn on it, solid, and known to the shots.
+func carry_flap(on: bool) -> void:
+	machine.lend("Part_Flap", not on)
+	if _flap_owners.is_empty() or is_shape_owner_disabled(_flap_owners[0]) != on:
+		return
 	for part in _flap_owners:
-		shape_owner_set_disabled(part, out)
+		shape_owner_set_disabled(part, not on)
+	if not _hull_parts.is_empty():
+		set_parts(_hull_parts[0], _hull_parts[1], _hull_parts[2])
+
+
+# What the crosshair touches a shot hits, so shots know the flap for as long as it carries it.
+func set_parts(boxes: Array[AABB], drums: Array[bool], reach: float) -> void:
+	_hull_parts = [boxes, drums, reach]
+	if _flap_owners.is_empty() or is_shape_owner_disabled(_flap_owners[0]):
+		super(boxes, drums, reach)
+		return
+	var with_flap: Array[AABB] = boxes.duplicate()
+	var round_ones: Array[bool] = drums.duplicate()
+	for flap in _flap_boxes():
+		with_flap.append(flap)
+		round_ones.append(false)
+		reach = maxf(reach, (flap.get_center().abs() + flap.size * 0.5).length())
+	super(with_flap, round_ones, reach)
+
+
+func _flap_boxes() -> Array[AABB]:
+	var feet := Vector3.DOWN * half_height
+	var out: Array[AABB] = [AABB(FLAP_FRONT_CENTER + feet - FLAP_FRONT_SIZE * 0.5, FLAP_FRONT_SIZE)]
+	var tilt := Transform3D(Basis(Vector3.RIGHT, FLAP_PITCH), FLAP_CENTER + feet)
+	var step := Vector3(FLAP_SIZE.x, FLAP_SIZE.y, FLAP_SIZE.z / FLAP_STEPS)
+	for i in FLAP_STEPS:
+		var along := (i - (FLAP_STEPS - 1) * 0.5) * step.z
+		out.append(tilt * AABB(Vector3(0.0, 0.0, along) - step * 0.5, step))
+	return out
 
 
 static func _parts() -> Dictionary:

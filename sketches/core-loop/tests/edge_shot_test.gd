@@ -8,6 +8,7 @@ const SpatialHash := preload("res://src/combat/spatial_hash.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
+const Flipper := preload("res://src/combat/ramp_flipper.gd")
 const T := preload("res://tests/support/t.gd")
 
 # What the crosshair touches is what the shot hits. The aim ray meets a machine's whole solid body, so a bolt sent at
@@ -26,6 +27,9 @@ const AWAY := 9.0
 const THIN := {"speed": 190.0, "radius": 0.25}
 const FAT := {"speed": 110.0, "radius": 0.55}
 const SIDES := {"front": Vector3.BACK, "behind": Vector3.FORWARD, "side": Vector3.RIGHT}
+
+# Solid parts a machine mounts by itself, in the same rows as Footprint.PARTS.
+const OWN_PARTS := {"ramp_flipper": [[Flipper.FLAP_CENTER, Flipper.FLAP_SIZE], [Flipper.FLAP_FRONT_CENTER, Flipper.FLAP_FRONT_SIZE]]}
 
 const TURNED := ["plated_brute", "ballast_heavy", "prop_crew", "drill_crew"]
 
@@ -70,6 +74,7 @@ func _run() -> void:
 		for degrees: int in [0, 110, 180]:
 			await _nothing_lost(kind, degrees)
 	await _bomb_on_a_corner()
+	await _flap_laid_down()
 	var dish = _game.ctx.spawner.spawn_enemy("deflector", Vector3.UP * HIGH)
 	_t.check("the deflector's shield is no low part", dish.part_boxes.is_empty() and dish.body_reach == 0.0, "")
 	dish.free()
@@ -103,7 +108,7 @@ func _wider(boxes: Array[AABB]) -> Array[AABB]:
 # All in the machine's own space.
 func _outer(kind: String, half_height: float, factor: float, across: Vector3) -> Dictionary:
 	var best := {"far": -INF}
-	for part in Footprint.PARTS[kind]:
+	for part in Footprint.PARTS[kind] + OWN_PARTS.get(kind, []):
 		var half: Vector3 = Vector3(part[1].x, part[1].y * 0.5, part[1].x) if part[1] is Vector2 else part[1] * 0.5
 		var at: Vector3 = part[0] * factor - Vector3.UP * half_height
 		var far: float = at.dot(across) + (half * factor).dot(across.abs())
@@ -249,6 +254,23 @@ func _bolts_without_parts(machine: Node3D, off: bool) -> void:
 		machine.part_boxes = [] as Array[AABB]
 	else:
 		machine.part_boxes = _kept
+
+
+# The flipper's flap lies on the ground during its strike. A shot at the place where it carried it flies on, and lands again
+# once it is back.
+func _flap_laid_down() -> void:
+	var flipper = _game.ctx.spawner.muster(PackMuster.recruit("ramp_flipper"), Vector3.UP * HIGH)
+	await _stand(flipper)
+	var space: PhysicsDirectSpaceState3D = flipper.get_world_3d().direct_space_state
+	var frame: Transform3D = flipper.global_transform
+	var way: Vector3 = (frame.basis * Vector3.FORWARD).normalized()
+	var corner := Flipper.FLAP_FRONT_CENTER + Vector3(Flipper.FLAP_FRONT_SIZE.x * 0.5 - INSIDE, 0.0, 0.0) - Vector3.UP * (flipper.half_height / flipper.body_size)
+	var landed := []
+	for carried: bool in [true, false, true]:
+		flipper.carry_flap(carried)
+		landed.append(_shoot(frame * corner - way * AWAY, way, THIN, 60, space).size())
+	_t.eq("shots at the flap while the flipper carries it, has laid it down, carries it again", landed, [1, 0, 1])
+	flipper.free()
 
 
 # A charge lying against a corner of the prop crew's hull, far outside its round body, goes off on touch.
