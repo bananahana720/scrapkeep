@@ -1,8 +1,17 @@
 extends SceneTree
+# smoke: timeout=300s fixed-fps=120
+# PLANT --plant-deaf-guard -> [world 3 at 60 Hz the Mind takes one blow at every opening of a burst]
+
+# Nothing holds a phase shut against damage. The Waking falls through all four phases as fast as it is hit. The Mind is
+# a clock: a piece of it takes three blows, one to an opening, so a burst cannot skip a turn. What it must never do is
+# open and swallow the blow. A ball heavy enough to be a monster build counts double and needs fewer openings.
+#
+# Evidence limit: hits are TARGET calls, not ball contacts.
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const T := preload("res://tests/support/t.gd")
+const FIGHT_SECONDS := 150
 
 var _t := T.new("boss_phase_hold_test")
 
@@ -15,8 +24,11 @@ func _run() -> void:
 	var previous := Engine.physics_ticks_per_second
 	for hz in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
-		for world in [2, 3]:
-			await _burst(world, hz)
+		await _burst(2, hz)
+		var light: int = await _clockwork(hz, false)
+		if hz == 90:
+			var heavy: int = await _clockwork(hz, true)
+			_t.check("world 3 a monster build needs fewer openings", heavy < light, "%d openings, %d for a light ball" % [heavy, light])
 	Engine.physics_ticks_per_second = previous
 	quit(_t.verdict())
 
@@ -48,3 +60,48 @@ func _burst(world: int, hz: int) -> void:
 			phases == [1, 2, 3, 4] and staggered and boss.routed() and boss.clock < 5.0, str(phases))
 	game.free()
 	await physics_frame
+
+
+# Strikes the Mind on every tick by the way its gloves leave clear. Returns how often its guard opened.
+func _clockwork(hz: int, monster: bool) -> int:
+	var game = Game.new()
+	game.test_mode = true
+	root.add_child(game)
+	while game.flow == null:
+		await physics_frame
+	Harness.boot(game)
+	Harness.enter_world(game, 3)
+	game.run.set_max_hp(100000.0)
+	var boss = Harness.module(game, 3)
+	boss.warden.spec["monster_heft"] = -1.0 if monster else INF
+	var struck := [0]
+	game.ctx.events.world_fact.connect(func(id: String, _at): struck[0] += 1 if id == "mind_struck" else 0)
+	var deaf := T.plant_active("--plant-deaf-guard")
+	var openings := 0
+	var was_open := false
+	var phases := [1]
+	var held := false
+	for tick in hz * FIGHT_SECONDS:
+		var open: bool = boss.guard_open()
+		if open and not was_open:
+			openings += 1
+			if deaf and openings == 2:
+				boss.guard.cover = "sides"
+				Harness.target(boss).close_guard()
+				open = false
+		Harness.hit(boss)
+		was_open = open and boss.guard_open()
+		await physics_frame
+		if not boss.active():
+			break
+		held = held or boss.music_state()["held"]
+		if phases.back() != boss.phase:
+			phases.append(boss.phase)
+	var who := "a monster build" if monster else "a light ball"
+	_t.check("world 3 at %d Hz a burst takes %s through all four phases" % [hz, who],
+			phases == [1, 2, 3, 4] and boss.routed() and not held, "%s in %.1f s" % [phases, boss.clock])
+	_t.check("world 3 at %d Hz the Mind takes one blow at every opening of a burst%s" % [hz, " by a monster build" if monster else ""],
+			struck[0] == openings and openings > 0, "%d blows, %d openings" % [struck[0], openings])
+	game.free()
+	await physics_frame
+	return openings
