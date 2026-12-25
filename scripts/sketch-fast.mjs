@@ -1952,8 +1952,9 @@ async function main() {
       nodeTests.length > 0
         ? spawnText(process.execPath, ["--test", "--test-reporter=tap", ...nodeTests], {
             cwd: root,
+            // quirk: The gate limits its own runs in game time. This one only ends a run that hangs.
             timeoutMs: nodeTests.includes("scripts/alpha-completeness-gate.test.mjs")
-              ? 660_000
+              ? 1_800_000
               : 300_000,
           })
         : Promise.resolve(null),

@@ -732,6 +732,7 @@ static func fling_parts(rows: Array, parent: Node, direction: Vector3, land := C
 		var world := view.transform
 		var rolls: bool = held[i].rolls and land.is_valid()
 		var piece := MeshInstance3D.new()
+		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(piece)
 		var box := _hold(piece, view, world, rolls)
 		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
