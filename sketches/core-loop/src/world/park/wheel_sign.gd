@@ -1,8 +1,9 @@
 extends Node3D
 
-# Wind-driven signal rig bolted to the crown of an Islands Warden rope wheel arch.
+# Wind-driven signal rig bolted to the frame of an Islands Warden rope wheel arch.
 # Origin sits at wheel.mouth under Basis.looking_at(way) (+Z faces the approaching bowl, -Z follows the cable).
-# Everything starts above y = 7.45 m (11+ m above ground), clear of ball reach and the 7 m ring opening.
+# Everything starts above the ball's reach on the arch frame, clear of the 7 m ring and the rotating hemp hoops.
+# Public API: run(on: bool), ball_away(metres: float).
 
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
@@ -18,211 +19,303 @@ const TEX_ROPE_RGH := "res://assets/textures/pbr/w3_tarred_rope_roughness.png"
 const TEX_IRON_NRM := "res://assets/textures/pbr/w3_cast_bronze_normal.png"
 const TEX_IRON_RGH := "res://assets/textures/pbr/w3_cast_bronze_roughness.png"
 
-# Material tones: raw linen, earthy ochre-tan, tarred hemp, dark forged iron (no red, no amber, no glow).
-const COL_LINEN := Color(0.95, 0.91, 0.82)
-const COL_OCHRE := Color(0.56, 0.44, 0.28)
-const COL_TAR := Color(0.12, 0.12, 0.12)
+# High-contrast neutral signal tones: raw linen + deep tarred charcoal, weathered ash, forged iron.
+# No red, no amber, no teal, no glow.
+const COL_LINEN := Color(0.96, 0.93, 0.85)
+const COL_TAR := Color(0.11, 0.11, 0.10)
 const COL_IRON := Color(0.17, 0.18, 0.19)
-const COL_ASH := Color(0.78, 0.72, 0.62)
-const COL_HEMP := Color(0.32, 0.28, 0.22)
+const COL_ASH := Color(0.76, 0.70, 0.59)
+const COL_HEMP := Color(0.30, 0.26, 0.20)
 
-# Geometry anchored on the arch crown at z = -0.2 m (clear of the rotating hemp hoops at z = +1.1, +3.3 m).
+# Frame anchor plane: behind the rotating hemp hoops (which sit at z = +1.1, +3.3 m).
 const MAST_Z := -0.2
-const ARCH_R := 8.15
-const PIVOT_Y := 8.95
-const MAST_H := 21.0
-const CROSS_YARD_Y := 9.8
-const CROSS_YARD_W := 8.6
-const ROTOR_Y := 19.6
-const ROTOR_Z := 0.85
-const ROTOR_R := 7.6
+
+# Variant (a): single canted derrick mast off the arch's right flank (cable-exit side, |x| >= 6.4 m).
+const A_LOW_X := 7.8
+const A_LOW_Y := 2.8
+const A_HIGH_X := 6.4
+const A_HIGH_Y := 5.5
+const A_MAST_X := 25.0
+const A_MAST_Y := 10.6
+const A_MAST_H := 18.0
+const A_ROTOR_Y := 14.2
+const A_ROTOR_R := 7.6
+const A_YARD_Y := 5.2
+const A_YARD_W := 8.2
+
+# Variant (b): twin shorter gatepost masts bracketed symmetrically off both arch flanks (|x| >= 6.4 m).
+const B_LOW_X := 7.8
+const B_LOW_Y := 2.8
+const B_HIGH_X := 6.4
+const B_HIGH_Y := 5.5
+const B_MAST_X := 16.8
+const B_MAST_Y := 8.8
+const B_MAST_H := 13.0
+const B_ROTOR_Y := 10.4
+const B_ROTOR_R := 5.4
+const B_YARD_Y := 4.3
+const B_YARD_W := 5.6
+
 const BLADE_COUNT := 4
+const SPIN_RAD_S := 3.0
+const CALM_SPIN_RAD_S := 0.75
+const BALL_BOOST_M := 40.0
+const BALL_BOOST_MAX := 1.5
+const COAST_DECEL := 3.2
+const SPIN_ACCEL := 4.5
+const DEPLOY_SPEED := 0.72
+const STOW_PITCH_RAD := -1.68
+const SWAY_SPEED := 2.4
 
-# Motion parameters.
-const SPIN_RAD_S := 0.95
-const CALM_SPIN_RAD_S := 0.24
-const STOW_PITCH_RAD := -1.50
-const DEPLOY_SPEED := 1.25
-const SWAY_SPEED := 1.85
-
+var _variant := "a"
 var _mats := {}
 var _meshes := {}
 
 var _on := true
 var _deploy := 1.0
+var _spin_speed := SPIN_RAD_S
 var _spin_phase := 0.0
+var _ball_m := INF
 var _sway_t := 0.0
-var _boom: Node3D
-var _rotor: Node3D
-var _sail_ring: Node3D
-var _banner: Node3D
+var _units: Array[Dictionary] = []
 
 
 func run(on: bool) -> void:
+	if on == _on and is_inside_tree():
+		return
 	_on = on
 	if not is_inside_tree():
 		_deploy = 1.0 if on else 0.0
-		if is_instance_valid(_boom):
+		_spin_speed = _target_spin() if on else 0.0
+		if not _units.is_empty():
 			_apply_pose()
 
 
+func ball_away(metres: float) -> void:
+	_ball_m = maxf(0.0, metres)
+
+
 func _ready() -> void:
-	if _boom != null:
+	if not _units.is_empty():
 		return
 	_ensure_assets()
-	_build_saddle()
-	_boom = Node3D.new()
-	_boom.name = "SignalBoom"
-	_boom.position = Vector3(0.0, PIVOT_Y, MAST_Z)
-	add_child(_boom)
-	_build_mast()
-	_build_banner()
-	_build_rotor()
+	if _variant == "b":
+		_build_gatepost(-1.0)
+		_build_gatepost(1.0)
+	else:
+		_build_side_derrick()
 	_deploy = 1.0 if _on else 0.0
+	_spin_speed = _target_spin() if _on else 0.0
 	_spin_phase = fposmod(absf(global_position.x * 0.13 + global_position.z * 0.07), TAU)
 	_sway_t = _spin_phase * 1.7
 	_apply_pose()
 
 
 func _process(delta: float) -> void:
-	if _boom == null:
+	if _units.is_empty():
 		return
-	var target := 1.0 if _on else 0.0
-	var changed := not is_equal_approx(_deploy, target)
-	if changed:
-		_deploy = move_toward(_deploy, target, delta * DEPLOY_SPEED)
-	if _deploy <= 0.0001 and not changed:
+	var target_spin := _target_spin() if _on else 0.0
+	var rate := SPIN_ACCEL if _on else COAST_DECEL
+	if not is_equal_approx(_spin_speed, target_spin):
+		_spin_speed = move_toward(_spin_speed, target_spin, delta * rate)
+	# At run(false), let the last turn run down before the boom folds.
+	var target_deploy := 1.0 if _on else 0.0
+	var folding_allowed := _on or _spin_speed <= 0.45
+	var changed := false
+	if folding_allowed and not is_equal_approx(_deploy, target_deploy):
+		_deploy = move_toward(_deploy, target_deploy, delta * DEPLOY_SPEED)
+		changed = true
+	if _deploy <= 0.0001 and _spin_speed <= 0.0001 and not changed:
 		return
+	_spin_phase = fposmod(_spin_phase + _spin_speed * delta, TAU)
 	var calm := MotionPrefs.reduced_motion
-	var spin_rate := (CALM_SPIN_RAD_S if calm else SPIN_RAD_S) * _deploy
-	_spin_phase = fposmod(_spin_phase + spin_rate * delta, TAU)
-	_sway_t = fposmod(_sway_t + (0.6 if calm else SWAY_SPEED) * delta, TAU * 8.0)
+	_sway_t = fposmod(_sway_t + (0.7 if calm else SWAY_SPEED) * delta, TAU * 8.0)
 	_apply_pose()
+
+
+func _target_spin() -> float:
+	var base := CALM_SPIN_RAD_S if MotionPrefs.reduced_motion else SPIN_RAD_S
+	if is_inf(_ball_m) or _ball_m >= BALL_BOOST_M:
+		return base
+	var close := 1.0 - smoothstep(0.0, BALL_BOOST_M, _ball_m)
+	return base * lerpf(1.0, BALL_BOOST_MAX, close)
 
 
 func _apply_pose() -> void:
 	var eased := smoothstep(0.0, 1.0, _deploy)
-	_boom.rotation.x = lerpf(STOW_PITCH_RAD, 0.0, eased)
-	if is_instance_valid(_rotor):
-		_rotor.rotation.z = _spin_phase
-	if is_instance_valid(_sail_ring):
+	var calm := MotionPrefs.reduced_motion
+	for u: Dictionary in _units:
+		var boom: Node3D = u["boom"]
+		var rotor: Node3D = u["rotor"]
+		var sail_ring: Node3D = u["sail_ring"]
+		var banner: Node3D = u["banner"]
+		var spin_dir: float = u["spin_dir"]
+		boom.rotation.x = lerpf(STOW_PITCH_RAD, 0.0, eased)
+		rotor.rotation.z = _spin_phase * spin_dir
 		var furl := lerpf(0.16, 1.0, eased)
-		_sail_ring.scale = Vector3(1.0, 1.0, 1.0)
-		for i in _sail_ring.get_child_count():
-			var sail := _sail_ring.get_child(i) as Node3D
+		for i in sail_ring.get_child_count():
+			var sail := sail_ring.get_child(i) as Node3D
 			sail.scale = Vector3(1.0, furl, 1.0)
-	if is_instance_valid(_banner):
-		var drop_y := lerpf(0.20, 1.0, eased)
-		var sway := (0.015 if MotionPrefs.reduced_motion else 0.085) * eased
-		_banner.scale = Vector3(1.0, drop_y, 1.0)
-		_banner.rotation.x = sin(_sway_t) * sway + 0.04 * eased
+		var drop_y := lerpf(0.18, 1.0, eased)
+		var sway := (0.015 if calm else 0.095) * eased
+		banner.scale = Vector3(1.0, drop_y, 1.0)
+		banner.rotation.x = sin(_sway_t + spin_dir) * sway + 0.05 * eased
 
 
-func _build_saddle() -> void:
-	var saddle := MeshInstance3D.new()
-	saddle.name = "CrownSaddle"
-	saddle.mesh = _meshes["saddle"]
-	saddle.material_override = _mats["iron"]
-	saddle.position = Vector3(0.0, 0.0, MAST_Z)
-	saddle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(saddle)
-	var straps := MeshInstance3D.new()
-	straps.name = "CrownStraps"
-	straps.mesh = _meshes["straps"]
-	straps.material_override = _mats["rope"]
-	straps.position = Vector3(0.0, 0.0, MAST_Z)
-	straps.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(straps)
+# Variant (a): single sturdy flank-mounted outrigger bracket + tall mast on the right side of the wheel arch.
+func _build_side_derrick() -> void:
+	var pivot := Vector3(A_MAST_X, A_MAST_Y, MAST_Z)
+	_add_bracket("SideBracket", Vector3(A_LOW_X, A_LOW_Y, MAST_Z), Vector3(A_HIGH_X, A_HIGH_Y, MAST_Z), pivot, 1.0)
+	_add_unit("SideMast", pivot, A_MAST_H, A_ROTOR_Y, A_ROTOR_R, A_YARD_Y, A_YARD_W, 1.0, true)
 
 
-func _build_mast() -> void:
-	var spar := MeshInstance3D.new()
-	spar.name = "MastSpar"
-	spar.mesh = _meshes["mast_ash"]
-	spar.material_override = _mats["ash"]
-	spar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_boom.add_child(spar)
-	var iron := MeshInstance3D.new()
-	iron.name = "MastIron"
-	iron.mesh = _meshes["mast_iron"]
-	iron.material_override = _mats["iron"]
-	iron.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_boom.add_child(iron)
-	var rope := MeshInstance3D.new()
-	rope.name = "MastLashings"
-	rope.mesh = _meshes["mast_rope"]
-	rope.material_override = _mats["rope"]
-	rope.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_boom.add_child(rope)
+# Variant (b): twin shorter gatepost masts bracketed symmetrically off the wheel's free flanks.
+func _build_gatepost(side: float) -> void:
+	var tag := "Right" if side > 0.0 else "Left"
+	var pivot := Vector3(side * B_MAST_X, B_MAST_Y, MAST_Z)
+	_add_bracket(tag + "Bracket", Vector3(side * B_LOW_X, B_LOW_Y, MAST_Z), Vector3(side * B_HIGH_X, B_HIGH_Y, MAST_Z), pivot, side)
+	_add_unit(tag + "Mast", pivot, B_MAST_H, B_ROTOR_Y, B_ROTOR_R, B_YARD_Y, B_YARD_W, side, false)
 
 
-func _build_banner() -> void:
-	_banner = Node3D.new()
-	_banner.name = "SignalBanner"
-	_banner.position = Vector3(0.0, CROSS_YARD_Y - 0.32, 0.14)
-	_boom.add_child(_banner)
-	var cloth := MeshInstance3D.new()
-	cloth.name = "BannerCloth"
-	cloth.mesh = _meshes["banner_cloth"]
-	cloth.material_override = _mats["cloth"]
-	cloth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_banner.add_child(cloth)
+func _add_bracket(node_name: String, shoulder: Vector3, crown: Vector3, pivot: Vector3, side: float) -> void:
+	var st_iron := SurfaceTool.new()
+	st_iron.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st_ash := SurfaceTool.new()
+	st_ash.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st_rope := SurfaceTool.new()
+	st_rope.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	# Heavy clamped iron collar gripping the arch shoulder + upper tie lug (above ball reach).
+	_add_box(st_iron, shoulder, Vector3(1.35, 1.35, 1.72))
+	_add_box(st_iron, crown, Vector3(1.05, 0.95, 1.55))
+	# Pivot yoke ears + axle pin at the outer mast base.
+	_add_box(st_iron, pivot + Vector3(-0.62, 0.05, 0.0), Vector3(0.28, 1.05, 1.15))
+	_add_box(st_iron, pivot + Vector3(0.62, 0.05, 0.0), Vector3(0.28, 1.05, 1.15))
+	_add_cyl(st_iron, pivot + Vector3(-0.98, 0.05, 0.0), pivot + Vector3(0.98, 0.05, 0.0), 0.20, 0.20, 8)
+
+	# Twin triangulated ash outrigger beams from shoulder & crown out to the pivot block.
+	var low_out := pivot + Vector3(-side * 0.45, -0.35, 0.0)
+	var high_out := pivot + Vector3(-side * 0.45, 0.35, 0.0)
+	_add_cyl(st_ash, shoulder + Vector3(0.0, -0.35, -0.38), low_out + Vector3(0.0, 0.0, -0.38), 0.26, 0.22, 8)
+	_add_cyl(st_ash, shoulder + Vector3(0.0, -0.35, 0.38), low_out + Vector3(0.0, 0.0, 0.38), 0.26, 0.22, 8)
+	_add_cyl(st_ash, crown + Vector3(0.0, 0.12, 0.0), high_out, 0.22, 0.19, 8)
+	# Diagonal truss web struts connecting the upper and lower outrigger beams.
+	var segs := 3 if absf(pivot.x) > 20.0 else 2
+	for k in segs:
+		var t0 := float(k) / float(segs)
+		var t1 := float(k + 1) / float(segs)
+		var pa := (shoulder + Vector3(0.0, -0.35, 0.0)).lerp(low_out, t0)
+		var pb := crown.lerp(high_out, t0)
+		var pc := (shoulder + Vector3(0.0, -0.35, 0.0)).lerp(low_out, t1)
+		_add_cyl(st_ash, pa, pb, 0.11, 0.11, 6)
+		_add_cyl(st_ash, pb, pc, 0.10, 0.10, 6)
+		# Iron gusset bands at truss joints.
+		_add_box(st_iron, pb, Vector3(0.38, 0.38, 0.72))
+
+	# Taut hemp tension backstays along the upper chord.
+	_add_cyl(st_rope, crown + Vector3(0.0, 0.36, -0.25), high_out + Vector3(0.0, 0.26, -0.25), 0.08, 0.08, 6)
+	_add_cyl(st_rope, crown + Vector3(0.0, 0.36, 0.25), high_out + Vector3(0.0, 0.26, 0.25), 0.08, 0.08, 6)
+
+	var holder := Node3D.new()
+	holder.name = node_name
+	add_child(holder)
+	_add_mesh(holder, "Iron", st_iron.commit(), _mats["iron"])
+	_add_mesh(holder, "Ash", st_ash.commit(), _mats["ash"])
+	_add_mesh(holder, "Rope", st_rope.commit(), _mats["rope"])
 
 
-func _build_rotor() -> void:
-	_rotor = Node3D.new()
-	_rotor.name = "WindRotor"
-	_rotor.position = Vector3(0.0, ROTOR_Y, ROTOR_Z)
-	_boom.add_child(_rotor)
-	var spars := MeshInstance3D.new()
-	spars.name = "RotorSpars"
-	spars.mesh = _meshes["rotor_ash"]
-	spars.material_override = _mats["ash"]
-	spars.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_rotor.add_child(spars)
-	var iron := MeshInstance3D.new()
-	iron.name = "RotorIron"
-	iron.mesh = _meshes["rotor_iron"]
-	iron.material_override = _mats["iron"]
-	iron.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_rotor.add_child(iron)
-	var guys := MeshInstance3D.new()
-	guys.name = "RotorRigging"
-	guys.mesh = _meshes["rotor_rope"]
-	guys.material_override = _mats["rope"]
-	guys.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_rotor.add_child(guys)
-	_sail_ring = Node3D.new()
-	_sail_ring.name = "RotorSails"
-	_rotor.add_child(_sail_ring)
+func _add_unit(
+	node_name: String,
+	pivot: Vector3,
+	mast_h: float,
+	rotor_y: float,
+	rotor_r: float,
+	yard_y: float,
+	yard_w: float,
+	spin_dir: float,
+	big: bool,
+) -> void:
+	var boom := Node3D.new()
+	boom.name = node_name + "Boom"
+	boom.position = pivot
+	add_child(boom)
+
+	var st_ash := SurfaceTool.new()
+	st_ash.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st_iron := SurfaceTool.new()
+	st_iron.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st_rope := SurfaceTool.new()
+	st_rope.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var r_bot := 0.42 if big else 0.34
+	var r_top := 0.20 if big else 0.17
+	_add_cyl(st_ash, Vector3(0.0, -0.3, 0.0), Vector3(0.0, mast_h, 0.0), r_bot, r_top, 10)
+	_add_cyl(st_ash, Vector3(-yard_w * 0.5, yard_y, 0.14), Vector3(yard_w * 0.5, yard_y, 0.14), 0.19, 0.19, 8)
+	for sx: float in [-1.0, 1.0]:
+		_add_cyl(st_ash, Vector3(sx * 0.34, yard_y - 2.3, 0.04), Vector3(sx * yard_w * 0.32, yard_y - 0.1, 0.14), 0.11, 0.09, 6)
+		_add_cyl(st_rope, Vector3(sx * yard_w * 0.46, yard_y + 0.06, 0.14), Vector3(0.0, yard_y + 2.8, 0.0), 0.06, 0.06, 6)
+	_add_cyl(st_iron, Vector3(0.0, -0.35, 0.0), Vector3(0.0, 1.0, 0.0), r_bot + 0.10, r_bot + 0.06, 10)
+	for h_frac: float in [0.22, 0.48, 0.72, 0.90]:
+		var hh := mast_h * h_frac
+		var hr := lerpf(r_bot, r_top, h_frac) + 0.055
+		_add_cyl(st_iron, Vector3(0.0, hh - 0.18, 0.0), Vector3(0.0, hh + 0.18, 0.0), hr, hr, 10)
+	_add_box(st_iron, Vector3(0.0, rotor_y, 0.30), Vector3(1.05, 1.12, 1.05))
+	_add_cyl(st_iron, Vector3(0.0, rotor_y, 0.0), Vector3(0.0, rotor_y, 1.32), 0.32, 0.28, 10)
+	_add_box(st_iron, Vector3(0.0, yard_y, 0.06), Vector3(0.76, 0.56, 0.66))
+	_add_cyl(st_iron, Vector3(0.0, mast_h - 0.12, 0.0), Vector3(0.0, mast_h + 0.92, 0.0), r_top + 0.05, 0.05, 8)
+	_add_mesh(boom, "MastAsh", st_ash.commit(), _mats["ash"])
+	_add_mesh(boom, "MastIron", st_iron.commit(), _mats["iron"])
+	_add_mesh(boom, "MastRope", st_rope.commit(), _mats["rope"])
+
+	var banner := Node3D.new()
+	banner.name = node_name + "Banner"
+	banner.position = Vector3(0.0, yard_y - 0.26, 0.16)
+	boom.add_child(banner)
+	var bh := 5.6 if big else 4.2
+	_add_mesh(banner, "BannerCloth", _make_banner_mesh(yard_w * 0.88, bh), _mats["cloth"])
+
+	var rotor := Node3D.new()
+	rotor.name = node_name + "Rotor"
+	rotor.position = Vector3(0.0, rotor_y, 0.82)
+	boom.add_child(rotor)
+	_add_mesh(rotor, "RotorAsh", _make_rotor_ash_mesh(rotor_r), _mats["ash"])
+	_add_mesh(rotor, "RotorIron", _make_rotor_iron_mesh(rotor_r), _mats["iron"])
+	_add_mesh(rotor, "RotorRope", _make_rotor_rope_mesh(rotor_r), _mats["rope"])
+
+	var sail_ring := Node3D.new()
+	sail_ring.name = node_name + "Sails"
+	rotor.add_child(sail_ring)
+	var light_mesh := _make_blade_mesh(rotor_r, false)
+	var dark_mesh := _make_blade_mesh(rotor_r, true)
 	for i in BLADE_COUNT:
-		var blade := MeshInstance3D.new()
-		blade.name = "Sail%d" % (i + 1)
-		blade.mesh = _meshes["blade_cloth"]
-		blade.material_override = _mats["cloth"]
+		var blade := _add_mesh(sail_ring, "Sail%d" % (i + 1), dark_mesh if i == 0 else light_mesh, _mats["cloth"])
 		blade.rotation.z = TAU * float(i) / float(BLADE_COUNT)
-		blade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_sail_ring.add_child(blade)
+
+	_units.append({
+		"boom": boom,
+		"rotor": rotor,
+		"sail_ring": sail_ring,
+		"banner": banner,
+		"spin_dir": spin_dir,
+	})
+
+
+func _add_mesh(parent: Node3D, node_name: String, mesh: ArrayMesh, mat: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = node_name
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
 
 
 func _ensure_assets() -> void:
 	if not _mats.is_empty():
 		return
 	_mats["cloth"] = _make_cloth_mat()
-	_mats["ash"] = _make_pbr_mat(TEX_ASH_ALB, TEX_ASH_NRM, TEX_ASH_RGH, COL_ASH, 0.90, 0.0, 0.65, false)
-	_mats["rope"] = _make_pbr_mat(TEX_ROPE_ALB, TEX_ROPE_NRM, TEX_ROPE_RGH, COL_HEMP, 0.96, 0.0, 0.85, false)
-	_mats["iron"] = _make_pbr_mat("", TEX_IRON_NRM, TEX_IRON_RGH, COL_IRON, 0.56, 0.72, 0.45, false)
-
-	_meshes["saddle"] = _make_saddle_mesh()
-	_meshes["straps"] = _make_saddle_straps_mesh()
-	_meshes["mast_ash"] = _make_mast_ash_mesh()
-	_meshes["mast_iron"] = _make_mast_iron_mesh()
-	_meshes["mast_rope"] = _make_mast_rope_mesh()
-	_meshes["banner_cloth"] = _make_banner_mesh()
-	_meshes["rotor_ash"] = _make_rotor_ash_mesh()
-	_meshes["rotor_iron"] = _make_rotor_iron_mesh()
-	_meshes["rotor_rope"] = _make_rotor_rope_mesh()
-	_meshes["blade_cloth"] = _make_blade_mesh()
+	_mats["ash"] = _make_pbr_mat(TEX_ASH_ALB, TEX_ASH_NRM, TEX_ASH_RGH, COL_ASH, 0.90, 0.0, 0.65)
+	_mats["rope"] = _make_pbr_mat(TEX_ROPE_ALB, TEX_ROPE_NRM, TEX_ROPE_RGH, COL_HEMP, 0.96, 0.0, 0.85)
+	_mats["iron"] = _make_pbr_mat("", TEX_IRON_NRM, TEX_IRON_RGH, COL_IRON, 0.56, 0.72, 0.45)
 
 
 static func _make_cloth_mat() -> StandardMaterial3D:
@@ -232,7 +325,7 @@ static func _make_cloth_mat() -> StandardMaterial3D:
 	mat.albedo_texture = load(TEX_SAIL_ALB) as Texture2D
 	mat.normal_enabled = true
 	mat.normal_texture = load(TEX_SAIL_NRM) as Texture2D
-	mat.normal_scale = 0.45
+	mat.normal_scale = 0.40
 	mat.roughness = 0.95
 	mat.roughness_texture = load(TEX_SAIL_RGH) as Texture2D
 	mat.metallic = 0.0
@@ -243,7 +336,7 @@ static func _make_cloth_mat() -> StandardMaterial3D:
 	return mat
 
 
-static func _make_pbr_mat(alb: String, nrm: String, rgh: String, tint: Color, rough: float, metal: float, nrm_depth: float, cull_off: bool) -> StandardMaterial3D:
+static func _make_pbr_mat(alb: String, nrm: String, rgh: String, tint: Color, rough: float, metal: float, nrm_depth: float) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = tint
 	if alb != "":
@@ -258,100 +351,18 @@ static func _make_pbr_mat(alb: String, nrm: String, rgh: String, tint: Color, ro
 	mat.metallic = metal
 	mat.metallic_specular = 0.14 if metal < 0.1 else 0.45
 	mat.emission_enabled = false
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED if cull_off else BaseMaterial3D.CULL_BACK
 	mat.uv1_triplanar = true
 	mat.uv1_scale = Vector3.ONE * 0.45
 	return mat
 
 
-# Fixed dark-iron saddle hugging the ash arch crown from y = 7.45..9.15 m (clear of the 7.0 m opening).
-static func _make_saddle_mesh() -> ArrayMesh:
+# Swallowtail signal banner with bold dark/light horizontal stripes (no red, amber, or teal).
+static func _make_banner_mesh(width: float, total_h: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# Central saddle block astride the crown.
-	_add_box(st, Vector3(0.0, 8.38, 0.0), Vector3(2.2, 0.78, 1.75))
-	# Twin pivot ears holding the mast hinge pin.
-	_add_box(st, Vector3(-0.78, PIVOT_Y, 0.0), Vector3(0.32, 1.12, 1.18))
-	_add_box(st, Vector3(0.78, PIVOT_Y, 0.0), Vector3(0.32, 1.12, 1.18))
-	# Horizontal hinge axle pin.
-	_add_cyl(st, Vector3(-1.12, PIVOT_Y, 0.0), Vector3(1.12, PIVOT_Y, 0.0), 0.22, 0.22, 10)
-	# Twin curved iron cheek braces hugging down the arch rim.
-	for sx: float in [-1.0, 1.0]:
-		var p0 := Vector3(sx * 1.05, 8.35, 0.0)
-		var p1 := Vector3(sx * 2.55, 7.72, 0.0)
-		_add_box_between(st, p0, p1, 0.48, 1.62)
-		# Bolt bosses on both bowl and cable faces.
-		for sz: float in [-0.84, 0.84]:
-			_add_box(st, Vector3(sx * 2.35, 7.80, sz), Vector3(0.28, 0.28, 0.14))
-			_add_box(st, Vector3(sx * 1.25, 8.26, sz), Vector3(0.28, 0.28, 0.14))
-	return st.commit()
-
-
-static func _make_saddle_straps_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for sx: float in [-1.0, 1.0]:
-		var p := Vector3(sx * 2.05, 7.92, 0.0)
-		_add_cyl(st, p + Vector3(0.0, 0.0, -0.92), p + Vector3(0.0, 0.0, 0.92), 0.34, 0.34, 8)
-	return st.commit()
-
-
-# Tapered ash mast spar + horizontal cross-yard for the hanging signal cloth.
-static func _make_mast_ash_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_add_cyl(st, Vector3(0.0, -0.3, 0.0), Vector3(0.0, MAST_H, 0.0), 0.46, 0.22, 10)
-	_add_cyl(st, Vector3(-CROSS_YARD_W * 0.5, CROSS_YARD_Y, 0.12), Vector3(CROSS_YARD_W * 0.5, CROSS_YARD_Y, 0.12), 0.22, 0.22, 8)
-	# Twin angled timber knee struts up to the cross-yard.
-	for sx: float in [-1.0, 1.0]:
-		_add_cyl(st, Vector3(sx * 0.38, 6.9, 0.05), Vector3(sx * 2.75, CROSS_YARD_Y - 0.1, 0.12), 0.14, 0.12, 6)
-	return st.commit()
-
-
-# Iron mast bands, collar socket, axle housing at the rotor hub, and cross-yard tip caps.
-static func _make_mast_iron_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# Base socket sleeve.
-	_add_cyl(st, Vector3(0.0, -0.35, 0.0), Vector3(0.0, 1.15, 0.0), 0.56, 0.52, 10)
-	# Structural hoops up the spar.
-	for h: float in [4.2, 8.1, 11.4, 15.2, 18.2]:
-		var r := lerpf(0.46, 0.22, h / MAST_H) + 0.06
-		_add_cyl(st, Vector3(0.0, h - 0.22, 0.0), Vector3(0.0, h + 0.22, 0.0), r, r, 10)
-	# Rotor axle housing & forward bearing stub.
-	_add_box(st, Vector3(0.0, ROTOR_Y, 0.32), Vector3(1.18, 1.24, 1.18))
-	_add_cyl(st, Vector3(0.0, ROTOR_Y, 0.0), Vector3(0.0, ROTOR_Y, ROTOR_Z + 0.55), 0.34, 0.30, 10)
-	# Cross-yard clamp & end caps.
-	_add_box(st, Vector3(0.0, CROSS_YARD_Y, 0.06), Vector3(0.84, 0.62, 0.72))
-	for sx: float in [-1.0, 1.0]:
-		_add_cyl(st, Vector3(sx * (CROSS_YARD_W * 0.5 - 0.35), CROSS_YARD_Y, 0.12), Vector3(sx * (CROSS_YARD_W * 0.5 + 0.18), CROSS_YARD_Y, 0.12), 0.27, 0.25, 8)
-	# Mast finial cap.
-	_add_cyl(st, Vector3(0.0, MAST_H - 0.15, 0.0), Vector3(0.0, MAST_H + 1.05, 0.0), 0.28, 0.06, 8)
-	return st.commit()
-
-
-# Hemp shrouds/stays stabilizing the cross-yard and lower spar.
-static func _make_mast_rope_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for sx: float in [-1.0, 1.0]:
-		_add_cyl(st, Vector3(sx * 3.85, CROSS_YARD_Y + 0.08, 0.12), Vector3(0.0, 13.4, 0.0), 0.065, 0.065, 6)
-		_add_cyl(st, Vector3(sx * 1.95, 0.15, 0.0), Vector3(sx * 0.28, 6.2, 0.0), 0.075, 0.075, 6)
-	# Yard lashing wraps.
-	for lx: float in [-3.4, -1.9, 1.9, 3.4]:
-		_add_cyl(st, Vector3(lx - 0.12, CROSS_YARD_Y, 0.12), Vector3(lx + 0.12, CROSS_YARD_Y, 0.12), 0.26, 0.26, 6)
-	return st.commit()
-
-
-# Swallowtail canvas signal cloth hanging below the cross-yard.
-# Flat per-cell colours keep dark tarred hem, raw linen body, and ochre-tan band razor-sharp (no muddy bleed).
-static func _make_banner_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var half_w := CROSS_YARD_W * 0.43
-	var total_h := 6.8
-	var cols := 10
-	var rows := 12
+	var half_w := width * 0.5
+	var cols := 8
+	var rows := 8
 	var verts: Array[Vector3] = []
 	var uvs: Array[Vector2] = []
 	for j in rows + 1:
@@ -359,66 +370,57 @@ static func _make_banner_mesh() -> ArrayMesh:
 		for i in cols + 1:
 			var u := float(i) / float(cols)
 			var x := lerpf(-half_w, half_w, u)
-			var notch := 1.45 * (1.0 - absf(u * 2.0 - 1.0)) * smoothstep(0.65, 1.0, v)
+			var notch := total_h * 0.20 * (1.0 - absf(u * 2.0 - 1.0)) * smoothstep(0.68, 1.0, v)
 			var y := -(v * total_h - notch)
-			var belly := 0.55 * sin(PI * v) * (1.0 - pow(absf(u * 2.0 - 1.0), 2.5))
+			var belly := 0.48 * sin(PI * v) * (1.0 - pow(absf(u * 2.0 - 1.0), 2.5))
 			verts.append(Vector3(x, y, belly))
 			uvs.append(Vector2(u, v))
 	for j in rows:
-		var vc := (float(j) + 0.5) / float(rows)
+		var stripe := (j / 2) % 2
+		var cell_col := COL_TAR if stripe == 0 else COL_LINEN
 		for i in cols:
-			var uc := (float(i) + 0.5) / float(cols)
 			var a := j * (cols + 1) + i
 			var b := a + 1
 			var c := a + cols + 1
 			var d := c + 1
-			var cell_col := COL_LINEN
-			if i == 0 or i == cols - 1 or j == 0 or j == rows - 1:
-				cell_col = COL_TAR
-			elif vc >= 0.34 and vc <= 0.62 and uc > 0.1 and uc < 0.9:
-				cell_col = COL_OCHRE
-			_add_colored_quad(st, verts[a], verts[b], verts[d], verts[c], uvs[a], uvs[b], uvs[d], uvs[c], cell_col, cell_col, cell_col, cell_col)
+			_add_colored_quad(st, verts[a], verts[b], verts[d], verts[c], uvs[a], uvs[b], uvs[d], uvs[c], cell_col)
 	return st.commit()
 
 
-# Four radial ash spars for the spinning wind-signal rotor.
-static func _make_rotor_ash_mesh() -> ArrayMesh:
+static func _make_rotor_ash_mesh(rotor_r: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var w_scale := rotor_r / A_ROTOR_R
 	for i in BLADE_COUNT:
 		var a := TAU * float(i) / float(BLADE_COUNT)
 		var dir := Vector3(cos(a), sin(a), 0.0)
-		_add_cyl(st, dir * 0.72, dir * ROTOR_R, 0.24, 0.13, 8)
-		# Cross-battens holding the canvas sails taut.
+		_add_cyl(st, dir * 0.65, dir * rotor_r, 0.23, 0.13, 8)
 		var side := Vector3(-sin(a), cos(a), 0.0)
-		for f: float in [0.40, 0.70, 0.95]:
-			var p := dir * (ROTOR_R * f)
-			var w := lerpf(1.4, 2.7, f)
+		for f: float in [0.36, 0.68, 0.94]:
+			var p := dir * (rotor_r * f)
+			var w := lerpf(2.2, 4.4, f) * w_scale
 			_add_cyl(st, p - side * 0.18, p + side * w, 0.09, 0.07, 6)
 	return st.commit()
 
 
-static func _make_rotor_iron_mesh() -> ArrayMesh:
+static func _make_rotor_iron_mesh(rotor_r: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# Heavy iron hub wheel + rim ring + nose cap.
-	_add_cyl(st, Vector3(0.0, 0.0, -0.38), Vector3(0.0, 0.0, 0.56), 1.02, 0.96, 12)
-	_add_cyl(st, Vector3(0.0, 0.0, 0.56), Vector3(0.0, 0.0, 0.98), 0.48, 0.26, 10)
-	# Tip ferrules & root collars on each spar.
+	_add_cyl(st, Vector3(0.0, 0.0, -0.34), Vector3(0.0, 0.0, 0.56), 0.96, 0.90, 12)
+	_add_cyl(st, Vector3(0.0, 0.0, 0.56), Vector3(0.0, 0.0, 0.96), 0.45, 0.24, 10)
 	for i in BLADE_COUNT:
 		var a := TAU * float(i) / float(BLADE_COUNT)
 		var dir := Vector3(cos(a), sin(a), 0.0)
-		_add_cyl(st, dir * 0.85, dir * 1.65, 0.30, 0.28, 8)
-		_add_cyl(st, dir * (ROTOR_R - 0.55), dir * (ROTOR_R + 0.16), 0.17, 0.15, 8)
+		_add_cyl(st, dir * 0.80, dir * 1.50, 0.29, 0.26, 8)
+		_add_cyl(st, dir * (rotor_r - 0.50), dir * (rotor_r + 0.16), 0.17, 0.15, 8)
 	return st.commit()
 
 
-# Polygonal hemp guy-lines linking the 4 rotor spars (reads sharply at 120 m).
-static func _make_rotor_rope_mesh() -> ArrayMesh:
+static func _make_rotor_rope_mesh(rotor_r: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for ring_r: float in [ROTOR_R * 0.52, ROTOR_R * 0.90]:
-		var thick := 0.085 if ring_r > ROTOR_R * 0.7 else 0.065
+	for ring_r: float in [rotor_r * 0.52, rotor_r * 0.90]:
+		var thick := 0.09 if ring_r > rotor_r * 0.7 else 0.07
 		for i in BLADE_COUNT:
 			var a0 := TAU * float(i) / float(BLADE_COUNT)
 			var a1 := TAU * float(i + 1) / float(BLADE_COUNT)
@@ -428,41 +430,40 @@ static func _make_rotor_rope_mesh() -> ArrayMesh:
 	return st.commit()
 
 
-# Single tapered canvas jib-sail blade extending along +X from r = 1.65..ROTOR_R.
-# Flat per-cell colours keep dark tarred hem, raw linen core, and ochre-tan band crisp (no dark bleed).
-static func _make_blade_mesh() -> ArrayMesh:
+# Wider sail (1.5x previous width, same radius) with bold dark/light signal stripes.
+# One of the four sails is tarred dark with a single narrow pale stripe so rotation pops at 120 m.
+static func _make_blade_mesh(rotor_r: float, dark_blade: bool) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var r0 := 1.70
-	var r1 := ROTOR_R - 0.25
-	var segs_r := 9
+	var r0 := 1.45
+	var r1 := rotor_r - 0.22
+	var w_scale := rotor_r / A_ROTOR_R
+	var segs_r := 8
 	var segs_w := 6
 	var verts: Array[Vector3] = []
 	var uvs: Array[Vector2] = []
 	for j in segs_r + 1:
 		var u := float(j) / float(segs_r)
 		var r := lerpf(r0, r1, u)
-		var width := lerpf(1.45, 3.05, u)
+		var width := lerpf(2.20, 4.55, u) * w_scale
 		for i in segs_w + 1:
 			var v := float(i) / float(segs_w)
 			var y := v * width
-			# Pitch twist + subtle billow catches light differently on each quadrant as it spins.
-			var z := -v * lerpf(0.28, 0.78, u) + sin(PI * v) * 0.34 * sin(PI * (0.15 + u * 0.75))
+			var z := -v * lerpf(0.28, 0.85, u) + sin(PI * v) * 0.36 * sin(PI * (0.15 + u * 0.75))
 			verts.append(Vector3(r, y, z))
 			uvs.append(Vector2(u, v))
 	for j in segs_r:
-		var uc := (float(j) + 0.5) / float(segs_r)
+		var cell_col := COL_LINEN
+		if dark_blade:
+			cell_col = COL_LINEN if j == 4 else COL_TAR
+		else:
+			cell_col = COL_TAR if ((j / 2) % 2 == 0) else COL_LINEN
 		for i in segs_w:
 			var a := j * (segs_w + 1) + i
 			var b := a + 1
 			var c := a + segs_w + 1
 			var d := c + 1
-			var cell_col := COL_LINEN
-			if i == 0 or i == segs_w - 1 or j == 0 or j == segs_r - 1:
-				cell_col = COL_TAR
-			elif uc >= 0.55 and uc <= 0.79:
-				cell_col = COL_OCHRE
-			_add_colored_quad(st, verts[a], verts[c], verts[d], verts[b], uvs[a], uvs[c], uvs[d], uvs[b], cell_col, cell_col, cell_col, cell_col)
+			_add_colored_quad(st, verts[a], verts[c], verts[d], verts[b], uvs[a], uvs[c], uvs[d], uvs[b], cell_col)
 	return st.commit()
 
 
@@ -470,18 +471,19 @@ static func _add_colored_quad(
 	st: SurfaceTool,
 	a: Vector3, b: Vector3, c: Vector3, d: Vector3,
 	ua: Vector2, ub: Vector2, uc: Vector2, ud: Vector2,
-	ca: Color, cb: Color, cc: Color, cd: Color,
+	col: Color,
 ) -> void:
 	var n := (c - a).cross(b - a).normalized()
 	if n.length_squared() < 0.01:
 		n = Vector3.BACK
 	st.set_normal(n)
-	st.set_uv(ua); st.set_color(ca); st.add_vertex(a)
-	st.set_uv(ub); st.set_color(cb); st.add_vertex(b)
-	st.set_uv(uc); st.set_color(cc); st.add_vertex(c)
-	st.set_uv(ua); st.set_color(ca); st.add_vertex(a)
-	st.set_uv(uc); st.set_color(cc); st.add_vertex(c)
-	st.set_uv(ud); st.set_color(cd); st.add_vertex(d)
+	st.set_color(col)
+	st.set_uv(ua); st.add_vertex(a)
+	st.set_uv(ub); st.add_vertex(b)
+	st.set_uv(uc); st.add_vertex(c)
+	st.set_uv(ua); st.add_vertex(a)
+	st.set_uv(uc); st.add_vertex(c)
+	st.set_uv(ud); st.add_vertex(d)
 
 
 static func _add_box(st: SurfaceTool, center: Vector3, size: Vector3) -> void:
@@ -496,35 +498,6 @@ static func _add_box(st: SurfaceTool, center: Vector3, size: Vector3) -> void:
 		center + Vector3(h.x, h.y, h.z),
 		center + Vector3(-h.x, h.y, h.z),
 	]
-	_emit_box_faces(st, p)
-
-
-static func _add_box_between(st: SurfaceTool, a: Vector3, b: Vector3, thick_y: float, depth_z: float) -> void:
-	var span := b - a
-	var length := span.length()
-	if length < 0.001:
-		return
-	var ax := span / length
-	var ref := Vector3.BACK if absf(ax.z) < 0.9 else Vector3.UP
-	var ay := ref.cross(ax).normalized()
-	var az := ax.cross(ay).normalized()
-	var mid := (a + b) * 0.5
-	var basis := Basis(ax * length, ay * thick_y, az * depth_z)
-	var xf := Transform3D(basis, mid)
-	var p := [
-		xf * Vector3(-0.5, -0.5, -0.5),
-		xf * Vector3(0.5, -0.5, -0.5),
-		xf * Vector3(0.5, 0.5, -0.5),
-		xf * Vector3(-0.5, 0.5, -0.5),
-		xf * Vector3(-0.5, -0.5, 0.5),
-		xf * Vector3(0.5, -0.5, 0.5),
-		xf * Vector3(0.5, 0.5, 0.5),
-		xf * Vector3(-0.5, 0.5, 0.5),
-	]
-	_emit_box_faces(st, p)
-
-
-static func _emit_box_faces(st: SurfaceTool, p: Array) -> void:
 	var faces := [
 		[4, 7, 6, 5],
 		[1, 2, 3, 0],
@@ -574,7 +547,6 @@ static func _add_cyl(st: SurfaceTool, a: Vector3, b: Vector3, ra: float, rb: flo
 		st.set_uv(Vector2(float(i) / float(segs), 0.0)); st.add_vertex(p0)
 		st.set_uv(Vector2(float(i + 1) / float(segs), 1.0)); st.add_vertex(p2)
 		st.set_uv(Vector2(float(i) / float(segs), 1.0)); st.add_vertex(p3)
-	# End caps.
 	for cap in [[a, ra, -axis, true], [b, rb, axis, false]]:
 		var ctr: Vector3 = cap[0]
 		var rad: float = cap[1]
