@@ -325,7 +325,8 @@ func _check_plate() -> void:
 	for id in hud.edge_markers.held_ids():
 		hud.edge_markers.note_incoming(id, 0.0, Vector3.INF)
 	hud.clear_toasts()
-	# A crew line still due would take the slot the covered plate gives up, and the plate would wait for it.
+	# A crew line or a part's name still due would take the slot the covered plate gives up, and the plate would wait for it.
+	hud.part_name.clear()
 	var bubble = _game.get_node("Workshop").bubble
 	bubble.stand_down()
 	bubble.set_process(false)
