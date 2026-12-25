@@ -70,6 +70,18 @@ const ASLEEP_EVERY := 5.0
 const RAM_SPEED := 8.0
 # One pass has one answer, however often the ball bounces on the skip. Only one that counts still comes after it.
 const ONE_PASS := 1.5
+# A hard ram on the right ramp counts half: it jolts, and this many of them wake him as a slam does.
+const RAMS_WAKE := 3
+# A blow where nothing can be won sends the eye to the right ramp, no oftener than this.
+const WRONG_EVERY := 3.0
+# So long without a hit on the right ramp and its lamp and its sign call louder.
+const HELP_AFTER := 20.0
+const LOUDER := 1.45
+const SIGN_SIZE := 1.15
+# Until the player's first slam that counts no ore falls, but for no longer than this.
+const NO_ORE := 60.0
+# What `hoist_first_step` in the stage's row says when the first step is a ram on the hanging cage and not a slam.
+const RAM_CAGE := "ram_cage"
 const RAM := "ram"
 const SHOT := "shot"
 const CONTACT := ["ram", "slam", "stomp"]
@@ -104,6 +116,11 @@ var _refused := {}
 var _since_refused := INF
 var _cage_chunks := -1
 var _crews_held := false
+var _awake_for := 0.0
+var _unhelped := 0.0
+var _rams := 0
+var _was_inside := false
+var _since_wrong := INF
 var _clear_wait := 0.0
 
 
@@ -117,6 +134,7 @@ static func mark(warden) -> void:
 	if fits(warden):
 		warden.set_meta("hides_beacon", true)
 		warden.set_meta("sleeps", true)
+		warden.set_meta("head", "hoist")
 
 
 func open(warden) -> void:
@@ -130,9 +148,13 @@ func open(warden) -> void:
 	rig.follow(warden.target)
 	ore = OreFall.new(rig, warden)
 	warden.weight = BALL_WEIGHT_UNDER
+	warden.goal = func(_ball: Vector3): return where_now(warden)
+	warden.goal_sign = where_sign.bind(warden)
+	warden.seen_by_camera = rig.tower_in_picture
 	if warden.fleet != null:
 		SignalLifetime.listen(rig, warden.fleet.events().slammed, _on_slammed.bind(warden))
 		SignalLifetime.listen(rig, warden.fleet.events().enemy_struck, _on_struck.bind(warden))
+		SignalLifetime.listen(rig, warden.fleet.events().warden_sighted, func(_stage = 0): rig.stir_tower())
 		rig.watch(warden.fleet.ctx.camera)
 	SignalLifetime.listen(rig, warden.tree_exiting, _hold_crews.bind(warden, false))
 	SignalLifetime.listen(rig, warden.tree_exiting, _on_warden_gone.bind(warden))
@@ -172,7 +194,72 @@ func step(warden, delta: float) -> void:
 		_open_fight(warden)
 		_hold_crews(warden, away <= (CREWS_BACK if _crews_held else CREWS_AWAY))
 		_clear_crews(warden, delta)
-	ore.step(delta, _awake and away <= ENGAGE_REACH and not lesson.busy(), hoist.phase, _goal(warden, delta))
+		_awake_for += delta
+	_read_wrong(warden, delta)
+	_call(warden, delta)
+	var ore_falls := _has_slammed or hoist.phase > Hoist.Phase.SKIP or _awake_for >= NO_ORE
+	ore.step(delta, _awake and away <= ENGAGE_REACH and not lesson.busy() and ore_falls, hoist.phase, _goal(warden, delta))
+
+
+# Whether a blow on a ramp is what the fight wants now.
+func _wants_slam(warden) -> bool:
+	return hoist.phase <= Hoist.Phase.SWARM and not _opens(warden)
+
+
+# Whether the first step is to ram the cage, and still to be done.
+func _wants_ram(warden) -> bool:
+	return hoist.phase == Hoist.Phase.SKIP and not _opens(warden) and warden.fleet != null and warden.fleet.ctx.flow != null \
+		and warden.fleet.ctx.flow.stage_def().get("hoist_first_step", "") == RAM_CAGE
+
+
+# The ramp to strike stands out, and his lamp follows the ball.
+func _call(warden, delta: float) -> void:
+	rig.watch_ball((_called or _awake) and hoist.phase <= Hoist.Phase.PROP)
+	var on: bool = _wants_slam(warden) and mark_on.held >= 0
+	_unhelped = _unhelped + delta if on and (_called or _awake) else 0.0
+	rig.call_ramp(mark_on.held if on and not _wants_ram(warden) else -1, _louder())
+
+
+func _louder() -> bool:
+	return _unhelped >= HELP_AFTER
+
+
+# While the lid is shut: a hard ram on the ramp to strike counts half. One on the tower, on another ramp or through the
+# bars of the cage is answered where it was, and the eye goes from there to that ramp.
+func _read_wrong(warden, delta: float) -> void:
+	_since_wrong += delta
+	var ball: Vector3 = warden.target.ball_position()
+	var velocity: Vector3 = warden.target.body().linear_velocity
+	var knocked := rig.read_knock(ball, velocity)
+	var inside := rig.in_cage(ball)
+	var through := inside and not _was_inside and velocity.length() >= RAM_SPEED
+	_was_inside = inside
+	if not (_called or _awake) or not _wants_slam(warden) or _raised() or lesson.busy() or mark_on.held < 0:
+		return
+	if through and _wants_ram(warden):
+		_spring_lid(warden)
+	elif knocked == mark_on.held:
+		_half(warden, knocked, ball)
+	elif (through or knocked != Rig.NOBODY) and _awake and _since_wrong >= WRONG_EVERY:
+		_since_wrong = 0.0
+		if through:
+			rig.refuse(ball, false)
+		_miss(ball, warden)
+
+
+# The right thing done the wrong way.
+func _half(warden, i: int, ball: Vector3) -> void:
+	_say(warden, {"skip": i, "answer": Hoist.WEAK, "reach": 0.25, "at": ball})
+	_rams += 1
+	if _rams >= RAMS_WAKE:
+		wake(warden)
+
+
+# The other first step: a ram on the cage throws it up as a slam on a ramp does.
+func _spring_lid(warden) -> void:
+	wake(warden)
+	hoist.strike(mark_on.held, 0.0, warden.target.heft(), false, hoist.slam_speed())
+	rig.refuse(warden.target.ball_position(), false)
 
 
 # Once in a fight, from the first call on, asleep or not, unless the player has slammed before.
@@ -193,6 +280,7 @@ func _teach(warden, delta: float) -> void:
 
 func on_chunk_lost(warden, left: int) -> void:
 	_since_taken = 0.0
+	rig.stir_tower()
 	hoist.lose_chunk(left)
 	if left == 3:
 		_seat(warden, hoist.last_skip)
@@ -214,6 +302,7 @@ func wake(warden) -> void:
 	if _awake or _held(warden):
 		return
 	_awake = true
+	rig.stir_tower()
 	warden.set_meta("sleeps", false)
 	if warden.fleet != null and warden.fleet.ctx.get("given") != null:
 		warden.fleet.ctx.given.take(WOKEN)
@@ -241,7 +330,21 @@ func job(warden) -> String:
 		return "knock_prop"
 	if warden.staggered():
 		return "ram_warden"
+	if _wants_ram(warden):
+		return "ram_cage"
 	return "clear_skip" if _all_guarded() else "slam_skip"
+
+
+# Where to go while the lid is shut: the ramp to slam. Null while the machine itself is the thing to strike.
+func where_now(warden):
+	return mark_on.at if (_awake or _called) and _wants_slam(warden) and mark_on.at.is_finite() else null
+
+
+# What to do there, for the sign on it. It stands larger for a player who has not found it.
+func where_sign(warden) -> Dictionary:
+	if where_now(warden) == null:
+		return {}
+	return {"head": "ram" if _wants_ram(warden) else "slam", "swell": LOUDER if _louder() else SIGN_SIZE}
 
 
 func targets(warden) -> Array:
@@ -295,7 +398,10 @@ func _hold_mark(warden, delta: float) -> void:
 		open.append(_worth(i))
 	if not lesson.busy():
 		mark_on.step(delta, warden.target.ball_position(), warden.target.body().linear_velocity, marks, rig.bearings, open)
-	mark_on.point_at("skip%d" % mark_on.held, marks[mark_on.held], delta)
+	if _wants_ram(warden):
+		mark_on.point_at("cage", rig.cage_top(), delta)
+	else:
+		mark_on.point_at("skip%d" % mark_on.held, marks[mark_on.held], delta)
 
 
 # The skip a ball here should go for: a free one before a guarded one, then the nearer run-up.
@@ -405,6 +511,11 @@ func _say(warden, event: Dictionary) -> void:
 	_said = event
 	_since_said = 0.0
 	rig.answer(i, event["answer"], event["reach"])
+	if i == mark_on.held and event["answer"] != Hoist.NOTHING:
+		_unhelped = 0.0
+	if event["answer"] == Hoist.WEAK:
+		rig.spill(i)
+		rig.look_round()
 	if event["answer"] != Hoist.NOTHING:
 		mark_on.struck(i)
 	elif guarded(i):
@@ -533,6 +644,7 @@ func _lead_to_mark(at: Vector3, warden) -> void:
 	if mark_on.held < 0 or _opens(warden):
 		return
 	mark_on.lead_from(at)
+	rig.flare()
 	_say(warden, {"skip": mark_on.held, "answer": Hoist.NOTHING, "reach": 0.0})
 
 

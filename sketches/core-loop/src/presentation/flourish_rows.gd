@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Roster := preload("res://src/combat/roster.gd")
+const Objectives := preload("res://src/core/objectives.gd")
 
 const SEEN_PREFIX := "flourish:"
 const MAX_SECONDS := 6.0
@@ -104,10 +105,10 @@ const ROWS := {
 		]},
 	"swarm_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 2, "warden": ["swarm", ""],
 		"full": [
-			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["Ore skip: slam it"]},
+			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["Slam the " + Objectives.PIT_TARGET]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["Ore skip: slam it"]},
+			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["Slam the " + Objectives.PIT_TARGET]},
 		]},
 	"lamp_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 2, "warden": ["swarm", "brood"],
 		"full": [

@@ -10,6 +10,8 @@ const ROPE_RADIUS := 0.16
 const CAGE_SIDES := 8
 const CAGE_BARS := 3.2
 const CAGE_PITCH := 2.6
+const RIB_BARE := Color(0.56, 0.51, 0.47)
+const RIB_CALLED := Color(2.3, 2.15, 1.8)
 
 # The park's own stones, broken off the same rock as the walls.
 const STONES := [
@@ -67,6 +69,14 @@ func ore() -> Material:
 # The planks and logs: weathered, and well under the cream, so nothing on a ramp is as bright as what there is to hit.
 func sleeper() -> StandardMaterial3D:
 	return _surface("w2_timber_shoring", Color(0.56, 0.51, 0.47), 2.4, false)
+
+
+# The sleepers, edge logs and posts of one ramp, each ramp its own: worn cream on the ramp to strike now, bare on others.
+func rib() -> StandardMaterial3D:
+	var mat: StandardMaterial3D = sleeper().duplicate()
+	mat.resource_name = "pit_hoist_rib"
+	mat.albedo_color = RIB_BARE
+	return mat
 
 
 # The skip's riveted sides. The mesh lays the picture itself, so its rust runs down the slope.
@@ -130,6 +140,17 @@ static func lit_cream() -> StandardMaterial3D:
 	var mat := Palette.unshaded(Palette.LEDGER_CREAM)
 	mat.resource_name = "pit_hoist_lit_cream"
 	return mat
+
+
+# The glass of a lamp that burns, and of one that does not.
+static func lit_amber() -> StandardMaterial3D:
+	var mat := Palette.unshaded(Palette.SODIUM)
+	mat.resource_name = "pit_hoist_lit_amber"
+	return mat
+
+
+func dark_glass() -> StandardMaterial3D:
+	return _plain("dark_glass", Palette.AMBER.darkened(0.72), 0.0)
 
 
 func _surface(id: String, tint: Color, metres: float, world: bool) -> StandardMaterial3D:

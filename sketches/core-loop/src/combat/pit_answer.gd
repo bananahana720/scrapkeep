@@ -41,6 +41,11 @@ const DIP := 0.9
 const DIP_SECONDS := 0.5
 const SHAKE := 0.35
 const SHAKE_SECONDS := 0.6
+# The amber lamp on the bar of the ramp to strike now. It flares when a blow went wrong elsewhere, and blinks for a player
+# who has not found the ramp.
+const FLARE_SECONDS := 1.0
+const FLARE := 0.8
+const BLINK_HZ := 1.5
 # The hook over a machine that took no harm from a ram or a shot.
 const HOOK_SECONDS := 3.0
 # No part of an answer is drawn nearer to the lens than this, and each opens round a ball behind it.
@@ -63,12 +68,16 @@ var _hook_age := INF
 var _hook_in_way := false
 var _refused_age := INF
 var _up := false
+var _called := -1
+var _louder := false
+var _clock := 0.0
 
 
-# `lamps` and `arrows` ride on the gantries, one of each to a skip. `track` gives the point on the ground so far along
+# `lamps`, `arrows` and `calls` ride on the gantries, one of each to a skip. `track` gives the point on the ground so far along
 # a skip's way in and so far to its side.
-func build(gantries: Array[Node3D], lamps: Array[Transform3D], arrows: Array[Transform3D], track: Callable, ring_at: Vector3, iron: Material) -> void:
+func build(gantries: Array[Node3D], lamps: Array[Transform3D], arrows: Array[Transform3D], calls: Array[Transform3D], track: Callable, ring_at: Vector3, iron: Material, glass_off: Material) -> void:
 	var lit := Look.lit_cream()
+	var amber := Look.lit_amber()
 	for i in gantries.size():
 		var tracks: Array[MeshInstance3D] = []
 		for k in TRACKS:
@@ -83,8 +92,13 @@ func build(gantries: Array[Node3D], lamps: Array[Transform3D], arrows: Array[Tra
 		_dress_lamp(lamp, lit, iron)
 		var arrow := _shape(gantries[i], Look.arrow_down(), lit)
 		arrow.transform = arrows[i]
+		var call_lamp := Node3D.new()
+		call_lamp.name = "CallLamp"
+		call_lamp.transform = calls[i]
+		gantries[i].add_child(call_lamp)
+		var glass := _dress_call(call_lamp, amber, glass_off, iron)
 		_rows.append({"age": INF, "answer": "", "reach": 0.0, "gantry": gantries[i], "tracks": tracks, "lamp": lamp,
-			"rest": lamps[i], "arrow": arrow, "hangs": arrows[i]})
+			"rest": lamps[i], "arrow": arrow, "hangs": arrows[i], "call": call_lamp, "glass": glass, "flare": INF})
 	for k in KNOTS * 2:
 		_knots.append(_shape(self, Look.drum(KNOT_WIDE, KNOT_LONG, 8), lit))
 	for k in KNOTS:
@@ -95,6 +109,7 @@ func build(gantries: Array[Node3D], lamps: Array[Transform3D], arrows: Array[Tra
 	for row in _rows:
 		ClearViewProps.mark(row["lamp"], paints, LENS_CLEAR)
 		ClearViewProps.mark(row["arrow"], paints, LENS_CLEAR)
+		ClearViewProps.mark(row["call"], paints, LENS_CLEAR)
 	ClearViewProps.mark(self, paints, LENS_CLEAR)
 	_hook = _shape(self, Look.hook_sign(), null)
 
@@ -106,6 +121,27 @@ func say(i: int, answer: String, reach: float) -> void:
 	row["reach"] = reach
 	if answer != Hoist.NOTHING:
 		_lead = i
+
+
+# Which ramp to strike now, -1 for none, and whether its lamp has to call louder.
+func call_to(i: int, louder: bool) -> void:
+	_called = i
+	_louder = louder
+
+
+# The lamp of the ramp to strike flares.
+func flare() -> void:
+	if _called >= 0:
+		_rows[_called]["flare"] = 0.0
+
+
+func lamp_lit(i: int) -> bool:
+	return _rows[i]["glass"][0].visible
+
+
+# How much larger than at rest the lamp burns.
+func lamp_flares(i: int) -> float:
+	return _rows[i]["call"].scale.x - 1.0
 
 
 # A blow on the raised machine that did nothing: the cage only shakes. `hook_at` is where the hook's sign stands, or INF.
@@ -120,10 +156,11 @@ func refuse(hook_at: Vector3) -> void:
 # still say what a pass was worth. The hook's sign never stands between the lens and the ball.
 func keep_clear(eye: Vector3, ball: Vector3) -> void:
 	for row in _rows:
-		for part: String in ["lamp", "arrow"]:
+		for part: String in ["lamp", "arrow", "call"]:
 			var key := part + "_near"
 			row[key] = eye.distance_to(row[part].global_position) < (LENS_NEAR.y if row.get(key, false) else LENS_NEAR.x)
 		row["lamp"].visible = not row["lamp_near"]
+		row["call"].visible = not row["call_near"]
 		row["arrow"].visible = _arrow_out(row)
 	var line := ball - eye
 	var share := (_hook.global_position - eye).dot(line) / maxf(line.length_squared(), 0.01)
@@ -169,12 +206,14 @@ func step(delta: float) -> void:
 	_ring_age += delta
 	_refused_age += delta
 	_hook_age += delta
+	_clock += delta
 	_hook.visible = _hook_age < HOOK_SECONDS and not _hook_in_way
 	for i in _rows.size():
 		var row := _rows[i]
 		row["age"] += delta
 		_step_track(row)
 		_step_lamp(i, row, delta)
+		_step_call(i, row, delta)
 		_step_gantry(row)
 	_ring.visible = _ring_age < RING_SECONDS
 	if _ring.visible:
@@ -225,6 +264,15 @@ func _step_lamp(i: int, row: Dictionary, delta: float) -> void:
 	row["lamp"].transform = row["rest"] * Transform3D(Basis(Vector3.RIGHT, smoothstep(0.0, 1.0, turned) * PI * 1.5), Vector3.ZERO)
 
 
+func _step_call(i: int, row: Dictionary, delta: float) -> void:
+	row["flare"] += delta
+	var on := i == _called and not (_louder and fposmod(_clock * BLINK_HZ, 1.0) > 0.6)
+	row["glass"][0].visible = on
+	row["glass"][1].visible = not on
+	var share := maxf(0.0, 1.0 - row["flare"] / FLARE_SECONDS)
+	row["call"].scale = Vector3.ONE * (1.0 + FLARE * share + (0.35 if _louder and i == _called else 0.0))
+
+
 # Only what is drawn of the gantry moves here. The skip under the ball and its solid posts stay where they are.
 func _step_gantry(row: Dictionary) -> void:
 	var age: float = row["age"]
@@ -259,6 +307,20 @@ func _dress_lamp(lamp: Node3D, lit: Material, iron: Material) -> void:
 		var face := Look.view(Look.drum(1.15, 0.1, 20), lit, Vector3.BACK * 0.18 * hand)
 		face.rotation.x = PI * 0.5
 		lamp.add_child(face)
+
+
+# The lit glass and the dark one, in one housing.
+func _dress_call(lamp: Node3D, lit: Material, dark: Material, iron: Material) -> Array[Node3D]:
+	lamp.add_child(Look.view(Look.drum(1.25, 0.5, 12), iron, Vector3.DOWN * 0.95))
+	lamp.add_child(Look.view(Look.drum(1.0, 0.35, 12), iron, Vector3.UP * 0.95))
+	var glass: Array[Node3D] = []
+	for paint in [lit, dark]:
+		var body := Look.view(Look.drum(1.1, 1.5, 12), paint)
+		body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		lamp.add_child(body)
+		glass.append(body)
+	glass[0].visible = false
+	return glass
 
 
 static func _shape(under: Node, mesh: Mesh, mat: Material) -> MeshInstance3D:

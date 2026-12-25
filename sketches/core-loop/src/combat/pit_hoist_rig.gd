@@ -11,6 +11,8 @@ const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 
 # What lies over the shaft is in this group for as long as it does.
 const COVERS := "shaft_cover"
+# What turns and jolts the drawn headframe is in this one (src/world/park/headframe_rig.gd).
+const HEADFRAMES := "headframe_rig"
 const HALF_WIDTH := 8.0
 const MOUTH := 22.0
 const FLARE_FROM := 48.0
@@ -110,6 +112,22 @@ const PROP_SLAM := HATCH + 3.6
 const JOLT := 0.45
 const JOLT_SECONDS := 0.45
 const PIECE_SECONDS := 2.4
+# A ball that loses this much of its speed in one step has run into something hard. Nothing it does by itself comes near it.
+const KNOCK := 6.0
+# How far round a ramp's edge, and how far round the shaft, such a knock belongs to the ramp or to the tower.
+const KNOCK_ROOM := 9.0
+const TOWER_REACH := 26.0
+const TOWER := 100
+const NOBODY := -1
+# The ramp to strike takes this long to put on its cream and to lose it.
+const CALL_SECONDS := 0.5
+# The tower's lamp: how high in the headframe it hangs, how fast it turns and how long a look round takes.
+const EYE_UP := 27.0
+const EYE_TURNS := 4.0
+const LOOKS_SECONDS := 1.2
+# What has to be in the picture for the tower to be seen.
+const TOWER_SEEN := 22.0
+const SPILLS := 6
 const PIECE_FALL := 26.0
 
 var skips: Array[AnimatableBody3D] = []
@@ -150,6 +168,12 @@ var _pieces: Array = []
 var _camera
 var _outer := Callable()
 var _eye_share := 1.0
+var _ribs: Array[Dictionary] = []
+var _called := -1
+var _knock_from := Vector3.ZERO
+var _eye: Node3D
+var _eye_lit := false
+var _looked := INF
 var _shards := 0
 
 
@@ -223,6 +247,7 @@ func build(at: Vector3, bearings_deg: Array, terrain, hoist: Hoist, park = null)
 	_build_deck()
 	_build_cage()
 	_build_answer()
+	_build_eye()
 	pose()
 	add_to_group(COVERS)
 
@@ -299,10 +324,12 @@ func _build_lane(deg: float) -> void:
 	var ramp := StaticBody3D.new()
 	ramp.name = "Ramp%d" % int(deg)
 	_plate(ramp, out, CREST, FOOT, _look.spoil())
-	ramp.add_child(Look.view(Look.skin(_timbers(out), true), _look.sleeper()))
+	var ribs := Look.view(Look.skin(_timbers(out), true), _look.rib())
+	ramp.add_child(ribs)
 	for heap in Look.stones(_ore_places(out), _look.ore()):
 		ramp.add_child(heap)
 	ClearViewProps.mark(ramp, _open_paints)
+	_ribs.append({"paint": ribs.material_override, "share": 0.0})
 	_place(ramp)
 	var skip := AnimatableBody3D.new()
 	skip.name = "Skip%d" % int(deg)
@@ -410,11 +437,134 @@ func _build_answer() -> void:
 	add_child(_answer)
 	var lamps: Array[Transform3D] = []
 	var arrows: Array[Transform3D] = []
+	var calls: Array[Transform3D] = []
 	for out in bearings:
 		var side := out.cross(Vector3.UP)
 		lamps.append(Transform3D(Basis(side, Vector3.UP.cross(side), Vector3.UP), bail_top(out, 0.0) + side * LAMP_OFF))
 		arrows.append(Transform3D(Basis(Vector3.UP.cross(out), Vector3.UP, out), bail_top(out, 0.0) + Vector3.DOWN * 2.6))
-	_answer.build(_gantries, lamps, arrows, _track_point, Vector3.UP * (dished(Answer.RING_OUT) + 0.1), _look.dark_iron())
+		calls.append(Transform3D(Basis.IDENTITY, bail_top(out, 0.0) + Vector3.UP * 1.9))
+	_answer.build(_gantries, lamps, arrows, calls, _track_point, Vector3.UP * (dished(Answer.RING_OUT) + 0.1), _look.dark_iron(), _look.dark_glass())
+
+
+# The Warden's own lamp, hung in the headframe: he is the tower, and it looks at the ball.
+func _build_eye() -> void:
+	_eye = Node3D.new()
+	_eye.name = "Eye"
+	_eye.position = Vector3.UP * EYE_UP
+	add_child(_eye)
+	var hood := Look.view(Look.drum(3.0, 3.2, 14), Look.at_lens(_look.cage_yellow()), Vector3.FORWARD * 0.4)
+	hood.rotation.x = PI * 0.5
+	_eye.add_child(hood)
+	for part: Array in [["Lit", Look.lit_amber()], ["Dark", _look.dark_glass()]]:
+		var glass := Look.view(Look.drum(2.5, 0.5, 14), part[1], Vector3.BACK * 1.35)
+		glass.name = part[0]
+		glass.rotation.x = PI * 0.5
+		glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_eye.add_child(glass)
+	_eye.add_child(Look.view(Look.box(Vector3(5.4, 0.6, 2.4)), _look.dark_iron(), Vector3(0.0, 2.9, 0.8)))
+	watch_ball(false)
+
+
+# From when he has something to say his lamp burns and follows the ball.
+func watch_ball(on: bool) -> void:
+	_eye_lit = on
+	_eye.get_node("Lit").visible = on
+	_eye.get_node("Dark").visible = not on
+
+
+# His lamp looks round once, at the ramp that was hit.
+func look_round() -> void:
+	_looked = 0.0
+
+
+# How far off the ball his lamp points, in radians.
+func eye_off(ball: Vector3) -> float:
+	return _eye.global_basis.z.angle_to(ball - _eye.global_position)
+
+
+func eye_lit() -> bool:
+	return _eye_lit
+
+
+func _step_eye(delta: float) -> void:
+	_looked += delta
+	if not _eye_lit or not _last_ball.is_finite():
+		return
+	var at := _last_ball
+	if _looked < LOOKS_SECONDS and _called >= 0:
+		at = crest_mark(_called)
+	var way := at - _eye.global_position
+	if way.slide(Vector3.UP).length() < 0.5:
+		return
+	var goal := Basis.looking_at(-way.normalized()).get_rotation_quaternion()
+	_eye.quaternion = _eye.quaternion.slerp(goal, 1.0 - exp(-EYE_TURNS * delta))
+
+
+# Whether the camera has the tower in its picture, from its lamp down to the ramps.
+func tower_in_picture() -> bool:
+	var lens := get_viewport().get_camera_3d()
+	return lens == null or lens.is_position_in_frustum(global_position + Vector3.UP * TOWER_SEEN)
+
+
+# The wheel at the top spins and the whole headframe jolts. Only what is drawn of it moves.
+func stir_tower() -> void:
+	get_tree().call_group(HEADFRAMES, "stir")
+
+
+# The ramp to strike now, -1 for none: its timbers turn cream and its lamp burns. `louder`: nobody has found it yet.
+func call_ramp(i: int, louder := false) -> void:
+	_called = i
+	_answer.call_to(i, louder)
+
+
+func flare() -> void:
+	_answer.flare()
+
+
+func lamp_lit(i: int) -> bool:
+	return _answer.lamp_lit(i)
+
+
+func lamp_flares(i: int) -> float:
+	return _answer.lamp_flares(i)
+
+
+# 0 for a ramp of bare timber, 1 for the one in cream.
+func cream_of(i: int) -> float:
+	return _ribs[i]["share"]
+
+
+func _step_ribs(delta: float) -> void:
+	for i in _ribs.size():
+		var row := _ribs[i]
+		var share := move_toward(row["share"], 1.0 if i == _called else 0.0, delta / CALL_SECONDS)
+		if share != row["share"]:
+			row["share"] = share
+			row["paint"].set_shader_parameter("paint", Look.RIB_BARE.lerp(Look.RIB_CALLED, smoothstep(0.0, 1.0, share)))
+
+
+# What the ball has just run into hard: a ramp by its number, TOWER, or NOBODY. Asked once in every step.
+func read_knock(ball: Vector3, velocity: Vector3) -> int:
+	var before := _knock_from
+	_knock_from = velocity
+	var flat := before.slide(Vector3.UP)
+	if flat.length() < KNOCK or (flat - velocity.slide(Vector3.UP)).dot(flat.normalized()) < KNOCK:
+		return NOBODY
+	var local := ball - global_position
+	for i in bearings.size():
+		var r := local.dot(bearings[i])
+		if r > LIP - 2.0 and r < FOOT + 2.0 and absf(local.dot(bearings[i].cross(Vector3.UP))) < half_width(r) + KNOCK_ROOM:
+			return i
+	return TOWER if Vector2(local.x, local.z).length() <= TOWER_REACH else NOBODY
+
+
+# A ramp that was only rammed: ore jumps off its crest.
+func spill(i: int) -> void:
+	var side := bearings[i].cross(Vector3.UP)
+	for k in SPILLS:
+		var bit := make_rock(0.5 + 0.12 * (k % 3))
+		bit.global_position = crest_mark(i) + side * lerpf(-HALF_WIDTH, HALF_WIDTH, (k + 0.5) / SPILLS)
+		_let_fly(bit, bearings[i] * (3.0 + k % 2) + side * (k - SPILLS * 0.5) + Vector3.UP * 7.0, side * 2.0)
 
 
 # A point on what lies between a skip's lip and the platform: the land, then the deck.
@@ -742,6 +892,11 @@ func in_cage(ball: Vector3) -> bool:
 	return Vector2(local.x, local.z).length() <= HATCH + TOUCH and local.y > -2.0 and local.y < _hoist.height + Hoist.LEVEL + Look.CAGE_PITCH
 
 
+# The middle of the hanging cage's roof, where a mark for it stands.
+func cage_top() -> Vector3:
+	return global_position + Vector3.UP * (_hoist.height + Hoist.LEVEL)
+
+
 # Whether the ball is over the deck, at any height.
 func at_deck(ball: Vector3) -> bool:
 	return Vector2(ball.x - global_position.x, ball.z - global_position.z).length() <= DECK_RADIUS
@@ -959,6 +1114,8 @@ func _physics_process(delta: float) -> void:
 		keep_clear(lens.global_position, _last_ball)
 	_jolt(delta)
 	_step_posts(delta)
+	_step_ribs(delta)
+	_step_eye(delta)
 	for piece: Dictionary in _pieces.duplicate():
 		piece["left"] -= delta
 		if piece["left"] <= 0.0 or not is_instance_valid(piece["node"]):
