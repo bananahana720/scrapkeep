@@ -21,7 +21,6 @@ const Lean := preload("res://src/core/lean.gd")
 const RideRail := preload("res://src/world/ride_rail.gd")
 const TramCar := preload("res://src/world/tram_car.gd")
 const CableHoop := preload("res://src/world/cable_hoop.gd")
-const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const WaterTube := preload("res://src/world/water_tube.gd")
 const CatchWall := preload("res://src/world/catch_wall.gd")
 const Activities := preload("res://src/world/activities.gd")
@@ -123,6 +122,7 @@ const ZIP_RING_MODEL := "res://assets/models/grapple/zip_shackle_ring.glb"
 const HOOP_PAINTS := {"ash": "res://assets/materials/highdraft/ash_hoop.tres"}
 const MAST_PAINTS := {"iron": "res://assets/materials/highdraft/iron_mast.tres"}
 const ZIP_MAST_SOCKET_Y := 10.0
+const ZIP_MAST_R := 0.78
 const ZIP_RING_OUTER_REF_R := 3.9
 const LANDMARK_MODELS := {
 	"sluice_gauge_tower": "res://assets/models/world_props/w1_sluice_gauge_tower.glb",
@@ -135,13 +135,11 @@ static var _landmark_mats := {}
 static var _skin_scenes := {}
 static var _loading_glbs: Array[String] = []
 static var _grapple_mats := {}
-static var _clear_paints := {}
 static var _zip_mast_scene: PackedScene
 static var _zip_ring_scene: PackedScene
 
 
 static func reset_for_tests() -> void:
-	_clear_paints.clear()
 	settle_loads()
 	_loading_glbs.clear()
 	_landmark_scenes.clear()
@@ -3412,9 +3410,6 @@ func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_d
 		_dress_grapple_glb(mast_node)
 		if paint != "":
 			_paint_mast(mast_node, load(MAST_PAINTS[paint]))
-		ClearViewProps.mark(mast_node, _clear_paints)
-		HordeCover.register_hull(mast_node)
-		HordeCover.NearLens.stand(mast_node)
 		var sy := total_h / ZIP_MAST_SOCKET_Y
 		var sxz := clampf(maxf(sy, ring_r * 0.30), 1.0, 2.05)
 		mast_node.position = Vector3(anchor.x, base_y, anchor.z)
@@ -3422,6 +3417,7 @@ func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_d
 			mast_node.basis = Basis.looking_at(-flat_dir.normalized(), Vector3.UP)
 		mast_node.scale = Vector3(sxz, sy, sxz)
 		add_child(mast_node)
+		HoopFade.attach_post(mast_node, ZIP_MAST_R * sxz, ZIP_MAST_SOCKET_Y)
 		return sy
 	if _mast_mat == null:
 		return 0.0

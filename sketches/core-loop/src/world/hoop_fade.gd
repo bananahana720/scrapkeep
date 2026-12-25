@@ -4,10 +4,12 @@ extends Node
 # comes close or the ball lies behind the rim. Every distant hoop stays on its opaque material with zero
 # transparent-pass cost and zero extra nodes; a fading hoop creates a sibling DepthPre copy beside each
 # view (inheriting transform and visibility natively) and frees it as soon as the hoop is whole again.
+# A post, such as the mast at a cable's end, fades by the same rules.
 
 const DEPTH_SHADER := preload("res://src/world/hoop_fade_depth.gdshader")
 const PBR_FADE_SHADER := preload("res://src/world/hoop_fade_pbr.gdshader")
 const ASH_FADE_SHADER := preload("res://assets/materials/highdraft/ash_hoop_fade.gdshader")
+const IRON_FADE_SHADER := preload("res://assets/materials/highdraft/iron_mast_fade.gdshader")
 
 const DIST_GONE_M := 1.1
 const DIST_WHOLE_M := 4.4
@@ -16,12 +18,21 @@ const OCC_MIN_ALPHA := 0.25
 const ENTER_FADE := 0.985
 const EXIT_FADE := 0.995
 
+# A post is drawn after everything else that is see-through, first its depth and then its colour, or its depth would cut the
+# glass out of the ball behind it.
+const POST_DEPTH_TURN := 1
+const POST_COLOUR_TURN := 2
+const POST_GONE := 0.02
+
 static var _depth_mat: ShaderMaterial
+static var _post_depth_mat: ShaderMaterial
 static var _fade_mats := {}
 static var _ball_world := Vector4.ZERO
 
 var _ring: Node3D
 var _radius := 4.0
+# How high the post stands above its foot, in its own metres. 0: this is a hoop.
+var _post_h := 0.0
 var _entries: Array[Dictionary] = []
 var _is_fading := false
 var _alpha := 1.0
@@ -29,6 +40,7 @@ var _alpha := 1.0
 
 static func reset_for_tests() -> void:
 	_depth_mat = null
+	_post_depth_mat = null
 	_fade_mats.clear()
 	_ball_world = Vector4.ZERO
 
@@ -48,12 +60,39 @@ static func attach(ring: Node3D, radius: float) -> void:
 	ctrl._prepare()
 
 
+# `radius`: from the post's middle to its outside, in metres. `height`: in the post's own scale.
+static func attach_post(post: Node3D, radius: float, height: float) -> void:
+	var ctrl := new()
+	ctrl.name = "PostFade"
+	ctrl._ring = post
+	ctrl._radius = radius
+	ctrl._post_h = height
+	post.add_child(ctrl)
+	ctrl._prepare()
+
+
 static func _get_depth_mat() -> ShaderMaterial:
 	if _depth_mat == null or not is_instance_valid(_depth_mat):
 		_depth_mat = ShaderMaterial.new()
 		_depth_mat.shader = DEPTH_SHADER
 		_depth_mat.render_priority = -1
 	return _depth_mat
+
+
+static func _get_post_depth_mat() -> ShaderMaterial:
+	if _post_depth_mat == null or not is_instance_valid(_post_depth_mat):
+		_post_depth_mat = ShaderMaterial.new()
+		_post_depth_mat.shader = DEPTH_SHADER
+		_post_depth_mat.render_priority = POST_DEPTH_TURN
+	return _post_depth_mat
+
+
+static func _post_material_for(src: Material) -> ShaderMaterial:
+	var key := "post %d" % src.get_instance_id()
+	if not _fade_mats.has(key) or not is_instance_valid(_fade_mats[key]):
+		_fade_mats[key] = _fade_material_for(src).duplicate()
+		_fade_mats[key].render_priority = POST_COLOUR_TURN
+	return _fade_mats[key]
 
 
 static func _fade_material_for(src: Material) -> ShaderMaterial:
@@ -68,6 +107,10 @@ static func _fade_material_for(src: Material) -> ShaderMaterial:
 			var val = (src as ShaderMaterial).get_shader_parameter(param)
 			if val != null:
 				fmat.set_shader_parameter(param, val)
+	elif src is ShaderMaterial and src.shader != null and src.shader.resource_path.ends_with("iron_mast.gdshader"):
+		fmat.shader = IRON_FADE_SHADER
+		for field in src.shader.get_shader_uniform_list():
+			fmat.set_shader_parameter(field.name, src.get_shader_parameter(field.name))
 	elif src is StandardMaterial3D:
 		var std := src as StandardMaterial3D
 		fmat.shader = PBR_FADE_SHADER
@@ -94,7 +137,10 @@ func _prepare() -> void:
 		for i in view.mesh.get_surface_count():
 			var mat := view.get_active_material(i)
 			opaque.append(mat)
-			faded.append(_fade_material_for(mat) if mat != null else null)
+			var twin: ShaderMaterial = null
+			if mat != null:
+				twin = _post_material_for(mat) if _post_h > 0.0 else _fade_material_for(mat)
+			faded.append(twin)
 		_entries.append({
 			"view": view,
 			"depth_pre": null,
@@ -110,7 +156,7 @@ func _process(_delta: float) -> void:
 	if cam == null:
 		_apply(1.0)
 		return
-	var target := _compute_alpha(cam.global_position)
+	var target := _compute_post_alpha(cam.global_position) if _post_h > 0.0 else _compute_alpha(cam.global_position)
 	_apply(target)
 
 
@@ -162,6 +208,21 @@ func _compute_alpha(cam_pos: Vector3) -> float:
 	return minf(by_dist, by_occ)
 
 
+func _compute_post_alpha(eye: Vector3) -> float:
+	var foot := _ring.global_position
+	var top := _ring.to_global(Vector3.UP * _post_h)
+	var off := eye.distance_to(Geometry3D.get_closest_point_to_segment(eye, foot, top)) - _radius
+	var by_dist := smoothstep(DIST_GONE_M, DIST_WHOLE_M, off)
+	var ball := Vector3(_ball_world.x, _ball_world.y, _ball_world.z)
+	if _ball_world.w <= 0.0 or not ball.is_finite() or off > eye.distance_to(ball) + OCC_MARGIN_M:
+		return by_dist
+	var pair := Geometry3D.get_closest_points_between_segments(eye, ball, foot, top)
+	var beside := pair[0].distance_to(pair[1]) - _radius
+	# Beside the ball or behind it the post hides nothing. A ball that touches it from behind has it wholly before it.
+	var before := smoothstep(0.0, _ball_world.w + _radius, pair[0].distance_to(ball))
+	return minf(by_dist, lerpf(1.0, lerpf(OCC_MIN_ALPHA, 1.0, smoothstep(0.0, OCC_MARGIN_M, beside)), before))
+
+
 func _apply(target: float) -> void:
 	var want_fade := target < (EXIT_FADE if _is_fading else ENTER_FADE)
 	if not want_fade:
@@ -190,7 +251,7 @@ func _apply(target: float) -> void:
 			depth_pre.name = String(view.name) + "_DepthPre"
 			depth_pre.mesh = view.mesh
 			depth_pre.transform = view.transform
-			depth_pre.material_override = _get_depth_mat()
+			depth_pre.material_override = _get_post_depth_mat() if _post_h > 0.0 else _get_depth_mat()
 			depth_pre.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			view.get_parent().add_child(depth_pre)
 			e["depth_pre"] = depth_pre
@@ -205,3 +266,5 @@ func _apply(target: float) -> void:
 		var view: MeshInstance3D = e["view"]
 		if is_instance_valid(view):
 			view.set_instance_shader_parameter("hoop_alpha", _alpha)
+			if _post_h > 0.0:
+				e["depth_pre"].visible = _alpha > POST_GONE

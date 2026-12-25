@@ -7,6 +7,7 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
+const HordeCover := preload("res://src/combat/horde_cover.gd")
 const Gorge := preload("res://src/world/map_gorge.gd")
 const ISLANDS := "res://src/world/park/park_islands.json"
 const OWN_PAINTS := ["zip_enamel", "zip_metal"]
@@ -44,6 +45,10 @@ func _run() -> void:
 		t.check("%s: without the field each part keeps its own" % end, old.size() == 2 and old.map(func(m): return m.resource_name) == OWN_PAINTS, str(old))
 		t.check("%s: same size, same place on the ground" % end, as_ever.basis.is_equal_approx(dressed.basis)
 				and (dressed.position - as_ever.position).is_equal_approx(Vector3(60, 0, 0)), "%s, %s" % [as_ever.transform, dressed.transform])
+		for mast: Node3D in [as_ever, dressed]:
+			var parts := mast.find_children("*", "GeometryInstance3D", true, false) + [mast]
+			t.check("%s: %s fades as the hoops do, and nothing else opens or hides it" % [end, mast.name], mast.has_node("PostFade")
+					and not parts.any(func(part): return part.is_in_group(HordeCover.HULL_GROUP) or part.is_in_group(HordeCover.NearLens.STANDS)))
 		var socket := (dressed.find_child("socket_cable", true, false) as Node3D).global_position
 		t.check("%s: the same mesh, and the saddle where it was" % end, _meshes(as_ever) == _meshes(dressed)
 				and (socket - (as_ever.find_child("socket_cable", true, false) as Node3D).global_position).is_equal_approx(Vector3(60, 0, 0)), str(socket))
