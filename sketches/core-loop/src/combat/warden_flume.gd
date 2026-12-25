@@ -345,6 +345,7 @@ func step(w, dt: float) -> void:
 	var ctx = w.fleet.ctx
 	if _takes_line:
 		w.set_meta(Augments.BODY_FROM, grip_foot())
+	_catch(w, dt)
 	if is_instance_valid(_view):
 		_view.pose(w, self)
 	if gate != null:
@@ -389,7 +390,6 @@ func step(w, dt: float) -> void:
 		_bank_reach = offset.length() >= Swing.TROUGH + (0.5 if _bank_reach else 1.5)
 		_keeps = KEEPS_S if _holds() else maxf(0.0, _keeps - dt)
 	if w.staggered():
-		_thrown = _thrown and not attached and booms.catch(dt, rel, pilot.state.velocity, pilot.tuning.f("gravity"))
 		if booms.within(booms.live, rel) and v.length() >= TURN_SPEED:
 			_tear(w, v)
 		_landed = _landed or pilot.state.grounded
@@ -466,6 +466,13 @@ func step(w, dt: float) -> void:
 			_hurt(w, "vent", rel.normalized())
 	if not swing.hooked and _offer_changed(w):
 		_offer(w)
+
+
+# Before the picture is posed, so the horn is solid where it is drawn, however fast it leans.
+func _catch(w, dt: float) -> void:
+	var pilot = w.fleet.ctx.player
+	_thrown = _thrown and w.staggered() and not _line_on(w) and booms.catch(dt, pilot.shown_position() - pressure.origin,
+			pilot.state.velocity, pilot.tuning.f("gravity"))
 
 
 func _watch_way(dt: float, offset: Vector2, v: Vector3) -> void:

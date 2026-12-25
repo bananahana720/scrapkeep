@@ -41,8 +41,8 @@ const WINCH_HELD_S := 0.5
 const LETGO_WORD := "LET GO"
 # The hook's key on a thing that only a held pull opens (Warden.held_pull). The ring round it is that pull: it fills while the
 # key is down, runs empty when the hook came off too soon and closes when it is done. Before the hook is in there is the key
-# alone. After two pulls it stays away, unless the fight still asks for one. While a pull would do nothing the ring is empty and grey and the key is dim, and the
-# word asks to wait only where waiting helps.
+# alone. After two pulls it stays away, unless the fight still asks for one. While a pull would do nothing the ring is empty and
+# grey and the key is dim, and the word asks to wait only where waiting helps.
 const PULL := "pull"
 const PULL_WORD := "HOLD"
 const PULL_WAIT := "WAIT"
