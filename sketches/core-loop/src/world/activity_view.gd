@@ -83,6 +83,13 @@ func running(on: bool) -> void:
 		sign_post.set_state(CrewSign.RUNNING if on else CrewSign.WAITING)
 
 
+# A site that starts once the ball has stayed: its post and its ring show how far it has woken.
+func wake(share: float) -> void:
+	if shown and sign_post != null:
+		sign_post.climb(share)
+		ring.wake(share)
+
+
 # The shape of the phase a site has reached, on a second plate under its own.
 func cue(shape: String, color: Color) -> void:
 	sign_post.flag(shape, color)
@@ -105,6 +112,7 @@ func finish(won := false) -> void:
 		ring.visible = false
 	if sign_post != null:
 		sign_post.set_state(CrewSign.DONE)
+		sign_post.climb(0.0)
 
 
 # A place that was never a job to be done, such as a find, carries no sign at all.
