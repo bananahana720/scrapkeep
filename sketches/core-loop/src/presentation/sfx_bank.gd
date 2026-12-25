@@ -123,7 +123,7 @@ const TRIM_DB := {
 	"womp": -8.0, "valve_womp_hiss": -8.0, "build_riser": -4.0, "stage_fade": -12.0,
 	"vault_rise": -6.0, "vault_drop": -2.0, "synergy_hit": -10.0,
 	"slow_dip": -9.0, "slow_rise": -9.0,
-	"threat_tick": -7.0, "threat_whoosh": -6.0, "threat_whistle": -8.0, "threat_hum": -5.0, "threat_tear": -8.5, "stop_rev": -5.0,
+	"threat_tick": -7.0, "threat_whoosh": -6.0, "threat_whistle": -8.0, "threat_hum": -5.0, "threat_tear": -8.5, "stop_rev": -2.0,
 	"warn_burrow": -7.0, "warn_bore": -7.0, "warn_lure": -7.0,
 	"warn_cut": -7.0, "warn_winch": -7.0, "warn_dive": -7.0,
 	"warn_tether": -7.0, "warn_flap": -7.0, "warn_reel": -7.0,
@@ -162,7 +162,7 @@ const TRIM_DB := {
 	"return_launch_arpeggio": -4.0, "lift_hiss": -9.0, "crater_hold": -12.0,
 	"yard_arrival": -2.0, "arena_wave_whistle": -6.0, "yard_bells": -4.0, "call_tick": -7.0,
 	"dam_leaf_clunk": -10.0, "call_success": -3.0,
-	"call_ink": -6.0, "call_drop": -8.0, "heat_kettle": -9.0,
+	"call_ink": -6.0, "call_drop": -8.0, "heat_kettle": -11.5,
 	"overtime_offer": -8.0, "overtime_ring": -5.0, "overtime_pay": -6.0,
 	"heat_rise": -8.0, "heat_cool": -10.0,
 	"tele_crane_sweep": -4.0, "tele_slag_ring": -4.0, "tele_charge": -4.0, "tele_charge_wall": -4.0, "tele_eject": -4.0,
@@ -2440,7 +2440,7 @@ static func _stop_rev() -> PackedFloat32Array:
 		stroke = fposmod(stroke + lerpf(26.0, 92.0, climb * climb) * Synth.INV_RATE, 1.0)
 		low += (rng.randf_range(-1.0, 1.0) - low) * lerpf(0.08, 0.3, climb)
 		var bang := exp(-stroke * 7.0)
-		buf[i] = (bang * (0.55 * sin(TAU * stroke * 3.0) + 1.4 * low) + 0.25 * (stroke * 2.0 - 1.0)) * lerpf(0.35, 1.0, climb)
+		buf[i] = (bang * (0.55 * sin(TAU * stroke * 3.0) + 1.4 * low) + 0.25 * (stroke * 2.0 - 1.0)) * lerpf(0.7, 1.0, climb)
 	return _mix([[buf, 0, 1.0]], true)
 
 
@@ -3049,9 +3049,9 @@ static func _heat_kettle() -> PackedFloat32Array:
 	var n := Synth.seconds(2.0)
 	var whistle := _tone(2.0, _hz(86), _hz(92), "sine", 0.0)
 	var breath := _noise(2.0, 5200.0, 7400.0, 0.0, 0.3)
-	# Quiet beside the tune until the last moments, then up to full heat.
+	# Heard beside the tune from its first moment, and up to full heat in the last.
 	for i in n:
-		var swell := lerpf(0.12, 1.0, smoothstep(1.4, 2.0, i * Synth.INV_RATE))
+		var swell := lerpf(0.5, 1.0, smoothstep(1.4, 2.0, i * Synth.INV_RATE))
 		whistle[i] *= swell
 		breath[i] *= swell
 	return _mix([[whistle, 0, 0.8], [breath, 0, 0.18]])
