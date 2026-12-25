@@ -6,10 +6,13 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Deck := preload("res://tests/doubles/map_net_deck_double.gd")
 const T := preload("res://tests/support/t.gd")
 
+# Physics frames the picture has to close in before the ball goes back.
+const DARK_FRAMES := 30
+
 # A fall below a declared net deck puts the ball on the deck with half its horizontal speed
 # and costs nothing: no player_died, no hp lost, the flow still in its stage. The control
 # puts the stage's own map back and drops the ball under the ground: today's rescue_point
-# rule still answers. Counted in physics frames; none reads the wall clock.
+# rule still answers, as soon as the picture is dark (fall_watch.gd). Counted in physics frames; none reads the wall clock.
 
 var _t := T.new("net_deck_fall_test")
 var _game
@@ -54,8 +57,13 @@ func _run() -> void:
 	var ground: float = _game.ctx.terrain.height(spawn.x, spawn.z)
 	Harness.put_ball(_game, Vector3(spawn.x, ground - 20.0, spawn.z), Vector3(8.0, -20.0, 0.0))
 	var want: Vector3 = _game.ctx.terrain.rescue_point(Vector3(spawn.x, ground - 20.0, spawn.z))
-	await physics_frame
-	ball = _game.player.ball_position()
+	var backs := []
+	_game.flow.fall.back.connect(func(_shown: bool): backs.append(_game.player.ball_position()))
+	for i in DARK_FRAMES:
+		await physics_frame
+		if not backs.is_empty():
+			break
+	ball = backs[0] if not backs.is_empty() else _game.player.ball_position()
 	_t.near("control: rescue_point height", ball.y, want.y, 1.5)
 	_t.check("control: not on a deck", ball.y > ground - 5.0, "ball y %.2f, ground %.2f" % [ball.y, ground])
 	_t.eq("control: no player_died", _deaths, 0)
