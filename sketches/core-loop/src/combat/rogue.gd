@@ -542,7 +542,12 @@ func _room(way: Vector3) -> float:
 	return ROOM_M if hit.is_empty() else _ball().distance_to(hit.position)
 
 
+func _keeps_charging() -> bool:
+	return state == State.STRIKE and attack == "haul"
+
+
 func _land(direction: Vector3) -> void:
+	_judges_ball()
 	direction = past_the_ball(direction)
 	if not attack in ["drop", "dump", "whip"]:
 		_hits_this_strike += 1

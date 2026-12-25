@@ -281,6 +281,7 @@ func _physics_process(delta: float) -> void:
 			_fill((slam_crouch + _clock) / (slam_crouch + SLAM_LEAP))
 			var t := TelegraphRecord.phase_progress(_clock, SLAM_LEAP)
 			var arc := _leap_from.lerp(_leap_to, t) + Vector3.UP * SLAM_HEIGHT * 4.0 * t * (1.0 - t)
+			_leave_ball()
 			global_position = arc
 			velocity = Vector3.ZERO
 			if t >= 1.0:
@@ -322,6 +323,10 @@ func _physics_process(delta: float) -> void:
 	_step_discharge(delta)
 
 
+func _keeps_charging() -> bool:
+	return state == State.SLAM_LEAP or state == State.CHARGE
+
+
 func _step_discharge(delta: float) -> void:
 	var warn := state in [State.CHARGE_BRACE, State.SLAM_CROUCH, State.SLAM_LEAP]
 	var cue := telegraph() if warn else null
@@ -344,6 +349,12 @@ func _enter(next: int) -> void:
 func break_attack() -> void:
 	if state in [State.SLAM_CROUCH, State.SLAM_LEAP, State.CHARGE_BRACE, State.CHARGE, State.CUE]:
 		_open_weak_window()
+
+
+# The slam is 0, the charge 1.
+func begin_attack_seq(to_ball: Vector3, seq: int) -> void:
+	_next_attack = seq
+	_begin_attack(to_ball)
 
 
 func _begin_attack(to_ball: Vector3) -> void:
@@ -463,6 +474,7 @@ func _check_charge(lane: Node3D) -> void:
 		return
 	_landed = true
 	hits_landed += 1
+	_judges_ball()
 	deal_big_hit(charge_push(lane.dir))
 
 

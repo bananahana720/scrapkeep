@@ -439,6 +439,11 @@ func _voice(tele: Node3D) -> void:
 		tele.warn_seconds = CHARGE_WARN
 
 
+func begin_charge(to_ball: Vector3) -> void:
+	_charge_primed = true
+	_warn(to_ball)
+
+
 func trigger_affix_warn(to_ball: Vector3) -> void:
 	_next_affix = true
 	_warn(to_ball)
@@ -507,6 +512,10 @@ func _live_motion(_to_ball: Vector3) -> Vector3:
 	return Vector3.ZERO
 
 
+func _keeps_charging() -> bool:
+	return phase == Phase.LIVE and _charging and not _charge_crashed
+
+
 func _live(_delta: float) -> bool:
 	if not _charging:
 		return true
@@ -520,6 +529,7 @@ func _live(_delta: float) -> bool:
 		var flat := Vector3(ball.x - global_position.x, 0.0, ball.z - global_position.z)
 		if flat.length() <= grown(CHARGE_HIT_REACH) and lane.contains(ball):
 			_charge_hit_player = true
+			_judges_ball()
 			landed_attack = "shield_charge"
 			hit_player.emit(CHARGE_DAMAGE, _charge_dir * CHARGE_SHOVE + Vector3.UP * 3.0)
 	if along >= 2.0 and (_try_break_destructible() or _try_crash_brute() or _try_crash_wall()):

@@ -459,9 +459,8 @@ func _physics_process(delta: float) -> void:
 				var along: float = (global_position - tele.center).dot(tele.dir)
 				tele.run_body(along, hit_reach())
 				_check_hit(tele)
-				_lets_slow_ball_pass()
 				# On a ball too slow to ram the blow is where the charge ends.
-				if _clock >= LUNGE_TIME or along >= tele.length or (_landed and _ball_is_slow()):
+				if _clock >= LUNGE_TIME or along >= tele.length or (_landed and _ball_is_slow() and not _ram_owed):
 					_end_attack(State.RECOVER)
 		State.RECOVER:
 			_move(step_dt, Vector3.ZERO)
@@ -808,6 +807,11 @@ func _begin_windup(to_ball: Vector3) -> void:
 	_commit_lane(Threat.Type.LANE, global_position, to_ball, length, LUNGE_WIDTH, 3.5, WINDUP).run_body(0.0, hit_reach())
 
 
+# Winds up its lunge now, whatever its own clock says.
+func begin_lunge(to_ball: Vector3) -> void:
+	_begin_windup(to_ball)
+
+
 func _begin_vault() -> void:
 	if _gathers(true):
 		return
@@ -939,6 +943,7 @@ func _check_hit(lane: Node3D) -> void:
 		return
 	_landed = true
 	landed_attack = "lunge"
+	_judges_ball()
 	hit_player.emit(DAMAGE, lane.dir * SHOVE + Vector3.UP * 2.0)
 
 

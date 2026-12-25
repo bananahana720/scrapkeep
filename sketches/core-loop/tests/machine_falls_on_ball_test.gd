@@ -50,6 +50,9 @@ var _trough_spot := Vector3.ZERO
 
 
 class Solid extends ExceptionHold:
+	func hold(_body: PhysicsBody3D) -> void:
+		pass
+
 	func clear_of(_body: PhysicsBody3D) -> bool:
 		return true
 

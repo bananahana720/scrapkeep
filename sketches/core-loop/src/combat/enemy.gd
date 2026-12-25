@@ -202,6 +202,11 @@ var _shun_reach := 0.0
 var _off_ball := false
 # The ball came at ram speed, and its ram lands once, when the two hulls really meet.
 var _ram_owed := false
+# In a charge: whether this meeting with the ball has been judged, whether the two are in each other now, and what the
+# ball brought before the blow pushed it.
+var _ball_judged := false
+var _in_ball := false
+var _ball_came := Vector3.INF
 # How far the feet may stand below the ball's middle while the body still lies on the ball and not beside it.
 const ON_BALL_M := 0.5
 # Rise over run from the ball's middle to the body's, from which on the body lies on the ball: 30 degrees.
@@ -1939,14 +1944,6 @@ func _come_onto_ball() -> void:
 		_ram_owed = rams and not player.touches(self)
 
 
-# A body in a charge, or carried by a scene, moves with unlimited force too: where it touches a slow ball the solver
-# throws the ball at more than the body's own speed. A blow has its written shove, so the body itself lets a ball too
-# slow to ram pass.
-func _lets_slow_ball_pass() -> void:
-	if _ball_is_slow():
-		_let_ball_pass()
-
-
 func _let_ball_pass() -> void:
 	var player = _ball_owner()
 	if _off_ball or collision_layer == 0 or player == null or player.exceptions.holding(self) or player.exceptions.clear_of(self):
@@ -1969,19 +1966,57 @@ func _over_ball() -> bool:
 	return off.y > off.slide(Vector3.UP).length() * OVER_BALL_SLOPE
 
 
-# Whether it keeps to its own way while the ball passes through it.
+# Whether it drives its own body along a written way now, through a ball at any speed.
 func _keeps_charging() -> bool:
 	return false
+
+
+# A body in a charge moves with unlimited force: a solid touch throws the ball at more than the body's own speed, and
+# the ball then reads that speed as its own ram. The blow has its written shove, so the body gives way for the whole
+# charge, and only a ball that drives at it rams it. Not on the hook, where touching is the landing.
+func _charges_past(player) -> void:
+	if not _off_ball and not player.exceptions.holding(self):
+		_off_ball = true
+		player.exceptions.hold(self)
+	var out: Vector3 = player.exceptions.way_out_of(self)
+	if out == Vector3.ZERO:
+		if _in_ball:
+			_in_ball = false
+			_ball_judged = false
+			_ram_owed = false
+		return
+	_in_ball = true
+	_judges_ball()
+	if _ram_owed:
+		_ram_owed = false
+		player.meets_charge.call_deferred(self, out, _ball_came)
+
+
+# Called before a charge's blow is dealt too: its shove is not the ball's own way.
+func _judges_ball() -> void:
+	var player = _ball_owner()
+	if _ball_judged or player == null or not _keeps_charging():
+		return
+	_ball_judged = true
+	_ram_owed = player.drives_at(self)
+	_ball_came = player.pre_contact_velocity()
 
 
 # Held until it is clear, never on a clock: a hold that runs out sets the ball beside the body. Asked before the body
 # moves, while it stands where the engine has it: let go in the step that takes it clear, it would still meet the ball.
 func _leave_ball() -> void:
-	if not _off_ball:
+	var charging := _keeps_charging()
+	if not charging:
+		_ball_judged = false
+		_in_ball = false
+	if not _off_ball and not charging:
 		return
 	var player = _ball_owner()
 	if player == null:
 		_off_ball = false
+		return
+	if charging and collision_layer != 0 and _line_lean_goal == 0.0:
+		_charges_past(player)
 		return
 	if _ram_owed:
 		var out: Vector3 = player.exceptions.way_out_of(self)

@@ -35,6 +35,8 @@ const SWARM_BOWL_WEIGHT := 0.6
 # Longer than the gun takes to reload, so holding the trigger on a machine never drops the sprint.
 const SPRINT_FEED_S := 1.2
 const STOMP_SPEED := 3.0
+# The share of its speed a ball brings toward a charging body that it means to ram: within 60 degrees.
+const HEAD_ON := 0.5
 const CC_IGNORED_GAP_MS := 250
 const FACE_TAG_REACH := 12.0
 const FACE_TAG_SECONDS := 2.0
@@ -2236,10 +2238,11 @@ func touch_body(body, normal := Vector3.ZERO) -> void:
 
 # A ram on a body that gives way: it counts and shoves like any other, and the ball rolls on as it was.
 # `body` is untyped for the same reason as in touch_body().
-func ram_in_passing(body, normal: Vector3) -> void:
+# `came` is what the ball brought, where a blow has pushed it since.
+func ram_in_passing(body, normal: Vector3, came := Vector3.INF) -> void:
 	if not is_instance_valid(body):
 		return
-	var before := pre_contact_velocity()
+	var before := came if came.is_finite() else pre_contact_velocity()
 	var planar := Vector2(before.x, before.z).length()
 	if _frozen or not _at_ram_speed(planar) or _crushing.has(body.get_instance_id()):
 		return
@@ -2256,6 +2259,24 @@ func ram_in_passing(body, normal: Vector3) -> void:
 	_strike_body(body, RAM, planar, -before.dot(normal))
 	_bowl_if_killed(body, away, shove)
 	redline.spend(RAM, ball_position(), _landing_force(RAM, planar))
+
+
+# Does the ball drive at this body by its own way: down on it at stomping speed, or toward it at ram speed?
+func drives_at(body: Node3D) -> bool:
+	var before := pre_contact_velocity()
+	var to: Vector3 = body.global_position - ball_position()
+	if _stomping(before, -to.normalized()):
+		return true
+	var flat := before.slide(Vector3.UP)
+	return _at_ram_speed(flat.length()) and flat.dot(to.slide(Vector3.UP).normalized()) > flat.length() * HEAD_ON
+
+
+# The ball drove at a body that charges and gives way: a stomp stays a stomp, anything else is a ram in passing.
+func meets_charge(body, normal: Vector3, came: Vector3) -> void:
+	if is_instance_valid(body) and _stomping(pre_contact_velocity(), normal):
+		_on_enemy_touched(body, normal)
+	else:
+		ram_in_passing(body, normal, came)
 
 
 # Strikes are synchronous. Keep the approach available only while resolving this contact.
