@@ -49,6 +49,7 @@ const LEAP_AIM := 0.5
 const BRUSH := 2.5
 const BRUSH_SPEED := 10.0
 const PASS_ENDS := 6.0
+const BODY_BLOWS := ["ram", "stomp", "slam"]
 # It would throw the ball out of the yard, onto the ledge above.
 const YARD_VENT := "apron_overlook_geyser"
 
@@ -160,6 +161,11 @@ func in_sight_of(w, ball: Vector3) -> bool:
 	if _beyond or ball.z > foot(w).z or absf(ball.x - w.home.x) > YARD_WIDE or ball.y - w.terrain.height(ball.x, ball.z) > YARD_LOW:
 		return false
 	return in_picture(w)
+
+
+# A shot from between the gates and the water does not begin it either. The ball's own body does, from anywhere.
+func wakes_to(w, kind: String, ball: Vector3) -> bool:
+	return kind in BODY_BLOWS or not (_beyond or ball.z > foot(w).z)
 
 
 # Announced only to a camera that has the drum in its picture and nothing solid before it.

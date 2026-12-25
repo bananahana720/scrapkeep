@@ -619,6 +619,11 @@ func in_sight_of(ball: Vector3) -> bool:
 	return mount_driver == null or not mount_driver.has_method("in_sight_of") or mount_driver.in_sight_of(self, ball)
 
 
+# Whether a blow of this kind, by a ball that is there, begins the fight.
+func wakes_to(hit_kind: String, ball: Vector3) -> bool:
+	return mount_driver == null or not mount_driver.has_method("wakes_to") or mount_driver.wakes_to(self, hit_kind, ball)
+
+
 # The same for its announcement: one that must be seen for it says whether it is.
 func in_plain_view() -> bool:
 	return mount_driver == null or not mount_driver.has_method("in_plain_view") or mount_driver.in_plain_view(self)

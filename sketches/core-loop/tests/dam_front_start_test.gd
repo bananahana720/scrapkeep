@@ -2,8 +2,8 @@
 extends SceneTree
 
 # The Dam's Warden waits for a ball that comes from behind or beside its gates: the fight begins in the run-up, where the
-# gates and their stream lie before the player, and until then the goal mark leads there. A blow on the drum starts it
-# from anywhere.
+# gates and their stream lie before the player, and until then the goal mark leads there. A shot starts it only from
+# there, the ball's own blow from anywhere.
 # PLANT --plant-in-front (the ball lies in the run-up instead) -> [the Warden waits]
 
 const Game := preload("res://src/game.gd")
@@ -66,8 +66,17 @@ func _run() -> void:
 			await _again(at)
 			await _hold(at, 12)
 			t.check("%d Hz, from (%.0f, %.0f): the fight begins at once" % [hz, at.x, at.y], game.flow.engaged())
-		await _again(BEHIND[0])
-		game.ctx.spawner.strike(game.flow.warden, "bolt", 1.0)
-		await physics_frame
-		t.check("%d Hz: a blow starts it from behind too" % hz, game.flow.engaged())
+		for from: Vector2 in [BEHIND[0], BEFORE[0]]:
+			for kind in ["bolt", "ram"]:
+				game.flow.enter_stage(1, Vector3.ZERO, false)
+				await physics_frame
+				var at: Vector2 = from if from == BEHIND[0] else Vector2(0, 480)
+				game.player.reset_to(game.ctx.terrain.drop_point(at.x, at.y, 1.05))
+				game.camera.snap(Vector3.FORWARD)
+				await physics_frame
+				var slept: bool = not game.flow.engaged()
+				game.ctx.spawner.strike(game.flow.warden, kind, 1.0)
+				await physics_frame
+				var starts: bool = kind == "ram" or from == BEFORE[0]
+				t.check("%d Hz, a %s from z %.0f: %s" % [hz, kind, at.y, "starts it" if starts else "does not start it"], slept and game.flow.engaged() == starts)
 	quit(t.verdict())
